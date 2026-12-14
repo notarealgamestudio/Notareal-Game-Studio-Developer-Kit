@@ -40,7 +40,7 @@ void camera_reset(void) {}
 int world_story;
 const char *world_goal;
 const Look *town_look(int i);
-void room_run(u16 *sub, int player, int id);
+void room_run(u16 *sub, int player, int id, const char *label);
 void arcade_free(u16 *sub, int cab, int free);
 extern int has_handheld;
 
@@ -58,280 +58,15 @@ typedef struct {
      * walks to work, at night they walk home, the rest of the time they drift around their own street. */
     signed char work, home; u8 sched, w0, w1;
     const char *warm;   // one more line, once you are friends (3 points)
+    const char *friend[2];   // what a friend hears in place of the last two lines
+    u8 fem;                  // 1: a woman. A romance needs the other half.
+    u8 looki;                // 0: the town look that goes with the id, else 1 + the look number
 } NpcDef;
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
 
-// ---------------------------------------------------------------- Lakewood
-static const Bldg B_LW[] = {
-    { -34, -38, -8, -12, 9.0f, fa_arena_bin, 96, 100, 112, 0, "ICW ARENA", K_MATCH, 0 },
-    { 8, -22, 24, -10, 5.0f, fa_cardshop_bin, 60, 50, 90, 0, "HOLO HITS", K_HOLO, 0 },
-    { 27, -22, 38, -10, 4.5f, fa_vane_bin, 150, 140, 150, 0, "DR. VANE", K_ROOM, 2 },
-    { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 230, 226, 216, 1, "QUICK MART", K_ROOM, 0 },
-    { 9, 14, 19, 24, 4.0f, fa_house_bin, 170, 180, 168, 1, "JOE'S HOUSE", K_JOE, 0 },
-    { 22, 12, 38, 26, 4.5f, fa_walton_bin, 196, 200, 210, 1, "WALTON MARKET", K_ROOM, 1 },
-    { -34, 12, -16, 26, 7.0f, fa_house_bin, 214, 206, 196, 1, "LAKEWOOD LOFTS", K_ROOM, 16 },     // the apartments
-    { 10, 27, 24, 37, 4.5f, fa_pal_bin, 150, 150, 168, 1, "LAKEWOOD GYM", K_ROOM, 17 },
-    { -30, 27, -14, 37, 4.0f, fa_pizza_bin, 210, 90, 70, 1, "CROSSROADS DINER", K_ROOM, 18 },
-};
-static const Exit E_LW[] = { { 36, -6, "BUS STOP", "Route 2 to Prince Royal Plaza. A: ride the bus.", 1, -34, 9 },
-                             { -36, -6, "STEVE'S TRUCK", "The farm truck, engine running. A: ride out to Moonlight Holler.", 2, 0, 28 },
-                             { 0, 31, "SOUTH GATE", "A farm track runs south under a wooden gate.", 3, 0, -28, 1 + UN_STEVE },
-                             { 40, 0, "EAST ROAD", "The road east runs to The Blocks. A: walk it.", 9, -33, -5.5f },
-                             { -40, 0, "WEST ROAD", "The road west runs to West End. A: walk it.", 10, 33, -5.5f } };
-static const NpcDef N_LW[] = {
-    { C_CLIFF, -18, -8, "CLIFF", { "There you are! Doors open at seven.", "I booked a great show tonight. I think. I booked something.", "Wait, is tonight Tuesday? Doesn't matter. Wrestle good.", "Head in the big doors when you're ready." },
-        .q = "HOW IS THE CARD TONIGHT?", .opt = { "IT'LL BE A GOOD SHOW", "I NEED A SPOT ON IT", "WHO MAIN EVENTS?" },
-        .reply = { "He writes GOOD SHOW on his hand so he will not forget.", "He says name the finish and he will find you a slot.", "You. Probably. He says that to everyone, but he means it tonight." },
-        .fr = { 2, 2, 1 }, .fs = 1, .work = 0, .home = 6, .sched = 1, .w0 = 9, .w1 = 18 },
-    { C_HEATHER, 12, -6, "HEATHER", { "Hey! Tip: hold R and tap A for a running clothesline.", "Taunting fills your spirit bar. A full bar means your finisher.", "Heels only cheat when the ref looks away. Watch for it.", "Every building's open. Look for the yellow ENTER sign over the door." },
-        .q = "WANT ANOTHER TIP?", .opt = { "HOW DO I FINISH A MATCH", "WHO ELSE IS ON TONIGHT", "THANKS FOR THE HELP" },
-        .reply = { "Wear them down first. Finish when the bar is full, not before.", "Viper. Always Viper. He has not lost since the leaning tower.", "She says no problem, and means it. Most people mean the other thing." },
-        .fr = { 2, 1, 2 }, .fs = 2, .work = 1, .home = 6, .sched = 1, .w0 = 10, .w1 = 19 },
-    { C_JOE, 15, 10, "JOE", { "Oh. It's you. Were you following me?", "Kidding. Mostly. You going to the show tonight?", "I set a high score on Hounds and somebody unplugged it.", "That's not a coincidence. Think about it." },
-        .q = "SO WHAT DO YOU WANT?", .opt = { "TO HANG OUT", "ABOUT THE UNPLUGGING", "NOTHING. JUST SAYING HI" },
-        .reply = { "He looks at the ground, then says fine. After the show.", "He has a list. He will not show you the list yet.", "He nods once. That is a lot, from Joe." },
-        .fr = { 2, 1, 1 }, .fs = 3, .work = 3, .home = 4, .sched = 1, .w0 = 12, .w1 = 20 },
-    { 100, -8, -6, "FAN", { "No way! Can I get a picture after the show?", "I drove from Tacoma for this.", "", "" } },
-    { 101, -26, -6, "FAN", { "I heard on a wrestling podcast this place is the real deal.", "They said indie shows are where it's at now.", "", "" } },
-    { 102, 4, 6, "FAN", { "Viper stole my nachos last week. Allegedly.", "Somebody beat him for me, okay?", "", "" } },
-    { 103, -12, 8, "FAN", { "Quick Mart's got two-for-one hot dogs tonight.", "Ringside seats smell like mustard. Worth it.", "", "" } },
-    { 104, 30, 8, "COMMUTER", { "Bus to the plaza comes every ten minutes. Goodwill, the buffet, Shawn's.", "The farm truck's on the west end if you want Moonlight Holler.", "", "" } },
-    { C_SLOT3, -22, 8, "DAISY", { "I took the diner shift. Six till two, then I train.", "Crossroads Diner, right there. The pie is better than the coffee.", "Cliff gave me a lock on Wednesday. A real one.", "" },
-        .q = "HOW IS THE NEW JOB?", .opt = { "THE PIE IS GOOD", "I WATCHED YOUR MATCH", "NEED A TRAINING PARTNER" },
-        .reply = { "She laughs and says ask for the peach one, not the cherry.", "She says she lost the finish but she will get it back.", "She says seven in the morning, and she is not joking." },
-        .fr = { 2, 2, 2 }, .fs = 11, .work = 8, .home = 7, .sched = 1, .w0 = 6, .w1 = 14 },
-    { C_SLOT1, -26, -6, "BMAC", { "You're the one Cliff keeps talking about. He talks about everybody.", "Nine years feeding eight hundred a day. Now I hit people. Better hours.", "The arena kitchen still calls me when the fryer dies.", "" },
-        .q = "YOU EAT YET?", .opt = { "NOT YET", "WHAT IS GOOD", "I'M HERE TO TRAIN" },
-        .reply = { "He points at the diner and says the meatloaf, and does not smile.", "He says the pie, and the coffee only if you are brave.", "He says the ring is open, and he will be in it." },
-        .fr = { 2, 1, 2 }, .fs = 18, .work = 0, .home = 6, .sched = 1, .w0 = 8, .w1 = 16,
-        .warm = "BMAC says you are welcome in his kitchen any time. He means the arena one." },
-    { 105, -13, 8, "BAKER", { "Don't stand in the door, hon, the cold gets in.", "Daisy's on the early shift. She's quick. Quicker than the last one.", "", "" } },
-    { C_SLOT11, -14, -6, "CORY", { "My father main evented this building in 1994. His poster is still in the lobby.", "People come over to tell me about him. Then they stay for me. That took a while.", "I am not him. I am getting used to that.", "" },
-        .q = "WHAT IS IT LIKE, FOLLOWING HIM?", .opt = { "THE CROWD LOVES YOU", "YOU SHOULD WRESTLE YOUR OWN MATCH", "I NEVER SAW HIM WRESTLE" },
-        .reply = { "He says they love the name. He is working on the rest of it.", "He says that is the plan, and says it like he has said it to a mirror.", "He says then watch me and we will both find out." },
-        .fr = { 2, 2, 1 }, .fs = 24, .work = 0, .home = 6, .sched = 1, .w0 = 10, .w1 = 19 },
-};
-// ---------------------------------------------------------------- Prince Royal Plaza (the Goodwill strip)
-static const Bldg B_PZ[] = {
-    { -38, -30, -26, -12, 5.0f, fa_binmart_bin, 190, 190, 196, 0, "BINMART", K_ROOM, 4 },
-    { -26, -30, -16, -12, 4.5f, fa_daycare_bin, 230, 220, 190, 0, "DAYCARE", K_ROOM, 5 },
-    { -16, -32, 6, -12, 6.0f, fa_goodwill_bin, 200, 196, 186, 0, "GOODWILL", K_ROOM, 3 },
-    { 6, -30, 18, -12, 5.0f, fa_shawns_bin, 120, 90, 70, 0, "SHAWN'S", K_ROOM, 6 },
-    { 18, -30, 28, -12, 4.5f, fa_buffet_bin, 210, 190, 150, 0, "BUFFET", K_ROOM, 7 },
-    { 28, -30, 38, -12, 4.5f, fa_pizza_bin, 220, 210, 190, 0, "PIZZA", K_ROOM, 8 },
-};
-static const Exit E_PZ[] = { { -36, 9, "BUS STOP", "Route 2 back to Lakewood. A: ride the bus.", 0, 33, -5.5f },
-                             { 2, 12, "DONATION BELL", "The drive-thru drop-off. Drive over the bell and Cody comes out for the box. A: ding it.", 255, 0, 0 } };
-static const NpcDef N_PZ[] = {
-    { 100, -4, -8, "CODY", { "Oh. Hey. I'm on carts. Somebody rang the donation bell nine times.", "It was me. I was testing it.", "", "" } },
-    { 101, 12, -8, "SHOPPER", { "Shawn's has air hockey in the back. And those little Italian toys.", "My kid has five. The sixth one is ruining my life.", "", "" } },
-    { 102, 22, -6, "REGULAR", { "Buffet's eight bucks. Wrestlers eat double.", "I saw the big Boston fella clear the crab rangoon. Twice.", "", "" } },
-    { 103, -30, -6, "BIN DIVER", { "Binmart restocks at noon. I've been here since six.", "Found a wrestling belt in there once. Paper plates. Still counts.", "", "" } },
-    { 104, -20, 2, "PARENT", { "Daycare lets out at five. The kids all play wrestling now.", "Mine does the Forehead Tap on the dog.", "", "" } },
-};
-// ---------------------------------------------------------------- Moonlight Holler
-static const Bldg B_FM[] = {
-    { -30, -30, -12, -14, 8.0f, fa_barn_bin, 170, 40, 40, 0, "THE BARN", K_ROOM, 9 },
-    { 12, -26, 26, -14, 4.5f, fa_farmhouse_bin, 236, 230, 210, 0, "FARMHOUSE", K_ROOM, 10 },
-};
-static const Exit E_FM[] = { { 0, 34, "STEVE'S TRUCK", "The truck back to Lakewood. A: ride into town.", 0, -33, -5.5f },
-                             { 30, 6, "THE WINDMILL", "It still turns. Some days that's enough. Somebody scratched DIRT ROAD BRAWLER CHAMP '94 into the post.", 255, 0, 0 },
-                             { -6, 14, "THE DIRT ROAD", "The old brawling spot. The grass never grew back. The cabinet's in the barn.", 255, 0, 0 } };
-static const NpcDef N_FM[] = {
-    { C_REBECCA, 16, -10, "REBECCA", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "I work Goodwill mornings and the ring on weekends. The farm gets what's left.", "Harvest Brawl's in the barn. The whole town comes.", "" },
-        .q = "WHAT BRINGS YOU OUT HERE?", .opt = { "THE HARVEST BRAWL", "THE QUIET", "YOU, HONESTLY" },
-        .reply = { "Good. The barn needs a crowd and the crowd needs a reason.", "She laughs. Out here quiet is a full-time job.", "She says that is the first honest answer she has had all week." },
-        .fr = { 2, 1, 2 }, .fs = 4, .work = 0, .home = 1, .sched = 1, .w0 = 8, .w1 = 16 },
-    { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" },
-        .q = "WANT TO SEE THE FARM?", .opt = { "I'D LIKE THAT", "MAYBE LATER", "HOW BAD WAS THE CORN" },
-        .reply = { "He walks you to the fence and talks for an hour. It is the best hour of his month.", "He nods and says the greenhouse is warm the day it rains.", "Half. He says it twice, quietly, the second time." },
-        .fr = { 2, 0, 1 }, .fs = 5, .work = 0, .home = 1, .sched = 1, .w0 = 6, .w1 = 15 },
-    { C_SLOT8, 10, 8, "YI", { "New in town. Everyone says that like it is a warning.", "I train at the gym and I work the farm. Both are honest.", "You are the first person to say hello twice.", "" },
-        .q = "HOW IS THE FARM?", .opt = { "HARD WORK", "I COULD HELP", "I DON'T KNOW" },
-        .reply = { "She says hard is not the same as bad.", "She says come by at six and brings two pairs of gloves.", "She says that is all right. Nobody knows at first." },
-        .fr = { 2, 2, 1 }, .fs = 22, .work = 0, .home = 1, .sched = 1, .w0 = 7, .w1 = 15,
-        .warm = "YI says you are the first friend she made here. She counts you." },
-    { 102, 4, 4, "NEIGHBOR", { "Best eggs in the county. Worst roads.", "That windmill's been turning since before the plaza was a plaza.", "", "" } },
-};
-// ---------------------------------------------------------------- The South Farm (opens when Steve's story is finished)
-// Steve and Rebecca's own place: a brown and white trailer, a small garden and a chicken farm, the way
-// Super Moonlight Holler has one. It sits south of Lakewood's main road crossing, behind the wooden gate.
-static const Bldg B_SF[] = {
-    { -15, -22, -2, -12, 3.4f, fa_trailer_bin, 150, 108, 82, 0, "STEVE & REBECCA", K_ROOM, 11 },
-    { 10, -24, 20, -15, 3.2f, fa_barn_bin, 172, 54, 40, 0, "CHICKEN COOP", K_ROOM, 12 },
-};
-static const Exit E_SF[] = { { 0, -32, "THE WOODEN GATE", "The track back to Lakewood. A: walk north through the gate.", 0, 0, 28 },
-                             { 22, 22, "THE OLD WELL", "The bucket still comes up wet. Rebecca says that is the whole farm in one sentence.", 255, 0, 0 } };
-static const NpcDef N_SF[] = {
-    { C_STEVE, -8, -6, "STEVE", { "Coffee's on. It's always on. Rebecca says that's the whole farm in one sentence.", "We bought this piece after the last season. Corn in the north field, hens in the yard.",         "Best eggs in the county. Worst road. Same as always.", "" }, .work = 1, .home = 0, .sched = 1, .w0 = 7, .w1 = 16 },
-    { C_REBECCA, -3, -3, "REBECCA", { "Welcome to the farm. Mind the hens. They own the place now.", "That trailer is brown and white because Steve painted it. Twice. Wrong both times.",         "The garden's just tomatoes and peppers. And one sunflower with an attitude.", "" }, .work = 1, .home = 0, .sched = 1, .w0 = 7, .w1 = 13 },
-    { 102, 6, 4, "FARMHAND", { "The hens lay in the morning. The rooster does his talking at four.", "Rebecca's the boss out here. Steve thinks he is. It's cute.", "", "" } },
-    { 103, 14, 8, "HEN", { "Bawk.", "", "", "" } },
-};
-// ---------------------------------------------------------------- the second place at the end of each town road
-// One more place for each of the four districts. The car drives to the end of the road and arrives here; the road
-// runs back to the town it belongs to. Same data style as above, so the phone map, the doors and the prompts all work.
-static const Bldg B_R1[] = {
-    { -32, -24, -12, -12, 4.5f, fa_quickmart_bin, 214, 190, 150, 0, "ROUTE 9 DINER", K_ROOM, 0 },
-    { 6, -26, 20, -14, 4.2f, fa_vane_bin, 150, 150, 164, 0, "GAS AND GARAGE", K_ROOM, 2 },
-    { 24, 12, 36, 22, 3.4f, fa_trailer_bin, 150, 108, 82, 1, "MOTEL OFFICE", K_ROOM, 19 },
-};
-static const Exit E_R1[] = { { 0, 36, "THE ROAD OUT", "North runs to Ponyville. South runs back to Lakewood. Drive to either end of the road.", 0, -21, -5 } };
-static const NpcDef N_R1[] = {
-    { 100, -3, 4, "TRUCKER", { "Diesel is cheaper here than at the plaza.", "The diner does a chicken fried steak the size of a hubcap.", "", "" },
-        .q = "WHERE ARE YOU HEADED?", .opt = { "PONYVILLE", "LAKEWOOD", "WHEREVER" },
-        .reply = { "He says mind the club crowd and buy Mariah a hot dog.", "He says the south road will shake the fillings out of you.", "He says that is the only honest plan anyone has told him all week." },
-        .fr = { 2, 1, 1 }, .fs = 6 },
-    { 101, 6, 2, "MECHANIC", { "Your truck is fine. Your alignment is a rumour.", "That road north will shake the fillings out of you.", "", "" },
-        .q = "SHE HOLDS UP A WRENCH", .opt = { "FIX THE ALIGNMENT", "HOW MUCH", "I WALK EVERYWHERE" },
-        .reply = { "Twenty minutes and a coffee. She will not take money for it.", "She says for a wrestler, free. For the guy who beat Viper, double free.", "She says good. The road is a liar anyway." },
-        .fr = { 2, 1, 1 }, .fs = 7 },
-};
-static const Bldg B_R2[] = {
-    { -34, -22, -18, -10, 4.0f, fa_binmart_bin, 190, 190, 196, 0, "STORAGE 1-12", K_ROOM, 4 },
-    { 4, -24, 20, -12, 4.4f, fa_shawns_bin, 120, 96, 74, 0, "HAUL YARD", K_ROOM, 6 },
-};
-static const Exit E_R2[] = { { 34, 4, "THE ROAD BACK", "East again to Prince Royal Plaza. Drive to either end of the road.", 1, -5, -6 } };
-static const NpcDef N_R2[] = {
-    { 102, -2, 2, "WATCHMAN", { "Twelve units. Eleven locks. One key, and I lost it.", "The Goodwill gets the good stuff. This yard gets the mattresses.", "", "" },
-        .q = "DID YOU LOSE SOMETHING?", .opt = { "I LOST A KEY ONCE", "WHAT IS IN UNIT TWELVE", "JUST PASSING THROUGH" },
-        .reply = { "He says they should start a club. He is serious.", "He says a belt. He says it too quickly, and then changes the subject.", "He writes that down as well, because he writes everything down." },
-        .fr = { 2, 2, 0 }, .fs = 8 },
-};
-static const Bldg B_R3[] = {
-    { -30, -26, -16, -14, 4.0f, fa_barn_bin, 172, 54, 40, 0, "BAIT AND TACKLE", K_ROOM, 12 },
-    { 10, 8, 24, 20, 3.6f, fa_farmhouse_bin, 236, 230, 210, 1, "CREEK HOUSE", K_ROOM, 20 },
-};
-static const Exit E_R3[] = { { 0, -36, "THE ROAD BACK", "North to Moonlight Holler. Drive to either end of the road.", 2, 0, 26 } };
-static const NpcDef N_R3[] = {
-    { 102, -4, 2, "FISHERMAN", { "Creek is up. Bass do not care.", "The bridge is covered because the cows used it before the trucks did.", "", "" },
-        .q = "HAVE YOU EVER FISHED?", .opt = { "NEVER", "NOT SINCE I WAS A KID", "ONLY FOR TROUT" },
-        .reply = { "He hands you a rod and says nobody starts at the end.", "He says that is the best answer there is, and hands you a rod.", "He nods once. Nobody lies about trout." },
-        .fr = { 2, 2, 1 }, .fs = 9 },
-};
-static const Bldg B_R4[] = {
-    { -28, -26, -14, -14, 6.0f, fa_barn_bin, 160, 60, 44, 0, "HAY BARN", K_ROOM, 9 },
-    { 12, -24, 22, -14, 3.2f, fa_barn_bin, 172, 54, 40, 0, "SILO SHED", K_ROOM, 12 },
-};
-static const Exit E_R4[] = { { 0, -36, "THE FARM GATE", "South to the South Farm. Drive to either end of the road.", 3, 0, -28 } };
-static const NpcDef N_R4[] = {
-    { C_REBECCA, 2, 4, "REBECCA", {         "This is the far field. The hens will not come out here.", "Good hay year. Bad road year. Same as always.", "", "" }, .work = 0, .home = 0, .sched = 1, .w0 = 6, .w1 = 14 },
-};
-// ---------------------------------------------------------------- Ponyville, the next town over
-// The road from Route 9 runs in past a motel. Ponyville has the club (Mariah dances there), the belt shop
-// (Hemavati makes the ICW championship in it) and the house of the company's richest superfan, Janice.
-static const Bldg B_PV[] = {
-    { -34, -14, -20, -2, 5.5f, fa_pal_bin, 66, 28, 58, 0, "THE PALOMINO", K_ROOM, 13 },
-    { -16, -14, -6, -2, 4.0f, fa_belts_bin, 206, 176, 96, 0, "HEMAVATI'S BELTS", K_ROOM, 14 },
-    { 6, -16, 22, -4, 4.6f, fa_janice_bin, 216, 196, 168, 0, "JANICE'S HOUSE", K_ROOM, 15 },
-    { 26, -14, 36, -4, 3.6f, fa_trailer_bin, 150, 108, 82, 0, "PONYVILLE MOTEL", K_ROOM, 19 },
-    { 20, 12, 36, 24, 4.0f, fa_shawns_bin, 120, 96, 74, 1, "PAWN AND PAWN", K_ROOM, 6 },
-};
-static const Exit E_PV[] = { { -18, 30, "NIGHT BUS", "The night bus back to Lakewood. A: ride it.", 0, 0, 26 },
-                             { -27, 2, "THE ALLEY", "The stage door, a bouncer, and a sign that says NO WRESTLERS AFTER TWO.", 255, 0, 0 } };
-static const NpcDef N_PV[] = {
-    { 105, 14, 2, "JANICE", { "Oh my god. Oh my GOD. You're a wrestler. You're in ICW.",
-        "I have every programme since 1994. Every one. I keep them in the dry.", "I don't want anything. A picture is plenty. Really.", "" },
-        "WHAT DO YOU THINK OF HER WALL", { "BEST WALL I'VE EVER SEEN", "YOU COULD OPEN A MUSEUM", "I CAME TO SEE YOU" },
-        { "She goes pink to the ears and writes it down.", "She writes MUSEUM on her hand and underlines it twice.", "She says it back to you slowly, like she is learning the words." },
-        { 2, 1, 2 }, 1, .work = 0, .home = 2, .sched = 1, .w0 = 18, .w1 = 23 },
-    { 106, -11, 2, "HEMAVATI", { "Mind the leather. It is older than you and worth more.", "I make the belts. The gold is real. The stories are better.",
-        "Every champion since '94 wore something I cut and stitched myself.", "" },
-        "SHE LOOKS UP FROM THE BENCH", { "SHOW ME HOW IT IS MADE", "WHO IS THE NEXT CHAMPION", "YOU SHOULD WEAR ONE" },
-        { "So she does: rivets, dye, brass. An afternoon is gone.", "She says not yet, and taps the empty hook on the wall.", "She laughs and says she only makes them. She does not wear them." },
-        { 2, 1, 2 }, 2, .work = 1, .home = 3, .sched = 1, .w0 = 9, .w1 = 19 },
-    { 107, -30, 0, "MARIAH", { "You're the wrestler, right? I dance here Saturdays. The rest of the week I'm a person.",
-        "Half this club came to the arena for the last show. The other half is still in here.", "You look like you're going to say something stupid. Go ahead.", "" },
-        "SHE WAITS FOR IT", { "YOU WERE THE BEST THING I SAW", "I CAME TO SEE YOU DANCE", "I'D RATHER JUST TALK" },
-        { "She covers her face with both hands, then checks whether you meant it.", "She says the next song is hers, and to sit where you can see.", "She says that is the first time anyone here asked for that." },
-        { 2, 1, 2 }, 3, .work = 0, .home = 3, .sched = 1, .w0 = 19, .w1 = 23 },
-    { C_SLOT7, 18, 2, "VICTOR", { "You are the wrestler. I am the man with two degrees and one bad knee.", "The eighteenth century had better politics and worse medicine.", "I do not drink. I critique.", "" },
-        .q = "DO YOU READ?", .opt = { "SOMETIMES", "WHAT SHOULD I READ", "NOT REALLY" },
-        .reply = { "He says that is more than most, and means it.", "He names a book about a war and a book about a farm. Both are short.", "He says honesty is rare, and writes it down." },
-        .fr = { 2, 2, 1 }, .fs = 21, .work = 4, .home = 3, .sched = 1, .w0 = 11, .w1 = 19,
-        .warm = "VICTOR says you are the only person here who listens. He has checked." },
-    { 100, -22, 2, "DOORMAN", { "Two drink minimum. Or one drink and a good story.", "The bouncer's out tonight. I'm the bouncer. I'm also the coat check.", "Mariah goes on in ten. She is the only reason half of them are here.", "" },
-        "HE ASKS WHAT YOU WANT", { "A TABLE FOR ONE", "WHERE IS THE STAGE", "JUST PASSING THROUGH" },
-        { "He points at the good table by the stage, then says it is taken.", "Through the red door. Mind the step.", "Nobody just passes through Ponyville, he says." }, { 1, 1, 0 }, 0, 10 },
-    { 101, 2, 6, "WAITRESS", { "The diner across the road is open all night. Half the club eats there at three.", "Mariah does the early number and then sits at the counter. She tips too much.", "", "" } },
-    { 102, 26, 8, "PAWN BROKER", { "Buying and selling. Mostly selling.", "A fella sold me a championship belt last month. Wouldn't look me in the eye.", "", "" } },
-    { C_SLOT9, 12, -3, "MANY", { "MANY MASKS! The mask is not merchandise. The mask is the man.", "In Mexico City they sell the mask at the door. Here they sell posters. I like the posters.", "A famous man walks into a small town and the town gets bigger. That is the job.", "" },
-        .q = "DO YOU EVER TAKE THE MASK OFF?", .opt = { "NEVER", "AT HOME, SURELY", "I WOULD NOT ASK THAT" },
-        .reply = { "He says never, and the whole street seems to agree with him.", "He says at home there is a door, and behind the door is a man, and that is enough.", "He puts a hand on your shoulder and says that is the right answer." },
-        .fr = { 2, 1, 2 }, .fs = 25, .work = 0, .home = 3, .sched = 1, .w0 = 20, .w1 = 23 },
-    { C_SLOT12, -6, 4, "SALLY", { "You are the wrestler. I dance here. Fridays and Saturdays, the late number.", "Half this room came for the show. The other half came because somebody told them about the show.", "I do one number and the whole town knows my name. Try doing that in a ring.", "" },
-        .q = "DOES IT BOTHER YOU?", .opt = { "THE TOWN TALKS", "YOU COULD WRESTLE", "I CAME TO SEE YOU DANCE" },
-        .reply = { "She says the town always talks, and the town pays the cover charge.", "She says she has thought about it. She has thought about it a lot.", "She smiles and says then sit where you can see, and do not blink." },
-        .fr = { 2, 2, 2 }, .fs = 26, .work = 0, .home = 3, .sched = 1, .w0 = 19, .w1 = 23 },
-};
-// ---------------------------------------------------------------- The Blocks (east of Lakewood) and West End (west)
-// Two more streets off the crossroads: houses, apartments, a corner store, a body shop, a laundromat, a diner.
-// The road runs east and west out of Lakewood, so you can drive out of town on both sides of the crossing.
-static const Bldg B_BK[] = {
-    { -34, -34, -18, -16, 7.0f, fa_house_bin, 214, 206, 196, 0, "BLOCK 7 APARTMENTS", K_ROOM, 16 },
-    { -10, -32, 4, -16, 4.4f, fa_quickmart_bin, 222, 218, 206, 0, "CORNER STORE", K_ROOM, 0 },
-    { 10, -30, 26, -14, 4.6f, fa_vane_bin, 150, 150, 158, 0, "BODY SHOP", K_ROOM, 2 },
-    { 30, -26, 38, -14, 3.8f, fa_shawns_bin, 120, 96, 74, 0, "WASH AND DRY", K_ROOM, 6 },
-    { -34, 16, -16, 32, 4.2f, fa_house_bin, 170, 180, 168, 1, "MAPLE ST HOUSES", K_ROOM, 20 },
-    { 0, 18, 14, 32, 4.0f, fa_pizza_bin, 210, 90, 70, 1, "THE BLOCKS DINER", K_ROOM, 18 },
-    { 18, 16, 32, 30, 4.0f, fa_farmhouse_bin, 236, 230, 210, 1, "HOUSE 12", K_ROOM, 20 },
-};
-static const Exit E_BK[] = { { -36, -5, "THE ROAD WEST", "West again to the Lakewood crossroads. A: walk it.", 0, 33, -5.5f },
-                             { 8, 6, "THE BUS SHELTER", "Route 12 comes through at six and never comes back. Somebody painted a belt on the glass.", 255, 0, 0 } };
-static const NpcDef N_BK[] = {
-    { C_SLOT5, -6, 6, "CARMEN", { "I moved into Block 7 last month. Best view of a parking lot in the county.", "Laundromat's honest work. Nobody steals your socks when you're folding them.", "You should come by the diner after. I know the cook.", "" },
-        .q = "DO YOU LIKE IT HERE?", .opt = { "BLOCK 7 SEEMS QUIET", "WHAT DO YOU DO ALL DAY", "I COULD VISIT" },
-        .reply = { "She says quiet is a compliment in this town, and it is.", "She folds shirts for the store and trains at the gym. Both pay.", "She says the diner, seven, and she will leave the door light on." },
-        .fr = { 2, 2, 2 }, .fs = 12, .work = 3, .home = 7, .sched = 1, .w0 = 8, .w1 = 16 },
-    { C_SLOT2, 12, 6, "COACH", { "You're standing on my line. That's a cone. That's a line.", "I coached high school football for nineteen years. Then I found this.", "Every match is a game plan. Most of them are bad.", "" },
-        .q = "YOU WANT A DRILL?", .opt = { "SURE", "WHAT IS THE PLAN", "I'M GOOD" },
-        .reply = { "He runs you through a warm-up that nearly kills you, then says again.", "He draws a play on a napkin. It is a clothesline.", "He says everybody's good until the third round." },
-        .fr = { 2, 1, 2 }, .fs = 19, .work = 1, .home = 0, .sched = 1, .w0 = 9, .w1 = 17,
-        .warm = "COACH says you have improved. From him, that is a parade." },
-    { 106, 20, 6, "NEIGHBOUR", { "We got a diner. A real one. I have not cooked at home since.", "The body shop does the best work and the worst paperwork.", "", "" },
-        .q = "YOU LIKE THE STREET?", .opt = { "IT IS GROWING ON ME", "HOW ARE THE APARTMENTS", "JUST LOOKING" },
-        .reply = { "He says it grows on everybody. That is what a street does.", "He says Block 7 has a waiting list and a broken buzzer. Call early.", "He nods and goes back to his paper." },
-        .fr = { 2, 1, 0 }, .fs = 13, .work = 1, .home = 6, .sched = 1, .w0 = 9, .w1 = 17 },
-    { C_SLOT10, 4, 6, "TAMMI", { "I bought the corner unit. Cash. The lawyer said not to say that out loud.", "Money is not a personality. I am working on the personality.", "The diner here is better than the one I grew up eating in. Do not tell my mother.", "" },
-        .q = "WHAT DO YOU DO ALL DAY?", .opt = { "NOTHING, APPARENTLY", "BUY SOMETHING", "TRAIN WITH ME" },
-        .reply = { "She laughs and says she is very good at it.", "She says she already owns the building, so buy the coffee.", "She says she will be at the gym at six, and she is not joking." },
-        .fr = { 1, 2, 2 }, .fs = 27, .work = 0, .home = 6, .sched = 1, .w0 = 11, .w1 = 18 },
-    { 107, -24, 6, "MECHANIC", { "You want the alignment done, come before nine. After nine I am under a truck.", "That corner store has the only ice in the county that does not taste like a freezer.", "", "" },
-        .q = "SOMETHING WRONG WITH THE RIDE?", .opt = { "JUST SAYING HI", "WHOSE TRUCK IS THAT", "I NEED WORK" },
-        .reply = { "She says hi, and gets back under the truck.", "She says the red one has been on blocks since '96. Nobody claims it.", "She says start at the diner, they hire in cold weather." },
-        .fr = { 1, 2, 1 }, .fs = 14, .work = 2, .home = 3, .sched = 1, .w0 = 7, .w1 = 18 },
-};
-static const Bldg B_WE[] = {
-    { -36, -34, -20, -16, 7.0f, fa_house_bin, 208, 196, 176, 0, "WEST END APTS", K_ROOM, 16 },
-    { -14, -32, 0, -16, 4.4f, fa_quickmart_bin, 200, 210, 190, 0, "BUDGET MART", K_ROOM, 0 },
-    { 6, -30, 20, -16, 4.2f, fa_pizza_bin, 210, 90, 70, 0, "THE WEST END DINER", K_ROOM, 18 },
-    { 26, -26, 38, -16, 4.0f, fa_vane_bin, 150, 150, 164, 0, "GARAGE", K_ROOM, 2 },
-    { -34, 16, -14, 32, 4.2f, fa_house_bin, 170, 180, 168, 1, "CALDER HOUSES", K_ROOM, 20 },
-    { -6, 18, 6, 32, 3.8f, fa_farmhouse_bin, 228, 214, 190, 1, "HOUSE 9", K_ROOM, 20 },
-    { 12, 16, 26, 30, 4.4f, fa_shawns_bin, 120, 96, 74, 1, "THE WEST END LAUNDRY", K_ROOM, 6 },
-};
-static const Exit E_WE[] = { { 36, -5, "THE ROAD EAST", "East again to the Lakewood crossroads. A: walk it.", 0, -33, -5.5f },
-                             { -8, 6, "THE BUS SHELTER", "The westbound shelter. The timetable is a poster for a show from 1997.", 255, 0, 0 } };
-static const NpcDef N_WE[] = {
-    { C_SLOT6, -4, 6, "MISTY", { "West End is the quiet one. You can hear the diner from the top of the street.", "I teach at the gym Tuesdays and Thursdays. The rest of the week I am here.", "My neighbour's cat runs this block and knows it.", "" },
-        .q = "WHAT IS THERE TO DO HERE?", .opt = { "IT IS QUIET", "YOU TEACH AT THE GYM", "SHOW ME THE STREET" },
-        .reply = { "She says quiet people find the good coffee. The diner has it.", "She says she will put you through a warm-up if you turn up, and she means it.", "She walks you to the corner and points out who lives where. It takes an hour." },
-        .fr = { 2, 2, 2 }, .fs = 15, .work = 17, .home = 0, .sched = 1, .w0 = 9, .w1 = 15 },
-    { C_SLOT4, 8, 6, "NICK", { "You're in my light. I'm kidding. There is no light.", "I fix phones in the day and break people at night. Balance.", "Chicago was loud. This town is loud in a different way.", "" },
-        .q = "WHAT DO YOU WANT?", .opt = { "JUST SAYING HI", "FIX MY PHONE", "TALK ABOUT CHICAGO" },
-        .reply = { "He nods, which from Nick is a speech.", "He says bring it by the shop, and do not drop it again.", "He talks for an hour and does not blink once." },
-        .fr = { 1, 2, 2 }, .fs = 20, .work = 3, .home = 0, .sched = 1, .w0 = 10, .w1 = 18,
-        .warm = "NICK says the town is better with you in it. Then he checks if anyone heard." },
-    { 108, -22, 6, "LANDLADY", { "Rent's due Fridays. It has been Fridays since my mother had the building.", "Apartment's empty on the top floor. One bed, one window, one very good radiator.", "", "" },
-        .q = "LOOKING FOR A PLACE?", .opt = { "WHAT IS THE RENT", "IS IT TRUE ABOUT THE RADIATOR", "NOT TODAY" },
-        .reply = { "Fifty a week, and it comes off the deposit. She says it like a dare.", "She says it ticks, and the ticking is the best part.", "She says the top floor will still be there next week, and it is not." },
-        .fr = { 2, 2, 0 }, .fs = 16, .work = 0, .home = 0, .sched = 1, .w0 = 9, .w1 = 17 },
-    { 109, 12, 6, "COOK", { "Diner opens at six. Do not sit in the booth by the window unless you want to hear everything.", "The gym across the road is loud all day and I still hear the diner bell over it.", "", "" },
-        .q = "YOU EATING?", .opt = { "WHAT IS GOOD", "COFFEE ONLY", "I ALREADY ATE" },
-        .reply = { "She says the meatloaf and does not smile, because it is not a joke.", "She says coffee is a meal if you stand up after.", "She says good, then. She means it." },
-        .fr = { 2, 1, 0 }, .fs = 17, .work = 2, .home = 0, .sched = 1, .w0 = 5, .w1 = 14 },
-};
+#include "town_data.h"
+
 static const District DIST[11] = {
     { "LAKEWOOD", 0, B_LW, N_(B_LW), E_LW, N_(E_LW), N_LW, N_(N_LW), { 12, 16, 26 }, 1, -21, -5 },
     { "PRINCE ROYAL PLAZA", 1, B_PZ, N_(B_PZ), E_PZ, N_(E_PZ), N_PZ, N_(N_PZ), { 16, 22, 30 }, 1, -5, -6 },
@@ -389,6 +124,16 @@ static const char *bname(const Bldg *b)
 }
 static const char *bname_map(const Bldg *b)      // the phone map has room for a short label
 {
+    if (!strcmp(b->name, "STORAGE 1-12")) return "STORAGE";
+    if (!strcmp(b->name, "HAUL YARD")) return "HAUL";
+    if (!strcmp(b->name, "BAIT AND TACKLE")) return "BAIT";
+    if (!strcmp(b->name, "CREEK HOUSE")) return "CREEK";
+    if (!strcmp(b->name, "PAWN AND PAWN")) return "PAWN";
+    if (!strcmp(b->name, "SILO SHED")) return "SILO";
+    if (!strcmp(b->name, "HAY BARN")) return "HAY";
+    if (!strcmp(b->name, "GAS AND GARAGE")) return "GAS";
+    if (!strcmp(b->name, "MOTEL OFFICE")) return "MOTEL";
+    if (!strcmp(b->name, "ROUTE 9 DINER")) return "ROUTE 9";
     if (!strcmp(b->name, "STEVE & REBECCA")) return "TRAILER";
     if (!strcmp(b->name, "LAKEWOOD LOFTS")) return "LOFTS";
     if (!strcmp(b->name, "LAKEWOOD GYM")) return "GYM";
@@ -419,7 +164,9 @@ static const void *btex_for(const Bldg *b)
     if ((unlocks[UN_SQUID]) && !strcmp(b->name, "HOLO HITS")) return fa_cardshop_som_bin;
     return b->tex;
 }
-static u32 wpool[26000];
+/* The district's display lists, and the card shop's while you are inside it. The card shop rebuilds the
+ * town on the way out, so the two never need their own memory: one pool, 48 KB saved. */
+u32 town_geom_pool[26000];
 static const u32 *dl_ground[8], *dl_bldg[10], *dl_props;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
 static float gox, goz;
@@ -500,7 +247,7 @@ static void build_district(void)
 {
     world_tex_free(cur);
     world_tex_load();
-    rec_pool(wpool);
+    rec_pool(town_geom_pool);
     for (gq = 0; gq < 4; gq++) {
         gox = QC[gq][0]; goz = QC[gq][1];
         rec_begin();
@@ -679,7 +426,8 @@ static void build_district(void)
     nn = dd->nn;
     for (int i = 0; i < nn; i++) {
         const NpcDef *d = &dd->n[i];
-        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look(d->cast) : town_look(d->cast - 100), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
+        int li = d->looki ? d->looki - 1 : d->cast - 100;
+        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look(d->cast) : town_look(li), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
     }
     glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
     bgm_start(dd->bgm);
@@ -689,13 +437,12 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 
 // ---------------------------------------------------------------- phone (bottom screen)
 static u16 *sub;
-static u16 mapbuf[256 * 192];
 static int talk_npc = -1, talk_line, talk_chars, talk_warm, prompt_door = -1, prompt_exit = -1;
 static int talk_stage, talk_sel, talk_ans;      /* 0 the greeting, 1 the answers, 2 their answer back */
 static char talk_buf[120];                      /* the reply that depends on what you just said */
 static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
 /* the friendships and the one romance; both go into the save file */
-signed char friend_pts[32];
+signed char friend_pts[52];
 signed char love_pts[4];
 int drinks;                        // beers drunk, one wears off every game hour
 int ring_grade_sum, ring_matches;  // the critic's scores, for the work rate
@@ -860,9 +607,12 @@ static int in_car, near_car, road_moved;
 #define MX(x) (128 + (int)((x) * 2.6f))
 #define MY(z) (96 + (int)((z) * 1.6f))
 
+/* The phone map is painted straight onto the bottom screen every time it is drawn. It used to be cached
+ * in a second 96 KB screen buffer, which the new shopfronts needed more: the map is a few hundred
+ * rectangles, and the screen is copied out anyway. */
 static void phone_static(void)
 {
-    u16 *fb = mapbuf;
+    u16 *fb = ui_back;
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2, 3, 6));
     fill_rect(fb, 0, 0, 256, 20, RGB15(4, 5, 10)); fill_rect(fb, 0, 20, 256, 21, RGB15(29, 23, 7));
     draw_text(fb, font_ui_bin, 6, 4, dd->name, RGB15(26, 27, 31));
@@ -943,8 +693,8 @@ enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_W
 static char tier_buf[176];
 static int npc_tier(const NpcDef *d)
 {
-    if (movein >= 0 && movein == (signed char)d->cast) return 5;
-    if (dating >= 0 && dating == (signed char)d->cast) return 4;
+    if (movein >= 0 && movein == (signed char)d->fs) return 5;
+    if (dating >= 0 && dating == (signed char)d->fs) return 4;
     int p = npc_pts(d);
     return p >= 7 ? 3 : p >= 4 ? 2 : p >= 1 ? 1 : 0;
 }
@@ -971,16 +721,23 @@ static const char *tier_greet(const NpcDef *d)
 static const char *talk_line_text(const NpcDef *d)
 {
     if (talk_line <= 0) return tier_greet(d);
-    if (talk_line >= 4) return d->warm ? d->warm : tier_greet(d);
+    int t = npc_tier(d);
+    if (talk_line >= 4) {
+        if (t >= 4) return "They do not fill the silence. Neither do you, and it is comfortable.";
+        return d->warm ? d->warm : tier_greet(d);
+    }
+    if (t >= 2 && d->friend[talk_line - 1]) return d->friend[talk_line - 1];
     return d->lines[talk_line];
 }
 static int locked_pair(int c) { return c == C_STEVE || c == C_REBECCA; }
 static int npc_extra(const NpcDef *d, int k)
 {
-    /* The town's own people keep ids past the cast table. The three women of Ponyville (love 1..3) are the ones you
-     * can court; the other townsfolk stay friends, so their ids are never stored as a partner. */
-    if (locked_pair(d->cast) || (d->cast >= 100 && !d->love)) return EXT_NONE;
-    if (dating == (signed char)d->cast) {
+    /* Every person in the town has their own friendship slot, so every person can be a friend and, if
+     * they are the other half, more than a friend. Steve and Rebecca are the one exception: they are
+     * together in every story and stay that way. The partner is stored as the friendship slot itself,
+     * because the town's ids run out at 255 and several people share one look. */
+    if (locked_pair(d->cast)) return EXT_NONE;
+    if (dating >= 0 && dating == (signed char)d->fs) {
         int can_move = apartment && movein < 0;
         if (k == 0) return can_move ? EXT_MOVEIN : EXT_DATE;
         if (k == 1) return EXT_BREAKUP;
@@ -988,18 +745,18 @@ static int npc_extra(const NpcDef *d, int k)
         return EXT_NONE;
     }
     if (k == 0) {
-        int her = d->love ? 1 : cast_fem(d->cast);     // the three lovers are women; their ids are past the cast table
-        if (dating < 0 && her != cast_fem(who_player) && npc_pts(d) >= 2) return EXT_DATE;
+        if (dating < 0 && d->fem != cast_fem(who_player) && npc_pts(d) >= 2) return EXT_DATE;
         return npc_pts(d) >= 3 ? EXT_FAVOUR : EXT_NONE;
     }
     /* the level changes what you can say: a stranger gets an introduction, a close friend gets asked about
      * their week, and the person you are seeing gets one soft answer nobody else hears. */
-    if (k == 3) return (npc_pts(d) == 0 && (d->fs || d->love)) ? EXT_INTRO : EXT_NONE;
+    if (k == 3) return npc_pts(d) == 0 ? EXT_INTRO : EXT_NONE;
     if (k == 4) return npc_pts(d) >= 5 ? EXT_WEEK : EXT_NONE;
-    if (k == 5) return dating == (signed char)d->cast ? EXT_SWEET : EXT_NONE;
+    if (k == 5) return dating == (signed char)d->fs ? EXT_SWEET : EXT_NONE;
     return EXT_NONE;
 }
 /* the date: pick a place, pay for it, then three beats with the person's portrait */
+const u16 *npc_card_at(int fs);
 static int date_place(void)
 {
     static const char *const NAME[3] = { "THE DINER", "THE LAKE", "THE CLUB" };
@@ -1049,7 +806,7 @@ static int date_run(const NpcDef *d)
     int place = date_place();
     if (place < 0) return 0;
     int cid = d->cast;
-    const u16 *pp = cid < 100 ? cast_portrait(cid) : town_portrait(cid - 100);
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : (cid < 100 ? cast_portrait(cid) : town_portrait(cid - 100));
     int s = 0;
     while (s < 3) {
         u16 *fb = ui_back;
@@ -1097,7 +854,7 @@ static const char *talk_opt_text(const NpcDef *d, int i)
 {
     if (i < 3) return d->opt[i];
     switch (extra_at(d, i - 3)) {
-    case EXT_DATE: return dating == (signed char)d->cast ? "TAKE THEM OUT AGAIN" : "ASK THEM OUT";
+    case EXT_DATE: return dating == (signed char)d->fs ? "TAKE THEM OUT AGAIN" : "ASK THEM OUT";
     case EXT_MOVEIN: return "ASK THEM TO MOVE IN";
     case EXT_BREAKUP: return "END IT";
     case EXT_FAVOUR: return "ASK A SMALL FAVOUR";
@@ -1114,19 +871,19 @@ static void talk_apply(const NpcDef *d, int i)
     switch (extra_at(d, i - 3)) {
     case EXT_DATE:
         if (!date_run(d)) { strcpy(talk_buf, "Not tonight, then."); break; }
-        dating = d->cast;
+        dating = d->fs;
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
         life_say("A DATE IS ON THE BOOKS.");
         sprintf(talk_buf, "%s says yes. One date on the books.", d->name);
         break;
     case EXT_MOVEIN:
-        movein = d->cast; npc_pts_set(d, npc_pts(d) + 1);
+        movein = d->fs; npc_pts_set(d, npc_pts(d) + 1);
         sprintf(talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
         break;
     case EXT_BREAKUP:
-        if (dating == d->cast) dating = -1;
-        if (movein == d->cast) movein = -1;
+        if (dating == (signed char)d->fs) dating = -1;
+        if (movein == (signed char)d->fs) movein = -1;
         npc_pts_set(d, npc_pts(d) - 2);
         sprintf(talk_buf, "%s says okay, and means it, and that is somehow worse.", d->name);
         break;
@@ -1163,16 +920,47 @@ const char *person_name(int id)
     if (id == 107) return "MARIAH";
     return cast_name(id);
 }
+/* ---- the town's own people, found by their friendship slot ---------------------------------------
+ * A partner is stored as a friendship slot because it is the only number that is unique to one person
+ * in the whole town. These helpers turn that slot back into a name, an id, a body or a portrait, so
+ * the phone, the match, the flat and the morning after all agree about who you are seeing. */
+static const NpcDef *npc_by_fs(int fs)
+{
+    if (fs <= 0) return NULL;
+    for (int d = 0; d < 11; d++)
+        for (int i = 0; i < DIST[d].nn; i++)
+            if (DIST[d].n[i].fs == fs) return &DIST[d].n[i];
+    return NULL;
+}
+int npc_cast_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d ? d->cast : -1; }
+const char *npc_name_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d ? d->name : "SOMEONE"; }
+int npc_town_look_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d && d->cast >= 100 ? (d->looki ? d->looki - 1 : d->cast - 100) : -1; }
+int npc_fs_of_cast(int cast)
+{
+    for (int d = 0; d < 11; d++)
+        for (int i = 0; i < DIST[d].nn; i++)
+            if (DIST[d].n[i].cast == (u8)cast) return DIST[d].n[i].fs;
+    return -1;
+}
+const u16 *npc_card_at(int fs)
+{
+    const NpcDef *d = npc_by_fs(fs);
+    if (!d) return NULL;
+    if (d->cast < 100) return cast_portrait(d->cast);
+    return town_portrait(npc_town_look_at(fs));
+}
 /* ---- the club's dates ------------------------------------------------------------------------
  * A dancer's number buys one night out. The date is the town's own date scene, which asks where to go
  * and plays three beats with her picture, and it ends with her as your partner, so the next morning is
  * the one where you wake up beside somebody. */
-int life_take_out(int cast)
+int life_take_out(int fs)
 {
+    int cast = npc_cast_at(fs);
+    if (cast < 0) return 0;
     NpcDef t; memset(&t, 0, sizeof t);
-    t.cast = (u8)cast; t.name = person_name(cast);
+    t.cast = (u8)cast; t.name = npc_name_at(fs); t.fs = (u8)fs;
     if (!date_run(&t)) return 0;
-    dating = (signed char)cast;
+    dating = (signed char)fs;
     life_say("A DATE IS ON THE BOOKS.");
     game_save();
     return 1;
@@ -1182,7 +970,7 @@ int life_partner_home(void)
 {
     if (dating < 0) return -1;
     if (apartment || movein >= 0) return 16;                 /* your place, with the things you bought */
-    if (dating == 105) return 15;                            /* Janice's front room */
+    if (npc_cast_at(dating) == 105) return 15;               /* Janice's front room */
     return 20;                                               /* a house on the street */
 }
 /* The jewelry on the dresser: one present a day, and the person you are seeing likes it. */
@@ -1191,7 +979,7 @@ int life_gift(void)
     if (dating < 0 || lover_gift) return 0;
     for (int d = 0; d < 11; d++)
         for (int i = 0; i < DIST[d].nn; i++)
-            if (DIST[d].n[i].cast == (u8)dating) {
+            if (DIST[d].n[i].fs == (u8)dating) {
                 npc_pts_set(&DIST[d].n[i], npc_pts(&DIST[d].n[i]) + 1);
                 lover_gift = 1; game_save(); return 1;
             }
@@ -1218,7 +1006,7 @@ static void wobble_fb(u16 *fb)
 static void phone_draw(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
-    memcpy(fb, mapbuf, sizeof mapbuf);
+    phone_static();
     char b[24]; sprintf(b, "$%d", money);
     { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 4, b, RGB15(31, 26, 8)); }
     draw_text(fb, font_ui_bin, 132, 5, clock_str(), RGB15(22, 24, 30));
@@ -1311,8 +1099,8 @@ static void phone_draw(float px, float pz, float pyaw)
         char sb[64]; int n2 = 0;
         if (job >= 0) n2 += sprintf(sb + n2, "%s", JOB_NAME[job]); else n2 += sprintf(sb + n2, "NO JOB");
         if (apartment) n2 += sprintf(sb + n2, "  HOME");
-        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", person_name(movein));
-        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", person_name(dating));
+        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", npc_name_at(movein));
+        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", npc_name_at(dating));
         if (player_belts) n2 += sprintf(sb + n2, "  CHAMP");
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
@@ -1615,7 +1403,7 @@ void world_run(u16 *subfb, int player)
                     if (talk_chars < len) talk_chars = len;
                     else if (talk_stage == 2) { talk_stage = 0; talk_npc = -1; }
                     else if (talk_line >= 4) { if (d->q) { talk_stage = 1; talk_sel = 0; } else talk_npc = -1; }
-                    else if (++talk_line >= 4 || !d->lines[talk_line][0]) {
+                    else if (++talk_line >= 4) {
                         if (d->warm && !talk_warm && npc_pts(d) >= 3) { talk_warm = 1; talk_line = 4; talk_chars = 0; }
                         else if (d->q) { talk_stage = 1; talk_sel = 0; }
                         else talk_npc = -1;
@@ -1665,7 +1453,7 @@ void world_run(u16 *subfb, int player)
                 }
                 else if (b->kind == K_HOLO) { world_tex_free(-1); interior_run(sub, player); build_district(); }
                 else if (b->kind == K_JOE) house_run(sub, player);
-                else room_run(sub, player, b->arg);
+                else room_run(sub, player, b->arg, bname(b));
                 glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
                 bgm_start(dd->bgm);
                 px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;

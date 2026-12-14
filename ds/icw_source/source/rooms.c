@@ -446,7 +446,123 @@ static const Use U_HS[] = { { -2.0f, -2.6f, U_LOOK, 0, "THE KITCHEN", "A kettle,
     { 3.2f, 1.6f, U_LOOK, 0, "THE SHELF", "Photographs, a school trophy and a fishing rod that has not been used since the lake went quiet." } };
 static const RNpc N_HS[] = { { 106, -2.2f, 0.6f, "TENANT", { "You must be the wrestler. The whole street watches the show, one way or another.", "This is a house, not a museum. Sit down if you want. The kettle is on.", "" } } };
 
-static Room ROOMS[21] = {
+/* ---- THE AUTO SHOP (room 21) --------------------------------------------------------------------
+ * A working bay, not an office: two-post lift with a car still up on it, a red tool wall, tyres in
+ * the corner and drums of oil by the bench. The cues are the ones a real body shop has outside and in. */
+static const Prop P_AUTO[] = {
+    { -6.2f, -4.9f, -2.0f, -4.6f, 0, 2.8f, 60, 64, 72 }, { -6.0f, -4.59f, -2.2f, -4.56f, 0.2f, 2.6f, 150, 154, 160 },
+    { -1.6f, -4.8f, -1.2f, -1.4f, 0, 2.2f, 190, 60, 40 }, { 0.8f, -4.8f, 1.2f, -1.4f, 0, 2.2f, 190, 60, 40 },
+    { -1.4f, -3.6f, 1.4f, -1.6f, 0.55f, 1.25f, 150, 40, 36 }, { -1.2f, -3.4f, 1.2f, -1.8f, 1.25f, 1.7f, 100, 140, 180 },
+    { 3.8f, -4.9f, 6.4f, -4.5f, 0, 2.0f, 110, 30, 30 },
+    { 4.0f, -4.5f, 4.4f, -4.44f, 0.5f, 1.6f, 190, 190, 200 }, { 5.0f, -4.5f, 5.4f, -4.44f, 0.5f, 1.6f, 190, 190, 200 },
+    { 6.0f, -4.5f, 6.2f, -4.44f, 1.1f, 1.5f, 200, 170, 60 },
+    { 3.4f, 0.8f, 4.6f, 2.0f, 0, 0.75f, 40, 40, 44 }, { 3.4f, 0.8f, 4.6f, 2.0f, 0.75f, 1.5f, 40, 40, 44 },
+    { -6.2f, 1.6f, -5.4f, 2.4f, 0, 0.95f, 180, 60, 40 }, { -4.4f, 2.4f, -2.6f, 3.4f, 0, 0.95f, 110, 80, 50 },
+};
+static const Use U_AUTO[] = { { 0, 0.4f, U_LOOK, 0, "THE LIFT", "A two-post lift, older than the building. The car on it has been up there since Tuesday." },
+    { 4.6f, -3.9f, U_LOOK, 0, "THE TOOL WALL", "Every spanner in the county, and two that are not." },
+    { -3.4f, 2.9f, U_LOOK, 0, "THE BENCH", "An estimate pad, a cold coffee and a radio that only gets the country station." } };
+static const RNpc N_AUTO[] = { { 100, 5.6f, 2.8f, "MECHANIC", { "Mind the lift. Mind the car on the lift.", "Bring it in before nine and I will look at it. After nine I am under it.", "That one has been up since Tuesday. It is not a joke. It is a schedule." } } };
+
+/* ---- STORAGE UNIT (room 22): one roll-up door, boxes, a mattress and a padlock ------------------ */
+static const Prop P_STOR[] = {
+    { -3.0f, -3.9f, 3.0f, -3.6f, 0, 2.6f, 150, 152, 156 },
+    { -2.8f, -3.6f, 2.8f, -3.56f, 0.5f, 0.56f, 120, 122, 128 }, { -2.8f, -3.6f, 2.8f, -3.56f, 1.3f, 1.36f, 120, 122, 128 },
+    { -4.4f, -3.4f, -2.4f, -2.0f, 0, 0.9f, 150, 120, 84 }, { -4.4f, -3.4f, -2.4f, -2.0f, 0.9f, 1.8f, 160, 130, 90 },
+    { 2.6f, -3.6f, 4.4f, -1.6f, 0, 0.35f, 220, 218, 210 },
+    { -4.6f, 0.4f, -3.6f, 2.6f, 0, 1.8f, 110, 112, 120 }, { -4.6f, 0.4f, -3.6f, 2.6f, 0.9f, 0.96f, 130, 132, 140 },
+    { -0.2f, 1.2f, 0.2f, 1.4f, 2.6f, 2.7f, 255, 240, 180 },
+    { 0.2f, 3.0f, 0.6f, 3.2f, 1.0f, 1.25f, 200, 170, 60 },
+};
+static const Use U_STOR[] = { { 0, -2.8f, U_LOOK, 0, "THE UNIT DOOR", "Number twelve. The corrugated door goes up with a noise the whole yard can hear." },
+    { -3.4f, -1.2f, U_LOOK, 0, "THE BOXES", "Somebody's whole house, in cardboard, labelled by room. The kitchen one is heavy." },
+    { 3.6f, -0.4f, U_LOOK, 0, "THE MATTRESS", "A mattress on its end, still in the plastic. Somebody paid for eleven months of it." } };
+static const RNpc N_STOR[] = { { 100, -1.0f, 1.8f, "WATCHMAN", { "Twelve units. Eleven locks. One key.", "Sign in, sign out. The book is by the light.", "Nobody has opened number twelve in a year. I still check it twice a night." } } };
+
+/* ---- THE HAUL YARD (room 23): chain-link, a flatbed, pallets and crates ------------------------- */
+static const Prop P_HAUL[] = {
+    { -6.8f, -4.6f, 6.8f, -4.5f, 0, 1.9f, 150, 150, 156 },
+    { -6.8f, -4.6f, -6.7f, -4.5f, 1.9f, 2.0f, 160, 160, 166 }, { 6.7f, -4.6f, 6.8f, -4.5f, 1.9f, 2.0f, 160, 160, 166 },
+    { -5.0f, -2.6f, 1.0f, -0.8f, 0, 0.8f, 90, 90, 100 }, { -5.0f, -2.6f, 1.0f, -0.8f, 0.8f, 0.9f, 150, 120, 80 },
+    { -4.4f, -2.4f, -3.4f, -1.0f, 0, 0.4f, 40, 40, 44 }, { 0.0f, -2.4f, 1.0f, -1.0f, 0, 0.4f, 40, 40, 44 },
+    { 3.0f, 0.6f, 5.0f, 2.2f, 0, 0.25f, 150, 110, 70 }, { 3.0f, 0.6f, 5.0f, 2.2f, 0.25f, 0.5f, 160, 118, 76 },
+    { -2.2f, 2.4f, 0.4f, 3.6f, 0, 1.0f, 150, 120, 84 }, { 5.6f, -2.0f, 6.4f, -1.2f, 0, 0.6f, 180, 60, 40 },
+};
+static const Use U_HAUL[] = { { -2.0f, -1.8f, U_LOOK, 0, "THE FLATBED", "Ramps down, chains loose. It goes out at six with whatever the plaza cannot store." },
+    { -0.8f, 3.0f, U_LOOK, 0, "THE CRATES", "Stencilled GOODWILL - FRAGILE - DO NOT STACK. It is stacked." },
+    { 5.9f, 1.4f, U_LOOK, 0, "THE OIL CANS", "Three cans by the fence. Two are empty. The third has been empty since spring." } };
+static const RNpc N_HAUL[] = { { 100, -4.2f, 2.8f, "YARD HAND", { "Yard's open, everything's heavy.", "The truck leaves at six. If it is not on the bed by six, it waits a week.", "I have loaded that flatbed nine hundred times. It still leans left." } } };
+
+/* ---- BAIT AND TACKLE (room 24): rod rack, lure board, minnow tank, ice chest --------------------- */
+static const Prop P_BAIT[] = {
+    { -4.8f, -3.9f, -4.4f, 1.6f, 0, 2.0f, 90, 66, 44 },
+    { -4.4f, -3.6f, -4.3f, 1.2f, 1.2f, 1.26f, 200, 190, 160 }, { -4.4f, -3.6f, -4.3f, 1.2f, 0.6f, 0.66f, 200, 190, 160 },
+    { -0.8f, -3.9f, 2.8f, -3.86f, 0.8f, 2.2f, 230, 220, 200 },
+    { -0.4f, -3.86f, -0.1f, -3.82f, 1.2f, 1.5f, 220, 60, 50 }, { 0.6f, -3.86f, 0.9f, -3.82f, 1.4f, 1.7f, 60, 160, 90 }, { 1.6f, -3.86f, 1.9f, -3.82f, 1.0f, 1.3f, 240, 200, 60 },
+    { -4.6f, 1.4f, -2.6f, 2.6f, 0, 0.9f, 60, 110, 150 }, { -4.6f, 1.4f, -2.6f, 2.6f, 0.9f, 0.96f, 120, 180, 210 },
+    { 3.0f, 1.6f, 4.6f, 2.8f, 0, 0.8f, 230, 230, 230 }, { 3.0f, 1.6f, 4.6f, 2.8f, 0.8f, 0.88f, 190, 190, 196 },
+    { 1.0f, 1.2f, 2.8f, 2.2f, 0, 0.95f, 110, 80, 50 },
+    { 3.2f, -3.9f, 4.6f, -3.86f, 1.3f, 2.1f, 40, 40, 46 },
+};
+static const Use U_BAIT[] = { { -3.6f, 2.0f, U_LOOK, 0, "THE MINNOW TANK", "It bubbles and the minnows go round. They have no idea what is coming and neither do you." },
+    { -4.2f, -1.0f, U_LOOK, 0, "THE ROD RACK", "Six rods, all older than you, all for sale, none of them cheap." },
+    { 3.9f, -3.2f, U_LOOK, 0, "THE WEIGHT BOARD", "The catch board, in marker: the fish, the weight, the date and one obvious lie." } };
+static const RNpc N_BAIT[] = { { 102, -1.6f, 2.6f, "BAIT MAN", { "Bait's in the tank, ice is in the chest, and the creek is up.", "A licence is nine dollars. Not being asked for one is priceless.", "The board is honest except the bottom line. The bottom line is my brother's." } } };
+
+/* ---- PAWN AND PAWN (room 25): glass cases, a guitar, the three brass balls ---------------------- */
+static const Prop P_PAWN[] = {
+    { -4.6f, -2.0f, -0.8f, -1.2f, 0, 0.95f, 60, 50, 30 }, { -4.6f, -2.0f, -0.8f, -1.2f, 0.95f, 1.0f, 200, 210, 220 },
+    { 0.4f, -2.0f, 4.2f, -1.2f, 0, 0.95f, 60, 50, 30 }, { 0.4f, -2.0f, 4.2f, -1.2f, 0.95f, 1.0f, 200, 210, 220 },
+    { -4.8f, -4.4f, -4.76f, 1.0f, 1.0f, 2.4f, 150, 90, 50 }, { -4.7f, 0.9f, -4.66f, 2.6f, 1.7f, 1.8f, 80, 50, 30 },
+    { -0.6f, -4.44f, -0.2f, -4.36f, 2.4f, 2.7f, 220, 180, 70 }, { 0.6f, -4.44f, 1.0f, -4.36f, 2.4f, 2.7f, 220, 180, 70 },
+    { 3.2f, -4.4f, 5.6f, -3.8f, 0.4f, 1.6f, 40, 50, 60 }, { 3.4f, -3.8f, 4.2f, -3.76f, 0.9f, 1.4f, 60, 120, 150 },
+    { -5.4f, 2.4f, -3.8f, 3.8f, 0, 1.2f, 60, 60, 66 }, { 2.6f, -4.4f, 5.4f, -4.36f, 1.6f, 2.6f, 40, 44, 52 },
+    { 3.0f, -4.36f, 3.1f, -4.3f, 1.6f, 2.6f, 170, 170, 180 }, { 4.0f, -4.36f, 4.1f, -4.3f, 1.6f, 2.6f, 170, 170, 180 },
+};
+static const Use U_PAWN[] = { { -2.6f, -0.6f, U_LOOK, 0, "THE GLASS CASES", "Rings, watches, a medal, and a wrestling belt buckle that is not for sale and never will be." },
+    { 0, -3.2f, U_LOOK, 0, "THE THREE BALLS", "Three brass balls on an iron bracket. The oldest sign in retail and the least honest." },
+    { 3.2f, 2.4f, U_LOOK, 0, "THE GUITAR", "A guitar on the wall with one string and a price tag. Nobody has taken it down in a year." } };
+static const RNpc N_PAWN[] = { { 100, 1.0f, 2.8f, "PAWN BROKER", { "Buying and selling. Mostly selling.", "If it is in the case it has a story. If it has a story it costs more.", "I do not ask where things come from. I ask what you want for them." } } };
+
+/* ---- WASH AND DRY (room 26): washers, dryers, a folding table and a change machine -------------- */
+static const Prop P_LAUN[] = {
+    { -5.8f, -4.6f, -4.8f, -3.8f, 0, 1.1f, 236, 238, 242 }, { -3.4f, -4.6f, -2.4f, -3.8f, 0, 1.1f, 236, 238, 242 },
+    { -1.0f, -4.6f, 0.0f, -3.8f, 0, 1.1f, 236, 238, 242 }, { 1.4f, -4.6f, 2.4f, -3.8f, 0, 1.1f, 236, 238, 242 },
+    { -5.8f, -3.8f, -4.8f, -3.76f, 0.3f, 0.85f, 90, 130, 170 }, { -3.4f, -3.8f, -2.4f, -3.76f, 0.3f, 0.85f, 90, 130, 170 },
+    { -1.0f, -3.8f, 0.0f, -3.76f, 0.3f, 0.85f, 90, 130, 170 }, { 1.4f, -3.8f, 2.4f, -3.76f, 0.3f, 0.85f, 90, 130, 170 },
+    { 4.6f, -3.0f, 5.4f, -1.4f, 0, 1.2f, 226, 230, 236 }, { 4.6f, -0.8f, 5.4f, 0.8f, 0, 1.2f, 226, 230, 236 }, { 4.6f, 1.4f, 5.4f, 3.0f, 0, 1.2f, 226, 230, 236 },
+    { -3.0f, 1.4f, 1.0f, 2.4f, 0, 0.9f, 200, 206, 214 },
+    { -6.4f, -1.0f, -5.6f, 0.2f, 0, 1.6f, 190, 60, 50 }, { -6.4f, -1.0f, -5.6f, 0.2f, 1.0f, 1.2f, 220, 200, 120 },
+    { 2.0f, 2.4f, 3.2f, 3.4f, 0, 1.0f, 150, 150, 160 },
+};
+static const Use U_LAUN[] = { { -3.2f, -3.2f, U_LOOK, 0, "THE WASHERS", "Four front-loaders, all running, all with somebody's week going round inside." },
+    { -1.0f, 1.9f, U_LOOK, 0, "THE FOLDING TABLE", "A stainless table, a basket and a stack of towels somebody will forget." },
+    { -6.0f, -0.4f, U_LOOK, 0, "THE CHANGE MACHINE", "A dollar in, four quarters out. The sign says NO REFUNDS and means it." } };
+static const RNpc N_LAUN[] = { { 100, 0.0f, 3.6f, "ATTENDANT", { "Machines take quarters. The dryer takes more quarters.", "Wash and dry is two words and thirty minutes. The thirty minutes is optimistic.", "If you find a sock, it is not yours any more. That is the rule." } } };
+
+/* ---- THE HAY SHED (room 27) and THE SILO SHED (room 28) ---------------------------------------- */
+static const Prop P_HAYS[] = {
+    { -6.4f, -5.4f, -3.4f, -4.2f, 0, 1.2f, 210, 180, 90 }, { -6.4f, -5.4f, -3.4f, -4.2f, 1.2f, 2.2f, 200, 172, 84 },
+    { -2.8f, -5.4f, 0.2f, -4.2f, 0, 1.2f, 200, 170, 84 },
+    { 2.0f, 1.6f, 4.0f, 2.8f, 0, 0.8f, 190, 170, 130 },
+    { -6.6f, 2.6f, -6.5f, 2.7f, 0, 1.8f, 120, 90, 56 }, { -6.7f, 2.2f, -6.4f, 2.7f, 1.7f, 1.9f, 150, 150, 156 },
+    { 5.0f, 1.0f, 5.4f, 4.0f, 0, 3.0f, 120, 90, 56 }, { 5.0f, -1.4f, 6.4f, 0.2f, 0, 0.9f, 40, 40, 44 },
+};
+static const Use U_HAYS[] = { { -4.8f, -3.6f, U_LOOK, 0, "THE HAY", "Three stacks, and a winter in each one. Smells like the inside of a barn should." },
+    { 3.0f, 3.3f, U_LOOK, 0, "THE FEED SACKS", "Feed and seed, stacked by the door for a morning that comes earlier than you think." } };
+static const RNpc N_HAYS[] = { { 100, -4.8f, 3.4f, "FARMHAND", { "Hay goes up, hay comes down. That is the whole job.", "Do not sit on the stack. Everybody sits on the stack. It collapses.", "The far field keeps the winter. This barn keeps the far field." } } };
+static const Prop P_SILO[] = {
+    { -4.6f, -3.9f, -1.6f, -1.0f, 0, 2.2f, 170, 170, 176 }, { -4.6f, -3.9f, -1.6f, -1.0f, 2.2f, 2.4f, 140, 140, 148 },
+    { -1.0f, -3.4f, 3.0f, -2.6f, 0, 0.9f, 150, 150, 158 },
+    { 1.0f, 1.4f, 3.4f, 2.6f, 0, 0.9f, 190, 170, 130 },
+    { 3.4f, -3.9f, 3.7f, -1.0f, 0, 2.8f, 120, 120, 128 },
+    { -4.8f, 1.4f, -2.8f, 2.6f, 0, 1.6f, 110, 80, 50 },
+};
+static const Use U_SILO[] = { { -3.0f, -0.4f, U_LOOK, 0, "THE GRAIN BIN", "Galvanised, cold to the touch, and still half full from a year that went right." },
+    { 2.2f, 3.3f, U_LOOK, 0, "THE SACKS", "Sacks of feed with the mill's stamp on them. One is open and the scoop is still in it." } };
+static const RNpc N_SILO[] = { { 102, 0.0f, 2.6f, "FARMHAND", { "Mind the auger. It bites.", "Grain in, grain out. The silo does not care what kind of year it was.", "Steve built the ladder wrong in '96 and we have all climbed it wrong since." } } };
+
+static Room ROOMS[29] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
     { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
     { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
@@ -468,6 +584,14 @@ static Room ROOMS[21] = {
     { "THE CROSSROADS DINER", 12, 9, { 220, 200, 170 }, { 180, 70, 60 }, P_DIN, N_(P_DIN), U_DIN, N_(U_DIN), N_DIN, N_(N_DIN), 2 },
     { "THE MOTEL ROOM", 10, 8, { 170, 150, 120 }, { 220, 206, 184 }, P_MO, N_(P_MO), U_MO, N_(U_MO), N_MO, N_(N_MO), 3 },
     { "A HOUSE", 10, 8, { 190, 170, 140 }, { 228, 218, 200 }, P_HS, N_(P_HS), U_HS, N_(U_HS), N_HS, N_(N_HS), 3 },
+    { "THE AUTO SHOP", 14, 10, { 96, 96, 100 }, { 60, 62, 70 }, P_AUTO, N_(P_AUTO), U_AUTO, N_(U_AUTO), N_AUTO, N_(N_AUTO), 2 },
+    { "STORAGE UNIT", 10, 8, { 150, 152, 156 }, { 60, 74, 96 }, P_STOR, N_(P_STOR), U_STOR, N_(U_STOR), N_STOR, N_(N_STOR), 2 },
+    { "THE HAUL YARD", 14, 10, { 170, 150, 116 }, { 190, 190, 196 }, P_HAUL, N_(P_HAUL), U_HAUL, N_(U_HAUL), N_HAUL, N_(N_HAUL), 3 },
+    { "BAIT AND TACKLE", 10, 8, { 120, 92, 60 }, { 60, 80, 56 }, P_BAIT, N_(P_BAIT), U_BAIT, N_(U_BAIT), N_BAIT, N_(N_BAIT), 3 },
+    { "PAWN AND PAWN", 12, 9, { 90, 80, 62 }, { 40, 60, 48 }, P_PAWN, N_(P_PAWN), U_PAWN, N_(U_PAWN), N_PAWN, N_(N_PAWN), 2 },
+    { "WASH AND DRY", 14, 10, { 200, 210, 220 }, { 80, 140, 190 }, P_LAUN, N_(P_LAUN), U_LAUN, N_(U_LAUN), N_LAUN, N_(N_LAUN), 2 },
+    { "THE HAY SHED", 14, 12, { 150, 120, 80 }, { 90, 66, 44 }, P_HAYS, N_(P_HAYS), U_HAYS, N_(U_HAYS), N_HAYS, N_(N_HAYS), 3 },
+    { "THE SILO SHED", 10, 8, { 170, 170, 176 }, { 120, 120, 128 }, P_SILO, N_(P_SILO), U_SILO, N_(U_SILO), N_SILO, N_(N_SILO), 3 },
 };
 
 // Two rooms change with a finished story. They are whole records, so the name, the props and the people
@@ -509,36 +633,50 @@ static void build(const Room *r)
     rec_pool(NULL);
 }
 
-static Look town[8];
+/* ---- the twelve town looks ---------------------------------------------------------------------
+ * One table feeds the body and the portrait card, so a person looks the same in the street, in the
+ * date scene and in the morning scene. 5, 6 and 7 are the three women of Ponyville (JANICE, HEMAVATI,
+ * MARIAH); 8 to 11 are the older and younger faces the crowd needed once every person could be met. */
+typedef struct { u8 sex, skin, hair, hairc, eyes, beard, top, pants, boots; float h, b; } TownLook;
+static const TownLook TL[12] = {
+    { 0, 1, HAIR_SHORT, 2, 1, 0, 3, 2, 4, 0.94f, 0.90f },
+    { 1, 3, HAIR_PONY, 4, 2, 0, 5, 3, 1, 0.97f, 0.93f },
+    { 0, 5, HAIR_BALD, 0, 0, 2, 1, 6, 3, 1.00f, 0.99f },
+    { 1, 2, HAIR_LONG, 1, 3, 0, 7, 8, 2, 1.03f, 1.05f },
+    { 0, 6, HAIR_SHORT, 5, 4, 1, 9, 1, 0, 1.06f, 1.11f },
+    { 1, 1, HAIR_LONG, 4, 3, 0, 6, 8, 4, 0.93f, 0.90f },     /* JANICE */
+    { 1, 8, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f },      /* HEMAVATI: tone 9 is Austin's tone */
+    { 1, 4, HAIR_CURLY, 0, 5, 0, 8, 4, 2, 0.94f, 0.95f },    /* MARIAH */
+    { 1, 4, HAIR_BUN, 3, 1, 0, 2, 5, 3, 0.92f, 0.88f },      /* an older woman */
+    { 0, 2, HAIR_BALD, 2, 0, 3, 3, 1, 0, 0.95f, 1.03f },     /* an older man */
+    { 1, 7, HAIR_PONY, 5, 4, 0, 5, 2, 1, 0.96f, 0.92f },     /* a younger woman */
+    { 0, 8, HAIR_MULLET, 6, 3, 2, 6, 3, 2, 0.98f, 1.00f },   /* a younger man */
+};
+static Look town[12];
 const Look *town_look(int i)
 {
     static int ready;
     if (!ready) {
         ready = 1;
-        /* 5, 6 and 7 are the three women of Ponyville: JANICE, HEMAVATI and MARIAH. */
-        npc_look(&town[5], 1, 1, HAIR_LONG, 4, 3, 0, 6, 8, 4, 0.93f, 0.90f);
-        npc_look(&town[6], 1, 8, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f);   // Hemavati: tone 9 is Austin's tone
-        npc_look(&town[7], 1, 4, HAIR_CURLY, 0, 5, 0, 8, 4, 2, 0.94f, 0.95f);
-        for (int k = 0; k < 5; k++) {
-            int sex = k & 1;
-            npc_look(&town[k], sex, (k * 3 + 1) % 8, sex ? (k == 1 ? HAIR_PONY : HAIR_LONG) : (k == 2 ? HAIR_BALD : HAIR_SHORT), (k * 5) % 7, k % 5, sex ? 0 : k % 5,
-                     (k * 3 + 2) % 10, (k + 2) % 10 == 5 ? 2 : (k + 2) % 10, 4, 0.94f + 0.03f * k, 0.9f + 0.06f * k);
+        for (int k = 0; k < 12; k++) {
+            const TownLook *t = &TL[k];
+            npc_look(&town[k], t->sex, t->skin, t->hair, t->hairc, t->eyes, t->beard, t->top, t->pants, t->boots, t->h, t->b);
         }
     }
-    return &town[i % 8];
+    if (i < 0) i = 0;
+    return &town[i % 12];
 }
-/* The 46x46 portrait card for a townsperson, painted with the same face painter as their body. Only the three women
- * of Ponyville are ever dated, so those three have a card; the rest return 0 and the date scene shows the text alone. */
+/* The 46x46 portrait card for any townsperson, painted with the same face painter as their body. */
 const u16 *town_portrait(int i)
 {
     static u16 buf[46 * 46];
     static int built = -1;
-    if (i < 5 || i > 7) return 0;
+    if (i < 0) i = 0;
+    i %= 12;
     if (built != i) {
         built = i;
-        if (i == 5) npc_portrait(1, 1, HAIR_LONG, 4, 3, 0, buf);            /* JANICE */
-        else if (i == 6) npc_portrait(1, 8, HAIR_BUN, 1, 2, 0, buf);        /* HEMAVATI, Austin's tone */
-        else npc_portrait(1, 4, HAIR_CURLY, 0, 5, 0, buf);                  /* MARIAH */
+        const TownLook *t = &TL[i];
+        npc_portrait(t->sex, t->skin, t->hair, t->hairc, t->eyes, t->beard, buf);
     }
     return buf;
 }
@@ -912,8 +1050,8 @@ static const char *club_call_run(u16 *sub)
             }
             if (k & KEY_A) {
                 if (clock_min < 17 * 60) return "She is working. She says call after seven and hangs up.";
-                if (dating == (signed char)DANCER[who]) return "You are already seeing her. Take her out in person instead.";
-                if (life_take_out(DANCER[who])) {
+                if (dating == (signed char)npc_fs_of_cast(DANCER[who])) return "You are already seeing her. Take her out in person instead.";
+                if (life_take_out(npc_fs_of_cast(DANCER[who]))) {
                     sprintf(out, "%s meets you at the corner and takes your arm. The night belongs to the two of you.", dancer_name(who));
                     return out;
                 }
@@ -926,7 +1064,7 @@ static const char *club_call_run(u16 *sub)
 /* ---- the morning: you wake up next to your partner ---------------------------------------------- */
 static void wake_scene(u16 *sub, int player, int partner, const char *where)
 {
-    const u16 *pp = partner < 100 ? cast_portrait(partner) : town_portrait(partner - 100);
+    const u16 *pp = npc_card_at(partner);
     const u16 *my = cast_portrait(player);
     while (1) {
         frame++; input_scan();
@@ -947,9 +1085,9 @@ static void wake_scene(u16 *sub, int player, int partner, const char *where)
         ellipse_fill(fb, 182, 110, 34, 12, RGB15(30, 28, 31));
         if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(78 + y) * 256 + 51 + x] = pp[y * 46 + x] | BIT(15);
         if (my) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(78 + y) * 256 + 159 + x] = my[y * 46 + x] | BIT(15);
-        { char b[64]; sprintf(b, "%s", person_name(partner)); draw_text_c(fb, font_big_bin, 74, 128, b, RGB15(31, 22, 24)); }
+        { char b[64]; sprintf(b, "%s", npc_name_at(partner)); draw_text_c(fb, font_big_bin, 74, 128, b, RGB15(31, 22, 24)); }
         draw_text_c(fb, font_ui_bin, 182, 128, "YOU", RGB15(28, 28, 34));
-        { char b[96]; sprintf(b, "You wake up beside %s. Neither of you moves for a while.", person_name(partner)); wrap2(fb, 12, 146, 232, b, RGB15(31, 31, 31)); }
+        { char b[96]; sprintf(b, "You wake up beside %s. Neither of you moves for a while.", npc_name_at(partner)); wrap2(fb, 12, 146, 232, b, RGB15(31, 31, 31)); }
         draw_text_c(fb, font_ui_bin, 128, 180, "A: GET UP", RGB15(26, 24, 30));
         ui_flip(sub);
     }
@@ -972,8 +1110,9 @@ void scene_test(u16 *sub)
 }
 #endif
 
-void room_run(u16 *sub, int player, int id)
+void room_run(u16 *sub, int player, int id, const char *label)
 {
+    const char *title0 = label;
     /* the flat: the person who moved in is standing in it, with a line for the hour */
     static RNpc pn[1];
     static char pline[96];
@@ -981,11 +1120,11 @@ void room_run(u16 *sub, int player, int id)
     const Room *r = room_for(id);
     if (id == 16 && movein >= 0) {
         int h = clock_min / 60;
-        const char *nm = person_name(movein);
+        const char *nm = npc_name_at(movein);
         if (h < 10) snprintf(pline, sizeof pline, "%s is at the table with two cups. \"You are late. Sit down.\"", nm);
         else if (h < 18) snprintf(pline, sizeof pline, "%s is folding washing on the sofa. \"The flat looks good. We did that.\"", nm);
         else snprintf(pline, sizeof pline, "%s has the lamp on and dinner going. \"Long day. Sit. Eat.\"", nm);
-        pn[0] = (RNpc){ (u8)movein, 1.4f, -0.8f, nm, { pline, "", "" } };
+        pn[0] = (RNpc){ (u8)(npc_cast_at(movein) < 0 ? 100 : npc_cast_at(movein)), 1.4f, -0.8f, nm, { pline, "", "" } };
         rcopy = *r; rcopy.n = pn; rcopy.nn = 1; r = &rcopy;
     }
     build(r);
@@ -1161,7 +1300,7 @@ void room_run(u16 *sub, int player, int id)
             u16 *fb = ui_back;
             for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 40, 3 + y / 60, 6 + y / 28));
             fill_rect(fb, 0, 0, 256, 24, RGB15(5, 5, 11)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
-            draw_text_c(fb, font_big_bin, 128, 4, r->name, RGB15(31, 31, 31));
+            draw_text_c(fb, font_big_bin, 128, 4, label ? label : r->name, RGB15(31, 31, 31));
             char b[40]; sprintf(b, "CASH  $%d", money); draw_text(fb, font_ui_bin, 8, 32, b, RGB15(31, 27, 8));
             if (toys) { sprintf(b, "TOYS %d/6", toys); draw_text(fb, font_ui_bin, 190, 32, b, RGB15(24, 24, 30)); }
             if (talk >= 0 || note || near_u >= 0) { fill_rect(fb, 4, 92, 252, 166, RGB15(1, 1, 3)); fill_rect(fb, 4, 92, 252, 93, RGB15(29, 23, 7)); }

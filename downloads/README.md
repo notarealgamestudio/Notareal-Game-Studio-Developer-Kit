@@ -1,3 +1,18 @@
+# ROM pack (14 December 2026, night build 2): `Notareal_ROMs_all_updated_2026-12-14e.zip`
+7,615,463 B, 39 entries, 28 files, md5 `469b642a`, same `roms/<console>` layout, fresh `README.txt`. Only one ROM
+changed: **ICW Indie Promotion** 2,262,404 B `b4564d58`. The duplicate buildings are gone (the Lakewood quick mart and
+the lofts shared a footprint, and the diner's door was walled in; the south side is now two rows with a walkway), and
+`tools/audit_town.py` checks every district for overlaps, blocked doors and people in walls. Every building has its own
+128x64 shopfront with its own name (26 new facades, drawn from real business cues; quick marts stay quick marts), and
+the shops that were opening on someone else's room have their own interiors: auto shop, storage unit, haul yard, bait
+and tackle, pawn shop, laundromat, hay and silo sheds. Every person in the street now has a friendship slot, their own
+question and two friend lines, and any eligible townsperson can be asked out and asked to move in, not only the three
+dancers. The phone map buffer and the card shop's own display-list pool paid for the new art. Save magic `ICWJ`, so an
+older save starts fresh once. Seen in DeSmuME: the QUICK MART shopfront on the rebuilt street, the map with every
+building as its own named block, the AUTO SHOP interior, MEREDITH at FRIEND 5 with ASK THEM OUT and HOW IS YOUR WEEK
+GOING, and all 47 facades decoded back as one contact sheet. Not verified: the RG DS Plus, the sound, a full date walked
+end to end. Every other file is the earlier 14 December pack, byte for byte.
+
 # ROM pack (14 December 2026, late): `Notareal_ROMs_all_updated_2026-12-14d.zip`
 7,592,491 B, 39 entries, 29 files, md5 `4b4c52d1`, same `roms/<console>` layout, fresh `README.txt`. New in it:
 **ICW Indie Promotion** 2,131,332 B `da0d0d2b` — the intro works again, with new graphics and new wrestling. The

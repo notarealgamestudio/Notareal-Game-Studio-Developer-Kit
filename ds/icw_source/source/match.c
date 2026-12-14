@@ -626,7 +626,7 @@ static void bars(void)
         fill_rect(sub, 4, 116, 252, 127, RGB15(2, 2, 6));   // between the move hints and the touch buttons
         draw_text_c(sub, font_ui_bin, 128, 118, c, RGB15(31, 26, 6));
     } else if (movein >= 0) {                            // the person in your corner, said in words too
-        char c[48]; sprintf(c, "%s IS AT RINGSIDE", person_name(movein));
+        char c[48]; sprintf(c, "%s IS AT RINGSIDE", npc_name_at(movein));
         fill_rect(sub, 4, 116, 252, 127, RGB15(2, 2, 6));
         draw_text_c(sub, font_ui_bin, 128, 118, c, RGB15(26, 20, 31));
     }

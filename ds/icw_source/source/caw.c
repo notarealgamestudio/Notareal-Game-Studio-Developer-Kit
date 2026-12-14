@@ -339,7 +339,7 @@ static void change(int o, int d)
 
 // ---- save / load
 typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8], money, handheld, toys, unlocks[UN_COUNT];
-                 signed char fr[32], love[4], lover, lover_gift;
+                 signed char fr[52], love[4], lover, lover_gift;
                  /* ---- the life sim: the clock, the job, the flat and its things, who you are seeing, the belts */
                  int clock_min, day_no, life_rent_day, job, apartment, owned, job_shift_day, food_days;
                  signed char dating, movein, belt_holder[BELT_COUNT]; int player_belts;

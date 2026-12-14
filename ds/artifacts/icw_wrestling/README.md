@@ -1,10 +1,16 @@
 # ICW wrestling on DS — the current build
 
-The file here is the 14 December (night) build: 2,082,180 B, md5 `428eeb23`. The car knocks people down and hurts
-them (over 40 mph they also lose friendship with you), THE BENCH in the gym adds a POWER point a day that lands as
-extra damage in the ring, every wrestler has his own entrance line and pyro level, and a champion shows the belt off
-at the stage. The save magic is now `ICW9`. Screenshots: `screens/icw_car_hit.png`, `screens/icw_gym_train.png`,
-`screens/icw_belt_entrance.png`.
+The file here is the second 14 December (night) build: 2,262,404 B, md5 `b4564d58`. Every building has its own
+shopfront and its own interior, Lakewood's south side no longer has two buildings in one spot, and every person in the
+town has a friendship count, their own question and tiered lines, so every man and woman can be befriended and, if they
+are the other half, asked out and asked to move in. The save magic is now `ICWJ`. Screenshots: `screens/icw_shopfronts.png`
+(all 47 facades), `screens/icw_town_quickmart.png`, `screens/icw_town_map.png`, `screens/icw_auto_shop.png`,
+`screens/icw_friend_ask.png`.
+
+The night build before it was: 2,082,180 B, md5 `428eeb23`. The car knocks people down and hurts them (over 40 mph
+they also lose friendship with you), THE BENCH in the gym adds a POWER point a day that lands as extra damage in the
+ring, every wrestler has his own entrance line and pyro level, and a champion shows the belt off at the stage.
+Screenshots: `screens/icw_car_hit.png`, `screens/icw_gym_train.png`, `screens/icw_belt_entrance.png`.
 
 The evening build before it was: 2,079,108 B, md5 `97d632f3`. It gives every wrestler the walk to
 the ring (pyro and a name banner, SELECT skips it), the Sims 4 style ARRANGE THE FLAT in the flat (SELECT, D-pad on a

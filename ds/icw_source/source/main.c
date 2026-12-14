@@ -197,7 +197,7 @@ int main(void)
     { void arcade_test(u16 *, int); arcade_test(sub, ARCADE_TEST); }
 #endif
 #ifdef ROOM_TEST
-    { void room_run(u16 *, int, int);
+    { void room_run(u16 *, int, int, const char *);
 #ifdef ROOM_PARTNER
       movein = ROOM_PARTNER; dating = ROOM_PARTNER; apartment = 1; money = 500;
       owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;   // test build: a furnished flat with company
@@ -205,7 +205,7 @@ int main(void)
 #ifdef ROOM_DECOR
       apartment = 1; money = 900; owned = (u16)((1u << SHOP_COUNT) - 1); food_days = 7;   // test build: every decoration bought
 #endif
-      room_run(sub, C_STEVE, ROOM_TEST); }
+      room_run(sub, C_STEVE, ROOM_TEST, NULL); }
 #endif
 #ifdef HH_TEST
     { extern int has_handheld; has_handheld = 1; }    // test build: the handheld is bought, so its game list can be checked

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SAVE_MAGIC 0x39474349   // "ICW9": the record now holds the gym training too
+#define SAVE_MAGIC 0x3947434A   // "ICWJ": the record holds 52 friendship slots (every person in the town)
 static int fat_state;           // 0 untried, 1 ok, -1 unavailable
 
 static int fat_ok(void)

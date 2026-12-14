@@ -33,7 +33,8 @@ static const char *CAB_N[7] = { "HOUNDS: DESERT OPS", "VIPER BROS", "PILLMAN", "
                                 "DIRT ROAD BRAWLER", "TRIPLE T'S CARVED QUEST" };
 static int tCab[7], tFloor2, tWall2;
 static const u32 *dl_room, *dl_cab[7];
-static u32 ipool[12000];             // Holo Hits geometry is rebuilt on every visit (textures are freed on the way out)
+/* Holo Hits geometry lives in the town's own display-list pool: the town is rebuilt on the way out, so
+ * the card shop and the street never need two pools (48 KB kept for the shopfronts). */
 
 // room: x -8..8, z -6..6; door on the south wall at x 0
 typedef struct { float x, z, yaw; } Cab;
@@ -221,7 +222,7 @@ void interior_run(u16 *subfb, int player)
         for (int i = 0; i < 7; i++) tCab[i] = load_tex(cabs[i], 64, 64, 0);
         tFloor2 = load_tex(in_floor_bin, 64, 64, 1);
         tWall2 = load_tex(in_wall_bin, 64, 64, 1);
-        rec_pool(ipool);
+        rec_pool(town_geom_pool);
         build_room();
         rec_pool(NULL);
     }

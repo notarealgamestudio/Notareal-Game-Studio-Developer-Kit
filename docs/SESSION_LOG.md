@@ -1,3 +1,52 @@
+## 2026-12-14 (night, second build) - Freebuff - ICW: the town is fixed, every shop has its own front, every person can be a friend
+
+Owner: there were duplicate buildings, wrong signs on buildings, and some buildings you could not move around in. All
+NPCs were supposed to get tiered friendship-based dialog, so friendships and romances feel like a game inside the game;
+some NPCs could not be talked to, so they could not be befriended or dated. New art and interior decor based on what each
+building is for; quick marts can stay quick marts because the story names several of them; every other building needs new
+signs and designs outside and inside, with real businesses used as design research.
+
+1. **Duplicate buildings and blocked doors.** The Lakewood quick mart and the Lakewood Lofts shared a footprint (x -24..-16,
+   z 12..24), so two buildings stood in one place; the diner's door at z 26.1 was inside the lofts' 0.4 m wall margin, so
+   it could not be reached. The south side of Lakewood is now two rows (row A z 12..26, row B z 27..38) with a 3-4 m
+   walkway between them, and the gym, diner and lofts each have clear ground. `tools/audit_town.py` now reads
+   `source/town_data.h` and fails on an overlap, a door inside another building or a person inside a wall. It reports 47
+   buildings across 11 places, no overlaps, every door with standing room.
+2. **Town data moved to one file.** All buildings, exits and people now live in `source/town_data.h`; `world.c` keeps the
+   engine. This is what the audit reads, and it stops the layout and the art drifting apart again.
+3. **Wrong signs, 26 new shopfronts.** Buildings had been borrowing another business's 128x64 facade (`fa_vane` on the
+   body shop, `fa_pal` on the gym, `fa_shawns` on the laundromat and the pawn shop, `fa_binmart` on the storage yard, and
+   so on). `tools/gen_town_signs_a.py` and `_b.py` draw 26 new facades in the shipped format (32-byte RGB15 palette +
+   4096 bytes 4bpp), every one with its own name on the fascia. Real businesses were the reference: Planet Fitness (gym),
+   Waffle House/Denny's (diner), a highway truck stop, Maaco/Jiffy Lube (body shop), a coin laundromat, Public Storage
+   (orange roll-up units), Cabela's/Bass Pro (bait shop), the pawnbroker's three brass balls, Motel 6 (VACANCY pylon).
+   Quick marts keep the quick mart front on purpose. Every one of the 47 facades was decoded back and read as a contact
+   sheet; that is how `fa_truckstop` (name clipped at the edge) and `fa_house2` (two lines over each other) were found
+   and fixed.
+4. **Interiors that match the building.** Six new rooms in `rooms.c`: the auto shop (lift, car on it, tool wall, tyres),
+   storage unit (roll-up door, boxes, mattress), haul yard (flatbed, pallets, crates), bait and tackle (rod rack, lure
+   board, minnow tank), the pawn shop (cases, guitar, three balls), the laundromat (washers, dryers, folding table,
+   change machine), plus the hay shed and the silo shed. `room_run` takes the building's own name, so the three diners
+   and the two motels show the sign of the place you entered instead of the first one built.
+5. **Friendship and romance for every person.** Every NpcDef has a unique `fs` slot (1-50), a question with three answers
+   and two `friend` lines. The greeting already had six levels; the last two spoken lines now become the friend lines from
+   FRIEND 2, and at FRIEND 7 the partner line is its own. The cast>=100 block that stopped townsfolk being courted is gone:
+   any man or woman who is the other half can be asked out at 2 points, asked to move in, and taken out again. The three
+   dancers keep their club path. `friend_pts` grew 32 -> 52 and the save magic is `ICWJ`, so an old save starts fresh once.
+6. **Partner storage.** `dating`/`movein` now store the friendship slot, not the cast id, because several townsfolk share
+   one id (100-109). `npc_cast_at`, `npc_name_at`, `npc_town_look_at`, `npc_fs_of_cast` and `npc_card_at` turn the slot back
+   into a body, a name or a portrait, so the phone, ringside, the flat and the morning scene agree. The twelve town looks
+   now have twelve portrait cards, so a date with a townsperson has a face.
+7. **Memory.** The 26 facades are 107 KB of ARM9 image and the link went 128 KB past `0x02380000`. The phone map's second
+   screen buffer (96 KB) is gone: the map is painted straight onto `ui_back` each redraw. The card shop now shares the
+   town's display-list pool (`town_geom_pool`), 48 KB back, because the town is rebuilt on the way out of Holo Hits.
+
+The ROM is 2,262,404 B, md5 `b4564d58`. Seen in DeSmuME: the rebuilt Lakewood street with the QUICK MART shopfront, the
+phone map with all nine buildings as separate named blocks, the AUTO SHOP interior with its lift and tool wall, and
+MEREDITH at FRIEND 5 with her question and the answers ASK THEM OUT and HOW IS YOUR WEEK GOING. Not verified: the RG DS
+Plus, the sound, the intro at full length on hardware, and a townsperson taken on a full date in play (the date scene was
+not walked end to end). Pack `downloads/Notareal_ROMs_all_updated_2026-12-14e.zip`.
+
 ## 2026-12-14 (late) - Freebuff - ICW: the intro works again, with new graphics and new wrestling
 
 Owner: the intro is broken again after the rework. The touch screen must skip the game, the screens must be on the

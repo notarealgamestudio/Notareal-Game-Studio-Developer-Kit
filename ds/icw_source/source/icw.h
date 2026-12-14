@@ -64,6 +64,8 @@ static inline void PFMT(u32 v) { if (g_rec) REC(0x29, v); else glPolyFmt(v); }
 static inline void DIFAMB(u16 dif, u16 amb) { if (g_rec) REC(0x30, dif | ((u32)amb << 16)); else { glMaterialf(GL_DIFFUSE, dif); glMaterialf(GL_AMBIENT, amb); } }
 void rec_begin(void);
 void rec_pool(u32 *buf);   // NULL = back to the shared pool
+// the town's display-list pool, shared with the card shop (the town is rebuilt on the way out)
+extern u32 town_geom_pool[26000];
 const u32 *rec_end(void);
 
 extern int tMat, tApron, tCrowd, tFloor, tTron;
@@ -171,7 +173,7 @@ void intro_run(u16 *sub);
 extern int money;
 /* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
  * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */
-extern signed char friend_pts[32];   // one slot per person you can befriend; the NpcDef names its slot
+extern signed char friend_pts[52];   // one slot per person you can befriend; the NpcDef names its slot
 extern signed char love_pts[4];      // the romance points of the three women of Ponyville (slot 1..3)
 extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
 extern signed char lover_gift;  // 1 once her present has been paid
@@ -207,6 +209,13 @@ extern u16 owned;                // apartment furniture: one bit per SHOP_ item
 extern u8 food_days;             // days the food basket lasts; 0 means the kitchen is empty
 void life_say(const char *s);    // a message on the phone
 const char *person_name(int id); // a wrestler or one of the three women of Ponyville
+/* The town's own people are found by their friendship slot. A partner is stored as that slot, because
+ * it is the only number that belongs to one person in the whole town. */
+const char *npc_name_at(int fs);
+int npc_cast_at(int fs);
+int npc_town_look_at(int fs);
+int npc_fs_of_cast(int cast);
+const u16 *npc_card_at(int fs);
 int life_gift(void);             // give the partner the jewelry: 1 if it counted
 /* ---- THE PALOMINO: the two dancers, what each of them remembers about you, and the numbers she hands
  * out. The club follows GTA V's: a tip raises how much she likes you, a private dance is the way to earn
@@ -216,11 +225,11 @@ extern u8 club_like[CLUB_N];     // 0..10 how much dancer i likes you (saved)
 extern u8 club_tips[CLUB_N];     // dollars you have tipped her (saved)
 extern u8 club_num;              // bit i set: you have dancer i's number (saved)
 int club_dancer_id(int i);       // the cast or town id of dancer i (rooms.c)
-int life_take_out(int cast);     // a night out with a cast/town id: 1 if she came, 0 if not (sets dating)
+int life_take_out(int fs);       // a night out with the person in that friendship slot (sets dating)
 int life_partner_home(void);     // the room you wake in with a partner, or -1 for no partner
 const Look *town_look(int i);    // a townsperson's body (rooms.c)
-extern signed char dating;       // the wrestler you are dating, C_CAST id, or -1
-extern signed char movein;       // the wrestler who lives with you, C_CAST id, or -1
+extern signed char dating;       // the friendship slot of the person you are dating, or -1
+extern signed char movein;       // the friendship slot of the person who lives with you, or -1
 extern signed char belt_holder[3];   // C_CAST id holding each belt, or -1 for vacant
 extern u8 player_belts;          // bit 0 ICW World, bit 1 ICW Women's, bit 2 ICW Extreme
 enum { BELT_WORLD, BELT_WOMENS, BELT_EXTREME, BELT_COUNT };
@@ -264,7 +273,7 @@ typedef struct {
 extern const Arcade ARC[8];
 void arcade_free(u16 *sub, int cab, int free);
 extern int spirit_bonus, has_handheld, toys;
-void room_run(u16 *sub, int player, int id);
+void room_run(u16 *sub, int player, int id, const char *label);
 void arcade_play(int cab);
 void camera_reset(void);
 const Look *cast_look(int id);

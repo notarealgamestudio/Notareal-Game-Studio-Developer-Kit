@@ -1,3 +1,21 @@
+## 2026-12-14 - Freebuff - ICW: the owner's belt paintings in the game, and the last schedules
+
+Owner: "I added artwork to the GitHub for belt designs continue building everything that I asked".
+
+The three pictures (black and gold, white and pink, black with barbed wire and skulls) are now the three ICW belts in
+the game: `tools/gen_belt_art.py` cuts each to the belt and scales it to 208x64, and HEMAVATI'S BELTS shows them on the
+display case, one at a time, with the name, the champion and LEFT/RIGHT to page. Seen in DeSmuME: the World Title with
+Viper as champion and the Women's Title with Michelle as champion.
+
+The three belts are 78 KB and the load region was full, so the link failed by 76,780 B. Three full-screen UI pictures
+(studio logo, create-a-wrestler background, match HUD) were stored raw at 96 KB each; they are now 256 colour paletted
+at 49,664 B each and `blit_pal8()` expands them, which frees 144 KB with no visible change (checked the logo at boot,
+the create-a-wrestler screen and a match HUD). The people of the farm, Ponyville and the far field have schedules now
+too, and a late shift beats the night rule.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `f98e9b4b`. Tests: docs 86, fixes 25, rom markers 34, dsgames 454, knowledge
+41, kit 50, wrestle_ds pass. Not checked: the Extreme belt on screen, a title changing hands, the handheld.
+
 ## 2026-12-14 - Freebuff - ICW: both ends of the crossroads open, and the town becomes a life sim
 
 Owner: "the crossroads needs an area you can drive to from both sides of the area, not just north ... more buildings

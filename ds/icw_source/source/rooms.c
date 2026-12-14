@@ -7,6 +7,10 @@
 
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
+/* the owner's three belt paintings, cut and scaled by tools/gen_belt_art.py */
+#include "belt_world_bin.h"
+#include "belt_womens_bin.h"
+#include "belt_extreme_bin.h"
 
 int spirit_bonus, has_handheld, toys;
 
@@ -25,7 +29,7 @@ const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5 };     // Lakewood building indices
 static int job_shift_day = -1;                      // one shift a day, then the town lets you rest
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
-enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED };
+enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT };
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -240,7 +244,7 @@ static const Prop P_BLT[] = {
     { 1.4f, 0.4f, 2.4f, 1.0f, 0.7f, 1.1f, 200, 40, 50 }, { 2.6f, 0.4f, 3.6f, 1.0f, 0.7f, 1.1f, 40, 80, 170 },
 };
 static const Use U_BLT[] = { { 0, -2.9f, U_LOOK, 0, "THE WORKBENCH", "A half-finished belt: gold plates on leather, the tool marks still warm. This is the belt the ICW champion wears." },
-    { 2.7f, 0.7f, U_LOOK, 0, "THE DISPLAY CASE", "Three championship belts on loan, and one empty hook with a card that reads FOR THE NEXT CHAMPION." } };
+    { 2.7f, 1.9f, U_BELT, 0, "THE DISPLAY CASE", "Three championship belts under the glass. A: look at each one." } };
 static const RNpc N_BLT[] = { { 100, -1.4f, 1.6f, "APPRENTICE", { "Hemavati's out front. I'm on rivets. Do not touch the rivets.", "She's made every belt this company ever had. Including the one that got stolen.", "The gold is real. The leather is realer." } } };
 
 // ---- JANICE'S HOUSE: the superfan's front room, every wall covered in ICW
@@ -425,6 +429,40 @@ static void wrap2(u16 *fb, int x, int y, int w, const char *s, u16 col)
     line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
 }
 
+/* ---- the belt wall: the owner's three paintings, one at a time, with the name and the champion ---- */
+static void belt_gallery(u16 *sub)
+{
+    static const void *const ART[BELT_COUNT] = { belt_world_bin, belt_womens_bin, belt_extreme_bin };
+    int sel = 0;
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(4, 3, 6 + y / 30));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(11, 8, 4)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "HEMAVATI'S BELTS", RGB15(31, 26, 8));
+        const u16 *art = (const u16 *)ART[sel];
+        int ax = (256 - 208) / 2, ay = 40;
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 208; x++) {
+                u16 px = art[y * 208 + x];
+                if (px) fb[(ay + y) * 256 + ax + x] = px | BIT(15);     // 0 is the black backdrop: let the room show through
+            }
+        draw_text_c(fb, font_big_bin, 128, 111, BELT_NAME[sel], RGB15(31, 24, 8));
+        char b[48];
+        if (belt_holder[sel] >= 0) sprintf(b, "CHAMPION: %s", cast_name(belt_holder[sel])); else strcpy(b, "VACANT");
+        draw_text_c(fb, font_ui_bin, 128, 130, b, RGB15(26, 27, 31));
+        draw_text_c(fb, font_ui_bin, 128, 146, "THE GOLD IS REAL. THE STORIES ARE BETTER.", RGB15(17, 19, 24));
+        draw_text_c(fb, font_ui_bin, 128, 175, "LEFT / RIGHT: NEXT BELT    B: STEP BACK", RGB15(22, 23, 28));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (k & (KEY_A | KEY_B | KEY_START)) return;
+            if (k & (KEY_LEFT | KEY_UP)) { sel = (sel + BELT_COUNT - 1) % BELT_COUNT; sfx(SFX_UI); break; }
+            if (k & (KEY_RIGHT | KEY_DOWN)) { sel = (sel + 1) % BELT_COUNT; sfx(SFX_UI); break; }
+        }
+    }
+}
+
 static const char *shop_buy(int i)
 {
     static char b[96];
@@ -506,6 +544,7 @@ void room_run(u16 *sub, int player, int id)
                 if (u->type == U_ARCADE) { bgm_stop(); arcade_free(sub, u->arg, 0); bgm_start(r->bgm); glClearColor(2, 2, 4, 31); redraw = 1; }
                 else if (u->type == U_BUY) { note_title = u->label; note = buy(u->arg); }
                 else if (u->type == U_SHOP) { note = NULL; shop = 0; }
+                else if (u->type == U_BELT) { bgm_stop(); belt_gallery(sub); bgm_start(r->bgm); glClearColor(2, 2, 4, 31); redraw = 1; }
                 else if (u->type == U_JOB) {
                     note_title = u->label;
                     if (job == u->arg) note = "You already work here. The counter is where you clock in.";

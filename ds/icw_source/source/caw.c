@@ -4,7 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "caw_bg_bin.h"
+#include "caw_bgp_bin.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
@@ -274,7 +274,7 @@ static int swatch(int o, u16 *col)
 static void draw_ui(u16 *sub)
 {
     static const char *TABS[4] = { "BODY", "LOOK", "GEAR", "MOVES" };
-    dmaCopy(caw_bg_bin, sub, 256 * 192 * 2);
+    blit_pal8(sub, caw_bgp_bin);
     for (int i = 0; i < 4; i++) {
         int x0 = 4 + i * 63;
         if (i == tab) { fill_rect(sub, x0 + 3, 30, x0 + 56, 44, RGB15(24, 18, 4)); fill_rect(sub, x0 + 6, 43, x0 + 53, 45, RGB15(31, 24, 8)); }

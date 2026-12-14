@@ -113,6 +113,8 @@ void build_look(Look *lk);
 // ---- UI text + create-a-wrestler
 extern u16 ui_back[256 * 192];
 void ui_flip(u16 *dst);
+/* a 256x192 screen stored as 256 palette entries plus one index byte per pixel (tools/gen_ui_pal.py) */
+void blit_pal8(u16 *dst, const void *bin);
 void input_scan(void);
 u32 keys_down(void);
 u32 keys_held(void);   // libnds keys plus the ARM7's X / Y buttons; use this instead of keysHeld()

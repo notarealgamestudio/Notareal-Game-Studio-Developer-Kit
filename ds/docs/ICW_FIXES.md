@@ -1330,3 +1330,31 @@ builds and links: 2,125,188 B, md5 `56339c86`.
 move-in, a break-up, a belt changing hands in a played match, the new story chapters in play (they compile and their
 labels check out, but no chapter was played), and the handheld. The N64/SNES games are untouched.
 
+## 26. The owner's three belt paintings, and how they fit in memory (2026-12-14)
+
+The owner put three belt pictures in the repository: a black and gold heavyweight belt, a white and pink women's
+belt, and a black extreme belt with barbed wire and skulls. `tools/gen_belt_art.py` cuts each one to the belt itself,
+scales it to 208x64 and writes it as raw RGB555 with black as 0, so the shop can draw it over its own background.
+
+They are shown in HEMAVATI'S BELTS: the display case is now THE DISPLAY CASE, and A opens the belt wall, one belt at a
+time, with its name, its current champion (from `belt_holder`) and LEFT/RIGHT to page. Seen in DeSmuME:
+`screens/belt_world_shop.png` (ICW World Title, champion Viper) and `screens/belt_womens_shop.png` (ICW Women's Title,
+champion Michelle).
+
+**Memory.** The three belts are 78 KB and the EWRAM load region had about 3 KB free, so the link overflowed by
+76,780 B. Three full-screen UI pictures were taking 96 KB each as raw RGB555 (`studio_logo`, `caw_bg`, `hud_gen`).
+`tools/gen_ui_pal.py` now stores each as a 256 colour palette plus one index byte per pixel (49,664 B), and
+`blit_pal8()` in `ui.c` expands one into the framebuffer where the old code copied the raw screen. That frees 144 KB
+and the game looks the same: checked the studio logo at boot, the create-a-wrestler screen and a match HUD
+(`MATCH_TEST`). The old raw `.bin` files are deleted so the linker stops carrying them. `menu_0.bin` stays raw because
+the intro scrolls it one row at a time.
+
+ROM 2,059,652 B, md5 `f98e9b4b`. Tests: docs 86, fixes 25, rom markers 34, dsgames 454, knowledge 41, kit 50,
+wrestle_ds pass.
+
+**Also in this pass:** the people of Moonlight Holler, the South Farm, Ponyville and the far field have schedules
+too (REBECCA and STEVE on the farm, JANICE, HEMAVATI and MARIAH in Ponyville), and the day checks the work window before
+the night rule so a late shift is possible.
+
+**Not checked:** the third belt (Extreme) on the bottom screen, a title changing hands, and the handheld.
+

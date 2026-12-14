@@ -132,11 +132,11 @@ static const NpcDef N_FM[] = {
     { C_REBECCA, 16, -10, "REBECCA", { "Welcome to Moonlight Holler. Mind the guinea pigs. They run the place.", "I work Goodwill mornings and the ring on weekends. The farm gets what's left.", "Harvest Brawl's in the barn. The whole town comes.", "" },
         .q = "WHAT BRINGS YOU OUT HERE?", .opt = { "THE HARVEST BRAWL", "THE QUIET", "YOU, HONESTLY" },
         .reply = { "Good. The barn needs a crowd and the crowd needs a reason.", "She laughs. Out here quiet is a full-time job.", "She says that is the first honest answer she has had all week." },
-        .fr = { 2, 1, 2 }, .fs = 4 },
+        .fr = { 2, 1, 2 }, .fs = 4, .work = 0, .home = 1, .sched = 1, .w0 = 8, .w1 = 16 },
     { C_STEVE, -18, -10, "STEVE", { "Corn came in at half this year.", "Wrestling pays the feed bill. So does the Dirt Road Brawler cabinet, a quarter at a time.", "", "" },
         .q = "WANT TO SEE THE FARM?", .opt = { "I'D LIKE THAT", "MAYBE LATER", "HOW BAD WAS THE CORN" },
         .reply = { "He walks you to the fence and talks for an hour. It is the best hour of his month.", "He nods and says the greenhouse is warm the day it rains.", "Half. He says it twice, quietly, the second time." },
-        .fr = { 2, 0, 1 }, .fs = 5 },
+        .fr = { 2, 0, 1 }, .fs = 5, .work = 0, .home = 1, .sched = 1, .w0 = 6, .w1 = 15 },
     { 102, 4, 4, "NEIGHBOR", { "Best eggs in the county. Worst roads.", "That windmill's been turning since before the plaza was a plaza.", "", "" } },
 };
 // ---------------------------------------------------------------- The South Farm (opens when Steve's story is finished)
@@ -149,8 +149,8 @@ static const Bldg B_SF[] = {
 static const Exit E_SF[] = { { 0, -32, "THE WOODEN GATE", "The track back to Lakewood. A: walk north through the gate.", 0, 0, 28 },
                              { 22, 22, "THE OLD WELL", "The bucket still comes up wet. Rebecca says that is the whole farm in one sentence.", 255, 0, 0 } };
 static const NpcDef N_SF[] = {
-    { C_STEVE, -8, -6, "STEVE", { "Coffee's on. It's always on. Rebecca says that's the whole farm in one sentence.", "We bought this piece after the last season. Corn in the north field, hens in the yard.", "Best eggs in the county. Worst road. Same as always.", "" } },
-    { C_REBECCA, -3, -3, "REBECCA", { "Welcome to the farm. Mind the hens. They own the place now.", "That trailer is brown and white because Steve painted it. Twice. Wrong both times.", "The garden's just tomatoes and peppers. And one sunflower with an attitude.", "" } },
+    { C_STEVE, -8, -6, "STEVE", { "Coffee's on. It's always on. Rebecca says that's the whole farm in one sentence.", "We bought this piece after the last season. Corn in the north field, hens in the yard.",         "Best eggs in the county. Worst road. Same as always.", "" }, .work = 1, .home = 0, .sched = 1, .w0 = 7, .w1 = 16 },
+    { C_REBECCA, -3, -3, "REBECCA", { "Welcome to the farm. Mind the hens. They own the place now.", "That trailer is brown and white because Steve painted it. Twice. Wrong both times.",         "The garden's just tomatoes and peppers. And one sunflower with an attitude.", "" }, .work = 1, .home = 0, .sched = 1, .w0 = 7, .w1 = 13 },
     { 102, 6, 4, "FARMHAND", { "The hens lay in the morning. The rooster does his talking at four.", "Rebecca's the boss out here. Steve thinks he is. It's cute.", "", "" } },
     { 103, 14, 8, "HEN", { "Bawk.", "", "", "" } },
 };
@@ -201,7 +201,7 @@ static const Bldg B_R4[] = {
 };
 static const Exit E_R4[] = { { 0, -36, "THE FARM GATE", "South to the South Farm. Drive to either end of the road.", 3, 0, -28 } };
 static const NpcDef N_R4[] = {
-    { C_REBECCA, 2, 4, "REBECCA", { "This is the far field. The hens will not come out here.", "Good hay year. Bad road year. Same as always.", "", "" } },
+    { C_REBECCA, 2, 4, "REBECCA", {         "This is the far field. The hens will not come out here.", "Good hay year. Bad road year. Same as always.", "", "" }, .work = 0, .home = 0, .sched = 1, .w0 = 6, .w1 = 14 },
 };
 // ---------------------------------------------------------------- Ponyville, the next town over
 // The road from Route 9 runs in past a motel. Ponyville has the club (Mariah dances there), the belt shop
@@ -220,17 +220,17 @@ static const NpcDef N_PV[] = {
         "I have every programme since 1994. Every one. I keep them in the dry.", "I don't want anything. A picture is plenty. Really.", "" },
         "WHAT DO YOU THINK OF HER WALL", { "BEST WALL I'VE EVER SEEN", "YOU COULD OPEN A MUSEUM", "I CAME TO SEE YOU" },
         { "She goes pink to the ears and writes it down.", "She writes MUSEUM on her hand and underlines it twice.", "She says it back to you slowly, like she is learning the words." },
-        { 2, 1, 2 }, 1 },
+        { 2, 1, 2 }, 1, .work = 0, .home = 2, .sched = 1, .w0 = 18, .w1 = 23 },
     { 106, -11, 2, "HEMAVATI", { "Mind the leather. It is older than you and worth more.", "I make the belts. The gold is real. The stories are better.",
         "Every champion since '94 wore something I cut and stitched myself.", "" },
         "SHE LOOKS UP FROM THE BENCH", { "SHOW ME HOW IT IS MADE", "WHO IS THE NEXT CHAMPION", "YOU SHOULD WEAR ONE" },
         { "So she does: rivets, dye, brass. An afternoon is gone.", "She says not yet, and taps the empty hook on the wall.", "She laughs and says she only makes them. She does not wear them." },
-        { 2, 1, 2 }, 2 },
+        { 2, 1, 2 }, 2, .work = 1, .home = 3, .sched = 1, .w0 = 9, .w1 = 19 },
     { 107, -30, 0, "MARIAH", { "You're the wrestler, right? I dance here Saturdays. The rest of the week I'm a person.",
         "Half this club came to the arena for the last show. The other half is still in here.", "You look like you're going to say something stupid. Go ahead.", "" },
         "SHE WAITS FOR IT", { "YOU WERE THE BEST THING I SAW", "I CAME TO SEE YOU DANCE", "I'D RATHER JUST TALK" },
         { "She covers her face with both hands, then checks whether you meant it.", "She says the next song is hers, and to sit where you can see.", "She says that is the first time anyone here asked for that." },
-        { 2, 1, 2 }, 3 },
+        { 2, 1, 2 }, 3, .work = 0, .home = 3, .sched = 1, .w0 = 19, .w1 = 23 },
     { 100, -22, 2, "DOORMAN", { "Two drink minimum. Or one drink and a good story.", "The bouncer's out tonight. I'm the bouncer. I'm also the coat check.", "Mariah goes on in ten. She is the only reason half of them are here.", "" },
         "HE ASKS WHAT YOU WANT", { "A TABLE FOR ONE", "WHERE IS THE STAGE", "JUST PASSING THROUGH" },
         { "He points at the good table by the stage, then says it is taken.", "Through the red door. Mind the step.", "Nobody just passes through Ponyville, he says." }, { 1, 1, 0 }, 0, 10 },
@@ -1060,8 +1060,8 @@ static void npc_update(Npc *n, int i, float px, float pz)
     const NpcDef *d = n->d;
     int h = clock_min / 60, bi = -1;
     if (d->sched) {
-        if (h >= 21 || h < 7) bi = d->home;
-        else if (d->work >= 0 && h >= d->w0 && h < d->w1) bi = d->work;
+        if (d->work >= 0 && h >= d->w0 && h < d->w1) bi = d->work;      /* the shift comes first: night work exists */
+        else if (h >= 21 || h < 7) bi = d->home;
     }
     if (bi >= 0 && bi < dd->nb) {                     /* walk to the door of the place that owns this hour */
         float tx, tz; door_pos(&dd->b[bi], &tx, &tz);

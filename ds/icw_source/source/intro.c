@@ -2,7 +2,7 @@
 // between the screens, pinned on the bottom screen, and the start menu crashes down on top of them.
 #include "icw.h"
 #include <string.h>
-#include "studio_logo_bin.h"
+#include "studio_logop_bin.h"
 #include "menu_0_bin.h"
 #include "font_big_bin.h"
 #include "font_ui_bin.h"
@@ -26,7 +26,7 @@ static void debris(int t, float y0)
 void intro_run(u16 *sub)
 {
     // --- studio logo on the top screen
-    dmaCopy(studio_logo_bin, sub, 256 * 192 * 2);
+    blit_pal8(sub, studio_logop_bin);
     lcdSwap();
     glClearColor(0, 0, 0, 31);
     for (int i = 0; i < 170; i++) { glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0); swiWaitForVBlank(); if (i > 20 && skip()) break; if (i == 10) sfx(SFX_COIN); }

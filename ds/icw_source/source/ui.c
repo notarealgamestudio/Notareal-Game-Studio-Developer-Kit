@@ -227,6 +227,15 @@ u16 ui_back[256 * 192];
 // DMA reads main RAM, not the CPU cache: flush first or the screen gets a stale mix of old and new pixels.
 void ui_flip(u16 *dst) { DC_FlushRange(ui_back, sizeof ui_back); dmaCopy(ui_back, dst, sizeof ui_back); }
 
+/* A full screen of UI art, stored as a 256 colour palette and one index byte per pixel, so three screens cost
+ * 48 KB each instead of 96 KB. The pixels land in the same 16-bit framebuffer the raw screens used. */
+void blit_pal8(u16 *dst, const void *bin)
+{
+    const u16 *pal = (const u16 *)bin;
+    const u8 *ix = (const u8 *)bin + 512;
+    for (int i = 0; i < 256 * 192; i++) dst[i] = pal[ix[i]];
+}
+
 // Crop the face out of a 64x64 head texture as a 46x46 portrait.
 void face_to_portrait(const u16 *tex, u16 *out)
 {

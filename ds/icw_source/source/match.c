@@ -17,7 +17,7 @@
 #include "ban_finready_bin.h"
 #include "ban_rope_bin.h"
 #include "ban_distract_bin.h"
-#include "hud_gen_bin.h"
+#include "hud_genp_bin.h"
 #include "font_big_bin.h"
 #include "font_ui_bin.h"
 
@@ -2034,7 +2034,7 @@ int match_run(u16 *subfb, int player, int opp)
     props_reset();                                    // chairs and sticks for a No DQ match
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
     title_belt = match_type == MT_RUMBLE ? -1 : belt_on_line(player, opp);
-    dmaCopy(hud_gen_bin, sub, 256 * 192 * 2);
+    blit_pal8(sub, hud_genp_bin);
     for (int s = 0; s < 2; s++) {
         int id = s ? opp : player, x0 = s ? 134 : 8;
         const u16 *pp = cast_portrait(id);

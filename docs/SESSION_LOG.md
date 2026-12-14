@@ -4,17 +4,20 @@ Owner: the four other wrestlers' faces are on GitHub (MANY, TAMMI, CORY, SALLY),
 dialogue that changes with friendship, weekly and biweekly pay, a work rate that people notice, and Sim-style
 decorating.
 
-**The faces are not in the repository.** `git fetch` and `git ls-files` find no file named MANY, TAMMI, CORY or SALLY,
-and `origin/main` has not moved. Only the eight earlier wraps (Bmac to Yi) are there. So `tools/gen_four_faces.py`
-paints the four heads from the owner's description in the same 64x64 face / 46x46 card format as everyone else, and
-prints a contact sheet at `ds/docs/icw_four_faces_preview.png`. Drop a photo wrap in `refs/photos` and the tool can
-cut a real face instead.
+**The four face wraps are in the repository** in commit 85949a5 (`Many Masks.png`, `Tammi.png`, `Cory.jpg`,
+`Sally.jpg`, uploaded at the root). They are copied to `ds/icw_source/refs/photos/<name>_facewrap.jpg` and cut by
+`tools/gen_four_faces.py` with the same rule as the first eleven: the eyes are measured in the picture (MANY 180 and
+330 at y 185, TAMMI 168 and 330 at 205, CORY 196 and 347 at 264, SALLY 525 and 1128 at 560), the face centre goes to
+u 32 and the eyes to v 31.5 of a 64x64 head, the vignette is flattened to the wrap's own skin tone, and the person's
+hair is drawn in their own colour. The tool also writes the 46x46 menu cards and prints the contact sheet at
+`ds/docs/icw_four_faces_preview.png`. Two things are drawn, not photographed: the mask on MANY's card halo and the
+body, hair and clothes around every face.
 
 What changed in `ds/icw_source`:
 1. Slots 9 to 12 are MANY (masked luchador, gold and red, fame 3), TAMMI (blonde, rich: a $2,000 trust fund paid once
    per save), CORY (the son of a legend, fame 2, the crowd is there for the name) and SALLY (red curls, a curvy build
-   in skimpy gear, the dancer from the Palomino). Each has a theme, a finisher and a home on the street; four open
-   cast slots are gone, all twelve are wrestlers.
+   in skimpy gear, the dancer from the Palomino). Each has a theme, a finisher and a home on the street, and each
+   face is the owner's picture.
 2. Alcohol: `drinks` on the player, $4 a beer at the Palomino bar and the Quick Mart cooler, one drink wears off each
    game hour. Two drinks make you walk at 82% speed and hit for 125%; past eight the camera banks, the phone picture
    rolls line by line like a bad aerial, and the pickup pulls, loses top speed and takes half the throttle.
@@ -43,11 +46,12 @@ lost save.
 Seen in DeSmuME: `screens/50_dialogue_friend6.png` (the friend-level greeting at FRIEND 6), `51_dialogue_week_answer.png`
 (the five answers with HOW IS YOUR WEEK GOING?), `52_furniture_aisle.png` (14 items, two columns), `53_flat_decorated.png`
 (every decoration bought: framed posters on the wall, sofa, armchair, table, lamp, plant, rug), `54_drunk_wobble.png`
-(nine drinks: the banked top screen and the rolling phone) and `55_roster_four_new.png` (page 2 of the picker with
-MANY, TAMMI, CORY and SALLY).
+(nine drinks: the banked top screen and the rolling phone) and `55_roster_four_new.png` (page 2 of the picker, with
+MANY, TAMMI, CORY and SALLY on real faces; this shot is from the shipped ROM).
 
-ROM 2,112,900 B, md5 `735c78683152188957a73d4bdb44eaef`; artifact `ds/artifacts/icw_wrestling/icw_wrestling.nds`.
-`node ds/tests/test_wrestle_ds.js` 22 of 22, `node ds/tests/test_readme.js` 7 of 7.
+ROM 2,112,900 B, md5 `b143d39fa77c4099a66da4e4b5eb077b` (rebuild with the photo faces); artifact
+`ds/artifacts/icw_wrestling/icw_wrestling.nds`. `node ds/tests/test_wrestle_ds.js` 22 of 22,
+`node ds/tests/test_readme.js` 7 of 7, `test_tasks.js` 36 of 36, `test_docs.js` 86 of 86.
 
 Not checked: the two new rooms walked into from the street (they were built and the IDs are wired, but no door was
 opened), a payday actually landing after seven days of play, a beer bought at the counter (the effects were shown on

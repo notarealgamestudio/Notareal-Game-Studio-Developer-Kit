@@ -2554,6 +2554,25 @@
       "updated": "2026-12-14",
       "notes": "Owner asked for a restaurant cutscene of the food arriving, GTA V style lap dances with tipping and a phone number, dates with the dancers, and a partner who is in bed with you the next morning. Studied GTA V's Vanilla Unicorn (tip the stage to raise her like, $40 private dance, flirt safely or touch and risk the bouncer, three catches and you are out, fill the bar for the number then call her at night). Built the same loop for SALLY and MARIAH: tips of $5/$20/$50, a private dance with FLIRT +1 and TOUCH +3 at a 45% catch, like 10 ends it, number chance 25 + 4 per like + 1 per $8 tipped (max 95). The payphone lists the numbers you hold and calls after seven; the town's date scene runs and she becomes your partner. Meals at the diner ($12), buffet ($8) and Papa G's ($10) play a sitting scene with the waiter and the plate. Sleeping with a partner opens the morning scene and moves you to your flat (16) or her place (20, or 15 for Janice). Save magic ICW7. ROM 2,122,116 B, md5 7b4a63cc. Seen in DeSmuME from SCENE_TEST builds: screens 56-59. Not verified: the doors in a normal game, the payphone date end to end, the room change on waking, hardware.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.103",
+      "phase": 7,
+      "title": "ICW: the opening rebuilt as a five-shot presentation, from the study of GTA 5, The Sims 4 and WrestleMania 2000",
+      "start_from": [
+        "ds/icw_source/source/intro.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "a new intro.c and four screenshots of the shots",
+      "done_when": "each shot is on screen in DeSmuME and the menu still follows it",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "Owner asked for a study of GTA 5 (open world, strip club, NPCs), The Sims 4 (home and life sim) and WWF WrestleMania 2000 (wrestling), and a less mechanical intro. Taken from WM2000: the ramp walk with pyro and a name plate. From GTA V: the wide establishing shot, an eased dolly, letterboxing and a location caption, and cuts on action. From The Sims 4: the calm card at the end. intro.c is now five shots: arena wide + captions, ramp walk + pyro + STEVE plate, through the ropes with VIPER, the lift and slam with a camera shake, then the pull back with the ICW belt and INDIE PROMOTION. The old fall-through-the-screens gimmick is gone; A, START or touch skips from frame one; the studio line is in the letterbox instead of a logo card. ROM 2,076,036 B, md5 4b174185. Seen in DeSmuME: screens 60-63, menu by frame 1200. Not verified: the cut watched at speed, pyro timing against the music, hardware. Suggested next: per-wrestler pre-match entrances, routine-driven town NPCs, grid placement of the flat's furniture.",
+      "notes_end": ""
     }
   ]
 }

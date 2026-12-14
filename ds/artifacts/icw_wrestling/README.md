@@ -22,7 +22,15 @@ confirm, B to go back; in the match A strikes, B grapples, Y pins, X taunts.
 No ARM toolchain is installed in this workspace, so the engine binary here is the prebuilt one: data-only
 changes (roster, looks, faces, match type, rules byte) ship by re-exporting the ROM from the studio's Fight tab.
 
-## Current build (14 December 2026, second build)
+## Current build (14 December 2026, third build)
+
+`icw_wrestling.nds` is 2,076,036 B (md5 `4b174185`). The opening is rebuilt as a five-shot presentation: the arena
+from the back of the house with a location caption, the ramp walk with pyro and a name plate, the two wrestlers in the
+ring, the slam with a camera shake, and a final card with the ICW belt and INDIE PROMOTION. The studio mark is a
+line in the letterbox now, not a full-screen logo, and A, START or the touch screen skips from the first frame.
+Screens 60 to 63 show the four main shots. NOT PLAYED on hardware.
+
+## Build of 14 December 2026 (meals and the club)
 
 `icw_wrestling.nds` is 2,122,116 B (md5 `7b4a63cc`). New in this build: a meal at the diner, the Chinese buffet or
 Papa G's plays a cutscene where you sit down and the waiter brings the plate to your table; the Palomino has two

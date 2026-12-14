@@ -1,3 +1,43 @@
+## 2026-12-14 - Freebuff - ICW: the opening, rebuilt as a five-shot presentation
+
+Owner: look at GTA 5 (3D open world, strip club, NPCs), The Sims 4 (home customisation, life simulation) and WWF
+WrestleMania 2000 (the rest of the wrestling game) to decide how to improve ICW, and make the intro cutscene less
+mechanical and more professional.
+
+What the three games say, and what was taken:
+- **WWF WrestleMania 2000** opens with a montage of its stars and ends it with one of them walking the ramp into the
+title screen, and every match begins with a full entrance: theme, pyro, the TitanTron, the name on screen. Taken: the
+ramp walk with the pyro behind the wrestler and a television-style name plate.
+- **GTA V** never opens on a face. It opens on the place, holds the wide shot and moves slowly, then cuts to the
+person; the picture is letterboxed and captioned with the location. Taken: the establishing shot, the eased dolly, the
+letterbox, the place and time caption, and a cut on action instead of one long take.
+- **The Sims 4** presents its home and its life as calm, readable cards. Taken: the quiet title card at the end, with
+the belt, the name and nothing else.
+
+`source/intro.c` is rewritten. The old opening was one 230 frame lock-up with a fixed camera, a second long take, and
+the wrestler falling through the gap between the screens. The new one is five shots:
+1. The arena from the back of the house, a slow push in, letterboxed, "LAKEWOOD, WASHINGTON" and "DOORS AT SEVEN".
+2. The ramp: STEVE walks toward the ring, the camera tracks him from the side, two pyro columns fire on the stage, and
+a name plate reads STEVE - THE PEOPLE'S CHAMPION.
+3. He steps through the ropes while VIPER waits and taunts, with VIPER's plate.
+4. The lock-up, the lift, the slam, a camera shake on the landing and "AND THE CROWD IS ON ITS FEET".
+5. The pull back over the whole arena, the ICW belt, INDIE PROMOTION, and A: START.
+A, START or the touch screen still skips from the first frame, and the menu still drops in at the end. The studio
+mark is a small line in the letterbox, not a full-screen logo card, so the game is on screen immediately.
+
+Seen in DeSmuME, sampled from a normal boot (no keys): `screens/60_intro_arena.png`, `61_intro_ramp.png`,
+`62_intro_ring.png`, `63_intro_title.png`; and the menu is reached by frame 1200.
+
+ROM 2,076,036 B, md5 `4b174185237139c189b8a35812587e61`; artifact `ds/artifacts/icw_wrestling/icw_wrestling.nds`.
+Tests: `test_wrestle_ds.js` 22/22, `test_tasks.js` 36/36, `test_docs.js` 86/86.
+
+Not checked: the opening watched at full speed end to end (the four screens are single frames), the timing of the pyro
+against the music, and hardware.
+
+What the study suggests next, in order: a real pre-match entrance for the wrestler you pick (WM2000's biggest
+missing piece here), routine-driven town NPCs with places to be at set hours (GTA V), and free placement of the flat's
+furniture with a grid and rotation instead of fixed slots (The Sims 4).
+
 ## 2026-12-14 - Freebuff - ICW: a meal at the table, the Palomino's dancers, and the morning after
 
 Owner: a restaurant should have a cutscene where you sit down and the food comes to your table; the strip club

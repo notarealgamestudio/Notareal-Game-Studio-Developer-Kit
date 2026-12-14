@@ -1019,15 +1019,19 @@ static void phone_draw(float px, float pz, float pyaw)
     if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
     if (talk_npc >= 0 && talk_stage == 1) {                       /* the question and its answers */
         const NpcDef *d = N[talk_npc].d;
-        int tx = 10;
-        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 40; yy++) for (int xx = 0; xx < 40; xx++) fb[(90 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 54; }
-        draw_text(fb, font_big_bin, tx, 87, d->name, RGB15(31, 26, 8));
-        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 186, 90, hb, RGB15(31, 14, 20)); }
-        wrap_text(fb, 10, 104, 226, d->q, 999, RGB15(24, 25, 31));
+        /* the portrait sits on the right, so the name, the question and every answer have the left side to
+         * themselves: with three extras there are six answers, and six rows only fit when the question is short. */
+        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 40; yy++) for (int xx = 0; xx < 40; xx++) fb[(88 + yy) * 256 + 210 + xx] = pp[yy * 46 + xx] | BIT(15); }
         int n = talk_nopt(d);
+        int tight = n > 4;
+        draw_text(fb, tight ? font_ui_bin : font_big_bin, 10, 86, d->name, RGB15(31, 26, 8));
+        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 150, 87, hb, RGB15(31, 14, 20)); }
+        if (tight) draw_text(fb, font_ui_bin, 10, 100, d->q, RGB15(24, 25, 31));
+        else wrap_text(fb, 10, 100, 190, d->q, 999, RGB15(24, 25, 31));
+        int oy = tight ? 108 : 118, dy = tight ? 9 : 11;
         for (int i = 0; i < n; i++) {
-            int y = 122 + i * 11;
-            if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + 10, RGB15(20, 16, 4));
+            int y = oy + i * dy;
+            if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + dy - 2, RGB15(20, 16, 4));
             char lb[64]; sprintf(lb, "%c %s", i == talk_sel ? '>' : ' ', talk_opt_text(d, i));
             draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
         }
@@ -1301,6 +1305,16 @@ void world_run(u16 *subfb, int player)
 #endif
 #ifdef WORLD_START_DOOR
     px = -21; pz = -9.4f; pyaw = 180;               // test hook: on the mat outside the ICW Arena door
+#endif
+#ifdef WORLD_START_FRIEND
+    for (int di = 0; di < 11; di++) for (int ni = 0; ni < DIST[di].nn; ni++) npc_pts_set(&DIST[di].n[ni], WORLD_START_FRIEND);
+#endif
+#ifdef WORLD_START_PARTNER
+    dating = (signed char)WORLD_START_PARTNER; movein = (signed char)WORLD_START_PARTNER;
+    apartment = 1; money = 500; owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;
+#endif
+#ifdef WORLD_START_TALK
+    talk_npc = WORLD_START_TALK; talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0;
 #endif
     int quit = 0;
 

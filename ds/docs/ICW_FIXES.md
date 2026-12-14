@@ -1489,3 +1489,53 @@ match pays half."; the town at 23:59 with the map dots gone; the message strip r
 **Not checked:** the handheld, the date place menu on screen, the warm line and the $50 favour, the gift, the sell
 key, the partner in the flat and at ringside, and a full week of rent and power. These are code paths that compile
 and read correctly but were not seen running.
+
+## 31. The date menu, the warm line, the favour, the gift, the sell key and the partner, checked (14 December 2026)
+
+Owner: "Check the date place menu, the warm line, the $50 favour, the gift, the sell key and the partner in the flat
+and at ringside in DeSmuME, and fix anything that is broken."
+
+Freebuff test hooks were added so each path is reachable in a test build: `WORLD_START_FRIEND=n` (every friendship
+point), `WORLD_START_PARTNER=id` (the partner, an apartment, $500 and the food and jewelry), `WORLD_START_TALK=n` (a
+conversation starts at once), `ROOM_TEST` + `ROOM_PARTNER` (a furnished flat with company) and `MATCH_PARTNER` (the
+partner is at ringside). None of them is in the shipped ROM.
+
+**Seen working in DeSmuME:**
+
+- **The warm line.** BMAC at FRIEND 6 says "BMAC says you are welcome in his kitchen any time. He means the arena
+  one." after his normal lines, in place of the question screen.
+- **The $50 favour.** ASK A SMALL FAVOUR took FRIEND 6 to 5 and cash $120 to $170, with "BMAC digs out $50 and says
+  do not make it weird."
+- **The date place menu.** DAISY offers TAKE THEM OUT AGAIN; the menu shows WHERE TO?, the clock, THE DINER $10, THE
+  LAKE FREE and THE CLUB $20. Choosing the diner started A NIGHT OUT with her portrait, the diner beat and THE DINER
+  in the corner.
+- **The gift.** The jewelry on the dresser in the flat said "They put it on and do not take it off all evening."
+- **The partner in the flat.** JANICE stood in the flat and said "You are late. Sit down." at nine in the morning.
+- **The sell key.** X sold the food basket for $10 (cash $500 to $510), and X on the console said "You do not own
+  that."
+- **The partner at ringside.** The match screen says "JANICE IS AT RINGSIDE".
+
+**Fixed because the check found them:**
+
+1. **Six answers ran out of the box.** With a partner (move in, end it, take them out) the talk menu has six rows, and
+   they started at y=122 with 11 pixels each, so the last one sat on the hint line. Five or six answers now use
+   smaller rows from y=108 and a short question.
+2. **The question sat on the portrait.** The 40x40 portrait was at the left under the question text. It is on the
+   right now, and the name, question and answers have the left side to themselves.
+3. **B did not end a conversation in a room.** In the town B closes a talk; in a room it did nothing, so the player
+   stood locked in the dialogue. B now closes it, and the note as well.
+4. **A person could pin you in place.** The room collision refused every step that landed inside a body, including
+   steps that walk away from it, so standing against the partner in the flat trapped the player. A step that keeps or
+   gains distance is always allowed now.
+5. **The sell key gave no answer.** The furniture aisle draws its own panel over the note, so a sale changed the cash
+   and said nothing. The description line under the grid shows the buy or sell answer now, and it clears when the
+   cursor moves. Selling the food basket also empties it (`food_days = 0`).
+6. **The partner could not be seen at ringside.** The match camera is tight on the ring: a figure outside the ropes is
+   out of frame from every side, and one inside them looks like a third wrestler in a singles match. The 3D figure is
+   gone and the match screen names the partner instead, on the line under the health bars.
+
+ROM `icw_wrestling.nds` 2,066,820 B, md5 `7180bb42`.
+
+**Not checked:** the handheld, the warm line for anyone other than BMAC, a date at the lake or the club, a second gift
+on the same day, the "already gave a gift today" answer, and the partner line for a wrestler rather than one of the
+three women of Ponyville.

@@ -1,3 +1,20 @@
+## 2026-12-14 - Freebuff - Six life-sim paths checked in DeSmuME, six faults fixed
+
+Owner: "Check the date place menu, the warm line, the $50 favour, the gift, the sell key and the partner in the flat
+and at ringside in DeSmuME, and fix anything that is broken."
+
+Seen working: the warm line at FRIEND 6, the $50 favour (cash $120 to $170), the date place menu and the diner date,
+the jewelry gift, the partner in the flat, the sell key (+$10 for the food basket and "You do not own that." on the
+console), and "JANICE IS AT RINGSIDE" on the match screen.
+
+Fixed: six answers ran past the talk box; the question sat on the portrait; B did not end a conversation in a room; a
+person in a room could pin the player in place; the sell key changed the cash but said nothing and left the food
+count running; and the ringside partner could not be seen by the match camera, so the partner is named on the match
+screen instead of drawn as a figure.
+
+ROM `icw_wrestling.nds` 2,066,820 B, md5 `7180bb42`. Not checked: the handheld, other partners, the lake and the
+club dates, and the second gift of a day.
+
 ## 2026-12-14 - Freebuff - The eight new wrestlers in town, and seven life-sim improvements
 
 Owner: "Put all eight new wrestlers in the town and in the arena opponent list, so I can meet and fight them outside

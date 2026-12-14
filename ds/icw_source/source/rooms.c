@@ -495,7 +495,9 @@ static const char *shop_sell(int i)
     static char b[96];
     if (!(owned & (1u << i))) return "You do not own that.";
     int back = SHOP_COST[i] / 2;
-    owned &= (u16)~BIT(i); money += back; sfx(SFX_COIN); game_save();
+    owned &= (u16)~BIT(i); money += back; sfx(SFX_COIN);
+    if (i == SHOP_FOOD) food_days = 0;               /* the basket goes with it */
+    game_save();
     sprintf(b, "%s sold for $%d.", SHOP_NAME[i], back);
     return b;
 }
@@ -556,7 +558,13 @@ void room_run(u16 *sub, int player, int id)
                 float nx = px + (axis == 0 ? dx / l * sp : 0), nz = pz + (axis == 1 ? dz / l * sp : 0);
                 int ok = nx > -w + 0.35f && nx < w - 0.35f && nz > -d + 0.35f && nz < d + 0.4f;
                 for (int i = 0; i < r->np && ok; i++) { const Prop *p = &r->p[i]; if (p->y0 < 0.9f && p->y1 > 0.15f && nx > p->x0 - 0.3f && nx < p->x1 + 0.3f && nz > p->z0 - 0.3f && nz < p->z1 + 0.3f) ok = 0; }
-                for (int i = 0; i < r->nn && ok; i++) { if (r->n[i].cast == player) continue; float ex = r->n[i].x - nx, ez = r->n[i].z - nz; if (ex * ex + ez * ez < 0.3f) ok = 0; }
+                for (int i = 0; i < r->nn && ok; i++) {
+                    if (r->n[i].cast == player) continue;
+                    float ex = r->n[i].x - nx, ez = r->n[i].z - nz, ox = r->n[i].x - px, oz = r->n[i].z - pz;
+                    /* a step that keeps or gains distance is always allowed: you can never be trapped against a person,
+                     * which happened here when somebody stood in the middle of the flat */
+                    if (ex * ex + ez * ez < 0.3f && ex * ex + ez * ez < ox * ox + oz * oz) ok = 0;
+                }
                 if (ok) { px = nx; pz = nz; }
             }
             float ty = atan2f(dx, dz) * 57.3f, dd = ty - pyaw; while (dd > 180) dd -= 360; while (dd < -180) dd += 360;
@@ -568,13 +576,16 @@ void room_run(u16 *sub, int player, int id)
         for (int i = 0; i < r->nn; i++) { if (r->n[i].cast == player) continue; float ex = r->n[i].x - px, ez = r->n[i].z - pz; if (ex * ex + ez * ez < 2.2f) near_n = i; }
         for (int i = 0; i < r->nu; i++) { float ex = r->u[i].x - px, ez = r->u[i].z - pz; if (ex * ex + ez * ez < 1.5f) near_u = i; }
         if (shop >= 0) {                                    // the Walton Market furniture aisle
-            if (kd & KEY_UP) { shop = (shop + SHOP_COUNT - 1) % SHOP_COUNT; sfx(SFX_UI); redraw = 1; }
-            else if (kd & KEY_DOWN) { shop = (shop + 1) % SHOP_COUNT; sfx(SFX_UI); redraw = 1; }
-            else if (kd & KEY_LEFT) { shop = shop >= 4 ? shop - 4 : shop; redraw = 1; }
-            else if (kd & KEY_RIGHT) { shop = shop + 4 < SHOP_COUNT ? shop + 4 : shop; redraw = 1; }
+            if (kd & KEY_UP) { shop = (shop + SHOP_COUNT - 1) % SHOP_COUNT; note = NULL; sfx(SFX_UI); redraw = 1; }
+            else if (kd & KEY_DOWN) { shop = (shop + 1) % SHOP_COUNT; note = NULL; sfx(SFX_UI); redraw = 1; }
+            else if (kd & KEY_LEFT) { shop = shop >= 4 ? shop - 4 : shop; note = NULL; redraw = 1; }
+            else if (kd & KEY_RIGHT) { shop = shop + 4 < SHOP_COUNT ? shop + 4 : shop; note = NULL; redraw = 1; }
             else if (kd & KEY_A) { note_title = "WALTON MARKET"; note = shop_buy(shop); redraw = 1; }
             else if (kd & KEY_X) { note_title = "WALTON MARKET"; note = shop_sell(shop); redraw = 1; }
             else if ((kd & KEY_B) || (kd & KEY_START)) { shop = -1; note = NULL; sfx(SFX_UI); redraw = 1; }
+        } else if (kd & KEY_B) {
+            if (note) { note = NULL; redraw = 1; }        /* B puts the note away and ends a conversation, as in the town */
+            else if (talk >= 0) { talk = -1; redraw = 1; }
         } else if (kd & KEY_A) {
             redraw = 1;
             if (note) { note = NULL; }
@@ -647,7 +658,7 @@ void room_run(u16 *sub, int player, int id)
                     draw_text(fb, font_ui_bin, x, y, row, has ? RGB15(9, 22, 11) : (money >= SHOP_COST[i] ? RGB15(31, 31, 31) : RGB15(15, 10, 10)));
                 }
                 fill_rect(fb, 6, 154, 250, 155, RGB15(20, 16, 6));
-                wrap2(fb, 8, 157, 240, SHOP_DESC[shop], RGB15(26, 28, 31));
+                wrap2(fb, 8, 157, 240, note ? note : SHOP_DESC[shop], RGB15(26, 28, 31));   /* the buy or sell answer */
             }
             fill_rect(fb, 0, 170, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
             if (shop >= 0) draw_text(fb, font_ui_bin, 6, 175, "A: BUY   X: SELL   B: LEAVE", RGB15(28, 26, 12));

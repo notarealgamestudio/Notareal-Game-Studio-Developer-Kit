@@ -173,6 +173,9 @@ int main(void)
 #ifdef SKATE_TEST
     { void skate_test(u16 *); skate_test(sub); }
 #endif
+#ifdef MATCH_PARTNER
+    movein = MATCH_PARTNER;                         // test hook: the partner is at ringside
+#endif
 #ifdef MATCH_TEST
     { extern int skip_player_entrance; skip_player_entrance = 1; } match_type = 0; match_run(sub, C_STEVE, C_VIPER);
 #endif
@@ -183,7 +186,12 @@ int main(void)
     { void arcade_test(u16 *, int); arcade_test(sub, ARCADE_TEST); }
 #endif
 #ifdef ROOM_TEST
-    { void room_run(u16 *, int, int); room_run(sub, C_STEVE, ROOM_TEST); }
+    { void room_run(u16 *, int, int);
+#ifdef ROOM_PARTNER
+      movein = ROOM_PARTNER; dating = ROOM_PARTNER; apartment = 1; money = 500;
+      owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;   // test build: a furnished flat with company
+#endif
+      room_run(sub, C_STEVE, ROOM_TEST); }
 #endif
 #ifdef HH_TEST
     { extern int has_handheld; has_handheld = 1; }    // test build: the handheld is bought, so its game list can be checked

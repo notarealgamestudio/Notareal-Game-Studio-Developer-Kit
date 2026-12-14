@@ -1,6 +1,6 @@
 # ROM pack (14 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-14.zip`
-7,478,029 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
-**ICW Indie Promotion** 2,066,820 B `901b4a1b` (all eight new wrestlers walk the town and sit on the arena card, and
+7,477,855 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
+**ICW Indie Promotion** 2,066,820 B `7180bb42` (all eight new wrestlers walk the town and sit on the arena card, and
 the seven life-sim improvements are in: show night with a booked opponent and a double purse, a sky and a town that
 follow the clock, the partner in the flat and at ringside, a power bill, a seven-day food basket, a once-a-day gift,
 sell-back at half price, phone messages, dates that start with a place, and a warm line for a close friend). The Lakewood crossing now opens east and west as well as north: THE

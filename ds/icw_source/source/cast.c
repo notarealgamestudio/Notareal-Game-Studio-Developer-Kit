@@ -18,6 +18,14 @@
 #include "fc_heather_bin.h"
 #include "fc_dex_bin.h"
 #include "fc_thief_bin.h"
+#include "fc_bmac_bin.h"
+#include "fc_coach_bin.h"
+#include "fc_daisy_bin.h"
+#include "fc_nick_bin.h"
+#include "fc_carmen_bin.h"
+#include "fc_misty_bin.h"
+#include "fc_victor_bin.h"
+#include "fc_yi_bin.h"
 #include "por_steve_bin.h"
 #include "por_austin_bin.h"
 #include "por_python_bin.h"
@@ -33,6 +41,14 @@
 #include "por_heather_bin.h"
 #include "por_dex_bin.h"
 #include "por_ref_bin.h"
+#include "por_bmac_bin.h"
+#include "por_coach_bin.h"
+#include "por_daisy_bin.h"
+#include "por_nick_bin.h"
+#include "por_carmen_bin.h"
+#include "por_misty_bin.h"
+#include "por_victor_bin.h"
+#include "por_yi_bin.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
@@ -41,7 +57,7 @@ void theme_preset(Theme *t, int p);
 #define R8(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 typedef struct {
     const char *name; const void *face, *por; u16 skin; u8 hs, fem; float build, height;
-    u16 hair, hair2, top, pants, boots, accent; u8 overalls, stripes, vest, sleeveless, fin, heel, lodonly;
+    u16 hair, hair2, top, pants, boots, accent; u8 overalls, stripes, vest, sleeveless, fin, heel, lodonly, face64;
 } Def;
 
 static Def D[C_COUNT];
@@ -84,18 +100,20 @@ static void defs(void)
     D[C_HEATHER]  = (Def){ "HEATHER", fc_heather_bin, por_heather_bin, SKIN_HEATHER, HAIR_LONG, 1, 0.88f, 0.90f, R8(72, 136, 240), R8(72, 136, 240), R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .lodonly = 1 };
     D[C_DEX]      = (Def){ "DEX", fc_dex_bin, por_dex_bin, SKIN_DEX, HAIR_BUN, 0, 1.15f, 1.02f, R8(16, 14, 14), R8(16, 14, 14), R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .lodonly = 1 };
     D[C_CAW]      = (Def){ "", 0, caw_portrait };
-    /* ---- the twelve open slots. A slot already works everywhere a wrestler does: the roster pages, a match,
+    /* ---- the eight new wrestlers. The faces come from tools/gen_new_faces.py, the portraits from the same
+     * portrait() as the first fifteen. Clothes, hair, build and role follow each person's own story. */
+    D[C_SLOT1]  = (Def){ "BMAC", fc_bmac_bin, por_bmac_bin, SKIN_BMAC, HAIR_SHORT, 0, 1.10f, 1.00f, R8(56, 38, 26), R8(56, 38, 26), R8(234, 232, 224), R8(40, 44, 52), R8(30, 30, 34), R8(180, 30, 40), .fin = 0, .face64 = 1 };   // the lunch-room chef
+    D[C_SLOT2]  = (Def){ "COACH", fc_coach_bin, por_coach_bin, SKIN_COACH, HAIR_SHORT, 0, 1.14f, 1.00f, R8(140, 138, 136), R8(140, 138, 136), R8(186, 40, 40), R8(28, 30, 40), R8(230, 230, 230), R8(240, 240, 240), .fin = 1, .face64 = 1 };   // sports-obsessed, always drunk
+    D[C_SLOT3]  = (Def){ "DAISY", fc_daisy_bin, por_daisy_bin, SKIN_DAISY, HAIR_LONG, 1, 0.90f, 0.93f, R8(238, 64, 150), R8(150, 30, 90), R8(236, 74, 150), R8(30, 30, 36), R8(240, 240, 240), R8(255, 220, 80), .sleeveless = 1, .fin = 2, .heel = 1, .face64 = 1 };   // crazy, and wants the camera
+    D[C_SLOT4]  = (Def){ "NICK", fc_nick_bin, por_nick_bin, SKIN_NICK, HAIR_BUN, 0, 0.98f, 1.02f, R8(24, 20, 20), R8(24, 20, 20), R8(44, 64, 112), R8(36, 38, 46), R8(24, 24, 28), R8(90, 200, 220), .fin = 1, .heel = 1, .face64 = 1 };   // Chicago tech, drinks, rages
+    D[C_SLOT5]  = (Def){ "CARMEN", fc_carmen_bin, por_carmen_bin, SKIN_CARMEN, HAIR_LONG, 1, 0.92f, 0.95f, R8(44, 28, 24), R8(44, 28, 24), R8(206, 172, 64), R8(28, 26, 34), R8(200, 160, 60), R8(230, 60, 110), .fin = 0, .face64 = 1 };   // LA party, comedy and music
+    D[C_SLOT6]  = (Def){ "MISTY", fc_misty_bin, por_misty_bin, SKIN_MISTY, HAIR_LONG, 1, 0.96f, 0.95f, R8(224, 196, 124), R8(190, 150, 80), R8(212, 44, 60), R8(240, 240, 236), R8(212, 44, 60), R8(255, 255, 255), .fin = 2, .face64 = 1 };   // Papa G's Pizza, flirts with everyone
+    D[C_SLOT7]  = (Def){ "VICTOR", fc_victor_bin, por_victor_bin, SKIN_VICTOR, HAIR_SHORT, 0, 1.02f, 0.97f, R8(170, 168, 162), R8(170, 168, 162), R8(112, 86, 56), R8(70, 62, 50), R8(40, 34, 28), R8(160, 30, 40), .fin = 3, .heel = 1, .face64 = 1 };   // academic, politics and history
+    D[C_SLOT8]  = (Def){ "YI", fc_yi_bin, por_yi_bin, SKIN_YI, HAIR_LONG, 1, 0.94f, 0.92f, R8(20, 18, 20), R8(20, 18, 20), R8(180, 30, 40), R8(32, 34, 44), R8(24, 24, 28), R8(240, 200, 60), .fin = 2, .face64 = 1 };   // tough, friendly, new in town
+    /* ---- the four open slots. A slot already works everywhere a wrestler does: the roster pages, a match,
      * the entrance (it has no theme until one is set) and the town. Fill its name, face, portrait and colours
      * here and it is a finished wrestler; nothing else changes. */
     open_portrait();
-    D[C_SLOT1]  = (Def){ "SLOT 01", 0, slot_por, SKIN_STEVE, HAIR_SHORT,  0, 1.00f, 1.00f, R8(52, 36, 28),  R8(52, 36, 28),  R8(200, 40, 44), R8(46, 46, 60), R8(24, 24, 28), R8(240, 240, 240), .fin = 0 };
-    D[C_SLOT2]  = (Def){ "SLOT 02", 0, slot_por, SKIN_JOE,   HAIR_LONG,   0, 0.94f, 0.99f, R8(18, 16, 20),  R8(18, 16, 20),  R8(40, 80, 180), R8(28, 28, 32), R8(28, 28, 32), R8(230, 190, 40), .fin = 1 };
-    D[C_SLOT3]  = (Def){ "SLOT 03", 0, slot_por, SKIN_DANNY, HAIR_CURLY,  0, 1.18f, 1.06f, R8(132, 86, 56), R8(98, 60, 38),  R8(30, 40, 80),  R8(28, 28, 32), R8(28, 28, 32), R8(110, 110, 120), .sleeveless = 1, .fin = 2 };
-    D[C_SLOT4]  = (Def){ "SLOT 04", 0, slot_por, SKIN_REBECCA, HAIR_PONY, 1, 0.90f, 0.94f, R8(44, 30, 26),  R8(44, 30, 26),  R8(120, 60, 160), R8(50, 74, 130), R8(64, 40, 24), R8(226, 170, 60), .fin = 3 };
-    D[C_SLOT5]  = (Def){ "SLOT 05", 0, slot_por, SKIN_MICHELLE, HAIR_LONG, 1, 0.92f, 0.92f, R8(60, 40, 32), R8(60, 40, 32),  R8(200, 40, 44), R8(28, 28, 32), R8(28, 28, 32), R8(240, 130, 180), .fin = 0 };
-    D[C_SLOT6]  = (Def){ "SLOT 06", 0, slot_por, SKIN_VANE,  HAIR_BUN,    1, 0.90f, 1.01f, R8(156, 156, 164), R8(156, 156, 164), R8(28, 28, 34), R8(28, 28, 34), R8(20, 20, 22), R8(180, 24, 48), .fin = 1 };
-    D[C_SLOT7]  = (Def){ "SLOT 07", 0, slot_por, SKIN_SQUID, HAIR_SHORT,  0, 1.24f, 1.04f, R8(176, 146, 92), R8(176, 146, 92), R8(40, 130, 60), R8(28, 28, 32), R8(28, 28, 32), R8(240, 240, 240), .fin = 2 };
-    D[C_SLOT8]  = (Def){ "SLOT 08", 0, slot_por, SKIN_STEVE, HAIR_BALD,   0, 1.20f, 0.98f, 0, 0, R8(236, 236, 230), R8(26, 26, 30), R8(20, 20, 22), R8(40, 90, 200), .vest = 1, .fin = 3 };
     D[C_SLOT9]  = (Def){ "SLOT 09", 0, slot_por, SKIN_JOE,   HAIR_MOHAWK, 0, 1.02f, 1.05f, R8(220, 180, 60),  R8(220, 180, 60), R8(30, 30, 36), R8(44, 44, 56), R8(200, 200, 200), R8(160, 30, 30), .sleeveless = 1, .fin = 0 };
     D[C_SLOT10] = (Def){ "SLOT 10", 0, slot_por, SKIN_DEX,   HAIR_BUN,    0, 1.10f, 1.03f, R8(16, 14, 14),  R8(16, 14, 14),  R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .fin = 1 };
     D[C_SLOT11] = (Def){ "SLOT 11", 0, slot_por, SKIN_CLIFF, HAIR_SHORT,  0, 1.08f, 0.97f, R8(120, 84, 56),  R8(120, 84, 56), R8(40, 80, 180), R8(190, 170, 130), R8(60, 40, 30), R8(240, 240, 240), .fin = 2 };
@@ -114,7 +132,9 @@ const Theme *cast_theme(int id)
         static const u8 P[C_COUNT][3] = {   // preset, key, tempo
             [C_STEVE] = { 0, 5, 124 }, [C_AUSTIN] = { 0, 10, 116 }, [C_JOE] = { 2, 7, 152 }, [C_MICHELLE] = { 1, 3, 84 }, [C_DANNY] = { 1, 0, 64 },
             [C_REBECCA] = { 2, 0, 132 }, [C_SQUID] = { 0, 2, 108 }, [C_VANE] = { 1, 8, 96 }, [C_THIEF] = { 2, 1, 120 }, [C_MONTE] = { 0, 7, 100 },
-            [C_CLIFF] = { 0, 0, 140 } };
+            [C_CLIFF] = { 0, 0, 140 },
+            [C_SLOT1] = { 0, 4, 130 }, [C_SLOT2] = { 2, 1, 146 }, [C_SLOT3] = { 1, 9, 158 }, [C_SLOT4] = { 0, 6, 118 },
+            [C_SLOT5] = { 1, 11, 92 }, [C_SLOT6] = { 2, 2, 136 }, [C_SLOT7] = { 1, 8, 84 }, [C_SLOT8] = { 0, 7, 150 } };
         for (int i = 0; i < C_COUNT; i++) if (P[i][2]) { theme_preset(&TH[i], P[i][0]); TH[i].key = P[i][1]; TH[i].tempo = P[i][2]; TH[i].used = 1; }
     }
     if (id == C_CAW) return caw_theme.used ? &caw_theme : NULL;
@@ -135,7 +155,10 @@ const Look *cast_look(int id)
         *l = (Look){ .skin = d->skin, .hair = d->hair, .hair2 = d->hair2, .top = d->top, .pants = d->pants, .boots = d->boots, .accent = d->accent,
             .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
             .vest = d->vest, .sleeveless = d->sleeveless };
-        if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
+        /* face64: the new faces are 64x64 painted wraps (4.6 KB) instead of the 128x128 photo wraps (16.9 KB), because
+         * the eight extra photo-sized maps did not fit the RAM the ROM is loaded into. */
+        if (d->face && d->face64) { l->faceTex = load_face64(d->face); l->face2x = 0; }
+        else if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
         else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);
         build_look2(l, d->lodonly);
     }

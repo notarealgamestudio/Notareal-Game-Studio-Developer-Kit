@@ -1234,3 +1234,41 @@ u32 pg_now = kh & pgmask, pg = ((k & pgmask) | pg_now) & ~pg_prev; pg_prev = pg_
 
 ROM `icw_wrestling.nds` 2,012,548 B, md5 `caf8b4f3e63daded2c24e72ced75efed`. Not checked: the pen on the handheld, a
 tap on a wrestler on page 2, and a tap during a match.
+
+## 24. The eight new wrestlers (2026-12-14)
+
+The owner gave eight backstories and asked for the wrestlers and their portraits. The twelve open slots in
+`cast.c` were the place made for this, so slots 1 to 8 are the eight new people and slots 9 to 12 stay open.
+
+| Slot | Name | Reading of the backstory | Hair and clothes |
+|---|---|---|---|
+| 1 | BMAC | chef in a tech company lunch room, northern California | short brown, white chef coat, dark trousers, red trim |
+| 2 | COACH | drunk and sports obsessed | grey crop, red windbreaker, white boots |
+| 3 | DAISY | crazy, wants the attention | long pink, pink top, white boots, heel |
+| 4 | NICK | Chicago tech, drinks and rages | black topknot, blue hoodie, heel |
+| 5 | CARMEN | Los Angeles party life, comedy and music | long dark hair, gold top, gold boots |
+| 6 | MISTY | Papa G's Pizza, proud of her body, flirts | long blonde, Papa G's red top, white trousers |
+| 7 | VICTOR | academic, politics and history, creepy | grey thin hair, brown tweed, red tie, heel |
+| 8 | YI | new in town, tough, friendly, from China | long black hair, red top |
+
+Each one also has an entrance theme, a finisher and a heel flag, so they work everywhere a wrestler already did: the
+picker, a match, the rumble, the town and the entrance.
+
+**Faces and portraits.** The new face wraps are not from photos. No photo of these eight arrived with the request, and
+`refs/photos` (where the first fifteen wraps came from) is not in this repository, so `tools/gen_new_faces.py` builds
+each wrap from two wraps that are already in `data/`: it blends them, tints the skin and draws the person's own hair
+with the same helpers as the first fifteen. The portrait is then made by the same `portrait()` as the other fifteen, so
+a tile on page 2 is drawn exactly like a tile on page 1. If the owner later supplies `bmac_facewrap.jpg` and the rest,
+they go into `refs/photos`, the names go into `SRC` in `gen_faces_photo.py`, and the photo then wins.
+
+**The size limit that shaped it.** The eight wraps at 128x128 (16,896 B each, as the photo wraps are) overflowed the
+EWRAM the ROM is loaded into by 51,840 B and the link failed. The new wraps are 64x64 (4,608 B each), which is the
+painted-face size the engine already draws, so `load_face64()` in `arena.c` was added and the eight cast entries set
+`face64`; the first fifteen keep their 128x128 photo wraps. ROM 2,083,204 B, md5 `0d1aa84e`, header intact.
+
+**Seen in DeSmuME** (`tools/dsrun.py`): one `R` on `CHOOSE YOUR WRESTLER` shows `PAGE 2/2` with BMAC, COACH, DAISY,
+NICK, CARMEN, MISTY, VICTOR, YI and the four open slots, each new name over its own portrait
+(`screens/roster_new_wrestlers.png`). A test build whose `MATCH_TEST` line starts BMAC against CARMEN shows both in the
+ring with the 64x64 faces on their heads, their portraits in the health bars, and a working match
+(`screens/new_wrestler_match.png`, `screens/new_wrestler_match_action.png`). Frame 120 of the shipped ROM is the studio
+logo, as it was before this change. Not checked: the handheld, and the other six new wrestlers in a match.

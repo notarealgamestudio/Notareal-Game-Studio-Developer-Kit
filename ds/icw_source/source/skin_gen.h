@@ -14,3 +14,13 @@
 #define SKIN_HEATHER RGB15(23, 15, 12)
 #define SKIN_DEX RGB15(19, 12, 9)
 #define SKIN_THIEF RGB15(27, 24, 24)
+
+/* ---- the eight new wrestlers (tools/gen_new_faces.py) */
+#define SKIN_BMAC RGB15(23, 16, 12)
+#define SKIN_COACH RGB15(24, 16, 12)
+#define SKIN_DAISY RGB15(22, 14, 11)
+#define SKIN_NICK RGB15(20, 11, 8)
+#define SKIN_CARMEN RGB15(22, 14, 11)
+#define SKIN_MISTY RGB15(22, 14, 11)
+#define SKIN_VICTOR RGB15(23, 16, 13)
+#define SKIN_YI RGB15(21, 13, 11)

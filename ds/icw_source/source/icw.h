@@ -193,6 +193,7 @@ int cast_fin(int id);
 int cast_heel(int id);
 extern const char *FIN_NAME[4];
 int load_face(const void *bin);
+int load_face64(const void *bin);   // a 64x64 painted face: 512 bytes of palette + 64x64 indices
 void build_look2(Look *lk, int lodonly);
 extern int wr_lod;
 void caw_run(u16 *sub);

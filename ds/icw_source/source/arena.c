@@ -57,6 +57,16 @@ int load_face(const void *bin)
     return id;
 }
 
+int load_face64(const void *bin)
+{
+    int id;
+    glGenTextures(1, &id);
+    glBindTexture(0, id);
+    if (!glTexImage2D(0, 0, GL_RGB256, 64, 64, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, (const u8 *)bin + 512)) tex_fail++;
+    glColorTableEXT(0, 0, 256, 0, 0, (const u16 *)bin);
+    return id;
+}
+
 void poly(int alpha, int id) { PFMT(POLY_ALPHA(alpha) | POLY_CULL_NONE | POLY_ID(id)); }
 
 // Untextured box with simple face shading.

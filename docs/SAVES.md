@@ -1,0 +1,67 @@
+# In-game saves: the wrestling game, the skateboarding game and Legend Of Stevie
+
+Owner asked for this after the story slice: how do these three DS games keep a save on the Anbernic RG DS Plus?
+
+## 1. Where each game is today
+
+| Game | Engine | Save today | State |
+| --- | --- | --- | --- |
+| Legend Of Stevie | `ds/engine/stevie3d` | cart EEPROM only, 512-byte record (`STV4`), magic + CRC | Written, never seen: the emulator answers "no chip" (type -1) |
+| Wrestling (ICW) | `ds/engine/wrestling` | was a stub that always failed | Cart EEPROM record (`WRVS`) added this session; built, not run |
+| Skateboarding (Glorified Crew) | `ds/engine/skate3d` | cart EEPROM with read-back, then a DLDI file as fallback | The most complete of the three; unchanged |
+
+## 2. What a DS save can be
+
+| Option | What it is | Works on | Limits |
+| --- | --- | --- | --- |
+| Cart EEPROM / FLASH | The chip inside the DS game card: 4 Kbit (512 B), 64 Kbit (8 KB), 512 Kbit (64 KB) EEPROM, or 2 Mbit FLASH | Every real card, and every emulator that emulates a card (DraStic, melonDS, DeSmuME) | Needs the chip to answer; FLASH must be erased first |
+| DLDI + libfat file | Read and write `.sav` on the flashcart's SD card through a driver the loader patches in | Flashcarts (R4 and friends), and emulators that emulate DLDI | DraStic does **not** patch a DLDI driver, so this cannot save on the owner's handheld; it also needs `dldiSetMode(DLDI_MODE_ARM9)` because this kit's ARM7 has no driver |
+| NitroFS | Read the ROM's own files | Homebrew | Read only, so not a save |
+| No save | Run only | — | Everything is lost at power-off |
+
+The three games all use the same two functions in libnds: `cardEepromGetType()`, `cardReadEeprom()`, `cardWriteEeprom()`
+(and `cardEepromSectorErase()` for FLASH). That is the road that works on the owner's device, because DraStic emulates the
+cart chip and writes its own save file next to the ROM.
+
+## 3. Why "no chip" appears when a chip is there
+
+1. **The ID command is not answered.** `cardEepromGetType()` sends the EEPROM RDID command and returns -1 when nothing
+   answers. libnds's own header says the ID read "doesn't work well, most chips give ff,ff". DeSmuME printed
+   `BackupDevice: size = 64 Kbit` and still returned -1 to the ROM.
+2. **The write was read too early.** A DS EEPROM takes a few milliseconds to commit a page. A write-then-read probe with
+   no wait reads the old bytes and looks like a dead chip. Both the probe and the save now wait three frames
+   (`swiWaitForVBlank`) before the read-back.
+3. **The write is not verified.** A save that is never read back can be a save that never happened. Every game should
+   compare the record it reads with the record it wrote and say so on screen.
+
+Measured in this workspace, after both fixes: Legend Of Stevie still prints `NO SAVE CHIP (TYPE -1) - THIS RUN ONLY` in
+DeSmuME, so DeSmuME is not providing a writable chip to this homebrew ROM at all. That is an emulator-side limit here, not
+a code path that can be finished in this workspace.
+
+## 4. What each game should do (the plan)
+
+1. **Ask the chip first.** `cardEepromGetType()`; accept 1, 2 or 3 and check `cardEepromGetSize()` against the record.
+2. **Probe with a wait** when the answer is -1: write a small pattern at the far end of the chip (never at byte 0), wait
+   three frames, read it back. Type 2 first (64 Kbit, the common one), then type 1.
+3. **Write the record with a header** `[magic][length][crc][data]` from byte 0, in whole chip units (8, 128 or 256 bytes).
+4. **Read it back** and compare. Only then say "SAVED". Say the chip type on screen: `SAVE CHIP TYPE 2 - WRITES AND READS BACK`.
+5. **Fall back to a DLDI file** only when no chip answers, and never as the first choice (see the DraStic note above).
+6. **Retry the probe** a second into the game: some cards are not ready at frame 0. Legend Of Stevie already retries at
+   frames 60, 180 and 400.
+
+## 5. What to test on the handheld
+
+1. Copy the `.nds` to `roms/NDS` and open it in DraStic.
+2. In DraStic, set **Save type** for the game to **EEPROM 64K** if the game says "no chip" (some builds only guess).
+3. Change something that saves (Legend Of Stevie: move a marker on the level page and close the page; Wrestling: leave the
+   create-a-wrestler screen; Skate: finish a goal), then check the bottom screen says the save went in.
+4. Close the game, open it again, and look that the change is still there.
+5. RetroArch with the melonDS core writes `.srm` next to the ROM; the same test applies.
+
+## 6. Verified / not verified
+
+- Built: all three ROMs. `nr_stevie3d.nds` 136,068 B md5 `6d20b574b0f999a6bceadade47b3a8a5`; `nr_wrestling.nds`
+  md5 `3aa85d87e225ece94e67a2849125bead`.
+- Seen: the save path refusing with a readable message in DeSmuME (type -1), and the tune page's honest line.
+- Not seen: any record surviving a restart, because no chip answers in this workspace. The wrestling save has never been
+  run at all — it is the skate3d pattern with the wait and the read-back, and it needs the owner's device to prove it.

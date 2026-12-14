@@ -1616,7 +1616,7 @@ static void mission_page(void)
               grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
     text(6, 4, "MISSIONS - SELECT CLOSES", gold);
-    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(168, 4, b, wh);
+    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(160, 4, b, wh);
     text(6, 18, "ASH", gold);
     for (int i = 0; i < ASH_N; i++)
     {
@@ -1842,8 +1842,8 @@ static void tune_page(void)
         int y = 25 + (TUNE_ROWS * 12 - 2 - h) * ttop / (TUNE_N - TUNE_ROWS > 0 ? TUNE_N - TUNE_ROWS : 1);
         rect(246, y, 3, h < 3 ? 3 : h, wh);
     }
-    if (svType > 0) text(6, 162, "THEY ARE LIVE, AND THE SAVE KEEPS THEM", gr);
-    else { sprintf(b, "NO SAVE CHIP (TYPE %d) - LIVE ONLY", svType); text(6, 162, b, red); }
+    if (svType > 0) { sprintf(b, "SAVE CHIP TYPE %d - WRITES AND READS BACK", svType); text(6, 162, b, gr); }
+    else { sprintf(b, "NO SAVE CHIP (TYPE %d) - THIS RUN ONLY", svType > -2 ? svType : -1); text(6, 162, b, red); }
     if (svMsg && svMsgT > 0.0f) text(6, 172, svMsg, gold);
     else
     {
@@ -1893,23 +1893,30 @@ static u32 sv_unit(int t) { return t == 2 ? 128 : (t == 3 ? 256 : 8); }
 // Not every emulator or cartridge answers the ID probe that cardEepromGetType() sends. When it says "no chip", write
 // eight test bytes near the end of the smallest chip and read them back for type 1, then for type 2. The test sits at
 // the far end of the chip, not at the start, so it cannot damage the record this code reads at address 0.
+// The write-and-read-back test. A DS EEPROM takes a few milliseconds to commit a page, and an emulator that models the
+// chip does the same: reading straight after the write gets the old bytes and the probe then reports "no chip" even
+// when a 64 Kbit chip is attached. Wait three frames between the write and the read. Type 2 is tried first because it is
+// the 64 Kbit chip that nearly every DS cart and emulator has.
+static int sv_probe(int t)
+{
+    static const u8 pat[8] = { 0x53, 0x54, 0x56, 0x31, 0xA5, 0x5A, 0x11, 0x22 };
+    static u8 w[256], back[256];
+    u32 unit = sv_unit(t), at = (t == 1 ? 512u : 8192u) - unit;
+    memset(w, 0, sizeof w); memcpy(w, pat, 8);
+    memset(back, 0, sizeof back);
+    cardWriteEeprom(at, w, unit, t);
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    cardReadEeprom(at, back, unit, t);
+    return memcmp(back, pat, 8) ? 0 : t;
+}
 static int sv_type(void)
 {
     if (svType != -2) return svType;
     svType = cardEepromGetType();
     if (svType > 0) return svType;
-    static const u8 pat[8] = { 0x53, 0x54, 0x56, 0x31, 0xA5, 0x5A, 0x11, 0x22 };
-    static u8 w[256], back[256];
     svType = -1;
-    for (int t = 1; t <= 2; t++)
-    {
-        u32 unit = sv_unit(t), at = t == 1 ? 512 - unit : 8192 - unit;
-        memset(w, 0, sizeof w); memcpy(w, pat, 8);
-        memset(back, 0, sizeof back);
-        cardWriteEeprom(at, w, unit, t);
-        cardReadEeprom(at, back, unit, t);
-        if (!memcmp(back, pat, 8)) { svType = t; break; }
-    }
+    if (sv_probe(2)) { svType = 2; return svType; }
+    if (sv_probe(1)) { svType = 1; return svType; }
     return svType;
 }
 static void sv_fill(StevSave *s)
@@ -1952,18 +1959,24 @@ static void sv_save(void)
     memset(buf, 0, sizeof buf); memcpy(buf, &s, sizeof s);
     if (t == 3) cardEepromSectorErase(0);
     for (u32 a = 0; a < n; a += unit) cardWriteEeprom(a, buf + a, unit, t);
+    // A write is only a save when the chip gives the record back. Wait for the commit, read it and compare.
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    memset(buf, 0, sizeof buf);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(a, buf + a, unit, t);
+    if (memcmp(buf, &s, sizeof s)) { svOK = 0; svMsg = "THE CHIP DID NOT KEEP IT"; svMsgT = 3.0f; return; }
     svOK = 1; svMsg = "SAVED TO THE CARTRIDGE"; svMsgT = 2.6f;
 }
 static void sv_load(void)
 {
     static StevSave s; static u8 buf[SV_BUF];
     int t = sv_type();
-    if (t <= 0 || sizeof s > SV_BUF) return;
+    if (t <= 0 || sizeof s > SV_BUF) { svOK = 0; return; }
     u32 unit = sv_unit(t), n = ((u32)sizeof s + unit - 1) / unit * unit;
     memset(buf, 0, sizeof buf);
     for (u32 a = 0; a < n; a += unit) cardReadEeprom(a, buf + a, unit, t);
     memcpy(&s, buf, sizeof s);
-    if (s.magic != SV_MAGIC || s.crc != sv_crc((u8 *)&s + 8, sizeof s - 8)) return;   // blank or damaged: defaults
+    if (s.magic != SV_MAGIC || s.crc != sv_crc((u8 *)&s + 8, sizeof s - 8))
+    { svOK = svType > 0; return; }                                                  // blank or damaged: defaults
     spawnX = s.spawn[0]; spawnZ = s.spawn[1];
     memcpy(POST, s.post, sizeof POST);
     memcpy(PILL, s.pill, sizeof PILL);
@@ -2025,6 +2038,12 @@ static void setup_world(void)
     stevieUnlocked = 1; ghostStage = 1; hero = 0;
     ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;   // test build: the ghost stands in front of Ash
     for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+#elif STORY_TEST == 4        // test build only: Stevie at the start of her four, the ghost stays where he lives
+    stevieUnlocked = 1; hero = 1; ghostStage = 1;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+#elif STORY_TEST == 3        // test build only: three of Ash's four are done IN THE WORLD and the shrine is not, so
+    chest.open = 1; tower.done = 1;                     // clearing the shrine is the fourth, and the real unlock runs
+    for (int i = 0; i < FOE_N; i++) kindKilled[i] = 1;
 #endif
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
     for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)

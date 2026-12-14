@@ -1,3 +1,34 @@
+## 2026-12-14 - Freebuff - Finish Legend Of Stevie, then saves for three games
+
+Owner: "okay finish up anything that makes the game incomplete, after that I want to look into solutions to havin in game
+saves for the wrestling game the skateboarding game and the legend of Stevie".
+
+1. Gaps closed in `ds/engine/stevie3d`:
+   - The live unlock is now proven in one run: three of Ash's four true in the world, the shrine cleared as the fourth,
+     `STEVE IS BACK. STEVIE CAN WALK HERE NOW` in the same run, `STAMINA 125`. `shots/stevie3d_unlock.png`.
+   - Stevie's find proven: start at the lantern, missions page reads `FIND STEVE'S LANTERN  DONE`, `PLAYING: STEVIE`.
+     `shots/stevie3d_find.png`.
+   - The save path: `sv_probe()` writes a pattern at the far end of the chip, waits three frames for the commit, reads it
+     back; `sv_save()` reads the whole record back and only says `SAVED TO THE CARTRIDGE` when it matches, else
+     `THE CHIP DID NOT KEEP IT`; the page prints the chip type. Test builds `-DSTORY_TEST=3` (three missions true, the
+     shrine not) and `-DSTORY_TEST=4` (Stevie at her first find) made the two runs above possible.
+   - Missions page: `PLAYING:` no longer runs off the right edge.
+   - Still open and reported as such: sound effects (all seven PSG channels are taken by the music), a dodge roll, items,
+     the run/glide rows, and the save proof itself.
+
+2. Saves, the owner's next question. `docs/SAVES.md` writes up the options and the measurements:
+   - Cart EEPROM/FLASH is the road that works on the RG DS Plus under DraStic (it emulates the cart chip).
+   - DLDI + libfat cannot be the first choice: DraStic does not patch a DLDI driver, and this kit's ARM7 has none, so it
+     needs `dldiSetMode(DLDI_MODE_ARM9)` and only helps on real flashcarts.
+   - `cardEepromGetType()` returns -1 for this homebrew ROM in DeSmuME even though DeSmuME reports a 64 Kbit device, and
+     it still does after the wait and the read-back, so nothing can be proven here. The handheld test steps are in the doc.
+   - Wrestling: `save_write`/`save_read` were stubs that always failed, so a created wrestler and the career were lost.
+     They are now a real `[magic][len][crc][data]` record over the cart chip with the same wait and read-back.
+     `nr_wrestling.nds` built, md5 `3aa85d87e225ece94e67a2849125bead`; never run.
+   - Skateboarding already had the chip-with-verify plus a DLDI fallback, so it is unchanged and is the reference pattern.
+
+ROM `nr_stevie3d.nds` 136,068 B, md5 `6d20b574b0f999a6bceadade47b3a8a5`. Checks: docs 86, knowledge 41, tasks 36 pass.
+
 ## 2026-12-14 - Freebuff - Legend Of Stevie: Stevie, Ash, old Steve and the word he never says
 
 Owner gave the story: "Stevie is a tan white woman with red hair and Ash is her brother with the same skin tone with dark

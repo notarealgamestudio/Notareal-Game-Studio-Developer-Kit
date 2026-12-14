@@ -1,7 +1,8 @@
 # Legend Of Stevie — status table
 
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
-Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 136,068 bytes, md5 `cfab15fd3c82af9605049f982c62ae28`.
+Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 136,068 bytes, md5 `6d20b574b0f999a6bceadade47b3a8a5`.
+Save research for all three games: `docs/SAVES.md`.
 Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`. Story bible: `docs/LEGEND_OF_STEVIE_STORY.md`.
 
 Allowed states only: `not started`, `in progress`, `implemented (untested)`, `emulator-tested (evidence)`,
@@ -33,9 +34,10 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Stevie as a second playable character (red hair, same skin as Ash) | emulator-tested | `shots/stevie3d_stevie.png`; HERO row on the game page |
 | Ash has dark brown hair, Stevie red, one skin tone for both | emulator-tested | `shots/stevie3d_stevie.png`, `shots/stevie3d_next.png` |
 | Ash's four missions with a next-objective line on the panel | emulator-tested | `shots/stevie3d_next.png` (`NEXT: OPEN THE CHEST`) |
-| Stevie's four missions (lantern, coat, letter, tell Steve) | emulator-tested (list) / implemented (untested) (finds) | `shots/stevie3d_missions.png`; a find needs a walk, not reached here |
+| Stevie's four missions (lantern, coat, letter, tell Steve) | emulator-tested | `shots/stevie3d_find.png` (`FIND STEVE'S LANTERN` reads `DONE`, `PLAYING: STEVIE`) |
 | Missions page (fourth page under SELECT) | emulator-tested | `shots/stevie3d_missions.png` |
-| Steve's ghost, partly transparent, after Ash's four | emulator-tested (drawing and lines) / implemented (untested) (the live unlock) | `shots/stevie3d_steve_hint.png` |
+| Steve's ghost, partly transparent, after Ash's four | emulator-tested | `shots/stevie3d_steve_hint.png` |
+| The live unlock: the fourth mission clears and Steve comes back in the same run | emulator-tested | `shots/stevie3d_unlock.png` (`STEVE IS BACK. STEVIE CAN WALK HERE NOW`, STAMINA 125) |
 | Steve's hints never name him father; the mother is never mentioned | in the text | `source/main.c` STEVE_HINT; rules in `docs/LEGEND_OF_STEVIE_STORY.md` |
 | Steve's affirmations after Stevie's four | emulator-tested | `shots/stevie3d_steve_love.png` (`I AM PROUD OF WHO YOU BECAME`) |
 | Story in the save (`story[26]`, STV4) | implemented (untested) | The chip still does not answer |
@@ -58,6 +60,7 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Music heard (pitch, mix, drums) | implemented (untested) | The harness runs muted and captures no audio |
 | BOSS track switches itself near an enemy | implemented (untested) | Written at 9 m; no run read the footer after a switch |
 | Sound effects | not started | The music is the only sound |
-| Save file | implemented (untested) | `sv_save`/`sv_load` over card EEPROM; no chip answered in the emulator |
+| Save file | implemented (untested) | `sv_save`/`sv_load` over card EEPROM; no chip answered in the emulator (see `docs/SAVES.md`) |
+| Save probe waits for the chip and verifies the read-back | emulator-tested (refusal path) | Tune page reads `NO SAVE CHIP (TYPE -1) - THIS RUN ONLY`; the wait and the compare are in `sv_probe`/`sv_save` |
 | Boot inside 2 s, no boot film | emulator-tested | `shots/stevie3d_three_enemies_boot.png` (frame 120 is the plateau) |
 | Frame rate on real hardware | not started | Emulator timing is not a DS measurement |

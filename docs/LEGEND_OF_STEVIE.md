@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **136,068 bytes**, md5 `cfab15fd3c82af9605049f982c62ae28`. It boots straight into the
+Result: `nr_stevie3d.nds`, **136,068 bytes**, md5 `6d20b574b0f999a6bceadade47b3a8a5`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -461,6 +461,10 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   (`shots/stevie3d_next.png`). `A` advanced the ghost's dialogue in both stages.
 - **Not verified: the live unlock.** It needs the chest, the shrine, the tower and all three kinds of foe in one session,
   and the harness runs at about one frame a second, so the switch was reached with a test build (`-DSTORY_TEST`) instead.
+- Seen in DeSmuME, the save refusal, on this ROM (`6d20b57…`): the tune page reads `NO SAVE CHIP (TYPE -1) - THIS RUN
+  ONLY`. The probe now waits three frames for the chip to commit and reads the pattern back before it accepts a type,
+  and a save is only called a save when the record reads back equal; both are written and neither can pass here, because
+  DeSmuME gives this homebrew ROM no chip. The options for all three games are in `docs/SAVES.md`.
 - **Not verified: the save file.** `cardEepromGetType()` and the write-and-read fallback both return `-1` in this
   emulator at save types 1, 2 and 5, and a retry at frames 60, 180 and 400 does not change that, so the tune page prints
   `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not

@@ -226,6 +226,16 @@ void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int 
 
 void npc_look(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int beard, int top, int pants, int boots, float height, float build)
 { npc_look_p(lk, sex, skin, hair, hairc, eyes, beard, top, pants, boots, height, build, 0); }
+/* A 46x46 portrait card for a townsperson. It paints the same face as their body and converts it on the CPU, so no
+ * texture is uploaded and nothing is left in VRAM. */
+void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u16 *out)
+{
+    int save[O_N]; memcpy(save, opt, sizeof opt);
+    opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = eyes; opt[O_BEARD] = beard;
+    paint_face();
+    face_to_portrait(face_tex, out);
+    memcpy(opt, save, sizeof opt);
+}
 void caw_init(void) { do_load(); apply(); }
 void game_save(void) { do_save(); }
 

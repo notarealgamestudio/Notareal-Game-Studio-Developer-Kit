@@ -160,6 +160,8 @@ enum { UN_STEVE, UN_REBECCA, UN_AUSTIN, UN_JOE, UN_SQUID, UN_COUNT };
 extern int unlocks[UN_COUNT];
 int pick_cast(u16 *sub, const char *title, const int *ids, int n, void (*top)(void));
 void npc_look(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int beard, int top, int pants, int boots, float height, float build);
+void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u16 *out);   // 46x46 card, no texture
+const u16 *town_portrait(int i);   // the same card for a townsperson, or 0 (rooms.c)
 void world_run(u16 *sub, int player);
 void interior_run(u16 *sub, int player);
 void story_run(u16 *sub, int player);

@@ -1379,3 +1379,33 @@ face and arms are Austin's deep brown. Not checked: the handheld, and a side-by-
 `cast_name()` and `cast_portrait()`, which index `D[id]` with no bounds check. A date with any of them reads past the
 cast table. Guard both functions before relying on those dates.
 
+## 28. The date scene works for the three women of Ponyville (2026-12-14)
+
+Owner: "Check the date cutscene for Janice, Hemavati and Mariah. Their ids are past the cast table, so fix the
+out-of-bounds read in cast_name and cast_portrait before those dates are trusted."
+
+**The read.** `cast_name(105..107)` and `cast_portrait(105..107)` indexed `D[]`, which has `C_COUNT` (28) entries. Both
+now return `""` and `0` for any id outside `0..C_COUNT-1`, so no caller can read past the table.
+
+**The date scene.** `date_run()` took a cast id and asked the cast for the name and the picture. It now takes the
+`NpcDef` itself. A wrestler still uses `cast_portrait()`; a townsperson uses `d->name` and a new `town_portrait()`, and
+the portrait frame is skipped when a person has no card, rather than drawing a missing picture.
+
+**The portrait card.** `npc_portrait()` in `caw.c` paints the same face as the person's body with the creator's own
+face painter and converts it to a 46x46 card on the CPU: no texture upload, no VRAM use. `rooms.c` keeps one 4 KB card
+and rebuilds it when the person changes. Janice, Hemavati (Austin's tone) and Mariah have one.
+
+**The dates could not happen at all.** `npc_extra()` returned `EXT_NONE` for every id of 100 or more, so the three
+Ponyville women never offered ASK THEM OUT. The opposite-sex test also read `cast_fem(106)`, which returns 0 for an id
+past the table, so it would have seen a woman as a man. Now the three lovers (the `love` slot) are allowed through, and
+their sex is taken as female; the other townsfolk stay friends only, so an ambiguous town id is never stored in the
+save as a partner.
+
+**The saved name.** `dating` and `movein` store the town id. The bottom screen read `cast_name()` for that id, which
+would now print nothing, so `person_name()` maps 105, 106 and 107 to JANICE, HEMAVATI and MARIAH and leaves every other
+id to the cast table.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `6573c28e`. Seen in DeSmuME with a test build that calls the scene for id 106:
+A NIGHT OUT, the name HEMAVATI, her portrait card in Austin's tone, and the beat text. Not checked: the handheld, the
+ASK THEM OUT row on screen, the move-in status line, and a date reached by walking up to her and talking.
+

@@ -786,7 +786,9 @@ enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR };
 static int locked_pair(int c) { return c == C_STEVE || c == C_REBECCA; }
 static int npc_extra(const NpcDef *d, int k)
 {
-    if (d->cast >= 100 || locked_pair(d->cast)) return EXT_NONE;
+    /* The town's own people keep ids past the cast table. The three women of Ponyville (love 1..3) are the ones you
+     * can court; the other townsfolk stay friends, so their ids are never stored as a partner. */
+    if (locked_pair(d->cast) || (d->cast >= 100 && !d->love)) return EXT_NONE;
     if (dating == (signed char)d->cast) {
         int first = (k == 0 && apartment && movein < 0) ? EXT_MOVEIN : EXT_NONE;
         if (k == 0) return first ? first : EXT_BREAKUP;
@@ -794,20 +796,22 @@ static int npc_extra(const NpcDef *d, int k)
         return EXT_NONE;
     }
     if (k == 0) {
-        if (dating < 0 && cast_fem(d->cast) != cast_fem(who_player) && npc_pts(d) >= 2) return EXT_DATE;
+        int her = d->love ? 1 : cast_fem(d->cast);     // the three lovers are women; their ids are past the cast table
+        if (dating < 0 && her != cast_fem(who_player) && npc_pts(d) >= 2) return EXT_DATE;
         return npc_pts(d) >= 3 ? EXT_FAVOUR : EXT_NONE;
     }
     return EXT_NONE;
 }
 /* the date: three beats with the person's portrait, the way the story scenes cut */
-static void date_run(int cid)
+static void date_run(const NpcDef *d)
 {
+    int cid = d->cast;
     static const char *BEAT[3] = {
         "You meet in the Walton Market lot. They are already there, ten minutes early, pretending not to look for you.",
         "The diner gives you the booth by the window. Two coffees, one pie, and an hour that goes too fast.",
         "The road out to the lake is dark and quiet. They walk you back to your door and do not hurry about it.",
     };
-    const u16 *pp = cast_portrait(cid);
+    const u16 *pp = cid < 100 ? cast_portrait(cid) : town_portrait(cid - 100);
     int s = 0;
     while (s < 3) {
         u16 *fb = ui_back;
@@ -816,7 +820,7 @@ static void date_run(int cid)
         draw_text(fb, font_big_bin, 8, 5, "A NIGHT OUT", RGB15(31, 26, 8));
         draw_text(fb, font_ui_bin, 8, 32, clock_str(), RGB15(22, 24, 30));
         if (pp) for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(60 + yy) * 256 + 12 + xx] = pp[yy * 46 + xx] | BIT(15);
-        draw_text(fb, font_big_bin, 66, 46, cast_name(cid), RGB15(31, 20, 12));
+        draw_text(fb, font_big_bin, 66, 46, d->name, RGB15(31, 20, 12));
         wrap_text(fb, 66, 64, 180, BEAT[s], 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
         ui_flip(sub);
@@ -859,7 +863,7 @@ static void talk_apply(const NpcDef *d, int i)
         dating = d->cast;
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
-        date_run(d->cast);
+        date_run(d);
         sprintf(talk_buf, "%s says yes. One date on the books.", d->name);
         break;
     case EXT_MOVEIN:
@@ -880,6 +884,15 @@ static void talk_apply(const NpcDef *d, int i)
     }
 }
 static const char *talk_reply_text(const NpcDef *d, int i) { return i < 3 ? (d->reply[i] ? d->reply[i] : "") : talk_buf; }
+/* A saved partner id is either a wrestler or one of the three women of Ponyville, whose ids are past the cast table.
+ * The cast table answers for the wrestlers; the three lovers get their names here. */
+static const char *person_name(int id)
+{
+    if (id == 105) return "JANICE";
+    if (id == 106) return "HEMAVATI";
+    if (id == 107) return "MARIAH";
+    return cast_name(id);
+}
 
 static void phone_draw(float px, float pz, float pyaw)
 {
@@ -948,8 +961,8 @@ static void phone_draw(float px, float pz, float pyaw)
         char sb[64]; int n2 = 0;
         if (job >= 0) n2 += sprintf(sb + n2, "%s", JOB_NAME[job]); else n2 += sprintf(sb + n2, "NO JOB");
         if (apartment) n2 += sprintf(sb + n2, "  HOME");
-        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", cast_name(movein));
-        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", cast_name(dating));
+        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", person_name(movein));
+        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", person_name(dating));
         if (player_belts || has_belt) n2 += sprintf(sb + n2, "  CHAMP");
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);

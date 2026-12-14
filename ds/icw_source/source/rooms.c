@@ -411,6 +411,21 @@ const Look *town_look(int i)
     }
     return &town[i % 8];
 }
+/* The 46x46 portrait card for a townsperson, painted with the same face painter as their body. Only the three women
+ * of Ponyville are ever dated, so those three have a card; the rest return 0 and the date scene shows the text alone. */
+const u16 *town_portrait(int i)
+{
+    static u16 buf[46 * 46];
+    static int built = -1;
+    if (i < 5 || i > 7) return 0;
+    if (built != i) {
+        built = i;
+        if (i == 5) npc_portrait(1, 1, HAIR_LONG, 4, 3, 0, buf);            /* JANICE */
+        else if (i == 6) npc_portrait(1, 8, HAIR_BUN, 1, 2, 0, buf);        /* HEMAVATI, Austin's tone */
+        else npc_portrait(1, 4, HAIR_CURLY, 0, 5, 0, buf);                  /* MARIAH */
+    }
+    return buf;
+}
 
 static void wrap2(u16 *fb, int x, int y, int w, const char *s, u16 col)
 {

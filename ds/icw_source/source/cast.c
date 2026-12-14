@@ -120,8 +120,10 @@ static void defs(void)
     D[C_SLOT12] = (Def){ "SLOT 12", 0, slot_por, SKIN_VIPER, HAIR_SHORT,  0, 1.14f, 1.07f, R8(90, 160, 110), R8(90, 160, 110), R8(220, 180, 50), R8(28, 28, 32), R8(200, 60, 40), R8(250, 250, 250), .fin = 3 };
 }
 
-const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].name; }
-const void *cast_portrait(int id) { defs(); return D[id].por; }
+/* The town's own people carry ids past the cast table. Every caller now gets nothing for such an id instead of
+ * reading past D[]: the date scene asks the town for a name and a portrait when the id is not a wrestler. */
+const char *cast_name(int id) { defs(); if (id < 0 || id >= C_COUNT) return ""; return id == C_CAW ? caw_name : D[id].name; }
+const void *cast_portrait(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return D[id].por; }
 int cast_fin(int id) { defs(); return id == C_CAW ? caw_fin : D[id].fin; }
 int cast_heel(int id) { defs(); return D[id].heel; }
 /* 1 for a woman. The Women's Title and the romance rules use this, so it reads the created wrestler's own

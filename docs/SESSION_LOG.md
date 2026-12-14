@@ -1,3 +1,20 @@
+## 2026-12-14 - Freebuff - The Ponyville dates are safe and can happen
+
+Owner: "Check the date cutscene for Janice, Hemavati and Mariah. Their ids are past the cast table, so fix the
+out-of-bounds read in cast_name and cast_portrait before those dates are trusted."
+
+`cast_name()` and `cast_portrait()` now return an empty name and no picture for an id outside the cast table, so nothing
+reads past `D[]`. `date_run()` takes the `NpcDef` and uses `d->name` plus a new 46x46 `town_portrait()` card for a
+townsperson. `npc_portrait()` paints that card on the CPU with the creator's face painter, so no texture is uploaded.
+
+The dates also could not be reached: `npc_extra()` refused every id of 100 or more, and `cast_fem(106)` said Hemavati
+was a man. The three lovers now pass, their sex is taken as female, and the other townsfolk stay friends only. The
+partner name on the bottom screen comes from `person_name()` for those three ids.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `6573c28e`. Seen in DeSmuME with a `-DDATE_TEST=106` build: the scene with
+HEMAVATI's name and portrait card. Not checked: the handheld, the ASK THEM OUT row, the move-in line, and reaching the
+date by talking to her.
+
 ## 2026-12-14 - Freebuff - Hemavati has Austin's skin tone
 
 Owner: "Hemavati is an indian girl and should be the same skin tone as austin".

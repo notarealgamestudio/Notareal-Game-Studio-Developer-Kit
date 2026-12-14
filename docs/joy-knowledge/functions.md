@@ -60,6 +60,19 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `map_wx/map_wz(sx, sy)` | map pixel → world | Inverse of the unclamped map; used by a pen drag |
 | `layout_defaults()` | copies the defaults into the live arrays | Called first in `setup_world()`, before enemies spawn |
 
+## The story (`main.c`)
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `hero` | 0 Ash, 1 Stevie | Read by `person()` for hair and tunic; one skin tone for both |
+| `M_ASH[]`, `M_STE[]` | the two mission lists | `ASH_N` and `STE_N` size them |
+| `story_update(dt)` | reads the world, sets the flags, unlocks Stevie, starts the ghost | Runs from `step()` and the level page |
+| `mission_now()` | the next objective line on the panel | One `if` per mission, in order |
+| `draw_steve()` | the ghost, own polygon batch at `POLY_ALPHA(13)` | Restores `POLY_ALPHA(31)` after it or the world goes faint |
+| `STEVE_HINT[]`, `STEVE_LOVE[]` | the two dialogue stages | 41 characters per line at most |
+| `mission_page()` | fourth page under SELECT | Reached by `page_cycle()`, which counts to 4 |
+| `TUNE_HERO` | the HERO row on the game page | Refuses Stevie until `stevieUnlocked` |
+
 ## Breath of the Wild landmarks (`main.c`)
 
 | Function | Purpose | Gotchas |

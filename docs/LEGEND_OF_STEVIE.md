@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **128,900 bytes**, md5 `9b615e5ba7d33b740c832ef3c3cc9a47`. It boots straight into the
+Result: `nr_stevie3d.nds`, **136,068 bytes**, md5 `cfab15fd3c82af9605049f982c62ae28`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -249,6 +249,35 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 - **Not verified:** the landmarks in a save (the emulator still reports no chip), the reward choice BoTW offers (heart
   or stamina), rain, and any ingredient or cooking beyond the campfire meal.
 
+### Experiment I — the story: two siblings, a ghost, and the word he never says (2026-12-14)
+
+- The owner gave the story: **Stevie** is a tan white woman with red hair and **Ash** is her brother, the same skin tone,
+  dark brown hair. **Old Man Steve** is hinted to be their father and never says it. Their mother is never mentioned.
+  After Ash's missions Steve returns, half there, and Stevie becomes playable; her four missions end with him saying
+  nothing but love. The bible for all of it is **`docs/LEGEND_OF_STEVIE_STORY.md`**.
+- In the ROM:
+  - **Two characters on one model.** `person()` reads `hero` for the hair and the tunic: Ash dark brown hair and a green
+    tunic, Stevie red hair with a long fall down her back and a deep red tunic. One skin tone,
+    `RGB15(26,20,14)`, for both.
+  - **Missions.** Ash's four are open chest, clear shrine, climb tower, put down one of each foe; each is read from the
+    world's own flag, and the panel shows the next one (`NEXT: OPEN THE CHEST`). Stevie's four are find his lantern, find
+    his coat, find the letter, tell Steve. All eight are on a new **missions page** (the fourth page under `SELECT`).
+  - **Steve's ghost.** When Ash's four are done he is back: drawn in his own polygon batch at `POLY_ALPHA(13)` and bobbing,
+    so he is partly transparent. Within 3.5 m his dialogue takes the bottom of the panel and `A` turns the page. Stage 1
+    is six hints that never name him father; stage 2, after Stevie's four, is five lines of plain parental love.
+  - **Stevie unlocks** through the HERO row, the last row of the game-numbers page (`HERO 0 ASH 1 STEVIE`), and it stays
+    at 0 with `STEVIE UNLOCKS WHEN ASH FINISHES` before then.
+  - **The tokens** (lantern, coat, letter) and the ghost are level-page markers 18, 19, 20 and 21, so all of it can be
+    moved and tested live. The story is in the save as `story[26]`, and the record magic is now `STV4`.
+- **Seen in DeSmuME:** Stevie standing where Ash stood, red hair and red tunic, with the pale ghost beside her and his
+  line `I AM PROUD OF WHO YOU BECAME` (`shots/stevie3d_stevie.png`, `shots/stevie3d_steve_love.png`); the same ghost
+  saying `I WAS CLOSER THAN YOU THOUGHT` to Ash (`shots/stevie3d_steve_hint.png`); the missions page listing Ash's four
+  as `OPEN` and Stevie as locked (`shots/stevie3d_missions.png`); and the panel line `NEXT: OPEN THE CHEST`
+  (`shots/stevie3d_next.png`).
+- **Not verified:** the live unlock in one run (it needs the chest, the shrine, the tower and all three kinds of foe in a
+  single session, which the 1 frame/s harness cannot reach), and the story after a power-off, because the chip still does
+  not answer here.
+
 ## 3. Controls in this build
 
 | Control | Action |
@@ -259,7 +288,7 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 | Y | **Shield on the ground** (blocks a blow from the front), **paraglider in the air** (drains stamina) |
 | X | Run |
 | L / R | Turn the camera |
-| SELECT | Cycle the bottom screen: panel → level page → fight numbers → panel (a page close writes the save) |
+| SELECT | Cycle the bottom screen: panel → level page → fight numbers → missions → panel (a page close writes the save) |
 | X on the level page | Next draw radius (1–4), then coarser near detail |
 | Fight numbers: UP/DOWN | Pick a row (hold to scroll) |
 | Game numbers: LEFT/RIGHT | Change the value (hold to repeat), B puts the row back |
@@ -425,6 +454,13 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   `shots/stevie3d_botw_panel.png`, `shots/stevie3d_botw_cold.png`.
 - **Not verified: the shrine, tower and fire in a save.** The flags are in the record with the layout, and the chip
   still does not answer here, so no restart has shown the shrine still cleared.
+- Seen in DeSmuME, the story, on this ROM (`cfab15…`): Stevie standing where Ash stood, red hair and deep red tunic, the
+  pale ghost beside her saying `I AM PROUD OF WHO YOU BECAME` (`shots/stevie3d_stevie.png`, `shots/stevie3d_steve_love.png`);
+  the same ghost saying `I WAS CLOSER THAN YOU THOUGHT` to Ash (`shots/stevie3d_steve_hint.png`); the missions page with
+  Ash's four `OPEN` and Stevie locked (`shots/stevie3d_missions.png`); and the panel line `NEXT: OPEN THE CHEST`
+  (`shots/stevie3d_next.png`). `A` advanced the ghost's dialogue in both stages.
+- **Not verified: the live unlock.** It needs the chest, the shrine, the tower and all three kinds of foe in one session,
+  and the harness runs at about one frame a second, so the switch was reached with a test build (`-DSTORY_TEST`) instead.
 - **Not verified: the save file.** `cardEepromGetType()` and the write-and-read fallback both return `-1` in this
   emulator at save types 1, 2 and 5, and a retry at frames 60, 180 and 400 does not change that, so the tune page prints
   `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not

@@ -37,6 +37,46 @@ static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
 static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
 
+// ---------------------------------------------------------------- the story: Ash, Stevie and old Steve
+// Ash and Stevie are brother and sister with the same skin tone; Ash has dark brown hair and Stevie red. Old Man
+// Steve never says outright that he is their father, and nothing in the game names their mother. When Ash has done
+// all four of his missions Steve is back, only half there, and Stevie becomes playable. Her four missions find the
+// things he left behind; after them the ghost has nothing left to say but love.
+static int hero;                      // 0 Ash, 1 Stevie
+static int stevieUnlocked, stevieAllDone, ghostStage;   // ghostStage 0 none, 1 hints, 2 affirmations
+static float ghostX = 8.0f, ghostZ = 16.0f;
+#define ASH_N 4
+#define STE_N 4
+static const char *const M_ASH[ASH_N] =
+{ "OPEN THE CHEST", "CLEAR THE SHRINE", "CLIMB THE TOWER", "PUT DOWN ONE OF EACH FOE" };
+static const char *const M_STE[STE_N] =
+{ "FIND STEVE'S LANTERN", "FIND HIS OLD COAT", "FIND THE LETTER", "TELL STEVE" };
+static int ashDone[ASH_N], steDone[STE_N];
+typedef struct { float x, z; int found; } Token;
+static Token lantern = { -4.0f, 30.0f, 0 }, coat = { -10.0f, 12.0f, 0 }, letter = { -23.0f, -20.0f, 0 };
+static int talkOn, talkLine;
+// The hints are the whole point: a father's habits, never the word. The mother is never mentioned, once, anywhere.
+static const char *const STEVE_HINT[6] =
+{
+    "STEVE: YOU HOLD THAT SWORD LIKE I TAUGHT",
+    "STEVE: I WAS CLOSER THAN YOU THOUGHT",
+    "STEVE: THE FIRE. THE COAT. I LEFT THEM.",
+    "STEVE: YOU HAVE MY JAW. HE HAS MY TEMPER",
+    "STEVE: I NEVER SAID IT. NOT THEN.",
+    "STEVE: GO ON. I WILL BE HERE.",
+};
+// After Stevie's missions: acceptance, pride and love, and nothing else.
+static const char *const STEVE_LOVE[5] =
+{
+    "STEVE: YOU WERE ALWAYS ENOUGH.",
+    "STEVE: I AM PROUD OF WHO YOU BECAME.",
+    "STEVE: NOTHING YOU DO COULD LOSE MY LOVE.",
+    "STEVE: YOU ARE MY CHILD. ALWAYS.",
+    "STEVE: I LOVE YOU. I SHOULD HAVE SAID SO.",
+};
+#define STEVE_HINT_N 6
+#define STEVE_LOVE_N 5
+
 // ------------------------------------------------------------------ helpers
 static u16 shade(u16 c, int f)
 {
@@ -163,14 +203,20 @@ static void tree_cones(int x16, int y16, int z16, int t, unsigned k)
 static void person(float x, float y, float z, float yaw, float sc, float anim, int glide)
 {
     float sw = sinf(anim) * 0.5f, c = cosf(yaw), s = sinf(yaw);
-    u16 tunic = RGB15(5, 16, 7) | BIT(15), skin = RGB15(26, 20, 14) | BIT(15), hair = RGB15(30, 26, 10) | BIT(15), boot = RGB15(9, 6, 4) | BIT(15);
+    // One skin tone for both siblings; the hair and the clothes tell them apart. Ash: dark brown hair, green tunic.
+    // Stevie: red hair, deep red tunic.
+    u16 tunic = hero ? (RGB15(19, 5, 6) | BIT(15)) : (RGB15(5, 16, 7) | BIT(15));
+    u16 skin = RGB15(26, 20, 14) | BIT(15);
+    u16 hair = hero ? (RGB15(31, 10, 4) | BIT(15)) : (RGB15(12, 8, 5) | BIT(15));
+    u16 boot = RGB15(9, 6, 4) | BIT(15);
     if (hurtT > 0.0f)                       // a red flash over Ash when the husk lands a blow
     { tunic = RGB15(31, 8, 8) | BIT(15); skin = RGB15(31, 14, 12) | BIT(15); }
     qbox_sc(x + c * 0.14f * sc, y, z - s * 0.14f * sc, 0.09f * sc, 0.62f * sc, 0.1f * sc, s, c, boot);
     qbox_sc(x - c * 0.14f * sc, y, z + s * 0.14f * sc, 0.09f * sc, 0.62f * sc, 0.1f * sc, s, c, boot);
     qbox_sc(x, y + 0.6f * sc, z, 0.23f * sc, 0.62f * sc, 0.14f * sc, s, c, tunic);
     qbox_sc(x, y + 1.2f * sc, z, 0.13f * sc, 0.26f * sc, 0.13f * sc, s, c, skin);
-    qbox_sc(x + s * 0.02f * sc, y + 1.44f * sc, z, 0.15f * sc, 0.07f * sc, 0.15f * sc, s, c, hair);
+    qbox_sc(x + s * 0.02f * sc, y + 1.44f * sc, z, 0.17f * sc, 0.09f * sc, 0.17f * sc, s, c, hair);
+    if (hero) qbox_sc(x - s * 0.06f * sc, y + 1.10f * sc, z + c * 0.09f * sc, 0.19f * sc, 0.50f * sc, 0.11f * sc, s, c, hair);
     if (glide)
     {
         qbox_sc(x + c * 0.5f * sc, y + 1.75f * sc, z - s * 0.5f * sc, 0.7f * sc, 0.06f * sc, 0.35f * sc, s, c, RGB15(22, 10, 6) | BIT(15));
@@ -257,6 +303,7 @@ static int arrowNext;
 
 typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; } Foe;
 static Foe foe[FOE_N];
+static int kindKilled[FOE_N];            // one of each, for Ash's fourth mission
 
 #define CHEST_X 3.5f
 #define CHEST_Z 10.5f
@@ -357,7 +404,7 @@ static void hit_foe(int i, int heavy)
         if (f->hp > 0) { f->state = FOE_STUN; f->t = heavy ? 0.65f : 0.40f; msg = heavy ? "HEAVY HIT" : "HIT"; msgT = 0.9f; }
     }
     if (f->hp <= 0)
-    { f->hp = 0; f->state = FOE_DEAD; f->t = 0.0f; f->guarding = 0; kills++; msg = k->falls; msgT = 2.6f; }
+    { f->hp = 0; f->state = FOE_DEAD; f->t = 0.0f; f->guarding = 0; kills++; kindKilled[f->kind] = 1; msg = k->falls; msgT = 2.6f; }
 }
 static void hurt_ash(float dmg, float kx, float kz, const char *who)
 {
@@ -431,6 +478,61 @@ static void landmarks_update(float dt)
         if (coldT > 3.0f) { coldT = 0.0f; hurt_ash(4.0f, 0.0f, 0.0f, "THE COLD BITES"); }
     }
     else coldT = 0.0f;
+}
+// The mission the player is on. Ash's four read the world's own flags, so they cannot drift from it. Stevie's four are
+// finds. The panel always shows the next one, so a player never has to guess.
+static const char *mission_now(void)
+{
+    if (hero == 1)
+    {
+        if (!steDone[0]) return "NEXT: FIND STEVE'S LANTERN";
+        if (!steDone[1]) return "NEXT: FIND HIS OLD COAT";
+        if (!steDone[2]) return "NEXT: FIND THE LETTER";
+        if (!steDone[3]) return "NEXT: TELL STEVE";
+        return "STEVIE: ALL FOUR DONE";
+    }
+    if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
+    if (!ashDone[1]) return "NEXT: CLEAR THE SHRINE";
+    if (!ashDone[2]) return "NEXT: CLIMB THE TOWER";
+    if (!ashDone[3]) return "NEXT: PUT DOWN ONE OF EACH FOE";
+    return "ALL FOUR DONE - STEVIE IS READY";
+}
+static void story_update(float dt)
+{
+    (void)dt;
+    ashDone[0] = chest.open;
+    ashDone[1] = shrine.done;
+    ashDone[2] = tower.done;
+    ashDone[3] = kindKilled[0] && kindKilled[1] && kindKilled[2];
+    if (!stevieUnlocked && ashDone[0] && ashDone[1] && ashDone[2] && ashDone[3])
+    {
+        stevieUnlocked = 1; ghostStage = 1; talkLine = 0;
+        msg = "STEVE IS BACK. STEVIE CAN WALK HERE NOW"; msgT = 4.5f;
+        svDirty = 1;
+    }
+    if (hero == 1)
+    {
+        float dx = lantern.x - px, dz = lantern.z - pz;
+        if (!steDone[0] && dx * dx + dz * dz < 2.2f * 2.2f)
+        { lantern.found = 1; steDone[0] = 1; msg = "HIS LANTERN. HE SAT UP HERE TO WATCH"; msgT = 3.4f; svDirty = 1; }
+        dx = coat.x - px; dz = coat.z - pz;
+        if (!steDone[1] && dx * dx + dz * dz < 2.2f * 2.2f)
+        { coat.found = 1; steDone[1] = 1; msg = "HIS COAT. IT STILL SMELLS OF THE FIRE"; msgT = 3.4f; svDirty = 1; }
+        dx = letter.x - px; dz = letter.z - pz;
+        if (!steDone[2] && dx * dx + dz * dz < 2.2f * 2.2f)
+        { letter.found = 1; steDone[2] = 1; msg = "A LETTER: FOR MY GIRL, WHEN SHE IS READY"; msgT = 4.5f; svDirty = 1; }
+        dx = ghostX - px; dz = ghostZ - pz;
+        if (!steDone[3] && steDone[0] && steDone[1] && steDone[2] && dx * dx + dz * dz < 3.5f * 3.5f)
+        {
+            steDone[3] = 1; stevieAllDone = 1; ghostStage = 2; talkLine = 0;
+            msg = "STEVE HAS ONLY LOVE LEFT TO GIVE"; msgT = 4.5f;
+            svDirty = 1;
+        }
+    }
+    {
+        float gx = ghostX - px, gz = ghostZ - pz;
+        talkOn = (ghostStage > 0 && gx * gx + gz * gz < 3.5f * 3.5f) ? 1 : 0;
+    }
 }
 static const char *foe_state(int i)
 {
@@ -914,6 +1016,35 @@ static void draw_tower(void)
     for (int i = 0; i < 4; i++) qbox_sc(cx, cy + 1.60f + i * 2.9f, cz, 0.85f, 0.22f, 0.85f, 0.0f, 1.0f, band);
     qbox_sc(cx, cy + 12.60f, cz, 0.90f, 0.70f, 0.90f, 0.0f, 1.0f, light);
 }
+// The things Steve left behind. They are only missions for Stevie; for Ash they are just things in the grass.
+static void draw_tokens(void)
+{
+    float cx, cz, cy;
+    cx = lantern.x - px; cz = lantern.z - pz; cy = ground(lantern.x, lantern.z) - py;
+    qbox_sc(cx, cy, cz, 0.07f, 1.05f, 0.07f, 0.0f, 1.0f, RGB15(9, 7, 5) | BIT(15));
+    qbox_sc(cx, cy + 1.05f, cz, 0.16f, 0.24f, 0.16f, 0.0f, 1.0f,
+            lantern.found ? (RGB15(12, 12, 10) | BIT(15)) : (RGB15(31, 26, 10) | BIT(15)));
+    cx = coat.x - px; cz = coat.z - pz; cy = ground(coat.x, coat.z) - py;
+    qbox_sc(cx, cy + 0.04f, cz, 0.42f, 0.12f, 0.30f, 0.30f, 0.953f,
+            coat.found ? (RGB15(12, 9, 7) | BIT(15)) : (RGB15(21, 12, 8) | BIT(15)));
+    cx = letter.x - px; cz = letter.z - pz; cy = ground(letter.x, letter.z) - py;
+    qbox_sc(cx, cy + 0.02f, cz, 0.20f, 0.03f, 0.14f, 0.20f, 0.98f,
+            letter.found ? (RGB15(14, 13, 11) | BIT(15)) : (RGB15(29, 27, 22) | BIT(15)));
+}
+// Steve is only half there: drawn in its own polygon batch at low alpha, and it bobs, so it reads as a ghost.
+static void draw_steve(void)
+{
+    float cx = ghostX - px, cz = ghostZ - pz, cy = ground(ghostX, ghostZ) - py;
+    float bob = sinf(frames * 0.06f) * 0.10f;
+    u16 pale = RGB15(22, 27, 31) | BIT(15), robe = RGB15(16, 21, 26) | BIT(15);
+    qbox_sc(cx, cy + 0.02f + bob, cz, 0.30f, 0.22f, 0.20f, 0.0f, 1.0f, robe);          // robe hem
+    qbox_sc(cx, cy + 0.62f + bob, cz, 0.26f, 0.90f, 0.18f, 0.0f, 1.0f, robe);          // robe
+    qbox_sc(cx - 0.19f, cy + 0.80f + bob, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);  // arms
+    qbox_sc(cx + 0.19f, cy + 0.80f + bob, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);
+    qbox_sc(cx, cy + 1.18f + bob, cz, 0.14f, 0.24f, 0.14f, 0.0f, 1.0f, pale);          // head
+    qbox_sc(cx, cy + 1.44f + bob, cz, 0.24f, 0.04f, 0.24f, 0.0f, 1.0f, robe);          // hat brim
+    qbox_sc(cx, cy + 1.52f + bob, cz, 0.12f, 0.14f, 0.12f, 0.0f, 1.0f, robe);          // hat
+}
 static void draw_ruins_and_player(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -943,6 +1074,7 @@ static void draw_ruins_and_player(void)
     for (int i = 0; i < 4; i++)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
     draw_chest();
+    draw_tokens();
     draw_fire();
     draw_shrine();
     draw_tower();
@@ -951,6 +1083,14 @@ static void draw_ruins_and_player(void)
     draw_sword();
     person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
     glEnd();
+    if (ghostStage > 0)
+    {
+        glPolyFmt(POLY_ALPHA(13) | POLY_CULL_NONE | POLY_ID(2));
+        glBegin(GL_QUADS);
+        draw_steve();
+        glEnd();
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    }
 }
 
 // ------------------------------------------------------------------ touch screen
@@ -1004,15 +1144,24 @@ static void hud(void)
     rect(196, 15, 56, 1, gr); rect(196, 26, 56, 1, gr); rect(196, 15, 1, 12, gr); rect(251, 15, 1, 12, gr);
     text(212, 17, "TUNE", wh);
     text(78, 102, paused ? "PAUSED" : (blocking ? "SHIELD UP" : "RUNNING"), paused ? gold : grn);
-    sprintf(b, "ASH HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
+    sprintf(b, "%s HP %d/%d", hero ? "STEVIE" : "ASH", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
     rect(78, 121, 172, 6, RGB15(4, 4, 6) | BIT(15));
     rect(78, 121, (int)(172 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
     sprintf(b, "HUSK   %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 130, b, wh);
     sprintf(b, "BRUTE  %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 139, b, RGB15(30, 24, 10) | BIT(15));
     sprintf(b, "ARCHER %d/%d  %s", foe[2].hp, FK[2].maxhp, foe_state(2)); text(78, 148, b, RGB15(12, 26, 12) | BIT(15));
     sprintf(b, "KILLS %d   SWORD %d/%d", kills, dur, (int)wearMax); text(78, 157, b, broken ? red : gr);
-    text(78, 166, msg && msgT > 0.0f ? msg
-        : (broken ? "SWORD BROKEN - GO TO THE CHEST" : (chest.open ? "CHEST OPEN" : "SWING NEAR THE CHEST TO OPEN IT")), gold);
+    if (talkOn)
+    {
+        // Steve's ghost stands in front of you: his lines take the bottom of the panel, A turns the page.
+        const char *line = ghostStage == 2 ? STEVE_LOVE[talkLine % STEVE_LOVE_N] : STEVE_HINT[talkLine % STEVE_HINT_N];
+        rect(6, 144, 244, 34, RGB15(5, 8, 11) | BIT(15));
+        rect(6, 144, 244, 1, RGB15(20, 26, 30) | BIT(15));
+        text(10, 150, line, RGB15(22, 28, 31) | BIT(15));
+        text(10, 164, ghostStage == 2 ? "A NEXT   YOU AND STEVE" : "A NEXT   WALK AWAY TO FIGHT", gr);
+    }
+    else text(78, 166, msg && msgT > 0.0f ? msg
+        : (broken ? "SWORD BROKEN - GO TO THE CHEST" : mission_now()), gold);
     text(6, 174, "PAD MOVE B JUMP X RUN Y SHIELD-GLIDE", gr);
     text(6, 184, "A SWORD L/R CAM START PAUSE SELECT PAGE", gr);
 }
@@ -1077,6 +1226,7 @@ static void step(float dt)
         level_input(dt, kh, kd, t, pen);
         combat_update(dt);                        // the fight keeps running, so a moved post or prop is seen at once
         landmarks_update(dt);                     // and so does a shrine or a tower Ash was just put beside
+        story_update(dt);                         // and a moved lantern or ghost counts for the mission the moment it moves
         return;
     }
     if (page == 2)
@@ -1090,9 +1240,11 @@ static void step(float dt)
     blocking = ((kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
     if (blocking) { stamina -= shieldDrain * dt; if (stamina < 0.0f) stamina = 0.0f; }
 
-    // A is the sword: a tap swings light, holding it and letting go swings heavy
-    if (kh & KEY_A) { if (!aWas) aHold = 0.0f; aHold += dt; }
-    else { if (aWas) start_swing(aHold >= 0.26f); aHold = 0.0f; }
+    // A is the sword: a tap swings light, holding it and letting go swings heavy. With Steve in front of you A turns
+    // the page of his dialogue instead, so the ghost never makes the sword swing at nothing.
+    if (talkOn && (kd & KEY_A)) talkLine++;
+    if ((kh & KEY_A) && !talkOn) { if (!aWas) aHold = 0.0f; aHold += dt; }
+    else { if (aWas && !talkOn) start_swing(aHold >= 0.26f); aHold = 0.0f; }
     aWas = (kh & KEY_A) ? 1 : 0;
 
     if (kh & KEY_L) camyaw -= 0.045f;
@@ -1138,6 +1290,7 @@ static void step(float dt)
     }
     take_sword();
     landmarks_update(dt);
+    story_update(dt);
     if (onground) py = ground(px, pz);
     if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
 
@@ -1206,7 +1359,7 @@ static void render(void)
 // point, the nine patrol posts, the chest and the four stone props. Each move writes the same value the game reads
 // every frame, so the 3D view behind the page changes at once and the enemies walk to their new posts.
 // 0 spawn, 1..9 posts, 10 chest, 11..14 props
-#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4 + 3)   // 15 fire, 16 shrine, 17 tower
+#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4 + 7)   // 15 fire, 16 shrine, 17 tower, 18 lantern, 19 coat, 20 letter, 21 ghost
 #define MAP_X 6
 #define MAP_Y 14
 #define MAP_W 168
@@ -1227,8 +1380,13 @@ static void marker_get(int s, float *x, float *z)
     if (s == FOE_N * FOE_POSTS + 1) { *x = chest.x; *z = chest.z; return; }
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { *x = PILL[k].x; *z = PILL[k].z; return; }
-    const Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
-    *x = L->x; *z = L->z;
+    if (k == 4) { *x = fire.x;   *z = fire.z;   return; }
+    if (k == 5) { *x = shrine.x; *z = shrine.z; return; }
+    if (k == 6) { *x = tower.x;  *z = tower.z;  return; }
+    if (k == 7) { *x = lantern.x; *z = lantern.z; return; }
+    if (k == 8) { *x = coat.x;    *z = coat.z;    return; }
+    if (k == 9) { *x = letter.x;  *z = letter.z;  return; }
+    *x = ghostX; *z = ghostZ;
 }
 static void marker_set(int s, float x, float z)
 {
@@ -1243,15 +1401,20 @@ static void marker_set(int s, float x, float z)
     if (s == FOE_N * FOE_POSTS + 1) { chest.x = x; chest.z = z; return; }
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { PILL[k].x = x; PILL[k].z = z; return; }
-    Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
-    L->x = x; L->z = z;
+    if (k == 4) { fire.x = x;   fire.z = z;   return; }
+    if (k == 5) { shrine.x = x; shrine.z = z; return; }
+    if (k == 6) { tower.x = x;  tower.z = z;  return; }
+    if (k == 7) { lantern.x = x; lantern.z = z; return; }
+    if (k == 8) { coat.x = x;    coat.z = z;    return; }
+    if (k == 9) { letter.x = x;  letter.z = z;  return; }
+    ghostX = x; ghostZ = z;
 }
 // The map and the tune page are the editor; a save file is what makes an edit stick. Closing a page writes the save
 // when a page changed anything.
 static void page_close(void) { if (svDirty) sv_save(); page = 0; }
 static void page_cycle(void)
 {
-    int next = (page + 1) % 3;
+    int next = (page + 1) % 4;
     if (page != 0 && svDirty) sv_save();
     page = next;
 }
@@ -1263,9 +1426,13 @@ static void marker_reset(int s)
     if (s == FOE_N * FOE_POSTS + 1) { chest.x = CHEST_X; chest.z = CHEST_Z; return; }
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { PILL[k] = PILL_DEF[k]; return; }
-    Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
-    L->x = k == 4 ? FIRE_X : (k == 5 ? SHRINE_X : TOWER_X);
-    L->z = k == 4 ? FIRE_Z : (k == 5 ? SHRINE_Z : TOWER_Z);
+    if (k == 4) { fire.x = FIRE_X;     fire.z = FIRE_Z;     return; }
+    if (k == 5) { shrine.x = SHRINE_X; shrine.z = SHRINE_Z; return; }
+    if (k == 6) { tower.x = TOWER_X;   tower.z = TOWER_Z;   return; }
+    if (k == 7) { lantern.x = -4.0f;  lantern.z = 30.0f;   return; }
+    if (k == 8) { coat.x = -10.0f;    coat.z = 12.0f;      return; }
+    if (k == 9) { letter.x = -23.0f;  letter.z = -20.0f;   return; }
+    ghostX = 8.0f; ghostZ = 16.0f;
 }
 static const char *marker_label(int s)
 {
@@ -1277,6 +1444,10 @@ static const char *marker_label(int s)
     if (k == 4) return "CAMPFIRE";
     if (k == 5) return "SHRINE";
     if (k == 6) return "TOWER";
+    if (k == 7) return "STEVE'S LANTERN";
+    if (k == 8) return "STEVE'S OLD COAT";
+    if (k == 9) return "THE LETTER";
+    if (k == 10) return "STEVE'S GHOST";
     return "PROP";
 }
 static const char *marker_sub(int s, char *b)
@@ -1288,6 +1459,10 @@ static const char *marker_sub(int s, char *b)
     if (k == 4) return "COOKS A MEAL";
     if (k == 5) return shrine.done ? "STAMINA TAKEN" : "STAMINA +25";
     if (k == 6) return tower.done ? "MAP REVEALED" : "CLIMB IT";
+    if (k == 7) return lantern.found ? "FOUND" : "STEVIE ONLY";
+    if (k == 8) return coat.found ? "FOUND" : "STEVIE ONLY";
+    if (k == 9) return letter.found ? "FOUND" : "STEVIE ONLY";
+    if (k == 10) return ghostStage == 0 ? "NOT HERE YET" : (ghostStage == 2 ? "ONLY LOVE LEFT" : "HALF THERE");
     sprintf(b, "%d OF 4", k + 1); return b;
 }
 static u16 marker_col(int s)
@@ -1300,6 +1475,10 @@ static u16 marker_col(int s)
     if (k == 4) return RGB15(31, 14, 4) | BIT(15);
     if (k == 5) return RGB15(8, 26, 30) | BIT(15);
     if (k == 6) return RGB15(28, 22, 8) | BIT(15);
+    if (k == 7) return RGB15(31, 26, 10) | BIT(15);
+    if (k == 8) return RGB15(21, 12, 8) | BIT(15);
+    if (k == 9) return RGB15(29, 27, 22) | BIT(15);
+    if (k == 10) return RGB15(20, 26, 30) | BIT(15);
     return RGB15(17, 18, 20) | BIT(15);
 }
 static void level_page(void)
@@ -1324,6 +1503,10 @@ static void level_page(void)
     rect(map_sx(fire.x) - 2, map_sy(fire.z) - 2, 5, 5, RGB15(31, 14, 4) | BIT(15));
     rect(map_sx(shrine.x) - 2, map_sy(shrine.z) - 2, 5, 5, marker_col(16));
     rect(map_sx(tower.x) - 2, map_sy(tower.z) - 2, 5, 5, marker_col(17));
+    rect(map_sx(lantern.x) - 1, map_sy(lantern.z) - 1, 3, 3, marker_col(18));
+    rect(map_sx(coat.x) - 1, map_sy(coat.z) - 1, 3, 3, marker_col(19));
+    rect(map_sx(letter.x) - 1, map_sy(letter.z) - 1, 3, 3, marker_col(20));
+    if (ghostStage > 0) rect(map_sx(ghostX) - 2, map_sy(ghostZ) - 2, 5, 5, marker_col(21));
     for (int i = 0; i < FOE_N; i++) for (int p = 0; p < FOE_POSTS; p++)
     {
         int x = map_sx(POST[i][p][0]), y = map_sy(POST[i][p][1]);
@@ -1422,6 +1605,39 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
     pPen = pen;
 }
 
+// ------------------------------------------------------------------ missions page
+// The story on one screen: Ash's four missions, Stevie's four, and what Steve has become. Every row reads the same
+// flag the world writes, so nothing here can disagree with the play state.
+static void mission_page(void)
+{
+    char b[48];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15);
+    fbp = botb; rect(0, 0, 256, 192, bg);
+    text(6, 4, "MISSIONS - SELECT CLOSES", gold);
+    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(168, 4, b, wh);
+    text(6, 18, "ASH", gold);
+    for (int i = 0; i < ASH_N; i++)
+    {
+        text(14, 29 + i * 11, M_ASH[i], ashDone[i] ? grn : wh);
+        text(208, 29 + i * 11, ashDone[i] ? "DONE" : "OPEN", ashDone[i] ? grn : gr);
+    }
+    text(6, 78, "STEVIE", RGB15(28, 10, 8) | BIT(15));
+    if (!stevieUnlocked) text(14, 89, "LOCKED - FINISH ASH'S FOUR", gr);
+    else for (int i = 0; i < STE_N; i++)
+    {
+        text(14, 89 + i * 11, M_STE[i], steDone[i] ? grn : wh);
+        text(208, 89 + i * 11, steDone[i] ? "DONE" : "OPEN", steDone[i] ? grn : gr);
+    }
+    text(6, 138, ghostStage == 0 ? "STEVE: GONE SINCE THE FIRST MISSION"
+         : (ghostStage == 1 ? "STEVE: BACK, AND YOU SEE THROUGH HIM" : "STEVE: ONLY LOVE LEFT TO SAY"),
+         ghostStage ? pale : gr);
+    text(6, 152, stevieUnlocked ? "HERO ROW IS ON THE TUNE PAGE" : "FOUR MISSIONS UNLOCK STEVIE", gr);
+    text(6, 168, "HE NEVER SAYS IT. IT IS THERE ANYWAY.", gold);
+    text(6, 180, "SELECT CLOSES  -  TABS OPEN THIS PAGE", gr);
+}
+
 // ------------------------------------------------------------------ fight numbers page
 // Every number the fight uses is on this page: Ash and the sword first, then all twelve numbers of the husk, the
 // brute and the archer. UP/DOWN picks a row, LEFT/RIGHT changes the value (hold it for faster), B puts one row back,
@@ -1429,7 +1645,8 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
 // next swing and nothing is copied on close. This is the studio's no-code rule for the engine: the game's numbers
 // are a page, not a source file.
 #define TUNE_FIGHT_N (PL_N + FOE_N * 12)
-#define TUNE_N       (TUNE_FIGHT_N + MUS_N)   // the fight numbers, then the music rows
+#define TUNE_HERO    (TUNE_FIGHT_N + MUS_N)   // the last row: 0 plays Ash, 1 plays Stevie once she is unlocked
+#define TUNE_N       (TUNE_FIGHT_N + MUS_N + 1)   // the fight numbers, the music rows, then the hero row
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -1486,6 +1703,7 @@ static int tune_foe(int i) { return (i - PL_N) / 12; }
 static int tune_field(int i) { return (i - PL_N) % 12; }
 static float tune_get(int i)
 {
+    if (i == TUNE_HERO) return (float)hero;
     if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
@@ -1494,15 +1712,16 @@ static float tune_get(int i)
 }
 static float tune_def(int i)
 {
+    if (i == TUNE_HERO) return 0.0f;
     if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
     const char *b = (const char *)&FK_DEF[tune_foe(i)] + q->off;
     return q->isInt ? (float)*(const int *)b : *(const float *)b;
 }
-static float tune_lo(int i) { return i >= TUNE_FIGHT_N ? MUS_LO[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo); }
-static float tune_hi(int i) { return i >= TUNE_FIGHT_N ? MUS_HI[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi); }
-static float tune_step(int i) { return i >= TUNE_FIGHT_N ? MUS_ST[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].step : FKF[tune_field(i)].step); }
+static float tune_lo(int i) { return i == TUNE_HERO ? 0.0f : (i >= TUNE_FIGHT_N ? MUS_LO[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo)); }
+static float tune_hi(int i) { return i == TUNE_HERO ? 1.0f : (i >= TUNE_FIGHT_N ? MUS_HI[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi)); }
+static float tune_step(int i) { return i == TUNE_HERO ? 1.0f : (i >= TUNE_FIGHT_N ? MUS_ST[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].step : FKF[tune_field(i)].step)); }
 static void tune_set(int i, float v)
 {
     float lo = tune_lo(i), hi = tune_hi(i), st = tune_step(i);
@@ -1510,6 +1729,14 @@ static void tune_set(int i, float v)
     v = lo + (float)(int)(n < 0 ? n - 0.5f : n + 0.5f) * st;
     if (v < lo) v = lo;
     if (v > hi) v = hi;
+    if (i == TUNE_HERO)
+    {
+        int h = v >= 1.0f;
+        if (h && !stevieUnlocked) { h = 0; msg = "STEVIE UNLOCKS WHEN ASH FINISHES"; msgT = 3.0f; }
+        else if (h != hero) { msg = h ? "STEVIE TAKES THE ROAD" : "ASH TAKES THE ROAD"; msgT = 2.6f; }
+        hero = h; talkLine = 0; svDirty = 1;
+        return;
+    }
     if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
@@ -1528,6 +1755,7 @@ static void tune_nudge(int i, int dir) { tune_set(i, tune_get(i) + dir * tune_st
 static const char *tune_label(int i)
 {
     static char b[32];
+    if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i >= TUNE_FIGHT_N) return music_row(i - TUNE_FIGHT_N);
     if (i < PL_N) return PLF[i].name;
     sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
@@ -1632,7 +1860,7 @@ static void tune_page(void)
 // is 8 KB in 128-byte pages, type 3 is flash and needs a sector erase first. With no chip the pages still work and
 // the panel says so. The record carries a magic word and a checksum, so a blank or damaged save starts from the
 // defaults instead of loading rubbish.
-#define SV_MAGIC 0x33565453u                    // "STV3": the record grew by the three landmarks
+#define SV_MAGIC 0x34565453u                    // "STV4": the record grew by the story state
 #define SV_BUF   512
 typedef struct
 {
@@ -1645,7 +1873,16 @@ typedef struct
     float fk[FOE_N][12];
     float mus[MUS_N];
     float land[3][3];                        // campfire, shrine, tower: x, z, done
+    // The story: hero, the two unlock flags, both mission lists, the three kills, the three finds, the ghost and the
+    // three tokens' places. Saved as floats like everything else, so one record carries the whole game.
+    float story[26];
 } StevSave;
+#define SV_LANTERN_X 20
+#define SV_LANTERN_Z 21
+#define SV_COAT_X    22
+#define SV_COAT_Z    23
+#define SV_LETTER_X  24
+#define SV_LETTER_Z  25
 static u32 sv_crc(const u8 *p, u32 n)
 {
     u32 h = 2166136261u;
@@ -1689,6 +1926,18 @@ static void sv_fill(StevSave *s)
     s->land[0][0] = fire.x;   s->land[0][1] = fire.z;   s->land[0][2] = (float)fire.done;
     s->land[1][0] = shrine.x; s->land[1][1] = shrine.z; s->land[1][2] = (float)shrine.done;
     s->land[2][0] = tower.x;  s->land[2][1] = tower.z;  s->land[2][2] = (float)tower.done;
+    {
+        float *st = s->story;
+        st[0] = (float)hero; st[1] = (float)stevieUnlocked; st[2] = (float)stevieAllDone;
+        for (int i = 0; i < ASH_N; i++) st[3 + i] = (float)ashDone[i];
+        for (int i = 0; i < STE_N; i++) st[7 + i] = (float)steDone[i];
+        for (int i = 0; i < FOE_N; i++) st[11 + i] = (float)kindKilled[i];
+        st[14] = (float)lantern.found; st[15] = (float)coat.found; st[16] = (float)letter.found;
+        st[17] = ghostX; st[18] = ghostZ; st[19] = (float)ghostStage;
+        st[SV_LANTERN_X] = lantern.x; st[SV_LANTERN_Z] = lantern.z;
+        st[SV_COAT_X] = coat.x;       st[SV_COAT_Z] = coat.z;
+        st[SV_LETTER_X] = letter.x;   st[SV_LETTER_Z] = letter.z;
+    }
     s->crc = sv_crc((u8 *)s + 8, sizeof *s - 8);
 }
 static void sv_save(void)
@@ -1725,6 +1974,20 @@ static void sv_load(void)
     fire.x = s.land[0][0];   fire.z = s.land[0][1];   fire.done = (int)s.land[0][2];
     shrine.x = s.land[1][0]; shrine.z = s.land[1][1]; shrine.done = (int)s.land[1][2];
     tower.x = s.land[2][0];  tower.z = s.land[2][1];  tower.done = (int)s.land[2][2];
+    {
+        const float *st = s.story;
+        stevieUnlocked = (int)st[1]; stevieAllDone = (int)st[2];
+        hero = (stevieUnlocked && (int)st[0]) ? 1 : 0;
+        for (int i = 0; i < ASH_N; i++) ashDone[i] = (int)st[3 + i];
+        for (int i = 0; i < STE_N; i++) steDone[i] = (int)st[7 + i];
+        for (int i = 0; i < FOE_N; i++) kindKilled[i] = (int)st[11 + i];
+        lantern.found = (int)st[14]; coat.found = (int)st[15]; letter.found = (int)st[16];
+        ghostX = st[17]; ghostZ = st[18]; ghostStage = (int)st[19];
+        lantern.x = st[SV_LANTERN_X]; lantern.z = st[SV_LANTERN_Z];
+        coat.x = st[SV_COAT_X];       coat.z = st[SV_COAT_Z];
+        letter.x = st[SV_LETTER_X];   letter.z = st[SV_LETTER_Z];
+        if (ghostStage == 0 && stevieUnlocked) ghostStage = 1;   // an old record can hold the unlock without the ghost
+    }
     svDirty = 0; svOK = 1;
 }
 static void tune_defaults(void)
@@ -1750,6 +2013,19 @@ static void setup_world(void)
     layout_defaults();
     tune_defaults();
     sv_load();                                    // a saved layout and tune replace the defaults, if the chip answers
+#ifndef STORY_TEST
+#define STORY_TEST 0
+#endif
+#if STORY_TEST == 1          // test build only: everything done, Stevie playable, Steve at his last stage
+    stevieUnlocked = 1; stevieAllDone = 1; hero = 1; ghostStage = 2;
+    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;   // test build: the ghost stands in front of Stevie
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+    for (int i = 0; i < STE_N; i++) steDone[i] = 1;
+#elif STORY_TEST == 2        // test build only: Ash's four done, so Steve is back with his hints
+    stevieUnlocked = 1; ghostStage = 1; hero = 0;
+    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;   // test build: the ghost stands in front of Ash
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+#endif
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
     for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
         H[z * HNV + x] = hcalc((int)(x * CELL - SPAN * 0.5f), (int)(z * CELL - SPAN * 0.5f));
@@ -1798,7 +2074,7 @@ int main(void)
     {
         if ((hudFrames & 7) == 0)
         {
-            if (page == 1) level_page(); else if (page == 2) tune_page(); else hud();
+            if (page == 1) level_page(); else if (page == 2) tune_page(); else if (page == 3) mission_page(); else hud();
             dmaCopy(botb, botv, sizeof botb);      // 10 Hz
         }
         hudFrames++;

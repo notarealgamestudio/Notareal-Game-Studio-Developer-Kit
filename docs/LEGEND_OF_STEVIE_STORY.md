@@ -1,0 +1,71 @@
+# Legend Of Stevie — the story bible
+
+This is what the game says, and what it must never say. The ROM is the truth; this page is the intent behind it.
+
+## 1. The two children
+
+| | Stevie | Ash |
+| --- | --- | --- |
+| Who | a tan white woman, red hair, deep red tunic | her brother, same skin tone, dark brown hair, dark green tunic |
+| Role | the legend the game is named for | the character the player starts as |
+| In the ROM | `hero = 1`, hair `RGB15(31,10,4)`, long hair down the back | `hero = 0`, hair `RGB15(12,8,5)` |
+| Missions | four, and they unlock only after Ash's four | four, and they open the game |
+
+They share one skin tone: `RGB15(26, 20, 14)`. Only the hair and the clothes tell them apart, and that is the point —
+brother and sister, not two unrelated designs.
+
+## 2. Old Man Steve
+
+Steve is the old man who talks to Ash at the start. He is their father. **The game never says so.** He is never
+called father, dad or papa, in any line, anywhere. The hints are habits and coincidences:
+
+- He says Ash holds the sword the way he taught him, before Ash could read.
+- He says he was always closer than Ash thought.
+- He says he left the fire and the coat, and the game shows them where he sat.
+- He says Stevie has his jaw and Ash has his temper.
+- He says he never said the thing they wanted, not then.
+- He leaves a letter: *for my girl, when she is ready*.
+
+The letter is the loudest hint in the game, and it still does not say the word.
+
+**The mother is never mentioned.** Not once, not by Steve, not by a prop, not by a message, not by the letter. That
+absence is a rule, not an oversight: do not add her without the owner's word.
+
+## 3. What happens, in order
+
+1. **Ash plays.** The panel says the next mission: open the chest, clear the shrine, climb the tower, put down one of
+   each foe. These four are read from the world's own flags, so they cannot drift from the play state.
+2. **All four done.** Steve is back, and you can see through him. Stevie becomes playable: the last row of the tune page
+   is `HERO 0 ASH 1 STEVIE`. The message reads `STEVE IS BACK. STEVIE CAN WALK HERE NOW`.
+3. **Stevie plays.** Her four missions are finds, and each one is a piece of him: the lantern he sat with, the coat he
+   left at the fire, the letter at the tower, and finally the walk back to him to say she found them.
+4. **Stevie's four done.** Steve has nothing left to say but love. The hint lines stop and the affirmations start:
+   *you were always enough*, *I am proud of who you became*, *nothing you do could lose my love*, *you are my child,
+   always*, *I love you. I should have said so.*
+
+## 4. The ghost
+
+- He is drawn in his own polygon batch at `POLY_ALPHA(13)`, so he is partly transparent, and he bobs on
+  `sinf(frames * 0.06f)`, so he never stands like a solid thing.
+- He stands near the spawn at (8, 16) and is a **level-page marker** (21), so he can be moved and tested live.
+- Within 3.5 m his dialogue takes the bottom of the panel. `A` turns the page; walking away gives `A` back to the sword.
+- Stage 1 is the hints. Stage 2 is the affirmations. There is no third stage and no line that names him father.
+
+## 5. In the save
+
+`STV4` carries the story in `story[26]`: the hero, both unlock flags, both mission lists, the three kills that make
+Ash's fourth mission, the three finds, the ghost and his stage, and the three tokens' places. Playing on the cartridge
+keeps the story the same way it keeps the layout.
+
+## 6. Seen in DeSmuME
+
+| What | Shot |
+| --- | --- |
+| Stevie on the road: red hair, red tunic, and Steve half there beside her | `shots/stevie3d_stevie.png` |
+| Steve's hints to Ash: `I WAS CLOSER THAN YOU THOUGHT` | `shots/stevie3d_steve_hint.png` |
+| Steve after Stevie's four: `I AM PROUD OF WHO YOU BECAME` | `shots/stevie3d_steve_love.png` |
+| The missions page: Ash's four open, Stevie locked, `STEVE: GONE` | `shots/stevie3d_missions.png` |
+| The panel's objective line: `NEXT: OPEN THE CHEST` | `shots/stevie3d_next.png` |
+
+Not seen: the live unlock (playing Ash's four in one run needs the chest, the shrine, the tower and all three foes),
+and the story after a power-off, because the emulator still reports no save chip.

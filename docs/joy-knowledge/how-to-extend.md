@@ -66,6 +66,23 @@ shield test turns that into the direction of the blow and blocks it when it come
    `CHEST_X/Z` and `(0, 18)`, copied by `layout_defaults()` at boot. Closing the page writes the save; whether the chip
    answers is printed on the fight-number page (`NO SAVE CHIP` when it does not).
 
+## Add a character, a mission or a line
+
+1. **A character** is `hero` 0/1 in `person()`. Add a third by turning `hero` into an index and adding a third colour
+   set: hair, tunic, and any extra shape (Stevie's long hair is one more `qbox_sc`). Both siblings keep the one skin tone.
+2. **A mission** is a row of `M_ASH[]` or `M_STE[]` plus its flag. Ash's flags are read from the world (`chest.open`,
+   `shrine.done`, `tower.done`, `kindKilled[]`); Stevie's are set in `story_update()` when she walks into a token. Add the
+   row, the flag and the check in `story_update()`, then raise `ASH_N` or `STE_N`.
+3. **The next objective** is `mission_now()`. It is one `if` per mission, in order, and the panel shows it whenever no
+   message is running.
+4. **A line** is an entry in `STEVE_HINT[]` or `STEVE_LOVE[]`. Keep a line to 41 characters, because the panel draws 6 px
+   per character. Keep the word "father" out of the hints and never name the mother.
+5. **A new stage** is a new value of `ghostStage` and a new array; the ghost only draws when `ghostStage > 0`.
+6. **Saving it**: `story[26]` in `StevSave`, plus a new index and the two lines in `sv_fill`/`sv_load`. Raise `SV_MAGIC`
+   (`STV4`) so an old record starts clean.
+7. Test builds set the flags without playing: `-DSTORY_TEST=1` (Stevie, ghost at his last stage) or `-DSTORY_TEST=2`
+   (Ash, ghost with his hints), with `-DSTART_X`/`-DSTART_Z` to stand next to the ghost. Never ship those defines.
+
 ## Move a Breath of the Wild landmark
 
 1. `SELECT` opens the level page; `L` / `R` reach markers 15 (campfire), 16 (shrine) and 17 (tower). The pad moves

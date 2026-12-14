@@ -1,8 +1,8 @@
 # Legend Of Stevie — status table
 
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
-Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 128,900 bytes, md5 `9b615e5ba7d33b740c832ef3c3cc9a47`.
-Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`.
+Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 136,068 bytes, md5 `cfab15fd3c82af9605049f982c62ae28`.
+Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`. Story bible: `docs/LEGEND_OF_STEVIE_STORY.md`.
 
 Allowed states only: `not started`, `in progress`, `implemented (untested)`, `emulator-tested (evidence)`,
 `RG DS Plus-tested (evidence)`, `hardware-tested (evidence)`. No other wording.
@@ -29,7 +29,16 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Campfire: cooked meal heals 25 and refills stamina, every 20 s | emulator-tested | `shots/stevie3d_botw_panel.png` (`COOKED MEAL`) |
 | Cold above 30 m: 4 health every 3 s unless at the fire | emulator-tested | `shots/stevie3d_botw_cold.png` (`Y 39`, `ASH HP 96/100`, `THE COLD BITES`) |
 | Landmarks movable on the level page (fire, shrine, tower) | emulator-tested | Markers 15, 16 and 17 picked and moved with the pad |
-| Shrine and tower flags kept after power-off | implemented (untested) | `land[3][3]` in the STV3 record; the chip still does not answer |
+| Shrine and tower flags kept after power-off | implemented (untested) | `land[3][3]` in the record; the chip still does not answer |
+| Stevie as a second playable character (red hair, same skin as Ash) | emulator-tested | `shots/stevie3d_stevie.png`; HERO row on the game page |
+| Ash has dark brown hair, Stevie red, one skin tone for both | emulator-tested | `shots/stevie3d_stevie.png`, `shots/stevie3d_next.png` |
+| Ash's four missions with a next-objective line on the panel | emulator-tested | `shots/stevie3d_next.png` (`NEXT: OPEN THE CHEST`) |
+| Stevie's four missions (lantern, coat, letter, tell Steve) | emulator-tested (list) / implemented (untested) (finds) | `shots/stevie3d_missions.png`; a find needs a walk, not reached here |
+| Missions page (fourth page under SELECT) | emulator-tested | `shots/stevie3d_missions.png` |
+| Steve's ghost, partly transparent, after Ash's four | emulator-tested (drawing and lines) / implemented (untested) (the live unlock) | `shots/stevie3d_steve_hint.png` |
+| Steve's hints never name him father; the mother is never mentioned | in the text | `source/main.c` STEVE_HINT; rules in `docs/LEGEND_OF_STEVIE_STORY.md` |
+| Steve's affirmations after Stevie's four | emulator-tested | `shots/stevie3d_steve_love.png` (`I AM PROUD OF WHO YOU BECAME`) |
+| Story in the save (`story[26]`, STV4) | implemented (untested) | The chip still does not answer |
 | Layout kept after power-off | implemented (untested) | `sv_save()` writes the record on a page close; the emulator reports no save chip |
 | Dodge roll | not started | — |
 | Enemy: husk (patrol, chase, attack, stun, death, respawn) | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 |

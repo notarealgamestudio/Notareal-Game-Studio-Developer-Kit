@@ -1,3 +1,37 @@
+## 2026-12-14 - Freebuff - Legend Of Stevie: Stevie, Ash, old Steve and the word he never says
+
+Owner gave the story: "Stevie is a tan white woman with red hair and Ash is her brother with the same skin tone with dark
+brown hair. the old man that tells Ash is an Old Man named Steve that is never stated outright that he is their father
+but there are small hints throughout the game. it never mentions their mother. not even once. after all the missions are
+complete Steve reappears in the game partially transparent as a ghost, after you complete all the missions you can now
+choose to play as Stevie as well. if you play a Stevie there's an additional four missions in her part of the adventure.
+if you complete all of Stevie's missions, the only dialogue the ghost of Steve has left to offer is positive
+affirmations with parental love."
+
+Built it in `ds/engine/stevie3d/source/main.c`:
+- `hero` 0/1. One person model, two colour sets: Ash dark brown hair `RGB15(12,8,5)` and a green tunic, Stevie red hair
+  `RGB15(31,10,4)` with a long fall down her back and a deep red tunic. Both use one skin tone, `RGB15(26,20,14)`.
+- Ash's four missions, each read from the world's own flag: open the chest, clear the shrine, climb the tower, put down
+  one of each foe (`kindKilled[]`). The panel's message row is now `NEXT: ...` whenever nothing else is happening.
+- All four done: `STEVE IS BACK. STEVIE CAN WALK HERE NOW`, and the ghost appears, drawn in its own polygon batch at
+  `POLY_ALPHA(13)` with a sine bob. The HERO row (last row of the game-numbers page) then allows Stevie.
+- Dialogue: within 3.5 m the panel shows the ghost's line and `A` turns the page. Stage 1 is six hints that never name
+  him father; stage 2, after Stevie's four, is five lines of plain love.
+- Stevie's four: find his lantern, find his coat, find the letter, tell Steve. The three tokens are props in the world.
+- A fourth page under `SELECT` lists both mission sets and what Steve has become. Ghost and tokens are level markers
+  18-21. The save record is `STV4` with `story[26]`.
+
+Docs: `docs/LEGEND_OF_STEVIE_STORY.md` (the bible: characters, Steve's hints, the order of the story, the mother rule).
+ROM `nr_stevie3d.nds` 136,068 B, md5 `cfab15fd3c82af9605049f982c62ae28`.
+
+Seen in DeSmuME: Stevie on the road with red hair and the pale ghost beside her, `STEVIE HP 100/100` on the panel, and
+the ghost saying `I AM PROUD OF WHO YOU BECAME` after an `A` press; the same ghost in stage 1 saying `I WAS CLOSER THAN
+YOU THOUGHT` to Ash; the missions page with Ash's four `OPEN` and `STEVIE: LOCKED`; and `NEXT: OPEN THE CHEST` on the
+panel. Shots: `shots/stevie3d_stevie.png`, `_steve_love.png`, `_steve_hint.png`, `_missions.png`, `_next.png`.
+
+Not checked: the live unlock in one run (the harness runs at about one frame a second, so a test build with
+`-DSTORY_TEST` set the flags instead), Stevie's finds by walking, the story after power-off (no save chip), hardware.
+
 ## 2026-12-14 - Freebuff - Legend Of Stevie: Breath of the Wild, researched and adapted
 
 Owner: "okay I want you to take a look at some detailed research on breath of the wild and trying to adapt that to our

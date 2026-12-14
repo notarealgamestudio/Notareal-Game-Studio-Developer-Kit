@@ -1,3 +1,18 @@
+## 2026-12-14 - Freebuff - Life-sim sweep: saves, the belt, the favour, the guards
+
+Owner: "go through the game make sure that everything that needs to be fixed is fixed".
+
+Fixed: the romance points were not in the save; the shift day was not saved, so a reload allowed a second shift; a new
+game kept every friendship and the partner; the three-show belt set a private flag instead of the real World Title; a
+favour paid $25 with no cost; and `cast_fin`, `cast_heel` and `cast_theme` still indexed the cast table with any id.
+The save record grew, so the magic is `ICW5` and an older file starts a new town.
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `c7382f0b`. Seen in DeSmuME: boot, intro, main menu. Tests: fixes 25, docs 86,
+rom markers 34, dsgames 454. `test_kit` needs `ds/tools/node_modules/pngjs`, which is not installed here.
+
+Not checked: the handheld, a shift after a reload, the belt award on screen, a favour's cost. The frame 120 shot is
+still the studio logo; the intro is skippable, but it does not meet the project boot rule.
+
 ## 2026-12-14 - Freebuff - The Ponyville dates are safe and can happen
 
 Owner: "Check the date cutscene for Janice, Hemavati and Mariah. Their ids are past the cast table, so fix the

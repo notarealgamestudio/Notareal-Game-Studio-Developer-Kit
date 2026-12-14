@@ -669,13 +669,18 @@ const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITL
 #define RENT_WEEK 50
 #define RENT_DEPOSIT 300
 
+static int show_wins, show_msg_t;   // this session's wins toward the World Title, and the message timer
 void life_new_game(void)
 {
     clock_min = 9 * 60; day_no = 1; life_rent_day = 0; job = JOB_NONE;
     apartment = 0; owned = 0; dating = -1; movein = -1;
     belt_holder[BELT_WORLD] = C_VIPER; belt_holder[BELT_WOMENS] = C_MICHELLE; belt_holder[BELT_EXTREME] = C_DANNY;
     player_belts = 0;
-    friend_pts[0] = 0;
+    memset(friend_pts, 0, sizeof friend_pts);      // a new game starts with no friends and no partner
+    memset(love_pts, 0, sizeof love_pts);
+    lover = 0; lover_gift = 0;
+    show_wins = 0; show_msg_t = 0;
+    job_shift_day = -1;                            // a shift is once a day, and a new game has not worked yet
 }
 const char *clock_str(void)
 {
@@ -697,9 +702,8 @@ void life_advance(int minutes)
         }
     }
 }
-/* The show night: what the last match paid, and the belt once three shows are won. The belt lives for the
- * session; the purse goes into the save with the rest of the money. */
-static int show_wins, has_belt, show_msg_t;
+/* The show night: what the last match paid, and the World Title once three shows are won. The purse and the
+ * title both go into the save with the rest of the money. */
 static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
 /* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
@@ -878,6 +882,7 @@ static void talk_apply(const NpcDef *d, int i)
         break;
     case EXT_FAVOUR:
         money += 25;
+        npc_pts_set(d, npc_pts(d) - 1);            // a favour costs a little of the friendship, so it is not free money
         sprintf(talk_buf, "%s digs out a twenty and a five and says do not make it weird.", d->name);
         break;
     default: break;
@@ -934,12 +939,12 @@ static void phone_draw(float px, float pz, float pyaw)
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
-        wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : has_belt ? "The champ is home. Step in and work the main event." : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
+        wrap_text(fb, 10, 131, 236, bd->kind == K_MATCH ? (world_story ? "Your match is tonight. Ready?" : (player_belts & BIT(BELT_WORLD)) ? "The champ is home. Step in and work the main event." : "Tonight's card is open. Step in for a match.") : "The door's open.", 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
-        draw_text_c(fb, font_ui_bin, 128, 148, has_belt ? "ICW CHAMPION" : show_sub, RGB15(31, 31, 31));
+        draw_text_c(fb, font_ui_bin, 128, 148, (player_belts & BIT(BELT_WORLD)) ? "ICW CHAMPION" : show_sub, RGB15(31, 31, 31));
     } else if (prompt_exit >= 0) {
         const Exit *ex = &dd->e[prompt_exit];
         int locked = ex->need && !unlocks[ex->need - 1];
@@ -963,7 +968,7 @@ static void phone_draw(float px, float pz, float pyaw)
         if (apartment) n2 += sprintf(sb + n2, "  HOME");
         if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", person_name(movein));
         else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", person_name(dating));
-        if (player_belts || has_belt) n2 += sprintf(sb + n2, "  CHAMP");
+        if (player_belts) n2 += sprintf(sb + n2, "  CHAMP");
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
     }
@@ -1219,8 +1224,11 @@ void world_run(u16 *subfb, int player)
                         sprintf(show_msg, win ? "YOU WON  $%d" : "PAID  $%d", pay);
                         sprintf(show_sub, "GRADE %c", match_grade_letter());
                         show_msg_t = 200;
-                        if (show_wins >= 3 && !has_belt) {
-                            has_belt = 1; strcpy(show_msg, "THE ICW BELT IS YOURS"); show_msg_t = 260; sfx(SFX_CROWD);
+                        if (show_wins >= 3 && !(player_belts & BIT(BELT_WORLD))) {
+                            /* three shows won: the World Title is yours, through the same state the match code uses,
+                             * so the gallery, the HUD and the save all agree. */
+                            belt_holder[BELT_WORLD] = (signed char)player; player_belts |= (u8)BIT(BELT_WORLD);
+                            strcpy(show_msg, "THE ICW WORLD TITLE IS YOURS"); show_msg_t = 260; sfx(SFX_CROWD);
                         }
                         game_save();
                     }

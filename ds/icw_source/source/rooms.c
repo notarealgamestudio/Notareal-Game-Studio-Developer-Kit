@@ -26,7 +26,7 @@ const char *const JOB_NAME[JOB_COUNT] = { "QUICK MART CREW", "GOODWILL CREW", "G
 const int JOB_PAY[JOB_COUNT] = { 40, 35, 45, 30 };
 const int JOB_ROOM[JOB_COUNT] = { 0, 3, 17, 18 };
 const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5 };     // Lakewood building indices; you apply inside the rooms
-static int job_shift_day = -1;                      // one shift a day, then the town lets you rest
+int job_shift_day = -1;                             // one shift a day, then the town lets you rest (saved)
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
 enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT };

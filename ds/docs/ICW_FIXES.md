@@ -1409,3 +1409,35 @@ ROM `icw_wrestling.nds` 2,059,652 B, md5 `6573c28e`. Seen in DeSmuME with a test
 A NIGHT OUT, the name HEMAVATI, her portrait card in Austin's tone, and the beat text. Not checked: the handheld, the
 ASK THEM OUT row on screen, the move-in status line, and a date reached by walking up to her and talking.
 
+## 29. A sweep of the life sim: saves, the belt, the favour and the cast guards (2026-12-14)
+
+Owner: "go through the game make sure that everything that needs to be fixed is fixed".
+
+Six faults, all in the life-sim state:
+
+1. **The romance points were never saved.** `SaveData` carried `friend_pts` but not `love_pts`, so after a reload
+   Janice, Hemavati and Mariah showed FRIEND 0 while the date was still on. `love[4]` is in the record now.
+2. **A shift could be worked twice.** `job_shift_day` was a static in `rooms.c` and not saved, so a reload reset the
+   once-a-day rule. It is saved now and reset by `life_new_game()`.
+3. **A new game kept the old town.** `life_new_game()` cleared only `friend_pts[0]`; every other friendship, all three
+   romance counts, the partner and the session win count stayed. It clears them all now.
+4. **Two belts disagreed.** Winning three shows set a private `has_belt` flag, so the phone said CHAMP while the
+   gallery still showed Viper and the match code did not know. The third win now sets `belt_holder[BELT_WORLD]` and
+   `player_belts` through the same state the match uses; `has_belt` is gone.
+5. **A favour was free money.** ASK A SMALL FAVOUR paid $25 and could be repeated forever. It now costs one friendship
+   point, so it is a trade.
+6. **Three more cast reads had no guard.** `cast_fin()`, `cast_heel()` and `cast_theme()` indexed `D[]`/`TH[]` with any
+   id. They return 0 outside the table now, like `cast_name()` and `cast_portrait()`.
+
+The save record grew, so `SAVE_MAGIC` is now `ICW5` and an older file is refused (the game starts a new town).
+
+ROM `icw_wrestling.nds` 2,059,652 B, md5 `c7382f0b`. Seen in DeSmuME: the ROM boots, the intro plays, and the main
+menu appears. Tests: fixes 25, docs 86, rom markers 34, dsgames 454 pass. `test_kit` cannot run here because
+`ds/tools/node_modules/pngjs` is not installed.
+
+**Boot rule:** the frame 120 shot is still the studio logo, not the title. The intro is skippable with A, START or a
+tap, but it does not meet the project rule that a ROM shows its title or the game within about two seconds. It was left
+as it is because the owner asked for the intro; moving it behind the menu is a product decision.
+
+**Not checked:** the handheld, a shift after a reload, the third-win belt award on screen, and a favour's cost.
+

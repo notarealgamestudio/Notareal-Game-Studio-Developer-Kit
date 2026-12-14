@@ -172,6 +172,7 @@ extern int money;
 /* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
  * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */
 extern signed char friend_pts[24];   // one slot per person you can befriend; the NpcDef names its slot
+extern signed char love_pts[4];      // the romance points of the three women of Ponyville (slot 1..3)
 extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
 extern signed char lover_gift;  // 1 once her present has been paid
 
@@ -196,6 +197,7 @@ extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CRE
 extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift
 extern const int JOB_ROOM[JOB_COUNT];           // the room id (rooms.c) where a shift is worked
 extern const int JOB_BLDG[JOB_COUNT];           // the building in Lakewood's list where you apply
+extern int job_shift_day;                       // the day of the last shift, so a reload cannot work twice
 enum { SHOP_FOOD, SHOP_CONSOLE, SHOP_JEWELRY, SHOP_RUG, SHOP_LAMP, SHOP_POSTER, SHOP_PLANT, SHOP_SOFA, SHOP_COUNT };
 extern const char *const SHOP_NAME[SHOP_COUNT];
 extern const char *const SHOP_DESC[SHOP_COUNT];

@@ -124,14 +124,15 @@ static void defs(void)
  * reading past D[]: the date scene asks the town for a name and a portrait when the id is not a wrestler. */
 const char *cast_name(int id) { defs(); if (id < 0 || id >= C_COUNT) return ""; return id == C_CAW ? caw_name : D[id].name; }
 const void *cast_portrait(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return D[id].por; }
-int cast_fin(int id) { defs(); return id == C_CAW ? caw_fin : D[id].fin; }
-int cast_heel(int id) { defs(); return D[id].heel; }
+int cast_fin(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? caw_fin : D[id].fin; }
+int cast_heel(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return D[id].heel; }
 /* 1 for a woman. The Women's Title and the romance rules use this, so it reads the created wrestler's own
  * body choice too. */
 int cast_fem(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? caw_look.fem : D[id].fem; }
 
 const Theme *cast_theme(int id)
 {
+    if (id < 0 || id >= C_COUNT) return 0;
     if (!th_ready) {
         th_ready = 1;
         static const u8 P[C_COUNT][3] = {   // preset, key, tempo

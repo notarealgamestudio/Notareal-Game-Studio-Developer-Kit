@@ -59,3 +59,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `map_sx/map_sy(wx, wz)` | world → map pixel | Clamps to the map edge; uses `MAP_SPAN` 120 m around Ash |
 | `map_wx/map_wz(sx, sy)` | map pixel → world | Inverse of the unclamped map; used by a pen drag |
 | `layout_defaults()` | copies the defaults into the live arrays | Called first in `setup_world()`, before enemies spawn |
+
+## Music (`source/music.c`, `source/snd.c`)
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `snd_psg_ch(ch, duty, hz, vol, pan)` | one square-wave note on 8..13 | Posts to the mailbox ring and drops when it is full |
+| `snd_noise_ch(ch, hz, vol, pan)` | noise on 14 for the snare and hats | One noise channel, so a snare replaces that step's hat |
+| `snd_stop(ch)` | silence one channel | Every note is gated, so this runs nearly every step |
+| `music_tick(dt)` | steps the pattern on the measured frame time | Never pass 1/60 s, or the tempo follows the frame rate |
+| `do_step()` | one 16th: gates, drums, stab, bass and bleep | 0.103 s at 145 BPM |
+| `music_fight(near)` | 1 while an enemy is inside 9 m | Track 0 (auto) restarts the track when it changes |
+| `music_set/music_get` | the eight rows the page edits | Clamps inside, so a bad value cannot break the mix |
+| `music_row(i)` / `music_track_name()` / `music_bar()` / `music_step()` | labels and the live readout | The page footer prints them |

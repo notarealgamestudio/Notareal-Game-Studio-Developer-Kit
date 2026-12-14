@@ -1,3 +1,25 @@
+## 2026-12-14 - Freebuff - Legend Of Stevie: grime/industrial music, in the style of Wolverine
+
+Owner: "I want the music in legend of Stevie to have grime industrial feel similar to that of the 1994 super Nintendo
+game wolverine".
+
+The ROM had no sound at all, so the music is new. Two 32-step tracks are written as note tables and played on the DS PSG
+channels and the noise channel through the existing ARM7 mailbox: GRIME at 145 BPM in A minor for the plateau, and BOSS
+at 168 BPM in E minor with a chromatic bass, a tritone stab and high blips. The bass is a staccato square answered by a
+detuned copy of itself, the stabs are two short notes, the bleeps are thin, and the drums are gated noise, which is the
+Wolverine: Adamantium Rage recipe (1994, Dylan Beale: square-wave bass, orchestra stabs, eski bleeps, crunchy drums).
+The BOSS track comes in by itself when an enemy is within 9 m. Eight rows on the game-numbers page set the music on or
+off, the track, the tempo and four volumes, and they go into the save record.
+
+ROM `nr_stevie3d.nds` 125,828 B, md5 `06597e7235837bd9a38e97b8eb00cbd2`. Seen in DeSmuME: the eight music rows, and
+the page footer stepping `GRIME BAR 1 STEP 16` at frame 150 to `STEP 29` at frame 225; frame 120 of a no-key boot is the
+plateau. Shot: `shots/stevie3d_tune_music.png`, `shots/stevie3d_boot_music.png`.
+
+Not checked, and important: nobody has heard it. The harness runs DeSmuME muted and captures no audio, so the pitch,
+balance and drum sounds are unproven; they need the owner's RG DS Plus with sound on. Also unproven: the automatic BOSS
+switch, the music rows surviving a save, and hardware timing. `music_tick()` now uses the frame time the ROM measures,
+because on 1/60 s the track ran at half speed when the scene fell below 60 frames a second.
+
 ## 2026-12-14 - Freebuff - Legend Of Stevie: the fight numbers are a page, and a save file for it
 
 Owner: "now let's get back to work on legend of Stevie".

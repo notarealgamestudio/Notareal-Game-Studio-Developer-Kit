@@ -1,7 +1,7 @@
 # Legend Of Stevie — status table
 
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
-Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 122,756 bytes, md5 `fbd14dda13f1e09b59ab31c0718e504d`.
+Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 125,828 bytes, md5 `06597e7235837bd9a38e97b8eb00cbd2`.
 
 Allowed states only: `not started`, `in progress`, `implemented (untested)`, `emulator-tested (evidence)`,
 `RG DS Plus-tested (evidence)`, `hardware-tested (evidence)`. No other wording.
@@ -36,7 +36,12 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Ash mesh and rig from a file | not started | `docs/STEVIE_ASSET_SPEC.md` |
 | Sectors streamed from NitroFS | not started | Heights are generated at boot |
 | Weather, wildlife, cooking, shrines, towers, NPCs, quests, Stevie, horses | not started | — |
-| Audio | not started | The ROM has no sound |
+| Music: 2 tracks (GRIME 145 BPM, BOSS 168 BPM), 32 steps, 7 channels | emulator-tested | Sequencer steps read on the page: `STEP 16` at frame 150, `STEP 29` at frame 225 (`shots/stevie3d_tune_music.png`) |
+| Music rows on the game-numbers page (on/off, track, tempo, 4 volumes) | emulator-tested | `shots/stevie3d_tune_music.png` |
+| Music in the save record | implemented (untested) | Saved with the layout; the chip does not answer in DeSmuME |
+| Music heard (pitch, mix, drums) | implemented (untested) | The harness runs muted and captures no audio |
+| BOSS track switches itself near an enemy | implemented (untested) | Written at 9 m; no run read the footer after a switch |
+| Sound effects | not started | The music is the only sound |
 | Save file | implemented (untested) | `sv_save`/`sv_load` over card EEPROM; no chip answered in the emulator |
 | Boot inside 2 s, no boot film | emulator-tested | `shots/stevie3d_three_enemies_boot.png` (frame 120 is the plateau) |
 | Frame rate on real hardware | not started | Emulator timing is not a DS measurement |

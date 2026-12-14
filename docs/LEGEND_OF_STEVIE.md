@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **122,756 bytes**, md5 `fbd14dda13f1e09b59ab31c0718e504d`. It boots straight into the
+Result: `nr_stevie3d.nds`, **125,828 bytes**, md5 `06597e7235837bd9a38e97b8eb00cbd2`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -195,6 +195,36 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | Mountain ring (2 × 65 points) | 0.8 KB |
 | ROM | 115,588 bytes |
 
+### Experiment G — the music, in the grime/industrial style of Wolverine: Adamantium Rage (2026-12-14)
+
+- The brief is the owner's: a **grime / industrial** feel like the SNES *Wolverine: Adamantium Rage* soundtrack (1994,
+  Dylan Beale). That music is now treated as the reference for the game: a **staccato square bass** answered by a
+  **detuned copy** of itself, **short string-stab chords**, thin high **bleeps**, and **gated noise drums**, all raw and
+  bass-heavy. Its own track "Tri-Fusion" is remembered as the sound grime would make eight years later.
+- Two tracks of **32 steps** (two bars of 4/4 in sixteenths), written as note tables in `source/music.c`: **GRIME** at
+  145 BPM (A minor: A–C–G–E) for the plateau, and **BOSS** at 168 BPM (E minor, chromatic bass, tritone stab, high E
+  blips) for a fight. **The BOSS track comes in by itself** when a live enemy is within 9 m, so the music follows the
+  game rather than a menu.
+- The channel map is fixed and small: 8 bass, 9 the detuned bass (about ten cents high, so the two beat against each
+  other), 10 and 11 the two notes of a stab, 12 bleeps, 13 the kick, 14 noise for the snare and the hats. Every note is
+  **gated to its step**, which is what keeps the bass staccato and the drums from ringing into each other.
+- Everything is **generated in code**: square waves, detuning and noise, so the ROM carries **no sample bank** and grew
+  by about 3 KB. The notes go to the custom ARM7 through the same shared mailbox the input already uses; the ARM7
+  writes the DS sound registers. No ARM7 change was needed.
+- The music is **on the game-numbers page** as eight rows, so a player can change it without a rebuild: `MUSIC ON`
+  (0/1), `MUSIC TRACK` (0 = auto, 1 = GRIME, 2 = BOSS), `TEMPO` (60–220 BPM), and the volume of the whole mix, the
+  bass, the stabs, the bleeps and the drums (0–127 each). The page's footer prints the live state, e.g.
+  `GRIME BAR 1 STEP 15  MUSIC ON`, and the same numbers go into the save record with the layout.
+- **Seen in DeSmuME:** the eight rows on the page, and the footer counting the sequencer on:
+  `GRIME BAR 1 STEP 16` at frame 150 and `STEP 29` at frame 225 (`shots/stevie3d_tune_music.png`). Frame 120 of a
+  no-key boot is still the plateau (`shots/stevie3d_boot_music.png`).
+- **The tempo does not follow the frame rate.** `music_tick()` is given the frame time the ROM measures with its own
+timer, not the fixed 1/60 s the game logic uses, and a hitch is capped at 0.1 s. Before that fix the same emulator run
+advanced only five steps in sixty-five frames, because the scene renders slower than the emulator's frame counter.
+- **Not heard:** the harness runs DeSmuME with the sound muted and captures no audio, so not one note of this track has
+  been listened to here. The notes, the volumes and the drum timings are written, and the sequencer is proven to run;
+  whether it sounds like the reference is a question for the owner's RG DS Plus (DraStic, sound on).
+
 ## 3. Controls in this build
 
 | Control | Action |
@@ -208,7 +238,8 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | SELECT | Cycle the bottom screen: panel → level page → fight numbers → panel (a page close writes the save) |
 | X on the level page | Next draw radius (1–4), then coarser near detail |
 | Fight numbers: UP/DOWN | Pick a row (hold to scroll) |
-| Fight numbers: LEFT/RIGHT | Change the value (hold to repeat), B puts the row back |
+| Game numbers: LEFT/RIGHT | Change the value (hold to repeat), B puts the row back |
+| Game numbers: music rows | 8 rows at the end: `MUSIC ON`, `MUSIC TRACK`, `TEMPO`, and the master, bass, stab, bleep and drum volumes |
 | Level page: L / R | Pick the previous / next marker (spawn, 9 posts, chest, 4 props) |
 | Level page: D-pad | Move the picked marker (26 m/s) |
 | Level page: A / B | Put Ash beside the marker / restore the marker's default |
@@ -237,10 +268,11 @@ live view of the result.
 
 Not in the ROM yet, and not claimed: a save that is proven on a chip (written, see §2F and §7), a dodge roll, combos,
 a second weapon, a bow for Ash, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests,
-dialogue, audio, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated
-at boot), and the bottom-screen menus the specification lists. Every fight number is now on the fight-number page, and
-the layout and the numbers go to the cartridge save when a page closes — but the defaults also live in `source/main.c`,
-so a different starting plateau still means a source edit.
+dialogue, models loaded from a file, a streaming loader that reads sectors from NitroFS (heights are generated at
+boot), and the bottom-screen menus the specification lists. Music now runs (§2G) and every fight number, every music
+setting and the layout are on one page and in the save record — but the defaults also live in `source/main.c`, so a
+different starting plateau still means a source edit. Sound effects are still not in the ROM: the music is the only
+sound, and it has not been heard here.
 
 ## 5. Rules that came out of this prototype
 
@@ -353,6 +385,13 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   `90`, `SELECT` closes it and the panel reads `HUSK 90/90 CHASE`. `SELECT` a third time returns to the panel, so the
   three-screen cycle works in both directions. Shots: `shots/stevie3d_tune_page.png`, `shots/stevie3d_tune_live.png`.
   Frame 120 of a no-key boot is still the plateau (`shots/stevie3d_boot_tune.png`).
+- Seen in DeSmuME, the music, on this ROM (`06597e…`): the game-numbers page lists `MUSIC ON 1`, `MUSIC TRACK 0`,
+  `TEMPO 145`, `MUSIC VOLUME 118`, `BASS VOLUME 108`, `STAB VOLUME 80`, `BLEEP VOLUME 74`, `DRUM VOLUME 112`, and its
+  footer advanced from `GRIME BAR 1 STEP 16` at frame 150 to `GRIME BAR 1 STEP 29` at frame 225, so the sequencer is
+  stepping the patterns. Frame 120 of a no-key boot is the plateau (`shots/stevie3d_boot_music.png`).
+- **Not heard:** no audio was listened to or captured. The harness mutes DeSmuME, so the pitch of every note, the
+  balance of the mix and the drum sounds are unproven. The BOSS track's automatic switch (an enemy inside 9 m) is
+  written and unproven too: no run stayed near an enemy long enough to read the footer after the switch.
 - **Not verified: the save file.** `cardEepromGetType()` and the write-and-read fallback both return `-1` in this
   emulator at save types 1, 2 and 5, and a retry at frames 60, 180 and 400 does not change that, so the tune page prints
   `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not

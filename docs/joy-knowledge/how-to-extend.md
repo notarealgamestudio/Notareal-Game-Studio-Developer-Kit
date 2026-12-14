@@ -29,6 +29,20 @@
 3. Keep the page at 11 visible rows (`TUNE_ROWS`); the scroll bar and the `ROW n OF m` line follow the table.
 4. Read the value back with `ds/tools/readpanel.py` or a screenshot, not your eye on the small font.
 
+## Change the music
+
+1. In the ROM, open the game-numbers page (`SELECT` twice) and scroll to the last eight rows: `MUSIC ON`, `MUSIC TRACK`
+   (0 = auto, 1 = GRIME, 2 = BOSS), `TEMPO`, and the master, bass, stab, bleep and drum volumes. The footer prints the
+   live position, e.g. `GRIME BAR 1 STEP 29  MUSIC ON`.
+2. The notes are 32-step tables in `source/music.c`: `G_BASS`, `G_STAB`, `G_BLEEP`, `G_KICK`, `G_SNARE`, `G_HAT` for
+   GRIME and the `B_` set for BOSS. A value is a MIDI note (69 = A4); 0 is a rest. The kick is MIDI 24 on the PSG.
+3. Add a track by writing six tables, a row in `TR[]`, and raising the track limit in `music_set()` (`MUS_TRACK`).
+4. The channels are fixed: 8 bass, 9 detuned bass, 10/11 stab, 12 bleep, 13 kick, 14 noise. The noise channel carries
+   both snare and hats, so a snare on a step replaces that step's hat.
+5. The tempo uses the frame time the ROM measures, not 1/60 s; keep that, or the music slows with the frame rate.
+6. Sound cannot be heard in this workspace. Every DS harness run is muted, so a claim about how it sounds needs the
+   owner's hardware.
+
 ## Add a blow that the shield can block
 
 Call `hurt_ash(dmg, kx, kz, message)` with `kx, kz` pointing **away** from the blow (Ash's knockback direction). The

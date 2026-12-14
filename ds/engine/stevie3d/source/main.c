@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "font_bin.h"
+#include "music.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -892,6 +893,7 @@ static void hud(void)
     }
     rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
     text(78, 86, texFail ? "TEXTURE FAILED" : "GREEN = STREAMED SECTORS", texFail ? red : gr);
+
     sprintf(b, "RADIUS %d %s  X ON LEVEL", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
     rect(196, 1, 56, 12, RGB15(7, 9, 8) | BIT(15));
     rect(196, 1, 56, 1, gr); rect(196, 12, 56, 1, gr); rect(196, 1, 1, 12, gr); rect(251, 1, 1, 12, gr);
@@ -947,6 +949,16 @@ static void step(float dt)
     penWas = pen;
     if (kd & KEY_START) paused ^= 1;
     if (paused) return;
+    {
+        float nd = 1e9f;                        // the boss track comes in when an enemy is on Ash
+        for (int i = 0; i < FOE_N; i++)
+        {
+            if (foe[i].state == FOE_DEAD) continue;
+            float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
+            if (dd < nd) nd = dd;
+        }
+        music_fight(nd < 9.0f * 9.0f);      // close enough that the fight has started, not just in sight
+    }
 
     if (hp <= 0.0f)                                   // down: no control for a moment, then back at the start
     {
@@ -1287,8 +1299,18 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
 // SELECT closes and writes the save. The page edits the same variables the fight reads, so a new number is in the
 // next swing and nothing is copied on close. This is the studio's no-code rule for the engine: the game's numbers
 // are a page, not a source file.
-#define TUNE_N    (PL_N + FOE_N * 12)
-#define TUNE_ROWS 11
+#define TUNE_FIGHT_N (PL_N + FOE_N * 12)
+#define TUNE_N       (TUNE_FIGHT_N + MUS_N)   // the fight numbers, then the music rows
+#define TUNE_ROWS    11
+#ifndef TUNE_START
+#define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
+#endif
+// Music rows: on/off, track, tempo, four volumes. They share the page with the fight numbers, so one page carries
+// every number the game has.
+static const float MUS_LO[MUS_N] = { 0, 0, 60, 0, 0, 0, 0, 0 };
+static const float MUS_HI[MUS_N] = { 1, 2, 220, 127, 127, 127, 127, 127 };
+static const float MUS_ST[MUS_N] = { 1, 1, 5, 8, 8, 8, 8, 8 };
+static float musDef[MUS_N];
 typedef struct { const char *name; float lo, hi, step; } PlField;
 static const PlField PLF[PL_N] =
 {
@@ -1320,7 +1342,7 @@ static const char *const FKF_NAME[12] =
     "HP", "DAMAGE", "SIGHT", "PATROL", "CHASE", "STRIKE",
     "BODY", "RADIUS", "WIND-UP", "WAKE", "RECOVER", "KEEP",
 };
-static int tsel, ttop;
+static int tsel = TUNE_START, ttop = TUNE_START;
 
 static float *pl_ptr(int i)
 {
@@ -1335,6 +1357,7 @@ static int tune_foe(int i) { return (i - PL_N) / 12; }
 static int tune_field(int i) { return (i - PL_N) % 12; }
 static float tune_get(int i)
 {
+    if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
     char *b = (char *)&FK[tune_foe(i)] + q->off;
@@ -1342,14 +1365,15 @@ static float tune_get(int i)
 }
 static float tune_def(int i)
 {
+    if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
     const char *b = (const char *)&FK_DEF[tune_foe(i)] + q->off;
     return q->isInt ? (float)*(const int *)b : *(const float *)b;
 }
-static float tune_lo(int i) { return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo; }
-static float tune_hi(int i) { return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi; }
-static float tune_step(int i) { return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step; }
+static float tune_lo(int i) { return i >= TUNE_FIGHT_N ? MUS_LO[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo); }
+static float tune_hi(int i) { return i >= TUNE_FIGHT_N ? MUS_HI[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi); }
+static float tune_step(int i) { return i >= TUNE_FIGHT_N ? MUS_ST[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].step : FKF[tune_field(i)].step); }
 static void tune_set(int i, float v)
 {
     float lo = tune_lo(i), hi = tune_hi(i), st = tune_step(i);
@@ -1357,6 +1381,7 @@ static void tune_set(int i, float v)
     v = lo + (float)(int)(n < 0 ? n - 0.5f : n + 0.5f) * st;
     if (v < lo) v = lo;
     if (v > hi) v = hi;
+    if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
     {
@@ -1374,6 +1399,7 @@ static void tune_nudge(int i, int dir) { tune_set(i, tune_get(i) + dir * tune_st
 static const char *tune_label(int i)
 {
     static char b[32];
+    if (i >= TUNE_FIGHT_N) return music_row(i - TUNE_FIGHT_N);
     if (i < PL_N) return PLF[i].name;
     sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
     return b;
@@ -1411,7 +1437,7 @@ static void tune_input(float dt, u32 kh, u32 kd)
     if (kd & KEY_B)
     {
         tune_set(tsel, tune_def(tsel));
-        if (tsel >= PL_N) foe[tune_foe(tsel)].hp = FK[tune_foe(tsel)].maxhp;
+        if (tsel >= PL_N && tsel < TUNE_FIGHT_N) foe[tune_foe(tsel)].hp = FK[tune_foe(tsel)].maxhp;
     }
     int dir = (kh & KEY_LEFT) ? -1 : ((kh & KEY_RIGHT) ? 1 : 0);
     if (dir == 0) { tdir = 0; thold = 0.0f; tacc = 0.0f; }
@@ -1437,7 +1463,7 @@ static void tune_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               red = RGB15(28, 8, 8) | BIT(15), bar = RGB15(9, 12, 9) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
-    text(6, 3, "FIGHT NUMBERS - SELECT CLOSES AND SAVES", gold);
+    text(6, 3, "GAME NUMBERS - SELECT CLOSES AND SAVES", gold);
     text(6, 13, "UP/DOWN PICK  LEFT/RIGHT CHANGE  B DEFAULT", gr);
     for (int r = 0; r < TUNE_ROWS; r++)
     {
@@ -1461,7 +1487,12 @@ static void tune_page(void)
     }
     if (svType > 0) text(6, 162, "THEY ARE LIVE, AND THE SAVE KEEPS THEM", gr);
     else { sprintf(b, "NO SAVE CHIP (TYPE %d) - LIVE ONLY", svType); text(6, 162, b, red); }
-    text(6, 172, svMsg && svMsgT > 0.0f ? svMsg : "SAVE KEEPS THE LAYOUT TOO", svMsg && svMsgT > 0.0f ? gold : gr);
+    if (svMsg && svMsgT > 0.0f) text(6, 172, svMsg, gold);
+    else
+    {
+        sprintf(b, "%s BAR %d STEP %d  MUSIC %s", music_track_name(), music_bar(), music_step(), music_playing() ? "ON" : "OFF");
+        text(6, 172, b, gr);
+    }
     sprintf(b, "ROW %d OF %d", tsel + 1, TUNE_N);
     text(6, 182, b, gr);
 }
@@ -1472,7 +1503,7 @@ static void tune_page(void)
 // is 8 KB in 128-byte pages, type 3 is flash and needs a sector erase first. With no chip the pages still work and
 // the panel says so. The record carries a magic word and a checksum, so a blank or damaged save starts from the
 // defaults instead of loading rubbish.
-#define SV_MAGIC 0x31565453u                    // "STV1"
+#define SV_MAGIC 0x32565453u                    // "STV2": the record grew by the music rows
 #define SV_BUF   512
 typedef struct
 {
@@ -1483,6 +1514,7 @@ typedef struct
     float chestx, chestz;
     float pl[PL_N];
     float fk[FOE_N][12];
+    float mus[MUS_N];
 } StevSave;
 static u32 sv_crc(const u8 *p, u32 n)
 {
@@ -1523,6 +1555,7 @@ static void sv_fill(StevSave *s)
     s->chestx = chest.x; s->chestz = chest.z;
     for (int i = 0; i < PL_N; i++) s->pl[i] = *pl_ptr(i);
     for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) s->fk[f][k] = tune_get(PL_N + f * 12 + k);
+    for (int i = 0; i < MUS_N; i++) s->mus[i] = music_get(i);
     s->crc = sv_crc((u8 *)s + 8, sizeof *s - 8);
 }
 static void sv_save(void)
@@ -1555,12 +1588,14 @@ static void sv_load(void)
     chest.x = s.chestx; chest.z = s.chestz;
     for (int i = 0; i < PL_N; i++) *pl_ptr(i) = s.pl[i];
     for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) tune_set(PL_N + f * 12 + k, s.fk[f][k]);
+    for (int i = 0; i < MUS_N; i++) music_set(i, s.mus[i]);
     svDirty = 0; svOK = 1;
 }
 static void tune_defaults(void)
 {
     memcpy(FK, FK_DEF, sizeof FK);
     for (int i = 0; i < PL_N; i++) plDef[i] = *pl_ptr(i);
+    for (int i = 0; i < MUS_N; i++) musDef[i] = music_get(i);
 }
 
 // ------------------------------------------------------------------ setup
@@ -1607,6 +1642,7 @@ int main(void)
     glInit(); glViewport(0, 0, 255, 191);      // no AA: it is the most expensive option on this GPU
 
     setup_world();
+    music_init();
     grassTex = mk_grass();
     dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
@@ -1638,6 +1674,13 @@ int main(void)
         render();
         u16 now = TIMER2_DATA; ticks += (u16)(now - lastT); lastT = now;
         msEmu = ticks * 1000 / 32768; ticks = 0;
+        // The music runs on the measured frame time, not on the 1/60 s the game logic uses: a frame the DS cannot
+        // finish in 16 ms must not slow the track down. A hitch is capped so the pattern cannot jump.
+        {
+            float mdt = msEmu > 0 ? (float)msEmu / 1000.0f : 1.0f / 60.0f;
+            if (mdt > 0.10f) mdt = 0.10f;
+            music_tick(mdt);
+        }
         if (frames > 20 && msEmu > 0) fps10 = 10000 / msEmu;
         frames++;
         swiWaitForVBlank();

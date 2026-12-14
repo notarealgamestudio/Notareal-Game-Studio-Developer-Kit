@@ -108,6 +108,27 @@ VERIFY: The page at row 14, one LEFT, panel HUSK 90/90; shots/stevie3d_tune_page
 ```
 
 ```
+PROBLEM: A PSG note or a noise hit rang on forever, so the bass smeared and the drums piled up.
+CONTEXT: stevie3d music, first run of the sequencer.
+CAUSE: A DS PSG channel keeps sounding at its last volume until the channel is stopped; there is no envelope in the
+    shared ARM7 command set.
+FIX: Gate every note to a number of 16th steps (gate[ch]); each step decrements the gates and stops the channels whose
+    gate ran out before it fires new notes. A 1-step gate is what makes the grime bass staccato.
+VERIFY: Not heard here (the harness is muted); the step counter advances and no channel is left enabled between steps.
+```
+
+```
+PROBLEM: The music ran slower than its tempo on a machine that could not hold 60 frames a second.
+CONTEXT: stevie3d music, frame timing.
+CAUSE: music_tick() was given the same fixed 1/60 s as the game logic, but the ROM can skip frames when the scene takes
+    longer to render, so five steps happened in sixty-five emulator frames instead of ten.
+FIX: Feed music_tick() the frame time the ROM measures with its own timer (msEmu / 1000), capped at 0.1 s so a hitch
+    cannot jump the pattern. Game logic keeps its fixed step.
+VERIFY: The page footer went from STEP 16 at frame 150 to STEP 29 at frame 225, which matches 145 BPM for the time the
+    emulator took.
+```
+
+```
 PROBLEM: A broken sword left Ash with no attack.
 CONTEXT: stevie3d fight, sword wear.
 CAUSE: Wear counted down with no path back.

@@ -1,3 +1,18 @@
+# ROM pack (14 December 2026, late): `Notareal_ROMs_all_updated_2026-12-14d.zip`
+7,592,491 B, 39 entries, 29 files, md5 `4b4c52d1`, same `roms/<console>` layout, fresh `README.txt`. New in it:
+**ICW Indie Promotion** 2,131,332 B `da0d0d2b` — the intro works again, with new graphics and new wrestling. The
+studio mark plays on the top screen, then the two men walk in, tie up, shove, take a clothesline, and one is lifted
+and thrown up out of sight; the picture moves to the bottom screen and he falls in and lands flat on the canvas, the
+other man follows him down and covers him, the count goes 1, 2, 3 on the top screen over the broken edge and the
+title card, and the start menu drops onto the bottom screen. A, START or a tap skips it. Every beat is now a keyed
+pose pair with an eased blend, so a body settles instead of snapping, and the picture gains shadows on the canvas,
+camera flashes in the crowd, a camera that moves with each beat, and a title card. No belt graphic in the intro. Also
+new: **Legend of Stevie** 136,068 B `6d20b574` (`roms/NDS/Legend of Stevie.nds`) — it was in `ds/engine/stevie3d` but
+no pack carried it. Every other file is the earlier 14 December pack, byte for byte. Seen in DeSmuME: the mark, the
+tie-up, the lift, the throw, the fall onto the bottom screen, the cover, the count, the menu drop, and the skip with a
+tap and with START. Not verified: the RG DS Plus, the sound, and Legend of Stevie in play (only its file and its
+README were checked).
+
 # ROM pack (14 December 2026, night): `Notareal_ROMs_all_updated_2026-12-14c.zip`
 7,505,288 B, 38 entries, 28 files, md5 `928eb119`, same `roms/<console>` layout, fresh `README.txt`. New in it:
 **ICW Indie Promotion** 2,082,180 B `428eeb23`. The car knocks people down and hurts them: they lie on the ground and

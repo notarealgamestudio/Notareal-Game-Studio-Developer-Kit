@@ -2617,6 +2617,27 @@
       "updated": "2026-12-14",
       "notes": "Car: car_hit_people() after each car_step, 1.7 m reach, Npc.down 300 frames, Npc.hurt limp 55%, over 40 mph -3 friendship and a phone line, car loses 45% speed, top speed 90 km/h so 40 mph is reachable, speed line shows KPH and MPH. Gym: gym_train() at THE BENCH, one train_pts a day to 10, saved, hurt() adds train_pts/2 damage and takes train_pts/4 off the player. Entrances: ent_line() per wrestler, enter_who so each man gets his own clock, pyro 0 for heels and 2 for fame 3, ent_belt_of() + belt graphic + BELT_NAME banner + arms up, ramp walk doubled in speed. Save magic ICW9. Seen: POWER 1/10 note, the 40 mph hit note, VIPER's ICW WORLD TITLE entrance. Not seen: the body on the ground, the limp, the friendship in the save, hardware. ROM 2,082,180 B 428eeb23, pack Notareal_ROMs_all_updated_2026-12-14c.zip 7,505,288 B 928eb119.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.106",
+      "phase": 7,
+      "title": "ICW: the boot intro works again, with new graphics and new wrestling motion, and Legend of Stevie in the pack",
+      "start_from": [
+        "ds/icw_source/source/intro.c",
+        "ds/icw_source/source/house.c"
+      ],
+      "deliverable": "a two-screen intro that plays, skips on a tap, and shows new wrestling motion and new pictures; a pack that also holds Legend of Stevie",
+      "done_when": "the mark, the tie-up, the lift, the throw, the fall onto the bottom screen, the cover, the count, the menu drop and a tap skip are seen in DeSmuME, and the new pack holds the new ROM and Legend of Stevie",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.105"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "The old two-screen intro is back (the five-shot version is out): act 1 on the top screen with lcdSwap for the mark, lcdSwap for the fall so the 3D runs on the bottom panel with the broken edge and the count on the top, lcdSwap back for the menu drop. Motion is keyed pose pairs blended with smoothstep (walk, tieup, shoved, swing, taken, lift, held, flat, cover), so bodies settle instead of snapping. Pictures: two-box canvas shadows, four crowd camera flashes, a camera move per beat, camera shake on the clothesline and the throw, shards() broken edge and a title card. The count goes into ui_back and is flipped with ui_flip(sub), because ui_flip overwrites the panel. EWRAM was full, so house.c whpool went 40000 to 38000. Legend of Stevie (ds/engine/stevie3d/nr_stevie3d.nds, 136,068 B 6d20b574) is in the pack for the first time. Seen: mark, tie-up, lift, throw, fall, cover, counts, menu, tap skip and START skip. Not seen: hardware, sound, Stevie in play. ROM 2,131,332 B da0d0d2b, pack Notareal_ROMs_all_updated_2026-12-14d.zip 7,592,491 B 4b4c52d1.",
+      "notes_end": ""
     }
   ]
 }

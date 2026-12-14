@@ -1,3 +1,37 @@
+## 2026-12-14 (late) - Freebuff - ICW: the intro works again, with new graphics and new wrestling
+
+Owner: the intro is broken again after the rework. The touch screen must skip the game, the screens must be on the
+correct panels, the two wrestlers must wrestle in the ring, and the body must fall through the gap from the top screen
+to the bottom screen. Improve the graphics of the intro, and make the wrestlers' motion new and updated, not the old
+mechanical function. No random belt graphic at the start. Then a new zip.
+
+1. **Structure (`intro.c`).** The two-screen shape the owner liked is back, and the five-shot version is gone. Act 1
+   on the top screen (`lcdSwap` once for the mark): both men walk in, tie up, Viper shoves him off, Steve returns a
+   clothesline, lifts him and throws him up out of sight. Act 2: `lcdSwap` so the 3D runs on the bottom panel and the
+   broken canvas edge plus the title card sit on the top. Viper falls in and flattens on the canvas, Steve follows him
+   down and covers him, the count goes 1, 2, 3 on the top screen, then `lcdSwap` back and the start menu drops onto the
+   bottom screen with the same `DROP[14]` table as the old intro.
+2. **Motion.** `walk`, `tieup`, `shoved`, `swing`, `taken`, `lift`, `held`, `flat` and `cover` are keyed pose pairs
+   blended with `ease` (smoothstep), so every beat settles instead of snapping. Each beat has its own camera value and
+   its own sound. `pose_lerp` blends the shove so Viper does not snap back to the tie-up.
+3. **Pictures.** A soft two-box shadow under both men, four blinking camera flashes in the crowd, a camera that
+   pushes in for the tie-up and pulls back under the lift and the throw, a camera shake on the clothesline and the
+   throw, `shards()` for the broken canvas edge, and a bookable title card (`INTERNATIONAL CHAMPIONS WRESTLING`,
+   `INDIE PROMOTION`, a gold rule, `LAKEWOOD, WASHINGTON`). The count is drawn into `ui_back` and flipped with
+   `ui_flip(sub)`, because `ui_flip` overwrites the panel with `ui_back` and would wipe a direct draw.
+4. **Memory.** EWRAM was at its limit (`0x02380000`), and the new intro is about 6 KB bigger, so `house.c`'s warehouse
+   texture pool went from 40,000 to 38,000 bytes. The link then passed.
+5. **The pack.** `Legend of Stevie` was only in `ds/engine/stevie3d`; no pack carried it. It is now
+   `roms/NDS/Legend of Stevie.nds` in the pack folder.
+
+Seen in DeSmuME on the shipped ROM (2,131,332 B, md5 `da0d0d2b`): the studio mark at frame 60, the tie-up at 200, the
+lift at 380, Viper's legs leaving the top of the frame at 395, the picture on the bottom panel at 410 with him falling
+in, the cover at 470, `1` at 530, `2` at 560, the menu at 620, and the menu at 340 after a 6-frame tap at frame 300
+(`screens/icw_intro_*.png`). START at frame 300 also skips. Not verified: the RG DS Plus, the sound, the intro played
+at full length on hardware, and Legend of Stevie in play. Pack
+`downloads/Notareal_ROMs_all_updated_2026-12-14d.zip`, 7,592,491 B, md5 `4b4c52d1`, 39 entries; its ICW and Stevie
+files match the built ROMs byte for byte.
+
 ## 2026-12-14 - Freebuff - ICW: the car hurts people, the gym trains you, every entrance is his own
 
 Owner: a car hit knocks a person down and injures them; over 40 mph they dislike you; the gym improves the

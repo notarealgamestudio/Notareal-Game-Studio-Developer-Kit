@@ -138,6 +138,32 @@ Fixing that needs one line in `engine/wrestling/source/main.c` (apply `face_ov[]
 has no BlocksDS / ARM toolchain. Until then, export the ROM from the studio (which always writes the roster) and
 run the tool against that export.
 
+### Boot intro (14 December 2026, late)
+
+`icw_wrestling.nds` 2,131,332 B, md5 `da0d0d2b3f65911954a49123a3355ba5`.
+
+The intro is the two-screen one the owner asked for. The studio mark is on the top screen. The two men walk in, tie up,
+shove, take a clothesline, and one is lifted and thrown up out of sight; the picture then moves to the bottom screen
+(`lcdSwap`), he falls in and lands flat on the canvas, the other man covers him, and the count 1-2-3 goes up on the top
+screen over the broken edge and the title card. The start menu drops onto the bottom screen. A, START or a tap skips.
+Each beat is a keyed pose pair blended with smoothstep, so the motion settles instead of snapping; the picture adds
+shadows, crowd camera flashes, a camera move per beat, and the broken-edge shards. Source: `ds/icw_source/source/intro.c`.
+
+Seen in DeSmuME (headless harness, `ds/tools/dsrun.py`), shots in `screens/`:
+
+| Shot | Frame | What it shows |
+| --- | --- | --- |
+| `icw_intro_logo.png` | 60 | the NOTAREAL mark on the top screen, black bottom screen |
+| `icw_intro_tieup.png` | 200 | collar and elbow in the ring, on the top screen |
+| `icw_intro_lift.png` | 380 | the lift, the other man horizontal |
+| `icw_intro_throw.png` | 395 | his legs leaving the top of the top screen |
+| `icw_intro_fall.png` | 410 | 3D now on the bottom screen, him falling in, title card on top |
+| `icw_intro_land.png` | 470 | he is flat, the other man covers him |
+| `icw_intro_count.png` | 560 | count `2` on the top screen |
+| `icw_intro_menu.png` | 340, after a tap at 300 | the start menu, so the tap skipped the intro |
+
+Not verified: the RG DS Plus, the sound, and the intro watched at full length on hardware.
+
 ### Self-test (stand-in art, run here with no real art present)
 
 ```

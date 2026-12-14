@@ -334,7 +334,7 @@ static void build_park(void)
 
 /* The warehouse: a THPS-style indoor level, about twice the floor of Joe's park, with the ICW ring in the
  * middle. Its own pool keeps it apart from the arena and the park display lists. */
-static u32 whpool[40000];
+static u32 whpool[38000];   // 8 KB less: the intro needs the room, and the warehouse list fits
 static void build_warehouse(void)
 {
     rec_pool(whpool);

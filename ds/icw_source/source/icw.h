@@ -204,6 +204,16 @@ extern u8 food_days;             // days the food basket lasts; 0 means the kitc
 void life_say(const char *s);    // a message on the phone
 const char *person_name(int id); // a wrestler or one of the three women of Ponyville
 int life_gift(void);             // give the partner the jewelry: 1 if it counted
+/* ---- THE PALOMINO: the two dancers, what each of them remembers about you, and the numbers she hands
+ * out. The club follows GTA V's: a tip raises how much she likes you, a private dance is the way to earn
+ * the number, and the number is what lets you ask her out. */
+#define CLUB_N 2
+extern u8 club_like[CLUB_N];     // 0..10 how much dancer i likes you (saved)
+extern u8 club_tips[CLUB_N];     // dollars you have tipped her (saved)
+extern u8 club_num;              // bit i set: you have dancer i's number (saved)
+int club_dancer_id(int i);       // the cast or town id of dancer i (rooms.c)
+int life_take_out(int cast);     // a night out with a cast/town id: 1 if she came, 0 if not (sets dating)
+int life_partner_home(void);     // the room you wake in with a partner, or -1 for no partner
 const Look *town_look(int i);    // a townsperson's body (rooms.c)
 extern signed char dating;       // the wrestler you are dating, C_CAST id, or -1
 extern signed char movein;       // the wrestler who lives with you, C_CAST id, or -1

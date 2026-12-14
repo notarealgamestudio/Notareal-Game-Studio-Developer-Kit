@@ -1,3 +1,47 @@
+## 2026-12-14 - Freebuff - ICW: a meal at the table, the Palomino's dancers, and the morning after
+
+Owner: a restaurant should have a cutscene where you sit down and the food comes to your table; the strip club
+should have lap dances from the topless dancers, tipping, a better chance of a phone number the more you tip, and
+dates with the women whose numbers you have, the way GTA V does it; and with a partner the next day should start in
+bed with them, in your place if you have one and in theirs if not.
+
+What GTA V does (the model used): at the Vanilla Unicorn you tip the girl on stage to raise how much she likes you;
+a private dance costs about $40 and is a small game of flirting (safe) and touching (worth more, but the bouncer
+throws you out after three catches); fill her like bar and she offers her number (GTA Online) or to go home with you
+(story), and having the number lets you call her at night for another date.
+
+What is in the game now:
+1. **The meal**: the diner, the Chinese buffet and Papa G's each have a table to use. Using it charges for the meal
+   ($12, $8, $10) and plays a cutscene on the bottom screen: you sit by the window, the waiter walks in with the tray
+   and the plate rides out, then the plate lands in front of you, steaming, and you eat it. It gives spirit for the next
+   match.
+2. **The Palomino**: two dancers, SALLY (who wrestles for ICW and dances here) and MARIAH, stand in the club. The
+   stage takes tips of $5, $20 or $50 and each tip raises that dancer's LIKE by one to three points and is remembered.
+   The private room charges $40 for a lap dance: fill the like bar with FLIRT (safe, +1) or TOUCH (+3, and 45% of the
+   time the bouncer looks through the curtain; three catches and you are thrown out). Fill the bar and she may write
+   her number down: 25% + 4% for each point of LIKE + 1% for every $8 tipped, capped at 95%.
+3. **The payphone** lists every number you hold. Calling after seven in the evening asks her out; the town's own date
+   scene runs, she becomes your partner, and the date money and place are the usual ones.
+4. **The morning**: when you sleep with a partner, the next day starts with a cutscene of the two of you in bed with
+   both portraits on the pillows. You wake in your own flat if you rent one (where the furniture you bought is), and
+   at her place if you do not; the room you are in changes to match.
+
+The club's state (likes, tips, which numbers you hold) is in the save, so the save magic is now `ICW7`; an `ICW6` file
+is refused and a new game starts.
+
+Seen in DeSmuME: `screens/56_meal_service.png` (the waiter at the table with the plate on the tray), `57_club_tips.png`
+(the stage, a dancer's like bar and the three tips), `58_club_private_dance.png` (SALLY dancing in the private room,
+the like bar and CAUGHT 1/3) and `59_morning_after.png` (the morning bed with both faces). The four screens are from
+`make DEFINES=-DSCENE_TEST=n` builds, which boot straight into the scene.
+
+ROM 2,122,116 B, md5 `7b4a63cc47de28e77bda4c6e75a02106`; artifact `ds/artifacts/icw_wrestling/icw_wrestling.nds`.
+Tests: `test_wrestle_ds.js` 22/22, `test_tasks.js` 36/36, `test_docs.js` 86/86.
+
+Not checked: a meal or a lap dance reached by walking into the building in the normal game (the screens are from test
+builds), the payphone date (the like-bar to number roll is random, so a run may end without a number), the room change
+when you wake at her place, and hardware. The dancers keep their outfits; the models are the same low-poly wrestlers
+the rest of the game uses.
+
 ## 2026-12-14 - Freebuff - ICW: four new wrestlers, drink, paydays, a work rate, one of each building, and a flat you fill
 
 Owner: the four other wrestlers' faces are on GitHub (MANY, TAMMI, CORY, SALLY), plus alcohol, no duplicate buildings,

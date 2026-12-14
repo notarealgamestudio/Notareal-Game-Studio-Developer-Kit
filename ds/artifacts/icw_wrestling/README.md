@@ -22,7 +22,18 @@ confirm, B to go back; in the match A strikes, B grapples, Y pins, X taunts.
 No ARM toolchain is installed in this workspace, so the engine binary here is the prebuilt one: data-only
 changes (roster, looks, faces, match type, rules byte) ship by re-exporting the ROM from the studio's Fight tab.
 
-## Current build (14 December 2026)
+## Current build (14 December 2026, second build)
+
+`icw_wrestling.nds` is 2,122,116 B (md5 `7b4a63cc`). New in this build: a meal at the diner, the Chinese buffet or
+Papa G's plays a cutscene where you sit down and the waiter brings the plate to your table; the Palomino has two
+dancers (SALLY and MARIAH), tips on the stage that she remembers, a $40 private dance where flirting and touching fill
+her like bar while the bouncer watches, and her phone number as the prize; the payphone calls a number you hold and
+asks her out after seven; and sleeping with a partner starts the next day in bed with them, in your flat if you rent
+one and at their place if not. The club's numbers live in the save, so the save magic is `ICW7` and an older file is
+refused. Screens 56 to 59 were taken from `make DEFINES=-DSCENE_TEST=n` builds: `56_meal_service`, `57_club_tips`,
+`58_club_private_dance`, `59_morning_after`. NOT PLAYED on hardware.
+
+## Build of 14 December 2026 (four wrestlers)
 
 `icw_wrestling.nds` is 2,112,900 B (md5 `b143d39f`), rebuilt in this workspace with BlocksDS. What is new in it:
 MANY, TAMMI, CORY and SALLY in the last four roster slots, with the faces cut from the four pictures the owner

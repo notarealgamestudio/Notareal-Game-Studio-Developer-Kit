@@ -2534,6 +2534,26 @@
       "updated": "2026-12-14",
       "notes": "Owner said the four other wrestlers' faces are on GitHub and they are: commit 85949a5 adds Many Masks.png, Tammi.png, Cory.jpg and Sally.jpg at the root. They are copied to ds/icw_source/refs/photos and tools/gen_four_faces.py cuts each 64x64 head and 46x46 card from the picture (eyes measured per photo, vignette flattened, hair drawn in the person's own colour). Slots 9-12 are the four, with themes, fame and TAMMI's $2,000 trust fund. Drink is a counter in world.c: $4 at the Palomino bar or the Quick Mart cooler, 82% walk speed and 125% damage at two, camera bank plus a line-rolling phone plus a pulling, throttle-limited pickup past eight, one drink worn off per game hour. Pay: a shift banks wage_owed and pays out on job_pay_day, every 7 days except Goodwill and the new JOB_BUFFET at 14. work_rate() (shifts plus match grades, 0..10) adds to pay, changes a friend's line and multiplies the purse by fame. Rooms 19 THE MOTEL ROOM and 20 A HOUSE end the duplicated Steve and Rebecca homes. Six dialogue levels with their own greetings and three new answers; extra answers are indexed by order, not by key. 14 decorations with SHOP_WALL deciding wall or floor. Save magic ICW6. ROM 2,112,900 B, md5 b143d39f. Seen in DeSmuME: screens 50-55, the roster one from the shipped ROM. Tests 22/22, 7/7, 36/36 and 86/86. Not verified: the new rooms entered from the street, a real payday after seven days, a beer bought at the counter, the pickup driven drunk, a match with the strength bonus, the tapped UI, hardware.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.102",
+      "phase": 7,
+      "title": "ICW: a meal cutscene, the Palomino's dancers and numbers (GTA V's club), and the morning after",
+      "start_from": [
+        "ds/icw_source/source/rooms.c",
+        "ds/icw_source/source/world.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "the meal scene, tips, the private dance, the payphone dates and the wake-up scene",
+      "done_when": "each one is on screen in DeSmuME and the save carries the club state",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "Owner asked for a restaurant cutscene of the food arriving, GTA V style lap dances with tipping and a phone number, dates with the dancers, and a partner who is in bed with you the next morning. Studied GTA V's Vanilla Unicorn (tip the stage to raise her like, $40 private dance, flirt safely or touch and risk the bouncer, three catches and you are out, fill the bar for the number then call her at night). Built the same loop for SALLY and MARIAH: tips of $5/$20/$50, a private dance with FLIRT +1 and TOUCH +3 at a 45% catch, like 10 ends it, number chance 25 + 4 per like + 1 per $8 tipped (max 95). The payphone lists the numbers you hold and calls after seven; the town's date scene runs and she becomes your partner. Meals at the diner ($12), buffet ($8) and Papa G's ($10) play a sitting scene with the waiter and the plate. Sleeping with a partner opens the morning scene and moves you to your flat (16) or her place (20, or 15 for Janice). Save magic ICW7. ROM 2,122,116 B, md5 7b4a63cc. Seen in DeSmuME from SCENE_TEST builds: screens 56-59. Not verified: the doors in a normal game, the payphone date end to end, the room change on waking, hardware.",
+      "notes_end": ""
     }
   ]
 }

@@ -158,8 +158,11 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
-#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST)
+#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST)
     intro_run(sub);
+#endif
+#ifdef SCENE_TEST
+    { extern void scene_test(u16 *); scene_test(sub); }
 #endif
 #ifdef WORLD_TEST
     world_run(sub, WORLD_TEST);

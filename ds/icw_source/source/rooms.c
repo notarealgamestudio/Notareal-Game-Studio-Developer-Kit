@@ -41,7 +41,8 @@ int job_pay_day = -1;                               // the day of the next payda
 int shifts_done;                                    // shifts worked; half of the work rate (saved)
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
-enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT, U_DRINK };
+enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT, U_DRINK,
+       U_MEAL, U_TIP, U_LAP, U_CALL };      // a table with a cutscene; the three club actions
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -154,7 +155,7 @@ static const Prop P_BF[] = {
 };
 static const RNpc N_BF[] = { { 103, -4.8f, 0.2f, "MRS. LIN", { "Sit anywhere. Wrestlers eat double, pay single. House rule.", "The big one from Boston cleared the crab rangoon twice. Very polite about it.", "" } } };
 /* The buffet hires a crew: the counter where you clock in, and the sign by the door. It pays every two weeks. */
-static const Use U_BFJOB[] = { { 0, -3.6f, U_BUY, B_PLATE, "THE BUFFET LINE", "All you can eat. $8. You leave ready for anything." },
+static const Use U_BFJOB[] = { { 0, -3.6f, U_MEAL, 8, "THE BUFFET LINE", "All you can eat, $8. Sit down and a plate comes to the table." },
     { 4.6f, -2.8f, U_LOOK, 0, "FISH TANK", "One enormous goldfish. He has seen every match. He is unimpressed." },
     { 4.4f, 2.6f, U_SHIFT, JOB_BUFFET, "THE COUNTER", "Clock in for a four hour shift. Payday is every two weeks here." },
     { -4.6f, 3.0f, U_JOB, JOB_BUFFET, "HELP WANTED", "Trays, the steam table, and the crab rangoon count. Ask at the counter." } };
@@ -164,7 +165,8 @@ static const Prop P_PZ[] = {
     { -4.0f, -1.6f, 4.0f, -0.9f, 0, 1.0f, 30, 120, 60 }, { -4.0f, -1.6f, 4.0f, -0.9f, 1.0f, 1.05f, 240, 240, 230 }, { -3.6f, -3.2f, -1.6f, -2.2f, 0, 1.6f, 110, 110, 120 }, { -3.4f, -2.2f, -1.8f, -2.16f, 0.6f, 1.2f, 255, 140, 40 },
     { 2.6f, 0.8f, 4.0f, 2.2f, 0, 0.75f, 170, 40, 40 }, { -4.0f, 0.8f, -2.6f, 2.2f, 0, 0.75f, 170, 40, 40 }, { 1.0f, -1.5f, 1.8f, -1.0f, 1.05f, 1.15f, 240, 200, 120 },
 };
-static const Use U_PZ[] = { { 1.4f, -0.4f, U_BUY, B_SLICE, "SLICE COUNTER", "Pepperoni slice. $3. Hot. Fast. A little bit of spirit." } };
+static const Use U_PZ[] = { { 1.4f, -0.4f, U_BUY, B_SLICE, "SLICE COUNTER", "Pepperoni slice. $3. Hot. Fast. A little bit of spirit." },
+    { 0.6f, 1.6f, U_MEAL, 10, "A BOOTH", "A whole pizza at the table, $10. Sit down and it comes to you." } };
 static const RNpc N_PZ[] = { { 101, -1.0f, -2.2f, "PIZZA GUY", { "Thirty minutes or it's still thirty minutes.", "Delivery to the arena again? Who keeps ordering under the name 'Not The Thief'?", "" } } };
 
 // ---- The Moonlight Holler barn: hay bales, the Harvest Brawl ring posts, guinea pigs, the Dirt Road Brawler cabinet
@@ -246,10 +248,14 @@ static const Prop P_PAL[] = {
     { 2.4f, -0.6f, 3.6f, 0.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, -2.6f, 5.6f, -1.0f, 0, 1.6f, 40, 30, 50 },
     { 4.2f, -2.4f, 5.4f, -1.2f, 1.6f, 1.68f, 250, 40, 90 },
 };
-static const Use U_PAL[] = { { -3.3f, 4.0f, U_LOOK, 0, "THE STAGE", "The Palomino's stage. Velvet curtain, one working spotlight, a tip jar with a wrestling sticker on it." },
+static const Use U_PAL[] = { { -3.3f, 4.0f, U_TIP, 0, "THE STAGE", "Sally and Mariah take turns on the pole. A tip goes a long way in this room." },
     { 4.6f, -2.0f, U_LOOK, 0, "THE JUKEBOX", "Every song on it is about trucks or heartbreak. Two of them are about both." },
-    { 0, -3.6f, U_DRINK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt. A beer is $4." } };
-static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } } };
+    { 0, -3.6f, U_DRINK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt. A beer is $4." },
+    { 2.4f, 3.6f, U_LAP, 0, "THE PRIVATE ROOM", "Velvet curtain, one couch, one dancer. A private dance is $40." },
+    { -4.6f, 3.4f, U_CALL, 0, "THE PAYPHONE", "A phone on the wall. The numbers you have collected are written above it." } };
+static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } },
+    { C_SLOT12, -2.4f, 1.6f, "SALLY", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "Forty dollars buys the private room. What happens after that is up to you.", "Tip the stage first. A girl notices who is generous before she notices who is handsome." } },
+    { 107, -1.0f, 2.2f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Buy me a drink and you get a dance. Tip me and you get a conversation." } } };
 
 // ---- HEMAVATI'S BELTS: the workbench, the leather, the display case (she makes the ICW championship)
 static const Prop P_BLT[] = {
@@ -385,6 +391,7 @@ static const Prop P_DIN[] = {
     { -5.2f, -2.6f, -3.2f, -2.56f, 0.6f, 1.7f, 40, 40, 44 },
 };
 static const Use U_DIN[] = { { -0.6f, -1.0f, U_SHIFT, JOB_DINER, "THE COUNTER", "Clock in for a four hour shift." },
+    { 0, 2.4f, U_MEAL, 12, "A TABLE", "Sit down and order. $12, and the coffee comes without asking." },
     { 4.2f, 3.6f, U_JOB, JOB_DINER, "HELP WANTED", "Counter and coffee. Tips are cash. So is everything else in this town." },
     { 3.6f, -3.2f, U_LOOK, 0, "THE PIE CASE", "Coconut cream, cherry, and one lemon meringue with a hand-written card that says MINE." } };
 static const RNpc N_DIN[] = { { 104, 3.2f, -3.4f, "COOK", { "Order at the counter. Sit where you like. Tip like it matters.", "Route 9 used to be the only road out. Now there is one east and one west. Town got bigger overnight.", "The wrestlers eat here Mondays. All of them. Bring a bigger pan." } } };
@@ -618,6 +625,329 @@ static const char *buy(int item)
     } }
 }
 
+/* ---- THE PALOMINO, built on GTA V's Vanilla Unicorn --------------------------------------------
+ * The loop is the one Rockstar built. Tip the girl on stage and she remembers it. Pay for a private
+ * dance and you can flirt (safe) or touch (worth more, and the bouncer may see you); three catches and
+ * you are out on the pavement. Fill her bar and she may write her number down. The number is what lets
+ * you call her after seven and ask her out, and a night out ends with her as your partner, which is the
+ * person you wake up next to the next morning. */
+static const int DANCER[CLUB_N] = { C_SLOT12, 107 };     // SALLY, who wrestles and dances here; MARIAH
+int club_dancer_id(int i) { return DANCER[i]; }
+static const char *dancer_name(int i) { return person_name(DANCER[i]); }
+static const u16 *dancer_card(int i) { return DANCER[i] < 100 ? cast_portrait(DANCER[i]) : town_portrait(DANCER[i] - 100); }
+static const Look *dancer_look(int i) { return DANCER[i] < 100 ? cast_look(DANCER[i]) : town_look(DANCER[i] - 100); }
+
+static void ellipse_fill(u16 *fb, int cx, int cy, int rx, int ry, u16 col)
+{
+    for (int y = -ry; y <= ry; y++) {
+        float k = 1.0f - (float)(y * y) / (float)(ry * ry + 1);
+        int w = (int)(rx * sqrtf(k > 0 ? k : 0));
+        fill_rect(fb, cx - w, cy + y, cx + w + 1, cy + y + 1, col);
+    }
+}
+/* the dancer's opinion of you, drawn as a bar: the same meter the private dance fills */
+static void like_bar(u16 *fb, int x, int y, int w, int v, int max)
+{
+    fill_rect(fb, x, y, x + w, y + 8, RGB15(4, 3, 5));
+    fill_rect(fb, x + 1, y + 1, x + w - 1, y + 7, RGB15(9, 3, 8));
+    int f = (w - 2) * (v > max ? max : v) / max;
+    if (f > 0) fill_rect(fb, x + 1, y + 1, x + 1 + f, y + 7, RGB15(31, 6 + v, 18));
+    draw_text(fb, font_ui_bin, x + w + 5, y - 1, "LIKE", RGB15(26, 18, 22));
+}
+
+/* ---- a meal at a table: you sit down, the plate arrives, you eat ---------------------------------
+ * The cutscene runs on the bottom screen while the room stays on top: the table, the window, the
+ * waiter walking in with the tray, then the plate set down in front of you with the steam still on it. */
+static const char *meal_order(u16 *sub, const char *where, int price)
+{
+    static char out[96];
+    static const char *const BEAT[3] = {
+        "You sit down by the window. The menu is one page, and the coffee comes without asking.",
+        "Your food is on the way. The kitchen door swings, and the plate rides out on a tray.",
+        "The plate lands in front of you, still steaming. You eat it while it is hot.",
+    };
+    if (money < price) return "A table here costs money you do not have.";
+    money -= price; spirit_bonus += price * 3;
+    int beat = 0, t = 0;
+    while (1) {
+        frame++; input_scan();
+        u32 kd = keys_down();
+        if (kd & KEY_B) break;
+        if (kd & (KEY_A | KEY_START)) { if (beat < 2) { beat++; t = 0; } else break; }
+        t++;
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(11, 7, 4 + y / 44));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(4, 4, 8)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, where, RGB15(31, 27, 10));
+        wrap2(fb, 10, 28, 236, BEAT[beat], RGB15(31, 31, 31));
+        fill_rect(fb, 20, 78, 88, 124, RGB15(30, 24, 14)); fill_rect(fb, 24, 82, 84, 120, RGB15(12, 17, 24));
+        fill_rect(fb, 26, 98, 82, 100, RGB15(26, 24, 28));                                  /* the window bar */
+        fill_rect(fb, 172, 80, 238, 118, RGB15(30, 22, 8)); fill_rect(fb, 176, 84, 234, 114, RGB15(15, 9, 6));
+        if (beat == 1) {                                                                   /* the waiter */
+            int x = 300 - t * 6; if (x < 150) x = 150;
+            fill_rect(fb, x + 4, 96, x + 28, 116, RGB15(230, 230, 224));                    /* his shirt */
+            fill_rect(fb, x + 6, 116, x + 26, 150, RGB15(20, 22, 30));
+            ellipse_fill(fb, x + 16, 88, 10, 11, RGB15(22, 15, 11));                      /* the head */
+            fill_rect(fb, x - 2, 118, x + 34, 121, RGB15(28, 24, 16));                    /* the tray */
+            ellipse_fill(fb, x + 16, 114, 10, 4, RGB15(30, 30, 30));                      /* the plate */
+            ellipse_fill(fb, x + 16, 113, 6, 3, RGB15(28, 18, 8));
+        }
+        fill_rect(fb, 0, 146, 256, 192, RGB15(18, 10, 7)); fill_rect(fb, 0, 146, 256, 151, RGB15(30, 18, 11));
+        if (beat >= 2) {                                                                   /* the plate at your place */
+            ellipse_fill(fb, 120, 168, 46, 14, RGB15(23, 23, 25));
+            ellipse_fill(fb, 120, 163, 40, 13, RGB15(30, 30, 30));
+            ellipse_fill(fb, 120, 162, 28, 9, RGB15(20, 12, 6));
+            ellipse_fill(fb, 110, 160, 8, 4, RGB15(26, 18, 8)); ellipse_fill(fb, 130, 165, 8, 4, RGB15(30, 20, 10));
+            for (int k = 0; k < 3; k++) { int sx = 106 + k * 13; fill_rect(fb, sx, 140 - k * 3, sx + 2, 146, RGB15(26, 26, 30)); }
+            ellipse_fill(fb, 192, 164, 13, 6, RGB15(26, 26, 30)); fill_rect(fb, 179, 166, 206, 170, RGB15(20, 20, 24));
+        }
+        fill_rect(fb, 0, 178, 256, 192, 0);
+        draw_text(fb, font_ui_bin, 6, 180, "A: NEXT   B: GET UP", RGB15(26, 24, 14));
+        { char b[24]; sprintf(b, "$%d", price); draw_text(fb, font_ui_bin, 220, 180, b, RGB15(31, 27, 8)); }
+        ui_flip(sub);
+    }
+    game_save(); sfx(SFX_OK);
+    sprintf(out, "%s, $%d, and the plate goes back clean. You feel ready for anything.", where, price);
+    return out;
+}
+
+/* ---- the stage: tip her ------------------------------------------------------------------------ */
+static const char *club_tip_run(u16 *sub)
+{
+    static char out[112];
+    static const int COST[3] = { 5, 20, 50 };
+    int who = 0, amt = 1;
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(9 + y / 40, 2, 7 + y / 50));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(14, 3, 11)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "THE STAGE", RGB15(31, 26, 10));
+        const u16 *pp = dancer_card(who);
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(32 + y) * 256 + 12 + x] = pp[y * 46 + x] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 32, dancer_name(who), RGB15(31, 22, 24));
+        like_bar(fb, 66, 50, 140, club_like[who], 10);
+        { char b[32]; sprintf(b, "TIPPED  $%d", club_tips[who]); draw_text(fb, font_ui_bin, 66, 62, b, RGB15(28, 20, 22)); }
+        { char b[32]; sprintf(b, "CASH  $%d", money); draw_text(fb, font_ui_bin, 66, 74, b, RGB15(31, 27, 8)); }
+        for (int i = 0; i < 3; i++) {
+            int y = 92 + i * 17; char b[20]; sprintf(b, "TIP $%d", COST[i]);
+            if (i == amt) fill_rect(fb, 10, y - 2, 116, y + 13, RGB15(26, 8, 14));
+            draw_text(fb, font_big_bin, 16, y, b, money >= COST[i] ? RGB15(31, 31, 31) : RGB15(15, 10, 10));
+        }
+        draw_text(fb, font_ui_bin, 6, 152, "A tap on the stage goes a long way here.", RGB15(22, 18, 22));
+        draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO   UP/DOWN: HOW MUCH", RGB15(24, 18, 20));
+        draw_text(fb, font_ui_bin, 6, 176, "A: TIP   B: BACK", RGB15(28, 26, 12));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (k & KEY_B) return "You keep your wallet shut.";
+            if (k & (KEY_LEFT | KEY_RIGHT)) { who = (who + 1) % CLUB_N; sfx(SFX_UI); break; }
+            if (k & (KEY_UP | KEY_DOWN)) { amt = (amt + ((k & KEY_UP) ? 2 : 1)) % 3; sfx(SFX_UI); break; }
+            if (k & KEY_A) {
+                if (money < COST[amt]) { sfx(SFX_BELL); break; }
+                money -= COST[amt]; sfx(SFX_COIN);
+                int ti = club_tips[who] + COST[amt]; club_tips[who] = (u8)(ti > 240 ? 240 : ti);
+                int st = COST[amt] >= 50 ? 3 : COST[amt] >= 20 ? 2 : 1;
+                int li = club_like[who] + st; club_like[who] = (u8)(li > 10 ? 10 : li);
+                game_save();
+                sprintf(out, "%s takes the $%d, leans off the pole and looks right at you. She will remember that.", dancer_name(who), COST[amt]);
+                return out;
+            }
+        }
+    }
+}
+
+/* ---- the private room: the dance, and the number ------------------------------------------------ */
+static const char *club_lap_run(u16 *sub, int player)
+{
+    static char out[128];
+    int who = 0;
+    (void)player;
+    while (1) {                                                  /* pick her and pay */
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(8 + y / 40, 2, 6 + y / 50));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(14, 3, 11)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "THE PRIVATE ROOM", RGB15(31, 26, 10));
+        const u16 *pp = dancer_card(who);
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(36 + y) * 256 + 14 + x] = pp[y * 46 + x] | BIT(15);
+        draw_text(fb, font_big_bin, 68, 36, dancer_name(who), RGB15(31, 22, 24));
+        like_bar(fb, 68, 54, 140, club_like[who], 10);
+        draw_text(fb, font_ui_bin, 68, 68, "PRIVATE DANCE  $40", money >= 40 ? RGB15(31, 27, 8) : RGB15(15, 10, 10));
+        draw_text(fb, font_ui_bin, 12, 100, "Forty dollars buys the curtain and the couch.", RGB15(26, 24, 26));
+        draw_text(fb, font_ui_bin, 12, 112, "Flirt and she warms to you. Touch her and she warms faster, but the", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 124, "bouncer looks through the gap in the curtain. Three times and you are out.", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 140, "Fill her bar and she may write her number down.", RGB15(26, 18, 22));
+        draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO", RGB15(24, 18, 20));
+        draw_text(fb, font_ui_bin, 6, 176, money >= 40 ? "A: PAY $40   B: BACK" : "A: $40   B: BACK", RGB15(28, 26, 12));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (k & KEY_B) return "You let the curtain fall shut.";
+            if (k & (KEY_LEFT | KEY_RIGHT)) { who = (who + 1) % CLUB_N; sfx(SFX_UI); break; }
+            if (k & KEY_A) {
+                if (money < 40) { sfx(SFX_BELL); break; }
+                money -= 40; game_save();
+                goto dance;
+            }
+        }
+    }
+dance:;
+    int like = 0, caught = 0, warn = 0, over = 0;
+    const Look *lk = dancer_look(who);
+    glClearColor(4, 1, 6, 31);
+    while (!over) {
+        frame++; input_scan();
+        u32 kd = keys_down();
+        if (kd & KEY_B) { over = 2; break; }
+        if (kd & KEY_A) { if (like < 10) like++; warn = 0; sfx(SFX_UI); }
+        if (kd & KEY_X) {
+            like += 3; if (like > 10) like = 10;
+            if (rand() % 100 < 45) { caught++; warn = 70; sfx(SFX_BELL); } else warn = 0;
+        }
+        if (warn > 0) warn--;
+        if (like >= 10) over = 1;
+        if (caught >= 3) over = 3;
+        /* the room on the top screen, and her in it */
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        gluLookAt(0, 1.6f * SC, -2.3f * SC, 0, 1.05f * SC, 1.2f * SC, 0, 1, 0);
+        box(-3, 0, -1.6f, 3, 0.05f, 3, 38, 10, 16);
+        box(-3, 0, 2.4f, 3, 3.0f, 2.6f, 64, 12, 30);
+        box(-3, 0, 2.2f, -2.5f, 3.0f, 2.4f, 92, 20, 40); box(2.5f, 0, 2.2f, 3, 3.0f, 2.4f, 92, 20, 40);
+        box(-2.4f, 0, 1.5f, -1.9f, 2.0f, 2.2f, 120, 28, 58); box(1.9f, 0, 1.5f, 2.4f, 2.0f, 2.2f, 120, 28, 58);
+        box(-1.4f, 0, -1.5f, 1.4f, 0.06f, 0.6f, 96, 26, 44);      /* the light on the floor in front of her */
+        lights_on();
+        Pose p; memset(&p, 0, sizeof p);
+        float s = sinf(frame * 0.05f);
+        p.sh[0] = 150 + 14 * s; p.sh[1] = 150 - 14 * s; p.el[0] = p.el[1] = 26;
+        p.roll[0] = p.roll[1] = 24; p.hip[0] = 8 + 16 * s; p.hip[1] = 8 - 16 * s;
+        p.kn[0] = p.kn[1] = 26; p.twist = 18 * s; p.hipy = 12 * s; p.py = -MAT_Y;
+        draw_wrestler(lk, 0, 1.45f, 180, &p, 4);
+        if (warn > 0) box(2.9f, 1.25f, 2.0f, 3.2f, 1.95f, 2.3f, 26, 26, 30);   /* the bouncer at the gap */
+        glFlush(0);
+        /* the bar and the choices on the bottom screen */
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7 + y / 50, 1, 4 + y / 60));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(14, 2, 8)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        { char h[48]; sprintf(h, "PRIVATE DANCE  %s", dancer_name(who)); draw_text(fb, font_big_bin, 8, 3, h, RGB15(31, 24, 26)); }
+        like_bar(fb, 10, 36, 176, like, 10);
+        { char b[24]; sprintf(b, "CAUGHT %d/3", caught); draw_text(fb, font_ui_bin, 8, 50, b, caught ? RGB15(31, 10, 10) : RGB15(24, 20, 24)); }
+        draw_text(fb, font_big_bin, 12, 78, "A: FLIRT", RGB15(31, 26, 20));
+        draw_text(fb, font_ui_bin, 12, 94, "She leans closer and laughs.", RGB15(24, 22, 26));
+        draw_text(fb, font_big_bin, 12, 116, "X: TOUCH", RGB15(31, 20, 26));
+        draw_text(fb, font_ui_bin, 12, 132, "Worth more to her. Worth a look from the door.", RGB15(24, 22, 26));
+        draw_text(fb, font_ui_bin, 6, 164, "B: STOP AND STEP OUT", RGB15(24, 22, 26));
+        if (warn > 0) draw_text_c(fb, font_ui_bin, 128, 152, "THE BOUNCER IS WATCHING", RGB15(31, 8, 8));
+        ui_flip(sub);
+    }
+    glClearColor(2, 2, 4, 31);
+    if (over == 3) return "The bouncer has your arm. You are on the pavement before you can say a word.";
+    { int li = club_like[who] + 2; club_like[who] = (u8)(li > 10 ? 10 : li); }
+    if ((club_num >> who) & 1) { game_save(); return "She dances, she talks, and she keeps her pen in her bag. You already have her number."; }
+    int chance = 25 + club_like[who] * 4 + club_tips[who] / 8;
+    if (chance > 95) chance = 95;
+    if (rand() % 100 < chance) {
+        club_num |= (u8)BIT(who); game_save(); sfx(SFX_OK);
+        sprintf(out, "%s writes her number on a napkin and folds it into your hand. CALL HER after seven.", dancer_name(who));
+        return out;
+    }
+    sfx(SFX_UI);
+    sprintf(out, "%s thanks you, takes her tips and goes back out front. She did not reach for a pen.", dancer_name(who));
+    return out;
+}
+
+/* ---- the payphone: call a number and ask her out ------------------------------------------------ */
+static const char *club_call_run(u16 *sub)
+{
+    static char out[112];
+    if (!club_num) return "The payphone is cold. You do not have a number to call yet.";
+    int who = 0;
+    while (!((club_num >> who) & 1)) who++;
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7, 4, 8 + y / 44));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(10, 6, 12)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "THE PAYPHONE", RGB15(31, 26, 10));
+        const u16 *pp = dancer_card(who);
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(40 + y) * 256 + 14 + x] = pp[y * 46 + x] | BIT(15);
+        draw_text(fb, font_big_bin, 68, 40, dancer_name(who), RGB15(31, 22, 24));
+        like_bar(fb, 68, 58, 140, club_like[who], 10);
+        draw_text(fb, font_ui_bin, 68, 74, clock_min >= 17 * 60 ? "She should be up by now." : "She works until seven.", RGB15(24, 22, 26));
+        draw_text(fb, font_ui_bin, 12, 104, "A number is not a date. Ask, and she decides.", RGB15(26, 24, 26));
+        draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO", RGB15(24, 18, 20));
+        draw_text(fb, font_ui_bin, 6, 176, "A: CALL   B: HANG UP", RGB15(28, 26, 12));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (k & KEY_B) return "You put the phone back on the hook.";
+            if (k & (KEY_LEFT | KEY_RIGHT)) {
+                int n = who;
+                do { n = (n + 1) % CLUB_N; } while (!((club_num >> n) & 1) && n != who);
+                who = n; sfx(SFX_UI); break;
+            }
+            if (k & KEY_A) {
+                if (clock_min < 17 * 60) return "She is working. She says call after seven and hangs up.";
+                if (dating == (signed char)DANCER[who]) return "You are already seeing her. Take her out in person instead.";
+                if (life_take_out(DANCER[who])) {
+                    sprintf(out, "%s meets you at the corner and takes your arm. The night belongs to the two of you.", dancer_name(who));
+                    return out;
+                }
+                return "She says another time, and means it kindly.";
+            }
+        }
+    }
+}
+
+/* ---- the morning: you wake up next to your partner ---------------------------------------------- */
+static void wake_scene(u16 *sub, int player, int partner, const char *where)
+{
+    const u16 *pp = partner < 100 ? cast_portrait(partner) : town_portrait(partner - 100);
+    const u16 *my = cast_portrait(player);
+    while (1) {
+        frame++; input_scan();
+        u32 kd = keys_down();
+        if (kd & (KEY_A | KEY_B | KEY_START)) return;
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7, 6, 12 + y / 40));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(6, 5, 10)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "MORNING", RGB15(31, 27, 10));
+        draw_text_c(fb, font_ui_bin, 128, 26, where, RGB15(24, 24, 30));
+        /* the lamp, the headboard and the bed */
+        fill_rect(fb, 20, 44, 44, 62, RGB15(30, 26, 14)); fill_rect(fb, 22, 46, 42, 60, RGB15(31, 30, 22));
+        fill_rect(fb, 30, 62, 32, 88, RGB15(24, 20, 12));
+        fill_rect(fb, 0, 88, 256, 102, RGB15(31, 26, 20));              /* headboard */
+        fill_rect(fb, 6, 102, 250, 176, RGB15(21, 16, 27));             /* the bed and the blanket */
+        fill_rect(fb, 6, 102, 250, 106, RGB15(27, 20, 31));
+        ellipse_fill(fb, 74, 110, 34, 12, RGB15(30, 28, 31));           /* the pillows */
+        ellipse_fill(fb, 182, 110, 34, 12, RGB15(30, 28, 31));
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(78 + y) * 256 + 51 + x] = pp[y * 46 + x] | BIT(15);
+        if (my) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(78 + y) * 256 + 159 + x] = my[y * 46 + x] | BIT(15);
+        { char b[64]; sprintf(b, "%s", person_name(partner)); draw_text_c(fb, font_big_bin, 74, 128, b, RGB15(31, 22, 24)); }
+        draw_text_c(fb, font_ui_bin, 182, 128, "YOU", RGB15(28, 28, 34));
+        { char b[96]; sprintf(b, "You wake up beside %s. Neither of you moves for a while.", person_name(partner)); wrap2(fb, 12, 146, 232, b, RGB15(31, 31, 31)); }
+        draw_text_c(fb, font_ui_bin, 128, 180, "A: GET UP", RGB15(26, 24, 30));
+        ui_flip(sub);
+    }
+}
+
+/* Test hook: `make DEFINES=-DSCENE_TEST=n` boots straight into one scene, so a screenshot can be taken
+ * without walking the town to the door. 1 meal, 2 the stage tips, 3 the private dance, 4 the morning. */
+#ifdef SCENE_TEST
+void scene_test(u16 *sub)
+{
+#if SCENE_TEST == 1
+    meal_order(sub, "THE CROSSROADS DINER", 12);
+#elif SCENE_TEST == 2
+    club_tip_run(sub);
+#elif SCENE_TEST == 3
+    club_lap_run(sub, C_STEVE);
+#elif SCENE_TEST == 4
+    wake_scene(sub, C_STEVE, C_SLOT12, "YOUR PLACE");
+#endif
+}
+#endif
+
 void room_run(u16 *sub, int player, int id)
 {
     /* the flat: the person who moved in is standing in it, with a line for the hour */
@@ -638,6 +968,21 @@ void room_run(u16 *sub, int player, int id)
     const Look *me = cast_look(player);
     float w = r->w / 2, d = r->d / 2;
     float px = 0, pz = d - 0.8f, pyaw = 180, walk = 0, speed = 0;
+#ifdef MEAL_TEST
+    note_title = "A TABLE";
+    note = meal_order(sub, r->name, 12);
+#endif
+#ifdef CLUB_TEST
+    note_title = "THE PRIVATE ROOM";
+    note = club_lap_run(sub, player);
+#endif
+#ifdef CLUB_TIP_TEST
+    note_title = "THE STAGE";
+    note = club_tip_run(sub);
+#endif
+#ifdef WAKE_TEST
+    wake_scene(sub, player, WAKE_TEST, "YOUR PLACE");
+#endif
     int talk = -1, line = 0, redraw = 1, shop = -1;
 #ifdef ROOM_SHOP
     shop = 0;                                       // test hook: the furniture aisle is already open
@@ -719,6 +1064,10 @@ void room_run(u16 *sub, int player, int id)
                     }
                 }
                 else if (u->type == U_DRINK) { note_title = u->label; note = drink_one(); }
+                else if (u->type == U_MEAL) { note_title = u->label; note = meal_order(sub, r->name, u->arg); }
+                else if (u->type == U_TIP) { note_title = u->label; note = club_tip_run(sub); }
+                else if (u->type == U_LAP) { note_title = u->label; note = club_lap_run(sub, player); }
+                else if (u->type == U_CALL) { note_title = u->label; note = club_call_run(sub); }
                 else if (u->type == U_GIFT) {
                     note_title = u->label;
                     if (dating < 0) note = "There is nobody to give it to yet.";
@@ -731,8 +1080,18 @@ void room_run(u16 *sub, int player, int id)
                     int mins = (7 * 60 - clock_min + 1440) % 1440;
                     note_title = u->label;
                     life_advance(mins ? mins : 1440); sfx(SFX_OK);
-                    sprintf(mng, "Morning. It's %s.", clock_str());
+                    if (dating >= 0) {
+                        /* the day starts with them: in your own bed if you rent a place, in theirs if not */
+                        int home = life_partner_home();
+                        wake_scene(sub, player, dating, home == 16 ? "YOUR PLACE" : "THEIR PLACE");
+                        if (home >= 0 && home != id) {
+                            id = home; r = room_for(id); build(r);
+                            w = r->w / 2; d = r->d / 2; px = 0; pz = d - 0.9f; pyaw = 180;
+                        }
+                        strcpy(mng, "You are up, and the day starts here.");
+                    } else sprintf(mng, "Morning. It's %s.", clock_str());
                     note = mng;
+                    game_save();
                 }
                 else { note_title = u->label; note = u->msg; }
             } else if (near_n >= 0) { talk = near_n; line = 0; }

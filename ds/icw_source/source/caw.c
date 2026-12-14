@@ -344,7 +344,9 @@ typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8]
                  int clock_min, day_no, life_rent_day, job, apartment, owned, job_shift_day, food_days;
                  signed char dating, movein, belt_holder[BELT_COUNT]; int player_belts;
                  /* ---- drinks, the banked wage, the work rate and the starting bonus */
-                 int drinks, wage_owed, job_pay_day, shifts_done, ring_grade_sum, ring_matches, start_bonus_paid; } SaveData;
+                 int drinks, wage_owed, job_pay_day, shifts_done, ring_grade_sum, ring_matches, start_bonus_paid;
+                 /* ---- the Palomino: what each dancer remembers, and the numbers you hold */
+                 u8 club_like[CLUB_N], club_tips[CLUB_N], club_num; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void do_save(void)
 {
@@ -357,6 +359,7 @@ static void do_save(void)
     memcpy(s.belt_holder, belt_holder, sizeof s.belt_holder); s.player_belts = player_belts;
     s.drinks = drinks; s.wage_owed = wage_owed; s.job_pay_day = job_pay_day; s.shifts_done = shifts_done;
     s.ring_grade_sum = ring_grade_sum; s.ring_matches = ring_matches; s.start_bonus_paid = start_bonus_paid;
+    memcpy(s.club_like, club_like, sizeof s.club_like); memcpy(s.club_tips, club_tips, sizeof s.club_tips); s.club_num = club_num;
     save_status = save_write(&s, sizeof s) ? 1 : -1;
 }
 static void do_load(void)
@@ -372,6 +375,7 @@ static void do_load(void)
         memcpy(belt_holder, s.belt_holder, sizeof s.belt_holder); player_belts = s.player_belts;
         drinks = s.drinks; wage_owed = s.wage_owed; job_pay_day = s.job_pay_day; shifts_done = s.shifts_done;
         ring_grade_sum = s.ring_grade_sum; ring_matches = s.ring_matches; start_bonus_paid = s.start_bonus_paid;
+        memcpy(club_like, s.club_like, sizeof s.club_like); memcpy(club_tips, s.club_tips, sizeof s.club_tips); club_num = s.club_num;
     } else life_new_game();
 }
 

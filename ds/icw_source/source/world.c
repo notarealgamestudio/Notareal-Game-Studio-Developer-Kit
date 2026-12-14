@@ -723,6 +723,7 @@ u8 apartment;
 u16 owned;
 u8 food_days;                    // days the Walton Market food basket lasts
 signed char dating = -1, movein = -1;
+u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
 signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
 u8 player_belts;
 const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITLE", "ICW EXTREME TITLE" };
@@ -746,6 +747,7 @@ void life_new_game(void)
     memset(friend_pts, 0, sizeof friend_pts);      // a new game starts with no friends and no partner
     memset(love_pts, 0, sizeof love_pts);
     lover = 0; lover_gift = 0;
+    memset(club_like, 0, sizeof club_like); memset(club_tips, 0, sizeof club_tips); club_num = 0;
     show_wins = 0; show_msg_t = 0;
     food_days = 0; life_note_t = 0;
     job_shift_day = -1;                            // a shift is once a day, and a new game has not worked yet
@@ -1101,6 +1103,28 @@ const char *person_name(int id)
     if (id == 106) return "HEMAVATI";
     if (id == 107) return "MARIAH";
     return cast_name(id);
+}
+/* ---- the club's dates ------------------------------------------------------------------------
+ * A dancer's number buys one night out. The date is the town's own date scene, which asks where to go
+ * and plays three beats with her picture, and it ends with her as your partner, so the next morning is
+ * the one where you wake up beside somebody. */
+int life_take_out(int cast)
+{
+    NpcDef t; memset(&t, 0, sizeof t);
+    t.cast = (u8)cast; t.name = person_name(cast);
+    if (!date_run(&t)) return 0;
+    dating = (signed char)cast;
+    life_say("A DATE IS ON THE BOOKS.");
+    game_save();
+    return 1;
+}
+/* Where the next morning happens: your own flat if you rent one, otherwise the partner's place. */
+int life_partner_home(void)
+{
+    if (dating < 0) return -1;
+    if (apartment || movein >= 0) return 16;                 /* your place, with the things you bought */
+    if (dating == 105) return 15;                            /* Janice's front room */
+    return 20;                                               /* a house on the street */
 }
 /* The jewelry on the dresser: one present a day, and the person you are seeing likes it. */
 int life_gift(void)

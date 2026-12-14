@@ -579,6 +579,26 @@ const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION"
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
 static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
 static void end_match(int winner_idx, const char *how);
+
+// ---------------------------------------------------------------- the three ICW titles
+/* belt_holder[] and player_belts live in world.c and are saved by caw.c. A title changes hands only in a
+ * singles match, and only between two wrestlers who are allowed to hold it: the Women's Title needs two
+ * women, the World and Extreme Titles have no rule. */
+static int title_belt;          // the belt on the line in this match, -1 for none
+static int belt_ok(int b, int a, int c)
+{
+    if (b == BELT_WOMENS) return cast_fem(a) && cast_fem(c);
+    return 1;
+}
+static int belt_on_line(int a, int c)
+{
+    for (int b = 0; b < BELT_COUNT; b++) {
+        int h = belt_holder[b];
+        if (h < 0) continue;
+        if ((h == a || h == c) && belt_ok(b, a, c)) return b;
+    }
+    return -1;
+}
 static void reverse_lock(W *me, W *them);
 
 static void banner(int id)
@@ -596,6 +616,16 @@ static void banner(int id)
 
 static void bars(void)
 {
+    if (player_belts) {                                  // the gold you are carrying, printed under the bars
+        char c[48]; strcpy(c, "CHAMPION: ");
+        for (int b = 0; b < BELT_COUNT; b++)
+            if (player_belts & BIT(b)) {
+                if (c[10]) strcat(c, " + ");
+                strcat(c, b == BELT_WOMENS ? "WOMEN'S" : b == BELT_EXTREME ? "EXTREME" : "WORLD");
+            }
+        fill_rect(sub, 4, 116, 252, 127, RGB15(2, 2, 6));   // between the move hints and the touch buttons
+        draw_text_c(sub, font_ui_bin, 128, 118, c, RGB15(31, 26, 6));
+    }
 #ifdef MOVE_TEST
     {   /* test readout: how many blows held the picture, and how hard the camera is ringing now */
         char d[40]; sprintf(d, "S%d J%d L%d FREEZE %d", dbg_stops, (int)(cam_jolt * 100), dbg_last, hit_stop);
@@ -1587,6 +1617,19 @@ static void end_match(int wi, const char *how)
     exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
     char b[40]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!  GRADE "); b[strlen(b)] = crit_grade; b[strlen(b) + 1] = 0;
     banner_text(b, wi == 0 ? RGB15(16, 24, 31) : RGB15(31, 14, 14)); ban_timer = 0; won = (wi == 0);
+    /* ---- the belts. A title changes hands on a singles result only, and the winner must be allowed to hold it. */
+    if (title_belt >= 0 && match_type != MT_RUMBLE) {
+        int b = title_belt;
+        if (wi == 0 && !(player_belts & BIT(b))) {          // the player is the new champion
+            belt_holder[b] = (signed char)win->id; player_belts |= (u8)BIT(b);
+            char t[64]; strcpy(t, "NEW CHAMPION: "); strcat(t, BELT_NAME[b]);
+            fill_rect(sub, 0, 172, 255, 191, RGB15(2, 2, 6)); draw_text(sub, font_ui_bin, 6, 178, t, RGB15(31, 26, 6));
+        } else if (wi != 0 && (player_belts & BIT(b)) && belt_ok(b, win->id, los->id)) {   // the player drops it
+            belt_holder[b] = (signed char)win->id; player_belts &= (u8)~BIT(b);
+            char t[64]; strcpy(t, "TITLE LOST: "); strcat(t, BELT_NAME[b]);
+            fill_rect(sub, 0, 172, 255, 191, RGB15(2, 2, 6)); draw_text(sub, font_ui_bin, 6, 178, t, RGB15(31, 12, 8));
+        }
+    }
     if (how) draw_text_c(sub, font_ui_bin, 128, 104, how, RGB15(31, 28, 12));
     draw_text_c(sub, font_ui_bin, 128, 101, crit_line, RGB15(26, 27, 31));   /* the report card line */
     set_state(&ref, S_IDLE, 0);
@@ -1963,7 +2006,7 @@ static void end_match(int wi, const char *how);
 int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
-    player_id = player; opp_id = opp; won = 0;
+    player_id = player; opp_id = opp; won = 0; title_belt = -1;
     crit_heat = crit_sell = crit_near = crit_big = crit_score = 0; crit_grade = 'C'; crit_line = "";
     init_poses();
     memset(w, 0, sizeof w);
@@ -1990,6 +2033,7 @@ int match_run(u16 *subfb, int player, int opp)
     if (match_type == MT_RUMBLE) { rumble_setup(); skip_player_entrance = 0; }   // four in the ring, more to come
     props_reset();                                    // chairs and sticks for a No DQ match
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
+    title_belt = match_type == MT_RUMBLE ? -1 : belt_on_line(player, opp);
     dmaCopy(hud_gen_bin, sub, 256 * 192 * 2);
     for (int s = 0; s < 2; s++) {
         int id = s ? opp : player, x0 = s ? 134 : 8;
@@ -1999,7 +2043,8 @@ int match_run(u16 *subfb, int player, int opp)
         draw_text(sub, text_width(font_big_bin, nm) <= 64 ? font_big_bin : font_ui_bin, x0 + 50, 7, nm, RGB15(31, 31, 31));
     }
     { static const char *const SHORT[MT_COUNT] = { "THROWDOWN", "NO DQ", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
-      char b[64]; strcpy(b, SHORT[match_type]); strcat(b, "  -  "); strcat(b, cast_name(player)); strcat(b, " vs "); strcat(b, cast_name(opp));
+      char b[64]; strcpy(b, SHORT[match_type]); strcat(b, "  -  "); strcat(b, cast_name(opp));
+      if (title_belt >= 0) { strcat(b, "  *  "); strcat(b, BELT_NAME[title_belt]); strcat(b, " *"); }   // the stakes, on the cue card
       draw_text(sub, font_ui_bin, 6, 178, b, RGB15(25, 26, 30)); }
     banner(0);
     bars();
@@ -2056,7 +2101,10 @@ int match_run(u16 *subfb, int player, int opp)
         } else if (hit_stop > 0) {
             hit_stop--;                              /* the picture holds: nothing moves, the camera still shakes */
         } else if (!match_over) {
-            if (fight_t > 0 && fight_t < 90) { if (fight_t == 1) { banner(7); sfx(SFX_BELL); } fight_t++; if (fight_t == 40 && match_type) banner_text(MATCH_TYPE_NAME[match_type], RGB15(31, 26, 10)); if (fight_t == 90) { banner(0); if (theme >= 0) soundKill(theme); theme = -1; bgm_start(4); } }
+            if (fight_t > 0 && fight_t < 90) { if (fight_t == 1) { banner(7); sfx(SFX_BELL); } fight_t++;
+                if (fight_t == 40 && title_belt >= 0) banner_text(BELT_NAME[title_belt], RGB15(31, 26, 6));
+                else if (fight_t == 40 && match_type) banner_text(MATCH_TYPE_NAME[match_type], RGB15(31, 26, 10));
+                if (fight_t == 90) { banner(0); if (theme >= 0) soundKill(theme); theme = -1; bgm_start(4); } }
 
             // ---- player
             W *s = &w[0], *o = nearest_rival(s);

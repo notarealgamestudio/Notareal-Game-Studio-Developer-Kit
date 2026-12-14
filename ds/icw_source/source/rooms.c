@@ -10,8 +10,22 @@
 
 int spirit_bonus, has_handheld, toys;
 
+/* ---- the life sim tables. icw.h declares them and world.c reads them, so the shop list, the shift pay and the
+ * apartment never disagree with each other. The rent and the clock live in world.c. */
+const char *const SHOP_NAME[SHOP_COUNT] = { "FOOD BASKET", "GAME CONSOLE", "JEWELRY", "RUG", "LAMP", "POSTER", "PLANT", "SOFA" };
+const char *const SHOP_DESC[SHOP_COUNT] = {
+    "Groceries for the week.", "A NOTAREAL POCKET console for the living room.", "A gold chain and a ring. Loud.",
+    "A rug with a wrestling ring on it.", "A floor lamp. Warm light.", "An ICW poster, signed by nobody.",
+    "A ficus. It will probably live.", "A long green sofa. Room for two." };
+const int SHOP_COST[SHOP_COUNT] = { 20, 120, 200, 40, 30, 25, 35, 150 };
+const char *const JOB_NAME[JOB_COUNT] = { "QUICK MART CREW", "GOODWILL CREW", "GYM STAFF", "DINER STAFF" };
+const int JOB_PAY[JOB_COUNT] = { 40, 35, 45, 30 };
+const int JOB_ROOM[JOB_COUNT] = { 0, 3, 17, 18 };
+const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5 };     // Lakewood building indices; you apply inside the rooms
+static int job_shift_day = -1;                      // one shift a day, then the town lets you rest
+
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
-enum { U_LOOK, U_ARCADE, U_BUY };
+enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED };
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -30,6 +44,8 @@ static const Prop P_QM[] = {
 };
 static const Use U_QM[] = { { 3.1f, -2.2f, U_BUY, B_SLUSHIE, "SLUSHIE MACHINE", "Blue raspberry. $2. Starts your next match fired up." },
     { 4.8f, -2.3f, U_BUY, B_HOTDOG, "HOT DOG ROLLER", "Two-for-one roller dogs. $1. They've been turning since Tuesday." },
+    { -0.4f, -2.6f, U_SHIFT, JOB_MART, "THE REGISTER", "Clock in for a four hour shift." },
+    { -4.6f, 2.4f, U_JOB, JOB_MART, "HELP WANTED", "The sign says WEEKENDS AND EVENINGS. The manager will take anyone with a pulse and a name tag." },
     { -5.3f, 2.8f, U_LOOK, 0, "MOP BUCKET", "Austin's mop bucket. The water has seen things." } };
 static const RNpc N_QM[] = { { 101, 4.0f, 2.9f, "NIGHT CLERK", { "Welcome to Quick Mart. Don't mind the empty register.", "A guy in a white mask cleaned us out. Took the quarters, too.", "Austin says he's handling it. In a wrestling ring. Sure." } } };
 
@@ -42,6 +58,7 @@ static const Prop P_WM[] = {
     { 5.6f, 2.0f, 6.5f, 2.9f, 0, 0.2f, 60, 110, 200 }, { 6.0f, 2.1f, 6.1f, 2.2f, 0.2f, 1.1f, 150, 150, 160 },
 };
 static const Use U_WM[] = { { 6.0f, -4.2f, U_BUY, B_HANDHELD, "ELECTRONICS", "The NOTAREAL POCKET handheld. $60. Every arcade game, anywhere. Open it from the START menu." },
+    { 1.2f, 3.9f, U_SHOP, 0, "THE FURNITURE AISLE", "Food, a console, jewelry and things for the walls. A: browse the aisle." },
     { 6.0f, 3.3f, U_LOOK, 0, "FLOOR BUFFER", "Monte's buffer. A sticker on the handle reads ASSOCIATE OF THE MONTH (SELF-AWARDED)." } };
 static const RNpc N_WM[] = { { C_MONTE, -3.2f, 2.8f, "MONTE", { "Welcome to Walton Market. Carts is on your left. Regret is aisle nine.", "I buffed this floor so clean a fella saw his future in it. He did not care for it.", "I wrestle Thursdays. The Lord and the schedule permitting." } },
     { 102, 1.4f, 4.2f, "CASHIER", { "Did you find everything okay? Nobody ever does.", "Monte's a legend in Georgia. Here he's just the guy who counts the carts.", "" } } };
@@ -71,6 +88,8 @@ static const Prop P_GW[] = {
 };
 static const Use U_GW[] = { { 4.2f, -3.6f, U_LOOK, 0, "PRICING TABLE", "A lamp shaped like a goose. Michelle priced it at $40. Rebecca re-priced it at $4." },
     { -4.4f, -3.4f, U_LOOK, 0, "DONATION BINS", "Somebody donated a box of wrestling tapes. And one left shoe." },
+    { 4.4f, -3.6f, U_SHIFT, JOB_GOODWILL, "THE REGISTER", "Clock in for a four hour shift." },
+    { -6.6f, 3.4f, U_JOB, JOB_GOODWILL, "HELP WANTED", "Sorting, pricing, the baler. Cliff says the last hire quit over a lamp." },
     { 7.0f, -3.0f, U_LOOK, 0, "BALER", "The cardboard baler from the job. It still jams." } };
 static const RNpc N_GW[] = { { C_CLIFF, 5.4f, 4.3f, "CLIFF", { "Welcome to Goodwill! Are you here for the job interview? No? Are you sure?", "I manage this store AND a wrestling company. I get the paperwork mixed up constantly.", "Last week I put a title match on the half-off rack." } },
     { C_MICHELLE, 5.0f, 2.0f, "MICHELLE", { "Returns are ten to four. It's four-oh-one.", "Don't touch the lamps.", "...Fine. Have a nice day. Don't make it weird." } },
@@ -239,7 +258,77 @@ static const Use U_JAN[] = { { -3.6f, -2.4f, U_LOOK, 0, "THE BELT WALL", "Three 
     { 0, 1.0f, U_LOOK, 0, "THE COFFEE TABLE", "A stack of programmes, a pen for autographs, and one photograph face down." } };
 static const RNpc N_JAN[] = { { 102, -0.8f, 2.6f, "HOUSEKEEPER", { "She's out front waving at cars again. Lovely woman. Huge fan.", "Mind the carpet. The carpet is newer than the arena.", "" } } };
 
-static const Room ROOMS[16] = {
+// ---- YOUR APARTMENT (room 16): the bed, the window and the kitchen are always there. Everything else comes out
+// of the Walton Market furniture aisle, one bit of `owned` at a time, so the flat grows as you spend.
+static Prop aprops[20];
+static Use auses[6];
+static int apt_np, apt_nu;
+static void apt_fill(void)
+{
+    int n = 0, m = 0;
+    aprops[n++] = (Prop){ -4.2f, -3.4f, -2.2f, -1.6f, 0, 0.5f, 120, 90, 62 };           // bed frame
+    aprops[n++] = (Prop){ -4.1f, -3.3f, -2.3f, -1.7f, 0.5f, 0.72f, 236, 232, 224 };      // mattress
+    aprops[n++] = (Prop){ -4.0f, -3.3f, -2.4f, -2.9f, 0.72f, 0.86f, 250, 250, 250 };     // pillow
+    aprops[n++] = (Prop){ 2.2f, 1.0f, 4.4f, 1.9f, 0, 0.95f, 190, 160, 120 };             // kitchen counter
+    aprops[n++] = (Prop){ 2.4f, 1.1f, 3.0f, 1.8f, 0.95f, 1.02f, 60, 60, 66 };            // stove top
+    aprops[n++] = (Prop){ 2.4f, -3.4f, 4.2f, -2.8f, 0, 1.0f, 150, 110, 80 };              // dresser
+    aprops[n++] = (Prop){ -0.4f, -3.9f, 1.8f, -3.86f, 0.9f, 1.7f, 40, 40, 46 };          // the window
+    aprops[n++] = (Prop){ -0.2f, -3.86f, 1.6f, -3.84f, 0.98f, 1.62f, 160, 210, 240 };
+    aprops[n++] = (Prop){ 3.0f, -3.9f, 3.6f, -3.85f, 1.9f, 2.2f, 40, 44, 52 };            // the wall light
+    if (owned & (1u << SHOP_RUG)) aprops[n++] = (Prop){ -2.6f, -0.8f, 1.6f, 2.2f, 0, 0.02f, 150, 40, 60 };
+    if (owned & (1u << SHOP_SOFA)) {
+        aprops[n++] = (Prop){ -2.2f, 1.8f, 1.4f, 2.9f, 0, 0.5f, 40, 90, 60 };
+        aprops[n++] = (Prop){ -2.3f, 2.7f, 1.5f, 3.0f, 0.5f, 0.95f, 52, 110, 74 };
+    }
+    if (owned & (1u << SHOP_LAMP)) {
+        aprops[n++] = (Prop){ 3.4f, -0.2f, 3.7f, 0.1f, 0, 1.5f, 60, 60, 68 };
+        aprops[n++] = (Prop){ 3.1f, -0.5f, 4.0f, 0.4f, 1.5f, 1.85f, 250, 226, 150 };
+    }
+    if (owned & (1u << SHOP_PLANT)) {
+        aprops[n++] = (Prop){ -4.6f, 2.2f, -3.9f, 2.9f, 0, 0.45f, 170, 120, 84 };
+        aprops[n++] = (Prop){ -4.5f, 2.3f, -4.0f, 2.8f, 0.45f, 1.4f, 60, 130, 66 };
+    }
+    if (owned & (1u << SHOP_POSTER)) aprops[n++] = (Prop){ -1.6f, -3.9f, 0.4f, -3.85f, 1.1f, 2.1f, 200, 40, 60 };
+    if (owned & (1u << SHOP_CONSOLE)) aprops[n++] = (Prop){ 3.9f, -2.7f, 4.3f, -2.0f, 1.0f, 1.12f, 40, 40, 48 };
+    if (owned & (1u << SHOP_JEWELRY)) aprops[n++] = (Prop){ 3.0f, -2.6f, 3.8f, -2.2f, 1.0f, 1.12f, 240, 200, 70 };
+    if (owned & (1u << SHOP_FOOD)) aprops[n++] = (Prop){ 2.6f, 1.2f, 3.4f, 1.7f, 1.02f, 1.18f, 200, 160, 90 };
+    auses[m++] = (Use){ -3.2f, -1.2f, U_BED, 0, "THE BED", "Sleep until seven in the morning." };
+    auses[m++] = (Use){ -1.0f, -3.5f, U_LOOK, 0, "THE WINDOW", "Lakewood's main road, the buses, the ring truck going by. It is not much of a view. It is yours." };
+    auses[m++] = (Use){ 3.6f, 1.6f, U_LOOK, 0, "THE KITCHEN", owned & (1u << SHOP_FOOD) ? "The basket from Walton Market. Bread, eggs, coffee." : "A counter, a stove and nothing in either of them." };
+    if (owned & (1u << SHOP_CONSOLE)) auses[m++] = (Use){ 3.6f, -2.2f, U_LOOK, 0, "THE CONSOLE", "Your NOTAREAL POCKET on the shelf. Start it from the START menu, like always." };
+    if (owned & (1u << SHOP_JEWELRY)) auses[m++] = (Use){ 3.3f, -2.4f, U_LOOK, 0, "THE JEWELRY", "Gold on the dresser. It catches the light from the window and throws it at the wall." };
+    apt_np = n; apt_nu = m;
+}
+
+// ---- LAKEWOOD GYM (room 17): the weights, the benches, the mat, and a job behind the desk
+static const Prop P_GYM[] = {
+    { -5.8f, -4.4f, -3.4f, -3.2f, 0, 1.4f, 60, 64, 74 }, { -5.6f, -4.2f, -3.6f, -3.4f, 1.4f, 1.5f, 170, 172, 184 },
+    { -2.6f, -3.0f, 0.6f, -2.2f, 0, 0.45f, 40, 44, 54 }, { -2.6f, -3.0f, -2.2f, -2.2f, 0.45f, 0.55f, 120, 40, 44 },
+    { 2.2f, -4.4f, 5.8f, -3.8f, 0, 1.9f, 40, 44, 54 }, { 2.4f, -3.8f, 5.6f, -3.76f, 0.3f, 1.8f, 180, 200, 220 },
+    { 3.2f, -1.6f, 4.2f, 0.8f, 0, 0.25f, 60, 60, 70 }, { 3.2f, -1.6f, 4.2f, -1.3f, 0.25f, 1.2f, 90, 90, 100 },
+    { -6.0f, 0.4f, -5.2f, 2.8f, 0, 1.8f, 150, 150, 160 }, { -2.4f, -1.0f, 2.4f, 2.6f, 0, 0.05f, 120, 90, 90 },
+};
+static const Use U_GYM[] = { { -2.0f, -1.8f, U_SHIFT, JOB_GYM, "THE FRONT DESK", "Clock in for a four hour shift." },
+    { 5.2f, 3.4f, U_JOB, JOB_GYM, "HELP WANTED", "Towels, the front desk, and re-racking what the big fella leaves out. He always leaves it out." },
+    { 0, 0.6f, U_LOOK, 0, "THE MAT", "A real mat, not carpet. Somebody practises arm drags here at five in the morning." } };
+static const RNpc N_GYM[] = { { 103, 3.8f, 2.8f, "TRAINER", { "You lift like somebody who has only ever bumped. Give it six weeks.", "The big Boston fella benches the whole rack. Then he apologises to it.", "Front desk hires. Ask the desk, not me. I just break people for a living." } } };
+
+// ---- THE CROSSROADS DINER (room 18): counter, stools, booths, pie case, and a second job
+static const Prop P_DIN[] = {
+    { -4.4f, -1.4f, 4.4f, -0.6f, 0, 0.95f, 210, 60, 60 }, { -4.2f, -1.3f, 4.2f, -0.7f, 0.95f, 1.02f, 240, 236, 228 },
+    { -3.0f, -0.4f, -2.4f, 0.4f, 0, 0.7f, 150, 40, 44 }, { -1.4f, -0.4f, -0.8f, 0.4f, 0, 0.7f, 150, 40, 44 },
+    { 0.2f, -0.4f, 0.8f, 0.4f, 0, 0.7f, 150, 40, 44 }, { 1.8f, -0.4f, 2.4f, 0.4f, 0, 0.7f, 150, 40, 44 },
+    { -4.6f, 1.8f, -1.6f, 3.0f, 0, 0.75f, 130, 60, 60 }, { 1.6f, 1.8f, 4.6f, 3.0f, 0, 0.75f, 130, 60, 60 },
+    { 2.6f, -3.8f, 4.6f, -2.8f, 0, 0.6f, 40, 44, 54 }, { 2.7f, -3.7f, 4.5f, -2.9f, 0.6f, 0.64f, 220, 230, 240 },
+    { 3.0f, -3.6f, 3.6f, -3.1f, 0.64f, 1.0f, 240, 200, 120 }, { -5.4f, -3.8f, -3.0f, -2.6f, 0, 1.9f, 60, 62, 70 },
+    { -5.2f, -2.6f, -3.2f, -2.56f, 0.6f, 1.7f, 40, 40, 44 },
+};
+static const Use U_DIN[] = { { -0.6f, -1.0f, U_SHIFT, JOB_DINER, "THE COUNTER", "Clock in for a four hour shift." },
+    { 4.2f, 3.6f, U_JOB, JOB_DINER, "HELP WANTED", "Counter and coffee. Tips are cash. So is everything else in this town." },
+    { 3.6f, -3.2f, U_LOOK, 0, "THE PIE CASE", "Coconut cream, cherry, and one lemon meringue with a hand-written card that says MINE." } };
+static const RNpc N_DIN[] = { { 104, 3.2f, -3.4f, "COOK", { "Order at the counter. Sit where you like. Tip like it matters.", "Route 9 used to be the only road out. Now there is one east and one west. Town got bigger overnight.", "The wrestlers eat here Mondays. All of them. Bring a bigger pan." } } };
+
+static Room ROOMS[19] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
     { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
     { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
@@ -256,6 +345,9 @@ static const Room ROOMS[16] = {
     { "THE PALOMINO", 14, 11, { 70, 20, 50 }, { 40, 16, 36 }, P_PAL, N_(P_PAL), U_PAL, N_(U_PAL), N_PAL, N_(N_PAL), 3 },
     { "HEMAVATI'S BELTS", 10, 8, { 160, 130, 90 }, { 214, 180, 120 }, P_BLT, N_(P_BLT), U_BLT, N_(U_BLT), N_BLT, N_(N_BLT), 2 },
     { "JANICE'S HOUSE", 12, 9, { 220, 190, 150 }, { 240, 226, 200 }, P_JAN, N_(P_JAN), U_JAN, N_(U_JAN), N_JAN, N_(N_JAN), 2 },
+    { "YOUR APARTMENT", 10, 8, { 190, 160, 130 }, { 232, 222, 206 }, aprops, 0, auses, 0, NULL, 0, 3 },
+    { "LAKEWOOD GYM", 14, 10, { 70, 74, 84 }, { 120, 124, 134 }, P_GYM, N_(P_GYM), U_GYM, N_(U_GYM), N_GYM, N_(N_GYM), 2 },
+    { "THE CROSSROADS DINER", 12, 9, { 220, 200, 170 }, { 180, 70, 60 }, P_DIN, N_(P_DIN), U_DIN, N_(U_DIN), N_DIN, N_(N_DIN), 2 },
 };
 
 // Two rooms change with a finished story. They are whole records, so the name, the props and the people
@@ -266,6 +358,7 @@ static const Room *room_for(int id)
 {
     if (id == 2 && unlocks[UN_AUSTIN]) return &R_HDL;
     if (id == 4 && unlocks[UN_REBECCA]) return &R_JEWEL;
+    if (id == 16) { apt_fill(); ROOMS[16].np = apt_np; ROOMS[16].nu = apt_nu; return &ROOMS[16]; }
     return &ROOMS[id];
 }
 
@@ -332,6 +425,17 @@ static void wrap2(u16 *fb, int x, int y, int w, const char *s, u16 col)
     line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
 }
 
+static const char *shop_buy(int i)
+{
+    static char b[96];
+    if (owned & (1u << i)) return "You already have one of those.";
+    if (money < SHOP_COST[i]) return "You can't afford that. A shift or two would fix it.";
+    money -= SHOP_COST[i]; owned |= (u16)(1u << i); sfx(SFX_COIN); game_save();
+    if (!apartment) { sprintf(b, "%s. It goes into storage until you rent a place.", SHOP_NAME[i]); return b; }
+    sprintf(b, "%s is yours. It's in your apartment now.", SHOP_NAME[i]);
+    return b;
+}
+
 static const char *buy(int item)
 {
     static const int COST[6] = { 2, 60, 8, 3, 5, 1 };
@@ -358,7 +462,7 @@ void room_run(u16 *sub, int player, int id)
     const Look *me = cast_look(player);
     float w = r->w / 2, d = r->d / 2;
     float px = 0, pz = d - 0.8f, pyaw = 180, walk = 0, speed = 0;
-    int talk = -1, line = 0, redraw = 1;
+    int talk = -1, line = 0, redraw = 1, shop = -1;
     const char *note = NULL, *note_title = NULL;
     glClearColor(2, 2, 4, 31);
     bgm_start(r->bgm);
@@ -386,7 +490,14 @@ void room_run(u16 *sub, int player, int id)
         int near_n = -1, near_u = -1;
         for (int i = 0; i < r->nn; i++) { if (r->n[i].cast == player) continue; float ex = r->n[i].x - px, ez = r->n[i].z - pz; if (ex * ex + ez * ez < 2.2f) near_n = i; }
         for (int i = 0; i < r->nu; i++) { float ex = r->u[i].x - px, ez = r->u[i].z - pz; if (ex * ex + ez * ez < 1.5f) near_u = i; }
-        if (kd & KEY_A) {
+        if (shop >= 0) {                                    // the Walton Market furniture aisle
+            if (kd & KEY_UP) { shop = (shop + SHOP_COUNT - 1) % SHOP_COUNT; sfx(SFX_UI); redraw = 1; }
+            else if (kd & KEY_DOWN) { shop = (shop + 1) % SHOP_COUNT; sfx(SFX_UI); redraw = 1; }
+            else if (kd & KEY_LEFT) { shop = shop >= 4 ? shop - 4 : shop; redraw = 1; }
+            else if (kd & KEY_RIGHT) { shop = shop + 4 < SHOP_COUNT ? shop + 4 : shop; redraw = 1; }
+            else if (kd & KEY_A) { note_title = "WALTON MARKET"; note = shop_buy(shop); redraw = 1; }
+            else if ((kd & KEY_B) || (kd & KEY_START)) { shop = -1; note = NULL; sfx(SFX_UI); redraw = 1; }
+        } else if (kd & KEY_A) {
             redraw = 1;
             if (note) { note = NULL; }
             else if (talk >= 0) { line++; if (line >= 3 || !r->n[talk].lines[line][0]) talk = -1; }
@@ -394,10 +505,35 @@ void room_run(u16 *sub, int player, int id)
                 const Use *u = &r->u[near_u];
                 if (u->type == U_ARCADE) { bgm_stop(); arcade_free(sub, u->arg, 0); bgm_start(r->bgm); glClearColor(2, 2, 4, 31); redraw = 1; }
                 else if (u->type == U_BUY) { note_title = u->label; note = buy(u->arg); }
+                else if (u->type == U_SHOP) { note = NULL; shop = 0; }
+                else if (u->type == U_JOB) {
+                    note_title = u->label;
+                    if (job == u->arg) note = "You already work here. The counter is where you clock in.";
+                    else { job = u->arg; game_save(); sfx(SFX_COIN); note = "You're hired. Four hours a shift, paid at the end of it. Ask at the counter."; }
+                }
+                else if (u->type == U_SHIFT) {
+                    note_title = u->label;
+                    if (job != u->arg) note = "They don't know you here. Ask about the job first.";
+                    else if (job_shift_day == day_no) note = "You've done a shift today. Come back tomorrow.";
+                    else {
+                        static char pay[96];
+                        job_shift_day = day_no; money += JOB_PAY[job]; life_advance(240); sfx(SFX_COIN); game_save();
+                        sprintf(pay, "Four hours gone. $%d in your pocket. It's %s.", JOB_PAY[job], clock_str());
+                        note = pay;
+                    }
+                }
+                else if (u->type == U_BED) {
+                    static char mng[96];
+                    int mins = (7 * 60 - clock_min + 1440) % 1440;
+                    note_title = u->label;
+                    life_advance(mins ? mins : 1440); sfx(SFX_OK);
+                    sprintf(mng, "Morning. It's %s.", clock_str());
+                    note = mng;
+                }
                 else { note_title = u->label; note = u->msg; }
             } else if (near_n >= 0) { talk = near_n; line = 0; }
         }
-        if (kd & KEY_START) break;
+        if ((kd & KEY_START) && shop < 0) break;
         if (redraw) {
             redraw = 0;
             u16 *fb = ui_back;
@@ -415,8 +551,21 @@ void room_run(u16 *sub, int player, int id)
             } else if (note) { draw_text(fb, font_big_bin, 10, 96, note_title, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, note, RGB15(31, 31, 31)); }
             else if (near_u >= 0) { draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31)); }
             else if (near_n >= 0) { sprintf(b, "A: TALK TO %s", r->n[near_n].name); draw_text(fb, font_ui_bin, 8, 140, b, RGB15(31, 31, 31)); }
+            if (shop >= 0) {
+                fill_rect(fb, 4, 88, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 88, 252, 89, RGB15(29, 23, 7));
+                draw_text(fb, font_big_bin, 10, 92, "THE FURNITURE AISLE", RGB15(31, 26, 8));
+                for (int i = 0; i < SHOP_COUNT; i++) {
+                    int x = 8 + (i / 4) * 124, y = 108 + (i % 4) * 12, has = (owned >> i) & 1;
+                    char row[40]; sprintf(row, "%s%s $%d", i == shop ? ">" : " ", SHOP_NAME[i], SHOP_COST[i]);
+                    if (i == shop) fill_rect(fb, x - 2, y - 2, x + 118, y + 10, RGB15(9, 8, 2));
+                    draw_text(fb, font_ui_bin, x, y, row, has ? RGB15(9, 22, 11) : (money >= SHOP_COST[i] ? RGB15(31, 31, 31) : RGB15(15, 10, 10)));
+                }
+                fill_rect(fb, 6, 154, 250, 155, RGB15(20, 16, 6));
+                wrap2(fb, 8, 157, 240, SHOP_DESC[shop], RGB15(26, 28, 31));
+            }
             fill_rect(fb, 0, 170, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
-            draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
+            if (shop >= 0) draw_text(fb, font_ui_bin, 6, 175, "A: BUY IT     B: LEAVE THE AISLE", RGB15(28, 26, 12));
+            else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
             ui_flip(sub);
         }
         static int was_u = -2, was_n = -2;

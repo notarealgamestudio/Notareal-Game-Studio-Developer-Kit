@@ -1275,3 +1275,58 @@ NICK, CARMEN, MISTY, VICTOR, YI and the four open slots, each new name over its 
 the ring with the 64x64 faces on their heads, their portraits in the health bars, and a working match
 (`screens/new_wrestler_match.png`, `screens/new_wrestler_match_action.png`). Frame 120 of the shipped ROM is the studio
 logo, as it was before this change. Not checked: the handheld, and the other six new wrestlers in a match.
+
+## 25. The crossroads opens both ways, and the town is a life sim (2026-12-14)
+
+Owner: "the crossroads needs an area you can drive to from both sides of the area ... more buildings and houses
+businesses and apartments, each npc should have a schedule and move around the map, ... get a job and apartment ...,
+real economy and social environment ... befriend and date the opposite sex, move in together, go on dates, break up,
+... Steve and Rebecca stay together ... friendships open new dialog options, dates have cutscenes ... buy things for
+your apartment from walton market ... 3 belts ... rewriting everyones storylines to include the new wrestlers".
+
+- **Roads.** Lakewood's `ROAD` row now reaches east and west as well as north: east is THE BLOCKS, west is WEST END.
+  Both are new districts (`DIST[9]`, `DIST[10]`) on the east-west road, so the car and the walking exits work in every
+  direction and the map, doors and prompts follow without new code. The south gate still opens only after Steve's
+  story, as before.
+- **Buildings.** Lakewood gains LAKEWOOD LOFTS (apartments), LAKEWOOD GYM and the CROSSROADS DINER. The Blocks has a
+  block of flats, a corner store, a body shop, a wash and dry, houses and a diner. West End has flats, a budget mart,
+  a diner, a garage, houses and a laundry. Every one is a door onto an interior: room 16 is the apartment, 17 the gym,
+  18 the diner, and the rest reuse the shops that already exist. New storefronts would not fit in texture memory, so
+  the houses and shops use the existing facades with their own paint colours.
+- **The clock.** `clock_min` and `day_no` in `world.c`; one game minute every 32 frames, so an hour is about 32
+  seconds. The phone header reads `MON 09:03` and the day of the week follows the day number. `life_advance()` moves
+  the clock for interiors too, and charges the rent when a new day starts.
+- **Schedules.** `NpcDef` gains `sched`, `work`, `home`, `w0`, `w1`. From `w0` to `w1` the person walks to their
+  workplace door, from 21:00 to 07:00 they walk home, and in between they drift around their own street. CLIFF,
+  HEATHER, JOE, DAISY and the six new street people have schedules now; the rest still wander their patch.
+- **Jobs.** A HELP WANTED use hires you in the Quick Mart, the Goodwill, the gym and the diner, and the counter's
+  CLOCK IN use pays `JOB_PAY` and moves the clock four hours, once a day. The phone shows your job.
+- **The apartment.** The rental doors take a $300 deposit (keys in hand, money out) and then rent is $50 every seven
+  days, taken when a day turns over; if you cannot pay, you lose the flat. Room 16 is your flat: bed, window, kitchen
+  counter, dresser and wall light always, and the things you bought appear as you buy them. THE BED sleeps to 07:00.
+- **Walton Market.** A new THE FURNITURE AISLE use opens a two-column menu of eight things: food basket $20, game
+  console $120, jewelry $200, rug $40, lamp $30, poster $25, plant $35, sofa $150. A buys, B leaves, an item you own
+  is marked and cannot be bought twice. The purchase goes into `owned` and into the save.
+- **Dating.** Every named person of the opposite sex can be asked out at friendship 2 or more. A date plays three
+  beats with the person's portrait on the bottom screen, gives friendship points and books them as your partner. You
+  can ask them to move in when you have a flat, and you can end it (friendship drops by two). STEVE and REBECCA are
+  the one locked couple: the option never appears for them. Asking a friend for a small favour pays $25.
+- **The three belts.** `belt_holder[3]` (World, Women's, Extreme) starts with Viper, Michelle and Danny, and
+  `player_belts` is a bitmask. `match.c` puts the belt on the line when the player or the opponent holds it, prints the
+  belt in the cue card and `CHAMPION: ...` in the HUD, and changes hands on a singles result. The Women's Title needs
+  two women in the ring.
+- **Storylines.** Every story path now has one more chapter after its finale (a "NEW BLOOD" chapter), and the eight
+  new wrestlers arrive in it: two of them on screen per chapter, and the match is against one of the eight. All eight
+  appear at least once across the paths.
+
+**Seen in DeSmuME** (`tools/dsrun.py`): THE BLOCKS on the shipped code with `-DWORLD_TEST=4 -DWORLD_START_DISTRICT=9`,
+street, houses, lamps, a parked car and the phone map with the new names (`screens/the_blocks_street.png`); Lakewood's
+map with LOFTS, GYM and DINER beside the arena and the shops (`screens/lakewood_new_buildings.png`); the Walton Market
+furniture aisle open with all eight items, prices, the description line and the footer
+(`screens/walton_furniture_aisle.png`); the apartment room with its furniture (`screens/apartment_room.png`). The ROM
+builds and links: 2,125,188 B, md5 `56339c86`.
+
+**Not checked:** a whole day of schedules at the DS clock rate, a bought item standing in the apartment, a date, a
+move-in, a break-up, a belt changing hands in a played match, the new story chapters in play (they compile and their
+labels check out, but no chapter was played), and the handheld. The N64/SNES games are untouched.
+

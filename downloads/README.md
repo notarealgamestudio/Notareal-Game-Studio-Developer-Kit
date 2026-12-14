@@ -1,8 +1,12 @@
 # ROM pack (14 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-14.zip`
-7,439,055 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
-**ICW Indie Promotion** 2,083,204 B `3fcd18f8`, with eight new wrestlers — BMAC, COACH, DAISY, NICK, CARMEN, MISTY,
-VICTOR and YI — on page 2 of the picker with a portrait each, their faces cut from the owner's own wraps, and their
-clothes, hair and build taken from their backstories. Every other file is the 13 December build, byte for byte.
+7,455,055 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
+**ICW Indie Promotion** 2,125,188 B `56339c86`. The Lakewood crossing now opens east and west as well as north: THE
+BLOCKS and WEST END, two new streets of houses, shops and flats, and Lakewood itself gains LAKEWOOD LOFTS, the gym and
+the crossroads diner. The town has a clock, every person with a schedule walks to work in the morning and home at
+night, and you can take a job at four shops and rent a flat you furnish from the Walton Market furniture aisle. Every
+named person of the opposite sex can be a friend, a date or the person who moves in with you; Steve and Rebecca stay
+together in every story. The three ICW belts are real championships, and every story path ends with a new chapter that
+brings in the eight new wrestlers. Every other file is the 13 December build, byte for byte.
 
 # ROM pack (13 December 2026): `Notareal_ROMs_all_updated_2026-12-13.zip`
 7,394,519 B, 38 files, the same `roms/<console>` layout as before, with a fresh `README.txt` (size and md5 per file, and

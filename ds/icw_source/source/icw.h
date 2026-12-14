@@ -170,6 +170,36 @@ extern int money;
 extern signed char friend_pts[24];   // one slot per person you can befriend; the NpcDef names its slot
 extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
 extern signed char lover_gift;  // 1 once her present has been paid
+
+/* ---- the life sim (world.c owns the state, caw.c saves it, rooms.c and match.c read it)
+ * The town runs on a clock. Each person walks to work in the morning and home at night, so the streets change
+ * through the day. You can take a job, rent an apartment above the shops, fill it from Walton Market, date the
+ * people you meet and hold any of the three ICW belts. */
+extern int clock_min;            // minutes since midnight, 0..1439
+extern int day_no;               // day 1, 2, 3 ... a week is seven days
+extern int life_rent_day;        // the day the apartment rent is paid through
+extern int job;                  // JOB_NONE or a JOB_ index (rooms.c)
+extern u8 apartment;             // 0 no apartment, 1 rented
+extern u16 owned;                // apartment furniture: one bit per SHOP_ item
+extern signed char dating;       // the wrestler you are dating, C_CAST id, or -1
+extern signed char movein;       // the wrestler who lives with you, C_CAST id, or -1
+extern signed char belt_holder[3];   // C_CAST id holding each belt, or -1 for vacant
+extern u8 player_belts;          // bit 0 ICW World, bit 1 ICW Women's, bit 2 ICW Extreme
+enum { BELT_WORLD, BELT_WOMENS, BELT_EXTREME, BELT_COUNT };
+extern const char *const BELT_NAME[BELT_COUNT];
+enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_COUNT };
+extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF
+extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift
+extern const int JOB_ROOM[JOB_COUNT];           // the room id (rooms.c) where a shift is worked
+extern const int JOB_BLDG[JOB_COUNT];           // the building in Lakewood's list where you apply
+enum { SHOP_FOOD, SHOP_CONSOLE, SHOP_JEWELRY, SHOP_RUG, SHOP_LAMP, SHOP_POSTER, SHOP_PLANT, SHOP_SOFA, SHOP_COUNT };
+extern const char *const SHOP_NAME[SHOP_COUNT];
+extern const char *const SHOP_DESC[SHOP_COUNT];
+extern const int SHOP_COST[SHOP_COUNT];
+int cast_fem(int id);            // 1 for a woman (cast.c)
+const char *clock_str(void);     // "MON 09:12"
+void life_advance(int minutes);  // move the clock on; charges the rent when a new day starts
+void life_new_game(void);        // defaults for a fresh save
 typedef struct {
     const char *title, *tag, *help;
     void (*init)(void); void (*cont)(void);

@@ -1,3 +1,31 @@
+## 2026-12-14 - Freebuff - ICW: both ends of the crossroads open, and the town becomes a life sim
+
+Owner: "the crossroads needs an area you can drive to from both sides of the area, not just north ... more buildings
+and houses businesses and apartments, each npc should have a schedule and move around the map ... get a job and
+apartment ... real economy and social environment ... every character and npc can befriend and date the opposite sex,
+they can move in together, go on dates, break up ... the only exception is Rebecca and Steve ... friendships and
+relationships open new dialog options, dates have cutscenes ... buy things for their apartment from walton market ...
+ICW will have 3 wrestling belts ... we will be rewriting everyones storylines to include the new wrestlers".
+
+Two new districts sit either end of the Lakewood crossing: THE BLOCKS to the east and WEST END to the west, each with
+houses, flats, a diner and shops, and both reached by the car and by a walking exit. Lakewood itself gains LAKEWOOD
+LOFTS, the LAKEWOOD GYM and the CROSSROADS DINER. The town now has a clock (`MON 09:03` on the phone), and every person
+with a schedule walks to work in the morning and home at night. A help-wanted notice hires you at four shops, the
+counter pays a four-hour shift once a day, and the flats take a $300 deposit and $50 a week. Walton Market has a
+furniture aisle: food, a console, jewelry, a rug, a lamp, a poster, a plant and a sofa, and each one appears in your
+flat. Every named person of the opposite sex can be asked out, taken on a date (three beats with their portrait), asked
+to move in, or dumped; Steve and Rebecca stay together and the option never appears for them. The three belts are real
+championships in `match.c` with a title line and a champion line in the HUD. Each story path has one new closing
+chapter that brings the eight new wrestlers in, one per path.
+
+Seen in DeSmuME: THE BLOCKS street and phone map, Lakewood's map with the three new buildings, the furniture aisle
+menu, and the apartment room. ROM `icw_wrestling.nds` 2,125,188 B, md5 `56339c86`; `ds/docs/ICW_FIXES.md` section 25 has
+the detail and the screens are in `ds/artifacts/icw_wrestling/screens`.
+
+Not checked: a full day of schedules at the clock rate, a purchase standing in the flat, a date, a move-in, a
+break-up, a belt changing hands, the new story chapters in play, and the handheld. `ds/tests/test_skate_levels.js`
+fails one check (the N64 template ROM is older than its source); it failed before this work and no N64 file was touched.
+
 ## 2026-12-14 - Freebuff - ICW: the eight new wrestlers and their portraits
 
 Owner: "I just added face wraps for the new wrestlers ... make the new wrestlers and make their portraits like you did

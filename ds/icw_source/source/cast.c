@@ -124,6 +124,9 @@ const char *cast_name(int id) { defs(); return id == C_CAW ? caw_name : D[id].na
 const void *cast_portrait(int id) { defs(); return D[id].por; }
 int cast_fin(int id) { defs(); return id == C_CAW ? caw_fin : D[id].fin; }
 int cast_heel(int id) { defs(); return D[id].heel; }
+/* 1 for a woman. The Women's Title and the romance rules use this, so it reads the created wrestler's own
+ * body choice too. */
+int cast_fem(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? caw_look.fem : D[id].fem; }
 
 const Theme *cast_theme(int id)
 {

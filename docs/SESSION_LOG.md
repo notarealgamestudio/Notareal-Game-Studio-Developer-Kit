@@ -1,3 +1,24 @@
+## 2026-12-14 - Freebuff - The eight new wrestlers in town, and seven life-sim improvements
+
+Owner: "Put all eight new wrestlers in the town and in the arena opponent list, so I can meet and fight them outside
+the story chapters. then I want you to do the other seven improvements".
+
+All eight are now townsfolk: BMAC in Lakewood, COACH in the Blocks, NICK in the West End, VICTOR in Ponyville and YI at
+the Holler (DAISY, CARMEN and MISTY were already there), each with lines, a question, a schedule and a warm line. The
+arena opponent list is 19 entries over two pages. Show night runs 19:00-23:00 with a booked opponent and a double
+purse. The sky follows the clock and townsfolk without a schedule go home 23:00-06:00. The partner stands in the flat
+and at ringside. Rent now includes a $20 power bill, the food basket lasts seven days, the jewelry is a once-a-day
+present, and X sells back at half price. A message strip on the phone reports the day, the rent, the food, a date and
+the title; SELECT clears it. Dates start with a place (diner $10, lake free, club $20) and each place has its own
+three beats. A friend at three points says a warm line; at six points a favour pays $50.
+
+ROM `icw_wrestling.nds` 2,066,820 B, md5 `901b4a1b`. Seen in DeSmuME: both pages of the opponent list, the show-night
+door text and the booked match (BMAC vs CARMEN), the noon door text, the town at 23:59 with the map dots gone, and the
+"A NEW DAY." message at midnight.
+
+Not checked: the handheld, the date place menu, the warm line, the $50 favour, the gift, the sell key, the partner in
+the flat and at ringside, and a full week of rent.
+
 ## 2026-12-14 - Freebuff - Life-sim sweep: saves, the belt, the favour, the guards
 
 Owner: "go through the game make sure that everything that needs to be fixed is fixed".

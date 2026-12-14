@@ -341,7 +341,7 @@ static void change(int o, int d)
 typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8], money, handheld, toys, unlocks[UN_COUNT];
                  signed char fr[24], love[4], lover, lover_gift;
                  /* ---- the life sim: the clock, the job, the flat and its things, who you are seeing, the belts */
-                 int clock_min, day_no, life_rent_day, job, apartment, owned, job_shift_day;
+                 int clock_min, day_no, life_rent_day, job, apartment, owned, job_shift_day, food_days;
                  signed char dating, movein, belt_holder[BELT_COUNT]; int player_belts; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void do_save(void)
@@ -350,7 +350,7 @@ static void do_save(void)
     memcpy(s.prog, story_prog, sizeof s.prog); memcpy(s.align, story_align, sizeof s.align); s.money = money; s.handheld = has_handheld; s.toys = toys;
     memcpy(s.unlocks, unlocks, sizeof s.unlocks);
     memcpy(s.fr, friend_pts, sizeof s.fr); memcpy(s.love, love_pts, sizeof s.love); s.lover = lover; s.lover_gift = lover_gift;
-    s.clock_min = clock_min; s.day_no = day_no; s.life_rent_day = life_rent_day; s.job = job; s.job_shift_day = job_shift_day;
+    s.clock_min = clock_min; s.day_no = day_no; s.life_rent_day = life_rent_day; s.job = job; s.job_shift_day = job_shift_day; s.food_days = food_days;
     s.apartment = apartment; s.owned = owned; s.dating = dating; s.movein = movein;
     memcpy(s.belt_holder, belt_holder, sizeof s.belt_holder); s.player_belts = player_belts;
     save_status = save_write(&s, sizeof s) ? 1 : -1;
@@ -363,7 +363,7 @@ static void do_load(void)
         memcpy(story_prog, s.prog, sizeof s.prog); memcpy(story_align, s.align, sizeof s.align); money = s.money; has_handheld = s.handheld; toys = s.toys;
         memcpy(unlocks, s.unlocks, sizeof s.unlocks);
         memcpy(friend_pts, s.fr, sizeof s.fr); memcpy(love_pts, s.love, sizeof s.love); lover = s.lover; lover_gift = s.lover_gift;
-        clock_min = s.clock_min; day_no = s.day_no; life_rent_day = s.life_rent_day; job = s.job; job_shift_day = s.job_shift_day;
+        clock_min = s.clock_min; day_no = s.day_no; life_rent_day = s.life_rent_day; job = s.job; job_shift_day = s.job_shift_day; food_days = s.food_days;
         apartment = s.apartment; owned = s.owned; dating = s.dating; movein = s.movein;
         memcpy(belt_holder, s.belt_holder, sizeof s.belt_holder); player_belts = s.player_belts;
     } else life_new_game();

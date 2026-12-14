@@ -1441,3 +1441,51 @@ as it is because the owner asked for the intro; moving it behind the menu is a p
 
 **Not checked:** the handheld, a shift after a reload, the third-win belt award on screen, and a favour's cost.
 
+
+## 30. The eight new wrestlers in town, and the seven life-sim improvements (14 December 2026)
+
+Owner: "Put all eight new wrestlers in the town and in the arena opponent list, so I can meet and fight them outside
+the story chapters. then I want you to do the other seven improvements".
+
+**1. All eight are people in the town.** DAISY, CARMEN and MISTY were already in Ponyville. BMAC now stands outside the
+diner in Lakewood, COACH on the Blocks corner, NICK on the West End street, VICTOR in Ponyville and YI at the Holler
+farm. Each has four lines, a question with three answers, a friendship value, a work and home hour and a schedule, so
+they walk the town like everyone else. `NpcDef` gained `warm`, the line a friend says once you are close.
+
+**2. All eight are on the arena card.** The opponent list at the ICW Arena door is 19 entries and two pages: the
+eleven originals, then BMAC, COACH, DAISY, NICK, CARMEN, MISTY, VICTOR and YI.
+
+**3. Show night.** From 19:00 to 23:00 the arena is a show: the door names the booked opponent (it changes with the
+day) and the match starts with that person, with no picker. The purse is double. Outside those hours the door says
+"Doors open at seven. A practice match pays half." and the picker is open.
+
+**4. Day and night.** The sky colour follows the clock: full colour by day, dimmed at 18:00, darker at 20:00, near
+black from 22:00 to 05:00. Townsfolk without a schedule go home from 23:00 to 06:00: they are not drawn, cannot be
+talked to and lose their dot on the phone map. Wrestlers and the three women of Ponyville keep their hours.
+
+**5. The partner at home and at ringside.** The person who moved in stands in the flat with a line for the hour
+(morning, afternoon, evening). In a match, the same person stands at ringside.
+
+**6. The economy moves.** Rent is $50 a week plus a $20 power bill, taken together; if you cannot pay, you lose the
+flat. The food basket lasts seven days and then the kitchen is empty. The jewelry is a present you can give once a
+day. In the Walton Market, X sells a thing back for half its price.
+
+**7. The phone takes messages.** A one-line strip above the prompt box shows the last thing that happened: a new day,
+rent due tomorrow, rent and power paid, behind on the rent, the food basket empty, a date on the books, the World
+Title. It fades after about six seconds of game time; SELECT clears it at once.
+
+**8. Better dates.** A date starts with a place: the diner ($10), the lake (free) or the club ($20). Each place has
+its own three beats, so the same person is not the same evening twice. A partner can be taken out again, and the
+place menu is reachable from the talk menu.
+
+**9. Friendship shows.** At three points a person says their `warm` line after the four normal lines. At six points
+ASK A SMALL FAVOUR pays $50 instead of $25 (and still costs a friendship point).
+
+ROM `icw_wrestling.nds` 2,066,820 B, md5 `901b4a1b`. Seen in DeSmuME: the opponent list page 1 (12 faces) and page 2
+(COACH, DAISY, NICK, CARMEN, MISTY, VICTOR, YI); the arena door at 19:01 reading "SHOW NIGHT. CARMEN IS BOOKED. THE
+PURSE IS DOUBLE."; that match starting as BMAC vs CARMEN; the door at noon reading "Doors open at seven. A practice
+match pays half."; the town at 23:59 with the map dots gone; the message strip reading "A NEW DAY." at TUE 00:00.
+
+**Not checked:** the handheld, the date place menu on screen, the warm line and the $50 favour, the gift, the sell
+key, the partner in the flat and at ringside, and a full week of rent and power. These are code paths that compile
+and read correctly but were not seen running.

@@ -29,7 +29,7 @@ const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5 };     // Lakewood building indices
 int job_shift_day = -1;                             // one shift a day, then the town lets you rest (saved)
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
-enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT };
+enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT };
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -300,7 +300,7 @@ static void apt_fill(void)
     auses[m++] = (Use){ -1.0f, -3.5f, U_LOOK, 0, "THE WINDOW", "Lakewood's main road, the buses, the ring truck going by. It is not much of a view. It is yours." };
     auses[m++] = (Use){ 3.6f, 1.6f, U_LOOK, 0, "THE KITCHEN", owned & (1u << SHOP_FOOD) ? "The basket from Walton Market. Bread, eggs, coffee." : "A counter, a stove and nothing in either of them." };
     if (owned & (1u << SHOP_CONSOLE)) auses[m++] = (Use){ 3.6f, -2.2f, U_LOOK, 0, "THE CONSOLE", "Your NOTAREAL POCKET on the shelf. Start it from the START menu, like always." };
-    if (owned & (1u << SHOP_JEWELRY)) auses[m++] = (Use){ 3.3f, -2.4f, U_LOOK, 0, "THE JEWELRY", "Gold on the dresser. It catches the light from the window and throws it at the wall." };
+    if (owned & (1u << SHOP_JEWELRY)) auses[m++] = (Use){ 3.3f, -2.4f, U_GIFT, 0, "THE JEWELRY", "Gold on the dresser. Give it to the person you are seeing." };
     apt_np = n; apt_nu = m;
 }
 
@@ -484,8 +484,19 @@ static const char *shop_buy(int i)
     if (owned & (1u << i)) return "You already have one of those.";
     if (money < SHOP_COST[i]) return "You can't afford that. A shift or two would fix it.";
     money -= SHOP_COST[i]; owned |= (u16)(1u << i); sfx(SFX_COIN); game_save();
+    if (i == SHOP_FOOD) food_days = 7;                  /* the basket lasts a week, then the kitchen is empty */
     if (!apartment) { sprintf(b, "%s. It goes into storage until you rent a place.", SHOP_NAME[i]); return b; }
     sprintf(b, "%s is yours. It's in your apartment now.", SHOP_NAME[i]);
+    return b;
+}
+
+static const char *shop_sell(int i)
+{
+    static char b[96];
+    if (!(owned & (1u << i))) return "You do not own that.";
+    int back = SHOP_COST[i] / 2;
+    owned &= (u16)~BIT(i); money += back; sfx(SFX_COIN); game_save();
+    sprintf(b, "%s sold for $%d.", SHOP_NAME[i], back);
     return b;
 }
 
@@ -510,7 +521,20 @@ static const char *buy(int item)
 
 void room_run(u16 *sub, int player, int id)
 {
+    /* the flat: the person who moved in is standing in it, with a line for the hour */
+    static RNpc pn[1];
+    static char pline[96];
+    Room rcopy;
     const Room *r = room_for(id);
+    if (id == 16 && movein >= 0) {
+        int h = clock_min / 60;
+        const char *nm = person_name(movein);
+        if (h < 10) snprintf(pline, sizeof pline, "%s is at the table with two cups. \"You are late. Sit down.\"", nm);
+        else if (h < 18) snprintf(pline, sizeof pline, "%s is folding washing on the sofa. \"The flat looks good. We did that.\"", nm);
+        else snprintf(pline, sizeof pline, "%s has the lamp on and dinner going. \"Long day. Sit. Eat.\"", nm);
+        pn[0] = (RNpc){ (u8)movein, 1.4f, -0.8f, nm, { pline, "", "" } };
+        rcopy = *r; rcopy.n = pn; rcopy.nn = 1; r = &rcopy;
+    }
     build(r);
     const Look *me = cast_look(player);
     float w = r->w / 2, d = r->d / 2;
@@ -549,6 +573,7 @@ void room_run(u16 *sub, int player, int id)
             else if (kd & KEY_LEFT) { shop = shop >= 4 ? shop - 4 : shop; redraw = 1; }
             else if (kd & KEY_RIGHT) { shop = shop + 4 < SHOP_COUNT ? shop + 4 : shop; redraw = 1; }
             else if (kd & KEY_A) { note_title = "WALTON MARKET"; note = shop_buy(shop); redraw = 1; }
+            else if (kd & KEY_X) { note_title = "WALTON MARKET"; note = shop_sell(shop); redraw = 1; }
             else if ((kd & KEY_B) || (kd & KEY_START)) { shop = -1; note = NULL; sfx(SFX_UI); redraw = 1; }
         } else if (kd & KEY_A) {
             redraw = 1;
@@ -575,6 +600,13 @@ void room_run(u16 *sub, int player, int id)
                         sprintf(pay, "Four hours gone. $%d in your pocket. It's %s.", JOB_PAY[job], clock_str());
                         note = pay;
                     }
+                }
+                else if (u->type == U_GIFT) {
+                    note_title = u->label;
+                    if (dating < 0) note = "There is nobody to give it to yet.";
+                    else if (lover_gift) note = "You already gave a gift today.";
+                    else if (life_gift()) note = "They put it on and do not take it off all evening.";
+                    else note = "The box stays shut.";
                 }
                 else if (u->type == U_BED) {
                     static char mng[96];
@@ -618,7 +650,7 @@ void room_run(u16 *sub, int player, int id)
                 wrap2(fb, 8, 157, 240, SHOP_DESC[shop], RGB15(26, 28, 31));
             }
             fill_rect(fb, 0, 170, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
-            if (shop >= 0) draw_text(fb, font_ui_bin, 6, 175, "A: BUY IT     B: LEAVE THE AISLE", RGB15(28, 26, 12));
+            if (shop >= 0) draw_text(fb, font_ui_bin, 6, 175, "A: BUY   X: SELL   B: LEAVE", RGB15(28, 26, 12));
             else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
             ui_flip(sub);
         }

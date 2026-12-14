@@ -186,6 +186,11 @@ extern int life_rent_day;        // the day the apartment rent is paid through
 extern int job;                  // JOB_NONE or a JOB_ index (rooms.c)
 extern u8 apartment;             // 0 no apartment, 1 rented
 extern u16 owned;                // apartment furniture: one bit per SHOP_ item
+extern u8 food_days;             // days the food basket lasts; 0 means the kitchen is empty
+void life_say(const char *s);    // a message on the phone
+const char *person_name(int id); // a wrestler or one of the three women of Ponyville
+int life_gift(void);             // give the partner the jewelry: 1 if it counted
+const Look *town_look(int i);    // a townsperson's body (rooms.c)
 extern signed char dating;       // the wrestler you are dating, C_CAST id, or -1
 extern signed char movein;       // the wrestler who lives with you, C_CAST id, or -1
 extern signed char belt_holder[3];   // C_CAST id holding each belt, or -1 for vacant

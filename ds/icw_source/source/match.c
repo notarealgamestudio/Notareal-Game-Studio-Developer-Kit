@@ -1971,6 +1971,10 @@ static void draw_people(void)
         draw_wear(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, w[i].wep, w[i].bleed);
     }
     draw_wrestler(cast_look(C_REF), ref.x, ref.z, ref.yaw, &ref.pose, 4);
+    if (movein >= 0) {                                  // the person you live with, at ringside
+        const Look *pl = movein >= 100 ? town_look(movein - 100) : cast_look(movein);
+        if (pl) draw_wrestler(pl, -2.9f, 0.4f, 90, &ref.pose, 5);
+    }
     for (int i = 0; i < NR; i++) {
         int id = w[i].id;
         if (id != C_MONTE || w[i].state != S_ENTER || w[i].base > -0.3f) continue;

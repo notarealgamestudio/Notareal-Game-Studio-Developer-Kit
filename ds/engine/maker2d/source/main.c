@@ -84,20 +84,167 @@ typedef struct { u8 len; u8 t[LH][LW], o[LH][LW]; } SubSave;
 static SubSave XS[NSLOT];
 static void sub_store(int slot, const Slot *s) { memset(&XS[slot], 0, sizeof XS[slot]); if (!s || s->len < 30) return; XS[slot].len = s->len; memcpy(XS[slot].t, s->t, sizeof XS[slot].t); memcpy(XS[slot].o, s->o, sizeof XS[slot].o); }
 static void sub_load(Slot *out, int slot) { memset(out, 0, sizeof *out); if (XS[slot].len < 30) return; out->len = XS[slot].len; memcpy(out->t, XS[slot].t, sizeof out->t); memcpy(out->o, XS[slot].o, sizeof out->o); }
+// ---- the cart save chip. The SD file needs a DLDI driver, and the owner's handheld (DraStic) does not patch one in, so
+// the maker keeps its save on the game card's save chip first and in the SD file second. A save chip is EEPROM (512 B or
+// 8 KB) or FLASH; the eight levels and their sub areas are 92 KB raw, far too big for a chip, so the image is packed
+// first: a level is mostly air, and air is one long run of the same byte.
+//   record on the chip: ["SMR2" 4][length 4][crc 4][packed image]
+// A type is only accepted after a pattern written at the far end of the chip reads back equal; a DS EEPROM needs a few
+// milliseconds to commit a page, so the probe and the write both wait three frames. Never probe at byte 0.
+static void say_e(const char *s, int t);   // defined below, used by save_all when nothing could be written
+#define MKSV_MAX 8192                        // the record must fit a 64 Kbit chip (8 KB)
+static int mksv_type_cache = -2;
+static u8 mksv_pk[MKSV_MAX];
+static u8 mksv_out[MKSV_MAX + 12];
+static const char *mksv_note = "";           // where the last save went: CART, SD, CART+SD or NONE
+static u32 mksv_crc(const u8 *p, int n) { u32 h = 2166136261u; for (int i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; } return h; }
+static int mksv_unit(int t) { return t == 2 ? 128 : (t == 3 ? 256 : 8); }
+static int mksv_chip_size(int t) { return t == 1 ? 512 : (t == 2 ? 8192 : 65536); }
+static int mksv_probe(int t)
+{
+    static const u8 pat[8] = { 0x53, 0x4d, 0x52, 0x32, 0xA5, 0x5A, 0x11, 0x22 };
+    static u8 w[256], back[256];
+    int unit = mksv_unit(t), at = (t == 1 ? 512 : (t == 3 ? 262144 : 8192)) - unit;
+    memset(w, 0, sizeof w); memcpy(w, pat, 8);
+    memset(back, 0, sizeof back);
+    cardWriteEeprom(at, w, unit, t);
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    cardReadEeprom(at, back, unit, t);
+    return !memcmp(back, pat, 8) ? t : 0;
+}
+static int mksv_type(void)
+{
+    if (mksv_type_cache != -2) return mksv_type_cache;
+    mksv_type_cache = cardEepromGetType();
+    if (mksv_type_cache > 0) return mksv_type_cache;
+    mksv_type_cache = -1;
+    if (mksv_probe(2)) mksv_type_cache = 2; else if (mksv_probe(1)) mksv_type_cache = 1;
+    return mksv_type_cache;
+}
+// Packing: [0x00..0x7f][byte] is a run of that many equal bytes, [0x80|len][bytes] is a literal block of len bytes.
+static int mksv_pack(const u8 *in, int n, u8 *out, int cap)
+{
+    int o = 0, i = 0;
+    while (i < n)
+    {
+        int run = 1;
+        while (i + run < n && in[i + run] == in[i] && run < 127) run++;
+        if (run >= 3) { if (o + 2 > cap) return 0; out[o++] = (u8)run; out[o++] = in[i]; i += run; }
+        else
+        {
+            int start = i;
+            while (i < n && i - start < 127)
+            {
+                int r2 = 1; while (i + r2 < n && in[i + r2] == in[i] && r2 < 127) r2++;
+                if (r2 >= 3) break;
+                i++;
+            }
+            int len = i - start;
+            if (o + 1 + len > cap) return 0;
+            out[o++] = (u8)(0x80 | len);
+            memcpy(out + o, in + start, len); o += len;
+        }
+    }
+    return o;
+}
+static int mksv_unpack(const u8 *in, int n, u8 *out, int cap)
+{
+    int o = 0, i = 0;
+    while (i < n)
+    {
+        u8 h = in[i++];
+        if (h & 0x80) { int len = h & 0x7f; if (i + len > n || o + len > cap) return 0; memcpy(out + o, in + i, len); i += len; o += len; }
+        else { if (i >= n || o + h > cap) return 0; memset(out + o, in[i++], h); o += h; }
+    }
+    return o;
+}
+static int mksv_chip_write(const u8 *pk, int n)
+{
+    int t = mksv_type(); if (t <= 0) return 0;
+    if (n + 12 > mksv_chip_size(t)) return 0;
+    memset(mksv_out, 0, sizeof mksv_out);
+    memcpy(mksv_out, "SMR2", 4); memcpy(mksv_out + 4, &n, 4);
+    { u32 c = mksv_crc(pk, n); memcpy(mksv_out + 8, &c, 4); }
+    memcpy(mksv_out + 12, pk, n);
+    int total = ((n + 12 + 1) & ~1), unit = mksv_unit(t);
+    total = ((total + unit - 1) / unit) * unit;
+    if (total > mksv_chip_size(t) || total > (int)sizeof mksv_out) return 0;
+    if (t == 3) cardEepromSectorErase(0);
+    for (int a = 0; a < total; a += unit) cardWriteEeprom((u32)a, mksv_out + a, unit, t);
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    memset(mksv_out, 0, sizeof mksv_out);
+    for (int a = 0; a < total; a += unit) cardReadEeprom((u32)a, mksv_out + a, unit, t);
+    if (memcmp(mksv_out, "SMR2", 4)) return 0;
+    { int rn; memcpy(&rn, mksv_out + 4, 4); if (rn != n) return 0; }
+    { u32 rc; memcpy(&rc, mksv_out + 8, 4); if (rc != mksv_crc(mksv_out + 12, n)) return 0; }
+    return 1;
+}
+static int mksv_chip_read(u8 *pk, int cap, int *outn)
+{
+    int t = mksv_type(); if (t <= 0) return 0;
+    int unit = mksv_unit(t), total = mksv_chip_size(t);
+    if (total > (int)sizeof mksv_out) total = ((int)sizeof mksv_out / unit) * unit;
+    memset(mksv_out, 0, sizeof mksv_out);
+    for (int a = 0; a < total; a += unit) cardReadEeprom((u32)a, mksv_out + a, unit, t);
+    if (memcmp(mksv_out, "SMR2", 4)) return 0;
+    int n; memcpy(&n, mksv_out + 4, 4);
+    if (n <= 0 || n > cap || 12 + n > total) return 0;
+    u32 c; memcpy(&c, mksv_out + 8, 4);
+    if (c != mksv_crc(mksv_out + 12, n)) return 0;
+    memcpy(pk, mksv_out + 12, n); *outn = n;
+    return 1;
+}
+// The whole save as one image: progress, then the eight slots, then the eight sub areas.
+static u8 mksv_raw[sizeof(SaveX) + sizeof(S) + sizeof(XS)];
+static void mksv_image(void)
+{
+    memcpy(X.magic, "SOMARIMK2", 10); X.unlocked = unlocked; X.hero = hero_sel;
+    u8 *p = mksv_raw; memcpy(p, &X, sizeof X); p += sizeof X;
+    memcpy(p, S, sizeof S); p += sizeof S; memcpy(p, XS, sizeof XS);
+}
 static void save_all(void)
 {
-    FILE *f; if (!saveok || !savepath[0]) return;
-    memcpy(X.magic, "SOMARIMK2", 10); X.unlocked = unlocked; X.hero = hero_sel;
-    f = fopen(savepath, "wb"); if (!f) return; fwrite(&X, sizeof X, 1, f); fwrite(S, sizeof S, 1, f); fwrite(XS, sizeof XS, 1, f); fclose(f);
+    mksv_image();
+    int on_chip = 0, on_sd = 0;
+    if (mksv_type() > 0)
+    {
+        int n = mksv_pack(mksv_raw, sizeof mksv_raw, mksv_pk, sizeof mksv_pk);
+        if (n > 0) on_chip = mksv_chip_write(mksv_pk, n);
+    }
+    if (saveok && savepath[0])
+    {
+        FILE *f = fopen(savepath, "wb");
+        if (f) { fwrite(&X, sizeof X, 1, f); fwrite(S, sizeof S, 1, f); fwrite(XS, sizeof XS, 1, f); fclose(f); on_sd = 1; }
+    }
+    mksv_note = on_chip && on_sd ? "CART+SD" : on_chip ? "CART" : on_sd ? "SD" : "NONE";
+    if (!on_chip && !on_sd) say_e("NOT SAVED: NO CHIP OR SD", 120);
 }
 static void load_all(void)
 {
-    FILE *f; SaveX h; if (!saveok || !savepath[0]) return;
-    f = fopen(savepath, "rb"); if (!f) return;
-    if (fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "SOMARIMK2", 9) && fread(S, sizeof S, 1, f) == 1) { X = h; unlocked = h.unlocked ? 1 : 0; hero_sel = unlocked ? (h.hero & 1) : 0; }
-    else memset(S, 0, sizeof S);
-    if (fread(XS, sizeof XS, 1, f) != 1) memset(XS, 0, sizeof XS);   // older saves have no sub areas
-    fclose(f);
+    int got = 0;
+    if (mksv_type() > 0)
+    {
+        int n = 0;
+        if (mksv_chip_read(mksv_pk, sizeof mksv_pk, &n) &&
+            mksv_unpack(mksv_pk, n, mksv_raw, sizeof mksv_raw) == (int)sizeof mksv_raw)
+        {
+            memcpy(&X, mksv_raw, sizeof X);
+            memcpy(S, mksv_raw + sizeof X, sizeof S);
+            memcpy(XS, mksv_raw + sizeof X + sizeof S, sizeof XS);
+            got = 1;
+        }
+    }
+    if (!got)
+    {
+        FILE *f; SaveX h;
+        if (!saveok || !savepath[0]) return;
+        f = fopen(savepath, "rb"); if (!f) return;
+        if (fread(&h, sizeof h, 1, f) == 1 && !memcmp(h.magic, "SOMARIMK2", 9) && fread(S, sizeof S, 1, f) == 1) X = h;
+        else memset(S, 0, sizeof S);
+        if (fread(XS, sizeof XS, 1, f) != 1) memset(XS, 0, sizeof XS);   // older saves have no sub areas
+        fclose(f);
+    }
+    unlocked = X.unlocked ? 1 : 0; hero_sel = unlocked ? (X.hero & 1) : 0;
 }
 static void lvl_path(char *out, int slot) { strcpy(out, savepath); char *d = strrchr(out, '.'); if (d) *d = 0; sprintf(out + strlen(out), "_lv%d.nrl", slot + 1); }
 static int slot_ok(const Slot *s) { return s->len >= 30 && s->len <= LW && s->theme < TH_N && s->style < NSTYLE; }
@@ -777,7 +924,9 @@ static void draw_scene_top(int logo_y)
 static void draw_title_bottom(void) { bot_bg(); bigtext(22, 70, "TOUCH TO START", 2, (gfrm >> 4) & 1 ? C_GOLD : C_WHITE); textc(128, 120, "NOTAREAL GAME STUDIO DEV KIT", C_GREY); }
 static void draw_menu_bottom(void)
 {
-    char b[48]; bot_bg(); if (!saveok) text(204, 3, "NO SD", C_RED);
+    char b[48]; bot_bg();
+    if (mksv_type() > 0) text(190, 3, (char *)(mksv_note[0] ? mksv_note : "CART"), C_GRN);
+    else if (!saveok) text(190, 3, "NO SAVE", C_RED);
     sprintf(b, "%d/8 BUILT", nused()); btn2(10, 14, 236, 30, "BUILD LEVELS", b, CRGB(5, 12, 22));
     sprintf(b, "%d/40 CLEARED", ncamp()); btn2(10, 48, 236, 30, "CAMPAIGN", b, CRGB(5, 14, 6));
     sprintf(b, "BEST %d  CLEAR RATE %d%%", X.ch_best, X.ch_levels ? X.ch_clears * 100 / X.ch_levels : 0); btn2(10, 82, 236, 30, "100 LIVES CHALLENGE", b, CRGB(18, 5, 5));

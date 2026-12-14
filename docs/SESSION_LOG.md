@@ -1,3 +1,30 @@
+## 2026-12-14 - Freebuff - Somari Maker: a save that works on the handheld, and the 3DS lesson
+
+Owner: "now find a in-game save solution for somari maker after you do a deep dive of how to improve upon somari maker by
+making it more like Mario Maker 3DS".
+
+1. Save (`ds/engine/maker2d/source/main.c`). The maker saved only to `<rom>.sav` through FAT, which needs a DLDI driver;
+   DraStic does not patch one, so the game had no save on the owner's handheld. It now writes to the cart save chip first
+   and the SD file second:
+   - probe with a pattern at the far end of the chip, wait three frames, read back, type 2 then type 1;
+   - record `["SMR2"][length][crc][packed image]`, written whole and read back before it counts;
+   - the 92,532-byte image (progress + 8 slots + 8 sub areas) is run-length packed first: runs of equal bytes and literal
+     blocks; a model run over eight typical levels gave 5,396 bytes (5.8%), which fits the 8 KB chip;
+   - the medium shows on the menu top-right as `CART`, `SD`, `CART+SD` or `NO SAVE`;
+   - the old SD file format is unchanged, so existing saves load.
+   Seen in DeSmuME: the ROM builds (528,772 B, md5 `d8b3bd512120b9510f495ba7339e1ecb`), boots to the title and the menu,
+   and the corner reads `NO SAVE` (red) because this emulator offers no chip and no SD card. No chip write was ever read
+   back here.
+
+2. Deep dive, `docs/SOMARI_MAKER_SMM3DS.md`: what Super Mario Maker for 3DS actually is (all 32 basic parts from the
+   first boot, four art styles, 60+ tools, Yamamura's Lessons with Mary O., Super Mario Challenge of 100 courses with two
+   medals each and the second condition hidden at first, Coursebot course cards with thumbnails, local wireless and
+   StreetPass sharing, no upload or search, no Mystery Mushroom), what Somari Maker already matches, the ten upgrades
+   ranked for this engine (medals per course, lessons, course cards, all basic parts at boot, a typed share code on top of
+   the new packing, "prove it" before export, a random campaign pick, visible course limits, pins on the top screen,
+   medal row on the HUD), what not to copy (online anything, wireless, costumes, more Nintendo courses), and the order to
+   build them: medals, lessons, course cards, share code.
+
 ## 2026-12-14 - Freebuff - Finish Legend Of Stevie, then saves for three games
 
 Owner: "okay finish up anything that makes the game incomplete, after that I want to look into solutions to havin in game

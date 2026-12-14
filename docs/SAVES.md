@@ -6,6 +6,7 @@ Owner asked for this after the story slice: how do these three DS games keep a s
 
 | Game | Engine | Save today | State |
 | --- | --- | --- | --- |
+| Somari Maker | `ds/engine/maker2d` | cart chip first (packed record), SD file second | Added this session; built and booted, chip unproven here |
 | Legend Of Stevie | `ds/engine/stevie3d` | cart EEPROM only, 512-byte record (`STV4`), magic + CRC | Written, never seen: the emulator answers "no chip" (type -1) |
 | Wrestling (ICW) | `ds/engine/wrestling` | was a stub that always failed | Cart EEPROM record (`WRVS`) added this session; built, not run |
 | Skateboarding (Glorified Crew) | `ds/engine/skate3d` | cart EEPROM with read-back, then a DLDI file as fallback | The most complete of the three; unchanged |
@@ -65,3 +66,26 @@ a code path that can be finished in this workspace.
 - Seen: the save path refusing with a readable message in DeSmuME (type -1), and the tune page's honest line.
 - Not seen: any record surviving a restart, because no chip answers in this workspace. The wrestling save has never been
   run at all — it is the skate3d pattern with the wait and the read-back, and it needs the owner's device to prove it.
+
+## 7. Somari Maker (added 14 December 2026)
+
+The maker used to save only to `<rom>.sav` through FAT, so on a handheld that does not patch a DLDI driver (DraStic) it
+had no save at all. It now keeps the save in two places, in this order:
+
+1. **The cart save chip.** The record is `["SMR2"][length][crc][packed image]`, written from byte 0. The type comes from
+   `cardEepromGetType()` or, when that answers -1, from a pattern written at the far end of the chip, read back three
+   frames later, type 2 (64 Kbit) first.
+2. **The SD file**, exactly the old format, so old saves still load and nothing on a flashcart breaks.
+
+The whole save — progress, the eight level slots and their eight sub areas — is **92,532 bytes raw**, far too big for a
+chip. It is run-length packed before it goes to the chip: `[count][byte]` for a run of equal bytes, `[0x80|len][bytes]`
+for a literal block. A level is mostly air, so the save the maker writes is small: a model run of the same packer over
+eight typical levels and eight empty sub areas gave **5,396 bytes, 5.8% of raw**, which fits a 64 Kbit (8 KB) chip. If a
+save ever packs bigger than the chip, the chip write is skipped, the SD file is still written, and the game says so.
+
+The medium is on the menu screen in the top-right corner: `CART`, `SD`, `CART+SD`, or `NO SAVE` in red. The load tries the
+chip first, then the file.
+
+Measured here: the ROM builds (`nr_maker2d.nds`, 528,772 bytes, md5 `d8b3bd512120b9510f495ba7339e1ecb`), boots to its
+title and then to the menu with `NO SAVE` in red, because this emulator gives the ROM no chip and no SD card. Nothing has
+been saved or loaded from a chip in this workspace.

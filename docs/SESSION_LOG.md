@@ -3,18 +3,19 @@
 Owner: "I just added face wraps for the new wrestlers ... make the new wrestlers and make their portraits like you did
 the other wrestlers", with a backstory for BMAC, COACH, DAISY, NICK, CARMEN, MISTY, VICTOR and YI.
 
-No photo arrived with the request and `refs/photos` is not in the repository, so the eight faces were built from the
-wraps already in `data/` by `ds/icw_source/tools/gen_new_faces.py`: two existing faces blended, skin tinted, own hair
-drawn. The portraits come from the same `portrait()` as the first fifteen. The clothes follow each backstory.
+The owner's eight wraps (Bmac.jpg and the rest) arrived with the request, so those are the faces: they are copied into
+`ds/icw_source/refs/photos` and `tools/gen_new_faces.py` cuts each one with the same eye rule as the first fifteen,
+flattens the photo's vignette and draws the person's own hair. The portraits come from the same `portrait()` as the
+first fifteen. The clothes follow each backstory.
 
 The eight 128x128 wraps overflowed the EWRAM load region by 51,840 B, so the new faces are 64x64 painted wraps
 (4,608 B) read by a new `load_face64()`; the first fifteen keep their photo wraps. Slots 1 to 8 of `cast.c` now carry
 the eight, slots 9 to 12 stay open.
 
 Seen in DeSmuME on the shipped ROM: page 2 of the picker with the eight names and portraits
-(`ds/artifacts/icw_wrestling/screens/roster_new_wrestlers.png`). Seen on a MATCH_TEST build: BMAC against CARMEN in the
+(`ds/artifacts/icw_wrestling/screens/roster_new_wrestlers.png`). Seen on a MATCH_TEST build: DAISY against VICTOR in the
 ring with the new faces and both portraits in the HUD (`new_wrestler_match.png`, `new_wrestler_match_action.png`).
-ROM `icw_wrestling.nds` 2,083,204 B, md5 `0d1aa84e`; pack `Notareal_ROMs_all_updated_2026-12-14.zip` 7,439,059 B.
+ROM `icw_wrestling.nds` 2,083,204 B, md5 `3fcd18f8`; pack `Notareal_ROMs_all_updated_2026-12-14.zip` 7,439,055 B.
 Not checked: the handheld, and the other six in a match.
 
 ## 2026-12-13 - Freebuff - ICW: a tap on a wrestler no longer flips the roster to page 2

@@ -1,46 +1,64 @@
-"""Build the faces and the menu portraits for the eight new wrestlers.
+"""Build the faces and the menu portraits for the eight new wrestlers, from the owner's face wraps.
 
-The fifteen original wrestlers got their faces from photos in refs/photos (tools/gen_faces_photo.py).
-Those photos are not in this repository, so this tool makes the eight new faces from the face
-wraps that are already built in data/ (fc_*.bin): two of them are blended, the skin is tinted, and
-the hair is drawn in the wrestler's own colour. The portrait is then drawn by the same
-portrait() as the other fifteen, so every tile on the picker is the same style.
+The wraps are in refs/photos (bmac_facewrap.jpg and so on), the same place and the same rule as the first
+fifteen: the eyes are measured in the picture, the wrap is cut so the face centre sits at u 32/64 and the
+eyes at v 31.5/64, then the person's hair is drawn in their own colour. The portrait is drawn by the same
+portrait() as the first fifteen, so every tile on the picker is the same style.
 
-Writes data/fc_<name>.bin (128x128 wrap), data/por_<name>.bin (46x46 menu picture) and the
-SKIN_ defines for source/skin_gen.h. Run from ds/icw_source:
+The new heads are 64x64 (4,608 B each) instead of 128x128 (16,896 B each): eight photo-sized maps did not
+fit the EWRAM the ROM is loaded into (the link failed by 51,840 B). 64x64 is the painted-face size the
+engine already draws, through load_face64().
+
+Writes data/fc_<name>.bin, data/por_<name>.bin and the SKIN_ defines for source/skin_gen.h. Run from
+ds/icw_source:
 
     python3 tools/gen_new_faces.py
-
-If the owner later supplies photos (bmac_facewrap.jpg and so on), put them in refs/photos and add
-them to SRC in gen_faces_photo.py; then the photo wins and this tool is not needed for that name.
 """
 import os, sys, struct
-from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+from PIL import Image, ImageEnhance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import gen_faces_photo as G          # portrait(), tint(), hair helpers, avg()
+import gen_faces_photo as G          # wrap(), portrait(), the hair helpers, avg()
 
 DATA = os.path.join(ROOT, "data")
 
+# The eyes measured in each picture: left eye x, right eye x, and the eye line y.
+G.SRC.update({
+    "bmac": ("bmac_facewrap.jpg", (209, 347), 222),
+    "coach": ("coach_facewrap.jpg", (388, 623), 420),
+    "daisy": ("daisy_facewrap.jpg", (211, 345), 229),
+    "nick": ("nick_facewrap.jpg", (213, 347), 225),
+    "carmen": ("carmen_facewrap.jpg", (205, 355), 223),
+    "misty": ("misty_facewrap.jpg", (215, 355), 188),
+    "victor": ("victor_facewrap.jpg", (382, 634), 425),
+    "yi": ("yi_facewrap.jpg", (201, 353), 245),
+})
 
-def load_fc(name):
-    """A built face wrap back into a picture: 512 bytes of RGB555 palette, then 128x128 indices."""
-    raw = open(os.path.join(DATA, "fc_%s.bin" % name), "rb").read()
-    assert len(raw) == 512 + 128 * 128, "fc_%s.bin is %d bytes" % (name, len(raw))
-    pal = []
-    for i in range(256):
-        v = raw[i * 2] | (raw[i * 2 + 1] << 8)
-        pal += [(v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3]
-    im = Image.frombytes("P", (128, 128), raw[512:])
-    im.putpalette(pal)
-    return im.convert("RGB")
+# name: hair drawn on the head, and the portrait's look (hairstyle, feminine, hair, hair2, shirt, style).
+# The clothes follow each backstory.
+NEW = {
+    "bmac": dict(hair=lambda im: G.buzz(im, (56, 38, 26), 0.8, 13),
+                 look=("short", 0, (56, 38, 26), (56, 38, 26), (234, 232, 224), "shirt")),
+    "coach": dict(hair=lambda im: G.buzz(im, (150, 148, 146), 0.65, 15),
+                  look=("short", 0, (150, 148, 146), (150, 148, 146), (186, 40, 40), "shirt")),
+    "daisy": dict(hair=lambda im: G.hair_long(im, (238, 64, 150)),
+                  look=("long", 1, (238, 64, 150), (150, 30, 90), (236, 74, 150), "sleeveless")),
+    "nick": dict(hair=lambda im: G.hair_back(im, (24, 20, 20), 16, 14),
+                 look=("bun", 0, (24, 20, 20), (24, 20, 20), (44, 64, 112), "shirt")),
+    "carmen": dict(hair=lambda im: G.hair_long(im, (44, 28, 24)),
+                   look=("long", 1, (44, 28, 24), (44, 28, 24), (206, 172, 64), "shirt")),
+    "misty": dict(hair=lambda im: G.hair_long(im, (224, 196, 124)),
+                  look=("long", 1, (224, 196, 124), (190, 150, 80), (212, 44, 60), "shirt")),
+    "victor": dict(hair=lambda im: G.hair_back(im, (170, 168, 162), 18, 16),
+                   look=("short", 0, (170, 168, 162), (170, 168, 162), (112, 86, 56), "shirt")),
+    "yi": dict(hair=lambda im: G.hair_long(im, (20, 18, 20), part=False, top=20),
+               look=("long", 1, (20, 18, 20), (20, 18, 20), (180, 30, 40), "shirt")),
+}
 
 
 def save_fc(name, im):
-    # 64x64: the painted-face size the engine already draws (load_face64). A 128x128 photo wrap costs 16.9 KB
-    # against 4.6 KB here, and the eight of them did not fit in the EWRAM the ROM is loaded into.
     im = im.resize((64, 64), Image.LANCZOS)
     q = im.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE)
     pal = q.getpalette()[:768]
@@ -61,45 +79,37 @@ def save_por(name, im):
     return len(out)
 
 
-def mix(im, other, t, f=(1.0, 1.0, 1.0), sat=1.0):
-    """Two of the built faces blended, then the skin tinted: a face that is not one of the fifteen."""
-    im = Image.blend(im, other, t)
-    return ImageEnhance.Color(G.tint(im, f, sat)).enhance(1.04)
+def flat_skin(name, im):
+    """These photos have a vignette, so the cut face sat in a brighter or darker rectangle on the flat skin.
+    The low-frequency light of the picture (a heavy blur) is scaled to the wrap's own border colour, so the
+    photo's edge meets the flat skin without a step. The face's own detail is not touched."""
+    import numpy as np
+    skin = im.getpixel((4, 64))
+    a = np.asarray(im).astype(float)
+    low = np.asarray(im.filter(G.ImageFilter.GaussianBlur(20))).astype(float) + 1e-6
+    gain = np.clip(np.array(skin, float)[None, None, :] / low, 0.72, 1.30)
+    out = np.clip(a * gain, 0, 255).astype("uint8")
+    # the face keeps its own light: the flattening is for the skin around it, which is what meets the wrap edge
+    keep = Image.new("L", (128, 128), 0)
+    G.ImageDraw.Draw(keep).rounded_rectangle((42, 24, 86, 100), 18, fill=255)
+    im = Image.composite(im, Image.fromarray(out), keep.filter(G.ImageFilter.GaussianBlur(6)))
+    fn, (xl, xr), ey = G.SRC[name]
+    W, H = Image.open(os.path.join(ROOT, "refs", "photos", fn)).size
+    scale = (xr - xl) / 11.0
+    x0, y0 = (xl + xr) / 2 - 32 * scale, ey - 31.5 * scale
+    box = ((0 - x0) / scale * 2, (0 - y0) / scale * 2, (W - x0) / scale * 2, (H - y0) / scale * 2)
+    pad = 8                                    # crop 8 px in, and feather over 12: the wrap() cut leaves its own
+    box = (box[0] + pad, box[1] + pad, box[2] - pad, box[3] - pad)   # narrow edge, and both steps have to go
+    mask = Image.new("L", (128, 128), 0)
+    G.ImageDraw.Draw(mask).rounded_rectangle(box, 24, fill=255)
+    mask = mask.filter(G.ImageFilter.GaussianBlur(12))
+    return Image.composite(im, Image.new("RGB", (128, 128), skin), mask)
 
-# name: parts of the face (a, b, how much b), skin tint, hair on the head, and the portrait's look
-# (hairstyle, feminine, hair, hair2, shirt, shirt style). The clothes follow each backstory.
-NEW = {
-    "bmac": dict(a="steve", b="cliff", t=0.5, f=(1.02, 1.0, 0.96),
-                 hair=lambda im: G.buzz(im, (56, 38, 26), 0.8, 13),
-                 look=("short", 0, (56, 38, 26), (56, 38, 26), (234, 232, 224), "shirt")),
-    "coach": dict(a="ref", b="joe", t=0.45, f=(1.07, 0.97, 0.95),
-                  hair=lambda im: G.buzz(im, (140, 138, 136), 0.7, 15),
-                  look=("short", 0, (140, 138, 136), (140, 138, 136), (186, 40, 40), "shirt")),
-    "daisy": dict(a="michelle", b="rebecca", t=0.45, f=(1.03, 1.0, 1.02),
-                  hair=lambda im: G.hair_long(im, (238, 64, 150)),
-                  look=("long", 1, (238, 64, 150), (150, 30, 90), (236, 74, 150), "sleeveless")),
-    "nick": dict(a="austin", b="dex", t=0.5, f=(1.0, 0.99, 0.98),
-                 hair=lambda im: G.hair_back(im, (24, 20, 20), 16, 14),
-                 look=("bun", 0, (24, 20, 20), (24, 20, 20), (44, 64, 112), "shirt")),
-    "carmen": dict(a="rebecca", b="michelle", t=0.55, f=(1.02, 1.0, 0.98),
-                   hair=lambda im: G.hair_long(im, (44, 28, 24)),
-                   look=("long", 1, (44, 28, 24), (44, 28, 24), (206, 172, 64), "shirt")),
-    "misty": dict(a="heather", b="rebecca", t=0.35, f=(1.03, 1.0, 0.99),
-                  hair=lambda im: G.hair_long(im, (224, 196, 124)),
-                  look=("long", 1, (224, 196, 124), (190, 150, 80), (212, 44, 60), "shirt")),
-    "victor": dict(a="cliff", b="ref", t=0.5, f=(1.0, 0.99, 0.97),
-                   hair=lambda im: G.hair_back(im, (170, 168, 162), 18, 16),
-                   look=("short", 0, (170, 168, 162), (170, 168, 162), (112, 86, 56), "shirt")),
-    "yi": dict(a="squid", b="dex", t=0.35, f=(1.0, 0.99, 0.98),
-               hair=lambda im: G.hair_long(im, (20, 18, 20), part=False, top=20),
-               look=("long", 1, (20, 18, 20), (20, 18, 20), (180, 30, 40), "shirt")),
-}
-
-SRC = {n: load_fc(n) for n in ("steve", "cliff", "ref", "joe", "michelle", "rebecca", "austin", "dex", "heather", "squid")}
 
 skins = []
 for name, d in NEW.items():
-    im = mix(SRC[d["a"]], SRC[d["b"]], d["t"], d["f"])
+    im, _ = G.wrap(name)                  # the photo, cut to the wrap the head is drawn with
+    im = flat_skin(name, im)
     im = d["hair"](im)
     G.F[name] = im
     G.STYLE[name] = d["look"]
@@ -108,7 +118,7 @@ for name, d in NEW.items():
     n2 = save_por(name, por)
     r, g, b = G.avg(im)
     skins.append((name, r >> 3, g >> 3, b >> 3))
-    print("%-7s fc %6d B  por %5d B  skin RGB15(%d, %d, %d)" % (name, n1, n2, r >> 3, g >> 3, b >> 3))
+    print("%-7s fc %5d B  por %5d B  skin RGB15(%d, %d, %d)" % (name, n1, n2, r >> 3, g >> 3, b >> 3))
 
 # ---- the SKIN_ defines, in a marked block at the end of skin_gen.h
 hdr = os.path.join(ROOT, "source", "skin_gen.h")
@@ -120,7 +130,7 @@ open(hdr, "w").write(head + "\n".join(block) + "\n")
 
 # ---- sheets to look at: the portraits, and the wraps they come from
 sheet = Image.new("RGB", (4 * 190 + 12, 2 * 214 + 12), (18, 18, 22))
-sd = ImageDraw.Draw(sheet)
+sd = G.ImageDraw.Draw(sheet)
 for i, name in enumerate(NEW):
     x = 6 + (i % 4) * 190; y = 6 + (i // 4) * 214
     raw = open(os.path.join(DATA, "por_%s.bin" % name), "rb").read()
@@ -131,8 +141,9 @@ for i, name in enumerate(NEW):
     sheet.paste(im.resize((184, 184), Image.NEAREST), (x, y))
     sd.text((x + 2, y + 186), name.upper(), fill=(235, 235, 235))
 sheet.save(os.path.join(ROOT, "..", "docs", "icw_new_faces_preview.png"))
+
 faces = Image.new("RGB", (4 * 132 + 12, 2 * 150 + 12), (18, 18, 22))
-fd = ImageDraw.Draw(faces)
+fd = G.ImageDraw.Draw(faces)
 for i, name in enumerate(NEW):
     x = 6 + (i % 4) * 132; y = 6 + (i // 4) * 150
     faces.paste(G.F[name], (x, y))

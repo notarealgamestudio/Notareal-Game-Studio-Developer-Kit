@@ -1254,12 +1254,15 @@ The owner gave eight backstories and asked for the wrestlers and their portraits
 Each one also has an entrance theme, a finisher and a heel flag, so they work everywhere a wrestler already did: the
 picker, a match, the rumble, the town and the entrance.
 
-**Faces and portraits.** The new face wraps are not from photos. No photo of these eight arrived with the request, and
-`refs/photos` (where the first fifteen wraps came from) is not in this repository, so `tools/gen_new_faces.py` builds
-each wrap from two wraps that are already in `data/`: it blends them, tints the skin and draws the person's own hair
-with the same helpers as the first fifteen. The portrait is then made by the same `portrait()` as the other fifteen, so
-a tile on page 2 is drawn exactly like a tile on page 1. If the owner later supplies `bmac_facewrap.jpg` and the rest,
-they go into `refs/photos`, the names go into `SRC` in `gen_faces_photo.py`, and the photo then wins.
+**Faces and portraits.** The owner's eight wraps (`Bmac.jpg` and so on) are the faces, copied into `refs/photos` as
+`bmac_facewrap.jpg` and the rest, the same folder the first fifteen came from. `tools/gen_new_faces.py` measures each
+picture's eyes, cuts the wrap with the same rule as the first fifteen (eye distance = 11 of 64 units, face centre at
+32/64, eyes at v 31.5/64), flattens the photo's vignette so the face does not sit in a brighter or darker rectangle on
+the flat skin, and draws the person's own hair with the same helpers. The portrait is then made by the same `portrait()`
+as the other fifteen, so a tile on page 2 is drawn exactly like a tile on page 1.
+
+Eye positions used (left x, right x, eye line y): bmac 209/347/222, coach 388/623/420, daisy 211/345/229, nick
+213/347/225, carmen 205/355/223, misty 215/355/188, victor 382/634/425, yi 201/353/245.
 
 **The size limit that shaped it.** The eight wraps at 128x128 (16,896 B each, as the photo wraps are) overflowed the
 EWRAM the ROM is loaded into by 51,840 B and the link failed. The new wraps are 64x64 (4,608 B each), which is the
@@ -1268,7 +1271,7 @@ painted-face size the engine already draws, so `load_face64()` in `arena.c` was 
 
 **Seen in DeSmuME** (`tools/dsrun.py`): one `R` on `CHOOSE YOUR WRESTLER` shows `PAGE 2/2` with BMAC, COACH, DAISY,
 NICK, CARMEN, MISTY, VICTOR, YI and the four open slots, each new name over its own portrait
-(`screens/roster_new_wrestlers.png`). A test build whose `MATCH_TEST` line starts BMAC against CARMEN shows both in the
-ring with the 64x64 faces on their heads, their portraits in the health bars, and a working match
+(`screens/roster_new_wrestlers.png`). A test build whose `MATCH_TEST` line starts DAISY against VICTOR shows both in
+the ring with the 64x64 faces on their heads, their portraits in the health bars, and a working match
 (`screens/new_wrestler_match.png`, `screens/new_wrestler_match_action.png`). Frame 120 of the shipped ROM is the studio
 logo, as it was before this change. Not checked: the handheld, and the other six new wrestlers in a match.

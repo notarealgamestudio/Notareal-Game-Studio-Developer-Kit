@@ -186,6 +186,10 @@ int drink_power(void);          // the damage multiplier for a wrestler who has 
 /* ---- work rate: shifts worked and the critic's grades in the ring, 0..10. The town talks about it. */
 extern int ring_grade_sum, ring_matches;
 int work_rate(void);
+/* Gym training: hours on the weights at the LAKEWOOD GYM, 0..10. It is saved and it adds damage in the ring, so a
+ * wrestler who trains has an advantage. gym_train() runs one hour and returns the line the room shows. */
+extern int train_pts;
+const char *gym_train(void);
 int cast_fame(int id);          // 0 nobody knows them, 3 a household name
 int cast_cash(int id);          // money that comes with the character on a fresh save
 extern int start_bonus_paid;    // a starting cash bonus is paid once per save
@@ -221,6 +225,10 @@ extern signed char belt_holder[3];   // C_CAST id holding each belt, or -1 for v
 extern u8 player_belts;          // bit 0 ICW World, bit 1 ICW Women's, bit 2 ICW Extreme
 enum { BELT_WORLD, BELT_WOMENS, BELT_EXTREME, BELT_COUNT };
 extern const char *const BELT_NAME[BELT_COUNT];
+/* The entrance taglines: one per wrestler, written from the character's own story and look in cast.c. The match
+ * shows it after the name, and a belt holder shows the belt after that. */
+const char *ent_line(int id);
+int ent_belt_of(int id);        // -1, or the belt this wrestler is holding
 enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_COUNT };
 extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF, BUFFET CREW
 extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift, banked to payday

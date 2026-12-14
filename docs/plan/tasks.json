@@ -2595,6 +2595,28 @@
       "updated": "2026-12-14",
       "notes": "The three follow-ups of the GTA 5 / Sims 4 / WrestleMania 2000 study. WM2000: the entrance was only played for wrestlers with their own theme; now every wrestler gets it (match_type is not MT_RUMBLE and SELECT not pressed), with a name banner on the bottom screen and two columns of pyro drawn on the stage (entrance_pyro, boxes at x +-1.7, z -6.6, 90 frames). Sims 4: SHOP_WALL already said which pieces hang; every bought piece now hangs off a saved offset (deco_dx/deco_dz, half metres, rooms.c DECO_SHIFT), and SELECT in room 16 opens ARRANGE: D-pad slides the piece on the half-metre grid and rebuilds the room, L/R pick another owned piece, A keeps and saves, B restores. Wall pieces slide along their wall only. GTA V: the routines (NpcDef work/home/sched/w0/w1, npc_update walking to a door, the night curfew) were already in the build; the door prompt now names the person inside on a shift. Save magic ICW8 (deco offsets in the record), so an older save is refused once. Seen in DeSmuME: the entrance with both pyro columns and the STEVE banner (screens/icw_entrance_pyro.png), ARRANGE after three RIGHT and one UP press, +3 -1 and the sofa moved (screens/icw_arrange_mode.png). ROM 2,079,108 B, md5 97d632f3. Pack downloads/Notareal_ROMs_all_updated_2026-12-14b.zip 7,503,019 B, 38 entries, ICW inside byte for byte the new file. Not verified: the RG DS Plus, the sound, the door line on a real save, and whether an old ICW7 save is refused cleanly on hardware.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.105",
+      "phase": 7,
+      "title": "ICW: car hits that hurt, gym training that shows in the ring, and an entrance for every wrestler and every belt",
+      "start_from": [
+        "ds/icw_source/source/world.c",
+        "ds/icw_source/source/match.c",
+        "ds/icw_source/source/rooms.c"
+      ],
+      "deliverable": "the car hit and the friendship rule, the gym bench, per-wrestler and per-belt entrances, a new ROM and pack",
+      "done_when": "the car note, the gym note and a belt entrance are seen in DeSmuME and the new pack holds the new ROM",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.104"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "Car: car_hit_people() after each car_step, 1.7 m reach, Npc.down 300 frames, Npc.hurt limp 55%, over 40 mph -3 friendship and a phone line, car loses 45% speed, top speed 90 km/h so 40 mph is reachable, speed line shows KPH and MPH. Gym: gym_train() at THE BENCH, one train_pts a day to 10, saved, hurt() adds train_pts/2 damage and takes train_pts/4 off the player. Entrances: ent_line() per wrestler, enter_who so each man gets his own clock, pyro 0 for heels and 2 for fame 3, ent_belt_of() + belt graphic + BELT_NAME banner + arms up, ramp walk doubled in speed. Save magic ICW9. Seen: POWER 1/10 note, the 40 mph hit note, VIPER's ICW WORLD TITLE entrance. Not seen: the body on the ground, the limp, the friendship in the save, hardware. ROM 2,082,180 B 428eeb23, pack Notareal_ROMs_all_updated_2026-12-14c.zip 7,505,288 B 928eb119.",
+      "notes_end": ""
     }
   ]
 }

@@ -369,7 +369,9 @@ static const Road ROAD[11] = {
 };
 
 // ---------------------------------------------------------------- runtime state
-typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; } Npc;
+/* down: frames left on the ground after the car hit them. hurt: they get up limping and stay hurt for the rest
+ * of the visit, which is the visible injury the owner asked for. */
+typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; u8 down, hurt; } Npc;
 static Npc N[16];
 static int nn, cur;
 static const District *dd;
@@ -711,6 +713,21 @@ int work_rate(void)
     if (r > 10) r = 10;
     return r;
 }
+int train_pts;                    // hours on the gym weights, 0..10; the ring reads it as extra damage
+static int train_day = -1;        // one session a day
+/* An hour on the weights at the LAKEWOOD GYM. Each point lands as extra damage in the ring, so a wrestler who
+ * trains wins more of the close ones. One session a day, and it is saved. */
+const char *gym_train(void)
+{
+    static char msg[92];
+    if (train_pts >= 10) return "TEN. THE GYM HAS NOTHING LEFT TO GIVE YOU.";
+    if (train_day == day_no) return "YOU TRAINED TODAY. THE MUSCLES NEED A DAY.";
+    train_day = day_no; train_pts++;
+    life_advance(60);
+    sprintf(msg, "AN HOUR ON THE WEIGHTS. POWER %d/10: YOUR BLOWS LAND HARDER IN THE RING.", train_pts);
+    game_save();
+    return msg;
+}
 signed char lover, lover_gift;
 static const char *const LOVER_NAME[4] = { "", "JANICE", "HEMAVATI", "MARIAH" };
 
@@ -728,6 +745,46 @@ signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];   // where the flat's furn
 signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
 u8 player_belts;
 const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITLE", "ICW EXTREME TITLE" };
+/* The entrance taglines: one line per wrestler, taken from that character's own story, look and job in the files
+ * (the farm, the firing, the mask, the club, the food truck and so on), so every walk to the ring is his own. */
+const char *ent_line(int id)
+{
+    switch (id) {
+    case C_STEVE: return "THE FARM BOY";
+    case C_AUSTIN: return "THE FIRED MAN";
+    case C_VIPER: return "THE SERPENT";
+    case C_JOE: return "THE SKATER KID";
+    case C_MICHELLE: return "THE FIRST LADY";
+    case C_DANNY: return "THE BIG FELLA";
+    case C_REBECCA: return "THE FARM'S OWN";
+    case C_CLIFF: return "THE BOOKER";
+    case C_SQUID: return "THE LUCHADOR";
+    case C_VANE: return "THE MAD DOCTOR";
+    case C_THIEF: return "THE THIEF";
+    case C_MONTE: return "THE CHAMPION";
+    case C_HEATHER: return "THE WILDCARD";
+    case C_DEX: return "THE QUIET MAN";
+    case C_SLOT1: return "THE CHEF";          /* BMAC: nine years in an arena kitchen */
+    case C_SLOT2: return "THE COACH";          /* the sports man who is always half drunk */
+    case C_SLOT3: return "MISS CAMERA";        /* DAISY wants the lens on her */
+    case C_SLOT4: return "THE CHICAGO MAN";    /* NICK: phones by day, fights by night */
+    case C_SLOT5: return "LA PARTY";           /* CARMEN: comedy and music out of LA */
+    case C_SLOT6: return "THE PIZZA GIRL";     /* MISTY, from Papa G's */
+    case C_SLOT7: return "THE PROFESSOR";      /* VICTOR: two degrees and one bad knee */
+    case C_SLOT8: return "NEW IN TOWN";        /* YI, and everybody says it like a warning */
+    case C_SLOT9: return "THE MASKED MAN";     /* MANY, the household name in the mask */
+    case C_SLOT10: return "THE RICH GIRL";     /* TAMMI, who came with money */
+    case C_SLOT11: return "THE LEGEND'S SON";  /* CORY, his father's crowd */
+    case C_SLOT12: return "THE DANCER";        /* SALLY, one number a night at the club */
+    case C_CAW: return "THE NEW BLOOD";
+    }
+    return "THE CHALLENGER";
+}
+int ent_belt_of(int id)
+{
+    for (int b = 0; b < BELT_COUNT; b++) if (belt_holder[b] == id) return b;
+    return -1;
+}
 #define RENT_WEEK 50
 #define POWER_WEEK 20
 #define RENT_DEPOSIT 300
@@ -1239,12 +1296,13 @@ static void phone_draw(float px, float pz, float pyaw)
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     } else if (in_car) {
-        char sp2[28]; sprintf(sp2, "SPEED %d KMH", (int)(fabsf(car.speed) * 216.0f));
+        char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
+        sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text(fb, font_ui_bin, 6, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
     } else if (near_car) draw_text(fb, font_ui_bin, 6, 175, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
     else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
-    if (life_note_t > 0 && talk_npc < 0 && !in_car && show_msg_t <= 0) {   /* a strip above the prompt box */
+    if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
         draw_text_fit(fb, font_ui_bin, 128, 99, life_note, RGB15(31, 31, 31), 220);
@@ -1281,6 +1339,28 @@ static int car_free(float x, float z, float a)
     }
     return 1;
 }
+/* A person in the road: the car knocks them down and hurts them. Over 40 mph they also remember the plate, so the
+ * friendship drops. The body takes speed off the car, so a hit is felt at the wheel too. */
+static void car_hit_people(void)
+{
+    float sp = fabsf(car.speed);
+    if (!in_car || sp < 0.05f) return;
+    int mph = (int)(sp * 216.0f / 1.609f);
+    for (int i = 0; i < nn; i++) {
+        Npc *n = &N[i];
+        if (n->down || !npc_out(n->d)) continue;
+        float dx = n->x - car.x, dz = n->z - car.z;
+        if (dx * dx + dz * dz > 1.7f) continue;            /* the reach of the bonnet and the wings */
+        n->down = 300; n->hurt = 1; n->speed = 0; n->hx = n->x; n->hz = n->z;
+        n->yaw = car.a + 90;                               /* he goes over the bonnet, not through it */
+        sfx(SFX_HIT);
+        if (mph > 40 && n->d->fs) {
+            npc_pts_set(n->d, npc_pts(n->d) - 3);
+            life_say("YOU HIT SOMEONE AT OVER 40 MPH. THIS TOWN REMEMBERS.");
+        } else life_say("YOU KNOCKED SOMEONE DOWN. THEY ARE HURT.");
+        car.speed *= 0.55f;
+    }
+}
 static void car_step(float gas, float brake, float steer)
 {
     int wob = drunk_level() == 2;
@@ -1288,10 +1368,10 @@ static void car_step(float gas, float brake, float steer)
         steer += sinf(frame * 0.17f) * 1.1f + sinf(frame * 0.043f) * 0.6f;
         if (gas) gas *= 0.55f;
     }
-    if (gas) car.speed += car.speed < 0 ? 0.060f : 0.030f;          // about 65 km/h at the top
+    if (gas) car.speed += car.speed < 0 ? 0.060f : 0.040f;          // about 90 km/h at the top, so 40 mph is reachable
     if (brake) car.speed -= car.speed > 0 ? 0.065f : 0.022f;         // the brake is also reverse
     if (!gas && !brake) car.speed *= 0.985f;
-    if (car.speed > (wob ? 0.16f : 0.30f)) car.speed = wob ? 0.16f : 0.30f;
+    if (car.speed > (wob ? 0.20f : 0.42f)) car.speed = wob ? 0.20f : 0.42f;
     if (car.speed < -0.10f) car.speed = -0.10f;
     float grip = fabsf(car.speed) > 0.12f ? 1.0f : fabsf(car.speed) / 0.12f;   // no turning on the spot
     if (car.speed < 0) grip = -grip;
@@ -1367,6 +1447,7 @@ static void walk_pose_simple(Pose *p, float walk, float speed, int run)
  * is a different street at nine in the morning and at ten at night. */
 static void npc_update(Npc *n, int i, float px, float pz)
 {
+    if (n->down) { n->down--; n->speed = 0; return; }    /* on the ground after the car hit them */
     if (i == talk_npc) { n->speed = 0; n->yaw = atan2f(px - n->x, pz - n->z) * 57.3f; return; }
     const NpcDef *d = n->d;
     int h = clock_min / 60, bi = -1;
@@ -1386,6 +1467,7 @@ static void npc_update(Npc *n, int i, float px, float pz)
     n->speed = 0;
     if (dd2 > 0.3f) {
         float sp = dd2 > 4.0f ? 0.034f : 0.018f;      /* a long walk to work is a proper walk */
+        if (n->hurt) sp *= 0.55f;                     /* hurt by a car: they limp for the rest of the day */
         float nx = n->x + dx / dd2 * sp, nz = n->z + dz / dd2 * sp;
         if (!blocked(nx, nz)) { n->x = nx; n->z = nz; n->speed = sp; n->walk += sp * 7.5f; n->yaw = atan2f(dx, dz) * 57.3f; }
         else { n->hx = n->x; n->hz = n->z; }
@@ -1474,6 +1556,14 @@ void world_run(u16 *subfb, int player)
 #endif
 #ifdef WORLD_START_CAR
     car.z = 0; car.a = 180; in_car = 1;            // test hook: at the wheel, on the north road, facing its end
+#endif
+#ifdef WORLD_HIT_TEST
+    /* test hook: the car is doing about 45 mph and the nearest person is right in front of it */
+    in_car = 1; car.a = 0; car.speed = 0.34f;
+    { int near = 0; float bd = 1e9f;
+      for (int i = 0; i < nn; i++) { float dx = N[i].x - px, dz = N[i].z - pz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; near = i; } }
+      car.x = N[near].x; car.z = N[near].z + 1.6f; car.a = 180; }
+    car_hit_people();
 #endif
 #ifdef WORLD_START_DOOR
     px = -21; pz = -9.4f; pyaw = 180;               // test hook: on the mat outside the ICW Arena door
@@ -1605,6 +1695,7 @@ void world_run(u16 *subfb, int player)
                 float gas = (kh & KEY_UP) ? 1.0f : 0.0f, brake = (kh & KEY_DOWN) ? 1.0f : 0.0f;
                 float steer = ((kh & KEY_LEFT) ? 1.0f : 0.0f) - ((kh & KEY_RIGHT) ? 1.0f : 0.0f);
                 car_step(gas, brake, steer);
+                car_hit_people();                               /* anyone in front of the bonnet goes down */
                 road_travel();                                  /* the end of the road loads its second place */
                 px = car.x; pz = car.z; pyaw = car.a;
                 near_car = 0; redraw = 1;
@@ -1695,7 +1786,13 @@ void world_run(u16 *subfb, int player)
             if (!npc_out(N[i].d)) continue;
             float ex = N[i].x - ox, ez = N[i].z - oz;
             if (N[i].lk == me || ex * ex + ez * ez > 400.0f) continue;
-            Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+            Pose np;
+            if (N[i].down) {                        /* knocked down: low on the ground, arms out, not moving */
+                memset(&np, 0, sizeof np);
+                np.py = -MAT_Y - 0.72f;
+                np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
+                np.kn[0] = np.kn[1] = 4; np.head = 12;
+            } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
             wr_lod = 1; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
         }
         sky_now();

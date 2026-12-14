@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SAVE_MAGIC 0x38474349   // "ICW8": the record now holds where the flat's furniture has been moved to
+#define SAVE_MAGIC 0x39474349   // "ICW9": the record now holds the gym training too
 static int fat_state;           // 0 untried, 1 ok, -1 unavailable
 
 static int fat_ok(void)

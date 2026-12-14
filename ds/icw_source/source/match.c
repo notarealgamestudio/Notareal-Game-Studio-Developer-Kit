@@ -676,6 +676,10 @@ static void hurt(W *d, int dmg)
     if (d->hp_max <= 0) d->hp_max = 100;
     /* A wrestler who has had a couple of drinks hits harder: the town's beer is a buff in the ring. */
     if (d == &w[1] && drink_power() > 4) dmg = dmg * drink_power() / 4;
+    /* The gym: every point of training (world.c's train_pts) lands harder, and a trained man also takes a little
+     * less. This is the advantage the owner asked for, and it is the number the gym prints. */
+    if (d == &w[1]) dmg += train_pts / 2;
+    else if (d == &w[0]) { int g = train_pts / 4; dmg = dmg > g ? dmg - g : 1; }
     dmg = (dmg * 3 + 2) / 5;
     d->health -= dmg; if (d->health < 0) d->health = 0;
     d->recent += dmg; if (d->recent > 60) d->recent = 60;
@@ -1687,7 +1691,7 @@ static int walk_in(W *p, float goal)
     const float deck = -(HALF + 0.42f);                   // top step, level with the apron
     const float apron = -(HALF + 0.10f);                  // on the apron, just outside the ropes
     if (p->z < foot) {                                    // walk the ramp
-        p->speed = 0.022f; p->z += p->speed; p->walk += 0.16f; p->yaw = 0;
+        p->speed = 0.055f; p->z += p->speed; p->walk += 0.30f; p->yaw = 0;
         Pose q = P_STAND; float s = sinf(p->walk);
         q.hip[0] += 22 * s; q.hip[1] -= 22 * s; q.kn[0] += s < 0 ? -s * 30 : 3; q.kn[1] += s > 0 ? s * 30 : 3;
         q.sh[0] -= 16 * s; q.sh[1] += 16 * s; q.torso = -4; q.head = -6;
@@ -1695,7 +1699,7 @@ static int walk_in(W *p, float goal)
         return 0;
     }
     if (p->z < deck) {                                    // climb the steel steps up to the apron
-        p->speed = 0.016f; p->z += p->speed; p->walk += 0.20f; p->yaw = 0;
+        p->speed = 0.040f; p->z += p->speed; p->walk += 0.38f; p->yaw = 0;
         float k = (p->z - foot) / (deck - foot); if (k < 0) k = 0; if (k > 1) k = 1;
         float st = k * 3.0f;
         int tr = (int)st; float fr = st - tr;
@@ -1708,7 +1712,7 @@ static int walk_in(W *p, float goal)
         return 0;
     }
     if (p->z < apron) {                                   // stand on the apron and reach for the top rope
-        p->base = 0; p->speed = 0.014f; p->z += p->speed; p->walk += 0.14f; p->yaw = 0;
+        p->base = 0; p->speed = 0.030f; p->z += p->speed; p->walk += 0.26f; p->yaw = 0;
         pose_lerp(&p->pose, &p->pose, &P_APRON, 0.2f);
         return 0;
     }
@@ -1723,7 +1727,7 @@ static int walk_in(W *p, float goal)
         return 0;
     }
     p->base = 0;
-    if (p->z < goal) { p->z += 0.02f; p->walk += 0.14f; pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f); return 0; }
+    if (p->z < goal) { p->z += 0.045f; p->walk += 0.26f; pose_lerp(&p->pose, &p->pose, &P_STAND, 0.2f); return 0; }
     return 1;
 }
 
@@ -2010,14 +2014,18 @@ static const int BTN[4][4] = { { 8, 128, 58, 42 }, { 70, 128, 58, 42 }, { 132, 1
 static void end_match(int wi, const char *how);
 
 /* The stage pyro for an entrance: two columns that fire as the wrestler comes through the curtain and burn
- * out as he reaches the ramp, like the entrance in WrestleMania 2000. */
-static void entrance_pyro(int t)
+ * out as he reaches the ramp, like the entrance in WrestleMania 2000. `scale` is 0 for a heel (boos instead of
+ * fireworks), 1 for most of the card and 2 for the household names. */
+static int ent_belt = -1, ent_pyro = 1;      // the belt this entrance shows off, and how much pyro it earns
+static void entrance_pyro(int t, int scale)
 {
-    if (t < 6 || t > 96) return;
+    if (t < 6 || t > 96 || scale <= 0) return;
+    if (scale > 1 && t < 14) t += (14 - t) / 2;      // a bigger name: the columns reach higher, sooner
     float k = (t - 6) / 90.0f;
     poly(k < 0.6f ? 31 : (int)(31 * (1.0f - k) * 1.7f), 9);
     for (int s = 0; s < 2; s++) {
         float x = s ? 1.7f : -1.7f;      /* inside the curtain line, so the camera keeps both columns in shot */
+        if (scale > 1) x *= 1.25f;
         for (int i = 0; i < 6; i++) {
             float u = k * 1.4f - i * 0.07f;
             if (u <= 0) continue;
@@ -2083,7 +2091,7 @@ int match_run(u16 *subfb, int player, int opp)
     if (caw_entrance) seq_start(cast_theme(player));
     else if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
     else if (cast_theme(opp)) seq_start(cast_theme(opp));
-    int enter_t = 0, fight_t = 0, over_t = 0, buf = -1, buf_t = 0;
+    int enter_t = 0, enter_who = -1, fight_t = 0, over_t = 0, buf = -1, buf_t = 0;
     cx = 2.5f; cy = 1.8f; cz = -3.0f; tx = 0; ty = 1.0f; tzz = -7;
 
     while (1) {
@@ -2107,13 +2115,30 @@ int match_run(u16 *subfb, int player, int opp)
         int pre_enter = -1;
         for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_ENTER) { pre_enter = i; break; }
         if (pre_enter >= 0 && match_type != MT_RUMBLE) {
+            /* Each man's entrance starts at his own frame 1, so the name, the line and the belt go up for the
+             * second man too, and not only the player. */
+            if (pre_enter != enter_who) { enter_who = pre_enter; enter_t = 0; }
             enter_t++;
             int ei = pre_enter;
             W *p = &w[ei], *other = &w[1 - ei];
             float goal = ei ? -1.6f : 1.4f;
             seq_tick();
-            if (enter_t == 1) { banner_text(cast_name(p->id), RGB15(31, 27, 10)); sfx(SFX_CROWD); }   // the name, then the pyro
-            if (enter_t < 60) { Pose q; taunt_pose(p, &q); pose_lerp(&p->pose, &p->pose, &q, 0.08f); }   // pose on the stage
+            if (enter_t == 1) {                       // the name, then his own line, then the belt if he has one
+                ent_belt = ent_belt_of(p->id);
+                ent_pyro = cast_heel(p->id) ? 0 : (cast_fame(p->id) >= 3 ? 2 : 1);   // a heel gets boos, not fireworks
+                banner_text(cast_name(p->id), RGB15(31, 27, 10));
+                sfx(ent_pyro ? SFX_CROWD : SFX_BELL);
+            }
+            if (enter_t == 32) banner_text(ent_line(p->id), RGB15(28, 31, 31));      // who he is
+            if (enter_t == 56 && ent_belt >= 0) banner_text(BELT_NAME[ent_belt], RGB15(31, 26, 6));   // and what he won
+            if (enter_t < 60) {                       // pose on the stage: his own taunt, or the belt held over his head
+                Pose q; taunt_pose(p, &q);
+                if (ent_belt >= 0 && enter_t > 44) {
+                    q.sh[0] = q.sh[1] = 172; q.el[0] = q.el[1] = 6; q.roll[0] = q.roll[1] = 28;
+                    q.head = -16; q.torso = -6; q.hipy = 0; q.twist = 0;
+                }
+                pose_lerp(&p->pose, &p->pose, &q, 0.08f);
+            }
             else if (walk_in(p, goal)) { set_state(p, S_TAUNT, 70); if (ei) fight_t = 1; }
             if (other->base == 0) { walk_pose(other); other->yaw = face_to(other, p); }
             update_ref();
@@ -2124,7 +2149,8 @@ int match_run(u16 *subfb, int player, int opp)
             if (ei == 0 && w[0].state != S_ENTER) {   // created wrestler is in: cue Viper
                 seq_stop();
                 w[0].yaw = 180; w[0].x = 0; w[0].z = 1.4f;
-                w[1].z = MOVE_Z; w[1].x = 0; w[1].base = -MAT_Y; enter_t = 0;
+                w[1].z = MOVE_Z; w[1].x = 0; w[1].base = -MAT_Y;
+                set_state(&w[1], S_ENTER, 0); enter_who = 1; enter_t = 0;   // the rival's own walk starts now
                 if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
                 else if (cast_theme(opp)) seq_start(cast_theme(opp));
             }
@@ -2299,7 +2325,21 @@ int match_run(u16 *subfb, int player, int opp)
         draw_scene();
         draw_people();
         draw_cage();
-        if (pre_enter >= 0) entrance_pyro(enter_t);      // the pyro on the stage while a man walks out
+        if (pre_enter >= 0) {
+            entrance_pyro(enter_t, ent_pyro);            // the pyro on the stage while a man walks out
+            if (ent_belt >= 0 && enter_t > 44 && enter_t < 100) {   // the belt itself, over the banner, like a TV graphic
+                fill_rect(sub, 96, 64, 160, 80, RGB15(26, 20, 4));
+                fill_rect(sub, 98, 66, 158, 78, RGB15(31, 27, 9));
+                fill_rect(sub, 106, 70, 150, 74, RGB15(20, 15, 3));
+                draw_text_c(sub, font_ui_bin, 128, 66, "ICW", RGB15(24, 18, 4));
+            }
+            if (ent_belt >= 0 && enter_t > 44 && enter_t < 70) {   // the champion holds the belt up
+                float bxp = w[pre_enter].x, bzp = w[pre_enter].z;
+                box(bxp - 0.32f, 2.32f, bzp - 0.07f, bxp + 0.32f, 2.58f, bzp + 0.07f, 252, 208, 68);   // the gold plate
+                box(bxp - 0.46f, 2.38f, bzp - 0.05f, bxp - 0.32f, 2.52f, bzp + 0.05f, 46, 30, 22);    // the strap
+                box(bxp + 0.32f, 2.38f, bzp - 0.05f, bxp + 0.46f, 2.52f, bzp + 0.05f, 46, 30, 22);
+            }
+        }
         glFlush(0);
         swiWaitForVBlank();
         bars();

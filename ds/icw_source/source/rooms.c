@@ -42,7 +42,7 @@ int shifts_done;                                    // shifts worked; half of th
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
 enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT, U_DRINK,
-       U_MEAL, U_TIP, U_LAP, U_CALL };      // a table with a cutscene; the three club actions
+       U_MEAL, U_TIP, U_LAP, U_CALL, U_TRAIN };      // a table with a cutscene; the three club actions; the weights
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -400,7 +400,8 @@ static const Prop P_GYM[] = {
 };
 static const Use U_GYM[] = { { -2.0f, -1.8f, U_SHIFT, JOB_GYM, "THE FRONT DESK", "Clock in for a four hour shift." },
     { 5.2f, 3.4f, U_JOB, JOB_GYM, "HELP WANTED", "Towels, the front desk, and re-racking what the big fella leaves out. He always leaves it out." },
-    { 0, 0.6f, U_LOOK, 0, "THE MAT", "A real mat, not carpet. Somebody practises arm drags here at five in the morning." } };
+    { 0, 0.6f, U_LOOK, 0, "THE MAT", "A real mat, not carpet. Somebody practises arm drags here at five in the morning." },
+    { -4.4f, -2.4f, U_TRAIN, 0, "THE BENCH", "An hour under the bar. Each hour makes your blows land harder in the ring. One a day." } };
 static const RNpc N_GYM[] = { { 103, 3.8f, 2.8f, "TRAINER", { "You lift like somebody who has only ever bumped. Give it six weeks.", "The big Boston fella benches the whole rack. Then he apologises to it.", "Front desk hires. Ask the desk, not me. I just break people for a living." } } };
 
 // ---- THE CROSSROADS DINER (room 18): counter, stools, booths, pie case, and a second job
@@ -991,6 +992,9 @@ void room_run(u16 *sub, int player, int id)
     const Look *me = cast_look(player);
     float w = r->w / 2, d = r->d / 2;
     float px = 0, pz = d - 0.8f, pyaw = 180, walk = 0, speed = 0;
+#ifdef ROOM_AT_BENCH
+    px = -4.4f; pz = -2.9f;                        // test hook: standing at the gym bench
+#endif
 #ifdef MEAL_TEST
     note_title = "A TABLE";
     note = meal_order(sub, r->name, 12);
@@ -1117,6 +1121,7 @@ void room_run(u16 *sub, int player, int id)
                         note = pay;
                     }
                 }
+                else if (u->type == U_TRAIN) { note_title = u->label; note = gym_train(); }
                 else if (u->type == U_DRINK) { note_title = u->label; note = drink_one(); }
                 else if (u->type == U_MEAL) { note_title = u->label; note = meal_order(sub, r->name, u->arg); }
                 else if (u->type == U_TIP) { note_title = u->label; note = club_tip_run(sub); }

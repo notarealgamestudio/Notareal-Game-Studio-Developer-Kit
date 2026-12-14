@@ -1,3 +1,16 @@
+# ROM pack (14 December 2026, night): `Notareal_ROMs_all_updated_2026-12-14c.zip`
+7,505,288 B, 38 entries, 28 files, md5 `928eb119`, same `roms/<console>` layout, fresh `README.txt`. New in it:
+**ICW Indie Promotion** 2,082,180 B `428eeb23`. The car knocks people down and hurts them: they lie on the ground and
+get up limping, and over 40 mph they lose friendship with you and the phone says so (the car now tops about 90 km/h,
+so 40 mph is easy; the speed line shows km/h and mph). THE BENCH in the LAKEWOOD GYM gives one POWER point a day to
+ten, and each point lands as extra damage in the ring. Every wrestler has his own entrance line and his own pyro
+level (a heel gets boos, no fireworks), and a champion shows the belt off at the stage: the belt graphic over his
+name, the belt's name, and the belt raised. The rival's entrance now gets its own name and belt too, and the walk to
+the ring is twice as quick. **Save format changed (magic `ICW9`)** for the gym training, so an older save is ignored
+once and the game starts from its defaults. Every other file is the earlier 14 December pack, byte for byte.
+Not verified: the knocked-down body seen on screen, the limp, the friendship drop in the save, the RG DS Plus, the
+sound.
+
 # ROM pack (14 December 2026, evening): `Notareal_ROMs_all_updated_2026-12-14b.zip`
 7,503,019 B, 38 entries, 28 files, md5 `933b06eb`, the same `roms/<console>` layout as the pack below, with a fresh
 `README.txt` (size and md5 per file). New in it: **ICW Indie Promotion** 2,079,108 B `97d632f3`, the three follow-ups

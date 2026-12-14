@@ -1,3 +1,33 @@
+## 2026-12-14 - Freebuff - ICW: the car hurts people, the gym trains you, every entrance is his own
+
+Owner: a car hit knocks a person down and injures them; over 40 mph they dislike you; the gym improves the
+wrestler's stats for the ring; every wrestler gets a unique entrance from his own character; a champion shows the
+belt off at the entrance stage.
+
+1. **The car (`world.c`).** `car_hit_people()` runs after every driving step. Anyone within 1.7 m of the car while it
+   moves goes down for 300 frames (`Npc.down`), is drawn low on the ground, gets up with `hurt` set and limps at 55%
+   speed for the rest of the visit. Over 40 mph the hit also takes 3 friendship points (`npc_pts_set`) and the phone
+   says so. The car takes speed off the hit. The top speed went from 65 to about 90 km/h so 40 mph is reachable, and
+   the speed line now reads `SPEED n KMH m MPH`.
+2. **The gym (`world.c`, `rooms.c`, `match.c`).** THE BENCH in the LAKEWOOD GYM runs `gym_train()`: one hour of game
+   time, one `train_pts` a day up to ten, saved. In `hurt()` each point lands as `train_pts / 2` extra damage on the
+   rival and takes `train_pts / 4` off what you take. The room prints the level: `POWER 1/10`.
+3. **The entrances (`match.c`, `world.c`).** `ent_line()` gives each of the 27 wrestlers a line from his own file
+   (THE FARM BOY for Steve, THE SERPENT for Viper, THE CHEF for Bmac, THE DANCER for Sally and so on). The name
+   banner goes up, then the line, and the pyro follows the person: none for a heel (boos instead), the bigger show for
+   `cast_fame` 3. `ent_belt_of()` finds the belt he holds: the belt graphic comes up over the name, then
+   `BELT_NAME`, and he raises it for the rest of the stage pose. Each man's entrance has its own clock now
+   (`enter_who`), so the second man gets his name and his belt too - before this the rival's entrance was silent.
+   The ramp walk is about twice as fast (0.055 from 0.022), so two entrances take about 8 s, not 20 s.
+
+Seen in DeSmuME: the gym note `POWER 1/10` after A at the bench; the car hit note `YOU HIT SOMEONE AT OVER 40 MPH.
+THIS TOWN REMEMBERS`; VIPER's entrance with `ICW WORLD TITLE` and the gold belt graphic over his name.
+Not seen: the knocked-down body on screen (the test car was on top of the person), the limp after the hit, and the
+friendship drop read off the save. Not verified: the RG DS Plus and the sound.
+
+ROM 2,082,180 B, md5 `428eeb23`. Pack `downloads/Notareal_ROMs_all_updated_2026-12-14c.zip` (7,505,288 B, md5
+`928eb119`), ICW inside byte for byte the new file.
+
 ## 2026-12-14 - Freebuff - ICW: an entrance for every wrestler, a flat you can rearrange, a town that says who is on shift
 
 Owner: implement the three follow-ups of the GTA 5 / The Sims 4 / WWF WrestleMania 2000 study, then give a new zip

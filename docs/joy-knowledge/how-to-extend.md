@@ -29,6 +29,15 @@
 3. Keep the page at 11 visible rows (`TUNE_ROWS`); the scroll bar and the `ROW n OF m` line follow the table.
 4. Read the value back with `ds/tools/readpanel.py` or a screenshot, not your eye on the small font.
 
+## Add a shrine-style challenge
+
+1. Add a `Landmark`, a trigger distance in `landmarks_update()` and a reward (stamina, maximum health, a meal).
+2. Give it a shape in a `draw_*()` function, and a dot on the level page next to the fire, shrine and tower.
+3. Raise the marker count: one more entry in the `SEL_N` sum, and one more case in `marker_get`, `marker_set`,
+   `marker_reset`, `marker_label`, `marker_sub` and `marker_col`.
+4. Add its position and flag to `StevSave` and to `sv_fill`/`sv_load`, then raise `SV_MAGIC`.
+5. A reward that changes a tuned number (for example `staminaMax`) is already saved through the `pl[]` array.
+
 ## Change the music
 
 1. In the ROM, open the game-numbers page (`SELECT` twice) and scroll to the last eight rows: `MUSIC ON`, `MUSIC TRACK`
@@ -56,6 +65,20 @@ shield test turns that into the direction of the blow and blocks it when it come
 3. The values live in `POST[]`, `PILL[]`, `chest.x/z` and `spawnX/Z`. Their defaults are `POST_DEF`, `PILL_DEF`,
    `CHEST_X/Z` and `(0, 18)`, copied by `layout_defaults()` at boot. Closing the page writes the save; whether the chip
    answers is printed on the fight-number page (`NO SAVE CHIP` when it does not).
+
+## Move a Breath of the Wild landmark
+
+1. `SELECT` opens the level page; `L` / `R` reach markers 15 (campfire), 16 (shrine) and 17 (tower). The pad moves
+   them, `A` puts Ash beside one to test it, `B` puts it back.
+2. A landmark is `Landmark { float x, z; int done; }` in `source/main.c`. Its trigger is in `landmarks_update()`:
+   campfire 3.2 m (meal every 20 s), shrine 2.2 m (+25 maximum stamina, once), tower 2.6 m (40 stamina, map once).
+3. The cold band is `py > 30` in the same function; change that number or the 4 damage / 3 s to retune it.
+4. Its flags go into the save record as `land[3][3]` (x, z, done). Bumping `SV_MAGIC` (now `STV3`) makes an old record
+   start from the defaults instead of half-loading.
+5. Test hooks: `-DPAGE_START=1 -DSEL_START=16` opens the page on the shrine, and `-DSTART_X=170 -DSTART_Z=-190`
+   starts Ash in the cold band. Both are compile-time only and never in the shipped ROM.
+6. The panel map colours change with the tower (`MAP KNOWN - TOWER ACTIVE`); the 3D shapes are `draw_fire()`,
+   `draw_shrine()` and `draw_tower()`.
 
 ## Add a marker to the level page
 

@@ -1,3 +1,27 @@
+## 2026-12-14 - Freebuff - Legend Of Stevie: Breath of the Wild, researched and adapted
+
+Owner: "okay I want you to take a look at some detailed research on breath of the wild and trying to adapt that to our
+own version of The legend of Stevie".
+
+Wrote `docs/LEGEND_OF_STEVIE_BOTW.md`: what BoTW's systems are (the stamina wheel that only drains while climbing up,
+climb anything, the paraglider, rain that makes hands slip, cold that drains hearts, shrines sized at about ten minutes
+for one spirit orb with four orbs per heart or stamina fifth, towers that reveal a region map and become teleport points,
+cooking effects of 30 s per ingredient, weapons that break to force improvisation, and the map -> goal -> travel ->
+fight -> cook -> shrine -> orb -> tower loop), and a table mapping each one to this game and its DS limits.
+
+Four of the rules are now in the ROM: a **shrine** that clears on its pad for **+25 maximum stamina** (the vessel for a
+spirit orb), a **tower** that costs **40 stamina** and **reveals the panel map**, a **campfire** that cooks a **meal
+(heal 25, refill stamina) every 20 s**, and a **cold band above 30 m** that costs **4 health every 3 s** unless Ash is
+warm at the fire. All three landmarks are level-page markers (15, 16, 17) and are in the STV3 save record.
+
+ROM `nr_stevie3d.nds` 128,900 B, md5 `9b615e5ba7d33b740c832ef3c3cc9a47`. Seen in DeSmuME: the shrine marker reading
+`STAMINA TAKEN` after `A` put Ash on the pad; the tower marker reading `MAP REVEALED` beside the 12 m tower; and, after
+the shrine, the tower and a meal, the panel reading `STAMINA 125`, `MAP KNOWN - TOWER ACTIVE` and `COOKED MEAL`. A test
+build started at (170, -190) showed `Y 39`, `ASH HP 96/100` and `THE COLD BITES`.
+
+Not checked: the landmark flags after a power-off (no save chip here), the BoTW reward choice of heart or stamina, rain,
+ingredients, and hardware. Test hooks added (not in the shipped ROM): `PAGE_START`, `SEL_START`, `START_X`, `START_Z`.
+
 ## 2026-12-14 - Freebuff - Legend Of Stevie: grime/industrial music, in the style of Wolverine
 
 Owner: "I want the music in legend of Stevie to have grime industrial feel similar to that of the 1994 super Nintendo

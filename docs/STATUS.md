@@ -1,7 +1,8 @@
 # Legend Of Stevie — status table
 
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
-Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 125,828 bytes, md5 `06597e7235837bd9a38e97b8eb00cbd2`.
+Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 128,900 bytes, md5 `9b615e5ba7d33b740c832ef3c3cc9a47`.
+Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`.
 
 Allowed states only: `not started`, `in progress`, `implemented (untested)`, `emulator-tested (evidence)`,
 `RG DS Plus-tested (evidence)`, `hardware-tested (evidence)`. No other wording.
@@ -21,8 +22,14 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Sword replaced after Ash goes down | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 (`SWORD 30/30` after a death) |
 | Shield (Y) against a blow from the front or a shoulder | emulator-tested | `shots/stevie3d_shield.png`, `docs/LEGEND_OF_STEVIE.md` §2 (220° arc) |
 | Fight balance: a player who holds Y survives the three enemies | emulator-tested | `shots/stevie3d_tuning_before.png` (2/100 at 80 s), `shots/stevie3d_tuning_after.png` (65/100 at 120 s) |
-| Level page: move the spawn, 9 patrol posts, the chest and 4 props on the map | emulator-tested | `shots/stevie3d_level_page.png`; post moved to `X 9  Z 4`; chest moved and opened (`shots/stevie3d_level_page_chest_open.png`) |
+| Level page: move the spawn, 9 patrol posts, the chest, 4 props and the 3 landmarks | emulator-tested | `shots/stevie3d_level_page.png`; post moved to `X 9  Z 4`; chest moved and opened (`shots/stevie3d_level_page_chest_open.png`) |
 | Level page by stylus (LEVEL tab, tap a marker, drag it) | implemented (untested) | Taps in `dsrun.py --taps` did not reach the page |
+| Shrine: clears on the pad, +25 maximum stamina, once | emulator-tested | `shots/stevie3d_botw_shrine.png` (marker reads `STAMINA TAKEN`), panel `STAMINA 125` |
+| Tower: 40 stamina for the map reveal | emulator-tested | `shots/stevie3d_botw_tower.png` (`MAP REVEALED`), panel `MAP KNOWN - TOWER ACTIVE` |
+| Campfire: cooked meal heals 25 and refills stamina, every 20 s | emulator-tested | `shots/stevie3d_botw_panel.png` (`COOKED MEAL`) |
+| Cold above 30 m: 4 health every 3 s unless at the fire | emulator-tested | `shots/stevie3d_botw_cold.png` (`Y 39`, `ASH HP 96/100`, `THE COLD BITES`) |
+| Landmarks movable on the level page (fire, shrine, tower) | emulator-tested | Markers 15, 16 and 17 picked and moved with the pad |
+| Shrine and tower flags kept after power-off | implemented (untested) | `land[3][3]` in the STV3 record; the chip still does not answer |
 | Layout kept after power-off | implemented (untested) | `sv_save()` writes the record on a page close; the emulator reports no save chip |
 | Dodge roll | not started | — |
 | Enemy: husk (patrol, chase, attack, stun, death, respawn) | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 |

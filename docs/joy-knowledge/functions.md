@@ -60,6 +60,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `map_wx/map_wz(sx, sy)` | map pixel → world | Inverse of the unclamped map; used by a pen drag |
 | `layout_defaults()` | copies the defaults into the live arrays | Called first in `setup_world()`, before enemies spawn |
 
+## Breath of the Wild landmarks (`main.c`)
+
+| Function | Purpose | Gotchas |
+| --- | --- | --- |
+| `Landmark { x, z, done }` | one campfire, shrine or tower | `done` is progress, so only the position resets |
+| `landmarks_update(dt)` | every field rule: meal, shrine, tower, cold | Runs from `step()` and from the level page, so `A` can test a landmark |
+| `draw_fire/draw_shrine/draw_tower` | the 3D props | Relative to Ash, like everything else (rule 7) |
+| markers 15, 16, 17 | fire, shrine, tower on the level page | `SEL_N` counts them; add one case to each `marker_*` function per marker |
+| `land[3][3]` in `StevSave` | x, z and the flag in the save | Raise `SV_MAGIC` when the record changes shape |
+
 ## Music (`source/music.c`, `source/snd.c`)
 
 | Function | Purpose | Gotchas |

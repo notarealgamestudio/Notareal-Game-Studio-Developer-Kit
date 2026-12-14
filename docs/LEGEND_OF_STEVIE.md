@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **125,828 bytes**, md5 `06597e7235837bd9a38e97b8eb00cbd2`. It boots straight into the
+Result: `nr_stevie3d.nds`, **128,900 bytes**, md5 `9b615e5ba7d33b740c832ef3c3cc9a47`. It boots straight into the
 plateau — no logo, no cut-scene — as the repository rule requires.
 
 ## 2. What the prototype proves
@@ -225,6 +225,30 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
   been listened to here. The notes, the volumes and the drum timings are written, and the sequencer is proven to run;
   whether it sounds like the reference is a question for the owner's RG DS Plus (DraStic, sound on).
 
+### Experiment H — the Breath of the Wild loop, scaled to one plateau (2026-12-14)
+
+- The owner asked for detailed research on *Breath of the Wild* and for an adaptation of it. The research and the full
+  mapping are in **`docs/LEGEND_OF_STEVIE_BOTW.md`**; this section is the part that runs in the ROM.
+- Four rules do the work, and they feed each other the way BoTW's do:
+  - **A shrine.** Stand on the pad and it clears: **+25 maximum stamina**, once. That is BoTW's stamina vessel for a
+    spirit orb, and the first permanent upgrade in the ROM after the chest.
+  - **A tower.** Standing at its base costs **40 stamina** and **reveals the map** on the panel. That is the tower's
+    climb, paid in the same resource the high ground needs.
+  - **A campfire.** Within 3.2 m it cooks a meal that **heals 25 and refills stamina**, once every 20 s. It is warmth
+    and a safe point, as a pot is in BoTW.
+  - **The cold band.** Above **30 m** the cold bites for **4 health every 3 s** unless Ash is at the fire. It sits on
+    the northern ridge and the eastern rise, so the rule follows the terrain, not a drawn border.
+- All three landmarks are **markers on the level page** (15 campfire, 16 shrine, 17 tower), so a player can move them
+  and test the loop live; they are also in the save record, and the flags are progress, so going down keeps them.
+- **Seen in DeSmuME:** the shrine marker reads `STAMINA TAKEN` after `A` puts Ash on the pad
+  (`shots/stevie3d_botw_shrine.png`); the tower marker reads `MAP REVEALED` and the tower stands 12 m over the plateau
+  (`shots/stevie3d_botw_tower.png`); after the shrine, the tower and a meal at the fire, the panel shows `STAMINA 125`,
+  `MAP KNOWN - TOWER ACTIVE` and `COOKED MEAL: HEALED, STAMINA F…` (`shots/stevie3d_botw_panel.png`). A test build that
+  starts at (170, −190), an eastern corner above 30 m, showed `Y 39`, `ASH HP 96/100` and `THE COLD BITES`
+  (`shots/stevie3d_botw_cold.png`).
+- **Not verified:** the landmarks in a save (the emulator still reports no chip), the reward choice BoTW offers (heart
+  or stamina), rain, and any ingredient or cooking beyond the campfire meal.
+
 ## 3. Controls in this build
 
 | Control | Action |
@@ -240,7 +264,7 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 | Fight numbers: UP/DOWN | Pick a row (hold to scroll) |
 | Game numbers: LEFT/RIGHT | Change the value (hold to repeat), B puts the row back |
 | Game numbers: music rows | 8 rows at the end: `MUSIC ON`, `MUSIC TRACK`, `TEMPO`, and the master, bass, stab, bleep and drum volumes |
-| Level page: L / R | Pick the previous / next marker (spawn, 9 posts, chest, 4 props) |
+| Level page: L / R | Pick the previous / next marker (spawn, 9 posts, chest, 4 props, campfire, shrine, tower) |
 | Level page: D-pad | Move the picked marker (26 m/s) |
 | Level page: A / B | Put Ash beside the marker / restore the marker's default |
 | LEVEL tab (touch) | Open the page; its `RADIUS` and `CLOSE` buttons are touch controls (written, not verified) |
@@ -263,8 +287,9 @@ walk/run/jump/climb/glide animation, third-person camera, ground and pillar coll
 sectors, timer, and the fight loop: three enemy types on one state machine (a quick patrolling husk, a slow armoured
 brute that blocks, breaks and wakes again, and an archer that shoots arrows from a stand-off), one sword with light and
 heavy swings that wears out and breaks, Ash's own shield, one chest with a reward and a spare sword, Ash's health,
-death and respawn, and a level page that moves the spawn, the nine patrol posts, the chest and the four props with a
-live view of the result.
+death and respawn, a level page that moves the spawn, the nine patrol posts, the chest, the four props and the three
+landmarks of the Breath of the Wild loop (campfire, shrine, tower), and that loop itself: a stamina vessel from the
+shrine, the map from the tower, a cooked meal and warmth at the fire, and a cold band above 30 m.
 
 Not in the ROM yet, and not claimed: a save that is proven on a chip (written, see §2F and §7), a dodge roll, combos,
 a second weapon, a bow for Ash, item drops and an inventory, cooking, shrines, towers, NPCs, Stevie, horses, quests,
@@ -392,6 +417,14 @@ These are now project rules for `stevie3d`, because each one cost a broken build
 - **Not heard:** no audio was listened to or captured. The harness mutes DeSmuME, so the pitch of every note, the
   balance of the mix and the drum sounds are unproven. The BOSS track's automatic switch (an enemy inside 9 m) is
   written and unproven too: no run stayed near an enemy long enough to read the footer after the switch.
+- Seen in DeSmuME, the Breath of the Wild loop, on this ROM (`9b615e…`): on the level page with the shrine marker
+  picked, `A` put Ash on the pad and the marker then read `STAMINA TAKEN`; the tower marker read `MAP REVEALED` beside
+  the 12 m tower; and after the shrine, the tower and a meal the panel read `STAMINA 125`, `MAP KNOWN - TOWER ACTIVE`
+  and `COOKED MEAL`. On a test build whose only difference was the start point (170, −190), the panel read `Y 39`,
+  `ASH HP 96/100` and `THE COLD BITES`. Shots: `shots/stevie3d_botw_shrine.png`, `shots/stevie3d_botw_tower.png`,
+  `shots/stevie3d_botw_panel.png`, `shots/stevie3d_botw_cold.png`.
+- **Not verified: the shrine, tower and fire in a save.** The flags are in the record with the layout, and the chip
+  still does not answer here, so no restart has shown the shrine still cleared.
 - **Not verified: the save file.** `cardEepromGetType()` and the write-and-read fallback both return `-1` in this
   emulator at save types 1, 2 and 5, and a retry at frames 60, 180 and 400 does not change that, so the tune page prints
   `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not

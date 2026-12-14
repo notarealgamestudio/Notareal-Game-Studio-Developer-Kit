@@ -191,7 +191,13 @@ static float spawnX = 0.0f, spawnZ = 18.0f;      // the level page can move this
 static int onground = 1, gliding, climbing, paused;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
-static int page, sel = 1;               // bottom screen: 0 panel, 1 level map, 2 fight numbers; and the marker it edits
+#ifndef PAGE_START
+#define PAGE_START 0                    // test hooks: -DPAGE_START=1 -DSEL_START=16 opens the map on the shrine
+#endif
+#ifndef SEL_START
+#define SEL_START 1
+#endif
+static int page = PAGE_START, sel = SEL_START;   // 0 panel, 1 level map, 2 fight numbers; and the marker it edits
 static int svDirty, svType = -2, svOK;  // a page changed something; the save chip type (-2 = not asked yet)
 static float svMsgT;
 static const char *svMsg;
@@ -256,6 +262,29 @@ static Foe foe[FOE_N];
 #define CHEST_Z 10.5f
 typedef struct { float x, z, t; int open; } Chest;
 static Chest chest = { CHEST_X, CHEST_Z, 0.0f, 0 };
+
+// ---------------------------------------------------------------- BoTW-style landmarks
+// The three things Breath of the Wild taught the player to look for, scaled down to one plateau: a campfire (warmth
+// and a cooked meal), a shrine (a stamina vessel) and a tower (the map). A cold band above 30 m is the reason to want
+// the fire. Each one is a position plus a flag, so the level page can move it and the save file can keep it.
+typedef struct { float x, z; int done; } Landmark;
+#define FIRE_X   (-9.0f)
+#define FIRE_Z   14.0f
+#define SHRINE_X 18.0f
+#define SHRINE_Z (-8.0f)
+#define TOWER_X  (-22.0f)
+#define TOWER_Z  (-18.0f)
+static Landmark fire    = { FIRE_X, FIRE_Z, 0 };
+static Landmark shrine  = { SHRINE_X, SHRINE_Z, 0 };
+static Landmark tower   = { TOWER_X, TOWER_Z, 0 };
+static float cookT, coldT;
+static int warm;
+#ifndef START_X
+#define START_X 0.0f                     // test hook: -DSTART_X=170 -DSTART_Z=-190 starts in the cold band
+#endif
+#ifndef START_Z
+#define START_Z 18.0f
+#endif
 
 static float hp = 100.0f, maxhp = 100.0f, deadT, msgT;
 static const char *msg;
@@ -365,6 +394,43 @@ static void take_sword(void)
     if (!broken || dx * dx + dz * dz > 3.0f * 3.0f) return;
     dur = (int)wearMax; broken = 0;
     msg = "A FRESH SWORD FROM THE CHEST"; msgT = 2.6f;
+}
+// The field rules of the plateau. A fire within 3.2 m is warmth: a meal heals and refills stamina (once every 20 s,
+// like a cooking pot), and it holds off the cold. The shrine hands out one stamina vessel. The tower trades 40 stamina
+// for the map, which is the climb in a game with no climbing gear. Going down keeps every flag: they are progress.
+static void landmarks_update(float dt)
+{
+    if (cookT > 0.0f) cookT -= dt;
+    float fx = fire.x - px, fz = fire.z - pz;
+    warm = (fx * fx + fz * fz < 3.2f * 3.2f);
+    if (warm && cookT <= 0.0f && (hp < maxhp || stamina < staminaMax - 1.0f))
+    {
+        cookT = 20.0f;
+        hp += 25.0f; if (hp > maxhp) hp = maxhp;
+        stamina = staminaMax;
+        msg = "COOKED MEAL: HEALED, STAMINA FULL"; msgT = 2.8f;
+    }
+    float sx = shrine.x - px, sz = shrine.z - pz;
+    if (!shrine.done && sx * sx + sz * sz < 2.2f * 2.2f)
+    {
+        shrine.done = 1;
+        staminaMax += 25.0f; stamina = staminaMax;       // the stamina vessel, as BoTW gives one for four orbs
+        msg = "SHRINE CLEARED: STAMINA +25"; msgT = 3.2f;
+        svDirty = 1;
+    }
+    float tx = tower.x - px, tz = tower.z - pz;
+    if (!tower.done && tx * tx + tz * tz < 2.6f * 2.6f && stamina > 40.0f)
+    {
+        tower.done = 1; stamina -= 40.0f;
+        msg = "TOWER CLIMBED: THE MAP IS REVEALED"; msgT = 3.2f;
+        svDirty = 1;
+    }
+    if (py > 30.0f && !warm)                             // the cold band, the snowy region of this plateau
+    {
+        coldT += dt;
+        if (coldT > 3.0f) { coldT = 0.0f; hurt_ash(4.0f, 0.0f, 0.0f, "THE COLD BITES"); }
+    }
+    else coldT = 0.0f;
 }
 static const char *foe_state(int i)
 {
@@ -817,6 +883,37 @@ static void draw_arrows(void)
     }
 }
 
+static void draw_fire(void)
+{
+    float cx = fire.x - px, cz = fire.z - pz, cy = ground(fire.x, fire.z) - py;
+    u16 log = RGB15(9, 5, 3) | BIT(15);
+    qbox_sc(cx, cy + 0.02f, cz, 0.55f, 0.11f, 0.13f, 0.5f, 0.866f, log);
+    qbox_sc(cx, cy + 0.02f, cz, 0.13f, 0.11f, 0.55f, 0.866f, 0.5f, log);
+    int fl = (frames >> 1) & 3;
+    qbox_sc(cx, cy + 0.12f, cz, 0.18f + fl * 0.02f, 0.34f + fl * 0.07f, 0.18f, 0.0f, 1.0f,
+            fl > 1 ? RGB15(31, 20, 4) | BIT(15) : RGB15(31, 28, 12) | BIT(15));
+    qbox_sc(cx, cy + 0.10f, cz, 0.30f, 0.10f, 0.30f, 0.0f, 1.0f, RGB15(31, 10, 2) | BIT(15));
+}
+static void draw_shrine(void)
+{
+    float cx = shrine.x - px, cz = shrine.z - pz, cy = ground(shrine.x, shrine.z) - py;
+    u16 stone = RGB15(16, 17, 18) | BIT(15), stone2 = RGB15(11, 12, 13) | BIT(15);
+    u16 glow = shrine.done ? (RGB15(8, 26, 30) | BIT(15)) : (RGB15(31, 16, 4) | BIT(15));
+    qbox_sc(cx, cy, cz, 1.60f, 0.25f, 1.60f, 0.0f, 1.0f, stone2);              // base slab
+    qbox_sc(cx, cy + 0.25f, cz, 1.15f, 0.35f, 1.15f, 0.0f, 1.0f, stone);       // the pad to stand on
+    qbox_sc(cx, cy + 0.60f, cz, 0.22f, 1.30f, 0.22f, 0.0f, 1.0f, stone);       // pedestal
+    qbox_sc(cx, cy + 1.90f, cz, 0.34f, 0.20f, 0.34f, 0.0f, 1.0f, glow);       // orange until cleared, teal after
+}
+static void draw_tower(void)
+{
+    float cx = tower.x - px, cz = tower.z - pz, cy = ground(tower.x, tower.z) - py;
+    u16 stone = RGB15(13, 14, 16) | BIT(15), band = RGB15(19, 20, 22) | BIT(15);
+    u16 light = tower.done ? (RGB15(31, 22, 6) | BIT(15)) : (RGB15(12, 9, 6) | BIT(15));
+    qbox_sc(cx, cy, cz, 1.25f, 0.60f, 1.25f, 0.0f, 1.0f, stone);
+    qbox_sc(cx, cy + 0.60f, cz, 0.75f, 12.0f, 0.75f, 0.0f, 1.0f, stone);
+    for (int i = 0; i < 4; i++) qbox_sc(cx, cy + 1.60f + i * 2.9f, cz, 0.85f, 0.22f, 0.85f, 0.0f, 1.0f, band);
+    qbox_sc(cx, cy + 12.60f, cz, 0.90f, 0.70f, 0.90f, 0.0f, 1.0f, light);
+}
 static void draw_ruins_and_player(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -846,6 +943,9 @@ static void draw_ruins_and_player(void)
     for (int i = 0; i < 4; i++)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
     draw_chest();
+    draw_fire();
+    draw_shrine();
+    draw_tower();
     for (int i = 0; i < FOE_N; i++) draw_foe(i);
     draw_arrows();
     draw_sword();
@@ -889,10 +989,12 @@ static void hud(void)
     {
         int ddx = sx - (int)((px + SPAN * 0.5f) / 24.0f), ddz = sz - (int)((pz + SPAN * 0.5f) / 24.0f);
         int d = (ddx < 0 ? -ddx : ddx) > (ddz < 0 ? -ddz : ddz) ? (ddx < 0 ? -ddx : ddx) : (ddz < 0 ? -ddz : ddz);
-        rect(mx + sx * ms, my + sz * ms, ms - 1, ms - 1, d <= radius ? RGB15(8, 22, 9) | BIT(15) : RGB15(4, 7, 5) | BIT(15));
+        rect(mx + sx * ms, my + sz * ms, ms - 1, ms - 1, d <= radius ? RGB15(8, 22, 9) | BIT(15)
+            : (tower.done ? RGB15(5, 13, 7) | BIT(15) : RGB15(4, 7, 5) | BIT(15)));
     }
     rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
-    text(78, 86, texFail ? "TEXTURE FAILED" : "GREEN = STREAMED SECTORS", texFail ? red : gr);
+    text(78, 86, texFail ? "TEXTURE FAILED" : (tower.done ? "MAP KNOWN - TOWER ACTIVE" : "GREEN = STREAMED SECTORS"),
+         texFail ? red : (tower.done ? gold : gr));
 
     sprintf(b, "RADIUS %d %s  X ON LEVEL", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
     rect(196, 1, 56, 12, RGB15(7, 9, 8) | BIT(15));
@@ -974,6 +1076,7 @@ static void step(float dt)
     {
         level_input(dt, kh, kd, t, pen);
         combat_update(dt);                        // the fight keeps running, so a moved post or prop is seen at once
+        landmarks_update(dt);                     // and so does a shrine or a tower Ash was just put beside
         return;
     }
     if (page == 2)
@@ -1034,6 +1137,7 @@ static void step(float dt)
         if (d < rr && d > 0.001f) { px = chest.x + ddx / d * rr; pz = chest.z + ddz / d * rr; }
     }
     take_sword();
+    landmarks_update(dt);
     if (onground) py = ground(px, pz);
     if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
 
@@ -1102,7 +1206,7 @@ static void render(void)
 // point, the nine patrol posts, the chest and the four stone props. Each move writes the same value the game reads
 // every frame, so the 3D view behind the page changes at once and the enemies walk to their new posts.
 // 0 spawn, 1..9 posts, 10 chest, 11..14 props
-#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4)
+#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4 + 3)   // 15 fire, 16 shrine, 17 tower
 #define MAP_X 6
 #define MAP_Y 14
 #define MAP_W 168
@@ -1121,7 +1225,10 @@ static void marker_get(int s, float *x, float *z)
     if (s <= FOE_N * FOE_POSTS)
     { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; *x = POST[i][p][0]; *z = POST[i][p][1]; return; }
     if (s == FOE_N * FOE_POSTS + 1) { *x = chest.x; *z = chest.z; return; }
-    int k = s - (FOE_N * FOE_POSTS + 2); *x = PILL[k].x; *z = PILL[k].z;
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k < 4) { *x = PILL[k].x; *z = PILL[k].z; return; }
+    const Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
+    *x = L->x; *z = L->z;
 }
 static void marker_set(int s, float x, float z)
 {
@@ -1134,7 +1241,10 @@ static void marker_set(int s, float x, float z)
     if (s <= FOE_N * FOE_POSTS)
     { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; POST[i][p][0] = x; POST[i][p][1] = z; return; }
     if (s == FOE_N * FOE_POSTS + 1) { chest.x = x; chest.z = z; return; }
-    int k = s - (FOE_N * FOE_POSTS + 2); PILL[k].x = x; PILL[k].z = z;
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k < 4) { PILL[k].x = x; PILL[k].z = z; return; }
+    Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
+    L->x = x; L->z = z;
 }
 // The map and the tune page are the editor; a save file is what makes an edit stick. Closing a page writes the save
 // when a page changed anything.
@@ -1151,7 +1261,11 @@ static void marker_reset(int s)
     if (s <= FOE_N * FOE_POSTS)
     { int i = (s - 1) / FOE_POSTS, p = (s - 1) % FOE_POSTS; POST[i][p][0] = POST_DEF[i][p][0]; POST[i][p][1] = POST_DEF[i][p][1]; return; }
     if (s == FOE_N * FOE_POSTS + 1) { chest.x = CHEST_X; chest.z = CHEST_Z; return; }
-    int k = s - (FOE_N * FOE_POSTS + 2); PILL[k] = PILL_DEF[k];
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k < 4) { PILL[k] = PILL_DEF[k]; return; }
+    Landmark *L = k == 4 ? &fire : (k == 5 ? &shrine : &tower);
+    L->x = k == 4 ? FIRE_X : (k == 5 ? SHRINE_X : TOWER_X);
+    L->z = k == 4 ? FIRE_Z : (k == 5 ? SHRINE_Z : TOWER_Z);
 }
 static const char *marker_label(int s)
 {
@@ -1159,6 +1273,10 @@ static const char *marker_label(int s)
     if (s <= FOE_N * FOE_POSTS)
     { int i = (s - 1) / FOE_POSTS; return i == 0 ? "HUSK POST" : (i == 1 ? "BRUTE POST" : "ARCHER POST"); }
     if (s == FOE_N * FOE_POSTS + 1) return "CHEST";
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k == 4) return "CAMPFIRE";
+    if (k == 5) return "SHRINE";
+    if (k == 6) return "TOWER";
     return "PROP";
 }
 static const char *marker_sub(int s, char *b)
@@ -1166,7 +1284,11 @@ static const char *marker_sub(int s, char *b)
     if (s <= 0) return "ASH RESPAWN";
     if (s <= FOE_N * FOE_POSTS) { sprintf(b, "%d OF %d", (s - 1) % FOE_POSTS + 1, FOE_POSTS); return b; }
     if (s == FOE_N * FOE_POSTS + 1) return "SWING OPENS";
-    sprintf(b, "%d OF 4", s - (FOE_N * FOE_POSTS + 2) + 1); return b;
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k == 4) return "COOKS A MEAL";
+    if (k == 5) return shrine.done ? "STAMINA TAKEN" : "STAMINA +25";
+    if (k == 6) return tower.done ? "MAP REVEALED" : "CLIMB IT";
+    sprintf(b, "%d OF 4", k + 1); return b;
 }
 static u16 marker_col(int s)
 {
@@ -1174,6 +1296,10 @@ static u16 marker_col(int s)
     if (s <= FOE_N * FOE_POSTS)
     { int i = (s - 1) / FOE_POSTS; return i == 0 ? RGB15(29, 7, 5) | BIT(15) : (i == 1 ? RGB15(30, 24, 10) | BIT(15) : RGB15(11, 24, 13) | BIT(15)); }
     if (s == FOE_N * FOE_POSTS + 1) return RGB15(26, 20, 6) | BIT(15);
+    int k = s - (FOE_N * FOE_POSTS + 2);
+    if (k == 4) return RGB15(31, 14, 4) | BIT(15);
+    if (k == 5) return RGB15(8, 26, 30) | BIT(15);
+    if (k == 6) return RGB15(28, 22, 8) | BIT(15);
     return RGB15(17, 18, 20) | BIT(15);
 }
 static void level_page(void)
@@ -1195,6 +1321,9 @@ static void level_page(void)
     }
     for (int i = 0; i < 4; i++) rect(map_sx(PILL[i].x) - 2, map_sy(PILL[i].z) - 2, 5, 5, RGB15(17, 18, 20) | BIT(15));
     rect(map_sx(chest.x) - 3, map_sy(chest.z) - 2, 6, 5, RGB15(26, 20, 6) | BIT(15));
+    rect(map_sx(fire.x) - 2, map_sy(fire.z) - 2, 5, 5, RGB15(31, 14, 4) | BIT(15));
+    rect(map_sx(shrine.x) - 2, map_sy(shrine.z) - 2, 5, 5, marker_col(16));
+    rect(map_sx(tower.x) - 2, map_sy(tower.z) - 2, 5, 5, marker_col(17));
     for (int i = 0; i < FOE_N; i++) for (int p = 0; p < FOE_POSTS; p++)
     {
         int x = map_sx(POST[i][p][0]), y = map_sy(POST[i][p][1]);
@@ -1503,7 +1632,7 @@ static void tune_page(void)
 // is 8 KB in 128-byte pages, type 3 is flash and needs a sector erase first. With no chip the pages still work and
 // the panel says so. The record carries a magic word and a checksum, so a blank or damaged save starts from the
 // defaults instead of loading rubbish.
-#define SV_MAGIC 0x32565453u                    // "STV2": the record grew by the music rows
+#define SV_MAGIC 0x33565453u                    // "STV3": the record grew by the three landmarks
 #define SV_BUF   512
 typedef struct
 {
@@ -1515,6 +1644,7 @@ typedef struct
     float pl[PL_N];
     float fk[FOE_N][12];
     float mus[MUS_N];
+    float land[3][3];                        // campfire, shrine, tower: x, z, done
 } StevSave;
 static u32 sv_crc(const u8 *p, u32 n)
 {
@@ -1556,6 +1686,9 @@ static void sv_fill(StevSave *s)
     for (int i = 0; i < PL_N; i++) s->pl[i] = *pl_ptr(i);
     for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) s->fk[f][k] = tune_get(PL_N + f * 12 + k);
     for (int i = 0; i < MUS_N; i++) s->mus[i] = music_get(i);
+    s->land[0][0] = fire.x;   s->land[0][1] = fire.z;   s->land[0][2] = (float)fire.done;
+    s->land[1][0] = shrine.x; s->land[1][1] = shrine.z; s->land[1][2] = (float)shrine.done;
+    s->land[2][0] = tower.x;  s->land[2][1] = tower.z;  s->land[2][2] = (float)tower.done;
     s->crc = sv_crc((u8 *)s + 8, sizeof *s - 8);
 }
 static void sv_save(void)
@@ -1589,6 +1722,9 @@ static void sv_load(void)
     for (int i = 0; i < PL_N; i++) *pl_ptr(i) = s.pl[i];
     for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) tune_set(PL_N + f * 12 + k, s.fk[f][k]);
     for (int i = 0; i < MUS_N; i++) music_set(i, s.mus[i]);
+    fire.x = s.land[0][0];   fire.z = s.land[0][1];   fire.done = (int)s.land[0][2];
+    shrine.x = s.land[1][0]; shrine.z = s.land[1][1]; shrine.done = (int)s.land[1][2];
+    tower.x = s.land[2][0];  tower.z = s.land[2][1];  tower.done = (int)s.land[2][2];
     svDirty = 0; svOK = 1;
 }
 static void tune_defaults(void)
@@ -1603,8 +1739,11 @@ static void layout_defaults(void)
 {
     memcpy(POST, POST_DEF, sizeof POST);
     memcpy(PILL, PILL_DEF, sizeof PILL);
-    spawnX = 0.0f; spawnZ = 18.0f;
+    spawnX = START_X; spawnZ = START_Z;
     chest.x = CHEST_X; chest.z = CHEST_Z;
+    fire.x = FIRE_X;   fire.z = FIRE_Z;   fire.done = 0;
+    shrine.x = SHRINE_X; shrine.z = SHRINE_Z; shrine.done = 0;
+    tower.x = TOWER_X;  tower.z = TOWER_Z;  tower.done = 0;
 }
 static void setup_world(void)
 {

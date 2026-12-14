@@ -1,5 +1,11 @@
 # ICW wrestling on DS — the current build
 
+The file here is the 14 December (evening) build: 2,079,108 B, md5 `97d632f3`. It gives every wrestler the walk to
+the ring (pyro and a name banner, SELECT skips it), the Sims 4 style ARRANGE THE FLAT in the flat (SELECT, D-pad on a
+half-metre grid, L/R for another piece, A keeps, B undoes, the places are saved), and a door line that says who is
+inside on a shift. The save magic is now `ICW8`, so an older save is refused once. The two screenshots from that
+check are `screens/icw_entrance_pyro.png` and `screens/icw_arrange_mode.png`.
+
 `engine/wrestling/nr_wrestling.nds` is the ICW match engine: a real 3D ring, referee, pins, ropes, finishers,
 five match types and body-part damage. The Fight tab (Wrestling) edits the roster and match, then patches the
 edited block into this ROM, so the same build is what the studio exports.

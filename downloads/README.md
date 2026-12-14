@@ -1,3 +1,19 @@
+# ROM pack (14 December 2026, evening): `Notareal_ROMs_all_updated_2026-12-14b.zip`
+7,503,019 B, 38 entries, 28 files, md5 `933b06eb`, the same `roms/<console>` layout as the pack below, with a fresh
+`README.txt` (size and md5 per file). New in it: **ICW Indie Promotion** 2,079,108 B `97d632f3`, the three follow-ups
+of the GTA 5 / The Sims 4 / WWF WrestleMania 2000 study. Every wrestler now walks to the ring, not only the ones with
+their own music: the stage fires two columns of pyro as he comes through the curtain and his name goes up on the bottom
+screen (SELECT still skips it). SELECT in the flat opens ARRANGE THE FLAT: the D-pad slides the chosen piece on a
+half-metre grid, L and R pick another piece you own, A keeps the new place and saves it, B puts it back; floor pieces
+go anywhere, wall pieces slide along their wall. The town's routines were already in the build (each person walks to
+work for the hours in his schedule, goes home at night, the fans leave after eleven); a shop door now says who is
+inside on a shift, like the blips in GTA V. Seen in DeSmuME: the entrance with both pyro columns and the STEVE banner
+(`ds/artifacts/icw_wrestling/screens/icw_entrance_pyro.png`), and ARRANGE after three RIGHT and one UP press, the
+offsets at `+3 -1` and the sofa moved (`screens/icw_arrange_mode.png`). **The save format changed (magic `ICW8`)** to
+hold the furniture places, so an older save is ignored once and the game starts from its defaults. Every other file
+is the earlier 14 December pack, byte for byte. Not verified: the RG DS Plus, the sound, the door line on a normal
+save, and the `ICW7` refusal (no old save was available).
+
 # ROM pack (14 December 2026, latest): `Notareal_ROMs_all_updated_2026-12-14.zip`
 7,477,855 B, 38 files, the same `roms/<console>` layout, with a fresh `README.txt` (size and md5 per file). New in it:
 **ICW Indie Promotion** 2,066,820 B `7180bb42` (all eight new wrestlers walk the town and sit on the arena card, and

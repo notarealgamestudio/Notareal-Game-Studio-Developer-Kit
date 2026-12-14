@@ -240,6 +240,9 @@ extern const char *const SHOP_DESC[SHOP_COUNT];
 extern const int SHOP_COST[SHOP_COUNT];
 /* 1 for a piece that hangs on a wall (posters, a clock, a mirror) and 0 for one that stands on the floor. */
 extern const u8 SHOP_WALL[SHOP_COUNT];
+/* The Sims-style move: each bought piece carries an offset from the spot it was given, in half metres, set
+ * with ARRANGE in the flat and saved. Wall pieces slide along their wall, floor pieces move anywhere. */
+extern signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];
 int cast_fem(int id);            // 1 for a woman (cast.c)
 const char *clock_str(void);     // "MON 09:12"
 void life_advance(int minutes);  // move the clock on; charges the rent when a new day starts

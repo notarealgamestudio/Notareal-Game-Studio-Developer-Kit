@@ -2009,6 +2009,27 @@ static const int BTN[4][4] = { { 8, 128, 58, 42 }, { 70, 128, 58, 42 }, { 132, 1
 
 static void end_match(int wi, const char *how);
 
+/* The stage pyro for an entrance: two columns that fire as the wrestler comes through the curtain and burn
+ * out as he reaches the ramp, like the entrance in WrestleMania 2000. */
+static void entrance_pyro(int t)
+{
+    if (t < 6 || t > 96) return;
+    float k = (t - 6) / 90.0f;
+    poly(k < 0.6f ? 31 : (int)(31 * (1.0f - k) * 1.7f), 9);
+    for (int s = 0; s < 2; s++) {
+        float x = s ? 1.7f : -1.7f;      /* inside the curtain line, so the camera keeps both columns in shot */
+        for (int i = 0; i < 6; i++) {
+            float u = k * 1.4f - i * 0.07f;
+            if (u <= 0) continue;
+            if (u > 1) u = 1;
+            float y = 1.0f + u * (1.8f + i * 0.20f), sz = 0.10f - i * 0.008f;
+            int c = 255 - i * 24;
+            box(x - sz, y, -6.6f - sz, x + sz, y + sz * 3.0f, -6.6f + sz, c, (int)(c * 0.85f), (int)(c * 0.30f));
+        }
+    }
+    poly(31, 0);
+}
+
 int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
@@ -2025,7 +2046,9 @@ int match_run(u16 *subfb, int player, int opp)
     pin_esc = 0; pin_mash_seen = 0;
     ref = (W){ .look = cast_look(C_REF), .x = 1.8f, .z = 0.2f, .yaw = -90, .pose = P_STAND };
     if (match_type != MT_RUMBLE) set_state(&w[1], S_ENTER, 0);
-    int caw_entrance = match_type != MT_RUMBLE && cast_theme(player) != NULL && !skip_player_entrance;
+    /* WrestleMania 2000 gives every wrestler a walk to the ring, not only the ones with their own music:
+     * the name goes up, the pyro goes off, and the crowd answers. */
+    int caw_entrance = match_type != MT_RUMBLE && !skip_player_entrance;
     if (caw_entrance) {                       // created wrestler walks out to their own theme first
         w[0].x = 0; w[0].z = -7.0f; w[0].yaw = 0; w[0].base = -MAT_Y; w[0].pose = P_STAND;
         set_state(&w[0], S_ENTER, 0);
@@ -2089,6 +2112,7 @@ int match_run(u16 *subfb, int player, int opp)
             W *p = &w[ei], *other = &w[1 - ei];
             float goal = ei ? -1.6f : 1.4f;
             seq_tick();
+            if (enter_t == 1) { banner_text(cast_name(p->id), RGB15(31, 27, 10)); sfx(SFX_CROWD); }   // the name, then the pyro
             if (enter_t < 60) { Pose q; taunt_pose(p, &q); pose_lerp(&p->pose, &p->pose, &q, 0.08f); }   // pose on the stage
             else if (walk_in(p, goal)) { set_state(p, S_TAUNT, 70); if (ei) fight_t = 1; }
             if (other->base == 0) { walk_pose(other); other->yaw = face_to(other, p); }
@@ -2275,6 +2299,7 @@ int match_run(u16 *subfb, int player, int opp)
         draw_scene();
         draw_people();
         draw_cage();
+        if (pre_enter >= 0) entrance_pyro(enter_t);      // the pyro on the stage while a man walks out
         glFlush(0);
         swiWaitForVBlank();
         bars();

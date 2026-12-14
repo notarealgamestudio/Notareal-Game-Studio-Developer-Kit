@@ -1,3 +1,33 @@
+## 2026-12-14 - Freebuff - ICW: an entrance for every wrestler, a flat you can rearrange, a town that says who is on shift
+
+Owner: implement the three follow-ups of the GTA 5 / The Sims 4 / WWF WrestleMania 2000 study, then give a new zip
+with all the games.
+
+1. **Pre-match entrance, for everyone (WM2000).** The walk in `match.c` (down the ramp, up the steps, between the
+   ropes, with the wrestler's own theme) existed, but it ran only for a wrestler who had a theme of his own. Every
+   wrestler gets it now. A name banner (`banner_text`) goes up on the bottom screen as he comes out, and
+   `entrance_pyro()` draws two columns of pyro on the stage for 90 frames. SELECT still skips the entrance.
+2. **ARRANGE THE FLAT (The Sims 4).** In the flat, SELECT opens the move mode. The D-pad slides the chosen piece on a
+   half-metre grid and the room is rebuilt for each step, L and R pick another piece you own, A keeps the place and
+   saves it, B puts it back. Every bought piece is shifted by a saved offset (`deco_dx`, `deco_dz`, applied by
+   `DECO_SHIFT` in `apt_fill`). A wall piece slides along its wall only, so a poster never hangs in the middle of the
+   room. The offsets go into the save record, so **the save magic is now `ICW8`** and an older file is refused once.
+3. **The town keeps its routines (GTA V).** The routines were already in the build: `NpcDef` carries a work place, a
+   home, the shift hours and a schedule flag, `npc_update` walks each person to the door of the place that owns the
+   hour, they go home after nine, and the fans leave the street after eleven. What is new is that the routine is
+   visible: the door prompt now says who is inside on a shift until a given hour, like the blips in GTA V.
+
+Seen in DeSmuME on test builds: the entrance with both pyro columns and the STEVE banner
+(`screens/icw_entrance_pyro.png`), and ARRANGE with the sofa after three RIGHT and one UP press, the offsets at
+`+3 -1` and the sofa moved (`screens/icw_arrange_mode.png`). ROM 2,079,108 B, md5 `97d632f3`.
+
+Not verified: the Anbernic RG DS Plus, the sound, the door line on a normal save, and the refusal of an `ICW7` save
+(the old format was not available to try).
+
+Pack: `downloads/Notareal_ROMs_all_updated_2026-12-14b.zip` (7,503,019 B, 38 entries, 28 files, md5 `933b06eb`), the
+same `roms/<console>` folders as the earlier packs, with a fresh `README.txt` of sizes and md5s. The ICW file inside
+is byte for byte the new build; every other file is the earlier 14 December pack.
+
 ## 2026-12-14 - Freebuff - ICW: the opening, rebuilt as a five-shot presentation
 
 Owner: look at GTA 5 (3D open world, strip club, NPCs), The Sims 4 (home customisation, life simulation) and WWF

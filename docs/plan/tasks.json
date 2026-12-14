@@ -2573,6 +2573,28 @@
       "updated": "2026-12-14",
       "notes": "Owner asked for a study of GTA 5 (open world, strip club, NPCs), The Sims 4 (home and life sim) and WWF WrestleMania 2000 (wrestling), and a less mechanical intro. Taken from WM2000: the ramp walk with pyro and a name plate. From GTA V: the wide establishing shot, an eased dolly, letterboxing and a location caption, and cuts on action. From The Sims 4: the calm card at the end. intro.c is now five shots: arena wide + captions, ramp walk + pyro + STEVE plate, through the ropes with VIPER, the lift and slam with a camera shake, then the pull back with the ICW belt and INDIE PROMOTION. The old fall-through-the-screens gimmick is gone; A, START or touch skips from frame one; the studio line is in the letterbox instead of a logo card. ROM 2,076,036 B, md5 4b174185. Seen in DeSmuME: screens 60-63, menu by frame 1200. Not verified: the cut watched at speed, pyro timing against the music, hardware. Suggested next: per-wrestler pre-match entrances, routine-driven town NPCs, grid placement of the flat's furniture.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.104",
+      "phase": 7,
+      "title": "ICW: an entrance for every wrestler, a town that says who is on shift, and a flat you can rearrange",
+      "start_from": [
+        "ds/icw_source/source/match.c",
+        "ds/icw_source/source/rooms.c",
+        "ds/artifacts/icw_wrestling/icw_wrestling.nds"
+      ],
+      "deliverable": "the entrance, the door line and ARRANGE, plus a new ROM and the all-games zip in downloads/",
+      "done_when": "the entrance and ARRANGE are seen in DeSmuME and the new zip holds the new ICW ROM",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.103"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "The three follow-ups of the GTA 5 / Sims 4 / WrestleMania 2000 study. WM2000: the entrance was only played for wrestlers with their own theme; now every wrestler gets it (match_type is not MT_RUMBLE and SELECT not pressed), with a name banner on the bottom screen and two columns of pyro drawn on the stage (entrance_pyro, boxes at x +-1.7, z -6.6, 90 frames). Sims 4: SHOP_WALL already said which pieces hang; every bought piece now hangs off a saved offset (deco_dx/deco_dz, half metres, rooms.c DECO_SHIFT), and SELECT in room 16 opens ARRANGE: D-pad slides the piece on the half-metre grid and rebuilds the room, L/R pick another owned piece, A keeps and saves, B restores. Wall pieces slide along their wall only. GTA V: the routines (NpcDef work/home/sched/w0/w1, npc_update walking to a door, the night curfew) were already in the build; the door prompt now names the person inside on a shift. Save magic ICW8 (deco offsets in the record), so an older save is refused once. Seen in DeSmuME: the entrance with both pyro columns and the STEVE banner (screens/icw_entrance_pyro.png), ARRANGE after three RIGHT and one UP press, +3 -1 and the sofa moved (screens/icw_arrange_mode.png). ROM 2,079,108 B, md5 97d632f3. Pack downloads/Notareal_ROMs_all_updated_2026-12-14b.zip 7,503,019 B, 38 entries, ICW inside byte for byte the new file. Not verified: the RG DS Plus, the sound, the door line on a real save, and whether an old ICW7 save is refused cleanly on hardware.",
+      "notes_end": ""
     }
   ]
 }

@@ -290,6 +290,9 @@ static const RNpc N_JAN[] = { { 102, -0.8f, 2.6f, "HOUSEKEEPER", { "She's out fr
 static Prop aprops[40];
 static Use auses[10];
 static int apt_np, apt_nu;
+/* Where a bought piece has been moved to, in half metres. A wall piece slides along its wall only, so a poster
+ * never floats in the middle of the room; a floor piece goes anywhere on the floor. */
+#define DECO_SHIFT(item) do { float ox = deco_dx[item] * 0.5f, oz = SHOP_WALL[item] ? 0.0f : deco_dz[item] * 0.5f; for (int k = k0; k < n; k++) { aprops[k].x0 += ox; aprops[k].x1 += ox; aprops[k].z0 += oz; aprops[k].z1 += oz; } } while (0)
 static void apt_fill(void)
 {
     int n = 0, m = 0;
@@ -302,59 +305,79 @@ static void apt_fill(void)
     aprops[n++] = (Prop){ -0.4f, -3.9f, 1.8f, -3.86f, 0.9f, 1.7f, 40, 40, 46 };          // the window
     aprops[n++] = (Prop){ -0.2f, -3.86f, 1.6f, -3.84f, 0.98f, 1.62f, 160, 210, 240 };
     aprops[n++] = (Prop){ 3.0f, -3.9f, 3.6f, -3.85f, 1.9f, 2.2f, 40, 44, 52 };            // the wall light
-    if (owned & (1u << SHOP_RUG)) aprops[n++] = (Prop){ -2.6f, -0.8f, 1.6f, 2.2f, 0, 0.02f, 150, 40, 60 };
+    if (owned & (1u << SHOP_RUG)) { int k0 = n; aprops[n++] = (Prop){ -2.6f, -0.8f, 1.6f, 2.2f, 0, 0.02f, 150, 40, 60 }; DECO_SHIFT(SHOP_RUG); }
     if (owned & (1u << SHOP_SOFA)) {
+        int k0 = n;
         aprops[n++] = (Prop){ -2.2f, 1.8f, 1.4f, 2.9f, 0, 0.5f, 40, 90, 60 };
         aprops[n++] = (Prop){ -2.3f, 2.7f, 1.5f, 3.0f, 0.5f, 0.95f, 52, 110, 74 };
+        DECO_SHIFT(SHOP_SOFA);
     }
     if (owned & (1u << SHOP_LAMP)) {
+        int k0 = n;
         aprops[n++] = (Prop){ 3.4f, -0.2f, 3.7f, 0.1f, 0, 1.5f, 60, 60, 68 };
         aprops[n++] = (Prop){ 3.1f, -0.5f, 4.0f, 0.4f, 1.5f, 1.85f, 250, 226, 150 };
+        DECO_SHIFT(SHOP_LAMP);
     }
     /* ---- the floor: more furniture for the same open space, each piece with its own corner */
     if (owned & (1u << SHOP_CHAIR)) {
+        int k0 = n;
         aprops[n++] = (Prop){ 1.8f, 1.6f, 3.0f, 2.8f, 0, 0.45f, 120, 30, 44 };
         aprops[n++] = (Prop){ 1.9f, 2.6f, 2.9f, 2.9f, 0.45f, 0.95f, 150, 40, 56 };
+        DECO_SHIFT(SHOP_CHAIR);
     }
     if (owned & (1u << SHOP_TABLE)) {
+        int k0 = n;
         aprops[n++] = (Prop){ -0.6f, 0.3f, 0.8f, 1.2f, 0.42f, 0.5f, 150, 110, 70 };
         aprops[n++] = (Prop){ -0.4f, 0.5f, 0.6f, 1.0f, 0.5f, 0.54f, 210, 180, 130 };
+        DECO_SHIFT(SHOP_TABLE);
     }
     if (owned & (1u << SHOP_PLANT)) {
+        int k0 = n;
         aprops[n++] = (Prop){ -4.6f, 2.2f, -3.9f, 2.9f, 0, 0.45f, 170, 120, 84 };
         aprops[n++] = (Prop){ -4.5f, 2.3f, -4.0f, 2.8f, 0.45f, 1.4f, 60, 130, 66 };
+        DECO_SHIFT(SHOP_PLANT);
     }
     /* ---- the walls: every wall piece hangs on a wall, each in its own place, so facing a wall is how you
      * see what you bought. The back wall holds the three posters and the clock; the mirror is on the side wall. */
     /* each wall piece is a dark frame with the art inside it, so a poster reads as a poster and not as a
      * coloured rectangle on the plaster */
     if (owned & (1u << SHOP_POSTER)) {
+        int k0 = n;
         aprops[n++] = (Prop){ -1.8f, -3.9f, 0.2f, -3.86f, 1.15f, 2.05f, 40, 32, 26 };
         aprops[n++] = (Prop){ -1.7f, -3.86f, 0.1f, -3.84f, 1.25f, 1.95f, 190, 40, 58 };
         aprops[n++] = (Prop){ -1.7f, -3.84f, 0.1f, -3.83f, 1.55f, 1.70f, 240, 226, 200 };
+        DECO_SHIFT(SHOP_POSTER);
     }
     if (owned & (1u << SHOP_POSTER_MANY)) {
+        int k0 = n;
         aprops[n++] = (Prop){ -4.6f, -3.9f, -3.0f, -3.86f, 1.1f, 2.05f, 40, 30, 28 };
         aprops[n++] = (Prop){ -4.5f, -3.86f, -3.1f, -3.84f, 1.2f, 1.95f, 214, 176, 52 };
         aprops[n++] = (Prop){ -4.5f, -3.84f, -3.1f, -3.83f, 1.45f, 1.70f, 190, 30, 44 };   /* the mask band */
+        DECO_SHIFT(SHOP_POSTER_MANY);
     }
     if (owned & (1u << SHOP_POSTER_BELT)) {
+        int k0 = n;
         aprops[n++] = (Prop){ 1.0f, -3.9f, 3.0f, -3.86f, 1.1f, 2.05f, 40, 32, 26 };
         aprops[n++] = (Prop){ 1.1f, -3.86f, 2.9f, -3.84f, 1.2f, 1.95f, 30, 26, 34 };
         aprops[n++] = (Prop){ 1.3f, -3.84f, 2.7f, -3.83f, 1.55f, 1.70f, 236, 200, 80 };   /* the gold */
+        DECO_SHIFT(SHOP_POSTER_BELT);
     }
     if (owned & (1u << SHOP_CLOCK)) {
+        int k0 = n;
         aprops[n++] = (Prop){ 3.5f, -3.9f, 4.1f, -3.86f, 2.1f, 2.6f, 40, 34, 30 };
         aprops[n++] = (Prop){ 3.56f, -3.86f, 4.04f, -3.84f, 2.16f, 2.54f, 240, 238, 230 };
         aprops[n++] = (Prop){ 3.78f, -3.84f, 3.82f, -3.83f, 2.20f, 2.44f, 40, 40, 46 };  /* the hands */
+        DECO_SHIFT(SHOP_CLOCK);
     }
     if (owned & (1u << SHOP_MIRROR)) {
+        int k0 = n;
         aprops[n++] = (Prop){ 4.85f, -1.3f, 4.9f, 0.5f, 0.95f, 2.25f, 50, 40, 30 };
         aprops[n++] = (Prop){ 4.83f, -1.2f, 4.86f, 0.4f, 1.05f, 2.15f, 200, 214, 226 };
+        DECO_SHIFT(SHOP_MIRROR);
     }
-    if (owned & (1u << SHOP_CONSOLE)) aprops[n++] = (Prop){ 3.9f, -2.7f, 4.3f, -2.0f, 1.0f, 1.12f, 40, 40, 48 };
-    if (owned & (1u << SHOP_JEWELRY)) aprops[n++] = (Prop){ 3.0f, -2.6f, 3.8f, -2.2f, 1.0f, 1.12f, 240, 200, 70 };
-    if (owned & (1u << SHOP_FOOD)) aprops[n++] = (Prop){ 2.6f, 1.2f, 3.4f, 1.7f, 1.02f, 1.18f, 200, 160, 90 };
+    if (owned & (1u << SHOP_CONSOLE)) { int k0 = n; aprops[n++] = (Prop){ 3.9f, -2.7f, 4.3f, -2.0f, 1.0f, 1.12f, 40, 40, 48 }; DECO_SHIFT(SHOP_CONSOLE); }
+    if (owned & (1u << SHOP_JEWELRY)) { int k0 = n; aprops[n++] = (Prop){ 3.0f, -2.6f, 3.8f, -2.2f, 1.0f, 1.12f, 240, 200, 70 }; DECO_SHIFT(SHOP_JEWELRY); }
+    if (owned & (1u << SHOP_FOOD)) { int k0 = n; aprops[n++] = (Prop){ 2.6f, 1.2f, 3.4f, 1.7f, 1.02f, 1.18f, 200, 160, 90 }; DECO_SHIFT(SHOP_FOOD); }
     auses[m++] = (Use){ -3.2f, -1.2f, U_BED, 0, "THE BED", "Sleep until seven in the morning." };
     auses[m++] = (Use){ -1.0f, -3.5f, U_LOOK, 0, "THE WINDOW", "Lakewood's main road, the buses, the ring truck going by. It is not much of a view. It is yours." };
     auses[m++] = (Use){ 3.6f, 1.6f, U_LOOK, 0, "THE KITCHEN", owned & (1u << SHOP_FOOD) ? "The basket from Walton Market. Bread, eggs, coffee." : "A counter, a stove and nothing in either of them." };
@@ -984,6 +1007,12 @@ void room_run(u16 *sub, int player, int id)
     wake_scene(sub, player, WAKE_TEST, "YOUR PLACE");
 #endif
     int talk = -1, line = 0, redraw = 1, shop = -1;
+    /* ARRANGE: the Sims 4's build mode, cut down to what a DS can show. SELECT in the flat picks a piece you own;
+     * the pad slides it on a half-metre grid, L and R pick another piece, A keeps the new place and B puts it back. */
+    int arr = -1, arr_ox = 0, arr_oz = 0;
+#ifdef ROOM_ARRANGE
+    arr = ROOM_ARRANGE; arr_ox = deco_dx[arr]; arr_oz = deco_dz[arr];   // test hook: ARRANGE is already open
+#endif
 #ifdef ROOM_SHOP
     shop = 0;                                       // test hook: the furniture aisle is already open
 #endif
@@ -994,8 +1023,33 @@ void room_run(u16 *sub, int player, int id)
         frame++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
+        if (arr < 0 && shop < 0 && talk < 0 && !note && id == 16 && (kd & KEY_SELECT)) {
+            int i = 0; while (i < SHOP_COUNT && !(owned >> i & 1)) i++;
+            if (i < SHOP_COUNT) { arr = i; arr_ox = deco_dx[i]; arr_oz = deco_dz[i]; sfx(SFX_UI); redraw = 1; kd = 0; }
+        }
+        if (arr >= 0) {
+            int moved = 0;
+            if (kd & KEY_LEFT) { deco_dx[arr]--; moved = 1; }
+            if (kd & KEY_RIGHT) { deco_dx[arr]++; moved = 1; }
+            if (kd & KEY_UP) { if (!SHOP_WALL[arr]) deco_dz[arr]--; moved = 1; }
+            if (kd & KEY_DOWN) { if (!SHOP_WALL[arr]) deco_dz[arr]++; moved = 1; }
+            if (deco_dx[arr] > 8) deco_dx[arr] = 8; if (deco_dx[arr] < -8) deco_dx[arr] = -8;
+            if (deco_dz[arr] > 6) deco_dz[arr] = 6; if (deco_dz[arr] < -6) deco_dz[arr] = -6;
+            if (moved) { room_for(16); build(r); redraw = 1; sfx(SFX_UI); }
+            if (kd & (KEY_L | KEY_R)) {
+                int step = (kd & KEY_R) ? 1 : SHOP_COUNT - 1;
+                for (int i = 0; i < SHOP_COUNT; i++) { arr = (arr + step) % SHOP_COUNT; if (owned >> arr & 1) break; }
+                arr_ox = deco_dx[arr]; arr_oz = deco_dz[arr]; redraw = 1; sfx(SFX_UI);
+            }
+            if (kd & KEY_A) { arr = -1; game_save(); sfx(SFX_OK); redraw = 1; }
+            else if (kd & (KEY_B | KEY_START)) {
+                deco_dx[arr] = (signed char)arr_ox; deco_dz[arr] = (signed char)arr_oz;
+                room_for(16); build(r); arr = -1; redraw = 1;
+            }
+            kd = 0; kh = 0;
+        }
         float dx = 0, dz = 0;
-        if (talk < 0 && !note) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
+        if (talk < 0 && !note && arr < 0) { if (kh & KEY_LEFT) dx -= 1; if (kh & KEY_RIGHT) dx += 1; if (kh & KEY_UP) dz -= 1; if (kh & KEY_DOWN) dz += 1; }
         speed = 0;
         if (dx || dz) {
             float l = sqrtf(dx * dx + dz * dz), sp = (kh & KEY_R) ? 0.075f : 0.045f;   /* R runs; B is not a run key */
@@ -1114,6 +1168,15 @@ void room_run(u16 *sub, int player, int id)
             } else if (note) { draw_text(fb, font_big_bin, 10, 96, note_title, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, note, RGB15(31, 31, 31)); }
             else if (near_u >= 0) { draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31)); }
             else if (near_n >= 0) { sprintf(b, "A: TALK TO %s", r->n[near_n].name); draw_text(fb, font_ui_bin, 8, 140, b, RGB15(31, 31, 31)); }
+            if (arr >= 0) {
+                fill_rect(fb, 4, 84, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 84, 252, 85, RGB15(29, 23, 7));
+                draw_text(fb, font_big_bin, 10, 87, "ARRANGE THE FLAT", RGB15(31, 26, 8));
+                draw_text(fb, font_big_bin, 10, 106, SHOP_NAME[arr], RGB15(31, 31, 31));
+                sprintf(b, "%s%d  %s%d", deco_dx[arr] < 0 ? "-" : "+", deco_dx[arr] < 0 ? -deco_dx[arr] : deco_dx[arr],
+                        deco_dz[arr] < 0 ? "-" : "+", deco_dz[arr] < 0 ? -deco_dz[arr] : deco_dz[arr]);
+                draw_text(fb, font_ui_bin, 10, 126, b, RGB15(24, 24, 30));
+                draw_text(fb, font_ui_bin, 10, 138, SHOP_WALL[arr] ? "Hangs on the wall. L/R: next piece." : "It slides on half a metre. L/R: next piece.", RGB15(20, 21, 27));
+            }
             if (shop >= 0) {
                 fill_rect(fb, 4, 84, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 84, 252, 85, RGB15(29, 23, 7));
                 draw_text(fb, font_big_bin, 10, 87, "THE FURNITURE AISLE", RGB15(31, 26, 8));
@@ -1131,6 +1194,8 @@ void room_run(u16 *sub, int player, int id)
                 draw_text_fit(fb, font_ui_bin, 128, 174, note ? note : SHOP_DESC[shop], RGB15(26, 28, 31), 246);
                 draw_text(fb, font_ui_bin, 6, 183, "A: BUY   X: SELL   B: LEAVE", RGB15(28, 26, 12));
             }
+            else if (arr >= 0) draw_text(fb, font_ui_bin, 6, 175, "PAD: MOVE   L/R: NEXT   A: KEEP   B: UNDO", RGB15(28, 26, 12));
+            else if (id == 16) draw_text(fb, font_ui_bin, 6, 175, "A: USE   SELECT: ARRANGE   YELLOW MAT: EXIT", RGB15(20, 21, 27));
             else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
             ui_flip(sub);
         }

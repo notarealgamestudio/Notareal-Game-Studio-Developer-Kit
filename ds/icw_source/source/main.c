@@ -180,7 +180,12 @@ int main(void)
     movein = MATCH_PARTNER;                         // test hook: the partner is at ringside
 #endif
 #ifdef MATCH_TEST
-    { extern int skip_player_entrance; skip_player_entrance = 1; } match_type = 0; match_run(sub, C_STEVE, C_VIPER);
+#ifdef MATCH_ENTRANCE
+    { extern int skip_player_entrance; skip_player_entrance = 0; }   // test build: the entrance plays, for a screenshot
+#else
+    { extern int skip_player_entrance; skip_player_entrance = 1; }
+#endif
+    match_type = 0; match_run(sub, C_STEVE, C_VIPER);
 #endif
 #ifdef HOUSE_TEST
     house_run(sub, 0);

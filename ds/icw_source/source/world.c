@@ -724,6 +724,7 @@ u16 owned;
 u8 food_days;                    // days the Walton Market food basket lasts
 signed char dating = -1, movein = -1;
 u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
+signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];   // where the flat's furniture has been moved to
 signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
 u8 player_belts;
 const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITLE", "ICW EXTREME TITLE" };
@@ -748,6 +749,7 @@ void life_new_game(void)
     memset(love_pts, 0, sizeof love_pts);
     lover = 0; lover_gift = 0;
     memset(club_like, 0, sizeof club_like); memset(club_tips, 0, sizeof club_tips); club_num = 0;
+    memset(deco_dx, 0, sizeof deco_dx); memset(deco_dz, 0, sizeof deco_dz);
     show_wins = 0; show_msg_t = 0;
     food_days = 0; life_note_t = 0;
     job_shift_day = -1;                            // a shift is once a day, and a new game has not worked yet
@@ -1207,6 +1209,17 @@ static void phone_draw(float px, float pz, float pyaw)
             else if (show_night()) { sprintf(card, "SHOW NIGHT. %s IS BOOKED. THE PURSE IS DOUBLE.", cast_name(card_opponent())); dtxt = card; }
             else if (player_belts & BIT(BELT_WORLD)) dtxt = "The champ is home. Doors open at seven.";
             else dtxt = "Doors open at seven. A practice match pays half.";
+        } else {
+            /* GTA V keeps people where their day says they should be, and so does this town: the door tells you
+             * who is on a shift in there right now, which is how the routines read without a map of blips. */
+            int h = clock_min / 60;
+            for (int i = 0; i < nn; i++) {
+                const NpcDef *d = N[i].d;
+                if (!d->sched || d->work != prompt_door || h < d->w0 || h >= d->w1) continue;
+                sprintf(card, "%s is inside, on a shift until %d:00.", d->name, d->w1);
+                dtxt = card;
+                break;
+            }
         }
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));

@@ -158,7 +158,7 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
-#if !defined(SKATE_TEST) && !defined(MATCH_TEST)
+#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST)
     intro_run(sub);
 #endif
 #ifdef WORLD_TEST
@@ -182,6 +182,9 @@ int main(void)
 #ifdef HOUSE_TEST
     house_run(sub, 0);
 #endif
+#ifdef WORLD_TEST
+    { void world_run(u16 *, int); world_run(sub, WORLD_TEST); }   // test build: straight into a town, as a wrestler
+#endif
 #ifdef ARCADE_TEST
     { void arcade_test(u16 *, int); arcade_test(sub, ARCADE_TEST); }
 #endif
@@ -190,6 +193,9 @@ int main(void)
 #ifdef ROOM_PARTNER
       movein = ROOM_PARTNER; dating = ROOM_PARTNER; apartment = 1; money = 500;
       owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;   // test build: a furnished flat with company
+#endif
+#ifdef ROOM_DECOR
+      apartment = 1; money = 900; owned = (u16)((1u << SHOP_COUNT) - 1); food_days = 7;   // test build: every decoration bought
 #endif
       room_run(sub, C_STEVE, ROOM_TEST); }
 #endif

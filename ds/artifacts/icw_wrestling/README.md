@@ -22,6 +22,19 @@ confirm, B to go back; in the match A strikes, B grapples, Y pins, X taunts.
 No ARM toolchain is installed in this workspace, so the engine binary here is the prebuilt one: data-only
 changes (roster, looks, faces, match type, rules byte) ship by re-exporting the ROM from the studio's Fight tab.
 
+## Current build (14 December 2026)
+
+`icw_wrestling.nds` is 2,112,900 B (md5 `735c7868`), rebuilt in this workspace with BlocksDS. What is new in it:
+MANY, TAMMI, CORY and SALLY in the last four roster slots (faces painted by `tools/gen_four_faces.py`, no photos
+arrived); alcohol (two drinks slower and stronger, past eight the camera banks, the phone picture rolls and the pickup
+fights you); weekly pay, with Goodwill and the Chinese buffet paying every two weeks; a work rate built from shifts and
+match grades; six levels of friendship with their own greetings and answers; a separate motel room and house room, so
+Steve and Rebecca's trailer is in one place only; and 14 decorations for the flat, with the wall pieces on the walls.
+
+Screens 50 to 55 were taken from test builds that start in a town, in the flat or with the drinks already counted:
+`50_dialogue_friend6`, `51_dialogue_week_answer`, `52_furniture_aisle`, `53_flat_decorated`, `54_drunk_wobble` and
+`55_roster_four_new` (the roster shot is the shipped ROM). NOT PLAYED on hardware.
+
 ## Current build (12 December 2026)
 
 `icw_wrestling.nds` is 1,984,900 B (md5 `7694c9a1`). The NOTAREAL POCKET handheld you buy for $60 at Walton Market or

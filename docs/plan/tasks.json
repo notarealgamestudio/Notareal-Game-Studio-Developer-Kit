@@ -2513,6 +2513,27 @@
       "updated": "2026-12-14",
       "notes": "Owner: 'do all of those things and once somari maker is finished give me a zip with all the updated ROMs'. Built all ten: medals in the clear byte (bit0 clear, bit1/2 medals, second hidden behind every coin or no hits), eight lessons with a save byte and a TRY IT that opens the tab, slot cards, parts locked until 16 medals, a base32 course code typed 12 characters a pass or carried as a .code file, EXPORT refused until the course is cleared, LUCKY random pick, a parts/objects counter on the editor bar, start/goal frames on the editor top screen, and the medal row on the play HUD. Save magic is now SOMARIMK3 with a SaveX_OLD read path. Seen in DeSmuME: every screen (shots/somari_maker_*.png), and a test build decoding and re-encoding its own 103-character code printed ROUND TRIP OK. Tests 41/41. Not verified: a medal handed out by a real clear, the chip and SD save paths, the tapped keypad, hardware.",
       "notes_end": ""
+    },
+    {
+      "id": "WP-7.101",
+      "phase": 7,
+      "title": "ICW: four new wrestlers, alcohol, paydays, a work rate, one of each building, and a flat you fill",
+      "start_from": [
+        "ds/icw_source/source/cast.c",
+        "ds/icw_source/source/world.c",
+        "ds/icw_source/source/rooms.c",
+        "ds/icw_source/tools/gen_four_faces.py"
+      ],
+      "deliverable": "the four wrestlers, drink, weekly/biweekly pay, dialogue levels, the two new rooms and 14 decorations",
+      "done_when": "each item is on screen in DeSmuME and the source agrees with itself",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-14",
+      "notes": "Owner said the four other wrestlers' faces are on GitHub; no file named MANY, TAMMI, CORY or SALLY exists in the repo (git fetch plus git ls-files), so tools/gen_four_faces.py paints their 64x64 faces and 46x46 cards from the description. Slots 9-12 are the four, with themes, fame and TAMMI's $2,000 trust fund. Drink is a counter in world.c: $4 at the Palomino bar or the Quick Mart cooler, 82% walk speed and 125% damage at two, camera bank plus a line-rolling phone plus a pulling, throttle-limited pickup past eight, one drink worn off per game hour. Pay: a shift banks wage_owed and pays out on job_pay_day, every 7 days except Goodwill and the new JOB_BUFFET at 14. work_rate() (shifts plus match grades, 0..10) adds to pay, changes a friend's line and multiplies the purse by fame. Rooms 19 THE MOTEL ROOM and 20 A HOUSE end the duplicated Steve and Rebecca homes. Six dialogue levels with their own greetings and three new answers; extra answers are indexed by order, not by key. 14 decorations with SHOP_WALL deciding wall or floor. Save magic ICW6. Seen in DeSmuME: screens 50-55. Tests 22/22 and 7/7. Not verified: the new rooms entered from the street, a real payday after seven days, a beer bought at the counter, the pickup driven drunk, a match with the strength bonus, the tapped UI, hardware.",
+      "notes_end": ""
     }
   ]
 }

@@ -171,10 +171,24 @@ void intro_run(u16 *sub);
 extern int money;
 /* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
  * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */
-extern signed char friend_pts[24];   // one slot per person you can befriend; the NpcDef names its slot
+extern signed char friend_pts[32];   // one slot per person you can befriend; the NpcDef names its slot
 extern signed char love_pts[4];      // the romance points of the three women of Ponyville (slot 1..3)
 extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
 extern signed char lover_gift;  // 1 once her present has been paid
+
+/* ---- alcohol (world.c owns it, match.c and caw.c read it)
+ * Two drinks make you slower and stronger. Past eight the town swims, the pad fights you and the pickup is
+ * a handful. One drink wears off every game hour. */
+extern int drinks;
+int drunk_level(void);          // 0 sober, 1 slower and stronger, 2 the screen swims
+int drink_power(void);          // the damage multiplier for a wrestler who has had a couple
+
+/* ---- work rate: shifts worked and the critic's grades in the ring, 0..10. The town talks about it. */
+extern int ring_grade_sum, ring_matches;
+int work_rate(void);
+int cast_fame(int id);          // 0 nobody knows them, 3 a household name
+int cast_cash(int id);          // money that comes with the character on a fresh save
+extern int start_bonus_paid;    // a starting cash bonus is paid once per save
 
 /* ---- the life sim (world.c owns the state, caw.c saves it, rooms.c and match.c read it)
  * The town runs on a clock. Each person walks to work in the morning and home at night, so the streets change
@@ -197,16 +211,25 @@ extern signed char belt_holder[3];   // C_CAST id holding each belt, or -1 for v
 extern u8 player_belts;          // bit 0 ICW World, bit 1 ICW Women's, bit 2 ICW Extreme
 enum { BELT_WORLD, BELT_WOMENS, BELT_EXTREME, BELT_COUNT };
 extern const char *const BELT_NAME[BELT_COUNT];
-enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_COUNT };
-extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF
-extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift
+enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_COUNT };
+extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF, BUFFET CREW
+extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift, banked to payday
 extern const int JOB_ROOM[JOB_COUNT];           // the room id (rooms.c) where a shift is worked
 extern const int JOB_BLDG[JOB_COUNT];           // the building in Lakewood's list where you apply
+/* The wage is paid on a payday, not at the end of the shift: seven days for most jobs and fourteen for
+ * Goodwill and the Chinese buffet, the two places the owner named as biweekly. */
+extern const int JOB_PERIOD[JOB_COUNT];
 extern int job_shift_day;                       // the day of the last shift, so a reload cannot work twice
-enum { SHOP_FOOD, SHOP_CONSOLE, SHOP_JEWELRY, SHOP_RUG, SHOP_LAMP, SHOP_POSTER, SHOP_PLANT, SHOP_SOFA, SHOP_COUNT };
+extern int wage_owed;                           // money worked for and not paid yet
+extern int job_pay_day;                         // the day the next payday falls on
+extern int shifts_done;                         // shifts worked, which is half of the work rate
+enum { SHOP_FOOD, SHOP_CONSOLE, SHOP_JEWELRY, SHOP_RUG, SHOP_LAMP, SHOP_POSTER, SHOP_PLANT, SHOP_SOFA,
+       SHOP_POSTER_MANY, SHOP_POSTER_BELT, SHOP_CHAIR, SHOP_TABLE, SHOP_CLOCK, SHOP_MIRROR, SHOP_COUNT };
 extern const char *const SHOP_NAME[SHOP_COUNT];
 extern const char *const SHOP_DESC[SHOP_COUNT];
 extern const int SHOP_COST[SHOP_COUNT];
+/* 1 for a piece that hangs on a wall (posters, a clock, a mirror) and 0 for one that stands on the floor. */
+extern const u8 SHOP_WALL[SHOP_COUNT];
 int cast_fem(int id);            // 1 for a woman (cast.c)
 const char *clock_str(void);     // "MON 09:12"
 void life_advance(int minutes);  // move the clock on; charges the rent when a new day starts

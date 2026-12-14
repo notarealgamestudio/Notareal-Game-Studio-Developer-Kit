@@ -674,6 +674,8 @@ static void bars(void)
 static void hurt(W *d, int dmg)
 {
     if (d->hp_max <= 0) d->hp_max = 100;
+    /* A wrestler who has had a couple of drinks hits harder: the town's beer is a buff in the ring. */
+    if (d == &w[1] && drink_power() > 4) dmg = dmg * drink_power() / 4;
     dmg = (dmg * 3 + 2) / 5;
     d->health -= dmg; if (d->health < 0) d->health = 0;
     d->recent += dmg; if (d->recent > 60) d->recent = 60;

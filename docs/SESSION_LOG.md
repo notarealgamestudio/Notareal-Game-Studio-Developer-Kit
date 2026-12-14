@@ -1,3 +1,59 @@
+## 2026-12-14 - Freebuff - ICW: four new wrestlers, drink, paydays, a work rate, one of each building, and a flat you fill
+
+Owner: the four other wrestlers' faces are on GitHub (MANY, TAMMI, CORY, SALLY), plus alcohol, no duplicate buildings,
+dialogue that changes with friendship, weekly and biweekly pay, a work rate that people notice, and Sim-style
+decorating.
+
+**The faces are not in the repository.** `git fetch` and `git ls-files` find no file named MANY, TAMMI, CORY or SALLY,
+and `origin/main` has not moved. Only the eight earlier wraps (Bmac to Yi) are there. So `tools/gen_four_faces.py`
+paints the four heads from the owner's description in the same 64x64 face / 46x46 card format as everyone else, and
+prints a contact sheet at `ds/docs/icw_four_faces_preview.png`. Drop a photo wrap in `refs/photos` and the tool can
+cut a real face instead.
+
+What changed in `ds/icw_source`:
+1. Slots 9 to 12 are MANY (masked luchador, gold and red, fame 3), TAMMI (blonde, rich: a $2,000 trust fund paid once
+   per save), CORY (the son of a legend, fame 2, the crowd is there for the name) and SALLY (red curls, a curvy build
+   in skimpy gear, the dancer from the Palomino). Each has a theme, a finisher and a home on the street; four open
+   cast slots are gone, all twelve are wrestlers.
+2. Alcohol: `drinks` on the player, $4 a beer at the Palomino bar and the Quick Mart cooler, one drink wears off each
+   game hour. Two drinks make you walk at 82% speed and hit for 125%; past eight the camera banks, the phone picture
+   rolls line by line like a bad aerial, and the pickup pulls, loses top speed and takes half the throttle.
+3. No duplicate buildings: the motel and the houses on Maple St, West End, The Blocks and the creek each had their own
+   door open on Steve and Rebecca's trailer or farmhouse. Rooms 19 (THE MOTEL ROOM) and 20 (A HOUSE) are new, with
+   their own furniture and tenant; the trailer and the farmhouse now belong to them alone.
+4. Dialogue changes with each level: six levels (stranger, talked once, friend, one of theirs, dating, moved in), each
+   with its own greeting; a stranger is offered WHO ARE YOU?, a friend at 5 points is offered HOW IS YOUR WEEK GOING?,
+   and the person you are seeing gets SAY SOMETHING SWEET. The extra answers are numbered by the order they are
+   offered, so a level that has no extra never leaves a blank row.
+5. Pay: a shift banks its wage (`wage_owed`) and the money arrives on payday. Quick Mart, the gym and the diner pay
+   every 7 days; Goodwill and the Chinese buffet pay every 14, as the owner asked. The buffet also hires now
+   (`JOB_BUFFET`, its own counter and HELP WANTED sign).
+6. Work rate (`work_rate()`, 0..10) from shifts worked and the critic's grades in the ring: it adds a little to each
+   shift's pay, it changes what a friend says about your week, and a famous wrestler's purse is worth 10% more per fame
+   point.
+7. The flat: 14 things to buy instead of 8, so there are three posters, a clock and a mirror for the walls and an
+   armchair, a coffee table and a sofa for the floor. `SHOP_WALL` says which is which, each wall piece hangs on a wall
+   in its own place with a frame, and each floor piece has its own corner. The furniture aisle is two columns of seven
+   with the description on the footer.
+
+The save record grew (32 friend slots, drinks, the banked wage, the payday, the work rate and the trust fund), so the
+save magic is now `ICW6`; an `ICW5` file is refused and a new game starts. Say so to the owner before they report a
+lost save.
+
+Seen in DeSmuME: `screens/50_dialogue_friend6.png` (the friend-level greeting at FRIEND 6), `51_dialogue_week_answer.png`
+(the five answers with HOW IS YOUR WEEK GOING?), `52_furniture_aisle.png` (14 items, two columns), `53_flat_decorated.png`
+(every decoration bought: framed posters on the wall, sofa, armchair, table, lamp, plant, rug), `54_drunk_wobble.png`
+(nine drinks: the banked top screen and the rolling phone) and `55_roster_four_new.png` (page 2 of the picker with
+MANY, TAMMI, CORY and SALLY).
+
+ROM 2,112,900 B, md5 `735c78683152188957a73d4bdb44eaef`; artifact `ds/artifacts/icw_wrestling/icw_wrestling.nds`.
+`node ds/tests/test_wrestle_ds.js` 22 of 22, `node ds/tests/test_readme.js` 7 of 7.
+
+Not checked: the two new rooms walked into from the street (they were built and the IDs are wired, but no door was
+opened), a payday actually landing after seven days of play, a beer bought at the counter (the effects were shown on
+test builds that set `drinks`), the pickup driven while drunk, a match fought with the strength bonus, the tapped UI,
+and hardware.
+
 ## 2026-12-14 - Freebuff - Somari Maker: the ten Mario Maker 3DS upgrades
 
 Owner: "fantastic do all of those things and once somari maker is finished give me a zip file with all the updated ROMs".

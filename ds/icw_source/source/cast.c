@@ -26,6 +26,10 @@
 #include "fc_misty_bin.h"
 #include "fc_victor_bin.h"
 #include "fc_yi_bin.h"
+#include "fc_many_bin.h"
+#include "fc_tammi_bin.h"
+#include "fc_cory_bin.h"
+#include "fc_sally_bin.h"
 #include "por_steve_bin.h"
 #include "por_austin_bin.h"
 #include "por_python_bin.h"
@@ -49,6 +53,10 @@
 #include "por_misty_bin.h"
 #include "por_victor_bin.h"
 #include "por_yi_bin.h"
+#include "por_many_bin.h"
+#include "por_tammi_bin.h"
+#include "por_cory_bin.h"
+#include "por_sally_bin.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
@@ -58,6 +66,9 @@ void theme_preset(Theme *t, int p);
 typedef struct {
     const char *name; const void *face, *por; u16 skin; u8 hs, fem; float build, height;
     u16 hair, hair2, top, pants, boots, accent; u8 overalls, stripes, vest, sleeveless, fin, heel, lodonly, face64;
+    /* fame: how well the town already knows the name (0 nobody, 3 a household name). It adds to the purse
+     * and to the crowd. cash: money that comes with the character on a fresh save. */
+    u8 fame; int cash;
 } Def;
 
 static Def D[C_COUNT];
@@ -68,16 +79,7 @@ static int th_ready;
 
 const char *FIN_NAME[4] = { "BARN BURNER!", "GRAVEYARD SHIFT!", "SNAKE BITE!", "FOREHEAD TAP!" };
 
-/* The twelve open slots carry this plate until a real face arrives: a gold plus on a dark plate. */
-static u16 slot_por[46 * 46];
-static void open_portrait(void)
-{
-    if (slot_por[0]) return;
-    for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++)
-        slot_por[y * 46 + x] = (x < 2 || y < 2 || x > 43 || y > 43) ? RGB15(4, 4, 7) : RGB15(13, 14, 20);
-    for (int y = 20; y < 26; y++) for (int x = 11; x < 35; x++) slot_por[y * 46 + x] = RGB15(31, 26, 8);
-    for (int y = 11; y < 35; y++) for (int x = 20; x < 26; x++) slot_por[y * 46 + x] = RGB15(31, 26, 8);
-}
+/* Every slot in the table is a finished wrestler now, so there is no placeholder card left. */
 
 static void defs(void)
 {
@@ -110,14 +112,12 @@ static void defs(void)
     D[C_SLOT6]  = (Def){ "MISTY", fc_misty_bin, por_misty_bin, SKIN_MISTY, HAIR_LONG, 1, 0.96f, 0.95f, R8(224, 196, 124), R8(190, 150, 80), R8(212, 44, 60), R8(240, 240, 236), R8(212, 44, 60), R8(255, 255, 255), .fin = 2, .face64 = 1 };   // Papa G's Pizza, flirts with everyone
     D[C_SLOT7]  = (Def){ "VICTOR", fc_victor_bin, por_victor_bin, SKIN_VICTOR, HAIR_SHORT, 0, 1.02f, 0.97f, R8(170, 168, 162), R8(170, 168, 162), R8(112, 86, 56), R8(70, 62, 50), R8(40, 34, 28), R8(160, 30, 40), .fin = 3, .heel = 1, .face64 = 1 };   // academic, politics and history
     D[C_SLOT8]  = (Def){ "YI", fc_yi_bin, por_yi_bin, SKIN_YI, HAIR_LONG, 1, 0.94f, 0.92f, R8(20, 18, 20), R8(20, 18, 20), R8(180, 30, 40), R8(32, 34, 44), R8(24, 24, 28), R8(240, 200, 60), .fin = 2, .face64 = 1 };   // tough, friendly, new in town
-    /* ---- the four open slots. A slot already works everywhere a wrestler does: the roster pages, a match,
-     * the entrance (it has no theme until one is set) and the town. Fill its name, face, portrait and colours
-     * here and it is a finished wrestler; nothing else changes. */
-    open_portrait();
-    D[C_SLOT9]  = (Def){ "SLOT 09", 0, slot_por, SKIN_JOE,   HAIR_MOHAWK, 0, 1.02f, 1.05f, R8(220, 180, 60),  R8(220, 180, 60), R8(30, 30, 36), R8(44, 44, 56), R8(200, 200, 200), R8(160, 30, 30), .sleeveless = 1, .fin = 0 };
-    D[C_SLOT10] = (Def){ "SLOT 10", 0, slot_por, SKIN_DEX,   HAIR_BUN,    0, 1.10f, 1.03f, R8(16, 14, 14),  R8(16, 14, 14),  R8(120, 60, 160), R8(28, 28, 32), R8(28, 28, 32), R8(255, 220, 90), .fin = 1 };
-    D[C_SLOT11] = (Def){ "SLOT 11", 0, slot_por, SKIN_CLIFF, HAIR_SHORT,  0, 1.08f, 0.97f, R8(120, 84, 56),  R8(120, 84, 56), R8(40, 80, 180), R8(190, 170, 130), R8(60, 40, 30), R8(240, 240, 240), .fin = 2 };
-    D[C_SLOT12] = (Def){ "SLOT 12", 0, slot_por, SKIN_VIPER, HAIR_SHORT,  0, 1.14f, 1.07f, R8(90, 160, 110), R8(90, 160, 110), R8(220, 180, 50), R8(28, 28, 32), R8(200, 60, 40), R8(250, 250, 250), .fin = 3 };
+    /* ---- the four wrestlers the owner asked for. No photos arrived for these four, so tools/gen_four_faces.py
+     * paints their faces from the description and draws the same 46x46 card as everyone else. */
+    D[C_SLOT9]  = (Def){ "MANY",   fc_many_bin,  por_many_bin,  SKIN_MANY,  HAIR_SHORT, 0, 0.98f, 0.96f, R8(20, 18, 20), R8(20, 18, 20), R8(214, 176, 52), R8(24, 26, 34), R8(200, 160, 44), R8(190, 30, 46), .sleeveless = 1, .fin = 2, .fame = 3 };  // the masked luchador: gold and red, a household name
+    D[C_SLOT10] = (Def){ "TAMMI",  fc_tammi_bin, por_tammi_bin, SKIN_TAMMI, HAIR_LONG,  1, 1.00f, 0.97f, R8(232, 196, 118), R8(196, 150, 70), R8(240, 236, 228), R8(28, 28, 34), R8(232, 216, 180), R8(212, 170, 60), .fin = 1, .fame = 1, .cash = 2000 };  // rich: starts with $2,000 in the bank
+    D[C_SLOT11] = (Def){ "CORY",   fc_cory_bin,  por_cory_bin,  SKIN_CORY,  HAIR_MULLET, 0, 1.06f, 1.01f, R8(92, 60, 36), R8(70, 44, 26), R8(230, 196, 60), R8(36, 60, 120), R8(90, 60, 34), R8(190, 40, 60), .fin = 0, .fame = 2 };  // the son of a legend: the crowd came for his father and stays for him
+    D[C_SLOT12] = (Def){ "SALLY",  fc_sally_bin, por_sally_bin, SKIN_SALLY, HAIR_CURLY, 1, 1.24f, 0.93f, R8(150, 44, 32), R8(120, 30, 26), R8(232, 64, 132), R8(232, 64, 132), R8(250, 240, 240), R8(250, 220, 90), .sleeveless = 1, .fin = 2, .heel = 1, .fame = 1 };  // the dancer from the club: skimpy gear, a curvy build, famous for one number
 }
 
 /* The town's own people carry ids past the cast table. Every caller now gets nothing for such an id instead of
@@ -125,6 +125,8 @@ static void defs(void)
 const char *cast_name(int id) { defs(); if (id < 0 || id >= C_COUNT) return ""; return id == C_CAW ? caw_name : D[id].name; }
 const void *cast_portrait(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return D[id].por; }
 int cast_fin(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? caw_fin : D[id].fin; }
+int cast_fame(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? 0 : D[id].fame; }
+int cast_cash(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return id == C_CAW ? 0 : D[id].cash; }
 int cast_heel(int id) { defs(); if (id < 0 || id >= C_COUNT) return 0; return D[id].heel; }
 /* 1 for a woman. The Women's Title and the romance rules use this, so it reads the created wrestler's own
  * body choice too. */
@@ -140,7 +142,8 @@ const Theme *cast_theme(int id)
             [C_REBECCA] = { 2, 0, 132 }, [C_SQUID] = { 0, 2, 108 }, [C_VANE] = { 1, 8, 96 }, [C_THIEF] = { 2, 1, 120 }, [C_MONTE] = { 0, 7, 100 },
             [C_CLIFF] = { 0, 0, 140 },
             [C_SLOT1] = { 0, 4, 130 }, [C_SLOT2] = { 2, 1, 146 }, [C_SLOT3] = { 1, 9, 158 }, [C_SLOT4] = { 0, 6, 118 },
-            [C_SLOT5] = { 1, 11, 92 }, [C_SLOT6] = { 2, 2, 136 }, [C_SLOT7] = { 1, 8, 84 }, [C_SLOT8] = { 0, 7, 150 } };
+            [C_SLOT5] = { 1, 11, 92 }, [C_SLOT6] = { 2, 2, 136 }, [C_SLOT7] = { 1, 8, 84 }, [C_SLOT8] = { 0, 7, 150 },
+            [C_SLOT9] = { 2, 3, 144 }, [C_SLOT10] = { 1, 5, 96 }, [C_SLOT11] = { 0, 2, 126 }, [C_SLOT12] = { 1, 9, 156 } };
         for (int i = 0; i < C_COUNT; i++) if (P[i][2]) { theme_preset(&TH[i], P[i][0]); TH[i].key = P[i][1]; TH[i].tempo = P[i][2]; TH[i].used = 1; }
     }
     if (id == C_CAW) return caw_theme.used ? &caw_theme : NULL;

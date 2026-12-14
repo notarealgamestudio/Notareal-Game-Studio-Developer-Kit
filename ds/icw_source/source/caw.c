@@ -339,10 +339,12 @@ static void change(int o, int d)
 
 // ---- save / load
 typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8], money, handheld, toys, unlocks[UN_COUNT];
-                 signed char fr[24], love[4], lover, lover_gift;
+                 signed char fr[32], love[4], lover, lover_gift;
                  /* ---- the life sim: the clock, the job, the flat and its things, who you are seeing, the belts */
                  int clock_min, day_no, life_rent_day, job, apartment, owned, job_shift_day, food_days;
-                 signed char dating, movein, belt_holder[BELT_COUNT]; int player_belts; } SaveData;
+                 signed char dating, movein, belt_holder[BELT_COUNT]; int player_belts;
+                 /* ---- drinks, the banked wage, the work rate and the starting bonus */
+                 int drinks, wage_owed, job_pay_day, shifts_done, ring_grade_sum, ring_matches, start_bonus_paid; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void do_save(void)
 {
@@ -353,6 +355,8 @@ static void do_save(void)
     s.clock_min = clock_min; s.day_no = day_no; s.life_rent_day = life_rent_day; s.job = job; s.job_shift_day = job_shift_day; s.food_days = food_days;
     s.apartment = apartment; s.owned = owned; s.dating = dating; s.movein = movein;
     memcpy(s.belt_holder, belt_holder, sizeof s.belt_holder); s.player_belts = player_belts;
+    s.drinks = drinks; s.wage_owed = wage_owed; s.job_pay_day = job_pay_day; s.shifts_done = shifts_done;
+    s.ring_grade_sum = ring_grade_sum; s.ring_matches = ring_matches; s.start_bonus_paid = start_bonus_paid;
     save_status = save_write(&s, sizeof s) ? 1 : -1;
 }
 static void do_load(void)
@@ -366,6 +370,8 @@ static void do_load(void)
         clock_min = s.clock_min; day_no = s.day_no; life_rent_day = s.life_rent_day; job = s.job; job_shift_day = s.job_shift_day; food_days = s.food_days;
         apartment = s.apartment; owned = s.owned; dating = s.dating; movein = s.movein;
         memcpy(belt_holder, s.belt_holder, sizeof s.belt_holder); player_belts = s.player_belts;
+        drinks = s.drinks; wage_owed = s.wage_owed; job_pay_day = s.job_pay_day; shifts_done = s.shifts_done;
+        ring_grade_sum = s.ring_grade_sum; ring_matches = s.ring_matches; start_bonus_paid = s.start_bonus_paid;
     } else life_new_game();
 }
 

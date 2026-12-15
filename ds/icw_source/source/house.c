@@ -337,7 +337,7 @@ static void build_park(void)
 static u32 whpool[38000];   // 8 KB less: the intro needs the room, and the warehouse list fits
 static void build_warehouse(void)
 {
-    rec_pool(whpool);
+    rec_pool(whpool, REC_WORDS(whpool));
     rec_begin();
     poly(31, 0);
     BIND(0);
@@ -433,7 +433,7 @@ static void build_warehouse(void)
         }
     }
     dl_wh = rec_end();
-    rec_pool(NULL);
+    rec_pool(NULL, 0);
 }
 static void skate_hud(void)
 {

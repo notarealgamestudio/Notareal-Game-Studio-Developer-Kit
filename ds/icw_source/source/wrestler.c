@@ -219,12 +219,18 @@ static void build_parts(Look *lk, const u32 **dl)
 }
 
 // lodonly: background characters (fans, shop staff) only get the far model, which saves memory.
+// The full look is the same model at the higher detail, and a look first built for the street is
+// promoted in place the first time it is needed in the ring (build_look), so no list is recorded twice.
 void build_look2(Look *lk, int lodonly)
 {
-    LOD = 1; build_parts(lk, lk->dl + 8);
-    if (lodonly) for (int i = 0; i < DL_N; i++) lk->dl[i] = lk->dl[8 + i];
-    else { LOD = 0; build_parts(lk, lk->dl); }
-    LOD = 0;
+    if (lodonly) {
+        if (!lk->dl[8]) { LOD = 1; build_parts(lk, lk->dl + 8); LOD = 0; }
+        for (int i = 0; i < DL_N; i++) lk->dl[i] = lk->dl[8 + i];
+    } else {
+        LOD = 0; build_parts(lk, lk->dl);
+        if (!lk->dl[8]) { LOD = 1; build_parts(lk, lk->dl + 8); }
+        LOD = 0;
+    }
 }
 void build_look(Look *lk) { build_look2(lk, 0); }
 

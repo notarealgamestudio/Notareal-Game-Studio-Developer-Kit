@@ -247,7 +247,7 @@ static void build_district(void)
 {
     world_tex_free(cur);
     world_tex_load();
-    rec_pool(town_geom_pool);
+    rec_pool(town_geom_pool, REC_WORDS(town_geom_pool));
     for (gq = 0; gq < 4; gq++) {
         gox = QC[gq][0]; goz = QC[gq][1];
         rec_begin();
@@ -422,12 +422,12 @@ static void build_district(void)
         box(-1.1f, 0.01f, mz, 1.1f, 0.04f, mz + 1.2f, 240, 220, 80);                                              // yellow doormat marks the way in
         dl_bldg[i] = rec_end();
     }
-    rec_pool(NULL);
+    rec_pool(NULL, 0);
     nn = dd->nn;
     for (int i = 0; i < nn; i++) {
         const NpcDef *d = &dd->n[i];
         int li = d->looki ? d->looki - 1 : d->cast - 100;
-        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look(d->cast) : town_look(li), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
+        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look_lod(d->cast) : town_look(li), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
     }
     glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
     bgm_start(dd->bgm);
@@ -677,7 +677,7 @@ static void npc_pts_set(const NpcDef *d, int v)
     if (v < 0) v = 0;
     if (v > 9) v = 9;
     if (d->love) love_pts[d->love] = v;
-    else if (d->fs && d->fs < 32) friend_pts[d->fs] = v;
+    else if (d->fs && d->fs < (int)sizeof friend_pts) friend_pts[d->fs] = v;
 }
 /* ---- who you can court --------------------------------------------------------------------------
  * Every named person in the town can be a friend and, if they are the opposite sex and you are both free,
@@ -1139,7 +1139,7 @@ static void car_hit_people(void)
         if (n->down || !npc_out(n->d)) continue;
         float dx = n->x - car.x, dz = n->z - car.z;
         if (dx * dx + dz * dz > 1.7f) continue;            /* the reach of the bonnet and the wings */
-        n->down = 300; n->hurt = 1; n->speed = 0; n->hx = n->x; n->hz = n->z;
+        n->down = 240; n->hurt = 1; n->speed = 0; n->hx = n->x; n->hz = n->z;
         n->yaw = car.a + 90;                               /* he goes over the bonnet, not through it */
         sfx(SFX_HIT);
         if (mph > 40 && n->d->fs) {
@@ -1403,7 +1403,8 @@ void world_run(u16 *subfb, int player)
                     if (talk_chars < len) talk_chars = len;
                     else if (talk_stage == 2) { talk_stage = 0; talk_npc = -1; }
                     else if (talk_line >= 4) { if (d->q) { talk_stage = 1; talk_sel = 0; } else talk_npc = -1; }
-                    else if (++talk_line >= 4) {
+                    /* an empty fourth line is skipped, so the answers open right after the last thing they say */
+                    else if (++talk_line >= 4 || !d->lines[talk_line][0]) {
                         if (d->warm && !talk_warm && npc_pts(d) >= 3) { talk_warm = 1; talk_line = 4; talk_chars = 0; }
                         else if (d->q) { talk_stage = 1; talk_sel = 0; }
                         else talk_npc = -1;

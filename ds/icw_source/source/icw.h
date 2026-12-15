@@ -30,11 +30,16 @@ void snd_input(void);
 // sending them, so static geometry is converted from floats once and replayed with glCallList().
 extern u32 *g_rec;
 extern u32 g_reclen;
-static inline void REC(u32 cmd, u32 p) { g_rec[g_reclen++] = cmd; g_rec[g_reclen++] = p; }
+extern u32 g_room;      // words left in the pool for the list being recorded
+extern u8 g_trunc;      // a word did not fit: the list is dropped, never written past the pool
+// Every recorded word goes through RW, so a pool that runs out drops the rest of the list instead of
+// writing over whatever lives after the pool (that is what froze the town).
+static inline void RW(u32 w) { if (g_rec) { if (g_reclen < g_room) g_rec[g_reclen++] = w; else g_trunc = 1; } }
+static inline void REC(u32 cmd, u32 p) { RW(cmd); RW(p); }
 static inline void V(float x, float y, float z)
 {
     v16 X = floattov16(x * SC), Y = floattov16(y * SC), Z = floattov16(z * SC);
-    if (g_rec) { g_rec[g_reclen++] = 0x23; g_rec[g_reclen++] = (u16)X | ((u32)(u16)Y << 16); g_rec[g_reclen++] = (u16)Z; }
+    if (g_rec) { RW(0x23); RW((u16)X | ((u32)(u16)Y << 16)); RW((u16)Z); }
     else glVertex3v16(X, Y, Z);
 }
 static inline void T(int u, int v)
@@ -50,7 +55,7 @@ static inline void C(int r, int g, int b)
 }
 static inline void NRM(u32 n) { if (g_rec) REC(0x21, n); else glNormal(n); }
 static inline void BEGIN(int type) { if (g_rec) REC(0x40, type); else glBegin(type); }
-static inline void END(void) { if (g_rec) g_rec[g_reclen++] = 0x41; else glEnd(); }
+static inline void END(void) { if (g_rec) RW(0x41); else glEnd(); }
 static inline void BIND(int id)
 {
     glBindTexture(0, id);
@@ -63,7 +68,8 @@ static inline void BIND(int id)
 static inline void PFMT(u32 v) { if (g_rec) REC(0x29, v); else glPolyFmt(v); }
 static inline void DIFAMB(u16 dif, u16 amb) { if (g_rec) REC(0x30, dif | ((u32)amb << 16)); else { glMaterialf(GL_DIFFUSE, dif); glMaterialf(GL_AMBIENT, amb); } }
 void rec_begin(void);
-void rec_pool(u32 *buf);   // NULL = back to the shared pool
+void rec_pool(u32 *buf, u32 words);   // words = size of buf; NULL = back to the shared pool
+#define REC_WORDS(a) ((u32)(sizeof(a) / sizeof((a)[0])))
 // the town's display-list pool, shared with the card shop (the town is rebuilt on the way out)
 extern u32 town_geom_pool[26000];
 const u32 *rec_end(void);
@@ -278,6 +284,7 @@ void room_run(u16 *sub, int player, int id, const char *label);
 void arcade_play(int cab);
 void camera_reset(void);
 const Look *cast_look(int id);
+const Look *cast_look_lod(int id);   // the street's version: the cheap half of the body only (half the memory)
 /* C_SLOT1 .. C_SLOT12 are the twelve open places for the next wrestlers. Every list, picker page, match and
  * entrance reads the cast by id, so filling a slot's Def in cast.c and its name is all a new wrestler needs. */
 enum { C_STEVE, C_AUSTIN, C_CAW, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_REF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX,

@@ -198,9 +198,9 @@ static void apply(void)
     face_to_portrait(face_tex, caw_portrait);
     caw_tex = load_tex_pal(face_tex, 64, 64, 1);
     caw_look.faceTex = caw_tex;
-    rec_pool(caw_pool);
+    rec_pool(caw_pool, REC_WORDS(caw_pool));
     build_look(&caw_look);
-    rec_pool(NULL);
+    rec_pool(NULL, 0);
 }
 
 static void do_load(void);

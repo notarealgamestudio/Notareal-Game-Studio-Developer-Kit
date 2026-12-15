@@ -2686,6 +2686,28 @@
    "updated": "2026-12-15",
    "notes": "RONDA replaces SALLY in cast.c, town_data.h, rooms.c and world.c (art files keep their names: they are the owner's photo). Tammi's eye points were measured off the outside of the eyes (168,330 @205) - the blue pupils are at (199,215) and (313,215), so wrap() cut 1.42x too wide and her face sat at about half size; regenerated, her face is 40% bigger and matches Cory's card. match_diff (0/1/2) added, chosen with X on the match screen and shown in the top bar; it moves cpu_skill by 2 and cpu_pct by 12%, and the player's damage the other way. A one-off match now starts at base skill 2 (95%) instead of 3; pin_esc base 60 -> 48. try_strike turns the wrestler into a standing rival within 1.35 m, needed because the body now faces the way it walks. move() eases to 0.036/0.074 over ~7 frames, coasts to a stop, turns 9/15 deg a frame, and the stride follows distance; the idle player turns to the rival. Match camera back 4.0+0.9sep -> 3.6+0.8sep, height 4.2 -> 3.7, target lower. ROM 2,262,404 B db5a1d35. Seen: the match screen with NORMAL and X: DIFFICULTY, picker page 2 with RONDA and Tammi's face at Cory's size, a match in play with the closer camera, and the boot to the menu. Not seen: hardware, sound, the walk with a real pad, a match won end to end, the story chapters at the new numbers. Pack Notareal_ROMs_all_updated_2026-12-15.zip 7,614,619 B 994a8196.",
    "notes_end": ""
+  },
+  {
+   "id": "WP-7.109",
+   "phase": 7,
+   "title": "ICW: no freeze while driving, and every person's talk opens the answers",
+   "start_from": [
+    "ds/icw_source/source/arena.c",
+    "ds/icw_source/source/world.c",
+    "ds/icw_source/source/cast.c"
+   ],
+   "deliverable": "driving through the towns no longer freezes the console, and talking to any person opens the answer list and raises their friendship count",
+   "done_when": "the display-list pool stays under its limit through a drive and a town walk in DeSmuME, the answers show right after the last line for a person whose lines end early, and a friendship point is saved for a slot of 32 or more",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.108"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "updated": "2026-12-15",
+   "notes": "Freeze: the display lists of every wrestler and townsperson look share one pool (190,000 words). Built lazily, 12 town looks (47k words) plus 14 cast looks at full detail (133k) plus the player and the arena (16k) overflowed it, and rec_end wrote the length word past the pool into arena_dl, town and rpool, which crashed the ARM9. arena.c and icw.h now check room before every word (g_room, g_trunc, RW()); a list that does not fit is dropped and rec_end returns an empty list, so the pool cannot be overrun. Cast looks first met on the street are LOD only (cast_look_lod, about half the words) and build_look2 no longer records the far model twice; cast_look upgrades the same look in place for the ring. Measured in DeSmuME: boot and menu 26,393 used (arena 6,314); Lakewood walk 91,800; Lakewood to Ponyville by car 87,272 (was over 105k before). Talk: the answers were skipped when a person's fourth line is empty because the advance had no empty-line check; restored, so the answers open right after the last line. Friendship: npc_pts_set bounds-checked the slot against 32 instead of sizeof friend_pts (52), so the 15 people with slots 32-50 (PAT 32 ... SAL 50) never gained a point; fixed. Seen in DeSmuME: PAT at FRIEND 0 with the talk, then the answers (MAYBE LATER / WHAT IS THE FARE / NICE BUS / WHO ARE YOU?) right after the third line, friend_pts[32] = 1 in memory after picking, the town street with people, and the drive to Ponyville. Not seen: the RG DS Plus, a full round of every person, sound. Pack Notareal_ROMs_all_updated_2026-12-15.zip 7,621,737 B ae771e1b.",
+   "notes_end": ""
   }
  ]
 }

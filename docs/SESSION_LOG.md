@@ -1,3 +1,32 @@
+## 2026-12-15 - Freebuff - ICW: no freeze while driving, and every person's talk opens the answers
+
+Owner: the game froze again while driving in Lakewood at 90 km/h, and many people have no conversation options.
+
+1. **The freeze.** Every look (the 3D bodies of the wrestlers and the townsworld people) records its display lists into
+   one shared pool of 190,000 words. The looks are built lazily, the first time the person is near, so the pool kept
+   filling while the owner drove. Measured in the DeSmuME harness: 12 town looks cost 47,000 words, up to 14 cast looks at
+   full detail cost about 133,000, the player's look 9,500 and the arena 6,300, so the total passed 190,000. The list
+   writer (`rec_end`) then put its length word past the end of the pool, on top of `arena_dl`, `town[]` and `rpool`, and
+   the ARM9 stopped. Three changes:
+   - `arena.c` / `icw.h`: every word goes through a checked writer (`g_room`, `g_trunc`, `RW()`). `rec_end` returns an
+     empty list when a list does not fit, so the pool can never be overrun.
+   - `wrestler.c` `build_look2`: a look first built for the street (`lodonly`) keeps only the far model, and the far model
+     is no longer recorded twice. `cast.c` gains `cast_look_lod`, used for the street and the picker; `cast_look`
+     upgrades the same look in place to full detail when the ring needs it.
+   - Measured after the change: boot and menu 26,393 words (arena 6,314), the Lakewood street walk 91,800, and the drive
+     from Lakewood to Ponyville 87,272 (over 105,000 before).
+2. **No conversation options.** Two bugs:
+   - the talk advance had lost the check for an empty line, so a person with a blank fourth line showed a blank page
+     before the answers. The answers now open right after the last thing the person says.
+   - `npc_pts_set` checked the friendship slot against 32 instead of `sizeof friend_pts` (52). The 15 people with slots
+     32 to 50 (PAT 32, ROSIE 33, CODY 34, LENA 35, GUS 36, MARGE 37, DALE 38, HANK 39, WES 40, HEN 41, JANICE 46,
+     HEMAVATI 47, MARIAH 48, TINA 49, SAL 50) could never gain a friendship point. Fixed.
+3. **Seen in DeSmuME:** the boot to the menu; the Lakewood street with people; the drive Lakewood to Ponyville reaching
+   the Ponyville map with the pool at 87,272 words; PAT at FRIEND 0, then the answer list (MAYBE LATER / WHAT IS THE
+   FARE / NICE BUS / WHO ARE YOU?) right after the third line, and `friend_pts[32] = 1` after picking an answer.
+   ROM 2,277,764 B md5 `06111bea`. Pack Notareal_ROMs_all_updated_2026-12-15.zip 7,621,737 B `ae771e1b`. NOT VERIFIED:
+   the RG DS Plus, a long session on real hardware, sound, and every person's talk.
+
 ## 2026-12-15 - Freebuff - ICW: Ronda, Tammi's face, an easier match, and movement that reads
 
 Owner: Sally is now Ronda; Tammi's face is about half the size it should be; the matches are still really tough to

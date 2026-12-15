@@ -611,7 +611,7 @@ static const u32 *dl_room;
 static void build(const Room *r)
 {
     float w = r->w / 2, d = r->d / 2;
-    rec_pool(rpool);
+    rec_pool(rpool, REC_WORDS(rpool));
     rec_begin();
     poly(31, 0);
     BIND(0);
@@ -630,7 +630,7 @@ static void build(const Room *r)
     box(-1.0f, 0, d - 0.1f, 1.0f, 0.02f, d + 0.3f, 240, 220, 80);            // doormat: the way out
     for (int i = 0; i < r->np; i++) { const Prop *p = &r->p[i]; box(p->x0, p->y0, p->z0, p->x1, p->y1, p->z1, p->r, p->g, p->b); }
     dl_room = rec_end();
-    rec_pool(NULL);
+    rec_pool(NULL, 0);
 }
 
 /* ---- the twelve town looks ---------------------------------------------------------------------

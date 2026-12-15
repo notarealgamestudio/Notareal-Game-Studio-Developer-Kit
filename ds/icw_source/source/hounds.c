@@ -154,7 +154,7 @@ void hounds_init(void)
         npc_look(&alien, 0, 3, HAIR_BALD, 1, 1, 0, 3, 9, 4, 1.12f, 0.82f);
         alien.skin = ALN_SKIN; alien.top = ALN_TOP; alien.pants = ALN_PANTS; alien.boots = RGB15(4, 6, 6);
         alien.accent = RGB15(7, 20, 18);
-        rec_pool(NULL);
+        rec_pool(NULL, 0);
         build_look(&soldier); build_look(&infected); build_look(&alien);
     }
     hounds_reset();

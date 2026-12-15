@@ -222,9 +222,9 @@ void interior_run(u16 *subfb, int player)
         for (int i = 0; i < 7; i++) tCab[i] = load_tex(cabs[i], 64, 64, 0);
         tFloor2 = load_tex(in_floor_bin, 64, 64, 1);
         tWall2 = load_tex(in_wall_bin, 64, 64, 1);
-        rec_pool(town_geom_pool);
+        rec_pool(town_geom_pool, REC_WORDS(town_geom_pool));
         build_room();
-        rec_pool(NULL);
+        rec_pool(NULL, 0);
     }
     const Look *dex = cast_look(C_DEX);
     const Look *me = cast_look(player);

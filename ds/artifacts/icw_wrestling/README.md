@@ -1,9 +1,17 @@
 # ICW wrestling on DS — the current build
 
-The file here is the 15 December build: 2,262,404 B, md5 `db5a1d35`. The club dancer is RONDA, Tammi's face is cut
-from her pupils so it is not half size, the match screen has a difficulty choice (EASY / NORMAL / HARD on X) with a
-fairer default, a wrestler turns into his swing, and the walk eases up, coasts to a stop and turns the body into the
-step, with a closer camera.
+The file here is the latest 15 December build: 2,277,764 B, md5 `06111bea`. Driving around the towns no longer
+freezes the console (the shared 3D-body memory pool could be overrun; the writer now checks the room before every word
+and a person first met on the street gets the far body only), and talking to any person opens the answer list: an empty
+fourth line no longer makes a blank page, and the friendship counts of PAT, ROSIE, CODY, LENA, GUS, MARGE, DALE, HANK,
+WES, HEN, JANICE, HEMAVATI, MARIAH, TINA and SAL now save (the bound was 32 instead of 52). Seen in DeSmuME: the
+boot to the menu, the street with people, the drive to Ponyville, PAT's answers after his third line and his
+friendship point saved. Not verified: the RG DS Plus, sound, every person's talk.
+
+The build before it was: 2,262,404 B, md5 `db5a1d35`. The club dancer is RONDA, Tammi's face is cut from her pupils
+so it is not half size, the match screen has a difficulty choice (EASY / NORMAL / HARD on X) with a fairer default, a
+wrestler turns into his swing, and the walk eases up, coasts to a stop and turns the body into the step, with a closer
+camera.
 
 Screenshots: `screens/icw_difficulty.png`, `screens/icw_roster_page2.png` (RONDA and Tammi's face),
 `screens/icw_match_cam.png`.

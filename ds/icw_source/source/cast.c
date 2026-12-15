@@ -152,25 +152,39 @@ const Theme *cast_theme(int id)
 
 static u16 blank_head[64 * 64];                  // a flat grey head for anyone without a picture
 
+/* Fill in the colours and the face of one wrestler's look (the body lists come after, in build_look2). */
+static Look *look_new(int id)
+{
+    const Def *d = &D[id];
+    Look *l = &L[id];
+    *l = (Look){ .skin = d->skin, .hair = d->hair, .hair2 = d->hair2, .top = d->top, .pants = d->pants, .boots = d->boots, .accent = d->accent,
+        .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
+        .vest = d->vest, .sleeveless = d->sleeveless };
+    /* face64: the new faces are 64x64 painted wraps (4.6 KB) instead of the 128x128 photo wraps (16.9 KB), because
+     * the eight extra photo-sized maps did not fit the RAM the ROM is loaded into. */
+    if (d->face && d->face64) { l->faceTex = load_face64(d->face); l->face2x = 0; }
+    else if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
+    else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);
+    return l;
+}
 const Look *cast_look(int id)
 {
     defs();
     if (id == C_CAW) return &caw_look;
     if (!blank_head[0]) for (int i = 0; i < 64 * 64; i++) blank_head[i] = RGB15(20, 16, 14);
-    if (!built[id]) {
-        built[id] = 1;
-        const Def *d = &D[id];
-        Look *l = &L[id];
-        *l = (Look){ .skin = d->skin, .hair = d->hair, .hair2 = d->hair2, .top = d->top, .pants = d->pants, .boots = d->boots, .accent = d->accent,
-            .build = d->build, .height = d->height, .hairstyle = d->hs, .fem = d->fem, .overalls = d->overalls, .stripes = d->stripes,
-            .vest = d->vest, .sleeveless = d->sleeveless };
-        /* face64: the new faces are 64x64 painted wraps (4.6 KB) instead of the 128x128 photo wraps (16.9 KB), because
-         * the eight extra photo-sized maps did not fit the RAM the ROM is loaded into. */
-        if (d->face && d->face64) { l->faceTex = load_face64(d->face); l->face2x = 0; }
-        else if (d->face) { l->faceTex = load_face(d->face); l->face2x = 1; }
-        else l->faceTex = load_tex_pal(blank_head, 64, 64, 1);
-        build_look2(l, d->lodonly);
-    }
+    if (!built[id]) { built[id] = 1; build_look2(look_new(id), D[id].lodonly); }
+    /* the street may have built only the far body first: finish it at full detail for the ring */
+    else if (!D[id].lodonly && L[id].dl[0] && L[id].dl[0] == L[id].dl[8]) build_look(&L[id]);
+    return &L[id];
+}
+/* The street and the rooms draw people with the far body, so a wrestler first met as a person in the town
+ * only costs half a look. cast_look() upgrades the same look to full detail when the ring needs it. */
+const Look *cast_look_lod(int id)
+{
+    defs();
+    if (id == C_CAW) return &caw_look;
+    if (!blank_head[0]) for (int i = 0; i < 64 * 64; i++) blank_head[i] = RGB15(20, 16, 14);
+    if (!built[id]) { built[id] = 1; build_look2(look_new(id), 1); }
     return &L[id];
 }
 

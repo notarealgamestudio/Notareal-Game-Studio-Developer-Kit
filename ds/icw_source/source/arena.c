@@ -271,22 +271,26 @@ static void draw_flashes(void)
 static const u32 *arena_dl;
 static u32 pool[190000];
 u32 *g_rec;
-u32 g_reclen;
+u32 g_reclen, g_room;
+u8 g_trunc;
 static u32 pool_used;
 
 static u32 *cur_pool = pool, *cur_used = &pool_used, alt_used;
-void rec_pool(u32 *buf)
+static u32 cur_cap = REC_WORDS(pool);
+void rec_pool(u32 *buf, u32 words)
 {
-    if (buf) { cur_pool = buf; alt_used = 0; cur_used = &alt_used; }
-    else { cur_pool = pool; cur_used = &pool_used; }
+    if (buf) { cur_pool = buf; alt_used = 0; cur_used = &alt_used; cur_cap = words; }
+    else { cur_pool = pool; cur_used = &pool_used; cur_cap = REC_WORDS(pool); }
 }
-void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; }
+/* A list never writes past the end of its pool. When the pool is full the list is dropped and an empty
+ * one is handed back (glCallList sends no commands for it), so the game can lose a body but not its memory. */
+static const u32 empty_dl[1] = { 0 };
+void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; g_trunc = 0; g_room = *cur_used < cur_cap ? cur_cap - *cur_used : 0; }
 const u32 *rec_end(void)
 {
-    g_rec[0] = g_reclen - 1;
-    const u32 *l = g_rec;
-    *cur_used += g_reclen;
-    g_rec = NULL;
+    const u32 *l = empty_dl;
+    if (!g_trunc && g_room > 0) { g_rec[0] = g_reclen - 1; l = g_rec; *cur_used += g_reclen; }
+    g_rec = NULL; g_trunc = 0; g_room = 0;
     return l;
 }
 

@@ -1,6 +1,15 @@
 # ROM pack (15 December 2026): `Notareal_ROMs_all_updated_2026-12-15.zip`
 
-7,623,646 B, md5 `35fd3472`, same `roms/<console>` layout, fresh `README.txt`. Two ROMs changed in this day's pack:
+7,652,085 B, md5 `01c853d8`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
+
+- **Legend of Stevie (DS)** 252,804 B `68b6e2a3`. The bottom screen is inventory only until Old Man Steve gives Ash the
+  Anbernic Slate; after that SELECT and touch tabs switch between INVENTORY, MAP of explored areas, SHRINE LOCATIONS
+  (four shrines, +25 stamina each), LEVEL, TUNE and STORY. A wild horse unlocks at 25% journey progress: A tames and
+  mounts, X gallops, A dismounts, B jumps; HORSE UNLOCK % and HORSE SPEED are on the TUNE page. Boot shows the shared
+  Notareal logo/title and moves to a three-save-slot menu; slots load/new/erase and pause-B saves to the active slot.
+  Seen in DeSmuME: logo to slot menu, inventory before slate, all six pages after slate, horse locked then ridden,
+  slot saves/reloads/erase in the RAM mirror. Not verified: the RG DS Plus, sound, real-pad play, chip saves after a
+  restart (this emulator returns no save chip).
 
 - **Tony Soprano Pro Skater - Glorified Crew (DS)** 584,068 B `5f99ec11`. Every gabagool slice was placed at a fixed
   1.15 m height, so Bada Bing's middle slice sat inside its 1.6 m funbox ramp and North Caldwell's second slice inside a

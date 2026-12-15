@@ -2762,12 +2762,12 @@
    "depends": [
     "WP-9.1"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "agent": "freebuff",
    "updated": "2026-12-15",
-   "notes": "Claimed.",
-   "notes_end": ""
+   "notes": "Built and checked in DeSmuME 2026-12-15. Notareal logo/title auto-moves to three-slot menu; inventory only until Old Man Steve gives the Anbernic Slate; SELECT/tabs cycle inventory, explored map, shrine list, level, tune and missions; horse unlocks at 25% and rides; slots save/load/erase in RAM mirror with EEPROM types 1/2/3 written and read back.",
+   "notes_end": "ROM ds/engine/stevie3d/nr_stevie3d.nds 252,804 B md5 68b6e2a3e2146b6ad5c97148fad43ded. Not verified: RG DS Plus, sound, real-pad play, a cartridge chip surviving power-off."
   }
  ]
 }

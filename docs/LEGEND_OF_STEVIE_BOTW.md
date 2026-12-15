@@ -36,7 +36,7 @@ So the numbers shrink; the rules do not need to.
 | Stamina wheel | One stamina bar (100). Climbing and gliding drain it; it refills on flat ground. | `step()` in `source/main.c` |
 | Climb anything | Steep ground is climbed automatically, slower and for stamina. No invisible walls. | `gslope()`, `step()` |
 | Paraglider | `Y` in the air: slow fall, stamina drain. | `step()` |
-| Shrine + Spirit Orb | **One shrine**: stand on the pad, it clears and gives **+25 maximum stamina** (BoTW's vessel, once). | `shrine`, `landmarks_update()` |
+| Shrine + Spirit Orb | **Four shrines** (Plateau, Grove, Ridge, East): stand on a pad, it clears and gives **+25 maximum stamina**; the Anbernic Slate lists all four. | `shrine[4]`, `landmarks_update()` |
 | Tower reveal | **One tower**: standing at its base spends 40 stamina and reveals the map on the panel. | `tower`, `landmarks_update()`, `hud()` |
 | Cooking pot | **One campfire**: within 3.2 m it cooks a meal that heals 25 and refills stamina, once every 20 s. | `fire`, `landmarks_update()` |
 | Cold region | Above **30 m** the cold bites for 4 health every 3 s, unless Ash is at the fire. | `landmarks_update()` |
@@ -77,3 +77,9 @@ Next, in BoTW's order of value:
 
 What not to copy: a 60 km² field, 120 shrines, a physics sandbox with fire propagation, or a 30-hour story. The DS has
 4 MB of RAM and no physics engine; the value here is the rule set, not the scale.
+
+
+**Update 2026-12-15:** four shrines now exist and each gives +25 stamina; the Anbernic Slate shrine page lists them
+from the start (CLEARED/OPEN with distance and direction) and the explored-sector map is a separate tab. The old
+single-shrine `SV` record migrates to slot 1. Map markers are drawn from explored sectors rather than the tower alone;
+finishing the tower still reveals the whole map.

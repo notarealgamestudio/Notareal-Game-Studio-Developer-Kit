@@ -4448,3 +4448,21 @@ shipped menus.
 - `house.c`: vert camera rises and pulls back over the wall, vert air scores VERT AIR / BIG AIR, a release in the top of the wall gives a vert pop. Seen: BIG AIR + PERFECT LANDING, ACID DROP.
 - `arcade.c`: Dirt Road Brawler has a title screen, a fighter select and an eight-fight gauntlet with two health bars, a clock, round pips and FIGHT n OF 8. Seen: coin panel, title, select, fight HUD.
 - Known gaps: the select screen draws no fighter portraits and LEFT/RIGHT did not change the pick in the test; the console text rows still show leftovers at the top of the select screen.
+
+## Legend of Stevie: Anbernic Slate tabs, ridable horse, Notareal start and save slots (15 December 2026)
+- `ds/engine/stevie3d/source/main.c`: bottom screen starts as inventory only. Living Old Man Steve stands 3 m from spawn;
+  talking with A gives the Anbernic Slate. With the slate, SELECT and the touch tabs cycle `INV MAP SHRN LEVEL TUNE
+  STORY`; before it, MAP and SHRN are locked and skipped. Four shrines (Plateau, Grove, Ridge, East, +25 stamina each),
+  explored 5x5-sector map, four-shrine list with distance/direction. Wild horse at (10,24) unlocks at 25% journey
+  progress: A tames/mounts, X gallops, A dismounts, B jumps; camera pulls back. Tune page gained HORSE UNLOCK % and
+  HORSE SPEED rows (60 rows). Boot shows the shared Notareal logo bitmap with the game title, auto-moves to a three-slot
+  save menu; slots have summaries, load/new, X-X erase, touch. Save schema is now 224 B settings + 3 x 96 B slots =
+  512 B with checksums, type 2/3 page addresses and RAM mirror when no chip; old STV4 migrates to slot 1.
+- Seen in DeSmuME: boot logo -> slot menu; new-game inventory with no slate; SELECT skipping map/shrines pre-slate;
+  Steve dialogue + slate; all six pages; map and four shrine rows; horse locked below 25% and tamed/ridden at 28%;
+  gallop movement; pause-B saving slot 1; slot 2 new then saved; slot 1 reload restoring slate/horse/chest/shrine;
+  slot 3 save and X-X erase; tune horse rows editing and settings bytes. Shots: `shots/stevie3d_*.png` (start logo,
+  slots, inventory before/after slate, map, shrines, riding, tune horse, saved slots, shrines loaded).
+- Shipped: `ds/engine/stevie3d/nr_stevie3d.nds` 252,804 B md5 `68b6e2a3e2146b6ad5c97148fad43ded`, copied to
+  `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds` and the 15 December zip. Not verified: RG DS Plus, sound,
+  real-pad play, chip types 1/2/3 across a restart, old STV4 migration on real chip bytes.

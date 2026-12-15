@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "font_bin.h"
+#include "splash_bin.h"
 #include "music.h"
 #include "../../../shared/mailbox.h"
 
@@ -45,10 +46,34 @@ static int blocking;                  // Y on the ground: the shield is up (pers
 static int hero;                      // 0 Ash, 1 Stevie
 static int stevieUnlocked, stevieAllDone, ghostStage;   // ghostStage 0 none, 1 hints, 2 affirmations
 static float ghostX = 8.0f, ghostZ = 16.0f;
+// Old Man Steve stands by the fire at the start and hands over the Anbernic Slate. After Ash's four missions he is
+// back as the half-there ghost above; the living old man is gone by then.
+static float steveX = 2.0f, steveZ = 15.8f;
+static int slate;                     // the Anbernic Slate unlocks the map and shrine tabs
+static int talkKind;                  // 0 none, 1 ghost, 2 Old Man Steve
+static int steveLine;
+static const char *const STEVE_OLD[6] =
+{
+    "OLD MAN STEVE: TAKE THIS. THIS IS THE ANBERNIC SLATE.",
+    "STEVE: THE SLATE SHOWS YOUR MAP AND THE SHRINES.",
+    "STEVE: PRESS SELECT OR TAP THE TABS TO SWITCH.",
+    "STEVE: FOUR SHRINES SLEEP ON THE PLATEAU.",
+    "STEVE: CLIMB THE TOWER AND THE WHOLE MAP OPENS.",
+    "STEVE: THE WILD HORSE WILL CARRY YOU AT A QUARTER.",
+};
+#define HERB_N 4
+typedef struct { float x, z; int found; } Herb;
+static Herb herb[HERB_N] = { { -6.0f, 27.0f, 0 }, { 14.0f, 8.0f, 0 }, { -16.0f, 38.0f, 0 }, { 22.0f, 22.0f, 0 } };
+static int herbs, meals;
+// The wild horse lives near the path east of the spawn. At 25% journey progress it lets Ash mount and ride.
+static float horseX = 10.0f, horseZ = 24.0f, horseYaw = 2.2f;
+static int horseTamed, riding, horseAnnounced;
+static float horsePct = 25.0f, horseSpd = 13.0f;
+static u8 explored[GRID * GRID];       // sectors seen, one bit per sector; drawn on the slate map
 #define ASH_N 4
 #define STE_N 4
 static const char *const M_ASH[ASH_N] =
-{ "OPEN THE CHEST", "CLEAR THE SHRINE", "CLIMB THE TOWER", "PUT DOWN ONE OF EACH FOE" };
+{ "OPEN THE CHEST", "CLEAR A SHRINE", "CLIMB THE TOWER", "PUT DOWN ONE OF EACH FOE" };
 static const char *const M_STE[STE_N] =
 { "FIND STEVE'S LANTERN", "FIND HIS OLD COAT", "FIND THE LETTER", "TELL STEVE" };
 static int ashDone[ASH_N], steDone[STE_N];
@@ -243,13 +268,34 @@ static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps 
 #ifndef SEL_START
 #define SEL_START 1
 #endif
-static int page = PAGE_START, sel = SEL_START;   // 0 panel, 1 level map, 2 fight numbers; and the marker it edits
+// Bottom-screen pages. INV is the normal gameplay screen; MAP and SHRINES need the Anbernic Slate; LEVEL, TUNE and
+// MISSIONS are the studio's no-code editor pages. SELECT cycles them (before the slate it skips MAP and SHRINES) and
+// the touch tabs switch directly.
+#define PG_INV      0
+#define PG_MAP      1
+#define PG_SHRINES  2
+#define PG_LEVEL    3
+#define PG_TUNE     4
+#define PG_MISSIONS 5
+static int page = PAGE_START, sel = SEL_START;   // and the level-page marker it edits
 static int svDirty, svType = -2, svOK;  // a page changed something; the save chip type (-2 = not asked yet)
 static float svMsgT;
 static const char *svMsg;
+static int activeSlot = -1;
+typedef struct { int valid, hero, pct, shrines, slate, horse; u32 frames; } SlotInfo;
+static SlotInfo slotInfo[3];
+static int in_menu = 1, menuPage = 0, menuSlot = 0, eraseArm = -1;
+static float menuT;
+static const char *menuMsg;
+static float menuMsgT;
+static u32 playFrames;
 static void sv_save(void);
+static void sv_scan_slots(void);
+static void slot_start(int i);
+static void slot_clear(int i);
 static void page_cycle(void);
 static void page_close(void);
+static void mission_page(void);
 
 // ------------------------------------------------------------------ combat: sword, three enemy kinds, chest
 // Three enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
@@ -317,15 +363,25 @@ static Chest chest = { CHEST_X, CHEST_Z, 0.0f, 0 };
 typedef struct { float x, z; int done; } Landmark;
 #define FIRE_X   (-9.0f)
 #define FIRE_Z   14.0f
-#define SHRINE_X 18.0f
-#define SHRINE_Z (-8.0f)
+#define SHRINE_N 4
 #define TOWER_X  (-22.0f)
 #define TOWER_Z  (-18.0f)
+// Four shrines: the first is the original Breath of the Wild-style pad; the other three spread across the plateau so
+// the Anbernic Slate's shrine page has real places to find.
+static const float SHRINE_DEF[SHRINE_N][2] =
+{
+    { 18.0f, -8.0f }, { -34.0f, 28.0f }, { 30.0f, 42.0f }, { -54.0f, -48.0f },
+};
+static const char *const SHRINE_NAME[SHRINE_N] =
+{
+    "PLATEAU", "GROVE", "RIDGE", "EAST",
+};
 static Landmark fire    = { FIRE_X, FIRE_Z, 0 };
-static Landmark shrine  = { SHRINE_X, SHRINE_Z, 0 };
+static Landmark shrine[SHRINE_N];
 static Landmark tower   = { TOWER_X, TOWER_Z, 0 };
 static float cookT, coldT;
 static int warm;
+static char msgBuf[64];
 #ifndef START_X
 #define START_X 0.0f                     // test hook: -DSTART_X=170 -DSTART_Z=-190 starts in the cold band
 #endif
@@ -455,20 +511,26 @@ static void landmarks_update(float dt)
         cookT = 20.0f;
         hp += 25.0f; if (hp > maxhp) hp = maxhp;
         stamina = staminaMax;
+        meals++; svDirty = 1;
         msg = "COOKED MEAL: HEALED, STAMINA FULL"; msgT = 2.8f;
     }
-    float sx = shrine.x - px, sz = shrine.z - pz;
-    if (!shrine.done && sx * sx + sz * sz < 2.2f * 2.2f)
+    for (int i = 0; i < SHRINE_N; i++)
     {
-        shrine.done = 1;
-        staminaMax += 25.0f; stamina = staminaMax;       // the stamina vessel, as BoTW gives one for four orbs
-        msg = "SHRINE CLEARED: STAMINA +25"; msgT = 3.2f;
-        svDirty = 1;
+        float sx = shrine[i].x - px, sz = shrine[i].z - pz;
+        if (!shrine[i].done && sx * sx + sz * sz < 2.2f * 2.2f)
+        {
+            shrine[i].done = 1;
+            staminaMax += 25.0f; stamina = staminaMax;       // one stamina vessel per shrine, as BoTW gives orbs
+            sprintf(msgBuf, "SHRINE %d CLEARED: STAMINA +25", i + 1);
+            msg = msgBuf; msgT = 3.2f;
+            svDirty = 1;
+        }
     }
     float tx = tower.x - px, tz = tower.z - pz;
     if (!tower.done && tx * tx + tz * tz < 2.6f * 2.6f && stamina > 40.0f)
     {
         tower.done = 1; stamina -= 40.0f;
+        for (int i = 0; i < GRID * GRID; i++) explored[i] = 1;   // the tower reveals the whole plateau map
         msg = "TOWER CLIMBED: THE MAP IS REVEALED"; msgT = 3.2f;
         svDirty = 1;
     }
@@ -492,21 +554,54 @@ static const char *mission_now(void)
         return "STEVIE: ALL FOUR DONE";
     }
     if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
-    if (!ashDone[1]) return "NEXT: CLEAR THE SHRINE";
+    if (!ashDone[1]) return "NEXT: CLEAR A SHRINE";
     if (!ashDone[2]) return "NEXT: CLIMB THE TOWER";
     if (!ashDone[3]) return "NEXT: PUT DOWN ONE OF EACH FOE";
     return "ALL FOUR DONE - STEVIE IS READY";
+}
+// Journey progress out of 100. The slate, chest, four shrines, tower, three kinds, Stevie's unlock, her four missions
+// and the last ghost stage add up to 100; the wild horse asks for the first quarter of this.
+static int game_percent(void)
+{
+    int p = 0;
+    if (slate) p += 5;
+    if (chest.open) p += 10;
+    for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) p += 5;
+    if (tower.done) p += 10;
+    for (int i = 0; i < FOE_N; i++) if (kindKilled[i]) p += 4;
+    if (stevieUnlocked) p += 10;
+    for (int i = 0; i < STE_N; i++) if (steDone[i]) p += 7;
+    if (stevieAllDone) p += 5;
+    if (p > 100) p = 100;
+    return p;
+}
+// Mark the sectors around the player as explored: the Anbernic Slate map draws only these.
+static void explore_update(void)
+{
+    int sx = (int)((px + SPAN * 0.5f) / SEC), sz = (int)((pz + SPAN * 0.5f) / SEC);
+    if (sx < 0) sx = 0; if (sx >= GRID) sx = GRID - 1;
+    if (sz < 0) sz = 0; if (sz >= GRID) sz = GRID - 1;
+    int changed = 0;
+    for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++)
+    {
+        int x = sx + dx, z = sz + dz;
+        if (x < 0 || z < 0 || x >= GRID || z >= GRID) continue;
+        if (!explored[z * GRID + x]) { explored[z * GRID + x] = 1; changed = 1; }
+    }
+    if (changed) svDirty = 1;
 }
 static void story_update(float dt)
 {
     (void)dt;
     ashDone[0] = chest.open;
-    ashDone[1] = shrine.done;
+    ashDone[1] = 0;
+    for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) ashDone[1] = 1;
     ashDone[2] = tower.done;
     ashDone[3] = kindKilled[0] && kindKilled[1] && kindKilled[2];
     if (!stevieUnlocked && ashDone[0] && ashDone[1] && ashDone[2] && ashDone[3])
     {
         stevieUnlocked = 1; ghostStage = 1; talkLine = 0;
+        if (!slate) slate = 1;                        // the slate must never be lost when the living old man leaves
         msg = "STEVE IS BACK. STEVIE CAN WALK HERE NOW"; msgT = 4.5f;
         svDirty = 1;
     }
@@ -529,9 +624,27 @@ static void story_update(float dt)
             svDirty = 1;
         }
     }
+    for (int i = 0; i < HERB_N; i++)
     {
-        float gx = ghostX - px, gz = ghostZ - pz;
-        talkOn = (ghostStage > 0 && gx * gx + gz * gz < 3.5f * 3.5f) ? 1 : 0;
+        if (herb[i].found) continue;
+        float hx = herb[i].x - px, hz = herb[i].z - pz;
+        if (hx * hx + hz * hz < 1.7f * 1.7f)
+        {
+            herb[i].found = 1; herbs++; svDirty = 1;
+            msg = "PICKED A WILD HERB"; msgT = 2.2f;
+        }
+    }
+    if (!horseTamed && !horseAnnounced && game_percent() >= (int)horsePct)
+    {
+        horseAnnounced = 1;
+        msg = "THE WILD HORSE WILL CARRY YOU NOW"; msgT = 3.4f;
+    }
+    {
+        float gx = ghostX - px, gz = ghostZ - pz, ox = steveX - px, oz = steveZ - pz;
+        int ghostNear = ghostStage > 0 && !riding && gx * gx + gz * gz < 3.5f * 3.5f;
+        int steveNear = ghostStage == 0 && !riding && ox * ox + oz * oz < 3.5f * 3.5f && hp > 0.0f;
+        talkOn = (ghostNear || steveNear) ? 1 : 0;
+        talkKind = ghostNear ? 1 : (steveNear ? 2 : 0);
     }
 }
 static const char *foe_state(int i)
@@ -998,13 +1111,18 @@ static void draw_fire(void)
 }
 static void draw_shrine(void)
 {
-    float cx = shrine.x - px, cz = shrine.z - pz, cy = ground(shrine.x, shrine.z) - py;
     u16 stone = RGB15(16, 17, 18) | BIT(15), stone2 = RGB15(11, 12, 13) | BIT(15);
-    u16 glow = shrine.done ? (RGB15(8, 26, 30) | BIT(15)) : (RGB15(31, 16, 4) | BIT(15));
-    qbox_sc(cx, cy, cz, 1.60f, 0.25f, 1.60f, 0.0f, 1.0f, stone2);              // base slab
-    qbox_sc(cx, cy + 0.25f, cz, 1.15f, 0.35f, 1.15f, 0.0f, 1.0f, stone);       // the pad to stand on
-    qbox_sc(cx, cy + 0.60f, cz, 0.22f, 1.30f, 0.22f, 0.0f, 1.0f, stone);       // pedestal
-    qbox_sc(cx, cy + 1.90f, cz, 0.34f, 0.20f, 0.34f, 0.0f, 1.0f, glow);       // orange until cleared, teal after
+    for (int i = 0; i < SHRINE_N; i++)
+    {
+        float cx = shrine[i].x - px, cz = shrine[i].z - pz;
+        if (cx * cx + cz * cz > 115.0f * 115.0f) continue;
+        float cy = ground(shrine[i].x, shrine[i].z) - py;
+        u16 glow = shrine[i].done ? (RGB15(8, 26, 30) | BIT(15)) : (RGB15(31, 16, 4) | BIT(15));
+        qbox_sc(cx, cy, cz, 1.60f, 0.25f, 1.60f, 0.0f, 1.0f, stone2);              // base slab
+        qbox_sc(cx, cy + 0.25f, cz, 1.15f, 0.35f, 1.15f, 0.0f, 1.0f, stone);       // the pad to stand on
+        qbox_sc(cx, cy + 0.60f, cz, 0.22f, 1.30f, 0.22f, 0.0f, 1.0f, stone);       // pedestal
+        qbox_sc(cx, cy + 1.90f, cz, 0.34f, 0.20f, 0.34f, 0.0f, 1.0f, glow);       // orange until cleared, teal after
+    }
 }
 static void draw_tower(void)
 {
@@ -1045,6 +1163,62 @@ static void draw_steve(void)
     qbox_sc(cx, cy + 1.44f + bob, cz, 0.24f, 0.04f, 0.24f, 0.0f, 1.0f, robe);          // hat brim
     qbox_sc(cx, cy + 1.52f + bob, cz, 0.12f, 0.14f, 0.12f, 0.0f, 1.0f, robe);          // hat
 }
+// The living Old Man Steve who hands over the Anbernic Slate at the start.
+static void draw_old_man(void)
+{
+    if (ghostStage > 0 || hp <= 0.0f) return;
+    float cx = steveX - px, cz = steveZ - pz;
+    if (cx * cx + cz * cz > 110.0f * 110.0f) return;
+    float cy = ground(steveX, steveZ) - py;
+    u16 robe = RGB15(15, 14, 12) | BIT(15), pale = RGB15(27, 23, 19) | BIT(15);
+    u16 hair = RGB15(28, 28, 29) | BIT(15), staff = RGB15(11, 7, 4) | BIT(15);
+    qbox_sc(cx, cy + 0.02f, cz, 0.30f, 0.22f, 0.20f, 0.0f, 1.0f, robe);
+    qbox_sc(cx, cy + 0.62f, cz, 0.26f, 0.90f, 0.18f, 0.0f, 1.0f, robe);
+    qbox_sc(cx - 0.19f, cy + 0.80f, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);
+    qbox_sc(cx + 0.19f, cy + 0.80f, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);
+    qbox_sc(cx, cy + 1.18f, cz, 0.14f, 0.24f, 0.14f, 0.0f, 1.0f, pale);
+    qbox_sc(cx, cy + 1.39f, cz, 0.23f, 0.06f, 0.23f, 0.0f, 1.0f, hair);
+    qbox_sc(cx, cy + 1.45f, cz, 0.12f, 0.13f, 0.12f, 0.0f, 1.0f, robe);
+    qbox_sc(cx, cy + 1.15f, cz + 0.11f, 0.10f, 0.17f, 0.06f, 0.0f, 1.0f, hair);
+    qbox_sc(cx + 0.34f, cy + 0.02f, cz, 0.04f, 1.55f, 0.04f, 0.0f, 1.0f, staff);
+}
+// The wild/ridable horse. Riding draws it at the player origin; otherwise it stands where it was left.
+static void draw_horse(void)
+{
+    float hx = riding ? 0.0f : horseX - px, hz = riding ? 0.0f : horseZ - pz;
+    if (!riding && hx * hx + hz * hz > 110.0f * 110.0f) return;
+    float hy = riding ? 0.0f : ground(horseX, horseZ) - py;
+    float hyaw = riding ? yaw : horseYaw;
+    float s = sinf(hyaw), c = cosf(hyaw), fx = s, fz = -c, sx = c, sz = -s;
+    u16 coat = horseTamed ? (RGB15(12, 8, 5) | BIT(15)) : (RGB15(17, 11, 6) | BIT(15));
+    u16 dark = RGB15(7, 5, 3) | BIT(15), mane = RGB15(5, 4, 3) | BIT(15);
+    u16 saddle = RGB15(21, 6, 5) | BIT(15);
+    qbox_sc(hx + sx * 0.24f + fx * 0.55f, hy, hz + sz * 0.24f + fz * 0.55f, 0.09f, 0.72f, 0.10f, s, c, dark);
+    qbox_sc(hx - sx * 0.24f + fx * 0.55f, hy, hz - sz * 0.24f + fz * 0.55f, 0.09f, 0.72f, 0.10f, s, c, dark);
+    qbox_sc(hx + sx * 0.24f - fx * 0.55f, hy, hz + sz * 0.24f - fz * 0.55f, 0.09f, 0.72f, 0.10f, s, c, dark);
+    qbox_sc(hx - sx * 0.24f - fx * 0.55f, hy, hz - sz * 0.24f - fz * 0.55f, 0.09f, 0.72f, 0.10f, s, c, dark);
+    qbox_sc(hx, hy + 0.80f, hz, 0.34f, 0.62f, 0.95f, s, c, coat);
+    qbox_sc(hx + fx * 0.78f, hy + 1.15f, hz + fz * 0.78f, 0.20f, 0.78f, 0.22f, s, c, coat);
+    qbox_sc(hx + fx * 1.00f, hy + 1.72f, hz + fz * 1.00f, 0.20f, 0.32f, 0.34f, s, c, coat);
+    qbox_sc(hx + fx * 0.95f + sx * 0.12f, hy + 2.02f, hz + fz * 0.95f + sz * 0.12f, 0.04f, 0.10f, 0.04f, s, c, coat);
+    qbox_sc(hx + fx * 0.95f - sx * 0.12f, hy + 2.02f, hz + fz * 0.95f - sz * 0.12f, 0.04f, 0.10f, 0.04f, s, c, coat);
+    qbox_sc(hx + fx * 0.70f, hy + 1.38f, hz + fz * 0.70f, 0.10f, 0.45f, 0.10f, s, c, mane);
+    qbox_sc(hx - fx * 1.02f, hy + 0.72f, hz - fz * 1.02f, 0.07f, 0.55f, 0.07f, s, c, mane);
+    if (horseTamed) qbox_sc(hx, hy + 1.34f, hz, 0.36f, 0.10f, 0.45f, s, c, saddle);
+}
+static void draw_herbs(void)
+{
+    for (int i = 0; i < HERB_N; i++)
+    {
+        if (herb[i].found) continue;
+        float cx = herb[i].x - px, cz = herb[i].z - pz;
+        if (cx * cx + cz * cz > 70.0f * 70.0f) continue;
+        float cy = ground(herb[i].x, herb[i].z) - py;
+        qbox_sc(cx, cy, cz, 0.16f, 0.12f, 0.16f, 0.0f, 1.0f, RGB15(4, 19, 6) | BIT(15));
+        qbox_sc(cx, cy + 0.10f, cz, 0.04f, 0.20f, 0.04f, 0.5f, 0.866f, RGB15(11, 28, 8) | BIT(15));
+        qbox_sc(cx + 0.05f, cy + 0.12f, cz, 0.04f, 0.15f, 0.04f, 0.9f, 0.436f, RGB15(13, 30, 9) | BIT(15));
+    }
+}
 static void draw_ruins_and_player(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -1075,13 +1249,17 @@ static void draw_ruins_and_player(void)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
     draw_chest();
     draw_tokens();
+    draw_herbs();
     draw_fire();
     draw_shrine();
     draw_tower();
+    draw_old_man();
+    draw_horse();
     for (int i = 0; i < FOE_N; i++) draw_foe(i);
     draw_arrows();
-    draw_sword();
-    person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
+    if (!riding) draw_sword();
+    if (riding) person(0.0f, 0.95f, 0.0f, yaw, 1.0f, anim, 0);
+    else person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
     glEnd();
     if (ghostStage > 0)
     {
@@ -1108,71 +1286,362 @@ static void text(int x, int y, const char *s, u16 c)
             if (g[j * 8 + i]) { int X = x + i, Y = y + j; if ((unsigned)X < 256 && (unsigned)Y < 192) fbp[Y * 256 + X] = c; }
     }
 }
-static void hud(void)
+static void text_c(int y, const char *s, u16 c) { int x = (256 - (int)strlen(s) * 6) / 2; if (x < 0) x = 0; text(x, y, s, c); }
+static void frame_rect(int x, int y, int w, int h, u16 c)
 {
-    char b[80];
-    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15), gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15);
-    const u16 grn = RGB15(10, 26, 10) | BIT(15), red = RGB15(28, 8, 8) | BIT(15);
+    rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c);
+    rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c);
+}
+static void text_wrap(int x, int y, const char *s, u16 c, int maxc)
+{
+    char line[64]; int ln = 0; const char *p = s;
+    while (*p)
+    {
+        while (*p == ' ') p++;
+        const char *w = p; while (*p && *p != ' ') p++;
+        int wl = (int)(p - w);
+        if (ln > 0 && ln + 1 + wl > maxc) { line[ln] = 0; text(x, y, line, c); y += 10; ln = 0; }
+        if (ln > 0) line[ln++] = ' ';
+        for (int i = 0; i < wl && ln < 62; i++) line[ln++] = w[i];
+    }
+    if (ln > 0) { line[ln] = 0; text(x, y, line, c); }
+}
+static int explored_pct(void)
+{
+    int n = 0;
+    for (int i = 0; i < GRID * GRID; i++) if (explored[i]) n++;
+    return n * 100 / (GRID * GRID);
+}
+#define TAB_N 6
+static const int TAB_X[TAB_N] = { 4, 44, 84, 132, 176, 214 };
+static const int TAB_W[TAB_N] = { 38, 38, 46, 42, 36, 38 };
+static const char *const TAB_NAME[TAB_N] = { "INV", "MAP", "SHRN", "LEVEL", "TUNE", "STORY" };
+static void tab_bar(int active)
+{
+    char b[32];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              line = RGB15(7, 9, 8) | BIT(15);
+    rect(0, 0, 256, 26, bg);
+    text(4, 2, "LEGEND OF STEVIE", gold);
+    if (activeSlot >= 0) sprintf(b, "SLOT %d  %d%%", activeSlot + 1, game_percent());
+    else sprintf(b, "%d%%", game_percent());
+    text(252 - (int)strlen(b) * 6, 2, b, wh);
+    rect(0, 11, 256, 1, line);
+    for (int i = 0; i < TAB_N; i++)
+    {
+        int locked = (i == PG_MAP || i == PG_SHRINES) && !slate;
+        int sel = (i == active);
+        u16 col = locked ? RGB15(8, 9, 10) | BIT(15) : (sel ? gold : wh);
+        rect(TAB_X[i], 13, TAB_W[i], 11, sel ? RGB15(15, 15, 8) | BIT(15) : RGB15(5, 7, 6) | BIT(15));
+        if (sel) frame_rect(TAB_X[i], 13, TAB_W[i], 11, gold);
+        text(TAB_X[i] + 3, 15, TAB_NAME[i], col);
+    }
+}
+static void draw_title(void)
+{
+    const u16 gold = RGB15(28, 22, 8) | BIT(15), gr = RGB15(18, 20, 24) | BIT(15);
+    fbp = botb; rect(0, 0, 256, 192, RGB15(0, 0, 0) | BIT(15));
+    for (int i = 0; i < 256 * 192; i++)
+        botb[i] = (u16)(splash_bin[i * 2] | (splash_bin[i * 2 + 1] << 8)) | BIT(15);   // NOTAREAL logo at the start
+    text_c(160, "LEGEND OF STEVIE", gold);
+    text_c(172, "AWAKENING PLATEAU", RGB15(28, 28, 30) | BIT(15));
+    text_c(184, "A / START / TAP TO BEGIN", gr);
+}
+static void draw_slots(void)
+{
+    char b[64];
+    const u16 bg = RGB15(2, 3, 6) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              wh = RGB15(28, 28, 30) | BIT(15), gr = RGB15(16, 17, 19) | BIT(15),
+              grn = RGB15(12, 26, 12) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
-    text(6, 4, "LEGEND OF STEVIE", gold);
-    text(6, 14, "PROTO A+B+C: HUSK BRUTE ARCHER", gr);
-    sprintf(b, "FPS %d.%d   EMU FRAME %d.%d MS (NOT DS)", fps10 / 10, fps10 % 10, msEmu / 10, msEmu % 10); text(6, 28, b, wh);
-    sprintf(b, "POLYS %d  VERTS %d  SECTORS %d", polyCount, vertCount, secCount); text(6, 40, b, wh);
-    sprintf(b, "GEOM LOAD %d%% OF DS LIMIT AT 60 FPS", vertCount * 60 / (VERTS_PER_SEC / 100)); text(6, 50, b, vertCount * 60 / (VERTS_PER_SEC / 100) > 100 ? red : gr);
-    text(6, 62, "STAMINA", gr); rect(64, 62, 120, 6, RGB15(4, 4, 6) | BIT(15));
-    rect(64, 62, (int)(120 * stamina / staminaMax), 6, stamina > staminaMax * 0.25f ? grn : red);
-    sprintf(b, "%d", (int)(stamina + 0.5f)); text(188, 62, b, stamina > staminaMax * 0.25f ? wh : red);
-    sprintf(b, "X %d  Z %d  Y %d  %s%s", (int)px, (int)pz, (int)py, climbing ? "CLIMB " : "", onground ? "GROUND" : "AIR");
-    text(6, 72, b, gr);
-    int mx = 6, my = 86, ms = 4;
+    text_c(14, "NOTAREAL GAME STUDIO", gr);
+    text_c(46, "LEGEND OF STEVIE", gold);
+    text_c(62, "AWAKENING PLATEAU", wh);
+    text_c(84, "SELECT A SAVE SLOT", wh);
+    for (int i = 0; i < 3; i++)
+    {
+        int y = 102 + i * 27, sel = (i == menuSlot);
+        rect(16, y, 224, 24, sel ? RGB15(12, 13, 9) | BIT(15) : RGB15(5, 7, 6) | BIT(15));
+        frame_rect(16, y, 224, 24, sel ? gold : gr);
+        if (!slotInfo[i].valid)
+        {
+            sprintf(b, "SLOT %d   NEW GAME", i + 1);
+            text(22, y + 3, b, sel ? gold : wh);
+            text(22, y + 13, "EMPTY SLOT", gr);
+        }
+        else
+        {
+            sprintf(b, "SLOT %d   %s   %d%%", i + 1, slotInfo[i].hero ? "STEVIE" : "ASH", slotInfo[i].pct);
+            text(22, y + 3, b, sel ? gold : wh);
+            sprintf(b, "SHRINES %d/4  %s  %s", slotInfo[i].shrines,
+                    slotInfo[i].slate ? "SLATE" : "NO SLATE", slotInfo[i].horse ? "HORSE" : "NO HORSE");
+            text(22, y + 13, b, grn);
+        }
+    }
+    if (menuMsg && menuMsgT > 0.0f) text_c(182, menuMsg, gold);
+    else if (slotInfo[menuSlot].valid) text_c(182, "A LOAD  X ERASE  UP/DOWN PICK", gr);
+    else text_c(182, "A START NEW GAME  UP/DOWN PICK", gr);
+}
+static void draw_item_row(int y, const char *label, const char *val, u16 labelCol, u16 valCol, u16 iconCol)
+{
+    rect(8, y + 1, 8, 8, iconCol);
+    rect(10, y + 3, 4, 4, RGB15(2, 2, 4) | BIT(15));
+    text(22, y, label, labelCol);
+    int w = (int)strlen(val) * 6; text(154 - w, y, val, valCol);
+}
+static void inv_page(void)
+{
+    char b[64];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              grn = RGB15(12, 26, 12) | BIT(15), red = RGB15(28, 8, 8) | BIT(15),
+              cyan = RGB15(8, 26, 30) | BIT(15), brown = RGB15(18, 11, 6) | BIT(15);
+    tab_bar(PG_INV);
+    rect(0, 26, 256, 166, bg);
+    frame_rect(4, 29, 160, 139, gr);
+    text(8, 33, "INVENTORY", gold);
+    sprintf(b, "%d/%d", dur, (int)wearMax); draw_item_row(44, "SWORD", b, wh, broken ? red : wh, RGB15(24, 25, 27) | BIT(15));
+    draw_item_row(57, "SHIELD", blocking ? "UP" : "READY", wh, wh, RGB15(13, 19, 25) | BIT(15));
+    draw_item_row(70, "PARAGLIDER", "READY", wh, wh, RGB15(22, 10, 6) | BIT(15));
+    draw_item_row(83, "ANBERNIC SLATE", slate ? "OWNED" : "NOT YET", slate ? gold : gr, slate ? grn : gr, cyan);
+    {
+        int pct = game_percent(), need = (int)horsePct;
+        const char *hs = horseTamed ? "TAMED" : (pct >= need ? "READY" : "LOCKED");
+        draw_item_row(96, "HORSE", hs, wh, horseTamed ? grn : (pct >= need ? gold : gr), brown);
+    }
+    sprintf(b, "x%d", herbs); draw_item_row(109, "HERBS", b, wh, wh, RGB15(8, 24, 8) | BIT(15));
+    sprintf(b, "x%d", meals); draw_item_row(122, "MEALS", b, wh, wh, RGB15(31, 16, 4) | BIT(15));
+    {
+        int shr = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) shr++;
+        sprintf(b, "%d/%d", shr, SHRINE_N); draw_item_row(135, "VESSELS", b, wh, shr ? cyan : gr, cyan);
+    }
+    if (!stevieUnlocked) strcpy(b, "LOCKED");
+    else sprintf(b, "%d/3", lantern.found + coat.found + letter.found);
+    draw_item_row(148, "TOKENS", b, wh, stevieUnlocked ? gold : gr, RGB15(21, 12, 8) | BIT(15));
+    frame_rect(170, 29, 82, 139, gr);
+    text(174, 33, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
+    sprintf(b, "HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(174, 46, b, wh);
+    rect(174, 56, 74, 6, RGB15(4, 4, 6) | BIT(15));
+    rect(174, 56, (int)(74 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
+    sprintf(b, "STAM %d", (int)(stamina + 0.5f)); text(174, 68, b, wh);
+    rect(174, 78, 74, 6, RGB15(4, 4, 6) | BIT(15));
+    rect(174, 78, (int)(74 * stamina / staminaMax), 6, stamina > staminaMax * 0.25f ? grn : red);
+    sprintf(b, "JOURNEY %d%%", game_percent()); text(174, 90, b, gold);
+    rect(174, 100, 74, 6, RGB15(4, 4, 6) | BIT(15));
+    rect(174, 100, (int)(74 * game_percent() / 100), 6, gold);
+    sprintf(b, "MAP %d%%", explored_pct()); text(174, 112, b, gr);
+    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(174, 124, b, gr);
+    if (slate) text(174, 138, "SELECT TABS", gr);
+    else text(174, 138, "FIND STEVE", gold);
+    {
+        const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
+        text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
+    }
+    if (riding) text(4, 181, "A DISMOUNT  X GALLOP  B JUMP", gr);
+    else if (slate) text(4, 181, "SELECT/TAP: INV MAP SHRINES  START PAUSE", gr);
+    else text(4, 181, "FIND OLD MAN STEVE FOR THE ANBERNIC SLATE", gr);
+}
+static u16 terrain_col(float h)
+{
+    if (h > 42.0f) return RGB15(28, 29, 30) | BIT(15);
+    if (h > 30.0f) return RGB15(18, 18, 19) | BIT(15);
+    if (h > 22.0f) return RGB15(16, 13, 9) | BIT(15);
+    if (h > 14.0f) return RGB15(7, 18, 8) | BIT(15);
+    return RGB15(5, 14, 7) | BIT(15);
+}
+static int wmap_x(float wx) { int v = 8 + (int)((wx + SPAN * 0.5f) * 128.0f / SPAN); if (v < 8) v = 8; if (v > 134) v = 134; return v; }
+static int wmap_y(float wz) { int v = 42 + (int)((wz + SPAN * 0.5f) * 128.0f / SPAN); if (v < 42) v = 42; if (v > 168) v = 168; return v; }
+static void map_draw_terrain(void)
+{
+    rect(6, 40, 132, 132, RGB15(8, 10, 9) | BIT(15));
     for (int sz = 0; sz < GRID; sz++) for (int sx = 0; sx < GRID; sx++)
     {
-        int ddx = sx - (int)((px + SPAN * 0.5f) / 24.0f), ddz = sz - (int)((pz + SPAN * 0.5f) / 24.0f);
-        int d = (ddx < 0 ? -ddx : ddx) > (ddz < 0 ? -ddz : ddz) ? (ddx < 0 ? -ddx : ddx) : (ddz < 0 ? -ddz : ddz);
-        rect(mx + sx * ms, my + sz * ms, ms - 1, ms - 1, d <= radius ? RGB15(8, 22, 9) | BIT(15)
-            : (tower.done ? RGB15(5, 13, 7) | BIT(15) : RGB15(4, 7, 5) | BIT(15)));
+        int x = 8 + sx * 8, y = 42 + sz * 8;
+        if (explored[sz * GRID + sx])
+        {
+            float cx = sx * SEC - SPAN * 0.5f + SEC * 0.5f, cz = sz * SEC - SPAN * 0.5f + SEC * 0.5f;
+            u16 c = terrain_col(ground(cx, cz));
+            rect(x, y, 7, 7, c);
+            rect(x, y, 7, 1, shade(c, 36));
+        }
+        else rect(x, y, 7, 7, RGB15(3, 4, 6) | BIT(15));
     }
-    rect(mx + (int)((px + SPAN * 0.5f) / 24.0f) * ms, my + (int)((pz + SPAN * 0.5f) / 24.0f) * ms, 3, 3, RGB15(31, 31, 31) | BIT(15));
-    text(78, 86, texFail ? "TEXTURE FAILED" : (tower.done ? "MAP KNOWN - TOWER ACTIVE" : "GREEN = STREAMED SECTORS"),
-         texFail ? red : (tower.done ? gold : gr));
-
-    sprintf(b, "RADIUS %d %s  X ON LEVEL", radius, coarseLod ? "COARSE" : "FINE"); text(78, 94, b, wh);
-    rect(196, 1, 56, 12, RGB15(7, 9, 8) | BIT(15));
-    rect(196, 1, 56, 1, gr); rect(196, 12, 56, 1, gr); rect(196, 1, 1, 12, gr); rect(251, 1, 1, 12, gr);
-    text(209, 3, "LEVEL", wh);
-    rect(196, 15, 56, 12, RGB15(7, 9, 8) | BIT(15));
-    rect(196, 15, 56, 1, gr); rect(196, 26, 56, 1, gr); rect(196, 15, 1, 12, gr); rect(251, 15, 1, 12, gr);
-    text(212, 17, "TUNE", wh);
-    text(78, 102, paused ? "PAUSED" : (blocking ? "SHIELD UP" : "RUNNING"), paused ? gold : grn);
-    sprintf(b, "%s HP %d/%d", hero ? "STEVIE" : "ASH", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(78, 112, b, wh);
-    rect(78, 121, 172, 6, RGB15(4, 4, 6) | BIT(15));
-    rect(78, 121, (int)(172 * hp / maxhp), 6, hp > maxhp * 0.3f ? grn : red);
-    sprintf(b, "HUSK   %d/%d  %s", foe[0].hp, FK[0].maxhp, foe_state(0)); text(78, 130, b, wh);
-    sprintf(b, "BRUTE  %d/%d  %s", foe[1].hp, FK[1].maxhp, foe_state(1)); text(78, 139, b, RGB15(30, 24, 10) | BIT(15));
-    sprintf(b, "ARCHER %d/%d  %s", foe[2].hp, FK[2].maxhp, foe_state(2)); text(78, 148, b, RGB15(12, 26, 12) | BIT(15));
-    sprintf(b, "KILLS %d   SWORD %d/%d", kills, dur, (int)wearMax); text(78, 157, b, broken ? red : gr);
-    if (talkOn)
+}
+static void map_marker(float wx, float wz, u16 c)
+{
+    int x = wmap_x(wx), y = wmap_y(wz);
+    rect(x - 2, y - 2, 5, 5, c);
+    rect(x - 1, y - 1, 3, 3, RGB15(2, 2, 4) | BIT(15));
+}
+static void map_page(void)
+{
+    char b[64];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              cyan = RGB15(8, 26, 30) | BIT(15), orange = RGB15(31, 16, 4) | BIT(15);
+    tab_bar(PG_MAP);
+    rect(0, 26, 256, 166, bg);
+    text(4, 29, "MAP - EXPLORED AREAS", gold);
+    sprintf(b, "%d%%", explored_pct()); text(252 - (int)strlen(b) * 6, 29, b, wh);
+    map_draw_terrain();
+    map_marker(fire.x, fire.z, orange);
+    map_marker(tower.x, tower.z, gold);
+    for (int i = 0; i < SHRINE_N; i++) map_marker(shrine[i].x, shrine[i].z, shrine[i].done ? cyan : orange);
+    map_marker(horseX, horseZ, RGB15(18, 12, 7) | BIT(15));
     {
-        // Steve's ghost stands in front of you: his lines take the bottom of the panel, A turns the page.
-        const char *line = ghostStage == 2 ? STEVE_LOVE[talkLine % STEVE_LOVE_N] : STEVE_HINT[talkLine % STEVE_HINT_N];
-        rect(6, 144, 244, 34, RGB15(5, 8, 11) | BIT(15));
-        rect(6, 144, 244, 1, RGB15(20, 26, 30) | BIT(15));
-        text(10, 150, line, RGB15(22, 28, 31) | BIT(15));
-        text(10, 164, ghostStage == 2 ? "A NEXT   YOU AND STEVE" : "A NEXT   WALK AWAY TO FIGHT", gr);
+        int x = wmap_x(px), y = wmap_y(pz);
+        rect(x - 2, y - 2, 5, 5, cyan);
+        rect(x - 1, y - 1, 3, 3, wh);
+        rect(x - 4, y, 9, 1, cyan); rect(x, y - 4, 1, 9, cyan);
     }
-    else text(78, 166, msg && msgT > 0.0f ? msg
-        : (broken ? "SWORD BROKEN - GO TO THE CHEST" : mission_now()), gold);
-    text(6, 174, "PAD MOVE B JUMP X RUN Y SHIELD-GLIDE", gr);
-    text(6, 184, "A SWORD L/R CAM START PAUSE SELECT PAGE", gr);
+    text(144, 42, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
+    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(144, 54, b, wh);
+    sprintf(b, "Y %d", (int)py); text(144, 66, b, gr);
+    text(144, 80, horseTamed ? "HORSE TAMED" : (game_percent() >= (int)horsePct ? "HORSE READY" : "HORSE WILD"), gr);
+    text(144, 94, tower.done ? "MAP REVEALED" : "TOWER HIDDEN", gold);
+    {
+        u16 cols[5] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15) };
+        const char *labs[5] = { "YOU", "HORSE", "SHRINE/CAMP", "TOWER", "EXPLORED" };
+        for (int i = 0; i < 5; i++) { rect(144, 110 + i * 11, 6, 6, cols[i]); text(154, 109 + i * 11, labs[i], gr); }
+    }
+    {
+        const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
+        text(4, 176, line, gold);
+    }
+    text(4, 185, "SELECT/TAP TABS  CURRENT AREA CYAN", gr);
+}
+static void shrines_page(void)
+{
+    char b[64];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              cyan = RGB15(8, 26, 30) | BIT(15), orange = RGB15(31, 16, 4) | BIT(15);
+    int cleared = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) cleared++;
+    tab_bar(PG_SHRINES);
+    rect(0, 26, 256, 166, bg);
+    text(4, 29, "SHRINE LOCATIONS", gold);
+    sprintf(b, "%d/%d CLEARED", cleared, SHRINE_N); text(252 - (int)strlen(b) * 6, 29, b, wh);
+    map_draw_terrain();
+    for (int i = 0; i < SHRINE_N; i++) map_marker(shrine[i].x, shrine[i].z, shrine[i].done ? cyan : orange);
+    {
+        int x = wmap_x(px), y = wmap_y(pz);
+        rect(x - 2, y - 2, 5, 5, cyan);
+        rect(x - 1, y - 1, 3, 3, wh);
+    }
+    text(144, 42, "ANBERNIC SLATE", gold);
+    for (int i = 0; i < SHRINE_N; i++)
+    {
+        int y = 56 + i * 28, done = shrine[i].done;
+        rect(146, y + 2, 5, 5, done ? cyan : orange);
+        sprintf(b, "SHRINE %d %s", i + 1, SHRINE_NAME[i]); text(154, y, b, done ? cyan : wh);
+        if (done) text(154, y + 10, "CLEARED", cyan);
+        else
+        {
+            float dx = shrine[i].x - px, dz = shrine[i].z - pz;
+            int d = (int)(sqrtf(dx * dx + dz * dz) + 0.5f);
+            const char *dir = fabsf(dz) > fabsf(dx) ? (dz < 0 ? "N" : "S") : (dx > 0 ? "E" : "W");
+            sprintf(b, "OPEN %dM %s", d, dir); text(154, y + 10, b, gr);
+        }
+    }
+    {
+        const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
+        text(4, 175, line, gold);
+    }
+    text(4, 185, "SELECT/TAP TABS  TAP MAP FOR EXPLORED", gr);
+}
+static void ui_overlays(void)
+{
+    if (talkOn && page == PG_INV)
+    {
+        rect(4, 116, 248, 70, RGB15(5, 8, 11) | BIT(15));
+        frame_rect(4, 116, 248, 70, RGB15(20, 26, 30) | BIT(15));
+        const char *line;
+        if (talkKind == 1)
+            line = ghostStage == 2 ? STEVE_LOVE[talkLine % STEVE_LOVE_N] : STEVE_HINT[talkLine % STEVE_HINT_N];
+        else
+            line = STEVE_OLD[steveLine % 6];
+        text_wrap(8, 123, line, RGB15(22, 28, 31) | BIT(15), 38);
+        text(8, 170, talkKind == 1 ? "A NEXT" : (slate ? "A NEXT" : "A TAKE THE ANBERNIC SLATE"),
+             RGB15(28, 22, 8) | BIT(15));
+    }
+    if (paused)
+    {
+        rect(48, 66, 160, 58, RGB15(4, 6, 9) | BIT(15));
+        frame_rect(48, 66, 160, 58, RGB15(28, 22, 8) | BIT(15));
+        text_c(74, "PAUSED", RGB15(28, 22, 8) | BIT(15));
+        text_c(90, "START RESUME", RGB15(28, 28, 30) | BIT(15));
+        text_c(104, "B SAVE + TITLE", RGB15(15, 16, 18) | BIT(15));
+    }
+}
+static void hud(void)
+{
+    if (in_menu) { if (menuPage == 0) draw_title(); else draw_slots(); return; }
+    if (page == PG_LEVEL) level_page();
+    else if (page == PG_TUNE) tune_page();
+    else if (page == PG_MISSIONS) mission_page();
+    else if (page == PG_MAP) map_page();
+    else if (page == PG_SHRINES) shrines_page();
+    else inv_page();
+    ui_overlays();
 }
 
 // ------------------------------------------------------------------ game step
+static void menu_input(float dt, u32 kh, u32 kd, touchPosition t, int penNew)
+{
+    (void)kh;
+    if (menuMsgT > 0.0f) menuMsgT -= dt;
+    menuT += dt;
+    if (menuPage == 0)
+    {
+        camyaw += dt * 0.15f;                 // slow turn of the plateau behind the title
+        if (menuT > 0.45f || (kd & (KEY_START | KEY_A)) || penNew) { menuPage = 1; menuT = 0.0f; }
+        return;
+    }
+    if (kd & KEY_UP) { menuSlot = (menuSlot + 2) % 3; eraseArm = -1; }
+    if (kd & KEY_DOWN) { menuSlot = (menuSlot + 1) % 3; eraseArm = -1; }
+    if (kd & KEY_X)
+    {
+        if (slotInfo[menuSlot].valid)
+        {
+            if (eraseArm == menuSlot)
+            { slot_clear(menuSlot); menuMsg = "SLOT ERASED"; menuMsgT = 2.2f; eraseArm = -1; }
+            else { eraseArm = menuSlot; menuMsg = "PRESS X AGAIN TO ERASE"; menuMsgT = 2.4f; }
+        }
+        else { menuMsg = "SLOT IS ALREADY EMPTY"; menuMsgT = 1.6f; }
+    }
+    if (kd & (KEY_A | KEY_START)) { slot_start(menuSlot); return; }
+    if (penNew)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            int y = 102 + i * 27;
+            if (t.px >= 16 && t.px <= 240 && t.py >= y && t.py < y + 24)
+            { menuSlot = i; slot_start(menuSlot); return; }
+        }
+    }
+}
+static void tabs_touch(touchPosition t, int penNew)
+{
+    if (!penNew || t.py < 13 || t.py > 24) return;
+    for (int i = 0; i < TAB_N; i++)
+    {
+        if (t.px < TAB_X[i] || t.px >= TAB_X[i] + TAB_W[i]) continue;
+        if ((i == PG_MAP || i == PG_SHRINES) && !slate)
+        { msg = "TALK TO OLD MAN STEVE FOR THE SLATE"; msgT = 2.6f; return; }
+        if (page != i)
+        {
+            if (svDirty && activeSlot >= 0) sv_save();
+            page = i; blocking = 0; swT = 0.0f;
+        }
+        return;
+    }
+}
 static void step(float dt)
 {
     scanKeys(); u32 kh = keysHeld(), kd = keysDown();
     // The custom ARM7 (ds/arm7) publishes X, Y and the pen in the shared mailbox, not in libnds's key word, so
-    // keysHeld() never carries them. Read the same word the other engines read, or the run key, the shield and the
-    // stylus do nothing. 0xFFFF is the fill the ARM7 writes before its first poll.
+    // keysHeld() never carries them. Read the same word the other engines read, or run, shield, gallop and touch die.
     Mailbox *mb = MAILBOX;
     static u32 kxWas;
     u32 kx = (mb->magic == MB_MAGIC_ARM7 && mb->frame7) ? (u32)(mb->keyxy & (KEY_X | KEY_Y | KEY_TOUCH)) : 0;
@@ -1181,25 +1650,44 @@ static void step(float dt)
     dbgX = t.px; dbgY = t.py; dbgK = kh;
     static int lx = -1, ly = -1, drag, penWas;
     static int aWas; static float aHold;
+    if (svMsgT > 0.0f) svMsgT -= dt;
 
-    if (kd & KEY_SELECT) { page_cycle(); blocking = 0; }
-    // Take the pen bit straight from the mailbox. The merged key word above carries it too, but the ARM7's
-    // frame counter starts late here, and a tap must not wait for it; 0xFFFF is the fill before the first poll.
     int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
-    int tabHit = pen && t.px >= 196 && t.px <= 252 && t.py >= 1 && t.py <= 13;
-    int tabTune = pen && t.px >= 196 && t.px <= 252 && t.py >= 15 && t.py <= 27;
-    if (pen && !penWas && tabHit) { page = 1; blocking = 0; }    // the LEVEL tab on the panel is a touch button too
-    if (pen && !penWas && tabTune) { page = 2; blocking = 0; }   // and so is TUNE
-    if (pen && !penWas) drag = 1;
-    if (pen)
+    int penNew = pen && !penWas;
+    if (in_menu) { menu_input(dt, kh, kd, t, penNew); penWas = pen; return; }
+    if (kd & KEY_SELECT) { page_cycle(); blocking = 0; swT = 0.0f; }
+    if (page <= PG_SHRINES)
     {
-        if (drag && page == 0 && !tabHit && !tabTune && lx >= 0) { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
-        lx = t.px; ly = t.py;
+        tabs_touch(t, penNew);
+        if (page <= PG_SHRINES && penNew) drag = 1;
+        if (pen)
+        {
+            if (drag && page == PG_INV && t.py > 27 && lx >= 0)
+            { camyaw += (t.px - lx) * 0.012f; campitch -= (t.py - ly) * 0.008f; }
+            lx = t.px; ly = t.py;
+        }
+        else lx = ly = -1;
     }
-    else lx = ly = -1;
+    else if (penNew && (page == PG_TUNE || page == PG_MISSIONS) && t.py <= 15) page_close();
     penWas = pen;
-    if (kd & KEY_START) paused ^= 1;
-    if (paused) return;
+    if (kd & KEY_START)
+    {
+        if (!paused) { if (svDirty && activeSlot >= 0) sv_save(); paused = 1; }
+        else paused = 0;
+        blocking = 0;
+    }
+    if (paused)
+    {
+        if (kd & KEY_B)
+        {
+            if (activeSlot >= 0) sv_save();
+            paused = 0; in_menu = 1; menuPage = 1; menuT = 0.0f;
+            sv_scan_slots();
+            menuSlot = activeSlot >= 0 ? activeSlot : 0;
+            talkOn = 0; talkKind = 0; msg = 0; msgT = 0.0f; swT = 0.0f; blocking = 0;
+        }
+        return;
+    }
     {
         float nd = 1e9f;                        // the boss track comes in when an enemy is on Ash
         for (int i = 0; i < FOE_N; i++)
@@ -1208,44 +1696,89 @@ static void step(float dt)
             float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
             if (dd < nd) nd = dd;
         }
-        music_fight(nd < 9.0f * 9.0f);      // close enough that the fight has started, not just in sight
+        music_fight(nd < 9.0f * 9.0f);
     }
 
     if (hp <= 0.0f)                                   // down: no control for a moment, then back at the start
     {
         deadT -= dt; anim += dt * 2.0f;
         if (swT > 0.0f) swT = 0.0f;
+        riding = 0;
         combat_update(dt);
         if (deadT <= 0.0f)
         { px = spawnX; pz = spawnZ; py = ground(px, pz); vy = 0; onground = 1; hp = maxhp; stamina = staminaMax;
-          dur = (int)wearMax; broken = 0; }   // going down is a reset: full health and a fresh sword, at the spawn marker
+          dur = (int)wearMax; broken = 0; }
         return;
     }
-    if (page == 1)
+    if (page == PG_LEVEL)
     {
         level_input(dt, kh, kd, t, pen);
         combat_update(dt);                        // the fight keeps running, so a moved post or prop is seen at once
         landmarks_update(dt);                     // and so does a shrine or a tower Ash was just put beside
-        story_update(dt);                         // and a moved lantern or ghost counts for the mission the moment it moves
+        story_update(dt);
+        explore_update();
         return;
     }
-    if (page == 2)
+    if (page == PG_TUNE)
     {
         tune_input(dt, kh, kd);
         combat_update(dt);                        // a changed number is in the fight on the next swing
         return;
     }
+    if (page == PG_MAP || page == PG_SHRINES || page == PG_MISSIONS)
+    {
+        blocking = 0;
+        return;
+    }
 
-    // Y is the shield on the ground and the paraglider in the air. A raised shield spends stamina slowly.
-    blocking = ((kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
+    // Y is the shield on the ground and the paraglider in the air. Riding uses A to dismount and X to gallop.
+    blocking = (!riding && (kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
     if (blocking) { stamina -= shieldDrain * dt; if (stamina < 0.0f) stamina = 0.0f; }
-
-    // A is the sword: a tap swings light, holding it and letting go swings heavy. With Steve in front of you A turns
-    // the page of his dialogue instead, so the ghost never makes the sword swing at nothing.
-    if (talkOn && (kd & KEY_A)) talkLine++;
-    if ((kh & KEY_A) && !talkOn) { if (!aWas) aHold = 0.0f; aHold += dt; }
-    else { if (aWas && !talkOn) start_swing(aHold >= 0.26f); aHold = 0.0f; }
-    aWas = (kh & KEY_A) ? 1 : 0;
+    {
+        float hdx = px - horseX, hdz = pz - horseZ;
+        int nearHorse = (hdx * hdx + hdz * hdz < 3.6f * 3.6f);
+        int canHorse = nearHorse && (horseTamed || game_percent() >= (int)horsePct);
+        if (riding)
+        {
+            if (kd & KEY_A)
+            {
+                riding = 0; horseYaw = yaw;
+                horseX = px - sinf(yaw) * 1.2f; horseZ = pz + cosf(yaw) * 1.2f;
+                blocking = 0; msg = "DISMOUNTED"; msgT = 1.4f;
+            }
+            aWas = (kh & KEY_A) ? 1 : 0; aHold = 0.0f;
+        }
+        else if (talkOn)
+        {
+            if (kd & KEY_A)
+            {
+                if (talkKind == 2)
+                {
+                    if (!slate)
+                    {
+                        slate = 1; steveLine = 1; svDirty = 1;
+                        msg = "ANBERNIC SLATE RECEIVED - PRESS SELECT"; msgT = 4.2f;
+                    }
+                    else steveLine = (steveLine + 1) % 6;
+                }
+                else talkLine++;
+            }
+            aWas = (kh & KEY_A) ? 1 : 0; aHold = 0.0f;   // never start a sword swing out of a talk
+        }
+        else if (canHorse && (kd & KEY_A))
+        {
+            if (!horseTamed) { horseTamed = 1; svDirty = 1; msg = "HORSE TAMED - YOU CAN RIDE NOW"; msgT = 3.2f; }
+            else { msg = "MOUNTED"; msgT = 1.4f; }
+            riding = 1; horseX = px; horseZ = pz; horseYaw = yaw; blocking = 0; swT = 0.0f;
+            aWas = (kh & KEY_A) ? 1 : 0; aHold = 0.0f;
+        }
+        else
+        {
+            if ((kh & KEY_A) && !talkOn) { if (!aWas) aHold = 0.0f; aHold += dt; }
+            else { if (aWas && !talkOn) start_swing(aHold >= 0.26f); aHold = 0.0f; }
+            aWas = (kh & KEY_A) ? 1 : 0;
+        }
+    }
 
     if (kh & KEY_L) camyaw -= 0.045f;
     if (kh & KEY_R) camyaw += 0.045f;
@@ -1261,12 +1794,15 @@ static void step(float dt)
     int moving = (mf != 0 || mr != 0);
     float len = sqrtf(mf * mf + mr * mr); if (len > 0) { mf /= len; mr /= len; }
     float slope = gslope(px, pz);
-    climbing = moving && slope > 1.2f && stamina > 1.0f;         // steep ground is climbed automatically now
-    float speed = (kh & KEY_X) ? runSpd : walkSpd;
-    if (swT > 0.0f) speed *= 0.35f;                             // a swing slows Ash down
-    if (blocking) speed *= 0.35f;                                // so does a raised shield
-    if (climbing) { speed *= 0.55f; stamina -= 18.0f * dt; }
-    else if (slope > 1.4f) speed *= 0.6f;                       // steep ground is slow, not a wall
+    climbing = (!riding) && moving && slope > 1.2f && stamina > 1.0f;
+    float speed;
+    if (riding) speed = (kh & KEY_X) ? horseSpd * 1.35f : horseSpd * 0.8f;
+    else speed = (kh & KEY_X) ? runSpd : walkSpd;
+    if (!riding && swT > 0.0f) speed *= 0.35f;
+    if (blocking) speed *= 0.35f;
+    if (riding) { if (slope > 1.4f) speed *= 0.8f; }
+    else if (climbing) { speed *= 0.55f; stamina -= 18.0f * dt; }
+    else if (slope > 1.4f) speed *= 0.6f;
     float dx = (fx * mf + rx * mr) * speed * dt, dz = (fz * mf + rz * mr) * speed * dt;
     px += dx; pz += dz;
     if (px < -SPAN * 0.5f + 2) px = -SPAN * 0.5f + 2;
@@ -1288,23 +1824,27 @@ static void step(float dt)
         float ddx = px - chest.x, ddz = pz - chest.z, d = sqrtf(ddx * ddx + ddz * ddz), rr = 0.62f + 0.35f;
         if (d < rr && d > 0.001f) { px = chest.x + ddx / d * rr; pz = chest.z + ddz / d * rr; }
     }
+    if (riding) { horseX = px; horseZ = pz; horseYaw = yaw; }
     take_sword();
     landmarks_update(dt);
     story_update(dt);
+    explore_update();
+    playFrames++;
     if (onground) py = ground(px, pz);
-    if (moving) { anim += dt * (speed > 6.0f ? 13.0f : 8.0f); if (swT <= 0.0f) yaw = atan2f(dx, -dz); }
+    if (moving)
+    {
+        anim += dt * (riding ? speed * 1.2f : (speed > 6.0f ? 13.0f : 8.0f));
+        if (swT <= 0.0f) yaw = atan2f(dx, -dz);
+    }
 
-    if ((kd & KEY_B) && onground) { vy = jumpV; onground = 0; }
-    gliding = (!onground && (kh & KEY_Y) && stamina > 1.0f && vy < 2.0f);
+    if ((kd & KEY_B) && onground) { vy = jumpV * (riding ? 0.9f : 1.0f); onground = 0; }
+    gliding = (!riding && !onground && (kh & KEY_Y) && stamina > 1.0f && vy < 2.0f);
     if (gliding) { vy -= 2.4f * dt; stamina -= 7.0f * dt; if (vy < -2.4f) vy = -2.4f; }
     else vy -= 22.0f * dt;
     py += vy * dt;
     float gy = ground(px, pz);
     if (py <= gy) { py = gy; vy = 0; onground = 1; } else onground = 0;
     if (onground && !climbing && stamina < staminaMax) { stamina += 22.0f * dt; if (stamina > staminaMax) stamina = staminaMax; }
-    // A raised shield turns Ash toward the nearest enemy, so the body behind the shield is the one about to swing.
-    // The old test compared a squared distance with 20, so it only turned him inside 4.5 m and walked into blows
-    // with his side open; an arrow is only faced when no enemy is left to face.
     if (blocking)
     {
         float best = 1e9f, tx = px, tz = pz; int have = 0;
@@ -1334,16 +1874,17 @@ static void render(void)
 {
     polyCount = vertCount = 0;
     glClearColor(19, 25, 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    float cp = cosf(campitch), sp = sinf(campitch), dist = 6.5f;
+    float cp = cosf(campitch), sp = sinf(campitch), dist = riding ? 8.4f : 6.5f;
+    float eyeH = EYE + (riding ? 1.05f : 0.0f);
     float ex = px - sinf(camyaw) * dist * cp, ez = pz + cosf(camyaw) * dist * cp;
-    float ey = py + EYE + dist * sp + 1.1f;
+    float ey = py + eyeH + dist * sp + 1.1f;
     float cg = ground(ex, ez) + 1.3f;   if (ey < cg) ey = cg;      // never let a hill swallow the camera
 
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70, 256.0f / 192.0f, 0.012f, 20.0f);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     // The world is drawn relative to Ash (x/z minus his position, y minus his height), so the camera sits at
     // its offset from him and looks at the origin. Absolute world coordinates would overflow 20.12 fixed point.
-    gluLookAt((ex - px) * SC, (ey - py) * SC, (ez - pz) * SC, 0.0f, EYE * SC, 0.0f, 0.0f, 1.0f, 0.0f);
+    gluLookAt((ex - px) * SC, (ey - py) * SC, (ez - pz) * SC, 0.0f, eyeH * SC, 0.0f, 0.0f, 1.0f, 0.0f);
 
     draw_mountains();
     if (grassTex) { glEnable(GL_TEXTURE_2D); glBindTexture(0, grassTex); }
@@ -1359,7 +1900,7 @@ static void render(void)
 // point, the nine patrol posts, the chest and the four stone props. Each move writes the same value the game reads
 // every frame, so the 3D view behind the page changes at once and the enemies walk to their new posts.
 // 0 spawn, 1..9 posts, 10 chest, 11..14 props
-#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4 + 7)   // 15 fire, 16 shrine, 17 tower, 18 lantern, 19 coat, 20 letter, 21 ghost
+#define SEL_N (1 + FOE_N * FOE_POSTS + 1 + 4 + 10)  // 15 fire, 16 shrine 1, 17 tower, 18-21 story, 22-24 shrines 2-4
 #define MAP_X 6
 #define MAP_Y 14
 #define MAP_W 168
@@ -1381,12 +1922,13 @@ static void marker_get(int s, float *x, float *z)
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { *x = PILL[k].x; *z = PILL[k].z; return; }
     if (k == 4) { *x = fire.x;   *z = fire.z;   return; }
-    if (k == 5) { *x = shrine.x; *z = shrine.z; return; }
+    if (k == 5) { *x = shrine[0].x; *z = shrine[0].z; return; }
     if (k == 6) { *x = tower.x;  *z = tower.z;  return; }
     if (k == 7) { *x = lantern.x; *z = lantern.z; return; }
     if (k == 8) { *x = coat.x;    *z = coat.z;    return; }
     if (k == 9) { *x = letter.x;  *z = letter.z;  return; }
-    *x = ghostX; *z = ghostZ;
+    if (k == 10) { *x = ghostX; *z = ghostZ; return; }
+    { int si = k - 10; *x = shrine[si].x; *z = shrine[si].z; return; }
 }
 static void marker_set(int s, float x, float z)
 {
@@ -1402,20 +1944,24 @@ static void marker_set(int s, float x, float z)
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { PILL[k].x = x; PILL[k].z = z; return; }
     if (k == 4) { fire.x = x;   fire.z = z;   return; }
-    if (k == 5) { shrine.x = x; shrine.z = z; return; }
+    if (k == 5) { shrine[0].x = x; shrine[0].z = z; return; }
     if (k == 6) { tower.x = x;  tower.z = z;  return; }
     if (k == 7) { lantern.x = x; lantern.z = z; return; }
     if (k == 8) { coat.x = x;    coat.z = z;    return; }
     if (k == 9) { letter.x = x;  letter.z = z;  return; }
-    ghostX = x; ghostZ = z;
+    if (k == 10) { ghostX = x; ghostZ = z; return; }
+    { int si = k - 10; shrine[si].x = x; shrine[si].z = z; return; }
 }
 // The map and the tune page are the editor; a save file is what makes an edit stick. Closing a page writes the save
 // when a page changed anything.
-static void page_close(void) { if (svDirty) sv_save(); page = 0; }
+static void page_close(void) { if (svDirty && activeSlot >= 0) sv_save(); page = PG_INV; }
 static void page_cycle(void)
 {
-    int next = (page + 1) % 4;
-    if (page != 0 && svDirty) sv_save();
+    int next;
+    if (!slate) next = (page == PG_INV || page < PG_LEVEL) ? PG_LEVEL : (page + 1) % 6;
+    else next = (page + 1) % 6;
+    if (!slate && (next == PG_MAP || next == PG_SHRINES)) next = PG_LEVEL;
+    if (page != PG_INV && svDirty && activeSlot >= 0) sv_save();
     page = next;
 }
 static void marker_reset(int s)
@@ -1427,12 +1973,13 @@ static void marker_reset(int s)
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k < 4) { PILL[k] = PILL_DEF[k]; return; }
     if (k == 4) { fire.x = FIRE_X;     fire.z = FIRE_Z;     return; }
-    if (k == 5) { shrine.x = SHRINE_X; shrine.z = SHRINE_Z; return; }
+    if (k == 5) { shrine[0].x = SHRINE_DEF[0][0]; shrine[0].z = SHRINE_DEF[0][1]; return; }
     if (k == 6) { tower.x = TOWER_X;   tower.z = TOWER_Z;   return; }
     if (k == 7) { lantern.x = -4.0f;  lantern.z = 30.0f;   return; }
     if (k == 8) { coat.x = -10.0f;    coat.z = 12.0f;      return; }
     if (k == 9) { letter.x = -23.0f;  letter.z = -20.0f;   return; }
-    ghostX = 8.0f; ghostZ = 16.0f;
+    if (k == 10) { ghostX = 8.0f; ghostZ = 16.0f; return; }
+    { int si = k - 10; shrine[si].x = SHRINE_DEF[si][0]; shrine[si].z = SHRINE_DEF[si][1]; return; }
 }
 static const char *marker_label(int s)
 {
@@ -1442,12 +1989,13 @@ static const char *marker_label(int s)
     if (s == FOE_N * FOE_POSTS + 1) return "CHEST";
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k == 4) return "CAMPFIRE";
-    if (k == 5) return "SHRINE";
+    if (k == 5) return "SHRINE 1 PLATEAU";
     if (k == 6) return "TOWER";
     if (k == 7) return "STEVE'S LANTERN";
     if (k == 8) return "STEVE'S OLD COAT";
     if (k == 9) return "THE LETTER";
     if (k == 10) return "STEVE'S GHOST";
+    if (k >= 11 && k <= 13) return k == 11 ? "SHRINE 2 GROVE" : (k == 12 ? "SHRINE 3 RIDGE" : "SHRINE 4 EAST");
     return "PROP";
 }
 static const char *marker_sub(int s, char *b)
@@ -1457,7 +2005,11 @@ static const char *marker_sub(int s, char *b)
     if (s == FOE_N * FOE_POSTS + 1) return "SWING OPENS";
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k == 4) return "COOKS A MEAL";
-    if (k == 5) return shrine.done ? "STAMINA TAKEN" : "STAMINA +25";
+    if (k == 5 || (k >= 11 && k <= 13))
+    {
+        int si = k == 5 ? 0 : k - 10;
+        return shrine[si].done ? "STAMINA TAKEN" : "STAMINA +25";
+    }
     if (k == 6) return tower.done ? "MAP REVEALED" : "CLIMB IT";
     if (k == 7) return lantern.found ? "FOUND" : "STEVIE ONLY";
     if (k == 8) return coat.found ? "FOUND" : "STEVIE ONLY";
@@ -1473,7 +2025,7 @@ static u16 marker_col(int s)
     if (s == FOE_N * FOE_POSTS + 1) return RGB15(26, 20, 6) | BIT(15);
     int k = s - (FOE_N * FOE_POSTS + 2);
     if (k == 4) return RGB15(31, 14, 4) | BIT(15);
-    if (k == 5) return RGB15(8, 26, 30) | BIT(15);
+    if (k == 5 || (k >= 11 && k <= 13)) return RGB15(8, 26, 30) | BIT(15);
     if (k == 6) return RGB15(28, 22, 8) | BIT(15);
     if (k == 7) return RGB15(31, 26, 10) | BIT(15);
     if (k == 8) return RGB15(21, 12, 8) | BIT(15);
@@ -1501,7 +2053,9 @@ static void level_page(void)
     for (int i = 0; i < 4; i++) rect(map_sx(PILL[i].x) - 2, map_sy(PILL[i].z) - 2, 5, 5, RGB15(17, 18, 20) | BIT(15));
     rect(map_sx(chest.x) - 3, map_sy(chest.z) - 2, 6, 5, RGB15(26, 20, 6) | BIT(15));
     rect(map_sx(fire.x) - 2, map_sy(fire.z) - 2, 5, 5, RGB15(31, 14, 4) | BIT(15));
-    rect(map_sx(shrine.x) - 2, map_sy(shrine.z) - 2, 5, 5, marker_col(16));
+    for (int i = 0; i < SHRINE_N; i++)
+        rect(map_sx(shrine[i].x) - 2, map_sy(shrine[i].z) - 2, 5, 5,
+             shrine[i].done ? marker_col(16) : (RGB15(31, 16, 4) | BIT(15)));
     rect(map_sx(tower.x) - 2, map_sy(tower.z) - 2, 5, 5, marker_col(17));
     rect(map_sx(lantern.x) - 1, map_sy(lantern.z) - 1, 3, 3, marker_col(18));
     rect(map_sx(coat.x) - 1, map_sy(coat.z) - 1, 3, 3, marker_col(19));
@@ -1615,8 +2169,9 @@ static void mission_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
-    text(6, 4, "MISSIONS - SELECT CLOSES", gold);
-    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(160, 4, b, wh);
+    text(6, 4, "MISSIONS", gold);
+    frame_rect(200, 1, 52, 12, gold); text(214, 3, "CLOSE", wh);
+    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(80, 4, b, wh);
     text(6, 18, "ASH", gold);
     for (int i = 0; i < ASH_N; i++)
     {
@@ -1645,8 +2200,10 @@ static void mission_page(void)
 // next swing and nothing is copied on close. This is the studio's no-code rule for the engine: the game's numbers
 // are a page, not a source file.
 #define TUNE_FIGHT_N (PL_N + FOE_N * 12)
-#define TUNE_HERO    (TUNE_FIGHT_N + MUS_N)   // the last row: 0 plays Ash, 1 plays Stevie once she is unlocked
-#define TUNE_N       (TUNE_FIGHT_N + MUS_N + 1)   // the fight numbers, the music rows, then the hero row
+#define TUNE_HERO      (TUNE_FIGHT_N + MUS_N)   // 0 plays Ash, 1 plays Stevie once she is unlocked
+#define TUNE_HORSE_PCT (TUNE_HERO + 1)          // journey % at which the wild horse lets you ride
+#define TUNE_HORSE_SPD (TUNE_HERO + 2)          // horse riding speed
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 3)   // fight numbers, music rows, hero, horse unlock and horse speed
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -1704,6 +2261,8 @@ static int tune_field(int i) { return (i - PL_N) % 12; }
 static float tune_get(int i)
 {
     if (i == TUNE_HERO) return (float)hero;
+    if (i == TUNE_HORSE_PCT) return horsePct;
+    if (i == TUNE_HORSE_SPD) return horseSpd;
     if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
@@ -1713,15 +2272,38 @@ static float tune_get(int i)
 static float tune_def(int i)
 {
     if (i == TUNE_HERO) return 0.0f;
+    if (i == TUNE_HORSE_PCT) return 25.0f;
+    if (i == TUNE_HORSE_SPD) return 13.0f;
     if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
     const char *b = (const char *)&FK_DEF[tune_foe(i)] + q->off;
     return q->isInt ? (float)*(const int *)b : *(const float *)b;
 }
-static float tune_lo(int i) { return i == TUNE_HERO ? 0.0f : (i >= TUNE_FIGHT_N ? MUS_LO[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo)); }
-static float tune_hi(int i) { return i == TUNE_HERO ? 1.0f : (i >= TUNE_FIGHT_N ? MUS_HI[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi)); }
-static float tune_step(int i) { return i == TUNE_HERO ? 1.0f : (i >= TUNE_FIGHT_N ? MUS_ST[i - TUNE_FIGHT_N] : (i < PL_N ? PLF[i].step : FKF[tune_field(i)].step)); }
+static float tune_lo(int i)
+{
+    if (i == TUNE_HERO) return 0.0f;
+    if (i == TUNE_HORSE_PCT) return 0.0f;
+    if (i == TUNE_HORSE_SPD) return 4.0f;
+    if (i >= TUNE_FIGHT_N) return MUS_LO[i - TUNE_FIGHT_N];
+    return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo;
+}
+static float tune_hi(int i)
+{
+    if (i == TUNE_HERO) return 1.0f;
+    if (i == TUNE_HORSE_PCT) return 100.0f;
+    if (i == TUNE_HORSE_SPD) return 30.0f;
+    if (i >= TUNE_FIGHT_N) return MUS_HI[i - TUNE_FIGHT_N];
+    return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi;
+}
+static float tune_step(int i)
+{
+    if (i == TUNE_HERO) return 1.0f;
+    if (i == TUNE_HORSE_PCT) return 5.0f;
+    if (i == TUNE_HORSE_SPD) return 1.0f;
+    if (i >= TUNE_FIGHT_N) return MUS_ST[i - TUNE_FIGHT_N];
+    return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step;
+}
 static void tune_set(int i, float v)
 {
     float lo = tune_lo(i), hi = tune_hi(i), st = tune_step(i);
@@ -1737,6 +2319,14 @@ static void tune_set(int i, float v)
         hero = h; talkLine = 0; svDirty = 1;
         return;
     }
+    if (i == TUNE_HORSE_PCT)
+    {
+        horsePct = v;
+        if (!horseTamed && game_percent() >= (int)horsePct && !horseAnnounced)
+        { horseAnnounced = 1; msg = "THE WILD HORSE WILL CARRY YOU NOW"; msgT = 3.2f; }
+        svDirty = 1; return;
+    }
+    if (i == TUNE_HORSE_SPD) { horseSpd = v; svDirty = 1; return; }
     if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
@@ -1756,6 +2346,8 @@ static const char *tune_label(int i)
 {
     static char b[32];
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
+    if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
+    if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
     if (i >= TUNE_FIGHT_N) return music_row(i - TUNE_FIGHT_N);
     if (i < PL_N) return PLF[i].name;
     sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
@@ -1820,7 +2412,8 @@ static void tune_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               red = RGB15(28, 8, 8) | BIT(15), bar = RGB15(9, 12, 9) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
-    text(6, 3, "GAME NUMBERS - SELECT CLOSES AND SAVES", gold);
+    text(6, 3, "GAME NUMBERS - SELECT SAVES", gold);
+    frame_rect(200, 1, 52, 12, gold); text(214, 3, "CLOSE", wh);
     text(6, 13, "UP/DOWN PICK  LEFT/RIGHT CHANGE  B DEFAULT", gr);
     for (int r = 0; r < TUNE_ROWS; r++)
     {
@@ -1842,8 +2435,8 @@ static void tune_page(void)
         int y = 25 + (TUNE_ROWS * 12 - 2 - h) * ttop / (TUNE_N - TUNE_ROWS > 0 ? TUNE_N - TUNE_ROWS : 1);
         rect(246, y, 3, h < 3 ? 3 : h, wh);
     }
-    if (svType > 0) { sprintf(b, "SAVE CHIP TYPE %d - WRITES AND READS BACK", svType); text(6, 162, b, gr); }
-    else { sprintf(b, "NO SAVE CHIP (TYPE %d) - THIS RUN ONLY", svType > -2 ? svType : -1); text(6, 162, b, red); }
+    if (svType > 0) { sprintf(b, "CHIP %d SLOT %d SAVES", svType, activeSlot + 1); text(6, 162, b, gr); }
+    else { sprintf(b, "NO CHIP - SLOTS WORK THIS RUN ONLY"); text(6, 162, b, red); }
     if (svMsg && svMsgT > 0.0f) text(6, 172, svMsg, gold);
     else
     {
@@ -1854,14 +2447,23 @@ static void tune_page(void)
     text(6, 182, b, gr);
 }
 
-// ------------------------------------------------------------------ save file (cartridge EEPROM)
-// The level page and the fight-number page both write to the cartridge save, so an edit is still there after a
-// power-off. libnds's cardReadEeprom/cardWriteEeprom do the chip work: type 1 is 512 bytes in 8-byte writes, type 2
-// is 8 KB in 128-byte pages, type 3 is flash and needs a sector erase first. With no chip the pages still work and
-// the panel says so. The record carries a magic word and a checksum, so a blank or damaged save starts from the
-// defaults instead of loading rubbish.
-#define SV_MAGIC 0x34565453u                    // "STV4": the record grew by the story state
-#define SV_BUF   512
+// ------------------------------------------------------------------ save file: shared settings + three slots
+// The cartridge EEPROM holds a shared settings record (layout, numbers, landmarks, horse settings) and three 96-byte
+// save slots. A 512-byte (4 Kbit) chip holds all 224 + 3 x 96 = 512 bytes; a 64 Kbit chip uses 128-byte aligned pages
+// at 1024, 1152 and 1280. Each record has its magic and checksum, so a blank or damaged save is ignored. When the
+// emulator has no chip, the same slots live in RAM for the current run (menu save/load still works, power-off does not).
+// An old single-record STV4 save is read once and moved into slot 1 in the new format.
+#define SV_SET_MAGIC  0x35535453u      // "STS5"
+#define SV_SLOT_MAGIC 0x35544C53u      // "SLT5"
+#define SV_SET        224
+#define SV_SLOT       96
+#define SV_SLOTS      3
+#define SV_MAGIC_OLD  0x34565453u      // "STV4"
+static u8 ramSet[SV_SET];
+static int ramSetOK;
+static u8 ramSlot[SV_SLOTS][SV_SLOT];
+static int ramSlotOK[SV_SLOTS];
+
 typedef struct
 {
     u32 magic, crc;
@@ -1872,31 +2474,45 @@ typedef struct
     float pl[PL_N];
     float fk[FOE_N][12];
     float mus[MUS_N];
-    float land[3][3];                        // campfire, shrine, tower: x, z, done
-    // The story: hero, the two unlock flags, both mission lists, the three kills, the three finds, the ghost and the
-    // three tokens' places. Saved as floats like everything else, so one record carries the whole game.
+    float land[3][3];
     float story[26];
-} StevSave;
-#define SV_LANTERN_X 20
-#define SV_LANTERN_Z 21
-#define SV_COAT_X    22
-#define SV_COAT_Z    23
-#define SV_LETTER_X  24
-#define SV_LETTER_Z  25
+} OldSave;
+
 static u32 sv_crc(const u8 *p, u32 n)
 {
     u32 h = 2166136261u;
     for (u32 i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; }
     return h;
 }
+static void w16b(u8 *p, u16 v) { p[0] = (u8)(v & 255); p[1] = (u8)(v >> 8); }
+static void ws16b(u8 *p, int v) { if (v < -32768) v = -32768; if (v > 32767) v = 32767; w16b(p, (u16)(s16)v); }
+static void w32b(u8 *p, u32 v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
+static u16 r16b(const u8 *p) { return (u16)(p[0] | (p[1] << 8)); }
+static int rs16b(const u8 *p) { return (s16)r16b(p); }
+static u32 r32b(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24); }
+static int f2scale(float v, int mul) { return (int)(v * (float)mul + (v < 0 ? -0.5f : 0.5f)); }
+static float dm2f(int v) { return (float)v / 10.0f; }
 static u32 sv_unit(int t) { return t == 2 ? 128 : (t == 3 ? 256 : 8); }
-// Not every emulator or cartridge answers the ID probe that cardEepromGetType() sends. When it says "no chip", write
-// eight test bytes near the end of the smallest chip and read them back for type 1, then for type 2. The test sits at
-// the far end of the chip, not at the start, so it cannot damage the record this code reads at address 0.
-// The write-and-read-back test. A DS EEPROM takes a few milliseconds to commit a page, and an emulator that models the
-// chip does the same: reading straight after the write gets the old bytes and the probe then reports "no chip" even
-// when a 64 Kbit chip is attached. Wait three frames between the write and the read. Type 2 is tried first because it is
-// the 64 Kbit chip that nearly every DS cart and emulator has.
+static u32 sv_slot_addr(int i, int t) { return (t == 2 || t == 3) ? (u32)(1024 + i * 128) : (u32)(SV_SET + i * SV_SLOT); }
+static void chip_read(int t, u32 addr, u8 *buf, u32 len)
+{
+    u32 unit = sv_unit(t), n = ((len + unit - 1) / unit) * unit;
+    memset(buf, 0, n);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(addr + a, buf + a, unit, t);
+}
+static int chip_write(int t, u32 addr, const u8 *buf, u32 len, int erase)
+{
+    u32 unit = sv_unit(t), n = ((len + unit - 1) / unit) * unit;
+    u8 tmp[256], back[256];
+    if (n > sizeof tmp) return 0;
+    memset(tmp, 0, sizeof tmp); memcpy(tmp, buf, len);
+    if (erase && t == 3) { cardEepromSectorErase(0); for (int i = 0; i < 3; i++) swiWaitForVBlank(); }
+    for (u32 a = 0; a < n; a += unit) cardWriteEeprom(addr + a, tmp + a, unit, t);
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    memset(back, 0, sizeof back);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(addr + a, back + a, unit, t);
+    return memcmp(back, tmp, n) == 0;
+}
 static int sv_probe(int t)
 {
     static const u8 pat[8] = { 0x53, 0x54, 0x56, 0x31, 0xA5, 0x5A, 0x11, 0x22 };
@@ -1919,90 +2535,358 @@ static int sv_type(void)
     if (sv_probe(1)) { svType = 1; return svType; }
     return svType;
 }
-static void sv_fill(StevSave *s)
+
+static void settings_pack(u8 *buf)
 {
-    memset(s, 0, sizeof *s);
-    s->magic = SV_MAGIC;
-    s->spawn[0] = spawnX; s->spawn[1] = spawnZ;
-    memcpy(s->post, POST, sizeof s->post);
-    memcpy(s->pill, PILL, sizeof s->pill);
-    s->chestx = chest.x; s->chestz = chest.z;
-    for (int i = 0; i < PL_N; i++) s->pl[i] = *pl_ptr(i);
-    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) s->fk[f][k] = tune_get(PL_N + f * 12 + k);
-    for (int i = 0; i < MUS_N; i++) s->mus[i] = music_get(i);
-    s->land[0][0] = fire.x;   s->land[0][1] = fire.z;   s->land[0][2] = (float)fire.done;
-    s->land[1][0] = shrine.x; s->land[1][1] = shrine.z; s->land[1][2] = (float)shrine.done;
-    s->land[2][0] = tower.x;  s->land[2][1] = tower.z;  s->land[2][2] = (float)tower.done;
+    int p;
+    memset(buf, 0, SV_SET);
+    w32b(buf, SV_SET_MAGIC);
+    w16b(buf + 8, 1);
+    buf[10] = (u8)(activeSlot < 0 ? 0 : activeSlot);
+    ws16b(buf + 12, f2scale(spawnX, 10)); ws16b(buf + 14, f2scale(spawnZ, 10));
+    p = 16;
+    for (int f = 0; f < FOE_N; f++) for (int q = 0; q < FOE_POSTS; q++)
+    { ws16b(buf + p, f2scale(POST[f][q][0], 10)); ws16b(buf + p + 2, f2scale(POST[f][q][1], 10)); p += 4; }
+    for (int i = 0; i < 4; i++)
+    { ws16b(buf + p, f2scale(PILL[i].x, 10)); ws16b(buf + p + 2, f2scale(PILL[i].z, 10)); p += 4; }
+    ws16b(buf + 68, f2scale(chest.x, 10)); ws16b(buf + 70, f2scale(chest.z, 10));
+    p = 72;
+    for (int i = 0; i < PL_N; i++) { ws16b(buf + p, f2scale(*pl_ptr(i), 100)); p += 2; }
+    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++)
+    { ws16b(buf + p, f2scale(tune_get(PL_N + f * 12 + k), 10)); p += 2; }
+    for (int i = 0; i < MUS_N; i++)
+    { ws16b(buf + p, (int)(music_get(i) + (music_get(i) < 0 ? -0.5f : 0.5f))); p += 2; }
+    ws16b(buf + 186, f2scale(horsePct, 10)); ws16b(buf + 188, f2scale(horseSpd, 100));
+    ws16b(buf + 190, f2scale(fire.x, 10)); ws16b(buf + 192, f2scale(fire.z, 10));
+    ws16b(buf + 194, f2scale(tower.x, 10)); ws16b(buf + 196, f2scale(tower.z, 10));
+    p = 198;
+    for (int i = 0; i < SHRINE_N; i++)
+    { ws16b(buf + p, f2scale(shrine[i].x, 10)); ws16b(buf + p + 2, f2scale(shrine[i].z, 10)); p += 4; }
+    w32b(buf + 4, sv_crc(buf + 8, SV_SET - 8));
+}
+static int settings_unpack(const u8 *buf)
+{
+    if (r32b(buf) != SV_SET_MAGIC || r32b(buf + 4) != sv_crc(buf + 8, SV_SET - 8)) return 0;
+    activeSlot = buf[10]; if (activeSlot > 2) activeSlot = 0;
+    spawnX = dm2f(rs16b(buf + 12)); spawnZ = dm2f(rs16b(buf + 14));
+    int p = 16;
+    for (int f = 0; f < FOE_N; f++) for (int q = 0; q < FOE_POSTS; q++)
+    { POST[f][q][0] = dm2f(rs16b(buf + p)); POST[f][q][1] = dm2f(rs16b(buf + p + 2)); p += 4; }
+    for (int i = 0; i < 4; i++)
+    { PILL[i].x = dm2f(rs16b(buf + p)); PILL[i].z = dm2f(rs16b(buf + p + 2)); p += 4; }
+    chest.x = dm2f(rs16b(buf + 68)); chest.z = dm2f(rs16b(buf + 70));
+    p = 72;
+    for (int i = 0; i < PL_N; i++) { *pl_ptr(i) = (float)rs16b(buf + p) / 100.0f; p += 2; }
+    if (*pl_ptr(11) < 10.0f) *pl_ptr(11) = 10.0f;
+    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++)
     {
-        float *st = s->story;
-        st[0] = (float)hero; st[1] = (float)stevieUnlocked; st[2] = (float)stevieAllDone;
-        for (int i = 0; i < ASH_N; i++) st[3 + i] = (float)ashDone[i];
-        for (int i = 0; i < STE_N; i++) st[7 + i] = (float)steDone[i];
-        for (int i = 0; i < FOE_N; i++) st[11 + i] = (float)kindKilled[i];
-        st[14] = (float)lantern.found; st[15] = (float)coat.found; st[16] = (float)letter.found;
-        st[17] = ghostX; st[18] = ghostZ; st[19] = (float)ghostStage;
-        st[SV_LANTERN_X] = lantern.x; st[SV_LANTERN_Z] = lantern.z;
-        st[SV_COAT_X] = coat.x;       st[SV_COAT_Z] = coat.z;
-        st[SV_LETTER_X] = letter.x;   st[SV_LETTER_Z] = letter.z;
+        const FoeField *q = &FKF[k];
+        char *b = (char *)&FK[f] + q->off;
+        float v = (float)rs16b(buf + p) / 10.0f; p += 2;
+        if (q->isInt) *(int *)b = (int)(v + 0.5f); else *(float *)b = v;
     }
-    s->crc = sv_crc((u8 *)s + 8, sizeof *s - 8);
+    for (int i = 0; i < MUS_N; i++) { music_set(i, (float)rs16b(buf + p)); p += 2; }
+    horsePct = (float)rs16b(buf + 186) / 10.0f; horseSpd = (float)rs16b(buf + 188) / 100.0f;
+    if (horseSpd < 4.0f) horseSpd = 4.0f;
+    fire.x = dm2f(rs16b(buf + 190)); fire.z = dm2f(rs16b(buf + 192));
+    tower.x = dm2f(rs16b(buf + 194)); tower.z = dm2f(rs16b(buf + 196));
+    p = 198;
+    for (int i = 0; i < SHRINE_N; i++)
+    { shrine[i].x = dm2f(rs16b(buf + p)); shrine[i].z = dm2f(rs16b(buf + p + 2)); p += 4; }
+    svDirty = 0;
+    return 1;
+}
+static int slot_ok(const u8 *buf)
+{
+    return r32b(buf) == SV_SLOT_MAGIC && (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu) == r16b(buf + 4);
+}
+static void slot_pack(u8 *buf)
+{
+    memset(buf, 0, SV_SLOT);
+    w32b(buf, SV_SLOT_MAGIC);
+    w32b(buf + 8, playFrames);
+    u8 f0 = (u8)((hero ? 1 : 0) | (stevieUnlocked ? 2 : 0) | (stevieAllDone ? 4 : 0) |
+                 ((ghostStage & 3) << 3) | (slate ? 32 : 0) | (horseTamed ? 64 : 0));
+    u8 f1 = (u8)((ashDone[0] ? 1 : 0) | (ashDone[1] ? 2 : 0) | (ashDone[2] ? 4 : 0) | (ashDone[3] ? 8 : 0) |
+                 (chest.open ? 16 : 0) | (tower.done ? 32 : 0));
+    u8 f2 = (u8)((steDone[0] ? 1 : 0) | (steDone[1] ? 2 : 0) | (steDone[2] ? 4 : 0) | (steDone[3] ? 8 : 0) |
+                 (lantern.found ? 16 : 0) | (coat.found ? 32 : 0) | (letter.found ? 64 : 0));
+    u8 f3 = (u8)((kindKilled[0] ? 1 : 0) | (kindKilled[1] ? 2 : 0) | (kindKilled[2] ? 4 : 0));
+    for (int i = 0; i < HERB_N; i++) if (herb[i].found) f3 |= (u8)(1 << (3 + i));
+    u8 f4 = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) f4 |= (u8)(1 << i);
+    buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = 0;
+    w16b(buf + 18, (u16)dur); ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
+    w16b(buf + 24, (u16)meals);
+    ws16b(buf + 26, f2scale(ghostX, 10)); ws16b(buf + 28, f2scale(ghostZ, 10));
+    ws16b(buf + 30, f2scale(lantern.x, 10)); ws16b(buf + 32, f2scale(lantern.z, 10));
+    ws16b(buf + 34, f2scale(coat.x, 10)); ws16b(buf + 36, f2scale(coat.z, 10));
+    ws16b(buf + 38, f2scale(letter.x, 10)); ws16b(buf + 40, f2scale(letter.z, 10));
+    ws16b(buf + 42, f2scale(horseX, 10)); ws16b(buf + 44, f2scale(horseZ, 10));
+    ws16b(buf + 46, f2scale(horseYaw, 100));
+    for (int i = 0; i < GRID * GRID; i++) if (explored[i]) buf[48 + i / 8] |= (u8)(1 << (i % 8));
+    ws16b(buf + 82, f2scale(staminaMax, 10));
+    w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
+}
+static void slot_summary(int i, const u8 *buf)
+{
+    SlotInfo *si = &slotInfo[i];
+    memset(si, 0, sizeof *si);
+    if (!slot_ok(buf)) return;
+    u8 f0 = buf[12], f1 = buf[13], f2 = buf[14], f3 = buf[15], f4 = buf[16];
+    si->valid = 1; si->hero = f0 & 1; si->slate = (f0 >> 5) & 1; si->horse = (f0 >> 6) & 1;
+    si->frames = r32b(buf + 8);
+    int p = 0;
+    if (si->slate) p += 5;
+    if (f1 & 16) p += 10;
+    for (int k = 0; k < SHRINE_N; k++) if ((f4 >> k) & 1) { p += 5; si->shrines++; }
+    if (f1 & 32) p += 10;
+    for (int k = 0; k < FOE_N; k++) if ((f3 >> k) & 1) p += 4;
+    if ((f0 >> 1) & 1) p += 10;
+    for (int k = 0; k < STE_N; k++) if ((f2 >> k) & 1) p += 7;
+    if ((f0 >> 2) & 1) p += 5;
+    if (p > 100) p = 100;
+    si->pct = p;
+}
+static void slot_unpack(const u8 *buf)
+{
+    playFrames = r32b(buf + 8);
+    u8 f0 = buf[12], f1 = buf[13], f2 = buf[14], f3 = buf[15], f4 = buf[16];
+    hero = f0 & 1;
+    stevieUnlocked = (f0 >> 1) & 1; stevieAllDone = (f0 >> 2) & 1;
+    ghostStage = (f0 >> 3) & 3; slate = (f0 >> 5) & 1; horseTamed = (f0 >> 6) & 1;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = (f1 >> i) & 1;
+    chest.open = (f1 >> 4) & 1; chest.t = chest.open ? 1.0f : 0.0f;
+    tower.done = (f1 >> 5) & 1;
+    for (int i = 0; i < STE_N; i++) steDone[i] = (f2 >> i) & 1;
+    lantern.found = (f2 >> 4) & 1; coat.found = (f2 >> 5) & 1; letter.found = (f2 >> 6) & 1;
+    for (int i = 0; i < FOE_N; i++) kindKilled[i] = (f3 >> i) & 1;
+    herbs = 0;
+    for (int i = 0; i < HERB_N; i++) { herb[i].found = (f3 >> (3 + i)) & 1; if (herb[i].found) herbs++; }
+    for (int i = 0; i < SHRINE_N; i++) shrine[i].done = (f4 >> i) & 1;
+    dur = (int)r16b(buf + 18);
+    maxhp = (float)rs16b(buf + 20) / 10.0f;
+    hp = (float)rs16b(buf + 22) / 10.0f;
+    if (maxhp < 25.0f) maxhp = 100.0f;
+    if (hp > maxhp) hp = maxhp;
+    if (hp <= 0.0f) hp = maxhp;
+    meals = (int)r16b(buf + 24);
+    ghostX = dm2f(rs16b(buf + 26)); ghostZ = dm2f(rs16b(buf + 28));
+    lantern.x = dm2f(rs16b(buf + 30)); lantern.z = dm2f(rs16b(buf + 32));
+    coat.x = dm2f(rs16b(buf + 34)); coat.z = dm2f(rs16b(buf + 36));
+    letter.x = dm2f(rs16b(buf + 38)); letter.z = dm2f(rs16b(buf + 40));
+    horseX = dm2f(rs16b(buf + 42)); horseZ = dm2f(rs16b(buf + 44));
+    horseYaw = (float)rs16b(buf + 46) / 100.0f;
+    for (int i = 0; i < GRID * GRID; i++) explored[i] = (u8)((buf[48 + i / 8] >> (i % 8)) & 1);
+    staminaMax = (float)rs16b(buf + 82) / 10.0f;
+    if (staminaMax < 10.0f) staminaMax = 10.0f;
+    broken = (dur <= 0);
+    riding = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = slate ? 1 : 0;
+    if (ghostStage == 0 && stevieUnlocked) ghostStage = 1;
+    horseAnnounced = horseTamed || game_percent() >= (int)horsePct;
+}
+static void reset_game_state(void)
+{
+    hero = 0; stevieUnlocked = 0; stevieAllDone = 0; ghostStage = 0;
+    ghostX = 8.0f; ghostZ = 16.0f;
+    lantern.x = -4.0f; lantern.z = 30.0f; lantern.found = 0;
+    coat.x = -10.0f; coat.z = 12.0f; coat.found = 0;
+    letter.x = -23.0f; letter.z = -20.0f; letter.found = 0;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 0;
+    for (int i = 0; i < STE_N; i++) steDone[i] = 0;
+    for (int i = 0; i < FOE_N; i++) kindKilled[i] = 0;
+    chest.open = 0; chest.t = 0.0f;
+    tower.done = 0;
+    for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
+    slate = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = 0;
+    horseTamed = 0; riding = 0; horseAnnounced = 0;
+    horseX = 10.0f; horseZ = 24.0f; horseYaw = 2.2f;
+    herbs = 0; meals = 0;
+    for (int i = 0; i < HERB_N; i++) herb[i].found = 0;
+    memset(explored, 0, sizeof explored);
+    playFrames = 0;
+    maxhp = 100.0f; hp = maxhp;
+    staminaMax = *pl_ptr(11); if (staminaMax < 10.0f) staminaMax = 10.0f;
+    stamina = staminaMax;
+    dur = (int)wearMax; broken = 0;
+    kills = 0; deadT = 0; paused = 0; blocking = 0; swT = 0.0f; gliding = 0; climbing = 0; onground = 1; vy = 0.0f;
+    msg = "TALK TO OLD MAN STEVE FOR THE ANBERNIC SLATE"; msgT = 5.0f;
+}
+static void sv_scan_slots(void)
+{
+    int t = svType;
+    for (int i = 0; i < SV_SLOTS; i++)
+    {
+        int got = 0;
+        if (t > 0)
+        {
+            static u8 buf[256];
+            chip_read(t, sv_slot_addr(i, t), buf, SV_SLOT);
+            if (slot_ok(buf)) { memcpy(ramSlot[i], buf, SV_SLOT); ramSlotOK[i] = 1; got = 1; }
+        }
+        if (!got && ramSlotOK[i]) got = 1;
+        if (got) slot_summary(i, ramSlot[i]);
+        else memset(&slotInfo[i], 0, sizeof slotInfo[i]);
+    }
+}
+static void sv_read_settings(void)
+{
+    int t = sv_type();
+    static u8 buf[512];
+    if (t > 0)
+    {
+        chip_read(t, 0, buf, SV_SET);
+        if (settings_unpack(buf)) { svOK = 1; return; }
+        memset(buf, 0, sizeof buf);
+        chip_read(t, 0, buf, (u32)sizeof(OldSave));
+        OldSave *old = (OldSave *)buf;
+        if (old->magic == SV_MAGIC_OLD && old->crc == sv_crc((u8 *)old + 8, sizeof *old - 8))
+        {
+            spawnX = old->spawn[0]; spawnZ = old->spawn[1];
+            memcpy(POST, old->post, sizeof POST);
+            memcpy(PILL, old->pill, sizeof PILL);
+            chest.x = old->chestx; chest.z = old->chestz;
+            for (int i = 0; i < PL_N; i++) *pl_ptr(i) = old->pl[i];
+            for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++)
+            {
+                const FoeField *q = &FKF[k];
+                char *b = (char *)&FK[f] + q->off;
+                if (q->isInt) *(int *)b = (int)(old->fk[f][k] + 0.5f); else *(float *)b = old->fk[f][k];
+            }
+            for (int i = 0; i < MUS_N; i++) music_set(i, old->mus[i]);
+            fire.x = old->land[0][0]; fire.z = old->land[0][1];
+            shrine[0].x = old->land[1][0]; shrine[0].z = old->land[1][1]; shrine[0].done = (int)old->land[1][2] != 0;
+            for (int i = 1; i < SHRINE_N; i++)
+            { shrine[i].x = SHRINE_DEF[i][0]; shrine[i].z = SHRINE_DEF[i][1]; shrine[i].done = 0; }
+            tower.x = old->land[2][0]; tower.z = old->land[2][1]; tower.done = (int)old->land[2][2] != 0;
+            const float *st = old->story;
+            stevieUnlocked = (int)st[1]; stevieAllDone = (int)st[2]; hero = (stevieUnlocked && (int)st[0]) ? 1 : 0;
+            for (int i = 0; i < ASH_N; i++) ashDone[i] = (int)st[3 + i];
+            for (int i = 0; i < STE_N; i++) steDone[i] = (int)st[7 + i];
+            for (int i = 0; i < FOE_N; i++) kindKilled[i] = (int)st[11 + i];
+            lantern.found = (int)st[14]; coat.found = (int)st[15]; letter.found = (int)st[16];
+            ghostX = st[17]; ghostZ = st[18]; ghostStage = (int)st[19];
+            lantern.x = st[20]; lantern.z = st[21]; coat.x = st[22]; coat.z = st[23];
+            letter.x = st[24]; letter.z = st[25];
+            chest.open = ashDone[0]; chest.t = chest.open ? 1.0f : 0.0f;
+            slate = 0; horseTamed = 0; riding = 0; horseX = 10.0f; horseZ = 24.0f; horseYaw = 2.2f;
+            herbs = 0; meals = 0; for (int i = 0; i < HERB_N; i++) herb[i].found = 0;
+            memset(explored, 0, sizeof explored);
+            maxhp = 100.0f + (chest.open ? chestBonus : 0.0f); hp = maxhp;
+            staminaMax = *pl_ptr(11); if (staminaMax < 10.0f) staminaMax = 10.0f; stamina = staminaMax;
+            dur = (int)wearMax; broken = 0; playFrames = 0;
+            if (ghostStage == 0 && stevieUnlocked) ghostStage = 1;
+            activeSlot = 0;
+            u8 sb[SV_SLOT];
+            slot_pack(sb);
+            memcpy(ramSlot[0], sb, SV_SLOT); ramSlotOK[0] = 1;
+            slot_summary(0, sb);
+            sv_save();
+            svOK = 1;
+            return;
+        }
+    }
+    else if (ramSetOK) settings_unpack(ramSet);
 }
 static void sv_save(void)
 {
-    static StevSave s; static u8 buf[SV_BUF];
-    int t = sv_type();
+    static char sMsg[40];
+    u8 sbuf[SV_SET], lbuf[SV_SLOT];
+    settings_pack(sbuf);
+    memcpy(ramSet, sbuf, SV_SET); ramSetOK = 1;
+    if (activeSlot < 0 || activeSlot >= SV_SLOTS) { svDirty = 0; return; }
+    slot_pack(lbuf);
+    memcpy(ramSlot[activeSlot], lbuf, SV_SLOT); ramSlotOK[activeSlot] = 1;
+    slot_summary(activeSlot, lbuf);
     svDirty = 0;
-    if (t <= 0) { svOK = 0; svMsg = "NO SAVE CHIP"; svMsgT = 2.2f; return; }
-    if (sizeof s > SV_BUF) { svOK = 0; return; }
-    sv_fill(&s);
-    u32 unit = sv_unit(t), n = ((u32)sizeof s + unit - 1) / unit * unit;
-    memset(buf, 0, sizeof buf); memcpy(buf, &s, sizeof s);
-    if (t == 3) cardEepromSectorErase(0);
-    for (u32 a = 0; a < n; a += unit) cardWriteEeprom(a, buf + a, unit, t);
-    // A write is only a save when the chip gives the record back. Wait for the commit, read it and compare.
-    for (int i = 0; i < 3; i++) swiWaitForVBlank();
-    memset(buf, 0, sizeof buf);
-    for (u32 a = 0; a < n; a += unit) cardReadEeprom(a, buf + a, unit, t);
-    if (memcmp(buf, &s, sizeof s)) { svOK = 0; svMsg = "THE CHIP DID NOT KEEP IT"; svMsgT = 3.0f; return; }
-    svOK = 1; svMsg = "SAVED TO THE CARTRIDGE"; svMsgT = 2.6f;
-}
-static void sv_load(void)
-{
-    static StevSave s; static u8 buf[SV_BUF];
     int t = sv_type();
-    if (t <= 0 || sizeof s > SV_BUF) { svOK = 0; return; }
-    u32 unit = sv_unit(t), n = ((u32)sizeof s + unit - 1) / unit * unit;
-    memset(buf, 0, sizeof buf);
-    for (u32 a = 0; a < n; a += unit) cardReadEeprom(a, buf + a, unit, t);
-    memcpy(&s, buf, sizeof s);
-    if (s.magic != SV_MAGIC || s.crc != sv_crc((u8 *)&s + 8, sizeof s - 8))
-    { svOK = svType > 0; return; }                                                  // blank or damaged: defaults
-    spawnX = s.spawn[0]; spawnZ = s.spawn[1];
-    memcpy(POST, s.post, sizeof POST);
-    memcpy(PILL, s.pill, sizeof PILL);
-    chest.x = s.chestx; chest.z = s.chestz;
-    for (int i = 0; i < PL_N; i++) *pl_ptr(i) = s.pl[i];
-    for (int f = 0; f < FOE_N; f++) for (int k = 0; k < 12; k++) tune_set(PL_N + f * 12 + k, s.fk[f][k]);
-    for (int i = 0; i < MUS_N; i++) music_set(i, s.mus[i]);
-    fire.x = s.land[0][0];   fire.z = s.land[0][1];   fire.done = (int)s.land[0][2];
-    shrine.x = s.land[1][0]; shrine.z = s.land[1][1]; shrine.done = (int)s.land[1][2];
-    tower.x = s.land[2][0];  tower.z = s.land[2][1];  tower.done = (int)s.land[2][2];
-    {
-        const float *st = s.story;
-        stevieUnlocked = (int)st[1]; stevieAllDone = (int)st[2];
-        hero = (stevieUnlocked && (int)st[0]) ? 1 : 0;
-        for (int i = 0; i < ASH_N; i++) ashDone[i] = (int)st[3 + i];
-        for (int i = 0; i < STE_N; i++) steDone[i] = (int)st[7 + i];
-        for (int i = 0; i < FOE_N; i++) kindKilled[i] = (int)st[11 + i];
-        lantern.found = (int)st[14]; coat.found = (int)st[15]; letter.found = (int)st[16];
-        ghostX = st[17]; ghostZ = st[18]; ghostStage = (int)st[19];
-        lantern.x = st[SV_LANTERN_X]; lantern.z = st[SV_LANTERN_Z];
-        coat.x = st[SV_COAT_X];       coat.z = st[SV_COAT_Z];
-        letter.x = st[SV_LETTER_X];   letter.z = st[SV_LETTER_Z];
-        if (ghostStage == 0 && stevieUnlocked) ghostStage = 1;   // an old record can hold the unlock without the ghost
-    }
-    svDirty = 0; svOK = 1;
+    if (t <= 0)
+    { svOK = 0; svMsg = "SAVED IN THIS RUN - NO CHIP"; svMsgT = 2.8f; return; }
+    int ok;
+    if (t == 3) { cardEepromSectorErase(0); for (int i = 0; i < 3; i++) swiWaitForVBlank(); }
+    ok = chip_write(t, 0, sbuf, SV_SET, 0);
+    if (ok) ok = chip_write(t, sv_slot_addr(activeSlot, t), lbuf, SV_SLOT, 0);
+    if (!ok) { svOK = 0; svMsg = "THE CHIP DID NOT KEEP IT"; svMsgT = 3.0f; return; }
+    svOK = 1;
+    sprintf(sMsg, "SAVED TO SLOT %d", activeSlot + 1);
+    svMsg = sMsg; svMsgT = 2.6f;
 }
+static void apply_story_test(void)
+{
+#ifndef STORY_TEST
+#define STORY_TEST 0
+#endif
+#if STORY_TEST == 1
+    stevieUnlocked = 1; stevieAllDone = 1; hero = 1; ghostStage = 2;
+    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+    for (int i = 0; i < STE_N; i++) steDone[i] = 1;
+#elif STORY_TEST == 2
+    stevieUnlocked = 1; ghostStage = 1; hero = 0;
+    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+#elif STORY_TEST == 4
+    stevieUnlocked = 1; hero = 1; ghostStage = 1;
+    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
+#elif STORY_TEST == 3
+    chest.open = 1; tower.done = 1;
+    for (int i = 0; i < FOE_N; i++) kindKilled[i] = 1;
+#endif
+}
+static void slot_start(int i)
+{
+    static u8 buf[256];
+    int valid = 0;
+    if (i < 0 || i >= SV_SLOTS) i = 0;
+    if (svType > 0)
+    {
+        chip_read(svType, sv_slot_addr(i, svType), buf, SV_SLOT);
+        if (slot_ok(buf)) { memcpy(ramSlot[i], buf, SV_SLOT); ramSlotOK[i] = 1; valid = 1; }
+    }
+    if (!valid && ramSlotOK[i]) { memcpy(buf, ramSlot[i], SV_SLOT); valid = 1; }
+    if (valid) slot_unpack(buf);
+    else reset_game_state();
+    apply_story_test();
+    activeSlot = i;
+    if (steveLine == 0 && slate) steveLine = 1;
+    px = spawnX; pz = spawnZ; py = ground(px, pz); vy = 0.0f; onground = 1;
+    riding = 0; talkOn = 0; talkKind = 0;
+    if (stamina > staminaMax) stamina = staminaMax;
+    for (int k = 0; k < ARROW_N; k++) arrow[k].live = 0;
+    for (int k = 0; k < FOE_N; k++)
+    {
+        foe[k].kind = k;
+        foe[k].x = POST[k][0][0]; foe[k].z = POST[k][0][1]; foe[k].y = ground(foe[k].x, foe[k].z);
+        foe[k].yaw = 3.0f; foe[k].hp = FK[k].maxhp; foe[k].state = FOE_PATROL; foe[k].guard = 100.0f;
+        foe[k].guarding = 0; foe[k].broke = 0; foe[k].t = 0.0f; foe[k].post = 0; foe[k].lost = 0.0f;
+    }
+    explore_update();
+    story_update(0.0f);
+    svDirty = 0;
+    page = PG_INV; sel = SEL_START; paused = 0; blocking = 0; swT = 0.0f;
+    gliding = 0; climbing = 0; onground = 1; vy = 0.0f;
+    camyaw = 0.35f; campitch = 0.42f; deadT = 0; hurtT = 0.0f;
+    in_menu = 0; menuPage = 1; menuT = 0.0f; hudFrames = 0;
+}
+static void slot_clear(int i)
+{
+    if (i < 0 || i >= SV_SLOTS) return;
+    memset(ramSlot[i], 0, SV_SLOT); ramSlotOK[i] = 0;
+    memset(&slotInfo[i], 0, sizeof slotInfo[i]);
+    int t = svType;
+    if (t > 0)
+    {
+        u8 z[SV_SLOT]; memset(z, 0, sizeof z);
+        if (t == 3) { cardEepromSectorErase(0); for (int k = 0; k < 3; k++) swiWaitForVBlank(); }
+        chip_write(t, sv_slot_addr(i, t), z, SV_SLOT, 0);
+        if (t == 3)
+        {
+            u8 sbuf[SV_SET]; settings_pack(sbuf);
+            chip_write(t, 0, sbuf, SV_SET, 0);
+        }
+    }
+    if (activeSlot == i) activeSlot = -1;
+}
+
 static void tune_defaults(void)
 {
     memcpy(FK, FK_DEF, sizeof FK);
@@ -2018,33 +2902,29 @@ static void layout_defaults(void)
     spawnX = START_X; spawnZ = START_Z;
     chest.x = CHEST_X; chest.z = CHEST_Z;
     fire.x = FIRE_X;   fire.z = FIRE_Z;   fire.done = 0;
-    shrine.x = SHRINE_X; shrine.z = SHRINE_Z; shrine.done = 0;
+    for (int i = 0; i < SHRINE_N; i++)
+    { shrine[i].x = SHRINE_DEF[i][0]; shrine[i].z = SHRINE_DEF[i][1]; shrine[i].done = 0; }
     tower.x = TOWER_X;  tower.z = TOWER_Z;  tower.done = 0;
 }
 static void setup_world(void)
 {
     layout_defaults();
     tune_defaults();
-    sv_load();                                    // a saved layout and tune replace the defaults, if the chip answers
-#ifndef STORY_TEST
-#define STORY_TEST 0
-#endif
-#if STORY_TEST == 1          // test build only: everything done, Stevie playable, Steve at his last stage
-    stevieUnlocked = 1; stevieAllDone = 1; hero = 1; ghostStage = 2;
-    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;   // test build: the ghost stands in front of Stevie
-    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
-    for (int i = 0; i < STE_N; i++) steDone[i] = 1;
-#elif STORY_TEST == 2        // test build only: Ash's four done, so Steve is back with his hints
-    stevieUnlocked = 1; ghostStage = 1; hero = 0;
-    ghostX = START_X + 1.6f; ghostZ = START_Z - 1.6f;   // test build: the ghost stands in front of Ash
-    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
-#elif STORY_TEST == 4        // test build only: Stevie at the start of her four, the ghost stays where he lives
-    stevieUnlocked = 1; hero = 1; ghostStage = 1;
-    for (int i = 0; i < ASH_N; i++) ashDone[i] = 1;
-#elif STORY_TEST == 3        // test build only: three of Ash's four are done IN THE WORLD and the shrine is not, so
-    chest.open = 1; tower.done = 1;                     // clearing the shrine is the fourth, and the real unlock runs
-    for (int i = 0; i < FOE_N; i++) kindKilled[i] = 1;
-#endif
+    svType = -2; svOK = 0; svDirty = 0; svMsg = 0; svMsgT = 0.0f;
+    sv_read_settings();                           // shared settings, or an old STV4 record moved into slot 1
+    reset_game_state();
+    sv_scan_slots();
+    menuSlot = (activeSlot >= 0 && activeSlot < SV_SLOTS) ? activeSlot : 0;
+    in_menu = 1; menuPage = 0; menuT = 0.0f; hudFrames = 0;
+    px = spawnX; pz = spawnZ; py = ground(px, pz);
+    for (int i = 0; i < FOE_N; i++)
+    {
+        foe[i].kind = i;
+        foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
+        foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
+    }
+    for (int i = 0; i < ARROW_N; i++) arrow[i].live = 0;
+    explore_update(); svDirty = 0;
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
     for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
         H[z * HNV + x] = hcalc((int)(x * CELL - SPAN * 0.5f), (int)(z * CELL - SPAN * 0.5f));
@@ -2093,17 +2973,17 @@ int main(void)
     {
         if ((hudFrames & 7) == 0)
         {
-            if (page == 1) level_page(); else if (page == 2) tune_page(); else if (page == 3) mission_page(); else hud();
+            hud();
             dmaCopy(botb, botv, sizeof botb);      // 10 Hz
         }
         hudFrames++;
         step(1.0f / 60.0f);
         // Some cartridges and emulators do not answer the save probe on the very first frame. Ask again a second in,
         // then twice more, and load what the chip holds before the player has had time to change anything.
-        if ((frames == 60 || frames == 180 || frames == 400) && svType <= 0)
+        if ((frames == 60 || frames == 180 || frames == 400) && svType <= 0 && in_menu)
         {
             svType = -2;
-            if (sv_type() > 0 && !svOK) sv_load();
+            if (sv_type() > 0) { sv_read_settings(); sv_scan_slots(); }
         }
         render();
         u16 now = TIMER2_DATA; ticks += (u16)(now - lastT); lastT = now;

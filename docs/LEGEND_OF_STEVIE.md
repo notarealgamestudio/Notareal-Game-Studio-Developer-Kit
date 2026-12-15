@@ -31,8 +31,8 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **136,068 bytes**, md5 `6d20b574b0f999a6bceadade47b3a8a5`. It boots straight into the
-plateau — no logo, no cut-scene — as the repository rule requires.
+Result: `nr_stevie3d.nds`, **252,804 bytes**, md5 `68b6e2a3e2146b6ad5c97148fad43ded`. It boots on the Notareal logo/title
+screen, auto-moves to a three-slot menu before frame 60, and a no-key boot at frame 120 is the save-slot menu.
 
 ## 2. What the prototype proves
 
@@ -470,3 +470,42 @@ These are now project rules for `stevie3d`, because each one cost a broken build
   `NO SAVE CHIP (TYPE -1) - LIVE ONLY`. The record, its checksum and the refusal of a bad record are written and not
   run; no frame has shown a number surviving a restart. `--savout` also exported no `.dsv` (`backup.export_file`
   returned False), so the harness could not carry a save between two runs either.
+
+## 15 December 2026: Anbernic Slate bottom screen, ridable horse, Notareal start and save slots
+
+The bottom screen now starts as **inventory only** until Old Man Steve, standing three metres from the spawn, gives Ash the
+**Anbernic Slate** (the game's Sheikah Slate). The bottom-screen tabs are `INV MAP SHRN LEVEL TUNE STORY`; `MAP` and
+`SHRN` are locked before the slate, and `SELECT` skips them. Once the slate is owned, `SELECT` and touch tabs cycle all six
+pages: inventory (sword durability, shield, paraglider, slate, horse, herbs, meals, stamina vessels, Stevie tokens, stats),
+the map of explored sectors (5x5 sectors revealed around the player, tower reveals all, markers for player, horse, fire,
+tower and shrines), the shrine locations list (four shrines: Plateau, Grove, Ridge, East, each +25 stamina, CLEARED/OPEN
+with distance and direction), the existing level page, game-numbers tune page and missions page. Old Man Steve hands over
+the slate in dialogue; if the ghost appears without the slate, `story_update()` guarantees it is owned.
+
+The **wild horse** waits near (10, 24). At 25% journey progress (slate 5, chest 10, four shrines 5 each, tower 10, three
+foe kinds 4 each, Stevie unlock 10, her four missions 7 each, last ghost stage 5 = 100) it is ready: `A` near it tames
+and mounts, `X` gallops, `A` dismounts, `B` jumps. The rider has no sword, shield or paraglider; the camera pulls back
+and rises a little. Both **horse unlock %** and **horse speed** are rows on the tune page (60 rows total), so the no-code
+rule still holds.
+
+The boot screen is the shared **Notareal logo** bitmap (`data/splash.bin`, copied from the skate engine) with the game
+title over it, auto-advancing after 0.45 s (or `A`/`START`/tap) to the **save-slot menu**. There are three slots, each
+showing empty/new game or hero, progress %, shrines cleared, slate and horse; UP/DOWN picks, A/START loads or starts,
+X twice erases, touch picks and starts. START pauses; B in the pause saves and returns to the slot menu.
+
+The save chip layout is now **settings (224 B) + three slots (96 B each) = 512 B**, fitting a 4 Kbit EEPROM; a 64 Kbit
+chip uses 128-byte aligned pages at 1024/1152/1280. Records carry magic (`STS5` / `SLT5`) and checksums; an old `STV4`
+record at address 0 is read once and moved into slot 1. With no chip (this DeSmuME setup returns type -1), the same
+records are mirrored in RAM for the current run, so the slot menu still saves/loads/erases; power-off persistence is
+untested here.
+
+**Seen in DeSmuME (headless):** boot on the Notareal logo/title, auto-transition to the slot menu, starting slot 1 on
+inventory with no slate, `SELECT` skipping map/shrines before the slate (`0 -> 3 -> 4 -> 5 -> 0`), the Old Man Steve
+dialogue and A giving the slate, full cycle `0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 0` with the slate, the explored map, four
+shrine rows, the locked horse below 25%, taming/riding/gallop/dismount at 28%, the tune horse rows (25 -> 30 -> default
+25 -> 20) and settings bytes saved, pause-B saving slot 1, slot 2 fresh then saved at 5%, slot 1 reload restoring slate,
+horse, chest and shrine 1, slot 3 saved and erased with X twice. Shots: `shots/stevie3d_start_logo.png`,
+`stevie3d_slots.png`, `stevie3d_inventory_noslate.png`, `stevie3d_inventory_slate.png`, `stevie3d_map.png`,
+`stevie3d_shrines.png`, `stevie3d_riding.png`, `stevie3d_tune_horse.png`, `stevie3d_slots_saved.png`,
+`stevie3d_shrines_loaded.png`. **Not verified:** the RG DS Plus, sound, real-pad play, cartridge EEPROM types 1/2/3
+surviving a restart, old `STV4` migration on real chip data, and full completion of all four shrines in one playthrough.

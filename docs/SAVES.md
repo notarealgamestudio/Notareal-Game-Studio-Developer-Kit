@@ -7,7 +7,7 @@ Owner asked for this after the story slice: how do these three DS games keep a s
 | Game | Engine | Save today | State |
 | --- | --- | --- | --- |
 | Somari Maker | `ds/engine/maker2d` | cart chip first (packed record), SD file second | Added this session; built and booted, chip unproven here |
-| Legend Of Stevie | `ds/engine/stevie3d` | cart EEPROM only, 512-byte record (`STV4`), magic + CRC | Written, never seen: the emulator answers "no chip" (type -1) |
+| Legend Of Stevie | `ds/engine/stevie3d` | cart EEPROM: 224-byte shared settings + three 96-byte slots (`STS5`/`SLT5`), RAM mirror when no chip; old `STV4` migrates to slot 1 | Built and slot menu tested in DeSmuME with RAM mirror; chip path written, unproven (emulator returns type -1) |
 | Wrestling (ICW) | `ds/engine/wrestling` | was a stub that always failed | Cart EEPROM record (`WRVS`) added this session; built, not run |
 | Skateboarding (Glorified Crew) | `ds/engine/skate3d` | cart EEPROM with read-back, then a DLDI file as fallback | The most complete of the three; unchanged |
 
@@ -89,3 +89,21 @@ chip first, then the file.
 Measured here: the ROM builds (`nr_maker2d.nds`, 528,772 bytes, md5 `d8b3bd512120b9510f495ba7339e1ecb`), boots to its
 title and then to the menu with `NO SAVE` in red, because this emulator gives the ROM no chip and no SD card. Nothing has
 been saved or loaded from a chip in this workspace.
+
+
+## 8. Legend Of Stevie: settings + three slots (15 December 2026)
+
+The save is now a shared **224-byte settings record** (magic `STS5`, version, active slot, spawn, posts/props/chest,
+13 player numbers, 36 foe numbers, 8 music values, horse unlock % and speed, fire/tower/shrine positions, checksum) and
+**three 96-byte slot records** (magic `SLT5`, checksum, play time, story flags, shrine bits, sword durability, max/current
+HP, meals, ghost/token/horse positions, 32-byte explored-sector bitmap, stamina max). That is 224 + 3 x 96 = **512
+bytes**, which fits a 4 Kbit (type 1) chip at 0 / 224 / 320 / 416. Type 2/3 chips use 128/256-byte aligned pages with
+settings at 0 and slots at 1024 / 1152 / 1280. An old `STV4` record at address 0 is detected when the new settings
+checksum is absent, unpacked into slot 1 and rewritten in the new format. If the chip does not answer, the same record
+bytes are kept in RAM (`ramSet`, `ramSlot`) for the current run so the slot menu can still save, load and erase; the tune
+page and slot menu say `NO CHIP - SLOTS WORK THIS RUN ONLY`.
+
+**Seen in DeSmuME (2026-12-15):** three slots save, reload and erase in RAM; slot summaries show hero, %, shrines, slate
+and horse; settings pack/unpack wrote `horsePct=20` at offset 186 and `horseSpd=13.00` at 188 with magic `0x35535453`.
+`nr_stevie3d.nds` 252,804 B md5 `68b6e2a3e2146b6ad5c97148fad43ded`. **Not seen:** chip types 1/2/3 surviving a
+power-off or reset in this workspace, and the `STV4` migration against real chip bytes.

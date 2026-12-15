@@ -2911,11 +2911,12 @@
       "depends": [
         "WP-7.118"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": ""
+      "notes": "Done 2026-12-15: five improvements in each of four games - Somari Maker (Drop Dash, Shield Bubble SPIN item, score/combo multiplier, ALL COINS/NO DEATHS/FAST: 45s clear conditions, per-level MUSIC selector), Legend of Stevie (Starfall Spire and Storm Guardian third dungeon, slate fast travel, herb meals and auto-eat, objective beacon, perfect guard parry), Tony Soprano Pro Skater DS (five cash rolls per level with all-cash bonus, SOPRANO AIR and BADA BING SLIDE specials, full-meter gold glow and SPECIAL READY bar, expanded pause stats, expanded results with live best combo/max spin fixes; N64 unchanged), ICW Indie Promotion (THE PARK fourth date spot, WALTON MARKET CREW job, home punching bag training, rain every third day, post-match MATCH REPORT).",
+      "notes_end": "ROMs: Somari Maker 540,036 B md5 fa63abf28baf5d01bc904c07fbbaeff9; Legend of Stevie 271,236 B md5 ade858577dc986aef9e8044d346d5175; Tony Soprano DS 588,164 B md5 7b9bd19f15d080a33b7a93f1b7d8c4f4; ICW 2,264,452 B md5 7286a0519449318648b0a49af0e5a112. Pack zip downloads/Notareal_ROMs_all_updated_2026-12-15.zip 7,665,391 B md5 3bee756f5bd1e7cbac923be36194cad1 with all four ROMs and README. Seen in DeSmuME test builds: all 20 features exercised (see SESSION_LOG); tests test_somari_maker 41/0, test_skate_pro 24/0, test_skate_thps 32/0, test_fixes 25/0, test_knowledge 41/0, test_tasks 36/0, test_rom_markers 34/0; test_skate_levels 44/45 with pre-existing N64-template age failure; release boots checked (Somari title, Stevie title/game, ICW title menu at frame 130; Tony shows the existing Notareal logo like the previous build). Not verified: RG DS Plus/DraStic, sound by ear, real-pad play, cartridge saves across power-off, manual full playthroughs."
     }
   ]
 }

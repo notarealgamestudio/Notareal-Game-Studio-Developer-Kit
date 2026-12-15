@@ -403,7 +403,7 @@ static void add_trick(const char *name, int pts)
         int r = k < 24 ? rep_n[k]++ : 3; if (r > 3) r = 3; pts = pts * (4 - r) / 4;
     }
     special += pts / 22 + 1; if (special > 100) special = 100;   /* the meter fills as tricks are done, not when they are banked */
-    combo_pts += pts; combo_n++;
+    combo_pts += pts; combo_n++; if (combo_n > best_combo) best_combo = combo_n;
     if (strlen(combo_str) + strlen(name) + 4 < sizeof combo_str) { if (combo_str[0]) strcat(combo_str, " + "); strcat(combo_str, name); }
     else strcpy(combo_str, name);
 }
@@ -953,6 +953,9 @@ static void skate_draw(void);
 #define PICK_WORD "GABAGOOL"
 #endif
 static float GB[GBN][3]; static unsigned gb_got; static int gb_n, gb_count;
+/* Second collectible trail: five green cash rolls on the outer line, 200 each and +2500 for all five. */
+#define CBN 5
+static float CB[CBN][3]; static unsigned cb_got; static int cb_n, cb_count;
 /* The rideable surface under a pickup (the same shapes surf() uses, but without a deck overhead like the mall balcony): the
  * slice floats 1.15 m over whatever is there, so one over a ramp rides above the ramp instead of sitting inside it. */
 static float gb_surf(float x, float z)
@@ -995,6 +998,28 @@ static void gb_place(void)
         GB[gb_n][0] = x; GB[gb_n][1] = gb_surf(x, z) + 1.15f; GB[gb_n][2] = z; gb_n++;
     }
 }
+static void cb_place(void)
+{
+    cb_n = 0; cb_got = 0; cb_count = 0;
+    for (int i = 0; i < CBN; i++) {
+        float t = (i + 0.5f) / CBN;
+        float z = -(AZ - 7.0f) + t * 2.0f * (AZ - 7.0f);
+        float x = ((i & 1) ? 1.0f : -1.0f) * (AX * 0.34f + 0.8f * sinf(i * 1.9f));
+        float dz = z < 0 ? 1.8f : -1.8f;
+        for (int k = 0; k < 16; k++) {
+            int in = 0;
+            for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - 1 && x < o->x1 + 1 && z > o->z0 - 1 && z < o->z1 + 1) in = 1; }
+            for (int bi = 0; bi < nXB; bi++) { const XBox *b = &XB[bi]; if (b->floor != 1 && x > b->x0 - 0.8f && x < b->x1 + 0.8f && z > b->z0 - 0.8f && z < b->z1 + 0.8f) in = 1; }
+            for (int wi = 0; wi < nXW; wi++) { const XWedge *w = &XW[wi]; if (x > w->xa - 0.8f && x < w->xb + 0.8f && z > w->za - 0.8f && z < w->zb + 0.8f) in = 1; }
+            if (in_pit(x, z)) in = 1;
+            if (!in) break;
+            z += dz;
+            if (z > AZ - 3.0f || z < -(AZ - 3.0f)) { z = z < 0 ? -(AZ - 5.0f) : AZ - 5.0f; break; }
+        }
+        if (x > AX - 1.4f) x = AX - 1.4f; if (x < -(AX - 1.4f)) x = -(AX - 1.4f);
+        CB[cb_n][0] = x; CB[cb_n][1] = gb_surf(x, z) + 1.0f; CB[cb_n][2] = z; cb_n++;
+    }
+}
 static void gb_draw(void)
 {
     for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) {
@@ -1017,6 +1042,17 @@ static void gb_draw(void)
         glPopMatrix(1);
     }
 }
+static void cb_draw(void)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
+    for (int i = 0; i < cb_n; i++) if (!((cb_got >> i) & 1)) {
+        glPushMatrix(); glTranslatef(CB[i][0] * SC, (CB[i][1] + sinf(frame * 0.09f + i) * 0.12f) * SC, CB[i][2] * SC); glRotateY(frame * 4 + i * 45);
+        box(-0.17f, -0.05f, -0.10f, 0.17f, 0.05f, 0.10f, 36, 170, 74);             /* green cash roll */
+        box(-0.18f, -0.02f, -0.11f, 0.18f, 0.02f, 0.11f, 238, 232, 206);            /* paper band */
+        box(-0.10f, 0.05f, -0.07f, 0.10f, 0.07f, 0.07f, 22, 120, 54);
+        glPopMatrix(1);
+    }
+}
 static void gb_collect(void)
 {
     for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) {
@@ -1024,6 +1060,16 @@ static void gb_collect(void)
         if (dx * dx + dy * dy + dz * dz < 2.0f) {
             gb_got |= 1u << i; gb_count++; score += 150; sfx_blip(1175, 90); sfx_blip(1568, 90);
             if (gb_count == gb_n) { score += 3000; say(PICK_STYLE ? "ALL SIX PICKED UP! +3000" : "ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); say(b); }
+        }
+    }
+}
+static void cb_collect(void)
+{
+    for (int i = 0; i < cb_n; i++) if (!((cb_got >> i) & 1)) {
+        float dx = CB[i][0] - sx, dy = CB[i][1] - (sy + 0.9f), dz = CB[i][2] - sz;
+        if (dx * dx + dy * dy + dz * dz < 2.0f) {
+            cb_got |= 1u << i; cb_count++; score += 200; sfx_blip(1245, 90);
+            if (cb_count == cb_n) { score += 2500; say("ALL CASH! +2500"); } else { char b[32]; sprintf(b, "CASH %d/%d", cb_count, cb_n); say(b); }
         }
     }
 }
@@ -1114,24 +1160,26 @@ static void skate_hud(void)
         draw_text(fb, font_ui_bin, x - 4, y - 7, s, RGB15(3, 2, 1));
     }
     for (int i = 0; i < gb_n; i++) if (!((gb_got >> i) & 1)) { int x = mpx(GB[i][0]), y = mpy(GB[i][2]); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 12, 20)); }
+    for (int i = 0; i < cb_n; i++) if (!((cb_got >> i) & 1)) { int x = mpx(CB[i][0]), y = mpy(CB[i][2]); fill_rect(fb, x - 1, y - 2, x + 2, y + 2, RGB15(8, 31, 12)); }
     {
         int cx = mpx(sx), cy = mpy(sz); if (cx < MAPX + 5) cx = MAPX + 5; if (cx > MAPX + MAPW - 6) cx = MAPX + MAPW - 6; if (cy < MAPY + 5) cy = MAPY + 5; if (cy > MAPY + MAPH - 6) cy = MAPY + MAPH - 6;
         fill_rect(fb, cx - 5, cy - 2, cx + 6, cy + 3, RGB15(31, 31, 31)); fill_rect(fb, cx - 2, cy - 5, cx + 3, cy + 6, RGB15(31, 31, 31));
         fill_rect(fb, cx - 4, cy - 1, cx + 5, cy + 2, RGB15(31, 2, 2)); fill_rect(fb, cx - 1, cy - 4, cx + 2, cy + 5, RGB15(31, 2, 2));
         int hx = cx + (int)(map_sg * sinf(yaw / DEG) * 9), hy = cy + (int)(map_sg * cosf(yaw / DEG) * 9); fill_rect(fb, hx - 1, hy - 1, hx + 2, hy + 2, RGB15(31, 31, 31));   /* white: gold now means a letter */
     }
-    /* right column: score, gabagool, letters, special / balance, buttons */
+    /* right column: score, gabagool, letters, cash, special / balance, buttons */
     draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));
-    sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 55, b, RGB15(31, 14, 22));
-    for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 67, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
+    sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 54, b, RGB15(31, 14, 22));
+    for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 65, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
+    sprintf(b, "CASH %d/%d", cb_count, cb_n); draw_text(fb, font_ui_bin, BT_X0, 75, b, RGB15(12, 31, 16));
     if (grind >= 0 || manual) {
         float bb = grind >= 0 ? (IS_LIP(gtype) ? lbal : gbal) : mbal;
-        draw_text(fb, font_ui_bin, BT_X0, 80, grind >= 0 ? (IS_LIP(gtype) ? "LIP BAL" : "GRIND BAL") : "MANUAL BAL", RGB15(22, 22, 28));
-        fill_rect(fb, BT_X0, 90, BT_X1, 98, RGB15(4, 4, 6)); fill_rect(fb, 194, 88, 196, 100, RGB15(20, 20, 20));
-        int bx = 195 + (int)(bb * 54); fill_rect(fb, bx - 3, 87, bx + 3, 101, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
+        draw_text(fb, font_ui_bin, BT_X0, 84, grind >= 0 ? (IS_LIP(gtype) ? "LIP BAL" : "GRIND BAL") : "MANUAL BAL", RGB15(22, 22, 28));
+        fill_rect(fb, BT_X0, 93, BT_X1, 100, RGB15(4, 4, 6)); fill_rect(fb, 194, 91, 196, 101, RGB15(20, 20, 20));
+        int bx = 195 + (int)(bb * 54); fill_rect(fb, bx - 3, 90, bx + 3, 101, fabsf(bb) > 0.7f ? RGB15(31, 8, 8) : RGB15(10, 31, 12));
     } else {
-        draw_text(fb, font_ui_bin, BT_X0, 80, special >= 100 ? "SPECIAL: B+Y IN AIR" : "SPECIAL", special >= 100 ? RGB15(31, 26, 4) : RGB15(22, 22, 28));
-        fill_rect(fb, BT_X0, 90, BT_X1, 98, RGB15(4, 4, 6)); fill_rect(fb, BT_X0 + 1, 91, BT_X0 + 1 + special * 112 / 100, 97, special >= 100 ? RGB15(31, 26, 4) : RGB15(8, 16, 28));
+        draw_text(fb, font_ui_bin, BT_X0, 84, special >= 100 ? "SPECIAL READY!" : "SPECIAL", special >= 100 ? RGB15(31, 26, 4) : RGB15(22, 22, 28));
+        fill_rect(fb, BT_X0, 93, BT_X1, 100, RGB15(4, 4, 6)); fill_rect(fb, BT_X0 + 1, 94, BT_X0 + 1 + special * 112 / 100, 99, special >= 100 ? RGB15(31, 26, 4) : RGB15(8, 16, 28));
     }
     hud_btn(fb, BT_X0, BT_TY0, BT_X1, BT_TY1, "TRICKS", RGB15(31, 24, 8), RGB15(31, 27, 10));
     hud_btn(fb, BT_X0, BT_MY0, BT_X1, BT_MY1, menu_arm ? "TAP AGAIN: LEVELS" : "LEVEL SELECT", menu_arm ? RGB15(31, 6, 6) : RGB15(10, 22, 31), menu_arm ? RGB15(31, 20, 20) : RGB15(20, 26, 31));
@@ -1243,7 +1291,9 @@ static const MovePage MOVE_PAGES[] = {
         { "UP, DOWN + Y", "DOUBLE KICKFLIP INDY" },
         { "DOWN, RIGHT + X", "5-0 OVERTURN" },
         { "UP, DOWN + X", "1-2-3-4 MANUAL" },
-    }, 4 },
+        { "DOWN, UP + A", "SOPRANO AIR" },
+        { "LEFT, RIGHT + X", "BADA BING SLIDE" },
+    }, 6 },
 };
 static void tricks_screen(void)
 {
@@ -1516,12 +1566,12 @@ static void mall_dyn(void)
 static void flat(float x0, float z0, float x1, float z1, float y, int r, int g, int b);
 static void zq(float x0, float y0, float x1, float y1, float z, int r, int g, int b);
 #ifdef SK_DBG
-volatile float dbg_v[14];
+volatile float dbg_v[18];
 #endif
 static void skate_draw(void)
 {
 #ifdef SK_DBG
-    dbg_v[0] = sx; dbg_v[1] = sz; dbg_v[2] = sy; dbg_v[3] = spd; dbg_v[4] = (float)air; dbg_v[5] = (float)vert; dbg_v[6] = vy; dbg_v[7] = (float)bail_t; dbg_v[8] = yaw; dbg_v[9] = spin; dbg_v[10] = (float)combo_pts; dbg_v[11] = (float)combo_n; dbg_v[12] = (float)grind; dbg_v[13] = (float)grab;
+    dbg_v[0] = sx; dbg_v[1] = sz; dbg_v[2] = sy; dbg_v[3] = spd; dbg_v[4] = (float)air; dbg_v[5] = (float)vert; dbg_v[6] = vy; dbg_v[7] = (float)bail_t; dbg_v[8] = yaw; dbg_v[9] = spin; dbg_v[10] = (float)combo_pts; dbg_v[11] = (float)combo_n; dbg_v[12] = (float)grind; dbg_v[13] = (float)grab; dbg_v[14] = (float)cb_count; dbg_v[15] = (float)special; dbg_v[16] = (float)best_combo; dbg_v[17] = (float)best_spin;
 #endif
     mus_tick(); sfx_svc();
     glClearColor(12, 18, 30, 31);
@@ -1580,7 +1630,7 @@ static void skate_draw(void)
             glPushMatrix(); glTranslatef(sx2 * SC, sy2 * SC, sz2 * SC); glRotateY(frame * 9); box(-0.05f, -0.05f, -0.01f, 0.05f, 0.05f, 0.01f, 255, 250, 200); glRotateZ(45); box(-0.05f, -0.05f, -0.01f, 0.05f, 0.05f, 0.01f, 255, 250, 200); glPopMatrix(1); }
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
     }
-    if (!scene) gb_draw();
+    if (!scene) { gb_draw(); cb_draw(); }
     if (!scene && is_mall) { mall_dyn(); guards_draw(); }
     if (!scene && CAMP_N && CAMP_I == 2) walkers_draw();
     lights_on();
@@ -1742,6 +1792,11 @@ static void skate_draw(void)
         board_pitch_extra = savedp;
         glPopMatrix(1);
         draw_wrestler(skater, 0, 0, 80 + byaw, &p, 2);
+        if (special >= 100) {                             /* full meter: gold gleam orbiting the skater */
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7)); glBindTexture(0, 0);
+            for (int i = 0; i < 4; i++) { float a = frame * 0.16f + i * 1.5708f, gx0 = cosf(a) * 0.34f, gz0 = sinf(a) * 0.34f, gy0 = 0.45f + sinf(frame * 0.22f + i * 1.7f) * 0.18f;
+                box(gx0 - 0.025f, gy0, gz0 - 0.025f, gx0 + 0.025f, gy0 + 0.06f, gz0 + 0.025f, 255, 226 - (i & 1) * 30, 60 + (i & 1) * 40); }
+        }
         if (grind >= 0 && (frame & 1)) {                  // sparks off the trucks
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7)); glBindTexture(0, 0);
             for (int i = 0; i < 3; i++) { float rx = (rand() % 100 - 50) * 0.004f, rz = (rand() % 100 - 50) * 0.01f, ry = (rand() % 100) * 0.002f;
@@ -1915,6 +1970,7 @@ static void land(void)
      * HEELFLIP, 720 INDY. With no trick it is a plain 540 SPIN. It also pays the reference's spin multiplier:
      * 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two more for every half turn past that. */
     int half = (int)(fabsf(spin) + 132) / 180;   /* the reference banks a half turn up to 132 degrees past it */
+    if (half > best_spin) best_spin = half;
     if (half) {
         char b[80];
         if (air_last[0]) snprintf(b, sizeof b, "%d %s", half * 180, air_last); else sprintf(b, "%d SPIN", half * 180);
@@ -2005,7 +2061,7 @@ static int skate_game(void)
     spin_acc = 0; air_last[0] = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
-    gap_in = -1; walkers_reset(); gb_place(); map_build(); menu_arm = 0;
+    gap_in = -1; walkers_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     int overtime = 0;
     /* THPS: when the clock hits zero the run ends once the combo in progress lands (or bails), not in mid-air (cap 10 s) */
@@ -2013,12 +2069,22 @@ static int skate_game(void)
         frame++; if (timer > 0) { if (--timer == 0 && (air || grind >= 0 || manual || combo_n)) say("TIME UP - FINISH IT"); } else overtime++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
-        if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run */
+                if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run */
             int endrun = 0; sfx_stop_loop();
-            fill_rect(fb, 40, 60, 216, 132, RGB15(2, 2, 6)); fill_rect(fb, 40, 60, 216, 62, RGB15(31, 27, 4));
-            draw_text_c(fb, font_big_bin, 128, 72, "PAUSED", RGB15(31, 27, 4));
-            draw_text_c(fb, font_ui_bin, 128, 96, "START: RESUME", RGB15(28, 28, 31));
-            draw_text_c(fb, font_ui_bin, 128, 110, "SELECT: END RUN", RGB15(28, 28, 31));
+            fill_rect(fb, 14, 18, 242, 170, RGB15(2, 2, 6)); fill_rect(fb, 14, 18, 242, 20, RGB15(31, 27, 4));
+            char pb[80];
+            draw_text_c(fb, font_big_bin, 128, 25, "PAUSED", RGB15(31, 27, 4));
+            sprintf(pb, "LEVEL %d  TIME %d:%02d  SCORE %d", CAMP_N ? CAMP_I + 1 : 1, timer / 3600, (timer / 60) % 60, score);
+            draw_text_c(fb, font_ui_bin, 128, 42, pb, RGB15(28, 28, 31));
+            sprintf(pb, "BEST COMBO %d TRICKS  MAX SPIN %d", best_combo, best_spin * 180);
+            draw_text_c(fb, font_ui_bin, 128, 55, pb, RGB15(26, 28, 31));
+            sprintf(pb, "GRIND %d  MANUAL %d  SPECIAL %d%%", best_grind, best_manual, special);
+            draw_text_c(fb, font_ui_bin, 128, 68, pb, RGB15(26, 28, 31));
+            sprintf(pb, "LET %d/7  GAB %d/%d  CASH %d/%d", sv_bits(letters), gb_count, gb_n, cb_count, cb_n);
+            draw_text_c(fb, font_ui_bin, 128, 81, pb, RGB15(12, 31, 16));
+            for (int i = 0; i < 3; i++) { char gl[64]; strcpy(gl, PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(gl, 210, font_ui_bin); sprintf(pb, "%s %s", goal_done[i] ? "[X]" : "[ ]", gl); draw_text_c(fb, font_ui_bin, 128, 95 + i * 11, pb, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+            draw_text_c(fb, font_ui_bin, 128, 136, "START: RESUME", RGB15(28, 28, 31));
+            draw_text_c(fb, font_ui_bin, 128, 150, "SELECT: END RUN", RGB15(28, 28, 31));
             for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; } }
             if (endrun) break;
             skate_hud(); continue;
@@ -2066,6 +2132,7 @@ static int skate_game(void)
                             if (gtype < 15 && (kd & KEY_UP)) { gtype = (gtype + 1) % 15; add_trick(gname(gtype), gpts(gtype)); }
                 else if (gtype < 15 && (kd & KEY_DOWN)) { gtype = (gtype + 14) % 15; add_trick(gname(gtype), gpts(gtype)); }
                 else if (gtype == 1 && special >= 100 && seq_t && seq_b == 2 && seq_a == 4 && (kd & KEY_X)) { special = 0; add_trick("5-0 OVERTURN", 1000); }   /* DOWN, RIGHT + X, on a 5-0 */
+                else if (special >= 100 && seq_t && seq_b == 3 && seq_a == 4 && (kd & KEY_X)) { special = 0; special_on = 40; add_trick("BADA BING SLIDE", 1100); }   /* LEFT, RIGHT + X */
                 else if (kd & (KEY_X | K_GRAB)) {                            /* X or A twice on the rail or the lip: move on to the next trick in that family, as the owner listed */
                     if (gtap_t) {
                         if (IS_LIP(gtype)) { gtype = LIP_SET + (gtype - LIP_SET + 1) % LIP_COUNT; stall_t = 0; hp_done = 0; lbal = 0; lvel = 0; }
@@ -2307,6 +2374,7 @@ static int skate_game(void)
                  * for METHOD. A alone is INDY now, and the pad picks the rest. */
                 if (!grab && (kh & K_GRAB)) {
                     if (special >= 100 && seq_t && seq_b == 4 && seq_a == 2) { special = 0; special_on = 40; bt[1] += 900; add_trick("THE 900", 1500); }   /* RIGHT, DOWN + A */
+                    else if (special >= 100 && seq_t && seq_b == 2 && seq_a == 1) { special = 0; special_on = 40; bt[2] += 720; bt[0] += 360; grab = 1; grab_t = 0; add_trick("SOPRANO AIR", 1300); snprintf(air_last, sizeof air_last, "SOPRANO AIR"); }   /* DOWN, UP + A */
                     else if (grab_n && air_t - grab_n < 24) {                 /* a second A press in the same air: the last two grab rows */
                         int code = (kh & KEY_DOWN) ? 28 : 27;
                         const Trick *gt = trick_nth(TT_GRAB, code);
@@ -2418,7 +2486,7 @@ static int skate_game(void)
             float dx = LET[i][0] - sx, dy = LET[i][1] - (sy + 0.9f), dz = LET[i][2] - sz;
             if (dx * dx + dy * dy + dz * dz < 2.4f) { letters |= 1 << i; score += 250; if (letters == 127) { score += 5000; say("ALL LETTERS!"); } }
         }
-        gb_collect();
+        gb_collect(); cb_collect();
         if (CAMP_N && CAMP_I == 2) walkers_tick();
         if (is_mall) guards_tick();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; if (++endless_t == 180) add_misc(21); } else { gframes = 0; endless_t = 0; }   /* ENDLESS: three seconds on a rail */
@@ -2440,18 +2508,20 @@ static int skate_game(void)
     }
     int gained = sv_pts() - pts0;      /* all seven letters and every slice of gabagool on this level */
     // results
-    for (int y = 34; y < 170; y++) fill_rect(fb, 20, y, 236, y + 1, RGB15(2, 2, 5));
-    fill_rect(fb, 20, 34, 236, 36, RGB15(8, 28, 12));
+    fill_rect(fb, 0, 24, 256, 192, RGB15(2, 2, 5));
+    fill_rect(fb, 0, 24, 256, 26, RGB15(8, 28, 12));
     char b[64]; int done = goal_done[0] + goal_done[1] + goal_done[2];
-    draw_text_c(fb, font_big_bin, 128, 42, "RUN OVER", RGB15(31, 31, 31));
-    sprintf(b, "FINAL SCORE  %d", score); draw_text_c(fb, font_big_bin, 128, 64, b, RGB15(31, 27, 8));
+    draw_text_c(fb, font_big_bin, 128, 36, "RUN OVER", RGB15(31, 31, 31));
+    sprintf(b, "FINAL SCORE  %d", score); draw_text_c(fb, font_big_bin, 128, 52, b, RGB15(31, 27, 8));
     if (free_mode) strcpy(b, "FREE SKATE - NOTHING SAVED"); else if (newrec) strcpy(b, "NEW RECORD!"); else sprintf(b, "BEST  %d", SV.hi[li]);
-    draw_text_c(fb, font_ui_bin, 128, 79, b, newrec ? RGB15(31, 27, 8) : RGB15(20, 21, 27));
-    if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 157, b, RGB15(10, 31, 12)); }
-    sprintf(b, "GOALS DONE  %d / 3", done); draw_text_c(fb, font_ui_bin, 128, 90, b, done == 3 ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
-    for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); draw_text(fb, font_ui_bin, 34, 104 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/4  GABAGOOL %d/4", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 15)); draw_text_c(fb, font_ui_bin, 128, 133, b, RGB15(20, 21, 27)); }
-    draw_text_c(fb, font_ui_bin, 128, 145, CAMP_N > 1 ? (CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
+    draw_text_c(fb, font_ui_bin, 128, 66, b, newrec ? RGB15(31, 27, 8) : RGB15(20, 21, 27));
+    sprintf(b, "GOALS DONE  %d / 3", done); draw_text_c(fb, font_ui_bin, 128, 78, b, done == 3 ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
+    for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(b, 220, font_ui_bin); draw_text_c(fb, font_ui_bin, 128, 89 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+    sprintf(b, "BEST COMBO %d  MAX SPIN %d", best_combo, best_spin * 180); draw_text_c(fb, font_ui_bin, 128, 122, b, RGB15(24, 28, 31));
+    sprintf(b, "GRIND %d  MANUAL %d  CASH %d/%d", best_grind, best_manual, cb_count, cb_n); draw_text_c(fb, font_ui_bin, 128, 132, b, RGB15(24, 28, 31));
+    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/4  GABAGOOL %d/4", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 15)); draw_text_c(fb, font_ui_bin, 128, 143, b, RGB15(20, 21, 27)); }
+    draw_text_c(fb, font_ui_bin, 128, 153, CAMP_N > 1 ? (CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
+    if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 163, b, RGB15(10, 31, 12)); }
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
     int quit = 0;

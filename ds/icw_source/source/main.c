@@ -219,6 +219,9 @@ int main(void)
 #endif
       club_num |= (u8)(BIT(3) | (ROOM_SNACK_DAYS << 4));   // test build: Viper's partner is locked in
 #endif
+#ifdef ROOM_JOB
+      job = ROOM_JOB;   // test build: already hired
+#endif
       room_run(sub, ROOM_PLAYER, ROOM_TEST, NULL); }
 #endif
 #ifdef HH_TEST

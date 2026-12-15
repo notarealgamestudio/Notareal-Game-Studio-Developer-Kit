@@ -714,6 +714,7 @@ static void banner_text(const char *s, u16 col)
 static int crit_heat, crit_sell, crit_near, crit_big, crit_score;
 static char crit_grade = 'C';
 static const char *crit_line = "";
+static int match_start;
 int match_grade(void) { return crit_score; }
 char match_grade_letter(void) { return crit_grade; }
 static int weight_of(int dmg) { return dmg >= 16 ? 2 : dmg >= 9 ? 1 : 0; }
@@ -1666,6 +1667,27 @@ static void end_match(int wi, const char *how)
     if (los->state == S_DOWN || los->state == S_PINNED) { los->state = S_DOWN; los->dur = 99999; }
 }
 
+/* ---- the match report: the critic's card and the numbers behind it, shown after the bell ---- */
+static void match_report(void)
+{
+    u16 *fb = sub;
+    char b[80];
+    int secs = (int)((frame - match_start) / 60);
+    fill_rect(fb, 4, 70, 252, 170, RGB15(2, 2, 6));
+    fill_rect(fb, 4, 70, 252, 71, RGB15(29, 23, 7));
+    draw_text(fb, font_big_bin, 8, 74, "MATCH REPORT", RGB15(31, 26, 8));
+    sprintf(b, "%s WINS  GRADE %c", cast_name(w[win_idx].id), crit_grade);
+    draw_text(fb, font_ui_bin, 8, 96, b, RGB15(31, 31, 31));
+    sprintf(b, "TIME %d:%02d   SCORE %d", secs / 60, secs % 60, crit_score);
+    draw_text(fb, font_ui_bin, 8, 108, b, RGB15(26, 28, 31));
+    sprintf(b, "HEAT %d  SELLING %d  NEAR FALLS %d", crit_heat, crit_sell, crit_near);
+    draw_text(fb, font_ui_bin, 8, 120, b, RGB15(24, 26, 31));
+    sprintf(b, "BIG FINISH %s", crit_big ? "YES" : "NO");
+    draw_text(fb, font_ui_bin, 8, 132, b, RGB15(24, 26, 31));
+    draw_text_fit(fb, font_ui_bin, 128, 146, crit_line, RGB15(31, 28, 12), 240);
+    draw_text(fb, font_ui_bin, 8, 160, "START: CONTINUE", RGB15(20, 21, 27));
+}
+
 // After the bell the winner steps between the ropes and leaves the ring the way he came in.
 static void ring_exit(W *p)
 {
@@ -2167,6 +2189,7 @@ int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
     player_id = player; opp_id = opp; won = 0; title_belt = -1;
+    match_start = frame;
     crit_heat = crit_sell = crit_near = crit_big = crit_score = 0; crit_grade = 'C'; crit_line = "";
     init_poses();
     memset(w, 0, sizeof w);
@@ -2473,6 +2496,7 @@ int match_run(u16 *subfb, int player, int opp)
         glFlush(0);
         swiWaitForVBlank();
         bars();
+        if (match_over && over_t >= 45) match_report();
     }
     bgm_stop();
     if (theme >= 0) soundKill(theme);

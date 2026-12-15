@@ -10,7 +10,7 @@
 
 enum { T_AIR, T_GROUND, T_BRICK, T_HARD, T_QCOIN, T_QGROW, T_QSHOOT, T_QSTAR, T_SPIKE, T_SPRING, T_COIN, T_GOAL, T_START, T_ONEWAY, T_USED,
        T_HIDDEN, T_NOTE, T_PIPE, T_CONVL, T_CONVR, T_CHECK, T_BURNER, T_FIREBAR, T_SLOPER, T_SLOPEL, T_LOOP, T_BOOSTR, T_BOOSTL, T_KEY, T_DOOR, T_WARP, T_LIFT, T_FALL, T_TUNNEL,
-       T_FEATHER, T_SWITCH, T_BLOCK_ON, T_BLOCK_OFF, T_NT };   // new items go on the end: the tile ids are written into .sav and .nrl level files
+       T_FEATHER, T_SWITCH, T_BLOCK_ON, T_BLOCK_OFF, T_NT, T_SHIELD };   // new items go on the end: the tile ids are written into .sav and .nrl level files
 enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM, O_BGAT, O_NO };
 #define O_WING 64
 #define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
@@ -21,15 +21,17 @@ enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_HAUNT, TH_WATER, TH_N };
 #define NSTYLE 4
 static const char *const STYLE_NAMES[NSTYLE] = { "8-BIT", "CLASSIC", "SMOOTH", "HD" };
 
-typedef struct { u8 used, theme, cleared, style, len, scroll, win, pad; u16 timer; char name[14]; u8 t[LH][LW], o[LH][LW]; } Slot;   // win: clear condition preset (CONDS)
+typedef struct { u8 used, theme, cleared, style, len, scroll, win, pad; u16 timer; char name[14]; u8 t[LH][LW], o[LH][LW]; } Slot;   // win: clear condition preset (CONDS); pad: course music (0 AUTO, 1..6 song, 7 OFF)
 
 // clear conditions: the goal flag only opens when the course's condition is met. Every condition is a counter the
 // engine already keeps, so a preset is all a maker has to pick (course settings, WIN row).
-enum { CT_GOAL, CT_COINS, CT_KILLS, CT_NOHIT, CT_DOOR };
+enum { CT_GOAL, CT_COINS, CT_KILLS, CT_NOHIT, CT_DOOR, CT_ALLC, CT_NODEATH, CT_FAST };
 typedef struct { const char *name; u8 type, val; } Cond;
-static const Cond CONDS[8] = {
+#define NCONDS 11
+static const Cond CONDS[NCONDS] = {
     { "REACH GOAL", CT_GOAL, 0 }, { "10 COINS", CT_COINS, 10 }, { "30 COINS", CT_COINS, 30 }, { "50 COINS", CT_COINS, 50 },
-    { "10 ENEMIES", CT_KILLS, 10 }, { "20 ENEMIES", CT_KILLS, 20 }, { "NO HITS", CT_NOHIT, 0 }, { "OPEN THE DOOR", CT_DOOR, 0 } };
+    { "10 ENEMIES", CT_KILLS, 10 }, { "20 ENEMIES", CT_KILLS, 20 }, { "NO HITS", CT_NOHIT, 0 }, { "OPEN THE DOOR", CT_DOOR, 0 },
+    { "ALL COINS", CT_ALLC, 0 }, { "NO DEATHS", CT_NODEATH, 0 }, { "FAST: 45s", CT_FAST, 45 } };
 
 static int reveal;   // 1 in the editor: START marker, hidden blocks and the secret contents of ? blocks are visible
 static int sw_on;    // the ON/OFF switch: blocks marked ON are solid while it is 1, blocks marked OFF while it is 0
@@ -53,7 +55,8 @@ static const Item BAG[NTAB][NBAG] = {
     { { K_OBJ, O_BHOP, "BOSS: HOPPER" }, { K_OBJ, O_BTHR, "BOSS: THROWER" }, { K_OBJ, O_BCHG, "BOSS: CHARGER" }, { K_OBJ, O_BFLM, "BOSS: FLAMER" }, { K_OBJ, O_BGAT, "BOSS: DR. GATORMAN" }, { 0, 0, 0 } },
     { { K_TILE, T_CONVL, "CONVEYOR LEFT (TAP AGAIN: FAST)" }, { K_TILE, T_CONVR, "CONVEYOR RIGHT (TAP AGAIN: FAST)" }, { K_TILE, T_BURNER, "FLAME BURNER (TAP AGAIN: TALL)" }, { K_TILE, T_FIREBAR, "FIRE BAR" },
       { K_TILE, T_SWITCH, "ON/OFF SWITCH" }, { K_TILE, T_BLOCK_ON, "BLOCK: SOLID ON" }, { K_TILE, T_BLOCK_OFF, "BLOCK: SOLID OFF" } },
-    { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" } },
+    { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" },
+      { K_TILE, T_SHIELD, "SHIELD (BLOCKS ONE HIT)" } },
     { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
 };
 static int tab_n(int tab) { int n = 0; while (n < NBAG && BAG[tab][n].name) n++; return n; }
@@ -107,6 +110,7 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
     case T_BOOSTL: put(AR(A_BOOSTL0 + f2 * 256), 16, 16, x, y, s, 0); break;
     case T_KEY: put(AR(A_KEY), 16, 16, x, y + ((gfrm >> 3) & 1) * (s >= 12), s, 0); break;
     case T_FEATHER: put(AR(A_FEATHER), 16, 16, x, y + ((gfrm >> 2) & 1) * (s >= 12), s, 0); break;   // bobs, so it reads as a pickup
+    case T_SHIELD: { int cx = x + s / 2, cy = y + s / 2 + ((gfrm >> 3) & 1) * (s >= 12), rr = s / 2 - 1; rect(cx - rr, cy - rr / 2, 2 * rr, rr, CRGB(2, 10, 22)); rect(cx - rr / 2, cy - rr, rr, rr, CRGB(2, 10, 22)); rect(cx - rr + 1, cy - rr + 1, 2 * rr - 2, 1, CRGB(18, 30, 31)); rect(cx - rr + 1, cy + rr - 2, 2 * rr - 2, 1, CRGB(18, 30, 31)); rect(cx - rr + 1, cy - rr + 2, 1, 2 * rr - 4, CRGB(18, 30, 31)); rect(cx + rr - 2, cy - rr + 2, 1, 2 * rr - 4, CRGB(18, 30, 31)); rect(cx - rr / 2, cy - rr / 2, rr, rr, CRGB(22, 31, 31)); break; }
     case T_SWITCH: {   // a lever you bump from below: it flips every ON/OFF block in the course
         int on = sw_on, kx = on ? x + s - 6 : x + 4;
         rect(x + 1, y + 1, s - 2, s - 2, CRGB(14, 14, 18));

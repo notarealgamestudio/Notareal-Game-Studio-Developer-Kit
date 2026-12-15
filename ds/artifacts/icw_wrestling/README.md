@@ -1,6 +1,18 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build: 2,262,404 B, md5 `1b08f35a`. Monte, Victor, Misty and Ronda are now
+The file here is the latest 15 December build (WP-7.119): 2,264,452 B, md5 `7286a051`. Five new features: **THE PARK**
+is a fourth free date spot in WHERE TO? with three new date beats and a four-row menu; **WALTON MARKET CREW** is a new
+job with a HELP WANTED sign and THE CHECKOUT shift marker ($42 a shift, seven-day payday); the flat has a **home
+punching bag** with a USE prompt to train once a day; every third day has **rain weather** (darkened sky, 3D rain
+streaks and RAIN in the phone status bar); and after a match a **MATCH REPORT** bottom screen shows winner, grade,
+time, score, heat, selling, near falls, big finish and a critic line. Seen in DeSmuME: THE PARK menu and completed
+date, Walton sign job 255 -> 5 and $42 shift, home bag train_pts 0 -> 1, rain streaks and RAIN status, match report
+fields, and the title menu by frame 130. Not verified: the RG DS Plus, sound, real-pad play, cartridge saves.
+Screenshots: `screens/icw_park_date_place.png`, `screens/icw_park_date.png`, `screens/icw_walton_job.png`,
+`screens/icw_walton_shift.png`, `screens/icw_home_bag.png`, `screens/icw_rain_weather.png`,
+`screens/icw_match_report.png`.
+
+The build before it was: 2,262,404 B, md5 `1b08f35a`. Monte, Victor, Misty and Ronda are now
 four bisexual partner options: at full friendship (9) a same-sex player gets a 50% chance each conversation that they
 offer themselves, with an ACCEPT THEIR OFFER answer and gender-neutral date prose; Monte also now stands in Lakewood
 outside Walton Market instead of only inside the shop. Hemavati flirts far more with Austin (80% vs 20%) with her own
@@ -15,7 +27,7 @@ play, cartridge saves. Screenshots: `screens/icw_monte_offer.png`, `screens/icw_
 `screens/icw_viper_lock_option.png`, `screens/icw_viper_lock_reply.png`, `screens/icw_viper_locked_kitchen.png`,
 `screens/icw_viper_snacks.png`, `screens/icw_viper_unlocked.png`, `screens/icw_viper_runaway.png`.
 
-The build before it was: 2,259,332 B, md5 `baf88bf3`. The $40 lap dance in the Palomino's
+The build before that was: 2,259,332 B, md5 `baf88bf3`. The $40 lap dance in the Palomino's
 private room now follows GTA V's private dance: one song of six fully dressed moves (SLOW SWAY, LOOK BACK, CHAIR DIP,
 CLOSE SWAY, SPIN, FINAL DIP) with camera cuts; hold A to flirt (safe, slow) or hold X to touch (fast), switching
 A/X for a small bonus; the LIKE bar in the lower-right carries over between songs; the bouncer walks past the gap

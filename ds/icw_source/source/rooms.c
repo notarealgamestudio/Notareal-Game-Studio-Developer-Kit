@@ -30,12 +30,12 @@ const int SHOP_COST[SHOP_COUNT] = { 20, 120, 200, 40, 30, 25, 35, 150, 30, 35, 9
 /* 1: hangs on a wall. 0: stands on the floor. The flat places wall pieces on the four walls and floor pieces
  * in the open floor, so every buy has a place to go the moment you face it. */
 const u8 SHOP_WALL[SHOP_COUNT] = { 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1 };
-const char *const JOB_NAME[JOB_COUNT] = { "QUICK MART CREW", "GOODWILL CREW", "GYM STAFF", "DINER STAFF", "BUFFET CREW" };
-const int JOB_PAY[JOB_COUNT] = { 40, 35, 45, 30, 38 };
-const int JOB_ROOM[JOB_COUNT] = { 0, 3, 17, 18, 7 };
-const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5, 7 };  // Lakewood building indices; you apply inside the rooms
+const char *const JOB_NAME[JOB_COUNT] = { "QUICK MART CREW", "GOODWILL CREW", "GYM STAFF", "DINER STAFF", "BUFFET CREW", "WALTON MARKET CREW" };
+const int JOB_PAY[JOB_COUNT] = { 40, 35, 45, 30, 38, 42 };
+const int JOB_ROOM[JOB_COUNT] = { 0, 3, 17, 18, 7, 1 };
+const int JOB_BLDG[JOB_COUNT] = { 3, 3, 4, 5, 7, 5 };  // Lakewood building indices; you apply inside the rooms
 /* Payday every seven days, except Goodwill and the Chinese buffet, which pay every fourteen. */
-const int JOB_PERIOD[JOB_COUNT] = { 7, 14, 7, 7, 14 };
+const int JOB_PERIOD[JOB_COUNT] = { 7, 14, 7, 7, 14, 7 };
 int job_shift_day = -1;                             // one shift a day, then the town lets you rest (saved)
 int wage_owed;                                      // banked wages, paid on the payday (saved)
 int job_pay_day = -1;                               // the day of the next payday (saved)
@@ -78,7 +78,9 @@ static const Prop P_WM[] = {
 };
 static const Use U_WM[] = { { 6.0f, -4.2f, U_BUY, B_HANDHELD, "ELECTRONICS", "The NOTAREAL POCKET handheld. $60. Every arcade game, anywhere. Open it from the START menu." },
     { 1.2f, 3.9f, U_SHOP, 0, "THE FURNITURE AISLE", "Food, a console, jewelry and things for the walls. A: browse the aisle." },
-    { 6.0f, 3.3f, U_LOOK, 0, "FLOOR BUFFER", "Monte's buffer. A sticker on the handle reads ASSOCIATE OF THE MONTH (SELF-AWARDED)." } };
+    { 6.0f, 3.3f, U_LOOK, 0, "FLOOR BUFFER", "Monte's buffer. A sticker on the handle reads ASSOCIATE OF THE MONTH (SELF-AWARDED)." },
+    { 4.2f, 3.9f, U_SHIFT, JOB_WALTON, "THE CHECKOUT", "Clock in for a four hour shift. Walton pays every Friday." },
+    { -3.5f, 4.0f, U_JOB, JOB_WALTON, "HELP WANTED", "A sign by the carts: WALTON MARKET CREW. Carts, shelves, and a name tag." } };
 static const RNpc N_WM[] = { { 102, 1.4f, 4.2f, "CASHIER", { "Did you find everything okay? Nobody ever does.", "Monte's a legend in Georgia. He's out on the floor now, talking to folk.", "The floor buffer is his. Do not touch the floor buffer." } } };
 
 // ---- Dr. Vane's office: the couch, HER chair, the bookshelves, the eye painting
@@ -305,6 +307,8 @@ static void apt_fill(void)
     aprops[n++] = (Prop){ -0.4f, -3.9f, 1.8f, -3.86f, 0.9f, 1.7f, 40, 40, 46 };          // the window
     aprops[n++] = (Prop){ -0.2f, -3.86f, 1.6f, -3.84f, 0.98f, 1.62f, 160, 210, 240 };
     aprops[n++] = (Prop){ 3.0f, -3.9f, 3.6f, -3.85f, 1.9f, 2.2f, 40, 44, 52 };            // the wall light
+    aprops[n++] = (Prop){ -4.6f, 0.0f, -4.1f, 0.7f, 0.55f, 1.85f, 132, 38, 38 };          // the punching bag
+    aprops[n++] = (Prop){ -4.6f, 1.85f, -4.1f, 0.7f, 1.9f, 2.2f, 80, 80, 90 };
     if (owned & (1u << SHOP_RUG)) { int k0 = n; aprops[n++] = (Prop){ -2.6f, -0.8f, 1.6f, 2.2f, 0, 0.02f, 150, 40, 60 }; DECO_SHIFT(SHOP_RUG); }
     if (owned & (1u << SHOP_SOFA)) {
         int k0 = n;
@@ -380,6 +384,7 @@ static void apt_fill(void)
     if (owned & (1u << SHOP_FOOD)) { int k0 = n; aprops[n++] = (Prop){ 2.6f, 1.2f, 3.4f, 1.7f, 1.02f, 1.18f, 200, 160, 90 }; DECO_SHIFT(SHOP_FOOD); }
     auses[m++] = (Use){ -3.2f, -1.2f, U_BED, 0, "THE BED", "Sleep until seven in the morning." };
     auses[m++] = (Use){ -1.0f, -3.5f, U_LOOK, 0, "THE WINDOW", "Lakewood's main road, the buses, the ring truck going by. It is not much of a view. It is yours." };
+    auses[m++] = (Use){ -3.5f, 0.3f, U_TRAIN, 0, "THE PUNCHING BAG", "A heavy bag in the corner. Work it for an hour to train at home, once a day." };
     if (life_locked())
         auses[m++] = (Use){ 3.6f, 1.6f, U_SNACK, 0, "THE KITCHEN", "A: GIVE HER SNACKS $5    X: UNLOCK THE DOOR" };
     else
@@ -1465,6 +1470,9 @@ void room_run(u16 *sub, int player, int id, const char *label)
 #ifdef ROOM_AT_KITCHEN
     px = 3.6f; pz = 1.6f;                          // test hook: standing at the flat's kitchen
 #endif
+#ifdef ROOM_AT_USE
+    if (ROOM_AT_USE >= 0 && ROOM_AT_USE < r->nu) { px = r->u[ROOM_AT_USE].x; pz = r->u[ROOM_AT_USE].z; }   // test hook: at a use marker
+#endif
     const char *note = NULL, *note_title = NULL;
 #ifdef MEAL_TEST
     note_title = "A TABLE";
@@ -1582,7 +1590,7 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 else if (u->type == U_JOB) {
                     note_title = u->label;
                     if (job == u->arg) note = "You already work here. The counter is where you clock in.";
-                    else { job = u->arg; game_save(); sfx(SFX_COIN); note = "You're hired. Four hours a shift, paid at the end of it. Ask at the counter."; }
+                    else { job = u->arg; game_save(); sfx(SFX_COIN); note = "You're hired. Four hours a shift, paid on payday. Ask at the counter."; }
                 }
                 else if (u->type == U_SHIFT) {
                     note_title = u->label;

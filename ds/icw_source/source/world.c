@@ -112,6 +112,7 @@ static Npc N[16];
 static int nn, cur;
 static const District *dd;
 static int npc_out(const NpcDef *d);   // 0 when a person without a schedule has gone home for the night
+static int rain_now(void);
 static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[11][10];
 
 /* A finished story changes a shop: the sign on the building, the name on the phone map and the door prompt
@@ -472,7 +473,7 @@ const char *gym_train(void)
     if (train_day == day_no) return "YOU TRAINED TODAY. THE MUSCLES NEED A DAY.";
     train_day = day_no; train_pts++;
     life_advance(60);
-    sprintf(msg, "AN HOUR ON THE WEIGHTS. POWER %d/10: YOUR BLOWS LAND HARDER IN THE RING.", train_pts);
+    sprintf(msg, "AN HOUR OF TRAINING. POWER %d/10: YOUR BLOWS LAND HARDER IN THE RING.", train_pts);
     game_save();
     return msg;
 }
@@ -851,8 +852,8 @@ static int npc_extra(const NpcDef *d, int k)
 const u16 *npc_card_at(int fs);
 static int date_place(void)
 {
-    static const char *const NAME[3] = { "THE DINER", "THE LAKE", "THE CLUB" };
-    static const int COST[3] = { 10, 0, 20 };
+    static const char *const NAME[4] = { "THE DINER", "THE LAKE", "THE CLUB", "THE PARK" };
+    static const int COST[4] = { 10, 0, 20, 0 };
     int sel = 0;
     while (1) {
         u16 *fb = ui_back;
@@ -860,8 +861,8 @@ static int date_place(void)
         fill_rect(fb, 0, 0, 256, 26, RGB15(12, 4, 14)); fill_rect(fb, 0, 26, 256, 27, RGB15(29, 23, 7));
         draw_text(fb, font_big_bin, 8, 5, "WHERE TO?", RGB15(31, 26, 8));
         draw_text(fb, font_ui_bin, 8, 32, clock_str(), RGB15(22, 24, 30));
-        for (int i = 0; i < 3; i++) {
-            int y = 64 + i * 30;
+        for (int i = 0; i < 4; i++) {
+            int y = 62 + i * 26;
             if (i == sel) fill_rect(fb, 10, y - 4, 246, y + 20, RGB15(24, 18, 4));
             char row[40];
             if (COST[i]) sprintf(row, "%s  $%d", NAME[i], COST[i]); else sprintf(row, "%s  FREE", NAME[i]);
@@ -871,8 +872,8 @@ static int date_place(void)
         ui_flip(sub);
         while (1) {
             swiWaitForVBlank(); input_scan(); u32 k = keys_down();
-            if (k & KEY_UP) { sel = (sel + 2) % 3; sfx(SFX_UI); break; }
-            if (k & KEY_DOWN) { sel = (sel + 1) % 3; sfx(SFX_UI); break; }
+            if (k & KEY_UP) { sel = (sel + 3) % 4; sfx(SFX_UI); break; }
+            if (k & KEY_DOWN) { sel = (sel + 1) % 4; sfx(SFX_UI); break; }
             if (k & KEY_B) return -1;
             if (k & KEY_A) {
                 if (money < COST[sel]) { sfx(SFX_BELL); break; }
@@ -883,8 +884,8 @@ static int date_place(void)
 }
 static int date_run(const NpcDef *d)
 {
-    static const char *const PLACE[3] = { "THE DINER", "THE LAKE", "THE CLUB" };
-    static const char *const BEAT[3][3] = {
+    static const char *const PLACE[4] = { "THE DINER", "THE LAKE", "THE CLUB", "THE PARK" };
+    static const char *const BEAT[4][3] = {
         { "The diner gives you the booth by the window. Two coffees, one pie, and an hour that goes too fast.",
           "They steal one of your fries and dare you to say something. You do not.",
           "The waitress knows their name and does not charge for the second coffee." },
@@ -894,6 +895,9 @@ static int date_run(const NpcDef *d)
         { "The club is loud and they know the doorman. He waves you both past the line.",
           "They dance and you hold the table. When they come back they are out of breath and smiling.",
           "The night bus is late. You wait for it together and let it go past." },
+        { "The park is quiet, the path still damp from the sprinklers. They walk beside you and do not hurry.",
+          "They point out the duck pond, the old bandstand, the bench with initials carved in it. You sit.",
+          "The afternoon gets long and warm. Nobody suggests leaving." },
     };
     int place = date_place();
     if (place < 0) return 0;
@@ -1336,6 +1340,7 @@ static void phone_draw(float px, float pz, float pyaw)
         if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", npc_name_at(movein));
         else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", npc_name_at(dating));
         if (player_belts) n2 += sprintf(sb + n2, "  CHAMP");
+        if (rain_now()) n2 += sprintf(sb + n2, "  RAIN");
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
     }
@@ -1548,9 +1553,36 @@ static int npc_out(const NpcDef *d)
     int h = clock_min / 60;
     return !(d->cast >= 100 && !d->sched && (h >= 23 || h < 6));
 }
+static int rain_now(void)
+{
+#ifdef WORLD_WEATHER
+    return WORLD_WEATHER;
+#else
+    return day_no > 0 && (day_no % 3) == 0;       /* every third day is a rain day */
+#endif
+}
+static void draw_rain(float px, float pz)
+{
+    glBindTexture(0, 0);
+    glPolyFmt(POLY_ALPHA(18) | POLY_CULL_NONE | POLY_ID(30));
+    glPushMatrix();
+    glTranslatef(px * SC, 0, pz * SC);
+    BEGIN(GL_QUADS);
+    for (int i = 0; i < 40; i++) {
+        float a = i * 2.399f, rad = 1.6f + (i % 6) * 0.85f;
+        float wx = cosf(a) * rad, wz = sinf(a) * rad;
+        float y = 4.2f - fmodf(frame * 0.16f + i * 0.43f, 4.2f);
+        C(176, 208, 240);
+        V(wx, y, wz); V(wx + 0.05f, y + 0.55f, wz); V(wx + 0.03f, y + 0.55f, wz + 0.025f); V(wx - 0.02f, y, wz + 0.025f);
+    }
+    END();
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
+}
 static void sky_now(void)
 {
     int h = clock_min / 60, r = dd->sky[0], g = dd->sky[1], b = dd->sky[2];
+    if (rain_now()) { r = r * 3 / 5; g = g * 3 / 5; b = b * 7 / 10; }
     if (h >= 22 || h < 5) { r = 2; g = 3; b = 10; }
     else if (h < 7) { r = r * 2 / 3; g = g * 2 / 3; b = b * 3 / 4; }
     else if (h >= 20) { r = r * 3 / 4; g = g * 2 / 3; b = b * 3 / 4; }
@@ -1820,6 +1852,7 @@ void world_run(u16 *subfb, int player)
             } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
             wr_lod = 1; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
         }
+        if (rain_now()) draw_rain(px, pz);
         sky_now();
         glFlush(0);
         swiWaitForVBlank();

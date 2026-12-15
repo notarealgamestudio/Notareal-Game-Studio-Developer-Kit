@@ -1699,3 +1699,28 @@ give her snacks for a week"
   `ds/artifacts/icw_wrestling/screens/icw_monte_*.png`, `icw_victor_accept.png`, `icw_misty_accept.png`,
   `icw_ronda_accept.png`, `icw_same_sex_date.png`, `icw_hemavati_*.png`, `icw_viper_*.png`. NOT VERIFIED: RG DS Plus,
   sound, real-pad play, cartridge saves.
+
+## Fourth date spot, Walton Market job, home bag, rain and match report (2026-12-15, WP-7.119)
+
+Owner: five improvements for ICW Indie Promotion.
+
+- **THE PARK (`world.c`):** WHERE TO? now has a fourth free date spot, THE PARK, with three new date beats and a
+  four-row date menu. Seen in DeSmuME: THE PARK appeared, selected and played a park beat, then completed the date
+  with dating 51.
+- **WALTON MARKET CREW (`rooms.c`, `icw.h`):** a HELP WANTED sign in Walton Market and a THE CHECKOUT shift marker add
+  a new job worth $42 per shift with a seven-day payday, saved in the existing `job` field (`JOB_WALTON` = 5). Seen in
+  DeSmuME: the sign changed `job` 255 -> 5 and the checkout raised `wage_owed` 0 -> 42 and `shifts_done` 0 -> 1.
+- **Home punching bag (`rooms.c`, `world.c`):** the flat always has a heavy bag with a USE prompt (`U_TRAIN`), so one
+  training point a day can be earned at home using the same `train_pts`/`gym_train()` rule as the gym. Seen in DeSmuME:
+  pressing A at the bag raised `train_pts` 0 -> 1.
+- **Rain weather (`world.c`):** every third day is rainy: the sky darkens, translucent 3D rain streaks fall around the
+  player, and the phone status bar shows `RAIN`. `WORLD_WEATHER` overrides it in test builds; buildings, forecast and
+  time-of-day sky still work. Seen in DeSmuME: rain streaks, darkened sky and `NO JOB  RAIN` status bar.
+- **MATCH REPORT (`match.c`):** after the bell the bottom screen shows MATCH REPORT with winner, grade, match time,
+  score, crowd heat, selling, near falls, big finish, a critic line and `START: CONTINUE`. Seen in DeSmuME on a forced
+  match end: every field drew.
+- **Checks:** release build `make clean && make -j8` in `ds/icw_source`; ROM 2,264,452 B md5
+  `7286a0519449318648b0a49af0e5a112`; boot menu by frame 130; `test_rom_markers` 34/0 and `test_fixes` 25/0. Shots:
+  `ds/artifacts/icw_wrestling/screens/icw_park_date_place.png`, `icw_park_date.png`, `icw_walton_job.png`,
+  `icw_walton_shift.png`, `icw_home_bag.png`, `icw_rain_weather.png`, `icw_match_report.png`. NOT VERIFIED: RG DS
+  Plus, DraStic, sound by ear, real-pad play, cartridge saves across power-off, manual full playthrough.

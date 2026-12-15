@@ -16,13 +16,14 @@ static Lf lf[MAXL]; static int nlf, nwarp, wx[8], wy[8];
 static En en[MAXE]; static Part pa[MAXP];
 static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345; return (prng >> 16) & 0x7fff; }
 
-typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark, glide, dive; } Pl;   // spark: SONICHU's one-a-level screen clear, 0 = used
+typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark, glide, dive, drop, shield, score, combo, combot; } Pl;   // spark: SONICHU's spark; drop: air drop dash; shield: blocks one hit
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
 static int sx0, sy0;   // start position
 
 // ---- course rules: the clear condition, the run counters it uses, the intro card, and the optional sub area
 // (a second room behind a warp pipe, Mario Maker style). main.c sets all of these in begin_play().
 static int pcond, pcondv, p_kills, p_hits, p_doors, intro_t, in_sub;
+static int coin_total;                 // coins in the course: the hidden second medal and the ALL COINS goal use it
 static char ptitle[16];
 static u8 p2t[LH][LW], p2o[LH][LW]; static int p2len, p2ok, p2_btx = -1, p2_bty = -1;   // the other area while playing
 static char cond_buf[28];
@@ -32,6 +33,9 @@ static const char *cond_text(void)
     if (pcond == CT_KILLS) { sprintf(cond_buf, "GOAL: %d ENEMIES", pcondv); return cond_buf; }
     if (pcond == CT_NOHIT) return "GOAL: FINISH WITH NO HITS";
     if (pcond == CT_DOOR) return "GOAL: OPEN THE DOOR";
+    if (pcond == CT_ALLC) return "GOAL: ALL COINS";
+    if (pcond == CT_NODEATH) return "GOAL: NO DEATHS";
+    if (pcond == CT_FAST) { sprintf(cond_buf, "GOAL: IN %d SEC", pcondv); return cond_buf; }
     return "GOAL: REACH THE FLAG";
 }
 static int cond_met(void)
@@ -40,6 +44,9 @@ static int cond_met(void)
     if (pcond == CT_KILLS) return p_kills >= pcondv;
     if (pcond == CT_NOHIT) return p_hits == 0;
     if (pcond == CT_DOOR) return p_doors != 0;
+    if (pcond == CT_ALLC) return coin_total > 0 && P.coins >= coin_total;
+    if (pcond == CT_NODEATH) return deaths == 0;
+    if (pcond == CT_FAST) return tcount <= pcondv * 60;
     return 1;
 }
 static void pg_area(int to_sub);   // main.c swaps the play layers between the main area and the sub area
@@ -127,9 +134,17 @@ static void p_size(int big)
     if (big && P.b.h == 14) { P.b.h = 28; P.b.y -= (s32)14 << FXS; }
     else if (!big && P.b.h == 28) { P.b.h = 14; P.b.y += (s32)14 << FXS; }
 }
+static int score_mult(void) { int m = P.combo > 0 ? P.combo : 1; return m > 8 ? 8 : m; }
+static void add_score(int base)
+{
+    P.combo = P.combot > 0 ? P.combo + 1 : 1;
+    P.combot = 150;
+    P.score += base * score_mult();
+}
 static void p_hurt(void)
 {
     if (P.star > 0 || P.inv > 0 || P.dead || P.win) return;
+    if (P.shield) { P.shield = 0; P.inv = 100; P.combo = 0; P.combot = 0; sfx_bump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h / 2, 8, CRGB(10, 26, 31)); say_p("SHIELD BROKE!", 70); return; }
     p_hits++;
     if (P.pw > 0) { P.pw = P.pw >= 2 ? 1 : 0; P.glide = P.dive = 0; if (P.pw == 0) p_size(0); P.inv = 100; sfx_hurt(); return; }
     P.dead = 1; deaths++; P.deadt = 0; P.b.vy = -(5 << FXS) / 1; P.b.vx = 0; sfx_hurt(); say_p("OUCH!", 60);
@@ -142,12 +157,12 @@ static void p_bump(int tx, int ty)
     if (t >= T_QCOIN && t <= T_QSTAR)
     {
         pt[ty][tx] = T_USED; sfx_bump();
-        if (t == T_QCOIN) { P.coins++; sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
+        if (t == T_QCOIN) { P.coins++; add_score(100); sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
         else if (t == T_QGROW) spawn_item(tx, ty - 1, 0);
         else if (t == T_QSHOOT) spawn_item(tx, ty - 1, 1);
         else spawn_item(tx, ty - 1, 2);
     }
-    else if (t == T_HIDDEN) { pt[ty][tx] = T_USED; sfx_bump(); P.coins++; sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
+    else if (t == T_HIDDEN) { pt[ty][tx] = T_USED; sfx_bump(); P.coins++; add_score(100); sfx_coin(); part(tx * 16 + 6, ty * 16 - 4, 0, -260, 24, CRGB(31, 26, 4)); }
     else if (t == T_BRICK) { if (P.pw > 0) { pt[ty][tx] = T_AIR; burst(tx * 16 + 8, ty * 16 + 8, 8, brk_col()); sfx_stomp(); } else sfx_bump(); }
     else if (t == T_SWITCH)
     {   // bump the lever from below: every ON/OFF block in the course changes state, and a block that turns
@@ -160,14 +175,14 @@ static void p_bump(int tx, int ty)
     }
 }
 
-static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BGAT) p_kills++; burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
+static void en_die(En *e, int pts) { (void)pts; if (e->type >= E_WALK && e->type <= E_BGAT) { p_kills++; add_score(200); } burst((e->b.x >> FXS) + e->b.w / 2, (e->b.y >> FXS) + e->b.h / 2, 5, CRGB(30, 28, 20)); e->type = E_NONE; }
 static void boss_hit(En *e, int dmg)
 {
     if (e->inv > 0) return;
     e->hp -= dmg; e->inv = 45; sfx_boss();
     if (e->hp <= 0)
     {
-        burst((e->b.x >> FXS) + 13, (e->b.y >> FXS) + 13, 16, CRGB(31, 24, 6)); e->type = E_NONE; bosses--; p_kills++;
+        burst((e->b.x >> FXS) + 13, (e->b.y >> FXS) + 13, 16, CRGB(31, 24, 6)); e->type = E_NONE; bosses--; p_kills++; add_score(1000);
         if (bosses <= 0) say_p("BOSS DOWN! GOAL OPEN", 120); else say_p("BOSS DOWN!", 80);
         sfx_goal();
     }
@@ -337,7 +352,7 @@ static void p_update(int kh, int kd)
     // button is held, and low ground friction so momentum carries between presses instead of stopping dead.
     int g = ptheme == TH_SKY ? 0x1a : ptheme == TH_WATER ? 0x1c : ptheme == TH_HAUNT ? 0x2c : 0x34, tf = ptheme == TH_WATER ? 0x2c0 : 0x600, accel = run ? 0x22 : 0x18, fric = ptheme == TH_CAVERN ? 0x03 : 0x0c, maxs = run ? 0x400 : 0x180;
     if (fast) { maxs = maxs * 6 / 5; accel += 4; }
-    P.frames++; if (P.inv > 0) P.inv--; if (P.star > 0) P.star--; if (P.shootcd > 0) P.shootcd--;
+    P.frames++; if (P.inv > 0) P.inv--; if (P.star > 0) P.star--; if (P.shootcd > 0) P.shootcd--; if (P.combot > 0 && --P.combot == 0) P.combo = 0;
     if (phero == 1 && P.spark && (kd & KEY_R) && !P.dead && !P.win) do_spark();   // R: the spark, once a level
     if (P.dead)
     {
@@ -370,9 +385,10 @@ static void p_update(int kh, int kd)
     // jump: coyote time + buffer, variable height, hero B double jump
     if (P.ground) { P.coy = 6; P.dj = fast; } else if (P.coy > 0) P.coy--;
     if (kd & KEY_A) P.jbuf = 6; else if (P.jbuf > 0) P.jbuf--;
-    if (P.jbuf > 0 && P.coy > 0) { P.b.vy = ptheme == TH_SKY ? -0x4c0 : -0x520; if (fast) P.b.vy -= 0x20; P.coy = 0; P.jbuf = 0; P.ground = 0; P.jspin = 1; P.roll = 0; sfx_jump(); }
-    else if (P.jbuf > 0 && ptheme == TH_WATER && !P.ground) { P.b.vy = -0x3a0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 3, CRGB(20, 28, 31)); }
-    else if (P.jbuf > 0 && P.dj && !P.ground) { P.b.vy = -0x480; P.dj = 0; P.jbuf = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 4, CRGB(24, 28, 31)); }
+    if (P.jbuf > 0 && P.coy > 0) { P.b.vy = ptheme == TH_SKY ? -0x4c0 : -0x520; if (fast) P.b.vy -= 0x20; P.coy = 0; P.jbuf = 0; P.ground = 0; P.jspin = 1; P.roll = 0; P.drop = 0; sfx_jump(); }
+    else if (P.jbuf > 0 && ptheme == TH_WATER && !P.ground) { P.b.vy = -0x3a0; P.jbuf = 0; P.drop = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 3, CRGB(20, 28, 31)); }
+    else if (P.jbuf > 0 && P.dj && !P.ground) { P.b.vy = -0x480; P.dj = 0; P.jbuf = 0; P.drop = 0; sfx_jump(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 4, CRGB(24, 28, 31)); }
+    if (!P.ground && (kd & KEY_DOWN) && !P.drop && !P.dead && !P.win) { P.drop = 1; P.dive = 0; P.jspin = 1; P.roll = 1; if (P.b.vy < 0x600) P.b.vy = 0x600; sfx_roll(); }   // air DOWN: drop dash, launches when he lands
     P.b.vy += g; if (P.b.vy < 0 && !(kh & KEY_A)) P.b.vy += g; if (P.b.vy > tf) P.b.vy = tf;
     // feather: hold A in the air to glide down slowly, press DOWN to dive. A dive smashes the bricks it lands on.
     P.glide = 0;
@@ -393,6 +409,7 @@ static void p_update(int kh, int kd)
     int ob = (P.b.y >> FXS) + P.b.h; if (P.onlift) P.b.x += (s32)lf[P.onlift - 1].dx << FXS; P.onlift = 0;
     hid_up = 1; move_body(&P.b, &m, 1); hid_up = 0;
     P.ground = m.ground; P.slope = 0; { int st = slope_snap(wasg); if (st) { P.slope = st; P.ground = 1; m.ground = 1; if (P.roll || abs(P.b.vx) > 0x30) P.b.vx += st == T_SLOPER ? -(P.roll ? 0x14 : 0x0c) : (P.roll ? 0x14 : 0x0c); } }
+    if (P.drop && P.ground) { P.drop = 0; P.b.vx = P.dir * 0x480; P.roll = 1; P.crouch = 0; P.sdc = 0; sfx_dash(); burst((P.b.x >> FXS) + 6, (P.b.y >> FXS) + P.b.h, 6, CRGB(24, 28, 31)); }   // drop dash launch
     if (P.pw == 3 && P.dive) dive_break(&m);
     if (P.ground) P.jspin = 0; if (P.roll && P.ground && abs(P.b.vx) < 0x30 && !P.slope) P.roll = 0;
     if (P.b.vy >= 0) for (int i = 0; i < nlf; i++)
@@ -431,12 +448,13 @@ static void p_update(int kh, int kd)
       {
           int t = tile_at(tx, ty);
           if (t == T_KEY) { pt[ty][tx] = T_AIR; P.keys++; sfx_power(); say_p("GOT KEY", 50); }
-          else if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; sfx_coin(); }
+          else if (t == T_COIN) { pt[ty][tx] = T_AIR; P.coins++; add_score(100); sfx_coin(); }
           else if (t == T_FEATHER) { pt[ty][tx] = T_AIR; if (P.b.h == 14) p_size(1); P.pw = 3; P.dive = 0; P.inv = 30; sfx_power(); say_p("FEATHER! HOLD A TO GLIDE", 100); }
+          else if (t == T_SHIELD) { pt[ty][tx] = T_AIR; P.shield = 1; P.inv = 30; sfx_power(); say_p("SHIELD! BLOCKS ONE HIT", 110); burst(tx * 16 + 8, ty * 16 + 8, 8, CRGB(12, 28, 31)); }
           else if (t == T_SPIKE && y1 > ty * 16 + 7) p_hurt();
           else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
           else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();
-          if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else if (!cond_met()) { if (pmsg_t < 20) say_p(cond_text(), 70); } else { P.win = 1; P.wint = 0; sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
+          if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else if (!cond_met()) { if (pmsg_t < 20) say_p(cond_text(), 70); } else { P.win = 1; P.wint = 0; P.score += 1000 + (ptimer && ptime_left > 0 ? (ptime_left / 60) * 10 : 0) + (p_hits == 0 ? 500 : 0); sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
       }
       if (y0 > LH * 16 + 20) { p_kill_now(); }
       if (ptheme == TH_FORT && y1 > (LH - 1) * 16 + 10 && tile_at((x0 + x1) / 2 >> 4, LH - 1) == T_AIR) { P.pw = 0; P.inv = 0; P.star = 0; p_kill_now(); } }

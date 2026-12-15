@@ -37,6 +37,7 @@ static int polyCount, vertCount, secCount, grassTex, texFail, frames, hudFrames;
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
 static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
+static float parryT;                  // short window after a fresh Y press for a perfect guard
 
 // ---------------------------------------------------------------- the story: Ash, Stevie and old Steve
 // Ash and Stevie are brother and sister with the same skin tone; Ash has dark brown hair and Stevie red. Old Man
@@ -75,12 +76,14 @@ static u8 explored[GRID * GRID];       // sectors seen, one bit per sector; draw
 // one south entrance, two rune gates, three rune stones that open them and a corrupted guardian in the boss room.
 // The Greenwild Grove lies on the north-east plateau; the Sunken Desert lies on the south-west plateau. A restored
 // guardian gives a heart and progress; Stevie's eight glowing memories are optional finds across the map.
-#define DUN_N 2
+#define DUN_N 3
 #define RUNE_N 3
 #define G_HP_DEF  240.0f
 #define G_DMG_DEF 16.0f
 #define D_HP_DEF  320.0f
 #define D_DMG_DEF 20.0f
+#define S_HP_DEF  400.0f
+#define S_DMG_DEF 24.0f
 typedef struct { float x0, x1, z0, z1; } WallR;
 // One entry per dungeon: footprint, floor height, rune and gate spots, guardian home, name word and palette.
 typedef struct
@@ -103,11 +106,15 @@ static const DunGeo DUN[DUN_N] =
       { -134.0f, -134.0f, -106.0f }, { 125.0f, 108.0f, 108.0f }, { 117.0f, 101.0f }, -120.0f, 95.0f,
       RGB15(25, 18, 10) | BIT(15), RGB15(17, 12, 7) | BIT(15), RGB15(29, 23, 11) | BIT(15),
       RGB15(28, 22, 7) | BIT(15), RGB15(31, 16, 4) | BIT(15), RGB15(8, 27, 30) | BIT(15), RGB15(31, 9, 3) | BIT(15) },
+    { "STARFALL SPIRE", "STORM", 100.0f, 140.0f, -132.0f, -88.0f, 8.0f,
+      { 106.0f, 106.0f, 134.0f }, { -95.0f, -111.0f, -111.0f }, { -103.0f, -119.0f }, 120.0f, -125.0f,
+      RGB15(14, 17, 24) | BIT(15), RGB15(9, 11, 16) | BIT(15), RGB15(18, 24, 32) | BIT(15),
+      RGB15(24, 26, 10) | BIT(15), RGB15(31, 16, 4) | BIT(15), RGB15(8, 27, 30) | BIT(15), RGB15(20, 14, 31) | BIT(15) },
 };
 static u8 runeLit[DUN_N][RUNE_N];
-static int guardianDone[4];                          // 0 = Forest Guardian restored, 1 = Desert Guardian restored
-static float guardHpMax[DUN_N] = { G_HP_DEF, D_HP_DEF };
-static float guardDmgMax[DUN_N] = { G_DMG_DEF, D_DMG_DEF };
+static int guardianDone[4];                          // 0 Forest, 1 Desert, 2 Storm restored
+static float guardHpMax[DUN_N] = { G_HP_DEF, D_HP_DEF, S_HP_DEF };
+static float guardDmgMax[DUN_N] = { G_DMG_DEF, D_DMG_DEF, S_DMG_DEF };
 enum { GD_DORMANT, GD_CHASE, GD_WINDUP, GD_RECOVER, GD_STUN, GD_CLEANSED };
 typedef struct { float x, z, yaw, anim, hurt, t; int hp, state; } GuardState;
 static GuardState guard[DUN_N];
@@ -488,7 +495,7 @@ static const char *const SHRINE_NAME[SHRINE_N] =
 static Landmark fire    = { FIRE_X, FIRE_Z, 0 };
 static Landmark shrine[SHRINE_N];
 static Landmark tower   = { TOWER_X, TOWER_Z, 0 };
-static float cookT, coldT;
+static float cookT, brewT, coldT;
 static int warm;
 static char msgBuf[64];
 #ifndef START_X
@@ -601,14 +608,38 @@ static void hurt_ash(float dmg, float kx, float kz, const char *who)
     float dd = sqrtf(kx * kx + kz * kz);
     // the shield is a broad round shield: it covers the front and both shoulders (about 220 degrees) and only the
     // back is open, so one raised shield can hold against three enemies that stand around him. The arms pay stamina.
-    if (blocking && stamina > 2.0f && dd > 0.01f && (-kx / dd) * sinf(yaw) - (-kz / dd) * cosf(yaw) > -0.35f)
+    if (blocking && dd > 0.01f && (-kx / dd) * sinf(yaw) - (-kz / dd) * cosf(yaw) > -0.35f)
     {
-        stamina -= dmg * 0.6f + 2.5f;             // a block is cheap enough that three enemies cannot drain the shield dry
-        if (stamina < 0.0f) stamina = 0.0f;
-        hurtT = 0.12f;
-        px += kx / dd * 0.10f; pz += kz / dd * 0.10f;
-        msg = "SHIELD BLOCKED THE BLOW"; msgT = 1.2f;
-        return;
+        if (parryT > 0.0f)                          // a fresh Y press turns the block into a perfect guard
+        {
+            parryT = 0.0f; hurtT = 0.10f;
+            stamina += 18.0f; if (stamina > staminaMax) stamina = staminaMax;
+            for (int i = 0; i < FOE_N; i++)
+            {
+                if (foe[i].state == FOE_DEAD) continue;
+                float fx = foe[i].x - px, fz = foe[i].z - pz;
+                if (fx * fx + fz * fz < 4.4f * 4.4f)
+                { foe[i].state = FOE_STUN; foe[i].t = 0.9f; foe[i].guarding = 0; foe[i].broke = 1; msgT = 2.2f; }
+            }
+            for (int d = 0; d < DUN_N; d++)
+            {
+                GuardState *gs = &guard[d];
+                if (gs->state == GD_CLEANSED || gs->state == GD_DORMANT) continue;
+                float gx = gs->x - px, gz = gs->z - pz;
+                if (gx * gx + gz * gz < 6.0f * 6.0f) { gs->state = GD_STUN; gs->t = 1.0f; }
+            }
+            msg = "PERFECT GUARD - ATTACKER STUNNED"; msgT = 2.2f;
+            return;
+        }
+        if (stamina > 2.0f)
+        {
+            stamina -= dmg * 0.6f + 2.5f;             // a block is cheap enough that three enemies cannot drain the shield dry
+            if (stamina < 0.0f) stamina = 0.0f;
+            hurtT = 0.12f;
+            px += kx / dd * 0.10f; pz += kz / dd * 0.10f;
+            msg = "SHIELD BLOCKED THE BLOW"; msgT = 1.2f;
+            return;
+        }
     }
     hp -= dmg; hurtT = 0.40f;
     float d = sqrtf(kx * kx + kz * kz);
@@ -744,8 +775,20 @@ static void guardian_update(int d, float dt)
 static void landmarks_update(float dt)
 {
     if (cookT > 0.0f) cookT -= dt;
+    if (brewT > 0.0f) brewT -= dt;
     float fx = fire.x - px, fz = fire.z - pz;
     warm = (fx * fx + fz * fz < 3.2f * 3.2f);
+    if (warm && brewT <= 0.0f && herbs > 0 && meals < 9)
+    {
+        herbs--; meals++; brewT = 2.0f; svDirty = 1;
+        msg = "COOKED A HERB MEAL"; msgT = 2.2f;
+    }
+    if (hp > 0.0f && meals > 0 && hp * 100.0f < maxhp * 35.0f)
+    {
+        meals--; hp += 35.0f; if (hp > maxhp) hp = maxhp;
+        stamina += 25.0f; if (stamina > staminaMax) stamina = staminaMax;
+        svDirty = 1; msg = "ATE A COOKED MEAL: HP +35"; msgT = 2.4f;
+    }
     if (warm && cookT <= 0.0f && (hp < maxhp || stamina < staminaMax - 1.0f))
     {
         cookT = 20.0f;
@@ -793,7 +836,8 @@ static const char *mission_now(void)
         if (!steDone[3]) return "NEXT: TELL STEVE";
         if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
         if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
-        return "STEVIE: ALL FOUR DONE";
+        if (!guardianDone[2]) return "NEXT: RESTORE THE STORM GUARDIAN";
+        return "STEVIE: ALL DONE";
     }
     if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
     if (!ashDone[1]) return "NEXT: CLEAR A SHRINE";
@@ -801,7 +845,48 @@ static const char *mission_now(void)
     if (!ashDone[3]) return "NEXT: PUT DOWN ONE OF EACH FOE";
     if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
     if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
+    if (!guardianDone[2]) return "NEXT: RESTORE THE STORM GUARDIAN";
     return "ALL FOUR DONE - STEVIE IS READY";
+}
+// The gold objective beacon and map marker read this: the next thing mission_now asks for.
+static int mission_target(float *tx, float *tz, const char **label)
+{
+    if (hero == 1)
+    {
+        if (!steDone[0]) { *tx = lantern.x; *tz = lantern.z; *label = "LANTERN"; return 1; }
+        if (!steDone[1]) { *tx = coat.x; *tz = coat.z; *label = "COAT"; return 1; }
+        if (!steDone[2]) { *tx = letter.x; *tz = letter.z; *label = "LETTER"; return 1; }
+        if (!steDone[3]) { *tx = ghostX; *tz = ghostZ; *label = "STEVE"; return 1; }
+    }
+    else
+    {
+        if (!chest.open) { *tx = chest.x; *tz = chest.z; *label = "CHEST"; return 1; }
+        if (!ashDone[1])
+        {
+            float best = 1e9f; int bi = -1;
+            for (int i = 0; i < SHRINE_N; i++) if (!shrine[i].done)
+            {
+                float dx = shrine[i].x - px, dz = shrine[i].z - pz, d2 = dx * dx + dz * dz;
+                if (d2 < best) { best = d2; bi = i; }
+            }
+            if (bi >= 0) { *tx = shrine[bi].x; *tz = shrine[bi].z; *label = SHRINE_NAME[bi]; return 1; }
+        }
+        if (!tower.done) { *tx = tower.x; *tz = tower.z; *label = "TOWER"; return 1; }
+        if (!ashDone[3])
+        {
+            for (int k = 0; k < FOE_N; k++) if (!kindKilled[k])
+            {
+                *tx = foe[k].state == FOE_DEAD ? POST[k][0][0] : foe[k].x;
+                *tz = foe[k].state == FOE_DEAD ? POST[k][0][1] : foe[k].z;
+                *label = FK[k].name; return 1;
+            }
+        }
+    }
+    for (int d = 0; d < DUN_N; d++) if (!guardianDone[d])
+    {
+        *tx = (DUN[d].x0 + DUN[d].x1) * 0.5f; *tz = DUN[d].z1 + 4.0f; *label = DUN[d].name; return 1;
+    }
+    *tx = spawnX; *tz = spawnZ; *label = "SPAWN"; return 0;
 }
 // Journey progress out of 100: slate 5, chest 8, four shrines 4 each, tower 8, three foe kinds 3 each, Stevie's
 // unlock 8, her four missions 6 each, her last ghost stage 4, each restored guardian 5 (10 for the two) and eight
@@ -1058,6 +1143,7 @@ static void foe_update(int i, float dt)
 static void combat_update(float dt)
 {
     if (hurtT > 0.0f) hurtT -= dt;
+    if (parryT > 0.0f) parryT -= dt;
     if (msgT > 0.0f) msgT -= dt;
     arrow_update(dt);
     if (swT > 0.0f)
@@ -1517,7 +1603,7 @@ static void draw_dungeon(int d)
     wbox(g->x0, g->x1, g->z0, g->z1, y - 0.06f, y + 0.04f, stone2);                    // floor slab
     for (int i = 0; i < 4; i++)                                                        // room tiles
     {
-        float tz = 92.0f + i * 10.5f;
+        float tz = g->z0 + 4.0f + i * 10.5f;
         wbox(cxw - 16.0f, cxw - 12.0f, tz, tz + 0.5f, y + 0.04f, y + 0.06f, stone);
         wbox(cxw + 12.0f, cxw + 16.0f, tz, tz + 0.5f, y + 0.04f, y + 0.06f, stone);
     }
@@ -1534,6 +1620,18 @@ static void draw_dungeon(int d)
             wbox(pxx - 1.0f, pxx + 1.0f, pzz - 1.0f, pzz + 1.0f, y + 2.6f, y + 4.0f, trim);
             wbox(pxx - 0.3f, pxx + 0.3f, pzz - 0.3f, pzz + 0.3f, y + 4.0f, y + 4.8f, gateCol);
         }
+    }
+    if (d == 2)
+    {
+        for (int k = 0; k < 2; k++)                                                   // crystal pylons flank the gate
+        {
+            float pxx = cxw + (k ? 15.0f : -15.0f), pzz = g->z1 + 6.0f;
+            wbox(pxx - 1.1f, pxx + 1.1f, pzz - 1.1f, pzz + 1.1f, y, y + 3.2f, stone);
+            wbox(pxx - 0.4f, pxx + 0.4f, pzz - 0.4f, pzz + 0.4f, y + 3.2f, y + 5.2f, gateCol);
+        }
+        for (int i = 0; i < 3; i++)
+            wbox(g->x0 + 7.0f + i * 9.0f, g->x0 + 7.8f + i * 9.0f, -115.0f + i * 4.0f,
+                 -114.4f + i * 4.0f, y, y + 2.4f, trim);
     }
     for (int i = 0; i < 5; i++)
     {
@@ -1594,8 +1692,10 @@ static void draw_guardian(int d)
     float cy = DUN[d].y - py;
     u16 bark, moss, stone;
     if (d == 0) { bark = RGB15(11, 9, 6) | BIT(15); moss = RGB15(6, 19, 8) | BIT(15); stone = RGB15(15, 16, 15) | BIT(15); }
-    else { bark = RGB15(21, 15, 8) | BIT(15); moss = RGB15(29, 22, 8) | BIT(15); stone = RGB15(26, 19, 10) | BIT(15); }
-    u16 core = guardianDone[d] ? (RGB15(8, 26, 30) | BIT(15)) : (d == 0 ? (RGB15(31, 10, 3) | BIT(15)) : (RGB15(31, 14, 3) | BIT(15)));
+    else if (d == 1) { bark = RGB15(21, 15, 8) | BIT(15); moss = RGB15(29, 22, 8) | BIT(15); stone = RGB15(26, 19, 10) | BIT(15); }
+    else { bark = RGB15(9, 12, 18) | BIT(15); moss = RGB15(16, 23, 31) | BIT(15); stone = RGB15(19, 23, 30) | BIT(15); }
+    u16 core = guardianDone[d] ? (RGB15(8, 26, 30) | BIT(15))
+             : (d == 0 ? (RGB15(31, 10, 3) | BIT(15)) : (d == 1 ? (RGB15(31, 14, 3) | BIT(15)) : (RGB15(22, 18, 31) | BIT(15))));
     if (gs->hurt > 0.0f) { bark = shade(bark, 27); moss = shade(moss, 27); stone = shade(stone, 27); }
     if (gs->state == GD_CLEANSED)
     {
@@ -1616,7 +1716,7 @@ static void draw_guardian(int d)
     qbox_sc(cx + s * 0.65f, cy + 3.75f + bob, cz - c * 0.65f, 0.34f, 0.34f, 0.34f, s, c, core);
     qbox_sc(cx, cy + 3.6f + bob, cz, 1.35f, 0.2f, 1.05f, s, c, moss);
     qbox_sc(cx, cy + 4.3f + bob, cz, 1.0f, 0.28f, 0.9f, s, c, moss);
-    if (d == 1) qbox_sc(cx, cy + 4.75f + bob, cz, 0.55f, 0.30f, 0.55f, s, c, core);   // the sand crown
+    if (d == 1 || d == 2) qbox_sc(cx, cy + 4.75f + bob, cz, 0.55f, 0.30f, 0.55f, s, c, core);   // the desert / storm crown
     float arm = (gs->state == GD_WINDUP) ? 1.3f : (gs->state == GD_STUN ? -0.5f : 0.3f);
     for (int k = -1; k <= 1; k += 2)
     {
@@ -1652,6 +1752,19 @@ static void draw_memories(void)
         qbox_sc(cx, cy + 0.02f, cz, 0.30f, 0.05f, 0.30f, 0.0f, 1.0f, shade(core, 14));
     }
 }
+static void draw_beacon(void)
+{
+    float tx, tz; const char *label;
+    if (!mission_target(&tx, &tz, &label)) return;
+    float dx = tx - px, dz = tz - pz;
+    if (dx * dx + dz * dz > 210.0f * 210.0f) return;
+    float gy = ground(tx, tz) - py;
+    float pulse = 0.82f + 0.18f * sinf(frames * 0.12f);
+    u16 gold = RGB15(31, 26, 8) | BIT(15), base = shade(gold, 14);
+    qbox_sc(dx, gy + 0.15f, dz, 0.22f, 10.0f * pulse, 0.22f, 0.0f, 1.0f, gold);
+    qbox_sc(dx, gy + 0.15f, dz, 0.60f, 0.22f, 0.60f, 0.0f, 1.0f, base);
+    qbox_sc(dx, gy + 10.3f * pulse, dz, 0.46f, 0.18f, 0.46f, 0.0f, 1.0f, gold);
+}
 static void draw_ruins_and_player(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -1680,6 +1793,7 @@ static void draw_ruins_and_player(void)
     glBegin(GL_QUADS);
     for (int i = 0; i < 4; i++)
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
+    draw_beacon();
     draw_chest();
     draw_tokens();
     draw_herbs();
@@ -1837,7 +1951,7 @@ static void inv_page(void)
     frame_rect(4, 29, 160, 139, gr);
     text(8, 33, "INVENTORY", gold);
     sprintf(b, "%d/%d", dur, (int)wearMax); draw_item_row(44, "SWORD", b, wh, broken ? red : wh, RGB15(24, 25, 27) | BIT(15));
-    draw_item_row(57, "SHIELD", blocking ? "UP" : "READY", wh, wh, RGB15(13, 19, 25) | BIT(15));
+    draw_item_row(57, "SHIELD", parryT > 0.0f ? "PARRY" : (blocking ? "UP" : "READY"), wh, parryT > 0.0f ? gold : wh, RGB15(13, 19, 25) | BIT(15));
     draw_item_row(70, "PARAGLIDER", "READY", wh, wh, RGB15(22, 10, 6) | BIT(15));
     draw_item_row(83, "ANBERNIC SLATE", slate ? "OWNED" : "NOT YET", slate ? gold : gr, slate ? grn : gr, cyan);
     {
@@ -1854,6 +1968,8 @@ static void inv_page(void)
     if (!stevieUnlocked) strcpy(b, "LOCKED");
     else sprintf(b, "%d/3", lantern.found + coat.found + letter.found);
     draw_item_row(148, "TOKENS", b, wh, stevieUnlocked ? gold : gr, RGB15(21, 12, 8) | BIT(15));
+    if (warm) text(10, 158, "CAMPFIRE COOKS HERBS", gold);
+    else text(10, 158, "MEALS AUTO-EAT AT LOW HP", gr);
     frame_rect(170, 29, 82, 139, gr);
     text(174, 33, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
     sprintf(b, "HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(174, 46, b, wh);
@@ -1874,7 +1990,7 @@ static void inv_page(void)
         text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
     }
     if (riding) text(4, 181, "A DISMOUNT  X GALLOP  B JUMP", gr);
-    else if (slate) text(4, 181, "SELECT/TAP: INV MAP SHRINES  START PAUSE", gr);
+    else if (slate) text(4, 181, "Y TAP=PARRY  SELECT TABS  START PAUSE", gr);
     else text(4, 181, "FIND OLD MAN STEVE FOR THE ANBERNIC SLATE", gr);
 }
 static u16 terrain_col(float h)
@@ -1898,7 +2014,7 @@ static void map_draw_terrain(void)
             float cx = sx * SEC - SPAN * 0.5f + SEC * 0.5f, cz = sz * SEC - SPAN * 0.5f + SEC * 0.5f;
             u16 c = terrain_col(ground(cx, cz));
             for (int d = 0; d < DUN_N; d++) if (dun_near(d, cx, cz, 6.0f))
-                c = d == 0 ? (RGB15(11, 14, 12) | BIT(15)) : (RGB15(26, 20, 10) | BIT(15));
+                c = d == 0 ? (RGB15(11, 14, 12) | BIT(15)) : (d == 1 ? (RGB15(26, 20, 10) | BIT(15)) : (RGB15(15, 20, 29) | BIT(15)));
             rect(x, y, 7, 7, c);
             rect(x, y, 7, 1, shade(c, 36));
         }
@@ -1910,6 +2026,48 @@ static void map_marker(float wx, float wz, u16 c)
     int x = wmap_x(wx), y = wmap_y(wz);
     rect(x - 2, y - 2, 5, 5, c);
     rect(x - 1, y - 1, 3, 3, RGB15(2, 2, 4) | BIT(15));
+}
+static int warpSel;
+static const char *warp_get(int idx, float *x, float *z)
+{
+    static char wb[32]; int n = 0;
+    if (idx == n++) { *x = spawnX; *z = spawnZ; return "SPAWN"; }
+    for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done)
+    {
+        if (idx == n++) { *x = shrine[i].x; *z = shrine[i].z; sprintf(wb, "SHRINE %d", i + 1); return wb; }
+    }
+    if (tower.done)
+    {
+        if (idx == n++) { *x = tower.x; *z = tower.z; return "TOWER"; }
+    }
+    for (int d = 0; d < DUN_N; d++) if (guardianDone[d])
+    {
+        if (idx == n++)
+        {
+            *x = (DUN[d].x0 + DUN[d].x1) * 0.5f; *z = DUN[d].z1 + 4.0f;
+            sprintf(wb, "%s GATE", DUN[d].gname); return wb;
+        }
+    }
+    return NULL;
+}
+static int warp_count(void) { float x, z; int n = 0; while (warp_get(n, &x, &z)) n++; return n; }
+static void map_input(u32 kd)
+{
+    int n = warp_count(); if (n < 1) n = 1;
+    if (warpSel >= n) warpSel = 0;
+    if (kd & (KEY_X | KEY_R)) warpSel = (warpSel + 1) % n;
+    if (kd & KEY_L) warpSel = (warpSel + n - 1) % n;
+    if (kd & KEY_A)
+    {
+        float x, z; const char *nm = warp_get(warpSel, &x, &z);
+        if (nm)
+        {
+            px = x; pz = z; py = ground(px, pz); vy = 0.0f; onground = 1;
+            riding = 0; swT = 0.0f; blocking = 0; gliding = 0;
+            sprintf(msgBuf, "WARPED TO %s", nm); msg = msgBuf; msgT = 2.8f;
+            page = PG_INV;
+        }
+    }
 }
 static void map_page(void)
 {
@@ -1928,6 +2086,23 @@ static void map_page(void)
     map_marker(horseX, horseZ, RGB15(18, 12, 7) | BIT(15));
     map_marker(120.0f, 134.0f, guardianDone[0] ? cyan : (RGB15(11, 24, 13) | BIT(15)));     // Greenwild Grove entrance
     map_marker(-120.0f, 134.0f, guardianDone[1] ? cyan : (RGB15(30, 25, 11) | BIT(15)));    // Sunken Desert entrance
+    map_marker(120.0f, -84.0f, guardianDone[2] ? cyan : (RGB15(15, 20, 29) | BIT(15)));     // Starfall Spire entrance
+    {
+        float tx, tz; const char *tl; mission_target(&tx, &tz, &tl);
+        int mx = wmap_x(tx), my = wmap_y(tz);
+        u16 oc = ((hudFrames >> 3) & 1) ? gold : wh;
+        rect(mx - 4, my - 4, 9, 1, oc); rect(mx - 4, my + 4, 9, 1, oc);
+        rect(mx - 4, my - 4, 1, 9, oc); rect(mx + 4, my - 4, 1, 9, oc);
+    }
+    {
+        float wx, wz; const char *wn = warp_get(warpSel, &wx, &wz);
+        if (wn)
+        {
+            int x = wmap_x(wx), y = wmap_y(wz);
+            u16 wc = ((hudFrames >> 2) & 1) ? gold : wh;
+            frame_rect(x - 5, y - 5, 11, 11, wc);
+        }
+    }
     {
         int x = wmap_x(px), y = wmap_y(pz);
         rect(x - 2, y - 2, 5, 5, cyan);
@@ -1935,21 +2110,25 @@ static void map_page(void)
         rect(x - 4, y, 9, 1, cyan); rect(x, y - 4, 1, 9, cyan);
     }
     text(144, 42, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
-    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(144, 54, b, wh);
-    sprintf(b, "Y %d", (int)py); text(144, 66, b, gr);
-    text(144, 80, horseTamed ? "HORSE TAMED" : (game_percent() >= (int)horsePct ? "HORSE READY" : "HORSE WILD"), gr);
-    text(144, 94, tower.done ? "MAP REVEALED" : "TOWER HIDDEN", gold);
+    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(144, 52, b, wh);
+    sprintf(b, "Y %d", (int)py); text(144, 62, b, gr);
+    text(144, 72, horseTamed ? "HORSE TAMED" : (game_percent() >= (int)horsePct ? "HORSE READY" : "HORSE WILD"), gr);
+    text(144, 82, tower.done ? "MAP REVEALED" : "TOWER HIDDEN", gold);
     {
-        u16 cols[7] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15),
-                        RGB15(11, 24, 13) | BIT(15), RGB15(30, 25, 11) | BIT(15) };
-        const char *labs[7] = { "YOU", "HORSE", "SHRINE/CAMP", "TOWER", "EXPLORED", "GROVE", "DESERT" };
-        for (int i = 0; i < 7; i++) { rect(144, 104 + i * 9, 6, 6, cols[i]); text(154, 103 + i * 9, labs[i], gr); }
+        u16 cols[8] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15),
+                        RGB15(11, 24, 13) | BIT(15), RGB15(30, 25, 11) | BIT(15), RGB15(15, 20, 29) | BIT(15) };
+        const char *labs[8] = { "YOU", "HORSE", "SHRINE/CAMP", "TOWER", "EXPLORED", "GROVE", "DESERT", "STORM" };
+        for (int i = 0; i < 8; i++) { rect(144, 94 + i * 8, 6, 6, cols[i]); text(154, 93 + i * 8, labs[i], gr); }
     }
+    {
+        float wx, wz; const char *wn = warp_get(warpSel, &wx, &wz);
+        sprintf(b, "WARP: %s", wn ? wn : "NONE"); text(144, 160, b, gold);
+    }
+    text(144, 170, "X NEXT L PREV A GO", gr);
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
-        text(4, 176, line, gold);
+        text(4, 179, line, gold);
     }
-    text(4, 185, "SELECT/TAP TABS  CURRENT AREA CYAN", gr);
 }
 static void shrines_page(void)
 {
@@ -1985,15 +2164,17 @@ static void shrines_page(void)
         }
     }
     sprintf(b, "FOREST: %s", guardianDone[0] ? "RESTORED" : "CORRUPTED");
-    text(144, 144, b, guardianDone[0] ? cyan : orange);
+    text(144, 136, b, guardianDone[0] ? cyan : orange);
     sprintf(b, "DESERT: %s", guardianDone[1] ? "RESTORED" : "CORRUPTED");
-    text(144, 154, b, guardianDone[1] ? cyan : orange);
-    sprintf(b, "MEMORIES %d/%d", mem_count(), MEM_N); text(144, 164, b, gold);
+    text(144, 146, b, guardianDone[1] ? cyan : orange);
+    sprintf(b, "STORM: %s", guardianDone[2] ? "RESTORED" : "CORRUPTED");
+    text(144, 156, b, guardianDone[2] ? cyan : orange);
+    sprintf(b, "MEMORIES %d/%d", mem_count(), MEM_N); text(144, 166, b, gold);
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
-        text(4, 175, line, gold);
+        text(4, 176, line, gold);
     }
-    text(4, 185, "SELECT/TAP TABS  TAP MAP FOR EXPLORED", gr);
+    text(4, 185, "SELECT TABS  MAP: FAST TRAVEL", gr);
 }
 static void ui_overlays(void)
 {
@@ -2177,13 +2358,20 @@ static void step(float dt)
         combat_update(dt);                        // a changed number is in the fight on the next swing
         return;
     }
-    if (page == PG_MAP || page == PG_SHRINES || page == PG_MISSIONS)
+    if (page == PG_MAP)
+    {
+        blocking = 0; parryT = 0.0f;
+        map_input(kd);
+        return;
+    }
+    if (page == PG_SHRINES || page == PG_MISSIONS)
     {
         blocking = 0;
         return;
     }
 
     // Y is the shield on the ground and the paraglider in the air. Riding uses A to dismount and X to gallop.
+    if ((kd & KEY_Y) && !riding && onground && hp > 0.0f && swT <= 0.0f) parryT = 0.22f;
     blocking = (!riding && (kh & KEY_Y) && onground && swT <= 0.0f && hp > 0.0f && stamina > 2.0f) ? 1 : 0;
     if (blocking) { stamina -= shieldDrain * dt; if (stamina < 0.0f) stamina = 0.0f; }
     {
@@ -2676,7 +2864,7 @@ static void mission_page(void)
     {
         int gdn = 0;
         for (int i = 0; i < 4; i++) if (guardianDone[i]) gdn++;
-        sprintf(b, "GUARDIANS %d/4  MEMORIES %d/%d", gdn, mem_count(), MEM_N);
+        sprintf(b, "GUARDIANS %d/%d  MEMORIES %d/%d", gdn, DUN_N, mem_count(), MEM_N);
         text(6, 137, b, gold);
         int lm = latest_memory();
         if (lm >= 0) text(6, 148, MEM_TEXT[lm], pale);
@@ -2703,7 +2891,9 @@ static void mission_page(void)
 #define TUNE_G_DMG     (TUNE_HERO + 4)          // Forest Guardian slam damage
 #define TUNE_D_HP      (TUNE_HERO + 5)          // Desert Guardian maximum health
 #define TUNE_D_DMG     (TUNE_HERO + 6)          // Desert Guardian slam damage
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 7)   // fight numbers, music rows, hero, horse and two guardian pairs
+#define TUNE_S_HP      (TUNE_HERO + 7)          // Storm Guardian maximum health
+#define TUNE_S_DMG     (TUNE_HERO + 8)          // Storm Guardian slam damage
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 9)   // fight numbers, music rows, hero, horse and three guardian pairs
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -2767,6 +2957,8 @@ static float tune_get(int i)
     if (i == TUNE_G_DMG) return guardDmgMax[0];
     if (i == TUNE_D_HP) return guardHpMax[1];
     if (i == TUNE_D_DMG) return guardDmgMax[1];
+    if (i == TUNE_S_HP) return guardHpMax[2];
+    if (i == TUNE_S_DMG) return guardDmgMax[2];
     if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
@@ -2782,6 +2974,8 @@ static float tune_def(int i)
     if (i == TUNE_G_DMG) return G_DMG_DEF;
     if (i == TUNE_D_HP) return D_HP_DEF;
     if (i == TUNE_D_DMG) return D_DMG_DEF;
+    if (i == TUNE_S_HP) return S_HP_DEF;
+    if (i == TUNE_S_DMG) return S_DMG_DEF;
     if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
@@ -2793,8 +2987,8 @@ static float tune_lo(int i)
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 0.0f;
     if (i == TUNE_HORSE_SPD) return 4.0f;
-    if (i == TUNE_G_HP || i == TUNE_D_HP) return 10.0f;
-    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 1.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 10.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 1.0f;
     if (i >= TUNE_FIGHT_N) return MUS_LO[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo;
 }
@@ -2803,8 +2997,8 @@ static float tune_hi(int i)
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 100.0f;
     if (i == TUNE_HORSE_SPD) return 30.0f;
-    if (i == TUNE_G_HP || i == TUNE_D_HP) return 999.0f;
-    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 60.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 999.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 60.0f;
     if (i >= TUNE_FIGHT_N) return MUS_HI[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi;
 }
@@ -2813,8 +3007,8 @@ static float tune_step(int i)
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 5.0f;
     if (i == TUNE_HORSE_SPD) return 1.0f;
-    if (i == TUNE_G_HP || i == TUNE_D_HP) return 10.0f;
-    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 1.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 10.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 1.0f;
     if (i >= TUNE_FIGHT_N) return MUS_ST[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step;
 }
@@ -2841,16 +3035,17 @@ static void tune_set(int i, float v)
         svDirty = 1; return;
     }
     if (i == TUNE_HORSE_SPD) { horseSpd = v; svDirty = 1; return; }
-    if (i == TUNE_G_HP || i == TUNE_D_HP)
+    if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP)
     {
-        int d = (i == TUNE_G_HP) ? 0 : 1;
+        int d = (i == TUNE_G_HP) ? 0 : (i == TUNE_D_HP ? 1 : 2);
         GuardState *gs = &guard[d];
         guardHpMax[d] = v;
         if (gs->state == GD_DORMANT) { gs->hp = (int)(guardHpMax[d] + 0.5f); if (gs->hp < 1) gs->hp = 1; }
         else if (gs->state != GD_CLEANSED && gs->hp > (int)guardHpMax[d]) gs->hp = (int)guardHpMax[d];
         svDirty = 1; return;
     }
-    if (i == TUNE_G_DMG || i == TUNE_D_DMG) { guardDmgMax[(i == TUNE_G_DMG) ? 0 : 1] = v; svDirty = 1; return; }
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG)
+    { guardDmgMax[i == TUNE_G_DMG ? 0 : (i == TUNE_D_DMG ? 1 : 2)] = v; svDirty = 1; return; }
     if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
@@ -2876,6 +3071,8 @@ static const char *tune_label(int i)
     if (i == TUNE_G_DMG) return "FOREST GUARDIAN DAMAGE";
     if (i == TUNE_D_HP) return "DESERT GUARDIAN HP";
     if (i == TUNE_D_DMG) return "DESERT GUARDIAN DAMAGE";
+    if (i == TUNE_S_HP) return "STORM GUARDIAN HP";
+    if (i == TUNE_S_DMG) return "STORM GUARDIAN DAMAGE";
     if (i >= TUNE_FIGHT_N) return music_row(i - TUNE_FIGHT_N);
     if (i < PL_N) return PLF[i].name;
     sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
@@ -3092,6 +3289,7 @@ static void settings_pack(u8 *buf)
     { ws16b(buf + p, f2scale(shrine[i].x, 10)); ws16b(buf + p + 2, f2scale(shrine[i].z, 10)); p += 4; }
     ws16b(buf + 214, f2scale(guardHpMax[0], 10)); ws16b(buf + 216, f2scale(guardDmgMax[0], 10));
     ws16b(buf + 218, f2scale(guardHpMax[1], 10)); ws16b(buf + 220, f2scale(guardDmgMax[1], 10));
+    ws16b(buf + 222, f2scale(guardHpMax[2], 10)); buf[11] = (u8)(int)(guardDmgMax[2] + 0.5f);
     w32b(buf + 4, sv_crc(buf + 8, SV_SET - 8));
 }
 static int settings_unpack(const u8 *buf)
@@ -3127,6 +3325,8 @@ static int settings_unpack(const u8 *buf)
     guardDmgMax[0] = (float)rs16b(buf + 216) / 10.0f; if (guardDmgMax[0] < 1.0f) guardDmgMax[0] = G_DMG_DEF;
     guardHpMax[1] = (float)rs16b(buf + 218) / 10.0f; if (guardHpMax[1] < 1.0f) guardHpMax[1] = D_HP_DEF;
     guardDmgMax[1] = (float)rs16b(buf + 220) / 10.0f; if (guardDmgMax[1] < 1.0f) guardDmgMax[1] = D_DMG_DEF;
+    guardHpMax[2] = (float)rs16b(buf + 222) / 10.0f; if (guardHpMax[2] < 1.0f) guardHpMax[2] = S_HP_DEF;
+    guardDmgMax[2] = buf[11] > 0 ? (float)buf[11] : S_DMG_DEF; if (guardDmgMax[2] > 60.0f) guardDmgMax[2] = 60.0f;
     svDirty = 0;
     return 1;
 }
@@ -3161,6 +3361,7 @@ static void slot_pack(u8 *buf)
     buf[80] = (u8)((guardianDone[0] ? 1 : 0) | (guardianDone[1] ? 2 : 0) | (guardianDone[2] ? 4 : 0) | (guardianDone[3] ? 8 : 0));
     buf[81] = (u8)((runeLit[0][0] ? 1 : 0) | (runeLit[0][1] ? 2 : 0) | (runeLit[0][2] ? 4 : 0));
     buf[84] = (u8)((runeLit[1][0] ? 1 : 0) | (runeLit[1][1] ? 2 : 0) | (runeLit[1][2] ? 4 : 0));
+    buf[85] = (u8)((runeLit[2][0] ? 1 : 0) | (runeLit[2][1] ? 2 : 0) | (runeLit[2][2] ? 4 : 0));
     ws16b(buf + 82, f2scale(staminaMax, 10));
     w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
 }
@@ -3206,6 +3407,7 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < 4; i++) guardianDone[i] = (buf[80] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[0][i] = (buf[81] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[1][i] = (buf[84] >> i) & 1;
+    for (int i = 0; i < RUNE_N; i++) runeLit[2][i] = (buf[85] >> i) & 1;
     dur = (int)r16b(buf + 18);
     maxhp = (float)rs16b(buf + 20) / 10.0f;
     hp = (float)rs16b(buf + 22) / 10.0f;
@@ -3257,6 +3459,7 @@ static void reset_game_state(void)
     stamina = staminaMax;
     dur = (int)wearMax; broken = 0;
     kills = 0; deadT = 0; paused = 0; blocking = 0; swT = 0.0f; gliding = 0; climbing = 0; onground = 1; vy = 0.0f;
+    parryT = 0.0f; cookT = 0.0f; brewT = 0.0f;
     msg = "TALK TO OLD MAN STEVE FOR THE ANBERNIC SLATE"; msgT = 5.0f;
 }
 static void sv_scan_slots(void)
@@ -3416,7 +3619,7 @@ static void slot_start(int i)
     story_update(0.0f);
     svDirty = 0;
     page = PG_INV; sel = SEL_START; paused = 0; blocking = 0; swT = 0.0f;
-    gliding = 0; climbing = 0; onground = 1; vy = 0.0f;
+    gliding = 0; climbing = 0; onground = 1; vy = 0.0f; parryT = 0.0f; cookT = 0.0f; brewT = 0.0f;
     camyaw = 0.35f; campitch = 0.42f; deadT = 0; hurtT = 0.0f;
     in_menu = 0; menuPage = 1; menuT = 0.0f; hudFrames = 0;
 }

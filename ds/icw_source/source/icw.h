@@ -251,7 +251,7 @@ extern const char *const BELT_NAME[BELT_COUNT];
  * shows it after the name, and a belt holder shows the belt after that. */
 const char *ent_line(int id);
 int ent_belt_of(int id);        // -1, or the belt this wrestler is holding
-enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_COUNT };
+enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_WALTON, JOB_COUNT };
 extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF, BUFFET CREW
 extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift, banked to payday
 extern const int JOB_ROOM[JOB_COUNT];           // the room id (rooms.c) where a shift is worked

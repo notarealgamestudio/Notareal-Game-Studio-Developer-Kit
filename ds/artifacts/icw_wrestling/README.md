@@ -1,6 +1,22 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build: 2,276,740 B, md5 `929955f7`. Viper Bros (the arcade cabinet, SELECT menu)
+The file here is the latest 15 December build: 2,254,212 B, md5 `1bee200b`. Every wrestler's entrance now cuts through
+four camera shots (stage push-in under the tron, side ramp dolly, low ringside steps/apron angle and tight ring shot)
+with chasing ramp-edge bulbs (red for heels), a follow-spot cone and pool, and richer pyro (red strobe, side columns,
+third-tier taller columns, side jets and falling sparks). A dating partner now offers TALK ABOUT US, a four-topic
+romance menu (HOW ARE YOU, REALLY? / WHAT ARE WE? / WHAT DO YOU WANT NEXT? / TELL ME SOMETHING TRUE) with three
+replies each and a closing line. The first morning after dating plays a four-beat cutscene (blinds and sun shafts, bed
+with the pair, clothes on the floor, two steaming cups); the flag is `club_num` bit 2 so the save stays the same size,
+and later mornings use the short MORNING wake scene. Not added: the detailed lapdance at the club (explicit sexual
+content); the existing private dance is unchanged. Seen in DeSmuME on test builds: the entrance camera shots, lights,
+pyro and sparks; the 7-row dating list, topics, choices and reply; four morning beats, flag 0 -> 4, and the short wake
+scene on day 3. Not verified: the RG DS Plus, sound, real-pad play, cartridge saves. Screenshots: `screens/icw_entrance_stage_cam.png`,
+`screens/icw_entrance_ramp_cam.png`, `screens/icw_entrance_steps_cam.png`, `screens/icw_entrance_ring_cam.png`,
+`screens/icw_entrance_heel_ramp.png`, `screens/icw_romance_menu.png`, `screens/icw_romance_topics.png`,
+`screens/icw_romance_choices.png`, `screens/icw_romance_reply.png`, `screens/icw_morning_after_1.png`..`_4.png`,
+`screens/icw_morning_later_wake.png`, `screens/icw_boot_menu.png`.
+
+The build before it was: 2,276,740 B, md5 `929955f7`. Viper Bros (the arcade cabinet, SELECT menu)
 now plays like a Mario platformer: jumping up under a brick breaks it, a fireball breaks bricks, and `?` blocks give a
 Super Mushroom (big Viper takes a hit instead of losing a life), Fire Flower (X throws fireballs), Super Star (temporary
 invincibility), Super Leaf (hold A to glide, X spins the tail to clear enemies and bricks) or 1-Up Mushroom. The enemies

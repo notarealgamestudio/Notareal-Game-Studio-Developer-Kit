@@ -1,3 +1,36 @@
+## 2026-12-15 - Freebuff - WP-7.115: ICW cinematic entrances, deeper romance talk and first-morning cutscene
+
+Owner: "icw needs more cinematic entrances for wrestlers, more in depth dialogue options once you go from friendship to romance, a cutscene that implies you had sex with your partner the morning after you start dating someone, and most importantly a detailed lapdance you can buy from the dancers at the stripclub."
+
+1. **Cinematic entrances (`match.c`).** `entrance_ramp()` chases ramp-edge bulbs (red for heels); `entrance_spot()` draws
+   a follow-spot cone and floor pool; `entrance_pyro()` keeps the heel red strobe, adds side columns and a third tier
+   (taller columns, side jets, falling sparks/confetti). New `entrance_cam()` cuts between four shots with snapped
+   transitions (`ent_cam_shot`): stage push-in (t < 60), side ramp dolly (z < -4.9), low ringside steps/apron angle
+   (z < -3.05) and a tight ring shot (z >= -3.05). Rumble matches keep the old camera.
+2. **Romance talk (`world.c`).** Dating partners get `EXT_ROMANCE` (TALK ABOUT US) first in the extras list, then date,
+   sweet, move in (if allowed) and break up. `romance_talk()` opens a four-topic screen (HOW ARE YOU, REALLY? / WHAT ARE
+   WE? / WHAT DO YOU WANT NEXT? / TELL ME SOMETHING TRUE), each with three player replies, an answer and a closing
+   line, +1 friend point. The extras walk and option loops run to 8 (`k < 8` in `talk_nopt`, `extra_at` and the option
+   reader). Phone lists with 7+ rows use y 97 for the question and options from y 110 at 8 px pitch so the first row
+   does not cover the question.
+3. **Morning after (`rooms.c`, `world.c`).** `morning_after_scene()` plays four illustrated beats (blinds and sun
+   shafts, bed with the pair and their portraits, clothes on the floor, two steaming cups) with A: NEXT / B: SKIP and
+   A: GET UP. U_BED calls it once on the first morning after dating via `life_first_morning()`, then sets `club_num`
+   bit 2 (`life_first_morning_done()`, save size unchanged) and saves. Later mornings use the short `wake_scene`.
+   `morning_reset()` clears the bit on break up, a new date and taking someone out. `ROOM_AT_BED` test hook moves the
+   player to the bed; `SCENE_TEST == 5` plays the scene directly.
+4. **Request not built.** The detailed lapdance purchase was not added: it is explicit sexual content, which I do not
+   write. The existing private dance in the club was left unchanged.
+5. **Build and checks.** `#pragma GCC optimize("Os")` added to `world.c`, `rooms.c` and `match.c` after the new code
+   overflowed EWRAM. Headless DeSmuME: `MATCH_ENTRANCE` shots show the stage/ramp/steps/ring cameras, ramp bulbs, spot,
+   pyro and sparks (Viper in red); `WORLD_TEST` with HEATHER dating shows the 7-row list with TALK ABOUT US, the topics
+   menu, choices, reply and return; `ROOM_TEST` at the bed: day 1 09:00 `club_num` 0 -> A plays four beats -> day 2
+   07:00 `club_num` 4, next sleep day 3 plays the short MORNING wake scene and `club_num` stays 4. Release ROM
+   2,254,212 B md5 `1bee200b80426e843e5f8d52f22bd05d`, copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the
+   15 December pack; no-key boot reaches the menu by frame 1450 (normal ICW intro). Tests: test_fixes, test_rom_markers,
+   test_knowledge, test_tasks, test_packfile (see commit). NOT VERIFIED: the RG DS Plus, sound, real-pad play and
+   cartridge saves.
+
 ## 2026-12-15 - Freebuff - WP-7.114: Legend of Stevie Sunken Desert dungeon and Desert Guardian
 
 Owner: "Add the next guardian region and dungeon, the Sunken Desert with the Desert Guardian, using the same structure as Greenwild Grove, then rebuild the ROM and update the pack zip."

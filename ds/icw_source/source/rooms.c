@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#pragma GCC optimize("Os")   // the rooms hold the club, the flat and the shop lists; size keeps the ROM inside EWRAM
 
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
@@ -1061,6 +1062,72 @@ static const char *club_call_run(u16 *sub)
     }
 }
 
+/* ---- the first morning: the morning after a relationship begins --------------------------------
+ * Four illustrated beats on the bottom screen, advanced with A. The top screen stays on the room.
+ * Later mornings use the short wake_scene below. */
+static void morning_after_scene(u16 *sub, int player, int partner, const char *where)
+{
+    static const char *const MB[4] = {
+        "Sunlight through the blinds. Two cups, two sets of clothes, and one very good reason to stay in bed.",
+        "%s is awake first, in your shirt, hair a mess. \"You talk in your sleep,\" comes the voice. \"It was cute.\"",
+        "You stay in bed a while longer. Last night was not a dream. The day can wait its turn.",
+        "Coffee, later. A coat by the door. \"Tonight?\" The answer is yes before the door is even open.",
+    };
+    const u16 *pp = npc_card_at(partner);
+    const u16 *my = cast_portrait(player);
+    const char *nm = npc_name_at(partner);
+    char buf[200];
+    int beat = 0;
+    while (1) {
+        frame++; input_scan();
+        u32 kd = keys_down();
+        if (kd & KEY_B) return;
+        if (kd & (KEY_A | KEY_START)) { if (beat < 3) { beat++; sfx(SFX_UI); } else return; }
+        if (beat == 1) snprintf(buf, sizeof buf, MB[beat], nm);
+        else snprintf(buf, sizeof buf, "%s", MB[beat]);
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(10 + y / 14, 6 + y / 22, 10 + y / 26));
+        fill_rect(fb, 0, 0, 256, 22, RGB15(10, 4, 9)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 3, "THE MORNING AFTER", RGB15(31, 27, 10));
+        /* the window and the blinds */
+        fill_rect(fb, 16, 28, 92, 66, RGB15(20, 13, 10));
+        for (int k = 0; k < 4; k++) {
+            int yy = 31 + k * 8;
+            fill_rect(fb, 18, yy, 90, yy + 4, RGB15(31, 27, 15));
+            fill_rect(fb, 18, yy + 4, 90, yy + 8, RGB15(16, 10, 7));
+        }
+        fill_rect(fb, 24, 29, 26, 65, RGB15(12, 8, 6)); fill_rect(fb, 82, 29, 84, 65, RGB15(12, 8, 6));
+        /* warm shafts sliding across the wall */
+        for (int k = 0; k < 3; k++) {
+            int x = 100 + k * 46 + (int)(sinf((frame + k * 37) * 0.012f) * 4);
+            fill_rect(fb, x, 28, x + 18, 104, RGB15(24, 18, 11));
+        }
+        if (where) { int w = text_width(font_ui_bin, where); fill_rect(fb, 248 - w, 25, 254, 37, RGB15(10, 5, 9)); draw_text(fb, font_ui_bin, 250 - w, 27, where, RGB15(30, 26, 20)); }
+        /* the bed and the two of you in it */
+        fill_rect(fb, 0, 100, 256, 112, RGB15(30, 24, 18));
+        ellipse_fill(fb, 52, 100, 38, 13, RGB15(31, 29, 31));
+        ellipse_fill(fb, 204, 100, 38, 13, RGB15(31, 29, 31));
+        if (pp) { int bob = (int)(sinf(frame * 0.045f) * 1.0f); for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(64 + y + bob) * 256 + 29 + x] = pp[y * 46 + x] | BIT(15); }
+        if (my) { int bob = (int)(sinf(frame * 0.05f + 1.7f) * 1.0f); for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(64 + y + bob) * 256 + 181 + x] = my[y * 46 + x] | BIT(15); }
+        fill_rect(fb, 4, 112, 252, 132, RGB15(25, 18, 33)); fill_rect(fb, 4, 112, 252, 116, RGB15(31, 24, 38));
+        if (beat >= 1) {                                  /* the clothes, where they landed */
+            fill_rect(fb, 108, 120, 128, 126, RGB15(150, 42, 48)); fill_rect(fb, 128, 114, 135, 124, RGB15(150, 42, 48));
+            fill_rect(fb, 142, 122, 166, 126, RGB15(46, 52, 86));
+        }
+        if (beat >= 2) {                                  /* two cups on the bedside table */
+            fill_rect(fb, 6, 112, 24, 115, RGB15(40, 28, 20));
+            fill_rect(fb, 8, 104, 15, 112, RGB15(29, 28, 26)); fill_rect(fb, 17, 104, 24, 112, RGB15(29, 28, 26));
+            for (int k = 0; k < 2; k++) { int sx = 10 + k * 9 + (int)(sinf((frame + k * 21) * 0.08f) * 2); int sy = 98 - (int)(fabsf(sinf((frame + k * 13) * 0.06f)) * 4); fill_rect(fb, sx, sy, sx + 2, sy + 5, RGB15(28, 25, 30)); }
+        }
+        /* the words */
+        fill_rect(fb, 4, 136, 252, 176, RGB15(2, 2, 4)); fill_rect(fb, 4, 136, 252, 137, RGB15(29, 23, 7));
+        wrap2(fb, 12, 140, 232, buf, RGB15(31, 31, 31));
+        draw_text_c(fb, font_ui_bin, 128, 180, beat < 3 ? "A: NEXT   B: SKIP" : "A: GET UP", RGB15(26, 24, 30));
+        ui_flip(sub);
+        swiWaitForVBlank();
+    }
+}
+
 /* ---- the morning: you wake up next to your partner ---------------------------------------------- */
 static void wake_scene(u16 *sub, int player, int partner, const char *where)
 {
@@ -1106,6 +1173,8 @@ void scene_test(u16 *sub)
     club_lap_run(sub, C_STEVE);
 #elif SCENE_TEST == 4
     wake_scene(sub, C_STEVE, C_SLOT12, "YOUR PLACE");
+#elif SCENE_TEST == 5
+    morning_after_scene(sub, C_STEVE, C_SLOT12, "YOUR PLACE");
 #endif
 }
 #endif
@@ -1133,6 +1202,9 @@ void room_run(u16 *sub, int player, int id, const char *label)
     float px = 0, pz = d - 0.8f, pyaw = 180, walk = 0, speed = 0;
 #ifdef ROOM_AT_BENCH
     px = -4.4f; pz = -2.9f;                        // test hook: standing at the gym bench
+#endif
+#ifdef ROOM_AT_BED
+    px = -3.2f; pz = -1.2f;                        // test hook: standing at the flat's bed
 #endif
 #ifdef MEAL_TEST
     note_title = "A TABLE";
@@ -1281,7 +1353,10 @@ void room_run(u16 *sub, int player, int id, const char *label)
                     if (dating >= 0) {
                         /* the day starts with them: in your own bed if you rent a place, in theirs if not */
                         int home = life_partner_home();
-                        wake_scene(sub, player, dating, home == 16 ? "YOUR PLACE" : "THEIR PLACE");
+                        if (life_first_morning()) {
+                            morning_after_scene(sub, player, dating, home == 16 ? "YOUR PLACE" : "THEIR PLACE");
+                            life_first_morning_done();
+                        } else wake_scene(sub, player, dating, home == 16 ? "YOUR PLACE" : "THEIR PLACE");
                         if (home >= 0 && home != id) {
                             id = home; r = room_for(id); build(r);
                             w = r->w / 2; d = r->d / 2; px = 0; pz = d - 0.9f; pyaw = 180;

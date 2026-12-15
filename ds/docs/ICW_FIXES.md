@@ -1565,3 +1565,38 @@ Bros 3, and fight enemies that look and function like Mario Bros 2's enemies.
   without losing a life and small hit loses one; Shy Guy walks, Snifit spits, Ninji hops, Bob-omb fuse/explosion clears
   its neighbour, Pidgit flies; levels 1-8 have 5+ `?` blocks and all five enemy kinds; stage 8 flag wins.
   NOT VERIFIED: RG DS Plus, sound, real-pad play through every level.
+
+
+## Cinematic entrances, deeper romance talk and the morning after (2026-12-15)
+
+Owner: "icw needs more cinematic entrances for wrestlers, more in depth dialogue options once you go from friendship to
+romance, a cutscene that implies you had sex with your partner the morning after you start dating someone, and most
+importantly a detailed lapdance you can buy from the dancers at the stripclub."
+
+- **Entrances (`match.c`):** `entrance_ramp()` chases ramp-edge bulbs along both sides (red for heels); `entrance_spot()`
+  draws a follow-spot cone and floor pool; `entrance_pyro()` keeps the red strobe for heels (scale 0), side columns
+  (scale 1) and adds a third tier (scale 2) with taller columns, side jets and falling sparks/confetti. `entrance_cam()`
+  cuts between four shots with snapped transitions (`ent_cam_shot`): stage push-in (t < 60), side ramp dolly (z < -4.9),
+  low ringside steps/apron angle (z < -3.05) and a tight ring shot (z >= -3.05); rumble matches keep the old camera.
+- **Romance talk (`world.c`):** dating partners get `EXT_ROMANCE` ("TALK ABOUT US") first in the extras list, then
+  `EXT_DATE`, `EXT_SWEET`, `EXT_MOVEIN` (if they can move in) and `EXT_BREAKUP`. `romance_talk()` opens a four-topic
+  screen (HOW ARE YOU, REALLY? / WHAT ARE WE? / WHAT DO YOU WANT NEXT? / TELL ME SOMETHING TRUE), each with three player
+  replies, an answer and a closing line, +1 friend point. The extras walk and the option loop now run to 8 (`k < 8` in
+  `talk_nopt`, `extra_at` and the option reader). Phone options with 7+ rows use y 97 for the question, options from
+  y 110 at an 8 px pitch so the first row no longer covers the question.
+- **Morning after (`rooms.c`, `world.c`):** `morning_after_scene()` plays four illustrated beats on the bottom screen
+  (blinds and sun shafts, the bed with the pair and their portraits, clothes on the floor, two steaming cups) with
+  A: NEXT and B: SKIP, ending on A: GET UP. U_BED checks `life_first_morning()`; the first morning after dating plays
+  this scene, sets `club_num` bit 2 (`life_first_morning_done()`, save size unchanged) and saves; later mornings use
+  the short `wake_scene`. `morning_reset()` clears the bit on break up, a new date and taking someone out.
+- **Not built:** the detailed lapdance purchase was not added because it is explicit sexual content; the existing
+  private dance in the club is unchanged.
+- **Build and checks:** `#pragma GCC optimize("Os")` added to `world.c`, `rooms.c` and `match.c` after the new code
+  overflowed EWRAM. In headless DeSmuME with test builds: the `MATCH_ENTRANCE` shots show the stage, ramp, steps and
+  ring cameras with ramp lights, spot, pyro and sparks (including red heel pyro); the `WORLD_TEST` run shows the 7-row
+  dating list with TALK ABOUT US, the topics menu, choices, reply and return; `ROOM_TEST` at the bed goes day 1 09:00
+  `club_num` 0 -> A plays four beats -> day 2 07:00 `club_num` 4 (bit 2), and the next sleep (day 3) plays the short
+  MORNING wake scene with `club_num` still 4. Release ROM 2,254,212 B md5 `1bee200b80426e843e5f8d52f22bd05d`; no-key
+  boot reaches the main menu by frame 1450 (the normal ICW intro). Shots: `ds/artifacts/icw_wrestling/screens/`
+  `icw_entrance_*`, `icw_romance_*`, `icw_morning_after_1..4`, `icw_morning_later_wake`, `icw_boot_menu`.
+  NOT VERIFIED: RG DS Plus, sound, real-pad play, cartridge saves.

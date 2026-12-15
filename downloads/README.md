@@ -1,6 +1,6 @@
 # ROM pack (15 December 2026): `Notareal_ROMs_all_updated_2026-12-15.zip`
 
-7,659,833 B, md5 `8cdbe183`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
+7,642,719 B, md5 `0196bb80`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
 
 - **Legend of Stevie (DS)** 268,164 B `35562a2a`. New: the second walk-in guardian dungeon, the **Sunken Desert** on
   the south-west plateau (x -140..-100, z 88..132, entrance about (-120, 134), marked DESERT on the slate map),
@@ -27,15 +27,17 @@
   Seen in DeSmuME: the Bada Bing funbox slice collects (gb_count 0 -> 1), all four signs draw clearly, boot is normal.
   Not verified: the RG DS Plus, sound, a full run to the ending, the other pickups in real play. The N64 file is
   unchanged.
-- **ICW Indie Promotion** 2,276,740 B `929955f7`. Viper Bros (arcade cabinet) now has Mario-style bricks and powerups
-  and Mario Bros 2 enemies: jumping up under a brick or hitting it with a fireball breaks it; `?` blocks give a Super
-  Mushroom (big Viper takes a hit instead of losing a life), Fire Flower (X fireballs), Super Star (temporary
-  invincibility), Super Leaf (hold A to glide, X tail spin clears enemies and bricks) and 1-Up Mushroom. Enemies: Shy
-  Guy walks, Snifit walks and spits pellets, Ninji hops, Bob-omb lights its fuse when stomped then explodes and clears
-  neighbours, and Pidgit flies on a bobbing carpet. Each level guarantees at least five `?` blocks and all five enemy
-  kinds. Seen in DeSmuME: head-bump and fireball each smashed a brick, all five `?` blocks gave their powerups, big
-  Viper shrank on a hit, all five enemies behaved, and levels 1-8 generated blocks and enemies. The earlier 15 December
-  fixes are still in it (no freeze while driving; every person's talk opens answers; friendship saves for all 50 slots).
-  Not verified: the RG DS Plus, sound, and playing every level by hand.
+- **ICW Indie Promotion** 2,254,212 B `1bee200b`. New: every wrestler's entrance cuts through four camera shots (stage
+  push-in, side ramp dolly, low ringside steps/apron, tight ring shot) with chasing ramp bulbs (red for heels), a
+  follow-spot cone and pool, and richer pyro (red strobe, side columns, third-tier taller columns, side jets and falling
+  sparks/confetti). Dating adds TALK ABOUT US: four topics (HOW ARE YOU, REALLY? / WHAT ARE WE? / WHAT DO YOU WANT NEXT?
+  / TELL ME SOMETHING TRUE), each with three replies, an answer and a closing line. The first morning after dating plays
+  a four-beat cutscene (sun through the blinds, the pair in bed, clothes on the floor, two steaming cups); it is stored
+  in `club_num` bit 2 so the save keeps its size, and later mornings use the short MORNING wake scene. Not added: the
+  requested detailed lapdance at the club (explicit sexual content); the existing private dance is unchanged. Seen in
+  DeSmuME on test builds: the entrance shots, lights, pyro and sparks; the 7-row dating list, topics and reply; four
+  morning beats, flag 0 -> 4, and the short wake scene on day 3. The earlier 15 December changes are still in it
+  (Viper Bros, no road freeze, every person's friendship answers saving). Not verified: the RG DS Plus, sound,
+  playing by hand.
 
 Every other file is the earlier pack, byte for byte.

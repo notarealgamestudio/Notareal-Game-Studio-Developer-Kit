@@ -2826,11 +2826,12 @@
       "depends": [
         "WP-7.17"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: entrances, romance talk, first-morning cutscene."
+      "notes": "Done 2026-12-15: entrance director (ramp lights, spotlight, pyro tiers, 4-shot camera), EXT_ROMANCE/romance_talk with 4 topics, morning_after_scene once with club_num bit 2 then short wake scene. Lapdance request not built (explicit sexual content).",
+      "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,254,212 B md5 1bee200b80426e843e5f8d52f22bd05d. Seen in DeSmuME: entrance cameras/lights/pyro/sparks, 7-row dating list, 4-topic romance talk, 4-beat morning cutscene once then short wake scene (flag 0 -> 4). Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
     }
   ]
 }

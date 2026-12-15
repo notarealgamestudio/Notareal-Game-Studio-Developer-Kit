@@ -5,6 +5,7 @@
 #include "../../shared/wrestle_moves.h"
 #include <stdlib.h>
 #include <string.h>
+#pragma GCC optimize("Os")   // the entrance and match code share EWRAM with the town and the arcade
 
 #include "ban_clear_bin.h"
 #include "ban_1_bin.h"
@@ -2030,28 +2031,136 @@ static const int BTN[4][4] = { { 8, 128, 58, 42 }, { 70, 128, 58, 42 }, { 132, 1
 static void end_match(int wi, const char *how);
 
 /* The stage pyro for an entrance: two columns that fire as the wrestler comes through the curtain and burn
- * out as he reaches the ramp, like the entrance in WrestleMania 2000. `scale` is 0 for a heel (boos instead of
- * fireworks), 1 for most of the card and 2 for the household names. */
+ * out as he reaches the ramp, like the entrance in WrestleMania 2000. `scale` is 0 for a heel (house lights
+ * drop to a red strobe instead of fireworks), 1 for most of the card and 2 for the household names (taller
+ * columns, side jets and falling sparks). */
 static int ent_belt = -1, ent_pyro = 1;      // the belt this entrance shows off, and how much pyro it earns
+static int ent_cam_shot = -1;                // the camera shot the entrance is on, so cuts snap
+/* Ramp edge lights: a chase of warm bulbs along both sides of the carpet, red for a heel. */
+static void entrance_ramp(int t, int scale)
+{
+    poly(31, 0);
+    for (int i = 0; i < 10; i++) {
+        float z0 = -7.05f + i * 0.20f, z1 = z0 + 0.13f;
+        int ph = (i * 2 - (t >> 2)) & 7;
+        int on = ph < 3;
+        int rr = scale <= 0 ? (on ? 150 : 46) : (on ? 255 : 70);
+        int gg = scale <= 0 ? (on ? 24 : 18) : (on ? 214 - ph * 30 : 60);
+        int bb = scale <= 0 ? (on ? 40 : 24) : (on ? 120 : 42);
+        box(-1.10f, 0.015f, z0, -1.00f, 0.08f, z1, rr, gg, bb);
+        box(1.00f, 0.015f, z0, 1.10f, 0.08f, z1, rr, gg, bb);
+    }
+}
+/* A follow spot from the rig onto the wrestler, plus a pool of light on the floor. */
+static void entrance_spot(const W *p)
+{
+    float px = p->x, pz = p->z;
+    BIND(0);
+    poly(12, 14);
+    BEGIN(GL_TRIANGLES);
+    C(255, 244, 210); V(-1.7f, 7.4f, -4.2f); C(255, 244, 210); V(-1.0f, 7.4f, -4.2f);
+    C(255, 226, 160); V(px + 0.55f, 0.06f, pz + 0.55f); C(255, 226, 160); V(px - 0.55f, 0.06f, pz - 0.55f);
+    END();
+    BEGIN(GL_QUADS);
+    C(255, 232, 170); V(px - 0.75f, 0.05f, pz - 0.75f); V(px + 0.75f, 0.05f, pz - 0.75f);
+    V(px + 0.75f, 0.05f, pz + 0.75f); V(px - 0.75f, 0.05f, pz + 0.75f);
+    END();
+    poly(31, 0);
+}
 static void entrance_pyro(int t, int scale)
 {
-    if (t < 6 || t > 96 || scale <= 0) return;
+    if (t < 6 || t > 110) return;
+    if (scale <= 0) {                             // heel: the house lights drop and pulse red
+        if (t < 8 || t > 96) return;
+        poly(6 + (int)(8 * fabsf(sinf(t * 0.35f))), 12);
+        BIND(0);
+        box(-1.05f, 0.02f, -7.15f, 1.05f, 0.05f, -5.35f, 150, 18, 26);
+        box(-2.9f, 0.02f, -7.15f, -2.5f, 0.07f, -5.35f, 110, 12, 18);
+        box(2.5f, 0.02f, -7.15f, 2.9f, 0.07f, -5.35f, 110, 12, 18);
+        poly(31, 0);
+        return;
+    }
     if (scale > 1 && t < 14) t += (14 - t) / 2;      // a bigger name: the columns reach higher, sooner
     float k = (t - 6) / 90.0f;
+    if (k > 1) k = 1;
     poly(k < 0.6f ? 31 : (int)(31 * (1.0f - k) * 1.7f), 9);
     for (int s = 0; s < 2; s++) {
         float x = s ? 1.7f : -1.7f;      /* inside the curtain line, so the camera keeps both columns in shot */
         if (scale > 1) x *= 1.25f;
-        for (int i = 0; i < 6; i++) {
+        int ncol = scale > 1 ? 8 : 6;
+        for (int i = 0; i < ncol; i++) {
             float u = k * 1.4f - i * 0.07f;
             if (u <= 0) continue;
             if (u > 1) u = 1;
-            float y = 1.0f + u * (1.8f + i * 0.20f), sz = 0.10f - i * 0.008f;
-            int c = 255 - i * 24;
+            float y = 1.0f + u * (1.8f + i * (scale > 1 ? 0.26f : 0.20f)), sz = 0.10f - i * 0.008f;
+            int c = 255 - i * 22;
             box(x - sz, y, -6.6f - sz, x + sz, y + sz * 3.0f, -6.6f + sz, c, (int)(c * 0.85f), (int)(c * 0.30f));
         }
     }
     poly(31, 0);
+    if (scale > 1 && t > 10 && t < 90) {          // side jets on the stage for a big name
+        float jk = (t - 10) / 80.0f;
+        poly(22, 9);
+        for (int s = 0; s < 2; s++) {
+            float x = s ? -4.1f : 4.1f;
+            for (int i = 0; i < 4; i++) {
+                float y = 0.95f + jk * (1.2f + i * 0.25f);
+                box(x - 0.06f, y, -8.0f, x + 0.06f, y + 0.42f, -7.88f, 250, 232 - i * 18, 170 - i * 20);
+            }
+        }
+        poly(31, 0);
+    }
+    if (t > 14 && t < 106) {                      // falling sparks and confetti along the ramp
+        int n = scale > 1 ? 26 : 12;
+        for (int i = 0; i < n; i++) {
+            u32 h = (u32)(i * 2654435761u) ^ (u32)(t * 97);
+            float x = ((int)(h & 255) / 255.0f - 0.5f) * 5.0f;
+            float z = -7.0f + ((int)((h >> 8) & 255) / 255.0f) * 6.0f;
+            float y = 4.2f - (float)((t * (3 + (i & 3)) + (int)(h >> 16)) % 140) * 0.028f;
+            if (y < 0.1f) continue;
+            int c = (int)(h >> 24) & 3;
+            int rr = c == 0 ? 255 : c == 1 ? 255 : c == 2 ? 200 : 255;
+            int gg = c == 0 ? 214 : c == 1 ? 120 : c == 2 ? 160 : 250;
+            int bb = c == 0 ? 70 : c == 1 ? 60 : c == 2 ? 240 : 250;
+            box(x - 0.035f, y, z, x + 0.035f, y + 0.07f, z + 0.035f, rr, gg, bb);
+        }
+    }
+}
+/* The entrance camera director: a push-in on the stage, a side dolly along the ramp, a low ringside
+ * angle on the steps and a tight shot as he steps between the ropes. Cuts snap; moves stay smooth. */
+static void entrance_cam(const W *p, int t)
+{
+    float feet = MAT_Y + p->base;
+    float tx0 = p->x, ty0 = feet + 1.05f, tz0 = p->z;
+    float ex, ey, ez, k = 0.09f;
+    int shot;
+    if (t <= 1) ent_cam_shot = -1;
+    if (t < 60) shot = 0;
+    else if (p->z < -4.9f) shot = 1;
+    else if (p->z < -3.05f) shot = 2;
+    else shot = 3;
+    if (shot != ent_cam_shot) { ent_cam_shot = shot; k = 1.0f; }
+    if (shot == 0) {                              // stage: slow push-in under the tron
+        float u = t / 60.0f;
+        ex = sinf(t * 0.022f) * 1.9f;
+        ey = 1.20f + 0.25f * u;
+        ez = -1.35f - 1.25f * u;
+        tx0 = 0; ty0 = 1.42f; tz0 = -7.0f;
+    } else if (shot == 1) {                       // ramp: tracking dolly on his left
+        ex = p->x - 2.65f - 0.25f * sinf(t * 0.06f);
+        ey = 1.05f + 0.12f * sinf(t * 0.045f);
+        ez = p->z + 1.25f;
+    } else if (shot == 2) {                       // steps and apron: low ringside angle
+        ex = 2.95f;
+        ey = feet + 0.95f;
+        ez = p->z + 1.35f;
+    } else {                                      // through the ropes: tight ring shot
+        ex = 0.55f * sinf(t * 0.03f);
+        ey = MAT_Y + 1.05f;
+        ez = p->z + 2.35f;
+        if (ez > 2.75f) ez = 2.75f;
+    }
+    cam_follow(ex, ey, ez, tx0, ty0, tz0, k);
 }
 
 int match_run(u16 *subfb, int player, int opp)
@@ -2320,8 +2429,10 @@ int match_run(u16 *subfb, int player, int opp)
         if (!cam_rival) cam_rival = &w[1];
         if (cam_enter >= 0) {
             W *p = &w[cam_enter];
-            float py = MAT_Y + p->base + 1.4f;
-            cam_follow(p->x + 1.3f, py + 2.1f, p->z + 3.4f, p->x, py - 0.1f, p->z, 0.06f);
+            if (match_type == MT_RUMBLE) {
+                float py = MAT_Y + p->base + 1.4f;
+                cam_follow(p->x + 1.3f, py + 2.1f, p->z + 3.4f, p->x, py - 0.1f, p->z, 0.06f);
+            } else entrance_cam(p, enter_t);
         } else if (ref.state == S_COVER) {
             W *pn = &w[1];
             for (int i = 0; i < NR; i++) if (w[i].state == S_PINNED) { pn = &w[i]; break; }
@@ -2343,6 +2454,8 @@ int match_run(u16 *subfb, int player, int opp)
         draw_people();
         draw_cage();
         if (pre_enter >= 0) {
+            entrance_ramp(enter_t, ent_pyro);            // chasing lights along the ramp
+            entrance_spot(&w[pre_enter]);                // follow spot on the wrestler
             entrance_pyro(enter_t, ent_pyro);            // the pyro on the stage while a man walks out
             if (ent_belt >= 0 && enter_t > 44 && enter_t < 100) {   // the belt itself, over the banner, like a TV graphic
                 fill_rect(sub, 96, 64, 160, 80, RGB15(26, 20, 4));

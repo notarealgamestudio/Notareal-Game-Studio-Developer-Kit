@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#pragma GCC optimize("Os")   // the town fills most of EWRAM; size keeps the ROM inside it
 
 #include "fa_arena_bin.h"
 #include "fa_quickmart_bin.h"
@@ -488,6 +489,11 @@ u16 owned;
 u8 food_days;                    // days the Walton Market food basket lasts
 signed char dating = -1, movein = -1;
 u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
+/* Bit 2 of club_num (bits 0-1 are the dancers' numbers) marks that the first-morning cutscene has
+ * played for this relationship. It is saved with the rest of club_num, so the save size does not move. */
+int life_first_morning(void) { return dating >= 0 && !(club_num & BIT(2)); }
+void life_first_morning_done(void) { club_num |= (u8)BIT(2); }
+static void morning_reset(void) { club_num &= (u8)~BIT(2); }
 signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];   // where the flat's furniture has been moved to
 signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
 u8 player_belts;
@@ -684,7 +690,7 @@ static void npc_pts_set(const NpcDef *d, int v)
  * more than that. Steve and Rebecca are the one exception: they are together in every story and stay that
  * way. The choices below the three normal answers are the life sim ones: ask them out, ask them to move in,
  * end it, or ask a friend for a small favour. */
-enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET };
+enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET, EXT_ROMANCE };
 
 /* ---- how well somebody knows you --------------------------------------------------------------
  * The same person talks differently at each level: a stranger, an acquaintance, a friend, one of their
@@ -739,9 +745,11 @@ static int npc_extra(const NpcDef *d, int k)
     if (locked_pair(d->cast)) return EXT_NONE;
     if (dating >= 0 && dating == (signed char)d->fs) {
         int can_move = apartment && movein < 0;
-        if (k == 0) return can_move ? EXT_MOVEIN : EXT_DATE;
-        if (k == 1) return EXT_BREAKUP;
-        if (k == 2) return can_move ? EXT_DATE : EXT_NONE;
+        if (k == 0) return EXT_ROMANCE;                  // TALK ABOUT US: the long conversations
+        if (k == 1) return EXT_DATE;
+        if (k == 2) return EXT_SWEET;
+        if (k == 3) return can_move ? EXT_MOVEIN : EXT_NONE;
+        if (k == 4) return EXT_BREAKUP;
         return EXT_NONE;
     }
     if (k == 0) {
@@ -832,18 +840,114 @@ static int date_run(const NpcDef *d)
     sfx(SFX_OK);
     return 1;
 }
+/* ---- talking it through: the four long conversations that open once you are seeing someone -----
+ * Each topic has a first answer, three things you can say back, and the reply that follows. They
+ * stay on the bottom screen with the partner's card, so a relationship is a thing you can hear
+ * grow after the first date instead of one more menu row that never changes. */
+static const char *romance_talk(const NpcDef *d)
+{
+    static const char *const TOPIC[4] = {
+        "HOW ARE YOU, REALLY?", "WHAT ARE WE?", "WHAT DO YOU WANT NEXT?", "TELL ME SOMETHING TRUE",
+    };
+    static const char *const ASK[4] = {
+        "%s is quiet for a moment. \"Tired. Happy. Both. I did not think I would stay in this town this long.\"",
+        "%s turns to face you. \"I do not have a label for it. I know I look for you first in a room.\"",
+        "%s thinks about it properly. \"A place with a door that locks. Work that pays. You in the kitchen in the morning.\"",
+        "%s looks at the ceiling. \"I have been happier since you walked in. That is the truest thing I know.\"",
+    };
+    static const char *const PICK[4][3] = {
+        { "WHAT KEEPS YOU HERE?", "DO YOU WANT TO TALK ABOUT IT?", "SAME. LET'S DO NOTHING TODAY." },
+        { "THAT IS ENOUGH FOR ME", "I WANT THIS TO BE REAL", "I DO NOT KNOW YET" },
+        { "A DOOR THAT LOCKS", "I COULD ASK ABOUT A PLACE", "AND A DOG?" },
+        { "I HAVE TOO", "I WAS SCARED TO SAY IT", "SAY IT AGAIN" },
+    };
+    static const char *const ANSWER[4][3] = {
+        { "You. %s says it fast, then laughs at how fast it came out. The ring, too. The people. But mostly you.",
+          "%s tells you about the long week, the money, the noise that never quite stops. It is not a speech. It is just true.",
+          "%s grins. \"Nothing sounds perfect. We can be bored together.\"" },
+        { "%s nods slowly. \"Good. I was worried you would want a speech.\"",
+          "%s takes your hand. \"It is real. It was real before the coffee even finished.\"",
+          "%s does not flinch. \"That is fair. Stay anyway.\"" },
+        { "%s laughs. \"Look at us. Big dreams.\"",
+          "%s raises an eyebrow. \"You mean it? Then I am picking the sofa.\"",
+          "%s says a dog, definitely a dog, and starts listing names." },
+        { "%s goes quiet, and then touches your shoulder to theirs. The silence is good.",
+          "%s smiles. \"Me too. For a whole week.\"",
+          "%s says it again, slower, looking right at you." },
+    };
+    static const char *const CLOSE[4] = {
+        "You talk until the coffee goes cold. Nothing is solved, and everything is easier.",
+        "It is not a promise. It is better: two people saying the true thing out loud.",
+        "The afternoon plans itself while you talk. A place. A dog. A door that locks.",
+        "You stay like that for a while, close, not saying much at all.",
+    };
+    static char rbuf[200];
+    int topic = 0, stage = 0, sel = 0, ans = 0;
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : (d->cast < 100 ? cast_portrait(d->cast) : NULL);
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(5, 2, 8 + y / 40));
+        fill_rect(fb, 0, 0, 256, 24, RGB15(14, 4, 13)); fill_rect(fb, 0, 24, 256, 25, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 4, "US", RGB15(31, 26, 10));
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(32 + y) * 256 + 12 + x] = pp[y * 46 + x] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 34, d->name, RGB15(31, 22, 24));
+        draw_text(fb, font_ui_bin, 66, 52, "YOU ARE SEEING EACH OTHER", RGB15(26, 18, 22));
+        if (stage == 0) {
+            for (int i = 0; i < 4; i++) {
+                int y = 90 + i * 19;
+                if (i == sel) fill_rect(fb, 10, y - 3, 246, y + 14, RGB15(24, 12, 4));
+                char row[48]; sprintf(row, "%c %s", i == sel ? '>' : ' ', TOPIC[i]);
+                draw_text(fb, font_big_bin, 16, y, row, i == sel ? RGB15(31, 28, 12) : RGB15(26, 22, 26));
+            }
+            draw_text(fb, font_ui_bin, 6, 172, "UP/DOWN: PICK   A: ASK   B: BACK TO THEM", RGB15(20, 21, 27));
+        } else if (stage == 1) {
+            snprintf(rbuf, sizeof rbuf, ASK[topic], d->name);
+            wrap_text(fb, 12, 70, 232, rbuf, 999, RGB15(31, 31, 31));
+            for (int i = 0; i < 3; i++) {
+                int y = 118 + i * 16;
+                if (i == sel) fill_rect(fb, 10, y - 2, 246, y + 13, RGB15(24, 12, 4));
+                char row[48]; sprintf(row, "%c %s", i == sel ? '>' : ' ', PICK[topic][i]);
+                draw_text(fb, i == sel ? font_big_bin : font_ui_bin, 16, y, row, i == sel ? RGB15(31, 28, 12) : RGB15(26, 22, 26));
+            }
+            draw_text(fb, font_ui_bin, 6, 172, "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
+        } else {
+            snprintf(rbuf, sizeof rbuf, ANSWER[topic][ans], d->name);
+            wrap_text(fb, 12, 72, 232, rbuf, 999, RGB15(31, 31, 31));
+            wrap_text(fb, 12, 128, 232, CLOSE[topic], 999, RGB15(24, 26, 31));
+            draw_text(fb, font_ui_bin, 6, 172, "A: BACK", RGB15(20, 21, 27));
+        }
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (stage == 0) {
+                if (k & KEY_B) return "You leave the rest unsaid.";
+                if (k & KEY_UP) { sel = (sel + 3) % 4; sfx(SFX_UI); break; }
+                if (k & KEY_DOWN) { sel = (sel + 1) % 4; sfx(SFX_UI); break; }
+                if (k & KEY_A) { topic = sel; sel = 0; stage = 1; sfx(SFX_UI); break; }
+            } else if (stage == 1) {
+                if (k & KEY_B) { stage = 0; sel = topic; sfx(SFX_UI); break; }
+                if (k & KEY_UP) { sel = (sel + 2) % 3; sfx(SFX_UI); break; }
+                if (k & KEY_DOWN) { sel = (sel + 1) % 3; sfx(SFX_UI); break; }
+                if (k & KEY_A) { ans = sel; stage = 2; sfx(SFX_UI); break; }
+            } else {
+                if (k & (KEY_A | KEY_B)) { stage = 0; sel = topic; sfx(SFX_UI); break; }
+            }
+        }
+    }
+}
 static int talk_nopt(const NpcDef *d)
 {
     int n = 0;
     while (n < 3 && d->opt[n]) n++;
-    for (int k = 0; k < 6; k++) if (npc_extra(d, k) != EXT_NONE) n++;
+    for (int k = 0; k < 8; k++) if (npc_extra(d, k) != EXT_NONE) n++;
     return n;
 }
 /* The extra answers are numbered by the order they are offered, not by their key: the tier options are
  * sparse (a stranger has INTRO, a close friend has WEEK), so a missing key must not leave a blank row. */
 static int extra_at(const NpcDef *d, int idx)
 {
-    for (int k = 0; k < 6; k++) {
+    for (int k = 0; k < 8; k++) {
         int e = npc_extra(d, k);
         if (e == EXT_NONE) continue;
         if (idx-- == 0) return e;
@@ -861,6 +965,7 @@ static const char *talk_opt_text(const NpcDef *d, int i)
     case EXT_INTRO: return "WHO ARE YOU?";
     case EXT_WEEK: return "HOW IS YOUR WEEK GOING?";
     case EXT_SWEET: return "SAY SOMETHING SWEET";
+    case EXT_ROMANCE: return "TALK ABOUT US";
     default: return "";
     }
 }
@@ -871,6 +976,7 @@ static void talk_apply(const NpcDef *d, int i)
     switch (extra_at(d, i - 3)) {
     case EXT_DATE:
         if (!date_run(d)) { strcpy(talk_buf, "Not tonight, then."); break; }
+        morning_reset();
         dating = d->fs;
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
@@ -882,6 +988,7 @@ static void talk_apply(const NpcDef *d, int i)
         sprintf(talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
         break;
     case EXT_BREAKUP:
+        morning_reset();
         if (dating == (signed char)d->fs) dating = -1;
         if (movein == (signed char)d->fs) movein = -1;
         npc_pts_set(d, npc_pts(d) - 2);
@@ -906,6 +1013,10 @@ static void talk_apply(const NpcDef *d, int i)
     case EXT_SWEET:
         npc_pts_set(d, npc_pts(d) + 1);
         sprintf(talk_buf, "You say something soft and true and a little stupid. %s holds it for a second before answering.", d->name);
+        break;
+    case EXT_ROMANCE:
+        npc_pts_set(d, npc_pts(d) + 1);
+        snprintf(talk_buf, sizeof talk_buf, "%s", romance_talk(d));
         break;
     default: break;
     }
@@ -960,6 +1071,7 @@ int life_take_out(int fs)
     NpcDef t; memset(&t, 0, sizeof t);
     t.cast = (u8)cast; t.name = npc_name_at(fs); t.fs = (u8)fs;
     if (!date_run(&t)) return 0;
+    morning_reset();
     dating = (signed char)fs;
     life_say("A DATE IS ON THE BOOKS.");
     game_save();
@@ -1026,9 +1138,9 @@ static void phone_draw(float px, float pz, float pyaw)
         int tight = n > 4;
         draw_text(fb, tight ? font_ui_bin : font_big_bin, 10, 86, d->name, RGB15(31, 26, 8));
         if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 150, 87, hb, RGB15(31, 14, 20)); }
-        if (tight) draw_text(fb, font_ui_bin, 10, 100, d->q, RGB15(24, 25, 31));
+        if (tight) draw_text(fb, font_ui_bin, 10, 97, d->q, RGB15(24, 25, 31));
         else wrap_text(fb, 10, 100, 190, d->q, 999, RGB15(24, 25, 31));
-        int oy = tight ? 108 : 118, dy = tight ? 9 : 11;
+        int oy = tight ? (n > 6 ? 110 : 108) : 118, dy = tight ? (n > 6 ? 8 : 9) : 11;
         for (int i = 0; i < n; i++) {
             int y = oy + i * dy;
             if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + dy - 2, RGB15(20, 16, 4));

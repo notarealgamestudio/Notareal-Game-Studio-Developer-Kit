@@ -234,6 +234,8 @@ extern u8 club_num;              // bit i set: you have dancer i's number (saved
 int club_dancer_id(int i);       // the cast or town id of dancer i (rooms.c)
 int life_take_out(int fs);       // a night out with the person in that friendship slot (sets dating)
 int life_partner_home(void);     // the room you wake in with a partner, or -1 for no partner
+int life_first_morning(void);    // 1 on the first wake after a relationship starts
+void life_first_morning_done(void);
 const Look *town_look(int i);    // a townsperson's body (rooms.c)
 extern signed char dating;       // the friendship slot of the person you are dating, or -1
 extern signed char movein;       // the friendship slot of the person who lives with you, or -1

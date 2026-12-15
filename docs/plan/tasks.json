@@ -2728,6 +2728,26 @@
    "updated": "2026-12-15",
    "notes": "gb_place() placed slices at a fixed 1.15 m and only avoided the two obstacle blocks, so Bada Bing's middle slice sat inside the 1.6 m central funbox and North Caldwell's second slice inside a 1.22 m ramp. New gb_surf() returns the rideable surface at the slice spot (quarter pipe, kind 0/1 ramps, wedges, obstacles, solid boxes) and the slice y is surf+1.15; the clear loop avoids obstacles, non-floor boxes, props and gap pits with one fixed step direction. ROM heights verified: Bada Bing 1.15/1.62/2.75/1.15/1.15, North Caldwell 1.15/2.37/1.15/1.62/1.15, Satriale's 1.15/1.58/1.15/1.15/1.15, Waste 1.15/1.3/1.15/1.62/1.15, Mall 1.38/1.7/1.7/1.15/1.15. In DeSmuME riding the Bada Bing funbox over the middle slice collected it (gb_count 0->1, gb_got 4). All seven letters per level checked against the same surface model: reachable. Area signs: old level_dress rows sat on the ground behind the 6-7 m end wall at -z (behind the skater on 3 of 4 levels) and the landmark building was hidden to its roof. level_dress() now draws a full-width themed facade at |z| = AZ-0.30 up to 7.05 m on the spawn-facing end (NORTH CALDWELL, SATRIALE'S, BADA BING, BARONE SANITATION) with signs at 3.4-5.9 m above the 2.2-3.0 m ramp; flat +z text is mirrored with txt_mir. Pool moved to the deck corner; hidden rows and invisible props removed; hydrant, crates and rope posts stay. Seen in DeSmuME: all four facades and signs draw clearly from mid-level, boot ok, release ROM 584,068 B 5f99ec118c694f601a06f5c18af98dee, sections verify ok; N64 unchanged. Not verified: RG DS Plus, sound, full run to the ending, every pickup collected in real play.",
    "notes_end": ""
+  },
+  {
+   "id": "WP-7.111",
+   "phase": 7,
+   "title": "ICW Viper Bros: smash bricks, Mario 1/2/3 powerups and Mario 2 style enemies",
+   "start_from": [
+    "ds/icw_source/source/arcade.c"
+   ],
+   "deliverable": "Viper breaks bricks by jumping from below, collects mushroom, fire flower, star, 1-up and super leaf powerups, and fights enemies that look and act like Mario 2's Shy Guy, Snifit, Ninji, Bob-omb and Pidgit",
+   "done_when": "in DeSmuME a brick breaks from a head bump and from a fireball, each powerup shows its effect (big, fireballs, star invincibility, extra life, leaf glide/tail), and the five enemy kinds walk, shoot, hop, explode and fly as they do in Mario 2",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.70"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "updated": "2026-12-15",
+   "notes": "",
+   "notes_end": ""
   }
  ]
 }

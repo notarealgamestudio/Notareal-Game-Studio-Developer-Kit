@@ -1,6 +1,13 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build (WP-7.119): 2,264,452 B, md5 `7286a051`. Five new features: **THE PARK**
+The file here is the latest 15 December build (WP-7.120): 2,264,452 B, md5 `f4fb3893`. **Rumble Royale** now has a
+`NEXT IN 0:SS` entrant clock with the next wrestler's name on the bottom screen, a new wrestler every 30 seconds (was
+60), no tap-outs (only the top rope eliminates, and the CPU throws only a worn-down rival at 55 health or less), and
+no repeated wrestler picks. `rumble_clock()` draws the clock; `rumble_taken()` skips wrestlers already in the match.
+Screenshots: `screens/icw_rumble_clock.png` and `screens/icw_rumble_joe_in.png` (seen in DeSmuME on the release ROM:
+`NEXT IN 0:27` / `NEXT: JOE`, `JOE IS IN!` at 30 s with the player alive, then `NEXT IN 0:30` / `NEXT: MICHELLE`).
+
+Five features from WP-7.119: **THE PARK**
 is a fourth free date spot in WHERE TO? with three new date beats and a four-row menu; **WALTON MARKET CREW** is a new
 job with a HELP WANTED sign and THE CHECKOUT shift marker ($42 a shift, seven-day payday); the flat has a **home
 punching bag** with a USE prompt to train once a day; every third day has **rain weather** (darkened sky, 3D rain

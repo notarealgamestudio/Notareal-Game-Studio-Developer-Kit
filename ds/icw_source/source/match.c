@@ -584,6 +584,7 @@ const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION"
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
 static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
 static void end_match(int winner_idx, const char *how);
+static void rumble_clock(u16 *fb);
 
 // ---------------------------------------------------------------- the three ICW titles
 /* belt_holder[] and player_belts live in world.c and are saved by caw.c. A title changes hands only in a
@@ -654,6 +655,7 @@ static void bars(void)
                     sub[y * 256 + 58 + x] = c | BIT(15);
                 }
         }
+        rumble_clock(sub);                               // countdown to the next man down the ramp
         return;
     }
     for (int i = 0; i < 2; i++) {
@@ -795,6 +797,7 @@ static void move_hint(void)
     else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
     else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
     else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
+    else if (o->state == S_DOWN && match_type == MT_RUMBLE) { id = 2; l1 = "A: STOMP HIM"; l2 = "B NEAR THE ROPES: THROW OUT"; }
     else if (o->state == S_DOWN) { id = o->health < 35 ? 2 : 6; l1 = o->health < 35 ? "Y: PIN HIM NOW" : "A: STOMP   B+DIR: HOLD"; l2 = o->health < 35 ? "HE IS WORN DOWN" : "Y: PIN WHEN HE IS WORN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
@@ -874,7 +877,9 @@ static void try_grapple(W *a, W *d)
 {
     if (a->state != S_IDLE || a->cool) return;
     if (pull_down(a, d)) return;
-    if (match_type == MT_RUMBLE && rope_near(d) && dist(a, d) < 1.45f) { toss_out(a, d); return; }   // near the ropes: throw him out
+    /* Near the ropes: throw him out. The CPU has to wear a man down first (health 55 or less): a fresh
+     * player cannot be tossed out in the opening seconds, before the next entrant walks down. */
+    if (match_type == MT_RUMBLE && rope_near(d) && dist(a, d) < 1.45f && (a == &w[0] || d->health <= 55)) { toss_out(a, d); return; }
     if (d->state == S_DOWN && dist(a, d) < 1.7f) { try_submit(a, d); return; }   // B on a downed rival: lock a submission
     if (a->run) { set_state(a, S_DROP, wdur(wmv(WM_RUN, 1))); a->run = 0; a->cool = 24; return; }   // running + grapple: dropkick
     if (dist(a, d) < 1.35f && standing(d) && d->state != S_HIT) {
@@ -894,6 +899,7 @@ static void try_grapple(W *a, W *d)
 static int sub_started;
 static void try_submit(W *a, W *d)
 {
+    if (match_type == MT_RUMBLE) return;              // a rumble has no tap outs: only the top rope eliminates
     if (a->state != S_IDLE || a->cool) return;
     if (d->state != S_DOWN || dist(a, d) > 1.7f) return;
     a->sub = in_dir == 1 ? 0 : in_dir == 2 ? 2 : 1;              // UP arm bar, DOWN sleeper, LEFT/RIGHT leg lock
@@ -1561,6 +1567,13 @@ static void update_sub(void)
         return;
     }
     if (a->t >= SUB_TAP) {
+        if (match_type == MT_RUMBLE) {                  // safety net: a rumble hold never wins the match
+            banner_text("ROPE BREAK!", RGB15(31, 26, 10));
+            set_state(a, S_IDLE, 0); a->cool = 18;
+            set_state(d, S_GETUP, 70); d->esc = 0;
+            sub_started = 0;
+            return;
+        }
         static char how[32]; strcpy(how, SUB_NAME[a->sub]); strcat(how, " - TAPPED OUT");
         banner_text("TAP OUT!", RGB15(31, 26, 10));
         set_state(d, S_DOWN, 99999);
@@ -1773,7 +1786,7 @@ static int walk_in(W *p, float goal)
 // ---------------------------------------------------------------- Rumble Royale
 // Four men in the ring at once. A new wrestler walks down every sixty seconds, and the only way out is over the top
 // rope: a grapple close to the ropes throws the rival out, and the last man in the ring wins the match.
-#define RUMBLE_TICK 3600                                  // frames between entrants (60 seconds)
+#define RUMBLE_TICK 1800                                  // frames between entrants (30 seconds)
 #define RUMBLE_MEN  5                                     // how many come down after the first two
 static int rumble_t, rumble_queue, rumble_next;
 static const int RUMBLE_ROSTER[] = { C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_CLIFF, C_SQUID, C_VANE, C_THIEF, C_MONTE, C_HEATHER, C_DEX, C_AUSTIN, C_STEVE };
@@ -1801,12 +1814,19 @@ static int free_slot(void)
     return -1;
 }
 
+// 1 if that wrestler is already part of this rumble (in the ring, eliminated, or still to come's slot).
+static int rumble_taken(int id)
+{
+    for (int i = 0; i < NR; i++) if (w[i].look && w[i].id == id) return 1;
+    return 0;
+}
+
 static void rumble_enter(void)
 {
     int s = free_slot();
     if (s < 0 || rumble_queue <= 0) return;
     int guard = 0;
-    while (guard++ < RUMBLE_N && RUMBLE_ROSTER[rumble_next % RUMBLE_N] == w[0].id) rumble_next++;
+    while (guard++ < RUMBLE_N && rumble_taken(RUMBLE_ROSTER[rumble_next % RUMBLE_N])) rumble_next++;
     int id = RUMBLE_ROSTER[rumble_next % RUMBLE_N]; rumble_next++;
     w[s] = (W){ .look = cast_look(id), .id = id, .alive = 1, .x = 0, .z = -7.0f, .yaw = 0, .base = -MAT_Y,
                 .health = 100, .spirit = 30, .pose = P_STAND };
@@ -1814,6 +1834,34 @@ static void rumble_enter(void)
     rumble_queue--; rumble_t = 0;
     char b[40]; strcpy(b, cast_name(id)); strcat(b, " IS IN!");
     banner_text(b, RGB15(31, 26, 10));
+}
+
+// Who walks down next, without taking him out of the queue.
+static int rumble_next_id(void)
+{
+    int guard = 0, n = rumble_next;
+    while (guard++ < RUMBLE_N && rumble_taken(RUMBLE_ROSTER[n % RUMBLE_N])) n++;
+    return RUMBLE_ROSTER[n % RUMBLE_N];
+}
+
+// The countdown clock and the name of the next entrant, on the bottom screen beside the health bars.
+static void rumble_clock(u16 *fb)
+{
+    char b[48];
+    fill_rect(fb, 128, 29, 254, 65, RGB15(2, 2, 6));
+    if (rumble_queue > 0) {
+        if (free_slot() < 0) strcpy(b, "NEXT IN: RING FULL");
+        else {
+            int s = (RUMBLE_TICK - rumble_t + 59) / 60; if (s < 0) s = 0;
+            sprintf(b, "NEXT IN 0:%02d", s);
+        }
+        draw_text_c(fb, font_ui_bin, 190, 34, b, RGB15(31, 28, 8));
+        strcpy(b, "NEXT: "); strcat(b, cast_name(rumble_next_id()));
+        draw_text_fit(fb, font_ui_bin, 190, 48, b, RGB15(31, 31, 31), 122);
+    } else {
+        draw_text_c(fb, font_ui_bin, 190, 34, "ALL IN!", RGB15(31, 28, 8));
+        draw_text_c(fb, font_ui_bin, 190, 48, "LAST MAN WINS", RGB15(31, 31, 31));
+    }
 }
 
 static void rumble_setup(void)

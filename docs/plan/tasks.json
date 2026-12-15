@@ -2917,6 +2917,26 @@
       "updated": "2026-12-15",
       "notes": "Done 2026-12-15: five improvements in each of four games - Somari Maker (Drop Dash, Shield Bubble SPIN item, score/combo multiplier, ALL COINS/NO DEATHS/FAST: 45s clear conditions, per-level MUSIC selector), Legend of Stevie (Starfall Spire and Storm Guardian third dungeon, slate fast travel, herb meals and auto-eat, objective beacon, perfect guard parry), Tony Soprano Pro Skater DS (five cash rolls per level with all-cash bonus, SOPRANO AIR and BADA BING SLIDE specials, full-meter gold glow and SPECIAL READY bar, expanded pause stats, expanded results with live best combo/max spin fixes; N64 unchanged), ICW Indie Promotion (THE PARK fourth date spot, WALTON MARKET CREW job, home punching bag training, rain every third day, post-match MATCH REPORT).",
       "notes_end": "ROMs: Somari Maker 540,036 B md5 fa63abf28baf5d01bc904c07fbbaeff9; Legend of Stevie 271,236 B md5 ade858577dc986aef9e8044d346d5175; Tony Soprano DS 588,164 B md5 7b9bd19f15d080a33b7a93f1b7d8c4f4; ICW 2,264,452 B md5 7286a0519449318648b0a49af0e5a112. Pack zip downloads/Notareal_ROMs_all_updated_2026-12-15.zip 7,665,391 B md5 3bee756f5bd1e7cbac923be36194cad1 with all four ROMs and README. Seen in DeSmuME test builds: all 20 features exercised (see SESSION_LOG); tests test_somari_maker 41/0, test_skate_pro 24/0, test_skate_thps 32/0, test_fixes 25/0, test_knowledge 41/0, test_tasks 36/0, test_rom_markers 34/0; test_skate_levels 44/45 with pre-existing N64-template age failure; release boots checked (Somari title, Stevie title/game, ICW title menu at frame 130; Tony shows the existing Notareal logo like the previous build). Not verified: RG DS Plus/DraStic, sound by ear, real-pad play, cartridge saves across power-off, manual full playthroughs."
+    },
+    {
+      "id": "WP-7.120",
+      "phase": 7,
+      "title": "ICW Rumble Royale: entrant countdown clock and first-rival fix",
+      "start_from": [
+        "ds/icw_source"
+      ],
+      "deliverable": "Rumble Royale shows a clock and the next entrant name on the bottom screen; the first rival can no longer win before a second entrant arrives",
+      "done_when": "countdown reaches zero and a new wrestler enters, the ring has no repeat wrestlers, no tap-out ends a rumble, and the rebuilt ICW ROM is in the 15 December pack and zip",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.119"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Done 2026-12-15: Rumble Royale HUD shows NEXT IN 0:SS and NEXT: <name> (RING FULL when all four slots are taken, ALL IN! / LAST MAN WINS when the queue is empty); entrants every 30 seconds (was 60); submissions disabled in a rumble with a rope-break safety net so the first rival cannot win by tap-out; CPU can only throw a wrestler out once their health is 55 or less (player can always throw); next-entrant picker skips every wrestler already in the match.",
+      "notes_end": "ICW ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,264,452 B md5 f4fb38939c4b5660d0f78ea44bd64a59; pack zip rebuilt with it (downloads/Notareal_ROMs_all_updated_2026-12-15.zip 7,667,863 B md5 f68d38076226311456426b86fe43ca35). Seen in DeSmuME release ROM: SINGLE MATCH > RUMBLE ROYALE, clock counted 0:27 -> 0:08 -> JOE IS IN! at 30s while the player was still alive, then countdown reset to 0:30 with NEXT: MICHELLE and Joe in the ring; release boot title menu by frame 130. Not verified: RG DS Plus, sound, real-pad play, cartridge saves, full rumble to a winner."
     }
   ]
 }

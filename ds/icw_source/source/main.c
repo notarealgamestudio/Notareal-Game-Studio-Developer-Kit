@@ -56,7 +56,7 @@ static int pick_match_type(void)
     static const char *const DESC[MT_COUNT] = {
         "ONE FALL. PINFALL WINS. ROPE BREAKS.",
         "ANYTHING GOES. NO ROPE BREAKS.",
-        "NEW MAN EVERY 60 SECONDS. OVER THE TOP ROPE TO ELIMINATE.",
+        "NEW MAN EVERY 30 SECONDS. OVER THE TOP ROPE TO ELIMINATE.",
         "PIN HIM, OR CLIMB OUT (X AT THE WALL).",
         "NO PINS. A 10 COUNT OR A TAP OUT WINS." };
     int cur = 0, dirty = 1;

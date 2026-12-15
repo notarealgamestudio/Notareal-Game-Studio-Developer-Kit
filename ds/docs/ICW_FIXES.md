@@ -1724,3 +1724,23 @@ Owner: five improvements for ICW Indie Promotion.
   `ds/artifacts/icw_wrestling/screens/icw_park_date_place.png`, `icw_park_date.png`, `icw_walton_job.png`,
   `icw_walton_shift.png`, `icw_home_bag.png`, `icw_rain_weather.png`, `icw_match_report.png`. NOT VERIFIED: RG DS
   Plus, DraStic, sound by ear, real-pad play, cartridge saves across power-off, manual full playthrough.
+
+## Rumble Royale entrant clock and fair opening (2026-12-15, WP-7.120)
+
+Owner: the Royal Rumble style match had no clock to show when the next wrestler comes out, and the first wrestler
+beat the player before a second wrestler ever arrived.
+
+- **Entrant clock (`match.c`):** Rumble Royale now shows `NEXT IN 0:SS` and `NEXT: <name>` on the bottom screen beside
+  the stacked health bars, `NEXT IN: RING FULL` while all four slots are taken, and `ALL IN!` / `LAST MAN WINS` once
+  the queue is empty. Entrants walk down every 30 seconds (was 60) and the SINGLE MATCH menu text says 30 seconds.
+- **Why the first rival won early:** the CPU could lock a submission and the player tapped out before the first
+  entrant arrived (`update_sub()` ended every match on a tap-out), and the CPU could throw a fresh player over the
+  top rope in the first seconds. Submissions are now disabled in a rumble (`try_submit()` returns for `MT_RUMBLE`,
+  and `update_sub()` breaks the hold instead of ending the match). The CPU can only throw a wrestler out when the
+  target's health is 55 or less; the player can throw at any time. `rumble_taken()` also stops the next-entrant
+  picker from sending out a wrestler who is already in the match (the first rival used to be picked again).
+- **Checks:** `make -j4` in `ds/icw_source` with BlocksDS; ROM 2,264,452 B md5 `f4fb38939c4b5660d0f78ea44bd64a59`;
+  boot menu by frame 130. Seen in DeSmuME: SINGLE MATCH > RUMBLE ROYALE counted `NEXT IN 0:27` / `NEXT: JOE` down
+  to `JOE IS IN!` at 30 s with the player still in the match, then reset to `NEXT IN 0:30` / `NEXT: MICHELLE` with
+  Joe in the ring. Shots `ds/artifacts/icw_wrestling/screens/icw_rumble_clock.png`, `icw_rumble_joe_in.png`.
+  NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, cartridge saves, a full rumble to a winner.

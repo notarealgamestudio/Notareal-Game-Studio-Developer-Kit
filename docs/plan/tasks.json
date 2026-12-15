@@ -2742,11 +2742,11 @@
    "depends": [
     "WP-7.70"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "agent": "freebuff",
    "updated": "2026-12-15",
-   "notes": "",
+   "notes": "DeSmuME -DARCADE_TEST=1: head bump and fireball break bricks; all five powerups from ? blocks apply (big, fireball, star, leaf glide/tail, 1-up); powered Viper shrinks on hit; Shy Guy, Snifit, Ninji, Bob-omb and Pidgit act like Mario 2; levels 1-8 have 5+ ? blocks and all 5 enemy kinds. Release ROM 2,276,740 B md5 929955f790c68361628d6f22e6a24b12. Not checked: RG DS Plus, sound, real-pad play.",
    "notes_end": ""
   }
  ]

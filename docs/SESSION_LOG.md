@@ -1,3 +1,35 @@
+## 2026-12-15 - Freebuff - ICW Viper Bros: brick smashing, Mario powerups and Mario Bros 2 enemies
+
+Owner: in Viper Bros Viper should smash bricks like Mario, get powerups like Mario Bros, Mario Bros 2 and Mario Bros 3,
+and fight enemies that look and function like Mario Bros 2's enemies.
+
+1. **Bricks and `?` blocks.** `arcade.c` map now has `B` brick, `?` question block and `u` used block, all solid. Jumping
+   up under a brick (head bump) breaks it into debris and knocks a coin/points out; a fire-powered Viper's fireball breaks
+   bricks too. A `?` block opens on a head bump and becomes `u`. Bricks and `?` rows sit at map rows 4/5 above the
+   platform so big Viper (`ph=1.15`) can walk underneath. Levels guarantee at least five `?` blocks and 8+ bricks, with no
+   solid block directly above a `?` block: a brick above a `?` trapped the emerging powerup (it reversed and stuck inside
+   the brick), fixed by removing the start-row brick above the `?` and stacking bricks only over bricks.
+2. **Powerups.** A `?` block cycles deterministically through Super Mushroom (Viper grows big, takes a hit and shrinks
+   instead of losing a life), Fire Flower (red/white Viper, X throws a bouncing fireball), Super Star (temporary
+   invincibility and flashing; touching enemies knocks them out), Super Leaf (brown suit, ears and tail; hold A to glide,
+   X tail spin clears enemies and breaks bricks) and 1-Up Mushroom (adds a life, up to 9). HUD shows POWER
+   SMALL/BIG/FIRE/LEAF/STAR with the star timer. `plat_hurt` shrinks powered Viper instead of taking a life.
+3. **Mario Bros 2 enemies.** `En` gained `vt` and `fuse`. Five variants: 0 Shy Guy (walks and turns at edges), 1 Snifit
+   (slow walk, spits a pellet at Viper), 2 Ninji (hops along the ground; falls in pits are cleaned up), 3 Bob-omb (walks;
+   stomp, fireball or explosion lights its fuse, then it explodes and knocks out nearby enemies), 4 Pidgit (flies on a
+   bobbing magic carpet underneath it). Each level guarantees one of each variant (5 enemies), with a fallback spawner.
+4. **Build and checks.** `#pragma GCC optimize("Os")` was needed at the top of `arcade.c` because the new code overflowed
+   EWRAM by 0x620 bytes; release links clean now. `main.c` skips the intro only under `ARCADE_TEST`. In headless DeSmuME
+   with a `-DARCADE_TEST=1` build: enter cabinet; head bump opens `?`; each powerup emerges, collects and applies (big,
+   fireball spawns and breaks a brick, star invincibility kills an enemy, leaf glide slow-fall and tail spin kill an
+   enemy, 1-up adds a life; all five in order); big Viper hit shrinks without losing a life (php 3 stays 3), small loses
+   one (php 3 -> 2); Shy Guy walks, Snifit spits a pellet, Ninji hops, Bob-omb lights fuse on stomp and its explosion
+   knocks out its neighbour, Pidgit bobs on its carpet; levels 1-8 each have 5+ `?`, 9-37 bricks and all five enemy kinds,
+   and the stage 8 flag wins the game. Release ROM 2,276,740 B md5 `929955f790c68361628d6f22e6a24b12`, copied to
+   `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack (7,623,646 B md5 `35fd3472`). Tests:
+   test_fixes 25/25, test_rom_markers 34/34, test_arcade has one pre-existing skate-special failure (untouched JS).
+   NOT VERIFIED: the RG DS Plus, sound, and playing every level by hand with a real pad.
+
 ## 2026-12-15 - Freebuff - Tony Soprano DS: gabagool under ramps and area signs hidden behind the back wall
 
 Owner: the gabagool at Bada Bing is stuck under a ramp, so the level cannot be finished and the ending cannot be reached; check the

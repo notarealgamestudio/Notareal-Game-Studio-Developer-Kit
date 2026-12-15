@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#pragma GCC optimize("Os")   // this file holds seven small games; size keeps it inside EWRAM with the rest of the ROM
 
 // ---------------------------------------------------------------- shared 2D-in-3D helpers
 static void begin2d(void) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBindTexture(0, 0); glBegin(GL_QUADS); }
@@ -23,16 +24,23 @@ static void cam2d(float cy, float dist)
 #define LH 12
 static char lv[LH][LW];
 static int shooter, plevel;
-typedef struct { float x, y, vx, vy; int alive, hp, kind, t, act, wait; } En;
+typedef struct { float x, y, vx, vy; int alive, hp, kind, t, act, wait, vt, fuse; } En;
 typedef struct { float x, y, vx, vy; int life, mine, num; } Bl;
+typedef struct { float x, y, vx, vy; int type, alive, t; } Pw;   // Viper Bros powerup on the map
 static void rock_at(float a, float y);
 static void tube_at(float a, float y);
 static void viper_at(float a, float y, int f);
 static void girl_at(float a, float y, int bik, int t);
 static En en[24];
 static Bl bl[14];
+static Pw pws[16];
 static float ppx, ppy, pvx, pvy, pcam, psafe;
 static int pface = 1, pground, php, pif, pscore;
+// Viper Bros: Viper's power state (0 small, 1 big mushroom, 2 fire flower, 3 super leaf), star timer, tail spin,
+// fireball cooldown, and the order the ? blocks give the powerups.
+static int pwr, pstar, ptail, pfire_cd, pow_serial;
+static float pdeb_x[48], pdeb_y[48], pdeb_vx[48], pdeb_vy[48];
+static int pdeb_life[48], pdeb_r[48], pdeb_g[48], pdeb_b[48];
 // ---- Triple T's Carved Quest: Ballerina Cappuccina, John Pork, the number bosses and the ending
 static char pmsg[40], pmsg2[40];
 static int pmsg_t, pcage, pcagex, pcagey, pkey, pbeat, pbeat_t, ppunch;
@@ -69,22 +77,95 @@ static int solid(float x, float y)
     int tx = (int)floorf(x), ty = (int)floorf(y);
     if (tx < 0 || tx >= LW) return 1;
     if (ty < 0 || ty >= LH) return 0;
-    return lv[ty][tx] == '#' || lv[ty][tx] == '=';
+    return lv[ty][tx] == '#' || lv[ty][tx] == '=' || lv[ty][tx] == 'B' || lv[ty][tx] == '?' || lv[ty][tx] == 'u';
 }
 
 static void gen_level(int n)
 {
     srand(n * 7 + shooter * 100 + 3);
     memset(lv, ' ', sizeof lv); memset(en, 0, sizeof en); memset(bl, 0, sizeof bl);
+    memset(pws, 0, sizeof pws); memset(pdeb_life, 0, sizeof pdeb_life);
     for (int x = 0; x < LW; x++) lv[0][x] = lv[1][x] = '#';
     int x = 10, ne = 0;
-    while (x < LW - 24) {
-        int r = rand() % 10;
-        if (r < 3) { int w = 2 + rand() % 2; for (int k = 0; k < w; k++) lv[0][x + k] = lv[1][x + k] = ' '; x += w + 3; }
-        else if (r < 6) { int h = 4 + rand() % 2, w = 3 + rand() % 3; for (int k = 0; k < w; k++) { lv[h][x + k] = '='; lv[h + 1][x + k] = 'o'; } x += w + 2; }
-        else if (r < 8) { if (ne < 20) en[ne++] = (En){ x + 0.5f, 2, -(0.03f + 0.004f * n), 0, 1, shooter ? 2 : 1, 0, 0, 0, 0 }; x += 4; }
-        else { lv[2][x] = '#'; if (rand() & 1) lv[2][x + 1] = lv[3][x + 1] = '#'; x += 4; }
+    if (shooter) {
+        while (x < LW - 24) {
+            int r = rand() % 10;
+            if (r < 3) { int w = 2 + rand() % 2; for (int k = 0; k < w; k++) lv[0][x + k] = lv[1][x + k] = ' '; x += w + 3; }
+            else if (r < 6) { int h = 4 + rand() % 2, w = 3 + rand() % 3; for (int k = 0; k < w; k++) { lv[h][x + k] = '='; lv[h + 1][x + k] = 'o'; } x += w + 2; }
+            else if (r < 8) { if (ne < 20) en[ne++] = (En){ x + 0.5f, 2, -(0.03f + 0.004f * n), 0, 1, 2, 0, 0, 0, 0, 0, 0 }; x += 4; }
+            else { lv[2][x] = '#'; if (rand() & 1) lv[2][x + 1] = lv[3][x + 1] = '#'; x += 4; }
+        }
+    } else {
+        // Viper Bros: a Mario-style run with brick rows and ? blocks to bump from below, coins, gaps and
+        // platforms. The first ? at the start always gives the Super Mushroom; later blocks cycle through
+        // the Fire Flower, Star, Super Leaf and 1-Up.
+        lv[4][6] = 'B'; lv[4][7] = '?'; lv[4][8] = 'B'; lv[4][9] = '?';
+        int nq = 2;
+        x = 13;
+        while (x < LW - 25) {
+            int r = rand() % 12;
+            if (r < 2) {                                        // a pit in the ground
+                int w = 2 + rand() % 2;
+                for (int k = 0; k < w; k++) lv[0][x + k] = lv[1][x + k] = ' ';
+                for (int k = 0; k < 2; k++) if (x + k < LW) lv[5][x + k] = 'o';   // coins over the gap
+                x += w + 3;
+            } else if (r < 5) {                                 // a platform with coins on top
+                int h = 4, w = 3 + rand() % 3;
+                for (int k = 0; k < w; k++) { lv[h][x + k] = '='; lv[h + 1][x + k] = 'o'; }
+                x += w + 3;
+            } else if (r < 9) {                                 // a row of bricks with ? blocks
+                int w = 3 + rand() % 4;
+                for (int k = 0; k < w; k++) {
+                    if (x + k < LW && lv[3][x + k] == ' ' && lv[4][x + k] == ' ') {
+                        if ((k + x) % 4 == 0 && nq < 9) { lv[4][x + k] = '?'; nq++; }
+                        else lv[4][x + k] = 'B';
+                    }
+                    if (rand() % 4 == 0 && x + k < LW && lv[5][x + k] == ' ' && lv[4][x + k] == 'B') lv[5][x + k] = 'B';
+                }
+                if ((rand() & 1) && lv[6][x + 1] == ' ' && x + 1 < LW) lv[6][x + 1] = 'o';
+                x += w + 2 + rand() % 2;
+            } else if (r < 11) {                                // a SMB2-style enemy on the ground
+                if (ne < 20) {
+                    int ex = x + 0;
+                    if (ex >= 0 && ex < LW && lv[1][ex] == '#') {
+                        int vt = (n + ne) % 5;                     // Shy Guy, Snifit, Ninji, Bob-omb, Pidgit
+                        float ey = vt == 4 ? 3.35f + 0.25f * (ne & 1) : 2.0f;
+                        en[ne++] = (En){ ex + 0.5f, ey, -(0.022f + 0.002f * (n % 4)), 0, 1, 1, 0, 0, 0, 0, vt, 0 };
+                    }
+                }
+                x += 4;
+            } else {                                            // a short floating brick group
+                if (x < LW && lv[4][x] == ' ' && lv[3][x] == ' ') lv[4][x] = 'B';
+                if (x + 1 < LW && lv[4][x + 1] == ' ' && lv[3][x + 1] == ' ') {
+                    if (nq < 9) { lv[4][x + 1] = '?'; nq++; } else lv[4][x + 1] = 'B';
+                }
+                if (x + 2 < LW && lv[4][x + 2] == ' ' && lv[3][x + 2] == ' ') lv[4][x + 2] = 'B';
+                x += 5;
+            }
+        }
+        // guarantee enough ? blocks for all five powerups on every level, over solid ground and clear below
+        for (int tx = 12; tx < LW - 28 && nq < 5; tx++) {
+            if (lv[0][tx] == '#' && lv[1][tx] == '#' && lv[2][tx] == ' ' && lv[3][tx] == ' ' && lv[4][tx] == ' ') {
+                lv[4][tx] = '?'; nq++; tx += 6;
+            }
+        }
+        // and at least one of each Mario 2 enemy kind on every level
+        for (int want = 0; want < 5 && ne < 20; want++) {
+            int have = 0;
+            for (int i = 0; i < ne; i++) if (en[i].vt == want) have = 1;
+            if (have) continue;
+            for (int tx = 16 + want * 7; tx < LW - 28; tx++) {
+                if (lv[0][tx] != '#' || lv[1][tx] != '#' || lv[2][tx] != ' ' || lv[3][tx] != ' ' || lv[4][tx] != ' ') continue;
+                int clear = 1;
+                for (int i = 0; i < ne; i++) if (fabsf(en[i].x - (tx + 0.5f)) < 2.2f) clear = 0;
+                if (!clear) continue;
+                float ey = want == 4 ? 3.35f : 2.0f;
+                en[ne++] = (En){ tx + 0.5f, ey, -(0.022f + 0.002f * (n % 4)), 0, 1, 1, 0, 0, 0, 0, want, 0 };
+                break;
+            }
+        }
     }
+    pfire_cd = 0; ptail = 0; pow_serial = 0;
     for (int x = LW - 24; x < LW; x++) {                       // a flat arena for the boss and the cage
         lv[0][x] = lv[1][x] = '#';
         for (int y = 2; y < LH; y++) lv[y][x] = ' ';
@@ -93,18 +174,18 @@ static void gen_level(int n)
     pwin = pwin_t = 0;
     pmsg_t = 0; pmsg[0] = pmsg2[0] = 0;
     if (shooter) {
-        en[ne++] = (En){ LW - 8, 2, 0, 0, 1, 10 + 4 * n, boss_kind(n), 0, 1, 0 };
+        en[ne++] = (En){ LW - 8, 2, 0, 0, 1, 10 + 4 * n, boss_kind(n), 0, 1, 0, 0, 0 };
         if (stage_has_cage(n)) { pcage = 1; pcagex = LW - 13; pcagey = 2; }
     } else for (int y = 2; y < 8; y++) lv[y][LW - 6] = 'F';
     ppx = 3; ppy = 2; pvx = pvy = 0; pcam = 8; psafe = 3; pface = 1;
 }
 
-static void plat_reset(void) { php = 3; pif = 60; pscore = 0; plevel = 0; gen_level(0); }
+static void plat_reset(void) { php = 3; pif = 60; pscore = 0; plevel = 0; pwr = pstar = ptail = pfire_cd = 0; gen_level(0); }
 static void viper_init(void) { shooter = 0; plat_reset(); }
 static void cann_init(void) { shooter = 1; plat_reset(); }
 static void plat_cont(void)
 {
-    php = 3; pif = 90; pbeat = 0; pbeat_t = 0; pmsg_t = 0;
+    php = 3; pif = 90; pbeat = 0; pbeat_t = 0; pmsg_t = 0; pwr = pstar = ptail = pfire_cd = 0;
     if (shooter && plevel + 1 == 16 && !boss_ptr()) plat_reset();   // the last stage was already won
 }
 static int plat_score(void) { return pscore; }
@@ -116,10 +197,168 @@ static void pshoot(float x, float y, float vx, float vy, int mine, int num)
 
 static void plat_hurt(void)
 {
-    if (pif) return;
+    if (pif || pstar) return;
+    if (!shooter && pwr > 0) {                                 // big or powered Viper shrinks instead of losing a life
+        pwr = 0; pif = 90; pvy = 0.10f;
+        psay("OUCH!", "VIPER LOST HIS POWER.", 70);
+        return;
+    }
     php--; pif = 70; pvy = 0.15f;
     En *b = boss_ptr();
     if (php <= 0 && shooter && b && b->kind == 2 && !pbeat) { pbeat = BEAT_MONEY; pbeat_t = 0; }   // John Pork fans the cash
+}
+
+// ---- Viper Bros powerups, brick bits and the Mario 2 enemies
+static void spawn_deb(float x, float y, int r, int g, int b)
+{
+    for (int i = 0; i < 48; i++) if (pdeb_life[i] <= 0) {
+        pdeb_x[i] = x; pdeb_y[i] = y;
+        pdeb_vx[i] = ((rand() % 81) - 40) * 0.003f;
+        pdeb_vy[i] = 0.06f + (rand() % 40) * 0.002f;
+        pdeb_life[i] = 26 + rand() % 18;
+        pdeb_r[i] = r; pdeb_g[i] = g; pdeb_b[i] = b;
+        return;
+    }
+}
+static void break_brick(int tx, int ty)
+{
+    if (tx < 0 || tx >= LW || ty < 0 || ty >= LH || lv[ty][tx] != 'B') return;
+    lv[ty][tx] = ' ';
+    pscore += 50;
+    for (int i = 0; i < 6; i++) spawn_deb(tx + 0.25f + (i % 3) * 0.25f, ty + 0.35f + (i / 3) * 0.35f, 196, 112, 56);
+}
+static void hit_block(int tx, int ty)
+{
+    if (tx < 0 || tx >= LW || ty < 0 || ty >= LH) return;
+    char c = lv[ty][tx];
+    if (c == 'B') { break_brick(tx, ty); return; }
+    if (c != '?') return;
+    lv[ty][tx] = 'u';
+    pscore += 200;
+    for (int i = 0; i < 5; i++) spawn_deb(tx + 0.2f + i * 0.15f, ty + 0.9f, 255, 220, 90);
+    int type = pow_serial % 5;                                 // Mushroom, Fire Flower, Star, Leaf, 1-Up
+    pow_serial++;
+    for (int i = 0; i < 16; i++) if (!pws[i].alive) {
+        pws[i] = (Pw){ tx + 0.5f, ty + 0.05f, 0, 0, type, 1, 18 };
+        break;
+    }
+}
+static void pw_apply(int t)
+{
+    pscore += 1000;
+    if (t == 0) { if (pwr < 1) pwr = 1; psay("SUPER MUSHROOM!", "VIPER GROWS BIG.", 80); }
+    else if (t == 1) { pwr = 2; psay("FIRE FLOWER!", "PRESS X FOR FIREBALLS.", 100); }
+    else if (t == 2) { pstar = 420; psay("SUPER STAR!", "NOTHING CAN STOP VIPER!", 100); }
+    else if (t == 3) { pwr = 3; psay("SUPER LEAF!", "HOLD A TO GLIDE. X: TAIL.", 100); }
+    else { if (php < 9) php++; psay("1-UP MUSHROOM!", "AN EXTRA LIFE FOR VIPER.", 80); }
+}
+static void viper_kill_enemy(En *e, int sc)
+{
+    if (!e->alive) return;
+    e->alive = 0; pscore += sc;
+    for (int i = 0; i < 5; i++) spawn_deb(e->x - 0.3f + i * 0.13f, e->y + 0.35f + (i & 1) * 0.2f, 238, 226, 210);
+}
+static void viper_enemy_tick(En *e)
+{
+    float ph = pwr > 0 ? 1.15f : 0.9f;
+    e->t++;
+    float w = 0.62f, h = 0.8f;
+    if (e->vt == 4) {                                          // Pidgit: flies back and forth on a magic carpet
+        if (e->vx == 0) e->vx = -0.025f;
+        if (e->x < 6 || e->x > LW - 8 || solid(e->x + (e->vx > 0 ? 0.55f : -0.55f), e->y + 0.1f)) e->vx = -e->vx;
+        e->x += e->vx;
+        e->y = 3.3f + sinf(frame * 0.055f + e->x * 0.35f) * 0.45f;
+        h = 0.95f;
+    } else if (e->vt == 3 && e->act == 1) {                    // Bob-omb: the fuse is lit, then it blows up
+        e->fuse--;
+        if (e->fuse <= 0) {
+            e->alive = 0; pscore += 250;
+            for (int i = 0; i < 10; i++)
+                spawn_deb(e->x + (i - 5) * 0.1f, e->y + 0.4f + (i % 3) * 0.16f, (i & 1) ? 250 : 255, (i & 1) ? 140 : 210, 40);
+            for (int j = 0; j < 24; j++) {
+                if (&en[j] == e || !en[j].alive || en[j].kind != 0) continue;
+                if (fabsf(en[j].x - e->x) < 2.2f && fabsf(en[j].y - e->y) < 1.9f) {
+                    if (en[j].vt == 3 && en[j].act == 0) { en[j].act = 1; en[j].fuse = 14; en[j].vx = 0; }
+                    else viper_kill_enemy(&en[j], 100);
+                }
+            }
+            if (fabsf(ppx - e->x) < 1.8f && fabsf(ppy - e->y) < 1.6f) plat_hurt();
+            return;
+        }
+    } else if (e->vt == 2) {                                   // Ninji: hops along while it walks
+        float d = e->vx > 0 ? 0.32f : -0.32f;
+        if (solid(e->x + d, e->y + 0.2f) || !solid(e->x + d, e->y - 0.5f)) e->vx = -e->vx;
+        e->x += e->vx * 0.8f;
+        if (e->vy != 0) {
+            e->y += e->vy; e->vy -= 0.022f;
+            if (e->vy < 0 && (solid(e->x - 0.3f, e->y) || solid(e->x + 0.3f, e->y))) { e->y = floorf(e->y) + 1; e->vy = 0; }
+        } else if (e->t % 62 == 0) e->vy = 0.2f;
+    } else {                                                   // Shy Guy, Snifit and Bob-omb walk on the ground
+        if (e->vy != 0) {
+            e->y += e->vy; e->vy -= 0.03f;
+            if (e->y <= 2) { e->y = 2; e->vy = 0; }
+        } else {
+            float d = e->vx > 0 ? 0.4f : -0.4f;
+            if (solid(e->x + d, e->y + 0.2f) || !solid(e->x + d, e->y - 0.5f)) e->vx = -e->vx;
+            e->x += (e->vt == 1) ? e->vx * 0.65f : e->vx;
+            if (e->vt == 1 && e->t % 110 == 80 && fabsf(e->x - ppx) < 8) {   // Snifit spits a pellet
+                float dx = ppx - e->x, dy = (ppy + 0.45f) - (e->y + 0.55f), l = sqrtf(dx * dx + dy * dy) + 0.01f;
+                pshoot(e->x, e->y + 0.55f, dx / l * 0.115f, dy / l * 0.115f, 0, 0);
+            }
+        }
+    }
+    if (e->y < -2.0f) { e->alive = 0; return; }                   // fell into a pit
+    if (e->alive && fabsf(e->x - ppx) < w && ppy < e->y + h && ppy + ph > e->y) {
+        if (pstar) viper_kill_enemy(e, 200);                   // star power bowls them over
+        else if (e->vt == 3 && e->act == 1) plat_hurt();
+        else if (pvy < -0.02f && ppy > e->y + 0.25f) {         // a stomp from above
+            if (e->vt == 3) { e->act = 1; e->fuse = 46; e->vx = 0; pscore += 100; }
+            else viper_kill_enemy(e, 100);
+            pvy = 0.2f;
+        } else plat_hurt();
+    }
+}
+static void viper_items_tick(void)
+{
+    for (int i = 0; i < 16; i++) {
+        Pw *w = &pws[i];
+        if (!w->alive) continue;
+        if (w->t > 0) {                                        // rising out of the ? block
+            w->t--;
+            w->y += 0.058f;
+            if (w->t == 0) {
+                if (w->type == 0 || w->type == 3) w->vx = pface >= 0 ? 0.04f : -0.04f;
+                else if (w->type == 2) { w->vx = 0.05f; w->vy = 0.10f; }
+            }
+        } else if (w->type == 1) {                             // Fire Flower waits on its block
+        } else if (w->type == 4) {                             // Super Leaf drifts down, side to side
+            w->x += sinf(frame * 0.06f + i) * 0.012f;
+            float ny = w->y - 0.018f;
+            if (solid(w->x, ny) && ny > 1.9f) w->y = floorf(ny) + 1;
+            else if (ny > 2.0f) w->y = ny;
+            else w->y = 2.0f;
+        } else {                                               // mushroom, star and 1-up move and fall
+            w->vy -= 0.012f;
+            if (w->vy < -0.2f) w->vy = -0.2f;
+            float nx = w->x + w->vx;
+            if (solid(nx + (w->vx > 0 ? 0.2f : -0.2f), w->y + 0.2f)) w->vx = -w->vx; else w->x = nx;
+            float ny = w->y + w->vy;
+            if (w->vy <= 0 && (solid(w->x - 0.2f, ny) || solid(w->x + 0.2f, ny))) {
+                ny = floorf(ny) + 1;
+                w->vy = (w->type == 2) ? 0.16f : 0;
+            }
+            w->y = ny;
+        }
+        if (w->y < -2) { w->alive = 0; continue; }
+        float ph = pwr > 0 ? 1.15f : 0.9f;
+        if (fabsf(w->x - ppx) < 0.58f && ppy < w->y + 0.75f && ppy + ph > w->y) {
+            w->alive = 0;
+            pw_apply(w->type);
+        }
+    }
+    for (int i = 0; i < 48; i++) if (pdeb_life[i] > 0) {
+        pdeb_life[i]--; pdeb_x[i] += pdeb_vx[i]; pdeb_y[i] += pdeb_vy[i]; pdeb_vy[i] -= 0.006f;
+    }
 }
 
 // The beats between the fighting: he runs off with the cage, or the last stage ends.
@@ -162,22 +401,41 @@ static int plat_tick(u32 kd, u32 kh)
     if (pbeat == BEAT_MONEY) { pbeat_t++; return pbeat_t < 150; }
     if (pbeat) return plat_beat();
     if (ppunch) ppunch--;
+    float ph = (!shooter && pwr > 0) ? 1.15f : 0.9f;
+    if (pstar) pstar--;
+    if (pfire_cd) pfire_cd--;
+    if (!shooter && (kd & KEY_X)) {                            // Fire Viper throws fire; Leaf Viper spins his tail
+        if (pwr == 2 && !pfire_cd) { pshoot(ppx + pface * 0.5f, ppy + 0.55f, pface * 0.30f, 0, 1, 0); pfire_cd = 16; }
+        else if (pwr == 3 && !ptail) ptail = 20;
+    }
     float tv = 0, sp = (!shooter && (kh & KEY_B)) ? 0.14f : 0.09f;
     if (kh & KEY_LEFT) { tv = -sp; pface = -1; }
     if (kh & KEY_RIGHT) { tv = sp; pface = 1; }
     pvx += (tv - pvx) * 0.2f;
     if ((kd & KEY_A) && pground) pvy = 0.25f;
-    pvy -= ((kh & KEY_A) && pvy > 0) ? 0.009f : 0.017f;
-    if (pvy < -0.4f) pvy = -0.4f;
+    float grav = ((kh & KEY_A) && pvy > 0) ? 0.009f : 0.017f;
+    if (!shooter && pwr == 3 && pvy < 0 && (kh & KEY_A)) grav = 0.004f;   // leaf glide
+    pvy -= grav;
+    float minvy = (!shooter && pwr == 3 && (kh & KEY_A)) ? -0.07f : -0.4f;
+    if (pvy < minvy) pvy = minvy;
     float nx = ppx + pvx, s = pvx > 0 ? 0.35f : -0.35f;
-    if (solid(nx + s, ppy + 0.05f) || solid(nx + s, ppy + 0.85f)) pvx = 0; else ppx = nx;
+    if (solid(nx + s, ppy + 0.05f) || solid(nx + s, ppy + ph - 0.05f)) pvx = 0; else ppx = nx;
     float ny = ppy + pvy;
     if (pvy <= 0) {
         if (solid(ppx - 0.3f, ny) || solid(ppx + 0.3f, ny)) { ny = floorf(ny) + 1; pvy = 0; pground = 1; psafe = ppx; }
         else pground = 0;
-    } else if (solid(ppx - 0.3f, ny + 0.9f) || solid(ppx + 0.3f, ny + 0.9f)) { pvy = 0; ny = ppy; }
+    } else if (solid(ppx - 0.3f, ny + ph) || solid(ppx + 0.3f, ny + ph)) {
+        if (!shooter && pvy > 0) {                            // Viper bumps a block from below
+            int ty = (int)floorf(ny + ph);
+            int tl = (int)floorf(ppx - 0.3f), tr = (int)floorf(ppx + 0.3f);
+            if (solid(ppx - 0.3f, ny + ph)) hit_block(tl, ty);
+            if (tr != tl && solid(ppx + 0.3f, ny + ph)) hit_block(tr, ty);
+        }
+        pvy = 0; ny = ppy;
+    }
     ppy = ny;
     if (pif) pif--;
+    if (!shooter) viper_items_tick();
     int tx = (int)ppx, ty = (int)(ppy + 0.5f);
     if (ty >= 0 && ty < LH && tx >= 0 && tx < LW) {
         if (lv[ty][tx] == 'o') { lv[ty][tx] = ' '; pscore += 50; }
@@ -193,9 +451,24 @@ static int plat_tick(u32 kd, u32 kh)
     }
     if (ppy < -2) { php--; pif = 90; ppx = psafe - pface * 0.5f; ppy = 7; pvy = 0; pvx = 0; }
     if (shooter && (kd & KEY_B)) pshoot(ppx + pface * 0.5f, ppy + 0.5f, pface * 0.3f, 0, 1, 0);
+    if (!shooter && ptail) {                                   // Leaf Viper's tail spin clears enemies and bricks around him
+        for (int i = 0; i < 24; i++) {
+            En *e = &en[i];
+            if (!e->alive || e->kind != 0) continue;
+            if (fabsf(e->x - ppx) < 1.35f && fabsf(e->y - ppy) < 1.3f) {
+                if (e->vt == 3 && e->act == 0) { e->act = 1; e->fuse = 20; e->vx = 0; pscore += 100; }
+                else if (!(e->vt == 3 && e->act == 1)) viper_kill_enemy(e, 100);
+            }
+        }
+        int bx0 = (int)floorf(ppx - 1.4f), bx1 = (int)floorf(ppx + 1.4f);
+        int by0 = (int)floorf(ppy), by1 = (int)floorf(ppy + 1.4f);
+        for (int tx = bx0; tx <= bx1; tx++) for (int ty = by0; ty <= by1; ty++)
+            if (tx >= 0 && tx < LW && ty >= 0 && ty < LH && lv[ty][tx] == 'B') break_brick(tx, ty);
+    }
     for (int i = 0; i < 24; i++) {
         En *e = &en[i];
         if (!e->alive || fabsf(e->x - pcam) > 12) continue;
+        if (!shooter && e->kind == 0) { viper_enemy_tick(e); continue; }
         e->t++;
         float w = e->kind ? 1.2f : 0.7f, h = e->kind ? 1.8f : 0.8f;
         if (e->kind == 0) {
@@ -225,13 +498,28 @@ static int plat_tick(u32 kd, u32 kh)
         Bl *b = &bl[i];
         if (b->life <= 0) continue;
         b->x += b->vx; b->y += b->vy; b->life--;
-        if (solid(b->x, b->y)) { b->life = 0; continue; }
+        if (solid(b->x, b->y)) {
+            if (!shooter && b->mine) {                         // Viper's fireball smashes bricks and opens ? blocks
+                int tx = (int)floorf(b->x), ty = (int)floorf(b->y);
+                if (tx >= 0 && tx < LW && ty >= 0 && ty < LH) {
+                    if (lv[ty][tx] == 'B') break_brick(tx, ty);
+                    else if (lv[ty][tx] == '?') hit_block(tx, ty);
+                }
+            }
+            b->life = 0; continue;
+        }
         if (b->mine) {
             for (int j = 0; j < 24; j++) {
                 En *e = &en[j];
                 float w = e->kind ? 1.2f : 0.6f, h = e->kind ? 1.8f : 0.8f;
                 if (e->alive && !e->wait && fabsf(e->x - b->x) < w && b->y > e->y && b->y < e->y + h) {
                     b->life = 0;
+                    if (!shooter) {                        // Viper Bros: a fireball knocks out a Mario 2 enemy
+                        if (e->vt == 3) {
+                            if (e->act == 0) { e->act = 1; e->fuse = 30; e->vx = 0; pscore += 100; }
+                        } else viper_kill_enemy(e, 100);
+                        break;
+                    }
                     if (--e->hp <= 0) {
                         if (e->kind == 2 && e->act < 3 && plevel + 1 == 16) {   // John Pork fights in three acts on stage 16
                             e->act++; e->hp = 10 + 4 * plevel; e->wait = 1; ppunch = 45;
@@ -251,7 +539,7 @@ static int plat_tick(u32 kd, u32 kh)
                     break;
                 }
             }
-        } else if (fabsf(b->x - ppx) < 0.45f && b->y > ppy && b->y < ppy + 0.9f) { b->life = 0; plat_hurt(); }
+        } else if (fabsf(b->x - ppx) < 0.45f && b->y > ppy && b->y < ppy + ph) { b->life = 0; plat_hurt(); }
     }
     float tc = ppx + pface * 1.5f;
     if (tc < 8) tc = 8;
@@ -442,40 +730,70 @@ static void girl_at(float a, float y, int bik, int t)   // a girl in a two-piece
     }
     Q(a - 0.10f, y + 1.86f, a + 0.10f, y + 1.94f, 0.15f, 136, 214, 146);   // the band round the notes
 }
-static void viper_at(float a, float y, int f)     // Viper: dark tracksuit with white stripes, white sneakers, big head
+static void viper_draw(float a, float y, int f, int pw, int star, int tail)   // Viper: tracksuit, white stripes and sneakers; powerups change his size and suit
 {
+    float s = pw ? 1.24f : 1.0f;
+    int jr = 32, jg = 34, jb = 54;                             // dark tracksuit
+    if (pw == 2) { jr = 186; jg = 54; jb = 42; }              // Fire Viper: red and white suit
+    else if (pw == 3) { jr = 112; jg = 76; jb = 46; }         // Leaf Viper: brown raccoon suit
+    if (star && ((frame >> 2) & 1)) { jr = 250; jg = 232; jb = 80; }
     float step = (!pwin && pground && fabsf(pvx) > 0.02f) ? sinf(frame * 0.5f) * 0.08f : 0;
-    Q(a - 0.26f, y - 0.02f + step, a - 0.02f, y + 0.08f + step, 0.20f, 242, 242, 246);  // back sneaker
-    Q(a + 0.00f, y - 0.02f - step, a + 0.24f, y + 0.08f - step, 0.20f, 250, 250, 254);  // front sneaker
-    Q(a - 0.22f, y + 0.06f + step, a - 0.05f, y + 0.44f + step, 0.21f, 30, 32, 50);     // back leg
-    Q(a - 0.25f, y + 0.10f + step, a - 0.22f, y + 0.42f + step, 0.215f, 236, 236, 242); // back leg stripe
-    Q(a + 0.02f, y + 0.06f - step, a + 0.19f, y + 0.46f - step, 0.21f, 36, 38, 58);     // front leg
-    Q(a + 0.16f, y + 0.10f - step, a + 0.19f, y + 0.44f - step, 0.215f, 236, 236, 242); // front leg stripe
-    Q(a - 0.20f, y + 0.42f, a + 0.20f, y + 0.96f, 0.22f, 32, 34, 54);                   // jacket
-    Q(a - 0.02f, y + 0.46f, a + 0.02f, y + 0.93f, 0.225f, 76, 78, 100);                 // zip
-    Q(a - 0.11f, y + 0.92f, a + 0.11f, y + 0.99f, 0.226f, 232, 232, 240);               // collar
-    Q(a - 0.35f, y + 0.54f + step, a - 0.20f, y + 0.90f + step, 0.22f, 32, 34, 54);     // back arm
-    Q(a - 0.38f, y + 0.58f + step, a - 0.35f, y + 0.88f + step, 0.225f, 236, 236, 242); // sleeve stripe
-    Q(a - 0.37f, y + 0.44f + step, a - 0.27f, y + 0.56f + step, 0.226f, 150, 100, 70);  // back hand
-    Q(a + 0.20f, y + 0.60f - step, a + f * 0.40f, y + 0.74f - step, 0.23f, 36, 38, 58); // front arm, forward
-    Q(a + 0.24f, y + 0.72f - step, a + f * 0.40f, y + 0.75f - step, 0.235f, 236, 236, 242); // sleeve stripe
-    Q(a + f * 0.38f, y + 0.62f - step, a + f * 0.46f, y + 0.72f - step, 0.24f, 150, 100, 70); // front hand
-    Q(a - 0.19f, y + 0.92f, a + 0.19f, y + 1.34f, 0.24f, 152, 102, 72);                 // head
-    Q(a - 0.23f, y + 1.06f, a - 0.19f, y + 1.18f, 0.24f, 140, 94, 66);                  // left ear
-    Q(a + 0.19f, y + 1.06f, a + 0.23f, y + 1.18f, 0.24f, 140, 94, 66);                  // right ear
-    Q(a - 0.19f, y + 1.30f, a + 0.19f, y + 1.38f, 0.245f, 24, 22, 24);                  // short hair
-    Q(a - 0.19f, y + 1.20f, a - 0.15f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
-    Q(a + 0.15f, y + 1.20f, a + 0.19f, y + 1.30f, 0.245f, 24, 22, 24);                  // sideburn
-    Q(a - 0.14f, y + 1.24f, a - 0.03f, y + 1.26f, 0.25f, 30, 24, 20);                   // left brow
-    Q(a + 0.03f, y + 1.24f, a + 0.14f, y + 1.26f, 0.25f, 30, 24, 20);                   // right brow
-    Q(a - 0.13f, y + 1.12f, a - 0.03f, y + 1.20f, 0.25f, 246, 244, 240);                // left eye
-    Q(a + 0.03f, y + 1.12f, a + 0.13f, y + 1.20f, 0.25f, 246, 244, 240);                // right eye
-    Q(a - 0.10f, y + 1.13f, a - 0.05f, y + 1.19f, 0.255f, 26, 20, 16);                  // left pupil
-    Q(a + 0.05f, y + 1.13f, a + 0.10f, y + 1.19f, 0.255f, 26, 20, 16);                  // right pupil
-    Q(a - 0.03f, y + 1.04f, a + 0.03f, y + 1.10f, 0.25f, 132, 86, 60);                  // nose
-    Q(a - 0.08f, y + 0.99f, a + 0.08f, y + 1.02f, 0.255f, 120, 60, 56);                 // mouth
-    Q(a - 0.07f, y + 0.93f, a + 0.07f, y + 0.99f, 0.246f, 30, 24, 22);                  // goatee
+#define VQ(x0, y0, x1, y1, z, r, g, b) Q(a + (x0) * s, y + (y0) * s, a + (x1) * s, y + (y1) * s, z, r, g, b)
+    VQ(-0.26f, -0.02f + step, -0.02f, 0.08f + step, 0.20f, 242, 242, 246);  // back sneaker
+    VQ(0.00f, -0.02f - step, 0.24f, 0.08f - step, 0.20f, 250, 250, 254);    // front sneaker
+    VQ(-0.22f, 0.06f + step, -0.05f, 0.44f + step, 0.21f, jr, jg, jb);      // back leg
+    VQ(-0.25f, 0.10f + step, -0.22f, 0.42f + step, 0.215f, 236, 236, 242);  // back leg stripe
+    VQ(0.02f, 0.06f - step, 0.19f, 0.46f - step, 0.21f, jr, jg, jb);        // front leg
+    VQ(0.16f, 0.10f - step, 0.19f, 0.44f - step, 0.215f, 236, 236, 242);    // front leg stripe
+    VQ(-0.20f, 0.42f, 0.20f, 0.96f, 0.22f, jr, jg, jb);                     // jacket
+    VQ(-0.02f, 0.46f, 0.02f, 0.93f, 0.225f, 76, 78, 100);                   // zip
+    VQ(-0.11f, 0.92f, 0.11f, 0.99f, 0.226f, 232, 232, 240);                 // collar
+    VQ(-0.35f, 0.54f + step, -0.20f, 0.90f + step, 0.22f, jr, jg, jb);      // back arm
+    VQ(-0.38f, 0.58f + step, -0.35f, 0.88f + step, 0.225f, 236, 236, 242);  // sleeve stripe
+    VQ(-0.37f, 0.44f + step, -0.27f, 0.56f + step, 0.226f, 150, 100, 70);   // back hand
+    VQ(0.20f, 0.60f - step, f * 0.40f, 0.74f - step, 0.23f, jr, jg, jb);    // front arm, forward
+    VQ(f < 0 ? f * 0.40f : 0.24f, 0.72f - step, f < 0 ? 0.24f : f * 0.40f, 0.75f - step, 0.235f, 236, 236, 242); // sleeve stripe
+    VQ(f * 0.38f, 0.62f - step, f * 0.46f, 0.72f - step, 0.24f, 150, 100, 70); // front hand
+    VQ(-0.19f, 0.92f, 0.19f, 1.34f, 0.24f, 152, 102, 72);                   // head
+    VQ(-0.23f, 1.06f, -0.19f, 1.18f, 0.24f, 140, 94, 66);                   // left ear
+    VQ(0.19f, 1.06f, 0.23f, 1.18f, 0.24f, 140, 94, 66);                     // right ear
+    VQ(-0.19f, 1.30f, 0.19f, 1.38f, 0.245f, 24, 22, 24);                    // short hair
+    VQ(-0.19f, 1.20f, -0.15f, 1.30f, 0.245f, 24, 22, 24);                   // sideburn
+    VQ(0.15f, 1.20f, 0.19f, 1.30f, 0.245f, 24, 22, 24);                     // sideburn
+    VQ(-0.14f, 1.24f, -0.03f, 1.26f, 0.25f, 30, 24, 20);                    // left brow
+    VQ(0.03f, 1.24f, 0.14f, 1.26f, 0.25f, 30, 24, 20);                      // right brow
+    VQ(-0.13f, 1.12f, -0.03f, 1.20f, 0.25f, 246, 244, 240);                 // left eye
+    VQ(0.03f, 1.12f, 0.13f, 1.20f, 0.25f, 246, 244, 240);                   // right eye
+    VQ(-0.10f, 1.13f, -0.05f, 1.19f, 0.255f, 26, 20, 16);                   // left pupil
+    VQ(0.05f, 1.13f, 0.10f, 1.19f, 0.255f, 26, 20, 16);                     // right pupil
+    VQ(-0.03f, 1.04f, 0.03f, 1.10f, 0.25f, 132, 86, 60);                    // nose
+    VQ(-0.08f, 0.99f, 0.08f, 1.02f, 0.255f, 120, 60, 56);                   // mouth
+    VQ(-0.07f, 0.93f, 0.07f, 0.99f, 0.246f, 30, 24, 22);                    // goatee
+    if (pw == 2) {                                            // Fire Viper: a white cap with a red mark
+        VQ(-0.23f, 1.30f, 0.23f, 1.40f, 0.25f, 246, 242, 232);
+        VQ(0.00f, 1.36f, 0.34f, 1.43f, 0.252f, 246, 242, 232);
+        VQ(0.06f, 1.32f, 0.14f, 1.38f, 0.253f, 220, 60, 40);
+    } else if (pw == 3) {                                     // Leaf Viper: raccoon ears and a striped tail
+        VQ(-0.22f, 1.48f, -0.08f, 1.68f, 0.245f, 120, 78, 42);
+        VQ(0.08f, 1.48f, 0.22f, 1.68f, 0.245f, 120, 78, 42);
+        VQ(-0.18f, 1.50f, -0.12f, 1.62f, 0.25f, 224, 196, 156);
+        VQ(0.12f, 1.50f, 0.18f, 1.62f, 0.25f, 224, 196, 156);
+        float wag = sinf(frame * 0.25f) * 0.08f;
+        VQ(-0.68f, 0.34f + wag, -0.34f, 0.56f + wag, 0.205f, 132, 86, 42);
+        VQ(-0.84f, 0.48f + wag, -0.56f, 0.68f + wag, 0.21f, 104, 64, 32);
+        VQ(-0.74f, 0.46f + wag, -0.64f, 0.66f + wag, 0.215f, 224, 196, 156);
+        VQ(-0.52f, 0.38f + wag, -0.42f, 0.56f + wag, 0.215f, 224, 196, 156);
+    }
+    if (tail) {                                               // tail spin: a ring of brown/white tail blocks
+        for (int i = 0; i < 6; i++) {
+            float ang = frame * 0.9f + i * 1.05f;
+            float cx = cosf(ang) * 0.62f, cy = 0.68f + sinf(ang) * 0.36f;
+            VQ(cx - 0.11f, cy - 0.11f, cx + 0.11f, cy + 0.11f, 0.26f, i & 1 ? 224 : 150, i & 1 ? 196 : 96, i & 1 ? 156 : 46);
+        }
+    }
+#undef VQ
 }
+static void viper_at(float a, float y, int f) { viper_draw(a, y, f, 0, 0, 0); }
 static void plat_draw(int attract)
 {
     if (attract) pcam = 8 + (frame / 2) % 100;
@@ -508,12 +826,80 @@ static void plat_draw(int attract)
                     Q(a + 0.2f - w / 2, y + 0.25f, a + 0.2f + w / 2, y + 0.75f, 0.05f, 255, 220, 40);
                 } else if (x & 1) tube_at(a, y);                   // Viper Bros: long glass cylinder tube
                 else rock_at(a, y);                                // Viper Bros: white rock
+            } else if (c == 'B' && !shooter) {                     // Viper Bros: breakable brick
+                float a = x - pcam;
+                Q(a + 0.02f, y + 0.02f, a + 0.98f, y + 0.98f, 0.04f, 190, 96, 46);
+                Q(a + 0.02f, y + 0.02f, a + 0.98f, y + 0.16f, 0.05f, 234, 142, 80);
+                Q(a + 0.02f, y + 0.44f, a + 0.98f, y + 0.52f, 0.05f, 124, 56, 26);
+                Q(a + 0.44f, y + 0.16f, a + 0.52f, y + 0.44f, 0.05f, 124, 56, 26);
+                Q(a + 0.44f, y + 0.52f, a + 0.52f, y + 0.98f, 0.05f, 124, 56, 26);
+            } else if (c == '?' && !shooter) {                     // Viper Bros: ? block with a powerup inside
+                float a = x - pcam;
+                int glow = (int)(sinf(frame * 0.12f + x) * 18);
+                Q(a + 0.02f, y + 0.02f, a + 0.98f, y + 0.98f, 0.04f, 224 + glow, 150 + glow, 28);
+                Q(a + 0.08f, y + 0.08f, a + 0.92f, y + 0.92f, 0.05f, 250, 190, 52);
+                Q(a + 0.30f, y + 0.72f, a + 0.68f, y + 0.82f, 0.06f, 88, 50, 16);
+                Q(a + 0.58f, y + 0.50f, a + 0.68f, y + 0.74f, 0.06f, 88, 50, 16);
+                Q(a + 0.40f, y + 0.44f, a + 0.68f, y + 0.54f, 0.06f, 88, 50, 16);
+                Q(a + 0.40f, y + 0.28f, a + 0.50f, y + 0.46f, 0.06f, 88, 50, 16);
+                Q(a + 0.42f, y + 0.12f, a + 0.54f, y + 0.22f, 0.06f, 88, 50, 16);
+            } else if (c == 'u' && !shooter) {                     // used ? block
+                float a = x - pcam;
+                Q(a + 0.02f, y + 0.02f, a + 0.98f, y + 0.98f, 0.04f, 118, 80, 44);
+                Q(a + 0.08f, y + 0.08f, a + 0.92f, y + 0.92f, 0.05f, 154, 106, 58);
             } else if (c == 'F') {
                 if (y == 2 && !pwin) {                             // the scene has its own figures
                     if (shooter) ballerina_at(x - pcam, y);        // Ballerina Cappuccina waits at the level end
                     else john_pork(x - pcam, y, frame, 1, 0);      // Viper Bros: John Pork and the money spread
                 }
             }
+        }
+    }
+    if (!shooter) {                                            // powerups and brick bits in the world
+        for (int i = 0; i < 16; i++) if (pws[i].alive) {
+            Pw *w = &pws[i];
+            float a = w->x - pcam, y = w->y + sinf(frame * 0.1f + i) * 0.025f;
+            if (w->type == 0 || w->type == 3) {                // Super Mushroom (red) / 1-Up Mushroom (green)
+                int cr = w->type == 0 ? 226 : 64, cg = w->type == 0 ? 52 : 184, cb = w->type == 0 ? 44 : 72;
+                Q(a - 0.32f, y + 0.30f, a + 0.32f, y + 0.64f, 0.14f, cr, cg, cb);
+                Q(a - 0.24f, y + 0.56f, a + 0.24f, y + 0.70f, 0.145f, cr, cg, cb);
+                Q(a - 0.20f, y + 0.10f, a + 0.20f, y + 0.34f, 0.135f, 242, 224, 184);
+                Q(a - 0.24f, y + 0.40f, a - 0.12f, y + 0.52f, 0.15f, 250, 246, 238);   // white spots
+                Q(a + 0.06f, y + 0.48f, a + 0.20f, y + 0.60f, 0.15f, 250, 246, 238);
+                Q(a + 0.02f, y + 0.30f, a + 0.14f, y + 0.40f, 0.15f, 250, 246, 238);
+                Q(a - 0.10f, y + 0.20f, a - 0.04f, y + 0.26f, 0.145f, 80, 58, 40);     // eyes on the stem
+                Q(a + 0.04f, y + 0.20f, a + 0.10f, y + 0.26f, 0.145f, 80, 58, 40);
+            } else if (w->type == 1) {                        // Fire Flower: green stem and leaves, orange/yellow flower
+                Q(a - 0.07f, y + 0.04f, a + 0.07f, y + 0.44f, 0.14f, 60, 156, 72);
+                Q(a - 0.28f, y + 0.12f, a - 0.06f, y + 0.22f, 0.14f, 76, 178, 84);
+                Q(a + 0.06f, y + 0.12f, a + 0.28f, y + 0.22f, 0.14f, 76, 178, 84);
+                Q(a - 0.24f, y + 0.42f, a + 0.24f, y + 0.66f, 0.15f, 248, 126, 38);    // outer petals
+                Q(a - 0.14f, y + 0.58f, a + 0.14f, y + 0.76f, 0.155f, 252, 178, 46);
+                Q(a - 0.14f, y + 0.38f, a + 0.14f, y + 0.54f, 0.16f, 255, 238, 200);   // face
+                Q(a - 0.10f, y + 0.44f, a - 0.03f, y + 0.50f, 0.165f, 40, 30, 24);
+                Q(a + 0.03f, y + 0.44f, a + 0.10f, y + 0.50f, 0.165f, 40, 30, 24);
+            } else if (w->type == 2) {                        // Super Star: yellow star with a bright face
+                float tw = sinf(frame * 0.3f + i) * 0.03f;
+                Q(a - 0.14f, y + 0.12f + tw, a + 0.14f, y + 0.62f + tw, 0.14f, 250, 224, 56);
+                Q(a - 0.30f, y + 0.28f + tw, a + 0.30f, y + 0.46f + tw, 0.145f, 250, 224, 56);
+                Q(a - 0.08f, y + 0.58f + tw, a + 0.08f, y + 0.80f + tw, 0.14f, 250, 224, 56);
+                Q(a - 0.22f, y + 0.04f + tw, a - 0.10f, y + 0.20f + tw, 0.135f, 250, 224, 56);
+                Q(a + 0.10f, y + 0.04f + tw, a + 0.22f, y + 0.20f + tw, 0.135f, 250, 224, 56);
+                Q(a - 0.11f, y + 0.34f + tw, a - 0.03f, y + 0.44f + tw, 0.155f, 36, 28, 20);
+                Q(a + 0.03f, y + 0.34f + tw, a + 0.11f, y + 0.44f + tw, 0.155f, 36, 28, 20);
+                Q(a - 0.05f, y + 0.24f + tw, a + 0.05f, y + 0.28f + tw, 0.155f, 160, 84, 36);
+            } else {                                           // Super Leaf: brown leaf with a pale centre stripe
+                Q(a - 0.20f, y + 0.10f, a + 0.20f, y + 0.68f, 0.14f, 164, 104, 48);
+                Q(a - 0.28f, y + 0.30f, a - 0.16f, y + 0.52f, 0.14f, 140, 84, 36);
+                Q(a + 0.16f, y + 0.30f, a + 0.28f, y + 0.52f, 0.14f, 140, 84, 36);
+                Q(a - 0.05f, y + 0.14f, a + 0.05f, y + 0.64f, 0.15f, 232, 204, 164);
+                Q(a - 0.12f, y + 0.40f, a - 0.05f, y + 0.46f, 0.16f, 58, 38, 24);
+                Q(a + 0.05f, y + 0.40f, a + 0.12f, y + 0.46f, 0.16f, 58, 38, 24);
+            }
+        }
+        for (int i = 0; i < 48; i++) if (pdeb_life[i] > 0) {
+            float a = pdeb_x[i] - pcam;
+            Q(a - 0.08f, pdeb_y[i] - 0.08f, a + 0.08f, pdeb_y[i] + 0.08f, 0.16f, pdeb_r[i], pdeb_g[i], pdeb_b[i]);
         }
     }
     for (int i = 0; i < 24; i++) {
@@ -537,20 +923,90 @@ static void plat_draw(int attract)
         } else if (shooter) {                                     // ladle minion
             Q(a - 0.35f, y, a + 0.35f, y + 0.5f + wob, 0.1f, 150, 80, 170);
             Q(a - 0.08f, y + 0.5f, a + 0.08f, y + 1.0f, 0.1f, 190, 190, 200);
-        } else {                                                  // crawdad
-            Q(a - 0.4f, y + wob, a + 0.4f, y + 0.55f + wob, 0.1f, 210, 60, 50);
-            Q(a - 0.55f, y + 0.4f, a - 0.35f, y + 0.75f, 0.1f, 230, 90, 70); Q(a + 0.35f, y + 0.4f, a + 0.55f, y + 0.75f, 0.1f, 230, 90, 70);
-            Q(a - 0.2f, y + 0.35f, a - 0.08f, y + 0.47f, 0.12f, 255, 255, 255); Q(a + 0.08f, y + 0.35f, a + 0.2f, y + 0.47f, 0.12f, 255, 255, 255);
+        } else if (e->vt == 0) {                                  // Shy Guy: red robe, white mask, brown shoes
+            float hop = fabsf(e->vx) > 0.001f ? sinf(frame * 0.35f + i) * 0.03f : 0;
+            y += hop;
+            Q(a - 0.30f, y + 0.00f, a - 0.04f, y + 0.14f, 0.20f, 120, 72, 32);
+            Q(a + 0.04f, y + 0.00f, a + 0.30f, y + 0.14f, 0.20f, 120, 72, 32);
+            Q(a - 0.34f, y + 0.12f, a + 0.34f, y + 0.66f, 0.20f, 208, 42, 48);
+            Q(a - 0.34f, y + 0.56f, a + 0.34f, y + 0.70f, 0.205f, 236, 70, 70);
+            Q(a - 0.12f, y + 0.34f, a + 0.12f, y + 0.42f, 0.21f, 226, 190, 64);   // belt buckle
+            Q(a - 0.22f, y + 0.62f, a + 0.22f, y + 1.04f, 0.22f, 248, 242, 232);
+            Q(a - 0.11f, y + 0.82f, a - 0.04f, y + 0.94f, 0.23f, 30, 26, 24);
+            Q(a + 0.04f, y + 0.82f, a + 0.11f, y + 0.94f, 0.23f, 30, 26, 24);
+            Q(a - 0.07f, y + 0.72f, a + 0.07f, y + 0.76f, 0.23f, 120, 76, 70);
+        } else if (e->vt == 1) {                                  // Snifit: purple robe and a white mask with a round snout
+            Q(a - 0.28f, y + 0.00f, a - 0.04f, y + 0.14f, 0.20f, 112, 66, 32);
+            Q(a + 0.04f, y + 0.00f, a + 0.28f, y + 0.14f, 0.20f, 112, 66, 32);
+            Q(a - 0.32f, y + 0.12f, a + 0.32f, y + 0.66f, 0.20f, 142, 62, 164);
+            Q(a - 0.32f, y + 0.56f, a + 0.32f, y + 0.68f, 0.205f, 186, 96, 204);
+            Q(a - 0.20f, y + 0.62f, a + 0.20f, y + 1.02f, 0.22f, 248, 242, 232);
+            Q(a - 0.11f, y + 0.84f, a - 0.04f, y + 0.94f, 0.23f, 30, 26, 24);
+            Q(a + 0.04f, y + 0.84f, a + 0.11f, y + 0.94f, 0.23f, 30, 26, 24);
+            Q(a - 0.13f, y + 0.68f, a + 0.13f, y + 0.80f, 0.235f, 26, 22, 28);   // the snout barrel
+            Q(a - 0.06f, y + 0.71f, a + 0.06f, y + 0.77f, 0.24f, 252, 216, 120);
+        } else if (e->vt == 2) {                                  // Ninji: black spiky ninja that hops
+            float jy = (e->vy > 0) ? 0.10f : 0.0f;
+            y += jy;
+            Q(a - 0.24f, y + 0.18f, a + 0.24f, y + 0.68f, 0.20f, 32, 30, 44);
+            Q(a - 0.11f, y + 0.62f, a + 0.11f, y + 0.92f, 0.195f, 32, 30, 44);   // top spike
+            Q(a - 0.44f, y + 0.34f, a - 0.18f, y + 0.54f, 0.20f, 32, 30, 44);    // side spikes
+            Q(a + 0.18f, y + 0.34f, a + 0.44f, y + 0.54f, 0.20f, 32, 30, 44);
+            Q(a - 0.30f, y + 0.02f, a - 0.10f, y + 0.22f, 0.20f, 32, 30, 44);    // feet spikes
+            Q(a + 0.10f, y + 0.02f, a + 0.30f, y + 0.22f, 0.20f, 32, 30, 44);
+            Q(a - 0.17f, y + 0.40f, a - 0.04f, y + 0.54f, 0.215f, 250, 248, 242);
+            Q(a + 0.04f, y + 0.40f, a + 0.17f, y + 0.54f, 0.215f, 250, 248, 242);
+            Q(a - 0.10f, y + 0.24f, a + 0.10f, y + 0.30f, 0.215f, 250, 248, 242); // fangs
+        } else if (e->vt == 3) {                                  // Bob-omb: dark bomb, yellow feet, key and fuse
+            float lit = e->act == 1 && ((e->fuse / 4) & 1);
+            Q(a - 0.28f, y + 0.00f, a - 0.04f, y + 0.16f, 0.20f, 246, 198, 54);
+            Q(a + 0.04f, y + 0.00f, a + 0.28f, y + 0.16f, 0.20f, 246, 198, 54);
+            Q(a - 0.34f, y + 0.12f, a + 0.34f, y + 0.76f, 0.20f, 34, 38, 62);
+            Q(a - 0.26f, y + 0.18f, a + 0.26f, y + 0.68f, 0.21f, 54, 62, 100);
+            Q(a - 0.20f, y + 0.46f, a - 0.06f, y + 0.62f, 0.22f, 250, 248, 242);
+            Q(a + 0.06f, y + 0.46f, a + 0.20f, y + 0.62f, 0.22f, 250, 248, 242);
+            Q(a - 0.15f, y + 0.50f, a - 0.09f, y + 0.58f, 0.225f, 24, 20, 20);
+            Q(a + 0.09f, y + 0.50f, a + 0.15f, y + 0.58f, 0.225f, 24, 20, 20);
+            Q(a - 0.10f, y + 0.76f, a + 0.10f, y + 0.86f, 0.21f, 198, 198, 208);   // key stem
+            Q(a - 0.18f, y + 0.84f, a - 0.06f, y + 0.98f, 0.21f, 198, 198, 208);
+            Q(a + 0.06f, y + 0.84f, a + 0.18f, y + 0.98f, 0.21f, 198, 198, 208);
+            if (e->act == 1) {
+                Q(a - 0.06f, y + 0.94f, a + 0.06f, y + 1.08f, 0.22f, lit ? 255 : 248, lit ? 244 : 150, lit ? 170 : 40);
+                Q(a - 0.02f, y + 1.04f, a + 0.02f, y + 1.16f, 0.23f, 255, 228, 100);
+            }
+        } else {                                                  // Pidgit: black bird riding a red magic carpet
+            Q(a - 0.62f, y + 0.04f, a + 0.62f, y + 0.20f, 0.20f, 196, 48, 62);
+            Q(a - 0.62f, y + 0.02f, a + 0.62f, y + 0.08f, 0.205f, 244, 200, 70);   // gold fringe
+            Q(a - 0.52f, y + 0.20f, a - 0.26f, y + 0.34f, 0.20f, 226, 74, 86);
+            Q(a + 0.26f, y + 0.20f, a + 0.52f, y + 0.34f, 0.20f, 226, 74, 86);
+            Q(a - 0.26f, y + 0.20f, a + 0.26f, y + 0.72f, 0.21f, 34, 32, 42);      // bird body
+            Q(a - 0.54f, y + 0.34f, a - 0.24f, y + 0.58f, 0.215f, 46, 44, 56);     // wings
+            Q(a + 0.24f, y + 0.34f, a + 0.54f, y + 0.58f, 0.215f, 46, 44, 56);
+            Q(a - 0.12f, y + 0.48f, a + 0.16f, y + 0.62f, 0.22f, 248, 160, 42);    // beak
+            Q(a - 0.18f, y + 0.54f, a - 0.06f, y + 0.66f, 0.22f, 250, 248, 242);   // eyes
+            Q(a + 0.06f, y + 0.54f, a + 0.18f, y + 0.66f, 0.22f, 250, 248, 242);
+            Q(a - 0.13f, y + 0.57f, a - 0.08f, y + 0.63f, 0.225f, 24, 20, 20);
+            Q(a + 0.08f, y + 0.57f, a + 0.13f, y + 0.63f, 0.225f, 24, 20, 20);
         }
     }
     for (int i = 0; i < 14; i++) if (bl[i].life > 0) {
         float a = bl[i].x - pcam;
-        if (bl[i].mine) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 226, 188, 126);
-        else if (bl[i].num) {                                     // a little 6 or 7 on a dark plate, big enough to read as a number
+        if (bl[i].mine) {
+            if (shooter) Q(a - 0.15f, bl[i].y - 0.08f, a + 0.15f, bl[i].y + 0.08f, 0.15f, 226, 188, 126);
+            else {                                                // Viper's fireball
+                Q(a - 0.17f, bl[i].y - 0.17f, a + 0.17f, bl[i].y + 0.17f, 0.15f, 242, 88, 30);
+                Q(a - 0.11f, bl[i].y - 0.11f, a + 0.11f, bl[i].y + 0.11f, 0.16f, 255, 180, 50);
+                Q(a - 0.05f, bl[i].y - 0.05f, a + 0.05f, bl[i].y + 0.05f, 0.17f, 255, 240, 156);
+            }
+        } else if (bl[i].num) {                                   // a little 6 or 7 on a dark plate, big enough to read as a number
             Q(a - 0.34f, bl[i].y - 0.40f, a + 0.34f, bl[i].y + 0.24f, 0.145f, 44, 26, 58);
             seg_digit(a - 0.22f, bl[i].y - 0.40f, 0.5f, bl[i].num, 255, 236, 120);
         }
-        else Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
+        else if (shooter) Q(a - 0.15f, bl[i].y - 0.15f, a + 0.15f, bl[i].y + 0.15f, 0.15f, 255, 120, 40);
+        else {                                                    // Snifit pellet
+            Q(a - 0.14f, bl[i].y - 0.14f, a + 0.14f, bl[i].y + 0.14f, 0.15f, 40, 38, 50);
+            Q(a - 0.07f, bl[i].y - 0.07f, a + 0.07f, bl[i].y + 0.07f, 0.16f, 250, 242, 226);
+        }
     }
     if (pcage) cage_draw(pcagex - pcam, pcagey, pcage == 2);
     if (pkey) key_draw(LW - 9.0f - pcam, 2);
@@ -592,7 +1048,7 @@ static void plat_draw(int attract)
             Q(a + f * 0.10f, y + 0.66f + step, a + f * 0.26f, y + 0.74f + step, 0.245f, 128, 78, 36); // rifle stock
             Q(a + f * 0.24f, y + 0.68f + step, a + f * 0.66f, y + 0.74f + step, 0.25f, 196, 148, 92);  // rifle barrel
             Q(a + f * 0.64f, y + 0.68f + step, a + f * 0.70f, y + 0.74f + step, 0.255f, 70, 46, 24);  // muzzle
-        } else viper_at(a, y, pface);
+        } else viper_draw(a, y, pface, pwr, pstar > 0, ptail > 0);
     }
     if (pwin) {                                                // the last level: Viper and a girl on each side, all three holding out the cash
         float c = 0;                                           // screen coordinates: the world is drawn as x - pcam
@@ -612,9 +1068,16 @@ static void plat_draw(int attract)
 static void plat_hud(void)
 {
     printf("\x1b[1;1HLIVES ");
-    for (int i = 0; i < 3; i++) printf("%c", i < php ? '#' : '.');
+    for (int i = 0; i < (shooter ? 3 : 9); i++) printf("%c", i < php ? '#' : '.');
     if (shooter) printf("  STAGE %d ", plevel + 1);
-    else printf("  STAGE %d/8 ", plevel + 1);
+    else printf("  STAGE %d/8", plevel + 1);
+    if (!shooter) {
+        const char *pn = pwr == 2 ? "FIRE" : pwr == 3 ? "LEAF" : pwr == 1 ? "BIG" : "SMALL";
+        char b[40];
+        if (pstar) sprintf(b, "  POWER STAR %d", (pstar + 59) / 60);
+        else sprintf(b, "  POWER %s", pn);
+        printf("\x1b[2;1H%-31s", b);
+    }
     if (shooter) {
         En *b = boss_ptr();
         if (b && b->alive && !pbeat) {
@@ -2075,7 +2538,7 @@ static void hounds_start(void) { hounds_init(); }
 
 const Arcade ARC[8] = {
     { "HOUNDS: DESERT OPS", "DRONES, INFECTED AND ALIENS. HOLD THE SITE.", "D-PAD MOVE  A FIRE  B ROLL  L STRAFE", hounds_start, hounds_continue, hounds_tick, hounds_draw, hounds_score, hounds_hud },
-    { "VIPER BROS", "RUN, JUMP, STOMP THE CRAWDADS.", "D-PAD MOVE  A JUMP  B RUN", viper_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
+    { "VIPER BROS", "RUN, JUMP, SMASH BRICKS. GRAB POWERUPS.", "D-PAD MOVE  A JUMP  B RUN  X FIRE/TAIL", viper_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "PILLMAN", "EAT THE DOTS. DODGE THE GERMS.", "D-PAD MOVE.  GREEN VITAMINS = POWER", pill_init, pill_cont, pill_tick, pill_draw, pill_score, pill_hud },
     { "LAST DAYDREAM", "WALK THE NIGHT FOREST. WAKE AT THE SHRINE.", "D-PAD WALK  A CHOOSE", dream_init, dream_cont, dream_tick, dream_draw, dream_score, dream_hud },
     { "CRUISIN' THE PLANET", "EIGHT CARS. THREE STAGES. BEAT THE CLOCK.", "D-PAD STEER  A GAS  B BRAKE  L DRIFT", cruise_init, cruise_cont, cruise_tick, cruise_draw, cruise_score, cruise_hud },

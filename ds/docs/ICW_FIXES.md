@@ -1539,3 +1539,29 @@ ROM `icw_wrestling.nds` 2,066,820 B, md5 `7180bb42`.
 **Not checked:** the handheld, the warm line for anyone other than BMAC, a date at the lake or the club, a second gift
 on the same day, the "already gave a gift today" answer, and the partner line for a wrestler rather than one of the
 three women of Ponyville.
+
+
+## Viper Bros: bricks, Mario-style powerups and Mario 2 enemies (2026-12-15)
+
+Owner: in Viper Bros Viper should smash bricks like Mario, get powerups similar to Mario Bros, Mario Bros 2 and Mario
+Bros 3, and fight enemies that look and function like Mario Bros 2's enemies.
+
+- **Map and bricks (`arcade.c`):** added solid `B` brick, `?` question block and `u` used block. Head bump (jump under a
+  brick) breaks it with debris; a fireball also breaks bricks. Blocks sit at rows 4/5 above the platform so big Viper
+  fits underneath. `gen_level()` guarantees 5+ `?` blocks and 8+ bricks per level. Do not stack a brick directly above a
+  `?`: an emerging powerup reverses/sticks inside it. Bricks only stack above bricks, and the guarantee only places `?`
+  where row 5 is clear.
+- **Powerups:** `?` cycles Super Mushroom (pwr 1, big, takes a hit and shrinks), Fire Flower (pwr 2, X throws bouncing
+  fireballs), Super Star (invincible timer, flashing, kills touched enemies), Super Leaf (pwr 3, ears/tail, hold A to
+  glide, X tail spin kills enemies and breaks bricks) and 1-Up Mushroom (extra life to 9). Fireball/tail/head hits and
+  explosion debris are in `spawn_deb`/`viper_kill_enemy`. HUD line shows POWER and star timer.
+- **Enemies (`En.vt`, `En.fuse`):** 0 Shy Guy walks and turns at edges; 1 Snifit walks slowly and spits a pellet; 2 Ninji
+  hops and is removed when it falls; 3 Bob-omb walks, a stomp/fireball/explosion lights its fuse, then it explodes and
+  knocks out nearby enemies; 4 Pidgit bobs on a flying carpet. Every level spawns one of each (5), with a fallback
+  spawner if blocks leave no room.
+- **Memory/build:** `#pragma GCC optimize("Os")` at the top of `arcade.c` (new code had overflowed EWRAM by 0x620 bytes).
+  `main.c` skips the intro only when `ARCADE_TEST` is defined. Release ROM 2,276,740 B md5 `929955f7`.
+- **Seen in DeSmuME:** head bump and fireball smash a brick; all five powerups emerge/collect/apply; big hit shrinks
+  without losing a life and small hit loses one; Shy Guy walks, Snifit spits, Ninji hops, Bob-omb fuse/explosion clears
+  its neighbour, Pidgit flies; levels 1-8 have 5+ `?` blocks and all five enemy kinds; stage 8 flag wins.
+  NOT VERIFIED: RG DS Plus, sound, real-pad play through every level.

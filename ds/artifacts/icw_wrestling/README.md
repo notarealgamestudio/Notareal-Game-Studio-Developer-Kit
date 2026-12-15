@@ -1,5 +1,22 @@
 # ICW wrestling on DS — the current build
 
+The file here is the latest 15 December build: 2,276,740 B, md5 `929955f7`. Viper Bros (the arcade cabinet, SELECT menu)
+now plays like a Mario platformer: jumping up under a brick breaks it, a fireball breaks bricks, and `?` blocks give a
+Super Mushroom (big Viper takes a hit instead of losing a life), Fire Flower (X throws fireballs), Super Star (temporary
+invincibility), Super Leaf (hold A to glide, X spins the tail to clear enemies and bricks) or 1-Up Mushroom. The enemies
+are Mario Bros 2's Shy Guy (walks), Snifit (walks and spits pellets), Ninji (hops), Bob-omb (lights a fuse when stomped,
+then explodes and clears neighbours) and Pidgit (flies on a bobbing carpet). Each level has at least five `?` blocks and
+all five enemy kinds. Seen in DeSmuME on this ROM/test build: head-bump and fireball each smashed a brick, all five
+powerups emerged and worked, big Viper shrank on a hit, all five enemies did their moves, and levels 1-8 generated their
+blocks and enemies. Not verified: the RG DS Plus, sound, and playing every level by hand.
+
+The build before it was: 2,277,764 B, md5 `06111bea`. Driving around the towns no longer freezes the console (the shared
+3D-body memory pool could be overrun; the writer now checks the room before every word and a person first met on the
+street gets the far body only), and talking to any person opens the answer list: an empty fourth line no longer makes a
+blank page, and the friendship counts of PAT, ROSIE, CODY, LENA, GUS, MARGE, DALE, HANK, WES, HEN, JANICE, HEMAVATI,
+MARIAH, TINA and SAL now save (the bound was 32 instead of 52). Seen in DeSmuME: the boot to the menu, the street with
+people, the drive to Ponyville, PAT's answers after his third line and his friendship point saved. Not verified: the
+RG DS Plus, sound, every person's talk.
 The file here is the latest 15 December build: 2,277,764 B, md5 `06111bea`. Driving around the towns no longer
 freezes the console (the shared 3D-body memory pool could be overrun; the writer now checks the room before every word
 and a person first met on the street gets the far body only), and talking to any person opens the answer list: an empty

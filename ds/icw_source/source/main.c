@@ -161,7 +161,7 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
-#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST)
+#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST) && !defined(ARCADE_TEST)
     intro_run(sub);
 #endif
 #ifdef SCENE_TEST

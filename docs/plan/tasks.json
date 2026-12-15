@@ -2708,6 +2708,26 @@
    "updated": "2026-12-15",
    "notes": "Freeze: the display lists of every wrestler and townsperson look share one pool (190,000 words). Built lazily, 12 town looks (47k words) plus 14 cast looks at full detail (133k) plus the player and the arena (16k) overflowed it, and rec_end wrote the length word past the pool into arena_dl, town and rpool, which crashed the ARM9. arena.c and icw.h now check room before every word (g_room, g_trunc, RW()); a list that does not fit is dropped and rec_end returns an empty list, so the pool cannot be overrun. Cast looks first met on the street are LOD only (cast_look_lod, about half the words) and build_look2 no longer records the far model twice; cast_look upgrades the same look in place for the ring. Measured in DeSmuME: boot and menu 26,393 used (arena 6,314); Lakewood walk 91,800; Lakewood to Ponyville by car 87,272 (was over 105k before). Talk: the answers were skipped when a person's fourth line is empty because the advance had no empty-line check; restored, so the answers open right after the last line. Friendship: npc_pts_set bounds-checked the slot against 32 instead of sizeof friend_pts (52), so the 15 people with slots 32-50 (PAT 32 ... SAL 50) never gained a point; fixed. Seen in DeSmuME: PAT at FRIEND 0 with the talk, then the answers (MAYBE LATER / WHAT IS THE FARE / NICE BUS / WHO ARE YOU?) right after the third line, friend_pts[32] = 1 in memory after picking, the town street with people, and the drive to Ponyville. Not seen: the RG DS Plus, a full round of every person, sound. Pack Notareal_ROMs_all_updated_2026-12-15.zip 7,621,737 B ae771e1b.",
    "notes_end": ""
+  },
+  {
+   "id": "WP-7.110",
+   "phase": 7,
+   "title": "Tony Soprano DS: lift the gabagool out of the ramps and put the area signs where the ramps cannot hide them",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c"
+   ],
+   "deliverable": "gabagool slices are reachable on every level and the area names and facades are clearly visible in play",
+   "done_when": "every slice floats above its rideable surface and collects in DeSmuME; each of the four levels shows its sign on the spawn-facing wall above the quarter pipe",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.109"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "updated": "2026-12-15",
+   "notes": "gb_place() placed slices at a fixed 1.15 m and only avoided the two obstacle blocks, so Bada Bing's middle slice sat inside the 1.6 m central funbox and North Caldwell's second slice inside a 1.22 m ramp. New gb_surf() returns the rideable surface at the slice spot (quarter pipe, kind 0/1 ramps, wedges, obstacles, solid boxes) and the slice y is surf+1.15; the clear loop avoids obstacles, non-floor boxes, props and gap pits with one fixed step direction. ROM heights verified: Bada Bing 1.15/1.62/2.75/1.15/1.15, North Caldwell 1.15/2.37/1.15/1.62/1.15, Satriale's 1.15/1.58/1.15/1.15/1.15, Waste 1.15/1.3/1.15/1.62/1.15, Mall 1.38/1.7/1.7/1.15/1.15. In DeSmuME riding the Bada Bing funbox over the middle slice collected it (gb_count 0->1, gb_got 4). All seven letters per level checked against the same surface model: reachable. Area signs: old level_dress rows sat on the ground behind the 6-7 m end wall at -z (behind the skater on 3 of 4 levels) and the landmark building was hidden to its roof. level_dress() now draws a full-width themed facade at |z| = AZ-0.30 up to 7.05 m on the spawn-facing end (NORTH CALDWELL, SATRIALE'S, BADA BING, BARONE SANITATION) with signs at 3.4-5.9 m above the 2.2-3.0 m ramp; flat +z text is mirrored with txt_mir. Pool moved to the deck corner; hidden rows and invisible props removed; hydrant, crates and rope posts stay. Seen in DeSmuME: all four facades and signs draw clearly from mid-level, boot ok, release ROM 584,068 B 5f99ec118c694f601a06f5c18af98dee, sections verify ok; N64 unchanged. Not verified: RG DS Plus, sound, full run to the ending, every pickup collected in real play.",
+   "notes_end": ""
   }
  ]
 }

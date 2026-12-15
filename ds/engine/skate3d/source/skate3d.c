@@ -445,6 +445,7 @@ static const struct { char c; unsigned char r[7]; } GLY5[] = {
     { 'M', { 17, 27, 21, 21, 17, 17, 17 } }, { 'U', { 17, 17, 17, 17, 17, 17, 14 } }, { 'W', { 17, 17, 17, 21, 21, 27, 17 } }, { 'Y', { 17, 17, 10, 4, 4, 4, 4 } }, { 'Z', { 31, 1, 2, 4, 8, 16, 31 } }, { '-', { 0, 0, 0, 31, 0, 0, 0 } }, { 'T', { 31, 4, 4, 4, 4, 4, 4 } }, { '\'', { 4, 4, 8, 0, 0, 0, 0 } },
 };
 static int txt_lm;                       /* 1: lettering goes on the landmark's facade (building axes), 0: flat in world x/y/z */
+static int txt_mir;                      /* 1: mirror flat lettering left to right (a wall on the +z end is seen from behind) */
 static float txt_cx;
 static void TV(float x, float y, float z);
 static void sign_text(float cx, float y0, float z, float cell, const char *s, int r, int g, int b)
@@ -470,7 +471,7 @@ static void sign_text(float cx, float y0, float z, float cell, const char *s, in
 }
 static void TV(float x, float y, float z)
 {
-    if (!txt_lm) { V(x, y, z); return; }
+    if (!txt_lm) { V(txt_mir ? 2 * txt_cx - x : x, y, z); return; }
     float u = (2 * txt_cx - x) * lm_su;                     /* the viewer faces +v, so his right is -u */
     V(lmx + lux * u + lvx * z, y * lm_sh, lmz + luz * u + lvz * z);
 }
@@ -952,6 +953,28 @@ static void skate_draw(void);
 #define PICK_WORD "GABAGOOL"
 #endif
 static float GB[GBN][3]; static unsigned gb_got; static int gb_n, gb_count;
+/* The rideable surface under a pickup (the same shapes surf() uses, but without a deck overhead like the mall balcony): the
+ * slice floats 1.15 m over whatever is there, so one over a ramp rides above the ramp instead of sitting inside it. */
+static float gb_surf(float x, float z)
+{
+    float az = fabsf(z), qh = PK->qh, best = 0;
+    if (qh > 0) {
+        if (az >= AZ - 4.2f && az < AZ - 2.2f) { float u = (az - (AZ - 4.2f)) * 0.5f; if (u > 0.985f) u = 0.985f; return qh * (1 - sqrtf(1 - u * u)); }
+        if (az >= AZ - 2.2f) return qh;
+    }
+    for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 && x < o->x1 && z > o->z0 && z < o->z1 && o->h > best) best = o->h; }
+    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (b->floor != 1 && x > b->x0 && x < b->x1 && z > b->z0 && z < b->z1 && b->h > best) best = b->h; }
+    for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa && x < w->xb && z > w->za && z < w->zb) { float h = xw_h(w, x, z, 0); if (h > best) best = h; } }
+    for (int i = 0; i < PK->nramp; i++) {
+        const Ramp *r = &PK->ramp[i]; float dx = x - r->x, adz = fabsf(z - r->z);
+        if (fabsf(dx) >= r->hw || adz >= r->hd) continue;
+        float h;
+        if (r->kind == 0) h = r->h * (1 - adz / r->hd);
+        else { float td = r->hd * 0.4f; h = adz < td ? r->h : r->h * (r->hd - adz) / (r->hd - td); }
+        if (h > best) best = h;
+    }
+    return best;
+}
 /* Five slices a level, in one trail down the run. It used to be a ring round the area plus one over every rail and ramp (18),
  * which read as pick-up chores in a skating game rather than a line. Skate the middle and they come to you. */
 static void gb_place(void)
@@ -961,12 +984,15 @@ static void gb_place(void)
         float t = (i + 1.0f) / (GBN + 1.0f);
         float z = -(AZ - 7.0f) + t * 2.0f * (AZ - 7.0f);          /* spread down the whole run, in order */
         float x = sinf(i * 1.15f + 0.6f) * 2.4f;                   /* a gentle slalom, so the trail reads as a line to follow */
-        for (int k = 0; k < 8; k++) {                              /* never inside a block: step back along the run instead */
+        float dz = z < 0 ? 2.0f : -2.0f;
+        for (int k = 0; k < 16; k++) {                             /* never inside a block, a prop or a gap: step the same way until clear */
             int in = 0;
             for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - 1 && x < o->x1 + 1 && z > o->z0 - 1 && z < o->z1 + 1) in = 1; }
-            if (!in) break; z += z < 0 ? 2.0f : -2.0f;
+            for (int bi = 0; bi < nXB; bi++) { const XBox *b = &XB[bi]; if (b->floor != 1 && x > b->x0 - 0.8f && x < b->x1 + 0.8f && z > b->z0 - 0.8f && z < b->z1 + 0.8f) in = 1; }
+            if (in_pit(x, z)) in = 1;
+            if (!in) break; z += dz;
         }
-        GB[gb_n][0] = x; GB[gb_n][1] = 1.15f; GB[gb_n][2] = z; gb_n++;
+        GB[gb_n][0] = x; GB[gb_n][1] = gb_surf(x, z) + 1.15f; GB[gb_n][2] = z; gb_n++;
     }
 }
 static void gb_draw(void)
@@ -2750,56 +2776,66 @@ static void geo_pork(void)
     box(4.3f, 0, 0.7f, 4.9f, 1.0f, 1.3f, 68, 76, 72);                                                  /* bin */
     box(-3.4f, 0, 0.4f, -1.9f, 0.5f, 1.0f, 130, 94, 60);                                               /* crates */
 }
-/* What makes each of the four campaign places read as itself: set dressing along the far wall and the corners, on top of the
- * shared plaza. Same park physics underneath; only look changes. All of it is plain boxes and flat lettering. */
+/* What makes each of the four campaign places read as itself: a full-width facade with its big sign on the end the skater
+ * faces at spawn, on top of the quarter pipe deck where the ramp cannot hide it (the old rows stood on the ground behind
+ * the back wall at the -z end and were covered by the wall and the ramps). Same park physics underneath; only look changes. */
 static void level_dress(int which)
 {
-    /* Scenery that frames the level. Everything is placed on the arena: the back-wall rows run the full width, and the props
-     * stand at the same relative spots they had in the old 36 x 32 m park (SX / SZ turn an old coordinate into this arena's). */
     #define SX(v) ((v) * KX)
-    /* Old street coordinates scale to the arena, but the back row of the old 36 x 32 m park (-12 m and beyond) lands on
-     * the DECK of the far quarter pipe on these 68 m arenas: a 6 m brick wall stood straight across the vert ramp. The
-     * back rows now stand just outside the arena wall, which they rise over. */
-    #define SZ(v) ((v) < -12.0f ? -(AZ + 0.1f) - (-12.0f - (v)) * 0.35f : (v) * KZ)
-    box(-AX, 0, SZ(-16.1f), AX, 0.01f, SZ(-15.2f), 0, 0, 0);          /* (keeps the far strip's depth sorted under everything below) */
+    float qh = PK->qh;
+    int zs = cosf(PK->yaw / DEG) >= 0 ? 1 : -1;
+    float wz = zs * (AZ - 0.30f), z1 = zs * (AZ - 0.31f), tz = zs * (AZ - 0.32f);
+    txt_mir = zs > 0;
     switch (which & 3) {
-    case 0:   /* North Caldwell: hedge and trees along the back, stone gateposts, the pool out in the corner */
-        box(-AX, 0, SZ(-16.1f), AX, 1.7f, SZ(-15.2f), 44, 104, 56);
-        for (int i = 0; i < 5 * (int)(KX + 0.5f); i++) tree(-AX + 3.0f + i * (2 * AX - 6.0f) / (5 * (int)(KX + 0.5f) - 1), SZ(-14.2f), 1.3f);
-        for (int i = 0; i < 2; i++) { float x = SX(-2.9f + i * 5.4f); box(x, 0, AZ - 1.0f, x + 0.7f, 2.4f, AZ - 0.3f, 150, 130, 104); box(x - 0.1f, 2.4f, AZ - 1.1f, x + 0.8f, 2.6f, AZ - 0.2f, 190, 176, 150); box(x + 0.15f, 2.6f, AZ - 0.85f, x + 0.55f, 3.0f, AZ - 0.45f, 255, 244, 190); }
-        flat(AX - 12.0f, -AZ + 1.0f, AX - 3.0f, -AZ + 5.0f, 0.02f, 46, 138, 204);                   /* pool in the back corner, out of the skating lines: water, then the stone coping */
-        box(AX - 12.2f, 0, -AZ + 0.8f, AX - 2.8f, 0.1f, -AZ + 1.0f, 226, 218, 202); box(AX - 12.2f, 0, -AZ + 5.0f, AX - 2.8f, 0.1f, -AZ + 5.2f, 226, 218, 202);
-        box(AX - 12.2f, 0, -AZ + 1.0f, AX - 12.0f, 0.1f, -AZ + 5.0f, 226, 218, 202); box(AX - 3.0f, 0, -AZ + 1.0f, AX - 2.8f, 0.1f, -AZ + 5.0f, 226, 218, 202);
+    case 0:   /* North Caldwell: the Soprano house front, hedge, lit windows and the pool on the deck */
+        zq(-AX, 0, AX, 7.05f, wz, 198, 190, 172);
+        zq(-AX, 2.25f, AX, 2.8f, z1, 44, 104, 56);
+        for (int i = -1; i <= 1; i += 2) {
+            float x0 = i < 0 ? -20.0f : 15.0f, x1 = x0 + 5.0f;
+            zq(x0 - 0.25f, 2.55f, x1 + 0.25f, 3.95f, z1, 70, 56, 44);
+            zq(x0, 2.8f, x1, 3.7f, z1, 200, 238, 250);
+            zq((x0 + x1) * 0.5f - 0.06f, 2.8f, (x0 + x1) * 0.5f + 0.06f, 3.7f, z1, 70, 56, 44);
+        }
+        sign_text(0, 3.8f, tz, 0.28f, "NORTH CALDWELL", 60, 40, 24);
+        if (qh > 0) {                                                    /* the pool on the far corner of the deck */
+            float px0 = AX - 12.0f, px1 = AX - 3.0f, pz0 = AZ - 2.1f, pz1 = AZ - 0.45f;
+            if (zs < 0) { pz0 = -(AZ - 0.45f); pz1 = -(AZ - 2.1f); }
+            flat(px0, pz0, px1, pz1, qh + 0.03f, 46, 138, 204);
+            for (int i = 0; i < 3; i++) flat(px0 + 1.0f + i * 2.4f, pz0 + 0.5f + (i & 1) * 0.4f, px0 + 2.2f + i * 2.4f, pz0 + 0.75f + (i & 1) * 0.4f, qh + 0.04f, 120, 200, 238);
+        }
         break;
-    case 1:   /* Satriale's: a brick row with awnings and a PORK STORE board; hydrant and crates */
-        box(-AX, 0, SZ(-16.1f), AX, 6.0f, SZ(-15.0f), 144, 74, 58);
-        for (int i = 0; i < 12; i++) zq(-AX, 0.4f + i * 0.45f, AX, 0.45f + i * 0.45f, SZ(-14.98f), 126, 62, 48);
-        for (int i = 0; i < 12; i++) { float x0 = -AX + i * (AX / 6.0f), x1 = x0 + AX / 6.0f; BIND(0); BEGIN(GL_QUADS); C((i & 1) ? 240 : 38, (i & 1) ? 238 : 124, (i & 1) ? 232 : 66);
-            V(x0, 3.4f, SZ(-15.0f)); V(x1, 3.4f, SZ(-15.0f)); V(x1, 2.9f, SZ(-13.9f)); V(x1, 2.9f, SZ(-13.9f)); END(); }
-        box(-4.4f, 3.7f, SZ(-15.0f), 4.4f, 4.9f, SZ(-14.7f), 236, 230, 214); sign_text(0, 3.95f, SZ(-14.68f), 0.13f, "PORK STORE", 176, 36, 36);
-        box(SX(-14), 0, SZ(9.6f), SX(-14) + 0.35f, 0.7f, SZ(9.6f) + 0.35f, 200, 38, 38); prop(SX(-14) - 0.1f, SZ(9.6f) - 0.1f, SX(-14) + 0.45f, SZ(9.6f) + 0.45f, 0.8f); box(SX(-14) - 0.1f, 0.7f, SZ(9.6f) - 0.05f, SX(-14) + 0.45f, 0.8f, SZ(9.6f) + 0.4f, 200, 38, 38);
-        box(SX(12.5f), 0, SZ(-13.5f), SX(12.5f) + 1.6f, 0.5f, SZ(-13.5f) + 0.8f, 130, 94, 60); prop(SX(12.5f), SZ(-13.5f), SX(12.5f) + 1.6f, SZ(-13.5f) + 0.8f, 0.5f);
+    case 1:   /* Satriale's: brick front, striped awning and a big SATRIALE'S board; hydrant and crates in the park */
+        zq(-AX, 0, AX, 7.05f, wz, 144, 74, 58);
+        for (int i = 0; i < 8; i++) zq(-AX, 2.28f + i * 0.55f, AX, 2.34f + i * 0.55f, z1, 118, 58, 46);
+        for (int i = 0; i < 12; i++) { float x0 = -AX + i * (AX / 6.0f), x1 = x0 + AX / 6.0f; int on = i & 1;
+            zq(x0, 2.55f, x1, 3.35f, z1, on ? 240 : 38, on ? 238 : 124, on ? 232 : 66); }
+        zq(-11.0f, 3.55f, 11.0f, 5.95f, z1, 236, 230, 214);
+        zq(-11.0f, 3.55f, 11.0f, 3.68f, z1, 38, 124, 66); zq(-11.0f, 5.82f, 11.0f, 5.95f, z1, 38, 124, 66);
+        sign_text(0, 3.78f, tz, 0.26f, "SATRIALE'S", 176, 36, 36);
+        box(SX(-14), 0, 9.6f * KZ, SX(-14) + 0.35f, 0.7f, 9.6f * KZ + 0.35f, 200, 38, 38); prop(SX(-14) - 0.1f, 9.6f * KZ - 0.1f, SX(-14) + 0.45f, 9.6f * KZ + 0.45f, 0.8f); box(SX(-14) - 0.1f, 0.7f, 9.6f * KZ - 0.05f, SX(-14) + 0.45f, 0.8f, 9.6f * KZ + 0.4f, 200, 38, 38);
+        box(26.0f, 0, -25.5f, 27.6f, 0.5f, -24.7f, 130, 94, 60); prop(26.0f, -25.5f, 27.6f, -24.7f, 0.5f);
         break;
-    case 2:   /* Bada Bing: dark brick, neon strips, velvet rope posts */
-        box(-AX, 0, SZ(-16.1f), AX, 6.0f, SZ(-15.0f), 36, 24, 40);
-        for (int i = 0; i < 12; i++) zq(-AX, 0.4f + i * 0.45f, AX, 0.45f + i * 0.45f, SZ(-14.98f), 30, 20, 34);
-        box(-AX + 1, 4.1f, SZ(-15.0f), AX - 1, 4.2f, SZ(-14.9f), 255, 70, 170); box(-AX + 1, 4.5f, SZ(-15.0f), AX - 1, 4.6f, SZ(-14.9f), 70, 230, 255);
-        box(-3.2f, 2.0f, SZ(-15.0f), 3.2f, 3.6f, SZ(-14.8f), 24, 10, 20); sign_text(0, 2.12f, SZ(-14.78f), 0.17f, "OPEN", 70, 230, 255);
+    case 2:   /* Bada Bing: dark brick, neon lines and the big club sign; velvet rope posts along the side wall */
+        zq(-AX, 0, AX, 7.05f, wz, 36, 24, 40);
+        for (int i = 0; i < 7; i++) zq(-AX, 3.08f + i * 0.5f, AX, 3.14f + i * 0.5f, z1, 30, 20, 34);
+        zq(-AX, 3.12f, AX, 3.24f, z1, 70, 230, 255);
+        zq(-AX, 5.98f, AX, 6.1f, z1, 255, 70, 170);
+        zq(-10.5f, 3.2f, 10.5f, 5.9f, z1, 24, 10, 20);
+        sign_text(0, 3.45f, tz, 0.30f, "BADA BING", 255, 80, 170);
         for (int i = 0; i < 6; i++) { float x = AX - 1.5f, z = -9.0f + i * 3.6f; box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
         box(AX - 1.53f, 0.75f, -9.0f, AX - 1.43f, 0.82f, 9.0f, 170, 20, 40);   /* the rope runs along the side wall now, not across the vert ramp */
         break;
-    default:  /* Barone Sanitation: a chain-link yard, dumpsters and a truck with BARONE on the side */
-        box(-AX, 0, SZ(-16.1f), AX, 3.4f, SZ(-15.9f), 150, 154, 160);
-        for (int i = 0; i < 13; i++) box(-AX + i * (AX / 6.0f), 0, SZ(-16.1f), -AX + 0.1f + i * (AX / 6.0f), 3.8f, SZ(-15.9f), 90, 94, 100);
-        box(SX(-14.5f), 0, SZ(-14.6f), SX(-14.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); for (int dd = 0; dd < 3; dd++) prop(SX(-14.5f + dd * 4.0f), SZ(-14.6f), SX(-14.5f + dd * 4.0f) + 3.0f, SZ(-14.6f) + 1.8f, 1.4f); box(SX(-10.5f), 0, SZ(-14.6f), SX(-10.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 44, 124, 66); box(SX(-6.5f), 0, SZ(-14.6f), SX(-6.5f) + 3.0f, 1.4f, SZ(-14.6f) + 1.8f, 70, 74, 80);
-        box(SX(6.0f), 0.5f, SZ(-14.9f), SX(6.0f) + 8.5f, 3.3f, SZ(-14.9f) + 2.3f, 226, 226, 220); prop(SX(6.0f), SZ(-14.9f), SX(6.0f) + 10.8f, SZ(-14.9f) + 2.3f, 3.3f); box(SX(6.0f) + 8.5f, 0.5f, SZ(-14.9f), SX(6.0f) + 10.8f, 2.4f, SZ(-14.9f) + 2.3f, 214, 196, 70);
-        box(SX(6.0f) + 8.7f, 1.5f, SZ(-14.9f) + 2.28f, SX(6.0f) + 10.6f, 2.3f, SZ(-14.9f) + 2.3f, 160, 210, 226);
-        for (int i = 0; i < 3; i++) box(SX(6.0f) + 1.0f + i * 3.6f, 0, SZ(-14.9f) + 2.1f, SX(6.0f) + 2.2f + i * 3.6f, 0.9f, SZ(-14.9f) + 2.3f, 20, 20, 24);
-        sign_text(SX(6.0f) + 4.25f, 1.45f, SZ(-14.9f) + 2.32f, 0.19f, "BARONE", 40, 120, 70);
+    default:  /* Barone Sanitation: yard wall with its board, dumpsters painted on the wall */
+        zq(-AX, 0, AX, 7.05f, wz, 150, 154, 160);
+        for (int i = 0; i < 13; i++) { float x = -AX + i * (AX / 6.0f); zq(x, 2.25f, x + 0.12f, 7.05f, z1, 90, 94, 100); }
+        zq(-13.0f, 3.15f, 13.0f, 5.75f, z1, 236, 236, 224);
+        zq(-13.0f, 3.15f, 13.0f, 3.29f, z1, 40, 120, 70); zq(-13.0f, 5.61f, 13.0f, 5.75f, z1, 40, 120, 70);
+        sign_text(0, 3.75f, tz, 0.21f, "BARONE SANITATION", 40, 120, 70);
+        for (int i = 0; i < 3; i++) { float x = -30.0f + i * 7.0f; zq(x, 2.15f, x + 4.0f, 3.35f, z1, 44, 124, 66); zq(x, 3.35f, x + 4.0f, 3.55f, z1, 30, 90, 50); }
         break;
     }
     #undef SX
-    #undef SZ
+    txt_mir = 0;
 }
 static int scenes_built;
 static void scenes_build(void)

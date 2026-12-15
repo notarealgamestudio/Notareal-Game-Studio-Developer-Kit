@@ -1,3 +1,32 @@
+## 2026-12-15 - Freebuff - Tony Soprano DS: gabagool under ramps and area signs hidden behind the back wall
+
+Owner: the gabagool at Bada Bing is stuck under a ramp, so the level cannot be finished and the ending cannot be reached; check the
+other levels for unreachable goals; the signs that show what each area is are covered up by ramps, so the levels look like ordinary
+skateparks.
+
+1. **Gabagool under ramps.** `gb_place()` in `ds/engine/skate3d/source/skate3d.c` placed every slice at 1.15 m and moved it
+   only away from the two obstacle blocks. Bada Bing's middle slice sat inside the central funbox (top 1.6 m) and North Caldwell's
+   second slice sat inside the ramp at (0, -10) (surface 1.22 m). A new `gb_surf()` returns the rideable surface at the slice
+   position (quarter pipe, ramps, wedges, blocks, boxes) and the slice is placed 1.15 m above it; the clear-spot loop now steps
+   clear of obstacle blocks, non-floor boxes, props and gap pits in one fixed direction. Seen in DeSmuME on the release ROM:
+   Bada Bing slices at y 1.15, 1.62, 2.75, 1.15, 1.15; North Caldwell 1.15, 2.37, 1.15, 1.62, 1.15; riding over the Bada Bing
+   funbox collected its slice (`gb_count` 0 -> 1, `gb_got` 4). All seven letters on each of the five levels were checked against
+   the same surface model and are reachable.
+2. **Hidden area signs.** The per-level dressing rows and the landmark buildings stood behind the 6-7 m end wall (and the rows were
+   at the -z end, behind the skater on 3 of the 4 levels), so the quarter pipe and wall covered them. `level_dress()` now draws a
+   full-width themed facade with its large sign on the end the skater faces at spawn, on top of the quarter pipe deck (`|z| = AZ - 0.30`,
+   up to 7.05 m): NORTH CALDWELL (house front, windows, hedge), SATRIALE'S (brick, awning, board), BADA BING (dark brick, neon
+   lines, sign), BARONE SANITATION (yard wall, dumpsters, board). Signs sit at 3.4-5.9 m above the 2.2-3.0 m ramp. Flat text on
+   a +z wall is mirrored (`txt_mir`) so it reads correctly. The pool moved onto the North Caldwell deck corner; the hydrant, crates
+   and rope posts stay; hidden rows and their invisible props are removed. Seen in DeSmuME: all four facades and signs draw clearly
+   from the centre of each level.
+3. **Build.** BlocksDS `make` in `ds/engine/skate3d`, then `node ds/tools/build_soprano.js`: DS
+   `glorified_crew.nds` 584,068 B md5 `5f99ec118c694f601a06f5c18af98dee`, verify ok, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC;
+   N64 `glorified_crew.z64` unchanged 2,101,248 B `5d95c20bc59aa7a2dc4e06dce28fb2f7`. Tests: test_skate_pro 24/24, test_skate_thps
+   32/32, test_rom_markers 34/34; test_skate_levels 44/45 with one pre-existing failure (N64 template older than its source).
+   Pack `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt. NOT VERIFIED: RG DS Plus, sound, a full run to the ending,
+   every pickup and letter collected in real play.
+
 ## 2026-12-15 - Freebuff - ICW: no freeze while driving, and every person's talk opens the answers
 
 Owner: the game froze again while driving in Lakewood at 90 km/h, and many people have no conversation options.

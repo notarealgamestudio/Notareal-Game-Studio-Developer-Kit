@@ -1,5 +1,35 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## Gabagool under ramps and the area signs behind the walls (2026-12-15)
+Owner: "at the bada bing the gabagool is stuck under a ramp"; earlier: a goal that cannot be reached stops the ending, and the signs
+that show what each level is are covered up by ramps, so every level looks like a plain skatepark.
+
+1. **Gabagool inside ramps.** `gb_place()` in `skate3d.c` put every slice at a fixed 1.15 m height and only moved it away from the
+   level's two obstacle blocks. On Bada Bing the middle slice at (0.57, 0) landed inside the central funbox ramp (top 1.6 m), and on
+   North Caldwell the second slice at (2.36, -9) landed inside the ramp at (0, -10) (surface 1.22 m); a slice under a ramp surface
+   cannot be collected on the way over it. Now `gb_surf()` reads the rideable surface at the slice's spot (quarter pipe, ramps,
+   wedges, blocks, boxes) and the slice floats 1.15 m above it. Placement also steps clear of obstacle blocks, non-floor boxes, props
+   and gap pits with one fixed step direction (the old loop could bounce back and forth near zero). Checked the actual placements in
+   the ROM: Bada Bing slices now at y 1.15, 1.62, 2.75, 1.15, 1.15, and North Caldwell 1.15, 2.37, 1.15, 1.62, 1.15; every one is
+   above its surface. In DeSmuME, riding the Bada Bing funbox top over the middle slice collected it (`gb_count` 0 -> 1, `gb_got` 4).
+   All letters on all five levels were also checked against the same surface model: all are above their ground and in reach.
+2. **Area signs hidden by ramps and the back wall.** The dressing rows (brick row, PORK STORE sign, OPEN sign, BARONE truck) were
+   drawn on the ground behind the 6-7 m end wall at the -z end, which is also the end behind the player on three of the four levels,
+   and the landmark buildings stood beyond the wall so only their roof showed. The new `level_dress()` draws a full-width facade on the
+   end the skater faces at spawn, on top of the quarter pipe deck (`|z| = AZ - 0.30`, from the deck up to 7.05 m): North Caldwell
+   house front with windows and NORTH CALDWELL, Satriale's brick front with striped awning and SATRIALE'S, Bada Bing dark brick with
+   neon lines and BADA BING, Barone yard wall with dumpsters and BARONE SANITATION. The signs sit at 3.4-5.9 m, clear of the
+   2.2-3.0 m quarter pipe. Flat lettering on a +z wall is mirrored with `txt_mir` so it reads the right way from the park; the
+   pool moved onto the deck corner in North Caldwell; the Satriale's hydrant and crates and the Bada Bing rope posts stay in the park
+   and the hidden rows (and their invisible solid props) are gone. Seen in DeSmuME: all four facades and signs render clearly from the
+   centre of each level; the game boots normally and the Bada Bing pickup collects.
+3. **Build.** `make` in `ds/engine/skate3d` (BlocksDS), then `node ds/tools/build_soprano.js`:
+   `ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` 584,068 B, md5 `5f99ec118c694f601a06f5c18af98dee`, sections
+   SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC; N64 `glorified_crew.z64` unchanged (2,101,248 B, md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`).
+   Tests: test_skate_pro 24/24, test_skate_thps 32/32, test_rom_markers 34/34; test_skate_levels 44/45 with one pre-existing
+   timing failure (the N64 template `ds/engine/skate64/nr_skate64_n64.z64` is dated before its source; not touched here).
+   Not verified: the RG DS Plus, sound, a full run through to the ending, and every pickup collected in real play.
+
 ## Manuals, vert air, the coping grind, the Bada Bing wall and the dancers (2026-12-11, eighth pass)
 Owner: "I still don't seem to be able to do a manual or a nose manual, and when you grind on the vert ramps it's still
 sometimes comes to a full stop, you still don't really catch any air and the bottle being has a wall covering up part of

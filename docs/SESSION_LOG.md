@@ -1,3 +1,31 @@
+## 2026-12-15 - Freebuff - WP-7.116: ICW detailed lapdance routine at the club
+
+Owner: "how is a dance in a gentlemans club a sexually explicit thing? it's literally in GTA 5. it's a core part of the storyline in rewriting"
+
+1. **Lap dance routine (`rooms.c`).** The $40 lap dance at the Palomino is now six staged, fully dressed moves (SLOW
+   SWAY, LOOK BACK, CHAIR DIP, CLOSE SWAY, SPIN, FINAL DIP), 150 frames each, with `lap_pose()` and `lap_yaw()` poses,
+   eased transitions, position changes and a camera cut per move (`LAP_CAM`: wide, medium, low side, close, wide, low
+   side). The room was dressed with velvet curtains, a brass pole, a couch, a light pool under the dancer and a bouncer
+   silhouette at the curtain gap shown while he is watching. The pick screen now reads "LAP DANCE $40" with five short
+   instruction lines that fit the screen.
+2. **Controls and rules.** A keeps the beat: a marker travels across a bar with a gold band; A inside the band
+   (frame % 40 >= 24) adds like (+1, +2 at combo 6), raises COMBO and shows a reaction line; a miss resets the combo.
+   X leans in for +3 like with a 40% bouncer look (red warning, silhouette); three catches eject you. B stops. All six
+   moves run even when like fills; finishing adds +2 to `club_like` and keeps the existing number-chance formula.
+3. **Room test hook.** `note`/`note_title` moved above the `MEAL_TEST`/`CLUB_TEST` blocks so `CLUB_TEST` compiles;
+   `SCENE_TEST == 3` sets `money = 200` for the pay screen.
+4. **Boot order (`main.c`).** The title menu now shows at launch: frame 120 no-key boot is the title menu, with no
+   boot film. The intro runs after 300 idle frames on the title as an attract loop, skipped by A/START/touch; test
+   builds skip it.
+5. **Build and checks.** Headless DeSmuME with `-DROOM_TEST=13 -DCLUB_TEST -DROOM_PARTNER=2`: paying takes money 500
+   -> 460; the six moves advance with camera cuts; beat hits raise like and combo; X shows the lean-in line, the red
+   bouncer warning and silhouette; three catches return the note "The bouncer has your arm..."; a finished dance gives
+   `club_like` 0 -> 2 and `club_num` 1 with Ronda's number note in the room. Release ROM 2,257,284 B md5
+   `abd92e47449b9e17ddd5f599e6756d88`, copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December
+   pack (7,645,804 B md5 `584946bd`). Frame 120 no-key boot is the title menu; the attract intro returns to the menu.
+   Tests: test_fixes, test_rom_markers, test_knowledge, test_tasks, test_packfile (see commit). NOT VERIFIED: the
+   RG DS Plus, sound, real-pad play, cartridge saves.
+
 ## 2026-12-15 - Freebuff - WP-7.115: ICW cinematic entrances, deeper romance talk and first-morning cutscene
 
 Owner: "icw needs more cinematic entrances for wrestlers, more in depth dialogue options once you go from friendship to romance, a cutscene that implies you had sex with your partner the morning after you start dating someone, and most importantly a detailed lapdance you can buy from the dancers at the stripclub."

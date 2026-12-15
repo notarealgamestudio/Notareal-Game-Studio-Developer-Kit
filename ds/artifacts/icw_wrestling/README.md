@@ -1,6 +1,19 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build: 2,254,212 B, md5 `1bee200b`. Every wrestler's entrance now cuts through
+The file here is the latest 15 December build: 2,257,284 B, md5 `abd92e47`. The $40 lap dance in the Palomino's
+private room is now a full six-move routine from Ronda or Mariah (SLOW SWAY, LOOK BACK, CHAIR DIP, CLOSE SWAY, SPIN,
+FINAL DIP), fully dressed, each move with its own camera shot and line. Press A as the marker crosses the gold band to
+keep her tempo and build a combo and like bar; X leans in close for more like but the bouncer may look through the
+gap, and three catches put you on the pavement. Finishing keeps the same like bonus and number hand-off. The title menu
+now shows on launch (no boot film); the intro plays after the title as a skippable attract loop. Seen in DeSmuME on
+test builds: the six moves and camera cuts, beat hits and misses, lean-in, the red bouncer warning and silhouette,
+ejection, the number note in the room, and the frame 120 title menu. Not verified: the RG DS Plus, sound, real-pad
+play, cartridge saves. Screenshots: `screens/icw_lap_pick.png`, `screens/icw_lap_sway.png`,
+`screens/icw_lap_lookback.png`, `screens/icw_lap_chaidip.png`, `screens/icw_lap_close.png`, `screens/icw_lap_spin.png`,
+`screens/icw_lap_finaldip.png`, `screens/icw_lap_leanin.png`, `screens/icw_lap_bouncer.png`,
+`screens/icw_lap_number.png`, `screens/icw_lap_ejected.png`, `screens/icw_boot_menu.png`.
+
+The build before it was: 2,254,212 B, md5 `1bee200b`. Every wrestler's entrance now cuts through
 four camera shots (stage push-in under the tron, side ramp dolly, low ringside steps/apron angle and tight ring shot)
 with chasing ramp-edge bulbs (red for heels), a follow-spot cone and pool, and richer pyro (red strobe, side columns,
 third-tier taller columns, side jets and falling sparks). A dating partner now offers TALK ABOUT US, a four-topic

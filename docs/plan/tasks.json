@@ -2846,11 +2846,12 @@
       "depends": [
         "WP-7.17"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: build the detailed lapdance routine (non-explicit, fully dressed)."
+      "notes": "Done 2026-12-15: six-move lap dance routine (fully dressed) with per-move camera cuts, beat bar/combo, lean-in + bouncer risk, ejection, number hand-off; room dressed; CLUB_TEST hook fixed; title menu now shows at boot with intro as skippable attract loop.",
+      "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,257,284 B md5 abd92e47449b9e17ddd5f599e6756d88. Seen in DeSmuME ROOM_TEST=13 CLUB_TEST: money 500 -> 460, six moves and camera cuts, beat hits, lean-in/bouncer warning + silhouette, ejection note, finish club_like 0 -> 2 and club_num 1; frame 120 boot is title menu. Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
     }
   ]
 }

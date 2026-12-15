@@ -1600,3 +1600,33 @@ importantly a detailed lapdance you can buy from the dancers at the stripclub."
   boot reaches the main menu by frame 1450 (the normal ICW intro). Shots: `ds/artifacts/icw_wrestling/screens/`
   `icw_entrance_*`, `icw_romance_*`, `icw_morning_after_1..4`, `icw_morning_later_wake`, `icw_boot_menu`.
   NOT VERIFIED: RG DS Plus, sound, real-pad play, cartridge saves.
+
+
+## Detailed lapdance routine at the Palomino (2026-12-15, WP-7.116)
+
+Owner: "how is a dance in a gentlemans club a sexually explicit thing? it's literally in GTA 5. it's a core part of the
+storyline in rewriting"
+
+- **Routine (`rooms.c`):** the $40 lap dance is now six staged moves — SLOW SWAY, LOOK BACK, CHAIR DIP, CLOSE SWAY,
+  SPIN, FINAL DIP — each 150 frames with its own pose helper `lap_pose()`, yaw helper `lap_yaw()`, position and
+  camera cut (`LAP_CAM`: wide, medium, low side, close, wide, low side), eased entry between moves and one line of
+  narration per move. She stays dressed throughout (no nudity, no sex act).
+- **Controls:** A keeps the beat. A marker travels across a bar and a gold window; pressing A inside the gold window
+  (frame % 40 >= 24) scores a hit (+1 like, +2 at combo 6), raises COMBO and shows a reaction line; a miss resets the
+  combo. X leans in (+3 like) with a 40% chance the bouncer sees it (red "THE BOUNCER IS WATCHING", bouncer
+  silhouette at the curtain gap); three catches eject you. B stops the dance. The routine now runs all six moves even
+  when the like bar fills; finishing adds +2 to saved `club_like` and keeps the number hand-off and chance formula.
+- **Room art (`rooms.c`):** velvet curtains, brass pole, couch, warm light pool under the dancer tracking her
+  position, camera cuts, and the bouncer figure moved inside the wide shot so he is visible at the right edge.
+  Pick screen text now fits ("LAP DANCE $40", five short instruction lines).
+- **Test hook fix (`rooms.c`):** `note`/`note_title` are now declared before the `MEAL_TEST`/`CLUB_TEST` blocks so the
+  `CLUB_TEST` room test build compiles; `SCENE_TEST == 3` sets `money = 200` so the dance can be paid for.
+- **Boot order (`main.c`):** the menu now shows on launch (frame 120 no-key shot is the title menu). The intro runs
+  after 300 idle frames on the title as an attract loop, skippable with A/START/touch; test builds skip it.
+- **Checks (headless DeSmuME, `-DROOM_TEST=13 -DCLUB_TEST -DROOM_PARTNER=2` and `-DSCENE_TEST=3`):** money 500 -> 460
+  on paying; six moves advance with the camera cuts; beat hits raise like/combo; X shows the lean-in text and the
+  bouncer warning with the silhouette; three catches eject to the room note "The bouncer has your arm..."; a finished
+  dance gives `club_like` 0 -> 2 and `club_num` 1 with Ronda's number note in the private room. Release ROM 2,257,284 B
+  md5 `abd92e47449b9e17ddd5f599e6756d88`; frame 120 no-key boot is the title menu; intro returns to the menu after it
+  finishes. Shots: `ds/artifacts/icw_wrestling/screens/icw_lap_*`, `icw_boot_menu.png`. NOT VERIFIED: RG DS Plus,
+  sound, real-pad play, cartridge saves.

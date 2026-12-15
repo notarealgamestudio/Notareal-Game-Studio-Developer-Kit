@@ -2832,6 +2832,25 @@
       "updated": "2026-12-15",
       "notes": "Done 2026-12-15: entrance director (ramp lights, spotlight, pyro tiers, 4-shot camera), EXT_ROMANCE/romance_talk with 4 topics, morning_after_scene once with club_num bit 2 then short wake scene. Lapdance request not built (explicit sexual content).",
       "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,254,212 B md5 1bee200b80426e843e5f8d52f22bd05d. Seen in DeSmuME: entrance cameras/lights/pyro/sparks, 7-row dating list, 4-topic romance talk, 4-beat morning cutscene once then short wake scene (flag 0 -> 4). Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
+    },
+    {
+      "id": "WP-7.116",
+      "phase": 7,
+      "title": "ICW: detailed lapdance routine at the club",
+      "start_from": [
+        "ds/icw_source/source/rooms.c"
+      ],
+      "deliverable": "The buyable lap dance at the Palomino plays a full choreographed routine: six staged moves with camera cuts, a rhythm prompt, dancer reactions, the like bar, lean-in and bouncer risk, ending in the same number hand-off",
+      "done_when": "in DeSmuME paying $40 at the private room plays the six-move routine with named moves, changing poses and camera shots, the beat prompt changes the like bar, lean-in can bring the bouncer, and the dance ends back in the room",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.17"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Claimed 2026-12-15: build the detailed lapdance routine (non-explicit, fully dressed)."
     }
   ]
 }

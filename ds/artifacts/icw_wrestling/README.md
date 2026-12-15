@@ -1,6 +1,21 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build: 2,257,284 B, md5 `abd92e47`. The $40 lap dance in the Palomino's
+The file here is the latest 15 December build: 2,259,332 B, md5 `baf88bf3`. The $40 lap dance in the Palomino's
+private room now follows GTA V's private dance: one song of six fully dressed moves (SLOW SWAY, LOOK BACK, CHAIR DIP,
+CLOSE SWAY, SPIN, FINAL DIP) with camera cuts; hold A to flirt (safe, slow) or hold X to touch (fast), switching
+A/X for a small bonus; the LIKE bar in the lower-right carries over between songs; the bouncer walks past the gap
+in the curtain and watches it, and ten frames of touching while he watches is a catch, with three catches throwing
+you out. At song end a full bar offers GO WITH HER (the night-out date) or DOUBLE DANCE $40 (both dancers on stage
+with a second track), and leaving full gets her number; an unfilled bar offers ANOTHER DANCE $40. Seen in DeSmuME
+on test builds: LIKE fill by touch and flirt, the red catch warning at 1/3 and 2/3, ejection, the full and unfilled
+end menus, DOUBLE DANCE with both dancers, GO WITH HER through WHERE TO? and the date beats to dating, and the
+napkin-number note. Not verified: the RG DS Plus, sound, real-pad play, cartridge saves. Screenshots:
+`screens/icw_lap_pick.png`, `screens/icw_lap_sway.png`, `screens/icw_lap_watch.png`, `screens/icw_lap_caught.png`,
+`screens/icw_lap_ejected.png`, `screens/icw_lap_end_full.png`, `screens/icw_lap_end_notfull.png`,
+`screens/icw_lap_double.png`, `screens/icw_lap_go_with_her.png`, `screens/icw_lap_number.png`,
+`screens/icw_boot_menu.png`.
+
+The build before it was: 2,257,284 B, md5 `abd92e47`. The $40 lap dance in the Palomino's The $40 lap dance in the Palomino's
 private room is now a full six-move routine from Ronda or Mariah (SLOW SWAY, LOOK BACK, CHAIR DIP, CLOSE SWAY, SPIN,
 FINAL DIP), fully dressed, each move with its own camera shot and line. Press A as the marker crosses the gold band to
 keep her tempo and build a combo and like bar; X leans in close for more like but the bouncer may look through the

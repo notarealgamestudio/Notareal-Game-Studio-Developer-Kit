@@ -1630,3 +1630,36 @@ storyline in rewriting"
   md5 `abd92e47449b9e17ddd5f599e6756d88`; frame 120 no-key boot is the title menu; intro returns to the menu after it
   finishes. Shots: `ds/artifacts/icw_wrestling/screens/icw_lap_*`, `icw_boot_menu.png`. NOT VERIFIED: RG DS Plus,
   sound, real-pad play, cartridge saves.
+
+
+## GTA V-style private dance at the Palomino (2026-12-15, WP-7.117)
+
+Owner: "research how it works in GTA 5 and make it as similar as possible gameplay wise"
+
+- **Research:** GTA V's Vanilla Unicorn private dance costs $40 per song. The LIKE bar sits in the lower right. Hold
+  touch (RT/R2) to fill it faster and flirt (A/X) to fill it slowly but safely; alternating helps. The bouncer walks
+  past a gap in the curtain and watches it: touching while he watches gets you caught, and three catches throw you
+  out. LIKE carries over between songs. At song end a full bar offers going home with her or another dance and gets
+  her number; a double dance brings a second dancer in.
+- **Song and fill (`rooms.c`):** `club_lap_run()` keeps the six fully dressed moves (`lap_pose`/`lap_yaw`, camera
+  cuts) at 200 frames each (1,200 per song). `fill` 0..100 starts at `club_like[who]*10` and carries across songs;
+  hold A = flirt (+0.085/frame), hold X = touch (+0.22/frame), switching between them after 10+ frames adds +2. At
+  song end `club_like` saves `round(fill)/10`.
+- **Bouncer gap:** patrol `bt` 0..369 = away (0..209), walking past (210..249), watching the gap (250..319), moving
+  on (320..369). Ten frames of touch while watching = one catch: bell, red "HE SAW YOU! WATCH THE GAP", message and
+  `bt=0`. Three catches eject to "The bouncer has your arm. You are on the pavement...". Flirt is always safe. 3D
+  room adds a lit curtain gap, a bouncer silhouette sliding past and an eye glint while watching.
+- **HUD:** LAP DANCE name (+ DOUBLE), move n/6 name, song progress bar, bouncer status (AWAY / WALKING PAST /
+  WATCHING THE GAP / MOVING ON / red warning), CAUGHT n/3, reaction line, control hints, and the pink LIKE bar in the
+  lower-right corner with percent.
+- **End-of-song menu:** full bar: A GO WITH HER (`life_take_out(npc_fs_of_cast(DANCER[who]))` -> WHERE TO? date,
+  sets dating, money cost, morning reset; cancelling returns to the menu), X DOUBLE DANCE $40 (second dancer `who2`
+  mirrored and offset, wide camera, +2 `club_like[who2]`), B LEAVE (first time sets `club_num` bit and gives the
+  napkin number; already owned: kiss). Unfilled: A ANOTHER DANCE $40, B LEAVE ("The LIKE bar was not full.").
+- **Checks (headless DeSmuME, `-DROOM_TEST=13 -DCLUB_TEST -DROOM_PARTNER=2`):** money 500 -> 460 on paying; LIKE
+  13% after 60 frames of touch then 100% via flirt and `club_like` 10; catch warnings at 1/3 and 2/3 and third catch
+  ejected to the bouncer note; full end menu; double dance 460 -> 420 with both dancers and DOUBLE; GO WITH HER ->
+  WHERE TO? -> THE DINER ($10, money 450) -> three beats -> dating 26 and the "takes your arm" note; full-bar leave
+  gave `club_num` 1 and the napkin number; unfilled leave gave the not-full note. Release ROM 2,259,332 B md5
+  `baf88bf3f3e2358a318e7ed1d9fc2a72`. Shots: `ds/artifacts/icw_wrestling/screens/icw_lap_*`. NOT VERIFIED: RG DS
+  Plus, sound, real-pad play, cartridge saves.

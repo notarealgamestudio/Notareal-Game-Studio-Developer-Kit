@@ -1,6 +1,6 @@
 # ROM pack (15 December 2026): `Notareal_ROMs_all_updated_2026-12-15.zip`
 
-7,645,804 B, md5 `584946bd`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
+7,647,751 B, md5 `c474d83c`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
 
 - **Legend of Stevie (DS)** 268,164 B `35562a2a`. New: the second walk-in guardian dungeon, the **Sunken Desert** on
   the south-west plateau (x -140..-100, z 88..132, entrance about (-120, 134), marked DESERT on the slate map),
@@ -27,15 +27,15 @@
   Seen in DeSmuME: the Bada Bing funbox slice collects (gb_count 0 -> 1), all four signs draw clearly, boot is normal.
   Not verified: the RG DS Plus, sound, a full run to the ending, the other pickups in real play. The N64 file is
   unchanged.
-- **ICW Indie Promotion** 2,257,284 B `abd92e47`. The $40 lap dance in the Palomino's private room is now a full
-  six-move routine from Ronda or Mariah (SLOW SWAY, LOOK BACK, CHAIR DIP, CLOSE SWAY, SPIN, FINAL DIP), each with its
-  own camera shot and line, fully dressed. Press A as the marker crosses the gold band to keep her tempo and build a
-  combo and like bar; X leans in close for more like but the bouncer may look through the gap, and three catches put
-  you on the pavement. Finishing the dance keeps the same like bonus and number hand-off. The title menu now shows on
-  launch (no boot film); the intro plays after the title as a skippable attract loop. Still in it: cinematic entrances,
-  TALK ABOUT US romance talk, the first-morning cutscene, Viper Bros, no road freeze and everyone's friendship
-  answers saving. Seen in DeSmuME on test builds: the six moves and camera cuts, beat hits and misses, lean-in and the
-  bouncer, ejection, the number hand-off, and the frame 120 title menu. Not verified: the RG DS Plus, sound, playing
-  by hand.
+- **ICW Indie Promotion** 2,259,332 B `baf88bf3`. The $40 lap dance in the Palomino's private room now follows
+  GTA V's private dance: one song of six fully dressed moves with camera cuts, hold A to flirt (safe, slow) or hold
+  X to touch (fast), switching for a bonus, a LIKE bar in the lower-right that carries over between songs, and a
+  bouncer who walks past the curtain gap and watches it; touching while he watches gets you caught and three catches
+  throw you out. At the end of the song a full bar offers GO WITH HER (a night out date) or DOUBLE DANCE ($40, both
+  dancers), and leaving full gets her number; an unfilled bar offers ANOTHER DANCE for $40. Still in it: cinematic
+  entrances, TALK ABOUT US romance talk, the first-morning cutscene, Viper Bros, no road freeze and everyone's
+  friendship answers saving. Seen in DeSmuME on test builds: LIKE fill, bouncer warning and ejection, the end menus,
+  the double dance with both dancers, GO WITH HER into the date, the number note. Not verified: the RG DS Plus,
+  sound, playing by hand.
 
 Every other file is the earlier pack, byte for byte.

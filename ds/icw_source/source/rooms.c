@@ -921,12 +921,15 @@ static const char *club_tip_run(u16 *sub)
 }
 
 /* ---- the private room: the lap dance, and the number -------------------------------------------- */
-/* The $40 lap dance is a full routine: six staged moves with a camera cut on each, a beat bar the
- * player keeps with A, a lean-in on X that warms her faster but can bring the bouncer, the like bar
- * and the same number hand-off at the end. She stays dressed throughout. */
+/* Built on GTA V's Vanilla Unicorn private dance: $40 for one song. Hold A to flirt (safe, slow) and
+ * hold X to touch (fast, and the LIKE bar fills faster), switching between them for a small bonus.
+ * The bouncer walks past a gap in the curtain and watches through it; touching while he watches gets
+ * you caught. Three catches and you are thrown out. The LIKE bar sits in the lower-right corner and
+ * carries over between visits. At the end of the song a full bar offers GO WITH HER or a DOUBLE
+ * DANCE (both dancers, $40), and an unfilled bar offers another dance for $40. Leaving with a full
+ * bar gets her number. She stays dressed throughout. */
 #define LAP_MOVES 6
-#define LAP_MOVE_F 150
-#define LAP_BEAT 40
+#define LAP_MOVE_F 200
 static const char *const LAP_NAME[LAP_MOVES] = { "SLOW SWAY", "LOOK BACK", "CHAIR DIP", "CLOSE SWAY", "SPIN", "FINAL DIP" };
 static const char *const LAP_LINE[LAP_MOVES] = {
     "She finds the beat and sways on the spot.",
@@ -1003,9 +1006,22 @@ static float lap_yaw(int m, float k)
     return 180.0f;
 }
 
+/* mirror a pose left-to-right for the second dancer in a double dance */
+static void lap_mirror(Pose *p)
+{
+    float t;
+    t = p->sh[0]; p->sh[0] = p->sh[1]; p->sh[1] = t;
+    t = p->roll[0]; p->roll[0] = p->roll[1]; p->roll[1] = t;
+    t = p->el[0]; p->el[0] = p->el[1]; p->el[1] = t;
+    t = p->hip[0]; p->hip[0] = p->hip[1]; p->hip[1] = t;
+    t = p->hroll[0]; p->hroll[0] = p->hroll[1]; p->hroll[1] = t;
+    t = p->kn[0]; p->kn[0] = p->kn[1]; p->kn[1] = t;
+    p->twist = -p->twist; p->hipy = -p->hipy; p->bank = -p->bank;
+}
+
 static const char *club_lap_run(u16 *sub, int player)
 {
-    static char out[128];
+    static char out[160];
     int who = 0;
     (void)player;
     while (1) {                                                  /* pick her and pay */
@@ -1018,11 +1034,11 @@ static const char *club_lap_run(u16 *sub, int player)
         draw_text(fb, font_big_bin, 68, 36, dancer_name(who), RGB15(31, 22, 24));
         like_bar(fb, 68, 54, 140, club_like[who], 10);
         draw_text(fb, font_ui_bin, 68, 68, "LAP DANCE  $40", money >= 40 ? RGB15(31, 27, 8) : RGB15(15, 10, 10));
-        draw_text(fb, font_ui_bin, 12, 100, "Forty dollars buys one lap dance.", RGB15(26, 24, 26));
-        draw_text(fb, font_ui_bin, 12, 112, "Press A on the beat to keep her tempo.", RGB15(22, 20, 24));
-        draw_text(fb, font_ui_bin, 12, 124, "X leans in close; the bouncer may see.", RGB15(22, 20, 24));
-        draw_text(fb, font_ui_bin, 12, 136, "Three catches and you are out. Fill her", RGB15(22, 20, 24));
-        draw_text(fb, font_ui_bin, 12, 148, "bar and she may write her number down.", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 100, "Forty dollars buys one private lap dance.", RGB15(26, 24, 26));
+        draw_text(fb, font_ui_bin, 12, 112, "Hold A to FLIRT (safe). Hold X to TOUCH.", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 124, "Touch fills LIKE faster. Watch the curtain", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 136, "gap: the bouncer throws you out on the", RGB15(22, 20, 24));
+        draw_text(fb, font_ui_bin, 12, 148, "third catch. Fill LIKE to leave with her.", RGB15(22, 20, 24));
         draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO", RGB15(24, 18, 20));
         draw_text(fb, font_ui_bin, 6, 176, money >= 40 ? "A: PAY $40   B: BACK" : "A: $40   B: BACK", RGB15(28, 26, 12));
         ui_flip(sub);
@@ -1039,139 +1055,221 @@ static const char *club_lap_run(u16 *sub, int player)
         }
     }
 dance:;
-    int like = 0, caught = 0, warn = 0, over = 0, combo = 0;
-    int move_i = 0, t = 0, blend = 16, msg_t = 0;
-    char msg[80]; msg[0] = 0;
-    const Look *lk = dancer_look(who);
-    Pose p, p0; memset(&p, 0, sizeof p); lap_pose(0, 0, &p); p0 = p;
-    float curyaw = 180, p0yaw = 180, curx = LAP_X[0], curz = LAP_Z[0], p0x = curx, p0z = curz;
-    glClearColor(4, 1, 6, 31);
-    while (!over) {
-        frame++; input_scan();
-        u32 kd = keys_down();
-        if (kd & KEY_B) { over = 2; break; }
-        if (kd & KEY_A) {
-            if ((int)(frame % LAP_BEAT) >= 24) {
-                combo++;
-                like += combo >= 6 ? 2 : 1; if (like > 10) like = 10;
-                sfx(SFX_OK);
-                if (combo >= 6) strcpy(msg, "Perfect! She is matching your rhythm now.");
-                else if (combo >= 3) strcpy(msg, "Right on the beat. She smiles.");
-                else strcpy(msg, "You catch the beat.");
-                msg_t = 55;
-            } else {
-                combo = 0; sfx(SFX_BELL);
-                strcpy(msg, "Off the beat. She raises an eyebrow.");
-                msg_t = 55;
+    int who2 = (who + 1) % CLUB_N;
+    float fill = club_like[who] * 10.0f;
+    if (fill > 100.0f) fill = 100.0f;
+    int caught = 0, dbl = 0;
+    while (1) {                                                  /* one song; loops for another or a double dance */
+        int move_i = 0, t = 0, blend = 16, msg_t = 0, warn = 0;
+        int bt = 0, last_act = 0, since_switch = 100, touch_seen = 0, over = 0, full_said = 0;
+        char msg[80]; msg[0] = 0;
+        const Look *lk = dancer_look(who), *lk2 = dancer_look(who2);
+        Pose p, p0; memset(&p, 0, sizeof p); lap_pose(0, 0, &p); p0 = p;
+        float curyaw = 180, p0yaw = 180, curx = LAP_X[0], curz = LAP_Z[0], p0x = curx, p0z = curz;
+        glClearColor(4, 1, 6, 31);
+        while (!over) {
+            frame++; input_scan();
+            u32 kd = keys_down(), kh = keys_held();
+            if (kd & KEY_B) { over = 2; break; }
+            int touch = (kh & KEY_X) != 0;
+            int flirt = !touch && (kh & KEY_A) != 0;
+            int act = touch ? 2 : (flirt ? 1 : 0);
+            int phase = bt < 210 ? 0 : bt < 250 ? 1 : bt < 320 ? 2 : 3;   /* away, walking past, watching, moving on */
+            /* flirting is safe; touching fills faster; switching between them adds a small bonus */
+            if (act) {
+                if (act != last_act) {
+                    if (last_act && since_switch >= 10) { fill += 2.0f; if (fill > 100.0f) fill = 100.0f; }
+                    if (last_act) since_switch = 0;
+                    last_act = act;
+                }
+                since_switch++;
+                fill += act == 2 ? 0.22f : 0.085f;
+                if (fill > 100.0f) fill = 100.0f;
             }
-        }
-        if (!over && (kd & KEY_X)) {
-            like += 3; if (like > 10) like = 10;
-            sfx(SFX_COIN);
-            if (rand() % 100 < 40) {
-                caught++; warn = 70; sfx(SFX_BELL);
-                strcpy(msg, "She leans in, and the bouncer sees it.");
-            } else {
-                warn = 0;
-                strcpy(msg, "She leans in; her hair brushes your cheek.");
+            if (touch && phase == 2) {
+                touch_seen++;
+                if (touch_seen >= 10) {
+                    caught++; warn = 90; bt = 0; touch_seen = 0; since_switch = 100; last_act = 0;
+                    sfx(SFX_BELL);
+                    if (caught >= 3) { over = 3; break; }
+                    sprintf(msg, "He caught you touching! Warning %d of 3.", caught);
+                    msg_t = 90;
+                }
+            } else touch_seen = 0;
+            if (warn > 0) warn--;
+            if (msg_t > 0) msg_t--;
+            if (!full_said && fill >= 100.0f) {
+                full_said = 1; sfx(SFX_OK);
+                strcpy(msg, "LIKE is full. She leans close and smiles.");
+                msg_t = 90;
             }
-            msg_t = 70;
-            if (caught >= 3) over = 3;
-        }
-        if (over) break;
-        if (warn > 0) warn--;
-        if (msg_t > 0) msg_t--;
-        t++;
-        if (t >= LAP_MOVE_F) {
-            if (move_i + 1 >= LAP_MOVES) { over = 1; break; }
-            t = 0; move_i++;
-            p0 = p; p0yaw = curyaw; p0x = curx; p0z = curz;
-            if (move_i == 5) { curyaw -= 360.0f; p0yaw = curyaw; }
-            blend = 0;
-        }
-        /* smooth entry into the new move */
-        float k = (float)t / (float)(LAP_MOVE_F - 1);
-        Pose target; lap_pose(move_i, k, &target);
-        float tyaw = lap_yaw(move_i, k), tx = LAP_X[move_i], tz = LAP_Z[move_i];
-        if (blend < 16) {
-            blend++;
-            float b = (float)blend / 16.0f;
-            pose_lerp(&p, &p0, &target, b);
-            curyaw = p0yaw + (tyaw - p0yaw) * b;
-            curx = p0x + (tx - p0x) * b;
-            curz = p0z + (tz - p0z) * b;
-        } else { p = target; curyaw = tyaw; curx = tx; curz = tz; }
+            bt++;
+            if (bt >= 370) bt = 0;
+            t++;
+            if (t >= LAP_MOVE_F) {
+                if (move_i + 1 >= LAP_MOVES) { over = 1; break; }
+                t = 0; move_i++;
+                p0 = p; p0yaw = curyaw; p0x = curx; p0z = curz;
+                if (move_i == 5) { curyaw -= 360.0f; p0yaw = curyaw; }
+                blend = 0;
+            }
+            /* smooth entry into the new move */
+            float k = (float)t / (float)(LAP_MOVE_F - 1);
+            Pose target; lap_pose(move_i, k, &target);
+            float tyaw = lap_yaw(move_i, k), tx = LAP_X[move_i], tz = LAP_Z[move_i];
+            if (blend < 16) {
+                blend++;
+                float b = (float)blend / 16.0f;
+                pose_lerp(&p, &p0, &target, b);
+                curyaw = p0yaw + (tyaw - p0yaw) * b;
+                curx = p0x + (tx - p0x) * b;
+                curz = p0z + (tz - p0z) * b;
+            } else { p = target; curyaw = tyaw; curx = tx; curz = tz; }
 
-        /* the 3D room, with a camera cut for every move */
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-        int cam = LAP_CAM[move_i];
-        float ex, ey, ez, ty = 1.05f, tzz = 1.25f;
-        if (cam == 0) { ex = 0.30f * sinf(frame * 0.012f); ey = 1.55f; ez = -2.45f; }
-        else if (cam == 1) { ex = 0.95f; ey = 1.35f; ez = -1.85f; tzz = 1.30f; }
-        else if (cam == 2) { ex = 1.55f; ey = 0.95f; ez = -1.05f; ty = 1.00f; }
-        else { ex = 0.0f; ey = 1.38f; ez = -1.50f; ty = 1.12f; tzz = 1.00f; }
-        gluLookAt(ex * SC, ey * SC, ez * SC, 0, ty * SC, tzz * SC, 0, 1, 0);
-        box(-3, 0, -1.6f, 3, 0.05f, 3, 38, 10, 16);                         /* floor */
-        box(-3, 0, 2.4f, 3, 3.0f, 2.6f, 64, 12, 30);                        /* back wall */
-        box(-3, 0, 2.2f, -2.5f, 3.0f, 2.4f, 92, 20, 40); box(2.5f, 0, 2.2f, 3, 3.0f, 2.4f, 92, 20, 40);
-        for (int i = 0; i < 5; i++) {                                       /* velvet curtains along the back wall */
-            float cx = -2.2f + i * 0.92f;
-            box(cx, 0.08f, 2.26f, cx + 0.58f, 2.65f, 2.40f, 96, 16, 40);
-        }
-        box(-1.55f, 0.05f, 1.95f, -1.45f, 3.0f, 2.05f, 198, 168, 96);       /* brass pole */
-        box(-1.7f, 0.05f, 1.8f, -1.3f, 0.12f, 2.2f, 120, 100, 60);
-        box(1.9f, 0, 0.3f, 2.95f, 0.42f, 2.1f, 70, 18, 34);                 /* the couch */
-        box(2.75f, 0.42f, 0.3f, 2.95f, 0.95f, 2.1f, 84, 22, 40);
-        box(-0.7f, 0.052f, curz - 0.5f, 0.7f, 0.058f, curz + 0.5f, 110, 34, 52);   /* the warm pool of light */
-        lights_on();
-        draw_wrestler(lk, curx, curz, curyaw, &p, 4);
-        if (warn > 0) {                                                     /* the bouncer at the curtain gap */
-            box(-2.05f, 0.0f, 1.55f, -1.71f, 1.42f, 1.85f, 22, 22, 28);
-            box(-2.01f, 1.42f, 1.59f, -1.75f, 1.76f, 1.81f, 44, 32, 28);
-        }
-        glFlush(0);
+            /* the 3D room, with a camera cut for every move */
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+            int cam = dbl ? 0 : LAP_CAM[move_i];
+            float ex, ey, ez, ty = 1.05f, tzz = 1.25f;
+            if (cam == 0) { ex = 0.30f * sinf(frame * 0.012f); ey = 1.55f; ez = -2.45f; }
+            else if (cam == 1) { ex = 0.95f; ey = 1.35f; ez = -1.85f; tzz = 1.30f; }
+            else if (cam == 2) { ex = 1.55f; ey = 0.95f; ez = -1.05f; ty = 1.00f; }
+            else { ex = 0.0f; ey = 1.38f; ez = -1.50f; ty = 1.12f; tzz = 1.00f; }
+            gluLookAt(ex * SC, ey * SC, ez * SC, 0, ty * SC, tzz * SC, 0, 1, 0);
+            box(-3, 0, -1.6f, 3, 0.05f, 3, 38, 10, 16);                         /* floor */
+            box(-3, 0, 2.4f, 3, 3.0f, 2.6f, 64, 12, 30);                        /* back wall */
+            box(-3, 0, 2.2f, -2.5f, 3.0f, 2.4f, 92, 20, 40); box(2.5f, 0, 2.2f, 3, 3.0f, 2.4f, 92, 20, 40);
+            for (int i = 0; i < 5; i++) {                                       /* velvet curtains along the back wall */
+                float cx = -2.2f + i * 0.92f;
+                box(cx, 0.08f, 2.26f, cx + 0.58f, 2.65f, 2.40f, 96, 16, 40);
+            }
+            box(-2.30f, 0.30f, 2.245f, -1.96f, 2.35f, 2.255f, 126, 92, 68);    /* the gap in the curtain */
+            box(-1.55f, 0.05f, 1.95f, -1.45f, 3.0f, 2.05f, 198, 168, 96);       /* brass pole */
+            box(-1.7f, 0.05f, 1.8f, -1.3f, 0.12f, 2.2f, 120, 100, 60);
+            box(1.9f, 0, 0.3f, 2.95f, 0.42f, 2.1f, 70, 18, 34);                 /* the couch */
+            box(2.75f, 0.42f, 0.3f, 2.95f, 0.95f, 2.1f, 84, 22, 40);
+            box(dbl ? -1.75f : -0.7f, 0.052f, curz - 0.5f, 0.7f, 0.058f, curz + 0.5f, 110, 34, 52);   /* light pool */
+            lights_on();
+            draw_wrestler(lk, curx, curz, curyaw, &p, 4);
+            if (dbl) {                                                          /* second dancer on the right */
+                Pose p2 = p; lap_mirror(&p2);
+                float y2 = 360.0f - curyaw;
+                draw_wrestler(lk2, curx - 1.00f, curz + 0.12f, y2, &p2, 5);
+            }
+            if (phase > 0) {                                                    /* the bouncer walking past the gap */
+                float bx0;
+                if (phase == 1) bx0 = -3.05f + 0.90f * (float)(bt - 210) / 40.0f;
+                else if (phase == 2) bx0 = -2.15f + 0.04f * sinf(frame * 0.12f);
+                else bx0 = -2.15f - 0.90f * (float)(bt - 320) / 50.0f;
+                box(bx0 - 0.18f, 0.0f, 1.55f, bx0 + 0.18f, 1.42f, 1.85f, 22, 22, 28);
+                box(bx0 - 0.14f, 1.42f, 1.59f, bx0 + 0.14f, 1.76f, 1.81f, 44, 32, 28);
+                if (phase == 2) box(bx0 - 0.05f, 1.61f, 1.55f, bx0 + 0.02f, 1.66f, 1.58f, 232, 212, 164);   /* his eye at the gap */
+            }
+            glFlush(0);
 
-        /* the move, beat bar and choices on the bottom screen */
-        u16 *fb = ui_back;
-        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7 + y / 50, 1, 4 + y / 60));
-        fill_rect(fb, 0, 0, 256, 22, RGB15(14, 2, 8)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
-        { char h[48]; sprintf(h, "LAP DANCE  %s", dancer_name(who)); draw_text(fb, font_big_bin, 8, 3, h, RGB15(31, 24, 26)); }
-        { char h[40]; sprintf(h, "%d/%d  %s", move_i + 1, LAP_MOVES, LAP_NAME[move_i]); draw_text(fb, font_big_bin, 8, 28, h, RGB15(31, 27, 10)); }
-        { int total = LAP_MOVES * LAP_MOVE_F, prog = move_i * LAP_MOVE_F + t;
-          if (prog > total) prog = total;
-          fill_rect(fb, 8, 42, 248, 47, RGB15(4, 2, 4));
-          if (prog > 0) fill_rect(fb, 8, 42, 8 + 240 * prog / total, 47, RGB15(28, 22, 8)); }
-        like_bar(fb, 10, 54, 112, like, 10);
-        { char b[24]; sprintf(b, "COMBO x%d", combo); draw_text(fb, font_ui_bin, 158, 53, b, combo >= 3 ? RGB15(31, 27, 8) : RGB15(24, 20, 24)); }
-        { char b[24]; sprintf(b, "CAUGHT %d/3", caught); draw_text(fb, font_ui_bin, 158, 65, b, caught ? RGB15(31, 10, 10) : RGB15(24, 20, 24)); }
-        wrap2(fb, 10, 82, 236, msg_t > 0 ? msg : LAP_LINE[move_i], RGB15(31, 30, 28));
-        draw_text(fb, font_ui_bin, 8, 107, "PRESS A AS THE MARK CROSSES GOLD", RGB15(24, 20, 26));
-        fill_rect(fb, 20, 119, 236, 139, RGB15(5, 2, 5));
-        fill_rect(fb, 21, 120, 235, 138, RGB15(14, 4, 10));
-        fill_rect(fb, 148, 122, 233, 136, RGB15(30, 22, 6));
-        fill_rect(fb, 148, 122, 152, 136, RGB15(31, 27, 10));
-        { int bx = 24 + (int)((frame % LAP_BEAT) * 208 / LAP_BEAT);
-          fill_rect(fb, bx, 117, bx + 4, 141, RGB15(31, 31, 31)); }
-        if (warn > 0) draw_text_c(fb, font_ui_bin, 128, 146, "THE BOUNCER IS WATCHING", RGB15(31, 8, 8));
-        else draw_text(fb, font_ui_bin, 8, 146, "X: LEAN IN  (the bouncer may be watching)", RGB15(24, 20, 24));
-        draw_text(fb, font_ui_bin, 8, 160, "A: KEEP THE BEAT    X: LEAN IN", RGB15(28, 26, 14));
-        draw_text(fb, font_ui_bin, 8, 174, "B: STOP THE DANCE", RGB15(24, 22, 26));
-        ui_flip(sub);
+            /* the HUD: move, bouncer status, LIKE bar in the lower-right corner */
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7 + y / 50, 1, 4 + y / 60));
+            fill_rect(fb, 0, 0, 256, 22, RGB15(14, 2, 8)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+            { char h[48]; sprintf(h, "LAP DANCE  %s", dancer_name(who)); draw_text(fb, font_big_bin, 8, 3, h, RGB15(31, 24, 26)); }
+            if (dbl) draw_text(fb, font_ui_bin, 210, 8, "DOUBLE", RGB15(31, 27, 10));
+            { char h[40]; sprintf(h, "%d/%d  %s", move_i + 1, LAP_MOVES, LAP_NAME[move_i]); draw_text(fb, font_big_bin, 8, 28, h, RGB15(31, 27, 10)); }
+            { int total = LAP_MOVES * LAP_MOVE_F, prog = move_i * LAP_MOVE_F + t;
+              if (prog > total) prog = total;
+              fill_rect(fb, 8, 44, 248, 49, RGB15(4, 2, 4));
+              if (prog > 0) fill_rect(fb, 8, 44, 8 + 240 * prog / total, 49, RGB15(28, 22, 8)); }
+            if (warn > 0) draw_text(fb, font_ui_bin, 8, 56, "HE SAW YOU! WATCH THE GAP", RGB15(31, 8, 8));
+            else if (phase == 0) draw_text(fb, font_ui_bin, 8, 56, "BOUNCER: AWAY", RGB15(20, 26, 20));
+            else if (phase == 1) draw_text(fb, font_ui_bin, 8, 56, "BOUNCER: WALKING PAST", RGB15(31, 24, 8));
+            else if (phase == 2) draw_text(fb, font_ui_bin, 8, 56, "BOUNCER: WATCHING THE GAP", RGB15(31, 8, 8));
+            else draw_text(fb, font_ui_bin, 8, 56, "BOUNCER: MOVING ON", RGB15(24, 24, 26));
+            { char b[24]; sprintf(b, "CAUGHT %d/3", caught); draw_text(fb, font_ui_bin, 186, 56, b, caught ? RGB15(31, 10, 10) : RGB15(24, 20, 24)); }
+            wrap2(fb, 10, 70, 236, msg_t > 0 ? msg : LAP_LINE[move_i], RGB15(31, 30, 28));
+            draw_text(fb, font_ui_bin, 8, 108, "HOLD A: FLIRT (SAFE)", RGB15(22, 28, 20));
+            draw_text(fb, font_ui_bin, 8, 120, "HOLD X: TOUCH (FAST)", RGB15(31, 18, 24));
+            draw_text(fb, font_ui_bin, 8, 134, "Switch A / X for a bonus.", RGB15(24, 22, 26));
+            draw_text(fb, font_ui_bin, 8, 150, "B: STOP THE SONG", RGB15(24, 22, 26));
+            { int pct = (int)(fill + 0.5f); if (pct > 100) pct = 100;
+              draw_text(fb, font_ui_bin, 172, 98, "LIKE", RGB15(31, 24, 26));
+              fill_rect(fb, 164, 112, 250, 134, RGB15(3, 1, 3));
+              fill_rect(fb, 165, 113, 249, 133, RGB15(13, 4, 10));
+              int fw = 84 * pct / 100;
+              if (fw > 0) fill_rect(fb, 165, 113, 165 + fw, 133, RGB15(31, 7, 17));
+              if (fw > 2) fill_rect(fb, 165, 113, 165 + fw, 117, RGB15(31, 17, 22));
+              { char b[12]; sprintf(b, "%d%%", pct); draw_text(fb, font_ui_bin, 212, 137, b, RGB15(31, 27, 20)); } }
+            ui_flip(sub);
+        }
+
+        /* save what the song earned */
+        if (fill > 100.0f) fill = 100.0f;
+        { int nl = (int)(fill + 0.5f) / 10; if (nl > 10) nl = 10; club_like[who] = (u8)nl; }
+        if (dbl) { int li = club_like[who2] + 2; club_like[who2] = (u8)(li > 10 ? 10 : li); }
+        game_save();
+        if (over == 3) return "The bouncer has your arm. You are on the pavement before you can say a word.";
+
+        /* the end-of-song choice screen, like GTA V's private room */
+        for (;;) {
+            int full = fill >= 100.0f;
+            int pct = (int)(fill + 0.5f); if (pct > 100) pct = 100;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(8 + y / 50, 2, 5 + y / 60));
+            fill_rect(fb, 0, 0, 256, 22, RGB15(14, 2, 8)); fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+            draw_text(fb, font_big_bin, 8, 3, full ? "THE LIKE BAR IS FULL" : "THE SONG ENDED", RGB15(31, 24, 26));
+            draw_text(fb, font_big_bin, 8, 32, dancer_name(who), RGB15(31, 22, 24));
+            { char b[40]; sprintf(b, "LIKE %d%%   CAUGHT %d/3", pct, caught); draw_text(fb, font_ui_bin, 8, 48, b, RGB15(28, 24, 26)); }
+            if (full) {
+                wrap2(fb, 10, 66, 236, "She leans in close. \"So, do you want to get out of here?\"", RGB15(31, 31, 31));
+                draw_text(fb, font_big_bin, 12, 104, "A: GO WITH HER", RGB15(31, 26, 10));
+                { char b[32]; sprintf(b, "X: DOUBLE DANCE  $40"); draw_text(fb, font_big_bin, 12, 126, b, money >= 40 ? RGB15(31, 24, 26) : RGB15(16, 12, 12));
+                  if (money < 40) draw_text(fb, font_ui_bin, 24, 142, "you need $40", RGB15(26, 12, 12)); }
+                draw_text(fb, font_big_bin, 12, 156, "B: LEAVE THE ROOM", RGB15(24, 22, 26));
+            } else {
+                wrap2(fb, 10, 66, 236, "The song ends and the LIKE bar is not full yet. \"Another dance?\"", RGB15(31, 31, 31));
+                { char b[32]; sprintf(b, "A: ANOTHER DANCE  $40"); draw_text(fb, font_big_bin, 12, 112, b, money >= 40 ? RGB15(31, 26, 10) : RGB15(16, 12, 12));
+                  if (money < 40) draw_text(fb, font_ui_bin, 24, 128, "you need $40", RGB15(26, 12, 12)); }
+                draw_text(fb, font_big_bin, 12, 148, "B: LEAVE THE ROOM", RGB15(24, 22, 26));
+            }
+            draw_text(fb, font_ui_bin, 6, 178, "The curtain stays shut while the song plays.", RGB15(20, 18, 22));
+            ui_flip(sub);
+            int acted = 0;
+            while (!acted) {
+                swiWaitForVBlank(); input_scan();
+                u32 k = keys_down();
+                if (k & KEY_B) {
+                    if (full) {
+                        if (!((club_num >> who) & 1)) {
+                            club_num |= (u8)BIT(who); game_save(); sfx(SFX_OK);
+                            sprintf(out, "%s writes her number on a napkin and folds it into your hand. CALL HER after seven.", dancer_name(who));
+                        } else {
+                            sprintf(out, "%s kisses your cheek and tells you to call her after seven.", dancer_name(who));
+                        }
+                        return out;
+                    }
+                    sprintf(out, "%s finishes the song, takes her tips and goes back out front. The LIKE bar was not full.", dancer_name(who));
+                    return out;
+                }
+                if (k & KEY_A) {
+                    if (full) {
+                        int fs = npc_fs_of_cast(DANCER[who]);
+                        if (!((club_num >> who) & 1)) club_num |= (u8)BIT(who);
+                        game_save();
+                        if (life_take_out(fs)) {
+                            sprintf(out, "%s takes your arm and leads you out of the Palomino. The night belongs to the two of you.", dancer_name(who));
+                            return out;
+                        }
+                        acted = 1;              /* backed out of the date: stay on the choice screen */
+                    } else {
+                        if (money < 40) { sfx(SFX_BELL); continue; }
+                        money -= 40; game_save(); dbl = 0; acted = 2;
+                    }
+                }
+                if ((k & KEY_X) && full) {
+                    if (money < 40) { sfx(SFX_BELL); continue; }
+                    money -= 40; game_save(); dbl = 1; acted = 2;
+                }
+            }
+            if (acted == 2) break;          /* next song */
+        }
     }
-    glClearColor(2, 2, 4, 31);
-    if (over == 3) return "The bouncer has your arm. You are on the pavement before you can say a word.";
-    { int li = club_like[who] + 2; club_like[who] = (u8)(li > 10 ? 10 : li); }
-    if ((club_num >> who) & 1) { game_save(); return "She dances, she talks, and she keeps her pen in her bag. You already have her number."; }
-    int chance = 25 + club_like[who] * 4 + club_tips[who] / 8;
-    if (chance > 95) chance = 95;
-    if (rand() % 100 < chance) {
-        club_num |= (u8)BIT(who); game_save(); sfx(SFX_OK);
-        sprintf(out, "%s writes her number on a napkin and folds it into your hand. CALL HER after seven.", dancer_name(who));
-        return out;
-    }
-    sfx(SFX_UI);
-    sprintf(out, "%s thanks you, takes her tips and goes back out front. She did not reach for a pen.", dancer_name(who));
-    return out;
 }
 
 /* ---- the payphone: call a number and ask her out ------------------------------------------------ */

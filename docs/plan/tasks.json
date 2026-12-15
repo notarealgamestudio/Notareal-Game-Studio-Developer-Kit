@@ -2866,11 +2866,12 @@
       "depends": [
         "WP-7.116"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: after research on GTA V's private dance (flirt/touch, bouncer gap, like bar, end options, double dance)."
+      "notes": "Done 2026-12-15: GTA V-style private dance rework: hold A flirt (safe) / hold X touch (fast) with switch bonus, LIKE bar lower-right carrying over via club_like, bouncer patrol at the curtain gap with catch warnings and 3-catch ejection, end-of-song menus (GO WITH HER date, DOUBLE DANCE $40 with both dancers, ANOTHER DANCE $40, LEAVE with number or not full), updated pick text and HUD.",
+      "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,259,332 B md5 baf88bf3f3e2358a318e7ed1d9fc2a72. Seen in DeSmuME ROOM_TEST=13 CLUB_TEST: money 500->460->420, LIKE fill by touch/flirt, catch warnings and eject, full/not-full end menus, double dance both dancers, GO WITH HER to date (money 450, dating 2->26), napkin number club_num 1, club_like 10. Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
     }
   ]
 }

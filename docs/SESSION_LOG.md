@@ -1,3 +1,38 @@
+## 2026-12-15 - Freebuff - WP-7.117: ICW GTA V-style lapdance mechanics
+
+Owner: "research how it works in GTA 5 and make it as similar as possible gameplay wise"
+
+1. **GTA V research.** Vanilla Unicorn private dance: $40 per song; LIKE bar in the lower right; hold RT/R2 to touch
+   (fills faster) and A/X to flirt (safe, slower), alternating helps; the bouncer walks past a gap in the curtain and
+   watches it, touching while watched gets you caught and three catches eject you; the bar carries over between songs;
+   a full bar at song end offers to go home with her (or another dance) and gives her number; a double dance brings a
+   second dancer in.
+2. **Reworked `club_lap_run()` (`rooms.c`).** One song is the six existing fully dressed moves x 200 frames (1,200)
+   with `lap_pose`/`lap_yaw` and the camera cuts kept. `fill` 0..100 starts at `club_like[who]*10` and carries across
+   songs (saved back to `club_like` at song end). Hold A = flirt (+0.085/frame, safe); hold X = touch (+0.22/frame);
+   switching A/X after 10+ frames adds +2. Bouncer patrol `bt` 0..369: away, walking past, watching the gap, moving
+   on. Ten frames of touching while he watches = catch (red "HE SAW YOU! WATCH THE GAP", bell, `bt=0`); three catches
+   eject you ("The bouncer has your arm..."). HUD: move n/6 + song progress bar, bouncer status, CAUGHT n/3, and the
+   LIKE bar in the lower right with percent. The 3D room adds a lit curtain gap, a bouncer silhouette sliding past it
+   and an eye glint while watching.
+3. **End-of-song menu (bottom screen).** Full bar: A GO WITH HER (`life_take_out(npc_fs_of_cast(DANCER[who]))`, the
+   night-out date, sets dating and morning reset; cancelling the date returns to the menu), X DOUBLE DANCE $40
+   (second dancer `who2`, mirrored pose, offset left/back, wide camera, +2 `club_like[who2]`, $40), B LEAVE (first
+   time sets `club_num` bit and writes her number on a napkin; already known: kiss message). Unfilled bar: A ANOTHER
+   DANCE $40 (keeps fill), B LEAVE ("The LIKE bar was not full."). Both $40 options check money.
+4. **Pick screen** instructions updated to the GTA V rules (flirt/touch, curtain gap, third catch, fill LIKE).
+5. **Build and checks.** Test build `-DROOM_TEST=13 -DCLUB_TEST -DROOM_PARTNER=2` in headless DeSmuME: paying $40
+   took 500 -> 460; holding X filled LIKE to 13% in 60 frames then holding A filled it to 100% and saved
+   `club_like` 10 after the 1,200-frame song; touching while watched gave the red warning at CAUGHT 1/3 and 2/3 and
+   the third catch ejected to the bouncer note (`club_like` 10); the full end menu offered GO WITH HER / DOUBLE DANCE
+   $40 / LEAVE; X paid $40 (460 -> 420) and started DOUBLE DANCE with both dancers visible and DOUBLE on the HUD; B
+   stop + A GO WITH HER ran WHERE TO? -> THE DINER ($10, money 450) -> three beats -> dating 26 and the "takes your
+   arm" note; leaving a full bar with B set `club_num` 1 and showed the napkin-number note; leaving an unfilled bar
+   showed "The LIKE bar was not full." Release ROM 2,259,332 B md5 `baf88bf3f3e2358a318e7ed1d9fc2a72`, copied to
+   `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack. Screens `icw_lap_*.png`. Tests:
+   test_fixes, test_rom_markers, test_knowledge, test_tasks, test_packfile. NOT VERIFIED: the RG DS Plus, sound,
+   real-pad play, cartridge saves.
+
 ## 2026-12-15 - Freebuff - WP-7.116: ICW detailed lapdance routine at the club
 
 Owner: "how is a dance in a gentlemans club a sexually explicit thing? it's literally in GTA 5. it's a core part of the storyline in rewriting"

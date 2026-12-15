@@ -27,6 +27,6 @@
 
 /* ---- the four asked-for wrestlers (tools/gen_four_faces.py) */
 #define SKIN_MANY RGB15(14, 12, 10)
-#define SKIN_TAMMI RGB15(21, 14, 10)
+#define SKIN_TAMMI RGB15(26, 19, 17)
 #define SKIN_CORY RGB15(29, 21, 17)
 #define SKIN_SALLY RGB15(20, 14, 11)

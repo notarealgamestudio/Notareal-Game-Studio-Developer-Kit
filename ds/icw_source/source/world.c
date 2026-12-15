@@ -522,7 +522,7 @@ const char *ent_line(int id)
     case C_SLOT9: return "THE MASKED MAN";     /* MANY, the household name in the mask */
     case C_SLOT10: return "THE RICH GIRL";     /* TAMMI, who came with money */
     case C_SLOT11: return "THE LEGEND'S SON";  /* CORY, his father's crowd */
-    case C_SLOT12: return "THE DANCER";        /* SALLY, one number a night at the club */
+    case C_SLOT12: return "THE DANCER";        /* RONDA, one number a night at the club */
     case C_CAW: return "THE NEW BLOOD";
     }
     return "THE CHALLENGER";

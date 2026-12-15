@@ -1,3 +1,43 @@
+## 2026-12-15 - Freebuff - ICW: Ronda, Tammi's face, an easier match, and movement that reads
+
+Owner: Sally is now Ronda; Tammi's face is about half the size it should be; the matches are still really tough to
+win; the movement is so awkward and mechanical that it is hard to tell what the wrestlers are doing.
+
+1. **Ronda.** The dancer's name is RONDA in `cast.c` (the roster card, the name bar and the ring), in `town_data.h`
+   (the street and the club lines), in `rooms.c` (THE PALOMINO stage use and the dancer), and the two friend lines that
+   spoke her old name. The art files stay `fc_sally.bin`/`por_sally.bin` because they are the owner's photo, but the
+   name on every screen is RONDA.
+2. **Tammi's face.** Her eye points were measured off the outside of the eyes (168, 330) instead of the pupils, so
+   `wrap()` cut 1.42 times too wide and her face sat small inside the head. Measured the blue in the photo: pupils at
+   (199, 215) and (313, 215). With those the cut is 114 px between the eyes instead of 162, her face is 40% bigger on
+   the head and the card matches Cory's and Ronda's on page 2 of the picker.
+3. **Winning a match.** Three things, all in `match.c`:
+   - a difficulty line on the match screen. X cycles EASY / NORMAL / HARD, the name sits in the top bar and the footer
+     says `X: DIFFICULTY`. Difficulty moves the rival's sharpness by two steps and his damage by 12% either way
+     (EASY skill 1 and 88%, HARD skill 5 and 112%), and it also scales the player's damage the other way.
+   - a one-off match now starts at skill 2 (95% damage) instead of the story's middle at skill 3, so nothing is stacked
+     against the player but the story chapters still ramp as before.
+   - the cover is easier to finish for both men: `pin_esc` starts at 48 instead of 60. A near fall is still a near fall.
+   - strikes now turn the wrestler into the swing when a standing rival is within 1.35 m. The body now faces the way it
+     walks, so without this a sideways step made every blow miss on the facing check (`rel > 55`).
+4. **Movement.** `move()` was one speed from the first frame to the last, no turn, and the walk cycle ran at a fixed
+   rate whatever the ground speed. It now:
+   - eases up to 0.036 (walk) or 0.074 (run) over about seven frames, and coasts down instead of stopping dead;
+   - turns the body into the step at 9 degrees a frame (15 running), so a man faces where he goes instead of sliding
+     sideways;
+   - advances the stride by the distance actually covered, so the feet do not skate;
+   - turns slowly to the nearest rival when the pad is released, so you always end up square to the man.
+   The match camera is also closer and lower (`back` 3.6 + 0.8 per metre of gap, height 3.7), because the wrestlers
+   were small on a DS-sized screen.
+
+The ROM is 2,262,404 B, md5 `db5a1d35`. Seen in DeSmuME on the shipped ROM: the match screen with `NORMAL` in the top
+bar and `X: DIFFICULTY` in the footer, picker page 2 with RONDA's card and Tammi's face at the size of Cory's, and a
+match in play with the FIGHT! banner, both men and the referee in the ring and the closer camera. Not verified: the
+RG DS Plus, the sound, whether the eased walk feels right with a real pad in the hand (only stills were looked at),
+a match won or lost end to end, and the story chapters at the new numbers. Pack
+`downloads/Notareal_ROMs_all_updated_2026-12-15.zip`, 7,614,619 B, md5 `994a8196`, 39 entries, its ICW file
+matching the built ROM byte for byte.
+
 ## 2026-12-14 (night, second build) - Freebuff - ICW: the town is fixed, every shop has its own front, every person can be a friend
 
 Owner: there were duplicate buildings, wrong signs on buildings, and some buildings you could not move around in. All

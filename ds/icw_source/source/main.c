@@ -50,6 +50,7 @@ static const int ROSTER[24] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_
 #define ROSTER_N ((int)(sizeof ROSTER / sizeof ROSTER[0]))
 static const int STORY[9] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VANE, C_CAW };
 
+static const char *const DIFF_NAME[3] = { "EASY", "NORMAL", "HARD" };
 static int pick_match_type(void)
 {
     static const char *const DESC[MT_COUNT] = {
@@ -67,6 +68,7 @@ static int pick_match_type(void)
             for (int y = 0; y < 24; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(25 - y / 2, 3, 5));
             fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
             draw_text_c(fb, font_big_bin, 128, 3, "SINGLE MATCH", RGB15(31, 31, 31));
+            draw_text(fb, font_ui_bin, 202, 8, DIFF_NAME[match_diff], RGB15(31, 27, 10));   // X changes it
             for (int i = 0; i < MT_COUNT; i++) {
                 int y0 = 32 + i * 27;
                 u16 bg = i == cur ? RGB15(30, 22, 5) : RGB15(8, 9, 17), ed = i == cur ? RGB15(31, 30, 20) : RGB15(15, 16, 24);
@@ -75,13 +77,14 @@ static int pick_match_type(void)
             }
             fill_rect(fb, 0, 168, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 168, 256, 169, RGB15(29, 23, 7));
             draw_text_c(fb, font_ui_bin, 128, 171, DESC[cur], RGB15(31, 28, 12));
-            draw_text(fb, font_ui_bin, 6, 181, "TAP, OR D-PAD + A      B: BACK", RGB15(20, 21, 27));
+            draw_text(fb, font_ui_bin, 6, 181, "D-PAD + A     X: DIFFICULTY     B: BACK", RGB15(20, 21, 27));
             ui_flip(sub);
         }
         input_scan();
         u32 k = keys_down();
         if (k & KEY_B) return -1;
         if (k & (KEY_A | KEY_START)) return cur;
+        if (k & KEY_X) { match_diff = (match_diff + 1) % 3; dirty = 1; }
         if (k & KEY_DOWN) { cur = (cur + 1) % MT_COUNT; dirty = 1; }
         if (k & KEY_UP) { cur = (cur + MT_COUNT - 1) % MT_COUNT; dirty = 1; }
         if (k & KEY_TOUCH) {

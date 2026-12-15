@@ -248,13 +248,13 @@ static const Prop P_PAL[] = {
     { 2.4f, -0.6f, 3.6f, 0.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, -2.6f, 5.6f, -1.0f, 0, 1.6f, 40, 30, 50 },
     { 4.2f, -2.4f, 5.4f, -1.2f, 1.6f, 1.68f, 250, 40, 90 },
 };
-static const Use U_PAL[] = { { -3.3f, 4.0f, U_TIP, 0, "THE STAGE", "Sally and Mariah take turns on the pole. A tip goes a long way in this room." },
+static const Use U_PAL[] = { { -3.3f, 4.0f, U_TIP, 0, "THE STAGE", "Ronda and Mariah take turns on the pole. A tip goes a long way in this room." },
     { 4.6f, -2.0f, U_LOOK, 0, "THE JUKEBOX", "Every song on it is about trucks or heartbreak. Two of them are about both." },
     { 0, -3.6f, U_DRINK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt. A beer is $4." },
     { 2.4f, 3.6f, U_LAP, 0, "THE PRIVATE ROOM", "Velvet curtain, one couch, one dancer. A private dance is $40." },
     { -4.6f, 3.4f, U_CALL, 0, "THE PAYPHONE", "A phone on the wall. The numbers you have collected are written above it." } };
 static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } },
-    { C_SLOT12, -2.4f, 1.6f, "SALLY", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "Forty dollars buys the private room. What happens after that is up to you.", "Tip the stage first. A girl notices who is generous before she notices who is handsome." } },
+    { C_SLOT12, -2.4f, 1.6f, "RONDA", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "Forty dollars buys the private room. What happens after that is up to you.", "Tip the stage first. A girl notices who is generous before she notices who is handsome." } },
     { 107, -1.0f, 2.2f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Buy me a drink and you get a dance. Tip me and you get a conversation." } } };
 
 // ---- HEMAVATI'S BELTS: the workbench, the leather, the display case (she makes the ICW championship)
@@ -793,7 +793,7 @@ static const char *buy(int item)
  * you are out on the pavement. Fill her bar and she may write her number down. The number is what lets
  * you call her after seven and ask her out, and a night out ends with her as your partner, which is the
  * person you wake up next to the next morning. */
-static const int DANCER[CLUB_N] = { C_SLOT12, 107 };     // SALLY, who wrestles and dances here; MARIAH
+static const int DANCER[CLUB_N] = { C_SLOT12, 107 };     // RONDA, who wrestles and dances here; MARIAH
 int club_dancer_id(int i) { return DANCER[i]; }
 static const char *dancer_name(int i) { return person_name(DANCER[i]); }
 static const u16 *dancer_card(int i) { return DANCER[i] < 100 ? cast_portrait(DANCER[i]) : town_portrait(DANCER[i] - 100); }

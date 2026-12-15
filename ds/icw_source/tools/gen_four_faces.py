@@ -26,7 +26,7 @@ DATA = os.path.join(ROOT, "data")
 # The eyes measured in each picture: left eye x, right eye x, and the eye line y.
 G.SRC.update({
     "many":  ("many_facewrap.jpg", (180, 330), 185),
-    "tammi": ("tammi_facewrap.jpg", (168, 330), 205),
+    "tammi": ("tammi_facewrap.jpg", (199, 313), 215),   # the pupil centres, measured off the blue in the photo
     "cory":  ("cory_facewrap.jpg", (196, 347), 264),
     "sally": ("sally_facewrap.jpg", (525, 1128), 560),
 })

@@ -117,7 +117,7 @@ static void defs(void)
     D[C_SLOT9]  = (Def){ "MANY",   fc_many_bin,  por_many_bin,  SKIN_MANY,  HAIR_SHORT, 0, 0.98f, 0.96f, R8(20, 18, 20), R8(20, 18, 20), R8(214, 176, 52), R8(24, 26, 34), R8(200, 160, 44), R8(190, 30, 46), .sleeveless = 1, .fin = 2, .fame = 3 };  // the masked luchador: gold and red, a household name
     D[C_SLOT10] = (Def){ "TAMMI",  fc_tammi_bin, por_tammi_bin, SKIN_TAMMI, HAIR_LONG,  1, 1.00f, 0.97f, R8(232, 196, 118), R8(196, 150, 70), R8(240, 236, 228), R8(28, 28, 34), R8(232, 216, 180), R8(212, 170, 60), .fin = 1, .fame = 1, .cash = 2000 };  // rich: starts with $2,000 in the bank
     D[C_SLOT11] = (Def){ "CORY",   fc_cory_bin,  por_cory_bin,  SKIN_CORY,  HAIR_MULLET, 0, 1.06f, 1.01f, R8(92, 60, 36), R8(70, 44, 26), R8(230, 196, 60), R8(36, 60, 120), R8(90, 60, 34), R8(190, 40, 60), .fin = 0, .fame = 2 };  // the son of a legend: the crowd came for his father and stays for him
-    D[C_SLOT12] = (Def){ "SALLY",  fc_sally_bin, por_sally_bin, SKIN_SALLY, HAIR_CURLY, 1, 1.24f, 0.93f, R8(150, 44, 32), R8(120, 30, 26), R8(232, 64, 132), R8(232, 64, 132), R8(250, 240, 240), R8(250, 220, 90), .sleeveless = 1, .fin = 2, .heel = 1, .fame = 1 };  // the dancer from the club: skimpy gear, a curvy build, famous for one number
+    D[C_SLOT12] = (Def){ "RONDA",  fc_sally_bin, por_sally_bin, SKIN_SALLY, HAIR_CURLY, 1, 1.24f, 0.93f, R8(150, 44, 32), R8(120, 30, 26), R8(232, 64, 132), R8(232, 64, 132), R8(250, 240, 240), R8(250, 220, 90), .sleeveless = 1, .fin = 2, .heel = 1, .fame = 1 };  // Ronda: the dancer from the club, skimpy gear, a curvy build, famous for one number
 }
 
 /* The town's own people carry ids past the cast table. Every caller now gets nothing for such an id instead of

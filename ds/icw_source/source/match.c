@@ -573,8 +573,12 @@ int match_type;                       // MT_SINGLES, MT_NODQ, MT_RUMBLE, MT_CAGE
 /* Story matches ramp up: chapter 1 is a warm-up and chapter 8 is a main event. The story engine sets match_level to
  * the chapter index (0..7); -1 is a one-off match, which keeps the old balance (level 3, the middle of the curve). */
 int match_level = -1;
-static int cpu_skill(void) { int l = match_level; if (l < 0) l = 3; if (l > 7) l = 7; return l; }
-static int cpu_pct(void) { return 100 + (cpu_skill() - 3) * 5; }   // 85% damage in chapter 1, 120% in chapter 8
+int match_diff = 1;                                    // 0 easy, 1 normal, 2 hard: picked on the match screen
+static int base_skill(void) { int l = match_level < 0 ? 2 : match_level; return l > 7 ? 7 : l; }   // a one-off starts a little below the story's middle
+static int cpu_skill(void) { int l = base_skill() + (match_diff - 1) * 2; return l < 0 ? 0 : l > 7 ? 7 : l; }
+/* Difficulty is the rival's sharpness and his rate of damage. A one-off match on NORMAL is 100% and skill 3, still
+ * the story's middle; EASY is skill 1 and 88%, HARD is skill 5 and 112%. The chapter still ramps inside that. */
+static int cpu_pct(void) { return 100 + (base_skill() - 3) * 5 + (match_diff - 1) * 12; }
 const char *const MATCH_TYPE_NAME[MT_COUNT] = { "SINGLES", "NO DISQUALIFICATION", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
 static int falls[2], lms_count, lms_t, lms_down = -1, lms_mash, climb[2], win_idx, lms_downs[2];
 static int exit_sx, exit_sg;          // the side the winner leaves the ring by, and which way
@@ -822,6 +826,7 @@ static void try_strike(W *a, W *d)
         if (a->t >= whit(m) - 2 && a->t <= wdur(m) - 2) { a->combo = 1; return; }   // chain the next blow
     }
     if (a->state != S_IDLE || a->cool) return;
+    if (!a->run && standing(d) && d->state != S_HIT && dist(a, d) < 1.35f) a->yaw = face_to(a, d);   // he turns into the swing
     if (pull_down(a, d)) return;
     if (d->state == S_DOWN && dist(a, d) < 1.7f) {                 // ground attacks: A stomps, UP + A drops an elbow
         a->yaw = face_to(a, d); a->mv = in_dir == 1 ? 1 : in_dir == 2 ? 2 : 0;     // A stomps, UP+A elbow drop, DOWN+A leg drop
@@ -850,6 +855,7 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
     }
     if (match_type == MT_NODQ || match_type == MT_CAGE || match_type == MT_LMS) dmg += dmg / 3;
     if (a->id != player_id) dmg = dmg * cpu_pct() / 100;   // the rival hits softer in chapter 1 and harder in chapter 8
+    else dmg = dmg * (100 + (1 - match_diff) * 12) / 100;  // and the player hits harder on EASY, softer on HARD
     hurt(d, dmg);
     thud(weight_of(dmg));
     gain(a, (dmg * 3 + 2) / 4);                 // momentum follows the kit's table (about 3/4 of the damage)
@@ -927,7 +933,7 @@ static void try_pin(W *a, W *d)
      * a fresh man, so his first cover is a 1 count, and it grows past the 3 count as he wears down. Momentum and
      * the flurry he just took matter too; a man at full momentum can always kick out at 2.9. */
     pins_taken[widx(d)]++;
-    pin_esc = 60 + a->spirit / 3 + (a->fin_ready ? 25 : 0) + 4 * pins_taken[widx(d)]
+    pin_esc = 48 + a->spirit / 3 + (a->fin_ready ? 25 : 0) + 4 * pins_taken[widx(d)]
               + (100 - d->health) * 14 / 10 - d->spirit * 6 / 10 - d->recent * 3 / 2;
     if (widx(d) != 0) pin_esc += cpu_skill() * 3;     // a late-story rival fights the cover harder
     if (pin_esc < 25) pin_esc = 25;
@@ -1380,16 +1386,26 @@ static void clamp_ring(W *a)
     if (a->z > lim) a->z = lim;
 }
 
+/* Walking used to start and stop at one speed and never turn the body, so a man slid sideways at full speed and
+ * stopped dead. Now he leans into the first step, coasts to a stop, turns to the way he walks, and the stride
+ * follows the ground speed, so the feet do not skate. */
 static void move(W *a, float dx, float dz)
 {
+    if (a->state != S_IDLE) { a->speed = 0; return; }
     float len = sqrtf(dx * dx + dz * dz);
-    a->speed = 0;
-    if (len < 0.001f || a->state != S_IDLE) return;
-    float sp = a->run ? 0.068f : 0.032f;
-    a->x += dx / len * sp; a->z += dz / len * sp;
-    a->speed = sp;
-    a->walk += a->run ? 0.34f : 0.22f;
-    if (a->run) turn_to(a, atan2f(dx, dz) * 57.2958f, 14);
+    if (len < 0.001f) {                                  // no direction held: coast instead of a dead stop
+        a->speed -= 0.006f;
+        if (a->speed < 0.0f) a->speed = 0.0f;
+        return;
+    }
+    float target = a->run ? 0.074f : 0.036f;
+    float rate = a->run ? 0.009f : 0.005f;
+    a->speed += (a->speed < target) ? rate : -rate * 1.6f;
+    if (a->speed > target) a->speed = target;
+    if (a->speed < 0.006f) a->speed = 0.006f;
+    a->x += dx / len * a->speed; a->z += dz / len * a->speed;
+    turn_to(a, atan2f(dx, dz) * 57.2958f, a->run ? 15 : 9);   // the body turns into the step
+    a->walk += a->speed * 6.2f;                          // stride length is the same at any speed
 }
 
 // CPU: Viper is a heel - stalks, sneaks cheap shots, taunts the crowd, goes for the cover when you're hurt.
@@ -2188,6 +2204,7 @@ int match_run(u16 *subfb, int player, int opp)
                 if (fl > 0.001f) { fx /= fl; fz /= fl; }
                 s->run = (kh & KEY_R) && (dx != 0 || dz != 0) && s->state == S_IDLE;
                 move(s, dx * -fz - dz * fx, dx * fx - dz * fz);
+                if (!dx && !dz && s->state == S_IDLE) turn_to(s, face_to(s, o), 5);   // standing still: he keeps his eyes on the man
 #ifdef MOVE_TEST
                 { static int mt; mt++;
                   #define TP() do { set_state(o, S_IDLE, 0); o->pose = P_STANCE; o->x = 0; o->z = 0; s->x = 0; s->z = 1.0f; s->yaw = 180; o->yaw = 0; s->cool = 0; } while (0)
@@ -2319,8 +2336,8 @@ int match_run(u16 *subfb, int player, int opp)
             static float spx = 0, spz = 1;
             spx += (px - spx) * 0.02f; spz += (pz - spz) * 0.02f;
             float n = sqrtf(spx * spx + spz * spz); float ux = spx / n, uz = spz / n;
-            float back = 4.0f + sep * 0.9f;
-            cam_follow(mx + ux * back, 4.2f + sep * 0.3f, mz + uz * back, mx, MAT_Y + 0.7f, mz, 0.05f);
+            float back = 3.6f + sep * 0.8f;              // closer and lower than before: the bodies read on a small screen
+            cam_follow(mx + ux * back, 3.7f + sep * 0.26f, mz + uz * back, mx, MAT_Y + 0.55f, mz, 0.05f);
         }
         draw_scene();
         draw_people();

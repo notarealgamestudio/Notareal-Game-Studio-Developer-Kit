@@ -1,6 +1,14 @@
 # ICW wrestling on DS — the current build
 
-The file here is the second 14 December (night) build: 2,262,404 B, md5 `b4564d58`. Every building has its own
+The file here is the 15 December build: 2,262,404 B, md5 `db5a1d35`. The club dancer is RONDA, Tammi's face is cut
+from her pupils so it is not half size, the match screen has a difficulty choice (EASY / NORMAL / HARD on X) with a
+fairer default, a wrestler turns into his swing, and the walk eases up, coasts to a stop and turns the body into the
+step, with a closer camera.
+
+Screenshots: `screens/icw_difficulty.png`, `screens/icw_roster_page2.png` (RONDA and Tammi's face),
+`screens/icw_match_cam.png`.
+
+The second 14 December (night) build was: 2,262,404 B, md5 `b4564d58`. Every building has its own
 shopfront and its own interior, Lakewood's south side no longer has two buildings in one spot, and every person in the
 town has a friendship count, their own question and tiered lines, so every man and woman can be befriended and, if they
 are the other half, asked out and asked to move in. The save magic is now `ICWJ`. Screenshots: `screens/icw_shopfronts.png`

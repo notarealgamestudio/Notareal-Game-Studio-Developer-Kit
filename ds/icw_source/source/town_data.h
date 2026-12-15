@@ -345,11 +345,11 @@ static const NpcDef N_PV[] = {
         .reply = { "He says never, and the whole street seems to agree with him.", "He says at home there is a door, and behind the door is a man, and that is enough.", "He puts a hand on your shoulder and says that is the right answer." },
         .fr = { 2, 1, 2 }, .fs = 25, .work = 0, .home = 3, .sched = 1, .w0 = 20, .w1 = 23,
         .friend = { "MANY says you carry the mask well for a man with no mask.", "He shows you the inside of the mask, where his father wrote a word. He does not translate it." } },
-    { C_SLOT12, -6, 4, "SALLY", { "You are the wrestler. I dance here. Fridays and Saturdays, the late number.", "Half this room came for the show. The other half came because somebody told them about the show.", "I do one number and the whole town knows my name. Try doing that in a ring.", "" },
+    { C_SLOT12, -6, 4, "RONDA", { "You are the wrestler. I dance here. Fridays and Saturdays, the late number.", "Half this room came for the show. The other half came because somebody told them about the show.", "I do one number and the whole town knows my name. Try doing that in a ring.", "" },
         .q = "DOES IT BOTHER YOU?", .opt = { "THE TOWN TALKS", "YOU COULD WRESTLE", "I CAME TO SEE YOU DANCE" },
         .reply = { "She says the town always talks, and the town pays the cover charge.", "She says she has thought about it. She has thought about it a lot.", "She smiles and says then sit where you can see, and do not blink." },
         .fr = { 2, 2, 2 }, .fs = 26, .fem = 1, .work = 0, .home = 3, .sched = 1, .w0 = 19, .w1 = 23,
-        .friend = { "Sally says the ring and the stage are the same thing with different lighting.", "She asks you to watch her number once with a wrestler's eye. You do, and she listens." } },
+        .friend = { "Ronda says the ring and the stage are the same thing with different lighting.", "She asks you to watch her number once with a wrestler's eye. You do, and she listens." } },
 };
 // ---------------------------------------------------------------- The Blocks (east of Lakewood) and West End (west)
 static const Bldg B_BK[] = {

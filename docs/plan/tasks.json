@@ -2789,6 +2789,27 @@
       "updated": "2026-12-15",
       "notes": "Built and checked in DeSmuME 2026-12-15. Greenwild Grove is a walk-in walled dungeon on the north-east plateau with three sword-lit runes opening two gates; the Forest Guardian wakes in the boss room, slams Ash and falls to 15 light hits, restoring the grove (+25 max HP, memory 6); eight memory wisps are collected by walking to them; story page, map/shrine markers, progress weights, tune rows GUARDIAN HP/DAMAGE and slot settings/fields updated.",
       "notes_end": "ROM ds/engine/stevie3d/nr_stevie3d.nds 265,092 B md5 b2ca93c69f0cad084b75a22ff0d27599. Not verified: RG DS Plus, sound, real-pad play, the other three guardians/regions, cartridge chip saves surviving power-off."
+    },
+    {
+      "id": "WP-7.114",
+      "phase": 7,
+      "title": "Legend of Stevie: Sunken Desert region and dungeon with the Desert Guardian",
+      "start_from": [
+        "ds/engine/stevie3d/source/main.c",
+        "docs/LEGEND_OF_STEVIE.md"
+      ],
+      "deliverable": "A second walk-in guardian dungeon, the Sunken Desert, built on the Greenwild Grove structure: flattened sandstone courtyard, walls, three sword-lit runes, two gates, the Desert Guardian boss (tunable HP and damage), heart reward and save flag, on the south-west plateau with map/shrine/story markers and the ROM plus pack zip rebuilt",
+      "done_when": "in DeSmuME walking into the Sunken Desert crosses the entrance, closed gates and walls stop Ash, sword hits light its runes and open its gates, the Desert Guardian wakes, hits Ash, takes sword damage, falls and gives +25 max HP and its flag, guardian flags and desert runes save and reload in a slot, and both guardians show on the story/map/shrine pages and tune page",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.113"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Claimed 2026-12-15: building the Sunken Desert and Desert Guardian on the shared two-dungeon structure.",
+      "notes_end": ""
     }
   ]
 }

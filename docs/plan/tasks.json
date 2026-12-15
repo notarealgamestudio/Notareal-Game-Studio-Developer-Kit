@@ -2937,6 +2937,28 @@
       "updated": "2026-12-15",
       "notes": "Done 2026-12-15: Rumble Royale HUD shows NEXT IN 0:SS and NEXT: <name> (RING FULL when all four slots are taken, ALL IN! / LAST MAN WINS when the queue is empty); entrants every 30 seconds (was 60); submissions disabled in a rumble with a rope-break safety net so the first rival cannot win by tap-out; CPU can only throw a wrestler out once their health is 55 or less (player can always throw); next-entrant picker skips every wrestler already in the match.",
       "notes_end": "ICW ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,264,452 B md5 f4fb38939c4b5660d0f78ea44bd64a59; pack zip rebuilt with it (downloads/Notareal_ROMs_all_updated_2026-12-15.zip 7,667,863 B md5 f68d38076226311456426b86fe43ca35). Seen in DeSmuME release ROM: SINGLE MATCH > RUMBLE ROYALE, clock counted 0:27 -> 0:08 -> JOE IS IN! at 30s while the player was still alive, then countdown reset to 0:30 with NEXT: MICHELLE and Joe in the ring; release boot title menu by frame 130. Not verified: RG DS Plus, sound, real-pad play, cartridge saves, full rumble to a winner."
+    },
+    {
+      "id": "WP-7.121",
+      "phase": 7,
+      "title": "Return to menu from pause in all four DS games; Tony Soprano campaign ending",
+      "start_from": [
+        "ds/engine/maker2d",
+        "ds/engine/stevie3d",
+        "ds/engine/skate3d",
+        "ds/icw_source"
+      ],
+      "deliverable": "Each of Somari Maker, Legend of Stevie, Tony Soprano Pro Skater DS and ICW has a pause option that returns to the menu; Tony Soprano shows its cutscene ending after the last campaign level instead of looping to North Caldwell",
+      "done_when": "all four rebuilt ROMs show a return-to-menu option on pause that reaches the menu, Tony's ending plays after Waste Management, checks pass, and the pack and zip contain the rebuilt ROMs",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.120"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Claimed 2026-12-15: add return-to-menu on pause for Somari Maker, Legend of Stevie, Tony Soprano and ICW; fix Tony Soprano ending to trigger after finishing the last campaign level."
     }
   ]
 }

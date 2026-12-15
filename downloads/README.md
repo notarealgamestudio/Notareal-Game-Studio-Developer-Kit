@@ -1,6 +1,6 @@
 # ROM pack (15 December 2026): `Notareal_ROMs_all_updated_2026-12-15.zip`
 
-7,647,751 B, md5 `c474d83c`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
+7,648,414 B, md5 `0d0616d4`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
 
 - **Legend of Stevie (DS)** 268,164 B `35562a2a`. New: the second walk-in guardian dungeon, the **Sunken Desert** on
   the south-west plateau (x -140..-100, z 88..132, entrance about (-120, 134), marked DESERT on the slate map),
@@ -27,15 +27,15 @@
   Seen in DeSmuME: the Bada Bing funbox slice collects (gb_count 0 -> 1), all four signs draw clearly, boot is normal.
   Not verified: the RG DS Plus, sound, a full run to the ending, the other pickups in real play. The N64 file is
   unchanged.
-- **ICW Indie Promotion** 2,259,332 B `baf88bf3`. The $40 lap dance in the Palomino's private room now follows
-  GTA V's private dance: one song of six fully dressed moves with camera cuts, hold A to flirt (safe, slow) or hold
-  X to touch (fast), switching for a bonus, a LIKE bar in the lower-right that carries over between songs, and a
-  bouncer who walks past the curtain gap and watches it; touching while he watches gets you caught and three catches
-  throw you out. At the end of the song a full bar offers GO WITH HER (a night out date) or DOUBLE DANCE ($40, both
-  dancers), and leaving full gets her number; an unfilled bar offers ANOTHER DANCE for $40. Still in it: cinematic
-  entrances, TALK ABOUT US romance talk, the first-morning cutscene, Viper Bros, no road freeze and everyone's
-  friendship answers saving. Seen in DeSmuME on test builds: LIKE fill, bouncer warning and ejection, the end menus,
-  the double dance with both dancers, GO WITH HER into the date, the number note. Not verified: the RG DS Plus,
-  sound, playing by hand.
+- **ICW Indie Promotion** 2,262,404 B `1b08f35a`. Monte, Victor, Misty and Ronda are four bisexual partner options:
+  at full friendship (9) a same-sex player gets a 50% chance each conversation that they offer themselves, with an
+  ACCEPT THEIR OFFER answer and gender-neutral date prose; Monte now stands in Lakewood outside Walton Market.
+  Hemavati flirts far more with Austin (80% vs 20%) with her own Austin greeting and replies. As Viper, a moved-in
+  non-wrestler partner can be locked in the flat: she is hidden from town, the kitchen gives her $5 snacks (A) or
+  unlocks the door (X), and she runs away after seven days without snacks. Still in it: the GTA V-style Palomino
+  private dance, cinematic entrances, TALK ABOUT US romance talk, the first-morning cutscene, Viper Bros, no road
+  freeze and everyone's friendship answers saving. Seen in DeSmuME on test builds: all four offers and ACCEPT, forced
+  0 no offer, Hemavati's Austin greeting and reply, the lock option only for a non-wrestler partner, kitchen
+  snacks/unlock and the seven-day runaway. Not verified: the RG DS Plus, sound, playing by hand.
 
 Every other file is the earlier pack, byte for byte.

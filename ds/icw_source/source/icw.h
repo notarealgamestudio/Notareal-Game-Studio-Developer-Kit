@@ -180,7 +180,7 @@ void intro_run(u16 *sub);
 extern int money;
 /* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
  * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */
-extern signed char friend_pts[52];   // one slot per person you can befriend; the NpcDef names its slot
+extern signed char friend_pts[52];   // one slot per person you can befriend; the NpcDef names its slot (51 is Monte)
 extern signed char love_pts[4];      // the romance points of the three women of Ponyville (slot 1..3)
 extern signed char lover;       // 0 nobody, 1 JANICE, 2 HEMAVATI, 3 MARIAH
 extern signed char lover_gift;  // 1 once her present has been paid
@@ -230,12 +230,16 @@ int life_gift(void);             // give the partner the jewelry: 1 if it counte
 #define CLUB_N 2
 extern u8 club_like[CLUB_N];     // 0..10 how much dancer i likes you (saved)
 extern u8 club_tips[CLUB_N];     // dollars you have tipped her (saved)
-extern u8 club_num;              // bit i set: you have dancer i's number (saved)
+extern u8 club_num;              // bits 0-1 dancer numbers, bit 2 first morning, bit 3 locked partner, bits 4-6 snack days (saved)
 int club_dancer_id(int i);       // the cast or town id of dancer i (rooms.c)
 int life_take_out(int fs);       // a night out with the person in that friendship slot (sets dating)
 int life_partner_home(void);     // the room you wake in with a partner, or -1 for no partner
 int life_first_morning(void);    // 1 on the first wake after a relationship starts
 void life_first_morning_done(void);
+int life_locked(void);           // 1 while Viper has his non-wrestler partner locked in the flat
+int life_snack_days(void);       // days since he gave her snacks, 0..6
+void life_snack_give(void);      // resets the snack week
+void life_unlock(void);          // turns the key and lets her out
 const Look *town_look(int i);    // a townsperson's body (rooms.c)
 extern signed char dating;       // the friendship slot of the person you are dating, or -1
 extern signed char movein;       // the friendship slot of the person who lives with you, or -1

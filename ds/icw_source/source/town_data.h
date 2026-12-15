@@ -137,6 +137,11 @@ static const NpcDef N_LW[] = {
         .reply = { "He says they love the name. He is working on the rest of it.", "He says that is the plan, and says it like he has said it to a mirror.", "He says then watch me and we will both find out." },
         .fr = { 2, 2, 1 }, .fs = 24, .work = 0, .home = 6, .sched = 1, .w0 = 10, .w1 = 19,
         .friend = { "Cory says he stopped reading the crowd for his father's name.", "He says his own name out loud, and then laughs at himself, and then says it again." } },
+    { C_MONTE, 26, 8, "MONTE", { "Welcome to Walton Market. Carts is on your left. Regret is aisle nine.", "I buffed that floor so clean a fella saw his future in it. He did not care for it.", "I wrestle Thursdays. The Lord and the schedule permitting.", "" },
+        .q = "GOOD DAY AT WALTON?", .opt = { "THE FLOOR IS CLEAN", "I'LL TAKE A CART", "SEEN THE CHAMPION?" },
+        .reply = { "He beams. The buffer did that.", "He hands you one and says bring it back. Some do not.", "He laughs and pats your shoulder like you are old friends." },
+        .fr = { 2, 2, 1 }, .fs = 51, .work = 5, .home = 6, .sched = 1, .w0 = 10, .w1 = 19,
+        .friend = { "Monte says the floor buffer moves like a dance partner if you let it.", "He tells you what Georgia means when you say home. Then he asks about yours." } },
 };
 // ---------------------------------------------------------------- Prince Royal Plaza (the Goodwill strip)
 static const Bldg B_PZ[] = {

@@ -2888,11 +2888,12 @@
       "depends": [
         "WP-7.117"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": ""
+      "notes": "Done 2026-12-15: four bisexual options (Monte fs 51 added to Lakewood town N_LW, Victor 21, Misty 15, Ronda 26) with same-sex 50% offer at full friendship (9), ACCEPT THEIR OFFER answer and gender-neutral date prose; Hemavati (fs 47) flirts 80% with Austin vs 20% others with special Austin reply lines; Viper lock bit 3 + snack days bits 4-6 in club_num (save size unchanged), lock option for non-wrestler moved-in partner, hidden from town, kitchen A snacks $5 reset / X unlock, 7-day runaway.",
+      "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,262,404 B md5 1b08f35a455656b432dc8843add1daf6. Seen in DeSmuME test builds: Monte/Victor/Misty/Ronda offers and ACCEPT THEIR OFFER, forced 0 no offer, Hemavati Austin greeting/reply, Viper lock option only for non-wrestler partner, lock bit club_num 8, kitchen snacks 56->8 and money -5, unlock 0, bed runaway club_num 0 dating/movein -1 with message; release boots to title menu by frame 130. Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
     }
   ]
 }

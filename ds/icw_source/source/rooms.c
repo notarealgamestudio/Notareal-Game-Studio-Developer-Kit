@@ -43,7 +43,7 @@ int shifts_done;                                    // shifts worked; half of th
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
 enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT, U_DRINK,
-       U_MEAL, U_TIP, U_LAP, U_CALL, U_TRAIN };      // a table with a cutscene; the three club actions; the weights
+       U_MEAL, U_TIP, U_LAP, U_CALL, U_TRAIN, U_SNACK };      // a table with a cutscene; the three club actions; the weights; Viper's kitchen
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -79,8 +79,7 @@ static const Prop P_WM[] = {
 static const Use U_WM[] = { { 6.0f, -4.2f, U_BUY, B_HANDHELD, "ELECTRONICS", "The NOTAREAL POCKET handheld. $60. Every arcade game, anywhere. Open it from the START menu." },
     { 1.2f, 3.9f, U_SHOP, 0, "THE FURNITURE AISLE", "Food, a console, jewelry and things for the walls. A: browse the aisle." },
     { 6.0f, 3.3f, U_LOOK, 0, "FLOOR BUFFER", "Monte's buffer. A sticker on the handle reads ASSOCIATE OF THE MONTH (SELF-AWARDED)." } };
-static const RNpc N_WM[] = { { C_MONTE, -3.2f, 2.8f, "MONTE", { "Welcome to Walton Market. Carts is on your left. Regret is aisle nine.", "I buffed this floor so clean a fella saw his future in it. He did not care for it.", "I wrestle Thursdays. The Lord and the schedule permitting." } },
-    { 102, 1.4f, 4.2f, "CASHIER", { "Did you find everything okay? Nobody ever does.", "Monte's a legend in Georgia. Here he's just the guy who counts the carts.", "" } } };
+static const RNpc N_WM[] = { { 102, 1.4f, 4.2f, "CASHIER", { "Did you find everything okay? Nobody ever does.", "Monte's a legend in Georgia. He's out on the floor now, talking to folk.", "The floor buffer is his. Do not touch the floor buffer." } } };
 
 // ---- Dr. Vane's office: the couch, HER chair, the bookshelves, the eye painting
 static const Prop P_VO[] = {
@@ -381,7 +380,10 @@ static void apt_fill(void)
     if (owned & (1u << SHOP_FOOD)) { int k0 = n; aprops[n++] = (Prop){ 2.6f, 1.2f, 3.4f, 1.7f, 1.02f, 1.18f, 200, 160, 90 }; DECO_SHIFT(SHOP_FOOD); }
     auses[m++] = (Use){ -3.2f, -1.2f, U_BED, 0, "THE BED", "Sleep until seven in the morning." };
     auses[m++] = (Use){ -1.0f, -3.5f, U_LOOK, 0, "THE WINDOW", "Lakewood's main road, the buses, the ring truck going by. It is not much of a view. It is yours." };
-    auses[m++] = (Use){ 3.6f, 1.6f, U_LOOK, 0, "THE KITCHEN", owned & (1u << SHOP_FOOD) ? "The basket from Walton Market. Bread, eggs, coffee." : "A counter, a stove and nothing in either of them." };
+    if (life_locked())
+        auses[m++] = (Use){ 3.6f, 1.6f, U_SNACK, 0, "THE KITCHEN", "A: GIVE HER SNACKS $5    X: UNLOCK THE DOOR" };
+    else
+        auses[m++] = (Use){ 3.6f, 1.6f, U_LOOK, 0, "THE KITCHEN", owned & (1u << SHOP_FOOD) ? "The basket from Walton Market. Bread, eggs, coffee." : "A counter, a stove and nothing in either of them." };
     if (owned & (1u << SHOP_CONSOLE)) auses[m++] = (Use){ 3.6f, -2.2f, U_LOOK, 0, "THE CONSOLE", "Your NOTAREAL POCKET on the shelf. Start it from the START menu, like always." };
     if (owned & (1u << SHOP_JEWELRY)) auses[m++] = (Use){ 3.3f, -2.4f, U_GIFT, 0, "THE JEWELRY", "Gold on the dresser. Give it to the person you are seeing." };
     if (owned & (1u << SHOP_POSTER_MANY)) auses[m++] = (Use){ -3.8f, -3.3f, U_LOOK, 0, "THE LUCHADOR POSTER", "MANY at the top of the rope, mask and all. The frame is cheap. The pose is not." };
@@ -1276,9 +1278,8 @@ dance:;
 static const char *club_call_run(u16 *sub)
 {
     static char out[112];
-    if (!club_num) return "The payphone is cold. You do not have a number to call yet.";
-    int who = 0;
-    while (!((club_num >> who) & 1)) who++;
+    if (!(club_num & 3)) return "The payphone is cold. You do not have a number to call yet.";
+    int who = (club_num & 1) ? 0 : 1;
     while (1) {
         u16 *fb = ui_back;
         for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7, 4, 8 + y / 44));
@@ -1299,7 +1300,7 @@ static const char *club_call_run(u16 *sub)
             if (k & KEY_B) return "You put the phone back on the hook.";
             if (k & (KEY_LEFT | KEY_RIGHT)) {
                 int n = who;
-                do { n = (n + 1) % CLUB_N; } while (!((club_num >> n) & 1) && n != who);
+                do { n = (n + 1) % CLUB_N; } while (!(((club_num & 3) >> n) & 1) && n != who);
                 who = n; sfx(SFX_UI); break;
             }
             if (k & KEY_A) {
@@ -1444,7 +1445,8 @@ void room_run(u16 *sub, int player, int id, const char *label)
     if (id == 16 && movein >= 0) {
         int h = clock_min / 60;
         const char *nm = npc_name_at(movein);
-        if (h < 10) snprintf(pline, sizeof pline, "%s is at the table with two cups. \"You are late. Sit down.\"", nm);
+        if (life_locked()) snprintf(pline, sizeof pline, "%s waits by the locked door. \"Did you bring snacks?\"", nm);
+        else if (h < 10) snprintf(pline, sizeof pline, "%s is at the table with two cups. \"You are late. Sit down.\"", nm);
         else if (h < 18) snprintf(pline, sizeof pline, "%s is folding washing on the sofa. \"The flat looks good. We did that.\"", nm);
         else snprintf(pline, sizeof pline, "%s has the lamp on and dinner going. \"Long day. Sit. Eat.\"", nm);
         pn[0] = (RNpc){ (u8)(npc_cast_at(movein) < 0 ? 100 : npc_cast_at(movein)), 1.4f, -0.8f, nm, { pline, "", "" } };
@@ -1459,6 +1461,9 @@ void room_run(u16 *sub, int player, int id, const char *label)
 #endif
 #ifdef ROOM_AT_BED
     px = -3.2f; pz = -1.2f;                        // test hook: standing at the flat's bed
+#endif
+#ifdef ROOM_AT_KITCHEN
+    px = 3.6f; pz = 1.6f;                          // test hook: standing at the flat's kitchen
 #endif
     const char *note = NULL, *note_title = NULL;
 #ifdef MEAL_TEST
@@ -1551,6 +1556,16 @@ void room_run(u16 *sub, int player, int id, const char *label)
             else if (kd & KEY_A) { note_title = "WALTON MARKET"; note = shop_buy(shop); redraw = 1; }
             else if (kd & KEY_X) { note_title = "WALTON MARKET"; note = shop_sell(shop); redraw = 1; }
             else if ((kd & KEY_B) || (kd & KEY_START)) { shop = -1; note = NULL; sfx(SFX_UI); redraw = 1; }
+        } else if (life_locked() && near_u >= 0 && r->u[near_u].type == U_SNACK && (kd & KEY_X)) {
+            life_unlock(); game_save(); sfx(SFX_OK);
+            r = room_for(16); rcopy = *r;
+            if (id == 16 && movein >= 0) {
+                const char *nm = npc_name_at(movein);
+                snprintf(pline, sizeof pline, "%s blinks at the open door. \"You let me out.\"", nm);
+                pn[0] = (RNpc){ (u8)(npc_cast_at(movein) < 0 ? 100 : npc_cast_at(movein)), 1.4f, -0.8f, nm, { pline, "", "" } };
+                rcopy.n = pn; rcopy.nn = 1; r = &rcopy;
+            }
+            note_title = "THE KITCHEN"; note = "You turn the key. The door opens and she can go out again."; redraw = 1; kd = 0;
         } else if (kd & KEY_B) {
             if (note) { note = NULL; redraw = 1; }        /* B puts the note away and ends a conversation, as in the town */
             else if (talk >= 0) { talk = -1; redraw = 1; }
@@ -1599,12 +1614,22 @@ void room_run(u16 *sub, int player, int id, const char *label)
                     else if (life_gift()) note = "They put it on and do not take it off all evening.";
                     else note = "The box stays shut.";
                 }
+                else if (u->type == U_SNACK) {
+                    note_title = "THE KITCHEN";
+                    if (!life_locked()) note = "The lock is open now.";
+                    else if (money < 5) { sfx(SFX_BELL); note = "Snacks cost $5. You do not have it."; }
+                    else { money -= 5; life_snack_give(); game_save(); sfx(SFX_OK); note = "You slide a bag of snacks through the hatch. She takes it. The count starts over."; }
+                    redraw = 1;
+                }
                 else if (u->type == U_BED) {
                     static char mng[96];
                     int mins = (7 * 60 - clock_min + 1440) % 1440;
                     note_title = u->label;
+                    int was_locked = life_locked();
                     life_advance(mins ? mins : 1440); sfx(SFX_OK);
-                    if (dating >= 0) {
+                    if (id == 16 && movein < 0) { rcopy.nn = 0; r = &rcopy; }   // she ran away overnight
+                    if (was_locked && !life_locked()) strcpy(mng, "She ran away. A week without snacks was too long.");
+                    else if (dating >= 0) {
                         /* the day starts with them: in your own bed if you rent a place, in theirs if not */
                         int home = life_partner_home();
                         if (life_first_morning()) {
@@ -1639,7 +1664,14 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 draw_text(fb, font_big_bin, n->cast < 100 ? 62 : 10, 96, n->name, RGB15(31, 26, 8));
                 wrap2(fb, n->cast < 100 ? 62 : 10, 118, n->cast < 100 ? 184 : 236, n->lines[line], RGB15(31, 31, 31));
             } else if (note) { draw_text(fb, font_big_bin, 10, 96, note_title, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, note, RGB15(31, 31, 31)); }
-            else if (near_u >= 0) { draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31)); }
+            else if (near_u >= 0) {
+                draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8));
+                if (r->u[near_u].type == U_SNACK) {
+                    static char sm[96];
+                    sprintf(sm, "Locked in. %d day%s without snacks. A: SNACKS $5   X: UNLOCK", life_snack_days(), life_snack_days() == 1 ? "" : "s");
+                    wrap2(fb, 10, 118, 236, sm, RGB15(31, 31, 31));
+                } else wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31));
+            }
             else if (near_n >= 0) { sprintf(b, "A: TALK TO %s", r->n[near_n].name); draw_text(fb, font_ui_bin, 8, 140, b, RGB15(31, 31, 31)); }
             if (arr >= 0) {
                 fill_rect(fb, 4, 84, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 84, 252, 85, RGB15(29, 23, 7));
@@ -1668,6 +1700,7 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 draw_text(fb, font_ui_bin, 6, 183, "A: BUY   X: SELL   B: LEAVE", RGB15(28, 26, 12));
             }
             else if (arr >= 0) draw_text(fb, font_ui_bin, 6, 175, "PAD: MOVE   L/R: NEXT   A: KEEP   B: UNDO", RGB15(28, 26, 12));
+            else if (id == 16 && near_u >= 0 && r->u[near_u].type == U_SNACK) draw_text(fb, font_ui_bin, 6, 175, "A: SNACKS   X: UNLOCK   YELLOW MAT: EXIT", RGB15(28, 26, 12));
             else if (id == 16) draw_text(fb, font_ui_bin, 6, 175, "A: USE   SELECT: ARRANGE   YELLOW MAT: EXIT", RGB15(20, 21, 27));
             else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / USE     YELLOW MAT: EXIT", RGB15(20, 21, 27));
             ui_flip(sub);

@@ -1663,3 +1663,39 @@ Owner: "research how it works in GTA 5 and make it as similar as possible gamepl
   gave `club_num` 1 and the napkin number; unfilled leave gave the not-full note. Release ROM 2,259,332 B md5
   `baf88bf3f3e2358a318e7ed1d9fc2a72`. Shots: `ds/artifacts/icw_wrestling/screens/icw_lap_*`. NOT VERIFIED: RG DS
   Plus, sound, real-pad play, cartridge saves.
+
+
+## Bisexual romance offers, Hemavati flirts with Austin, Viper keeps his partner in (2026-12-15, WP-7.118)
+
+Owner: "monte and Victor have a 50% chance of offering themselves up as romantic partners to the same sex once your
+friendship has reached its full level, Misty and Rhonda do the same making them 4 bisexual romantic partner options,
+hemavati is more likely to flirt with your character if you are Austin. if you play as viper, you have a unique option
+to lock your non wrestler romantic partner in the house, he can keep her to his self she will only run away if he doesn't
+give her snacks for a week"
+
+- **Bisexual options (`world.c`, `town_data.h`):** Monte (fs 51), Victor (21), Misty (15) and Ronda (26) match the
+  player's sex and, at full friendship (9) while single, roll a 50% chance each conversation that they offer
+  themselves. The roll is held for the whole conversation (`offer_ok`/`offer_fs` in `talk_begin`), the greeting
+  becomes their offer line and EXT_DATE reads "ACCEPT THEIR OFFER". Monte left the Walton Market interior (`N_WM`, the
+  cashier line still mentions him) and now stands in Lakewood (`N_LW`) at (26, 8) with `.fs = 51`, `work = 5` (Walton),
+  `home = 6` (lofts), 10:00-19:00, using his old Walton lines plus a new question, replies and friend lines. Date beat
+  prose is now They/their so same-sex dates do not say She.
+- **Hemavati (`world.c`):** fs 47 rolls 80% for Austin, 20% for anyone else; a flirty greeting replaces her normal
+  one and Austin gets three special reply lines. `WORLD_HEM_FORCE` overrides the roll in test builds.
+- **Viper's locked partner (`world.c`, `rooms.c`, `icw.h`):** `club_num` bit 3 marks the lock and bits 4-6 hold the days
+  since snacks (0..6), so the save size does not change. EXT_LOCK ("LOCK HER IN THE HOUSE") is offered only to Viper
+  when `movein == dating == d->fs` and `npc_cast_at(d->fs) >= 100` (a non-wrestler partner). While locked, `npc_out()`
+  hides her from the town. In the flat the kitchen U_SNACK prompt offers A: give snacks ($5, `life_snack_give()`) or
+  X: unlock (`life_unlock()`). Each midnight in `life_advance()` adds a day; at 7 days without snacks the lock,
+  dating and move-in clear and waking says "She ran away. A week without snacks was too long." The lock also clears on
+  rent failure, break-up, a new date and a new game; `club_call_run()` masks bits 0-1 so the lock cannot break the
+  payphone. Room test hooks: `ROOM_AT_KITCHEN`, `ROOM_LOCK`, `ROOM_SNACK_DAYS`, `ROOM_PLAYER`.
+- **Checks (headless DeSmuME):** Monte offer/accept/date as Steve (dating 51, money 120 -> 110); Victor (Steve), Misty
+  and Ronda (Rebecca) each showed ACCEPT THEIR OFFER; forced roll 0 showed no offer; Hemavati Austin greeting and
+  reply screen; Viper + Janice (non-wrestler) showed LOCK HER IN THE HOUSE and set `club_num` 8, while Viper + Misty
+  (wrestler) had no lock; locked kitchen with 3 days (`club_num` 56) took $5 and reset to 8, X cleared to 0; sleeping at
+  6 days (`club_num` 104) cleared to 0, dating/movein -1 and showed the runaway note. Release ROM 2,262,404 B md5
+  `1b08f35a455656b432dc8843add1daf6`, boot title menu by frame 130. Shots:
+  `ds/artifacts/icw_wrestling/screens/icw_monte_*.png`, `icw_victor_accept.png`, `icw_misty_accept.png`,
+  `icw_ronda_accept.png`, `icw_same_sex_date.png`, `icw_hemavati_*.png`, `icw_viper_*.png`. NOT VERIFIED: RG DS Plus,
+  sound, real-pad play, cartridge saves.

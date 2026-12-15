@@ -489,11 +489,20 @@ u16 owned;
 u8 food_days;                    // days the Walton Market food basket lasts
 signed char dating = -1, movein = -1;
 u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
-/* Bit 2 of club_num (bits 0-1 are the dancers' numbers) marks that the first-morning cutscene has
- * played for this relationship. It is saved with the rest of club_num, so the save size does not move. */
-int life_first_morning(void) { return dating >= 0 && !(club_num & BIT(2)); }
-void life_first_morning_done(void) { club_num |= (u8)BIT(2); }
-static void morning_reset(void) { club_num &= (u8)~BIT(2); }
+/* club_num bits 0-1 are the dancers' numbers, bit 2 marks that the first-morning cutscene has played,
+ * bit 3 marks that Viper has the partner locked in the flat, and bits 4-6 count the days since he last
+ * gave her snacks (0..6). It is saved with the rest of club_num, so the save size does not move. */
+#define CLUB_MORNING BIT(2)
+#define CLUB_LOCKED BIT(3)
+#define CLUB_SNACK_MASK (u8)(7 << 4)
+int life_first_morning(void) { return dating >= 0 && !(club_num & CLUB_MORNING); }
+void life_first_morning_done(void) { club_num |= (u8)CLUB_MORNING; }
+static void morning_reset(void) { club_num &= (u8)~CLUB_MORNING; }
+static void lock_clear(void) { club_num &= (u8)~(CLUB_LOCKED | CLUB_SNACK_MASK); }
+int life_locked(void) { return (club_num & CLUB_LOCKED) && dating >= 0 && movein >= 0 && movein == dating; }
+int life_snack_days(void) { return (club_num >> 4) & 7; }
+void life_snack_give(void) { club_num &= (u8)~CLUB_SNACK_MASK; }
+void life_unlock(void) { lock_clear(); }
 signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];   // where the flat's furniture has been moved to
 signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
 u8 player_belts;
@@ -591,9 +600,19 @@ void life_advance(int minutes)
         if (apartment && day_no > life_rent_day) {                 /* rent and power are due every seven days */
             int bill = RENT_WEEK + POWER_WEEK;
             if (money >= bill) { money -= bill; life_rent_day = day_no + 6; life_say("RENT AND POWER PAID."); }
-            else { apartment = 0; movein = -1; life_say("YOU ARE BEHIND ON THE RENT."); }
+            else { apartment = 0; movein = -1; lock_clear(); life_say("YOU ARE BEHIND ON THE RENT."); }
         } else if (apartment && day_no + 1 >= life_rent_day) life_say("RENT IS DUE TOMORROW.");
         else life_say("A NEW DAY.");
+        if (life_locked()) {                                       /* Viper's locked partner: a week without snacks */
+            int sd = life_snack_days() + 1;
+            if (sd >= 7) {
+                lock_clear(); dating = -1; movein = -1;
+                life_say("SHE RAN AWAY. A WEEK WITHOUT SNACKS WAS TOO LONG.");
+            } else {
+                club_num = (u8)((club_num & ~CLUB_SNACK_MASK) | (sd << 4));
+                if (sd >= 5) life_say(sd >= 6 ? "SHE IS WATCHING THE DOOR. GIVE HER SNACKS." : "SHE IS GETTING HUNGRY. SNACKS WOULD HELP.");
+            }
+        }
     }
 }
 /* ---- the show: doors at seven, a booked card, and a purse that doubles on the night ---- */
@@ -670,9 +689,10 @@ static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 co
 }
 
 /* ---- the choices in a conversation ---------------------------------------------------------------
- * A question with up to three answers, each with its own reply and a friendship step. The three women
- * of Ponyville add a fourth answer, ASK HER OUT, but only for SQUID or AUSTIN, only at friendship 2 or
- * more, and only while nobody else is already your partner. */
+ * A question with up to three answers, each with its own reply and a friendship step. Adults of the
+ * other sex can be asked out at 2 friendship points; four bisexual people (Monte, Victor, Misty and
+ * Ronda) can offer themselves to a same-sex player once friendship is full (9) with a 50% chance each
+ * time you talk. Hemavati flirts with Austin far more often than with anyone else. */
 static int npc_pts(const NpcDef *d)
 {
     if (d->love) return love_pts[d->love];
@@ -686,11 +706,60 @@ static void npc_pts_set(const NpcDef *d, int v)
     else if (d->fs && d->fs < (int)sizeof friend_pts) friend_pts[d->fs] = v;
 }
 /* ---- who you can court --------------------------------------------------------------------------
- * Every named person in the town can be a friend and, if they are the opposite sex and you are both free,
+ * Every named person in the town can be a friend and, if they are the other half and you are both free,
  * more than that. Steve and Rebecca are the one exception: they are together in every story and stay that
  * way. The choices below the three normal answers are the life sim ones: ask them out, ask them to move in,
  * end it, or ask a friend for a small favour. */
-enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET, EXT_ROMANCE };
+enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET, EXT_ROMANCE,
+       EXT_SNACK, EXT_UNLOCK, EXT_LOCK };
+
+/* For the four bisexual partner options the player has to match their sex: Monte (fs 51) and Victor
+ * (fs 21) for a man, Misty (fs 15) and Ronda (fs 26) for a woman. At full friendship (9) each talk
+ * rolls a 50% chance that they offer themselves; offer_ok is held for the whole conversation so the
+ * answer list cannot flicker between frames. */
+static int offer_fs = -1, offer_ok, hem_flirt_ok;
+static int bi_candidate(const NpcDef *d)
+{
+    return d && d->fem == (u8)cast_fem(who_player) &&
+           (d->fs == 15 || d->fs == 21 || d->fs == 26 || d->fs == 51);
+}
+static int bi_offer(const NpcDef *d)
+{
+    return offer_ok && offer_fs == d->fs && bi_candidate(d) && npc_pts(d) >= 9 && dating < 0;
+}
+static char offer_buf[200];
+static const char *bi_offer_line(const NpcDef *d)
+{
+    if (!bi_offer(d)) return NULL;
+    snprintf(offer_buf, sizeof offer_buf, "%s holds your gaze. \"I have thought about it. If you want more than friends, I am saying yes.\"", d->name);
+    return offer_buf;
+}
+static const char *hem_flirt_line(void)
+{
+    if (who_player == C_AUSTIN)
+        return "HEMAVATI looks up and smiles like she has waited all day. \"Austin. Sit where I can see you.\"";
+    return "HEMAVATI glances up from the bench, then looks again. \"You have a good face for leather.\"";
+}
+static void talk_begin(const NpcDef *d)
+{
+    offer_fs = d ? d->fs : -1;
+    offer_ok = 0; hem_flirt_ok = 0;
+    if (!d) return;
+    if (bi_candidate(d) && npc_pts(d) >= 9 && dating < 0) {
+#ifdef WORLD_BI_FORCE
+        offer_ok = (WORLD_BI_FORCE) ? 1 : 0;
+#else
+        offer_ok = rand() & 1;                       /* 50% chance to offer themselves */
+#endif
+    }
+    if (d->fs == 47) {                               /* Hemavati: 80% for Austin, 20% for anyone else */
+#ifdef WORLD_HEM_FORCE
+        hem_flirt_ok = (WORLD_HEM_FORCE) ? 1 : 0;
+#else
+        hem_flirt_ok = (rand() % 100) < (who_player == C_AUSTIN ? 80 : 20);
+#endif
+    }
+}
 
 /* ---- how well somebody knows you --------------------------------------------------------------
  * The same person talks differently at each level: a stranger, an acquaintance, a friend, one of their
@@ -726,7 +795,12 @@ static const char *tier_greet(const NpcDef *d)
  * extra line they only say to a friend */
 static const char *talk_line_text(const NpcDef *d)
 {
-    if (talk_line <= 0) return tier_greet(d);
+    if (talk_line <= 0) {
+        const char *ol = bi_offer_line(d);
+        if (ol) return ol;
+        if (hem_flirt_ok && d->fs == 47) return hem_flirt_line();
+        return tier_greet(d);
+    }
     int t = npc_tier(d);
     if (talk_line >= 4) {
         if (t >= 4) return "They do not fill the silence. Neither do you, and it is comfortable.";
@@ -744,23 +818,33 @@ static int npc_extra(const NpcDef *d, int k)
      * because the town's ids run out at 255 and several people share one look. */
     if (locked_pair(d->cast)) return EXT_NONE;
     if (dating >= 0 && dating == (signed char)d->fs) {
+        if (life_locked()) {                             // Viper's locked-in menu stays short and focused
+            if (k == 0) return EXT_ROMANCE;
+            if (k == 1) return EXT_SNACK;
+            if (k == 2) return EXT_UNLOCK;
+            if (k == 3) return EXT_BREAKUP;
+            return EXT_NONE;
+        }
         int can_move = apartment && movein < 0;
         if (k == 0) return EXT_ROMANCE;                  // TALK ABOUT US: the long conversations
         if (k == 1) return EXT_DATE;
         if (k == 2) return EXT_SWEET;
         if (k == 3) return can_move ? EXT_MOVEIN : EXT_NONE;
-        if (k == 4) return EXT_BREAKUP;
+        if (k == 4) {                                    // Viper's unique option, once she has moved in
+            if (who_player == C_VIPER && movein == (signed char)d->fs && npc_cast_at(d->fs) >= 100) return EXT_LOCK;
+            return EXT_NONE;
+        }
+        if (k == 5) return EXT_BREAKUP;
         return EXT_NONE;
     }
     if (k == 0) {
-        if (dating < 0 && d->fem != cast_fem(who_player) && npc_pts(d) >= 2) return EXT_DATE;
+        if (dating < 0 && ((d->fem != cast_fem(who_player) && npc_pts(d) >= 2) || bi_offer(d))) return EXT_DATE;
         return npc_pts(d) >= 3 ? EXT_FAVOUR : EXT_NONE;
     }
     /* the level changes what you can say: a stranger gets an introduction, a close friend gets asked about
      * their week, and the person you are seeing gets one soft answer nobody else hears. */
     if (k == 3) return npc_pts(d) == 0 ? EXT_INTRO : EXT_NONE;
     if (k == 4) return npc_pts(d) >= 5 ? EXT_WEEK : EXT_NONE;
-    if (k == 5) return dating == (signed char)d->fs ? EXT_SWEET : EXT_NONE;
     return EXT_NONE;
 }
 /* the date: pick a place, pay for it, then three beats with the person's portrait */
@@ -802,13 +886,13 @@ static int date_run(const NpcDef *d)
     static const char *const PLACE[3] = { "THE DINER", "THE LAKE", "THE CLUB" };
     static const char *const BEAT[3][3] = {
         { "The diner gives you the booth by the window. Two coffees, one pie, and an hour that goes too fast.",
-          "She steals one of your fries and dares you to say something. You do not.",
-          "The waitress knows her name and does not charge for the second coffee." },
+          "They steal one of your fries and dare you to say something. You do not.",
+          "The waitress knows their name and does not charge for the second coffee." },
         { "The lake is flat and grey and the wind takes the first thing you say. You say it again, louder.",
-          "You walk the whole shore. She tells you about the town and does not check her phone once.",
+          "You walk the whole shore. They tell you about the town and do not check their phone once.",
           "The light goes down behind the windmill. Neither of you moves for a while." },
-        { "The club is loud and she knows the doorman. He waves you both past the line.",
-          "She dances and you hold the table. When she comes back she is out of breath and smiling.",
+        { "The club is loud and they know the doorman. He waves you both past the line.",
+          "They dance and you hold the table. When they come back they are out of breath and smiling.",
           "The night bus is late. You wait for it together and let it go past." },
     };
     int place = date_place();
@@ -958,7 +1042,9 @@ static const char *talk_opt_text(const NpcDef *d, int i)
 {
     if (i < 3) return d->opt[i];
     switch (extra_at(d, i - 3)) {
-    case EXT_DATE: return dating == (signed char)d->fs ? "TAKE THEM OUT AGAIN" : "ASK THEM OUT";
+    case EXT_DATE:
+        if (dating == (signed char)d->fs) return "TAKE THEM OUT AGAIN";
+        return bi_candidate(d) ? "ACCEPT THEIR OFFER" : "ASK THEM OUT";
     case EXT_MOVEIN: return "ASK THEM TO MOVE IN";
     case EXT_BREAKUP: return "END IT";
     case EXT_FAVOUR: return "ASK A SMALL FAVOUR";
@@ -966,6 +1052,9 @@ static const char *talk_opt_text(const NpcDef *d, int i)
     case EXT_WEEK: return "HOW IS YOUR WEEK GOING?";
     case EXT_SWEET: return "SAY SOMETHING SWEET";
     case EXT_ROMANCE: return "TALK ABOUT US";
+    case EXT_SNACK: return "GIVE HER SNACKS";
+    case EXT_UNLOCK: return "UNLOCK THE DOOR";
+    case EXT_LOCK: return "LOCK HER IN THE HOUSE";
     default: return "";
     }
 }
@@ -976,7 +1065,7 @@ static void talk_apply(const NpcDef *d, int i)
     switch (extra_at(d, i - 3)) {
     case EXT_DATE:
         if (!date_run(d)) { strcpy(talk_buf, "Not tonight, then."); break; }
-        morning_reset();
+        lock_clear(); morning_reset();
         dating = d->fs;
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
@@ -987,8 +1076,27 @@ static void talk_apply(const NpcDef *d, int i)
         movein = d->fs; npc_pts_set(d, npc_pts(d) + 1);
         sprintf(talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
         break;
+    case EXT_LOCK:
+        if (who_player == C_VIPER && movein == (signed char)d->fs && dating == (signed char)d->fs && npc_cast_at(d->fs) >= 100) {
+            club_num = (u8)((club_num & ~CLUB_SNACK_MASK) | CLUB_LOCKED);
+            sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You turn the key. %s stays inside, hidden from the town. Bring snacks or she will leave.", d->name);
+        }
+        break;
+    case EXT_SNACK:
+        if (life_locked()) {
+            life_snack_give(); sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You hand %s a bag of snacks. She takes it and stops counting the days.", d->name);
+        }
+        break;
+    case EXT_UNLOCK:
+        if (life_locked()) {
+            life_unlock(); sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You unlock the door. %s can go out again, and she knows it.", d->name);
+        }
+        break;
     case EXT_BREAKUP:
-        morning_reset();
+        lock_clear(); morning_reset();
         if (dating == (signed char)d->fs) dating = -1;
         if (movein == (signed char)d->fs) movein = -1;
         npc_pts_set(d, npc_pts(d) - 2);
@@ -1021,7 +1129,21 @@ static void talk_apply(const NpcDef *d, int i)
     default: break;
     }
 }
-static const char *talk_reply_text(const NpcDef *d, int i) { return i < 3 ? (d->reply[i] ? d->reply[i] : "") : talk_buf; }
+static const char *talk_reply_text(const NpcDef *d, int i)
+{
+    if (i < 3) {
+        if (d->fs == 47 && hem_flirt_ok && who_player == C_AUSTIN) {
+            static const char *const HEM_A[3] = {
+                "So she does, and takes her time. \"Stand there,\" she says. \"Let me see the leather on your arm.\"",
+                "She says not yet, then tilts her head. \"But if you win one, I will make it fit you myself.\"",
+                "She laughs. \"I only make them,\" she says. Then, quieter: \"Though I could be persuaded.\"",
+            };
+            return HEM_A[i];
+        }
+        return d->reply[i] ? d->reply[i] : "";
+    }
+    return talk_buf;
+}
 /* A saved partner id is either a wrestler or one of the three women of Ponyville, whose ids are past the cast table.
  * The cast table answers for the wrestlers; the three lovers get their names here. */
 const char *person_name(int id)
@@ -1071,7 +1193,7 @@ int life_take_out(int fs)
     NpcDef t; memset(&t, 0, sizeof t);
     t.cast = (u8)cast; t.name = npc_name_at(fs); t.fs = (u8)fs;
     if (!date_run(&t)) return 0;
-    morning_reset();
+    lock_clear(); morning_reset();
     dating = (signed char)fs;
     life_say("A DATE IS ON THE BOOKS.");
     game_save();
@@ -1422,6 +1544,7 @@ static int pause_menu(int player)
 /* The street at night: the sky darkens with the clock, and the people without a schedule go home. */
 static int npc_out(const NpcDef *d)
 {
+    if (life_locked() && d->fs && d->fs == (u8)movein) return 0;   /* locked in the house, unseen by the town */
     int h = clock_min / 60;
     return !(d->cast >= 100 && !d->sched && (h >= 23 || h < 6));
 }
@@ -1484,6 +1607,7 @@ void world_run(u16 *subfb, int player)
 #ifdef WORLD_START_ASK
     talk_stage = 1;                                 // test hook: straight to the answers
 #endif
+    if (talk_npc >= 0) talk_begin(N[talk_npc].d);  // roll the offer or Hemavati flirt for this conversation
     /* the money that comes with the character: TAMMI arrives with a trust fund, paid once per save */
     if (!start_bonus_paid && cast_cash(player) > 0) {
         money += cast_cash(player); start_bonus_paid = 1;
@@ -1640,7 +1764,7 @@ void world_run(u16 *subfb, int player)
                     float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
                     if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
                 }
-                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0; }
+                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_begin(N[talk_npc].d); }
                 else if (nd >= 0) prompt_door = nd;
                 else if (ne >= 0) prompt_exit = ne;
             } else if (armed && (dx || dz)) {

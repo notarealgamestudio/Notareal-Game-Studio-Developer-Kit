@@ -210,7 +210,16 @@ int main(void)
 #ifdef ROOM_DECOR
       apartment = 1; money = 900; owned = (u16)((1u << SHOP_COUNT) - 1); food_days = 7;   // test build: every decoration bought
 #endif
-      room_run(sub, C_STEVE, ROOM_TEST, NULL); }
+#ifndef ROOM_PLAYER
+#define ROOM_PLAYER C_STEVE
+#endif
+#ifdef ROOM_LOCK
+#ifndef ROOM_SNACK_DAYS
+#define ROOM_SNACK_DAYS 0
+#endif
+      club_num |= (u8)(BIT(3) | (ROOM_SNACK_DAYS << 4));   // test build: Viper's partner is locked in
+#endif
+      room_run(sub, ROOM_PLAYER, ROOM_TEST, NULL); }
 #endif
 #ifdef HH_TEST
     { extern int has_handheld; has_handheld = 1; }    // test build: the handheld is bought, so its game list can be checked

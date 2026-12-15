@@ -1,6 +1,21 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build: 2,259,332 B, md5 `baf88bf3`. The $40 lap dance in the Palomino's
+The file here is the latest 15 December build: 2,262,404 B, md5 `1b08f35a`. Monte, Victor, Misty and Ronda are now
+four bisexual partner options: at full friendship (9) a same-sex player gets a 50% chance each conversation that they
+offer themselves, with an ACCEPT THEIR OFFER answer and gender-neutral date prose; Monte also now stands in Lakewood
+outside Walton Market instead of only inside the shop. Hemavati flirts far more with Austin (80% vs 20%) with her own
+Austin greeting and reply lines. Viper can lock a non-wrestler partner in the flat once she has moved in: she is
+hidden from the town, the kitchen lets him give her $5 snacks or unlock the door, and after seven days with no snacks
+she runs away. Seen in DeSmuME on test builds: offers and ACCEPT for all four, no offer when the roll is 0, Hemavati's
+Austin greeting and reply, the Viper lock option only for a non-wrestler partner, the lock bit and hidden town
+partner, kitchen snacks and unlock, and the runaway after a week. Not verified: the RG DS Plus, sound, real-pad
+play, cartridge saves. Screenshots: `screens/icw_monte_offer.png`, `screens/icw_monte_accept.png`,
+`screens/icw_same_sex_date.png`, `screens/icw_victor_accept.png`, `screens/icw_misty_accept.png`,
+`screens/icw_ronda_accept.png`, `screens/icw_hemavati_austin.png`, `screens/icw_hemavati_austin_reply.png`,
+`screens/icw_viper_lock_option.png`, `screens/icw_viper_lock_reply.png`, `screens/icw_viper_locked_kitchen.png`,
+`screens/icw_viper_snacks.png`, `screens/icw_viper_unlocked.png`, `screens/icw_viper_runaway.png`.
+
+The build before it was: 2,259,332 B, md5 `baf88bf3`. The $40 lap dance in the Palomino's
 private room now follows GTA V's private dance: one song of six fully dressed moves (SLOW SWAY, LOOK BACK, CHAIR DIP,
 CLOSE SWAY, SPIN, FINAL DIP) with camera cuts; hold A to flirt (safe, slow) or hold X to touch (fast), switching
 A/X for a small bonus; the LIKE bar in the lower-right carries over between songs; the bouncer walks past the gap

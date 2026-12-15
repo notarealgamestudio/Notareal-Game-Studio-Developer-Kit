@@ -2748,6 +2748,26 @@
    "updated": "2026-12-15",
    "notes": "DeSmuME -DARCADE_TEST=1: head bump and fireball break bricks; all five powerups from ? blocks apply (big, fireball, star, leaf glide/tail, 1-up); powered Viper shrinks on hit; Shy Guy, Snifit, Ninji, Bob-omb and Pidgit act like Mario 2; levels 1-8 have 5+ ? blocks and all 5 enemy kinds. Release ROM 2,276,740 B md5 929955f790c68361628d6f22e6a24b12. Not checked: RG DS Plus, sound, real-pad play.",
    "notes_end": ""
+  },
+  {
+   "id": "WP-7.112",
+   "phase": 7,
+   "title": "Legend of Stevie: Anbernic Slate tabs, ridable horse, Notareal start screen and save slots",
+   "start_from": [
+    "ds/engine/stevie3d/source/main.c"
+   ],
+   "deliverable": "An inventory bottom screen that unlocks map of explored areas and shrine locations after Old Man Steve gives the Anbernic Slate; a ridable horse after about 25% progress; a Notareal logo title screen and slot menu with three save slots; multi-shrine support and tested builds",
+   "done_when": "in DeSmuME the boot shows the Notareal logo/title and save-slot menu; starting a slot shows inventory only until Old Man Steve gives the Anbernic Slate; after that tabs switch between inventory, explored map and shrine locations; at 25% progress the horse can be mounted and ridden; three save slots hold separate progress and reload",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-9.1"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "agent": "freebuff",
+   "updated": "2026-12-15",
+   "notes": "Claimed.",
+   "notes_end": ""
   }
  ]
 }

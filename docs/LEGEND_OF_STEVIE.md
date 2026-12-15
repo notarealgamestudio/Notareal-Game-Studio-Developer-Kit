@@ -31,8 +31,8 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **252,804 bytes**, md5 `68b6e2a3e2146b6ad5c97148fad43ded`. It boots on the Notareal logo/title
-screen, auto-moves to a three-slot menu before frame 60, and a no-key boot at frame 120 is the save-slot menu.
+Result: `nr_stevie3d.nds`, **265,092 bytes**, md5 `b2ca93c69f0cad084b75a22ff0d27599`. It boots on the Notareal logo/title
+screen (a no-key boot at frame 120 is that title) and auto-moves to the three-slot save menu at about 0.5 s of play.
 
 ## 2. What the prototype proves
 
@@ -278,6 +278,53 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
   single session, which the 1 frame/s harness cannot reach), and the story after a power-off, because the chip still does
   not answer here.
 
+### Experiment J — Greenwild Grove: the first guardian dungeon and Stevie's memories (2026-12-15)
+
+- **A walk-in dungeon, not a menu.** The north-east plateau (x 100..140, z 88..132) is flattened to an 8 m
+  courtyard with an 18 m blended slope around it. Stone walls 5 m high enclose two rooms and a boss room; the
+  entrance is a gap in the south wall at x 116..124 under a stone arch with the grove's heart light. Trees are kept
+  out of the footprint. Wall and gate collision is a rectangle push-out (`collide_rect`) for the player.
+- **Two gates, three rune stones.** Room 1 holds rune 1 (106, 125); a sword hit lights it and opens the first gate
+  (z 117). Room 2 holds runes 2 and 3 at (106, 108) and (134, 108); lighting both opens the inner gate (z 101)
+  to the boss room. Closed gates are full-width gold bars; open gates retract to short teal stubs in the floor.
+  A closed gate and the side walls stop Ash (checked by walking into them).
+- **The Forest Guardian.** A giant moss-covered stone machine (240 HP, 16 damage default) waits at (120, 95).
+  Stepping into the boss room wakes it. It walks at Ash, winds up 0.9 s and slams the ground inside 4.6 m
+  (`hurt_ash`, so the shield blocks it); below half health it moves faster (3.1 m/s) and winds up in 0.65 s.
+  A sword hit does light/heavy damage and staggers it for 0.25/0.55 s. At 0 HP it is restored: `guardianDone[0]`
+  is set, Ash gets **+25 maximum HP** and a full heal, memory 6 wakes, and the message reads
+  `GUARDIAN RESTORED: HEART +25, A MEMORY`. The cleansed guardian stays as a calm stone seed with a teal bloom.
+  Going down resets the living guardian to dormant and full HP; the runes and the restored flag are progress.
+- **Eight memories.** Glowing wisps at (-14, 20), (16, -12), (-30, -24), (34, 30), (-40, 44), (120, 92),
+  (-60, 60) and (60, -60). Walking within 1.9 m collects one and prints its story line on the bottom screen
+  (`MEM_TEXT`, from the handoff's eight memories). Memory 6 is the guardian's reward; the other seven are optional.
+  The STORY page now shows `GUARDIANS 0/4  MEMORIES 0/8`, the latest memory line, and the existing missions and
+  Steve status. The slate map and shrine page show the grove (restored teal / corrupted green) and memory count.
+- **Progress rebalanced to 100:** slate 5, chest 8, four shrines 4 each (16), tower 8, three foe kinds 3 each (9),
+  Stevie's unlock 8, her four missions 6 each (24), her last ghost stage 4, Forest Guardian 10, memories 1 each (8).
+  The horse still unlocks at the default 25%.
+- **On the tune page:** two new rows at the end of the 62-row list: row 61 `GUARDIAN HP` (10..999, step 10,
+  default 240) and row 62 `GUARDIAN DAMAGE` (1..60, step 1, default 16). `settings_pack/unpack` keep them at
+  settings offsets 214 and 216 (x10 fixed point; a zero from an older record falls back to the defaults).
+- **In the save:** the 96-byte slot record is unchanged in size. Byte 17 is the 8-bit memory mask, byte 80 holds
+  the four guardian bits and byte 81 the three rune bits; older `SLT5` slots read those as zero and still load.
+- **Seen in DeSmuME (headless):** walking north through the south gap enters the grove at y 8; closed gate 1 stops
+  Ash at z 118.45 and the west wall at x 102.45; a sword hit lights rune 1 (message `RUNE 1 LIT - THE FIRST GATE
+  OPENS`) and Ash then walks to z 114.3; closed gate 2 stops him at z 102.45; runes 2 and 3 light and the inner gate
+  opens; walking in wakes the guardian (`THE FOREST GUARDIAN AWAKENS`) and its slam takes Ash 100 -> 84 HP; a light
+  swing takes it 240 -> 224; 15 light hits in all restore it (max HP 125, memory mask 0x20, state cleansed at 0 HP);
+  walking to memory 1 sets mask 0x21 and prints `MEMORY: TWO CHILDREN RAN IN THE FIELDS`; the STORY page reads
+  `GUARDIANS 1/4  MEMORIES 2/8`; the tune rows change 240 -> 230 -> 240 -> 250 and damage 16 -> 17 and settings
+  bytes at 214/216 read 2500 and 170; pause-B saves slot 1 with summary (valid, Ash, 17%, 0 shrines, slate, no
+  horse, 2 memories, 1 guardian); reloading slot 1 restores the guardian, mask 0x21, runes 1/1/1, max HP 125 and the
+  tuned 250/17. Shots: `shots/stevie3d_grove_entrance.png`, `stevie3d_grove_room1.png`, `stevie3d_grove_rune.png`,
+  `stevie3d_grove_room2.png`, `stevie3d_grove_guardian.png`, `stevie3d_grove_restored.png`,
+  `stevie3d_story_guardian.png`, `stevie3d_map_grove.png`, `stevie3d_shrines_grove.png`, `stevie3d_tune_guardian.png`,
+  `stevie3d_slots_grove.png`, `stevie3d_boot_grove.png`. The room camera is pulled in along the line to Ash so it
+  never sits inside a wall (seen in the room shots after the fix).
+- **Not verified:** the RG DS Plus, sound, real-pad play, a full manual run from spawn to the grove, the remaining
+  three guardians/regions, and a cartridge chip surviving power-off (slots work in the RAM mirror here).
+
 ## 3. Controls in this build
 
 | Control | Action |
@@ -298,7 +345,9 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 | Level page: A / B | Put Ash beside the marker / restore the marker's default |
 | LEVEL tab (touch) | Open the page; its `RADIUS` and `CLOSE` buttons are touch controls (written, not verified) |
 | TUNE tab (touch) | Open the fight-number page (written, not verified) |
-| START | Pause |
+| START | Pause; B in the pause saves and returns to the slot menu |
+| Greenwild Grove | Walk in through the arch at (120, 134) in the north-east; sword hits light the rune stones and open the gates; the Forest Guardian wakes in the boss room |
+| STORY page | Missions, `GUARDIANS 0/4`, `MEMORIES 0/8` and the latest memory line |
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
 
@@ -327,6 +376,10 @@ boot), and the bottom-screen menus the specification lists. Music now runs (§2G
 setting and the layout are on one page and in the save record — but the defaults also live in `source/main.c`, so a
 different starting plateau still means a source edit. Sound effects are still not in the ROM: the music is the only
 sound, and it has not been heard here.
+
+**Update 2026-12-15:** the Greenwild Grove dungeon, the Forest Guardian boss (tunable HP and damage), the +25 heart
+reward and eight collectible Stevie memories are in the ROM too (Experiment J above). Three more guardians and regions
+from the handoff are not built yet.
 
 ## 5. Rules that came out of this prototype
 

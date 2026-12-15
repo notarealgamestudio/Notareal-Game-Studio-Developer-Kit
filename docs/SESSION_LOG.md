@@ -1,3 +1,41 @@
+## 2026-12-15 - Freebuff - WP-7.113: Legend of Stevie Greenwild Grove dungeon, Forest Guardian and memories
+
+Owner: "continue working on legend of Stevie" with the Freebuff handoff attached (guardians, guardian dungeons, memories,
+regions).
+
+1. **Greenwild Grove dungeon.** The north-east plateau (x 100..140, z 88..132) is flattened to an 8 m courtyard with
+   an 18 m blended rim; trees are kept out. A stone arch and south gap lead into room 1, room 2 and the boss room,
+   with 5 m walls, rectangle collision (`collide_rect`) and two gates. Three rune stones are lit by the sword: rune 1
+   (106, 125) opens the first gate (z 117); runes 2 and 3 at (106, 108) and (134, 108) open the inner gate (z 101).
+   The 3D camera is pulled in along the line to Ash while inside a room so it cannot sit inside a wall.
+2. **Forest Guardian.** A 6 m mossy stone machine at (120, 95) wakes when Ash enters the boss room, walks at him,
+   winds up 0.9 s and slams within 4.6 m (blocked by the shield), and enrages below half health. Sword hits stagger it;
+   at 0 HP it is restored: `guardianDone[0]=1`, +25 max HP and full heal, memory 6 wakes, and the 3D model stays as a
+   calm stone seed. Going down resets the living guardian; runes and the restored flag stay.
+3. **Eight memories.** Glowing wisps from the handoff's Chapter 3 at (-14,20), (16,-12), (-30,-24), (34,30), (-40,44),
+   (120,92), (-60,60), (60,-60); walking within 1.9 m collects one and prints its line. Memory 6 is the guardian's
+   reward. The STORY page now shows `GUARDIANS 0/4  MEMORIES 0/8` and the latest memory line; the slate map/shrine
+   page show the grove status and memory count.
+4. **Progress, tune and save.** Journey % rebalanced to 100 (slate 5, chest 8, shrines 4x4, tower 8, foe kinds 3x3,
+   Stevie unlock 8, her missions 6x4, all done 4, guardian 10, memories 8x1); horse still 25%. Tune page now has
+   62 rows: row 61 `GUARDIAN HP` (default 240) and row 62 `GUARDIAN DAMAGE` (default 16), stored in settings bytes
+   214/216 (x10; zero falls back to default). Slot bytes 17 (memory mask), 80 (guardian bits) and 81 (rune bits) are
+   added in place with the same 96-byte record, so old `SLT5` slots still load.
+5. **Checks.** BlocksDS `make` in `ds/engine/stevie3d`: `nr_stevie3d.nds` 265,092 B md5
+   `b2ca93c69f0cad084b75a22ff0d27599`. Headless DeSmuME script `ds/engine/stevie3d/build/dungeon_check.py` (ignored
+   build file) passed every check: walk in through the gap (y 8), gate 1 stops at z 118.45, west wall at x 102.45,
+   rune 1 lights and opens gate 1 (walked to z 114.3), gate 2 stops at z 102.45, runes 2+3 open it, guardian wakes
+   and slams Ash 100 -> 84 HP, light hit 240 -> 224, 15 light hits restore it (max HP 125, mask 0x20, cleansed),
+   memory wisp collects (mask 0x21), story/map/shrines/tune/slots screenshots checked, tune 240 -> 230 -> 240 -> 250
+   and damage 16 -> 17 with settings bytes `C4 09 AA 00`, slot 1 saved (summary 17%, 2 memories, 1 guardian) and
+   reloaded with guardian, mask 0x21, runes, max HP 125 and tuned numbers intact. No-key boot frame 120 in `dsrun.py`
+   is the Notareal title (`shots/stevie3d_boot_grove.png`). Shots copied to `shots/stevie3d_grove_*.png`,
+   `stevie3d_story_guardian.png`, `stevie3d_map_grove.png`, `stevie3d_shrines_grove.png`, `stevie3d_tune_guardian.png`,
+   `stevie3d_slots_grove.png`. Docs updated: `LEGEND_OF_STEVIE.md`, `LEGEND_OF_STEVIE_BOTW.md`,
+   `LEGEND_OF_STEVIE_STORY.md`, `SAVES.md`, task + knowledge entries, 15 December ROM pack rebuilt.
+   **Not verified:** the RG DS Plus, sound, real-pad play, a manual playthrough of every step from spawn, the other
+   three guardians/regions, and cartridge chip saves across a power-off (this emulator has no save chip).
+
 ## 2026-12-15 - Freebuff - ICW Viper Bros: brick smashing, Mario powerups and Mario Bros 2 enemies
 
 Owner: in Viper Bros Viper should smash bricks like Mario, get powerups like Mario Bros, Mario Bros 2 and Mario Bros 3,

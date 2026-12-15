@@ -107,3 +107,17 @@ page and slot menu say `NO CHIP - SLOTS WORK THIS RUN ONLY`.
 and horse; settings pack/unpack wrote `horsePct=20` at offset 186 and `horseSpd=13.00` at 188 with magic `0x35535453`.
 `nr_stevie3d.nds` 252,804 B md5 `68b6e2a3e2146b6ad5c97148fad43ded`. **Not seen:** chip types 1/2/3 surviving a
 power-off or reset in this workspace, and the `STV4` migration against real chip bytes.
+
+## 9. Legend Of Stevie: guardian, memories and runes (15 December 2026)
+
+No record grew. The same 224-byte settings record now stores the two guardian tunables at offsets **214**
+(`GUARDIAN HP`, x10 fixed point) and **216** (`GUARDIAN DAMAGE`, x10 fixed point; before this those bytes were zero).
+An older settings record with a valid checksum loads those as zero and falls back to the defaults 240 HP and 16 damage,
+and the next save writes them. Each 96-byte slot record now uses **byte 17** for the 8-bit memory mask, **byte 80**
+for the four guardian-restored bits (bit 0 = Forest Guardian) and **byte 81** for the three Greenwild Grove rune bits;
+an older `SLT5` slot reads those as zero. The slot summary and progress % include the guardian (10) and each memory (1).
+
+**Seen in DeSmuME (2026-12-15):** `ramSet` bytes 214..217 read `C4 09 AA 00` (2500 = 250.0 HP, 170 = 17.0 damage) after
+tuning; slot 1 saved with the Forest Guardian restored, memory mask `0x21`, runes 1/1/1 and max HP 125, then reloaded
+with all of them intact. `nr_stevie3d.nds` 265,092 B md5 `b2ca93c69f0cad084b75a22ff0d27599`. **Not seen:** the same
+records on a real cartridge chip or across a power-off.

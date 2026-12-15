@@ -1,14 +1,19 @@
 # ROM pack (15 December 2026): `Notareal_ROMs_all_updated_2026-12-15.zip`
 
-7,652,085 B, md5 `01c853d8`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
+7,657,392 B, md5 `8353228e`, same `roms/<console>` layout, fresh `README.txt`. Three ROMs changed in this day's pack:
 
-- **Legend of Stevie (DS)** 252,804 B `68b6e2a3`. The bottom screen is inventory only until Old Man Steve gives Ash the
-  Anbernic Slate; after that SELECT and touch tabs switch between INVENTORY, MAP of explored areas, SHRINE LOCATIONS
-  (four shrines, +25 stamina each), LEVEL, TUNE and STORY. A wild horse unlocks at 25% journey progress: A tames and
-  mounts, X gallops, A dismounts, B jumps; HORSE UNLOCK % and HORSE SPEED are on the TUNE page. Boot shows the shared
-  Notareal logo/title and moves to a three-save-slot menu; slots load/new/erase and pause-B saves to the active slot.
-  Seen in DeSmuME: logo to slot menu, inventory before slate, all six pages after slate, horse locked then ridden,
-  slot saves/reloads/erase in the RAM mirror. Not verified: the RG DS Plus, sound, real-pad play, chip saves after a
+- **Legend of Stevie (DS)** 265,092 B `b2ca93c6`. New: the walk-in **Greenwild Grove** dungeon on the north-east
+  plateau (x 100..140, z 88..132, marked GROVE on the slate map): sword-lit rune stones open two gates, and the
+  **Forest Guardian** boss wakes in the boss room, walks at Ash and slams the ground (the shield blocks it). Fifteen
+  light hits restore it for +25 maximum HP, a full heal and memory 6; it stays as a calm stone bloom. **Eight memory
+  wisps** from the handoff wait on the plateau; walking to one prints its line and the STORY page shows
+  `GUARDIANS 0/4  MEMORIES 0/8`. `GUARDIAN HP` and `GUARDIAN DAMAGE` are rows 61-62 of the TUNE page (default 240/16)
+  and saved at settings bytes 214/216; slot bytes 17/80/81 hold memories, guardian and runes. Earlier features remain:
+  Anbernic Slate tabs (inventory until Old Man Steve gives the slate, then explored map and four shrine locations),
+  ridable horse at 25% with HORSE UNLOCK % and HORSE SPEED on TUNE, Notareal title and three save slots. Seen in
+  DeSmuME: gates block until their runes are lit, guardian wakes/slams/takes sword damage/is restored, memory picked
+  up, story/map/shrine/tune pages, slot 1 saved and reloaded with guardian, memories, runes, max HP 125 and tuned
+  numbers intact. Not verified: the RG DS Plus, sound, real-pad play, the other three guardians, chip saves after a
   restart (this emulator returns no save chip).
 
 - **Tony Soprano Pro Skater - Glorified Crew (DS)** 584,068 B `5f99ec11`. Every gabagool slice was placed at a fixed

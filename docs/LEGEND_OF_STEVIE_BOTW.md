@@ -83,3 +83,14 @@ What not to copy: a 60 km² field, 120 shrines, a physics sandbox with fire prop
 from the start (CLEARED/OPEN with distance and direction) and the explored-sector map is a separate tab. The old
 single-shrine `SV` record migrates to slot 1. Map markers are drawn from explored sectors rather than the tower alone;
 finishing the tower still reveals the whole map.
+
+**Update 2026-12-15 (2) — the first guardian dungeon and the memories:** Greenwild Grove is a walk-in dungeon on the
+north-east plateau: two gated rooms with three rune stones struck by the sword, then the Forest Guardian boss in its
+room. Restoring it sets a guardian flag, gives a +25 maximum-health heart (the first health upgrade outside the chest),
+and wakes one of eight collectible Stevie memories; the other seven are glowing wisps found by walking to them. That
+is the handoff's Chapter 2 guardian beat and Chapter 3 memory beat in miniature: the dungeon is entered from the open
+world (no level-select), the puzzle is environmental (rune switches open gates), the boss is tunable on the TUNE page
+(`GUARDIAN HP`, `GUARDIAN DAMAGE`), and the flags live in the save slot and the STORY page. Seen in DeSmuME: gates
+block until their runes are lit, the guardian wakes and hurts Ash, 15 sword hits restore it, a memory is collected
+and the slot reload keeps both. Not built yet: the other three guardians/regions, guardian-specific dungeon mechanics,
+and a reward choice at the guardian.

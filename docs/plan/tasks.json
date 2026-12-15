@@ -2783,12 +2783,12 @@
       "depends": [
         "WP-9.1"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: building the Greenwild Grove dungeon, Forest Guardian and memories.",
-      "notes_end": ""
+      "notes": "Built and checked in DeSmuME 2026-12-15. Greenwild Grove is a walk-in walled dungeon on the north-east plateau with three sword-lit runes opening two gates; the Forest Guardian wakes in the boss room, slams Ash and falls to 15 light hits, restoring the grove (+25 max HP, memory 6); eight memory wisps are collected by walking to them; story page, map/shrine markers, progress weights, tune rows GUARDIAN HP/DAMAGE and slot settings/fields updated.",
+      "notes_end": "ROM ds/engine/stevie3d/nr_stevie3d.nds 265,092 B md5 b2ca93c69f0cad084b75a22ff0d27599. Not verified: RG DS Plus, sound, real-pad play, the other three guardians/regions, cartridge chip saves surviving power-off."
     }
   ]
 }

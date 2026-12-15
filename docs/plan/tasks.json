@@ -2852,6 +2852,25 @@
       "updated": "2026-12-15",
       "notes": "Done 2026-12-15: six-move lap dance routine (fully dressed) with per-move camera cuts, beat bar/combo, lean-in + bouncer risk, ejection, number hand-off; room dressed; CLUB_TEST hook fixed; title menu now shows at boot with intro as skippable attract loop.",
       "notes_end": "ROM ds/artifacts/icw_wrestling/icw_wrestling.nds 2,257,284 B md5 abd92e47449b9e17ddd5f599e6756d88. Seen in DeSmuME ROOM_TEST=13 CLUB_TEST: money 500 -> 460, six moves and camera cuts, beat hits, lean-in/bouncer warning + silhouette, ejection note, finish club_like 0 -> 2 and club_num 1; frame 120 boot is title menu. Not verified: RG DS Plus, sound, real-pad play, cartridge saves."
+    },
+    {
+      "id": "WP-7.117",
+      "phase": 7,
+      "title": "ICW: GTA V-style lapdance mechanics at the Palomino",
+      "start_from": [
+        "ds/icw_source/source/rooms.c"
+      ],
+      "deliverable": "Rework the $40 private lap dance to follow GTA V's rules: hold A to flirt (safe), hold X to touch (fills the LIKE bar faster), a bouncer who walks past the curtain gap and watches periodically, three catches thrown out, LIKE bar in the lower-right corner that carries over, and end-of-song options to go with her, buy another dance or a double dance where both dancers perform",
+      "done_when": "in DeSmuME a paid dance shows the like bar at lower right filling while holding A or X, the bouncer walks in and watches through the curtain gap and catches touching three times to eject, the song end offers GO WITH HER when the bar is full or ANOTHER DANCE when not, DOUBLE DANCE brings both dancers on for a second song, and leaving full gives her number",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.116"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Claimed 2026-12-15: after research on GTA V's private dance (flirt/touch, bouncer gap, like bar, end options, double dance)."
     }
   ]
 }

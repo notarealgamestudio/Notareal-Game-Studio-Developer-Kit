@@ -2810,6 +2810,27 @@
       "updated": "2026-12-15",
       "notes": "Built and checked in DeSmuME 2026-12-15. Refactored the grove into a shared two-dungeon table and added the Sunken Desert on the south-west plateau (x -140..-100, z 88..132) with sandstone walls, sand ridges, pyramids, three sword-lit runes, two gates and the Desert Guardian (320 HP / 20 damage defaults, +25 max HP on restore, no memory wisp). Tune rows FOREST/DESERT GUARDIAN HP/DAMAGE at rows 61-64; settings bytes 214/216/218/220 and slot byte 84 for desert runes; guardian progress 5 each.",
       "notes_end": "ROM ds/engine/stevie3d/nr_stevie3d.nds 268,164 B md5 35562a2af17a88d8d05a9e00dbdf8d30. Not verified: RG DS Plus, sound, real-pad play, the last two guardians/regions, cartridge chip saves surviving power-off."
+    },
+    {
+      "id": "WP-7.115",
+      "phase": 7,
+      "title": "ICW: cinematic wrestler entrances, deeper romance talk and first-morning cutscene",
+      "start_from": [
+        "ds/icw_source/source/match.c",
+        "ds/icw_source/source/world.c",
+        "ds/icw_source/source/rooms.c"
+      ],
+      "deliverable": "More cinematic entrance staging (multi-shot camera, ramp lights, spotlight, richer pyro and sparks) for every wrestler; a deeper romance conversation menu available once dating; a multi-beat morning-after cutscene on the first morning after a relationship starts; the ICW ROM rebuilt and documented",
+      "done_when": "in DeSmuME an entrance shows the stage, ramp, steps and ring camera shots with lighting and sparks; a dating partner offers TALK ABOUT US with branching topics and replies; the first morning with a partner plays the multi-beat morning-after cutscene and later mornings use the short wake scene",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.17"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "agent": "freebuff",
+      "updated": "2026-12-15",
+      "notes": "Claimed 2026-12-15: entrances, romance talk, first-morning cutscene."
     }
   ]
 }

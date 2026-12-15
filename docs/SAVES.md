@@ -121,3 +121,21 @@ an older `SLT5` slot reads those as zero. The slot summary and progress % includ
 tuning; slot 1 saved with the Forest Guardian restored, memory mask `0x21`, runes 1/1/1 and max HP 125, then reloaded
 with all of them intact. `nr_stevie3d.nds` 265,092 B md5 `b2ca93c69f0cad084b75a22ff0d27599`. **Not seen:** the same
 records on a real cartridge chip or across a power-off.
+
+## 10. Legend of Stevie: Sunken Desert, Desert Guardian and shared dungeons (15 December 2026)
+
+No record grew again. The 224-byte settings record now also stores the Desert Guardian tunables at offsets **218**
+(`DESERT GUARDIAN HP`, x10 fixed point) and **220** (`DESERT GUARDIAN DAMAGE`, x10 fixed point); the Forest values
+stay at **214** and **216**. An older record with a valid checksum reads zero there and falls back to the defaults
+320 HP and 20 damage, and the next save writes them. Each 96-byte slot record now also uses **byte 84** for the
+three Sunken Desert rune bits; **byte 80** already carries both guardian-restored bits (bit 0 = Forest, bit 1 =
+Desert), and byte 81 stays for the Greenwild Grove runes. Older `SLT5` slots read zero for the new fields and still
+load. The slot summary and progress % give 5 points per restored guardian (10 for the pair, the same total as the
+single guardian before), and each memory still gives 1.
+
+**Seen in DeSmuME (2026-12-15):** with the Forest defaults untouched, the desert tune rows set 330.0 HP and 21.0
+damage and `ramSet` bytes 214..221 read `60 09 A0 00 E4 0C D2 00` (2400 = 240.0, 160 = 16.0, 3300 = 330.0,
+210 = 21.0); slot 1 saved with the Desert Guardian restored, the Forest Guardian corrupted, desert runes 1/1/1,
+grove runes 0/0/0, memory mask `0x01` and max HP 125, then reloaded with all of them intact (summary 11%, 1 memory,
+1 guardian). `nr_stevie3d.nds` 268,164 B md5 `35562a2af17a88d8d05a9e00dbdf8d30`. **Not seen:** the same records on
+a real cartridge chip or across a power-off.

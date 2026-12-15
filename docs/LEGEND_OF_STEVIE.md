@@ -31,7 +31,7 @@ BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external \
 PATH=/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH make -j8
 ```
 
-Result: `nr_stevie3d.nds`, **265,092 bytes**, md5 `b2ca93c69f0cad084b75a22ff0d27599`. It boots on the Notareal logo/title
+Result: `nr_stevie3d.nds`, **268,164 bytes**, md5 `35562a2af17a88d8d05a9e00dbdf8d30`. It boots on the Notareal logo/title
 screen (a no-key boot at frame 120 is that title) and auto-moves to the three-slot save menu at about 0.5 s of play.
 
 ## 2. What the prototype proves
@@ -325,6 +325,49 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 - **Not verified:** the RG DS Plus, sound, real-pad play, a full manual run from spawn to the grove, the remaining
   three guardians/regions, and a cartridge chip surviving power-off (slots work in the RAM mirror here).
 
+### Experiment K — Sunken Desert: the second guardian dungeon and the shared structure (2026-12-15)
+
+- **Shared structure.** Both walk-in dungeons are rows in one `DUN[2]` table: footprint, floor height, three rune
+  spots, two gate depths, guardian home, name word and palette. Walls and collision (`dun_wall`, `dun_near`), gates
+  (`gate_open(d, g)`), runes (`runeLit[2][3]`), live guardian state (`guard[2]`) and drawing loop over the table, so
+  both dungeons follow the same rooms, gates, arch, rune stones and boss code.
+- **Sunken Desert.** The south-west plateau (x -140..-100, z 88..132) is flattened to 8 m with the same 18 m blend
+  and no trees. The entrance is at about (-120, 134), marked DESERT on the slate map. The palette is sandstone and
+  gold with sand ridges inside and two step pyramids flanking the approach outside. Sword-lit runes at (-134, 125),
+  (-134, 108) and (-106, 108) open the two gates at the same z depths (117, 101).
+- **The Desert Guardian.** A sandstone-and-gold stone machine at (-120, 95) with a sun-fire core and a small sand
+  crown. Defaults: 320 HP, 20 damage. Same states and timing as the Forest Guardian (wake in the boss room, chase,
+  wind-up, slam blocked by the shield, stagger, enrage below half). At 0 HP it is restored: `guardianDone[1] = 1`,
+  **+25 maximum HP** and a full heal, and the message reads `DESERT GUARDIAN RESTORED: HEART +25`. It wakes no
+  memory; all eight memories stay as in Experiment J. The Forest Guardian's reward is unchanged.
+- **Progress:** each restored guardian is worth 5 points (10 for the pair, the same total as before), so the total
+  stays 100: slate 5, chest 8, shrines 16, tower 8, foes 9, Stevie unlock 8, missions 24, all done 4, two guardians
+  10, memories 8. The horse still unlocks at 25%; slot summaries add 5 per guardian.
+- **Tune and save:** rows 63 and 64 of the 64-row tune page are `DESERT GUARDIAN HP` (10..999, step 10, default 320)
+  and `DESERT GUARDIAN DAMAGE` (1..60, step 1, default 20); the Forest rows are labelled `FOREST GUARDIAN HP` and
+  `FOREST GUARDIAN DAMAGE` (defaults 240/16). Settings bytes 218 and 220 hold the desert values (x10 fixed point;
+  zero falls back to defaults). Slot byte 84 holds the three Sunken Desert rune bits; byte 80 already had the four
+  guardian bits (bit 1 = Desert Guardian). Records keep their sizes (224 + 3 x 96).
+- **Pages:** the STORY page counts both flags (`GUARDIANS x/4`); the next mission line is `NEXT: RESTORE THE DESERT
+  GUARDIAN` after the Forest Guardian; the shrine page lists `FOREST: RESTORED/CORRUPTED` and `DESERT:
+  RESTORED/CORRUPTED`; the slate map adds a DESERT marker and legend entry, and explored sectors over either dungeon
+  are tinted to match its floor.
+- **Seen in DeSmuME (headless):** walking north through the south gap enters the Sunken Desert at y 8; closed gate 1
+  stops Ash at z 118.45 and the west wall at x -137.55; a sword hit lights desert rune 1 (grove runes stay 0/0);
+  gate 1 opens (walked to z 114.33); closed gate 2 stops him at z 102.45; desert runes 2 and 3 open it; walking in
+  wakes the guardian (`THE DESERT GUARDIAN AWAKENS`) and its slam takes Ash 100 -> 80 HP; a light swing takes it
+  320 -> 304; 19 more light hits restore it at 0 HP with max HP 125, `guardianDone` [0, 1, 0, 0] and memory mask
+  still 0; a memory wisp then sets mask 0x01; tune rows change desert 320 -> 310 -> 320 -> 330 and damage 20 -> 21
+  and settings bytes 214..221 read forest 2400/160 and desert 3300/210 (`60 09 A0 00 E4 0C D2 00`); pause-B saves
+  slot 1 with summary (valid, 11%, 0 shrines, slate, no horse, 1 memory, 1 guardian); reloading restores desert calm,
+  forest dormant at 240, desert runes 1/1/1, grove runes 0/0/0, max HP 125 and tuned 330/21. Shots:
+  `shots/stevie3d_desert_entrance.png`, `stevie3d_desert_room1.png`, `stevie3d_desert_rune.png`,
+  `stevie3d_desert_room2.png`, `stevie3d_desert_runes_lit.png`, `stevie3d_desert_guardian.png`,
+  `stevie3d_desert_restored.png`, `stevie3d_story_desert.png`, `stevie3d_map_desert.png`,
+  `stevie3d_shrines_desert.png`, `stevie3d_tune_desert.png`, `stevie3d_slots_desert.png`, `stevie3d_boot_desert.png`.
+- **Not verified:** the RG DS Plus, sound, real-pad play, a full manual walk from spawn, the last two guardians and
+  regions, and cartridge chip saves across a power-off (this emulator reports no save chip).
+
 ## 3. Controls in this build
 
 | Control | Action |
@@ -347,6 +390,7 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 | TUNE tab (touch) | Open the fight-number page (written, not verified) |
 | START | Pause; B in the pause saves and returns to the slot menu |
 | Greenwild Grove | Walk in through the arch at (120, 134) in the north-east; sword hits light the rune stones and open the gates; the Forest Guardian wakes in the boss room |
+| Sunken Desert | Walk in through the arch at (-120, 134) in the south-west; the same three runes and two gates lead to the Desert Guardian |
 | STORY page | Missions, `GUARDIANS 0/4`, `MEMORIES 0/8` and the latest memory line |
 | Steep ground | Climb is automatic now: it is slow and it drains stamina (it was the `A` key) |
 | Stylus drag | Turn the camera (wired, **not verified** — see §7) |
@@ -378,8 +422,9 @@ different starting plateau still means a source edit. Sound effects are still no
 sound, and it has not been heard here.
 
 **Update 2026-12-15:** the Greenwild Grove dungeon, the Forest Guardian boss (tunable HP and damage), the +25 heart
-reward and eight collectible Stevie memories are in the ROM too (Experiment J above). Three more guardians and regions
-from the handoff are not built yet.
+reward and eight collectible Stevie memories are in the ROM too (Experiment J above). The Sunken Desert and the
+Desert Guardian are the second dungeon and boss on the same structure (Experiment K above). Two more guardians and
+regions from the handoff are not built yet.
 
 ## 5. Rules that came out of this prototype
 

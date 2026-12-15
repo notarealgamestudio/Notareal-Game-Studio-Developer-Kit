@@ -2804,12 +2804,12 @@
       "depends": [
         "WP-7.113"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: building the Sunken Desert and Desert Guardian on the shared two-dungeon structure.",
-      "notes_end": ""
+      "notes": "Built and checked in DeSmuME 2026-12-15. Refactored the grove into a shared two-dungeon table and added the Sunken Desert on the south-west plateau (x -140..-100, z 88..132) with sandstone walls, sand ridges, pyramids, three sword-lit runes, two gates and the Desert Guardian (320 HP / 20 damage defaults, +25 max HP on restore, no memory wisp). Tune rows FOREST/DESERT GUARDIAN HP/DAMAGE at rows 61-64; settings bytes 214/216/218/220 and slot byte 84 for desert runes; guardian progress 5 each.",
+      "notes_end": "ROM ds/engine/stevie3d/nr_stevie3d.nds 268,164 B md5 35562a2af17a88d8d05a9e00dbdf8d30. Not verified: RG DS Plus, sound, real-pad play, the last two guardians/regions, cartridge chip saves surviving power-off."
     }
   ]
 }

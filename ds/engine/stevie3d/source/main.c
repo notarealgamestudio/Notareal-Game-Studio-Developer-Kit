@@ -70,28 +70,48 @@ static float horseX = 10.0f, horseZ = 24.0f, horseYaw = 2.2f;
 static int horseTamed, riding, horseAnnounced;
 static float horsePct = 25.0f, horseSpd = 13.0f;
 static u8 explored[GRID * GRID];       // sectors seen, one bit per sector; drawn on the slate map
-// ---------------------------------------------------------------- Greenwild Grove: dungeon, guardian and memories
-// A walk-in ancient grove on the north-east plateau: a flattened courtyard, stone walls, two rune gates, three rune
-// stones and the corrupted Forest Guardian in its boss room. The guardian and its heart are progress; the eight
-// glowing wisps are Stevie's memories, optional finds that deepen the story.
-#define DUN_X0 100.0f
-#define DUN_X1 140.0f
-#define DUN_Z0 88.0f
-#define DUN_Z1 132.0f
-#define DUN_Y  8.0f
+// ---------------------------------------------------------------- guardian dungeons: grove, desert, memories
+// Walk-in guardian dungeons share one structure: an ancient courtyard flattened into the plateau, stone walls with
+// one south entrance, two rune gates, three rune stones that open them and a corrupted guardian in the boss room.
+// The Greenwild Grove lies on the north-east plateau; the Sunken Desert lies on the south-west plateau. A restored
+// guardian gives a heart and progress; Stevie's eight glowing memories are optional finds across the map.
+#define DUN_N 2
 #define RUNE_N 3
-static const float RUNE_X[RUNE_N] = { 106.0f, 106.0f, 134.0f };
-static const float RUNE_Z[RUNE_N] = { 125.0f, 108.0f, 108.0f };
-static int runeLit[RUNE_N];
-static const float GATE_Z[2] = { 117.0f, 101.0f };   // gate 1 (first room) and gate 2 (boss room)
-static int guardianDone[4];                          // 0 = Greenwild Forest guardian restored
-static float guardianHp = 240.0f, guardianDmg = 16.0f;
 #define G_HP_DEF  240.0f
 #define G_DMG_DEF 16.0f
+#define D_HP_DEF  320.0f
+#define D_DMG_DEF 20.0f
+typedef struct { float x0, x1, z0, z1; } WallR;
+// One entry per dungeon: footprint, floor height, rune and gate spots, guardian home, name word and palette.
+typedef struct
+{
+    const char *name;       // dungeon name
+    const char *gname;      // guardian word: "THE FOREST GUARDIAN", "THE DESERT GUARDIAN"
+    float x0, x1, z0, z1, y;
+    float runeX[RUNE_N], runeZ[RUNE_N];
+    float gateZ[2];         // gate 1 (first room) and gate 2 (boss room)
+    float gx, gz;           // guardian home in the boss room
+    u16 stone, stone2, trim, gateCol, runeOff, runeOn, heart;
+} DunGeo;
+static const DunGeo DUN[DUN_N] =
+{
+    { "GREENWILD GROVE", "FOREST", 100.0f, 140.0f, 88.0f, 132.0f, 8.0f,
+      { 106.0f, 106.0f, 134.0f }, { 125.0f, 108.0f, 108.0f }, { 117.0f, 101.0f }, 120.0f, 95.0f,
+      RGB15(15, 17, 16) | BIT(15), RGB15(10, 12, 12) | BIT(15), RGB15(7, 20, 9) | BIT(15),
+      RGB15(29, 23, 7) | BIT(15), RGB15(31, 14, 4) | BIT(15), RGB15(8, 27, 30) | BIT(15), RGB15(31, 14, 4) | BIT(15) },
+    { "SUNKEN DESERT", "DESERT", -140.0f, -100.0f, 88.0f, 132.0f, 8.0f,
+      { -134.0f, -134.0f, -106.0f }, { 125.0f, 108.0f, 108.0f }, { 117.0f, 101.0f }, -120.0f, 95.0f,
+      RGB15(25, 18, 10) | BIT(15), RGB15(17, 12, 7) | BIT(15), RGB15(29, 23, 11) | BIT(15),
+      RGB15(28, 22, 7) | BIT(15), RGB15(31, 16, 4) | BIT(15), RGB15(8, 27, 30) | BIT(15), RGB15(31, 9, 3) | BIT(15) },
+};
+static u8 runeLit[DUN_N][RUNE_N];
+static int guardianDone[4];                          // 0 = Forest Guardian restored, 1 = Desert Guardian restored
+static float guardHpMax[DUN_N] = { G_HP_DEF, D_HP_DEF };
+static float guardDmgMax[DUN_N] = { G_DMG_DEF, D_DMG_DEF };
 enum { GD_DORMANT, GD_CHASE, GD_WINDUP, GD_RECOVER, GD_STUN, GD_CLEANSED };
-static float gX = 120.0f, gZ = 95.0f, gYaw, gAnim, gHurt, gT;
-static int gHp, gState = GD_CLEANSED;
-static int swHitG, swHitRune[RUNE_N];
+typedef struct { float x, z, yaw, anim, hurt, t; int hp, state; } GuardState;
+static GuardState guard[DUN_N];
+static u8 swHitG[DUN_N], swHitRune[DUN_N][RUNE_N];
 #define MEM_N 8
 static const float MEM_X[MEM_N] = { -14.0f, 16.0f, -30.0f, 34.0f, -40.0f, 120.0f, -60.0f, 60.0f };
 static const float MEM_Z[MEM_N] = {  20.0f, -12.0f, -24.0f, 30.0f,  44.0f,  92.0f,  60.0f, -60.0f };
@@ -107,23 +127,34 @@ static const char *const MEM_TEXT[MEM_N] =
     "MEMORY: THE CAPITAL BURNED BEHIND THEM",
     "MEMORY: STEVIE SAVED ASH AND HELD THE DARK",
 };
-typedef struct { float x0, x1, z0, z1; } WallR;
-static const WallR DUN_WALL[5] =
+// The five walls of dungeon d: north, west, east and two south pieces beside the 8 m entrance gap.
+static void dun_wall(int d, int i, WallR *w)
 {
-    { 100, 140, 88, 90 },      // north wall
-    { 100, 102, 88, 132 },     // west wall
-    { 138, 140, 88, 132 },     // east wall
-    { 100, 116, 130, 132 },    // south wall, left of the entrance gap (x 116..124)
-    { 124, 140, 130, 132 },    // south wall, right of the entrance gap
-};
-static int gate_open(int g) { return g == 0 ? runeLit[0] : (runeLit[1] && runeLit[2]); }
+    const DunGeo *g = &DUN[d];
+    float cx = (g->x0 + g->x1) * 0.5f;
+    if (i == 0) { w->x0 = g->x0; w->x1 = g->x1; w->z0 = g->z0; w->z1 = g->z0 + 2.0f; }
+    else if (i == 1) { w->x0 = g->x0; w->x1 = g->x0 + 2.0f; w->z0 = g->z0; w->z1 = g->z1; }
+    else if (i == 2) { w->x0 = g->x1 - 2.0f; w->x1 = g->x1; w->z0 = g->z0; w->z1 = g->z1; }
+    else if (i == 3) { w->x0 = g->x0; w->x1 = cx - 4.0f; w->z0 = g->z1 - 2.0f; w->z1 = g->z1; }
+    else { w->x0 = cx + 4.0f; w->x1 = g->x1; w->z0 = g->z1 - 2.0f; w->z1 = g->z1; }
+}
+static int dun_near(int d, float x, float z, float pad)
+{
+    const DunGeo *g = &DUN[d];
+    return x > g->x0 - pad && x < g->x1 + pad && z > g->z0 - pad && z < g->z1 + pad;
+}
+static int gate_open(int d, int g) { return g == 0 ? runeLit[d][0] : (runeLit[d][1] && runeLit[d][2]); }
 static int mem_count(void) { int n = 0; for (int i = 0; i < MEM_N; i++) if ((memoryMask >> i) & 1) n++; return n; }
 static int latest_memory(void) { for (int i = MEM_N - 1; i >= 0; i--) if ((memoryMask >> i) & 1) return i; return -1; }
 static void guardian_reset_state(void)
 {
-    gX = 120.0f; gZ = 95.0f; gYaw = 0.0f; gAnim = 0.0f; gHurt = 0.0f; gT = 0.0f;
-    if (guardianDone[0]) { gHp = 0; gState = GD_CLEANSED; }
-    else { gHp = (int)(guardianHp + 0.5f); if (gHp < 1) gHp = 1; gState = GD_DORMANT; }
+    for (int d = 0; d < DUN_N; d++)
+    {
+        GuardState *gs = &guard[d];
+        gs->x = DUN[d].gx; gs->z = DUN[d].gz; gs->yaw = 0.0f; gs->anim = 0.0f; gs->hurt = 0.0f; gs->t = 0.0f;
+        if (guardianDone[d]) { gs->hp = 0; gs->state = GD_CLEANSED; }
+        else { gs->hp = (int)(guardHpMax[d] + 0.5f); if (gs->hp < 1) gs->hp = 1; gs->state = GD_DORMANT; }
+    }
 }
 #define ASH_N 4
 #define STE_N 4
@@ -198,23 +229,27 @@ static float gslope(float x, float z)
     float s = fabsf(ground(x + 0.6f, z) - ground(x - 0.6f, z)) + fabsf(ground(x, z + 0.6f) - ground(x, z - 0.6f));
     return s / 1.2f;
 }
-// Flatten the grove courtyard and blend the ground around it, so the walk in from the plateau is smooth and the
-// rooms have one floor height (DUN_Y) for the walls, gates and the guardian.
+// Flatten each dungeon courtyard and blend the ground around it, so the walk in from the plateau is smooth and the
+// rooms have one floor height for the walls, gates and the guardian.
 static void dungeon_flatten(void)
 {
-    s16 flat = (s16)iv16(DUN_Y);
-    for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
+    for (int d = 0; d < DUN_N; d++)
     {
-        float wx = x * CELL - SPAN * 0.5f, wz = z * CELL - SPAN * 0.5f;
-        if (wx < DUN_X0 - 18.0f || wx > DUN_X1 + 18.0f || wz < DUN_Z0 - 18.0f || wz > DUN_Z1 + 18.0f) continue;
-        float ox = 0.0f, oz = 0.0f;
-        if (wx < DUN_X0) ox = DUN_X0 - wx; else if (wx > DUN_X1) ox = wx - DUN_X1;
-        if (wz < DUN_Z0) oz = DUN_Z0 - wz; else if (wz > DUN_Z1) oz = wz - DUN_Z1;
-        float out = sqrtf(ox * ox + oz * oz);
-        if (out >= 18.0f) continue;
-        float k = out > 0.0f ? 1.0f - out / 18.0f : 1.0f;
-        float h = (float)H[z * HNV + x];
-        H[z * HNV + x] = (s16)(h + ((float)flat - h) * k);
+        const DunGeo *g = &DUN[d];
+        s16 flat = (s16)iv16(g->y);
+        for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
+        {
+            float wx = x * CELL - SPAN * 0.5f, wz = z * CELL - SPAN * 0.5f;
+            if (wx < g->x0 - 18.0f || wx > g->x1 + 18.0f || wz < g->z0 - 18.0f || wz > g->z1 + 18.0f) continue;
+            float ox = 0.0f, oz = 0.0f;
+            if (wx < g->x0) ox = g->x0 - wx; else if (wx > g->x1) ox = wx - g->x1;
+            if (wz < g->z0) oz = g->z0 - wz; else if (wz > g->z1) oz = wz - g->z1;
+            float out = sqrtf(ox * ox + oz * oz);
+            if (out >= 18.0f) continue;
+            float k = out > 0.0f ? 1.0f - out / 18.0f : 1.0f;
+            float h = (float)H[z * HNV + x];
+            H[z * HNV + x] = (s16)(h + ((float)flat - h) * k);
+        }
     }
 }
 
@@ -501,19 +536,22 @@ static void start_swing(int heavy)
     if (bi >= 0) yaw = atan2f(foe[bi].x - px, -(foe[bi].z - pz));
     else
     {
-        float bd = 9.0f; int br = -1;             // an unlit rune stone within 3 m
-        for (int i = 0; i < RUNE_N; i++)
+        float bd = 9.0f; int br = -1, bdun = 0;   // an unlit rune stone within 3 m
+        for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++)
         {
-            if (runeLit[i]) continue;
-            float dx = RUNE_X[i] - px, dz = RUNE_Z[i] - pz, d2 = dx * dx + dz * dz;
-            if (d2 < bd) { bd = d2; br = i; }
+            if (runeLit[d][i]) continue;
+            float dx = DUN[d].runeX[i] - px, dz = DUN[d].runeZ[i] - pz, d2 = dx * dx + dz * dz;
+            if (d2 < bd) { bd = d2; br = i; bdun = d; }
         }
-        if (br >= 0) yaw = atan2f(RUNE_X[br] - px, -(RUNE_Z[br] - pz));
-        else if (gState != GD_CLEANSED)
+        int bg = -1; float bgd = 16.0f;
+        for (int d = 0; d < DUN_N; d++)
         {
-            float dx = gX - px, dz = gZ - pz;
-            if (dx * dx + dz * dz < 16.0f) yaw = atan2f(dx, -dz);
+            if (guard[d].state == GD_CLEANSED) continue;
+            float dx = guard[d].x - px, dz = guard[d].z - pz, d2 = dx * dx + dz * dz;
+            if (d2 < bgd) { bgd = d2; bg = d; }
         }
+        if (br >= 0) yaw = atan2f(DUN[bdun].runeX[br] - px, -(DUN[bdun].runeZ[br] - pz));
+        else if (bg >= 0) yaw = atan2f(guard[bg].x - px, -(guard[bg].z - pz));
         else if (!chest.open)
         {
             float dx = chest.x - px, dz = chest.z - pz;
@@ -521,7 +559,11 @@ static void start_swing(int heavy)
         }
     }
     swHeavy = heavy; swT = 0.0001f; swHitChest = 0; swHit[0] = swHit[1] = 0;
-    swHitG = 0; swHitRune[0] = swHitRune[1] = swHitRune[2] = 0;
+    for (int d = 0; d < DUN_N; d++)
+    {
+        swHitG[d] = 0;
+        for (int i = 0; i < RUNE_N; i++) swHitRune[d][i] = 0;
+    }
 }
 static void hit_foe(int i, int heavy)
 {
@@ -605,77 +647,96 @@ static void collide_rect(float x0, float x1, float z0, float z1)
     if (b < m) { ax = 3; }
     if (ax == 0) px = x0 - r; else if (ax == 1) px = x1 + r; else if (ax == 2) pz = z0 - r; else pz = z1 + r;
 }
-static void light_rune(int i)
+static void light_rune(int d, int i)
 {
-    if (runeLit[i]) return;
-    runeLit[i] = 1; svDirty = 1;
+    if (runeLit[d][i]) return;
+    runeLit[d][i] = 1; svDirty = 1;
     if (i == 0) { msg = "RUNE 1 LIT - THE FIRST GATE OPENS"; msgT = 3.0f; }
-    else if (gate_open(1)) { msg = "BOTH RUNES LIT - THE INNER GATE OPENS"; msgT = 3.2f; }
+    else if (gate_open(d, 1)) { msg = "BOTH RUNES LIT - THE INNER GATE OPENS"; msgT = 3.2f; }
     else { sprintf(msgBuf, "RUNE %d LIT", i + 1); msg = msgBuf; msgT = 2.2f; }
 }
-static void hit_guardian(int heavy)
+static void hit_guardian(int d, int heavy)
 {
-    if (gState == GD_CLEANSED) return;
-    if (gState == GD_DORMANT) { gState = GD_CHASE; gT = 0.0f; msg = "THE FOREST GUARDIAN AWAKENS"; msgT = 3.0f; }
-    int dmg = (int)(heavy ? heavyDmg : lightDmg);
-    gHp -= dmg; gHurt = 0.18f;
-    if (gHp <= 0)
+    GuardState *gs = &guard[d];
+    if (gs->state == GD_CLEANSED) return;
+    if (gs->state == GD_DORMANT)
     {
-        gHp = 0; gState = GD_CLEANSED; guardianDone[0] = 1;
+        gs->state = GD_CHASE; gs->t = 0.0f;
+        sprintf(msgBuf, "THE %s GUARDIAN AWAKENS", DUN[d].gname); msg = msgBuf; msgT = 3.0f;
+    }
+    int dmg = (int)(heavy ? heavyDmg : lightDmg);
+    gs->hp -= dmg; gs->hurt = 0.18f;
+    if (gs->hp <= 0)
+    {
+        gs->hp = 0; gs->state = GD_CLEANSED; guardianDone[d] = 1;
         maxhp += 25.0f; hp = maxhp; stamina = staminaMax;
-        memoryMask |= (u8)(1 << 5);              // the restored grove wakes the memory of the guardians' fall
-        msg = "GUARDIAN RESTORED: HEART +25, A MEMORY"; msgT = 5.0f;
+        if (d == 0)
+        {
+            memoryMask |= (u8)(1 << 5);          // the restored grove wakes the memory of the guardians' fall
+            msg = "GUARDIAN RESTORED: HEART +25, A MEMORY";
+        }
+        else { sprintf(msgBuf, "%s GUARDIAN RESTORED: HEART +25", DUN[d].gname); msg = msgBuf; }
+        msgT = 5.0f;
         svDirty = 1;
         return;
     }
-    gState = GD_STUN; gT = heavy ? 0.55f : 0.25f;
-    msg = heavy ? "GUARDIAN STAGGERED" : "HIT THE GUARDIAN"; msgT = 1.0f;
+    gs->state = GD_STUN; gs->t = heavy ? 0.55f : 0.25f;
+    if (heavy) sprintf(msgBuf, "%s GUARDIAN STAGGERED", DUN[d].gname);
+    else sprintf(msgBuf, "HIT THE %s GUARDIAN", DUN[d].gname);
+    msg = msgBuf; msgT = 1.0f;
 }
-// The Forest Guardian: wakes when Ash steps into the boss room, walks him down, slams the ground, and answers the
-// sword with a stagger. Below half health it is faster and its slam comes sooner. At zero the grove is restored.
-static void guardian_update(float dt)
+// Guardian d: wakes when Ash steps into its boss room, walks him down, slams the ground, and answers the sword with
+// a stagger. Below half health it is faster and its slam comes sooner. At zero the dungeon is restored.
+static void guardian_update(int d, float dt)
 {
-    if (gHurt > 0.0f) gHurt -= dt;
-    if (gState == GD_CLEANSED) return;
-    int inBoss = (px > DUN_X0 + 2.0f && px < DUN_X1 - 2.0f && pz > DUN_Z0 + 2.0f && pz < GATE_Z[1] - 0.5f);
-    if (gState == GD_DORMANT)
+    GuardState *gs = &guard[d];
+    const DunGeo *g = &DUN[d];
+    if (gs->hurt > 0.0f) gs->hurt -= dt;
+    if (gs->state == GD_CLEANSED) return;
+    if (!dun_near(d, px, pz, 2.0f)) return;      // only the dungeon Ash stands in wakes its guardian
+    int inBoss = (px > g->x0 + 2.0f && px < g->x1 - 2.0f && pz > g->z0 + 2.0f && pz < g->gateZ[1] - 0.5f);
+    if (gs->state == GD_DORMANT)
     {
         if (inBoss && hp > 0.0f)
         {
-            gState = GD_CHASE; gT = 0.0f;
-            msg = "THE FOREST GUARDIAN AWAKENS"; msgT = 3.6f;
+            gs->state = GD_CHASE; gs->t = 0.0f;
+            sprintf(msgBuf, "THE %s GUARDIAN AWAKENS", g->gname); msg = msgBuf; msgT = 3.6f;
         }
         return;
     }
-    float dx = px - gX, dz = pz - gZ, d = sqrtf(dx * dx + dz * dz);
-    if (d < 0.001f) d = 0.001f;
-    int enraged = gHp * 2 < (int)guardianHp;
+    float dx = px - gs->x, dz = pz - gs->z, dd = sqrtf(dx * dx + dz * dz);
+    if (dd < 0.001f) dd = 0.001f;
+    int enraged = gs->hp * 2 < (int)guardHpMax[d];
     float spd = enraged ? 3.1f : 2.2f, wind = enraged ? 0.65f : 0.9f;
-    gYaw = atan2f(dx, -dz);
-    switch (gState)
+    gs->yaw = atan2f(dx, -dz);
+    switch (gs->state)
     {
     case GD_CHASE:
-        if (hp > 0.0f && d > 2.8f) { gX += dx / d * spd * dt; gZ += dz / d * spd * dt; gAnim += dt * 4.0f; }
-        if (hp > 0.0f && d < (enraged ? 4.2f : 3.6f)) { gState = GD_WINDUP; gT = wind; }
+        if (hp > 0.0f && dd > 2.8f) { gs->x += dx / dd * spd * dt; gs->z += dz / dd * spd * dt; gs->anim += dt * 4.0f; }
+        if (hp > 0.0f && dd < (enraged ? 4.2f : 3.6f)) { gs->state = GD_WINDUP; gs->t = wind; }
         break;
     case GD_WINDUP:
-        gT -= dt;
-        if (gT <= 0.0f)
+        gs->t -= dt;
+        if (gs->t <= 0.0f)
         {
-            if (hp > 0.0f && d < 4.6f) hurt_ash(guardianDmg, dx, dz, "THE GUARDIAN SLAMS YOU");
-            else if (hp > 0.0f) { msg = "THE GUARDIAN SLAMS THE GROUND"; msgT = 1.8f; }
-            gState = GD_RECOVER; gT = enraged ? 0.75f : 1.1f;
+            if (hp > 0.0f && dd < 4.6f)
+            {
+                sprintf(msgBuf, "THE %s GUARDIAN SLAMS YOU", g->gname);
+                hurt_ash(guardDmgMax[d], dx, dz, msgBuf);
+            }
+            else if (hp > 0.0f) { sprintf(msgBuf, "THE %s GUARDIAN SLAMS THE GROUND", g->gname); msg = msgBuf; msgT = 1.8f; }
+            gs->state = GD_RECOVER; gs->t = enraged ? 0.75f : 1.1f;
         }
         break;
     case GD_RECOVER:
-        gT -= dt; if (gT <= 0.0f) gState = GD_CHASE; break;
+        gs->t -= dt; if (gs->t <= 0.0f) gs->state = GD_CHASE; break;
     case GD_STUN:
-        gT -= dt; if (gT <= 0.0f) gState = GD_CHASE; break;
+        gs->t -= dt; if (gs->t <= 0.0f) gs->state = GD_CHASE; break;
     }
-    if (gX < DUN_X0 + 4.0f) gX = DUN_X0 + 4.0f;
-    if (gX > DUN_X1 - 4.0f) gX = DUN_X1 - 4.0f;
-    if (gZ < DUN_Z0 + 4.0f) gZ = DUN_Z0 + 4.0f;
-    if (gZ > GATE_Z[1] - 2.2f) gZ = GATE_Z[1] - 2.2f;
+    if (gs->x < g->x0 + 4.0f) gs->x = g->x0 + 4.0f;
+    if (gs->x > g->x1 - 4.0f) gs->x = g->x1 - 4.0f;
+    if (gs->z < g->z0 + 4.0f) gs->z = g->z0 + 4.0f;
+    if (gs->z > g->gateZ[1] - 2.2f) gs->z = g->gateZ[1] - 2.2f;
 }
 // The field rules of the plateau. A fire within 3.2 m is warmth: a meal heals and refills stamina (once every 20 s,
 // like a cooking pot), and it holds off the cold. The shrine hands out one stamina vessel. The tower trades 40 stamina
@@ -731,6 +792,7 @@ static const char *mission_now(void)
         if (!steDone[2]) return "NEXT: FIND THE LETTER";
         if (!steDone[3]) return "NEXT: TELL STEVE";
         if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
+        if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
         return "STEVIE: ALL FOUR DONE";
     }
     if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
@@ -738,11 +800,12 @@ static const char *mission_now(void)
     if (!ashDone[2]) return "NEXT: CLIMB THE TOWER";
     if (!ashDone[3]) return "NEXT: PUT DOWN ONE OF EACH FOE";
     if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
+    if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
     return "ALL FOUR DONE - STEVIE IS READY";
 }
 // Journey progress out of 100: slate 5, chest 8, four shrines 4 each, tower 8, three foe kinds 3 each, Stevie's
-// unlock 8, her four missions 6 each, her last ghost stage 4, the Forest Guardian 10 and eight memories 1 each. The
-// wild horse asks for the first quarter of this.
+// unlock 8, her four missions 6 each, her last ghost stage 4, each restored guardian 5 (10 for the two) and eight
+// memories 1 each. The wild horse asks for the first quarter of this.
 static int game_percent(void)
 {
     int p = 0;
@@ -754,7 +817,7 @@ static int game_percent(void)
     if (stevieUnlocked) p += 8;
     for (int i = 0; i < STE_N; i++) if (steDone[i]) p += 6;
     if (stevieAllDone) p += 4;
-    if (guardianDone[0]) p += 10;
+    for (int d = 0; d < DUN_N; d++) if (guardianDone[d]) p += 5;
     p += mem_count();
     if (p > 100) p = 100;
     return p;
@@ -1011,21 +1074,23 @@ static void combat_update(float dt)
                 float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
                 if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(i, swHeavy); swHit[i] = 1; }
             }
-            for (int i = 0; i < RUNE_N; i++)
+            for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++)
             {
-                if (runeLit[i] || swHitRune[i]) continue;
-                float rx = RUNE_X[i] - px, rz = RUNE_Z[i] - pz, d = sqrtf(rx * rx + rz * rz);
-                if (d >= (swHeavy ? heavyReach : lightReach) + 0.4f) continue;
-                float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
-                if (dot > (swHeavy ? 0.10f : 0.35f)) { light_rune(i); swHitRune[i] = 1; }
+                if (runeLit[d][i] || swHitRune[d][i]) continue;
+                float rx = DUN[d].runeX[i] - px, rz = DUN[d].runeZ[i] - pz, dd = sqrtf(rx * rx + rz * rz);
+                if (dd >= (swHeavy ? heavyReach : lightReach) + 0.4f) continue;
+                float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
+                if (dot > (swHeavy ? 0.10f : 0.35f)) { light_rune(d, i); swHitRune[d][i] = 1; }
             }
-            if (!swHitG && gState != GD_CLEANSED)
+            for (int d = 0; d < DUN_N; d++)
             {
-                float rx = gX - px, rz = gZ - pz, d = sqrtf(rx * rx + rz * rz);
-                if (d < (swHeavy ? heavyReach : lightReach) + 2.0f)
+                GuardState *gs = &guard[d];
+                if (swHitG[d] || gs->state == GD_CLEANSED) continue;
+                float rx = gs->x - px, rz = gs->z - pz, dd = sqrtf(rx * rx + rz * rz);
+                if (dd < (swHeavy ? heavyReach : lightReach) + 2.0f)
                 {
-                    float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
-                    if (dot > (swHeavy ? 0.10f : 0.35f)) { hit_guardian(swHeavy); swHitG = 1; }
+                    float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
+                    if (dot > (swHeavy ? 0.10f : 0.35f)) { hit_guardian(d, swHeavy); swHitG[d] = 1; }
                 }
             }
             if (!swHitChest && !chest.open)
@@ -1037,7 +1102,7 @@ static void combat_update(float dt)
         if (swT > (swHeavy ? heavyTime : lightTime)) swT = 0.0f;
     }
     for (int i = 0; i < FOE_N; i++) foe_update(i, dt);
-    guardian_update(dt);
+    for (int d = 0; d < DUN_N; d++) guardian_update(d, dt);
     if (chest.open && chest.t < 1.0f) { chest.t += dt * 2.0f; if (chest.t > 1.0f) chest.t = 1.0f; }
 }
 
@@ -1161,7 +1226,9 @@ static void build_trees(void)
         float x = sx * 24.0f - SPAN * 0.5f + 1.5f + ((h >> 8) & 255) / 255.0f * 21.0f;
         float z = sz * 24.0f - SPAN * 0.5f + 1.5f + ((h >> 16) & 255) / 255.0f * 21.0f;
         if (gslope(x, z) > 0.9f || x * x + z * z < 120.0f) continue;
-        if (x > DUN_X0 - 6.0f && x < DUN_X1 + 6.0f && z > DUN_Z0 - 6.0f && z < DUN_Z1 + 6.0f) continue;
+        int inDun = 0;
+        for (int d = 0; d < DUN_N; d++) if (dun_near(d, x, z, 6.0f)) inDun = 1;
+        if (inDun) continue;
         tx[ntree] = (s16)iv16(x); tz[ntree] = (s16)iv16(z); ty[ntree] = (s16)iv16(ground(x, z));
         tsc[ntree] = (u8)(((h >> 4) & 3) + 1); tseed[ntree] = h; ntree++;
     }
@@ -1438,79 +1505,99 @@ static void wbox(float x0, float x1, float z0, float z1, float y0, float y1, u16
     float cx = (x0 + x1) * 0.5f - px, cz = (z0 + z1) * 0.5f - pz;
     qbox_sc(cx, y0 - py, cz, (x1 - x0) * 0.5f, y1 - y0, (z1 - z0) * 0.5f, 0.0f, 1.0f, col);
 }
-// The Greenwild Grove: floor, mossy stone walls, two rune gates, three rune stones and the entrance arch.
-static void draw_dungeon(void)
+// One guardian dungeon: floor slab, walls, entrance arch, two rune gates, three rune stones and its heart light.
+// The grove is mossy grey stone; the Sunken Desert is warm sandstone with sand ridges and flanking pyramids.
+static void draw_dungeon(int d)
 {
-    if (px < DUN_X0 - 110.0f || px > DUN_X1 + 110.0f || pz < DUN_Z0 - 110.0f || pz > DUN_Z1 + 110.0f) return;
-    u16 stone = RGB15(15, 17, 16) | BIT(15), stone2 = RGB15(10, 12, 12) | BIT(15);
-    u16 moss = RGB15(7, 20, 9) | BIT(15), gold = RGB15(29, 23, 7) | BIT(15),
-        cyan = RGB15(8, 27, 30) | BIT(15), red = RGB15(31, 14, 4) | BIT(15);
-    wbox(DUN_X0, DUN_X1, DUN_Z0, DUN_Z1, DUN_Y - 0.06f, DUN_Y + 0.04f, stone2);           // floor slab
+    const DunGeo *g = &DUN[d];
+    if (px < g->x0 - 110.0f || px > g->x1 + 110.0f || pz < g->z0 - 110.0f || pz > g->z1 + 110.0f) return;
+    float cxw = (g->x0 + g->x1) * 0.5f, y = g->y;
+    u16 stone = g->stone, stone2 = g->stone2, trim = g->trim, gateCol = g->gateCol,
+        cyan = g->runeOn, runeOff = g->runeOff, heart = g->heart;
+    wbox(g->x0, g->x1, g->z0, g->z1, y - 0.06f, y + 0.04f, stone2);                    // floor slab
     for (int i = 0; i < 4; i++)                                                        // room tiles
     {
         float tz = 92.0f + i * 10.5f;
-        wbox(104.0f, 108.0f, tz, tz + 0.5f, DUN_Y + 0.04f, DUN_Y + 0.06f, stone);
-        wbox(132.0f, 136.0f, tz, tz + 0.5f, DUN_Y + 0.04f, DUN_Y + 0.06f, stone);
+        wbox(cxw - 16.0f, cxw - 12.0f, tz, tz + 0.5f, y + 0.04f, y + 0.06f, stone);
+        wbox(cxw + 12.0f, cxw + 16.0f, tz, tz + 0.5f, y + 0.04f, y + 0.06f, stone);
+    }
+    if (d == 1)
+    {
+        for (int i = 0; i < 3; i++)                                                   // wind-blown sand ridges
+            wbox(g->x0 + 6.0f + i * 9.0f, g->x0 + 11.0f + i * 9.0f, 112.0f + (i & 1) * 5.0f,
+                 112.6f + (i & 1) * 5.0f, y + 0.04f, y + 0.10f, trim);
+        for (int k = 0; k < 2; k++)                                                   // two pyramids flank the way in
+        {
+            float pxx = cxw + (k ? 14.0f : -14.0f), pzz = g->z1 + 7.0f;
+            wbox(pxx - 3.0f, pxx + 3.0f, pzz - 3.0f, pzz + 3.0f, y - 0.5f, y + 1.0f, stone2);
+            wbox(pxx - 2.0f, pxx + 2.0f, pzz - 2.0f, pzz + 2.0f, y + 1.0f, y + 2.6f, stone);
+            wbox(pxx - 1.0f, pxx + 1.0f, pzz - 1.0f, pzz + 1.0f, y + 2.6f, y + 4.0f, trim);
+            wbox(pxx - 0.3f, pxx + 0.3f, pzz - 0.3f, pzz + 0.3f, y + 4.0f, y + 4.8f, gateCol);
+        }
     }
     for (int i = 0; i < 5; i++)
     {
-        const WallR *w = &DUN_WALL[i];
-        wbox(w->x0, w->x1, w->z0, w->z1, DUN_Y, DUN_Y + 5.0f, stone);
-        wbox(w->x0 - 0.08f, w->x1 + 0.08f, w->z0 - 0.08f, w->z1 + 0.08f, DUN_Y + 5.0f, DUN_Y + 5.4f, moss);
-        for (int k = 0; k < 3; k++)                                                    // moss streaks down the face
+        WallR w; dun_wall(d, i, &w);
+        wbox(w.x0, w.x1, w.z0, w.z1, y, y + 5.0f, stone);
+        wbox(w.x0 - 0.08f, w.x1 + 0.08f, w.z0 - 0.08f, w.z1 + 0.08f, y + 5.0f, y + 5.4f, trim);
+        for (int k = 0; k < 3; k++)                                                   // streaks down the face
         {
-            float sx = w->x0 + (w->x1 - w->x0) * (0.2f + k * 0.3f);
-            float sz = w->z0 + (w->z1 - w->z0) * (0.2f + k * 0.3f);
-            wbox(sx, sx + (w->x1 - w->x0 > w->z1 - w->z0 ? 1.2f : (w->x1 - w->x0)),
-                 sz, sz + (w->x1 - w->x0 > w->z1 - w->z0 ? (w->z1 - w->z0) : 1.2f),
-                 DUN_Y + 3.4f, DUN_Y + 4.6f, moss);
+            float sx = w.x0 + (w.x1 - w.x0) * (0.2f + k * 0.3f);
+            float sz = w.z0 + (w.z1 - w.z0) * (0.2f + k * 0.3f);
+            wbox(sx, sx + (w.x1 - w.x0 > w.z1 - w.z0 ? 1.2f : (w.x1 - w.x0)),
+                 sz, sz + (w.x1 - w.x0 > w.z1 - w.z0 ? (w.z1 - w.z0) : 1.2f),
+                 y + 3.4f, y + 4.6f, trim);
         }
     }
     // corner stones and the arch over the entrance gap
     for (int i = 0; i < 4; i++)
     {
-        float cxx = (i & 1) ? 138.8f : 101.2f, czz = (i & 2) ? 130.8f : 89.2f;
-        wbox(cxx - 1.1f, cxx + 1.1f, czz - 1.1f, czz + 1.1f, DUN_Y, DUN_Y + 6.3f, stone);
-        wbox(cxx - 1.2f, cxx + 1.2f, czz - 1.2f, czz + 1.2f, DUN_Y + 6.3f, DUN_Y + 6.7f, moss);
+        float cxx = (i & 1) ? g->x1 - 1.2f : g->x0 + 1.2f, czz = (i & 2) ? g->z1 - 1.2f : g->z0 + 1.2f;
+        wbox(cxx - 1.1f, cxx + 1.1f, czz - 1.1f, czz + 1.1f, y, y + 6.3f, stone);
+        wbox(cxx - 1.2f, cxx + 1.2f, czz - 1.2f, czz + 1.2f, y + 6.3f, y +6.7f, trim);
     }
-    wbox(113.6f, 115.4f, 130.4f, 132.6f, DUN_Y, DUN_Y + 5.8f, stone);
-    wbox(124.6f, 126.4f, 130.4f, 132.6f, DUN_Y, DUN_Y + 5.8f, stone);
-    wbox(113.0f, 127.0f, 130.8f, 132.4f, DUN_Y + 5.0f, DUN_Y + 6.2f, stone);
-    wbox(113.4f, 126.6f, 130.6f, 132.6f, DUN_Y + 6.2f, DUN_Y + 6.6f, moss);
-    wbox(119.0f, 121.0f, 130.7f, 131.5f, DUN_Y + 5.2f, DUN_Y + 6.0f,
-         guardianDone[0] ? cyan : red);                                                 // the grove's heart light
-    for (int g = 0; g < 2; g++)
+    wbox(cxw - 6.4f, cxw - 4.6f, g->z1 - 1.6f, g->z1 + 0.6f, y, y + 5.8f, stone);
+    wbox(cxw + 4.6f, cxw + 6.4f, g->z1 - 1.6f, g->z1 + 0.6f, y, y + 5.8f, stone);
+    wbox(cxw - 7.0f, cxw + 7.0f, g->z1 - 1.2f, g->z1 + 0.4f, y + 5.0f, y + 6.2f, stone);
+    wbox(cxw - 6.6f, cxw + 6.6f, g->z1 - 1.4f, g->z1 + 0.6f, y + 6.2f, y + 6.6f, trim);
+    wbox(cxw - 1.0f, cxw + 1.0f, g->z1 - 1.3f, g->z1 - 0.5f, y + 5.2f, y + 6.0f,
+         guardianDone[d] ? cyan : heart);                                             // the dungeon's heart light
+    for (int gi = 0; gi < 2; gi++)
     {
-        float gz = GATE_Z[g];
+        float gz = g->gateZ[gi];
         for (int b = 0; b < 9; b++)
         {
-            float bx = 104.0f + b * 4.0f;
-            if (gate_open(g))
-                wbox(bx - 0.38f, bx + 0.38f, gz - 0.38f, gz + 0.38f, DUN_Y, DUN_Y + 0.38f, shade(cyan, 15));   // retracted
+            float bx = cxw - 16.0f + b * 4.0f;
+            if (gate_open(d, gi))
+                wbox(bx - 0.38f, bx + 0.38f, gz - 0.38f, gz + 0.38f, y, y + 0.38f, shade(cyan, 15));   // retracted
             else
-                wbox(bx - 0.38f, bx + 0.38f, gz - 0.38f, gz + 0.38f, DUN_Y, DUN_Y + 3.6f, gold);    // closed
+                wbox(bx - 0.38f, bx + 0.38f, gz - 0.38f, gz + 0.38f, y, y + 3.6f, gateCol);    // closed
         }
-        if (!gate_open(g)) wbox(102.0f, 138.0f, gz - 0.22f, gz + 0.22f, DUN_Y + 3.45f, DUN_Y + 4.05f, stone);
+        if (!gate_open(d, gi)) wbox(g->x0 + 2.0f, g->x1 - 2.0f, gz - 0.22f, gz + 0.22f, y + 3.45f, y + 4.05f, stone);
     }
     for (int i = 0; i < RUNE_N; i++)
     {
-        float cx = RUNE_X[i] - px, cz = RUNE_Z[i] - pz;
-        u16 c = runeLit[i] ? cyan : red;
-        qbox_sc(cx, DUN_Y - py, cz, 0.55f, 0.45f, 0.55f, 0.0f, 1.0f, stone);
-        qbox_sc(cx, DUN_Y + 0.45f - py, cz, 0.30f, 1.15f, 0.30f, 0.0f, 1.0f, c);
-        qbox_sc(cx, DUN_Y + 1.60f - py, cz, 0.42f, 0.22f, 0.42f, 0.0f, 1.0f, c);
+        float cx = g->runeX[i] - px, cz = g->runeZ[i] - pz;
+        u16 c = runeLit[d][i] ? cyan : runeOff;
+        qbox_sc(cx, y - py, cz, 0.55f, 0.45f, 0.55f, 0.0f, 1.0f, stone);
+        qbox_sc(cx, y + 0.45f - py, cz, 0.30f, 1.15f, 0.30f, 0.0f, 1.0f, c);
+        qbox_sc(cx, y + 1.60f - py, cz, 0.42f, 0.22f, 0.42f, 0.0f, 1.0f, c);
     }
 }
-// The Forest Guardian: a huge moss-covered stone machine with a burning core; a calm bloom once restored.
-static void draw_guardian(void)
+// A guardian: a huge stone machine with a burning core; a calm bloom once restored. The Forest Guardian is mossy
+// grey stone; the Desert Guardian is sandstone with gold trim and a sun-fire core.
+static void draw_guardian(int d)
 {
-    float cx = gX - px, cz = gZ - pz;
+    const GuardState *gs = &guard[d];
+    float cx = gs->x - px, cz = gs->z - pz;
     if (cx * cx + cz * cz > 110.0f * 110.0f) return;
-    float cy = DUN_Y - py;
-    u16 bark = RGB15(11, 9, 6) | BIT(15), moss = RGB15(6, 19, 8) | BIT(15), stone = RGB15(15, 16, 15) | BIT(15);
-    u16 core = guardianDone[0] ? (RGB15(8, 26, 30) | BIT(15)) : (RGB15(31, 10, 3) | BIT(15));
-    if (gHurt > 0.0f) { bark = shade(bark, 27); moss = shade(moss, 27); stone = shade(stone, 27); }
-    if (gState == GD_CLEANSED)
+    float cy = DUN[d].y - py;
+    u16 bark, moss, stone;
+    if (d == 0) { bark = RGB15(11, 9, 6) | BIT(15); moss = RGB15(6, 19, 8) | BIT(15); stone = RGB15(15, 16, 15) | BIT(15); }
+    else { bark = RGB15(21, 15, 8) | BIT(15); moss = RGB15(29, 22, 8) | BIT(15); stone = RGB15(26, 19, 10) | BIT(15); }
+    u16 core = guardianDone[d] ? (RGB15(8, 26, 30) | BIT(15)) : (d == 0 ? (RGB15(31, 10, 3) | BIT(15)) : (RGB15(31, 14, 3) | BIT(15)));
+    if (gs->hurt > 0.0f) { bark = shade(bark, 27); moss = shade(moss, 27); stone = shade(stone, 27); }
+    if (gs->state == GD_CLEANSED)
     {
         qbox_sc(cx, cy, cz, 1.3f, 0.5f, 1.3f, 0.0f, 1.0f, stone);
         qbox_sc(cx, cy + 0.5f, cz, 0.75f, 1.6f, 0.75f, 0.0f, 1.0f, bark);
@@ -1518,7 +1605,7 @@ static void draw_guardian(void)
         qbox_sc(cx, cy + 2.6f, cz, 0.45f, 0.55f, 0.45f, 0.0f, 1.0f, core);
         return;
     }
-    float s = sinf(gYaw), c = cosf(gYaw), bob = sinf(gAnim * 2.0f) * 0.08f;
+    float s = sinf(gs->yaw), c = cosf(gs->yaw), bob = sinf(gs->anim * 2.0f) * 0.08f;
     qbox_sc(cx + c * 0.65f, cy, cz - s * 0.65f, 0.34f, 1.5f, 0.36f, s, c, bark);
     qbox_sc(cx - c * 0.65f, cy, cz + s * 0.65f, 0.34f, 1.5f, 0.36f, s, c, bark);
     qbox_sc(cx, cy + 1.4f + bob, cz, 1.25f, 2.2f, 0.95f, s, c, bark);
@@ -1529,7 +1616,8 @@ static void draw_guardian(void)
     qbox_sc(cx + s * 0.65f, cy + 3.75f + bob, cz - c * 0.65f, 0.34f, 0.34f, 0.34f, s, c, core);
     qbox_sc(cx, cy + 3.6f + bob, cz, 1.35f, 0.2f, 1.05f, s, c, moss);
     qbox_sc(cx, cy + 4.3f + bob, cz, 1.0f, 0.28f, 0.9f, s, c, moss);
-    float arm = (gState == GD_WINDUP) ? 1.3f : (gState == GD_STUN ? -0.5f : 0.3f);
+    if (d == 1) qbox_sc(cx, cy + 4.75f + bob, cz, 0.55f, 0.30f, 0.55f, s, c, core);   // the sand crown
+    float arm = (gs->state == GD_WINDUP) ? 1.3f : (gs->state == GD_STUN ? -0.5f : 0.3f);
     for (int k = -1; k <= 1; k += 2)
     {
         float ax = cx + c * 1.25f * k * 1.15f + s * 0.2f, az = cz - s * 1.25f * k * 1.15f - c * 0.2f;
@@ -1542,7 +1630,7 @@ static void draw_guardian(void)
         float top = cy + 5.6f, bot = top - 0.28f;
         float x0 = cx - ux * bw, z0 = cz - uz * bw, x1 = cx + ux * bw, z1 = cz + uz * bw;
         barquad(x0, z0, x1, z1, top, bot, RGB15(3, 3, 4) | BIT(15));
-        float k = (float)gHp / (guardianHp > 1.0f ? guardianHp : 1.0f);
+        float k = (float)gs->hp / (guardHpMax[d] > 1.0f ? guardHpMax[d] : 1.0f);
         if (k < 0.0f) k = 0.0f; if (k > 1.0f) k = 1.0f;
         float ex = x0 + (x1 - x0) * 0.96f * k, ez = z0 + (z1 - z0) * 0.96f * k;
         barquad(x0, z0, ex, ez, top - 0.04f, bot + 0.04f, RGB15(29, 9, 5) | BIT(15));
@@ -1596,8 +1684,7 @@ static void draw_ruins_and_player(void)
     draw_tokens();
     draw_herbs();
     draw_memories();
-    draw_dungeon();
-    draw_guardian();
+    for (int d = 0; d < DUN_N; d++) { draw_dungeon(d); draw_guardian(d); }
     draw_fire();
     draw_shrine();
     draw_tower();
@@ -1810,6 +1897,8 @@ static void map_draw_terrain(void)
         {
             float cx = sx * SEC - SPAN * 0.5f + SEC * 0.5f, cz = sz * SEC - SPAN * 0.5f + SEC * 0.5f;
             u16 c = terrain_col(ground(cx, cz));
+            for (int d = 0; d < DUN_N; d++) if (dun_near(d, cx, cz, 6.0f))
+                c = d == 0 ? (RGB15(11, 14, 12) | BIT(15)) : (RGB15(26, 20, 10) | BIT(15));
             rect(x, y, 7, 7, c);
             rect(x, y, 7, 1, shade(c, 36));
         }
@@ -1837,7 +1926,8 @@ static void map_page(void)
     map_marker(tower.x, tower.z, gold);
     for (int i = 0; i < SHRINE_N; i++) map_marker(shrine[i].x, shrine[i].z, shrine[i].done ? cyan : orange);
     map_marker(horseX, horseZ, RGB15(18, 12, 7) | BIT(15));
-    map_marker(120.0f, 134.0f, guardianDone[0] ? cyan : (RGB15(11, 24, 13) | BIT(15)));   // Greenwild Grove entrance
+    map_marker(120.0f, 134.0f, guardianDone[0] ? cyan : (RGB15(11, 24, 13) | BIT(15)));     // Greenwild Grove entrance
+    map_marker(-120.0f, 134.0f, guardianDone[1] ? cyan : (RGB15(30, 25, 11) | BIT(15)));    // Sunken Desert entrance
     {
         int x = wmap_x(px), y = wmap_y(pz);
         rect(x - 2, y - 2, 5, 5, cyan);
@@ -1850,9 +1940,10 @@ static void map_page(void)
     text(144, 80, horseTamed ? "HORSE TAMED" : (game_percent() >= (int)horsePct ? "HORSE READY" : "HORSE WILD"), gr);
     text(144, 94, tower.done ? "MAP REVEALED" : "TOWER HIDDEN", gold);
     {
-        u16 cols[6] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15), RGB15(11, 24, 13) | BIT(15) };
-        const char *labs[6] = { "YOU", "HORSE", "SHRINE/CAMP", "TOWER", "EXPLORED", "GROVE" };
-        for (int i = 0; i < 6; i++) { rect(144, 107 + i * 10, 6, 6, cols[i]); text(154, 106 + i * 10, labs[i], gr); }
+        u16 cols[7] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15),
+                        RGB15(11, 24, 13) | BIT(15), RGB15(30, 25, 11) | BIT(15) };
+        const char *labs[7] = { "YOU", "HORSE", "SHRINE/CAMP", "TOWER", "EXPLORED", "GROVE", "DESERT" };
+        for (int i = 0; i < 7; i++) { rect(144, 104 + i * 9, 6, 6, cols[i]); text(154, 103 + i * 9, labs[i], gr); }
     }
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
@@ -1893,9 +1984,11 @@ static void shrines_page(void)
             sprintf(b, "OPEN %dM %s", d, dir); text(154, y + 10, b, gr);
         }
     }
-    sprintf(b, "GUARDIAN: %s", guardianDone[0] ? "RESTORED" : "CORRUPTED");
-    text(144, 146, b, guardianDone[0] ? cyan : orange);
-    sprintf(b, "MEMORIES %d/%d", mem_count(), MEM_N); text(144, 158, b, gold);
+    sprintf(b, "FOREST: %s", guardianDone[0] ? "RESTORED" : "CORRUPTED");
+    text(144, 144, b, guardianDone[0] ? cyan : orange);
+    sprintf(b, "DESERT: %s", guardianDone[1] ? "RESTORED" : "CORRUPTED");
+    text(144, 154, b, guardianDone[1] ? cyan : orange);
+    sprintf(b, "MEMORIES %d/%d", mem_count(), MEM_N); text(144, 164, b, gold);
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
         text(4, 175, line, gold);
@@ -2048,9 +2141,11 @@ static void step(float dt)
             float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
             if (dd < nd) nd = dd;
         }
-        if (gState != GD_DORMANT && gState != GD_CLEANSED)
+        for (int d = 0; d < DUN_N; d++)
         {
-            float ddx = gX - px, ddz = gZ - pz, dd = ddx * ddx + ddz * ddz;
+            GuardState *gs = &guard[d];
+            if (gs->state == GD_DORMANT || gs->state == GD_CLEANSED) continue;
+            float ddx = gs->x - px, ddz = gs->z - pz, dd = ddx * ddx + ddz * ddz;
             if (dd < nd) nd = dd;
         }
         music_fight(nd < 9.0f * 9.0f);
@@ -2171,15 +2266,18 @@ static void step(float dt)
         float ddx = px - PILL[i].x, ddz = pz - PILL[i].z, d = sqrtf(ddx * ddx + ddz * ddz), rr = PILL[i].r + 0.4f;
         if (d < rr && d > 0.001f) { px = PILL[i].x + ddx / d * rr; pz = PILL[i].z + ddz / d * rr; }
     }
-    if (px > DUN_X0 - 8.0f && px < DUN_X1 + 8.0f && pz > DUN_Z0 - 8.0f && pz < DUN_Z1 + 8.0f)
+    for (int d = 0; d < DUN_N; d++)
     {
-        for (int i = 0; i < 5; i++) collide_rect(DUN_WALL[i].x0, DUN_WALL[i].x1, DUN_WALL[i].z0, DUN_WALL[i].z1);
-        if (!gate_open(0)) collide_rect(102.0f, 138.0f, GATE_Z[0] - 1.0f, GATE_Z[0] + 1.0f);
-        if (!gate_open(1)) collide_rect(102.0f, 138.0f, GATE_Z[1] - 1.0f, GATE_Z[1] + 1.0f);
-        if (gState != GD_CLEANSED)
+        if (!dun_near(d, px, pz, 8.0f)) continue;
+        const DunGeo *g = &DUN[d];
+        for (int i = 0; i < 5; i++) { WallR w; dun_wall(d, i, &w); collide_rect(w.x0, w.x1, w.z0, w.z1); }
+        if (!gate_open(d, 0)) collide_rect(g->x0 + 2.0f, g->x1 - 2.0f, g->gateZ[0] - 1.0f, g->gateZ[0] + 1.0f);
+        if (!gate_open(d, 1)) collide_rect(g->x0 + 2.0f, g->x1 - 2.0f, g->gateZ[1] - 1.0f, g->gateZ[1] + 1.0f);
+        GuardState *gs = &guard[d];
+        if (gs->state != GD_CLEANSED)
         {
-            float ddx = px - gX, ddz = pz - gZ, d = sqrtf(ddx * ddx + ddz * ddz), rr = 1.9f;
-            if (d < rr && d > 0.001f) { px = gX + ddx / d * rr; pz = gZ + ddz / d * rr; }
+            float ddx = px - gs->x, ddz = pz - gs->z, dd = sqrtf(ddx * ddx + ddz * ddz), rr = 1.9f;
+            if (dd < rr && dd > 0.001f) { px = gs->x + ddx / dd * rr; pz = gs->z + ddz / dd * rr; }
         }
     }
     {
@@ -2246,13 +2344,15 @@ static void render(void)
     float eyeH = EYE + (riding ? 1.05f : 0.0f);
     float ex = px - sinf(camyaw) * dist * cp, ez = pz + cosf(camyaw) * dist * cp;
     float ey = py + eyeH + dist * sp + 1.1f;
-    // Inside the grove the camera must stay within the room: pull it in along the line to Ash, never past him.
-    if (px > DUN_X0 + 2.0f && px < DUN_X1 - 2.0f && pz > DUN_Z0 + 2.0f && pz < DUN_Z1 - 2.0f)
+    // Inside a dungeon the camera must stay within the room: pull it in along the line to Ash, never past him.
+    for (int d = 0; d < DUN_N; d++)
     {
-        float xlo = DUN_X0 + 2.6f, xhi = DUN_X1 - 2.6f, zlo = DUN_Z0 + 3.0f, zhi = DUN_Z1 - 2.4f;
-        if (pz < GATE_Z[1] - 1.05f) { zlo = DUN_Z0 + 3.0f; zhi = GATE_Z[1] - 1.4f; }
-        else if (pz > GATE_Z[1] + 1.05f && pz < GATE_Z[0] - 1.05f) { zlo = GATE_Z[1] + 1.5f; zhi = GATE_Z[0] - 1.5f; }
-        else if (pz > GATE_Z[0] + 1.05f) { zlo = GATE_Z[0] + 1.5f; zhi = DUN_Z1 - 2.4f; }
+        const DunGeo *g = &DUN[d];
+        if (!(px > g->x0 + 2.0f && px < g->x1 - 2.0f && pz > g->z0 + 2.0f && pz < g->z1 - 2.0f)) continue;
+        float xlo = g->x0 + 2.6f, xhi = g->x1 - 2.6f, zlo = g->z0 + 3.0f, zhi = g->z1 - 2.4f;
+        if (pz < g->gateZ[1] - 1.05f) { zlo = g->z0 + 3.0f; zhi = g->gateZ[1] - 1.4f; }
+        else if (pz > g->gateZ[1] + 1.05f && pz < g->gateZ[0] - 1.05f) { zlo = g->gateZ[1] + 1.5f; zhi = g->gateZ[0] - 1.5f; }
+        else if (pz > g->gateZ[0] + 1.05f) { zlo = g->gateZ[0] + 1.5f; zhi = g->z1 - 2.4f; }
         float ox = ex - px, oz = ez - pz, t = 1.0f;
         if (ox > 0.001f && px + ox > xhi) t = fminf(t, (xhi - px) / ox);
         if (ox < -0.001f && px + ox < xlo) t = fminf(t, (xlo - px) / ox);
@@ -2264,6 +2364,7 @@ static void render(void)
             ex = px + ox * t; ez = pz + oz * t;
             ey = py + eyeH + (dist * sp + 1.1f) * (0.40f + 0.60f * t);
         }
+        break;
     }
     float cg = ground(ex, ez) + 1.3f;   if (ey < cg) ey = cg;      // never let a hill swallow the camera
 
@@ -2573,7 +2674,8 @@ static void mission_page(void)
         text(208, 89 + i * 11, steDone[i] ? "DONE" : "OPEN", steDone[i] ? grn : gr);
     }
     {
-        int gdn = guardianDone[0] ? 1 : 0;
+        int gdn = 0;
+        for (int i = 0; i < 4; i++) if (guardianDone[i]) gdn++;
         sprintf(b, "GUARDIANS %d/4  MEMORIES %d/%d", gdn, mem_count(), MEM_N);
         text(6, 137, b, gold);
         int lm = latest_memory();
@@ -2599,7 +2701,9 @@ static void mission_page(void)
 #define TUNE_HORSE_SPD (TUNE_HERO + 2)          // horse riding speed
 #define TUNE_G_HP      (TUNE_HERO + 3)          // Forest Guardian maximum health
 #define TUNE_G_DMG     (TUNE_HERO + 4)          // Forest Guardian slam damage
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 5)   // fight numbers, music rows, hero, horse and guardian rows
+#define TUNE_D_HP      (TUNE_HERO + 5)          // Desert Guardian maximum health
+#define TUNE_D_DMG     (TUNE_HERO + 6)          // Desert Guardian slam damage
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 7)   // fight numbers, music rows, hero, horse and two guardian pairs
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -2659,8 +2763,10 @@ static float tune_get(int i)
     if (i == TUNE_HERO) return (float)hero;
     if (i == TUNE_HORSE_PCT) return horsePct;
     if (i == TUNE_HORSE_SPD) return horseSpd;
-    if (i == TUNE_G_HP) return guardianHp;
-    if (i == TUNE_G_DMG) return guardianDmg;
+    if (i == TUNE_G_HP) return guardHpMax[0];
+    if (i == TUNE_G_DMG) return guardDmgMax[0];
+    if (i == TUNE_D_HP) return guardHpMax[1];
+    if (i == TUNE_D_DMG) return guardDmgMax[1];
     if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
@@ -2674,6 +2780,8 @@ static float tune_def(int i)
     if (i == TUNE_HORSE_SPD) return 13.0f;
     if (i == TUNE_G_HP) return G_HP_DEF;
     if (i == TUNE_G_DMG) return G_DMG_DEF;
+    if (i == TUNE_D_HP) return D_HP_DEF;
+    if (i == TUNE_D_DMG) return D_DMG_DEF;
     if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
@@ -2685,8 +2793,8 @@ static float tune_lo(int i)
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 0.0f;
     if (i == TUNE_HORSE_SPD) return 4.0f;
-    if (i == TUNE_G_HP) return 10.0f;
-    if (i == TUNE_G_DMG) return 1.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP) return 10.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 1.0f;
     if (i >= TUNE_FIGHT_N) return MUS_LO[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo;
 }
@@ -2695,8 +2803,8 @@ static float tune_hi(int i)
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 100.0f;
     if (i == TUNE_HORSE_SPD) return 30.0f;
-    if (i == TUNE_G_HP) return 999.0f;
-    if (i == TUNE_G_DMG) return 60.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP) return 999.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 60.0f;
     if (i >= TUNE_FIGHT_N) return MUS_HI[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi;
 }
@@ -2705,8 +2813,8 @@ static float tune_step(int i)
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 5.0f;
     if (i == TUNE_HORSE_SPD) return 1.0f;
-    if (i == TUNE_G_HP) return 10.0f;
-    if (i == TUNE_G_DMG) return 1.0f;
+    if (i == TUNE_G_HP || i == TUNE_D_HP) return 10.0f;
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG) return 1.0f;
     if (i >= TUNE_FIGHT_N) return MUS_ST[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step;
 }
@@ -2733,14 +2841,16 @@ static void tune_set(int i, float v)
         svDirty = 1; return;
     }
     if (i == TUNE_HORSE_SPD) { horseSpd = v; svDirty = 1; return; }
-    if (i == TUNE_G_HP)
+    if (i == TUNE_G_HP || i == TUNE_D_HP)
     {
-        guardianHp = v;
-        if (gState == GD_DORMANT) { gHp = (int)(guardianHp + 0.5f); if (gHp < 1) gHp = 1; }
-        else if (gState != GD_CLEANSED && gHp > (int)guardianHp) gHp = (int)guardianHp;
+        int d = (i == TUNE_G_HP) ? 0 : 1;
+        GuardState *gs = &guard[d];
+        guardHpMax[d] = v;
+        if (gs->state == GD_DORMANT) { gs->hp = (int)(guardHpMax[d] + 0.5f); if (gs->hp < 1) gs->hp = 1; }
+        else if (gs->state != GD_CLEANSED && gs->hp > (int)guardHpMax[d]) gs->hp = (int)guardHpMax[d];
         svDirty = 1; return;
     }
-    if (i == TUNE_G_DMG) { guardianDmg = v; svDirty = 1; return; }
+    if (i == TUNE_G_DMG || i == TUNE_D_DMG) { guardDmgMax[(i == TUNE_G_DMG) ? 0 : 1] = v; svDirty = 1; return; }
     if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
@@ -2762,8 +2872,10 @@ static const char *tune_label(int i)
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
     if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
-    if (i == TUNE_G_HP) return "GUARDIAN HP";
-    if (i == TUNE_G_DMG) return "GUARDIAN DAMAGE";
+    if (i == TUNE_G_HP) return "FOREST GUARDIAN HP";
+    if (i == TUNE_G_DMG) return "FOREST GUARDIAN DAMAGE";
+    if (i == TUNE_D_HP) return "DESERT GUARDIAN HP";
+    if (i == TUNE_D_DMG) return "DESERT GUARDIAN DAMAGE";
     if (i >= TUNE_FIGHT_N) return music_row(i - TUNE_FIGHT_N);
     if (i < PL_N) return PLF[i].name;
     sprintf(b, "%s %s", FK_DEF[tune_foe(i)].name, FKF_NAME[tune_field(i)]);
@@ -2978,7 +3090,8 @@ static void settings_pack(u8 *buf)
     p = 198;
     for (int i = 0; i < SHRINE_N; i++)
     { ws16b(buf + p, f2scale(shrine[i].x, 10)); ws16b(buf + p + 2, f2scale(shrine[i].z, 10)); p += 4; }
-    ws16b(buf + 214, f2scale(guardianHp, 10)); ws16b(buf + 216, f2scale(guardianDmg, 10));
+    ws16b(buf + 214, f2scale(guardHpMax[0], 10)); ws16b(buf + 216, f2scale(guardDmgMax[0], 10));
+    ws16b(buf + 218, f2scale(guardHpMax[1], 10)); ws16b(buf + 220, f2scale(guardDmgMax[1], 10));
     w32b(buf + 4, sv_crc(buf + 8, SV_SET - 8));
 }
 static int settings_unpack(const u8 *buf)
@@ -3010,8 +3123,10 @@ static int settings_unpack(const u8 *buf)
     p = 198;
     for (int i = 0; i < SHRINE_N; i++)
     { shrine[i].x = dm2f(rs16b(buf + p)); shrine[i].z = dm2f(rs16b(buf + p + 2)); p += 4; }
-    guardianHp = (float)rs16b(buf + 214) / 10.0f; if (guardianHp < 1.0f) guardianHp = G_HP_DEF;
-    guardianDmg = (float)rs16b(buf + 216) / 10.0f; if (guardianDmg < 1.0f) guardianDmg = G_DMG_DEF;
+    guardHpMax[0] = (float)rs16b(buf + 214) / 10.0f; if (guardHpMax[0] < 1.0f) guardHpMax[0] = G_HP_DEF;
+    guardDmgMax[0] = (float)rs16b(buf + 216) / 10.0f; if (guardDmgMax[0] < 1.0f) guardDmgMax[0] = G_DMG_DEF;
+    guardHpMax[1] = (float)rs16b(buf + 218) / 10.0f; if (guardHpMax[1] < 1.0f) guardHpMax[1] = D_HP_DEF;
+    guardDmgMax[1] = (float)rs16b(buf + 220) / 10.0f; if (guardDmgMax[1] < 1.0f) guardDmgMax[1] = D_DMG_DEF;
     svDirty = 0;
     return 1;
 }
@@ -3044,7 +3159,8 @@ static void slot_pack(u8 *buf)
     ws16b(buf + 46, f2scale(horseYaw, 100));
     for (int i = 0; i < GRID * GRID; i++) if (explored[i]) buf[48 + i / 8] |= (u8)(1 << (i % 8));
     buf[80] = (u8)((guardianDone[0] ? 1 : 0) | (guardianDone[1] ? 2 : 0) | (guardianDone[2] ? 4 : 0) | (guardianDone[3] ? 8 : 0));
-    buf[81] = (u8)((runeLit[0] ? 1 : 0) | (runeLit[1] ? 2 : 0) | (runeLit[2] ? 4 : 0));
+    buf[81] = (u8)((runeLit[0][0] ? 1 : 0) | (runeLit[0][1] ? 2 : 0) | (runeLit[0][2] ? 4 : 0));
+    buf[84] = (u8)((runeLit[1][0] ? 1 : 0) | (runeLit[1][1] ? 2 : 0) | (runeLit[1][2] ? 4 : 0));
     ws16b(buf + 82, f2scale(staminaMax, 10));
     w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
 }
@@ -3065,7 +3181,7 @@ static void slot_summary(int i, const u8 *buf)
     if ((f0 >> 1) & 1) p += 8;
     for (int k = 0; k < STE_N; k++) if ((f2 >> k) & 1) p += 6;
     if ((f0 >> 2) & 1) p += 4;
-    if (gdn & 1) { p += 10; si->guardians = 1; }
+    for (int d = 0; d < DUN_N; d++) if ((gdn >> d) & 1) { p += 5; si->guardians++; }
     for (int k = 0; k < MEM_N; k++) if ((mem >> k) & 1) { p++; si->memories++; }
     if (p > 100) p = 100;
     si->pct = p;
@@ -3088,7 +3204,8 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = (f4 >> i) & 1;
     memoryMask = buf[17];
     for (int i = 0; i < 4; i++) guardianDone[i] = (buf[80] >> i) & 1;
-    for (int i = 0; i < RUNE_N; i++) runeLit[i] = (buf[81] >> i) & 1;
+    for (int i = 0; i < RUNE_N; i++) runeLit[0][i] = (buf[81] >> i) & 1;
+    for (int i = 0; i < RUNE_N; i++) runeLit[1][i] = (buf[84] >> i) & 1;
     dur = (int)r16b(buf + 18);
     maxhp = (float)rs16b(buf + 20) / 10.0f;
     hp = (float)rs16b(buf + 22) / 10.0f;
@@ -3126,7 +3243,7 @@ static void reset_game_state(void)
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
     memoryMask = 0;
     for (int i = 0; i < 4; i++) guardianDone[i] = 0;
-    for (int i = 0; i < RUNE_N; i++) runeLit[i] = 0;
+    for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++) runeLit[d][i] = 0;
     guardian_reset_state();
     slate = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = 0;
     horseTamed = 0; riding = 0; horseAnnounced = 0;
@@ -3204,7 +3321,7 @@ static void sv_read_settings(void)
             memset(explored, 0, sizeof explored);
             memoryMask = 0;
             for (int i = 0; i < 4; i++) guardianDone[i] = 0;
-            for (int i = 0; i < RUNE_N; i++) runeLit[i] = 0;
+            for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++) runeLit[d][i] = 0;
             guardian_reset_state();
             maxhp = 100.0f + (chest.open ? chestBonus : 0.0f); hp = maxhp;
             staminaMax = *pl_ptr(11); if (staminaMax < 10.0f) staminaMax = 10.0f; stamina = staminaMax;

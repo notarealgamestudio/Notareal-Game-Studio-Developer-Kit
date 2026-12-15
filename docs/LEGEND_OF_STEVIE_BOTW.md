@@ -90,7 +90,15 @@ room. Restoring it sets a guardian flag, gives a +25 maximum-health heart (the f
 and wakes one of eight collectible Stevie memories; the other seven are glowing wisps found by walking to them. That
 is the handoff's Chapter 2 guardian beat and Chapter 3 memory beat in miniature: the dungeon is entered from the open
 world (no level-select), the puzzle is environmental (rune switches open gates), the boss is tunable on the TUNE page
-(`GUARDIAN HP`, `GUARDIAN DAMAGE`), and the flags live in the save slot and the STORY page. Seen in DeSmuME: gates
-block until their runes are lit, the guardian wakes and hurts Ash, 15 sword hits restore it, a memory is collected
-and the slot reload keeps both. Not built yet: the other three guardians/regions, guardian-specific dungeon mechanics,
-and a reward choice at the guardian.
+(`FOREST GUARDIAN HP`, `FOREST GUARDIAN DAMAGE`), and the flags live in the save slot and the STORY page. Seen in
+DeSmuME: gates block until their runes are lit, the guardian wakes and hurts Ash, 15 sword hits restore it, a memory
+is collected and the slot reload keeps both.
+
+**Update 2026-12-15 (3) — the second guardian dungeon:** the Sunken Desert sits on the south-west plateau
+(x -140..-100, z 88..132, entrance about (-120, 134)) and reuses the Greenwild Grove structure through a shared
+two-dungeon table: sandstone walls and floor, sand ridges, flanking step pyramids, three sword-lit runes and two
+gates, then the Desert Guardian boss (320 HP, 20 damage default, tunable on rows 63-64 of the TUNE page). Restoring
+it sets guardian bit 1, gives +25 maximum HP and a full heal, and wakes no memory. Progress splits the guardian reward
+into 5 + 5 so the total stays 100. The map adds a DESERT marker, the shrine page lists both guardians, saved slots
+keep byte 84 for the desert runes and settings keep the new numbers at bytes 218/220. Two more guardians and regions
+from the handoff are not built yet.

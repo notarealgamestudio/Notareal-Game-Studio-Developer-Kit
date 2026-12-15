@@ -56,12 +56,18 @@ absence is a rule, not an oversight: do not add her without the owner's word.
 `STV4` carries the story in `story[26]`: the hero, both unlock flags, both mission lists, the three kills that make
 Ash's fourth mission, the three finds, the ghost and his stage, and the three tokens' places. Playing on the cartridge
 keeps the story the same way it keeps the layout. Since the `SLT5` slots (2026-12-15), the slot record adds the
-memory mask (byte 17), the guardian bits (byte 80) and the rune bits (byte 81); an old slot reads them as zero.
+memory mask (byte 17), the guardian bits (byte 80), the Greenwild Grove rune bits (byte 81) and the Sunken Desert
+rune bits (byte 84); an old slot reads them as zero.
 
-## 7. The Forest Guardian and the eight memories (2026-12-15)
+## 7. The guardian dungeons and the eight memories (2026-12-15)
 
-- **Greenwild Grove** is the first corrupted guardian's dungeon. Restoring the Forest Guardian gives a heart and
-  wakes memory 6 (`MEMORY: THE FOUR GUARDIANS FELL`); it is the first guardian of the four in the handoff.
+- **Greenwild Grove** is the first corrupted guardian's dungeon, on the north-east plateau. Restoring the Forest
+  Guardian gives a heart and wakes memory 6 (`MEMORY: THE FOUR GUARDIANS FELL`); it is the first guardian of the four
+  in the handoff.
+- **Sunken Desert** is the second, on the south-west plateau. It reuses the grove's rooms, rune gates and boss
+  structure with a sandstone look. Restoring the Desert Guardian gives a heart and heals Ash, and sets guardian
+  bit 1; it wakes no memory (the eight memories stay with the grove and the plateau). Both guardians share the
+  `GUARDIANS x/4` count on the STORY page; the Desert Guardian waits after the Forest Guardian in the mission line.
 - **Eight memories** come from the handoff's Chapter 3 list and keep its order: the children in the fields, Stevie
   calling the light, Ash's promise, the royal family preparing, Stevie waking the light, the guardians falling, the
   capital burning, and Stevie saving Ash and holding the dark. Seven are glowing wisps on the plateau; the sixth is

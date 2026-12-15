@@ -1,3 +1,34 @@
+## 2026-12-15 - Freebuff - WP-7.114: Legend of Stevie Sunken Desert dungeon and Desert Guardian
+
+Owner: "Add the next guardian region and dungeon, the Sunken Desert with the Desert Guardian, using the same structure as Greenwild Grove, then rebuild the ROM and update the pack zip."
+
+1. **Shared dungeon structure.** Refactored the Greenwild Grove code into a two-row `DUN[2]` table (bounds, floor
+   height, rune/gate spots, guardian home, name word, palette) with `dun_wall`, `dun_near`, `gate_open(d, g)`,
+   `runeLit[2][3]`, per-dungeon `guard[2]` state and draw loops, so both dungeons use the same walls, gates, runes,
+   boss room and camera pull-in.
+2. **Sunken Desert.** South-west plateau (x -140..-100, z 88..132), flattened to 8 m with the same blend, no trees;
+   sandstone/gold palette, sand ridges and two step pyramids at the entrance; runes at (-134, 125), (-134, 108),
+   (-106, 108), gates at z 117 and 101.
+3. **Desert Guardian.** At (-120, 95), defaults 320 HP / 20 damage, same state machine and shield-blocked slam as the
+   Forest Guardian; restored at 0 HP for +25 max HP, full heal and `guardianDone[1] = 1`, no memory wisp. Guardian
+   progress split into 5 + 5 so the total stays 100.
+4. **Tune and save.** TUNE page now 64 rows: `FOREST GUARDIAN HP/DAMAGE` (240/16) and `DESERT GUARDIAN HP/DAMAGE`
+   (320/20), saved at settings bytes 214/216 and 218/220 (x10). Slot byte 84 holds the desert rune bits; byte 80
+   bit 1 holds the desert guardian flag. Map legend adds DESERT, the shrine page lists FOREST and DESERT status, the
+   story page counts both flags and the mission line adds `NEXT: RESTORE THE DESERT GUARDIAN`.
+5. **Checks.** BlocksDS `make`: `nr_stevie3d.nds` 268,164 B md5 `35562a2af17a88d8d05a9e00dbdf8d30`. Headless
+   DeSmuME scripts `build/desert_check.py` and the updated `build/dungeon_check.py` passed every check: desert walk-in
+   (y 8), gate 1 stops at z 118.45, west wall at x -137.55, rune 1 lights and opens gate 1 (walked to z 114.33),
+   gate 2 stops at z 102.45, runes 2+3 open it, guardian wakes, slam 100 -> 80 HP, light hit 320 -> 304, 19 more hits
+   restore it (max HP 125, `guardianDone` [0,1,0,0], no memory), memory wisp sets mask 0x01, tune desert 320 -> 310
+   -> 320 -> 330 and damage 20 -> 21 with settings bytes `60 09 A0 00 E4 0C D2 00`, slot 1 summary 11% / 1 memory /
+   1 guardian, reload restores desert state, runes 1/1/1, grove runes 0/0/0, max HP 125 and tuned 330/21. No-key boot
+   at frame 135 in DeSmuME shows the Notareal title (`shots/stevie3d_boot_desert.png`). Shots copied to
+   `shots/stevie3d_desert_*.png`, `stevie3d_story_desert.png`, `stevie3d_map_desert.png`, `stevie3d_shrines_desert.png`,
+   `stevie3d_tune_desert.png`, `stevie3d_slots_desert.png`. Docs updated; 15 December ROM pack rebuilt.
+   **Not verified:** the RG DS Plus, sound, real-pad play, a manual walk from spawn, the last two guardians/regions,
+   and cartridge chip saves across a power-off.
+
 ## 2026-12-15 - Freebuff - WP-7.113: Legend of Stevie Greenwild Grove dungeon, Forest Guardian and memories
 
 Owner: "continue working on legend of Stevie" with the Freebuff handoff attached (guardians, guardian dungeons, memories,

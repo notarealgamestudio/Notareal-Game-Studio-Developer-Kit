@@ -226,3 +226,24 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 - `draw_sparks()` draws six bright quads at `sparkX/sparkZ` while `sparkT > 0`; `hit_foe()`, `hit_guardian()` and
   `hit_hollow()` set `hitStop`, `shakeT`, `sparkX/Z` and `sparkT`; `render()` applies the camera shake.
 - `ds/engine/stevie3d/gfx_check.py` checks the assets and screenshots in DeSmuME.
+
+## ICW friendship, enemies, family perks and partner dance (WP-7.138)
+
+- `ds/icw_source/source/world.c`: `npc_pts_set()` clamps -9..9. `npc_tier()` returns 5 move-in, 4 dating,
+  6 family (p>=9), 3 close (p>=7), 2 friend (p>=4), 1 acquaintance (p>=1), 0 stranger/cold, -1 enemy (p<=-4).
+  `friend_label()` draws `ENEMY n`, `COLD n`, `STRANGER`, `FRIEND n` or `FAMILY` on the phone talk box.
+- `tier_greet()` and `talk_line_text()` add cold/enemy lines and four family lines (family, tip hint, workplace
+  discount hint, protection). Enemy lines are used for any negative points; the `ENEMY n` label starts at -4.
+- `npc_extra()`: EXT_INSULT (-3) for non-partners with p > -9; EXT_APOLOGIZE (+2) when p < 0; EXT_TIP and
+  EXT_GIFT at family; sleeping offer at k0/k1; date/favour as before. Every interaction changes points except
+  tip/gift at the capped family tier; car hit -3, breakup -2, favour -1.
+- Janice (fs 46, love slot 1, work 0) and Rhonda/Ronda (fs 26, work 0) use `sleep_candidate()` /
+  `sleep_offer()`: 50% chance each talk when p>=4 and dating<0, any player sex; `WORLD_SLEEP_FORCE` overrides.
+  `EXT_SLEEP` runs `sleep_run()` (3 beats), sets `dating=fs`, +2 points and `lover` when applicable.
+- Family gift: `CLUB_FAMILY_GIFT` is bit 7 of `club_num` (saved, same 456-byte SaveData). `EXT_GIFT` gives
+  $120 once per day; `life_advance()` clears the bit at each new day. `family_discount_pct(room_id)` returns
+  25 when any family member's `work` building is a K_ROOM with that room id; rooms.c `room_disc` applies it
+  to buy/shop/meal/drink/tip/lap prices and draws `FAMILY -25%` in the room header.
+- Home lap dance: `apt_fill()` adds `U_HOMELAP` at (-1.6, 0.4) when `dating>=0`; `home_lap_run()` reuses
+  `lap_pose()`, `lap_yaw()`, `LAP_*` with `partner_look(fs)`, no bouncer, no catch, no money and no bill.
+- EWRAM: `town_geom_pool` is 24000 u32 words (was 26000); `alt_used` measured 6138 words in Ponyville.

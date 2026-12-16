@@ -71,7 +71,7 @@ void rec_begin(void);
 void rec_pool(u32 *buf, u32 words);   // words = size of buf; NULL = back to the shared pool
 #define REC_WORDS(a) ((u32)(sizeof(a) / sizeof((a)[0])))
 // the town's display-list pool, shared with the card shop (the town is rebuilt on the way out)
-extern u32 town_geom_pool[26000];
+extern u32 town_geom_pool[24000];
 const u32 *rec_end(void);
 
 extern int tMat, tApron, tCrowd, tFloor, tTron;
@@ -237,6 +237,7 @@ int npc_town_look_at(int fs);
 int npc_fs_of_cast(int cast);
 const u16 *npc_card_at(int fs);
 int life_gift(void);             // give the partner the jewelry: 1 if it counted
+int family_discount_pct(int room_id);   // 25 when a family member works in that room, else 0
 /* ---- THE PALOMINO: the two dancers, what each of them remembers about you, and the numbers she hands
  * out. The club follows GTA V's: a tip raises how much she likes you, a private dance is the way to earn
  * the number, and the number is what lets you ask her out. */

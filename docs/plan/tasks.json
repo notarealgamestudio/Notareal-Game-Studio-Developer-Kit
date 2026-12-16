@@ -3268,10 +3268,10 @@
    "depends": [
     "WP-7.137"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed: deeper friendship, enemies, family perks, sleep offers and partner lap dances in ICW."
+   "notes": "Done: friend_pts/love_pts clamp -9..9; enemy <= -4 with insults/enemy lines; family at 9 with tips, $120 daily gift and 25% workplace discounts; Janice/Rhonda 50% sleep offers at friendly 4+; partner home lap dance in the flat with no bouncer/rules/bill; SaveData still 456 B; ROM rebuilt and booted in DeSmuME; docs and tests updated."
   }
  ]
 }

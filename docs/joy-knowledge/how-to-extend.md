@@ -226,3 +226,19 @@ shield test turns that into the direction of the blow and blocks it when it come
    `terrain_tex_for()`, and add a tint in `terrain_tint()`.
 4. To add an icon, add it to `icons.bin` (index 0..15), then pass its index to `draw_item_row()`.
 5. Run `gfx_check.py` and the existing story/tune/face/cook/chem/shrine/camp/region checks.
+
+## Edit ICW friendship, family perks and partner dance (WP-7.138)
+
+1. Friendship thresholds and effects are in `ds/icw_source/source/world.c` (`npc_pts_set`, `npc_tier`,
+   `npc_extra`, `talk_apply`). Enemy starts at -4, cold below 0, friend at 4, close at 7, family at 9; keep
+   the clamp -9..9 so `friend_pts[52]` and `love_pts[4]` (signed char) still fit the 456-byte SaveData.
+2. The extra answer order is defined by `npc_extra()` and labelled in `talk_opt_text()`. There are at most
+   five extras (8 total rows); do not add another extra without checking the phone row layout.
+3. Family gifts use bit 7 of `club_num` (`CLUB_FAMILY_GIFT`); reset it in `life_advance()`. Change the $120
+   amount or the `EXT_GIFT` text in `talk_apply()`. Family tips are in `family_tip()`; add cases by room id.
+4. Family discount is `family_discount_pct(room_id)`: 25 when a family member's `work` building is a K_ROOM
+   with that id. Apply any new price through `room_disc` in `rooms.c` and keep the header label.
+5. Janice/Rhonda sleep offers are `sleep_candidate()` and `sleep_offer()`; change the friendly threshold or
+   the 50% roll in `talk_begin()` (test override `WORLD_SLEEP_FORCE`). `sleep_run()` is the night scene.
+6. The home lap dance marker is added in `apt_fill()`; `home_lap_run()` draws the flat room and uses the
+   partner's `partner_look(fs)`. Change the marker label/message there, and `SCENE_TEST == 6` for a test boot.

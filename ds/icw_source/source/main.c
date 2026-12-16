@@ -298,6 +298,10 @@ int main(void)
 #ifdef ROOM_JOB
       job = ROOM_JOB;   // test build: already hired
 #endif
+#ifdef ROOM_FAMILY
+      for (int i = 0; i < 52; i++) friend_pts[i] = 9;
+      love_pts[1] = 9;  // test build: every named person is family, so workplace discounts show
+#endif
       room_run(sub, ROOM_PLAYER, ROOM_TEST, NULL); }
 #endif
 #ifdef HH_TEST

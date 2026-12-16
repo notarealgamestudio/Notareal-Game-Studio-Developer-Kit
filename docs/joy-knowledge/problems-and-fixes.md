@@ -278,3 +278,11 @@ CAUSE: tp() set px/pz but not py; after the high snow teleport the player stayed
 FIX: Read the H height grid after starting a new game and set py = hgt(x, z) + 0.05 in tp(); also set camyaw/campitch for the boss shot.
 VERIFY: gfx_check.py all checks pass; gfx_boss.png shows the Hollow King and gfx_snow.png shows the snow tile.
 ```
+
+```
+PROBLEM: ICW failed to link after adding the friendship options: `address ... of build/icw.elf section .bss is not within region ewram`.
+CONTEXT: ds/icw_source, WP-7.138; DS ARM9 EWRAM region 0x380000.
+CAUSE: new functions, strings and static buffers (enemy/family lines, tips, lap output) pushed the loaded image past 0x02380000; the old image had almost no headroom.
+FIX: share the existing 200-byte `offer_buf` for enemy/family/tip text and a file-static `lap_out[160]` for both lap functions, and reduce `town_geom_pool` from 26000 to 24000 words. Measurement in a Ponyville WORLD_TEST build: `alt_used` was 6138 words, so 24000 leaves a wide margin. Update the extern in `icw.h` too.
+VERIFY: `make -B ...` links clean; release ROM 2,279,812 B md5 74d6f1d2a150f815614ff7e7247042bf boots to the slot picker in DeSmuME; Ponyville world renders with alt_used 6138.
+```

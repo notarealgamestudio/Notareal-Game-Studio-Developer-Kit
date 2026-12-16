@@ -1,3 +1,22 @@
+## 2026-12-16 - Freebuff - WP-7.138: ICW deeper friendship, enemies, family perks, sleep offers and partner lap dances
+
+- `ds/icw_source/source/world.c`: friendship clamps -9..9; enemy state at -4 or below, cold below 0, family at 9.
+  Added INSULT (-3), APOLOGIZE (+2), ASK FOR A TIP, ACCEPT A GIFT and ACCEPT HER OFFER; enemy/family greetings
+  and four-line talk text; family tips by workplace; one $120 family gift per day stored in `club_num` bit 7;
+  `family_discount_pct(room_id)` 25% when a family member works there.
+- Janice (fs 46) and Rhonda (fs 26) have a 50% chance per talk to offer to sleep with any player wrestler at
+  friendship 4+ (dating free); `sleep_run()` is the night scene and sets the partner. `rooms.c` applies the
+  family discount to shop, meal, drink, tip and club lap prices and shows `FAMILY -25%`; the flat adds
+  `U_HOMELAP` when dating and `home_lap_run()` gives the private dance with no bouncer, rules or bill.
+- SaveData stays 456 B. EWRAM fix: shared `offer_buf`/`lap_out` and reduced `town_geom_pool` 26000 -> 24000
+  words (measured Ponyville `alt_used` 6138).
+- Seen in DeSmuME test builds: Janice/Rhonda sleep offers (dating 46/26, points 4->6), enemy -4 label and
+  APOLOGIZE/INSULT (apologize -4->-2), family 9 tip text, gift 120->240 once (club_num 128), second gift 0,
+  insult 9->6, Palomino `FAMILY -25%`, home lap `PRIVATE DANCE RONDA` with no bouncer; release ROM boots to the
+  slot picker. Shots `ds/artifacts/icw_wrestling/screens/icw_friend_enemy_options.png`, `icw_friend_family_options.png`, `icw_friend_rhonda_offer.png`, `icw_friend_tip.png`, `icw_friend_gift.png`, `icw_friend_discount.png`, `icw_home_lap.png`; docs/knowledge updated. Not verified: RG DS Plus,
+  DraStic, real hardware, audio, real-pad play, cartridge saves across power-off, 50% distribution over many runs.
+- ROM 2,279,812 B md5 `74d6f1d2a150f815614ff7e7247042bf`; pack zip and READMEs updated.
+
 ## 2026-12-16 - Freebuff - WP-7.137: DS visual comparison, pre-rendered graphics and gameplay feel in Legend of Stevie
 
 - Added `docs/LEGEND_OF_STEVIE_GRAPHICS_REVIEW.md`: comparison with Phantom Hourglass/Spirit Tracks and the

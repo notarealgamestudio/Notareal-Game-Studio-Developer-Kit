@@ -168,3 +168,22 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 3. Screenshots go to `shots/gfx_*.png`. Bottom-screen pixel boxes add `BOT = 192`.
 4. If a texture looks wrong, check `glBindTexture(0, 0)` after `draw_trees()` so the tree texture does not leak
    onto the boss, player and props.
+
+## ICW friendship checks (WP-7.138)
+
+1. Build the release ROM with the usual BlocksDS command (`make -B BLOCKSDS=/tmp/bd/thirdparty/blocksds/core BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external -j8`). The release ROM boots to the slot picker in DeSmuME.
+2. Janice/Rhonda test build:
+   `DEFINES="-DWORLD_TEST=0 -DWORLD_START_DISTRICT=8 -DWORLD_START_TALK=0 -DWORLD_START_FRIEND=4 -DWORLD_SLEEP_FORCE=1"`
+   (use `WORLD_START_TALK=8` for Rhonda). Talk to the person, choose ACCEPT HER OFFER, advance the three beats;
+   `dating` becomes 46 (Janice) or 26 (Rhonda) and the friendship slot rises 4 -> 6.
+3. While the test build runs, read/write `love_pts`, `friend_pts`, `dating`, `money`, `club_num`, `talk_*` and
+   `offer_ok` by symbol (`arm-none-eabi-nm -n build/icw.elf`). To reach the answer list directly set
+   `talk_stage=1`; to complete the typewriter text press A once, then A again to continue.
+4. Enemy/family states: write `love_pts[1]` or `friend_pts[26]` to -4 / 9 and set `talk_npc`, `talk_line=0`,
+   `talk_stage=0`, `talk_chars=0`; wait for the talk box. Enemy shows APOLOGIZE/INSULT; family shows
+   ASK FOR A TIP / ACCEPT A GIFT / INSULT THEM. Gift adds $120 and sets `club_num` bit 7; a second gift the
+   same day adds nothing.
+5. Home lap dance test build: `DEFINES="-DROOM_TEST=16 -DROOM_PARTNER=26 -DROOM_AT_USE=5"`; press A at THE BEDROOM
+   marker; the private dance starts with no bouncer, catch or money. Family discount test build:
+   `DEFINES="-DROOM_TEST=13 -DROOM_FAMILY"`; the Palomino header shows `FAMILY -25%`.
+6. `alt_used` (town geometry pool usage) can be read after a `WORLD_TEST=8` boot; Ponyville used 6138 words.

@@ -168,7 +168,7 @@ static const void *btex_for(const Bldg *b)
 }
 /* The district's display lists, and the card shop's while you are inside it. The card shop rebuilds the
  * town on the way out, so the two never need their own memory: one pool, 48 KB saved. */
-u32 town_geom_pool[26000];
+u32 town_geom_pool[24000];
 static const u32 *dl_ground[8], *dl_bldg[10], *dl_props;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
 static float gox, goz;
@@ -496,6 +496,7 @@ u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
 #define CLUB_MORNING BIT(2)
 #define CLUB_LOCKED BIT(3)
 #define CLUB_SNACK_MASK (u8)(7 << 4)
+#define CLUB_FAMILY_GIFT BIT(7)   /* one family gift per day, shared by all family members */
 int life_first_morning(void) { return dating >= 0 && !(club_num & CLUB_MORNING); }
 void life_first_morning_done(void) { club_num |= (u8)CLUB_MORNING; }
 static void morning_reset(void) { club_num &= (u8)~CLUB_MORNING; }
@@ -590,6 +591,7 @@ void life_advance(int minutes)
     while (clock_min >= 1440) {
         clock_min -= 1440; day_no++;
         lover_gift = 0;                                            /* a new day: the present can be given again */
+        club_num &= (u8)~CLUB_FAMILY_GIFT;                         /* a new day: family can give a gift again */
         if (drinks) drinks--;                                      /* one drink wears off each hour */
         if (food_days && --food_days == 0) { owned &= (u16)~BIT(SHOP_FOOD); life_say("THE FOOD BASKET IS EMPTY."); }
         /* Payday: the shifts worked since the last one pay out in a lump. Goodwill and the Chinese buffet
@@ -691,10 +693,13 @@ static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 co
 }
 
 /* ---- the choices in a conversation ---------------------------------------------------------------
- * A question with up to three answers, each with its own reply and a friendship step. Adults of the
- * other sex can be asked out at 2 friendship points; four bisexual people (Monte, Victor, Misty and
- * Ronda) can offer themselves to a same-sex player once friendship is full (9) with a 50% chance each
- * time you talk. Hemavati flirts with Austin far more often than with anyone else. */
+ * A question with up to three answers, each with its own reply and a friendship step. Friendship runs
+ * from -9 (hated enemy) to 9 (family). Bad answers, insults, car hits and breakups push it down; enough
+ * bad interactions make an enemy. Adults of the other sex can be asked out at 2 friendship points; four
+ * bisexual people (Monte, Victor, Misty and Ronda) can offer themselves to a same-sex player once
+ * friendship is full (9) with a 50% chance each time you talk. Janice and Rhonda also have a 50% chance
+ * to offer to sleep with any friendly wrestler (4+) regardless of sex. Hemavati flirts with Austin far
+ * more often than with anyone else. */
 static int npc_pts(const NpcDef *d)
 {
     if (d->love) return love_pts[d->love];
@@ -702,10 +707,33 @@ static int npc_pts(const NpcDef *d)
 }
 static void npc_pts_set(const NpcDef *d, int v)
 {
-    if (v < 0) v = 0;
+    if (v < -9) v = -9;
     if (v > 9) v = 9;
     if (d->love) love_pts[d->love] = v;
     else if (d->fs && d->fs < (int)sizeof friend_pts) friend_pts[d->fs] = v;
+}
+static const char *friend_label(const NpcDef *d, char *b, int n)
+{
+    int p = npc_pts(d);
+    if (p >= 9) return "FAMILY";
+    if (p <= -4) { snprintf(b, n, "ENEMY %d", -p); return b; }
+    if (p < 0) { snprintf(b, n, "COLD %d", -p); return b; }
+    if (p == 0) return "STRANGER";
+    snprintf(b, n, "FRIEND %d", p);
+    return b;
+}
+/* Family discount: 25% off at any room where a family member works. */
+int family_discount_pct(int room_id)
+{
+    for (int di = 0; di < 11; di++)
+        for (int ni = 0; ni < DIST[di].nn; ni++) {
+            const NpcDef *d = &DIST[di].n[ni];
+            if (npc_pts(d) < 9) continue;
+            if (d->work < 0 || d->work >= DIST[di].nb) continue;
+            const Bldg *b = &DIST[di].b[d->work];
+            if (b->kind == K_ROOM && b->arg == room_id) return 25;
+        }
+    return 0;
 }
 /* ---- who you can court --------------------------------------------------------------------------
  * Every named person in the town can be a friend and, if they are the other half and you are both free,
@@ -713,27 +741,42 @@ static void npc_pts_set(const NpcDef *d, int v)
  * way. The choices below the three normal answers are the life sim ones: ask them out, ask them to move in,
  * end it, or ask a friend for a small favour. */
 enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET, EXT_ROMANCE,
-       EXT_SNACK, EXT_UNLOCK, EXT_LOCK };
+       EXT_SNACK, EXT_UNLOCK, EXT_LOCK, EXT_SLEEP, EXT_APOLOGIZE, EXT_INSULT, EXT_TIP, EXT_GIFT };
 
-/* For the four bisexual partner options the player has to match their sex: Monte (fs 51) and Victor
- * (fs 21) for a man, Misty (fs 15) and Ronda (fs 26) for a woman. At full friendship (9) each talk
- * rolls a 50% chance that they offer themselves; offer_ok is held for the whole conversation so the
- * answer list cannot flicker between frames. */
+/* For the three bisexual partner options the player has to match their sex: Monte (fs 51) and Victor
+ * (fs 21) for a man, Misty (fs 15) for a woman. At full friendship (9) each talk rolls a 50% chance
+ * that they offer themselves; offer_ok is held for the whole conversation so the answer list cannot
+ * flicker between frames. Rhonda (fs 26) and Janice (fs 46) have their own offer below: a 50% chance
+ * to sleep with any friendly wrestler (4+), whatever the player's sex. */
 static int offer_fs = -1, offer_ok, hem_flirt_ok;
 static int bi_candidate(const NpcDef *d)
 {
     return d && d->fem == (u8)cast_fem(who_player) &&
-           (d->fs == 15 || d->fs == 21 || d->fs == 26 || d->fs == 51);
+           (d->fs == 15 || d->fs == 21 || d->fs == 51);
 }
 static int bi_offer(const NpcDef *d)
 {
     return offer_ok && offer_fs == d->fs && bi_candidate(d) && npc_pts(d) >= 9 && dating < 0;
+}
+static int sleep_candidate(const NpcDef *d)
+{
+    return d && (d->fs == 26 || d->fs == 46);       /* Rhonda and Janice */
+}
+static int sleep_offer(const NpcDef *d)
+{
+    return offer_ok && offer_fs == d->fs && sleep_candidate(d) && npc_pts(d) >= 4 && dating < 0;
 }
 static char offer_buf[200];
 static const char *bi_offer_line(const NpcDef *d)
 {
     if (!bi_offer(d)) return NULL;
     snprintf(offer_buf, sizeof offer_buf, "%s holds your gaze. \"I have thought about it. If you want more than friends, I am saying yes.\"", d->name);
+    return offer_buf;
+}
+static const char *sleep_offer_line(const NpcDef *d)
+{
+    if (!sleep_offer(d)) return NULL;
+    snprintf(offer_buf, sizeof offer_buf, "%s leans close and lowers her voice. \"I have thought about it. If you want to come home with me, I am saying yes.\"", d->name);
     return offer_buf;
 }
 static const char *hem_flirt_line(void)
@@ -747,7 +790,13 @@ static void talk_begin(const NpcDef *d)
     offer_fs = d ? d->fs : -1;
     offer_ok = 0; hem_flirt_ok = 0;
     if (!d) return;
-    if (bi_candidate(d) && npc_pts(d) >= 9 && dating < 0) {
+    if (sleep_candidate(d) && npc_pts(d) >= 4 && dating < 0) {
+#ifdef WORLD_SLEEP_FORCE
+        offer_ok = (WORLD_SLEEP_FORCE) ? 1 : 0;
+#else
+        offer_ok = rand() & 1;                       /* 50% chance Janice or Rhonda offers */
+#endif
+    } else if (bi_candidate(d) && npc_pts(d) >= 9 && dating < 0) {
 #ifdef WORLD_BI_FORCE
         offer_ok = (WORLD_BI_FORCE) ? 1 : 0;
 #else
@@ -773,12 +822,20 @@ static int npc_tier(const NpcDef *d)
     if (movein >= 0 && movein == (signed char)d->fs) return 5;
     if (dating >= 0 && dating == (signed char)d->fs) return 4;
     int p = npc_pts(d);
+    if (p >= 9) return 6;                            /* family: the top level */
+    if (p <= -4) return -1;                          /* enemy: enough bad interactions */
     return p >= 7 ? 3 : p >= 4 ? 2 : p >= 1 ? 1 : 0;
 }
 static const char *tier_greet(const NpcDef *d)
 {
-    int t = npc_tier(d), w = work_rate();
+    int t = npc_tier(d), w = work_rate(), p = npc_pts(d);
+    if (p < 0) {
+        if (p <= -4) snprintf(tier_buf, sizeof tier_buf, "%s turns their shoulder to you. \"I have nothing to say to you.\"", d->name);
+        else snprintf(tier_buf, sizeof tier_buf, "%s looks at you coolly. \"What do you want?\"", d->name);
+        return tier_buf;
+    }
     switch (t) {
+    case 6: snprintf(tier_buf, sizeof tier_buf, "%s pulls out a chair. \"Family sits. What do you need?\"", d->name); break;
     case 5: snprintf(tier_buf, sizeof tier_buf, "%s has the coffee poured before you sit down. \"Rough day? Sit.\"", d->name); break;
     case 4: snprintf(tier_buf, sizeof tier_buf, "%s sees you and forgets the rest of the room.", d->name); break;
     case 3: snprintf(tier_buf, sizeof tier_buf, "%s grins. \"There you are.\" You are one of theirs now.", d->name); break;
@@ -794,16 +851,37 @@ static const char *tier_greet(const NpcDef *d)
     return tier_buf;
 }
 /* the line a conversation is on: the level's greeting, then the person's own three lines, then the one
- * extra line they only say to a friend */
+ * extra line they only say to a friend. Enemies get insults; family gets tips and discount hints. */
 static const char *talk_line_text(const NpcDef *d)
 {
     if (talk_line <= 0) {
-        const char *ol = bi_offer_line(d);
+        const char *ol = sleep_offer_line(d);
+        if (ol) return ol;
+        ol = bi_offer_line(d);
         if (ol) return ol;
         if (hem_flirt_ok && d->fs == 47) return hem_flirt_line();
         return tier_greet(d);
     }
-    int t = npc_tier(d);
+    int t = npc_tier(d), p = npc_pts(d);
+    if (p < 0) {
+        switch (talk_line) {
+        case 1: snprintf(offer_buf, sizeof offer_buf, "%s laughs without warmth. \"You have some nerve, walking up to me.\"", d->name); break;
+        case 2: snprintf(offer_buf, sizeof offer_buf, "%s says, \"I remember what you said. Do not think I forgot.\"", d->name); break;
+        case 3: snprintf(offer_buf, sizeof offer_buf, "%s turns away. \"Go bother somebody who still likes you.\"", d->name); break;
+        default: snprintf(offer_buf, sizeof offer_buf, "%s mutters something rude under their breath.", d->name); break;
+        }
+        return offer_buf;
+    }
+    if (t >= 6) {
+        const char *wn = (d->work >= 0 && d->work < dd->nb) ? bname(&dd->b[d->work]) : "my work";
+        switch (talk_line) {
+        case 1: snprintf(offer_buf, sizeof offer_buf, "%s leans in. \"You are family now. I do not say that to many people.\"", d->name); break;
+        case 2: snprintf(offer_buf, sizeof offer_buf, "%s says, \"Ask me for a tip. I will tell you how to get the most out of this town.\"", d->name); break;
+        case 3: snprintf(offer_buf, sizeof offer_buf, "%s says, \"At %s my name still means something. Mention it and you get the family price.\"", d->name, wn); break;
+        default: snprintf(offer_buf, sizeof offer_buf, "%s says, \"And if anyone gives you trouble, you tell me. Family looks after family.\"", d->name); break;
+        }
+        return offer_buf;
+    }
     if (talk_line >= 4) {
         if (t >= 4) return "They do not fill the silence. Neither do you, and it is comfortable.";
         return d->warm ? d->warm : tier_greet(d);
@@ -839,14 +917,34 @@ static int npc_extra(const NpcDef *d, int k)
         if (k == 5) return EXT_BREAKUP;
         return EXT_NONE;
     }
+    int p = npc_pts(d);
+    int date_ok = dating < 0 && ((d->fem != cast_fem(who_player) && p >= 2) || bi_offer(d));
     if (k == 0) {
-        if (dating < 0 && ((d->fem != cast_fem(who_player) && npc_pts(d) >= 2) || bi_offer(d))) return EXT_DATE;
-        return npc_pts(d) >= 3 ? EXT_FAVOUR : EXT_NONE;
+        if (sleep_offer(d)) return EXT_SLEEP;
+        if (date_ok) return EXT_DATE;
+        return (p >= 3 && p < 9) ? EXT_FAVOUR : EXT_NONE;
+    }
+    if (k == 1) {
+        if (sleep_offer(d)) {
+            if (date_ok) return EXT_DATE;
+            return (p >= 3 && p < 9) ? EXT_FAVOUR : EXT_NONE;
+        }
+        return p < 0 ? EXT_APOLOGIZE : EXT_NONE;
     }
     /* the level changes what you can say: a stranger gets an introduction, a close friend gets asked about
-     * their week, and the person you are seeing gets one soft answer nobody else hears. */
-    if (k == 3) return npc_pts(d) == 0 ? EXT_INTRO : EXT_NONE;
-    if (k == 4) return npc_pts(d) >= 5 ? EXT_WEEK : EXT_NONE;
+     * their week, family gets a tip and a gift, and an enemy gets an apology or an insult. */
+    if (k == 2) {
+        if (p < 0) return EXT_NONE;
+        if (p == 0) return EXT_INTRO;
+        if (p >= 9) return EXT_TIP;
+        return EXT_NONE;
+    }
+    if (k == 3) {
+        if (p >= 9) return EXT_GIFT;
+        if (p >= 5) return EXT_WEEK;
+        return EXT_NONE;
+    }
+    if (k == 4) return p > -9 ? EXT_INSULT : EXT_NONE;
     return EXT_NONE;
 }
 /* the date: pick a place, pay for it, then three beats with the person's portrait */
@@ -923,6 +1021,37 @@ static int date_run(const NpcDef *d)
             u32 k = keys_down();
             if (k & KEY_A) break;
             if (k & KEY_B) { s = 2; break; }
+        }
+        s++;
+    }
+    sfx(SFX_OK);
+    return 1;
+}
+/* Janice and Rhonda's offer: a short night scene, then she is your partner. No place to pick and no bill. */
+static int sleep_run(const NpcDef *d)
+{
+    static const char *const BEAT[3] = {
+        "%s takes your hand and does not let go. \"Not here. Come with me.\"",
+        "The door closes. The town gets very far away. She laughs once, close to your ear.",
+        "Later, neither of you reaches for the light. The night is easy and warm.",
+    };
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : NULL;
+    int s = 0;
+    while (s < 3) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(5, 2, 8 + y / 30));
+        fill_rect(fb, 0, 0, 256, 26, RGB15(14, 4, 13)); fill_rect(fb, 0, 26, 256, 27, RGB15(29, 23, 7));
+        draw_text(fb, font_big_bin, 8, 5, "A NIGHT TOGETHER", RGB15(31, 26, 8));
+        if (pp) for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(60 + yy) * 256 + 12 + xx] = pp[yy * 46 + xx] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 46, d->name, RGB15(31, 20, 12));
+        char buf[200]; snprintf(buf, sizeof buf, BEAT[s], d->name);
+        wrap_text(fb, 66, 64, 180, buf, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: NEXT   B: NOT TONIGHT", RGB15(20, 21, 27));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan(); u32 k = keys_down();
+            if (k & KEY_A) break;
+            if (k & KEY_B) return 0;
         }
         s++;
     }
@@ -1043,6 +1172,23 @@ static int extra_at(const NpcDef *d, int idx)
     }
     return EXT_NONE;
 }
+/* A family member's tip is about the thing they know best: their workplace, or the ring if they wrestle. */
+static const char *family_tip(const NpcDef *d)
+{
+    int room = -1;
+    if (d->work >= 0 && d->work < dd->nb && dd->b[d->work].kind == K_ROOM) room = dd->b[d->work].arg;
+    const char *t;
+    switch (room) {
+    case 17: t = "Train at the gym once a day. Each hour adds damage in the ring."; break;
+    case 18: case 19: t = "Eat before a match. A full plate adds spirit and the crowd remembers."; break;
+    case 13: t = "Tip the stage and fill the LIKE bar before you ask for a number."; break;
+    case 0: case 3: case 4: t = "Work shifts and bank wages. Payday pays in a lump, and the town notices a worker."; break;
+    case 14: t = "Win three shows and the ICW World Title is yours."; break;
+    default: t = "Talk to everyone and watch the FRIEND meter. Every answer moves how they see you."; break;
+    }
+    snprintf(offer_buf, sizeof offer_buf, "TIP: %s", t);
+    return offer_buf;
+}
 static const char *talk_opt_text(const NpcDef *d, int i)
 {
     if (i < 3) return d->opt[i];
@@ -1060,6 +1206,11 @@ static const char *talk_opt_text(const NpcDef *d, int i)
     case EXT_SNACK: return "GIVE HER SNACKS";
     case EXT_UNLOCK: return "UNLOCK THE DOOR";
     case EXT_LOCK: return "LOCK HER IN THE HOUSE";
+    case EXT_SLEEP: return "ACCEPT HER OFFER";
+    case EXT_APOLOGIZE: return "APOLOGIZE";
+    case EXT_INSULT: return "INSULT THEM";
+    case EXT_TIP: return "ASK FOR A TIP";
+    case EXT_GIFT: return "ACCEPT A GIFT";
     default: return "";
     }
 }
@@ -1076,6 +1227,39 @@ static void talk_apply(const NpcDef *d, int i)
         npc_pts_set(d, npc_pts(d) + 2);
         life_say("A DATE IS ON THE BOOKS.");
         sprintf(talk_buf, "%s says yes. One date on the books.", d->name);
+        break;
+    case EXT_SLEEP:
+        if (!sleep_run(d)) { strcpy(talk_buf, "You back out. She shrugs and turns away."); break; }
+        lock_clear(); morning_reset();
+        dating = d->fs;
+        if (d->love) lover = d->love;
+        npc_pts_set(d, npc_pts(d) + 2);
+        life_say("A NIGHT TOGETHER. SHE IS YOUR PARTNER.");
+        sprintf(talk_buf, "%s takes your hand. The night belongs to the two of you.", d->name);
+        break;
+    case EXT_APOLOGIZE:
+        npc_pts_set(d, npc_pts(d) + 2);
+        if (npc_pts(d) < 0) sprintf(talk_buf, "You say sorry. %s listens, but does not forgive you yet.", d->name);
+        else sprintf(talk_buf, "You say sorry, and mean it. %s lets the anger go.", d->name);
+        break;
+    case EXT_INSULT:
+        npc_pts_set(d, npc_pts(d) - 3);
+        sfx(SFX_BELL);
+        if (npc_pts(d) <= -4) sprintf(talk_buf, "You say it. %s goes cold. You have made an enemy.", d->name);
+        else sprintf(talk_buf, "%s's face hardens. \"Say that again and we are done.\"", d->name);
+        break;
+    case EXT_TIP:
+        snprintf(talk_buf, sizeof talk_buf, "%s", family_tip(d));
+        break;
+    case EXT_GIFT:
+        if (club_num & CLUB_FAMILY_GIFT) {
+            strcpy(talk_buf, "You already got your gift today. Family does not mean endless.");
+        } else {
+            club_num |= (u8)CLUB_FAMILY_GIFT;
+            money += 120;
+            sfx(SFX_COIN);
+            sprintf(talk_buf, "%s presses a valuable gift into your hand: $120. \"Family looks after family.\"", d->name);
+        }
         break;
     case EXT_MOVEIN:
         movein = d->fs; npc_pts_set(d, npc_pts(d) + 1);
@@ -1264,7 +1448,7 @@ static void phone_draw(float px, float pz, float pyaw)
         int n = talk_nopt(d);
         int tight = n > 4;
         draw_text(fb, tight ? font_ui_bin : font_big_bin, 10, 86, d->name, RGB15(31, 26, 8));
-        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 150, 87, hb, RGB15(31, 14, 20)); }
+        if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 150, 87, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
         if (tight) draw_text(fb, font_ui_bin, 10, 97, d->q, RGB15(24, 25, 31));
         else wrap_text(fb, 10, 100, 190, d->q, 999, RGB15(24, 25, 31));
         int oy = tight ? (n > 6 ? 110 : 108) : 118, dy = tight ? (n > 6 ? 8 : 9) : 11;
@@ -1280,7 +1464,7 @@ static void phone_draw(float px, float pz, float pyaw)
         const char *line = talk_stage == 2 ? talk_reply_text(d, talk_ans) : talk_line_text(d);
         if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(116 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 60; }
         draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
-        if (d->love || d->fs) { char hb[16]; sprintf(hb, "FRIEND %d", npc_pts(d)); draw_text(fb, font_ui_bin, 186, 114, hb, RGB15(31, 14, 20)); }
+        if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 186, 114, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
         wrap_text(fb, tx, 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {

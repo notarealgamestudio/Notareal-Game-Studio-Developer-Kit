@@ -3214,10 +3214,10 @@
    "depends": [
     "WP-7.134"
    ],
-   "status": "todo",
+   "status": "doing",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Last Handoff 02 v2 slice: character face art and reference screenshots."
+   "notes": "Claimed: adding code-built pixel face art for Ash, Stevie and Old Man Steve in the talk line and title/slot cards, plus hand-drawn reference shots."
   }
  ]
 }

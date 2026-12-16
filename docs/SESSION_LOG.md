@@ -1,3 +1,41 @@
+## 2026-12-16 - Freebuff - WP-7.128: BoTW Handoff 02 look foundation in Legend of Stevie
+
+Owner: "this is how I want you to expand upon the game" (attached `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`).
+
+1. **Scope.** This is the first slice of Handoff 02 v2: the look foundation (time/weather presets, sky, haze,
+   particles, wet climbing). The build remains a **vertical slice / prototype**, not the complete Handoff 02 game;
+   chemistry, camps/combat, cooking, shrine puzzles, regions/dungeons/abilities and data files are still open and
+   listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`.
+2. **Presets.** New `ds/engine/stevie3d/source/look_data.h`: 4 times x 5 weathers = 20 explicit rows (sky, horizon,
+   sun, cloud, tint, fog amount, cloud amount, rain, lightning).
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `look_eval`, `look_apply_now`, `look_set_wx`,
+   `look_mode_changed`, `look_update` (4-minute day, 45 s weather turn, 2 s crossfade, 5.5 s lightning in storms).
+   `shade()` now applies the preset ambient tint; `look_fog_mix2` hazes terrain, mountains, trees and every
+   `qbox_sc` prop/actor toward the preset horizon. `draw_sky` draws a camera-centred two-band ring, a two-quad sun/moon
+   disc and halo; `draw_clouds` draws up to five billboards; `draw_weather_particles` draws 14 rain / 24 storm streaks
+   or 9 pollen motes.
+4. **Sky geometry fix.** The first sky ring (800 m), sun (720 m) and clouds (680 m) exceeded the libnds s16 vertex
+   limit (SC = 1/64, +/-512 m), so the coordinates wrapped and the sun/clouds never appeared. Sky ring is now 505 m,
+   sun/moon 490 m, clouds 430-455 m. The 380/480 m mountain ridges were lowered to 0-7 m peaks so the visible sky
+   band is not blocked by the mountain wall; their bases still sit at -90 m behind the terrain.
+5. **Wet climbing.** Rain/storm makes climbing slower and costlier: climb speed x0.40 (from 0.55), stamina drain
+   26/s (from 18/s), with one message `THE WET SLOPE SLIPS - CLIMBING COSTS MORE`.
+6. **Controls and save.** TUNE rows 67-69 are `SKY TIME`, `WEATHER`, `FOG AMOUNT`; the inventory panel header shows
+   the current time/weather (`NIGHT STORM`, cyan when wet). Look state is stored in slot bytes 86-91; `SV_SLOT`
+   stays 96 and the settings record 224 bytes.
+7. **Build and pack.** Release ROM **282,500 B md5 `776ffdb772cccdb672c2ca8302b8b196`**; copied to
+   `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip `downloads/Notareal_ROMs_all_updated_2026-12-15.zip`
+   rebuilt (**7,693,828 B md5 `0a95516cdaf75abbd969e0a2ba6e751a`, `unzip -t` clean**, NDS md5 inside matches); READMEs
+   updated.
+8. **Seen in DeSmuME.** Release ROM boots title and SLOT 1, frame 239 shows blue sky gradient, sun and cloud
+   (`shots/stevie3d_look_day.png`). Temporary test builds (not shipped): TUNE rows 67-69 show `SKY TIME 0 AUTO`,
+   `WEATHER 0 AUTO`, `FOG AMOUNT % 100`; night+storm shows dark sky, moon and rain (`shots/stevie3d_look_night_storm.png`);
+   NIGHT STORM survives pause -> RETURN TO MENU -> slot 1 reload in one RAM run; storm climb shows the wet message and
+   stamina 88 -> 54 (`shots/stevie3d_look_wet_climb.png`). Checks run before commit.
+9. **NOT VERIFIED.** RG DS Plus, DraStic, real hardware, audio by ear, real-pad play; DS hardware fog (haze is manual
+   vertex colour); cartridge EEPROM power-off saves (no save chip type reported in DeSmuME here); look beyond spawn,
+   day/night/storm frames and dungeons.
+
 ## 2026-12-16 - Freebuff - WP-7.127: rock-textured Appalachian mountains and grass-textured Kentucky foothills in Legend of Stevie
 
 Owner: "legend of Stevie the mountains should have Rock textures and the ground should have grass textures making it resemble the foothills of the Appalachian mountains in rural Kentucky"

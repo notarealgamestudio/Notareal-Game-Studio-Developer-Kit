@@ -112,3 +112,15 @@ shield test turns that into the direction of the blow and blocks it when it come
    limit cuts it. `--save 2` (or 5) forces a save type, `--savin`/`--savout` carry a `.dsv` between runs.
 2. `python3 ds/tools/readpanel.py /tmp/x_00690.png 157 "KILLS 0   SWORD 30/30"`
 3. Quote only numbers that a frame showed, and say plainly what no frame showed.
+
+
+## Tune time, weather and fog presets
+
+1. Edit `ds/engine/stevie3d/source/look_data.h`: `LOOK[time][weather]` rows use RGB15 raw colours plus `fogAmt`
+   (manual haze strength), `cloudAmt` (0-31, drives cloud count), `rain` (0/1/2) and `flash` (0/1).
+2. To add a new weather, add a column to `LOOK`, extend `LOOK_WX_NAME` and the `look_set_wx` messages, then bump the
+   mode clamp in `set_val` / `slot_unpack` (currently 0..5) and `TUNE_WEATHER` range.
+3. To add an object to the haze, call `look_fog_mix2(colour, d2, ...)` with the squared distance from the camera; for
+   shaded geometry call `shade(colour, light)` so the ambient time/weather tint applies.
+4. Sky ring, sun/moon and clouds must stay within +/-512 m of the camera; change the radii in `draw_sky`/`draw_clouds`
+   only inside that limit, or vertices wrap (see `problems-and-fixes.md`).

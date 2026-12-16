@@ -644,3 +644,13 @@ horse, chest and shrine 1, slot 3 saved and erased with X twice. Shots: `shots/s
 `stevie3d_shrines.png`, `stevie3d_riding.png`, `stevie3d_tune_horse.png`, `stevie3d_slots_saved.png`,
 `stevie3d_shrines_loaded.png`. **Not verified:** the RG DS Plus, sound, real-pad play, cartridge EEPROM types 1/2/3
 surviving a restart, old `STV4` migration on real chip data, and full completion of all four shrines in one playthrough.
+
+
+## 2026-12-16 — BoTW Handoff 02 look foundation (WP-7.128)
+
+Handoff 02 v2 progress and the remaining gaps are tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. WP-7.128 adds
+20 time/weather presets (`source/look_data.h`), a gradient sky ring with sun/moon and cloud billboards, manual
+distance haze and ambient tint over terrain/mountains/trees/props, rain/pollen particles and storm lightning,
+wet-weather climbing penalties, TUNE rows 67-69 (`SKY TIME`, `WEATHER`, `FOG AMOUNT`) and slot save bytes 86-91.
+Release ROM at this point: 282,500 B md5 `776ffdb772cccdb672c2ca8302b8b196`. The build is a vertical slice, not
+the complete Handoff 02 game. The detailed notes and limits are in `docs/LEGEND_OF_STEVIE_BOTW2.md`.

@@ -16,6 +16,7 @@
 #include "font_bin.h"
 #include "splash_bin.h"
 #include "music.h"
+#include "look_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -195,10 +196,53 @@ static const char *const STEVE_LOVE[5] =
 #define STEVE_HINT_N 6
 #define STEVE_LOVE_N 5
 
+// ------------------------------------------------------------------ BoTW 02 look system
+// One preset table (look_data.h) drives 4 times of day x 5 weathers. Sky, horizon, sun/moon, cloud,
+// fog colour, ambient tint, fog strength and rainfall all come from the table. Time and weather are
+// rows on the game-numbers page and save in the slot, so the look is tunable without a rebuild.
+static int lookTimeMode, lookWxMode, lookFogPct = 100;
+static float lookDay = 1.0f, lookAnimT, lookWxTimer, lookWxFade = 1.0f;
+static int lookWx, lookWxPrev, lookWxCycle;
+static float lookFlashT, lookFlash;
+static u16 lookSky, lookHorizon, lookSun, lookCloud, lookFog;
+static int lookAmbR = 31, lookAmbG = 31, lookAmbB = 31;
+static int lookFogEff, lookFogMaxK, lookCloudAmt, lookRainAmt, lookFlashOn;
+static float lookFogStart2 = 2304.0f, lookFogEnd2 = 10404.0f, lookFogScale;
+static float lookCamX, lookCamY, lookCamZ;
+static int lookWetWarned;
+static s16 skySin[17], skyCos[17];
+
+static u16 blend15(u16 a, u16 b, int k)
+{
+    if (k <= 0) return a & 0x7FFF;
+    if (k >= 256) return b & 0x7FFF;
+    int r = ((a & 31) * (256 - k) + (b & 31) * k) >> 8;
+    int g = (((a >> 5) & 31) * (256 - k) + ((b >> 5) & 31) * k) >> 8;
+    int bl = (((a >> 10) & 31) * (256 - k) + ((b >> 10) & 31) * k) >> 8;
+    return RGB15(r, g, bl);
+}
+static u16 look_fog_mix2(u16 col, float d2)
+{
+    if (lookFogEff <= 0 || d2 <= lookFogStart2) return col;
+    int k = (int)((d2 - lookFogStart2) * lookFogScale);
+    if (k > lookFogMaxK) k = lookFogMaxK;
+    if (k <= 0) return col;
+    return blend15(col, lookFog, k) | BIT(15);
+}
+static int look_is_wet(void) { return lookRainAmt > 0; }
+static const char *look_time_now(void) { return LOOK_TIME_NAME[((int)lookDay) & 3]; }
+static const char *look_wx_now(void) { return LOOK_WX_NAME[lookWx]; }
+static void look_apply_now(void);
+static void look_set_wx(int w, int announce);
+static void look_mode_changed(void);
+static void look_update(float dt);
+
 // ------------------------------------------------------------------ helpers
 static u16 shade(u16 c, int f)
 {
-    int r = (c & 31) * f >> 5, g = ((c >> 5) & 31) * f >> 5, b = ((c >> 10) & 31) * f >> 5;
+    int r = (((c & 31) * f >> 5) * lookAmbR) >> 5;
+    int g = ((((c >> 5) & 31) * f >> 5) * lookAmbG) >> 5;
+    int b = ((((c >> 10) & 31) * f >> 5) * lookAmbB) >> 5;
     return RGB15(r, g, b) | BIT(15);
 }
 static int iv16(float metres) { return (int)(metres * VUNIT); }
@@ -338,6 +382,12 @@ static int mk_rock(void)
 // ------------------------------------------------------------------ boxes, trees, people
 static void qbox_sc(float cx, float y0, float cz, float hx, float h, float hz, float s, float c, u16 col)
 {
+    if (lookFogEff > 0)
+    {
+        float fdx = cx - lookCamX, fdz = cz - lookCamZ;
+        float d2 = fdx * fdx + fdz * fdz;
+        if (d2 > lookFogStart2) col = look_fog_mix2(col, d2);
+    }
     v16 xs[8], ys[8], zs[8];
     for (int i = 0; i < 8; i++)
     {
@@ -384,6 +434,12 @@ static void build_tree_meshes(void)
 static void tree_cones(int x16, int y16, int z16, int t, unsigned k)
 {
     u16 leaf = RGB15(4 + (k & 3), 19 + (k & 7), 6) | BIT(15);
+    if (lookFogEff > 0)
+    {
+        float dx = (float)(x16 - (int)(lookCamX * VUNIT)) / VUNIT;
+        float dz = (float)(z16 - (int)(lookCamZ * VUNIT)) / VUNIT;
+        leaf = look_fog_mix2(leaf, dx * dx + dz * dz);
+    }
     glColor(leaf);
     for (int i = 0; i < 18; i++)
     { glVertex3v16((v16)(x16 + treeq[t][i][0]), (v16)(y16 + treeq[t][i][1]), (v16)(z16 + treeq[t][i][2])); if ((i % 3) == 2) { polyCount++; vertCount += 3; } }
@@ -565,6 +621,116 @@ static void tune_page(void);
 static void tune_input(float dt, u32 kh, u32 kd);
 static void level_page(void);
 static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen);
+
+// ------------------------------------------------------------------ look: preset evaluation and weather clock
+static void look_eval(float day, int wx, u16 *sky, u16 *hor, u16 *sun, u16 *cloud, u16 *tint,
+                      u8 *fogAmt, u8 *cloudAmt, u8 *rain, u8 *flash)
+{
+    int t0 = (int)day & 3;
+    float fr = day - floorf(day);
+    if (fr < 0.0f) fr += 1.0f;
+    int k = (int)(fr * 256.0f);
+    int t1 = (t0 + 1) & 3;
+    const LookPreset *a = &LOOK[t0][wx], *b = &LOOK[t1][wx];
+    *sky = blend15(a->sky, b->sky, k);
+    *hor = blend15(a->horizon, b->horizon, k);
+    *sun = blend15(a->sun, b->sun, k);
+    *cloud = blend15(a->cloud, b->cloud, k);
+    *tint = blend15(a->tint, b->tint, k);
+    *fogAmt = (u8)(a->fogAmt + (((int)b->fogAmt - (int)a->fogAmt) * k) / 256);
+    *cloudAmt = (u8)(a->cloudAmt + (((int)b->cloudAmt - (int)a->cloudAmt) * k) / 256);
+    *rain = (u8)(((int)a->rain + (int)b->rain) / 2);
+    *flash = (u8)(a->flash | b->flash);
+}
+static void look_apply_now(void)
+{
+    u16 s0, h0, su0, c0, t0, s1, h1, su1, c1, t1;
+    u8 f0, cl0, r0, fl0, f1, cl1, r1, fl1;
+    look_eval(lookDay, lookWxPrev, &s0, &h0, &su0, &c0, &t0, &f0, &cl0, &r0, &fl0);
+    look_eval(lookDay, lookWx, &s1, &h1, &su1, &c1, &t1, &f1, &cl1, &r1, &fl1);
+    int k = (int)(lookWxFade * 256.0f); if (k < 0) k = 0; if (k > 255) k = 255;
+    u16 sky = blend15(s0, s1, k), hor = blend15(h0, h1, k), sun = blend15(su0, su1, k);
+    u16 cloud = blend15(c0, c1, k), tint = blend15(t0, t1, k);
+    int fogAmt = ((int)f0 + (((int)f1 - (int)f0) * k) / 256) * lookFogPct / 100;
+    if (fogAmt < 0) fogAmt = 0; if (fogAmt > 32) fogAmt = 32;
+    int rain = (int)r0 + (((int)r1 - (int)r0) * k) / 256;
+    int cloudAmt = (int)cl0 + (((int)cl1 - (int)cl0) * k) / 256;
+    if (lookFlash > 0.0f)
+    {
+        int fl = (int)(lookFlash * 1250.0f); if (fl < 0) fl = 0; if (fl > 200) fl = 200;
+        sky = blend15(sky, RGB15(31, 31, 31), fl);
+        hor = blend15(hor, RGB15(31, 31, 31), fl);
+        sun = blend15(sun, RGB15(31, 31, 31), fl);
+        tint = blend15(tint, RGB15(31, 31, 31), fl);
+    }
+    lookSky = sky | BIT(15); lookHorizon = hor | BIT(15); lookSun = sun | BIT(15); lookCloud = cloud | BIT(15);
+    lookFog = blend15(hor, sky, 48) | BIT(15);
+    lookAmbR = tint & 31; lookAmbG = (tint >> 5) & 31; lookAmbB = (tint >> 10) & 31;
+    lookFogEff = fogAmt;
+    lookCloudAmt = cloudAmt; lookRainAmt = rain; lookFlashOn = fl1;
+    float start = 54.0f - fogAmt * 1.0f; if (start < 16.0f) start = 16.0f;
+    float end = 108.0f - fogAmt * 1.0f; if (end < start + 24.0f) end = start + 24.0f;
+    lookFogStart2 = start * start; lookFogEnd2 = end * end;
+    lookFogMaxK = fogAmt * 8; if (lookFogMaxK > 255) lookFogMaxK = 255;
+    lookFogScale = (float)lookFogMaxK / (lookFogEnd2 - lookFogStart2);
+    if (!look_is_wet()) lookWetWarned = 0;
+}
+static void look_set_wx(int w, int announce)
+{
+    if (w < 0) w = 0; if (w > 4) w = 4;
+    if (w == lookWx) return;
+    lookWxPrev = lookWx; lookWx = w; lookWxFade = 0.0f;
+    if (announce)
+    {
+        if (w == 0) { msg = "THE SKY CLEARS"; msgT = 2.8f; }
+        else if (w == 1) { msg = "CLOUDS ROLL IN OVER THE HILLS"; msgT = 2.8f; }
+        else if (w == 2) { msg = "RAIN FALLS - WET SLOPES COST MORE STAMINA"; msgT = 3.4f; }
+        else if (w == 3) { msg = "A STORM BUILDS - LIGHTNING OVER THE RIDGE"; msgT = 3.4f; }
+        else { msg = "WARM MIST SETTLES IN THE HOLLOWS"; msgT = 2.8f; }
+    }
+}
+static void look_mode_changed(void)
+{
+    if (lookTimeMode >= 1 && lookTimeMode <= 4) lookDay = (float)(lookTimeMode - 1);
+    if (lookWxMode >= 1 && lookWxMode <= 5) look_set_wx(lookWxMode - 1, 1);
+    else lookWxTimer = 0.0f;
+    look_apply_now();
+    svDirty = 1;
+}
+static void look_update(float dt)
+{
+    lookAnimT += dt;
+    if (lookTimeMode == 0)
+    {
+        lookDay += dt / 60.0f;                         // four minutes for a full dawn-day-sunset-night turn
+        if (lookDay >= 4.0f) lookDay -= 4.0f;
+    }
+    lookWxTimer += dt;
+    if (lookWxMode == 0)
+    {
+        if (lookWxTimer > 45.0f)
+        {
+            static const u8 cyc[16] = { 0, 1, 2, 0, 3, 1, 4, 2, 0, 1, 2, 3, 0, 4, 1, 0 };
+            lookWxTimer = 0.0f;
+            look_set_wx(cyc[lookWxCycle & 15], 1);
+            lookWxCycle++;
+        }
+    }
+    else
+    {
+        int want = lookWxMode - 1;
+        if (want != lookWx) look_set_wx(want, 1);
+    }
+    if (lookWxFade < 1.0f) { lookWxFade += dt / 2.0f; if (lookWxFade > 1.0f) lookWxFade = 1.0f; }
+    if (lookFlash > 0.0f) { lookFlash -= dt; if (lookFlash < 0.0f) lookFlash = 0.0f; }
+    if (lookWx == 3)
+    {
+        lookFlashT += dt;
+        if (lookFlashT > 5.5f) { lookFlashT = 0.0f; lookFlash = 0.16f; }
+    }
+    else lookFlashT = 0.0f;
+    look_apply_now();
+}
 
 static float sw_angle(void)
 {
@@ -1252,9 +1418,9 @@ static void mk_mountains(void)
         float a = i * 6.2831853f / MNT;
         msin[i] = (s16)(sinf(a) * 4096.0f); mcos[i] = (s16)(cosf(a) * 4096.0f);
         // Rolling Appalachian foothills: low front ridge, softer taller ridge behind it.
-        mpeak[0][i] = (s16)iv16(15.0f + 4.0f * sinf(a * 2.0f + 0.4f) + 2.5f * sinf(a * 5.0f + 1.7f));
-        mpeak[1][i] = (s16)iv16(22.0f + 5.0f * sinf(a * 2.0f + 2.4f) + 3.0f * sinf(a * 4.0f + 0.8f) + 1.5f * sinf(a * 7.0f + 1.1f));
-        if (mpeak[0][i] < iv16(9)) mpeak[0][i] = iv16(9);
+        mpeak[0][i] = (s16)iv16(2.0f + 1.0f * sinf(a * 2.0f + 0.4f) + 0.6f * sinf(a * 5.0f + 1.7f));
+        mpeak[1][i] = (s16)iv16(4.0f + 1.5f * sinf(a * 2.0f + 2.4f) + 1.0f * sinf(a * 4.0f + 0.8f) + 0.5f * sinf(a * 7.0f + 1.1f));
+        if (mpeak[0][i] < iv16(0)) mpeak[0][i] = 0;
         for (int r = 0; r < 2; r++)
         {
             float rad = r ? 480.0f : 380.0f;
@@ -1278,9 +1444,12 @@ static void draw_mountains(void)
     glBegin(GL_QUADS);
     for (int r = 1; r >= 0; r--)
     {
-        // Foothill colours: wooded green-gray toes and pale limestone crests, hazed with distance.
-        u16 foot = r ? (RGB15(21, 25, 25) | BIT(15)) : (RGB15(19, 23, 17) | BIT(15));
-        u16 crest = r ? (RGB15(29, 31, 31) | BIT(15)) : (RGB15(28, 28, 27) | BIT(15));
+        // Foothill colours: wooded green-gray toes and pale limestone crests, hazed toward the preset horizon.
+        u16 footBase = r ? (RGB15(21, 25, 25) | BIT(15)) : (RGB15(19, 23, 17) | BIT(15));
+        u16 crestBase = r ? (RGB15(29, 31, 31) | BIT(15)) : (RGB15(28, 28, 27) | BIT(15));
+        int haze = 60 + lookFogEff * 2;
+        u16 foot = blend15(shade(footBase, 30), lookFog, haze) | BIT(15);
+        u16 crest = blend15(shade(crestBase, 30), lookFog, haze - 20) | BIT(15);
         int vtile = r ? iv16(24.0f) : iv16(18.0f);
         for (int i = 0; i < MNT; i++)
         {
@@ -1329,9 +1498,7 @@ static void draw_terrain(void)
         int bx = iv16(sx * 24.0f - SPAN * 0.5f) - iv16(px);
         int bz = iv16(sz * 24.0f - SPAN * 0.5f) - iv16(pz);
         int dcx = sx * 24 + 12 - (int)(px + SPAN * 0.5f), dcz = sz * 24 + 12 - (int)(pz + SPAN * 0.5f);
-        int d2 = dcx * dcx + dcz * dcz;                          // no square root: 3600 = 60 m, 25600 = 160 m
-        int fog = 32 - (d2 > 3600 ? (d2 - 3600) * 32 / 22000 : 0);
-        if (fog > 32) fog = 32; if (fog < 0) fog = 0;
+        float d2 = (float)(dcx * dcx + dcz * dcz);               // metres squared, no square root needed
         secCount++;
         for (int j = 0; j < SECN; j += stride)
         for (int i = 0; i < SECN; i += stride)
@@ -1343,14 +1510,7 @@ static void draw_terrain(void)
             int avg = (h00 + h10 + h01 + h11) >> 2, lvl = avg >> 9;   // 2 m of height per colour step
             if (lvl < 0) lvl = 0; if (lvl > 24) lvl = 24;
             int f = 31 - (slope > 120 ? 8 : slope * 8 / 120);
-            u16 col = shade(gramp[lvl], f);
-            if (fog < 32)
-            {
-                int r = ((col & 31) * fog + 19 * (32 - fog)) >> 5;
-                int g = (((col >> 5) & 31) * fog + 25 * (32 - fog)) >> 5;
-                int b = (((col >> 10) & 31) * fog + 31 * (32 - fog)) >> 5;
-                col = RGB15(r, g, b) | BIT(15);
-            }
+            u16 col = look_fog_mix2(shade(gramp[lvl], f), d2);
             glColor(col);
             v16 x0 = bx + i * CSTEP, x1 = bx + (i + w) * CSTEP, z0 = bz + j * CSTEP, z1 = bz + (j + w) * CSTEP;   // 2 m cells
             // One 64 px grass tile every eight 2 m cells (16 m), aligned on the world grid.
@@ -2078,8 +2238,8 @@ static void inv_page(void)
     rect(174, 100, (int)(74 * game_percent() / 100), 6, gold);
     sprintf(b, "MAP %d%%", explored_pct()); text(174, 112, b, gr);
     sprintf(b, "X %d Z %d", (int)px, (int)pz); text(174, 124, b, gr);
-    if (slate) text(174, 138, "SELECT TABS", gr);
-    else text(174, 138, "FIND STEVE", gold);
+    sprintf(b, "%s %s", look_time_now(), look_wx_now());
+    text(174, 138, b, look_is_wet() ? (RGB15(8, 26, 30) | BIT(15)) : gold);
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
         text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
@@ -2376,6 +2536,7 @@ static void step(float dt)
     static int lx = -1, ly = -1, drag, penWas;
     static int aWas; static float aHold;
     if (svMsgT > 0.0f) svMsgT -= dt;
+    look_update(dt);
 
     int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
     int penNew = pen && !penWas;
@@ -2542,7 +2703,15 @@ static void step(float dt)
     if (!riding && swT > 0.0f) speed *= 0.35f;
     if (blocking) speed *= 0.35f;
     if (riding) { if (slope > 1.4f) speed *= 0.8f; }
-    else if (climbing) { speed *= 0.55f; stamina -= 18.0f * dt; }
+    else if (climbing)
+    {
+        if (look_is_wet())
+        {
+            speed *= 0.40f; stamina -= 26.0f * dt;                 // rain makes the hands slip and costs more
+            if (!lookWetWarned) { msg = "THE WET SLOPE SLIPS - CLIMBING COSTS MORE"; msgT = 3.2f; lookWetWarned = 1; }
+        }
+        else { speed *= 0.55f; stamina -= 18.0f * dt; }
+    }
     else if (slope > 1.4f) speed *= 0.6f;
     float dx = (fx * mf + rx * mr) * speed * dt, dz = (fz * mf + rz * mr) * speed * dt;
     px += dx; pz += dz;
@@ -2624,11 +2793,136 @@ static void step(float dt)
     combat_update(dt);
 }
 
+// ------------------------------------------------------------------ look layers: sky, clouds, weather
+// Far layer: a camera-centred sky ring with a horizon-to-zenith gradient, a sun or moon disc and
+// slowly drifting cloud billboards. Drawn before the mountains so depth hides the lower edge.
+static void draw_sky(void)
+{
+    const float R = 505.0f;                         // inside the +/-512 m s16 vertex limit, outside the 480 m ridge
+    u16 hor = lookHorizon, mid = blend15(lookHorizon, lookSky, 128) | BIT(15), top = lookSky;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
+    glBegin(GL_QUADS);
+    for (int i = 0; i < 16; i++)
+    {
+        int yb = iv16(lookCamY - 200.0f), ym = iv16(lookCamY + 16.0f), yt = iv16(lookCamY + 260.0f);
+        float x0 = lookCamX + (float)skySin[i] * R / 4096.0f, z0 = lookCamZ - (float)skyCos[i] * R / 4096.0f;
+        float x1 = lookCamX + (float)skySin[i + 1] * R / 4096.0f, z1 = lookCamZ - (float)skyCos[i + 1] * R / 4096.0f;
+        v16 bx0 = floattov16(x0 * SC), bz0 = floattov16(z0 * SC), bx1 = floattov16(x1 * SC), bz1 = floattov16(z1 * SC);
+        glColor(hor); glVertex3v16(bx0, yb, bz0); glVertex3v16(bx1, yb, bz1);
+        glColor(mid); glVertex3v16(bx1, ym, bz1); glVertex3v16(bx0, ym, bz0);
+        polyCount++; vertCount += 4;
+        glColor(mid); glVertex3v16(bx0, ym, bz0); glVertex3v16(bx1, ym, bz1);
+        glColor(top); glVertex3v16(bx1, yt, bz1); glVertex3v16(bx0, yt, bz0);
+        polyCount++; vertCount += 4;
+    }
+    glEnd();
+    // sun by day, moon at night: a two-quad disc low in the visible sky band
+    float el = lookDay < 3.0f ? (-0.006f + 0.012f * sinf(lookDay * 1.5708f)) : 0.002f;
+    float az = lookDay < 3.0f ? (-0.15f + lookDay * 0.20f) : 0.05f;
+    float dx = sinf(az) * cosf(el) * 490.0f, dz = -cosf(az) * cosf(el) * 490.0f, dy = sinf(el) * 490.0f;
+    float len = sqrtf(dx * dx + dz * dz); if (len < 0.01f) len = 0.01f;
+    float rxv = -dz / len, rzv = dx / len;
+    float sx = lookCamX + dx, sy = lookCamY + dy, sz = lookCamZ + dz;
+    glBegin(GL_QUADS);
+    for (int ring = 0; ring < 2; ring++)
+    {
+        float sz2 = ring ? 12.0f : 22.0f;
+        u16 sc = ring ? lookSun : (blend15(lookSun, RGB15(31, 24, 10), 90) | BIT(15));
+        glColor(sc);
+        glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz - rzv * sz2) * SC));
+        glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz + rzv * sz2) * SC));
+        glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz + rzv * sz2) * SC));
+        glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz - rzv * sz2) * SC));
+        polyCount++; vertCount += 4;
+    }
+    glEnd();
+}
+static void draw_clouds(void)
+{
+    if (lookCloudAmt <= 2) return;
+    int n = (lookCloudAmt * 5 + 15) / 31; if (n < 1) n = 1; if (n > 5) n = 5;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
+    glBegin(GL_QUADS);
+    for (int i = 0; i < n; i++)
+    {
+        float ang = 0.50f + lookAnimT * 0.008f + i * 0.34f;
+        float s = sinf(ang), c = cosf(ang);
+        float rad = 430.0f + (i & 1) * 25.0f;
+        float cx = lookCamX + s * rad, cz = lookCamZ - c * rad;
+        float cy = lookCamY + 2.0f + (i % 3) * 3.0f;
+        float w = 32.0f + (i & 1) * 20.0f, h = 5.0f + (i % 3) * 2.0f;
+        u16 low = blend15(shade(lookCloud, 27), lookHorizon, 30) | BIT(15);
+        u16 high = shade(lookCloud, 31);
+        glColor(high);
+        glVertex3v16(floattov16((cx - c * w) * SC), floattov16((cy - h) * SC), floattov16((cz - s * w) * SC));
+        glVertex3v16(floattov16((cx + c * w) * SC), floattov16((cy - h) * SC), floattov16((cz + s * w) * SC));
+        glColor(low);
+        glVertex3v16(floattov16((cx + c * w * 0.8f) * SC), floattov16((cy + h) * SC), floattov16((cz + s * w * 0.8f) * SC));
+        glVertex3v16(floattov16((cx - c * w * 0.8f) * SC), floattov16((cy + h) * SC), floattov16((cz - s * w * 0.8f) * SC));
+        polyCount++; vertCount += 4;
+    }
+    glEnd();
+}
+static void draw_weather_particles(void)
+{
+    if (lookRainAmt > 0)
+    {
+        int n = lookRainAmt > 1 ? 24 : 14;
+        float fx = sinf(camyaw), fz = -cosf(camyaw), rx = cosf(camyaw), rz = sinf(camyaw);
+        glPolyFmt(POLY_ALPHA(17) | POLY_CULL_NONE | POLY_ID(0));
+        glBegin(GL_QUADS);
+        for (int i = 0; i < n; i++)
+        {
+            float side = ((float)((hsh(i, 17, 3) >> 8) & 255) / 255.0f - 0.5f) * 16.0f;
+            float depth = 1.5f + ((float)((hsh(i, 29, 5) >> 8) & 255) / 255.0f) * 11.0f;
+            float spd = 17.0f + (i & 3) * 4.0f;
+            float ph = fmodf(lookAnimT * spd + ((float)(hsh(i, 3, 41) & 255) / 255.0f) * 9.0f, 9.0f);
+            float yTop = 7.5f - ph, yBot = yTop - 1.05f;
+            float x = fx * depth + rx * side + fx * (ph * 0.08f);
+            float z = fz * depth + rz * side + fz * (ph * 0.08f);
+            float wx = rx * 0.035f, wz = rz * 0.035f;
+            u16 col = lookFlash > 0.0f ? (RGB15(31, 31, 31) | BIT(15))
+                                       : (blend15(RGB15(18, 22, 31), lookFog, 70) | BIT(15));
+            glColor(col);
+            glVertex3v16(floattov16((x - wx) * SC), floattov16(yTop * SC), floattov16((z - wz) * SC));
+            glVertex3v16(floattov16((x + wx) * SC), floattov16(yTop * SC), floattov16((z + wz) * SC));
+            glVertex3v16(floattov16((x + wx * 1.8f) * SC), floattov16(yBot * SC), floattov16((z + wz * 1.8f) * SC));
+            glVertex3v16(floattov16((x - wx * 1.8f) * SC), floattov16(yBot * SC), floattov16((z - wz * 1.8f) * SC));
+            polyCount++; vertCount += 4;
+        }
+        glEnd();
+    }
+    else
+    {
+        // drifting pollen and dust in the near layer: the "breath" of clear weather
+        float rx = cosf(camyaw), rz = sinf(camyaw);
+        glPolyFmt(POLY_ALPHA(20) | POLY_CULL_NONE | POLY_ID(0));
+        glBegin(GL_QUADS);
+        for (int i = 0; i < 9; i++)
+        {
+            float a = i * 0.7f + lookAnimT * 0.11f;
+            float d = 2.5f + (i % 4) * 2.2f;
+            float x = sinf(a) * d + sinf(lookAnimT * 0.7f + i) * 0.5f;
+            float z = cosf(a * 1.3f) * d + cosf(lookAnimT * 0.5f + i * 2.0f) * 0.5f;
+            float y = 0.8f + (i % 5) * 0.55f + sinf(lookAnimT * 0.9f + i * 1.7f) * 0.25f;
+            float sz = 0.035f + (i % 3) * 0.012f;
+            u16 col = lookWx == 4 ? lookFog : (blend15(lookSun, RGB15(31, 31, 31), 60) | BIT(15));
+            glColor(col);
+            glVertex3v16(floattov16((x - rx * sz) * SC), floattov16((y - sz) * SC), floattov16((z - rz * sz) * SC));
+            glVertex3v16(floattov16((x + rx * sz) * SC), floattov16((y - sz) * SC), floattov16((z + rz * sz) * SC));
+            glVertex3v16(floattov16((x + rx * sz) * SC), floattov16((y + sz) * SC), floattov16((z + rz * sz) * SC));
+            glVertex3v16(floattov16((x - rx * sz) * SC), floattov16((y + sz) * SC), floattov16((z - rz * sz) * SC));
+            polyCount++; vertCount += 4;
+        }
+        glEnd();
+    }
+}
+
 // ------------------------------------------------------------------ render
 static void render(void)
 {
     polyCount = vertCount = 0;
-    glClearColor(19, 25, 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    glClearColor(lookHorizon & 31, (lookHorizon >> 5) & 31, (lookHorizon >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
     float cp = cosf(campitch), sp = sinf(campitch), dist = riding ? 8.4f : 6.5f;
     float eyeH = EYE + (riding ? 1.05f : 0.0f);
     float ex = px - sinf(camyaw) * dist * cp, ez = pz + cosf(camyaw) * dist * cp;
@@ -2664,6 +2958,10 @@ static void render(void)
     gluLookAt((ex - px) * SC, (ey - py) * SC, (ez - pz) * SC, 0.0f, eyeH * SC, 0.0f, 0.0f, 1.0f, 0.0f);
 
     cam_sx = ex; cam_sz = ez;
+    lookCamX = ex - px; lookCamY = ey - py; lookCamZ = ez - pz;
+    glBindTexture(0, 0);
+    draw_sky();
+    draw_clouds();
     glBindTexture(0, rockTex);
     draw_mountains();
     glBindTexture(0, grassTex);
@@ -2671,6 +2969,7 @@ static void render(void)
     glBindTexture(0, 0);
     draw_trees();
     draw_ruins_and_player();
+    draw_weather_particles();
     glFlush(0);
 }
 
@@ -2996,7 +3295,10 @@ static void mission_page(void)
 #define TUNE_D_DMG     (TUNE_HERO + 6)          // Desert Guardian slam damage
 #define TUNE_S_HP      (TUNE_HERO + 7)          // Storm Guardian maximum health
 #define TUNE_S_DMG     (TUNE_HERO + 8)          // Storm Guardian slam damage
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 9)   // fight numbers, music rows, hero, horse and three guardian pairs
+#define TUNE_SKY_TIME  (TUNE_HERO + 9)          // 0 auto, 1 dawn, 2 day, 3 sunset, 4 night
+#define TUNE_WEATHER   (TUNE_HERO + 10)         // 0 auto, 1 clear, 2 cloudy, 3 rain, 4 storm, 5 haze
+#define TUNE_FOG       (TUNE_HERO + 11)         // distance haze percent
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 12)   // fight, music, hero, horse, guardians, look
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -3053,6 +3355,9 @@ static int tune_foe(int i) { return (i - PL_N) / 12; }
 static int tune_field(int i) { return (i - PL_N) % 12; }
 static float tune_get(int i)
 {
+    if (i == TUNE_SKY_TIME) return (float)lookTimeMode;
+    if (i == TUNE_WEATHER) return (float)lookWxMode;
+    if (i == TUNE_FOG) return (float)lookFogPct;
     if (i == TUNE_HERO) return (float)hero;
     if (i == TUNE_HORSE_PCT) return horsePct;
     if (i == TUNE_HORSE_SPD) return horseSpd;
@@ -3070,6 +3375,9 @@ static float tune_get(int i)
 }
 static float tune_def(int i)
 {
+    if (i == TUNE_SKY_TIME) return 0.0f;
+    if (i == TUNE_WEATHER) return 0.0f;
+    if (i == TUNE_FOG) return 100.0f;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 25.0f;
     if (i == TUNE_HORSE_SPD) return 13.0f;
@@ -3087,6 +3395,8 @@ static float tune_def(int i)
 }
 static float tune_lo(int i)
 {
+    if (i == TUNE_SKY_TIME || i == TUNE_WEATHER) return 0.0f;
+    if (i == TUNE_FOG) return 10.0f;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 0.0f;
     if (i == TUNE_HORSE_SPD) return 4.0f;
@@ -3097,6 +3407,9 @@ static float tune_lo(int i)
 }
 static float tune_hi(int i)
 {
+    if (i == TUNE_SKY_TIME) return 4.0f;
+    if (i == TUNE_WEATHER) return 5.0f;
+    if (i == TUNE_FOG) return 150.0f;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 100.0f;
     if (i == TUNE_HORSE_SPD) return 30.0f;
@@ -3107,6 +3420,8 @@ static float tune_hi(int i)
 }
 static float tune_step(int i)
 {
+    if (i == TUNE_SKY_TIME || i == TUNE_WEATHER) return 1.0f;
+    if (i == TUNE_FOG) return 5.0f;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 5.0f;
     if (i == TUNE_HORSE_SPD) return 1.0f;
@@ -3122,6 +3437,14 @@ static void tune_set(int i, float v)
     v = lo + (float)(int)(n < 0 ? n - 0.5f : n + 0.5f) * st;
     if (v < lo) v = lo;
     if (v > hi) v = hi;
+    if (i == TUNE_SKY_TIME || i == TUNE_WEATHER || i == TUNE_FOG)
+    {
+        if (i == TUNE_SKY_TIME) lookTimeMode = (int)(v + 0.5f);
+        else if (i == TUNE_WEATHER) lookWxMode = (int)(v + 0.5f);
+        else lookFogPct = (int)(v + 0.5f);
+        look_mode_changed();
+        return;
+    }
     if (i == TUNE_HERO)
     {
         int h = v >= 1.0f;
@@ -3167,6 +3490,9 @@ static void tune_nudge(int i, int dir) { tune_set(i, tune_get(i) + dir * tune_st
 static const char *tune_label(int i)
 {
     static char b[32];
+    if (i == TUNE_SKY_TIME) return "SKY TIME 0 AUTO";
+    if (i == TUNE_WEATHER) return "WEATHER 0 AUTO";
+    if (i == TUNE_FOG) return "FOG AMOUNT %";
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
     if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
@@ -3183,6 +3509,17 @@ static const char *tune_label(int i)
 }
 static void tune_value(char *b, int i)
 {
+    if (i == TUNE_SKY_TIME)
+    {
+        static const char *const nm[5] = { "AUTO", "DAWN", "DAY", "SUNSET", "NIGHT" };
+        strcpy(b, nm[lookTimeMode]); return;
+    }
+    if (i == TUNE_WEATHER)
+    {
+        static const char *const nm[6] = { "AUTO", "CLEAR", "CLOUDY", "RAIN", "STORM", "HAZE" };
+        strcpy(b, nm[lookWxMode]); return;
+    }
+    if (i == TUNE_FOG) { sprintf(b, "%d%%", lookFogPct); return; }
     float v = tune_get(i), st = tune_step(i);
     if (st >= 1.0f) sprintf(b, "%d", (int)(v + (v < 0 ? -0.5f : 0.5f)));
     else if (st >= 0.1f) sprintf(b, "%.1f", v);
@@ -3466,6 +3803,9 @@ static void slot_pack(u8 *buf)
     buf[84] = (u8)((runeLit[1][0] ? 1 : 0) | (runeLit[1][1] ? 2 : 0) | (runeLit[1][2] ? 4 : 0));
     buf[85] = (u8)((runeLit[2][0] ? 1 : 0) | (runeLit[2][1] ? 2 : 0) | (runeLit[2][2] ? 4 : 0));
     ws16b(buf + 82, f2scale(staminaMax, 10));
+    buf[86] = (u8)lookTimeMode; buf[87] = (u8)lookWxMode; buf[88] = (u8)lookFogPct;
+    buf[89] = (u8)lookWx;
+    w16b(buf + 90, (u16)(lookDay * 1000.0f + 500.0f));
     w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
 }
 static void slot_summary(int i, const u8 *buf)
@@ -3511,6 +3851,14 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < RUNE_N; i++) runeLit[0][i] = (buf[81] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[1][i] = (buf[84] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[2][i] = (buf[85] >> i) & 1;
+    lookTimeMode = buf[86]; if (lookTimeMode > 4) lookTimeMode = 0;
+    lookWxMode = buf[87]; if (lookWxMode > 5) lookWxMode = 0;
+    lookFogPct = buf[88]; if (lookFogPct < 10) lookFogPct = 100; if (lookFogPct > 150) lookFogPct = 150;
+    lookWx = buf[89]; if (lookWx > 4) lookWx = 0;
+    lookWxPrev = lookWx; lookWxFade = 1.0f;
+    lookDay = ((float)r16b(buf + 90) - 500.0f) / 1000.0f;
+    if (lookDay < -0.01f || lookDay >= 4.0f) lookDay = 1.0f;
+    lookFlashT = 0.0f; lookFlash = 0.0f; lookWetWarned = 0;
     dur = (int)r16b(buf + 18);
     maxhp = (float)rs16b(buf + 20) / 10.0f;
     hp = (float)rs16b(buf + 22) / 10.0f;
@@ -3563,6 +3911,9 @@ static void reset_game_state(void)
     dur = (int)wearMax; broken = 0;
     kills = 0; deadT = 0; paused = 0; blocking = 0; swT = 0.0f; gliding = 0; climbing = 0; onground = 1; vy = 0.0f;
     parryT = 0.0f; cookT = 0.0f; brewT = 0.0f;
+    lookTimeMode = 0; lookWxMode = 0; lookFogPct = 100;
+    lookDay = 1.0f; lookWx = 0; lookWxPrev = 0; lookWxFade = 1.0f;
+    lookFlashT = 0.0f; lookFlash = 0.0f; lookAnimT = 0.0f; lookWetWarned = 0;
     msg = "TALK TO OLD MAN STEVE FOR THE ANBERNIC SLATE"; msgT = 5.0f;
 }
 static void sv_scan_slots(void)
@@ -3724,6 +4075,7 @@ static void slot_start(int i)
     page = PG_INV; sel = SEL_START; paused = 0; blocking = 0; swT = 0.0f;
     gliding = 0; climbing = 0; onground = 1; vy = 0.0f; parryT = 0.0f; cookT = 0.0f; brewT = 0.0f;
     camyaw = 0.35f; campitch = 0.42f; deadT = 0; hurtT = 0.0f;
+    look_apply_now();
     in_menu = 0; menuPage = 1; menuT = 0.0f; hudFrames = 0;
 }
 static void slot_clear(int i)
@@ -3797,10 +4149,16 @@ static void setup_world(void)
         else c = RGB15(24 - (t - 18) / 2, 25 - (t - 18) / 2, 22);           // limestone ridge
         gramp[i] = c | BIT(15);
     }
+    for (int i = 0; i <= 16; i++)
+    {
+        float a = i * 6.2831853f / 16.0f;
+        skySin[i] = (s16)(sinf(a) * 4096.0f); skyCos[i] = (s16)(cosf(a) * 4096.0f);
+    }
     mk_mountains();
     build_tree_meshes();
     build_ring();
     build_trees();
+    look_apply_now();
 }
 
 int main(void)

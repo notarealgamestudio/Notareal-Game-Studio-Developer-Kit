@@ -154,3 +154,18 @@ FIX: At 0 the sword breaks, the panel says SWORD BROKEN - GO TO THE CHEST, a new
     and going down also restores it with health.
 VERIFY: SWORD 30/30 -> 0/30 with the message; 30/30 again after a death (shots/stevie3d_sword_broken.png).
 ```
+
+
+```
+PROBLEM: The new sun, moon and clouds in Legend of Stevie never appeared; the sky was flat blue or the mountain wall
+    covered the top of the screen.
+CONTEXT: ds/engine/stevie3d/source/main.c draw_sky/draw_clouds/draw_mountains, WP-7.128 look foundation.
+CAUSE: Sky ring at 800 m, sun at 720 m and clouds at 680 m overflow the libnds s16 vertex coordinate range
+    (SC = 1/64, max +/-512 m), so vertices wrapped. With the ring valid at 505 m, the 380/480 m mountain ridges
+    (peaks 15-22 m) filled the visible top sky band because the camera pitches steeply down.
+FIX: Keep sky geometry inside 512 m (ring 505 m, sun/moon 490 m, clouds 430-455 m), lower the ridge peaks to 0-7 m
+    (bases still at -90 m), put sun/clouds in the low visible sky band (sun el -0.006..+0.006 rad, cloud y 2-8 m
+    above the camera), warm the sun halo and keep cloud billboards small (32-52 m half-width, 5-9 m half-height).
+VERIFY: Release ROM SLOT 1 frame 239 shows sun and cloud (shots/stevie3d_look_day.png); night/storm test build shows
+    moon and rain (shots/stevie3d_look_night_storm.png).
+```

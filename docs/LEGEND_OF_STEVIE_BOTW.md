@@ -102,3 +102,10 @@ it sets guardian bit 1, gives +25 maximum HP and a full heal, and wakes no memor
 into 5 + 5 so the total stays 100. The map adds a DESERT marker, the shrine page lists both guardians, saved slots
 keep byte 84 for the desert runes and settings keep the new numbers at bytes 218/220. Two more guardians and regions
 from the handoff are not built yet.
+
+
+## Handoff 02 v2 follow-up (2026-12-16)
+
+See `docs/LEGEND_OF_STEVIE_BOTW2.md` for the Handoff 02 v2 status audit and WP-7.128 look foundation (time/weather
+presets, sky/sun/moon/clouds, manual distance haze, rain/pollen/lightning, wet climbing, TUNE rows 67-69, save bytes
+86-91). That document also lists what is still open; the build remains a vertical slice, not a complete game.

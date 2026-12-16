@@ -95,3 +95,19 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `music_fight(near)` | 1 while an enemy is inside 9 m | Track 0 (auto) restarts the track when it changes |
 | `music_set/music_get` | the eight rows the page edits | Clamps inside, so a bad value cannot break the mix |
 | `music_row(i)` / `music_track_name()` / `music_bar()` / `music_step()` | labels and the live readout | The page footer prints them |
+
+
+## BoTW look foundation in Legend of Stevie (WP-7.128)
+
+1. Presets live in `ds/engine/stevie3d/source/look_data.h` as `LookPreset LOOK[4][5]`: times dawn/day/sunset/night and
+   weather clear/cloudy/rain/storm/haze. Change sky, horizon, sun, cloud, tint, fogAmt, cloudAmt, rain or flash there.
+2. `look_update(dt)` advances a 4-minute day and a 45 s weather cycle when the modes are AUTO, crossfades weather in
+   2 s and flashes lightning every 5.5 s in storms. `look_apply_now()` writes `lookSky/lookHorizon/lookSun/lookCloud/
+   lookFog/lookAmbR/G/B/lookFogEff/lookCloudAmt/lookRainAmt`.
+3. Sky geometry in `draw_sky`/`draw_clouds` must stay within 512 m of the camera (s16 vertex range at SC = 1/64).
+   Current radii: sky ring 505 m, sun/moon 490 m, clouds 430-455 m. `mpeak` in `mk_mountains` is 0-7 m so the sky
+   band is visible above the ridge.
+4. TUNE rows 67-69 edit `lookTimeMode`, `lookWxMode` and `lookFogPct`; look state saves in slot bytes 86-91 and the
+   panel header prints the current time/weather from `look_time_now`/`look_wx_now`.
+5. Test hooks `START_X`, `START_Z`, `PAGE_START`, `SEL_START`, `TUNE_START` stay compile-time only; release defaults
+   are 0, 18, 0, 0, 0. To test a fixed look without a hook build, use the TUNE page.

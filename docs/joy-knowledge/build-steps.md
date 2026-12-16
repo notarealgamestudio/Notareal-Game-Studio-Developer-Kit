@@ -50,3 +50,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 | 157 | `KILLS n   SWORD n/30` |
 | 166 | the current message, or a standing hint |
 | 174, 184 | the controls |
+
+
+## Look / weather checks (WP-7.128)
+
+1. Release day look: `python3 ds/tools/dsrun.py engine/stevie3d/nr_stevie3d.nds /tmp/x 260 --keys "145-149:A" --shots 239`
+   and view `/tmp/x_00239.png` (top screen has sky, sun and cloud; bottom panel header shows `DAY CLEAR`).
+2. TUNE page look rows are 67-69 (index 66-68) at the end of the page; a temporary build with `-DTUNE_START=66`
+   opens on them, and a temporary change to `reset_game_state` / `slot_start` look modes can capture night/storm.
+   Revert all temporary hooks and rebuild before shipping.
+3. To test wet climbing, start near the cold slope (`START_X=170 START_Z=-190`) in storm mode; expect
+   `THE WET SLOPE SLIPS - CLIMBING COSTS MORE` and stamina draining 26/s while climbing.
+4. Note: the full run takes ~4 minutes for a day cycle and 45 s per AUTO weather change; use explicit modes in tests.

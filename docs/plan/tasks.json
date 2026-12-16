@@ -3069,10 +3069,10 @@
       "depends": [
         "WP-7.126"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-16",
-      "notes": "Claimed 2026-12-16 by Freebuff."
+      "notes": "Done 2026-12-16 by Freebuff. Owner: Legend of Stevie mountains should have rock textures and the ground should have grass textures, resembling the foothills of the Appalachian mountains in rural Kentucky. ds/engine/stevie3d/source/main.c: fixed why no texture was visible (grass UV stepped 4 t16 = 0.25 texel per 2 m cell so one 64x64 tile stretched over 512 m; mountains were vertex-colour only; GL_RGB16 is paletted; per-draw GL_TEXTURE_2D toggling did not sample). New thash/tnoise seamless value noise; mk_grass paints a 64x64 bluegrass pasture tile (deep green base, bright blades, clover, dry straw, rare pale wildflowers); mk_rock paints a 64x64 limestone/sandstone tile (layered bedding, tan ledges, cool seams, moss/lichen, dark cracks). Both upload with glTexImage2D(0,0,GL_RGBA,64,64,0,TEXGEN_TEXCOORD|wrap,px) after DC_FlushRange; main enables GL_TEXTURE_2D once after glInit; render binds rockTex for draw_mountains, grassTex for draw_terrain and 0 for untextured trees/props. Terrain UV repeats every 8 cells ((global cell & 7)*128 t16 = 16 m), gramp tint is valley/pasture/upland greens with no snow, slope shading max 8 and map terrain_col matches. Mountains lowered to rolling foothills (front 15 +/- 6.5 m, back 22 +/- 9.5 m), bases at -90 m hidden behind terrain, two rock tiles per segment with vertical map, green-gray toe and limestone crest. Seen in DeSmuME release ROM SLOT 1 frame 239: tiled grass ground and layered limestone rock ridges; shot shots/stevie3d_appalachian_foothills.png. ROM ds/engine/stevie3d/nr_stevie3d.nds 273,284 B md5 6c7b59dc1fd5021711b4039c2ec46c01, copied to downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds; zip Notareal_ROMs_all_updated_2026-12-15.zip 7,686,447 B md5 2e262f7a870280664c073afe35b06568 (unzip -t clean, Stevie NDS md5 inside matches); READMEs, LEGEND_OF_STEVIE, joy knowledge, nrknowledge, nrfixes updated. NOT VERIFIED: RG DS Plus, DraStic, real hardware; look beyond the spawn/first 250 frames and in dungeons."
     }
   ]
 }

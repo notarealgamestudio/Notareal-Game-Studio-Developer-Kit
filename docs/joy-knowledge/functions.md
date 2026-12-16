@@ -9,10 +9,10 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `hcalc(wx, wz)` | height of the plateau at a world point | metres → v16 height | Uses the 512-entry `SIN` table, never `sinf()`, or boot takes seconds |
 | `ground(x, z)` | bilinear height sample for Ash, foes, camera | metres → metres | Clamps to the heightfield edge |
 | `gslope(x, z)` | local slope | metres → rise per metre | Used for climb, tree placement, slow ground |
-| `mk_grass()` | builds the 64 × 64 grass texture in RAM and uploads it | — → texture id | Reports failure in `texFail`, shown on the panel |
+| `thash`, `tnoise`, `mk_grass()`, `mk_rock()` | build the seamless 64 × 64 grass and rock textures in RAM and upload them | — → texture ids | Upload with `glTexImage2D(… GL_RGBA …)` after `DC_FlushRange`; `GL_RGB16` is paletted, not direct colour. Reports failure in `texFail` |
 | `build_tree_meshes()`, `tree_cones()` | pines built once, drawn by integer adds | — | Per-frame `sinf()` per tree was 50 ms of a 66 ms frame |
-| `mk_mountains()`, `draw_mountains()` | two-ridge backdrop that follows the camera | — | Backdrop only; it cannot be walked to |
-| `draw_terrain()` | emits the sectors inside the draw radius | — | Fills `polyCount`, `vertCount`, `secCount` |
+| `mk_mountains()`, `draw_mountains()` | two-ridge rock-textured foothill backdrop that follows the camera | — | Backdrop only; it cannot be walked to. Bind `rockTex` before drawing and keep ridge bases behind terrain (−90 m) |
+| `draw_terrain()` | emits the sectors inside the draw radius | — | Fills `polyCount`, `vertCount`, `secCount`; grass UV repeats every 8 cells (step 128 t16, 16 m) |
 | `draw_trees()` | draws nearby pines | — | Culls by squared distance, no square root |
 
 ## Ash and the camera

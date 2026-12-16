@@ -42,12 +42,18 @@ screen (a no-key boot at frame 120 is that title) and auto-moves to the three-sl
   a northern ridge and an eastern rise. Boot is instant because the height function uses a 512-entry sine table
   instead of `sinf()` (the first version spent 2–4 s in `sinf()` and broke the two-second rule).
 - Terrain is drawn as textured quads, 2 m cells near the player, 4 m cells past the first sector ring. The texture is
-  a **64 × 64 direct-colour grass tile (8 KB of VRAM)** built in RAM at boot and uploaded once.
-- Each quad is tinted by height (grass → rock → snow) and by slope, and hazed toward the sky colour with distance, so
-  the far edge of the world blends into the backdrop instead of ending in a visible square.
+  a **64 × 64 direct-colour grass tile (8 KB of VRAM)** built in RAM at boot and uploaded once. Since 2026-12-16 the
+  tile repeats every eight 2 m cells (16 m) on the world grid, so the bluegrass texture is visible instead of
+  stretching over the whole map.
+- Each quad is tinted by height (rich valley bluegrass → sunlit pasture → upland grass → limestone ridge) and by
+  slope, and hazed toward the sky colour with distance, so the far edge of the world blends into the backdrop instead
+  of ending in a visible square. There is no snow tint on this Kentucky-style foothill palette.
 - The mountain range is a **two-ridge ring drawn around the camera** at 380 m and 480 m, 64 segments per ridge,
-  generated once. It is a backdrop, not world geometry: it never moves relative to the player, so it cannot be walked
-  to. Real distant terrain must use the streaming system instead (see §6).
+  generated once. Since 2026-12-16 the ridge heights are lowered to rolling foothill profiles (about 15 m front,
+  22 m back), the bases drop to −90 m behind the terrain, and both rings use a **64 × 64 direct-colour rock tile
+  (8 KB of VRAM)** with tan sandstone ledges, cool gray seams, moss and dark bedding cracks. It is a backdrop, not
+  world geometry: it never moves relative to the player, so it cannot be walked to. Real distant terrain must use the
+  streaming system instead (see §6).
 
 ### Experiment B — Ash, camera and collision
 
@@ -190,6 +196,7 @@ sector count and the memory use are exact; the frame rate must be measured on th
 | --- | --- |
 | Heights (193 × 193 × 2 bytes) | 72.5 KB |
 | Grass texture (64 × 64 direct colour) | 8 KB VRAM |
+| Rock texture (64 × 64 direct colour) | 8 KB VRAM |
 | Pre-built pine meshes (4 sizes) | 0.9 KB |
 | Tree positions (up to 720 trees) | 5.7 KB |
 | Mountain ring (2 × 65 points) | 0.8 KB |
@@ -596,6 +603,36 @@ chip uses 128-byte aligned pages at 1024/1152/1280. Records carry magic (`STS5` 
 record at address 0 is read once and moved into slot 1. With no chip (this DeSmuME setup returns type -1), the same
 records are mirrored in RAM for the current run, so the slot menu still saves/loads/erases; power-off persistence is
 untested here.
+
+## 16 December 2026: Appalachian foothill rock and grass textures
+
+The owner asked for Legend of Stevie's mountains to have **rock textures** and the ground to have **grass textures**, so
+the world resembles the **foothills of the Appalachian mountains in rural Kentucky**. Two problems made the old look
+flat: the 64 × 64 grass tile advanced only 4 t16 (0.25 texel) per 2 m cell, stretching one tile over about 512 m so
+each cell sampled nearly one texel, and the mountain ring drew with vertex colours only. The old upload also used
+`glTexImageNtr2D(GL_RGB, …)` with `GL_TEXTURE_2D` toggled around each draw, while the working DS engines upload
+direct-colour textures as `GL_RGBA` through `glTexImage2D` and enable `GL_TEXTURE_2D` once at start-up.
+
+- **Grass ground.** `mk_grass()` now paints a richer bluegrass pasture tile from seamless value noise (`thash`,
+  `tnoise`): deep green base, bright blades, clover patches, dry straw flecks and rare pale wildflowers. Terrain UVs
+  repeat the tile every eight 2 m cells (16 m) aligned to the world grid, and `gramp[]` uses valley bluegrass, sunlit
+  pasture, upland grass/moss and limestone tones; the 3D slope shading is gentler and the map colours match.
+- **Rock mountains.** New `mk_rock()` paints a 64 × 64 limestone/sandstone tile with layered horizontal bedding, tan
+  ledges, cool shadow seams, moss/lichen patches and dark cracks. `draw_mountains()` maps two rock tiles across each
+  segment and layers vertically by ridge height, uses a wooded green-gray toe colour and pale limestone crest, and
+  hauls the ring bases down to −90 m so the terrain hides them without a sky gap. Ridge heights were reduced to rolling
+  foothill profiles (front about 15 m ± 6.5 m, back 22 m ± 9.5 m).
+- **Texture setup.** `main()` enables `GL_TEXTURE_2D` once after `glInit()`. `render()` binds `rockTex` for the
+  mountain ring, `grassTex` for terrain and `0` for the untextured trees and props. Both 64 × 64 textures upload with
+  `glTexImage2D(0, 0, GL_RGBA, …)` after `DC_FlushRange`; `GL_RGB16` is a 16-colour paletted format, not direct
+  colour.
+- **Build and ROM.** Release `ds/engine/stevie3d/nr_stevie3d.nds` is **273,284 bytes**, md5
+  `6c7b59dc1fd5021711b4039c2ec46c01`, copied into `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds` and the
+  15 December zip; both READMEs updated.
+- **Seen in DeSmuME (release ROM):** boot title, SLOT 1, the spawn plateau and walking frames show the tiled green
+  grass ground and layered limestone rock ridges (`shots/stevie3d_appalachian_foothills.png`).
+- **Not verified:** the RG DS Plus, DraStic and real hardware; texture look on the DS 3D core's actual filtering and
+  at other spots/dungeons beyond the spawn and first 250 frames.
 
 **Seen in DeSmuME (headless):** boot on the Notareal logo/title, auto-transition to the slot menu, starting slot 1 on
 inventory with no slate, `SELECT` skipping map/shrines before the slate (`0 -> 3 -> 4 -> 5 -> 0`), the Old Man Steve

@@ -33,7 +33,7 @@
 static s16 H[HNV * HNV];              // heights, already in v16
 static s16 SIN[512];
 static u16 gramp[26];
-static int polyCount, vertCount, secCount, grassTex, texFail, frames, hudFrames;
+static int polyCount, vertCount, secCount, grassTex, rockTex, texFail, frames, hudFrames;
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
 static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
@@ -260,27 +260,77 @@ static void dungeon_flatten(void)
     }
 }
 
-// ------------------------------------------------------------------ grass texture (built in RAM, uploaded once)
+// ------------------------------------------------------------------ grass and rock textures (built in RAM, uploaded once)
+static unsigned thash(int x, int y, unsigned s)
+{
+    unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u + s * 2246822519u;
+    h ^= h >> 13; h *= 1274126177u; return h ^ (h >> 16);
+}
+// Seamless tileable value noise: a 64 x 64 tile with `cells` lattice blobs, 0..31.
+static int tnoise(int x, int y, int cells, unsigned s)
+{
+    int gx = x * cells / 64, gy = y * cells / 64;
+    int rx = (x * cells) % 64, ry = (y * cells) % 64;
+    int gx1 = (gx + 1) % cells, gy1 = (gy + 1) % cells;
+    int a = (int)((thash(gx, gy, s) >> 24) & 31);
+    int b = (int)((thash(gx1, gy, s) >> 24) & 31);
+    int c = (int)((thash(gx, gy1, s) >> 24) & 31);
+    int d = (int)((thash(gx1, gy1, s) >> 24) & 31);
+    int top = a * (64 - rx) + b * rx;
+    int bot = c * (64 - rx) + d * rx;
+    return (top * (64 - ry) + bot * ry) >> 12;
+}
 static int mk_grass(void)
 {
-    static u16 px[64 * 64];
-    unsigned seed = 2463534242u;
+    static u16 px[64 * 64] ALIGN(4);
     for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
     {
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-        int n = (seed >> 24) & 31;
-        int r = 8 + (n >> 3), g = 20 + (n >> 2), b = 6 + (n >> 3);
-        int patch = ((x >> 4) * 3 + (y >> 4) * 5) & 3;
-        if (patch == 0) { r += 6; g += 9; }                              // sunlit patch
-        else if (patch == 1) { r += 9; g -= 7; b += 2; }                 // dry patch
-        if (((x * 5 + y * 3) & 31) < 4) { r += 6; g -= 9; b += 3; }      // sparse soil
-        if ((n & 3) == 0) { g += 9; r += 2; }                            // bright blades
-        if ((x & 31) == 0 || (y & 31) == 0) g -= 6;                      // scale lines
-        if (r > 31) r = 31; if (g > 31) g = 31; if (b > 31) b = 31; if (g < 2) g = 2;
+        int n = tnoise(x, y, 8, 11);             // broad lawn patches
+        int m = tnoise(x, y, 16, 37);            // small tufts
+        unsigned h = thash(x, y, 73);
+        int grain = (int)((h >> 24) & 15);
+        // Kentucky bluegrass pasture: natural green base, bright blades, a few dry straw flecks.
+        int r = 6 + (n >> 3) + (m >> 4) + (grain >> 3);
+        int g = 17 + (n >> 1) + (m >> 2) + (grain >> 2);
+        int b = 4 + (n >> 4) + (m >> 4);
+        if (n > 25 && m > 21) { g += 3; r -= 1; }                // lush clover patches
+        if ((h & 31) < 4) { g += 6; r += 3; b += 1; }            // sunlit grass blades
+        else if ((h & 31) > 29) { r += 4; g += 1; b += 2; }      // dry straw
+        if ((h & 1023) == 7) { r = 22; g = 22; b = 12; }         // rare pale wildflower
+        if (r > 31) r = 31; if (g > 31) g = 31; if (b > 31) b = 31; if (g < 3) g = 3;
         px[y * 64 + x] = RGB15(r, g, b) | BIT(15);
     }
+    DC_FlushRange(px, sizeof px);
     int id; glGenTextures(1, &id); glBindTexture(0, id);
-    if (!glTexImageNtr2D(GL_RGB, 64, 64, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, px, NULL))
+    if (!glTexImage2D(0, 0, GL_RGBA, 64, 64, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, px))
+    { texFail = 1; return 0; }
+    return id;
+}
+static int mk_rock(void)
+{
+    static u16 px[64 * 64] ALIGN(4);
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+    {
+        int n = tnoise(x, y, 8, 101);
+        int m = tnoise(x, y, 16, 211);
+        unsigned h = thash(x, y, 307);
+        int grain = (int)((h >> 24) & 15);
+        // Appalachian limestone/sandstone: warm gray blocks, horizontal bedding and dark cracks.
+        int layer = SIN[((y * 24) + (n << 1)) & 511];               // 3 wavy horizontal bands, seamless
+        int strata = layer >> 8;                                    // -16..15
+        int tone = 14 + (n >> 2) + (m >> 3) + (grain >> 3);
+        int r = tone + 1, g = tone, b = tone - 2;
+        if (strata > 4) { r += 3; g += 2; b -= 1; }                 // tan sandstone ledges
+        else if (strata < -6) { r -= 3; g -= 2; b -= 2; }           // cool shadowed seams
+        if (n > 22 && m > 20 && layer > -1200) { g += 3; r -= 1; }  // moss and lichen patches
+        if (layer < -3400) { r -= 5; g -= 5; b -= 4; }              // dark bedding cracks
+        if (r > 29) r = 29; if (g > 29) g = 29; if (b > 29) b = 29;
+        if (r < 3) r = 3; if (g < 3) g = 3; if (b < 3) b = 3;
+        px[y * 64 + x] = RGB15(r, g, b) | BIT(15);
+    }
+    DC_FlushRange(px, sizeof px);
+    int id; glGenTextures(1, &id); glBindTexture(0, id);
+    if (!glTexImage2D(0, 0, GL_RGBA, 64, 64, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, px))
     { texFail = 1; return 0; }
     return id;
 }
@@ -1201,9 +1251,10 @@ static void mk_mountains(void)
     {
         float a = i * 6.2831853f / MNT;
         msin[i] = (s16)(sinf(a) * 4096.0f); mcos[i] = (s16)(cosf(a) * 4096.0f);
-        mpeak[0][i] = (s16)iv16(34.0f + 16.0f * sinf(a * 3.0f + 0.7f) + 11.0f * sinf(a * 7.0f + 2.1f));
-        mpeak[1][i] = (s16)iv16(88.0f + 42.0f * sinf(a * 2.0f + 2.4f) + 22.0f * sinf(a * 5.0f + 1.1f) + 11.0f * sinf(a * 11.0f));
-        if (mpeak[0][i] < iv16(10)) mpeak[0][i] = iv16(10);
+        // Rolling Appalachian foothills: low front ridge, softer taller ridge behind it.
+        mpeak[0][i] = (s16)iv16(15.0f + 4.0f * sinf(a * 2.0f + 0.4f) + 2.5f * sinf(a * 5.0f + 1.7f));
+        mpeak[1][i] = (s16)iv16(22.0f + 5.0f * sinf(a * 2.0f + 2.4f) + 3.0f * sinf(a * 4.0f + 0.8f) + 1.5f * sinf(a * 7.0f + 1.1f));
+        if (mpeak[0][i] < iv16(9)) mpeak[0][i] = iv16(9);
         for (int r = 0; r < 2; r++)
         {
             float rad = r ? 480.0f : 380.0f;
@@ -1227,17 +1278,27 @@ static void draw_mountains(void)
     glBegin(GL_QUADS);
     for (int r = 1; r >= 0; r--)
     {
-        u16 base = r ? RGB15(10, 15, 22) | BIT(15) : RGB15(5, 9, 14) | BIT(15);
-        u16 cap = shade(base, 16);
+        // Foothill colours: wooded green-gray toes and pale limestone crests, hazed with distance.
+        u16 foot = r ? (RGB15(21, 25, 25) | BIT(15)) : (RGB15(19, 23, 17) | BIT(15));
+        u16 crest = r ? (RGB15(29, 31, 31) | BIT(15)) : (RGB15(28, 28, 27) | BIT(15));
+        int vtile = r ? iv16(24.0f) : iv16(18.0f);
         for (int i = 0; i < MNT; i++)
         {
             int facing = (mcos[i] * cy + msin[i] * sy) >> 12;      // cos(a - camyaw) * 4096
             if (facing < -1400) continue;                          // behind the camera
-            glColor(base);
-            glVertex3v16(msx[r][i], iv16(-6) - og, msz[r][i]);
-            glVertex3v16(msx[r][i + 1], iv16(-6) - og, msz[r][i + 1]);
-            glColor(cap);
+            // Two rock tiles per segment, wrapped every four segments (8 tiles = 8192 t16, seamless).
+            int u0 = (i & 3) * 2048, u1 = u0 + 2048;
+            int v0 = 0, v1a = (mpeak[r][i] + iv16(90.0f)) * 1024 / vtile;
+            int v1b = (mpeak[r][i + 1] + iv16(90.0f)) * 1024 / vtile;
+            if (v1a > 30000) v1a = 30000;
+            if (v1b > 30000) v1b = 30000;
+            glTexCoord2t16(u0, v0); glColor(foot);
+            glVertex3v16(msx[r][i], iv16(-90) - og, msz[r][i]);
+            glTexCoord2t16(u1, v0); glColor(foot);
+            glVertex3v16(msx[r][i + 1], iv16(-90) - og, msz[r][i + 1]);
+            glTexCoord2t16(u1, v1b); glColor(crest);
             glVertex3v16(msx[r][i + 1], mpeak[r][i + 1] - og, msz[r][i + 1]);
+            glTexCoord2t16(u0, v1a); glColor(crest);
             glVertex3v16(msx[r][i], mpeak[r][i] - og, msz[r][i]);
             polyCount++; vertCount += 4;
         }
@@ -1281,7 +1342,7 @@ static void draw_terrain(void)
             int slope = (h00 > h11 ? h00 - h11 : h11 - h00) + (h10 > h01 ? h10 - h01 : h01 - h10);
             int avg = (h00 + h10 + h01 + h11) >> 2, lvl = avg >> 9;   // 2 m of height per colour step
             if (lvl < 0) lvl = 0; if (lvl > 24) lvl = 24;
-            int f = 31 - (slope > 120 ? 13 : slope * 13 / 120);
+            int f = 31 - (slope > 120 ? 8 : slope * 8 / 120);
             u16 col = shade(gramp[lvl], f);
             if (fog < 32)
             {
@@ -1292,8 +1353,10 @@ static void draw_terrain(void)
             }
             glColor(col);
             v16 x0 = bx + i * CSTEP, x1 = bx + (i + w) * CSTEP, z0 = bz + j * CSTEP, z1 = bz + (j + w) * CSTEP;   // 2 m cells
-            s16 u0 = (s16)((sx * SECN + i) * 4), u1 = (s16)((sx * SECN + i + w) * 4);
-            s16 v0 = (s16)((sz * SECN + j) * 4), v1 = (s16)((sz * SECN + j + w) * 4);
+            // One 64 px grass tile every eight 2 m cells (16 m), aligned on the world grid.
+            int gu = (sx * SECN + i) & 7, gv = (sz * SECN + j) & 7;
+            s16 u0 = (s16)(gu * 128), u1 = (s16)(u0 + w * 128);
+            s16 v0 = (s16)(gv * 128), v1 = (s16)(v0 + w * 128);
             glTexCoord2t16(u0, v0); glVertex3v16(x0, h00 - py16, z0);
             glTexCoord2t16(u0, v1); glVertex3v16(x0, h01 - py16, z1);
             glTexCoord2t16(u1, v1); glVertex3v16(x1, h11 - py16, z1);
@@ -2027,11 +2090,11 @@ static void inv_page(void)
 }
 static u16 terrain_col(float h)
 {
-    if (h > 42.0f) return RGB15(28, 29, 30) | BIT(15);
-    if (h > 30.0f) return RGB15(18, 18, 19) | BIT(15);
-    if (h > 22.0f) return RGB15(16, 13, 9) | BIT(15);
-    if (h > 14.0f) return RGB15(7, 18, 8) | BIT(15);
-    return RGB15(5, 14, 7) | BIT(15);
+    if (h > 42.0f) return RGB15(20, 19, 16) | BIT(15);
+    if (h > 30.0f) return RGB15(28, 29, 20) | BIT(15);
+    if (h > 22.0f) return RGB15(24, 28, 14) | BIT(15);
+    if (h > 14.0f) return RGB15(18, 25, 10) | BIT(15);
+    return RGB15(12, 20, 8) | BIT(15);
 }
 static int wmap_x(float wx) { int v = 8 + (int)((wx + SPAN * 0.5f) * 128.0f / SPAN); if (v < 8) v = 8; if (v > 134) v = 134; return v; }
 static int wmap_y(float wz) { int v = 42 + (int)((wz + SPAN * 0.5f) * 128.0f / SPAN); if (v < 42) v = 42; if (v > 168) v = 168; return v; }
@@ -2601,10 +2664,11 @@ static void render(void)
     gluLookAt((ex - px) * SC, (ey - py) * SC, (ez - pz) * SC, 0.0f, eyeH * SC, 0.0f, 0.0f, 1.0f, 0.0f);
 
     cam_sx = ex; cam_sz = ez;
+    glBindTexture(0, rockTex);
     draw_mountains();
-    if (grassTex) { glEnable(GL_TEXTURE_2D); glBindTexture(0, grassTex); }
+    glBindTexture(0, grassTex);
     glBegin(GL_QUADS); draw_terrain(); glEnd();
-    glDisable(GL_TEXTURE_2D);
+    glBindTexture(0, 0);
     draw_trees();
     draw_ruins_and_player();
     glFlush(0);
@@ -3727,9 +3791,10 @@ static void setup_world(void)
     for (int i = 0; i < 25; i++)
     {
         int t = i; u16 c;
-        if (t < 11) c = RGB15(26 + t / 4, 31, 24 + t / 4);                                  // grass tint
-        else if (t < 19) c = RGB15(26 - (t - 11) / 2, 24 - (t - 11) / 2, 22 - (t - 11) / 2); // rock
-        else c = RGB15(31, 31, 31);                                                        // snow
+        if (t < 6) c = RGB15(25 + t / 2, 30 + (t > 2), 20 + t / 2);        // rich bluegrass valley
+        else if (t < 13) c = RGB15(28, 31, 23 + (t - 6) / 2);               // sunlit pasture
+        else if (t < 18) c = RGB15(26 - (t - 13) / 2, 28 - (t - 13) / 2, 22); // upland grass and moss
+        else c = RGB15(24 - (t - 18) / 2, 25 - (t - 18) / 2, 22);           // limestone ridge
         gramp[i] = c | BIT(15);
     }
     mk_mountains();
@@ -3749,11 +3814,12 @@ int main(void)
     vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     botv = bgGetGfxPtr(bg);
-    glInit(); glViewport(0, 0, 255, 191);      // no AA: it is the most expensive option on this GPU
+    glInit(); glEnable(GL_TEXTURE_2D); glViewport(0, 0, 255, 191);      // no AA: it is the most expensive option on this GPU
 
     setup_world();
     music_init();
     grassTex = mk_grass();
+    rockTex = mk_rock();
     dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
     for (int i = 0; i < FOE_N; i++)

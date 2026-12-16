@@ -1,3 +1,37 @@
+## 2026-12-16 - Freebuff - WP-7.127: rock-textured Appalachian mountains and grass-textured Kentucky foothills in Legend of Stevie
+
+Owner: "legend of Stevie the mountains should have Rock textures and the ground should have grass textures making it resemble the foothills of the Appalachian mountains in rural Kentucky"
+
+1. **Why the old textures did not show.** `ds/engine/stevie3d/source/main.c`: the 64 x 64 grass tile stepped only 4 t16
+   (0.25 texel) per 2 m cell, so one tile stretched over about 512 m and every cell sampled almost one texel; the
+   mountain ring used vertex colours only. The old upload used `glTexImageNtr2D(GL_RGB, ...)` with `GL_TEXTURE_2D`
+   toggled around each draw. The working DS engines upload direct 16-bit colour with
+   `glTexImage2D(0, 0, GL_RGBA, ...)` and enable `GL_TEXTURE_2D` once after `glInit()`, binding 0 for untextured
+   geometry. (`GL_RGB16` is a 16-colour paletted format, not direct colour.)
+2. **Grass ground.** New `thash`/`tnoise` seamless value noise and a repainted `mk_grass()` 64 x 64 bluegrass pasture
+   tile: deep green base, bright blades, clover patches, dry straw flecks and rare pale wildflowers. Terrain UVs now
+   repeat the tile every eight 2 m cells (16 m) aligned to the world grid. `gramp[]` uses valley bluegrass, sunlit
+   pasture, upland grass/moss and limestone tones (no snow), slope shading is gentler (max 8), and `terrain_col()`
+   map colours match.
+3. **Rock mountains.** New `mk_rock()` 64 x 64 limestone/sandstone tile with layered horizontal bedding, tan ledges,
+   cool shadow seams, moss/lichen patches and dark cracks. `draw_mountains()` maps two rock tiles per segment and
+   layers vertically by ridge height, with a wooded green-gray toe and pale limestone crest. Ridge heights were
+   lowered to rolling foothill profiles (front 15 m +/- 6.5 m, back 22 m +/- 9.5 m) and bases dropped to -90 m so
+   the terrain hides them without a sky gap.
+4. **Texture setup.** Both textures upload with `glTexImage2D(0, 0, GL_RGBA, 64, 64, 0, TEXGEN_TEXCOORD | wrap, px)`
+   after `DC_FlushRange`. `main()` enables `GL_TEXTURE_2D` once after `glInit()`; `render()` binds `rockTex` for the
+   mountain ring, `grassTex` for terrain and `0` for trees and props.
+5. **Build and pack.** Release `ds/engine/stevie3d/nr_stevie3d.nds` **273,284 B md5
+   `6c7b59dc1fd5021711b4039c2ec46c01`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,686,447 B md5
+   `2e262f7a870280664c073afe35b06568`, `unzip -t` clean**, Stevie NDS md5 inside matches); both READMEs updated.
+6. **Seen in DeSmuME (release ROM).** Boot title, SLOT 1 and frame 239 show tiled green grass ground and layered
+   limestone rock ridges; shot `shots/stevie3d_appalachian_foothills.png`. Checks: `test_fixes` 25/0,
+   `test_knowledge` 41/0, `test_tasks` 36/0, `test_docs` 86/0, `test_rom_markers` 34/0, `test_packfile` 14/0,
+   `gen_taskboard --check` clean, `git diff --check` clean.
+7. **NOT VERIFIED.** The RG DS Plus, DraStic and real hardware; the look beyond the spawn and first 250 frames, and
+   in dungeons; the DS 3D core's actual texture filtering on the device.
+
 ## 2026-12-16 - Freebuff - WP-7.126: three save slots for ICW, Tony Soprano Pro Skater and Moonlight Holler
 
 Owner: "Add three in-game save slots to ICW, Tony Soprano Pro Skater and Moonlight Holler, with a slot picker at the

@@ -27,6 +27,24 @@ VERIFY: The panel showed SHIELD UP and stalled stamina only after the change; be
 ```
 
 ```
+PROBLEM: Legend of Stevie's ground looked like flat green facets and the mountain ridge was a flat blue strip; no grass
+    or rock texture was visible.
+CONTEXT: stevie3d terrain and mountain ring, textures built in RAM at boot; DeSmuME release dumps.
+CAUSE: The grass UV step was 4 t16 (0.25 texel) per 2 m cell, so one 64 px tile stretched over 512 m and every cell
+    sampled almost one texel. The mountains used vertex colours only. The old ram texture upload called
+    glTexImageNtr2D(GL_RGB, ...) and toggled GL_TEXTURE_2D around every draw; the working DS engines upload direct
+    16-bit colour with glTexImage2D(..., GL_RGBA, ...) and enable GL_TEXTURE_2D once after glInit, binding 0 for
+    untextured geometry. (GL_RGB16 is a 16-colour paletted format, not 16-bit colour.)
+FIX: Flush and upload 64 x 64 grass and rock textures with glTexImage2D(0, 0, GL_RGBA, 64, 64, 0, TEXGEN_TEXCOORD |
+    wraparound, px); enable GL_TEXTURE_2D once in main after glInit; bind rockTex for draw_mountains, grassTex for
+    draw_terrain, and 0 for trees/props. Use (global cell & 7) * 128 t16 so grass repeats every 16 m, add a seamless
+    noise/strata rock tile, lower the ridges to rolling foothills based at -90 m, and use bluegrass/limestone tints.
+VERIFY: DeSmuME release ROM (SLOT 1, frame 239): tiled grass ground and layered limestone rock ridges are visible;
+    shots/stevie3d_appalachian_foothills.png. ROM 273,284 B md5 6c7b59dc1fd5021711b4039c2ec46c01. Not verified:
+    RG DS Plus, DraStic, real hardware.
+```
+
+```
 PROBLEM: The archer fired but Ash never lost health.
 CONTEXT: stevie3d fight, ranged enemy.
 CAUSE: The arrow started 1.15 m above the archer's feet and dropped 3 m/s while the hit test allowed only 1 m of

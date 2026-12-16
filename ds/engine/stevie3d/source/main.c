@@ -17,6 +17,7 @@
 #include "splash_bin.h"
 #include "music.h"
 #include "look_data.h"
+#include "cook_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -63,10 +64,22 @@ static const char *const STEVE_OLD[6] =
     "STEVE: CLIMB THE TOWER AND THE WHOLE MAP OPENS.",
     "STEVE: THE WILD HORSE WILL CARRY YOU AT A QUARTER.",
 };
-#define HERB_N 4
-typedef struct { float x, z; int found; } Herb;
-static Herb herb[HERB_N] = { { -6.0f, 27.0f, 0 }, { 14.0f, 8.0f, 0 }, { -16.0f, 38.0f, 0 }, { 22.0f, 22.0f, 0 } };
-static int herbs, meals;
+// BoTW 02 cooking (cook_data.h): six named wild ingredients and six recipes. Each node is 0 ready in the
+// world, 1 picked (in the bag) or 2 used and regrowing; ingT counts the regrow. Dish counts are per recipe.
+#define ING_READY 0
+#define ING_BAG   1
+#define ING_USED  2
+static u8 ingState[ING_N], dishCount[REC_N];
+static float ingT[ING_N], cookTime = 2.0f, ingRegrow = 60.0f, coldShieldT;
+static int dishCap = 3;                 // most dishes of one recipe kept at once (1..7)
+static int ing_bag_count(void) { int n = 0; for (int i = 0; i < ING_N; i++) if (ingState[i] == ING_BAG) n++; return n; }
+static int dish_total(void) { int n = 0; for (int r = 0; r < REC_N; r++) n += dishCount[r]; return n; }
+static int recipe_ready(void)
+{
+    for (int r = 0; r < REC_N; r++)
+        if (dishCount[r] < dishCap && ingState[REC_DEF[r].a] == ING_BAG && ingState[REC_DEF[r].b] == ING_BAG) return r;
+    return -1;
+}
 // The wild horse lives near the path east of the spawn. At 25% journey progress it lets Ash mount and ride.
 static float horseX = 10.0f, horseZ = 24.0f, horseYaw = 2.2f;
 static int horseTamed, riding, horseAnnounced;
@@ -499,6 +512,7 @@ static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps 
 #define PG_LEVEL    3
 #define PG_TUNE     4
 #define PG_MISSIONS 5
+#define PG_COOK     6
 static int page = PAGE_START, sel = SEL_START;   // and the level-page marker it edits
 static int svDirty, svType = -2, svOK;  // a page changed something; the save chip type (-2 = not asked yet)
 static float svMsgT;
@@ -518,6 +532,7 @@ static void slot_clear(int i);
 static void page_cycle(void);
 static void page_close(void);
 static void mission_page(void);
+static void cook_page(void);
 
 // ------------------------------------------------------------------ combat: sword, three enemy kinds, chest
 // Three enemies share one state machine. The husk is quick and fragile. The armoured brute is slower, has more health
@@ -992,26 +1007,49 @@ static void landmarks_update(float dt)
 {
     if (cookT > 0.0f) cookT -= dt;
     if (brewT > 0.0f) brewT -= dt;
+    if (coldShieldT > 0.0f) { coldShieldT -= dt; if (coldShieldT < 0.0f) coldShieldT = 0.0f; }
+    for (int i = 0; i < ING_N; i++) if (ingState[i] == ING_USED)
+    {
+        ingT[i] += dt;
+        if (ingT[i] >= ingRegrow) { ingState[i] = ING_READY; ingT[i] = 0.0f; svDirty = 1; }
+    }
     float fx = fire.x - px, fz = fire.z - pz;
     warm = (fx * fx + fz * fz < 3.2f * 3.2f);
-    if (warm && brewT <= 0.0f && herbs > 0 && meals < 9)
+    if (warm && brewT <= 0.0f)
     {
-        herbs--; meals++; brewT = 2.0f; svDirty = 1;
-        msg = "COOKED A HERB MEAL"; msgT = 2.2f;
+        int r = recipe_ready();
+        if (r >= 0)
+        {
+            const RecipeDef *q = &REC_DEF[r];
+            ingState[q->a] = ING_USED; ingState[q->b] = ING_USED; ingT[q->a] = 0.0f; ingT[q->b] = 0.0f;
+            dishCount[r]++; brewT = cookTime; svDirty = 1;
+            sprintf(msgBuf, "COOKED %s", q->name); msg = msgBuf; msgT = 2.8f;
+        }
     }
-    if (hp > 0.0f && meals > 0 && hp * 100.0f < maxhp * 35.0f)
+    if (hp > 0.0f && dish_total() > 0 && hp * 100.0f < maxhp * 35.0f)
     {
-        meals--; hp += 35.0f; if (hp > maxhp) hp = maxhp;
-        stamina += 25.0f; if (stamina > staminaMax) stamina = staminaMax;
-        svDirty = 1; msg = "ATE A COOKED MEAL: HP +35"; msgT = 2.4f;
+        int r = 0; while (r < REC_N && dishCount[r] == 0) r++;
+        if (r < REC_N)
+        {
+            const RecipeDef *q = &REC_DEF[r];
+            dishCount[r]--; hp += q->heal; if (hp > maxhp) hp = maxhp;
+            stamina += q->stam; if (stamina > staminaMax) stamina = staminaMax;
+            if (q->hearts) { maxhp += 10.0f * q->hearts; hp += 10.0f * q->hearts; if (hp > maxhp) hp = maxhp; }
+            if (q->cold > coldShieldT) coldShieldT = q->cold;
+            svDirty = 1;
+            if (q->cold) sprintf(msgBuf, "ATE %s: COLD GUARD %dS", q->name, q->cold);
+            else if (q->hearts) sprintf(msgBuf, "ATE %s: HP +%d HEART +%d", q->name, q->heal, q->hearts);
+            else sprintf(msgBuf, "ATE %s: HP +%d STAM +%d", q->name, q->heal, q->stam);
+            msg = msgBuf; msgT = 3.0f;
+        }
     }
     if (warm && cookT <= 0.0f && (hp < maxhp || stamina < staminaMax - 1.0f))
     {
         cookT = 20.0f;
         hp += 25.0f; if (hp > maxhp) hp = maxhp;
         stamina = staminaMax;
-        meals++; svDirty = 1;
-        msg = "COOKED MEAL: HEALED, STAMINA FULL"; msgT = 2.8f;
+        svDirty = 1;
+        msg = "THE CAMPFIRE HEALS YOU: STAMINA FULL"; msgT = 2.8f;
     }
     for (int i = 0; i < SHRINE_N; i++)
     {
@@ -1033,7 +1071,7 @@ static void landmarks_update(float dt)
         msg = "TOWER CLIMBED: THE MAP IS REVEALED"; msgT = 3.2f;
         svDirty = 1;
     }
-    if (py > 30.0f && !warm)                             // the cold band, the snowy region of this plateau
+    if (py > 30.0f && !warm && coldShieldT <= 0.0f)       // the cold band, held off by a warm dish or the fire
     {
         coldT += dt;
         if (coldT > 3.0f) { coldT = 0.0f; hurt_ash(4.0f, 0.0f, 0.0f, "THE COLD BITES"); }
@@ -1172,14 +1210,14 @@ static void story_update(float dt)
             svDirty = 1;
         }
     }
-    for (int i = 0; i < HERB_N; i++)
+    for (int i = 0; i < ING_N; i++)
     {
-        if (herb[i].found) continue;
-        float hx = herb[i].x - px, hz = herb[i].z - pz;
+        if (ingState[i] != ING_READY) continue;
+        float hx = ING_DEF[i].x - px, hz = ING_DEF[i].z - pz;
         if (hx * hx + hz * hz < 1.7f * 1.7f)
         {
-            herb[i].found = 1; herbs++; svDirty = 1;
-            msg = "PICKED A WILD HERB"; msgT = 2.2f;
+            ingState[i] = ING_BAG; ingT[i] = 0.0f; svDirty = 1;
+            sprintf(msgBuf, "PICKED %s", ING_DEF[i].name); msg = msgBuf; msgT = 2.2f;
         }
     }
     for (int i = 0; i < MEM_N; i++)
@@ -1823,17 +1861,19 @@ static void draw_horse(void)
     qbox_sc(hx - fx * 1.02f, hy + 0.72f, hz - fz * 1.02f, 0.07f, 0.55f, 0.07f, s, c, mane);
     if (horseTamed) qbox_sc(hx, hy + 1.34f, hz, 0.36f, 0.10f, 0.45f, s, c, saddle);
 }
-static void draw_herbs(void)
+static void draw_ingredients(void)
 {
-    for (int i = 0; i < HERB_N; i++)
+    for (int i = 0; i < ING_N; i++)
     {
-        if (herb[i].found) continue;
-        float cx = herb[i].x - px, cz = herb[i].z - pz;
+        if (ingState[i] != ING_READY) continue;
+        float cx = ING_DEF[i].x - px, cz = ING_DEF[i].z - pz;
         if (cx * cx + cz * cz > 30.0f * 30.0f) continue;
-        float cy = ground(herb[i].x, herb[i].z) - py;
+        float cy = ground(ING_DEF[i].x, ING_DEF[i].z) - py;
+        u16 col = ING_DEF[i].col;
         qbox_sc(cx, cy, cz, 0.16f, 0.12f, 0.16f, 0.0f, 1.0f, RGB15(4, 19, 6) | BIT(15));
         qbox_sc(cx, cy + 0.10f, cz, 0.04f, 0.20f, 0.04f, 0.5f, 0.866f, RGB15(11, 28, 8) | BIT(15));
-        qbox_sc(cx + 0.05f, cy + 0.12f, cz, 0.04f, 0.15f, 0.04f, 0.9f, 0.436f, RGB15(13, 30, 9) | BIT(15));
+        qbox_sc(cx, cy + 0.22f, cz, 0.12f, 0.14f, 0.12f, 0.7f, 0.714f, col);
+        qbox_sc(cx + 0.06f, cy + 0.13f, cz, 0.04f, 0.09f, 0.04f, 0.9f, 0.436f, col);
     }
 }
 // World-space axis-aligned box: corners in metres, drawn relative to the player like every other prop.
@@ -2051,7 +2091,7 @@ static void draw_ruins_and_player(void)
     draw_beacon();
     draw_chest();
     draw_tokens();
-    draw_herbs();
+    draw_ingredients();
     draw_memories();
     for (int d = 0; d < DUN_N; d++) { draw_dungeon(d); draw_guardian(d); }
     draw_fire();
@@ -2116,10 +2156,10 @@ static int explored_pct(void)
     for (int i = 0; i < GRID * GRID; i++) if (explored[i]) n++;
     return n * 100 / (GRID * GRID);
 }
-#define TAB_N 6
-static const int TAB_X[TAB_N] = { 4, 44, 84, 132, 176, 214 };
-static const int TAB_W[TAB_N] = { 38, 38, 46, 42, 36, 38 };
-static const char *const TAB_NAME[TAB_N] = { "INV", "MAP", "SHRN", "LEVEL", "TUNE", "STORY" };
+#define TAB_N 7
+static const int TAB_X[TAB_N] = { 3, 34, 65, 102, 143, 178, 214 };
+static const int TAB_W[TAB_N] = { 28, 28, 34, 38, 32, 34, 38 };
+static const char *const TAB_NAME[TAB_N] = { "INV", "MAP", "SHRN", "LEVEL", "TUNE", "STORY", "COOK" };
 static void tab_bar(int active)
 {
     char b[32];
@@ -2214,8 +2254,8 @@ static void inv_page(void)
         const char *hs = horseTamed ? "TAMED" : (pct >= need ? "READY" : "LOCKED");
         draw_item_row(96, "HORSE", hs, wh, horseTamed ? grn : (pct >= need ? gold : gr), brown);
     }
-    sprintf(b, "x%d", herbs); draw_item_row(109, "HERBS", b, wh, wh, RGB15(8, 24, 8) | BIT(15));
-    sprintf(b, "x%d", meals); draw_item_row(122, "MEALS", b, wh, wh, RGB15(31, 16, 4) | BIT(15));
+    sprintf(b, "x%d", ing_bag_count()); draw_item_row(109, "INGREDIENTS", b, wh, wh, RGB15(8, 24, 8) | BIT(15));
+    sprintf(b, "x%d", dish_total()); draw_item_row(122, "DISHES", b, wh, wh, RGB15(31, 16, 4) | BIT(15));
     {
         int shr = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) shr++;
         sprintf(b, "%d/%d", shr, SHRINE_N); draw_item_row(135, "VESSELS", b, wh, shr ? cyan : gr, cyan);
@@ -2223,8 +2263,13 @@ static void inv_page(void)
     if (!stevieUnlocked) strcpy(b, "LOCKED");
     else sprintf(b, "%d/3", lantern.found + coat.found + letter.found);
     draw_item_row(148, "TOKENS", b, wh, stevieUnlocked ? gold : gr, RGB15(21, 12, 8) | BIT(15));
-    if (warm) text(10, 158, "CAMPFIRE COOKS HERBS", gold);
-    else text(10, 158, "MEALS AUTO-EAT AT LOW HP", gr);
+    if (warm)
+    {
+        int r = recipe_ready();
+        if (r >= 0) { sprintf(b, "CAMPFIRE: %s", REC_DEF[r].name); text(10, 158, b, gold); }
+        else text(10, 158, "CAMPFIRE NEEDS A RECIPE PAIR", gold);
+    }
+    else text(10, 158, "DISHES AUTO-EAT AT LOW HP", gr);
     frame_rect(170, 29, 82, 139, gr);
     text(174, 33, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
     sprintf(b, "HP %d/%d", (int)(hp + 0.5f), (int)(maxhp + 0.5f)); text(174, 46, b, wh);
@@ -2240,6 +2285,7 @@ static void inv_page(void)
     sprintf(b, "X %d Z %d", (int)px, (int)pz); text(174, 124, b, gr);
     sprintf(b, "%s %s", look_time_now(), look_wx_now());
     text(174, 138, b, look_is_wet() ? (RGB15(8, 26, 30) | BIT(15)) : gold);
+    if (coldShieldT > 0.0f) { sprintf(b, "COLD %dS", (int)(coldShieldT + 0.5f)); text(174, 150, b, cyan); }
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
         text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
@@ -2431,6 +2477,62 @@ static void shrines_page(void)
     }
     text(4, 185, "SELECT TABS  MAP: FAST TRAVEL", gr);
 }
+// The cookbook: the six recipes on the left (name, effect, pair, dishes held) and the six wild ingredients on
+// the right with their state. A recipe is highlighted gold when its pair is in the bag and the cook stand has
+// room; the campfire cooks the highlighted recipe. Every value comes from cook_data.h.
+static void cook_page(void)
+{
+    char b[48], eb[16];
+    const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
+              gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
+              grn = RGB15(12, 26, 12) | BIT(15), red = RGB15(28, 10, 8) | BIT(15);
+    tab_bar(PG_COOK);
+    rect(0, 26, 256, 166, bg);
+    frame_rect(4, 29, 170, 139, gr);
+    text(8, 33, "COOKBOOK", gold);
+    sprintf(b, "DISHES %d/%d", dish_total(), dishCap * REC_N);
+    text(166 - (int)strlen(b) * 6, 33, b, wh);
+    int ready = recipe_ready();
+    for (int r = 0; r < REC_N; r++)
+    {
+        const RecipeDef *q = &REC_DEF[r];
+        int y = 45 + r * 20;
+        int have = (ingState[q->a] == ING_BAG && ingState[q->b] == ING_BAG);
+        int can = have && dishCount[r] < dishCap;
+        rect(6, y - 1, 166, 19, can ? (RGB15(13, 12, 6) | BIT(15)) : (RGB15(5, 6, 8) | BIT(15)));
+        if (r == ready) rect(6, y - 1, 2, 19, gold);
+        text(9, y, q->name, can ? gold : (dishCount[r] > 0 ? wh : gr));
+        sprintf(eb, "HP%d", q->heal);
+        if (q->stam) sprintf(eb + strlen(eb), " ST%d", q->stam);
+        if (q->hearts) sprintf(eb + strlen(eb), " H%d", q->hearts);
+        if (q->cold) sprintf(eb + strlen(eb), " C%d", q->cold);
+        text(172 - (int)strlen(eb) * 6, y, eb, can ? wh : gr);
+        sprintf(b, "%s + %s", ING_DEF[q->a].name, ING_DEF[q->b].name);
+        text(9, y + 9, b, have ? grn : gr);
+        sprintf(b, "x%d", dishCount[r]);
+        text(172 - (int)strlen(b) * 6, y + 9, b, dishCount[r] > 0 ? wh : gr);
+    }
+    frame_rect(176, 29, 76, 139, gr);
+    text(180, 33, "WILD FINDS", gold);
+    for (int i = 0; i < ING_N; i++)
+    {
+        int y = 45 + i * 20;
+        u16 nc = ingState[i] == ING_BAG ? gold : (ingState[i] == ING_READY ? ING_DEF[i].col : gr);
+        text(180, y, ING_DEF[i].name, nc);
+        if (ingState[i] == ING_READY) text(180, y + 9, "READY IN WILD", grn);
+        else if (ingState[i] == ING_BAG) text(180, y + 9, "IN BAG", gold);
+        else
+        {
+            float rem = ingRegrow - ingT[i]; if (rem < 0.0f) rem = 0.0f;
+            sprintf(b, "REGROW %dS", (int)(rem + 0.5f));
+            text(180, y + 9, b, red);
+        }
+    }
+    {
+        const char *line = (msg && msgT > 0.0f) ? msg : "CAMPFIRE COOKS ANY RECIPE PAIR IN THE BAG";
+        text(4, 175, line, (msg && msgT > 0.0f) ? gold : gr);
+    }
+}
 static void ui_overlays(void)
 {
     if (talkOn && page == PG_INV)
@@ -2465,6 +2567,7 @@ static void hud(void)
     if (page == PG_LEVEL) level_page();
     else if (page == PG_TUNE) tune_page();
     else if (page == PG_MISSIONS) mission_page();
+    else if (page == PG_COOK) cook_page();
     else if (page == PG_MAP) map_page();
     else if (page == PG_SHRINES) shrines_page();
     else inv_page();
@@ -2542,7 +2645,7 @@ static void step(float dt)
     int penNew = pen && !penWas;
     if (in_menu) { menu_input(dt, kh, kd, t, penNew); penWas = pen; return; }
     if (kd & KEY_SELECT) { page_cycle(); blocking = 0; swT = 0.0f; }
-    if (page <= PG_SHRINES)
+    if (page <= PG_SHRINES || page == PG_COOK)
     {
         tabs_touch(t, penNew);
         if (page <= PG_SHRINES && penNew) drag = 1;
@@ -2626,7 +2729,7 @@ static void step(float dt)
         map_input(kd);
         return;
     }
-    if (page == PG_SHRINES || page == PG_MISSIONS)
+    if (page == PG_SHRINES || page == PG_MISSIONS || page == PG_COOK)
     {
         blocking = 0;
         return;
@@ -3036,8 +3139,8 @@ static void page_close(void) { if (svDirty && activeSlot >= 0) sv_save(); page =
 static void page_cycle(void)
 {
     int next;
-    if (!slate) next = (page == PG_INV || page < PG_LEVEL) ? PG_LEVEL : (page + 1) % 6;
-    else next = (page + 1) % 6;
+    if (!slate) next = (page == PG_INV || page < PG_LEVEL) ? PG_LEVEL : (page + 1) % (PG_COOK + 1);
+    else next = (page + 1) % (PG_COOK + 1);
     if (!slate && (next == PG_MAP || next == PG_SHRINES)) next = PG_LEVEL;
     if (page != PG_INV && svDirty && activeSlot >= 0) sv_save();
     page = next;
@@ -3786,11 +3889,10 @@ static void slot_pack(u8 *buf)
     u8 f2 = (u8)((steDone[0] ? 1 : 0) | (steDone[1] ? 2 : 0) | (steDone[2] ? 4 : 0) | (steDone[3] ? 8 : 0) |
                  (lantern.found ? 16 : 0) | (coat.found ? 32 : 0) | (letter.found ? 64 : 0));
     u8 f3 = (u8)((kindKilled[0] ? 1 : 0) | (kindKilled[1] ? 2 : 0) | (kindKilled[2] ? 4 : 0));
-    for (int i = 0; i < HERB_N; i++) if (herb[i].found) f3 |= (u8)(1 << (3 + i));
     u8 f4 = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) f4 |= (u8)(1 << i);
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
     w16b(buf + 18, (u16)dur); ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
-    w16b(buf + 24, (u16)meals);
+    w16b(buf + 24, (u16)dish_total());
     ws16b(buf + 26, f2scale(ghostX, 10)); ws16b(buf + 28, f2scale(ghostZ, 10));
     ws16b(buf + 30, f2scale(lantern.x, 10)); ws16b(buf + 32, f2scale(lantern.z, 10));
     ws16b(buf + 34, f2scale(coat.x, 10)); ws16b(buf + 36, f2scale(coat.z, 10));
@@ -3806,6 +3908,12 @@ static void slot_pack(u8 *buf)
     buf[86] = (u8)lookTimeMode; buf[87] = (u8)lookWxMode; buf[88] = (u8)lookFogPct;
     buf[89] = (u8)lookWx;
     w16b(buf + 90, (u16)(lookDay * 1000.0f + 500.0f));
+    {
+        u32 ingPack = 0;                       // bytes 92-95: 6 ingredient states (2 bits) + 6 dish counts (3 bits)
+        for (int i = 0; i < ING_N; i++) ingPack |= (u32)(ingState[i] & 3) << (i * 2);
+        for (int r = 0; r < REC_N; r++) ingPack |= (u32)(dishCount[r] & 7) << (12 + r * 3);
+        w32b(buf + 92, ingPack);
+    }
     w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
 }
 static void slot_summary(int i, const u8 *buf)
@@ -3843,8 +3951,17 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < STE_N; i++) steDone[i] = (f2 >> i) & 1;
     lantern.found = (f2 >> 4) & 1; coat.found = (f2 >> 5) & 1; letter.found = (f2 >> 6) & 1;
     for (int i = 0; i < FOE_N; i++) kindKilled[i] = (f3 >> i) & 1;
-    herbs = 0;
-    for (int i = 0; i < HERB_N; i++) { herb[i].found = (f3 >> (3 + i)) & 1; if (herb[i].found) herbs++; }
+    {
+        u32 ingPack = r32b(buf + 92);
+        for (int i = 0; i < ING_N; i++)
+        {
+            ingState[i] = (u8)((ingPack >> (i * 2)) & 3);
+            if (ingState[i] > ING_USED) ingState[i] = ING_READY;
+            ingT[i] = 0.0f;
+        }
+        for (int r = 0; r < REC_N; r++) dishCount[r] = (u8)((ingPack >> (12 + r * 3)) & 7);
+    }
+    coldShieldT = 0.0f;
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = (f4 >> i) & 1;
     memoryMask = buf[17];
     for (int i = 0; i < 4; i++) guardianDone[i] = (buf[80] >> i) & 1;
@@ -3865,7 +3982,6 @@ static void slot_unpack(const u8 *buf)
     if (maxhp < 25.0f) maxhp = 100.0f;
     if (hp > maxhp) hp = maxhp;
     if (hp <= 0.0f) hp = maxhp;
-    meals = (int)r16b(buf + 24);
     ghostX = dm2f(rs16b(buf + 26)); ghostZ = dm2f(rs16b(buf + 28));
     lantern.x = dm2f(rs16b(buf + 30)); lantern.z = dm2f(rs16b(buf + 32));
     coat.x = dm2f(rs16b(buf + 34)); coat.z = dm2f(rs16b(buf + 36));
@@ -3901,8 +4017,9 @@ static void reset_game_state(void)
     slate = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = 0;
     horseTamed = 0; riding = 0; horseAnnounced = 0;
     horseX = 10.0f; horseZ = 24.0f; horseYaw = 2.2f;
-    herbs = 0; meals = 0;
-    for (int i = 0; i < HERB_N; i++) herb[i].found = 0;
+    for (int i = 0; i < ING_N; i++) { ingState[i] = ING_READY; ingT[i] = 0.0f; }
+    for (int r = 0; r < REC_N; r++) dishCount[r] = 0;
+    coldShieldT = 0.0f;
     memset(explored, 0, sizeof explored);
     playFrames = 0;
     maxhp = 100.0f; hp = maxhp;
@@ -3974,7 +4091,9 @@ static void sv_read_settings(void)
             letter.x = st[24]; letter.z = st[25];
             chest.open = ashDone[0]; chest.t = chest.open ? 1.0f : 0.0f;
             slate = 0; horseTamed = 0; riding = 0; horseX = 10.0f; horseZ = 24.0f; horseYaw = 2.2f;
-            herbs = 0; meals = 0; for (int i = 0; i < HERB_N; i++) herb[i].found = 0;
+            for (int i = 0; i < ING_N; i++) { ingState[i] = ING_READY; ingT[i] = 0.0f; }
+            for (int r = 0; r < REC_N; r++) dishCount[r] = 0;
+            coldShieldT = 0.0f;
             memset(explored, 0, sizeof explored);
             memoryMask = 0;
             for (int i = 0; i < 4; i++) guardianDone[i] = 0;
@@ -4073,7 +4192,7 @@ static void slot_start(int i)
     story_update(0.0f);
     svDirty = 0;
     page = PG_INV; sel = SEL_START; paused = 0; blocking = 0; swT = 0.0f;
-    gliding = 0; climbing = 0; onground = 1; vy = 0.0f; parryT = 0.0f; cookT = 0.0f; brewT = 0.0f;
+    gliding = 0; climbing = 0; onground = 1; vy = 0.0f; parryT = 0.0f; cookT = 0.0f; brewT = 0.0f; coldShieldT = 0.0f;
     camyaw = 0.35f; campitch = 0.42f; deadT = 0; hurtT = 0.0f;
     look_apply_now();
     in_menu = 0; menuPage = 1; menuT = 0.0f; hudFrames = 0;

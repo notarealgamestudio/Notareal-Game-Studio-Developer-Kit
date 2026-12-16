@@ -124,3 +124,15 @@ shield test turns that into the direction of the blow and blocks it when it come
    shaded geometry call `shade(colour, light)` so the ambient time/weather tint applies.
 4. Sky ring, sun/moon and clouds must stay within +/-512 m of the camera; change the radii in `draw_sky`/`draw_clouds`
    only inside that limit, or vertices wrap (see `problems-and-fixes.md`).
+
+
+## Add or change a recipe
+
+1. Edit `ds/engine/stevie3d/source/cook_data.h`: `ING_DEF[ING_N]` places the six wild ingredients (name, colour, x, z);
+   `REC_DEF[REC_N]` pairs two ingredient indices with `heal` HP, `stam` stamina, `hearts` bonus hearts (+10 max HP
+   each) and `cold` guard seconds. Keep `ING_N` at 6 and `REC_N` at 6 unless you widen the 30-bit save pack in
+   `slot_pack`/`slot_unpack` (bytes 92-95: 2 bits per ingredient state, 3 bits per dish count, max 7).
+2. `cookTime` (2 s), `ingRegrow` (60 s) and `dishCap` (3 per recipe) sit with the ingredient globals in `main.c`.
+   Campfire cooking, dish auto-eat (below 35% HP), cold guard and regrow all run in `landmarks_update`.
+3. The cookbook is `cook_page()`; tab order is `TAB_NAME`/`TAB_X`/`TAB_W` (7 tabs) and `page_cycle` counts to
+   `PG_COOK + 1`. Recipes are not yet editable on screen: add TUNE rows or a data file in a follow-up.

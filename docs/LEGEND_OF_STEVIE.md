@@ -654,3 +654,18 @@ distance haze and ambient tint over terrain/mountains/trees/props, rain/pollen p
 wet-weather climbing penalties, TUNE rows 67-69 (`SKY TIME`, `WEATHER`, `FOG AMOUNT`) and slot save bytes 86-91.
 Release ROM at this point: 282,500 B md5 `776ffdb772cccdb672c2ca8302b8b196`. The build is a vertical slice, not
 the complete Handoff 02 game. The detailed notes and limits are in `docs/LEGEND_OF_STEVIE_BOTW2.md`.
+
+
+## 2026-12-16 — BoTW Handoff 02 cooking (WP-7.129)
+
+Second Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/cook_data.h` holds six named
+wild ingredients (MEADOW HERB, SUN PEPPER, STOUT SHROOM, STORM BERRY, FROST MINT, HEART BEET) and six recipes
+(HEARTY STEW, SPICY SKEWER, STORM TONIC, FROST ELIXIR, EMBER BROTH, TRAIL MIX) with heal, stamina, bonus heart and
+cold guard effects. Ingredients are picked by walking over them; the campfire cooks the matching pair into a named
+dish and both ingredients regrow after 60 s; low HP auto-eats a stored dish. A seventh bottom-screen tab, COOK, is
+the cookbook: recipes with effects, pairs and counts on the left, ingredient states and regrow countdown on the
+right, next recipe highlighted. Slot bytes 92-95 save ingredient states and dish counts. Release ROM at this point:
+284,548 B md5 `fbd7f84f153ddd4400ac862252b90071`. Seen in DeSmuME with `build/cook_check.py` (30 checks pass) and
+shots `shots/stevie3d_cook_page.png`, `stevie3d_cook_cooked.png`, `stevie3d_cook_cold_guard.png`. Recipes are not
+yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off
+saves, cold guard tested by standing in the cold band.

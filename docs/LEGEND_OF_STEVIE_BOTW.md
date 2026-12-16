@@ -106,6 +106,8 @@ from the handoff are not built yet.
 
 ## Handoff 02 v2 follow-up (2026-12-16)
 
-See `docs/LEGEND_OF_STEVIE_BOTW2.md` for the Handoff 02 v2 status audit and WP-7.128 look foundation (time/weather
+See `docs/LEGEND_OF_STEVIE_BOTW2.md` for the Handoff 02 v2 status audit, the WP-7.128 look foundation (time/weather
 presets, sky/sun/moon/clouds, manual distance haze, rain/pollen/lightning, wet climbing, TUNE rows 67-69, save bytes
-86-91). That document also lists what is still open; the build remains a vertical slice, not a complete game.
+86-91) and WP-7.129 cooking (six named wild ingredients, six recipes in `cook_data.h`, campfire cooking with named
+dishes, heal/stamina/heart/cold guard effects, regrow, the COOK cookbook tab and save bytes 92-95). That document
+also lists what is still open; the build remains a vertical slice, not a complete game.

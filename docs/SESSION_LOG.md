@@ -1,3 +1,44 @@
+## 2026-12-16 - Freebuff - WP-7.129: BoTW Handoff 02 cooking (named ingredients, recipes, cookbook, dish effects) in Legend of Stevie
+
+Owner: "continue" (Handoff 02 v2 after WP-7.128). Claim commit `bf7c8c08` pushed to `main` before the work.
+
+1. **Scope.** Second slice of Handoff 02 v2: cooking with named ingredients and recipes. The build stays a
+   **vertical slice / prototype**, not the complete Handoff 02 game; elemental chemistry, camps/expanded combat,
+   proper shrine puzzles, full regions/dungeons/abilities, edit-on-screen data files and face art are still open
+   (listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`).
+2. **Data table.** New `ds/engine/stevie3d/source/cook_data.h`: `ING_DEF[6]` (MEADOW HERB, SUN PEPPER, STOUT SHROOM,
+   STORM BERRY, FROST MINT, HEART BEET with colour and world x/z) and `REC_DEF[6]` (HEARTY STEW, SPICY SKEWER, STORM
+   TONIC, FROST ELIXIR, EMBER BROTH, TRAIL MIX with two ingredient indices, heal, stamina, hearts and cold seconds).
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `ingState` 0 ready / 1 bag / 2 used, `ingT` regrow timer
+   (`ingRegrow` 60 s), `dishCount[REC_N]` (`dishCap` 3 per recipe), `recipe_ready()`, `coldShieldT`. `story_update`
+   picks ingredients by walking over them (`PICKED <name>`); `landmarks_update` regrows used nodes, cooks the first
+   matching recipe at the campfire (`COOKED <name>`, `cookTime` 2 s), auto-eats the first stored dish below 35% HP
+   with its heal/stamina/heart/cold effect and message, and cold guard blocks the high-altitude cold damage.
+   `draw_ingredients` draws the six plants; INV shows INGREDIENTS, DISHES, `CAMPFIRE: <name>` and `COLD nS`.
+4. **Cookbook page.** Tab bar is now 7 tabs (INV, MAP, SHRN, LEVEL, TUNE, STORY, COOK); `PG_COOK` = 6, `page_cycle`
+   counts to `PG_COOK + 1`, touch tabs and SELECT reach it. `cook_page()` lists recipes (name, effect, pair, count)
+   on the left and ingredients (name, READY IN WILD / IN BAG / REGROW nS) on the right, with the next recipe
+   highlighted gold.
+5. **Save.** Slot bytes 92-95 pack 6 ingredient states (2 bits each) + 6 dish counts (3 bits each) = 30 bits;
+   `SV_SLOT` stays 96 and the settings record stays 224 bytes. Old saves load with all ingredients ready and no
+   dishes. Byte 24 keeps the legacy dish total for old readers.
+6. **Build and pack.** Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **284,548 B md5
+   `fbd7f84f153ddd4400ac862252b90071`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,696,304 B md5
+   `cac464a59f3b2537c75c0c78d233dd31`, `unzip -t` clean**, NDS md5 inside matches, README has WP-7.129); both
+   READMEs updated.
+7. **Seen in DeSmuME.** Release ROM boots title (frame 120). New `ds/engine/stevie3d/cook_check.py` (release
+   ROM, 30 checks, all pass): new game has all ingredients ready and no dishes; walking onto MEADOW HERB and HEART
+   BEET picks them; campfire cooks HEARTY STEW and consumes both; SUN PEPPER + STOUT SHROOM cooks SPICY SKEWER;
+   pause -> RETURN TO MENU -> slot 1 reload restores dishes `[1,1,0,0,0,0]` and states `[2,2,2,0,0,2]`; SELECT
+   reaches COOK page 6; low HP eats HEARTY STEW (max HP 100 -> 110, HP 20 -> 100) then SPICY SKEWER (cold guard
+   89.8 s, stamina +30 on top of passive regen); used ingredients regrow to ready while bag items stay. Shots:
+   `shots/stevie3d_cook_page.png`, `shots/stevie3d_cook_cooked.png`, `shots/stevie3d_cook_cold_guard.png`. The
+   script writes positions/state through ELF symbols for teleports and setup; the shipped ROM has no test hooks.
+8. **NOT VERIFIED.** RG DS Plus, DraStic, real hardware, audio by ear, real-pad play; cartridge EEPROM power-off
+   saves (no save chip reported in DeSmuME here); cooking by walking the whole plateau by pad; cold guard by standing
+   in the cold band for its full 90 s; recipes are not editable on screen yet.
+
 ## 2026-12-16 - Freebuff - WP-7.128: BoTW Handoff 02 look foundation in Legend of Stevie
 
 Owner: "this is how I want you to expand upon the game" (attached `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`).

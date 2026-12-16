@@ -111,3 +111,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
    panel header prints the current time/weather from `look_time_now`/`look_wx_now`.
 5. Test hooks `START_X`, `START_Z`, `PAGE_START`, `SEL_START`, `TUNE_START` stay compile-time only; release defaults
    are 0, 18, 0, 0, 0. To test a fixed look without a hook build, use the TUNE page.
+
+
+## BoTW cooking in Legend of Stevie (WP-7.129)
+
+| Name | Purpose | Gotchas |
+| --- | --- | --- |
+| `ING_DEF[ING_N]`, `REC_DEF[REC_N]` in `source/cook_data.h` | six ingredient nodes (name, colour, x, z) and six recipes (two ingredient indices, heal, stam, hearts, cold, colour) | `a != b`; one item per node; edit names/effects here |
+| `ingState[ING_N]` | 0 ready in wild, 1 in bag, 2 used and regrowing | drawn only when 0; picked in `story_update`, consumed in `landmarks_update` |
+| `ingT[ING_N]`, `ingRegrow` (60 s) | regrow timer for used nodes | ticks inside `landmarks_update`, which does not run while Ash is dead |
+| `recipe_ready()` | first recipe whose pair is in the bag and whose count is under `dishCap` | table order decides which pair cooks first |
+| `dishCount[REC_N]`, `dish_total()`, `dishCap` (3) | dishes held per recipe | slot bytes 92-95 hold 6 ingredient states (2 bits) + 6 dish counts (3 bits) |
+| `coldShieldT` | cold guard seconds from a warm dish | blocks the high-altitude cold damage; shown as `COLD nS` on INV |
+| `cook_page()` | COOK tab (page 6): recipes left, ingredients right | 7 tabs now; `page_cycle` counts to `PG_COOK + 1` |

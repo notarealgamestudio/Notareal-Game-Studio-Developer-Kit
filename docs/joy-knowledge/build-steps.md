@@ -62,3 +62,16 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 3. To test wet climbing, start near the cold slope (`START_X=170 START_Z=-190`) in storm mode; expect
    `THE WET SLOPE SLIPS - CLIMBING COSTS MORE` and stamina draining 26/s while climbing.
 4. Note: the full run takes ~4 minutes for a day cycle and 45 s per AUTO weather change; use explicit modes in tests.
+
+
+## Cooking checks (WP-7.129)
+
+1. Run `python3 ds/engine/stevie3d/cook_check.py` (needs the built ELF at build/nr_stevie3d.elf and the ROM). It
+   starts slot 1, walks onto MEADOW HERB and HEART BEET, cooks HEARTY STEW and SPICY SKEWER at the fire, pauses and
+   reloads slot 1, opens the COOK page, eats dishes at low HP and checks regrow. Every check prints `ok`; screenshots
+   go to `/tmp/stv_cook_*.png`.
+2. The script writes game state through ELF symbols (`ingState`, `dishCount`, `ingT`, `px`, `pz`, `hp`, `stamina`);
+   the pickups and cooking themselves use the real pad-free game path. Do the low-HP and regrow checks at a quiet
+   spot away from fires, patrol posts and memories, or Ash dies and `landmarks_update` stops running.
+3. Evidence shots: `shots/stevie3d_cook_page.png` (cookbook, STORM TONIC highlighted), `shots/stevie3d_cook_cooked.png`
+   (COOKED SPICY SKEWER), `shots/stevie3d_cook_cold_guard.png` (COLD 90S after eating SPICY SKEWER).

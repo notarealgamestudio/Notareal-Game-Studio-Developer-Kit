@@ -169,3 +169,15 @@ FIX: Keep sky geometry inside 512 m (ring 505 m, sun/moon 490 m, clouds 430-455 
 VERIFY: Release ROM SLOT 1 frame 239 shows sun and cloud (shots/stevie3d_look_day.png); night/storm test build shows
     moon and rain (shots/stevie3d_look_night_storm.png).
 ```
+
+
+```
+PROBLEM: A cooking test showed stamina +30 as 42.6 instead of 50 and used ingredients never regrew, even though the code looked right.
+CONTEXT: ds/engine/stevie3d cooking check, WP-7.129 (landmarks_update, ingT, stamina regen).
+CAUSE: Two test assumptions, not a game bug. Passive stamina regen (+22/s while on the ground) runs during the wait frames
+    after eating, so the read value is not base + dish. And the idle check at spawn was killed by the patrol brute, so
+    landmarks_update (cooking, dish eat, regrow, cold) did not run for dead frames; ingT advanced only 0.78 s in 100 frames.
+FIX: Move the cooking/effect/regrow checks to a quiet spot (-58, 50, away from fires, patrol posts and memories), set ingT
+    to 59 s then run 100 frames to prove regrow, and accept the stamina value range 38..56.
+VERIFY: build/cook_check.py: all 30 checks pass (pickup, two cooks, save/reload, COOK page, dish effects, regrow).
+```

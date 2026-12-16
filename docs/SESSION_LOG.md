@@ -1,3 +1,32 @@
+## 2026-12-16 - Freebuff - WP-7.123: ICW cartridge save
+
+Owner: "fix icw cartridge save".
+
+Root cause: the shipped ICW ROM compiled `ds/icw_source/source/save.c`, which only wrote the FAT/DLDI file
+`/icw_save.bin`; DraStic does not patch a DLDI driver. The cartridge-record code only existed in
+`ds/engine/wrestling/source/stubs.c`, which ICW does not compile.
+
+1. **Cartridge save (`ds/icw_source/source/save.c`).** Chip first, old SD file as fallback. The record is a 512-byte
+   `[ICWS][len][crc][SaveData]` (`SV_MAGIC 0x53574349`, FNV-1a CRC; `SaveData` is 456 B, so the record is 468 B and
+   fits a 4 Kbit/512-byte chip). The type comes from `cardEepromGetType()` (1/2/3), else a far-end write/read probe
+   (type 2 then type 1) with three VBlank waits; failed probes are not cached, so a chip that is not ready at
+   `caw_init()` is found by the next save/load. Writes go in whole chip units (8/128/256 B), FLASH erases sector 0
+   first, and every write is read back and compared before it counts. `save_read()` tries the chip then the old
+   `[ICWJ][SaveData]` SD file; `save_write()` tries the chip then SD; the SD path calls
+   `dldiSetMode(DLDI_MODE_ARM9)` before `fatInitDefault()`.
+2. **Build, pack and checks.** BlocksDS build of `ds/icw_source`: `icw.nds` 2,266,500 B, md5
+   `8b71a29aaeffd2763de11fddde9e74b6`; copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and
+   `downloads/ROMs_2026-12-15/roms/NDS/ICW Indie Promotion.nds`. Rebuilt
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` (7,678,599 B, md5 `88c45bf3c316536331e72fe6daf04a6a`;
+   `unzip -t` clean; ICW md5 inside matches). Host simulation of `save.c` with a fake EEPROM/FAT passed: chip types
+   1/2/3 write/read and `[ICWS]` header/CRC, corrupt-chip rejection, far-end probe on an existing 4 Kbit save, old SD
+   load/write, write-failure fallback to SD, and empty/no-media. The release ROM boots in DeSmuME to the title menu.
+   Focused tests: `test_tasks` 36/0, `test_knowledge` 41/0, `test_fixes` 25/0, `test_docs` 86/0, `test_rom_markers`
+   34/0, `test_packfile` 14/0; `node tools/gen_taskboard.js --check` clean.
+3. **NOT VERIFIED.** A real cartridge chip save across a power-off, the RG DS Plus and DraStic. This workspace's
+   DeSmuME returns chip type -1 and does not accept cart writes from this homebrew ROM (the same emulator limit
+   recorded in `docs/SAVES.md`), so the chip path could only be simulated here.
+
 ## 2026-12-16 - Freebuff - WP-7.122: Jabroni Hawk and Tony Soprano: stuck skater, vert-ramp grinds, manuals, nose manuals and hand plants
 
 Owner: "okay the jabroni hawk and Tony Soprano both have a similar problem where you frequently get stuck and when you grind the vertical ramps you stopped moving, and also I'm having trouble with manuals nose manuals and hand plants again"

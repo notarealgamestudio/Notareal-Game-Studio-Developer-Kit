@@ -2993,10 +2993,10 @@
       "depends": [
         "WP-7.122"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-16",
-      "notes": "Claimed 2026-12-16 for the owner request 'fix icw cartridge save'."
+      "notes": "Done 2026-12-16. Shipped ds/icw_source/source/save.c now saves to the cartridge EEPROM/FLASH chip first ([ICWS][len][crc][SaveData], 512-byte record, write read-back verified after three VBlanks, type from cardEepromGetType or far-end probe retried when not ready), with the old SD /icw_save.bin ([ICWJ]) fallback and dldiSetMode(DLDI_MODE_ARM9). Built ICW 2,266,500 B md5 8b71a29aaeffd2763de11fddde9e74b6, copied to artifact and pack, rebuilt zip 7,678,599 B md5 88c45bf3c316536331e72fe6daf04a6a (unzip -t clean, ICW md5 inside matches). Host fake-EEPROM/FAT tests passed types 1/2/3, probe, corrupt-chip and SD fallback; ROM boots in DeSmuME. Not verified: real chip save across power-off, RG DS Plus/DraStic (DeSmuME gives no chip here)."
     }
   ]
 }

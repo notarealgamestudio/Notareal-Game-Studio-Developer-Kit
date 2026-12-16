@@ -8,7 +8,7 @@ Owner asked for this after the story slice: how do these three DS games keep a s
 | --- | --- | --- | --- |
 | Somari Maker | `ds/engine/maker2d` | cart chip first (packed record), SD file second | Added this session; built and booted, chip unproven here |
 | Legend Of Stevie | `ds/engine/stevie3d` | cart EEPROM: 224-byte shared settings + three 96-byte slots (`STS5`/`SLT5`), RAM mirror when no chip; old `STV4` migrates to slot 1 | Built and slot menu tested in DeSmuME with RAM mirror; chip path written, unproven (emulator returns type -1) |
-| Wrestling (ICW) | `ds/engine/wrestling` | was a stub that always failed | Cart EEPROM record (`WRVS`) added this session; built, not run |
+| Wrestling (ICW) | `ds/icw_source` | cart EEPROM/FLASH first (`[ICWS][length][crc][SaveData]`, 512-byte record, write verified after three VBlanks), old SD `/icw_save.bin` (`ICWJ`) fallback | Fixed 16 December 2026 (WP-7.123); ROM built and booted in DeSmuDE, chip path passed a host fake-EEPROM simulation; chip unproven in DeSmuME (returns type -1) and on the handheld |
 | Skateboarding (Glorified Crew) | `ds/engine/skate3d` | cart EEPROM with read-back, then a DLDI file as fallback | The most complete of the three; unchanged |
 
 ## 2. What a DS save can be
@@ -64,8 +64,9 @@ a code path that can be finished in this workspace.
 - Built: all three ROMs. `nr_stevie3d.nds` 136,068 B md5 `6d20b574b0f999a6bceadade47b3a8a5`; `nr_wrestling.nds`
   md5 `3aa85d87e225ece94e67a2849125bead`.
 - Seen: the save path refusing with a readable message in DeSmuME (type -1), and the tune page's honest line.
-- Not seen: any record surviving a restart, because no chip answers in this workspace. The wrestling save has never been
-  run at all — it is the skate3d pattern with the wait and the read-back, and it needs the owner's device to prove it.
+- Not seen in DeSmuME: any record surviving a restart, because no chip answers in this workspace. ICW's shipped save
+  is now the chip-first record with SD fallback (WP-7.123); a host test with a fake EEPROM covered types 1/2/3, the
+  far-end probe and fallback, but the handheld still has to prove a real chip save across power-off.
 
 ## 7. Somari Maker (added 14 December 2026)
 

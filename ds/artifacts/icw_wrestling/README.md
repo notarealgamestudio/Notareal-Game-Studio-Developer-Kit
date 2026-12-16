@@ -1,6 +1,14 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 16 December build (WP-7.122): 2,265,476 B, md5 `b4d9b477`. **Jabroni Hawk** fixes: X alone
+The file here is the latest 16 December build (WP-7.123): 2,266,500 B, md5 `8b71a29a`. **ICW cartridge save** fixes: the
+shipped ICW source now saves to the DS cartridge backup chip first (EEPROM/FLASH 512-byte record `[ICWS][length][crc][SaveData]`
+written from byte 0 in 8/128/256-byte units and verified by read-back after three VBlanks). `cardEepromGetType()` picks
+the type when it answers; otherwise a far-end write/read probe tries type 2 then type 1 and retries on later calls if
+the chip was not ready at boot. The old SD file `/icw_save.bin` (`ICWJ`) stays as a fallback and still loads; its
+DLDI driver now runs on the ARM9. Seen: the ROM builds and boots in DeSmuME (whose emulated chip does not answer this
+homebrew ROM), and chip types 1/2/3, the far-end probe, corrupted-chip fallback and old SD-file fallback passed a host
+simulation with a fake EEPROM and FAT file. Not verified: the RG DS Plus, DraStic, or a save surviving a power-off.
+**Jabroni Hawk** fixes: X alone
 on a vertical ramp coping is a travelling grind again (a direction plus X picks the lip rows), a rail/coping just left
 and the coping after a drop-in are locked out so held X cannot re-stick, lip balance has a 10-frame entry grace, A in a
 stall switches to the **HANDPLANT** pose and trick, and manuals/nose manuals have a 60-frame window, an 0.008 speed gate,

@@ -1786,3 +1786,27 @@ MANUAL (was NOSE MANUAL), DOWN+UP starts NOSE MANUAL, B gives MANUAL OLLIE; X al
 and `gpos`/`sx` advancing; LEFT+X enters AXLE STALL and A switches to gtype 25 HANDPLANT with the HANDPLANT trick;
 UP+LEFT+X enters gtype 25, survives holding UP+LEFT, auto drops at 40 stall frames and does not re-lock while X is held.
 NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, feel in the hands.
+
+## 2026-12-16 (WP-7.123): ICW cartridge save
+
+Owner: "fix icw cartridge save".
+
+- **Cause.** The shipped ICW source (`ds/icw_source/source/save.c`) still wrote only the FAT/DLDI file
+  `/icw_save.bin` (`[ICWJ][SaveData]`). DraStic does not patch a DLDI driver, so a save on the owner's RG DS Plus did
+  nothing. Earlier cartridge-record code lived only in `ds/engine/wrestling/source/stubs.c`, which ICW does not compile.
+- **Fix (`save.c`).** Chip first, SD fallback:
+  - `[ICWS][len][crc][data]` record (`SV_MAGIC 0x53574349`, FNV-1a CRC) in a 512-byte `SvRec` at offset 0; `SaveData` is
+    456 bytes so the record is 468 bytes and fits a 4 Kbit (512-byte) chip.
+  - Chip type from `cardEepromGetType()` (1/2/3), else a write/read probe at the far end of the chip (type 2 first,
+    then type 1) with three VBlank waits. A failed probe is not cached, so a chip that is not ready at `caw_init()` is
+    found by the next save/load. Writes go in whole chip units (8/128/256 bytes), FLASH erases sector 0 first, and
+    every write is read back and compared before it counts.
+  - `save_read()` tries the chip record first, then the old SD format; `save_write()` writes the chip first, then the
+    SD file. The SD path uses `dldiSetMode(DLDI_MODE_ARM9)` before `fatInitDefault()`, matching the earlier freeze fix
+    in the skate engine.
+- **Checks.** BlocksDS build: `icw.nds` 2,266,500 B, md5 `8b71a29aaeffd2763de11fddde9e74b6`, copied to
+  `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack/zip. The release ROM boots in DeSmuME (title
+  menu reached; no chip there). A host test against a fake EEPROM/FAT passed chip types 1/2/3 write/read, the far-end
+  probe on an existing 4 Kbit save, corrupted-chip fallback to the old SD file, write-failure fallback to the SD file,
+  and the empty/no-media case. NOT VERIFIED: a real chip save across power-off, RG DS Plus/DraStic. This workspace's
+  DeSmuME returns chip type -1 and does not accept cart writes from homebrew (same limit recorded in `docs/SAVES.md`).

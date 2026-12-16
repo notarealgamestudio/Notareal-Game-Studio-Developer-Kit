@@ -217,3 +217,12 @@ CAUSE: foe_update ran ground(), sight and patrol math for all 9 foes every frame
 FIX: Camp guards beyond 40 m from the player return at the top of foe_update; cleared camp guards stay dead. Frame pacing at the fire stone returned to 57 frames per 65 cycles and chem_check.py 34/34 passed.
 VERIFY: camp_check.py 30/30, chem_check.py 34/34, cook_check.py 30/30, shrine_check.py 35/35; camp centres 57-58 frames per 65 cycles.
 ```
+
+
+```
+PROBLEM: After adding region discovery, cook_check.py failed "cook message names the dish" and msgBuf showed "REGION: WHISPER GROVE".
+CONTEXT: ds/engine/stevie3d main.c landmarks_update, WP-7.133; cook_check teleports to the campfire at (-9,14) in WHISPER GROVE.
+CAUSE: Region/token logic ran at the end of landmarks_update, so the region banner overwrote the COOKED message set earlier in the same frame.
+FIX: Move the region/token block to the top of landmarks_update (right after the coldShieldT timer), so cook, shrine and tower messages win in the same frame.
+VERIFY: cook_check.py 30/30 and region_check.py all pass on the release ROM.
+```

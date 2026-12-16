@@ -714,3 +714,21 @@ with `ds/engine/stevie3d/camp_check.py` (30 checks pass) and shots `shots/stevie
 `stevie3d_camp_cleared.png`, `stevie3d_camp_chest.png`; `chem_check.py` 34/34, `cook_check.py` 30/30 and
 `shrine_check.py` 35/35 still pass. Camps are a C table, not yet editable on screen. Not verified: RG DS Plus, DraStic,
 real hardware, audio, real-pad play, EEPROM power-off saves, full-health camp fights, camps 2 and 3 cleared end to end.
+
+
+## 2026-12-16 — BoTW Handoff 02 regions, tokens and spin attack (WP-7.133)
+
+Sixth Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/region_data.h` splits the
+plateau into eight named regions (4 x 2 grid: SUNKEN DESERT, WHISPER GROVE, PLATEAU HEART, GREENWILD GROVE, ASHEN
+WILDS, TOWER HILLS, SOUTH FIELDS, STARFALL SPIRE) with one collectible gold token in each. Entering a region shows
+`REGION: <NAME> - DISCOVERED` and marks it discovered; collecting a token shows `REGION TOKEN n/8`; the eighth
+unlocks the spin attack (`TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)`). Holding A for 0.55 s with the spin unlocked
+does a 360-degree spin (35 stamina, heavy damage to every foe within 3.6 m, also lights glyphs/runes and hits
+guardians). The MAP page shows the current region, `REGIONS x/8`, `TOKENS y/8`, boundary lines and token markers.
+Regions save in slot byte 19 and tokens in slot byte 25 (`SV_SLOT` stays 96, settings 224; old saves load none).
+Release ROM at this point: 294,788 B md5 `5a84d4a458ce82d4e20971d63ad0d26a`. Seen in DeSmuME with
+`ds/engine/stevie3d/region_check.py` (all checks pass) and shots `shots/stevie3d_region_banner.png`,
+`stevie3d_region_token.png`, `stevie3d_region_spin.png`, `stevie3d_region_map.png`; `camp_check.py` 30/30,
+`chem_check.py` 34/34, `cook_check.py` 30/30 and `shrine_check.py` 35/35 still pass. Regions/tokens are a C table,
+not yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off
+saves, walking all regions by pad, spin on groups/guardians/glyphs.

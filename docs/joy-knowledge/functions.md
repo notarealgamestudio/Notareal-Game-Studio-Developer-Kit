@@ -163,3 +163,15 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `foe_init_all()` | resets all 9 foes; cleared camp guards start dead | call after `slot_unpack` in `slot_start` |
 | `campCleared[3]`, `campChest[3]`, `campReward` | camp clear flags, chest opened flags, max HP reward (20) | saved in bytes 80 bits 4-6, 81 bits 6-7, 84 bit 6; byte 83 is staminaMax high byte |
 | `draw_camps()` | tent, camp fire and reward chest within 26 m | keep prop boxes lean; far camp guards skip `foe_update` beyond 40 m |
+
+
+## BoTW regions, tokens and spin attack in Legend of Stevie (WP-7.133)
+
+| Name | Purpose | Gotchas |
+| --- | --- | --- |
+| `REGION_DEF[8]` in `source/region_data.h` | eight region names and one token position each | 4 x 2 grid: 96 m columns, north row z >= 0, south row z < 0 |
+| `region_at(x,z)`, `regionMask`, `regionCur` | current region and discovered bits | north row 0..3, south row 4..7; saved in slot byte 19 |
+| `tokenMask`, `token_count()` | collected token bits and count | saved in slot byte 25; all 8 bits unlock the spin |
+| `spinUnlocked`, `spinTime` | spin attack unlock flag and 0.55 s duration | derived from `tokenMask == 0xFF`; no extra save bit |
+| `start_swing(2)` / `swHeavy == 2` | 360-degree spin: 35 stamina, 2 wear, 3.6 m reach | use `minDot = -1.01f` so a foe directly behind (dot -1.0) is hit |
+| `draw_region_tokens()` | uncollected tokens as two crossed gold quads within 26 m | keep it to two quads per token for frame pacing |

@@ -21,6 +21,7 @@
 #include "chem_data.h"
 #include "shrine_data.h"
 #include "camp_data.h"
+#include "region_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -552,6 +553,7 @@ static void cook_page(void);
 static float lightDmg = 16.0f, heavyDmg = 36.0f;
 static float lightReach = 2.6f, heavyReach = 3.3f;
 static float lightTime = 0.34f, heavyTime = 0.62f;
+static float spinTime = 0.55f;             // spin attack duration (unlocked by all 8 region tokens)
 static float wearMax = 30.0f;               // sword swings before it breaks: 1 a light swing, 3 a heavy one
 static float chestBonus = 25.0f;
 static float walkSpd = 5.0f, runSpd = 9.0f, jumpV = 7.4f;
@@ -657,6 +659,19 @@ static u8 shrineGlyph[SHRINE_N][SHRINE_GLYPHS];
 static u8 swHitGlyph[SHRINE_N][SHRINE_GLYPHS];
 static float shrineStamina = 25.0f;     // stamina vessel per cleared shrine (TUNE row)
 static int shrineNeed = SHRINE_GLYPHS;  // lit glyphs needed before the pad opens (TUNE row)
+// BoTW 02 regions (region_data.h): eight named regions, one token each, spin attack when all tokens are found.
+static u8 regionMask, tokenMask;        // discovered regions (slot byte 19), collected tokens (slot byte 25)
+static int regionCur = -1;              // current region index, -1 until the first frame
+static int spinUnlocked;                // true when all 8 tokens are collected
+static int region_at(float x, float z)
+{
+    int ix = (int)((x + SPAN * 0.5f) / 96.0f);
+    if (ix < 0) ix = 0; if (ix > 3) ix = 3;
+    int iz = z < 0.0f ? 4 : 0;              // north row 0..3, south row 4..7 (matches REGION_DEF)
+    return iz + ix;
+}
+static int region_count(void) { int n = 0; for (int i = 0; i < REGION_N; i++) if ((regionMask >> i) & 1) n++; return n; }
+static int token_count(void) { int n = 0; for (int i = 0; i < REGION_N; i++) if ((tokenMask >> i) & 1) n++; return n; }
 static int shrine_glyphs_done(int i)
 {
     int n = 0;
@@ -805,6 +820,12 @@ static void look_update(float dt)
 static float sw_angle(void)
 {
     if (swT <= 0.0f) return 0.0f;
+    if (swHeavy == 2)                              // spin attack: one full turn around Ash
+    {
+        float k = swT / spinTime;
+        if (k > 1.0f) k = 1.0f;
+        return k * 6.2831853f;
+    }
     float k = swT / (swHeavy ? heavyTime : lightTime);
     if (k > 1.0f) k = 1.0f;
     k = k * k * (3.0f - 2.0f * k);                 // ease in and out, no per-frame trigonometry table needed
@@ -813,10 +834,10 @@ static float sw_angle(void)
 static void start_swing(int heavy)
 {
     if (swT > 0.0f || hp <= 0.0f || blocking || broken) return;
-    float cost = heavy ? 20.0f : 4.0f;
+    float cost = heavy == 2 ? 35.0f : (heavy ? 20.0f : 4.0f);
     if (stamina < cost) return;
     stamina -= cost;
-    dur -= heavy ? 3 : 1;                      // the sword wears out; a broken one swings no more
+    dur -= heavy == 2 ? 2 : (heavy ? 3 : 1);   // the sword wears out; a broken one swings no more
     if (dur <= 0) { dur = 0; broken = 1; }
     // a small aim assist: the swing turns Ash toward the nearest live enemy inside 4 m, so the pad alone can land a hit
     float best = 16.0f; int bi = -1;
@@ -1176,6 +1197,33 @@ static void landmarks_update(float dt)
     if (cookT > 0.0f) cookT -= dt;
     if (brewT > 0.0f) brewT -= dt;
     if (coldShieldT > 0.0f) { coldShieldT -= dt; if (coldShieldT < 0.0f) coldShieldT = 0.0f; }
+    // Regions: entering a region shows its name and marks it discovered; each region has one token.
+    {
+        int r = region_at(px, pz);
+        if (r != regionCur)
+        {
+            regionCur = r;
+            int fresh = !((regionMask >> r) & 1);
+            if (fresh) { regionMask |= (u8)(1 << r); svDirty = 1; }
+            sprintf(msgBuf, "REGION: %s%s", REGION_DEF[r].name, fresh ? " - DISCOVERED" : "");
+            msg = msgBuf; msgT = 2.8f;
+        }
+        for (int i = 0; i < REGION_N; i++)
+        {
+            if ((tokenMask >> i) & 1) continue;
+            float tx = REGION_DEF[i].tx - px, tz = REGION_DEF[i].tz - pz;
+            if (tx * tx + tz * tz >= 1.8f * 1.8f) continue;
+            tokenMask |= (u8)(1 << i); svDirty = 1;
+            int n = token_count();
+            if (tokenMask == 0xFF && !spinUnlocked)
+            {
+                spinUnlocked = 1;
+                sprintf(msgBuf, "TOKEN %d/8 - SPIN ATTACK UNLOCKED (HOLD A)", n);
+            }
+            else sprintf(msgBuf, "REGION TOKEN %d/8: %s", n, REGION_DEF[i].name);
+            msg = msgBuf; msgT = 3.4f;
+        }
+    }
     for (int i = 0; i < ING_N; i++) if (ingState[i] == ING_USED)
     {
         ingT[i] += dt;
@@ -1604,16 +1652,19 @@ static void combat_update(float dt)
     if (swT > 0.0f)
     {
         swT += dt;
-        float a0 = swHeavy ? 0.20f : 0.07f, a1 = swHeavy ? 0.40f : 0.18f;
+        float a0 = swHeavy == 2 ? 0.12f : (swHeavy ? 0.20f : 0.07f);
+        float a1 = swHeavy == 2 ? 0.42f : (swHeavy ? 0.40f : 0.18f);
+        float reach = swHeavy == 2 ? 3.6f : (swHeavy ? heavyReach : lightReach);
+        float minDot = swHeavy == 2 ? -1.01f : (swHeavy ? 0.30f : 0.62f);
         if (swT >= a0 && swT <= a1)
         {
             for (int i = 0; i < FOE_ALL; i++)
             {
                 if (swHit[i] || foe[i].state == FOE_DEAD) continue;
                 float rx = foe[i].x - px, rz = foe[i].z - pz, d = sqrtf(rx * rx + rz * rz);
-                if (d >= (swHeavy ? heavyReach : lightReach)) continue;
+                if (d >= reach) continue;
                 float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
-                if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(i, swHeavy); swHit[i] = 1; }
+                if (dot > minDot) { hit_foe(i, swHeavy == 2 ? 1 : swHeavy); swHit[i] = 1; }
             }
             for (int s = 0; s < SHRINE_N; s++)
             {
@@ -1623,28 +1674,28 @@ static void combat_update(float dt)
                     if (shrineGlyph[s][g] || swHitGlyph[s][g]) continue;
                     float rx = shrine[s].x + SHRINE_PUZ[s].g[g].ox - px, rz = shrine[s].z + SHRINE_PUZ[s].g[g].oz - pz;
                     float dd = sqrtf(rx * rx + rz * rz);
-                    if (dd >= (swHeavy ? heavyReach : lightReach) + 0.5f) continue;
+                    if (dd >= reach + 0.5f) continue;
                     float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
-                    if (dot > (swHeavy ? 0.10f : 0.35f)) { light_glyph(s, g); swHitGlyph[s][g] = 1; }
+                    if (dot > (swHeavy == 2 ? -1.01f : (swHeavy ? 0.10f : 0.35f))) { light_glyph(s, g); swHitGlyph[s][g] = 1; }
                 }
             }
             for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++)
             {
                 if (runeLit[d][i] || swHitRune[d][i]) continue;
                 float rx = DUN[d].runeX[i] - px, rz = DUN[d].runeZ[i] - pz, dd = sqrtf(rx * rx + rz * rz);
-                if (dd >= (swHeavy ? heavyReach : lightReach) + 0.4f) continue;
+                if (dd >= reach + 0.4f) continue;
                 float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
-                if (dot > (swHeavy ? 0.10f : 0.35f)) { light_rune(d, i); swHitRune[d][i] = 1; }
+                if (dot > (swHeavy == 2 ? -1.01f : (swHeavy ? 0.10f : 0.35f))) { light_rune(d, i); swHitRune[d][i] = 1; }
             }
             for (int d = 0; d < DUN_N; d++)
             {
                 GuardState *gs = &guard[d];
                 if (swHitG[d] || gs->state == GD_CLEANSED) continue;
                 float rx = gs->x - px, rz = gs->z - pz, dd = sqrtf(rx * rx + rz * rz);
-                if (dd < (swHeavy ? heavyReach : lightReach) + 2.0f)
+                if (dd < reach + 2.0f)
                 {
                     float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
-                    if (dot > (swHeavy ? 0.10f : 0.35f)) { hit_guardian(d, swHeavy); swHitG[d] = 1; }
+                    if (dot > (swHeavy == 2 ? -1.01f : (swHeavy ? 0.10f : 0.35f))) { hit_guardian(d, swHeavy == 2 ? 1 : swHeavy); swHitG[d] = 1; }
                 }
             }
             if (!swHitChest && !chest.open)
@@ -1667,7 +1718,7 @@ static void combat_update(float dt)
                 swHitCamp[c] = 1;
             }
         }
-        if (swT > (swHeavy ? heavyTime : lightTime)) swT = 0.0f;
+        if (swT > (swHeavy == 2 ? spinTime : (swHeavy ? heavyTime : lightTime))) swT = 0.0f;
     }
     for (int c = 0; c < CAMP_N; c++) if (!campCleared[c])
     {
@@ -2350,6 +2401,25 @@ static void draw_beacon(void)
     qbox_sc(dx, gy + 0.15f, dz, 0.60f, 0.22f, 0.60f, 0.0f, 1.0f, base);
     qbox_sc(dx, gy + 10.3f * pulse, dz, 0.46f, 0.18f, 0.46f, 0.0f, 1.0f, gold);
 }
+static void draw_region_tokens(void)
+{
+    for (int i = 0; i < REGION_N; i++)
+    {
+        if ((tokenMask >> i) & 1) continue;
+        float wx = REGION_DEF[i].tx, wz = REGION_DEF[i].tz;
+        float cx = wx - px, cz = wz - pz;
+        if (cx * cx + cz * cz > 26.0f * 26.0f) continue;
+        float cy = ground(wx, wz) - py + 0.85f + 0.12f * sinf(frames * 0.08f + i);
+        u16 col = RGB15(31, 26, 8) | BIT(15);
+        float hw = 0.22f, y0 = cy - 0.28f, y1 = cy + 0.28f;
+        v16 ax = floattov16((cx - hw) * SC), bx = floattov16((cx + hw) * SC), zz = floattov16(cz * SC);
+        v16 x1 = floattov16(cx * SC), za = floattov16((cz - hw) * SC), zb = floattov16((cz + hw) * SC);
+        v16 yb = floattov16(y0 * SC), yt = floattov16(y1 * SC);
+        glColor(col);
+        glVertex3v16(ax, yb, zz); glVertex3v16(bx, yb, zz); glVertex3v16(bx, yt, zz); glVertex3v16(ax, yt, zz); polyCount++; vertCount += 4;
+        glVertex3v16(x1, yb, za); glVertex3v16(x1, yb, zb); glVertex3v16(x1, yt, zb); glVertex3v16(x1, yt, za); polyCount++; vertCount += 4;
+    }
+}
 static void draw_camps(void)
 {
     u16 cloth = RGB15(18, 14, 10) | BIT(15), dark = RGB15(10, 8, 6) | BIT(15);
@@ -2414,6 +2484,7 @@ static void draw_ruins_and_player(void)
     draw_chest();
     draw_camps();
     draw_tokens();
+    draw_region_tokens();
     draw_ingredients();
     draw_chem_nodes();
     draw_memories();
@@ -2706,6 +2777,9 @@ static void map_page(void)
     text(4, 29, "MAP - EXPLORED AREAS", gold);
     sprintf(b, "%d%%", explored_pct()); text(252 - (int)strlen(b) * 6, 29, b, wh);
     map_draw_terrain();
+    for (int i = 1; i < 4; i++) rect(8 + i * 32, 42, 1, 128, gr);
+    rect(8, 106, 128, 1, gr);
+    for (int i = 0; i < REGION_N; i++) if (!((tokenMask >> i) & 1)) map_marker(REGION_DEF[i].tx, REGION_DEF[i].tz, gold);
     map_marker(fire.x, fire.z, orange);
     map_marker(tower.x, tower.z, gold);
     for (int i = 0; i < SHRINE_N; i++) map_marker(shrine[i].x, shrine[i].z, shrine[i].done ? cyan : orange);
@@ -2735,11 +2809,11 @@ static void map_page(void)
         rect(x - 1, y - 1, 3, 3, wh);
         rect(x - 4, y, 9, 1, cyan); rect(x, y - 4, 1, 9, cyan);
     }
-    text(144, 42, hero ? "STEVIE" : "ASH", hero ? (RGB15(28, 10, 8) | BIT(15)) : wh);
-    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(144, 52, b, wh);
-    sprintf(b, "Y %d", (int)py); text(144, 62, b, gr);
-    text(144, 72, horseTamed ? "HORSE TAMED" : (game_percent() >= (int)horsePct ? "HORSE READY" : "HORSE WILD"), gr);
-    text(144, 82, tower.done ? "MAP REVEALED" : "TOWER HIDDEN", gold);
+    text(144, 42, regionCur >= 0 ? REGION_DEF[regionCur].name : "UNKNOWN", gold);
+    sprintf(b, "REGIONS %d/%d", region_count(), REGION_N); text(144, 52, b, wh);
+    sprintf(b, "TOKENS %d/%d", token_count(), REGION_N); text(144, 62, b, token_count() == REGION_N ? cyan : wh);
+    sprintf(b, "X %d Z %d", (int)px, (int)pz); text(144, 72, b, wh);
+    sprintf(b, "Y %d", (int)py); text(144, 82, b, gr);
     {
         u16 cols[8] = { cyan, RGB15(18, 12, 7) | BIT(15), orange, gold, RGB15(7, 18, 8) | BIT(15),
                         RGB15(11, 24, 13) | BIT(15), RGB15(30, 25, 11) | BIT(15), RGB15(15, 20, 29) | BIT(15) };
@@ -3105,7 +3179,7 @@ static void step(float dt)
         else
         {
             if ((kh & KEY_A) && !talkOn) { if (!aWas) aHold = 0.0f; aHold += dt; }
-            else { if (aWas && !talkOn) start_swing(aHold >= 0.26f); aHold = 0.0f; }
+            else { if (aWas && !talkOn) start_swing(spinUnlocked && aHold >= 0.55f ? 2 : (aHold >= 0.26f)); aHold = 0.0f; }
             aWas = (kh & KEY_A) ? 1 : 0;
         }
     }
@@ -4240,8 +4314,9 @@ static void slot_pack(u8 *buf)
     for (int g = 0; g < SHRINE_GLYPHS; g++) if (shrineGlyph[0][g]) f4 |= (u8)(1 << (4 + g));   // bits 4-6: shrine 1 glyphs
     f4 |= (u8)(((stamIdx >> 4) & 1) << 7);
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
-    w16b(buf + 18, (u16)dur); ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
-    w16b(buf + 24, (u16)dish_total());
+    buf[18] = (u8)dur; buf[19] = regionMask;
+    ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
+    buf[24] = (u8)dish_total(); buf[25] = tokenMask;
     ws16b(buf + 26, f2scale(ghostX, 10)); ws16b(buf + 28, f2scale(ghostZ, 10));
     ws16b(buf + 30, f2scale(lantern.x, 10)); ws16b(buf + 32, f2scale(lantern.z, 10));
     ws16b(buf + 34, f2scale(coat.x, 10)); ws16b(buf + 36, f2scale(coat.z, 10));
@@ -4352,7 +4427,7 @@ static void slot_unpack(const u8 *buf)
     lookDay = ((float)r16b(buf + 90) - 500.0f) / 1000.0f;
     if (lookDay < -0.01f || lookDay >= 4.0f) lookDay = 1.0f;
     lookFlashT = 0.0f; lookFlash = 0.0f; lookWetWarned = 0;
-    dur = (int)r16b(buf + 18);
+    dur = (int)buf[18]; regionMask = buf[19]; tokenMask = buf[25]; spinUnlocked = (tokenMask == 0xFF); regionCur = -1;
     maxhp = (float)rs16b(buf + 20) / 10.0f;
     hp = (float)rs16b(buf + 22) / 10.0f;
     if (maxhp < 25.0f) maxhp = 100.0f;
@@ -4386,6 +4461,7 @@ static void reset_game_state(void)
     swordElem = ELEM_NONE;
     chest.open = 0; chest.t = 0.0f;
     for (int c = 0; c < CAMP_N; c++) { campCleared[c] = 0; campChest[c] = 0; }
+    regionMask = 0; tokenMask = 0; regionCur = -1; spinUnlocked = 0;
     tower.done = 0;
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
     for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) shrineGlyph[s][g] = 0;

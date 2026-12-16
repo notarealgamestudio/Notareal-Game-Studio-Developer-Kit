@@ -3178,10 +3178,10 @@
    "depends": [
     "WP-7.132"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed 2026-12-16 by Freebuff: eight named regions, discovery banner, per-region tokens, spin attack unlock, saved progress."
+   "notes": "Done 2026-12-16 by Freebuff. region_data.h REGION_DEF[8] (4x2 grid: SUNKEN DESERT, WHISPER GROVE, PLATEAU HEART, GREENWILD GROVE, ASHEN WILDS, TOWER HILLS, SOUTH FIELDS, STARFALL SPIRE) with one token each; main.c regionMask/tokenMask/regionCur/spinUnlocked, region_at/region_count/token_count, spinTime 0.55; landmarks_update at top shows REGION: <NAME> - DISCOVERED and collects tokens within 1.8 m (REGION TOKEN n/8; eighth shows TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)); draw_region_tokens two crossed gold quads; step A hold >= 0.55 s calls start_swing(2) when unlocked (35 stamina, 2 wear, swHeavy 2, full-turn sw_angle, 3.6 m reach, minDot -1.01f all-around hits, heavy damage 36); MAP page shows current region, REGIONS x/8, TOKENS y/8, boundary lines and token markers; regions save in slot byte 19, tokens in byte 25 (SV_SLOT 96, settings 224; old saves load 0), spin derived from tokenMask==0xFF. Release ROM 294,788 B md5 5a84d4a458ce82d4e20971d63ad0d26a; zip 7,706,313 B md5 87401e221c24ca697bca5c1bf7f42946 (unzip clean, NDS md5 matches). region_check.py all checks pass; camp_check 30/30, chem_check 34/34, cook_check 30/30, shrine_check 35/35 pass; shots/stevie3d_region_banner.png, stevie3d_region_token.png, stevie3d_region_spin.png, stevie3d_region_map.png; docs, joy-knowledge, nrknowledge, nrfixes, tasks and taskboard updated. Limits: symbol-assisted teleports and foe state/hp setup, no test hooks in release ROM; walking all regions by pad not tested; spin on groups/guardians/glyphs not tested; region table not editable on screen; not tested on RG DS Plus, DraStic, real hardware, audio, EEPROM power-off."
   },
   {
    "id": "WP-7.134",

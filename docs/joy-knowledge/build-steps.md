@@ -113,3 +113,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 2. Foe layout for symbol reads: 10 floats (x,z,y,yaw,t,anim,hurt,lost,guard,gcd) = 40 bytes, 6 ints (hp,state,post,
    kind,guarding,broke) at 40..63, 3 bytes (elem,camp,campSlot) at 64..66, 2 floats at 68..75; size 76.
 3. Re-check frame pacing at the fire stone (-24,6) and at each camp centre after changing camp guards or props.
+
+
+## Region and spin checks (WP-7.133)
+
+1. Run `python3 ds/engine/stevie3d/region_check.py`. It starts slot 1, checks spawn region discovery, checks a long
+   A hold before unlock is a heavy swing that misses a foe behind Ash, teleports through all eight regions and
+   checks each banner and discovered bit, collects the eight tokens and checks the eighth unlocks the spin, checks a
+   long A hold after unlock is a spin that hits the foe behind Ash (hp 100 -> 64), saves and reloads (regions,
+   tokens, spin unlock, spin still hits), then opens the MAP page with the slate.
+2. The emulator advances about half a game step per `cycle`; hold A for 100 cycles to pass the 0.55 s spin hold, and
+   wait about 20 cycles after a teleport before a screenshot so the 10 Hz bottom-screen HUD refreshes.
+3. Spin `minDot` is -1.01f: a foe directly behind Ash gives dot exactly -1.0 and strict `>` would miss it.

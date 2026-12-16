@@ -114,6 +114,8 @@ elemental chemistry (five charge stones, fire/water/ice/lightning/wind sword sta
 `chem_data.h`, rain + lightning chain shock, wildfire and frozen solid, sword element saved in slot byte 15 bits
 3-5), WP-7.131 shrine puzzles (three glyph stones around each pad in `shrine_data.h`, element-locked glyphs,
 sealed pads, stamina vessels, glyph progress saved in spare slot bits, TUNE rows `SHRINE STAMINA +` and `SHRINE
-GLYPHS NEEDED`) and WP-7.132 enemy camps (three camps in `camp_data.h`, two linked guards each, tent, camp fire,
-locked/cleared reward chest for +20 max HP, camp flags saved in spare slot bits). That document also lists what is
-still open; the build remains a vertical slice, not a complete game.
+GLYPHS NEEDED`), WP-7.132 enemy camps (three camps in `camp_data.h`, two linked guards each, tent, camp fire,
+locked/cleared reward chest for +20 max HP, camp flags saved in spare slot bits) and WP-7.133 regions/tokens/spin
+(eight named regions and one token each in `region_data.h`, discovery banners, map readout, 360-degree spin attack
+unlocked by all eight tokens, regions/tokens saved in slot bytes 19 and 25). That document also lists what is still
+open; the build remains a vertical slice, not a complete game.

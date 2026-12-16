@@ -1,11 +1,34 @@
-# Breath of the Wild Handoff 02 (v2) — build status, enemy camps, shrine puzzles, elemental chemistry, cooking and look
+# Breath of the Wild Handoff 02 (v2) — build status, regions/tokens/spin, enemy camps, shrine puzzles, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Five slices
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Six slices
 are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129),
-elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131) and enemy
-camps with linked guards and reward chests (WP-7.132). Expanded combat, full regions/dungeons/abilities roster,
-edit-on-screen data files and face art of Handoff 02 are still open.
+elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131), enemy
+camps with linked guards and reward chests (WP-7.132) and eight named regions with tokens and the spin attack
+(WP-7.133). Expanded combat, dungeons/other abilities, edit-on-screen data files and face art of Handoff 02 are
+still open.
+
+## What is in this build (WP-7.133 regions, tokens and spin attack)
+
+- **Data table** `ds/engine/stevie3d/source/region_data.h`: `REGION_DEF[8]` names the eight regions and places one
+  token in each. The plateau is a 4 x 2 grid: 96 m columns across x -192..192 and two 192 m rows (north z >= 0,
+  south z < 0). North row: SUNKEN DESERT, WHISPER GROVE, PLATEAU HEART, GREENWILD GROVE. South row: ASHEN WILDS,
+  TOWER HILLS, SOUTH FIELDS, STARFALL SPIRE.
+- **Discovery banner:** entering a region shows `REGION: <NAME> - DISCOVERED` on first entry (and `REGION: <NAME>`
+  on later entries) and sets its bit in `regionMask`. Spawn (0,18) is in PLATEAU HEART.
+- **Tokens:** each region has one floating gold token (two crossed quads, drawn within 26 m). Walking within 1.8 m
+  collects it (`REGION TOKEN n/8: <REGION>`). The eighth token shows `TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)`
+  and sets `spinUnlocked`.
+- **Spin attack:** with the spin unlocked, holding A for 0.55 s starts a 360-degree spin (`swHeavy == 2`, 0.55 s,
+  35 stamina, 2 sword wear). It hits every foe within 3.6 m for heavy damage (36), lights shrine glyphs and runes
+  within reach and hits guardians around Ash, ignoring facing. Before unlock the same hold is the normal heavy swing.
+- **Map readout:** the MAP page shows the current region name, `REGIONS x/8`, `TOKENS y/8`, region boundary lines
+  and gold markers for uncollected tokens.
+- **Save:** discovered regions use slot byte 19 and collected tokens use slot byte 25 (both were unused high bytes of
+  `dur` and `dish_total`; old saves load 0). `spinUnlocked` is derived from all 8 token bits. `SV_SLOT` stays 96,
+  settings stay 224 bytes.
+- **Not yet editable on screen:** region names, token positions and the spin time live in `region_data.h` /
+  `spinTime`; the TUNE page does not edit them yet.
 
 ## What is in this build (WP-7.132 enemy camps)
 
@@ -136,9 +159,21 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 
 ## Verified in DeSmuME (2026-12-16)
 
-- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **292,740 B md5
-  `98f1b5c647dc10cb8c2aec5a14ab9228`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
+- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **294,788 B md5
+  `5a84d4a458ce82d4e20971d63ad0d26a`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
   sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- Region check `ds/engine/stevie3d/region_check.py` (release ROM, all checks pass): new game discovers spawn region 2
+  PLATEAU HEART (`REGION: PLATEAU HEART - DISCOVERED`), no tokens and spin locked; before unlock a long A hold is a
+  heavy swing (swHeavy 1) that misses a foe behind Ash; walking into each of the eight regions shows its name and
+  marks it discovered (mask 0xff); collecting the eight tokens in order shows `REGION TOKEN n/8` and the eighth shows
+  `TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)`; after unlock a long A hold starts the spin (swHeavy 2) and hits the
+  foe behind Ash for 36 (hp 100 -> 64); save/RETURN TO MENU/slot 1 reload restores regions 0xff, tokens 0xff and
+  spin unlocked, and the spin still hits after reload; SELECT opens the MAP page with the slate
+  (`shots/stevie3d_region_banner.png`, `stevie3d_region_token.png`, `stevie3d_region_spin.png`,
+  `stevie3d_region_map.png`). The script teleports and sets foe state/hp through ELF symbols for setup; region/token
+  logic, A hold, spin hit, HUD, save and reload run through the game. The shipped ROM has no test hooks. Regressions
+  on the same ROM: `camp_check.py` 30/30, `chem_check.py` 34/34, `cook_check.py` 30/30 and `shrine_check.py` 35/35
+  pass.
 - Camp check `ds/engine/stevie3d/camp_check.py` (release ROM, 30 checks, all pass): new game has three camps uncleared,
   chests closed and reward +20; camp 1 guards are husk (100 HP) and archer (70 HP) on patrol; walking into camp 1
   wakes both guards together (`SOUTH CAMP ALERT - GUARDS WAKE`); the locked camp chest stays closed and shows `CAMP
@@ -193,8 +228,8 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 | Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | **Done (WP-7.130)** as a first pass; stones and reactions are a C table, not yet editable on screen; no grass fire, ice blocks or metal lightning |
 | Camps, enemy camps and expanded combat | **Camps done (WP-7.132)** as a first pass (three camps, linked guards, tent/fire/chest, saved flags); expanded combat moves/weapons and camp editing on screen are still open |
 | Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
-| Full regions, dungeons, abilities, collectibles, enemies, 8-region target | Not started |
-| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`), shrine glyphs (`shrine_data.h`) and camps (`camp_data.h`) are C tables |
+| Full regions, dungeons, abilities, collectibles, enemies, 8-region target | **Regions, collectibles and spin attack done (WP-7.133)** as a first pass (eight named regions, discovery banner, one token per region, map readout, spin attack); other abilities, more collectible kinds and the full dungeon/enemy roster are still open |
+| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`), shrine glyphs (`shrine_data.h`), camps (`camp_data.h`) and regions (`region_data.h`) are C tables |
 | Face art, new models and reference screenshots | Not started |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
@@ -214,4 +249,7 @@ by walking the plateau by pad; shrine 3 RIDGE was not cleared in the check (its 
 as shrine 2 and shrine 4); glyph drawing was checked for frame pacing at the fire stone and near shrine 1 only.
 Enemy camps were checked with symbol-assisted teleports and guard hp set to 1, not by walking in and fighting the
 full-health guards; only camp 1 was cleared and looted end to end (camps 2 and 3 were checked for linked wake only);
-camp frame pacing was measured at the three camp centres, not in every camera angle.
+camp frame pacing was measured at the three camp centres, not in every camera angle. Regions and tokens were
+checked with symbol-assisted teleports, not by walking the plateau by pad; the spin attack was checked on one foe
+behind Ash (not on groups, guardians or glyphs), and the map readout was checked in a screenshot, not by reading
+pixels in code.

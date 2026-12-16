@@ -1,3 +1,52 @@
+## 2026-12-16 - Freebuff - WP-7.133: BoTW Handoff 02 eight regions, region tokens and spin attack in Legend of Stevie
+
+Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.132).
+Claim commit `aaa02ef3` pushed to `main` before the work.
+
+1. **Scope.** Sixth slice of Handoff 02 v2: eight named regions, discovery, collectibles and an ability upgrade. The
+   build stays a **vertical slice / prototype**, not the complete Handoff 02 game; expanded combat, dungeons/other
+   abilities, edit-on-screen data files and face art are still open (listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`).
+2. **Data table.** New `ds/engine/stevie3d/source/region_data.h`: `REGION_DEF[8]` with names and one token position
+   each. Plateau split 4 x 2: 96 m columns across x -192..192 and two 192 m rows (north z >= 0, south z < 0). North:
+   SUNKEN DESERT, WHISPER GROVE, PLATEAU HEART, GREENWILD GROVE. South: ASHEN WILDS, TOWER HILLS, SOUTH FIELDS,
+   STARFALL SPIRE.
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `regionMask`, `tokenMask`, `regionCur`, `spinUnlocked`,
+   `region_at`, `region_count`, `token_count`; `spinTime` 0.55 s. `landmarks_update` (at the top, so cook/shrine/tower
+   messages win in the same frame) shows `REGION: <NAME> - DISCOVERED` on first entry and `REGION: <NAME>` later,
+   sets the discovered bit, and collects a token within 1.8 m (`REGION TOKEN n/8: <REGION>`; eighth shows
+   `TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)` and sets `spinUnlocked`). `draw_region_tokens` draws uncollected
+   tokens as two crossed gold quads within 26 m. Spin attack: step A hold >= 0.55 s calls `start_swing(2)` when
+   unlocked (cost 35 stamina, 2 wear, `swHeavy == 2`); `sw_angle` does a full turn; `combat_update` uses 3.6 m reach
+   and `minDot = -1.01f` (all around) for foes, glyphs, runes and guardians, heavy damage 36 to foes. MAP page shows
+   current region name, `REGIONS x/8`, `TOKENS y/8`, region boundary lines and gold token markers. Save: regions in
+   slot byte 19 (was unused high byte of `dur`), tokens in slot byte 25 (was unused high byte of `dish_total`), both
+   written as single bytes; `spinUnlocked` derived from `tokenMask == 0xFF`; `SV_SLOT` stays 96, settings 224.
+4. **Build and pack.** Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **294,788 B md5
+   `5a84d4a458ce82d4e20971d63ad0d26a`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,706,313 B md5
+   `87401e221c24ca697bca5c1bf7f42946`, `unzip -t` clean**, NDS md5 inside matches, `README.txt` has WP-7.133); both
+   READMEs updated.
+5. **Seen in DeSmuME.** New `ds/engine/stevie3d/region_check.py` (release ROM, all checks pass): spawn discovers
+   region 2 PLATEAU HEART (`REGION: PLATEAU HEART - DISCOVERED`), no tokens and spin locked; before unlock a long A
+   hold is a heavy swing (swHeavy 1) that misses a foe behind Ash; walking into each of the eight regions shows its
+   name and marks it discovered (mask 0xff); eight tokens collected in order (`REGION TOKEN n/8: <REGION>`), eighth
+   shows `TOKEN 8/8 - SPIN ATTACK UNLOCKED (HOLD A)`; after unlock a long A hold starts the spin (swHeavy 2) and hits
+   the foe behind Ash for 36 (hp 100 -> 64); save/RETURN TO MENU/slot 1 reload restores regions 0xff, tokens 0xff and
+   spin unlocked, and the spin still hits after reload; SELECT opens the MAP page with the slate. Shots:
+   `shots/stevie3d_region_banner.png`, `stevie3d_region_token.png`, `stevie3d_region_spin.png`,
+   `stevie3d_region_map.png`. Regressions on the same ROM: `camp_check.py` 30/30, `chem_check.py` 34/34,
+   `cook_check.py` 30/30, `shrine_check.py` 35/35 pass.
+6. **Limits and lessons.** The check teleports and sets foe state/hp through ELF symbols for setup; region/token
+   logic, A hold, spin hit, HUD, save and reload run through the game; shipped ROM has no test hooks. Region logic
+   first ran at the end of `landmarks_update` and overwrote the `COOKED ...` message on the same frame (cook_check
+   failed); it now runs at the top so cook/shrine/tower messages win. Spin `minDot` had to be -1.01f because a foe
+   directly behind Ash gives dot exactly -1.0 and strict `>` missed it. The emulator advances about half a game step
+   per `cycle`, so the spin test holds A for 100 cycles (not 40) to pass 0.55 s, and HUD shots wait 20 cycles for the
+   10 Hz bottom-screen refresh. Not verified: RG DS Plus, DraStic, real hardware, audio by ear, real-pad play, EEPROM
+   power-off saves, walking all regions by pad, spin on groups/guardians/glyphs, region data editable on screen. Docs
+   (BOTW2, LEGEND_OF_STEVIE, BOTW, SESSION_LOG), joy-knowledge files, `ds/kit/nrknowledge.js`, `ds/kit/nrfixes.js`,
+   `docs/plan/tasks.json` (WP-7.133 done) and the taskboard updated.
+
 ## 2026-12-16 - Freebuff - WP-7.132: BoTW Handoff 02 enemy camps (linked guards, tent/fire, reward chest, saved flags) in Legend of Stevie
 
 Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.131).

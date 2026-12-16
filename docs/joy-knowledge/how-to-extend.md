@@ -173,3 +173,16 @@ shield test turns that into the direction of the blow and blocks it when it come
    (it is the high byte of `staminaMax`).
 3. Camp guards are `foe[FOE_N + c * CAMP_GUARDS + g]`; use `FOE_ALL` for combat/draw/collision loops and keep `FOE_N`
    for save/settings/level-page loops. Far camp guards skip `foe_update` beyond 40 m to protect frame pacing.
+
+
+## Change a region, token or the spin attack
+
+1. Edit `ds/engine/stevie3d/source/region_data.h`: `REGION_DEF[i]` has `name` and token position `tx, tz`. The
+   region index comes from `region_at(x,z)`: 96 m columns across x -192..192, north row (z >= 0) indices 0..3 and
+   south row (z < 0) indices 4..7.
+2. Discovered regions save in slot byte 19 and collected tokens in slot byte 25 (both were unused high bytes of
+   `dur` and `dish_total`; old saves load 0). `spinUnlocked` is derived from `tokenMask == 0xFF`, so there is no
+   extra save bit.
+3. The spin attack is `start_swing(2)` (step A hold >= 0.55 s when unlocked): cost 35 stamina, 2 wear, `spinTime`
+   0.55 s, 3.6 m reach and `minDot = -1.01f` for all-around hits. Keep the region/token block at the top of
+   `landmarks_update` so cook/shrine/tower messages are not overwritten.

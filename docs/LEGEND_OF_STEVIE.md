@@ -700,3 +700,17 @@ with glyph progress in spare slot bits (`SV_SLOT` stays 96, settings 224). Relea
 shots `shots/stevie3d_shrine_glyphs.png`, `stevie3d_shrine_cleared.png`, `stevie3d_shrine_tune.png`. Glyphs are a C
 table, not yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM
 power-off saves.
+
+
+## 2026-12-16 — BoTW Handoff 02 enemy camps (WP-7.132)
+
+Fifth Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/camp_data.h` defines three camps
+(SOUTH CAMP 60,-20 husk+archer; WEST CAMP -70,-10 husk+brute; NORTH CAMP 70,60 archer+brute) with two guards each,
+tent, camp fire and reward chest. Walking within 10 m wakes both guards together; the camp chest is locked until both
+guards are down; a swing at the cleared chest opens it once for +20 max HP. Cleared camps stay cleared and their
+guards stay down. Camp flags save in spare slot bits (byte 80 bits 4-6, byte 81 bits 6-7, byte 84 bit 6; `SV_SLOT`
+stays 96, settings 224). Release ROM at this point: 292,740 B md5 `98f1b5c647dc10cb8c2aec5a14ab9228`. Seen in DeSmuME
+with `ds/engine/stevie3d/camp_check.py` (30 checks pass) and shots `shots/stevie3d_camp_alert.png`,
+`stevie3d_camp_cleared.png`, `stevie3d_camp_chest.png`; `chem_check.py` 34/34, `cook_check.py` 30/30 and
+`shrine_check.py` 35/35 still pass. Camps are a C table, not yet editable on screen. Not verified: RG DS Plus, DraStic,
+real hardware, audio, real-pad play, EEPROM power-off saves, full-health camp fights, camps 2 and 3 cleared end to end.

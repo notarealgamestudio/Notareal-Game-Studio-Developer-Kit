@@ -161,3 +161,15 @@ shield test turns that into the direction of the blow and blocks it when it come
    `SHRINE STAMINA +`, 5-100 step 5) is the vessel reward. Both save in spare slot bits.
 3. Glyph progress saves in spare bits of slot bytes 16 (shrine 1), 81 (shrine 2), 84 (shrine 3) and 85 (shrine 4);
    keep those bits clear of the dungeon rune bits 0-2.
+
+
+## Change an enemy camp
+
+1. Edit `ds/engine/stevie3d/source/camp_data.h`: `CAMP_DEF[c]` has `name`, `x`, `z` and two guard kinds (`0` HUSK,
+   `1` BRUTE, `2` ARCHER). `CAMP_POST[g][p]` are patrol offsets from the camp centre; `CAMP_WAKE` is the linked wake
+   radius (10 m); `CAMP_TENT_*`, `CAMP_FIRE_*`, `CAMP_CHEST_*` are prop offsets.
+2. `campReward` in `main.c` is the max HP per camp chest (default 20; WP-7.134 adds a TUNE row for it). Camp cleared
+   and chest opened flags save in slot byte 80 bits 4-6, byte 81 bits 6-7 and byte 84 bit 6; do not use byte 83
+   (it is the high byte of `staminaMax`).
+3. Camp guards are `foe[FOE_N + c * CAMP_GUARDS + g]`; use `FOE_ALL` for combat/draw/collision loops and keep `FOE_N`
+   for save/settings/level-page loops. Far camp guards skip `foe_update` beyond 40 m to protect frame pacing.

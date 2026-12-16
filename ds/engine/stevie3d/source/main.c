@@ -20,6 +20,7 @@
 #include "cook_data.h"
 #include "chem_data.h"
 #include "shrine_data.h"
+#include "camp_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -542,6 +543,7 @@ static void cook_page(void);
 // and raises a shield guard, so light swings bounce off it: hit it from behind, or break the guard with heavy swings.
 // The archer stays back and shoots, so Ash must close on it behind his own shield.
 #define FOE_N       3
+#define FOE_ALL     (FOE_N + CAMP_N * CAMP_GUARDS)
 #define FOE_POSTS   3
 #define ARROW_N     4
 #define PL_N        13                      // Ash and sword numbers: the first rows of the tune page
@@ -587,9 +589,41 @@ typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
 static Arrow arrow[ARROW_N];
 static int arrowNext;
 
-typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; u8 elem; float elemT, burnAcc; } Foe;
-static Foe foe[FOE_N];
+typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; u8 elem, camp, campSlot; float elemT, burnAcc; } Foe;
+static Foe foe[FOE_ALL];
 static int kindKilled[FOE_N];            // one of each, for Ash's fourth mission
+static u8 campCleared[CAMP_N], campChest[CAMP_N];   // saved in slot byte 83
+float campReward = 20.0f;                // max HP per camp chest (TUNE row later; global so the check can read it)
+static int swHitCamp[CAMP_N];            // a swing opens each camp chest once
+static void foe_post(int i, int p, float *x, float *z)
+{
+    if (foe[i].camp < CAMP_N)
+    {
+        const CampDef *c = &CAMP_DEF[foe[i].camp];
+        *x = c->x + CAMP_POST[foe[i].campSlot][p][0];
+        *z = c->z + CAMP_POST[foe[i].campSlot][p][1];
+    }
+    else { *x = POST[i][p][0]; *z = POST[i][p][1]; }
+}
+static void foe_init_all(void)
+{
+    for (int i = 0; i < FOE_ALL; i++)
+    {
+        Foe *f = &foe[i];
+        f->camp = 255; f->campSlot = 0;
+        if (i < FOE_N) { f->kind = i; f->x = POST[i][0][0]; f->z = POST[i][0][1]; }
+        else
+        {
+            int c = (i - FOE_N) / CAMP_GUARDS, g = (i - FOE_N) % CAMP_GUARDS;
+            f->camp = (u8)c; f->campSlot = (u8)g; f->kind = CAMP_DEF[c].guard[g];
+            f->x = CAMP_DEF[c].x + CAMP_POST[g][0][0]; f->z = CAMP_DEF[c].z + CAMP_POST[g][0][1];
+        }
+        f->y = ground(f->x, f->z); f->yaw = 3.0f; f->hp = FK[f->kind].maxhp; f->state = FOE_PATROL; f->guard = 100.0f;
+        f->guarding = 0; f->broke = 0; f->t = 0.0f; f->post = 0; f->lost = 0.0f; f->hurt = 0.0f; f->anim = 0.0f;
+        f->elem = 0; f->elemT = 0.0f; f->burnAcc = 0.0f;
+        if (f->camp < CAMP_N && campCleared[f->camp]) { f->state = FOE_DEAD; f->t = 99.0f; f->hp = 0; }
+    }
+}
 
 #define CHEST_X 3.5f
 #define CHEST_Z 10.5f
@@ -651,7 +685,7 @@ static float hp = 100.0f, maxhp = 100.0f, deadT, msgT;
 static const char *msg;
 static float swT;                       // seconds into the current swing, 0 = no swing
 static int swHeavy, swHitChest, kills;
-static int swHit[FOE_N];                 // a swing hits each target once
+static int swHit[FOE_ALL];                // a swing hits each target once
 static int dur = 30, broken;             // sword swings left (from wearMax at boot), and whether it has broken
 static void tune_page(void);
 static void tune_input(float dt, u32 kh, u32 kd);
@@ -786,7 +820,7 @@ static void start_swing(int heavy)
     if (dur <= 0) { dur = 0; broken = 1; }
     // a small aim assist: the swing turns Ash toward the nearest live enemy inside 4 m, so the pad alone can land a hit
     float best = 16.0f; int bi = -1;
-    for (int i = 0; i < FOE_N; i++)
+    for (int i = 0; i < FOE_ALL; i++)
     {
         if (foe[i].state == FOE_DEAD) continue;
         float dx = foe[i].x - px, dz = foe[i].z - pz, d2 = dx * dx + dz * dz;
@@ -825,13 +859,26 @@ static void start_swing(int heavy)
                                    -(shrine[bgs].z + SHRINE_PUZ[bgs].g[bgl].oz - pz));
         else if (br >= 0) yaw = atan2f(DUN[bdun].runeX[br] - px, -(DUN[bdun].runeZ[br] - pz));
         else if (bg >= 0) yaw = atan2f(guard[bg].x - px, -(guard[bg].z - pz));
-        else if (!chest.open)
+        else
         {
-            float dx = chest.x - px, dz = chest.z - pz;
-            if (dx * dx + dz * dz < 9.0f) yaw = atan2f(dx, -dz);
+            int bc = -1; float bcd = 9.0f;
+            for (int c = 0; c < CAMP_N; c++)
+            {
+                if (!campCleared[c] || campChest[c]) continue;
+                float dx = CAMP_DEF[c].x + CAMP_CHEST_X - px, dz = CAMP_DEF[c].z + CAMP_CHEST_Z - pz, d2 = dx * dx + dz * dz;
+                if (d2 < bcd) { bcd = d2; bc = c; }
+            }
+            if (bc >= 0) yaw = atan2f(CAMP_DEF[bc].x + CAMP_CHEST_X - px, -(CAMP_DEF[bc].z + CAMP_CHEST_Z - pz));
+            else if (!chest.open)
+            {
+                float dx = chest.x - px, dz = chest.z - pz;
+                if (dx * dx + dz * dz < 9.0f) yaw = atan2f(dx, -dz);
+            }
         }
     }
-    swHeavy = heavy; swT = 0.0001f; swHitChest = 0; swHit[0] = swHit[1] = 0;
+    swHeavy = heavy; swT = 0.0001f; swHitChest = 0;
+    for (int i = 0; i < FOE_ALL; i++) swHit[i] = 0;
+    for (int c = 0; c < CAMP_N; c++) swHitCamp[c] = 0;
     for (int d = 0; d < DUN_N; d++)
     {
         swHitG[d] = 0;
@@ -875,7 +922,7 @@ static void chem_apply(int i, int elem)
     case RX_STEAM:
     case RX_CHAIN:
         f->hp -= rx->dmg;
-        for (int j = 0; j < FOE_N; j++)
+        for (int j = 0; j < FOE_ALL; j++)
         {
             if (j == i || foe[j].state == FOE_DEAD) continue;
             float ddx = foe[j].x - f->x, ddz = foe[j].z - f->z;
@@ -883,7 +930,7 @@ static void chem_apply(int i, int elem)
         }
         break;
     case RX_SPREAD:
-        for (int j = 0; j < FOE_N; j++)
+        for (int j = 0; j < FOE_ALL; j++)
         {
             if (foe[j].state == FOE_DEAD) continue;
             float ddx = foe[j].x - f->x, ddz = foe[j].z - f->z;
@@ -907,7 +954,7 @@ static void chem_apply(int i, int elem)
         break;
     }
     if (rx->elem > 0) chem_status(i, rx->elem, (float)rx->elemT); else chem_status(i, 0, 0.0f);
-    for (int j = 0; j < FOE_N; j++) foe_kill_check(j);
+    for (int j = 0; j < FOE_ALL; j++) foe_kill_check(j);
 }
 static void hit_foe(int i, int heavy)
 {
@@ -952,7 +999,7 @@ static void hurt_ash(float dmg, float kx, float kz, const char *who)
         {
             parryT = 0.0f; hurtT = 0.10f;
             stamina += 18.0f; if (stamina > staminaMax) stamina = staminaMax;
-            for (int i = 0; i < FOE_N; i++)
+            for (int i = 0; i < FOE_ALL; i++)
             {
                 if (foe[i].state == FOE_DEAD) continue;
                 float fx = foe[i].x - px, fz = foe[i].z - pz;
@@ -1424,14 +1471,20 @@ static void arrow_update(float dt)
 static void foe_update(int i, float dt)
 {
     Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
+    if (f->camp < CAMP_N && f->state != FOE_DEAD)
+    {
+        float cdx = CAMP_DEF[f->camp].x - px, cdz = CAMP_DEF[f->camp].z - pz;
+        if (cdx * cdx + cdz * cdz > 40.0f * 40.0f) return;   // far camp guards cost nothing
+    }
     if (f->hurt > 0.0f) f->hurt -= dt;
     if (f->state == FOE_DEAD)
     {
+        if (f->camp < CAMP_N && campCleared[f->camp]) return;     // a cleared camp stays cleared
         f->t += dt;
         if (f->t > 1.0f) f->y -= dt * 1.5f;                       // sinks into the ground, then wakes again
         if (f->t > k->wait)
         {
-            f->x = POST[i][0][0]; f->z = POST[i][0][1]; f->y = ground(f->x, f->z);
+            foe_post(i, 0, &f->x, &f->z); f->y = ground(f->x, f->z);
             f->hp = k->maxhp; f->state = FOE_PATROL; f->t = 0.0f; f->post = 0; f->lost = 0.0f;
             f->guard = 100.0f; f->guarding = 0; f->broke = 0; f->gcd = 0.0f;
             f->elem = 0; f->elemT = 0.0f; f->burnAcc = 0.0f;
@@ -1463,7 +1516,8 @@ static void foe_update(int i, float dt)
     {
     case FOE_PATROL:
     {
-        float ax = POST[i][f->post][0] - f->x, az = POST[i][f->post][1] - f->z;
+        float tx, tz; foe_post(i, f->post, &tx, &tz);
+        float ax = tx - f->x, az = tz - f->z;
         float ad = sqrtf(ax * ax + az * az);
         if (ad < 0.7f) f->post = (f->post + 1) % FOE_POSTS;
         else
@@ -1553,7 +1607,7 @@ static void combat_update(float dt)
         float a0 = swHeavy ? 0.20f : 0.07f, a1 = swHeavy ? 0.40f : 0.18f;
         if (swT >= a0 && swT <= a1)
         {
-            for (int i = 0; i < FOE_N; i++)
+            for (int i = 0; i < FOE_ALL; i++)
             {
                 if (swHit[i] || foe[i].state == FOE_DEAD) continue;
                 float rx = foe[i].x - px, rz = foe[i].z - pz, d = sqrtf(rx * rx + rz * rz);
@@ -1598,10 +1652,48 @@ static void combat_update(float dt)
                 float rx = chest.x - px, rz = chest.z - pz;
                 if (rx * rx + rz * rz < 2.6f * 2.6f) { open_chest(); swHitChest = 1; }
             }
+            for (int c = 0; c < CAMP_N; c++)
+            {
+                if (swHitCamp[c]) continue;
+                float rx = CAMP_DEF[c].x + CAMP_CHEST_X - px, rz = CAMP_DEF[c].z + CAMP_CHEST_Z - pz;
+                if (rx * rx + rz * rz >= 2.6f * 2.6f) continue;
+                if (campCleared[c] && !campChest[c])
+                {
+                    campChest[c] = 1; maxhp += campReward; hp = maxhp; svDirty = 1;
+                    sprintf(msgBuf, "%s CHEST: MAX HP +%d", CAMP_DEF[c].name, (int)(campReward + 0.5f));
+                    msg = msgBuf; msgT = 3.2f;
+                }
+                else if (!campCleared[c]) { strcpy(msgBuf, "CAMP CHEST IS LOCKED - CLEAR THE CAMP"); msg = msgBuf; msgT = 2.0f; }
+                swHitCamp[c] = 1;
+            }
         }
         if (swT > (swHeavy ? heavyTime : lightTime)) swT = 0.0f;
     }
-    for (int i = 0; i < FOE_N; i++) foe_update(i, dt);
+    for (int c = 0; c < CAMP_N; c++) if (!campCleared[c])
+    {
+        float cdx = CAMP_DEF[c].x - px, cdz = CAMP_DEF[c].z - pz;
+        if (cdx * cdx + cdz * cdz < CAMP_WAKE * CAMP_WAKE)
+        {
+            int woke = 0;
+            for (int g = 0; g < CAMP_GUARDS; g++)
+            {
+                Foe *f = &foe[FOE_N + c * CAMP_GUARDS + g];
+                if (f->state == FOE_PATROL) { f->state = FOE_ALERT; f->t = 0.35f; f->lost = 0.0f; woke = 1; }
+            }
+            if (woke) { sprintf(msgBuf, "%s ALERT - GUARDS WAKE", CAMP_DEF[c].name); msg = msgBuf; msgT = 2.4f; }
+        }
+    }
+    for (int i = 0; i < FOE_ALL; i++) foe_update(i, dt);
+    for (int c = 0; c < CAMP_N; c++) if (!campCleared[c])
+    {
+        int all = 1;
+        for (int g = 0; g < CAMP_GUARDS; g++) if (foe[FOE_N + c * CAMP_GUARDS + g].state != FOE_DEAD) all = 0;
+        if (all)
+        {
+            campCleared[c] = 1; svDirty = 1;
+            sprintf(msgBuf, "%s CLEARED - OPEN ITS CHEST", CAMP_DEF[c].name); msg = msgBuf; msgT = 3.2f;
+        }
+    }
     for (int d = 0; d < DUN_N; d++) guardian_update(d, dt);
     if (chest.open && chest.t < 1.0f) { chest.t += dt * 2.0f; if (chest.t > 1.0f) chest.t = 1.0f; }
 }
@@ -2258,6 +2350,34 @@ static void draw_beacon(void)
     qbox_sc(dx, gy + 0.15f, dz, 0.60f, 0.22f, 0.60f, 0.0f, 1.0f, base);
     qbox_sc(dx, gy + 10.3f * pulse, dz, 0.46f, 0.18f, 0.46f, 0.0f, 1.0f, gold);
 }
+static void draw_camps(void)
+{
+    u16 cloth = RGB15(18, 14, 10) | BIT(15), dark = RGB15(10, 8, 6) | BIT(15);
+    u16 wood = RGB15(16, 9, 4) | BIT(15), trim = RGB15(26, 20, 6) | BIT(15);
+    for (int c = 0; c < CAMP_N; c++)
+    {
+        float cx = CAMP_DEF[c].x - px, cz = CAMP_DEF[c].z - pz;
+        if (cx * cx + cz * cz > 26.0f * 26.0f) continue;
+        // tent: one body box and one sloped roof box
+        float tx = CAMP_DEF[c].x + CAMP_TENT_X, tz = CAMP_DEF[c].z + CAMP_TENT_Z;
+        float ty = ground(tx, tz) - py;
+        qbox_sc(tx - px, ty + 0.45f, tz - pz, 0.75f, 0.90f, 1.10f, 0.0f, 1.0f, cloth);
+        qbox_sc(tx - px, ty + 1.00f, tz - pz, 0.95f, 0.08f, 1.25f, 0.5f, 0.866f, dark);
+        // camp fire: one log box and one flame box
+        float fx = CAMP_DEF[c].x + CAMP_FIRE_X, fz = CAMP_DEF[c].z + CAMP_FIRE_Z;
+        float fy = ground(fx, fz) - py;
+        qbox_sc(fx - px, fy + 0.04f, fz - pz, 0.42f, 0.12f, 0.42f, 0.5f, 0.866f, RGB15(9, 5, 3) | BIT(15));
+        int fl = (frames >> 1) & 3;
+        qbox_sc(fx - px, fy + 0.14f, fz - pz, 0.18f + fl * 0.02f, 0.32f + fl * 0.06f, 0.18f, 0.0f, 1.0f,
+                fl > 1 ? RGB15(31, 20, 4) | BIT(15) : RGB15(31, 28, 12) | BIT(15));
+        // reward chest: body and lid (lid stands up once opened)
+        float chx = CAMP_DEF[c].x + CAMP_CHEST_X, chz = CAMP_DEF[c].z + CAMP_CHEST_Z;
+        float chy = ground(chx, chz) - py;
+        qbox_sc(chx - px, chy + 0.24f, chz - pz, 0.42f, 0.48f, 0.30f, 0.0f, 1.0f, wood);
+        if (!campChest[c]) qbox_sc(chx - px, chy + 0.52f, chz - pz, 0.44f, 0.08f, 0.32f, 0.0f, 1.0f, trim);
+        else qbox_sc(chx - px, chy + 0.72f, chz + 0.20f - pz, 0.42f, 0.42f, 0.06f, 0.0f, 1.0f, trim);
+    }
+}
 static void draw_ruins_and_player(void)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -2292,6 +2412,7 @@ static void draw_ruins_and_player(void)
     }
     draw_beacon();
     draw_chest();
+    draw_camps();
     draw_tokens();
     draw_ingredients();
     draw_chem_nodes();
@@ -2302,7 +2423,7 @@ static void draw_ruins_and_player(void)
     draw_tower();
     draw_old_man();
     draw_horse();
-    for (int i = 0; i < FOE_N; i++) draw_foe(i);
+    for (int i = 0; i < FOE_ALL; i++) draw_foe(i);
     draw_arrows();
     if (!riding) draw_sword();
     if (riding) person(0.0f, 0.95f, 0.0f, yaw, 1.0f, anim, 0);
@@ -2885,7 +3006,7 @@ static void step(float dt)
     }
     {
         float nd = 1e9f;                        // the boss track comes in when an enemy is on Ash
-        for (int i = 0; i < FOE_N; i++)
+        for (int i = 0; i < FOE_ALL; i++)
         {
             if (foe[i].state == FOE_DEAD) continue;
             float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
@@ -3046,7 +3167,7 @@ static void step(float dt)
         }
     }
     {
-        for (int i = 0; i < FOE_N; i++)
+        for (int i = 0; i < FOE_ALL; i++)
         {
             if (foe[i].state == FOE_DEAD) continue;
             float ddx = px - foe[i].x, ddz = pz - foe[i].z, d = sqrtf(ddx * ddx + ddz * ddz), rr = FK[foe[i].kind].rad + 0.35f;
@@ -3079,7 +3200,7 @@ static void step(float dt)
     if (blocking)
     {
         float best = 1e9f, tx = px, tz = pz; int have = 0;
-        for (int i = 0; i < FOE_N; i++)
+        for (int i = 0; i < FOE_ALL; i++)
         {
             if (foe[i].state == FOE_DEAD) continue;
             float ddx = foe[i].x - px, ddz = foe[i].z - pz, dd = ddx * ddx + ddz * ddz;
@@ -4129,8 +4250,12 @@ static void slot_pack(u8 *buf)
     ws16b(buf + 46, f2scale(horseYaw, 100));
     for (int i = 0; i < GRID * GRID; i++) if (explored[i]) buf[48 + i / 8] |= (u8)(1 << (i % 8));
     buf[80] = (u8)((guardianDone[0] ? 1 : 0) | (guardianDone[1] ? 2 : 0) | (guardianDone[2] ? 4 : 0) | (guardianDone[3] ? 8 : 0));
+    for (int c = 0; c < CAMP_N; c++) if (campCleared[c]) buf[80] |= (u8)(1 << (4 + c));   // byte 80 bits 4-6: camp cleared
     buf[81] = (u8)((runeLit[0][0] ? 1 : 0) | (runeLit[0][1] ? 2 : 0) | (runeLit[0][2] ? 4 : 0));
+    if (campChest[0]) buf[81] |= (u8)(1 << 6);                    // byte 81 bits 6-7: camp chest 1-2
+    if (campChest[1]) buf[81] |= (u8)(1 << 7);
     buf[84] = (u8)((runeLit[1][0] ? 1 : 0) | (runeLit[1][1] ? 2 : 0) | (runeLit[1][2] ? 4 : 0));
+    if (campChest[2]) buf[84] |= (u8)(1 << 6);                    // byte 84 bit 6: camp chest 3
     buf[85] = (u8)((runeLit[2][0] ? 1 : 0) | (runeLit[2][1] ? 2 : 0) | (runeLit[2][2] ? 4 : 0));
     for (int g = 0; g < SHRINE_GLYPHS; g++)
     {
@@ -4214,6 +4339,8 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = (f4 >> i) & 1;
     memoryMask = buf[17];
     for (int i = 0; i < 4; i++) guardianDone[i] = (buf[80] >> i) & 1;
+    for (int c = 0; c < CAMP_N; c++) campCleared[c] = (buf[80] >> (4 + c)) & 1;
+    campChest[0] = (buf[81] >> 6) & 1; campChest[1] = (buf[81] >> 7) & 1; campChest[2] = (buf[84] >> 6) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[0][i] = (buf[81] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[1][i] = (buf[84] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[2][i] = (buf[85] >> i) & 1;
@@ -4258,6 +4385,7 @@ static void reset_game_state(void)
     for (int i = 0; i < FOE_N; i++) kindKilled[i] = 0;
     swordElem = ELEM_NONE;
     chest.open = 0; chest.t = 0.0f;
+    for (int c = 0; c < CAMP_N; c++) { campCleared[c] = 0; campChest[c] = 0; }
     tower.done = 0;
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
     for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) shrineGlyph[s][g] = 0;
@@ -4434,14 +4562,7 @@ static void slot_start(int i)
     riding = 0; talkOn = 0; talkKind = 0;
     if (stamina > staminaMax) stamina = staminaMax;
     for (int k = 0; k < ARROW_N; k++) arrow[k].live = 0;
-    for (int k = 0; k < FOE_N; k++)
-    {
-        foe[k].kind = k;
-        foe[k].x = POST[k][0][0]; foe[k].z = POST[k][0][1]; foe[k].y = ground(foe[k].x, foe[k].z);
-        foe[k].yaw = 3.0f; foe[k].hp = FK[k].maxhp; foe[k].state = FOE_PATROL; foe[k].guard = 100.0f;
-        foe[k].guarding = 0; foe[k].broke = 0; foe[k].t = 0.0f; foe[k].post = 0; foe[k].lost = 0.0f;
-        foe[k].elem = 0; foe[k].elemT = 0.0f; foe[k].burnAcc = 0.0f;
-    }
+    foe_init_all();
     explore_update();
     story_update(0.0f);
     svDirty = 0;
@@ -4501,13 +4622,7 @@ static void setup_world(void)
     menuSlot = (activeSlot >= 0 && activeSlot < SV_SLOTS) ? activeSlot : 0;
     in_menu = 1; menuPage = 0; menuT = 0.0f; hudFrames = 0;
     px = spawnX; pz = spawnZ; py = ground(px, pz);
-    for (int i = 0; i < FOE_N; i++)
-    {
-        foe[i].kind = i;
-        foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
-        foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
-        foe[i].elem = 0; foe[i].elemT = 0.0f; foe[i].burnAcc = 0.0f;
-    }
+    foe_init_all();
     for (int i = 0; i < ARROW_N; i++) arrow[i].live = 0;
     explore_update(); svDirty = 0;
     for (int i = 0; i < 512; i++) SIN[i] = (s16)(sinf(i * 6.2831853f / 512.0f) * 4096.0f);
@@ -4554,13 +4669,7 @@ int main(void)
     rockTex = mk_rock();
     dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
-    for (int i = 0; i < FOE_N; i++)
-    {
-        foe[i].kind = i;
-        foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
-        foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
-        foe[i].elem = 0; foe[i].elemT = 0.0f; foe[i].burnAcc = 0.0f;
-    }
+    foe_init_all();
     timerStart(2, ClockDivider_1024, 0, NULL);
     u16 lastT = TIMER2_DATA; u32 ticks = 0;
 

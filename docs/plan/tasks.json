@@ -3160,10 +3160,10 @@
    "depends": [
     "WP-7.131"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed 2026-12-16 by Freebuff: three enemy camps with linked guard aggro, camp fire/tent, clear reward chest, saved camp flags."
+   "notes": "Done 2026-12-16 by Freebuff. camp_data.h CAMP_DEF[3] (SOUTH CAMP 60,-20 husk+archer; WEST CAMP -70,-10 husk+brute; NORTH CAMP 70,60 archer+brute), CAMP_POST, CAMP_WAKE 10 m, tent/fire/chest offsets; main.c FOE_ALL 9, Foe.camp/campSlot, foe_post/foe_init_all, campCleared/campChest/campReward 20/swHitCamp; linked wake within 10 m, camp cleared when both guards dead, locked/cleared camp chest swing check for +20 max HP once, cleared guards stay dead, far camp guards skip foe_update beyond 40 m, draw_camps tent/fire/chest; flags saved in byte 80 bits 4-6, byte 81 bits 6-7, byte 84 bit 6 (SV_SLOT 96, settings 224). Release ROM 292,740 B md5 98f1b5c647dc10cb8c2aec5a14ab9228; zip 7,704,107 B md5 66cc1a163905f1a8c303d5ad2272c607 (unzip clean, NDS md5 matches). camp_check.py 30/30 pass; chem_check 34/34, cook_check 30/30, shrine_check 35/35 pass; camp frame pacing 57-58 frames per 65 cycles; shots/stevie3d_camp_alert.png, stevie3d_camp_cleared.png, stevie3d_camp_chest.png; docs, joy-knowledge, nrknowledge, nrfixes, tasks and taskboard updated. Limits: symbol-assisted teleports and guard hp set to 1 for setup, no test hooks in release ROM; full-health camp fights not tested; camps 2 and 3 only checked for linked wake; camp table not editable on screen; not tested on RG DS Plus, DraStic, real hardware, audio, EEPROM power-off."
   },
   {
    "id": "WP-7.133",

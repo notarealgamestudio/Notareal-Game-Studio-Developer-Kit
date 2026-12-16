@@ -151,3 +151,15 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `shrine_glyphs_done(i)`, `shrine_puzzle_solved(i)` | count lit glyphs and compare with `shrineNeed` | clamp `shrineNeed` to 1..3 |
 | `light_glyph(s, g)` | element check, set bit, progress/solved message | write messages to `msgBuf` so checks can read them |
 | `draw_shrine()` glyph quads | two crossed coloured quads + lit base per glyph | do not use three qboxes per glyph: it pushed frames over one VBlank |
+
+
+## BoTW enemy camps in Legend of Stevie (WP-7.132)
+
+| Name | Purpose | Gotchas |
+| --- | --- | --- |
+| `CAMP_DEF[3]`, `CAMP_POST`, `CAMP_WAKE` in `source/camp_data.h` | camp centres, guard kinds, patrol offsets, wake radius | guard kinds use the main.c enum 0 HUSK, 1 BRUTE, 2 ARCHER |
+| `FOE_ALL`, `foe[FOE_ALL]`, `swHit[FOE_ALL]` | three plateau foes plus six camp guards | keep `FOE_N` loops for save/settings/level page; use `FOE_ALL` for combat/draw/collision |
+| `Foe.camp`, `Foe.campSlot` | which camp a guard belongs to (255 = normal foe) | `foe_post(i, p, &x, &z)` handles both normal posts and camp posts |
+| `foe_init_all()` | resets all 9 foes; cleared camp guards start dead | call after `slot_unpack` in `slot_start` |
+| `campCleared[3]`, `campChest[3]`, `campReward` | camp clear flags, chest opened flags, max HP reward (20) | saved in bytes 80 bits 4-6, 81 bits 6-7, 84 bit 6; byte 83 is staminaMax high byte |
+| `draw_camps()` | tent, camp fire and reward chest within 26 m | keep prop boxes lean; far camp guards skip `foe_update` beyond 40 m |

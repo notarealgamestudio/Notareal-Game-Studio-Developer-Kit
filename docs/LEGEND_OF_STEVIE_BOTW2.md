@@ -1,11 +1,30 @@
-# Breath of the Wild Handoff 02 (v2) — build status, shrine puzzles, elemental chemistry, cooking and look
+# Breath of the Wild Handoff 02 (v2) — build status, enemy camps, shrine puzzles, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Four slices
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Five slices
 are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129),
-elemental chemistry with charge stones and reactions (WP-7.130) and shrine glyph-lock puzzles (WP-7.131).
-Camps/expanded combat, full regions/dungeons/abilities roster, edit-on-screen data files and face art of Handoff 02
-are still open.
+elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131) and enemy
+camps with linked guards and reward chests (WP-7.132). Expanded combat, full regions/dungeons/abilities roster,
+edit-on-screen data files and face art of Handoff 02 are still open.
+
+## What is in this build (WP-7.132 enemy camps)
+
+- **Data table** `ds/engine/stevie3d/source/camp_data.h`: `CAMP_DEF[3]` gives each camp a name, centre and two guard
+  kinds from the existing enemy kinds (SOUTH CAMP 60,-20 husk+archer; WEST CAMP -70,-10 husk+brute; NORTH CAMP 70,60
+  archer+brute), `CAMP_POST[2][3][2]` patrol offsets, `CAMP_WAKE` 10 m and the tent, fire and chest offsets.
+- **Linked camp aggro:** walking within 10 m of an uncleared camp wakes both guards together (`<CAMP> ALERT - GUARDS
+  WAKE`). Camp guards are extra entries in the `foe` array (`FOE_ALL = FOE_N + CAMP_N * CAMP_GUARDS` = 9) and use the
+  same state machine, sword hits, shield parry and chemistry reactions as the three plateau foes. Far camp guards skip
+  their update so they cost no frame time.
+- **Camp clear and chest:** a camp is cleared when both of its guards are down (`<CAMP> CLEARED - OPEN ITS CHEST`).
+  Cleared camps stay cleared and their guards do not respawn. The camp chest refuses a swing before the clear (`CAMP
+  CHEST IS LOCKED - CLEAR THE CAMP`); after the clear a sword swing opens it once for `campReward` max HP (default
+  +20, `<CAMP> CHEST: MAX HP +20`).
+- **Props:** each camp draws a tent, a camp fire and a reward chest (lid stands up when opened) within 26 m.
+- **Save:** camp cleared flags use slot byte 80 bits 4-6; camp chest opened flags use byte 81 bits 6-7 (camps 1-2) and
+  byte 84 bit 6 (camp 3). `SV_SLOT` stays 96 and settings stay 224 bytes. Old saves load all camps uncleared.
+- **Not yet editable on screen:** camp positions, guard kinds and reward live in `camp_data.h` / `campReward`; the
+  TUNE row for the camp reward comes with WP-7.134.
 
 ## What is in this build (WP-7.131 shrine puzzles)
 
@@ -117,9 +136,20 @@ are still open.
 
 ## Verified in DeSmuME (2026-12-16)
 
-- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **290,692 B md5
-  `a3773ef4841f36fd08d0c98d073a83cd`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
+- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **292,740 B md5
+  `98f1b5c647dc10cb8c2aec5a14ab9228`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
   sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- Camp check `ds/engine/stevie3d/camp_check.py` (release ROM, 30 checks, all pass): new game has three camps uncleared,
+  chests closed and reward +20; camp 1 guards are husk (100 HP) and archer (70 HP) on patrol; walking into camp 1
+  wakes both guards together (`SOUTH CAMP ALERT - GUARDS WAKE`); the locked camp chest stays closed and shows `CAMP
+  CHEST IS LOCKED - CLEAR THE CAMP`; both guards fall to real A swings (hp set to 1 for setup), the camp is marked
+  cleared (`SOUTH CAMP CLEARED - OPEN ITS CHEST`); a swing at the cleared chest opens it for maxhp 120 (`SOUTH CAMP
+  CHEST: MAX HP +20`) and a second swing grants nothing; save/RETURN TO MENU/slot 1 reload keeps camp 1 cleared, chest
+  opened, maxhp 120 and both guards down while camps 2 and 3 stay open; camps 2 and 3 wake both guards together too
+  (`shots/stevie3d_camp_alert.png`, `stevie3d_camp_cleared.png`, `stevie3d_camp_chest.png`). The script teleports and
+  sets guard hp through ELF symbols for setup; swings, hits, camp logic, HUD, save and reload run through the game. The
+  shipped ROM has no test hooks. Frame pacing at the three camps is 57-58 game frames per 65 cycles (same as the open
+  plateau); `chem_check.py` 34/34, `cook_check.py` 30/30 and `shrine_check.py` 35/35 still pass.
 - Shrine check `ds/engine/stevie3d/shrine_check.py` (release ROM, 35 checks, all pass): new game has 3 glyphs needed
   and +25 stamina; standing on shrine 1's sealed pad does not clear it and shows `SEALED`; three real A-button sword
   swings light its three glyphs with progress messages and `SHRINE PUZZLE SOLVED`; stepping on the pad clears it
@@ -161,10 +191,10 @@ are still open.
 | Look foundation: time/weather presets, sky, fog/haze, particles, wet climbing | **Done (WP-7.128)** as a first pass; hardware fog, bloom/heat shimmer and richer sky art are not done |
 | Cooking with named ingredients and recipes | **Done (WP-7.129)** as a first pass; recipes are a C table, not yet editable on screen or in a data file |
 | Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | **Done (WP-7.130)** as a first pass; stones and reactions are a C table, not yet editable on screen; no grass fire, ice blocks or metal lightning |
-| Camps, enemy camps and expanded combat | Not started (existing husk/brute/archer/guardians remain) |
+| Camps, enemy camps and expanded combat | **Camps done (WP-7.132)** as a first pass (three camps, linked guards, tent/fire/chest, saved flags); expanded combat moves/weapons and camp editing on screen are still open |
 | Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | Not started |
-| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`) and shrine glyphs (`shrine_data.h`) are C tables |
+| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`), shrine glyphs (`shrine_data.h`) and camps (`camp_data.h`) are C tables |
 | Face art, new models and reference screenshots | Not started |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
@@ -182,3 +212,6 @@ checked on the husk and brute, not on archers or guardians; messages were checke
 shots, not by listening to audio. Shrine puzzles were checked with symbol-assisted teleports and real A swings, not
 by walking the plateau by pad; shrine 3 RIDGE was not cleared in the check (its fire and ice locks use the same code
 as shrine 2 and shrine 4); glyph drawing was checked for frame pacing at the fire stone and near shrine 1 only.
+Enemy camps were checked with symbol-assisted teleports and guard hp set to 1, not by walking in and fighting the
+full-health guards; only camp 1 was cleared and looted end to end (camps 2 and 3 were checked for linked wake only);
+camp frame pacing was measured at the three camp centres, not in every camera angle.

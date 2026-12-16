@@ -1,3 +1,48 @@
+## 2026-12-16 - Freebuff - WP-7.132: BoTW Handoff 02 enemy camps (linked guards, tent/fire, reward chest, saved flags) in Legend of Stevie
+
+Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.131).
+Claim commit `16e4112e` pushed to `main` before the work.
+
+1. **Scope.** Fifth slice of Handoff 02 v2: enemy camps and expanded combat. The build stays a **vertical slice /
+   prototype**, not the complete Handoff 02 game; expanded combat, regions/dungeons/abilities, edit-on-screen data
+   files and face art are still open (listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`).
+2. **Data table.** New `ds/engine/stevie3d/source/camp_data.h`: `CAMP_DEF[3]` (SOUTH CAMP 60,-20 husk+archer; WEST
+   CAMP -70,-10 husk+brute; NORTH CAMP 70,60 archer+brute), `CAMP_POST[2][3][2]` patrol offsets, `CAMP_WAKE` 10 m,
+   tent/fire/chest offsets.
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `FOE_ALL = FOE_N + CAMP_N * CAMP_GUARDS` (9); `foe` and `swHit`
+   arrays grow to `FOE_ALL`; `Foe` gains `camp`/`campSlot`; `foe_post`/`foe_init_all` helpers; camp guards use the same
+   state machine, sword hits, parry and chemistry reactions. `campCleared[3]`, `campChest[3]`, `campReward` (20.0f,
+   global), `swHitCamp[3]`. `combat_update`: wakes both guards of an uncleared camp within 10 m (`<CAMP> ALERT - GUARDS
+   WAKE`), marks a camp cleared when both guards are dead (`<CAMP> CLEARED - OPEN ITS CHEST`), camp chest swing check
+   (locked message `CAMP CHEST IS LOCKED - CLEAR THE CAMP`; cleared chest opens once for `campReward` max HP, message
+   `<CAMP> CHEST: MAX HP +20`). `foe_update`: cleared camp guards stay dead; far camp guards skip update (>40 m) to
+   keep frame pacing. `start_swing`: aim assist prefers cleared unopened camp chests within 3 m; resets `swHitCamp`.
+   `draw_camps`: tent, camp fire and chest (lid opens) within 26 m. Save: cleared flags byte 80 bits 4-6, chest flags
+   byte 81 bits 6-7 and byte 84 bit 6; `SV_SLOT` stays 96, settings 224. `reset_game_state` clears camp flags.
+4. **Build and pack.** Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **292,740 B md5
+   `98f1b5c647dc10cb8c2aec5a14ab9228`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,704,107 B md5
+   `66cc1a163905f1a8c303d5ad2272c607`, `unzip -t` clean**, NDS md5 inside matches, `README.txt` has WP-7.132); both
+   READMEs updated.
+5. **Seen in DeSmuME.** New `ds/engine/stevie3d/camp_check.py` (release ROM, 30 checks, all pass): new game camps
+   closed, camp 1 guards husk 100 HP + archer 70 HP on patrol; walking into camp 1 wakes both together (`SOUTH CAMP
+   ALERT - GUARDS WAKE`); locked chest stays closed and shows `CAMP CHEST IS LOCKED - CLEAR THE CAMP`; both guards
+   fall to real A swings (hp set to 1 for setup), camp marked cleared (`SOUTH CAMP CLEARED - OPEN ITS CHEST`); swing
+   at cleared chest opens it for maxhp 120 (`SOUTH CAMP CHEST: MAX HP +20`), second swing grants nothing; save/RETURN
+   TO MENU/slot 1 reload keeps camp 1 cleared, chest opened, maxhp 120 and both guards down while camps 2 and 3 stay
+   open; camps 2 and 3 wake both guards together (`WEST CAMP ALERT - GUARDS WAKE`, `NORTH CAMP ALERT - GUARDS WAKE`).
+   Shots: `shots/stevie3d_camp_alert.png`, `stevie3d_camp_cleared.png`, `stevie3d_camp_chest.png`. Frame pacing at
+   the three camp centres 57-58 game frames per 65 cycles. Regressions on the same ROM: `chem_check.py` 34/34,
+   `cook_check.py` 30/30, `shrine_check.py` 35/35 pass.
+6. **Limits and lessons.** The check teleports and sets guard hp to 1 through ELF symbols for setup; swings, hits,
+   camp logic, HUD, save and reload run through the game; shipped ROM has no test hooks. Slot byte 83 is not free: it
+   is the high byte of `staminaMax` at bytes 82-83, so camp flags went into spare bits of bytes 80, 81 and 84. Far
+   camp guards initially ran `ground()` and patrol math every frame and halved frame pacing at the fire stone (burn
+   tick failed); they now skip update beyond 40 m and chem passes again. Not verified: RG DS Plus, DraStic, real
+   hardware, audio by ear, real-pad play, EEPROM power-off saves, full-health camp fights, camps 2 and 3 cleared end
+   to end, camp data editable on screen. Docs (BOTW2, LEGEND_OF_STEVIE, BOTW, SESSION_LOG), joy-knowledge files,
+   `ds/kit/nrknowledge.js`, `ds/kit/nrfixes.js`, `docs/plan/tasks.json` (WP-7.132 done) and the taskboard updated.
+
 ## 2026-12-16 - Freebuff - WP-7.131: BoTW Handoff 02 shrine puzzles (glyph locks, element requirements, vessels, TUNE rows) in Legend of Stevie
 
 Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.130).

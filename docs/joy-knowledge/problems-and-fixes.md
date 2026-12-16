@@ -208,3 +208,12 @@ FIX: Draw each glyph as two crossed coloured quads plus one small lit base quad 
 VERIFY: frame pacing at the fire stone back to 57 frames per 65 cycles (same as WP-7.130); chem_check.py 34/34 and
     shrine_check.py 35/35 pass on the release ROM.
 ```
+
+
+```
+PROBLEM: After adding six camp guards, chem_check.py failed its burn tick again (hp 84 -> 82) even though all camps were far from the fire stone.
+CONTEXT: ds/engine/stevie3d main.c foe_update, WP-7.132; frame pacing measured over 65 emulator cycles.
+CAUSE: foe_update ran ground(), sight and patrol math for all 9 foes every frame; the 6 far camp guards added enough CPU cost to push the frame over one VBlank at the fire stone (game frames halved).
+FIX: Camp guards beyond 40 m from the player return at the top of foe_update; cleared camp guards stay dead. Frame pacing at the fire stone returned to 57 frames per 65 cycles and chem_check.py 34/34 passed.
+VERIFY: camp_check.py 30/30, chem_check.py 34/34, cook_check.py 30/30, shrine_check.py 35/35; camp centres 57-58 frames per 65 cycles.
+```

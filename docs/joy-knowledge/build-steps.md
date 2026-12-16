@@ -102,3 +102,14 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    swing finishes when the emulator runs a frame slower. Do not use fixed waits for back-to-back swings.
 3. Glyphs are drawn as crossed quads for frame pacing; if you add boxes near shrines, re-check frame pacing at the
    fire stone (-24,6) with a frame-counter delta over 65 cycles (expect about 57 game frames).
+
+
+## Enemy camp checks (WP-7.132)
+
+1. Run `python3 ds/engine/stevie3d/camp_check.py`. It starts slot 1, checks the three camps are closed, walks into
+   camp 1 to check linked wake, checks the locked chest message, sets both guards' hp to 1 and kills them with real A
+   swings, checks the cleared message, opens the chest for +20 max HP and checks the reward is once only, saves and
+   reloads (cleared/chest flags, maxhp, guards down), then checks linked wake on camps 2 and 3.
+2. Foe layout for symbol reads: 10 floats (x,z,y,yaw,t,anim,hurt,lost,guard,gcd) = 40 bytes, 6 ints (hp,state,post,
+   kind,guarding,broke) at 40..63, 3 bytes (elem,camp,campSlot) at 64..66, 2 floats at 68..75; size 76.
+3. Re-check frame pacing at the fire stone (-24,6) and at each camp centre after changing camp guards or props.

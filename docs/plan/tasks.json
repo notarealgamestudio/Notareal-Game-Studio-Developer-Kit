@@ -3092,6 +3092,24 @@
       "owner": "freebuff",
       "updated": "2026-12-16",
       "notes": "Done 2026-12-16 by Freebuff. Owner: expand Legend of Stevie with the owner's Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md. WP-7.128 delivers the look foundation only (build is a vertical slice/prototype, not the complete Handoff 02 game). New ds/engine/stevie3d/source/look_data.h: 4 times (dawn/day/sunset/night) x 5 weathers (clear/cloudy/rain/storm/haze) = 20 explicit LookPreset rows. ds/engine/stevie3d/source/main.c: look_eval/look_apply_now/look_set_wx/look_mode_changed/look_update (4-min day, 45 s weather cycle, 2 s crossfade, storm lightning); shade() applies preset ambient tint; look_fog_mix2 distance haze on terrain, mountains, trees and qbox_sc props/actors; draw_sky (camera-centred sky ring R=505 m, sun/moon disc 490 m), draw_clouds (up to 5 billboards 430-455 m), draw_weather_particles (14 rain / 24 storm / 9 pollen); mountain ridge peaks lowered to 0-7 m so the visible sky band is not hidden. All sky geometry kept inside the +/-512 m s16 vertex limit (at R=800/720/680 the vertices wrapped and sun/clouds vanished). Wet climbing in rain/storm: climb speed x0.40 and stamina drain 26/s (was 18/s), one message THE WET SLOPE SLIPS - CLIMBING COSTS MORE. TUNE rows 67-69 SKY TIME / WEATHER / FOG AMOUNT; HUD right panel header shows time+weather (e.g. NIGHT STORM); look state saved in slot bytes 86-91 (SV_SLOT 96, settings record 224 unchanged). Release ROM 282,500 B md5 776ffdb772cccdb672c2ca8302b8b196, copied to downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds; zip 7,693,828 B md5 0a95516cdaf75abbd969e0a2ba6e751a (unzip -t clean, NDS md5 inside matches). Seen in DeSmuME release ROM: boot/title/slot 1 frame 239 day look (shots/stevie3d_look_day.png); temp test builds (not shipped): TUNE rows 67-69, night+storm look (shots/stevie3d_look_night_storm.png), NIGHT STORM save + RETURN TO MENU + slot reload in one RAM run, wet-climb message and stamina 88->54 (shots/stevie3d_look_wet_climb.png). NOT VERIFIED: RG DS Plus, DraStic, real hardware, audio, real-pad play, cartridge EEPROM power-off saves (still no save chip reported in DeSmuME), look beyond spawn/day/night/storm or in dungeons. Still open from Handoff 02: elemental chemistry, camps/combat, cooking recipes/ingredients, real shrine puzzles, full regions/dungeons/abilities/collectibles roster, data files, face art and reference screenshots; see docs/LEGEND_OF_STEVIE_BOTW2.md."
+    },
+    {
+      "id": "WP-7.129",
+      "phase": 7,
+      "title": "Legend of Stevie: BoTW 02 cooking (named ingredients, recipes, cookbook page, dish effects)",
+      "start_from": [
+        "ds/engine/stevie3d"
+      ],
+      "deliverable": "Legend of Stevie has six named wild ingredients, six recipes in a data table, a cookbook page on the bottom screen, campfire cooking that names the dish, dishes with heal/stamina/heart/cold effects, and save support",
+      "done_when": "ingredients can be picked and regrow; campfire cooks the matching named recipe and consumes both ingredients; dishes heal/stamina/bonus heart/cold guard apply when auto-eaten; COOK page shows ingredients, recipe pairs, dish counts and readiness; state saves in the slot; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.128"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-16",
+      "notes": "Claimed 2026-12-16 by Freebuff as the next Handoff 02 v2 slice after WP-7.128: cooking with named ingredients and recipes."
     }
   ]
 }

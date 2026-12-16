@@ -1,12 +1,30 @@
 # Breath of the Wild Handoff 02 (v2) — build status, regions/tokens/spin, enemy camps, shrine puzzles, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Six slices
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Seven slices
 are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129),
 elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131), enemy
-camps with linked guards and reward chests (WP-7.132) and eight named regions with tokens and the spin attack
-(WP-7.133). Expanded combat, dungeons/other abilities, edit-on-screen data files and face art of Handoff 02 are
-still open.
+camps with linked guards and reward chests (WP-7.132), eight named regions with tokens and the spin attack
+(WP-7.133) and live TUNE rows for the new content (WP-7.134). Expanded combat, dungeons/other abilities, full
+edit-on-screen data files and face art of Handoff 02 are still open.
+
+## What is in this build (WP-7.134 TUNE rows for new content)
+
+- **New TUNE rows:** the TUNE page now has live rows for the new content. `COOK TIME SEC` (0.5-4.0 s, step 0.5,
+  default 2.0), `REGROW TIME SEC` (10-80 s, step 10, default 60), `DISH CAP PER RECIPE` (1-4, default 3),
+  `FIRE STATUS SEC` (1-8, default 4), `WATER STATUS SEC` (1-8, default 6), `ICE STATUS SEC` (1-8, default 3),
+  `SHOCK STATUS SEC` (1-8, default 3), `WIND STATUS SEC` (1-8, default 3), `BURN DAMAGE PER SEC` (1-8, default 4),
+  `SHRINE STAMINA +` (5-100, step 5, default 25), `SHRINE GLYPHS NEEDED` (1-3, default 3) and `CAMP CHEST MAX HP`
+  (5-40, step 5, default 20). Row numbers 69-80 (`TUNE_N` is now 81).
+- **Live values:** each row writes the variable the game reads on the next frame: `cookTime`, `ingRegrow`, `dishCap`,
+  `chemT[1..5]` (replaces the old `CHEM_T` reads in `chem_apply`), `chemBurnDps` (replaces `CHEM_BURN_DPS` in
+  `foe_update`), `shrineStamina`, `shrineNeed` and `campReward`. B resets a row to its default.
+- **Save:** the new values pack into 29 spare slot bits plus a flag bit: slot byte 24 (8 bits), upper bits of look
+  bytes 86/87/89 (15 bits), byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7, `ingPack` bits 30-31 and byte 91 bits
+  5-7. The flag (byte 91 bit 7) tells new saves from old saves; old saves load all defaults. `SV_SLOT` stays 96 and
+  the settings record stays 224 bytes.
+- **Still C tables:** the data tables themselves (`look_data.h`, `cook_data.h`, `chem_data.h`, `shrine_data.h`,
+  `camp_data.h`, `region_data.h`) are not yet editable on screen; only these live numbers are.
 
 ## What is in this build (WP-7.133 regions, tokens and spin attack)
 
@@ -162,6 +180,17 @@ still open.
 - Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **294,788 B md5
   `5a84d4a458ce82d4e20971d63ad0d26a`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
   sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- TUNE check `ds/engine/stevie3d/tune_check.py` (release ROM, all checks pass): new game defaults (cook 2.0 s,
+  regrow 60 s, dish cap 3, burn 4 dps, camp reward +20); SELECT reaches TUNE; every new row changes its live value
+  on the next frame (cook 2.5, regrow 50, dish cap 2, fire 5, water 5, ice 4, shock 2, wind 4, burn 5, camp 25,
+  shrine stamina 30, glyphs needed 2); tuned values set to cook 4.0 s, regrow 80 s, dish cap 4, timers 8/7/6/5/4,
+  burn 7 dps, camp +35, shrine +30 and 2 glyphs; the campfire sets `brewT` 4.0 s and cooks HEARTY STEW; a fire hit
+  leaves a 7.7 s burn and 7 dps ticks hp 82 -> 76; a cleared camp chest grants +35 max HP; 2 lit glyphs clear shrine
+  1 for +30 stamina; save/RETURN TO MENU/slot 1 reload restores every tuned value and the applied rewards
+  (`shots/stevie3d_tune_new_rows.png`). The script teleports and sets foe/camp/glyph state through ELF symbols for
+  setup; TUNE input, cooking, chemistry, camp chest, shrine clear, HUD, save and reload run through the game. The
+  shipped ROM has no test hooks. Regressions on the same ROM: `cook_check.py` 29/29, `chem_check.py` 34/34,
+  `shrine_check.py` 36/36, `camp_check.py` 27/27 and `region_check.py` 50/50 pass.
 - Region check `ds/engine/stevie3d/region_check.py` (release ROM, all checks pass): new game discovers spawn region 2
   PLATEAU HEART (`REGION: PLATEAU HEART - DISCOVERED`), no tokens and spin locked; before unlock a long A hold is a
   heavy swing (swHeavy 1) that misses a foe behind Ash; walking into each of the eight regions shows its name and
@@ -229,7 +258,7 @@ still open.
 | Camps, enemy camps and expanded combat | **Camps done (WP-7.132)** as a first pass (three camps, linked guards, tent/fire/chest, saved flags); expanded combat moves/weapons and camp editing on screen are still open |
 | Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | **Regions, collectibles and spin attack done (WP-7.133)** as a first pass (eight named regions, discovery banner, one token per region, map readout, spin attack); other abilities, more collectible kinds and the full dungeon/enemy roster are still open |
-| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`), shrine glyphs (`shrine_data.h`), camps (`camp_data.h`) and regions (`region_data.h`) are C tables |
+| Data files / editor exposure for all new content | **Partly done (WP-7.134)**: TUNE rows now edit cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and camp reward live and save in the slot; look presets, recipe tables, reaction rows, glyph offsets, camp positions and region names/tokens are still C tables |
 | Face art, new models and reference screenshots | Not started |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,

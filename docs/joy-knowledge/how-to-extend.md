@@ -186,3 +186,13 @@ shield test turns that into the direction of the blow and blocks it when it come
 3. The spin attack is `start_swing(2)` (step A hold >= 0.55 s when unlocked): cost 35 stamina, 2 wear, `spinTime`
    0.55 s, 3.6 m reach and `minDot = -1.01f` for all-around hits. Keep the region/token block at the top of
    `landmarks_update` so cook/shrine/tower messages are not overwritten.
+
+## Add a live TUNE row for new content (WP-7.134)
+
+1. Add a `#define TUNE_<NAME> (TUNE_HERO + n)` before `TUNE_N` and raise `TUNE_N` by one. Add cases in
+   `tune_get`, `tune_def`, `tune_lo`, `tune_hi`, `tune_step`, `tune_set` and `tune_label` in `main.c`.
+2. Make the gameplay variable live (not a `const` table entry) and reset it in `reset_game_state`.
+3. If it must save, pack it into spare slot bits in `tune_pack_slot()` and unpack it in `slot_unpack`; keep the flag
+   bit (bit 31) set so old saves load defaults. Free bits used by WP-7.134: byte 24, upper bits of look bytes
+   86/87/89/91, byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7 and ingPack bits 30-31.
+4. Add a row check in `tune_check.py` and a save/reload check.

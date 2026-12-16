@@ -3196,10 +3196,10 @@
    "depends": [
     "WP-7.133"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed: adding TUNE rows for cook time, regrow time, dish cap, five chemistry timers, burn rate and camp reward; values packed into slot spare bits."
+   "notes": "Done: TUNE rows 71-80 for cook time, regrow time, dish cap, five chemistry status timers, burn rate and camp reward (plus existing shrine rows 69/70); live values and slot save round-trip; tune_check.py all pass; ROM 295,812 B md5 829e01dd25ae4d46f8828c16164fadff."
   },
   {
    "id": "WP-7.135",

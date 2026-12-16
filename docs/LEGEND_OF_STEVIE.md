@@ -716,6 +716,21 @@ with `ds/engine/stevie3d/camp_check.py` (30 checks pass) and shots `shots/stevie
 real hardware, audio, real-pad play, EEPROM power-off saves, full-health camp fights, camps 2 and 3 cleared end to end.
 
 
+## 2026-12-16 — BoTW Handoff 02 TUNE rows for new content (WP-7.134)
+
+Seventh Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. The TUNE page gains live rows for the new
+content: `COOK TIME SEC` (0.5-4.0, default 2.0), `REGROW TIME SEC` (10-80, default 60), `DISH CAP PER RECIPE` (1-4,
+default 3), `FIRE/WATER/ICE/SHOCK/WIND STATUS SEC` (1-8, defaults 4/6/3/3/3), `BURN DAMAGE PER SEC` (1-8, default 4),
+`SHRINE STAMINA +` (5-100, default 25), `SHRINE GLYPHS NEEDED` (1-3, default 3) and `CAMP CHEST MAX HP` (5-40,
+default 20). Each row changes the value the game reads on the next frame. The new values save in spare slot bits
+(byte 24, upper bits of look bytes 86/87/89/91, byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7 and ingPack bits
+30-31; `SV_SLOT` stays 96, settings 224; old saves load defaults). Release ROM at this point: 295,812 B md5
+`829e01dd25ae4d46f8828c16164fadff`. Seen in DeSmuME with `ds/engine/stevie3d/tune_check.py` (all checks pass) and
+shot `shots/stevie3d_tune_new_rows.png`; `cook_check.py` 29/29, `chem_check.py` 34/34, `shrine_check.py` 36/36,
+`camp_check.py` 27/27 and `region_check.py` 50/50 still pass. The data tables are still C files. Not verified: RG DS
+Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves.
+
+
 ## 2026-12-16 — BoTW Handoff 02 regions, tokens and spin attack (WP-7.133)
 
 Sixth Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/region_data.h` splits the

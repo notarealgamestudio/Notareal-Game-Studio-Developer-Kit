@@ -117,5 +117,7 @@ sealed pads, stamina vessels, glyph progress saved in spare slot bits, TUNE rows
 GLYPHS NEEDED`), WP-7.132 enemy camps (three camps in `camp_data.h`, two linked guards each, tent, camp fire,
 locked/cleared reward chest for +20 max HP, camp flags saved in spare slot bits) and WP-7.133 regions/tokens/spin
 (eight named regions and one token each in `region_data.h`, discovery banners, map readout, 360-degree spin attack
-unlocked by all eight tokens, regions/tokens saved in slot bytes 19 and 25). That document also lists what is still
-open; the build remains a vertical slice, not a complete game.
+unlocked by all eight tokens, regions/tokens saved in slot bytes 19 and 25), and WP-7.134 TUNE rows for the new
+content (cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and
+camp reward, live on the TUNE page and saved in spare slot bits). That document also lists what is still open; the
+build remains a vertical slice, not a complete game.

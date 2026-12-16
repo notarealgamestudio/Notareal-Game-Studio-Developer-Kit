@@ -1,3 +1,24 @@
+## 2026-12-16 - Freebuff - WP-7.134: BoTW Handoff 02 live TUNE rows for cook, chemistry, shrine and camp values in Legend of Stevie
+
+- Added TUNE rows 71-80 (`TUNE_N` 81): `COOK TIME SEC` (0.5-4.0, default 2.0), `REGROW TIME SEC` (10-80, default
+  60), `DISH CAP PER RECIPE` (1-4, default 3), `FIRE/WATER/ICE/SHOCK/WIND STATUS SEC` (1-8, defaults 4/6/3/3/3),
+  `BURN DAMAGE PER SEC` (1-8, default 4) and `CAMP CHEST MAX HP` (5-40, default 20), alongside existing rows 69/70
+  `SHRINE STAMINA +` and `SHRINE GLYPHS NEEDED`. `chemT[1..5]` and `chemBurnDps` are now live variables read by
+  `chem_apply` and `foe_update`; `cookTime`, `ingRegrow`, `dishCap`, `shrineStamina`, `shrineNeed` and `campReward`
+  are written directly by `tune_set`.
+- New values pack into 29 spare slot bits plus a flag bit (byte 24, upper bits of look bytes 86/87/89/91, byte 80
+  bit 7, byte 84 bit 7, byte 85 bits 6-7, ingPack bits 30-31; `SV_SLOT` stays 96, settings 224; old saves load
+  defaults).
+- New `ds/engine/stevie3d/tune_check.py` passes all checks: every new row changes its live value next frame, cook
+  time 4.0 s sets `brewT` 4.0, fire timer 8 s leaves a 7.7 s burn at 7 dps (hp 82 -> 76), camp chest grants +35 max
+  HP, 2 glyphs clear shrine 1 for +30 stamina, and all values round-trip through save/RETURN TO MENU/slot 1 reload.
+  Shot `shots/stevie3d_tune_new_rows.png`. Regressions: `cook_check.py` 29/29, `chem_check.py` 34/34,
+  `shrine_check.py` 36/36, `camp_check.py` 27/27, `region_check.py` 50/50.
+- ROM 295,812 B md5 `829e01dd25ae4d46f8828c16164fadff`; zip 7,708,810 B md5 `af80b2e9270e16c6575d183955f6aa0a`
+  (`unzip -t` clean, NDS md5 inside matches, `README.txt` updated); docs, knowledge and taskboard updated.
+- Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves; data tables are
+  still C files, not editable on screen.
+
 ## 2026-12-16 - Freebuff - WP-7.133: BoTW Handoff 02 eight regions, region tokens and spin attack in Legend of Stevie
 
 Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.132).

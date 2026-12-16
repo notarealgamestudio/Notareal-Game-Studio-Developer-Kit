@@ -175,3 +175,15 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `spinUnlocked`, `spinTime` | spin attack unlock flag and 0.55 s duration | derived from `tokenMask == 0xFF`; no extra save bit |
 | `start_swing(2)` / `swHeavy == 2` | 360-degree spin: 35 stamina, 2 wear, 3.6 m reach | use `minDot = -1.01f` so a foe directly behind (dot -1.0) is hit |
 | `draw_region_tokens()` | uncollected tokens as two crossed gold quads within 26 m | keep it to two quads per token for frame pacing |
+
+## BoTW TUNE rows for new content in Legend of Stevie (WP-7.134)
+
+- `ds/engine/stevie3d/source/main.c`: `TUNE_COOK_TIME` (71), `TUNE_REGROW` (72), `TUNE_DISH_CAP` (73),
+  `TUNE_CHEM_FIRE` (74), `TUNE_CHEM_WATER` (75), `TUNE_CHEM_ICE` (76), `TUNE_CHEM_SHOCK` (77), `TUNE_CHEM_WIND` (78),
+  `TUNE_BURN_RATE` (79), `TUNE_CAMP_REWARD` (80); `TUNE_N` is 81. `tune_get/def/lo/hi/step/set/label` handle the
+  new rows; `chemT[6]` and `chemBurnDps` are live variables replacing `CHEM_T`/`CHEM_BURN_DPS` reads in `chem_apply`
+  and `foe_update`.
+- `tune_pack_slot()` packs 29 bits (cook 3, regrow 3, dish 2, five timers 15, burn 3, camp 3) plus flag bit 31 into
+  slot byte 24, upper bits of look bytes 86/87/89/91, byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7 and ingPack
+  bits 30-31. `slot_unpack` reads the flag; old saves load defaults.
+- Ranges: cook 0.5-4.0 step 0.5; regrow 10-80 step 10; dish cap 1-4; timers 1-8; burn 1-8; camp reward 5-40 step 5.

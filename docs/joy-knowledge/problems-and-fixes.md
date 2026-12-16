@@ -226,3 +226,12 @@ CAUSE: Region/token logic ran at the end of landmarks_update, so the region bann
 FIX: Move the region/token block to the top of landmarks_update (right after the coldShieldT timer), so cook, shrine and tower messages win in the same frame.
 VERIFY: cook_check.py 30/30 and region_check.py all pass on the release ROM.
 ```
+
+
+```
+PROBLEM: tune_check.py failed "fire hit leaves the tuned 8 s status (elem 65281, 7.7 s)" even though the timer was right.
+CONTEXT: ds/engine/stevie3d tune_check.py, WP-7.134; Foe struct byte offsets.
+CAUSE: The check read 4 bytes at offset 64 as an int; offset 64 is elem (1 byte), 65 camp, 66 campSlot, 67 pad (0xFF), so the int was 0xFF01.
+FIX: Read the single byte at sym['foe'] + i*76 + 64 for elem.
+VERIFY: tune_check.py all checks pass; chem_check.py 34/34 still passes.
+```

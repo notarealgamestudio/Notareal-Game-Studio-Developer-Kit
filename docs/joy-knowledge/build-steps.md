@@ -125,3 +125,13 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 2. The emulator advances about half a game step per `cycle`; hold A for 100 cycles to pass the 0.55 s spin hold, and
    wait about 20 cycles after a teleport before a screenshot so the 10 Hz bottom-screen HUD refreshes.
 3. Spin `minDot` is -1.01f: a foe directly behind Ash gives dot exactly -1.0 and strict `>` would miss it.
+
+## TUNE row checks (WP-7.134)
+
+1. Run `python3 ds/engine/stevie3d/tune_check.py`. It starts slot 1, opens TUNE with SELECT twice, nudges rows 69-80
+   and checks each live variable, sets cook 4.0 s / regrow 80 s / dish cap 4 / timers 8,7,6,5,4 / burn 7 / camp +35 /
+   shrine +30 / 2 glyphs, closes TUNE with SELECT three times, then checks cooking (`brewT` 4.0), fire status
+   (7.7 s, 7 dps), camp chest (+35 max HP), shrine clear (+30 stamina) and save/reload round-trip.
+2. The TUNE page runs only `combat_update`; close it back to the inventory page before testing cooking, camps or
+   shrines (SELECT cycles TUNE -> MISSIONS -> COOK -> INV).
+3. `chemT` is a float array: read element `e` at `sym['chemT'] + e*4`, not `rd('chemT', 'f')` (that reads index 0).

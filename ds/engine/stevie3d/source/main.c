@@ -75,7 +75,9 @@ static const char *const STEVE_OLD[6] =
 #define ING_USED  2
 static u8 ingState[ING_N], dishCount[REC_N];
 static float ingT[ING_N], cookTime = 2.0f, ingRegrow = 60.0f, coldShieldT;
-static int dishCap = 3;                 // most dishes of one recipe kept at once (1..7)
+static int dishCap = 3;                 // most dishes of one recipe kept at once (1..4)
+static float chemT[6] = { 0.0f, 4.0f, 6.0f, 3.0f, 3.0f, 3.0f };   // live status timers (TUNE rows)
+static float chemBurnDps = 4.0f;        // live fire burn damage per second (TUNE row)
 static int ing_bag_count(void) { int n = 0; for (int i = 0; i < ING_N; i++) if (ingState[i] == ING_BAG) n++; return n; }
 static int dish_total(void) { int n = 0; for (int r = 0; r < REC_N; r++) n += dishCount[r]; return n; }
 static int recipe_ready(void)
@@ -931,7 +933,7 @@ static void chem_apply(int i, int elem)
     const ChemReact *rx = &CHEM_REACT[cur][elem];
     if (rx->kind == RX_NONE)
     {
-        chem_status(i, elem, CHEM_T[elem]);
+        chem_status(i, elem, chemT[elem]);
         static const char *const VERB[6] = { "", "IGNITES", "IS SOAKED", "IS CHILLED", "IS SHOCKED", "IS BLOWN" };
         sprintf(msgBuf, "%s %s", FK[f->kind].name, VERB[elem]); msg = msgBuf; msgT = 1.6f;
         return;
@@ -1548,7 +1550,7 @@ static void foe_update(int i, float dt)
     }
     if (f->elem == ELEM_FIRE && f->elemT > 0.0f)
     {
-        f->burnAcc += dt * CHEM_BURN_DPS;
+        f->burnAcc += dt * chemBurnDps;
         while (f->burnAcc >= 1.0f) { f->burnAcc -= 1.0f; f->hp -= 1; }
         if (f->hp <= 0) { foe_kill_check(i); return; }
     }
@@ -3802,7 +3804,17 @@ static void mission_page(void)
 #define TUNE_FOG       (TUNE_HERO + 11)         // distance haze percent
 #define TUNE_SHRINE_STAM (TUNE_HERO + 12)       // stamina vessel per cleared shrine
 #define TUNE_SHRINE_NEED (TUNE_HERO + 13)       // lit glyphs needed to open a shrine pad
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 14)   // fight, music, hero, horse, guardians, look, shrines
+#define TUNE_COOK_TIME (TUNE_HERO + 14)         // seconds to cook one dish
+#define TUNE_REGROW    (TUNE_HERO + 15)         // seconds for a used ingredient to regrow
+#define TUNE_DISH_CAP  (TUNE_HERO + 16)         // most dishes of one recipe kept at once
+#define TUNE_CHEM_FIRE (TUNE_HERO + 17)         // fire status seconds
+#define TUNE_CHEM_WATER (TUNE_HERO + 18)        // water status seconds
+#define TUNE_CHEM_ICE  (TUNE_HERO + 19)         // ice status seconds
+#define TUNE_CHEM_SHOCK (TUNE_HERO + 20)        // lightning status seconds
+#define TUNE_CHEM_WIND (TUNE_HERO + 21)         // wind status seconds
+#define TUNE_BURN_RATE (TUNE_HERO + 22)         // fire burn damage per second
+#define TUNE_CAMP_REWARD (TUNE_HERO + 23)       // max HP from each camp chest
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 24)   // fight, music, hero, horse, guardians, look, shrines, new content
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -3864,6 +3876,12 @@ static float tune_get(int i)
     if (i == TUNE_FOG) return (float)lookFogPct;
     if (i == TUNE_SHRINE_STAM) return shrineStamina;
     if (i == TUNE_SHRINE_NEED) return (float)shrineNeed;
+    if (i == TUNE_COOK_TIME) return cookTime;
+    if (i == TUNE_REGROW) return ingRegrow;
+    if (i == TUNE_DISH_CAP) return (float)dishCap;
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) return chemT[1 + (i - TUNE_CHEM_FIRE)];
+    if (i == TUNE_BURN_RATE) return chemBurnDps;
+    if (i == TUNE_CAMP_REWARD) return campReward;
     if (i == TUNE_HERO) return (float)hero;
     if (i == TUNE_HORSE_PCT) return horsePct;
     if (i == TUNE_HORSE_SPD) return horseSpd;
@@ -3886,6 +3904,12 @@ static float tune_def(int i)
     if (i == TUNE_FOG) return 100.0f;
     if (i == TUNE_SHRINE_STAM) return 25.0f;
     if (i == TUNE_SHRINE_NEED) return (float)SHRINE_GLYPHS;
+    if (i == TUNE_COOK_TIME) return 2.0f;
+    if (i == TUNE_REGROW) return 60.0f;
+    if (i == TUNE_DISH_CAP) return 3.0f;
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) return i == TUNE_CHEM_WATER ? 6.0f : (i == TUNE_CHEM_FIRE ? 4.0f : 3.0f);
+    if (i == TUNE_BURN_RATE) return 4.0f;
+    if (i == TUNE_CAMP_REWARD) return 20.0f;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 25.0f;
     if (i == TUNE_HORSE_SPD) return 13.0f;
@@ -3907,6 +3931,12 @@ static float tune_lo(int i)
     if (i == TUNE_FOG) return 10.0f;
     if (i == TUNE_SHRINE_STAM) return 5.0f;
     if (i == TUNE_SHRINE_NEED) return 1.0f;
+    if (i == TUNE_COOK_TIME) return 0.5f;
+    if (i == TUNE_REGROW) return 10.0f;
+    if (i == TUNE_DISH_CAP) return 1.0f;
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) return 1.0f;
+    if (i == TUNE_BURN_RATE) return 1.0f;
+    if (i == TUNE_CAMP_REWARD) return 5.0f;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 0.0f;
     if (i == TUNE_HORSE_SPD) return 4.0f;
@@ -3922,6 +3952,12 @@ static float tune_hi(int i)
     if (i == TUNE_FOG) return 150.0f;
     if (i == TUNE_SHRINE_STAM) return 100.0f;
     if (i == TUNE_SHRINE_NEED) return (float)SHRINE_GLYPHS;
+    if (i == TUNE_COOK_TIME) return 4.0f;
+    if (i == TUNE_REGROW) return 80.0f;
+    if (i == TUNE_DISH_CAP) return 4.0f;
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) return 8.0f;
+    if (i == TUNE_BURN_RATE) return 8.0f;
+    if (i == TUNE_CAMP_REWARD) return 40.0f;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 100.0f;
     if (i == TUNE_HORSE_SPD) return 30.0f;
@@ -3936,6 +3972,12 @@ static float tune_step(int i)
     if (i == TUNE_FOG) return 5.0f;
     if (i == TUNE_SHRINE_STAM) return 5.0f;
     if (i == TUNE_SHRINE_NEED) return 1.0f;
+    if (i == TUNE_COOK_TIME) return 0.5f;
+    if (i == TUNE_REGROW) return 10.0f;
+    if (i == TUNE_DISH_CAP) return 1.0f;
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) return 1.0f;
+    if (i == TUNE_BURN_RATE) return 1.0f;
+    if (i == TUNE_CAMP_REWARD) return 5.0f;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 5.0f;
     if (i == TUNE_HORSE_SPD) return 1.0f;
@@ -3961,6 +4003,12 @@ static void tune_set(int i, float v)
     }
     if (i == TUNE_SHRINE_STAM) { shrineStamina = v; svDirty = 1; return; }
     if (i == TUNE_SHRINE_NEED) { shrineNeed = (int)(v + 0.5f); if (shrineNeed < 1) shrineNeed = 1; if (shrineNeed > SHRINE_GLYPHS) shrineNeed = SHRINE_GLYPHS; svDirty = 1; return; }
+    if (i == TUNE_COOK_TIME) { cookTime = v; svDirty = 1; return; }
+    if (i == TUNE_REGROW) { ingRegrow = v; svDirty = 1; return; }
+    if (i == TUNE_DISH_CAP) { dishCap = (int)(v + 0.5f); if (dishCap < 1) dishCap = 1; if (dishCap > 4) dishCap = 4; svDirty = 1; return; }
+    if (i >= TUNE_CHEM_FIRE && i <= TUNE_CHEM_WIND) { chemT[1 + (i - TUNE_CHEM_FIRE)] = v; svDirty = 1; return; }
+    if (i == TUNE_BURN_RATE) { chemBurnDps = v; svDirty = 1; return; }
+    if (i == TUNE_CAMP_REWARD) { campReward = v; svDirty = 1; return; }
     if (i == TUNE_HERO)
     {
         int h = v >= 1.0f;
@@ -4011,6 +4059,16 @@ static const char *tune_label(int i)
     if (i == TUNE_FOG) return "FOG AMOUNT %";
     if (i == TUNE_SHRINE_STAM) return "SHRINE STAMINA +";
     if (i == TUNE_SHRINE_NEED) return "SHRINE GLYPHS NEEDED";
+    if (i == TUNE_COOK_TIME) return "COOK TIME SEC";
+    if (i == TUNE_REGROW) return "REGROW TIME SEC";
+    if (i == TUNE_DISH_CAP) return "DISH CAP PER RECIPE";
+    if (i == TUNE_CHEM_FIRE) return "FIRE STATUS SEC";
+    if (i == TUNE_CHEM_WATER) return "WATER STATUS SEC";
+    if (i == TUNE_CHEM_ICE) return "ICE STATUS SEC";
+    if (i == TUNE_CHEM_SHOCK) return "SHOCK STATUS SEC";
+    if (i == TUNE_CHEM_WIND) return "WIND STATUS SEC";
+    if (i == TUNE_BURN_RATE) return "BURN DAMAGE PER SEC";
+    if (i == TUNE_CAMP_REWARD) return "CAMP CHEST MAX HP";
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
     if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
@@ -4292,6 +4350,25 @@ static int slot_ok(const u8 *buf)
 {
     return r32b(buf) == SV_SLOT_MAGIC && (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu) == r16b(buf + 4);
 }
+static u32 tune_pack_slot(void)
+{
+    int cook = (int)((cookTime - 0.5f) / 0.5f + 0.5f); if (cook < 0) cook = 0; if (cook > 7) cook = 7;
+    int regrow = (int)((ingRegrow - 10.0f) / 10.0f + 0.5f); if (regrow < 0) regrow = 0; if (regrow > 7) regrow = 7;
+    int dish = dishCap - 1; if (dish < 0) dish = 0; if (dish > 3) dish = 3;
+    u32 p = (u32)cook | ((u32)regrow << 3) | ((u32)dish << 6);
+    int sh = 8;
+    for (int e = 1; e <= 5; e++)
+    {
+        int c = (int)(chemT[e] - 1.0f + 0.5f); if (c < 0) c = 0; if (c > 7) c = 7;
+        p |= (u32)c << sh; sh += 3;
+    }
+    int burn = (int)(chemBurnDps - 1.0f + 0.5f); if (burn < 0) burn = 0; if (burn > 7) burn = 7;
+    p |= (u32)burn << 23;
+    int camp = (int)((campReward - 5.0f) / 5.0f + 0.5f); if (camp < 0) camp = 0; if (camp > 7) camp = 7;
+    p |= (u32)camp << 26;
+    p |= 1u << 31;                       // flag: new TUNE values present (old saves load defaults)
+    return p;
+}
 static void slot_pack(u8 *buf)
 {
     memset(buf, 0, SV_SLOT);
@@ -4316,7 +4393,7 @@ static void slot_pack(u8 *buf)
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
     buf[18] = (u8)dur; buf[19] = regionMask;
     ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
-    buf[24] = (u8)dish_total(); buf[25] = tokenMask;
+    buf[24] = 0; buf[25] = tokenMask;      // byte 24: packed new TUNE values (see tune_pack_slot)
     ws16b(buf + 26, f2scale(ghostX, 10)); ws16b(buf + 28, f2scale(ghostZ, 10));
     ws16b(buf + 30, f2scale(lantern.x, 10)); ws16b(buf + 32, f2scale(lantern.z, 10));
     ws16b(buf + 34, f2scale(coat.x, 10)); ws16b(buf + 36, f2scale(coat.z, 10));
@@ -4339,13 +4416,22 @@ static void slot_pack(u8 *buf)
         if (shrineGlyph[3][g]) buf[85] |= (u8)(1 << (3 + g));     // shrine 4 glyphs
     }
     ws16b(buf + 82, f2scale(staminaMax, 10));
-    buf[86] = (u8)lookTimeMode; buf[87] = (u8)lookWxMode; buf[88] = (u8)lookFogPct;
-    buf[89] = (u8)lookWx;
+    u32 tp = tune_pack_slot();
+    buf[24] = (u8)(tp & 0xFF);
+    buf[80] |= (u8)(((tp >> 23) & 1) << 7);
+    buf[84] |= (u8)(((tp >> 24) & 1) << 7);
+    buf[85] |= (u8)(((tp >> 25) & 3) << 6);
+    buf[86] = (u8)((lookTimeMode & 7) | (((tp >> 8) & 0x1F) << 3));
+    buf[87] = (u8)((lookWxMode & 7) | (((tp >> 13) & 0x1F) << 3));
+    buf[88] = (u8)lookFogPct;
+    buf[89] = (u8)((lookWx & 7) | (((tp >> 18) & 0x1F) << 3));
     w16b(buf + 90, (u16)(lookDay * 1000.0f + 500.0f));
+    buf[91] |= (u8)(((tp >> 29) & 7) << 5);
     {
         u32 ingPack = 0;                       // bytes 92-95: 6 ingredient states (2 bits) + 6 dish counts (3 bits)
         for (int i = 0; i < ING_N; i++) ingPack |= (u32)(ingState[i] & 3) << (i * 2);
         for (int r = 0; r < REC_N; r++) ingPack |= (u32)(dishCount[r] & 7) << (12 + r * 3);
+        ingPack |= ((tp >> 27) & 3) << 30;     // bits 30-31: two more new TUNE bits
         w32b(buf + 92, ingPack);
     }
     w16b(buf + 4, (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu));
@@ -4419,13 +4505,34 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < RUNE_N; i++) runeLit[0][i] = (buf[81] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[1][i] = (buf[84] >> i) & 1;
     for (int i = 0; i < RUNE_N; i++) runeLit[2][i] = (buf[85] >> i) & 1;
-    lookTimeMode = buf[86]; if (lookTimeMode > 4) lookTimeMode = 0;
-    lookWxMode = buf[87]; if (lookWxMode > 5) lookWxMode = 0;
+    lookTimeMode = buf[86] & 7; if (lookTimeMode > 4) lookTimeMode = 0;
+    lookWxMode = buf[87] & 7; if (lookWxMode > 5) lookWxMode = 0;
     lookFogPct = buf[88]; if (lookFogPct < 10) lookFogPct = 100; if (lookFogPct > 150) lookFogPct = 150;
-    lookWx = buf[89]; if (lookWx > 4) lookWx = 0;
+    lookWx = buf[89] & 7; if (lookWx > 4) lookWx = 0;
     lookWxPrev = lookWx; lookWxFade = 1.0f;
-    lookDay = ((float)r16b(buf + 90) - 500.0f) / 1000.0f;
+    lookDay = ((float)(r16b(buf + 90) & 0x1FFF) - 500.0f) / 1000.0f;
     if (lookDay < -0.01f || lookDay >= 4.0f) lookDay = 1.0f;
+    {
+        u32 tp = (u32)buf[24] | (((u32)(buf[86] >> 3) & 0x1F) << 8) | (((u32)(buf[87] >> 3) & 0x1F) << 13) |
+                 (((u32)(buf[89] >> 3) & 0x1F) << 18) | (((u32)(buf[80] >> 7) & 1) << 23) |
+                 (((u32)(buf[84] >> 7) & 1) << 24) | (((u32)(buf[85] >> 6) & 3) << 25) |
+                 (((r32b(buf + 92) >> 30) & 3) << 27) | (((u32)(buf[91] >> 5) & 7) << 29);
+        if (tp & (1u << 31))
+        {
+            cookTime = 0.5f + 0.5f * (float)(tp & 7);
+            ingRegrow = 10.0f + 10.0f * (float)((tp >> 3) & 7);
+            dishCap = 1 + (int)((tp >> 6) & 3);
+            for (int e = 1; e <= 5; e++) chemT[e] = 1.0f + (float)((tp >> (8 + (e - 1) * 3)) & 7);
+            chemBurnDps = 1.0f + (float)((tp >> 23) & 7);
+            campReward = 5.0f + 5.0f * (float)((tp >> 26) & 7);
+        }
+        else
+        {
+            cookTime = 2.0f; ingRegrow = 60.0f; dishCap = 3;
+            chemT[1] = 4.0f; chemT[2] = 6.0f; chemT[3] = 3.0f; chemT[4] = 3.0f; chemT[5] = 3.0f;
+            chemBurnDps = 4.0f; campReward = 20.0f;
+        }
+    }
     lookFlashT = 0.0f; lookFlash = 0.0f; lookWetWarned = 0;
     dur = (int)buf[18]; regionMask = buf[19]; tokenMask = buf[25]; spinUnlocked = (tokenMask == 0xFF); regionCur = -1;
     maxhp = (float)rs16b(buf + 20) / 10.0f;
@@ -4466,6 +4573,9 @@ static void reset_game_state(void)
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
     for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) shrineGlyph[s][g] = 0;
     shrineStamina = 25.0f; shrineNeed = SHRINE_GLYPHS;
+    cookTime = 2.0f; ingRegrow = 60.0f; dishCap = 3;
+    chemT[1] = 4.0f; chemT[2] = 6.0f; chemT[3] = 3.0f; chemT[4] = 3.0f; chemT[5] = 3.0f;
+    chemBurnDps = 4.0f; campReward = 20.0f;
     memoryMask = 0;
     for (int i = 0; i < 4; i++) guardianDone[i] = 0;
     for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++) runeLit[d][i] = 0;

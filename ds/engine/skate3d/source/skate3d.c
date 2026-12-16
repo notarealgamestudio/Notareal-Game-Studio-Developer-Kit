@@ -193,27 +193,38 @@ static char combo_str[64], msg[40];
 static const Look *skater;
 /* ---- career save + stat upgrades (the "fuller game" layer) -------------------------------------------------
  * SV holds best score per level, which goals were ever finished, clean levels, the story ending flag, the chosen
- * skater and four stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
+ * skater and eight stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
  * level (all letters + all gabagool); points are never stored, they are earned minus spent, so a corrupt count cannot
- * hand out free upgrades. The record goes to the cart's backup chip first (EEPROM or FLASH: the save chip every DS
- * cart and every emulator that emulates a DS cart has), and only if that chip answers with a verified read-back does
- * the game also write <rom>.sav through FAT. A chip that is missing or does not answer leaves the game playing with the
- * career in RAM until the power goes off. Why not FAT alone: this held the save back before
- * (ds/docs/TONY_SOPRANO_SKATER_FIXES.md). FAT needs a DLDI card driver, the kit's own ARM7 (ds/arm7) carries no such
- * driver, and DraStic does not patch one in (its readme: "no automatic DLDI patching"), so FAT is the fallback and
- * never the first choice. */#define SV_LV 5
-static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[8], full, ending, skater, crc; } SV;
-/* The stats were four (speed, air, balance, spin). The plan needs one stat per balance meter, so there are eight now;
- * the record grew by four bytes. A save from the four-stat build is read by the same offsets up to st[4], so it is
- * migrated instead of thrown away (see sv_from_old). */
-static struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SV_OLD;
-#define SV_OFF 0                        /* byte offset of the record in the backup chip */
+ * hand out free upgrades. Three independent slots live on the cart's backup chip (EEPROM or FLASH: the save chip every
+ * DS cart and every emulator that emulates a DS cart has), or in one .sav file through FAT when no chip answers.
+ * Each slot is one 64-byte block with its own magic and checksum; a 64-byte settings block remembers the active slot.
+ * On the chip the settings live at 0 and the slots at 1024+ (type 2/3) or 64+ (512-byte type 1). A 41-byte single-slot
+ * save from an older build is moved into slot 1. With no chip and no card the same records live in RAM for the run, so
+ * the slot menu still works. Why not FAT alone: this held the save back before (ds/docs/TONY_SOPRANO_SKATER_FIXES.md).
+ * FAT needs a DLDI card driver, the kit's own ARM7 (ds/arm7) carries no such driver, and DraStic does not patch one in
+ * (its readme: "no automatic DLDI patching"), so FAT is the fallback and never the first choice. */
+#define SV_LV 5
 #define SV_BLK 64                       /* one whole block: the smallest unit an EEPROM reads or writes */
-static u8 sv_blk[SV_BLK] __attribute__((aligned(4)));
+#define SV_SLOTS 3
+#define SV_OFF 0                        /* byte offset of the settings block in the backup chip */
+#define SV_SET_MAGIC 0x31535354u        /* "TSS1" */
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[8], full, ending, skater, crc; } SvRec;
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SvOld;
+static SvRec SV;
+static SvOld SV_OLD;
+static u8 sv_ram_set[SV_BLK] __attribute__((aligned(4)));
+static u8 sv_ram[SV_SLOTS][SV_BLK] __attribute__((aligned(4)));
+static int sv_ram_ok[SV_SLOTS];
+static int activeSlot, menuSlot;
+typedef struct { int valid, pct, goals, clean, gab, ending, skater; } SvSlotInfo;
+static SvSlotInfo slotInfo[SV_SLOTS];
 static char sv_path[256];
 static int sv_ok, sv_type, sv_media, free_mode;   /* sv_media 1 = cart chip, 2 = FAT file; sv_type 1/2/3 = EEPROM/EEPROM/FLASH */
-static u8 sv_crc(void) { const u8 *p = (const u8 *)&SV; u8 c = 7; for (unsigned i = 4; i < sizeof SV - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
-static u8 sv_old_crc(void) { const u8 *p = (const u8 *)&SV_OLD; u8 c = 7; for (unsigned i = 4; i < sizeof SV_OLD - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static const u8 sv_zero[SV_BLK];
+static u8 sv_crc_of(const SvRec *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvRec) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static u8 sv_old_crc_of(const SvOld *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvOld) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static u8 sv_crc(void) { return sv_crc_of(&SV); }
+static u8 sv_old_crc(void) { return sv_old_crc_of(&SV_OLD); }
 static int sv_from_old(void)
 {
     memcpy(&SV_OLD, (const void *)&SV, sizeof SV_OLD);
@@ -229,35 +240,118 @@ static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; 
 static int sv_earned(void) { int n = 0; for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((SV.full >> i) & 1); return n; }
 static int sv_spent(void) { int n = 0; for (int i = 0; i < 8; i++) n += SV.st[i]; return n; }
 static int sv_pts(void) { int p = sv_earned() - sv_spent(); return p < 0 ? 0 : p; }
+static void sv_put32(u8 *p, u32 v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
+static u32 sv_get32(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24); }
+static u32 sv_set_crc(const u8 *b) { u32 c = 2166136261u; for (int i = 4; i < 8; i++) { c ^= b[i]; c *= 16777619u; } return c; }
+static void sv_set_pack(u8 *b) { memset(b, 0, SV_BLK); sv_put32(b, SV_SET_MAGIC); b[4] = (u8)(activeSlot & 3); sv_put32(b + 8, sv_set_crc(b)); }
+static int sv_set_unpack(const u8 *b) { if (sv_get32(b) != SV_SET_MAGIC || sv_get32(b + 8) != sv_set_crc(b)) return 0; int a = b[4]; activeSlot = (a >= 0 && a < SV_SLOTS) ? a : 0; return 1; }
+static int sv_rec_ok(const u8 *b) { SvRec t; memcpy(&t, b, sizeof t); return t.magic == 0x53505354 && t.crc == sv_crc_of(&t); }
+#ifdef __NDS__
+static u32 sv_slot_addr(int i) { return sv_type == 1 ? (u32)(SV_BLK + i * SV_BLK) : (sv_type == 3 ? (u32)(1024 + i * 256) : (u32)(1024 + i * 128)); }
+static void sv_chip_read(int t, u32 addr, u8 *buf, u32 len)
+{
+    u32 unit = t == 2 ? 128 : (t == 3 ? 256 : 8), n = ((len + unit - 1) / unit) * unit;
+    static u8 tmp[256]; if (n > sizeof tmp) n = sizeof tmp;
+    memset(tmp, 0, sizeof tmp);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(addr + a, tmp + a, unit, t);
+    memcpy(buf, tmp, len);
+}
+static int sv_chip_write(int t, u32 addr, const u8 *buf, u32 len)
+{
+    u32 unit = t == 2 ? 128 : (t == 3 ? 256 : 8), n = ((len + unit - 1) / unit) * unit;
+    static u8 tmp[256], back[256]; if (n > sizeof tmp) return 0;
+    memset(tmp, 0, sizeof tmp); memcpy(tmp, buf, len);
+    for (u32 a = 0; a < n; a += unit) cardWriteEeprom(addr + a, tmp + a, unit, t);
+    for (int i = 0; i < 3; i++) swiWaitForVBlank();
+    memset(back, 0, sizeof back);
+    for (u32 a = 0; a < n; a += unit) cardReadEeprom(addr + a, back + a, unit, t);
+    return memcmp(back, tmp, n) == 0;
+}
+#endif
+static void sv_summary(int i)
+{
+    SvSlotInfo *si = &slotInfo[i]; memset(si, 0, sizeof *si);
+    if (!sv_ram_ok[i] || !sv_rec_ok(sv_ram[i])) { sv_ram_ok[i] = 0; return; }
+    SvRec s; memcpy(&s, sv_ram[i], sizeof s);
+    int goals = 0; for (int k = 0; k < SV_LV; k++) goals += sv_bits(s.goals[k] & 7);
+    int clean = 0, gab = 0; for (int k = 0; k < 4; k++) { if ((s.full >> k) & 1) clean++; if ((s.full >> (4 + k)) & 1) gab++; }
+    si->valid = 1; si->goals = goals; si->clean = clean; si->gab = gab; si->ending = s.ending ? 1 : 0; si->skater = s.skater % 5;
+    int total = SV_LV * 3 + 8, got = goals + clean + gab; si->pct = total ? got * 100 / total : 0;
+}
+static void sv_persist(void)
+{
+    sv_set_pack(sv_ram_set);
+    int ok = 0;
+#ifdef __NDS__
+    if (sv_media & 1) {                                          /* cart chip */
+        if (sv_type == 3) { cardEepromSectorErase(SV_OFF); for (int i = 0; i < 3; i++) swiWaitForVBlank(); }
+        int w = sv_chip_write(sv_type, SV_OFF, sv_ram_set, SV_BLK);
+        if (w) for (int i = 0; i < SV_SLOTS; i++)
+            if (!sv_chip_write(sv_type, sv_slot_addr(i), sv_ram_ok[i] ? sv_ram[i] : sv_zero, SV_BLK)) w = 0;
+        if (w) ok = 1; else sv_media &= ~1;                      /* a chip that does not read back is dropped */
+    }
+    if ((sv_media & 2) && sv_path[0]) {
+        static u8 blob[SV_BLK * (SV_SLOTS + 1)];
+        memcpy(blob, sv_ram_set, SV_BLK);
+        for (int i = 0; i < SV_SLOTS; i++) memcpy(blob + SV_BLK * (i + 1), sv_ram_ok[i] ? sv_ram[i] : sv_zero, SV_BLK);
+        FILE *f = fopen(sv_path, "wb");
+        if (f) { if (fwrite(blob, sizeof blob, 1, f) == 1) ok = 1; fclose(f); }
+    }
+#endif
+    sv_ok = ok;
+}
 static void sv_save(void)
 {
-#ifdef __NDS__
-    SV.magic = 0x53505354; SV.crc = sv_crc();
-    if (sv_media & 1) {                                          /* cart chip */
-        memset(sv_blk, 0, SV_BLK); memcpy(sv_blk, &SV, sizeof SV);
-        if (sv_type == 3) cardEepromSectorErase(SV_OFF);         /* FLASH must be erased before it is written */
-        cardWriteEeprom(SV_OFF, sv_blk, SV_BLK, sv_type);
-        cardReadEeprom(SV_OFF, sv_blk, SV_BLK, sv_type);
-        if (memcmp(sv_blk, &SV, sizeof SV)) sv_media &= ~1;      /* a chip that does not read back is dropped */
-    }
-    if ((sv_media & 2) && sv_path[0]) { FILE *f = fopen(sv_path, "wb"); if (f) { fwrite(&SV, sizeof SV, 1, f); fclose(f); } }
-    sv_ok = sv_media != 0;
-#endif
+    SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV);
+    if (activeSlot < 0 || activeSlot >= SV_SLOTS) activeSlot = 0;
+    memset(sv_ram[activeSlot], 0, SV_BLK); memcpy(sv_ram[activeSlot], &SV, sizeof SV); sv_ram_ok[activeSlot] = 1;
+    sv_summary(activeSlot);
+    sv_persist();
 }
-static void sv_load(void)
+static void sv_erase_slot(int i)
 {
-    memset(&SV, 0, sizeof SV);
+    if (i < 0 || i >= SV_SLOTS) return;
+    memset(sv_ram[i], 0, SV_BLK); sv_ram_ok[i] = 0; memset(&slotInfo[i], 0, sizeof slotInfo[i]);
+    sv_persist();
+}
+static int sv_migrate_block(const u8 *b)
+{
+    memcpy(&SV, b, sizeof SV);
+    if (SV.magic == 0x53505354 && SV.crc == sv_crc()) return 1;
+    return sv_from_old();
+}
+static void sv_scan(void)
+{
+    memset(sv_ram_set, 0, SV_BLK); memset(sv_ram, 0, sizeof sv_ram); memset(sv_ram_ok, 0, sizeof sv_ram_ok);
+    memset(slotInfo, 0, sizeof slotInfo); activeSlot = 0;
+    int got_set = 0, old_slot = 0;
 #ifdef __NDS__
-    if (sv_media & 1) { cardReadEeprom(SV_OFF, sv_blk, SV_BLK, sv_type); memcpy(&SV, sv_blk, sizeof SV);
-        if (SV.magic != 0x53505354 || SV.crc != sv_crc()) { if (!sv_from_old()) memset(&SV, 0, sizeof SV); else sv_save(); } }
-    if (!(sv_media & 1) && (sv_media & 2) && sv_path[0]) {
+    if (sv_media & 1) {
+        static u8 buf[SV_BLK];
+        sv_chip_read(sv_type, SV_OFF, buf, SV_BLK);
+        if (sv_set_unpack(buf)) {
+            got_set = 1;
+            for (int i = 0; i < SV_SLOTS; i++) { sv_chip_read(sv_type, sv_slot_addr(i), sv_ram[i], SV_BLK); if (sv_rec_ok(sv_ram[i])) sv_ram_ok[i] = 1; }
+        } else {
+            sv_chip_read(sv_type, SV_OFF, buf, SV_BLK);
+            if (sv_migrate_block(buf)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
+        }
+    }
+    if (!got_set && old_slot == 0 && (sv_media & 2) && sv_path[0]) {
+        static u8 blob[SV_BLK * (SV_SLOTS + 1)];
         FILE *f = fopen(sv_path, "rb");
-        if (f) { size_t n = fread(&SV, sizeof SV, 1, f); fclose(f); if (n != 1 || ((SV.magic != 0x53505354 || SV.crc != sv_crc()) && !sv_from_old())) memset(&SV, 0, sizeof SV); }
-        else memset(&SV, 0, sizeof SV);
+        if (f) { size_t n = fread(blob, 1, sizeof blob, f); fclose(f);
+            if (n >= SV_BLK && sv_set_unpack(blob)) {
+                got_set = 1;
+                for (int i = 0; i < SV_SLOTS; i++) if (n >= SV_BLK * (i + 2)) { memcpy(sv_ram[i], blob + SV_BLK * (i + 1), SV_BLK); if (sv_rec_ok(sv_ram[i])) sv_ram_ok[i] = 1; }
+            } else if (n >= sizeof(SV)) {
+                if (sv_migrate_block(blob)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
+            }
+        }
     }
 #endif
-    for (int i = 0; i < 8; i++) if (SV.st[i] > 5) SV.st[i] = 5;
-    if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
+    for (int i = 0; i < SV_SLOTS; i++) sv_summary(i);
+    if (old_slot) sv_persist();                                   /* move the single old record into the slots layout */
 }
 void skate_save_path(int argc, char **argv)
 {
@@ -275,7 +369,7 @@ void skate_save_open(void)
     sv_ok = 0; sv_type = 0; sv_media = 0;
 #ifdef __NDS__
     int t = cardEepromGetType();
-    if (t >= 1 && t <= 3 && cardEepromGetSize() >= SV_BLK) { sv_type = t; sv_media = 1; }
+    if (t >= 1 && t <= 3 && cardEepromGetSize() >= SV_BLK * (SV_SLOTS + 1)) { sv_type = t; sv_media = 1; }
     else {
         if (!sv_path[0]) strcpy(sv_path, "/glorified_crew.sav");
         dldiSetMode(DLDI_MODE_ARM9);
@@ -2015,6 +2109,18 @@ static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Ton
 static int gb_full;
 static int sk_unlocked(void) { int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; return n > 5 ? 5 : n; }
 static int levels_open(void) { int n = CAMP_N > 0 ? CAMP_N : 1; if (n > 4 && (gb_full & 15) != 15) n = 4; return n; }
+/* Load one save slot into the live career fields, or start an empty career for an unused slot. */
+static void sv_load_slot(int i)
+{
+    if (i < 0 || i >= SV_SLOTS) i = 0;
+    activeSlot = i; menuSlot = i;
+    if (sv_ram_ok[i]) memcpy(&SV, sv_ram[i], sizeof SV);
+    else { memset(&SV, 0, sizeof SV); SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV); }
+    for (int k = 0; k < 8; k++) if (SV.st[k] > 5) SV.st[k] = 5;
+    if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
+    lv_full = SV.full & 15; gb_full = (SV.full >> 4) & 15; ending_seen = SV.ending;
+    { int old_sel = skater_sel; skater_sel = SV.skater % 5; if (skater_sel >= sk_unlocked()) skater_sel = 0; if (skater_sel != old_sel) look_dirty = 1; }
+}
 /* The cutscene ending: after Waste Management, after any run once all four levels are clean, or
  * once every level has all its gabagool (the owner's "all letters and all gabagool" save). */
 static int ending_due(void)
@@ -2069,6 +2175,19 @@ static void load_park(void)
     xtras_setup();
     if (is_mall) { rl[nrl++] = (Rail){ -8.5f, -5.25f, 8.5f, -5.25f, 4.2f, 0 }; rl[nrl++] = (Rail){ -17.0f, -9.0f, -17.0f, -6.0f, 3.5f, 1 }; }   /* the balcony railing and a ledge on the upper floor */
 }
+static int sv_commit_run(int *newrec_out)
+{
+    int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
+    int newrec = 0;
+    if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;
+    if (CAMP_N && CAMP_I < 4 && gb_n && gb_count == gb_n) gb_full |= 1 << CAMP_I;      /* all gabagool: unlock a skater */
+    if ((u32)score > SV.hi[li]) { SV.hi[li] = score; newrec = 1; }
+    for (int i = 0; i < 3; i++) if (goal_done[i]) SV.goals[li] |= 1 << i;
+    SV.full = (u8)((lv_full & 15) | ((gb_full & 15) << 4)); SV.ending = ending_seen; SV.skater = skater_sel;
+    sv_save();
+    if (newrec_out) *newrec_out = newrec;
+    return newrec;
+}
 static int skate_game(void)
 {
     load_park();
@@ -2093,9 +2212,9 @@ static int skate_game(void)
         frame++; if (timer > 0) { if (--timer == 0 && (air || grind >= 0 || manual || combo_n)) say("TIME UP - FINISH IT"); } else overtime++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
-                if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run, menu has RETURN TO MENU */
+                if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run, menu has SAVE GAME and RETURN TO MENU */
             sfx_stop_loop();
-            char pb[80]; int psel = 0, pdirty = 1, pact = 0;
+            char pb[80], pmsg[40] = ""; int psel = 0, pdirty = 1, pact = 0;
             for (;;) {
                 if (pdirty) {
                     pdirty = 0;
@@ -2110,25 +2229,39 @@ static int skate_game(void)
                     sprintf(pb, "LET %d/7  GAB %d/%d  CASH %d/%d", sv_bits(letters), gb_count, gb_n, cb_count, cb_n);
                     draw_text_c(fb, font_ui_bin, 128, 64, pb, RGB15(12, 31, 16));
                     for (int i = 0; i < 3; i++) { char gl[64]; strcpy(gl, PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(gl, 210, font_ui_bin); sprintf(pb, "%s %s", goal_done[i] ? "[X]" : "[ ]", gl); draw_text_c(fb, font_ui_bin, 128, 78 + i * 10, pb, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-                    for (int i = 0; i < 3; i++) {
-                        int y0 = 114 + i * 20;
+                    for (int i = 0; i < 4; i++) {
+                        int y0 = 106 + i * 19;
                         fill_rect(fb, 34, y0 - 3, 222, y0 + 13, i == psel ? RGB15(26, 20, 4) : RGB15(8, 8, 14));
                         if (i == psel) { fill_rect(fb, 34, y0 - 3, 222, y0 - 2, RGB15(31, 27, 10)); fill_rect(fb, 34, y0 + 12, 222, y0 + 13, RGB15(16, 12, 2)); }
-                        draw_text_c(fb, font_big_bin, 128, y0, i == 0 ? "RESUME" : i == 1 ? "END RUN" : "RETURN TO MENU", i == psel ? RGB15(31, 27, 4) : RGB15(24, 26, 31));
+                        draw_text_c(fb, font_big_bin, 128, y0, i == 0 ? "RESUME" : i == 1 ? "SAVE GAME" : i == 2 ? "END RUN" : "RETURN TO MENU", i == psel ? RGB15(31, 27, 4) : RGB15(24, 26, 31));
                     }
-                    draw_text_c(fb, font_ui_bin, 128, 180, "A SELECT   START: RESUME   SELECT: END RUN", RGB15(20, 22, 28));
+                    if (pmsg[0]) draw_text_c(fb, font_ui_bin, 128, 180, pmsg, RGB15(10, 31, 12));
+                    else draw_text_c(fb, font_ui_bin, 128, 180, "A SELECT   START: RESUME   SELECT: END RUN", RGB15(20, 22, 28));
                 }
-                skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down();
-                if (pk & KEY_UP) { psel = (psel + 2) % 3; pdirty = 1; }
-                if (pk & KEY_DOWN) { psel = (psel + 1) % 3; pdirty = 1; }
-                if (pk & KEY_A) { pact = psel + 1; break; }
-                if (pk & KEY_START) { pact = 1; break; }
-                if (pk & KEY_SELECT) { pact = 2; break; }
-                if (pk & KEY_B) { pact = 1; break; }
-                if (pk & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 3; i++) { int y0 = 114 + i * 20; if (tp.px >= 34 && tp.px < 222 && tp.py >= y0 - 3 && tp.py < y0 + 13) { pact = i + 1; break; } } }
+                skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); int dosave = 0, pbreak = 0;
+                if (pk & KEY_UP) { psel = (psel + 3) % 4; pdirty = 1; }
+                if (pk & KEY_DOWN) { psel = (psel + 1) % 4; pdirty = 1; }
+                if (pk & KEY_A) {
+                    if (psel == 1) dosave = 1;
+                    else { pact = psel == 0 ? 1 : psel == 2 ? 2 : 3; pbreak = 1; }
+                }
+                if (pk & KEY_START) { pact = 1; pbreak = 1; }
+                if (pk & KEY_SELECT) { pact = 2; pbreak = 1; }
+                if (pk & KEY_B) { pact = 1; pbreak = 1; }
+                if (pk & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 4; i++) { int y0 = 106 + i * 19; if (tp.px >= 34 && tp.px < 222 && tp.py >= y0 - 3 && tp.py < y0 + 13) { psel = i; if (i == 1) dosave = 1; else { pact = i == 0 ? 1 : i == 2 ? 2 : 3; pbreak = 1; } break; } } }
+                if (pbreak) break;
+                if (dosave) {
+                    if (free_mode) strcpy(pmsg, "FREE SKATE - NOT SAVED");
+                    else {
+                        sv_commit_run(0);
+                        if (sv_ok) sprintf(pmsg, "SAVED TO SLOT %d", activeSlot + 1);
+                        else strcpy(pmsg, "SAVED THIS RUN ONLY");
+                    }
+                    pdirty = 1;
+                }
             }
             if (pact == 2) break;                                    /* END RUN: results, then the next level or ending */
-            if (pact == 3) { sfx_stop_loop(); return 2; }            /* RETURN TO MENU: straight back to the title menu */
+            if (pact == 3) { sfx_stop_loop(); if (!free_mode) sv_commit_run(0); return 2; }   /* RETURN TO MENU: save and back to the slot picker */
             skate_hud(); continue;
         }
         if (combo_n == 0 && special > 0 && special < 100 && ++sp_drain >= 20) { sp_drain = 0; special--; }   /* an idle special meter drains slowly */
@@ -2542,13 +2675,7 @@ static int skate_game(void)
     }
     bank();
     int pts0 = sv_pts(), newrec = 0, li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
-    if (!free_mode) {
-        if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;
-        if (CAMP_N && CAMP_I < 4 && gb_n && gb_count == gb_n) gb_full |= 1 << CAMP_I;      /* all gabagool: unlock a skater */
-        if ((u32)score > SV.hi[li]) { SV.hi[li] = score; newrec = 1; }
-        for (int i = 0; i < 3; i++) if (goal_done[i]) SV.goals[li] |= 1 << i;
-        SV.full = (u8)((lv_full & 15) | ((gb_full & 15) << 4)); SV.ending = ending_seen; SV.skater = skater_sel; sv_save();
-    }
+    if (!free_mode) sv_commit_run(&newrec);
     int gained = sv_pts() - pts0;      /* all seven letters and every slice of gabagool on this level */
     // results
     fill_rect(fb, 0, 24, 256, 192, RGB15(2, 2, 5));
@@ -2655,7 +2782,9 @@ static void title_bg(void)
     }
     for (int i = 0; i < 4; i++) { int px = 168 + i * 20, py = 156 + i * 8; fill_rect(fb, px, py - 10, px + 2, py, RGB15(24, 24, 28)); fill_rect(fb, px - 1, py - 12, px + 3, py - 10, RGB15(26, 20, 6)); }
 }
-static int title_phase;                      /* 0 = PRESS START over the sandwich scene, 1 = the menu */
+static int title_phase;                      /* 0 = PRESS START over the sandwich scene, 1 = the menu, 2 = save-slot picker */
+static const char *const SKN[5] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO" };
+static char slotMsg[48]; static int slotMsgT, eraseArm;
 static void title_paint(void)
 {
     u16 *real = fb; fb = ui_back;
@@ -2668,11 +2797,39 @@ static void title_paint(void)
         draw_text_c(fb, font_ui_bin, 128, 178, "NOTAREAL GAME STUDIO  2026", RGB15(22, 20, 26));
         fb = real; ui_flip(fb); return;
     }
+    if (title_phase == 2) {
+        const u16 gold = RGB15(28, 22, 8), wh = RGB15(28, 28, 30), gr = RGB15(16, 17, 19), grn = RGB15(12, 26, 12);
+        char b[64];
+        fill_rect(fb, 0, 0, 256, 192, RGB15(2, 3, 6));
+        draw_text_c(fb, font_ui_bin, 128, 14, "NOTAREAL GAME STUDIO", gr);
+        draw_text_c(fb, font_big_bin, 128, 30, "TONY SOPRANO", gold);
+        draw_text_c(fb, font_ui_bin, 128, 50, "PRO SKATER - GLORIFIED CREW", wh);
+        draw_text_c(fb, font_ui_bin, 128, 68, "SELECT A SAVE SLOT", wh);
+        for (int i = 0; i < SV_SLOTS; i++) {
+            int y = 86 + i * 28, sel = (i == menuSlot);
+            fill_rect(fb, 16, y, 240, y + 24, sel ? RGB15(12, 13, 9) : RGB15(5, 7, 6));
+            u16 ed = sel ? gold : gr;
+            fill_rect(fb, 16, y, 240, y + 1, ed); fill_rect(fb, 16, y + 23, 240, y + 24, ed);
+            fill_rect(fb, 16, y, 17, y + 24, ed); fill_rect(fb, 239, y, 240, y + 24, ed);
+            if (!slotInfo[i].valid) {
+                sprintf(b, "SLOT %d   NEW GAME", i + 1); draw_text(fb, font_ui_bin, 22, y + 3, b, sel ? gold : wh);
+                draw_text(fb, font_ui_bin, 22, y + 13, "EMPTY SLOT", gr);
+            } else {
+                sprintf(b, "SLOT %d   %s   %d%%", i + 1, SKN[slotInfo[i].skater], slotInfo[i].pct);
+                draw_text(fb, font_ui_bin, 22, y + 3, b, sel ? gold : wh);
+                sprintf(b, "GOALS %d/%d  CLEAN %d/4%s", slotInfo[i].goals, SV_LV * 3, slotInfo[i].clean, slotInfo[i].ending ? "  ENDING" : "");
+                draw_text(fb, font_ui_bin, 22, y + 13, b, grn);
+            }
+        }
+        if (slotMsgT > 0) draw_text_c(fb, font_ui_bin, 128, 174, slotMsg, gold);
+        else draw_text_c(fb, font_ui_bin, 128, 174, slotInfo[menuSlot].valid ? "A LOAD  X ERASE  UP/DOWN PICK" : "A START NEW GAME  UP/DOWN PICK", gr);
+        draw_text_c(fb, font_ui_bin, 128, 184, "B BACK", gr);
+        fb = real; ui_flip(fb); return;
+    }
     fill_rect(fb, 30, 88, 226, 160, RGB15(4, 4, 7));                         /* menu panel: text stays readable over the city */
     fill_rect(fb, 30, 88, 226, 89, RGB15(20, 16, 6));
     {   /* menu */
         char b[64];
-        static const char *const SKN[5] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO" };
         for (int i = 0; i < 6; i++) {
             int y = 91 + i * 11;
             if (i == 2 && !CAMP_N) continue;
@@ -3284,19 +3441,48 @@ static void ending(void)
     g_bw = 0; ending_on = 0; scene = 0; cam_on = 0; hide_rider = 0; setBrightness(3, 0);
     scenes_built = 0; sfx_stop_loop();
 }
-static int title_skip;                      /* 1: back from a run through the LEVEL SELECT button: straight to the menu on the level line */
+static int title_skip;                      /* 1: back to the title menu; 2: back to the save-slot picker */
 static void title_screen(void)
 {
-    menu_sel = title_skip ? 1 : 0; int shown = -1;
-    title_phase = title_skip ? 1 : 0; if (title_skip) { mus_play(1); title_skip = 0; }
+    int ph = title_skip == 2 ? 2 : (title_skip ? 1 : 0);
+    menu_sel = ph == 1 ? 1 : 0; int shown = -1;
+    title_phase = ph; if (title_skip) { mus_play(1); title_skip = 0; }
+    if (title_phase == 2) { menuSlot = activeSlot; slotMsg[0] = 0; slotMsgT = 0; eraseArm = -1; }
     scenes_build(); scene = 3; cam_on = 1; hide_rider = 1;
     for (;;) {
         title_attract(&shown);                                     /* the park behind the menu, on the top screen */
         input_scan(); u32 kd = keys_down();
-        if (kd & KEY_UP) { menu_sel = (menu_sel + 5) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 1; }
-        if (kd & KEY_DOWN) { menu_sel = (menu_sel + 1) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 3; }
+        if (title_phase == 2) {
+            if (slotMsgT > 0) slotMsgT--;
+            if (kd & KEY_UP) { menuSlot = (menuSlot + SV_SLOTS - 1) % SV_SLOTS; eraseArm = -1; slotMsgT = 0; }
+            if (kd & KEY_DOWN) { menuSlot = (menuSlot + 1) % SV_SLOTS; eraseArm = -1; slotMsgT = 0; }
+            if (kd & KEY_X) {
+                if (slotInfo[menuSlot].valid) {
+                    if (eraseArm == menuSlot) { sv_erase_slot(menuSlot); strcpy(slotMsg, "SLOT ERASED"); slotMsgT = 130; eraseArm = -1; }
+                    else { eraseArm = menuSlot; strcpy(slotMsg, "PRESS X AGAIN TO ERASE"); slotMsgT = 140; }
+                } else { strcpy(slotMsg, "SLOT IS ALREADY EMPTY"); slotMsgT = 100; }
+            }
+            if (kd & (KEY_A | KEY_START)) { sv_load_slot(menuSlot); title_phase = 1; mus_play(1); sfx_blip(660, 40); }
+            if (kd & KEY_B) { title_phase = 0; }
+            if (kd & KEY_TOUCH) {
+                touchPosition tp; touch_get(&tp);
+                for (int i = 0; i < SV_SLOTS; i++) {
+                    int y = 86 + i * 28;
+                    if (tp.px >= 16 && tp.px <= 240 && tp.py >= y && tp.py < y + 24) {
+                        menuSlot = i; sv_load_slot(menuSlot); title_phase = 1; mus_play(1); sfx_blip(660, 40); break;
+                    }
+                }
+            }
+            scene = 3; hide_rider = 1; scene_t = (float)frame;
+            cam_t[0] = -0.4f + 0.5f * sinf(frame * 0.007f); cam_t[1] = 2.1f; cam_t[2] = 0.0f; cam_p[0] = cam_t[0] + 0.6f; cam_p[1] = 1.5f; cam_p[2] = 8.4f;
+            skate_draw(); title_paint(); swiWaitForVBlank(); frame++; continue;
+        }
+        if (title_phase == 1) {
+            if (kd & KEY_UP) { menu_sel = (menu_sel + 5) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 1; }
+            if (kd & KEY_DOWN) { menu_sel = (menu_sel + 1) % 6; if (menu_sel == 2 && !CAMP_N) menu_sel = 3; }
+        }
         if (!title_phase) {
-            if (kd & (KEY_A | KEY_START)) { title_phase = 1; mus_play(1); sfx_blip(660, 40); }
+            if (kd & (KEY_A | KEY_START)) { title_phase = 2; menuSlot = activeSlot; eraseArm = -1; slotMsgT = 0; mus_play(1); sfx_blip(660, 40); }
             scene = 3; hide_rider = 1; scene_t = (float)frame;
             cam_t[0] = -0.4f + 0.5f * sinf(frame * 0.007f); cam_t[1] = 2.1f; cam_t[2] = 0.0f; cam_p[0] = cam_t[0] + 0.6f; cam_p[1] = 1.5f; cam_p[2] = 8.4f;
             skate_draw(); title_paint(); swiWaitForVBlank(); frame++; continue;
@@ -3327,8 +3513,8 @@ static void title_screen(void)
     }
 }
 
-void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_load(); lv_full = SV.full & 15; gb_full = (SV.full >> 4) & 15; ending_seen = SV.ending; skater_sel = SV.skater % 5; if (skater_sel >= sk_unlocked()) skater_sel = 0; look_dirty = 1; mus_play(0);
+void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_scan(); sv_load_slot(activeSlot); mus_play(0);
 #ifdef SK_QUICK
     CF.park = 0; CAMP_N = 0; for (;;) skate_game();
 #endif
-    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }
+    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 2; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }

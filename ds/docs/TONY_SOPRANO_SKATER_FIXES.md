@@ -1,5 +1,22 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## Three save slots, title picker and pause save (2026-12-16, WP-7.126)
+Owner: "Add three in-game save slots to ICW, Tony Soprano Pro Skater and Moonlight Holler, with a slot picker at the
+title screen and saving from the pause menu, the same way Legend of Stevie does."
+
+1. **Store.** `skate3d.c` now keeps a `TSS1` settings block at byte 0 and three slot records: type 1 chips at
+   64 / 128 / 192, type 2 at 1024 + 128*i, type 3 at 1024 + 256*i (type 3 erases sector 0 and writes all three).
+   A RAM mirror holds the records when no chip answers.
+2. **Title picker.** After PRESS START the title screen has a phase 2 SLOT 1/2/3 picker: UP/DOWN or touch picks,
+   A loads a valid slot or starts a new game in an empty slot, X twice erases a slot, B returns to PRESS START.
+3. **Pause.** START opens RESUME / SAVE GAME / END RUN / RETURN TO MENU. SAVE GAME writes the active slot and shows
+   `SAVED` or `SAVED THIS RUN ONLY`; RETURN TO MENU saves and returns to the picker (`title_skip = 2`). Loading a
+   slot marks `look_dirty` only when the skater changed, so the park is not rebuilt needlessly.
+4. **Seen in DeSmuME (release ROM, RAM mirror):** picker opened after PRESS START; A picked SLOT 1 and started play;
+   pause SAVE GAME set `sv_ram_ok` bit 0 and `activeSlot 0`; RETURN TO MENU returned to the picker. ROM
+   `glorified_crew.nds` 592,260 B md5 `166114b213e3d94dd18be803e635015e`; N64 z64 unchanged. **Not seen:** chip
+   persistence across power-off, slots 2/3 each walked, erase, DraStic / RG DS Plus / real hardware.
+
 ## Gabagool under ramps and the area signs behind the walls (2026-12-15)
 Owner: "at the bada bing the gabagool is stuck under a ramp"; earlier: a goal that cannot be reached stops the ending, and the signs
 that show what each level is are covered up by ramps, so every level looks like a plain skatepark.

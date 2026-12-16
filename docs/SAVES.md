@@ -140,3 +140,26 @@ damage and `ramSet` bytes 214..221 read `60 09 A0 00 E4 0C D2 00` (2400 = 240.0,
 grove runes 0/0/0, memory mask `0x01` and max HP 125, then reloaded with all of them intact (summary 11%, 1 memory,
 1 guardian). `nr_stevie3d.nds` 268,164 B md5 `35562a2af17a88d8d05a9e00dbdf8d30`. **Not seen:** the same records on
 a real cartridge chip or across a power-off.
+
+## 11. ICW, Tony Soprano Pro Skater and Moonlight Holler: three slots (16 December 2026)
+
+The three other DS games now match Legend of Stevie: a three-slot picker on the title screen (load/new, X twice to
+erase) and a pause menu with SAVE GAME.
+
+- **ICW (`ds/icw_source`).** Type 2/3 cart chips store raw 512-byte records at 1024 / 1536 / 2048; type 3 erases
+  sector 0 and rewrites all three. Type 1 (4 Kbit) packs each 456-byte `SaveData` into 156 bytes at 0 / 168 / 336;
+  the old raw record at 0 moves to slot 1 when it fits. FAT files `/icw_save.bin`, `/icw_save_2.bin`,
+  `/icw_save_3.bin`; RAM mirror cache of all three records when no chip/FAT answers. Pause: RESUME / SAVE GAME /
+  HANDHELD / RETURN TO MENU. Slot rows show wrestler, day, money and story progress.
+- **Tony Soprano Pro Skater DS (`ds/engine/skate3d`).** `TSS1` settings block at 0; slots at 64 / 128 / 192 (type 1),
+  1024 + 128*i (type 2), 1024 + 256*i with sector-0 rewrite (type 3); RAM mirror. Picker after PRESS START;
+  pause: RESUME / SAVE GAME / END RUN / RETURN TO MENU. N64 ROM unchanged.
+- **Moonlight Holler DS (`ds/engine/moonlight3d`).** Files `/moonlight.sav` (old save, slot 1),
+  `/moonlight_2.sav`, `/moonlight_3.sav`, plus RAM mirror. Title screen is the picker with EXPLORE FULL MAP;
+  pause: RESUME / SAVE GAME / RETURN TO MENU.
+
+**Seen in DeSmuME (RAM mirror only):** ICW saved SLOT 1 and returned to the picker with its summary; Tony saved
+SLOT 1 and returned to the picker; Moonlight saved SLOT 1, returned to the title and reloaded it. **Not seen:**
+chip/FAT persistence across power-off, slots 2/3 each walked, X-twice erase, old-save migration against real chip
+or card data, DraStic / RG DS Plus / real hardware. ROMs: ICW 2,273,668 B `eabeb2df`, Tony 592,260 B `166114b2`,
+Moonlight 387,460 B `4bb7cb1e`.

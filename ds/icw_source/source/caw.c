@@ -9,6 +9,8 @@
 #include "font_big_bin.h"
 
 static void do_save(void);
+static void reset_all(void);
+static int active_slot;
 Look caw_look;
 u16 caw_portrait[46 * 46];
 int caw_fin;
@@ -203,7 +205,6 @@ static void apply(void)
     rec_pool(NULL, 0);
 }
 
-static void do_load(void);
 // Build a complete Look for an NPC from palette indices (used by the open world for fans and townsfolk).
 void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int beard, int top, int pants, int boots,
               float height, float build, u16 *portrait)
@@ -236,7 +237,19 @@ void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u
     face_to_portrait(face_tex, out);
     memcpy(opt, save, sizeof opt);
 }
-void caw_init(void) { do_load(); apply(); }
+static void reset_all(void)
+{
+    static const int OD[O_N] = { 0, 2, 2, 1, 0, 1, 0, 1, 0, 1, 2, 4, 6, 0, 0, 0, 0 };
+    memcpy(opt, OD, sizeof opt);
+    strcpy(caw_name, "THE ROOKIE");
+    memset(&caw_theme, 0, sizeof caw_theme);
+    memset(story_prog, 0, sizeof story_prog); memset(story_align, 0, sizeof story_align);
+    money = 120; has_handheld = 0; toys = 0;
+    memset(unlocks, 0, sizeof unlocks);
+    life_new_game();
+    train_pts = 0;
+}
+void caw_init(void) { active_slot = 0; save_scan_slots(); reset_all(); apply(); }
 void game_save(void) { do_save(); }
 
 // ---------------------------------------------------------------- bottom-screen UI
@@ -352,39 +365,74 @@ typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8]
                  /* ---- hours on the gym weights, 0..10 */
                  int train_pts; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
-static void do_save(void)
+static void fill_save(SaveData *s)
 {
-    SaveData s; memcpy(s.opt, opt, sizeof opt); memcpy(s.name, caw_name, 20); s.theme = caw_theme;
-    memcpy(s.prog, story_prog, sizeof s.prog); memcpy(s.align, story_align, sizeof s.align); s.money = money; s.handheld = has_handheld; s.toys = toys;
-    memcpy(s.unlocks, unlocks, sizeof s.unlocks);
-    memcpy(s.fr, friend_pts, sizeof s.fr); memcpy(s.love, love_pts, sizeof s.love); s.lover = lover; s.lover_gift = lover_gift;
-    s.clock_min = clock_min; s.day_no = day_no; s.life_rent_day = life_rent_day; s.job = job; s.job_shift_day = job_shift_day; s.food_days = food_days;
-    s.apartment = apartment; s.owned = owned; s.dating = dating; s.movein = movein;
-    memcpy(s.belt_holder, belt_holder, sizeof s.belt_holder); s.player_belts = player_belts;
-    s.drinks = drinks; s.wage_owed = wage_owed; s.job_pay_day = job_pay_day; s.shifts_done = shifts_done;
-    s.ring_grade_sum = ring_grade_sum; s.ring_matches = ring_matches; s.start_bonus_paid = start_bonus_paid;
-    memcpy(s.club_like, club_like, sizeof s.club_like); memcpy(s.club_tips, club_tips, sizeof s.club_tips); s.club_num = club_num;
-    memcpy(s.ddx, deco_dx, sizeof s.ddx); memcpy(s.ddz, deco_dz, sizeof s.ddz);
-    s.train_pts = train_pts;
-    save_status = save_write(&s, sizeof s) ? 1 : -1;
+    memset(s, 0, sizeof *s);
+    memcpy(s->opt, opt, sizeof opt); memcpy(s->name, caw_name, 20); s->theme = caw_theme;
+    memcpy(s->prog, story_prog, sizeof s->prog); memcpy(s->align, story_align, sizeof s->align); s->money = money; s->handheld = has_handheld; s->toys = toys;
+    memcpy(s->unlocks, unlocks, sizeof s->unlocks);
+    memcpy(s->fr, friend_pts, sizeof s->fr); memcpy(s->love, love_pts, sizeof s->love); s->lover = lover; s->lover_gift = lover_gift;
+    s->clock_min = clock_min; s->day_no = day_no; s->life_rent_day = life_rent_day; s->job = job; s->job_shift_day = job_shift_day; s->food_days = food_days;
+    s->apartment = apartment; s->owned = owned; s->dating = dating; s->movein = movein;
+    memcpy(s->belt_holder, belt_holder, sizeof s->belt_holder); s->player_belts = player_belts;
+    s->drinks = drinks; s->wage_owed = wage_owed; s->job_pay_day = job_pay_day; s->shifts_done = shifts_done;
+    s->ring_grade_sum = ring_grade_sum; s->ring_matches = ring_matches; s->start_bonus_paid = start_bonus_paid;
+    memcpy(s->club_like, club_like, sizeof s->club_like); memcpy(s->club_tips, club_tips, sizeof s->club_tips); s->club_num = club_num;
+    memcpy(s->ddx, deco_dx, sizeof s->ddx); memcpy(s->ddz, deco_dz, sizeof s->ddz);
+    s->train_pts = train_pts;
 }
-static void do_load(void)
+static void apply_save(const SaveData *s)
+{
+    memcpy(opt, s->opt, sizeof opt); memcpy(caw_name, s->name, 20); caw_theme = s->theme;
+    memcpy(story_prog, s->prog, sizeof s->prog); memcpy(story_align, s->align, sizeof s->align); money = s->money; has_handheld = s->handheld; toys = s->toys;
+    memcpy(unlocks, s->unlocks, sizeof s->unlocks);
+    memcpy(friend_pts, s->fr, sizeof s->fr); memcpy(love_pts, s->love, sizeof s->love); lover = s->lover; lover_gift = s->lover_gift;
+    clock_min = s->clock_min; day_no = s->day_no; life_rent_day = s->life_rent_day; job = s->job; job_shift_day = s->job_shift_day; food_days = s->food_days;
+    apartment = s->apartment; owned = s->owned; dating = s->dating; movein = s->movein;
+    memcpy(belt_holder, s->belt_holder, sizeof s->belt_holder); player_belts = s->player_belts;
+    drinks = s->drinks; wage_owed = s->wage_owed; job_pay_day = s->job_pay_day; shifts_done = s->shifts_done;
+    ring_grade_sum = s->ring_grade_sum; ring_matches = s->ring_matches; start_bonus_paid = s->start_bonus_paid;
+    memcpy(club_like, s->club_like, sizeof s->club_like); memcpy(club_tips, s->club_tips, sizeof s->club_tips); club_num = s->club_num;
+    memcpy(deco_dx, s->ddx, sizeof s->ddx); memcpy(deco_dz, s->ddz, sizeof s->ddz);
+    train_pts = s->train_pts; if (train_pts < 0 || train_pts > 10) train_pts = 0;
+}
+static int write_active(void)
+{
+    SaveData s; fill_save(&s);
+    save_status = save_slot_write(active_slot, &s, sizeof s) ? 1 : -1;
+    return save_status;
+}
+static void do_save(void) { (void)write_active(); }
+int game_save_now(void) { return write_active(); }
+int caw_slot_summary(int slot, char *name, int name_n, int *day, int *money_out, int *prog)
 {
     SaveData s;
-    if (save_read(&s, sizeof s)) {
-        memcpy(opt, s.opt, sizeof opt); memcpy(caw_name, s.name, 20); caw_theme = s.theme;
-        memcpy(story_prog, s.prog, sizeof s.prog); memcpy(story_align, s.align, sizeof s.align); money = s.money; has_handheld = s.handheld; toys = s.toys;
-        memcpy(unlocks, s.unlocks, sizeof s.unlocks);
-        memcpy(friend_pts, s.fr, sizeof s.fr); memcpy(love_pts, s.love, sizeof s.love); lover = s.lover; lover_gift = s.lover_gift;
-        clock_min = s.clock_min; day_no = s.day_no; life_rent_day = s.life_rent_day; job = s.job; job_shift_day = s.job_shift_day; food_days = s.food_days;
-        apartment = s.apartment; owned = s.owned; dating = s.dating; movein = s.movein;
-        memcpy(belt_holder, s.belt_holder, sizeof s.belt_holder); player_belts = s.player_belts;
-        drinks = s.drinks; wage_owed = s.wage_owed; job_pay_day = s.job_pay_day; shifts_done = s.shifts_done;
-        ring_grade_sum = s.ring_grade_sum; ring_matches = s.ring_matches; start_bonus_paid = s.start_bonus_paid;
-        memcpy(club_like, s.club_like, sizeof s.club_like); memcpy(club_tips, s.club_tips, sizeof s.club_tips); club_num = s.club_num;
-        memcpy(deco_dx, s.ddx, sizeof s.ddx); memcpy(deco_dz, s.ddz, sizeof s.ddz);
-        train_pts = s.train_pts; if (train_pts < 0 || train_pts > 10) train_pts = 0;
-    } else life_new_game();
+    if (!save_slot_read(slot, &s, sizeof s)) return 0;
+    if (name && name_n > 0) { strncpy(name, s.name, (size_t)(name_n - 1)); name[name_n - 1] = 0; }
+    if (day) *day = s.day_no;
+    if (money_out) *money_out = s.money;
+    if (prog) { int mx = 0; for (int i = 0; i < 8; i++) if (s.prog[i] > mx) mx = s.prog[i]; if (mx > 8) mx = 8; *prog = mx; }
+    return 1;
+}
+int caw_load_slot(int slot)
+{
+    if (slot < 0 || slot >= ICW_SAVE_SLOTS) slot = 0;
+    active_slot = slot;
+    SaveData s;
+    if (save_slot_read(slot, &s, sizeof s)) { apply_save(&s); save_status = 0; apply(); return 1; }
+    reset_all(); save_status = 0; apply(); return 0;
+}
+void caw_new_game_slot(int slot)
+{
+    if (slot < 0 || slot >= ICW_SAVE_SLOTS) slot = 0;
+    active_slot = slot; reset_all(); save_status = 0; apply();
+}
+int caw_erase_slot(int slot)
+{
+    if (slot < 0 || slot >= ICW_SAVE_SLOTS) slot = 0;
+    int ok = save_slot_erase(slot);
+    if (slot == active_slot) { reset_all(); apply(); }
+    return ok;
 }
 
 // ---------------------------------------------------------------- preview loop

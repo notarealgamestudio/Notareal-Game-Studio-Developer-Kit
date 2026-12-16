@@ -38,7 +38,7 @@
 
 #define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 void camera_reset(void) {}
-int world_story; int world_quit_story;
+int world_story; int world_quit_story; int icw_goto_slots;
 const char *world_goal;
 const Look *town_look(int i);
 void room_run(u16 *sub, int player, int id, const char *label);
@@ -572,6 +572,7 @@ void life_new_game(void)
     memset(deco_dx, 0, sizeof deco_dx); memset(deco_dz, 0, sizeof deco_dz);
     show_wins = 0; show_msg_t = 0;
     food_days = 0; life_note_t = 0;
+    train_pts = 0; train_day = -1;
     job_shift_day = -1;                            // a shift is once a day, and a new game has not worked yet
 }
 const char *clock_str(void)
@@ -1509,13 +1510,13 @@ static void npc_update(Npc *n, int i, float px, float pz)
     }
 }
 
-// START menu: resume, the handheld (if owned), quit to title. Returns 1 to leave the world.
+// START menu: resume, save, the handheld (if owned), quit to the slot picker. Returns 1 to leave the world.
 static int pause_menu(int player)
 {
     static const char *G[9] = { "HOUNDS: DESERT OPS", "VIPER BROS", "PILLMAN", "LAST DREAM", "CRUISIN' THE PLANET", "DIRT ROAD BRAWLER", "TRIPLE T'S CARVED QUEST", "AIR HOCKEY", "JABRONI HAWK" };
-    int sel = 0, mode = 0, dirty = 1;
+    int sel = 0, mode = 0, dirty = 1; char note[40] = "";
     while (1) {
-        int n = mode ? 9 : 3;
+        int n = mode ? 9 : 4;
         if (dirty) {
             dirty = 0;
             u16 *fb = ui_back;
@@ -1523,11 +1524,12 @@ static int pause_menu(int player)
             fill_rect(fb, 0, 0, 256, 24, RGB15(8, 3, 14)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
             draw_text_c(fb, font_big_bin, 128, 4, mode ? "NOTAREAL POCKET" : "PAUSED", RGB15(31, 31, 31));
             for (int i = 0; i < n; i++) {
-                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD - $60 AT WALTON OR SHAWN'S") : "RETURN TO MENU";
-                int y0 = mode ? 30 + i * 16 : 44 + i * 36, h = mode ? 15 : 28;
+                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? "SAVE GAME" : i == 2 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD - $60 AT WALTON OR SHAWN'S") : "RETURN TO MENU";
+                int y0 = mode ? 30 + i * 16 : 36 + i * 32, h = mode ? 15 : 26;
                 fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
-                draw_text_c(fb, mode || i == 1 ? font_ui_bin : font_big_bin, 128, y0 + (h - 13) / 2, s, RGB15(31, 31, 31));
+                draw_text_c(fb, mode || i == 2 ? font_ui_bin : font_big_bin, 128, y0 + (h - 13) / 2, s, RGB15(31, 31, 31));
             }
+            if (note[0]) draw_text_c(fb, font_ui_bin, 128, 164, note, RGB15(24, 31, 20));
             draw_text(fb, font_ui_bin, 6, 176, "TAP, OR UP/DOWN + A      B: BACK", RGB15(20, 21, 27));
             ui_flip(sub);
         }
@@ -1537,8 +1539,8 @@ static int pause_menu(int player)
         if (k & KEY_UP) { sel = (sel + n - 1) % n; dirty = 1; }
         if (k & KEY_DOWN) { sel = (sel + 1) % n; dirty = 1; }
         if (k & KEY_A) pick = sel;
-        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < n; i++) { int y0 = mode ? 30 + i * 16 : 44 + i * 36, h = mode ? 15 : 28; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
-        if (k & (KEY_B | KEY_START)) { if (mode) { mode = 0; sel = 1; dirty = 1; } else return 0; }
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < n; i++) { int y0 = mode ? 30 + i * 16 : 36 + i * 32, h = mode ? 15 : 26; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
+        if (k & (KEY_B | KEY_START)) { if (mode) { mode = 0; sel = 2; dirty = 1; } else return 0; }
         if (pick >= 0) {
             if (mode) {
                 bgm_stop();
@@ -1547,8 +1549,9 @@ static int pause_menu(int player)
                 glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31); bgm_start(dd->bgm); dirty = 1;
             }
             else if (pick == 0) return 0;
-            else if (pick == 1) { if (has_handheld) { mode = 1; sel = 0; } dirty = 1; }
-            else { if (world_story) world_quit_story = 1; game_save(); return 1; }
+            else if (pick == 1) { game_save_now(); strcpy(note, save_has_media() ? "SAVED" : "SAVED THIS RUN ONLY"); sfx(SFX_OK); dirty = 1; }
+            else if (pick == 2) { if (has_handheld) { mode = 1; sel = 0; } dirty = 1; }
+            else { if (world_story) world_quit_story = 1; game_save(); icw_goto_slots = 1; return 1; }
         }
         swiWaitForVBlank();
     }

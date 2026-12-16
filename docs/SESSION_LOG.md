@@ -1,3 +1,57 @@
+## 2026-12-16 - Freebuff - WP-7.126: three save slots for ICW, Tony Soprano Pro Skater and Moonlight Holler
+
+Owner: "Add three in-game save slots to ICW, Tony Soprano Pro Skater and Moonlight Holler, with a slot picker at the
+title screen and saving from the pause menu, the same way Legend of Stevie does."
+
+1. **ICW Indie Promotion (`ds/icw_source`).** `save.c` was rewritten for three slots: `ICW_SAVE_SLOTS 3`. Type 2/3
+   cart chips keep raw 512-byte records at 1024 / 1536 / 2048 (type 2/3 alignment; type 3 erases sector 0 and
+   rewrites all three). Type 1 (4 Kbit) packs each 456-byte `SaveData` with a small RLE format into 156 bytes at
+   0 / 168 / 336; the old raw record at byte 0 is migrated into slot 1 when it fits, otherwise that slot falls back
+   to FAT/RAM. FAT fallback uses `/icw_save.bin` (slot 1, old name), `/icw_save_2.bin` and `/icw_save_3.bin`. A
+   small RAM mirror cache keeps all three 456-byte records when no chip or FAT answers. `caw.c` gained slot scan,
+   load, new, erase, reset-all and "save active slot"; `caw_init` scans slots and resets defaults. `main.c` shows a
+   SLOT 1/2/3 picker at boot (UP/DOWN + A, touch, X twice to erase; each row shows wrestler name, day, money and
+   story progress) and returns to it from pause. `world.c` pause is now RESUME / SAVE GAME / HANDHELD (if owned) /
+   RETURN TO MENU; SAVE GAME writes the active slot and says `SAVED` or `SAVED THIS RUN ONLY`, RETURN TO MENU saves
+   and returns to the picker (also from story mode). Temporary save buffers were moved from static data to stack
+   so the EWRAM image links with room to spare.
+2. **Tony Soprano Pro Skater DS (`ds/engine/skate3d/source/skate3d.c`).** The save block is a `TSS1` settings record
+   at 0 plus three slot records: type 1 at 64 / 128 / 192, type 2 at 1024 + 128*i, type 3 at 1024 + 256*i with a
+   sector-0 rewrite of all slots; a RAM mirror covers a missing chip. After PRESS START the title screen has a
+   SLOT 1/2/3 picker (A load/new, B back, X twice to erase, UP/DOWN or touch). Pause is RESUME / SAVE GAME /
+   END RUN / RETURN TO MENU; SAVE GAME writes the active slot and shows `SAVED` or `SAVED THIS RUN ONLY`; RETURN
+   TO MENU saves and returns to the picker via `title_skip = 2`. Loading a slot only marks `look_dirty` when the
+   skater changed, so the park does not rebuild when it does not need to.
+3. **Moonlight Holler DS (`ds/engine/moonlight3d/source/main.c`).** The title screen is now the three-slot picker
+   (SLOT 1/2/3, UP/DOWN + A or touch to load/new, X twice to erase) with EXPLORE FULL MAP as a quick new game.
+   Slots use `/moonlight.sav` (old save, slot 1), `/moonlight_2.sav` and `/moonlight_3.sav` with a RAM mirror.
+   Pause is RESUME / SAVE GAME / RETURN TO MENU; SAVE GAME writes the active slot, RETURN TO MENU saves and returns
+   to the picker. START now toggles pause and resume properly (the first pass caught START while paused in the
+   open-pause check; fixed and checked).
+4. **Build and pack.** ICW `ds/icw_source/icw.nds` **2,273,668 B md5 `eabeb2df3e7378ebb0e4f5ad3fa6c8d0`**; Tony
+   `ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` **592,260 B md5 `166114b213e3d94dd18be803e635015e`**
+   (N64 `glorified_crew.z64` unchanged md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`); Moonlight
+   `ds/engine/moonlight3d/nr_moonlight3d.nds` **387,460 B md5 `4bb7cb1e1dd9d8d189ba705b3180890b`**. All three were
+   copied into `downloads/ROMs_2026-12-15/roms/NDS/`, the pack zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,685,589 B md5
+   `1064cb1b1e3dced55add5adc0663ed7e`, `unzip -t` clean**), and both READMEs updated.
+5. **Seen in DeSmuME (release ROMs, RAM mirror only).** ICW: boot picker drew; A picked SLOT 1; Explore -> STEVE
+   entered town; pause SAVE GAME set `save_status 1`, `sv_valid[0] 1`, `sv_len0 456`; pause RETURN TO MENU went
+   back to the picker showing `SLOT 1 THE ROOKIE / DAY 1 / $120 / STORY 0/8`. Tony: PRESS START opened the picker;
+   A picked SLOT 1 and started play; pause SAVE GAME set `sv_ram_ok` bit 0 and `activeSlot 0`; RETURN TO MENU
+   returned to the picker. Moonlight: boot picker showed three empty slots; START paused, START again resumed,
+   pause SAVE GAME set `slotOk [1,0,0]`; RETURN TO MENU returned to the title and A reloaded play; the START
+   resume path was re-checked after the fix.
+6. **Checks.** `test_fixes.js`, `test_knowledge.js`, `test_tasks.js`, `test_docs.js`, `test_skate_pro.js`,
+   `test_skate_thps.js`, `test_moonlight.js`, `test_moonlight_core.c`, `test_packfile.js` and
+   `test_rom_markers.js` pass. `test_skate_levels.js` has one failure: the N64 template ROM timestamp is older
+   than `ds/engine/skate64/source/skate64.c` (pre-existing, file not changed here).
+7. **NOT VERIFIED.** DraStic, the RG DS Plus and real hardware. DeSmuME returns chip type -1 and no FAT here, so
+   saving across a power-off was not seen for any of the three games: ICW type 1/2/3 chip records, RLE packing,
+   old-save migration and FAT slot files; Tony chip slots and type 3 rewrite; Moonlight FAT slot files. Slots 2/3
+   and the X-twice erase path were not each walked in the emulator. ICW type 1 packs a save in 156 bytes; a late
+   save that packs larger falls back to FAT and then to the RAM mirror.
+
 ## 2026-12-16 - Freebuff - WP-7.125: ICW town NPCs stay drawn to 20 m with a lean street body
 
 Owner: "In ICW town the NPCs now disappear 14 m from the player, while the camera can still see them out to 40 m, so

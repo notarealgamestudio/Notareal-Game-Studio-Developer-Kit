@@ -90,7 +90,7 @@ static int solid_at(float x, float z, float r)
 // ---------------------------------------------------------------- state
 typedef enum { SC_TITLE, SC_NAME, SC_PLAY, SC_FADE, SC_END } Scene;
 enum { TAB_MAP, TAB_BAG };
-static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0, haveSave = 0;
+static MhSave sv; static Scene scene = SC_TITLE; static int tab = TAB_BAG, act = 0, frames = 0, nameStage = 0;
 static float px = 0.0f, pz = 4.2f, hd = 0, cam = 0.0f, vlx, vlz, camOrbit, camDist = 7.0f; static int walkAnim, camHold;
 static MhText nameBuf; static const char *namePrompt = ""; static int renamePig = -1;
 static enum { VIEW_NONE, VIEW_CHEST, VIEW_BIN, VIEW_SHOP, VIEW_BANK } view = VIEW_NONE;
@@ -127,11 +127,111 @@ static void music_tick(void)
         if (v == 0) snd_psg_ch(8, 4, note_hz(n), 18, 76); else if (v == 1) snd_psg_ch(9, 4, note_hz(n), 17, 40); else snd_psg_ch(10, 2, note_hz(n), 7, 64);
     }
 }
-// ---------------------------------------------------------------- save
+// ---------------------------------------------------------------- save: three slots
+// Slot 1 keeps the old /moonlight.sav path so an existing single save loads as slot 1; slots 2 and 3 use
+// /moonlight_2.sav and /moonlight_3.sav. Each file holds the same MhSave + AFP1 big-field block + hearts block
+// the single file always held. With no SD card the same records stay in RAM for the run, so the picker and the
+// pause-menu save still work.
 typedef struct { uint8_t x, z, state, crop, age, watered; } AFPlot; static AFPlot afp[160]; static int nafp; static MhLove love;
 #define AFP_MAGIC 0x31504641u   /* 'AFP1': the big-field plots follow the save record */
-static int save_write(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "wb"); if (!f) return 0; sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8); int ok = fwrite(&sv, sizeof sv, 1, f) == 1; if (ok) { uint32_t hd2[2] = { AFP_MAGIC, (uint32_t)nafp }; ok = fwrite(hd2, sizeof hd2, 1, f) == 1 && (nafp == 0 || fwrite(afp, sizeof afp[0], (size_t)nafp, f) == (size_t)nafp); if (ok) { uint32_t lm = MH_LOVE_MAGIC; fwrite(&lm, sizeof lm, 1, f); fwrite(&love, sizeof love, 1, f); } } fclose(f); return ok; }
-static int save_read(void) { if (!saveOk || !savePath[0]) return 0; FILE *f = fopen(savePath, "rb"); if (!f) return 0; static MhSave t; int ok = fread(&t, sizeof t, 1, f) == 1; uint32_t hd2[2]; nafp = 0; memset(&love, 0, sizeof love); if (ok && fread(hd2, sizeof hd2, 1, f) == 1 && hd2[0] == AFP_MAGIC && hd2[1] <= 160 && fread(afp, sizeof afp[0], hd2[1], f) == hd2[1]) { nafp = (int)hd2[1]; uint32_t lm = 0; MhLove tl; if (fread(&lm, sizeof lm, 1, f) == 1 && lm == MH_LOVE_MAGIC && fread(&tl, sizeof tl, 1, f) == 1) love = tl; } fclose(f); if (!ok || !save_valid(&t)) { nafp = 0; return 0; } sv = t; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1; }
+#define MH_SAVE_SLOTS 3
+#define MH_BLOB_MAX (sizeof(MhSave) + 8 + 160 * sizeof(AFPlot) + 4 + sizeof(MhLove))
+typedef struct { int valid; char player[MH_NAME + 1], farm[MH_NAME + 1]; int day; unsigned gold; int pct; } MhSlotInfo;
+static MhSlotInfo slotInfo[MH_SAVE_SLOTS];
+static u8 slotBlob[MH_SAVE_SLOTS][MH_BLOB_MAX];
+static int slotLen[MH_SAVE_SLOTS], slotOk[MH_SAVE_SLOTS];
+static int activeSlot = 0, menuSlot = 0, paused = 0, pauseSel = 0, eraseArm = -1, slotMsgT = 0;
+static char pauseMsg[40], slotMsg[40];
+static int slot_path(int i, char *out, size_t n)
+{
+    if (!savePath[0]) { out[0] = 0; return 0; }
+    if (i <= 0) { snprintf(out, n, "%s", savePath); return 1; }
+    size_t l = strlen(savePath);
+    if (l > 4 && !strcmp(savePath + l - 4, ".sav")) snprintf(out, n, "%.*s_%d.sav", (int)(l - 4), savePath, i + 1);
+    else snprintf(out, n, "%s_%d.sav", savePath, i + 1);
+    return 1;
+}
+static void slot_summary(int i, const u8 *buf, int len)
+{
+    MhSlotInfo *si = &slotInfo[i]; memset(si, 0, sizeof *si);
+    if (len < (int)sizeof(MhSave)) { slotOk[i] = 0; slotLen[i] = 0; return; }
+    static MhSave t; memcpy(&t, buf, sizeof t);
+    if (!save_valid(&t)) { slotOk[i] = 0; slotLen[i] = 0; return; }
+    si->valid = 1; strncpy(si->player, t.player, MH_NAME); si->player[MH_NAME] = 0; strncpy(si->farm, t.farm, MH_NAME); si->farm[MH_NAME] = 0;
+    si->day = t.clk.day; si->gold = t.gold; si->pct = bank_pct(&t);
+    slotOk[i] = 1; slotLen[i] = len;
+}
+static int slot_file_read(int i, u8 *out, int *outlen)
+{
+    if (!saveOk) return 0;
+    char p[300]; if (!slot_path(i, p, sizeof p)) return 0;
+    FILE *f = fopen(p, "rb"); if (!f) return 0;
+    int n = (int)fread(out, 1, MH_BLOB_MAX, f); fclose(f);
+    if (n <= 0) return 0; *outlen = n; return 1;
+}
+static int slot_file_write(int i, const u8 *buf, int len)
+{
+    if (!saveOk) return 0;
+    char p[300]; if (!slot_path(i, p, sizeof p)) return 0;
+    FILE *f = fopen(p, "wb"); if (!f) return 0;
+    int ok = fwrite(buf, 1, (size_t)len, f) == (size_t)len; fclose(f); return ok;
+}
+static int slot_pack(int i)
+{
+    sv.px = (int16_t)((loc ? ret_x : px) * 8); sv.pz = (int16_t)((loc ? ret_z : pz) * 8);
+    u8 *out = slotBlob[i]; int n = 0;
+    memcpy(out + n, &sv, sizeof sv); n += (int)sizeof sv;
+    uint32_t hd2[2] = { AFP_MAGIC, (uint32_t)nafp }; memcpy(out + n, hd2, 8); n += 8;
+    if (nafp > 0) { size_t b = (size_t)nafp * sizeof afp[0]; memcpy(out + n, afp, b); n += (int)b; }
+    uint32_t lm = MH_LOVE_MAGIC; memcpy(out + n, &lm, 4); n += 4;
+    memcpy(out + n, &love, sizeof love); n += (int)sizeof love;
+    return n;
+}
+static int slot_parse(const u8 *buf, int len)
+{
+    if (len < (int)sizeof(MhSave)) return 0;
+    static MhSave t; memcpy(&t, buf, sizeof t); if (!save_valid(&t)) return 0;
+    static AFPlot tafp[160]; int tn = 0; MhLove tl; memset(&tl, 0, sizeof tl);
+    int off = (int)sizeof(MhSave);
+    if (off + 8 <= len) {
+        uint32_t hd2[2]; memcpy(hd2, buf + off, 8); off += 8;
+        if (hd2[0] == AFP_MAGIC && hd2[1] <= 160 && off + (int)(hd2[1] * sizeof(AFPlot)) <= len) {
+            tn = (int)hd2[1]; memcpy(tafp, buf + off, (size_t)tn * sizeof(AFPlot)); off += (int)(tn * sizeof(AFPlot));
+            if (off + 4 <= len) { uint32_t lm; memcpy(&lm, buf + off, 4); off += 4; if (lm == MH_LOVE_MAGIC && off + (int)sizeof(MhLove) <= len) memcpy(&tl, buf + off, sizeof tl); }
+        }
+    }
+    sv = t; nafp = tn; if (tn > 0) memcpy(afp, tafp, (size_t)tn * sizeof(AFPlot));
+    love = tl; px = sv.px / 8.0f; pz = sv.pz / 8.0f; return 1;
+}
+static int save_write(void)
+{
+    if (activeSlot < 0 || activeSlot >= MH_SAVE_SLOTS) activeSlot = 0;
+    int n = slot_pack(activeSlot);
+    slot_summary(activeSlot, slotBlob[activeSlot], n);
+    return slot_file_write(activeSlot, slotBlob[activeSlot], n);
+}
+static void slot_scan(void)
+{
+    memset(slotOk, 0, sizeof slotOk); memset(slotLen, 0, sizeof slotLen); memset(slotInfo, 0, sizeof slotInfo);
+    for (int i = 0; i < MH_SAVE_SLOTS; i++) { int len = 0; if (slot_file_read(i, slotBlob[i], &len)) slot_summary(i, slotBlob[i], len); }
+}
+static int slot_load(int i)
+{
+    if (i < 0 || i >= MH_SAVE_SLOTS || !slotOk[i]) return 0;
+    if (!slot_parse(slotBlob[i], slotLen[i])) return 0;
+    activeSlot = i; return 1;
+}
+static void slot_new(int i)
+{
+    if (i < 0 || i >= MH_SAVE_SLOTS) i = 0;
+    activeSlot = i; save_defaults(&sv); memset(&love, 0, sizeof love); memset(afp, 0, sizeof afp); nafp = 0; px = 0; pz = 4.2f; paused = 0;
+}
+static void slot_erase(int i)
+{
+    if (i < 0 || i >= MH_SAVE_SLOTS) return;
+    slotOk[i] = 0; slotLen[i] = 0; memset(slotBlob[i], 0, sizeof slotBlob[i]); memset(&slotInfo[i], 0, sizeof slotInfo[i]);
+    if (saveOk) { char p[300]; if (slot_path(i, p, sizeof p)) remove(p); }
+}
 static void save_path(int argc, char **argv) { savePath[0] = 0; if (argc < 1 || !argv[0] || strlen(argv[0]) < 4 || strlen(argv[0]) > 250) return; strcpy(savePath, argv[0]); char *dot = strrchr(savePath, '.'); if (dot) strcpy(dot, ".sav"); else strcat(savePath, ".sav"); }
 
 // ---------------------------------------------------------------- guinea pigs
@@ -593,8 +693,14 @@ static int keyboard_touch(int x, int y)       // -> KB_* / ASCII / 0
 
 // ---------------------------------------------------------------- scenes
 static const char *const STAGE_PROMPT[] = { "WHAT IS YOUR NAME?", "NAME YOUR FARM", "NAME YOUR FIRST GUINEA PIG", "NAME YOUR SECOND GUINEA PIG", "NAME YOUR THIRD GUINEA PIG" };
-static void start_naming(void) { scene = SC_NAME; nameStage = 0; memset(&nameBuf, 0, sizeof nameBuf); namePrompt = STAGE_PROMPT[0]; }
-static void start_play(void) { scene = sv.ending == 2 ? SC_END : SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; cam = 0.0f; hd = 0; save_write(); }
+static void start_naming(void) { scene = SC_NAME; nameStage = 0; paused = 0; memset(&nameBuf, 0, sizeof nameBuf); namePrompt = STAGE_PROMPT[0]; }
+static void start_play(void) { scene = sv.ending == 2 ? SC_END : SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; cam = 0.0f; hd = 0; paused = 0; save_write(); }
+static void title_pick(int i)
+{
+    if (i < 0 || i >= MH_SAVE_SLOTS) i = 0;
+    if (slotOk[i] && slot_load(i)) { start_play(); sfx(1100, 5); }
+    else { slot_new(i); start_naming(); sfx(1100, 5); }
+}
 static void name_done(void)
 {
     if (nameStage >= 10) { strcpy(sv.pig[renamePig], nameBuf.s); scene = SC_PLAY; sfx(1400, 5); save_write(); return; }
@@ -612,19 +718,46 @@ static void dlg_input(u32 kd, int tx, int ty, int touchDown)
 }
 static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDown, int touchUp)
 {
-    if (msgT > 0) msgT--; if (talkT > 0) talkT--; if (blipT > 0 && --blipT == 0) blip_off();
+    if (msgT > 0) msgT--; if (talkT > 0) talkT--; if (slotMsgT > 0) slotMsgT--; if (blipT > 0 && --blipT == 0) blip_off();
     if (dlgOn && scene == SC_PLAY) { dlg_input(kd, tx, ty, touchDown); kd = kh = 0; touched = touchDown = touchUp = 0; }
     if (scene == SC_TITLE) {
         orbit += 0.004f; draw_world(sinf(orbit) * 22, 9, cosf(orbit) * 22 + 6, 0, 1, 4);
-        rect(0, 0, 256, 192, COL(5, 8, 16)); textc(128, 20, "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 34, "DS", COL(31, 31, 31)); textc(128, 52, "A NOTAREAL GAME", COL(18, 22, 31));
-        rect(48, 84, 160, 30, haveSave ? COL(8, 20, 10) : COL(6, 8, 12)); frame(48, 84, 160, 30, COL(18, 24, 18)); textc(128, 95, "CONTINUE", haveSave ? COL(31, 31, 31) : COL(12, 12, 14));
-        rect(48, 124, 160, 30, COL(8, 14, 24)); frame(48, 124, 160, 30, COL(18, 22, 30)); textc(128, 135, "NEW GAME", COL(31, 31, 31));
-        if (touchDown && hit(tx, ty, 48, 84, 160, 30) && haveSave) { start_play(); sfx(1100, 5); }
-        rect(48, 160, 160, 22, COL(14, 8, 22)); frame(48, 160, 160, 22, COL(26, 18, 30)); textc(128, 167, "EXPLORE FULL MAP", COL(31, 31, 31));
-        if (touchDown && hit(tx, ty, 48, 160, 160, 22)) { save_defaults(&sv); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); sfx(1100, 5); }
-        if (touchDown && hit(tx, ty, 48, 124, 160, 30)) { save_defaults(&sv); px = 0; pz = 4.2f; start_naming(); sfx(1100, 5); }
-        if (capStart) { capStart = 0; save_defaults(&sv); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); }
-        if (kd & KEY_START) { if (haveSave) start_play(); else { save_defaults(&sv); start_naming(); } }
+        rect(0, 0, 256, 192, COL(5, 8, 16)); textc(128, 10, "MOONLIGHT HOLLER", COL(31, 28, 10)); textc(128, 22, "DS", COL(31, 31, 31)); textc(128, 34, "A NOTAREAL GAME", COL(18, 22, 31));
+        textc(128, 46, "SELECT A SAVE SLOT", COL(31, 31, 31));
+        char b[48];
+        for (int i = 0; i < MH_SAVE_SLOTS; i++) {
+            int y = 56 + i * 31, sel = (i == menuSlot);
+            rect(16, y, 224, 28, sel ? COL(8, 20, 10) : COL(6, 8, 12)); frame(16, y, 224, 28, sel ? COL(26, 24, 10) : COL(18, 22, 26));
+            if (!slotInfo[i].valid) {
+                snprintf(b, sizeof b, "SLOT %d  NEW GAME", i + 1); text(20, y + 4, b, COL(31, 31, 31));
+                text(20, y + 16, "EMPTY SLOT", COL(14, 16, 20));
+            } else {
+                snprintf(b, sizeof b, "SLOT %d  %s", i + 1, slotInfo[i].player[0] ? slotInfo[i].player : "FARMER"); text(20, y + 4, b, sel ? COL(31, 28, 10) : COL(31, 31, 31));
+                snprintf(b, sizeof b, "DAY %d  %dG  LOAN %d%%", slotInfo[i].day, slotInfo[i].gold, slotInfo[i].pct); text(20, y + 16, b, COL(18, 28, 20));
+            }
+        }
+        rect(48, 150, 160, 20, COL(14, 8, 22)); frame(48, 150, 160, 20, COL(26, 18, 30)); textc(128, 156, "EXPLORE FULL MAP", COL(31, 31, 31));
+        if (slotMsgT > 0) textc(128, 178, slotMsg, COL(31, 28, 10));
+        else textc(128, 178, "UP/DOWN + A   X: ERASE", COL(18, 20, 26));
+        if (kd & KEY_UP) { menuSlot = (menuSlot + MH_SAVE_SLOTS - 1) % MH_SAVE_SLOTS; eraseArm = -1; slotMsgT = 0; }
+        if (kd & KEY_DOWN) { menuSlot = (menuSlot + 1) % MH_SAVE_SLOTS; eraseArm = -1; slotMsgT = 0; }
+        if (kd & KEY_X) {
+            if (slotInfo[menuSlot].valid) {
+                if (eraseArm == menuSlot) { slot_erase(menuSlot); strcpy(slotMsg, "SLOT ERASED"); slotMsgT = 130; eraseArm = -1; }
+                else { eraseArm = menuSlot; strcpy(slotMsg, "PRESS X AGAIN TO ERASE"); slotMsgT = 140; }
+            } else { strcpy(slotMsg, "SLOT IS ALREADY EMPTY"); slotMsgT = 100; }
+        }
+        if (kd & (KEY_A | KEY_START)) { title_pick(menuSlot); return; }
+        if (touchDown) {
+            if (hit(tx, ty, 16, 56, 224, MH_SAVE_SLOTS * 31 - 3)) {
+                int i = (ty - 56) / 31; if (i >= 0 && i < MH_SAVE_SLOTS) { menuSlot = i; title_pick(menuSlot); return; }
+            }
+            if (hit(tx, ty, 48, 150, 160, 20)) {
+                slot_new(menuSlot); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); save_write();
+                scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); sfx(1100, 5); return;
+            }
+        }
+        if (capStart) { capStart = 0; slot_new(0); strcpy(sv.player, "STEVE"); strcpy(sv.farm, "HOLLER"); scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; area_enter(0, 11, 10); }
         return; }
     if (scene == SC_NAME) {
         orbit += 0.003f; draw_world(sinf(orbit) * 21, 15, cosf(orbit) * 21 + 4, 0, 1, 4);   /* high enough to clear every roof (it used to slide through the barn) */ draw_keyboard();
@@ -644,6 +777,41 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
                 save_defaults(&sv); memset(&love, 0, sizeof love); strcpy(sv.player, pl); strcpy(sv.farm, fm); for (int i = 0; i < 3; i++) strcpy(sv.pig[i], pg[i]); px = 0; pz = 4.2f; scene = SC_PLAY; tab = TAB_BAG; view = VIEW_NONE; save_write(); sfx(1100, 5); } }
         return; }
     // ---- play
+    if (!paused && (kd & KEY_START)) { paused = 1; pauseSel = 0; pauseMsg[0] = 0; return; }
+    if (paused) {
+        if (kd & KEY_UP) { pauseSel = (pauseSel + 2) % 3; }
+        if (kd & KEY_DOWN) { pauseSel = (pauseSel + 1) % 3; }
+        if (kd & (KEY_START | KEY_B)) { paused = 0; return; }
+        int pick = -1;
+        if (kd & KEY_A) pick = pauseSel;
+        if (touchDown) for (int i = 0; i < 3; i++) { int y0 = 62 + i * 30; if (hit(tx, ty, 40, y0, 176, 26)) pick = i; }
+        if (pick == 0) { paused = 0; return; }
+        if (pick == 1) {
+            int ok = save_write();
+            if (ok) snprintf(pauseMsg, sizeof pauseMsg, "SAVED TO SLOT %d", activeSlot + 1);
+            else snprintf(pauseMsg, sizeof pauseMsg, "SAVED THIS RUN ONLY");
+            sfx(ok ? 1400 : 800, 4);
+        }
+        if (pick == 2) {
+            save_write(); paused = 0; pauseSel = 0; pauseMsg[0] = 0;
+            dlgOn = 0; view = VIEW_NONE; dragOn = 0; talkT = 0; msgT = 0;
+            scene = SC_TITLE; menuSlot = activeSlot; sfx(700, 4); return;
+        }
+        float ex = px - sinf(cam) * camDist, ez = pz - cosf(cam) * camDist, ey = 1.6f + 3.6f * camDist / 7.0f;
+        draw_world(ex, ey, ez, px, 1.2f, pz);
+        rect(0, 0, 256, 192, COL(4, 6, 12));
+        textc(128, 14, "PAUSED", COL(31, 28, 10));
+        char pb[40]; snprintf(pb, sizeof pb, "SLOT %d", activeSlot + 1); textc(128, 32, pb, COL(20, 24, 31));
+        static const char *const PO[3] = { "RESUME", "SAVE GAME", "RETURN TO MENU" };
+        for (int i = 0; i < 3; i++) {
+            int y0 = 62 + i * 30;
+            rect(40, y0, 176, 26, i == pauseSel ? COL(24, 18, 4) : COL(8, 10, 16)); frame(40, y0, 176, 26, i == pauseSel ? COL(31, 27, 10) : COL(16, 18, 26));
+            textc(128, y0 + 9, PO[i], i == pauseSel ? COL(31, 31, 31) : COL(24, 26, 31));
+        }
+        if (pauseMsg[0]) textc(128, 164, pauseMsg, COL(20, 31, 20)); else textc(128, 164, "START: RESUME", COL(18, 20, 26));
+        textc(128, 178, "UP/DOWN + A", COL(18, 20, 26));
+        return;
+    }
     float dx = 0, dz = 0; float fx = sinf(cam), fz = cosf(cam), rx = -fz, rz = fx;
     if (kh & KEY_UP) { dx += fx; dz += fz; } if (kh & KEY_DOWN) { dx -= fx; dz -= fz; } if (kh & KEY_RIGHT) { dx += rx; dz += rz; } if (kh & KEY_LEFT) { dx -= rx; dz -= rz; }
     if (kh & KEY_R) cam += 0.045f; if (kh & KEY_L) cam -= 0.045f;
@@ -654,7 +822,6 @@ static void step_scene(u32 kd, u32 kh, int tx, int ty, int touched, int touchDow
     else if (loc && pz > rb_z1 - 0.65f && fabsf(px) < 1.0f) { leave_room(); return; }
     if (kd & KEY_B) { for (int k = 1; k <= MH_SLOTS; k++) { int i = (act + k) % MH_SLOTS; if (sv.bag.s[i].id) { act = i; break; } } sfx(800, 3); }
     if (kd & KEY_X) { tab = tab == TAB_MAP ? TAB_BAG : TAB_MAP; sfx(700, 3); }
-    if (kd & KEY_START) { save_write(); say("SAVED"); }
     if (!loc) pigs_step(); frames++; if (clock_tick(&sv.clk)) { fadeDir = 1; fadeT = 0; fadeNext = 0; scene = SC_FADE; passedOut = 1; new_day(1); }
     lightf = 6 + daylight(sv.clk.min) * 26 / 32; if (lightf > 32) lightf = 32;
     /* follow camera: it swings round behind the way you walk (L / R still turn it by hand, and it waits a moment after you
@@ -705,7 +872,7 @@ int main(int argc, char **argv)
     defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
     dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }          // the NOTAREAL logo comes first
-    save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); { unsigned dn = 0; const unsigned char *dd = mh_section(&dn); if (dd) mh_apply(dd, dn); } build_world(); pigs_init(); save_defaults(&sv); haveSave = save_read(); snd_master(110);
+    save_path(argc, argv); saveOk = savePath[0] && fatInitDefault(); { unsigned dn = 0; const unsigned char *dd = mh_section(&dn); if (dd) mh_apply(dd, dn); } build_world(); pigs_init(); save_defaults(&sv); memset(&love, 0, sizeof love); nafp = 0; slot_scan(); menuSlot = 0; paused = 0; snd_master(110);
     cap_init(&capm, CAPS, (int)(sizeof CAPS / sizeof *CAPS));
     for (;;)
     {

@@ -1810,3 +1810,20 @@ Owner: "fix icw cartridge save".
   probe on an existing 4 Kbit save, corrupted-chip fallback to the old SD file, write-failure fallback to the SD file,
   and the empty/no-media case. NOT VERIFIED: a real chip save across power-off, RG DS Plus/DraStic. This workspace's
   DeSmuME returns chip type -1 and does not accept cart writes from homebrew (same limit recorded in `docs/SAVES.md`).
+
+## 2026-12-16 (WP-7.126): three save slots, title picker and pause save
+
+`save.c` was rewritten with `ICW_SAVE_SLOTS 3`: type 2/3 chips keep 512-byte raw records at 1024 / 1536 / 2048
+(type 3 erases sector 0 and rewrites all three), type 1 packs each 456-byte `SaveData` into 156 bytes at 0 / 168 /
+336 with a small RLE format and migrates the old raw record at 0 into slot 1 when it fits, FAT uses `/icw_save.bin`,
+`/icw_save_2.bin`, `/icw_save_3.bin`, and a small RAM mirror cache holds the slots when no chip or FAT answers.
+`caw.c` gained slot scan/load/new/erase/reset and active-slot saving; `main.c` shows the boot SLOT 1/2/3 picker
+(wrestler, day, money, story progress; UP/DOWN + A, touch, X twice to erase), and `world.c` pause is RESUME /
+SAVE GAME / HANDHELD (if owned) / RETURN TO MENU, with SAVE GAME writing the active slot and RETURN TO MENU saving
+and returning to the picker (story mode too). Save temp buffers are stack locals so EWRAM links.
+
+Seen in DeSmuME release ROM (RAM mirror only): boot picker drew; A picked SLOT 1; Explore -> STEVE entered town;
+pause SAVE GAME set `save_status 1`, `sv_valid[0] 1`, `sv_len0 456`; RETURN TO MENU returned to the picker showing
+`SLOT 1 THE ROOKIE / DAY 1 / $120 / STORY 0/8`. ROM 2,273,668 B md5 `eabeb2df3e7378ebb0e4f5ad3fa6c8d0`. Not seen:
+chip/FAT persistence across power-off, old-save migration on real chip data, slots 2/3 each walked, erase, DraStic /
+RG DS Plus / real hardware.

@@ -2,6 +2,7 @@
 // Top screen: real-time 3D arena on the DS 3D engine. Bottom screen: pre-rendered touch menu.
 #include <nds.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "tex_mat_bin.h"
@@ -114,6 +115,81 @@ static void start_match(void)
     match_run(sub, p, o);
 }
 static int pick_wrestler(void) { return pick_cast(sub, "WHOSE STORY?", STORY, 9, top_orbit); }
+
+// Title save-slot picker: three slots, A loads an existing slot or starts a new game in an empty one,
+// X erases (press twice) and touch picks a row. B does nothing here; a slot must be chosen.
+static int menuSlot;
+static void show_slots(int sel, const char *msg)
+{
+    u16 *fb = ui_back;
+    char nm[24], b[56]; int day = 0, money = 0, prog = 0;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 48, 2 + y / 64, 8 + y / 32));
+    fill_rect(fb, 0, 0, 256, 30, RGB15(8, 3, 14)); fill_rect(fb, 0, 30, 256, 32, RGB15(29, 23, 7));
+    draw_text_c(fb, font_big_bin, 128, 5, "ICW: INDIE PROMOTION", RGB15(31, 31, 31));
+    draw_text_c(fb, font_ui_bin, 128, 19, "SELECT A SAVE SLOT", RGB15(31, 27, 10));
+    for (int i = 0; i < ICW_SAVE_SLOTS; i++) {
+        int y = 38 + i * 36, h = 30, valid = caw_slot_summary(i, nm, sizeof nm, &day, &money, &prog);
+        fill_rect(fb, 12, y, 244, y + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+        if (i == sel) {
+            fill_rect(fb, 12, y, 244, y + 1, RGB15(31, 27, 10)); fill_rect(fb, 12, y + h - 1, 244, y + h, RGB15(31, 27, 10));
+            fill_rect(fb, 12, y, 13, y + h, RGB15(31, 27, 10)); fill_rect(fb, 243, y, 244, y + h, RGB15(31, 27, 10));
+        }
+        if (!valid) {
+            sprintf(b, "SLOT %d   NEW GAME", i + 1); draw_text(fb, font_ui_bin, 22, y + 4, b, RGB15(31, 31, 31));
+            draw_text(fb, font_ui_bin, 22, y + 16, "EMPTY SLOT", RGB15(16, 18, 24));
+        } else {
+            sprintf(b, "SLOT %d   %s", i + 1, nm); draw_text(fb, font_ui_bin, 22, y + 4, b, RGB15(31, 27, 10));
+            sprintf(b, "DAY %d   $%d   STORY %d/8", day, money, prog); draw_text(fb, font_ui_bin, 22, y + 16, b, RGB15(20, 28, 20));
+        }
+    }
+    if (msg && msg[0]) draw_text_c(fb, font_ui_bin, 128, 152, msg, RGB15(31, 27, 10));
+    else if (!save_has_media()) draw_text_c(fb, font_ui_bin, 128, 152, "NO CHIP - THIS RUN ONLY", RGB15(26, 16, 10));
+    else draw_text_c(fb, font_ui_bin, 128, 152, "3 SAVE SLOTS", RGB15(18, 20, 26));
+    draw_text_c(fb, font_ui_bin, 128, 176, "UP/DOWN + A   X: ERASE", RGB15(20, 21, 27));
+    ui_flip(sub);
+}
+static void slot_picker(void)
+{
+    int sel = menuSlot, dirty = 1, eraseArm = -1; char msg[40] = "";
+    while (1) {
+        if (dirty) { show_slots(sel, msg); dirty = 0; }
+        input_scan();
+        u32 k = keys_down();
+        if (k & KEY_UP) { sel = (sel + ICW_SAVE_SLOTS - 1) % ICW_SAVE_SLOTS; eraseArm = -1; msg[0] = 0; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % ICW_SAVE_SLOTS; eraseArm = -1; msg[0] = 0; dirty = 1; }
+        if (k & KEY_X) {
+            if (caw_slot_summary(sel, 0, 0, 0, 0, 0)) {
+                if (eraseArm == sel) { caw_erase_slot(sel); strcpy(msg, "SLOT ERASED"); eraseArm = -1; sfx(SFX_COIN); }
+                else { eraseArm = sel; strcpy(msg, "PRESS X AGAIN TO ERASE"); sfx(SFX_UI); }
+            } else { strcpy(msg, "SLOT IS ALREADY EMPTY"); sfx(SFX_UI); }
+            dirty = 1;
+        }
+        int pick = -1;
+        if (k & (KEY_A | KEY_START)) pick = sel;
+        if (k & KEY_TOUCH) {
+            touchPosition tp; touch_get(&tp);
+            for (int i = 0; i < ICW_SAVE_SLOTS; i++) { int y = 38 + i * 36; if (tp.px >= 12 && tp.px < 244 && tp.py >= y && tp.py < y + 30) pick = i; }
+        }
+        if (pick >= 0) {
+            menuSlot = pick;
+            caw_load_slot(pick);            // loads a valid slot, or resets defaults for a new game in an empty one
+            sfx(SFX_OK);
+            frame++; top_orbit(); swiWaitForVBlank();
+            return;
+        }
+        frame++;
+        top_orbit();
+        swiWaitForVBlank();
+    }
+}
+static void leave_to_slots_if_asked(void)
+{
+    if (!icw_goto_slots) return;
+    icw_goto_slots = 0;
+    slot_picker();
+    frame = 0;
+    bgm_start(0);
+}
 
 // Camera presets: hard cam sway, high wide, and a low ringside angle; the STORY button cycles them.
 static void camera(int mode)
@@ -228,6 +304,10 @@ int main(void)
     { extern int has_handheld; has_handheld = 1; }    // test build: the handheld is bought, so its game list can be checked
 #endif
     int hot = -1, cam = 0;
+#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST) && !defined(ARCADE_TEST) && !defined(ROOM_TEST) && !defined(HOUSE_TEST) && !defined(INTERIOR_TEST) && !defined(HH_TEST)
+    slot_picker();
+    frame = 0;                          // the intro attract loop waits 300 frames on the title, not on the picker
+#endif
     show_menu(hot);
     bgm_start(0);
 
@@ -253,10 +333,10 @@ int main(void)
                 if (tp.px >= b->x && tp.px < b->x + b->w && tp.py >= b->y && tp.py < b->y + b->h) {
                     hot = i;
                     show_menu(hot);
-                    if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) story_run(sub, pk); hot = -1; show_menu(hot); }
+                    if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) { story_run(sub, pk); leave_to_slots_if_asked(); } hot = -1; show_menu(hot); }
                     if (i == 0) { start_match(); hot = -1; show_menu(hot); }
                     if (i == 2) { caw_run(sub); hot = -1; show_menu(hot); }
-                    if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) world_run(sub, pk); hot = -1; show_menu(hot); }
+                    if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) { world_run(sub, pk); leave_to_slots_if_asked(); } hot = -1; show_menu(hot); }
                 }
             }
         }
@@ -270,10 +350,10 @@ int main(void)
         }
         if ((k & KEY_A) && hot >= 0) {
             int i = hot;
-            if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) story_run(sub, pk); }
+            if (i == 1) { int pk = pick_wrestler(); if (pk >= 0) { story_run(sub, pk); leave_to_slots_if_asked(); } }
             if (i == 0) start_match();
             if (i == 2) caw_run(sub);
-            if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) world_run(sub, pk); }
+            if (i == 3) { int pk = pick_cast(sub, "EXPLORE AS...", ROSTER, ROSTER_N, top_orbit); if (pk >= 0) { world_run(sub, pk); leave_to_slots_if_asked(); } }
             hot = -1; show_menu(hot);
         }
         if (k & KEY_START) { start_match(); hot = -1; show_menu(hot); }

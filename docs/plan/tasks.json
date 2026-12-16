@@ -3218,6 +3218,42 @@
    "owner": "freebuff",
    "updated": "2026-12-16",
    "notes": "Done: face_data.h FACE_DEF[3] 16x16 pixel faces for Ash, Stevie and Old Man Steve; title screen, slot cards and talk line draw matching faces; face_check.py all pass; reference shots and pixel sheet in shots/; ROM 297,860 B md5 58ba96687c7d9c9284d259c3e14fcaff."
+  },
+  {
+   "id": "WP-7.136",
+   "phase": 7,
+   "title": "Legend of Stevie: Zelda storyline structure review and eight story improvements",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "A written comparison of the storyline structure of every Zelda game to Legend of Stevie, a list of eight story improvements, and all eight implemented in the game with saved story flags, a final boss, an ending and a story check",
+   "done_when": "the comparison and eight improvements are documented; all eight change the game; story_check.py passes; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.135"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Claimed: Zelda story structure review, eight story improvements, final boss and ending."
+  },
+  {
+   "id": "WP-7.137",
+   "phase": 7,
+   "title": "Legend of Stevie: DS visual comparison, pre-rendered textures and gameplay feel pass",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "A screenshot comparison with similar DS titles, a graphics and gameplay improvement list, and a pre-rendered texture/sprite pass (terrain biomes, trees, sky, title art, UI background, icons) plus combat feel improvements",
+   "done_when": "comparison and decisions documented; pre-rendered assets used in the game; screenshots added to shots/; graphics_check.py passes; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.136"
+   ],
+   "status": "todo",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Next: compare screenshots with DS titles, add pre-rendered graphics/textures and gameplay feel polish."
   }
  ]
 }

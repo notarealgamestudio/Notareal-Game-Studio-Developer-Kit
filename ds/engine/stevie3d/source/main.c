@@ -23,6 +23,7 @@
 #include "camp_data.h"
 #include "region_data.h"
 #include "face_data.h"
+#include "story_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -60,15 +61,41 @@ static float steveX = 2.0f, steveZ = 15.8f;
 static int slate;                     // the Anbernic Slate unlocks the map and shrine tabs
 static int talkKind;                  // 0 none, 1 ghost, 2 Old Man Steve
 static int steveLine;
-static const char *const STEVE_OLD[6] =
+#define STEVE_OLD_N 8
+static const char *const STEVE_OLD[STEVE_OLD_N] =
 {
-    "OLD MAN STEVE: TAKE THIS. THIS IS THE ANBERNIC SLATE.",
+    "OLD MAN STEVE: THE HOLLOW KING DRAINS THE PLATEAU. TAKE THIS SLATE.",
     "STEVE: THE SLATE SHOWS YOUR MAP AND THE SHRINES.",
-    "STEVE: PRESS SELECT OR TAP THE TABS TO SWITCH.",
-    "STEVE: FOUR SHRINES SLEEP ON THE PLATEAU.",
+    "STEVE: FOUR SHRINES SLEEP ON THE PLATEAU. LIGHT THEM.",
     "STEVE: CLIMB THE TOWER AND THE WHOLE MAP OPENS.",
+    "STEVE: CLEAR THE CAMPS. THEIR GUARDS SERVE THE HOLLOW KING.",
     "STEVE: THE WILD HORSE WILL CARRY YOU AT A QUARTER.",
+    "STEVE: THE THREE GUARDIANS FELL TO THE DARK. RESTORE THEM.",
+    "STEVE: WHEN THE TIME COMES, FACE HIM AT THE NORTH RING.",
 };
+// Story flags: bit0 intro card seen, bit1 midpoint twist done, bit2 Hollow King awake, bit3 Hollow King defeated,
+// bit4 ending seen. They save in the upper bits of maxhp/hp (see slot_pack) and old saves load flags 0.
+#define SF_INTRO        1
+#define SF_MIDPOINT     2
+#define SF_HOLLOW_AWAKE 4
+#define SF_HOLLOW_DEAD  8
+#define SF_ENDING       16
+static int storyFlags;
+static float introT;                  // seconds left of the opening call-to-adventure card
+static float endingT;                 // > 0 while the ending pages are on screen
+static int endingPage;
+static float hollowX = HOLLOW_X, hollowZ = HOLLOW_Z, hollowT, hollowYaw, hollowHurt;
+static int hollowState;               // 0 dormant, 1 chase, 2 windup, 3 recover, 4 dead
+static int hollowHp;
+static float hollowHpMax = HOLLOW_HP_DEF, hollowDmg = HOLLOW_DMG_DEF;
+static float hitStop, shakeT;         // combat feel: brief freeze and camera shake on a solid hit
+static int story_act(void)
+{
+    if (storyFlags & SF_ENDING) return 3;
+    if ((storyFlags & SF_HOLLOW_AWAKE) || (storyFlags & SF_HOLLOW_DEAD)) return 2;
+    if ((storyFlags & SF_MIDPOINT) || stevieUnlocked) return 1;
+    return 0;
+}
 // BoTW 02 cooking (cook_data.h): six named wild ingredients and six recipes. Each node is 0 ready in the
 // world, 1 picked (in the bag) or 2 used and regrowing; ingT counts the regrow. Dish counts are per recipe.
 #define ING_READY 0
@@ -196,11 +223,13 @@ typedef struct { float x, z; int found; } Token;
 static Token lantern = { -4.0f, 30.0f, 0 }, coat = { -10.0f, 12.0f, 0 }, letter = { -23.0f, -20.0f, 0 };
 static int talkOn, talkLine;
 // The hints are the whole point: a father's habits, never the word. The mother is never mentioned, once, anywhere.
-static const char *const STEVE_HINT[6] =
+static const char *const STEVE_HINT[8] =
 {
     "STEVE: YOU HOLD THAT SWORD LIKE I TAUGHT",
+    "STEVE: THE HOLLOW KING WAS ONCE A KING OF THIS PLATEAU",
     "STEVE: I WAS CLOSER THAN YOU THOUGHT",
     "STEVE: THE FIRE. THE COAT. I LEFT THEM.",
+    "STEVE: THE GUARDIANS ARE NOT LOST. WAKE THEM.",
     "STEVE: YOU HAVE MY JAW. HE HAS MY TEMPER",
     "STEVE: I NEVER SAID IT. NOT THEN.",
     "STEVE: GO ON. I WILL BE HERE.",
@@ -214,7 +243,7 @@ static const char *const STEVE_LOVE[5] =
     "STEVE: YOU ARE MY CHILD. ALWAYS.",
     "STEVE: I LOVE YOU. I SHOULD HAVE SAID SO.",
 };
-#define STEVE_HINT_N 6
+#define STEVE_HINT_N 8
 #define STEVE_LOVE_N 5
 
 // ------------------------------------------------------------------ BoTW 02 look system
@@ -317,6 +346,19 @@ static void dungeon_flatten(void)
             if (wx < g->x0) ox = g->x0 - wx; else if (wx > g->x1) ox = wx - g->x1;
             if (wz < g->z0) oz = g->z0 - wz; else if (wz > g->z1) oz = wz - g->z1;
             float out = sqrtf(ox * ox + oz * oz);
+            if (out >= 18.0f) continue;
+            float k = out > 0.0f ? 1.0f - out / 18.0f : 1.0f;
+            float h = (float)H[z * HNV + x];
+            H[z * HNV + x] = (s16)(h + ((float)flat - h) * k);
+        }
+    }
+    // The Hollow King's north ring: a flat stone arena at the centre of the plateau.
+    {
+        s16 flat = (s16)iv16(8.0f);
+        for (int z = 0; z < HNV; z++) for (int x = 0; x < HNV; x++)
+        {
+            float wx = x * CELL - SPAN * 0.5f, wz = z * CELL - SPAN * 0.5f;
+            float ox = wx - HOLLOW_X, oz = wz - HOLLOW_Z, out = sqrtf(ox * ox + oz * oz);
             if (out >= 18.0f) continue;
             float k = out > 0.0f ? 1.0f - out / 18.0f : 1.0f;
             float h = (float)H[z * HNV + x];
@@ -526,7 +568,7 @@ static int svDirty, svType = -2, svOK;  // a page changed something; the save ch
 static float svMsgT;
 static const char *svMsg;
 static int activeSlot = -1;
-typedef struct { int valid, hero, pct, shrines, slate, horse; u32 frames; int memories, guardians; } SlotInfo;
+typedef struct { int valid, hero, pct, shrines, slate, horse, ending; u32 frames; int memories, guardians; } SlotInfo;
 static SlotInfo slotInfo[3];
 static int in_menu = 1, menuPage = 0, menuSlot = 0, eraseArm = -1;
 static float menuT;
@@ -702,7 +744,7 @@ static char msgBuf[64];
 static float hp = 100.0f, maxhp = 100.0f, deadT, msgT;
 static const char *msg;
 static float swT;                       // seconds into the current swing, 0 = no swing
-static int swHeavy, swHitChest, kills;
+static int swHeavy, swHitChest, swHitHollow, kills;
 static int swHit[FOE_ALL];                // a swing hits each target once
 static int dur = 30, broken;             // sword swings left (from wearMax at boot), and whether it has broken
 static void tune_page(void);
@@ -879,7 +921,14 @@ static void start_swing(int heavy)
             float dx = guard[d].x - px, dz = guard[d].z - pz, d2 = dx * dx + dz * dz;
             if (d2 < bgd) { bgd = d2; bg = d; }
         }
-        if (bgl >= 0) yaw = atan2f(shrine[bgs].x + SHRINE_PUZ[bgs].g[bgl].ox - px,
+        int bh = -1; float bhd = 16.0f;
+        if ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD) && hollowState != 4)
+        {
+            float dx = hollowX - px, dz = hollowZ - pz, d2 = dx * dx + dz * dz;
+            if (d2 < bhd) { bhd = d2; bh = 1; }
+        }
+        if (bh >= 0) yaw = atan2f(hollowX - px, -(hollowZ - pz));
+        else if (bgl >= 0) yaw = atan2f(shrine[bgs].x + SHRINE_PUZ[bgs].g[bgl].ox - px,
                                    -(shrine[bgs].z + SHRINE_PUZ[bgs].g[bgl].oz - pz));
         else if (br >= 0) yaw = atan2f(DUN[bdun].runeX[br] - px, -(DUN[bdun].runeZ[br] - pz));
         else if (bg >= 0) yaw = atan2f(guard[bg].x - px, -(guard[bg].z - pz));
@@ -900,7 +949,7 @@ static void start_swing(int heavy)
             }
         }
     }
-    swHeavy = heavy; swT = 0.0001f; swHitChest = 0;
+    swHeavy = heavy; swT = 0.0001f; swHitChest = 0; swHitHollow = 0;
     for (int i = 0; i < FOE_ALL; i++) swHit[i] = 0;
     for (int c = 0; c < CAMP_N; c++) swHitCamp[c] = 0;
     for (int d = 0; d < DUN_N; d++)
@@ -1300,6 +1349,72 @@ static void landmarks_update(float dt)
     }
     else coldT = 0.0f;
 }
+// The Hollow King: the main villain. He wakes at the midpoint, waits in the north ring, chases Ash, slams the
+// ground and answers the sword. At zero health the ending starts and the plateau becomes peaceful.
+static void hit_hollow(int heavy)
+{
+    if (hollowState == 4 || !(storyFlags & SF_HOLLOW_AWAKE)) return;
+    if (hollowState == 0) { hollowState = 1; hollowT = 0.0f; }
+    int dmg = (int)(heavy ? heavyDmg : lightDmg);
+    if (heavy == 2) dmg = (int)(lightDmg * 1.5f);
+    hollowHp -= dmg; hollowHurt = 0.18f; hitStop = 0.06f; shakeT = 0.18f;
+    if (hollowHp <= 0)
+    {
+        hollowHp = 0; hollowState = 4;
+        storyFlags |= SF_HOLLOW_DEAD | SF_ENDING;
+        endingT = 0.01f; endingPage = 0;
+        maxhp += 25.0f; hp = maxhp; stamina = staminaMax;
+        msg = "THE HOLLOW KING FALLS - THE PLATEAU SINGS AGAIN"; msgT = 5.0f;
+        svDirty = 1;
+        return;
+    }
+    sprintf(msgBuf, "%s HIT - %d HP", HOLLOW_NAME, hollowHp); msg = msgBuf; msgT = 1.0f;
+}
+static void hollow_update(float dt)
+{
+    if (hollowHurt > 0.0f) hollowHurt -= dt;
+    if (hollowState == 4 || !(storyFlags & SF_HOLLOW_AWAKE)) return;
+    float dx = px - hollowX, dz = pz - hollowZ, dd = sqrtf(dx * dx + dz * dz);
+    if (hollowState == 0)
+    {
+        if (dd < 14.0f && hp > 0.0f)
+        {
+            hollowState = 1; hollowT = 0.0f;
+            sprintf(msgBuf, "%s RISES", HOLLOW_NAME); msg = msgBuf; msgT = 4.0f;
+        }
+        return;
+    }
+    if (dd > 42.0f) { hollowState = 0; return; }
+    hollowYaw = atan2f(dx, -dz);
+    switch (hollowState)
+    {
+    case 1:
+        if (dd > 3.2f) { hollowX += dx / dd * 2.4f * dt; hollowZ += dz / dd * 2.4f * dt; }
+        hollowT += dt;
+        if (dd < 4.2f && hollowT > 1.2f) { hollowState = 2; hollowT = 0.8f; }
+        break;
+    case 2:
+        hollowT -= dt;
+        if (hollowT <= 0.0f)
+        {
+            if (dd < 5.0f && hp > 0.0f)
+            {
+                sprintf(msgBuf, "%s STRIKES", HOLLOW_NAME);
+                hurt_ash(hollowDmg, dx, dz, msgBuf);
+            }
+            else { sprintf(msgBuf, "%s STRIKES THE GROUND", HOLLOW_NAME); msg = msgBuf; msgT = 1.8f; }
+            hollowState = 3; hollowT = 1.0f;
+        }
+        break;
+    case 3:
+        hollowT -= dt;
+        if (hollowT <= 0.0f) { hollowState = 1; hollowT = 0.0f; }
+        break;
+    }
+    // keep him inside the north ring
+    float ox = hollowX - HOLLOW_X, oz = hollowZ - HOLLOW_Z, od = sqrtf(ox * ox + oz * oz);
+    if (od > 12.0f) { hollowX = HOLLOW_X + ox / od * 12.0f; hollowZ = HOLLOW_Z + oz / od * 12.0f; }
+}
 // The mission the player is on. Ash's four read the world's own flags, so they cannot drift from it. Stevie's four are
 // finds. The panel always shows the next one, so a player never has to guess.
 static const char *mission_now(void)
@@ -1313,7 +1428,10 @@ static const char *mission_now(void)
         if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
         if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
         if (!guardianDone[2]) return "NEXT: RESTORE THE STORM GUARDIAN";
-        return "STEVIE: ALL DONE";
+        if (token_count() < REGION_N) return "NEXT: FIND THE EIGHT REGION TOKENS";
+        if (!stevieAllDone) return "NEXT: HELP STEVIE REMEMBER";
+        if (!(storyFlags & SF_HOLLOW_DEAD)) return "NEXT: FACE THE HOLLOW KING";
+        return "STEVIE: ALL DONE - THE PLATEAU IS AT PEACE";
     }
     if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
     if (!ashDone[1]) return "NEXT: CLEAR A SHRINE";
@@ -1322,7 +1440,10 @@ static const char *mission_now(void)
     if (!guardianDone[0]) return "NEXT: RESTORE THE FOREST GUARDIAN";
     if (!guardianDone[1]) return "NEXT: RESTORE THE DESERT GUARDIAN";
     if (!guardianDone[2]) return "NEXT: RESTORE THE STORM GUARDIAN";
-    return "ALL FOUR DONE - STEVIE IS READY";
+    if (token_count() < REGION_N) return "NEXT: FIND THE EIGHT REGION TOKENS";
+    if (!stevieAllDone) return "NEXT: HELP STEVIE REMEMBER";
+    if (!(storyFlags & SF_HOLLOW_DEAD)) return "NEXT: FACE THE HOLLOW KING";
+    return "ALL DONE - THE PLATEAU IS AT PEACE";
 }
 // The gold objective beacon and map marker read this: the next thing mission_now asks for.
 static int mission_target(float *tx, float *tz, const char **label)
@@ -1362,6 +1483,13 @@ static int mission_target(float *tx, float *tz, const char **label)
     {
         *tx = (DUN[d].x0 + DUN[d].x1) * 0.5f; *tz = DUN[d].z1 + 4.0f; *label = DUN[d].name; return 1;
     }
+    if (token_count() < REGION_N)
+    {
+        for (int i = 0; i < REGION_N; i++) if (!((tokenMask >> i) & 1))
+        { *tx = REGION_DEF[i].tx; *tz = REGION_DEF[i].tz; *label = "REGION TOKEN"; return 1; }
+    }
+    if (!stevieAllDone) { *tx = ghostX; *tz = ghostZ; *label = "STEVIE"; return 1; }
+    if (!(storyFlags & SF_HOLLOW_DEAD)) { *tx = HOLLOW_X; *tz = HOLLOW_Z; *label = HOLLOW_NAME; return 1; }
     *tx = spawnX; *tz = spawnZ; *label = "SPAWN"; return 0;
 }
 // Journey progress out of 100: slate 5, chest 8, four shrines 4 each, tower 8, three foe kinds 3 each, Stevie's
@@ -1400,7 +1528,15 @@ static void explore_update(void)
 }
 static void story_update(float dt)
 {
-    (void)dt;
+    if (introT > 0.0f)
+    {
+        introT -= dt;
+        if (introT <= 0.0f)
+        {
+            introT = 0.0f;
+            if (!(storyFlags & SF_INTRO)) { storyFlags |= SF_INTRO; svDirty = 1; }
+        }
+    }
     ashDone[0] = chest.open;
     ashDone[1] = 0;
     for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) ashDone[1] = 1;
@@ -1410,7 +1546,13 @@ static void story_update(float dt)
     {
         stevieUnlocked = 1; ghostStage = 1; talkLine = 0;
         if (!slate) slate = 1;                        // the slate must never be lost when the living old man leaves
-        msg = "STEVE IS BACK. STEVIE CAN WALK HERE NOW"; msgT = 4.5f;
+        if (!(storyFlags & SF_MIDPOINT))
+        {
+            storyFlags |= SF_MIDPOINT | SF_HOLLOW_AWAKE;
+            hollowState = 0; hollowHp = (int)(hollowHpMax + 0.5f);
+            msg = "THE HOLLOW KING WAKES - THE SKY DARKENS"; msgT = 5.0f;
+        }
+        else { msg = "STEVE IS BACK. STEVIE CAN WALK HERE NOW"; msgT = 4.5f; }
         svDirty = 1;
     }
     if (hero == 1)
@@ -1474,6 +1616,7 @@ static void story_update(float dt)
         talkOn = (ghostNear || steveNear) ? 1 : 0;
         talkKind = ghostNear ? 1 : (steveNear ? 2 : 0);
     }
+    hollow_update(dt);
 }
 static const char *foe_state(int i)
 {
@@ -1701,6 +1844,15 @@ static void combat_update(float dt)
                     if (dot > (swHeavy == 2 ? -1.01f : (swHeavy ? 0.10f : 0.35f))) { hit_guardian(d, swHeavy == 2 ? 1 : swHeavy); swHitG[d] = 1; }
                 }
             }
+            if (!swHitHollow && (storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD) && hollowState != 4)
+            {
+                float rx = hollowX - px, rz = hollowZ - pz, dd = sqrtf(rx * rx + rz * rz);
+                if (dd < reach + 2.2f)
+                {
+                    float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
+                    if (dot > (swHeavy == 2 ? -1.01f : (swHeavy ? 0.10f : 0.35f))) { hit_hollow(swHeavy == 2 ? 1 : swHeavy); swHitHollow = 1; }
+                }
+            }
             if (!swHitChest && !chest.open)
             {
                 float rx = chest.x - px, rz = chest.z - pz;
@@ -1891,6 +2043,7 @@ static void build_trees(void)
         float x = sx * 24.0f - SPAN * 0.5f + 1.5f + ((h >> 8) & 255) / 255.0f * 21.0f;
         float z = sz * 24.0f - SPAN * 0.5f + 1.5f + ((h >> 16) & 255) / 255.0f * 21.0f;
         if (gslope(x, z) > 0.9f || x * x + z * z < 120.0f) continue;
+        { float ax = x - HOLLOW_X, az = z - HOLLOW_Z; if (ax * ax + az * az < 15.0f * 15.0f) continue; }
         int inDun = 0;
         for (int d = 0; d < DUN_N; d++) if (dun_near(d, x, z, 6.0f)) inDun = 1;
         if (inDun) continue;
@@ -2642,7 +2795,7 @@ static void draw_slots(void)
             sprintf(b, "SLOT %d   %s   %d%%", i + 1, slotInfo[i].hero ? "STEVIE" : "ASH", slotInfo[i].pct);
             text(44, y + 3, b, sel ? gold : wh);
             sprintf(b, "SHRINES %d/%d  MEM %d/%d  %s", slotInfo[i].shrines, SHRINE_N, slotInfo[i].memories, MEM_N,
-                    slotInfo[i].horse ? "HORSE" : (slotInfo[i].slate ? "SLATE" : "NO SLATE"));
+                    slotInfo[i].ending ? "PEACE" : (slotInfo[i].horse ? "HORSE" : (slotInfo[i].slate ? "SLATE" : "NO SLATE")));
             text(44, y + 13, b, grn);
         }
     }
@@ -2962,6 +3115,34 @@ static void cook_page(void)
 }
 static void ui_overlays(void)
 {
+    if (endingT > 0.0f)
+    {
+        rect(0, 0, 256, 192, RGB15(3, 2, 6) | BIT(15));
+        frame_rect(8, 8, 240, 176, RGB15(28, 22, 8) | BIT(15));
+        text_c(24, "THE HOLLOW KING IS GONE", RGB15(28, 22, 8) | BIT(15));
+        int pg = endingPage; if (pg < 0) pg = 0; if (pg >= STORY_ENDING_N) pg = STORY_ENDING_N - 1;
+        text_wrap(24, 56, STORY_ENDING[pg], RGB15(28, 28, 30) | BIT(15), 34);
+        text_c(150, "A / TAP: NEXT", RGB15(18, 20, 24) | BIT(15));
+        text_c(166, "THE PLATEAU REMEMBERS", RGB15(12, 26, 12) | BIT(15));
+        return;
+    }
+    if (introT > 0.0f && page == PG_INV && !paused)
+    {
+        rect(18, 28, 220, 48, RGB15(4, 6, 10) | BIT(15));
+        frame_rect(18, 28, 220, 48, RGB15(28, 22, 8) | BIT(15));
+        for (int i = 0; i < STORY_INTRO_N; i++)
+            text_c(34 + i * 11, STORY_INTRO[i], i == 2 ? (RGB15(28, 22, 8) | BIT(15)) : (RGB15(22, 28, 31) | BIT(15)));
+    }
+    if ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD) && hollowState != 0 && hollowState != 4 && page == PG_INV)
+    {
+        rect(48, 24, 160, 20, RGB15(4, 3, 8) | BIT(15));
+        frame_rect(48, 24, 160, 20, RGB15(28, 22, 8) | BIT(15));
+        text(54, 27, HOLLOW_NAME, RGB15(28, 22, 8) | BIT(15));
+        int w = hollowHpMax > 0 ? (int)(120.0f * (float)hollowHp / hollowHpMax + 0.5f) : 0;
+        if (w < 0) w = 0; if (w > 120) w = 120;
+        rect(64, 38, 120, 4, RGB15(12, 4, 16) | BIT(15));
+        rect(64, 38, w, 4, RGB15(28, 8, 10) | BIT(15));
+    }
     if (talkOn && page == PG_INV)
     {
         rect(4, 116, 248, 70, RGB15(5, 8, 11) | BIT(15));
@@ -2970,7 +3151,7 @@ static void ui_overlays(void)
         if (talkKind == 1)
             line = ghostStage == 2 ? STEVE_LOVE[talkLine % STEVE_LOVE_N] : STEVE_HINT[talkLine % STEVE_HINT_N];
         else
-            line = STEVE_OLD[steveLine % 6];
+            line = STEVE_OLD[steveLine % STEVE_OLD_N];
         draw_face(talkKind == 1 ? FACE_STEVIE : FACE_STEVE, 10, 123, 2);
         frame_rect(9, 122, FACE_W * 2 + 2, FACE_H * 2 + 2, RGB15(20, 26, 30) | BIT(15));
         text_wrap(48, 123, line, RGB15(22, 28, 31) | BIT(15), 32);
@@ -3073,6 +3254,18 @@ static void step(float dt)
     int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
     int penNew = pen && !penWas;
     if (in_menu) { menu_input(dt, kh, kd, t, penNew); penWas = pen; return; }
+    if (hitStop > 0.0f) { hitStop -= dt; penWas = pen; return; }
+    if (shakeT > 0.0f) shakeT -= dt;
+    if (endingT > 0.0f)
+    {
+        endingT += dt;
+        if ((kd & (KEY_A | KEY_START)) || penNew)
+        {
+            endingPage++;
+            if (endingPage >= STORY_ENDING_N) { endingT = 0.0f; storyFlags |= SF_ENDING; svDirty = 1; }
+        }
+        penWas = pen; return;
+    }
     if (kd & KEY_SELECT) { page_cycle(); blocking = 0; swT = 0.0f; }
     if (page <= PG_SHRINES || page == PG_COOK)
     {
@@ -3193,7 +3386,7 @@ static void step(float dt)
                         slate = 1; steveLine = 1; svDirty = 1;
                         msg = "ANBERNIC SLATE RECEIVED - PRESS SELECT"; msgT = 4.2f;
                     }
-                    else steveLine = (steveLine + 1) % 6;
+                    else steveLine = (steveLine + 1) % STEVE_OLD_N;
                 }
                 else talkLine++;
             }
@@ -3279,6 +3472,11 @@ static void step(float dt)
         }
         float ddx = px - chest.x, ddz = pz - chest.z, d = sqrtf(ddx * ddx + ddz * ddz), rr = 0.62f + 0.35f;
         if (d < rr && d > 0.001f) { px = chest.x + ddx / d * rr; pz = chest.z + ddz / d * rr; }
+        if ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD) && hollowState != 4)
+        {
+            float hdx = px - hollowX, hdz = pz - hollowZ, hd = sqrtf(hdx * hdx + hdz * hdz), hr = 1.5f;
+            if (hd < hr && hd > 0.001f) { px = hollowX + hdx / hd * hr; pz = hollowZ + hdz / hd * hr; }
+        }
     }
     if (riding) { horseX = px; horseZ = pz; horseYaw = yaw; }
     take_sword();
@@ -3332,6 +3530,12 @@ static void draw_sky(void)
 {
     const float R = 505.0f;                         // inside the +/-512 m s16 vertex limit, outside the 480 m ridge
     u16 hor = lookHorizon, mid = blend15(lookHorizon, lookSky, 128) | BIT(15), top = lookSky;
+    if ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD))
+    {
+        hor = blend15(hor, RGB15(18, 4, 20), 96) | BIT(15);
+        mid = blend15(mid, RGB15(10, 3, 16), 128) | BIT(15);
+        top = blend15(top, RGB15(5, 2, 12), 128) | BIT(15);
+    }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
     glBegin(GL_QUADS);
     for (int i = 0; i < 16; i++)
@@ -3450,6 +3654,38 @@ static void draw_weather_particles(void)
     }
 }
 
+// The Hollow King: a tall dark robed figure with a gold crown, red eyes and a ring of blight on the ground.
+static void draw_hollow(void)
+{
+    if (!(storyFlags & SF_HOLLOW_AWAKE) || (storyFlags & SF_HOLLOW_DEAD) || hollowState == 4) return;
+    if (!near_p(hollowX, hollowZ, 34.0f)) return;
+    float cx = hollowX - px, cz = hollowZ - pz, cy = ground(hollowX, hollowZ) - py;
+    float bob = sinf(frames * 0.08f) * 0.14f;
+    u16 robe = RGB15(8, 4, 14) | BIT(15), robe2 = RGB15(14, 7, 22) | BIT(15),
+        crown = RGB15(28, 22, 6) | BIT(15), eye = RGB15(31, 6, 6) | BIT(15),
+        blight = RGB15(18, 6, 26) | BIT(15);
+    if (hollowHurt > 0.0f) { robe = RGB15(26, 20, 28) | BIT(15); robe2 = RGB15(31, 26, 31) | BIT(15); }
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBegin(GL_QUADS);
+    for (int i = 0; i < 8; i++)
+    {
+        float a = i * 0.785f;
+        qbox_sc(cx + cosf(a) * 1.8f, cy + 0.04f, cz + sinf(a) * 1.8f, 0.34f, 0.08f, 0.34f, 0.0f, 1.0f, blight);
+    }
+    qbox_sc(cx, cy + 1.0f + bob, cz, 0.90f, 1.55f, 0.70f, 0.0f, 1.0f, robe);
+    qbox_sc(cx, cy + 1.85f + bob, cz, 1.25f, 0.35f, 0.80f, 0.0f, 1.0f, robe2);
+    qbox_sc(cx, cy + 2.30f + bob, cz, 0.55f, 0.55f, 0.55f, 0.0f, 1.0f, robe2);
+    qbox_sc(cx, cy + 2.68f + bob, cz, 0.62f, 0.18f, 0.62f, 0.0f, 1.0f, crown);
+    qbox_sc(cx - 0.22f, cy + 2.88f + bob, cz, 0.12f, 0.28f, 0.12f, 0.0f, 1.0f, crown);
+    qbox_sc(cx, cy + 2.98f + bob, cz, 0.12f, 0.38f, 0.12f, 0.0f, 1.0f, crown);
+    qbox_sc(cx + 0.22f, cy + 2.88f + bob, cz, 0.12f, 0.28f, 0.12f, 0.0f, 1.0f, crown);
+    qbox_sc(cx - 0.14f, cy + 2.34f + bob, cz - 0.30f, 0.10f, 0.08f, 0.04f, 0.0f, 1.0f, eye);
+    qbox_sc(cx + 0.14f, cy + 2.34f + bob, cz - 0.30f, 0.10f, 0.08f, 0.04f, 0.0f, 1.0f, eye);
+    qbox_sc(cx - 0.75f, cy + 1.50f + bob, cz, 0.25f, 0.90f, 0.25f, 0.0f, 1.0f, robe);
+    qbox_sc(cx + 0.75f, cy + 1.50f + bob, cz, 0.25f, 0.90f, 0.25f, 0.0f, 1.0f, robe);
+    glEnd();
+}
+
 // ------------------------------------------------------------------ render
 static void render(void)
 {
@@ -3500,6 +3736,7 @@ static void render(void)
     glBegin(GL_QUADS); draw_terrain(); glEnd();
     glBindTexture(0, 0);
     draw_trees();
+    draw_hollow();
     draw_ruins_and_player();
     draw_weather_particles();
     glFlush(0);
@@ -3774,41 +4011,44 @@ static void level_input(float dt, u32 kh, u32 kd, touchPosition t, int pen)
 // flag the world writes, so nothing here can disagree with the play state.
 static void mission_page(void)
 {
-    char b[48];
+    char b[64];
     const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
-              grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15);
+              grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15),
+              red = RGB15(28, 10, 8) | BIT(15);
     fbp = botb; rect(0, 0, 256, 192, bg);
-    text(6, 4, "MISSIONS", gold);
+    int act = story_act();
+    text(6, 4, STORY_ACT[act], gold);
     frame_rect(200, 1, 52, 12, gold); text(214, 3, "CLOSE", wh);
-    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(80, 4, b, wh);
-    text(6, 18, "ASH", gold);
+    sprintf(b, "PLAYING: %s", hero ? "STEVIE" : "ASH"); text(6, 17, b, wh);
+    sprintf(b, "VILLAIN: %s", HOLLOW_NAME);
+    text(6, 27, b, (storyFlags & SF_HOLLOW_DEAD) ? grn : ((storyFlags & SF_HOLLOW_AWAKE) ? red : gr));
+    sprintf(b, "STATE: %s", (storyFlags & SF_HOLLOW_DEAD) ? "DEFEATED - PEACE" : ((storyFlags & SF_HOLLOW_AWAKE) ? "AWAKENED - NORTH RING" : "DORMANT"));
+    text(6, 37, b, (storyFlags & SF_HOLLOW_DEAD) ? grn : ((storyFlags & SF_HOLLOW_AWAKE) ? gold : gr));
+    text(6, 50, "ASH", gold);
     for (int i = 0; i < ASH_N; i++)
     {
-        text(14, 29 + i * 11, M_ASH[i], ashDone[i] ? grn : wh);
-        text(208, 29 + i * 11, ashDone[i] ? "DONE" : "OPEN", ashDone[i] ? grn : gr);
+        text(14, 60 + i * 10, M_ASH[i], ashDone[i] ? grn : wh);
+        text(208, 60 + i * 10, ashDone[i] ? "DONE" : "OPEN", ashDone[i] ? grn : gr);
     }
-    text(6, 78, "STEVIE", RGB15(28, 10, 8) | BIT(15));
-    if (!stevieUnlocked) text(14, 89, "LOCKED - FINISH ASH'S FOUR", gr);
+    text(6, 102, "STEVIE", red);
+    if (!stevieUnlocked) text(14, 112, "LOCKED - FINISH ASH'S FOUR", gr);
     else for (int i = 0; i < STE_N; i++)
     {
-        text(14, 89 + i * 11, M_STE[i], steDone[i] ? grn : wh);
-        text(208, 89 + i * 11, steDone[i] ? "DONE" : "OPEN", steDone[i] ? grn : gr);
+        text(14, 112 + i * 10, M_STE[i], steDone[i] ? grn : wh);
+        text(208, 112 + i * 10, steDone[i] ? "DONE" : "OPEN", steDone[i] ? grn : gr);
     }
     {
         int gdn = 0;
         for (int i = 0; i < 4; i++) if (guardianDone[i]) gdn++;
-        sprintf(b, "GUARDIANS %d/%d  MEMORIES %d/%d", gdn, DUN_N, mem_count(), MEM_N);
-        text(6, 137, b, gold);
+        sprintf(b, "GUARDIANS %d/%d  MEM %d/%d  TOKENS %d/%d", gdn, DUN_N, mem_count(), MEM_N, token_count(), REGION_N);
+        text(6, 153, b, gold);
         int lm = latest_memory();
-        if (lm >= 0) text(6, 148, MEM_TEXT[lm], pale);
-        else text(6, 148, "EIGHT MEMORIES WAIT ON THE PLATEAU", gr);
+        if (lm >= 0) text(6, 163, MEM_TEXT[lm], pale);
+        else text(6, 163, "EIGHT MEMORIES WAIT ON THE PLATEAU", gr);
     }
-    text(6, 160, ghostStage == 0 ? "STEVE: GONE SINCE THE FIRST MISSION"
-         : (ghostStage == 1 ? "STEVE: BACK, AND YOU SEE THROUGH HIM" : "STEVE: ONLY LOVE LEFT TO SAY"),
-         ghostStage ? pale : gr);
-    text(6, 172, "HE NEVER SAYS IT. IT IS THERE ANYWAY.", gold);
-    text(6, 183, "SELECT CLOSES  -  TABS OPEN THIS PAGE", gr);
+    text(6, 174, mission_now(), pale);
+    text(6, 184, "SELECT CLOSES  -  TABS OPEN THIS PAGE", gr);
 }
 
 // ------------------------------------------------------------------ fight numbers page
@@ -3842,7 +4082,9 @@ static void mission_page(void)
 #define TUNE_CHEM_WIND (TUNE_HERO + 21)         // wind status seconds
 #define TUNE_BURN_RATE (TUNE_HERO + 22)         // fire burn damage per second
 #define TUNE_CAMP_REWARD (TUNE_HERO + 23)       // max HP from each camp chest
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 24)   // fight, music, hero, horse, guardians, look, shrines, new content
+#define TUNE_HOLLOW_HP (TUNE_HERO + 24)         // Hollow King maximum health
+#define TUNE_HOLLOW_DMG (TUNE_HERO + 25)        // Hollow King slam damage
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 26)   // fight, music, hero, horse, guardians, look, shrines, story
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -3919,6 +4161,8 @@ static float tune_get(int i)
     if (i == TUNE_D_DMG) return guardDmgMax[1];
     if (i == TUNE_S_HP) return guardHpMax[2];
     if (i == TUNE_S_DMG) return guardDmgMax[2];
+    if (i == TUNE_HOLLOW_HP) return hollowHpMax;
+    if (i == TUNE_HOLLOW_DMG) return hollowDmg;
     if (i >= TUNE_FIGHT_N) return music_get(i - TUNE_FIGHT_N);
     if (i < PL_N) return *pl_ptr(i);
     const FoeField *q = &FKF[tune_field(i)];
@@ -3947,6 +4191,8 @@ static float tune_def(int i)
     if (i == TUNE_D_DMG) return D_DMG_DEF;
     if (i == TUNE_S_HP) return S_HP_DEF;
     if (i == TUNE_S_DMG) return S_DMG_DEF;
+    if (i == TUNE_HOLLOW_HP) return HOLLOW_HP_DEF;
+    if (i == TUNE_HOLLOW_DMG) return HOLLOW_DMG_DEF;
     if (i >= TUNE_FIGHT_N) return musDef[i - TUNE_FIGHT_N];
     if (i < PL_N) return plDef[i];
     const FoeField *q = &FKF[tune_field(i)];
@@ -3970,6 +4216,8 @@ static float tune_lo(int i)
     if (i == TUNE_HORSE_SPD) return 4.0f;
     if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 10.0f;
     if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 1.0f;
+    if (i == TUNE_HOLLOW_HP) return 100.0f;
+    if (i == TUNE_HOLLOW_DMG) return 5.0f;
     if (i >= TUNE_FIGHT_N) return MUS_LO[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].lo : FKF[tune_field(i)].lo;
 }
@@ -3991,6 +4239,8 @@ static float tune_hi(int i)
     if (i == TUNE_HORSE_SPD) return 30.0f;
     if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 999.0f;
     if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 60.0f;
+    if (i == TUNE_HOLLOW_HP) return 600.0f;
+    if (i == TUNE_HOLLOW_DMG) return 40.0f;
     if (i >= TUNE_FIGHT_N) return MUS_HI[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].hi : FKF[tune_field(i)].hi;
 }
@@ -4011,6 +4261,8 @@ static float tune_step(int i)
     if (i == TUNE_HORSE_SPD) return 1.0f;
     if (i == TUNE_G_HP || i == TUNE_D_HP || i == TUNE_S_HP) return 10.0f;
     if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG) return 1.0f;
+    if (i == TUNE_HOLLOW_HP) return 50.0f;
+    if (i == TUNE_HOLLOW_DMG) return 5.0f;
     if (i >= TUNE_FIGHT_N) return MUS_ST[i - TUNE_FIGHT_N];
     return i < PL_N ? PLF[i].step : FKF[tune_field(i)].step;
 }
@@ -4064,6 +4316,14 @@ static void tune_set(int i, float v)
     }
     if (i == TUNE_G_DMG || i == TUNE_D_DMG || i == TUNE_S_DMG)
     { guardDmgMax[i == TUNE_G_DMG ? 0 : (i == TUNE_D_DMG ? 1 : 2)] = v; svDirty = 1; return; }
+    if (i == TUNE_HOLLOW_HP)
+    {
+        hollowHpMax = v;
+        if (hollowState == 0 || hollowState == 4) hollowHp = (int)(v + 0.5f);
+        if (hollowHp > (int)(v + 0.5f)) hollowHp = (int)(v + 0.5f);
+        svDirty = 1; return;
+    }
+    if (i == TUNE_HOLLOW_DMG) { hollowDmg = v; svDirty = 1; return; }
     if (i >= TUNE_FIGHT_N) { music_set(i - TUNE_FIGHT_N, v); svDirty = 1; return; }
     if (i < PL_N) *pl_ptr(i) = v;
     else
@@ -4097,6 +4357,8 @@ static const char *tune_label(int i)
     if (i == TUNE_CHEM_WIND) return "WIND STATUS SEC";
     if (i == TUNE_BURN_RATE) return "BURN DAMAGE PER SEC";
     if (i == TUNE_CAMP_REWARD) return "CAMP CHEST MAX HP";
+    if (i == TUNE_HOLLOW_HP) return "HOLLOW KING HP";
+    if (i == TUNE_HOLLOW_DMG) return "HOLLOW KING DAMAGE";
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
     if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
@@ -4223,7 +4485,8 @@ static void tune_page(void)
 // emulator has no chip, the same slots live in RAM for the current run (menu save/load still works, power-off does not).
 // An old single-record STV4 save is read once and moved into slot 1 in the new format.
 #define SV_SET_MAGIC  0x35535453u      // "STS5"
-#define SV_SLOT_MAGIC 0x35544C53u      // "SLT5"
+#define SV_SLOT_MAGIC 0x36544C53u      // "SLT6" (story flags + boss numbers)
+#define SV_SLOT_MAGIC_OLD 0x35544C53u  // "SLT5" (old saves still load)
 #define SV_SET        224
 #define SV_SLOT       96
 #define SV_SLOTS      3
@@ -4376,7 +4639,8 @@ static int settings_unpack(const u8 *buf)
 }
 static int slot_ok(const u8 *buf)
 {
-    return r32b(buf) == SV_SLOT_MAGIC && (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu) == r16b(buf + 4);
+    u32 m = r32b(buf);
+    return (m == SV_SLOT_MAGIC || m == SV_SLOT_MAGIC_OLD) && (u16)(sv_crc(buf + 8, SV_SLOT - 8) & 0xFFFFu) == r16b(buf + 4);
 }
 static u32 tune_pack_slot(void)
 {
@@ -4420,7 +4684,13 @@ static void slot_pack(u8 *buf)
     f4 |= (u8)(((stamIdx >> 4) & 1) << 7);
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
     buf[18] = (u8)dur; buf[19] = regionMask;
-    ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
+    {
+        int hpCode = (int)((hollowHpMax - 100.0f) / 50.0f + 0.5f); if (hpCode < 0) hpCode = 0; if (hpCode > 10) hpCode = 10;
+        int dmgCode = (int)((hollowDmg - 5.0f) / 5.0f + 0.5f); if (dmgCode < 0) dmgCode = 0; if (dmgCode > 7) dmgCode = 7;
+        u16 mh = (u16)(f2scale(maxhp, 10) & 0x0FFF) | (u16)((storyFlags & 0x0F) << 12);
+        u16 hh = (u16)(f2scale(hp, 10) & 0x0FFF) | (u16)(((storyFlags >> 4) & 1) << 12) | (u16)(dmgCode << 13);
+        w16b(buf + 20, mh); w16b(buf + 22, hh);
+    }
     buf[24] = 0; buf[25] = tokenMask;      // byte 24: packed new TUNE values (see tune_pack_slot)
     ws16b(buf + 26, f2scale(ghostX, 10)); ws16b(buf + 28, f2scale(ghostZ, 10));
     ws16b(buf + 30, f2scale(lantern.x, 10)); ws16b(buf + 32, f2scale(lantern.z, 10));
@@ -4443,7 +4713,10 @@ static void slot_pack(u8 *buf)
         if (shrineGlyph[2][g]) buf[84] |= (u8)(1 << (3 + g));     // shrine 3 glyphs
         if (shrineGlyph[3][g]) buf[85] |= (u8)(1 << (3 + g));     // shrine 4 glyphs
     }
-    ws16b(buf + 82, f2scale(staminaMax, 10));
+    {
+        int hpCode = (int)((hollowHpMax - 100.0f) / 50.0f + 0.5f); if (hpCode < 0) hpCode = 0; if (hpCode > 10) hpCode = 10;
+        w16b(buf + 82, (u16)(f2scale(staminaMax, 10) & 0x07FF) | (u16)(hpCode << 11));
+    }
     u32 tp = tune_pack_slot();
     buf[24] = (u8)(tp & 0xFF);
     buf[80] |= (u8)(((tp >> 23) & 1) << 7);
@@ -4471,6 +4744,7 @@ static void slot_summary(int i, const u8 *buf)
     if (!slot_ok(buf)) return;
     u8 f0 = buf[12], f1 = buf[13], f2 = buf[14], f3 = buf[15], f4 = buf[16], mem = buf[17], gdn = buf[80];
     si->valid = 1; si->hero = f0 & 1; si->slate = (f0 >> 5) & 1; si->horse = (f0 >> 6) & 1;
+    si->ending = (r32b(buf) == SV_SLOT_MAGIC) && ((r16b(buf + 22) >> 12) & 1);
     si->frames = r32b(buf + 8);
     int p = 0;
     if (si->slate) p += 5;
@@ -4488,6 +4762,7 @@ static void slot_summary(int i, const u8 *buf)
 }
 static void slot_unpack(const u8 *buf)
 {
+    int newFmt = r32b(buf) == SV_SLOT_MAGIC;
     playFrames = r32b(buf + 8);
     u8 f0 = buf[12], f1 = buf[13], f2 = buf[14], f3 = buf[15], f4 = buf[16];
     hero = f0 & 1;
@@ -4563,8 +4838,18 @@ static void slot_unpack(const u8 *buf)
     }
     lookFlashT = 0.0f; lookFlash = 0.0f; lookWetWarned = 0;
     dur = (int)buf[18]; regionMask = buf[19]; tokenMask = buf[25]; spinUnlocked = (tokenMask == 0xFF); regionCur = -1;
-    maxhp = (float)rs16b(buf + 20) / 10.0f;
-    hp = (float)rs16b(buf + 22) / 10.0f;
+    maxhp = (float)(rs16b(buf + 20) & 0x0FFF) / 10.0f;
+    hp = (float)(rs16b(buf + 22) & 0x0FFF) / 10.0f;
+    storyFlags = 0; hollowHpMax = HOLLOW_HP_DEF; hollowDmg = HOLLOW_DMG_DEF;
+    if (newFmt)
+    {
+        storyFlags = ((rs16b(buf + 20) >> 12) & 0x0F) | (((rs16b(buf + 22) >> 12) & 1) << 4);
+        hollowHpMax = 100.0f + 50.0f * (float)((rs16b(buf + 82) >> 11) & 0x0F);
+        if (hollowHpMax > 600.0f) hollowHpMax = 600.0f;
+        hollowDmg = 5.0f + 5.0f * (float)((rs16b(buf + 22) >> 13) & 7);
+        if (hollowDmg > 40.0f) hollowDmg = 40.0f;
+    }
+    else if (stevieUnlocked) storyFlags |= SF_MIDPOINT | SF_HOLLOW_AWAKE;
     if (maxhp < 25.0f) maxhp = 100.0f;
     if (hp > maxhp) hp = maxhp;
     if (hp <= 0.0f) hp = maxhp;
@@ -4575,8 +4860,13 @@ static void slot_unpack(const u8 *buf)
     horseX = dm2f(rs16b(buf + 42)); horseZ = dm2f(rs16b(buf + 44));
     horseYaw = (float)rs16b(buf + 46) / 100.0f;
     for (int i = 0; i < GRID * GRID; i++) explored[i] = (u8)((buf[48 + i / 8] >> (i % 8)) & 1);
-    staminaMax = (float)rs16b(buf + 82) / 10.0f;
+    staminaMax = (float)(rs16b(buf + 82) & 0x07FF) / 10.0f;
     if (staminaMax < 10.0f) staminaMax = 10.0f;
+    hollowX = HOLLOW_X; hollowZ = HOLLOW_Z; hollowT = 0.0f; hollowYaw = 0.0f; hollowHurt = 0.0f;
+    hollowHp = (int)(hollowHpMax + 0.5f);
+    hollowState = ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD)) ? 0 : 4;
+    endingT = 0.0f; endingPage = 0; introT = (storyFlags & SF_INTRO) ? 0.0f : 7.0f;
+    hitStop = 0.0f; shakeT = 0.0f;
     broken = (dur <= 0);
     riding = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = slate ? 1 : 0;
     if (ghostStage == 0 && stevieUnlocked) ghostStage = 1;
@@ -4585,6 +4875,10 @@ static void slot_unpack(const u8 *buf)
 }
 static void reset_game_state(void)
 {
+    storyFlags = 0; introT = 7.0f; endingT = 0.0f; endingPage = 0;
+    hollowX = HOLLOW_X; hollowZ = HOLLOW_Z; hollowT = 0.0f; hollowYaw = 0.0f; hollowHurt = 0.0f;
+    hollowHpMax = HOLLOW_HP_DEF; hollowDmg = HOLLOW_DMG_DEF; hollowHp = (int)hollowHpMax; hollowState = 0;
+    hitStop = 0.0f; shakeT = 0.0f;
     hero = 0; stevieUnlocked = 0; stevieAllDone = 0; ghostStage = 0;
     ghostX = 8.0f; ghostZ = 16.0f;
     lantern.x = -4.0f; lantern.z = 30.0f; lantern.found = 0;

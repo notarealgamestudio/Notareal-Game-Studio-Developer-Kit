@@ -1,3 +1,20 @@
+## 2026-12-16 - Freebuff - WP-7.136: Zelda storyline structure review and eight story improvements in Legend of Stevie
+
+- Added `docs/LEGEND_OF_STEVIE_STORY_REVIEW.md`: comparison of the storyline structure of every main Zelda game
+  with Legend of Stevie, the eight gaps found and the eight improvements implemented.
+- Added `ds/engine/stevie3d/source/story_data.h` (four acts, opening card, ending pages, `THE HOLLOW KING` at the
+  north ring `(0,-60)`) and implemented all eight improvements in `main.c`: Hollow King boss with 3D model and
+  bottom-screen HP bar, four-act story page, opening call card (7 s auto-fade, non-blocking), midpoint twist when
+  Ash's four missions finish, five-page ending and `ACT 4: PEACE` post-game, deeper Old Man Steve/ghost Stevie
+  dialogue, story-tied missions/beacon to tokens/Stevie/Hollow King, and saved story flags under new `SLT6` slot
+  magic (old `SLT5` still loads; slot card shows `PEACE`). TUNE rows 81/82 edit Hollow King HP (default 300) and
+  damage (default 20) live and save.
+- New `ds/engine/stevie3d/story_check.py` passes all checks in DeSmuME; shots `shots/story_intro.png`,
+  `story_midpoint.png`, `story_page.png`, `story_boss.png`, `story_ending.png`, `story_slots_peace.png`.
+- ROM 304,004 B md5 `7eb645349e486d083ff1db6ab132c10c`; docs, knowledge and taskboard updated.
+- Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves, a full
+  hand-played run from new game to ending.
+
 ## 2026-12-16 - Freebuff - WP-7.135: BoTW Handoff 02 pixel face art for Ash, Stevie and Old Man Steve in Legend of Stevie
 
 - Added `ds/engine/stevie3d/source/face_data.h`: three 16 x 16 pixel faces (ASH, STEVIE, OLD MAN STEVE) as editable

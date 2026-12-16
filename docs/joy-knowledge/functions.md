@@ -197,3 +197,19 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   scale 1; text at x=44) and `ui_overlays` talk box (face at 10,123 scale 2; text wraps at x=48, maxc 32).
 - `ds/engine/stevie3d/face_check.py` samples bottom-screen pixels from screenshots (bottom screen starts at y=192 in
   the 256x384 stacked screenshot) and checks hair/beard/robe colours in the face boxes.
+
+## Story structure in Legend of Stevie (WP-7.136)
+
+- `ds/engine/stevie3d/source/story_data.h`: `STORY_ACT[4]`, `STORY_INTRO[3]`, `STORY_ENDING[5]`, `HOLLOW_NAME`,
+  `HOLLOW_X`, `HOLLOW_Z`, `HOLLOW_HP_DEF`, `HOLLOW_DMG_DEF`.
+- `ds/engine/stevie3d/source/main.c`: `storyFlags` bits `SF_INTRO` 1, `SF_MIDPOINT` 2, `SF_HOLLOW_AWAKE` 4,
+  `SF_HOLLOW_DEAD` 8, `SF_ENDING` 16; `story_act()` returns 0..3; `story_update(dt)` handles the intro timer,
+  midpoint twist, mission flags and `hollow_update(dt)`; `hit_hollow(heavy)` applies sword damage and starts the
+  ending; `draw_hollow()` draws the boss; `ui_overlays()` draws the intro card, boss bar and ending pages.
+- `mission_now()` / `mission_target()` continue past the guardians to the eight tokens, Stevie's memories and the
+  Hollow King. `mission_page()` shows the act, villain, state, both mission lists, counts and the next step.
+- `SLT6` (`0x36544C53`) saves story flags in the upper 4 bits of `maxhp` (bits 0-3) and bit 12 of `hp` (bit 4);
+  `staminaMax` bits 11-14 hold the boss HP code (100 + 50*code) and `hp` bits 13-15 hold the boss damage code
+  (5 + 5*code). `slot_ok()` also accepts old `SLT5` (`0x35544C53`); old saves load flags 0, or midpoint+awake if
+  Stevie was already unlocked. `slot_summary()` sets `SlotInfo.ending`; `draw_slots()` shows `PEACE`.
+- TUNE rows 81/82 (`TUNE_HOLLOW_HP`, `TUNE_HOLLOW_DMG`) edit `hollowHpMax` and `hollowDmg` live and save.

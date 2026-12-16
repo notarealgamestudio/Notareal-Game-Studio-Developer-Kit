@@ -244,3 +244,12 @@ CAUSE: Emulator screenshots stack both screens (256x384), so bottom-screen boxes
 FIX: Add BOT=192 to all bottom-screen pixel boxes and wait 20 cycles after the teleport before grabbing the ghost talk shot.
 VERIFY: face_check.py all checks pass; tune/cook/chem/shrine/camp/region checks still pass.
 ```
+
+
+```
+PROBLEM: story_check.py failed "story flags survive save and load" after adding SLT6 story flags.
+CONTEXT: ds/engine/stevie3d slot_pack, WP-7.136; packed maxhp/hp/staminaMax values.
+CAUSE: slot_pack wrote the packed 16-bit values with ws16b(), which clamps to 32767 (0x7FFF). A packed maxhp with story flag bits 12-15 set (for example 0xF4E2) was clamped to 0x7FFF, losing the upper story bits.
+FIX: Use w16b() for packed maxhp/hp/staminaMax in slot_pack; keep rs16b() masks on unpack.
+VERIFY: story_check.py all checks pass; save/reload keeps all five story flags and boss numbers.
+```

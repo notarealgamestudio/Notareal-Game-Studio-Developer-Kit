@@ -205,3 +205,13 @@ shield test turns that into the direction of the blow and blocks it when it come
    `draw_face(FACE_<NAME>, x, y, scale)` from `draw_title`, `draw_slots` or the talk box in `ui_overlays`.
 3. Keep `draw_face` run-length based (one rect per colour run) so the bottom-screen redraw stays cheap.
 4. Update `face_check.py` colour boxes and re-render `shots/stevie3d_face_reference.png` from the table.
+
+## Edit or extend the story (WP-7.136)
+
+1. Edit `ds/engine/stevie3d/source/story_data.h` for act names, opening card lines, ending lines, the villain name
+   and the north ring position. Keep each line short enough for the 256 px bottom screen (about 40 characters).
+2. Add or change story flags in `main.c` (`SF_*` bits). If you need a new saved bit, use a free bit in the upper
+   bits of `maxhp`/`hp`/`staminaMax` in `slot_pack`/`slot_unpack` and bump `SV_SLOT_MAGIC` if the layout changes.
+3. Boss numbers are TUNE rows 81/82; add a row check in `story_check.py` or `tune_check.py` and keep the save
+   codes in sync (HP 100..600 step 50, damage 5..40 step 5).
+4. Run `story_check.py` and the existing tune/cook/chem/shrine/camp/region checks.

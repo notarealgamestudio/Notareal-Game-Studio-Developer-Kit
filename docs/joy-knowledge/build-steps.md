@@ -146,3 +146,13 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    pixel boxes. RGB15(r,g,b) appears as (r*8, g*8, b*8) in the screenshot.
 3. Wait about 20 cycles after a teleport or state change before grabbing, so the 10 Hz bottom-screen HUD redraws.
 4. `shots/stevie3d_face_reference.png` is rendered from `face_data.h` with PIL (8x scale, labels and palette swatches).
+
+## Story checks (WP-7.136)
+
+1. Run `python3 ds/engine/stevie3d/story_check.py`. It starts a new game, checks the opening card timer and
+   auto-fade while moving, sets Ash's four mission flags to trigger the midpoint, teleports to the north ring,
+   damages and defeats the Hollow King, advances the ending pages, saves and reloads the slot.
+2. The check reads `storyFlags`, `introT`, `endingT`, `hollowState`, `hollowHp`, `hollowHpMax`, `hollowDmg`,
+   `slotInfo` and `ramSlot` by symbol. `slotInfo.ending` is at offset 24 (seven ints before `frames`).
+3. `ramSlot` is a 2D byte array; read the magic at `sym['ramSlot']` (SLT6 = `0x36544C53`).
+4. Shots go to `shots/story_*.png`.

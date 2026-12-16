@@ -6,8 +6,33 @@ are in this build: the look foundation (WP-7.128), cooking with named ingredient
 elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131), enemy
 camps with linked guards and reward chests (WP-7.132), eight named regions with tokens and the spin attack
 (WP-7.133), live TUNE rows for the new content (WP-7.134) and pixel face art for Ash, Stevie and Old Man Steve
-(WP-7.135). Expanded combat, dungeons/other abilities, full edit-on-screen data files and 3D character models of
+(WP-7.135). WP-7.136 adds the Zelda-style story structure: the Hollow King villain, four acts, an opening call
+card, a midpoint twist, a final boss and ending, deeper Steve/Stevie dialogue, story-tied missions and saved story
+flags. Expanded combat, dungeons/other abilities, full edit-on-screen data files and 3D character models of
 Handoff 02 are still open.
+
+## What is in this build (WP-7.136 story structure and eight improvements)
+
+- **Review:** `docs/LEGEND_OF_STEVIE_STORY_REVIEW.md` compares the storyline structure of every main Zelda game
+  with Legend of Stevie and lists the eight improvements.
+- **Data table** `ds/engine/stevie3d/source/story_data.h`: four act names, three opening card lines, five ending
+  lines, the villain name `THE HOLLOW KING` and the north ring position `(0, -60)`.
+- **Villain and boss:** the Hollow King wakes at the midpoint, darkens the sky, waits in the north ring, chases
+  Ash, slams the ground and answers the sword. He has a 3D model, a bottom-screen health bar and live TUNE rows 81
+  (`HOLLOW KING HP`, default 300) and 82 (`HOLLOW KING DAMAGE`, default 20).
+- **Opening card:** a three-line call-to-adventure card shows at the start of a new game, auto-fades after seven
+  seconds, sets the intro flag and does not block movement or the talk box.
+- **Midpoint twist:** finishing Ash's four missions unlocks Stevie, wakes the Hollow King and shows
+  `THE HOLLOW KING WAKES - THE SKY DARKENS`.
+- **Ending and post-game:** defeating the Hollow King starts five ending pages (A or tap to advance), then returns
+  to play in `ACT 4: PEACE`; the slot card shows `PEACE`.
+- **Story-tied missions:** after the guardians the mission list asks for the eight region tokens, Stevie's
+  memories and the Hollow King; the gold beacon and map marker follow the same order.
+- **Deeper dialogue:** Old Man Steve has eight lines and ghost Stevie has eight hints plus five love lines.
+- **Save:** new `SLT6` slot magic stores story flags in the upper bits of `maxhp`/`hp` and the two boss numbers in
+  the upper bits of `staminaMax`/`hp`; old `SLT5` saves still load.
+- **Check:** `ds/engine/stevie3d/story_check.py` passes in DeSmuME; shots `shots/story_intro.png`,
+  `story_midpoint.png`, `story_page.png`, `story_boss.png`, `story_ending.png`, `story_slots_peace.png`.
 
 ## What is in this build (WP-7.135 pixel face art)
 
@@ -288,6 +313,7 @@ Handoff 02 are still open.
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | **Regions, collectibles and spin attack done (WP-7.133)** as a first pass (eight named regions, discovery banner, one token per region, map readout, spin attack); other abilities, more collectible kinds and the full dungeon/enemy roster are still open |
 | Data files / editor exposure for all new content | **Partly done (WP-7.134)**: TUNE rows now edit cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and camp reward live and save in the slot; look presets, recipe tables, reaction rows, glyph offsets, camp positions and region names/tokens are still C tables |
 | Face art, new models and reference screenshots | **Face art done (WP-7.135)**: 2D pixel faces for Ash, Stevie and Old Man Steve on the title screen, slot cards and talk line, plus a hand-built pixel reference sheet; 3D character models are unchanged |
+| Story structure, villain, ending and saved story flags | **Done (WP-7.136)**: Zelda structure review, Hollow King boss, four acts, opening card, midpoint twist, ending pages, deeper dialogue, story-tied missions and `SLT6` story flags; full voice/cutscene direction and more side-story arcs are still open |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
 collectibles and enemies, the contextual prompt set, reference screenshots, and face art.

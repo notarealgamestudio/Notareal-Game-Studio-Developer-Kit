@@ -3232,10 +3232,10 @@
    "depends": [
     "WP-7.135"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed: Zelda story structure review, eight story improvements, final boss and ending."
+   "notes": "Done: Zelda story review doc, Hollow King boss, four acts, intro card, midpoint twist, ending, deeper dialogue, story-tied missions, SLT6 story flags, TUNE rows 81/82; story_check.py passes."
   },
   {
    "id": "WP-7.137",
@@ -3250,10 +3250,10 @@
    "depends": [
     "WP-7.136"
    ],
-   "status": "todo",
+   "status": "doing",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Next: compare screenshots with DS titles, add pre-rendered graphics/textures and gameplay feel polish."
+   "notes": "Claimed: DS screenshot comparison, pre-rendered textures/sprites and gameplay feel pass."
   }
  ]
 }

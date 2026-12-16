@@ -3254,6 +3254,24 @@
    "owner": "freebuff",
    "updated": "2026-12-16",
    "notes": "Done: DS visual comparison doc, pre-rendered title art, UI background, 16 icons, 7 terrain tiles with biome tints, tree/cloud/sun/moon sprites, hit sparks, screen shake and hit-stop; gfx_check.py passes; ROM rebuilt and checked in DeSmuME; docs and tests pass."
+  },
+  {
+   "id": "WP-7.138",
+   "phase": 7,
+   "title": "ICW: deeper friendship, enemies, family perks, sleep offers and partner lap dances",
+   "start_from": [
+    "ds/icw_source"
+   ],
+   "deliverable": "friendship points that can go negative into enemies, tiered enemy/family dialogue, family tips/gifts and workplace discounts, 50% sleep offers from Janice and Rhonda for friendly wrestlers, and a no-rules partner lap dance in the flat",
+   "done_when": "the new friendship states and options are on screen in DeSmuME, the save keeps negative friendship and family gift state, the ROM builds and boots, and docs/tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.137"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Claimed: deeper friendship, enemies, family perks, sleep offers and partner lap dances in ICW."
   }
  ]
 }

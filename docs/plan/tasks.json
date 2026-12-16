@@ -2979,6 +2979,24 @@
       "owner": "freebuff",
       "updated": "2026-12-16",
       "notes": "Done 2026-12-16. X alone on a vert coping is a travelling grind again; direction+X picks the lip rows; both skaters lock out a rail/coping just left and the coping after a drop-in; lip balance has a 10-frame grace and A switches the stall to the HANDPLANT pose/trick; ICW manual window is 60 frames, speed gate 0.008, held second direction, allowed on ramps, MANUAL/NOSE MANUAL names fixed, B exits as MANUAL OLLIE. Built both ROMs (Tony 589,188 B 8fa6555a, ICW 2,265,476 B b4d9b477) and probes in DeSmuME; pack and zip rebuilt (7,668,864 B e60e6c85). Not verified on the handheld."
+    },
+    {
+      "id": "WP-7.123",
+      "phase": 7,
+      "title": "Give ICW a working cartridge save (EEPROM/FLASH first, SD fallback)",
+      "start_from": [
+        "ds/icw_source"
+      ],
+      "deliverable": "ICW saves reliably to the DS cartridge backup chip on DraStic and real hardware, with the existing SD file kept as a fallback",
+      "done_when": "ICW saves and loads a record through the EEPROM/FLASH chip path, falls back to the old SD file when no chip answers, the ROM is rebuilt into the pack, and focused checks and emulator probes pass",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.122"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-16",
+      "notes": "Claimed 2026-12-16 for the owner request 'fix icw cartridge save'."
     }
   ]
 }

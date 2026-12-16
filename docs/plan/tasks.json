@@ -3178,10 +3178,10 @@
    "depends": [
     "WP-7.132"
    ],
-   "status": "todo",
+   "status": "doing",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Next Handoff 02 v2 slice after WP-7.132: eight regions, collectibles and abilities."
+   "notes": "Claimed 2026-12-16 by Freebuff: eight named regions, discovery banner, per-region tokens, spin attack unlock, saved progress."
   },
   {
    "id": "WP-7.134",

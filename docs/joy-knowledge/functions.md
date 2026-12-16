@@ -247,3 +247,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 - Home lap dance: `apt_fill()` adds `U_HOMELAP` at (-1.6, 0.4) when `dating>=0`; `home_lap_run()` reuses
   `lap_pose()`, `lap_yaw()`, `LAP_*` with `partner_look(fs)`, no bouncer, no catch, no money and no bill.
 - EWRAM: `town_geom_pool` is 24000 u32 words (was 26000); `alt_used` measured 6138 words in Ponyville.
+
+## ICW NPC work values and family workplace checks (WP-7.139)
+
+- Every `NpcDef` in `ds/icw_source/source/town_data.h` sets `.work` explicitly: `-1` for people with no
+  job (no workplace discount or tip) or the building index in that district's `B_*` array where they work.
+  `family_discount_pct(room_id)` skips `work < 0` or out of range and returns 25 only when that building is
+  a `K_ROOM` with the matching room id. `family_tip()` uses the room id for a workplace tip and falls back to
+  the generic friendship tip when there is no room; `talk_line_text()` uses the no-shop family line when
+  `work < 0`.
+- Working town NPCs given explicit indices in WP-7.139: CODY 2 (Goodwill), JO 1 (Gas and Garage), NORM 0
+  (Storage 1-12), WES 1 (Chicken Coop), DOORMAN 0 and TINA 0 (The Palomino), SAL 4 (Pawn and Pawn).
+- `ds/icw_source/tools/audit_town.py` checks all `NpcDef` entries set `.work` and stay in `-1..nb-1`,
+  alongside the existing building overlap, door and NPC-inside-wall checks.

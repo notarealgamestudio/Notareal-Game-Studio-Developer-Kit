@@ -187,3 +187,18 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    marker; the private dance starts with no bouncer, catch or money. Family discount test build:
    `DEFINES="-DROOM_TEST=13 -DROOM_FAMILY"`; the Palomino header shows `FAMILY -25%`.
 6. `alt_used` (town geometry pool usage) can be read after a `WORLD_TEST=8` boot; Ponyville used 6138 words.
+
+## ICW NPC work checks (WP-7.139)
+
+1. Run `python3 ds/icw_source/tools/audit_town.py`. It must print `49 NpcDefs set .work explicitly` and
+   `OK: every door has clear ground and every NpcDef sets .work.` An omitted `.work` becomes 0 in C, so the
+   check fails if any NpcDef lacks it.
+2. Test build with `DEFINES="-D__NDS__ -D__BLOCKSDS__ -DARM9 -DROOM_TEST=4 -DROOM_FAMILY"`: Binmart (the
+   first Prince Royal Plaza building) must show `CASH $120` with **no** `FAMILY -25%`; the old default made
+   the jobless plaza NPCs give that discount. `ROOM_TEST=3 -DROOM_FAMILY` (Goodwill) must show `FAMILY -25%`
+   because CODY now has `.work = 2`.
+3. No-job tip check: build with
+   `DEFINES="-D__NDS__ -D__BLOCKSDS__ -DARM9 -DWORLD_TEST=0 -DWORLD_START_DISTRICT=1 -DWORLD_START_FRIEND=9 -DWORLD_START_TALK=1 -DWORLD_START_ASK"`.
+   Wait about 200 frames for the world, press DOWN four times to `ASK FOR A TIP`, then A; LENA shows the
+   generic `TIP: Talk to everyone and watch the FRIEND...` line, not a workplace tip.
+4. Family talk line for `.work = -1` shows the no-shop line, not `At my work ... family price`.

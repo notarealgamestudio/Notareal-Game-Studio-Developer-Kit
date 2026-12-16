@@ -1,3 +1,21 @@
+## 2026-12-16 - Freebuff - WP-7.139: ICW NPC work defaults audit
+
+- `ds/icw_source/source/town_data.h`: every `NpcDef` now sets `.work` explicitly. 13 jobless people set `-1`
+  (MEREDITH, TROY, SANDY, KEVIN, PAT, LENA, GUS, MARGE, DALE, HANK, HEN, BIG RAY, CAL); 7 workers got their
+  real district building (CODY 2 Goodwill, JO 1 Gas and Garage, NORM 0 Storage 1-12, WES 1 Chicken Coop,
+  DOORMAN 0 and TINA 0 Palomino, SAL 4 Pawn and Pawn). Existing explicit work values kept.
+- `ds/icw_source/source/world.c`: `NpcDef` comment warns that an omitted `.work` becomes 0; the family
+  workplace line for `.work < 0` now says there is no shop to get you into instead of promising a discount.
+- `ds/icw_source/tools/audit_town.py`: checks all 49 NpcDefs set `.work` explicitly in `-1..nb-1`; reports
+  49 NpcDefs set `.work` and OK layout.
+- Seen in DeSmuME test builds: Binmart with `ROOM_TEST=4 ROOM_FAMILY` shows no `FAMILY -25%` (plaza jobless
+  NPCs no longer default to Binmart); Goodwill with `ROOM_TEST=3 ROOM_FAMILY` shows `FAMILY -25%` from Cody;
+  family Lena with `WORLD_TEST` shows the generic `TIP: Talk to everyone...` text. Release ROM 2,279,812 B
+  md5 `33e6667e08756e5861dba8f4b5589d43` boots to the slot picker. Shots
+  `ds/artifacts/icw_wrestling/screens/icw_work_binmart.png`, `icw_work_goodwill.png`, `icw_work_lena_tip.png`;
+  pack zip 7,724,992 B md5 `6282b3691eea402aab22772db5a744bf`; docs/knowledge updated. Not verified: RG DS
+  Plus, DraStic, real hardware, audio, real-pad play.
+
 ## 2026-12-16 - Freebuff - WP-7.138: ICW deeper friendship, enemies, family perks, sleep offers and partner lap dances
 
 - `ds/icw_source/source/world.c`: friendship clamps -9..9; enemy state at -4 or below, cold below 0, family at 9.

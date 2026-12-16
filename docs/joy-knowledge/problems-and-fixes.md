@@ -286,3 +286,11 @@ CAUSE: new functions, strings and static buffers (enemy/family lines, tips, lap 
 FIX: share the existing 200-byte `offer_buf` for enemy/family/tip text and a file-static `lap_out[160]` for both lap functions, and reduce `town_geom_pool` from 26000 to 24000 words. Measurement in a Ponyville WORLD_TEST build: `alt_used` was 6138 words, so 24000 leaves a wide margin. Update the extern in `icw.h` too.
 VERIFY: `make -B ...` links clean; release ROM 2,279,812 B md5 74d6f1d2a150f815614ff7e7247042bf boots to the slot picker in DeSmuME; Ponyville world renders with alt_used 6138.
 ```
+
+```
+PROBLEM: ICW family NPCs without a real job gave a 25% workplace discount or a workplace tip at their district's first building.
+CONTEXT: ds/icw_source, WP-7.139; town_data.h NpcDef.work.
+CAUSE: NpcDef.work is a signed char building index and 20 entries omitted it. In C an omitted field becomes 0, so family_discount_pct() and family_tip() treated those people as working at building 0 (Prince Royal Plaza Binmart, Route 9 Diner, Bait and Tackle, Palomino).
+FIX: set .work explicitly on all 20: -1 for 13 jobless people (MEREDITH, TROY, SANDY, KEVIN, PAT, LENA, GUS, MARGE, DALE, HANK, HEN, BIG RAY, CAL) and real indices for 7 workers (CODY 2 Goodwill, JO 1 Gas and Garage, NORM 0 Storage 1-12, WES 1 Chicken Coop, DOORMAN 0 and TINA 0 Palomino, SAL 4 Pawn and Pawn). Comment the field in world.c, use a no-shop family line when .work < 0, and make audit_town.py check every NpcDef sets .work in -1..nb-1.
+VERIFY: audit_town.py reports 49 NpcDefs set .work explicitly and OK layout. DeSmuME ROOM_TEST=4 ROOM_FAMILY Binmart shows no FAMILY -25%; ROOM_TEST=3 ROOM_FAMILY Goodwill shows FAMILY -25% from Cody; WORLD_TEST family Lena tip is the generic friendship tip. Release ROM 2,279,812 B md5 33e6667e08756e5861dba8f4b5589d43 boots to the slot picker. Not checked: RG DS Plus, DraStic, sound, real-pad play.
+```

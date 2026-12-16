@@ -242,3 +242,15 @@ shield test turns that into the direction of the blow and blocks it when it come
    the 50% roll in `talk_begin()` (test override `WORLD_SLEEP_FORCE`). `sleep_run()` is the night scene.
 6. The home lap dance marker is added in `apt_fill()`; `home_lap_run()` draws the flat room and uses the
    partner's `partner_look(fs)`. Change the marker label/message there, and `SCENE_TEST == 6` for a test boot.
+
+## Edit ICW town NPC jobs (WP-7.139)
+
+1. In `ds/icw_source/source/town_data.h`, set `.work` on every `NpcDef` entry. Use `.work = -1` for someone
+   with no real job, or the building index in that district's `B_*` array for someone who works there (the
+   index is the position in the array, not a room id). Never omit `.work`: C fills it with 0 and the person
+   looks as if they work at the first building in the district.
+2. Use `.work = <index>` only for real workplaces. A no-job person keeps `-1` so they give no workplace
+   family discount or workplace tip; their family line also uses the honest no-shop text in
+   `talk_line_text()`.
+3. Run `python3 ds/icw_source/tools/audit_town.py` from `ds/icw_source`; it checks every `NpcDef` has an
+   explicit `.work` in `-1..nb-1` and keeps the layout checks green.

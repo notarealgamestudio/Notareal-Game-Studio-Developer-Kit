@@ -55,8 +55,10 @@ typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 ne
 typedef struct {
     u8 cast; float x, z; const char *name; const char *lines[4];
     const char *q; const char *opt[3], *reply[3]; signed char fr[3]; u8 love, fs;
-    /* the day: work and home are building indices in this district's list (-1 none). From w0 to w1 the person
-     * walks to work, at night they walk home, the rest of the time they drift around their own street. */
+    /* the day: work and home are building indices in this district's list (-1 none). Every NpcDef must set
+     * .work explicitly: an omitted field becomes 0, which is the first building in the district. Use -1 for
+     * people with no job. From w0 to w1 the person walks to work, at night they walk home, the rest of the
+     * time they drift around their own street. */
     signed char work, home; u8 sched, w0, w1;
     const char *warm;   // one more line, once you are friends (3 points)
     const char *friend[2];   // what a friend hears in place of the last two lines
@@ -873,11 +875,15 @@ static const char *talk_line_text(const NpcDef *d)
         return offer_buf;
     }
     if (t >= 6) {
-        const char *wn = (d->work >= 0 && d->work < dd->nb) ? bname(&dd->b[d->work]) : "my work";
         switch (talk_line) {
         case 1: snprintf(offer_buf, sizeof offer_buf, "%s leans in. \"You are family now. I do not say that to many people.\"", d->name); break;
         case 2: snprintf(offer_buf, sizeof offer_buf, "%s says, \"Ask me for a tip. I will tell you how to get the most out of this town.\"", d->name); break;
-        case 3: snprintf(offer_buf, sizeof offer_buf, "%s says, \"At %s my name still means something. Mention it and you get the family price.\"", d->name, wn); break;
+        case 3:
+            if (d->work >= 0 && d->work < dd->nb)
+                snprintf(offer_buf, sizeof offer_buf, "%s says, \"At %s my name still means something. Mention it and you get the family price.\"", d->name, bname(&dd->b[d->work]));
+            else
+                snprintf(offer_buf, sizeof offer_buf, "%s says, \"I have no shop to get you into, but you are family. That counts for something.\"", d->name);
+            break;
         default: snprintf(offer_buf, sizeof offer_buf, "%s says, \"And if anyone gives you trouble, you tell me. Family looks after family.\"", d->name); break;
         }
         return offer_buf;

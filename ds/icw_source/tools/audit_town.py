@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Check the town layout in source/town_data.h.
 
-Three things went wrong in the town and this tool exists so they cannot come back quietly:
+Things that went wrong in the town and this tool exists so they cannot come back quietly:
 
   * two buildings stood on the same ground (a quick mart and the lofts shared a footprint),
   * a door opened into the wall of the next building, so the door could never be reached,
-  * a person spawned inside a building.
+  * a person spawned inside a building,
+  * a NpcDef omitted .work, so the C default 0 pointed at the first building in the district.
 
 The rules are the ones the game uses: blocked() treats a building as its rectangle grown by 0.4 m, and a
 door stands 0.9 m in front of its wall. Run from ds/icw_source:
@@ -73,8 +74,37 @@ def blocked(x, z, bs):
     return None
 
 
+def audit_work(text, bld):
+    """Every NpcDef must set .work explicitly and point at -1 or a real building in its district."""
+    bad = 0
+    checked = 0
+    for m in re.finditer(r"static const NpcDef (N_[A-Z0-9]+)\[\] = \{(.*?)\n\};", text, re.S):
+        dname, body = m.group(1), m.group(2)
+        bname = "B_" + dname[2:]
+        nb = len(bld.get(bname, []))
+        starts = [mm.start() for mm in re.finditer(r"(?m)^    \{ ", body)]
+        ends = starts[1:] + [len(body)]
+        for st, en in zip(starts, ends):
+            e = body[st:en]
+            nm = re.search(r'\{ (?:\w+|\d+), [-\d.]+, [-\d.]+, "([^"]+)"', e)
+            name = nm.group(1) if nm else "?"
+            checked += 1
+            wm = re.search(r"\.work = (-?\d+),", e)
+            if not wm:
+                print(f"  WORK     {name} in {dname} does not set .work (C default 0 = first building)")
+                bad += 1
+                continue
+            work = int(wm.group(1))
+            if work < -1 or work >= nb:
+                print(f"  WORK     {name} in {dname} has .work = {work} (expected -1 or 0..{nb - 1})")
+                bad += 1
+    print(f"{checked} NpcDefs set .work explicitly" if not bad else f"  {bad} NPC work value(s) missing or out of range")
+    return bad
+
+
 def main():
     bld, npc = parse(SRC)
+    text = open(SRC).read()
     bad = 0
     for d in sorted(bld):
         bs = bld[d]
@@ -110,7 +140,8 @@ def main():
             if who:
                 print(f"  NPC      {n['name']} stands inside {who}")
                 bad += 1
-    print(f"\n{'OK: every door has clear ground.' if not bad else str(bad) + ' layout problem(s).'}")
+    bad += audit_work(text, bld)
+    print(f"\n{'OK: every door has clear ground and every NpcDef sets .work.' if not bad else str(bad) + ' layout problem(s).'}")
     return 1 if bad else 0
 
 

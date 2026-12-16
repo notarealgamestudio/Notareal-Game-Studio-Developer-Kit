@@ -1998,6 +1998,12 @@ static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Ton
 static int gb_full;
 static int sk_unlocked(void) { int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; return n > 5 ? 5 : n; }
 static int levels_open(void) { int n = CAMP_N > 0 ? CAMP_N : 1; if (n > 4 && (gb_full & 15) != 15) n = 4; return n; }
+/* The cutscene ending: after Waste Management, after any run once all four levels are clean, or
+ * once every level has all its gabagool (the owner's "all letters and all gabagool" save). */
+static int ending_due(void)
+{
+    return CAMP_N >= 4 && !ending_seen && (CAMP_I == 3 || (lv_full & 15) == 15 || (gb_full & 15) == 15);
+}
 static Look sk_look;
 static void set_sk_look(void)
 {
@@ -2069,24 +2075,42 @@ static int skate_game(void)
         frame++; if (timer > 0) { if (--timer == 0 && (air || grind >= 0 || manual || combo_n)) say("TIME UP - FINISH IT"); } else overtime++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
-                if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run */
-            int endrun = 0; sfx_stop_loop();
-            fill_rect(fb, 14, 18, 242, 170, RGB15(2, 2, 6)); fill_rect(fb, 14, 18, 242, 20, RGB15(31, 27, 4));
-            char pb[80];
-            draw_text_c(fb, font_big_bin, 128, 25, "PAUSED", RGB15(31, 27, 4));
-            sprintf(pb, "LEVEL %d  TIME %d:%02d  SCORE %d", CAMP_N ? CAMP_I + 1 : 1, timer / 3600, (timer / 60) % 60, score);
-            draw_text_c(fb, font_ui_bin, 128, 42, pb, RGB15(28, 28, 31));
-            sprintf(pb, "BEST COMBO %d TRICKS  MAX SPIN %d", best_combo, best_spin * 180);
-            draw_text_c(fb, font_ui_bin, 128, 55, pb, RGB15(26, 28, 31));
-            sprintf(pb, "GRIND %d  MANUAL %d  SPECIAL %d%%", best_grind, best_manual, special);
-            draw_text_c(fb, font_ui_bin, 128, 68, pb, RGB15(26, 28, 31));
-            sprintf(pb, "LET %d/7  GAB %d/%d  CASH %d/%d", sv_bits(letters), gb_count, gb_n, cb_count, cb_n);
-            draw_text_c(fb, font_ui_bin, 128, 81, pb, RGB15(12, 31, 16));
-            for (int i = 0; i < 3; i++) { char gl[64]; strcpy(gl, PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(gl, 210, font_ui_bin); sprintf(pb, "%s %s", goal_done[i] ? "[X]" : "[ ]", gl); draw_text_c(fb, font_ui_bin, 128, 95 + i * 11, pb, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
-            draw_text_c(fb, font_ui_bin, 128, 136, "START: RESUME", RGB15(28, 28, 31));
-            draw_text_c(fb, font_ui_bin, 128, 150, "SELECT: END RUN", RGB15(28, 28, 31));
-            for (;;) { skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down(); if (pk & KEY_START) break; if (pk & KEY_SELECT) { endrun = 1; break; } }
-            if (endrun) break;
+                if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run, menu has RETURN TO MENU */
+            sfx_stop_loop();
+            char pb[80]; int psel = 0, pdirty = 1, pact = 0;
+            for (;;) {
+                if (pdirty) {
+                    pdirty = 0;
+                    fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 6)); fill_rect(fb, 0, 0, 256, 20, RGB15(31, 27, 4));
+                    draw_text_c(fb, font_big_bin, 128, 12, "PAUSED", RGB15(2, 2, 6));
+                    sprintf(pb, "LEVEL %d  TIME %d:%02d  SCORE %d", CAMP_N ? CAMP_I + 1 : 1, timer / 3600, (timer / 60) % 60, score);
+                    draw_text_c(fb, font_ui_bin, 128, 28, pb, RGB15(28, 28, 31));
+                    sprintf(pb, "BEST COMBO %d TRICKS  MAX SPIN %d", best_combo, best_spin * 180);
+                    draw_text_c(fb, font_ui_bin, 128, 40, pb, RGB15(26, 28, 31));
+                    sprintf(pb, "GRIND %d  MANUAL %d  SPECIAL %d%%", best_grind, best_manual, special);
+                    draw_text_c(fb, font_ui_bin, 128, 52, pb, RGB15(26, 28, 31));
+                    sprintf(pb, "LET %d/7  GAB %d/%d  CASH %d/%d", sv_bits(letters), gb_count, gb_n, cb_count, cb_n);
+                    draw_text_c(fb, font_ui_bin, 128, 64, pb, RGB15(12, 31, 16));
+                    for (int i = 0; i < 3; i++) { char gl[64]; strcpy(gl, PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(gl, 210, font_ui_bin); sprintf(pb, "%s %s", goal_done[i] ? "[X]" : "[ ]", gl); draw_text_c(fb, font_ui_bin, 128, 78 + i * 10, pb, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
+                    for (int i = 0; i < 3; i++) {
+                        int y0 = 114 + i * 20;
+                        fill_rect(fb, 34, y0 - 3, 222, y0 + 13, i == psel ? RGB15(26, 20, 4) : RGB15(8, 8, 14));
+                        if (i == psel) { fill_rect(fb, 34, y0 - 3, 222, y0 - 2, RGB15(31, 27, 10)); fill_rect(fb, 34, y0 + 12, 222, y0 + 13, RGB15(16, 12, 2)); }
+                        draw_text_c(fb, font_big_bin, 128, y0, i == 0 ? "RESUME" : i == 1 ? "END RUN" : "RETURN TO MENU", i == psel ? RGB15(31, 27, 4) : RGB15(24, 26, 31));
+                    }
+                    draw_text_c(fb, font_ui_bin, 128, 180, "A SELECT   START: RESUME   SELECT: END RUN", RGB15(20, 22, 28));
+                }
+                skate_draw(); swiWaitForVBlank(); input_scan(); u32 pk = keys_down();
+                if (pk & KEY_UP) { psel = (psel + 2) % 3; pdirty = 1; }
+                if (pk & KEY_DOWN) { psel = (psel + 1) % 3; pdirty = 1; }
+                if (pk & KEY_A) { pact = psel + 1; break; }
+                if (pk & KEY_START) { pact = 1; break; }
+                if (pk & KEY_SELECT) { pact = 2; break; }
+                if (pk & KEY_B) { pact = 1; break; }
+                if (pk & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 3; i++) { int y0 = 114 + i * 20; if (tp.px >= 34 && tp.px < 222 && tp.py >= y0 - 3 && tp.py < y0 + 13) { pact = i + 1; break; } } }
+            }
+            if (pact == 2) break;                                    /* END RUN: results, then the next level or ending */
+            if (pact == 3) { sfx_stop_loop(); return 2; }            /* RETURN TO MENU: straight back to the title menu */
             skate_hud(); continue;
         }
         if (combo_n == 0 && special > 0 && special < 100 && ++sp_drain >= 20) { sp_drain = 0; special--; }   /* an idle special meter drains slowly */
@@ -2520,7 +2544,7 @@ static int skate_game(void)
     sprintf(b, "BEST COMBO %d  MAX SPIN %d", best_combo, best_spin * 180); draw_text_c(fb, font_ui_bin, 128, 122, b, RGB15(24, 28, 31));
     sprintf(b, "GRIND %d  MANUAL %d  CASH %d/%d", best_grind, best_manual, cb_count, cb_n); draw_text_c(fb, font_ui_bin, 128, 132, b, RGB15(24, 28, 31));
     if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/4  GABAGOOL %d/4", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 15)); draw_text_c(fb, font_ui_bin, 128, 143, b, RGB15(20, 21, 27)); }
-    draw_text_c(fb, font_ui_bin, 128, 153, CAMP_N > 1 ? (CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
+    draw_text_c(fb, font_ui_bin, 128, 153, CAMP_N > 1 ? (ending_due() ? "PRESS A: SEE THE ENDING" : CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
     if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 163, b, RGB15(10, 31, 12)); }
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
@@ -3288,4 +3312,4 @@ void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaig
 #ifdef SK_QUICK
     CF.park = 0; CAMP_N = 0; for (;;) skate_game();
 #endif
-    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (CAMP_N >= 4 && (lv_full & 15) == 15 && !ending_seen) { ending_seen = 1; ending(); title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }
+    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 1; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }

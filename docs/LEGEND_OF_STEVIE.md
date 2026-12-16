@@ -388,7 +388,7 @@ advanced only five steps in sixty-five frames, because the scene renders slower 
 | Level page: A / B | Put Ash beside the marker / restore the marker's default |
 | LEVEL tab (touch) | Open the page; its `RADIUS` and `CLOSE` buttons are touch controls (written, not verified) |
 | TUNE tab (touch) | Open the fight-number page (written, not verified) |
-| START | Pause; B in the pause saves and returns to the slot menu |
+| START | Pause: UP/DOWN + A picks RESUME or RETURN TO MENU (touch works too); B in the pause saves and returns to the slot menu |
 | Greenwild Grove | Walk in through the arch at (120, 134) in the north-east; sword hits light the rune stones and open the gates; the Forest Guardian wakes in the boss room |
 | Sunken Desert | Walk in through the arch at (-120, 134) in the south-west; the same three runes and two gates lead to the Desert Guardian |
 | STORY page | Missions, `GUARDIANS 0/4`, `MEMORIES 0/8` and the latest memory line |
@@ -589,7 +589,7 @@ rule still holds.
 The boot screen is the shared **Notareal logo** bitmap (`data/splash.bin`, copied from the skate engine) with the game
 title over it, auto-advancing after 0.45 s (or `A`/`START`/tap) to the **save-slot menu**. There are three slots, each
 showing empty/new game or hero, progress %, shrines cleared, slate and horse; UP/DOWN picks, A/START loads or starts,
-X twice erases, touch picks and starts. START pauses; B in the pause saves and returns to the slot menu.
+X twice erases, touch picks and starts. START pauses into a small menu: RESUME or RETURN TO MENU (UP/DOWN + A, or touch on the button). RETURN TO MENU saves the active slot and goes back to the slot menu; B also saves and returns to the slot menu.
 
 The save chip layout is now **settings (224 B) + three slots (96 B each) = 512 B**, fitting a 4 Kbit EEPROM; a 64 Kbit
 chip uses 128-byte aligned pages at 1024/1152/1280. Records carry magic (`STS5` / `SLT5`) and checksums; an old `STV4`

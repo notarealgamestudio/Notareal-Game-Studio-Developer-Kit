@@ -375,7 +375,7 @@ static void person(float x, float y, float z, float yaw, float sc, float anim, i
 // ------------------------------------------------------------------ state
 static float px, py, pz, vy, yaw, camyaw = 0.35f, campitch = 0.42f;
 static float spawnX = 0.0f, spawnZ = 18.0f;      // the level page can move this; Ash comes back here when he goes down
-static int onground = 1, gliding, climbing, paused;
+static int onground = 1, gliding, climbing, paused, pauseSel;
 static float stamina = 100.0f, anim;
 static int radius = 2, coarseLod = 1;   // coarse LOD past the first ring keeps the vertex budget
 #ifndef PAGE_START
@@ -2193,11 +2193,15 @@ static void ui_overlays(void)
     }
     if (paused)
     {
-        rect(48, 66, 160, 58, RGB15(4, 6, 9) | BIT(15));
-        frame_rect(48, 66, 160, 58, RGB15(28, 22, 8) | BIT(15));
-        text_c(74, "PAUSED", RGB15(28, 22, 8) | BIT(15));
-        text_c(90, "START RESUME", RGB15(28, 28, 30) | BIT(15));
-        text_c(104, "B SAVE + TITLE", RGB15(15, 16, 18) | BIT(15));
+        rect(38, 56, 180, 84, RGB15(4, 6, 9) | BIT(15));
+        frame_rect(38, 56, 180, 84, RGB15(28, 22, 8) | BIT(15));
+        text_c(64, "PAUSED", RGB15(28, 22, 8) | BIT(15));
+        if (pauseSel == 0) rect(46, 78, 164, 16, RGB15(24, 20, 5) | BIT(15));
+        text_c(82, "RESUME", pauseSel == 0 ? RGB15(31, 31, 31) | BIT(15) : RGB15(18, 19, 22) | BIT(15));
+        if (pauseSel == 1) rect(46, 98, 164, 16, RGB15(24, 20, 5) | BIT(15));
+        text_c(102, "RETURN TO MENU", pauseSel == 1 ? RGB15(31, 31, 31) | BIT(15) : RGB15(18, 19, 22) | BIT(15));
+        text_c(120, "A: SELECT  START: RESUME", RGB15(22, 24, 28) | BIT(15));
+        text_c(130, "B: SAVE + MENU", RGB15(15, 16, 18) | BIT(15));
     }
 }
 static void hud(void)
@@ -2298,12 +2302,14 @@ static void step(float dt)
     penWas = pen;
     if (kd & KEY_START)
     {
-        if (!paused) { if (svDirty && activeSlot >= 0) sv_save(); paused = 1; }
+        if (!paused) { if (svDirty && activeSlot >= 0) sv_save(); paused = 1; pauseSel = 0; }
         else paused = 0;
         blocking = 0;
     }
     if (paused)
     {
+        if (kd & (KEY_UP | KEY_DOWN)) pauseSel ^= 1;
+        if (kd & KEY_A) { if (pauseSel == 0) paused = 0; else kd |= KEY_B; }
         if (kd & KEY_B)
         {
             if (activeSlot >= 0) sv_save();

@@ -1744,3 +1744,23 @@ beat the player before a second wrestler ever arrived.
   to `JOE IS IN!` at 30 s with the player still in the match, then reset to `NEXT IN 0:30` / `NEXT: MICHELLE` with
   Joe in the ring. Shots `ds/artifacts/icw_wrestling/screens/icw_rumble_clock.png`, `icw_rumble_joe_in.png`.
   NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, cartridge saves, a full rumble to a winner.
+
+## 2026-12-15 (WP-7.121): RETURN TO MENU from the pause menu in town and in story mode
+
+Owner: "every game should have the option to return to menu option when you pause".
+
+* **Town pause (`world.c`).** The START pause menu already had a third row, but in story mode it refused to leave
+  (`if (!world_story) quit = 1;`). The row now always reads `RETURN TO MENU`; choosing it with A or a touch sets
+  `world_quit_story = 1` when `world_story` is active, saves the game (`game_save()`) and returns 1 so `world_run()`
+  leaves town.
+* **Story abort (`story.c`).** `OP_GOAL` calls `world_run()`, then returns from `run_script()` immediately when
+  `world_quit_story` is set instead of limping on to the next story command (the pending match). `story_run()` clears
+  `world_quit_story` and breaks out of the chapter loop after `run_script()` returns, then restores the 3D clear
+  colour so the main menu draws again.
+* **Build and checks.** Rebuilt with BlocksDS: `icw.nds` 2,264,452 B, md5 `c94e2b0011f1cb64054f69f36a911641`; copied to
+  `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack. Seen in DeSmuME on the release ROM:
+  EXPLORE -> STEVE -> START pause shows RESUME / HANDHELD / RETURN TO MENU; DOWN DOWN + A on RETURN TO MENU returns to
+  the title flow, and START in story chapter 1 (STEVE, GOAL town) -> DOWN DOWN + A on RETURN TO MENU leaves town with
+  `world_story 0` and `world_quit_story 0` instead of continuing the chapter. The pause menu still shows RESUME as the
+  default, and down/down reaches RETURN TO MENU on both paths. NOT VERIFIED: RG DS Plus, DraStic, sound by ear,
+  real-pad play, cartridge saves, or a full story playthrough.

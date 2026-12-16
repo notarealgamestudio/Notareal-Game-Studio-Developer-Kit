@@ -38,7 +38,7 @@
 
 #define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 void camera_reset(void) {}
-int world_story;
+int world_story; int world_quit_story;
 const char *world_goal;
 const Look *town_look(int i);
 void room_run(u16 *sub, int player, int id, const char *label);
@@ -1515,7 +1515,7 @@ static int pause_menu(int player)
             fill_rect(fb, 0, 0, 256, 24, RGB15(8, 3, 14)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
             draw_text_c(fb, font_big_bin, 128, 4, mode ? "NOTAREAL POCKET" : "PAUSED", RGB15(31, 31, 31));
             for (int i = 0; i < n; i++) {
-                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD - $60 AT WALTON OR SHAWN'S") : world_story ? "(FINISH TONIGHT'S MATCH TO LEAVE)" : "QUIT TO TITLE";
+                const char *s = mode ? G[i] : i == 0 ? "RESUME" : i == 1 ? (has_handheld ? "PLAY THE HANDHELD" : "HANDHELD - $60 AT WALTON OR SHAWN'S") : "RETURN TO MENU";
                 int y0 = mode ? 30 + i * 16 : 44 + i * 36, h = mode ? 15 : 28;
                 fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
                 draw_text_c(fb, mode || i == 1 ? font_ui_bin : font_big_bin, 128, y0 + (h - 13) / 2, s, RGB15(31, 31, 31));
@@ -1540,7 +1540,7 @@ static int pause_menu(int player)
             }
             else if (pick == 0) return 0;
             else if (pick == 1) { if (has_handheld) { mode = 1; sel = 0; } dirty = 1; }
-            else if (!world_story) return 1;
+            else { if (world_story) world_quit_story = 1; game_save(); return 1; }
         }
         swiWaitForVBlank();
     }

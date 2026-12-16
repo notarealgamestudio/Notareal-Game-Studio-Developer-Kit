@@ -33,7 +33,7 @@ static int lesson_sel, lesson_open;
 enum { C_TEST, C_SLOT, C_CAMP, C_CHAL };
 static Slot S[NSLOT], W, CW;      // the eight saved levels; W = level being edited; CW = generated campaign/challenge level
 static Slot SUB, PSUB; static int ed_area;   // SUB: the area not being edited (sub area); PSUB: the sub area of the level in play
-static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1, music_sel, p_music;   // music_sel: 0 AUTO, 1..NSONG fixed song, NSONG+1 OFF; p_music: the course's own choice
+static int mode, sel, unlocked, hero_sel, ban_t, jt, confirm_t, discard_t, play_ctx, camp_sel, music_on = 1, music_sel, p_music, play_paused, pause_sel;   // music_sel: 0 AUTO, 1..NSONG fixed song, NSONG+1 OFF; p_music: the course's own choice
 static char hname[2][17] = { "SOMARI", "SONICHU" };
 static char savepath[128]; static int saveok;
 static u16 *tbuf[2]; static int tback = 1; static volatile int vbl_count;
@@ -362,7 +362,7 @@ static void begin_play(const Slot *s, int ctx, int from_col)
 {
     coin_total = 0; for (int r = 0; r < LH; r++) for (int c = 0; c < s->len; c++) if (s->t[r][c] == T_COIN) coin_total++;
     memcpy(pt, s->t, sizeof pt); memcpy(po, s->o, sizeof po); ptheme = s->theme; phero = hero_sel; plen = s->len; pscroll = s->scroll; ptimer = s->timer; p_music = s->pad & 7; cp_set = 0; trail_n = 0; tcount = 0; deaths = 0; ch_last_deaths = 0;
-    spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0; logic_begin();
+    spawn_level(); play_ctx = ctx; mode = M_PLAY; reveal = 0; pmsg_t = 0; frm = 0; last_hit_t = 0; play_paused = 0; pause_sel = 0; logic_begin();
     // course rules + the intro card
     pcond = CONDS[s->win % NCONDS].type; pcondv = CONDS[s->win % NCONDS].val; p_kills = 0; p_hits = 0; p_doors = 0; intro_t = 160; in_sub = 0;
     strncpy(ptitle, s->name, 15); ptitle[15] = 0;
@@ -566,6 +566,12 @@ static void draw_play_top(void)
         panel(14, 50, 228, 104, CRGB(2, 2, 8)); textc(128, 60, ptitle, C_ACC); textc(128, 74, THEME_NAMES[ptheme], C_GREY);
         textc(128, 90, cond_text(), C_GOLD); textc(128, 106, hname[phero], C_WHITE); textc(128, 122, "TOUCH OR A TO START", C_GREY);
         textc(128, 132, "HOLD DOWN, TAP A: SPIN DASH", C_ACC); textc(128, 146, "AIR: TAP DOWN FOR DROP DASH", C_ACC);
+    }
+    if (play_paused)
+    {
+        panel(58, 74, 140, 42, CRGB(2, 2, 8));
+        ctext(128, 82, "PAUSED", C_GOLD);
+        ctext(128, 100, "SEE BOTTOM SCREEN", C_GREY);
     }
 }
 
@@ -1297,7 +1303,19 @@ static void draw_cred_bottom(void) { bot_bg(); textc(128, 70, "THANKS FOR PLAYIN
 // ---- play wrapper (bottom screen panel + stop)
 static void draw_play_bottom(void)
 {
-    char b[40]; bot_bg(); set_pal(ptheme, 1); textc(128, 8, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : "PLAYING", C_ACC);
+    char b[40];
+    if (play_paused)
+    {
+        bot_bg(); set_pal(ptheme, 1);
+        ctext(128, 16, "PAUSED", C_GOLD);
+        textc(128, 34, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : S[sel].used ? S[sel].name : "PLAYING", C_ACC);
+        btn(40, 62, 176, 34, "RESUME", pause_sel == 0 ? CRGB(5, 14, 7) : CRGB(5, 5, 11));
+        btn(40, 104, 176, 34, "RETURN TO MENU", pause_sel == 1 ? CRGB(8, 12, 22) : CRGB(5, 5, 11));
+        textc(128, 154, "UP/DOWN + A OR TAP", C_GREY);
+        textc(128, 168, "START: RESUME   SELECT: STOP", C_GREY);
+        return;
+    }
+    bot_bg(); set_pal(ptheme, 1); textc(128, 8, play_ctx == C_TEST ? "TEST PLAY" : play_ctx == C_CAMP ? CW.name : play_ctx == C_CHAL ? CW.name : "PLAYING", C_ACC);
     sprintf(b, "%s %05d SCORE x%d", hname[phero], P.score, score_mult()); textc(128, 22, b, C_WHITE);
     if (phero == 1) textc(128, 33, P.spark ? "R: SPARK - ALL ENEMIES ON SCREEN, ONCE" : "SPARK USED", P.spark ? C_GOLD : C_GREY);
     else if (P.pw == 3) textc(128, 33, P.glide ? "GLIDING - LET GO OF A TO DROP" : "HOLD A: GLIDE   DOWN: DIVE", P.glide ? C_GOLD : C_WHITE);
@@ -1316,7 +1334,8 @@ static void draw_play_bottom(void)
         if (coin_total > 0) { sprintf(b, "%d COINS FOR THE HIDDEN MEDAL", coin_total); textc(128, 100, b, C_GREY); }
         else textc(128, 100, "NO HITS FOR THE HIDDEN MEDAL", C_GREY);
     }
-    btn(70, 120, 116, 30, "STOP", CRGB(10, 3, 3));
+    btn(20, 120, 100, 28, "PAUSE", CRGB(5, 9, 14));
+    btn(136, 120, 100, 28, "STOP", CRGB(10, 3, 3));
 }
 static void play_end(int cleared)
 {
@@ -1341,8 +1360,27 @@ static void play_end(int cleared)
 }
 static void play_update(int steps)
 {
-    if ((kd_ & KEY_SELECT) || (pdown && hit(70, 120, 116, 30, tx_, ty_))) { play_end(0); if (play_ctx == C_CHAL) { ch_over = 0; } return; }
+    if (play_paused)
+    {
+        if (kd_ & (KEY_UP | KEY_DOWN)) { pause_sel ^= 1; ui_tap(); }
+        if (kd_ & KEY_B) pause_sel = 0;
+        int go = -1;
+        if (kd_ & KEY_A) go = pause_sel;
+        if (pdown) { if (hit(40, 62, 176, 34, tx_, ty_)) go = 0; else if (hit(40, 104, 176, 34, tx_, ty_)) go = 1; }
+        if (go == 0 || (kd_ & (KEY_START | KEY_SELECT))) { play_paused = 0; pause_sel = 0; ui_tap(); return; }
+        if (go == 1)
+        {
+            play_paused = 0; pause_sel = 0;
+            play_end(0);
+            mode = M_MENU; ch_over = 0;
+            music_apply();
+            ui_tap();
+        }
+        return;
+    }
+    if ((kd_ & KEY_SELECT) || (pdown && hit(136, 120, 100, 28, tx_, ty_))) { play_end(0); if (play_ctx == C_CHAL) { ch_over = 0; } return; }
     if (intro_t > 0) { if ((kd_ & (KEY_A | KEY_B | KEY_START)) || pdown) intro_t = 0; else intro_t--; if (intro_t > 0) return; }
+    if ((kd_ & KEY_START) || (pdown && hit(20, 120, 100, 28, tx_, ty_))) { play_paused = 1; pause_sel = 0; ui_tap(); return; }
     for (int i = 0; i < steps && mode == M_PLAY && !play_clear; i++) { world_update(kh_, i == 0 ? kd_ : 0); tcount++; logic_step(i == 0 ? kd_ : 0); }
     music_level_apply(p_music);
     if (mus_on) mus_set(bosses > 0 && boss_total > 0 && P.b.x > 0 ? (abs(((en[0].b.x >> FXS)) - (P.b.x >> FXS)) < 400 ? 7 : ptheme) : ptheme); else if (mus_song != -1) mus_off();

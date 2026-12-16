@@ -872,3 +872,29 @@ with yaw at -90 degrees, so the spin and the trick run together. The same run ch
 
 ROM `glorified_crew.nds` 585,092 B, md5 `493fc4782ef210d6d92b2e1fb6053e4c`, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET/MUSC.
 Not checked: the feel on the handheld, and Jabroni Hawk in a played air (its code already read the D-pad and is unchanged).
+
+## Return to menu on pause and the ending after the campaign (2026-12-15, WP-7.121)
+
+Owner: "every game should have the option to return to menu option when you pause I played through Tony Soprano pro
+skater and rather than showing me the cutscene ending it just looped me back to North Caldwell" and then "I got all
+the letters and all the gabagool and it still didn't show the cut scene".
+
+* **Pause menu (`skate3d.c`).** START opens a full-screen PAUSED menu with three choices: RESUME, END RUN and RETURN TO
+  MENU. UP/DOWN picks and A chooses; the same rows can be tapped on the touch screen; START or B resumes and SELECT
+  ends the run. The timer and the park freeze while paused. RETURN TO MENU stops the loop and returns straight to the
+  title menu without advancing the level and without triggering the ending.
+* **Ending trigger (`skate3d.c`, `ending_due()`).** The old rule only fired when all four levels had been completed
+  clean in one run each (`lv_full` bits 0..3), which a save that collected all letters and all gabagool across runs
+  could miss. The ending now plays after a run when any of these is true: Waste Management (level 4) was just finished;
+  all four levels are clean; or all four levels have all their gabagool (`gb_full == 15`). The results screen says
+  `PRESS A: SEE THE ENDING` whenever the ending is due. Before the cutscene starts the game sets `ending_seen`, saves
+  `SV.ending = 1` and resets `CAMP_I = 0`; after the ending it returns to the title menu instead of looping to North
+  Caldwell. Returning to menu from pause (`quit == 2`) is checked first and never triggers the ending.
+* **Build and checks.** Rebuilt the engine with BlocksDS, then `node ds/tools/build_soprano.js` rebuilt
+  `glorified_crew.nds` (588,164 B, md5 `6a071e1415ef82bfda31d5173e00fd5f`, sections SKCF/SKPK/SKLV/SKCH/SKLM/ASET/MUSC;
+  N64 file unchanged). Seen in DeSmuME on the release ROM: START paused and froze the timer (8958 after 60 cycles);
+  DOWN DOWN highlighted RETURN TO MENU and A returned to the title screen (`title_phase 1`, `menu_sel 1`, `scene 3`),
+  and the menu could start a fresh run; finishing level 4 (timer set to 1) showed `PRESS A: SEE THE ENDING`, pressing A
+  gave `ending_on 1`, `ending_seen 1`, `SV.ending 1`, and the ending ran to the THE END card; a level 1 run with a
+  simulated save of `gb_full = 15` and `lv_full = 0` also showed the ending prompt and started the ending. Not checked:
+  the RG DS Plus, DraStic, sound by ear, real-pad play, cartridge saves, or a full manual campaign playthrough.

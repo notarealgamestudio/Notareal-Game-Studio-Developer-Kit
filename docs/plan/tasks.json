@@ -2954,11 +2954,12 @@
       "depends": [
         "WP-7.120"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "agent": "freebuff",
       "updated": "2026-12-15",
-      "notes": "Claimed 2026-12-15: add return-to-menu on pause for Somari Maker, Legend of Stevie, Tony Soprano and ICW; fix Tony Soprano ending to trigger after finishing the last campaign level."
+      "notes": "Done 2026-12-15: Somari Maker pause has RESUME / RETURN TO MENU (START or bottom PAUSE button; D-pad+A or touch); Legend of Stevie pause has RESUME / RETURN TO MENU (UP/DOWN+A); Tony Soprano START pause is a full menu with RESUME / END RUN / RETURN TO MENU and RETURN TO MENU goes straight to title without advancing; ICW pause RETURN TO MENU saves and leaves town in explore and story mode with world_quit_story and story loop abort; Tony Soprano ending_due() now triggers after Waste Management, all four clean, or all four levels' gabagool, saves SV.ending before ending(), and returns to title instead of North Caldwell.",
+      "notes_end": "ROMs: Somari 541,060 B md5 98171c71f162c32fb5f65a6aeb2edabe; Stevie 272,260 B md5 bc4f0f855ef02d930b89e3ff12b2223b; Tony 588,164 B md5 6a071e1415ef82bfda31d5173e00fd5f; ICW 2,264,452 B md5 c94e2b0011f1cb64054f69f36a911641. Pack zip downloads/Notareal_ROMs_all_updated_2026-12-15.zip 7,670,155 B md5 b94554eb6cb429d716b5c339abaf1c53 (unzip -t clean, four NDS md5s inside match). Seen in DeSmuME on release ROMs: Somari pause RESUME/RETURN TO MENU returns mode 1; Stevie RETURN TO MENU in_menu 1 paused 0; Tony pause freezes timer, RETURN TO MENU title_phase 1 menu_sel 1 scene 3, level 4 ending_on 1 ending_seen 1 SV.ending 1 and THE END, gb_full=15 save triggers ending on level 1; ICW town and story GOAL RETURN TO MENU with world_story 0 world_quit_story 0. Not verified: RG DS Plus, DraStic, sound by ear, real-pad play, cartridge saves, full manual campaign playthroughs."
     }
   ]
 }

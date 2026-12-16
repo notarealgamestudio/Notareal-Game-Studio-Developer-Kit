@@ -293,3 +293,11 @@ ROM: `somari_maker.nds` 526,724 B, md5 `098b9ccefab699045c144b3b39678de0`.
 
 **Not checked:** the new art in a played level (the editor and the play screen were not photographed after the
 repaint), the handheld.
+
+## Pause menu (2026-12-15, WP-7.121)
+
+START during test play, or the bottom PAUSE button, opens a pause screen. The top screen shows `PAUSED` and
+`SEE BOTTOM SCREEN`; the bottom screen has two big buttons, RESUME and RETURN TO MENU. UP/DOWN + A or the stylus
+picks one. RESUME (or START) continues the level; RETURN TO MENU leaves test play and goes back to the main menu.
+Selected in DeSmuME on the shipped ROM: START paused (paused=1), the bottom PAUSE button also paused, RESUME
+cleared the pause, DOWN selected RETURN TO MENU and A returned to the main menu (mode=1).

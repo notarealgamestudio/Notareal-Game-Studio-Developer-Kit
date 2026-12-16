@@ -1,6 +1,12 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build (WP-7.120): 2,264,452 B, md5 `f4fb3893`. **Rumble Royale** now has a
+The file here is the latest 15 December build (WP-7.121): 2,264,452 B, md5 `c94e2b00`. The pause menu's **RETURN TO
+MENU** row now works in the town and in story mode: START opens PAUSED, DOWN DOWN + A (or a tap) on RETURN TO MENU
+saves, sets the story abort flag and leaves town back to the main menu; in story mode `op_goal` exits the script and the
+chapter loop instead of continuing to the next command. Seen in DeSmuME on the release ROM: EXPLORE -> STEVE -> pause
+-> RETURN TO MENU returned to the title flow; story chapter 1 -> GOAL town -> pause -> RETURN TO MENU left with
+`world_story 0` and `world_quit_story 0`. Not verified: the RG DS Plus, DraStic, sound by ear, real-pad play, cartridge
+saves. The build also carries the **Rumble Royale** entrant clock and fair opening from WP-7.120: it now has a
 `NEXT IN 0:SS` entrant clock with the next wrestler's name on the bottom screen, a new wrestler every 30 seconds (was
 60), no tap-outs (only the top rope eliminates, and the CPU throws only a worn-down rival at 55 health or less), and
 no repeated wrestler picks. `rumble_clock()` draws the clock; `rumble_taken()` skips wrestlers already in the match.

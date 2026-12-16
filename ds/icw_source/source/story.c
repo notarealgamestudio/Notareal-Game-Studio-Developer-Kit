@@ -7,7 +7,7 @@
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
-extern int world_story;
+extern int world_story, world_quit_story;
 extern const char *world_goal;
 
 // ---------------------------------------------------------------- script format
@@ -1173,6 +1173,7 @@ static void run_script(const Cmd *sc, int n)
             world_story = 1; world_goal = c->s1;
             world_run(fb, player_id);
             world_story = 0;
+            if (world_quit_story) return;
             break;
         case OP_MATCH:
             glClearColor(4, 4, 8, 31);
@@ -1246,6 +1247,7 @@ void story_run(u16 *subfb, int player)
         if (!sc) { title_card(ch + 1, "TO BE CONTINUED", "This chapter is still being written.", 1); break; }
         story_chapter = ch; story_match_no = 0;
         run_script(sc, n);
+        if (world_quit_story) { world_quit_story = 0; break; }
         if (sc[n - 1].op == OP_FIN) {
             if (ch + 1 == epi_ch) {                    // the finale is done, the new blood chapter is next
                 story_prog[slot] = ch + 1; story_align[slot] = align_meter; game_save();

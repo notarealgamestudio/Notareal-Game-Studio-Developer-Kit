@@ -3272,6 +3272,24 @@
    "owner": "freebuff",
    "updated": "2026-12-16",
    "notes": "Done: friend_pts/love_pts clamp -9..9; enemy <= -4 with insults/enemy lines; family at 9 with tips, $120 daily gift and 25% workplace discounts; Janice/Rhonda 50% sleep offers at friendly 4+; partner home lap dance in the flat with no bouncer/rules/bill; SaveData still 456 B; ROM rebuilt and booted in DeSmuME; docs and tests updated."
+  },
+  {
+   "id": "WP-7.139",
+   "phase": 7,
+   "title": "ICW: NPC work defaults audit (no false family discounts or tips)",
+   "start_from": [
+    "ds/icw_source"
+   ],
+   "deliverable": "Every NpcDef sets .work explicitly: -1 for people without a real job and the district building index for those with a job, so jobless NPCs give no workplace family discount or tip",
+   "done_when": "all NpcDef entries have explicit .work; jobless NPCs give no family discount or workplace tip; working NPCs keep discounts/tips at their real workplace; ROM builds and boots in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.138"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Claimed: auditing every NpcDef in town_data.h; omitted .work defaults to 0 and falsely points at each district's first building."
   }
  ]
 }

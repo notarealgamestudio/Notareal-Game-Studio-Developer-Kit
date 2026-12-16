@@ -135,3 +135,14 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 2. The TUNE page runs only `combat_update`; close it back to the inventory page before testing cooking, camps or
    shrines (SELECT cycles TUNE -> MISSIONS -> COOK -> INV).
 3. `chemT` is a float array: read element `e` at `sym['chemT'] + e*4`, not `rd('chemT', 'f')` (that reads index 0).
+
+## Face art checks (WP-7.135)
+
+1. Run `python3 ds/engine/stevie3d/face_check.py`. It grabs the title screen before the 0.45 s auto-advance, checks
+   Ash/Stevie hair pixels in the title face boxes, checks empty slot cards, starts a new game, checks Old Man Steve's
+   talk face, sets `ghostStage` 1 and teleports near the ghost to check Stevie's talk face, then saves as Stevie and
+   checks the Stevie slot card and empty slot 2 card.
+2. Emulator screenshots are 256x384 (top screen 0..191, bottom screen 192..383); add `BOT = 192` to bottom-screen
+   pixel boxes. RGB15(r,g,b) appears as (r*8, g*8, b*8) in the screenshot.
+3. Wait about 20 cycles after a teleport or state change before grabbing, so the 10 Hz bottom-screen HUD redraws.
+4. `shots/stevie3d_face_reference.png` is rendered from `face_data.h` with PIL (8x scale, labels and palette swatches).

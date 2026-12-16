@@ -235,3 +235,12 @@ CAUSE: The check read 4 bytes at offset 64 as an int; offset 64 is elem (1 byte)
 FIX: Read the single byte at sym['foe'] + i*76 + 64 for elem.
 VERIFY: tune_check.py all checks pass; chem_check.py 34/34 still passes.
 ```
+
+
+```
+PROBLEM: face_check.py failed "title screen draws Ash face" and "ghost talk line draws Stevie face" even though the faces were on screen.
+CONTEXT: ds/engine/stevie3d face_check.py, WP-7.135; DeSmuME screenshots and the 10 Hz HUD.
+CAUSE: Emulator screenshots stack both screens (256x384), so bottom-screen boxes at y=120 sampled the top 3D screen; the ghost talk screenshot was also grabbed before the 10 Hz bottom-screen HUD redrew the talk box.
+FIX: Add BOT=192 to all bottom-screen pixel boxes and wait 20 cycles after the teleport before grabbing the ghost talk shot.
+VERIFY: face_check.py all checks pass; tune/cook/chem/shrine/camp/region checks still pass.
+```

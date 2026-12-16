@@ -3214,10 +3214,10 @@
    "depends": [
     "WP-7.134"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed: adding code-built pixel face art for Ash, Stevie and Old Man Steve in the talk line and title/slot cards, plus hand-drawn reference shots."
+   "notes": "Done: face_data.h FACE_DEF[3] 16x16 pixel faces for Ash, Stevie and Old Man Steve; title screen, slot cards and talk line draw matching faces; face_check.py all pass; reference shots and pixel sheet in shots/; ROM 297,860 B md5 58ba96687c7d9c9284d259c3e14fcaff."
   }
  ]
 }

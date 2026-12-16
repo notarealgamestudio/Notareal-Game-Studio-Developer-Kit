@@ -22,6 +22,7 @@
 #include "shrine_data.h"
 #include "camp_data.h"
 #include "region_data.h"
+#include "face_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -2533,6 +2534,26 @@ static void frame_rect(int x, int y, int w, int h, u16 c)
     rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c);
     rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c);
 }
+// Pixel face art from face_data.h: draw each run of one palette colour as one solid rect.
+static void draw_face(int who, int x, int y, int sc)
+{
+    if (who < 0 || who >= FACE_N) return;
+    const FaceDef *f = &FACE_DEF[who];
+    rect(x, y, FACE_W * sc, FACE_H * sc, RGB15(4, 6, 9) | BIT(15));
+    for (int r = 0; r < FACE_H; r++)
+    {
+        const char *row = f->rows[r];
+        for (int c = 0; c < FACE_W; )
+        {
+            char ch = row[c];
+            if (ch < '0' || ch > '7') { c++; continue; }
+            int c2 = c + 1;
+            while (c2 < FACE_W && row[c2] == ch) c2++;
+            rect(x + c * sc, y + r * sc, (c2 - c) * sc, sc, f->pal[ch - '0']);
+            c = c2;
+        }
+    }
+}
 static void text_wrap(int x, int y, const char *s, u16 c, int maxc)
 {
     char line[64]; int ln = 0; const char *p = s;
@@ -2585,6 +2606,8 @@ static void draw_title(void)
     fbp = botb; rect(0, 0, 256, 192, RGB15(0, 0, 0) | BIT(15));
     for (int i = 0; i < 256 * 192; i++)
         botb[i] = (u16)(splash_bin[i * 2] | (splash_bin[i * 2 + 1] << 8)) | BIT(15);   // NOTAREAL logo at the start
+    draw_face(FACE_ASH, 18, 120, 2); frame_rect(17, 119, FACE_W * 2 + 2, FACE_H * 2 + 2, gold);
+    draw_face(FACE_STEVIE, 206, 120, 2); frame_rect(205, 119, FACE_W * 2 + 2, FACE_H * 2 + 2, gold);
     text_c(160, "LEGEND OF STEVIE", gold);
     text_c(172, "AWAKENING PLATEAU", RGB15(28, 28, 30) | BIT(15));
     text_c(184, "A / START / TAP TO BEGIN", gr);
@@ -2605,19 +2628,22 @@ static void draw_slots(void)
         int y = 102 + i * 27, sel = (i == menuSlot);
         rect(16, y, 224, 24, sel ? RGB15(12, 13, 9) | BIT(15) : RGB15(5, 7, 6) | BIT(15));
         frame_rect(16, y, 224, 24, sel ? gold : gr);
+        int who = (slotInfo[i].valid && slotInfo[i].hero) ? FACE_STEVIE : FACE_ASH;
+        draw_face(who, 22, y + 4, 1);
+        frame_rect(21, y + 3, FACE_W + 2, FACE_H + 2, sel ? gold : gr);
         if (!slotInfo[i].valid)
         {
             sprintf(b, "SLOT %d   NEW GAME", i + 1);
-            text(22, y + 3, b, sel ? gold : wh);
-            text(22, y + 13, "EMPTY SLOT", gr);
+            text(44, y + 3, b, sel ? gold : wh);
+            text(44, y + 13, "EMPTY SLOT", gr);
         }
         else
         {
             sprintf(b, "SLOT %d   %s   %d%%", i + 1, slotInfo[i].hero ? "STEVIE" : "ASH", slotInfo[i].pct);
-            text(22, y + 3, b, sel ? gold : wh);
+            text(44, y + 3, b, sel ? gold : wh);
             sprintf(b, "SHRINES %d/%d  MEM %d/%d  %s", slotInfo[i].shrines, SHRINE_N, slotInfo[i].memories, MEM_N,
                     slotInfo[i].horse ? "HORSE" : (slotInfo[i].slate ? "SLATE" : "NO SLATE"));
-            text(22, y + 13, b, grn);
+            text(44, y + 13, b, grn);
         }
     }
     if (menuMsg && menuMsgT > 0.0f) text_c(182, menuMsg, gold);
@@ -2945,7 +2971,9 @@ static void ui_overlays(void)
             line = ghostStage == 2 ? STEVE_LOVE[talkLine % STEVE_LOVE_N] : STEVE_HINT[talkLine % STEVE_HINT_N];
         else
             line = STEVE_OLD[steveLine % 6];
-        text_wrap(8, 123, line, RGB15(22, 28, 31) | BIT(15), 38);
+        draw_face(talkKind == 1 ? FACE_STEVIE : FACE_STEVE, 10, 123, 2);
+        frame_rect(9, 122, FACE_W * 2 + 2, FACE_H * 2 + 2, RGB15(20, 26, 30) | BIT(15));
+        text_wrap(48, 123, line, RGB15(22, 28, 31) | BIT(15), 32);
         text(8, 170, talkKind == 1 ? "A NEXT" : (slate ? "A NEXT" : "A TAKE THE ANBERNIC SLATE"),
              RGB15(28, 22, 8) | BIT(15));
     }

@@ -1,3 +1,21 @@
+## 2026-12-16 - Freebuff - WP-7.135: BoTW Handoff 02 pixel face art for Ash, Stevie and Old Man Steve in Legend of Stevie
+
+- Added `ds/engine/stevie3d/source/face_data.h`: three 16 x 16 pixel faces (ASH, STEVIE, OLD MAN STEVE) as editable
+  row strings (`.` clear, `0`..`7` palette index) plus 8-colour RGB15 palettes. `draw_face()` in `main.c` draws each
+  run of one colour as one solid rect on the bottom screen.
+- Title screen draws Ash and Stevie faces in gold frames; slot cards draw Ash for Ash/empty slots and Stevie for a
+  Stevie slot; the talk line draws Old Man Steve's white hair/beard face and Stevie's auburn hair face.
+- New `ds/engine/stevie3d/face_check.py` passes all checks (title faces, empty slot faces, Old Man Steve talk face,
+  ghost talk face, Stevie slot card face, no Ash face on the Stevie card). Shots `shots/stevie3d_face_title.png`,
+  `stevie3d_face_slots_empty.png`, `stevie3d_face_slots_stevie.png`, `stevie3d_face_talk_steve.png`,
+  `stevie3d_face_talk_ghost.png` and hand-built pixel reference sheet `shots/stevie3d_face_reference.png`.
+  Regressions: `tune_check.py` 38/38, `cook_check.py` 29/29, `chem_check.py` 34/34, `shrine_check.py` 36/36,
+  `camp_check.py` 27/27, `region_check.py` 50/50.
+- ROM 297,860 B md5 `58ba96687c7d9c9284d259c3e14fcaff`; zip 7,709,963 B md5 `af234111f0f3aa82fa1a41d781b09e9f`
+  (`unzip -t` clean, NDS md5 inside matches, `README.txt` updated); docs, knowledge and taskboard updated.
+- Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves; faces are 2D
+  bottom-screen art, not 3D models.
+
 ## 2026-12-16 - Freebuff - WP-7.134: BoTW Handoff 02 live TUNE rows for cook, chemistry, shrine and camp values in Legend of Stevie
 
 - Added TUNE rows 71-80 (`TUNE_N` 81): `COOK TIME SEC` (0.5-4.0, default 2.0), `REGROW TIME SEC` (10-80, default

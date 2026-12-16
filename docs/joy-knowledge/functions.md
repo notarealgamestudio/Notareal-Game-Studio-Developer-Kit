@@ -187,3 +187,13 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   slot byte 24, upper bits of look bytes 86/87/89/91, byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7 and ingPack
   bits 30-31. `slot_unpack` reads the flag; old saves load defaults.
 - Ranges: cook 0.5-4.0 step 0.5; regrow 10-80 step 10; dish cap 1-4; timers 1-8; burn 1-8; camp reward 5-40 step 5.
+
+## BoTW pixel face art in Legend of Stevie (WP-7.135)
+
+- `ds/engine/stevie3d/source/face_data.h`: `FACE_DEF[3]` (FACE_ASH 0, FACE_STEVIE 1, FACE_STEVE 2), each with 16 row
+  strings of 16 chars (`.` clear, `0`..`7` palette) and `pal[8]` RGB15 colours. Edit rows or palette to change art.
+- `ds/engine/stevie3d/source/main.c`: `draw_face(who, x, y, sc)` fills a dark panel and draws each run of one colour
+  as one rect. Called from `draw_title` (Ash at 18,120 and Stevie at 206,120, scale 2), `draw_slots` (face at 22,y+4
+  scale 1; text at x=44) and `ui_overlays` talk box (face at 10,123 scale 2; text wraps at x=48, maxc 32).
+- `ds/engine/stevie3d/face_check.py` samples bottom-screen pixels from screenshots (bottom screen starts at y=192 in
+  the 256x384 stacked screenshot) and checks hair/beard/robe colours in the face boxes.

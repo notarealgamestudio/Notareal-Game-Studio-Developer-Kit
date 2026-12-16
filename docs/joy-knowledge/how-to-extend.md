@@ -196,3 +196,12 @@ shield test turns that into the direction of the blow and blocks it when it come
    bit (bit 31) set so old saves load defaults. Free bits used by WP-7.134: byte 24, upper bits of look bytes
    86/87/89/91, byte 80 bit 7, byte 84 bit 7, byte 85 bits 6-7 and ingPack bits 30-31.
 4. Add a row check in `tune_check.py` and a save/reload check.
+
+## Edit or add a pixel face (WP-7.135)
+
+1. Edit `ds/engine/stevie3d/source/face_data.h`: each face has 16 row strings of 16 characters (`.` clear, `0`..`7`
+   palette index) and an 8-colour `pal[8]` of `RGB15(r,g,b) | BIT(15)`.
+2. To add a face, raise `FACE_N`, add a `#define FACE_<NAME>` index and a `FaceDef` entry; call
+   `draw_face(FACE_<NAME>, x, y, scale)` from `draw_title`, `draw_slots` or the talk box in `ui_overlays`.
+3. Keep `draw_face` run-length based (one rect per colour run) so the bottom-screen redraw stays cheap.
+4. Update `face_check.py` colour boxes and re-render `shots/stevie3d_face_reference.png` from the table.

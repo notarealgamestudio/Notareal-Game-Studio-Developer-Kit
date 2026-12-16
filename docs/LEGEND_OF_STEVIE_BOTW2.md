@@ -1,12 +1,29 @@
 # Breath of the Wild Handoff 02 (v2) — build status, regions/tokens/spin, enemy camps, shrine puzzles, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Seven slices
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Eight slices
 are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129),
 elemental chemistry with charge stones and reactions (WP-7.130), shrine glyph-lock puzzles (WP-7.131), enemy
 camps with linked guards and reward chests (WP-7.132), eight named regions with tokens and the spin attack
-(WP-7.133) and live TUNE rows for the new content (WP-7.134). Expanded combat, dungeons/other abilities, full
-edit-on-screen data files and face art of Handoff 02 are still open.
+(WP-7.133), live TUNE rows for the new content (WP-7.134) and pixel face art for Ash, Stevie and Old Man Steve
+(WP-7.135). Expanded combat, dungeons/other abilities, full edit-on-screen data files and 3D character models of
+Handoff 02 are still open.
+
+## What is in this build (WP-7.135 pixel face art)
+
+- **Data table** `ds/engine/stevie3d/source/face_data.h`: `FACE_DEF[3]` holds three 16 x 16 pixel faces (ASH, STEVIE,
+  OLD MAN STEVE). Each face is 16 row strings (`.` = clear, `0`..`7` = palette index) plus an 8-colour RGB15 palette,
+  so the art is editable by changing rows or colours. `draw_face()` in `main.c` draws each run of one colour as one
+  solid rect on the bottom screen.
+- **Title screen:** Ash's face (left) and Stevie's face (right) are drawn in gold frames beside the title text.
+- **Slot cards:** every save slot card shows the matching face: Ash for an Ash slot or an empty slot, Stevie for a
+  Stevie slot. Text moves right to make room for the 16 x 16 face.
+- **Talk line:** the talk box shows Old Man Steve's white hair and beard face when talking to him, and Stevie's
+  auburn hair face when talking to the ghost. The line wraps in the remaining width.
+- **Reference shots:** `shots/stevie3d_face_title.png`, `stevie3d_face_slots_empty.png`,
+  `stevie3d_face_slots_stevie.png`, `stevie3d_face_talk_steve.png`, `stevie3d_face_talk_ghost.png` and the
+  hand-built pixel reference sheet `stevie3d_face_reference.png` (rendered from `face_data.h`, not a photo).
+- **Not 3D models:** the faces are 2D bottom-screen art; the 3D characters keep their existing block models.
 
 ## What is in this build (WP-7.134 TUNE rows for new content)
 
@@ -180,6 +197,17 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 - Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **294,788 B md5
   `5a84d4a458ce82d4e20971d63ad0d26a`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
   sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- Face check `ds/engine/stevie3d/face_check.py` (release ROM, all checks pass): boot title shows Ash and Stevie faces
+  (brown and auburn hair pixels in their gold frames); the slot picker draws Ash faces on empty cards; starting a new
+  game puts Ash beside Old Man Steve (`talkKind` 2) and the talk box draws his white hair/beard and blue robe face;
+  moving near the ghost (`ghostStage` 1) opens Stevie talk (`talkKind` 1) and the talk box draws her auburn hair face;
+  saving the run as Stevie and returning to the slot picker draws the Stevie face on slot 1 and the Ash face on empty
+  slot 2, with no Ash hair on the Stevie card (`shots/stevie3d_face_title.png`, `stevie3d_face_slots_empty.png`,
+  `stevie3d_face_slots_stevie.png`, `stevie3d_face_talk_steve.png`, `stevie3d_face_talk_ghost.png`,
+  `stevie3d_face_reference.png`). The script reads bottom-screen pixels from emulator screenshots and sets ghost/hero
+  state through ELF symbols for setup; title, slot cards, talk box and save run through the game. The shipped ROM has
+  no test hooks. Regressions on the same ROM: `tune_check.py` 38/38, `cook_check.py` 29/29, `chem_check.py` 34/34,
+  `shrine_check.py` 36/36, `camp_check.py` 27/27 and `region_check.py` 50/50 pass.
 - TUNE check `ds/engine/stevie3d/tune_check.py` (release ROM, all checks pass): new game defaults (cook 2.0 s,
   regrow 60 s, dish cap 3, burn 4 dps, camp reward +20); SELECT reaches TUNE; every new row changes its live value
   on the next frame (cook 2.5, regrow 50, dish cap 2, fire 5, water 5, ice 4, shock 2, wind 4, burn 5, camp 25,
@@ -259,7 +287,7 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 | Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | **Regions, collectibles and spin attack done (WP-7.133)** as a first pass (eight named regions, discovery banner, one token per region, map readout, spin attack); other abilities, more collectible kinds and the full dungeon/enemy roster are still open |
 | Data files / editor exposure for all new content | **Partly done (WP-7.134)**: TUNE rows now edit cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and camp reward live and save in the slot; look presets, recipe tables, reaction rows, glyph offsets, camp positions and region names/tokens are still C tables |
-| Face art, new models and reference screenshots | Not started |
+| Face art, new models and reference screenshots | **Face art done (WP-7.135)**: 2D pixel faces for Ash, Stevie and Old Man Steve on the title screen, slot cards and talk line, plus a hand-built pixel reference sheet; 3D character models are unchanged |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
 collectibles and enemies, the contextual prompt set, reference screenshots, and face art.

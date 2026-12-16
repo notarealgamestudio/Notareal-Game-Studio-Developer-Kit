@@ -716,6 +716,21 @@ with `ds/engine/stevie3d/camp_check.py` (30 checks pass) and shots `shots/stevie
 real hardware, audio, real-pad play, EEPROM power-off saves, full-health camp fights, camps 2 and 3 cleared end to end.
 
 
+## 2026-12-16 — BoTW Handoff 02 pixel face art (WP-7.135)
+
+Eighth Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/face_data.h` holds three 16 x 16
+pixel faces (ASH, STEVIE, OLD MAN STEVE) as editable row strings plus 8-colour palettes; `draw_face()` draws each run
+as one rect on the bottom screen. The title screen shows Ash and Stevie faces, every save slot card shows the matching
+face (Ash for Ash/empty slots, Stevie for a Stevie slot), and the talk line shows Old Man Steve's white hair/beard face
+when talking to him and Stevie's auburn hair face when talking to the ghost. Release ROM at this point: 297,860 B md5
+`58ba96687c7d9c9284d259c3e14fcaff`. Seen in DeSmuME with `ds/engine/stevie3d/face_check.py` (all checks pass) and
+shots `shots/stevie3d_face_title.png`, `stevie3d_face_slots_empty.png`, `stevie3d_face_slots_stevie.png`,
+`stevie3d_face_talk_steve.png`, `stevie3d_face_talk_ghost.png` and the hand-built pixel reference sheet
+`shots/stevie3d_face_reference.png`; `tune_check.py` 38/38, `cook_check.py` 29/29, `chem_check.py` 34/34,
+`shrine_check.py` 36/36, `camp_check.py` 27/27 and `region_check.py` 50/50 still pass. Faces are 2D bottom-screen art,
+not 3D models. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves.
+
+
 ## 2026-12-16 — BoTW Handoff 02 TUNE rows for new content (WP-7.134)
 
 Seventh Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. The TUNE page gains live rows for the new

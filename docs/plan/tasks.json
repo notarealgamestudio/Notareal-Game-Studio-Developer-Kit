@@ -3036,6 +3036,26 @@
       "owner": "freebuff",
       "updated": "2026-12-16",
       "notes": "Owner: ICW town NPCs vanished at 14 m while the camera sees to 40 m, so they popped in and out while walking; keep them drawn to the old 20 m and cut their cost another way. Fix (ds/icw_source/source/world.c): NPC cull back to 20 m squared plus the view cone (in_view), same 40 m camera; instead of disappearing, an NPC beyond 7 m draws with a new lean street body (wr_lod = 2), within 7 m it keeps the far body. Street body (ds/icw_source/source/wrestler.c, icw.h Look.dl 16 -> 24, recorded lazily into dl[16..22], only for looks actually drawn as street NPCs): lathe 3 segments, head 4x2, chest shape 3x1 ring, single hair shape (no second hair lathe, no curly lumps), no nose, goatee, hands, vest inner box/name tag, overall strap boxes or boot shaft, lbox skips its bottom face. Cost about 400-470 verts per NPC against 676-832 for the far body. A frame draws at most the 8 nearest visible NPCs (selection sort by distance in the NPC loop) as a hard budget guard; the Lakewood grid never saw more than 7. Player, rooms and ring are unchanged. Measured in DeSmuME on a -DWORLD_TEST=0 build with temporary counters (vertex count of every recorded display list via command scan plus live V() count; teleport globals to grid the town; all stripped before the release build): spawn 4540 verts (ground 976, buildings 64, car 280, player 832, NPCs 2388); worst frame over Lakewood positions x -36..36, z -32..36 every 4 m at 4 headings = 5344 verts with 7 NPCs in view (before at 20 m the same grid was 6312 verts). Display-list pool used 63,752 of 190,000 words after the scan. DS limit 2048 polygons / 6144 vertices. Release ROM ds/icw_source/icw.nds 2,268,548 B md5 3de90b8c7a36744083d68e62b63b11c6, copied to ds/artifacts/icw_wrestling/icw_wrestling.nds and downloads/ROMs_2026-12-15/roms/NDS/ICW Indie Promotion.nds; zip and READMEs updated. Release ROM boots in DeSmuME (title screen); town screenshot from the test build shows NPCs drawn. NOT VERIFIED: DraStic, RG DS Plus and real hardware; the 7 m body change and the 8-NPC cap were not judged on the device; only Lakewood (the district with the most NPCs, 13) was grid-scanned."
+    },
+    {
+      "id": "WP-7.126",
+      "phase": 7,
+      "title": "Add three save slots with a title picker and pause-menu save to ICW, Tony Soprano Pro Skater and Moonlight Holler",
+      "start_from": [
+        "ds/icw_source",
+        "ds/engine/skate3d",
+        "ds/engine/moonlight3d"
+      ],
+      "deliverable": "ICW, Tony Soprano Pro Skater and Moonlight Holler each have three in-game save slots with a picker on the title screen and saving from the pause menu, the same way Legend of Stevie does",
+      "done_when": "Each of the three games shows a three-slot picker at the title screen (load/new/erase), saves the active slot from the pause menu, rebuilds its ROM into the 15 December pack and zip, and focused checks pass; handheld/DraStic result is stated as not verified",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.125"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-16",
+      "notes": "Claimed 2026-12-16 by Freebuff. Adding three save slots (picker on title screen, load/new/erase, save from pause) to ICW, Tony Soprano Pro Skater DS and Moonlight Holler DS, matching Legend of Stevie."
     }
   ]
 }

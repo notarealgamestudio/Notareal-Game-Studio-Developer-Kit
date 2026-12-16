@@ -424,10 +424,27 @@ static void draw_pig(int i)
     if (sv.pet[i].fed) fbox(-0.07f, 0.55f + hop, -0.07f, 0.07f, 0.69f + hop, 0.07f, COL(31, 6, 12));   // a red heart over a fed pig
     glPopMatrix(1);
 }
+static float w_camx, w_camz, w_fx, w_fz;
+// Skip a ground-level box that is farther than 30 m from the player or outside the view cone.
+static int w_cull(float x0, float z0, float x1, float z1, float margin)
+{
+    float nx = px < x0 ? x0 : px > x1 ? x1 : px, nz = pz < z0 ? z0 : pz > z1 ? z1 : pz;
+    float dpx = nx - px, dpz = nz - pz;
+    if (dpx * dpx + dpz * dpz > 30.0f * 30.0f) return 1;
+    float dx = (x0 + x1) * 0.5f - w_camx, dz = (z0 + z1) * 0.5f - w_camz;
+    float hw = (x1 - x0) * 0.5f, hd = (z1 - z0) * 0.5f, rad = (hw > hd ? hw : hd) + margin;
+    float fwd = dx * w_fx + dz * w_fz;
+    if (fwd < -rad) return 1;
+    float lat = dz * w_fx - dx * w_fz; if (lat < 0) lat = -lat;
+    return lat > (fwd > 0 ? fwd * 0.70f : 0.0f) + rad + 2.0f;
+}
 static void draw_world(float ex, float ey, float ez, float tx, float ty, float tz)
 {
     int sr, sg, sb; sky_color(&sr, &sg, &sb); glClearColor(sr > 31 ? 31 : sr, sg > 31 ? 31 : sg, sb > 31 ? 31 : sb, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(62, 256.0f / 192.0f, 0.02f, 12.0f);
+    w_camx = ex; w_camz = ez;
+    { float fdx = tx - ex, fdz = tz - ez, fl = sqrtf(fdx * fdx + fdz * fdz);
+      w_fx = fl > 0.001f ? fdx / fl : 0.0f; w_fz = fl > 0.001f ? fdz / fl : 1.0f; }
+    glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(62, 256.0f / 192.0f, 0.02f, 8.0f);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); gluLookAt(ex / 16, ey / 16, ez / 16, tx / 16, ty / 16, tz / 16, 0, 1, 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBegin(GL_QUADS);
@@ -436,19 +453,25 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
             float nx = px < x0 ? x0 : px > x1 ? x1 : px, nz = pz < z0 ? z0 : pz > z1 ? z1 : pz; if ((nx - px) * (nx - px) + (nz - pz) * (nz - pz) > 30.0f * 30.0f) continue; ground_quad(x0, z0, x1, z1, 0.0f, g->col & 0x7fff); } }
     else if (loc) ground_quad(rb_x0 - 0.3f, rb_z0 - 0.3f, rb_x1 + 0.3f, rb_z1 + 0.3f, 0.0f, room_floor);
     if (!loc) {
-    ground_quad(-34, -26, 34, 26, -0.05f, COL(8, 18, 6));
-    ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.03f, COL(10, 7, 4));                       // the field's border of dirt
+    ground_quad(-34, -26, 34, 26, -0.30f, COL(8, 18, 6));
+    ground_quad(-8.3f, 4.7f, 8.3f, 17.3f, -0.15f, COL(10, 7, 4));                       // the field's border of dirt
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {
         const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; u16 c = p->state == P_GRASS ? COL(9, 20, 6) : (p->watered ? COL(2, 1, 0) : COL(6, 3, 1));
         ground_quad(cx - 0.9f, cz - 0.9f, cx + 0.9f, cz + 0.9f, 0.0f, c);
     }
     {   float pdx[16], pdz[16]; for (int k = 0; k < 16; k++) { pdx[k] = POND_X + cosf(k * 0.3927f) * POND_R; pdz[k] = POND_Z + sinf(k * 0.3927f) * POND_R; }       // pond: 8 quads fanned from the centre
-        glColor(shade(COL(5, 14, 27), lightf)); for (int k = 0; k < 16; k += 2) { glVertex3v16(M(POND_X), M(0.02f), M(POND_Z)); glVertex3v16(M(pdx[k]), M(0.02f), M(pdz[k])); glVertex3v16(M(pdx[k + 1]), M(0.02f), M(pdz[k + 1])); glVertex3v16(M(pdx[(k + 2) & 15]), M(0.02f), M(pdz[(k + 2) & 15])); } }
+        glColor(shade(COL(5, 14, 27), lightf)); for (int k = 0; k < 16; k += 2) { glVertex3v16(M(POND_X), M(-0.05f), M(POND_Z)); glVertex3v16(M(pdx[k]), M(-0.05f), M(pdz[k])); glVertex3v16(M(pdx[k + 1]), M(-0.05f), M(pdz[k + 1])); glVertex3v16(M(pdx[(k + 2) & 15]), M(-0.05f), M(pdz[(k + 2) & 15])); } }
     }
-    for (int i = 0; i < nbx; i++) if (loc >= LOC_AREA ? (bx[i].y1 > 0.05f && !(bx[i].x0 > px + 30 || bx[i].x1 < px - 30 || bx[i].z0 > pz + 30 || bx[i].z1 < pz - 30)) : !(loc && bx[i].z0 >= rb_z1 - 0.01f)) fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    for (int i = 0; i < nbx; i++) {
+        if (loc >= LOC_AREA && bx[i].y1 <= 0.05f) continue;
+        if (loc && loc < LOC_AREA && bx[i].z0 >= rb_z1 - 0.01f) continue;
+        if (w_cull(bx[i].x0, bx[i].z0, bx[i].x1, bx[i].z1, 0.5f)) continue;
+        fbox(bx[i].x0, bx[i].y0, bx[i].z0, bx[i].x1, bx[i].y1, bx[i].z1, bx[i].col);
+    }
     if (!loc) {
     for (int j = 0; j < MH_PH; j++) for (int i = 0; i < MH_PW; i++) {        // crops grow as boxes
         const MhPlot *p = &sv.farm_plots.p[j * MH_PW + i]; if (p->state != P_PLANTED) continue; float cx = -7.0f + i * 2.0f, cz = 6.0f + j * 2.0f; int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1);
+        if (w_cull(cx - 0.45f, cz - 0.45f, cx + 0.45f, cz + 0.45f, 0.5f)) continue;
         u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.45f * g, 0.0f, cz - 0.45f * g, cx + 0.45f * g, 0.2f + 0.7f * g, cz + 0.45f * g, c);
     }
     {   float a = frames * 0.03f, cs = cosf(a), sn = sinf(a), bz = -15.4f;        // windmill blades: four crossed slats turning on the front of the tower
@@ -457,18 +480,18 @@ static void draw_world(float ex, float ey, float ez, float tx, float ty, float t
     }
     glEnd();
     glBegin(GL_QUADS);
-    if (!loc) for (int i = 0; i < 3; i++) draw_pig(i);
-    if (!loc) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
+    if (!loc) for (int i = 0; i < 3; i++) if (!w_cull(pig[i].x - 0.5f, pig[i].z - 0.5f, pig[i].x + 0.5f, pig[i].z + 0.6f, 0.5f)) draw_pig(i);
+    if (!loc && !w_cull(SHOP_X - 0.5f, SHOP_Z - 1.9f, SHOP_X + 0.5f, SHOP_Z - 0.9f, 0.5f)) draw_person(SHOP_X, SHOP_Z - 1.4f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_STORE) draw_person(0, -3.1f, 0, 0, COL(26, 8, 8), COL(8, 8, 12), 0);
     if (loc == LOC_BANK) draw_person(0, -3.1f, 0, 0, COL(8, 10, 22), COL(8, 8, 12), 0);
     if (loc >= LOC_AREA && forage_ok(area_i)) { if (forageDay[area_i] != sv.clk.day) { forageDay[area_i] = sv.clk.day; forageMask[area_i] = 0; } const MhArea *A = &MH_AREAS[area_i];
         for (int k = 0; k < 6; k++) { int cx, cz; if ((forageMask[area_i] >> k) & 1 || !forage_cell(area_i, k, &cx, &cz)) continue; float fx = (cx + 0.5f - A->w * 0.5f) * CS, fz = (cz + 0.5f - A->h * 0.5f) * CS;
-            if (dist2(px, pz, fx, fz) < 30 * 30) fbox(fx - 0.25f, 0.0f, fz - 0.25f, fx + 0.25f, 0.5f, fz + 0.25f, COL(28, 10, 24)); } }
-    if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; if (p->state != P_PLANTED) continue; float cx = area_x(p->x) + CS * 0.5f, cz = area_z(p->z) + CS * 0.5f; if (dist2(px, pz, cx, cz) > 30 * 30) continue;
+            if (!w_cull(fx - 0.25f, fz - 0.25f, fx + 0.25f, fz + 0.25f, 0.4f)) fbox(fx - 0.25f, 0.0f, fz - 0.25f, fx + 0.25f, 0.5f, fz + 0.25f, COL(28, 10, 24)); } }
+    if (loc == LOC_AREA) for (int i = 0; i < nafp; i++) { const AFPlot *p = &afp[i]; if (p->state != P_PLANTED) continue; float cx = area_x(p->x) + CS * 0.5f, cz = area_z(p->z) + CS * 0.5f; if (w_cull(cx - 0.4f, cz - 0.4f, cx + 0.4f, cz + 0.4f, 0.4f)) continue;
         int dd = MH_CROPS[p->crop].days; float g = 0.15f + 0.85f * p->age / (dd ? dd : 1); u16 c = p->age >= dd ? MH_CROPS[p->crop].col : COL(6, 20, 5); fbox(cx - 0.4f * g, 0.0f, cz - 0.4f * g, cx + 0.4f * g, 0.2f + 0.6f * g, cz + 0.4f * g, c); }
-    if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && dist2(px, pz, vilx[i], vilz[i]) < 30 * 30) { draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
+    if (loc >= LOC_AREA) for (int i = 0; i < MH_NVIL; i++) if (vArea[i] == area_i + 1 && !w_cull(vilx[i] - 0.5f, vilz[i] - 0.5f, vilx[i] + 0.5f, vilz[i] + 0.5f, 0.5f)) { draw_person(vilx[i], vilz[i], atan2f(px - vilx[i], pz - vilz[i]), 0, MH_VILS[i].shirt & 0x7fff, MH_VILS[i].pants & 0x7fff, 0);
         { int hh = love_hearts(&love, i); if (hh >= 1) { float hop = 0.05f * sinf(frames * 0.15f + i); u16 hc = love.spouse == i + 1 ? COL(31, 25, 4) : hh >= 8 ? COL(31, 6, 12) : COL(26, 12, 18); fbox(vilx[i] - 0.09f, 2.25f + hop, vilz[i] - 0.05f, vilx[i] + 0.09f, 2.37f + hop, vilz[i] + 0.05f, hc); if (hh >= 5) fbox(vilx[i] - 0.05f, 2.37f + hop, vilz[i] - 0.05f, vilx[i] + 0.05f, 2.43f + hop, vilz[i] + 0.05f, hc); } } }
-    if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0]) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
+    if (!loc) for (int i = 0; i < MH_NNPC; i++) if (mh_npc[i].name[0] && !w_cull(mh_npc[i].x - 0.5f, mh_npc[i].z - 0.5f, mh_npc[i].x + 0.5f, mh_npc[i].z + 0.5f, 0.5f)) draw_person(mh_npc[i].x, mh_npc[i].z, atan2f(px - mh_npc[i].x, pz - mh_npc[i].z), 0, mh_npc[i].shirt & 0x7fff, mh_npc[i].pants & 0x7fff, 0);
     draw_person(px, pz, hd, walkAnim, COL(8, 14, 26), COL(5, 6, 12), sv.bag.s[act].id && MH_ITEMS[sv.bag.s[act].id].kind == K_TOOL ? sv.bag.s[act].id : 0);
     glEnd(); glFlush(0);
 }

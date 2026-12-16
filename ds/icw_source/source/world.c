@@ -1408,6 +1408,14 @@ static void car_step(float gas, float brake, float steer)
     if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
 }
 static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; }
+// View-cone test in the ground plane: (dx, dz) from the camera, forward (fx, fz), rad = object radius.
+static int in_view(float dx, float dz, float fx, float fz, float rad)
+{
+    float fwd = dx * fx + dz * fz;
+    if (fwd < -rad) return 0;
+    float lat = dz * fx - dx * fz; if (lat < 0) lat = -lat;
+    return lat <= (fwd > 0 ? fwd * 0.65f : 0.0f) + rad + 1.0f;
+}
 static void car_draw(void)
 {
     glPushMatrix();
@@ -1826,23 +1834,33 @@ void world_run(u16 *subfb, int player)
          * phone on the bottom screen swims with it (see wobble_fb). */
         if (drunk_level() == 2) glRotateZ(sinf(frame * 0.13f) * 3.2f + sinf(frame * 0.07f) * 1.6f);
         for (int q = 0; q < 4; q++) {
+            float qx0 = QC[q][0] - 20.0f, qx1 = QC[q][0] + 20.0f, qz0 = QC[q][1] - 20.0f, qz1 = QC[q][1] + 20.0f;
+            float ddx = camx < qx0 ? qx0 - camx : (camx > qx1 ? camx - qx1 : 0.0f);
+            float ddz = camz < qz0 ? qz0 - camz : (camz > qz1 ? camz - qz1 : 0.0f);
+            if (ddx * ddx + ddz * ddz > 1600.0f) continue;            /* beyond the 40 m far plane */
+            float c0 = (qx0 - camx) * scy + (qz0 - camz) * ccy, c1 = (qx1 - camx) * scy + (qz0 - camz) * ccy;
+            float c2 = (qx0 - camx) * scy + (qz1 - camz) * ccy, c3 = (qx1 - camx) * scy + (qz1 - camz) * ccy;
+            if (c0 < -12.0f && c1 < -12.0f && c2 < -12.0f && c3 < -12.0f) continue;   /* behind the camera */
             glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
         }
         for (int i = 0; i < dd->nb; i++) {
             const Bldg *b = &dd->b[i];
             float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
-            if ((bx - px) * (bx - px) + (bz - pz) * (bz - pz) > 2300.0f) continue;
+            if ((bx - px) * (bx - px) + (bz - pz) * (bz - pz) > 1024.0f) continue;
+            { float bw = (b->x1 - b->x0) * 0.5f, bd = (b->z1 - b->z0) * 0.5f;
+              if (!in_view(bx - camx, bz - camz, scy, ccy, (bw > bd ? bw : bd) + 1.5f)) continue; }
             glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
         }
         lights_on();
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
-        car_draw();
-        if (!in_car) draw_wrestler(me, px, pz, pyaw, &pp, 2);
+        { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
+        if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
         for (int i = 0; i < nn; i++) {
             if (!npc_out(N[i].d)) continue;
             float ex = N[i].x - ox, ez = N[i].z - oz;
-            if (N[i].lk == me || ex * ex + ez * ez > 400.0f) continue;
+            if (N[i].lk == me || ex * ex + ez * ez > 196.0f) continue;
+            if (!in_view(N[i].x - camx, N[i].z - camz, scy, ccy, 1.2f)) continue;
             Pose np;
             if (N[i].down) {                        /* knocked down: low on the ground, arms out, not moving */
                 memset(&np, 0, sizeof np);

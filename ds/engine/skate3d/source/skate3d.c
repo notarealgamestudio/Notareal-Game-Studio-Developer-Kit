@@ -1792,7 +1792,7 @@ static void skate_draw(void)
         draw_board(lift);
         board_pitch_extra = savedp;
         glPopMatrix(1);
-        draw_wrestler(skater, 0, 0, 80 + byaw, &p, 2);
+        wr_lod = scene ? 1 : 0; draw_wrestler(skater, 0, 0, 80 + byaw, &p, 2); wr_lod = 0;
         if (special >= 100) {                             /* full meter: gold gleam orbiting the skater */
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7)); glBindTexture(0, 0);
             for (int i = 0; i < 4; i++) { float a = frame * 0.16f + i * 1.5708f, gx0 = cosf(a) * 0.34f, gz0 = sinf(a) * 0.34f, gy0 = 0.45f + sinf(frame * 0.22f + i * 1.7f) * 0.18f;
@@ -1808,7 +1808,7 @@ static void skate_draw(void)
         glPushMatrix();
         glTranslatef(sx * SC, sy * SC, sz * SC);
         glRotateY(yawvis);
-        draw_wrestler(skater, 0, 0, 80, &p, 2);
+        wr_lod = scene ? 1 : 0; draw_wrestler(skater, 0, 0, 80, &p, 2); wr_lod = 0;
         glPopMatrix(1);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5)); glBindTexture(0, 0);
         glPushMatrix();
@@ -3008,7 +3008,7 @@ static void dancer(int i, float x, float z, float yaw, float ph)
     solve_legs(&p, h, 0.985f * h, 3 + 5 * sinf(t), 3 - 5 * sinf(t), 6, 0);
     p.py += 0.015f * sinf(t * 2);
     glPushMatrix(); glTranslatef(x * SC, 0.5f * SC, z * SC);
-    draw_wrestler(&dancer_look[i], 0, 0, yaw, &p, 9 + i);
+    wr_lod = 1; draw_wrestler(&dancer_look[i], 0, 0, yaw, &p, 9 + i); wr_lod = 0;
     glPopMatrix(1);
 }
 static void leaf(float hx, float hz, float dir, float ang)

@@ -22,7 +22,7 @@ typedef struct { float y, rx, rz, oz; } Ring;
 // Smooth-shaded tube through a list of elliptical rings (x radius, z radius, forward offset).
 static void lathe(const Ring *r, int n, u16 col, float k)
 {
-    int SEG = LOD ? 5 : 8;
+    int SEG = LOD ? 4 : 8;
     mat_col(col);
     BEGIN(GL_QUADS);
     for (int i = 0; i < n - 1; i++)
@@ -54,7 +54,7 @@ static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16
 // Head: an ellipsoid lathe wrapped with the character's face map (photo wraps are 128x128, painted ones 64x64).
 static void head(const Look *lk)
 {
-    const int SEG = LOD ? 8 : 12, RING = LOD ? 4 : 8;
+    const int SEG = LOD ? 6 : 12, RING = LOD ? 3 : 8;
     const float H = 0.27f, RX = 0.094f, RZ = 0.106f;
     const int TS = lk->face2x ? 2 : 1;
     float xs = XS, zs = ZS; XS = ZS = 1;

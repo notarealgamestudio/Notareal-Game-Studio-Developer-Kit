@@ -1212,6 +1212,14 @@ static void mk_mountains(void)
         }
     }
 }
+static float cam_sx, cam_sz;    // camera world position, for culling to the 20 m far plane
+static int near_p(float x, float z, float r) { float dx = x - px, dz = z - pz; return dx * dx + dz * dz <= r * r; }
+static int near_box(float x0, float x1, float z0, float z1, float r)
+{
+    float dx = px < x0 ? x0 - px : (px > x1 ? px - x1 : 0.0f);
+    float dz = pz < z0 ? z0 - pz : (pz > z1 ? pz - z1 : 0.0f);
+    return dx * dx + dz * dz <= r * r;
+}
 static void draw_mountains(void)
 {
     int cy = (int)(cosf(camyaw) * 4096.0f), sy = (int)(sinf(camyaw) * 4096.0f), og = iv16(py);
@@ -1245,9 +1253,13 @@ static void draw_terrain(void)
     if (psx < 0) psx = 0; if (psx > GRID - 1) psx = GRID - 1;
     if (psz < 0) psz = 0; if (psz > GRID - 1) psz = GRID - 1;
     secCount = 0;
+    int csx = (int)((cam_sx + SPAN * 0.5f) / 24.0f), csz = (int)((cam_sz + SPAN * 0.5f) / 24.0f);
+    if (csx < 0) csx = 0; if (csx > GRID - 1) csx = GRID - 1;
+    if (csz < 0) csz = 0; if (csz > GRID - 1) csz = GRID - 1;
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
-    for (int sz = psz - radius; sz <= psz + radius; sz++)
-    for (int sx = psx - radius; sx <= psx + radius; sx++)
+    // The far plane clips at 20 m from the camera: only the 3x3 sectors around the camera can be seen.
+    for (int sz = csz - 1; sz <= csz + 1; sz++)
+    for (int sx = csx - 1; sx <= csx + 1; sx++)
     {
         if (sx < 0 || sz < 0 || sx >= GRID || sz >= GRID) continue;
         int ddx = sx - psx, ddz = sz - psz;
@@ -1321,13 +1333,15 @@ static void build_trees(void)
 }
 static void draw_trees(void)
 {
-    int rng = radius * 24 + 12, px16 = iv16(px), pz16 = iv16(pz);
+    int px16 = iv16(px), pz16 = iv16(pz), rng = 24;
+    int cx16 = iv16(cam_sx), cz16 = iv16(cam_sz);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBegin(GL_TRIANGLES);
     for (int i = 0; i < ntree; i++)
     {
         int dx = tx[i] - px16, dz = tz[i] - pz16;
-        if (dx * dx + dz * dz > (rng * VUNIT) * (rng * VUNIT)) continue;
+        int ddx = tx[i] - cx16, ddz = tz[i] - cz16;
+        if (ddx * ddx + ddz * ddz > (rng * VUNIT) * (rng * VUNIT)) continue;
         tree_cones(dx, ty[i] - iv16(py), dz, tsc[i] - 1, tseed[i]);
     }
     glEnd();
@@ -1335,7 +1349,8 @@ static void draw_trees(void)
     for (int i = 0; i < ntree; i++)
     {
         int dx = tx[i] - px16, dz = tz[i] - pz16;
-        if (dx * dx + dz * dz > (rng * VUNIT) * (rng * VUNIT)) continue;
+        int ddx = tx[i] - cx16, ddz = tz[i] - cz16;
+        if (ddx * ddx + ddz * ddz > (rng * VUNIT) * (rng * VUNIT)) continue;
         qbox_sc((float)dx / VUNIT, (float)(ty[i] - iv16(py)) / VUNIT, (float)dz / VUNIT, 0.16f, 2.0f, 0.16f, 0.0f, 1.0f, RGB15(12, 8, 4) | BIT(15));
     }
     glEnd();
@@ -1349,6 +1364,7 @@ static void build_ring(void)
 // ------------------------------------------------------------------ the husk, its club, the chest and Ash's sword
 static void draw_chest(void)
 {
+    if (!near_p(chest.x, chest.z, 26.0f)) return;
     float cx = chest.x - px, cz = chest.z - pz, cy = ground(chest.x, chest.z) - py;
     u16 wood = RGB15(16, 9, 4) | BIT(15), trim = RGB15(26, 20, 6) | BIT(15);
     qbox_sc(cx, cy, cz, 0.45f, 0.52f, 0.32f, 0.0f, 1.0f, wood);                  // body
@@ -1374,6 +1390,7 @@ static void draw_foe(int i)
 {
     Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
     if (f->state == FOE_DEAD && f->t > 3.2f) return;
+    if (!near_p(f->x, f->z, 26.0f)) return;
     float sc = k->scale, fx = f->x - px, fz = f->z - pz, fy = f->y - py;
     float s = sinf(f->yaw), c = cosf(f->yaw), bob = sinf(f->anim * 2.0f) * 0.05f * sc;
     int brute = (f->kind == FOE_BRUTE);
@@ -1459,6 +1476,7 @@ static void draw_arrows(void)
     {
         Arrow *a = &arrow[i];
         if (!a->live) continue;
+        if (!near_p(a->x, a->z, 26.0f)) continue;
         float ay = atan2f(a->vx, -a->vz), s = sinf(ay), c = cosf(ay);
         qbox_sc(a->x - px, a->y - py, a->z - pz, 0.012f, 0.012f, 0.30f, s, -c, RGB15(24, 20, 12) | BIT(15));
     }
@@ -1466,6 +1484,7 @@ static void draw_arrows(void)
 
 static void draw_fire(void)
 {
+    if (!near_p(fire.x, fire.z, 26.0f)) return;
     float cx = fire.x - px, cz = fire.z - pz, cy = ground(fire.x, fire.z) - py;
     u16 log = RGB15(9, 5, 3) | BIT(15);
     qbox_sc(cx, cy + 0.02f, cz, 0.55f, 0.11f, 0.13f, 0.5f, 0.866f, log);
@@ -1481,7 +1500,7 @@ static void draw_shrine(void)
     for (int i = 0; i < SHRINE_N; i++)
     {
         float cx = shrine[i].x - px, cz = shrine[i].z - pz;
-        if (cx * cx + cz * cz > 115.0f * 115.0f) continue;
+        if (cx * cx + cz * cz > 30.0f * 30.0f) continue;
         float cy = ground(shrine[i].x, shrine[i].z) - py;
         u16 glow = shrine[i].done ? (RGB15(8, 26, 30) | BIT(15)) : (RGB15(31, 16, 4) | BIT(15));
         qbox_sc(cx, cy, cz, 1.60f, 0.25f, 1.60f, 0.0f, 1.0f, stone2);              // base slab
@@ -1492,6 +1511,7 @@ static void draw_shrine(void)
 }
 static void draw_tower(void)
 {
+    if (!near_p(tower.x, tower.z, 26.0f)) return;
     float cx = tower.x - px, cz = tower.z - pz, cy = ground(tower.x, tower.z) - py;
     u16 stone = RGB15(13, 14, 16) | BIT(15), band = RGB15(19, 20, 22) | BIT(15);
     u16 light = tower.done ? (RGB15(31, 22, 6) | BIT(15)) : (RGB15(12, 9, 6) | BIT(15));
@@ -1503,17 +1523,25 @@ static void draw_tower(void)
 // The things Steve left behind. They are only missions for Stevie; for Ash they are just things in the grass.
 static void draw_tokens(void)
 {
-    float cx, cz, cy;
-    cx = lantern.x - px; cz = lantern.z - pz; cy = ground(lantern.x, lantern.z) - py;
-    qbox_sc(cx, cy, cz, 0.07f, 1.05f, 0.07f, 0.0f, 1.0f, RGB15(9, 7, 5) | BIT(15));
-    qbox_sc(cx, cy + 1.05f, cz, 0.16f, 0.24f, 0.16f, 0.0f, 1.0f,
-            lantern.found ? (RGB15(12, 12, 10) | BIT(15)) : (RGB15(31, 26, 10) | BIT(15)));
-    cx = coat.x - px; cz = coat.z - pz; cy = ground(coat.x, coat.z) - py;
-    qbox_sc(cx, cy + 0.04f, cz, 0.42f, 0.12f, 0.30f, 0.30f, 0.953f,
-            coat.found ? (RGB15(12, 9, 7) | BIT(15)) : (RGB15(21, 12, 8) | BIT(15)));
-    cx = letter.x - px; cz = letter.z - pz; cy = ground(letter.x, letter.z) - py;
-    qbox_sc(cx, cy + 0.02f, cz, 0.20f, 0.03f, 0.14f, 0.20f, 0.98f,
-            letter.found ? (RGB15(14, 13, 11) | BIT(15)) : (RGB15(29, 27, 22) | BIT(15)));
+    if (near_p(lantern.x, lantern.z, 26.0f))
+    {
+        float cx = lantern.x - px, cz = lantern.z - pz, cy = ground(lantern.x, lantern.z) - py;
+        qbox_sc(cx, cy, cz, 0.07f, 1.05f, 0.07f, 0.0f, 1.0f, RGB15(9, 7, 5) | BIT(15));
+        qbox_sc(cx, cy + 1.05f, cz, 0.16f, 0.24f, 0.16f, 0.0f, 1.0f,
+                lantern.found ? (RGB15(12, 12, 10) | BIT(15)) : (RGB15(31, 26, 10) | BIT(15)));
+    }
+    if (near_p(coat.x, coat.z, 26.0f))
+    {
+        float cx = coat.x - px, cz = coat.z - pz, cy = ground(coat.x, coat.z) - py;
+        qbox_sc(cx, cy + 0.04f, cz, 0.42f, 0.12f, 0.30f, 0.30f, 0.953f,
+                coat.found ? (RGB15(12, 9, 7) | BIT(15)) : (RGB15(21, 12, 8) | BIT(15)));
+    }
+    if (near_p(letter.x, letter.z, 26.0f))
+    {
+        float cx = letter.x - px, cz = letter.z - pz, cy = ground(letter.x, letter.z) - py;
+        qbox_sc(cx, cy + 0.02f, cz, 0.20f, 0.03f, 0.14f, 0.20f, 0.98f,
+                letter.found ? (RGB15(14, 13, 11) | BIT(15)) : (RGB15(29, 27, 22) | BIT(15)));
+    }
 }
 // Steve is only half there: drawn in its own polygon batch at low alpha, and it bobs, so it reads as a ghost.
 static void draw_steve(void)
@@ -1533,8 +1561,8 @@ static void draw_steve(void)
 static void draw_old_man(void)
 {
     if (ghostStage > 0 || hp <= 0.0f) return;
+    if (!near_p(steveX, steveZ, 26.0f)) return;
     float cx = steveX - px, cz = steveZ - pz;
-    if (cx * cx + cz * cz > 110.0f * 110.0f) return;
     float cy = ground(steveX, steveZ) - py;
     u16 robe = RGB15(15, 14, 12) | BIT(15), pale = RGB15(27, 23, 19) | BIT(15);
     u16 hair = RGB15(28, 28, 29) | BIT(15), staff = RGB15(11, 7, 4) | BIT(15);
@@ -1552,7 +1580,7 @@ static void draw_old_man(void)
 static void draw_horse(void)
 {
     float hx = riding ? 0.0f : horseX - px, hz = riding ? 0.0f : horseZ - pz;
-    if (!riding && hx * hx + hz * hz > 110.0f * 110.0f) return;
+    if (!riding && !near_p(horseX, horseZ, 26.0f)) return;
     float hy = riding ? 0.0f : ground(horseX, horseZ) - py;
     float hyaw = riding ? yaw : horseYaw;
     float s = sinf(hyaw), c = cosf(hyaw), fx = s, fz = -c, sx = c, sz = -s;
@@ -1578,7 +1606,7 @@ static void draw_herbs(void)
     {
         if (herb[i].found) continue;
         float cx = herb[i].x - px, cz = herb[i].z - pz;
-        if (cx * cx + cz * cz > 70.0f * 70.0f) continue;
+        if (cx * cx + cz * cz > 30.0f * 30.0f) continue;
         float cy = ground(herb[i].x, herb[i].z) - py;
         qbox_sc(cx, cy, cz, 0.16f, 0.12f, 0.16f, 0.0f, 1.0f, RGB15(4, 19, 6) | BIT(15));
         qbox_sc(cx, cy + 0.10f, cz, 0.04f, 0.20f, 0.04f, 0.5f, 0.866f, RGB15(11, 28, 8) | BIT(15));
@@ -1596,7 +1624,7 @@ static void wbox(float x0, float x1, float z0, float z1, float y0, float y1, u16
 static void draw_dungeon(int d)
 {
     const DunGeo *g = &DUN[d];
-    if (px < g->x0 - 110.0f || px > g->x1 + 110.0f || pz < g->z0 - 110.0f || pz > g->z1 + 110.0f) return;
+    if (!near_box(g->x0, g->x1, g->z0, g->z1, 30.0f)) return;
     float cxw = (g->x0 + g->x1) * 0.5f, y = g->y;
     u16 stone = g->stone, stone2 = g->stone2, trim = g->trim, gateCol = g->gateCol,
         cyan = g->runeOn, runeOff = g->runeOff, heart = g->heart;
@@ -1688,7 +1716,7 @@ static void draw_guardian(int d)
 {
     const GuardState *gs = &guard[d];
     float cx = gs->x - px, cz = gs->z - pz;
-    if (cx * cx + cz * cz > 110.0f * 110.0f) return;
+    if (!near_p(gs->x, gs->z, 30.0f)) return;
     float cy = DUN[d].y - py;
     u16 bark, moss, stone;
     if (d == 0) { bark = RGB15(11, 9, 6) | BIT(15); moss = RGB15(6, 19, 8) | BIT(15); stone = RGB15(15, 16, 15) | BIT(15); }
@@ -1743,7 +1771,7 @@ static void draw_memories(void)
     {
         if ((memoryMask >> i) & 1) continue;
         float cx = MEM_X[i] - px, cz = MEM_Z[i] - pz;
-        if (cx * cx + cz * cz > 95.0f * 95.0f) continue;
+        if (cx * cx + cz * cz > 30.0f * 30.0f) continue;
         float cy = ground(MEM_X[i], MEM_Z[i]) - py;
         float bob = sinf(frames * 0.07f + i) * 0.12f;
         u16 glow = RGB15(30, 27, 12) | BIT(15), core = RGB15(9, 27, 30) | BIT(15);
@@ -1757,7 +1785,7 @@ static void draw_beacon(void)
     float tx, tz; const char *label;
     if (!mission_target(&tx, &tz, &label)) return;
     float dx = tx - px, dz = tz - pz;
-    if (dx * dx + dz * dz > 210.0f * 210.0f) return;
+    if (dx * dx + dz * dz > 26.0f * 26.0f) return;
     float gy = ground(tx, tz) - py;
     float pulse = 0.82f + 0.18f * sinf(frames * 0.12f);
     u16 gold = RGB15(31, 26, 8) | BIT(15), base = shade(gold, 14);
@@ -1772,6 +1800,7 @@ static void draw_ruins_and_player(void)
     glColor(RGB15(16, 16, 14) | BIT(15));
     for (int i = 0; i < 4; i++)
     {
+        if (!near_p(PILL[i].x, PILL[i].z, 26.0f)) continue;
         const Pillar *p = &PILL[i]; float gy = ground(p->x, p->z);
         int bx = iv16(p->x - px), bz = iv16(p->z - pz), rr = (int)(p->r * VUNIT);
         for (int a = 0; a < 6; a++)
@@ -1792,7 +1821,10 @@ static void draw_ruins_and_player(void)
     glEnd();
     glBegin(GL_QUADS);
     for (int i = 0; i < 4; i++)
+    {
+        if (!near_p(PILL[i].x, PILL[i].z, 26.0f)) continue;
         qbox_sc(PILL[i].x - px, ground(PILL[i].x, PILL[i].z) + 6.9f - py, PILL[i].z - pz, PILL[i].r * 1.2f, 0.35f, PILL[i].r * 1.2f, 0.2955f, 0.9553f, RGB15(14, 15, 16) | BIT(15));
+    }
     draw_beacon();
     draw_chest();
     draw_tokens();
@@ -2568,6 +2600,7 @@ static void render(void)
     // its offset from him and looks at the origin. Absolute world coordinates would overflow 20.12 fixed point.
     gluLookAt((ex - px) * SC, (ey - py) * SC, (ez - pz) * SC, 0.0f, eyeH * SC, 0.0f, 0.0f, 1.0f, 0.0f);
 
+    cam_sx = ex; cam_sz = ez;
     draw_mountains();
     if (grassTex) { glEnable(GL_TEXTURE_2D); glBindTexture(0, grassTex); }
     glBegin(GL_QUADS); draw_terrain(); glEnd();

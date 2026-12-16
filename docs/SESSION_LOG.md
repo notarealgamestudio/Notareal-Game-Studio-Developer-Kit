@@ -1,3 +1,51 @@
+## 2026-12-16 - Freebuff - WP-7.124: stop 3D geometry flicker in the four DS games (DraStic)
+
+Owner: "review the games and how the walls and ground and objects of the 3D worlds things seem to flash rapidly
+reappearing and disappearing" / where: DS games on the handheld (DraStic) / games: Legend of Stevie, ICW, Tony
+Soprano Pro Skater, Moonlight Holler.
+
+1. **Cause found: every game sent more than the DS accepts per frame.** The DS 3D engine takes at most 2048 polygons
+   and 6144 vertices per frame and drops the rest silently, so which walls, ground and objects survive changes from
+   frame to frame. Per-frame counts measured in DeSmuME probes on the shipped builds with temporary vertex counters
+   (`V()` / `glVertex3v16`, read through ELF symbols): **Legend of Stevie** 4,248 polys / 16,320 verts at spawn;
+   **ICW town** 10,632 verts; **Tony** intro cutscene 6,448 verts (park play about 2,950); **Moonlight Holler** farm
+   3,440 verts (all boxes in the world drawn, no cull) and area 5 5,356 verts. Much of the Stevie load was geometry
+   far past the 20 m far plane: 25 terrain sectors (900 quads) and trees out to 60 m while the camera can only see
+   3x3 sectors / ~20 m, and all 3 dungeons passed a bounding-box test 110 m wide around a 40 m footprint, so all
+   three drew from the spawn; shrines/guardians were culled at 110-115 m, and foes, tower, tokens, chest, beacon,
+   horse, old man and memories had no tight distance cull.
+2. **Stevie (`ds/engine/stevie3d/source/main.c`).** Terrain draws only the 3x3 sectors around the camera sector;
+   trees only within 24 m of the camera; `near_p()` / `near_box()` helpers cull every prop to 26 m of the player
+   (guardians and shrines 30 m, dungeons by distance to their footprint 30 m), tokens culled per item. Result:
+   **1,170 polys / 4,536 verts** at spawn, **1,028-1,100 polys / 4,112-4,388 verts** at dungeon spots.
+3. **ICW (`ds/icw_source/source/world.c`, `wrestler.c`).** Ground quadrants are skipped when past the 40 m far plane
+   or wholly behind the camera; buildings cull at 32 m plus a view-cone test (`in_view()`); the pickup draws only
+   within 40 m or while driven; NPCs cull at 14 m plus the view cone; the town player and NPCs use the far wrestler
+   body, and the far model's ring/torso segments are cut (lathe 5->4, bust 6->4, head 8x4 -> 6x3). Result: town
+   frame **4,856 verts** at spawn (was 10,632).
+4. **Tony (`ds/engine/skate3d/source/skate3d.c`, `wrestler.c`).** Same far-model cut; the cutscene skater and the
+   club dancers use the far body, taking the 6,448-vertex intro cutscene under the 6,144 limit; park play stays on
+   the full skater (~2,950 verts). N64 file unchanged (`5d95c20bc59aa7a2dc4e06dce28fb2f7`).
+5. **Moonlight Holler (`ds/engine/moonlight3d/source/main.c`).** New `w_cull()` skips a box when farther than 30 m
+   from the player or outside the view cone; applied to world boxes (the farm used to draw every box), farm and
+   area crops, forage boxes, pigs, villagers, farm NPCs and the shopkeeper. Ground layers were only 0.02-0.05 m
+   apart against a 15-bit depth step of about 0.094 m at far 192 m, so the base/dirt/pond heights are now
+   -0.30 / -0.15 / -0.05 m and the far plane is 8 GL (128 m). Result: farm **1,208 verts**, worst area **3,304
+   verts** (was 3,440 / 5,356).
+6. **Builds, pack and checks.** BlocksDS builds: Stevie `nr_stevie3d.nds` 272,260 B `b123108a0c4e161aef7eea798a32c94e`;
+   ICW `icw.nds` 2,267,524 B `d0d1d26066b86c1f012e1494afad8826` (copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds`);
+   Tony via `node ds/tools/build_soprano.js` `glorified_crew.nds` 589,188 B `bb647037ed54ccf3d9d415c9a0d83f45`;
+   Moonlight `nr_moonlight3d.nds` 383,364 B `2cfa5084ae2c949582f1549ce4afde43`. All four copied into
+   `downloads/ROMs_2026-12-15/roms/NDS/`; READMEs updated; zip rebuilt (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip`
+   7,672,806 B md5 `ef88c25291fc91c938270c48941277f9`, `unzip -t` clean). Release ROMs boot in DeSmuME: Stevie counts
+   1,170 / 4,536 on the release ROM, Stevie and Moonlight farm screenshots look unchanged (Moonlight farm crops and
+   layers still drawn), Tony attract screen and ICW title screen draw. Focused tests: test_tasks, test_knowledge,
+   test_fixes, test_rom_markers, test_docs, `gen_taskboard --check`.
+7. **NOT VERIFIED.** DraStic, the RG DS Plus and real hardware were not available here, so the flicker itself was
+   not observed fixed on the device; the cause is inferred from the DS geometry limits and the measured frame
+   counts. Touch input did not register in the headless DeSmuME probe, so ICW town was measured through a temporary
+   `-DWORLD_TEST=0` build and Moonlight through a RAM `scene` write; switching views while walking was not sampled.
+
 ## 2026-12-16 - Freebuff - WP-7.123: ICW cartridge save
 
 Owner: "fix icw cartridge save".

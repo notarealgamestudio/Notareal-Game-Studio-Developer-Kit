@@ -139,3 +139,15 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `foe_kill_check(i)` | shared death path (kills, kindKilled, message, clears status) | call after any chemical or burn damage, not only after a swing |
 | `look_is_wet()` in `chem_apply` | rain/storm counts as carried WATER | gives CHAIN SHOCK with lightning and STEAM BURST with fire |
 | `draw_chem_nodes()` | tall stone pillars with bobbing crystals | keep tall enough (1.6 m) or slopes hide them; call inside `draw_ruins_and_player` |
+
+
+## BoTW shrine puzzles in Legend of Stevie (WP-7.131)
+
+| Name | Purpose | Gotchas |
+| --- | --- | --- |
+| `SHRINE_PUZ[4]` in `source/shrine_data.h` | three glyph offsets and required element per shrine | `req` 0 = any sword hit; otherwise `ELEM_*` from `chem_data.h` |
+| `shrineGlyph[4][3]`, `swHitGlyph[4][3]` | lit glyph bits and per-swing hit guard | reset `swHitGlyph` in `start_swing` |
+| `shrineStamina`, `shrineNeed` | vessel size (+25) and glyphs needed (3) | TUNE rows 70/71; saved in spare slot bits |
+| `shrine_glyphs_done(i)`, `shrine_puzzle_solved(i)` | count lit glyphs and compare with `shrineNeed` | clamp `shrineNeed` to 1..3 |
+| `light_glyph(s, g)` | element check, set bit, progress/solved message | write messages to `msgBuf` so checks can read them |
+| `draw_shrine()` glyph quads | two crossed coloured quads + lit base per glyph | do not use three qboxes per glyph: it pushed frames over one VBlank |

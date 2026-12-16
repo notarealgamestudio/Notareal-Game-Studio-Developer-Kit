@@ -19,6 +19,7 @@
 #include "look_data.h"
 #include "cook_data.h"
 #include "chem_data.h"
+#include "shrine_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -617,6 +618,24 @@ static const char *const SHRINE_NAME[SHRINE_N] =
 };
 static Landmark fire    = { FIRE_X, FIRE_Z, 0 };
 static Landmark shrine[SHRINE_N];
+// BoTW 02 shrine puzzles (shrine_data.h): three glyphs around each pad, optional element lock, saved progress.
+static u8 shrineGlyph[SHRINE_N][SHRINE_GLYPHS];
+static u8 swHitGlyph[SHRINE_N][SHRINE_GLYPHS];
+static float shrineStamina = 25.0f;     // stamina vessel per cleared shrine (TUNE row)
+static int shrineNeed = SHRINE_GLYPHS;  // lit glyphs needed before the pad opens (TUNE row)
+static int shrine_glyphs_done(int i)
+{
+    int n = 0;
+    for (int k = 0; k < SHRINE_GLYPHS; k++) if (shrineGlyph[i][k]) n++;
+    return n;
+}
+static int shrine_puzzle_solved(int i)
+{
+    int n = shrineNeed;
+    if (n < 1) n = 1;
+    if (n > SHRINE_GLYPHS) n = SHRINE_GLYPHS;
+    return shrine_glyphs_done(i) >= n;
+}
 static Landmark tower   = { TOWER_X, TOWER_Z, 0 };
 static float cookT, brewT, coldT;
 static int warm;
@@ -776,6 +795,18 @@ static void start_swing(int heavy)
     if (bi >= 0) yaw = atan2f(foe[bi].x - px, -(foe[bi].z - pz));
     else
     {
+        int bgl = -1, bgs = -1; float bgld = 9.0f;   // an unlit shrine glyph within 3 m
+        for (int s = 0; s < SHRINE_N; s++)
+        {
+            if (shrine[s].done) continue;
+            for (int g = 0; g < SHRINE_GLYPHS; g++)
+            {
+                if (shrineGlyph[s][g]) continue;
+                float gx = shrine[s].x + SHRINE_PUZ[s].g[g].ox - px, gz = shrine[s].z + SHRINE_PUZ[s].g[g].oz - pz;
+                float d2 = gx * gx + gz * gz;
+                if (d2 < bgld) { bgld = d2; bgs = s; bgl = g; }
+            }
+        }
         float bd = 9.0f; int br = -1, bdun = 0;   // an unlit rune stone within 3 m
         for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++)
         {
@@ -790,7 +821,9 @@ static void start_swing(int heavy)
             float dx = guard[d].x - px, dz = guard[d].z - pz, d2 = dx * dx + dz * dz;
             if (d2 < bgd) { bgd = d2; bg = d; }
         }
-        if (br >= 0) yaw = atan2f(DUN[bdun].runeX[br] - px, -(DUN[bdun].runeZ[br] - pz));
+        if (bgl >= 0) yaw = atan2f(shrine[bgs].x + SHRINE_PUZ[bgs].g[bgl].ox - px,
+                                   -(shrine[bgs].z + SHRINE_PUZ[bgs].g[bgl].oz - pz));
+        else if (br >= 0) yaw = atan2f(DUN[bdun].runeX[br] - px, -(DUN[bdun].runeZ[br] - pz));
         else if (bg >= 0) yaw = atan2f(guard[bg].x - px, -(guard[bg].z - pz));
         else if (!chest.open)
         {
@@ -804,6 +837,7 @@ static void start_swing(int heavy)
         swHitG[d] = 0;
         for (int i = 0; i < RUNE_N; i++) swHitRune[d][i] = 0;
     }
+    for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) swHitGlyph[s][g] = 0;
 }
 // Elemental chemistry (chem_data.h): a foe carries one element status; a sword hit looks up how the carried
 // element (or plain rain wetness) reacts with the sword's element. The reaction table decides damage, radius
@@ -990,6 +1024,20 @@ static void light_rune(int d, int i)
     else if (gate_open(d, 1)) { msg = "BOTH RUNES LIT - THE INNER GATE OPENS"; msgT = 3.2f; }
     else { sprintf(msgBuf, "RUNE %d LIT", i + 1); msg = msgBuf; msgT = 2.2f; }
 }
+// Light one shrine glyph with the sword. A glyph with an element requirement refuses any other sword.
+static void light_glyph(int s, int g)
+{
+    if (shrine[s].done || shrineGlyph[s][g]) return;
+    int req = SHRINE_PUZ[s].g[g].req;
+    if (req != ELEM_NONE && swordElem != req)
+    {
+        sprintf(msgBuf, "GLYPH NEEDS %s SWORD", CHEM_NAME[req]); msg = msgBuf; msgT = 2.2f;
+        return;
+    }
+    shrineGlyph[s][g] = 1; svDirty = 1;
+    if (shrine_puzzle_solved(s)) { strcpy(msgBuf, "SHRINE PUZZLE SOLVED - STEP ON THE PAD"); msg = msgBuf; msgT = 3.2f; }
+    else { sprintf(msgBuf, "SHRINE %d GLYPH %d/%d LIT", s + 1, shrine_glyphs_done(s), shrineNeed); msg = msgBuf; msgT = 2.2f; }
+}
 static void hit_guardian(int d, int heavy)
 {
     GuardState *gs = &guard[d];
@@ -1127,14 +1175,17 @@ static void landmarks_update(float dt)
     for (int i = 0; i < SHRINE_N; i++)
     {
         float sx = shrine[i].x - px, sz = shrine[i].z - pz;
-        if (!shrine[i].done && sx * sx + sz * sz < 2.2f * 2.2f)
+        if (shrine[i].done || sx * sx + sz * sz >= 2.2f * 2.2f) continue;
+        if (!shrine_puzzle_solved(i))
         {
-            shrine[i].done = 1;
-            staminaMax += 25.0f; stamina = staminaMax;       // one stamina vessel per shrine, as BoTW gives orbs
-            sprintf(msgBuf, "SHRINE %d CLEARED: STAMINA +25", i + 1);
-            msg = msgBuf; msgT = 3.2f;
-            svDirty = 1;
+            sprintf(msgBuf, "SHRINE %d SEALED - LIGHT ITS GLYPHS", i + 1); msg = msgBuf; msgT = 2.4f;
+            continue;
         }
+        shrine[i].done = 1;
+        staminaMax += shrineStamina; stamina = staminaMax;   // one stamina vessel per shrine, as BoTW gives orbs
+        sprintf(msgBuf, "SHRINE %d CLEARED: STAMINA +%d", i + 1, (int)(shrineStamina + 0.5f));
+        msg = msgBuf; msgT = 3.2f;
+        svDirty = 1;
     }
     float tx = tower.x - px, tz = tower.z - pz;
     if (!tower.done && tx * tx + tz * tz < 2.6f * 2.6f && stamina > 40.0f)
@@ -1510,6 +1561,19 @@ static void combat_update(float dt)
                 float dot = d > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / d : 1.0f;
                 if (dot > (swHeavy ? 0.30f : 0.62f)) { hit_foe(i, swHeavy); swHit[i] = 1; }
             }
+            for (int s = 0; s < SHRINE_N; s++)
+            {
+                if (shrine[s].done) continue;
+                for (int g = 0; g < SHRINE_GLYPHS; g++)
+                {
+                    if (shrineGlyph[s][g] || swHitGlyph[s][g]) continue;
+                    float rx = shrine[s].x + SHRINE_PUZ[s].g[g].ox - px, rz = shrine[s].z + SHRINE_PUZ[s].g[g].oz - pz;
+                    float dd = sqrtf(rx * rx + rz * rz);
+                    if (dd >= (swHeavy ? heavyReach : lightReach) + 0.5f) continue;
+                    float dot = dd > 0.01f ? (rx * sinf(yaw) - rz * cosf(yaw)) / dd : 1.0f;
+                    if (dot > (swHeavy ? 0.10f : 0.35f)) { light_glyph(s, g); swHitGlyph[s][g] = 1; }
+                }
+            }
             for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++)
             {
                 if (runeLit[d][i] || swHitRune[d][i]) continue;
@@ -1870,6 +1934,24 @@ static void draw_shrine(void)
         qbox_sc(cx, cy + 0.25f, cz, 1.15f, 0.35f, 1.15f, 0.0f, 1.0f, stone);       // the pad to stand on
         qbox_sc(cx, cy + 0.60f, cz, 0.22f, 1.30f, 0.22f, 0.0f, 1.0f, stone);       // pedestal
         qbox_sc(cx, cy + 1.90f, cz, 0.34f, 0.20f, 0.34f, 0.0f, 1.0f, glow);       // orange until cleared, teal after
+        for (int g = 0; g < SHRINE_GLYPHS; g++) if (!shrine[i].done)
+        {
+            // Two crossed quads per glyph keep the draw cheap (a full box set here pushed frames over one VBlank).
+            float wx = shrine[i].x + SHRINE_PUZ[i].g[g].ox, wz = shrine[i].z + SHRINE_PUZ[i].g[g].oz;
+            float gx = wx - px, gz = wz - pz;
+            if (gx * gx + gz * gz > 30.0f * 30.0f) continue;
+            float gy = ground(wx, wz) - py;
+            int lit = shrineGlyph[i][g], req = SHRINE_PUZ[i].g[g].req;
+            u16 gc = lit ? (RGB15(8, 26, 30) | BIT(15)) : (req ? CHEM_COL[req] : (RGB15(31, 16, 4) | BIT(15)));
+            float hw = 0.34f, y0 = gy + 0.30f, y1 = gy + 1.25f;
+            v16 ax = floattov16((gx - hw) * SC), bx = floattov16((gx + hw) * SC), zz = floattov16(gz * SC);
+            v16 x1 = floattov16(gx * SC), za = floattov16((gz - hw) * SC), zb = floattov16((gz + hw) * SC);
+            v16 yb = floattov16(y0 * SC), yt = floattov16(y1 * SC);
+            glColor(gc);
+            glVertex3v16(ax, yb, zz); glVertex3v16(bx, yb, zz); glVertex3v16(bx, yt, zz); glVertex3v16(ax, yt, zz); polyCount++; vertCount += 4;
+            glVertex3v16(x1, yb, za); glVertex3v16(x1, yb, zb); glVertex3v16(x1, yt, zb); glVertex3v16(x1, yt, za); polyCount++; vertCount += 4;
+            if (lit) qbox_sc(gx, gy, gz, 0.38f, 0.05f, 0.38f, 0.0f, 1.0f, shade(gc, 20));
+        }
     }
 }
 static void draw_tower(void)
@@ -2583,7 +2665,7 @@ static void shrines_page(void)
             float dx = shrine[i].x - px, dz = shrine[i].z - pz;
             int d = (int)(sqrtf(dx * dx + dz * dz) + 0.5f);
             const char *dir = fabsf(dz) > fabsf(dx) ? (dz < 0 ? "N" : "S") : (dx > 0 ? "E" : "W");
-            sprintf(b, "OPEN %dM %s", d, dir); text(154, y + 10, b, gr);
+            sprintf(b, "OPEN %dM %s G%d/%d", d, dir, shrine_glyphs_done(i), shrineNeed); text(154, y + 10, b, gr);
         }
     }
     sprintf(b, "FOREST: %s", guardianDone[0] ? "RESTORED" : "CORRUPTED");
@@ -3523,7 +3605,9 @@ static void mission_page(void)
 #define TUNE_SKY_TIME  (TUNE_HERO + 9)          // 0 auto, 1 dawn, 2 day, 3 sunset, 4 night
 #define TUNE_WEATHER   (TUNE_HERO + 10)         // 0 auto, 1 clear, 2 cloudy, 3 rain, 4 storm, 5 haze
 #define TUNE_FOG       (TUNE_HERO + 11)         // distance haze percent
-#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 12)   // fight, music, hero, horse, guardians, look
+#define TUNE_SHRINE_STAM (TUNE_HERO + 12)       // stamina vessel per cleared shrine
+#define TUNE_SHRINE_NEED (TUNE_HERO + 13)       // lit glyphs needed to open a shrine pad
+#define TUNE_N         (TUNE_FIGHT_N + MUS_N + 14)   // fight, music, hero, horse, guardians, look, shrines
 #define TUNE_ROWS    11
 #ifndef TUNE_START
 #define TUNE_START   0                      // test hook: -DTUNE_START=48 opens the page at the music rows
@@ -3583,6 +3667,8 @@ static float tune_get(int i)
     if (i == TUNE_SKY_TIME) return (float)lookTimeMode;
     if (i == TUNE_WEATHER) return (float)lookWxMode;
     if (i == TUNE_FOG) return (float)lookFogPct;
+    if (i == TUNE_SHRINE_STAM) return shrineStamina;
+    if (i == TUNE_SHRINE_NEED) return (float)shrineNeed;
     if (i == TUNE_HERO) return (float)hero;
     if (i == TUNE_HORSE_PCT) return horsePct;
     if (i == TUNE_HORSE_SPD) return horseSpd;
@@ -3603,6 +3689,8 @@ static float tune_def(int i)
     if (i == TUNE_SKY_TIME) return 0.0f;
     if (i == TUNE_WEATHER) return 0.0f;
     if (i == TUNE_FOG) return 100.0f;
+    if (i == TUNE_SHRINE_STAM) return 25.0f;
+    if (i == TUNE_SHRINE_NEED) return (float)SHRINE_GLYPHS;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 25.0f;
     if (i == TUNE_HORSE_SPD) return 13.0f;
@@ -3622,6 +3710,8 @@ static float tune_lo(int i)
 {
     if (i == TUNE_SKY_TIME || i == TUNE_WEATHER) return 0.0f;
     if (i == TUNE_FOG) return 10.0f;
+    if (i == TUNE_SHRINE_STAM) return 5.0f;
+    if (i == TUNE_SHRINE_NEED) return 1.0f;
     if (i == TUNE_HERO) return 0.0f;
     if (i == TUNE_HORSE_PCT) return 0.0f;
     if (i == TUNE_HORSE_SPD) return 4.0f;
@@ -3635,6 +3725,8 @@ static float tune_hi(int i)
     if (i == TUNE_SKY_TIME) return 4.0f;
     if (i == TUNE_WEATHER) return 5.0f;
     if (i == TUNE_FOG) return 150.0f;
+    if (i == TUNE_SHRINE_STAM) return 100.0f;
+    if (i == TUNE_SHRINE_NEED) return (float)SHRINE_GLYPHS;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 100.0f;
     if (i == TUNE_HORSE_SPD) return 30.0f;
@@ -3647,6 +3739,8 @@ static float tune_step(int i)
 {
     if (i == TUNE_SKY_TIME || i == TUNE_WEATHER) return 1.0f;
     if (i == TUNE_FOG) return 5.0f;
+    if (i == TUNE_SHRINE_STAM) return 5.0f;
+    if (i == TUNE_SHRINE_NEED) return 1.0f;
     if (i == TUNE_HERO) return 1.0f;
     if (i == TUNE_HORSE_PCT) return 5.0f;
     if (i == TUNE_HORSE_SPD) return 1.0f;
@@ -3670,6 +3764,8 @@ static void tune_set(int i, float v)
         look_mode_changed();
         return;
     }
+    if (i == TUNE_SHRINE_STAM) { shrineStamina = v; svDirty = 1; return; }
+    if (i == TUNE_SHRINE_NEED) { shrineNeed = (int)(v + 0.5f); if (shrineNeed < 1) shrineNeed = 1; if (shrineNeed > SHRINE_GLYPHS) shrineNeed = SHRINE_GLYPHS; svDirty = 1; return; }
     if (i == TUNE_HERO)
     {
         int h = v >= 1.0f;
@@ -3718,6 +3814,8 @@ static const char *tune_label(int i)
     if (i == TUNE_SKY_TIME) return "SKY TIME 0 AUTO";
     if (i == TUNE_WEATHER) return "WEATHER 0 AUTO";
     if (i == TUNE_FOG) return "FOG AMOUNT %";
+    if (i == TUNE_SHRINE_STAM) return "SHRINE STAMINA +";
+    if (i == TUNE_SHRINE_NEED) return "SHRINE GLYPHS NEEDED";
     if (i == TUNE_HERO) return "HERO 0 ASH 1 STEVIE";
     if (i == TUNE_HORSE_PCT) return "HORSE UNLOCK %";
     if (i == TUNE_HORSE_SPD) return "HORSE SPEED";
@@ -4004,15 +4102,22 @@ static void slot_pack(u8 *buf)
     memset(buf, 0, SV_SLOT);
     w32b(buf, SV_SLOT_MAGIC);
     w32b(buf + 8, playFrames);
+    int stamIdx = (int)(shrineStamina / 5.0f + 0.5f);      // 5..100 in steps of 5 -> 1..20 (0 = default 25)
+    if (stamIdx < 1) stamIdx = 5; if (stamIdx > 20) stamIdx = 20;
+    int needCode = shrineNeed == 1 ? 1 : (shrineNeed == 2 ? 2 : 0);   // 0 = 3 glyphs (old saves load 3)
     u8 f0 = (u8)((hero ? 1 : 0) | (stevieUnlocked ? 2 : 0) | (stevieAllDone ? 4 : 0) |
-                 ((ghostStage & 3) << 3) | (slate ? 32 : 0) | (horseTamed ? 64 : 0));
+                 ((ghostStage & 3) << 3) | (slate ? 32 : 0) | (horseTamed ? 64 : 0) | ((stamIdx & 1) << 7));
     u8 f1 = (u8)((ashDone[0] ? 1 : 0) | (ashDone[1] ? 2 : 0) | (ashDone[2] ? 4 : 0) | (ashDone[3] ? 8 : 0) |
-                 (chest.open ? 16 : 0) | (tower.done ? 32 : 0));
+                 (chest.open ? 16 : 0) | (tower.done ? 32 : 0) | ((needCode & 3) << 6));
+    u8 f2x = 0; (void)f2x;
     u8 f2 = (u8)((steDone[0] ? 1 : 0) | (steDone[1] ? 2 : 0) | (steDone[2] ? 4 : 0) | (steDone[3] ? 8 : 0) |
-                 (lantern.found ? 16 : 0) | (coat.found ? 32 : 0) | (letter.found ? 64 : 0));
+                 (lantern.found ? 16 : 0) | (coat.found ? 32 : 0) | (letter.found ? 64 : 0) | (((stamIdx >> 1) & 1) << 7));
     u8 f3 = (u8)((kindKilled[0] ? 1 : 0) | (kindKilled[1] ? 2 : 0) | (kindKilled[2] ? 4 : 0));
-    f3 |= (u8)((swordElem & 7) << 3);              // bits 3-5: sword element
+    f3 |= (u8)((swordElem & 7) << 3);              // bits 3-5: sword element, bits 6-7: shrine stamina bits 2-3
+    f3 |= (u8)(((stamIdx >> 2) & 3) << 6);
     u8 f4 = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) f4 |= (u8)(1 << i);
+    for (int g = 0; g < SHRINE_GLYPHS; g++) if (shrineGlyph[0][g]) f4 |= (u8)(1 << (4 + g));   // bits 4-6: shrine 1 glyphs
+    f4 |= (u8)(((stamIdx >> 4) & 1) << 7);
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
     w16b(buf + 18, (u16)dur); ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
     w16b(buf + 24, (u16)dish_total());
@@ -4027,6 +4132,12 @@ static void slot_pack(u8 *buf)
     buf[81] = (u8)((runeLit[0][0] ? 1 : 0) | (runeLit[0][1] ? 2 : 0) | (runeLit[0][2] ? 4 : 0));
     buf[84] = (u8)((runeLit[1][0] ? 1 : 0) | (runeLit[1][1] ? 2 : 0) | (runeLit[1][2] ? 4 : 0));
     buf[85] = (u8)((runeLit[2][0] ? 1 : 0) | (runeLit[2][1] ? 2 : 0) | (runeLit[2][2] ? 4 : 0));
+    for (int g = 0; g < SHRINE_GLYPHS; g++)
+    {
+        if (shrineGlyph[1][g]) buf[81] |= (u8)(1 << (3 + g));     // shrine 2 glyphs
+        if (shrineGlyph[2][g]) buf[84] |= (u8)(1 << (3 + g));     // shrine 3 glyphs
+        if (shrineGlyph[3][g]) buf[85] |= (u8)(1 << (3 + g));     // shrine 4 glyphs
+    }
     ws16b(buf + 82, f2scale(staminaMax, 10));
     buf[86] = (u8)lookTimeMode; buf[87] = (u8)lookWxMode; buf[88] = (u8)lookFogPct;
     buf[89] = (u8)lookWx;
@@ -4068,6 +4179,20 @@ static void slot_unpack(const u8 *buf)
     hero = f0 & 1;
     stevieUnlocked = (f0 >> 1) & 1; stevieAllDone = (f0 >> 2) & 1;
     ghostStage = (f0 >> 3) & 3; slate = (f0 >> 5) & 1; horseTamed = (f0 >> 6) & 1;
+    {
+        int code = (f1 >> 6) & 3;
+        shrineNeed = code == 1 ? 1 : (code == 2 ? 2 : SHRINE_GLYPHS);
+        int stamIdx = ((f0 >> 7) & 1) | (((f2 >> 7) & 1) << 1) | (((f3 >> 6) & 3) << 2) | (((f4 >> 7) & 1) << 4);
+        shrineStamina = stamIdx >= 1 && stamIdx <= 20 ? 5.0f * (float)stamIdx : 25.0f;
+    }
+    for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) shrineGlyph[s][g] = 0;
+    for (int g = 0; g < SHRINE_GLYPHS; g++)
+    {
+        if ((f4 >> (4 + g)) & 1) shrineGlyph[0][g] = 1;
+        if ((buf[81] >> (3 + g)) & 1) shrineGlyph[1][g] = 1;
+        if ((buf[84] >> (3 + g)) & 1) shrineGlyph[2][g] = 1;
+        if ((buf[85] >> (3 + g)) & 1) shrineGlyph[3][g] = 1;
+    }
     for (int i = 0; i < ASH_N; i++) ashDone[i] = (f1 >> i) & 1;
     chest.open = (f1 >> 4) & 1; chest.t = chest.open ? 1.0f : 0.0f;
     tower.done = (f1 >> 5) & 1;
@@ -4135,6 +4260,8 @@ static void reset_game_state(void)
     chest.open = 0; chest.t = 0.0f;
     tower.done = 0;
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
+    for (int s = 0; s < SHRINE_N; s++) for (int g = 0; g < SHRINE_GLYPHS; g++) shrineGlyph[s][g] = 0;
+    shrineStamina = 25.0f; shrineNeed = SHRINE_GLYPHS;
     memoryMask = 0;
     for (int i = 0; i < 4; i++) guardianDone[i] = 0;
     for (int d = 0; d < DUN_N; d++) for (int i = 0; i < RUNE_N; i++) runeLit[d][i] = 0;

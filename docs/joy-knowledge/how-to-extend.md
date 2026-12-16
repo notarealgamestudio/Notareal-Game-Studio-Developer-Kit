@@ -150,3 +150,14 @@ shield test turns that into the direction of the blow and blocks it when it come
 3. Weather is a source too: `look_is_wet()` (rain or storm) makes a foe with no status count as carrying WATER, so a
    LIGHTNING sword chains between close foes. `CHEM_BURN_DPS` and the freeze lock live in `foe_update`.
 4. Chemistry is not editable on screen yet: add TUNE rows or a data file in a follow-up.
+
+
+## Change a shrine puzzle
+
+1. Edit `ds/engine/stevie3d/source/shrine_data.h`: `SHRINE_PUZ[i].g[k]` has `ox, oz` (metres from the shrine pad) and
+   `req` (`0` any sword hit, or `ELEM_FIRE`/`ELEM_WATER`/`ELEM_ICE`/`ELEM_SHOCK`/`ELEM_WIND`). Glyph colour on screen
+   follows `req` (orange for any, element colour otherwise, teal when lit).
+2. `shrineNeed` (TUNE row `SHRINE GLYPHS NEEDED`, 1-3) is how many glyphs open the pad; `shrineStamina` (TUNE row
+   `SHRINE STAMINA +`, 5-100 step 5) is the vessel reward. Both save in spare slot bits.
+3. Glyph progress saves in spare bits of slot bytes 16 (shrine 1), 81 (shrine 2), 84 (shrine 3) and 85 (shrine 4);
+   keep those bits clear of the dungeon rune bits 0-2.

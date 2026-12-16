@@ -1,3 +1,47 @@
+## 2026-12-16 - Freebuff - WP-7.131: BoTW Handoff 02 shrine puzzles (glyph locks, element requirements, vessels, TUNE rows) in Legend of Stevie
+
+Owner: "continue implementing all the plans until they've all been put into the game" (Handoff 02 v2 after WP-7.130).
+Claim commit `93a449b8` pushed to `main` before the work; it also added WP-7.132 to WP-7.135 to the plan for the
+remaining Handoff 02 v2 areas (enemy camps, eight regions/collectibles/abilities, on-screen data controls, face art).
+
+1. **Scope.** Fourth slice of Handoff 02 v2: proper shrine puzzles and rewards. The build stays a **vertical slice /
+   prototype**, not the complete Handoff 02 game; camps/expanded combat, full regions/dungeons/abilities, edit-on-screen
+   data files and face art are still open (listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`).
+2. **Data table.** New `ds/engine/stevie3d/source/shrine_data.h`: `SHRINE_PUZ[4]` with three glyphs per shrine as
+   pad offsets and required element (0 any; PLATEAU any/any/any; GROVE FIRE/any/any; RIDGE FIRE/ICE/any; EAST
+   FIRE/WATER/ICE).
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `shrineGlyph[4][3]`, `swHitGlyph[4][3]`, `shrineStamina` (25),
+   `shrineNeed` (3), `shrine_glyphs_done`, `shrine_puzzle_solved`, `light_glyph` (element check, progress/solved
+   messages). `start_swing` aim assist prefers an unlit glyph within 3 m; `combat_update` lights glyphs in the swing
+   arc; `landmarks_update` keeps a shrine sealed until enough glyphs are lit and then clears it for `shrineStamina`;
+   `draw_shrine` draws glyphs as two crossed coloured quads plus a lit base; SHRN page shows `G<lit>/<needed>`.
+   TUNE rows `SHRINE STAMINA +` (5-100 step 5) and `SHRINE GLYPHS NEEDED` (1-3), `TUNE_N` 71. Save uses spare bits
+   in slot bytes 12-16 and 81/84/85 (shrine 1 glyphs byte 16 bits 4-6; shrine 2/3/4 glyphs bytes 81/84/85 bits 3-5;
+   glyph count code byte 13 bits 6-7; stamina index byte 12 bit 7, byte 14 bit 7, byte 15 bits 6-7, byte 16 bit 7);
+   old saves load 3 glyphs and +25 stamina; `SV_SLOT` stays 96, settings 224.
+4. **Build and pack.** Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **290,692 B md5
+   `a3773ef4841f36fd08d0c98d073a83cd`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,701,910 B md5
+   `4f151252e9f40dca8e5e9d44daef7f14`, `unzip -t` clean**, NDS md5 inside matches, `README.txt` has WP-7.131); both
+   READMEs updated.
+5. **Seen in DeSmuME.** Release ROM boots title (frame 120). New `ds/engine/stevie3d/shrine_check.py` (release ROM,
+   35 checks, all pass, real A-button swings): sealed pad message; three swings light shrine 1 glyphs with progress
+   and solved messages; stepping on the pad clears shrine 1 (STAM 125); plain sword refused on shrine 2's fire glyph
+   (`GLYPH NEEDS FIRE SWORD`); FIRE stone + swing lights it; save/RETURN TO MENU/slot 1 reload keeps shrine 1 cleared,
+   glyph progress `[1,1,1]`/`[1,0,0]` and FIRE sword; shrine 2 clears (STAM 150); ICE refused on shrine 4's fire glyph
+   and lights its ice glyph; SELECT reaches TUNE, `SHRINE STAMINA +` bumps to 30, `SHRINE GLYPHS NEEDED` drops to 2,
+   and both reload. Shots: `shots/stevie3d_shrine_glyphs.png`, `stevie3d_shrine_cleared.png`,
+   `stevie3d_shrine_tune.png`. Regressions on the same ROM: `chem_check.py` 34/34 pass, `cook_check.py` 30/30 pass.
+6. **Limits and lessons.** The check teleports through ELF symbols for setup; swings, glyph logic, HUD, TUNE input,
+   save and reload run through the game; shipped ROM has no test hooks. First glyph draw used three boxes per glyph
+   and pushed frames near the fire stone over one VBlank (game frames halved, `chem_check` burn tick failed); glyphs
+   are now two crossed quads plus a small lit base and frame pacing matches WP-7.130 at the fire stone (57 frames per
+   65 cycles). The solved message first used a string literal while the test read `msgBuf`; it now writes `msgBuf`.
+   Not verified: RG DS Plus, DraStic, real hardware, audio by ear, real-pad play, EEPROM power-off saves, walking the
+   plateau by pad, shrine 3 RIDGE cleared end to end, glyphs editable on screen. Docs (BOTW2, LEGEND_OF_STEVIE, BOTW,
+   SESSION_LOG), joy-knowledge files, `ds/kit/nrknowledge.js`, `ds/kit/nrfixes.js`, `docs/plan/tasks.json` (WP-7.131
+   done) and the taskboard updated.
+
 ## 2026-12-16 - Freebuff - WP-7.130: BoTW Handoff 02 elemental chemistry (charge stones, reactions, rain combos) in Legend of Stevie
 
 Owner: "continue" (Handoff 02 v2 after WP-7.129). Claim commit `c18bec69` pushed to `main` before the work.

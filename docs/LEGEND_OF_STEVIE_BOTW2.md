@@ -1,10 +1,34 @@
-# Breath of the Wild Handoff 02 (v2) — build status, elemental chemistry, cooking and look
+# Breath of the Wild Handoff 02 (v2) — build status, shrine puzzles, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Three slices
-are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129) and
-elemental chemistry with charge stones and reactions (WP-7.130). Camps/expanded combat, proper shrine puzzles, full
-regions/dungeons/abilities roster, edit-on-screen data files and face art of Handoff 02 are still open.
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Four slices
+are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129),
+elemental chemistry with charge stones and reactions (WP-7.130) and shrine glyph-lock puzzles (WP-7.131).
+Camps/expanded combat, full regions/dungeons/abilities roster, edit-on-screen data files and face art of Handoff 02
+are still open.
+
+## What is in this build (WP-7.131 shrine puzzles)
+
+- **Data table** `ds/engine/stevie3d/source/shrine_data.h`: `SHRINE_PUZ[4]` gives each shrine three glyphs as an
+  offset from the pad and a required element (`0` = any sword hit, otherwise `ELEM_FIRE`, `ELEM_WATER`, `ELEM_ICE`,
+  `ELEM_SHOCK`, `ELEM_WIND` from `chem_data.h`). Shrine 1 PLATEAU: any/any/any. Shrine 2 GROVE: FIRE/any/any.
+  Shrine 3 RIDGE: FIRE/ICE/any. Shrine 4 EAST: FIRE/WATER/ICE.
+- **Glyph lock:** each glyph is drawn as two crossed coloured quads (colour = required element, orange = any; teal
+  when lit) with a small lit base. A sword swing near an unlit glyph turns toward it (aim assist) and lights it if
+  the sword element matches the requirement; otherwise it shows `GLYPH NEEDS <ELEMENT> SWORD`. Progress shows
+  `SHRINE n GLYPH x/3 LIT`, and all needed glyphs show `SHRINE PUZZLE SOLVED - STEP ON THE PAD`.
+- **Sealed pad and vessel:** standing on a shrine pad with too few glyphs lit shows
+  `SHRINE n SEALED - LIGHT ITS GLYPHS` and does not clear it. With enough glyphs lit, stepping on the pad clears the
+  shrine and adds `shrineStamina` (default +25) to maximum stamina and refills it. The SHRN page shows
+  `OPEN <dist>M <dir> G<lit>/<needed>` for open shrines.
+- **TUNE rows:** `SHRINE STAMINA +` (5-100, step 5, default 25) and `SHRINE GLYPHS NEEDED` (1-3, default 3). They
+  change the live values at once and save in the slot.
+- **Save:** glyph progress, `shrineStamina` and `shrineNeed` use spare bits in slot bytes 12-16 and 81/84/85
+  (shrine 1 glyphs in byte 16 bits 4-6; shrine 2/3/4 glyphs in bytes 81/84/85 bits 3-5; glyph count code in byte 13
+  bits 6-7; stamina index in byte 12 bit 7, byte 14 bit 7, byte 15 bits 6-7 and byte 16 bit 7). Old saves load 3
+  glyphs needed and +25 stamina. `SV_SLOT` stays 96 and the settings record stays 224 bytes.
+- **Not yet editable on screen:** glyph offsets and required elements live in `shrine_data.h`; the two TUNE rows
+  cover the reward size and glyph count only.
 
 ## What is in this build (WP-7.130 elemental chemistry)
 
@@ -93,9 +117,19 @@ regions/dungeons/abilities roster, edit-on-screen data files and face art of Han
 
 ## Verified in DeSmuME (2026-12-16)
 
-- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **287,620 B md5
-  `76ccc684a877ab24339c3910aa4883f1`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
+- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **290,692 B md5
+  `a3773ef4841f36fd08d0c98d073a83cd`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
   sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- Shrine check `ds/engine/stevie3d/shrine_check.py` (release ROM, 35 checks, all pass): new game has 3 glyphs needed
+  and +25 stamina; standing on shrine 1's sealed pad does not clear it and shows `SEALED`; three real A-button sword
+  swings light its three glyphs with progress messages and `SHRINE PUZZLE SOLVED`; stepping on the pad clears it
+  (STAM 125, `SHRINE 1 CLEARED: STAMINA +25`); a plain sword is refused on shrine 2's fire glyph (`GLYPH NEEDS FIRE
+  SWORD`), the FIRE stone charges the sword and lights it; save/RETURN TO MENU/slot 1 reload keeps shrine 1 cleared,
+  glyph progress `[1,1,1]` and `[1,0,0]`, and the FIRE sword; shrine 2 clears (STAM 150); the ICE sword is refused on
+  shrine 4's fire glyph and lights its ice glyph; SELECT reaches TUNE, `SHRINE STAMINA +` bumps to 30, `SHRINE GLYPHS
+  NEEDED` drops to 2, and both reload from the slot (`shots/stevie3d_shrine_glyphs.png`,
+  `stevie3d_shrine_cleared.png`, `stevie3d_shrine_tune.png`). The script teleports through ELF symbols for setup;
+  swings, hits, glyph logic, HUD, TUNE input, save and reload run through the game. The shipped ROM has no test hooks.
 - Chemistry check `ds/engine/stevie3d/chem_check.py` (release ROM, 34 checks, all pass): new game hp values; each
   charge stone switches the sword (FIRE/WATER/ICE/SHOCK/WIND) and shows `SWORD CHARGED: <NAME>` and `SWORD <NAME>`;
   fire stone + hit gives `HUSK IGNITES` with 4 s burn and the burn ticks hp down; rain + LIGHTNING sword hit gives
@@ -128,9 +162,9 @@ regions/dungeons/abilities roster, edit-on-screen data files and face art of Han
 | Cooking with named ingredients and recipes | **Done (WP-7.129)** as a first pass; recipes are a C table, not yet editable on screen or in a data file |
 | Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | **Done (WP-7.130)** as a first pass; stones and reactions are a C table, not yet editable on screen; no grass fire, ice blocks or metal lightning |
 | Camps, enemy camps and expanded combat | Not started (existing husk/brute/archer/guardians remain) |
-| Proper shrine puzzles and rewards | Not started (existing four shrine triggers remain) |
+| Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | Not started |
-| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`) and chemistry (`chem_data.h`) are C tables |
+| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`), chemistry (`chem_data.h`) and shrine glyphs (`shrine_data.h`) are C tables |
 | Face art, new models and reference screenshots | Not started |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
@@ -145,4 +179,6 @@ with symbol-assisted teleports and state setup, not by walking the whole plateau
 its timer value, not by standing in the cold band for 90 s. Chemistry was checked with symbol-assisted teleports,
 foe repositioning and hp resets, not by walking the map and charging stones by pad; statuses and reactions were
 checked on the husk and brute, not on archers or guardians; messages were checked in `msgBuf` and in the evidence
-shots, not by listening to audio.
+shots, not by listening to audio. Shrine puzzles were checked with symbol-assisted teleports and real A swings, not
+by walking the plateau by pad; shrine 3 RIDGE was not cleared in the check (its fire and ice locks use the same code
+as shrine 2 and shrine 4); glyph drawing was checked for frame pacing at the fire stone and near shrine 1 only.

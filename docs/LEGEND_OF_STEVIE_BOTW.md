@@ -112,4 +112,6 @@ presets, sky/sun/moon/clouds, manual distance haze, rain/pollen/lightning, wet c
 dishes, heal/stamina/heart/cold guard effects, regrow, the COOK cookbook tab and save bytes 92-95) and WP-7.130
 elemental chemistry (five charge stones, fire/water/ice/lightning/wind sword statuses, the 6x6 reaction table in
 `chem_data.h`, rain + lightning chain shock, wildfire and frozen solid, sword element saved in slot byte 15 bits
-3-5). That document also lists what is still open; the build remains a vertical slice, not a complete game.
+3-5) and WP-7.131 shrine puzzles (three glyph stones around each pad in `shrine_data.h`, element-locked glyphs,
+sealed pads, stamina vessels, glyph progress saved in spare slot bits, TUNE rows `SHRINE STAMINA +` and `SHRINE
+GLYPHS NEEDED`). That document also lists what is still open; the build remains a vertical slice, not a complete game.

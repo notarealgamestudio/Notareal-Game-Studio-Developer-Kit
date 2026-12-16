@@ -90,3 +90,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    sword reach) or a blocked hit on the brute can overwrite the message with BLOCKED. Evidence shots:
    `shots/stevie3d_chem_stone.png`, `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
    `stevie3d_chem_frozen.png`, `stevie3d_chem_wildfire.png`.
+
+
+## Shrine puzzle checks (WP-7.131)
+
+1. Run `python3 ds/engine/stevie3d/shrine_check.py`. It starts slot 1, checks the sealed pad, lights shrine 1's three
+   glyphs with real A swings, clears it on the pad, checks the fire-glyph refusal and FIRE sword on shrine 2, saves
+   and reloads (cleared shrine + glyph progress + sword element), finishes shrine 2, checks ICE on shrine 4, then
+   uses the TUNE page to bump `SHRINE STAMINA +` and lower `SHRINE GLYPHS NEEDED` and reloads.
+2. `light_hit()` waits for `dur` to drop and `swT` to return to 0, because a fixed 26-cycle wait can end before the
+   swing finishes when the emulator runs a frame slower. Do not use fixed waits for back-to-back swings.
+3. Glyphs are drawn as crossed quads for frame pacing; if you add boxes near shrines, re-check frame pacing at the
+   fire stone (-24,6) with a frame-counter delta over 65 cycles (expect about 57 game frames).

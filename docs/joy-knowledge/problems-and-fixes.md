@@ -196,3 +196,15 @@ FIX: Keep the spread target brute 4-5 m from the primary (inside the 8 m reactio
 VERIFY: chem_check.py 34/34 checks pass; shots/stevie3d_chem_stone.png shows the wind stone pillar, stevie3d_chem_frozen.png shows
     FROZEN SOLID with SWORD ICE, stevie3d_chem_wildfire.png shows WILDFIRE with SWORD WIND.
 ```
+
+
+```
+PROBLEM: After adding shrine glyph drawing, chem_check.py failed its burn tick (hp 84 -> 82 instead of 83 -> 79) and swings took longer.
+CONTEXT: ds/engine/stevie3d main.c draw_shrine, WP-7.131; measured with frame counter deltas over 65 emulator cycles.
+CAUSE: Three qboxes per glyph (9-12 extra boxes per nearby shrine) pushed the frame over one VBlank near the fire stone
+    (-24,6), so the game loop waited two VBlanks per frame (33 game frames per 65 cycles instead of 57). The game logic was
+    unchanged; only the frame pacing halved.
+FIX: Draw each glyph as two crossed coloured quads plus one small lit base quad (6 quads per shrine instead of 50+).
+VERIFY: frame pacing at the fire stone back to 57 frames per 65 cycles (same as WP-7.130); chem_check.py 34/34 and
+    shrine_check.py 35/35 pass on the release ROM.
+```

@@ -685,3 +685,18 @@ element. The sword element saves in slot byte 15 bits 3-5. Release ROM at this p
 shots `shots/stevie3d_chem_stone.png`, `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
 `stevie3d_chem_frozen.png`, `stevie3d_chem_wildfire.png`. Chemistry is a C table, not yet editable on screen. Not
 verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves.
+
+
+## 2026-12-16 — BoTW Handoff 02 shrine puzzles (WP-7.131)
+
+Fourth Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/shrine_data.h` gives each of
+the four shrines three glyph stones around its pad with an optional element lock (PLATEAU any; GROVE FIRE; RIDGE
+FIRE+ICE; EAST FIRE+WATER+ICE). Strike a glyph with the sword to light it; a wrong or plain sword shows
+`GLYPH NEEDS <ELEMENT> SWORD`. With enough glyphs lit (3 by default) the pad awakens and stepping on it clears the
+shrine for a stamina vessel (+25 by default). Sealed pads show `SHRINE n SEALED - LIGHT ITS GLYPHS`; the SHRN page
+shows glyph progress. Two new TUNE rows (`SHRINE STAMINA +`, `SHRINE GLYPHS NEEDED`) change the live values and save
+with glyph progress in spare slot bits (`SV_SLOT` stays 96, settings 224). Release ROM at this point: 290,692 B md5
+`a3773ef4841f36fd08d0c98d073a83cd`. Seen in DeSmuME with `ds/engine/stevie3d/shrine_check.py` (35 checks pass) and
+shots `shots/stevie3d_shrine_glyphs.png`, `stevie3d_shrine_cleared.png`, `stevie3d_shrine_tune.png`. Glyphs are a C
+table, not yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM
+power-off saves.

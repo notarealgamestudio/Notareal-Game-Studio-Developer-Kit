@@ -610,6 +610,7 @@ static void skate_draw(void)
             if (gtype == LIP_BASE + 3) { ph = 0.82f * h; hipB = 18; hipF = 18; torso = -20; bpitch = 58; byaw = 20; sh0 = 100; sh1 = 100; el0 = 10; el1 = 10; }   // mute invert
             if (gtype == LIP_BASE + 2) { byaw = 90; bpitch = 26; ph = 0.62f * h; torso = 20; hipB = 20; hipF = 55; }                                            // disaster
             if (gtype == LIP_BASE + 7) { byaw = 90; bpitch = -22; ph = 0.62f * h; torso = 16; }                                                                // 180 bs rock n roll
+            if (gtype == LIP_BASE + 5) { ph = 0.82f * h; sh0 = 120; sh1 = 20; bpitch = 40; }                                                              // handplant: hand down on the coping
         }
         lift = 0.0f;
     }
@@ -755,13 +756,13 @@ static void add_row(int type, int n) { const Trick *t = trick_nth(type, n); if (
 static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest rail / ledge / coping line
 {
     if (held && air && vy > -0.03f) return 0;             /* hold X: only on the way down, not at the top of the air */
-    int lip = vert;                                       /* a coping taken out of a vert air is a lip stall; from the ramp or the deck it is a grind that travels */
     for (int i = 0; i < n_rails; i++) {
         const Rail *r = &rails[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0.02f || t > 0.98f) continue;          /* not at the very ends, or a board that pops off an end re-locks in place */
         if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
+        if (still_t && r->kind == 2) continue;        /* just dropped in: do not grab the same coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
         /* A vert air is pinned 0.1 m from the coping line, so a held X used to take the lip from two metres up on every
          * descent: the air became a grind. A held X may only take the coping when the board is nearly on it. */
@@ -774,9 +775,10 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick, the list is the owner's */
               float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
-              /* A direction on the coping is a lip trick, which is a pose that holds one spot. X alone is a coping
-               * grind that runs along the lip, so a ramp grind moves the way the owner expects a grind to move. */
-              if (r->kind == 2 && lip) { gtype = (dn >= 1 && dn <= 6) ? LIP_BASE + dn : LIP_BASE; stall_t = 0; hp_done = 0; }   /* X on the coping: the 8 lip rows */
+              /* X plus a direction on the coping picks the lip trick; X alone is a coping grind that travels
+               * along the lip, so a vertical ramp grind never stops the skater on the spot. */
+              if (r->kind == 2 && dn >= 1 && dn <= 6) { gtype = LIP_BASE + dn; stall_t = 0; hp_done = 0; }
+              else if (r->kind == 2) { gtype = along > 0.55f ? 0 : 3; stall_t = 0; hp_done = 0; }
               else if (dn == 1) gtype = 2;      /* UP: nosegrind */
               else if (dn == 2) gtype = 1;      /* DOWN: 5-0 */
               else if (dn == 3) gtype = 4;      /* LEFT: lipslide */
@@ -785,10 +787,6 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
               else if (dn == 6) gtype = 14;     /* UP+RIGHT: overcrook */
               else if (dn == 7) gtype = 6;      /* DOWN+LEFT: feeble */
               else if (dn == 8) gtype = 5;      /* DOWN+RIGHT: smith */
-              /* X alone out of a vert air is a lip trick, not a grind that travels: axle stall on the coping, then
-               * A plants the hand and B drops in. This is what the move list says, and it gives the handplant a
-               * route a player can find. From the ramp or the deck X alone still rolls along: a grind, not a stall. */
-              else if (r->kind == 2 && lip) { gtype = 10; stall_t = 0; hp_done = 0; }
               else {                                                /* X alone: parallel is a 50-50, across is a boardslide */
                   gtype = along > 0.55f ? 0 : 3;
               }
@@ -813,6 +811,8 @@ static int cope_catch(u32 kh)
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
+        if (i == g_last && g_left) continue;          /* the coping just left: ride away before it can catch again */
+        if (still_t) continue;                         /* just dropped in: do not stick to the coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
         if (wantx) { if (vy > -0.03f || d2 > 1.0f) continue; }    /* held X catches the coping on the way down, never at or above the top of the air. 1.0 m: a vert air is pinned 0.35 m inside the lip, so 0.6 m never reached it and the lip could not be ground. */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
@@ -822,10 +822,10 @@ static int cope_catch(u32 kh)
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
         { int dx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
           int dn = dirn(dx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);
-          if (dn) { gtype = (dn >= 1 && dn <= 6) ? LIP_BASE + dn : LIP_BASE; stall_t = 0; hp_done = 0; }   /* a direction on the coping: the 8 lip rows */
+          if (dn >= 1 && dn <= 6) { gtype = LIP_BASE + dn; stall_t = 0; hp_done = 0; }   /* a direction on the coping: the 8 lip rows */
           else {   /* X alone on the coping: a grind that travels along the lip, not a stall in one spot */
               float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
-              gtype = along > 0.55f ? 0 : 3;
+              gtype = along > 0.55f ? 0 : 3; stall_t = 0; hp_done = 0;
           }
           add_trick(gname(gtype), gpts(gtype)); }
         gtap_t = 0;
@@ -1075,6 +1075,7 @@ static void skate_run(const Look *who)
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; ln_air = 0; bank_t = 0; pk_place();
     spin_acc = 0; air_last[0] = 0;
     atap_t = flat_t = flat_id = body_t = body_dir = grind_t = hold_done = endless_done = bank_tap_t = touch_cd = wall_done = 0;
+    man_tap = man_tap_t = up2_t = 0; g_last = -1; g_left = 0; still_t = 0;
     body_ang = 0; manual_t = 0; ped_down_t = 0; ped_near = 0; ped_x = 0; ped_z = 6.0f;
     int prev_bgm = bgm_now(); bgm_start(5);                  /* punk rock for the run */
     say(big ? "THE WAREHOUSE!" : "2 MINUTE RUN. GO!");
@@ -1108,7 +1109,7 @@ static void skate_run(const Look *who)
             const Rail *r = &rails[grind];          /* the rail table of the level in play: the warehouse has 12 rails, more than the park's 7 */
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
             if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.14f ? 0.14f : spd); else { stall_t++; spd = 0; }
-            if (IS_LIP(gtype)) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + dirx * 0.004f;   /* a lip trick is a pose: it wobbles gently, LEFT / RIGHT hold it */
+            if (IS_LIP(gtype)) gvel = gvel * 0.9f + (rand() % 200 - 100) * 0.000008f + gbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f;   /* a lip trick is a pose: it wobbles gently after the first ten frames, LEFT / RIGHT hold it */
             else gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1);   /* damped: the old wobble had no damping at all and threw you off */
             gbal += gvel;
             combo_pts += IS_LIP(gtype) ? 7 : 4; grind_mult = 1;
@@ -1134,7 +1135,7 @@ static void skate_run(const Look *who)
             if (gtap_t) gtap_t--;
             if (IS_LIP(gtype)) {                                       /* lip trick: hold the balance; A, or the time running out, drops in */
                 if (fabsf(gbal) > 1.3f) bail();
-                else if ((kd & KEY_A) && !hp_done) { hp_done = 1; add_row(TT_LIP, 5); }   /* A in a stall: the book's HANDPLANT row */
+                else if ((kd & KEY_A) && !hp_done) { int old = gtype; gtype = LIP_BASE + 5; gbal = 0; gvel = 0; hp_done = 1; if (old != LIP_BASE + 5) add_row(TT_LIP, 5); }   /* A in a stall: switch to the handplant pose */
                 else if ((ku & KEY_B) || (kd & KEY_X) || (kd & KEY_DOWN) || stall_t >= 40) { grind = -1; air = 1; air_t = 0; vert = 0; vturn_done = 0; vy = 0.03f; spin = 0; spd = 0.13f;
                     /* A drop-in is a descent into the park, not a vert air. It used to be flagged vert, so the landing
                      * turned the skater round and sent him back up the same wall: he stalled, dropped in, stalled again,
@@ -1164,16 +1165,19 @@ static void skate_run(const Look *who)
                 sy = gy;
                 if (!manual) yaw -= dirx * 3.2f; yawvis += (yaw - yawvis) * 0.5f;
                 int onramp = fabsf(sz) >= cop_z - 2;
-                /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless */
+                /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless.
+                 * A full second window, the second direction counts on its press AND while held, and the bottom
+                 * of a ramp allows it too, as in the Tony Soprano skater. */
                 { int tap = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? -1 : 0; if (man_tap_t) man_tap_t--; if (up2_t) up2_t--;
                   if (tap) {
                       if (tap == 1 && man_tap == 1 && man_tap_t) up2_t = 18;                /* UP, UP: boneless */
-                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.04f && !onramp) manual_start = tap > 0 ? -1 : 1; else manual_start = 0;
-                      man_tap = tap; man_tap_t = 14;
-                  } else manual_start = 0; }
+                      if (!manual && man_tap_t && man_tap == -tap && spd > 0.008f) manual_start = tap > 0 ? -1 : 1;
+                      man_tap = tap; man_tap_t = 60;
+                  } else if (!manual && man_tap_t && diry && man_tap == -diry && spd > 0.008f) manual_start = diry > 0 ? -1 : 1;
+                  else manual_start = 0; }
                 if (manual_start || manual) {
-                    if (!manual && spd > 0.04f && !onramp && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; man_btn = 0; man_btn_t = 0; manual_t = 0; hold_done = 0;
-                        add_row(TT_MANUAL, manual > 0 ? 1 : 0); }
+                    if (!manual && spd > 0.008f && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; man_btn = 0; man_btn_t = 0; manual_t = 0; hold_done = 0;
+                        add_row(TT_MANUAL, manual > 0 ? 0 : 1); }
                     if (manual) {
                         mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * 0.0011f + dirx * 0.0004f;
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
@@ -1197,6 +1201,9 @@ static void skate_run(const Look *who)
                         if (man_btn_t) man_btn_t--;
                         if (fabsf(mbal) > 1.25f) { bail(); }
                     }
+                }
+                if (!bail_t && manual && (ku & KEY_B)) {                 /* B (ollie) out of a manual; before this the manual could not be left cleanly */
+                    manual = 0; bank_t = 45; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; add_trick("MANUAL OLLIE", 80);
                 }
                 if (!bail_t) {
                     /* the move book's ground moves: each one is a row with its own name and points */
@@ -1241,7 +1248,7 @@ static void skate_run(const Look *who)
                         if (spd > 0.44f) spd = 0.44f;                 /* a pumped wall run carries more speed than a street run */
                     }
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; yawvis = yaw; spd = 0.05f; }   // ran out of speed on the ramp: gravity rolls you back down
-                    if (ku & KEY_B && !manual && !(kh & KEY_DOWN)) { bank_t = 0; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                    if (ku & KEY_B && !manual && !air && !(kh & KEY_DOWN)) { bank_t = 0; air = 1; air_t = 0; vy = 0.185f + spd * 0.10f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); }                 /* L: switch / nollie */
                         else if (up2_t) { vy *= 1.06f; add_row(TT_MISC, 0); }                      /* UP, UP, then release B: BONELESS */
                         else if (kh & KEY_UP) { vy *= 0.93f; add_row(TT_MISC, 1); }                 /* UP, then release B: NO COMPLY */
@@ -1254,7 +1261,7 @@ static void skate_run(const Look *who)
                           if (sy > 0.6f && fabsf(sz) > cop_z - 1.4f && fabsf(sz) < cop_z && upw > 0.25f) {
                               vert = 1; vturn_done = 0; vz_air = sgz * 0.0015f; still_t = 20;
                           } } }
-                    if (kd & KEY_Y && !manual && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
+                    if (kd & KEY_Y && !manual && !air && spd > 0.04f && !(kh & KEY_DOWN)) {      // flat ground flip: pop and flip together
                         air = 1; air_t = 0; vy = 0.171f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         { const Trick *ft = flip_trick(dirx, diry, kh, 0);
                           if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;

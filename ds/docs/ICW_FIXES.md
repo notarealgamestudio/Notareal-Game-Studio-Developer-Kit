@@ -1764,3 +1764,25 @@ Owner: "every game should have the option to return to menu option when you paus
   `world_story 0` and `world_quit_story 0` instead of continuing the chapter. The pause menu still shows RESUME as the
   default, and down/down reaches RETURN TO MENU on both paths. NOT VERIFIED: RG DS Plus, DraStic, sound by ear,
   real-pad play, cartridge saves, or a full story playthrough.
+
+## 2026-12-16 (WP-7.122): Jabroni Hawk stuck movement, vert grinds, manuals and hand plant
+
+Owner: "the jabroni hawk and Tony Soprano both have a similar problem where you frequently get stuck and when you grind
+vertical ramps you stopped moving, and also I'm having trouble with manuals nose manuals and hand plants again".
+
+- **Vert coping (`house.c`).** `try_grind()` no longer treats `vert` as a lip stall: X alone on the coping takes a
+travelling 50-50 or boardslide by angle, while a direction plus X picks the lip row. `cope_catch()` uses the same rule,
+skips the coping just left (`g_last`/`g_left`, 24 frames) and the coping after a drop-in (`still_t`), and both paths keep
+at least 0.12 speed on a rail. `g_last`/`g_left`/`still_t` and the manual taps are reset at run start.
+- **Lip balance and hand plant (`house.c`).** LEFT/RIGHT balance steering is ignored for the first 10 frames of a stall,
+so holding UP+LEFT+X no longer pushes the handplant straight to a bail. A in a lip stall sets `gtype = LIP_BASE + 5`
+(the HANDPLANT row), resets balance and adds the HANDPLANT trick once; the draw code has a handplant pose.
+- **Manuals and nose manuals (`house.c`).** The manual chain window is 60 frames (was 14), the speed gate is 0.008 (was
+0.04), the second direction counts while held, manuals are allowed on a ramp, the MANUAL / NOSE MANUAL row index is no
+longer reversed, and B exits a manual as MANUAL OLLIE; regular ollie/flip also require `!air`.
+- **Checks.** Clean BlocksDS build (`2,265,476 B`, md5 `b4d9b4775b3dcbd6caea738c1ca2723f`); copied to
+`ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack/zip. In DeSmuME debug probes: UP+DOWN starts
+MANUAL (was NOSE MANUAL), DOWN+UP starts NOSE MANUAL, B gives MANUAL OLLIE; X alone on the coping grinds with `gtype 0`
+and `gpos`/`sx` advancing; LEFT+X enters AXLE STALL and A switches to gtype 25 HANDPLANT with the HANDPLANT trick;
+UP+LEFT+X enters gtype 25, survives holding UP+LEFT, auto drops at 40 stall frames and does not re-lock while X is held.
+NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, feel in the hands.

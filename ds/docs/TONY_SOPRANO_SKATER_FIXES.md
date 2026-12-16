@@ -898,3 +898,26 @@ the letters and all the gabagool and it still didn't show the cut scene".
   gave `ending_on 1`, `ending_seen 1`, `SV.ending 1`, and the ending ran to the THE END card; a level 1 run with a
   simulated save of `gb_full = 15` and `lv_full = 0` also showed the ending prompt and started the ending. Not checked:
   the RG DS Plus, DraStic, sound by ear, real-pad play, cartridge saves, or a full manual campaign playthrough.
+
+## 2026-12-16 (WP-7.122): stuck movement, vert-ramp grinds, manuals and hand plant
+
+Owner: "the jabroni hawk and Tony Soprano both have a similar problem where you frequently get stuck and when you grind
+vertical ramps you stopped moving, and also I'm having trouble with manuals nose manuals and hand plants again".
+
+- **Vert coping and lockout (`skate3d.c`).** `lip_gt()` now returns -1 when no direction is held; X alone on the coping
+is a travelling 50-50/boardslide by angle, while direction+X picks the lip row. `try_grind()` and `cope_catch()` now
+skip the rail/coping just left (`g_last`/`g_left`, 24 frames) and the coping while `still_t` is active, and set a
+minimum 0.12 rail speed. Tony did not have the ICW rail lockout before, so a held X could re-lock at the coping after a
+drop-in; the timers are reset at the start of each run.
+- **Lip balance and hand plant (`skate3d.c`).** Lip balance ignores LEFT/RIGHT for the first 10 frames of a stall, so
+the UP+LEFT+X entry no longer pushes the handplant toward a bail. A in a lip stall changes `gtype` to `LIP_SET + 5`
+(the HANDPLANT pose), resets lip balance and adds the HANDPLANT trick once.
+- **Manuals (`skate3d.c`).** Already had the 60-frame window, 0.008 speed gate, held second direction, ramp allowance
+and MANUAL OLLIE exit; the existing rows report MANUAL for UP then DOWN and NOSE MANUAL for DOWN then UP.
+- **Checks.** Rebuilt engine with BlocksDS and `node ds/tools/build_soprano.js`: `glorified_crew.nds` 589,188 B, md5
+`8fa6555ab90ae3e70dc1a702d8fe3f4b`, sections SKCF,SKPK,SKLV,SKCH,SKLM,ASET,MUSC; N64 `glorified_crew.z64` unchanged
+(md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`). In DeSmuME debug probes: UP+DOWN = MANUAL, DOWN+UP = NOSE MANUAL,
+B gives MANUAL OLLIE; X alone on the coping grinds with `gtype 0` and `gpos`/`sx` advancing; LEFT+X gives AXLE STALL
+and A switches to gtype 25 HANDPLANT with the HANDPLANT trick; UP+LEFT+X gives gtype 25, stays safe while UP+LEFT are
+held, auto drops at 40 stall frames and does not re-lock while X is held. NOT VERIFIED: RG DS Plus, DraStic, sound by
+ear, real-pad play, feel in the hands.

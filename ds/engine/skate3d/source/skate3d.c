@@ -158,6 +158,7 @@ static char air_last[64];   /* the last flip or grab of this air, so the spin is
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
+static int g_last = -1, g_left;   /* the rail just left, and how long it stays off-limits: a held X must not re-lock in the same spot */
 volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size at stages of build_park (test probe) */
 /* the Tony Hawk DS button layout (American Sk8land): B hold crouch / release ollie, Y flip, A grab, X grind, R revert */
 #define K_OLLIE KEY_B
@@ -1870,7 +1871,7 @@ static int rail_gt(int dn)
 static int lip_gt(int dn)
 {
     switch (dn) { case 1: return LIP_SET + 1; case 2: return LIP_SET + 2; case 3: return LIP_SET + 3;
-                  case 4: return LIP_SET + 4; case 5: return LIP_SET + 5; case 6: return LIP_SET + 6; default: return LIP_SET; }
+                  case 4: return LIP_SET + 4; case 5: return LIP_SET + 5; case 6: return LIP_SET + 6; default: return -1; }
 }
 
 /* held = 1 means X is held, not pressed this frame. A held X is how a THPS player takes a ledge on the way
@@ -1879,20 +1880,28 @@ static int lip_gt(int dn)
 static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest rail / ledge / coping line
 {
     if (held && air && vy > -0.02f) return 0;             /* held X: on the way down, not at the top of the air */
-    int lip = vert;                                       /* captured first: snapping to a rail clears the vert flag */
     for (int i = 0; i < NRAIL; i++) {
         const Rail *r = &RAILS[i];
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
+        if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
+        if (still_t && r->kind == 2) continue;        /* just dropped in: do not grab the same coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
         if (px * px + pz * pz < (held ? 0.9f : 3.4f) && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
+            if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: never stuck on the spot */
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
             yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
             { int dn = dirn(dirx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);   /* the pad picks the trick; the list is the owner's */
-              if (r->kind == 2 && lip) { gtype = lip_gt(dn); stall_t = 0; hp_done = 0; }   /* coping: X alone grinds along it, the pad picks a lip trick */
-              else if (r->kind == 2) gtype = 0;
+              if (r->kind == 2) {
+                  int lg = lip_gt(dn);
+                  if (lg >= 0) { gtype = lg; stall_t = 0; hp_done = 0; }   /* direction on the coping: the lip rows */
+                  else {                                            /* X alone: a grind that travels along the coping */
+                      float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
+                      gtype = along > 0.55f ? 0 : 3; stall_t = 0; hp_done = 0;
+                  }
+              }
               else {
                   int gg = rail_gt(dn);
                   if (gg >= 0) gtype = gg;
@@ -1923,16 +1932,24 @@ static int cope_catch(u32 kh)
         float rx = r->x1 - r->x0, rz = r->z1 - r->z0, len = sqrtf(rx * rx + rz * rz);
         float t = ((sx - r->x0) * rx + (sz - r->z0) * rz) / (len * len);
         if (t < 0 || t > 1) continue;
+        if (i == g_last && g_left) continue;          /* the coping just left: ride away before it can catch again */
+        if (still_t) continue;                         /* just dropped in: do not stick to the coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
         if (wantx) { if (vy > -0.02f || d2 > 1.0f) continue; }   /* held X: the coping on the way down, and only near it */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
         if (sy < r->h - (wantx ? 1.0f : 0.35f) || sy > r->h + (wantx ? 0.75f : 0.9f)) continue;
         grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
+        if (spd < 0.12f) spd = 0.12f;                         /* on the coping he always travels: never stuck on the spot */
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
         yaw = atan2f(rx * gdir, rz * gdir) * DEG; yawvis = yaw;
         { int dx = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;
           int dn = dirn(dx, (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0);
-          gtype = lip_gt(dn);   /* X alone grinds the coping; the pad picks the lip trick, as the move book prints it */
+          int lg = lip_gt(dn);
+          if (lg >= 0) gtype = lg;   /* direction on the coping: the lip trick */
+          else {   /* X alone on the coping: a grind that travels along the lip, not a stall in one spot */
+              float along = fabsf(sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) / (len > 0.01f ? len : 1.0f);
+              gtype = along > 0.55f ? 0 : 3;
+          }
           stall_t = 0; hp_done = 0;
           add_trick(gname(gtype), gpts(gtype)); }
         gtap_t = 0;
@@ -2067,6 +2084,7 @@ static int skate_game(void)
     spin_acc = 0; air_last[0] = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
+    still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;
     gap_in = -1; walkers_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     int overtime = 0;
@@ -2146,7 +2164,7 @@ static int skate_game(void)
             /* Three separate meters, as in Proving Ground: a rail, a lip and a manual each keep their own balance and
              * their own stat, so one can be strong and another weak on the same character. The lip used to share the
              * rail meter, so the two wobbled together and no stat could tell them apart. */
-            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + dirx * 0.004f * (1.0f + 0.10f * SV.st[6]); lbal += lvel; }
+            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f * (1.0f + 0.10f * SV.st[6]); lbal += lvel; }
             else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SV.st[5]); gbal += gvel; }
             combo_pts += IS_LIP(gtype) ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
@@ -2167,7 +2185,7 @@ static int skate_game(void)
                 }
             if (gtap_t) gtap_t--;
             if (IS_LIP(gtype)) {                            /* lip trick: hold the balance; A, or the time running out, drops in */
-                if ((kd & K_GRAB) && !hp_done) { hp_done = 1; add_trick(gname(LIP_SET + 5), gpts(LIP_SET + 5)); }   /* A in a stall: handplant */
+                if ((kd & K_GRAB) && !hp_done) { int old = gtype; gtype = LIP_SET + 5; lbal = 0; lvel = 0; hp_done = 1; if (old != LIP_SET + 5) add_trick(gname(LIP_SET + 5), gpts(LIP_SET + 5)); }   /* A in a stall: switch to the handplant pose */
                 if (fabsf(lbal) > 1.3f + 0.09f * SV.st[6]) bail();   /* LIP BALANCE holds the pose: 1.3 now, 1.75 at five points */
                 else if ((ku & K_OLLIE) || (kd & K_OLLIE) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_misc(2); still_t = 20; }   /* ACID DROP */
             }
@@ -2511,6 +2529,7 @@ static int skate_game(void)
             if (dx * dx + dy * dy + dz * dz < 2.4f) { letters |= 1 << i; score += 250; if (letters == 127) { score += 5000; say("ALL LETTERS!"); } }
         }
         gb_collect(); cb_collect();
+        if (grind >= 0) { g_last = grind; g_left = 24; } else if (g_left) g_left--;
         if (CAMP_N && CAMP_I == 2) walkers_tick();
         if (is_mall) guards_tick();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; if (++endless_t == 180) add_misc(21); } else { gframes = 0; endless_t = 0; }   /* ENDLESS: three seconds on a rail */

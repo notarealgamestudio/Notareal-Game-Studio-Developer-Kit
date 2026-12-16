@@ -2975,10 +2975,10 @@
       "depends": [
         "WP-7.121"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-16",
-      "notes": "Claimed 2026-12-16 for the owner report on Jabroni Hawk and Tony Soprano."
+      "notes": "Done 2026-12-16. X alone on a vert coping is a travelling grind again; direction+X picks the lip rows; both skaters lock out a rail/coping just left and the coping after a drop-in; lip balance has a 10-frame grace and A switches the stall to the HANDPLANT pose/trick; ICW manual window is 60 frames, speed gate 0.008, held second direction, allowed on ramps, MANUAL/NOSE MANUAL names fixed, B exits as MANUAL OLLIE. Built both ROMs (Tony 589,188 B 8fa6555a, ICW 2,265,476 B b4d9b477) and probes in DeSmuME; pack and zip rebuilt (7,668,864 B e60e6c85). Not verified on the handheld."
     }
   ]
 }

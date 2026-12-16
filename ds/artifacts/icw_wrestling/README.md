@@ -1,12 +1,17 @@
 # ICW wrestling on DS — the current build
 
-The file here is the latest 15 December build (WP-7.121): 2,264,452 B, md5 `c94e2b00`. The pause menu's **RETURN TO
-MENU** row now works in the town and in story mode: START opens PAUSED, DOWN DOWN + A (or a tap) on RETURN TO MENU
-saves, sets the story abort flag and leaves town back to the main menu; in story mode `op_goal` exits the script and the
-chapter loop instead of continuing to the next command. Seen in DeSmuME on the release ROM: EXPLORE -> STEVE -> pause
--> RETURN TO MENU returned to the title flow; story chapter 1 -> GOAL town -> pause -> RETURN TO MENU left with
-`world_story 0` and `world_quit_story 0`. Not verified: the RG DS Plus, DraStic, sound by ear, real-pad play, cartridge
-saves. The build also carries the **Rumble Royale** entrant clock and fair opening from WP-7.120: it now has a
+The file here is the latest 16 December build (WP-7.122): 2,265,476 B, md5 `b4d9b477`. **Jabroni Hawk** fixes: X alone
+on a vertical ramp coping is a travelling grind again (a direction plus X picks the lip rows), a rail/coping just left
+and the coping after a drop-in are locked out so held X cannot re-stick, lip balance has a 10-frame entry grace, A in a
+stall switches to the **HANDPLANT** pose and trick, and manuals/nose manuals have a 60-frame window, an 0.008 speed gate,
+held second direction, ramps allowed, the correct MANUAL / NOSE MANUAL names and a B **MANUAL OLLIE** exit. Seen in
+DeSmuME debug probes: UP+DOWN = MANUAL, DOWN+UP = NOSE MANUAL, B = MANUAL OLLIE; X alone on the coping grinds with
+`gtype 0` and `gpos`/`sx` advancing; LEFT+X AXLE STALL then A = HANDPLANT pose and trick; UP+LEFT+X = HANDPLANT pose,
+survives holding UP+LEFT, auto drops at 40 frames and does not re-lock while X is held. Not verified: the RG DS Plus,
+DraStic, sound by ear, real-pad play, cartridge saves, feel in the hands. The build also carries the pause menu's
+**RETURN TO MENU** row in the town and story from WP-7.121: START opens PAUSED, DOWN DOWN + A (or a tap) on RETURN TO
+MENU saves, sets the story abort flag and leaves town back to the main menu. The build also carries the **Rumble
+Royale** entrant clock and fair opening from WP-7.120: it now has a
 `NEXT IN 0:SS` entrant clock with the next wrestler's name on the bottom screen, a new wrestler every 30 seconds (was
 60), no tap-outs (only the top rope eliminates, and the CPU throws only a worn-down rival at 55 health or less), and
 no repeated wrestler picks. `rumble_clock()` draws the clock; `rumble_taken()` skips wrestlers already in the match.

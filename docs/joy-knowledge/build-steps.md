@@ -202,3 +202,28 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    Wait about 200 frames for the world, press DOWN four times to `ASK FOR A TIP`, then A; LENA shows the
    generic `TIP: Talk to everyone and watch the FRIEND...` line, not a workplace tip.
 4. Family talk line for `.work = -1` shows the no-shop line, not `At my work ... family price`.
+
+## ICW jobs, rentals and feature audit checks (WP-7.140)
+
+1. Run `python3 ds/icw_source/tools/audit_town.py`. It now also checks every `K_ROOM` building points at a real
+   room, `ROOMS[]` size matches its rows, all `JOB_*` tables have `JOB_COUNT` entries, every job has a
+   `U_JOB` sign and a `U_SHIFT` marker, and the 6 `HOMES` names match rental building doors (room 16 flat,
+   room 29 house). It should report 13 jobs, 3 apartments and 3 houses.
+2. New job signs and shifts: test build with `DEFINES="-D__NDS__ -D__BLOCKSDS__ -DARM9 -DROOM_TEST=<room> -DROOM_AT_USE=<index>"`
+   (press A on boot) or `-DROOM_JOB=<id>` for a shift. Sign/shift use indices: room 8 (2/3), 12 (2/3),
+   27 (2/3), 28 (2/3), 13 (1/2), 14 (2/3), 21 (3/4), 25 (3/4), 26 (3/4). Job ids: AUTO 6, LAUNDRY 7,
+   FARM 8, PAL 9, BELTS 10, PAWN 11, PIZZA 12. After the first A, press A again to dismiss the note before
+   another action. Payday test: shift, dismiss note, set `day_no` to the payday and `clock_min=1439` in RAM,
+   press A on the shift marker; the shift calls `life_advance(240)` so the day rolls and pays the banked wage.
+3. Rent test: `DEFINES="... -DWORLD_TEST=0 -DWORLD_START_DISTRICT=<d> -DWORLD_START_PX=<x> -DWORLD_START_PZ=<z> -DWORLD_START_MONEY=1000"`,
+   wait ~500 frames, stand at a rental door (0.1 m outside) and press A then A. Doors: Block 7 Apartments
+   district 9 (-26,-14.9); Lakewood Lofts district 0 (-30,26.9); West End Apts district 10 (-28,-14.9);
+   Maple St Houses district 9 (-25,14.9); House 9 district 10 (0,16.9); Creek House district 6 (17,6.9).
+   Check `apartment` byte: `1 | (home_id << 1)`; home ids 0 Block 7, 1 Lakewood, 2 West End, 3 Maple St,
+   4 House 9, 5 Creek. For rent due, set `day_no = life_rent_day` and `clock_min = 1439`, step ~130 frames;
+   `money` falls by rent + 20 power. With too little money, `apartment` clears and the note says behind on rent.
+4. House interior: `ROOM_TEST=29 -DROOM_AT_BED` sleeps to 07:00 next day; `ROOM_TEST=29 -DROOM_PARTNER=26
+   -DROOM_DECOR -DROOM_AT_USE=6` shows the private dance at THE BEDROOM (nearest marker fix lets uses 1.2 m
+   apart pick the right one); SELECT opens ARRANGE.
+5. Geometry pool: boot each `WORLD_TEST=0 -DWORLD_START_DISTRICT=0..10` and read `alt_used`; current maximum
+   is South Farm 9581 words of the 16000-word `town_geom_pool`.

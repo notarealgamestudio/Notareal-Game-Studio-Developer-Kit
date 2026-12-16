@@ -21,6 +21,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "source", "town_data.h")
+ROOMS_C = os.path.join(HERE, "..", "source", "rooms.c")
+WORLD_C = os.path.join(HERE, "..", "source", "world.c")
+ICW_H = os.path.join(HERE, "..", "source", "icw.h")
 MARGIN = 0.4          # blocked(): a building blocks 0.4 m around its rectangle
 DOOR_OFF = 0.9        # door_pos(): the mat is 0.9 m in front of the wall
 CLEAR = 1.2           # this much free ground in front of a door, minimum
@@ -43,7 +46,7 @@ def parse(path):
             # x0, z0, x1, z1, h, r, g, b then face after the name
             fm = re.search(r'"[^"]*",\s*[A-Z_0-9]+,\s*(\d)', body)
             rows.append(dict(x0=v[0], z0=v[1], x1=v[2], z1=v[3], h=v[4],
-                             r=v[5], g=v[6], b=v[7], face=int(fm.group(1)) if fm else 0, name=name.group(1)))
+                             r=v[5], g=v[6], b=v[7], face=int(fm.group(1)) if fm else 0, name=name.group(1), raw=body))
         bld[m.group(1)] = rows
     npc = {}
     for m in re.finditer(r"static const NpcDef (N_[A-Z0-9]+)\[\] = \{(.*?)\n\};", text, re.S):
@@ -102,6 +105,82 @@ def audit_work(text, bld):
     return bad
 
 
+def audit_rooms(text, bld):
+    """Check room ids, job tables and that every job has a sign and a shift in the rooms."""
+    bad = 0
+    rooms = open(ROOMS_C).read()
+    world = open(WORLD_C).read()
+    hdr = open(ICW_H).read()
+    rm = re.search(r"static Room ROOMS\[(\d+)\]", rooms)
+    nrooms = int(rm.group(1)) if rm else 0
+    block = re.search(r"static Room ROOMS\[\d+\] = \{(.*?)\n\};", rooms, re.S)
+    if not block or len(re.findall(r'(?m)^    \{ "', block.group(1))) != nrooms:
+        print("  ROOMS    ROOMS[] size does not match its row count")
+        bad += 1
+    for bname, rows in sorted(bld.items()):
+        for r in rows:
+            am = re.search(r"K_ROOM,\s*(\d+)", r["raw"])
+            if am and not 0 <= int(am.group(1)) < nrooms:
+                print(f"  ROOM     {r['name']} opens room {am.group(1)} but only {nrooms} rooms exist")
+                bad += 1
+    em = re.search(r"enum \{ JOB_NONE = -1,(.*?)JOB_COUNT \};", hdr, re.S)
+    jobs = re.findall(r"JOB_[A-Z0-9]+", em.group(1) if em else "")
+    jobs = [j for j in jobs if j not in ("JOB_NONE", "JOB_COUNT")]
+    if not em:
+        print("  JOBS     cannot find the JOB_ enum in icw.h")
+        bad += 1
+    for arr, kind in (("JOB_NAME", "str"), ("JOB_PAY", "num"), ("JOB_ROOM", "num"), ("JOB_PERIOD", "num")):
+        am = re.search(r"(?:const char \*const|const int) " + arr + r"\[JOB_COUNT\] = \{(.*?)\};", rooms, re.S)
+        n = len(re.findall(r'"[^"]*"', am.group(1))) if (am and kind == "str") else len([x for x in (am.group(1) if am else "").split(",") if x.strip()])
+        if n != len(jobs):
+            print(f"  JOBS     {arr} has {n} entries but the enum has {len(jobs)} jobs")
+            bad += 1
+    signs, shifts = set(), set()
+    for um in re.finditer(r"static const Use (U_[A-Z0-9]+)\[\] = \{(.*?)\n?\};", rooms, re.S):
+        for jm in re.finditer(r"U_(JOB|SHIFT),\s*(JOB_[A-Z0-9]+)", um.group(2)):
+            if jm.group(2) not in jobs or jm.group(2) == "JOB_NONE":
+                print(f"  JOB      {um.group(1)} uses unknown job {jm.group(2)}")
+                bad += 1
+                continue
+            (signs if jm.group(1) == "JOB" else shifts).add(jm.group(2))
+    for j in jobs:
+        if j not in signs:
+            print(f"  JOB      {j} has no HELP WANTED sign in any room")
+            bad += 1
+        if j not in shifts:
+            print(f"  JOB      {j} has no shift marker in any room")
+            bad += 1
+    hm = re.search(r"static const HomeDef HOMES\[HOME_COUNT\] = \{(.*?)\n\};", world, re.S)
+    homes = re.findall(r'\{ "([^"]+)", (\d+), (\d+), (\d+) \}', hm.group(1) if hm else "")
+    if len(homes) < 6:
+        print(f"  HOMES    expected 6 rental homes, found {len(homes)}")
+        bad += 1
+    by_name = {n: (int(room), int(dep), int(rent)) for n, room, dep, rent in homes}
+    for n, rows in bld.items():
+        for r in rows:
+            if r["name"] in by_name:
+                want = 20 if by_name[r["name"]][0] == 29 else 16
+                am = re.search(r"K_ROOM,\s*(\d+)", r["raw"])
+                if not am or int(am.group(1)) != want:
+                    print(f"  HOME     {r['name']} is listed in HOMES but its door is not K_ROOM {want}")
+                    bad += 1
+    known = {r["name"] for rows in bld.values() for r in rows if "K_ROOM" in r["raw"]}
+    for n, (room, dep, rent) in by_name.items():
+        if n not in known:
+            print(f"  HOME     HOMES entry {n} has no K_ROOM building in the town")
+            bad += 1
+        if room not in (16, 29):
+            print(f"  HOME     {n} points at room {room}, expected 16 (flat) or 29 (house)")
+            bad += 1
+        if dep <= 0 or rent <= 0:
+            print(f"  HOME     {n} has a bad deposit/rent ({dep}/{rent})")
+            bad += 1
+    n_apt = sum(1 for room, _, _ in by_name.values() if room == 16)
+    n_house = sum(1 for room, _, _ in by_name.values() if room == 29)
+    print(f"{len(jobs)} jobs (each with a sign and a shift), {n_apt} apartments and {n_house} houses to rent" if not bad else "  rental/job check failed")
+    return bad
+
+
 def main():
     bld, npc = parse(SRC)
     text = open(SRC).read()
@@ -141,7 +220,8 @@ def main():
                 print(f"  NPC      {n['name']} stands inside {who}")
                 bad += 1
     bad += audit_work(text, bld)
-    print(f"\n{'OK: every door has clear ground and every NpcDef sets .work.' if not bad else str(bad) + ' layout problem(s).'}")
+    bad += audit_rooms(text, bld)
+    print(f"\n{'OK: every door has clear ground, every NpcDef sets .work and the room/job/home tables agree.' if not bad else str(bad) + ' layout problem(s).'}")
     return 1 if bad else 0
 
 

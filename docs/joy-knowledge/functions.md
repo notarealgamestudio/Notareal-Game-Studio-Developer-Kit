@@ -260,3 +260,29 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   (Storage 1-12), WES 1 (Chicken Coop), DOORMAN 0 and TINA 0 (The Palomino), SAL 4 (Pawn and Pawn).
 - `ds/icw_source/tools/audit_town.py` checks all `NpcDef` entries set `.work` and stay in `-1..nb-1`,
   alongside the existing building overlap, door and NPC-inside-wall checks.
+
+## ICW jobs across districts and rentable homes (WP-7.140)
+
+- `rooms.c` job tables now hold 13 jobs (`JOB_COUNT`): existing MART 0, GOODWILL 1, GYM 2, DINER 3, BUFFET 4,
+  WALTON 5, plus AUTO 6 GARAGE HAND $48/7 days (room 21, Blocks/West End/Route 9 gas stations and body shop),
+  LAUNDRY 7 LAUNDRY CREW $32/7 (room 26, Blocks/West End), FARM 8 FARM HAND $34/7 (rooms 12, 27, 28),
+  PAL 9 CLUB STAFF $36/7 (room 13), BELTS 10 BELT SHOP HAND $46/14 (room 14), PAWN 11 PAWN SHOP CLERK $38/7
+  (room 25) and PIZZA 12 PIZZA CREW $34/7 (room 8, Plaza). Each hiring room has U_JOB HELP WANTED and
+  U_SHIFT clock-in markers; shifts bank `JOB_PAY[job] + work_rate()/2`, once per day, paid on payday.
+- `rooms.c` room 29 `YOUR HOUSE` joins room 16 `YOUR APARTMENT`; `is_home_room(id)` is 16 or 29 and both
+  use the shared `apt_fill()` furniture/uses and home routines (bed, adjust/arrange, snack, partner dance).
+  `auses[14]` holds bed/window/bag/kitchen plus all purchased decor and the dating marker without overflow.
+- `world.c` `HOMES[HOME_COUNT]` (6 entries: name, room, deposit, weekly rent): BLOCK 7 APARTMENTS (16, 300, 50),
+  LAKEWOOD LOFTS (16, 350, 60), WEST END APTS (16, 250, 40), MAPLE ST HOUSES (29, 400, 70), HOUSE 9
+  (29, 350, 60), CREEK HOUSE (29, 300, 55). `POWER_WEEK` stays 20. `rent_home_of(b)` matches a door by
+  building name; `life_home_id()` = `(apartment >> 1) & 7`; `life_home_room()` = `HOMES[hid].room`.
+- `apartment` (saved u8) packs bit 0 rented and bits 1-3 home id, so SaveData stays 456 B. Old saves with
+  `apartment == 1` map to home 0; `caw.c apply_save` clamps unknown home ids to 0. Renting checks deposit,
+  subtracts it, sets `apartment = 1 | (home_id << 1)` and `life_rent_day = day_no + 6`; another rental while
+  housed says `YOU ALREADY RENT A PLACE.`; the prompt shows `For rent. Deposit $N, rent $N a week plus power.`
+- Rent in `life_advance()` charges `HOMES[hid].rent + POWER_WEEK` when `day_no > life_rent_day`; if short,
+  `apartment = 0`, `movein = -1`, lock clears and the note says `YOU ARE BEHIND ON THE RENT.`
+- Marker selection in `rooms.c` `room_run()` picks the nearest use inside 1.5 m, so closely spaced signs and
+  shifts (1.2 m apart) resolve correctly; previously the last marker in range won.
+- `town_geom_pool` is 16000 u32 words (was 24000). Measured `alt_used`: South Farm 9581 max, Blocks/West End 8341,
+  Lakewood 6138, Plaza 5762, Storage 5960, Ponyville 5199, Holler 4942, Route 9 4931, Far Field 4895, Creek 4540.

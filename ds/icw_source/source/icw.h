@@ -70,8 +70,9 @@ static inline void DIFAMB(u16 dif, u16 amb) { if (g_rec) REC(0x30, dif | ((u32)a
 void rec_begin(void);
 void rec_pool(u32 *buf, u32 words);   // words = size of buf; NULL = back to the shared pool
 #define REC_WORDS(a) ((u32)(sizeof(a) / sizeof((a)[0])))
-// the town's display-list pool, shared with the card shop (the town is rebuilt on the way out)
-extern u32 town_geom_pool[24000];
+// the town's display-list pool, shared with the card shop (the town is rebuilt on the way out).
+// Measured worst case is South Farm at 9581 words; 16000 leaves room for the open card shop too.
+extern u32 town_geom_pool[16000];
 const u32 *rec_end(void);
 
 extern int tMat, tApron, tCrowd, tFloor, tTron;
@@ -218,13 +219,18 @@ extern int start_bonus_paid;    // a starting cash bonus is paid once per save
 
 /* ---- the life sim (world.c owns the state, caw.c saves it, rooms.c and match.c read it)
  * The town runs on a clock. Each person walks to work in the morning and home at night, so the streets change
- * through the day. You can take a job, rent an apartment above the shops, fill it from Walton Market, date the
+ * through the day. You can take a job, rent an apartment or a house, fill it from Walton Market, date the
  * people you meet and hold any of the three ICW belts. */
 extern int clock_min;            // minutes since midnight, 0..1439
 extern int day_no;               // day 1, 2, 3 ... a week is seven days
-extern int life_rent_day;        // the day the apartment rent is paid through
+extern int life_rent_day;        // the day the rent is paid through
 extern int job;                  // JOB_NONE or a JOB_ index (rooms.c)
-extern u8 apartment;             // 0 no apartment, 1 rented
+/* Packed home state, kept in one byte so SaveData stays 456 bytes: bit 0 = rented, bits 1-3 = home index
+ * (0..HOME_COUNT-1). An old save with apartment == 1 keeps home index 0. */
+#define HOME_COUNT 6
+extern u8 apartment;
+int life_home_id(void);          // 0..HOME_COUNT-1, or -1 when no place is rented
+int life_home_room(void);        // the interior room id of that home, or -1
 extern u16 owned;                // apartment furniture: one bit per SHOP_ item
 extern u8 food_days;             // days the food basket lasts; 0 means the kitchen is empty
 void life_say(const char *s);    // a message on the phone
@@ -265,11 +271,12 @@ extern const char *const BELT_NAME[BELT_COUNT];
  * shows it after the name, and a belt holder shows the belt after that. */
 const char *ent_line(int id);
 int ent_belt_of(int id);        // -1, or the belt this wrestler is holding
-enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_WALTON, JOB_COUNT };
-extern const char *const JOB_NAME[JOB_COUNT];   // QUICK MART CREW, GOODWILL CREW, GYM STAFF, DINER STAFF, BUFFET CREW
+enum { JOB_NONE = -1, JOB_MART, JOB_GOODWILL, JOB_GYM, JOB_DINER, JOB_BUFFET, JOB_WALTON,
+       JOB_AUTO, JOB_LAUNDRY, JOB_FARM, JOB_PAL, JOB_BELTS, JOB_PAWN, JOB_PIZZA, JOB_COUNT };
+extern const char *const JOB_NAME[JOB_COUNT];   // one name per job; each job's rooms hold a HELP WANTED sign
 extern const int JOB_PAY[JOB_COUNT];            // dollars for one four hour shift, banked to payday
-extern const int JOB_ROOM[JOB_COUNT];           // the room id (rooms.c) where a shift is worked
-extern const int JOB_BLDG[JOB_COUNT];           // the building in Lakewood's list where you apply
+extern const int JOB_ROOM[JOB_COUNT];           // the main room id (rooms.c) where a shift is worked
+extern const int JOB_BLDG[JOB_COUNT];           // main help-wanted building index in that district (reference only)
 /* The wage is paid on a payday, not at the end of the shift: seven days for most jobs and fourteen for
  * Goodwill and the Chinese buffet, the two places the owner named as biweekly. */
 extern const int JOB_PERIOD[JOB_COUNT];

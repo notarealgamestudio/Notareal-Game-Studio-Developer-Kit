@@ -170,7 +170,7 @@ static const void *btex_for(const Bldg *b)
 }
 /* The district's display lists, and the card shop's while you are inside it. The card shop rebuilds the
  * town on the way out, so the two never need their own memory: one pool, 48 KB saved. */
-u32 town_geom_pool[24000];
+u32 town_geom_pool[16000];
 static const u32 *dl_ground[8], *dl_bldg[10], *dl_props;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
 static float gox, goz;
@@ -551,9 +551,35 @@ int ent_belt_of(int id)
     for (int b = 0; b < BELT_COUNT; b++) if (belt_holder[b] == id) return b;
     return -1;
 }
-#define RENT_WEEK 50
+/* ---- places to rent: three apartments (room 16) and three houses (room 29). Each has its own deposit and
+ * weekly rent; apartment/bit 0 + home index in bits 1-3 keeps all of it in the one saved byte. */
+typedef struct { const char *name; u8 room; int deposit, rent; } HomeDef;
+static const HomeDef HOMES[HOME_COUNT] = {
+    { "BLOCK 7 APARTMENTS", 16, 300, 50 },
+    { "LAKEWOOD LOFTS", 16, 350, 60 },
+    { "WEST END APTS", 16, 250, 40 },
+    { "MAPLE ST HOUSES", 29, 400, 70 },
+    { "HOUSE 9", 29, 350, 60 },
+    { "CREEK HOUSE", 29, 300, 55 },
+};
 #define POWER_WEEK 20
-#define RENT_DEPOSIT 300
+int life_home_id(void)
+{
+    if (!(apartment & 1)) return -1;
+    int h = (apartment >> 1) & 7;
+    return h < HOME_COUNT ? h : 0;
+}
+int life_home_room(void)
+{
+    int h = life_home_id();
+    return h < 0 ? -1 : HOMES[h].room;
+}
+static int rent_home_of(const Bldg *b)
+{
+    if (b->kind != K_ROOM) return -1;
+    for (int i = 0; i < HOME_COUNT; i++) if (!strcmp(b->name, HOMES[i].name)) return i;
+    return -1;
+}
 /* ---- messages on the phone: one line at a time, so the town can tell you what changed ---- */
 static char life_note[48];
 static int life_note_t;
@@ -603,11 +629,12 @@ void life_advance(int minutes)
             wage_owed = 0;
             job_pay_day = day_no + JOB_PERIOD[job];
         }
-        if (apartment && day_no > life_rent_day) {                 /* rent and power are due every seven days */
-            int bill = RENT_WEEK + POWER_WEEK;
+        int hid = life_home_id();
+        if (hid >= 0 && day_no > life_rent_day) {                  /* rent and power are due every seven days */
+            int bill = HOMES[hid].rent + POWER_WEEK;
             if (money >= bill) { money -= bill; life_rent_day = day_no + 6; life_say("RENT AND POWER PAID."); }
             else { apartment = 0; movein = -1; lock_clear(); life_say("YOU ARE BEHIND ON THE RENT."); }
-        } else if (apartment && day_no + 1 >= life_rent_day) life_say("RENT IS DUE TOMORROW.");
+        } else if (hid >= 0 && day_no + 1 >= life_rent_day) life_say("RENT IS DUE TOMORROW.");
         else life_say("A NEW DAY.");
         if (life_locked()) {                                       /* Viper's locked partner: a week without snacks */
             int sd = life_snack_days() + 1;
@@ -1190,6 +1217,11 @@ static const char *family_tip(const NpcDef *d)
     case 13: t = "Tip the stage and fill the LIKE bar before you ask for a number."; break;
     case 0: case 3: case 4: t = "Work shifts and bank wages. Payday pays in a lump, and the town notices a worker."; break;
     case 14: t = "Win three shows and the ICW World Title is yours."; break;
+    case 21: t = "Bring your pickup in before nine. Jo looks at it for free."; break;
+    case 26: t = "A shift a day keeps the rent paid. Work rate adds to every shift."; break;
+    case 12: case 27: case 28: t = "The farm pays every week. Work a morning, then train at the gym."; break;
+    case 25: t = "Sal keeps a belt in the back. Be fair with him and he may show you."; break;
+    case 8: t = "Eat before a match. A slice adds spirit for the next one."; break;
     default: t = "Talk to everyone and watch the FRIEND meter. Every answer moves how they see you."; break;
     }
     snprintf(offer_buf, sizeof offer_buf, "TIP: %s", t);
@@ -1398,7 +1430,9 @@ int life_take_out(int fs)
 int life_partner_home(void)
 {
     if (dating < 0) return -1;
-    if (apartment || movein >= 0) return 16;                 /* your place, with the things you bought */
+    int hr = life_home_room();
+    if (hr >= 0) return hr;                                  /* your place, with the things you bought */
+    if (movein >= 0) return 16;
     if (npc_cast_at(dating) == 105) return 15;               /* Janice's front room */
     return 20;                                               /* a house on the street */
 }
@@ -1477,8 +1511,13 @@ static void phone_draw(float px, float pz, float pyaw)
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
         const char *dtxt = "The door's open.";
-        static char card[72];
-        if (bd->kind == K_MATCH) {
+        static char card[80];
+        int rh = rent_home_of(bd);
+        if (rh >= 0) {
+            if (!(apartment & 1)) { sprintf(card, "For rent. Deposit $%d, rent $%d a week plus power.", HOMES[rh].deposit, HOMES[rh].rent); dtxt = card; }
+            else if (life_home_id() == rh) dtxt = "Your home. The door is open.";
+            else { sprintf(card, "You already rent %s.", HOMES[life_home_id()].name); dtxt = card; }
+        } else if (bd->kind == K_MATCH) {
             if (world_story) dtxt = "Your match is tonight. Ready?";
             else if (show_night()) { sprintf(card, "SHOW NIGHT. %s IS BOOKED. THE PURSE IS DOUBLE.", cast_name(card_opponent())); dtxt = card; }
             else if (player_belts & BIT(BELT_WORLD)) dtxt = "The champ is home. Doors open at seven.";
@@ -1496,7 +1535,9 @@ static void phone_draw(float px, float pz, float pyaw)
             }
         }
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, "A: ENTER   B: BACK", RGB15(20, 21, 27));
+        const char *foot = "A: ENTER   B: BACK";
+        if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
+        draw_text(fb, font_ui_bin, 6, 175, foot, RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
@@ -1834,6 +1875,12 @@ void world_run(u16 *subfb, int player)
     dating = (signed char)WORLD_START_PARTNER; movein = (signed char)WORLD_START_PARTNER;
     apartment = 1; money = 500; owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;
 #endif
+#ifdef WORLD_START_PX
+    px = WORLD_START_PX; pz = WORLD_START_PZ;      // test hook: stand at a point, e.g. in front of a rental door
+#endif
+#ifdef WORLD_START_MONEY
+    money = WORLD_START_MONEY;                      // test hook: enough cash for a deposit
+#endif
 #ifdef WORLD_START_TALK
     talk_npc = WORLD_START_TALK; talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0;
 #endif
@@ -1887,12 +1934,17 @@ void world_run(u16 *subfb, int player)
                 const Bldg *b = &dd->b[prompt_door];
                 float dx, dz; door_pos(b, &dx, &dz);
                 if (b->kind == K_MATCH && world_story) { prompt_door = -1; break; }
-                if (b->kind == K_ROOM && b->arg == 16 && !apartment) {
-                    if (money >= RENT_DEPOSIT) {
-                        money -= RENT_DEPOSIT; apartment = 1; life_rent_day = day_no + 6; game_save();
+                int rh = rent_home_of(b);
+                if (rh >= 0 && !(apartment & 1)) {
+                    if (money >= HOMES[rh].deposit) {
+                        money -= HOMES[rh].deposit; apartment = (u8)(1 | (rh << 1)); life_rent_day = day_no + 6; game_save();
                         strcpy(show_msg, "KEYS IN HAND"); show_msg_t = 200; sfx(SFX_COIN);
-                    } else { strcpy(show_msg, "DEPOSIT $300"); show_msg_t = 180; sfx(SFX_BELL); }
+                        sprintf(show_sub, "RENT $%d A WEEK", HOMES[rh].rent);
+                        life_say("RENT IS DUE IN A WEEK.");
+                    } else { sprintf(show_msg, "DEPOSIT $%d", HOMES[rh].deposit); show_msg_t = 180; sfx(SFX_BELL); }
                     prompt_door = -1; redraw = 1;
+                } else if (rh >= 0 && life_home_id() != rh) {
+                    life_say("YOU ALREADY RENT A PLACE."); sfx(SFX_BELL); prompt_door = -1; redraw = 1;
                 } else {
                 bgm_stop();
                 if (b->kind == K_MATCH) {
@@ -1923,6 +1975,7 @@ void world_run(u16 *subfb, int player)
                 }
                 else if (b->kind == K_HOLO) { world_tex_free(-1); interior_run(sub, player); build_district(); }
                 else if (b->kind == K_JOE) house_run(sub, player);
+                else if (rh >= 0) room_run(sub, player, HOMES[rh].room, bname(b));
                 else room_run(sub, player, b->arg, bname(b));
                 glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
                 bgm_start(dd->bgm);

@@ -388,7 +388,8 @@ static void apply_save(const SaveData *s)
     memcpy(unlocks, s->unlocks, sizeof s->unlocks);
     memcpy(friend_pts, s->fr, sizeof s->fr); memcpy(love_pts, s->love, sizeof s->love); lover = s->lover; lover_gift = s->lover_gift;
     clock_min = s->clock_min; day_no = s->day_no; life_rent_day = s->life_rent_day; job = s->job; job_shift_day = s->job_shift_day; food_days = s->food_days;
-    apartment = s->apartment; owned = s->owned; dating = s->dating; movein = s->movein;
+    { int a = s->apartment; int h = (a >> 1) & 7; apartment = (u8)((a & 1) ? (1 | ((h < HOME_COUNT ? h : 0) << 1)) : 0); }
+    owned = s->owned; dating = s->dating; movein = s->movein;
     memcpy(belt_holder, s->belt_holder, sizeof s->belt_holder); player_belts = s->player_belts;
     drinks = s->drinks; wage_owed = s->wage_owed; job_pay_day = s->job_pay_day; shifts_done = s->shifts_done;
     ring_grade_sum = s->ring_grade_sum; ring_matches = s->ring_matches; start_bonus_paid = s->start_bonus_paid;

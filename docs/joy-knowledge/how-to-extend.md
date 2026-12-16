@@ -254,3 +254,23 @@ shield test turns that into the direction of the blow and blocks it when it come
    `talk_line_text()`.
 3. Run `python3 ds/icw_source/tools/audit_town.py` from `ds/icw_source`; it checks every `NpcDef` has an
    explicit `.work` in `-1..nb-1` and keeps the layout checks green.
+
+## Edit ICW jobs, rentals and homes (WP-7.140)
+
+1. Add a job by adding a `JOB_*` enum value before `JOB_COUNT` in `icw.h`, then one entry in each of
+   `JOB_NAME`, `JOB_PAY`, `JOB_ROOM`, `JOB_BLDG`, `JOB_PERIOD` in `rooms.c`. Put a `U_JOB` HELP WANTED
+   marker and a `U_SHIFT` marker with that job in each room where it can be worked; keep the two markers
+   at least 1.3 m apart (nearest marker wins, but separate them for clear labels). Run
+   `python3 tools/audit_town.py` from `ds/icw_source` to catch table or marker mistakes.
+2. Add a rental home by adding a `HomeDef { "BUILDING NAME", room, deposit, rent }` to `HOMES` in `world.c`
+   (update `HOME_COUNT` in `icw.h` and keep the home id in 0..7 for the 3-bit save field). `room` is 16 for
+   an apartment or 29 for a house; the building name must match a `K_ROOM, 16` or `K_ROOM, 20` building in
+   `town_data.h` (the audit checks this). Use room 29 for a second house interior; door entry and the title
+   use the building name from the town data.
+3. Never add fields to `SaveData` (currently exactly 456 B). `apartment` holds rented bit 0 plus home id
+   bits 1-3; old `apartment == 1` means home 0. New per-home state must fit existing bytes.
+4. Keep `town_geom_pool` in `icw.h` and `world.c` in sync. Measure `alt_used` in every district after town
+   changes; current max is 9581 words (South Farm) and the pool is 16000.
+5. Use `ROOM_TEST=<room> ROOM_AT_USE=<index>` + A to test a sign/shift, and
+   `WORLD_TEST=0 WORLD_START_DISTRICT=<d> WORLD_START_PX=<x> WORLD_START_PZ=<z> WORLD_START_MONEY=1000`
+   to test renting a door.

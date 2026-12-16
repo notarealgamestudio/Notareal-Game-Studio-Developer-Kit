@@ -1,3 +1,39 @@
+## 2026-12-16 - Freebuff - WP-7.140: ICW jobs in more districts, houses and apartments to rent, and a feature audit
+
+- `ds/icw_source/source/rooms.c`: 7 new jobs in `JOB_*` and the five job tables: `JOB_AUTO` GARAGE HAND
+  $48/7 days (room 21; Blocks/West End/Route 9 garages), `JOB_LAUNDRY` LAUNDRY CREW $32/7 (room 26),
+  `JOB_FARM` FARM HAND $34/7 (rooms 12/27/28: Chicken Coop, Hay Shed, Silo Shed), `JOB_PAL` CLUB STAFF $36/7
+  (room 13), `JOB_BELTS` BELT SHOP HAND $46/14 (room 14), `JOB_PAWN` PAWN SHOP CLERK $38/7 (room 25),
+  `JOB_PIZZA` PIZZA CREW $34/7 (room 8); 13 jobs total. Each hiring room has a HELP WANTED `U_JOB` and a
+  clock-in `U_SHIFT`. Fixed `auses[10]` overflow (now `[14]`; dating + 7 decor + 4 base = 11 uses) and the
+  `U_BED` solo-sleep `rcopy` bug; `near_u` now picks the nearest use marker instead of the last in range
+  (close sign/shift pairs 1.2 m apart used to resolve to the shift). Added room 29 `YOUR HOUSE`, shared
+  `apt_fill()`/`is_home_room(16 or 29)` behaviour, and family tips for the new job rooms.
+- `ds/icw_source/source/world.c` + `icw.h`: replaced the single rental with `HOMES[6]`: BLOCK 7 APARTMENTS
+  (room 16, $300 deposit, $50 rent), LAKEWOOD LOFTS (16, $350, $60), WEST END APTS (16, $250, $40),
+  MAPLE ST HOUSES (29, $400, $70), HOUSE 9 (29, $350, $60), CREEK HOUSE (29, $300, $55); power stays $20.
+  `apartment` packs rented bit 0 and home id bits 1-3 (SaveData stays 456 B; legacy `apartment == 1` maps to
+  Block 7; `caw.c apply_save` clamps unknown ids to 0). Door prompt shows deposit/rent, other rentals say
+  `YOU ALREADY RENT A PLACE.`, own door enters the home room, weekly rent charges and a missed payment
+  clears the home and partner lock. `town_geom_pool` reduced 24000 -> 16000 words (measured max 9581 South
+  Farm; all 11 districts checked).
+- `ds/icw_source/tools/audit_town.py`: new checks for `ROOMS[]` size and `K_ROOM` room ids, all job tables
+  and marker coverage, and HOMES names/doors/rooms; reports 13 jobs each with a sign and a shift, 3
+  apartments and 3 houses.
+- Seen in DeSmuME test builds: every new job sign hires (PIZZA 12, LAUNDRY 7, BELTS 10, FARM 8 in all three
+  farm rooms, AUTO 6, PAL 9, PAWN 11); shifts bank the right wage and period (AUTO $48/7, LAUNDRY 32/7,
+  FARM 34/7, PAL 36/7, BELTS 46/14, PAWN 38/7, PIZZA 34/7), same-day repeat is refused and payday paid
+  $96 banked wages on the next day roll; rentals: Maple St house 1000->600 apt 7, Block 7 style legacy/save
+  check, Lakewood Lofts 1000->650 apt 3, Creek House 1000->700 apt 11; rent due -$90 and short money evicts;
+  own house door opens room 29 `MAPLE ST HOUSES`; house bed solo sleep 09:00 day 1 -> 07:00 day 2; furnished
+  house + partner shows decor and room 29 private dance and ARRANGE; release ROM 2,281,860 B md5
+  `ea96aca867596ae7b704ec318fb56736` boots to the slot picker. Shots `ds/artifacts/icw_wrestling/screens/icw_rent_prompt.png`,
+  `icw_rent_keys.png`, `icw_rent_lofts.png`, `icw_rent_creek.png`, `icw_house_interior.png`,
+  `icw_house_furnished.png`, `icw_home_lap_house.png`, `icw_job_laundry.png`; pack zip 7,726,592 B md5
+  `49e7eea4888bbbda66f8bcd78b8f7dd6`; node tests and audit pass. Not verified: RG DS Plus, DraStic, real
+  hardware, audio, real-pad play, EEPROM save across power-off, all 13 jobs on hardware, a full multi-day
+  hand-played run.
+
 ## 2026-12-16 - Freebuff - WP-7.139: ICW NPC work defaults audit
 
 - `ds/icw_source/source/town_data.h`: every `NpcDef` now sets `.work` explicitly. 13 jobless people set `-1`

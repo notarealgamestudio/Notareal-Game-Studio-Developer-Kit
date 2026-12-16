@@ -294,3 +294,19 @@ CAUSE: NpcDef.work is a signed char building index and 20 entries omitted it. In
 FIX: set .work explicitly on all 20: -1 for 13 jobless people (MEREDITH, TROY, SANDY, KEVIN, PAT, LENA, GUS, MARGE, DALE, HANK, HEN, BIG RAY, CAL) and real indices for 7 workers (CODY 2 Goodwill, JO 1 Gas and Garage, NORM 0 Storage 1-12, WES 1 Chicken Coop, DOORMAN 0 and TINA 0 Palomino, SAL 4 Pawn and Pawn). Comment the field in world.c, use a no-shop family line when .work < 0, and make audit_town.py check every NpcDef sets .work in -1..nb-1.
 VERIFY: audit_town.py reports 49 NpcDefs set .work explicitly and OK layout. DeSmuME ROOM_TEST=4 ROOM_FAMILY Binmart shows no FAMILY -25%; ROOM_TEST=3 ROOM_FAMILY Goodwill shows FAMILY -25% from Cody; WORLD_TEST family Lena tip is the generic friendship tip. Release ROM 2,279,812 B md5 33e6667e08756e5861dba8f4b5589d43 boots to the slot picker. Not checked: RG DS Plus, DraStic, sound, real-pad play.
 ```
+
+```
+PROBLEM: ICW HELP WANTED signs could not be used in rooms where the sign and clock-in marker stood close together (Papa G's Pizza showed THE OVEN and said they don't know you when pressing A at HELP WANTED).
+CONTEXT: ds/icw_source, WP-7.140; rooms.c room_run() use marker search; new job markers 1.2 m apart.
+CAUSE: the near_u loop set near_u = i for every use within 1.5 m (distance squared), so it kept the LAST marker in range, not the closest; at the sign the later shift marker 1.2 m away overwrote the sign.
+FIX: choose the nearest use: track best distance squared starting at 1.5f and keep the smallest. The audit also checks every job has U_JOB and U_SHIFT markers.
+VERIFY: ROOM_TEST=8/12/13/14/21/25/26/27/28 sign builds now set the correct job and shift builds bank the right wage; audit_town.py reports 13 jobs each with a sign and a shift.
+```
+
+```
+PROBLEM: ICW flat could overflow its use list with dating plus all furniture, and a solo sleep read an uninitialized room copy; the link also ran out of EWRAM after adding the house room and jobs.
+CONTEXT: ds/icw_source, WP-7.140; rooms.c apt_fill() uses, U_BED, icw.h/world.c town_geom_pool.
+CAUSE: auses[10] held only 10 uses while bed/window/bag/kitchen + 7 decor + dating partner dance = 11 entries; U_BED set r = &rcopy unconditionally, but rcopy is uninitialized when no partner is moved in; new static arrays pushed .bss past 0x02380000.
+FIX: grow auses to [14]; set r = &rcopy only when r == &rcopy (partner present); reduce town_geom_pool from 24000 to 16000 u32 words after measuring every district (max 9581 words in South Farm).
+VERIFY: ROOM_TEST=29 ROOM_PARTNER=26 ROOM_DECOR builds show all decor and start the home lap dance; ROOM_TEST=29 ROOM_AT_BED solo sleep moves clock 09:00 to 07:00 next day without a crash; every district WORLD_TEST boot measures alt_used <= 9581 of 16000; release ROM 2,281,860 B md5 ea96aca867596ae7b704ec318fb56736 boots to the slot picker.
+```

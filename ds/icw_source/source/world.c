@@ -1856,19 +1856,34 @@ void world_run(u16 *subfb, int player)
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
         if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
-        for (int i = 0; i < nn; i++) {
-            if (!npc_out(N[i].d)) continue;
-            float ex = N[i].x - ox, ez = N[i].z - oz;
-            if (N[i].lk == me || ex * ex + ez * ez > 196.0f) continue;
-            if (!in_view(N[i].x - camx, N[i].z - camz, scy, ccy, 1.2f)) continue;
-            Pose np;
-            if (N[i].down) {                        /* knocked down: low on the ground, arms out, not moving */
-                memset(&np, 0, sizeof np);
-                np.py = -MAT_Y - 0.72f;
-                np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
-                np.kn[0] = np.kn[1] = 4; np.head = 12;
-            } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
-            wr_lod = 1; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
+        {
+            /* People stay drawn out to 20 m (the old range) in front of the camera. Beyond 7 m they use the
+             * lean street body, and the 8 nearest are drawn first, so a crowd cannot push the frame past the
+             * DS 3D budget while nobody vanishes at the edge of view. */
+            int vis[16], nv = 0; float vd[16];
+            for (int i = 0; i < nn; i++) {
+                if (!npc_out(N[i].d)) continue;
+                float ex = N[i].x - ox, ez = N[i].z - oz;
+                if (N[i].lk == me || ex * ex + ez * ez > 400.0f) continue;
+                if (!in_view(N[i].x - camx, N[i].z - camz, scy, ccy, 1.2f)) continue;
+                vis[nv] = i; vd[nv] = ex * ex + ez * ez; nv++;
+            }
+            for (int a = 0; a < nv && a < 8; a++) {
+                int bi = a;
+                for (int b = a + 1; b < nv; b++) if (vd[b] < vd[bi]) bi = b;
+                if (bi != a) { int ti = vis[a]; vis[a] = vis[bi]; vis[bi] = ti; float td = vd[a]; vd[a] = vd[bi]; vd[bi] = td; }
+                int i = vis[a];
+                float ex = N[i].x - ox, ez = N[i].z - oz;
+                Pose np;
+                if (N[i].down) {                    /* knocked down: low on the ground, arms out, not moving */
+                    memset(&np, 0, sizeof np);
+                    np.py = -MAT_Y - 0.72f;
+                    np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
+                    np.kn[0] = np.kn[1] = 4; np.head = 12;
+                } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+                wr_lod = vd[a] > 49.0f ? 2 : 1;
+                draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
+            }
         }
         if (rain_now()) draw_rain(px, pz);
         sky_now();

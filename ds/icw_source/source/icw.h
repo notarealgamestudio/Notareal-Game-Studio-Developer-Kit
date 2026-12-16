@@ -100,7 +100,7 @@ typedef struct {
     u8 hairstyle;       // 0 short, 1 mohawk+long back, 2 long, 3 ponytail
     u8 goatee, overalls, stripes, fem, face2x, vest, sleeveless;   // face2x: 128x128 photo face map
     int faceTex;        // cylindrical head texture (0 = none)
-    const u32 *dl[16];   // baked body-part display lists (built by build_look)
+    const u32 *dl[24];   // baked body-part display lists (near, far, and the lean street NPC body)
 } Look;
 
 enum { HAIR_SHORT, HAIR_MOHAWK, HAIR_LONG, HAIR_PONY, HAIR_BUN, HAIR_BALD, HAIR_MULLET, HAIR_CURLY };

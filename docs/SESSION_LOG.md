@@ -1,3 +1,35 @@
+## 2026-12-16 - Freebuff - WP-7.125: ICW town NPCs stay drawn to 20 m with a lean street body
+
+Owner: "In ICW town the NPCs now disappear 14 m from the player, while the camera can still see them out to 40 m, so
+they will pop in and out as I walk. Keep them drawn to the old 20 m distance and cut their cost another way so the
+town frame stays under the DS budget."
+
+1. **Range restored.** `ds/icw_source/source/world.c`: NPC cull is 20 m squared (was 14 m) plus the same `in_view()`
+   cone, so people draw out to the old 20 m in front of the camera; the camera still sees to 40 m.
+2. **Cost cut with a lean street body, not distance.** New third body level (`wr_lod = 2`) in `wrestler.c`;
+   `Look.dl` grew 16 -> 24 pointers and the street lists are recorded lazily into `dl[16..22]` only for looks drawn
+   as street NPCs (pool used 63,752 of 190,000 words after a full Lakewood scan, no truncation). It keeps the pose
+   rig, colours and silhouette: lathe 3 segments instead of 4, head 4x3 -> 4x2, chest 3x1 ring, one hair shape
+   (no second hair lathe or curly lumps), no nose, goatee, hands, vest inner box/name tag, overall strap boxes or
+   boot shaft, and lbox skips its bottom face. An NPC beyond 7 m uses this body (~400-470 verts), within 7 m it
+   keeps the far body (676-832 verts); the town player, rooms and ring are unchanged. A frame draws at most the
+   8 nearest visible NPCs (distance selection in the NPC loop) as a hard guard; the scanned grid never saw more
+   than 7.
+3. **Measured** in DeSmuME on a temporary `-DWORLD_TEST=0` build with counters that scan every recorded display
+   list plus live `V()` calls, and teleport globals to grid the town (all instrumentation stripped before the
+   release build): spawn frame **4,540 verts** (ground 976, buildings 64, car 280, player 832, NPCs 2,388); worst
+   frame over Lakewood positions x -36..36, z -32..36 every 4 m at 4 headings **5,344 verts** with 7 NPCs in
+   view (the 20 m far-body version was about 6,312 verts on the same grid). DS limit: 2,048 polygons / 6,144
+   vertices.
+4. **Build and pack.** Release `ds/icw_source/icw.nds` **2,268,548 B md5 `3de90b8c7a36744083d68e62b63b11c6`**,
+   copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and `downloads/ROMs_2026-12-15/roms/NDS/ICW Indie
+   Promotion.nds`; front/back READMEs, zip (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,673,373 B md5
+   `6858333ebdc794ef1e8b7ec52051c227`, `unzip -t` clean), task board and kits updated. Release ROM boots in
+   DeSmuME to the title screen; a town screenshot from the test build shows the NPCs drawn with the street body.
+5. **NOT VERIFIED.** DraStic, the RG DS Plus and real hardware; the body change at 7 m and the 8-NPC guard were
+   not judged on the device. Only Lakewood (the district with the most NPCs, 13) was grid-scanned; other districts
+   were not walked.
+
 ## 2026-12-16 - Freebuff - WP-7.124: stop 3D geometry flicker in the four DS games (DraStic)
 
 Owner: "review the games and how the walls and ground and objects of the 3D worlds things seem to flash rapidly

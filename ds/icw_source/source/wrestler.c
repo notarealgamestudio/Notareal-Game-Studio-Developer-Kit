@@ -2,7 +2,7 @@
 // with photo-textured heads. Two levels of detail are baked per character (near / far).
 #include "icw.h"
 
-int wr_lod;                 // set to 1 before draw_wrestler() for distant characters
+int wr_lod;                 // 1 = far body (rooms, ring crowd), 2 = lean street body for town NPCs
 static int LOD;
 static float XS = 1, ZS = 1;
 
@@ -19,7 +19,7 @@ typedef struct { float y, rx, rz, oz; } Ring;
 // Smooth-shaded tube through a list of elliptical rings (x radius, z radius, forward offset).
 static void lathe(const Ring *r, int n, u16 col, float k)
 {
-    int SEG = LOD ? 4 : 8;
+    int SEG = LOD == 2 ? 3 : LOD ? 4 : 8;
     mat_col(col);
     BEGIN(GL_QUADS);
     for (int i = 0; i < n - 1; i++)
@@ -39,7 +39,7 @@ static void lathe(const Ring *r, int n, u16 col, float k)
 // rx, ry are its half-width and half-height; rz is how far it reaches forward.
 static void bust(float cx, float y, float z, float rx, float ry, float rz, u16 col, float k)
 {
-    const int SEG = LOD ? 4 : 9, RING = LOD ? 2 : 4;
+    const int SEG = LOD == 2 ? 3 : LOD ? 4 : 9, RING = LOD == 2 ? 1 : LOD ? 2 : 4;
     mat_col(col);
     BEGIN(GL_QUADS);
     for (int r = 0; r < RING; r++) {
@@ -63,7 +63,7 @@ static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16
     mat_col(col);
     BEGIN(GL_QUADS);
     N(0, 0.99f, 0);  V(x0, y1, z0); V(x1, y1, z0); V(x1, y1, z1); V(x0, y1, z1);
-    N(0, -0.99f, 0); V(x0, y0, z0); V(x1, y0, z0); V(x1, y0, z1); V(x0, y0, z1);
+    if (LOD != 2) { N(0, -0.99f, 0); V(x0, y0, z0); V(x1, y0, z0); V(x1, y0, z1); V(x0, y0, z1); }
     N(0, 0, 0.99f);  V(x0, y0, z1); V(x1, y0, z1); V(x1, y1, z1); V(x0, y1, z1);
     N(0, 0, -0.99f); V(x0, y0, z0); V(x1, y0, z0); V(x1, y1, z0); V(x0, y1, z0);
     N(-0.99f, 0, 0); V(x0, y0, z0); V(x0, y0, z1); V(x0, y1, z1); V(x0, y1, z0);
@@ -74,7 +74,7 @@ static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16
 // Head: an ellipsoid lathe wrapped with the character's face map (photo wraps are 128x128, painted ones 64x64).
 static void head(const Look *lk)
 {
-    const int SEG = LOD ? 6 : 12, RING = LOD ? 3 : 8;
+    const int SEG = LOD == 2 ? 4 : LOD ? 6 : 12, RING = LOD == 2 ? 2 : LOD ? 3 : 8;
     const float H = 0.27f, RX = 0.094f, RZ = 0.106f;
     const int TS = lk->face2x ? 2 : 1;
     float xs = XS, zs = ZS; XS = ZS = 1;
@@ -99,8 +99,8 @@ static void head(const Look *lk)
     }
     END();
     BIND(0);
-    if (!lk->face2x) lbox(-0.011f, 0.086f, 0.098f, 0.011f, 0.128f, 0.117f, lk->skin);
-    if (!lk->face2x && lk->goatee) lbox(-0.028f, 0.005f, 0.088f, 0.028f, 0.058f, 0.112f, lk->hair);
+    if (!lk->face2x && LOD != 2) lbox(-0.011f, 0.086f, 0.098f, 0.011f, 0.128f, 0.117f, lk->skin);
+    if (!lk->face2x && lk->goatee && LOD != 2) lbox(-0.028f, 0.005f, 0.088f, 0.028f, 0.058f, 0.112f, lk->hair);
     static const Ring HAWK[3] = { { 0.21f, 0.026f, 0.090f, 0 }, { 0.29f, 0.018f, 0.074f, 0 }, { 0.31f, 0.004f, 0.02f, 0 } };
     static const Ring TOP[3] = { { 0.20f, 0.090f, 0.102f, -0.004f }, { 0.265f, 0.070f, 0.084f, -0.006f }, { 0.288f, 0.02f, 0.03f, -0.008f } };
     static const Ring BACK[3] = { { 0.21f, 0.074f, 0.030f, -0.094f }, { 0.02f, 0.060f, 0.026f, -0.100f }, { -0.14f, 0.040f, 0.018f, -0.104f } };
@@ -110,14 +110,15 @@ static void head(const Look *lk)
     static const Ring BUN[3] = { { 0.25f, 0.030f, 0.030f, -0.045f }, { 0.31f, 0.044f, 0.044f, -0.050f }, { 0.36f, 0.02f, 0.02f, -0.050f } };
     static const Ring VOL[3] = { { 0.16f, 0.100f, 0.112f, -0.008f }, { 0.25f, 0.086f, 0.096f, -0.010f }, { 0.285f, 0.03f, 0.04f, -0.010f } };
     switch (lk->hairstyle) {
-    case HAIR_MOHAWK: lathe(HAWK, 3, lk->hair, 1); lathe(BACK, 3, lk->hair2, 1); break;
-    case HAIR_MULLET: lathe(TOP, 3, lk->hair, 1); lathe(BACK, 3, lk->hair2, 1); break;
+    case HAIR_MOHAWK: lathe(HAWK, 3, lk->hair, 1); if (LOD != 2) lathe(BACK, 3, lk->hair2, 1); break;
+    case HAIR_MULLET: lathe(TOP, 3, lk->hair, 1); if (LOD != 2) lathe(BACK, 3, lk->hair2, 1); break;
     case HAIR_LONG: lathe(lk->fem ? FLONG : LONG, 4, lk->hair, 1); break;
     case HAIR_PONY: lathe(PONY, 4, lk->hair, 1); break;
     case HAIR_BUN: if (!lk->face2x) lathe(VOL, 3, lk->hair, 1); lathe(BUN, 3, lk->hair, 1); break;
     case HAIR_CURLY: {                                   // short curls: a full cap covered in little lumps, two shades
         static const Ring CAP[3] = { { 0.15f, 0.104f, 0.116f, -0.010f }, { 0.25f, 0.092f, 0.102f, -0.012f }, { 0.300f, 0.036f, 0.046f, -0.012f } };
         lathe(CAP, 3, lk->hair, 1);
+        if (LOD == 2) break;
         const int rows = LOD ? 2 : 4;
         for (int r = 0; r < rows; r++) {
             float y = 0.165f + r * (LOD ? 0.06f : 0.035f);
@@ -163,7 +164,7 @@ static void build_parts(Look *lk, const u32 **dl)
     { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
       static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
       static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lathe(f ? F : M, 3, lk->pants, lk_l / XS); if (LOD != 2) lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
       lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots); }
     dl[DL_SHIN] = rec_end();
 
@@ -178,7 +179,7 @@ static void build_parts(Look *lk, const u32 **dl)
       u16 belly = lk->overalls ? lk->pants : lk->top;
       lathe(t, 3, belly, 1);
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
-      else lathe(t + 2, 4, lk->top, 1);
+      else lathe(t + 2, LOD == 2 ? 3 : 4, lk->top, 1);
       if (f && !lk->overalls) {                                // the bust itself, in the colour of the top
           bust(-0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
           bust(0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
@@ -186,13 +187,17 @@ static void build_parts(Look *lk, const u32 **dl)
       if (lk->vest) {                                           // open work vest with a name tag
           static const Ring VS[4] = { { 0.02f, 0.160f, 0.112f, -0.004f }, { 0.30f, 0.184f, 0.126f, 0.002f }, { 0.44f, 0.204f, 0.132f, 0.004f }, { 0.53f, 0.19f, 0.112f, -0.004f } };
           float xs = XS; lathe(VS, 4, lk->accent, 1); XS = xs;
-          lbox(-0.05f, 0.04f, 0.10f, 0.05f, 0.50f, 0.142f, lk->top);
-          lbox(0.07f, 0.36f, 0.125f, 0.13f, 0.40f, 0.146f, RGB15(31, 31, 31));
+          if (LOD != 2) {
+              lbox(-0.05f, 0.04f, 0.10f, 0.05f, 0.50f, 0.142f, lk->top);
+              lbox(0.07f, 0.36f, 0.125f, 0.13f, 0.40f, 0.146f, RGB15(31, 31, 31));
+          }
       }
       if (lk->overalls) {
           lbox(-0.11f, 0.20f, 0.08f, 0.11f, 0.40f, 0.128f, lk->pants);
-          lbox(-0.10f, 0.38f, 0.07f, -0.06f, 0.53f, 0.126f, lk->pants); lbox(0.06f, 0.38f, 0.07f, 0.10f, 0.53f, 0.126f, lk->pants);
-          lbox(-0.105f, 0.36f, 0.12f, -0.07f, 0.395f, 0.134f, lk->accent); lbox(0.07f, 0.36f, 0.12f, 0.105f, 0.395f, 0.134f, lk->accent);
+          if (LOD != 2) {
+              lbox(-0.10f, 0.38f, 0.07f, -0.06f, 0.53f, 0.126f, lk->pants); lbox(0.06f, 0.38f, 0.07f, 0.10f, 0.53f, 0.126f, lk->pants);
+              lbox(-0.105f, 0.36f, 0.12f, -0.07f, 0.395f, 0.134f, lk->accent); lbox(0.07f, 0.36f, 0.12f, 0.105f, 0.395f, 0.134f, lk->accent);
+          }
       } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !LOD)
           lbox(-0.07f, 0.30f, f ? 0.125f : 0.112f, 0.07f, 0.40f, f ? 0.14f : 0.126f, lk->accent);
       lathe(f ? NF : NK, 2, lk->skin, 1); }
@@ -208,7 +213,7 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring A[3] = { { 0, 0.045f, 0.045f, 0 }, { -0.08f, 0.048f, 0.046f, 0 }, { -0.26f, 0.034f, 0.032f, 0 } };
       lathe(A, 3, lk->skin, as);
-      lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin); }
+      if (LOD != 2) lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin); }
     dl[DL_FORE] = rec_end();
 
     rec_begin();
@@ -343,7 +348,13 @@ float pose_ground(const Look *lk, const Pose *p, float surface)
 void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, int polyid)
 {
     if (!lk->dl[0]) build_look((Look *)lk);
-    const u32 *const *dl = lk->dl + (wr_lod ? 8 : 0);
+    const u32 *const *dl;
+    if (wr_lod == 2) {
+        if (!lk->dl[16]) {
+            LOD = 2; build_parts((Look *)lk, lk->dl + 16); LOD = 0;
+        }
+        dl = lk->dl + 16;
+    } else dl = lk->dl + (wr_lod ? 8 : 0);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_ID(polyid));
     glBindTexture(0, 0);
     glPushMatrix();

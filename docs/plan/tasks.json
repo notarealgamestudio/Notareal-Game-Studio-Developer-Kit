@@ -3128,6 +3128,96 @@
    "owner": "freebuff",
    "updated": "2026-12-16",
    "notes": "Done 2026-12-16 by Freebuff. chem_data.h (5 elements, colours, CHEM_T, CHEM_BURN_DPS, 5 charge stones, 6x6 CHEM_REACT table) and main.c chemistry: swordElem saved in slot f3 bits 3-5, Foe elem/elemT/burnAcc (size 76), chem_status/chem_apply, rain wetness counts as WATER, hit_foe statuses + frozen +50% dmg, foe_update burn/freeze hold, 1.6 m charge stone pillars, foe/blade tint, INV SWORD <element>. Release ROM 287,620 B md5 76ccc684a877ab24339c3910aa4883f1; zip 7,699,250 B md5 8605c64de5f1cce228f325a4c22028c9 (unzip clean, NDS md5 matches). chem_check.py 34/34 checks pass on release ROM (fire burn, rain CHAIN SHOCK 100->54 + 180->165, FROZEN SOLID stays still, WILDFIRE 180->153 + burning, save/reload WIND, ice switch); cook_check.py 30/30 still pass; shots/stevie3d_chem_stone.png, chem_fire_sword.png, chem_chain_shock.png, chem_frozen.png, chem_wildfire.png; docs, joy-knowledge, nrknowledge, nrfixes, tasks and taskboard updated. Limits: symbol-assisted setup for teleports/foe state, no test hooks in release ROM; stones/reactions are a C table not editable on screen; no grass fire/ice blocks/metal lightning; not tested on archers/guardians, RG DS Plus, DraStic, real hardware, audio, EEPROM power-off."
+  },
+  {
+   "id": "WP-7.131",
+   "phase": 7,
+   "title": "Legend of Stevie: BoTW 02 shrine puzzles (element glyph locks, vessel rewards, tune rows)",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "Each of the four shrines is a small glyph-lock puzzle: three glyphs around the pad with optional element requirements; lighting all three awakens the pad; stepping on it clears the shrine for a stamina vessel; glyph progress, reward size and glyph count save and are tunable on the TUNE page",
+   "done_when": "shrines stay sealed until their glyphs are lit; wrong-element hits refuse with a clear message; correct hits light glyphs; all glyphs lit + step on pad clears and gives the vessel; glyph progress and tune rows save in the slot; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.130"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Claimed 2026-12-16 by Freebuff as the next Handoff 02 v2 slice after WP-7.130: proper shrine puzzles and rewards."
+  },
+  {
+   "id": "WP-7.132",
+   "phase": 7,
+   "title": "Legend of Stevie: BoTW 02 enemy camps and expanded combat (camp guards, camp chests, camp clear rewards)",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "Three enemy camps on the plateau with camp guards from the existing enemy kinds, camp fire and tent, linked camp aggro, and a camp chest that opens when the camp is cleared for a reward; camp states save",
+   "done_when": "walking into a camp wakes its guards together; clearing all guards marks the camp cleared; swinging at the cleared camp chest opens it and grants its reward once; camp flags save and reload; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.131"
+   ],
+   "status": "todo",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Next Handoff 02 v2 slice after WP-7.131: enemy camps and expanded combat."
+  },
+  {
+   "id": "WP-7.133",
+   "phase": 7,
+   "title": "Legend of Stevie: BoTW 02 eight named regions, region discovery, collectibles and ability upgrades",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "The plateau is split into eight named regions with an entry banner, a regional map/level readout and per-region collectible tokens; a new ability upgrade (spin attack) is earned from the region tokens; all save",
+   "done_when": "walking into each of the eight regions shows its name and marks it discovered; collectible tokens can be picked up and counted per region; earning all tokens unlocks the spin attack and it works with A; progress saves and reloads; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.132"
+   ],
+   "status": "todo",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Next Handoff 02 v2 slice after WP-7.132: eight regions, collectibles and abilities."
+  },
+  {
+   "id": "WP-7.134",
+   "phase": 7,
+   "title": "Legend of Stevie: BoTW 02 on-screen data controls for new content (cook, chemistry, shrine and camp tuning)",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "The TUNE page gains live rows for the new content (cook time, regrow time, dish cap, chemistry status timers, burn rate, shrine reward and glyph count, camp reward) and the new values save in the slot",
+   "done_when": "each new row changes the value the game reads on the next frame; the values round-trip through save and reload; a check proves at least cook time, a chemistry timer and shrine reward change gameplay from TUNE; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.133"
+   ],
+   "status": "todo",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Next Handoff 02 v2 slice after WP-7.133: on-screen data controls for cooking, chemistry, shrines and camps."
+  },
+  {
+   "id": "WP-7.135",
+   "phase": 7,
+   "title": "Legend of Stevie: BoTW 02 faces and speaker art (Ash, Stevie, Old Man Steve, guardians) in dialogue and title",
+   "start_from": [
+    "ds/engine/stevie3d"
+   ],
+   "deliverable": "Pixel face art for Ash, Stevie and Old Man Steve drawn on the bottom screen in the talk line and title/slot cards, and a hand-drawn (not photo) reference screenshot set in shots/",
+   "done_when": "talking to Old Man Steve, the ghost and the Stevie slot cards show the matching face art; faces are built in code or a small table and documented as editable; screenshots added to shots/ and listed in docs; ROM rebuilt and checked in DeSmuME; docs and tests pass",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.134"
+   ],
+   "status": "todo",
+   "owner": "freebuff",
+   "updated": "2026-12-16",
+   "notes": "Last Handoff 02 v2 slice: character face art and reference screenshots."
   }
  ]
 }

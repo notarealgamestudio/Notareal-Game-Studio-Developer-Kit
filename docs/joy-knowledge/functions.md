@@ -213,3 +213,16 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   (5 + 5*code). `slot_ok()` also accepts old `SLT5` (`0x35544C53`); old saves load flags 0, or midpoint+awake if
   Stevie was already unlocked. `slot_summary()` sets `SlotInfo.ending`; `draw_slots()` shows `PEACE`.
 - TUNE rows 81/82 (`TUNE_HOLLOW_HP`, `TUNE_HOLLOW_DMG`) edit `hollowHpMax` and `hollowDmg` live and save.
+
+## Pre-rendered graphics (WP-7.137)
+
+- `ds/engine/stevie3d/gen_assets.py`: generates `data/tex_*.bin`, `title.bin`, `ui_bg.bin`, `icons.bin` as
+  little-endian RGB555 with bit 15 opaque (1) / transparent (0).
+- `main.c`: `load_tex()` copies ROM data to aligned RAM and uploads with `glTexImage2D`; `terrain_tex_for()`
+  picks a tile per 24 m sector; `terrain_tint()` keeps sand/ash/stone/snow neutral; `draw_terrain()` binds the
+  tile per sector; `draw_trees()`, `draw_clouds()` and `draw_sky()` draw textured billboards; `draw_title()` uses
+  `title_bin`; `draw_ui_bg()` uses `ui_bg_bin`; `draw_icon(idx, x, y, size)` draws a 16x16 icon at 12 or 16 px
+  with transparent texels skipped and run-length rects.
+- `draw_sparks()` draws six bright quads at `sparkX/sparkZ` while `sparkT > 0`; `hit_foe()`, `hit_guardian()` and
+  `hit_hollow()` set `hitStop`, `shakeT`, `sparkX/Z` and `sparkT`; `render()` applies the camera shake.
+- `ds/engine/stevie3d/gfx_check.py` checks the assets and screenshots in DeSmuME.

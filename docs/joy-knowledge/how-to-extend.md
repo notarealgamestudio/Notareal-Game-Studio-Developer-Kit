@@ -215,3 +215,14 @@ shield test turns that into the direction of the blow and blocks it when it come
 3. Boss numbers are TUNE rows 81/82; add a row check in `story_check.py` or `tune_check.py` and keep the save
    codes in sync (HP 100..600 step 50, damage 5..40 step 5).
 4. Run `story_check.py` and the existing tune/cook/chem/shrine/camp/region checks.
+
+## Edit or add pre-rendered graphics (WP-7.137)
+
+1. Edit `ds/engine/stevie3d/gen_assets.py` and run `python3 ds/engine/stevie3d/gen_assets.py` from
+   `ds/engine/stevie3d/`. It writes the `.bin` files in `data/`; the build turns each into a `*_bin.h` symbol.
+2. Keep terrain tiles 64x64 opaque; keep sprites/icons with bit 15 set only on visible pixels. Icons are 16x16
+   and drawn at 12x12 or 16x16 by `draw_icon()`.
+3. To add a biome, add a tile in `gen_assets.py`, load it in `setup()` with `load_tex()`, return it from
+   `terrain_tex_for()`, and add a tint in `terrain_tint()`.
+4. To add an icon, add it to `icons.bin` (index 0..15), then pass its index to `draw_item_row()`.
+5. Run `gfx_check.py` and the existing story/tune/face/cook/chem/shrine/camp/region checks.

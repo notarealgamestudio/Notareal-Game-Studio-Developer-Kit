@@ -253,3 +253,28 @@ CAUSE: slot_pack wrote the packed 16-bit values with ws16b(), which clamps to 32
 FIX: Use w16b() for packed maxhp/hp/staminaMax in slot_pack; keep rs16b() masks on unpack.
 VERIFY: story_check.py all checks pass; save/reload keeps all five story flags and boss numbers.
 ```
+
+
+```
+PROBLEM: After adding textured trees, the Hollow King and player looked invisible or textured with tree leaves.
+CONTEXT: ds/engine/stevie3d draw_trees/render, WP-7.137; DS 3D texture state.
+CAUSE: draw_trees() bound treeTex and left it bound; draw_hollow(), draw_sparks() and draw_ruins_and_player() then drew with the tree texture, whose transparent texels cut holes in the boss and player.
+FIX: Call glBindTexture(0, 0) after draw_trees() before draw_hollow() and the other untextured draws.
+VERIFY: gfx_check.py sees the Hollow King robe and crown; boss/player render normally.
+```
+
+```
+PROBLEM: Desert, ash, stone and snow terrain looked green even after binding the new pre-rendered tiles.
+CONTEXT: ds/engine/stevie3d draw_terrain, WP-7.137; terrain vertex colours.
+CAUSE: draw_terrain() multiplied every texture by the green height ramp gramp[lvl], so sand/ash/stone/snow tiles were tinted green.
+FIX: Add terrain_tint(tex, lvl): grass keeps gramp[lvl], sand/ash/stone/snow/wood use neutral RGB15 tints so the tile colours show.
+VERIFY: gfx_check.py sees warm sand, dark ash, grey stone and blue-grey snow; screenshots gfx_desert/ash/stone/snow.png.
+```
+
+```
+PROBLEM: gfx_check.py teleported to a high snow sector and then to the boss, but the boss was not visible and the snow shot showed green ground.
+CONTEXT: ds/engine/stevie3d gfx_check.py, WP-7.137; emulator teleport helper.
+CAUSE: tp() set px/pz but not py; after the high snow teleport the player stayed at 37-48 m while the next teleport was at ground level, so the camera was far above the boss and terrain.
+FIX: Read the H height grid after starting a new game and set py = hgt(x, z) + 0.05 in tp(); also set camyaw/campitch for the boss shot.
+VERIFY: gfx_check.py all checks pass; gfx_boss.png shows the Hollow King and gfx_snow.png shows the snow tile.
+```

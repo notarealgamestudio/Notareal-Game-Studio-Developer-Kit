@@ -1,3 +1,22 @@
+## 2026-12-16 - Freebuff - WP-7.137: DS visual comparison, pre-rendered graphics and gameplay feel in Legend of Stevie
+
+- Added `docs/LEGEND_OF_STEVIE_GRAPHICS_REVIEW.md`: comparison with Phantom Hourglass/Spirit Tracks and the
+  graphics/gameplay decisions.
+- Added `ds/engine/stevie3d/gen_assets.py` and 14 pre-rendered RGB555 assets in `ds/engine/stevie3d/data/`:
+  seven 64x64 terrain tiles (grass, sand, snow, stone, ash, rock, wood), tree/cloud/sun/moon alpha sprites,
+  256x192 title art, 256x192 UI background and 16 16x16 item icons.
+- `main.c`: `load_tex()` uploads textures; `terrain_tex_for()`/`terrain_tint()` give each biome its own tile and
+  neutral tint; textured pine/cloud/sun/moon billboards; `draw_title()` uses `title_bin`; `draw_ui_bg()` and
+  `draw_icon()` replace flat UI panels and square icons; hit-stop, screen shake and six-quad hit sparks on sword
+  hits against foes, guardians and the Hollow King.
+- New `ds/engine/stevie3d/gfx_check.py` passes all checks in DeSmuME; shots `shots/gfx_title.png`,
+  `gfx_spawn.png`, `gfx_desert.png`, `gfx_ash.png`, `gfx_stone.png`, `gfx_snow.png`, `gfx_boss.png`,
+  `gfx_inventory.png`, `gfx_story_page.png`. Regressions: story, tune, face, cook, chem, shrine, camp and region
+  checks all pass.
+- ROM 488,324 B md5 `e6e23cafcdd8be2ff17441f30c183113`; docs, knowledge and taskboard updated.
+- Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves, a full
+  hand-played run.
+
 ## 2026-12-16 - Freebuff - WP-7.136: Zelda storyline structure review and eight story improvements in Legend of Stevie
 
 - Added `docs/LEGEND_OF_STEVIE_STORY_REVIEW.md`: comparison of the storyline structure of every main Zelda game

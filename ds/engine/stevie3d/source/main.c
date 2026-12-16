@@ -15,6 +15,20 @@
 #include <string.h>
 #include "font_bin.h"
 #include "splash_bin.h"
+#include "tex_grass_bin.h"
+#include "tex_sand_bin.h"
+#include "tex_snow_bin.h"
+#include "tex_stone_bin.h"
+#include "tex_ash_bin.h"
+#include "tex_rock_bin.h"
+#include "tex_wood_bin.h"
+#include "tex_tree_bin.h"
+#include "tex_cloud_bin.h"
+#include "tex_sun_bin.h"
+#include "tex_moon_bin.h"
+#include "title_bin.h"
+#include "ui_bg_bin.h"
+#include "icons_bin.h"
 #include "music.h"
 #include "look_data.h"
 #include "cook_data.h"
@@ -41,7 +55,7 @@
 static s16 H[HNV * HNV];              // heights, already in v16
 static s16 SIN[512];
 static u16 gramp[26];
-static int polyCount, vertCount, secCount, grassTex, rockTex, texFail, frames, hudFrames;
+static int polyCount, vertCount, secCount, grassTex, rockTex, sandTex, snowTex, stoneTex, ashTex, woodTex, treeTex, cloudTex, sunTex, moonTex, texFail, frames, hudFrames;
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
 static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
@@ -89,6 +103,7 @@ static int hollowState;               // 0 dormant, 1 chase, 2 windup, 3 recover
 static int hollowHp;
 static float hollowHpMax = HOLLOW_HP_DEF, hollowDmg = HOLLOW_DMG_DEF;
 static float hitStop, shakeT;         // combat feel: brief freeze and camera shake on a solid hit
+static float sparkX, sparkZ, sparkT;   // hit sparks at the last struck target
 static int story_act(void)
 {
     if (storyFlags & SF_ENDING) return 3;
@@ -438,6 +453,20 @@ static int mk_rock(void)
     DC_FlushRange(px, sizeof px);
     int id; glGenTextures(1, &id); glBindTexture(0, id);
     if (!glTexImage2D(0, 0, GL_RGBA, 64, 64, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, px))
+    { texFail = 1; return 0; }
+    return id;
+}
+
+// Upload one pre-rendered 16-bit texture from ROM data (WP-7.137). The source is copied to an aligned RAM
+// buffer and flushed, so the DS texture upload reads fresh data. Bit 15 of each texel is the alpha bit.
+static int load_tex(const void *src, int w, int h)
+{
+    static u16 buf[64 * 64] ALIGN(4);
+    u32 bytes = (u32)w * (u32)h * 2;
+    memcpy(buf, src, bytes);
+    DC_FlushRange(buf, bytes);
+    int id; glGenTextures(1, &id); glBindTexture(0, id);
+    if (!glTexImage2D(0, 0, GL_RGBA, w, h, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, buf))
     { texFail = 1; return 0; }
     return id;
 }
@@ -1039,6 +1068,7 @@ static void hit_foe(int i, int heavy)
     if (f->elem == ELEM_ICE && f->elemT > 0.0f) dmg = dmg * 3 / 2;   // frozen foes take extra sword damage
     f->hp -= blocked ? dmg * 25 / 100 : dmg;
     f->hurt = 0.16f;
+    hitStop = 0.05f; shakeT = 0.12f; sparkX = f->x; sparkZ = f->z; sparkT = 0.18f;
     if (blocked)
     {
         f->guard -= heavy ? 56.0f : 30.0f;         // a guard wears down, then it breaks and the brute is open
@@ -1169,6 +1199,7 @@ static void hit_guardian(int d, int heavy)
     }
     int dmg = (int)(heavy ? heavyDmg : lightDmg);
     gs->hp -= dmg; gs->hurt = 0.18f;
+    hitStop = 0.06f; shakeT = 0.16f; sparkX = gs->x; sparkZ = gs->z; sparkT = 0.20f;
     if (gs->hp <= 0)
     {
         gs->hp = 0; gs->state = GD_CLEANSED; guardianDone[d] = 1;
@@ -1358,6 +1389,7 @@ static void hit_hollow(int heavy)
     int dmg = (int)(heavy ? heavyDmg : lightDmg);
     if (heavy == 2) dmg = (int)(lightDmg * 1.5f);
     hollowHp -= dmg; hollowHurt = 0.18f; hitStop = 0.06f; shakeT = 0.18f;
+    sparkX = hollowX; sparkZ = hollowZ; sparkT = 0.20f;
     if (hollowHp <= 0)
     {
         hollowHp = 0; hollowState = 4;
@@ -1972,6 +2004,29 @@ static void draw_mountains(void)
 }
 
 // ------------------------------------------------------------------ terrain
+// Pick the pre-rendered terrain tile for a sector: desert sand, ashen wilds, Starfall stone, high snow,
+// dungeon stone, or the default bluegrass pasture.
+static int terrain_tex_for(float wx, float wz)
+{
+    for (int d = 0; d < DUN_N; d++) if (dun_near(d, wx, wz, 4.0f)) return stoneTex;
+    if (ground(wx, wz) > 30.0f) return snowTex;
+    int r = region_at(wx, wz);
+    if (r == 0) return sandTex;
+    if (r == 4) return ashTex;
+    if (r == 7) return stoneTex;
+    return grassTex;
+}
+// Tint for a textured terrain sector: grass keeps the height ramp, while sand, ash, stone and snow use
+// neutral tints so the pre-rendered tile colours show through instead of turning green.
+static u16 terrain_tint(int tex, int lvl)
+{
+    if (tex == sandTex) return RGB15(31, 27, 18) | BIT(15);
+    if (tex == ashTex) return RGB15(20, 20, 22) | BIT(15);
+    if (tex == stoneTex) return RGB15(26, 26, 24) | BIT(15);
+    if (tex == snowTex) return RGB15(30, 31, 31) | BIT(15);
+    if (tex == woodTex) return RGB15(26, 20, 14) | BIT(15);
+    return gramp[lvl];
+}
 static void draw_terrain(void)
 {
     int py16 = iv16(py);
@@ -1996,6 +2051,9 @@ static void draw_terrain(void)
         int dcx = sx * 24 + 12 - (int)(px + SPAN * 0.5f), dcz = sz * 24 + 12 - (int)(pz + SPAN * 0.5f);
         float d2 = (float)(dcx * dcx + dcz * dcz);               // metres squared, no square root needed
         secCount++;
+        int tex = terrain_tex_for(sx * 24.0f - SPAN * 0.5f + 12.0f, sz * 24.0f - SPAN * 0.5f + 12.0f);
+        glBindTexture(0, tex);
+        glBegin(GL_QUADS);
         for (int j = 0; j < SECN; j += stride)
         for (int i = 0; i < SECN; i += stride)
         {
@@ -2006,7 +2064,7 @@ static void draw_terrain(void)
             int avg = (h00 + h10 + h01 + h11) >> 2, lvl = avg >> 9;   // 2 m of height per colour step
             if (lvl < 0) lvl = 0; if (lvl > 24) lvl = 24;
             int f = 31 - (slope > 120 ? 8 : slope * 8 / 120);
-            u16 col = look_fog_mix2(shade(gramp[lvl], f), d2);
+            u16 col = look_fog_mix2(shade(terrain_tint(tex, lvl), f), d2);
             glColor(col);
             v16 x0 = bx + i * CSTEP, x1 = bx + (i + w) * CSTEP, z0 = bz + j * CSTEP, z1 = bz + (j + w) * CSTEP;   // 2 m cells
             // One 64 px grass tile every eight 2 m cells (16 m), aligned on the world grid.
@@ -2019,6 +2077,7 @@ static void draw_terrain(void)
             glTexCoord2t16(u1, v0); glVertex3v16(x1, h10 - py16, z0);
             polyCount++; vertCount += 4;
         }
+        glEnd();
     }
 }
 
@@ -2055,26 +2114,32 @@ static void draw_trees(void)
 {
     int px16 = iv16(px), pz16 = iv16(pz), rng = 24;
     int cx16 = iv16(cam_sx), cz16 = iv16(cam_sz);
+    float rx = cosf(camyaw), rz = sinf(camyaw);
+    glBindTexture(0, treeTex);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-    glBegin(GL_TRIANGLES);
-    for (int i = 0; i < ntree; i++)
-    {
-        int dx = tx[i] - px16, dz = tz[i] - pz16;
-        int ddx = tx[i] - cx16, ddz = tz[i] - cz16;
-        if (ddx * ddx + ddz * ddz > (rng * VUNIT) * (rng * VUNIT)) continue;
-        tree_cones(dx, ty[i] - iv16(py), dz, tsc[i] - 1, tseed[i]);
-    }
-    glEnd();
     glBegin(GL_QUADS);
     for (int i = 0; i < ntree; i++)
     {
         int dx = tx[i] - px16, dz = tz[i] - pz16;
         int ddx = tx[i] - cx16, ddz = tz[i] - cz16;
         if (ddx * ddx + ddz * ddz > (rng * VUNIT) * (rng * VUNIT)) continue;
-        qbox_sc((float)dx / VUNIT, (float)(ty[i] - iv16(py)) / VUNIT, (float)dz / VUNIT, 0.16f, 2.0f, 0.16f, 0.0f, 1.0f, RGB15(12, 8, 4) | BIT(15));
+        float wx = (float)dx / VUNIT, wz = (float)dz / VUNIT, wy = (float)(ty[i] - iv16(py)) / VUNIT;
+        float sc = 0.80f + (float)(tsc[i] - 1) * 0.12f;
+        float hw = 2.15f * sc, h = 5.4f * sc;
+        float x0 = wx - rx * hw, z0 = wz - rz * hw, x1 = wx + rx * hw, z1 = wz + rz * hw;
+        float y0 = wy, y1 = wy + h;
+        float d2 = (float)(ddx * ddx + ddz * ddz) / (float)(VUNIT * VUNIT);
+        u16 col = look_fog_mix2(RGB15(31, 31, 31) | BIT(15), d2);
+        glColor(col);
+        glTexCoord2t16(0, 0);       glVertex3v16(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
+        glTexCoord2t16(2048, 0);    glVertex3v16(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC));
+        glTexCoord2t16(2048, 2048); glVertex3v16(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC));
+        glTexCoord2t16(0, 2048);    glVertex3v16(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC));
+        polyCount++; vertCount += 4;
     }
     glEnd();
 }
+
 static s16 ring6[6][2];
 static void build_ring(void)
 {
@@ -2731,12 +2796,48 @@ static int explored_pct(void)
 static const int TAB_X[TAB_N] = { 3, 34, 65, 102, 143, 178, 214 };
 static const int TAB_W[TAB_N] = { 28, 28, 34, 38, 32, 34, 38 };
 static const char *const TAB_NAME[TAB_N] = { "INV", "MAP", "SHRN", "LEVEL", "TUNE", "STORY", "COOK" };
+// Pre-rendered bottom-screen background (WP-7.137): dark navy/purple panel with a gold frame.
+static void draw_ui_bg(void)
+{
+    fbp = botb;
+    for (int i = 0; i < 256 * 192; i++)
+        botb[i] = (u16)(ui_bg_bin[i * 2] | (ui_bg_bin[i * 2 + 1] << 8));
+}
+// Pre-rendered 16x16 icon (WP-7.137), drawn at 12x12 or 16x16 with transparent texels skipped and
+// each row run of one colour drawn as one rect.
+static void draw_icon(int idx, int x, int y, int size)
+{
+    if (idx < 0 || idx >= 16) return;
+    const u8 *p = icons_bin + idx * 16 * 16 * 2;
+    for (int j = 0; j < size; j++)
+    {
+        int sy = (j * 16) / size;
+        int i = 0;
+        while (i < size)
+        {
+            int sx = (i * 16) / size;
+            u16 v = (u16)(p[(sy * 16 + sx) * 2] | (p[(sy * 16 + sx) * 2 + 1] << 8));
+            if (!(v & 0x8000)) { i++; continue; }
+            int k = i + 1;
+            while (k < size)
+            {
+                int sx2 = (k * 16) / size;
+                u16 v2 = (u16)(p[(sy * 16 + sx2) * 2] | (p[(sy * 16 + sx2) * 2 + 1] << 8));
+                if (!(v2 & 0x8000) || v2 != v) break;
+                k++;
+            }
+            rect(x + i, y + j, k - i, 1, v);
+            i = k;
+        }
+    }
+}
 static void tab_bar(int active)
 {
     char b[32];
     const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               line = RGB15(7, 9, 8) | BIT(15);
+    draw_ui_bg();
     rect(0, 0, 256, 26, bg);
     text(4, 2, "LEGEND OF STEVIE", gold);
     if (activeSlot >= 0) sprintf(b, "SLOT %d  %d%%", activeSlot + 1, game_percent());
@@ -2756,9 +2857,9 @@ static void tab_bar(int active)
 static void draw_title(void)
 {
     const u16 gold = RGB15(28, 22, 8) | BIT(15), gr = RGB15(18, 20, 24) | BIT(15);
-    fbp = botb; rect(0, 0, 256, 192, RGB15(0, 0, 0) | BIT(15));
+    fbp = botb;
     for (int i = 0; i < 256 * 192; i++)
-        botb[i] = (u16)(splash_bin[i * 2] | (splash_bin[i * 2 + 1] << 8)) | BIT(15);   // NOTAREAL logo at the start
+        botb[i] = (u16)(title_bin[i * 2] | (title_bin[i * 2 + 1] << 8));   // pre-rendered plateau title art (WP-7.137)
     draw_face(FACE_ASH, 18, 120, 2); frame_rect(17, 119, FACE_W * 2 + 2, FACE_H * 2 + 2, gold);
     draw_face(FACE_STEVIE, 206, 120, 2); frame_rect(205, 119, FACE_W * 2 + 2, FACE_H * 2 + 2, gold);
     text_c(160, "LEGEND OF STEVIE", gold);
@@ -2803,10 +2904,9 @@ static void draw_slots(void)
     else if (slotInfo[menuSlot].valid) text_c(182, "A LOAD  X ERASE  UP/DOWN PICK", gr);
     else text_c(182, "A START NEW GAME  UP/DOWN PICK", gr);
 }
-static void draw_item_row(int y, const char *label, const char *val, u16 labelCol, u16 valCol, u16 iconCol)
+static void draw_item_row(int y, const char *label, const char *val, u16 labelCol, u16 valCol, int iconIdx)
 {
-    rect(8, y + 1, 8, 8, iconCol);
-    rect(10, y + 3, 4, 4, RGB15(2, 2, 4) | BIT(15));
+    draw_icon(iconIdx, 8, y, 12);
     text(22, y, label, labelCol);
     int w = (int)strlen(val) * 6; text(154 - w, y, val, valCol);
 }
@@ -2818,27 +2918,26 @@ static void inv_page(void)
               grn = RGB15(12, 26, 12) | BIT(15), red = RGB15(28, 8, 8) | BIT(15),
               cyan = RGB15(8, 26, 30) | BIT(15), brown = RGB15(18, 11, 6) | BIT(15);
     tab_bar(PG_INV);
-    rect(0, 26, 256, 166, bg);
     frame_rect(4, 29, 160, 139, gr);
     text(8, 33, "INVENTORY", gold);
-    sprintf(b, "%d/%d", dur, (int)wearMax); draw_item_row(44, "SWORD", b, wh, broken ? red : wh, RGB15(24, 25, 27) | BIT(15));
-    draw_item_row(57, "SHIELD", parryT > 0.0f ? "PARRY" : (blocking ? "UP" : "READY"), wh, parryT > 0.0f ? gold : wh, RGB15(13, 19, 25) | BIT(15));
-    draw_item_row(70, "PARAGLIDER", "READY", wh, wh, RGB15(22, 10, 6) | BIT(15));
-    draw_item_row(83, "ANBERNIC SLATE", slate ? "OWNED" : "NOT YET", slate ? gold : gr, slate ? grn : gr, cyan);
+    sprintf(b, "%d/%d", dur, (int)wearMax); draw_item_row(44, "SWORD", b, wh, broken ? red : wh, 0);
+    draw_item_row(57, "SHIELD", parryT > 0.0f ? "PARRY" : (blocking ? "UP" : "READY"), wh, parryT > 0.0f ? gold : wh, 1);
+    draw_item_row(70, "PARAGLIDER", "READY", wh, wh, 2);
+    draw_item_row(83, "ANBERNIC SLATE", slate ? "OWNED" : "NOT YET", slate ? gold : gr, slate ? grn : gr, 3);
     {
         int pct = game_percent(), need = (int)horsePct;
         const char *hs = horseTamed ? "TAMED" : (pct >= need ? "READY" : "LOCKED");
-        draw_item_row(96, "HORSE", hs, wh, horseTamed ? grn : (pct >= need ? gold : gr), brown);
+        draw_item_row(96, "HORSE", hs, wh, horseTamed ? grn : (pct >= need ? gold : gr), 4);
     }
-    sprintf(b, "x%d", ing_bag_count()); draw_item_row(109, "INGREDIENTS", b, wh, wh, RGB15(8, 24, 8) | BIT(15));
-    sprintf(b, "x%d", dish_total()); draw_item_row(122, "DISHES", b, wh, wh, RGB15(31, 16, 4) | BIT(15));
+    sprintf(b, "x%d", ing_bag_count()); draw_item_row(109, "INGREDIENTS", b, wh, wh, 5);
+    sprintf(b, "x%d", dish_total()); draw_item_row(122, "DISHES", b, wh, wh, 11);
     {
         int shr = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) shr++;
-        sprintf(b, "%d/%d", shr, SHRINE_N); draw_item_row(135, "VESSELS", b, wh, shr ? cyan : gr, cyan);
+        sprintf(b, "%d/%d", shr, SHRINE_N); draw_item_row(135, "VESSELS", b, wh, shr ? cyan : gr, 6);
     }
     if (!stevieUnlocked) strcpy(b, "LOCKED");
     else sprintf(b, "%d/3", lantern.found + coat.found + letter.found);
-    draw_item_row(148, "TOKENS", b, wh, stevieUnlocked ? gold : gr, RGB15(21, 12, 8) | BIT(15));
+    draw_item_row(148, "TOKENS", b, wh, stevieUnlocked ? gold : gr, 9);
     if (warm)
     {
         int r = recipe_ready();
@@ -2954,7 +3053,6 @@ static void map_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               cyan = RGB15(8, 26, 30) | BIT(15), orange = RGB15(31, 16, 4) | BIT(15);
     tab_bar(PG_MAP);
-    rect(0, 26, 256, 166, bg);
     text(4, 29, "MAP - EXPLORED AREAS", gold);
     sprintf(b, "%d%%", explored_pct()); text(252 - (int)strlen(b) * 6, 29, b, wh);
     map_draw_terrain();
@@ -3019,7 +3117,6 @@ static void shrines_page(void)
               cyan = RGB15(8, 26, 30) | BIT(15), orange = RGB15(31, 16, 4) | BIT(15);
     int cleared = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) cleared++;
     tab_bar(PG_SHRINES);
-    rect(0, 26, 256, 166, bg);
     text(4, 29, "SHRINE LOCATIONS", gold);
     sprintf(b, "%d/%d CLEARED", cleared, SHRINE_N); text(252 - (int)strlen(b) * 6, 29, b, wh);
     map_draw_terrain();
@@ -3067,7 +3164,6 @@ static void cook_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               grn = RGB15(12, 26, 12) | BIT(15), red = RGB15(28, 10, 8) | BIT(15);
     tab_bar(PG_COOK);
-    rect(0, 26, 256, 166, bg);
     frame_rect(4, 29, 170, 139, gr);
     text(8, 33, "COOKBOOK", gold);
     sprintf(b, "DISHES %d/%d", dish_total(), dishCap * REC_N);
@@ -3256,6 +3352,7 @@ static void step(float dt)
     if (in_menu) { menu_input(dt, kh, kd, t, penNew); penWas = pen; return; }
     if (hitStop > 0.0f) { hitStop -= dt; penWas = pen; return; }
     if (shakeT > 0.0f) shakeT -= dt;
+    if (sparkT > 0.0f) sparkT -= dt;
     if (endingT > 0.0f)
     {
         endingT += dt;
@@ -3552,31 +3649,32 @@ static void draw_sky(void)
         polyCount++; vertCount += 4;
     }
     glEnd();
-    // sun by day, moon at night: a two-quad disc low in the visible sky band
+    // sun by day, moon at night: one pre-rendered sprite billboard low in the visible sky band
     float el = lookDay < 3.0f ? (-0.006f + 0.012f * sinf(lookDay * 1.5708f)) : 0.002f;
     float az = lookDay < 3.0f ? (-0.15f + lookDay * 0.20f) : 0.05f;
     float dx = sinf(az) * cosf(el) * 490.0f, dz = -cosf(az) * cosf(el) * 490.0f, dy = sinf(el) * 490.0f;
     float len = sqrtf(dx * dx + dz * dz); if (len < 0.01f) len = 0.01f;
     float rxv = -dz / len, rzv = dx / len;
     float sx = lookCamX + dx, sy = lookCamY + dy, sz = lookCamZ + dz;
+    int isSun = lookDay < 3.0f;
+    float sz2 = isSun ? 24.0f : 20.0f;
+    glBindTexture(0, isSun ? sunTex : moonTex);
     glBegin(GL_QUADS);
-    for (int ring = 0; ring < 2; ring++)
-    {
-        float sz2 = ring ? 12.0f : 22.0f;
-        u16 sc = ring ? lookSun : (blend15(lookSun, RGB15(31, 24, 10), 90) | BIT(15));
-        glColor(sc);
-        glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz - rzv * sz2) * SC));
-        glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz + rzv * sz2) * SC));
-        glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz + rzv * sz2) * SC));
-        glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz - rzv * sz2) * SC));
-        polyCount++; vertCount += 4;
-    }
+    glColor(RGB15(31, 31, 31) | BIT(15));
+    glTexCoord2t16(0, 0);       glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz - rzv * sz2) * SC));
+    glTexCoord2t16(1024, 0);    glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy + sz2) * SC), floattov16((sz + rzv * sz2) * SC));
+    glTexCoord2t16(1024, 1024); glVertex3v16(floattov16((sx + rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz + rzv * sz2) * SC));
+    glTexCoord2t16(0, 1024);    glVertex3v16(floattov16((sx - rxv * sz2) * SC), floattov16((sy - sz2) * SC), floattov16((sz - rzv * sz2) * SC));
+    polyCount++; vertCount += 4;
     glEnd();
 }
+
 static void draw_clouds(void)
 {
     if (lookCloudAmt <= 2) return;
     int n = (lookCloudAmt * 5 + 15) / 31; if (n < 1) n = 1; if (n > 5) n = 5;
+    float rx = cosf(camyaw), rz = sinf(camyaw);
+    glBindTexture(0, cloudTex);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
     glBegin(GL_QUADS);
     for (int i = 0; i < n; i++)
@@ -3586,19 +3684,18 @@ static void draw_clouds(void)
         float rad = 430.0f + (i & 1) * 25.0f;
         float cx = lookCamX + s * rad, cz = lookCamZ - c * rad;
         float cy = lookCamY + 2.0f + (i % 3) * 3.0f;
-        float w = 32.0f + (i & 1) * 20.0f, h = 5.0f + (i % 3) * 2.0f;
-        u16 low = blend15(shade(lookCloud, 27), lookHorizon, 30) | BIT(15);
-        u16 high = shade(lookCloud, 31);
-        glColor(high);
-        glVertex3v16(floattov16((cx - c * w) * SC), floattov16((cy - h) * SC), floattov16((cz - s * w) * SC));
-        glVertex3v16(floattov16((cx + c * w) * SC), floattov16((cy - h) * SC), floattov16((cz + s * w) * SC));
-        glColor(low);
-        glVertex3v16(floattov16((cx + c * w * 0.8f) * SC), floattov16((cy + h) * SC), floattov16((cz + s * w * 0.8f) * SC));
-        glVertex3v16(floattov16((cx - c * w * 0.8f) * SC), floattov16((cy + h) * SC), floattov16((cz - s * w * 0.8f) * SC));
+        float w = 26.0f + (i & 1) * 12.0f, h = w * 0.55f;
+        u16 col = blend15(RGB15(31, 31, 31) | BIT(15), lookHorizon, 36) | BIT(15);
+        glColor(col);
+        glTexCoord2t16(0, 0);       glVertex3v16(floattov16((cx - rx * w) * SC), floattov16((cy + h) * SC), floattov16((cz - rz * w) * SC));
+        glTexCoord2t16(2048, 0);    glVertex3v16(floattov16((cx + rx * w) * SC), floattov16((cy + h) * SC), floattov16((cz + rz * w) * SC));
+        glTexCoord2t16(2048, 2048); glVertex3v16(floattov16((cx + rx * w) * SC), floattov16((cy - h) * SC), floattov16((cz + rz * w) * SC));
+        glTexCoord2t16(0, 2048);    glVertex3v16(floattov16((cx - rx * w) * SC), floattov16((cy - h) * SC), floattov16((cz - rz * w) * SC));
         polyCount++; vertCount += 4;
     }
     glEnd();
 }
+
 static void draw_weather_particles(void)
 {
     if (lookRainAmt > 0)
@@ -3686,6 +3783,31 @@ static void draw_hollow(void)
     glEnd();
 }
 
+// Hit sparks: six small bright quads around the last struck target, fading with sparkT.
+static void draw_sparks(void)
+{
+    if (sparkT <= 0.0f) return;
+    float k = sparkT / 0.20f; if (k > 1.0f) k = 1.0f;
+    float cx = sparkX - px, cz = sparkZ - pz, cy = ground(sparkX, sparkZ) - py + 1.1f;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBegin(GL_QUADS);
+    for (int i = 0; i < 6; i++)
+    {
+        float a = i * 1.047f + frames * 0.1f;
+        float r = 0.25f + (1.0f - k) * 0.8f;
+        float x = cx + cosf(a) * r, z = cz + sinf(a) * r, y = cy + sinf(a * 2.0f) * 0.3f;
+        float sz = 0.06f + k * 0.06f;
+        u16 col = (i & 1) ? (RGB15(31, 28, 12) | BIT(15)) : (RGB15(31, 18, 4) | BIT(15));
+        glColor(col);
+        glVertex3v16(floattov16((x - sz) * SC), floattov16((y - sz) * SC), floattov16((z - sz) * SC));
+        glVertex3v16(floattov16((x + sz) * SC), floattov16((y - sz) * SC), floattov16((z + sz) * SC));
+        glVertex3v16(floattov16((x + sz) * SC), floattov16((y + sz) * SC), floattov16((z + sz) * SC));
+        glVertex3v16(floattov16((x - sz) * SC), floattov16((y + sz) * SC), floattov16((z - sz) * SC));
+        polyCount++; vertCount += 4;
+    }
+    glEnd();
+}
+
 // ------------------------------------------------------------------ render
 static void render(void)
 {
@@ -3718,6 +3840,12 @@ static void render(void)
         break;
     }
     float cg = ground(ex, ez) + 1.3f;   if (ey < cg) ey = cg;      // never let a hill swallow the camera
+    if (shakeT > 0.0f)
+    {
+        float k = shakeT * 8.0f;
+        ex += sinf(frames * 2.3f) * 0.10f * k;
+        ey += cosf(frames * 3.1f) * 0.08f * k;
+    }
 
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70, 256.0f / 192.0f, 0.012f, 20.0f);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
@@ -3732,11 +3860,12 @@ static void render(void)
     draw_clouds();
     glBindTexture(0, rockTex);
     draw_mountains();
-    glBindTexture(0, grassTex);
-    glBegin(GL_QUADS); draw_terrain(); glEnd();
+    draw_terrain();
     glBindTexture(0, 0);
     draw_trees();
+    glBindTexture(0, 0);
     draw_hollow();
+    draw_sparks();
     draw_ruins_and_player();
     draw_weather_particles();
     glFlush(0);
@@ -3887,7 +4016,7 @@ static void level_page(void)
     const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               line = RGB15(5, 9, 7) | BIT(15);
-    fbp = botb; rect(0, 0, 256, 192, bg);
+    fbp = botb; draw_ui_bg();
     text(6, 3, "LEVEL MAP - 120 M - SELECT CLOSES", gold);
     rect(MAP_X - 1, MAP_Y - 1, MAP_W + 2, MAP_H + 2, RGB15(8, 10, 9) | BIT(15));
     rect(MAP_X, MAP_Y, MAP_W, MAP_H, RGB15(3, 6, 4) | BIT(15));
@@ -4016,7 +4145,7 @@ static void mission_page(void)
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               grn = RGB15(12, 26, 12) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15),
               red = RGB15(28, 10, 8) | BIT(15);
-    fbp = botb; rect(0, 0, 256, 192, bg);
+    fbp = botb; draw_ui_bg();
     int act = story_act();
     text(6, 4, STORY_ACT[act], gold);
     frame_rect(200, 1, 52, 12, gold); text(214, 3, "CLOSE", wh);
@@ -4442,7 +4571,7 @@ static void tune_page(void)
     const u16 bg = RGB15(2, 2, 4) | BIT(15), wh = RGB15(28, 28, 30) | BIT(15),
               gr = RGB15(15, 16, 18) | BIT(15), gold = RGB15(28, 22, 8) | BIT(15),
               red = RGB15(28, 8, 8) | BIT(15), bar = RGB15(9, 12, 9) | BIT(15);
-    fbp = botb; rect(0, 0, 256, 192, bg);
+    fbp = botb; draw_ui_bg();
     text(6, 3, "GAME NUMBERS - SELECT SAVES", gold);
     frame_rect(200, 1, 52, 12, gold); text(214, 3, "CLOSE", wh);
     text(6, 13, "UP/DOWN PICK  LEFT/RIGHT CHANGE  B DEFAULT", gr);
@@ -5173,8 +5302,17 @@ int main(void)
 
     setup_world();
     music_init();
-    grassTex = mk_grass();
-    rockTex = mk_rock();
+    grassTex = load_tex(tex_grass_bin, 64, 64);
+    rockTex = load_tex(tex_rock_bin, 64, 64);
+    sandTex = load_tex(tex_sand_bin, 64, 64);
+    snowTex = load_tex(tex_snow_bin, 64, 64);
+    stoneTex = load_tex(tex_stone_bin, 64, 64);
+    ashTex = load_tex(tex_ash_bin, 64, 64);
+    woodTex = load_tex(tex_wood_bin, 64, 64);
+    treeTex = load_tex(tex_tree_bin, 64, 64);
+    cloudTex = load_tex(tex_cloud_bin, 64, 64);
+    sunTex = load_tex(tex_sun_bin, 32, 32);
+    moonTex = load_tex(tex_moon_bin, 32, 32);
     dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
     foe_init_all();

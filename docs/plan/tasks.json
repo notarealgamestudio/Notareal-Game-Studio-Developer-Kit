@@ -3250,10 +3250,10 @@
    "depends": [
     "WP-7.136"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-16",
-   "notes": "Claimed: DS screenshot comparison, pre-rendered textures/sprites and gameplay feel pass."
+   "notes": "Done: DS visual comparison doc, pre-rendered title art, UI background, 16 icons, 7 terrain tiles with biome tints, tree/cloud/sun/moon sprites, hit sparks, screen shake and hit-stop; gfx_check.py passes; ROM rebuilt and checked in DeSmuME; docs and tests pass."
   }
  ]
 }

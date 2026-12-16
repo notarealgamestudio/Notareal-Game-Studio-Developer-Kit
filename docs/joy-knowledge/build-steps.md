@@ -156,3 +156,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    `slotInfo` and `ramSlot` by symbol. `slotInfo.ending` is at offset 24 (seven ints before `frames`).
 3. `ramSlot` is a 2D byte array; read the magic at `sym['ramSlot']` (SLT6 = `0x36544C53`).
 4. Shots go to `shots/story_*.png`.
+
+## Graphics checks (WP-7.137)
+
+1. Run `python3 ds/engine/stevie3d/gfx_check.py`. It checks the title art sky/sun/foreground pixels, texture IDs,
+   spawn grass tile and tree billboard green, UI background and gold frame, sword/shield icons, polygon/vertex
+   budget, desert sand, ash, stone, snow, Hollow King robe/crown, hit-stop/shake/sparks, inventory icon and story
+   page background.
+2. The check reads `H` (193x193 s16 height grid) after starting a new game to place the player at the right height
+   for each biome; `tp()` sets `py` from `H` so the camera is not left high above the ground.
+3. Screenshots go to `shots/gfx_*.png`. Bottom-screen pixel boxes add `BOT = 192`.
+4. If a texture looks wrong, check `glBindTexture(0, 0)` after `draw_trees()` so the tree texture does not leak
+   onto the boss, player and props.

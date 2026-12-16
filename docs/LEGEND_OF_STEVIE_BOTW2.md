@@ -8,8 +8,10 @@ camps with linked guards and reward chests (WP-7.132), eight named regions with 
 (WP-7.133), live TUNE rows for the new content (WP-7.134) and pixel face art for Ash, Stevie and Old Man Steve
 (WP-7.135). WP-7.136 adds the Zelda-style story structure: the Hollow King villain, four acts, an opening call
 card, a midpoint twist, a final boss and ending, deeper Steve/Stevie dialogue, story-tied missions and saved story
-flags. Expanded combat, dungeons/other abilities, full edit-on-screen data files and 3D character models of
-Handoff 02 are still open.
+flags. WP-7.137 adds the DS visual comparison and pre-rendered graphics pass: painted title art, a pre-rendered
+UI background and 16 item icons, seven terrain tiles with biome tints, textured tree/cloud/sun/moon sprites, and
+hit sparks, screen shake and hit-stop for sword hits. Expanded combat, dungeons/other abilities, full
+edit-on-screen data files and 3D character models of Handoff 02 are still open.
 
 ## What is in this build (WP-7.136 story structure and eight improvements)
 
@@ -33,6 +35,27 @@ Handoff 02 are still open.
   the upper bits of `staminaMax`/`hp`; old `SLT5` saves still load.
 - **Check:** `ds/engine/stevie3d/story_check.py` passes in DeSmuME; shots `shots/story_intro.png`,
   `story_midpoint.png`, `story_page.png`, `story_boss.png`, `story_ending.png`, `story_slots_peace.png`.
+
+## What is in this build (WP-7.137 pre-rendered graphics and gameplay feel)
+
+- **Review:** `docs/LEGEND_OF_STEVIE_GRAPHICS_REVIEW.md` compares our screenshots with the DS Zelda titles
+  (Phantom Hourglass, Spirit Tracks) and lists the graphics and gameplay decisions.
+- **Generator:** `ds/engine/stevie3d/gen_assets.py` writes 16-bit RGB555 assets to `ds/engine/stevie3d/data/`:
+  `tex_grass/sand/snow/stone/ash/rock/wood.bin` (64x64), `tex_tree/cloud.bin` (64x64 alpha),
+  `tex_sun/moon.bin` (32x32 alpha), `title.bin` (256x192), `ui_bg.bin` (256x192) and `icons.bin` (16 icons,
+  16x16 alpha).
+- **Terrain:** `terrain_tex_for()` binds a tile per 24 m sector (dungeon/Starfall stone, high snow above 30 m,
+  desert sand, ashen wilds ash, default grass); `terrain_tint()` keeps sand, ash, stone and snow neutral so the
+  pre-rendered colours show.
+- **Sprites:** `draw_trees()` draws textured pine billboards, `draw_clouds()` draws textured cloud billboards,
+  `draw_sky()` draws the textured sun and moon.
+- **UI:** `draw_title()` uses `title_bin`; `draw_ui_bg()` uses `ui_bg_bin` on every page; `draw_icon()` draws
+  the pre-rendered icons in the inventory rows.
+- **Feel:** `hit_foe()`, `hit_guardian()` and `hit_hollow()` start hit-stop, screen shake and hit sparks;
+  `draw_sparks()` draws six bright quads and `render()` applies the camera shake.
+- **Check:** `ds/engine/stevie3d/gfx_check.py` passes in DeSmuME; shots `shots/gfx_title.png`,
+  `gfx_spawn.png`, `gfx_desert.png`, `gfx_ash.png`, `gfx_stone.png`, `gfx_snow.png`, `gfx_boss.png`,
+  `gfx_inventory.png`, `gfx_story_page.png`.
 
 ## What is in this build (WP-7.135 pixel face art)
 
@@ -314,6 +337,7 @@ Handoff 02 are still open.
 | Data files / editor exposure for all new content | **Partly done (WP-7.134)**: TUNE rows now edit cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and camp reward live and save in the slot; look presets, recipe tables, reaction rows, glyph offsets, camp positions and region names/tokens are still C tables |
 | Face art, new models and reference screenshots | **Face art done (WP-7.135)**: 2D pixel faces for Ash, Stevie and Old Man Steve on the title screen, slot cards and talk line, plus a hand-built pixel reference sheet; 3D character models are unchanged |
 | Story structure, villain, ending and saved story flags | **Done (WP-7.136)**: Zelda structure review, Hollow King boss, four acts, opening card, midpoint twist, ending pages, deeper dialogue, story-tied missions and `SLT6` story flags; full voice/cutscene direction and more side-story arcs are still open |
+| Graphics and gameplay feel | **Done (WP-7.137)**: DS Zelda screenshot comparison, pre-rendered title art, UI background, 16 icons, 7 terrain tiles with biome tints, tree/cloud/sun/moon sprites, hit sparks, screen shake and hit-stop; 3D character models, cel shading, touch controls and more art are still open |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
 collectibles and enemies, the contextual prompt set, reference screenshots, and face art.

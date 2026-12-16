@@ -124,3 +124,18 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 | `dishCount[REC_N]`, `dish_total()`, `dishCap` (3) | dishes held per recipe | slot bytes 92-95 hold 6 ingredient states (2 bits) + 6 dish counts (3 bits) |
 | `coldShieldT` | cold guard seconds from a warm dish | blocks the high-altitude cold damage; shown as `COLD nS` on INV |
 | `cook_page()` | COOK tab (page 6): recipes left, ingredients right | 7 tabs now; `page_cycle` counts to `PG_COOK + 1` |
+
+
+## BoTW elemental chemistry in Legend of Stevie (WP-7.130)
+
+| Name | Purpose | Gotchas |
+| --- | --- | --- |
+| `CHEM_NODE_DEF[CHEM_N]` in `source/chem_data.h` | five charge stone positions and elements | walking within 1.6 m sets `swordElem` in `story_update` |
+| `CHEM_REACT[6][6]` | `[carried element][incoming element]` reaction rows | row 0 / column 0 = no reaction; an `RX_NONE` cell just sticks the incoming element |
+| `CHEM_T[6]`, `CHEM_BURN_DPS` | status durations and burn damage per second | fire is damage over time, ice freezes and adds 50% sword damage |
+| `swordElem` | 0 none, 1 fire, 2 water, 3 ice, 4 lightning, 5 wind | saved in slot `f3` bits 3-5; clamp > 5 to 0 on load |
+| `Foe.elem`, `Foe.elemT`, `Foe.burnAcc` | attached element status on one foe | new fields at Foe offsets 64, 68, 72 (size 76); reset on spawn/wake/death |
+| `chem_apply(i, elem)` | reaction lookup, damage, radius spread, status and message | only called on unblocked hits; sets `msgBuf` for reactions and status lines |
+| `foe_kill_check(i)` | shared death path (kills, kindKilled, message, clears status) | call after any chemical or burn damage, not only after a swing |
+| `look_is_wet()` in `chem_apply` | rain/storm counts as carried WATER | gives CHAIN SHOCK with lightning and STEAM BURST with fire |
+| `draw_chem_nodes()` | tall stone pillars with bobbing crystals | keep tall enough (1.6 m) or slopes hide them; call inside `draw_ruins_and_player` |

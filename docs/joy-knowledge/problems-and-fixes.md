@@ -181,3 +181,18 @@ FIX: Move the cooking/effect/regrow checks to a quiet spot (-58, 50, away from f
     to 59 s then run 100 frames to prove regrow, and accept the stamina value range 38..56.
 VERIFY: build/cook_check.py: all 30 checks pass (pickup, two cooks, save/reload, COOK page, dish effects, regrow).
 ```
+
+
+```
+PROBLEM: A chemistry evidence shot showed BLOCKED while the check said FROZEN SOLID, and the first charge stone shot showed no stone.
+CONTEXT: ds/engine/stevie3d chem_check.py, WP-7.130 (hit_foe messages, draw_chem_nodes, foe positions).
+CAUSE: Two separate things. (1) `msg` is a pointer: reactions write `msgBuf` and point `msg` at it, but many paths (`msg = "BLOCKED"`
+    in hit_foe, `msg = k->sees`, ...) point at string literals. The script read `msgBuf`, which still held FROZEN SOLID, while the
+    real swing also hit a nearby guarding brute that overwrote `msg` with the literal BLOCKED, so the screen showed BLOCKED.
+    (2) The first stone crystal sat 0.2-0.5 m above ground, small enough to hide behind slopes and grass at 10 m.
+FIX: Keep the spread target brute 4-5 m from the primary (inside the 8 m reaction radius, outside sword reach), keep the brute
+    away from the frozen-solid swing, and read the rendered bottom-screen line on the shot, not just msgBuf. Raise charge stones
+    to a 0.26 m base + 0.8 m pillar + crystal at 1.06-1.58 m so they read above grass and slopes.
+VERIFY: chem_check.py 34/34 checks pass; shots/stevie3d_chem_stone.png shows the wind stone pillar, stevie3d_chem_frozen.png shows
+    FROZEN SOLID with SWORD ICE, stevie3d_chem_wildfire.png shows WILDFIRE with SWORD WIND.
+```

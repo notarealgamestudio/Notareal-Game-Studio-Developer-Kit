@@ -1,3 +1,52 @@
+## 2026-12-16 - Freebuff - WP-7.130: BoTW Handoff 02 elemental chemistry (charge stones, reactions, rain combos) in Legend of Stevie
+
+Owner: "continue" (Handoff 02 v2 after WP-7.129). Claim commit `c18bec69` pushed to `main` before the work.
+
+1. **Scope.** Third slice of Handoff 02 v2: elemental chemistry. The build stays a **vertical slice / prototype**,
+   not the complete Handoff 02 game; camps/expanded combat, proper shrine puzzles, full regions/dungeons/abilities,
+   edit-on-screen data files and face art are still open (listed in `docs/LEGEND_OF_STEVIE_BOTW2.md`).
+2. **Data table.** New `ds/engine/stevie3d/source/chem_data.h`: elements `ELEM_NONE/FIRE/WATER/ICE/SHOCK/WIND` with
+   `CHEM_NAME`, `CHEM_SHORT`, `CHEM_COL` (RGB15), `CHEM_T` status seconds `{0,4,6,3,3,3}`, `CHEM_BURN_DPS` 4.0,
+   `CHEM_NODE_DEF[5]` charge stones (FIRE -24,6; WATER 34,8; ICE -40,22; LIGHTNING 40,30; WIND 4,48) and
+   `CHEM_REACT[6][6]` rows carried x incoming `{name, kind, dmg, radius, elem, elemT}`. Kinds: `RX_NONE`, `RX_STEAM`,
+   `RX_CHAIN`, `RX_SPREAD`, `RX_FREEZE`, `RX_SHATTER`, `RX_MELT`, `RX_BLOWOUT`. Reactions include STEAM BURST,
+   THE ICE MELTS, FLAME SHOCK, WILDFIRE (22 dmg, 8 m, FIRE 5 s), FROZEN SOLID (16 dmg, freeze 4 s), CHAIN SHOCK
+   (30 dmg, 8 m, half to other foes in radius), BLOWN DRY, ICE SHATTERS, FROST GALE (14 dmg, 5 m, ICE 4 s),
+   STATIC BURST, GALE SHOCK.
+3. **Engine (`ds/engine/stevie3d/source/main.c`).** `swordElem` (saved in slot `f3` bits 3-5, >5 loads as 0); `Foe`
+   gained `elem`, `elemT`, `burnAcc` (size 76, offsets 64/68/72); `foe_kill_check` shared death path; `chem_status`
+   and `chem_apply` (rain/storm wetness via `look_is_wet()` counts as carried WATER; reaction lookup, damage,
+   radius spread/chain, status, knockback, message, kill check); `hit_foe` calls `chem_apply` on unblocked hits and
+   gives frozen foes +50% sword damage; `foe_update` ticks status, burn damage (with kill check) and returns early
+   while frozen; `story_update` charges `swordElem` within 1.6 m of a stone; `draw_chem_nodes` draws five 1.6 m
+   stone pillars with bobbing crystals and a charged ring; foes and the sword blade tint by element; INV shows
+   `SWORD <SHORT>`. Reset/migration on new game, old saves, slot start, world setup and boot. `SV_SLOT` stays 96,
+   settings 224 bytes, slot bytes 92-95 untouched.
+4. **Build and pack.** Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **287,620 B md5
+   `76ccc684a877ab24339c3910aa4883f1`**, copied to `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`; zip
+   `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` rebuilt (**7,699,250 B md5
+   `8605c64de5f1cce228f325a4c22028c9`, `unzip -t` clean**, NDS md5 inside matches, `README.txt` has WP-7.130); both
+   READMEs updated.
+5. **Seen in DeSmuME.** Release ROM boots title (frame 120). New `ds/engine/stevie3d/chem_check.py` (release ROM,
+   34 checks, all pass, using real A-button swings): fire stone -> `SWORD CHARGED: FIRE` -> `SWORD FIRE`, hit gives
+   `HUSK IGNITES` and burn ticks 83 -> 79; rain + lightning stone + hit gives `CHAIN SHOCK` (husk 100 -> 54, brute
+   within 8 m 180 -> 165); water then ice gives `HUSK IS SOAKED` then `FROZEN SOLID` and the frozen husk does not
+   move for 0.5 s; fire then wind gives `WILDFIRE` (brute 180 -> 153 and burning); pause -> RETURN TO MENU -> slot 1
+   reload restores `swordElem == 5` (WIND); ice stone switches to ICE. Shots copied to `shots/stevie3d_chem_stone.png`
+   (wind stone pillar, `SWORD ICE`), `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
+   `stevie3d_chem_frozen.png` (`FROZEN SOLID`), `stevie3d_chem_wildfire.png` (`WILDFIRE`). Also re-ran
+   `cook_check.py` on the same ROM (30 checks, all pass).
+6. **Limits.** The check writes player position, weather variables and foe structs (position, hp, state, status)
+   through ELF symbols for teleports/setup; swings, hits, reactions, ticks, HUD, save and reload run through the
+   game's own code. The shipped ROM has no test hooks. First evidence shots showed `BLOCKED` while `msgBuf` held the
+   reaction text: `msg` can point at a string literal and a nearby guarding brute's blocked hit overwrote the shown
+   message; the test now keeps the brute 4-5 m from the primary (inside the 8 m reaction radius, outside sword
+   reach). Charge stones were first too short and hidden by slopes, so they are now 1.6 m pillars. Not verified: RG
+   DS Plus, DraStic, real hardware, audio by ear, real-pad play, EEPROM power-off saves, statuses/reactions on
+   archers or guardians, walking the map by pad, grass fire / ice blocks / metal lightning (not built). Chemistry is
+   a C table not yet editable on screen. Docs (BOTW2, LEGEND_OF_STEVIE, BOTW, SESSION_LOG), joy-knowledge files,
+   `ds/kit/nrknowledge.js`, `ds/kit/nrfixes.js`, `docs/plan/tasks.json` (WP-7.130 done) and the taskboard updated.
+
 ## 2026-12-16 - Freebuff - WP-7.129: BoTW Handoff 02 cooking (named ingredients, recipes, cookbook, dish effects) in Legend of Stevie
 
 Owner: "continue" (Handoff 02 v2 after WP-7.128). Claim commit `bf7c8c08` pushed to `main` before the work.

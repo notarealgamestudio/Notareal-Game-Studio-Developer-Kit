@@ -669,3 +669,19 @@ right, next recipe highlighted. Slot bytes 92-95 save ingredient states and dish
 shots `shots/stevie3d_cook_page.png`, `stevie3d_cook_cooked.png`, `stevie3d_cook_cold_guard.png`. Recipes are not
 yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off
 saves, cold guard tested by standing in the cold band.
+
+
+## 2026-12-16 — BoTW Handoff 02 elemental chemistry (WP-7.130)
+
+Third Handoff 02 v2 slice, tracked in `docs/LEGEND_OF_STEVIE_BOTW2.md`. New `source/chem_data.h` holds five
+elements (fire, water, ice, lightning, wind), status timers, five charge stone positions and a 6x6 reaction table
+(STEAM BURST, CHAIN SHOCK, WILDFIRE, FROST GALE, FROZEN SOLID, ICE SHATTERS, MELT, BLOWOUT and others). Five tall
+charge stones stand on the plateau and charge the sword when Ash walks over them; the inventory shows
+`SWORD <ELEMENT>` and the blade tints. Sword hits apply burn (4 dmg/s, 4 s), soak (6 s), freeze (3 s, foe cannot
+move, +50% sword damage), lightning or wind; a hit on a foe that already carries an element fires the reaction,
+and rain/storm wetness counts as WATER so LIGHTNING chains between foes and FIRE steams. Foes tint to their
+element. The sword element saves in slot byte 15 bits 3-5. Release ROM at this point: 287,620 B md5
+`76ccc684a877ab24339c3910aa4883f1`. Seen in DeSmuME with `ds/engine/stevie3d/chem_check.py` (34 checks pass) and
+shots `shots/stevie3d_chem_stone.png`, `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
+`stevie3d_chem_frozen.png`, `stevie3d_chem_wildfire.png`. Chemistry is a C table, not yet editable on screen. Not
+verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off saves.

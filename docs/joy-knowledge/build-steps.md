@@ -75,3 +75,18 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    spot away from fires, patrol posts and memories, or Ash dies and `landmarks_update` stops running.
 3. Evidence shots: `shots/stevie3d_cook_page.png` (cookbook, STORM TONIC highlighted), `shots/stevie3d_cook_cooked.png`
    (COOKED SPICY SKEWER), `shots/stevie3d_cook_cold_guard.png` (COLD 90S after eating SPICY SKEWER).
+
+
+## Chemistry checks (WP-7.130)
+
+1. Run `python3 ds/engine/stevie3d/chem_check.py` (needs `build/nr_stevie3d.elf` and the ROM). It starts slot 1, checks
+   the three foe hp values, charges each element stone, hits the husk with FIRE (burn tick), turns on rain and hits with
+   LIGHTNING (CHAIN SHOCK to a nearby brute), does WATER then ICE (FROZEN SOLID, husk stays still), does FIRE then WIND
+   (WILDFIRE spread to the brute), saves by RETURN TO MENU and reloads (SWORD WIND restored), and switches to ICE.
+2. The script writes `px/pz`, weather variables, and the foe struct (positions, hp, state, status) through ELF symbols
+   for setup; the swings, hits, reactions, status ticks, HUD and save run through the game. Foe struct size is 76 bytes
+   with hp at 40, state 44, kind 52, guarding 56, elem 64, elemT 68, burnAcc 72.
+3. Keep the brute 4-5 m from the primary for spread/chain tests (inside the 8 m reaction radius, outside the 2.6 m
+   sword reach) or a blocked hit on the brute can overwrite the message with BLOCKED. Evidence shots:
+   `shots/stevie3d_chem_stone.png`, `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
+   `stevie3d_chem_frozen.png`, `stevie3d_chem_wildfire.png`.

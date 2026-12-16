@@ -1,10 +1,45 @@
-# Breath of the Wild Handoff 02 (v2) — build status, look foundation and cooking
+# Breath of the Wild Handoff 02 (v2) — build status, elemental chemistry, cooking and look
 
 Added 2026-12-16. This file tracks the owner's `Legend_of_Stevie_Freebuff_Handoff_02_BOTW_Features_DS_v2.md`
-against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Two slices
-are in this build: the look foundation (WP-7.128) and cooking with named ingredients and recipes (WP-7.129). The
-elemental chemistry, camps/expanded combat, proper shrine puzzles, full regions/dungeons/abilities roster,
-edit-on-screen data files and face art of Handoff 02 are still open.
+against what is really in the ROM. **Honest status: vertical slice / prototype, not a complete game.** Three slices
+are in this build: the look foundation (WP-7.128), cooking with named ingredients and recipes (WP-7.129) and
+elemental chemistry with charge stones and reactions (WP-7.130). Camps/expanded combat, proper shrine puzzles, full
+regions/dungeons/abilities roster, edit-on-screen data files and face art of Handoff 02 are still open.
+
+## What is in this build (WP-7.130 elemental chemistry)
+
+- **Data table** `ds/engine/stevie3d/source/chem_data.h`: five elements (`ELEM_NONE`, `ELEM_FIRE`, `ELEM_WATER`,
+  `ELEM_ICE`, `ELEM_SHOCK`, `ELEM_WIND`) with display names, short names, RGB15 colours, status durations
+  (`CHEM_T`: fire 4 s, water 6 s, ice 3 s, shock 3 s, wind 3 s), burn damage `CHEM_BURN_DPS` 4/s, five charge stone
+  positions (`CHEM_NODE_DEF`: FIRE -24,6; WATER 34,8; ICE -40,22; LIGHTNING 40,30; WIND 4,48) and a 6x6 reaction
+  table `CHEM_REACT[carried][incoming]` of `ChemReact { name, kind, dmg, radius, elem, elemT }`.
+- **Charge stones:** each is a 1.6 m tall stone pillar (dark base, grey pillar, bobbing coloured crystal and bright
+  tip, plus a coloured ring while charged). Walking within 1.6 m of a stone sets `swordElem` to its element and shows
+  `SWORD CHARGED: <NAME>`. The inventory panel lists `SWORD <SHORT>` (`-`, FIRE, WATER, ICE, SHOCK, WIND) and the
+  sword blade is tinted by the element.
+- **Elemental hits:** a sword hit on a foe that carries no element (or no reaction) sticks the incoming element for its
+  `CHEM_T` seconds: FIRE burns 4 damage/s for 4 s (`HUSK IGNITES`), WATER soaks for 6 s (`HUSK IS SOAKED`), ICE freezes
+  the foe solid for 3 s (`FROZEN SOLID`: it cannot move or attack and takes +50% sword damage), LIGHTNING and WIND
+  attach for 3 s. Foes tint toward their attached element colour.
+- **Reactions:** a hit on a foe that already carries an element looks up `CHEM_REACT[carried][incoming]`. Kinds are
+  `RX_NONE` (replace status), `RX_STEAM` (damage primary and half to foes within radius), `RX_CHAIN` (same shape for
+  CHAIN SHOCK), `RX_SPREAD` (damage and apply element to every foe within radius), `RX_FREEZE` (damage and freeze),
+  `RX_SHATTER` (extra damage to primary), `RX_MELT` (damage and clear old element), `RX_BLOWOUT` (small damage,
+  knock back, clear old element). Named reactions in the table: STEAM BURST (fire+water), THE ICE MELTS (fire+ice),
+  FLAME SHOCK (fire+lightning), WILDFIRE (fire+wind, 22 dmg, 8 m, sets FIRE 5 s), FROZEN SOLID (water+ice),
+  CHAIN SHOCK (water+lightning, 30 dmg, 8 m, half damage to others in 8 m), BLOWN DRY (water+wind), ICE SHATTERS
+  (ice+lightning), FROST GALE (ice+wind, 14 dmg, 5 m, sets ICE 4 s), STATIC BURST (lightning+fire), GALE SHOCK
+  (lightning+wind).
+- **Weather combo:** `look_is_wet()` (rain or storm) makes a foe with no carried element count as carrying WATER,
+  so a LIGHTNING sword hit fires CHAIN SHOCK on every wet foe (rain links nearby foes) and a FIRE sword hit fires
+  STEAM BURST.
+- **Status ticks:** `foe_update` runs the burn damage over time (with `foe_kill_check` for kills), counts status time
+  down and returns early while a foe is frozen so it stays still; frozen foes take x1.5 sword damage in `hit_foe`.
+- **Save:** `swordElem` is saved in slot byte 15 (`f3`) bits 3-5; values above 5 load as 0. `SV_SLOT` stays 96 and
+  the settings record stays 224 bytes. Slot bytes 92-95 stay the WP-7.129 ingredient/dish packing.
+- **Not yet editable on screen:** stone positions, reaction rows and durations live in `chem_data.h`; there are no
+  TUNE rows or data file for them yet. Fire spreading on grass, melting ice blocks and metal-weapon lightning are not
+  built; only the sword element, foe statuses and rain wetness are in this slice.
 
 ## What is in this build (WP-7.129 cooking)
 
@@ -58,9 +93,20 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 
 ## Verified in DeSmuME (2026-12-16)
 
-- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **284,548 B md5
-  `fbd7f84f153ddd4400ac862252b90071`**: boots title (frame 120), SLOT 1, frame 239 shows blue sky gradient, warm sun
-  square, pale cloud and lit terrain (`shots/stevie3d_look_day.png`).
+- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` **287,620 B md5
+  `76ccc684a877ab24339c3910aa4883f1`**: boots title (frame 120), SLOT 1, day look frame 239 (blue sky gradient, warm
+  sun square, pale cloud and lit terrain, `shots/stevie3d_look_day.png`).
+- Chemistry check `ds/engine/stevie3d/chem_check.py` (release ROM, 34 checks, all pass): new game hp values; each
+  charge stone switches the sword (FIRE/WATER/ICE/SHOCK/WIND) and shows `SWORD CHARGED: <NAME>` and `SWORD <NAME>`;
+  fire stone + hit gives `HUSK IGNITES` with 4 s burn and the burn ticks hp down; rain + LIGHTNING sword hit gives
+  `CHAIN SHOCK` (husk 100 -> 54, brute inside 8 m 180 -> 165); WATER then ICE gives `HUSK IS SOAKED` then
+  `FROZEN SOLID` and the frozen husk stays still for the freeze window; FIRE then WIND gives `WILDFIRE` (brute
+  180 -> 153 and burning); pause -> RETURN TO MENU -> slot 1 reload restores `swordElem` 5 (`SWORD WIND`); ice stone
+  switches to ICE (`shots/stevie3d_chem_stone.png`, `stevie3d_chem_fire_sword.png`, `stevie3d_chem_chain_shock.png`,
+  `stevie3d_chem_frozen.png`, `stevie3d_chem_wildfire.png`). The script writes player position, weather and foe
+  structs (position, hp, state, status) through ELF symbols for setup; swings (real A button), hits, reactions,
+  status ticks, HUD, save and reload run through the game's own code. The shipped ROM has no test hooks.
+- Cooking check `ds/engine/stevie3d/cook_check.py` re-run on the same ROM (30 checks, all pass).
 - Cooking check `ds/engine/stevie3d/cook_check.py` (release ROM, 30 checks, all pass): new game starts with all
   six ingredients ready and no dishes; walking onto MEADOW HERB and HEART BEET picks them (`PICKED ...`); the
   campfire cooks HEARTY STEW and consumes both; a second pair cooks SPICY SKEWER; pause -> RETURN TO MENU -> slot 1
@@ -80,11 +126,11 @@ edit-on-screen data files and face art of Handoff 02 are still open.
 | --- | --- |
 | Look foundation: time/weather presets, sky, fog/haze, particles, wet climbing | **Done (WP-7.128)** as a first pass; hardware fog, bloom/heat shimmer and richer sky art are not done |
 | Cooking with named ingredients and recipes | **Done (WP-7.129)** as a first pass; recipes are a C table, not yet editable on screen or in a data file |
-| Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | Not started |
+| Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | **Done (WP-7.130)** as a first pass; stones and reactions are a C table, not yet editable on screen; no grass fire, ice blocks or metal lightning |
 | Camps, enemy camps and expanded combat | Not started (existing husk/brute/archer/guardians remain) |
 | Proper shrine puzzles and rewards | Not started (existing four shrine triggers remain) |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | Not started |
-| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`) and cooking (`cook_data.h`) are C tables |
+| Data files / editor exposure for all new content | Not started; look presets (`look_data.h`), cooking (`cook_data.h`) and chemistry (`chem_data.h`) are C tables |
 | Face art, new models and reference screenshots | Not started |
 
 Open owner questions still unanswered: the 8 region count/names, own names for currency, dungeons, abilities,
@@ -96,4 +142,7 @@ The RG DS Plus, DraStic, real hardware, audio by ear and real-pad play. Cartridg
 chip in DeSmuME here, so save/reload was proven across RAM slots in one run, not across a power-off. The look was
 seen only at spawn/day/night/storm in the frames above, not across the full map or in dungeons. Cooking was checked
 with symbol-assisted teleports and state setup, not by walking the whole plateau by pad; cold guard was checked by
-its timer value, not by standing in the cold band for 90 s.
+its timer value, not by standing in the cold band for 90 s. Chemistry was checked with symbol-assisted teleports,
+foe repositioning and hp resets, not by walking the map and charging stones by pad; statuses and reactions were
+checked on the husk and brute, not on archers or guardians; messages were checked in `msgBuf` and in the evidence
+shots, not by listening to audio.

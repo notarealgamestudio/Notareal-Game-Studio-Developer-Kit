@@ -136,3 +136,17 @@ shield test turns that into the direction of the blow and blocks it when it come
    Campfire cooking, dish auto-eat (below 35% HP), cold guard and regrow all run in `landmarks_update`.
 3. The cookbook is `cook_page()`; tab order is `TAB_NAME`/`TAB_X`/`TAB_W` (7 tabs) and `page_cycle` counts to
    `PG_COOK + 1`. Recipes are not yet editable on screen: add TUNE rows or a data file in a follow-up.
+
+
+## Add or change an elemental reaction
+
+1. Edit `ds/engine/stevie3d/source/chem_data.h`: `CHEM_NODE_DEF[CHEM_N]` places the five charge stones (x, z, element);
+   `CHEM_REACT[carried][incoming]` is a 6x6 table of `{ name, kind, dmg, radius, elem, elemT }`. Rows and columns use
+   `ELEM_NONE` (0), `ELEM_FIRE` (1), `ELEM_WATER` (2), `ELEM_ICE` (3), `ELEM_SHOCK` (4), `ELEM_WIND` (5). An `RX_NONE` cell
+   applies the incoming element with `CHEM_T[incoming]` seconds; other kinds are `RX_STEAM`, `RX_CHAIN`, `RX_SPREAD`,
+   `RX_FREEZE`, `RX_SHATTER`, `RX_MELT` and `RX_BLOWOUT`.
+2. `chem_apply()` in `main.c` runs the kind, writes the reaction name to `msgBuf`, sets the status and calls
+   `foe_kill_check()` on every damaged foe. Add a new `RX_*` kind there if the table needs a new shape of effect.
+3. Weather is a source too: `look_is_wet()` (rain or storm) makes a foe with no status count as carrying WATER, so a
+   LIGHTNING sword chains between close foes. `CHEM_BURN_DPS` and the freeze lock live in `foe_update`.
+4. Chemistry is not editable on screen yet: add TUNE rows or a data file in a follow-up.

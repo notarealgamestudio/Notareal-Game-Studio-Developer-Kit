@@ -18,6 +18,7 @@
 #include "music.h"
 #include "look_data.h"
 #include "cook_data.h"
+#include "chem_data.h"
 #include "../../../shared/mailbox.h"
 
 #define SEC     24.0f                 // metres per sector
@@ -80,6 +81,7 @@ static int recipe_ready(void)
         if (dishCount[r] < dishCap && ingState[REC_DEF[r].a] == ING_BAG && ingState[REC_DEF[r].b] == ING_BAG) return r;
     return -1;
 }
+static int swordElem;                   // 0 none, 1 fire, 2 water, 3 ice, 4 lightning, 5 wind (chem_data.h)
 // The wild horse lives near the path east of the spawn. At 25% journey progress it lets Ash mount and ride.
 static float horseX = 10.0f, horseZ = 24.0f, horseYaw = 2.2f;
 static int horseTamed, riding, horseAnnounced;
@@ -584,7 +586,7 @@ typedef struct { float x, y, z, vx, vy, vz, t; int live; } Arrow;
 static Arrow arrow[ARROW_N];
 static int arrowNext;
 
-typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; } Foe;
+typedef struct { float x, z, y, yaw, t, anim, hurt, lost, guard, gcd; int hp, state, post, kind, guarding, broke; u8 elem; float elemT, burnAcc; } Foe;
 static Foe foe[FOE_N];
 static int kindKilled[FOE_N];            // one of each, for Ash's fourth mission
 
@@ -803,6 +805,76 @@ static void start_swing(int heavy)
         for (int i = 0; i < RUNE_N; i++) swHitRune[d][i] = 0;
     }
 }
+// Elemental chemistry (chem_data.h): a foe carries one element status; a sword hit looks up how the carried
+// element (or plain rain wetness) reacts with the sword's element. The reaction table decides damage, radius
+// and the status left behind, so new combos are a data edit.
+static void foe_kill_check(int i)
+{
+    Foe *f = &foe[i];
+    if (f->hp > 0 || f->state == FOE_DEAD) return;
+    f->hp = 0; f->state = FOE_DEAD; f->t = 0.0f; f->guarding = 0;
+    f->elem = 0; f->elemT = 0.0f; f->burnAcc = 0.0f;
+    kills++; kindKilled[f->kind] = 1; msg = FK[f->kind].falls; msgT = 2.6f;
+}
+static void chem_status(int i, int elem, float t)
+{
+    if (elem <= ELEM_NONE) { foe[i].elem = 0; foe[i].elemT = 0.0f; foe[i].burnAcc = 0.0f; return; }
+    foe[i].elem = (u8)elem; foe[i].elemT = t;
+}
+static void chem_apply(int i, int elem)
+{
+    Foe *f = &foe[i];
+    if (f->state == FOE_DEAD || elem <= ELEM_NONE) return;
+    int cur = f->elemT > 0.0f ? f->elem : (look_is_wet() ? ELEM_WATER : ELEM_NONE);
+    const ChemReact *rx = &CHEM_REACT[cur][elem];
+    if (rx->kind == RX_NONE)
+    {
+        chem_status(i, elem, CHEM_T[elem]);
+        static const char *const VERB[6] = { "", "IGNITES", "IS SOAKED", "IS CHILLED", "IS SHOCKED", "IS BLOWN" };
+        sprintf(msgBuf, "%s %s", FK[f->kind].name, VERB[elem]); msg = msgBuf; msgT = 1.6f;
+        return;
+    }
+    sprintf(msgBuf, "%s", rx->name); msg = msgBuf; msgT = 2.8f;
+    float r = rx->radius > 0 ? (float)rx->radius : 2.5f;
+    switch (rx->kind)
+    {
+    case RX_STEAM:
+    case RX_CHAIN:
+        f->hp -= rx->dmg;
+        for (int j = 0; j < FOE_N; j++)
+        {
+            if (j == i || foe[j].state == FOE_DEAD) continue;
+            float ddx = foe[j].x - f->x, ddz = foe[j].z - f->z;
+            if (ddx * ddx + ddz * ddz <= r * r) foe[j].hp -= rx->dmg / 2;
+        }
+        break;
+    case RX_SPREAD:
+        for (int j = 0; j < FOE_N; j++)
+        {
+            if (foe[j].state == FOE_DEAD) continue;
+            float ddx = foe[j].x - f->x, ddz = foe[j].z - f->z;
+            if (j == i || ddx * ddx + ddz * ddz <= r * r)
+            {
+                foe[j].hp -= rx->dmg;
+                if (rx->elem > 0) chem_status(j, rx->elem, (float)rx->elemT);
+            }
+        }
+        break;
+    case RX_FREEZE:
+    case RX_SHATTER:
+    case RX_MELT:
+    case RX_BLOWOUT:
+        f->hp -= rx->dmg;
+        if (rx->kind == RX_BLOWOUT && f->hp > 0)
+        {
+            float bx = f->x - px, bz = f->z - pz, bd = sqrtf(bx * bx + bz * bz);
+            if (bd > 0.01f) { f->x += bx / bd * 3.0f; f->z += bz / bd * 3.0f; }
+        }
+        break;
+    }
+    if (rx->elem > 0) chem_status(i, rx->elem, (float)rx->elemT); else chem_status(i, 0, 0.0f);
+    for (int j = 0; j < FOE_N; j++) foe_kill_check(j);
+}
 static void hit_foe(int i, int heavy)
 {
     Foe *f = &foe[i]; const FoeKind *k = &FK[f->kind];
@@ -810,6 +882,7 @@ static void hit_foe(int i, int heavy)
     if (d < 0.01f) { dx = sinf(yaw); dz = -cosf(yaw); d = 1.0f; }
     int blocked = k->blocks && f->guarding && f->state != FOE_STUN;
     int dmg = (int)(heavy ? heavyDmg : lightDmg);
+    if (f->elem == ELEM_ICE && f->elemT > 0.0f) dmg = dmg * 3 / 2;   // frozen foes take extra sword damage
     f->hp -= blocked ? dmg * 25 / 100 : dmg;
     f->hurt = 0.16f;
     if (blocked)
@@ -829,9 +902,9 @@ static void hit_foe(int i, int heavy)
         float kb = (heavy ? 1.8f : 0.5f) / k->scale;    // the brute is heavy: it barely moves
         f->x += dx / d * kb; f->z += dz / d * kb;
         if (f->hp > 0) { f->state = FOE_STUN; f->t = heavy ? 0.65f : 0.40f; msg = heavy ? "HEAVY HIT" : "HIT"; msgT = 0.9f; }
+        if (swordElem > ELEM_NONE) chem_apply(i, swordElem);
     }
-    if (f->hp <= 0)
-    { f->hp = 0; f->state = FOE_DEAD; f->t = 0.0f; f->guarding = 0; kills++; kindKilled[f->kind] = 1; msg = k->falls; msgT = 2.6f; }
+    foe_kill_check(i);
 }
 static void hurt_ash(float dmg, float kx, float kz, const char *who)
 {
@@ -1220,6 +1293,16 @@ static void story_update(float dt)
             sprintf(msgBuf, "PICKED %s", ING_DEF[i].name); msg = msgBuf; msgT = 2.2f;
         }
     }
+    for (int i = 0; i < CHEM_N; i++)
+    {
+        if (swordElem == CHEM_NODE_DEF[i].elem) continue;
+        float cx = CHEM_NODE_DEF[i].x - px, cz = CHEM_NODE_DEF[i].z - pz;
+        if (cx * cx + cz * cz < 1.6f * 1.6f)
+        {
+            swordElem = CHEM_NODE_DEF[i].elem; svDirty = 1;
+            sprintf(msgBuf, "SWORD CHARGED: %s", CHEM_NAME[swordElem]); msg = msgBuf; msgT = 2.6f;
+        }
+    }
     for (int i = 0; i < MEM_N; i++)
     {
         if ((memoryMask >> i) & 1) continue;
@@ -1300,11 +1383,24 @@ static void foe_update(int i, float dt)
             f->x = POST[i][0][0]; f->z = POST[i][0][1]; f->y = ground(f->x, f->z);
             f->hp = k->maxhp; f->state = FOE_PATROL; f->t = 0.0f; f->post = 0; f->lost = 0.0f;
             f->guard = 100.0f; f->guarding = 0; f->broke = 0; f->gcd = 0.0f;
+            f->elem = 0; f->elemT = 0.0f; f->burnAcc = 0.0f;
             msg = k->wakes; msgT = 2.0f;
         }
         return;
     }
     f->y = ground(f->x, f->z);
+    if (f->elemT > 0.0f)
+    {
+        f->elemT -= dt;
+        if (f->elemT <= 0.0f) { f->elemT = 0.0f; f->elem = 0; f->burnAcc = 0.0f; }
+    }
+    if (f->elem == ELEM_FIRE && f->elemT > 0.0f)
+    {
+        f->burnAcc += dt * CHEM_BURN_DPS;
+        while (f->burnAcc >= 1.0f) { f->burnAcc -= 1.0f; f->hp -= 1; }
+        if (f->hp <= 0) { foe_kill_check(i); return; }
+    }
+    if (f->elem == ELEM_ICE && f->elemT > 0.0f) return;   // frozen solid: no move, no attack until it thaws
     float dx = px - f->x, dz = pz - f->z, d = sqrtf(dx * dx + dz * dz);
     if (d < 0.001f) d = 0.001f;
     float dot = (dx * sinf(f->yaw) - dz * cosf(f->yaw)) / d;
@@ -1661,6 +1757,11 @@ static void draw_foe(int i)
     u16 eye  = brute ? RGB15(31, 22, 4) | BIT(15)  : RGB15(31, 8, 4) | BIT(15);
     u16 iron = RGB15(20, 21, 24) | BIT(15), wood = RGB15(12, 8, 4) | BIT(15);
     if (f->hurt > 0.0f) { hide = shade(hide, 27); rag = shade(rag, 27); skin = shade(skin, 27); iron = shade(iron, 27); }
+    if (f->elemT > 0.0f)
+    {
+        u16 tint = CHEM_COL[f->elem];
+        hide = blend15(hide, tint, 120) | BIT(15); rag = blend15(rag, tint, 120) | BIT(15); skin = blend15(skin, tint, 120) | BIT(15);
+    }
     // legs, spaced across the facing direction
     qbox_sc(fx + c * 0.17f * sc, fy, fz - s * 0.17f * sc, 0.11f * sc, 0.55f * sc, 0.12f * sc, s, c, hide);
     qbox_sc(fx - c * 0.17f * sc, fy, fz + s * 0.17f * sc, 0.11f * sc, 0.55f * sc, 0.12f * sc, s, c, hide);
@@ -1727,6 +1828,7 @@ static void draw_sword(void)
     float a = yaw + sw_angle(), s = sinf(a), c = cosf(a);
     float hand = 0.36f, blade = 0.45f, y = 0.95f;
     u16 steel = RGB15(26, 27, 29) | BIT(15), grip = RGB15(10, 6, 4) | BIT(15), gold = RGB15(26, 20, 8) | BIT(15);
+    if (swordElem > ELEM_NONE) steel = blend15(steel, CHEM_COL[swordElem], 140) | BIT(15);
     qbox_sc(s * hand, y, -c * hand, 0.05f, 0.05f, 0.05f, s, -c, grip);                              // hand and grip
     qbox_sc(s * (hand + 0.06f), y - 0.01f, -c * (hand + 0.06f), 0.14f, 0.04f, 0.04f, s, -c, gold);  // guard
     qbox_sc(s * (hand + 0.06f + blade), y, -c * (hand + 0.06f + blade), 0.045f, 0.05f, blade, s, -c, steel);
@@ -1860,6 +1962,24 @@ static void draw_horse(void)
     qbox_sc(hx + fx * 0.70f, hy + 1.38f, hz + fz * 0.70f, 0.10f, 0.45f, 0.10f, s, c, mane);
     qbox_sc(hx - fx * 1.02f, hy + 0.72f, hz - fz * 1.02f, 0.07f, 0.55f, 0.07f, s, c, mane);
     if (horseTamed) qbox_sc(hx, hy + 1.34f, hz, 0.36f, 0.10f, 0.45f, s, c, saddle);
+}
+static void draw_chem_nodes(void)
+{
+    for (int i = 0; i < CHEM_N; i++)
+    {
+        float cx = CHEM_NODE_DEF[i].x - px, cz = CHEM_NODE_DEF[i].z - pz;
+        if (cx * cx + cz * cz > 30.0f * 30.0f) continue;
+        float cy = ground(CHEM_NODE_DEF[i].x, CHEM_NODE_DEF[i].z) - py;
+        float bob = 0.12f * sinf(lookAnimT * 2.2f + i);
+        u16 col = CHEM_COL[CHEM_NODE_DEF[i].elem];
+        int active = (swordElem == CHEM_NODE_DEF[i].elem);
+        u16 stone = RGB15(13, 14, 16) | BIT(15);
+        qbox_sc(cx, cy, cz, 0.34f, 0.26f, 0.34f, 0.0f, 1.0f, RGB15(9, 10, 12) | BIT(15));            // stone base
+        qbox_sc(cx, cy + 0.26f, cz, 0.10f, 0.80f, 0.10f, 0.0f, 1.0f, stone);                        // tall pillar
+        qbox_sc(cx, cy + 1.06f + bob, cz, 0.20f, 0.38f, 0.20f, 0.5f, 0.866f, col);                  // floating crystal
+        qbox_sc(cx, cy + 1.44f + bob, cz, 0.11f, 0.14f, 0.11f, 0.9f, 0.436f, shade(col, 31));        // bright tip
+        if (active) qbox_sc(cx, cy + 1.02f, cz, 0.30f, 0.05f, 0.30f, 0.0f, 1.0f, shade(col, 24));   // ring when charged
+    }
 }
 static void draw_ingredients(void)
 {
@@ -2092,6 +2212,7 @@ static void draw_ruins_and_player(void)
     draw_chest();
     draw_tokens();
     draw_ingredients();
+    draw_chem_nodes();
     draw_memories();
     for (int d = 0; d < DUN_N; d++) { draw_dungeon(d); draw_guardian(d); }
     draw_fire();
@@ -2286,6 +2407,7 @@ static void inv_page(void)
     sprintf(b, "%s %s", look_time_now(), look_wx_now());
     text(174, 138, b, look_is_wet() ? (RGB15(8, 26, 30) | BIT(15)) : gold);
     if (coldShieldT > 0.0f) { sprintf(b, "COLD %dS", (int)(coldShieldT + 0.5f)); text(174, 150, b, cyan); }
+    if (swordElem > ELEM_NONE) { sprintf(b, "SWORD %s", CHEM_SHORT[swordElem]); text(174, 158, b, CHEM_COL[swordElem]); }
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
         text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
@@ -3889,6 +4011,7 @@ static void slot_pack(u8 *buf)
     u8 f2 = (u8)((steDone[0] ? 1 : 0) | (steDone[1] ? 2 : 0) | (steDone[2] ? 4 : 0) | (steDone[3] ? 8 : 0) |
                  (lantern.found ? 16 : 0) | (coat.found ? 32 : 0) | (letter.found ? 64 : 0));
     u8 f3 = (u8)((kindKilled[0] ? 1 : 0) | (kindKilled[1] ? 2 : 0) | (kindKilled[2] ? 4 : 0));
+    f3 |= (u8)((swordElem & 7) << 3);              // bits 3-5: sword element
     u8 f4 = 0; for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) f4 |= (u8)(1 << i);
     buf[12] = f0; buf[13] = f1; buf[14] = f2; buf[15] = f3; buf[16] = f4; buf[17] = memoryMask;
     w16b(buf + 18, (u16)dur); ws16b(buf + 20, f2scale(maxhp, 10)); ws16b(buf + 22, f2scale(hp, 10));
@@ -3951,6 +4074,7 @@ static void slot_unpack(const u8 *buf)
     for (int i = 0; i < STE_N; i++) steDone[i] = (f2 >> i) & 1;
     lantern.found = (f2 >> 4) & 1; coat.found = (f2 >> 5) & 1; letter.found = (f2 >> 6) & 1;
     for (int i = 0; i < FOE_N; i++) kindKilled[i] = (f3 >> i) & 1;
+    swordElem = (f3 >> 3) & 7; if (swordElem > ELEM_WIND) swordElem = ELEM_NONE;
     {
         u32 ingPack = r32b(buf + 92);
         for (int i = 0; i < ING_N; i++)
@@ -4007,6 +4131,7 @@ static void reset_game_state(void)
     for (int i = 0; i < ASH_N; i++) ashDone[i] = 0;
     for (int i = 0; i < STE_N; i++) steDone[i] = 0;
     for (int i = 0; i < FOE_N; i++) kindKilled[i] = 0;
+    swordElem = ELEM_NONE;
     chest.open = 0; chest.t = 0.0f;
     tower.done = 0;
     for (int i = 0; i < SHRINE_N; i++) shrine[i].done = 0;
@@ -4091,6 +4216,7 @@ static void sv_read_settings(void)
             letter.x = st[24]; letter.z = st[25];
             chest.open = ashDone[0]; chest.t = chest.open ? 1.0f : 0.0f;
             slate = 0; horseTamed = 0; riding = 0; horseX = 10.0f; horseZ = 24.0f; horseYaw = 2.2f;
+            swordElem = ELEM_NONE;
             for (int i = 0; i < ING_N; i++) { ingState[i] = ING_READY; ingT[i] = 0.0f; }
             for (int r = 0; r < REC_N; r++) dishCount[r] = 0;
             coldShieldT = 0.0f;
@@ -4187,6 +4313,7 @@ static void slot_start(int i)
         foe[k].x = POST[k][0][0]; foe[k].z = POST[k][0][1]; foe[k].y = ground(foe[k].x, foe[k].z);
         foe[k].yaw = 3.0f; foe[k].hp = FK[k].maxhp; foe[k].state = FOE_PATROL; foe[k].guard = 100.0f;
         foe[k].guarding = 0; foe[k].broke = 0; foe[k].t = 0.0f; foe[k].post = 0; foe[k].lost = 0.0f;
+        foe[k].elem = 0; foe[k].elemT = 0.0f; foe[k].burnAcc = 0.0f;
     }
     explore_update();
     story_update(0.0f);
@@ -4252,6 +4379,7 @@ static void setup_world(void)
         foe[i].kind = i;
         foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
         foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
+        foe[i].elem = 0; foe[i].elemT = 0.0f; foe[i].burnAcc = 0.0f;
     }
     for (int i = 0; i < ARROW_N; i++) arrow[i].live = 0;
     explore_update(); svDirty = 0;
@@ -4304,6 +4432,7 @@ int main(void)
         foe[i].kind = i;
         foe[i].x = POST[i][0][0]; foe[i].z = POST[i][0][1]; foe[i].y = ground(foe[i].x, foe[i].z);
         foe[i].yaw = 3.0f; foe[i].hp = FK[i].maxhp; foe[i].state = FOE_PATROL; foe[i].guard = 100.0f;
+        foe[i].elem = 0; foe[i].elemT = 0.0f; foe[i].burnAcc = 0.0f;
     }
     timerStart(2, ClockDivider_1024, 0, NULL);
     u16 lastT = TIMER2_DATA; u32 ticks = 0;

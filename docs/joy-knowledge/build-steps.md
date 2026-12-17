@@ -240,3 +240,18 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    `1000-1005:START,1300-1305:START,1600-1602:A` (slot picker -> menu -> North Caldwell cut scene), A to advance
    and B to skip into play. Bottom cards show `1/4..4/4`, portraits and the speaker names.
 4. Run `node ds/tests/test_rom_markers.js`; the DS skate ROMs must contain `B: SKIP SCENE` and the cut scene lines.
+
+## Tony Soprano trick callout and spin checks (WP-7.142)
+
+1. Build DS from `ds/engine/skate3d` with the BlocksDS toolchain, then `node tools/build_soprano.js` from `ds/`;
+   the DS ROM must contain `BANKED!`, `COMBO LOST` and the combo/banked format strings.
+2. Debug drive: in `ds/engine/skate3d` remove `build/nr_skate3d/source/skate3d.c.o` and run `make` with
+   `DEFINES="-DSK_DBG -DSK_QUICK"`; copy the ROM and ELF. One `emu.cycle` is about half a game frame, so hold keys
+   for 4 cycles (2 game frames): Y starts KICKFLIP; a fresh Y at `air_t >= 6` and `>= 12` gives DOUBLE and TRIPLE;
+   DOWN+Y starts HEELFLIP; LEFT+Y starts POP SHOVE-IT; B then held A starts INDY. Read `call_name`, `call_pts`,
+   `call_t`, `call_bank`, `spin_acc` and `air_last` from the ELF symbols through `skatebot.Bot`; force a bail with
+   `sy 0.005`, `vy -0.02` just after a flat flip. Delete the object and rebuild without `DEFINES` for release.
+3. Release flow: `ds/tools/dsrun.py` with keys
+   `1000-1006:START,1300-1306:START,1600-1606:A,2200-2206:B,2960-3200:LEFT,3260-3272:Y` and shots around
+   3000 (BANKED!) and 3272/3300 (KICKFLIP callout). Shots are about a game frame behind the state.
+4. Run `node ds/tests/test_rom_markers.js` and `node ds/tests/test_skate_levels.js`.

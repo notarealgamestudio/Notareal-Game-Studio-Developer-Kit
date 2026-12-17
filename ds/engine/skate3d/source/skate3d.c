@@ -190,6 +190,15 @@ static int flip_kind; static float air_roll;
 /* the eight directions the pad gives a trick, as one number: 0 none, 1 up, 2 down, 3 left, 4 right, 5 up-left, 6 up-right, 7 down-left, 8 down-right */
 static int dirn(int dx, int dy) { if (dy > 0) return dx < 0 ? 5 : dx > 0 ? 6 : 1; if (dy < 0) return dx < 0 ? 7 : dx > 0 ? 8 : 2; return dx < 0 ? 3 : dx > 0 ? 4 : 0; }
 static char combo_str[64], msg[40];
+static char call_name[64]; static int call_pts, call_t, call_bank, bank_base, bank_mult;   /* THPS-style live move callout on the top screen */
+/* Tony Hawk prints the spin side and size in front of the move: LEFT in the air is frontside (FS 360),
+ * RIGHT is backside (BS 360), as measured on Proving Ground. */
+static const char *spin_side(float s) { return s < 0 ? "FS" : "BS"; }
+static void spin_name(char *b, int n, int half, const char *base, float sp)
+{
+    if (base && base[0]) snprintf(b, n, "%s %d %s", spin_side(sp), half * 180, base);
+    else snprintf(b, n, "%s %d", spin_side(sp), half * 180);
+}
 static const Look *skater;
 /* ---- career save + stat upgrades (the "fuller game" layer) -------------------------------------------------
  * SV holds best score per level, which goals were ever finished, clean levels, the story ending flag, the chosen
@@ -499,6 +508,7 @@ static void add_trick(const char *name, int pts)
         if (k == rep_c && rep_c < 24) { rep_h[rep_c] = h; rep_n[rep_c++] = 0; }
         int r = k < 24 ? rep_n[k]++ : 3; if (r > 3) r = 3; pts = pts * (4 - r) / 4;
     }
+    snprintf(call_name, sizeof call_name, "%s", name); call_pts = pts; call_t = 100; call_bank = 0;   /* show the move as it is recognised */
     special += pts / 22 + 1; if (special > 100) special = 100;   /* the meter fills as tricks are done, not when they are banked */
     combo_pts += pts; combo_n++; if (combo_n > best_combo) best_combo = combo_n;
     if (strlen(combo_str) + strlen(name) + 4 < sizeof combo_str) { if (combo_str[0]) strcat(combo_str, " + "); strcat(combo_str, name); }
@@ -512,6 +522,8 @@ static void bank(void)
     int total = combo_pts * combo_n; sfx_blip(880, 90); sfx_blip(1320, 90);
     score += total;
     char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
+    bank_base = combo_pts; bank_mult = combo_n;
+    snprintf(call_name, sizeof call_name, "BANKED!"); call_pts = total; call_t = 130; call_bank = 1;
     combo_pts = combo_n = 0; combo_str[0] = 0; rep_c = 0; bank_t = 0; land_win = 0; ln_air = 0;
 }
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; flip_n = 0; flip_t = 0; flip_kind = 0; }
@@ -519,8 +531,10 @@ static void bail(void)
 {
     wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
     sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0; flip_kind = 0;
+    spin = 0; spin_acc = 0; air_last[0] = 0;   /* a bail loses the air spin and the built-up spin rate too */
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; land_t = 0; was_manual = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
+    snprintf(call_name, sizeof call_name, "BAIL!"); call_pts = 0; call_t = 100; call_bank = 2;   /* top-screen callout clears the combo */
 }
 /* ---- the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
  * These used to be one low building against each side wall, which only entered frame when the follow camera swung
@@ -1665,6 +1679,110 @@ static void zq(float x0, float y0, float x1, float y1, float z, int r, int g, in
 #ifdef SK_DBG
 volatile float dbg_v[18];
 #endif
+/* ---- THPS-style live move callout on the top screen (2D overlay over the 3D view) ----
+ * The reference prints the move name and points as soon as it is recognised, with the spin degrees in
+ * front of the move (FS 360 KICKFLIP) and the combo tally under it. The top screen is 3D only, so the
+ * small font is packed once into a 256x128 paletted texture (index 0 clear, index 1 white) and drawn
+ * through the screen's own perspective camera at z -0.21, as one quad per glyph. WP-7.142. */
+static int ov_font_tex;
+static void ov_font_init(void)
+{
+    if (ov_font_tex) return;
+    static u8 idx[256 * 128] ALIGN(4);
+    static u16 pal[256] ALIGN(4);
+    memset(idx, 0, sizeof idx);
+    int H = font_ui_bin[0];
+    const u16 *tab = (const u16 *)(font_ui_bin + 4);
+    const u8 *pix = font_ui_bin + 4 + 95 * 4;
+    for (int c = 0; c < 95; c++) {
+        int w = tab[c * 2], off = tab[c * 2 + 1];
+        int cx = (c % 16) * 16, cy = (c / 16) * 16;
+        for (int y = 0; y < H && y < 16; y++) for (int x = 0; x < w && x < 16; x++)
+            if (pix[off + y * w + x] >= 64) idx[(cy + y) * 256 + cx + x] = 1;
+    }
+    pal[0] = 0; for (int i = 1; i < 256; i++) pal[i] = 0x7FFF;
+    glGenTextures(1, &ov_font_tex);
+    glBindTexture(0, ov_font_tex);
+    DC_FlushRange(idx, sizeof idx); DC_FlushRange(pal, sizeof pal);
+    if (!glTexImage2D(0, 0, GL_RGB256, 256, 128, 0, TEXGEN_TEXCOORD | GL_TEXTURE_COLOR0_TRANSPARENT, idx)) { tex_fail++; ov_font_tex = -1; }
+    else glColorTableEXT(0, 0, 256, 0, 0, pal);
+}
+/* The top screen keeps its 48 degree perspective camera (near plane 0.2), so the overlay is placed at 0.21
+ * units: inside the frustum and in front of every visible scene polygon (a rail right beside the bail camera
+ * at 0.5 drew over the callout before). 256x192 maps to the view rectangle; no matrix switch. */
+#define OV_Z (-0.21f)
+static inline v16 ovx(int px) { return floattov16(((px / 256.0f) * 2.0f - 1.0f) * 0.12466f); }
+static inline v16 ovy(int py) { return floattov16((1.0f - (py / 192.0f) * 2.0f) * 0.09350f); }
+static void ov_rect(int x0, int y0, int x1, int y1, int r, int g, int b)
+{
+    glColor3b(r, g, b);
+    glVertex3v16(ovx(x0), ovy(y0), floattov16(OV_Z));
+    glVertex3v16(ovx(x1), ovy(y0), floattov16(OV_Z));
+    glVertex3v16(ovx(x1), ovy(y1), floattov16(OV_Z));
+    glVertex3v16(ovx(x0), ovy(y1), floattov16(OV_Z));
+}
+static void ov_text(const char *s, int x, int y, int sc, int r, int g, int b)
+{
+    int H = font_ui_bin[0];
+    const u16 *tab = (const u16 *)(font_ui_bin + 4);
+    glColor3b(r, g, b);
+    glBegin(GL_QUADS);
+    for (; *s; s++) {
+        int c = (u8)*s; if (c < 32 || c > 126) c = '?';
+        int i = c - 32, w = tab[i * 2];
+        if (w > 0) {
+            int cx = (i % 16) * 16, cy = (i / 16) * 16;
+            glTexCoord2t16(inttot16(cx), inttot16(cy)); glVertex3v16(ovx(x), ovy(y), floattov16(OV_Z));
+            glTexCoord2t16(inttot16(cx + w), inttot16(cy)); glVertex3v16(ovx(x + w * sc), ovy(y), floattov16(OV_Z));
+            glTexCoord2t16(inttot16(cx + w), inttot16(cy + H)); glVertex3v16(ovx(x + w * sc), ovy(y + H * sc), floattov16(OV_Z));
+            glTexCoord2t16(inttot16(cx), inttot16(cy + H)); glVertex3v16(ovx(x), ovy(y + H * sc), floattov16(OV_Z));
+        }
+        x += (w - 1) * sc;
+    }
+    glEnd();
+}
+static void trick_overlay(void)
+{
+    int half = (air && !bail_t && grind < 0) ? (int)(fabsf(spin) + 132.0f) / 180 : 0;
+    if (!call_t && !combo_n && !half) return;
+    char l1[64] = "", l2[64] = "";
+    int pts = 0, bank = 0;
+    if (call_t > 0 && call_bank == 2) { strcpy(l1, "BAIL!"); strcpy(l2, "COMBO LOST"); bank = 2; }
+    else if (call_t > 0 && call_bank == 1) {
+        strcpy(l1, "BANKED!"); pts = call_pts; bank = 1;
+        snprintf(l2, sizeof l2, "BASE %d  x %d TRICKS", bank_base, bank_mult);
+    } else {
+        if (half > 0) spin_name(l1, sizeof l1, half, air_last, spin);
+        else if (call_t > 0 && call_name[0]) snprintf(l1, sizeof l1, "%s", call_name);
+        else if (combo_n && call_name[0]) snprintf(l1, sizeof l1, "%s", call_name);
+        if (call_t > 0 && call_bank == 0) pts = (half > 0 && !air_last[0]) ? 0 : call_pts;
+        if (combo_n) snprintf(l2, sizeof l2, "COMBO %d x %d = %d", combo_pts, combo_n, combo_pts * combo_n);
+        if (!l1[0]) { if (combo_n) strcpy(l1, "COMBO"); else return; }
+    }
+    ov_font_init();
+    if (ov_font_tex <= 0) return;
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glBindTexture(0, 0);
+    glPolyFmt(POLY_ALPHA(29) | POLY_CULL_NONE | POLY_ID(7));
+    glBegin(GL_QUADS);
+    ov_rect(0, 138, 256, 192, 4, 5, 9);
+    if (bank == 2) ov_rect(0, 138, 256, 140, 220, 50, 50);
+    else if (bank == 1) ov_rect(0, 138, 256, 140, 255, 210, 60);
+    else ov_rect(0, 138, 256, 140, 70, 210, 120);
+    glEnd();
+    glBindTexture(0, ov_font_tex);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7));
+    int w = text_width(font_ui_bin, l1);
+    int sc = (pts > 0) ? (w * 2 <= 188 ? 2 : 1) : (w * 2 <= 244 ? 2 : 1);
+    int ty = sc == 2 ? 140 : 149;
+    if (bank == 2) ov_text(l1, 8, ty, sc, 255, 90, 80);
+    else if (bank == 1) ov_text(l1, 8, ty, sc, 255, 224, 90);
+    else ov_text(l1, 8, ty, sc, 255, 255, 235);
+    if (pts > 0) { char pb[16]; snprintf(pb, sizeof pb, "+%d", pts); int pw = text_width(font_ui_bin, pb); ov_text(pb, 248 - pw, 151, 1, 170, 255, 170); }
+    if (l2[0]) ov_text(l2, 8, 173, 1, bank == 1 ? 255 : bank == 2 ? 255 : 180, bank == 1 ? 220 : bank == 2 ? 120 : 220, bank == 1 ? 110 : bank == 2 ? 110 : 255);
+    glBindTexture(0, 0);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+}
 static void skate_draw(void)
 {
 #ifdef SK_DBG
@@ -1925,6 +2043,7 @@ static void skate_draw(void)
         glEnd();
     }
     if (scene) scene_extras();
+    trick_overlay();
     glFlush(0);
 }
 
@@ -1941,11 +2060,21 @@ static int flip_code(int dirx, int diry, u32 kh)
     else if (kh & KEY_R) c = c == 1 ? 13 : c == 2 ? 14 : c == 3 ? 15 : c == 4 ? 16 : c;
     return c;
 }
-static const Trick *flip_trick(int dirx, int diry, u32 kh, int again)
+static const Trick *flip_trick(int dirx, int diry, u32 kh)
 {
-    int code = again ? (diry < 0 ? 18 : 17) : flip_code(dirx, diry, kh);
+    int code = flip_code(dirx, diry, kh);
     const Trick *t = trick_by_input(TT_FLIP, code);
     return t ? t : trick_by_input(TT_FLIP, 0);
+}
+/* The move book has explicit DOUBLE KICKFLIP (input 17) and DOUBLE HEELFLIP (input 18) rows. Any other
+ * flip repeated in the same air is named DOUBLE/TRIPLE with the base move, so a second Y on RIGHT+Y is
+ * DOUBLE HEELFLIP (it used to be DOUBLE DOUBLE KICKFLIP because the double row was picked and then prefixed). */
+static const Trick *double_flip(const Trick *base)
+{
+    if (!base || base->type != TT_FLIP) return 0;
+    if (base->input == 0) return trick_by_input(TT_FLIP, 17);
+    if (base->input == 2) return trick_by_input(TT_FLIP, 18);
+    return 0;
 }
 static const Trick *gtrick(int g) { return IS_LIP(g) ? trick_nth(TT_LIP, g - LIP_SET) : trick_nth(TT_GRIND, g); }
 static const char *gname(int g) { const Trick *t = gtrick(g); return t ? t->name : "GRIND"; }
@@ -2085,8 +2214,7 @@ static void land(void)
     int half = (int)(fabsf(spin) + 132) / 180;   /* the reference banks a half turn up to 132 degrees past it */
     if (half > best_spin) best_spin = half;
     if (half) {
-        char b[80];
-        if (air_last[0]) snprintf(b, sizeof b, "%d %s", half * 180, air_last); else sprintf(b, "%d SPIN", half * 180);
+        char b[80]; spin_name(b, sizeof b, half, air_last, spin);
         static const int SPIN_MULT[6] = { 0, 15, 20, 30, 50, 90 };
         int m = half < 6 ? SPIN_MULT[half] : 90 + (half - 5) * 20;
         add_trick(b, 100 * m / 10); if (fromvert) combo_pts += half * 100;
@@ -2212,7 +2340,7 @@ static int skate_game(void)
         if (next_song < 0) next_song = (CAMP_N ? CAMP_I : CF.park) % pool;
         mus_playlist(first, pool); mus_play(first + next_song % pool); next_song = (next_song + 1) % pool; }          /* each level has its own song; with fewer songs than levels they wrap */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
-    spin_acc = 0; air_last[0] = 0;
+    spin_acc = 0; air_last[0] = 0; call_name[0] = 0; call_pts = call_t = call_bank = bank_base = bank_mult = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
     still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;
@@ -2277,7 +2405,7 @@ static int skate_game(void)
             skate_hud(); continue;
         }
         if (combo_n == 0 && special > 0 && special < 100 && ++sp_drain >= 20) { sp_drain = 0; special--; }   /* an idle special meter drains slowly */
-        if (msg_t) msg_t--; if (mflat_t) mflat_t--;
+        if (msg_t) msg_t--; if (call_t) call_t--; if (mflat_t) mflat_t--;
         if (menu_arm) menu_arm--;
         if (rev_t) rev_t--; if (land_t) land_t--;
         if (bank_t && !air && grind < 0 && !manual && !bail_t && --bank_t == 0) bank();      /* the combo stays alive for a moment after a landing: revert, manual or another trick keeps adding to it */
@@ -2458,7 +2586,7 @@ static int skate_game(void)
                     if ((kd & K_FLIP) && !manual && spd > 0.04f && !ped_near) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
                         air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();   /* same measured pop as the ollie: this line still held the old 0.171 */
-                        { const Trick *ft = flip_trick(dirx, diry, kh, 0);
+                        { const Trick *ft = flip_trick(dirx, diry, kh);
                           if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;
                           else if (ft->axis == 3) { bt[2] = ft->deg; bt[1] = ft->deg / 2; } else if (ft->axis == 4) bt[0] = ft->deg;
                           add_trick(ft->name, ft->pts); flip_kind = ft->pose; snprintf(air_last, sizeof air_last, "%s", ft->name); }
@@ -2509,7 +2637,7 @@ static int skate_game(void)
                 lastrise = 0;
                 // ----- in the air
                 air_t++;
-                if (air_t == 1) bflip_n = 0;   /* a new air: the body flips start again */
+                if (air_t == 1) { bflip_n = 0; spin_acc = 0; }   /* a new air: body flips and the spin rate start again */
                 if (wr_t > 0) {                                                                  /* wall ride: cling to the arena wall and slide along it, then kick off */
                     if (!natas_done && ((kd & KEY_L) || (kd & KEY_R))) { natas_done = 1; add_misc(4); }   /* NATAS SPIN: turn on the wall */
                     wr_t--; dirx = 0; vy = 0.0115f; spd = spd < 0.09f ? 0.09f : spd; combo_pts += 5; yaw = wr_yaw; yawvis = yaw; spin = 0;
@@ -2522,7 +2650,7 @@ static int skate_game(void)
                    * (icw house.c). The turn starts at the measured rate (180 degrees in 20 air frames on the flat,
                    * 30 off a pipe) and builds while the pad is held, the way a spin carries in the reference:
                    * +0.5 a frame to a top of 20. */
-                  float base = vert ? 7.0f : 9.0f + SV.st[4];
+                  float base = vert ? 6.0f : 9.0f + SV.st[4];   /* measured on Proving Ground: 6.0 a frame off a quarter pipe, 9.0 on the flat */
                   if (sdir && spin_acc < base) spin_acc = base;
                   if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }
                   float rate = sdir ? spin_acc : 0.0f;
@@ -2543,10 +2671,17 @@ static int skate_game(void)
                     if ((kh & K_GRAB) && special >= 100) { add_trick(vert ? "SATELLITE AIR" : "JABRONI DRIVER", vert ? 1100 : 1000); special = 0; special_on = 40; bt[2] += 720; bt[1] += 360; }
                     else if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2) { special = 0; special_on = 40; bt[2] += 720; grab = 1; grab_t = 0; add_trick("DOUBLE KICKFLIP INDY", 1200); }   /* UP, DOWN + Y */
                     else if (flip_n == 0 || air_t > flip_t + 4) {            /* the pads direction picks the flip; Y again inside the window doubles it */
-                        /* the move book picks the flip: 16 flips, each with its own board rotation and pose */
-                        const Trick *ft = flip_trick(dirx, diry, kh, flip_n > 0 && air_t - flip_t < 24);
-                        char nm2[40];
-                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) { flip_n++; sprintf(nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name); add_trick(nm2, ft->pts * flip_n); snprintf(air_last, sizeof air_last, "%s", nm2); }
+                        /* the move book picks the base flip: 16 flips, each with its own board rotation and pose. A second
+                         * and third Y inside the chain keep that base flip and only add the DOUBLE / TRIPLE word. */
+                        const Trick *ft = flip_trick(dirx, diry, kh);
+                        char nm2[48];
+                        if (flip_n > 0 && flip_n < 3 && air_t - flip_t < 24) {
+                            flip_n++;
+                            const Trick *dbl = double_flip(ft);
+                            snprintf(nm2, sizeof nm2, "%s %s", flip_n == 2 ? "DOUBLE" : "TRIPLE", ft->name);
+                            int p = (flip_n == 2 && dbl) ? dbl->pts : ft->pts * flip_n;
+                            add_trick(nm2, p); snprintf(air_last, sizeof air_last, "%s", nm2);
+                        }
                         else { flip_n = 1; add_trick(ft->name, ft->pts); snprintf(air_last, sizeof air_last, "%s", ft->name); }
                         flip_t = air_t; flip_kind = ft->pose;
                         if (ft->axis == 1) bt[2] += ft->deg;

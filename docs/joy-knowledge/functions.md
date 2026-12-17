@@ -309,3 +309,22 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   (forehead skin for bald Junior); Junior's glasses are black rounded boxes at cx 0.373/0.620, y 0.408 (outline
   34 px at 1024) plus bridge and temple arms; Paulie gets a black hair cap (hairline 0.25 + 0.22*((fx-0.5)/0.30)^2)
   with grey side streaks and striped side fill; Tony/Chris/Vito get brown hair caps (colours in `spec`).
+
+## Tony Soprano trick recognition and live move callout (WP-7.142)
+
+- `call_name[64]`, `call_pts`, `call_t`, `call_bank` (0 move, 1 banked, 2 bail), `bank_base`, `bank_mult` in
+  `skate3d.c`: `add_trick` sets the move name and points for 100 frames, `bank` sets `BANKED!` plus the total and
+  base x tricks for 130 frames, `bail` sets `BAIL!` for 100 frames; reset in `skate_game()`, `call_t` ticks down each
+  frame.
+- `spin_side(float s)` returns `FS` for negative spin (LEFT) and `BS` otherwise; `spin_name(b, n, half, base, sp)`
+  builds `FS 180`, `FS 360 INDY` and similar for the live air label and the landing trick name. Half turns step in
+  180 degrees with the reference 132-degree grace.
+- `flip_trick(dirx, diry, kh)` returns the base flip; `double_flip(base)` returns the table DOUBLE KICKFLIP (input
+  17) or DOUBLE HEELFLIP (input 18) row. A chained Y in the air adds `DOUBLE ` or `TRIPLE ` once to the base name
+  and pays the double row's points for kick/heels or base points x flip count otherwise.
+- `ov_font_init()` builds the 256x128 `GL_RGB256` atlas from `font_ui_bin` (16x16 cells, 95 glyphs): texels are
+  index 0 (clear, `GL_TEXTURE_COLOR0_TRANSPARENT`) or 1 (white); palette 0 is transparent and 1..255 are `0x7FFF`, so
+  the vertex colour tints the glyphs; `ovx/ovy` map 256x192 onto the 48-degree perspective view at
+  z -0.21 (inside the 0.2 near plane); `ov_rect` and `ov_text` emit the strip and glyph quads; `trick_overlay()` is
+  called at the end of `skate_draw()` before `glFlush(0)`. The strip is y 138..192: row 1 move name + points, row 2
+  combo tally or base x tricks.

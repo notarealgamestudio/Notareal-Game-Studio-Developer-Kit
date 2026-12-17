@@ -326,3 +326,19 @@ CAUSE: the cut scene returned while B/A was still held; keys_down() only reports
 FIX: wait with keys_held() (up to 40 frames before the lines and 20 frames after) until A/B/START/touch are up before showing the first card and before returning to play.
 VERIFY: DeSmuME flow with a 3-frame B skip showed SCORE 0 and no OLLIE at 1.5 s into North Caldwell; A advanced 1/4 -> 2/4 -> 3/4 and auto-advance ran 4/4 into play.
 ```
+
+```
+PROBLEM: A second or third Y in the same Tony Soprano air could be named DOUBLE DOUBLE KICKFLIP or DOUBLE with the wrong base flip, and landing spins had no FS/BS side.
+CONTEXT: ds/engine/skate3d, WP-7.142; flip_trick(dirx, diry, kh, again) and land() spin naming in skate3d.c.
+CAUSE: flip_trick returned the table DOUBLE KICKFLIP/DOUBLE HEELFLIP row when again was set, and the caller prefixed DOUBLE/TRIPLE to that name; for other bases the double row's points/name were still the kickflip row. land() printed "%d %s" without the side.
+FIX: flip_trick always returns the base flip; double_flip(base) picks table rows 17/18 only for KICKFLIP/HEELFLIP; the air chain adds DOUBLE/TRIPLE once and pays dbl->pts for those rows or base->pts x flip count otherwise. spin_side() maps spin < 0 (LEFT) to FS and spin > 0 (RIGHT) to BS, and spin_name() is used for both the live air label and the landing trick name.
+VERIFY: skatebot on a -DSK_DBG -DSK_QUICK build: KICKFLIP 150, DOUBLE KICKFLIP 420 (combo 570 x 2), TRIPLE KICKFLIP 450, DOUBLE HEELFLIP 420, DOUBLE POP SHOVE-IT 240 (base 120 x 2), live FS 180 / FS 360 / FS 180 INDY and landing FS 540 (300). Shots tony_double_callout.png, tony_triple_callout.png, tony_spin_callout.png, tony_spin360_callout.png.
+```
+
+```
+PROBLEM: The new top-screen move callout was invisible, and at z -0.5 a rail right beside the bail camera could still draw over BAIL!/COMBO LOST.
+CONTEXT: ds/engine/skate3d, WP-7.142; trick_overlay(), ov_font_init() in skate3d.c; top screen is MODE_0_3D only.
+CAUSE: The first draw switched the shared projection to glOrtho and restored perspective at the end of the same frame; the top screen is normally flushed with the 48 degree perspective camera, and post-scene geometry only appeared when drawn through that same projection. With a plane at z -0.5, scene polygons closer than 0.5 units (near plane 0.2) passed the depth test and covered the strip.
+FIX: Build the 256x128 GL_RGB256 font atlas once from font_ui_bin and draw the strip and glyphs through the existing perspective camera at z -0.21, inside the 0.2 near plane, mapping 256x192 to the view rectangle with ovx/ovy; draw before glFlush(0) with no matrix switch.
+VERIFY: DeSmuME release ROM 602,500 B md5 f2368736288d57dd5088687a2dc637b7: cut scene skip into North Caldwell showed BANKED! (+290, BASE 145 x 2 TRICKS) and KICKFLIP (+150, COMBO 150 x 1 = 150) on the top screen; debug shots show DOUBLE/TRIPLE, spins and BAIL!/COMBO LOST with no scene overlap. Shots tony_trick_callout.png, tony_banked_callout.png, tony_bail_callout.png.
+```

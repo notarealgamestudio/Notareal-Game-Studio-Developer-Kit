@@ -281,8 +281,8 @@ The award turns on between 21 and 22 frames of LEFT, and takeoff is 2 frames aft
 180 degrees in **20 frames of air**: `180 / 20 =` **9.0 degrees a frame**, with 8.6 and 9.5 one frame either side. Holding
 LEFT for the whole 35-frame air still names it 180, so the game does not keep counting past the spin it awards.
 
-Our engine's air spin was 7 degrees a frame, 22 per cent slow against this. It is now `9.0f + SV.st[4]`, with the vert
-air left at 6.
+Our engine's air spin was 7 degrees a frame, 22 per cent slow against this. The flat air is now
+`9.0f + SV.st[4]` and the vert air uses `6.0f` (WP-7.142), so both match the measurements.
 
 ### The spin off the quarter pipe, same method: 6.0 degrees a frame
 
@@ -370,7 +370,7 @@ and `ds/engine/skate3d/source/skate3d.c` (Tony Soprano DS).
 | A spin never bails | only a **flip** more than **26.4°** off round puts you down, and a sideways board over **66.4°** off the travel line above **30 units/frame** | `HandleBailOnLanding` (`0xED4` of 4096), `HandleBailPerpendicular`; THPS1 mechanics page |
 | A short spin is paid, not punished | half turns are banked from 180° up; **132° past the last half still pays as a half** | `Get180s`, `mTallyAngles` |
 | Spin points are a multiplier | **1×, 1.5×, 2×, 3×, 5×, 9×** for 0, 180, 360, 540, 720, 900; 1080 = 11×, 1260 = 13× | `Spin_Mult_Values[6] = {0,1,2,4,8,16}`, `(mult+2)/2` |
-| The scoreboard names the pair | `sprintf("%d %s", spins * 180, trick)` → **360 KICKFLIP**, **540 INDY**, chained with ` + ` | `CPanelData` / `PANEL.cpp` |
+| The scoreboard names the pair | `sprintf("%d %s", spins * 180, trick)` → **FS 360 KICKFLIP**, **FS 540 INDY** (LEFT = FS, RIGHT = BS as read in Proving Ground; the engine now prints FS/BS too, WP-7.142), chained with ` + ` | `CPanelData` / `PANEL.cpp` |
 | A combo is a queue, one multiplier per trick | up to 19 tricks, each +1×, repeats worth 100/75/50/25 %; perfect landing 1.5×, sloppy 0.75× | `PANEL.cpp`, `TotalTrickScore` |
 | Up a ramp costs speed, down gives it back | in-plane gravity **6500** (against 13000 in the air), projected on the face: uphill decelerates, downhill accelerates; the vert lip turns the outward speed **straight up** at 49° or more | `DoOnGroundPhysics`, `CVectorRotateToPlane`; thpSkate3 49° note |
 

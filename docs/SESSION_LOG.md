@@ -1,3 +1,41 @@
+## 2026-12-17 - Freebuff - WP-7.142: Tony Soprano DS THPS-style trick recognition, live move callout and spin naming
+
+- Compared `docs/THPS_REFERENCE.md`, `docs/research/sk8land/MOVES_AND_RIG.md` and the DS skater: Tony Soprano DS
+  already had the 107-trick move book and scoring, but no live trick name on the 3D top screen, no FS/BS spin name in
+  the air, a double/triple flip naming bug and the old 7.0 vert spin rate.
+- `ds/engine/skate3d/source/skate3d.c` (DS only; N64 `skate64` and ICW `house.c` unchanged):
+  - Live top-screen callout (`trick_overlay`, `ov_font_init`, `ov_text`, `ov_rect`): a 256x128 paletted font atlas
+    is built once from `font_ui_bin` (16x16 cells, 95 glyphs, palette index 0 clear / 1 white) and drawn through the
+    existing 48-degree perspective camera on a plane at z -0.21, just inside the 0.2 near plane so no nearby rail
+    can cover it. The strip covers y 138..192 with an accent line: move name in large text (scale 1 for long names),
+    points right-aligned, and a second line with `COMBO base x tricks = total` or `BASE base x tricks TRICKS`.
+    `add_trick` sets `call_name/call_pts/call_t`, `bank` shows `BANKED!` with the total and base x tricks for 130
+    frames, `bail` shows red `BAIL!` / `COMBO LOST` for 100 frames; the callout resets at level start.
+  - Live FS/BS spin name in the air: `spin_side()` maps negative spin (LEFT) to FS and positive (RIGHT) to BS, as
+    measured on Proving Ground; `spin_name()` builds both the live label (`FS 360 KICKFLIP`) and the landing trick
+    name (`FS 540`, `FS 180 INDY`), so landing spin labels now carry the side.
+  - Double/triple flips fixed: `flip_trick()` always returns the base flip and `double_flip()` picks the table's
+    DOUBLE KICKFLIP / DOUBLE HEELFLIP rows (420 pts) for kickflip/heelflip; other bases pay base points x count and
+    the prefix DOUBLE/TRIPLE is added once. Before, a second Y returned `DOUBLE KICKFLIP` and the caller prefixed it
+    again, giving `DOUBLE DOUBLE KICKFLIP` and wrong doubles for non-kickflip bases.
+  - Vert spin base changed 7.0 -> 6.0 (measured on Proving Ground off a quarter pipe; flat stays 9.0 + stat).
+    `spin_acc` now resets at the start of each air and on bail; bail also clears `spin` and `air_last`.
+- Seen in headless DeSmuME:
+  - Release ROM `glorified_crew.nds` 602,500 B md5 f2368736288d57dd5088687a2dc637b7: normal flow START (slot) ->
+    START (menu) -> A -> North Caldwell cut scene -> B skip -> play; the auto AIR landing showed the callout, then
+    `BANKED! +290` / `BASE 145 x 2 TRICKS`, and a Y kickflip showed `KICKFLIP +150` / `COMBO 150 x 1 = 150` on the
+    top screen. Shots `tony_trick_callout.png`, `tony_banked_callout.png`.
+  - `-DSK_DBG -DSK_QUICK` via `skatebot`: KICKFLIP 150, DOUBLE KICKFLIP 420 (combo 570 x 2), TRIPLE KICKFLIP 450,
+    DOUBLE HEELFLIP 420, DOUBLE POP SHOVE-IT 240 (base 120 x 2), INDY 100; mid-flip ground contact produced
+    `BAIL!` / `COMBO LOST` and left spin 0, spin_acc 0, air_last empty; the first vert spin frame was -6.5 degrees
+    (base 6.0 + 0.5 build); live `FS 180`, `FS 360`, `FS 180 INDY` labels and landing `FS 540` (300 pts) checked.
+    Shots `tony_double_callout.png`, `tony_triple_callout.png`, `tony_spin_callout.png`, `tony_spin360_callout.png`,
+    `tony_bail_callout.png`.
+- Tests: `test_rom_markers.js` now checks the new callout strings; `test_skate_levels.js` checks the overlay,
+  FS/BS spin naming, 6.0 vert rate, double-flip helper and spin resets. Pack zip rebuilt (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,734,376 B md5
+  `764ecd31b91644daba6540954cb9694c`, `unzip -t` clean, Tony NDS inside matches), DS ROM copied.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play. The N64 `.z64` build and ICW source are unchanged.
+
 ## 2026-12-17 - Freebuff - WP-7.141: Tony Soprano Pro Skater level-opening cut scenes and the owner's new face wraps
 
 - `ds/engine/skate3d/source/skate3d.c`: four new campaign cut scenes run before each level (`skate_boot` now calls

@@ -290,3 +290,17 @@ shield test turns that into the direction of the blow and blocks it when it come
 4. Test one cut scene without playing to it: add `#define CS_TEST <1..4>` at the top of `skate3d.c`, rebuild,
    run `ds/tools/dsrun.py` with shots around frames 380 (1/4), 850 (2/4) and 1100 (3/4); remove the define and
    rebuild for release.
+
+## Change the Tony Soprano move callout or spin naming (WP-7.142)
+
+1. Callout text and colours: `trick_overlay()` in `ds/engine/skate3d/source/skate3d.c` holds the strip box
+   (y 138..192, accent line at 138..140), text rows and colours: normal move white, points green, combo line light
+   blue, `BANKED!` gold, `BAIL!` / `COMBO LOST` red. Keep the strip inside y 138..192 and row 1 scale 2 only when
+   `text_width * 2 <= 188` leaves room for the points.
+2. Spin side and size: `spin_side()` maps LEFT (negative `spin`) to `FS` and RIGHT to `BS`; `spin_name()` builds
+   the live air label and the landing trick name. The 180-degree steps and 132-degree grace are in `land()` and
+   `trick_overlay()`; the vert spin base is `vert ? 6.0f` in the air branch.
+3. Flips: `flip_trick()` returns the base row only; `double_flip()` maps table double rows (inputs 17/18). To add a
+   double row for another base, add the row in `ds/shared/skate_tricks.h` and a matching case in `double_flip()`.
+4. Test: build the release ROM, run the normal flow with `ds/tools/dsrun.py` and check `ds/tests/test_skate_levels.js`
+   (source checks) and `ds/tests/test_rom_markers.js` (callout strings in the ROM).

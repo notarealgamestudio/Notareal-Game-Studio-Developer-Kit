@@ -3428,6 +3428,26 @@
    "owner": "freebuff",
    "updated": "2026-12-17",
    "notes": "2026-12-17 done: 76 x 68 m two-storey mall with 8 storefront bays per side per floor, skylights, open balconies, 4 escalators and FOOD COURT hall with 6 stalls + 4 tables; BALCONY GAP +1500 on upper-to-lower drops (verified landing and bank, deck ollie gives no gap); 4 dancer shoppers reuse Bada Bing looks (walk verified); research notes in docs/research/shopping_mall/README.md; screenshots tony_mall_*.png; ROM 818,564 B md5 45cc53fc34378a284afa1737cb65d6fc."
+  },
+  {
+   "id": "WP-7.147",
+   "phase": 7,
+   "title": "Legend of Stevie DS: opening and story cutscenes, clear first-goal guidance, and working touch screen",
+   "start_from": [
+    "ds/engine/stevie3d/source/main.c",
+    "ds/engine/stevie3d/source/story_data.h",
+    "ds/engine/stevie3d/story_check.py"
+   ],
+   "deliverable": "Legend of Stevie opens with an illustrated multi-page cutscene that explains the plateau, the Hollow King, Ash, Old Man Steve, the quest and the controls; a cutscene plays when the Hollow King wakes and the ending is an illustrated sequence; the bottom-screen objective line and gold beacon point to Old Man Steve first and show a direction arrow and distance to the current goal; the bottom touch screen answers taps on the title, save slots, tabs, page buttons, pause menu and cutscenes.",
+   "done_when": "the DS ROM builds, DeSmuME shows the opening cutscene pages advancing and skipping, the beacon and NEXT line point to Old Man Steve before the slate, a simulated pen tap opens a tab and a cutscene page, and docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.146"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-17",
+   "notes": "2026-12-17 doing: claimed by Freebuff."
   }
  ]
 }

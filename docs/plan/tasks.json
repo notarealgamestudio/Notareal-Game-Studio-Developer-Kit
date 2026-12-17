@@ -3424,10 +3424,10 @@
    "depends": [
     "WP-7.145"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-17",
-   "notes": "2026-12-17: claimed; researched real two-level mall layout (linear concourse, inward-facing inline stores, open-to-below balcony atrium, paired escalators, food court counter stalls and shared seating). Expanding geo_mall, xtras_setup, mall data, gap trick, guards and shopper dancers."
+   "notes": "2026-12-17 done: 76 x 68 m two-storey mall with 8 storefront bays per side per floor, skylights, open balconies, 4 escalators and FOOD COURT hall with 6 stalls + 4 tables; BALCONY GAP +1500 on upper-to-lower drops (verified landing and bank, deck ollie gives no gap); 4 dancer shoppers reuse Bada Bing looks (walk verified); research notes in docs/research/shopping_mall/README.md; screenshots tony_mall_*.png; ROM 818,564 B md5 45cc53fc34378a284afa1737cb65d6fc."
   }
  ]
 }

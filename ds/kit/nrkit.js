@@ -412,14 +412,15 @@ NR.SKATE_LEVELS = [
     letters: [[0,3.2,-1],[-22,2.4,-2],[24,4.4,0],[-22,1.7,-14],[19,1.7,-14],[-25,1.8,4],[-6,3.4,15.5]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 7,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'manual', n: 180, text: 'MANUAL 3 SECONDS' }] }
 ];
-/* The fifth level, the mall: two storeys, escalators, a fountain jump. The park blob carries colours, spawn, letters, rails and the planters; the
-   engine builds the building itself (skate3d.c, geo_mall) when it reads the fifth record, so the shell, deck and fountain are code, not data. */
-NR.SKATE_MALL = { name: 'THE MALL', title: 'THE MALL', seconds: 240, goal: 9000, qh: 0,
-    c: { sky0: [226,230,238], sky1: [186,192,208], slab: [214,208,194], walls: [214,208,196], deck: [150,130,100] }, spawn: { x: 0, z: 11 }, yaw: 180,
+/* The fifth level, the mall: a full 76 x 68 m arena holding a long two-storey indoor mall. The park blob carries colours, spawn,
+   letters and ground rails; the engine builds the building itself (skate3d.c, geo_mall): skylit concourse, 8 storefronts per side per
+   floor, open balconies with railings, paired escalators, a food court with stalls and tables, and the centre fountain. */
+NR.SKATE_MALL = { name: 'THE MALL', title: 'THE MALL', seconds: 240, goal: 9000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [226,230,238], sky1: [186,192,208], slab: [214,208,194], walls: [214,208,196], deck: [150,130,100] }, spawn: { x: 0, z: 19.8 }, yaw: 180,
     landmark: { name: 'THE MALL', wall: [214, 208, 196], roof: [90, 90, 110], door: [200, 220, 240], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'house' },
-    rails: [[-13,8,-7,8,.6,1],[7,8,13,8,.6,1],[-16,-2,-16,5,.5,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
-    ramps: [{ x: 12.5, z: -1, hw: 2, hd: 1.4, h: .7, kind: 0 }], obs: [{ x0: -9, z0: 3.5, x1: -6.5, z1: 5.5, h: .8 }, { x0: 6.5, z0: 3.5, x1: 9, z1: 5.5, h: .8 }],
-    letters: [[-13,1.6,7],[13,1.6,7],[0,2.4,-1],[-6,1.6,10],[-10,4.4,-9],[0,4.4,-11],[10,4.4,-9]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    rails: [[-10.2,-16,-10.2,-5,.6,0],[10.2,-5,10.2,6,.6,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })),
+    ramps: [], obs: [],
+    letters: [[-11.8,1.6,6],[11.8,1.6,6],[0,2.4,-1],[-11.6,4.4,-8],[11.6,4.4,-8],[0,2.2,-23],[13,1.9,-25.2]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 9,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 7, text: '7-TRICK COMBO' }] };
 /* ---- the four campaign levels as project data ----
  * The four parks used to be a constant in this file. They now live in the project (P.dsLevels), so a person can change

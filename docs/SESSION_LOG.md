@@ -1,3 +1,35 @@
+## 2026-12-17 - Freebuff - WP-7.146: Tony Soprano two-storey mall, BALCONY GAP and dancer shoppers
+
+- Owner asked for the DS mall to be much bigger and long with stores on both sides leading to a food court,
+  researched from real malls; for jumping from the top floor to the bottom floor to be its own gap trick; and for
+  some of the Bada Bing dancers to walk in the mall as shoppers.
+- `docs/research/shopping_mall/README.md`: notes from ArchitectureAU (Emporium Melbourne), Design Clarity (Robina
+  Town Centre food court), Ippolito Fleitz Group (Wuxi MixC) and Tanseisha (LaLaport Sakai): linear concourse,
+  inward storefronts on both sides, open-to-below skylit balconies, paired escalators, food court stalls on the
+  perimeter with shared seating in the open middle.
+- `ds/engine/skate3d/source/skate3d.c`: `xtras_setup()` case 4 rebuilt with two balcony decks at y 3.2
+  (x +-8.6..14.6, z -19..25.8), solid shop/boundary blocks, columns, fountain basin, kickers, FOUNTAIN JUMP and
+  four escalators (x 9.1..11.3 / 11.7..13.9, z 12.5..20.5); `geo_mall()` rewritten with shell, skylights, floor
+  accents, decks, railings, pillars, 8 glass storefront bays per side per floor, signs BOOKS/CAFE/TOYS/PIZZA,
+  FOOD COURT portal at z -19 and far hall (x +-25.5, z -31.8..-19) with 6 counter stalls, 4 shared tables and
+  benches, 2 planters, fountain and escalators, plus THE MALL entrance sign. `mall_drop` set on air start above
+  y 2.4; `land()` awards `BALCONY GAP` (+1500) when landing below y 2.0; cleared in `bail()`, `xtras_setup()` and
+  `skate_game()`. `SHOPPER_N 4` shoppers reuse `walker_look[k]` Bada Bing dancer looks with walk poses along the
+  ground concourse, upper balcony and food court (no player collision); guards generalised to line patrols (3
+  routes). Camera room bounds/under-balcony dip and minimap scale 1.75 updated.
+- `ds/kit/nrkit.js`: `NR.SKATE_MALL` arena `{ax:38, az:34}`, spawn `(0, 19.8)` yaw 180, 2 ground rails, 7 letters.
+- Seen in headless DeSmuME on the release ROM: `AX=38 AZ=34 nXB=21 nXW=6`; rolling off the balcony lands
+  `BALCONY GAP`, `combo_pts 1500`, banks +1500 (top-screen overlay `BALCONY GAP +1500` / `COMBO 1500 x 1 = 1500`);
+  a deck ollie only gives `PERFECT LANDING`; escalator climbs to y 3.2 air 0; wall stops at x 14.01; shoppers walk
+  (SH0 z 2.81 -> 1.66). Release ROM `glorified_crew.nds` 818,564 B md5 45cc53fc34378a284afa1737cb65d6fc; template
+  `nr_skate3d.nds` 818,564 B md5 0660ea2717a15eb0aecac1a2b1c8395f. Shots `tony_mall_concourse.png`,
+  `tony_mall_storefronts.png`, `tony_mall_escalators.png`, `tony_mall_upper_balcony.png`,
+  `tony_mall_food_court.png`, `tony_mall_shopper_ground.png`, `tony_mall_shopper_upper.png`,
+  `tony_mall_balcony_gap.png`.
+- Tests: 5 new WP-7.146 checks in `test_skate_levels.js`; `test_rom_markers.js`, `test_fixes.js`,
+  `test_knowledge.js`, `test_packfile.js` run; pack zip and READMEs refreshed. NOT VERIFIED: RG DS Plus, DraStic,
+  sound by ear, real-pad play. N64 `.z64` unchanged.
+
 ## 2026-12-17 - Freebuff - WP-7.145: Tony Soprano trick callout without BANKED and transparent background
 
 - Owner asked why Tony Soprano Pro Skater keeps saying BANKED after every move (did not like it) and asked for the

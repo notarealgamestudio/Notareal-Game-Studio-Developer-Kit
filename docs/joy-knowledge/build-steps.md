@@ -292,3 +292,22 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 3. Shot `ds/artifacts/tony_soprano_pro_skater/screens/tony_trick_callout_transparent.png` shows the move name and
    combo line directly over the pavement, with no dark panel.
 4. Run `node ds/tests/test_skate_levels.js` (one WP-7.145 check) and `node ds/tests/test_rom_markers.js`.
+
+## 2026-12-17: Tony Soprano two-storey mall checks (WP-7.146)
+
+1. Build the engine and release ROM: `cd ds/engine/skate3d` with
+   `WONDERFUL_TOOLCHAIN=/tmp/bd PATH=/tmp/bd/bin:/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH`, run `make
+   BLOCKSDS=/tmp/bd/thirdparty/blocksds/core BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external -j8`, then from the
+   repo root `node ds/tools/build_soprano.js`. Release `glorified_crew.nds` 818,564 B md5
+   `45cc53fc34378a284afa1737cb65d6fc`; template `nr_skate3d.nds` 818,564 B md5
+   `0660ea2717a15eb0aecac1a2b1c8395f`.
+2. Headless DeSmuME probe (skatebot, level 4): `is_mall 1 AX 38 AZ 34 nXB 21 nXW 6`; `g_mark` geometry is about
+   9760 words and the total draw is lighter than the old room. Rolling off the left deck at z 12 with `spd 0.22`
+   lands at x -1.15 with `call_name 'BALCONY GAP'`, `combo_pts 1500`, `combo_n 1`, then banks +1500; an ollie in
+   place on the deck lands `PERFECT LANDING` only. The escalator at x -12.8 from z 21.5 reaches y 3.2 at z 9.76
+   with `air 0`; the shop wall stops the skater at x 14.01; shopper 0 walks z 2.81 -> 1.66.
+3. Shots `ds/artifacts/tony_soprano_pro_skater/screens/tony_mall_concourse.png`, `_storefronts.png`,
+   `_escalators.png`, `_upper_balcony.png`, `_food_court.png`, `_shopper_ground.png`, `_shopper_upper.png`,
+   `_balcony_gap.png` (shows the `BALCONY GAP +1500` / `COMBO 1500 x 1 = 1500` overlay).
+4. Run `node ds/tests/test_skate_levels.js` (5 new WP-7.146 checks), `node ds/tests/test_rom_markers.js`,
+   `node ds/tests/test_fixes.js`, `node ds/tests/test_knowledge.js`, `node ds/tests/test_packfile.js`.

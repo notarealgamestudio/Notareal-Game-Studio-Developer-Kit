@@ -409,7 +409,7 @@ typedef struct { float x0, z0, x1, z1, h; u8 floor; } XBox;                     
 typedef struct { float xa, xb, za, zb, ya, yb; u8 axis, lv; s8 esc; } XWedge;     /* height ya at the low coordinate, yb at the high one; axis 0 runs along z, 1 along x; lv = launch speed x100 off the high edge */
 typedef struct { float x0, z0, x1, z1, rx, rz; const char *name; int pts; u8 pit; } XGap;
 static XBox XB[64]; static XWedge XW[12]; static XGap XG[6];
-static int nXB, nXW, nXG, is_mall, gap_in = -1;
+static int nXB, nXW, nXG, is_mall, gap_in = -1, mall_drop;
 static float xw_h(const XWedge *w, float x, float z, float *g)
 {
     float c = w->axis ? x : z, ca = w->axis ? w->xa : w->za, cb = w->axis ? w->xb : w->zb, t = (c - ca) / (cb - ca);
@@ -434,7 +434,7 @@ static void gap_x(float xa, float xb, float za, float zb, const char *name, int 
 }
 static void xtras_setup(void)
 {
-    nXB = nXW = nXG = 0; gap_in = -1; is_mall = CAMP_N && CAMP_I == 4;
+    nXB = nXW = nXG = 0; gap_in = -1; mall_drop = 0; is_mall = CAMP_N && CAMP_I == 4;
     if (!CAMP_N) return;
     switch (CAMP_I) {
     /* The gaps are placed clear of the level's tall spine. The driveway gap used to run from x 1.6 to 5.0 at z 8.2..13.5,
@@ -448,13 +448,20 @@ static void xtras_setup(void)
             gap_x(-8.0f, -2.0f, -13.2f, -10.8f, "VERT GAP", 2000, 1.5f, 2.6f, 27); break;
     case 4: {
         const float D = 3.2f;
-        XB[nXB++] = (XBox){ -17.4f, -16.0f, 17.4f, -5.0f, D, 1 };                                  /* the upper floor */
-        XB[nXB++] = (XBox){ -6.3f, -5.3f, -5.7f, -4.7f, D, 0 }; XB[nXB++] = (XBox){ 5.7f, -5.3f, 6.3f, -4.7f, D, 0 }; XB[nXB++] = (XBox){ 13.7f, -5.3f, 14.3f, -4.7f, D, 0 };   /* pillars */
+        /* Open-to-below balconies run along both sides of the concourse and over the shops; the middle is open to the skylight. */
+        XB[nXB++] = (XBox){ -14.6f, -19.0f, -8.6f, 25.8f, D, 1 }; XB[nXB++] = (XBox){ 8.6f, -19.0f, 14.6f, 25.8f, D, 1 };
+        /* Solid shop blocks behind the storefronts, the food court side walls and the entrance wall keep the skater inside the building. */
+        XB[nXB++] = (XBox){ -37.0f, -19.0f, -14.6f, 25.8f, 8.0f, 0 }; XB[nXB++] = (XBox){ 14.6f, -19.0f, 37.0f, 25.8f, 8.0f, 0 };
+        XB[nXB++] = (XBox){ -37.0f, -32.0f, -25.5f, -19.0f, 8.0f, 0 }; XB[nXB++] = (XBox){ 25.5f, -32.0f, 37.0f, -19.0f, 8.0f, 0 };
+        XB[nXB++] = (XBox){ -26.0f, -33.0f, 26.0f, -31.8f, 8.0f, 0 }; XB[nXB++] = (XBox){ -37.0f, -33.0f, -25.5f, -32.0f, 8.0f, 0 }; XB[nXB++] = (XBox){ 25.5f, -33.0f, 37.0f, -32.0f, 8.0f, 0 };
+        XB[nXB++] = (XBox){ -37.0f, 25.8f, 37.0f, 33.0f, 8.0f, 0 };
+        for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) { float px = s * 8.9f, pz = k ? 7.0f : -11.0f; XB[nXB++] = (XBox){ px - 0.28f, pz - 0.28f, px + 0.28f, pz + 0.28f, 2.92f, 0 }; }   /* columns */
         XB[nXB++] = (XBox){ -2.4f, -3.4f, 2.4f, 1.4f, 0.55f, 0 };                                  /* the fountain basin */
         xw_add(-1.6f, 1.6f, 1.8f, 5.2f, 0.85f, 0, 0, 20, 0); xw_add(-1.6f, 1.6f, -7.0f, -3.8f, 0, 0.85f, 0, 20, 0);   /* a kicker on each side of it */
-        XG[nXG++] = (XGap){ -2.4f, -3.4f, 2.4f, 1.4f, 0, 5.5f, "FOUNTAIN JUMP", 1500, 0 };
-        xw_add(-14.2f, -12.0f, -5.0f, 2.0f, D, 0, 0, 0, -1);                                       /* up escalator */
-        xw_add(-11.8f, -9.6f, -5.0f, 2.0f, D, 0, 0, 0, 1);                                         /* down escalator */
+        XG[nXG++] = (XGap){ -2.4f, -3.4f, 2.4f, 1.4f, -6.5f, -1.0f, "FOUNTAIN JUMP", 1500, 0 };
+        /* Paired escalators: an up and a down on each side, climbing from the concourse floor at z 20.5 to the balcony at z 12.5. */
+        xw_add(-13.9f, -11.7f, 12.5f, 20.5f, D, 0, 0, 0, -1); xw_add(-11.3f, -9.1f, 12.5f, 20.5f, D, 0, 0, 0, 1);
+        xw_add(9.1f, 11.3f, 12.5f, 20.5f, D, 0, 0, 0, -1); xw_add(11.7f, 13.9f, 12.5f, 20.5f, D, 0, 0, 0, 1);
         break; }
     }
 }
@@ -532,7 +539,7 @@ static void bail(void)
     spin = 0; spin_acc = 0; air_last[0] = 0;   /* a bail loses the air spin and the built-up spin rate too */
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; land_t = 0; was_manual = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
-    snprintf(call_name, sizeof call_name, "BAIL!"); call_pts = 0; call_t = 100; call_bank = 2;   /* top-screen callout clears the combo */
+    snprintf(call_name, sizeof call_name, "BAIL!"); call_pts = 0; call_t = 100; call_bank = 2;   /* top-screen callout clears the combo */ mall_drop = 0;
 }
 /* ---- the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
  * These used to be one low building against each side wall, which only entered frame when the follow camera swung
@@ -724,48 +731,148 @@ static void wedge_draw(const XWedge *w, int r, int g, int b)
     else { if (hb > ha) { V(x0, 0, z1); V(x1, 0, z1); V(x1, hb, z1); V(x0, hb, z1); } else { V(x0, 0, z0); V(x1, 0, z0); V(x1, ha, z0); V(x0, ha, z0); } }
     END();
 }
-static void shop(float bx, float z, float base, const char *name, int r, int g, int b, int sr, int sg, int sb)
+/* ---- the mall: a long two-storey atrium concourse with glass storefronts on both floors on each side, open-to-below
+ * balconies with railings, paired escalators and a food court with counter stalls and shared tables at the far end.
+ * Layout follows a real regional mall: inward-facing inline shops along a ~28 m wide corridor, skylit centre, anchors /
+ * food court at the end. Quads are used instead of boxes and lettering is kept to a few signs so the display list and
+ * vertex budget stay close to the old 36 x 32 m mall. */
+static void mqx(float x, float z0, float z1, float y0, float y1, int r, int g, int b)
+{ C(r, g, b); V(x, y0, z0); V(x, y0, z1); V(x, y1, z1); V(x, y1, z0); }
+static void mqz(float z, float x0, float x1, float y0, float y1, int r, int g, int b)
+{ C(r, g, b); V(x0, y0, z); V(x1, y0, z); V(x1, y1, z); V(x0, y1, z); }
+static void mqy(float y, float x0, float z0, float x1, float z1, int r, int g, int b)
+{ C(r, g, b); V(x0, y, z0); V(x1, y, z0); V(x1, y, z1); V(x0, y, z1); }
+/* lettering flat on a side wall (constant x): the concourse shops face across the corridor, not down it. */
+static void mall_sign_x(float x, float y0, float zc, float cell, const char *s, int flip, int r, int g, int b)
 {
-    box(bx + 0.25f, base, z - 0.1f, bx + 6.15f, base + 2.75f, z + 0.05f, 36, 32, 44);                 /* shop front */
-    box(bx + 0.55f, base + 0.35f, z + 0.05f, bx + 5.85f, base + 2.05f, z + 0.1f, 214, 226, 240);       /* lit window */
-    box(bx + 3.05f, base + 0.35f, z + 0.1f, bx + 3.2f, base + 2.05f, z + 0.14f, 70, 74, 90);          /* mullion */
-    box(bx + 0.2f, base + 2.1f, z + 0.05f, bx + 6.2f, base + 2.75f, z + 0.3f, r, g, b);              /* sign board */
-    sign_text(bx + 3.2f, base + 2.2f, z + 0.32f, 0.075f, name, sr, sg, sb);
+    int n = strlen(s); float z = zc - (n * 6 - 1) * cell * 0.5f;
+    BIND(0); BEGIN(GL_QUADS); C(r, g, b);
+    for (int i = 0; s[i]; i++, z += 6 * cell) {
+        const unsigned char *rw = 0;
+        for (unsigned k = 0; k < sizeof GLY5 / sizeof GLY5[0]; k++) if (GLY5[k].c == s[i]) rw = GLY5[k].r;
+        if (!rw) continue;
+        for (int row = 0; row < 7; row++) {
+            float y = y0 + (6 - row) * cell; int bit = 0;
+            while (bit < 5) {
+                if (!((rw[row] >> (4 - bit)) & 1)) { bit++; continue; }
+                int e = bit; while (e < 5 && ((rw[row] >> (4 - e)) & 1)) e++;
+                float za = z + bit * cell, zb = z + e * cell;
+                if (flip) { float t = 2 * zc - za; za = 2 * zc - zb; zb = t; }
+                V(x, y, za); V(x, y, zb); V(x, y + cell, zb); V(x, y + cell, za);
+                bit = e;
+            }
+        }
+    }
+    END();
 }
 static void geo_mall(void)
 {
-    const float D = 3.2f;
-    box(-18.5f, 0, -16.6f, -18.0f, 8.6f, 16.6f, 220, 214, 202); box(18.0f, 0, -16.6f, 18.5f, 8.6f, 16.6f, 220, 214, 202);     /* shell */
-    box(-18.5f, 0, -16.6f, 18.5f, 8.6f, -16.1f, 230, 224, 212); box(-18.5f, 0, 16.3f, 18.5f, 8.6f, 16.8f, 230, 224, 212);
-    BIND(0); BEGIN(GL_QUADS); C(246, 244, 238); V(-18, 8.5f, -16.1f); V(18, 8.5f, -16.1f); V(18, 8.5f, 16.3f); V(-18, 8.5f, 16.3f);              /* ceiling with skylights */
-    C(255, 255, 250); for (int i = 0; i < 5; i++) { float x = -15.0f + i * 7.5f; V(x, 8.45f, -14); V(x + 3.0f, 8.45f, -14); V(x + 3.0f, 8.45f, 14); V(x, 8.45f, 14); } END();
-    for (int i = -4; i <= 4; i++) box(i * 4.0f - 0.03f, 0.004f, -14.0f, i * 4.0f + 0.03f, 0.012f, 14.0f, 170, 164, 150);                 /* tile joints */
-    /* upper floor: slab, fascia, railing, pillars */
-    box(-17.95f, 2.9f, -16.1f, 17.95f, D, -5.0f, 238, 232, 220);
-    box(-17.95f, 2.45f, -5.15f, -14.2f, 3.0f, -5.0f, 80, 96, 160); box(-9.6f, 2.45f, -5.15f, 17.95f, 3.0f, -5.0f, 80, 96, 160);
-    for (int i = 0; i < 11; i++) { float x = -8.5f + i * 1.7f; box(x - 0.04f, D, -5.28f, x + 0.04f, D + 1.0f, -5.2f, 200, 204, 214); }
-    box(-8.55f, D + 0.98f, -5.3f, 8.55f, D + 1.06f, -5.18f, 230, 190, 50); box(-8.55f, D + 0.5f, -5.28f, 8.55f, D + 0.54f, -5.22f, 170, 174, 190);
-    for (int i = 0; i < nXB; i++) if (XB[i].floor == 0 && XB[i].h > 2.0f) box(XB[i].x0, 0, XB[i].z0, XB[i].x1, XB[i].h, XB[i].z1, 190, 184, 172);   /* pillars */
-    /* shops: five below, five on the upper floor */
-    static const char *LOW[5] = { "SPORTS", "BAGELS", "BOOKS", "SALON", "STEAKS" }, *UP[5] = { "GOLD", "SHOES", "TOYS", "SUITS", "MUSIC" };
-    static const u8 LC[5][3] = { { 200, 50, 50 }, { 220, 150, 40 }, { 40, 90, 170 }, { 170, 60, 150 }, { 60, 130, 70 } };
-    for (int i = 0; i < 5; i++) {
-        shop(-16.0f + i * 6.4f, -16.0f, 0, LOW[i], LC[i][0], LC[i][1], LC[i][2], 255, 250, 235);
-        shop(-16.0f + i * 6.4f, -16.0f, D, UP[i], LC[(i + 2) % 5][0], LC[(i + 2) % 5][1], LC[(i + 2) % 5][2], 255, 250, 235);
+    const float D = 3.2f, H = 9.2f;
+    /* Shell: ceiling with skylights and ribs, walls above and behind the storefronts, food court walls and end wall. */
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(H, -14.6f, -19.0f, 14.6f, 25.8f, 240, 236, 228);
+    mqy(H, -25.5f, -31.8f, 25.5f, -19.0f, 240, 236, 228);
+    mqy(H - 0.04f, -5.0f, -18.0f, 5.0f, 25.0f, 255, 255, 250);          /* long barrel skylight down the concourse */
+    mqy(H - 0.04f, -15.0f, -30.0f, 15.0f, -20.0f, 255, 255, 250);      /* food court skylight */
+    for (int i = 0; i < 9; i++) { float z = -17.0f + i * 5.0f; mqy(H - 0.05f, -5.0f, z - 0.12f, 5.0f, z + 0.12f, 190, 184, 172); }
+    mqx(-14.6f, -19.0f, 25.8f, 5.9f, H, 224, 218, 206); mqx(14.6f, -19.0f, 25.8f, 5.9f, H, 224, 218, 206);
+    mqx(-14.6f, -19.0f, 25.8f, 0, 5.9f, 208, 202, 188); mqx(14.6f, -19.0f, 25.8f, 0, 5.9f, 208, 202, 188);
+    mqx(-25.5f, -31.8f, -19.0f, 0, H, 222, 216, 204); mqx(25.5f, -31.8f, -19.0f, 0, H, 222, 216, 204);
+    mqz(-31.8f, -25.5f, 25.5f, 0, H, 224, 218, 206);
+    mqz(-19.0f, -25.5f, -14.6f, 0, H, 220, 214, 202); mqz(-19.0f, 14.6f, 25.5f, 0, H, 220, 214, 202);
+    mqz(25.8f, -14.6f, 14.6f, 0, H, 226, 220, 208);
+    END();
+    /* Polished tile accents on the mall floor: centre runner, balcony-line borders and the food court aisle. */
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(0.016f, -2.8f, -19.0f, 2.8f, 25.5f, 198, 186, 160);
+    mqy(0.016f, -8.75f, -19.0f, -8.55f, 25.8f, 150, 130, 102); mqy(0.016f, 8.55f, -19.0f, 8.75f, 25.8f, 150, 130, 102);
+    mqy(0.016f, -3.0f, -30.0f, 3.0f, -20.0f, 190, 176, 150);
+    END();
+    /* Open balconies either side: deck, underside, warm fascia, accent strip, railing posts and the columns under them. */
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(D, -14.6f, -19.0f, -8.6f, 25.8f, 200, 184, 156); mqy(D, 8.6f, -19.0f, 14.6f, 25.8f, 200, 184, 156);
+    mqy(2.92f, -14.6f, -19.0f, -8.6f, 25.8f, 172, 162, 142); mqy(2.92f, 8.6f, -19.0f, 14.6f, 25.8f, 172, 162, 142);
+    mqx(-8.6f, -19.0f, 25.8f, 2.92f, D, 126, 102, 72); mqx(8.6f, -19.0f, 25.8f, 2.92f, D, 126, 102, 72);
+    mqz(-19.0f, -14.6f, -8.6f, 2.92f, D, 126, 102, 72); mqz(-19.0f, 8.6f, 14.6f, 2.92f, D, 126, 102, 72);
+    mqy(D + 0.006f, -11.85f, -18.6f, -11.45f, 25.4f, 160, 140, 108); mqy(D + 0.006f, 11.45f, -18.6f, 11.85f, 25.4f, 160, 140, 108);
+    for (int s = -1; s <= 1; s += 2) {
+        for (int i = 0; i <= 12; i++) { float z = -18.5f + i * 3.5f; mqx(s * 8.6f, z - 0.06f, z + 0.06f, D, D + 0.92f, 96, 100, 116); }
+        float ex = s * 11.6f;
+        mqz(-19.0f, ex - 0.06f, ex + 0.06f, D, D + 0.92f, 96, 100, 116);
     }
-    sign_text(0, 6.4f, -16.0f, 0.2f, "THE MALL", 40, 60, 140);
-    for (int s = -1; s <= 1; s += 2) box(s > 0 ? 17.85f : -17.95f, 0.5f, -12.0f, s > 0 ? 17.95f : -17.85f, 2.6f, 12.0f, 190, 224, 240);   /* long glass shop windows */
-    for (int s = -1; s <= 1; s += 2) box(s > 0 ? 17.8f : -17.95f, D + 0.5f, -15.0f, s > 0 ? 17.95f : -17.8f, D + 2.6f, -6.0f, 190, 224, 240);
-    /* entrance doors on the near wall */
-    box(-3.0f, 0, 16.0f, -0.1f, 3.0f, 16.2f, 150, 200, 232); box(0.1f, 0, 16.0f, 3.0f, 3.0f, 16.2f, 150, 200, 232); box(-3.2f, 3.0f, 15.95f, 3.2f, 3.4f, 16.25f, 60, 70, 110);
-    /* fountain */
+    for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) {
+        float px = s * 8.9f, pz = k ? 7.0f : -11.0f;
+        mqx(px - 0.28f, pz - 0.28f, pz + 0.28f, 0, 2.92f, 198, 190, 174); mqx(px + 0.28f, pz - 0.28f, pz + 0.28f, 0, 2.92f, 186, 178, 162);
+        mqz(pz - 0.28f, px - 0.28f, px + 0.28f, 0, 2.92f, 190, 182, 166); mqz(pz + 0.28f, px - 0.28f, px + 0.28f, 0, 2.92f, 178, 170, 154);
+    }
+    END();
+    box(-8.70f, D + 0.90f, -19.0f, -8.50f, D + 1.00f, 25.8f, 176, 182, 198);   /* balcony handrails */
+    box(8.50f, D + 0.90f, -19.0f, 8.70f, D + 1.00f, 25.8f, 176, 182, 198);
+    box(-14.5f, D + 0.90f, -19.1f, -8.6f, D + 1.00f, -18.9f, 176, 182, 198);
+    box(8.6f, D + 0.90f, -19.1f, 14.5f, D + 1.00f, -18.9f, 176, 182, 198);
+    /* Storefronts: eight bays on each side on the ground floor and eight on the upper balcony, each a door/display window and a coloured sign band. */
+    static const u8 SHC[8][3] = { {196,54,54},{214,146,42},{46,92,168},{160,66,150},{62,132,70},{188,96,42},{42,140,150},{118,72,168} };
+    BIND(0); BEGIN(GL_QUADS);
+    for (int s = -1; s <= 1; s += 2) {
+        float xb = s * 14.54f, xw = s * 14.56f;
+        for (int i = 0; i < 8; i++) {
+            float z0 = -19.0f + i * 5.6f, z1 = z0 + 5.6f;
+            const u8 *sc = SHC[(i + (s > 0 ? 3 : 0)) % 8];
+            mqx(xw, z0 + 0.35f, z1 - 0.35f, 3.65f, 5.05f, 208, 224, 240);                         /* upper shop window */
+            mqx(xb, z0 + 0.25f, z1 - 0.25f, 5.15f, 5.75f, sc[0], sc[1], sc[2]);                 /* upper sign band */
+            mqx(xw, z0 + 0.30f, z0 + 1.20f, 0, 2.05f, 38, 44, 58);                              /* shop door */
+            mqx(xw, z0 + 1.35f, z1 - 0.35f, 0.45f, 2.05f, 214, 228, 242);                       /* display window */
+            mqx(xw - s * 0.01f, z0 + 1.35f, z1 - 0.35f, 0.45f, 0.75f, sc[0] * 3 / 4, sc[1] * 3 / 4, sc[2] * 3 / 4);
+            mqx(xb, z0 + 0.25f, z1 - 0.25f, 2.12f, 2.78f, sc[0], sc[1], sc[2]);                 /* ground sign band */
+        }
+    }
+    END();
+    /* A few shop names on the side walls: enough to read as stores without blowing the polygon budget. */
+    mall_sign_x(-14.52f, 2.18f, -10.6f, 0.08f, "BOOKS", 1, 255, 246, 220);
+    mall_sign_x(-14.52f, 2.18f, 6.2f, 0.08f, "CAFE", 1, 255, 246, 220);
+    mall_sign_x(14.52f, 2.18f, -5.0f, 0.08f, "TOYS", 0, 255, 246, 220);
+    mall_sign_x(14.52f, 2.18f, 17.4f, 0.08f, "PIZZA", 0, 255, 246, 220);
+    /* Food court: six counter stalls along the back wall, each with a dark serving hatch, front counter, menu board and coloured sign. */
+    BIND(0); BEGIN(GL_QUADS);
+    static const u8 FC[6][3] = { {196,58,48},{222,142,44},{232,198,74},{72,122,82},{166,72,148},{58,120,168} };
+    for (int i = 0; i < 6; i++) {
+        float x0 = -22.15f + i * 7.5f, x1 = x0 + 6.8f, zc = -31.55f;
+        mqz(zc, x0, x1, 0, 1.05f, FC[i][0] * 3 / 5, FC[i][1] * 3 / 5, FC[i][2] * 3 / 5);
+        mqz(zc + 0.02f, x0 - 0.1f, x1 + 0.1f, 1.05f, 1.15f, 250, 240, 216);
+        mqz(zc + 0.04f, x0 + 0.3f, x1 - 0.3f, 1.15f, 2.45f, 26, 22, 28);
+        mqz(zc + 0.08f, x0 + 1.7f, x1 - 1.7f, 1.55f, 2.25f, 255, 248, 220);
+        mqz(zc + 0.10f, x0 + 2.0f, x1 - 2.0f, 1.82f, 1.98f, 90, 60, 44);
+        mqz(zc + 0.10f, x0 - 0.1f, x1 + 0.1f, 2.55f, 3.25f, FC[i][0], FC[i][1], FC[i][2]);
+    }
+    END();
+    box(-14.6f, 5.85f, -19.25f, 14.6f, 6.9f, -19.05f, 42, 54, 104);     /* portal beam into the food court */
+    txt_lm = 0; txt_mir = 0; sign_text(0, 6.03f, -19.0f, 0.10f, "FOOD COURT", 255, 226, 140);
+    /* Entrance doors and THE MALL lettering on the wall behind the spawn. */
+    box(-3.5f, 0, 25.72f, 3.5f, 3.6f, 25.79f, 46, 52, 68);
+    box(-3.1f, 0.1f, 25.68f, -0.1f, 3.25f, 25.73f, 176, 214, 236); box(0.1f, 0.1f, 25.68f, 3.1f, 3.25f, 25.73f, 176, 214, 236);
+    box(-3.7f, 3.6f, 25.65f, 3.7f, 4.25f, 25.78f, 60, 72, 116);
+    txt_mir = 1; sign_text(0, 4.55f, 25.62f, 0.18f, "THE MALL", 32, 46, 118); txt_mir = 0;
+    /* Food court shared tables with two long benches each, plus planters along the concourse. */
+    static const float TX[4] = { -13.0f, -4.8f, 4.8f, 13.0f }, TZ[4] = { -25.2f, -27.4f, -27.4f, -25.2f };
+    for (int i = 0; i < 4; i++) {
+        float tx = TX[i], tz = TZ[i];
+        box(tx - 0.85f, 0.70f, tz - 0.85f, tx + 0.85f, 0.82f, tz + 0.85f, 234, 226, 208);
+        box(tx - 0.16f, 0, tz - 0.16f, tx + 0.16f, 0.70f, tz + 0.16f, 96, 86, 74);
+        box(tx - 0.85f, 0, tz - 1.32f, tx + 0.85f, 0.42f, tz - 1.05f, 176, 120, 72);
+        box(tx - 0.85f, 0, tz + 1.05f, tx + 0.85f, 0.42f, tz + 1.32f, 176, 120, 72);
+        prop(tx - 0.9f, tz - 1.36f, tx + 0.9f, tz + 1.36f, 0.80f);
+    }
+    for (int s = -1; s <= 1; s += 2) {
+        float px = s * 13.4f, pz = 4.0f;
+        box(px - 0.7f, 0, pz - 0.7f, px + 0.7f, 0.62f, pz + 0.7f, 150, 146, 136);
+        box(px - 0.5f, 0.62f, pz - 0.5f, px + 0.5f, 1.45f, pz + 0.5f, 62, 132, 72);
+        prop(px - 0.72f, pz - 0.72f, px + 0.72f, pz + 0.72f, 1.0f);
+    }
+    /* Centre-court fountain (same place and FOUNTAIN JUMP gap as before). */
     box(-2.5f, 0, -3.5f, 2.5f, 0.58f, -3.25f, 232, 228, 216); box(-2.5f, 0, 1.25f, 2.5f, 0.58f, 1.5f, 232, 228, 216);
     box(-2.5f, 0, -3.5f, -2.25f, 0.58f, 1.5f, 232, 228, 216); box(2.25f, 0, -3.5f, 2.5f, 0.58f, 1.5f, 232, 228, 216);
     BIND(0); BEGIN(GL_QUADS); C(70, 150, 214); V(-2.25f, 0.46f, -3.25f); V(2.25f, 0.46f, -3.25f); V(2.25f, 0.46f, 1.25f); V(-2.25f, 0.46f, 1.25f); END();
     box(-0.5f, 0.4f, -1.5f, 0.5f, 1.15f, -0.5f, 214, 210, 198); box(-1.1f, 1.15f, -2.1f, 1.1f, 1.3f, 0.1f, 224, 220, 208); box(-0.12f, 1.3f, -1.12f, 0.12f, 2.0f, -0.88f, 196, 206, 220);
-    /* trees and benches */
-    tree(-15.5f, 11.0f, 1.0f); tree(15.5f, 11.0f, 1.0f); tree(-15.5f, -2.0f, 1.0f); tree(15.5f, -2.0f, 1.0f);
-    for (int i = 0; i < 2; i++) { float x = -4.0f + i * 8.0f; box(x - 1.0f, 0.42f, 12.2f, x + 1.0f, 0.5f, 12.7f, 150, 100, 60); box(x - 0.9f, 0, 12.3f, x - 0.8f, 0.42f, 12.6f, 60, 60, 66); box(x + 0.8f, 0, 12.3f, x + 0.9f, 0.42f, 12.6f, 60, 60, 66); }
     for (int i = 0; i < nXW; i++) if (XW[i].esc) wedge_draw(&XW[i], 138, 142, 152);                    /* escalators */
 }
 static void draw_extras(void)
@@ -1221,6 +1328,7 @@ static void mrect(u16 *d, float xa, float za, float xb, float zb, u16 c)
 static void map_build(void)                       /* the area seen from above, drawn once per level and copied in on every HUD pass */
 {
     map_sg = cosf(PK->yaw / DEG) < 0 ? 1 : -1;      /* north-up for the way the skater faces at the start, like the camera sees it */
+    map_sc = is_mall ? 1.75f : 3.5f;                /* the mall is a 51 x 58 m building: fit its whole floor plan in the 128 x 116 map */
     u16 *d = ui_back;
     fill_rect(d, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
     fill_rect(d, MAPX, MAPY, MAPX + MAPW, MAPY + MAPH, RGB15(PK->slab[0] * 2 / 5 >> 3, PK->slab[1] * 2 / 5 >> 3, PK->slab[2] * 2 / 5 >> 3));
@@ -1551,6 +1659,11 @@ static void solve_legs(Pose *p, float h, float ph, float hipB, float hipF, float
  * which is why riding into that planter left the screen on a wall of green and then on nothing but sky. */
 static int cam_hit(float x, float y, float z)
 {
+    if (is_mall) {   /* stay inside the building: the corridor is narrower than the food court */
+        if (z < -31.2f || z > 25.4f) return 1;
+        if (z < -19.0f ? (x < -25.0f || x > 25.0f) : (x < -14.2f || x > 14.2f)) return 1;
+        return 0;
+    }
     for (int i = 0; i < 3; i++) {
         float px = (-12.0f + i * 12.0f) * KX, pz = 9.5f * KZ;
         if (x > px - 1.05f && x < px + 1.05f && z > pz - 1.05f && z < pz + 1.05f && y < 1.05f) return 1;   /* planter box */
@@ -1722,10 +1835,14 @@ static void walkers_draw(void)
     }
 }
 /* ---- mall: escalator steps and fountain spray move every frame, so they are drawn live, not baked into the park list ---- */
-/* ---- mall security: three guards patrol the ground floor and the upper walkway in navy uniforms; a hip-check from one is a bail ---- */
+/* ---- mall security: three guards patrol the concourse, the food court and the upper balcony in navy uniforms; a hip-check from one is a bail ---- */
 static Look guard_look[3];
-typedef struct { float x0, x1, z, y, x, dir, ph; } Guard;
-static Guard GD[3] = { { -14, 14, 6.0f, 0, -14, 1, 0 }, { 14, -14, 12.0f, 0, 14, -1, 2 }, { -12, 12, -10.5f, 3.2f, 0, 1, 4 } };
+typedef struct { float x0, z0, x1, z1, y, x, z, yaw, dir, ph; } Guard;
+static Guard GD[3] = {
+    { -7.0f, -9.0f, 7.0f, -9.0f, 0, -7.0f, -9.0f, 90, 1, 0 },
+    { 10.0f, -22.5f, -10.0f, -22.5f, 0, 10.0f, -22.5f, -90, 1, 2 },
+    { 11.6f, -16.0f, 11.6f, 9.0f, 3.2f, 11.6f, -16.0f, 0, 1, 4 }
+};
 static void make_guards(void)
 {
     for (int i = 0; i < 3; i++) {
@@ -1737,10 +1854,13 @@ static void make_guards(void)
 static void guards_tick(void)
 {
     for (int k = 0; k < 3; k++) {
-        Guard *g = &GD[k]; g->ph += 0.28f; float lo = g->x0 < g->x1 ? g->x0 : g->x1, hi = g->x0 < g->x1 ? g->x1 : g->x0;
-        g->x += g->dir * 0.06f; if (g->x > hi) { g->x = hi; g->dir = -1; } if (g->x < lo) { g->x = lo; g->dir = 1; }
-        float dx = g->x - sx, dz = g->z - sz;
-        if (!bail_t && dx * dx + dz * dz < 0.6f && fabsf(sy - g->y) < 1.6f) { bail(); say("SECURITY!"); }
+        Guard *g = &GD[k]; g->ph += 0.28f;
+        float tx = g->dir > 0 ? g->x1 : g->x0, tz = g->dir > 0 ? g->z1 : g->z0;
+        float dx = tx - g->x, dz = tz - g->z, dl = sqrtf(dx * dx + dz * dz);
+        if (dl < 0.06f) { g->dir = -g->dir; tx = g->dir > 0 ? g->x1 : g->x0; tz = g->dir > 0 ? g->z1 : g->z0; dx = tx - g->x; dz = tz - g->z; dl = sqrtf(dx * dx + dz * dz); }
+        if (dl > 0.001f) { g->x += dx / dl * 0.06f; g->z += dz / dl * 0.06f; g->yaw = atan2f(dx, dz) * DEG; }
+        float px = g->x - sx, pz = g->z - sz;
+        if (!bail_t && px * px + pz * pz < 0.6f && fabsf(sy - g->y) < 1.6f) { bail(); say("SECURITY!"); }
     }
 }
 static void guards_draw(void)
@@ -1750,9 +1870,58 @@ static void guards_draw(void)
         p.torso = 2; p.hipy = 6 * sw; p.twist = -6 * sw; p.sh[0] = 24 * sw; p.sh[1] = -24 * sw; p.roll[0] = p.roll[1] = 8; p.el[0] = p.el[1] = 14;
         solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(g->ph));
         glPushMatrix(); glTranslatef(g->x * SC, g->y * SC, g->z * SC);
-        draw_wrestler(&guard_look[k], 0, 0, g->dir > 0 ? 90.0f : -90.0f, &p, 30 + k);
+        draw_wrestler(&guard_look[k], 0, 0, g->yaw, &p, 30 + k);
         glPopMatrix(1);
     }
+}
+/* ---- mall shoppers: the four Bada Bing dancer looks (walker_look) out walking as shoppers along the storefronts, the upper balcony and the food court ---- */
+#define SHOPPER_N 4
+typedef struct { float x0, z0, x1, z1, y, x, z, yaw, dir, speed, ph; } Shopper;
+static Shopper SH[SHOPPER_N];
+static void shoppers_reset(void)
+{
+    static const float sx0[SHOPPER_N] = { -11.8f, 11.8f, -11.6f, -20.0f };
+    static const float sz0[SHOPPER_N] = { 10.0f, -16.5f, 10.0f, -20.5f };
+    static const float ex[SHOPPER_N] = { -11.8f, 11.8f, -11.6f, 20.0f };
+    static const float ez[SHOPPER_N] = { -17.0f, 10.5f, -16.0f, -20.5f };
+    static const float sy_[SHOPPER_N] = { 0, 0, 3.2f, 0 };
+    static const float sp[SHOPPER_N] = { 0.022f, 0.021f, 0.019f, 0.020f };
+    for (int k = 0; k < SHOPPER_N; k++) {
+        SH[k] = (Shopper){ sx0[k], sz0[k], ex[k], ez[k], sy_[k], sx0[k], sz0[k], 0, 1, sp[k], k * 1.6f };
+        SH[k].yaw = atan2f(ex[k] - sx0[k], ez[k] - sz0[k]) * DEG;
+    }
+}
+static void shoppers_tick(void)
+{
+    for (int k = 0; k < SHOPPER_N; k++) {
+        Shopper *s = &SH[k];
+        float tx = s->dir > 0 ? s->x1 : s->x0, tz = s->dir > 0 ? s->z1 : s->z0;
+        float dx = tx - s->x, dz = tz - s->z, dl = sqrtf(dx * dx + dz * dz);
+        if (dl < 0.08f) {
+            s->dir = -s->dir; tx = s->dir > 0 ? s->x1 : s->x0; tz = s->dir > 0 ? s->z1 : s->z0;
+            dx = tx - s->x; dz = tz - s->z; dl = sqrtf(dx * dx + dz * dz);
+        }
+        if (dl > 0.001f) {
+            float st = s->speed < dl ? s->speed : dl;
+            s->x += dx / dl * st; s->z += dz / dl * st;
+            s->yaw = atan2f(dx, dz) * DEG;
+        }
+        s->ph += 0.10f + s->speed * 2.2f;
+    }
+}
+static void shoppers_draw(void)
+{
+    int sv = wr_lod; wr_lod = 1;
+    for (int k = 0; k < SHOPPER_N; k++) {
+        const Shopper *s = &SH[k]; Pose p; memset(&p, 0, sizeof p);
+        float h = walker_look[k].height, sw = sinf(s->ph);
+        p.torso = 3; p.hipy = 9 * sw; p.twist = -7 * sw; p.sh[0] = 22 * sw; p.sh[1] = -22 * sw; p.roll[0] = p.roll[1] = 9; p.el[0] = p.el[1] = 16;
+        solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(s->ph));
+        glPushMatrix(); glTranslatef(s->x * SC, s->y * SC, s->z * SC);
+        draw_wrestler(&walker_look[k], 0, 0, s->yaw, &p, 40 + k);
+        glPopMatrix(1);
+    }
+    wr_lod = sv;
 }
 static void mall_dyn(void)
 {
@@ -1910,7 +2079,7 @@ static void skate_draw(void)
     if (lim < 0.25f) lim = 0.25f; if (lim > 1.0f) lim = 1.0f;
     float cx = sx + ox * lim, cz = sz + oz * lim;
     if (cy < chgt) cy = chgt;
-    if (is_mall && !cam_on && sy < 2.5f && sz < -4.0f) cy = 2.2f;      /* on the ground floor under the balcony: stay beneath it or the slab hides the skater */
+    if (is_mall && !cam_on && sy < 2.5f && (cx > 8.4f || cx < -8.4f)) cy = 2.2f;   /* on the ground floor under a balcony: stay beneath it or the deck hides the skater */
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
     else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
@@ -1932,7 +2101,7 @@ static void skate_draw(void)
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4));
     }
     if (!scene) { gb_draw(); cb_draw(); }
-    if (!scene && is_mall) { mall_dyn(); guards_draw(); }
+    if (!scene && is_mall) { mall_dyn(); guards_draw(); shoppers_draw(); }
     if (!scene && CAMP_N && CAMP_I == 2) walkers_draw();
     lights_on();
     float h = skater->height;
@@ -2294,6 +2463,8 @@ static void land(void)
     if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / 400.0f;
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
+    /* The mall balcony drop: off the upper deck and down onto the concourse or food court is its own gap trick. */
+    if (is_mall && mall_drop) { if (sy < 2.0f) add_trick("BALCONY GAP", 1500); mall_drop = 0; }
     /* The spin is named with the trick it was made with, as the reference scoreboard does: 540 KICKFLIP, 360
      * HEELFLIP, 720 INDY. With no trick it is a plain 540 SPIN. It also pays the reference's spin multiplier:
      * 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two more for every half turn past that. */
@@ -2402,7 +2573,10 @@ static void load_park(void)
     nrl = 0; for (int i = 0; i < PK->nrail && nrl < 12; i++) rl[nrl++] = PK->rail[i];
     if (PK->qh > 0) { rl[nrl++] = (Rail){ -AX + 0.2f, -(AZ - 2.2f), AX - 0.2f, -(AZ - 2.2f), PK->qh + 0.05f, 2 }; rl[nrl++] = (Rail){ -AX + 0.2f, AZ - 2.2f, AX - 0.2f, AZ - 2.2f, PK->qh + 0.05f, 2 }; }
     xtras_setup();
-    if (is_mall) { rl[nrl++] = (Rail){ -8.5f, -5.25f, 8.5f, -5.25f, 4.2f, 0 }; rl[nrl++] = (Rail){ -17.0f, -9.0f, -17.0f, -6.0f, 3.5f, 1 }; }   /* the balcony railing and a ledge on the upper floor */
+    if (is_mall) {   /* the open balcony railings and the two rails at the food court end */
+        rl[nrl++] = (Rail){ -8.6f, -19.0f, -8.6f, 25.8f, 4.2f, 0 }; rl[nrl++] = (Rail){ 8.6f, -19.0f, 8.6f, 25.8f, 4.2f, 0 };
+        rl[nrl++] = (Rail){ -14.6f, -19.0f, -8.6f, -19.0f, 4.2f, 0 }; rl[nrl++] = (Rail){ 8.6f, -19.0f, 14.6f, -19.0f, 4.2f, 0 };
+    }
 }
 static int sv_commit_run(int *newrec_out)
 {
@@ -2433,7 +2607,7 @@ static int skate_game(void)
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
     still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;
-    gap_in = -1; walkers_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
+    gap_in = -1; mall_drop = 0; walkers_reset(); shoppers_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     int overtime = 0;
     /* THPS: when the clock hits zero the run ends once the combo in progress lands (or bails), not in mid-air (cap 10 s) */
@@ -2726,6 +2900,7 @@ static int skate_game(void)
                 // ----- in the air
                 air_t++;
                 if (air_t == 1) { bflip_n = 0; spin_acc = 0; }   /* a new air: body flips and the spin rate start again */
+                if (air_t == 1 && is_mall && sy > 2.4f) mall_drop = 1;   /* left the upper floor on this air: a drop to the lower floor is the BALCONY GAP */
                 if (wr_t > 0) {                                                                  /* wall ride: cling to the arena wall and slide along it, then kick off */
                     if (!natas_done && ((kd & KEY_L) || (kd & KEY_R))) { natas_done = 1; add_misc(4); }   /* NATAS SPIN: turn on the wall */
                     wr_t--; dirx = 0; vy = 0.0115f; spd = spd < 0.09f ? 0.09f : spd; combo_pts += 5; yaw = wr_yaw; yawvis = yaw; spin = 0;
@@ -2899,7 +3074,7 @@ static int skate_game(void)
         gb_collect(); cb_collect();
         if (grind >= 0) { g_last = grind; g_left = 24; } else if (g_left) g_left--;
         if (CAMP_N && CAMP_I == 2) walkers_tick();
-        if (is_mall) guards_tick();
+        if (is_mall) { shoppers_tick(); guards_tick(); }
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; if (++endless_t == 180) add_misc(21); } else { gframes = 0; endless_t = 0; }   /* ENDLESS: three seconds on a rail */
         if (manual) { mframes++; if (mframes > best_manual) best_manual = mframes; } else mframes = 0;
         for (int gi = 0; gi < 3 && !free_mode; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }

@@ -376,3 +376,24 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   There is no `ov_rect` backing panel and no `POLY_ALPHA(29)` dark rectangle or colour bar behind the text.
 - `ov_text()` draws each glyph twice: first a 1 pixel black drop shadow offset by (1, 1), then the coloured
   letter, so the transparent overlay stays readable over the scene.
+
+## WP-7.146: two-storey mall, BALCONY GAP and dancer shoppers
+
+- `xtras_setup()` case 4 builds the mall collision: two balcony decks at y = 3.2 m (`XB` floor boxes x -14.6..-8.6
+  and 8.6..14.6, z -19..25.8), solid boundary blocks behind the shops and food court, columns, fountain basin,
+  two kickers, the `FOUNTAIN JUMP` gap and four escalator wedges (`xw_add(-13.9,-11.7,12.5,20.5,D,...,-1)` etc.).
+  `is_mall` is `CAMP_N && CAMP_I == 4`; `nXB = 21`, `nXW = 6`.
+- `geo_mall()` draws the room: shell and ceiling (H 9.2), skylight strips, floor accent paths, balcony slabs and
+  fascia, railings (posts + top rail + glass), four columns, eight storefront bays per side per floor, side signs
+  via `mall_sign_x()` (`BOOKS`, `CAFE`, `TOYS`, `PIZZA`), food court portal and `FOOD COURT` sign, `THE MALL`
+  entrance sign at z 25.8, six food counter stalls, four tables with benches, planters, fountain, escalators.
+- `mall_drop` is set when `air_t == 1 && is_mall && sy > 2.4f`; `land()` awards `add_trick("BALCONY GAP", 1500)`
+  when `is_mall && mall_drop && sy < 2.0f`, then clears the flag. `bail()`, `xtras_setup()` and `skate_game()`
+  clear it too, so only a real drop from the upper floor scores.
+- `SHOPPER_N 4` shoppers (`SH[]`) reuse the Bada Bing dancer looks (`walker_look[k]`): `shoppers_reset()`,
+  `shoppers_tick()` and `shoppers_draw()` run only when `is_mall`; they walk along the ground concourse, 
+  upper balcony (y 3.2) and the food court, drawn with `draw_wrestler(&walker_look[k], ...)` in a walk pose and
+  no player collision. Guards were generalised to line-segment patrols (`Guard` x0,z0,x1,z1) with three routes.
+- `cam_hit()` uses the mall room bounds and dips under the balcony; `map_build()` uses `map_sc = is_mall ? 1.75f :
+  3.5f` so the 76 m mall fits the minimap. `NR.SKATE_MALL` has `arena {ax:38, az:34}`, spawn `(0, 19.8)`, yaw 180,
+  two ground rails and seven letters; ramps/obs are empty in the kit (mall geometry comes from `xtras_setup`).

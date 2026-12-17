@@ -342,3 +342,18 @@ shield test turns that into the direction of the blow and blocks it when it come
 3. Check in DeSmuME: start North Caldwell, `place(0, 14, 0, 0.18)`, `B` then `Y` for an air trick; the top screen
    must show the move name and `COMBO ...` over the scene with no dark panel, and `call_name` must never read
    `BANKED!`; run `node ds/tests/test_skate_levels.js` and `node ds/tests/test_rom_markers.js`.
+
+## 2026-12-17: change the mall level (WP-7.146)
+
+1. Kit data: `ds/kit/nrkit.js` `NR.SKATE_MALL` (`arena`, `spawn`, `rails`, `ramps`, `obs`, `letters`). The DS mall
+   ignores park ramps/obs and builds its own boxes/wedges in `xtras_setup()` case 4; edit deck spans, boundary
+   blocks, escalators and gaps there.
+2. Looks: `geo_mall()` in `ds/engine/skate3d/source/skate3d.c` draws the shell, skylights, balconies, storefront
+   bays (`for (int s = -1; s <= 1; s += 2) ... for (int i = 0; i < 8; i++)`), signs with `mall_sign_x()` and
+   `sign_text()`, food stalls (`i < 6`), tables/benches (`i < 4`) and planters. Keep geometry inside +-39.5 m.
+3. Gap trick: keep the `air_t == 1 && is_mall && sy > 2.4f` flag set and the `sy < 2.0f` `add_trick("BALCONY GAP",
+   1500)` in `land()`; clear `mall_drop` wherever the run resets.
+4. Shoppers: `SHOPPER_N`, `SH[]`, `shoppers_reset/tick/draw` reuse `walker_look[k]`; add routes in
+   `shoppers_reset()` and keep the calls inside `if (is_mall)`.
+5. Check: rebuild engine ROM and `node ds/tools/build_soprano.js`, then run `node ds/tests/test_skate_levels.js`
+   and the headless probe (see build-steps). Take shots with `b.step(18, ['DOWN'])` and `camyaw` set.

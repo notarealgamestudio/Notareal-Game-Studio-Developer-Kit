@@ -3408,6 +3408,26 @@
    "owner": "freebuff",
    "updated": "2026-12-17",
    "notes": "2026-12-17: ds/engine/skate3d/source/skate3d.c bank() no longer sets the top-screen BANKED! callout (bottom screen still shows base x count = total); trick_overlay() lost the BANKED! branch, ov_rect() panel and colour bar; ov_text() draws a 1px black drop shadow pass then the coloured glyph so the callout is transparent behind the letters; removed bank_base/bank_mult. Seen in DeSmuME on the release ROM (North Caldwell): KICKFLIP +150 / COMBO 160 x 2 = 320 over the pavement with no dark panel; combo banked to score 840 with call_name never BANKED! and call_bank 0; shot tony_trick_callout_transparent.png. Release ROM 811,396 B md5 0561ecec8b4e7eecf34b5d44b31072ab, template md5 6f93015a0f3854625d3be070f2bec17f; pack zip 7,839,280 B md5 32b197f0d34114d1704e9a39beb6cbaa. test_skate_levels adds one WP-7.145 check (53 pass, 1 pre-existing N64 mtime fail); test_rom_markers 48 ok; test_fixes 25; test_knowledge 41; test_packfile 14. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged."
+  },
+  {
+   "id": "WP-7.146",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater: bigger two-storey mall with stores both sides, food court, balcony drop gap and dancer shoppers",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/kit/nrkit.js",
+    "docs/research"
+   ],
+   "deliverable": "The DS mall level is a much larger two-level indoor mall: a long central concourse with glass storefronts on both sides on both floors, skylights, balcony walkways with railings, paired escalators and a food court with counter stalls and seating at the far end; jumping or rolling from the upper floor down to the lower floor scores its own BALCONY GAP gap trick; some of the Bada Bing dancers walk the mall as shoppers.",
+   "done_when": "the DS ROM builds, DeSmuME shows the expanded two-storey mall with stores on both sides leading to the food court, the balcony drop awards the BALCONY GAP trick, shopper dancers are visible walking, and docs, research notes, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.145"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-17",
+   "notes": "2026-12-17: claimed; researched real two-level mall layout (linear concourse, inward-facing inline stores, open-to-below balcony atrium, paired escalators, food court counter stalls and shared seating). Expanding geo_mall, xtras_setup, mall data, gap trick, guards and shopper dancers."
   }
  ]
 }

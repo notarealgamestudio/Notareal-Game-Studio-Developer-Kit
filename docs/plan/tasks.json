@@ -3347,6 +3347,27 @@
    "owner": "freebuff",
    "updated": "2026-12-17",
    "notes": "2026-12-17: ds/engine/skate3d/source/skate3d.c now draws a THPS-style live callout on the 3D top screen (trick_overlay/ov_font_init/ov_text/ov_rect): 256x128 RGB256 atlas from font_ui_bin on a perspective plane at z -0.21 (inside the 0.2 near plane), strip y 138..192 with move name, points, COMBO base x tricks = total, BANKED! +total / BASE base x tricks TRICKS, and BAIL! / COMBO LOST; call_name/call_pts/call_t/call_bank/bank_base/bank_mult set in add_trick/bank/bail and cleared at level start. spin_side() gives FS for LEFT (negative spin) and BS for RIGHT; spin_name() builds live air and landing names (FS 180 INDY, FS 540). Double/triple flips fixed: flip_trick() returns the base flip, double_flip() picks table DOUBLE KICKFLIP/DOUBLE HEELFLIP rows (420), other bases pay base x count, DOUBLE/TRIPLE prefixed once (no more DOUBLE DOUBLE KICKFLIP). Vert spin base 7.0 -> 6.0 (measured on Proving Ground off a quarter pipe); spin_acc resets at each air start and bail clears spin/spin_acc/air_last. Seen in DeSmuME: release ROM 602,500 B md5 f2368736288d57dd5088687a2dc637b7 showed BANKED! (+290, BASE 145 x 2 TRICKS) and KICKFLIP (+150, COMBO 150 x 1 = 150) in North Caldwell; -DSK_DBG -DSK_QUICK skatebot: KICKFLIP 150, DOUBLE KICKFLIP 420 (570 x 2), TRIPLE KICKFLIP 450, DOUBLE HEELFLIP 420, DOUBLE POP SHOVE-IT 240, INDY 100, BAIL!/COMBO LOST cleared state, first vert spin -6.5 (base 6.0), live FS 180/FS 360/FS 180 INDY, landing FS 540 (300). Shots ds/artifacts/tony_soprano_pro_skater/screens/tony_*_callout.png. test_rom_markers and test_skate_levels updated and pass. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW house.c untouched."
+  },
+  {
+   "id": "WP-7.143",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater: recognizable cut scene portraits and improved face-wrap hair",
+   "start_from": [
+    "ds/tools/gen_skate_faces.py",
+    "ds/engine/skate3d/source/skate_faces.h",
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/engine/skate3d/refs/faces"
+   ],
+   "deliverable": "Cut scene dialogue pictures built from the owner's photos (not the 3D face wrap crop), with improved hair and faces on the 3D wraps and silhouettes so Tony, Junior, Paulie, Chris and Vito look like their actors",
+   "done_when": "the dialogue cards show clear photo-based portraits generated from the owner's five photos; the 3D head wraps keep the real face and natural hair (hair colour, hairline, Paulie grey sides, Junior bald with realistic glasses); the DS ROM builds, runs a cut scene in DeSmuME with readable portraits and actors; docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.142"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-17",
+   "notes": "2026-12-17: claimed; redo the cut scene dialogue portraits from the owner's high-resolution photos and improve hair/glasses on the 64x64 face wraps."
   }
  ]
 }

@@ -1563,59 +1563,163 @@ static int cam_hit(float x, float y, float z)
     }
     return 0;
 }
-/* ---- the Bada Bing girls: bikinis, dancing by the door, three more walking in and out of it. Touching one is a bail. ---- */
-static Look walker_look[5];
+/* ---- the Bada Bing girls: four curvy dancers in bikinis. One chases the player (Blinky), the other
+ * three follow the dancer before them (Pinky, Inky, Clyde), like the Pac-Man ghosts. They walk at human
+ * speed on the ground, stop to dance when close, and never fly or pop around the park. Touching one is a bail. ---- */
+#define DANCER_N 4
+static Look walker_look[DANCER_N];
 static void make_walkers(void)
 {
-    static const u16 bik[5] = { RGB15(31, 6, 16), RGB15(4, 24, 31), RGB15(31, 24, 3), RGB15(20, 6, 31), RGB15(3, 28, 14) };
-    static const u16 skn[5] = { RGB15(29, 22, 18), RGB15(24, 17, 11), RGB15(30, 25, 20), RGB15(21, 14, 9), RGB15(28, 21, 15) };
-    static const u16 hr[5] = { RGB15(29, 24, 8), RGB15(5, 3, 3), RGB15(18, 8, 4), RGB15(4, 3, 3), RGB15(24, 16, 6) };
-    for (int i = 0; i < 5; i++) {
-        Look *d = &walker_look[i]; npc_look(d, 1, 1, 2, 2, 1, 0, 0, 0, 0, 0.95f + (i % 3) * 0.02f, 0.9f);
-        d->top = d->pants = d->accent = bik[i]; d->skin = skn[i]; d->boots = skn[i]; d->hair = d->hair2 = hr[i]; d->hairstyle = (i & 1) ? HAIR_PONY : HAIR_LONG;
+    static const u16 bik[DANCER_N] = { RGB15(31, 6, 16), RGB15(4, 24, 31), RGB15(31, 24, 3), RGB15(20, 6, 31) };
+    static const u16 skn[DANCER_N] = { RGB15(29, 22, 18), RGB15(24, 17, 11), RGB15(30, 25, 20), RGB15(21, 14, 9) };
+    static const u16 hr[DANCER_N] = { RGB15(29, 24, 8), RGB15(5, 3, 3), RGB15(18, 8, 4), RGB15(4, 3, 3) };
+    static const float bld[DANCER_N] = { 1.24f, 1.28f, 1.22f, 1.26f };   /* Ronda's curvy ICW female-wrestler build */
+    static const float hgt[DANCER_N] = { 0.93f, 0.95f, 0.92f, 0.94f };
+    static const u8 hs[DANCER_N] = { HAIR_CURLY, HAIR_LONG, HAIR_PONY, HAIR_BUN };
+    for (int i = 0; i < DANCER_N; i++) {
+        Look *d = &walker_look[i]; npc_look(d, 1, 1, 2, 2, 1, 0, 0, 0, 0, hgt[i], bld[i]);
+        d->top = d->pants = d->accent = bik[i]; d->skin = skn[i]; d->boots = skn[i]; d->hair = d->hair2 = hr[i]; d->hairstyle = hs[i];
         d->goatee = 0; d->fem = 1; d->sleeveless = 1; d->bikini = 1; build_look2(d, 1);
     }
 }
-typedef struct { float u, v; int st, t; float ph; } Walker;       /* st 0 inside, 1 walking along the front, 2 going in through the door */
-static Walker WK[3];
-/* The club's front door stands behind the arena's far wall, so the girls dance and stroll on the raised deck behind the quarter pipe, in plain view of the follow camera (they used to stand outside the wall, hidden by it). */
-static float wk_y(void) { return 0; }
-/* The girls walk through the flat between the ramps, in the skater's way, which is the moving obstacle the level was
- * meant to have. They used to walk on the deck behind the far coping, where nobody rode into them. */
-static void wk_world(float u, float v, float *x, float *z) { *x = u * 4.2f; *z = 3.0f + v * 2.2f; }
-static void walkers_reset(void) { for (int k = 0; k < 3; k++) { WK[k].st = 0; WK[k].t = 20 + k * 80; WK[k].ph = k * 2.0f; } }
+typedef struct { float x, z, yaw, speed, ph, avoid; int avoid_dir; } Dancer;
+static Dancer DN[DANCER_N];
+static float dancer_ground(float x, float z)
+{
+    float gx, gz, g = surf(x, z, &gx, &gz);
+    return g < 0 ? 0 : g;
+}
+static void walkers_reset(void)
+{
+    static const float ix[DANCER_N] = { -12.6f, -9.8f, 12.6f, 9.8f };
+    static const float iz[DANCER_N] = { 0.6f, 2.2f, 0.6f, -1.2f };
+    for (int k = 0; k < DANCER_N; k++) { DN[k].x = ix[k]; DN[k].z = iz[k]; DN[k].yaw = 0; DN[k].speed = 0; DN[k].ph = k * 1.7f; DN[k].avoid = 0; DN[k].avoid_dir = 1; }
+}
 static void walkers_tick(void)
 {
-    for (int k = 0; k < 3; k++) {
-        Walker *w = &WK[k]; w->ph += 0.3f;
-        if (w->st == 0) { if (--w->t <= 0) { w->st = 1; w->u = (k & 1) ? 6.4f : -6.4f; w->v = -2.3f - 0.35f * k; } }
-        else if (w->st == 1) { w->u += (w->u > 0 ? -1 : 1) * 0.05f; if (fabsf(w->u) < 0.1f) w->st = 2; }
-        else { w->v += 0.045f; if (w->v > -0.3f) { w->st = 0; w->t = 120 + k * 60; } }
-        if (w->st && !bail_t) { float x, z; wk_world(w->u, w->v, &x, &z); float dx = x - sx, dz = z - sz;         if (dx * dx + dz * dz < 0.5f && fabsf(sy - wk_y()) < 1.8f) { add_misc(23); bank(); bail(); say("WATCH THE LADIES!"); }   /* PED KNOCKDOWN: the contact scores before the bail clears the combo */ }
+    for (int k = 0; k < DANCER_N; k++) {
+        Dancer *d = &DN[k];
+        float tx, tz;
+        if (k == 0) {                                         /* Blinky: the only one that chases the player */
+            float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
+            tx = sx + fz * 2.4f; tz = sz - fx * 2.4f;          /* follow at the player's right side, so she does not block the camera */
+        } else {
+            Dancer *l = &DN[k - 1];                           /* Pinky, Inky, Clyde: each follows the ghost before it */
+            float fx = sinf(l->yaw / DEG), fz = cosf(l->yaw / DEG);
+            float side = (k & 1) ? 0.45f : -0.45f;
+            tx = l->x - fx * 1.35f + fz * side; tz = l->z - fz * 1.35f - fx * side;
+        }
+        float dx = tx - d->x, dz = tz - d->z, dist = sqrtf(dx * dx + dz * dz);
+        float stop = k == 0 ? 0.45f : 0.35f;
+        float want = dist > stop ? (k == 0 ? 0.032f : 0.030f) : 0;   /* about 1.9 m/s: a human walk, not a fly */
+        d->speed += (want - d->speed) * 0.08f;
+        if (d->speed < 0.0005f) d->speed = 0;
+        float dyaw = (d->speed > 0.004f && dist > 0.05f) ? atan2f(dx, dz) * DEG : atan2f(sx - d->x, sz - d->z) * DEG;
+        if (d->avoid > 0) { dyaw += d->avoid_dir * 80.0f; d->avoid -= 1; }
+        float diff = dyaw - d->yaw; while (diff > 180) diff -= 360; while (diff < -180) diff += 360;
+        if (diff > 5) diff = 5; if (diff < -5) diff = -5;
+        d->yaw += diff;
+        while (d->yaw > 180) d->yaw -= 360; while (d->yaw < -180) d->yaw += 360;
+        if (d->speed > 0) {
+            float limx = AX - 4.0f, limz = AZ - 6.0f, gy = dancer_ground(d->x, d->z);
+            float nx = d->x + sinf(d->yaw / DEG) * d->speed, nz = d->z + cosf(d->yaw / DEG) * d->speed;
+            if (nx < -limx) nx = -limx; if (nx > limx) nx = limx;
+            if (nz < -limz) nz = -limz; if (nz > limz) nz = limz;
+            float ny = dancer_ground(nx, nz);
+            if (ny - gy < 0.08f && gy - ny < 0.25f) { d->x = nx; d->z = nz; }   /* walk on gentle ramps, never up a wall or block */
+            else {
+                int side = 0;                                      /* blocked: try left, then right, and arc around it */
+                for (int s = 1; s >= -1 && !side; s -= 2) {
+                    float ty = d->yaw + s * 60.0f, tx2 = d->x + sinf(ty / DEG) * d->speed, tz2 = d->z + cosf(ty / DEG) * d->speed;
+                    if (tx2 < -limx) tx2 = -limx; if (tx2 > limx) tx2 = limx;
+                    if (tz2 < -limz) tz2 = -limz; if (tz2 > limz) tz2 = limz;
+                    float ty2 = dancer_ground(tx2, tz2);
+                    if (ty2 - gy < 0.08f && gy - ty2 < 0.25f) { side = s; d->x = tx2; d->z = tz2; }
+                }
+                if (side) { d->avoid = 28; d->avoid_dir = side; }
+                else d->speed *= 0.5f;
+            }
+        }
+        d->ph += 0.10f + d->speed * 2.5f;                     /* human walk cadence: about one full step cycle a second */
+        if (!bail_t) {
+            float gy = dancer_ground(d->x, d->z), pdx = d->x - sx, pdz = d->z - sz;
+            if (pdx * pdx + pdz * pdz < 0.5f && fabsf(sy - gy) < 1.8f) { add_misc(23); bank(); bail(); say("WATCH THE LADIES!"); }   /* PED KNOCKDOWN */
+        }
     }
-    for (int i = 0; i < 2; i++) { float x, z; wk_world(i ? 3.0f : -3.0f, -1.1f, &x, &z); float dx = x - sx, dz = z - sz; if (!bail_t && dx * dx + dz * dz < 0.5f && fabsf(sy - wk_y()) < 1.8f) { add_misc(23); bank(); bail(); say("WATCH THE LADIES!"); } }
+}
+static void dancer_walk_pose(int i, Pose *p)
+{
+    memset(p, 0, sizeof *p);
+    float h = walker_look[i].height, a = DN[i].ph, sw = sinf(a);
+    p->torso = 3; p->hipy = 10 * sw; p->twist = -8 * sw; p->bank = 4 * sinf(a * 0.5f);
+    p->sh[0] = 26 * sw; p->sh[1] = -26 * sw; p->roll[0] = p->roll[1] = 10; p->el[0] = p->el[1] = 18;
+    solve_legs(p, h, 0.985f * h, 24 * sw, -24 * sw, 5, 0);
+    p->py += 0.02f * fabsf(sinf(a));
+}
+static int dancer_move(int i, float *k)
+{
+    float ft = (float)frame;
+    *k = fmodf(ft, 110.0f) / 110.0f;
+    return ((int)(ft / 110.0f) + i) % 6;
+}
+static void dancer_move_pose(int m, float k, float h, Pose *p)
+{
+    memset(p, 0, sizeof *p);
+    float s = sinf(k * 12.5664f), c = cosf(k * 12.5664f);
+    switch (m) {
+    case 0:   /* slow sway: weight rolls hip to hip, arms up in her hair */
+        p->torso = 6 + 5 * s; p->head = -6; p->twist = 16 * s; p->hipy = 14 * s; p->bank = 5 * s;
+        p->sh[0] = 150 + 16 * s; p->sh[1] = 150 - 16 * s; p->el[0] = p->el[1] = 58; p->roll[0] = p->roll[1] = 24;
+        solve_legs(p, h, 0.985f * h - 0.03f * fabsf(s), 10 + 18 * s, 10 - 18 * s, 6, 0);
+        break;
+    case 1:   /* look back: back to the room, one hand at her hip, one in her hair */
+        p->torso = -6 + 4 * s; p->head = -14 - 6 * s; p->twist = -20 + 10 * s; p->hipy = 8 * s;
+        p->sh[0] = 26 + 8 * s; p->sh[1] = 150 + 10 * s; p->roll[0] = 46; p->roll[1] = 20; p->el[0] = 96; p->el[1] = 70;
+        solve_legs(p, h, 0.985f * h, 12 + 10 * s, 12 - 10 * s, 6, 0);
+        break;
+    case 2:   /* chair dip: knees bend, she leans back and sweeps the floor */
+        p->torso = -26 - 6 * c; p->head = 10; p->bank = 7 * s; p->twist = 10 * s;
+        p->sh[0] = 62 + 14 * s; p->sh[1] = 62 - 14 * s; p->roll[0] = p->roll[1] = 56; p->el[0] = p->el[1] = 24;
+        solve_legs(p, h, 0.80f * h - 0.04f * c, 34 + 8 * s, 34 - 8 * s, 8, 0);
+        break;
+    case 3:   /* close sway: she is right in front of you, hands at your shoulders */
+        p->torso = 12 + 4 * s; p->head = -6; p->twist = 10 * s; p->hipy = 10 * s;
+        p->sh[0] = 80 + 8 * s; p->sh[1] = 80 - 8 * s; p->el[0] = p->el[1] = 30; p->roll[0] = p->roll[1] = 26;
+        solve_legs(p, h, 0.985f * h - 0.02f * fabsf(s), 10 + 14 * s, 10 - 14 * s, 6, 0);
+        break;
+    case 4:   /* spin: arms out, around on her heel and back to face you */
+        p->torso = 4; p->head = -4; p->bank = 4 * s;
+        p->sh[0] = 88 + 8 * s; p->sh[1] = 88 - 8 * s; p->roll[0] = p->roll[1] = 74; p->el[0] = p->el[1] = 14;
+        solve_legs(p, h, 0.985f * h - 0.03f * fabsf(s), 8 + 10 * s, 8 - 10 * s, 6, 0);
+        break;
+    default:  /* final dip: one arm high, one out, the last pose of the song */
+        p->torso = -30 + 6 * (1 - k); p->head = 12; p->bank = -8;
+        p->sh[0] = 132 + 8 * s; p->sh[1] = 70 - 6 * s; p->roll[0] = 30; p->roll[1] = 58; p->el[0] = 64; p->el[1] = 28;
+        solve_legs(p, h, 0.86f * h - 0.14f * k * h, 20, 34, 8, 0);
+        break;
+    }
+}
+static void dancer_dance_pose(int i, Pose *p)
+{
+    float k; int m = dancer_move(i, &k); Pose a, b;
+    dancer_move_pose(m, k, walker_look[i].height, &a);
+    if (k < 0.15f) {
+        dancer_move_pose((m + 5) % 6, 1.0f, walker_look[i].height, &b);
+        pose_lerp(p, &b, &a, k / 0.15f);
+    } else *p = a;
 }
 static void walkers_draw(void)
 {
-    for (int k = 0; k < 5; k++) {
-        float u, v, yaw_, a; Pose p; memset(&p, 0, sizeof p); Look *lk = &walker_look[k]; float h = lk->height;
-        if (k < 3) {
-            Walker *w = &WK[k]; if (!w->st) continue;
-            u = w->u; v = w->v; float dxu = w->st == 1 ? (w->u > 0 ? -1.0f : 1.0f) : 0, dxv = w->st == 2 ? 1.0f : 0;
-            yaw_ = atan2f(lux * dxu + lvx * dxv, luz * dxu + lvz * dxv) * DEG; a = w->ph;
-            float sw = sinf(a);
-            p.torso = 3; p.hipy = 8 * sw; p.twist = -8 * sw; p.bank = 3 * sinf(a * 0.5f);
-            p.sh[0] = 28 * sw; p.sh[1] = -28 * sw; p.roll[0] = p.roll[1] = 10; p.el[0] = p.el[1] = 18;
-            solve_legs(&p, h, 0.985f * h, 24 * sw, -24 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(a));
-        } else {
-            u = k == 3 ? -3.0f : 3.0f; v = -1.1f; yaw_ = atan2f(-lvx, -lvz) * DEG; a = frame * 0.13f + k * 2.3f;
-            p.torso = 3 + 3 * sinf(a * 2); p.bank = 7 * sinf(a); p.hipy = 20 * sinf(a * 0.5f + 1); p.twist = -10 * sinf(a * 0.5f + 1);
-            p.sh[0] = 150 + 18 * sinf(a * 1.3f); p.roll[0] = 18; p.el[0] = 15; p.sh[1] = 55 + 35 * sinf(a * 1.1f + 2); p.roll[1] = 30 + 10 * sinf(a); p.el[1] = 35;
-            solve_legs(&p, h, 0.985f * h, 3 + 5 * sinf(a), 3 - 5 * sinf(a), 6, 0); p.py += 0.015f * sinf(a * 2);
-        }
-        float x, z; wk_world(u, v, &x, &z);
-        glPushMatrix(); glTranslatef(x * SC, wk_y() * SC, z * SC);
-        draw_wrestler(lk, 0, 0, yaw_, &p, 20 + k);
+    for (int k = 0; k < DANCER_N; k++) {
+        Dancer *d = &DN[k]; Pose pw, pd, p;
+        dancer_walk_pose(k, &pw); dancer_dance_pose(k, &pd);
+        float b = d->speed / 0.032f; if (b > 1) b = 1; if (b < 0) b = 0;
+        pose_lerp(&p, &pd, &pw, b);
+        float yaw_ = d->yaw, kk; int m = dancer_move(k, &kk);
+        if (m == 4) yaw_ += (1.0f - b) * 360.0f * (kk * kk * (3.0f - 2.0f * kk));
+        float gy = dancer_ground(d->x, d->z);
+        glPushMatrix(); glTranslatef(d->x * SC, gy * SC, d->z * SC);
+        draw_wrestler(&walker_look[k], 0, 0, yaw_, &p, 20 + k);
         glPopMatrix(1);
     }
 }
@@ -2582,8 +2686,7 @@ static int skate_game(void)
                     {   /* PED PROPS: Y on the ground next to a walker (this frame is a prop throw, not a flip) */
                         int ped_near = 0;
                         if (CAMP_N && CAMP_I == 2) {
-                            for (int k = 0; k < 3; k++) if (WK[k].st) { float wx, wz; wk_world(WK[k].u, WK[k].v, &wx, &wz); float ddx = wx - sx, ddz = wz - sz; if (ddx * ddx + ddz * ddz < 1.5f) ped_near = 1; }
-                            for (int k = 0; k < 2; k++) { float wx, wz; wk_world(k ? 3.0f : -3.0f, -1.1f, &wx, &wz); float ddx = wx - sx, ddz = wz - sz; if (ddx * ddx + ddz * ddz < 1.5f) ped_near = 1; }
+                            for (int k = 0; k < DANCER_N; k++) { float ddx = DN[k].x - sx, ddz = DN[k].z - sz; if (ddx * ddx + ddz * ddz < 1.5f) ped_near = 1; }
                         }
                         if (ped_near && (kd & K_FLIP)) add_misc(22);
                     if ((kd & K_FLIP) && !manual && spd > 0.04f && !ped_near) {                         // flat ground flip: pop and flip together

@@ -1,3 +1,25 @@
+## 2026-12-17 - Freebuff - WP-7.144: Tony Soprano Bada Bing dancers
+
+- Owner asked for the Bada Bing dancers in Tony Soprano to be curvier like the ICW female wrestlers, with
+  strip-club dance moves, human movement instead of flying around the park, four of them, and Pac-Man ghost
+  following: one follows the player and three follow other dancers.
+- `skate3d.c`: replaced the five old walkers (three walk-ins + two static dancers) with four `DANCER_N` dancers
+  using Ronda's curvy ICW build (1.22-1.28), heights 0.92-0.95, four hairstyles and bikinis. `walkers_tick()`
+  moves dancer 0 to the player's right side (`sx + fz*2.4`, ...) and dancers 1..3 to 1.35 m behind the dancer
+  before them, at about 1.9 m/s with a 5 deg/frame turn limit, `surf()` ground following and +/-60 degree
+  steering around ramps/blocks. `dancer_walk_pose()` is a human walk; `dancer_move_pose()` adapts ICW
+  `lap_pose()`'s six moves (slow sway, look back, chair dip, close sway, spin, final dip) to standing dancers;
+  `walkers_draw()` blends walk and dance by speed. Touching still bails; the ped-prop check uses all four.
+- Seen in headless DeSmuME on level 3 (Bada Bing): `DN` shows dancer 0 following the player and dancers 1..3
+  trailing the dancer before them; they arc around the centre ramp and stop to dance in a line. Release ROM
+  `glorified_crew.nds` 811,396 B md5 52859d9610d9199d6800e05813e8c808, template `nr_skate3d.nds` 811,396 B md5
+  d46023762918b64fab3e6c11a8dfd1ad. Shots `tony_bada_bing_dancers_walk.png`,
+  `tony_bada_bing_dancers_dance.png`, `tony_bada_bing_dancers_dance2.png`.
+- Tests: `test_skate_levels.js` adds two WP-7.144 checks; pack zip rebuilt
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,839,765 B md5 facab7ce9f1eb6cc489eb378c493b41b,
+  `unzip -t` clean, Tony NDS inside matches), DS ROM copied.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play. N64 `.z64` and ICW source unchanged.
+
 ## 2026-12-17 - Freebuff - WP-7.143: Tony Soprano cut scene photo portraits and new face-wrap hair
 
 - The owner uploaded six cut scene photos to the repo root (`tony cutscene.jpg`, `Chris cutscene.webp`,

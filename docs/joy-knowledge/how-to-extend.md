@@ -318,3 +318,16 @@ shield test turns that into the direction of the blow and blocks it when it come
    maps, approximate 3D heads and the five dialogue portraits side by side.
 4. Check a cut scene: build with `-DCS_TEST=1..4` (see WP-7.141), run `ds/tools/dsrun.py` with shots around frames
    500 (1/4), 750 (2/4) and 1100 (3/4, Tony); remove the define and rebuild for release.
+
+## Change the Tony Soprano Bada Bing dancers (WP-7.144)
+
+1. Looks: edit `bik`, `skn`, `hr`, `bld`, `hgt` and `hs` in `make_walkers()` in
+   `ds/engine/skate3d/source/skate3d.c`. Builds 1.22..1.28 match Ronda's curvy ICW female-wrestler build.
+2. Following: in `walkers_tick()`, dancer 0's target is the player's right side (`sx + fz * 2.4`, ...); dancers
+   1..3 target `DN[k - 1]` minus 1.35 m along its heading plus a side offset. Change `DANCER_N` only with the
+   `DN`, `walker_look` and `make_walkers` arrays.
+3. Dance moves: edit `dancer_move_pose()` (six cases, `case 0..5`); `dancer_move()` sets the 110-frame slot.
+   Use `solve_legs()` for legs so the feet stay on the ground.
+4. Check level 3 (Bada Bing) in DeSmuME with `ds/tools/skatebot.py` (`start_game(level=2)`, tap B to skip the cut
+   scene, wait for `cs_play == 0`, then `place()`); read `DN` (6 floats + int per dancer) to confirm the follower
+   chain, and run `node ds/tests/test_skate_levels.js`.

@@ -350,3 +350,11 @@ CAUSE: the dialogue card cropped the 64x64 face wrap through face_to_portrait (3
 FIX: crop 92x92 portraits directly from the owner's cut scene photos (SKPORTRAIT_0..4) and blit them 1:1; regenerate 128x128 face maps with a wider front window (u 38..90, v 20..124), natural hairlines (Tony/Chris/Vito brown, Tony/Vito grey temples, Paulie dark top with silver wings, Junior bald with rounded black glasses), edge-matched back/side hair and face2x=1 in crew_style().
 VERIFY: DeSmuME CS_TEST builds 1..4 and the release flow: dialogue cards show clear photos of Chris, Junior, Paulie, Vito and Tony; 3D actors show brown/dark hair, Paulie's grey wings and Junior's bald head with glasses; release ROM 809,348 B md5 fa427252440a7cb95ce6ab17a3e81448. Shots tony_cutscene_*.png, tony_new_faces.png.
 ```
+
+```
+PROBLEM: The Bada Bing girls in the Tony Soprano park were thin, moved fast in straight lines and popped in and out; the owner wanted four curvy dancers with strip-club moves, human movement and Pac-Man ghost following.
+CONTEXT: ds/engine/skate3d, WP-7.144; make_walkers(), Walker WK, walkers_tick()/walkers_draw() in skate3d.c.
+CAUSE: five old Walker entries (three walk-ins and two static dancers) moved with 0.05 u/frame (about 12 m/s) and hidden reset states, used build 0.9, and had a simple swing/dance pose; there was no follower target chain.
+FIX: four DANCER_N dancers with Ronda's curvy ICW build (1.22-1.28), six strip-club moves adapted from ICW lap_pose, human-speed walk cycle (~1.9 m/s), ground-following surf() movement with +/-60 degree steering around ramps/blocks, and a Pac-Man ghost chain: dancer 0 targets the player's right side, dancers 1..3 target 1.35 m behind the dancer before them.
+VERIFY: DeSmuME release ROM 811,396 B md5 52859d9610d9199d6800e05813e8c808 on level 3: four curvy dancers; DN data shows the chain; walking around the centre ramp and dancing in a line; shots tony_bada_bing_dancers_walk.png, tony_bada_bing_dancers_dance.png, tony_bada_bing_dancers_dance2.png. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged.
+```

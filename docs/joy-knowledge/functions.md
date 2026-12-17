@@ -345,3 +345,25 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   makes the 128 map, `build_portrait()` crops the cut scene photos to 92x92 with contrast/colour/unsharp, and
   `quant555()` uses a 4x4 Bayer dither. `SKATE_FACE_PREVIEW=path` writes a check sheet (maps, approximate 3D heads,
   portraits).
+
+## Tony Soprano Bada Bing dancers (WP-7.144)
+
+- `make_walkers()` builds `walker_look[DANCER_N]` (`DANCER_N` 4): four `fem=1`, `bikini=1`, `sleeveless=1`
+  dancers with builds 1.22..1.28 (Ronda's ICW female-wrestler build), heights 0.92..0.95 and four hairstyles
+  (`HAIR_CURLY`, `HAIR_LONG`, `HAIR_PONY`, `HAIR_BUN`). `walker_look` is still built in `set_sk_look()`.
+- `Dancer DN[4]` holds x, z, yaw, speed, ph, avoid and avoid_dir. `walkers_reset()` starts them at
+  (-12.6, 0.6), (-9.8, 2.2), (12.6, 0.6) and (9.8, -1.2) on the Bada Bing park level (`CAMP_I == 2`).
+- `walkers_tick()` implements the Pac-Man ghost target chain: dancer 0 (Blinky) targets the player's right
+  side (`sx + fz * 2.4`, `sz - fx * 2.4`, where `fx/fz` is the player's heading); dancers 1..3 target a point
+  1.35 m behind the dancer before them with a small alternating side offset. Speed is capped at 0.032 m/frame
+  for the leader and 0.030 m/frame for followers (about 1.8-1.9 m/s), with acceleration and a 5 degree/frame turn
+  limit. `dancer_ground()` uses `surf()` so they follow ramps and stay on the ground; a blocked step tries +/-60
+  degrees and sets `avoid`/`avoid_dir` for 28 frames to arc around ramps and blocks. Bounds are `AX - 4` and
+  `AZ - 6`. Touching a dancer still bails with `WATCH THE LADIES!`; the ped-prop check in the input loop uses
+  all four.
+- Movement and dance poses: `dancer_walk_pose()` is a human walk cycle (hip sway, arm swing, `solve_legs`);
+  `dancer_move_pose()` adapts ICW `lap_pose()`'s six moves (slow sway, look back, chair dip, close sway, spin,
+  final dip) to standing dancers with `solve_legs` keeping the feet on the ground; `dancer_move()` gives each
+  dancer a 110-frame move slot and `dancer_dance_pose()` blends the previous move for the first 15%.
+  `walkers_draw()` blends walk and dance poses by speed, adds the spin yaw for move 4, and draws at
+  `dancer_ground()` height.

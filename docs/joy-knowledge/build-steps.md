@@ -267,3 +267,16 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    3/4); the bottom card must show the photo portrait and the 3D actors must show the new hair. Rebuild without
    `DEFINES` for release.
 4. Run `node ds/tests/test_skate_levels.js` (two WP-7.143 checks) and `node ds/tests/test_rom_markers.js`.
+
+## Tony Soprano Bada Bing dancer checks (WP-7.144)
+
+1. Build DS from `ds/engine/skate3d` with BlocksDS, then `node tools/build_soprano.js` from `ds/`; the release ROM
+   is 811,396 B (the four full dancer models add about 2 KB over WP-7.143).
+2. Run level 3 (Bada Bing) with `ds/engine/skate3d/build/nr_skate3d.elf` and the release ROM: start with
+   `skatebot.Bot.start_game(level=2)`, tap `B` to skip the cut scene, wait until `cs_play == 0 && scene == 0 &&
+   timer > 0`, then `place(-12, 12, 0, 0)`. Read `DN` (each `Dancer` is 6 floats + int = 28 bytes) to check that
+   dancer 0 follows the player's right side and dancers 1..3 follow the dancer before them; they should arc around
+   the centre ramp, stop and dance in a line, and walk at about 0.03 m/frame.
+3. Shots `ds/artifacts/tony_soprano_pro_skater/screens/tony_bada_bing_dancers_walk.png`,
+   `tony_bada_bing_dancers_dance.png`, `tony_bada_bing_dancers_dance2.png`.
+4. Run `node ds/tests/test_skate_levels.js` (two WP-7.144 checks) and `node ds/tests/test_rom_markers.js`.

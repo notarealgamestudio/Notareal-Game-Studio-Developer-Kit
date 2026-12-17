@@ -2259,16 +2259,18 @@ static int ending_due(void)
 }
 static Look sk_look;
 static const unsigned short *const SKFACE_TAB[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
+static const unsigned short *const SKPORTRAIT_TAB[5] = { SKPORTRAIT_0, SKPORTRAIT_1, SKPORTRAIT_2, SKPORTRAIT_3, SKPORTRAIT_4 };
 static int sk_face_tex(int who)
 {
     static int ftex[5];
     if (who < 0 || who > 4) who = 0;
-    if (!ftex[who]) ftex[who] = load_tex(SKFACE_TAB[who], 64, 64, 1);   /* direct 16-bit texture (cached: 8 KB each) */
+    if (!ftex[who]) ftex[who] = load_tex(SKFACE_TAB[who], SKFACE_W, SKFACE_W, 1);   /* direct 16-bit texture (cached: 32 KB each) */
     return ftex[who];
 }
 /* Glorified Crew look: 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito. Used by the skater AND the level cut scenes,
- * so the faces in play match the faces in the dialogue cards. Hair per the owner: Tony, Chris and Vito have brown
- * hair; Junior is bald; Paulie has black hair on top with grey streaks at the sides (the wraps carry the same notes). */
+ * so the faces in play match the faces in the dialogue cards. Hair per the owner's cut scene photos: Tony, Chris and
+ * Vito have short brown hair (Tony and Vito with grey at the temples); Junior is bald with black glasses; Paulie has
+ * dark swept-back hair with silver wings at the sides. */
 static void crew_style(Look *lk, int who)
 {
     if (who < 0 || who > 4) who = 0;
@@ -2291,6 +2293,7 @@ static void crew_style(Look *lk, int who)
         lk->accent = RGB15(31, 24, 4); lk->skin = RGB15(29, 22, 16); lk->hair = lk->hair2 = RGB15(14, 9, 5); lk->hairstyle = HAIR_SHORT; break;
     }
     lk->goatee = who == 3 ? 1 : 0;
+    lk->face2x = 1;                     /* 128x128 photo face map: the head mesh uses the 2x texture coordinates */
     lk->faceTex = sk_face_tex(who);
 }
 static void set_sk_look(void)
@@ -3440,7 +3443,8 @@ static void cutscene(void)
  *   4 Waste Management - Vito offers Tony all his money for the last 5 pieces of gabagool
  * The recorded sets are reused (scene 1 pool/lawn, scene 2 club, scene 3 pork store street); the skater is hidden
  * and two actors plus the props are drawn live from extras_level_cutscene(). The bottom screen shows the speaker's
- * portrait and line: A / touch = next line, B / START = skip the whole scene; lines also advance on their own. */
+ * photo portrait (cropped from the owner's cut scene photos) and line: A / touch = next line, B / START = skip the
+ * whole scene; lines also advance on their own. */
 typedef struct { unsigned char who; const char *text; } CsTalk;   /* who: 0 Tony, 1 the level's friend */
 static const CsTalk CS_TALK[4][4] = {
     { { 1, "TONY! THE WIND BLEW MY MONEY ALL OVER NORTH CALDWELL!" },
@@ -3577,7 +3581,6 @@ static void cs_draw_wrapped(const char *s, int x, int y, int maxpx, u16 col)
 static void cs_dialog_paint(int lvl, int who, const char *text, int li, int n)
 {
     u16 *real = fb; fb = ui_back;
-    static u16 port[46 * 46];
     int tony = who == 0;
     const char *speaker = tony ? "TONY" : CS_FRIEND[lvl & 3];
     int face = tony ? 0 : CS_FACE[lvl & 3];
@@ -3586,19 +3589,16 @@ static void cs_dialog_paint(int lvl, int who, const char *text, int li, int n)
     fill_rect(fb, 0, 21, 256, 22, RGB15(31, 26, 8));
     draw_text_c(fb, font_big_bin, 128, 4, "TONY SOPRANO PRO SKATER", RGB15(31, 26, 6));
     draw_text_c(fb, font_ui_bin, 128, 27, CS_LVL[lvl & 3], RGB15(24, 24, 28));
-    fill_rect(fb, 6, 39, 102, 136, tony ? RGB15(28, 22, 5) : RGB15(14, 18, 24));
-    fill_rect(fb, 8, 41, 100, 134, RGB15(5, 5, 8));
-    face_to_portrait(SKFACE_TAB[face], port);
-    for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) {
-        u16 c = port[y * 46 + x] | 0x8000;
-        int dx = 10 + x * 2, dy = 43 + y * 2;
-        fb[dy * 256 + dx] = c; fb[dy * 256 + dx + 1] = c; fb[(dy + 1) * 256 + dx] = c; fb[(dy + 1) * 256 + dx + 1] = c;
-    }
-    fill_rect(fb, 108, 39, 250, 59, RGB15(13, 10, 5));
-    draw_text(fb, font_big_bin, 113, 43, speaker, tony ? RGB15(31, 26, 6) : RGB15(20, 27, 31));
+    fill_rect(fb, 6, 39, 110, 143, tony ? RGB15(28, 22, 5) : RGB15(14, 18, 24));
+    fill_rect(fb, 8, 41, 108, 141, RGB15(5, 5, 8));
+    { const unsigned short *por = SKPORTRAIT_TAB[face];
+      for (int y = 0; y < SKPORTRAIT_W; y++) for (int x = 0; x < SKPORTRAIT_W; x++)
+          fb[(45 + y) * 256 + 12 + x] = por[y * SKPORTRAIT_W + x] | 0x8000; }
+    fill_rect(fb, 114, 39, 250, 59, RGB15(13, 10, 5));
+    draw_text(fb, font_big_bin, 119, 43, speaker, tony ? RGB15(31, 26, 6) : RGB15(20, 27, 31));
     fill_rect(fb, 228, 44, 248, 54, RGB15(8, 8, 12));
     { char pg[8]; pg[0] = '0' + (li + 1); pg[1] = '/'; pg[2] = '0' + n; pg[3] = 0; draw_text_c(fb, font_ui_bin, 238, 45, pg, RGB15(26, 26, 30)); }
-    cs_draw_wrapped(text, 110, 65, 136, RGB15(29, 29, 31));
+    cs_draw_wrapped(text, 116, 65, 130, RGB15(29, 29, 31));
     fill_rect(fb, 0, 152, 256, 153, RGB15(31, 26, 8));
     draw_text_c(fb, font_ui_bin, 128, 163, "A: NEXT LINE    B: SKIP SCENE", RGB15(24, 22, 12));
     fb = real; ui_flip(fb);

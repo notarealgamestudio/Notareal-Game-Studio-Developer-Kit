@@ -255,3 +255,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    `1000-1006:START,1300-1306:START,1600-1606:A,2200-2206:B,2960-3200:LEFT,3260-3272:Y` and shots around
    3000 (BANKED!) and 3272/3300 (KICKFLIP callout). Shots are about a game frame behind the state.
 4. Run `node ds/tests/test_rom_markers.js` and `node ds/tests/test_skate_levels.js`.
+
+## Tony Soprano cut scene photo and hair checks (WP-7.143)
+
+1. Regenerate: `python3 ds/tools/gen_skate_faces.py` (from the repo root) writes `source/skate_faces.h`; check
+   `SKFACE_W 128`, `SKPORTRAIT_W 92`, five `SKFACE_n[16384]` and five `SKPORTRAIT_n[8464]` arrays.
+2. Build DS from `ds/engine/skate3d` with BlocksDS, then `node tools/build_soprano.js` from `ds/`; the release ROM
+   grows to about 809 KB (the 128x128 wraps add 160 KB of texture data and the portraits 85 KB).
+3. Cut scenes: build with `DEFINES="-DCS_TEST=1"` .. `4` (delete `build/nr_skate3d/source/skate3d.c.o` first) and
+   run `ds/tools/dsrun.py` for 900-1400 frames with shots at 500 (friend line 1/4), 750 (line 2/4) and 1100 (Tony
+   3/4); the bottom card must show the photo portrait and the 3D actors must show the new hair. Rebuild without
+   `DEFINES` for release.
+4. Run `node ds/tests/test_skate_levels.js` (two WP-7.143 checks) and `node ds/tests/test_rom_markers.js`.

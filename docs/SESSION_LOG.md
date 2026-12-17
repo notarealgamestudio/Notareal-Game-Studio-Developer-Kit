@@ -1,3 +1,26 @@
+## 2026-12-17 - Freebuff - WP-7.143: Tony Soprano cut scene photo portraits and new face-wrap hair
+
+- The owner uploaded six cut scene photos to the repo root (`tony cutscene.jpg`, `Chris cutscene.webp`,
+  `Juniorcutscene.webp`, `vito cutscenes.jpg`, `paulie cutscene.jpg`, `paulir cutscene 2.jpg`) and asked for the
+  dialogue pictures to use them instead of the face wrap crop, with better hair so the actors are recognisable.
+- `ds/tools/gen_skate_faces.py` rewritten: `SKPORTRAIT_0..4` are 92x92 RGB555 portraits cropped from the cut scene
+  photos (Tony, Junior, Paulie from `paulir cutscene 2.jpg`, Chris, Vito) with contrast/colour/unsharp and a Bayer
+  dither; `SKFACE_0..4` are now 128x128 cylindrical maps with the face window at u 38..90 / v 20..124, natural
+  hairlines (Tony/Chris/Vito short brown, Tony/Vito grey temples, Paulie dark swept-back top with silver wings,
+  Junior bald with rounded black glasses), edge-matched back/side hair and a nape cap. `SKATE_FACE_PREVIEW=path`
+  writes a check sheet.
+- `ds/engine/skate3d/source/skate3d.c`: `cs_dialog_paint()` blits the 92x92 `SKPORTRAIT_TAB[face]` 1:1 at (12, 45)
+  in the 104x104 frame (x 6..109, y 39..142), text at x 116 width 130, and no longer calls `face_to_portrait`;
+  `sk_face_tex()` loads 128x128 and `crew_style()` sets `lk->face2x = 1` so `wrestler.c` uses 2x texture coordinates.
+- Seen in headless DeSmuME: CS_TEST builds 1..4 showed the Chris, Junior, Paulie and Vito photo cards and the new
+  3D hair; the release flow showed Chris 1/4..2/4 and Tony 3/4..4/4 with clear photo portraits; release ROM
+  `glorified_crew.nds` 809,348 B md5 fa427252440a7cb95ce6ab17a3e81448, template `nr_skate3d.nds` 809,348 B md5
+  9d10e3016505b9e32c3e089af69718c1. Shots `tony_cutscene_*.png`, `tony_new_faces.png`.
+- Tests: `test_skate_levels.js` adds two WP-7.143 source/header checks (50 passed, 1 pre-existing N64 template mtime
+  failure); `test_rom_markers.js` 52 ok. Pack zip rebuilt (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip`
+  7,837,575 B md5 103494c1f1723b3c4382dc2e5b55a2b7, `unzip -t` clean, Tony NDS inside matches), DS ROM copied.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play. N64 `.z64` and ICW source unchanged.
+
 ## 2026-12-17 - Freebuff - WP-7.142: Tony Soprano DS THPS-style trick recognition, live move callout and spin naming
 
 - Compared `docs/THPS_REFERENCE.md`, `docs/research/sk8land/MOVES_AND_RIG.md` and the DS skater: Tony Soprano DS

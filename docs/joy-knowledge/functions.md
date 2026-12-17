@@ -328,3 +328,20 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   z -0.21 (inside the 0.2 near plane); `ov_rect` and `ov_text` emit the strip and glyph quads; `trick_overlay()` is
   called at the end of `skate_draw()` before `glFlush(0)`. The strip is y 138..192: row 1 move name + points, row 2
   combo tally or base x tricks.
+
+## Tony Soprano cut scene photo portraits and face-wrap hair (WP-7.143)
+
+- `SKPORTRAIT_TAB[5]` in `skate3d.c` (from `skate_faces.h`, 92x92 RGB555 `SKPORTRAIT_0..4`, `SKPORTRAIT_W` 92):
+  Tony, Junior, Paulie, Chris and Vito dialogue photos cropped from the owner's cut scene photos in the repo root
+  (`tony cutscene.jpg`, `Juniorcutscene.webp`, `paulir cutscene 2.jpg`, `Chris cutscene.webp`, `vito cutscenes.jpg`).
+  `cs_dialog_paint()` blits the 92x92 portrait 1:1 at (12, 45) inside the 104x104 frame (x 6..109, y 39..142);
+  text starts at x 116 with width 130. It no longer calls `face_to_portrait(SKFACE_TAB[face])`.
+- `SKFACE_0..4` are 128x128 (`SKFACE_W` 128) cylindrical maps: `sk_face_tex()` loads 128x128 and `crew_style()`
+  sets `lk->face2x = 1`, so `wrestler.c` uses 2x texture coordinates and skips the old nose/goatee boxes. The face
+  window is u 38..90, v 20..124; hair is painted only above a natural hairline (Tony/Chris/Vito short brown, Tony
+  and Vito grey temples; Paulie dark swept-back top with silver wings; Junior bald with rounded black glasses);
+  the back and sides use the window edge colours plus a hair cap down to the nape.
+- `ds/tools/gen_skate_faces.py` writes both sets: `hairify()` paints hair/glasses on the 1024 wrap, `build_wrap()`
+  makes the 128 map, `build_portrait()` crops the cut scene photos to 92x92 with contrast/colour/unsharp, and
+  `quant555()` uses a 4x4 Bayer dither. `SKATE_FACE_PREVIEW=path` writes a check sheet (maps, approximate 3D heads,
+  portraits).

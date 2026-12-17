@@ -342,3 +342,11 @@ CAUSE: The first draw switched the shared projection to glOrtho and restored per
 FIX: Build the 256x128 GL_RGB256 font atlas once from font_ui_bin and draw the strip and glyphs through the existing perspective camera at z -0.21, inside the 0.2 near plane, mapping 256x192 to the view rectangle with ovx/ovy; draw before glFlush(0) with no matrix switch.
 VERIFY: DeSmuME release ROM 602,500 B md5 f2368736288d57dd5088687a2dc637b7: cut scene skip into North Caldwell showed BANKED! (+290, BASE 145 x 2 TRICKS) and KICKFLIP (+150, COMBO 150 x 1 = 150) on the top screen; debug shots show DOUBLE/TRIPLE, spins and BAIL!/COMBO LOST with no scene overlap. Shots tony_trick_callout.png, tony_banked_callout.png, tony_bail_callout.png.
 ```
+
+```
+PROBLEM: Tony Soprano cut scene dialogue portraits were blurry and hard to recognise, and the 3D actors' hair looked like flat caps that covered the forehead.
+CONTEXT: ds/engine/skate3d, WP-7.143; cs_dialog_paint(), gen_skate_faces.py, skate_faces.h.
+CAUSE: the dialogue card cropped the 64x64 face wrap through face_to_portrait (30x46 face squeezed then doubled), and the generator painted a flat hair cap down to 25% of the portrait height in a 30x46 window, covering the forehead and eyes; the 3D map was only 64x64.
+FIX: crop 92x92 portraits directly from the owner's cut scene photos (SKPORTRAIT_0..4) and blit them 1:1; regenerate 128x128 face maps with a wider front window (u 38..90, v 20..124), natural hairlines (Tony/Chris/Vito brown, Tony/Vito grey temples, Paulie dark top with silver wings, Junior bald with rounded black glasses), edge-matched back/side hair and face2x=1 in crew_style().
+VERIFY: DeSmuME CS_TEST builds 1..4 and the release flow: dialogue cards show clear photos of Chris, Junior, Paulie, Vito and Tony; 3D actors show brown/dark hair, Paulie's grey wings and Junior's bald head with glasses; release ROM 809,348 B md5 fa427252440a7cb95ce6ab17a3e81448. Shots tony_cutscene_*.png, tony_new_faces.png.
+```

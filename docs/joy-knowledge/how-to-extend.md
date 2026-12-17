@@ -304,3 +304,17 @@ shield test turns that into the direction of the blow and blocks it when it come
    double row for another base, add the row in `ds/shared/skate_tricks.h` and a matching case in `double_flip()`.
 4. Test: build the release ROM, run the normal flow with `ds/tools/dsrun.py` and check `ds/tests/test_skate_levels.js`
    (source checks) and `ds/tests/test_rom_markers.js` (callout strings in the ROM).
+
+## Change the Tony Soprano cut scene photos or 3D hair (WP-7.143)
+
+1. Dialogue photos: replace the cut scene photos in the repo root (`tony cutscene.jpg`, `Chris cutscene.webp`,
+   `Juniorcutscene.webp`, `vito cutscenes.jpg`, `paulir cutscene 2.jpg`) and adjust the square crop boxes in `cups`
+   in `ds/tools/gen_skate_faces.py`; run `python3 ds/tools/gen_skate_faces.py` from the repo root.
+2. 3D hair and glasses: edit `spec` (hair colour, hairline `hl/mid/side`, `peak/recede`, `grey`, Paulie `wing`) and
+   `glasses_junior()` in the same script; it writes the 128x128 wraps and 92x92 portraits to
+   `ds/engine/skate3d/source/skate_faces.h`. Rebuild `ds/engine/skate3d` and run `node tools/build_soprano.js`
+   from `ds/`.
+3. Preview without a ROM: `SKATE_FACE_PREVIEW=/tmp/faces.png python3 ds/tools/gen_skate_faces.py` writes the five
+   maps, approximate 3D heads and the five dialogue portraits side by side.
+4. Check a cut scene: build with `-DCS_TEST=1..4` (see WP-7.141), run `ds/tools/dsrun.py` with shots around frames
+   500 (1/4), 750 (2/4) and 1100 (3/4, Tony); remove the define and rebuild for release.

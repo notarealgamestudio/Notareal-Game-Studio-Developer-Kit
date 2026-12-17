@@ -3308,6 +3308,25 @@
    "owner": "freebuff",
    "updated": "2026-12-16",
    "notes": "Done: 7 new jobs (AUTO GARAGE HAND $48/7 days, LAUNDRY CREW $32/7, FARM HAND $34/7 in three farm rooms, CLUB STAFF $36/7, BELT SHOP HAND $46/14, PAWN SHOP CLERK $38/7, PIZZA CREW $34/7) with HELP WANTED signs and shift markers in Blocks, West End, Route 9, South Farm/Far Field, Ponyville and Plaza (13 jobs total). 6 rentable homes in HOMES: 3 apartments (Block 7 $300/$50, Lakewood Lofts $350/$60, West End Apts $250/$40) and 3 houses (Maple St Houses $400/$70, House 9 $350/$60, Creek House $300/$55), packed in saved apartment byte bit0+bits1-3 (456-B SaveData unchanged); legacy apartment==1 maps to Block 7; new room 29 YOUR HOUSE shares apt_fill. Fixed auses[10] overflow, U_BED solo-sleep rcopy bug and near_u last-marker bug that blocked close job signs. audit_town.py checks room ids, job tables/signs/shifts and homes; town_geom_pool 16000 words (max measured 9581 South Farm). DeSmuME: every new sign hires and every shift banks the right wage, same-day guard and payday work; rentals charge deposits and rent, missed rent clears the home, own house door enters room 29, house bed/sleep/arrange/partner dance work; release ROM 2,281,860 B md5 ea96aca867596ae7b704ec318fb56736 boots to slot picker; pack zip rebuilt; docs/tests pass."
+  },
+  {
+   "id": "WP-7.141",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater: level-opening cut scenes and the owner's new face wraps",
+   "start_from": [
+    "ds/engine/skate3d",
+    "ds/tools/gen_skate_faces.py"
+   ],
+   "deliverable": "A skippable cut scene at the start of each of the four campaign levels (Chris/North Caldwell money, Junior/Satriale's gabagool, Paulie/Bada Bing money, Vito/Waste Management last 5 gabagool) using the level characters, and the owner's five new face wraps installed on Tony, Junior, Paulie, Chris and Vito (Junior bald with big thick glasses, Paulie black hair on top with grey side streaks, Tony/Chris/Vito brown hair)",
+   "done_when": "each campaign level opens with its own cut scene with the right characters and dialogue and can be skipped; all five skaters show the new face wraps with the requested hair and glasses; the DS ROM builds, boots and shows the cut scenes and faces in DeSmuME; the pack zip, docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.140"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-17",
+   "notes": "Claimed 2026-12-17 by Freebuff. Owner uploaded the five face files to main in d7928059 (tony/junior/paulie/chris/vito); merged."
   }
  ]
 }

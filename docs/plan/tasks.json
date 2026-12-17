@@ -3404,10 +3404,10 @@
    "depends": [
     "WP-7.144"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-17",
-   "notes": "2026-12-17: claimed; removing the BANKED! top-screen callout and the dark overlay panel behind the callout text."
+   "notes": "2026-12-17: ds/engine/skate3d/source/skate3d.c bank() no longer sets the top-screen BANKED! callout (bottom screen still shows base x count = total); trick_overlay() lost the BANKED! branch, ov_rect() panel and colour bar; ov_text() draws a 1px black drop shadow pass then the coloured glyph so the callout is transparent behind the letters; removed bank_base/bank_mult. Seen in DeSmuME on the release ROM (North Caldwell): KICKFLIP +150 / COMBO 160 x 2 = 320 over the pavement with no dark panel; combo banked to score 840 with call_name never BANKED! and call_bank 0; shot tony_trick_callout_transparent.png. Release ROM 811,396 B md5 0561ecec8b4e7eecf34b5d44b31072ab, template md5 6f93015a0f3854625d3be070f2bec17f; pack zip 7,839,280 B md5 32b197f0d34114d1704e9a39beb6cbaa. test_skate_levels adds one WP-7.145 check (53 pass, 1 pre-existing N64 mtime fail); test_rom_markers 48 ok; test_fixes 25; test_knowledge 41; test_packfile 14. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged."
   }
  ]
 }

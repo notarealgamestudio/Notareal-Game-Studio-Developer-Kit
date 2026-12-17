@@ -358,3 +358,11 @@ CAUSE: five old Walker entries (three walk-ins and two static dancers) moved wit
 FIX: four DANCER_N dancers with Ronda's curvy ICW build (1.22-1.28), six strip-club moves adapted from ICW lap_pose, human-speed walk cycle (~1.9 m/s), ground-following surf() movement with +/-60 degree steering around ramps/blocks, and a Pac-Man ghost chain: dancer 0 targets the player's right side, dancers 1..3 target 1.35 m behind the dancer before them.
 VERIFY: DeSmuME release ROM 811,396 B md5 52859d9610d9199d6800e05813e8c808 on level 3: four curvy dancers; DN data shows the chain; walking around the centre ramp and dancing in a line; shots tony_bada_bing_dancers_walk.png, tony_bada_bing_dancers_dance.png, tony_bada_bing_dancers_dance2.png. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged.
 ```
+
+```
+PROBLEM: Tony Soprano Pro Skater said BANKED! after every move and had a big dark panel behind the trick callout words on the top screen.
+CONTEXT: ds/engine/skate3d, WP-7.145; bank(), ov_text(), trick_overlay() in skate3d.c.
+CAUSE: bank() set call_name to BANKED! with call_t 130 and call_bank 1; trick_overlay drew a near-opaque POLY_ALPHA(29) dark rectangle at y 138..192 with a colour bar.
+FIX: remove the BANKED top-screen callout from bank() (bottom screen still shows the base x count = total message) and delete the BANKED branch, ov_rect panel and colour bar from trick_overlay so only letters draw over the 3D view; ov_text adds a 1px black drop shadow pass before the coloured glyphs.
+VERIFY: DeSmuME release ROM 811,396 B md5 0561ecec8b4e7eecf34b5d44b31072ab, template md5 6f93015a0f3854625d3be070f2bec17f: KICKFLIP +150 and COMBO 160 x 2 = 320 over the pavement with no dark panel; PERFECT LANDING banked to score 840; call_name never BANKED! and call_bank always 0 over 120 frames; shot tony_trick_callout_transparent.png. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged.
+```

@@ -1,3 +1,23 @@
+## 2026-12-17 - Freebuff - WP-7.145: Tony Soprano trick callout without BANKED and transparent background
+
+- Owner asked why Tony Soprano Pro Skater keeps saying BANKED after every move (did not like it) and asked for the
+  big black wall behind the trick words on the top screen to be transparent behind the letters.
+- `ds/engine/skate3d/source/skate3d.c`: `bank()` no longer sets a top-screen callout (`call_name`/`call_t`/`call_bank`
+  stay on the last trick or bail); the bottom screen still shows the `base x count = total` message. Removed the
+  `BANKED!` branch and styling from `trick_overlay()`, deleted `ov_rect()` and the near-opaque `POLY_ALPHA(29)`
+  dark panel and colour bar, and removed `bank_base`/`bank_mult`. `ov_text()` now draws each glyph twice: a 1 px
+  black drop shadow then the coloured letter, so the text stays readable directly over the 3D view.
+- Seen in headless DeSmuME on the release ROM (North Caldwell): `KICKFLIP +150` and `COMBO 160 x 2 = 320` drawn over
+  the pavement with no dark panel; `PERFECT LANDING` combo banked to score 840, `call_name` was never `BANKED!`
+  and `call_bank` stayed 0; a second trick (INDY) also never showed BANKED! over 120 frames. Release ROM
+  `glorified_crew.nds` 811,396 B md5 0561ecec8b4e7eecf34b5d44b31072ab, template `nr_skate3d.nds` 811,396 B md5
+  6f93015a0f3854625d3be070f2bec17f. Shot `tony_trick_callout_transparent.png`.
+- Tests: `test_skate_levels.js` 53 pass, 1 pre-existing fail (N64 template mtime); `test_rom_markers.js` 48 ok;
+  `test_fixes.js` 25 pass; `test_knowledge.js` 41 pass; `test_packfile.js` 14 ok. Pack zip rebuilt
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,839,280 B md5 32b197f0d34114d1704e9a39beb6cbaa, unzip -t
+  clean, Tony NDS inside md5 0561ecec...). DS ROM copied to the pack; README.txt and downloads/README.md updated.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play. N64 `.z64` unchanged.
+
 ## 2026-12-17 - Freebuff - WP-7.144: Tony Soprano Bada Bing dancers
 
 - Owner asked for the Bada Bing dancers in Tony Soprano to be curvier like the ICW female wrestlers, with

@@ -190,7 +190,7 @@ static int flip_kind; static float air_roll;
 /* the eight directions the pad gives a trick, as one number: 0 none, 1 up, 2 down, 3 left, 4 right, 5 up-left, 6 up-right, 7 down-left, 8 down-right */
 static int dirn(int dx, int dy) { if (dy > 0) return dx < 0 ? 5 : dx > 0 ? 6 : 1; if (dy < 0) return dx < 0 ? 7 : dx > 0 ? 8 : 2; return dx < 0 ? 3 : dx > 0 ? 4 : 0; }
 static char combo_str[64], msg[40];
-static char call_name[64]; static int call_pts, call_t, call_bank, bank_base, bank_mult;   /* THPS-style live move callout on the top screen */
+static char call_name[64]; static int call_pts, call_t, call_bank;   /* THPS-style live move callout on the top screen */
 /* Tony Hawk prints the spin side and size in front of the move: LEFT in the air is frontside (FS 360),
  * RIGHT is backside (BS 360), as measured on Proving Ground. */
 static const char *spin_side(float s) { return s < 0 ? "FS" : "BS"; }
@@ -522,8 +522,6 @@ static void bank(void)
     int total = combo_pts * combo_n; sfx_blip(880, 90); sfx_blip(1320, 90);
     score += total;
     char b[48]; sprintf(b, "%d x %d = %d", combo_pts, combo_n, total); say(b);
-    bank_base = combo_pts; bank_mult = combo_n;
-    snprintf(call_name, sizeof call_name, "BANKED!"); call_pts = total; call_t = 130; call_bank = 1;
     combo_pts = combo_n = 0; combo_str[0] = 0; rep_c = 0; bank_t = 0; land_win = 0; ln_air = 0;
 }
 static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; flip_comp[0] = flip_comp[1] = flip_comp[2] = 0; board_lift = 0; board_pitch_extra = 0; flip_n = 0; flip_t = 0; flip_kind = 0; }
@@ -1817,73 +1815,57 @@ static void ov_font_init(void)
 #define OV_Z (-0.21f)
 static inline v16 ovx(int px) { return floattov16(((px / 256.0f) * 2.0f - 1.0f) * 0.12466f); }
 static inline v16 ovy(int py) { return floattov16((1.0f - (py / 192.0f) * 2.0f) * 0.09350f); }
-static void ov_rect(int x0, int y0, int x1, int y1, int r, int g, int b)
-{
-    glColor3b(r, g, b);
-    glVertex3v16(ovx(x0), ovy(y0), floattov16(OV_Z));
-    glVertex3v16(ovx(x1), ovy(y0), floattov16(OV_Z));
-    glVertex3v16(ovx(x1), ovy(y1), floattov16(OV_Z));
-    glVertex3v16(ovx(x0), ovy(y1), floattov16(OV_Z));
-}
+/* One pixel black drop shadow under each letter keeps it readable over the 3D view; there is no backing panel. */
 static void ov_text(const char *s, int x, int y, int sc, int r, int g, int b)
 {
     int H = font_ui_bin[0];
     const u16 *tab = (const u16 *)(font_ui_bin + 4);
-    glColor3b(r, g, b);
-    glBegin(GL_QUADS);
-    for (; *s; s++) {
-        int c = (u8)*s; if (c < 32 || c > 126) c = '?';
-        int i = c - 32, w = tab[i * 2];
-        if (w > 0) {
-            int cx = (i % 16) * 16, cy = (i / 16) * 16;
-            glTexCoord2t16(inttot16(cx), inttot16(cy)); glVertex3v16(ovx(x), ovy(y), floattov16(OV_Z));
-            glTexCoord2t16(inttot16(cx + w), inttot16(cy)); glVertex3v16(ovx(x + w * sc), ovy(y), floattov16(OV_Z));
-            glTexCoord2t16(inttot16(cx + w), inttot16(cy + H)); glVertex3v16(ovx(x + w * sc), ovy(y + H * sc), floattov16(OV_Z));
-            glTexCoord2t16(inttot16(cx), inttot16(cy + H)); glVertex3v16(ovx(x), ovy(y + H * sc), floattov16(OV_Z));
+    for (int pass = 0; pass < 2; pass++) {
+        int px = x + (pass ? 0 : 1), py = y + (pass ? 0 : 1);
+        glColor3b(pass ? r : 0, pass ? g : 0, pass ? b : 0);
+        glBegin(GL_QUADS);
+        for (const char *p = s; *p; p++) {
+            int c = (u8)*p; if (c < 32 || c > 126) c = '?';
+            int i = c - 32, w = tab[i * 2];
+            if (w > 0) {
+                int cx = (i % 16) * 16, cy = (i / 16) * 16;
+                glTexCoord2t16(inttot16(cx), inttot16(cy)); glVertex3v16(ovx(px), ovy(py), floattov16(OV_Z));
+                glTexCoord2t16(inttot16(cx + w), inttot16(cy)); glVertex3v16(ovx(px + w * sc), ovy(py), floattov16(OV_Z));
+                glTexCoord2t16(inttot16(cx + w), inttot16(cy + H)); glVertex3v16(ovx(px + w * sc), ovy(py + H * sc), floattov16(OV_Z));
+                glTexCoord2t16(inttot16(cx), inttot16(cy + H)); glVertex3v16(ovx(px), ovy(py + H * sc), floattov16(OV_Z));
+            }
+            px += (w - 1) * sc;
         }
-        x += (w - 1) * sc;
+        glEnd();
     }
-    glEnd();
 }
 static void trick_overlay(void)
 {
     int half = (air && !bail_t && grind < 0) ? (int)(fabsf(spin) + 132.0f) / 180 : 0;
     if (!call_t && !combo_n && !half) return;
     char l1[64] = "", l2[64] = "";
-    int pts = 0, bank = 0;
-    if (call_t > 0 && call_bank == 2) { strcpy(l1, "BAIL!"); strcpy(l2, "COMBO LOST"); bank = 2; }
-    else if (call_t > 0 && call_bank == 1) {
-        strcpy(l1, "BANKED!"); pts = call_pts; bank = 1;
-        snprintf(l2, sizeof l2, "BASE %d  x %d TRICKS", bank_base, bank_mult);
-    } else {
+    int pts = 0, is_bail = 0;
+    if (call_t > 0 && call_bank == 2) { strcpy(l1, "BAIL!"); strcpy(l2, "COMBO LOST"); is_bail = 1; }
+    else {
         if (half > 0) spin_name(l1, sizeof l1, half, air_last, spin);
         else if (call_t > 0 && call_name[0]) snprintf(l1, sizeof l1, "%s", call_name);
         else if (combo_n && call_name[0]) snprintf(l1, sizeof l1, "%s", call_name);
-        if (call_t > 0 && call_bank == 0) pts = (half > 0 && !air_last[0]) ? 0 : call_pts;
+        if (call_t > 0) pts = (half > 0 && !air_last[0]) ? 0 : call_pts;
         if (combo_n) snprintf(l2, sizeof l2, "COMBO %d x %d = %d", combo_pts, combo_n, combo_pts * combo_n);
         if (!l1[0]) { if (combo_n) strcpy(l1, "COMBO"); else return; }
     }
     ov_font_init();
     if (ov_font_tex <= 0) return;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    glBindTexture(0, 0);
-    glPolyFmt(POLY_ALPHA(29) | POLY_CULL_NONE | POLY_ID(7));
-    glBegin(GL_QUADS);
-    ov_rect(0, 138, 256, 192, 4, 5, 9);
-    if (bank == 2) ov_rect(0, 138, 256, 140, 220, 50, 50);
-    else if (bank == 1) ov_rect(0, 138, 256, 140, 255, 210, 60);
-    else ov_rect(0, 138, 256, 140, 70, 210, 120);
-    glEnd();
     glBindTexture(0, ov_font_tex);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7));
     int w = text_width(font_ui_bin, l1);
     int sc = (pts > 0) ? (w * 2 <= 188 ? 2 : 1) : (w * 2 <= 244 ? 2 : 1);
     int ty = sc == 2 ? 140 : 149;
-    if (bank == 2) ov_text(l1, 8, ty, sc, 255, 90, 80);
-    else if (bank == 1) ov_text(l1, 8, ty, sc, 255, 224, 90);
+    if (is_bail) ov_text(l1, 8, ty, sc, 255, 90, 80);
     else ov_text(l1, 8, ty, sc, 255, 255, 235);
     if (pts > 0) { char pb[16]; snprintf(pb, sizeof pb, "+%d", pts); int pw = text_width(font_ui_bin, pb); ov_text(pb, 248 - pw, 151, 1, 170, 255, 170); }
-    if (l2[0]) ov_text(l2, 8, 173, 1, bank == 1 ? 255 : bank == 2 ? 255 : 180, bank == 1 ? 220 : bank == 2 ? 120 : 220, bank == 1 ? 110 : bank == 2 ? 110 : 255);
+    if (l2[0]) ov_text(l2, 8, 173, 1, is_bail ? 255 : 180, is_bail ? 120 : 220, is_bail ? 110 : 255);
     glBindTexture(0, 0);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
 }
@@ -2447,7 +2429,7 @@ static int skate_game(void)
         if (next_song < 0) next_song = (CAMP_N ? CAMP_I : CF.park) % pool;
         mus_playlist(first, pool); mus_play(first + next_song % pool); next_song = (next_song + 1) % pool; }          /* each level has its own song; with fewer songs than levels they wrap */
     sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; vert = 0; grind = -1; grab = 0; bail_t = 0; manual = 0;
-    spin_acc = 0; air_last[0] = 0; call_name[0] = 0; call_pts = call_t = call_bank = bank_base = bank_mult = 0;
+    spin_acc = 0; air_last[0] = 0; call_name[0] = 0; call_pts = call_t = call_bank = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
     still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;

@@ -367,3 +367,12 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   dancer a 110-frame move slot and `dancer_dance_pose()` blends the previous move for the first 15%.
   `walkers_draw()` blends walk and dance poses by speed, adds the spin yaw for move 4, and draws at
   `dancer_ground()` height.
+
+## Tony Soprano clean trick callout (WP-7.145)
+
+- `bank()` keeps the score and the bottom-screen `base x count = total` message, but no longer sets `call_name`
+  to `BANKED!`, `call_t = 130` or `call_bank = 1`; only the bottom-screen message shows the banked score.
+- `trick_overlay()` draws only the move name, points, combo line and `BAIL! / COMBO LOST` over the 3D top screen.
+  There is no `ov_rect` backing panel and no `POLY_ALPHA(29)` dark rectangle or colour bar behind the text.
+- `ov_text()` draws each glyph twice: first a 1 pixel black drop shadow offset by (1, 1), then the coloured
+  letter, so the transparent overlay stays readable over the scene.

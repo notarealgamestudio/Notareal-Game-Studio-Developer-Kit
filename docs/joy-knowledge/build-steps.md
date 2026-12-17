@@ -280,3 +280,15 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
 3. Shots `ds/artifacts/tony_soprano_pro_skater/screens/tony_bada_bing_dancers_walk.png`,
    `tony_bada_bing_dancers_dance.png`, `tony_bada_bing_dancers_dance2.png`.
 4. Run `node ds/tests/test_skate_levels.js` (two WP-7.144 checks) and `node ds/tests/test_rom_markers.js`.
+
+## Tony Soprano clean trick callout checks (WP-7.145)
+
+1. Build DS from `ds/engine/skate3d` with BlocksDS, then `node tools/build_soprano.js` from `ds/`; the release ROM
+   is still 811,396 B (the callout panel and BANKED strings are gone, the drop-shadow glyph pass adds a little code).
+2. In DeSmuME with `ds/engine/skate3d/build/nr_skate3d.elf` and the release ROM: start level 1, wait for
+   `cs_play == 0 && scene == 0 && timer > 0`, `place(0, 14, 0, 0.18)`, tap `B` then `Y`; read `call_name`,
+   `call_bank`, `combo_n` and `score` each frame. `call_name` must never be `BANKED!`, `call_bank` must stay 0 for
+   tricks and go 2 only on a bail, and the score must still rise when the combo banks (840 in the check run).
+3. Shot `ds/artifacts/tony_soprano_pro_skater/screens/tony_trick_callout_transparent.png` shows the move name and
+   combo line directly over the pavement, with no dark panel.
+4. Run `node ds/tests/test_skate_levels.js` (one WP-7.145 check) and `node ds/tests/test_rom_markers.js`.

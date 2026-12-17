@@ -331,3 +331,14 @@ shield test turns that into the direction of the blow and blocks it when it come
 4. Check level 3 (Bada Bing) in DeSmuME with `ds/tools/skatebot.py` (`start_game(level=2)`, tap B to skip the cut
    scene, wait for `cs_play == 0`, then `place()`); read `DN` (6 floats + int per dancer) to confirm the follower
    chain, and run `node ds/tests/test_skate_levels.js`.
+
+## Change the Tony Soprano trick callout (WP-7.145)
+
+1. Callout timing and bank text: `bank()` in `ds/engine/skate3d/source/skate3d.c` no longer creates a top-screen
+   callout; the score still goes to the bottom screen via `say()`. `add_trick()` sets `call_name`/`call_pts`/`call_t`
+   for the live move name.
+2. Background: `trick_overlay()` has no backing rectangle; add or remove colours only in `ov_text()` calls. The
+   drop shadow is the first pass in `ov_text()` (1 px offset, black); the second pass is the letter colour.
+3. Check in DeSmuME: start North Caldwell, `place(0, 14, 0, 0.18)`, `B` then `Y` for an air trick; the top screen
+   must show the move name and `COMBO ...` over the scene with no dark panel, and `call_name` must never read
+   `BANKED!`; run `node ds/tests/test_skate_levels.js` and `node ds/tests/test_rom_markers.js`.

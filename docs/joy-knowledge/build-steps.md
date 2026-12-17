@@ -311,3 +311,19 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    `_balcony_gap.png` (shows the `BALCONY GAP +1500` / `COMBO 1500 x 1 = 1500` overlay).
 4. Run `node ds/tests/test_skate_levels.js` (5 new WP-7.146 checks), `node ds/tests/test_rom_markers.js`,
    `node ds/tests/test_fixes.js`, `node ds/tests/test_knowledge.js`, `node ds/tests/test_packfile.js`.
+
+## 2026-12-17: Legend of Stevie cutscene and touch checks (WP-7.147)
+
+1. Build: `cd ds/engine/stevie3d && export WONDERFUL_TOOLCHAIN=/tmp/bd PATH=/tmp/bd/bin:/tmp/bd/toolchain/gcc-arm-none-eabi/bin:$PATH && make BLOCKSDS=/tmp/bd/thirdparty/blocksds/core BLOCKSDSEXT=/tmp/bd/thirdparty/blocksds/external -j8`.
+   Release `nr_stevie3d.nds` 490,372 B md5 `b33aa162c481211da610294241319cef`.
+2. Headless DeSmuME: `intro_check.py` taps slot 1 with `emu.input.touch_set_pos(120, 114)`, checks `cutMode 1`,
+   pages 0..5, tap turn, intro flag, `dbgGoalX/Z` (2,16 then 4,11 after slate), touch TUNE/MAP/INV tabs, CLOSE,
+   pause row RETURN TO MENU, reload with no cutscene and midpoint `cutMode 2`; `story_check.py` checks the story
+   flow with cutscene advance/skip; gfx, face, tune, cook, chem, region, shrine and camp checks skip the cutscene
+   with `if rd('cutMode') != 0: press('B'); cycles(4)`. `region_check.py` holds A for 8 cycles after long holds
+   so the key-release poll catches up.
+3. Shots `shots/stevie3d_intro_plateau.png`, `stevie3d_intro_steve.png`, `stevie3d_intro_controls.png`,
+   `stevie3d_goal_arrow.png`, `stevie3d_cut_midpoint.png`, `stevie3d_touch_tune.png`, `stevie3d_touch_map.png`,
+   `stevie3d_touch_pause.png`, `story_intro.png`, `story_midpoint.png`.
+4. Run `node ds/tests/test_rom_markers.js` (Legend of Stevie markers added), `node ds/tests/test_fixes.js`,
+   `node ds/tests/test_knowledge.js`, `node ds/tests/test_packfile.js`.

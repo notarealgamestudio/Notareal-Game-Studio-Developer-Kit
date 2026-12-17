@@ -357,3 +357,16 @@ shield test turns that into the direction of the blow and blocks it when it come
    `shoppers_reset()` and keep the calls inside `if (is_mall)`.
 5. Check: rebuild engine ROM and `node ds/tools/build_soprano.js`, then run `node ds/tests/test_skate_levels.js`
    and the headless probe (see build-steps). Take shots with `b.step(18, ['DOWN'])` and `camyaw` set.
+
+## 2026-12-17: edit Legend of Stevie's cutscenes and opening guidance (WP-7.147)
+
+1. Cutscene words and faces: edit `STORY_INTRO_HEAD`, `STORY_INTRO`, `STORY_INTRO_FACE` and `STORY_MID_HEAD`,
+   `STORY_MID` in `ds/engine/stevie3d/source/story_data.h`. Face ids are 0 Ash, 1 Stevie, 2 Old Man Steve, -1 none.
+   Page count comes from `STORY_INTRO_N` / `STORY_MID_N`; keep headings short and body lines under ~34 words.
+2. Cutscene order and camera: `cutPages()`, `cut_end()` and the `if (cutMode)` block at the top of `step()` in
+   `main.c`; `draw_cutscene()` draws the card. `render()` pulls the camera back to 8.0 m while a cutscene plays.
+3. First-goal guidance: `mission_now()` and `mission_target()` in `main.c`; `inv_page()` draws the arrow/distance.
+4. Touch: read mailbox fields into `touchPosition` in the libnds order (`rawx, rawy, px, py`) - never brace-init
+   from px/py first. Add new tappable rectangles in `step()` with `penNew`, `t.px`, `t.py`.
+5. Check: build the engine, then run `python3 ds/engine/stevie3d/intro_check.py` and `story_check.py`; both
+   use `build/nr_stevie3d.elf` symbols and write shots to `shots/`.

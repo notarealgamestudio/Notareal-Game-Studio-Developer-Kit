@@ -1,7 +1,7 @@
 # Legend Of Stevie — status table
 
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
-Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 136,068 bytes, md5 `6d20b574b0f999a6bceadade47b3a8a5`.
+Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 490,372 bytes, md5 `b33aa162c481211da610294241319cef`.
 Save research for all three games: `docs/SAVES.md`.
 Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`. Story bible: `docs/LEGEND_OF_STEVIE_STORY.md`.
 
@@ -16,7 +16,7 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Ash: walk, jump, climb, collision | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 |
 | Ash: run (X) and paraglider (Y) | in progress | Code runs through the mailbox key word; no run has shown the speed or the glide yet |
 | Third-person camera, L / R | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 |
-| Camera by stylus drag | implemented (untested) | Pen bits now reach the ROM; no run with a pen position |
+| Camera by stylus drag | implemented (untested) | Pen position now reaches libnds's `touchPosition` (WP-7.147); taps verified, drag not run |
 | Sword: light and heavy swing | emulator-tested | `docs/LEGEND_OF_STEVIE.md` §7 |
 | Sword wear and break | emulator-tested | `shots/stevie3d_sword_broken.png` |
 | Sword replaced at the chest | implemented (untested) | Written; no frame has shown it |
@@ -24,7 +24,7 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Shield (Y) against a blow from the front or a shoulder | emulator-tested | `shots/stevie3d_shield.png`, `docs/LEGEND_OF_STEVIE.md` §2 (220° arc) |
 | Fight balance: a player who holds Y survives the three enemies | emulator-tested | `shots/stevie3d_tuning_before.png` (2/100 at 80 s), `shots/stevie3d_tuning_after.png` (65/100 at 120 s) |
 | Level page: move the spawn, 9 patrol posts, the chest, 4 props and the 3 landmarks | emulator-tested | `shots/stevie3d_level_page.png`; post moved to `X 9  Z 4`; chest moved and opened (`shots/stevie3d_level_page_chest_open.png`) |
-| Level page by stylus (LEVEL tab, tap a marker, drag it) | implemented (untested) | Taps in `dsrun.py --taps` did not reach the page |
+| Level page by stylus (LEVEL tab, tap a marker, drag it) | implemented (untested) | Pen now reaches the page after the WP-7.147 field-order fix; tab taps verified in `intro_check.py`, marker drag not run |
 | Shrine: clears on the pad, +25 maximum stamina, once | emulator-tested | `shots/stevie3d_botw_shrine.png` (marker reads `STAMINA TAKEN`), panel `STAMINA 125` |
 | Tower: 40 stamina for the map reveal | emulator-tested | `shots/stevie3d_botw_tower.png` (`MAP REVEALED`), panel `MAP KNOWN - TOWER ACTIVE` |
 | Campfire: cooked meal heals 25 and refills stamina, every 20 s | emulator-tested | `shots/stevie3d_botw_panel.png` (`COOKED MEAL`) |
@@ -33,7 +33,11 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Shrine and tower flags kept after power-off | implemented (untested) | `land[3][3]` in the record; the chip still does not answer |
 | Stevie as a second playable character (red hair, same skin as Ash) | emulator-tested | `shots/stevie3d_stevie.png`; HERO row on the game page |
 | Ash has dark brown hair, Stevie red, one skin tone for both | emulator-tested | `shots/stevie3d_stevie.png`, `shots/stevie3d_next.png` |
-| Ash's four missions with a next-objective line on the panel | emulator-tested | `shots/stevie3d_next.png` (`NEXT: OPEN THE CHEST`) |
+| Ash's four missions with a next-objective line on the panel | emulator-tested | `shots/stevie3d_next.png` (`NEXT: OPEN THE CHEST`); `shots/stevie3d_goal_arrow.png` |
+| Opening cutscene (6 illustrated pages: plateau, Hollow King, Ash and Stevie, find Old Man Steve, quest, controls) | emulator-tested | `shots/stevie3d_intro_plateau.png`, `stevie3d_intro_steve.png`, `stevie3d_intro_controls.png`; `intro_check.py` all pass |
+| Midpoint cutscene and gold-framed ending cards | emulator-tested | `shots/stevie3d_cut_midpoint.png`, `shots/story_midpoint.png`, `shots/story_ending.png`; `intro_check.py`, `story_check.py` |
+| First-goal guidance: NEXT line, beacon and arrow point at Old Man Steve `(2, 16)`, then the chest `(4, 11)` | emulator-tested | `shots/stevie3d_goal_arrow.png`; `intro_check.py` (`dbgGoalX/Z`) |
+| Bottom touch screen taps (new game/slot, tabs, CLOSE, pause menu, cutscene pages) | emulator-tested | `shots/stevie3d_touch_tune.png`, `stevie3d_touch_map.png`, `stevie3d_touch_pause.png`; `intro_check.py` |
 | Stevie's four missions (lantern, coat, letter, tell Steve) | emulator-tested | `shots/stevie3d_find.png` (`FIND STEVE'S LANTERN` reads `DONE`, `PLAYING: STEVIE`) |
 | Missions page (fourth page under SELECT) | emulator-tested | `shots/stevie3d_missions.png` |
 | Steve's ghost, partly transparent, after Ash's four | emulator-tested | `shots/stevie3d_steve_hint.png` |

@@ -397,3 +397,28 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
 - `cam_hit()` uses the mall room bounds and dips under the balcony; `map_build()` uses `map_sc = is_mall ? 1.75f :
   3.5f` so the 76 m mall fits the minimap. `NR.SKATE_MALL` has `arena {ax:38, az:34}`, spawn `(0, 19.8)`, yaw 180,
   two ground rails and seven letters; ramps/obs are empty in the kit (mall geometry comes from `xtras_setup`).
+
+## WP-7.147: Legend of Stevie opening/midpoint cutscenes, goal guidance and touch input
+
+- Cutscene state in `main.c`: `CUT_NONE 0`, `CUT_INTRO 1`, `CUT_MIDPOINT 2`, `cutMode`, `cutPage`, `cutT`;
+  `cutPages(mode)` returns `STORY_INTRO_N` (6) or `STORY_MID_N` (2); `cut_end()` clears the mode, restores the
+  camera, sets `SF_INTRO` and restarts the intro hint message.
+- `story_data.h` holds `STORY_INTRO_HEAD`, `STORY_INTRO`, `STORY_INTRO_FACE` (0 Ash, 1 Stevie, 2 Old Man Steve,
+  -1 none) for the six opening cards and `STORY_MID_HEAD`, `STORY_MID` for the two Hollow King waking cards.
+- `slot_start()` starts `CUT_INTRO` only for a new game (`!valid && !(storyFlags & SF_INTRO)`); `story_update()`
+  starts `CUT_MIDPOINT` the first time `SF_MIDPOINT` is set; loading a save sets `cutMode = CUT_NONE`.
+- `step()` handles cutscenes before gameplay: A, RIGHT or a tap turns the page; B, START or SELECT skips (SELECT
+  falls through so it still cycles the page); the camera orbits (`camyaw = 0.35f + cutT * 0.09f`, `campitch 0.30f`,
+  `render()` dist 8.0 m); gameplay does not run while a cutscene is showing.
+- `draw_cutscene()` draws the bottom-screen card: dimmed `title_bin` art, gold-framed dark panel, heading, wrapped
+  body, optional `draw_face(face, 16, 58, 3)` portrait, page dots and "A / TAP: NEXT / B / START: SKIP". `hud()` calls
+  it after `ui_overlays()` and the main loop redraws every frame while `cutMode != 0`. The ending pages use the same
+  dimmed art and gold frame.
+- Guidance: `mission_now()` returns "NEXT: TALK TO OLD MAN STEVE" while `!slate && ghostStage == 0`; the matching
+  branch of `mission_target()` returns Steve (2, 15.8) before the chest, so the gold beacon and map marker point at
+  him first. `inv_page()` draws a gold arrow (camera-relative) and distance in metres to the current goal at the
+  right of the NEXT line. `dbgGoalX`/`dbgGoalZ` (volatile) record the last goal for checks.
+- Touch: `step()` takes the ten plain buttons from libnds (`keysHeld()/keysDown() & 0x03FFu`) and X/Y from the ARM7
+  mailbox; the pen is read from `mb->keyxy & KEY_TOUCH` and `mb->rawx/rawy/px/py`, and `touchPosition` is filled in
+  its real order (`rawx, rawy, px, py`). A tap fires on the first frame with a valid spot (`rawx && rawy &&
+  px < 256 && py < 192`) or on release if seen. The pause menu rows also answer taps.

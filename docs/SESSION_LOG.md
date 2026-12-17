@@ -1,3 +1,41 @@
+## 2026-12-17 - Freebuff - WP-7.147: Legend of Stevie opening cutscenes, goal guidance and working touch screen
+
+- Owner: Legend of Stevie drops you into the world with little explanation and no cutscene or introduction showing
+  what to do or where to go, and the bottom touch screen does not work.
+- Touch bug found: `step()` built `touchPosition t = { mb->px, mb->py, mb->rawx, mb->rawy }`, but libnds's struct
+  order is `rawx, rawy, px, py`, so `t.px/t.py` held raw ADC values (2400, 288) and every tap failed the 256x192
+  test; libnds's key word also carries stale X/Y/TOUCH bits. Fixed: mask libnds buttons to `0x03FFu`, take X/Y and
+  the pen from the ARM7 mailbox, fill `touchPosition` field by field with a valid-position latch (tap on the first
+  frame with `rawx && rawy && px < 256 && py < 192`), and answer taps on the pause menu rows too.
+- `ds/engine/stevie3d/source/story_data.h`: six-page opening cutscene (`STORY_INTRO_HEAD`/`STORY_INTRO`/
+  `STORY_INTRO_FACE`: the plateau, the Hollow King, Ash and Stevie, find Old Man Steve, the quest, controls) and a
+  two-page Hollow King waking cutscene (`STORY_MID_HEAD`/`STORY_MID`).
+- `main.c`: `CUT_NONE`/`CUT_INTRO`/`CUT_MIDPOINT`, `cutMode`/`cutPage`/`cutT`, `cutPages()`, `cut_end()`,
+  `draw_cutscene()` (dimmed title art, gold frame, heading, wrapped body, pixel face, page dots,
+  `A / TAP: NEXT` / `B / START: SKIP`); `slot_start()` starts the opening cutscene on a new game, `story_update()`
+  starts the midpoint cutscene, `step()` turns pages with A/RIGHT/tap and skips with B/START/SELECT while the camera
+  orbits the plateau (`render()` dist 8.0 m); the bottom screen redraws every frame during a cutscene; ending pages
+  use the same gold-framed art. `mission_now()`/`mission_target()` now return "NEXT: TALK TO OLD MAN STEVE" and
+  point the gold beacon/map marker at Old Man Steve (2, 16) until the Anbernic Slate is owned, then at the chest
+  (4, 11); `inv_page()` draws a camera-relative gold arrow and distance in metres at the right of the NEXT line.
+  `dbgGoalX`/`dbgGoalZ` (volatile) record the last goal for checks.
+- Seen in headless DeSmuME on the release ROM: a touch tap on slot 1 starts slot 0 and cutscene page 1; A and a pen
+  tap turn pages 1..6; the last A closes the cutscene and sets `SF_INTRO`; the world holds still during the
+  cutscene; goal `(2,16)` before the slate and `(4,11)` after; tapping TUNE/MAP/INV tabs, the TUNE CLOSE button and
+  pause RETURN TO MENU all work; loading the saved slot skips the cutscene; Ash's four missions start the midpoint
+  cutscene page 1 and B skips it. New `intro_check.py` all checks pass; updated `story_check.py` all pass; gfx,
+  face, tune, cook, chem, region, shrine and camp checks pass (all skip the opening cutscene with B; `region_check.py`
+  A-hold waits 8 cycles for key release). Shots `shots/stevie3d_intro_plateau.png`, `stevie3d_intro_steve.png`,
+  `stevie3d_intro_controls.png`, `stevie3d_goal_arrow.png`, `stevie3d_cut_midpoint.png`, `stevie3d_touch_tune.png`,
+  `stevie3d_touch_map.png`, `stevie3d_touch_pause.png`, `story_intro.png`, `story_midpoint.png`.
+- Release ROM `ds/engine/stevie3d/nr_stevie3d.nds` 490,372 B md5 `b33aa162c481211da610294241319cef`; copied to the
+  15 December pack (`downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds`), zip rebuilt
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,846,902 B md5 `290767a4a82a0a1a6705e35e4c59ea0e`,
+  `unzip -t` clean, ROM md5 inside matches), READMEs updated; docs, joy-knowledge, nrknowledge/nrfixes,
+  `test_rom_markers.js`, tasks.json and TASKBOARD updated.
+- NOT VERIFIED: RG DS Plus, DraStic, real hardware, audio by ear, real-pad play, EEPROM power-off saves; the
+  level-page marker drag was not separately run.
+
 ## 2026-12-17 - Freebuff - WP-7.146: Tony Soprano two-storey mall, BALCONY GAP and dancer shoppers
 
 - Owner asked for the DS mall to be much bigger and long with stores on both sides leading to a food court,

@@ -84,6 +84,37 @@ rune bits (byte 84); an old slot reads them as zero.
 | Steve after Stevie's four: `I AM PROUD OF WHO YOU BECAME` | `shots/stevie3d_steve_love.png` |
 | The missions page: Ash's four open, Stevie locked, `STEVE: GONE` | `shots/stevie3d_missions.png` |
 | The panel's objective line: `NEXT: OPEN THE CHEST` | `shots/stevie3d_next.png` |
+| Opening cutscene page 1 over the plateau | `shots/stevie3d_intro_plateau.png` |
+| Opening cutscene page 4 with Old Man Steve's face | `shots/stevie3d_intro_steve.png` |
+| Opening cutscene controls page | `shots/stevie3d_intro_controls.png` |
+| Midpoint cutscene: `THE HOLLOW KING WAKES` | `shots/stevie3d_cut_midpoint.png` |
+| Ending card with gold frame and dimmed title art | `shots/story_ending.png` |
+| Gold goal arrow and distance on the inventory page | `shots/stevie3d_goal_arrow.png` |
 
 Not seen: the live unlock (playing Ash's four in one run needs the chest, the shrine, the tower and all three foes),
 and the story after a power-off, because the emulator still reports no save chip.
+
+## 7. Cutscenes and guidance (WP-7.147)
+
+The story is now told in scenes, not only in the talk line and the story page. The words and faces stay editable in
+`ds/engine/stevie3d/source/story_data.h` (`STORY_INTRO_HEAD`, `STORY_INTRO`, `STORY_INTRO_FACE`, `STORY_MID_HEAD`,
+`STORY_MID`).
+
+- **Opening cutscene** (6 pages, on a new game only, when `SF_INTRO` is clear; a loaded slot skips it): THE PLATEAU
+  (the world and the Hollow King's shadow), THE HOLLOW KING (who he is and what he wants), ASH AND STEVIE (Ash's
+  sister's light and the promise), FIND OLD MAN STEVE (with Old Man Steve's face and where he stands on the path),
+  YOUR QUEST (four missions, the slate, the Hollow King) and CONTROLS (move, A sword, B talk/open, X run, Y shield,
+  L/R camera, SELECT pages, START pause, A/tap pages in scenes).
+- **Midpoint cutscene** (2 pages, when Ash's four missions finish and `SF_MIDPOINT` first sets): THE HOLLOW KING WAKES
+  and THE GUARDIANS FELL. It plays once; then the sky darkens and the boss waits at the north ring.
+- **Ending**: the five ending pages use the same dimmed title art, gold frame, page counter and THE PLATEAU
+  REMEMBERS footer as the cutscenes.
+- **Playing a scene**: the world and Ash hold still while the camera slowly orbits the plateau; the bottom screen is
+  a full-screen card (dimmed plateau art, gold-framed dark panel, heading, wrapped text, optional pixel face, page
+  dots). A, RIGHT or a tap turns the page; B, START or SELECT skips. `draw_cutscene()` draws the card and `step()`
+  handles the input before gameplay.
+- **Guidance**: before the Anbernic Slate is owned and while Stevie's part has not begun, the bottom NEXT line reads
+  `NEXT: TALK TO OLD MAN STEVE`, the gold beacon and map marker point at Old Man Steve `(2, 16)`, and the inventory
+  page shows a camera-relative gold arrow with the distance in metres at the right of that line. After the slate the
+  goal moves to the first chest `(4, 11)` and then follows the existing mission chain. The hint line under the
+  messages reads e.g. `TALK TO OLD MAN STEVE: PRESS A`.

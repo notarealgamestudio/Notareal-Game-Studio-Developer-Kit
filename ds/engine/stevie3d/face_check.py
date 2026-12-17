@@ -82,6 +82,7 @@ check(count_near(LAST, (22, BOT + 106, 38, BOT + 122), ASH_HAIR) > 8, 'empty slo
 check(count_near(LAST, (22, BOT + 160, 38, BOT + 176), ASH_HAIR) > 8, 'empty slot 3 card draws Ash face')
 press('A')
 check(rd('in_menu') == 0 and rd('activeSlot') == 0, 'A starts new game in slot 0')
+if rd('cutMode') != 0: press('B'); cycles(4)
 cycles(20)
 check(rd('talkOn') == 1 and rd('talkKind') == 2, 'spawn is in range of Old Man Steve (talkKind 2)')
 shot = grab('face_talk_steve')

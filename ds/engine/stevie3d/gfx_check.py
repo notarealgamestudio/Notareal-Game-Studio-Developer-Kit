@@ -85,8 +85,8 @@ cycles(20)
 press('A')
 check(rd('in_menu') == 0, 'A starts a new game')
 HS = struct.unpack('<%dh' % (193 * 193), bytes(M[haddr:haddr + 193 * 193 * 2]))
-# Hide the intro card and move away from Old Man Steve for clean world shots.
-wr('introT', 0.0, 'f'); wr('storyFlags', 1, 'i')
+# Skip the opening cutscene and move away from Old Man Steve for clean world shots.
+if rd('cutMode') != 0: press('B'); cycles(4)
 tp(0.0, 32.0); cycles(24)
 spawn = grab('gfx_spawn')
 check(count_near(spawn, (0, 0, 256, 120), rgb15(1, 2, 0), 30) > 500, 'spawn terrain uses the pre-rendered grass tile')

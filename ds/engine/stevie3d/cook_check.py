@@ -59,6 +59,7 @@ wait_for(lambda: rd('menuPage') == 1, 500)
 cycles(20)
 press('A')
 check(rd('in_menu') == 0 and rd('activeSlot') == 0, 'A starts new game in slot 0')
+if rd('cutMode') != 0: press('B'); cycles(4)
 cycles(20)
 check(bytes_at('ingState', 6) == [0, 0, 0, 0, 0, 0] and bytes_at('dishCount', 6) == [0, 0, 0, 0, 0, 0],
       'new game: all six ingredients ready, no dishes')

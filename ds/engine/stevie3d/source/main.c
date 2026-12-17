@@ -57,6 +57,7 @@ static s16 SIN[512];
 static u16 gramp[26];
 static int polyCount, vertCount, secCount, grassTex, rockTex, sandTex, snowTex, stoneTex, ashTex, woodTex, treeTex, cloudTex, sunTex, moonTex, texFail, frames, hudFrames;
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
+static volatile int dbgGoalX, dbgGoalZ;      // last goal the beacon/NEXT line pointed at (for the check scripts)
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
 static int blocking;                  // Y on the ground: the shield is up (person() reads it before the state block)
 static float parryT;                  // short window after a fresh Y press for a perfect guard
@@ -95,7 +96,15 @@ static const char *const STEVE_OLD[STEVE_OLD_N] =
 #define SF_HOLLOW_DEAD  8
 #define SF_ENDING       16
 static int storyFlags;
-static float introT;                  // seconds left of the opening call-to-adventure card
+// Cutscenes (WP-7.147): illustrated cards on the bottom screen while the top screen shows an orbit of the plateau.
+// Mode 1 is the opening story on a new game; mode 2 is the Hollow King waking. A or a tap turns the page; B or START
+// skips the whole scene; SELECT skips and still does its page-cycle job, so a player never feels stuck.
+#define CUT_NONE     0
+#define CUT_INTRO    1
+#define CUT_MIDPOINT 2
+static int cutMode, cutPage;
+static float cutT;
+static int cutPages(int mode) { return mode == CUT_INTRO ? STORY_INTRO_N : (mode == CUT_MIDPOINT ? STORY_MID_N : 0); }
 static float endingT;                 // > 0 while the ending pages are on screen
 static int endingPage;
 static float hollowX = HOLLOW_X, hollowZ = HOLLOW_Z, hollowT, hollowYaw, hollowHurt;
@@ -1465,6 +1474,7 @@ static const char *mission_now(void)
         if (!(storyFlags & SF_HOLLOW_DEAD)) return "NEXT: FACE THE HOLLOW KING";
         return "STEVIE: ALL DONE - THE PLATEAU IS AT PEACE";
     }
+    if (!slate && ghostStage == 0) return "NEXT: TALK TO OLD MAN STEVE";
     if (!ashDone[0]) return "NEXT: OPEN THE CHEST";
     if (!ashDone[1]) return "NEXT: CLEAR A SHRINE";
     if (!ashDone[2]) return "NEXT: CLIMB THE TOWER";
@@ -1489,7 +1499,8 @@ static int mission_target(float *tx, float *tz, const char **label)
     }
     else
     {
-        if (!chest.open) { *tx = chest.x; *tz = chest.z; *label = "CHEST"; return 1; }
+        if (!slate && ghostStage == 0) { *tx = steveX; *tz = steveZ; dbgGoalX = (int)(steveX + 0.5f); dbgGoalZ = (int)(steveZ + 0.5f); *label = "STEVE"; return 1; }
+        if (!chest.open) { *tx = chest.x; *tz = chest.z; dbgGoalX = (int)(chest.x + 0.5f); dbgGoalZ = (int)(chest.z + 0.5f); *label = "CHEST"; return 1; }
         if (!ashDone[1])
         {
             float best = 1e9f; int bi = -1;
@@ -1558,17 +1569,18 @@ static void explore_update(void)
     }
     if (changed) svDirty = 1;
 }
+// End a cutscene (last page reached or skipped). The plateau camera returns to the gameplay framing, the opening
+// cutscene sets its seen flag, and the intro message starts its own five seconds once play resumes.
+static void cut_end(void)
+{
+    int wasIntro = cutMode == CUT_INTRO;
+    cutMode = CUT_NONE; cutPage = 0; cutT = 0.0f;
+    camyaw = 0.35f; campitch = 0.42f;
+    if (!(storyFlags & SF_INTRO)) { storyFlags |= SF_INTRO; svDirty = 1; }
+    if (wasIntro) { msg = "TALK TO OLD MAN STEVE - PRESS A"; msgT = 5.0f; }
+}
 static void story_update(float dt)
 {
-    if (introT > 0.0f)
-    {
-        introT -= dt;
-        if (introT <= 0.0f)
-        {
-            introT = 0.0f;
-            if (!(storyFlags & SF_INTRO)) { storyFlags |= SF_INTRO; svDirty = 1; }
-        }
-    }
     ashDone[0] = chest.open;
     ashDone[1] = 0;
     for (int i = 0; i < SHRINE_N; i++) if (shrine[i].done) ashDone[1] = 1;
@@ -1583,6 +1595,7 @@ static void story_update(float dt)
             storyFlags |= SF_MIDPOINT | SF_HOLLOW_AWAKE;
             hollowState = 0; hollowHp = (int)(hollowHpMax + 0.5f);
             msg = "THE HOLLOW KING WAKES - THE SKY DARKENS"; msgT = 5.0f;
+            cutMode = CUT_MIDPOINT; cutPage = 0; cutT = 0.0f;
         }
         else { msg = "STEVE IS BACK. STEVIE CAN WALK HERE NOW"; msgT = 4.5f; }
         svDirty = 1;
@@ -2965,10 +2978,25 @@ static void inv_page(void)
     {
         const char *line = (msg && msgT > 0.0f) ? msg : mission_now();
         text(4, 171, line, (msg && msgT > 0.0f) ? gold : (mission_now()[0] == 'N' ? wh : gold));
+        // Where to go (WP-7.147): a gold arrow and distance to the current goal, turned to face the camera view.
+        float gtx, gtz; const char *glab;
+        if (mission_target(&gtx, &gtz, &glab))
+        {
+            float gdx = gtx - px, gdz = gtz - pz, gd = sqrtf(gdx * gdx + gdz * gdz);
+            if (gd < 0.05f) gd = 0.05f;
+            float ffx = sinf(camyaw), ffz = -cosf(camyaw), rrx = cosf(camyaw), rrz = sinf(camyaw);
+            float rf = (gdx * ffx + gdz * ffz) / gd, rr = (gdx * rrx + gdz * rrz) / gd;
+            int ax = 240, ay = 173;
+            for (int k = 0; k < 4; k++)
+                rect(ax + (int)(rr * k * 1.8f) - 1, ay - (int)(rf * k * 1.8f) - 1, 2, 2, gold);
+            rect(ax + (int)(rr * 8.0f) - 2, ay - (int)(rf * 8.0f) - 2, 4, 4, gold);
+            char gb[12]; sprintf(gb, "%dM", (int)(gd + 0.5f));
+            text(252 - (int)strlen(gb) * 6, 180, gb, gold);
+        }
     }
     if (riding) text(4, 181, "A DISMOUNT  X GALLOP  B JUMP", gr);
-    else if (slate) text(4, 181, "Y TAP=PARRY  SELECT TABS  START PAUSE", gr);
-    else text(4, 181, "FIND OLD MAN STEVE FOR THE ANBERNIC SLATE", gr);
+    else if (slate) text(4, 181, "Y SHIELD  SELECT TABS  START PAUSE", gr);
+    else text(4, 181, "TALK TO OLD MAN STEVE: PRESS A", gr);
 }
 static u16 terrain_col(float h)
 {
@@ -3213,21 +3241,26 @@ static void ui_overlays(void)
 {
     if (endingT > 0.0f)
     {
-        rect(0, 0, 256, 192, RGB15(3, 2, 6) | BIT(15));
-        frame_rect(8, 8, 240, 176, RGB15(28, 22, 8) | BIT(15));
-        text_c(24, "THE HOLLOW KING IS GONE", RGB15(28, 22, 8) | BIT(15));
+        fbp = botb;
+        for (int i = 0; i < 256 * 192; i++)
+        {
+            u16 v = (u16)(title_bin[i * 2] | (title_bin[i * 2 + 1] << 8));
+            int r = (v & 31) >> 1, g = ((v >> 5) & 31) >> 1, b = ((v >> 10) & 31) >> 1;
+            botb[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
+        }
+        rect(8, 20, 240, 152, RGB15(2, 3, 7) | BIT(15));
+        frame_rect(8, 20, 240, 152, RGB15(28, 22, 8) | BIT(15));
+        text(14, 25, "THE HOLLOW KING IS GONE", RGB15(28, 22, 8) | BIT(15));
+        {
+            char pb[16]; sprintf(pb, "%d / %d", endingPage + 1, STORY_ENDING_N);
+            text(238 - (int)strlen(pb) * 6, 25, pb, RGB15(15, 16, 18) | BIT(15));
+        }
         int pg = endingPage; if (pg < 0) pg = 0; if (pg >= STORY_ENDING_N) pg = STORY_ENDING_N - 1;
         text_wrap(24, 56, STORY_ENDING[pg], RGB15(28, 28, 30) | BIT(15), 34);
-        text_c(150, "A / TAP: NEXT", RGB15(18, 20, 24) | BIT(15));
-        text_c(166, "THE PLATEAU REMEMBERS", RGB15(12, 26, 12) | BIT(15));
+        text(20, 140, "THE PLATEAU REMEMBERS", RGB15(12, 26, 12) | BIT(15));
+        text(20, 160, endingPage + 1 >= STORY_ENDING_N ? "A / TAP: RETURN TO THE PLATEAU" : "A / TAP: NEXT",
+             RGB15(28, 22, 8) | BIT(15));
         return;
-    }
-    if (introT > 0.0f && page == PG_INV && !paused)
-    {
-        rect(18, 28, 220, 48, RGB15(4, 6, 10) | BIT(15));
-        frame_rect(18, 28, 220, 48, RGB15(28, 22, 8) | BIT(15));
-        for (int i = 0; i < STORY_INTRO_N; i++)
-            text_c(34 + i * 11, STORY_INTRO[i], i == 2 ? (RGB15(28, 22, 8) | BIT(15)) : (RGB15(22, 28, 31) | BIT(15)));
     }
     if ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD) && hollowState != 0 && hollowState != 4 && page == PG_INV)
     {
@@ -3263,9 +3296,43 @@ static void ui_overlays(void)
         text_c(82, "RESUME", pauseSel == 0 ? RGB15(31, 31, 31) | BIT(15) : RGB15(18, 19, 22) | BIT(15));
         if (pauseSel == 1) rect(46, 98, 164, 16, RGB15(24, 20, 5) | BIT(15));
         text_c(102, "RETURN TO MENU", pauseSel == 1 ? RGB15(31, 31, 31) | BIT(15) : RGB15(18, 19, 22) | BIT(15));
-        text_c(120, "A: SELECT  START: RESUME", RGB15(22, 24, 28) | BIT(15));
+        text_c(120, "A: SELECT  START: RESUME  TAP A ROW", RGB15(22, 24, 28) | BIT(15));
         text_c(130, "B: SAVE + MENU", RGB15(15, 16, 18) | BIT(15));
     }
+}
+// Illustrated cutscene card (WP-7.147): the pre-rendered plateau art dimmed behind a gold-framed dark panel, a
+// heading, the wrapped story sentence, an optional pixel face and the page number. A/tap turns the page.
+static void draw_cutscene(void)
+{
+    const u16 gold = RGB15(28, 22, 8) | BIT(15), gr = RGB15(15, 16, 18) | BIT(15), pale = RGB15(22, 28, 31) | BIT(15);
+    int n = cutPages(cutMode);
+    int pg = cutPage; if (pg < 0) pg = 0; if (pg >= n) pg = n - 1;
+    const char *head, *body; int face = -1;
+    if (cutMode == CUT_INTRO) { head = STORY_INTRO_HEAD[pg]; body = STORY_INTRO[pg]; face = STORY_INTRO_FACE[pg]; }
+    else { head = STORY_MID_HEAD[pg]; body = STORY_MID[pg]; }
+    fbp = botb;
+    for (int i = 0; i < 256 * 192; i++)
+    {
+        u16 v = (u16)(title_bin[i * 2] | (title_bin[i * 2 + 1] << 8));
+        int r = (v & 31) >> 1, g = ((v >> 5) & 31) >> 1, b = ((v >> 10) & 31) >> 1;
+        botb[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
+    }
+    rect(8, 20, 240, 152, RGB15(2, 3, 7) | BIT(15));
+    frame_rect(8, 20, 240, 152, gold);
+    text(14, 25, "LEGEND OF STEVIE", gold);
+    { char pb[16]; sprintf(pb, "%d / %d", pg + 1, n); text(238 - (int)strlen(pb) * 6, 25, pb, gr); }
+    text(20, 42, head, gold);
+    int tx = 20, ty = 64, maxc = 34;
+    if (face >= 0)
+    {
+        draw_face(face, 16, 58, 3);
+        frame_rect(15, 57, FACE_W * 3 + 2, FACE_H * 3 + 2, gold);
+        tx = 76; maxc = 27;
+    }
+    text_wrap(tx, ty, body, pale, maxc);
+    for (int i = 0; i < n; i++) rect(108 + i * 8, 160, 5, 3, i == pg ? gold : gr);
+    text(20, 160, pg + 1 >= n ? "A / TAP: BEGIN" : "A / TAP: NEXT", gold);
+    text(150, 160, "B / START: SKIP", gr);
 }
 static void hud(void)
 {
@@ -3278,6 +3345,7 @@ static void hud(void)
     else if (page == PG_SHRINES) shrines_page();
     else inv_page();
     ui_overlays();
+    if (cutMode) draw_cutscene();
 }
 
 // ------------------------------------------------------------------ game step
@@ -3333,24 +3401,59 @@ static void tabs_touch(touchPosition t, int penNew)
 }
 static void step(float dt)
 {
-    scanKeys(); u32 kh = keysHeld(), kd = keysDown();
-    // The custom ARM7 (ds/arm7) publishes X, Y and the pen in the shared mailbox, not in libnds's key word, so
-    // keysHeld() never carries them. Read the same word the other engines read, or run, shield, gallop and touch die.
+    // libnds's ARM9 key word cannot be trusted for X, Y or TOUCH on this build: it can report them as held with
+    // nothing pressed. Take the ten plain buttons from libnds and X, Y and the pen from the custom ARM7 mailbox.
+    scanKeys(); u32 kh = keysHeld() & 0x03FFu, kd = keysDown() & 0x03FFu;
     Mailbox *mb = MAILBOX;
+    int mbok = (mb->magic == MB_MAGIC_ARM7 && mb->frame7);
     static u32 kxWas;
-    u32 kx = (mb->magic == MB_MAGIC_ARM7 && mb->frame7) ? (u32)(mb->keyxy & (KEY_X | KEY_Y | KEY_TOUCH)) : 0;
+    u32 kx = mbok ? (u32)(mb->keyxy & (KEY_X | KEY_Y)) : 0;
     kh |= kx; kd |= (kx & ~kxWas); kxWas = kx;
-    touchPosition t = { mb->px, mb->py, mb->rawx, mb->rawy };
-    dbgX = t.px; dbgY = t.py; dbgK = kh;
-    static int lx = -1, ly = -1, drag, penWas;
+    // Touch (WP-7.147): fill touchPosition in its real libnds field order (rawx, rawy, px, py). The old
+    // initializer swapped them, so the raw values landed in px/py and every tap failed the 256 x 192 test.
+    // On hardware the first frame of a touch has no valid spot yet, so a tap fires on the first frame with a
+    // valid spot, or on release if the pen was lifted before one arrived.
+    static touchPosition tapPos;
+    static int penWas, penFired, penSeen, drag, lx = -1, ly = -1;
     static int aWas; static float aHold;
+    touchPosition t = tapPos;
+    int pen = 0, penNew = 0;
+    if (mbok && mb->keyxy != 0xFFFF && (mb->keyxy & KEY_TOUCH) && mb->rawx && mb->rawy && mb->px < 256 && mb->py < 192)
+    {
+        t.rawx = mb->rawx; t.rawy = mb->rawy; t.px = mb->px; t.py = mb->py; t.z1 = t.z2 = 0;
+        tapPos = t; penSeen = 1; pen = 1; penWas = 1;
+        if (!penFired) { penFired = 1; penNew = 1; }
+    }
+    else if (mbok && mb->keyxy != 0xFFFF && (mb->keyxy & KEY_TOUCH))
+    {
+        penWas = 1;                             // pen down, position not valid yet: hold, do not fire
+    }
+    else
+    {
+        if (penWas && !penFired && penSeen) { penNew = 1; t = tapPos; }
+        penWas = 0; penFired = 0; penSeen = 0;
+    }
+    dbgX = t.px; dbgY = t.py; dbgK = kh | (penNew ? KEY_TOUCH : 0);
     if (svMsgT > 0.0f) svMsgT -= dt;
     look_update(dt);
 
-    int pen = ((mb->keyxy & KEY_TOUCH) && mb->keyxy != 0xFFFF) ? 1 : 0;
-    int penNew = pen && !penWas;
-    if (in_menu) { menu_input(dt, kh, kd, t, penNew); penWas = pen; return; }
-    if (hitStop > 0.0f) { hitStop -= dt; penWas = pen; return; }
+    if (in_menu) { menu_input(dt, kh, kd, t, penNew); return; }
+    if (cutMode)
+    {
+        cutT += dt;
+        camyaw = 0.35f + cutT * 0.09f;        // slow orbit of the plateau behind the story cards
+        campitch = 0.30f;
+        if (penNew || (kd & (KEY_A | KEY_RIGHT)))
+        {
+            cutPage++;
+            if (cutPage >= cutPages(cutMode)) cut_end();
+            else cutT = 0.0f;
+        }
+        else if (kd & (KEY_B | KEY_START | KEY_SELECT)) cut_end();
+        if (cutMode || !(kd & KEY_SELECT)) return;
+        // SELECT skipped the scene and now turns the page as usual.
+    }
+    if (hitStop > 0.0f) { hitStop -= dt; return; }
     if (shakeT > 0.0f) shakeT -= dt;
     if (sparkT > 0.0f) sparkT -= dt;
     if (endingT > 0.0f)
@@ -3361,7 +3464,7 @@ static void step(float dt)
             endingPage++;
             if (endingPage >= STORY_ENDING_N) { endingT = 0.0f; storyFlags |= SF_ENDING; svDirty = 1; }
         }
-        penWas = pen; return;
+        return;
     }
     if (kd & KEY_SELECT) { page_cycle(); blocking = 0; swT = 0.0f; }
     if (page <= PG_SHRINES || page == PG_COOK)
@@ -3377,7 +3480,6 @@ static void step(float dt)
         else lx = ly = -1;
     }
     else if (penNew && (page == PG_TUNE || page == PG_MISSIONS) && t.py <= 15) page_close();
-    penWas = pen;
     if (kd & KEY_START)
     {
         if (!paused) { if (svDirty && activeSlot >= 0) sv_save(); paused = 1; pauseSel = 0; }
@@ -3387,6 +3489,11 @@ static void step(float dt)
     if (paused)
     {
         if (kd & (KEY_UP | KEY_DOWN)) pauseSel ^= 1;
+        if (penNew && t.px >= 46 && t.px <= 210)
+        {
+            if (t.py >= 78 && t.py < 94) { pauseSel = 0; kd |= KEY_A; }
+            else if (t.py >= 98 && t.py < 114) { pauseSel = 1; kd |= KEY_A; }
+        }
         if (kd & KEY_A) { if (pauseSel == 0) paused = 0; else kd |= KEY_B; }
         if (kd & KEY_B)
         {
@@ -3813,7 +3920,7 @@ static void render(void)
 {
     polyCount = vertCount = 0;
     glClearColor(lookHorizon & 31, (lookHorizon >> 5) & 31, (lookHorizon >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    float cp = cosf(campitch), sp = sinf(campitch), dist = riding ? 8.4f : 6.5f;
+    float cp = cosf(campitch), sp = sinf(campitch), dist = cutMode ? 8.0f : (riding ? 8.4f : 6.5f);
     float eyeH = EYE + (riding ? 1.05f : 0.0f);
     float ex = px - sinf(camyaw) * dist * cp, ez = pz + cosf(camyaw) * dist * cp;
     float ey = py + eyeH + dist * sp + 1.1f;
@@ -4994,7 +5101,7 @@ static void slot_unpack(const u8 *buf)
     hollowX = HOLLOW_X; hollowZ = HOLLOW_Z; hollowT = 0.0f; hollowYaw = 0.0f; hollowHurt = 0.0f;
     hollowHp = (int)(hollowHpMax + 0.5f);
     hollowState = ((storyFlags & SF_HOLLOW_AWAKE) && !(storyFlags & SF_HOLLOW_DEAD)) ? 0 : 4;
-    endingT = 0.0f; endingPage = 0; introT = (storyFlags & SF_INTRO) ? 0.0f : 7.0f;
+    endingT = 0.0f; endingPage = 0; cutMode = CUT_NONE; cutPage = 0; cutT = 0.0f;
     hitStop = 0.0f; shakeT = 0.0f;
     broken = (dur <= 0);
     riding = 0; talkOn = 0; talkKind = 0; talkLine = 0; steveLine = slate ? 1 : 0;
@@ -5004,7 +5111,7 @@ static void slot_unpack(const u8 *buf)
 }
 static void reset_game_state(void)
 {
-    storyFlags = 0; introT = 7.0f; endingT = 0.0f; endingPage = 0;
+    storyFlags = 0; cutMode = CUT_NONE; cutPage = 0; cutT = 0.0f; endingT = 0.0f; endingPage = 0;
     hollowX = HOLLOW_X; hollowZ = HOLLOW_Z; hollowT = 0.0f; hollowYaw = 0.0f; hollowHurt = 0.0f;
     hollowHpMax = HOLLOW_HP_DEF; hollowDmg = HOLLOW_DMG_DEF; hollowHp = (int)hollowHpMax; hollowState = 0;
     hitStop = 0.0f; shakeT = 0.0f;
@@ -5048,7 +5155,7 @@ static void reset_game_state(void)
     lookTimeMode = 0; lookWxMode = 0; lookFogPct = 100;
     lookDay = 1.0f; lookWx = 0; lookWxPrev = 0; lookWxFade = 1.0f;
     lookFlashT = 0.0f; lookFlash = 0.0f; lookAnimT = 0.0f; lookWetWarned = 0;
-    msg = "TALK TO OLD MAN STEVE FOR THE ANBERNIC SLATE"; msgT = 5.0f;
+    msg = "TALK TO OLD MAN STEVE - PRESS A"; msgT = 5.0f;
 }
 static void sv_scan_slots(void)
 {
@@ -5208,6 +5315,12 @@ static void slot_start(int i)
     camyaw = 0.35f; campitch = 0.42f; deadT = 0; hurtT = 0.0f;
     look_apply_now();
     in_menu = 0; menuPage = 1; menuT = 0.0f; hudFrames = 0;
+    // A new game opens with the story cutscene (WP-7.147); loading a save goes straight back into the world.
+    if (!valid && !(storyFlags & SF_INTRO))
+    {
+        cutMode = CUT_INTRO; cutPage = 0; cutT = 0.0f;
+        camyaw = 0.35f; campitch = 0.42f;
+    }
 }
 static void slot_clear(int i)
 {
@@ -5321,10 +5434,10 @@ int main(void)
 
     for (;;)
     {
-        if ((hudFrames & 7) == 0)
+        if ((hudFrames & 7) == 0 || cutMode)
         {
             hud();
-            dmaCopy(botb, botv, sizeof botb);      // 10 Hz
+            dmaCopy(botb, botv, sizeof botb);      // 10 Hz in play, every frame during a cutscene
         }
         hudFrames++;
         step(1.0f / 60.0f);

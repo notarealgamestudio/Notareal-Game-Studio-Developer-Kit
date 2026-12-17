@@ -75,6 +75,7 @@ wait_for(lambda: rd('menuPage') == 1, 500)
 cycles(20)
 press('A')
 check(rd('in_menu') == 0 and rd('activeSlot') == 0, 'A starts new game in slot 0')
+if rd('cutMode') != 0: press('B'); cycles(4)
 cycles(20)
 check(abs(rd('cookTime', 'f') - 2.0) < 0.01 and abs(rd('ingRegrow', 'f') - 60.0) < 0.01 and rd('dishCap') == 3,
       'new game: cook 2.0 s, regrow 60 s, dish cap 3')

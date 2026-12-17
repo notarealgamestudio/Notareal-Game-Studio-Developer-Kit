@@ -81,6 +81,7 @@ wait_for(lambda: rd('menuPage') == 1, 500)
 cycles(20)
 press('A')
 check(rd('in_menu') == 0 and rd('activeSlot') == 0, 'A starts new game in slot 0')
+if rd('cutMode') != 0: press('B'); cycles(4)
 cycles(10)
 check(region_mask() == 0x04 and rd('regionCur') == 2, 'new game discovers spawn region 2 PLATEAU HEART (mask 0x%02x)' % region_mask())
 check('REGION: PLATEAU HEART' in rstr('msgBuf'), 'spawn region banner: ' + rstr('msgBuf'))
@@ -90,7 +91,7 @@ check(token_mask() == 0 and rd('spinUnlocked') == 0, 'new game: no tokens, spin 
 fx, fz = foe_x(0), foe_z(0)
 set_foe(0, 100, 5, 5.0)
 tp(fx, fz + 1.5); wr('yaw', 3.14159, 'f'); cycles(2)
-hold(['A'], 40); cycles(2)
+hold(['A'], 40); cycles(8)
 wr('yaw', 3.14159, 'f')   # aim assist turned toward the foe; face away before the hit window
 check(rd('swHeavy') == 1 and rd('swT', 'f') > 0.0, 'before unlock a long A hold is a heavy swing (swHeavy %d)' % rd('swHeavy'))
 for _ in range(120):
@@ -123,7 +124,7 @@ for i, (name, tx, tz) in enumerate(REGIONS):
 # --- 4) Spin attack works with A: 360-degree hit on a foe behind Ash
 set_foe(0, 100, 5, 5.0)
 tp(fx, fz + 1.5); wr('yaw', 3.14159, 'f'); cycles(2)
-hold(['A'], 100); cycles(2)
+hold(['A'], 100); cycles(8)
 wr('yaw', 3.14159, 'f')   # face away: the spin still hits all around
 check(rd('swHeavy') == 2 and rd('swT', 'f') > 0.0, 'long A hold starts the spin attack (swHeavy %d)' % rd('swHeavy'))
 cycles(10); shot('region_spin')
@@ -147,7 +148,7 @@ check(rd('regionCur') == 2 and 'REGION: PLATEAU HEART' in rstr('msgBuf'), 'reloa
 # spin still works after reload
 set_foe(0, 100, 5, 5.0)
 tp(fx, fz + 1.5); wr('yaw', 3.14159, 'f'); cycles(2)
-hold(['A'], 100); cycles(2)
+hold(['A'], 100); cycles(8)
 wr('yaw', 3.14159, 'f')
 check(rd('swHeavy') == 2, 'spin attack still starts after reload (swHeavy %d)' % rd('swHeavy'))
 for _ in range(120):

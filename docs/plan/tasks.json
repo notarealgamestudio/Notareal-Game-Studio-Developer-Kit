@@ -3444,10 +3444,10 @@
    "depends": [
     "WP-7.146"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-17",
-   "notes": "2026-12-17 doing: claimed by Freebuff."
+   "notes": "2026-12-17 done: six-page opening cutscene, two-page Hollow King waking cutscene, gold-framed ending cards; NEXT/beacon/arrow point at Old Man Steve (2,16) then chest (4,11); touchPosition field order fixed so taps work on slots, tabs, CLOSE, pause menu and cutscene pages. ROM 490,372 B md5 b33aa162c481211da610294241319cef; intro_check.py plus story/gfx/face/tune/cook/chem/region/shrine/camp checks pass; shots shots/stevie3d_intro_*.png, stevie3d_goal_arrow.png, stevie3d_cut_midpoint.png, stevie3d_touch_*.png. Not checked: RG DS Plus, DraStic, real hardware, audio, real-pad play."
   }
  ]
 }

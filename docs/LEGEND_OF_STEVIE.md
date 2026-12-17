@@ -14,6 +14,35 @@ husk above and a **slow armoured brute** with 180 health that raises a shield gu
 The same day added a **third type, an archer** that keeps its distance and shoots arrows, a **shield for Ash** (`Y` on
 the ground), and a **sword that wears out** until it breaks.
 
+## 2026-12-17 — Opening cutscenes, goal guidance and touch fix (WP-7.147)
+
+Owner: the game dropped you into the plateau with little explanation and no cutscene showing what to do or where to
+go, and the bottom touch screen did not work. Fixed in `ds/engine/stevie3d/source/main.c` and `story_data.h`.
+
+- **Opening cutscene**: a new game (title/slot screen, not a loaded save) plays six illustrated cards over the
+  slowly orbiting plateau: THE PLATEAU, THE HOLLOW KING, ASH AND STEVIE, FIND OLD MAN STEVE (Old Man Steve's pixel
+  face), YOUR QUEST and CONTROLS. A, RIGHT or a tap turns the page; B, START or SELECT skips. The world and Ash stay
+  still during the scene. The last page sets `SF_INTRO`; a loaded slot skips the scene.
+- **Midpoint cutscene**: when Ash's four missions finish, a two-page THE HOLLOW KING WAKES scene plays once before
+  the sky darkens. The five ending pages now share the cutscene's dimmed title art and gold frame.
+- **Guidance**: `mission_now()` reads `NEXT: TALK TO OLD MAN STEVE` on a new game, and `mission_target()` sends the
+  gold beacon, map marker and inventory arrow to Old Man Steve `(2, 16)` until the Anbernic Slate is owned, then
+  to the chest `(4, 11)` and the existing chain. The inventory NEXT line shows a gold camera-relative arrow and the
+  distance in metres (`xd`/`zd` from `dbgGoalX`/`dbgGoalZ`).
+- **Touch fix**: `step()` brace-initialized `touchPosition` as `{ mb->px, mb->py, mb->rawx, mb->rawy }`, but
+  libnds's struct order is `rawx, rawy, px, py`. Raw ADC values (2400, 288) landed in `px/py` and failed the
+  256x192 test, so no tap ever fired. `step()` now reads libnds buttons masked to `0x03FF` (X/Y from the mailbox),
+  takes the pen from `mb->keyxy & KEY_TOUCH` and `mb->rawx/rawy/px/py`, fills `touchPosition` field by field and
+  latches a valid position (`rawx && rawy && px < 256 && py < 192`) so `penNew` fires on the first frame. Pause menu
+  rows also answer taps. Tabs, CLOSE, slot cards, cutscene pages and pause rows respond to simulated pen taps.
+- **Checks**: new `ds/engine/stevie3d/intro_check.py` (all pass); `story_check.py` updated and passing; gfx, face,
+  tune, cook, chem, region, shrine and camp checks updated to skip the opening cutscene and all pass.
+  Release ROM 490,372 B md5 `b33aa162c481211da610294241319cef`; shots `shots/stevie3d_intro_plateau.png`,
+  `stevie3d_intro_steve.png`, `stevie3d_intro_controls.png`, `stevie3d_goal_arrow.png`, `stevie3d_cut_midpoint.png`,
+  `stevie3d_touch_tune.png`, `stevie3d_touch_map.png`, `stevie3d_touch_pause.png`, `story_intro.png`,
+  `story_midpoint.png`. Not verified: RG DS Plus, DraStic, real hardware, audio by ear, real-pad play, EEPROM
+  power-off saves; the level-page marker drag was not separately run.
+
 ## 1. Decision: BlocksDS + libnds 3D, with Nitro Engine kept optional
 
 | Option | Verdict | Why |

@@ -227,3 +227,16 @@ Distance 0 means that exact string is on screen. Import `Panel` from another scr
    apart pick the right one); SELECT opens ARRANGE.
 5. Geometry pool: boot each `WORLD_TEST=0 -DWORLD_START_DISTRICT=0..10` and read `alt_used`; current maximum
    is South Farm 9581 words of the 16000-word `town_geom_pool`.
+
+## Tony Soprano cut scenes and face wrap checks (WP-7.141)
+
+1. Faces offline: `python3 ds/tools/gen_skate_faces.py` rewrites `ds/engine/skate3d/source/skate_faces.h` from the
+   five PNGs in `ds/engine/skate3d/refs/faces/` (Tony, Junior, Paulie, Chris, Vito); a quick check decodes
+   `SKFACE_0..4` back to 64x64 and crops rows 11..57 / cols 17..47 for the portrait.
+2. Build DS: from `ds/engine/skate3d` run `make` with the BlocksDS toolchain, then `node tools/build_soprano.js`
+   from `ds/` (writes `artifacts/tony_soprano_pro_skater/glorified_crew.nds`).
+3. Cut scenes in DeSmuME (`ds/tools/dsrun.py`; needs `LD_LIBRARY_PATH` to the host GL/glib libs): either build
+   with `#define CS_TEST <1..4>` and shoot frames ~380/850/1100 for each level, or run the release ROM with keys
+   `1000-1005:START,1300-1305:START,1600-1602:A` (slot picker -> menu -> North Caldwell cut scene), A to advance
+   and B to skip into play. Bottom cards show `1/4..4/4`, portraits and the speaker names.
+4. Run `node ds/tests/test_rom_markers.js`; the DS skate ROMs must contain `B: SKIP SCENE` and the cut scene lines.

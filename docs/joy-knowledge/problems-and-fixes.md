@@ -310,3 +310,19 @@ CAUSE: auses[10] held only 10 uses while bed/window/bag/kitchen + 7 decor + dati
 FIX: grow auses to [14]; set r = &rcopy only when r == &rcopy (partner present); reduce town_geom_pool from 24000 to 16000 u32 words after measuring every district (max 9581 words in South Farm).
 VERIFY: ROOM_TEST=29 ROOM_PARTNER=26 ROOM_DECOR builds show all decor and start the home lap dance; ROOM_TEST=29 ROOM_AT_BED solo sleep moves clock 09:00 to 07:00 next day without a crash; every district WORLD_TEST boot measures alt_used <= 9581 of 16000; release ROM 2,281,860 B md5 ea96aca867596ae7b704ec318fb56736 boots to the slot picker.
 ```
+
+```
+PROBLEM: A new level-opening cut scene in Tony Soprano Pro Skater drew no actors or props, and Junior's bald head looked like dark hair in-game while his dialogue portrait looked fine.
+CONTEXT: ds/engine/skate3d, WP-7.141; extras_level_cutscene(), ds/tools/gen_skate_faces.py, refs/faces.
+CAUSE: extras_level_cutscene reset the modelview with glLoadIdentity() inside scene_extras, which already runs under the scene camera; the face generator sampled the wrap skin fill from the portrait's bottom band, which is dark backdrop, so the crown and side fill came out dark.
+FIX: draw actors and props directly in the scene camera like extras_pool/extras_club; sample the skin fill from the forehead band (y .20-.29, x .42-.58 of the source portrait), make Junior's crown the same forehead skin and paint big black glasses frames, bridge and temple arms over the eyes.
+VERIFY: DeSmuME shots ds/artifacts/tony_soprano_pro_skater/screens/tony_cutscene_1..4_*.png and tony_new_faces.png; release ROM 599,428 B md5 8feb821da14be4f4c725314416db6865.
+```
+
+```
+PROBLEM: Skipping a Tony Soprano cut scene with B made the skater ollie on the first frames of the level, and holding the menu A could skip the first dialogue line.
+CONTEXT: ds/engine/skate3d, WP-7.141; level_cutscene() key waits, skate_boot() call before skate_game().
+CAUSE: the cut scene returned while B/A was still held; keys_down() only reports the press edge, so a held key read as released and skate_game() saw the held button.
+FIX: wait with keys_held() (up to 40 frames before the lines and 20 frames after) until A/B/START/touch are up before showing the first card and before returning to play.
+VERIFY: DeSmuME flow with a 3-frame B skip showed SCORE 0 and no OLLIE at 1.5 s into North Caldwell; A advanced 1/4 -> 2/4 -> 3/4 and auto-advance ran 4/4 into play.
+```

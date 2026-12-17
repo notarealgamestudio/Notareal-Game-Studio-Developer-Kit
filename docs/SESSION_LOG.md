@@ -1,3 +1,34 @@
+## 2026-12-17 - Freebuff - WP-7.141: Tony Soprano Pro Skater level-opening cut scenes and the owner's new face wraps
+
+- `ds/engine/skate3d/source/skate3d.c`: four new campaign cut scenes run before each level (`skate_boot` now calls
+  `if (CAMP_N && !free_mode) level_cutscene(CAMP_I);` before `skate_game()`; free skate, the mall and the boot
+  intro/title flow are untouched). `level_cutscene` reuses the recorded 3D sets (scene 1 pool/lawn, scene 2 club,
+  scene 3 pork store street), hides the skater, builds two full-detail `crew_style` looks (Tony and that level's
+  friend) and draws them in `extras_level_cutscene` with live props: wind-blown bills and cash rolls (North
+  Caldwell), five floating gabagool slices (Satriale's and Waste Management), cash rolls and bills (Bada Bing),
+  plus Vito's fan of bills. The bottom screen shows a dialogue card (speaker name, portrait from
+  `face_to_portrait`, wrapped line, n/4 counter): A or touch = next line, B or START = skip the whole scene; lines
+  auto-advance every 110 frames; key-release waits stop a held menu/skip button from skipping the first line or
+  firing an ollie in the first game frames. Dialogue: Chris asks Tony to find his money blown over North
+  Caldwell; Junior asks for gabagool from the pork store; Paulie asks for help collecting money for the Bada
+  Bing; Vito offers all his money for the last 5 pieces of gabagool. A `-DCS_TEST=1..4` build hook jumps straight
+  into one cut scene.
+- Faces: `ds/engine/skate3d/refs/faces/` holds the owner's five uploads (tony/junior/paulie/chris/vito PNGs);
+  `ds/tools/gen_skate_faces.py` rewritten to squeeze them into the 64x64 head wrap face window (17..47 x 11..57):
+  Junior's crown and sides get the forehead skin tone (bald; the old bottom-band sample made a dark cap) with big
+  thick black glasses frames, bridge and temple arms over his eyes; Paulie gets a black hair cap with grey side
+  streaks; Tony, Chris and Vito get brown hair caps. Regenerated `source/skate_faces.h`. `set_sk_look` now uses
+  shared `crew_style()` (same looks as the cut scenes): Junior `HAIR_BALD`, Paulie black `hair` RGB15(3,3,4) with
+  grey `hair2` RGB15(18,18,20), Tony/Chris/Vito brown hair.
+- Seen in DeSmuME on the release ROM (`glorified_crew.nds` 599,428 B md5 8feb821da14be4f4c725314416db6865): boot
+  logo, boot cutscene and title/menu flow unchanged; START slot picker -> menu -> A started North Caldwell with
+  the Chris cut scene (1/4..4/4 auto), A advanced to 2/4 and 3/4, B skipped straight into play (SCORE 0 at start,
+  no stray ollie), and all four cut scenes were checked on CS_TEST builds with their 3D actors, props, dialogue
+  cards and the new faces/portraits. Shots: `ds/artifacts/tony_soprano_pro_skater/screens/tony_cutscene_*.png`,
+  `tony_new_faces.png`. Pack zip rebuilt (7,731,153 B md5 158b5b17), Tony DS ROM copied.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, and the next-level cut scene after finishing a
+  level in a full hand-played run. The N64 `.z64` build is unchanged (its renderer has no texture faces).
+
 ## 2026-12-16 - Freebuff - WP-7.140: ICW jobs in more districts, houses and apartments to rent, and a feature audit
 
 - `ds/icw_source/source/rooms.c`: 7 new jobs in `JOB_*` and the five job tables: `JOB_AUTO` GARAGE HAND

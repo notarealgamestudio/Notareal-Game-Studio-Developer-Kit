@@ -389,6 +389,8 @@ static float cam_p[3], cam_t[3], scene_t;
 static const u32 *dl_scene[5];
 static u32 scene_pool[3][30000];
 static void scene_extras(void);
+static int cs_play, cs_mode, cs_line, cs_t;     /* level-opening cut scene: on, level+1, dialogue line, frame in the line */
+static void extras_level_cutscene(void);
 static void extras_street(void);
 static void make_dancers(void);
 /* ---- extras on top of a level's data: wedge ramps (kickers, escalators), floor decks, solid blocks and jumpable gaps.
@@ -2128,38 +2130,48 @@ static int ending_due(void)
     return CAMP_N >= 4 && !ending_seen && (CAMP_I == 3 || (lv_full & 15) == 15 || (gb_full & 15) == 15);
 }
 static Look sk_look;
+static const unsigned short *const SKFACE_TAB[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
+static int sk_face_tex(int who)
+{
+    static int ftex[5];
+    if (who < 0 || who > 4) who = 0;
+    if (!ftex[who]) ftex[who] = load_tex(SKFACE_TAB[who], 64, 64, 1);   /* direct 16-bit texture (cached: 8 KB each) */
+    return ftex[who];
+}
+/* Glorified Crew look: 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito. Used by the skater AND the level cut scenes,
+ * so the faces in play match the faces in the dialogue cards. Hair per the owner: Tony, Chris and Vito have brown
+ * hair; Junior is bald; Paulie has black hair on top with grey streaks at the sides (the wraps carry the same notes). */
+static void crew_style(Look *lk, int who)
+{
+    if (who < 0 || who > 4) who = 0;
+    memset(lk, 0, sizeof *lk);
+    switch (who) {
+    case 1: /* Junior: bald, big thick glasses, brown cardigan */
+        lk->build = 1.18f; lk->height = 0.93f; lk->top = RGB15(14, 11, 8); lk->pants = RGB15(11, 11, 13); lk->boots = RGB15(8, 6, 5);
+        lk->accent = RGB15(26, 26, 24); lk->skin = RGB15(28, 21, 16); lk->hair = lk->hair2 = lk->skin; lk->hairstyle = HAIR_BALD; break;
+    case 2: /* Paulie: black hair on top, grey streaks at the sides, blue tracksuit */
+        lk->build = 1.02f; lk->height = 0.96f; lk->top = RGB15(3, 8, 22); lk->pants = RGB15(3, 8, 22); lk->boots = RGB15(30, 30, 30);
+        lk->accent = RGB15(31, 24, 4); lk->skin = RGB15(28, 21, 16); lk->hair = RGB15(3, 3, 4); lk->hair2 = RGB15(18, 18, 20); lk->hairstyle = HAIR_SHORT; break;
+    case 3: /* Chris: brown hair, stubble, black leather jacket */
+        lk->build = 1.12f; lk->height = 1.0f; lk->top = RGB15(3, 3, 4); lk->pants = RGB15(5, 8, 15); lk->boots = RGB15(4, 4, 5);
+        lk->accent = RGB15(20, 20, 22); lk->skin = RGB15(28, 21, 16); lk->hair = lk->hair2 = RGB15(12, 8, 5); lk->hairstyle = HAIR_SHORT; lk->goatee = 1; break;
+    case 4: /* Vito: big, mint pastel polo, beige slacks, gold chain, brown hair */
+        lk->build = 1.58f; lk->height = 1.02f; lk->top = RGB15(20, 29, 25); lk->pants = RGB15(25, 23, 17); lk->boots = RGB15(12, 8, 5);
+        lk->accent = RGB15(31, 25, 3); lk->skin = RGB15(27, 20, 15); lk->hair = lk->hair2 = RGB15(13, 9, 5); lk->hairstyle = HAIR_SHORT; break;
+    default: /* Tony: heavy build, white polo, black slacks, brown hair, clean-shaven, gold chain */
+        lk->build = 1.44f; lk->height = 0.99f; lk->top = RGB15(30, 30, 30); lk->pants = RGB15(6, 6, 9); lk->boots = RGB15(5, 5, 7);
+        lk->accent = RGB15(31, 24, 4); lk->skin = RGB15(29, 22, 16); lk->hair = lk->hair2 = RGB15(14, 9, 5); lk->hairstyle = HAIR_SHORT; break;
+    }
+    lk->goatee = who == 3 ? 1 : 0;
+    lk->faceTex = sk_face_tex(who);
+}
 static void set_sk_look(void)
 {
     /* build_park() resets the shared display-list pool, so body lists recorded before it would be overwritten by the
      * new park and the skater would vanish. Set the look first, then record it once, after the park. */
     rec_reset();
-    npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
-    if (CAMP_N) {   /* Glorified Crew: heavy build, white polo, black slacks, dark short hair, clean-shaven, gold chain */
-        sk_look.build = 1.44f; sk_look.height = 0.99f;
-        sk_look.top = RGB15(30, 30, 30); sk_look.pants = RGB15(6, 6, 9); sk_look.boots = RGB15(5, 5, 7);
-        sk_look.accent = RGB15(31, 24, 4); sk_look.skin = RGB15(29, 22, 16);
-        sk_look.hair = sk_look.hair2 = RGB15(6, 5, 4); sk_look.hairstyle = HAIR_SHORT; sk_look.goatee = 0;   /* clean-shaven, as in the show */
-        switch (ending_on ? 0 : skater_sel) {
-        case 1: /* Junior: older, thinning grey hair, brown cardigan, glasses-grey slacks */
-            sk_look.build = 1.18f; sk_look.height = 0.93f; sk_look.top = RGB15(14, 11, 8); sk_look.pants = RGB15(11, 11, 13); sk_look.boots = RGB15(8, 6, 5);
-            sk_look.accent = RGB15(26, 26, 24); sk_look.skin = RGB15(28, 21, 16); sk_look.hair = sk_look.hair2 = RGB15(23, 23, 24); sk_look.hairstyle = HAIR_SHORT; break;
-        case 2: /* Paulie: slick black hair with silver wings, blue tracksuit */
-            sk_look.build = 1.02f; sk_look.height = 0.96f; sk_look.top = RGB15(3, 8, 22); sk_look.pants = RGB15(3, 8, 22); sk_look.boots = RGB15(30, 30, 30);
-            sk_look.accent = RGB15(31, 24, 4); sk_look.skin = RGB15(28, 21, 16); sk_look.hair = RGB15(2, 2, 3); sk_look.hair2 = RGB15(27, 27, 29); sk_look.hairstyle = HAIR_SHORT; break;
-        case 3: /* Chris: dark short hair, stubble, black leather jacket */
-            sk_look.build = 1.12f; sk_look.height = 1.0f; sk_look.top = RGB15(3, 3, 4); sk_look.pants = RGB15(5, 8, 15); sk_look.boots = RGB15(4, 4, 5);
-            sk_look.accent = RGB15(20, 20, 22); sk_look.skin = RGB15(28, 21, 16); sk_look.hair = sk_look.hair2 = RGB15(3, 2, 2); sk_look.hairstyle = HAIR_SHORT; sk_look.goatee = 1; break;
-        case 4: /* Vito: big, mint pastel polo, beige slacks, gold chain */
-            sk_look.build = 1.58f; sk_look.height = 1.02f; sk_look.top = RGB15(20, 29, 25); sk_look.pants = RGB15(25, 23, 17); sk_look.boots = RGB15(12, 8, 5);
-            sk_look.accent = RGB15(31, 25, 3); sk_look.skin = RGB15(27, 20, 15); sk_look.hair = sk_look.hair2 = RGB15(7, 5, 4); sk_look.hairstyle = HAIR_SHORT; break;
-        }
-    }
-    if (CAMP_N) {                                           /* the cartoon face wrap for the chosen skater (cached: one 8 KB texture each) */
-        static int ftex[5]; int fi = ending_on ? 0 : skater_sel; if (fi < 0 || fi > 4) fi = 0;
-        static const unsigned short *const FT[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
-        if (!ftex[fi]) ftex[fi] = load_tex(FT[fi], 64, 64, 1);   /* direct 16-bit: a paletted face needed a free palette slot, and once the park and cast had taken them the later faces (Chris, Vito) came out black */
-        sk_look.faceTex = ftex[fi]; sk_look.goatee = 0;
-    }
+    if (CAMP_N) crew_style(&sk_look, ending_on ? 0 : skater_sel);
+    else npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
     build_look(&sk_look);
     skater = &sk_look;
     make_dancers(); make_walkers(); make_guards();
@@ -3221,6 +3233,7 @@ static void extras_pork(void)
 }
 static void scene_extras(void)
 {
+    if (cs_play) { extras_level_cutscene(); return; }
     if (scene == 1) extras_pool(); else if (scene == 2) extras_club(); else if (scene == 3) extras_pork(); else if (scene == 4) extras_street();
 }
 static void cs_card(const char *tag, const char *line)
@@ -3283,6 +3296,216 @@ static void cutscene(void)
     /* no two-note blip here: the level's own song is the sound of the start */
 }
 
+
+/* ---------------------------------------------------------------- level-opening cut scenes (WP-7.141)
+ * Every campaign level opens with a short scene starring Tony and that level's friend:
+ *   1 North Caldwell  - Chris asks Tony to help find the money the wind blew all over town
+ *   2 Satriale's      - Junior asks Tony to bring him some gabagool from the pork store
+ *   3 Bada Bing       - Paulie asks Tony to help collect money so they can go to the club
+ *   4 Waste Management - Vito offers Tony all his money for the last 5 pieces of gabagool
+ * The recorded sets are reused (scene 1 pool/lawn, scene 2 club, scene 3 pork store street); the skater is hidden
+ * and two actors plus the props are drawn live from extras_level_cutscene(). The bottom screen shows the speaker's
+ * portrait and line: A / touch = next line, B / START = skip the whole scene; lines also advance on their own. */
+typedef struct { unsigned char who; const char *text; } CsTalk;   /* who: 0 Tony, 1 the level's friend */
+static const CsTalk CS_TALK[4][4] = {
+    { { 1, "TONY! THE WIND BLEW MY MONEY ALL OVER NORTH CALDWELL!" },
+      { 1, "HELP ME FIND IT! THE CASH ROLLS ARE BLOWING EVERYWHERE!" },
+      { 0, "RELAX, CHRISSY. WE'LL PICK UP EVERY LAST DOLLAR." },
+      { 0, "GRAB THE MONEY AND SKATE. LET'S GO!" } },
+    { { 1, "TONY! GO TO THE PORK STORE AND GET ME SOME GABAGOOL." },
+      { 1, "THE GOOD STUFF. NOT THAT SLICED CRAP FROM THE SUPERMARKET." },
+      { 0, "HOW MUCH DO YOU WANT, UNCLE JUNIOR?" },
+      { 1, "ENOUGH FOR MY SANDWICH. NOW GO! FIVE SLICES!" } },
+    { { 1, "TONY, I NEED YOUR HELP COLLECTING SOME MONEY." },
+      { 1, "THE CASH ROLLS ARE ON THE STREET. WE NEED EVERY DOLLAR." },
+      { 0, "SO WHAT'S THE PLAN, PAULIE?" },
+      { 1, "WE GET THE MONEY, THEN WE GO TO THE BADA BING. HEH HEH!" } },
+    { { 1, "TONY, I'LL GIVE YOU ALL MY MONEY FOR THE LAST 5 GABAGOOL." },
+      { 1, "I HAVE TO HAVE IT. I'M HUNGRY, TONY!" },
+      { 0, "ALL YOUR MONEY? FOR FIVE SLICES?" },
+      { 1, "EVERY DOLLAR I HAVE! IT'S A DEAL!" } },
+};
+static const char *const CS_FRIEND[4] = { "CHRIS", "JUNIOR", "PAULIE", "VITO" };
+static const char *const CS_LVL[4] = { "LEVEL 1 - NORTH CALDWELL", "LEVEL 2 - SATRIALE'S", "LEVEL 3 - BADA BING", "LEVEL 4 - WASTE MANAGEMENT" };
+static const unsigned char CS_FACE[4] = { 3, 1, 2, 4 };
+static Look cs_look[2];
+
+/* live props: a wind-blown bill, a cash roll and a slice of gabagool */
+static void cs_bill(float x, float y, float z, float ry, float rx, float rz)
+{
+    glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(ry); glRotateX(rx); glRotateZ(rz);
+    box(-0.24f, -0.014f, -0.115f, 0.24f, 0.014f, 0.115f, 66, 148, 84);
+    box(-0.19f, -0.018f, -0.065f, 0.19f, 0.018f, 0.065f, 214, 224, 188);
+    box(-0.08f, -0.020f, -0.04f, 0.08f, 0.020f, 0.04f, 38, 120, 66);
+    glPopMatrix(1);
+}
+static void cs_roll(float x, float y, float z, float ry)
+{
+    glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(ry);
+    box(-0.20f, -0.06f, -0.12f, 0.20f, 0.06f, 0.12f, 36, 170, 74);
+    box(-0.21f, -0.025f, -0.13f, 0.21f, 0.025f, 0.13f, 238, 232, 206);
+    box(-0.12f, 0.06f, -0.08f, 0.12f, 0.085f, 0.08f, 22, 120, 54);
+    glPopMatrix(1);
+}
+static void cs_slice(float x, float y, float z, float ry, float rx)
+{
+    glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(ry); glRotateX(rx);
+    box(-0.34f, -0.03f, -0.21f, 0.34f, 0.03f, 0.21f, 214, 64, 78);
+    box(-0.21f, 0.03f, -0.035f, 0.23f, 0.05f, 0.035f, 250, 226, 214);
+    box(-0.27f, 0.03f, 0.09f, 0.10f, 0.05f, 0.14f, 250, 226, 214);
+    glPopMatrix(1);
+}
+/* a standing actor: talks with the right hand, idles with a slight sway and head turn */
+static void cs_actor(const Look *lk, float x, float z, float yaw, int talking, float t, float seed)
+{
+    Pose p; memset(&p, 0, sizeof p);
+    float h = lk->height, sw = sinf(t * 0.055f + seed), wave = 0.5f + 0.5f * sinf(t * 0.24f + seed);
+    p.torso = 2 + 1.4f * sw;
+    p.head = talking ? -3 + 6 * sinf(t * 0.32f + seed) : 2 * sw;
+    p.twist = talking ? 6 * sinf(t * 0.15f + seed) : 0;
+    p.bank = 1.2f * sw;
+    p.sh[1] = talking ? 34 + 44 * wave : 6;
+    p.roll[1] = talking ? 14 : 7;
+    p.el[1] = talking ? 66 + 22 * sinf(t * 0.24f + seed) : 14;
+    p.sh[0] = 5; p.roll[0] = 8; p.el[0] = 14;
+    solve_legs(&p, h, 0.985f * h, 3 + 2 * sw, 6 - 2 * sw, 8, 0);
+    p.py += 0.012f * sinf(t * 0.11f + seed);
+    glPushMatrix(); glTranslatef(x * SC, 0, z * SC);
+    draw_wrestler(lk, 0, 0, yaw, &p, seed < 3 ? 5 : 6);
+    glPopMatrix(1);
+}
+static void extras_level_cutscene(void)
+{
+    float t = (float)cs_t;
+    int lvl = cs_mode - 1; if (lvl < 0) lvl = 0; if (lvl > 3) lvl = 3;
+    int talking = 0;
+    if (cs_line >= 0 && cs_line < 4) talking = CS_TALK[lvl][cs_line].who;
+    float x0 = -0.52f, x1 = 0.52f, z0 = 2.45f, z1 = 2.45f, yaw0 = 38, yaw1 = -38;   /* turned to each other, both facing the camera */
+    if (lvl == 0) z0 = z1 = 8.85f;
+    else if (lvl == 2) { x0 = 2.35f; x1 = 3.65f; }
+    int sv = wr_lod; wr_lod = 0;                                  /* full detail for the close camera */
+    if (lvl == 0) {                                              /* North Caldwell: money blown across the lawn */
+        for (int i = 0; i < 20; i++) {
+            float u = 1.2f + (i * 1.7f + t * (0.075f + 0.012f * (i % 3))) ; u = u - 12.5f * (int)(u / 12.5f);
+            float x = -5.6f + u;
+            float y = 0.65f + 0.32f * (i % 4) + 0.26f * sinf(t * 0.11f + i * 1.3f);
+            float z = 6.4f + (i % 5) * 0.85f + 0.22f * sinf(t * 0.07f + i);
+            cs_bill(x, y, z, i * 53 + t * (4.0f + i % 3), 35 * sinf(t * 0.13f + i * 0.9f), 25 * cosf(t * 0.09f + i));
+        }
+        cs_roll(-2.2f, 1.0f + 0.12f * sinf(t * 0.10f), 7.6f, t * 60);
+        cs_roll(2.4f, 1.25f + 0.12f * sinf(t * 0.10f + 1.7f), 7.9f, -t * 50);
+    } else if (lvl == 1) {                                       /* Satriale's: five slices of gabagool over the pair */
+        for (int i = 0; i < 5; i++) {
+            float x = -1.2f + i * 0.6f, y = 2.02f + 0.10f * sinf(t * 0.08f + i * 1.2f);
+            cs_slice(x, y, 1.5f + 0.14f * sinf(t * 0.07f + i), t * 2.5f + i * 70, 22 + 14 * sinf(t * 0.09f + i));
+        }
+    } else if (lvl == 2) {                                       /* Bada Bing: cash rolls and blowing bills */
+        for (int i = 0; i < 4; i++) cs_roll(0.9f + i * 1.05f, 1.08f + 0.12f * sinf(t * 0.10f + i), 1.35f + 0.12f * i, t * 50 + i * 40);
+        for (int i = 0; i < 12; i++) {
+            float u = 0.4f + (i * 1.6f + t * 0.09f); u = u - 7.5f * (int)(u / 7.5f);
+            cs_bill(0.3f + u, 1.25f + 0.28f * (i % 3) + 0.2f * sinf(t * 0.1f + i), 2.9f + (i % 4) * 0.4f,
+                    i * 41 + t * 3.5f, 30 * sinf(t * 0.12f + i), 22 * cosf(t * 0.08f + i));
+        }
+    } else {                                                     /* Waste Management: Vito's cash for five gabagool */
+        for (int i = 0; i < 5; i++) {
+            float x = -1.2f + i * 0.6f, y = 2.02f + 0.10f * sinf(t * 0.08f + i * 1.2f);
+            cs_slice(x, y, 1.5f + 0.14f * sinf(t * 0.07f + i), t * 2.5f + i * 70, 22 + 14 * sinf(t * 0.09f + i));
+        }
+        for (int i = 0; i < 3; i++)                                  /* the offer: a fan of bills held out by Vito */
+            cs_bill(0.02f + i * 0.07f, 1.28f + 0.02f * sinf(t * 0.08f + i) + i * 0.035f, 2.78f, -18 + i * 18, -12 + i * 8, -8 + i * 8);
+        cs_roll(1.25f, 1.16f + 0.06f * sinf(t * 0.09f), 2.78f, 20);
+    }
+    cs_actor(&cs_look[0], x0, z0, yaw0, !talking, t, 0);
+    cs_actor(&cs_look[1], x1, z1, yaw1, talking, t, 5);
+    wr_lod = sv;
+}
+static void cs_draw_wrapped(const char *s, int x, int y, int maxpx, u16 col)
+{
+    char line[80], word[20]; int n = 0;
+    while (*s) {
+        while (*s == ' ') s++;
+        int wl = 0; while (*s && *s != ' ' && wl < 18) word[wl++] = *s++;
+        word[wl] = 0;
+        char test[100]; int tn = 0;
+        for (int i = 0; i < n; i++) test[tn++] = line[i];
+        if (n) test[tn++] = ' ';
+        for (int i = 0; i < wl; i++) test[tn++] = word[i];
+        test[tn] = 0;
+        if (n && text_width(font_ui_bin, test) > maxpx) {
+            line[n] = 0; draw_text(fb, font_ui_bin, x, y, line, col); y += 11; n = 0;
+        }
+        if (n) line[n++] = ' ';
+        for (int i = 0; i < wl; i++) line[n++] = word[i];
+    }
+    if (n) { line[n] = 0; draw_text(fb, font_ui_bin, x, y, line, col); }
+}
+static void cs_dialog_paint(int lvl, int who, const char *text, int li, int n)
+{
+    u16 *real = fb; fb = ui_back;
+    static u16 port[46 * 46];
+    int tony = who == 0;
+    const char *speaker = tony ? "TONY" : CS_FRIEND[lvl & 3];
+    int face = tony ? 0 : CS_FACE[lvl & 3];
+    fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 5));
+    fill_rect(fb, 0, 0, 256, 21, RGB15(20, 15, 4));
+    fill_rect(fb, 0, 21, 256, 22, RGB15(31, 26, 8));
+    draw_text_c(fb, font_big_bin, 128, 4, "TONY SOPRANO PRO SKATER", RGB15(31, 26, 6));
+    draw_text_c(fb, font_ui_bin, 128, 27, CS_LVL[lvl & 3], RGB15(24, 24, 28));
+    fill_rect(fb, 6, 39, 102, 136, tony ? RGB15(28, 22, 5) : RGB15(14, 18, 24));
+    fill_rect(fb, 8, 41, 100, 134, RGB15(5, 5, 8));
+    face_to_portrait(SKFACE_TAB[face], port);
+    for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) {
+        u16 c = port[y * 46 + x] | 0x8000;
+        int dx = 10 + x * 2, dy = 43 + y * 2;
+        fb[dy * 256 + dx] = c; fb[dy * 256 + dx + 1] = c; fb[(dy + 1) * 256 + dx] = c; fb[(dy + 1) * 256 + dx + 1] = c;
+    }
+    fill_rect(fb, 108, 39, 250, 59, RGB15(13, 10, 5));
+    draw_text(fb, font_big_bin, 113, 43, speaker, tony ? RGB15(31, 26, 6) : RGB15(20, 27, 31));
+    fill_rect(fb, 228, 44, 248, 54, RGB15(8, 8, 12));
+    { char pg[8]; pg[0] = '0' + (li + 1); pg[1] = '/'; pg[2] = '0' + n; pg[3] = 0; draw_text_c(fb, font_ui_bin, 238, 45, pg, RGB15(26, 26, 30)); }
+    cs_draw_wrapped(text, 110, 65, 136, RGB15(29, 29, 31));
+    fill_rect(fb, 0, 152, 256, 153, RGB15(31, 26, 8));
+    draw_text_c(fb, font_ui_bin, 128, 163, "A: NEXT LINE    B: SKIP SCENE", RGB15(24, 22, 12));
+    fb = real; ui_flip(fb);
+}
+static void level_cutscene(int lvl)
+{
+    if (!CAMP_N || lvl < 0 || lvl >= 4) return;
+    int friend_who = CS_FACE[lvl];
+    set_sk_look();                                 /* clears the display-list pool and keeps the skater pointer valid */
+    crew_style(&cs_look[0], 0); build_look(&cs_look[0]);
+    crew_style(&cs_look[1], friend_who); build_look(&cs_look[1]);
+    scenes_build();
+    letters = 127; bail_t = 0; grab = 0; manual = 0; grind = -1; crouch = 0; air = 0; spin = 0;
+    board_reset(); sk_m.init = 0; pitch_s = roll_s = 0; push_t = 0; vy = 0; vert = 0;
+    hide_rider = 1; cam_on = 1; scene = lvl == 0 ? 1 : lvl == 2 ? 2 : 3;
+    if (scene == 1)      { cam_p[0] = 0.45f; cam_p[1] = 1.58f; cam_p[2] = 13.2f; cam_t[0] = 0.15f; cam_t[1] = 1.10f; cam_t[2] = 8.85f; }
+    else if (scene == 2) { cam_p[0] = 3.30f; cam_p[1] = 1.60f; cam_p[2] = 7.60f; cam_t[0] = 3.05f; cam_t[1] = 1.10f; cam_t[2] = 2.45f; }
+    else                 { cam_p[0] = 0.10f; cam_p[1] = 1.38f; cam_p[2] = 8.20f; cam_t[0] = 0.00f; cam_t[1] = 1.85f; cam_t[2] = 0.00f; }
+    cs_play = 1; cs_mode = lvl + 1;
+    for (int i = 0; i < 40; i++) {                 /* let the button that chose the menu item come up first */
+        input_scan(); if (!(keys_held() & (KEY_A | KEY_B | KEY_START | KEY_TOUCH))) break; swiWaitForVBlank();
+    }
+    int skip = 0;
+    for (int li = 0; li < 4 && !skip; li++) {
+        cs_line = li; cs_t = 0;
+        for (int t = 0; t < 110; t++) {
+            cs_t = t; scene_t = (float)t;
+            skate_draw();
+            cs_dialog_paint(lvl, CS_TALK[lvl][li].who, CS_TALK[lvl][li].text, li, 4);
+            swiWaitForVBlank(); frame++;
+            input_scan(); u32 kd = keys_down();
+            if (kd & (KEY_B | KEY_START)) { skip = 1; break; }
+            if (kd & (KEY_A | KEY_TOUCH)) break;
+        }
+        if (!skip && li < 3) sfx_blip(700, 30);
+    }
+    for (int i = 0; i < 20; i++) {                 /* do not pass a held A/B into the first frames of the level */
+        input_scan(); if (!(keys_held() & (KEY_A | KEY_B | KEY_START | KEY_TOUCH))) break; swiWaitForVBlank();
+    }
+    cs_play = 0; cs_mode = 0; scene = 0; cam_on = 0; hide_rider = 0;
+    air = 0; grind = -1; grab = 0; manual = 0; board_reset(); vy = 0; spd = 0; mbal = 0; sy = 0;
+}
 
 /* ---------------------------------------------------------------- the ending
  * Shown once every one of the four neighbourhoods has had all seven letters and all the gabagool collected.
@@ -3514,7 +3737,11 @@ static void title_screen(void)
 }
 
 void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_scan(); sv_load_slot(activeSlot); mus_play(0);
+#ifdef CS_TEST
+    CAMP_N = 4; CAMP_I = (CS_TEST) - 1; if (CAMP_I < 0) CAMP_I = 0; if (CAMP_I > 3) CAMP_I = 3;
+    for (;;) level_cutscene(CAMP_I);
+#endif
 #ifdef SK_QUICK
     CF.park = 0; CAMP_N = 0; for (;;) skate_game();
 #endif
-    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 2; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }
+    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { if (CAMP_N && !free_mode) level_cutscene(CAMP_I); int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 2; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }

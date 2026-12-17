@@ -274,3 +274,19 @@ shield test turns that into the direction of the blow and blocks it when it come
 5. Use `ROOM_TEST=<room> ROOM_AT_USE=<index>` + A to test a sign/shift, and
    `WORLD_TEST=0 WORLD_START_DISTRICT=<d> WORLD_START_PX=<x> WORLD_START_PZ=<z> WORLD_START_MONEY=1000`
    to test renting a door.
+
+## Change the Tony Soprano cut scene lines, faces or camera (WP-7.141)
+
+1. Dialogue: edit `CS_TALK[4][4]` in `ds/engine/skate3d/source/skate3d.c` (who 0 = Tony, 1 = the level's friend;
+   `CS_FRIEND` names, `CS_LVL` level tags). Keep lines under about 70 characters for the 4-line card.
+2. Staging: `extras_level_cutscene()` holds actor positions/yaws and the per-level props; the cameras are in
+   `level_cutscene()` (`cam_p/cam_t` per `scene` 1 pool/lawn, 2 club, 3 pork street). `cs_t`/`scene_t` is the
+   animation frame.
+3. Faces: replace the portraits in `ds/engine/skate3d/refs/faces/` (names `tony_soprano_face.png`,
+   `junior_soprano_face.png`, `paulie_walnuts_face.png`, `christopher_moltisanti_face.png`,
+   `vito_spatafore_face.png`), adjust `spec` hair colours/hairlines and Junior's glasses in
+   `ds/tools/gen_skate_faces.py`, run `python3 ds/tools/gen_skate_faces.py` from the repo root, rebuild
+   `ds/engine/skate3d` and run `node tools/build_soprano.js` from `ds/`.
+4. Test one cut scene without playing to it: add `#define CS_TEST <1..4>` at the top of `skate3d.c`, rebuild,
+   run `ds/tools/dsrun.py` with shots around frames 380 (1/4), 850 (2/4) and 1100 (3/4); remove the define and
+   rebuild for release.

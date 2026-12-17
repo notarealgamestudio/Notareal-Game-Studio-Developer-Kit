@@ -286,3 +286,26 @@ One file holds the whole prototype: world, Ash, camera, the fight and the touch 
   shifts (1.2 m apart) resolve correctly; previously the last marker in range won.
 - `town_geom_pool` is 16000 u32 words (was 24000). Measured `alt_used`: South Farm 9581 max, Blocks/West End 8341,
   Lakewood 6138, Plaza 5762, Storage 5960, Ponyville 5199, Holler 4942, Route 9 4931, Far Field 4895, Creek 4540.
+
+## Tony Soprano level cut scenes and crew faces (WP-7.141)
+
+- `crew_style(Look *lk, int who)` in `skate3d.c`: 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito; body build, top,
+  pants, boots, accent, skin, hair colours, `hairstyle` (`HAIR_BALD` for Junior) and `faceTex = sk_face_tex(who)`
+  (cached 64x64 RGB555 wraps from `SKFACE_TAB[5]`). `set_sk_look()` uses it for campaign play; `level_cutscene()`
+  builds `cs_look[0]` (Tony) and `cs_look[1]` (the level's friend: `CS_FACE[lvl]` = 0->3 Chris, 1->1 Junior,
+  2->2 Paulie, 3->4 Vito).
+- `CS_TALK[4][4]` (who 0 Tony / 1 friend, line text), `CS_FRIEND[4]`, `CS_LVL[4]` and `level_cutscene(int lvl)`:
+  builds the two looks, calls `scenes_build()`, sets `scene = lvl==0 ? 1 : lvl==2 ? 2 : 3`, `hide_rider=1`,
+  `cam_on=1` and the per-scene camera, then runs 4 lines of up to 110 frames each (A or touch next line, B or
+  START skip; waits for released buttons before line 1 and before returning to play). `skate_boot` calls it
+  when `CAMP_N && !free_mode` (also `-DCS_TEST=1..4` for direct testing).
+- `extras_level_cutscene()` (called from `scene_extras()` while `cs_play`): draws the two actors (`cs_actor`,
+  `draw_wrestler` at LOD 0) and live props (`cs_bill`, `cs_roll`, `cs_slice`) animated by `cs_t`, in the scene
+  camera matrix like `extras_pool`/`extras_club`. `cs_dialog_paint()` draws the bottom card: title strip, level
+  tag, portrait via `face_to_portrait(SKFACE_TAB[face], port)` doubled to 92x92, speaker name, `n/4`, wrapped
+  line (`cs_draw_wrapped`, 136 px), and `A: NEXT LINE    B: SKIP SCENE`.
+- `ds/tools/gen_skate_faces.py` reads `ds/engine/skate3d/refs/faces/*_face.png` and writes `source/skate_faces.h`:
+  face squeezed into the head UV window u 17..47 / v 11..57; rows 0..10 and side columns use the hair colour
+  (forehead skin for bald Junior); Junior's glasses are black rounded boxes at cx 0.373/0.620, y 0.408 (outline
+  34 px at 1024) plus bridge and temple arms; Paulie gets a black hair cap (hairline 0.25 + 0.22*((fx-0.5)/0.30)^2)
+  with grey side streaks and striped side fill; Tony/Chris/Vito get brown hair caps (colours in `spec`).

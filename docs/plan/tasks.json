@@ -3323,10 +3323,10 @@
    "depends": [
     "WP-7.140"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-17",
-   "notes": "Claimed 2026-12-17 by Freebuff. Owner uploaded the five face files to main in d7928059 (tony/junior/paulie/chris/vito); merged."
+   "notes": "Done: four campaign level-opening cut scenes in ds/engine/skate3d/source/skate3d.c (level_cutscene before skate_game when CAMP_N && !free_mode; scene 1 North Caldwell with Chris asking Tony to find his wind-blown money, scene 3 Satriale's with Junior asking for gabagool, scene 2 Bada Bing with Paulie asking for money collection, scene 3 Waste Management with Vito offering all his money for the last 5 gabagool). Tony + the level friend are drawn at full detail (crew_style) with live bills, cash rolls and 5 gabagool slices; bottom card shows speaker, face_to_portrait portrait, n/4 and wrapped line; A/touch = next line, B/START = skip scene, 110-frame auto-advance, keys_held release waits; -DCS_TEST=1..4 hook. New face wraps from the owner's uploads (refs/faces/*.png): gen_skate_faces.py rewritten for the five portraits (UV face window 17..47 x 11..57, forehead skin fill; Junior bald with thick black glasses painted over the eyes; Paulie black hair cap with grey side streaks; Tony/Chris/Vito brown hair caps); skate_faces.h regenerated. set_sk_look uses shared crew_style (Junior HAIR_BALD, Paulie black hair + grey hair2, brown hair for Tony/Chris/Vito). DeSmuME: boot/title unchanged; slot picker -> menu -> A starts North Caldwell cut scene (1/4..4/4 auto, A advances, B skips to SCORE 0 play with no stray ollie); all four cut scenes and faces verified on CS_TEST builds (shots tony_cutscene_*.png, tony_new_faces.png); release ROM 599,428 B md5 8feb821da14be4f4c725314416db6865; pack zip 7,731,153 B md5 158b5b175c6e0311bccd867551120773 rebuilt; tests pass. Not verified: RG DS Plus, DraStic, sound, real-pad play, next-level cut scene in a full hand-played run; N64 z64 unchanged."
   }
  ]
 }

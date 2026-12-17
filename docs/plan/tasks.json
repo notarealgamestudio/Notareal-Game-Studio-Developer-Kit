@@ -3368,6 +3368,26 @@
    "owner": "freebuff",
    "updated": "2026-12-17",
    "notes": "2026-12-17: ds/tools/gen_skate_faces.py rewritten to write 92x92 SKPORTRAIT_0..4 cropped from the owner's cut scene photos in the repo root (tony cutscene.jpg, Juniorcutscene.webp, paulir cutscene 2.jpg, Chris cutscene.webp, vito cutscenes.jpg) plus 128x128 SKFACE_0..4 with face window u 38..90 / v 20..124, natural hairlines (Tony/Chris/Vito short brown, Tony/Vito grey temples, Paulie dark swept-back top with silver wings, Junior bald with rounded black glasses), edge-matched back/side hair and a nape cap; SKATE_FACE_PREVIEW=path writes a check sheet. skate3d.c cs_dialog_paint() blits SKPORTRAIT_TAB[face] 1:1 at (12,45) in a 104x104 frame (x 6..109, y 39..142), text x 116 width 130, no face_to_portrait; sk_face_tex() loads 128x128 and crew_style() sets lk->face2x=1. Seen in DeSmuME CS_TEST 1..4 and release flow: clear Chris, Junior, Paulie, Vito and Tony photo cards and new 3D hair; release ROM 809,348 B md5 fa427252440a7cb95ce6ab17a3e81448, template md5 9d10e3016505b9e32c3e089af69718c1; shots tony_cutscene_*.png, tony_new_faces.png; pack zip 7,837,575 B md5 103494c1f1723b3c4382dc2e5b55a2b7. test_skate_levels adds two checks (50 pass, 1 pre-existing N64 template mtime fail); test_rom_markers 52 ok. Not checked: RG DS Plus, DraStic, sound by ear, real-pad play; N64 z64 and ICW source unchanged."
+  },
+  {
+   "id": "WP-7.144",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater: four curvy Bada Bing dancers with strip-club moves and Pac-Man ghost following",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/engine/skate3d/source/wrestler.c",
+    "ds/icw_source/source/rooms.c"
+   ],
+   "deliverable": "Four Bada Bing dancers in the park level with the curvy ICW female-wrestler build, strip-club dance moves, human walking speed and grounded movement; one dancer follows the player and the other three follow other dancers like Pac-Man ghosts",
+   "done_when": "the park level shows four curvy dancers with ICW female-wrestler proportions and strip-club style dance moves; they walk at human speed on the ground and never fly or pop around the park; one dancer chases the player and the other three follow other dancers; the DS ROM builds, runs the level in DeSmuME with the dancers visible and moving, and docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.143"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-17",
+   "notes": "Claimed 2026-12-17: replacing the five Bada Bing park girls with four curvy dancers using the ICW female-wrestler build and lap-dance moves; Pac-Man ghost target chain (one follows the player, three follow other dancers); human walking speed and grounded movement."
   }
  ]
 }

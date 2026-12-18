@@ -3526,6 +3526,26 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: M.extend in nrmidi.js appends the 4 owner MIDIs (moved from the repo root uploads to ds/tools/tony_extra_music/) to tools/tony_soundtrack.musc; build_soprano.js shrinks the new songs' budget from 7600 B until the 64 KB data block fits. MUSC now has 14 songs (old 0-9, new 10-13 at 43.9/43.0/41.1/38.3 s); glorified_crew.nds 946,564 B md5 d9bec4d2fb4c6a23a923091eaf974f1b, data 64,656/65,536, verify ok. ICW world.c: NpcDef .pers (13 P_* archetypes) on all 49 NPCs in town_data.h; Pers table with 7 tier greetings + enemy line, like/dislike/neutral reaction, a second topic with 3 options/replies/fr per archetype; TS_LINES/TS_HUB/TS_REPLY/TS_ASK/TS_ASK2 stages; hub rows = own question, personality question, extras (max 7); B backs out of a question to the hub, B in the hub walks away; reply appends [NAME reaction +-N]; talk_mask stops repeat farming; WORLD_START_ASK/WORLD_START_TOPIC hooks; audit_town.py checks .pers. ICW ROM 2,238,852 B md5 c05a42f0e4143a798f0b449141001ed9. Seen in headless DeSmuME test builds: Cliff (cheerful) hub/question/reply +2 and friend 2->4, own question +2; Pat (deadpan) tight 6-row hub, neutral reaction, favour $120->$170 and -1; release boots to slot picker. Not verified: RG DS Plus, DraStic, sound by ear, real-pad play, full hand-played run."
+  },
+  {
+   "id": "WP-7.152",
+   "phase": 7,
+   "title": "Somari Maker DS: add the Super Mario Maker for 3DS level-building tools that were missing (sound effects, multigrab/copy, reset rocket)",
+   "start_from": [
+    "ds/engine/maker2d/source/main.c",
+    "ds/engine/maker2d/source/mk_art.h",
+    "ds/engine/maker2d/source/mk_game.h"
+   ],
+   "deliverable": "Somari Maker carries the missing Super Mario Maker for Nintendo 3DS Course Maker tools: Soundfrog-style sound effects placed as course parts that play when the hero touches them (new SOUND item tab, drawn bubbles, PSG sounds), multigrab and copy mode (BOX tool: drag a rectangle to select, drag to move or copy the whole block, toggled to copy), and Reset Rocket (clear every element of the course with a second tap to confirm, undoable), with docs, knowledge entries and tests updated.",
+   "done_when": "the maker2d engine builds with BlocksDS and the SOMARI MAKER ROM builds through tools/build_somari_maker.js; the editor draws the SOUND tab and the BOX / RESET toolbar buttons; DeSmuME shows the three tools working (FX placed and triggered in play, box moved and copied, reset cleared with undo) and the docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.151"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-18",
+   "notes": "2026-12-18 claim: comparing SMM 3DS Course Maker with Somari Maker: Soundfrog (FX palette), multigrab + copy (L/R), Reset Rocket are missing."
   }
  ]
 }

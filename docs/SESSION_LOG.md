@@ -5658,3 +5658,28 @@ shipped menus.
 - Shipped: `ds/engine/stevie3d/nr_stevie3d.nds` 252,804 B md5 `68b6e2a3e2146b6ad5c97148fad43ded`, copied to
   `downloads/ROMs_2026-12-15/roms/NDS/Legend of Stevie.nds` and the 15 December zip. Not verified: RG DS Plus, sound,
   real-pad play, chip types 1/2/3 across a restart, old STV4 migration on real chip bytes.
+
+## Convenience Store DS: full Game Boy story with the 64 look, borrowed DS extras (18 December 2026)
+- New engine `ds/engine/storeds` (BlocksDS, mode-5 256x192 both screens): reused store64 core/headers (`store_data.h`,
+  `store_story.h`, `store_art.h`, `st_scene.h`, `st_fx.h`, `store_songs.h`) and ported world renderer (`st_gfx.h`),
+  bitmap interiors (`st_bm.h`), DS HUD/title/card/ending/pause + SaveRec (`store_game.h`), PSG music (`music_ds.h`),
+  platform panel/touch/save (`main.c`) with the kit ARM7 mailbox. Borrowed extras: Moonlight Holler produce in Quick Mart
+  (X, +$3 once per game day) and three Holo Hits cabinets (Viper Bros, Pillman, Last Daydream, B in room 11) with saved
+  high scores; save pattern + snd.c + panel/touch pieces from maker2d/ICW.
+- Fixed two real DS bugs found with headless DeSmuME: mode-5 pixels need palette bit 15 set (bit clear = black screen),
+  and libnds `keysHeld()` phantom X/Y/TOUCH bits under the emulator made X/Y look held forever (now only face/shoulder
+  buttons from keysHeld, X/Y/pen from ARM7 `snd_keys`). Performance: `-marm` compile (after the BlocksDS include), fixed-point
+  wall fill with reciprocal tables, 128x96 world buffer, 64-bit fb stores, frustum culling, glow cache/incremental disc,
+  u32 rect fill, fast radar, panel/DMA skip when panel signature unchanged: title frame went ~161 ms busy -> ~60 ms
+  (~4 vblanks, ~15 fps in the emulator).
+- Seen on the shipped ROM in headless DeSmuME (`ds/tests/store_ds_probe.py`, 38/38 PASS, screenshots reviewed in
+  `ds/artifacts/convenience_store_ds/screens/`): title within 2 s with both screens drawn and music, touch START ->
+  card -> intro dialog -> beat 1, physical/touch walking, Quick Mart entry + MH produce once per day, Holo Hits + arcade
+  menu + all three cabinets, arcade save (RAM mirror), pause, touch pause/A, CONTINUE title + restore (SaveRec re-seeded
+  after reset because headless DeSmuME reports no cartridge chip to libnds). Host bot with `ST_BOT=1 ST_PICK=0..2` logs
+  all 31 beats and reaches GS_END for all three picks. Bottom-panel truncations/overlaps fixed after viewing shots.
+- Shipped: `ds/artifacts/convenience_store_ds/Convenience Store DS.nds` (1,993,092 B, md5
+  `677464ccd3c88df8184293896ca6d3c2`), copied into `downloads/ROMs_2026-12-15/roms/NDS/` and rebuilt the zip
+  `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` (8,673,524 B, md5 `2b3119b0f1f8476f5045457f53c793d4`, `unzip -t`
+  clean, ROM inside md5 matches). NOT verified: RG DS Plus, DraStic, sound by ear, real-pad play, full hand-played run,
+  hardware frame rate, cartridge EEPROM/SD persistence across a real power cycle.

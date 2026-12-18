@@ -627,6 +627,39 @@
    "limits": "No browser was used, so the Cruise tab and the About line were never clicked or seen; the export ran in node, not in the page. The desktop package was not launched after the final rebuild; it was checked by reading strings out of it. No N64 emulator or hardware was booted, so the exported .z64 is verified as data, not as a running game. There is still no Cruise template and no genre blueprint for it, so starting one means cruise_content or the tab's defaults. Three more tools make the prompt longer for a small local model; NRTools.step_prompt still caps the retrieval block. test_aidata does not run here because it reads /home/claude/out/rom_catalog.sqlite, which this machine does not have; the other 130 test files run.",
    "files": "ds/VERSION, ds/STATUS_AND_REMAINING.md, ds/docs/STATUS_AND_REMAINING.md, downloads/README.md, ds/launcher/HOW_TO_USE_DESKTOP.txt, ds/editor/build_editor.py, ds/editor/editor_cruise.js, ds/editor/editor.js, ds/editor/editor.html, ds/editor/editor_recipes.js, ds/kit/nrtools.js, ds/kit/nrknowledge.js, ds/kit/nrcapabilities.js, ds/tests/test_tools.js, ds/docs/AI_KNOWLEDGE.md, docs/HANDOFF.md, ds/presets/studio_worklog.json",
    "next": "Give Cruise 64 a template (and a genre blueprint so game_knowledge and caps_list describe it like the other engines) so the AI and the owner can start one from Make me a game. Boot an exported .z64 in ares or Mupen64Plus and keep a screenshot of the title screen. After that, compare the two status files whenever a release is cut, and rebuild the bundles after merging anyone else's engine work."
+  },
+  {
+   "id": "v1.86-convenience-store-ds",
+   "title": "Convenience Store DS: full Game Boy story with the 64 look, borrowed DS extras",
+   "date": "2026-12-18",
+   "status": "done",
+   "request": "After Somari Maker, make Convenience Store DS borrowing from earlier games: full Game Boy storyline with the Convenience Store 64 look, finish it and give an updated zip of all ROMs.",
+   "goal": "New DS engine ds/engine/storeds with the store64 core/look and the full GB 13-chapter, 31-beat, 3-ending story, plus MH produce and the Viper Bros / Pillman / Last Daydream cabinets.",
+   "approach": [
+    "Reuse store64 headers unchanged (store_data, store_story, store_art, st_scene, st_fx, store_songs) and port the renderer to mode-5 256x192 both screens.",
+    "Add DS platform layer: panel/touch, PSG music from the 5 N64 songs, save (EEPROM/SD/RAM), arcade_ds.h, ds_hook.",
+    "Profile and optimize the world frame, then drive the shipped ROM in headless DeSmuME with a frame-synced probe and review screenshots."
+   ],
+   "findings": [
+    "DS bitmap pixels need palette bit 15 set or they draw black.",
+    "libnds keysHeld() reported phantom X/Y/TOUCH bits under DeSmuME, so physical X/Y gave no key-down edge; X/Y/pen now come from the ARM7 mailbox snd_keys.",
+    "Headless DeSmuME reports no usable cartridge backup chip to libnds, so the probe re-seeds the SaveRec to test CONTINUE; chip/SD persistence is the maker2d pattern, unverified on a real cart."
+   ],
+   "changes": [
+    "ds/engine/storeds engine (main.c, store.c, snd.c, st_gfx.h, st_bm.h, st_scene.h, store_game.h, arcade_ds.h, music_ds.h, tools/host.c) and Makefile (-marm, kit ARM7).",
+    "ds/tests/store_ds_probe.py frame-synced emulator probe; ds/artifacts/convenience_store_ds artifact, README and screens.",
+    "Performance: ARM mode, 128x96 world buffer, fixed-point wall fill, frustum culling, glow cache, u32 rect fill, 64-bit fb stores, panel/DMA skip; title frame ~161 ms -> ~60 ms busy."
+   ],
+   "verification": [
+    "ds/tests/store_ds_probe.py 38/38 PASS on the shipped ROM; screenshots reviewed and bottom-panel overlaps/truncations fixed.",
+    "Host story bot ST_BOT=1 ST_PICK=0..2 logs all 31 beats and reaches GS_END for all three picks.",
+    "Zip downloads/Notareal_ROMs_all_updated_2026-12-15.zip 8,673,524 B md5 2b3119b0f1f8476f5045457f53c793d4 passes unzip -t and holds the new ROM (md5 677464ccd3c88df8184293896ca6d3c2)."
+   ],
+   "limits": [
+    "Not verified: RG DS Plus, DraStic, sound by ear, real-pad full play, hardware frame rate, cartridge EEPROM/SD persistence across a real power cycle."
+   ],
+   "files": "ds/engine/storeds, ds/artifacts/convenience_store_ds, ds/tests/store_ds_probe.py, ds/docs/CONVENIENCE_STORE_DS.md, docs/SESSION_LOG.md, ds/kit/nrfixes.js, ds/kit/nrknowledge.js, downloads/Notareal_ROMs_all_updated_2026-12-15.zip",
+   "next": "Test Convenience Store DS on RG DS Plus/DraStic (sound, frame rate, EEPROM save)."
   }
  ]
 }

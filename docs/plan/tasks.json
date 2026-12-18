@@ -3564,10 +3564,10 @@
    "depends": [
     "WP-7.152"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-18",
-   "notes": "2026-12-18 claim: no Convenience Store DS exists yet; port store64 core to DS with the GB full story and N64 look, borrow GB/ICW arcade minigames and MH produce."
+   "notes": "2026-12-18 done: ds/engine/storeds builds Convenience Store DS.nds (1,993,092 B, md5 677464ccd3c88df8184293896ca6d3c2); 38/38 probe PASS in headless DeSmuME, host bot 31 beats on picks 0/1/2; artifact + docs + kit + updated all-ROMs zip (8,673,524 B) done. Not verified: real hardware, sound by ear, chip save across power cycle."
   }
  ]
 }

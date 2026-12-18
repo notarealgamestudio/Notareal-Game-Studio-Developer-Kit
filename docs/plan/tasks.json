@@ -3504,6 +3504,28 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: NR.SKATE_UNLOCK_LEVELS (STATE PENITENTIARY, MOUNTAIN TRAIL, MOVIE THEATER, LEATHER AND LACE) appended after the mall in build_soprano.js; 7 looks + faces (Adriana 5, Feech 6 from Adriana_La_Cerva cutscene.jpg and feech cut scene.webp); Look hat/chaps/shorts/chest_hair; save v2 61 B (SV_LV 9, 20-bit sk_done, SvV1/SvOld migrations); sk_has5/sk_unlocked/levels_open; results unlock messages; CS_ALT[7][4] and CS_NEW_OWN/LEAD cut scenes; geo_prison/geo_mountain/geo_cinema/geo_leather, poison ivy, coping chains, sniper bail, film reels, leather NPCs, mountain camera riding above the slope; -DSK_TEST_LVL debug boot. DS ROM 946,564 B md5 dffe94dc6e6897665e178c2ddc1ac42c, data 57,760/65,536, verify ok, SKLV 9 levels. test_skate_levels 70 passed (1 pre-existing fail: N64 template older than its source), test_skate_pro 24 passed, test_skate_template 79 passed. DeSmuME probes (-DSK_TEST_LVL=5..8): prison pool, mountain slope, cinema screen/audience/FILM REELS, leather dance floor and NPCs render and play. Not verified: RG DS Plus, DraStic, sound, real-pad play, full hand-played unlock run."
+  },
+  {
+   "id": "WP-7.151",
+   "phase": 7,
+   "title": "Tony Soprano DS: the owner's four new songs added to the soundtrack; ICW: Fallout-style conversation hub with personality-driven dialogue for all 49 NPCs",
+   "start_from": [
+    "ds/kit/nrmidi.js",
+    "ds/tools/build_soprano.js",
+    "ds/icw_source/source/world.c",
+    "ds/icw_source/source/town_data.h"
+   ],
+   "deliverable": "Tony Soprano Pro Skater DS plays the 4 new MIDI songs the owner uploaded (06929, 12463, 12976, 31342) in the level playlist after the original 10-song soundtrack (14 songs total). ICW conversation becomes a Fallout 4-style hub: greeting, then a topic list with the person's own question, a second personality question and the life-sim extras; A asks, B backs out; each answer shows how the person took it and the friendship change; each of the 49 NPCs has one of 13 personality archetypes (warm, gruff, sharp, nervous, flirty, proud, cheerful, sly, polite, tough, talkative, deadpan, quirk) with its own tier greetings, reactions, second topic and three replies, and the same topic cannot be farmed twice in one talk.",
+   "done_when": "the DS Tony ROM builds with 14 MUSC songs inside the 64 KB data block and verify ok; the ICW ROM builds, audit_town.py passes, DeSmuME shows the hub, question, answer with friendship reaction and repeat-topic guard for different personalities, and docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.150",
+    "WP-7.149"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-18",
+   "notes": "2026-12-18 done: M.extend in nrmidi.js appends the 4 owner MIDIs (moved from the repo root uploads to ds/tools/tony_extra_music/) to tools/tony_soundtrack.musc; build_soprano.js shrinks the new songs' budget from 7600 B until the 64 KB data block fits. MUSC now has 14 songs (old 0-9, new 10-13 at 43.9/43.0/41.1/38.3 s); glorified_crew.nds 946,564 B md5 d9bec4d2fb4c6a23a923091eaf974f1b, data 64,656/65,536, verify ok. ICW world.c: NpcDef .pers (13 P_* archetypes) on all 49 NPCs in town_data.h; Pers table with 7 tier greetings + enemy line, like/dislike/neutral reaction, a second topic with 3 options/replies/fr per archetype; TS_LINES/TS_HUB/TS_REPLY/TS_ASK/TS_ASK2 stages; hub rows = own question, personality question, extras (max 7); B backs out of a question to the hub, B in the hub walks away; reply appends [NAME reaction +-N]; talk_mask stops repeat farming; WORLD_START_ASK/WORLD_START_TOPIC hooks; audit_town.py checks .pers. ICW ROM 2,238,852 B md5 c05a42f0e4143a798f0b449141001ed9. Seen in headless DeSmuME test builds: Cliff (cheerful) hub/question/reply +2 and friend 2->4, own question +2; Pat (deadpan) tight 6-row hub, neutral reaction, favour $120->$170 and -1; release boots to slot picker. Not verified: RG DS Plus, DraStic, sound by ear, real-pad play, full hand-played run."
   }
  ]
 }

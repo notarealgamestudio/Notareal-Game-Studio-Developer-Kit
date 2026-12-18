@@ -52,6 +52,9 @@ typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 ne
  * follows it: the phone then offers up to three answers, each with its own reply and a friendship step.
  * cast >= 100 is a townsperson (their look comes from town_look), love is the romance slot: 1 JANICE,
  * 2 HEMAVATI, 3 MARIAH. */
+/* Personality archetypes (WP-7.151): every person in the town has one, and it colours how they greet you,
+ * how they react to what you say and what they will talk about beyond their own question. */
+enum { P_WARM, P_GRUFF, P_SHARP, P_NERVOUS, P_FLIRTY, P_PROUD, P_CHEERFUL, P_SLY, P_POLITE, P_TOUGH, P_TALKATIVE, P_DEADPAN, P_QUIRK, P_COUNT };
 typedef struct {
     u8 cast; float x, z; const char *name; const char *lines[4];
     const char *q; const char *opt[3], *reply[3]; signed char fr[3]; u8 love, fs;
@@ -64,6 +67,7 @@ typedef struct {
     const char *friend[2];   // what a friend hears in place of the last two lines
     u8 fem;                  // 1: a woman. A romance needs the other half.
     u8 looki;                // 0: the town look that goes with the id, else 1 + the look number
+    u8 pers;                 // P_* personality archetype (world.c): voice, reactions and second topic
 } NpcDef;
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
@@ -442,7 +446,10 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 // ---------------------------------------------------------------- phone (bottom screen)
 static u16 *sub;
 static int talk_npc = -1, talk_line, talk_chars, talk_warm, prompt_door = -1, prompt_exit = -1;
-static int talk_stage, talk_sel, talk_ans;      /* 0 the greeting, 1 the answers, 2 their answer back */
+/* conversation stages: greeting lines, the hub of topics, the reply to a topic, and the two question screens */
+enum { TS_LINES, TS_HUB, TS_REPLY, TS_ASK, TS_ASK2 };
+static int talk_stage, talk_sel, talk_ans;
+static int talk_mask, talk_delta;               /* topics already asked this talk, last friendship change */
 static char talk_buf[120];                      /* the reply that depends on what you just said */
 static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
 /* the friendships and the one romance; both go into the save file */
@@ -855,23 +862,90 @@ static int npc_tier(const NpcDef *d)
     if (p <= -4) return -1;                          /* enemy: enough bad interactions */
     return p >= 7 ? 3 : p >= 4 ? 2 : p >= 1 ? 1 : 0;
 }
-static const char *tier_greet(const NpcDef *d)
+/* ---- personalities ------------------------------------------------------------------------------
+ * Each archetype has its own voice: a greeting for every friendship tier (stranger to family), a reaction
+ * to what you say, and a second topic with three answers of its own. The person's own lines, question and
+ * replies in town_data.h stay unique; the archetype is the manner they say everything in. */
+typedef struct {
+    const char *name, *like, *dislike, *meh;
+    const char *q2, *o2[3], *r2[3]; signed char fr2[3];
+    const char *neg, *t[7];
+} Pers;
+static const Pers PERS[P_COUNT] = {
+    [P_WARM] = { "WARM", "%s warms to that.", "%s looks a little hurt.", "%s listens.",
+        "WHO LOOKS AFTER YOU WHEN YOU ARE LOW?", { "I WILL CHECK ON YOU", "YOU LOOK AFTER EVERYONE", "YOU ARE TOO SOFT" },
+        { "%s laughs softly. \"Nobody has asked me that in a while. I might take you up on it.\"", "%s nods. \"Somebody has to. It has been me for a long time.\"", "%s's smile stays, but it thins. \"Soft is how I get through the week.\"" }, { 2, 1, -1 },
+        "%s does not look up. \"I do not have it in me to be nice to you today.\"",
+        { "%s gives you an easy smile. \"Hey. I do not think we have met.\"", "%s looks glad to see you. \"Hey, you. How is it going?\"", "%s waves you over. \"Come sit a minute, if you have one.\"", "%s brightens. \"There is my favourite face in town.\"", "%s forgets the room when you walk up, the way they always do.", "%s has your cup out before you sit. \"Long day? Tell me.\"", "%s takes your coat and pushes you toward the good chair. \"You are family. Sit.\"" } },
+    [P_GRUFF] = { "GRUFF", "%s grunts. That is a compliment.", "%s's jaw tightens.", "%s grunts.",
+        "YOU ALWAYS THIS QUIET?", { "I LISTEN MORE THAN I TALK", "I DO NOT WASTE WORDS", "YOU FIRST" },
+        { "%s almost smiles. \"Good. Most people talk to hear themselves.\"", "%s nods once. \"Fair enough. Neither do I.\"", "%s looks at you flatly. \"You came over here to talk. So talk.\"" }, { 2, 1, -1 },
+        "%s does not turn around. \"We are done talking.\"",
+        { "%s looks you over once. \"What do you want?\"", "%s gives you a short nod. \"You again. All right.\"", "%s shifts over. \"Make it quick. I am working.\"", "%s grunts. \"You are all right, you know that?\"", "%s's hand finds your shoulder, light and rough.", "%s has two cups out. \"Sit. Do not make me say it twice.\"", "%s points at the chair. \"Family sits. What do you need?\"" } },
+    [P_SHARP] = { "SHARP", "%s gives you a sharp nod.", "%s files that away.", "%s weighs it.",
+        "DO YOU READ PEOPLE?", { "I READ THE ROOM", "I WATCH HANDS", "I DO NOT HAVE TIME" },
+        { "%s tips their head. \"Then you already know I am right.\"", "%s smiles thin. \"Hands do not lie. Good answer.\"", "%s says, \"Then you miss the obvious.\"" }, { 2, 1, -1 },
+        "%s's eyes go flat. \"I have your number now. Off you go.\"",
+        { "%s glances up, quick and exact. \"You need something?\"", "%s says, \"You. Good. I have a question for you.\"", "%s makes room beside them. \"I like the way you think. Mostly.\"", "%s says your name like it is a private joke. \"Sit down.\"", "%s watches you a second longer than needed.", "%s has the coffee on. \"You are late. I noticed.\"", "%s slides the good chair toward you. \"Family gets the inside information. Sit.\"" } },
+    [P_NERVOUS] = { "NERVOUS", "%s relaxes a little.", "%s steps back.", "%s fidgets.",
+        "AM I TALKING TOO MUCH?", { "TAKE YOUR TIME", "I LIKE LISTENING", "YEAH, A BIT" },
+        { "%s lets out a breath. \"Okay. Okay. Thank you.\"", "%s brightens. \"Really? Most people walk away.\"", "%s goes red and stops talking. Then, quietly, \"Sorry.\"" }, { 2, 1, -1 },
+        "%s hunches away from you. \"Please. Not today.\"",
+        { "%s looks up like you caught them doing something. \"Oh. Hi. Sorry. Hi.\"", "%s says, \"Oh, hey. I was just thinking about what to say to you.\"", "%s manages a real smile. \"You always come over. I like that.\"", "%s talks faster and laughs at the end of it, easy now.", "%s's hand finds yours and holds on.", "%s has been waiting by the window. \"I did not know when you would be back.\"", "%s saved you a seat and guards it. \"I worried you forgot me.\"" } },
+    [P_FLIRTY] = { "FLIRTY", "%s likes that, and does not hide it.", "%s's smile cools.", "%s raises an eyebrow.",
+        "DO YOU FLIRT WITH EVERYONE, OR JUST ME?", { "JUST YOU", "I AM BEING POLITE", "YOU STARTED IT" },
+        { "%s smiles slow. \"Good answer.\"", "%s snorts. \"Polite. Sure.\"", "%s laughs. \"I did, did I not.\"" }, { 2, -1, 1 },
+        "%s looks past you like you are someone else's problem.",
+        { "%s looks you up and down, unhurried. \"Well. Hello, stranger.\"", "%s catches your eye across the room and holds it. \"There you are.\"", "%s leans in close enough to be a choice. \"I was getting bored.\"", "%s says something in your ear that makes the room feel smaller.", "%s hooks a finger through your belt loop. \"I was hoping you would come by.\"", "%s is in your shirt and grinning. \"Coffee is on. Kiss first.\"", "%s kisses your cheek and pushes you into a chair. \"Family privileges.\"" } },
+    [P_PROUD] = { "PROUD", "%s lifts their chin at that.", "%s does not like being talked down to.", "%s considers it.",
+        "DO YOU KNOW WHO I AM?", { "EVERYBODY DOES", "I KNOW YOU", "SOME OF US DO NOT CARE" },
+        { "%s preens. \"Then you know what you are getting.\"", "%s softens a fraction. \"Most people just want the photo.\"", "%s's chin comes up. \"Careful. I have a long memory.\"" }, { 2, 1, -2 },
+        "%s looks at you like a rejected autograph. \"You may leave.\"",
+        { "%s lets you look first. \"Do you know who I am?\"", "%s grants you a nod. \"You are paying attention. Good.\"", "%s stands a little straighter for you. \"You have taste.\"", "%s says, \"You are one of the few people whose opinion I would hear.\"", "%s lets the mask slip for you, and only you.", "%s has kept the good seat empty. \"I was saving this for you.\"", "%s says your name with their own. \"We are blood now. That means something.\"" } },
+    [P_CHEERFUL] = { "CHEERFUL", "%s beams at you.", "Even %s's smile drops.", "%s bounces the thought around.",
+        "HOW DO YOU STAY SO UPBEAT?", { "BECAUSE I HAVE GOT THIS TOWN", "SOMEBODY HAS TO BE", "I FAKE IT MOST DAYS" },
+        { "%s laughs. \"Because the town gives it back. Today it did.\"", "%s says, \"Then today I am doing my job.\"", "%s grins wider. \"Fake it till the card fills up.\"" }, { 2, 2, 1 },
+        "%s's smile stays fixed and cold. \"Oh. You.\"",
+        { "%s lights up at nothing in particular. \"Hey! Welcome! You need anything?\"", "%s waves big enough for the street to see. \"Look who is back!\"", "%s says, \"You came to the right person. I am always in a good mood.\"", "%s laughs at something you said yesterday, to himself.", "%s's face does a thing it only does for you.", "%s has a plate and a chair waiting. \"Sit down, tell me everything.\"", "%s says, \"You are family now. That is the best news I have had all week.\"" } },
+    [P_SLY] = { "SLY", "%s grins like you both got away with something.", "%s's eyes narrow.", "%s tucks the answer away.",
+        "WHAT ARE YOU REALLY AFTER?", { "STRAIGHT BUSINESS", "NOTHING YOU WOULD MISS", "A FRIEND" },
+        { "%s taps the counter. \"Then we will get along.\"", "%s laughs low. \"I like the way you think.\"", "%s blinks, thrown off script. \"Hunh. That is new.\"" }, { 2, 1, 2 },
+        "%s watches you like a marked card. \"I am not interested.\"",
+        { "%s checks your hands, then your face. \"What are you after?\"", "%s says, \"You have got a good face for a bad idea. I like that.\"", "%s leans on the counter, easy. \"All right. You are not a cop.\"", "%s says, \"I might have something interesting for you. Later.\"", "%s saves you the good seat where he can watch the door.", "%s slides you a coffee and something extra. \"Do not ask.\"", "%s says, \"Family gets the real price. The real one.\"" } },
+    [P_POLITE] = { "POLITE", "%s bows their head, pleased.", "%s stays polite, but the warmth goes.", "%s nods politely.",
+        "HOW DO YOU STAY SO HUMBLE?", { "YOU EARN IT", "PEOPLE WATCH YOU", "IT IS A GOOD ACT" },
+        { "%s smiles. \"My father used to say that. He was right.\"", "%s looks around the room. \"I know. I try to be worth it.\"", "%s's shoulders straighten. \"It is not an act.\"" }, { 2, 1, -1 },
+        "%s inclines his head coldly. \"Good day.\"",
+        { "%s sets his glass down. \"Hello. I do not believe we have met properly.\"", "%s shakes your hand with both of his. \"Good to see you again.\"", "%s asks after your day and means it.", "%s says, \"You are my favourite person in this building. Do not tell my father.\"", "%s's hand stays on the small of your back.", "%s pulled out the chair before you walked in.", "%s says, \"You are family. That is the best thing I can say about anyone.\"" } },
+    [P_TOUGH] = { "TOUGH", "%s tests your grip, satisfied.", "%s squares up an inch.", "%s takes your measure.",
+        "DO YOU SPAR?", { "ANY TIME", "I WOULD LOSE", "ONLY WITH WORDS" },
+        { "%s smiles, sharp. \"Good. I need a partner who does not quit.\"", "%s says, \"Then I will go easy. Once.\"", "%s snorts. \"Words are cheap in a ring.\"" }, { 2, 1, -1 },
+        "%s stares you down until you look away. \"Not with me, you do not.\"",
+        { "%s looks you over, checking your balance. \"You need something?\"", "%s gives you a hard nod. \"You came back. Good.\"", "%s says, \"You have got some spine. Stick around.\"", "%s says, \"You teach me something, I teach you something.\"", "%s's shoulder rests against yours, solid.", "%s has an extra plate out. \"Sit. Eat. Do not argue.\"", "%s says, \"Family stands with family. Even when it is hard.\"" } },
+    [P_TALKATIVE] = { "TALKATIVE", "%s lights up and starts to say more.", "%s pauses. That does not happen often.", "%s takes a breath and adds it to the pile.",
+        "DO YOU EVER STOP TALKING?", { "KEEP GOING, I AM LISTENING", "I COULD LISTEN ALL DAY", "SOMETIMES YOU COULD STOP" },
+        { "%s beams. \"Most people try to get a word in. You do not. I like that.\"", "%s says, \"All day? You are my favourite listener already.\"", "%s stops. Then, quietly, \"All right. I hear you.\"" }, { 2, 2, -2 },
+        "%s talks to the wall instead of you. \"No, I have said plenty to that one.\"",
+        { "%s starts mid-story. \"...and that is when I found this place. Oh, hello. Pull up.\"", "%s says, \"I was just talking about you. All good things. Some good things.\"", "%s says, \"I will keep it short today. Shorter than usual.\"", "%s saves you the story he thinks you will like best.", "%s tells you the thing he has never told the whole story of.", "%s is already talking from the next room. \"Come in, come in.\"", "%s says, \"You are the one I tell everything to now. Family.\"" } },
+    [P_DEADPAN] = { "DEADPAN", "%s almost smiles.", "%s's face does not move. That is the bad sign.", "%s looks at you for a second.",
+        "DO YOU FIND ME FUNNY?", { "EVERY TIME", "ONLY WHEN YOU MEAN TO BE", "I CAN NOT TELL" },
+        { "%s says, \"Then I am doing better than I thought.\"", "%s answers, \"Good. That is the only time I am funny.\"", "%s shrugs. \"Neither can I. We are even.\"" }, { 2, 1, 0 },
+        "%s regards you like a flat tire. \"No.\"",
+        { "%s looks up. \"Mm. You are standing in my light.\"", "%s says, \"Oh. It is you. Hello.\"", "%s moves over and does not say anything, which is an invitation.", "%s deadpans something that is almost certainly a joke.", "%s's mouth twitches when you come in. That is a whole smile.", "%s sets your cup down. \"Two sugars. Do not get used to me remembering.\"", "%s says, \"You are family. I will pretend that is not a big deal.\"" } },
+    [P_QUIRK] = { "QUIRK", "%s ruffles its feathers, pleased.", "%s clucks at you flatly.", "%s tilts its head.",
+        "BAWK BAWK?", { "BAWK", "BAWK BAWK", "BAWK BAWK BAWK" },
+        { "The hen approves. That is now a language you both speak.", "The hen does a small dance around your boots.", "The hen answers in three parts. You think you agreed to something." }, { 2, 2, 1 },
+        "%s turns its back and pecks the ground with feeling.",
+        { "%s stares at your boots. \"Bawk.\"", "%s blinks at you with one eye. \"Bawk.\"", "%s steps closer, head tilting. \"Bawk bawk.\"", "%s leaves a feather in your hand. You did not see the transaction happen.", "%s follows you down the yard, complaining softly.", "%s waits at the gate at seven. It expects you.", "%s guards your boots like family. You feel chosen." } },
+};
+static const char *pers_greet(const NpcDef *d)
 {
+    const Pers *ps = &PERS[d->pers % P_COUNT];
     int t = npc_tier(d), w = work_rate(), p = npc_pts(d);
-    if (p < 0) {
-        if (p <= -4) snprintf(tier_buf, sizeof tier_buf, "%s turns their shoulder to you. \"I have nothing to say to you.\"", d->name);
-        else snprintf(tier_buf, sizeof tier_buf, "%s looks at you coolly. \"What do you want?\"", d->name);
-        return tier_buf;
-    }
-    switch (t) {
-    case 6: snprintf(tier_buf, sizeof tier_buf, "%s pulls out a chair. \"Family sits. What do you need?\"", d->name); break;
-    case 5: snprintf(tier_buf, sizeof tier_buf, "%s has the coffee poured before you sit down. \"Rough day? Sit.\"", d->name); break;
-    case 4: snprintf(tier_buf, sizeof tier_buf, "%s sees you and forgets the rest of the room.", d->name); break;
-    case 3: snprintf(tier_buf, sizeof tier_buf, "%s grins. \"There you are.\" You are one of theirs now.", d->name); break;
-    case 2: snprintf(tier_buf, sizeof tier_buf, "%s waves you over like it is the obvious thing to do.", d->name); break;
-    case 1: snprintf(tier_buf, sizeof tier_buf, "%s nods. You have talked once or twice now.", d->name); break;
-    default: snprintf(tier_buf, sizeof tier_buf, "%s looks up, then past you. They do not know you yet.", d->name); break;
-    }
+    if (p < 0) { snprintf(tier_buf, sizeof tier_buf, ps->neg, d->name); return tier_buf; }
+    if (t < 0) t = 0;
+    if (t > 6) t = 6;
+    snprintf(tier_buf, sizeof tier_buf, ps->t[t], d->name);
     if (t >= 3) {                                   /* the town has an opinion about your work rate */
         size_t n = strlen(tier_buf);
         if (w >= 7) snprintf(tier_buf + n, sizeof tier_buf - n, " Word is you never stop working.");
@@ -889,7 +963,7 @@ static const char *talk_line_text(const NpcDef *d)
         ol = bi_offer_line(d);
         if (ol) return ol;
         if (hem_flirt_ok && d->fs == 47) return hem_flirt_line();
-        return tier_greet(d);
+        return pers_greet(d);
     }
     int t = npc_tier(d), p = npc_pts(d);
     if (p < 0) {
@@ -917,7 +991,7 @@ static const char *talk_line_text(const NpcDef *d)
     }
     if (talk_line >= 4) {
         if (t >= 4) return "They do not fill the silence. Neither do you, and it is comfortable.";
-        return d->warm ? d->warm : tier_greet(d);
+        return d->warm ? d->warm : pers_greet(d);
     }
     if (t >= 2 && d->friend[talk_line - 1]) return d->friend[talk_line - 1];
     return d->lines[talk_line];
@@ -1187,12 +1261,31 @@ static const char *romance_talk(const NpcDef *d)
         }
     }
 }
-static int talk_nopt(const NpcDef *d)
+static int extra_count(const NpcDef *d)
 {
     int n = 0;
-    while (n < 3 && d->opt[n]) n++;
     for (int k = 0; k < 8; k++) if (npc_extra(d, k) != EXT_NONE) n++;
     return n;
+}
+/* the hub has two topics of its own (the person's question and a personality question) plus the life-sim extras */
+static int talk_nopt(const NpcDef *d) { return 2 + extra_count(d); }
+static const char *pers_q2(const NpcDef *d)
+{
+    static char q2[72];
+    snprintf(q2, sizeof q2, "%s", PERS[d->pers % P_COUNT].q2);
+    return q2;
+}
+static const char *pers_opt2(const NpcDef *d, int i)
+{
+    if (i < 0 || i > 2) return "";
+    return PERS[d->pers % P_COUNT].o2[i];
+}
+static const char *pers_reply2(const NpcDef *d, int i)
+{
+    static char r2[160];
+    if (i < 0 || i > 2) return "";
+    snprintf(r2, sizeof r2, PERS[d->pers % P_COUNT].r2[i], d->name);
+    return r2;
 }
 /* The extra answers are numbered by the order they are offered, not by their key: the tier options are
  * sparse (a stranger has INTRO, a close friend has WEEK), so a missing key must not leave a blank row. */
@@ -1227,10 +1320,9 @@ static const char *family_tip(const NpcDef *d)
     snprintf(offer_buf, sizeof offer_buf, "TIP: %s", t);
     return offer_buf;
 }
-static const char *talk_opt_text(const NpcDef *d, int i)
+static const char *extra_opt_text(const NpcDef *d, int e)
 {
-    if (i < 3) return d->opt[i];
-    switch (extra_at(d, i - 3)) {
+    switch (e) {
     case EXT_DATE:
         if (dating == (signed char)d->fs) return "TAKE THEM OUT AGAIN";
         return bi_candidate(d) ? "ACCEPT THEIR OFFER" : "ASK THEM OUT";
@@ -1252,11 +1344,64 @@ static const char *talk_opt_text(const NpcDef *d, int i)
     default: return "";
     }
 }
-static void talk_apply(const NpcDef *d, int i)
+/* hub rows: 0 = the person's own question, 1 = the personality question, 2.. = the life-sim extras */
+static const char *hub_opt_text(const NpcDef *d, int i)
 {
+    if (i == 0) return d->q ? d->q : "";
+    if (i == 1) return pers_q2(d);
+    return extra_opt_text(d, extra_at(d, i - 2));
+}
+static const char *main_reply(const NpcDef *d, int i)
+{
+    if (d->fs == 47 && hem_flirt_ok && who_player == C_AUSTIN) {
+        static const char *const HEM_A[3] = {
+            "So she does, and takes her time. \"Stand there,\" she says. \"Let me see the leather on your arm.\"",
+            "She says not yet, then tilts her head. \"But if you win one, I will make it fit you myself.\"",
+            "She laughs. \"I only make them,\" she says. Then, quieter: \"Though I could be persuaded.\"",
+        };
+        return HEM_A[i];
+    }
+    return d->reply[i] ? d->reply[i] : "";
+}
+static void talk_apply_main(const NpcDef *d, int i)
+{
+    talk_delta = 0; talk_buf[0] = 0;
+    if (i < 0 || i > 2) return;
+    if (talk_mask & 1) { strcpy(talk_buf, "You already went over that. They wait to see what else you have."); return; }
+    talk_mask |= 1;
+    int before = npc_pts(d);
+    snprintf(talk_buf, sizeof talk_buf, "%s", main_reply(d, i));
+    npc_pts_set(d, before + d->fr[i]);
+    talk_delta = npc_pts(d) - before;
+}
+static void talk_apply_second(const NpcDef *d, int i)
+{
+    talk_delta = 0; talk_buf[0] = 0;
+    if (i < 0 || i > 2) return;
+    if (talk_mask & 2) { strcpy(talk_buf, "You already asked them that. They smile and wait."); return; }
+    talk_mask |= 2;
+    const Pers *ps = &PERS[d->pers % P_COUNT];
+    int before = npc_pts(d);
+    snprintf(talk_buf, sizeof talk_buf, "%s", pers_reply2(d, i));
+    npc_pts_set(d, before + ps->fr2[i]);
+    talk_delta = npc_pts(d) - before;
+}
+static const char *pers_react_text(const NpcDef *d, int delta)
+{
+    static char react[128];
+    const Pers *ps = &PERS[d->pers % P_COUNT];
+    const char *f = delta > 0 ? ps->like : delta < 0 ? ps->dislike : ps->meh;
+    char body[96];
+    snprintf(body, sizeof body, f, d->name);
+    if (delta) snprintf(react, sizeof react, "[%s %+d]", body, delta);
+    else snprintf(react, sizeof react, "[%s]", body);
+    return react;
+}
+static void talk_apply_extra(const NpcDef *d, int e)
+{
+    int before = npc_pts(d);
     talk_buf[0] = 0;
-    if (i < 3) { npc_pts_set(d, npc_pts(d) + d->fr[i]); return; }
-    switch (extra_at(d, i - 3)) {
+    switch (e) {
     case EXT_DATE:
         if (!date_run(d)) { strcpy(talk_buf, "Not tonight, then."); break; }
         lock_clear(); morning_reset();
@@ -1355,21 +1500,15 @@ static void talk_apply(const NpcDef *d, int i)
         break;
     default: break;
     }
+    if (!talk_buf[0]) strcpy(talk_buf, "Nothing comes of it.");
+    talk_delta = npc_pts(d) - before;
 }
-static const char *talk_reply_text(const NpcDef *d, int i)
+static const char *talk_reply_text(const NpcDef *d)
 {
-    if (i < 3) {
-        if (d->fs == 47 && hem_flirt_ok && who_player == C_AUSTIN) {
-            static const char *const HEM_A[3] = {
-                "So she does, and takes her time. \"Stand there,\" she says. \"Let me see the leather on your arm.\"",
-                "She says not yet, then tilts her head. \"But if you win one, I will make it fit you myself.\"",
-                "She laughs. \"I only make them,\" she says. Then, quieter: \"Though I could be persuaded.\"",
-            };
-            return HEM_A[i];
-        }
-        return d->reply[i] ? d->reply[i] : "";
-    }
-    return talk_buf;
+    static char full[360];
+    if (!talk_buf[0]) return "";
+    snprintf(full, sizeof full, "%s  %s", talk_buf, pers_react_text(d, talk_delta));
+    return full;
 }
 /* A saved partner id is either a wrestler or one of the three women of Ponyville, whose ids are past the cast table.
  * The cast table answers for the wrestlers; the three lovers get their names here. */
@@ -1478,35 +1617,37 @@ static void phone_draw(float px, float pz, float pyaw)
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
     int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
     fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
-    int tbox = (talk_npc >= 0 && talk_stage == 1) ? 84 : 108;
+    int tbox = (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) ? 84 : 108;
     if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
-    if (talk_npc >= 0 && talk_stage == 1) {                       /* the question and its answers */
+    if (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) {
         const NpcDef *d = N[talk_npc].d;
         /* the portrait sits on the right, so the name, the question and every answer have the left side to
-         * themselves: with three extras there are six answers, and six rows only fit when the question is short. */
+         * themselves: the hub can have eight rows (two topics plus six extras), so it uses the tight layout. */
         if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 40; yy++) for (int xx = 0; xx < 40; xx++) fb[(88 + yy) * 256 + 210 + xx] = pp[yy * 46 + xx] | BIT(15); }
-        int n = talk_nopt(d);
+        int n = talk_stage == TS_HUB ? talk_nopt(d) : 3;
         int tight = n > 4;
+        const char *qtext = talk_stage == TS_HUB ? "WHAT DO YOU SAY?" : talk_stage == TS_ASK ? (d->q ? d->q : "") : pers_q2(d);
         draw_text(fb, tight ? font_ui_bin : font_big_bin, 10, 86, d->name, RGB15(31, 26, 8));
         if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 150, 87, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
-        if (tight) draw_text(fb, font_ui_bin, 10, 97, d->q, RGB15(24, 25, 31));
-        else wrap_text(fb, 10, 100, 190, d->q, 999, RGB15(24, 25, 31));
+        if (tight) draw_text(fb, font_ui_bin, 10, 97, qtext, RGB15(24, 25, 31));
+        else wrap_text(fb, 10, 100, 190, qtext, 999, RGB15(24, 25, 31));
         int oy = tight ? (n > 6 ? 110 : 108) : 118, dy = tight ? (n > 6 ? 8 : 9) : 11;
         for (int i = 0; i < n; i++) {
             int y = oy + i * dy;
             if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + dy - 2, RGB15(20, 16, 4));
-            char lb[64]; sprintf(lb, "%c %s", i == talk_sel ? '>' : ' ', talk_opt_text(d, i));
+            const char *ot = talk_stage == TS_HUB ? hub_opt_text(d, i) : talk_stage == TS_ASK ? (d->opt[i] ? d->opt[i] : "") : pers_opt2(d, i);
+            char lb[64]; sprintf(lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
             draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
         }
-        draw_text(fb, font_ui_bin, 6, 175, "UP/DOWN: PICK   A: SAY IT   B: WALK AWAY", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 175, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
     } else if (talk_npc >= 0) {
         const NpcDef *d = N[talk_npc].d; int tx = 10;
-        const char *line = talk_stage == 2 ? talk_reply_text(d, talk_ans) : talk_line_text(d);
+        const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
         if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(116 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 60; }
         draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
         if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 186, 114, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
-        wrap_text(fb, tx, 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
+        wrap_text(fb, tx, talk_stage == TS_REPLY ? 127 : 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, talk_stage == TS_REPLY ? 180 : 175, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
@@ -1882,10 +2023,13 @@ void world_run(u16 *subfb, int player)
     money = WORLD_START_MONEY;                      // test hook: enough cash for a deposit
 #endif
 #ifdef WORLD_START_TALK
-    talk_npc = WORLD_START_TALK; talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0;
+    talk_npc = WORLD_START_TALK; talk_line = 0; talk_chars = 0; talk_stage = TS_LINES; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_mask = 0; talk_delta = 0;
 #endif
 #ifdef WORLD_START_ASK
-    talk_stage = 1;                                 // test hook: straight to the answers
+    talk_stage = TS_ASK;                            // test hook: straight to the person's question
+#endif
+#ifdef WORLD_START_TOPIC
+    talk_stage = TS_ASK2;                           // test hook: straight to the personality question
 #endif
     if (talk_npc >= 0) talk_begin(N[talk_npc].d);  // roll the offer or Hemavati flirt for this conversation
     /* the money that comes with the character: TAMMI arrives with a trust fund, paid once per save */
@@ -1905,27 +2049,38 @@ void world_run(u16 *subfb, int player)
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
-            if (talk_stage == 1) {                                     /* pick an answer */
+            if (talk_stage == TS_HUB) {                                /* pick a topic */
                 int n = talk_nopt(d);
                 if (kd & KEY_UP) talk_sel = (talk_sel + n - 1) % n;
                 if (kd & KEY_DOWN) talk_sel = (talk_sel + 1) % n;
-                if (kd & KEY_A) { talk_ans = talk_sel; talk_apply(d, talk_sel); talk_stage = 2; talk_chars = 0; game_save(); }
-                else if (kd & KEY_B) talk_npc = -1;
+                if (kd & KEY_B) talk_npc = -1;
+                else if (kd & KEY_A) {
+                    if (talk_sel == 0) { talk_stage = TS_ASK; talk_sel = 0; sfx(SFX_UI); }
+                    else if (talk_sel == 1) { talk_stage = TS_ASK2; talk_sel = 0; sfx(SFX_UI); }
+                    else { talk_apply_extra(d, extra_at(d, talk_sel - 2)); talk_stage = TS_REPLY; talk_chars = 0; game_save(); }
+                }
+            } else if (talk_stage == TS_ASK || talk_stage == TS_ASK2) { /* pick an answer */
+                if (kd & KEY_UP) talk_sel = (talk_sel + 2) % 3;
+                if (kd & KEY_DOWN) talk_sel = (talk_sel + 1) % 3;
+                if (kd & KEY_B) { talk_stage = TS_HUB; talk_sel = 0; }
+                else if (kd & KEY_A) {
+                    if (talk_stage == TS_ASK) talk_apply_main(d, talk_sel); else talk_apply_second(d, talk_sel);
+                    talk_stage = TS_REPLY; talk_chars = 0; game_save();
+                }
             } else {
-                const char *line = talk_stage == 2 ? talk_reply_text(d, talk_ans) : talk_line_text(d);
+                const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
                 int len = strlen(line);
                 if (talk_chars < len) talk_chars++;
                 if (kd & KEY_A) {
                     if (talk_chars < len) talk_chars = len;
-                    else if (talk_stage == 2) { talk_stage = 0; talk_npc = -1; }
-                    else if (talk_line >= 4) { if (d->q) { talk_stage = 1; talk_sel = 0; } else talk_npc = -1; }
-                    /* an empty fourth line is skipped, so the answers open right after the last thing they say */
+                    else if (talk_stage == TS_REPLY) { talk_stage = TS_HUB; talk_sel = 0; }
+                    else if (talk_line >= 4) { talk_stage = TS_HUB; talk_sel = 0; }
+                    /* an empty fourth line is skipped, so the hub opens right after the last thing they say */
                     else if (++talk_line >= 4 || !d->lines[talk_line][0]) {
                         if (d->warm && !talk_warm && npc_pts(d) >= 3) { talk_warm = 1; talk_line = 4; talk_chars = 0; }
-                        else if (d->q) { talk_stage = 1; talk_sel = 0; }
-                        else talk_npc = -1;
+                        else { talk_stage = TS_HUB; talk_sel = 0; }
                     } else talk_chars = 0;
-                } else if (kd & KEY_B) { talk_stage = 0; talk_npc = -1; }
+                } else if (kd & KEY_B) talk_npc = -1;
             }
             speed = 0; redraw = 1;
         } else if (prompt_door >= 0) {
@@ -2050,7 +2205,7 @@ void world_run(u16 *subfb, int player)
                     float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
                     if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
                 }
-                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = 0; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_begin(N[talk_npc].d); }
+                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = TS_LINES; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_mask = 0; talk_delta = 0; talk_begin(N[talk_npc].d); }
                 else if (nd >= 0) prompt_door = nd;
                 else if (ne >= 0) prompt_exit = ne;
             } else if (armed && (dx || dz)) {

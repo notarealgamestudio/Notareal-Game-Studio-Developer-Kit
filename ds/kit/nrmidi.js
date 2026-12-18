@@ -164,6 +164,15 @@
         const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / files.length), songs = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: (opt && opt.budgets && opt.budgets[i]) || per, maxSec: (opt && opt.maxSec) || 120 })));
         return pack(songs);
     };
+    /* append MIDI files to an existing MUSC section (the original soundtrack, for example): the old songs are kept
+     * byte for byte and the new ones are thinned to fit opt.total bytes. Returns the new section. */
+    M.extend = (section, files, opt) => {
+        const dv = new DataView(section.buffer, section.byteOffset, section.length), n = section[0], old = [];
+        for (let i = 0; i < n; i++) { const o = dv.getUint32(4 + i * 8, true), sz = dv.getUint32(8 + i * 8, true); old.push(section.subarray(o, o + sz)); }
+        const budgets = M.fitBudgets(files, (opt && opt.total) || 7000, (opt && opt.maxSec) || 150);
+        const add = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: budgets[i], maxSec: (opt && opt.maxSec) || 150 })));
+        return pack(old.concat(add));
+    };
     /* composed songs (kit/nrmusic.js) -> MUSC section, same layout as M.musc */
     M.muscFromSongs = (songs, opt) => {
         const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / Math.max(1, songs.length));

@@ -1827,3 +1827,38 @@ pause SAVE GAME set `save_status 1`, `sv_valid[0] 1`, `sv_len0 456`; RETURN TO M
 `SLOT 1 THE ROOKIE / DAY 1 / $120 / STORY 0/8`. ROM 2,273,668 B md5 `eabeb2df3e7378ebb0e4f5ad3fa6c8d0`. Not seen:
 chip/FAT persistence across power-off, old-save migration on real chip data, slots 2/3 each walked, erase, DraStic /
 RG DS Plus / real hardware.
+
+## 2026-12-18 (WP-7.151): Fallout-style conversation hub and NPC personalities
+
+Owner: wanted ICW dialogue more in-depth, Fallout 4 style (multiple choices that change how the NPC sees the
+player), with each NPC's distinct personality showing in every interaction.
+
+- **Personalities (`world.c`, `town_data.h`).** `NpcDef` gained `u8 pers`: `P_WARM, P_GRUFF, P_SHARP, P_NERVOUS,
+  P_FLIRTY, P_PROUD, P_CHEERFUL, P_SLY, P_POLITE, P_TOUGH, P_TALKATIVE, P_DEADPAN, P_QUIRK` (13). Every one of the
+  49 NPCs sets `.pers` in `town_data.h` (e.g. Cliff/Lena/Monte/Carmen/Kevin cheerful, Bmac/Wes/Coach/Mechanic/Nick
+  gruff, Pat/Rebecca/Steve/Cal/Tina/Flora deadpan, Hemavati/Daisy/Many/Tammi proud, Janice/Mariah/Misty/Ronda flirty,
+  Cody/Meredith/Norm nervous, Joe/Sal sly, Cory polite, Yi/Doorman tough, Troy/Hank/Big Ray/Artie talkative,
+  Heather/Sandy/Rosie/Gus/Dale warm, Jo/Marge/Vera/Victor sharp, the hen quirk). The person's own `lines`, `q`,
+  `opt`, `reply` and `warm` lines are unchanged; `Pers` adds the manner they say things in.
+- **Pers table.** Per archetype: `like`, `dislike`, `meh` (one-line reaction, `%s` = name), a second question
+  `q2` with three options `o2`, three replies `r2` and friendship steps `fr2`, and eight greetings `neg` (enemy / cold)
+  plus `t[0..6]` for stranger, acquainted, friend, close, dating, moved in and family. Tier 3+ still adds the
+  town work-rate line. Old generic `tier_greet()` was replaced by `pers_greet()`.
+- **Conversation flow.** Stages: `TS_LINES` (greeting lines), `TS_HUB`, `TS_REPLY`, `TS_ASK` (own question),
+  `TS_ASK2` (personality question). After the greeting the hub lists row 0 = the person's own question, row 1 =
+  the personality question, rows 2+ = the existing life-sim extras in `npc_extra` order (max 7 rows; tight layout
+  when > 4). A opens a question or runs an extra; B in a question backs out to the hub; B in the hub walks away.
+  Question screens show the question and three answers; A answers, B returns to the hub. After the reply A returns
+  to the hub (so one talk can cover several topics) and B leaves.
+- **Visible reaction.** Every reply appends `[NAME reaction +N]` / `-N` (or no number for a neutral answer), e.g.
+  `[CLIFF beams at you. +2]`, `[PAT looks at you for a second.]`, `[PAT's jaw tightens. -1]`. The friend label
+  updates immediately. `talk_delta` holds the clamped point change.
+- **No farming.** `talk_mask` bit 0 = own question asked, bit 1 = personality question asked this conversation;
+  asking again shows an already-covered line with 0 change. Extras keep their own limits (gift once a day, favour
+  costs a point, etc.).
+- **Test hooks.** `WORLD_START_TALK`, `WORLD_START_ASK` (sets stage TS_ASK) and new `WORLD_START_TOPIC`
+  (TS_ASK2). `audit_town.py` validates `.pers` names against the enum (49/49).
+- **Checks.** ICW ROM `2,238,852 B` md5 `c05a42f0e4143a798f0b449141001ed9`; audit_town.py OK. Headless DeSmuME test
+  build (`WORLD_TEST=0`): Cliff (cheerful) greeting, hub, topic, reply `[CLIFF beams at you. +2]`, FRIEND 2 -> 4;
+  own question +2; repeat topic 0; Pat (deadpan, friend 6) tight 6-row hub, neutral reaction, favour $120 -> $170
+  and -1. Release ROM boots to the slot picker. NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play.

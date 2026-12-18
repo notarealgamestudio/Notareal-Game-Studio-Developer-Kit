@@ -39,11 +39,30 @@ const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');
 const pack = JSON.parse(JSON.stringify(NRP.get3d('downtown')));
 const tx = NRP.textures3d(pack), img = t => ({ w: t.w, h: t.h, data: t.pixels });
 let blockDS = NRA.attach(builtDS.block, NRA.payload({ sky: img(tx.sky), land: img(tx.land), wall: img(tx.wall) }, 'ds'));
+/* Extra songs the owner added for Tony Soprano: MIDI files in tools/tony_extra_music (the .gm.mid.rtx uploads keep
+ * their names). They are appended to the original ten-song soundtrack, so the level playlist carries all of them.
+ * The 64 KB data block is shared with the levels and textures, so the new songs are thinned to what is left. */
+const extraMusicDir = path.join(__dirname, 'tony_extra_music');
 if (!fs.existsSync(musicDir)) {
     if (fs.existsSync(originalMusic)) {
         const sec = new Uint8Array(fs.readFileSync(originalMusic));
-        blockDS = NRA.attach(blockDS, sec, 'MUSC');
-        console.log('  music: original soundtrack, ' + sec.length + ' B, ' + sec[0] + ' songs  (data ' + blockDS.length + '/65536)');
+        const extraNames = fs.existsSync(extraMusicDir) ? fs.readdirSync(extraMusicDir).filter(n => /\.(mid|midi|rtx)$/i.test(n)).sort() : [];
+        let note = 'original soundtrack, ' + sec.length + ' B, ' + sec[0] + ' songs';
+        if (extraNames.length) {
+            const NRM = require('../kit/nrmidi.js');
+            const files = extraNames.map(n => new Uint8Array(fs.readFileSync(path.join(extraMusicDir, n))));
+            let fit = false;
+            for (let total = 7600; total >= 4000; total -= 100) {
+                const cand = NRA.attach(blockDS, NRM.extend(sec, files, { total, maxSec: 150 }), 'MUSC');
+                if (cand.length <= 65536) {
+                    blockDS = cand; fit = true;
+                    note = 'original soundtrack + ' + extraNames.length + ' new songs (' + extraNames.join(', ') + '), ' + total + ' B budget';
+                    break;
+                }
+            }
+            if (!fit) { blockDS = NRA.attach(blockDS, sec, 'MUSC'); note = 'original soundtrack only - no room for the new songs'; }
+        } else blockDS = NRA.attach(blockDS, sec, 'MUSC');
+        console.log('  music: ' + note + ', ' + blockDS.length + '/65536 data');
     } else console.log('  music: skipped - missing ' + originalMusic);
 }
 const block = built.block;

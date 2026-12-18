@@ -1,3 +1,36 @@
+## 2026-12-18 - Freebuff - WP-7.151: four new Tony Soprano songs and Fallout-style ICW dialogue with personalities
+
+- Owner: added four new songs for Tony Soprano Pro Skater and asked for the ICW NPC dialogue to be much deeper,
+  Fallout 4 style (multiple choices that change how the NPC sees you), with every NPC's own personality showing in
+  every interaction.
+- Tony Soprano songs (`nrmidi.js`, `build_soprano.js`, `tony_extra_music/`): the four MIDI uploads at the repo root
+  (06929, 12463, 12976, 31342 `.gm.mid.rtx`) moved to `ds/tools/tony_extra_music/`. `NRMidi.extend` keeps the original
+  10-song soundtrack byte for byte and appends the four new songs. The 64 KB data block had ~7.7 KB left, so the
+  builder thins the new songs (`fitBudgets`) from a 7600 B budget down until the block fits. Built `glorified_crew.nds`
+  946,564 B md5 `d9bec4d2fb4c6a23a923091eaf974f1b`, data 64,656/65,536, verify ok, MUSC 14 songs: old 0-9, new 10-13 at
+  43.9 / 43.0 / 41.1 / 38.3 s (events 420/456/455/379). The engine already plays pool `n-2` = 12 level songs on rotation.
+- ICW dialogue (`world.c`, `town_data.h`, `audit_town.py`): `NpcDef.pers` on all 49 NPCs = one of 13 archetypes (warm,
+  gruff, sharp, nervous, flirty, proud, cheerful, sly, polite, tough, talkative, deadpan, quirk). A `Pers` table gives
+  each archetype seven tier greetings (stranger to family) plus an enemy line, like/dislike/neutral reaction text, and
+  a second question with three answers, three replies and friendship steps. Conversation stages are now greeting lines,
+  a hub, the reply, and two question screens. The hub lists the person's own question, the personality question and
+  the life-sim extras (up to 7 rows, tight layout); A asks, B backs out of a question to the hub, B in the hub walks
+  away. Every reply appends the reaction and point change, e.g. `[CLIFF beams at you. +2]`; the friendship label
+  updates at once. `talk_mask` stops a topic being asked twice in one talk. Test hooks `WORLD_START_ASK` and new
+  `WORLD_START_TOPIC`. `audit_town.py` now checks `.pers` on every NpcDef (49/49).
+- Checks: ICW builds with BlocksDS (`icw.nds` 2,238,852 B md5 `c05a42f0e4143a798f0b449141001ed9`), audit_town.py passes
+  (`49 NpcDefs set .work explicitly`, `49 NpcDefs set .pers explicitly`). Seen in headless DeSmuME on test builds
+  (`WORLD_TEST=0`): Cliff (cheerful) greeting, 3-row hub, personality question, reply `[CLIFF beams at you. +2]` with
+  FRIEND 2 -> 4; own question `[CLIFF beams at you. +2]`; repeat of a topic gives the already-asked line and 0 change;
+  Pat (deadpan, friend 6) 6-row tight hub, neutral `[PAT looks at you for a second.]`, favour $120 -> $170 and -1;
+  release ROM boots to the 3-slot picker. Shots `/tmp/icwshots/*.png`.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear (the new songs were checked in the ROM data, not heard), real-pad
+  play, a full hand-played run of every NPC.
+- Release ROMs copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack/zip
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,912,914 B md5 `86fd485dafa7947e75943c10946827f1`, rebuilt
+  with ICW and Tony DS, `unzip -t` clean, both ROM md5s inside match); READMEs updated;
+  nrknowledge/nrfixes, tasks.json and TASKBOARD updated.
+
 ## 2026-12-18 - Freebuff - WP-7.150: unlockable skaters and four new levels (DS Tony Soprano Pro Skater)
 
 - Owner: unlockable skaters replace Tony in cut scenes and each one skating the first five levels to the results unlocks

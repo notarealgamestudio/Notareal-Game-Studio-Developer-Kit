@@ -6,7 +6,8 @@ Things that went wrong in the town and this tool exists so they cannot come back
   * two buildings stood on the same ground (a quick mart and the lofts shared a footprint),
   * a door opened into the wall of the next building, so the door could never be reached,
   * a person spawned inside a building,
-  * a NpcDef omitted .work, so the C default 0 pointed at the first building in the district.
+  * a NpcDef omitted .work, so the C default 0 pointed at the first building in the district,
+  * a NpcDef omitted .pers, so everyone fell back to P_WARM and lost their personality.
 
 The rules are the ones the game uses: blocked() treats a building as its rectangle grown by 0.4 m, and a
 door stands 0.9 m in front of its wall. Run from ds/icw_source:
@@ -78,9 +79,13 @@ def blocked(x, z, bs):
 
 
 def audit_work(text, bld):
-    """Every NpcDef must set .work explicitly and point at -1 or a real building in its district."""
+    """Every NpcDef must set .work explicitly, point at -1 or a real building in its district, and set a known .pers."""
     bad = 0
     checked = 0
+    pers_checked = 0
+    wtext = open(WORLD_C).read()
+    em = re.search(r"enum \{ (P_[A-Z0-9_, ]+?)P_COUNT \}", wtext)
+    valid_pers = set(re.findall(r"P_[A-Z]+", em.group(1))) if em else set()
     for m in re.finditer(r"static const NpcDef (N_[A-Z0-9]+)\[\] = \{(.*?)\n\};", text, re.S):
         dname, body = m.group(1), m.group(2)
         bname = "B_" + dname[2:]
@@ -101,7 +106,18 @@ def audit_work(text, bld):
             if work < -1 or work >= nb:
                 print(f"  WORK     {name} in {dname} has .work = {work} (expected -1 or 0..{nb - 1})")
                 bad += 1
-    print(f"{checked} NpcDefs set .work explicitly" if not bad else f"  {bad} NPC work value(s) missing or out of range")
+            pm = re.search(r"\.pers = (P_[A-Z]+)", e)
+            if not pm:
+                print(f"  PERS     {name} in {dname} does not set .pers (C default 0 = P_WARM)")
+                bad += 1
+            elif pm.group(1) not in valid_pers:
+                print(f"  PERS     {name} in {dname} has unknown .pers {pm.group(1)}")
+                bad += 1
+            else:
+                pers_checked += 1
+    print(f"{checked} NpcDefs set .work explicitly" if not bad else f"  {bad} NPC work/personality value(s) missing or out of range")
+    if not bad:
+        print(f"{pers_checked} NpcDefs set .pers explicitly")
     return bad
 
 
@@ -221,7 +237,7 @@ def main():
                 bad += 1
     bad += audit_work(text, bld)
     bad += audit_rooms(text, bld)
-    print(f"\n{'OK: every door has clear ground, every NpcDef sets .work and the room/job/home tables agree.' if not bad else str(bad) + ' layout problem(s).'}")
+    print(f"\n{'OK: every door has clear ground, every NpcDef sets .work and .pers and the room/job/home tables agree.' if not bad else str(bad) + ' layout problem(s).'}")
     return 1 if bad else 0
 
 

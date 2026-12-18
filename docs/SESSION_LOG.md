@@ -1,3 +1,40 @@
+## 2026-12-18 - Freebuff - WP-7.148: Tony Soprano DS Bada Bing and mall slow motion fix
+
+- Owner: Bada Bing (level 3) moves much slower than the other levels; the mall (level 5) is a bit slow too.
+- Cause: the game loop is fixed-step (one game frame per drawn frame), so a level that misses the 60 fps budget
+  plays in slow motion. The DS 3D engine draws 614,400 vertices/s = 10,240 a frame at 60 fps. Per-frame submitted
+  vertices before the fix: North Caldwell 7,344; Satriale's 7,696; Bada Bing 10,340 (101% of budget); Waste
+  Management 7,992; mall 11,400 (111%). The extra load was the background characters: Bada Bing's 4 dancers
+  (walker_look 2,312 vertices) and the mall's 4 shoppers (2,312) + 3 guards (1,344) + mall_dyn (~324). The 3D
+  letters (7 layers, 2,184 vertices) and the full skater head (12x8, 384 vertices) were the same in every level.
+- Fix (`ds/engine/skate3d/source/wrestler.c`, `skate3d.c`, `icw.h`):
+  - new `build_look_npc()`: cheapest body for background NPCs (LOD 2: 3-segment lathes, 4x2 head, 1 row of 5
+    curls, 2-ring long/pony/bun/mohawk/mullet hair, no nose/goatee box); walker_look 2,312 -> 1,460
+    (452/332/332/344), guard_look 1,344 -> 924 (308 each). Dancers, shoppers and guards use it.
+  - `npc_vis(x, z, maxd)`: view-cone (61 deg horizontal, 1.2 m margin) + distance cull (28 m dancers, 26 m mall
+    NPCs) using the camera position and forward; `walkers_draw`, `guards_draw`, `shoppers_draw` skip hidden NPCs.
+  - `walkers_draw` computes only the pose in use (walk or dance) and blends only during the transition.
+  - `letter3d` 7 -> 5 layers (2,184 -> 1,560 vertices, -624 in every level); skater head 12x8 -> 8x6
+    (384 -> 192, -192 in every level).
+  - `geo_club` trim (bottles zq, candle/spot/pole bases flat quads) and Bada Bing rope posts as flat cards +
+    flat caps (park DL 3,960 -> 3,768).
+- Resulting per-frame vertices: North Caldwell 6,376 (62%); Satriale's 6,728 (66%); Bada Bing 8,584 (84%, all 4
+  dancers visible); Waste Management 7,024 (69%); mall 9,512 (93%) worst case with all 7 NPCs visible, about
+  7,700 typical with the cull (walkers section 4,391 -> 1,220 ticks in the emulator).
+- Seen in headless DeSmuME on the release ROM: title at frame 120 (no boot film), Bada Bing and mall start and
+  play (scene 0), mall shoppers and guards render with the NPC body (shots npc_4.png, npc2_4.png), Bada Bing
+  cutscene and park render. Emulator CPU work per frame (timer 3): North Caldwell 16.7 ms, Bada Bing 21.9 ms
+  (was 26.1), mall 18.2 ms (was 26.4); emulator game-loop rate 40.5 / 25.5 / 27.8 fps (the emulator is
+  CPU-bound; the real frame rate was not measured).
+- NOT VERIFIED: real hardware frame rate (RG DS Plus, DraStic), sound by ear, real-pad play. The fix is proven
+  by the vertex budget and emulator timing, not by a hardware measurement.
+- Release ROM `ds/artifacts/tony_soprano_pro_skater/glorified_crew.nds` 819,588 B md5
+  `9722c8371e605c61438e7f63a8fdfd54`; template `ds/engine/skate3d/nr_skate3d.nds` 819,588 B md5
+  `26fd9a24475e45f66e1736c8c42f7797`; copied to the 15 December pack, zip rebuilt
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,848,336 B md5 `890ef998be01ead7282231981721b01d`,
+  `unzip -t` clean, ROM md5 inside matches), READMEs updated; docs, nrknowledge/nrfixes, tasks.json and
+  TASKBOARD updated.
+
 ## 2026-12-17 - Freebuff - WP-7.147: Legend of Stevie opening cutscenes, goal guidance and working touch screen
 
 - Owner: Legend of Stevie drops you into the world with little explanation and no cutscene or introduction showing

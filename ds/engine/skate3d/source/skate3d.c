@@ -597,17 +597,17 @@ static void letter3d(char ch, float cell)
     const unsigned char *rw = 0;
     for (unsigned k = 0; k < sizeof GLY5 / sizeof GLY5[0]; k++) if (GLY5[k].c == ch) rw = GLY5[k].r;
     if (!rw) return;
-    static const struct { float z, g; int r, gg, b; } L[7] = { { -0.07f, 1, 255, 244, 150 }, { -0.045f, 1, 232, 180, 24 }, { -0.02f, 1, 150, 90, 10 }, { 0.0f, 1, 90, 50, 6 }, { 0.02f, 1, 150, 90, 10 }, { 0.045f, 1, 232, 180, 24 }, { 0.07f, 1, 255, 244, 150 } };
+    static const struct { float z, g; int r, gg, b; } L[5] = { { -0.06f, 1, 255, 244, 150 }, { -0.03f, 1, 232, 180, 24 }, { 0.0f, 1, 90, 50, 6 }, { 0.03f, 1, 232, 180, 24 }, { 0.06f, 1, 255, 244, 150 } };
     BIND(0); BEGIN(GL_QUADS);
-    for (int l = 0; l < 7; l++) {
-        C(L[l].r, L[l].gg, L[l].b); float e = l == 3 ? cell * 0.16f : 0, x = -2.5f * cell, y0 = -3.5f * cell;
+    for (int l = 0; l < 5; l++) {
+        C(L[l].r, L[l].gg, L[l].b); float e = l == 2 ? cell * 0.16f : 0, x = -2.5f * cell, y0 = -3.5f * cell;
         for (int row = 0; row < 7; row++) {
             float y = y0 + (6 - row) * cell; int bit = 0;
             while (bit < 5) {
                 if (!((rw[row] >> (4 - bit)) & 1)) { bit++; continue; }
                 int en = bit; while (en < 5 && ((rw[row] >> (4 - en)) & 1)) en++;
                 float xa = x + bit * cell - e, xb = x + en * cell + e, ya = y - e, yb = y + cell + e, z = L[l].z;
-                if (l == 0 || l == 6) { xa += cell * 0.12f; xb -= cell * 0.12f; ya += cell * 0.12f; yb -= cell * 0.12f; }
+                if (l == 0 || l == 4) { xa += cell * 0.12f; xb -= cell * 0.12f; ya += cell * 0.12f; yb -= cell * 0.12f; }
                 V(xa, ya, z); V(xb, ya, z); V(xb, yb, z); V(xa, yb, z);
                 bit = en;
             }
@@ -1677,6 +1677,14 @@ static int cam_hit(float x, float y, float z)
 /* ---- the Bada Bing girls: four curvy dancers in bikinis. One chases the player (Blinky), the other
  * three follow the dancer before them (Pinky, Inky, Clyde), like the Pac-Man ghosts. They walk at human
  * speed on the ground, stop to dance when close, and never fly or pop around the park. Touching one is a bail. ---- */
+static float cam_x, cam_z, cam_fx, cam_fz;   /* camera position and forward, for the background NPC visibility test */
+static int npc_vis(float x, float z, float maxd)
+{
+    float dx = x - cam_x, dz = z - cam_z, d = dx * cam_fx + dz * cam_fz;
+    if (d < -1.2f || d > maxd) return 0;
+    float lat = dx * cam_fz - dz * cam_fx; if (lat < 0) lat = -lat;
+    return lat < d * 0.72f + 1.2f;
+}
 #define DANCER_N 4
 static Look walker_look[DANCER_N];
 static void make_walkers(void)
@@ -1690,7 +1698,7 @@ static void make_walkers(void)
     for (int i = 0; i < DANCER_N; i++) {
         Look *d = &walker_look[i]; npc_look(d, 1, 1, 2, 2, 1, 0, 0, 0, 0, hgt[i], bld[i]);
         d->top = d->pants = d->accent = bik[i]; d->skin = skn[i]; d->boots = skn[i]; d->hair = d->hair2 = hr[i]; d->hairstyle = hs[i];
-        d->goatee = 0; d->fem = 1; d->sleeveless = 1; d->bikini = 1; build_look2(d, 1);
+        d->goatee = 0; d->fem = 1; d->sleeveless = 1; d->bikini = 1; build_look_npc(d);
     }
 }
 typedef struct { float x, z, yaw, speed, ph, avoid; int avoid_dir; } Dancer;
@@ -1822,10 +1830,12 @@ static void dancer_dance_pose(int i, Pose *p)
 static void walkers_draw(void)
 {
     for (int k = 0; k < DANCER_N; k++) {
-        Dancer *d = &DN[k]; Pose pw, pd, p;
-        dancer_walk_pose(k, &pw); dancer_dance_pose(k, &pd);
+        Dancer *d = &DN[k]; Pose p;
+        if (!npc_vis(d->x, d->z, 28.0f)) continue;
         float b = d->speed / 0.032f; if (b > 1) b = 1; if (b < 0) b = 0;
-        pose_lerp(&p, &pd, &pw, b);
+        if (b > 0.999f) dancer_walk_pose(k, &p);
+        else if (b < 0.001f) dancer_dance_pose(k, &p);
+        else { Pose pw, pd; dancer_walk_pose(k, &pw); dancer_dance_pose(k, &pd); pose_lerp(&p, &pd, &pw, b); }
         float yaw_ = d->yaw, kk; int m = dancer_move(k, &kk);
         if (m == 4) yaw_ += (1.0f - b) * 360.0f * (kk * kk * (3.0f - 2.0f * kk));
         float gy = dancer_ground(d->x, d->z);
@@ -1848,7 +1858,7 @@ static void make_guards(void)
     for (int i = 0; i < 3; i++) {
         Look *d = &guard_look[i]; npc_look(d, 0, i, 2, 2, 1, 0, 0, 0, 0, 1.0f + 0.03f * i, 1.25f);
         d->top = RGB15(4, 7, 16); d->pants = RGB15(3, 4, 10); d->boots = RGB15(3, 3, 4); d->accent = RGB15(31, 26, 6);
-        d->hair = d->hair2 = RGB15(5, 4, 3); d->hairstyle = HAIR_SHORT; d->goatee = 0; d->fem = 0; d->bikini = 0; build_look2(d, 1);
+        d->hair = d->hair2 = RGB15(5, 4, 3); d->hairstyle = HAIR_SHORT; d->goatee = 0; d->fem = 0; d->bikini = 0; build_look_npc(d);
     }
 }
 static void guards_tick(void)
@@ -1867,6 +1877,7 @@ static void guards_draw(void)
 {
     for (int k = 0; k < 3; k++) {
         const Guard *g = &GD[k]; Pose p; memset(&p, 0, sizeof p); float h = guard_look[k].height, sw = sinf(g->ph);
+        if (!npc_vis(g->x, g->z, 26.0f)) continue;
         p.torso = 2; p.hipy = 6 * sw; p.twist = -6 * sw; p.sh[0] = 24 * sw; p.sh[1] = -24 * sw; p.roll[0] = p.roll[1] = 8; p.el[0] = p.el[1] = 14;
         solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(g->ph));
         glPushMatrix(); glTranslatef(g->x * SC, g->y * SC, g->z * SC);
@@ -1914,6 +1925,7 @@ static void shoppers_draw(void)
     int sv = wr_lod; wr_lod = 1;
     for (int k = 0; k < SHOPPER_N; k++) {
         const Shopper *s = &SH[k]; Pose p; memset(&p, 0, sizeof p);
+        if (!npc_vis(s->x, s->z, 26.0f)) continue;
         float h = walker_look[k].height, sw = sinf(s->ph);
         p.torso = 3; p.hipy = 9 * sw; p.twist = -7 * sw; p.sh[0] = 22 * sw; p.sh[1] = -22 * sw; p.roll[0] = p.roll[1] = 9; p.el[0] = p.el[1] = 16;
         solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(s->ph));
@@ -2081,6 +2093,8 @@ static void skate_draw(void)
     if (cy < chgt) cy = chgt;
     if (is_mall && !cam_on && sy < 2.5f && (cx > 8.4f || cx < -8.4f)) cy = 2.2f;   /* on the ground floor under a balcony: stay beneath it or the deck hides the skater */
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    if (cam_on) { cam_x = cam_p[0]; cam_z = cam_p[2]; float dx = cam_t[0] - cam_p[0], dz = cam_t[2] - cam_p[2], l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
+    else { cam_x = cx; cam_z = cz; float dx = sx - cx, dz = sz - cz, l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
     else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
     glCallList(scene ? dl_scene[scene] : dl_park);
@@ -3414,14 +3428,14 @@ static void geo_club(void)
     for (int i = 0; i < 10; i++) zq(1.6f + i, 0.5f, 2.6f + i, 3.4f, -6.45f, (i & 1) ? 150 : 118, 14, (i & 1) ? 46 : 36);    /* velvet curtain */
     box(2.2f, 2.55f, -6.5f, 11.0f, 3.65f, -6.4f, 24, 10, 20);
     sign_text(6.6f, 2.72f, -6.38f, 0.135f, "BADA BING", 255, 80, 170);               /* the neon sign */
-    for (int i = 0; i < 2; i++) { float x = 3.2f + i * 6.6f; box(x, 0.5f, -5.4f, x + 0.07f, 3.7f, -5.33f, 214, 218, 226); box(x - 0.2f, 0.5f, -5.6f, x + 0.27f, 0.58f, -5.13f, 214, 218, 226); }
+    for (int i = 0; i < 2; i++) { float x = 3.2f + i * 6.6f; box(x, 0.5f, -5.4f, x + 0.07f, 3.7f, -5.33f, 214, 218, 226); flat(x - 0.2f, -5.6f, x + 0.27f, -5.13f, 0.58f, 214, 218, 226); }
     box(-10.6f, 0, -6.4f, -3.4f, 1.1f, -5.2f, 92, 52, 30); box(-10.7f, 1.1f, -6.4f, -3.3f, 1.18f, -5.1f, 150, 98, 54);   /* the bar */
-    for (int i = 0; i < 7; i++) box(-10.2f + i * 1.0f, 1.55f, -6.3f, -9.95f + i * 1.0f, 2.0f + (i % 3) * 0.15f, -6.1f, 70 + (i * 60) % 180, 120 + (i * 37) % 120, 60 + (i * 91) % 160);
+    for (int i = 0; i < 7; i++) zq(-10.2f + i * 1.0f, 1.55f, -9.95f + i * 1.0f, 2.0f + (i % 3) * 0.15f, -6.1f, 70 + (i * 60) % 180, 120 + (i * 37) % 120, 60 + (i * 91) % 160);
     box(-10.6f, 1.45f, -6.4f, -3.4f, 1.5f, -6.0f, 90, 60, 40);
     for (int i = 0; i < 4; i++) { float x = -9.4f + i * 1.7f; box(x, 0, -4.6f, x + 0.3f, 0.66f, -4.3f, 40, 22, 20); box(x - 0.05f, 0.66f, -4.65f, x + 0.35f, 0.74f, -4.25f, 190, 40, 50); }
     for (int i = 0; i < 3; i++) { float x = -6.5f + i * 7.5f, z = 1.8f - (i & 1) * 0.9f;   /* tables with red cloths, candles */
-        box(x - 0.5f, 0, z - 0.5f, x + 0.5f, 0.76f, z + 0.5f, 170, 30, 44); box(x - 0.04f, 0.76f, z - 0.04f, x + 0.04f, 0.9f, z + 0.04f, 255, 220, 140); }
-    for (int i = 0; i < 4; i++) box(-8.0f + i * 6.4f, 3.7f, -1.0f, -7.5f + i * 6.4f, 3.8f, -0.5f, 255, 232, 170);   /* spots */
+        box(x - 0.5f, 0, z - 0.5f, x + 0.5f, 0.76f, z + 0.5f, 170, 30, 44); flat(x - 0.04f, z - 0.04f, x + 0.04f, z + 0.04f, 0.77f, 255, 220, 140); }
+    for (int i = 0; i < 4; i++) flat(-8.0f + i * 6.4f, -1.0f, -7.5f + i * 6.4f, -0.5f, 3.7f, 255, 232, 170);   /* spots */
     for (int i = 0; i < 3; i++) flat(2.6f + i * 3.2f, -4.0f + (i & 1) * 1.2f, 4.6f + i * 3.2f, -2.4f + (i & 1) * 1.2f, 0.51f, 214, 120, 200);
 }
 static void geo_pork(void)
@@ -3502,7 +3516,7 @@ static void level_dress(int which)
         zq(-AX, 5.98f, AX, 6.1f, z1, 255, 70, 170);
         zq(-10.5f, 3.2f, 10.5f, 5.9f, z1, 24, 10, 20);
         sign_text(0, 3.45f, tz, 0.30f, "BADA BING", 255, 80, 170);
-        for (int i = 0; i < 6; i++) { float x = AX - 1.5f, z = -9.0f + i * 3.6f; box(x, 0, z, x + 0.1f, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); box(x - 0.1f, 1.0f, z - 0.1f, x + 0.2f, 1.1f, z + 0.2f, 214, 176, 60); }
+        for (int i = 0; i < 6; i++) { float x = AX - 1.5f, z = -9.0f + i * 3.6f; xq(x, 0, z, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); flat(x - 0.1f, z - 0.1f, x + 0.2f, z + 0.2f, 1.1f, 214, 176, 60); }
         box(AX - 1.53f, 0.75f, -9.0f, AX - 1.43f, 0.82f, 9.0f, 170, 20, 40);   /* the rope runs along the side wall now, not across the vert ramp */
         break;
     default:  /* Barone Sanitation: yard wall with its board, dumpsters painted on the wall */

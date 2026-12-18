@@ -115,6 +115,7 @@ extern int match_type;
 extern const char *const MATCH_TYPE_NAME[MT_COUNT];
 void build_look(Look *lk);
 void build_look2(Look *lk, int lodonly);
+void build_look_npc(Look *lk);
 
 // ---- UI text + create-a-wrestler
 extern u16 ui_back[256 * 192];

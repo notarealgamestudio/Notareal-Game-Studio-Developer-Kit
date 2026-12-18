@@ -22,7 +22,7 @@ typedef struct { float y, rx, rz, oz; } Ring;
 // Smooth-shaded tube through a list of elliptical rings (x radius, z radius, forward offset).
 static void lathe(const Ring *r, int n, u16 col, float k)
 {
-    int SEG = LOD ? 4 : 8;
+    int SEG = LOD == 2 ? 3 : LOD ? 4 : 8;
     mat_col(col);
     BEGIN(GL_QUADS);
     for (int i = 0; i < n - 1; i++)
@@ -54,7 +54,7 @@ static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16
 // Head: an ellipsoid lathe wrapped with the character's face map (photo wraps are 128x128, painted ones 64x64).
 static void head(const Look *lk)
 {
-    const int SEG = LOD ? 6 : 12, RING = LOD ? 3 : 8;
+    const int SEG = LOD == 2 ? 4 : LOD ? 6 : 8, RING = LOD == 2 ? 2 : LOD ? 3 : 6;
     const float H = 0.27f, RX = 0.094f, RZ = 0.106f;
     const int TS = lk->face2x ? 2 : 1;
     float xs = XS, zs = ZS; XS = ZS = 1;
@@ -79,8 +79,8 @@ static void head(const Look *lk)
     }
     END();
     BIND(0);
-    if (!lk->face2x) lbox(-0.011f, 0.086f, 0.098f, 0.011f, 0.128f, 0.117f, lk->skin);
-    if (!lk->face2x && lk->goatee) lbox(-0.028f, 0.005f, 0.088f, 0.028f, 0.058f, 0.112f, lk->hair);
+    if (!lk->face2x && LOD != 2) lbox(-0.011f, 0.086f, 0.098f, 0.011f, 0.128f, 0.117f, lk->skin);
+    if (!lk->face2x && lk->goatee && LOD != 2) lbox(-0.028f, 0.005f, 0.088f, 0.028f, 0.058f, 0.112f, lk->hair);
     static const Ring HAWK[3] = { { 0.21f, 0.026f, 0.090f, 0 }, { 0.29f, 0.018f, 0.074f, 0 }, { 0.31f, 0.004f, 0.02f, 0 } };
     static const Ring TOP[3] = { { 0.20f, 0.090f, 0.102f, -0.004f }, { 0.265f, 0.070f, 0.084f, -0.006f }, { 0.288f, 0.02f, 0.03f, -0.008f } };
     static const Ring BACK[3] = { { 0.21f, 0.074f, 0.030f, -0.094f }, { 0.02f, 0.060f, 0.026f, -0.100f }, { -0.14f, 0.040f, 0.018f, -0.104f } };
@@ -90,24 +90,24 @@ static void head(const Look *lk)
     static const Ring BUN[3] = { { 0.25f, 0.030f, 0.030f, -0.045f }, { 0.31f, 0.044f, 0.044f, -0.050f }, { 0.36f, 0.02f, 0.02f, -0.050f } };
     static const Ring VOL[3] = { { 0.16f, 0.100f, 0.112f, -0.008f }, { 0.25f, 0.086f, 0.096f, -0.010f }, { 0.285f, 0.03f, 0.04f, -0.010f } };
     switch (lk->hairstyle) {
-    case HAIR_MOHAWK: lathe(HAWK, 3, lk->hair, 1); lathe(BACK, 3, lk->hair2, 1); break;
-    case HAIR_MULLET: lathe(TOP, 3, lk->hair, 1); lathe(BACK, 3, lk->hair2, 1); break;
-    case HAIR_LONG: lathe(lk->fem ? FLONG : LONG, 4, lk->hair, 1); break;
-    case HAIR_PONY: lathe(PONY, 4, lk->hair, 1); break;
-    case HAIR_BUN: if (!lk->face2x) lathe(VOL, 3, lk->hair, 1); lathe(BUN, 3, lk->hair, 1); break;
+    case HAIR_MOHAWK: lathe(HAWK, LOD == 2 ? 2 : 3, lk->hair, 1); lathe(BACK, LOD == 2 ? 2 : 3, lk->hair2, 1); break;
+    case HAIR_MULLET: lathe(TOP, LOD == 2 ? 2 : 3, lk->hair, 1); lathe(BACK, LOD == 2 ? 2 : 3, lk->hair2, 1); break;
+    case HAIR_LONG: lathe(lk->fem ? FLONG : LONG, LOD == 2 ? 2 : 4, lk->hair, 1); break;
+    case HAIR_PONY: lathe(PONY, LOD == 2 ? 2 : 4, lk->hair, 1); break;
+    case HAIR_BUN: if (!lk->face2x) lathe(VOL, LOD == 2 ? 2 : 3, lk->hair, 1); lathe(BUN, LOD == 2 ? 2 : 3, lk->hair, 1); break;
     case HAIR_CURLY: {                                   // short curls: a full cap covered in little lumps, two shades
         static const Ring CAP[3] = { { 0.15f, 0.104f, 0.116f, -0.010f }, { 0.25f, 0.092f, 0.102f, -0.012f }, { 0.300f, 0.036f, 0.046f, -0.012f } };
-        lathe(CAP, 3, lk->hair, 1);
-        const int rows = LOD ? 2 : 4;
+        lathe(CAP, LOD == 2 ? 2 : 3, lk->hair, 1);
+        const int rows = LOD == 2 ? 1 : LOD ? 2 : 4;
         for (int r = 0; r < rows; r++) {
-            float y = 0.165f + r * (LOD ? 0.06f : 0.035f);
+            float y = LOD == 2 ? 0.225f : 0.165f + r * (LOD ? 0.06f : 0.035f);
             float k = 1.0f - (y - 0.15f) * (y - 0.15f) * 28.0f; if (k < 0.35f) k = 0.35f;
-            int n = LOD ? 7 : 12 - r * 2;
+            int n = LOD == 2 ? 5 : LOD ? 7 : 12 - r * 2;
             for (int i = 0; i < n; i++) {
                 float a = (i + 0.5f * (r & 1)) * 6.2832f / n;
                 float sa = sinf(a), ca = cosf(a);
                 if (ca > 0.55f && y < 0.215f) continue;      // keep the forehead clear
-                float cx = sa * 0.104f * k, cz = ca * 0.114f * k - 0.012f, sz = LOD ? 0.026f : 0.019f;
+                float cx = sa * 0.104f * k, cz = ca * 0.114f * k - 0.012f, sz = LOD == 2 ? 0.032f : LOD ? 0.026f : 0.019f;
                 lbox(cx - sz, y - sz, cz - sz, cx + sz, y + sz, cz + sz, ((i + r) & 1) ? lk->hair2 : lk->hair);
             }
         }
@@ -204,6 +204,13 @@ void build_look2(Look *lk, int lodonly)
     LOD = 0;
 }
 void build_look(Look *lk) { build_look2(lk, 0); }
+// Background NPCs (dancers, shoppers, guards): the cheapest body, about half the far model's vertices.
+void build_look_npc(Look *lk)
+{
+    LOD = 2; build_parts(lk, lk->dl + 8);
+    for (int i = 0; i < DL_N; i++) lk->dl[i] = lk->dl[8 + i];
+    LOD = 0;
+}
 
 static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 {

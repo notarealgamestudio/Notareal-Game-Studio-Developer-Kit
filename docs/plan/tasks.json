@@ -3546,6 +3546,28 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: SOUND tab (7 FX: BOING! POP! DING! ZAP! HONK! YAY! BUMP!, O_FX 160..166 in the object layer, bubble draw, fx_play/fx_tick PSG, once per touch trigger in play), BOX multigrab + gold copy mode (TL_BOX, ghost preview, loops/tunnels fixed, undoable), RESET rocket (arm 150 frames then clear tiles+objects, undoable). Probe 31/31, test_somari_maker 45/0, somari_levels_check 340 levels 0 problems, ROM 547,204 B md5 cb136b3718be278624d568d6a5091420. Not verified: handheld, DraStic, sound by ear, real-pad play."
+  },
+  {
+   "id": "WP-7.153",
+   "phase": 7,
+   "title": "Convenience Store DS: new DS game from the full Game Boy storyline with the Convenience Store 64 look, borrowing from the earlier games",
+   "start_from": [
+    "ds/engine/store64/source/store_core.h",
+    "ds/engine/store64/source/store_game.h",
+    "ds/engine/store64/source/st_gfx.h",
+    "ds/engine/store64/tools/say.json",
+    "games_source/convenience_store_gbc"
+   ],
+   "deliverable": "A new BlocksDS engine ds/engine/storeds and artifact ds/artifacts/convenience_store_ds/Convenience Store DS.nds: the full 13-chapter, 31-beat, 3-ending Game Boy story running in the Lakewood world with the Convenience Store 64 painted look (mode-7 ground, textured shopfronts, prerendered people and cars, Mount Rainier sky, day/night, glow, radar), driveable traffic, police, interiors, Quick Mart register and thief catching, DS PSG music from the 5 N64 songs, EEPROM/SD save, bottom-screen DS panel with touch controls and big map, and borrowed arcade cabinets at Holo Hits (Viper Bros, Pillman, Last Daydream) plus Moonlight Holler produce, with docs, tests, knowledge entries and the updated all-ROMs zip.",
+   "done_when": "storeds builds with BlocksDS and produces Convenience Store DS.nds; the headless DeSmuME probe shows boot to title within 2 s, the title, the world with the N64 look, walking, story beat 1, cars, interiors, save, the minigames and touch controls; the host story bot still completes every beat on all 3 endings; tests, docs and knowledge are updated; downloads/Notareal_ROMs_all_updated_2026-12-15.zip contains the new ROM and passes unzip -t",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.152"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-18",
+   "notes": "2026-12-18 claim: no Convenience Store DS exists yet; port store64 core to DS with the GB full story and N64 look, borrow GB/ICW arcade minigames and MH produce."
   }
  ]
 }

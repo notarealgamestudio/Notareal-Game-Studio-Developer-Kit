@@ -301,3 +301,40 @@ START during test play, or the bottom PAUSE button, opens a pause screen. The to
 picks one. RESUME (or START) continues the level; RETURN TO MENU leaves test play and goes back to the main menu.
 Selected in DeSmuME on the shipped ROM: START paused (paused=1), the bottom PAUSE button also paused, RESUME
 cleared the pause, DOWN selected RETURN TO MENU and A returned to the main menu (mode=1).
+
+## 17. The 3DS Course Maker tools: sound effects, multigrab/copy, Reset Rocket (2026-12-18, WP-7.152)
+
+The owner asked which level-building tools Super Mario Maker for 3DS has that Somari Maker lacks. Undo, eraser,
+Coursebot slots, test play, ghost trail, timer/autoscroll, moving the start/goal and tap-again variants were already
+in. Three were missing and are now built (WP-7.152):
+
+* **Sound effects (Soundfrog).** A ninth item tab, **SOUND** (page 3: SPIN / PIECES / SOUND), holds seven effects:
+  BOING!, POP!, DING!, ZAP!, HONK!, YAY!, BUMP!. They draw as small speech bubbles. FX go on empty cells only; a solid
+  cell refuses them, and tapping the same FX on its bubble removes it. They are stored in the existing object layer as
+  `O_FX + n` (160..166), so saves and course codes carry them with no format change. In play the hero triggers the FX
+  cell he touches once per touch: `fx_play` plays a short PSG beep/noise (`fx_tick` runs beside the music tick), the FX
+  name (`BOING!` etc.) shows on the top message strip for a moment and a small burst pops. `is_boss()` and
+  `is_loop_cell()` stop below `O_FX`, so FX are never taken for bosses or loops.
+* **Multigrab and copy mode.** The toolbar now has 13 buttons (`TOOLN 13`, 19 px pitch): the 11 old tools, **BOX**
+  (gold rectangle, gold when copy mode is on) and **RESET** (red rocket). BOX: drag a rectangle to select parts, drag
+  inside the frame to move the whole block, or tap BOX again to toggle copy mode (originals stay). Loops and tunnels
+  stay locked in place, the one-start rule is kept, a ghost preview shows where the block will drop, and each drop is
+  one undo step.
+* **Reset Rocket.** The red rocket button: the first tap only arms it (`RESET AGAIN: ERASE ALL`, 150 frames); a second
+  tap clears every tile and object (`RESET: COURSE CLEARED`), and UNDO brings the whole course back.
+
+Tabs are now 3 per page at 80 px over 3 pages (GROUND/BLOCKS/ITEMS, FOES/BOSSES/GIZMOS, SPIN/PIECES/SOUND); the HELP
+overlay and the bag are updated. ROM `ds/artifacts/somari_maker/somari_maker.nds`: 547,204 B, md5
+`cb136b3718be278624d568d6a5091420`.
+
+**Checked** in headless DeSmuME on the shipped ROM (31/31 probe checks): SOUND tab and BOING!/DING! placed at (5,9) and
+(7,9) (`o` 160, 162), solid cell refused, same FX tapped again removed, test play walking right triggered BOING! at
+frame 20 and DING! at frame 35 with `BOING!` on the top strip, BOX selected (10,8)-(11,9) and moved to (14,7)-(15,8)
+clearing the source, copy mode copied it to (10,7)-(11,8) keeping the originals, RESET armed then cleared tiles and FX
+in one undo step, and UNDO restored both. Shots: `screens/somari_sound_tab.png`, `somari_fx_trigger.png`,
+`somari_box_selected.png`, `somari_box_moved.png`, `somari_box_copied.png`, `somari_reset.png`, `somari_reset_undo.png`.
+`tests/test_somari_maker.js`: 45 passed, 0 failed; `tests/somari_levels_check.c` now stubs `C_WHITE` for the FX draw
+and reports 340 levels, 0 problems.
+
+**Not checked:** RG DS Plus, DraStic, sound by ear (the PSG note tables were not listened to), real-pad play, a full
+hand-played run, cartridge saves, and BOX on a real loop or tunnel (the lock is coded, not exercised in the probe).

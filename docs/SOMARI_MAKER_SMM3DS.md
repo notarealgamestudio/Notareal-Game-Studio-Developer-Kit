@@ -34,7 +34,8 @@ Play Nintendo's feature list, the 3DS electronic manual.
 
 | SMM 3DS idea | Somari Maker today |
 | --- | --- |
-| Stylus editing on a small screen | Yes: 8 tabs, fill, stamp, pan, zoom, minimap, undo/redo |
+| Stylus editing on a small screen | Yes: 9 tabs, fill, stamp, pan, zoom, minimap, undo/redo |
+| Sound effects, multigrab/copy, Reset Rocket | Yes: SOUND tab (7 FX), BOX tool with copy mode, RESET rocket (WP-7.152) |
 | Named course slots | Yes: 8 slots with a name |
 | Clear conditions on a course | Yes: 8 presets (coins, kills, no hit, door, flag…) |
 | A campaign of Nintendo courses | Yes: 40 courses in 8 worlds, plus a 100-lives challenge |
@@ -172,3 +173,15 @@ tiles and re-encodes to the same text, and `node ds/tests/test_somari_maker.js` 
 Not checked here: a medal actually being handed out (it needs a full campaign clear through the harness), the chip and
 SD save paths (this emulator gives this ROM no chip and no card), the tapped keypad of the code screen (no stylus in the
 harness), and anything on the owner's handheld.
+
+## 8. Added 2026-12-18 (WP-7.152): the three missing Course Maker tools
+
+* **Soundfrog-style sound effects.** A ninth item tab, SOUND, holds seven effects (BOING!, POP!, DING!, ZAP!, HONK!,
+  YAY!, BUMP!). They go on empty cells only, as small speech bubbles; tapping the same effect on its bubble removes it.
+  In play the hero triggers each one once per touch: a short PSG beep or noise plays and the name shows on the top strip.
+  They live in the existing object layer (`O_FX + n`, 160..166), so saves and course codes carry them with no format change.
+* **Multigrab and copy mode.** A new BOX toolbar button: drag a rectangle around course parts to select them, drag inside
+  the frame to move the whole block, or tap BOX again (it turns gold) to copy instead of move. Loops and tunnels stay
+  locked where they are, the start/goal rule is kept, and each move or copy is one undo step.
+* **Reset Rocket.** A red rocket toolbar button: the first tap arms it and asks `RESET AGAIN: ERASE ALL`; a second tap
+  within two seconds clears the whole course (tiles and objects). UNDO restores the course.

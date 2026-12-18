@@ -11,6 +11,7 @@ static unsigned short *fb; static void DC_FlushRange(const void*a,int n){} stati
 #undef CRGB
 #define CRGB(r,g,b) 0
 #define C_GOLD 0
+#define C_WHITE 0
 #include "mk_art.h"
 #include "mk_levels.h"
 static Slot S1;

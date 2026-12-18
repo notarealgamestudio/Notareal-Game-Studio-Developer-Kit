@@ -18,6 +18,7 @@ static int prng = 12345; static int rnd(void) { prng = prng * 1103515245 + 12345
 
 typedef struct { Body b; int keys, onlift, skid, roll, jspin, crouch, sdc, inloop, lang, lspd, ldir, lidx, intube, tidx, tidir, tprog, tspd, slope, pw, star, inv, dir, ground, coy, jbuf, dj, anim, coins, dead, deadt, win, wint, shootcd, frames, onspr, spark, glide, dive, drop, shield, score, combo, combot; } Pl;   // spark: SONICHU's spark; drop: air drop dash; shield: blocks one hit
 static Pl P; static int ptheme, phero, bosses, boss_total, boss_hpmax, pmsg_t; static char pmsg[28]; static int camx, play_clear, frm;
+static int fx_lc = -1, fx_lr = -1, fx_trig;   // placed sound effects: the FX cell the hero is touching, trigger count (debug)
 static int sx0, sy0;   // start position
 
 // ---- course rules: the clear condition, the run counters it uses, the intro card, and the optional sub area
@@ -62,6 +63,7 @@ static void burst(int x, int y, int n, u16 c) { for (int i = 0; i < n; i++) part
 
 // sound hooks (defined in main.c)
 static void sfx_rev(int c); static void sfx_dash(void); static void sfx_roll(void); static void sfx_jump(void); static void sfx_coin(void); static void sfx_stomp(void); static void sfx_hurt(void); static void sfx_goal(void); static void sfx_power(void); static void sfx_boss(void); static void sfx_spring(void); static void sfx_shoot(void); static void sfx_bump(void);
+static void fx_play(int id);   // play a placed sound effect (Soundfrog), defined in main.c
 
 typedef struct { int hitx, ground, ceil, cx, cy; } Mv;
 static void move_body(Body *b, Mv *m, int oneway)
@@ -125,7 +127,7 @@ static void spawn_level(void)
     sw_on = 0;   // every course starts with the switch OFF
     memset(&P, 0, sizeof P); P.b.w = 12; P.b.h = 14; P.b.x = (s32)sx0 << FXS; P.b.y = (s32)sy0 << FXS; P.dir = 1; P.inv = 30;
     P.spark = phero == 1;   // SONICHU starts each level with one spark; SOMARI has none
-    camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0;
+    camx = 0; camfx = 0; play_clear = 0; ptime_left = ptimer ? ptimer * 60 : 0; fx_lc = fx_lr = -1;
     if (cp_set) { P.b.x = (s32)cp_x << FXS; P.b.y = (s32)cp_y << FXS; camx = cp_x - 100; if (camx < 0) camx = 0; if (camx > plen * 16 - 256) camx = plen * 16 - 256; camfx = camx << 8; }
 }
 
@@ -442,8 +444,8 @@ static void p_update(int kh, int kd)
         if (P.ground && abs(pb - bot) <= 2 && sp >= TUBE_MIN) { P.intube = 1; P.tidx = i; P.tidir = -1; P.tprog = 0; P.tspd = sp; P.roll = 1; P.dir = P.b.vx > 0 ? 1 : -1; sfx_dash(); break; }
         if (!P.ground && P.b.vy > 0 && pb >= top && pb <= top + 18) { P.intube = 1; P.tidx = i; P.tidir = 1; P.tprog = 65536; P.tspd = 0; P.roll = 1; sfx_roll(); break; }
     }
-    // tile contacts: coins, spikes, goal, lava, pit
-    { int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS, x1 = x0 + P.b.w - 1, y1 = y0 + P.b.h - 1;
+    // tile contacts: coins, spikes, goal, lava, pit, and the placed sound effects (trigger once per touch)
+    { int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS, x1 = x0 + P.b.w - 1, y1 = y0 + P.b.h - 1, fxc = -1, fxr = -1;
       for (int ty = y0 >> 4; ty <= (y1 >> 4); ty++) for (int tx = x0 >> 4; tx <= (x1 >> 4); tx++)
       {
           int t = tile_at(tx, ty);
@@ -455,7 +457,10 @@ static void p_update(int kh, int kd)
           else if (t == T_CHECK) { if (!(cp_set && cp_tx == tx && cp_ty == ty)) { cp_set = 1; cp_tx = tx; cp_ty = ty; cp_x = tx * 16 + 2; cp_y = ty * 16 + 16 - 14; say_p("CHECKPOINT", 60); sfx_power(); } }
           else if (((tile_at(tx, ty + 1) == T_BURNER) || (tile_at(tx, ty + 2) == T_BURNER && tile_at(tx, ty + 1) != T_BURNER)) && ((frm + tx * 17) % 150) < 80) p_hurt();
           if (t == T_GOAL) { if (bosses > 0) { if (pmsg_t < 20) say_p("DEFEAT THE BOSS!", 70); } else if (!cond_met()) { if (pmsg_t < 20) say_p(cond_text(), 70); } else { P.win = 1; P.wint = 0; P.score += 1000 + (ptimer && ptime_left > 0 ? (ptime_left / 60) * 10 : 0) + (p_hits == 0 ? 500 : 0); sfx_goal(); say_p("LEVEL CLEAR!", 200); } }
+          if (ty >= 0 && ty < LH && tx >= 0 && tx < plen && po[ty][tx] >= O_FX && fxc < 0) { fxc = tx; fxr = ty; }
       }
+      if (fxc < 0) fx_lc = fx_lr = -1;
+      else if (fxc != fx_lc || fxr != fx_lr) { int id = po[fxr][fxc] - O_FX; if (id >= FX_N) id = 0; fx_lc = fxc; fx_lr = fxr; fx_trig++; fx_play(id); say_p(FX_NAME[id], 45); burst(fxc * 16 + 8, fxr * 16 + 8, 6, CRGB(31, 31, 20)); }
       if (y0 > LH * 16 + 20) { p_kill_now(); }
       if (ptheme == TH_FORT && y1 > (LH - 1) * 16 + 10 && tile_at((x0 + x1) / 2 >> 4, LH - 1) == T_AIR) { P.pw = 0; P.inv = 0; P.star = 0; p_kill_now(); } }
     for (int i = 0; i < nfb && !P.dead; i++) for (int k = 1; k <= 5; k++) { int a = frm * 3 * 0x80 / 8 + 0, r = k * 6; int ox = fbx[i] * 16 + 8 + ((cosLerp(frm * 280) * r) >> 12) - 3, oy = fby[i] * 16 + 8 + ((sinLerp(frm * 280) * r) >> 12) - 3; (void)a; int x0 = P.b.x >> FXS, y0 = P.b.y >> FXS; if (ox < x0 + P.b.w && x0 < ox + 6 && oy < y0 + P.b.h && y0 < oy + 6) p_hurt(); }

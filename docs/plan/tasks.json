@@ -3542,10 +3542,10 @@
    "depends": [
     "WP-7.151"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-18",
-   "notes": "2026-12-18 claim: comparing SMM 3DS Course Maker with Somari Maker: Soundfrog (FX palette), multigrab + copy (L/R), Reset Rocket are missing."
+   "notes": "2026-12-18 done: SOUND tab (7 FX: BOING! POP! DING! ZAP! HONK! YAY! BUMP!, O_FX 160..166 in the object layer, bubble draw, fx_play/fx_tick PSG, once per touch trigger in play), BOX multigrab + gold copy mode (TL_BOX, ghost preview, loops/tunnels fixed, undoable), RESET rocket (arm 150 frames then clear tiles+objects, undoable). Probe 31/31, test_somari_maker 45/0, somari_levels_check 340 levels 0 problems, ROM 547,204 B md5 cb136b3718be278624d568d6a5091420. Not verified: handheld, DraStic, sound by ear, real-pad play."
   }
  ]
 }

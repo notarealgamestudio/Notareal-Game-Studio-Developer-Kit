@@ -1,3 +1,41 @@
+## 2026-12-18 - Freebuff - WP-7.152: Somari Maker gets the Super Mario Maker for 3DS Course Maker tools it was missing
+
+- Owner: asked if Super Mario Maker for 3DS has level-building tools Somari Maker does not, and to add them. Compared
+  the 3DS Course Maker (manual + `docs/SOMARI_MAKER_SMM3DS.md`) with `ds/engine/maker2d`: undo, eraser, Coursebot
+  slots, play test, ghost trail, timer/autoscroll, start/goal move and tap-again variants were already there. Missing:
+  Soundfrog sound effects, multigrab + copy mode (L/R) and Reset Rocket.
+- Sound effects (`mk_art.h`, `main.c`, `mk_game.h`): new 9th SOUND item tab on page 3 with seven FX (BOING!, POP!, DING!,
+  ZAP!, HONK!, YAY!, BUMP!) stored as `O_FX + n` (160..166) in the existing object layer and drawn as speech bubbles in
+  the editor grid, top preview and bag. FX only go on empty cells; tapping the same FX on its bubble removes it; solid
+  cells refuse it. In play `p_update` tracks the first FX cell the hero overlaps and triggers it once per touch (leaving
+  all FX cells resets it): `fx_play` plays a short PSG note/noise (`fx_tick` runs beside the music tick), `FX_NAME`
+  shows on the top strip and a small burst pops. `is_boss()` and `is_loop_cell()` stop below `O_FX`, so FX are never
+  taken for bosses or loops.
+- Multigrab + copy (`main.c`): toolbar has 13 buttons now (`TOOLN 13`, pitch 19): the 11 old tools plus BOX (gold
+  rectangle, gold when copy mode is on) and RESET (red rocket icon). BOX: drag a rectangle to select parts, drag inside
+  to move, tap BOX again to toggle copy mode; loops and tunnels stay fixed, the one-start rule is kept, each drop is one
+  undo step, and a ghost preview shows the drop position; the status line explains each state.
+- Reset Rocket (`main.c`): first tap arms for 150 frames (`RESET AGAIN: ERASE ALL`), second tap clears `W.t` and `W.o`
+  with one undo push; UNDO brings the course back.
+- Tabs: 3 tabs per page, 80 px wide, 3 pages (GROUND/BLOCKS/ITEMS, FOES/BOSSES/GIZMOS, SPIN/PIECES/SOUND); HELP overlay
+  and bag updated for the new tools.
+- Checks: engine builds with BlocksDS (`nr_maker2d.nds` 547,204 B) and `node ds/tools/build_somari_maker.js` builds
+  `ds/artifacts/somari_maker/somari_maker.nds` 547,204 B md5 `cb136b3718be278624d568d6a5091420`. Headless DeSmuME probe
+  on the shipped ROM passes 31/31: SOUND tab and BOING!/DING! placement (160/162) on empty cells, solid cell refused,
+  same-FX tap removes it; play test walking right triggered BOING! at frame 20 and DING! at frame 35 with the top
+  message strip showing `BOING!`; BOX selected (10,8)-(11,9), moved to (14,7)-(15,8) clearing the source, copy mode
+  copied it to (10,7)-(11,8) keeping the originals; RESET armed (146) with no change, second tap cleared all tiles/FX,
+  one undo step, UNDO restored both tiles and FX. Shots `ds/artifacts/somari_maker/screens/somari_sound_tab.png`,
+  `somari_fx_trigger.png`, `somari_box_selected.png`, `somari_box_moved.png`, `somari_box_copied.png`,
+  `somari_reset.png`, `somari_reset_undo.png`. `node ds/tests/test_somari_maker.js` 45/0; `ds/tests/somari_levels_check.c`
+  now stubs `C_WHITE` for the FX draw and prints 340 levels, 0 problems.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear (PSG tables not listened to), real-pad play, a full hand-played run,
+  cartridge saves, BOX on a real loop/tunnel (locks coded, not exercised in the probe).
+- Release ROM copied to `ds/artifacts/somari_maker/somari_maker.nds` and the 15 December pack/zip
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,915,397 B md5 `d71824654d46e4871c02e92e93d48f36`, rebuilt
+  with Somari Maker, `unzip -t` clean, ROM md5 inside matches); READMEs, nrknowledge/nrfixes, tasks.json and
+  TASKBOARD updated.
+
 ## 2026-12-18 - Freebuff - WP-7.151: four new Tony Soprano songs and Fallout-style ICW dialogue with personalities
 
 - Owner: added four new songs for Tony Soprano Pro Skater and asked for the ICW NPC dialogue to be much deeper,

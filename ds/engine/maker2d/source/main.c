@@ -55,7 +55,7 @@ static int lessons_done(void) { int n = 0; for (int i = 0; i < 8; i++) n += less
 static int ch_lives, ch_level, ch_over, ch_last_deaths, ch_this_clears;
 
 // ---- debug probes for the headless test (read with nm + a RAM dump)
-__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len, dbg_tube, dbg_btype, dbg_bx, dbg_by, dbg_thrown, dbg_score, dbg_shield, dbg_drop, dbg_combo, dbg_bmusic, dbg_cond;
+__attribute__((used)) volatile int dbg_song, dbg_mnote_v, dbg_keys, dbg_onlift, dbg_mode, dbg_px, dbg_py, dbg_coins, dbg_pw, dbg_slots, dbg_unlocked, dbg_win, dbg_bosses, dbg_dead, dbg_item, dbg_cleared, dbg_nlev, dbg_star, dbg_gfrm, dbg_pf, dbg_t_all, dbg_t_max, dbg_roll, dbg_loop, dbg_vx, dbg_ctx, dbg_lives, dbg_camx, dbg_tab, dbg_zoom, dbg_sx, dbg_undo, dbg_theme, dbg_vy, dbg_ground, dbg_unlock_all, dbg_len, dbg_tube, dbg_btype, dbg_bx, dbg_by, dbg_thrown, dbg_score, dbg_shield, dbg_drop, dbg_combo, dbg_bmusic, dbg_cond, dbg_etool, dbg_fx, dbg_fxid, dbg_boxes, dbg_reset;
 
 // ---- sound
 static int kill_at[16], rr;
@@ -75,6 +75,18 @@ static void sfx_rev(int c) { beep(3, 300 + c * 22, 60, 5); }
 static void sfx_dash(void) { noise(1500, 8); beep(2, 900, 70, 8); }
 static void sfx_roll(void) { beep(3, 520, 50, 5); }
 static void ui_tap(void) { beep(2, 900, 40, 3); }
+// Soundfrog-style placed sound effects: each FX id is a tiny run of PSG notes (the last one is a noise thud).
+static const u16 FXJ[FX_N][6] = {
+    { 880, 660, 440, 330, 0, 0 }, { 1200, 1600, 0, 0, 0, 0 }, { 1568, 0, 0, 0, 0, 0 }, { 1800, 900, 1800, 900, 0, 0 },
+    { 196, 196, 220, 196, 0, 0 }, { 523, 659, 784, 1046, 1318, 0 }, { 0, 0, 0, 0, 0, 0 } };
+static int fx_jt, fx_ji; static const u16 *fx_jp;
+static void fx_play(int id) { if (id < 0 || id >= FX_N) id = 0; fx_ji = 0; fx_jt = 0; fx_jp = FXJ[id]; if (id == 6) { noise(700, 5); fx_jp = 0; } }
+static void fx_tick(void)
+{
+    if (!fx_jp) return; if (fx_jt > 0) { fx_jt--; return; }
+    if (!fx_jp[fx_ji]) { fx_jp = 0; return; }
+    beep(fx_jp[fx_ji] < 300 ? 4 : 2, fx_jp[fx_ji], 75, 4); fx_jt = 4; fx_ji++;
+}
 static const u16 JING[] = { 523, 659, 784, 1046, 784, 1046, 1318, 0 };
 static const char *music_lbl(void) { static char b[24]; if (music_sel == 0) return "MUSIC: AUTO"; if (music_sel > NSONG) return "MUSIC: OFF"; sprintf(b, "%d %s", music_sel, SONG_NAME[music_sel - 1]); return b; }
 static void music_apply(void) { music_on = music_sel <= NSONG; mus_on = music_on; mus_fixed = music_sel >= 1 && music_sel <= NSONG ? music_sel - 1 : -1; if (!mus_on) mus_off(); else { mus_ctx = mus_ctx < 0 ? 6 : mus_ctx; mus_song = -1; mus_set(6); } }
@@ -577,11 +589,15 @@ static void draw_play_top(void)
 
 // ---- editor state
 static int edit_ver, ed_ver_seen = -1, ed_tool, ed_tab, ed_idx, ed_zoom = 1, ed_sx, ed_sy, ed_vx, ed_vy, pan_lx, pan_ly, pan_on, last_c = -1, last_r = -1, moving, mv_o, mv_t, mv_fc, mv_fr, have_trail;
-static int tabpage, help_t;   // tab page (four full-word tabs at a time) and the help card
-#define TABP 4
+static int tabpage, help_t;   // tab page (three full-word tabs at a time) and the help card
+#define TABP 3
 #define PARTS_MAX 2200                 // shown on the editor's bar: what the level may hold before it is too much
 static char emsg[28]; static int emsg_t;
-enum { TL_DRAW, TL_ERASE, TL_PAN, TL_MOVE, TL_STAMP, TL_FILL };
+enum { TL_DRAW, TL_ERASE, TL_PAN, TL_MOVE, TL_STAMP, TL_FILL, TL_BOX };
+#define TOOLN 13   // toolbar buttons: the 11 old tools + BOX (multigrab/copy, like Mario Maker 3DS L/R) + RESET (the Reset Rocket)
+#define TPITCH 19
+static int bx_copy, bx_sel, bx_drag, bx_c0, bx_r0, bx_c1, bx_r1, bx_dc, bx_dr, bx_pc, bx_pr, bx_ox, bx_oy, bx_ready, bx_locked, reset_confirm;
+static u8 bx_t[LH][LW], bx_o[LH][LW], bx_lk[LH][LW];
 static const int CSZ[3] = { 16, 12, 8 };
 #define VY0 18
 #define VH 96
@@ -602,12 +618,13 @@ static void undo_push(void) { snap_to(&us[(u_head + u_n) & 31]); if (u_n < 32) u
 static void do_undo(void) { if (!u_n) { say_e("NOTHING TO UNDO", 40); return; } snap_to(&rs[(r_head + r_n) & 31]); if (r_n < 32) r_n++; else r_head = (r_head + 1) & 31; u_n--; snap_from(&us[(u_head + u_n) & 31]); edit_ver++; W.cleared = 0; say_e("UNDO", 30); }
 static void do_redo(void) { if (!r_n) { say_e("NOTHING TO REDO", 40); return; } snap_to(&us[(u_head + u_n) & 31]); if (u_n < 32) u_n++; else u_head = (u_head + 1) & 31; r_n--; snap_from(&rs[(r_head + r_n) & 31]); edit_ver++; W.cleared = 0; say_e("REDO", 30); }
 
-static int is_boss(int o) { return (o & 63) >= O_BHOP && o < O_LOOPMARK; }
+static int is_boss(int o) { return o < O_LOOPMARK && (o & 63) >= O_BHOP; }
 // Parts open in two waves, as Mario Maker 3DS opens its toolset: everything a course needs on the first boot, and the
 // exotic parts (bosses, loops, tunnels, the ON/OFF switch, the warp pipe) earned with medals.
 #define PARTS_MEDALS 16
 static int part_locked(const Item *it)
 {
+    if (it->kind == K_FX) return 0;   // the SOUND tab is open from the first boot, like the 3DS sound palette
     if (medal_count() >= PARTS_MEDALS) return 0;
     if (it->kind == K_OBJ) return it->id >= O_BHOP;
     return it->id == T_LOOP || it->id == T_TUNNEL || it->id == T_SWITCH || it->id == T_WARP;
@@ -669,7 +686,17 @@ static void paint(int c, int r, int first)
 {
     const Item *it = &BAG[ed_tab][ed_idx];
     if (part_locked(it)) { if (first) say_e("MEDALS UNLOCK THIS PART", 70); return; }
-    if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (W.o[r][c] >= O_LOOPMARK) remove_loop_at(c, r); else if (W.t[r][c] == T_TUNNEL) remove_tube_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
+    if (ed_tool == TL_ERASE) { if (W.t[r][c] || W.o[r][c]) { edit_ver++; if (is_loop_cell(W.o[r][c])) remove_loop_at(c, r); else if (W.t[r][c] == T_TUNNEL) remove_tube_at(c, r); W.t[r][c] = 0; W.o[r][c] = 0; W.cleared = 0; sfx_stomp(); } return; }
+    if (it->kind == K_FX)
+    {   // Soundfrog: the sound sits on an empty cell; touching it in play plays it and shows its name
+        if (W.t[r][c] || (W.o[r][c] && !is_fx(W.o[r][c]))) { if (first) say_e("FX NEEDS AN EMPTY CELL", 70); return; }
+        int code = O_FX + it->id;
+        if (first) {
+            if (W.o[r][c] == code) { W.o[r][c] = 0; say_e("FX REMOVED", 50); }
+            else { W.o[r][c] = (u8)code; fx_play(it->id); char tb[24]; sprintf(tb, "PLACED FX: %s", FX_NAME[it->id]); say_e(tb, 70); }
+        }
+        edit_ver++; W.cleared = 0; return;
+    }
     if (it->kind == K_TILE) { if (it->id == T_LOOP) { if (first && W.o[r][c] < O_LOOPMARK) { put_tile(c, r, T_LOOP); sfx_bump(); } }
         else if (it->id == T_TUNNEL) { if (first) { put_tube(c, r); sfx_bump(); } }
         else if (W.t[r][c] == it->id && has_alt(it->id)) { if (first) { W.o[r][c] ^= O_ALT; edit_ver++; W.cleared = 0; sfx_power(); } }   // tap again: the item's second setting
@@ -691,6 +718,11 @@ static void stamp_at(int c, int r)
 static void fill_row(int c, int r)
 {
     const Item *it = &BAG[ed_tab][ed_idx];
+    if (it->kind == K_FX)
+    {
+        for (int cc = c; cc < W.len; cc++) if (!W.t[r][cc] && (!W.o[r][cc] || is_fx(W.o[r][cc]))) W.o[r][cc] = (u8)(O_FX + it->id);
+        edit_ver++; W.cleared = 0; say_e("FX FILLED ON EMPTY CELLS", 70); return;
+    }
     for (int cc = c; cc < W.len; cc++)
     {
         if (W.o[r][cc] >= O_LOOPMARK) remove_loop_at(cc, r);
@@ -719,7 +751,7 @@ static void area_toggle(void)
     }
     memcpy(&swp, &W, sizeof swp); memcpy(&W, &SUB, sizeof W); memcpy(&SUB, &swp, sizeof SUB);
     ed_area ^= 1; if (!ed_area && SUB.len < 30) memset(&SUB, 0, sizeof SUB);
-    edit_ver++; ed_sx = 0; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; last_c = last_r = -1;
+    edit_ver++; ed_sx = 0; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; last_c = last_r = -1; bx_sel = bx_drag = bx_ready = 0;
     say_e(ed_area ? "EDITING SUB AREA" : "EDITING MAIN AREA", 90);
 }
 static int do_save(void)
@@ -740,11 +772,57 @@ static void start_test(int here)
 static void zoom_cycle(void) { int c = cs(), mid = (ed_sx + 128) / c; ed_zoom = (ed_zoom + 1) % 3; ed_sx = mid * cs() - 128; ed_sy = ed_sy * cs() / c; clamp_scroll(); edit_ver++; }
 static void fling_step(void) { if (pan_on) return; ed_sx += ed_vx >> 8; ed_sy += ed_vy >> 8; ed_vx = ed_vx * 7 / 8; ed_vy = ed_vy * 7 / 8; if (abs(ed_vx) < 0x80) ed_vx = 0; if (abs(ed_vy) < 0x80) ed_vy = 0; clamp_scroll(); }
 
+// ---- BOX: Mario Maker 3DS multigrab + copy. Drag a rectangle, then drag it somewhere else to move the whole block;
+// tap the BOX button again for copy mode (the source stays). Loops and tunnels stay where they are (like the MOVE tool).
+static void box_clear(void) { bx_sel = 0; bx_drag = 0; bx_ready = 0; bx_locked = 0; }
+static int in_box(int c, int r) { return c >= bx_c0 && c <= bx_c1 && r >= bx_r0 && r <= bx_r1; }
+static void box_norm(void) { if (bx_c0 > bx_c1) { int t = bx_c0; bx_c0 = bx_c1; bx_c1 = t; } if (bx_r0 > bx_r1) { int t = bx_r0; bx_r0 = bx_r1; bx_r1 = t; } }
+static void box_lift(void)   // copy the selected rectangle into the buffer
+{
+    bx_locked = 0;
+    for (int r = 0; r < LH; r++) memset(bx_lk[r], 0, LW);
+    for (int r = bx_r0; r <= bx_r1; r++) for (int c = bx_c0; c <= bx_c1; c++)
+    {
+        int t = W.t[r][c], o = W.o[r][c];
+        if (is_loop_cell(o) || t == T_TUNNEL) { bx_t[r][c] = 0; bx_o[r][c] = 0; bx_lk[r][c] = 1; bx_locked = 1; }
+        else { bx_t[r][c] = (u8)t; bx_o[r][c] = (u8)o; }
+    }
+    bx_ready = 1;
+}
+static void box_apply(int ox, int oy)   // drop the buffer at (bx_c0+ox, bx_r0+oy); a move clears the source first
+{
+    if (ox == 0 && oy == 0) { box_clear(); say_e("BOX: SAME PLACE", 60); return; }
+    undo_push();
+    if (!bx_copy) for (int r = bx_r0; r <= bx_r1; r++) for (int c = bx_c0; c <= bx_c1; c++) if (!bx_lk[r][c]) { W.t[r][c] = 0; W.o[r][c] = 0; }
+    int has_start = 0, clipped = 0;
+    for (int r = bx_r0; r <= bx_r1; r++) for (int c = bx_c0; c <= bx_c1; c++) if (bx_t[r][c] == T_START) has_start = 1;
+    if (has_start) for (int r = 0; r < LH; r++) for (int c = 0; c < W.len; c++) if (W.t[r][c] == T_START) W.t[r][c] = 0;   // only one start, as the pen and MOVE keep
+    for (int r = bx_r0; r <= bx_r1; r++) for (int c = bx_c0; c <= bx_c1; c++)
+    {
+        if (bx_lk[r][c]) continue;
+        int dc = c + ox, dr = r + oy; if (dc < 0 || dc >= W.len || dr < 0 || dr >= LH) { clipped = 1; continue; }
+        if (is_loop_cell(W.o[dr][dc])) remove_loop_at(dc, dr);
+        if (W.t[dr][dc] == T_TUNNEL && bx_t[r][c] != T_TUNNEL) remove_tube_at(dc, dr);
+        W.t[dr][dc] = bx_t[r][c]; W.o[dr][dc] = bx_o[r][c];
+    }
+    edit_ver++; W.cleared = 0; bx_sel = 0; bx_drag = 0; bx_ready = 0; sfx_power();
+    if (bx_copy) say_e(clipped ? "BOX COPIED (PART OFF LEVEL)" : "BOX COPIED", 70);
+    else say_e(bx_locked ? "BOX MOVED - LOOPS STAY PUT" : "BOX MOVED", 80);
+}
+static void reset_tap(void)   // Reset Rocket: a second tap within two seconds erases the whole course (undoable)
+{
+    int any = 0; for (int r = 0; r < LH && !any; r++) for (int c = 0; c < W.len; c++) if (W.t[r][c] || W.o[r][c]) { any = 1; break; }
+    if (!any) { say_e("NOTHING TO ERASE", 80); reset_confirm = 0; return; }
+    if (reset_confirm <= 0) { reset_confirm = 150; say_e("RESET AGAIN: ERASE ALL", 140); ui_tap(); return; }
+    undo_push(); memset(W.t, 0, sizeof W.t); memset(W.o, 0, sizeof W.o);
+    edit_ver++; W.cleared = 0; reset_confirm = 0; box_clear(); sfx_stomp(); say_e("RESET: COURSE CLEARED", 100);
+}
+
 static void edit_update(void)
 {
     int c, r, ox = ed_sx, oy = ed_sy;
     if (help_t) { if (pdown) { help_t = 0; ui_tap(); } return; }   // the help card swallows one tap to close
-    if (emsg_t > 0) emsg_t--; if (discard_t > 0) discard_t--;
+    if (emsg_t > 0) emsg_t--; if (discard_t > 0) discard_t--; if (reset_confirm > 0) reset_confirm--;
     if (kh_ & KEY_LEFT) ed_sx -= 3; if (kh_ & KEY_RIGHT) ed_sx += 3; if (kh_ & KEY_UP) ed_sy -= 2; if (kh_ & KEY_DOWN) ed_sy += 2; if (kh_ & KEY_L) ed_sx -= 12; if (kh_ & KEY_R) ed_sx += 12;
     fling_step();
     if (kd_ & KEY_START) { start_test(0); return; }
@@ -755,26 +833,32 @@ static void edit_update(void)
         ed_vx = ed_vy = 0;
         if (ty_ < 18)
         {
-            int i = tx_ / 23; ui_tap();
+            int i = tx_ / TPITCH; ui_tap();
             switch (i) {
             case 0: mode = M_SET; return;
             case 1: start_test(0); return;
             case 2: start_test(1); return;
             case 3: do_undo(); break;
             case 4: do_redo(); break;
-            case 5: ed_tool = TL_ERASE; break;
-            case 6: ed_tool = TL_PAN; break;
-            case 7: ed_tool = TL_MOVE; break;
+            case 5: ed_tool = TL_ERASE; box_clear(); break;
+            case 6: ed_tool = TL_PAN; box_clear(); break;
+            case 7: ed_tool = TL_MOVE; box_clear(); break;
             case 8: zoom_cycle(); break;
-            case 9: ed_tool = TL_STAMP; say_e("STAMP: TAP TO COPY, TAP TO PASTE", 90); break;
-            case 10: ed_tool = TL_FILL; say_e("FILL: TAP TO FILL THE ROW", 90); break; }
+            case 9: ed_tool = TL_STAMP; box_clear(); say_e("STAMP: TAP TO COPY, TAP TO PASTE", 90); break;
+            case 10: ed_tool = TL_FILL; box_clear(); say_e("FILL: TAP TO FILL THE ROW", 90); break;
+            case 11:
+                if (ed_tool == TL_BOX) { bx_copy ^= 1; box_clear(); say_e(bx_copy ? "BOX COPY: DRAG TO COPY" : "BOX: DRAG IT TO MOVE", 90); }
+                else { ed_tool = TL_BOX; box_clear(); say_e(bx_copy ? "BOX COPY: DRAG A BOX" : "BOX: DRAG A BOX", 90); }
+                break;
+            case 12: reset_tap(); break; }
             return;
         }
         if (hit(210, 178, 44, 12, tx_, ty_)) { help_t = 1; ui_tap(); return; }
         if (ty_ >= MINI_Y && ty_ < MINI_Y + 10) { ed_sx = tx_ * W.len * cs() / 256 - 128; clamp_scroll(); pan_on = 0; return; }
         if (ty_ >= TAB_Y && ty_ < TAB_Y + 12) {
-            if (tx_ < 8 || tx_ >= 248) { tabpage ^= 1; ed_tab = tabpage * TABP; ed_idx = 0; ui_tap(); return; }
-            int k = (tx_ - 8) / 60; if (k >= 0 && k < TABP) { int t = tabpage * TABP + k; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; ui_tap(); } }
+            int ntp = (NTAB + TABP - 1) / TABP;
+            if (tx_ < 8 || tx_ >= 248) { tabpage = (tabpage + (tx_ < 8 ? ntp - 1 : 1)) % ntp; ed_tab = tabpage * TABP; ed_idx = 0; box_clear(); ui_tap(); return; }
+            int k = (tx_ - 8) / 80; if (k >= 0 && k < TABP) { int t = tabpage * TABP + k; if (t < NTAB) { ed_tab = t; ed_idx = 0; ed_tool = TL_DRAW; box_clear(); ui_tap(); } }
             return;
         }
         if (ty_ >= BAG_Y && ty_ < BAG_Y + 32)
@@ -783,7 +867,7 @@ static void edit_update(void)
             if (k < tab_n(ed_tab))
             {
                 if (part_locked(&BAG[ed_tab][k])) { say_e("MEDALS UNLOCK THIS PART", 90); ui_tap(); return; }
-                ed_idx = k; ed_tool = TL_DRAW; ui_tap();
+                ed_idx = k; ed_tool = TL_DRAW; box_clear(); ui_tap();
             }
             return;
         }
@@ -792,10 +876,15 @@ static void edit_update(void)
             last_c = last_r = -1; moving = 0; pan_on = 0;
             if (ed_tool == TL_PAN) { pan_on = 1; pan_lx = tx_; pan_ly = ty_; }
             else if (ed_tool == TL_STAMP || ed_tool == TL_FILL) { undo_push(); if (ed_tool == TL_STAMP) stamp_at(c, r); else fill_row(c, r); }
+            else if (ed_tool == TL_BOX)
+            {
+                if (bx_sel && bx_ready && in_box(c, r)) { bx_drag = 2; bx_pc = c; bx_pr = r; bx_ox = bx_oy = 0; }
+                else { bx_sel = 0; bx_ready = 0; bx_drag = 1; bx_dc = bx_c0 = bx_c1 = c; bx_dr = bx_r0 = bx_r1 = r; }
+            }
             else if (ed_tool == TL_MOVE)
             {
                 undo_push();
-                if (W.o[r][c] >= O_LOOPMARK) { moving = 0; say_e("LOOPS: ERASE THEN PLACE", 60); }
+                if (is_loop_cell(W.o[r][c])) { moving = 0; say_e("LOOPS: ERASE THEN PLACE", 60); }
                 else if (W.t[r][c] == T_TUNNEL) { moving = 0; say_e("TUNNELS: ERASE THEN PLACE", 60); }
                 else if (W.o[r][c]) { mv_o = W.o[r][c]; mv_t = 0; W.o[r][c] = 0; moving = 1; }
                 else if (W.t[r][c]) { mv_t = W.t[r][c]; mv_o = 0; W.t[r][c] = 0; moving = 1; }
@@ -808,12 +897,19 @@ static void edit_update(void)
     {
         if (pan_on) { int dx = tx_ - pan_lx, dy = ty_ - pan_ly; ed_sx -= dx; ed_sy -= dy; ed_vx = -dx * 256; ed_vy = -dy * 256; pan_lx = tx_; pan_ly = ty_; clamp_scroll(); }
         else if (ty_ >= MINI_Y && ty_ < MINI_Y + 10 && !moving && last_c < 0) { ed_sx = tx_ * W.len * cs() / 256 - 128; clamp_scroll(); }
-        else if (ed_tool != TL_MOVE && last_c >= 0 && cell_at(tx_, ty_, &c, &r)) stroke(c, r, 0);
+        else if (ed_tool == TL_BOX && bx_drag && cell_at(tx_, ty_, &c, &r)) { if (bx_drag == 1) { bx_c1 = c; bx_r1 = r; } else { bx_ox = c - bx_pc; bx_oy = r - bx_pr; } }
+        else if (ed_tool != TL_MOVE && ed_tool != TL_BOX && last_c >= 0 && cell_at(tx_, ty_, &c, &r)) stroke(c, r, 0);
     }
     else if (prel)
     {
         if (pan_on) pan_on = 0;
-        if (moving)
+        if (ed_tool == TL_BOX && bx_drag)
+        {
+            if (bx_drag == 1) { box_norm(); bx_sel = 1; box_lift(); bx_drag = 0; say_e(bx_copy ? "BOX COPY: DRAG TO COPY" : "BOX: DRAG IT TO MOVE", 80); }
+            else if (bx_drag == 2) { int ox = bx_ox, oy = bx_oy; bx_drag = 0; box_apply(ox, oy); }
+            last_c = last_r = -1;
+        }
+        else if (moving)
         {
             int ok = 0; moving = 0;
             if (cell_at(lastx, lasty, &c, &r)) { if (mv_o) ok = put_obj(c, r, mv_o); else ok = put_tile(c, r, mv_t); }
@@ -832,14 +928,14 @@ static void mini_col_row(int c, u16 *out)
 static void bg_rows_edit(int camx_) { bg_bake(W.theme, W.style); set_pal(W.theme, W.style); fb = botb; int off = ((camx_ / 3) & 255) & ~1; for (int y = 0; y < VH; y++) { u32 *d = (u32 *)&fb[(VY0 + y) * 256]; const u32 *s = (const u32 *)&bgbuf[78 + y][off]; for (int i = 0; i < 128; i += 4) { d[i] = s[i]; d[i + 1] = s[i + 1]; d[i + 2] = s[i + 2]; d[i + 3] = s[i + 3]; } } }
 static void draw_help(void)   // the building card: every tool in plain words
 {
-    rect(4, 20, 248, 142, 0x8000);
-    bevelled(6, 22, 244, 138, CRGB(6, 6, 14), C_GOLD, 0);
-    ctext(128, 28, "BUILDING - QUICK HELP", C_GOLD);
+    rect(4, 16, 248, 154, 0x8000);
+    bevelled(6, 18, 244, 150, CRGB(6, 6, 14), C_GOLD, 0);
+    ctext(128, 21, "BUILDING - QUICK HELP", C_GOLD);
     static const char *L[] = { "PEN: TAP OR DRAG TO PAINT", "ERASE: TAP A TILE", "FILL: PAINT THE WHOLE ROW",
-        "STAMP: TAP COPY, TAP PASTE", "MOVE: DRAG THINGS AROUND", "HAND: DRAG TO SCROLL",
+        "STAMP: TAP COPY, TAP PASTE", "BOX: DRAG A BOX, DRAG IT", "BOX BUTTON AGAIN: COPY MODE", "MOVE: DRAG THINGS AROUND", "HAND: DRAG TO SCROLL",
         "ZOOM: TAP FOR TILE SIZE", "UNDO/REDO: RING ARROWS", "PLAY: TRY FROM THE START",
-        "X=FROM HERE: TRY AT THE VIEW", "MEDALS UNLOCK A LOCKED PART", "MENU: THEME, NAME, WIN", "TAP TO CLOSE" };
-    for (int i = 0; i < 13; i++) text(12, 40 + i * 9, L[i], i == 12 ? C_GREY : C_WHITE);
+        "X=FROM HERE: TRY AT THE VIEW", "SOUND FX: PEN AN EMPTY CELL", "TOUCH ONE IN PLAY: IT PLAYS", "RESET: TAP TWICE TO ERASE ALL", "MEDALS UNLOCK A LOCKED PART", "TAP TO CLOSE" };
+    for (int i = 0; i < 17; i++) text(12, 31 + i * 8, L[i], i == 16 ? C_GREY : C_WHITE);
 }
 static void draw_edit_bottom(void)
 {
@@ -849,16 +945,40 @@ static void draw_edit_bottom(void)
     int c0 = ed_sx / c, r0 = ed_sy / c, offx = ed_sx % c, offy = ed_sy % c;
     for (int j = r0; j < LH; j++) { int y = VY0 + (j - r0) * c - offy; if (y >= VY0 + VH) break; for (int i = c0 - (c0 > 3 ? 3 : c0); i < W.len; i++) { int x = (i - c0) * c - offx; if (x >= 256) break; if (x < -c * 4) continue; int t = W.t[j][i]; if (!t) continue; if (x < -c && !(t == T_LOOP && W.o[j][i] == O_LOOPMARK)) continue; draw_tile(t, x, y, c, W.t, W.len, i, j); } }
     for (int j = r0; j < LH; j++) { int y = VY0 + (j - r0) * c - offy; if (y >= VY0 + VH) break; for (int i = c0; i < W.len; i++) { int x = (i - c0) * c - offx; if (x >= 256) break; int o = W.o[j][i]; if (!o || o >= O_LOOPMARK) continue; draw_obj(o, x, y, c, 1, 0); } }
+    for (int j = r0; j < LH; j++) { int y = VY0 + (j - r0) * c - offy; if (y >= VY0 + VH) break; for (int i = c0; i < W.len; i++) { int x = (i - c0) * c - offx; if (x >= 256) break; int o = W.o[j][i]; if (o >= O_FX) fx_draw(x, y, c, o - O_FX, 0); } }
     if (moving && pheld) { if (mv_o) draw_obj(mv_o, tx_ - c / 2, ty_ - c / 2, c, 1, 0); else draw_tile(mv_t, tx_ - c / 2, ty_ - c / 2, c, W.t, W.len, 0, 0); }
+    if (ed_tool == TL_BOX && (bx_sel || bx_drag))
+    {   // the selection frame; while dragging it, a ghost shows where the block will land
+        int a0 = bx_c0 < bx_c1 ? bx_c0 : bx_c1, a1 = bx_c0 < bx_c1 ? bx_c1 : bx_c0, b0 = bx_r0 < bx_r1 ? bx_r0 : bx_r1, b1 = bx_r0 < bx_r1 ? bx_r1 : bx_r0;
+        int gx0 = bx_drag == 2 ? bx_ox : 0, gy0 = bx_drag == 2 ? bx_oy : 0;
+        if (bx_drag == 2) for (int r = b0; r <= b1; r++) for (int cc = a0; cc <= a1; cc++) if (!bx_lk[r][cc])
+        {
+            int x = (cc + gx0 - c0) * c - offx, y = VY0 + (r + gy0 - r0) * c - offy; if (y < VY0 || y >= VY0 + VH) continue;
+            if (bx_t[r][cc]) { reveal = 1; draw_tile(bx_t[r][cc], x, y, c, bx_t, LW, cc, r); }
+            if (bx_o[r][cc] >= O_FX) fx_draw(x, y, c, bx_o[r][cc] - O_FX, 0); else if (bx_o[r][cc]) draw_obj(bx_o[r][cc], x, y, c, 1, 0);
+        }
+        int sx = (a0 + gx0 - c0) * c - offx, sy = VY0 + (b0 + gy0 - r0) * c - offy, sw_ = (a1 - a0 + 1) * c, sh_ = (b1 - b0 + 1) * c;
+        u16 bc = bx_copy ? C_GOLD : C_ACC;
+        frame(sx, sy, sw_, sh_, bc); frame(sx - 1, sy - 1, sw_ + 2, sh_ + 2, bc); frame(sx + 2, sy + 2, sw_ - 4, sh_ - 4, 0x8000);
+    }
     if (have_trail) for (int i = 0; i < trail_n; i++) { int x = trail_x[i] * c / 16 - ed_sx, y = VY0 + trail_y[i] * c / 16 - ed_sy; if (x >= 0 && x < 256 && y >= VY0 && y < VY0 + VH) rect(x, y, 2, 2, (i & 1) ? C_WHITE : C_GOLD); }
     // toolbar (drawn over any grid overflow)
     rect(0, 0, 256, VY0, 0x8000); rect(0, 0, 256, VY0 - 1, CRGB(4, 4, 10));
-    for (int i = 0; i < 11; i++) {
-        int on = (i == 5 && ed_tool == TL_ERASE) || (i == 6 && ed_tool == TL_PAN) || (i == 7 && ed_tool == TL_MOVE) || (i == 9 && ed_tool == TL_STAMP) || (i == 10 && ed_tool == TL_FILL);
-        int dn = flash_t > 0 && flash_t < 5 && hit(i * 23 + 1, 1, 21, 16, flash_x, flash_y);
-        bevelled(i * 23 + 1, 1, 21, 16, on ? CRGB(14, 12, 4) : C_BTN, on ? C_GOLD : 0, dn);
-        icon(TOOLI[i], i * 23 + 3, 1 + (dn ? 1 : 0));
-        if (on) rect(i * 23 + 2, 16, 19, 1, C_GOLD);          // the active tool keeps a gold foot line
+    for (int i = 0; i < TOOLN; i++) {
+        int bx_ = i * TPITCH + 1, bw_ = TPITCH - 1;
+        int on = (i == 5 && ed_tool == TL_ERASE) || (i == 6 && ed_tool == TL_PAN) || (i == 7 && ed_tool == TL_MOVE) || (i == 9 && ed_tool == TL_STAMP) || (i == 10 && ed_tool == TL_FILL) || (i == 11 && ed_tool == TL_BOX) || (i == 12 && reset_confirm > 0);
+        int dn = flash_t > 0 && flash_t < 5 && hit(bx_, 1, bw_, 16, flash_x, flash_y);
+        bevelled(bx_, 1, bw_, 16, on ? CRGB(14, 12, 4) : C_BTN, on ? C_GOLD : 0, dn);
+        int ix = bx_ + 1, iy = 1 + (dn ? 1 : 0);
+        if (i == 11) {   // BOX: a hollow rectangle with a cross in it (gold corners when copy mode is on)
+            u16 cc = bx_copy ? C_GOLD : C_WHITE;
+            rect(ix + 1, iy + 2, 14, 1, cc); rect(ix + 1, iy + 13, 14, 1, cc); rect(ix + 1, iy + 2, 1, 12, cc); rect(ix + 14, iy + 2, 1, 12, cc);
+            rect(ix + 5, iy + 7, 6, 2, cc); rect(ix + 7, iy + 5, 2, 6, cc);
+        } else if (i == 12) {   // RESET ROCKET: a red bomb with a fuse that lights while the second tap waits
+            rect(ix + 4, iy + 5, 8, 8, 0x8000); rect(ix + 5, iy + 6, 6, 6, CRGB(30, 8, 8)); rect(ix + 6, iy + 7, 2, 2, C_WHITE);
+            rect(ix + 8, iy + 2, 1, 3, CRGB(26, 22, 14)); rect(ix + 9, iy + 1, 2, 2, reset_confirm > 0 ? C_GOLD : C_RED);
+        } else icon(TOOLI[i], ix, iy);
+        if (on) rect(bx_ + 1, 16, bw_ - 2, 1, C_GOLD);          // the active tool keeps a gold foot line
     }
     // minimap / scroll bar
     rect(0, MINI_Y - 1, 256, 12, 0x8000); rect(0, MINI_Y, 256, 10, CRGB(1, 1, 4));
@@ -869,9 +989,9 @@ static void draw_edit_bottom(void)
     bevelled(0, TAB_Y, 8, 12, C_BTN, 0, 0); ctext(4, TAB_Y + 2, "<", C_WHITE);
     bevelled(248, TAB_Y, 8, 12, C_BTN, 0, 0); ctext(252, TAB_Y + 2, ">", C_WHITE);
     for (int k = 0; k < TABP; k++) {
-        int t = tabpage * TABP + k; int x = 8 + k * 60;
-        bevelled(x, TAB_Y, 60, 12, t == ed_tab ? CRGB(12, 10, 4) : C_BTN, t == ed_tab ? C_GOLD : 0, 0);
-        ctext(x + 30, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE);
+        int t = tabpage * TABP + k; if (t >= NTAB) break; int x = 8 + k * 80;
+        bevelled(x, TAB_Y, 80, 12, t == ed_tab ? CRGB(12, 10, 4) : C_BTN, t == ed_tab ? C_GOLD : 0, 0);
+        ctext(x + 40, TAB_Y + 2, TAB_NAMES[t], t == ed_tab ? C_GOLD : C_WHITE);
     }
     rect(0, BAG_Y - 1, 256, 36, 0x8000); rect(0, BAG_Y, 256, 34, CRGB(3, 3, 8));
     for (int k = 0; k < tab_n(ed_tab); k++)
@@ -879,6 +999,7 @@ static void draw_edit_bottom(void)
         const Item *it = &BAG[ed_tab][k]; int x = k * 36 + 1, y = BAG_Y + 1; int lk = part_locked(it);
         panel(x, y, 34, 32, (k == ed_idx && ed_tool == TL_DRAW) ? CRGB(11, 11, 3) : C_BTN);
         if (lk) { rect(x + 1, y + 1, 32, 30, CRGB(4, 4, 8)); icon(A_UI_LOCK, x + 9, y + 8); continue; }
+        if (it->kind == K_FX) { fx_draw(x + 9, y + 8, 16, it->id, 0); continue; }
         reveal = 1; set_pal(W.theme, W.style); draw_o = 0;
         if (it->kind == K_OBJ) { draw_obj(it->id, x + 9, y + 8, 16, 1, 0); }
         else if (it->id == T_LIFT || it->id == T_FALL) draw_tile(it->id, x + 3, y + 12, 10, W.t, W.len, 0, 0);
@@ -889,7 +1010,7 @@ static void draw_edit_bottom(void)
         draw_o = W.o;
     }
     rect(0, 177, 256, 15, 0x8000); rect(0, 178, 256, 14, CRGB(1, 1, 4));
-    { const char *nm = ed_tool == TL_ERASE ? "ERASER: TAP A TILE" : ed_tool == TL_PAN ? "HAND: DRAG TO SCROLL" : ed_tool == TL_MOVE ? "MOVE: DRAG THINGS" : ed_tool == TL_STAMP ? (st_ok ? "STAMP: TAP TO PASTE" : "STAMP: TAP TO COPY") : ed_tool == TL_FILL ? "FILL: PAINT THE ROW" : BAG[ed_tab][ed_idx].name;
+    { const char *nm = ed_tool == TL_ERASE ? "ERASER: TAP A TILE" : ed_tool == TL_PAN ? "HAND: DRAG TO SCROLL" : ed_tool == TL_MOVE ? "MOVE: DRAG THINGS" : ed_tool == TL_STAMP ? (st_ok ? "STAMP: TAP TO PASTE" : "STAMP: TAP TO COPY") : ed_tool == TL_FILL ? "FILL: PAINT THE ROW" : ed_tool == TL_BOX ? (bx_sel ? (bx_copy ? "BOX COPY: DRAG TO COPY" : "BOX: DRAG IT TO MOVE") : (bx_copy ? "BOX COPY: DRAG A BOX" : "BOX: DRAG A BOX")) : BAG[ed_tab][ed_idx].name;
       char line[48]; if (ed_tool == TL_DRAW) sprintf(line, "PEN: %s", nm); else strncpy(line, nm, 31), line[31] = 0;
       if (emsg_t > 0) text(4, 181, emsg, C_GOLD); else text(4, 181, line, C_WHITE); }
     bevelled(210, 178, 44, 12, CRGB(6, 8, 16), C_GOLD, 0); ctext(232, 180, "HELP", C_WHITE);
@@ -899,7 +1020,9 @@ static void draw_edit_bottom(void)
 static void draw_edit_top(void)
 {
     int c = cs(), cx = ed_sx * 16 / c + (256 * 16 / c) / 2 - 128; if (cx < 0) cx = 0; if (cx > W.len * 16 - 256) cx = W.len * 16 - 256;
-    fb = TOPFB; reveal = 1; draw_world(cx, W.t, W.o, W.theme, W.style, W.len, 0); draw_static_objs(cx, W.o, W.len); reveal = 0;
+    fb = TOPFB; reveal = 1; draw_world(cx, W.t, W.o, W.theme, W.style, W.len, 0); draw_static_objs(cx, W.o, W.len);
+    for (int r = 0; r < LH; r++) for (int cc = 0; cc < W.len; cc++) { int o = W.o[r][cc]; if (o >= O_FX) { int x = cc * 16 - cx, y = r * 16; if (x >= -16 && x < 256 && y < 192) fx_draw(x, y, 16, o - O_FX, 0); } }
+    reveal = 0;
     { int fx = ed_sx * 16 / c - cx, fy = ed_sy * 16 / c, fw = 256 * 16 / c, fh = VH * 16 / c; if (fx < 0) { fw += fx; fx = 0; } if (fx + fw > 255) fw = 255 - fx; if (fy + fh > 191) fh = 191 - fy; frame(fx, fy, fw, fh, CRGB(31, 31, 8)); }
     char b[48]; sprintf(b, "%s  %s", W.name, THEME_NAMES[W.theme]); rect(0, 0, 256, 11, 0x8000); rect(0, 0, 256, 10, CRGB(1, 1, 4)); text(4, 1, b, C_WHITE);
     {   // course limits shown while building, so a big course never surprises the player at save time
@@ -1034,7 +1157,7 @@ static void lesson_update(void)
     if (hit(10, 130, 76, 24, tx_, ty_))   // TRY IT: a fresh level, the editor open on the lesson's tab
     {
         new_level(&W, 0); memset(&SUB, 0, sizeof SUB); ed_area = 0; ed_tab = LESSON[lesson_sel].tab; ed_idx = 0; ed_tool = TL_DRAW;
-        edit_ver++; ed_sx = 0; ed_sy = LH * 12 - VH; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; st_ok = 0;
+        edit_ver++; ed_sx = 0; ed_sy = LH * 12 - VH; ed_zoom = 1; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; st_ok = 0; box_clear(); bx_copy = 0; reset_confirm = 0;
         X.lessons |= (u8)(1 << lesson_sel); save_all(); mode = M_EDIT; ui_tap(); return;
     }
     if (hit(90, 130, 76, 24, tx_, ty_)) { lesson_sel = (lesson_sel + 1) % 8; ui_tap(); return; }
@@ -1224,7 +1347,7 @@ static void slots_update(void)
             else { lvl_path(p, sel); FILE *f = fopen(p, "rb"); if (f && fread(&tmp, sizeof(Slot), 1, f) == 1 && slot_ok(&tmp) && valid_level(&tmp)) { tmp.used = 1; S[sel] = tmp; if (fread(&XS[sel], sizeof(XS[sel]), 1, f) != 1) memset(&XS[sel], 0, sizeof XS[sel]); save_all(); say_e("IMPORTED", 90); } else say_e("NO LEVEL FILE FOR SLOT", 90); if (f) fclose(f); }
         }
     }
-    if (build) { if (S[sel].used) W = S[sel]; else new_level(&W, 0); sub_load(&SUB, sel); ed_area = 0; edit_ver++; ed_sx = 0; ed_sy = 0; ed_zoom = 1; ed_sy = LH * 12 - VH; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; ed_tool = TL_DRAW; ed_tab = 0; ed_idx = 0; mode = M_EDIT; ui_tap(); }
+    if (build) { if (S[sel].used) W = S[sel]; else new_level(&W, 0); sub_load(&SUB, sel); ed_area = 0; edit_ver++; ed_sx = 0; ed_sy = 0; ed_zoom = 1; ed_sy = LH * 12 - VH; clamp_scroll(); u_n = r_n = 0; emsg_t = 0; have_trail = 0; ed_tool = TL_DRAW; ed_tab = 0; ed_idx = 0; box_clear(); bx_copy = 0; reset_confirm = 0; mode = M_EDIT; ui_tap(); }
     else if (play && S[sel].used) { memset(&PSUB, 0, sizeof PSUB); if (XS[sel].len >= 30) { PSUB.len = XS[sel].len; PSUB.theme = S[sel].theme; memcpy(PSUB.t, XS[sel].t, sizeof PSUB.t); memcpy(PSUB.o, XS[sel].o, sizeof PSUB.o); } begin_play(&S[sel], C_SLOT, -1); }
     if (erase) { if (confirm_t > 0 && S[sel].used) { memset(&S[sel], 0, sizeof(Slot)); save_all(); confirm_t = 0; } else if (S[sel].used) confirm_t = 90; }
 }
@@ -1461,7 +1584,7 @@ int main(int argc, char **argv)
           pheld = raw && !pend; raw_was = raw; (void)was; }
         if (pheld) { tx_ = t.px; ty_ = t.py; lastx = tx_; lasty = ty_; } else if (!prel && !pdown) { tx_ = -50; ty_ = -50; } else { tx_ = lastx; ty_ = lasty; }
         for (int c = 8; c < 16; c++) if (kill_at[c] && gfrm >= kill_at[c]) { snd_stop(c); kill_at[c] = 0; }
-        jingle_tick(); mus_tick(); if (ban_t > 0) ban_t--;
+        jingle_tick(); fx_tick(); mus_tick(); if (ban_t > 0) ban_t--;
         int vsteps = vbl_count - last_vbl; last_vbl = vbl_count; if (vsteps < 1) vsteps = 1; if (vsteps > 3) vsteps = 3;
         int drawt = 0, drawb = 0, any = pheld || prel || kh_ || kd_;
         static int lastmode = -1, lastver = -1; int fresh = mode != lastmode; lastmode = mode;
@@ -1487,6 +1610,7 @@ int main(int argc, char **argv)
         dbg_len = CW.len; dbg_mode = mode; dbg_px = P.b.x >> FXS; dbg_py = P.b.y >> FXS; dbg_coins = P.coins; dbg_pw = P.pw; dbg_slots = nused(); dbg_unlocked = unlocked; dbg_win = P.win; dbg_bosses = bosses; dbg_dead = P.dead; dbg_item = ed_idx; dbg_cleared = (mode == M_EDIT) ? W.cleared : S[sel].cleared; dbg_nlev = sel; dbg_star = P.star; dbg_gfrm = gfrm;
         dbg_song = mus_song; dbg_mnote_v = dbg_mnote; dbg_keys = P.keys; dbg_onlift = P.onlift; dbg_roll = P.roll; dbg_loop = P.inloop; dbg_tube = P.intube;
         dbg_score = P.score; dbg_shield = P.shield; dbg_drop = P.drop; dbg_combo = P.combo; dbg_bmusic = p_music; dbg_cond = pcond;
+        dbg_etool = ed_tool; dbg_fx = fx_trig; dbg_fxid = (fx_lc >= 0 && fx_lr >= 0 && fx_lc < LW && fx_lr < LH) ? po[fx_lr][fx_lc] : 0; dbg_boxes = bx_sel ? (bx_c0 | (bx_r0 << 8) | (bx_c1 << 16) | (bx_r1 << 24)) : 0; dbg_reset = reset_confirm;
         dbg_btype = -1; dbg_bx = dbg_by = -1; dbg_thrown = 0; for (int bi = 0; bi < MAXE; bi++) if (en[bi].type >= E_BHOP && dbg_btype < 0) { dbg_btype = en[bi].type; dbg_bx = (en[bi].b.x >> FXS) + 13; dbg_by = en[bi].b.y >> FXS; }
         for (int bi = 0; bi < MAXE; bi++) if (en[bi].type && (en[bi].sub & 2)) { dbg_thrown = 1; break; } dbg_vx = P.b.vx; dbg_vy = P.b.vy; dbg_ground = P.ground; dbg_ctx = play_ctx; dbg_lives = ch_lives; dbg_camx = camx; dbg_tab = ed_tab; dbg_zoom = ed_zoom; dbg_sx = ed_sx; dbg_undo = u_n; dbg_theme = W.theme;
         dbg_t_all = cpuGetTiming(); if (mode == M_PLAY && dbg_t_all > dbg_t_max) dbg_t_max = dbg_t_all;

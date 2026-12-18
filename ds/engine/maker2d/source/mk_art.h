@@ -15,6 +15,9 @@ enum { O_NONE, O_WALK, O_SHELL, O_FLY, O_SPIKER, O_BHOP, O_BTHR, O_BCHG, O_BFLM,
 #define O_WING 64
 #define O_ALT 32         // tile variant bit (tap the same item again): fast conveyor, tall burner, high spring, warp to the sub area
 #define O_LOOPMARK 128   // o-layer value 128+k marks cell k (0..24) of a 5x5 loop footprint (so erase/move find the whole loop)
+#define O_FX 160         // o-layer value O_FX+n is a Mario Maker 3DS Soundfrog-style sound effect (n = FX id, 0..FX_N-1); 160..191 are free
+#define FX_N 7           // sound effects in the SOUND tab (names below); O_FX + 24 still fits in a byte
+static const char *const FX_NAME[FX_N] = { "BOING!", "POP!", "DING!", "ZAP!", "HONK!", "YAY!", "BUMP!" };
 #define TUBE_W 2         // tunnels are 2 tiles wide and 5 tall (32 x 80 px): run in at the bottom, or drop in at the top
 #define TUBE_H 5
 enum { TH_MEADOW, TH_CAVERN, TH_SKY, TH_FORT, TH_HAUNT, TH_WATER, TH_N };
@@ -41,10 +44,10 @@ static void set_pal(int th, int style) { cur_pal = (const u16 *)pal_bin + (th * 
 static u16 sky_c(int th, int k) { return ((const u16 *)sky_bin)[th * 2 + k]; }
 
 // ---- palette items: what the item bag offers
-enum { K_TILE, K_OBJ };
+enum { K_TILE, K_OBJ, K_FX };
 typedef struct { u8 kind, id; const char *name; } Item;
-enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, NTAB };
-static const char *const TAB_NAMES[NTAB] = { "GROUND", "BLOCKS", "ITEMS", "ENEMIES", "BOSSES", "GADGETS", "SPIN", "PIECES" };
+enum { TAB_LAND, TAB_BLOCK, TAB_ITEM, TAB_FOE, TAB_BOSS, TAB_GIZMO, TAB_SPIN, TAB_PLAT, TAB_SOUND, NTAB };
+static const char *const TAB_NAMES[NTAB] = { "GROUND", "BLOCKS", "ITEMS", "ENEMIES", "BOSSES", "GADGETS", "SPIN", "PIECES", "SOUND" };
 #define NBAG 7
 static const Item BAG[NTAB][NBAG] = {
     { { K_TILE, T_GROUND, "GROUND" }, { K_TILE, T_BRICK, "BRICK" }, { K_TILE, T_HARD, "HARD BLOCK" }, { K_TILE, T_ONEWAY, "LEDGE (JUMP THROUGH)" }, { K_TILE, T_PIPE, "PIPE" }, { 0, 0, 0 } },
@@ -58,7 +61,10 @@ static const Item BAG[NTAB][NBAG] = {
     { { K_TILE, T_LOOP, "LOOP (NEEDS SPEED)" }, { K_TILE, T_SLOPER, "SLOPE UP-RIGHT" }, { K_TILE, T_SLOPEL, "SLOPE UP-LEFT" }, { K_TILE, T_BOOSTR, "BOOST PAD RIGHT" }, { K_TILE, T_BOOSTL, "BOOST PAD LEFT" }, { K_TILE, T_TUNNEL, "TUNNEL: RUN IN LOW, OUT HIGH" },
       { K_TILE, T_SHIELD, "SHIELD (BLOCKS ONE HIT)" } },
     { { K_TILE, T_LIFT, "LIFT (MOVES SIDEWAYS)" }, { K_TILE, T_FALL, "FALLING LIFT" }, { K_TILE, T_KEY, "KEY" }, { K_TILE, T_DOOR, "DOOR (NEEDS KEY)" }, { K_TILE, T_WARP, "WARP PIPE (TAP AGAIN: TO SUB AREA)" }, { 0, 0, 0 } },
+    { { K_FX, 0, "SOUND: BOING!" }, { K_FX, 1, "SOUND: POP!" }, { K_FX, 2, "SOUND: DING!" }, { K_FX, 3, "SOUND: ZAP!" }, { K_FX, 4, "SOUND: HONK!" }, { K_FX, 5, "SOUND: YAY!" }, { K_FX, 6, "SOUND: BUMP!" } },
 };
+static int is_fx(int o) { return o >= O_FX; }
+static int is_loop_cell(int o) { return o >= O_LOOPMARK && o < O_FX; }
 static int tab_n(int tab) { int n = 0; while (n < NBAG && BAG[tab][n].name) n++; return n; }
 // items that have a second setting on the same cell: tap the same item again to flip it (O_ALT)
 static int has_alt(int id) { return id == T_CONVL || id == T_CONVR || id == T_SPRING || id == T_BURNER || id == T_WARP; }
@@ -137,6 +143,25 @@ static void draw_tile(int id, int x, int y, int s, const u8 (*T)[LW], int len, i
 }
 
 // enemies / bosses: o = O_* (| O_WING). (x,y) = top-left of the cell box of size s; bosses stand on the cell's bottom edge centred, 2x bigger.
+// A placed sound effect (Soundfrog): a tiny coloured speech bubble with a note in it, so the maker can see where the
+// sound sits. In play it is not drawn until the hero touches it, when its name pops up in the message strip.
+static void fx_draw(int x, int y, int s, int id, int bob)
+{
+    static const u16 FC[FX_N] = { CRGB(31, 26, 4), CRGB(31, 14, 20), CRGB(18, 31, 31), CRGB(22, 12, 31), CRGB(31, 20, 8), CRGB(10, 30, 12), CRGB(24, 24, 28) };
+    int m = s * 2 / 16, bx = x + m, by = y + m + ((bob && s >= 12) ? -1 : 0), bw = s - 2 * m, bh = s * 10 / 16;
+    if (id < 0 || id >= FX_N) id = 0;
+    rect(bx - 1, by - 1, bw + 2, bh + 2, 0x8000);
+    rect(bx, by, bw, bh, FC[id]);
+    rect(bx + 1, by + 1, bw - 2, 1, C_WHITE);   // shine along the top, like the UI buttons
+    if (s >= 12) {   // the tail and the note inside
+        rect(bx + s / 8, by + bh, s / 4, s / 8, 0x8000);
+        rect(bx + s / 8 + 1, by + bh, s / 4 - 2, s / 8 - 1, FC[id]);
+        rect(bx + bw / 2 - 3, by + bh - 4, 3, 3, C_WHITE);
+        rect(bx + bw / 2, by + 1, 1, bh - 3, C_WHITE);
+        rect(bx + bw / 2 + 1, by + 1, 2, 2, C_WHITE);
+    } else rect(bx + bw / 2 - 1, by + bh / 2 - 1, 2, 2, C_WHITE);
+}
+
 static void draw_obj(int o, int x, int y, int s, int dir, int ph)
 {
     int wing = o & O_WING, ty = o & 63, f = (ph >> 3) & 1; const u8 *a = 0; int w = 16, h = 16, flip = dir < 0;

@@ -3467,6 +3467,24 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: build_look_npc (walker_look 2,312 -> 1,460, guard_look 1,344 -> 924), npc_vis view-cone + 28/26 m cull, pose skip, letter3d 7 -> 5 layers, skater head 12x8 -> 8x6, geo_club and rope-post trim. Per-frame vertices: North Caldwell 6,376, Satriale's 6,728, Bada Bing 8,584 (was 10,340), Waste Management 7,024, mall 9,512 worst / ~7,700 typical (was 11,400). ROM 819,588 B md5 9722c8371e605c61438e7f63a8fdfd54. Not verified: real hardware frame rate, sound, real-pad play."
+  },
+  {
+   "id": "WP-7.149",
+   "phase": 7,
+   "title": "ICW DS: no studio screen and intro cutscene after picking a save slot",
+   "start_from": [
+    "ds/icw_source/source/main.c"
+   ],
+   "deliverable": "After the player picks a save slot on the ICW title screen, the game goes straight to the main menu: the Notareal Game Studio screen and the ring intro cutscene no longer play on the title menu.",
+   "done_when": "the ICW ROM builds, DeSmuME shows the slot picker at boot, then the main menu after A picks a slot with 10 seconds idle and no studio logo or intro cutscene, and docs, knowledge and tests are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.148"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-18",
+   "notes": "2026-12-18 doing: claimed by Freebuff."
   }
  ]
 }

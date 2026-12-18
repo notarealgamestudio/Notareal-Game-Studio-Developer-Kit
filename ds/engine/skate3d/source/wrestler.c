@@ -116,6 +116,11 @@ static void head(const Look *lk)
     }
     default: break;
     }
+    if (lk->hat) {                                       // leather cap: black cap over the crown with a short peak
+        static const Ring HCAP[3] = { { 0.175f, 0.107f, 0.115f, -0.002f }, { 0.268f, 0.098f, 0.106f, -0.004f }, { 0.304f, 0.04f, 0.05f, -0.006f } };
+        lathe(HCAP, LOD == 2 ? 2 : 3, lk->accent, 1);
+        if (LOD != 2) { lbox(-0.10f, 0.176f, 0.085f, 0.10f, 0.198f, 0.185f, lk->accent); lbox(-0.014f, 0.198f, -0.014f, 0.014f, 0.222f, 0.014f, lk->accent); }
+    }
     XS = xs; ZS = zs;
 }
 
@@ -130,20 +135,30 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring M[3] = { { 0.08f, 0.150f, 0.105f, 0 }, { -0.03f, 0.164f, 0.116f, -0.004f }, { -0.15f, 0.110f, 0.098f, 0 } };
       static const Ring F[3] = { { 0.08f, 0.122f, 0.094f, 0 }, { -0.04f, 0.176f, 0.124f, -0.012f }, { -0.15f, 0.118f, 0.104f, -0.004f } };
-      lathe(f ? F : M, 3, lk->pants, 1); }
+      static const Ring BELT[2] = { { 0.095f, 0.152f, 0.107f, 0 }, { 0.035f, 0.163f, 0.116f, -0.002f } };
+      static const Ring HEM[2] = { { 0.03f, 0.163f, 0.115f, -0.003f }, { -0.10f, 0.156f, 0.110f, -0.003f } };
+      lathe(f ? F : M, 3, lk->chaps ? lk->skin : lk->pants, 1);
+      if (lk->chaps) lathe(BELT, 2, lk->pants, 1);        // chaps: bare rear, just a belt round the waist
+      else if (lk->shorts) lathe(HEM, 2, lk->pants, 1);   // short shorts: a hem ring at the top of the thighs
+    }
     dl[DL_PELVIS] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
       static const Ring F[3] = { { 0.03f, 0.094f, 0.100f, -0.004f }, { -0.15f, 0.086f, 0.094f, 0 }, { -0.44f, 0.054f, 0.058f, 0 } };
-      lathe(f ? F : M, 3, lk->bikini ? lk->skin : lk->pants, lk_l / XS); }
+      static const Ring SH[2] = { { 0.035f, 0.094f, 0.100f, -0.002f }, { -0.115f, 0.090f, 0.094f, 0.002f } };
+      float tk = lk_l / XS;
+      lathe(f ? F : M, 3, (lk->bikini || lk->shorts || lk->chaps) ? lk->skin : lk->pants, tk);
+      if (lk->shorts) lathe(SH, 2, lk->pants, tk * 1.06f);
+      if (lk->chaps) { lbox(-0.094f, -0.02f, -0.095f, -0.070f, -0.435f, 0.085f, lk->pants); lbox(0.070f, -0.02f, -0.095f, 0.094f, -0.435f, 0.085f, lk->pants); }
+    }
     dl[DL_THIGH] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
       static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
       static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->bikini ? lk->skin : lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lathe(f ? F : M, 3, (lk->bikini || lk->shorts || lk->chaps) ? lk->skin : lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
       lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots); }
     dl[DL_SHIN] = rec_end();
 
@@ -172,6 +187,7 @@ static void build_parts(Look *lk, const u32 **dl)
           lbox(-0.105f, 0.36f, 0.12f, -0.07f, 0.395f, 0.134f, lk->accent); lbox(0.07f, 0.36f, 0.12f, 0.105f, 0.395f, 0.134f, lk->accent);
       } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !LOD)
           lbox(-0.07f, 0.30f, f ? 0.125f : 0.112f, 0.07f, 0.40f, f ? 0.14f : 0.126f, lk->accent);
+      if (lk->chest_hair && !LOD) { lbox(-0.085f, 0.30f, 0.100f, 0.085f, 0.42f, 0.121f, lk->hair); lbox(-0.055f, 0.42f, 0.096f, 0.055f, 0.475f, 0.113f, lk->hair); }
       lathe(f ? NF : NK, 2, lk->skin, 1); }
     dl[DL_TORSO] = rec_end();
 

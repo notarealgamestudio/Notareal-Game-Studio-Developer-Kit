@@ -938,3 +938,35 @@ B gives MANUAL OLLIE; X alone on the coping grinds with `gtype 0` and `gpos`/`sx
 and A switches to gtype 25 HANDPLANT with the HANDPLANT trick; UP+LEFT+X gives gtype 25, stays safe while UP+LEFT are
 held, auto drops at 40 stall frames and does not re-lock while X is held. NOT VERIFIED: RG DS Plus, DraStic, sound by
 ear, real-pad play, feel in the hands.
+
+## 2026-12-18 (WP-7.150): unlockable skaters and four new levels
+
+Owner: unlockable skaters replace Tony in cut scenes; each one skating the first five levels to the results unlocks a
+new level; when all four new levels are open Adriana and Feech unlock as playable skaters.
+
+- **Skaters and photos.** Seven looks (`crew_style` 0..6, `SKN[7]`, `SKFACE_TAB[7]`, `SKPORTRAIT_TAB[7]`): Adriana (5)
+  in a red tennis outfit with long brown curls and blonde highlights; Feech (6) in brown and charcoal with thick white
+  hair. `gen_skate_faces.py` reads the owner's `Adriana_La_Cerva cutscene.jpg` and `feech cut scene.webp` from GitHub
+  (`ds/engine/skate3d/refs/faces/`) and wrote 7 wraps (128 px) and 7 portraits (92 px). `Look` gains `hat, chaps, shorts,
+  chest_hair` for the leathermen.
+- **New levels.** `NR.SKATE_UNLOCK_LEVELS` in `ds/kit/nrkit.js` (STATE PENITENTIARY, MOUNTAIN TRAIL, MOVIE THEATER,
+  LEATHER AND LACE) is appended after the mall by `build_soprano.js`, so SKLV carries 9 levels. Geometry is built in code:
+  `geo_prison` (drained bowl 0.8*q with coping rails, WEIGHT BENCH GAP, weight lifters, guard towers, sniper bail when
+  hugging the walls), `geo_mountain` (slope `(AZ-z)*0.11`, logs and guardrails, poison ivy patches that slow the board
+  and press random buttons for 30 frames, CHRIS in the SUV, INTERIOR DECORATOR GAP), `geo_cinema` (CHRIS'S DEBUT screen,
+  audience in the MOVIE DEBUT GAP, benches, FILM REELS pickups), `geo_leather` (5 leathermen NPCs, bar, stage, lit dance
+  floor with the DANCE FLOOR bonus).
+- **Progression and save.** `sk_done` u32 (20 bits at `(sk-1)*5 + level`) is set when skater 1..4 takes level 0..4 to the
+  results. Save v2 is 61 B in the 64 B block (9 levels, 8 stats packed 3 bits, 9 clean + 9 gabagool bits, skater and
+  ending, `skdone[3]`) and migrates the 41 B V1 and 37 B oldest saves. `sk_has5`, `sk_unlocked` and `levels_open` unlock
+  in order: all four neighbourhoods clean -> mall -> Junior/Paulie/Chris/Vito each finish levels 0..4 -> levels 5..8 ->
+  Adriana and Feech. The results screen shows NEW LEVEL UNLOCKED! or ADRIANA AND FEECH UNLOCKED!.
+- **Cut scenes.** The lead is the chosen skater unless he owns the level (then Tony). `CS_ALT[7][4]` gives lines for
+  leads 1..6 in the four original levels; levels 5..8 get two-line intros from the owner and the lead. `-DSK_TEST_LVL=n`
+  boots straight into a level for probes.
+- **Checks.** DS ROM 946,564 B md5 `dffe94dc6e6897665e178c2ddc1ac42c`, data 57,760/65,536, verify ok, SKLV 9 levels;
+  N64 build still four neighbourhoods. test_skate_levels.js 70 passed (1 pre-existing fail: N64 template older than its
+  source), test_skate_pro.js 24 passed, test_skate_template.js 79 passed. DeSmuME debug probes: State Penitentiary pool
+  and guard towers, Mountain Trail slope/trees/SUV (after fixing the follow camera to ride above the tilted ground),
+  Movie Theater CHRIS'S DEBUT screen with audience and FILM REELS, Leather and Lace dance floor with dancers and
+  letters. NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play, full hand-played unlock run.

@@ -422,6 +422,38 @@ NR.SKATE_MALL = { name: 'THE MALL', title: 'THE MALL', seconds: 240, goal: 9000,
     ramps: [], obs: [],
     letters: [[-11.8,1.6,6],[11.8,1.6,6],[0,2.4,-1],[-11.6,4.4,-8],[11.6,4.4,-8],[0,2.2,-23],[13,1.9,-25.2]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
     goals: [{ type: 'score', text: 'SCORE 9,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 7, text: '7-TRICK COMBO' }] };
+/* ---- the four unlockable levels (WP-7.150), DS only, appended after the mall in build_soprano.js ----
+   Each one is opened by playing the first five levels (the four neighbourhoods and the mall) to the results screen with one
+   of the four unlockable skaters: Junior opens the Penitentiary (5), Paulie the Mountain Trail (6), Chris the Movie Theater
+   (7) and Vito Leather and Lace (8). All four open = Adriana and Feech unlock as playable skaters.
+   The engine builds the geometry for these in code (skate3d.c geo_prison / geo_mountain / geo_cinema / geo_leather); the park
+   blob carries the colours, spawn, letters and goals. Same limits as any park: 8 rails, 4 ramps, 2 blocks, 7 letters, 3 goals. */
+NR.SKATE_UNLOCK_LEVELS = [
+  { name: 'STATE PENITENTIARY', title: 'STATE PENITENTIARY', seconds: 240, goal: 12000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [110,130,150], sky1: [200,190,170], slab: [150,150,146], walls: [120,116,110], deck: [90,90,96] }, spawn: { x: -10, z: 18 }, yaw: 180,
+    landmark: { name: 'PENITENTIARY', wall: [120, 116, 110], roof: [90, 90, 96], door: [60, 60, 66], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'house' },
+    rails: [], ramps: [], obs: [],
+    letters: [[-10,1.7,2],[-18.5,2.2,-2],[-1.5,2.2,6],[6,1.9,8],[-10,2.6,-12],[12,2.2,14],[-22,2.3,16]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 12,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'grind', n: 180, text: 'GRIND 3 SECONDS' }] },
+  { name: 'MOUNTAIN TRAIL', title: 'MOUNTAIN TRAIL', seconds: 240, goal: 15000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [150,180,220], sky1: [235,240,248], slab: [236,240,246], walls: [120,130,145], deck: [110,80,50] }, spawn: { x: 0, z: -27 }, yaw: 0,
+    landmark: { name: 'MOUNTAIN TRAIL', wall: [120, 130, 145], roof: [236, 240, 248], door: [110, 80, 50], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'house' },
+    rails: [], ramps: [], obs: [],
+    letters: [[-6,7.4,-20],[7,6.4,-10],[-8,5.2,0],[6,4.1,8],[0,3.5,16],[-10,2.9,22],[9,2.5,28]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 15,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 5, text: '5-TRICK COMBO' }] },
+  { name: 'MOVIE THEATER', title: 'MOVIE THEATER', seconds: 240, goal: 14000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [20,12,16], sky1: [40,24,28], slab: [70,16,24], walls: [34,26,34], deck: [90,70,50] }, spawn: { x: 0, z: 20 }, yaw: 180,
+    landmark: { name: 'MOVIE THEATER', wall: [34, 26, 34], roof: [90, 70, 50], door: [200, 180, 120], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'house' },
+    rails: [[-16,12,-8,12,0.7,0],[8,12,16,12,0.7,0]].map(r => ({ x0: r[0], z0: r[1], x1: r[2], z1: r[3], h: r[4], kind: r[5] })), ramps: [], obs: [],
+    letters: [[-12,2.0,14],[12,2.0,14],[0,3.0,10],[-6,2.2,18],[0,2.6,-22],[-10,2.4,-24],[10,2.4,-24]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 14,000' }, { type: 'letters', text: 'COLLECT FILM REELS' }, { type: 'combo', n: 6, text: '6-TRICK COMBO' }] },
+  { name: 'LEATHER AND LACE', title: 'LEATHER AND LACE', seconds: 240, goal: 13000, qh: 0, arena: { ax: 38, az: 34 },
+    c: { sky0: [14,8,18], sky1: [40,16,40], slab: [44,28,44], walls: [36,20,40], deck: [120,80,40] }, spawn: { x: 0, z: 20 }, yaw: 180,
+    landmark: { name: 'LEATHER AND LACE', wall: [36, 20, 40], roof: [120, 80, 40], door: [240, 120, 170], ahead: 40, side: 40, width: 9, height: 5.6, decor: 'club' },
+    rails: [], ramps: [], obs: [],
+    letters: [[-24,2.2,-2],[-24,2.2,6],[22,2.6,6],[0,2.2,0],[-8,2.2,-6],[8,2.2,6],[0,2.2,18]].map(l => ({ x: l[0], y: l[1], z: l[2] })),
+    goals: [{ type: 'score', text: 'SCORE 13,000' }, { type: 'letters', text: 'COLLECT LETTERS' }, { type: 'combo', n: 7, text: '7-TRICK COMBO' }] }
+];
 /* ---- the four campaign levels as project data ----
  * The four parks used to be a constant in this file. They now live in the project (P.dsLevels), so a person can change
  * each level's park, goals, seconds, spawn and title on screen and the DS / N64 / PC builds use what they see. These
@@ -497,10 +529,10 @@ NR.skatePark = sp => {
     if (sp.arena) { b[222] = Math.max(0, Math.min(255, Math.round(sp.arena.ax * 2))); b[223] = Math.max(0, Math.min(255, Math.round(sp.arena.az * 2))); }   /* arena half extents, m x2 (0 = the old 36 x 32 m slab) */
     return b;
 };
-/* DS campaign ('SKLV'): header (count, version, 0, 0) + up to five 336-byte levels. A level is title[24],
+/* DS campaign ('SKLV'): header (count, version, 0, 0) + up to nine 336-byte levels. A level is title[24],
    seconds u16, score goal u16, the 224-byte park blob, then three goals (type u8, value u16, text[24]). */
 NR.skateCampaign = levels => {
-    const list = (levels && levels.length ? levels : NR.SKATE_LEVELS).slice(0, 5), REC = 336, data = new Uint8Array(4 + REC * list.length), GT = { score: 0, letters: 1, obstacle: 2, combo: 3, grind: 4, manual: 5, spin: 6 };
+    const list = (levels && levels.length ? levels : NR.SKATE_LEVELS).slice(0, 9), REC = 336, data = new Uint8Array(4 + REC * list.length), GT = { score: 0, letters: 1, obstacle: 2, combo: 3, grind: 4, manual: 5, spin: 6 };
     data[0] = list.length; data[1] = 1;
     list.forEach((L, i) => {
         const o = 4 + i * REC, put = (at, s, n) => { const t = String(s || '').toUpperCase().slice(0, n - 1); for (let k = 0; k < t.length; k++) data[at + k] = t.charCodeAt(k) & 127; };

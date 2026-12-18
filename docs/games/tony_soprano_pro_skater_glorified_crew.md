@@ -19,3 +19,14 @@ Engine: `ds/engine/skate3d`. Build with `make` in that folder (BlocksDS for DS).
 ## Performance
 
 Bada Bing and the mall draw under the DS 60 fps vertex budget (10,240 vertices a frame): background NPCs use a cheaper body and are culled outside the camera view cone or beyond 26-28 m, the 3D letters use 5 layers and the skater head is 8x6 (WP-7.148). Per-frame vertices: North Caldwell 6,376, Satriale's 6,728, Bada Bing 8,584, Waste Management 7,024, mall 9,512 worst case / about 7,700 typical.
+
+## Skaters and unlockable levels (DS, WP-7.150)
+
+Seven playable skaters: Tony, Junior, Paulie, Chris, Vito, Adriana (red tennis outfit) and Feech (brown and charcoal).
+An unlockable skater replaces Tony in the level cut scenes. All gabagool in a neighbourhood unlocks the next skater
+(Junior, Paulie, Chris, Vito). Each of those four skaters taking the first five levels (four neighbourhoods and the
+mall) to the results screen opens one new level: Junior -> New Jersey State Penitentiary (drained pool bowl, coping
+rails, WEIGHT BENCH GAP, snipers), Paulie -> Mountain Trail (sloped snow, logs and guardrails, poison ivy, INTERIOR
+DECORATOR GAP with Chris in the SUV), Chris -> Movie Theater (CHRIS'S DEBUT screen, audience under MOVIE DEBUT GAP,
+FILM REELS pickups), Vito -> Leather and Lace (leathermen, bar, stage, DANCE FLOOR bonus). When all four new levels are
+open, Adriana and Feech unlock. The DS save is now v2 (9 levels, 20-bit skater progress) and migrates older saves.

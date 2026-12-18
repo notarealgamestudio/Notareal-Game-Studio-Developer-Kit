@@ -77,14 +77,14 @@ static void load_custom_park(int base)
  * title[24], seconds u16, score goal u16, the same 224-byte park blob as SKPK, then three goals:
  * type u8 at 252, value u16 at 255, text[24] at 261. */
 #define LV_REC 336
-static unsigned char CAMP[5][LV_REC]; static int CAMP_N, CAMP_I;
+static unsigned char CAMP[9][LV_REC]; static int CAMP_N, CAMP_I;
 static int camp_u16(const unsigned char *p, int o) { return p[o] | (p[o + 1] << 8); }
 static void load_campaign(void)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata; CAMP_N = CAMP_I = 0; if (!H->used) return;
     for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "SKLV", 4)) {
         const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size; if (n < 4) return;
-        int c = p[0] > 5 ? 5 : p[0]; if ((unsigned)(4 + c * LV_REC) > n) return;
+        int c = p[0] > 9 ? 9 : p[0]; if ((unsigned)(4 + c * LV_REC) > n) return;
         for (int k = 0; k < c; k++) memcpy(CAMP[k], p + 4 + k * LV_REC, LV_REC);
         CAMP_N = c; return;
     }
@@ -112,7 +112,7 @@ static void select_level(int i)
     CF.goal = camp_u16(p, 26);
     park_from_blob(&CUSTOM, p + 28, CF.park); CUSTOM.name = (const char *)p;
     for (int k = 0; k < 3; k++) { CUSTOM.goal[k].type = p[252 + k]; CUSTOM.goal[k].val = camp_u16(p, 255 + 2 * k); CUSTOM.goal[k].text = (const char *)(p + 261 + 24 * k); }
-    for (int k = 0; k < 7; k++) if (i != 4 && CUSTOM.let[k][1] > 2.6f) CUSTOM.let[k][1] = 2.6f;      /* letters too high to ollie to were impossible to collect (the mall's balcony letters are the exception: they are on the upper floor) */
+    for (int k = 0; k < 7; k++) if (i < 4 && CUSTOM.let[k][1] > 2.6f) CUSTOM.let[k][1] = 2.6f;      /* letters too high to ollie to were impossible to collect (the mall's balcony letters are the exception: they are on the upper floor) */
     have_custom = 1;
 }
 // bottom-screen combo coach (SKCH section): seven move cards. The defaults mirror kit/nrkit.js SKATE_COACH.
@@ -200,6 +200,8 @@ static void spin_name(char *b, int n, int half, const char *base, float sp)
     else snprintf(b, n, "%s %d", spin_side(sp), half * 180);
 }
 static const Look *skater;
+static int skater_sel, look_dirty, ending_on, lv_full, ending_seen, gb_full, ivy_t;   /* 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito, 5 Adriana, 6 Feech */
+static u32 sk_done;            /* 20 bits: skater 1..4 (index (sk-1)*5 + level 0..4) played to the results screen */
 /* ---- career save + stat upgrades (the "fuller game" layer) -------------------------------------------------
  * SV holds best score per level, which goals were ever finished, clean levels, the story ending flag, the chosen
  * skater and eight stat levels (0..5). A stat point is earned per goal finished for the first time and per clean
@@ -212,15 +214,20 @@ static const Look *skater;
  * the slot menu still works. Why not FAT alone: this held the save back before (ds/docs/TONY_SOPRANO_SKATER_FIXES.md).
  * FAT needs a DLDI card driver, the kit's own ARM7 (ds/arm7) carries no such driver, and DraStic does not patch one in
  * (its readme: "no automatic DLDI patching"), so FAT is the fallback and never the first choice. */
-#define SV_LV 5
+#define SV_LV 9
 #define SV_BLK 64                       /* one whole block: the smallest unit an EEPROM reads or writes */
 #define SV_SLOTS 3
 #define SV_OFF 0                        /* byte offset of the settings block in the backup chip */
 #define SV_SET_MAGIC 0x31535354u        /* "TSS1" */
-typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[8], full, ending, skater, crc; } SvRec;
-typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], st[4], full, ending, skater, crc; } SvOld;
+/* v2 record (WP-7.150), 61 bytes inside the 64-byte block: nine levels (hi, goals), eight stats packed 3 bits each,
+ * nine clean and nine gabagool bits, the chosen skater (0..6) + ending flag, and 20 bits of "skated this level to the
+ * results with this unlockable skater" (4 skaters x 5 levels). Older saves migrate: V1 41 bytes and the oldest 37. */
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], stb[3], clean[2], gab[2], flags, skdone[3], crc; } SvRec;
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[5]; u8 goals[5], st[8], full, ending, skater, crc; } SvV1;
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[5]; u8 goals[5], st[4], full, ending, skater, crc; } SvOld;
 static SvRec SV;
-static SvOld SV_OLD;
+static u8 SVST[8];
+typedef char svrec_fits_block[sizeof(SvRec) <= SV_BLK ? 1 : -1];
 static u8 sv_ram_set[SV_BLK] __attribute__((aligned(4)));
 static u8 sv_ram[SV_SLOTS][SV_BLK] __attribute__((aligned(4)));
 static int sv_ram_ok[SV_SLOTS];
@@ -231,23 +238,40 @@ static char sv_path[256];
 static int sv_ok, sv_type, sv_media, free_mode;   /* sv_media 1 = cart chip, 2 = FAT file; sv_type 1/2/3 = EEPROM/EEPROM/FLASH */
 static const u8 sv_zero[SV_BLK];
 static u8 sv_crc_of(const SvRec *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvRec) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static u8 sv_v1_crc_of(const SvV1 *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvV1) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static u8 sv_old_crc_of(const SvOld *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvOld) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static u8 sv_crc(void) { return sv_crc_of(&SV); }
-static u8 sv_old_crc(void) { return sv_old_crc_of(&SV_OLD); }
-static int sv_from_old(void)
+static void sv_st_pack(void) { u32 v = 0; for (int i = 0; i < 8; i++) v |= (u32)(SVST[i] & 7) << (i * 3); SV.stb[0] = v & 255; SV.stb[1] = (v >> 8) & 255; SV.stb[2] = (v >> 16) & 255; }
+static void sv_st_unpack(const u8 *b) { u32 v = b[0] | ((u32)b[1] << 8) | ((u32)b[2] << 16); for (int i = 0; i < 8; i++) { SVST[i] = (v >> (i * 3)) & 7; if (SVST[i] > 5) SVST[i] = 5; } }
+static int sv_from_v1(const u8 *b)
 {
-    memcpy(&SV_OLD, (const void *)&SV, sizeof SV_OLD);
-    if (SV_OLD.magic != 0x53505354 || SV_OLD.crc != sv_old_crc()) return 0;
+    SvV1 o; memcpy(&o, b, sizeof o);
+    if (o.magic != 0x53505354 || o.crc != sv_v1_crc_of(&o)) return 0;
     memset(&SV, 0, sizeof SV); SV.magic = 0x53505354;
-    memcpy(SV.hi, SV_OLD.hi, sizeof SV.hi); memcpy(SV.goals, SV_OLD.goals, sizeof SV.goals);
-    memcpy(SV.st, SV_OLD.st, sizeof SV_OLD.st);
-    SV.full = SV_OLD.full; SV.ending = SV_OLD.ending; SV.skater = SV_OLD.skater;
-    SV.crc = sv_crc();
+    for (int i = 0; i < 5; i++) { SV.hi[i] = o.hi[i]; SV.goals[i] = o.goals[i]; }
+    for (int i = 0; i < 8; i++) SVST[i] = o.st[i];
+    SV.clean[0] = o.full & 15; SV.gab[0] = (o.full >> 4) & 15;
+    SV.flags = (u8)((o.skater <= 4 ? o.skater : 0) | (o.ending ? 8 : 0));
+    sv_st_pack(); SV.crc = sv_crc();
+    return 1;
+}
+static int sv_from_old(const u8 *b)
+{
+    SvOld o; memcpy(&o, b, sizeof o);
+    if (o.magic != 0x53505354 || o.crc != sv_old_crc_of(&o)) return 0;
+    memset(&SV, 0, sizeof SV); SV.magic = 0x53505354;
+    for (int i = 0; i < 5; i++) { SV.hi[i] = o.hi[i]; SV.goals[i] = o.goals[i]; }
+    for (int i = 0; i < 4; i++) SVST[i] = o.st[i];
+    SV.clean[0] = o.full & 15; SV.gab[0] = (o.full >> 4) & 15;
+    SV.flags = (u8)((o.skater <= 4 ? o.skater : 0) | (o.ending ? 8 : 0));
+    sv_st_pack(); SV.crc = sv_crc();
     return 1;
 }
 static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; }
-static int sv_earned(void) { int n = 0; for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((SV.full >> i) & 1); return n; }
-static int sv_spent(void) { int n = 0; for (int i = 0; i < 8; i++) n += SV.st[i]; return n; }
+static int sv_clean_bits(void) { return (SV.clean[0] | (SV.clean[1] << 8)) & 511; }
+static int sv_gab_bits(void) { return (SV.gab[0] | (SV.gab[1] << 8)) & 511; }
+static int sv_earned(void) { int n = 0, cb = sv_clean_bits(); for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((cb >> i) & 1); return n; }
+static int sv_spent(void) { int n = 0; for (int i = 0; i < 8; i++) n += SVST[i]; return n; }
 static int sv_pts(void) { int p = sv_earned() - sv_spent(); return p < 0 ? 0 : p; }
 static void sv_put32(u8 *p, u32 v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
 static u32 sv_get32(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24); }
@@ -283,9 +307,10 @@ static void sv_summary(int i)
     if (!sv_ram_ok[i] || !sv_rec_ok(sv_ram[i])) { sv_ram_ok[i] = 0; return; }
     SvRec s; memcpy(&s, sv_ram[i], sizeof s);
     int goals = 0; for (int k = 0; k < SV_LV; k++) goals += sv_bits(s.goals[k] & 7);
-    int clean = 0, gab = 0; for (int k = 0; k < 4; k++) { if ((s.full >> k) & 1) clean++; if ((s.full >> (4 + k)) & 1) gab++; }
-    si->valid = 1; si->goals = goals; si->clean = clean; si->gab = gab; si->ending = s.ending ? 1 : 0; si->skater = s.skater % 5;
-    int total = SV_LV * 3 + 8, got = goals + clean + gab; si->pct = total ? got * 100 / total : 0;
+    int cb = (s.clean[0] | (s.clean[1] << 8)) & 511, gb = (s.gab[0] | (s.gab[1] << 8)) & 511;
+    int clean = sv_bits(cb), gab = sv_bits(gb);
+    si->valid = 1; si->goals = goals; si->clean = clean; si->gab = gab; si->ending = (s.flags >> 3) & 1; si->skater = (s.flags & 7) > 6 ? 0 : (s.flags & 7);
+    int total = SV_LV * 3 + SV_LV * 2, got = goals + clean + gab; si->pct = total ? got * 100 / total : 0;
 }
 static void sv_persist(void)
 {
@@ -311,6 +336,10 @@ static void sv_persist(void)
 }
 static void sv_save(void)
 {
+    sv_st_pack();
+    SV.clean[0] = lv_full & 255; SV.clean[1] = (lv_full >> 8) & 255; SV.gab[0] = gb_full & 255; SV.gab[1] = (gb_full >> 8) & 255;
+    SV.flags = (u8)((skater_sel & 7) | (ending_seen ? 8 : 0));
+    SV.skdone[0] = sk_done & 255; SV.skdone[1] = (sk_done >> 8) & 255; SV.skdone[2] = (sk_done >> 16) & 255;
     SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV);
     if (activeSlot < 0 || activeSlot >= SV_SLOTS) activeSlot = 0;
     memset(sv_ram[activeSlot], 0, SV_BLK); memcpy(sv_ram[activeSlot], &SV, sizeof SV); sv_ram_ok[activeSlot] = 1;
@@ -327,7 +356,8 @@ static int sv_migrate_block(const u8 *b)
 {
     memcpy(&SV, b, sizeof SV);
     if (SV.magic == 0x53505354 && SV.crc == sv_crc()) return 1;
-    return sv_from_old();
+    if (sv_from_v1(b)) return 1;
+    return sv_from_old(b);
 }
 static void sv_scan(void)
 {
@@ -353,8 +383,9 @@ static void sv_scan(void)
             if (n >= SV_BLK && sv_set_unpack(blob)) {
                 got_set = 1;
                 for (int i = 0; i < SV_SLOTS; i++) if (n >= SV_BLK * (i + 2)) { memcpy(sv_ram[i], blob + SV_BLK * (i + 1), SV_BLK); if (sv_rec_ok(sv_ram[i])) sv_ram_ok[i] = 1; }
-            } else if (n >= sizeof(SV)) {
-                if (sv_migrate_block(blob)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
+            } else if (n >= sizeof(SvOld)) {
+                static u8 mb[SV_BLK]; memset(mb, 0, SV_BLK); memcpy(mb, blob, n < SV_BLK ? n : SV_BLK);
+                if (sv_migrate_block(mb)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
             }
         }
     }
@@ -410,6 +441,9 @@ typedef struct { float xa, xb, za, zb, ya, yb; u8 axis, lv; s8 esc; } XWedge;   
 typedef struct { float x0, z0, x1, z1, rx, rz; const char *name; int pts; u8 pit; } XGap;
 static XBox XB[64]; static XWedge XW[12]; static XGap XG[6];
 static int nXB, nXW, nXG, is_mall, gap_in = -1, mall_drop;
+static int is_prison, is_mountain, is_cinema, is_leather, is_room, is_new;   /* WP-7.150 unlockable levels (CAMP_I 5..8): indoors (room), any new level (new) */
+static float sbase(float z) { return is_mountain ? (AZ - z) * 0.11f : 0; }   /* Mountain Trail: the whole ground tilts downhill toward +z */
+static const float IVY[3][4] = { { -15.0f, -7.0f, -7.0f, 0.0f }, { 6.0f, 3.0f, 14.0f, 11.0f }, { -7.0f, 13.0f, 0.0f, 20.0f } };   /* poison ivy patches (x0,z0,x1,z1) */
 static float xw_h(const XWedge *w, float x, float z, float *g)
 {
     float c = w->axis ? x : z, ca = w->axis ? w->xa : w->za, cb = w->axis ? w->xb : w->zb, t = (c - ca) / (cb - ca);
@@ -434,7 +468,10 @@ static void gap_x(float xa, float xb, float za, float zb, const char *name, int 
 }
 static void xtras_setup(void)
 {
-    nXB = nXW = nXG = 0; gap_in = -1; mall_drop = 0; is_mall = CAMP_N && CAMP_I == 4;
+    nXB = nXW = nXG = 0; gap_in = -1; mall_drop = 0;
+    is_mall = CAMP_N && CAMP_I == 4; is_prison = CAMP_N && CAMP_I == 5; is_mountain = CAMP_N && CAMP_I == 6;
+    is_cinema = CAMP_N && CAMP_I == 7; is_leather = CAMP_N && CAMP_I == 8;
+    is_room = is_mall || is_cinema || is_leather; is_new = is_mall || is_prison || is_mountain || is_cinema || is_leather;
     if (!CAMP_N) return;
     switch (CAMP_I) {
     /* The gaps are placed clear of the level's tall spine. The driveway gap used to run from x 1.6 to 5.0 at z 8.2..13.5,
@@ -463,19 +500,48 @@ static void xtras_setup(void)
         xw_add(-13.9f, -11.7f, 12.5f, 20.5f, D, 0, 0, 0, -1); xw_add(-11.3f, -9.1f, 12.5f, 20.5f, D, 0, 0, 0, 1);
         xw_add(9.1f, 11.3f, 12.5f, 20.5f, D, 0, 0, 0, -1); xw_add(11.7f, 13.9f, 12.5f, 20.5f, D, 0, 0, 0, 1);
         break; }
+    case 5: {   /* New Jersey State Penitentiary: raised concrete pool deck round a drained bowl, weight bench gap */
+        XB[nXB++] = (XBox){ -22.0f, -8.0f, -18.0f, 12.0f, 0.8f, 0 }; XB[nXB++] = (XBox){ -2.0f, -8.0f, 2.0f, 12.0f, 0.8f, 0 };
+        XB[nXB++] = (XBox){ -18.0f, -8.0f, -2.0f, -4.0f, 0.8f, 0 }; XB[nXB++] = (XBox){ -18.0f, 8.0f, -2.0f, 12.0f, 0.8f, 0 };
+        xw_add(-12.0f, -8.0f, 12.0f, 15.5f, 0.8f, 0.0f, 0, 0, 0);        /* ramp up onto the deck */
+        xw_add(7.0f, 10.0f, -2.0f, 2.0f, 0.0f, 1.0f, 1, 24, 0);          /* kicker over the weight bench */
+        XG[nXG++] = (XGap){ 10.0f, -2.0f, 16.0f, 2.0f, 6.5f, -5.0f, "WEIGHT BENCH GAP", 2000, 0 };
+        break; }
+    case 6:     /* Mountain Trail: kicker over the SUV at the bottom (Chris rides inside): INTERIOR DECORATOR GAP */
+        xw_add(-3.0f, 3.0f, 21.0f, 24.6f, 0.0f, 1.3f, 0, 28, 0);
+        XB[nXB++] = (XBox){ -2.2f, 25.5f, 2.2f, 30.2f, 1.75f, 0 };
+        XG[nXG++] = (XGap){ -2.6f, 24.8f, 2.6f, 30.6f, 0.0f, 34.0f, "INTERIOR DECORATOR GAP", 2500, 0 };
+        break;
+    case 7:     /* Movie Theater: kicker at z -4..0, gap over the audience z -15..-4.4, seat benches along the sides and back */
+        xw_add(-4.0f, 4.0f, -4.0f, 0.0f, 1.3f, 0.0f, 0, 26, 0);
+        XG[nXG++] = (XGap){ -7.5f, -15.0f, 7.5f, -4.4f, 0.0f, 20.0f, "MOVIE DEBUT GAP", 2500, 1 };
+        XB[nXB++] = (XBox){ -26.0f, 3.0f, -9.0f, 5.0f, 0.55f, 0 }; XB[nXB++] = (XBox){ 9.0f, 3.0f, 26.0f, 5.0f, 0.55f, 0 };
+        XB[nXB++] = (XBox){ -26.0f, 8.0f, -9.0f, 10.0f, 0.55f, 0 }; XB[nXB++] = (XBox){ 9.0f, 8.0f, 26.0f, 10.0f, 0.55f, 0 };
+        XB[nXB++] = (XBox){ -26.0f, -26.0f, 26.0f, -24.0f, 0.55f, 0 };
+        break;
+    case 8:     /* Leather and Lace: bar counter, raised stage, dance floor in the middle */
+        XB[nXB++] = (XBox){ -26.0f, -12.0f, -22.0f, 12.0f, 1.05f, 0 };
+        XB[nXB++] = (XBox){ 16.0f, 0.0f, 30.0f, 14.0f, 0.6f, 0 };
+        xw_add(12.0f, 16.0f, 4.0f, 8.0f, 0.0f, 0.6f, 1, 0, 0);
+        break;
     }
 }
 static float surf(float x, float z, float *gx, float *gz)          // ground height under (x, z) and its slope
 {
     float az = fabsf(z), sgn = z < 0 ? -1.0f : 1.0f, qh = PK->qh; *gx = 0; *gz = 0;
     if (scene) return 0;                                       /* the storyboard scenes are flat */
+    if (is_prison && x > -18.0f && x < -2.0f && z > -4.0f && z < 8.0f) {   /* the drained pool bowl: 0 at the middle, 0.8 m at the rim */
+        float bx = (x + 10.0f) / 8.0f, bz = (z - 2.0f) / 6.0f, q = bx * bx + bz * bz;
+        if (q < 1.0f) { *gx = 0.025f * (x + 10.0f); *gz = 0.04444f * (z - 2.0f); return 0.8f * q; }
+    }
+    float srel = sy - sbase(z);                                /* mountain: structure heights are relative to the slope under the skater */
     if (qh > 0) {
-        if (az >= AZ - 4.2f && az < AZ - 2.2f) { float u = (az - (AZ - 4.2f)) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return qh * (1 - r); }
-        if (az >= AZ - 2.2f) return qh;
+        if (az >= AZ - 4.2f && az < AZ - 2.2f) { float u = (az - (AZ - 4.2f)) * 0.5f; if (u > 0.985f) u = 0.985f; float r = sqrtf(1 - u * u); *gz = sgn * (qh * 0.5f) * u / r; return sbase(z) + qh * (1 - r); }
+        if (az >= AZ - 2.2f) return sbase(z) + qh;
     }
     float best = 0;
     for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 && x < o->x1 && z > o->z0 && z < o->z1 && o->h > best) best = o->h; }   /* land on top of a block instead of falling into it */
-    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (x > b->x0 && x < b->x1 && z > b->z0 && z < b->z1 && b->h > best && (b->floor != 1 || sy >= b->h - 0.7f)) best = b->h; }
+    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (x > b->x0 && x < b->x1 && z > b->z0 && z < b->z1 && b->h > best && (b->floor != 1 || srel >= b->h - 0.7f)) best = b->h; }
     for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa && x < w->xb && z > w->za && z < w->zb) { float g, h = xw_h(w, x, z, &g); if (h > best) { best = h; if (w->axis) *gx = g; else *gz = g; } } }
     for (int i = 0; i < PK->nramp; i++) {
         const Ramp *r = &PK->ramp[i]; float dx = x - r->x, dz = z - r->z, adz = fabsf(dz);
@@ -485,6 +551,7 @@ static float surf(float x, float z, float *gx, float *gz)          // ground hei
         else { float td = r->hd * 0.4f; if (adz < td) { h = r->h; g = 0; } else { h = r->h * (r->hd - adz) / (r->hd - td); g = r->h / (r->hd - td); } }
         if (h >= best) { best = h; *gz = (dz < 0 ? 1.0f : -1.0f) * g; }
     }
+    if (is_mountain) { *gz -= 0.11f; return best + sbase(z); }
     return best;
 }
 
@@ -720,16 +787,18 @@ static void prop(float x0, float z0, float x1, float z1, float h) { if (g_prop_o
 static void wedge_draw(const XWedge *w, int r, int g, int b)
 {
     float ha = w->ya, hb = w->yb, x0 = w->xa, x1 = w->xb, z0 = w->za, z1 = w->zb;
+    #define WV(x, y, z) V((x), (y) + sbase(z), (z))
     BIND(0); BEGIN(GL_QUADS);
     C(r, g, b);
-    if (w->axis) { V(x0, ha, z0); V(x0, ha, z1); V(x1, hb, z1); V(x1, hb, z0); } else { V(x0, ha, z0); V(x1, ha, z0); V(x1, hb, z1); V(x0, hb, z1); }
+    if (w->axis) { WV(x0, ha, z0); WV(x0, ha, z1); WV(x1, hb, z1); WV(x1, hb, z0); } else { WV(x0, ha, z0); WV(x1, ha, z0); WV(x1, hb, z1); WV(x0, hb, z1); }
     C(r * 3 / 5, g * 3 / 5, b * 3 / 5);
-    if (w->axis) { V(x0, 0, z0); V(x1, 0, z0); V(x1, hb, z0); V(x0, ha, z0); V(x0, 0, z1); V(x1, 0, z1); V(x1, hb, z1); V(x0, ha, z1); }
-    else { V(x0, 0, z0); V(x0, 0, z1); V(x0, hb, z1); V(x0, ha, z0); V(x1, 0, z0); V(x1, 0, z1); V(x1, hb, z1); V(x1, ha, z0); }
+    if (w->axis) { WV(x0, 0, z0); WV(x1, 0, z0); WV(x1, hb, z0); WV(x0, ha, z0); WV(x0, 0, z1); WV(x1, 0, z1); WV(x1, hb, z1); WV(x0, ha, z1); }
+    else { WV(x0, 0, z0); WV(x0, 0, z1); WV(x0, hb, z1); WV(x0, ha, z0); WV(x1, 0, z0); WV(x1, 0, z1); WV(x1, hb, z1); WV(x1, ha, z0); }
     C(r * 2 / 3, g * 2 / 3, b * 2 / 3);
-    if (w->axis) { if (hb > ha) { V(x1, 0, z0); V(x1, 0, z1); V(x1, hb, z1); V(x1, hb, z0); } else { V(x0, 0, z0); V(x0, 0, z1); V(x0, ha, z1); V(x0, ha, z0); } }
-    else { if (hb > ha) { V(x0, 0, z1); V(x1, 0, z1); V(x1, hb, z1); V(x0, hb, z1); } else { V(x0, 0, z0); V(x1, 0, z0); V(x1, ha, z0); V(x0, ha, z0); } }
+    if (w->axis) { if (hb > ha) { WV(x1, 0, z0); WV(x1, 0, z1); WV(x1, hb, z1); WV(x1, hb, z0); } else { WV(x0, 0, z0); WV(x0, 0, z1); WV(x0, ha, z1); WV(x0, ha, z0); } }
+    else { if (hb > ha) { WV(x0, 0, z1); WV(x1, 0, z1); WV(x1, hb, z1); WV(x0, hb, z1); } else { WV(x0, 0, z0); WV(x1, 0, z0); WV(x1, ha, z0); WV(x0, ha, z0); } }
     END();
+    #undef WV
 }
 /* ---- the mall: a long two-storey atrium concourse with glass storefronts on both floors on each side, open-to-below
  * balconies with railings, paired escalators and a food court with counter stalls and shared tables at the far end.
@@ -877,13 +946,185 @@ static void geo_mall(void)
 }
 static void draw_extras(void)
 {
-    for (int i = 0; i < nXG; i++) if (XG[i].pit) {                                                      /* the gap: water or a dark chasm, with a hazard edge */
+    for (int i = 0; i < nXG; i++) if (XG[i].pit && !is_cinema) {                                       /* the gap: water or a dark chasm, with a hazard edge (the cinema audience is drawn by geo_cinema) */
         const XGap *g = &XG[i]; int vert = g->pts >= 2000;
         box(g->x0, 0, g->z0, g->x1, 0.04f, g->z1, vert ? 14 : 40, vert ? 10 : 110, vert ? 24 : 190);
         box(g->x0 - 0.12f, 0, g->z0, g->x0, 0.07f, g->z1, 240, 200, 30); box(g->x1, 0, g->z0, g->x1 + 0.12f, 0.07f, g->z1, 240, 200, 30);
         box(g->x0, 0, g->z0 - 0.12f, g->x1, 0.07f, g->z0, 240, 200, 30); box(g->x0, 0, g->z1, g->x1, 0.07f, g->z1 + 0.12f, 240, 200, 30);
     }
     for (int i = 0; i < nXW; i++) if (!XW[i].esc) wedge_draw(&XW[i], XW[i].lv >= 25 ? 150 : 190, XW[i].lv >= 25 ? 154 : 150, XW[i].lv >= 25 ? 168 : 96);
+}
+
+/* ---- WP-7.150 unlockable levels: built in code like the mall (the park blob carries colours, spawn, letters, goals) ---- */
+/* Mountain Trail's eight grind lines: five fallen logs (kind 0) and three guardrails (kind 1), heights relative to the slope */
+static const Rail MRAIL[8] = {
+    { -14.0f, -18.0f, -6.0f, -17.4f, 0.35f, 0 }, { 6.0f, -12.0f, 14.0f, -12.6f, 0.35f, 0 }, { -16.0f, -2.0f, -8.0f, -2.8f, 0.35f, 0 },
+    { 9.0f, 4.0f, 17.0f, 4.8f, 0.35f, 0 }, { -13.0f, 10.0f, -5.0f, 10.6f, 0.35f, 0 },
+    { 10.0f, -20.0f, 10.0f, -10.0f, 0.75f, 1 }, { -17.0f, -8.0f, -17.0f, 2.0f, 0.75f, 1 }, { 8.0f, 10.0f, 8.0f, 19.0f, 0.75f, 1 }
+};
+static float bowl_h(float x, float z)
+{
+    float bx = (x + 10.0f) / 8.0f, bz = (z - 2.0f) / 6.0f, q = bx * bx + bz * bz;
+    return q >= 1.0f ? 0.8f : 0.8f * q;
+}
+static void geo_prison(void)
+{
+    const float W = AX + 0.4f, D2 = AZ + 0.4f;
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(0.0f, -W, -D2, W, D2, 150, 148, 142);                                             /* concrete yard */
+    mqy(0.012f, -32.0f, -20.0f, 32.0f, 20.0f, 134, 132, 128);
+    mqy(0.02f, -28.0f, -16.0f, 28.0f, -15.8f, 226, 222, 208); mqy(0.02f, -28.0f, 15.8f, 28.0f, 16.0f, 226, 222, 208);
+    mqy(0.02f, -28.0f, -16.0f, -27.8f, 16.0f, 226, 222, 208); mqy(0.02f, 27.8f, -16.0f, 28.0f, 16.0f, 226, 222, 208);
+    mqy(0.02f, -0.1f, -16.0f, 0.1f, 16.0f, 226, 222, 208);
+    END();
+    /* perimeter wall with razor wire, cell block behind the far wall, four guard towers on the corners */
+    box(-W, 0, -D2, W, 4.6f, -D2 + 0.4f, 118, 114, 108); box(-W, 0, D2 - 0.4f, W, 4.6f, D2, 118, 114, 108);
+    box(-W, 0, -D2, -W + 0.4f, 4.6f, D2, 118, 114, 108); box(W - 0.4f, 0, -D2, W, 4.6f, D2, 118, 114, 108);
+    box(-W, 4.6f, -D2, W, 4.75f, -D2 + 0.12f, 56, 56, 60); box(-W, 4.6f, D2 - 0.12f, W, 4.75f, D2, 56, 56, 60);
+    box(-W, 4.6f, -D2, -W + 0.12f, 4.75f, D2, 56, 56, 60); box(W - 0.12f, 4.6f, -D2, W, 4.75f, D2, 56, 56, 60);
+    box(-28, 0, -D2 - 2.2f, 28, 9.0f, -D2 - 0.4f, 96, 92, 86);
+    for (int i = 0; i < 8; i++) { box(-24.0f + i * 6.4f, 2.2f, -D2 - 0.42f, -22.8f + i * 6.4f, 3.3f, -D2 - 0.38f, 30, 30, 34); box(-24.0f + i * 6.4f, 5.4f, -D2 - 0.42f, -22.8f + i * 6.4f, 6.5f, -D2 - 0.38f, 30, 30, 34); }
+    static const float TW[4][2] = { { -31, -27 }, { 31, -27 }, { -31, 27 }, { 31, 27 } };
+    for (int i = 0; i < 4; i++) {
+        float tx = TW[i][0], tz = TW[i][1];
+        box(tx - 1.1f, 0, tz - 1.1f, tx + 1.1f, 5.6f, tz + 1.1f, 108, 104, 98);
+        box(tx - 1.35f, 5.6f, tz - 1.35f, tx + 1.35f, 5.85f, tz + 1.35f, 70, 70, 76);
+        box(tx - 0.9f, 6.0f, tz - 0.9f, tx + 0.9f, 6.5f, tz + 0.9f, 196, 186, 148);
+        box(tx - 0.10f, 5.85f, tz - 3.2f, tx + 0.10f, 6.02f, tz + 3.2f, 32, 32, 36);   /* the sniper's rifle, pointing into the yard */
+    }
+    /* raised concrete deck around the drained pool */
+    static const float DK[4][4] = { { -22, -8, -18, 12 }, { -2, -8, 2, 12 }, { -18, -8, -2, -4 }, { -18, 8, -2, 12 } };
+    for (int i = 0; i < 4; i++) { box(DK[i][0], 0, DK[i][1], DK[i][2], 0.8f, DK[i][3], 186, 182, 172); box(DK[i][0], 0.8f, DK[i][1], DK[i][2], 0.83f, DK[i][3], 204, 200, 190); }
+    /* the drained bowl: 0.8 * ((x+10)/8)^2 + ((z-2)/6)^2, same curve surf() rides */
+    BIND(0); BEGIN(GL_QUADS);
+    for (int ix = 0; ix < 8; ix++) for (int iz = 0; iz < 6; iz++) {
+        float x0 = -18.0f + ix * 2.0f, x1 = x0 + 2.0f, z0 = -4.0f + iz * 2.0f, z1 = z0 + 2.0f;
+        float ha = bowl_h(x0, z0), hb = bowl_h(x1, z0), hc = bowl_h(x1, z1), hd = bowl_h(x0, z1), dm = (ha + hb + hc + hd) * 0.25f;
+        int g = 146 + (int)(dm * 80);
+        C(g - 12, g, g + 2); V(x0, ha, z0); V(x1, hb, z0); V(x1, hc, z1); V(x0, hd, z1);
+    }
+    END();
+    box(-18.0f, 0.72f, -4.05f, -2.0f, 0.86f, -3.95f, 124, 172, 190); box(-18.0f, 0.72f, 7.95f, -2.0f, 0.86f, 8.05f, 124, 172, 190);   /* painted pool rim */
+    box(-18.05f, 0.72f, -4.0f, -17.95f, 0.86f, 8.0f, 124, 172, 190); box(-2.05f, 0.72f, -4.0f, -1.95f, 0.86f, 8.0f, 124, 172, 190);
+    /* the four coping bars the load_park rails ride along */
+    box(-18.05f, 0.81f, -4.05f, -1.95f, 0.91f, -3.95f, 214, 218, 232); box(-18.05f, 0.81f, 7.95f, -1.95f, 0.91f, 8.05f, 214, 218, 232);
+    box(-18.05f, 0.81f, -4.05f, -17.95f, 0.91f, 8.05f, 214, 218, 232); box(-1.95f, 0.81f, -4.05f, -2.05f, 0.91f, 8.05f, 214, 218, 232);
+    box(-17.9f, 0.0f, -3.9f, -17.75f, 0.82f, 1.0f, 170, 174, 186); box(-17.9f, 0.0f, 0.9f, -17.75f, 1.4f, 1.05f, 170, 174, 186);   /* ladder */
+    /* weight bench under the WEIGHT BENCH GAP */
+    box(10.5f, 0, -0.6f, 15.5f, 0.5f, 0.6f, 56, 56, 66); box(10.6f, 0.5f, -0.42f, 15.4f, 0.62f, 0.42f, 130, 40, 46);
+    box(10.9f, 0, -0.5f, 11.1f, 0.5f, 0.5f, 40, 40, 48); box(14.9f, 0, -0.5f, 15.1f, 0.5f, 0.5f, 40, 40, 48);
+    for (int i = 0; i < 3; i++) box(15.8f + i * 0.5f, 0, -1.6f - i * 0.2f, 16.3f + i * 0.5f, 0.34f, -1.5f - i * 0.2f, 90, 90, 98);   /* dumbbell rack */
+    box(-21.6f, 0.0f, -6.8f, -18.4f, 3.6f, -6.4f, 70, 66, 62); box(-21.2f, 0.0f, -6.8f, -18.8f, 3.2f, -6.48f, 44, 44, 52);          /* guard shack by the deck */
+    txt_mir = 0; txt_lm = 0; sign_text(0, 3.0f, -D2 + 0.42f, 0.22f, "STATE PEN", 222, 202, 120);
+}
+static void geo_mountain(void)
+{
+    BIND(0); BEGIN(GL_QUADS);
+    for (int iz = 0; iz < 17; iz++) for (int ix = 0; ix < 8; ix++) {                     /* snow slope */
+        float z0 = -AZ + iz * (2.0f * AZ / 17.0f), z1 = z0 + (2.0f * AZ / 17.0f), x0 = -AX + ix * (2.0f * AX / 8.0f), x1 = x0 + (2.0f * AX / 8.0f);
+        int t = ((ix * 3 + iz * 5) & 3) * 5;
+        C(230 + t / 2, 236 + t / 2, 246); V(x0, sbase(z0), z0); V(x1, sbase(z0), z0); V(x1, sbase(z1) + (t ? 0.012f : 0.0f), z1); V(x0, sbase(z1) + (t ? 0.012f : 0.0f), z1);
+    }
+    C(212, 220, 234);                                                                     /* packed trail down the middle */
+    for (int iz = 0; iz < 17; iz++) { float z0 = -AZ + iz * (2.0f * AZ / 17.0f), z1 = z0 + (2.0f * AZ / 17.0f); V(-8, sbase(z0) + 0.03f, z0); V(8, sbase(z0) + 0.03f, z0); V(8, sbase(z1) + 0.03f, z1); V(-8, sbase(z1) + 0.03f, z1); }
+    for (int i = 0; i < 3; i++) {                                                         /* poison ivy patches: leafy green with purple flowers */
+        float x0 = IVY[i][0], z0 = IVY[i][1], x1 = IVY[i][2], z1 = IVY[i][3];
+        for (int q = 0; q < 8; q++) {
+            float fx = x0 + ((q * 37) % 100) / 100.0f * (x1 - x0), fz = z0 + ((q * 61 + 13) % 100) / 100.0f * (z1 - z0), y = sbase(fz) + 0.06f + (q & 1) * 0.10f, r = 0.42f;
+            C(q & 1 ? 46 : 58, q & 1 ? 118 : 142, q & 1 ? 40 : 52); V(fx - r, y, fz); V(fx, y + 0.05f, fz - r); V(fx + r, y, fz); V(fx, y + 0.05f, fz + r);
+            C(118, 72, 126); V(fx - 0.13f, y + 0.06f, fz); V(fx, y + 0.16f, fz - 0.13f); V(fx + 0.13f, y + 0.06f, fz); V(fx, y + 0.16f, fz + 0.13f);
+        }
+    }
+    END();
+    for (int i = 0; i < 8; i++) {                                                         /* pines along both edges of the trail */
+        float z = -28.0f + i * 7.6f, b = sbase(z);
+        for (int s = -1; s <= 1; s += 2) {
+            float x = s * (AX - 2.8f - (i & 1) * 1.6f);
+            box(x - 0.22f, b, z - 0.22f, x + 0.22f, b + 2.0f, z + 0.22f, 86, 62, 42);
+            box(x - 1.25f, b + 1.8f, z - 1.25f, x + 1.25f, b + 4.2f, z + 1.25f, 46, 98, 62);
+            box(x - 0.75f, b + 4.2f, z - 0.75f, x + 0.75f, b + 5.4f, z + 0.75f, 62, 120, 78);
+        }
+    }
+    for (int i = 0; i < 8; i++) {                                                         /* the grind lines: logs and guardrails */
+        const Rail *r = &MRAIL[i]; float b = sbase((r->z0 + r->z1) * 0.5f);
+        float xa = r->x0 < r->x1 ? r->x0 : r->x1, xb = r->x0 < r->x1 ? r->x1 : r->x0, za = r->z0 < r->z1 ? r->z0 : r->z1, zb = r->z0 < r->z1 ? r->z1 : r->z0;
+        if (r->kind == 0) { box(xa - 0.2f, b + r->h - 0.22f, za - 0.2f, xb + 0.2f, b + r->h + 0.24f, zb + 0.2f, 94, 64, 40); box(xa - 0.12f, b + r->h - 0.16f, za - 0.12f, xb + 0.12f, b + r->h + 0.18f, zb + 0.12f, 124, 86, 54); }
+        else { box(xa - 0.08f, b + r->h - 0.08f, za - 0.08f, xb + 0.08f, b + r->h + 0.10f, zb + 0.08f, 178, 182, 194);
+            box(xa - 0.07f, b, za - 0.07f, xa + 0.07f, b + r->h, za + 0.07f, 70, 74, 84); box(xb - 0.07f, b, zb - 0.07f, xb + 0.07f, b + r->h, zb + 0.07f, 70, 74, 84); }
+    }
+    /* chalet at the top, a sign and a snow marker */
+    { float b = sbase(-31.5f); box(-7.0f, b, -33.6f, 7.0f, b + 3.4f, -31.2f, 128, 86, 56); box(-7.6f, b + 3.4f, -33.9f, 7.6f, b + 3.9f, -30.8f, 236, 240, 246); box(-1.0f, b, -31.25f, 1.0f, b + 2.2f, -31.15f, 70, 46, 30); }
+}
+static void cine_person(float x, float z, float y, int c)
+{
+    box(x - 0.24f, y, z - 0.18f, x + 0.24f, y + 0.52f, z + 0.18f, c, c + 10, c + 22);
+    box(x - 0.13f, y + 0.52f, z - 0.13f, x + 0.13f, y + 0.80f, z + 0.13f, 30 + (c % 6), 22 + (c % 4), 18);
+}
+static void geo_cinema(void)
+{
+    const float H = 8.0f;
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(0.02f, -AX, -AZ, AX, AZ, 84, 18, 28);                                             /* red carpet */
+    mqy(0.03f, -2.6f, 0.0f, 2.6f, 24.0f, 150, 34, 48);
+    mqy(H, -AX, -AZ, AX, AZ, 22, 14, 22);                                                /* ceiling */
+    for (int i = 0; i < 7; i++) mqy(H - 0.03f, -1.6f, -26.0f + i * 8.0f, 1.6f, -25.2f + i * 8.0f, 255, 236, 190);
+    mqz(-AZ, -AX, AX, 0, H, 30, 20, 28); mqz(AZ, -AX, AX, 0, H, 40, 24, 32);
+    mqx(-AX, -AZ, AZ, 0, H, 34, 22, 30); mqx(AX, -AZ, AZ, 0, H, 34, 22, 30);
+    mqz(-AZ + 0.06f, -17.0f, 17.0f, 0.6f, 6.6f, 60, 40, 30);                             /* the screen */
+    mqz(-AZ + 0.10f, -16.2f, 16.2f, 0.9f, 6.3f, 232, 224, 198);
+    for (int i = 0; i < 12; i++) { mqz(-AZ + 0.14f, -17.6f + i * 0.55f, -17.1f + i * 0.55f, 0, 7.2f, 120, 14, 30); mqz(-AZ + 0.14f, 17.1f + i * 0.55f, 17.6f + i * 0.55f, 0, 7.2f, 120, 14, 30); }
+    mqy(0.05f, -17.5f, -AZ + 0.2f, 17.5f, -AZ + 2.6f, 120, 30, 44);                      /* stage apron under the screen */
+    mqy(0.04f, -3.4f, -7.5f, -2.6f, 30.0f, 170, 44, 58); mqy(0.04f, 2.6f, -7.5f, 3.4f, 30.0f, 170, 44, 58);   /* aisle carpets round the audience pit */
+    END();
+    txt_mir = 0; txt_lm = 0; sign_text(0, 7.0f, -AZ + 0.2f, 0.15f, "CHRIS'S DEBUT", 255, 224, 130);
+    /* benches (the five XBoxes) and the seats with people in them */
+    static const float SB[5][4] = { { -26, 3, -9, 5 }, { 9, 3, 26, 5 }, { -26, 8, -9, 10 }, { 9, 8, 26, 10 }, { -26, -26, 26, -24 } };
+    for (int i = 0; i < 5; i++) { box(SB[i][0], 0, SB[i][1], SB[i][2], 0.55f, SB[i][3], 86, 30, 40); box(SB[i][0], 0.55f, SB[i][1], SB[i][2], 0.62f, SB[i][3], 140, 34, 48); }
+    /* the audience in the pit the MOVIE DEBUT GAP jumps over: two rows of four */
+    for (int r = 0; r < 2; r++) for (int i = 0; i < 4; i++) cine_person(-4.2f + i * 2.8f, -12.2f + r * 3.8f, 0.02f, 70 + ((i * 3 + r * 5) % 5) * 24);
+    /* people in the side seats and one row near the screen */
+    for (int i = 0; i < 3; i++) { cine_person(-21.0f + i * 4.4f, 4.0f, 0.62f, 60 + i * 22); cine_person(11.4f + i * 4.4f, 4.0f, 0.62f, 80 + i * 18); cine_person(-20.0f + i * 6.0f, 9.0f, 0.62f, 70 + i * 28); cine_person(11.0f + i * 6.0f, 9.0f, 0.62f, 66 + i * 24); }
+    /* projector booth at the back of the hall, film beam and reel stacks */
+    box(-3.0f, 5.0f, 21.0f, 3.0f, 7.0f, 25.5f, 44, 34, 44); box(-0.6f, 5.4f, 20.6f, 0.6f, 6.2f, 21.0f, 220, 210, 180);
+    box(-2.4f, 0, 22.0f, -1.2f, 2.2f, 23.2f, 40, 40, 48); box(-1.4f, 2.2f, 22.2f, -0.6f, 3.0f, 23.0f, 180, 180, 190);
+    box(1.4f, 0, 22.4f, 2.6f, 1.6f, 23.6f, 40, 40, 48);
+    sign_text(0, 2.6f, AZ - 0.1f, 0.22f, "MOVIE THEATER", 240, 220, 150);
+}
+static void geo_leather(void)
+{
+    const float H = 7.5f;
+    BIND(0); BEGIN(GL_QUADS);
+    mqy(0.02f, -AX, -AZ, AX, AZ, 26, 14, 30);                                            /* dark floor */
+    mqy(H, -AX, -AZ, AX, AZ, 18, 10, 22);
+    mqz(-AZ, -AX, AX, 0, H, 32, 16, 36); mqz(AZ, -AX, AX, 0, H, 40, 20, 42);
+    mqx(-AX, -AZ, AZ, 0, H, 34, 18, 38); mqx(AX, -AZ, AZ, 0, H, 30, 14, 34);
+    static const u8 DC[6][3] = { {220,50,120},{60,190,230},{240,190,50},{140,70,220},{60,210,110},{240,100,50} };
+    for (int ix = 0; ix < 8; ix++) for (int iz = 0; iz < 8; iz++) {                    /* lit dance-floor tiles */
+        const u8 *dc = DC[(ix * 3 + iz * 5) % 6];
+        mqy(0.03f, -8.0f + ix * 2.0f + 0.06f, -8.0f + iz * 2.0f + 0.06f, -8.0f + ix * 2.0f + 1.94f, -8.0f + iz * 2.0f + 1.94f, dc[0] * 2 / 3, dc[1] * 2 / 3, dc[2] * 2 / 3);
+    }
+    mqz(-AZ + 0.06f, -AX + 1.0f, AX - 1.0f, 5.4f, 5.52f, 240, 60, 160); mqz(AZ - 0.06f, -AX + 1.0f, AX - 1.0f, 5.4f, 5.52f, 80, 200, 250);
+    mqx(-AX + 0.06f, -AZ + 1.0f, AZ - 1.0f, 5.4f, 5.52f, 240, 180, 60); mqx(AX - 0.06f, -AZ + 1.0f, AZ - 1.0f, 5.4f, 5.52f, 240, 60, 160);
+    END();
+    /* the bar: counter, top shelf, bottles, stools and the bar-top rail */
+    box(-26.0f, 0, -12.0f, -22.0f, 1.05f, 12.0f, 60, 30, 40); box(-26.1f, 1.05f, -12.1f, -21.9f, 1.12f, 12.1f, 200, 150, 90);
+    box(-26.4f, 0, -13.0f, -25.8f, 3.0f, 13.0f, 40, 20, 30);
+    for (int i = 0; i < 4; i++) box(-26.2f, 1.4f + i * 0.45f, -12.0f, -25.9f, 1.48f + i * 0.45f, 12.0f, 120, 90, 60);
+    for (int i = 0; i < 12; i++) { float z = -10.2f + i * 1.8f; box(-26.0f, 1.52f + (i & 1) * 0.45f, z - 0.12f, -25.75f, 1.95f + (i & 1) * 0.45f, z + 0.12f, 60 + (i * 37) % 140, 140 + (i * 53) % 100, 80 + (i * 29) % 120); }
+    for (int i = 0; i < 6; i++) { float z = -10.0f + i * 4.0f; box(-21.2f, 0, z - 0.28f, -20.6f, 0.72f, z + 0.28f, 150, 40, 60); box(-21.35f, 0.72f, z - 0.32f, -20.45f, 0.80f, z + 0.32f, 220, 170, 110); }
+    box(-24.05f, 1.10f, -12.0f, -23.95f, 1.20f, 12.0f, 214, 218, 232);
+    for (int i = 0; i < 5; i++) box(-24.04f, 1.05f, -11.0f + i * 5.4f, -23.96f, 1.10f, -10.9f + i * 5.4f, 70, 74, 84);
+    /* the stage: raised deck at x 16..30, z 0..14 with a neon lip, curtain backdrop and grind rails */
+    box(16.0f, 0, 0.0f, 30.0f, 0.6f, 14.0f, 54, 26, 44);
+    box(16.0f, 0.54f, -0.05f, 30.0f, 0.62f, 0.0f, 255, 60, 170); box(15.95f, 0.0f, 0.0f, 16.02f, 0.6f, 14.0f, 255, 60, 170);
+    box(14.8f, 0, 14.0f, 30.4f, 5.2f, 14.5f, 34, 16, 30);
+    BIND(0); BEGIN(GL_QUADS);
+    for (int i = 0; i < 10; i++) mqz(14.42f, 15.6f + i * 1.46f, 16.9f + i * 1.46f, 0.6f, 4.6f, (i & 1) ? 128 : 96, 16, (i & 1) ? 44 : 32);
+    END();
+    txt_mir = 1; txt_lm = 0; sign_text(22.6f, 2.9f, 14.38f, 0.14f, "LEATHER AND LACE", 255, 120, 180); txt_mir = 0;
+    box(16.0f, 1.15f, -0.05f, 30.0f, 1.25f, 0.05f, 214, 218, 232); box(15.95f, 1.15f, 0.0f, 16.05f, 1.25f, 14.0f, 214, 218, 232); box(29.95f, 1.15f, 0.0f, 30.05f, 1.25f, 14.0f, 214, 218, 232);
+    for (int i = 0; i < 5; i++) { box(16.0f + i * 3.4f, 0.6f, -0.04f, 16.08f + i * 3.4f, 1.15f, 0.04f, 70, 74, 84); box(15.96f, 0.6f, 0.6f + i * 2.8f, 16.04f, 1.15f, 0.68f + i * 2.8f, 70, 74, 84); box(29.96f, 0.6f, 0.6f + i * 2.8f, 30.04f, 1.15f, 0.68f + i * 2.8f, 70, 74, 84); }
+    sign_text(0, 2.5f, AZ - 0.1f, 0.22f, "LEATHER AND LACE", 255, 140, 190);
 }
 
 /* ---- prerendered ramp surface: skatelite / plywood panels with seams, screws, grain and tyre-scuff wear. Painted once at boot, 64x64, 8-bit paletted. */
@@ -918,7 +1159,8 @@ static void build_park(void)
     }
     if (tRamp < 0) tRamp = make_ramp_tex();
     int tS = tSkyL, tL = tLandL;
-    if (is_mall) tS = tL = 0;
+    if (is_room || is_mountain) tS = 0;      /* the mountain trail uses the park's own sky gradient, not the city skyline texture */
+    if (is_new) tL = 0;
     load_landmarks();
     lm_which = CAMP_N ? (CAMP_I & 3) : (CF.park & 3);
     rec_begin();
@@ -963,16 +1205,16 @@ static void build_park(void)
         C(K->sky0[0], K->sky0[1], K->sky0[2]); V(ax, -1, az); V(bx, -1, bz); C(K->sky1[0], K->sky1[1], K->sky1[2]); V(bx, 30, bz); V(ax, 30, az);
     }
     g_mark[1] = g_reclen;
-    for (int i = 0; i < (tS || is_mall ? 0 : 14); i++) {                                              // far skyline
+    for (int i = 0; i < (tS || is_new ? 0 : 14); i++) {                                              // far skyline
         float x0 = -38.0f + i * 5.43f, h = 8 + ((i * 37) % 11) * 1.6f, bw = 5.0f, bz = 38.5f;
         int g = 70 + (i * 23) % 40;
         C(g, g + 8, g + 30); V(x0, 0, -bz); V(x0 + bw, 0, -bz); V(x0 + bw, h, -bz); V(x0, h, -bz);
         C(g - 10, g, g + 24); V(x0, 0, bz); V(x0 + bw, 0, bz); V(x0 + bw, h * 0.8f, bz); V(x0, h * 0.8f, bz);
     }
-    if (!is_mall) { C(96, 110, 80); V(-39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, 39.0f); V(-39.0f, -0.02f, 39.0f); }   // grass beyond the walls
+    if (!is_new) { C(96, 110, 80); V(-39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, -39.0f); V(39.0f, -0.02f, 39.0f); V(-39.0f, -0.02f, 39.0f); }   // grass beyond the walls
     g_mark[2] = g_reclen;
     // smooth concrete slab: 1.5 m tiles with per-corner tone variation
-    for (int j = -5; j < (tL ? -5 : 5); j++) for (int i = -6; i < 6; i++) {
+    for (int j = -5; j < (tL || is_new ? -5 : 5); j++) for (int i = -6; i < 6; i++) {
         float x0 = i * (AX / 6.0f), z0 = j * ((AZ - 2.2f) / 5.0f);
         int h0 = (i * 7 + j * 13) & 7, h1 = (i * 11 + j * 5) & 7;
         C(K->slab[0] + h0 * 2, K->slab[1] + h0 * 2, K->slab[2] + h0 * 2); V(x0, 0, z0);
@@ -1054,8 +1296,8 @@ static void build_park(void)
     }
 
     g_mark[7] = g_reclen;
-    if (!is_mall) for (int i = 0; i < 6; i++) box((-16 + i * 3.0f) * KX, 0.005f, -11.5f * KZ, (-16 + i * 3.0f) * KX + 0.15f, 0.02f, -11.5f * KZ + 4.0f, 240, 240, 240);   // parking lines
-    if (!is_mall) for (int i = -3; i < 3; i++) box(i * 6.0f * KX - 0.02f, 0.004f, -10 * KZ, i * 6.0f * KX + 0.02f, 0.012f, 10 * KZ, 110, 110, 116);       // expansion joints
+    if (!is_new) for (int i = 0; i < 6; i++) box((-16 + i * 3.0f) * KX, 0.005f, -11.5f * KZ, (-16 + i * 3.0f) * KX + 0.15f, 0.02f, -11.5f * KZ + 4.0f, 240, 240, 240);   // parking lines
+    if (!is_new) for (int i = -3; i < 3; i++) box(i * 6.0f * KX - 0.02f, 0.004f, -10 * KZ, i * 6.0f * KX + 0.02f, 0.012f, 10 * KZ, 110, 110, 116);       // expansion joints
     g_mark[8] = g_reclen;
     for (int i = 0; i < K->nrail; i++) {                                       // rails: round-ish bars on posts
         const Rail *r = &K->rail[i];
@@ -1080,7 +1322,7 @@ static void build_park(void)
             box(o->x0 - 0.05f, o->h, o->z1 - 0.05f, o->x1 + 0.05f, o->h + 0.06f, o->z1 + 0.05f, 220, 180, 40);
         }
     }
-    if (!is_mall) {
+    if (!is_new) {
     g_mark[10] = g_reclen;
     // plaza walls with painted murals
     box(-AX - 0.3f, 0, -14 * KZ, -AX, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]); box(AX, 0, -14 * KZ, AX + 0.3f, 3, 14 * KZ, K->walls[0], K->walls[1], K->walls[2]);
@@ -1134,7 +1376,10 @@ static void build_park(void)
     }
     }
     g_mark[13] = g_reclen;
-    if (is_mall) { geo_mall(); lmx = lmz = 900; lux = 1; luz = 0; lvx = 0; lvz = 1; lm_su = lm_sh = 1; } else { level_dress(lm_which); landmarks(lm_which); }
+    if (is_new) {
+        if (is_mall) geo_mall(); else if (is_prison) geo_prison(); else if (is_mountain) geo_mountain(); else if (is_cinema) geo_cinema(); else geo_leather();
+        lmx = lmz = 900; lux = 1; luz = 0; lvx = 0; lvz = 1; lm_su = lm_sh = 1;
+    } else { level_dress(lm_which); landmarks(lm_which); }
     g_mark[14] = g_reclen;
     draw_extras();
     g_mark[15] = g_reclen;
@@ -1168,6 +1413,8 @@ static void skate_draw(void);
 #define GBN 5
 #define PICK_WORD "GABAGOOL"
 #endif
+/* the cinema level's five pick-ups are film reels instead of gabagool slices */
+static const char *pick_word(void) { return PICK_STYLE ? PICK_WORD : (is_cinema ? "FILM REELS" : "GABAGOOL"); }
 static float GB[GBN][3]; static unsigned gb_got; static int gb_n, gb_count;
 /* Second collectible trail: five green cash rolls on the outer line, 200 each and +2500 for all five. */
 #define CBN 5
@@ -1192,6 +1439,7 @@ static float gb_surf(float x, float z)
         else { float td = r->hd * 0.4f; h = adz < td ? r->h : r->h * (r->hd - adz) / (r->hd - td); }
         if (h > best) best = h;
     }
+    if (is_mountain) return best + sbase(z);
     return best;
 }
 /* Five slices a level, in one trail down the run. It used to be a ring round the area plus one over every rail and ramp (18),
@@ -1251,9 +1499,16 @@ static void gb_draw(void)
             box(-0.06f, 0.14f, -0.06f, 0.06f, 0.165f, 0.06f, 196, 200, 206);
         }
 #else
-        box(-0.34f, -0.025f, -0.22f, 0.34f, 0.025f, 0.22f, 214, 64, 78);              /* the slice: cured red meat */
-        box(-0.20f, 0.025f, -0.03f, 0.22f, 0.04f, 0.03f, 250, 226, 214);              /* fat marbling */
-        box(-0.28f, 0.025f, 0.10f, 0.10f, 0.04f, 0.14f, 250, 226, 214); box(-0.05f, 0.025f, -0.15f, 0.30f, 0.04f, -0.11f, 250, 226, 214);
+        if (is_cinema) {                            /* a film reel: two flanges, dark wound film and a gold hub (WP-7.150) */
+            box(-0.24f, -0.22f, -0.24f, 0.24f, -0.15f, 0.24f, 60, 60, 70);
+            box(-0.24f, 0.15f, -0.24f, 0.24f, 0.22f, 0.24f, 60, 60, 70);
+            box(-0.20f, -0.15f, -0.20f, 0.20f, 0.15f, 0.20f, 28, 24, 26);
+            box(-0.08f, -0.24f, -0.08f, 0.08f, 0.24f, 0.08f, 220, 180, 60);
+        } else {
+            box(-0.34f, -0.025f, -0.22f, 0.34f, 0.025f, 0.22f, 214, 64, 78);              /* the slice: cured red meat */
+            box(-0.20f, 0.025f, -0.03f, 0.22f, 0.04f, 0.03f, 250, 226, 214);              /* fat marbling */
+            box(-0.28f, 0.025f, 0.10f, 0.10f, 0.04f, 0.14f, 250, 226, 214); box(-0.05f, 0.025f, -0.15f, 0.30f, 0.04f, -0.11f, 250, 226, 214);
+        }
 #endif
         glPopMatrix(1);
     }
@@ -1275,7 +1530,7 @@ static void gb_collect(void)
         float dx = GB[i][0] - sx, dy = GB[i][1] - (sy + 0.9f), dz = GB[i][2] - sz;
         if (dx * dx + dy * dy + dz * dz < 2.0f) {
             gb_got |= 1u << i; gb_count++; score += 150; sfx_blip(1175, 90); sfx_blip(1568, 90);
-            if (gb_count == gb_n) { score += 3000; say(PICK_STYLE ? "ALL SIX PICKED UP! +3000" : "ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); say(b); }
+            if (gb_count == gb_n) { score += 3000; say(PICK_STYLE ? "ALL SIX PICKED UP! +3000" : is_cinema ? "ALL FILM REELS! +3000" : "ALL GABAGOOL! +3000"); } else { char b[40]; sprintf(b, "%s %d/%d", pick_word(), gb_count, gb_n); say(b); }
         }
     }
 }
@@ -1292,9 +1547,10 @@ static void cb_collect(void)
 /* things the skater cannot ride through at height y: obstacle blocks (unless he is above them) and the landmark building. */
 static int solid_at(float x, float z, float y, float m)
 {
-    for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - m && x < o->x1 + m && z > o->z0 - m && z < o->z1 + m && y < o->h - 0.1f) return oi + 1; }
-    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (b->floor != 1 && x > b->x0 - m && x < b->x1 + m && z > b->z0 - m && z < b->z1 + m && y < b->h - 0.1f) return 200 + i; }
-    for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa - m && x < w->xb + m && z > w->za - m && z < w->zb + m && y < xw_h(w, x, z, 0) - 0.25f) return 300 + i; }
+    float yr = y - sbase(z);                        /* mountain: blocks sit on the slope, so compare heights relative to it */
+    for (int oi = 0; oi < PK->nobs; oi++) { const Obst *o = &PK->obs[oi]; if (x > o->x0 - m && x < o->x1 + m && z > o->z0 - m && z < o->z1 + m && yr < o->h - 0.1f) return oi + 1; }
+    for (int i = 0; i < nXB; i++) { const XBox *b = &XB[i]; if (b->floor != 1 && x > b->x0 - m && x < b->x1 + m && z > b->z0 - m && z < b->z1 + m && yr < b->h - 0.1f) return 200 + i; }
+    for (int i = 0; i < nXW; i++) { const XWedge *w = &XW[i]; if (x > w->xa - m && x < w->xb + m && z > w->za - m && z < w->zb + m && yr < xw_h(w, x, z, 0) - 0.25f) return 300 + i; }
     float dx = x - lmx, dz = z - lmz, u = dx * lux + dz * luz, v = dx * lvx + dz * lvz;
     if (fabsf(u) < 4.6f * lm_su + m && v > -0.1f * lm_su - m && v < 2.3f * lm_su + m && y < 7.0f * lm_sh) return 100;
     return 0;
@@ -1328,7 +1584,7 @@ static void mrect(u16 *d, float xa, float za, float xb, float zb, u16 c)
 static void map_build(void)                       /* the area seen from above, drawn once per level and copied in on every HUD pass */
 {
     map_sg = cosf(PK->yaw / DEG) < 0 ? 1 : -1;      /* north-up for the way the skater faces at the start, like the camera sees it */
-    map_sc = is_mall ? 1.75f : 3.5f;                /* the mall is a 51 x 58 m building: fit its whole floor plan in the 128 x 116 map */
+    map_sc = (is_mall || is_new) ? 1.75f : 3.5f;     /* indoor and new levels are big: fit the whole plan in the 128 x 116 map */
     u16 *d = ui_back;
     fill_rect(d, MAPX - 2, MAPY - 2, MAPX + MAPW + 2, MAPY + MAPH + 2, RGB15(8, 8, 10));
     fill_rect(d, MAPX, MAPY, MAPX + MAPW, MAPY + MAPH, RGB15(PK->slab[0] * 2 / 5 >> 3, PK->slab[1] * 2 / 5 >> 3, PK->slab[2] * 2 / 5 >> 3));
@@ -1386,7 +1642,7 @@ static void skate_hud(void)
     }
     /* right column: score, gabagool, letters, cash, special / balance, buttons */
     draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));
-    sprintf(b, "%s %d/%d", PICK_WORD, gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 54, b, RGB15(31, 14, 22));
+    sprintf(b, "%s %d/%d", pick_word(), gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 54, b, RGB15(31, 14, 22));
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 65, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
     sprintf(b, "CASH %d/%d", cb_count, cb_n); draw_text(fb, font_ui_bin, BT_X0, 75, b, RGB15(12, 31, 16));
     if (grind >= 0 || manual) {
@@ -2020,8 +2276,170 @@ static void ov_text(const char *s, int x, int y, int sc, int r, int g, int b)
         glEnd();
     }
 }
+/* ---- WP-7.150 dynamic NPCs for the unlockable levels: cinema patrons, Leather and Lace leathermen, prison weight
+ * lifters and the SUV with Chris in it on Mountain Trail. Looks are built once in set_sk_look() via make_lv_npcs(). ---- */
+static Look pat_look[4], leather_look[5], lift_look[2], suv_look;
+#define PATRON_N 4
+typedef struct { float x0, z0, x1, z1, x, z, yaw, dir, speed, ph; } Patron;
+static Patron PT[PATRON_N];
+static void patrons_reset(void)
+{
+    static const float ax[PATRON_N] = { -6.4f, 6.4f, -22.0f, -22.0f };
+    static const float az[PATRON_N] = { 12.0f, 24.0f, 1.5f, 6.5f };
+    static const float bx[PATRON_N] = { -6.4f, 6.4f, 22.0f, 22.0f };
+    static const float bz[PATRON_N] = { 24.0f, 12.0f, 1.5f, 6.5f };
+    static const float sp[PATRON_N] = { 0.028f, 0.026f, 0.024f, 0.026f };
+    for (int k = 0; k < PATRON_N; k++) {
+        PT[k] = (Patron){ ax[k], az[k], bx[k], bz[k], ax[k], az[k], 0, 1, sp[k], k * 1.7f };
+        PT[k].yaw = atan2f(bx[k] - ax[k], bz[k] - az[k]) * DEG;
+    }
+}
+static void patrons_tick(void)
+{
+    for (int k = 0; k < PATRON_N; k++) {
+        Patron *s = &PT[k];
+        float tx = s->dir > 0 ? s->x1 : s->x0, tz = s->dir > 0 ? s->z1 : s->z0;
+        float dx = tx - s->x, dz = tz - s->z, dl = sqrtf(dx * dx + dz * dz);
+        if (dl < 0.08f) { s->dir = -s->dir; tx = s->dir > 0 ? s->x1 : s->x0; tz = s->dir > 0 ? s->z1 : s->z0; dx = tx - s->x; dz = tz - s->z; dl = sqrtf(dx * dx + dz * dz); }
+        if (dl > 0.001f) { float st = s->speed < dl ? s->speed : dl; s->x += dx / dl * st; s->z += dz / dl * st; s->yaw = atan2f(dx, dz) * DEG; }
+        s->ph += 0.10f + s->speed * 2.2f;
+        float px = s->x - sx, pz = s->z - sz;
+        if (!bail_t && px * px + pz * pz < 0.6f && fabsf(sy - sbase(s->z)) < 1.6f) { bail(); say("WATCH THE MOVIE!"); }
+    }
+}
+static void patrons_draw(void)
+{
+    int sv = wr_lod; wr_lod = 1;
+    for (int k = 0; k < PATRON_N; k++) {
+        const Patron *s = &PT[k]; Pose p; memset(&p, 0, sizeof p);
+        if (!npc_vis(s->x, s->z, 30.0f)) continue;
+        float h = pat_look[k].height, sw = sinf(s->ph);
+        p.torso = 3; p.hipy = 9 * sw; p.twist = -7 * sw; p.sh[0] = 22 * sw; p.sh[1] = -22 * sw; p.roll[0] = p.roll[1] = 9; p.el[0] = p.el[1] = 16;
+        solve_legs(&p, h, 0.985f * h, 22 * sw, -22 * sw, 5, 0); p.py += 0.02f * fabsf(sinf(s->ph));
+        glPushMatrix(); glTranslatef(s->x * SC, 0, s->z * SC);
+        draw_wrestler(&pat_look[k], 0, 0, s->yaw, &p, 44 + k);
+        glPopMatrix(1);
+    }
+    wr_lod = sv;
+}
+static void leather_dyn(void)
+{
+    static const float lx[5] = { 3.0f, -3.5f, 19.0f, 24.0f, -21.0f }, lz[5] = { 3.0f, -1.5f, 4.0f, 8.0f, 4.0f };
+    static const float ly[5] = { 0.0f, 0.0f, 0.6f, 0.6f, 0.0f }, lyaw[5] = { 20.0f, -160.0f, 180.0f, 180.0f, -90.0f };
+    int sv = wr_lod; wr_lod = 1;
+    for (int k = 0; k < 5; k++) {
+        Pose p; float h = leather_look[k].height;
+        if (k < 4) { float kk; int m = dancer_move(k + 1, &kk); dancer_move_pose(m, kk, h, &p); }
+        else {   /* at the bar: leaning on the counter with a drink */
+            float t = (float)frame * 0.05f, sw = sinf(t);
+            memset(&p, 0, sizeof p); p.torso = 8 + 2 * sw; p.head = -4 + 3 * sinf(t * 0.7f); p.bank = 2 * sw;
+            p.sh[0] = 55 + 6 * sw; p.roll[0] = 20; p.el[0] = 95; p.sh[1] = 20; p.roll[1] = 14; p.el[1] = 60;
+            solve_legs(&p, h, 0.985f * h, 6 + 3 * sw, 10 - 3 * sw, 10, 0);
+        }
+        if (!npc_vis(lx[k], lz[k], 32.0f)) continue;
+        glPushMatrix(); glTranslatef(lx[k] * SC, ly[k] * SC, lz[k] * SC);
+        draw_wrestler(&leather_look[k], 0, 0, lyaw[k], &p, 50 + k);
+        glPopMatrix(1);
+    }
+    wr_lod = sv;
+}
+static void prison_dyn(void)
+{
+    int sv = wr_lod; wr_lod = 1;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(8)); glBindTexture(0, 0);
+    for (int k = 0; k < 2; k++) {
+        float cx = 11.6f + k * 2.2f, cz = k ? 0.85f : -0.85f, t = frame * 0.085f + k * 2.1f, up = 0.5f + 0.5f * sinf(t);
+        Pose p; memset(&p, 0, sizeof p);
+        p.body = -90; p.head = 10; p.hip[0] = p.hip[1] = 16; p.kn[0] = p.kn[1] = 62;
+        p.sh[0] = 82 + 42 * up; p.sh[1] = 82 + 42 * up; p.el[0] = p.el[1] = 28; p.roll[0] = p.roll[1] = 8;
+        p.py = pose_ground(&lift_look[k], &p, 0.54f);
+        if (npc_vis(cx, cz, 32.0f)) {
+            glPushMatrix(); glTranslatef(cx * SC, 0, cz * SC);
+            draw_wrestler(&lift_look[k], 0, 0, 90, &p, 60 + k);
+            glPopMatrix(1);
+        }
+        /* the barbell in his hands, rising and falling with the press */
+        float by = 0.60f + 0.42f * up;
+        if (npc_vis(cx + 0.35f, cz, 32.0f)) {
+            glPushMatrix(); glTranslatef((cx + 0.35f) * SC, 0, cz * SC);
+            box(-0.03f, by, -0.62f, 0.03f, by + 0.06f, 0.62f, 160, 164, 176);
+            box(-0.09f, by - 0.16f, -0.62f, 0.09f, by + 0.22f, -0.48f, 30, 30, 36); box(-0.09f, by - 0.16f, 0.48f, 0.09f, by + 0.22f, 0.62f, 30, 30, 36);
+            box(-0.07f, by - 0.11f, -0.47f, 0.07f, by + 0.17f, -0.43f, 200, 60, 50); box(-0.07f, by - 0.11f, 0.43f, 0.07f, by + 0.17f, 0.47f, 200, 60, 50);
+            glPopMatrix(1);
+        }
+    }
+    wr_lod = sv;
+}
+static void mountain_dyn(void)
+{
+    float b = sbase(28.0f);   /* the SUV sits at z 25.5..30.2 on the slope, facing the bottom (+z) */
+    if (!npc_vis(0.0f, 28.0f, 40.0f)) return;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(8)); glBindTexture(0, 0);
+    /* dark green SUV: lower body, bonnet, roof, four pillars, bumpers, wheels and headlights; the sides are open so Chris shows */
+    box(-2.2f, b + 0.35f, 25.5f, 2.2f, b + 1.05f, 30.2f, 28, 76, 48);
+    box(-2.1f, b + 1.0f, 28.6f, 2.1f, b + 1.16f, 30.18f, 28, 76, 48);
+    box(-1.95f, b + 1.55f, 26.0f, 1.95f, b + 1.78f, 29.0f, 24, 66, 42);
+    box(-1.9f, b + 1.05f, 28.9f, -1.74f, b + 1.55f, 29.05f, 24, 66, 42); box(1.74f, b + 1.05f, 28.9f, 1.9f, b + 1.55f, 29.05f, 24, 66, 42);
+    box(-1.9f, b + 1.05f, 26.05f, -1.74f, b + 1.55f, 26.2f, 24, 66, 42); box(1.74f, b + 1.05f, 26.05f, 1.9f, b + 1.55f, 26.2f, 24, 66, 42);
+    box(-1.8f, b + 1.05f, 27.9f, -1.76f, b + 1.55f, 27.95f, 120, 170, 200); box(1.76f, b + 1.05f, 27.9f, 1.8f, b + 1.55f, 27.95f, 120, 170, 200);
+    box(-1.8f, b + 1.16f, 29.0f, 1.8f, b + 1.55f, 29.04f, 100, 150, 180);
+    box(-2.05f, b + 0.5f, 30.2f, -1.35f, b + 0.72f, 30.28f, 250, 240, 180); box(1.35f, b + 0.5f, 30.2f, 2.05f, b + 0.72f, 30.28f, 250, 240, 180);
+    box(-2.24f, b + 0.36f, 25.46f, 2.24f, b + 0.56f, 25.52f, 40, 40, 46); box(-2.24f, b + 0.36f, 30.2f, 2.24f, b + 0.56f, 30.26f, 40, 40, 46);
+    for (int i = 0; i < 4; i++) { float wx = (i & 1) ? 1.85f : -1.85f, wz = (i & 2) ? 29.3f : 26.4f; box(wx - 0.2f, b, wz - 0.52f, wx + 0.2f, b + 0.72f, wz + 0.52f, 14, 14, 16); }
+    /* Chris in the passenger seat, looking at the gap */
+    { Pose p; memset(&p, 0, sizeof p); float t = (float)frame * 0.06f;
+      p.hip[0] = p.hip[1] = 78; p.kn[0] = p.kn[1] = 84; p.torso = 6 + 2 * sinf(t); p.head = 4 + 6 * sinf(t * 1.3f);
+      p.sh[0] = 60; p.sh[1] = 60; p.el[0] = p.el[1] = 60; p.roll[0] = p.roll[1] = 8;
+      p.py = pose_ground(&suv_look, &p, b + 0.58f);
+      glPushMatrix(); glTranslatef(0.95f * SC, 0, 28.1f * SC);
+      draw_wrestler(&suv_look, 0, 0, 0, &p, 21);
+      glPopMatrix(1);
+    }
+}
+static void make_lv_npcs(void)
+{
+    static const u16 pt_top[4] = { RGB15(18, 10, 8), RGB15(6, 12, 20), RGB15(20, 18, 10), RGB15(26, 8, 20) };
+    static const u16 pt_pants[4] = { RGB15(6, 8, 14), RGB15(10, 8, 6), RGB15(5, 6, 10), RGB15(5, 6, 8) };
+    for (int i = 0; i < 4; i++) {
+        Look *d = &pat_look[i]; npc_look(d, 0, i % 4 + 1, 2, i % 4, 1, i == 2, 0, 0, 0, 0.97f + i * 0.015f, 1.0f + (i & 1) * 0.1f);
+        d->top = pt_top[i]; d->pants = pt_pants[i]; d->boots = RGB15(4, 4, 5); d->accent = RGB15(12, 10, 8);
+        d->hair = d->hair2 = RGB15(8, 5, 3); d->hairstyle = HAIR_SHORT; d->goatee = 0; d->fem = 0; d->bikini = 0; build_look_npc(d);
+    }
+    /* Leather and Lace: five big hairy leathermen. flags: 0 cap, 1 chaps, 2 short shorts, 3 chest hair; 0-2 bare chest, 3-4 dark vests */
+    static const float lb_bld[5] = { 1.38f, 1.25f, 1.46f, 1.32f, 1.40f }, lb_hgt[5] = { 1.00f, 0.97f, 1.03f, 0.99f, 1.01f };
+    static const u16 lb_pants[5] = { RGB15(6, 6, 8), RGB15(4, 4, 6), RGB15(9, 9, 12), RGB15(8, 6, 4), RGB15(5, 5, 6) };
+    static const u16 lb_hair[5] = { RGB15(10, 7, 4), RGB15(18, 13, 8), RGB15(6, 4, 3), RGB15(24, 18, 10), RGB15(4, 3, 3) };
+    static const u8 lb_hs[5] = { HAIR_SHORT, HAIR_CURLY, HAIR_SHORT, HAIR_MULLET, HAIR_SHORT };
+    for (int i = 0; i < 5; i++) {
+        Look *d = &leather_look[i]; npc_look(d, 0, 1 + (i & 3), 0, 0, 1, i == 2 ? 2 : (i & 1), 0, 0, 0, lb_hgt[i], lb_bld[i]);
+        d->skin = i & 1 ? RGB15(28, 21, 16) : RGB15(30, 23, 17);
+        d->pants = lb_pants[i]; d->top = i < 3 ? d->skin : RGB15(5, 5, 7); d->boots = RGB15(4, 4, 5); d->accent = RGB15(8, 8, 10);
+        d->hair = lb_hair[i]; d->hair2 = lb_hair[i]; d->hairstyle = lb_hs[i]; d->fem = 0; d->bikini = 0;
+        d->chest_hair = i < 3 ? 1 : 0; d->hat = (i == 1 || i == 4); d->chaps = i == 0; d->shorts = i == 2; d->sleeveless = 1;
+        d->vest = i >= 3 ? 1 : 0;
+        build_look_npc(d);
+    }
+    /* prison weight lifters: two inmates in grey-blue uniforms */
+    for (int i = 0; i < 2; i++) {
+        Look *d = &lift_look[i]; npc_look(d, 0, 2 + i, 0, 1, 1, 0, 0, 0, 0, 1.0f + i * 0.02f, 1.18f);
+        d->top = RGB15(10, 14, 20); d->pants = RGB15(10, 14, 20); d->boots = RGB15(5, 5, 6); d->accent = RGB15(6, 9, 13);
+        d->hair = d->hair2 = RGB15(8, 6, 4); d->hairstyle = HAIR_SHORT; d->fem = 0; d->bikini = 0; d->goatee = 0; build_look_npc(d);
+    }
+    /* Chris in the SUV passenger seat (Mountain Trail) */
+    { Look *d = &suv_look; npc_look(d, 0, 2, 1, 1, 1, 1, 3, 2, 4, 1.0f, 1.10f);
+      d->top = RGB15(3, 3, 4); d->pants = RGB15(5, 8, 15); d->boots = RGB15(4, 4, 5); d->accent = RGB15(20, 20, 22);
+      d->hair = d->hair2 = RGB15(12, 8, 5); d->hairstyle = HAIR_SHORT; d->goatee = 1; d->fem = 0; d->bikini = 0; build_look_npc(d); }
+}
 static void trick_overlay(void)
 {
+    if (ivy_t > 0) {                             /* poison ivy: the controls itch for half a second */
+        ov_font_init(); if (ov_font_tex <= 0) return;
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glBindTexture(0, ov_font_tex); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(7));
+        int w = text_width(font_ui_bin, "POISON IVY IS ITCHY"); int sc = w * 2 <= 240 ? 2 : 1;
+        ov_text("POISON IVY IS ITCHY", (256 - w * sc) / 2 < 4 ? 4 : (256 - w * sc) / 2, sc == 2 ? 146 : 156, sc, 255, 70, 60);
+        glBindTexture(0, 0); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        return;
+    }
     int half = (air && !bail_t && grind < 0) ? (int)(fabsf(spin) + 132.0f) / 180 : 0;
     if (!call_t && !combo_n && !half) return;
     char l1[64] = "", l2[64] = "";
@@ -2076,7 +2494,8 @@ static void skate_draw(void)
      * tree canopies (3.5 m) instead. */
     float cdist = CAM_DIST[cst], chgt = CAM_HGT[cst];
     if (AX > 20) { cdist *= 0.88f; chgt *= 0.85f; }   /* big levels: ride closer and lower, so the skater fills the screen */
-    float ox = -fx * cdist, oz = -fz * cdist, cy = sy * 0.6f + chgt;   /* the old follow height, now bounded and occlusion-aware */
+    float gbase = sbase(sz);                                             /* Mountain Trail: the ground tilts, so the camera rides above the slope under the skater */
+    float ox = -fx * cdist, oz = -fz * cdist, cy = gbase + (sy - gbase) * 0.6f + chgt;   /* the old follow height, now bounded and occlusion-aware */
     if (cy < chgt) cy = chgt;
     float lim = 1.0f;                    /* pull the camera in along its own line of sight instead of sliding it sideways */
     if (ox < -1e-4f) { float t = (-(AX - 2.6f) - sx) / ox; if (t < lim) lim = t; }
@@ -2096,7 +2515,7 @@ static void skate_draw(void)
     if (cam_on) { cam_x = cam_p[0]; cam_z = cam_p[2]; float dx = cam_t[0] - cam_p[0], dz = cam_t[2] - cam_p[2], l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
     else { cam_x = cx; cam_z = cz; float dx = sx - cx, dz = sz - cz, l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
-    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (sy * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
+    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (gbase + (sy - gbase) * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
     glCallList(scene ? dl_scene[scene] : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
@@ -2116,6 +2535,10 @@ static void skate_draw(void)
     }
     if (!scene) { gb_draw(); cb_draw(); }
     if (!scene && is_mall) { mall_dyn(); guards_draw(); shoppers_draw(); }
+    if (!scene && is_cinema) patrons_draw();
+    if (!scene && is_leather) leather_dyn();
+    if (!scene && is_prison) prison_dyn();
+    if (!scene && is_mountain) mountain_dyn();
     if (!scene && CAMP_N && CAMP_I == 2) walkers_draw();
     lights_on();
     float h = skater->height;
@@ -2382,7 +2805,8 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
         if (i == g_last && g_left) continue;          /* the rail just left: ride away from it before it can catch again */
         if (still_t && r->kind == 2) continue;        /* just dropped in: do not grab the same coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
-        if (px * px + pz * pz < (held ? 0.9f : 3.4f) && sy > r->h - 1.2f && sy < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
+        float rsb = sbase(sz);
+        if (px * px + pz * pz < (held ? 0.9f : 3.4f) && sy - rsb > r->h - 1.2f && sy - rsb < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: never stuck on the spot */
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
@@ -2431,7 +2855,8 @@ static int cope_catch(u32 kh)
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz, d2 = px * px + pz * pz;
         if (wantx) { if (vy > -0.02f || d2 > 1.0f) continue; }   /* held X: the coping on the way down, and only near it */
         else if (!(vy <= 0.01f && d2 < 0.05f && !vert)) continue;   /* board on the pipe and coming down */
-        if (sy < r->h - (wantx ? 1.0f : 0.35f) || sy > r->h + (wantx ? 0.75f : 0.9f)) continue;
+        float rsb = sbase(sz);
+        if (sy - rsb < r->h - (wantx ? 1.0f : 0.35f) || sy - rsb > r->h + (wantx ? 0.75f : 0.9f)) continue;
         grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0; vy = 0;
         if (spd < 0.12f) spd = 0.12f;                         /* on the coping he always travels: never stuck on the spot */
         gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
@@ -2463,7 +2888,7 @@ static void land(void)
     /* Tony Hawk's landing rule: a spin never bails. Only a flip that is nowhere near round puts you down; a spin
      * that comes up short just scores fewer half turns. This used to bail a spin more than 72 degrees off square,
      * which at a fast spin rate was one frame of timing. */
-    if (err > 70 + SV.st[2] * 6) { bail(); return; }
+    if (err > 70 + SVST[2] * 6) { bail(); return; }
     /* Four landing clips, as Proving Ground has them (LAND, HIGH_LANDING, LANDMANUAL, CROUCHEDLAND). The clip comes
      * from what happened, not from one pose for every landing: a big drop absorbs deeper and stays down longer, a
      * landing out of a manual keeps the nose up, a landing with B held stays crouched. 40 air frames is about the
@@ -2474,11 +2899,13 @@ static void land(void)
     /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus. The grade is the
      * flip error, as the reference has it: a spin never bails and never makes a landing sloppy, so the spin only
      * nudges the grade by a fifth of a step instead of a step of its own. */
-    if (ah > 12 && combo_n) { float q = err / (70.0f + SV.st[2] * 6) + sp / 400.0f;
+    if (ah > 12 && combo_n) { float q = err / (70.0f + SVST[2] * 6) + sp / 400.0f;
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     /* The mall balcony drop: off the upper deck and down onto the concourse or food court is its own gap trick. */
     if (is_mall && mall_drop) { if (sy < 2.0f) add_trick("BALCONY GAP", 1500); mall_drop = 0; }
+    /* Leather and Lace: land a real air on the lit dance floor in the middle of the club (WP-7.150) */
+    if (is_leather && ah > 6 && fabsf(sx) < 8.0f && fabsf(sz) < 8.0f) add_trick("DANCE FLOOR", 300);
     /* The spin is named with the trick it was made with, as the reference scoreboard does: 540 KICKFLIP, 360
      * HEELFLIP, 720 INDY. With no trick it is a plain 540 SPIN. It also pays the reference's spin multiplier:
      * 180 1.5x, 360 2x, 540 3x, 720 5x, 900 9x, and two more for every half turn past that. */
@@ -2504,12 +2931,29 @@ static void land(void)
     board_reset(); if (!fromvert) yawvis = yaw; bank_t = ln_air ? 30 : 14; land_win = 1; rev_t = (fromvert || fabsf(sz) >= 11.5f) ? 22 : 0;
 }
 
-static int skater_sel, look_dirty, ending_on, lv_full, ending_seen;     /* 0 Tony, 1 Junior, 2 Paulie, 3 Chris, 4 Vito */
-/* The crew starts with Tony alone. Every slice of gabagool in a level unlocks one more skater, and all four levels
- * open the mall (level 5). The bits live in the top half of SV.full, so an older save still loads. */
-static int gb_full;
-static int sk_unlocked(void) { int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; return n > 5 ? 5 : n; }
-static int levels_open(void) { int n = CAMP_N > 0 ? CAMP_N : 1; if (n > 4 && (gb_full & 15) != 15) n = 4; return n; }
+/* The crew starts with Tony alone. All gabagool in one of the first four levels unlocks one more skater (Junior,
+ * Paulie, Chris, Vito); all four of them skating the first five levels to the results screen opens the four new
+ * levels (5 Penitentiary, 6 Mountain Trail, 7 Movie Theater, 8 Leather and Lace), and once all four are open Adriana
+ * (5) and Feech (6) unlock too. */
+static int sk_has5(int sk) { int b = (sk - 1) * 5; return ((sk_done >> b) & 31) == 31; }
+static int sk_unlocked(void)
+{
+    int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; if (n > 5) n = 5;
+    if (sk_has5(1) && sk_has5(2) && sk_has5(3) && sk_has5(4)) n = 7;
+    return n;
+}
+/* levels open in order: 0..3 neighbourhoods, 4 mall after all four are clean, 5..8 after Junior, Paulie, Chris and Vito
+ * each skated the first five levels to the results screen. */
+static int levels_open(void)
+{
+    int n = CAMP_N > 0 ? CAMP_N : 1;
+    if (n > 4 && (lv_full & 15) != 15) n = 4;
+    if (n > 5 && !sk_has5(1)) n = 5;
+    if (n > 6 && !sk_has5(2)) n = 6;
+    if (n > 7 && !sk_has5(3)) n = 7;
+    if (n > 8 && !sk_has5(4)) n = 8;
+    return n;
+}
 /* Load one save slot into the live career fields, or start an empty career for an unused slot. */
 static void sv_load_slot(int i)
 {
@@ -2517,10 +2961,11 @@ static void sv_load_slot(int i)
     activeSlot = i; menuSlot = i;
     if (sv_ram_ok[i]) memcpy(&SV, sv_ram[i], sizeof SV);
     else { memset(&SV, 0, sizeof SV); SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV); }
-    for (int k = 0; k < 8; k++) if (SV.st[k] > 5) SV.st[k] = 5;
-    if (sv_spent() > sv_earned()) memset(SV.st, 0, sizeof SV.st);
-    lv_full = SV.full & 15; gb_full = (SV.full >> 4) & 15; ending_seen = SV.ending;
-    { int old_sel = skater_sel; skater_sel = SV.skater % 5; if (skater_sel >= sk_unlocked()) skater_sel = 0; if (skater_sel != old_sel) look_dirty = 1; }
+    sv_st_unpack(SV.stb);
+    lv_full = sv_clean_bits(); gb_full = sv_gab_bits(); ending_seen = (SV.flags >> 3) & 1;
+    sk_done = SV.skdone[0] | ((u32)SV.skdone[1] << 8) | ((u32)SV.skdone[2] << 16); sk_done &= 0xFFFFF;
+    if (sv_spent() > sv_earned()) memset(SVST, 0, sizeof SVST);
+    { int old_sel = skater_sel; skater_sel = SV.flags & 7; if (skater_sel > 6) skater_sel = 0; if (skater_sel >= sk_unlocked()) skater_sel = 0; if (skater_sel != old_sel) look_dirty = 1; }
 }
 /* The cutscene ending: after Waste Management, after any run once all four levels are clean, or
  * once every level has all its gabagool (the owner's "all letters and all gabagool" save). */
@@ -2529,12 +2974,12 @@ static int ending_due(void)
     return CAMP_N >= 4 && !ending_seen && (CAMP_I == 3 || (lv_full & 15) == 15 || (gb_full & 15) == 15);
 }
 static Look sk_look;
-static const unsigned short *const SKFACE_TAB[5] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4 };
-static const unsigned short *const SKPORTRAIT_TAB[5] = { SKPORTRAIT_0, SKPORTRAIT_1, SKPORTRAIT_2, SKPORTRAIT_3, SKPORTRAIT_4 };
+static const unsigned short *const SKFACE_TAB[7] = { SKFACE_0, SKFACE_1, SKFACE_2, SKFACE_3, SKFACE_4, SKFACE_5, SKFACE_6 };
+static const unsigned short *const SKPORTRAIT_TAB[7] = { SKPORTRAIT_0, SKPORTRAIT_1, SKPORTRAIT_2, SKPORTRAIT_3, SKPORTRAIT_4, SKPORTRAIT_5, SKPORTRAIT_6 };
 static int sk_face_tex(int who)
 {
-    static int ftex[5];
-    if (who < 0 || who > 4) who = 0;
+    static int ftex[7];
+    if (who < 0 || who > 6) who = 0;
     if (!ftex[who]) ftex[who] = load_tex(SKFACE_TAB[who], SKFACE_W, SKFACE_W, 1);   /* direct 16-bit texture (cached: 32 KB each) */
     return ftex[who];
 }
@@ -2544,7 +2989,7 @@ static int sk_face_tex(int who)
  * dark swept-back hair with silver wings at the sides. */
 static void crew_style(Look *lk, int who)
 {
-    if (who < 0 || who > 4) who = 0;
+    if (who < 0 || who > 6) who = 0;
     memset(lk, 0, sizeof *lk);
     switch (who) {
     case 1: /* Junior: bald, big thick glasses, brown cardigan */
@@ -2559,6 +3004,13 @@ static void crew_style(Look *lk, int who)
     case 4: /* Vito: big, mint pastel polo, beige slacks, gold chain, brown hair */
         lk->build = 1.58f; lk->height = 1.02f; lk->top = RGB15(20, 29, 25); lk->pants = RGB15(25, 23, 17); lk->boots = RGB15(12, 8, 5);
         lk->accent = RGB15(31, 25, 3); lk->skin = RGB15(27, 20, 15); lk->hair = lk->hair2 = RGB15(13, 9, 5); lk->hairstyle = HAIR_SHORT; break;
+    case 5: /* Adriana: long brown curls with blonde highlights, red tennis outfit, white shoes (WP-7.150) */
+        lk->build = 0.88f; lk->height = 0.94f; lk->fem = 1; lk->top = RGB15(31, 6, 8); lk->pants = RGB15(31, 10, 12); lk->boots = RGB15(30, 30, 30);
+        lk->accent = RGB15(31, 25, 3); lk->skin = RGB15(30, 23, 18); lk->hair = RGB15(14, 8, 4); lk->hair2 = RGB15(28, 22, 10); lk->hairstyle = HAIR_LONG;
+        lk->bikini = 1; lk->shorts = 1; lk->sleeveless = 1; break;
+    case 6: /* Feech: older man, thick white hair, brown and charcoal clothes (WP-7.150) */
+        lk->build = 1.15f; lk->height = 0.96f; lk->top = RGB15(16, 12, 8); lk->pants = RGB15(10, 10, 12); lk->boots = RGB15(7, 5, 4);
+        lk->accent = RGB15(11, 8, 5); lk->skin = RGB15(27, 20, 15); lk->hair = lk->hair2 = RGB15(29, 29, 27); lk->hairstyle = HAIR_SHORT; break;
     default: /* Tony: heavy build, white polo, black slacks, brown hair, clean-shaven, gold chain */
         lk->build = 1.44f; lk->height = 0.99f; lk->top = RGB15(30, 30, 30); lk->pants = RGB15(6, 6, 9); lk->boots = RGB15(5, 5, 7);
         lk->accent = RGB15(31, 24, 4); lk->skin = RGB15(29, 22, 16); lk->hair = lk->hair2 = RGB15(14, 9, 5); lk->hairstyle = HAIR_SHORT; break;
@@ -2576,7 +3028,7 @@ static void set_sk_look(void)
     else npc_look(&sk_look, CF.sex, CF.skin, CF.hair, CF.hairc, CF.eyes, CF.beard, CF.top, CF.pants, CF.boots, CF.height, CF.build);
     build_look(&sk_look);
     skater = &sk_look;
-    make_dancers(); make_walkers(); make_guards();
+    make_dancers(); make_walkers(); make_guards(); make_lv_npcs();
 }
 /* the campaign record or the free-skate park, with its rails - shared by the game and the title's attract mode */
 static void load_park(void)
@@ -2591,16 +3043,25 @@ static void load_park(void)
         rl[nrl++] = (Rail){ -8.6f, -19.0f, -8.6f, 25.8f, 4.2f, 0 }; rl[nrl++] = (Rail){ 8.6f, -19.0f, 8.6f, 25.8f, 4.2f, 0 };
         rl[nrl++] = (Rail){ -14.6f, -19.0f, -8.6f, -19.0f, 4.2f, 0 }; rl[nrl++] = (Rail){ 8.6f, -19.0f, 14.6f, -19.0f, 4.2f, 0 };
     }
+    if (is_prison) {   /* the four pool coping bars (kind 2: chain them with X held at the corners) */
+        rl[nrl++] = (Rail){ -18.0f, -4.0f, -2.0f, -4.0f, 0.86f, 2 }; rl[nrl++] = (Rail){ -18.0f, 8.0f, -2.0f, 8.0f, 0.86f, 2 };
+        rl[nrl++] = (Rail){ -18.0f, -4.0f, -18.0f, 8.0f, 0.86f, 2 }; rl[nrl++] = (Rail){ -2.0f, -4.0f, -2.0f, 8.0f, 0.86f, 2 };
+    }
+    if (is_mountain) for (int i = 0; i < 8 && nrl < 16; i++) rl[nrl++] = MRAIL[i];   /* five logs and three guardrails */
+    if (is_leather) {   /* the bar-top rail and the three rails round the stage */
+        rl[nrl++] = (Rail){ -24.0f, -12.0f, -24.0f, 12.0f, 1.15f, 0 };
+        rl[nrl++] = (Rail){ 16.0f, 0.0f, 30.0f, 0.0f, 1.20f, 0 }; rl[nrl++] = (Rail){ 16.0f, 0.0f, 16.0f, 14.0f, 1.20f, 0 }; rl[nrl++] = (Rail){ 30.0f, 0.0f, 30.0f, 14.0f, 1.20f, 0 };
+    }
 }
 static int sv_commit_run(int *newrec_out)
 {
     int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
     int newrec = 0;
+    if (CAMP_N && CAMP_I < 5 && skater_sel >= 1 && skater_sel <= 4) sk_done |= 1u << ((skater_sel - 1) * 5 + CAMP_I);   /* WP-7.150: this unlockable skater skated this level to the results */
     if (CAMP_N && CAMP_I < 4 && letters == 127 && gb_n && gb_count == gb_n) lv_full |= 1 << CAMP_I;
     if (CAMP_N && CAMP_I < 4 && gb_n && gb_count == gb_n) gb_full |= 1 << CAMP_I;      /* all gabagool: unlock a skater */
     if ((u32)score > SV.hi[li]) { SV.hi[li] = score; newrec = 1; }
     for (int i = 0; i < 3; i++) if (goal_done[i]) SV.goals[li] |= 1 << i;
-    SV.full = (u8)((lv_full & 15) | ((gb_full & 15) << 4)); SV.ending = ending_seen; SV.skater = skater_sel;
     sv_save();
     if (newrec_out) *newrec_out = newrec;
     return newrec;
@@ -2621,7 +3082,7 @@ static int skate_game(void)
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
     still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;
-    gap_in = -1; mall_drop = 0; walkers_reset(); shoppers_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
+    gap_in = -1; mall_drop = 0; ivy_t = 0; walkers_reset(); shoppers_reset(); patrons_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
     int overtime = 0;
     /* THPS: when the clock hits zero the run ends once the combo in progress lands (or bails), not in mid-air (cap 10 s) */
@@ -2629,6 +3090,11 @@ static int skate_game(void)
         frame++; if (timer > 0) { if (--timer == 0 && (air || grind >= 0 || manual || combo_n)) say("TIME UP - FINISH IT"); } else overtime++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held(), ku = keysUp();
+        if (ivy_t > 0) {                             /* poison ivy: random buttons press themselves for 30 frames */
+            ivy_t--; u32 rv = rh((u32)frame * 2654435761u + 7u);
+            static const u32 IB[8] = { KEY_B, KEY_Y, KEY_A, KEY_X, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT };
+            for (int q = 0; q < 2; q++) { u32 bt = IB[(rv >> (q * 5)) & 7]; kd |= bt & ~kh; kh |= bt; }
+        }
                 if (kd & KEY_START) {                                    /* THPS pause: START resumes, SELECT ends the run, menu has SAVE GAME and RETURN TO MENU */
             sfx_stop_loop();
             char pb[80], pmsg[40] = ""; int psel = 0, pdirty = 1, pact = 0;
@@ -2714,11 +3180,11 @@ static int skate_game(void)
             /* Three separate meters, as in Proving Ground: a rail, a lip and a manual each keep their own balance and
              * their own stat, so one can be strong and another weak on the same character. The lip used to share the
              * rail meter, so the two wobbled together and no stat could tell them apart. */
-            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f * (1.0f + 0.10f * SV.st[6]); lbal += lvel; }
-            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SV.st[5]); gbal += gvel; }
+            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f * (1.0f + 0.10f * SVST[6]); lbal += lvel; }
+            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SVST[5]); gbal += gvel; }
             combo_pts += IS_LIP(gtype) ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
-            sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h;
+            sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h + sbase(sz);
             if (special_on) special_on--;
             /* UP / DOWN on a rail steps to the next grind instead of waiting to come off it: 50-50, nose, 5-0, boardslide, ... */
                             if (gtype < 15 && (kd & KEY_UP)) { gtype = (gtype + 1) % 15; add_trick(gname(gtype), gpts(gtype)); }
@@ -2736,13 +3202,28 @@ static int skate_game(void)
             if (gtap_t) gtap_t--;
             if (IS_LIP(gtype)) {                            /* lip trick: hold the balance; A, or the time running out, drops in */
                 if ((kd & K_GRAB) && !hp_done) { int old = gtype; gtype = LIP_SET + 5; lbal = 0; lvel = 0; hp_done = 1; if (old != LIP_SET + 5) add_trick(gname(LIP_SET + 5), gpts(LIP_SET + 5)); }   /* A in a stall: switch to the handplant pose */
-                if (fabsf(lbal) > 1.3f + 0.09f * SV.st[6]) bail();   /* LIP BALANCE holds the pose: 1.3 now, 1.75 at five points */
+                if (fabsf(lbal) > 1.3f + 0.09f * SVST[6]) bail();   /* LIP BALANCE holds the pose: 1.3 now, 1.75 at five points */
                 else if ((ku & K_OLLIE) || (kd & K_OLLIE) || (kd & KEY_X) || stall_t >= 40) { grind = -1; air = 1; vert = 1; vturn_done = 1; air_t = 0; vy = 0.03f; spin = 0; spd = 0.09f; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; sz = sz > 0 ? AZ - 2.3f : -(AZ - 2.3f); vz_air = sz > 0 ? -0.02f : 0.02f; add_misc(2); still_t = 20; }   /* ACID DROP */
             }
-            else if (fabsf(gbal) > 1.8f + 0.09f * SV.st[5]) bail();   /* RAIL BALANCE: 1.8 now, 2.25 at five points */
+            else if (fabsf(gbal) > 1.8f + 0.09f * SVST[5]) bail();   /* RAIL BALANCE: 1.8 now, 2.25 at five points */
             else if (IS_RAIL(gtype) && (kd & K_FLIP)) {                   /* flip out of the grind: keep rolling the way the rail runs */
                 grind = -1; air = 1; air_t = 0; vy = 0.2f; spin = 0; vert = 0; spd = spd < 0.1f ? 0.1f : spd; yawvis = yaw; board_reset(); ln_air = 1;
                 if (dirx) { bt[1] = 360 * dirx; add_trick("GRIND SHOVE-IT OUT", 120); } else { bt[2] = 360; add_trick("GRIND KICKFLIP OUT", 140); }
+            }
+            else if (r->kind == 2 && (kh & KEY_X) && (t <= 0.0f || t >= 1.0f)) {   /* pool coping: hold X at the end to chain onto the next coping bar */
+                int best = -1; float bd = 0.85f * 0.85f;
+                for (int ri = 0; ri < NRAIL && ri < nrl; ri++) { const Rail *o = &RAILS[ri]; if (o->kind != 2 || ri == grind) continue;
+                    float d0x = o->x0 - sx, d0z = o->z0 - sz, d1x = o->x1 - sx, d1z = o->z1 - sz, d0 = d0x * d0x + d0z * d0z, d1 = d1x * d1x + d1z * d1z, dm = d0 < d1 ? d0 : d1;
+                    if (dm < bd) { bd = dm; best = ri; }
+                }
+                if (best >= 0) {
+                    const Rail *o = &RAILS[best]; float orx = o->x1 - o->x0, orz = o->z1 - o->z0, olen = sqrtf(orx * orx + orz * orz);
+                    float d0x = o->x0 - sx, d0z = o->z0 - sz, d1x = o->x1 - sx, d1z = o->z1 - sz;
+                    grind = best; gpos = (d0x * d0x + d0z * d0z) < (d1x * d1x + d1z * d1z) ? 0 : (olen > 0.05f ? olen - 0.02f : 0);
+                    gbal = 0; gvel = 0; lbal = 0; lvel = 0; stall_t = 0; g_last = -1; g_left = 0;
+                    gdir = 1; if (gtype >= LIP_SET) gtype = 0;
+                    yaw = atan2f(orx, orz) * DEG; yawvis = yaw;
+                } else { grind = -1; air = 1; air_t = 0; vy = 0; vert = 0; yawvis = yaw; ln_air = 1; }
             }
             else if (t < 0 || t > 1 || (ku & K_OLLIE) || (kd & K_OLLIE)) {
                 int pop = ((ku | kd) & K_OLLIE) != 0;
@@ -2758,6 +3239,7 @@ static int skate_game(void)
                 // ----- on the ground / ramp surface
                 float gx, gz; float gy = surf(sx, sz, &gx, &gz);
                 sy = gy; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].esc) sz += XW[wi].esc * 0.045f; }      /* escalators carry you */
+                if (is_mountain) for (int q = 0; q < 3; q++) if (sx > IVY[q][0] && sx < IVY[q][2] && sz > IVY[q][1] && sz < IVY[q][3]) { if (ivy_t <= 0) say("POISON IVY!"); ivy_t = 30; spd *= 0.90f; }
                 /* Turn rate: 1.76 degrees a frame. Measured on Proving Ground by holding the left d-pad while rolling at the
                  * top speed and reading the heading of travel off the two 16.16 position words: a steady 1.756 degrees a
                  * frame with the speed unchanged. It was 3.2 here, nearly twice as quick as the reference. */
@@ -2780,7 +3262,7 @@ static int skate_game(void)
                     if (!manual && spd > 0.008f && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0; hold_t = 0;
                         { const Trick *mt = trick_nth(TT_MANUAL, manual > 0 ? 0 : 1); if (mt) add_trick(mt->name, mt->pts); } }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
-                        mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * (0.0011f + 0.00012f * SV.st[7]) + dirx * 0.0004f;   /* MANUAL BALANCE: the stat makes the correction stronger */
+                        mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * (0.0011f + 0.00012f * SVST[7]) + dirx * 0.0004f;   /* MANUAL BALANCE: the stat makes the correction stronger */
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
                         if (++hold_t == 60) { const Trick *ht = trick_nth(TT_MISC, 20); if (ht) add_trick(ht->name, ht->pts); }   /* HOLD: one second in the manual */
                         if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2 && (kd & KEY_X)) { special = 0; add_trick("1-2-3-4 MANUAL", 800); }   /* UP, DOWN + X */
@@ -2801,15 +3283,15 @@ static int skate_game(void)
                                     man_btn = mb; man_btn_t = 16; } }
                         }
                         if (man_btn_t) man_btn_t--;
-                        if (fabsf(mbal) > 1.25f + 0.09f * SV.st[7]) { bail(); }   /* MANUAL BALANCE: 1.25 now, 1.70 at five points */
+                        if (fabsf(mbal) > 1.25f + 0.09f * SVST[7]) { bail(); }   /* MANUAL BALANCE: 1.25 now, 1.70 at five points */
                     } else hold_t = 0;
                 }   /* off the manual: a moment to ollie or manual again before it banks */
                 if (!bail_t) {
-                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < (CF.cap + SV.st[0] * 0.005f) * (special >= 100 ? 1.12f : 1.0f) && !onramp) spd += 0.0085f;   /* a full special meter: THPS's boosted stats */
+                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < (CF.cap + SVST[0] * 0.005f) * (special >= 100 ? 1.12f : 1.0f) && !onramp) spd += 0.0085f;   /* a full special meter: THPS's boosted stats */
                     if (spd < 0) spd = 0;
                     crouch = (kh & K_OLLIE) != 0 && !manual;
-                    if (crouch && !onramp && spd < (CF.cap + SV.st[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
-                    if (!onramp && spd > CF.cap + SV.st[0] * 0.005f) spd -= 0.0015f;   /* the speed a pump builds on the wall bleeds off on the flat, slowly, so a line carries it into the next ramp */
+                    if (crouch && !onramp && spd < (CF.cap + SVST[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
+                    if (!onramp && spd > CF.cap + SVST[0] * 0.005f) spd -= 0.0015f;   /* the speed a pump builds on the wall bleeds off on the flat, slowly, so a line carries it into the next ramp */
                     /* Table misc moves that start on the ground. */
                     if (!manual) {
                         if ((kd & K_OLLIE) && spd < 0.06f) { if (kh & KEY_LEFT) add_misc(6); else if (kh & KEY_RIGHT) add_misc(7); }   /* NOSE PIVOT / PIVOT */
@@ -2838,10 +3320,10 @@ static int skate_game(void)
                     /* out of speed on the ramp: the board rolls back down. yawvis is not snapped, so it swings round
                      * over the next frames - the one-frame 180 is the last way the ramp read as a bounce at the middle. */
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; spd = 0.05f; }
-                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_misc(5); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SV.st[0] * 0.005f) spd = CF.cap + SV.st[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
-                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; was_manual = 1; add_trick("MANUAL OLLIE", 80); }
+                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_misc(5); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SVST[0] * 0.005f) spd = CF.cap + SVST[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
+                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; was_manual = 1; add_trick("MANUAL OLLIE", 80); }
                     if (ku & K_OLLIE && !manual && !air) { if (bank_t && combo_n && land_win && !ln_air) bank();   /* landed plain: an ollie starts a new combo. Out of a grind, manual or revert the line carries on (THPS) */
-                        sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SV.st[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                        sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
                         if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); }                 /* L: switch / nollie */
                         else if (up2_t) { vy *= 1.06f; add_misc(0); }               /* UP, UP, then release B: BONELESS */
                         else if (kh & KEY_UP) { vy *= 0.93f; add_misc(1); }        /* UP, then release B: NO COMPLY */
@@ -2927,14 +3409,14 @@ static int skate_game(void)
                    * (icw house.c). The turn starts at the measured rate (180 degrees in 20 air frames on the flat,
                    * 30 off a pipe) and builds while the pad is held, the way a spin carries in the reference:
                    * +0.5 a frame to a top of 20. */
-                  float base = vert ? 6.0f : 9.0f + SV.st[4];   /* measured on Proving Ground: 6.0 a frame off a quarter pipe, 9.0 on the flat */
+                  float base = vert ? 6.0f : 9.0f + SVST[4];   /* measured on Proving Ground: 6.0 a frame off a quarter pipe, 9.0 on the flat */
                   if (sdir && spin_acc < base) spin_acc = base;
                   if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }
                   float rate = sdir ? spin_acc : 0.0f;
                   yaw -= sdir * rate;
                   spin += sdir * rate; }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
-                { float gr = CF.grav; if (vert) { gr = 0.0064f - SV.st[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
+                { float gr = CF.grav; if (vert) { gr = 0.0064f - SVST[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
                 sy += vy;
                 /* the apex: the wall is below the skater again. No turn happens here - the mid-air turn used to swing the board
                  * round at the top and aim it back at the middle of the park, which is the bounce the owner saw. The board only
@@ -3066,7 +3548,7 @@ static int skate_game(void)
                          * Measured on the old line: a 0.10 run-up arrived at 0.098 and gave the same 0.11 m of air as 0.16 and 0.22,
                          * because a constant 0.050 dominated the launch. Now 0.80 of the coping speed: a 0.15 run-up gives about
                          * 1.1 m over the coping and 37 air frames, a 0.06 crawl gives 3 cm, and B let go at the lip pays the ollie pop. */
-                        vy = spd * 0.80f + ((ku & K_OLLIE) ? CF.pop * 0.55f : 0.0f) + SV.st[2] * 0.006f; if (vy > 0.19f + SV.st[2] * 0.008f) vy = 0.19f + SV.st[2] * 0.008f;
+                        vy = spd * 0.80f + ((ku & K_OLLIE) ? CF.pop * 0.55f : 0.0f) + SVST[2] * 0.006f; if (vy > 0.19f + SVST[2] * 0.008f) vy = 0.19f + SVST[2] * 0.008f;
                         if (sy < PK->qh) sy = PK->qh;   /* the board leaves at the coping: measured before this line, the air began at
                                                          * 1.55 on a 2.2 pipe, so the arc spent its whole rise inside the wall */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
@@ -3074,6 +3556,7 @@ static int skate_game(void)
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle
                 }
                 sx = nx; sz = nz;
+                if (is_prison && (fabsf(sx) >= AX - 1.25f || fabsf(sz) >= AZ - 2.3f)) { bail(); say("SNIPER! NO ESCAPE!"); if (sx > AX - 1.25f) sx = AX - 2.0f; if (sx < -(AX - 1.25f)) sx = -(AX - 2.0f); if (sz > AZ - 2.3f) sz = AZ - 3.0f; if (sz < -(AZ - 2.3f)) sz = -(AZ - 3.0f); }
                 if (!air && !bail_t && grind < 0 && in_pit(sx, sz)) { bail(); say("FELL IN THE GAP!"); }
                 if (sx < -(AX - 1.2f)) sx = -(AX - 1.2f); if (sx > AX - 1.2f) sx = AX - 1.2f;
                 if (sz < -(AZ - 1.2f)) sz = -(AZ - 1.2f); if (sz > AZ - 1.2f) sz = AZ - 1.2f;   /* follow the arena, not the old 32 m slab: a campaign level is 68 m deep and its quarter pipes sit at AZ - 2.2 m, so a fixed +-15 m clamp made them unreachable */
@@ -3089,6 +3572,7 @@ static int skate_game(void)
         if (grind >= 0) { g_last = grind; g_left = 24; } else if (g_left) g_left--;
         if (CAMP_N && CAMP_I == 2) walkers_tick();
         if (is_mall) { shoppers_tick(); guards_tick(); }
+        if (is_cinema) patrons_tick();
         if (grind >= 0) { gframes++; if (gframes > best_grind) best_grind = gframes; if (++endless_t == 180) add_misc(21); } else { gframes = 0; endless_t = 0; }   /* ENDLESS: three seconds on a rail */
         if (manual) { mframes++; if (mframes > best_manual) best_manual = mframes; } else mframes = 0;
         for (int gi = 0; gi < 3 && !free_mode; gi++) if (!goal_done[gi] && goal_ok(gi)) { goal_done[gi] = 1; score += 1000; say("GOAL DONE! +1000"); sfx_blip(660, 100); sfx_blip(990, 100); sfx_blip(1320, 100); }
@@ -3099,7 +3583,9 @@ static int skate_game(void)
     }
     bank();
     int pts0 = sv_pts(), newrec = 0, li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
+    int open0 = levels_open(), unl0 = sk_unlocked();
     if (!free_mode) sv_commit_run(&newrec);
+    int open1 = levels_open(), unl1 = sk_unlocked();
     int gained = sv_pts() - pts0;      /* all seven letters and every slice of gabagool on this level */
     // results
     fill_rect(fb, 0, 24, 256, 192, RGB15(2, 2, 5));
@@ -3113,9 +3599,10 @@ static int skate_game(void)
     for (int i = 0; i < 3; i++) { sprintf(b, "%s %s", goal_done[i] ? "[X]" : "[ ]", PK->goal[i].type == 0 ? "SCORE GOAL" : PK->goal[i].text); fitw(b, 220, font_ui_bin); draw_text_c(fb, font_ui_bin, 128, 89 + i * 10, b, goal_done[i] ? RGB15(10, 31, 12) : RGB15(22, 22, 28)); }
     sprintf(b, "BEST COMBO %d  MAX SPIN %d", best_combo, best_spin * 180); draw_text_c(fb, font_ui_bin, 128, 122, b, RGB15(24, 28, 31));
     sprintf(b, "GRIND %d  MANUAL %d  CASH %d/%d", best_grind, best_manual, cb_count, cb_n); draw_text_c(fb, font_ui_bin, 128, 132, b, RGB15(24, 28, 31));
-    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 4; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/4  GABAGOOL %d/4", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 15)); draw_text_c(fb, font_ui_bin, 128, 143, b, RGB15(20, 21, 27)); }
+    if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 9; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/9  GABAGOOL %d/9", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 511)); draw_text_c(fb, font_ui_bin, 128, 143, b, RGB15(20, 21, 27)); }
     draw_text_c(fb, font_ui_bin, 128, 153, CAMP_N > 1 ? (ending_due() ? "PRESS A: SEE THE ENDING" : CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
     if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 163, b, RGB15(10, 31, 12)); }
+    if (open1 > open0 || unl1 > unl0) draw_text_c(fb, font_ui_bin, 128, 174, unl1 > unl0 ? "ADRIANA AND FEECH UNLOCKED!" : "NEW LEVEL UNLOCKED!", RGB15(31, 27, 8));
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
     int quit = 0;
@@ -3207,7 +3694,7 @@ static void title_bg(void)
     for (int i = 0; i < 4; i++) { int px = 168 + i * 20, py = 156 + i * 8; fill_rect(fb, px, py - 10, px + 2, py, RGB15(24, 24, 28)); fill_rect(fb, px - 1, py - 12, px + 3, py - 10, RGB15(26, 20, 6)); }
 }
 static int title_phase;                      /* 0 = PRESS START over the sandwich scene, 1 = the menu, 2 = save-slot picker */
-static const char *const SKN[5] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO" };
+static const char *const SKN[7] = { "TONY", "JUNIOR", "PAULIE", "CHRIS", "VITO", "ADRIANA", "FEECH" };
 static char slotMsg[48]; static int slotMsgT, eraseArm;
 static void title_paint(void)
 {
@@ -3241,7 +3728,7 @@ static void title_paint(void)
             } else {
                 sprintf(b, "SLOT %d   %s   %d%%", i + 1, SKN[slotInfo[i].skater], slotInfo[i].pct);
                 draw_text(fb, font_ui_bin, 22, y + 3, b, sel ? gold : wh);
-                sprintf(b, "GOALS %d/%d  CLEAN %d/4%s", slotInfo[i].goals, SV_LV * 3, slotInfo[i].clean, slotInfo[i].ending ? "  ENDING" : "");
+                sprintf(b, "GOALS %d/%d  CLEAN %d/9%s", slotInfo[i].goals, SV_LV * 3, slotInfo[i].clean, slotInfo[i].ending ? "  ENDING" : "");
                 draw_text(fb, font_ui_bin, 22, y + 13, b, grn);
             }
         }
@@ -3267,7 +3754,7 @@ static void title_paint(void)
             draw_text_c(fb, font_ui_bin, 128, y, b, i == menu_sel ? RGB15(31, 31, 31) : (i == 4 && sv_pts() > 0 ? RGB15(10, 31, 12) : RGB15(20, 20, 26)));
         }
         char h[64]; h[0] = 0;
-        if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL  BEST %u  GABAGOOL %d/4%s", (unsigned)SV.hi[li], sv_bits(gb_full & 15), (lv_full >> li) & 1 ? "  CLEAN" : ""); }
+        if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL  BEST %u  GABAGOOL %d/9%s", (unsigned)SV.hi[li], sv_bits(gb_full & 511), (lv_full >> li) & 1 ? "  CLEAN" : ""); }
         else if (menu_sel == 2) { if (sk_unlocked() > 1) strcpy(h, "< > PICK YOUR SKATER"); else strcpy(h, "ALL GABAGOOL IN A LEVEL UNLOCKS ONE"); }
         else if (menu_sel == 3) strcpy(h, "NO TIMER, NO SCORE KEPT");
         else if (menu_sel == 4) strcpy(h, "SPEND POINTS, SEE BEST RUNS");
@@ -3308,20 +3795,22 @@ static void stats_screen(void)
             int y = 36 + i * 12;
             if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 10, RGB15(20, 14, 26));
             sprintf(b, "%s", ST_NAME[i]); draw_text(fb, font_ui_bin, 20, y, b, RGB15(31, 31, 31));
-            char bar[12]; for (int k = 0; k < 5; k++) bar[k] = k < SV.st[i] ? '#' : '-'; bar[5] = 0;
+            char bar[12]; for (int k = 0; k < 5; k++) bar[k] = k < SVST[i] ? '#' : '-'; bar[5] = 0;
             draw_text(fb, font_ui_bin, 92, y, bar, RGB15(31, 26, 4));
             draw_text(fb, font_ui_bin, 124, y, ST_HELP[i], RGB15(26, 26, 31));
         }
         draw_text_c(fb, font_ui_bin, 128, 134, "BEST RUNS", RGB15(31, 26, 4));
-        for (int i = 0; i < (CAMP_N ? CAMP_N : 1) && i < SV_LV; i++) {
-            sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", i + 1, level_name(i), (unsigned)SV.hi[i], sv_bits(SV.goals[i] & 7), (lv_full >> i) & 1 ? " CLEAN" : "");
-            draw_text(fb, font_ui_bin, 8, 144 + i * 8, b, RGB15(22, 22, 28));
-        }
+        { int ord[SV_LV], cnt = CAMP_N ? CAMP_N : 1; if (cnt > SV_LV) cnt = SV_LV;
+          for (int i = 0; i < cnt; i++) ord[i] = i;
+          for (int i = 0; i < cnt; i++) for (int j = i + 1; j < cnt; j++) if (SV.hi[ord[j]] > SV.hi[ord[i]]) { int tt = ord[i]; ord[i] = ord[j]; ord[j] = tt; }
+          for (int i = 0; i < cnt && i < 5; i++) { int li = ord[i];   /* best five runs across all nine levels */
+              sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", li + 1, level_name(li), (unsigned)SV.hi[li], sv_bits(SV.goals[li] & 7), (lv_full >> li) & 1 ? " CLEAN" : "");
+              draw_text(fb, font_ui_bin, 8, 144 + i * 8, b, RGB15(22, 22, 28)); } }
         draw_text_c(fb, font_ui_bin, 128, 182, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
         fb = real; ui_flip(fb); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
         if (kd & KEY_UP) sel = (sel + 7) % 8;
         if (kd & KEY_DOWN) sel = (sel + 1) % 8;
-        if ((kd & KEY_A) && sv_pts() > 0 && SV.st[sel] < 5) { SV.st[sel]++; sfx_blip(990, 40); sv_save(); }
+        if ((kd & KEY_A) && sv_pts() > 0 && SVST[sel] < 5) { SVST[sel]++; sfx_blip(990, 40); sv_save(); }
         if (kd & (KEY_B | KEY_START)) break;
     }
 }
@@ -3719,7 +4208,7 @@ static void cutscene(void)
  * and two actors plus the props are drawn live from extras_level_cutscene(). The bottom screen shows the speaker's
  * photo portrait (cropped from the owner's cut scene photos) and line: A / touch = next line, B / START = skip the
  * whole scene; lines also advance on their own. */
-typedef struct { unsigned char who; const char *text; } CsTalk;   /* who: 0 Tony, 1 the level's friend */
+typedef struct { unsigned char who; const char *text; } CsTalk;   /* who: 0 the lead skater, 1 the level's friend (WP-7.150) */
 static const CsTalk CS_TALK[4][4] = {
     { { 1, "TONY! THE WIND BLEW MY MONEY ALL OVER NORTH CALDWELL!" },
       { 1, "HELP ME FIND IT! THE CASH ROLLS ARE BLOWING EVERYWHERE!" },
@@ -3739,9 +4228,51 @@ static const CsTalk CS_TALK[4][4] = {
       { 1, "EVERY DOLLAR I HAVE! IT'S A DEAL!" } },
 };
 static const char *const CS_FRIEND[4] = { "CHRIS", "JUNIOR", "PAULIE", "VITO" };
-static const char *const CS_LVL[4] = { "LEVEL 1 - NORTH CALDWELL", "LEVEL 2 - SATRIALE'S", "LEVEL 3 - BADA BING", "LEVEL 4 - WASTE MANAGEMENT" };
+static const char *const CS_LVL[9] = { "LEVEL 1 - NORTH CALDWELL", "LEVEL 2 - SATRIALE'S", "LEVEL 3 - BADA BING", "LEVEL 4 - WASTE MANAGEMENT",
+    "LEVEL 5 - MALL", "LEVEL 6 - NEW JERSEY STATE PEN", "LEVEL 7 - MOUNTAIN TRAIL", "LEVEL 8 - MOVIE THEATER", "LEVEL 9 - LEATHER AND LACE" };
 static const unsigned char CS_FACE[4] = { 3, 1, 2, 4 };
+/* WP-7.150: when an unlockable skater (1 Junior .. 6 Feech) plays one of the first four levels, he or she is the lead and
+ * Tony (0) is the friend, so the friend's lines must not call him Tony. who 1 = the level's friend, who 0 = the lead. */
+static const CsTalk CS_ALT[7][4] = {
+    { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } },
+    { { 1, "JUNIOR! YOU'RE UP. LET'S SEE WHAT YOU CAN DO." },
+      { 1, "THE WHOLE CREW IS WATCHING. GO GET IT!" },
+      { 0, "WATCH THIS, TONY. I'LL SHOW YOU HOW IT'S DONE." },
+      { 0, "NO MORE TALK. LET'S SKATE!" } },
+    { { 1, "PAULIE! YOU'RE UP. SHOW US SOME STYLE." },
+      { 1, "THE CREW IS COUNTING ON YOU. GO GET IT!" },
+      { 0, "HEH HEH. RELAX, TONY. I GOT THIS." },
+      { 0, "LET'S SKATE!" } },
+    { { 1, "CHRIS! YOU'RE UP. LET'S SEE SOME MOVES." },
+      { 1, "DON'T KEEP THE CREW WAITING. GO!" },
+      { 0, "ALRIGHT, ALRIGHT. WATCH ME, TONY." },
+      { 0, "LET'S SKATE!" } },
+    { { 1, "VITO! YOU'RE UP. SHOW US WHAT YOU GOT." },
+      { 1, "THE CREW IS WATCHING. GO GET IT!" },
+      { 0, "OKAY, TONY. I'LL DO MY BEST." },
+      { 0, "LET'S SKATE!" } },
+    { { 1, "ADRIANA! YOU'RE UP. SHOW THEM HOW IT'S DONE." },
+      { 1, "THE WHOLE CREW IS WATCHING. GO GET IT!" },
+      { 0, "I'LL SHOW YOU, TONY. WATCH THIS." },
+      { 0, "LET'S SKATE!" } },
+    { { 1, "FEECH! YOU'RE UP. SHOW US SOME OLD-SCHOOL MOVES." },
+      { 1, "THE CREW IS COUNTING ON YOU. GO GET IT!" },
+      { 0, "OLD SCHOOL? I'LL SHOW YOU, TONY." },
+      { 0, "LET'S SKATE!" } },
+};
+/* two-line intros for the four new levels (5..8): the level's owner speaks first, then the lead skater (or Tony) */
+static const char *const CS_NEW_OWN[4] = {
+    "HEY TONY! THIS IS THE NEW JERSEY STATE PEN. SKATE MY POOL!",
+    "HEY TONY! THE MOUNTAIN TRAIL IS OPEN. WATCH FOR THE SNOW!",
+    "TONY! THE MOVIE THEATER IS SHOWING MY DEBUT!",
+    "TONY! WELCOME TO LEATHER AND LACE!" };
+static const char *const CS_NEW_LEAD[4] = {
+    "DRAINED POOL, WEIGHT BENCH, SNIPERS. LET'S GO!",
+    "LOGS, GUARDRAILS AND POISON IVY. LET'S GO!",
+    "CHRIS'S DEBUT, FILM REELS AND AN AUDIENCE. LET'S GO!",
+    "DANCE FLOOR BONUS AND A BIG STAGE. LET'S GO!" };
 static Look cs_look[2];
+static int cs_lead, cs_talkwho, cs_owner;   /* who is the lead, who speaks this line, which unlockable owns the level */
 
 /* live props: a wind-blown bill, a cash roll and a slice of gabagool */
 static void cs_bill(float x, float y, float z, float ry, float rx, float rz)
@@ -3790,9 +4321,8 @@ static void cs_actor(const Look *lk, float x, float z, float yaw, int talking, f
 static void extras_level_cutscene(void)
 {
     float t = (float)cs_t;
-    int lvl = cs_mode - 1; if (lvl < 0) lvl = 0; if (lvl > 3) lvl = 3;
-    int talking = 0;
-    if (cs_line >= 0 && cs_line < 4) talking = CS_TALK[lvl][cs_line].who;
+    int lvl = cs_mode - 1; if (lvl < 0) lvl = 0; if (lvl > 3) lvl = 1;
+    int talking = cs_talkwho;
     float x0 = -0.52f, x1 = 0.52f, z0 = 2.45f, z1 = 2.45f, yaw0 = 38, yaw1 = -38;   /* turned to each other, both facing the camera */
     if (lvl == 0) z0 = z1 = 8.85f;
     else if (lvl == 2) { x0 = 2.35f; x1 = 3.65f; }
@@ -3852,17 +4382,15 @@ static void cs_draw_wrapped(const char *s, int x, int y, int maxpx, u16 col)
     }
     if (n) { line[n] = 0; draw_text(fb, font_ui_bin, x, y, line, col); }
 }
-static void cs_dialog_paint(int lvl, int who, const char *text, int li, int n)
+static void cs_dialog_paint(const char *title, const char *speaker, int face, int tony, const char *text, int li, int n)
 {
     u16 *real = fb; fb = ui_back;
-    int tony = who == 0;
-    const char *speaker = tony ? "TONY" : CS_FRIEND[lvl & 3];
-    int face = tony ? 0 : CS_FACE[lvl & 3];
+    if (face < 0 || face > 6) face = 0;
     fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 5));
     fill_rect(fb, 0, 0, 256, 21, RGB15(20, 15, 4));
     fill_rect(fb, 0, 21, 256, 22, RGB15(31, 26, 8));
     draw_text_c(fb, font_big_bin, 128, 4, "TONY SOPRANO PRO SKATER", RGB15(31, 26, 6));
-    draw_text_c(fb, font_ui_bin, 128, 27, CS_LVL[lvl & 3], RGB15(24, 24, 28));
+    draw_text_c(fb, font_ui_bin, 128, 27, title, RGB15(24, 24, 28));
     fill_rect(fb, 6, 39, 110, 143, tony ? RGB15(28, 22, 5) : RGB15(14, 18, 24));
     fill_rect(fb, 8, 41, 108, 141, RGB15(5, 5, 8));
     { const unsigned short *por = SKPORTRAIT_TAB[face];
@@ -3879,11 +4407,13 @@ static void cs_dialog_paint(int lvl, int who, const char *text, int li, int n)
 }
 static void level_cutscene(int lvl)
 {
-    if (!CAMP_N || lvl < 0 || lvl >= 4) return;
-    int friend_who = CS_FACE[lvl];
+    if (!CAMP_N || lvl < 0 || lvl >= 9 || lvl == 4) return;   /* the mall has no cut scene */
+    int is_new = lvl >= 5;
+    cs_owner = is_new ? lvl - 4 : CS_FACE[lvl];              /* 1 Junior .. 4 Vito; the new levels are owned by 5..8 -> 1..4 */
+    cs_lead = (skater_sel > 0 && skater_sel <= 6 && skater_sel != cs_owner) ? skater_sel : 0;   /* playing the owner's own level puts Tony in the lead */
     set_sk_look();                                 /* clears the display-list pool and keeps the skater pointer valid */
-    crew_style(&cs_look[0], 0); build_look(&cs_look[0]);
-    crew_style(&cs_look[1], friend_who); build_look(&cs_look[1]);
+    crew_style(&cs_look[0], cs_lead); build_look(&cs_look[0]);
+    crew_style(&cs_look[1], cs_owner); build_look(&cs_look[1]);
     scenes_build();
     letters = 127; bail_t = 0; grab = 0; manual = 0; grind = -1; crouch = 0; air = 0; spin = 0;
     board_reset(); sk_m.init = 0; pitch_s = roll_s = 0; push_t = 0; vy = 0; vert = 0;
@@ -3895,19 +4425,25 @@ static void level_cutscene(int lvl)
     for (int i = 0; i < 40; i++) {                 /* let the button that chose the menu item come up first */
         input_scan(); if (!(keys_held() & (KEY_A | KEY_B | KEY_START | KEY_TOUCH))) break; swiWaitForVBlank();
     }
-    int skip = 0;
-    for (int li = 0; li < 4 && !skip; li++) {
-        cs_line = li; cs_t = 0;
+    int nline = is_new ? 2 : 4, skip = 0;
+    for (int li = 0; li < nline && !skip; li++) {
+        const CsTalk *tk;
+        if (is_new) { static CsTalk nt; nt.who = li == 0 ? 1 : 0; nt.text = li == 0 ? CS_NEW_OWN[lvl - 5] : CS_NEW_LEAD[lvl - 5]; tk = &nt; }
+        else if (cs_lead == 0) tk = &CS_TALK[lvl][li];
+        else tk = &CS_ALT[cs_lead][li];
+        cs_talkwho = tk->who; cs_line = li; cs_t = 0;
+        int face = tk->who == 1 ? cs_owner : cs_lead;
+        const char *speaker = face == 0 ? "TONY" : SKN[face];
         for (int t = 0; t < 110; t++) {
             cs_t = t; scene_t = (float)t;
             skate_draw();
-            cs_dialog_paint(lvl, CS_TALK[lvl][li].who, CS_TALK[lvl][li].text, li, 4);
+            cs_dialog_paint(CS_LVL[lvl], speaker, face, face == 0, tk->text, li, nline);
             swiWaitForVBlank(); frame++;
             input_scan(); u32 kd = keys_down();
             if (kd & (KEY_B | KEY_START)) { skip = 1; break; }
             if (kd & (KEY_A | KEY_TOUCH)) break;
         }
-        if (!skip && li < 3) sfx_blip(700, 30);
+        if (!skip && li < nline - 1) sfx_blip(700, 30);
     }
     for (int i = 0; i < 20; i++) {                 /* do not pass a held A/B into the first frames of the level */
         input_scan(); if (!(keys_held() & (KEY_A | KEY_B | KEY_START | KEY_TOUCH))) break; swiWaitForVBlank();
@@ -4146,6 +4682,10 @@ static void title_screen(void)
 }
 
 void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_scan(); sv_load_slot(activeSlot); mus_play(0);
+#ifdef SK_TEST_LVL
+    CAMP_I = SK_TEST_LVL; if (CAMP_I < 0) CAMP_I = 0; if (CAMP_I >= CAMP_N) CAMP_I = CAMP_N - 1;
+    for (;;) skate_game();
+#endif
 #ifdef CS_TEST
     CAMP_N = 4; CAMP_I = (CS_TEST) - 1; if (CAMP_I < 0) CAMP_I = 0; if (CAMP_I > 3) CAMP_I = 3;
     for (;;) level_cutscene(CAMP_I);
@@ -4153,4 +4693,4 @@ void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaig
 #ifdef SK_QUICK
     CF.park = 0; CAMP_N = 0; for (;;) skate_game();
 #endif
-    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { if (CAMP_N && !free_mode) level_cutscene(CAMP_I); int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 2; break; } if (ending_due()) { ending_seen = 1; SV.ending = ending_seen; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }
+    cutscene(); title_skip = 0; for (;;) { title_screen(); for (;;) { if (CAMP_N && !free_mode) level_cutscene(CAMP_I); int quit = skate_game(); glClearColor(3, 3, 5, 31); if (free_mode) { title_skip = 1; break; } if (quit == 2) { title_skip = 2; break; } if (ending_due()) { ending_seen = 1; ending_seen = 1; sv_save(); ending(); CAMP_I = 0; title_skip = 1; break; } if (CAMP_N && !quit) CAMP_I = (CAMP_I + 1) % levels_open(); } } }

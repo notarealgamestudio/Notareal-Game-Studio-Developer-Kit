@@ -30,8 +30,9 @@ if (!Array.isArray(P.cast) || !P.cast.length) P.cast = [NR.CAST_NEW(0)];
 const musicDir = arg('music', path.join(__dirname, '..', 'examples', 'tony_music'));
 const originalMusic = path.join(__dirname, 'tony_soundtrack.musc');
 const built = NR.buildDSSkate(P, { campaign: true, music: false });   /* the N64 engine has no music player: do not waste its data block */
-/* the DS build carries a fifth level, the mall (built in code by the DS engine); the N64 build keeps the four neighbourhoods */
-const builtDS = NR.buildDSSkate(P, { campaign: true, levels: NR.skateLevels(P).concat([NR.SKATE_MALL]) });
+/* the DS build carries five more levels built in code by the DS engine - the mall and the four unlockable levels (Penitentiary,
+   Mountain Trail, Movie Theater, Leather and Lace); the N64 build keeps the four neighbourhoods */
+const builtDS = NR.buildDSSkate(P, { campaign: true, levels: NR.skateLevels(P).concat([NR.SKATE_MALL], NR.SKATE_UNLOCK_LEVELS) });
 /* the shared asset library (ASET): skyline, ground and wall textures. The editor attaches these on export (withAssets); the headless builder
    skipped it, so the DS ROM drew a flat gradient sky and a plain green plane. North Caldwell uses the Downtown pack's textures with a lawn-green sky-to-haze and brick. */
 const NRP = require('../kit/nrpacks.js'), NRA = require('../kit/nrassets.js');

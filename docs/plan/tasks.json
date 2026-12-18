@@ -3485,6 +3485,25 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: removed the intro_pending attract loop from ds/icw_source/source/main.c (300 frames on the title menu after the save-slot picker called intro_run, showing the Notareal Game Studio screen and the ring cutscene). Picking a slot now goes straight to the MATCH / STORY / CREATE / EXPLORE menu. intro.o and studio_logop are unreferenced and dropped. ROM ds/icw_source/icw.nds 2,226,564 B md5 57f88727c4998bf1b319e4650cfeff52; zip 7,832,184 B md5 92915caff01d0c0dea9456015f71b53c. Seen in DeSmuME: slot picker at frame 120, A picks SLOT 1, menu holds with no keys for 10 s, no studio screen or cutscene. Not verified: RG DS Plus, DraStic, sound, real-pad play."
+  },
+  {
+   "id": "WP-7.150",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater DS: unlockable skaters replace Tony in cut scenes and open four new levels; Adriana and Feech unlock when all four are open",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c",
+    "ds/kit/nrkit.js"
+   ],
+   "deliverable": "Each unlockable skater (Junior, Paulie, Chris, Vito) replaces Tony in the level cut scenes. Junior skating levels 1-5 to the results opens New Jersey State Penitentiary (drained pool bowl, coping rails, WEIGHT BENCH GAP, sniper), Paulie opens Mountain Trail (sloped snow, logs and guardrails, poison ivy, SUV INTERIOR DECORATOR GAP with Chris inside), Chris opens Movie Theater (CHRIS'S DEBUT screen, audience under MOVIE DEBUT GAP, FILM REELS pickups), Vito opens Leather and Lace (leathermen, bar, stage, DANCE FLOOR bonus). With all four new levels open, Adriana (red tennis outfit) and Feech (brown and charcoal) unlock and are playable.",
+   "done_when": "the DS ROM builds with nine SKLV levels, the new skater looks and faces come from the owner's GitHub photos, save v2 migrates old saves, docs, knowledge and tests are updated, and the new levels render and play in DeSmuME",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.149"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-18",
+   "notes": "2026-12-18 done: NR.SKATE_UNLOCK_LEVELS (STATE PENITENTIARY, MOUNTAIN TRAIL, MOVIE THEATER, LEATHER AND LACE) appended after the mall in build_soprano.js; 7 looks + faces (Adriana 5, Feech 6 from Adriana_La_Cerva cutscene.jpg and feech cut scene.webp); Look hat/chaps/shorts/chest_hair; save v2 61 B (SV_LV 9, 20-bit sk_done, SvV1/SvOld migrations); sk_has5/sk_unlocked/levels_open; results unlock messages; CS_ALT[7][4] and CS_NEW_OWN/LEAD cut scenes; geo_prison/geo_mountain/geo_cinema/geo_leather, poison ivy, coping chains, sniper bail, film reels, leather NPCs, mountain camera riding above the slope; -DSK_TEST_LVL debug boot. DS ROM 946,564 B md5 dffe94dc6e6897665e178c2ddc1ac42c, data 57,760/65,536, verify ok, SKLV 9 levels. test_skate_levels 70 passed (1 pre-existing fail: N64 template older than its source), test_skate_pro 24 passed, test_skate_template 79 passed. DeSmuME probes (-DSK_TEST_LVL=5..8): prison pool, mountain slope, cinema screen/audience/FILM REELS, leather dance floor and NPCs render and play. Not verified: RG DS Plus, DraStic, sound, real-pad play, full hand-played unlock run."
   }
  ]
 }

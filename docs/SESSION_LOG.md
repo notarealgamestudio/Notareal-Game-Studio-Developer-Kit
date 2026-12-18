@@ -1,3 +1,34 @@
+## 2026-12-18 - Freebuff - WP-7.150: unlockable skaters and four new levels (DS Tony Soprano Pro Skater)
+
+- Owner: unlockable skaters replace Tony in cut scenes and each one skating the first five levels to the results unlocks
+  a new level (Junior -> New Jersey State Penitentiary, Paulie -> Mountain Trail, Chris -> Movie Theater, Vito -> Leather
+  and Lace); when all four new levels are open Adriana and Feech unlock as playable skaters.
+- Skaters and faces (`skate3d.c`, `wrestler.c`, `icw.h`, `skate_faces.h`, `gen_skate_faces.py`): 7 looks. Adriana (5) in a
+  red tennis outfit with long brown curls and blonde highlights; Feech (6) in brown and charcoal with thick white hair.
+  The generator now takes the owner's Adriana_La_Cerva cutscene.jpg and feech cut scene.webp from GitHub (refs/faces),
+  builds 128 px wraps and 92 px portraits and wrote 7 faces/portraits. `Look` gains hat, chaps, shorts, chest_hair.
+- Levels (`nrkit.js`, `build_soprano.js`, `skate3d.c`): `NR.SKATE_UNLOCK_LEVELS` appended after the mall -> SKLV with 9
+  levels (State Penitentiary, Mountain Trail, Movie Theater, Leather and Lace). Geometry is built in code: geo_prison
+  (drained pool bowl + coping rails, WEIGHT BENCH GAP, weight lifters, guard towers, sniper bail), geo_mountain (sloped
+  snow, logs/guardrails, poison ivy patches that scramble the controls, CHRIS seated in the SUV, INTERIOR DECORATOR GAP),
+  geo_cinema (CHRIS'S DEBUT screen, audience under MOVIE DEBUT GAP, benches, FILM REELS pickups), geo_leather (leathermen
+  NPCs, bar, stage, lit dance floor with DANCE FLOOR bonus).
+- Progression and save: save v2 is 61 B in the 64 B block (9 levels, 8 stats packed 3 bits, 9 clean + 9 gabagool bits,
+  skater + ending, 20-bit `sk_done`); migrations from V1 41 B and the oldest 37 B. `sk_done` bit `(sk-1)*5 + level` is
+  set when skater 1..4 finishes level 0..4; levels_open: neighbourhoods (clean all 4 for the mall) -> 5 Penitentiary ->
+  6 Mountain -> 7 Cinema -> 8 Leather; all four open -> Adriana and Feech. Results show NEW LEVEL UNLOCKED! or ADRIANA AND
+  FEECH UNLOCKED!.
+- Cut scenes: lead is the chosen skater unless he owns the level (then Tony); CS_ALT[7][4] lines for leads 1..6; the
+  four new levels get two-line intros from the owner and the lead. `-DSK_TEST_LVL=n` debug boot.
+- Checks: engine rebuilds with BlocksDS; `node ds/tools/build_soprano.js`: glorified_crew.nds 946,564 B, md5
+  `dffe94dc6e6897665e178c2ddc1ac42c`, data 57,760/65,536, verify ok, SKLV 9 levels; N64 z64 2,101,248 B unchanged data.
+  test_skate_levels.js 70 passed (1 pre-existing fail: N64 template ROM older than its source); test_skate_pro.js 24
+  passed; test_skate_template.js 79 passed. Headless DeSmuME probes built with -DSK_TEST_LVL=5..8 show each new level
+  playing (prison yard/pool, mountain slope with the camera fixed to ride above the slope, cinema screen/audience/FILM
+  REELS, leather dance floor with dancers and letters).
+- NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play, a hand-played campaign unlock run; the N64 build still has
+  the four neighbourhoods only.
+
 ## 2026-12-18 - Freebuff - WP-7.149: ICW title menu does not replay the studio screen and intro after a save slot pick
 
 - Owner: the ICW game showed the Notareal Game Studio screen and the intro cutscene twice; it should not show again

@@ -97,6 +97,7 @@ typedef struct {
     float height;       // overall scale
     u8 hairstyle;       // 0 short, 1 mohawk+long back, 2 long, 3 ponytail
     u8 goatee, overalls, stripes, fem, face2x, vest, sleeveless, bikini;   // face2x: 128x128 photo face map
+    u8 hat, chaps, shorts, chest_hair;   // WP-7.150 looks: leather cap, assless chaps, short shorts, bare chest hair
     int faceTex;        // cylindrical head texture (0 = none)
     const u32 *dl[16];   // baked body-part display lists (built by build_look)
 } Look;

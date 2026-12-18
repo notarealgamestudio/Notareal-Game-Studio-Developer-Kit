@@ -237,11 +237,6 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
-#if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST) && !defined(ARCADE_TEST) && !defined(ROOM_TEST) && !defined(HOUSE_TEST) && !defined(INTERIOR_TEST) && !defined(HH_TEST)
-    int intro_pending = 1;              // the intro waits on the title, as an attract loop (AGENTS: no boot film)
-#else
-    int intro_pending = 0;
-#endif
 #ifdef SCENE_TEST
     { extern void scene_test(u16 *); scene_test(sub); }
 #endif
@@ -326,9 +321,6 @@ int main(void)
 
         input_scan();
         u32 k = keys_down();
-        if (intro_pending && frame >= 300 && !k && !keys_held()) {
-            intro_pending = 0; intro_run(sub); show_menu(hot); bgm_start(0); continue;
-        }
         if (k & KEY_TOUCH) {
             touchPosition tp;
             touch_get(&tp);

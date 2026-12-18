@@ -1,3 +1,22 @@
+## 2026-12-18 - Freebuff - WP-7.149: ICW title menu does not replay the studio screen and intro after a save slot pick
+
+- Owner: the ICW game showed the Notareal Game Studio screen and the intro cutscene twice; it should not show again
+  after picking a save slot.
+- Cause: `ds/icw_source/source/main.c` kept an `intro_pending` attract loop. The boot slot picker returned to the
+  title menu, and 300 frames (about 5 seconds) later `intro_run()` played the studio mark, the ring cutscene and the
+  menu drop. So every save-slot pick led to the studio screen and intro instead of staying on the menu.
+- Fix (`ds/icw_source/source/main.c`): removed the `intro_pending` variable and its trigger block. Picking a save slot
+  now goes straight to the MATCH / STORY / CREATE / EXPLORE title menu. `intro.c` and the studio logo are no longer
+  referenced, so the linker drops them: the ROM shrinks 2,281,860 -> 2,226,564 B.
+- Seen in headless DeSmuME on the release ROM: the slot picker draws at frame 120 (no boot film), A picks SLOT 1, and
+  the main menu stays on screen with no key presses for 1500 emulator frames (about 10 seconds, over 300 game frames)
+  with 0 changed bottom-screen pixels and no studio logo or intro cutscene. Shots `/tmp/icw/n_boot.png`, `n_t5.png`.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play.
+- Release ROM `ds/icw_source/icw.nds` 2,226,564 B md5 `57f88727c4998bf1b319e4650cfeff52`; copied to
+  `ds/artifacts/icw_wrestling/icw_wrestling.nds` and the 15 December pack; zip rebuilt
+  (`downloads/Notareal_ROMs_all_updated_2026-12-15.zip` 7,832,184 B md5 `92915caff01d0c0dea9456015f71b53c`,
+  `unzip -t` clean, ICW md5 inside matches), READMEs updated; nrknowledge/nrfixes, tasks.json and TASKBOARD updated.
+
 ## 2026-12-18 - Freebuff - WP-7.148: Tony Soprano DS Bada Bing and mall slow motion fix
 
 - Owner: Bada Bing (level 3) moves much slower than the other levels; the mall (level 5) is a bit slow too.

@@ -3481,10 +3481,10 @@
    "depends": [
     "WP-7.148"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-18",
-   "notes": "2026-12-18 doing: claimed by Freebuff."
+   "notes": "2026-12-18 done: removed the intro_pending attract loop from ds/icw_source/source/main.c (300 frames on the title menu after the save-slot picker called intro_run, showing the Notareal Game Studio screen and the ring cutscene). Picking a slot now goes straight to the MATCH / STORY / CREATE / EXPLORE menu. intro.o and studio_logop are unreferenced and dropped. ROM ds/icw_source/icw.nds 2,226,564 B md5 57f88727c4998bf1b319e4650cfeff52; zip 7,832,184 B md5 92915caff01d0c0dea9456015f71b53c. Seen in DeSmuME: slot picker at frame 120, A picks SLOT 1, menu holds with no keys for 10 s, no studio screen or cutscene. Not verified: RG DS Plus, DraStic, sound, real-pad play."
   }
  ]
 }

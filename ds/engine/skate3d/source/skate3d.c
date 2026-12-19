@@ -2936,21 +2936,26 @@ static void land(void)
  * levels (5 Penitentiary, 6 Mountain Trail, 7 Movie Theater, 8 Leather and Lace), and once all four are open Adriana
  * (5) and Feech (6) unlock too. */
 static int sk_has5(int sk) { int b = (sk - 1) * 5; return ((sk_done >> b) & 31) == 31; }
+static int sk_n5(int sk) { int b = (sk - 1) * 5, n = 0; for (int i = 0; i < 5; i++) n += (sk_done >> (b + i)) & 1; return n; }
+/* the new level each unlockable skater opens after finishing the first five levels */
+static const char *const SK_OPENS[5] = { "", "NEW JERSEY STATE PEN", "MOUNTAIN TRAIL", "MOVIE THEATER", "LEATHER AND LACE" };
 static int sk_unlocked(void)
 {
     int n = 1; for (int i = 0; i < 4; i++) if (gb_full & (1 << i)) n = i + 2; if (n > 5) n = 5;
     if (sk_has5(1) && sk_has5(2) && sk_has5(3) && sk_has5(4)) n = 7;
     return n;
 }
-/* levels open in order: 0..3 neighbourhoods, 4 mall after all four are clean, 5..8 after Junior, Paulie, Chris and Vito
- * each skated the first five levels to the results screen. */
+/* levels open in order: 0..3 neighbourhoods, 4 mall after all four are clean, then the four new levels: Junior opens
+ * State Penitentiary (5), Paulie Mountain Trail (6), Chris Movie Theater (7), Vito Leather and Lace (8) by each skating
+ * the first five levels to the results screen. WP-7.155: a skater opens his own level without waiting for the others
+ * (the level list is a prefix, so the earlier new levels can be picked with it). */
 static int levels_open(void)
 {
     int n = CAMP_N > 0 ? CAMP_N : 1;
     if (n > 4 && (lv_full & 15) != 15) n = 4;
-    if (n > 5 && !sk_has5(1)) n = 5;
-    if (n > 6 && !sk_has5(2)) n = 6;
-    if (n > 7 && !sk_has5(3)) n = 7;
+    if (n > 5 && !(sk_has5(1) || sk_has5(2) || sk_has5(3) || sk_has5(4))) n = 5;
+    if (n > 6 && !(sk_has5(2) || sk_has5(3) || sk_has5(4))) n = 6;
+    if (n > 7 && !(sk_has5(3) || sk_has5(4))) n = 7;
     if (n > 8 && !sk_has5(4)) n = 8;
     return n;
 }
@@ -3053,6 +3058,8 @@ static void load_park(void)
         rl[nrl++] = (Rail){ 16.0f, 0.0f, 30.0f, 0.0f, 1.20f, 0 }; rl[nrl++] = (Rail){ 16.0f, 0.0f, 16.0f, 14.0f, 1.20f, 0 }; rl[nrl++] = (Rail){ 30.0f, 0.0f, 30.0f, 14.0f, 1.20f, 0 };
     }
 }
+static const char *level_name(int i);
+static const char *const SKN[7];
 static int sv_commit_run(int *newrec_out)
 {
     int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1;
@@ -3602,7 +3609,17 @@ static int skate_game(void)
     if (CAMP_N > 1) { int nf = 0; for (int i = 0; i < 9; i++) nf += (lv_full >> i) & 1; sprintf(b, "LEVEL %d / %d  CLEAN %d/9  GABAGOOL %d/9", CAMP_I + 1, CAMP_N, nf, sv_bits(gb_full & 511)); draw_text_c(fb, font_ui_bin, 128, 143, b, RGB15(20, 21, 27)); }
     draw_text_c(fb, font_ui_bin, 128, 153, CAMP_N > 1 ? (ending_due() ? "PRESS A: SEE THE ENDING" : CAMP_I + 1 < levels_open() ? "PRESS A: NEXT LEVEL" : "PRESS A: BACK TO LEVEL 1") : "PRESS A", RGB15(20, 21, 27));
     if (gained > 0) { sprintf(b, "+%d STAT POINT%s  (STATS MENU)", gained, gained > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 128, 163, b, RGB15(10, 31, 12)); }
-    if (open1 > open0 || unl1 > unl0) draw_text_c(fb, font_ui_bin, 128, 174, unl1 > unl0 ? "ADRIANA AND FEECH UNLOCKED!" : "NEW LEVEL UNLOCKED!", RGB15(31, 27, 8));
+    if (open1 > open0 || unl1 > unl0) {
+        if (unl1 > unl0) strcpy(b, "ADRIANA AND FEECH UNLOCKED!");
+        else sprintf(b, "NEW LEVEL: %s!", level_name(open1 - 1));                     /* WP-7.155: name the level that just opened */
+        fitw(b, 246, font_ui_bin);
+        draw_text_c(fb, font_ui_bin, 128, 174, b, RGB15(31, 27, 8));
+    } else if (!free_mode && CAMP_I < 5 && skater_sel >= 1 && skater_sel <= 4) {
+        if (sk_has5(skater_sel)) sprintf(b, "%s 5/5 - %s OPEN!", SKN[skater_sel], SK_OPENS[skater_sel]);
+        else sprintf(b, "%s %d/5 - 5/5 OPENS %s", SKN[skater_sel], sk_n5(skater_sel), SK_OPENS[skater_sel]);
+        fitw(b, 246, font_ui_bin);
+        draw_text_c(fb, font_ui_bin, 128, 174, b, sk_has5(skater_sel) ? RGB15(10, 31, 12) : RGB15(24, 28, 31));
+    }
     for (int i = 0; i < 30; i++) { skate_draw(); swiWaitForVBlank(); }
     sfx_stop_loop();
     int quit = 0;
@@ -3755,10 +3772,18 @@ static void title_paint(void)
         }
         char h[64]; h[0] = 0;
         if (menu_sel == 1) { int li = CAMP_N ? CAMP_I : 0; if (li >= SV_LV) li = SV_LV - 1; sprintf(h, "< > LEVEL  BEST %u  GABAGOOL %d/9%s", (unsigned)SV.hi[li], sv_bits(gb_full & 511), (lv_full >> li) & 1 ? "  CLEAN" : ""); }
-        else if (menu_sel == 2) { if (sk_unlocked() > 1) strcpy(h, "< > PICK YOUR SKATER"); else strcpy(h, "ALL GABAGOOL IN A LEVEL UNLOCKS ONE"); }
+        else if (menu_sel == 2) {
+            if (sk_unlocked() > 1) {
+                if (skater_sel >= 1 && skater_sel <= 4) {   /* WP-7.155: show the 5-level unlock progress */
+                    if (sk_has5(skater_sel)) sprintf(h, "%s 5/5 - %s OPEN!", SKN[skater_sel], SK_OPENS[skater_sel]);
+                    else sprintf(h, "%s %d/5 - 5/5 OPENS %s", SKN[skater_sel], sk_n5(skater_sel), SK_OPENS[skater_sel]);
+                } else strcpy(h, "< > PICK YOUR SKATER - 5 LEVELS OPENS");
+            } else strcpy(h, "ALL GABAGOOL IN A LEVEL UNLOCKS ONE");
+        }
         else if (menu_sel == 3) strcpy(h, "NO TIMER, NO SCORE KEPT");
         else if (menu_sel == 4) strcpy(h, "SPEND POINTS, SEE BEST RUNS");
         else strcpy(h, "UP/DOWN CHOOSE   A SELECT   START SKATE");
+        fitw(h, 246, font_ui_bin);
         draw_text_c(fb, font_ui_bin, 128, 162, h, RGB15(24, 24, 20));
     }
     draw_text_c(fb, font_ui_bin, 128, 178, "NOTAREAL GAME STUDIO  2026", RGB15(22, 20, 26));
@@ -4684,6 +4709,11 @@ static void title_screen(void)
 void skate_boot(u16 *subfb) { fb = subfb; load_cfg(); load_coach(); load_campaign(); CAMP_I = 0; skate_save_open(); sv_scan(); sv_load_slot(activeSlot); mus_play(0);
 #ifdef SK_TEST_LVL
     CAMP_I = SK_TEST_LVL; if (CAMP_I < 0) CAMP_I = 0; if (CAMP_I >= CAMP_N) CAMP_I = CAMP_N - 1;
+    for (;;) skate_game();
+#endif
+#ifdef SK_UNLOCK_TEST
+    sk_done = (SK_UNLOCK_TEST == 1 ? 0x1Fu : SK_UNLOCK_TEST == 2 ? 0x0Fu : 0x07u) << 5; lv_full = 15; gb_full = 3; skater_sel = 2; CAMP_I = SK_UNLOCK_TEST == 1 ? 6 : 4;
+    if (SK_UNLOCK_TEST == 1) { title_skip = 1; title_screen(); for (;;) swiWaitForVBlank(); }
     for (;;) skate_game();
 #endif
 #ifdef CS_TEST

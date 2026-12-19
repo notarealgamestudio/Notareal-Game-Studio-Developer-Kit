@@ -996,3 +996,26 @@ Owner: "so it seems that you forgot to put everyone's faces on except for Tony a
   `9465efad53799324d10d332984d897bf`; template `nr_skate3d.nds` 946,564 B md5 `6662dd9f179f86413a84a3beeffd4e6e`.
   NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, a hand-played campaign as Adriana/Feech; N64
   build unchanged.
+
+## 2026-12-19 (WP-7.155): each skater opens his own level after five levels, with visible progress
+
+Owner: "also I played through all five levels with Paulie and the game doesn't show me any unlocked levels so I don't
+know if that's working".
+
+- **Cause.** `levels_open()` in `ds/engine/skate3d/source/skate3d.c` was a strict chain (`if (n > 6 && !sk_has5(2)) n
+  = 6;`), and `sk_has5(1)` (Junior) was required before level 6, so five levels with Paulie set his bits in the save
+  but no level opened. The results screen said only NEW LEVEL UNLOCKED! when something opened and nothing about
+  progress, and the SKATER row of the title menu had no hint about unlocks.
+- **Fix.** Level 6 opens with Paulie, Chris or Vito; level 7 with Chris or Vito; level 8 with Vito; level 5 with any of
+  the four (the level list is a prefix: after the mall the menu lists level 6 and 7 when Paulie is done). Adriana and
+  Feech still need all four. `sk_n5()` counts a skater's finished levels and `SK_OPENS[5]` holds each skater's level
+  name. Results line: `NEW LEVEL: MOUNTAIN TRAIL!` when a level opens; otherwise `PAULIE 4/5 - 5/5 OPENS MOUNTAIN
+  TRAIL`. Skater menu hint: `PAULIE 5/5 - MOUNTAIN TRAIL OPEN!` or the progress line. Existing saves with Paulie's
+  five levels unlock Mountain Trail at once. `-DSK_UNLOCK_TEST=n` debug boot (n=1 menu with Paulie 5/5, n=2 results
+  after 5th, n=3 results after 4th) for probes.
+- **Seen in DeSmuME.** Test builds: menu showed LEVEL 7: MOUNTAIN TRAIL and started it with Paulie 5/5 and no Junior;
+  skater row hint `PAULIE 5/5 - MOUNTAIN TRAIL OPEN!`; results after the fifth level `NEW LEVEL: MOUNTAIN TRAIL!`;
+  results after the fourth `PAULIE 4/5 - 5/5 OPENS MOUNTAIN TRAIL`. Release ROM boots and starts level 1. Shot
+  `screens/tony_unlock_paulie.png`. Release ROM 947,588 B md5 `4b0ebfb70258a3bf690d3b0efdcf6b05`; template
+  947,588 B md5 `49a7af6d022f9289e4fba47dc143ab2d`. NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, a
+  hand-played five-level run; N64 build unchanged.

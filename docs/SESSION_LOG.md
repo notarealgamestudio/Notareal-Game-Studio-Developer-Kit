@@ -1,3 +1,27 @@
+## 2026-12-19 - Freebuff - WP-7.155: Tony Soprano DS unlocks did not show after five levels with Paulie
+
+- Owner: "also I played through all five levels with Paulie and the game doesn't show me any unlocked levels so I don't know if that's working".
+- Cause: `levels_open()` (`ds/engine/skate3d/source/skate3d.c`) was a strict chain: level 6 (Mountain Trail) needed
+  `sk_has5(1)` (Junior) before `sk_has5(2)` (Paulie) counted, so five levels with Paulie set his 5 bits in the save
+  but nothing opened. The results screen only said NEW LEVEL UNLOCKED! when something opened and gave no progress
+  otherwise, and the skater row of the title menu showed no progress.
+- Fix: each unlockable skater now opens his own level: level 6 needs Paulie, Chris or Vito; level 7 Chris or Vito;
+  level 8 Vito; level 5 any of the four (the level list is a prefix, so Mountain Trail is selectable straight after
+  the mall). Adriana and Feech still need all four. `sk_n5()` counts the skater's finished levels and `SK_OPENS[5]`
+  names each skater's level. The results line now names the level that just opened (`NEW LEVEL: MOUNTAIN TRAIL!`) and,
+  when nothing opens yet, shows `PAULIE 4/5 - 5/5 OPENS MOUNTAIN TRAIL`; the skater row hint shows `PAULIE 5/5 -
+  MOUNTAIN TRAIL OPEN!` (or the 4/5 progress). An existing save with Paulie's five levels unlocks Mountain Trail as
+  soon as the new ROM runs. Debug boot `-DSK_UNLOCK_TEST=n` added beside `SK_TEST_LVL` for probes.
+- Seen in headless DeSmuME (test builds): with Paulie 5/5 and no Junior, the menu listed and started LEVEL 7: MOUNTAIN
+  TRAIL (the old chain stopped at level 5) and the skater row showed PAULIE 5/5 - MOUNTAIN TRAIL OPEN!; a Paulie run
+  ending the mall level from 4/5 showed NEW LEVEL: MOUNTAIN TRAIL! on the results screen; from 3/5 it showed PAULIE
+  4/5 - 5/5 OPENS MOUNTAIN TRAIL; the release ROM boots, opens a new save in SLOT 1 and plays level 1. Shot
+  `ds/artifacts/tony_soprano_pro_skater/screens/tony_unlock_paulie.png` (left: the menu, right: the results).
+- Build: template 947,588 B md5 `49a7af6d022f9289e4fba47dc143ab2d`; release ROM 947,588 B md5
+  `4b0ebfb70258a3bf690d3b0efdcf6b05` (data 64,656/65,536, verify ok); all-ROMs zip 8,675,085 B md5
+  `722bc68038d118be11ac52ef7c8edbbf` (unzip -t clean, ROM inside matches). NOT VERIFIED: RG DS Plus, DraStic, sound by
+  ear, real-pad play, a full hand-played run of the five levels and after; N64 build unchanged.
+
 ## 2026-12-19 - Freebuff - WP-7.154: Tony Soprano DS faces after level 1 (all crew missed faces except Tony and Chris)
 
 - Owner: "so it seems that you forgot to put everyone's faces on except for Tony and Chris".

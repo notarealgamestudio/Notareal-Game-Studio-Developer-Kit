@@ -3601,10 +3601,10 @@
    "depends": [
     "WP-7.154"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-19",
-   "notes": "2026-12-19 doing: Paulie completed five levels but no new level opened: levels_open() required Junior (sk_has5(1)) before Paulie's own level (Mountain Trail) and the results/menu gave no progress; make each skater open his own level and show the 5-level progress and next unlock on screen."
+   "notes": "2026-12-19 done (Freebuff). Cause: levels_open() chained the new levels (level 6 Mountain Trail needed sk_has5(1) Junior before Paulie's five levels counted), so five levels with Paulie opened nothing; results and menu showed no progress. Fix: level 6 opens with Paulie, Chris or Vito; level 7 with Chris or Vito; level 8 with Vito; level 5 with any of the four; Adriana and Feech still need all four. sk_n5() and SK_OPENS[] added; results line names the level just opened (NEW LEVEL: MOUNTAIN TRAIL!) or shows PAULIE 4/5 - 5/5 OPENS MOUNTAIN TRAIL; skater row hint shows PAULIE 5/5 - MOUNTAIN TRAIL OPEN!; old saves with Paulie 5/5 unlock at once. Seen in headless DeSmuME (test build -DSK_UNLOCK_TEST=n): menu listed and started LEVEL 7 MOUNTAIN TRAIL with Paulie 5/5 and no Junior; results after the fifth Paulie level said NEW LEVEL: MOUNTAIN TRAIL!; 4/5 progress line shown; release ROM boots and starts level 1. Template 947,588 B md5 49a7af6d022f9289e4fba47dc143ab2d; release ROM 947,588 B md5 4b0ebfb70258a3bf690d3b0efdcf6b05; zip 8,675,085 B md5 722bc68038d118be11ac52ef7c8edbbf. NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play, full hand-played five-level run."
   }
  ]
 }

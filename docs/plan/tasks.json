@@ -3587,6 +3587,24 @@
    "owner": "freebuff",
    "updated": "2026-12-19",
    "notes": "2026-12-19 done: npc_look_p in ds/engine/skate3d/source/caw.c now caches painted NPC face textures by face options (npc_face_cache[64]) instead of uploading 19 new textures + palettes on every set_sk_look; that leak filled the DS texture RAM and texture palette RAM during level 1 so later crew face maps (Junior, Paulie, Vito, Adriana, Feech) failed glTexImage2D -> blank heads, only Tony and Chris had faces. Template nr_skate3d.nds 946,564 B md5 6662dd9f179f86413a84a3beeffd4e6e; release ROM glorified_crew.nds 946,564 B md5 9465efad53799324d10d332984d897bf, data 64,656/65,536, verify ok. DeSmuME leak test: blank Junior before, face+glasses after; 7 faces then Vito cut scene ok; release ROM flow level 1 -> 2 -> 3 showed Junior and Paulie faces where the old ROM left Vito blank. Zip 8,674,026 B md5 545824ec64c23b3d2df16c3f338cfbd2, unzip -t clean. Not verified: RG DS Plus, DraStic, sound by ear, real-pad play, campaign as Adriana/Feech; N64 unchanged."
+  },
+  {
+   "id": "WP-7.155",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater DS: each skater opens his own new level after five levels, with visible unlock progress",
+   "start_from": [
+    "ds/engine/skate3d/source/skate3d.c"
+   ],
+   "deliverable": "Junior, Paulie, Chris and Vito each open their own new level (State Penitentiary, Mountain Trail, Movie Theater, Leather and Lace) after finishing the first five levels, without waiting for the other skaters, and the results screen and skater menu show the 5-level progress and what the skater opens.",
+   "done_when": "the engine template and the release ROM are rebuilt from it; headless DeSmuME shows a saved Paulie 5/5 state listing and starting Mountain Trail, and a results screen after Paulie's fifth level saying NEW LEVEL: MOUNTAIN TRAIL!; docs, kit entries and tests updated and the all-ROMs zip rebuilt",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.154"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-19",
+   "notes": "2026-12-19 doing: Paulie completed five levels but no new level opened: levels_open() required Junior (sk_has5(1)) before Paulie's own level (Mountain Trail) and the results/menu gave no progress; make each skater open his own level and show the 5-level progress and next unlock on screen."
   }
  ]
 }

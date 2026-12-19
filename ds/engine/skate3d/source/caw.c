@@ -203,14 +203,28 @@ static void apply(void)
 }
 
 static void do_load(void);
+// Painted NPC faces are cached by their six face options. The skate game rebuilds its NPC looks on every level load
+// and cut scene; uploading a fresh 4 KB paletted texture (and a 512 B palette) each time filled the DS texture RAM
+// and texture palette RAM after the first level, so the later crew face maps (Junior, Paulie, Vito, Adriana, Feech)
+// failed to load and those heads had no faces at all.
+typedef struct { u16 key; int tex; } NpcFaceTex;
+static NpcFaceTex npc_face_cache[64];
+static int npc_face_n;
 // Build a complete Look for an NPC from palette indices (used by the open world for fans and townsfolk).
 void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int beard, int top, int pants, int boots,
               float height, float build, u16 *portrait)
 {
     int save[O_N]; memcpy(save, opt, sizeof opt);
     opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = eyes; opt[O_BEARD] = beard;
-    paint_face();
-    DC_FlushRange(face_tex, sizeof face_tex);
+    u16 fkey = (u16)((sex & 1) | ((skin & 7) << 1) | ((hair & 7) << 4) | ((hairc & 7) << 7) | ((eyes & 7) << 10) | ((beard & 7) << 13));
+    int ftex = 0, fi;
+    for (fi = 0; fi < npc_face_n; fi++) if (npc_face_cache[fi].key == fkey) { ftex = npc_face_cache[fi].tex; break; }
+    if (!ftex) {
+        paint_face();
+        DC_FlushRange(face_tex, sizeof face_tex);
+        ftex = load_tex_pal(face_tex, 64, 64, 1);
+        if (fi < (int)(sizeof npc_face_cache / sizeof npc_face_cache[0])) { npc_face_cache[fi].key = fkey; npc_face_cache[fi].tex = ftex; npc_face_n = fi + 1; }
+    } else if (portrait) { paint_face(); DC_FlushRange(face_tex, sizeof face_tex); }
     if (portrait) face_to_portrait(face_tex, portrait);
     C3 sk = SKIN[skin], hr = HAIRC[hairc], tp = GEAR[top], pn = GEAR[pants], bt = GEAR[boots];
     memset(lk, 0, sizeof *lk);
@@ -218,7 +232,7 @@ void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int 
     lk->top = CC8(tp.r, tp.g, tp.b); lk->pants = CC8(pn.r, pn.g, pn.b); lk->boots = CC8(bt.r, bt.g, bt.b);
     lk->accent = lk->top;
     lk->fem = sex; lk->hairstyle = hair; lk->height = height; lk->build = build;
-    lk->faceTex = load_tex_pal(face_tex, 64, 64, 1);
+    lk->faceTex = ftex;
     build_look2(lk, 1);
     memcpy(opt, save, sizeof opt);
 }

@@ -970,3 +970,29 @@ new level; when all four new levels are open Adriana and Feech unlock as playabl
   and guard towers, Mountain Trail slope/trees/SUV (after fixing the follow camera to ride above the tilted ground),
   Movie Theater CHRIS'S DEBUT screen with audience and FILM REELS, Leather and Lace dance floor with dancers and
   letters. NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play, full hand-played unlock run.
+
+## 2026-12-19 (WP-7.154): missing faces for every crew member except Tony and Chris after level 1
+
+Owner: "so it seems that you forgot to put everyone's faces on except for Tony and Chris".
+
+- **Cause.** `npc_look_p()` in `ds/engine/skate3d/source/caw.c` painted the face and called `load_tex_pal()` on
+  every call, and `set_sk_look()` in `skate3d.c` rebuilds every NPC look (4 dancers, 3 guards, 4 patrons, 5
+  leathermen, 2 lifters, SUV Chris) at each title screen park build, level start and cut scene. None of those
+  textures were freed: each rebuild leaked 19 x 4 KB textures and 19 x 512 B palettes. The game gives the 3D engine
+  banks A, B and D (384 KB) and palette bank F (16 KB); the first level (title park, cut scene, play) used up most
+  of it, so the face maps loaded later - Junior on level 2, Paulie on 3, Vito on 4, then Adriana, Feech and the
+  owners of the four new levels - failed `glTexImage2D` and their heads were drawn without a face. Tony (0) and
+  Chris (3) were loaded by the very first cut scene, so only those two kept faces. The earlier verification missed
+  it because every probe booted straight into one cut scene instead of playing a level first.
+- **Fix.** `caw.c` caches painted NPC face textures by their six face options (sex, skin, hair, hair colour, eyes,
+  beard) in `npc_face_cache[64]`; a repeated NPC look reuses the cached texture id (the portrait is still painted on
+  request). Texture use is now flat: 16 unique NPC faces = 64 KB + 16 palettes, base sky/land/wall/ramp/overlay
+  textures, and 7 crew face maps x 32 KB = 224 KB, about 340 KB of the 384 KB texture RAM and 21 of 32 palettes.
+- **Seen in DeSmuME.** Leak test (4 level loads before the level 2 cut scene): old engine drew Junior's head as a
+  blank pale blob, fixed engine drew his face and glasses; loading all 7 crew face maps after that still drew
+  Vito's cut scene with faces. Release ROM real play flow (level 1, pause END RUN, level 2, level 3) shows Junior
+  with a face at Satriale's and Paulie with a face at Bada Bing; the old ROM left Vito's head blank at the same
+  point. Shot `screens/tony_cutscene_face_fix.png` (left old, right fixed). Release ROM 946,564 B md5
+  `9465efad53799324d10d332984d897bf`; template `nr_skate3d.nds` 946,564 B md5 `6662dd9f179f86413a84a3beeffd4e6e`.
+  NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, a hand-played campaign as Adriana/Feech; N64
+  build unchanged.

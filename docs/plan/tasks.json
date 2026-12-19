@@ -3568,6 +3568,25 @@
    "owner": "freebuff",
    "updated": "2026-12-18",
    "notes": "2026-12-18 done: ds/engine/storeds builds Convenience Store DS.nds (1,993,092 B, md5 677464ccd3c88df8184293896ca6d3c2); 38/38 probe PASS in headless DeSmuME, host bot 31 beats on picks 0/1/2; artifact + docs + kit + updated all-ROMs zip (8,673,524 B) done. Not verified: real hardware, sound by ear, chip save across power cycle."
+  },
+  {
+   "id": "WP-7.154",
+   "phase": 7,
+   "title": "Tony Soprano Pro Skater DS: fix missing 3D faces for every crew member except Tony and Chris",
+   "start_from": [
+    "ds/engine/skate3d/source/caw.c",
+    "ds/engine/skate3d/source/skate3d.c"
+   ],
+   "deliverable": "All seven crew face maps (Tony, Junior, Paulie, Chris, Vito, Adriana, Feech) load and show on the 3D cut scene actors in a normal campaign, not only Tony and Chris, by stopping the per-level NPC face texture leak.",
+   "done_when": "the engine template and the release ROM are rebuilt; a headless DeSmuME run of the release ROM through levels 1-4 shows Junior, Paulie and Vito with faces and a leak test with all seven faces still draws faces; docs, kit entries and tests are updated and the all-ROMs zip is rebuilt",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.153"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-19",
+   "notes": "2026-12-19 done: npc_look_p in ds/engine/skate3d/source/caw.c now caches painted NPC face textures by face options (npc_face_cache[64]) instead of uploading 19 new textures + palettes on every set_sk_look; that leak filled the DS texture RAM and texture palette RAM during level 1 so later crew face maps (Junior, Paulie, Vito, Adriana, Feech) failed glTexImage2D -> blank heads, only Tony and Chris had faces. Template nr_skate3d.nds 946,564 B md5 6662dd9f179f86413a84a3beeffd4e6e; release ROM glorified_crew.nds 946,564 B md5 9465efad53799324d10d332984d897bf, data 64,656/65,536, verify ok. DeSmuME leak test: blank Junior before, face+glasses after; 7 faces then Vito cut scene ok; release ROM flow level 1 -> 2 -> 3 showed Junior and Paulie faces where the old ROM left Vito blank. Zip 8,674,026 B md5 545824ec64c23b3d2df16c3f338cfbd2, unzip -t clean. Not verified: RG DS Plus, DraStic, sound by ear, real-pad play, campaign as Adriana/Feech; N64 unchanged."
   }
  ]
 }

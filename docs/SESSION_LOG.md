@@ -1,3 +1,29 @@
+## 2026-12-19 - Freebuff - WP-7.154: Tony Soprano DS faces after level 1 (all crew missed faces except Tony and Chris)
+
+- Owner: "so it seems that you forgot to put everyone's faces on except for Tony and Chris".
+- Cause: `npc_look_p()` (`ds/engine/skate3d/source/caw.c`) painted and uploaded a new 64x64 paletted NPC face
+  texture on every call, and `set_sk_look()` rebuilds every NPC look (4 dancers, 3 guards, 4 patrons, 5 leathermen,
+  2 lifters, SUV Chris) at each title/level change and each cut scene. Each rebuild leaked about 19 x 4 KB textures
+  and 19 x 512 B palettes; the DS texture banks A/B/D (384 KB) and texture palette bank F (16 KB) filled up during
+  the first level, so the cut scene face maps loaded later (Junior on level 2, Paulie on 3, Vito on 4, then Adriana and
+  Feech and the new-level owners) failed `glTexImage2D` and those heads had no face. Tony (0) and Chris (3) were
+  loaded by the first cut scene, so only they worked. Earlier probes missed it because they booted straight into one
+  cut scene instead of playing level 1 first.
+- Fix (`ds/engine/skate3d/source/caw.c`): cache painted NPC face textures by their six face options (sex, skin, hair,
+  hair colour, eyes, beard) in `npc_face_cache[64]`; a repeated look reuses the texture id, so the texture and
+  palette RAM stay flat (16 unique NPC faces = 64 KB + 16 palettes; with all 7 crew face maps at 32 KB each and the
+  base textures the total is about 340 KB of 384 KB). Rebuilt engine template `ds/engine/skate3d/nr_skate3d.nds`
+  946,564 B md5 `6662dd9f179f86413a84a3beeffd4e6e`; release ROM `glorified_crew.nds` 946,564 B md5
+  `9465efad53799324d10d332984d897bf` (data 64,656/65,536, verify ok).
+- Seen in headless DeSmuME: a 4x load test (4 level loads before the level 2 cut scene) on the old engine showed
+  Junior's head as a blank pale blob, the fixed engine showed his face and glasses; loading every one of the 7 crew
+  faces after that still drew Vito's cut scene with faces. On the release ROM a real play flow (level 1, END RUN,
+  level 2, END RUN, level 3) showed Junior with a face at Satriale's and Paulie with a face at Bada Bing, where the
+  old ROM left Vito's head blank. Shot `ds/artifacts/tony_soprano_pro_skater/screens/tony_cutscene_face_fix.png`
+  (left: old blank Junior, right: fixed). `test_skate_levels.js` adds the cache check.
+- NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, a full hand-played campaign with unlocked
+  Adriana/Feech; the N64 build is unchanged.
+
 ## 2026-12-18 - Freebuff - WP-7.152: Somari Maker gets the Super Mario Maker for 3DS Course Maker tools it was missing
 
 - Owner: asked if Super Mario Maker for 3DS has level-building tools Somari Maker does not, and to add them. Compared

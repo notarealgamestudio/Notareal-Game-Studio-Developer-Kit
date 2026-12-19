@@ -1867,3 +1867,24 @@ player), with each NPC's distinct personality showing in every interaction.
   build (`WORLD_TEST=0`): Cliff (cheerful) greeting, hub, topic, reply `[CLIFF beams at you. +2]`, FRIEND 2 -> 4;
   own question +2; repeat topic 0; Pat (deadpan, friend 6) tight 6-row hub, neutral reaction, favour $120 -> $170
   and -1. Release ROM boots to the slot picker. NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play.
+
+## 2026-12-19 (WP-7.157): the Palomino private dance is easy to find and clearly explained
+
+Owner: "I still wasn't able to get a dance at the palomino"
+
+- **What was wrong (`rooms.c`, `town_data.h`):** the $40 dance worked, but its use marker at (2.4, 3.6) was an empty
+  patch of floor with no visible door; the picker said only `LEFT/RIGHT: WHO` with RONDA first; pressing A with less
+  than $40 just beeped; Mariah's in-club line promised "Buy me a drink and you get a dance" although the bar only
+  sells beer to the player; her street reply to "I CAME TO SEE YOU DANCE" did not say to go inside.
+- **Fix:** `P_PAL` builds a red velvet curtain with a dark opening, gold valance, pink sign and runner on the back
+  wall right of the door; `U_LAP` moves to (2.4, 4.2) at the curtain and its prompt names RONDA and MARIAH; the
+  picker draws RONDA and MARIAH as named tabs (lit = chosen) and `LEFT/RIGHT: SWAP`; a wallet under $40 shows
+  `A: PAY (NEED $X MORE)` and A writes `NOT ENOUGH CASH. YOU NEED $X MORE.` in red; the stage tip screen, RONDA,
+  MARIAH in the club and MARIAH in the street all point to the red curtain; the drink line is gone.
+- **Checks (headless DeSmuME, `-DROOM_TEST=13` build):** the curtain is on the top screen right of the door; walking
+  right shows THE PRIVATE ROOM; A opens the picker with RONDA lit and MARIAH listed; RIGHT swaps to MARIAH; A pays
+  $40 ($120 -> $80) and enters `LAP DANCE MARIAH`; a temporary money=10 build showed `A: PAY (NEED $30 MORE)` and
+  `NOT ENOUGH CASH. YOU NEED $30 MORE.`. Release ROM 2,258,308 B md5 `382eb2f5ecc839c9800fd37a665e1483` boots to
+  the slot picker at frame 120. Shots `ds/artifacts/icw_wrestling/screens/icw_palomino_curtain.png`,
+  `icw_palomino_picker.png`, `icw_palomino_need_cash.png`, `icw_lap_mariah.png`. NOT VERIFIED: RG DS Plus/DraStic,
+  walking in from the street in a normal game, sound, real-pad play.

@@ -322,7 +322,7 @@ static const NpcDef N_PV[] = {
     { 107, -30, 0, "MARIAH", { "You're the wrestler, right? I dance here Saturdays. The rest of the week I'm a person.",
         "Half this club came to the arena for the last show. The other half is still in here.", "You look like you're going to say something stupid. Go ahead.", "" },
         "SHE WAITS FOR IT", { "YOU WERE THE BEST THING I SAW", "I CAME TO SEE YOU DANCE", "I'D RATHER JUST TALK" },
-        { "She covers her face with both hands, then checks whether you meant it.", "She says the next song is hers, and to sit where you can see.", "She says that is the first time anyone here asked for that." },
+        { "She covers her face with both hands, then checks whether you meant it.", "She says the next song is hers. Come inside the Palomino and pick her at the red private room curtain.", "She says that is the first time anyone here asked for that." },
         { 2, 1, 2 }, 3, .fs = 48, .fem = 1, .work = 0, .home = 3, .sched = 1, .w0 = 19, .w1 = 23,
         .friend = { "Mariah says the club is a job and the town is a life, and most people mix them up.", "She tells you what she wanted to be before the stage. It is not what you guessed." }, .pers = P_FLIRTY},
     { C_SLOT7, 18, 2, "VICTOR", { "You are the wrestler. I am the man with two degrees and one bad knee.", "The eighteenth century had better politics and worse medicine.", "I do not drink. I critique.", "" },

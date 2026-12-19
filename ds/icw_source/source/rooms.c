@@ -255,17 +255,22 @@ static const Prop P_PAL[] = {
     { 2.0f, 1.4f, 3.2f, 2.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, 1.4f, 5.2f, 2.6f, 0, 0.75f, 90, 40, 60 },
     { 2.4f, -0.6f, 3.6f, 0.6f, 0, 0.75f, 90, 40, 60 }, { 4.0f, -2.6f, 5.6f, -1.0f, 0, 1.6f, 40, 30, 50 },
     { 4.2f, -2.4f, 5.4f, -1.2f, 1.6f, 1.68f, 250, 40, 90 },
+    /* the private room: a red velvet curtain with a gold valance and a pink sign, right of the door,
+     * so the $40 dance has a door you can see instead of an empty patch of floor */
+    { 1.30f, 5.26f, 2.00f, 5.40f, 0, 2.30f, 150, 16, 38 }, { 2.80f, 5.26f, 3.50f, 5.40f, 0, 2.30f, 150, 16, 38 },
+    { 2.00f, 5.30f, 2.80f, 5.40f, 0, 2.30f, 40, 8, 14 }, { 1.24f, 5.22f, 3.56f, 5.42f, 2.30f, 2.56f, 224, 184, 74 },
+    { 1.95f, 5.18f, 2.85f, 5.24f, 2.58f, 2.84f, 250, 70, 150 }, { 1.70f, 4.92f, 3.10f, 5.28f, 0, 0.02f, 110, 30, 44 },
 };
 static const Use U_PAL[] = { { -3.3f, 4.0f, U_TIP, 0, "THE STAGE", "Ronda and Mariah take turns on the pole. A tip goes a long way in this room." },
     { 0.9f, 0.8f, U_JOB, JOB_PAL, "HELP WANTED", "A card by the coat check: CLUB STAFF. Bar, booths, and a clean shirt." },
     { -0.9f, 0.8f, U_SHIFT, JOB_PAL, "THE COAT CHECK", "Clock in for a four hour shift." },
     { 4.6f, -2.0f, U_LOOK, 0, "THE JUKEBOX", "Every song on it is about trucks or heartbreak. Two of them are about both." },
     { 0, -3.6f, U_DRINK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt. A beer is $4." },
-    { 2.4f, 3.6f, U_LAP, 0, "THE PRIVATE ROOM", "Velvet curtain, one couch, one dancer. A lap dance is $40." },
+    { 2.4f, 4.2f, U_LAP, 0, "THE PRIVATE ROOM", "A red velvet curtain right of the door. Choose RONDA or MARIAH. A lap dance is $40." },
     { -4.6f, 3.4f, U_CALL, 0, "THE PAYPHONE", "A phone on the wall. The numbers you have collected are written above it." } };
 static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } },
-    { C_SLOT12, -2.4f, 1.6f, "RONDA", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "Forty dollars buys the private room. What happens after that is up to you.", "Tip the stage first. A girl notices who is generous before she notices who is handsome." } },
-    { 107, -1.0f, 2.2f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Buy me a drink and you get a dance. Tip me and you get a conversation." } } };
+    { C_SLOT12, -2.4f, 1.6f, "RONDA", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "The private room is the red curtain right of the door. Pick me or Mariah there.", "Forty dollars a song. Tip the stage first and a girl remembers your name." } },
+    { 107, -1.0f, 2.2f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Want a dance from me? Pick MARIAH at the red curtain right of the door. $40 a song." } } };
 
 // ---- HEMAVATI'S BELTS: the workbench, the leather, the display case (she makes the ICW championship)
 static const Prop P_BLT[] = {
@@ -932,6 +937,7 @@ static const char *club_tip_run(u16 *sub)
             if (i == amt) fill_rect(fb, 10, y - 2, 116, y + 13, RGB15(26, 8, 14));
             draw_text(fb, font_big_bin, 16, y, b, money >= cost ? RGB15(31, 31, 31) : RGB15(15, 10, 10));
         }
+        draw_text(fb, font_ui_bin, 6, 140, "The red curtain by the door is the PRIVATE ROOM.", RGB15(24, 18, 24));
         draw_text(fb, font_ui_bin, 6, 152, "A tap on the stage goes a long way here.", RGB15(22, 18, 22));
         draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO   UP/DOWN: HOW MUCH", RGB15(24, 18, 20));
         draw_text(fb, font_ui_bin, 6, 176, "A: TIP   B: BACK", RGB15(28, 26, 12));
@@ -1061,6 +1067,7 @@ static const char *club_lap_run(u16 *sub, int player)
     char *out = lap_out;
     int who = 0;
     int lap_cost = 40 * (100 - room_disc) / 100;
+    char pick_msg[64]; pick_msg[0] = 0;
     (void)player;
     while (1) {                                                  /* pick her and pay */
         u16 *fb = ui_back;
@@ -1072,21 +1079,25 @@ static const char *club_lap_run(u16 *sub, int player)
         draw_text(fb, font_big_bin, 68, 36, dancer_name(who), RGB15(31, 22, 24));
         like_bar(fb, 68, 54, 140, club_like[who], 10);
         { char lb[32]; sprintf(lb, "LAP DANCE  $%d", lap_cost); draw_text(fb, font_ui_bin, 68, 68, lb, money >= lap_cost ? RGB15(31, 27, 8) : RGB15(15, 10, 10)); }
+        /* both dancers are on screen by name, so nobody pays for one and wonders where the other was */
+        draw_text(fb, font_ui_bin, 12, 88, "RONDA", who == 0 ? RGB15(31, 26, 10) : RGB15(16, 12, 18));
+        draw_text(fb, font_ui_bin, 70, 88, "MARIAH", who == 1 ? RGB15(31, 26, 10) : RGB15(16, 12, 18));
+        draw_text(fb, font_ui_bin, 140, 88, "LEFT/RIGHT: SWAP", RGB15(22, 18, 22));
         draw_text(fb, font_ui_bin, 12, 100, "One private lap dance. No refunds.", RGB15(26, 24, 26));
         draw_text(fb, font_ui_bin, 12, 112, "Hold A to FLIRT (safe). Hold X to TOUCH.", RGB15(22, 20, 24));
         draw_text(fb, font_ui_bin, 12, 124, "Touch fills LIKE faster. Watch the curtain", RGB15(22, 20, 24));
         draw_text(fb, font_ui_bin, 12, 136, "gap: the bouncer throws you out on the", RGB15(22, 20, 24));
         draw_text(fb, font_ui_bin, 12, 148, "third catch. Fill LIKE to leave with her.", RGB15(22, 20, 24));
-        draw_text(fb, font_ui_bin, 6, 164, "LEFT/RIGHT: WHO", RGB15(24, 18, 20));
-        { char lb[32]; sprintf(lb, money >= lap_cost ? "A: PAY $%d   B: BACK" : "A: $%d   B: BACK", lap_cost); draw_text(fb, font_ui_bin, 6, 176, lb, RGB15(28, 26, 12)); }
+        if (pick_msg[0]) draw_text(fb, font_ui_bin, 6, 162, pick_msg, RGB15(31, 10, 10));
+        { char lb[48]; if (money >= lap_cost) sprintf(lb, "A: PAY $%d   B: BACK", lap_cost); else sprintf(lb, "A: PAY (NEED $%d MORE)  B: BACK", lap_cost - money); draw_text(fb, font_ui_bin, 6, 176, lb, RGB15(28, 26, 12)); }
         ui_flip(sub);
         while (1) {
             swiWaitForVBlank(); input_scan();
             u32 k = keys_down();
             if (k & KEY_B) return "You let the curtain fall shut.";
-            if (k & (KEY_LEFT | KEY_RIGHT)) { who = (who + 1) % CLUB_N; sfx(SFX_UI); break; }
+            if (k & (KEY_LEFT | KEY_RIGHT)) { who = (who + 1) % CLUB_N; pick_msg[0] = 0; sfx(SFX_UI); break; }
             if (k & KEY_A) {
-                if (money < lap_cost) { sfx(SFX_BELL); break; }
+                if (money < lap_cost) { sfx(SFX_BELL); sprintf(pick_msg, "NOT ENOUGH CASH. YOU NEED $%d MORE.", lap_cost - money); break; }
                 money -= lap_cost; game_save();
                 goto dance;
             }

@@ -3625,6 +3625,25 @@
    "owner": "freebuff",
    "updated": "2026-12-19",
    "notes": "2026-12-19 done (Freebuff). story_viper.h (new): VIPER_1..VIPER_8 hand-written Cmd arrays and GEN_VIPER[8]; story.c: C_VIPER path 10, slot 8, EP_VIPER epilogue in EPI[11], PATH_OF[C_VIPER]=10, OP_MATCH b field now the stipulation (K_MATCHT) and sets match_type before match_run, story_prog/story_align[9]; caw.c packs slot 8 into the high byte of SaveData prog[0]/align[0] (SaveData stays 456 B, old saves load) and masks caw_slot_summary; main.c STORY[10] with C_VIPER and STORY_N; world.c escape message for Viper's locked partner now says THE POLICE ARE LOOKING FOR VIPER. Mariah blue top screen: NOT REPRODUCED on the release ROM in headless DeSmuME (street talk, date, TALK ABOUT US, Palomino room talk as VIPER, SCENE_TEST=3 lap dance with Mariah, ROOM_TEST=13 all rendered the top screen). Fixed in that path: world.c talk_buf 120 -> 200 B and every talk reply snprintf (the EXT_INTRO line was 114 + name chars and stomped who_player), hub label lb[64] snprintf, caw.c clamps the eye colour for npc looks (Mariah's look asks for eyes 5, EYES has 0..4). Seen in DeSmuME: release ROM picker lists 10 stories with VIPER; VIPER -> CHAPTER 1 FIVE FINGER DISCOUNT card, Viper/Cliff/Austin scenes, HEEL -1 branch, goal in Lakewood; -DSTORY_START=1 build -> CHAPTER 2 COPPER AND CLEANERS, goal 'Tonight is No Disqualification against the Thief'. NOT VERIFIED: finishing any Viper match or chapter 3-8 and the epilogue in the emulator, the slot 8 save round trip, RG DS Plus, DraStic, sound, real-pad play; the owner's blue top screen on real hardware is still unexplained. Release ROM 2,258,308 B md5 4551d4a9e976e6c2052ec8437b54cd89; zip 8,677,892 B md5 dd51d1460c6fe4671fc204aeac2b50f8."
+  },
+  {
+   "id": "WP-7.157",
+   "phase": 7,
+   "title": "ICW: make the Palomino $40 private dance findable and clear (visible curtain, named dancer tabs, cash message, Mariah hints)",
+   "start_from": [
+    "ds/icw_source/source/rooms.c",
+    "ds/icw_source/source/town_data.h"
+   ],
+   "deliverable": "The Palomino private dance has a visible red velvet curtain on the back wall right of the door; THE PRIVATE ROOM prompt sits at the curtain; the picker lists RONDA and MARIAH as named tabs with the chosen one lit; a wallet under $40 shows how much more is needed instead of a silent beep; RONDA, MARIAH (in the club and in the street) and the stage tip screen point to the curtain.",
+   "done_when": "the release ROM is rebuilt and a headless DeSmuME ROOM_TEST=13 run walks right from the door, sees the curtain and THE PRIVATE ROOM prompt, opens the picker with RONDA and MARIAH, swaps to MARIAH, pays $40 into LAP DANCE MARIAH, and a money=10 build shows NOT ENOUGH CASH. YOU NEED $30 MORE.; docs, kit entries and the all-ROMs zip are updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.156"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-19",
+   "notes": "2026-12-19 done (Freebuff). Owner: \"I still wasn't able to get a dance at the palomino\". Cause found: the $40 dance ran from a marker at (2.4, 3.6) that was an empty patch of floor with no visible door, the picker showed only LEFT/RIGHT: WHO with RONDA first, pressing A with under $40 only beeped, and Mariah's in-club line said Buy me a drink and you get a dance although the bar only sells beer to the player; her street reply to I CAME TO SEE YOU DANCE did not say to go inside. Fix: rooms.c P_PAL builds a red velvet curtain with a dark opening, gold valance, pink sign and runner on the back wall right of the door; U_LAP moved to (2.4, 4.2) at the curtain and its prompt names RONDA and MARIAH; the picker draws RONDA and MARIAH as named tabs with the chosen one lit and LEFT/RIGHT: SWAP; when money < lap_cost the footer shows A: PAY (NEED $X MORE) and A writes NOT ENOUGH CASH. YOU NEED $X MORE. in red; the stage tip screen says the red curtain by the door is the PRIVATE ROOM; RONDA and MARIAH in the club point to the curtain; town_data.h street MARIAH reply now says to come inside the Palomino and pick her at the red private room curtain. Seen in headless DeSmuME (ROOM_TEST=13 build): the top screen shows the curtain right of the door; walking right shows THE PRIVATE ROOM panel; A opens the picker with RONDA lit and MARIAH listed; RIGHT swaps to MARIAH; A pays $40 ($120 -> $80) into LAP DANCE MARIAH; a temporary money=10 build showed A: PAY (NEED $30 MORE) and NOT ENOUGH CASH. YOU NEED $30 MORE. Release ROM 2,258,308 B md5 382eb2f5ecc839c9800fd37a665e1483 boots to the slot picker at frame 120. Shots ds/artifacts/icw_wrestling/screens/icw_palomino_curtain.png, icw_palomino_picker.png, icw_palomino_need_cash.png, icw_lap_mariah.png. NOT VERIFIED: the owner's RG DS Plus/DraStic, walking into the Palomino from the street in a normal game, sound, real-pad play; which step failed on the owner's handheld is not known for certain (the unmarked spot and the short wallet are the two ways it failed). zip 8,680,616 B md5 7e3f1a0443fb7b22fbea2e41acb05b5f."
   }
  ]
 }

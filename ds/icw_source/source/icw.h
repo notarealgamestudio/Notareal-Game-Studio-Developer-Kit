@@ -176,7 +176,7 @@ void caw_init(void);
 void game_save(void);
 int match_grade(void);          // the critic's score for the match that just ended, 0..100
 char match_grade_letter(void);  // S, A, B, C or D
-extern int story_prog[8], story_align[8];
+extern int story_prog[9], story_align[9];   // one slot per story, Viper is slot 8 (packed into the save's prog[0]/align[0] high byte)
 /* One flag per story path, set the moment that character's story reaches THE END. It is saved, so the
  * unlocks (the warehouse, the south farm, the new shop signs) stay open after a reset. */
 enum { UN_STEVE, UN_REBECCA, UN_AUSTIN, UN_JOE, UN_SQUID, UN_COUNT };

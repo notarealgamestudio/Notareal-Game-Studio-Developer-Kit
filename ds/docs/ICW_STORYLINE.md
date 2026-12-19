@@ -2898,3 +2898,77 @@ If take the pen:
 
 **THE END — story complete.**
 
+
+---
+
+## Viper — RICHEST MAN IN PONYVILLE (WP-7.156)
+
+Viper is a crack addict and a former movie star who became the richest man in Ponyville. His lavish life (the dancers, the powder) spends faster than he earns. The story is in `ds/icw_source/source/story_viper.h` (chapters) and `story.c` (`EP_VIPER`).
+
+### Chapter 1 — FIVE FINGER DISCOUNT
+*"They keep the good ones behind the counter."*
+
+**CLIFF:** Ladies and gentlemen! The former movie star, the richest man in Ponyville! VIPER!
+**VIPER:** The bank account is fine. So are the tire gauges I just took from aisle three.
+**AUSTIN:** Those are MY tire gauges, Viper. You steal them from the Quick Mart every week! Tonight it is you and me. Singles.
+- Branch: LAUGH IN HIS FACE (heel) / PAY HIM FOR THEM (face)
+- Goal: get to the ICW ARENA.
+**MATCH: VIPER vs AUSTIN — SINGLES** (purse $80 lose / $160 win)
+
+### Chapter 2 — COPPER AND CLEANERS
+*"He was already inside the wall."*
+
+The Thief was stealing the copper wire in the old cannery and the cleaners in the warehouse before Viper could. The Thief: "No disqualification. Anything you can carry."
+- Branch: FIGHT HIM STRAIGHT (face) / BRING A WEAPON (heel)
+**MATCH: VIPER vs THE THIEF — NO DISQUALIFICATION** ($80 / $180)
+
+### Chapter 3 — THE BURN RATE
+*"Money does not sleep. Neither do I."*
+
+Ronda: the card he handed over was the last one he has. Viper: "I make money faster than most men in this state. I spend it faster than I make it." Danny puts the Extreme Title up as a challenge.
+- Branch: ACCEPT THE CAGE (face) / CALL HIM A ROOKIE (heel)
+**MATCH: VIPER vs DANNY — CAGE** ($80 / $200)
+
+### Chapter 4 — THE DOOR
+*"Nobody leaves until I say so."*
+
+Viper locks his girlfriend (Ronda) in his flat. "I will bring snacks. Just do not sit there counting the days." "A week without snacks, Viper. Then I am out of that flat, and I am calling the police." Joe challenges him.
+- Branch: TAKE THE MATCH (face) / WALK AWAY FROM HIM (heel)
+**MATCH: VIPER vs JOE — LAST MAN STANDING** ($80 / $180)
+
+In the town (explore) Viper can LOCK HER IN THE HOUSE, GIVE HER SNACKS and UNLOCK THE DOOR. A week without snacks: she runs away and the note reads SHE RAN AWAY. THE POLICE ARE LOOKING FOR VIPER.
+
+### Chapter 5 — DR. VANE WILL SEE YOU NOW
+*"Tell me about the powder, Viper."*
+
+Viper starts seeing Dr. Vane to understand himself: the dancers, the powder, the parties, the woman locked in his flat. Michelle (the Women's Champion) offers him a purse.
+- Branch: FIGHT FOR THE PURSE (heel) / FIGHT FOR THE CROWD (face)
+**MATCH: VIPER vs MICHELLE — NO DISQUALIFICATION** ($80 / $200)
+
+### Chapter 6 — WANTED IN PONYVILLE
+*"A week without snacks was too long."*
+
+The police came to the arena asking for Viper; she escaped and told them everything. Monte: "Last Man Standing. No pins. One of us gets up at ten."
+- Branch: OWN IT (heel) / BLAME HER (face)
+**MATCH: VIPER vs MONTE — LAST MAN STANDING** ($80 / $200)
+
+### Chapter 7 — THE LAST SCORE
+*"The wall is empty. So am I."*
+
+Viper lost the flat and the jacket. Dr. Vane: "The copper wire. The cleaners. So it was never about the money." The Thief: "The cage. Cannery rules."
+- Branch: CLIMB IN (face) / ASK FOR THE WIRE BACK (heel)
+**MATCH: VIPER vs THE THIEF — CAGE** ($80 / $200)
+
+### Chapter 8 — THE LAST DOLLAR
+*"One more night. Everything on it."*
+
+The finale: the World Title is on the line against Steve, No Disqualification.
+- Branch: THE NEW VIPER (face) / THE SAME VIPER (heel)
+**MATCH: VIPER vs STEVE — NO DISQUALIFICATION, WORLD TITLE** ($120 / $400)
+
+### Epilogue — THE MORNING AFTER
+*"The belt is real. The bank account is getting there."*
+
+Viper apologises to Ronda, agrees to go to the police with her, and tells Steve to bring the belt next time. He sells the car, keeps the flat and puts the next purse in the bank.
+
+**THE END — story complete.**

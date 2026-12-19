@@ -49,7 +49,8 @@ static void top_orbit(void)
 static const int ROSTER[24] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VIPER, C_DANNY, C_VANE, C_THIEF, C_CAW,
                                 C_SLOT1, C_SLOT2, C_SLOT3, C_SLOT4, C_SLOT5, C_SLOT6, C_SLOT7, C_SLOT8, C_SLOT9, C_SLOT10, C_SLOT11, C_SLOT12 };
 #define ROSTER_N ((int)(sizeof ROSTER / sizeof ROSTER[0]))
-static const int STORY[9] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VANE, C_CAW };
+static const int STORY[10] = { C_STEVE, C_REBECCA, C_AUSTIN, C_JOE, C_SQUID, C_MONTE, C_MICHELLE, C_VANE, C_CAW, C_VIPER };
+#define STORY_N ((int)(sizeof STORY / sizeof STORY[0]))
 
 static const char *const DIFF_NAME[3] = { "EASY", "NORMAL", "HARD" };
 static int pick_match_type(void)
@@ -114,7 +115,7 @@ static void start_match(void)
     match_level = -1;                              // a one-off match uses the normal balance, not a story chapter
     match_run(sub, p, o);
 }
-static int pick_wrestler(void) { return pick_cast(sub, "WHOSE STORY?", STORY, 9, top_orbit); }
+static int pick_wrestler(void) { return pick_cast(sub, "WHOSE STORY?", STORY, STORY_N, top_orbit); }
 
 // Title save-slot picker: three slots, A loads an existing slot or starts a new game in an empty one,
 // X erases (press twice) and touch picks a row. B does nothing here; a slot must be chosen.

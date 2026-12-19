@@ -30,6 +30,7 @@ typedef struct { u8 op; s16 a, b, c, d; const char *s1, *s2; } Cmd;
 #define K_ALIGN(d)            { OP_ALIGN, d, 0, 0, 0, 0, 0 }
 #define K_GOAL(txt)           { OP_GOAL, 0, 0, 0, 0, txt, 0 }
 #define K_MATCH(opp)          { OP_MATCH, opp, 0, 0, 0, 0, 0 }
+#define K_MATCHT(opp, mt)     { OP_MATCH, opp, mt, 0, 0, 0, 0 }   /* the chapter picks its stipulation: singles, no DQ, cage, last man standing */
 #define K_IFWIN(lab)          { OP_IFWIN, lab, 0, 0, 0, 0, 0 }
 #define K_GOTO(lab)           { OP_GOTO, lab, 0, 0, 0, 0, 0 }
 #define K_LABEL(lab)          { OP_LABEL, lab, 0, 0, 0, 0, 0 }
@@ -858,7 +859,27 @@ static const Cmd EP_MONTE[] = {
     K_FIN(5),
 };
 typedef struct { const Cmd *c; int n; } Epilogue;
-static const Epilogue EPI[10] = {
+static const Cmd EP_VIPER[] = {
+    K_TITLE(9, "THE MORNING AFTER", "\"The belt is real. The bank account is getting there.\""),
+    K_LOC(LOC_BACK),
+    K_CHAR(0, C_VIPER, -6, 4, 150), K_CHAR(1, C_VANE, 6, 4, 210), K_CHAR(2, C_SLOT12, 24, -12, 60), K_CHAR(3, C_STEVE, 22, 8, 250),
+    K_POSE(1, PZ_CROSS),
+    K_SAYTO(1, 0, "You kept the belt. How is the rest of it?"),
+    K_POSE(0, PZ_HAND),
+    K_SAYTO(0, 1, "The rest of it is one day at a time. The powder is gone. The door is unlocked."),
+    K_WALK(2, -10, -6), K_POSE(2, PZ_HAND),
+    K_SAYTO(2, 0, "I heard you left the door open. Thank you."),
+    K_SAYTO(0, 2, "I am sorry. For the week. For all of it."),
+    K_POSE(2, PZ_SHRUG),
+    K_SAYTO(2, 0, "The police still want a word. Buy me a coffee first and we will go together."),
+    K_WALK(3, -8, -2), K_POSE(3, PZ_HAND),
+    K_SAYTO(3, 0, "No rules, no ropes and no shortcuts. You were the better man tonight. Next time, bring the belt."),
+    K_POSE(0, PZ_CHEER),
+    K_SAYTO(0, 3, "Next time, Steve. Right now, I have a city to pay back."),
+    K_NARR("Viper sells the car, keeps the flat, and puts the next purse in the bank. Richest man in Ponyville, again. This time he is counting."),
+    K_FIN(9),
+};
+static const Epilogue EPI[11] = {
     { EP_STEVE, sizeof EP_STEVE / sizeof(Cmd) },
     { EP_REBECCA, sizeof EP_REBECCA / sizeof(Cmd) },
     { EP_AUSTIN, sizeof EP_AUSTIN / sizeof(Cmd) },
@@ -869,11 +890,13 @@ static const Epilogue EPI[10] = {
     { EP_CAWM, sizeof EP_CAWM / sizeof(Cmd) },
     { EP_CAWF, sizeof EP_CAWF / sizeof(Cmd) },
     { EP_MONTE, sizeof EP_MONTE / sizeof(Cmd) },
+    { EP_VIPER, sizeof EP_VIPER / sizeof(Cmd) },
 };
 
 #include "story_gen.h"
+#include "story_viper.h"
 
-int story_prog[8], story_align[8];
+int story_prog[9], story_align[9];
 int unlocks[UN_COUNT];
 
 // ---------------------------------------------------------------- scene state
@@ -1177,6 +1200,7 @@ static void run_script(const Cmd *sc, int n)
             break;
         case OP_MATCH:
             glClearColor(4, 4, 8, 31);
+            match_type = (c->b > 0 && c->b < MT_COUNT) ? c->b : MT_SINGLES;   // OP_MATCH's b field is the stipulation (0 = singles)
 #ifdef STORY_SKIPMATCH
             last_win = 1;
 #else
@@ -1217,11 +1241,11 @@ void story_run(u16 *subfb, int player)
     speaker = -1;
     camx = 0; camy = 2.4f; camz = 5; lookx = 0; looky = 1.1f; lookz = 0;
     glClearColor(4, 4, 8, 31);
-    static const int PATH_OF[C_COUNT] = { [C_STEVE] = 0, [C_REBECCA] = 1, [C_AUSTIN] = 2, [C_JOE] = 3, [C_SQUID] = 4, [C_MICHELLE] = 5, [C_VANE] = 6, [C_CAW] = 7, [C_MONTE] = 9 };
+    static const int PATH_OF[C_COUNT] = { [C_STEVE] = 0, [C_REBECCA] = 1, [C_AUSTIN] = 2, [C_JOE] = 3, [C_SQUID] = 4, [C_MICHELLE] = 5, [C_VANE] = 6, [C_CAW] = 7, [C_MONTE] = 9, [C_VIPER] = 10 };
     int path = PATH_OF[player];
     if (player == C_CAW && caw_look.fem) path = 8;
     story_path = path == 0 ? UN_STEVE : path == 1 ? UN_REBECCA : path == 2 ? UN_AUSTIN : path == 3 ? UN_JOE : path == 4 ? UN_SQUID : -1;
-    int slot = path == 9 ? 6 : path > 7 ? 7 : path;   // save slots: Monte shares Dr. Vane's short slot, both created stories share one
+    int slot = path == 10 ? 8 : path == 9 ? 6 : path > 7 ? 7 : path;   // save slots: Monte shares Dr. Vane's short slot, both created stories share one, Viper has slot 8
     const Cmd *sc; int n;
 #ifdef STORY_START
     story_prog[slot] = STORY_START;
@@ -1237,7 +1261,8 @@ void story_run(u16 *subfb, int player)
 #define USE(x) { sc = x; n = sizeof x / sizeof(Cmd); }
         if (ch == epi_ch) { sc = EPI[path].c; n = EPI[path].n; }
         else if (ch < 8) {
-            if (path == 9) { if (GEN_MONTE[ch].c) { sc = GEN_MONTE[ch].c; n = GEN_MONTE[ch].n; } }
+            if (path == 10) { if (GEN_VIPER[ch].c) { sc = GEN_VIPER[ch].c; n = GEN_VIPER[ch].n; } }
+            else if (path == 9) { if (GEN_MONTE[ch].c) { sc = GEN_MONTE[ch].c; n = GEN_MONTE[ch].n; } }
             else if (GEN[path][ch].c) { sc = GEN[path][ch].c; n = GEN[path][ch].n; }
             else if (path == 0 && ch == 0) USE(CH1_STEVE) else if (path == 0 && ch == 1) USE(CH2_STEVE)
             else if (path == 2 && ch == 0) USE(CH1_AUSTIN) else if (path == 2 && ch == 1) USE(CH2_AUSTIN)

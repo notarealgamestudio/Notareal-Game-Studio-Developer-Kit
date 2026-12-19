@@ -101,7 +101,7 @@ static void shade_face(C3 hair, int hairless)
 
 static void paint_face(void)
 {
-    C3 sk = SKIN[opt[O_SKIN]], hair = HAIRC[opt[O_HAIRC]], iris = EYES[opt[O_EYES]];
+    C3 sk = SKIN[opt[O_SKIN]], hair = HAIRC[opt[O_HAIRC]], iris = EYES[opt[O_EYES] >= 0 && opt[O_EYES] < 5 ? opt[O_EYES] : 0];   // town looks can ask for an eye colour outside EYES
     C3 shade = mul(sk, 82), light = mul(sk, 106), dark = mul(sk, 62);
     C3 lip = { (u8)(sk.r * 80 / 100 + 30 > 255 ? 255 : sk.r * 80 / 100 + 30), (u8)(sk.g * 62 / 100), (u8)(sk.b * 62 / 100) };
     if (opt[O_SEX]) lip = mul((C3){ (u8)(sk.r * 85 / 100 + 40 > 255 ? 255 : sk.r * 85 / 100 + 40), (u8)(sk.g * 55 / 100), (u8)(sk.b * 60 / 100) }, 100);
@@ -210,7 +210,7 @@ void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int 
               float height, float build, u16 *portrait)
 {
     int save[O_N]; memcpy(save, opt, sizeof opt);
-    opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = eyes; opt[O_BEARD] = beard;
+    opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = (eyes >= 0 && eyes < 5) ? eyes : 0; opt[O_BEARD] = beard;   // Mariah's look asks for eyes 5: clamp it
     paint_face();
     DC_FlushRange(face_tex, sizeof face_tex);
     if (portrait) face_to_portrait(face_tex, portrait);
@@ -232,7 +232,7 @@ void npc_look(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int be
 void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u16 *out)
 {
     int save[O_N]; memcpy(save, opt, sizeof opt);
-    opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = eyes; opt[O_BEARD] = beard;
+    opt[O_SEX] = sex; opt[O_SKIN] = skin; opt[O_HAIR] = hair; opt[O_HAIRC] = hairc; opt[O_EYES] = (eyes >= 0 && eyes < 5) ? eyes : 0; opt[O_BEARD] = beard;
     paint_face();
     face_to_portrait(face_tex, out);
     memcpy(opt, save, sizeof opt);
@@ -369,7 +369,13 @@ static void fill_save(SaveData *s)
 {
     memset(s, 0, sizeof *s);
     memcpy(s->opt, opt, sizeof opt); memcpy(s->name, caw_name, 20); s->theme = caw_theme;
-    memcpy(s->prog, story_prog, sizeof s->prog); memcpy(s->align, story_align, sizeof s->align); s->money = money; s->handheld = has_handheld; s->toys = toys;
+    /* nine story slots in eight ints: slot i in the low byte, slot i+8 in the next byte up (old saves still load) */
+    for (int i = 0; i < 8; i++) {
+        int p = story_prog[i] & 0xff, a = story_align[i] & 0xff;
+        if (i + 8 < 9) { p |= (story_prog[i + 8] & 0xff) << 8; a |= (story_align[i + 8] & 0xff) << 8; }
+        s->prog[i] = p; s->align[i] = (signed char)a;
+    }
+    s->money = money; s->handheld = has_handheld; s->toys = toys;
     memcpy(s->unlocks, unlocks, sizeof s->unlocks);
     memcpy(s->fr, friend_pts, sizeof s->fr); memcpy(s->love, love_pts, sizeof s->love); s->lover = lover; s->lover_gift = lover_gift;
     s->clock_min = clock_min; s->day_no = day_no; s->life_rent_day = life_rent_day; s->job = job; s->job_shift_day = job_shift_day; s->food_days = food_days;
@@ -384,7 +390,11 @@ static void fill_save(SaveData *s)
 static void apply_save(const SaveData *s)
 {
     memcpy(opt, s->opt, sizeof opt); memcpy(caw_name, s->name, 20); caw_theme = s->theme;
-    memcpy(story_prog, s->prog, sizeof s->prog); memcpy(story_align, s->align, sizeof s->align); money = s->money; has_handheld = s->handheld; toys = s->toys;
+    for (int i = 0; i < 8; i++) {
+        story_prog[i] = (signed char)(s->prog[i] & 0xff); story_align[i] = (signed char)(s->align[i] & 0xff);
+        if (i == 0) { story_prog[8] = (s->prog[0] >> 8) & 0xff; story_align[8] = story_prog[8] ? (signed char)((s->align[0] >> 8) & 0xff) : 0; }   // an old save has no high byte: start Viper's path neutral
+    }
+    money = s->money; has_handheld = s->handheld; toys = s->toys;
     memcpy(unlocks, s->unlocks, sizeof s->unlocks);
     memcpy(friend_pts, s->fr, sizeof s->fr); memcpy(love_pts, s->love, sizeof s->love); lover = s->lover; lover_gift = s->lover_gift;
     clock_min = s->clock_min; day_no = s->day_no; life_rent_day = s->life_rent_day; job = s->job; job_shift_day = s->job_shift_day; food_days = s->food_days;
@@ -412,7 +422,7 @@ int caw_slot_summary(int slot, char *name, int name_n, int *day, int *money_out,
     if (name && name_n > 0) { strncpy(name, s.name, (size_t)(name_n - 1)); name[name_n - 1] = 0; }
     if (day) *day = s.day_no;
     if (money_out) *money_out = s.money;
-    if (prog) { int mx = 0; for (int i = 0; i < 8; i++) if (s.prog[i] > mx) mx = s.prog[i]; if (mx > 8) mx = 8; *prog = mx; }
+    if (prog) { int mx = 0; for (int i = 0; i < 8; i++) { int v = s.prog[i] & 0xff; if (v > mx) mx = v; if (i == 0) { v = (s.prog[0] >> 8) & 0xff; if (v > mx) mx = v; } } if (mx > 8) mx = 8; *prog = mx; }
     return 1;
 }
 int caw_load_slot(int slot)

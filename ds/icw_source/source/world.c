@@ -450,7 +450,7 @@ static int talk_npc = -1, talk_line, talk_chars, talk_warm, prompt_door = -1, pr
 enum { TS_LINES, TS_HUB, TS_REPLY, TS_ASK, TS_ASK2 };
 static int talk_stage, talk_sel, talk_ans;
 static int talk_mask, talk_delta;               /* topics already asked this talk, last friendship change */
-static char talk_buf[120];                      /* the reply that depends on what you just said */
+static char talk_buf[200];                      /* the reply that depends on what you just said (was 120: a long name in the intro line ran past it and into who_player) */
 static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
 /* the friendships and the one romance; both go into the save file */
 signed char friend_pts[52];
@@ -647,7 +647,7 @@ void life_advance(int minutes)
             int sd = life_snack_days() + 1;
             if (sd >= 7) {
                 lock_clear(); dating = -1; movein = -1;
-                life_say("SHE RAN AWAY. A WEEK WITHOUT SNACKS WAS TOO LONG.");
+                life_say("SHE RAN AWAY. THE POLICE ARE LOOKING FOR VIPER.");
             } else {
                 club_num = (u8)((club_num & ~CLUB_SNACK_MASK) | (sd << 4));
                 if (sd >= 5) life_say(sd >= 6 ? "SHE IS WATCHING THE DOOR. GIVE HER SNACKS." : "SHE IS GETTING HUNGRY. SNACKS WOULD HELP.");
@@ -1409,7 +1409,7 @@ static void talk_apply_extra(const NpcDef *d, int e)
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
         life_say("A DATE IS ON THE BOOKS.");
-        sprintf(talk_buf, "%s says yes. One date on the books.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "%s says yes. One date on the books.", d->name);
         break;
     case EXT_SLEEP:
         if (!sleep_run(d)) { strcpy(talk_buf, "You back out. She shrugs and turns away."); break; }
@@ -1418,18 +1418,18 @@ static void talk_apply_extra(const NpcDef *d, int e)
         if (d->love) lover = d->love;
         npc_pts_set(d, npc_pts(d) + 2);
         life_say("A NIGHT TOGETHER. SHE IS YOUR PARTNER.");
-        sprintf(talk_buf, "%s takes your hand. The night belongs to the two of you.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "%s takes your hand. The night belongs to the two of you.", d->name);
         break;
     case EXT_APOLOGIZE:
         npc_pts_set(d, npc_pts(d) + 2);
-        if (npc_pts(d) < 0) sprintf(talk_buf, "You say sorry. %s listens, but does not forgive you yet.", d->name);
-        else sprintf(talk_buf, "You say sorry, and mean it. %s lets the anger go.", d->name);
+        if (npc_pts(d) < 0) snprintf(talk_buf, sizeof talk_buf, "You say sorry. %s listens, but does not forgive you yet.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "You say sorry, and mean it. %s lets the anger go.", d->name);
         break;
     case EXT_INSULT:
         npc_pts_set(d, npc_pts(d) - 3);
         sfx(SFX_BELL);
-        if (npc_pts(d) <= -4) sprintf(talk_buf, "You say it. %s goes cold. You have made an enemy.", d->name);
-        else sprintf(talk_buf, "%s's face hardens. \"Say that again and we are done.\"", d->name);
+        if (npc_pts(d) <= -4) snprintf(talk_buf, sizeof talk_buf, "You say it. %s goes cold. You have made an enemy.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "%s's face hardens. \"Say that again and we are done.\"", d->name);
         break;
     case EXT_TIP:
         snprintf(talk_buf, sizeof talk_buf, "%s", family_tip(d));
@@ -1441,12 +1441,12 @@ static void talk_apply_extra(const NpcDef *d, int e)
             club_num |= (u8)CLUB_FAMILY_GIFT;
             money += 120;
             sfx(SFX_COIN);
-            sprintf(talk_buf, "%s presses a valuable gift into your hand: $120. \"Family looks after family.\"", d->name);
+            snprintf(talk_buf, sizeof talk_buf, "%s presses a valuable gift into your hand: $120. \"Family looks after family.\"", d->name);
         }
         break;
     case EXT_MOVEIN:
         movein = d->fs; npc_pts_set(d, npc_pts(d) + 1);
-        sprintf(talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
         break;
     case EXT_LOCK:
         if (who_player == C_VIPER && movein == (signed char)d->fs && dating == (signed char)d->fs && npc_cast_at(d->fs) >= 100) {
@@ -1472,27 +1472,27 @@ static void talk_apply_extra(const NpcDef *d, int e)
         if (dating == (signed char)d->fs) dating = -1;
         if (movein == (signed char)d->fs) movein = -1;
         npc_pts_set(d, npc_pts(d) - 2);
-        sprintf(talk_buf, "%s says okay, and means it, and that is somehow worse.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "%s says okay, and means it, and that is somehow worse.", d->name);
         break;
     case EXT_FAVOUR: {
         int pay = npc_pts(d) >= 6 ? 50 : 25;       // a close friend digs deeper
         money += pay;
         npc_pts_set(d, npc_pts(d) - 1);            // a favour costs a little of the friendship, so it is not free money
-        sprintf(talk_buf, "%s digs out $%d and says do not make it weird.", d->name, pay);
+        snprintf(talk_buf, sizeof talk_buf, "%s digs out $%d and says do not make it weird.", d->name, pay);
         break; }
     case EXT_INTRO:
         npc_pts_set(d, npc_pts(d) + 1);
-        sprintf(talk_buf, "%s tells you the short version: who they are, what they do, and one thing they would rather forget. It is a start.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "%s tells you the short version: who they are, what they do, and one thing they would rather forget. It is a start.", d->name);
         break;
     case EXT_WEEK:
         npc_pts_set(d, npc_pts(d) + 1);
-        if (work_rate() >= 7) sprintf(talk_buf, "%s says they have heard about your shifts and your matches, and that the town notices people who work.", d->name);
-        else if (work_rate() <= 2) sprintf(talk_buf, "%s says nobody has seen much of you at work. They say it kindly. It still lands.", d->name);
-        else sprintf(talk_buf, "%s says their week was long, and asks about yours, and listens to the answer.", d->name);
+        if (work_rate() >= 7) snprintf(talk_buf, sizeof talk_buf, "%s says they have heard about your shifts and your matches, and that the town notices people who work.", d->name);
+        else if (work_rate() <= 2) snprintf(talk_buf, sizeof talk_buf, "%s says nobody has seen much of you at work. They say it kindly. It still lands.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "%s says their week was long, and asks about yours, and listens to the answer.", d->name);
         break;
     case EXT_SWEET:
         npc_pts_set(d, npc_pts(d) + 1);
-        sprintf(talk_buf, "You say something soft and true and a little stupid. %s holds it for a second before answering.", d->name);
+        snprintf(talk_buf, sizeof talk_buf, "You say something soft and true and a little stupid. %s holds it for a second before answering.", d->name);
         break;
     case EXT_ROMANCE:
         npc_pts_set(d, npc_pts(d) + 1);
@@ -1636,7 +1636,7 @@ static void phone_draw(float px, float pz, float pyaw)
             int y = oy + i * dy;
             if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + dy - 2, RGB15(20, 16, 4));
             const char *ot = talk_stage == TS_HUB ? hub_opt_text(d, i) : talk_stage == TS_ASK ? (d->opt[i] ? d->opt[i] : "") : pers_opt2(d, i);
-            char lb[64]; sprintf(lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
+            char lb[64]; snprintf(lb, sizeof lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
             draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
         }
         draw_text(fb, font_ui_bin, 6, 175, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));

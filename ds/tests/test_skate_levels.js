@@ -192,5 +192,23 @@ t('DS skate results announce a new level or Adriana and Feech, and the debug boo
 /* WP-7.154: painted NPC face textures are cached so the DS texture RAM and palette RAM do not run out of crew face maps */
 /* WP-7.155: each unlockable skater opens his own level after five levels, with the level name and the 5-level progress on screen */
 t('DS skate shows the 5-level unlock progress: names the new level and counts the finished levels of each skater (WP-7.155)', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /static int sk_n5\(int sk\)/.test(c) && /static const char \*const SK_OPENS\[5\] = \{ "", "NEW JERSEY STATE PEN", "MOUNTAIN TRAIL", "MOVIE THEATER", "LEATHER AND LACE" \}/.test(c) && /sprintf\(b, "NEW LEVEL: %s!", level_name\(open1 - 1\)\)/.test(c) && /sprintf\(b, "%s %d\/5 - 5\/5 OPENS %s", SKN\[skater_sel\], sk_n5\(skater_sel\), SK_OPENS\[skater_sel\]\)/.test(c) && /sprintf\(b, "%s 5\/5 - %s OPEN!", SKN\[skater_sel\], SK_OPENS\[skater_sel\]\)/.test(c) && /sprintf\(h, "%s 5\/5 - %s OPEN!", SKN\[skater_sel\], SK_OPENS\[skater_sel\]\)/.test(c) && /fitw\(h, 246, font_ui_bin\)/.test(c) && /sk_done = \(SK_UNLOCK_TEST == 1/.test(c); })());
+/* WP-7.159: a bare stem (bass only, drums only) is not a song and must not reach the Tony Soprano DS soundtrack */
+const NRM = require('../kit/nrmidi.js');
+t('NRMidi.stripBare drops a bass-only and a drums-only song and keeps a full song', (() => {
+    const enc = evs => { const out = []; let last = 0; for (const e of evs) { const dt = e.f - last; last = e.f; out.push(dt, e.v | (16 << 3), e.note || 60, 4); } const b = new Uint8Array(8 + out.length), dv = new DataView(b.buffer); dv.setUint32(0, evs.length, true); dv.setUint32(4, 64, true); b.set(out, 8); return b; };
+    const secs = [enc([{ f: 0, v: 4, note: 45 }, { f: 8, v: 4, note: 50 }]), enc([{ f: 0, v: 0 }, { f: 8, v: 1 }]), enc([{ f: 0, v: 0 }, { f: 0, v: 4, note: 45 }, { f: 8, v: 5, note: 72 }])];
+    const off = 4 + secs.length * 8; let total = off; for (const s of secs) total += (s.length + 3) & ~3;
+    const sec = new Uint8Array(total), dv = new DataView(sec.buffer); sec[0] = secs.length; let o = off;
+    secs.forEach((s, i) => { dv.setUint32(4 + i * 8, o, true); dv.setUint32(8 + i * 8, s.length, true); sec.set(s, o); o += (s.length + 3) & ~3; });
+    const r = NRM.stripBare(sec);
+    return r.dropped.join(',') === '0,1' && r.section[0] === 1;
+})());
+t('the shipped Tony Soprano soundtrack has nine songs and no bare track (the bass-only song is out)', (() => {
+    const u8 = new Uint8Array(fs.readFileSync(path.join(__dirname, '..', 'tools', 'tony_soundtrack.musc')));
+    const n = u8[0], dv = new DataView(u8.buffer, u8.byteOffset, u8.length);
+    if (n !== 9 || NRM.stripBare(u8).dropped.length) return false;
+    for (let i = 0; i < n; i++) { const o = dv.getUint32(4 + i * 8, true), sz = dv.getUint32(8 + i * 8, true); if (NRM.isBare(NRM.songVoices(u8.subarray(o, o + sz)))) return false; }
+    return true;
+})());
 console.log('skate campaign levels: ' + ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

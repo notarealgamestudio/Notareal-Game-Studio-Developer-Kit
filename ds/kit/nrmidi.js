@@ -173,6 +173,23 @@
         const add = files.map((f, i) => M.encodeSong(M.events(M.parse(f), { budget: budgets[i], maxSec: (opt && opt.maxSec) || 150 })));
         return pack(old.concat(add));
     };
+    /* voices used by one packed song: [kick, snare, hat, clap, bass, lead, pad] event counts */
+    M.songVoices = (song) => {
+        const d = new DataView(song.buffer, song.byteOffset, song.length), evn = d.getUint32(0, true), use = [0, 0, 0, 0, 0, 0, 0, 0];
+        let p = 8; for (let e = 0; e < evn && p < song.length; e++) { let b; do { b = song[p++]; } while (b & 128); const v = song[p++] & 7; p += 2; if (v < 8) use[v]++; }
+        return use;
+    };
+    /* a bare stem is one instrument alone (bass only, drums only...), drums with no melody, or melody with no drums */
+    M.isBare = (use) => {
+        const drums = use[0] + use[1] + use[2] + use[3], mel = use[4] + use[5] + use[6], kinds = use.slice(0, 7).filter(c => c > 0).length;
+        return kinds < 2 || !drums || !mel;
+    };
+    /* remove bare stems from a MUSC section; returns { section, dropped } with the dropped 0-based song numbers */
+    M.stripBare = (section) => {
+        const dv = new DataView(section.buffer, section.byteOffset, section.length), n = section[0], keep = [], dropped = [];
+        for (let i = 0; i < n; i++) { const o = dv.getUint32(4 + i * 8, true), sz = dv.getUint32(8 + i * 8, true), s = section.subarray(o, o + sz); if (M.isBare(M.songVoices(s))) dropped.push(i); else keep.push(s); }
+        return { section: dropped.length ? pack(keep) : section, dropped };
+    };
     /* composed songs (kit/nrmusic.js) -> MUSC section, same layout as M.musc */
     M.muscFromSongs = (songs, opt) => {
         const per = (opt && opt.perSong) || Math.floor(((opt && opt.total) || 40000) / Math.max(1, songs.length));

@@ -136,6 +136,15 @@ Owner asked: make everything function like a Tony Hawk game. Checked the trick, 
 Tests: `tests/skate64_rules.c` + `tests/test_skate_thps.js` drive the real N64 `step()` on the PC (24 checks, in CI); `tests/test_rom_markers.js` checks the new strings in both engine ROMs and both Glorified Crew ROMs. ROMs rebuilt (`engine/skate3d`, `engine/skate64`, `node tools/build_soprano.js`). Emulator: N64 nollie scored and banked after the window, pause page fits the screen; DS pause/resume and scoring checked.
 Not done / not verified: spine transfer, fakie/switch stance scoring, caveman/boneless, acid drops, a DS host test of the same rules (the DS code was changed the same way but only checked by emulator screenshots), the studio's HTML skate engine (`kit/nrarcade.js` NRSkate, still the old rules), real hardware, audio by ear.
 
+## Status 2026-12-20 (bass-only track removed, WP-7.159)
+Owner asked for the drums-only / bass-only track that had come back to be taken out. Song 9 of the ten-song MUSC restored on
+11 December was a single bass line: Primus "My Name Is Mud", 572 bass events and no drums, hat, clap, lead or pad, added on
+7 December in place of the mistaken second Jerry. `tools/tony_soundtrack.musc` now holds nine full songs (intro, menu and
+seven level songs; 38,532 B, md5 `7859ec8a62a2b479975e7246988f7a30`); `kit/nrmidi.js` `stripBare` drops any one-instrument,
+drums-only or no-drums-melody song from the base soundtrack, the four extra MIDIs and a `--music` folder. The rebuilt DS
+ROM has 13 MUSC songs (45,440 B), none bare; DS ROM 947,588 B md5 `ad9790c9d04264a5b2ecf104abf2f6de`, data 62,352/65,536;
+N64 unchanged (2,101,248 B md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`). Not heard by ear.
+
 ## Status 2026-12-07 (soundtrack)
 Owner added three MIDIs: Rage Against the Machine "Guerilla Radio" (level6), Anthrax "Bring the Noise" (level7) and Primus "My Name Is Mud" (level8; the owner first uploaded a second Jerry by mistake and replaced it). The Mud MIDI is a single fretless-bass track, so it plays as a bass line. Songs live in `examples/tony_music/` (git-ignored). The DS soundtrack is now ten songs in the 64 KB block: `NRMidi.fitBudgets` keeps short songs whole and shares the rest between the long ones (each long song keeps 150 s, hi-hat/pad parts thinned). With seven level songs and five levels, two would never play, so the DS game now plays the level songs as a THPS-style soundtrack (`mus_playlist` in theme.c): each run starts on the next song and a song that ends hands over to the next instead of looping. Checked in DeSmuME by reading `mus_song`: the run started song 2, which ended and handed over to song 3. Not heard by ear (the music is the DS MIDI synth, not the records). N64 has no music section, so these are DS only.
 

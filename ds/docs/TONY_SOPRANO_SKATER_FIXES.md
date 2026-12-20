@@ -1,5 +1,29 @@
 # Tony Soprano Pro Skater (DS) - what was wrong, what fixed it
 
+## The bass-only track is out of the soundtrack (2026-12-20, eighth pass)
+Owner: "there's this track that's just like drums only or bass only that was supposed to be taken out and it looks like you put it back in the game at some point".
+
+**What it was.** `tools/tony_soundtrack.musc` (the ten songs restored on 11 December from commit `4fb7ca3`) had a tenth level
+song, song 9, with 572 bass notes and no kick, snare, hat, clap, lead or pad events: the single fretless-bass "My Name Is
+Mud" MIDI ("Rainbow bass : Les Claypool"), in the game since the 7 December soundtrack build. The 7 December build put it
+in place of the mistaken second Jerry (also a bass line only), and the 11 December restore of the ten-song MUSC brought a
+bass-only track back after the 10 December composed soundtrack. Every song in the 14-song ROM was checked: only song 9 was
+one instrument alone.
+
+**Fix.** `tools/tony_soundtrack.musc` now holds the nine full songs (intro, menu and seven level songs; 38,532 B, md5
+`7859ec8a62a2b479975e7246988f7a30`). `kit/nrmidi.js` gains `songVoices`, `isBare` and `stripBare`: a song with one
+instrument alone (bass only, drums only...), drums with no melody, or melody with no drums is a bare stem and is dropped.
+`build_soprano.js` runs `stripBare` on the base soundtrack, the four extra songs and a `--music` folder, and prints any
+dropped song. The four extra songs (06929, 12463, 12976, 31342) stay: they each have kick, snare, bass and lead.
+
+**Built.** `node ds/tools/build_soprano.js`: DS `glorified_crew.nds` 947,588 B md5 `ad9790c9d04264a5b2ecf104abf2f6de`,
+data 62,352/65,536, verify ok, MUSC 45,440 B with 13 songs (no bare track); N64 `glorified_crew.z64` unchanged 2,101,248 B
+md5 `5d95c20bc59aa7a2dc4e06dce28fb2f7`. The ROM pack `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` and its README
+carry the new ROM.
+
+**Not checked: the music heard.** Nothing here plays sound, so the result was checked by decoding the MUSC events in the
+ROM. On the handheld the level rotation should no longer play a bass-only track.
+
 ## Three save slots, title picker and pause save (2026-12-16, WP-7.126)
 Owner: "Add three in-game save slots to ICW, Tony Soprano Pro Skater and Moonlight Holler, with a slot picker at the
 title screen and saving from the pause menu, the same way Legend of Stevie does."

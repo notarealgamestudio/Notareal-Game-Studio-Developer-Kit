@@ -20,6 +20,10 @@ Engine: `ds/engine/skate3d`. Build with `make` in that folder (BlocksDS for DS).
 
 Bada Bing and the mall draw under the DS 60 fps vertex budget (10,240 vertices a frame): background NPCs use a cheaper body and are culled outside the camera view cone or beyond 26-28 m, the 3D letters use 5 layers and the skater head is 8x6 (WP-7.148). Per-frame vertices: North Caldwell 6,376, Satriale's 6,728, Bada Bing 8,584, Waste Management 7,024, mall 9,512 worst case / about 7,700 typical.
 
+## Soundtrack (DS)
+
+The DS ROM carries 13 MUSC songs: intro, menu and 11 level songs (the original nine-song soundtrack plus the four MIDI songs in `ds/tools/tony_extra_music/`). The bass-only Primus track was removed on 20 December 2026 (WP-7.159), and `NRMidi.stripBare` now drops any drums-only or one-instrument track from every music source.
+
 ## Skaters and unlockable levels (DS, WP-7.150)
 
 Seven playable skaters: Tony, Junior, Paulie, Chris, Vito, Adriana (red tennis outfit) and Feech (brown and charcoal).

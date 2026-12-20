@@ -182,3 +182,13 @@ frame, and a ramp keeps the run-up. See `icw_fixes.md` section 19 and `docs/THPS
 Still open from section 3.3: item 2 (the full trick table on X and Y and a drive that proves every trick), item 3 (the
 Sk8land-referenced vert numbers), item 4 (the coping grind needs a real vert test), item 5 (pose sheets per trick),
 item 6 (the N64 footer and HUD hints). Not tested: RG DS Plus / DraStic, audio by ear.
+
+## Status 2026-12-20 (movement improvements WP-7.160)
+Owner asked to skip suggestions 1-2 (touch specials, coach cards) and execute suggestions 3-14 from
+`docs/TONY_SOPRANO_MOVEMENT_REVIEW.md`. Done in the DS engine and kit/editor: UP push, crouch charge ollie, air
+attitude and R level-out, double-tap 180, lip release on all ramps, camera rules, spine/hip transfers, switch stance
+with SWITCH ninth stat and save v3 (V2/V1/old converters), bail chain, manual/rail/revert tuning, SKCF movement fields
+with editor rows. N64 source has the same movement rules and passes the PC rule harness; no libdragon toolchain here,
+so the N64 engine binary/template was not rebuilt (shipped N64 ROM = new data block, old engine binary). DS ROM
+950,660 B md5 `7e064987e45c7aaf37075853a6eb5b93`; checked in headless DeSmuME and host tests. NOT VERIFIED: real
+hardware, sound, feel by hand, save v3 on cartridge; N64 107-name book/eight stats/landing clips not ported.

@@ -75,6 +75,20 @@ int main(void)
     fresh(); timer = 2; air = 1; sy = 2.0f; vy = 0.05f; add_trick("KICKFLIP", 100); for (int i = 0; i < 5; i++) tick(0);
     int still = !finished; for (int i = 0; i < 200 && !finished; i++) tick(0);
     ck("time up waits for the combo in the air to land", still && finished && score > 0);
+    /* 15. WP-7.160 movement rules */
+    fresh(); for (int i = 0; i < 2; i++) tick(KEY_A); tick(0); float vy_short = vy;
+    fresh(); for (int i = 0; i < 30; i++) tick(KEY_A); tick(0); float vy_long = vy;
+    ck("a longer crouch gives a higher ollie", vy_long > vy_short + 0.015f && air);
+    fresh(); for (int i = 0; i < 15; i++) tick(0); float spd_auto = spd;
+    fresh(); for (int i = 0; i < 15; i++) tick(KEY_UP); ck("UP pushes faster than auto-roll", spd > spd_auto + 0.01f);
+    fresh(); air = 1; sy = 3; vy = 0.1f; yaw = 0; tick(KEY_LEFT); tick(0); tick(KEY_LEFT);
+    ck("double-tap LEFT in the air starts a quick 180", q180_t > 0);
+    fresh(); air = 1; sy = 3; vy = 0.1f; bs = 100; tick(KEY_R); ck("R in the air levels the board faster", lv_t > 0 && fabsf(bs) < 80.0f);
+    fresh(); air = 1; sy = 0.05f; vy = -0.05f; yaw = 0; spin = 180; tick(0); ck("a 180 landing marks switch stance", sw == 1 && bail_t == 0);
+    fresh(); sw = 1; add_trick("TEST", 100); ck("switch tricks score a 10% bonus", combo_pts == 110);
+    fresh(); air = 1; sy = 3; air_t = 60; spin = 90; bail(); ck("a high-fall bail is longer than a low one", bail_tot == 77 && bail_getup == 35);
+    fresh(); air = 1; sy = 0.05f; vy = -0.05f; xfer_spine = 1; xfer_done = 1; tick(0); ck("a spine transfer is paid on landing", strstr(combo_str, "SPINE TRANSFER") != 0);
+    fresh(); tick(KEY_L | KEY_UP); for (int i = 0; i < 10; i++) tick(KEY_L | KEY_UP); float sman = spd; tick(KEY_L); for (int i = 0; i < 10; i++) tick(KEY_L); ck("manuals bleed a little speed", manual && spd < sman);
     /* 14. career: unlocks, best scores, skater, checksum, ending (the N64 Glorified Crew career, saved to EEPROM) */
     car_load(); ck("a fresh career has only level 1 open and no ending", car_unlocked() == 1 && !car_all_clear() && CAR.ending == 0);
     CAR.goals[0] = 2; CAR.hi[0] = 4321; skater_sel = 3; car_save(); memset(&CAR, 0, sizeof CAR); skater_sel = 0; car_load();

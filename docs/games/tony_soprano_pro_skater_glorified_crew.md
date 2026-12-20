@@ -33,4 +33,7 @@ mall) to the results screen opens one new level: Junior -> New Jersey State Peni
 rails, WEIGHT BENCH GAP, snipers), Paulie -> Mountain Trail (sloped snow, logs and guardrails, poison ivy, INTERIOR
 DECORATOR GAP with Chris in the SUV), Chris -> Movie Theater (CHRIS'S DEBUT screen, audience under MOVIE DEBUT GAP,
 FILM REELS pickups), Vito -> Leather and Lace (leathermen, bar, stage, DANCE FLOOR bonus). When all four new levels are
-open, Adriana and Feech unlock. The DS save is now v2 (9 levels, 20-bit skater progress) and migrates older saves.
+open, Adriana and Feech unlock. The DS save is now v3 (9 levels, 20-bit skater progress, nine stats including SWITCH) and migrates v2, v1 and old saves.
+
+## Movement improvements (WP-7.160)
+The DS engine now has UP push, crouch-charge ollies (hold B longer for more pop), air attitude and R level-out, double-tap LEFT/RIGHT quick 180, lip release on all ramps, per-state camera rules (no turn at rest, speed distance, air lag, big-air pull-back/tilt), spine and hip transfers with R, switch stance with a +10% switch bonus and SWITCH stat, a staged bail chain, manual speed bleed, rail speed bleed and tighter fresh rail snap, and the DS movement values are editable in the studio (SKCF fields and editor rows). The N64 source has the same movement rules and passes the PC rule harness, but the shipped N64 ROM still uses the old engine binary (no libdragon build here); it reads the new data block.

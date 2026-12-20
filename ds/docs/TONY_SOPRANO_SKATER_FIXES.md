@@ -1043,3 +1043,56 @@ know if that's working".
   `screens/tony_unlock_paulie.png`. Release ROM 947,588 B md5 `4b0ebfb70258a3bf690d3b0efdcf6b05`; template
   947,588 B md5 `49a7af6d022f9289e4fba47dc143ab2d`. NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, a
   hand-played five-level run; N64 build unchanged.
+
+# WP-7.160 (20 December 2026): movement/gameplay improvements 3-14 from the movement review
+
+Owner asked to skip suggestion 1 (touch specials) and 2 (coach cards) and do the rest of
+`docs/TONY_SOPRANO_MOVEMENT_REVIEW.md`.
+
+**DS engine (`engine/skate3d/source/skate3d.c`).**
+- UP now pushes: `spd += 0.006f * CF.push_pow` on flat ground up to the cap, so `UP PUSH, ROLL FASTER` is true.
+- Crouch charge: holding B stores `crouch_t` (cap 30 frames); release adds up to `+0.020` to the ollie, manual ollie
+  and flat flip pop.
+- Air attitude and level out: UP/DOWN with no trick button pitch the body/board (`air_att`, drawn on the board and
+  torso); UP also walks the board rotation to round at `8 * CF.air_ctl` a frame; R levels the board once per air
+  (`lv_t = 24`, `30 * CF.air_ctl` a frame). Double-tap LEFT/RIGHT starts a 6-frame quick 180 (`q180_t`, yaw only, no
+  spin points; stated on the move page).
+- Generic ramp and wedge launches now add `CF.pop * 0.55` when B is released (same as the quarter-pipe lip).
+- Camera: no ground turn when `spd < 0.02`; smoothed `cam_spd` stretches distance; slow air lag in the air; big-air
+  lift, pull-back and downward aim tilt.
+- Spine/hip transfer: launching over a kind-0 spine sets `xfer_spine`; R in the air over it turns 180 and sets
+  `xfer_done`, and landing pays SPINE TRANSFER (misc 3); R in a vert air sets `xfer_hip` and landing pays HIP TRANSFER
+  (+350). The old launch-time `add_misc(3)` is gone.
+- Switch stance: an odd number of half turns on landing toggles `sw`; a nollie sets `sw`; switch tricks score +10 %;
+  landing tolerance is 10 degrees tighter in switch, softened by the ninth stat SWITCH (`SVST[8]`, 2 degrees a point);
+  HUD shows SWITCH; move pages mention switch and level-out.
+- Bail chain: `bail_tot = 22 + 20 + bail_getup`, `bail_getup = 15..35` from air time; board tumble uses `bail_tot`;
+  drawing shows tumble, lie and get-up stages; FREAK OUT window kept.
+- Manuals bleed `0.0008` speed a frame; rails bleed `0.9992` a frame; grind ollie-out pop lowered to `0.16`; revert
+  slows (`0.96x`); a fresh rail press snaps at 0.9 m and held X keeps the wide 3.4 m.
+- Save v3: 62-byte record with nine 3-bit stats (`SVST[9]`, `stb[4]`, SWITCH at index 8), magic `0x53505355`;
+  V2 (61 B, eight stats), V1 (41 B) and the old 37-byte record convert; stats screen has nine rows and SWITCH LANDINGS.
+- SKCF movement fields: U(18) push power, U(19) push cadence, U(36..51) spin speed, air control, trick speed, landing
+  window, balance, turn rate, tuck, pump, vert spin, spin build, max spin, landing base, landing air, lip launch, hang
+  time, bail frames. Defaults equal the previous constants; absent/short SKCF keeps defaults.
+- `buildDSSkate` writes the fields; `editor_templates.js` adds the DS movement and DS air/bail rows.
+- N64 (`engine/skate64/source/skate64.c`): same movement rules ported (UP push, crouch charge, manual/rail tuning,
+  attitude/level-out, double-tap 180, transfers, switch and 10 % bonus, bail chain, tight/wide rail snap, SKCF field
+  reads). The 107-name book, eight stats/save layout and four landing clips are not ported. No libdragon toolchain is
+  installed here, so the N64 source is compiled and tested only by the PC harness (`ds/tests/test_skate_thps.js`,
+  41 checks); the N64 engine binary/template was not rebuilt.
+
+**Checked.** DS engine builds with BlocksDS (`make -C ds/engine/skate3d`, 0 errors). Release ROM
+`glorified_crew.nds` 950,660 B md5 `7e064987e45c7aaf37075853a6eb5b93`, verify ok (SKCF, SKPK, SKLV, SKCH, SKLM, ASET,
+MUSC 13 songs); N64 `glorified_crew.z64` 2,101,248 B md5 `42ffb07a1f3ae09b90afdf8803440221` (new data block, old
+engine binary). Headless DeSmuME debug build (`-DSK_QUICK -DSK_DBG`, `ds/tools/skatebot.py`): UP push 0.0425 ->
+0.0725 in 5 frames; crouch 2 vs 30 frames ollie vy 0.1931 vs 0.2100; manual 0.150 -> 0.126 in 30 frames; double-tap
+LEFT yaw delta +40 over the second press, spin -19.5, q180_t 5; 180 landing sw=1 no bail; high-fall bail bail_tot 77,
+getup 35; spine transfer paid 200 pts; camera camyaw 0 at rest. Host tests: `test_skate_thps` 41/41, `test_skate_pro`
+24/24, `test_skate64` 6/6, `test_skate_template` 79/79, `test_docs`, `test_fixes`, `test_knowledge`, `test_readme`,
+`test_rom_markers` pass; `test_skate_levels` has one expected failure: the N64 template ROM is older than the edited
+N64 source (cannot rebuild without libdragon). NOT VERIFIED: real hardware, sound by ear, feel by hand; N64 ROM does
+not include the new N64 engine source; full N64 107-name book/eight stats/landing clips not ported; new save v3
+migration was checked by code review and source checks, not on-cartridge or with a real old save on hardware.
+The editor bundle and packaged page/desktop program were refreshed from the changed kit/editor sources
+(`test_build_stamp` 14/0).

@@ -2,6 +2,13 @@
 
 Research note, 19 December 2026. No engine code or ROM was changed by this note.
 
+**Status, 20 December 2026 (WP-7.160):** the owner asked to skip suggestions 1 and 2 (items 2.1 touch specials, 2.2
+coach cards) and execute the rest. Items 2.3 to 2.14 are implemented. Items 2.3-2.13 are in the DS engine, kit and
+editor and were checked in headless DeSmuME (debug build) and the host tests. Item 2.14 was ported to the N64 source
+and passes the PC rule harness (`test_skate_thps.js`), but there is no libdragon toolchain here, so the N64 engine
+binary and template ROM were not rebuilt; the N64 ROM in the pack keeps the older engine binary with the new data block.
+See `ds/docs/TONY_SOPRANO_SKATER_FIXES.md` (WP-7.160) and `docs/SESSION_LOG.md`.
+
 ## Sources
 
 - `docs/THPS_REFERENCE.md`: THPS1 N64 recompilation notes (`mechanics.md`), THPS2 PS1 `CAMERA.cpp`, THPS2 PC
@@ -217,7 +224,7 @@ is a separate note.
 - **Spin build.** Ours builds to 20 degrees a frame; THPS2 handles about 14 degrees a frame at 30 Hz. The faster
   build is on purpose for short DS airs.
 - **Landing tolerance** is looser than THPS's 66.4 degrees sideways and 26.4 off a flip.
-- **Grind lock-on** is wide on purpose: the owner plays on a D-pad and could not line rails up at a tighter radius.
+- **Grind lock-on** stays wide on a held X (3.4 m) on purpose: the owner plays on a D-pad and could not line rails up at a tighter radius. A fresh X press now snaps tightly (0.9 m).
 - **No multiplayer.** The owner's plan says solo build; THPS's Trick Attack, Graffiti, Horse and Tag are out.
 - **No auto-push button needed.** THPS2 GBA manual and Sk8land roll forward by themselves; ours does too.
 

@@ -103,7 +103,7 @@ static int lm_which;
  *   pop  = 0.087, chosen so that a full-speed ollie leaves at 0.101 units a frame, the value measured in the air.
  * Before this the same three were 0.17, 0.171 and 0.011, so an ollie climbed about 1.5 m against Proving Ground's 0.9 m
  * and the ramps threw the board much higher again. */
-static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; char title[32]; } CF = { 0, 120, 0, 0.152f, 0.087f, 0.0058f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, "SKATE SESSION" };
+static struct { int park, seconds, goal; float cap, pop, grav; int sex, skin, hair, hairc, eyes, beard, top, pants, boots; float height, build; u16 deck; float push_pow, push_rate, spin_speed, air_ctl, trick_speed, land_win, balance, turn_rate, tuck, pump, spin_vert, spin_build, spin_max, land_base, land_air, lip_launch, hang, bail_frames; char title[32]; } CF = { 0, 120, 0, 0.152f, 0.087f, 0.0058f, 0, 2, 0, 1, 1, 0, 1, 2, 4, 1.0f, 1.0f, 0, 1.0f, 14.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.76f, 1.15f, 0.0140f, 6.0f, 0.50f, 20.0f, 70.0f, 6.0f, 0.80f, 0.0003f, 75.0f, "SKATE SESSION" };
 static void select_level(int i)
 {
     const unsigned char *p = CAMP[i];
@@ -146,6 +146,15 @@ static void load_cfg(void)
         CF.sex = U(6) & 1; CF.skin = U(7) & 7; CF.hair = U(8) & 7; CF.hairc = U(9) & 7; CF.eyes = U(10) & 3; CF.beard = U(11) & 3; CF.top = U(12) % 10; CF.pants = U(13) % 10; CF.boots = U(14) % 10;
         CF.height = U(15) ? U(15) / 100.0f : 1.0f; CF.build = U(16) ? U(16) / 100.0f : 1.0f; CF.deck = U(17);
         memcpy(CF.title, p + 40, 32); CF.title[31] = 0; if (!CF.title[0]) strcpy(CF.title, "SKATE SESSION");
+        if (n >= 120) {   /* movement fields (WP-7.160): old ROMs and parks with zeros keep the defaults */
+            if (U(18)) CF.push_pow = U(18) / 100.0f; if (U(19)) CF.push_rate = U(19);
+            if (U(36)) CF.spin_speed = U(36) / 100.0f; if (U(37)) CF.air_ctl = U(37) / 100.0f; if (U(38)) CF.trick_speed = U(38) / 100.0f;
+            if (U(39)) CF.land_win = U(39) / 100.0f; if (U(40)) CF.balance = U(40) / 100.0f;
+            if (U(41)) CF.turn_rate = U(41) / 100.0f; if (U(42)) CF.tuck = U(42) / 100.0f; if (U(43)) CF.pump = U(43) / 10000.0f;
+            if (U(44)) CF.spin_vert = U(44) / 100.0f; if (U(45)) CF.spin_build = U(45) / 100.0f; if (U(46)) CF.spin_max = U(46) / 100.0f;
+            if (U(47)) CF.land_base = U(47) / 10.0f; if (U(48)) CF.land_air = U(48) / 10.0f; if (U(49)) CF.lip_launch = U(49) / 100.0f;
+            if (U(50)) CF.hang = U(50) / 10000.0f; if (U(51)) CF.bail_frames = U(51);
+        }
         #undef U
     }
 }
@@ -158,6 +167,8 @@ static char air_last[64];   /* the last flip or grab of this air, so the spin is
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
+static int crouch_t, sw, air_lv, lv_t, q180_t, q180_dir, qtap_dir, qtap_t, xfer_spine, xfer_hip, xfer_done;   /* WP-7.160 movement state */
+static float air_att, cam_spd; static int bail_tot = 75, bail_getup = 15;
 static int g_last = -1, g_left;   /* the rail just left, and how long it stays off-limits: a held X must not re-lock in the same spot */
 volatile int g_polys, g_verts; volatile u32 g_mark[24];   /* display-list size at stages of build_park (test probe) */
 /* the Tony Hawk DS button layout (American Sk8land): B hold crouch / release ollie, Y flip, A grab, X grind, R revert */
@@ -219,14 +230,17 @@ static u32 sk_done;            /* 20 bits: skater 1..4 (index (sk-1)*5 + level 0
 #define SV_SLOTS 3
 #define SV_OFF 0                        /* byte offset of the settings block in the backup chip */
 #define SV_SET_MAGIC 0x31535354u        /* "TSS1" */
-/* v2 record (WP-7.150), 61 bytes inside the 64-byte block: nine levels (hi, goals), eight stats packed 3 bits each,
- * nine clean and nine gabagool bits, the chosen skater (0..6) + ending flag, and 20 bits of "skated this level to the
- * results with this unlockable skater" (4 skaters x 5 levels). Older saves migrate: V1 41 bytes and the oldest 37. */
-typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], stb[3], clean[2], gab[2], flags, skdone[3], crc; } SvRec;
+/* v3 record (WP-7.160), 62 bytes inside the 64-byte block: nine levels (hi, goals), NINE stats packed 3 bits each
+ * (27 bits in 4 bytes), nine clean and nine gabagool bits, the chosen skater (0..6) + ending flag, and 20 bits of
+ * "skated this level to the results with this unlockable skater" (4 skaters x 5 levels). Older saves migrate: V2
+ * 61 bytes (eight stats), V1 41 bytes and the oldest 37 bytes. */
+#define SV_MAGIC_V2 0x53505354u
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], stb[4], clean[2], gab[2], flags, skdone[3], crc; } SvRec;
+typedef struct __attribute__((packed)) { u32 magic; u32 hi[SV_LV]; u8 goals[SV_LV], stb[3], clean[2], gab[2], flags, skdone[3], crc; } SvV2;
 typedef struct __attribute__((packed)) { u32 magic; u32 hi[5]; u8 goals[5], st[8], full, ending, skater, crc; } SvV1;
 typedef struct __attribute__((packed)) { u32 magic; u32 hi[5]; u8 goals[5], st[4], full, ending, skater, crc; } SvOld;
 static SvRec SV;
-static u8 SVST[8];
+static u8 SVST[9];
 typedef char svrec_fits_block[sizeof(SvRec) <= SV_BLK ? 1 : -1];
 static u8 sv_ram_set[SV_BLK] __attribute__((aligned(4)));
 static u8 sv_ram[SV_SLOTS][SV_BLK] __attribute__((aligned(4)));
@@ -238,16 +252,29 @@ static char sv_path[256];
 static int sv_ok, sv_type, sv_media, free_mode;   /* sv_media 1 = cart chip, 2 = FAT file; sv_type 1/2/3 = EEPROM/EEPROM/FLASH */
 static const u8 sv_zero[SV_BLK];
 static u8 sv_crc_of(const SvRec *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvRec) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
+static u8 sv_v2_crc_of(const SvV2 *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvV2) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static u8 sv_v1_crc_of(const SvV1 *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvV1) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static u8 sv_old_crc_of(const SvOld *r) { const u8 *p = (const u8 *)r; u8 c = 7; for (unsigned i = 4; i < sizeof(SvOld) - 1; i++) c = (u8)(c * 31 + p[i]); return c; }
 static u8 sv_crc(void) { return sv_crc_of(&SV); }
-static void sv_st_pack(void) { u32 v = 0; for (int i = 0; i < 8; i++) v |= (u32)(SVST[i] & 7) << (i * 3); SV.stb[0] = v & 255; SV.stb[1] = (v >> 8) & 255; SV.stb[2] = (v >> 16) & 255; }
-static void sv_st_unpack(const u8 *b) { u32 v = b[0] | ((u32)b[1] << 8) | ((u32)b[2] << 16); for (int i = 0; i < 8; i++) { SVST[i] = (v >> (i * 3)) & 7; if (SVST[i] > 5) SVST[i] = 5; } }
+static void sv_st_pack(void) { u32 v = 0; for (int i = 0; i < 9; i++) v |= (u32)(SVST[i] & 7) << (i * 3); SV.stb[0] = v & 255; SV.stb[1] = (v >> 8) & 255; SV.stb[2] = (v >> 16) & 255; SV.stb[3] = (v >> 24) & 255; }
+static void sv_st_unpack(const u8 *b) { u32 v = b[0] | ((u32)b[1] << 8) | ((u32)b[2] << 16) | ((u32)b[3] << 24); for (int i = 0; i < 9; i++) { SVST[i] = (v >> (i * 3)) & 7; if (SVST[i] > 5) SVST[i] = 5; } }
+static int sv_from_v2(const u8 *b)   /* 61-byte eight-stat record -> nine stats (SWITCH at 0) */
+{
+    SvV2 o; memcpy(&o, b, sizeof o);
+    if (o.magic != SV_MAGIC_V2 || o.crc != sv_v2_crc_of(&o)) return 0;
+    memset(&SV, 0, sizeof SV); memset(SVST, 0, sizeof SVST); SV.magic = SV_MAGIC_V2 + 1;
+    memcpy(SV.hi, o.hi, sizeof SV.hi); memcpy(SV.goals, o.goals, sizeof SV.goals);
+    u32 v = o.stb[0] | ((u32)o.stb[1] << 8) | ((u32)o.stb[2] << 16);
+    for (int i = 0; i < 8; i++) SVST[i] = (v >> (i * 3)) & 7; sv_st_pack();
+    memcpy(SV.clean, o.clean, 2); memcpy(SV.gab, o.gab, 2); memcpy(SV.skdone, o.skdone, 3); SV.flags = o.flags;
+    SV.crc = sv_crc();
+    return 1;
+}
 static int sv_from_v1(const u8 *b)
 {
     SvV1 o; memcpy(&o, b, sizeof o);
-    if (o.magic != 0x53505354 || o.crc != sv_v1_crc_of(&o)) return 0;
-    memset(&SV, 0, sizeof SV); SV.magic = 0x53505354;
+    if (o.magic != SV_MAGIC_V2 || o.crc != sv_v1_crc_of(&o)) return 0;
+    memset(&SV, 0, sizeof SV); memset(SVST, 0, sizeof SVST); SV.magic = SV_MAGIC_V2 + 1;
     for (int i = 0; i < 5; i++) { SV.hi[i] = o.hi[i]; SV.goals[i] = o.goals[i]; }
     for (int i = 0; i < 8; i++) SVST[i] = o.st[i];
     SV.clean[0] = o.full & 15; SV.gab[0] = (o.full >> 4) & 15;
@@ -258,8 +285,8 @@ static int sv_from_v1(const u8 *b)
 static int sv_from_old(const u8 *b)
 {
     SvOld o; memcpy(&o, b, sizeof o);
-    if (o.magic != 0x53505354 || o.crc != sv_old_crc_of(&o)) return 0;
-    memset(&SV, 0, sizeof SV); SV.magic = 0x53505354;
+    if (o.magic != SV_MAGIC_V2 || o.crc != sv_old_crc_of(&o)) return 0;
+    memset(&SV, 0, sizeof SV); memset(SVST, 0, sizeof SVST); SV.magic = SV_MAGIC_V2 + 1;
     for (int i = 0; i < 5; i++) { SV.hi[i] = o.hi[i]; SV.goals[i] = o.goals[i]; }
     for (int i = 0; i < 4; i++) SVST[i] = o.st[i];
     SV.clean[0] = o.full & 15; SV.gab[0] = (o.full >> 4) & 15;
@@ -271,14 +298,14 @@ static int sv_bits(int m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; 
 static int sv_clean_bits(void) { return (SV.clean[0] | (SV.clean[1] << 8)) & 511; }
 static int sv_gab_bits(void) { return (SV.gab[0] | (SV.gab[1] << 8)) & 511; }
 static int sv_earned(void) { int n = 0, cb = sv_clean_bits(); for (int i = 0; i < SV_LV; i++) n += sv_bits(SV.goals[i] & 7) + ((cb >> i) & 1); return n; }
-static int sv_spent(void) { int n = 0; for (int i = 0; i < 8; i++) n += SVST[i]; return n; }
+static int sv_spent(void) { int n = 0; for (int i = 0; i < 9; i++) n += SVST[i]; return n; }
 static int sv_pts(void) { int p = sv_earned() - sv_spent(); return p < 0 ? 0 : p; }
 static void sv_put32(u8 *p, u32 v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
 static u32 sv_get32(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24); }
 static u32 sv_set_crc(const u8 *b) { u32 c = 2166136261u; for (int i = 4; i < 8; i++) { c ^= b[i]; c *= 16777619u; } return c; }
 static void sv_set_pack(u8 *b) { memset(b, 0, SV_BLK); sv_put32(b, SV_SET_MAGIC); b[4] = (u8)(activeSlot & 3); sv_put32(b + 8, sv_set_crc(b)); }
 static int sv_set_unpack(const u8 *b) { if (sv_get32(b) != SV_SET_MAGIC || sv_get32(b + 8) != sv_set_crc(b)) return 0; int a = b[4]; activeSlot = (a >= 0 && a < SV_SLOTS) ? a : 0; return 1; }
-static int sv_rec_ok(const u8 *b) { SvRec t; memcpy(&t, b, sizeof t); return t.magic == 0x53505354 && t.crc == sv_crc_of(&t); }
+static int sv_rec_ok(const u8 *b) { SvRec t; memcpy(&t, b, sizeof t); return t.magic == SV_MAGIC_V2 + 1 && t.crc == sv_crc_of(&t); }
 #ifdef __NDS__
 static u32 sv_slot_addr(int i) { return sv_type == 1 ? (u32)(SV_BLK + i * SV_BLK) : (sv_type == 3 ? (u32)(1024 + i * 256) : (u32)(1024 + i * 128)); }
 static void sv_chip_read(int t, u32 addr, u8 *buf, u32 len)
@@ -340,7 +367,7 @@ static void sv_save(void)
     SV.clean[0] = lv_full & 255; SV.clean[1] = (lv_full >> 8) & 255; SV.gab[0] = gb_full & 255; SV.gab[1] = (gb_full >> 8) & 255;
     SV.flags = (u8)((skater_sel & 7) | (ending_seen ? 8 : 0));
     SV.skdone[0] = sk_done & 255; SV.skdone[1] = (sk_done >> 8) & 255; SV.skdone[2] = (sk_done >> 16) & 255;
-    SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV);
+    SV.magic = SV_MAGIC_V2 + 1; SV.crc = sv_crc_of(&SV);
     if (activeSlot < 0 || activeSlot >= SV_SLOTS) activeSlot = 0;
     memset(sv_ram[activeSlot], 0, SV_BLK); memcpy(sv_ram[activeSlot], &SV, sizeof SV); sv_ram_ok[activeSlot] = 1;
     sv_summary(activeSlot);
@@ -355,9 +382,16 @@ static void sv_erase_slot(int i)
 static int sv_migrate_block(const u8 *b)
 {
     memcpy(&SV, b, sizeof SV);
-    if (SV.magic == 0x53505354 && SV.crc == sv_crc()) return 1;
+    if (SV.magic == SV_MAGIC_V2 + 1 && SV.crc == sv_crc()) return 1;
+    if (sv_from_v2(b)) return 1;
     if (sv_from_v1(b)) return 1;
     return sv_from_old(b);
+}
+static int sv_slot_adopt(int i)   /* keep a current record, or convert a 61-byte v2 slot in place */
+{
+    if (sv_rec_ok(sv_ram[i])) { sv_ram_ok[i] = 1; return 1; }
+    if (sv_from_v2(sv_ram[i])) { memset(sv_ram[i], 0, SV_BLK); memcpy(sv_ram[i], &SV, sizeof SV); sv_ram_ok[i] = 1; return 1; }
+    return 0;
 }
 static void sv_scan(void)
 {
@@ -370,7 +404,7 @@ static void sv_scan(void)
         sv_chip_read(sv_type, SV_OFF, buf, SV_BLK);
         if (sv_set_unpack(buf)) {
             got_set = 1;
-            for (int i = 0; i < SV_SLOTS; i++) { sv_chip_read(sv_type, sv_slot_addr(i), sv_ram[i], SV_BLK); if (sv_rec_ok(sv_ram[i])) sv_ram_ok[i] = 1; }
+            for (int i = 0; i < SV_SLOTS; i++) { sv_chip_read(sv_type, sv_slot_addr(i), sv_ram[i], SV_BLK); sv_slot_adopt(i); }
         } else {
             sv_chip_read(sv_type, SV_OFF, buf, SV_BLK);
             if (sv_migrate_block(buf)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
@@ -382,7 +416,7 @@ static void sv_scan(void)
         if (f) { size_t n = fread(blob, 1, sizeof blob, f); fclose(f);
             if (n >= SV_BLK && sv_set_unpack(blob)) {
                 got_set = 1;
-                for (int i = 0; i < SV_SLOTS; i++) if (n >= SV_BLK * (i + 2)) { memcpy(sv_ram[i], blob + SV_BLK * (i + 1), SV_BLK); if (sv_rec_ok(sv_ram[i])) sv_ram_ok[i] = 1; }
+                for (int i = 0; i < SV_SLOTS; i++) if (n >= SV_BLK * (i + 2)) { memcpy(sv_ram[i], blob + SV_BLK * (i + 1), SV_BLK); sv_slot_adopt(i); }
             } else if (n >= sizeof(SvOld)) {
                 static u8 mb[SV_BLK]; memset(mb, 0, SV_BLK); memcpy(mb, blob, n < SV_BLK ? n : SV_BLK);
                 if (sv_migrate_block(mb)) { old_slot = 1; memcpy(sv_ram[0], &SV, sizeof SV); sv_ram_ok[0] = 1; activeSlot = 0; }
@@ -582,6 +616,7 @@ static void add_trick(const char *name, int pts)
         if (k == rep_c && rep_c < 24) { rep_h[rep_c] = h; rep_n[rep_c++] = 0; }
         int r = k < 24 ? rep_n[k]++ : 3; if (r > 3) r = 3; pts = pts * (4 - r) / 4;
     }
+    if (sw) pts += pts / 10;   /* switch stance: a small bonus (10%) */
     snprintf(call_name, sizeof call_name, "%s", name); call_pts = pts; call_t = 100; call_bank = 0;   /* show the move as it is recognised */
     special += pts / 22 + 1; if (special > 100) special = 100;   /* the meter fills as tricks are done, not when they are banked */
     combo_pts += pts; combo_n++; if (combo_n > best_combo) best_combo = combo_n;
@@ -602,10 +637,12 @@ static void board_reset(void) { for (int i = 0; i < 3; i++) bt[i] = bc[i] = 0; f
 static void bail(void)
 {
     wr_t = 0; if (!FEEL.shake_decay) feel_init(&FEEL); feel_hit(&FEEL, 0, 0.5f);
-    sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = 75; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0; flip_kind = 0;
+    { int ah = air_t; bail_getup = 15 + (ah > 40 ? 20 : ah / 2); if (bail_getup > 35) bail_getup = 35; bail_tot = 22 + 20 + bail_getup; }   /* bail chain: tumble 22, lie 20, get up 15-35 scaled by the fall */
+    sfx_stop_loop(); sfx_noise(700, 127); sfx_blip(110, 100); bail_t = bail_tot; combo_pts = combo_n = 0; combo_str[0] = 0; grind = -1; grab = 0; manual = 0; air = 0; vert = 0; flip_kind = 0;
     spin = 0; spin_acc = 0; air_last[0] = 0;   /* a bail loses the air spin and the built-up spin rate too */
     bx_w = sx; by_w = sy + 0.1f; bz_w = sz; bvx = sinf(yaw / DEG) * spd * 1.3f; bvz = cosf(yaw / DEG) * spd * 1.3f; bvy = 0.12f; bspin = 14;
     vy = 0; special = 0; rep_c = 0; bank_t = rev_t = 0; land_win = 0; ln_air = 0; land_t = 0; was_manual = 0; say("BAIL!");   /* THPS: a bail loses the combo and empties the special meter */ sk_m.init = 0; gap_in = -1;
+    sw = 0; air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = xfer_spine = xfer_hip = xfer_done = crouch_t = 0;
     snprintf(call_name, sizeof call_name, "BAIL!"); call_pts = 0; call_t = 100; call_bank = 2;   /* top-screen callout clears the combo */ mall_drop = 0;
 }
 /* ---- the four show locations: 0 North Caldwell, 1 Satriale's, 2 Bada Bing, 3 Waste Management.
@@ -1642,6 +1679,7 @@ static void skate_hud(void)
     }
     /* right column: score, gabagool, letters, cash, special / balance, buttons */
     draw_text(fb, font_ui_bin, BT_X0, 27, "SCORE", RGB15(22, 22, 28)); sprintf(b, "%d", score); draw_text(fb, font_big_bin, BT_X0, 36, b, RGB15(31, 27, 8));
+    if (sw) draw_text(fb, font_ui_bin, 210, 27, "SWITCH", RGB15(31, 26, 4));
     sprintf(b, "%s %d/%d", pick_word(), gb_count, gb_n); draw_text(fb, font_ui_bin, BT_X0, 54, b, RGB15(31, 14, 22));
     for (int i = 0; i < 7; i++) { char s[2] = { LWORD[i], 0 }; draw_text(fb, font_ui_bin, BT_X0 + i * 12, 65, s, (letters >> i) & 1 ? RGB15(31, 27, 6) : RGB15(9, 9, 13)); }
     sprintf(b, "CASH %d/%d", cb_count, cb_n); draw_text(fb, font_ui_bin, BT_X0, 75, b, RGB15(12, 31, 16));
@@ -1671,20 +1709,21 @@ typedef struct { const char *title, *note; const char *row[16][2]; int n; } Move
 static const char *type_name(int t) { static const char *N[8] = { "GRAB", "FLIP", "GRIND", "MANUAL", "MISC", "LIP", "FLATLAND", "TOUCH" }; return (t >= 0 && t < 8) ? N[t] : "?"; }
 #define NMOVE ((int)(sizeof MOVE_PAGES / sizeof MOVE_PAGES[0]))
 static const MovePage MOVE_PAGES[] = {
-    { "SKATER AND BOARD CONTROLS", "", {
+    { "SKATER AND BOARD CONTROLS", "HOLD UP IN AIR: LEVEL OUT. DOWN: TILT", {
         { "UP", "PUSH, ROLL FASTER" },
-        { "LEFT/RIGHT", "STEER. IN AIR: SPIN" },
+        { "LEFT/RIGHT", "STEER. AIR: SPIN; 2 TAPS: 180" },
         { "DOWN", "BRAKE, ROLL BACK" },
-        { "B", "OLLIE. HOLD: CROUCH" },
+        { "B", "OLLIE. HOLD LONGER: HIGHER" },
         { "L / R", "NATAS SPIN ON A WALL" },
-        { "R", "REVERT ON RAMP" },
+        { "R", "REVERT, LEVEL OUT, SPINE/HIP" },
         { "Y + DIR", "FLIP IN THE AIR" },
         { "A + DIR", "GRAB, HOLD A" },
         { "X + DIR", "GRIND OR LIP" },
-        { "UP, DOWN", "MANUAL" },
+        { "UP, DOWN", "MANUAL (SLOWS A LITTLE)" },
         { "TOUCH", "3 SPECIALS BY HEIGHT" },
         { "TRICKS", "ALL 107 MOVES" },
-    }, 12 },
+        { "LAND 180 / NOLLIE", "SWITCH: +10% POINTS" },
+    }, 13 },
     { "FLIP TRICKS (DIR + Y)", "TAP Y AGAIN QUICKLY: DOUBLE OR TRIPLE", {
         { "LEFT + Y", "KICKFLIP" },
         { "RIGHT + Y", "HEELFLIP" },
@@ -1736,22 +1775,22 @@ static const MovePage MOVE_PAGES[] = {
         { "B IN A STALL", "DROP IN" },
         { "LEFT / RIGHT", "HOLD THE BALANCE" },
     }, 10 },
-    { "MANUALS, FLATLAND & WALL", "THE SECOND KEY COMES QUICKLY", {
-        { "UP, DOWN", "MANUAL" },
+    { "MANUALS, FLATLAND & WALL", "MANUALS AND RAILS SLOW YOU A LITTLE", {
+        { "UP, DOWN", "MANUAL (SLOWS A LITTLE)" },
         { "DOWN, UP", "NOSE MANUAL" },
         { "X, X IN MANUAL", "POGO" },
         { "A, A IN MANUAL", "HANDSTAND" },
         { "Y, Y IN MANUAL", "CASPER" },
         { "Y + X IN MANUAL", "TRUCK STAND" },
         { "X + A IN MANUAL", "SWITCH FOOT POGO" },
-        { "R", "REVERT ON RAMP LANDING" },
+        { "R", "REVERT, LEVEL OUT, SPINE/HIP" },
         { "UP, RELEASE B", "NO COMPLY" },
         { "UP, UP, RELEASE B", "BONELESS" },
         { "HOLD X AT WALL", "WALL RIDE" },
         { "B ON THE WALL", "WALLIE" },
         { "B INTO A WALL", "WALL PLANT" },
     }, 13 },
-    { "LANDINGS & BAILS", "FOUR LANDING CLIPS AND ONE BAIL, AS IN THE DS GAME", {
+    { "LANDINGS & BAILS", "FOUR LANDING CLIPS; BAIL: TUMBLE, LIE, GET UP", {
         { "SMALL AIR", "LAND: A SHORT DIP" },
         { "BIG AIR", "HIGH LANDING: DEEPEST, LONGEST" },
         { "B HELD IN AIR", "CROUCHED LANDING: STAYS LOW" },
@@ -1799,8 +1838,8 @@ static void tricks_screen(void)
         draw_text(fb, font_ui_bin, 4, 29, P->title, RGB15(12, 31, 14));
         draw_text_c(fb, font_ui_bin, 128, 158, P->note, RGB15(18, 19, 24));
         if (page == 0) {                                          /* controls: one line a move, key left of its meaning */
-            for (int i = 0; i < P->n && i < 12; i++) {
-                int y = 40 + i * 10;
+            for (int i = 0; i < P->n && i < 13; i++) {
+                int y = 38 + i * 9;
                 draw_text(fb, font_ui_bin, 4, y, P->row[i][0], RGB15(31, 24, 8));
                 char l[48]; strcpy(l, P->row[i][1]); fitw(l, 180, font_ui_bin); draw_text(fb, font_ui_bin, 72, y, l, RGB15(24, 25, 31));
             }
@@ -2487,12 +2526,17 @@ static void skate_draw(void)
     static const float CAM_LAG[5]  = { 0.060f, 0.020f, 0.100f, 0.030f, 0.045f };   /* share of the turn taken a frame */
     static const float CAM_AIM[5]  = { 1.00f, 1.30f, 0.85f, 1.00f, 1.10f };       /* look-at height above the skater */
     float d = yaw - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360;
-    if (!air) camyaw += d * CAM_LAG[cst];   /* in the air the view holds its heading: a spin must not spin the screen */
+    if (air || grind >= 0 || spd >= 0.02f) camyaw += d * CAM_LAG[cst];   /* slow air lag; the view does not swing while standing still */
     float fx = sinf(camyaw / DEG), fz = cosf(camyaw / DEG);
     /* The camera sat 5.5 m behind the skater with no bounds of its own, so riding the edge put it through the wall
      * and out over the open side of the park: the whole screen became sky. Keep it inside the walls and above the
      * tree canopies (3.5 m) instead. */
     float cdist = CAM_DIST[cst], chgt = CAM_HGT[cst];
+    cam_spd += (spd - cam_spd) * 0.05f;
+    cdist *= 1.0f + cam_spd * 1.2f;                                     /* distance grows a little with the smoothed speed */
+    float sgx, sgz, cground = surf(sx, sz, &sgx, &sgz), cabove = air ? sy - cground : 0.0f; if (cabove < 0) cabove = 0;
+    if (air && cabove > 0.6f) { float big = cabove - 0.6f; if (big > 2.0f) big = 2.0f; cdist += big * 0.4f; chgt += big * 0.35f; }   /* big air: pull back and lift */
+    float aim = CAM_AIM[cst]; if (air) { float tilt = cabove * 0.12f; if (tilt > 0.6f) tilt = 0.6f; aim -= tilt; if (aim < 0.2f) aim = 0.2f; }   /* tilt the aim down with height */
     if (AX > 20) { cdist *= 0.88f; chgt *= 0.85f; }   /* big levels: ride closer and lower, so the skater fills the screen */
     float gbase = sbase(sz);                                             /* Mountain Trail: the ground tilts, so the camera rides above the slope under the skater */
     float ox = -fx * cdist, oz = -fz * cdist, cy = gbase + (sy - gbase) * 0.6f + chgt;   /* the old follow height, now bounded and occlusion-aware */
@@ -2515,7 +2559,7 @@ static void skate_draw(void)
     if (cam_on) { cam_x = cam_p[0]; cam_z = cam_p[2]; float dx = cam_t[0] - cam_p[0], dz = cam_t[2] - cam_p[2], l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
     else { cam_x = cx; cam_z = cz; float dx = sx - cx, dz = sz - cz, l = sqrtf(dx * dx + dz * dz); cam_fx = l > 0.001f ? dx / l : 0; cam_fz = l > 0.001f ? dz / l : 1; }
     if (cam_on) gluLookAt(cam_p[0] * SC, cam_p[1] * SC, cam_p[2] * SC, cam_t[0] * SC, cam_t[1] * SC, cam_t[2] * SC, 0, 1, 0);
-    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (gbase + (sy - gbase) * 0.7f + CAM_AIM[cst]) * SC, sz * SC, 0, 1, 0); }
+    else { float fox, foy; feel_shake_xy(&FEEL, &fox, &foy); feel_tick(&FEEL); gluLookAt((cx + fox) * SC, (cy + foy) * SC, cz * SC, sx * SC, (gbase + (sy - gbase) * 0.7f + aim) * SC, sz * SC, 0, 1, 0); }
     glCallList(scene ? dl_scene[scene] : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
@@ -2558,6 +2602,7 @@ static void skate_draw(void)
     if (crouch) { ph = 0.60f * h; hipB = 62; hipF = 70; spr = 12; torso = 34; head = -10; sh0 = -25; sh1 = 35; ro0 = 22; ro1 = 30; el0 = 30; el1 = 30; cls = MC_GRAPPLE; }
     if (air && !grab) {                                  // pop and tuck: arms up, legs gather under the board
         float k = air_t < 6 ? air_t / 6.0f : 1;
+        bpitch += air_att * 12.0f; torso += air_att * 8.0f;   /* air attitude tilts the board and the shoulders */
         /* a real air silhouette: hips folded, torso over the knees, arms out for balance. It used to keep the standing
          * torso, which is why the skater looked like he was on the ground with a spinning board under him. */
         ph = (0.90f - 0.24f * k) * h; hipB = 30 + 50 * k; hipF = 40 + 50 * k; spr = 10; torso = 22 + 8 * k; head = -12; sh0 = 40 + 40 * k; sh1 = 50 + 30 * k; ro0 = 78; ro1 = 70; el0 = 24; el1 = 24; cls = MC_AERIAL;
@@ -2585,7 +2630,7 @@ static void skate_draw(void)
         ph = g->body * h; hipB = g->hipB; hipF = g->hipF; spr = 16; torso = g->torso; head = -14;
         sh0 = 30; sh1 = 30; ro0 = 40; ro1 = 40; el0 = 30; el1 = 30;
         if (g->hand) { sh1 = g->sh; ro1 = g->roll; el1 = 5; sh0 = 10; ro0 = 80; } else { sh0 = g->sh; ro0 = g->roll; el0 = 5; sh1 = 10; ro1 = 80; }
-        lift = g->lift; bpitch = g->pitch; byaw = g->byaw; cls = MC_AERIAL;
+        lift = g->lift; bpitch = g->pitch; byaw = g->byaw; cls = MC_AERIAL; bpitch += air_att * 8.0f;
     }
     if (grind >= 0) {
         float gs = (grind >= 0 && IS_LIP(gtype)) ? lbal : gbal;
@@ -2651,12 +2696,15 @@ static void skate_draw(void)
     t.px = 0;
     float bodyfall = 0;
     Pose p;
-    if (bail_t) {                                       // tumbling off the board
-        float bt_ = 75 - bail_t;
-        t.body = bt_ < 28 ? -90.0f * (bt_ / 28.0f) : -90; t.sh[0] = t.sh[1] = 120; t.kn[0] = 30; t.kn[1] = 10; t.hip[0] = t.hip[1] = 10; t.torso = 0;
+    if (bail_t) {                                       // bail chain: tumble, lie, get up (scaled by the fall)
+        float bt_ = bail_tot - bail_t;
+        if (bt_ < 22.0f) t.body = -90.0f * (bt_ / 22.0f);
+        else if (bt_ < 42.0f) t.body = -90.0f;
+        else { float u = (bt_ - 42.0f) / (float)(bail_getup > 0 ? bail_getup : 1); if (u > 1.0f) u = 1.0f; t.body = -90.0f * (1.0f - u); }
+        t.sh[0] = t.sh[1] = 120; t.kn[0] = 30; t.kn[1] = 10; t.hip[0] = t.hip[1] = 10; t.torso = 0;
         static int lastbail;
         if (!lastbail) { motion_hit(&sk_m, 1.0f); motion_fall(&sk_m, 0.5f, 2.0f); }
-        lastbail = bail_t == 75 ? 0 : 1; if (bail_t == 1) lastbail = 0;
+        lastbail = bail_t == bail_tot ? 0 : 1; if (bail_t == 1) lastbail = 0;
         motion_step(&sk_m, &t, MC_FALL, &p);
         /* The fallen body is put on the surface under it, measured from the pose, instead of a fixed drop of 0.9: the
          * lowest part of the body touches the ground on every frame, on the flat and on a ramp alike. This is the rule
@@ -2718,7 +2766,7 @@ static void skate_draw(void)
         glPopMatrix(1);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(5)); glBindTexture(0, 0);
         glPushMatrix();
-        glTranslatef(bx_w * SC, by_w * SC, bz_w * SC); glRotateY(yawvis + bspin * (75 - bail_t)); glRotateZ(bspin * 3 * (bail_t > 40 ? 1 : 0) * (75 - bail_t) * 0.2f);
+        glTranslatef(bx_w * SC, by_w * SC, bz_w * SC); glRotateY(yawvis + bspin * (bail_tot - bail_t)); glRotateZ(bspin * 3 * (bail_t > 40 ? 1 : 0) * (bail_tot - bail_t) * 0.2f);
         draw_board(0);
         glPopMatrix(1);
     }
@@ -2806,7 +2854,7 @@ static int try_grind(u32 kh, int dirx, int held)          // snap to the nearest
         if (still_t && r->kind == 2) continue;        /* just dropped in: do not grab the same coping again */
         float px = r->x0 + rx * t - sx, pz = r->z0 + rz * t - sz;
         float rsb = sbase(sz);
-        if (px * px + pz * pz < (held ? 0.9f : 3.4f) && sy - rsb > r->h - 1.2f && sy - rsb < r->h + 1.9f) {   /* a wide, forgiving snap: you do not have to line the rail up to the centimetre */
+        if (px * px + pz * pz < (held ? 3.4f : 0.9f) && sy - rsb > r->h - 1.2f && sy - rsb < r->h + 1.9f) {   /* tight on a fresh press, wide only for held X */
             grind = i; gpos = t * len; gbal = 0; gvel = 0; lbal = 0; lvel = 0; grab = 0; air = 0; vert = 0; manual = 0;
             if (spd < 0.12f) spd = 0.12f;                       /* on a rail he always travels: never stuck on the spot */
             gdir = (sinf(yaw / DEG) * rx + cosf(yaw / DEG) * rz) >= 0 ? 1 : -1;
@@ -2882,13 +2930,18 @@ static void land(void)
 {
     wr_t = 0;
     int fromvert = vert, ah = air_t;
-    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; air_t = 0; vturn_done = 0; flip_kind = 0;
+    sfx_noise(900, 90); air = 0; vert = 0; vy = 0; grab = 0; vturn_done = 0; flip_kind = 0;
     float err = fabsf(bc[0] - bt[0]) + fabsf(bc[1] - bt[1]) + fabsf(bc[2] - bt[2]);
     float sp = fmodf(fabsf(spin), 180.0f); if (sp > 90) sp = 180 - sp;
     /* Tony Hawk's landing rule: a spin never bails. Only a flip that is nowhere near round puts you down; a spin
-     * that comes up short just scores fewer half turns. This used to bail a spin more than 72 degrees off square,
-     * which at a fast spin rate was one frame of timing. */
-    if (err > 70 + SVST[2] * 6) { bail(); return; }
+     * that comes up short just scores fewer half turns. Landing switch is a little tighter; SWITCH softens it. */
+    float tol = (CF.land_base + SVST[2] * CF.land_air) * CF.land_win;
+    if (sw) { tol -= 10.0f - 2.0f * SVST[8]; if (tol < 20.0f) tol = 20.0f; }
+    if (err > tol) { bail(); air_t = 0; return; }
+    air_t = 0;
+    if (xfer_spine && xfer_done) add_misc(3);   /* SPINE TRANSFER paid when the board lands on the far transition */
+    else if (xfer_hip && xfer_done) add_trick("HIP TRANSFER", 350);
+    xfer_spine = xfer_hip = xfer_done = 0;
     /* Four landing clips, as Proving Ground has them (LAND, HIGH_LANDING, LANDMANUAL, CROUCHEDLAND). The clip comes
      * from what happened, not from one pose for every landing: a big drop absorbs deeper and stays down longer, a
      * landing out of a manual keeps the nose up, a landing with B held stays crouched. 40 air frames is about the
@@ -2899,7 +2952,7 @@ static void land(void)
     /* landing grade (THPS): a board that comes round square and a straight landing earn the bonus. The grade is the
      * flip error, as the reference has it: a spin never bails and never makes a landing sloppy, so the spin only
      * nudges the grade by a fifth of a step instead of a step of its own. */
-    if (ah > 12 && combo_n) { float q = err / (70.0f + SVST[2] * 6) + sp / 400.0f;
+    if (ah > 12 && combo_n) { float q = err / tol + sp / 400.0f;
         if (q < 0.35f) add_trick("PERFECT LANDING", 120); else if (q > 0.8f) add_trick("SLOPPY LANDING", 15); }
     if (gap_in >= 0) { if (!in_gap(sx, sz)) add_trick(XG[gap_in].name, XG[gap_in].pts); gap_in = -1; }
     /* The mall balcony drop: off the upper deck and down onto the concourse or food court is its own gap trick. */
@@ -2917,7 +2970,8 @@ static void land(void)
         int m = half < 6 ? SPIN_MULT[half] : 90 + (half - 5) * 20;
         add_trick(b, 100 * m / 10); if (fromvert) combo_pts += half * 100;
     }
-    spin_acc = 0; air_last[0] = 0;
+    if (half & 1) sw = !sw;   /* an odd number of half turns lands in switch stance */
+    spin_acc = 0; air_last[0] = 0; air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = 0;
     if (fromvert && ah > 22) add_trick(ah > 44 ? "BIG AIR" : "VERT AIR", ah * 4);
     if (fromvert) { spd += ah * 0.0014f; if (spd > 0.44f) spd = 0.44f; }   /* a big air comes back down with the speed it earned: momentum builds from ramp to ramp */
     /* the spin never changed where the skater was travelling: the travel heading is yaw + spin, so landing fakie (a half turn) keeps going the same way */
@@ -2965,7 +3019,7 @@ static void sv_load_slot(int i)
     if (i < 0 || i >= SV_SLOTS) i = 0;
     activeSlot = i; menuSlot = i;
     if (sv_ram_ok[i]) memcpy(&SV, sv_ram[i], sizeof SV);
-    else { memset(&SV, 0, sizeof SV); SV.magic = 0x53505354; SV.crc = sv_crc_of(&SV); }
+    else { memset(&SV, 0, sizeof SV); SV.magic = SV_MAGIC_V2 + 1; SV.crc = sv_crc_of(&SV); }
     sv_st_unpack(SV.stb);
     lv_full = sv_clean_bits(); gb_full = sv_gab_bits(); ending_seen = (SV.flags >> 3) & 1;
     sk_done = SV.skdone[0] | ((u32)SV.skdone[1] << 8) | ((u32)SV.skdone[2] << 16); sk_done &= 0xFFFFF;
@@ -3088,6 +3142,7 @@ static int skate_game(void)
     spin_acc = 0; air_last[0] = 0; call_name[0] = 0; call_pts = call_t = call_bank = 0;
     score = combo_pts = combo_n = special = letters = did_dumpster = 0; combo_str[0] = 0; msg_t = 0; timer = free_mode ? 99 * 3600 : CF.seconds * 60; best_combo = best_grind = best_manual = best_spin = gframes = mframes = 0; goal_done[0] = goal_done[1] = goal_done[2] = 0; special_on = 0;
     pitch_s = roll_s = spin = 0; board_reset(); sk_m.init = 0; crouch = 0; rev_t = bank_t = stall_t = vturn_done = 0; ln_air = 0;
+    crouch_t = 0; sw = 0; air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = xfer_spine = xfer_hip = xfer_done = 0; bail_tot = 75; bail_getup = 15; cam_spd = 0;
     still_t = 0; g_last = -1; g_left = 0; man_tap = man_tap_t = up2_t = 0; hp_done = 0;
     gap_in = -1; mall_drop = 0; ivy_t = 0; walkers_reset(); shoppers_reset(); patrons_reset(); gb_place(); cb_place(); map_build(); menu_arm = 0;
     say("GO! SKATE!");
@@ -3174,7 +3229,7 @@ static int skate_game(void)
         int diry = (kh & KEY_UP) ? 1 : (kh & KEY_DOWN) ? -1 : 0, manual_start = 0;
         { int dnow = (kd & KEY_UP) ? 1 : (kd & KEY_DOWN) ? 2 : (kd & KEY_LEFT) ? 3 : (kd & KEY_RIGHT) ? 4 : 0;   /* the last two pad presses, for the special sequences */
           if (seq_t) seq_t--; if (dnow) { seq_b = seq_a; seq_a = dnow; seq_t = 40; } }
-        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = 36; bc[i] += d > st ? st : d < -st ? -st : d; }
+        for (int i = 0; i < 3; i++) { float d = bt[i] - bc[i]; float st = (36.0f + (lv_t ? 30.0f * CF.air_ctl : 0.0f)) * CF.trick_speed; bc[i] += d > st ? st : d < -st ? -st : d; }
         if (bail_t) {
             if (kd & K_OLLIE) add_misc(19);   /* FREAK OUT in the frames after a bail */
             bx_w += bvx; bz_w += bvz; by_w += bvy; bvy -= 0.012f; if (by_w < 0.1f) { by_w = 0.1f; bvy = 0; bvx *= 0.9f; bvz *= 0.9f; bspin *= 0.9f; }
@@ -3183,12 +3238,12 @@ static int skate_game(void)
         else if (grind >= 0) {
             const Rail *r = &RAILS[grind];
             float len = sqrtf((r->x1 - r->x0) * (r->x1 - r->x0) + (r->z1 - r->z0) * (r->z1 - r->z0));
-            if (IS_RAIL(gtype)) gpos += gdir * (spd < 0.1f ? 0.1f : spd); else { stall_t++; spd = 0; }
+            if (IS_RAIL(gtype)) { gpos += gdir * (spd < 0.1f ? 0.1f : spd); spd *= 0.9992f; if (spd < 0.08f) spd = 0.08f; } else { stall_t++; spd = 0; }   /* rails bleed a little speed */
             /* Three separate meters, as in Proving Ground: a rail, a lip and a manual each keep their own balance and
              * their own stat, so one can be strong and another weak on the same character. The lip used to share the
              * rail meter, so the two wobbled together and no stat could tell them apart. */
-            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f + lbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f * (1.0f + 0.10f * SVST[6]); lbal += lvel; }
-            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SVST[5]); gbal += gvel; }
+            if (IS_LIP(gtype)) { lvel = lvel * 0.9f + (rand() % 200 - 100) * 0.000008f * CF.balance + lbal * 0.0004f + (stall_t > 10 ? dirx : 0) * 0.004f * (1.0f + 0.10f * SVST[6]); lbal += lvel; }
+            else { gvel = gvel * 0.88f + (rand() % 200 - 100) * 0.000004f * CF.balance + gbal * 0.0006f + dirx * 0.0014f * (gdir < 0 ? -1 : 1) * (1.0f + 0.10f * SVST[5]); gbal += gvel; }
             combo_pts += IS_LIP(gtype) ? 7 : 4; grind_mult = 1;
             float t = gpos / len;
             sx = r->x0 + (r->x1 - r->x0) * t; sz = r->z0 + (r->z1 - r->z0) * t; sy = r->h + sbase(sz);
@@ -3214,7 +3269,7 @@ static int skate_game(void)
             }
             else if (fabsf(gbal) > 1.8f + 0.09f * SVST[5]) bail();   /* RAIL BALANCE: 1.8 now, 2.25 at five points */
             else if (IS_RAIL(gtype) && (kd & K_FLIP)) {                   /* flip out of the grind: keep rolling the way the rail runs */
-                grind = -1; air = 1; air_t = 0; vy = 0.2f; spin = 0; vert = 0; spd = spd < 0.1f ? 0.1f : spd; yawvis = yaw; board_reset(); ln_air = 1;
+                grind = -1; air = 1; air_t = 0; vy = 0.16f; spin = 0; vert = 0; spd = spd < 0.1f ? 0.1f : spd; yawvis = yaw; board_reset(); ln_air = 1;
                 if (dirx) { bt[1] = 360 * dirx; add_trick("GRIND SHOVE-IT OUT", 120); } else { bt[2] = 360; add_trick("GRIND KICKFLIP OUT", 140); }
             }
             else if (r->kind == 2 && (kh & KEY_X) && (t <= 0.0f || t >= 1.0f)) {   /* pool coping: hold X at the end to chain onto the next coping bar */
@@ -3234,7 +3289,7 @@ static int skate_game(void)
             }
             else if (t < 0 || t > 1 || (ku & K_OLLIE) || (kd & K_OLLIE)) {
                 int pop = ((ku | kd) & K_OLLIE) != 0;
-                grind = -1; air = 1; air_t = 0; vy = pop ? 0.2f : 0.08f; spin = 0; vert = 0; yawvis = yaw; ln_air = 1;   /* out of the grind the combo stays open: flip, grab or manual from here */
+                grind = -1; air = 1; air_t = 0; vy = pop ? 0.16f : 0.08f; spin = 0; vert = 0; yawvis = yaw; ln_air = 1;   /* out of the grind the combo stays open: flip, grab or manual from here */
                 if (pop) { add_trick("GRIND OLLIE OUT", 40); }
                 if (r->kind == 2) {                                          /* off the coping: back into the ramp, not out over the deck */
                     float sg = sz < 0 ? -1.0f : 1.0f; vert = 1; vturn_done = 1; sz = sg * (AZ - 2.3f); vy = pop ? 0.09f : 0.02f;
@@ -3250,7 +3305,7 @@ static int skate_game(void)
                 /* Turn rate: 1.76 degrees a frame. Measured on Proving Ground by holding the left d-pad while rolling at the
                  * top speed and reading the heading of travel off the two 16.16 position words: a steady 1.756 degrees a
                  * frame with the speed unchanged. It was 3.2 here, nearly twice as quick as the reference. */
-                if (!manual) yaw -= dirx * 1.76f; yawvis += (yaw - yawvis) * 0.5f;
+                if (!manual) yaw -= dirx * CF.turn_rate; yawvis += (yaw - yawvis) * 0.5f;
                 int onramp = PK->qh > 0 && fabsf(sz) >= AZ - 4.2f && fabsf(sz) < AZ - 2.2f;     // the curved transition (the deck behind it is flat)
                 /* manual: tap UP then DOWN (nose manual: DOWN then UP); a second UP tap arms the boneless.
                  * The owner could not make one on a slow D-pad, so the window is 36 frames (0.6 s) and the second
@@ -3269,7 +3324,7 @@ static int skate_game(void)
                     if (!manual && spd > 0.008f && manual_start) { manual = manual_start; mbal = 0; mvel = 0; bank_t = 0; land_win = 0; man_btn = 0; man_btn_t = 0; hold_t = 0;
                         { const Trick *mt = trick_nth(TT_MANUAL, manual > 0 ? 0 : 1); if (mt) add_trick(mt->name, mt->pts); } }
                     if (manual) {                                                          /* forgiving balance: weak drift, damped, a wide safe zone; up / down steer it back */
-                        mvel += (rand() % 200 - 100) * 0.000006f + mbal * 0.0005f - diry * manual * (0.0011f + 0.00012f * SVST[7]) + dirx * 0.0004f;   /* MANUAL BALANCE: the stat makes the correction stronger */
+                        mvel += (rand() % 200 - 100) * 0.000006f * CF.balance + mbal * 0.0005f - diry * manual * (0.0011f + 0.00012f * SVST[7]) + dirx * 0.0004f;   /* MANUAL BALANCE: the stat makes the correction stronger */
                         mvel *= 0.94f; mbal += mvel; if (!diry) mbal *= 0.995f; combo_pts += 2;
                         if (++hold_t == 60) { const Trick *ht = trick_nth(TT_MISC, 20); if (ht) add_trick(ht->name, ht->pts); }   /* HOLD: one second in the manual */
                         if (special >= 100 && seq_t && seq_b == 1 && seq_a == 2 && (kd & KEY_X)) { special = 0; add_trick("1-2-3-4 MANUAL", 800); }   /* UP, DOWN + X */
@@ -3293,11 +3348,18 @@ static int skate_game(void)
                         if (fabsf(mbal) > 1.25f + 0.09f * SVST[7]) { bail(); }   /* MANUAL BALANCE: 1.25 now, 1.70 at five points */
                     } else hold_t = 0;
                 }   /* off the manual: a moment to ollie or manual again before it banks */
+                float cbonus = 0;
                 if (!bail_t) {
-                    if (kh & KEY_DOWN && !manual) spd -= 0.006f; else if (spd < (CF.cap + SVST[0] * 0.005f) * (special >= 100 ? 1.12f : 1.0f) && !onramp) spd += 0.0085f;   /* a full special meter: THPS's boosted stats */
+                    float scap = (CF.cap + SVST[0] * 0.005f) * (special >= 100 ? 1.12f : 1.0f);
+                    if (manual) { spd -= 0.0008f; if (spd < 0.02f) spd = 0.02f; }   /* manuals bleed a little speed */
+                    else if (kh & KEY_DOWN) spd -= 0.006f;
+                    else if (spd < scap && !onramp) spd += 0.0085f * CF.push_pow;   /* auto-roll; a full special meter boosts the stats */
+                    if (!manual && (kh & KEY_UP) && !onramp && spd < scap) spd += 0.006f * CF.push_pow;   /* UP pushes: the move page says so */
                     if (spd < 0) spd = 0;
-                    crouch = (kh & K_OLLIE) != 0 && !manual;
-                    if (crouch && !onramp && spd < (CF.cap + SVST[0] * 0.005f) * 1.15f) spd += 0.004f;   /* crouched: tuck and pick up speed */
+                    { int hb = (kh & K_OLLIE) != 0; if (hb) { if (crouch_t < 30) crouch_t++; } else if (!(ku & K_OLLIE)) crouch_t = 0;
+                      crouch = hb && !manual; }
+                    cbonus = 0.020f * (crouch_t > 30 ? 30 : crouch_t) / 30.0f;   /* longer crouch: higher ollie */
+                    if (crouch && !onramp && spd < (CF.cap + SVST[0] * 0.005f) * CF.tuck) spd += 0.004f * CF.push_pow;   /* crouched: tuck and pick up speed */
                     if (!onramp && spd > CF.cap + SVST[0] * 0.005f) spd -= 0.0015f;   /* the speed a pump builds on the wall bleeds off on the flat, slowly, so a line carries it into the next ramp */
                     /* Table misc moves that start on the ground. */
                     if (!manual) {
@@ -3321,17 +3383,17 @@ static int skate_game(void)
                          * came in with, the pump builds more, and the way down adds, so a wall-to-wall line keeps
                          * earning bigger airs. */
                         if (up <= 0) spd += (0.0005f + 0.0014f * sl) * fu;
-                        if (crouch) spd += up > 0 ? 0.0140f : 0.0060f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height; a crouch on the way down adds a little too, so a wall-to-wall run gains speed */
+                        if (crouch) spd += up > 0 ? CF.pump : CF.pump * 0.43f;  /* pump: crouch on the way up a transition and let it out at the lip, the way a halfpipe gains height; a crouch on the way down adds a little too, so a wall-to-wall run gains speed */
                         if (spd > 0.44f) spd = 0.44f;          /* a pumped wall run carries more speed than a street run */
                     }
                     /* out of speed on the ramp: the board rolls back down. yawvis is not snapped, so it swings round
                      * over the next frames - the one-frame 180 is the last way the ramp read as a bounce at the middle. */
                     if (onramp && spd < 0.012f && !manual) { yaw = sz > 0 ? 180 : 0; spd = 0.05f; }
-                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_misc(5); spd = spd < 0.1f ? 0.1f : spd + 0.02f; if (spd > CF.cap + SVST[0] * 0.005f) spd = CF.cap + SVST[0] * 0.005f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }
-                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset(); ln_air = 1; was_manual = 1; add_trick("MANUAL OLLIE", 80); }
+                    if ((kd & KEY_R) && rev_t > 0 && !manual) { rev_t = 0; land_win = 0; add_misc(5); spd = spd < 0.08f ? 0.08f : spd * 0.96f; yawvis += 360; bank_t = 18; ln_air = 1; sfx_noise(1800, 50); }   /* revert slows a little, as in the DS reference */
+                    if (ku & K_OLLIE && manual) { manual = 0; bank_t = 45; air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f + cbonus; spin = 0; crouch = 0; crouch_t = 0; yawvis = yaw; board_reset(); ln_air = 1; was_manual = 1; add_trick("MANUAL OLLIE", 80); }
                     if (ku & K_OLLIE && !manual && !air) { if (bank_t && combo_n && land_win && !ln_air) bank();   /* landed plain: an ollie starts a new combo. Out of a grind, manual or revert the line carries on (THPS) */
-                        sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
-                        if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); }                 /* L: switch / nollie */
+                        sfx_noise(2600, 60); air = 1; air_t = 0; vy = CF.pop + SVST[1] * 0.004f + spd * 0.09f + cbonus; spin = 0; crouch = 0; crouch_t = 0; yawvis = yaw; board_reset();
+                        if (kh & KEY_L) { vy *= 0.93f; add_trick("NOLLIE", 30); sw = 1; }                 /* L: switch / nollie */
                         else if (up2_t) { vy *= 1.06f; add_misc(0); }               /* UP, UP, then release B: BONELESS */
                         else if (kh & KEY_UP) { vy *= 0.93f; add_misc(1); }        /* UP, then release B: NO COMPLY */
                         else add_trick("OLLIE", 10);
@@ -3350,7 +3412,7 @@ static int skate_game(void)
                         if (ped_near && (kd & K_FLIP)) add_misc(22);
                     if ((kd & K_FLIP) && !manual && spd > 0.04f && !ped_near) {                         // flat ground flip: pop and flip together
                         if (bank_t && combo_n && land_win) bank();
-                        air = 1; air_t = 0; vy = CF.pop + spd * 0.09f; spin = 0; crouch = 0; yawvis = yaw; board_reset();   /* same measured pop as the ollie: this line still held the old 0.171 */
+                        air = 1; air_t = 0; vy = CF.pop + spd * 0.09f + cbonus; spin = 0; crouch = 0; crouch_t = 0; yawvis = yaw; board_reset();   /* same measured pop as the ollie, with the crouch charge */
                         { const Trick *ft = flip_trick(dirx, diry, kh);
                           if (ft->axis == 1) bt[2] = ft->deg; else if (ft->axis == 2) bt[1] = ft->deg;
                           else if (ft->axis == 3) { bt[2] = ft->deg; bt[1] = ft->deg / 2; } else if (ft->axis == 4) bt[0] = ft->deg;
@@ -3386,23 +3448,25 @@ static int skate_game(void)
                              * now makes the air, up to the same 0.19 the ICW skater uses. */
                             if (spd * 0.85f > vy) vy = spd * 0.85f;
                             if (wi >= 0 && XW[wi].lv) { float lv = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); if (lv > vy) vy = lv; }   /* a level's wedge is its own authored kicker, not a measured lip */
+                            if (ku & K_OLLIE) vy += CF.pop * 0.55f;   /* release B at any ramp lip: extra height */
                             if (vy > 0.19f) vy = 0.19f;
-                            spd *= 0.88f; spin = 0; crouch = 0; yawvis = yaw; board_reset();
+                            spd *= 0.88f; spin = 0; crouch = 0; crouch_t = 0; yawvis = yaw; board_reset(); air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = 0;
                             sfx_noise(2600, 60); add_trick("AIR", 25);
-                            if (kh & K_OLLIE) { for (int ri = 0; ri < PK->nramp; ri++) { const Ramp *rr = &PK->ramp[ri]; if (rr->kind == 0 && fabsf(sx - rr->x) < rr->hw + 0.6f && fabsf(sz - rr->z) < rr->hd + 0.6f) { add_misc(3); break; } } }   /* SPINE TRANSFER over a spine */
+                            xfer_spine = xfer_hip = xfer_done = 0;
+                            if (kh & K_OLLIE) { for (int ri = 0; ri < PK->nramp; ri++) { const Ramp *rr = &PK->ramp[ri]; if (rr->kind == 0 && fabsf(sx - rr->x) < rr->hw + 0.6f && fabsf(sz - rr->z) < rr->hd + 0.6f) { xfer_spine = 1; break; } } }   /* over a spine: press R in the air to transfer */
                         }
                         lastrise = rise > 0 ? (rise > 0.07f ? 0.07f : rise) : 0;
                     }
                     /* A drop-off launches the board forward and up. Never on the deck behind a quarter pipe: the dedicated
                      * drop-in below is the smooth way into the ramp, and this test used to fire first and throw the board
                      * out over the flat, which is the bounce out of the bottom of the ramp. */
-                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.2f) && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.06f + spd * 0.3f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); } if (vy > 0.3f) vy = 0.3f; spin = 0; yawvis = yaw; board_reset(); } }
+                    { float fx2 = sinf(yaw / DEG), fz2 = cosf(yaw / DEG), g2x, g2z; float ng = surf(sx + fx2 * spd * 2, sz + fz2 * spd * 2, &g2x, &g2z); if (!onramp && !(PK->qh > 0 && fabsf(sz) >= AZ - 2.2f) && spd > 0.07f && gy - ng > 0.14f && !air) { air = 1; air_t = 0; vy = 0.06f + spd * 0.3f; { int wi = xw_at(sx, sz); if (wi >= 0 && XW[wi].lv) vy = XW[wi].lv / 100.0f * (0.75f + 3.0f * spd); } if (ku & K_OLLIE) vy += CF.pop * 0.55f; if (vy > 0.3f) vy = 0.3f; spin = 0; crouch_t = 0; yawvis = yaw; board_reset(); air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = 0; } }
                 }
             } else {
                 lastrise = 0;
                 // ----- in the air
                 air_t++;
-                if (air_t == 1) { bflip_n = 0; spin_acc = 0; }   /* a new air: body flips and the spin rate start again */
+                if (air_t == 1) { bflip_n = 0; spin_acc = 0; air_att = 0; air_lv = 0; lv_t = 0; q180_t = 0; qtap_dir = 0; qtap_t = 0; }   /* a new air: body flips, spin rate and attitude start again */
                 if (air_t == 1 && is_mall && sy > 2.4f) mall_drop = 1;   /* left the upper floor on this air: a drop to the lower floor is the BALCONY GAP */
                 if (wr_t > 0) {                                                                  /* wall ride: cling to the arena wall and slide along it, then kick off */
                     if (!natas_done && ((kd & KEY_L) || (kd & KEY_R))) { natas_done = 1; add_misc(4); }   /* NATAS SPIN: turn on the wall */
@@ -3412,18 +3476,21 @@ static int skate_game(void)
                     if (wr_t == 0 || (ku & K_OLLIE)) { if ((ku & K_OLLIE) && wr_t > 0) add_trick("WALLIE", 120); wr_t = 0; yaw = wr_yaw; yawvis = yaw; vy = 0.13f; spd = 0.1f; }   /* B off the wall: wallie */
                 }
                 { int sdir = (kh & KEY_RIGHT) ? 1 : (kh & KEY_LEFT) ? -1 : 0;   /* the pad turns the board in the air; L and R stay L and R */
-                  /* The owner asked for the direction buttons to turn him in the air, and the same in Jabroni Hawk
-                   * (icw house.c). The turn starts at the measured rate (180 degrees in 20 air frames on the flat,
-                   * 30 off a pipe) and builds while the pad is held, the way a spin carries in the reference:
-                   * +0.5 a frame to a top of 20. */
-                  float base = vert ? 6.0f : 9.0f + SVST[4];   /* measured on Proving Ground: 6.0 a frame off a quarter pipe, 9.0 on the flat */
+                  /* The spin starts at the measured rate (180 degrees in 20 air frames on the flat, 30 off a pipe) and
+                   * builds while the pad is held, +0.5 a frame to a top of 20. A double-tap of the same direction is a
+                   * quick 180 (Sk8land): six frames, no spin points. */
+                  if (qtap_t) qtap_t--;
+                  { int pdir = (kd & KEY_RIGHT) ? 1 : (kd & KEY_LEFT) ? -1 : 0;
+                    if (pdir) { if (qtap_dir == pdir && qtap_t > 0) { q180_t = 6; q180_dir = pdir; qtap_t = 0; } else { qtap_dir = pdir; qtap_t = 12; } } }
+                  if (q180_t) { yaw -= q180_dir * 30.0f; q180_t--; }
+                  float base = (vert ? CF.spin_vert : 9.0f + SVST[4]) * CF.spin_speed;
                   if (sdir && spin_acc < base) spin_acc = base;
-                  if (sdir) { spin_acc += 0.50f; if (spin_acc > 20.0f) spin_acc = 20.0f; }
+                  if (sdir) { spin_acc += CF.spin_build * CF.spin_speed; if (spin_acc > CF.spin_max * CF.spin_speed) spin_acc = CF.spin_max * CF.spin_speed; }
                   float rate = sdir ? spin_acc : 0.0f;
                   yaw -= sdir * rate;
                   spin += sdir * rate; }
                 if (vy > 0.3f) vy = 0.3f;   /* no ramp may launch the skater out of the sky box: a cliff-edged ramp gave a huge rise rate */
-                { float gr = CF.grav; if (vert) { gr = 0.0064f - SVST[3] * 0.0003f; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
+                { float gr = CF.grav; if (vert) { gr = 0.0064f - SVST[3] * CF.hang; if (gr < 0.0042f) gr = 0.0042f; } vy -= gr; }   /* HANG TIME holds the vert air: 0.0064 now, 0.0049 at five points */
                 sy += vy;
                 /* the apex: the wall is below the skater again. No turn happens here - the mid-air turn used to swing the board
                  * round at the top and aim it back at the middle of the park, which is the bounce the owner saw. The board only
@@ -3431,6 +3498,15 @@ static int skate_game(void)
                 if (vert && !vturn_done && vy <= 0) { vturn_done = 1; spd = spd < 0.07f ? 0.07f : spd; }
                 if (vert && vturn_done && spd < 0.13f) spd += 0.0015f;
                 if (vert) { float dy = yaw - yawvis; while (dy > 180) dy -= 360; while (dy < -180) dy += 360; yawvis += dy * 0.2f; } else yawvis = yaw;
+                /* Air attitude: UP levels the board, DOWN pitches it. R levels the board once per air (Sk8land). */
+                if ((kd & KEY_R) && !air_lv) { air_lv = 1; lv_t = 24; }
+                if (lv_t) { lv_t--; for (int i = 0; i < 3; i++) { float near = (float)(int)((bt[i] >= 0 ? bt[i] + 180.0f : bt[i] - 180.0f) / 360.0f) * 360.0f; float step = 30.0f * CF.air_ctl; float dd = near - bt[i]; if (dd > step) bt[i] += step; else if (dd < -step) bt[i] -= step; else bt[i] = near; } }
+                { int free_air = !(kh & (K_OLLIE | K_FLIP | K_GRAB));
+                  int att_in = (free_air && (kh & KEY_UP)) ? -1 : (free_air && (kh & KEY_DOWN)) ? 1 : 0;
+                  air_att += ((float)att_in - air_att) * 0.18f;
+                  if (att_in < 0) { float step = 8.0f * CF.air_ctl; for (int i = 0; i < 3; i++) { float dd = bt[i] - bc[i]; if (dd > step) bc[i] += step; else if (dd < -step) bc[i] -= step; } } }
+                /* Spine and hip transfer: R in the air over a spine or in a vert pipe. */
+                if ((kd & KEY_R) && !xfer_done) { if (xfer_spine) { xfer_done = 1; yaw += 180.0f; yawvis = yaw; vy += 0.04f; } else if (vert) { xfer_done = 1; xfer_hip = 1; } }
                 /* A held Y counts for the first flip of the air, so Y pressed at the lip is not lost to a timing gate.
                  * Further flips (double, triple) need a fresh press inside the window. */
                 if ((kd & K_FLIP) || ((kh & K_FLIP) && flip_n == 0 && air_t > 1)) {
@@ -3555,7 +3631,8 @@ static int skate_game(void)
                          * Measured on the old line: a 0.10 run-up arrived at 0.098 and gave the same 0.11 m of air as 0.16 and 0.22,
                          * because a constant 0.050 dominated the launch. Now 0.80 of the coping speed: a 0.15 run-up gives about
                          * 1.1 m over the coping and 37 air frames, a 0.06 crawl gives 3 cm, and B let go at the lip pays the ollie pop. */
-                        vy = spd * 0.80f + ((ku & K_OLLIE) ? CF.pop * 0.55f : 0.0f) + SVST[2] * 0.006f; if (vy > 0.19f + SVST[2] * 0.008f) vy = 0.19f + SVST[2] * 0.008f;
+                        vy = spd * CF.lip_launch + ((ku & K_OLLIE) ? CF.pop * 0.55f : 0.0f) + SVST[2] * 0.006f; if (vy > 0.19f + SVST[2] * 0.008f) vy = 0.19f + SVST[2] * 0.008f;
+                        crouch_t = 0; xfer_spine = xfer_done = 0; air_att = 0; air_lv = lv_t = q180_t = qtap_dir = qtap_t = 0;
                         if (sy < PK->qh) sy = PK->qh;   /* the board leaves at the coping: measured before this line, the air began at
                                                          * 1.55 on a 2.2 pipe, so the arc spent its whole rise inside the wall */
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
@@ -3806,8 +3883,8 @@ static void credits_paint(void)
  * The old four were SPEED, AIR, BALANCE (landings) and SPIN; st[0] and st[1] keep their meaning, so a migrated save
  * keeps the points it had. There is no SWITCH stat: this engine has no switch stance, and a stat that changes nothing
  * would be a lie on the menu. */
-static const char *const ST_NAME[8] = { "SPEED", "OLLIE", "AIR", "HANG TIME", "SPIN", "RAIL BAL", "LIP BAL", "MANUAL BAL" };
-static const char *const ST_HELP[8] = { "TOP SPEED", "GROUND JUMP", "VERT AIR HEIGHT", "TIME IN A VERT AIR", "FASTER SPINS", "GRIND BALANCE", "LIP BALANCE", "MANUAL BALANCE" };
+static const char *const ST_NAME[9] = { "SPEED", "OLLIE", "AIR", "HANG TIME", "SPIN", "RAIL BAL", "LIP BAL", "MANUAL BAL", "SWITCH" };
+static const char *const ST_HELP[9] = { "TOP SPEED", "GROUND JUMP", "VERT AIR HEIGHT", "TIME IN A VERT AIR", "FASTER SPINS", "GRIND BALANCE", "LIP BALANCE", "MANUAL BALANCE", "SWITCH LANDINGS" };
 static void stats_screen(void)
 {
     int sel = 0;
@@ -3816,25 +3893,25 @@ static void stats_screen(void)
         fill_rect(fb, 0, 0, 256, 192, RGB15(2, 2, 4));
         draw_text_c(fb, font_big_bin, 128, 6, "STATS", RGB15(31, 26, 4));
         sprintf(b, "POINTS TO SPEND: %d", sv_pts()); draw_text_c(fb, font_ui_bin, 128, 26, b, sv_pts() ? RGB15(10, 31, 12) : RGB15(20, 20, 26));
-        for (int i = 0; i < 8; i++) {
-            int y = 36 + i * 12;
-            if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 10, RGB15(20, 14, 26));
+        for (int i = 0; i < 9; i++) {
+            int y = 34 + i * 11;
+            if (i == sel) fill_rect(fb, 14, y - 2, 242, y + 9, RGB15(20, 14, 26));
             sprintf(b, "%s", ST_NAME[i]); draw_text(fb, font_ui_bin, 20, y, b, RGB15(31, 31, 31));
             char bar[12]; for (int k = 0; k < 5; k++) bar[k] = k < SVST[i] ? '#' : '-'; bar[5] = 0;
             draw_text(fb, font_ui_bin, 92, y, bar, RGB15(31, 26, 4));
             draw_text(fb, font_ui_bin, 124, y, ST_HELP[i], RGB15(26, 26, 31));
         }
-        draw_text_c(fb, font_ui_bin, 128, 134, "BEST RUNS", RGB15(31, 26, 4));
+        draw_text_c(fb, font_ui_bin, 128, 138, "BEST RUNS", RGB15(31, 26, 4));
         { int ord[SV_LV], cnt = CAMP_N ? CAMP_N : 1; if (cnt > SV_LV) cnt = SV_LV;
           for (int i = 0; i < cnt; i++) ord[i] = i;
           for (int i = 0; i < cnt; i++) for (int j = i + 1; j < cnt; j++) if (SV.hi[ord[j]] > SV.hi[ord[i]]) { int tt = ord[i]; ord[i] = ord[j]; ord[j] = tt; }
           for (int i = 0; i < cnt && i < 5; i++) { int li = ord[i];   /* best five runs across all nine levels */
               sprintf(b, "%d %-14.14s %6u  %d/3 GOALS%s", li + 1, level_name(li), (unsigned)SV.hi[li], sv_bits(SV.goals[li] & 7), (lv_full >> li) & 1 ? " CLEAN" : "");
-              draw_text(fb, font_ui_bin, 8, 144 + i * 8, b, RGB15(22, 22, 28)); } }
-        draw_text_c(fb, font_ui_bin, 128, 182, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
+              draw_text(fb, font_ui_bin, 8, 148 + i * 7, b, RGB15(22, 22, 28)); } }
+        draw_text_c(fb, font_ui_bin, 128, 184, sv_ok ? "A SPEND  B BACK  (SAVED)" : "A SPEND  B BACK  (NOT SAVED)", RGB15(16, 16, 22));
         fb = real; ui_flip(fb); swiWaitForVBlank(); input_scan(); u32 kd = keys_down();
-        if (kd & KEY_UP) sel = (sel + 7) % 8;
-        if (kd & KEY_DOWN) sel = (sel + 1) % 8;
+        if (kd & KEY_UP) sel = (sel + 8) % 9;
+        if (kd & KEY_DOWN) sel = (sel + 1) % 9;
         if ((kd & KEY_A) && sv_pts() > 0 && SVST[sel] < 5) { SVST[sel]++; sfx_blip(990, 40); sv_save(); }
         if (kd & (KEY_B | KEY_START)) break;
     }
@@ -3846,7 +3923,7 @@ static void title_attract(int *shown)
     look_dirty = 0;
     if (boot_park == CAMP_I + 1) boot_park = 0;                 /* the boot cutscene just built this park: do not build it again (that was a 2.7 s freeze at the end of the intro) */
     else { boot_park = 0; load_park(); build_park(); set_sk_look(); }
-    sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0; crouch = 0; pitch_s = roll_s = spin = 0;
+    sx = PK->sx; sz = PK->sz; sy = 0; vy = 0; yaw = PK->yaw; yawvis = yaw; camyaw = yaw; cam_spd = 0; spd = 0; air = 0; grind = -1; grab = 0; bail_t = 0; manual = 0; crouch = 0; crouch_t = 0; sw = 0; air_att = 0; xfer_spine = xfer_hip = xfer_done = 0; pitch_s = roll_s = spin = 0;
     sk_m.init = 0; board_reset(); *shown = CAMP_I;
 }
 

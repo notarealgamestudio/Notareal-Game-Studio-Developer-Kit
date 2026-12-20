@@ -161,9 +161,9 @@ t('the N64 template ROM is not older than its source', (() => { const d = path.j
 /* WP-7.142: THPS-style live move callout and fixed spin/double-flip naming on the DS skater */
 t('DS skate draws the live trick callout over the 3D top screen', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /static void trick_overlay\(void\)/.test(c) && /trick_overlay\(\);\s*glFlush\(0\);/.test(c) && /COMBO LOST/.test(c) && /COMBO %d x %d = %d/.test(c); })());
 t('DS skate shows no BANKED callout and no panel behind the trick callout letters (WP-7.145)', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return !/BANKED!/.test(c) && !/BASE %d  x %d TRICKS/.test(c) && !/ov_rect\s*\(/.test(c) && !/POLY_ALPHA\(29\)/.test(c) && /static void trick_overlay\(void\)/.test(c) && /glBindTexture\(0, ov_font_tex\)/.test(c); })());
-t('DS skate names spins FS/BS and uses the measured 6.0 vert rate', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /spin_side\(float s\) \{ return s < 0 \? "FS" : "BS"; \}/.test(c) && /spin_name\(b, sizeof b, half, air_last, spin\)/.test(c) && /vert \? 6\.0f/.test(c); })());
+t('DS skate names spins FS/BS and uses the measured 6.0 vert rate', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /spin_side\(float s\) \{ return s < 0 \? "FS" : "BS"; \}/.test(c) && /spin_name\(b, sizeof b, half, air_last, spin\)/.test(c) && /vert \? CF\.spin_vert/.test(c) && /0\.0140f, 6\.0f, 0\.50f/.test(c); })());
 t('DS skate names double and triple flips once from the base flip', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /static const Trick \*double_flip/.test(c) && /double_flip\(ft\)/.test(c) && /trick_by_input\(TT_FLIP, 17\)/.test(c) && /trick_by_input\(TT_FLIP, 18\)/.test(c) && !/flip_trick\([^;]*again/.test(c); })());
-t('DS skate clears spin state on bail and at the start of each air', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /spin = 0; spin_acc = 0; air_last\[0\] = 0;/.test(c) && /air_t == 1\) \{ bflip_n = 0; spin_acc = 0; \}/.test(c); })());
+t('DS skate clears spin state on bail and at the start of each air', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /spin = 0; spin_acc = 0; air_last\[0\] = 0;/.test(c) && /air_t == 1\) \{ bflip_n = 0; spin_acc = 0; air_att = 0;/.test(c); })());
 /* WP-7.143: cut scene dialogue portraits come from the owner's photos, and the 3D wraps use 128px maps with new hair */
 t('DS skate cut scene dialogue uses the photo portraits, not the face wrap crop', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /SKPORTRAIT_TAB\[face\]/.test(c) && /SKPORTRAIT_W/.test(c) && !/face_to_portrait\(SKFACE_TAB\[face\]/.test(c) && /load_tex\(SKFACE_TAB\[who\], SKFACE_W, SKFACE_W, 1\)/.test(c) && /lk->face2x = 1;/.test(c); })());
 t('DS skate face generator builds 128px wraps and 92px portraits from the cut scene photos, now seven skaters with Adriana and Feech', (() => { const g = fs.readFileSync(path.join(__dirname, '..', 'tools/gen_skate_faces.py'), 'utf8'); const h = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate_faces.h'), 'utf8'); return /tony cutscene\.jpg/.test(g) && /Chris cutscene\.webp/.test(g) && /Juniorcutscene\.webp/.test(g) && /vito cutscenes\.jpg/.test(g) && /paulir cutscene 2\.jpg/.test(g) && /Adriana_La_Cerva cutscene\.jpg/.test(g) && /feech cut scene\.webp/.test(g) && /glasses_junior/.test(g) && /SKFACE_W 128/.test(h) && /SKPORTRAIT_W 92/.test(h) && /SKFACE_0\[16384\]/.test(h) && /SKPORTRAIT_0\[8464\]/.test(h) && /SKFACE_6\[16384\]/.test(h) && /SKPORTRAIT_6\[8464\]/.test(h) && (h.match(/SKFACE_\d\[16384\]/g) || []).length === 7 && (h.match(/SKPORTRAIT_\d\[8464\]/g) || []).length === 7; })());
@@ -192,6 +192,34 @@ t('DS skate results announce a new level or Adriana and Feech, and the debug boo
 /* WP-7.154: painted NPC face textures are cached so the DS texture RAM and palette RAM do not run out of crew face maps */
 /* WP-7.155: each unlockable skater opens his own level after five levels, with the level name and the 5-level progress on screen */
 t('DS skate shows the 5-level unlock progress: names the new level and counts the finished levels of each skater (WP-7.155)', (() => { const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8'); return /static int sk_n5\(int sk\)/.test(c) && /static const char \*const SK_OPENS\[5\] = \{ "", "NEW JERSEY STATE PEN", "MOUNTAIN TRAIL", "MOVIE THEATER", "LEATHER AND LACE" \}/.test(c) && /sprintf\(b, "NEW LEVEL: %s!", level_name\(open1 - 1\)\)/.test(c) && /sprintf\(b, "%s %d\/5 - 5\/5 OPENS %s", SKN\[skater_sel\], sk_n5\(skater_sel\), SK_OPENS\[skater_sel\]\)/.test(c) && /sprintf\(b, "%s 5\/5 - %s OPEN!", SKN\[skater_sel\], SK_OPENS\[skater_sel\]\)/.test(c) && /sprintf\(h, "%s 5\/5 - %s OPEN!", SKN\[skater_sel\], SK_OPENS\[skater_sel\]\)/.test(c) && /fitw\(h, 246, font_ui_bin\)/.test(c) && /sk_done = \(SK_UNLOCK_TEST == 1/.test(c); })());
+/* WP-7.160: the movement items from docs/TONY_SOPRANO_MOVEMENT_REVIEW.md (3-14) reach the DS engine, N64 engine, kit and editor */
+t('WP-7.160 DS builder writes the movement fields into SKCF and keeps the defaults', (() => {
+    const o = NR.buildDSSkate(P()), { secs: S, dv: D } = sections(o.block), at = S.SKCF.at;
+    return S.SKCF.size === 120 && u16(D, at + 18 * 2) === 100 && u16(D, at + 19 * 2) === 14 && u16(D, at + 36 * 2) === 100 &&
+        u16(D, at + 37 * 2) === 100 && u16(D, at + 38 * 2) === 100 && u16(D, at + 39 * 2) === 100 && u16(D, at + 40 * 2) === 100 &&
+        u16(D, at + 41 * 2) === 176 && u16(D, at + 42 * 2) === 115 && u16(D, at + 43 * 2) === 140 && u16(D, at + 44 * 2) === 600 &&
+        u16(D, at + 45 * 2) === 50 && u16(D, at + 46 * 2) === 2000 && u16(D, at + 47 * 2) === 700 && u16(D, at + 48 * 2) === 60 &&
+        u16(D, at + 49 * 2) === 80 && u16(D, at + 50 * 2) === 3 && u16(D, at + 51 * 2) === 75;
+})());
+t('WP-7.160 editor rows expose the DS movement and air/bail values', (() => {
+    const s = fs.readFileSync(path.join(__dirname, '..', 'editor', 'editor_templates.js'), 'utf8');
+    return /DS movement: /.test(s) && /DS air and bail: /.test(s) && /'turnRate'/.test(s) && /'pump'/.test(s) && /'landBase'/.test(s) && /'bailFrames'/.test(s);
+})());
+t('WP-7.160 DS engine keeps UP push, crouch charge, manual bleed, level-out, transfers, bail chain and nine stats', (() => {
+    const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate3d/source/skate3d.c'), 'utf8');
+    return /if \(!manual && \(kh & KEY_UP\) && !onramp && spd < scap\) spd \+= 0\.006f \* CF\.push_pow;/.test(c) &&
+        /cbonus = 0\.020f \* \(crouch_t > 30 \? 30 : crouch_t\) \/ 30\.0f;/.test(c) &&
+        /if \(manual\) \{ spd -= 0\.0008f;/.test(c) &&
+        /if \(\(kd & KEY_R\) && !air_lv\) \{ air_lv = 1; lv_t = 24; \}/.test(c) &&
+        /q180_t = 6; q180_dir = pdir;/.test(c) &&
+        /if \(xfer_spine && xfer_done\) add_misc\(3\);/.test(c) &&
+        /bail_getup = 15 \+ \(ah > 40 \? 20 : ah \/ 2\);[^}]*bail_tot = 22 \+ 20 \+ bail_getup;/.test(c) &&
+        /#define SV_MAGIC_V2 0x53505354u/.test(c) && /stb\[4\]/.test(c) && /SvV2/.test(c) && /sv_from_v2/.test(c) && /u8 SVST\[9\];/.test(c);
+})());
+t('WP-7.160 N64 engine has the same movement rules ported', (() => {
+    const c = fs.readFileSync(path.join(__dirname, '..', 'engine/skate64/source/skate64.c'), 'utf8');
+    return /spd \+= 0\.006f \* CF\.push_pow/.test(c) && /cbonus/.test(c) && /q180_t/.test(c) && /lv_t/.test(c) && /xfer_spine/.test(c) && /bail_tot/.test(c) && /try_grind\(kh, dirx, 1\)/.test(c) && /static int try_grind\(unsigned kh, int dirx, int held\)/.test(c);
+})());
 /* WP-7.159: a bare stem (bass only, drums only) is not a song and must not reach the Tony Soprano DS soundtrack */
 const NRM = require('../kit/nrmidi.js');
 t('NRMidi.stripBare drops a bass-only and a drums-only song and keeps a full song', (() => {

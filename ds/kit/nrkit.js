@@ -595,6 +595,11 @@ NR.buildDSSkate = (P, o = {}) => {
     const L = (typeof require === 'function' ? require('./nrlimits.js') : root.NRLimits).SKATE, q = (v, r, d) => { v = +v; return Number.isFinite(v) ? Math.max(r[0], Math.min(r[1], v)) : d; };
     u(0, (c.spot || 0) % 3); u(1, q(c.seconds, L.seconds, 120)); u(2, q(c.goalScore, L.goalScore, 0)); u(3, q(c.maxSpeed, L.maxSpeed, 4.2) * 4.05); u(4, q(c.ollie, L.ollie, 4.6) * 4.13); u(5, q(c.gravity, L.gravity, .24) * 45.8);
     [c.sex, c.skin, c.hair, c.hairc, c.eyes, c.beard, c.top, c.pants, c.boots].forEach((v, i) => u(6 + i, v)); u(15, (c.skaterHeight || 1) * 100); u(16, (c.skaterBuild || 1) * 100);
+    /* movement fields (WP-7.160): the editor feel values and the DS movement numbers now reach SKCF */
+    const M = (k, d) => { const v = +c[k]; return Number.isFinite(v) ? v : d; };
+    u(18, M('pushPower', 1) * 100); u(19, M('pushRate', 14)); u(36, M('spinSpeed', 1) * 100); u(37, M('airControl', 1) * 100); u(38, M('trickSpeed', 1) * 100); u(39, M('landWindow', 1) * 100); u(40, M('balance', 1) * 100);
+    u(41, M('turnRate', 1.76) * 100); u(42, M('tuck', 1.15) * 100); u(43, M('pump', .014) * 10000); u(44, M('spinVert', 6) * 100); u(45, M('spinBuild', .5) * 100); u(46, M('spinMax', 20) * 100);
+    u(47, M('landBase', 70) * 10); u(48, M('landAir', 6) * 10); u(49, M('lipLaunch', .8) * 100); u(50, M('hang', .0003) * 10000); u(51, M('bailFrames', 75));
     const t = String(c.title || 'Skate Session').slice(0, 30).toUpperCase(); for (let i = 0; i < t.length; i++) b[40 + i] = t.charCodeAt(i) & 127;
     const hdr = 20 + 12, off = (hdr + 15) & ~15, blk = new Uint8Array((off + b.length + 15) & ~15), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(ch => ch.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true);

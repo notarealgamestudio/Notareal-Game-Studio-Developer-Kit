@@ -100,6 +100,7 @@ typedef struct {
     float height;       // overall scale
     u8 hairstyle;       // 0 short, 1 mohawk+long back, 2 long, 3 ponytail
     u8 goatee, overalls, stripes, fem, face2x, vest, sleeveless;   // face2x: 128x128 photo face map
+    u8 club;            // private-room outfit: 1 bikini + top, 2 topless (0 normal gear)
     int faceTex;        // cylindrical head texture (0 = none)
     const u32 *dl[24];   // baked body-part display lists (near, far, and the lean street NPC body)
 } Look;
@@ -324,6 +325,7 @@ extern const char *FIN_NAME[4];
 int load_face(const void *bin);
 int load_face64(const void *bin);   // a 64x64 painted face: 512 bytes of palette + 64x64 indices
 void build_look2(Look *lk, int lodonly);
+void build_club_look(Look *dst, const Look *src, int topless);   // private-room dancer: bikini, or topless
 extern int wr_lod;
 void caw_run(u16 *sub);
 

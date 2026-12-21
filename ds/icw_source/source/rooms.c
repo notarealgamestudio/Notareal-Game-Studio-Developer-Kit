@@ -837,6 +837,18 @@ int club_dancer_id(int i) { return DANCER[i]; }
 static const char *dancer_name(int i) { return person_name(DANCER[i]); }
 static const u16 *dancer_card(int i) { return DANCER[i] < 100 ? cast_portrait(DANCER[i]) : town_portrait(DANCER[i] - 100); }
 static const Look *dancer_look(int i) { return DANCER[i] < 100 ? cast_look(DANCER[i]) : town_look(DANCER[i] - 100); }
+
+/* The dancer in her private-room outfit: a bikini, and once topless is set, no top. Each person gets one
+ * cached look, rebuilt only when her top comes off, so the street and ring looks never change. */
+static const Look *club_look(const Look *src, int topless)
+{
+    static Look cache[4]; static const Look *csrc[4]; static int cbare[4] = { -1, -1, -1, -1 }; static int next;
+    int slot = -1;
+    for (int i = 0; i < 4; i++) if (csrc[i] == src) { slot = i; break; }
+    if (slot < 0) { slot = next++ & 3; csrc[slot] = src; cbare[slot] = -1; }
+    if (cbare[slot] != topless) { build_club_look(&cache[slot], src, topless); cbare[slot] = topless; }
+    return &cache[slot];
+}
 static char lap_out[160];
 
 static void ellipse_fill(u16 *fb, int cx, int cy, int rx, int ry, u16 col)
@@ -970,7 +982,7 @@ static const char *club_tip_run(u16 *sub)
  * you caught. Three catches and you are thrown out. The LIKE bar sits in the lower-right corner and
  * carries over between visits. At the end of the song a full bar offers GO WITH HER or a DOUBLE
  * DANCE (both dancers, $40), and an unfilled bar offers another dance for $40. Leaving with a full
- * bar gets her number. She stays dressed throughout. */
+ * bar gets her number. She dances in a bikini; on the third move she slips her top off. */
 #define LAP_MOVES 6
 #define LAP_MOVE_F 200
 static const char *const LAP_NAME[LAP_MOVES] = { "SLOW SWAY", "LOOK BACK", "CHAIR DIP", "CLOSE SWAY", "SPIN", "FINAL DIP" };
@@ -1110,7 +1122,7 @@ dance:;
     int caught = 0, dbl = 0;
     while (1) {                                                  /* one song; loops for another or a double dance */
         int move_i = 0, t = 0, blend = 16, msg_t = 0, warn = 0;
-        int bt = 0, last_act = 0, since_switch = 100, touch_seen = 0, over = 0, full_said = 0;
+        int bt = 0, last_act = 0, since_switch = 100, touch_seen = 0, over = 0, full_said = 0, top_off = 0;
         char msg[80]; msg[0] = 0;
         const Look *lk = dancer_look(who), *lk2 = dancer_look(who2);
         Pose p, p0; memset(&p, 0, sizeof p); lap_pose(0, 0, &p); p0 = p;
@@ -1151,6 +1163,11 @@ dance:;
                 full_said = 1; sfx(SFX_OK);
                 strcpy(msg, "LIKE is full. She leans close and smiles.");
                 msg_t = 90;
+            }
+            if (!top_off && move_i >= 2) {                 /* third move: the top comes off */
+                top_off = 1; sfx(SFX_OK);
+                strcpy(msg, "She slips her top off and drops it by the pole.");
+                msg_t = 110;
             }
             bt++;
             if (bt >= 370) bt = 0;
@@ -1198,11 +1215,11 @@ dance:;
             box(2.75f, 0.42f, 0.3f, 2.95f, 0.95f, 2.1f, 84, 22, 40);
             box(dbl ? -1.75f : -0.7f, 0.052f, curz - 0.5f, 0.7f, 0.058f, curz + 0.5f, 110, 34, 52);   /* light pool */
             lights_on();
-            draw_wrestler(lk, curx, curz, curyaw, &p, 4);
+            draw_wrestler(club_look(lk, top_off), curx, curz, curyaw, &p, 4);
             if (dbl) {                                                          /* second dancer on the right */
                 Pose p2 = p; lap_mirror(&p2);
                 float y2 = 360.0f - curyaw;
-                draw_wrestler(lk2, curx - 1.00f, curz + 0.12f, y2, &p2, 5);
+                draw_wrestler(club_look(lk2, top_off), curx - 1.00f, curz + 0.12f, y2, &p2, 5);
             }
             if (phase > 0) {                                                    /* the bouncer walking past the gap */
                 float bx0;
@@ -1338,7 +1355,7 @@ static const char *home_lap_run(u16 *sub, int player, int fs)
     if (!lk) return "She is not here right now.";
     const char *nm = npc_name_at(fs);
     float fill = 0;
-    int move_i = 0, t = 0, blend = 16, msg_t = 0, full_said = 0, over = 0;
+    int move_i = 0, t = 0, blend = 16, msg_t = 0, full_said = 0, over = 0, top_off = 0;
     char msg[80]; msg[0] = 0;
     Pose p, p0; memset(&p, 0, sizeof p); lap_pose(0, 0, &p); p0 = p;
     float curyaw = 180, p0yaw = 180, curx = LAP_X[0], curz = LAP_Z[0], p0x = curx, p0z = curz;
@@ -1359,6 +1376,11 @@ static const char *home_lap_run(u16 *sub, int player, int fs)
             full_said = 1; sfx(SFX_OK);
             strcpy(msg, "She leans close and smiles. No rules here.");
             msg_t = 90;
+        }
+        if (!top_off && move_i >= 2) {
+            top_off = 1; sfx(SFX_OK);
+            strcpy(msg, "She slips her top off and tosses it on the bed.");
+            msg_t = 110;
         }
         t++;
         if (t >= LAP_MOVE_F) {
@@ -1400,7 +1422,7 @@ static const char *home_lap_run(u16 *sub, int player, int fs)
         box(1.8f, 1.5f, -1.4f, 2.4f, 1.85f, -0.8f, 250, 226, 150);
         box(-0.7f, 0.052f, curz - 0.5f, 0.7f, 0.058f, curz + 0.5f, 110, 70, 52);
         lights_on();
-        draw_wrestler(lk, curx, curz, curyaw, &p, 4);
+        draw_wrestler(club_look(lk, top_off), curx, curz, curyaw, &p, 4);
         glFlush(0);
         u16 *fb = ui_back;
         for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(8 + y / 50, 4, 4 + y / 60));

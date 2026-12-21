@@ -212,6 +212,7 @@ int main(void)
     vramSetBankB(VRAM_B_TEXTURE);
     vramSetBankD(VRAM_D_TEXTURE);
     vramSetBankF(VRAM_F_TEX_PALETTE);
+    vramSetBankG(VRAM_G_TEX_PALETTE_SLOT1);
     vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     sub = bgGetGfxPtr(bg);

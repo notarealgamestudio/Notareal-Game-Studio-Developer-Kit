@@ -142,32 +142,11 @@ static void head(const Look *lk)
 
 enum { DL_PELVIS, DL_THIGH, DL_SHIN, DL_TORSO, DL_UPPER, DL_FORE, DL_HEAD, DL_N };
 
-static void build_parts(Look *lk, const u32 **dl)
+// The torso, recorded on its own so a private-room dancer can swap her top for bare skin without
+// rebuilding the rest of her body.
+static void torso_build(Look *lk, const u32 **dl)
 {
     int f = lk->fem;
-    float lk_l = 1 + (lk->build - 1) * 0.7f;                  // limbs thicken less than the trunk
-    XS = lk->build; ZS = 1 + (lk->build - 1) * 0.6f;
-
-    rec_begin();
-    { static const Ring M[3] = { { 0.08f, 0.150f, 0.105f, 0 }, { -0.03f, 0.164f, 0.116f, -0.004f }, { -0.15f, 0.110f, 0.098f, 0 } };
-      static const Ring F[3] = { { 0.08f, 0.112f, 0.092f, 0 }, { -0.04f, 0.200f, 0.138f, -0.022f }, { -0.15f, 0.132f, 0.112f, -0.006f } };
-      lathe(f ? F : M, 3, lk->pants, 1); }
-    dl[DL_PELVIS] = rec_end();
-
-    rec_begin();
-    { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
-      static const Ring F[3] = { { 0.03f, 0.104f, 0.108f, -0.004f }, { -0.15f, 0.092f, 0.096f, 0 }, { -0.44f, 0.056f, 0.060f, 0 } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); }
-    dl[DL_THIGH] = rec_end();
-
-    rec_begin();
-    { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
-      static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
-      static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); if (LOD != 2) lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
-      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots); }
-    dl[DL_SHIN] = rec_end();
-
     rec_begin();
     { static const Ring M[6] = { { 0, 0.150f, 0.105f, 0 }, { 0.14f, 0.150f, 0.106f, 0.004f }, { 0.30f, 0.174f, 0.118f, 0.008f },
                                  { 0.44f, 0.196f, 0.126f, 0.010f }, { 0.52f, 0.186f, 0.108f, 0 }, { 0.565f, 0.070f, 0.060f, 0 } };
@@ -176,13 +155,15 @@ static void build_parts(Look *lk, const u32 **dl)
       static const Ring NK[2] = { { 0.54f, 0.056f, 0.052f, 0.004f }, { 0.64f, 0.050f, 0.048f, 0.006f } };
       static const Ring NF[2] = { { 0.54f, 0.046f, 0.044f, 0.004f }, { 0.64f, 0.042f, 0.042f, 0.006f } };
       const Ring *t = f ? F : M;
-      u16 belly = lk->overalls ? lk->pants : lk->top;
+      u16 belly = lk->overalls ? lk->pants : lk->club ? lk->skin : lk->top;
+      u16 chest = lk->club ? lk->skin : lk->top;
+      u16 bcol = lk->club ? (lk->club == 1 ? lk->accent : lk->skin) : lk->top;   // bikini top, or bare
       lathe(t, 3, belly, 1);
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
-      else lathe(t + 2, LOD == 2 ? 3 : 4, lk->top, 1);
+      else lathe(t + 2, LOD == 2 ? 3 : 4, chest, 1);
       if (f && !lk->overalls) {                                // the bust itself, in the colour of the top
-          bust(-0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
-          bust(0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, lk->top, 1);
+          bust(-0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, bcol, 1);
+          bust(0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, bcol, 1);
       }
       if (lk->vest) {                                           // open work vest with a name tag
           static const Ring VS[4] = { { 0.02f, 0.160f, 0.112f, -0.004f }, { 0.30f, 0.184f, 0.126f, 0.002f }, { 0.44f, 0.204f, 0.132f, 0.004f }, { 0.53f, 0.19f, 0.112f, -0.004f } };
@@ -198,16 +179,45 @@ static void build_parts(Look *lk, const u32 **dl)
               lbox(-0.10f, 0.38f, 0.07f, -0.06f, 0.53f, 0.126f, lk->pants); lbox(0.06f, 0.38f, 0.07f, 0.10f, 0.53f, 0.126f, lk->pants);
               lbox(-0.105f, 0.36f, 0.12f, -0.07f, 0.395f, 0.134f, lk->accent); lbox(0.07f, 0.36f, 0.12f, 0.105f, 0.395f, 0.134f, lk->accent);
           }
-      } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !LOD)
+      } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !lk->club && !LOD)
           lbox(-0.07f, 0.30f, f ? 0.125f : 0.112f, 0.07f, 0.40f, f ? 0.14f : 0.126f, lk->accent);
       lathe(f ? NF : NK, 2, lk->skin, 1); }
     dl[DL_TORSO] = rec_end();
+}
+
+static void build_parts(Look *lk, const u32 **dl)
+{
+    int f = lk->fem;
+    float lk_l = 1 + (lk->build - 1) * 0.7f;                  // limbs thicken less than the trunk
+    XS = lk->build; ZS = 1 + (lk->build - 1) * 0.6f;
+
+    rec_begin();
+    { static const Ring M[3] = { { 0.08f, 0.150f, 0.105f, 0 }, { -0.03f, 0.164f, 0.116f, -0.004f }, { -0.15f, 0.110f, 0.098f, 0 } };
+      static const Ring F[3] = { { 0.08f, 0.112f, 0.092f, 0 }, { -0.04f, 0.200f, 0.138f, -0.022f }, { -0.15f, 0.132f, 0.112f, -0.006f } };
+      lathe(f ? F : M, 3, lk->pants, 1); }
+    dl[DL_PELVIS] = rec_end();
+
+    rec_begin();
+    { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
+      static const Ring F[3] = { { 0.03f, 0.104f, 0.108f, -0.004f }, { -0.15f, 0.092f, 0.096f, 0 }, { -0.44f, 0.056f, 0.060f, 0 } };
+      lathe(f ? F : M, 3, lk->club ? lk->skin : lk->pants, lk_l / XS); }
+    dl[DL_THIGH] = rec_end();
+
+    rec_begin();
+    { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
+      static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
+      static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
+      lathe(f ? F : M, 3, lk->club ? lk->skin : lk->pants, lk_l / XS); if (LOD != 2) lathe(B, 3, lk->club ? lk->skin : lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->club ? lk->skin : lk->boots); }
+    dl[DL_SHIN] = rec_end();
+
+    torso_build(lk, dl);
 
     float as = (f ? 0.80f : 1.0f) * lk_l / XS;
     rec_begin();
     { static const Ring S[3] = { { 0.045f, 0.050f, 0.052f, 0 }, { -0.02f, 0.070f, 0.068f, 0 }, { -0.13f, 0.060f, 0.058f, 0 } };
       static const Ring A[2] = { { -0.13f, 0.056f, 0.055f, 0 }, { -0.30f, 0.045f, 0.045f, 0 } };
-      lathe(S, 3, lk->sleeveless ? lk->skin : lk->top, as); lathe(A, 2, lk->skin, as); }
+      lathe(S, 3, (lk->sleeveless || lk->club) ? lk->skin : lk->top, as); lathe(A, 2, lk->skin, as); }
     dl[DL_UPPER] = rec_end();
 
     rec_begin();
@@ -238,6 +248,27 @@ void build_look2(Look *lk, int lodonly)
     }
 }
 void build_look(Look *lk) { build_look2(lk, 0); }
+
+/* A private-room dancer: the same face and body in a bikini, and with topless set, no top. It gets its own
+ * display lists so the street and ring look of the same person never changes. */
+void build_club_look(Look *dst, const Look *src, int topless)
+{
+    int state = topless ? 2 : 1;
+    if (!dst->club) {                       // first time: bake the whole bikini body
+        *dst = *src;
+        memset(dst->dl, 0, sizeof dst->dl);
+        dst->club = state; dst->fem = 1;
+        dst->vest = 0; dst->overalls = 0; dst->stripes = 0;
+        dst->sleeveless = 1;
+        build_look2(dst, 0);
+    } else if (dst->club != state) {        // only the chest changes: the top comes off (or back on)
+        dst->club = state;
+        XS = dst->build; ZS = 1 + (dst->build - 1) * 0.6f;
+        LOD = 0; torso_build(dst, dst->dl);
+        if (dst->dl[8]) { LOD = 1; torso_build(dst, dst->dl + 8); }
+        LOD = 0; XS = ZS = 1;
+    }
+}
 
 static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 {

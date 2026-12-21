@@ -269,7 +269,7 @@ static void draw_flashes(void)
 }
 
 static const u32 *arena_dl;
-static u32 pool[190000];
+static u32 pool[200000];
 u32 *g_rec;
 u32 g_reclen, g_room;
 u8 g_trunc;

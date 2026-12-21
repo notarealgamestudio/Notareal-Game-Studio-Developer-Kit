@@ -220,7 +220,10 @@ void npc_look_p(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int 
     lk->top = CC8(tp.r, tp.g, tp.b); lk->pants = CC8(pn.r, pn.g, pn.b); lk->boots = CC8(bt.r, bt.g, bt.b);
     lk->accent = lk->top;
     lk->fem = sex; lk->hairstyle = hair; lk->height = height; lk->build = build;
-    lk->faceTex = load_tex_pal(face_tex, 64, 64, 1);
+    { static u16 face32[32 * 32];                     // townsfolk heads use a 32x32 texture: 1 KB instead of 4 KB
+      for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+          face32[y * 32 + x] = face_tex[(y * 2) * 64 + x * 2];
+      lk->faceTex = load_tex_pal(face32, 32, 32, 1); }
     build_look2(lk, 1);
     memcpy(opt, save, sizeof opt);
 }

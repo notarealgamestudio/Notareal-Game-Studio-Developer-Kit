@@ -3973,6 +3973,44 @@
       "owner": "freebuff",
       "updated": "2026-12-22",
       "notes": "Partly in the ROM: per-district music and sound effects, painted faces, clothing looks and balance tables (all exported from nrlife_data.js). BLOCKED on the done_when: the owner's playthrough on the RG DS Plus (owner must act). Sound was not checked by ear and nothing was tuned on hardware; headless emulator frame rate is not console FPS."
+    },
+    {
+      "id": "MS-1",
+      "phase": 8,
+      "title": "Memphis Sigil: The Hollow open-world slice (ICW 3D town as base, night urban-horror look, four districts)",
+      "start_from": [
+        "ds/icw_source/source",
+        "ds/engine/sigil/source",
+        "ds/engine/hollow/source/town_data.h"
+      ],
+      "deliverable": "ds/engine/hollow + ds/artifacts/memphis_sigil/hollow_world.nds",
+      "done_when": "Boots into the world, walks, talks and reads a locked door in the emulator; screenshots logged",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "New engine ds/engine/hollow copied from ds/icw_source (ICW untouched), boot straight into the world as C_JOE, title card on the bottom screen while the block builds. Four districts: THE HOLLOW, CRUMP AVENUE, ORANGE MOUND, WOLF RIVER, 15 townspeople with own lines, seven new dark facade signs (gen_hollow_signs.py), night sky/clock 22:40, cold dim on every vertex colour (night_dim 142), dead streetlamps, burnt-out sedan, dumpster, payphone, boarded doors, Crypt Studio door (K_STUDIO, not wired to the studio yet). Seen in headless DeSmuME: frame 130 title card; frame 170 street; walk; DEACON talk (3 lines + reply); Crypt Studio prompt + B: BACK. NOT DONE: the Crypt Studio is not linked to the Memphis Sigil music engine; interiors, car travel between districts, save slot picker, more story; not booted on RG DS Plus/DraStic."
+    },
+    {
+      "id": "MS-2",
+      "phase": 8,
+      "title": "Memphis Sigil: The Hollow - Crypt Studio inside the open world (the drum machine behind the red door)",
+      "start_from": [
+        "ds/engine/hollow/source/world.c",
+        "ds/engine/hollow/source/studio.c",
+        "ds/engine/sigil/source/main.c"
+      ],
+      "deliverable": "ds/engine/hollow/source/studio.c + rebuilt ds/artifacts/memphis_sigil/hollow_world.nds",
+      "done_when": "A at the Crypt Studio door opens the studio room and the drum machine in the emulator; PLAY runs, cells edit, 808 bass works, OUT returns to the street; screenshots logged",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-1"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "The Crypt Studio door (K_STUDIO) now opens studio.c: top screen is a night 3D room on the DS hardware (control-room window, red RECORDING lamp, mixing desk with LEDs that follow the eight rows, CRYPT STUDIO sign, mic, couch, rug, tape machine); bottom screen is the Memphis Sigil drum machine with the same synth.h, msig.h and groove_bank.h copied from ds/engine/sigil: 8 rows x 16 steps, five patterns A-E, four kits (GRAVEYARD, CASSETTE, HOLLOW, CLUB), 12 sounds rendered at first entry, M01 groove bank (GRV-/GRV+), CLEAR, RANDOM, swing, BPM +/- and the 808 BASS piano roll (OCT-/OCT+ root). Sound uses the town ARM7 mailbox on channels 0-7; playback is frame-paced at 900/bpm frames per 16th, the same tempo as the music ROM timer. Entering stops the street music, frees the town textures and sets night_dim 0; OUT, B or START stops the voices and rebuilds the district. Seen in headless DeSmuME (test build with WORLD_START_PX 32.5 / PZ -8.2): room + SEQ screen, PLAY (step highlight and row LEDs move), cell edits on KICK/SNR/CHAT, 808 BASS tab, bass note add, BPM 92->94, RANDOM, OUT back to the street, world still walks. Release ROM boots to the title card at frame 120 and the night street at 170. NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real stylus/pad; the samples are generated and sent but not heard. NOT DONE: saving studio tracks to SD or the cartridge, the melody/keys/tape tabs from the music ROM, interiors for the other buildings."
     }
   ]
 }

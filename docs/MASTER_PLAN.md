@@ -201,3 +201,6 @@ packages per game (graphics, gameplay, code and kit):
 Shared packages: WP-7.1, WP-7.2, WP-7.3, WP-7.4, WP-7.5, WP-7.6, WP-7.7, WP-7.8, WP-7.41, WP-7.42, WP-7.43, WP-7.44, WP-7.45, WP-7.46, WP-7.47, WP-7.48, WP-8.1.
 
 WP-7.40 is the owner's video-ready sign-off. The per-game plans in `ds/docs/plans/` stay in force (section 8).
+
+- **MS-1 Memphis Sigil: The Hollow open world** (done 2026-12-22): `ds/engine/hollow` from the ICW town code, 4 night districts, `ds/artifacts/memphis_sigil/hollow_world.nds`.
+- **MS-2 Memphis Sigil: Crypt Studio in the open world** (done 2026-12-22): `ds/engine/hollow/source/studio.c`; the `K_STUDIO` door opens a 3D studio room and the Memphis Sigil drum machine (8x16, four kits, five patterns, 808 bass), `hollow_world.nds` rebuilt.

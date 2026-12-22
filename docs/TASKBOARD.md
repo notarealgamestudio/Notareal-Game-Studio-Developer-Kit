@@ -2,7 +2,7 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**214 work packages:** 136 done, 45 in progress, 1 blocked, 32 to do.
+**215 work packages:** 137 done, 45 in progress, 1 blocked, 32 to do.
 
 **Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), FB-2 (freebuff), FB-3 (freebuff), FB-9 (freebuff)
 
@@ -260,3 +260,4 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 | FB-8 | Friendship Bracelets: chapters 3-8, rivals, eight endings, home upgrades | todo (2026-12-22) | - | freebuff | FB-6, FB-7 | All eight endings reached in the test run |
 | FB-9 | Friendship Bracelets: editor tabs drive the new ROM (districts, people, dialogue, parts, rules, looks, music); timeline mode | todo (2026-12-22) | - | freebuff | FB-1 | A non-coder changes a person, a shop and a bead and sees it in the built ROM |
 | FB-10 | Friendship Bracelets: polish (district music, effects, faces, clothing art, balance) | todo (2026-12-22) | - | freebuff | FB-8, FB-9 | Owner's playthrough on the RG DS Plus |
+| MS-1 | Memphis Sigil: The Hollow open-world slice (ICW 3D town as base, night urban-horror look, four districts) | done (2026-12-22) | freebuff | freebuff | - | Boots into the world, walks, talks and reads a locked door in the emulator; screenshots logged — New engine ds/engine/hollow copied from ds/icw_source (ICW untouched), boot straight into the world as C_JOE, title card on the bottom screen while the block builds. Four districts: THE HOLLOW, CRUMP AVENUE, ORANGE MOUND, WOLF RIVER, 15 townspeople with own lines, seven new dark facade signs (gen_hollow_signs.py), night sky/clock 22:40, cold dim on every vertex colour (night_dim 142), dead streetlamps, burnt-out sedan, dumpster, payphone, boarded doors, Crypt Studio door (K_STUDIO, not wired to the studio yet). Seen in headless DeSmuME: frame 130 title card; frame 170 street; walk; DEACON talk (3 lines + reply); Crypt Studio prompt + B: BACK. NOT DONE: the Crypt Studio is not linked to the Memphis Sigil music engine; interiors, car travel between districts, save slot picker, more story; not booted on RG DS Plus/DraStic. |

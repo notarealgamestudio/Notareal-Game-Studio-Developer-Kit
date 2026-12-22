@@ -3727,6 +3727,29 @@
    "owner": "freebuff",
    "updated": "2026-12-21",
    "notes": "2026-12-21 done (Freebuff). Owner reported the Palomino lap dance: Ronda's face was jumbled and red, the top screen went solid blue halfway through the dance, and she wore a pink leotard instead of a bikini that comes off. (1) Face: cast.c C_SLOT9 MANY, C_SLOT10 TAMMI, C_SLOT11 CORY and C_SLOT12 RONDA use 64x64 painted faces (fc_*_bin, 4,608 B) but lacked .face64=1, so look_new loaded them with load_face() as 128x128 and read 12 KB past the array into other data; added .face64=1 to all four. (2) Blue top screen: texture palette RAM ran out. The DS texture palette is 16 KB (32 x 256-colour palettes) against 12 town looks + arena + world + interior + cast faces; a debug counter showed 13 palette and 12 texture uploads failing once every look was loaded, and the emulator broke when the dance started on top of that. Fixes: VRAM_G mapped as a second texture palette bank (VRAM_G_TEX_PALETTE_SLOT1) doubling palettes to 32 KB (palette failures 13 -> 0); town looks upload a 32x32 face texture (1 KB, was 4 KB) leaving 36 KB of texture VRAM (texture failures 12 -> 0); display-list pool 190,000 -> 200,000 words (189,897 were used with every look loaded). (3) Outfit: Look.club flag (icw.h); wrestler.c build_parts draws a bikini (pelvis in pants colour, bust in accent colour, bare legs, feet and shoulders) and build_club_look() bakes it into its own lists; on the third move (move_i >= 2) the dancer goes topless (bust in skin colour) with the message 'She slips her top off and drops it by the pole.'; only the torso list is rebuilt for the swap. Same in home_lap_run ('tosses it on the bed'). Release ROM 2,259,332 B md5 7562f51d1b9387ccefc279157fee0336; ROM pack and READMEs updated. Verified in headless DeSmuME (SCENE_TEST=3 and SCENE_TEST=6 builds, plus a build with Lakewood's looks and the town looks preloaded): Ronda's face is a normal painted face, bikini at 1/6, topless from 3/6, top screen drawn throughout, no crash; all-looks stress build reached 0 failed uploads. NOT VERIFIED: the blue top screen on the owner's hardware, RG DS Plus/DraStic, real-pad play."
+  },
+  {
+   "id": "WP-7.162",
+   "phase": 7,
+   "title": "ICW Indie Promotion (DS): Notareal Game Studio mark back on the boot splash, and a boot cutscene (ring, 3D town, arcade mini games, ring finish) with the title logo fading in before the save-slot menu",
+   "start_from": [
+    "ds/icw_source/source/intro.c",
+    "ds/icw_source/source/main.c",
+    "ds/icw_source/source/world.c",
+    "ds/icw_source/source/arcade.c",
+    "ds/icw_source/source/icw.h",
+    "ds/icw_source/tools/gen_ui_pal.py"
+   ],
+   "deliverable": "At boot ICW shows the NOTAREAL GAME STUDIO mark, then a skippable cinematic cutscene: two wrestlers in the ring, the 3D town of Lakewood with its buildings and people, three Holo Hits arcade mini games, back to the ring for the two-screen fall and the 1-2-3 count, then the ICW title logo fades in before the save-slot menu; picking a slot still goes straight to the MATCH / STORY / CREATE / EXPLORE menu.",
+   "done_when": "the ICW ROM builds and boots, DeSmuME shows the studio mark, each cutscene shot, the title fade and the save-slot menu in order, A/START/touch skip to the save slots, the menu, EXPLORE and a match still work afterwards, and the ROM pack, READMEs, fixes doc, fix register, knowledge, task board and session log are updated.",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.149"
+   ],
+   "status": "in_progress",
+   "owner": "freebuff",
+   "updated": "2026-12-22",
+   "notes": ""
   }
  ]
 }

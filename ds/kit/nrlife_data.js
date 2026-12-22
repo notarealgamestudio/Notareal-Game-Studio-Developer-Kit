@@ -99,8 +99,8 @@
         { id: 'fashion', n: 'Fashion District', col: [210, 210, 220], roof: [60, 60, 80], gx: 3, gy: 0, about: 'Designer boutiques and the fashion agency. Intimidating at first; reputation and friends open the doors.', music: 'fashion', open: 25, shops: [['designer_row', 'Designer Boutiques', 'venue'], ['dept_luxe', 'Luxury Department Store', 'venue'], ['agency', 'Fashion Agency', 'venue'], ['modeling', 'Modeling Studio', 'venue'], ['showroom', 'Jewelry Showroom', 'venue'], ['hotel', 'Grand Hotel', 'venue'], ['fine_dining', 'Upscale Restaurant', 'venue']] },
         { id: 'boardwalk', n: 'Boardwalk', col: [120, 200, 230], roof: [230, 120, 90], gx: 0, gy: 1, about: 'Beach, pier, arcade and the tourist markets. Shells, sea glass and driftwood wash up here.', music: 'boardwalk', open: 0, shops: [['beach', 'Beach (gather)', 'gather'], ['pier', 'Pier & Fishing', 'venue'], ['arcade', 'Arcade', 'venue'], ['icecream', 'Ice Cream Stand', 'venue'], ['souvenir', 'Souvenir Shops', 'shop'], ['tourist_market', 'Tourist Markets', 'venue']] },
         { id: 'old', n: 'Old Town', col: [180, 150, 120], roof: [110, 80, 60], gx: 1, gy: 1, about: 'Antique jewelers, a pawn shop, the museum and a hidden courtyard. Vintage parts and traditional techniques.', music: 'oldtown', open: 0, shops: [['old_town_antique', 'Antique Jewelry Store', 'shop'], ['pawn', 'Pawn Shop', 'shop'], ['museum', 'Museum', 'venue'], ['library', 'Old Library', 'venue'], ['old_town_market', 'Vintage Market', 'shop'], ['trad_workshop', 'Traditional Jewelry Workshop', 'workshop'], ['courtyard', 'Hidden Courtyard', 'venue'], ['trail', 'Trailhead (gather)', 'gather']] },
-        { id: 'mall', n: 'Shopping Mall', col: [220, 220, 180], roof: [90, 130, 160], gx: 2, gy: 1, about: 'Clothing shops, kiosks, food court and the cinema. A kiosk here reaches broader customers.', music: 'retail', open: 0, shops: [['kiosk', 'Jewelry Kiosk Row', 'venue'], ['mall_clothes', 'Clothing Shops', 'venue'], ['mall_dept', 'Department Store', 'venue'], ['foodcourt', 'Food Court', 'venue'], ['cinema', 'Cinema', 'venue'], ['mall_accessory', 'Accessory Stores', 'shop']] },
-        { id: 'row', n: 'Jewelry Row', col: [200, 205, 215], roof: [40, 50, 70], gx: 3, gy: 1, about: 'Manufacturers, wholesale gem suppliers and luxury brands. The late-game industry.', music: 'fashion', open: 60, shops: [['jewelry_row', 'Wholesale Gem Suppliers', 'shop'], ['manufacturer', 'Manufacturers', 'venue'], ['luxury_brand', 'Luxury Brands', 'venue'], ['trade_center', 'Trade Center', 'venue'], ['corporate', 'Corporate Offices', 'venue'], ['expo', 'Exhibition Hall', 'venue']] }
+        { id: 'mall', n: 'Shopping Mall', col: [220, 220, 180], roof: [90, 130, 160], gx: 2, gy: 1, about: 'Clothing shops, kiosks, food court and the cinema. A kiosk here reaches broader customers.', music: 'mall', open: 0, shops: [['kiosk', 'Jewelry Kiosk Row', 'venue'], ['mall_clothes', 'Clothing Shops', 'venue'], ['mall_dept', 'Department Store', 'venue'], ['foodcourt', 'Food Court', 'venue'], ['cinema', 'Cinema', 'venue'], ['mall_accessory', 'Accessory Stores', 'shop']] },
+        { id: 'row', n: 'Jewelry Row', col: [200, 205, 215], roof: [40, 50, 70], gx: 3, gy: 1, about: 'Manufacturers, wholesale gem suppliers and luxury brands. The late-game industry.', music: 'row', open: 60, shops: [['jewelry_row', 'Wholesale Gem Suppliers', 'shop'], ['manufacturer', 'Manufacturers', 'venue'], ['luxury_brand', 'Luxury Brands', 'venue'], ['trade_center', 'Trade Center', 'venue'], ['corporate', 'Corporate Offices', 'venue'], ['expo', 'Exhibition Hall', 'venue']] }
     ];
     LD.plotOrigin = d => ({ x: d.gx * (LD.PLOT + LD.STREET), z: d.gy * (LD.PLOT + LD.STREET) });
 
@@ -152,6 +152,36 @@
         ask: ['What are you into lately?', 'Tell me about your week.', 'Any news around town?']
     };
 
+    /* ------------------------------------------------------------------ personal voices for the 24 major characters
+       Each major has their own three chat lines: a dream from their goal, a confidence from their secret and a line
+       from their first trait. The DS build writes the same three lines into FbNpc.voice; the browser sim uses LD.voice. */
+    LD.GOAL_VOICE = {
+        'open a studio': 'Someday I will open my own little studio. You are invited to the opening.', 'win the spring contest': 'I am going to win the spring contest. I can feel it this year.',
+        'find a rare stone': 'I have been hunting for one rare stone to call mine.', 'collect every vintage bead': 'My goal is simple: one of every vintage bead ever made.',
+        'plan a wedding': 'I am helping plan a wedding, and the jewelry list is long!', 'get a promotion': 'I am working toward a promotion, one late night at a time.',
+        'finish a portfolio': 'My portfolio is almost finished. Almost.', 'write a family history': 'I am writing down my family history before the stories fade.',
+        'start a band': 'I want to start a band. I even have our name picked out.', 'save for a trip': 'Every spare coin goes into my travel jar.',
+        'host a charity auction': 'One day I will host a charity auction that everyone remembers.', 'repair an heirloom': 'There is a broken heirloom on my shelf that I mean to repair.'
+    };
+    LD.SECRET_VOICE = {
+        'secretly writes poetry': 'I secretly write poetry. Do not laugh.', 'owes a favor to a rival': 'I owe a favor to a rival, and I would rather not say who.',
+        'is afraid of the ocean': 'I am afraid of the ocean. I know, I know.', 'once won a national craft prize': 'I once won a national craft prize. I keep the ribbon in a drawer.',
+        'is saving for someone special': 'I am saving for someone special. That is all I will say.', 'collects broken watches': 'I collect broken watches. Every one still ticks in my head.',
+        'hates being photographed': 'I hate being photographed. Please put the camera away.', 'cries at commercials': 'I cry at commercials. Every single time.'
+    };
+    LD.TRAIT_VOICE = {
+        friendly: 'I always try to make people feel welcome.', shy: 'I am a little shy, but I am glad you came over.', extroverted: 'Come on, let us get everyone together!', introverted: 'I like quiet company best. Yours counts.',
+        competitive: 'When there is a contest, I am in it to win.', generous: 'Here, take the good one. I can always make more.', materialistic: 'I notice good work, and I pay for it.', artistic: 'I look at a bead and see a whole story.',
+        practical: 'It has to last. That is what I always say.', romantic: 'Sunsets and sea glass. I am hopeless.', ambitious: 'Give me a year. You will see my name in lights.', lazy: 'Can we just sit here for a while? This bench is great.',
+        perfectionist: 'The clasp is two millimetres off. It bothers me.', impulsive: 'Let us make something right now, no planning!', loyal: 'If you need me, I am there. No questions.', dramatic: 'You will not believe what happened to me today!',
+        sarcastic: 'Oh, another masterpiece. Obviously.', curious: 'How did you learn that? Show me everything.', traditional: 'The old ways are slow, but they are beautiful.', adventurous: 'There is a trail behind the hill I have not walked yet.',
+        jealous: 'I saw you with the others. I am fine. Really.', forgiving: 'It is already forgotten. Come sit.'
+    };
+    LD.voice = n => {
+        const o = n || {};
+        return [LD.GOAL_VOICE[o.goal] || 'I have a dream I am working toward, slowly.', LD.SECRET_VOICE[o.secret] || 'I keep one secret close to my heart.', LD.TRAIT_VOICE[(o.traits || [])[0]] || 'I am still figuring out who I am.'];
+    };
+
     /* ------------------------------------------------------------------ venues / business progression */
     LD.VENUES = [
         { id: 'bedroom', n: 'Bedroom Workshop', stage: 1, rent: 0, traffic: 1, cap: 2, req: { chapter: 1 }, about: 'Make jewelry at home and sell to friends.' },
@@ -173,13 +203,22 @@
         { id: 'craftclub', n: 'Crafting Club', wd: 3, from: 18, to: 21, at: 'cafe', circle: 'beadheads', kind: 'social' }, { id: 'flea', n: 'Flea Market', wd: 5, from: 9, to: 15, at: 'old_town_market', circle: 'oldsouls', kind: 'market' },
         { id: 'fashionmeet', n: 'Fashion Meetup', wd: 4, from: 17, to: 20, at: 'designer_row', circle: 'fashionistas', kind: 'social' }, { id: 'artshop', n: 'Art Workshop', wd: 1, from: 15, to: 18, at: 'art_studio', circle: 'artkids', kind: 'workshop' },
         { id: 'rockclub', n: 'Rock Collecting Walk', wd: 6, from: 9, to: 13, at: 'trail', circle: 'rockhounds', kind: 'gather' }, { id: 'cafehang', n: 'Cafe Hangout', wd: 2, from: 12, to: 15, at: 'cafe', circle: 'glitter', kind: 'social' },
-        { id: 'compete', n: 'Jewelry Competition', wd: 6, from: 15, to: 18, at: 'hall', circle: null, kind: 'contest' }, { id: 'stallday', n: 'Square Market Day', wd: 5, from: 10, to: 16, at: 'market', circle: null, kind: 'market' }, { id: 'biznet', n: 'Business Mixer', wd: 0, from: 18, to: 20, at: 'trade_center', circle: 'bizcrew', kind: 'social' }
+        { id: 'compete', n: 'Jewelry Competition', wd: 6, from: 15, to: 18, at: 'hall', circle: null, kind: 'contest' }, { id: 'stallday', n: 'Square Market Day', wd: 5, from: 10, to: 16, at: 'market', circle: null, kind: 'market' }, { id: 'biznet', n: 'Business Mixer', wd: 0, from: 18, to: 20, at: 'trade_center', circle: 'bizcrew', kind: 'social' },
+        { id: 'beadswap', n: 'Bead Swap Meet', wd: 2, from: 17, to: 19, at: 'bead_barn', circle: 'beadheads', kind: 'social' }, { id: 'sketchclub', n: 'Sketch Circle', wd: 3, from: 15, to: 17, at: 'art_studio', circle: 'artkids', kind: 'workshop' },
+        { id: 'thrifthunt', n: 'Thrift Hunt', wd: 1, from: 10, to: 13, at: 'secondhand', circle: 'oldsouls', kind: 'market' }, { id: 'beachwalk', n: 'Beach Clean Walk', wd: 0, from: 9, to: 12, at: 'beach', circle: 'rockhounds', kind: 'gather' },
+        { id: 'glitterparty', n: 'Glitter Meetup', wd: 1, from: 18, to: 20, at: 'foodcourt', circle: 'glitter', kind: 'social' }, { id: 'tradershour', n: 'Trade Hour', wd: 4, from: 12, to: 14, at: 'trade_center', circle: 'bizcrew', kind: 'social' },
+        { id: 'sundayfair', n: 'Sunday Craft Fair', wd: 6, from: 10, to: 15, at: 'market', circle: null, kind: 'market' }, { id: 'stylinglab', n: 'Styling Lab', wd: 2, from: 15, to: 17, at: 'fashion_school', circle: 'fashionistas', kind: 'workshop' },
+        { id: 'gallerywalk', n: 'Gallery Walk', wd: 5, from: 14, to: 17, at: 'gallery', circle: 'artkids', kind: 'social' }, { id: 'luxetea', n: 'Luxe Tea', wd: 3, from: 16, to: 18, at: 'hotel', circle: 'luxe', kind: 'social' }
     ];
     LD.SEASONAL = [
         { season: 0, day: 8, n: 'Flower Festival', theme: 'nature', kind: 'festival' }, { season: 0, day: 15, n: 'Pastel Design Contest', theme: 'cute', kind: 'contest' }, { season: 0, day: 22, n: 'Garden Market', theme: 'nature', kind: 'market' },
         { season: 1, day: 6, n: 'Beach Festival', theme: 'ocean', kind: 'festival' }, { season: 1, day: 14, n: 'Boardwalk Market', theme: 'ocean', kind: 'market' }, { season: 1, day: 24, n: 'Ocean Collection Contest', theme: 'ocean', kind: 'contest' },
         { season: 2, day: 7, n: 'Vintage Fair', theme: 'vintage', kind: 'market' }, { season: 2, day: 16, n: 'Harvest Festival', theme: 'bohemian', kind: 'festival' }, { season: 2, day: 23, n: 'Earthy & Amber Contest', theme: 'nature', kind: 'contest' },
-        { season: 3, day: 5, n: 'Holiday Market', theme: 'elegant', kind: 'market' }, { season: 3, day: 14, n: 'Snowflake Contest', theme: 'minimalist', kind: 'contest' }, { season: 3, day: 21, n: 'Gift Exchange', theme: 'romantic', kind: 'social' }, { season: 3, day: 26, n: 'Charity Event', theme: 'elegant', kind: 'charity' }
+        { season: 3, day: 5, n: 'Holiday Market', theme: 'elegant', kind: 'market' }, { season: 3, day: 14, n: 'Snowflake Contest', theme: 'minimalist', kind: 'contest' }, { season: 3, day: 21, n: 'Gift Exchange', theme: 'romantic', kind: 'social' }, { season: 3, day: 26, n: 'Charity Event', theme: 'elegant', kind: 'charity' },
+        { season: 0, day: 3, n: 'Seedling Swap', theme: 'nature', kind: 'market' }, { season: 0, day: 11, n: 'Best Friends Day', theme: 'cute', kind: 'social' }, { season: 0, day: 18, n: 'Grand Opening Party', theme: 'colorful', kind: 'social' }, { season: 0, day: 25, n: 'Spring Fashion Show', theme: 'elegant', kind: 'festival' }, { season: 0, day: 28, n: 'Spring Craft Picnic', theme: 'nature', kind: 'social' },
+        { season: 1, day: 1, n: 'Summer Kickoff', theme: 'ocean', kind: 'festival' }, { season: 1, day: 9, n: 'Seaside Craft Fair', theme: 'ocean', kind: 'market' }, { season: 1, day: 17, n: 'Young Designers Award', theme: 'cute', kind: 'contest' }, { season: 1, day: 20, n: 'Networking Party', theme: 'minimalist', kind: 'social' }, { season: 1, day: 27, n: 'Midsummer Night Market', theme: 'celestial', kind: 'market' },
+        { season: 2, day: 2, n: 'Back to School Market', theme: 'artistic', kind: 'market' }, { season: 2, day: 12, n: 'Gallery Night', theme: 'artistic', kind: 'festival' }, { season: 2, day: 19, n: 'Designer Awards', theme: 'luxury', kind: 'contest' }, { season: 2, day: 20, n: 'Celebrity Visit', theme: 'luxury', kind: 'social' }, { season: 2, day: 27, n: 'Harvest Craft Fair', theme: 'bohemian', kind: 'market' },
+        { season: 3, day: 1, n: 'Winter Lights Market', theme: 'celestial', kind: 'market' }, { season: 3, day: 9, n: 'Gift Wrapping Party', theme: 'romantic', kind: 'social' }, { season: 3, day: 12, n: 'Museum Exhibition', theme: 'artistic', kind: 'festival' }, { season: 3, day: 18, n: 'Charity Auction', theme: 'elegant', kind: 'charity' }, { season: 3, day: 28, n: 'New Year Gala', theme: 'elegant', kind: 'festival' }
     ];
     LD.SPECIAL = ['Fashion Show', 'Exhibition', 'Grand Opening', 'Designer Awards', 'Charity Auction', 'Networking Party', 'Celebrity Visit', 'Museum Exhibition'];
 
@@ -192,14 +231,52 @@
 
     /* ------------------------------------------------------------------ commissions */
     LD.COMMISSION_KINDS = [
-        { id: 'pair', n: 'Matching bracelets for two best friends', count: 2, type: 'friend', budget: [20, 45], days: 6, q: 35, rep: 0, circles: ['beadheads', 'glitter'] },
-        { id: 'birthday', n: 'Birthday gift for a sibling', count: 1, type: null, budget: [15, 40], days: 5, q: 30, rep: 0, circles: ['beadheads', 'oldsouls', 'rockhounds'] },
-        { id: 'prom', n: 'Prom jewelry to match an outfit', count: 2, type: 'necklace', budget: [50, 120], days: 7, q: 45, rep: 10, circles: ['glitter', 'fashionistas'] },
-        { id: 'wedding', n: 'Wedding jewelry for a bridal party', count: 4, type: null, budget: [220, 520], days: 14, q: 55, rep: 25, circles: ['luxe', 'oldsouls'] },
-        { id: 'runway', n: 'Fashion collection accessories', count: 5, type: null, budget: [500, 1400], days: 12, q: 65, rep: 40, circles: ['fashionistas'] },
-        { id: 'corporate', n: 'Corporate collection (aesthetic, budget, deadline)', count: 6, type: null, budget: [1500, 4200], days: 18, q: 70, rep: 55, circles: ['bizcrew', 'luxe'] },
-        { id: 'celebrity', n: 'Exclusive celebrity commission', count: 1, type: null, budget: [3000, 9000], days: 10, q: 85, rep: 70, circles: ['luxe', 'fashionistas'] }
+        { id: 'pair', n: 'Matching friend pair', count: 2, type: 'friend', budget: [20, 45], days: 6, q: 35, rep: 0, circles: ['beadheads', 'glitter'] },
+        { id: 'birthday', n: 'Sibling birthday gift', count: 1, type: null, budget: [15, 40], days: 5, q: 30, rep: 0, circles: ['beadheads', 'oldsouls', 'rockhounds'] },
+        { id: 'prom', n: 'Prom outfit jewelry', count: 2, type: 'necklace', budget: [50, 120], days: 7, q: 45, rep: 10, circles: ['glitter', 'fashionistas'] },
+        { id: 'wedding', n: 'Bridal party jewelry', count: 4, type: null, budget: [220, 520], days: 14, q: 55, rep: 25, circles: ['luxe', 'oldsouls'] },
+        { id: 'runway', n: 'Fashion collection set', count: 5, type: null, budget: [500, 1400], days: 12, q: 65, rep: 40, circles: ['fashionistas'] },
+        { id: 'corporate', n: 'Corporate collection', count: 6, type: null, budget: [1500, 4200], days: 18, q: 70, rep: 55, circles: ['bizcrew', 'luxe'] },
+        { id: 'celebrity', n: 'Celebrity commission', count: 1, type: null, budget: [3000, 9000], days: 10, q: 85, rep: 70, circles: ['luxe', 'fashionistas'] }
     ];
+    /* 100+ commission briefs (the handoff asks for 100+): 12 named jobs for each social circle, from a $12 thank-you
+       charm at reputation 0 to a $1,800 collection at reputation 75. [id, name, count, type or null, budget low, budget
+       high, days, minimum quality, reputation needed]. Add or edit rows here; the editor lists them all. */
+    const MORE_COMMISSIONS = [
+        ['beadheads', [['bb_twins', 'Friendship pair for twins', 2, 'friend', 14, 34, 5, 28, 0], ['bb_club', 'Craft club badges', 4, 'keychain', 20, 46, 6, 30, 0], ['bb_thanks', 'Teacher thank-you charm', 1, 'phone', 12, 30, 4, 28, 0],
+            ['bb_niece', 'Name bracelet for a niece', 1, 'namejewel', 20, 44, 5, 32, 5], ['bb_favors', 'Birthday party favors', 5, 'keychain', 40, 90, 8, 34, 10], ['bb_camp', 'Matching camp anklets', 2, 'anklet', 24, 52, 6, 32, 10],
+            ['bb_fair', 'Craft fair display piece', 1, 'beaded', 30, 70, 6, 38, 18], ['bb_pals', 'Best friend keychains', 2, 'keychain', 18, 40, 5, 30, 0], ['bb_baby', 'New baby keepsake', 1, 'beaded', 25, 60, 6, 36, 26],
+            ['bb_penpal', 'Pen pal friendship bands', 3, 'friend', 30, 72, 7, 36, 35], ['bb_summer', 'Summer camp name tags', 4, 'namejewel', 45, 100, 8, 40, 45], ['bb_class', 'Sunday craft class set', 6, 'friend', 60, 140, 10, 42, 55]]],
+        ['glitter', [['gl_party', 'Party favor bracelet', 2, 'friend', 14, 36, 5, 28, 0], ['gl_promo', 'Promo charm for a vlog', 1, 'phone', 16, 38, 5, 30, 0], ['gl_selfie', 'Selfie-ready phone strap', 1, 'phone', 14, 34, 4, 30, 0],
+            ['gl_glamp', 'Glam squad bracelets', 3, 'beaded', 26, 58, 6, 34, 5], ['gl_sweet', 'Sweet sixteen favors', 4, 'friend', 36, 80, 7, 36, 10], ['gl_fest', 'Festival wrist stacks', 2, 'anklet', 24, 56, 6, 34, 18],
+            ['gl_launch', 'Influencer launch gifts', 3, 'charm', 45, 100, 8, 40, 26], ['gl_press', 'Press kit charms', 4, 'keychain', 40, 90, 8, 38, 35], ['gl_trend', 'Trend drop charm sets', 5, 'phone', 70, 160, 10, 44, 45],
+            ['gl_brand', 'Brand collab bracelets', 4, 'charm', 120, 280, 12, 48, 55], ['gl_show', 'Runway goodie bags', 6, 'keychain', 160, 380, 12, 52, 65], ['gl_vip', 'VIP fan charm boxes', 6, 'phone', 220, 520, 14, 56, 75]]],
+        ['artkids', [['ak_staff', 'Gallery staff pins', 2, 'keychain', 14, 34, 5, 30, 0], ['ak_show', 'Student show pieces', 1, 'beaded', 16, 40, 6, 32, 0], ['ak_poem', 'Poetry night charms', 2, 'phone', 14, 38, 5, 30, 0],
+            ['ak_band', 'Band logo bracelets', 3, 'friend', 26, 60, 7, 34, 5], ['ak_mural', 'Mural opening pieces', 2, 'beaded', 30, 70, 7, 38, 10], ['ak_zine', 'Zine launch keychains', 4, 'keychain', 36, 84, 8, 36, 18],
+            ['ak_install', 'Installation accents', 3, 'layered', 60, 140, 9, 44, 26], ['ak_theatre', 'Theatre cast gifts', 5, 'charm', 80, 190, 10, 44, 35], ['ak_film', 'Indie film wrap gifts', 4, 'beaded', 110, 260, 11, 48, 45],
+            ['ak_grant', 'Grant showcase pieces', 3, 'mixed', 150, 360, 12, 52, 55], ['ak_museum', 'Museum shop series', 5, 'designer', 220, 520, 14, 56, 65], ['ak_biennale', 'Biennale statement set', 4, 'limited', 380, 900, 16, 62, 75]]],
+        ['luxe', [['lx_tea', 'Tea party charm favors', 2, 'phone', 16, 40, 5, 30, 0], ['lx_hostess', 'Thank-you hostess gifts', 1, 'beaded', 18, 42, 5, 32, 0], ['lx_travel', 'Travel souvenir anklets', 2, 'anklet', 14, 36, 5, 30, 0],
+            ['lx_dinner', 'Dinner party place charms', 4, 'phone', 34, 78, 7, 36, 5], ['lx_estate', 'Estate sale keepsake', 1, 'charm', 40, 90, 8, 40, 10], ['lx_charity', 'Charity luncheon favors', 5, 'charm', 60, 140, 9, 42, 18],
+            ['lx_yacht', 'Yacht club bracelets', 3, 'charm', 90, 220, 10, 46, 26], ['lx_gala', 'Gala table gifts', 6, 'phone', 140, 320, 12, 46, 35], ['lx_heir', 'Heirloom-inspired charm', 2, 'charm', 180, 420, 12, 50, 45],
+            ['lx_auction', 'Auction donor set', 4, 'designer', 260, 600, 14, 54, 55], ['lx_house', 'Fashion house samples', 5, 'finechain', 340, 800, 14, 58, 65], ['lx_private', 'Private client collection', 6, 'luxneck', 520, 1200, 18, 64, 75]]],
+        ['rockhounds', [['rk_trail', 'Trailhead souvenir charms', 2, 'phone', 12, 32, 5, 28, 0], ['rk_camp', 'Campfire friendship bands', 3, 'friend', 18, 42, 6, 30, 0], ['rk_fossil', 'Fossil fair keychains', 2, 'keychain', 14, 36, 5, 30, 0],
+            ['rk_club', 'Rock club name tags', 4, 'namejewel', 26, 60, 6, 34, 5], ['rk_earth', 'Earth science fair prizes', 1, 'wirestone', 30, 70, 7, 38, 10], ['rk_guide', 'Museum guide pins', 3, 'keychain', 36, 84, 8, 36, 18],
+            ['rk_summit', 'Summit challenge medals', 4, 'charm', 55, 130, 9, 42, 26], ['rk_creek', 'Creek cleanup thank-yous', 5, 'anklet', 66, 150, 9, 42, 35], ['rk_gem', 'Gem show preview pieces', 3, 'wirestone', 110, 260, 11, 48, 45],
+            ['rk_lapid', 'Lapidary club series', 4, 'customcut', 180, 420, 12, 52, 55], ['rk_field', 'Field camp collection', 5, 'silver', 240, 560, 14, 56, 65], ['rk_stone', 'Rare stone showcase', 4, 'gemset', 420, 1000, 16, 62, 75]]],
+        ['fashionistas', [['fa_fitting', 'Fitting room charms', 1, 'phone', 14, 34, 5, 30, 0], ['fa_backstage', 'Backstage passes', 3, 'keychain', 18, 44, 6, 30, 0], ['fa_crew', 'Model crew bracelets', 2, 'friend', 14, 36, 5, 30, 0],
+            ['fa_lookbook', 'Lookbook launch gifts', 3, 'namejewel', 28, 64, 6, 34, 5], ['fa_opening', 'Boutique opening favors', 4, 'charm', 40, 94, 7, 36, 10], ['fa_season', 'Season preview pieces', 2, 'layered', 50, 120, 8, 40, 18],
+            ['fa_muse', 'Muse thank-you pendants', 1, 'namejewel', 70, 160, 9, 42, 26], ['fa_shoot', 'Photo shoot jewelry', 3, 'charm', 95, 220, 10, 46, 35], ['fa_salon', 'Salon show pieces', 4, 'layered', 150, 340, 11, 50, 45],
+            ['fa_week', 'Fashion week gift suite', 6, 'charm', 240, 560, 14, 52, 55], ['fa_runway', 'Runway accessory set', 5, 'designer', 380, 900, 14, 58, 65], ['fa_couture', 'Couture collection jewels', 6, 'luxneck', 600, 1400, 18, 64, 75]]],
+        ['bizcrew', [['bz_team', 'Team thank-you bracelets', 2, 'friend', 14, 34, 5, 28, 0], ['bz_office', 'Office birthday charms', 1, 'phone', 14, 36, 5, 30, 0], ['bz_event', 'Networking event pins', 3, 'keychain', 18, 44, 6, 30, 0],
+            ['bz_client', 'Client appreciation gifts', 4, 'namejewel', 28, 66, 6, 34, 5], ['bz_speaker', 'Conference speaker gifts', 3, 'beaded', 34, 80, 7, 36, 10], ['bz_launch', 'Startup launch favors', 4, 'charm', 46, 104, 8, 38, 18],
+            ['bz_award', 'Sales awards series', 3, 'charm', 70, 160, 9, 42, 26], ['bz_retreat', 'Retreat welcome kits', 5, 'keychain', 90, 210, 10, 42, 35], ['bz_holiday', 'Holiday client boxes', 6, 'namejewel', 140, 320, 12, 46, 45],
+            ['bz_exec', 'Executive gift set', 4, 'mixed', 190, 440, 12, 50, 55], ['bz_corp', 'Corporate gift sets', 6, null, 300, 700, 14, 56, 65], ['bz_board', 'Board gift collection', 6, 'corporate', 760, 1800, 18, 62, 75]]],
+        ['oldsouls', [['os_reading', 'Library reading charms', 1, 'phone', 12, 30, 5, 28, 0], ['os_bake', 'Bake sale price tags', 4, 'keychain', 16, 40, 6, 30, 0], ['os_penpal', 'Pen pal letter bands', 2, 'friend', 14, 36, 5, 30, 0],
+            ['os_heirloom', 'Heirloom repair tag', 1, 'beaded', 24, 56, 6, 34, 5], ['os_tea', 'Tea social favors', 3, 'charm', 30, 72, 7, 36, 10], ['os_flea', 'Saturday flea table', 4, 'beaded', 38, 88, 8, 36, 18],
+            ['os_guild', 'Craft guild welcome pins', 3, 'namejewel', 55, 130, 9, 42, 26], ['os_bridge', 'Bridge club bracelets', 5, 'friend', 66, 150, 9, 42, 35], ['os_archive', 'Archive donor keepsakes', 3, 'charm', 100, 240, 11, 48, 45],
+            ['os_vintage', 'Vintage fair showcase', 4, 'charm', 150, 360, 12, 52, 55], ['os_patron', 'Museum patron gifts', 5, 'silver', 230, 540, 14, 56, 65], ['os_legacy', 'Legacy collection pieces', 4, 'finecoll', 440, 1000, 18, 62, 75]]]
+    ];
+    for (const [circle, rows] of MORE_COMMISSIONS) for (const r of rows) LD.COMMISSION_KINDS.push({ id: r[0], n: r[1], count: r[2], type: r[3], budget: [r[4], r[5]], days: r[6], q: r[7], rep: r[8], circles: [circle] });
 
     /* ------------------------------------------------------------------ chapters and endings */
     LD.CHAPTERS = [

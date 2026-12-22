@@ -74,7 +74,8 @@ const NPCS = world.npcs.map((n, i) => {
         shirt: colorIdx(looks.shirt || [120, 190, 230]), pants: colorIdx(looks.pants || [60, 60, 90]), teaches: SK.indexOf(n.teaches || (LD.circle(n.circle) || {}).skill),
         styles: (n.styles || []).slice(0, 3).map(STY).map(v => v < 0 ? 0 : v), ns: Math.min(3, (n.styles || []).length),
         mats: (n.mats || []).slice(0, 2), cols: (n.colors || []).slice(0, 2).map(c => Math.max(0, Object.keys(LD.COLORS).indexOf(c))),
-        traits: (n.traits || []).slice(0, 3).map(t => Math.max(0, LD.TRAITS.indexOf(t)))
+        traits: (n.traits || []).slice(0, 3).map(t => Math.max(0, LD.TRAITS.indexOf(t))),
+        voice: LD.voice(n)
     };
 });
 const BLDGS = world.buildings.map(b => {
@@ -137,7 +138,7 @@ if (life) {
     cmp('venue', D.VENUES, LD.VENUES, 'id', ['n', 'rent', 'traffic', 'cap']);
     cmp('jewelry type', D.TYPES, LD.TYPES, 'id', ['n', 'tier', 'base', 'labor', 'slots', 'tags']);
     cmp('event', D.WEEKLY, LD.WEEKLY, 'id', ['n', 'wd', 'from', 'to']);
-    cmp('commission', D.COMMISSION_KINDS, LD.COMMISSION_KINDS, 'id', ['n', 'count', 'budget', 'days', 'q', 'rep']);
+    cmp('commission', D.COMMISSION_KINDS, LD.COMMISSION_KINDS, 'id', ['n', 'count', 'type', 'budget', 'days', 'q', 'rep', 'circles']);
     cmp('rival', D.RIVALS, LD.RIVALS, 'id', ['n', 'about', 'skill', 'themes']);
     cmp('ending', D.ENDINGS, LD.ENDINGS, 'id', ['n', 'about']);
     world.npcs.forEach(n => { const g = gw.npcs.find(x => x.id === n.id); if (g && ((g.sex || (female(g.n) ? 'f' : 'm')) !== n.sex || g.skin !== n.skin || JSON.stringify(g.looks) !== JSON.stringify(n.looks))) CHANGES.push('look ' + n.n + ' (' + n.skin + ', ' + n.looks.hair + ', ' + n.sex + ')'); });
@@ -176,7 +177,7 @@ arr('FB_DISTRICTS', 'FbDistrict', world.districts.map((d, i) => {
     return '{ ' + cs(d.id) + ', ' + cs(d.n) + ', ' + cs(d.music || 'town') + ', ' + cs(d.about) + ', ' + (d.open || 0) + ', ' + Math.max(0, b0) + ', ' + bn + ', ' + d.gx + ', ' + d.gy + ', ' + rgb(d.col) + ' }';
 }));
 arr('FB_BLDGS', 'FbBldg', BLDGS.map(b => '{ ' + cs(b.id) + ', ' + cs(b.n) + ', ' + cs(b.kind) + ', ' + b.dist + ', ' + b.row + ', ' + fl(b.x) + ', ' + fl(b.z) + ', ' + fl(b.w) + ', ' + fl(b.d) + ', ' + fl(b.h) + ', ' + fl(b.doorx) + ', ' + fl(b.doorz) + ', ' + rgb(b.col) + ', ' + rgb(b.roof) + ' }'));
-arr('FB_NPCS', 'FbNpc', NPCS.map(n => '{ ' + cs(n.id) + ', ' + cs(n.n) + ', ' + cs(n.about) + ', ' + cs(n.secret) + ', ' + cs(n.goal) + ', ' + n.circle + ', ' + n.home + ', ' + n.workB + ', ' + n.hangB + ', ' + n.birthday + ', ' + n.major + ', ' + n.female + ', ' + n.skin + ', ' + n.hair + ', ' + n.hairc + ', ' + n.eyes + ', ' + n.shirt + ', ' + n.pants + ', ' + n.teaches + ', { ' + n.styles.join(', ') + ' }, ' + n.ns + ', { ' + cs(n.mats[0] || '') + ', ' + cs(n.mats[1] || '') + ' }, { ' + n.cols.join(', ') + ' }, { ' + n.traits.join(', ') + ' } }'));
+arr('FB_NPCS', 'FbNpc', NPCS.map(n => '{ ' + cs(n.id) + ', ' + cs(n.n) + ', ' + cs(n.about) + ', ' + cs(n.secret) + ', ' + cs(n.goal) + ', ' + n.circle + ', ' + n.home + ', ' + n.workB + ', ' + n.hangB + ', ' + n.birthday + ', ' + n.major + ', ' + n.female + ', ' + n.skin + ', ' + n.hair + ', ' + n.hairc + ', ' + n.eyes + ', ' + n.shirt + ', ' + n.pants + ', ' + n.teaches + ', { ' + n.styles.join(', ') + ' }, ' + n.ns + ', { ' + cs(n.mats[0] || '') + ', ' + cs(n.mats[1] || '') + ' }, { ' + n.cols.join(', ') + ' }, { ' + n.traits.join(', ') + ' }, { ' + n.voice.map(cs).join(', ') + ' } }'));
 arr('FB_COMPS', 'FbComp', COMPS.map(x => '{ ' + cs(x.id) + ', ' + cs(x.n) + ', ' + x.kind + ', ' + x.tier + ', ' + rgb(x.rgb) + ', ' + (x.letter ? "'" + String(x.letter)[0].replace(/'/g, '') + "'" : '0') + ', ' + x.cents + ', ' + x.st + 'u, ' + x.shops + ' }'));
 arr('FB_TYPES', 'FbType', TYPES.map(t => '{ ' + cs(t.id) + ', ' + cs(t.n) + ', ' + t.tier + ', ' + t.shape + ', ' + t.s0 + ', ' + t.s1 + ', { ' + t.need.join(', ') + ' }, ' + t.labor + ', ' + t.base100 + ', ' + t.tags + 'u }'));
 arr('FB_PATTERNS', 'FbPattern', PATTERNS.map(p => '{ ' + cs(p.n) + ', ' + p.s + ', ' + p.p + ', ' + p.level + ' }'));

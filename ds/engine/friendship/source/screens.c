@@ -692,16 +692,20 @@ static void screens_offers(void)
     while (1) {
         static char nb[6][44], sb[6][44]; const char *it[6], *su[6];
         int n = 0;
+        /* the two list columns are 122 and 104 px: the brief goes in the name column and the short form
+           (first name, pieces, quality, pay, due day) in the sub column, so neither is squeezed */
         for (int i = 0; i < G.noffers && n < 6; i++) {
-            const FbOffer *o = &G.offers[i]; const FbType *t = &FB_TYPES[o->type];
-            snprintf(nb[n], 44, "%s: %s", FB_COMMKINDS[o->kind].n, FB_NPCS[o->client].n);
-            snprintf(sb[n], 44, "x%d %s Q%d+ $%d day%d", o->count, t->n, o->minq, o->pay, o->due);
+            const FbOffer *o = &G.offers[i]; const char *cn = FB_NPCS[o->client].n; char fn[14]; int k = 0;
+            while (cn[k] && cn[k] != ' ' && k < 11) { fn[k] = cn[k]; k++; } fn[k] = 0;
+            snprintf(nb[n], 44, "%s", FB_COMMKINDS[o->kind].n);
+            snprintf(sb[n], 44, "%s x%d Q%d $%d d%d", fn, o->count, o->minq, o->pay, o->due);
             it[n] = nb[n]; su[n] = sb[n]; n++;
         }
         for (int i = 0; i < G.nactive && n < 6; i++) {
-            const FbOffer *o = &G.active[i]; const FbType *t = &FB_TYPES[o->type];
-            snprintf(nb[n], 44, "ORDER: %s", FB_NPCS[o->client].n);
-            snprintf(sb[n], 44, "x%d %s Q%d+ $%d day%d", o->count, t->n, o->minq, o->pay, o->due);
+            const FbOffer *o = &G.active[i]; const char *cn = FB_NPCS[o->client].n; char fn[14]; int k = 0;
+            while (cn[k] && cn[k] != ' ' && k < 11) { fn[k] = cn[k]; k++; } fn[k] = 0;
+            snprintf(nb[n], 44, "ORDER %s", FB_COMMKINDS[o->kind].n);
+            snprintf(sb[n], 44, "%s x%d Q%d $%d d%d", fn, o->count, o->minq, o->pay, o->due);
             it[n] = nb[n]; su[n] = sb[n]; n++;
         }
         if (sel >= n) sel = n ? n - 1 : 0;
@@ -828,8 +832,13 @@ void screens_events(void)
         static char sb[FB_EV_MAX][48]; const char *it[FB_EV_MAX], *su[FB_EV_MAX];
         for (int i = 0; i < ne; i++) {
             it[i] = ev[i].n;
-            int bi = bldg_by_id(ev[i].at);
-            snprintf(sb[i], 48, "%s %d:00-%d:00", bi >= 0 ? FB_BLDGS[bi].n : ev[i].at, ev[i].from, ev[i].to);
+            /* short place name (at most 13 characters, cut at a word gap) and 24-hour range, e.g. "Bead Barn 17-19" */
+            int bi = bldg_by_id(ev[i].at); const char *pl = bi >= 0 ? FB_BLDGS[bi].n : ev[i].at; char sp[14]; int k = 0;
+            while (pl[k] && k < 13) { sp[k] = pl[k]; k++; }
+            if (pl[k]) { while (k > 0 && sp[k - 1] != ' ') k--; if (k == 0) k = 11; }
+            while (k > 0 && sp[k - 1] == ' ') k--;
+            sp[k] = 0;
+            snprintf(sb[i], 48, "%s %d-%d", sp, ev[i].from, ev[i].to);
             su[i] = sb[i];
         }
         if (sel >= ne) sel = ne ? ne - 1 : 0;

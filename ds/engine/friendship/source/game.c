@@ -83,7 +83,7 @@ static const char *const TREND_NAMES[9] = { "colorful", "cute", "ocean", "celest
 static int style_id(const char *n) { for (int i = 0; i < FB_STYLE_N; i++) if (!strcmp(FB_STYLES[i], n)) return i; return 0; }
 static int bldg_by_id(const char *id) { for (int i = 0; i < FB_BLDG_N; i++) if (!strcmp(FB_BLDGS[i].id, id)) return i; return -1; }
 static int comp_by_id(const char *id) { for (int i = 0; i < FB_COMP_N; i++) if (!strcmp(FB_COMPS[i].id, id)) return i; return -1; }
-const char *const fb_district_music[8] = { "town", "retail", "arts", "fashion", "boardwalk", "oldtown", "retail", "fashion" };
+const char *const fb_district_music[8] = { "town", "retail", "arts", "fashion", "boardwalk", "oldtown", "mall", "row" };
 
 // ---------------------------------------------------------------- relationship helpers
 static int mood_of(int npc) { return (G.rel[npc].flags >> 4) & 3; }
@@ -670,7 +670,8 @@ const char *fb_line(int npc, int kind)
         if (p) snprintf(buf, sizeof buf, "%.*s%s%s", (int)(p - rem), rem, G.designs[w - 1].name, p + 3);
         else snprintf(buf, sizeof buf, "%s", rem);
         l = buf;
-    } else if (kind == 0 && drf(&st) < .45f) l = FB_L_TRAIT[n->traits[(int)(drf(&st) * 3) % 3]];
+    } else if (kind == 0 && n->major && rl->stage >= 1 && drf(&st) < .5f) l = n->voice[(int)(drf(&st) * 3) % 3];
+    else if (kind == 0 && drf(&st) < .45f) l = FB_L_TRAIT[n->traits[(int)(drf(&st) * 3) % 3]];
     else if (kind == 1 || (drf(&st) < .3f && rl->stage >= 1)) l = FB_L_CIRCLE[n->circle];
     if (mood_of(npc) == 1) { snprintf(buf, sizeof buf, "*sighs* %s", l); l = buf; }
     return l;

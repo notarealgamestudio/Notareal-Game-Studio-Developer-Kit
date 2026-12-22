@@ -308,12 +308,25 @@ function braceLifePanel(box) {
     };
     const drawEvents = () => {
         eventBox.innerHTML = '';
-        L.weekly.forEach(e => eventBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, g3Txt(e, 'n', 32, 170), el('label', {}, 'day ', g3Sel(e, 'wd', [0, 1, 2, 3, 4, 5, 6], commit)), g3Num('from', e, 'from', 0, 23, commit), g3Num('to', e, 'to', 0, 23, commit), g3Txt(e, 'kind', 12, 90))));
-        L.seasonal.forEach(e => eventBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;opacity:.9' }, g3Txt(e, 'n', 32, 170), el('label', {}, 'season ', g3Sel(e, 'season', [0, 1, 2, 3], commit)), g3Num('day', e, 'day', 1, 28, commit), g3Txt(e, 'kind', 12, 90))));
+        eventBox.append(el('p', { class: 'hint' }, 'Every week (day 0 = Monday) and every season date an event runs. "at" is the building where the event happens; the circle is the group that hosts it.'));
+        L.weekly.forEach(e => eventBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, g3Txt(e, 'n', 32, 170), el('label', {}, 'day ', g3Sel(e, 'wd', [0, 1, 2, 3, 4, 5, 6], commit)), g3Num('from', e, 'from', 0, 23, commit), g3Num('to', e, 'to', 0, 23, commit),
+            el('label', {}, 'at ', g3Sel(e, 'at', L.buildings.map(b => b.id), commit)), el('label', {}, 'circle ', g3Sel(e, 'circle', ['', ...L.circles.map(c => c.id)], commit)), el('label', {}, 'kind ', g3Sel(e, 'kind', ['social', 'workshop', 'gather', 'market', 'contest', 'festival', 'charity'], commit)))));
+        L.seasonal.forEach(e => eventBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;opacity:.9' }, g3Txt(e, 'n', 32, 170), el('label', {}, 'season ', g3Sel(e, 'season', [0, 1, 2, 3], commit)), g3Num('day', e, 'day', 1, 28, commit),
+            el('label', {}, 'theme ', g3Sel(e, 'theme', NRLifeData.STYLES, commit)), el('label', {}, 'kind ', g3Sel(e, 'kind', ['social', 'market', 'contest', 'festival', 'charity'], commit)))));
     };
+    let bJobPage = 0;
     const drawJobs = () => {
         jobBox.innerHTML = '';
-        L.commissions.forEach(c => jobBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, g3Txt(c, 'n', 40, 210), el('label', {}, '$ ', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[0], style: 'width:64px', onchange: e => { c.budget[0] = +e.target.value || 0; commit(); } })), el('label', {}, 'to $', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[1], style: 'width:64px', onchange: e => { c.budget[1] = +e.target.value || 0; commit(); } })), g3Num('days', c, 'days', 1, 60, commit), g3Num('quality', c, 'q', 0, 100, commit))));
+        const rows = L.commissions.slice(bJobPage * 8, bJobPage * 8 + 8);
+        jobBox.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { bJobPage = Math.max(0, bJobPage - 1); drawJobs(); } }, '◀'), el('span', { class: 'hint' }, `commissions ${bJobPage * 8 + 1}-${Math.min(L.commissions.length, bJobPage * 8 + 8)} of ${L.commissions.length}`), el('button', { class: 'alt', onclick: () => { bJobPage = Math.min(Math.max(0, Math.ceil(L.commissions.length / 8) - 1), bJobPage + 1); drawJobs(); } }, '▶')));
+        rows.forEach(c => jobBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' },
+            el('input', { value: c.n || '', maxlength: 40, style: 'width:190px', title: 'The name the client and the magazine use, e.g. "Prom jewelry to match an outfit"', onchange: e => { c.n = e.target.value.slice(0, 40); commit(); } }),
+            el('label', {}, 'pieces ', el('input', { type: 'number', min: 1, max: 20, value: c.count, style: 'width:48px', onchange: e => { c.count = +e.target.value || 1; commit(); } })),
+            el('label', {}, 'type ', g3Sel(c, 'type', ['', ...L.types.map(t => t.id)], commit)),
+            el('label', {}, '$ ', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[0], style: 'width:64px', onchange: e => { c.budget[0] = +e.target.value || 0; commit(); } })),
+            el('label', {}, 'to $', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[1], style: 'width:64px', onchange: e => { c.budget[1] = +e.target.value || 0; commit(); } })),
+            g3Num('days', c, 'days', 1, 60, commit), g3Num('quality', c, 'q', 0, 100, commit), g3Num('rep', c, 'rep', 0, 100, commit),
+            el('span', { class: 'hint' }, 'circles: ', ...L.circles.map(ci => el('label', { title: 'Send this commission from ' + ci.n }, el('input', { type: 'checkbox', checked: (c.circles || []).includes(ci.id) ? 'checked' : null, onchange: e => { c.circles = (c.circles || []).filter(x => x !== ci.id); if (e.target.checked) c.circles.push(ci.id); commit(); } }), ci.id)))));
     };
     const drawRivals = () => {
         rivalBox.innerHTML = '';

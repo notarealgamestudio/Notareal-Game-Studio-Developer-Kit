@@ -33,5 +33,6 @@ s2.designs.push({id:1,type:'friend',slots:['plastic_red','plastic_coral','plasti
 const gr=b.gift('maya',1);t('gift ok',gr.ok);if(gr.level==='love'||gr.level==='like')t('gift worn persists',s2.worn.maya===1);else t('gift worn n/a',true);
 const snap=g2.snapshot();s2.money=1;g2.restore(snap);t('restore money',s2.money!==1);t('restore worn',s2.worn.maya===snap.s.worn.maya);
 t('endingFor',!!b.endingFor().id);
-t('commission kinds 7',LD.COMMISSION_KINDS.length>=7);t('venues 6',LD.VENUES.length===6);t('endings 8',LD.ENDINGS.length===8);t('chapters 8',LD.CHAPTERS.length===8);
+t('commission kinds 100+',LD.COMMISSION_KINDS.length>=100&&new Set(LD.COMMISSION_KINDS.map(k=>k.n)).size===LD.COMMISSION_KINDS.length);t('venues 6',LD.VENUES.length===6);t('endings 8',LD.ENDINGS.length===8);t('chapters 8',LD.CHAPTERS.length===8);
+t('events 30+',LD.WEEKLY.length+LD.SEASONAL.length>=30);t('major voices',w.npcs.filter(n=>n.major).every(n=>LD.voice(n).length===3&&LD.voice(n).every(l=>l&&l.length>10)));t('district music 8 names',new Set(LD.DISTRICTS.map(d=>d.music)).size===8);
 console.log(ok+' ok, '+bad+' fail');process.exit(bad?1:0);

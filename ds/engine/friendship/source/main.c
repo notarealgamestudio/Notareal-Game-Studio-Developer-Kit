@@ -1,7 +1,8 @@
-// Friendship Bracelets (DS) - FB-1 base: the NOTAREAL mark fades up (A, START or a tap skips it),
-// the title screen appears on the bottom screen over a live 3D view of Friendship Square, and A or START
-// starts the game: the player walks the whole square with the follow camera.
+// Friendship Bracelets (DS) - boot: the NOTAREAL mark shows for 24 frames (0.4 s), then the title screen with a
+// live 3D orbit of Town Square and NEW GAME / CONTINUE. No film: the title is up well inside 2 seconds and a
+// frame 120 shot with no keys pressed is the title screen.
 #include "fb.h"
+#include "fs_data.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -10,8 +11,8 @@
 #include "font_ui_bin.h"
 
 static u16 *sub;
+extern int fb_quit_to_title;
 
-// the studio mark dimmed by v (0..31) so it can fade up from black (ICW intro.c blit_dim)
 static void blit_dim(u16 *dst, const void *bin, int v)
 {
     const u16 *pal = (const u16 *)bin;
@@ -26,44 +27,67 @@ static void blit_dim(u16 *dst, const void *bin, int v)
 static const u8 BEAD[8][3] = { { 236, 80, 120 }, { 240, 200, 70 }, { 60, 170, 170 }, { 120, 80, 190 },
                                { 240, 140, 70 }, { 110, 200, 110 }, { 110, 170, 230 }, { 250, 250, 240 } };
 
-static void draw_title(int t)
+static int title_menu_draw(int has_save, int sel, int t)
 {
     int v = t * 5; if (v > 31) v = 31;
     u16 *fb = ui_back;
     for (int y = 0; y < 192; y++)
-        fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 56) * v / 31, (9 - y / 64) * v / 31, (15 - y / 96) * v / 31));
-    if (v <= 2) { ui_flip(sub); return; }
+        fill_rect(fb, 0, y, 256, y + 1, RGB15((3 + y / 64) * v / 31, (5 + y / 40) * v / 31, (10 + y / 24) * v / 31));
+    if (v <= 2) { ui_flip(sub); return 0; }
     fill_rect(fb, 24, 37, 232, 38, RGB15(v * 20 / 31, v * 18 / 31, v * 16 / 31));
     for (int i = 0; i < 10; i++) {
         int bx = 32 + i * 20;
         fill_rect(fb, bx, 30, bx + 10, 44, RGB15(BEAD[i % 8][0] * v / 255, BEAD[i % 8][1] * v / 255, BEAD[i % 8][2] * v / 255));
     }
-    draw_text_c(fb, font_big_bin, 128, 54, "FRIENDSHIP", RGB15(v, v * 18 / 31, v * 23 / 31));
-    draw_text_c(fb, font_big_bin, 128, 78, "BRACELETS", RGB15(v, v * 26 / 31, v * 9 / 31));
-    draw_text_c(fb, font_ui_bin, 128, 108, "NOTAREAL GAME STUDIO PRESENTS", RGB15(v * 17 / 31, v * 19 / 31, v * 24 / 31));
-    if ((frame >> 4) & 1) draw_text_c(fb, font_ui_bin, 128, 130, "PRESS A OR START TO BEGIN", RGB15(v, v * 27 / 31, v * 10 / 31));
-    draw_text_c(fb, font_ui_bin, 128, 156, "D-PAD: WALK/TURN   R: RUN   START: MENU", RGB15(v * 18 / 31, v * 19 / 31, v * 24 / 31));
-    draw_text_c(fb, font_ui_bin, 128, 174, "FB-1 BASE - FRIENDSHIP SQUARE", RGB15(v * 13 / 31, v * 15 / 31, v * 19 / 31));
+    draw_text_c(fb, font_big_bin, 128, 52, "FRIENDSHIP", RGB15(v, v * 18 / 31, v * 23 / 31));
+    draw_text_c(fb, font_big_bin, 128, 76, "BRACELETS", RGB15(v, v * 26 / 31, v * 9 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 102, "NOTAREAL GAME STUDIO PRESENTS", RGB15(v * 17 / 31, v * 19 / 31, v * 24 / 31));
+    int n = has_save ? 2 : 1;
+    for (int i = 0; i < n; i++) {
+        const char *s = i == 0 ? "NEW GAME" : "CONTINUE";
+        int y = has_save ? 118 + i * 18 : 124;
+        if (i == sel) {
+            fill_rect(fb, 70, y - 4, 186, y + 14, RGB15(v * 26 / 31, v * 8 / 31, v * 15 / 31));
+            fill_rect(fb, 70, y - 4, 186, y - 3, RGB15(v, v * 25 / 31, v * 9 / 31));
+            fill_rect(fb, 70, y + 13, 186, y + 14, RGB15(v, v * 25 / 31, v * 9 / 31));
+        }
+        draw_text_c(fb, font_big_bin, 128, y, s, i == sel ? RGB15(v, v * 29 / 31, v * 12 / 31) : RGB15(v * 22 / 31, v * 23 / 31, v * 28 / 31));
+    }
+    if (has_save) draw_text_c(fb, font_ui_bin, 128, 158, "A / START: PICK   D-PAD: MOVE", RGB15(v * 18 / 31, v * 19 / 31, v * 24 / 31));
+    else if ((frame >> 4) & 1) draw_text_c(fb, font_ui_bin, 128, 158, "PRESS A OR START TO BEGIN", RGB15(v, v * 27 / 31, v * 10 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 176, "FB-2..FB-10 - EIGHT DISTRICTS, 52 FRIENDS", RGB15(v * 13 / 31, v * 15 / 31, v * 19 / 31));
     ui_flip(sub);
+    return n;
 }
 
-// Splash then title. Returns 1 when the player starts the game. The logo fades for 24 frames (0.4 s on
-// hardware): short enough that the title is up well inside 2 s even when the emulator misses vblanks.
-#define LOGO_FRAMES 24
+#define LOGO_FRAMES 4
+// returns 0 = new game, 1 = continue
 static int title_screen(void)
 {
-    int t = 0;
+    int t = 0, sel = 0, has_save = fb_save_exists();
+    int n = 1;
     while (1) {
         input_scan();
         u32 kd = keys_down();
-        if (t > 2 && (kd & (KEY_A | KEY_START | KEY_TOUCH))) { sfx(SFX_OK); return 1; }
-        if (t < LOGO_FRAMES) {
-            int v = t * 3; if (v > 31) v = 31;
-            blit_dim(sub, studio_logop_bin, v);
-        } else if (t < LOGO_FRAMES + 8 || (frame & 7) == 0) {
-            draw_title(t - LOGO_FRAMES);
+        if (has_save) {
+            if (kd & KEY_UP) sel = 0;
+            if (kd & KEY_DOWN) sel = 1;
         }
-        square_attract_top();
+        if (kd & KEY_TOUCH) {
+            touchPosition tp; touch_get(&tp);
+            int y = tp.py;
+            if (has_save && y >= 132 && y <= 152) sel = 1;
+            else if (y >= 110 && y <= 132) sel = 0;
+        }
+        if (t > 2 && (kd & (KEY_A | KEY_START))) { sfx(SFX_OK); return has_save ? sel : 0; }
+        if (t < LOGO_FRAMES) {
+            int v = t * 9; if (v > 31) v = 31;
+            blit_dim(sub, studio_logop_bin, v);
+        } else if (t < LOGO_FRAMES + 8 || (frame & 7) == 0 || (has_save && (kd & (KEY_UP | KEY_DOWN | KEY_TOUCH)))) {
+            n = title_menu_draw(has_save, sel, t - LOGO_FRAMES);
+        }
+        (void)n;
+        title_top();
         swiWaitForVBlank();
         frame++;
         t++;
@@ -83,6 +107,7 @@ int main(void)
     vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     sub = bgGetGfxPtr(bg);
+    fb_sub = sub;
 
     glInit();
     glEnable(GL_TEXTURE_2D | GL_ANTIALIAS | GL_BLEND | GL_OUTLINE);
@@ -95,11 +120,20 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
-    fb_chars_init();
-    square_begin();
+    fb_game_new();
+    world_boot();
     while (1) {
-        title_screen();
-        world_run(sub, 1);
+        int choice = title_screen();
+        if (choice == 1 && fb_load()) {
+            fb_msg("WELCOME BACK, %s! (%s)", G.hero_name, fb_save_status);
+        } else {
+            if (choice == 1) fb_msg("NO SAVE FOUND - STARTING A NEW STORY.");
+            fb_game_new();
+            screens_creator();
+            fb_msg("WELCOME, %s! PRESS START FOR THE MENU.", G.hero_name);
+        }
+        world_enter(G.district, G.px, G.pz, G.yaw);
+        world_run();
     }
     return 0;
 }

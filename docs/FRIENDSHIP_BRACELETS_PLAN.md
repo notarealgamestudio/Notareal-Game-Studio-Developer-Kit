@@ -55,3 +55,18 @@ FB-1 to FB-5 are the first playable vertical slice. It is not to be called the f
 - Use the ROM data library for movement and camera values, and record which entries were used.
 - Every problem and fix goes into `ds/kit/nrknowledge.js` for Joy; every step into `docs/SESSION_LOG.md`.
 - Source for the engine is committed with each ROM. Add FB-1 to FB-10 to `docs/plan/tasks.json` before starting.
+
+## 5. Status at 2026-12-22 (second session, Freebuff)
+
+| ID | State | Evidence / limit |
+|---|---|---|
+| FB-1 Base | done | ROM boots, logo and title, Friendship Square, follow camera (previous session, 7f660e19). |
+| FB-2 Creator + save | done | Creator + v1 save with 2 slots and backup copy; save/continue and fresh-process reload pass in `ds/tools/fb_bot.py`. Limit: headless DeSmuME has no cartridge backup chip, so the chip path is untested; reload proven through the RAM mirror. |
+| FB-3 Bench | done | Touch bench, live 3D ring preview, score; 20 designs match `nrlife.js` (82 checks, `ds/tests/test_friendship.js`); saved design reloads. |
+| FB-4 People | done | Maya + Beadheads talk/gift/stages; gifted bracelet `worn` set and kept after reload. Wrist band not confirmed visually at camera distance. |
+| FB-5 Chapter 1-2 | done | Shops enterable, rotating stock, inventory, first sale ($5.25 to Maya). Limit: full no-debug-key run to the end of chapter 2 was not done. |
+| FB-6 Business | done | Every venue stage 1..5 reached with the real cost/gate rules (money/rep/chapter poked as test inputs); staff hire, open shop day. |
+| FB-7 Town | done | All 8 districts via the phone MAP; 54/54 doors prompt with the right index (27 in-process + 27 `--probe`); Art Workshop event; `__bss_end__` 0x020d2ea0; 20.0 game frames per 60 emulated frames in headless DeSmuME. |
+| FB-8 Story | done | Chapters 3-8, rivals, home upgrades in ROM; eight endings reached by the in-ROM self-test (`fb_dbg_end = [0..7]`, ok 8). |
+| FB-9 Kit | todo | Not started this session: editor export of `nrlife_live.json`, non-coder change proof, engine-only workspace, timeline mode. |
+| FB-10 Polish | blocked | Sound, faces, clothing and balance are in the ROM; done_when needs the owner's playthrough on the RG DS Plus. |

@@ -109,12 +109,30 @@ static void head(const Look *lk)
     static const Ring PONY[4] = { { 0.24f, 0.030f, 0.030f, -0.11f }, { 0.20f, 0.040f, 0.040f, -0.14f }, { 0.02f, 0.034f, 0.030f, -0.15f }, { -0.14f, 0.012f, 0.012f, -0.14f } };
     static const Ring BUN[3] = { { 0.25f, 0.030f, 0.030f, -0.045f }, { 0.31f, 0.044f, 0.044f, -0.050f }, { 0.36f, 0.02f, 0.02f, -0.050f } };
     static const Ring VOL[3] = { { 0.16f, 0.100f, 0.112f, -0.008f }, { 0.25f, 0.086f, 0.096f, -0.010f }, { 0.285f, 0.03f, 0.04f, -0.010f } };
+    static const Ring BOBH[4] = { { 0.30f, 0.040f, 0.060f, -0.012f }, { 0.255f, 0.110f, 0.120f, -0.010f }, { 0.13f, 0.124f, 0.116f, -0.012f }, { 0.015f, 0.116f, 0.096f, -0.022f } };
+    static const Ring WAVY[5] = { { 0.30f, 0.050f, 0.066f, -0.010f }, { 0.24f, 0.112f, 0.118f, -0.012f }, { 0.04f, 0.132f, 0.086f, -0.058f }, { -0.18f, 0.128f, 0.076f, -0.076f }, { -0.38f, 0.086f, 0.042f, -0.080f } };
+    static const Ring BRD[4] = { { 0.25f, 0.034f, 0.034f, 0.030f }, { 0.10f, 0.040f, 0.040f, 0.070f }, { -0.06f, 0.036f, 0.036f, 0.082f }, { -0.24f, 0.022f, 0.022f, 0.086f } };
+    static const Ring TWL[4] = { { 0.24f, 0.036f, 0.036f, 0.0f }, { 0.18f, 0.050f, 0.050f, 0.0f }, { -0.02f, 0.046f, 0.044f, 0.0f }, { -0.22f, 0.018f, 0.018f, 0.0f } };
+    static const Ring PIX[3] = { { 0.285f, 0.040f, 0.056f, -0.006f }, { 0.235f, 0.100f, 0.110f, -0.008f }, { 0.15f, 0.106f, 0.114f, -0.010f } };
     switch (lk->hairstyle) {
     case HAIR_MOHAWK: lathe(HAWK, 3, lk->hair, 1); if (LOD != 2) lathe(BACK, 3, lk->hair2, 1); break;
-    case HAIR_MULLET: lathe(TOP, 3, lk->hair, 1); if (LOD != 2) lathe(BACK, 3, lk->hair2, 1); break;
     case HAIR_LONG: lathe(lk->fem ? FLONG : LONG, 4, lk->hair, 1); break;
     case HAIR_PONY: lathe(PONY, 4, lk->hair, 1); break;
     case HAIR_BUN: if (!lk->face2x) lathe(VOL, 3, lk->hair, 1); lathe(BUN, 3, lk->hair, 1); break;
+    case HAIR_BOB: lathe(BOBH, 4, lk->hair, 1); break;
+    case HAIR_WAVY: lathe(lk->fem ? WAVY : FLONG, 5, lk->hair, 1); break;
+    case HAIR_BRAIDS: lathe(TOP, 3, lk->hair, 1);
+        lathe(BRD, 4, lk->hair, 1);
+        glPushMatrix(); glRotateY(180); lathe(BRD, 4, lk->hair, 1); glPopMatrix(1);
+        if (LOD != 2) lbox(-0.045f, -0.27f, 0.062f, 0.045f, -0.235f, 0.110f, lk->hair2);
+        break;
+    case HAIR_TWIN:
+        lathe(TOP, 3, lk->hair, 1);
+        glPushMatrix(); glTranslatef(0.108f, 0, -0.02f); lathe(TWL, 4, lk->hair, 1); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(-0.108f, 0, -0.02f); lathe(TWL, 4, lk->hair, 1); glPopMatrix(1);
+        if (LOD != 2) { lbox(0.07f, 0.225f, 0.0f, 0.145f, 0.265f, 0.06f, lk->accent); lbox(-0.145f, 0.225f, 0.0f, -0.07f, 0.265f, 0.06f, lk->accent); }
+        break;
+    case HAIR_PIXIE: lathe(PIX, 3, lk->hair, 1); break;
     case HAIR_CURLY: {                                   // short curls: a full cap covered in little lumps, two shades
         static const Ring CAP[3] = { { 0.15f, 0.104f, 0.116f, -0.010f }, { 0.25f, 0.092f, 0.102f, -0.012f }, { 0.300f, 0.036f, 0.046f, -0.012f } };
         lathe(CAP, 3, lk->hair, 1);
@@ -138,15 +156,21 @@ static void head(const Look *lk)
     default: break;
     }
     XS = xs; ZS = zs;
+    if (lk->earrings) {                                  // gold, pearl, pink or teal drops on both ears
+        static const u16 EC[4] = { RGB15(31, 26, 10), RGB15(31, 30, 29), RGB15(31, 16, 24), RGB15(10, 26, 26) };
+        u16 ec = EC[(lk->earrings - 1) & 3];
+        lbox(-0.108f, 0.070f, 0.000f, -0.086f, 0.125f, 0.036f, ec);
+        lbox(0.086f, 0.070f, 0.000f, 0.108f, 0.125f, 0.036f, ec);
+    }
 }
 
 enum { DL_PELVIS, DL_THIGH, DL_SHIN, DL_TORSO, DL_UPPER, DL_FORE, DL_HEAD, DL_N };
 
-// The torso, recorded on its own so a private-room dancer can swap her top for bare skin without
-// rebuilding the rest of her body.
+// The torso, recorded on its own so a top can be swapped without rebuilding the rest of the body.
 static void torso_build(Look *lk, const u32 **dl)
 {
     int f = lk->fem;
+    int dressy = f && (lk->outfit == OUT_DRESS || lk->outfit == OUT_ELEGANT || lk->outfit == OUT_SKIRT);
     rec_begin();
     { static const Ring M[6] = { { 0, 0.150f, 0.105f, 0 }, { 0.14f, 0.150f, 0.106f, 0.004f }, { 0.30f, 0.174f, 0.118f, 0.008f },
                                  { 0.44f, 0.196f, 0.126f, 0.010f }, { 0.52f, 0.186f, 0.108f, 0 }, { 0.565f, 0.070f, 0.060f, 0 } };
@@ -162,8 +186,12 @@ static void torso_build(Look *lk, const u32 **dl)
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
       else lathe(t + 2, LOD == 2 ? 3 : 4, chest, 1);
       if (f && !lk->overalls) {                                // the bust itself, in the colour of the top
-          bust(-0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, bcol, 1);
-          bust(0.060f, 0.375f, 0.082f, 0.076f, 0.080f, 0.092f, bcol, 1);
+          bust(-0.060f, 0.375f, 0.082f, 0.080f, 0.084f, 0.096f, bcol, 1);
+          bust(0.060f, 0.375f, 0.082f, 0.080f, 0.084f, 0.096f, bcol, 1);
+      }
+      if (dressy) lbox(-0.142f, 0.060f, 0.082f, 0.142f, 0.105f, 0.114f, lk->accent);   // ribbon waist band
+      if (f && lk->outfit == OUT_ELEGANT) {                                            // off-shoulder ruffle
+          lathe(t + 3, 2, lk->accent, 1);
       }
       if (lk->vest) {                                           // open work vest with a name tag
           static const Ring VS[4] = { { 0.02f, 0.160f, 0.112f, -0.004f }, { 0.30f, 0.184f, 0.126f, 0.002f }, { 0.44f, 0.204f, 0.132f, 0.004f }, { 0.53f, 0.19f, 0.112f, -0.004f } };
@@ -188,27 +216,37 @@ static void torso_build(Look *lk, const u32 **dl)
 static void build_parts(Look *lk, const u32 **dl)
 {
     int f = lk->fem;
+    int dressy = f && (lk->outfit == OUT_DRESS || lk->outfit == OUT_ELEGANT || lk->outfit == OUT_SKIRT);
+    int long_sl = (lk->outfit == OUT_HOODIE || lk->outfit == OUT_COZY);
     float lk_l = 1 + (lk->build - 1) * 0.7f;                  // limbs thicken less than the trunk
     XS = lk->build; ZS = 1 + (lk->build - 1) * 0.6f;
 
     rec_begin();
     { static const Ring M[3] = { { 0.08f, 0.150f, 0.105f, 0 }, { -0.03f, 0.164f, 0.116f, -0.004f }, { -0.15f, 0.110f, 0.098f, 0 } };
-      static const Ring F[3] = { { 0.08f, 0.112f, 0.092f, 0 }, { -0.04f, 0.200f, 0.138f, -0.022f }, { -0.15f, 0.132f, 0.112f, -0.006f } };
-      lathe(f ? F : M, 3, lk->pants, 1); }
+      static const Ring F[3] = { { 0.08f, 0.112f, 0.092f, 0 }, { -0.04f, 0.186f, 0.130f, -0.020f }, { -0.15f, 0.126f, 0.108f, -0.006f } };
+      static const Ring SK[4] = { { 0.07f, 0.116f, 0.096f, 0 }, { -0.05f, 0.172f, 0.132f, -0.008f }, { -0.22f, 0.204f, 0.152f, -0.016f }, { -0.33f, 0.222f, 0.164f, -0.020f } };
+      static const Ring SKE[4] = { { 0.07f, 0.116f, 0.096f, 0 }, { -0.06f, 0.160f, 0.126f, -0.008f }, { -0.30f, 0.176f, 0.136f, -0.012f }, { -0.47f, 0.190f, 0.146f, -0.014f } };
+      lathe(f ? F : M, 3, dressy ? lk->top : lk->pants, 1);
+      if (dressy) {
+          int elegant = lk->outfit == OUT_ELEGANT;
+          lathe(elegant ? SKE : SK, 4, lk->top, 1);
+          if (LOD != 2) lathe((elegant ? SKE : SK) + 3, 1, lk->accent, 1);
+      }
+    }
     dl[DL_PELVIS] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
       static const Ring F[3] = { { 0.03f, 0.104f, 0.108f, -0.004f }, { -0.15f, 0.092f, 0.096f, 0 }, { -0.44f, 0.056f, 0.060f, 0 } };
-      lathe(f ? F : M, 3, lk->club ? lk->skin : lk->pants, lk_l / XS); }
+      lathe(f ? F : M, 3, (lk->club || dressy) ? lk->skin : lk->pants, lk_l / XS); }
     dl[DL_THIGH] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
       static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
       static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->club ? lk->skin : lk->pants, lk_l / XS); if (LOD != 2) lathe(B, 3, lk->club ? lk->skin : lk->boots, (f ? 0.9f : 1) * lk_l / XS);
-      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->club ? lk->skin : lk->boots); }
+      lathe(f ? F : M, 3, (lk->club || dressy) ? lk->skin : lk->pants, lk_l / XS); if (LOD != 2) lathe(B, 3, (lk->club || dressy) ? lk->skin : lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, (lk->club || dressy) ? lk->boots : lk->boots); }
     dl[DL_SHIN] = rec_end();
 
     torso_build(lk, dl);
@@ -217,13 +255,26 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring S[3] = { { 0.045f, 0.050f, 0.052f, 0 }, { -0.02f, 0.070f, 0.068f, 0 }, { -0.13f, 0.060f, 0.058f, 0 } };
       static const Ring A[2] = { { -0.13f, 0.056f, 0.055f, 0 }, { -0.30f, 0.045f, 0.045f, 0 } };
-      lathe(S, 3, (lk->sleeveless || lk->club) ? lk->skin : lk->top, as); lathe(A, 2, lk->skin, as); }
+      lathe(S, 3, (lk->sleeveless || lk->club) ? lk->skin : lk->top, as);
+      if (long_sl) lathe(A + 1, 1, lk->top, as); else lathe(A, 2, lk->skin, as);
+      if (lk->outfit == OUT_ELEGANT) lathe(S + 1, 1, lk->accent, as); }
     dl[DL_UPPER] = rec_end();
 
     rec_begin();
     { static const Ring A[3] = { { 0, 0.045f, 0.045f, 0 }, { -0.08f, 0.048f, 0.046f, 0 }, { -0.26f, 0.034f, 0.032f, 0 } };
-      lathe(A, 3, lk->skin, as);
-      if (LOD != 2) lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin); }
+      static const Ring A2[2] = { { -0.02f, 0.048f, 0.047f, 0 }, { -0.24f, 0.038f, 0.036f, 0 } };
+      lathe(long_sl ? A2 : A, 3, long_sl ? lk->top : lk->skin, as);
+      if (LOD != 2) {
+          lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin);
+          if (lk->nails) {                                      // painted nails: gold, pearl, pink, teal or black tips
+              static const u16 NC[5] = { RGB15(31, 26, 12), RGB15(31, 30, 29), RGB15(31, 15, 23), RGB15(10, 27, 27), RGB15(3, 3, 5) };
+              lbox(-0.034f * as, -0.372f, -0.020f, 0.034f * as, -0.352f, 0.044f, NC[(lk->nails - 1) % 5]);
+          }
+          if (lk->wrist1) {                                     // the gifted bracelet, two bead-coloured bands at the wrist
+              lbox(-0.050f * as, -0.315f, -0.050f, 0.050f * as, -0.292f, 0.050f, lk->wrist1);
+              lbox(-0.050f * as, -0.338f, -0.050f, 0.050f * as, -0.315f, 0.050f, lk->wrist2 ? lk->wrist2 : lk->wrist1);
+          }
+      } }
     dl[DL_FORE] = rec_end();
 
     rec_begin();
@@ -272,7 +323,7 @@ void build_club_look(Look *dst, const Look *src, int topless)
 
 static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 {
-    float sx = (side ? -1 : 1) * (lk->fem ? 0.172f : 0.218f);
+    float sx = (side ? -1 : 1) * (lk->fem ? 0.164f : 0.218f);
     glPushMatrix();
     tr(sx * lk->build, 0.47f, 0);
     glRotateZ(side ? -p->roll[side] : p->roll[side]);
@@ -286,7 +337,7 @@ static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 
 static void leg(const Look *lk, const u32 *const *dl, int side, const Pose *p)
 {
-    float sx = (side ? -1 : 1) * (lk->fem ? 0.108f : 0.092f);
+    float sx = (side ? -1 : 1) * (lk->fem ? 0.112f : 0.092f);
     glPushMatrix();
     tr(sx * lk->build, -0.08f, 0);
     glRotateZ(side ? -p->hroll[side] : p->hroll[side]);

@@ -1,13 +1,11 @@
-// Friendship Bracelets (DS): Friendship Square, the first 3D district.
-// Built on the ICW town renderer (ds/icw_source/source/world.c): quadrant-culled static display lists,
-// 128x64 storefront maps on palette textures, the follow camera behind the player and a bottom-screen
-// panel drawn into an off-screen buffer. Town names come from ds/kit/nrlife_data.js via
-// ds/tools/build_friendship.js (source/fs_square_data.h).
-//
-// Movement and camera numbers follow the ICW town (walk 0.05 m/frame, run 0.095, camera 7.5 m back and
-// 4.8 m up looking 4 m ahead) and the ROM data notes in docs/research/transformers/OPEN_WORLD_DATA.md:
-// the scene is built once into static display lists and only matrices move each frame.
+// Friendship Bracelets (DS) - the 3D town: all eight districts on the ICW town renderer.
+// Each district is a 64 m plot laid out from ds/kit/nrlife_data.js: shops on the north row, venues on the
+// south row, a paved plaza in the middle, plus lamps, trees and benches. Geometry is recorded once per
+// district into display lists (moved by matrices only), characters are put together when a district loads,
+// and the follow camera pulls in at the first solid behind the player (ICW town values: 7.5 m back,
+// 4.8 m up, 4 m look-ahead, 0.05 / 0.095 m walk / run, 2.2 deg turn).
 #include "fb.h"
+#include "fs_data.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,79 +13,38 @@
 
 #include "w_grass_bin.h"
 #include "w_walk_bin.h"
-#include "w_field_bin.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
-typedef struct { const char *name, *id; float x0, z0, x1, z1, h; u8 r, g, b, rr, rg, rb, face; const void *tex; const char *note; } FbBldgDef;
-#include "fs_square_data.h"
-
 int fb_clock_min = 9 * 60, fb_day_no = 1;
-// Player state mirrored for headless tools (ds/tools/fb_tour.py reads these through the emulator).
+// Player state mirrored for headless tools (ds/tools/fb_bot.py reads these through the ELF symbols).
 float fb_dbg_px, fb_dbg_pz, fb_dbg_yaw;
-int fb_dbg_prompt;
+int fb_dbg_prompt_i;   // debug: index that the current prompt refers to (building or person)
+int fb_dbg_prompt, fb_dbg_dist, fb_dbg_screen;
+int fb_quit_to_title;
 
-static u16 *sub;
-
+u16 *fb_sub;
 static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
-static int tGrass, tWalk, tField, btex[FB_BLDG_N], arch_tex;
-static const u32 *dl_ground[4], *dl_bldg[FB_BLDG_N], *dl_arch;
-static int built;
+static int tGrass, tWalk;
+static const u32 *dl_ground[4], *dl_bldg[FB_BLDG_N], *dl_prop[32];
+static const u32 *dl_fount;
+static float prop_x[32], prop_z[32];
+static u8 prop_t[32];
+static int nprop, cur_dist = -1, built;
 static float gox, goz;
 static int gq;
 
-#define MAYA_X (-10.5f)
-#define MAYA_Z (-7.0f)
+#define MAX_PAVE 24
+static float PAVE[MAX_PAVE][4];
+static int npave;
 
-// Paved areas cut out of the grass (x0, z0, x1, z1): the fountain plaza, door paths, the market approach,
-// the east path to the bus stop, the park path and the south path to the welcome arch.
-static const float PAVE[][4] = {
-    { -16, -2, 16, 14 }, { -24, -20, -20, -2 }, { 15, -20, 19, -2 }, { -24, 14, -20, 18 },
-    { 6, 14, 20, 18 }, { 16, 2, 27, 6 }, { -24, 4, -16, 8 }, { -2, 14, 2, 32 },
-};
-#define PAVE_N ((int)(sizeof PAVE / sizeof PAVE[0]))
+// ---------------------------------------------------------------- looks of the people in this district
+static Look npc_looks[12];
+static int look_owner[12], nlooks;
+static Look preview_look;
+static int preview_ok;
 
-static const float TREES[][3] = {
-    { -22, -10, 1.25f }, { -29, -8, 1.10f }, { -19, 0, 1.05f }, { -31, -1, 1.30f }, { -24, -15, 1.0f }, { -30, 10.5f, 1.15f },
-    { -18, 11, 0.95f }, { -6, -26, 1.15f }, { 0, -28, 1.05f }, { 2, -25, 0.95f }, { 30, -12, 1.20f }, { 24, -16, 1.0f },
-    { 31, -26, 1.15f }, { 30, 22, 1.20f }, { 30, 28, 1.05f }, { 22, 30, 1.15f }, { 31, 14, 1.10f }, { -8, 28, 1.10f },
-    { -5, 24, 1.0f }, { 5, 27, 1.05f }, { 24, 12, 1.0f }, { 27, 17, 1.1f },
-};
-#define TREE_N ((int)(sizeof TREES / sizeof TREES[0]))
-
-static const float LAMPS[][2] = {
-    { -16.6f, -1.4f }, { 16.6f, -1.4f }, { -16.6f, 13.4f }, { 16.6f, 13.4f }, { -24.2f, -18.4f }, { 19.4f, -18.4f },
-    { -24.2f, 16.4f }, { 3.4f, 28.6f }, { -3.4f, 28.6f }, { 25.6f, 8.2f }, { 21.2f, 16.5f },
-};
-#define LAMP_N ((int)(sizeof LAMPS / sizeof LAMPS[0]))
-
-// BENCHES: x, z, facing (0 south, 1 north, 2 east, 3 west)
-static const float BENCHES[][3] = {
-    { -6.6f, 6.2f, 2 }, { 6.6f, 6.2f, 3 }, { 0, 11.6f, 1 }, { -21.5f, -4.0f, 2 }, { -25.5f, 12.2f, 1 },
-};
-#define BENCH_N ((int)(sizeof BENCHES / sizeof BENCHES[0]))
-
-// SOLID props (x0, z0, x1, z1): four market stalls, the stage, the bus shelter and the bulletin board.
-static const float SOLID[][4] = {
-    { 9, 14, 13.5f, 17 }, { 15, 14, 19.5f, 17 }, { 9, 21, 13.5f, 24 }, { 15, 21, 19.5f, 24 },
-    { 6.0f, -17.3f, 15.0f, -12.2f }, { 22.8f, -2.5f, 28.5f, 1.3f }, { -12.8f, 12.9f, -10.2f, 13.6f },
-};
-#define SOLID_N ((int)(sizeof SOLID / sizeof SOLID[0]))
-
-static const float TABLES[2][2] = { { -25.0f, -15.0f }, { -19.0f, -15.0f } };
-
-// ---------------------------------------------------------------- static geometry
-static int load_pal16(const void *bin, int w, int h)
-{
-    int id;
-    glGenTextures(1, &id);
-    glBindTexture(0, id);
-    glTexImage2D(0, 0, GL_RGB16, w, h, 0, TEXGEN_TEXCOORD, (const u8 *)bin + 32);
-    glColorTableEXT(0, 0, 16, 0, 0, (const u16 *)bin);
-    return id;
-}
-
-// Ground quad split into the four 40 m quadrants so 16-bit vertex coordinates never wrap.
+// ---------------------------------------------------------------- district geometry
 static void gquad(float x0, float z0, float x1, float z1, float y, float tpm)
 {
     float sx = x1 - x0, sz = z1 - z0;
@@ -97,302 +54,330 @@ static void gquad(float x0, float z0, float x1, float z1, float y, float tpm)
             float a0 = x0 + sx * i / nx, a1 = x0 + sx * (i + 1) / nx, b0 = z0 + sz * j / nz, b1 = z0 + sz * (j + 1) / nz;
             float cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
             if (((cx >= 0) + 2 * (cz >= 0)) != gq) continue;
-            int u0 = (int)(a0 * tpm) % 1024, v0 = (int)(b0 * tpm) % 1024, u1 = u0 + (int)((a1 - a0) * tpm), v1 = v0 + (int)((b1 - b0) * tpm);
+            int u0 = (int)((a0 + 32) * tpm) % 1024, v0 = (int)((b0 + 32) * tpm) % 1024, u1 = u0 + (int)((a1 - a0) * tpm), v1 = v0 + (int)((b1 - b0) * tpm);
             T(u0, v0); V(a0 - gox, y, b0 - goz); T(u1, v0); V(a1 - gox, y, b0 - goz);
             T(u1, v1); V(a1 - gox, y, b1 - goz); T(u0, v1); V(a0 - gox, y, b1 - goz);
         }
 }
-
-// Box in the current quadrant's local space (skipped when its centre belongs to another quadrant).
-static void gbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
-{
-    float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    if (((cx >= 0) + 2 * (cz >= 0)) != gq) return;
-    box(x0 - gox, y0, z0 - goz, x1 - gox, y1, z1 - goz, r, g, b);
-}
-
-// Grass everywhere except under the paved rectangles, so no ground layers overlap (coplanar layers z-fight).
 static void grass_cut(const float (*r)[4], int n, float tpm)
 {
-    float xs[48], zs[48]; int nx = 0, nz = 0;
-    xs[nx++] = -40; xs[nx++] = 40; zs[nz++] = -40; zs[nz++] = 40;
+    float xs[64], zs[64]; int nx = 0, nz = 0;
+    xs[nx++] = -32; xs[nx++] = 32; zs[nz++] = -32; zs[nz++] = 32;
     for (int i = 0; i < n; i++) { xs[nx++] = r[i][0]; xs[nx++] = r[i][2]; zs[nz++] = r[i][1]; zs[nz++] = r[i][3]; }
     for (int i = 0; i < nx; i++) for (int j = i + 1; j < nx; j++) if (xs[j] < xs[i]) { float t = xs[i]; xs[i] = xs[j]; xs[j] = t; }
     for (int i = 0; i < nz; i++) for (int j = i + 1; j < nz; j++) if (zs[j] < zs[i]) { float t = zs[i]; zs[i] = zs[j]; zs[j] = t; }
     for (int a = 0; a + 1 < nx; a++) for (int b = 0; b + 1 < nz; b++) {
         float x0 = xs[a], x1 = xs[a + 1], z0 = zs[b], z1 = zs[b + 1];
-        if (x1 - x0 < 0.01f || z1 - z0 < 0.01f || x0 < -40 || x1 > 40 || z0 < -40 || z1 > 40) continue;
+        if (x1 - x0 < 0.01f || z1 - z0 < 0.01f || x0 < -32 || x1 > 32 || z0 < -32 || z1 > 32) continue;
         float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; int covered = 0;
         for (int i = 0; i < n; i++) if (cx > r[i][0] && cx < r[i][2] && cz > r[i][1] && cz < r[i][3]) { covered = 1; break; }
         if (!covered) gquad(x0, z0, x1, z1, 0, tpm);
     }
 }
 
-static void gtree(float x, float z, float s)
+static int in_bldg_range(int d, float x, float z, float m)
 {
-    gbox(x - 0.15f, 0, z - 0.15f, x + 0.15f, 1.4f * s, z + 0.15f, 96, 66, 40);
-    gbox(x - 1.0f * s, 1.2f * s, z - 1.0f * s, x + 1.0f * s, 2.6f * s, z + 1.0f * s, 48, 110, 46);
-    gbox(x - 0.7f * s, 2.5f * s, z - 0.7f * s, x + 0.7f * s, 3.4f * s, z + 0.7f * s, 66, 132, 56);
+    for (int i = 0; i < FB_BLDG_N; i++) {
+        const FbBldg *b = &FB_BLDGS[i];
+        if (b->dist != d) continue;
+        if (x > b->x - b->w / 2 - m && x < b->x + b->w / 2 + m && z > b->z - b->d / 2 - m && z < b->z + b->d / 2 + m) return 1;
+    }
+    return 0;
 }
-
-static void gbench(float x, float z, int facing)
+static void add_prop(int type, float x, float z)
 {
-    if (facing <= 1) {
-        gbox(x - 1.3f, 0.38f, z - 0.32f, x + 1.3f, 0.48f, z + 0.32f, 156, 116, 74);
-        float b0 = facing == 0 ? z - 0.38f : z + 0.28f, b1 = facing == 0 ? z - 0.28f : z + 0.38f;
-        gbox(x - 1.3f, 0.48f, b0, x + 1.3f, 1.08f, b1, 140, 100, 62);
-        gbox(x - 1.15f, 0, z - 0.26f, x - 1.02f, 0.38f, z + 0.26f, 70, 70, 78);
-        gbox(x + 1.02f, 0, z - 0.26f, x + 1.15f, 0.38f, z + 0.26f, 70, 70, 78);
-    } else {
-        gbox(x - 0.32f, 0.38f, z - 1.3f, x + 0.32f, 0.48f, z + 1.3f, 156, 116, 74);
-        float b0 = facing == 2 ? x - 0.38f : x + 0.28f, b1 = facing == 2 ? x - 0.28f : x + 0.38f;
-        gbox(b0, 0.48f, z - 1.3f, b1, 1.08f, z + 1.3f, 140, 100, 62);
-        gbox(x - 0.26f, 0, z - 1.15f, x + 0.26f, 0.38f, z - 1.02f, 70, 70, 78);
-        gbox(x - 0.26f, 0, z + 1.02f, x + 0.26f, 0.38f, z + 1.15f, 70, 70, 78);
+    if (nprop >= 32) return;
+    prop_t[nprop] = (u8)type; prop_x[nprop] = x; prop_z[nprop] = z; nprop++;
+}
+static void build_prop(const u8 *t, float x, float z)
+{
+    int type = *t;
+    if (type == 0) {            // lamp
+        box(x - 0.08f, 0, z - 0.08f, x + 0.08f, 3.4f, z + 0.08f, 66, 68, 80);
+        box(x - 0.20f, 3.4f, z - 0.20f, x + 0.20f, 3.75f, z + 0.20f, 250, 238, 176);
+        box(x - 0.26f, 3.75f, z - 0.26f, x + 0.26f, 3.85f, z + 0.26f, 60, 62, 74);
+    } else if (type == 1) {     // tree
+        box(x - 0.15f, 0, z - 0.15f, x + 0.15f, 1.7f, z + 0.15f, 96, 66, 40);
+        box(x - 1.05f, 1.5f, z - 1.05f, x + 1.05f, 3.1f, z + 1.05f, 48, 110, 46);
+        box(x - 0.72f, 2.9f, z - 0.72f, x + 0.72f, 4.0f, z + 0.72f, 66, 132, 56);
+        if (cur_dist == 0 || cur_dist == 5) { box(x - 0.95f, 2.1f, z - 0.95f, x - 0.55f, 2.5f, z - 0.55f, 244, 140, 180); }
+    } else {                    // bench facing the plaza
+        box(x - 1.25f, 0.40f, z - 0.30f, x + 1.25f, 0.50f, z + 0.30f, 156, 116, 74);
+        box(x - 1.25f, 0.50f, z + 0.22f, x + 1.25f, 1.08f, z + 0.34f, 140, 100, 62);
+        box(x - 1.12f, 0, z - 0.24f, x - 1.00f, 0.40f, z + 0.24f, 70, 70, 78);
+        box(x + 1.00f, 0, z - 0.24f, x + 1.12f, 0.40f, z + 0.24f, 70, 70, 78);
     }
 }
 
-static void glamp(float x, float z)
+static void build_district(int d)
 {
-    gbox(x - 0.08f, 0, z - 0.08f, x + 0.08f, 3.7f, z + 0.08f, 66, 68, 80);
-    gbox(x - 0.2f, 3.7f, z - 0.2f, x + 0.2f, 4.05f, z + 0.2f, 250, 238, 176);
-    gbox(x - 0.26f, 4.05f, z - 0.26f, x + 0.26f, 4.15f, z + 0.26f, 60, 62, 74);
-}
-
-static void gstall(float x0, float z0, float x1, float z1, int r, int g, int b)
-{
-    gbox(x0, 0, z0, x1, 1.0f, z1, 150, 110, 70);
-    gbox(x0 - 0.06f, 1.0f, z0 - 0.06f, x1 + 0.06f, 1.07f, z1 + 0.06f, 176, 134, 88);
-    gbox(x0, 0, z0, x0 + 0.14f, 2.45f, z0 + 0.14f, 108, 80, 52);
-    gbox(x1 - 0.14f, 0, z0, x1, 2.45f, z0 + 0.14f, 108, 80, 52);
-    gbox(x0, 0, z1 - 0.14f, x0 + 0.14f, 2.45f, z1, 108, 80, 52);
-    gbox(x1 - 0.14f, 0, z1 - 0.14f, x1, 2.45f, z1, 108, 80, 52);
-    for (int i = 0; i < 6; i++) {
-        float a = x0 - 0.25f + (x1 - x0 + 0.5f) * i / 6, b2 = x0 - 0.25f + (x1 - x0 + 0.5f) * (i + 1) / 6;
-        int rr = (i & 1) ? 242 : r, gg = (i & 1) ? 232 : g, bb = (i & 1) ? 214 : b;
-        gbox(a, 2.35f, z0 - 0.25f, b2, 2.55f, z1 + 0.25f, rr, gg, bb);
+    const FbDistrict *D = &FB_DISTRICTS[d];
+    tGrass = tGrass ? tGrass : load_tex(w_grass_bin, 64, 64, 1);
+    tWalk = tWalk ? tWalk : load_tex(w_walk_bin, 64, 64, 1);
+    // paved plaza, ring and the path to every door
+    npave = 0;
+    PAVE[npave][0] = -13; PAVE[npave][1] = -9; PAVE[npave][2] = 13; PAVE[npave][3] = 9; npave++;
+    PAVE[npave][0] = -27; PAVE[npave][1] = -9; PAVE[npave][2] = 27; PAVE[npave][3] = -7; npave++;
+    PAVE[npave][0] = -27; PAVE[npave][1] = 7; PAVE[npave][2] = 27; PAVE[npave][3] = 9; npave++;
+    for (int i = 0; i < D->bn && npave < MAX_PAVE; i++) {
+        const FbBldg *b = &FB_BLDGS[D->b0 + i];
+        int row = b->row;
+        PAVE[npave][0] = b->doorx - 1.2f; PAVE[npave][2] = b->doorx + 1.2f;
+        if (row == 0) { PAVE[npave][1] = b->doorz - 0.7f; PAVE[npave][3] = -9; }
+        else { PAVE[npave][1] = 9; PAVE[npave][3] = b->doorz + 0.7f; }
+        if (PAVE[npave][3] - PAVE[npave][1] > 0.2f) npave++;
     }
-    gbox(x0 + 0.5f, 1.07f, z0 + 0.4f, x0 + 1.2f, 1.32f, z0 + 1.0f, 238, 120, 170);
-    gbox(x0 + 1.6f, 1.07f, z0 + 0.6f, x0 +2.3f, 1.28f, z0 + 1.1f, 70, 180, 176);
-    gbox(x0 + 2.7f, 1.07f, z0 + 0.4f, x0 + 3.3f, 1.35f, z0 + 1.0f, 246, 206, 80);
-}
-
-static void gtable(float x, float z)
-{
-    gbox(x - 0.5f, 0.7f, z - 0.5f, x + 0.5f, 0.78f, z + 0.5f, 242, 236, 224);
-    gbox(x - 0.07f, 0, z - 0.07f, x + 0.07f, 0.7f, z + 0.07f, 96, 96, 104);
-    gbox(x - 0.06f, 0.78f, z - 0.06f, x + 0.06f, 2.55f, z + 0.06f, 128, 98, 66);
-    gbox(x - 1.15f, 2.35f, z - 1.15f, x + 1.15f, 2.5f, z + 1.15f, 220, 84, 92);
-    gbox(x - 0.7f, 2.5f, z - 0.7f, x + 0.7f, 2.6f, z + 0.7f, 250, 236, 216);
-}
-
-static void gplanter(float x, float z)
-{
-    static const u8 FL[4][3] = { { 240, 120, 160 }, { 246, 214, 84 }, { 250, 244, 230 }, { 120, 190, 100 } };
-    gbox(x - 1.0f, 0, z - 0.36f, x + 1.0f, 0.42f, z + 0.36f, 168, 128, 94);
-    for (int i = 0; i < 4; i++) {
-        float fx = x - 0.66f + i * 0.44f;
-        gbox(fx - 0.13f, 0.42f, z - 0.13f, fx + 0.13f, 0.66f, z + 0.13f, FL[i][0], FL[i][1], FL[i][2]);
-    }
-}
-
-// Everything that is not ground or a building, recorded into the four quadrant lists.
-static void build_props(void)
-{
-    // boundary hedges with gaps at the south gate (x -3..3) and the east road (z 1.2..6.8)
-    gbox(-34.2f, 0, -34.0f, -33.4f, 1.15f, 34.0f, 52, 108, 58);
-    gbox(33.4f, 0, -34.0f, 34.2f, 1.15f, 0.8f, 52, 108, 58);
-    gbox(33.4f, 0, 7.2f, 34.2f, 1.15f, 34.0f, 52, 108, 58);
-    gbox(-34.0f, 0, -34.2f, 34.0f, 1.15f, -33.4f, 52, 108, 58);
-    gbox(-34.0f, 0, 33.4f, -3.1f, 1.15f, 34.2f, 52, 108, 58);
-    gbox(3.1f, 0, 33.4f, 34.0f, 1.15f, 34.2f, 52, 108, 58);
-
-    // the fountain at (0, 6)
-    gbox(-3.0f, 0, 3.0f, 3.0f, 0.75f, 9.0f, 190, 186, 176);
-    gbox(-2.55f, 0.75f, 3.45f, 2.55f, 0.80f, 8.55f, 70, 150, 210);
-    gbox(-0.5f, 0.75f, 5.5f, 0.5f, 2.0f, 6.5f, 176, 172, 164);
-    gbox(-1.25f, 1.95f, 4.75f, 1.25f, 2.15f, 7.25f, 196, 192, 182);
-    gbox(-1.0f, 2.15f, 5.0f, 1.0f, 2.2f, 7.0f, 90, 170, 225);
-    gbox(-0.12f, 2.2f, 5.88f, 0.12f, 3.1f, 6.12f, 200, 230, 250);
-
-    // café terrace, two tables under umbrellas
-    for (int i = 0; i < 2; i++) gtable(TABLES[i][0], TABLES[i][1]);
-
-    // outdoor market: four stalls with striped awnings
-    gstall(9, 14, 13.5f, 17, 216, 84, 92);
-    gstall(15, 14, 19.5f, 17, 52, 150, 150);
-    gstall(9, 21, 13.5f, 24, 230, 180, 60);
-    gstall(15, 21, 19.5f, 24, 132, 84, 180);
-
-    // the event stage in front of Town Hall
-    gbox(6.0f, 0, -17.2f, 15.0f, 0.55f, -12.8f, 104, 78, 54);
-    gbox(6.0f, 0.55f, -17.25f, 15.0f, 0.62f, -12.75f, 138, 104, 72);
-    gbox(6.0f, 0.55f, -17.3f, 15.0f, 4.4f, -16.9f, 46, 48, 72);
-    gbox(6.0f, 3.3f, -16.92f, 15.0f, 3.95f, -16.84f, 240, 196, 84);
-    for (int i = 0; i < 5; i++) { float bx = 6.8f + i * 1.9f; gbox(bx, 3.48f, -16.86f, bx + 0.24f, 3.72f, -16.8f, 255, 246, 214); }
-    gbox(6.3f, 0.55f, -13.6f, 7.1f, 2.15f, -13.0f, 28, 28, 36);
-    gbox(13.9f, 0.55f, -13.6f, 14.7f, 2.15f, -13.0f, 28, 28, 36);
-    gbox(9.5f, 0, -12.8f, 11.5f, 0.3f, -12.35f, 120, 92, 64);
-    gbox(9.5f, 0.3f, -12.35f, 11.5f, 0.5f, -11.95f, 130, 100, 70);
-
-    // bus stop on the east path
-    gbox(23.0f, 0, -2.2f, 23.1f, 2.5f, -2.1f, 70, 72, 84);
-    gbox(27.9f, 0, -2.2f, 28.0f, 2.5f, -2.1f, 70, 72, 84);
-    gbox(23.0f, 0, 0.7f, 23.1f, 2.5f, 0.8f, 70, 72, 84);
-    gbox(27.9f, 0, 0.7f, 28.0f, 2.5f, 0.8f, 70, 72, 84);
-    gbox(22.6f, 2.5f, -2.5f, 28.4f, 2.72f, 1.1f, 52, 102, 196);
-    gbox(23.4f, 0.42f, -1.0f, 27.6f, 0.52f, 0.2f, 152, 122, 84);
-    gbox(23.6f, 0, -0.85f, 23.74f, 0.42f, 0.05f, 70, 70, 78);
-    gbox(27.26f, 0, -0.85f, 27.4f, 0.42f, 0.05f, 70, 70, 78);
-    gbox(29.15f, 0, 2.55f, 29.25f, 2.7f, 2.65f, 90, 90, 100);
-    gbox(28.6f, 2.1f, 2.5f, 29.8f, 2.7f, 2.6f, 40, 90, 180);
-    gbox(28.7f, 2.3f, 2.6f, 29.7f, 2.42f, 2.64f, 240, 240, 240);
-
-    // bulletin board at the south edge of the plaza
-    gbox(-12.4f, 0, 13.15f, -12.2f, 2.55f, 13.35f, 120, 88, 58);
-    gbox(-10.8f, 0, 13.15f, -10.6f, 2.55f, 13.35f, 120, 88, 58);
-    gbox(-12.7f, 1.25f, 13.2f, -10.3f, 2.55f, 13.32f, 150, 110, 70);
-    gbox(-12.45f, 1.42f, 13.32f, -11.75f, 2.05f, 13.36f, 242, 226, 190);
-    gbox(-11.55f, 1.55f, 13.32f, -10.85f, 2.2f, 13.36f, 232, 130, 150);
-    gbox(-11.2f, 1.35f, 13.32f, -10.5f, 1.8f, 13.36f, 130, 200, 220);
-
-    // flower planters
-    gplanter(-14.2f, -0.5f); gplanter(14.2f, -0.5f); gplanter(-14.2f, 12.6f); gplanter(14.2f, 12.6f);
-    gplanter(-27.2f, -19.5f); gplanter(-16.8f, -19.5f);
-
-    for (int i = 0; i < BENCH_N; i++) gbench(BENCHES[i][0], BENCHES[i][1], (int)BENCHES[i][2]);
-    for (int i = 0; i < LAMP_N; i++) glamp(LAMPS[i][0], LAMPS[i][1]);
-    for (int i = 0; i < TREE_N; i++) gtree(TREES[i][0], TREES[i][1], TREES[i][2]);
-}
-
-// The arch stands at z = 31.7 m; it is recorded around that origin so no vertex goes past the v16 limit
-// (a world-space z above 32 m wraps to -32 m and turns the arch into a sheet across the whole square).
-#define ARCH_Z 31.7f
-static void build_arch(void)
-{
-    arch_tex = load_pal16(fs_arch_bin, 128, 64);
-    rec_begin(); poly(31, 0); BIND(0);
-    box(-3.7f, 0, 31.3f - ARCH_Z, -2.9f, 4.6f, 32.1f - ARCH_Z, 150, 112, 72);
-    box(2.9f, 0, 31.3f - ARCH_Z, 3.7f, 4.6f, 32.1f - ARCH_Z, 150, 112, 72);
-    box(-3.9f, 4.6f, 31.2f - ARCH_Z, 3.9f, 5.1f, 32.2f - ARCH_Z, 126, 94, 60);
-    BIND(arch_tex); BEGIN(GL_QUADS); C(255, 255, 255);
-    T(0, 64); V(3.2f, 3.05f, 31.2f - ARCH_Z); T(128, 64); V(-3.2f, 3.05f, 31.2f - ARCH_Z); T(128, 0); V(-3.2f, 4.65f, 31.2f - ARCH_Z); T(0, 0); V(3.2f, 4.65f, 31.2f - ARCH_Z);
-    T(0, 64); V(-3.2f, 3.05f, 32.25f - ARCH_Z); T(128, 64); V(3.2f, 3.05f, 32.25f - ARCH_Z); T(128, 0); V(3.2f, 4.65f, 32.25f - ARCH_Z); T(0, 0); V(-3.2f, 4.65f, 32.25f - ARCH_Z);
-    END(); BIND(0);
-    dl_arch = rec_end();
-}
-
-static void build_square(void)
-{
-    tGrass = load_tex(w_grass_bin, 64, 64, 1);
-    tWalk = load_tex(w_walk_bin, 64, 64, 1);
-    tField = load_tex(w_field_bin, 64, 64, 1);
     rec_pool(town_geom_pool, REC_WORDS(town_geom_pool));
+    rec_pool_reset(town_geom_pool);
     for (gq = 0; gq < 4; gq++) {
         gox = QC[gq][0]; goz = QC[gq][1];
         rec_begin();
         poly(31, 0);
-        BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
-        grass_cut(PAVE, PAVE_N, 8);
+        BIND(tGrass); BEGIN(GL_QUADS); C(226, 238, 214);
+        grass_cut(PAVE, npave, 8);
         END();
         BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
-        for (int i = 0; i < PAVE_N; i++) gquad(PAVE[i][0], PAVE[i][1], PAVE[i][2], PAVE[i][3], 0, 12);
+        for (int i = 0; i < npave; i++) gquad(PAVE[i][0], PAVE[i][1], PAVE[i][2], PAVE[i][3], 0, 12);
         END();
         BIND(0);
-        build_props();
+        // boundary hedges
+        int r = 46, g = 106, b = 54;
+        box(-33, 0, -33, 33, 1.15f, -32.2f, r, g, b);
+        box(-33, 0, 32.2f, 33, 1.15f, 33, r, g, b);
+        box(-33, 0, -32.2f, -32.2f, 1.15f, 32.2f, r, g, b);
+        box(32.2f, 0, -32.2f, 33, 1.15f, 32.2f, r, g, b);
         dl_ground[gq] = rec_end();
     }
-    for (int i = 0; i < FB_BLDG_N; i++) {
-        const FbBldgDef *b = &FB_BLDGS[i];
-        btex[i] = load_pal16(b->tex, 128, 64);
+    // buildings
+    for (int i = 0; i < D->bn; i++) {
+        const FbBldg *b = &FB_BLDGS[D->b0 + i];
         rec_begin();
         poly(31, 0);
-        BIND(0);
-        float w = (b->x1 - b->x0) / 2, d = (b->z1 - b->z0) / 2, h = b->h;
-        box(-w, 0, -d, w, h, d, b->r, b->g, b->b);
-        box(-w - 0.2f, h, -d - 0.2f, w + 0.2f, h + 0.35f, d + 0.2f, b->rr, b->rg, b->rb);
-        box(w * 0.35f, h + 0.35f, -d * 0.4f, w * 0.35f + 0.7f, h + 1.3f, -d * 0.4f + 0.7f, 150, 110, 96);
-        float fz = b->face == 0 ? d + 0.03f : -d - 0.03f, fw = w > 9 ? 9 : w, fh = h > 6 ? 6 : h;
-        BIND(btex[i]); BEGIN(GL_QUADS); C(255, 255, 255);
-        if (b->face == 0) { T(0, 64); V(-fw, 0, fz); T(128, 64); V(fw, 0, fz); T(128, 0); V(fw, fh, fz); T(0, 0); V(-fw, fh, fz); }
-        else { T(0, 64); V(fw, 0, fz); T(128, 64); V(-fw, 0, fz); T(128, 0); V(-fw, fh, fz); T(0, 0); V(fw, fh, fz); }
-        END(); BIND(0);
-        float mz = b->face == 0 ? d : -d - 1.2f;
-        box(-1.1f, 0.01f, mz, 1.1f, 0.04f, mz + 1.2f, 240, 220, 80);
+        float w = b->w / 2, dd = b->d / 2, h = b->h;
+        int r = b->r, g = b->g, bl = b->b;
+        box(-w, 0, -dd, w, h, dd, r, g, bl);
+        box(-w - 0.25f, h, -dd - 0.25f, w + 0.25f, h + 0.4f, dd + 0.25f, b->rr, b->rg, b->rb);
+        box(-w * 0.3f, h + 0.4f, -dd * 0.4f, -w * 0.3f + 0.8f, h + 1.4f, -dd * 0.4f + 0.8f, 150, 110, 96);
+        // plaza-facing wall at z = +dd for the north row, z = -dd for the south row
+        float zf = b->row == 0 ? dd + 0.03f : -dd - 0.03f;
+        int zdir = b->row == 0 ? 1 : -1;
+        float za = zf, zb = zf + zdir * 0.10f;
+        int zmin = za < zb ? (int)(za * 100) : (int)(zb * 100), zmax = za < zb ? (int)(zb * 100) : (int)(za * 100);
+        (void)zmin; (void)zmax;
+        float z0 = za < zb ? za : zb, z1 = za < zb ? zb : za;
+        // door with frame and glass
+        box(-1.05f, 0, z0, 1.05f, 2.55f, z1, 246, 236, 220);
+        box(-0.88f, 0, z0 - 0.03f, 0.88f, 2.35f, z1 + 0.03f, 110, 74, 58);
+        box(-0.66f, 1.25f, z0 - 0.055f, 0.66f, 2.2f, z1 + 0.055f, 150, 200, 226);
+        box(0.52f, 1.02f, z0 - 0.075f, 0.64f, 1.14f, z1 + 0.075f, 250, 214, 100);
+        // two windows
+        for (int k = 0; k < 2; k++) {
+            float wxc = (k ? 1 : -1) * (w * 0.55f + 0.8f);
+            if (wxc < -w + 1.2f) wxc = (k ? 1 : -1) * 1.9f;
+            if (wxc > w - 1.2f) wxc = (k ? 1 : -1) * 1.9f;
+            box(wxc - 0.9f, 1.15f, z0, wxc + 0.9f, 2.55f, z1, 246, 236, 220);
+            box(wxc - 0.72f, 1.3f, z0 - 0.03f, wxc + 0.72f, 2.4f, z1 + 0.03f, 160, 208, 232);
+            box(wxc - 0.05f, 1.3f, z0 - 0.05f, wxc + 0.05f, 2.4f, z1 + 0.05f, 246, 236, 220);
+        }
+        // striped awning over the door and sign board in the roof colour
+        for (int k = 0; k < 7; k++) {
+            float ax0 = -w + 0.3f + (2 * w - 0.6f) * k / 7.0f, ax1 = -w + 0.3f + (2 * w - 0.6f) * (k + 1) / 7.0f;
+            int cr = (k & 1) ? 246 : b->rr, cg = (k & 1) ? 240 : b->rg, cb = (k & 1) ? 228 : b->rb;
+            float az0 = b->row == 0 ? dd + 0.05f : -dd - 1.05f, az1 = b->row == 0 ? dd + 1.05f : -dd - 0.05f;
+            box(ax0, 2.75f, az0, ax1, 2.95f, az1, cr, cg, cb);
+        }
+        box(-w * 0.6f, 3.25f, b->row == 0 ? dd + 0.02f : -dd - 0.14f, w * 0.6f, 4.15f, b->row == 0 ? dd + 0.14f : -dd - 0.02f, b->rr, b->rg, b->rb);
+        box(-w * 0.55f, 3.45f, b->row == 0 ? dd + 0.15f : -dd - 0.17f, w * 0.55f, 3.95f, b->row == 0 ? dd + 0.18f : -dd - 0.15f, 250, 242, 220);
         dl_bldg[i] = rec_end();
     }
-    build_arch();
+    // props: lamps, benches, trees placed where they do not collide with a building
+    nprop = 0;
+    static const float LAMP[][2] = { { -12.5f, -11.5f }, { 12.5f, -11.5f }, { -12.5f, 11.5f }, { 12.5f, 11.5f }, { 0, 12.8f } };
+    for (int i = 0; i < 5; i++) {
+        float lx = LAMP[i][0], lz = LAMP[i][1];
+        if (!in_bldg_range(d, lx, lz, 0.9f)) add_prop(0, lx, lz);
+    }
+    if (!in_bldg_range(d, -4.5f, 8.2f, 0.9f)) add_prop(2, -4.5f, 8.2f);
+    if (!in_bldg_range(d, 4.5f, 8.2f, 0.9f)) add_prop(2, 4.5f, 8.2f);
+    if (!in_bldg_range(d, 0, -8.2f, 0.9f)) add_prop(2, 0, -8.2f);
+    static const float TREE[][2] = { { -28.5f, -27.0f }, { 28.5f, -27.0f }, { -28.5f, 27.0f }, { 28.5f, 27.0f }, { -29.0f, 0.0f }, { 29.0f, 0.0f }, { -7.5f, 28.5f }, { 7.5f, 28.5f }, { -7.5f, -28.5f }, { 7.5f, -28.5f }, { -22.0f, 0.0f }, { 22.0f, 0.0f } };
+    for (int i = 0; i < 12; i++) {
+        float tx = TREE[i][0], tz = TREE[i][1];
+        if (!in_bldg_range(d, tx, tz, 1.5f) && fabsf(tx) > 3.0f) add_prop(1, tx, tz);
+    }
+    for (int i = 0; i < nprop; i++) { rec_begin(); poly(31, 0); build_prop(&prop_t[i], prop_x[i], prop_z[i]); dl_prop[i] = rec_end(); }
+    // the plaza fountain (the round feature in the middle of every district)
+    rec_begin(); poly(31, 0);
+    box(-2.4f, 0, -2.4f, 2.4f, 0.45f, 2.4f, 196, 190, 180);
+    box(-2.0f, 0.45f, -2.0f, 2.0f, 0.5f, 2.0f, 90, 170, 225);
+    box(-0.3f, 0.5f, -0.3f, 0.3f, 1.6f, 0.3f, 200, 196, 188);
+    box(-0.9f, 1.55f, -0.9f, 0.9f, 1.72f, 0.9f, 210, 206, 198);
+    box(-0.55f, 1.72f, -0.55f, 0.55f, 1.85f, 0.55f, 180, 220, 240);
+    dl_fount = rec_end();
     rec_pool(NULL, 0);
     built = 1;
 }
 
+static void build_looks(int d)
+{
+    fb_chars_reset();
+    fb_dbg_prompt = 21;
+    fb_player_look_refresh();
+    fb_dbg_prompt = 22;
+    nlooks = 0;
+    for (int i = 0; i < FB_NPC_N && nlooks < 12; i++) {
+        if (FB_NPCS[i].home != d) continue;
+        look_owner[nlooks] = i;
+        fb_dbg_prompt = 30 + nlooks;
+        fb_npc_look_with_rel(i, &npc_looks[nlooks]);
+        nlooks++;
+    }
+    fb_dbg_prompt = 23;
+    preview_ok = 0;
+}
+
+void world_enter(int district, float x, float z, float yaw)
+{
+    if (district < 0 || district >= FB_DISTRICT_N) district = 0;
+    fb_dbg_screen = 10;
+    if (district != cur_dist || !built) {
+        cur_dist = district;
+        build_district(cur_dist);
+        fb_dbg_screen = 11;
+        build_looks(cur_dist);
+        fb_dbg_screen = 12;
+    } else {
+        // the same district can be re-entered after a look change (creator, a new bracelet): rebuild the looks
+        fb_dbg_screen = 20;
+        build_looks(cur_dist);
+        fb_dbg_screen = 12;
+    }
+    G.district = (u8)cur_dist; G.discovered |= (u8)(1 << cur_dist);
+    G.px = x; G.pz = z; G.yaw = yaw;
+    fb_music(cur_dist + 1);
+    fb_dbg_dist = cur_dist;
+    fb_dbg_screen = 13;
+}
+
+// Boot: build the Town Square geometry for the title fly-by only. Character looks are built when a game starts,
+// so the title is on screen a few frames after the 0.4 s studio mark (well inside 2 s).
+void world_boot(void)
+{
+    fb_dbg_screen = 10;
+    cur_dist = 0;
+    build_district(0);
+    nlooks = 0;
+    preview_ok = 0;
+    fb_dbg_screen = 0;
+    fb_dbg_dist = 0;
+}
+
+void world_travel(int district)
+{
+    if (district < 0 || district >= FB_DISTRICT_N) return;
+    if (district == cur_dist) return;
+    cur_dist = district;
+    world_enter(district, 0, 8.2f, 180);
+}
+
+void world_place_player(int bldg)
+{
+    if (bldg < 0 || bldg >= FB_BLDG_N) return;
+    const FbBldg *b = &FB_BLDGS[bldg];
+    G.px = b->doorx; G.pz = b->doorz + (b->row == 0 ? 1.5f : -1.5f);
+    G.yaw = b->row == 0 ? 0 : 180;
+    world_travel(b->dist);
+}
+
+int world_district(void) { return cur_dist; }
+
 void square_begin(void)
 {
-    if (!built) build_square();
+    if (!built) { cur_dist = 0; build_district(0); }
 }
 
 // ---------------------------------------------------------------- collision
+static float npc_x[FB_NPC_N], npc_z[FB_NPC_N];
+static u8 npc_vis[FB_NPC_N];
+static int npc_atb[FB_NPC_N];
+
 static int blocked(float x, float z)
 {
-    if (x < -32.2f || x > 32.2f || z < -32.2f || z > 32.2f) return 1;
-    for (int i = 0; i < FB_BLDG_N; i++) {
-        const FbBldgDef *b = &FB_BLDGS[i];
-        if (x > b->x0 - 0.45f && x < b->x1 + 0.45f && z > b->z0 - 0.45f && z < b->z1 + 0.45f) return 1;
+    if (x < -30.6f || x > 30.6f || z < -30.6f || z > 30.6f) return 1;
+    const FbDistrict *D = &FB_DISTRICTS[cur_dist];
+    for (int i = 0; i < D->bn; i++) {
+        const FbBldg *b = &FB_BLDGS[D->b0 + i];
+        if (x > b->x - b->w / 2 - 0.45f && x < b->x + b->w / 2 + 0.45f && z > b->z - b->d / 2 - 0.45f && z < b->z + b->d / 2 + 0.45f) return 1;
     }
-    if (x * x + (z - 6.0f) * (z - 6.0f) < 12.25f) return 1;                  // fountain (radius 3.5 m)
-    if (z > 30.9f && fabsf(x) < 4.2f) return 1;                               // the welcome arch: the south gate is closed until FB-7
-    for (int i = 0; i < SOLID_N; i++)
-        if (x > SOLID[i][0] - 0.35f && x < SOLID[i][2] + 0.35f && z > SOLID[i][1] - 0.35f && z < SOLID[i][3] + 0.35f) return 1;
-    for (int i = 0; i < TREE_N; i++) {
-        float dx = x - TREES[i][0], dz = z - TREES[i][1];
+    if (x * x + z * z < 6.25f) return 1;                         // the plaza feature (fountain / flower bed)
+    for (int i = 0; i < nprop; i++) {
+        float dx = x - prop_x[i], dz = z - prop_z[i];
+        float r = prop_t[i] == 1 ? 0.45f : prop_t[i] == 2 ? 0.55f : 0.22f;
+        if (prop_t[i] == 2) { if (x > prop_x[i] - 1.35f && x < prop_x[i] + 1.35f && z > prop_z[i] - 0.5f && z < prop_z[i] + 0.5f) return 1; }
+        else if (dx * dx + dz * dz < r * r) return 1;
+    }
+    for (int i = 0; i < FB_NPC_N; i++) {
+        if (!npc_vis[i]) continue;
+        float dx = x - npc_x[i], dz = z - npc_z[i];
         if (dx * dx + dz * dz < 0.30f) return 1;
     }
-    for (int i = 0; i < LAMP_N; i++) {
-        float dx = x - LAMPS[i][0], dz = z - LAMPS[i][1];
-        if (dx * dx + dz * dz < 0.09f) return 1;
-    }
-    for (int i = 0; i < BENCH_N; i++) {
-        float bx = BENCHES[i][0], bz = BENCHES[i][1];
-        if (BENCHES[i][2] <= 1) { if (x > bx - 1.4f && x < bx + 1.4f && z > bz - 0.5f && z < bz + 0.5f) return 1; }
-        else { if (x > bx - 0.5f && x < bx + 0.5f && z > bz - 1.4f && z < bz + 1.4f) return 1; }
-    }
-    for (int i = 0; i < 2; i++) {
-        float dx = x - TABLES[i][0], dz = z - TABLES[i][1];
-        if (dx * dx + dz * dz < 1.1f) return 1;
-    }
-    { float dx = x - MAYA_X, dz = z - MAYA_Z; if (dx * dx + dz * dz < 0.36f) return 1; }
     return 0;
+}
+
+static void refresh_npcs(void)
+{
+    int count[FB_BLDG_N]; memset(count, 0, sizeof count);
+    for (int i = 0; i < FB_NPC_N; i++) {
+        npc_vis[i] = 0;
+        int b = -1;
+        int dist = fb_npc_place(i, &b);
+        if (dist != cur_dist || b < 0) continue;
+        if (FB_NPCS[i].home != cur_dist) continue;             // visitors at far-away events are handled at the event venue
+        int k = count[b]++; npc_atb[i] = b;
+        const FbBldg *bb = &FB_BLDGS[b];
+        float side = bb->row == 0 ? 1.0f : -1.0f;
+        npc_x[i] = bb->doorx + ((k % 3) - 1) * 1.15f;
+        npc_z[i] = bb->doorz + side * (1.7f + (k / 3) * 0.95f);
+        npc_vis[i] = 1;
+    }
 }
 
 // ---------------------------------------------------------------- drawing
 static int in_view(float dx, float dz, float fx, float fz, float rad) { return dx * fx + dz * fz > -rad; }
 
-static void draw_square(float camx, float camz, float fx, float fz)
+static void draw_district(float camx, float camz, float fx, float fz)
 {
     for (int q = 0; q < 4; q++) {
         float qx0 = QC[q][0] - 20.0f, qx1 = QC[q][0] + 20.0f, qz0 = QC[q][1] - 20.0f, qz1 = QC[q][1] + 20.0f;
-        float ddx = camx < qx0 ? qx0 - camx : (camx > qx1 ? camx - qx1 : 0.0f);
-        float ddz = camz < qz0 ? qz0 - camz : (camz > qz1 ? camz - qz1 : 0.0f);
-        if (ddx * ddx + ddz * ddz > 1600.0f) continue;
         float c0 = (qx0 - camx) * fx + (qz0 - camz) * fz, c1 = (qx1 - camx) * fx + (qz0 - camz) * fz;
         float c2 = (qx0 - camx) * fx + (qz1 - camz) * fz, c3 = (qx1 - camx) * fx + (qz1 - camz) * fz;
-        if (c0 < -12.0f && c1 < -12.0f && c2 < -12.0f && c3 < -12.0f) continue;
+        if (c0 < -14.0f && c1 < -14.0f && c2 < -14.0f && c3 < -14.0f) continue;
         glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
     }
-    for (int i = 0; i < FB_BLDG_N; i++) {
-        const FbBldgDef *b = &FB_BLDGS[i];
-        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f, dx = bx - camx, dz = bz - camz;
+    const FbDistrict *D = &FB_DISTRICTS[cur_dist];
+    for (int i = 0; i < D->bn; i++) {
+        const FbBldg *b = &FB_BLDGS[D->b0 + i];
+        float dx = b->x - camx, dz = b->z - camz;
         if (dx * dx + dz * dz > 2200.0f) continue;
-        float bw = (b->x1 - b->x0) * 0.5f, bd = (b->z1 - b->z0) * 0.5f;
-        if (!in_view(dx, dz, fx, fz, (bw > bd ? bw : bd) + 1.5f)) continue;
-        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        if (!in_view(dx, dz, fx, fz, (b->w + b->d) * 0.5f + 2.0f)) continue;
+        glPushMatrix(); glTranslatef(b->x * SC, 0, b->z * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
     }
-    { float dx = 0 - camx, dz = ARCH_Z - camz; if (dx * dx + dz * dz < 2200.0f && dx * fx + dz * fz > 4.2f) { glPushMatrix(); glTranslatef(0, 0, ARCH_Z * SC); glCallList(dl_arch); glPopMatrix(1); } }
+    for (int i = 0; i < nprop; i++) {
+        float dx = prop_x[i] - camx, dz = prop_z[i] - camz;
+        if (dx * dx + dz * dz > 1600.0f) continue;
+        if (!in_view(dx, dz, fx, fz, 2.5f)) continue;
+        glPushMatrix(); glTranslatef(prop_x[i] * SC, 0, prop_z[i] * SC); glCallList(dl_prop[i]); glPopMatrix(1);
+    }
+    // plaza feature: a round fountain basin in the district's colour
+    { float fdx = 0 - camx, fdz = 0 - camz;
+      if (fdx * fdx + fdz * fdz < 2000.0f) glCallList(dl_fount);
+    }
+    (void)D;
 }
 
 static void sky_now(void)
 {
-    int h = fb_clock_min / 60, r = 14, g = 20, b = 30;
+    int h = G.min / 60, r = 14, g = 21, b = 31;
     if (h >= 22 || h < 5) { r = 2; g = 3; b = 10; }
     else if (h < 7) { r = r * 2 / 3; g = g * 2 / 3; b = b * 3 / 4; }
     else if (h >= 20) { r = r * 3 / 4; g = g * 2 / 3; b = b * 3 / 4; }
@@ -405,70 +390,145 @@ static void walk_pose(Pose *p, float walk, float speed, int run)
     memset(p, 0, sizeof *p);
     float s = sinf(walk), amp = speed > 0.001f ? 1.0f : 0.0f;
     p->sh[0] = 8 - 22 * s * amp * (run ? 1.6f : 1); p->sh[1] = 8 + 22 * s * amp * (run ? 1.6f : 1);
-    p->roll[0] = p->roll[1] = 10; p->el[0] = p->el[1] = run && amp ? 80 : 14;
-    p->hip[0] = 24 * s * amp * (run ? 1.4f : 1); p->hip[1] = -24 * s * amp * (run ? 1.4f : 1);
-    p->kn[0] = (s < 0 ? -s * 34 : 4) * amp + 3; p->kn[1] = (s > 0 ? s * 34 : 4) * amp + 3;
-    p->hroll[0] = p->hroll[1] = 4;
-    p->torso = run && amp ? 12 : sinf(frame * 0.06f) * 1.2f;
+    p->roll[0] = p->roll[1] = 8; p->el[0] = p->el[1] = run && amp ? 80 : 14;
+    p->hip[0] = 22 * s * amp * (run ? 1.4f : 1); p->hip[1] = -22 * s * amp * (run ? 1.4f : 1);
+    p->kn[0] = (s < 0 ? -s * 32 : 4) * amp + 3; p->kn[1] = (s > 0 ? s * 32 : 4) * amp + 3;
+    p->hroll[0] = p->hroll[1] = 3;
+    p->torso = run && amp ? 10 : sinf(frame * 0.06f) * 1.2f;
     p->py = -MAT_Y - fabsf(s) * 0.03f * amp + sinf(frame * 0.06f) * 0.006f;
 }
 
-// The attract camera over the square, behind the title screen.
-void square_attract_top(void)
+// The title screen view: a slow orbit over the current district.
+void title_top(void)
 {
-    frame++;
-    float t = frame * 0.009f;
-    float camx = sinf(t) * 15.5f, camz = 4.0f + cosf(t) * 16.5f;
-    float tx = 0, tz = -2.0f, dx = tx - camx, dz = tz - camz, l = sqrtf(dx * dx + dz * dz);
+    float t = frame * 0.006f;
+    float camx = sinf(t) * 13.0f, camz = 15.0f + cosf(t) * 12.0f;
+    float tx = 0, tz = 0, dx = tx - camx, dz = tz - camz, l = sqrtf(dx * dx + dz * dz);
     if (l < 0.01f) l = 1;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt(camx * SC, 8.5f * SC, camz * SC, tx * SC, 1.2f * SC, tz * SC, 0, 1, 0);
-    draw_square(camx, camz, dx / l, dz / l);
+    gluLookAt(camx * SC, 9.0f * SC, camz * SC, tx * SC, 1.4f * SC, tz * SC, 0, 1, 0);
+    draw_district(camx, camz, dx / l, dz / l);
     lights_on();
     Pose mp; walk_pose(&mp, 0, 0, 0);
-    wr_lod = 1; draw_wrestler(&fb_maya_look, MAYA_X, MAYA_Z, 35, &mp, 3); wr_lod = 0;
+    wr_lod = 1;
+    for (int i = 0; i < nlooks; i++) draw_wrestler(&npc_looks[i], 0, 0, 0, &mp, 3);
+    wr_lod = 0;
     sky_now();
     glFlush(0);
 }
 
-// ---------------------------------------------------------------- bottom screen
-enum { PR_NONE, PR_BLDG, PR_MAYA, PR_SOUTH, PR_EAST };
-static int prompt, prompt_i, paused, psel;
-
-static const char *zone_at(float x, float z)
+// Creator preview: a live turning look on a small round stage.
+void creator_top(const FbLookSpec *s, int spin)
 {
-    if (z > 16.5f && x < -10.0f) return "HOME WORKSHOP";
-    if (z > 11.0f && x > 6.0f) return "OUTDOOR MARKET";
-    if (z < -10.5f) return x < 0 ? "SUNNY SIDE CAFE" : "TOWN HALL AND STAGE";
-    if (x > 19.0f) return "BUS STOP";
-    if (x < -16.5f && z > -17.0f && z < 14.0f) return "THE PARK";
-    return "FOUNTAIN PLAZA";
+    static FbLookSpec last;
+    if (!preview_ok || memcmp(&last, s, sizeof *s)) { fb_preview_look(&preview_look, s); last = *s; preview_ok = 1; }
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(0, 3.0f * SC, 3.4f * SC, 0, 1.55f * SC, 0, 0, 1, 0);
+    glPushMatrix();
+    box(-1.6f, -0.25f, -1.6f, 1.6f, 0.0f, 1.6f, 236, 200, 214);
+    box(-1.3f, 0.0f, -1.3f, 1.3f, 0.08f, 1.3f, 250, 236, 240);
+    glPopMatrix(1);
+    lights_on();
+    wr_lod = 1;
+    glPushMatrix(); glTranslatef(0, 0, 0); glRotateY((float)spin);
+    draw_wrestler(&preview_look, 0, 0, 0, &(Pose){ 0 }, 2);
+    glPopMatrix(1);
+    wr_lod = 0;
+    glClearColor(22, 16, 28, 31);
+    glFlush(0);
 }
 
+// Bracelet bench preview: the current design as a bead ring that turns on the top screen.
+static int bench_sig;
+static void bench_build(const FbDesign *d)
+{
+    rec_pool(bench_pool, REC_WORDS(bench_pool));
+    rec_pool_reset(bench_pool);
+    rec_begin();
+    poly(31, 0);
+    float R = 1.45f;
+    int filled = 0; for (int i = 0; i < d->len; i++) if (d->slots[i] != 255) filled++;
+    float step = 6.2832f / (d->len > 0 ? d->len : 1);
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < d->len; i++) {
+            float a = i * step + 0.4f;
+            float x = sinf(a) * R, z = cosf(a) * R;
+            if (pass == 0) {
+                float a2 = (i + 1) * step + 0.4f, x2 = sinf(a2) * R, z2 = cosf(a2) * R;
+                // cord segment between this slot and the next
+                float cx = (x + x2) / 2, cz = (z + z2) / 2;
+                int col = d->cord != 255 ? d->cord : 0;
+                int cr = 236, cg = 130, cb = 180;
+                if (d->cord != 255 && d->cord < FB_COMP_N) { cr = FB_COMPS[col].r; cg = FB_COMPS[col].g; cb = FB_COMPS[col].b; }
+                box(cx - 0.09f, 1.35f, cz - 0.09f, cx + 0.09f, 1.53f, cz + 0.09f, cr, cg, cb);
+            } else if (d->slots[i] != 255) {
+                const FbComp *c = &FB_COMPS[d->slots[i]];
+                float s = c->kind == CK_CHARM ? 0.26f : c->kind == CK_STONE ? 0.23f : 0.20f;
+                float y = c->kind == CK_CHARM ? 1.05f : 1.44f;
+                box(x - s, y - s, z - s, x + s, y + s, z + s, c->r, c->g, c->b);
+                if (c->letter) box(x - 0.08f, 1.44f, z - s - 0.07f, x + 0.08f, 1.66f, z - s - 0.02f, 250, 248, 240);
+            }
+        }
+    }
+    // clasp at the top of the ring
+    { int ci = d->clasp < FB_CLASP_N ? d->clasp : 0;
+      box(-0.26f, 1.30f, -R - 0.24f, 0.26f, 1.62f, -R - 0.02f, 250, 214, 90);
+      if (ci) box(-0.16f, 1.38f, -R - 0.27f, 0.16f, 1.54f, -R - 0.24f, 250, 250, 246); }
+    (void)filled;
+    rec_end();
+    rec_pool(NULL, 0);
+}
+void bench_top(const FbDesign *d, int spin)
+{
+    u32 sig = 2166136261u;
+    const u8 *bp = (const u8 *)d->slots;
+    for (int i = 0; i < FB_MAX_SLOTS; i++) { sig ^= bp[i]; sig *= 16777619u; }
+    sig ^= d->len | (d->type << 8) | (d->clasp << 16) | ((u32)d->cord << 20);
+    if ((int)sig != bench_sig) { bench_build(d); bench_sig = (int)sig; }
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(0, 3.1f * SC, 4.2f * SC, 0, 1.4f * SC, 0, 0, 1, 0);
+    glPushMatrix();
+    box(-3.0f, -0.3f, -2.4f, 3.0f, -0.05f, 2.4f, 62, 46, 78);
+    box(-2.6f, -0.05f, -2.0f, 2.6f, 0.0f, 2.0f, 96, 72, 116);
+    glPopMatrix(1);
+    lights_on();
+    glPushMatrix();
+    glTranslatef(0, 0, 0);
+    glRotateY((float)spin);
+    glTranslatef(0, -0.1f, 0);
+    glCallList((const u32 *)bench_pool);
+    glPopMatrix(1);
+    glClearColor(16, 12, 26, 31);
+    glFlush(0);
+}
+
+// ---------------------------------------------------------------- bottom screen HUD
+static const char *zone_at(void)
+{
+    if (cur_dist == 0) return "TOWN SQUARE";
+    if (cur_dist == 1) return "SHOPPING STREET";
+    if (cur_dist == 2) return "GALLERIES";
+    if (cur_dist == 3) return "BOUTIQUES";
+    if (cur_dist == 4) return "SEASIDE";
+    if (cur_dist == 5) return "HISTORY QUARTER";
+    if (cur_dist == 6) return "MALL HALL";
+    return "GEM ROW";
+}
 static void draw_map(u16 *fb, float px, float pz)
 {
-    const int mx = 8, my = 34, ms = 104;
+    const int mx = 8, my = 38, ms = 92;
     #define MPX(x) (mx + (int)(((x) + 32.5f) * (ms / 65.0f)))
     #define MPZ(z) (my + (int)(((z) + 32.5f) * (ms / 65.0f)))
     fill_rect(fb, mx - 2, my - 2, mx + ms + 2, my + ms + 2, RGB15(29, 23, 7));
     fill_rect(fb, mx, my, mx + ms, my + ms, RGB15(8, 15, 10));
-    for (int i = 0; i < PAVE_N; i++)
-        fill_rect(fb, MPX(PAVE[i][0]), MPZ(PAVE[i][1]), MPX(PAVE[i][2]), MPZ(PAVE[i][3]), RGB15(16, 17, 22));
-    fill_rect(fb, MPX(6), MPZ(-17.2f), MPX(15), MPZ(-12.8f), RGB15(12, 12, 22));          // stage
-    for (int i = 0; i < FB_BLDG_N; i++) {
-        const FbBldgDef *b = &FB_BLDGS[i];
-        fill_rect(fb, MPX(b->x0), MPZ(b->z0), MPX(b->x1), MPZ(b->z1), RGB15(b->r >> 3, b->g >> 3, b->b >> 3));
+    for (int i = 0; i < 3 && i < npave; i++) fill_rect(fb, MPX(PAVE[i][0]), MPZ(PAVE[i][1]), MPX(PAVE[i][2]), MPZ(PAVE[i][3]), RGB15(16, 17, 22));
+    fill_rect(fb, MPX(-2.4f), MPZ(-2.4f), MPX(2.4f), MPZ(2.4f), RGB15(6, 16, 28));
+    const FbDistrict *D = &FB_DISTRICTS[cur_dist];
+    for (int i = 0; i < D->bn; i++) {
+        const FbBldg *b = &FB_BLDGS[D->b0 + i];
+        fill_rect(fb, MPX(b->x - b->w / 2), MPZ(b->z - b->d / 2), MPX(b->x + b->w / 2), MPZ(b->z + b->d / 2), RGB15(b->r >> 3, b->g >> 3, b->b >> 3));
     }
-    fill_rect(fb, MPX(-3.1f), MPZ(31.2f), MPX(3.1f), MPZ(31.8f), RGB15(31, 25, 9));      // the welcome arch
-    fill_rect(fb, MPX(-2.5f), MPZ(3.5f), MPX(2.5f), MPZ(8.5f), RGB15(6, 16, 28));        // fountain water
-    fill_rect(fb, MPX(-0.5f), MPZ(5.5f), MPX(0.5f), MPZ(6.5f), RGB15(24, 24, 26));
-    static const u8 ST[4][3] = { { 216, 84, 92 }, { 52, 150, 150 }, { 230, 180, 60 }, { 132, 84, 180 } };
-    for (int i = 0; i < 4; i++)
-        fill_rect(fb, MPX(SOLID[i][0]), MPZ(SOLID[i][1]), MPX(SOLID[i][2]), MPZ(SOLID[i][3]), RGB15(ST[i][0] >> 3, ST[i][1] >> 3, ST[i][2] >> 3));
-    fill_rect(fb, MPX(23), MPZ(-2.2f), MPX(28.4f), MPZ(1.1f), RGB15(6, 12, 24));         // bus shelter
-    for (int i = 0; i < TREE_N; i++)
-        fill_rect(fb, MPX(TREES[i][0]) - 1, MPZ(TREES[i][1]) - 1, MPX(TREES[i][0]) + 2, MPZ(TREES[i][1]) + 2, RGB15(4, 17, 6));
-    fill_rect(fb, MPX(MAYA_X) - 1, MPZ(MAYA_Z) - 1, MPX(MAYA_X) + 3, MPZ(MAYA_Z) + 3, RGB15(31, 11, 20));
+    for (int i = 0; i < FB_NPC_N; i++) if (npc_vis[i]) fill_rect(fb, MPX(npc_x[i]) - 1, MPZ(npc_z[i]) - 1, MPX(npc_x[i]) + 2, MPZ(npc_z[i]) + 2, RGB15(31, 11, 20));
     int ppx = MPX(px), ppz = MPZ(pz);
     if (ppx < mx + 1) ppx = mx + 1;
     if (ppx > mx + ms - 5) ppx = mx + ms - 5;
@@ -480,14 +540,21 @@ static void draw_map(u16 *fb, float px, float pz)
     #undef MPZ
 }
 
+static int prompt, prompt_i;
 static void prompt_text(char *l1, char *l2)
 {
-    switch (prompt) {
-    case PR_BLDG: strcpy(l1, FB_BLDGS[prompt_i].name); strcpy(l2, FB_BLDGS[prompt_i].note); break;
-    case PR_MAYA: strcpy(l1, FB_MAYA_FULL); strcpy(l2, "TALK OPENS IN FB-4"); break;
-    case PR_SOUTH: strcpy(l1, "SOUTH GATE"); strcpy(l2, "BOARDWALK OPENS IN FB-7"); break;
-    case PR_EAST: strcpy(l1, "EAST ROAD"); strcpy(l2, "BEAD BOULEVARD OPENS IN FB-5"); break;
-    default: strcpy(l1, "WALK THE SQUARE"); strcpy(l2, "TRY EVERY DOOR AND THE ARCH"); break;
+    l1[0] = l2[0] = 0;
+    if (prompt == PR_BLDG) {
+        const FbBldg *b = &FB_BLDGS[prompt_i];
+        snprintf(l1, 40, "%s", b->n);
+        snprintf(l2, 44, "A: ENTER  (%s)", b->kind);
+    } else if (prompt == PR_NPC) {
+        const FbNpc *n = &FB_NPCS[prompt_i];
+        snprintf(l1, 40, "%s", n->n);
+        snprintf(l2, 44, "%s - %s", FB_STAGES[G.rel[prompt_i].stage], FB_CIRCLES[n->circle].n);
+    } else {
+        snprintf(l1, 40, "%s", FB_DISTRICTS[cur_dist].n);
+        snprintf(l2, 44, "START: MENU   A: TALK / ENTER");
     }
 }
 
@@ -495,132 +562,148 @@ static void hud_draw(float px, float pz)
 {
     u16 *fb = ui_back;
     static const char *const WD[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
-    char b[48];
+    char b[64];
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 4 + y / 40, 9 + y / 30));
-    fill_rect(fb, 0, 0, 256, 27, RGB15(4, 10, 16));
-    fill_rect(fb, 0, 27, 256, 28, RGB15(29, 23, 7));
-    draw_text_c(fb, font_big_bin, 128, 4, FB_SQ_NAME, RGB15(31, 26, 10));
+    fill_rect(fb, 0, 0, 256, 22, RGB15(4, 10, 16));
+    fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+    draw_text_c(fb, font_big_bin, 128, 2, FB_DISTRICTS[cur_dist].n, RGB15(31, 26, 10));
     draw_map(fb, px, pz);
-    sprintf(b, "%s %02d:%02d", WD[(fb_day_no - 1) % 7], fb_clock_min / 60, fb_clock_min % 60);
-    draw_text(fb, font_ui_bin, 122, 34, b, RGB15(31, 27, 10));
-    draw_text(fb, font_ui_bin, 122, 50, "YOU ARE IN", RGB15(15, 17, 23));
-    draw_text_fit(fb, font_big_bin, 186, 62, zone_at(px, pz), RGB15(31, 31, 31), 130);
-    draw_text(fb, font_ui_bin, 122, 90, FB_MAYA_FULL, RGB15(31, 16, 24));
-    draw_text(fb, font_ui_bin, 122, 102, FB_MAYA_CIRCLE, RGB15(23, 21, 14));
-    draw_text(fb, font_ui_bin, 122, 120, "D-PAD: WALK / TURN", RGB15(18, 20, 26));
-    draw_text(fb, font_ui_bin, 122, 132, "HOLD R: RUN", RGB15(18, 20, 26));
-    draw_text(fb, font_ui_bin, 122, 144, "START: MENU", RGB15(18, 20, 26));
-    fill_rect(fb, 6, 156, 250, 187, RGB15(29, 23, 7));
-    fill_rect(fb, 8, 158, 248, 185, RGB15(7, 9, 16));
-    char l1[40], l2[40];
+    sprintf(b, "%s %02d:%02d", WD[fb_weekday()], G.min / 60, G.min % 60);
+    draw_text(fb, font_ui_bin, 104, 38, b, RGB15(31, 27, 10));
+    sprintf(b, "$%d.%02d", G.money_c / 100, G.money_c % 100);
+    draw_text(fb, font_ui_bin, 104, 50, b, RGB15(12, 31, 14));
+    sprintf(b, "REP %d", G.rep_c / 100);
+    draw_text(fb, font_ui_bin, 172, 50, b, RGB15(31, 24, 10));
+    sprintf(b, "ENERGY %d", G.energy);
+    draw_text(fb, font_ui_bin, 104, 62, b, RGB15(20, 26, 31));
+    draw_text_fit(fb, font_ui_bin, 180, 74, zone_at(), RGB15(22, 22, 28), 140);
+    draw_text(fb, font_ui_bin, 104, 86, "CH.", RGB15(18, 20, 26));
+    { char cb[28]; snprintf(cb, sizeof cb, "%s", G.chapter < 8 ? FB_CHAPTERS[G.chapter].n : "STORY COMPLETE"); draw_text(fb, font_ui_bin, 124, 86, cb, RGB15(29, 22, 31)); }
+    fill_rect(fb, 6, 134, 250, 160, RGB15(29, 23, 7));
+    fill_rect(fb, 8, 136, 248, 158, RGB15(7, 9, 16));
+    draw_text_fit(fb, font_ui_bin, 128, 141, G.msg[0] ? G.msg : "WALK THE TOWN. TALK TO PEOPLE. MAKE BRACELETS.", RGB15(29, 26, 14), 232);
+    char l1[40], l2[44];
     prompt_text(l1, l2);
-    draw_text_fit(fb, font_ui_bin, 128, 163, l1, prompt ? RGB15(31, 27, 10) : RGB15(21, 22, 27), 232);
-    draw_text_fit(fb, font_ui_bin, 128, 174, l2, prompt ? RGB15(17, 24, 28) : RGB15(15, 17, 23), 232);
-    ui_flip(sub);
+    fill_rect(fb, 6, 162, 250, 189, RGB15(29, 23, 7));
+    fill_rect(fb, 8, 164, 248, 187, RGB15(20, 8, 14));
+    draw_text_fit(fb, font_ui_bin, 128, 168, l1, RGB15(31, 30, 31), 232);
+    draw_text_fit(fb, font_ui_bin, 128, 178, l2, RGB15(31, 22, 28), 232);
+    ui_flip(fb_sub);
 }
 
-static void draw_pause(void)
+// ---------------------------------------------------------------- interactions and the game loop
+static void handle_building(int bldg)
 {
-    u16 *fb = ui_back;
-    fill_rect(fb, 44, 54, 212, 140, RGB15(29, 23, 7));
-    fill_rect(fb, 47, 57, 209, 137, RGB15(6, 7, 13));
-    draw_text_c(fb, font_big_bin, 128, 62, "PAUSED", RGB15(31, 27, 10));
-    draw_text_c(fb, font_ui_bin, 128, 92, psel == 0 ? "> RESUME <" : "RESUME", psel == 0 ? RGB15(31, 27, 10) : RGB15(21, 22, 27));
-    draw_text_c(fb, font_ui_bin, 128, 108, psel == 1 ? "> BACK TO TITLE <" : "BACK TO TITLE", psel == 1 ? RGB15(31, 27, 10) : RGB15(21, 22, 27));
-    draw_text_c(fb, font_ui_bin, 128, 124, "UP/DOWN + A   START/B: RESUME", RGB15(16, 17, 23));
-    ui_flip(sub);
+    const FbBldg *b = &FB_BLDGS[bldg];
+    if (!strcmp(b->id, "bus") || !strcmp(b->id, "pier") || !strcmp(b->id, "station")) { screens_map(); return; }
+    if (fb_shop_kind_of_bldg(bldg)) { screens_shop(bldg); return; }
+    screens_building(bldg);
 }
 
-// ---------------------------------------------------------------- the square loop
-void world_run(u16 *subfb, int from_title)
+void world_run(void)
 {
-    sub = subfb;
-    float px = 0, pz = 22, pyaw = 180, camyaw = 180, walk = 0, speed = 0;
-    float maya_yaw = 35;
-    int quit = 0, last_prompt = -1, last_pi = -1, last_paused = 4;
-    paused = 0; psel = 0; prompt = PR_NONE; prompt_i = 0;
-    while (!quit) {
+    prompt = PR_NONE; prompt_i = 0;
+    fb_quit_to_title = 0;
+    memset(npc_vis, 0, sizeof npc_vis);
+    refresh_npcs();
+    fb_dbg_screen = 1;
+    int walk_t = 0, last_prompt = -1;
+    u16 last_msg_t = 0xFFFF;
+    while (!fb_quit_to_title) {
         frame++;
-        if ((frame & 31) == 0) { if (++fb_clock_min >= 1440) { fb_clock_min = 0; fb_day_no++; } }
+        fb_dbg_screen = 1;
+        if ((frame & 15) == 0) fb_advance(1);
+        if (G.msg_t) G.msg_t--;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
         int run = (kh & KEY_R) != 0;
-        if (paused) {
-            if (kd & (KEY_START | KEY_B)) { paused = 0; sfx(SFX_UI); }
-            else if (kd & (KEY_UP | KEY_DOWN)) { psel ^= 1; sfx(SFX_UI); }
-            else if (kd & KEY_A) { if (psel == 1) { quit = 1; sfx(SFX_OK); } else { paused = 0; sfx(SFX_UI); } }
-            speed = 0;
-        } else {
-            if (kd & KEY_START) { paused = 1; psel = 0; sfx(SFX_UI); }
-            else {
-                if (kh & KEY_LEFT) camyaw += 2.2f;
-                if (kh & KEY_RIGHT) camyaw -= 2.2f;
-                float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
-                float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
-                float dx = fx0 * pu, dz = fz0 * pu;
-                speed = 0;
-                if (dx || dz) {
-                    float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;
-                    float nx = px + dx / l * sp, nz = pz + dz / l * sp;
-                    if (!blocked(nx, pz)) px = nx;
-                    if (!blocked(px, nz)) pz = nz;
-                    float ty = atan2f(dx, dz) * 57.3f, d2 = ty - pyaw;
-                    while (d2 > 180) d2 -= 360;
-                    while (d2 < -180) d2 += 360;
-                    pyaw += d2 * 0.3f;
-                    speed = sp; walk += run ? 0.32f : 0.2f;
-                }
-                // the prompt: a shop door, Maya, the south gate or the east road
-                prompt = PR_NONE; prompt_i = 0;
-                for (int i = 0; i < FB_BLDG_N; i++) {
-                    const FbBldgDef *b = &FB_BLDGS[i];
-                    float ddx = (b->x0 + b->x1) * 0.5f - px, ddz = (b->face == 0 ? b->z1 + 0.9f : b->z0 - 0.9f) - pz;
-                    if (ddx * ddx + ddz * ddz < 4.4f) { prompt = PR_BLDG; prompt_i = i; }
-                }
-                { float mdx = px - MAYA_X, mdz = pz - MAYA_Z; if (mdx * mdx + mdz * mdz < 5.8f && prompt == PR_NONE) prompt = PR_MAYA; }
-                if (prompt == PR_NONE && px > 28.6f && pz > 1.4f && pz < 6.6f) prompt = PR_EAST;
-                if (prompt == PR_NONE && pz > 30.0f && fabsf(px) < 3.0f) prompt = PR_SOUTH;
-                if (kd & KEY_A) { if (prompt != PR_NONE) sfx(SFX_BELL); else sfx(SFX_UI); }
+        float px = G.px, pz = G.pz, camyaw = G.yaw;
+        if (kh & KEY_LEFT) camyaw += 2.2f;
+        if (kh & KEY_RIGHT) camyaw -= 2.2f;
+        float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
+        float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
+        float dx = fx0 * pu, dz = fz0 * pu, speed = 0;
+        if (dx || dz) {
+            float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;
+            float nx = px + dx / l * sp, nz = pz + dz / l * sp;
+            if (!blocked(nx, pz)) px = nx;
+            if (!blocked(px, nz)) pz = nz;
+            walk_t++; speed = sp;
+        }
+        G.px = px; G.pz = pz; G.yaw = camyaw;
+        // what is close enough to use?
+        prompt = PR_NONE; prompt_i = 0;
+        {
+            float best = 1e9f;
+            const FbDistrict *D = &FB_DISTRICTS[cur_dist];
+            for (int i = 0; i < D->bn; i++) {
+                const FbBldg *b = &FB_BLDGS[D->b0 + i];
+                float ddx = b->doorx - px, ddz = b->doorz - pz, d2 = ddx * ddx + ddz * ddz;
+                if (d2 < 5.3f && d2 < best) { best = d2; prompt = PR_BLDG; prompt_i = D->b0 + i; }
+            }
+            for (int i = 0; i < FB_NPC_N; i++) {
+                if (!npc_vis[i]) continue;
+                float ddx = npc_x[i] - px, ddz = npc_z[i] - pz, d2 = ddx * ddx + ddz * ddz;
+                if (d2 < 4.2f && d2 < best) { best = d2; prompt = PR_NPC; prompt_i = i; }
             }
         }
-        // follow camera: 7.5 m behind the player and 4.8 m up, pulled in when a wall is in the way
-        float scy = sinf(camyaw / 57.3f), ccy = cosf(camyaw / 57.3f);
-        float dist = 7.5f, camx = px - scy * dist, camz = pz - ccy * dist;
-        {   // pull the camera in at the first solid on the way back (not only at the end point), so it never
-            // rests inside a stall or a wall; it also stays north of the welcome arch
+        // draw the 3D town
+        {
+            float scy = sinf(camyaw / 57.3f), ccy = cosf(camyaw / 57.3f);
+            float dist = 7.5f;
             for (float d = 0.25f; d <= 7.5f; d += 0.25f) {
                 float tx = px - scy * d, tz = pz - ccy * d;
-                if (blocked(tx, tz) || (fabsf(tx) < 4.3f && tz > 30.7f)) { dist = d - 0.3f; if (dist < 1.2f) dist = 1.2f; break; }
+                if (blocked(tx, tz)) { dist = d - 0.3f; if (dist < 1.2f) dist = 1.2f; break; }
             }
-            camx = px - scy * dist; camz = pz - ccy * dist;
-        }
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-        gluLookAt(camx * SC, 4.8f * SC, camz * SC, (px + scy * 4.0f) * SC, 2.2f * SC, (pz + ccy * 4.0f) * SC, 0, 1, 0);
-        draw_square(camx, camz, scy, ccy);
-        lights_on();
-        Pose pp; walk_pose(&pp, walk, speed, run);
-        wr_lod = 1;
-        draw_wrestler(&fb_player_look, px, pz, pyaw, &pp, 2);
-        {   // Maya turns toward the player when they come close; she stands by the park corner for now (talk is FB-4)
-            float mdx = px - MAYA_X, mdz = pz - MAYA_Z, md = sqrtf(mdx * mdx + mdz * mdz);
-            if (md < 3.2f) {
-                float ty = atan2f(mdx, mdz) * 57.3f, dd = ty - maya_yaw;
-                while (dd > 180) dd -= 360;
-                while (dd < -180) dd += 360;
-                maya_yaw += dd * 0.15f;
+            float camx = px - scy * dist, camz = pz - ccy * dist;
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+            gluLookAt(camx * SC, 4.4f * SC, camz * SC, (px + scy * 4.0f) * SC, 1.8f * SC, (pz + ccy * 4.0f) * SC, 0, 1, 0);
+            draw_district(camx, camz, scy, ccy);
+            lights_on();
+            Pose pp; walk_pose(&pp, walk_t * 0.2f, speed, run);
+            wr_lod = 2;   // lean street body for everyone in town (LOD 0/1 are the close-up arena models)
+            draw_wrestler(&fb_player_look, px, pz, 180.0f - camyaw + 180.0f, &pp, 2);
+            for (int i = 0; i < FB_NPC_N; i++) {
+                if (!npc_vis[i]) continue;
+                float ddx = px - npc_x[i], ddz = pz - npc_z[i], md = sqrtf(ddx * ddx + ddz * ddz);
+                if (md > 26.0f) continue;
+                if (ddx * scy + ddz * ccy < -6.0f && md > 5.0f) continue;   // behind the camera
+                float yaw = atan2f(ddx, ddz) * 57.3f;   // always face the player, like a friendly town
+                if (yaw > 180) yaw -= 360;
+                if (yaw < -180) yaw += 360;
+                int li = -1; for (int k = 0; k < nlooks; k++) if (look_owner[k] == i) li = k;
+                if (li < 0) continue;
+                Pose mp; walk_pose(&mp, 0, 0, 0);
+                mp.torso = 3 + sinf(frame * 0.05f + i) * 1.5f;
+                mp.sh[0] = 4; mp.sh[1] = 4; mp.roll[0] = mp.roll[1] = 8;
+                wr_lod = 2;
+                draw_wrestler(&npc_looks[li], npc_x[i], npc_z[i], yaw, &mp, 3);
             }
-            Pose mp; walk_pose(&mp, 0, 0, 0);
-            mp.torso = 3 + sinf(frame * 0.05f) * 2;
-            draw_wrestler(&fb_maya_look, MAYA_X, MAYA_Z, maya_yaw, &mp, 3);
+            wr_lod = 0;
         }
-        wr_lod = 0;
-        fb_dbg_px = px; fb_dbg_pz = pz; fb_dbg_yaw = camyaw; fb_dbg_prompt = prompt;
+        fb_dbg_px = px; fb_dbg_pz = pz; fb_dbg_yaw = camyaw; fb_dbg_prompt = prompt; fb_dbg_prompt_i = prompt_i;
         sky_now();
         glFlush(0);
         swiWaitForVBlank();
-        if (paused) { draw_pause(); }
-        else if (last_paused == 1 || ((frame & 7) == 0) || prompt != last_prompt || prompt_i != last_pi) hud_draw(px, pz);
-        last_paused = paused; last_prompt = prompt; last_pi = prompt_i;
+        if ((frame & 1) == 0 || prompt != last_prompt || G.msg_t != last_msg_t) { hud_draw(px, pz); last_prompt = prompt; last_msg_t = G.msg_t; }
+        else ui_flip(fb_sub);
+        // input: interact or open the phone menu
+        if (kd & KEY_START) {
+            screens_phone();
+            if (fb_quit_to_title) break;
+            if ((int)G.district != cur_dist) { world_enter(G.district, 0, 8.2f, 180); }
+            else build_looks(cur_dist);
+            refresh_npcs();
+        } else if (kd & KEY_A) {
+            if (prompt == PR_BLDG) { sfx(SFX_BELL); handle_building(prompt_i); }
+            else if (prompt == PR_NPC) { sfx(SFX_UI); screens_npc(prompt_i); }
+            if (fb_quit_to_title) break;
+            if ((int)G.district != cur_dist) { world_enter(G.district, G.px, G.pz, G.yaw); }
+            else build_looks(cur_dist);
+            refresh_npcs();
+        }
+        if ((frame & 63) == 0) refresh_npcs();
     }
+    fb_dbg_screen = 0;
     glClearColor(6, 9, 14, 31);
 }

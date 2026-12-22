@@ -6,6 +6,9 @@
 // Memphis Sigil music ROM (copied from ds/engine/sigil/source).
 // Sound goes through the town's ARM7 mailbox (snd.c): channels 0-7 carry the eight rows.
 #include "icw.h"
+#include <fat.h>
+#include <nds/arm9/dldi.h>
+#include <sys/stat.h>
 #include <string.h>
 #include <stdio.h>
 #include "synth.h"
@@ -29,7 +32,8 @@ static Proj P;
 static int8_t wav[80000] __attribute__((aligned(32)));
 static int wavoff[SY_N];
 static int playing, step, acc, flash[8], editpat;
-static int view808, selrow, grv;
+static int view, selrow, grv;                               // view: 0 SEQ - 1 808 BASS - 2 TRACKS
+enum { V_SEQ, V_808, V_FILES };
 static int msg_t;
 static char msg[40];
 static u16 *fb;
@@ -46,6 +50,104 @@ static const uint8_t KIT_SND[4][8] = {
 };
 static const char *const KIT_NAME[MS_KITS] = { "GRAVEYARD", "CASSETTE", "HOLLOW", "CLUB" };
 
+// ---------------------------------------------------------------- tracks: the same .msig files the music ROM writes
+// fat:/MEMPHIS_SIGIL/PROJECTS/SONG_001..008.msig - a track saved in the Memphis Sigil ROM loads here, and the
+// other way round. Without an SD card (no DLDI) the eight slots still work for this run in RAM.
+#define MS_TRACKS 8
+static uint8_t ramtrk[MS_TRACKS][MS_SIZE + 16];
+static int ramlen[MS_TRACKS];
+static char trkname[MS_TRACKS][16];
+static int trkused[MS_TRACKS];
+static int trkslot, sd_state;                               // sd_state: 0 untried, 1 SD works, -1 no SD
+static u16 *subfb;                                          // the bottom screen's own memory, for the on-screen keyboard
+static void say(const char *s);
+static void transport(int on);
+static void room_draw(void);
+static int sd_ok(void)
+{
+    if (!sd_state) {
+        dldiSetMode(DLDI_MODE_ARM9);
+        sd_state = fatInitDefault() ? 1 : -1;
+        if (sd_state > 0) { mkdir("fat:/MEMPHIS_SIGIL", 0777); mkdir("fat:/MEMPHIS_SIGIL/PROJECTS", 0777); }
+    }
+    return sd_state > 0;
+}
+static void trk_path(char *o, int n, const char *ext) { sprintf(o, "fat:/MEMPHIS_SIGIL/PROJECTS/SONG_%03d%s", n + 1, ext); }
+static int trk_read(const char *p, Proj *t)
+{
+    FILE *f = fopen(p, "rb"); if (!f) return 9;
+    static uint8_t b[MS_SIZE + 16]; int n = fread(b, 1, sizeof b, f); fclose(f); return ms_unpack(t, b, n);
+}
+static void trk_name(int i, const Proj *t)
+{
+    trkused[i] = 1;
+    snprintf(trkname[i], 16, "%.15s", t->name);
+}
+static void trk_scan(void)
+{
+    for (int i = 0; i < MS_TRACKS; i++) {
+        Proj t; trkused[i] = 0; trkname[i][0] = 0;
+        if (sd_ok()) {
+            char p[64]; trk_path(p, i, ".msig");
+            if (!trk_read(p, &t)) { trk_name(i, &t); continue; }
+            trk_path(p, i, ".bak");
+            if (!trk_read(p, &t)) { trk_name(i, &t); continue; }
+        }
+        if (ramlen[i] && !ms_unpack(&t, ramtrk[i], ramlen[i])) trk_name(i, &t);
+    }
+}
+static void after_load(void)
+{
+    if (P.kit >= MS_KITS) P.kit = 0;
+    P.tape = 0;                                                 // no tape deck in this room yet
+    int m = P.master; if (m > 127) m = 127;
+    snd_master(m);
+}
+static void trk_save(int n)
+{
+    static uint8_t b[MS_SIZE + 16];
+    int len = ms_pack(&P, b);
+    memcpy(ramtrk[n], b, len); ramlen[n] = len;
+    trkused[n] = 1; snprintf(trkname[n], 16, "%.15s", P.name);
+    if (!sd_ok()) { say("SAVED - THIS RUN ONLY"); return; }
+    char p[64], tmp[64], bak[64]; trk_path(p, n, ".msig"); trk_path(tmp, n, ".tmp"); trk_path(bak, n, ".bak");
+    FILE *f = fopen(tmp, "wb"); if (!f) { say("SD WRITE ERROR"); return; }
+    int w = fwrite(b, 1, len, f); fclose(f);
+    if (w != len) { remove(tmp); say("SD WRITE ERROR"); return; }
+    Proj chk; if (trk_read(tmp, &chk)) { remove(tmp); say("VERIFY FAILED"); return; }   // check before replacing the good file
+    remove(bak); rename(p, bak); if (rename(tmp, p)) { say("SD WRITE ERROR"); return; }
+    say("SAVED TO SD");
+}
+static void trk_load(int n)
+{
+    transport(0);
+    Proj t; int ok = 0, p2, r, s;
+    if (sd_ok()) {
+        char p[64]; trk_path(p, n, ".msig");
+        if (!trk_read(p, &t)) ok = 1;
+        else { trk_path(p, n, ".bak"); if (!trk_read(p, &t)) ok = 1; }
+    }
+    if (!ok && ramlen[n] && !ms_unpack(&t, ramtrk[n], ramlen[n])) ok = 1;
+    if (!ok) { say("NOTHING IN THAT SLOT"); return; }
+    P = t; after_load();
+    // the SEQ grid here shows 16 steps; a 32-step track from the music ROM keeps its first 16
+    int longp = 0;
+    for (p2 = 0; p2 < MS_PATS && !longp; p2++) {
+        for (r = 0; r < 8 && !longp; r++) for (s = 16; s < 32; s++) if (P.pat[p2][r][s]) { longp = 1; break; }
+        for (s = 16; s < 32; s++) if (P.mel[p2][s] != MS_MEL_REST && P.mel[p2][s] < MS_MEL) longp = 1;
+    }
+    say(longp ? "LOADED - 16 STEP VIEW" : "LOADED");
+}
+static void rename_track(void)
+{
+    char nm[16];
+    strncpy(nm, P.name, 15); nm[15] = 0;
+    if (keyboard(subfb, nm, 15, "TRACK NAME", room_draw)) {
+        strncpy(P.name, nm, 15); P.name[15] = 0;
+        say("TRACK RENAMED");
+    }
+}
+
 static int rnd(void) { rngs ^= rngs << 13; rngs ^= rngs >> 17; rngs ^= rngs << 5; return rngs & 0x7fffffff; }
 static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msg_t = 150; }
 static void kit_apply(int k) { if (k < 0 || k >= MS_KITS) k = 0; P.kit = (uint8_t)k; for (int r = 0; r < 8; r++) P.snd[r] = KIT_SND[k][r]; }
@@ -57,6 +159,7 @@ static void default_project(void)
     memset(&P, 0, sizeof P);
     strcpy(P.name, "CRYPT SESSION");
     P.bpm = 92; P.swing = 3; P.master = 110; P.npat = MS_PATS; P.bassnote = 33; P.tape = 0; P.bassv = 0xFF;
+    memset(P.mel, MS_MEL_REST, sizeof P.mel);                   // no melody layer here yet: keep it empty for the music ROM
     kit_apply(0);
     for (int r = 0; r < 8; r++) { P.vol[r] = 100; P.pitch[r] = 0; }
     P.vol[0] = 118; P.vol[3] = 80; P.vol[5] = 70; P.vol[7] = 115;
@@ -151,25 +254,34 @@ static void draw_bottom(void)
 {
     char b[48];
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
-    btn(2, 0, 34, 15, "SEQ", !view808);
-    btn(38, 0, 44, 15, "808 BASS", view808);
-    if (view808) {
-        btn(86, 0, 34, 15, "OCT-", 0); btn(122, 0, 34, 15, "OCT+", 0);
-        note_name(P.bassnote, b); char c[64]; sprintf(c, "ROOT %s", b); draw_text(fb, font_ui_bin, 162, 4, c, C_GOLD);
+    btn(2, 0, 32, 15, "SEQ", view == V_SEQ);
+    btn(36, 0, 40, 15, "808", view == V_808);
+    if (view == V_SEQ) {
+        btn(78, 0, 32, 15, "KIT", 0);
+        draw_text_fit(fb, font_ui_bin, 146, 4, KIT_NAME[P.kit], C_GOLDH, 68);
+    } else if (view == V_808) {
+        btn(78, 0, 34, 15, "OCT-", 0); btn(114, 0, 34, 15, "OCT+", 0);
+        note_name(P.bassnote, b); draw_text(fb, font_ui_bin, 152, 4, b, C_GOLD);
     } else {
-        sprintf(b, "KIT %s", KIT_NAME[P.kit]);
-        btn(86, 0, 102, 15, b, 0);
+        draw_text_c(fb, font_ui_bin, 146, 4, "TRACKS", C_SILV);
     }
-    btn(216, 0, 38, 15, "OUT", 0);
+    btn(184, 0, 34, 15, "FILES", view == V_FILES);
+    btn(220, 0, 34, 15, "OUT", 0);
 
+    if (view == V_FILES) {
+        draw_text(fb, font_ui_bin, 4, 21, "TRACK LIST", C_GOLD);
+        const char *st = sd_ok() ? "SD CARD" : "THIS RUN ONLY";
+        draw_text(fb, font_ui_bin, 252 - text_width(font_ui_bin, st), 21, st, sd_ok() ? C_SILV : C_GOLDH);
+    } else {
     btn(2, 17, 50, 16, playing ? "STOP" : "PLAY", playing);
     btn(54, 17, 18, 16, "-", 0);
     sprintf(b, "%d BPM", P.bpm); draw_text_c(fb, font_ui_bin, 94, 21, b, C_GOLDH);
     btn(118, 17, 18, 16, "+", 0);
     for (int i = 0; i < MS_PATS; i++) { char l[2] = { (char)('A' + i), 0 }; btn(140 + i * 23, 17, 21, 16, l, editpat == i); }
+    }
 
     int cur = playing ? step : -1;
-    if (!view808) {
+    if (view == V_SEQ) {
         for (int r = 0; r < 8; r++) {
             int y = 36 + r * 14;
             fill_rect(fb, 0, y, 30, y + 13, r == selrow ? C_PURPH : C_CHAR);
@@ -184,7 +296,7 @@ static void draw_bottom(void)
                 }
             }
         }
-    } else {
+    } else if (view == V_808) {
         for (int k = 12; k >= 0; k--) {
             int y = 36 + (12 - k) * 8, midi = P.bassnote + k;
             int blk = midi % 12 == 1 || midi % 12 == 3 || midi % 12 == 6 || midi % 12 == 8 || midi % 12 == 10;
@@ -196,27 +308,63 @@ static void draw_bottom(void)
                 if (s == cur) fill_rect(fb, x, y, x + 13, y + 1, C_WHITE);
             }
         }
+    } else {
+        for (int i = 0; i < MS_TRACKS; i++) {
+            int y = 36 + i * 14, on = i == trkslot;
+            fill_rect(fb, 2, y, 150, y + 13, on ? C_PURPH : C_CHAR);
+            fill_rect(fb, 2, y, 150, y + 1, on ? C_GOLD : C_PURP);
+            fill_rect(fb, 2, y + 12, 150, y + 13, on ? C_GOLD : C_PURP);
+            fill_rect(fb, 2, y, 3, y + 13, on ? C_GOLD : C_PURP);
+            fill_rect(fb, 149, y, 150, y + 13, on ? C_GOLD : C_PURP);
+            sprintf(b, "%02d", i + 1); draw_text(fb, font_ui_bin, 7, y + 3, b, on ? C_GOLDH : C_GOLD);
+            if (trkused[i]) draw_text_fit(fb, font_ui_bin, 98, y + 3, trkname[i][0] ? trkname[i] : "SAVED", on ? C_GOLDH : C_SILV, 96);
+            else draw_text(fb, font_ui_bin, 30, y + 3, "EMPTY", C_CHAR2);
+            btn(154, y, 48, 13, "SAVE", 0);
+            btn(206, y, 48, 13, "LOAD", 0);
+        }
     }
+    if (view == V_FILES) {
+        btn(2, 152, 84, 16, "NEW TRACK", 0);
+        btn(90, 152, 80, 16, "NAME", 0);
+        draw_text_fit(fb, font_ui_bin, 216, 156, P.name[0] ? P.name : "UNTITLED", C_GOLDH, 74);
+        draw_text_fit(fb, font_ui_bin, 128, 175, msg_t > 0 ? msg : "TAP SAVE OR LOAD", C_GOLDH, 240);
+    } else {
     btn(2, 152, 46, 16, "GRV-", 0); btn(50, 152, 46, 16, "GRV+", 0);
     sprintf(b, "M01 %02d", grv + 1); draw_text(fb, font_ui_bin, 100, 156, b, C_GOLD);
     btn(142, 152, 52, 16, "CLEAR", 0); btn(196, 152, 56, 16, "RANDOM", 0);
     btn(2, 171, 44, 16, "SWG-", 0); btn(48, 171, 44, 16, "SWG+", 0);
     sprintf(b, "SWG %d", P.swing); draw_text(fb, font_ui_bin, 96, 175, b, C_SILV);
     draw_text_fit(fb, font_ui_bin, 195, 175, msg_t > 0 ? msg : "TAP A CELL TO SET IT", C_GOLDH, 112);
+    }
 }
 // returns 1 when the screen needs a redraw, 2 when OUT was tapped
 static int handle_tap(int x, int y)
 {
     if (y < 16) {
-        if (hit(2, 0, 34, 15, x, y)) { view808 = 0; return 1; }
-        if (hit(38, 0, 44, 15, x, y)) { view808 = 1; return 1; }
-        if (view808) {
-            if (hit(86, 0, 34, 15, x, y)) { if (P.bassnote > 21) P.bassnote -= 12; return 1; }
-            if (hit(122, 0, 34, 15, x, y)) { if (P.bassnote < 57) P.bassnote += 12; return 1; }
-        } else if (hit(86, 0, 102, 15, x, y)) {
-            kit_apply((P.kit + 1) % MS_KITS); say(KIT_NAME[P.kit]); return 1;
+        if (hit(2, 0, 32, 15, x, y)) { view = V_SEQ; return 1; }
+        if (hit(36, 0, 40, 15, x, y)) { view = V_808; return 1; }
+        if (hit(184, 0, 34, 15, x, y)) { if (view != V_FILES) trk_scan(); view = V_FILES; return 1; }
+        if (hit(220, 0, 34, 15, x, y)) return 2;
+        if (view == V_SEQ) {
+            if (hit(78, 0, 32, 15, x, y)) { kit_apply((P.kit + 1) % MS_KITS); say(KIT_NAME[P.kit]); return 1; }
+        } else if (view == V_808) {
+            if (hit(78, 0, 34, 15, x, y)) { if (P.bassnote > 21) P.bassnote -= 12; return 1; }
+            if (hit(114, 0, 34, 15, x, y)) { if (P.bassnote < 57) P.bassnote += 12; return 1; }
         }
-        if (hit(216, 0, 38, 15, x, y)) return 2;
+        return 0;
+    }
+    if (view == V_FILES) {
+        if (y >= 36 && y < 148) {
+            int i = (y - 36) / 14;
+            if (x >= 2 && x < 150) { trkslot = i; return 1; }
+            if (hit(154, 36 + i * 14, 48, 13, x, y)) { trkslot = i; trk_save(i); return 1; }
+            if (hit(206, 36 + i * 14, 48, 13, x, y)) { trkslot = i; trk_load(i); return 1; }
+            return 0;
+        }
+        if (y >= 152 && y < 168) {
+            if (hit(2, 152, 84, 16, x, y)) { transport(0); default_project(); grv = 0; snd_master(P.master); say("NEW TRACK"); return 1; }
+            if (hit(90, 152, 80, 16, x, y)) { transport(0); rename_track(); return 1; }
+        }
         return 0;
     }
     if (y >= 17 && y < 33) {
@@ -226,7 +374,7 @@ static int handle_tap(int x, int y)
         for (int i = 0; i < MS_PATS; i++) if (hit(140 + i * 23, 17, 21, 16, x, y)) { editpat = i; say("PATTERN"); return 1; }
         return 0;
     }
-    if (!view808) {
+    if (view == V_SEQ) {
         if (y >= 36 && y < 148) {
             int r = (y - 36) / 14, s = (x - 31) / 14;
             if (x < 30) { selrow = r; fire(r, 110, r == 7 ? P.bassnote - SY_ROOT_MIDI : 0); return 1; }
@@ -351,6 +499,7 @@ void studio_run(u16 *sub, int player)
     int dimWas = night_dim;
     night_dim = 0;                                               // the studio has its own light: no street dimming
     fb = ui_back;
+    subfb = sub;
     if (!inited) {
         for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
         draw_text_c(fb, font_big_bin, 128, 62, "CRYPT STUDIO", RGB15(31, 26, 8));
@@ -360,7 +509,7 @@ void studio_run(u16 *sub, int player)
         int off = 0;
         for (int i = 0; i < SY_N; i++) { wavoff[i] = off; off += (sy_render(i, wav + off) + 3) & ~3; }
         DC_FlushRange(wav, sizeof wav);
-        default_project(); grv = 0; inited = 1;
+        default_project(); grv = 0; trk_scan(); inited = 1;
     }
     tSign = load_pal16(fa_crypt_bin, 128, 64);
     snd_master(P.master);

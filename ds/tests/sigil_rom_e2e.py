@@ -27,12 +27,12 @@ tap(160, 6, 4); run(4); tap(30, 92); run(4); tap(20, 6, 4); run(4)          # FI
 tap(209, 180); run(4); g2 = botgrid(shot()); chk('CLR empties the pattern', g2 != g1 and len(set(g2)) < len(set(g0)))
 tap(160, 6, 4); run(4); tap(95, 92); run(4); tap(20, 6, 4); run(6); g3 = botgrid(shot()); chk('LOAD restores exactly the saved pattern', g3 == g1)
 # TAPE tab: six tracks, unlock message, tape deck
-tap(187, 6, 4); run(4); t0 = shot().crop((0, 192 + 130, 256, 192 + 152)).tobytes()
+tap(187, 6, 4); run(4); t0 = shot().crop((0, 192 + 100, 256, 192 + 145)).tobytes()
 for i in range(6):
-    tap(3 + (i % 3) * 84 + 40, 18 + 12 + (i // 3) * 34 + 15, 4); run(2); tap(31, 107, 6); run(4)
-t1 = shot().crop((0, 192 + 130, 256, 192 + 152)).tobytes(); chk('six tracks saved -> MIXTAPE COMPLETE message appears', t0 != t1)
-cols = shot().crop((0, 192 + 18 + 118, 130, 192 + 18 + 128)).getcolors(5000); chk('complete text drawn in gold', any(c[1][0] > 150 and c[1][2] < 120 for c in cols if c[0] > 3))
-d0 = shot().crop((0, 192 + 118, 256, 192 + 133)).tobytes(); tap(27 + 2 * 50, 125, 6); run(4); d1 = shot().crop((0, 192 + 118, 256, 192 + 133)).tobytes(); chk('tape deck WORN selects (button highlights)', d0 != d1)
+    tap(3 + (i % 3) * 84 + 40, 18 + 12 + (i // 3) * 30 + 14, 4); run(2); tap(22, 99, 6); run(4)
+t1 = shot().crop((0, 192 + 100, 256, 192 + 145)).tobytes(); chk('six tracks saved -> MIXTAPE COMPLETE message appears', t0 != t1)
+cols = shot().crop((0, 192 + 18 + 108, 130, 192 + 18 + 116)).getcolors(5000); chk('complete text drawn in gold', any(c[1][0] > 150 and c[1][2] < 120 for c in cols if c[0] > 3))
+d0 = shot().crop((0, 192 + 108, 256, 192 + 123)).tobytes(); tap(124, 115, 6); run(4); d1 = shot().crop((0, 192 + 108, 256, 192 + 123)).tobytes(); chk('tape deck WORN selects (button highlights)', d0 != d1)
 key(Keys.KEY_X); run(240); chk('still sequencing through the worn tape', m.read_long(0x02FFF818) > 0 and m.read_long(0x02FFF814) > w1); key(Keys.KEY_X)
 # KEYS tab: stylus on a key posts a looped-sample command to the ARM7; BASS records into the pattern; Bone Sampler pads fire one-shots
 key(Keys.KEY_X); run(4)
@@ -58,8 +58,8 @@ tap(135, 133, 4); run(4)                                           # BACK to hub
 tap(60, 140, 4); run(2)                                            # MAIN MENU
 tap(128, 52, 4); run(8)                                            # FREE STUDIO
 emu.input.keypad_add_key(keymask(Keys.KEY_DOWN)); run(380); emu.input.keypad_rm_key(keymask(Keys.KEY_DOWN)); run(4)
-tap(187, 6, 4); run(4); tap(27 + 2 * 50, 125, 6); run(4)           # TAPE tab, WORN
-tap(43, 45, 4); run(2); tap(31, 107, 6); run(4)                    # re-save into TRACK 01
+tap(187, 6, 4); run(4); tap(124, 115, 6); run(4)           # TAPE tab, WORN
+tap(43, 44, 4); run(2); tap(22, 99, 6); run(4)                    # re-save into TRACK 01
 tap(160, 6, 3); run(2); tap(220, 92, 4); run(6); tap(128, 85, 4); run(6)
 tap(60, 82, 4); run(6); tap(60, 33, 4); run(4); tap(20, 112, 4); run(4); tap(50, 133, 4); run(6); a2 = reg(140, 190)
 chk('FIGHT with an 85 BPM worn-tape track wins (gold WIN text)', hasc(a2, lambda c: c[0] > 200 and c[1] > 160 and c[2] < 140))

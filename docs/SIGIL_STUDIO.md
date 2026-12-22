@@ -105,6 +105,17 @@ v1-v3 files still load with defaults; out-of-range v4 fields clamp. The same `ms
   256-byte chunks with VBlank waits and verifies by reading back. Without flash (or in the headless emulator)
   takes are mirrored in `voc_ram[2][VOC_MAXBYTES]` and the header says `RAM 2`.
 
+## Gear modes (P1 handoff)
+
+- **Triplet grid (`SEQ`).** The `16TH` / `12TRP` button switches the sequencer between 16 steps of 24 ticks and 12 steps of 32 ticks per bar (both 384 ticks at 96 PPQ), so the bar stays the same length and the hats get a triplet feel. `grid_mode` is saved in v4. The top screen shows the 12 cells and `12T GRID`.
+- **Roll (`SEQ`).** `ROLL` arms the DR-660-style stutter: every closed-hat hit plays three extra hits, 12 ticks apart (32nd notes) in straight grid or 16 ticks apart in triplet grid. `ROLL` is a live performance switch (not stored in v4).
+- **808 cowbell scale lock (`MEL`).** `CBEL OFF / CBEL MIN / CBEL PHR` switches the melody voice to the pitched 808 cowbell sample and locks the note rows to C natural minor or C phrygian; tapping a row snaps to the nearest scale note and dimmed rows are out of scale. `mel_cb` is a live switch (not stored in v4).
+- **808 decay (`MIX`).** `- / +` around `808 DEC` sets `SHRT` (4,000 samples), `MID` (9,000) or `LONG` (full 808 sample): short punch vs sustained sub-boom on row 7 (both the 808 sample and the pattern bass voices get shorter note lengths). `bass_decay` is a live knob (not stored in v4).
+- **Grit (`MIX`).** `GRIT OFF / GRIT 12B / GRIT 8B` cycles `grit_mode` and re-renders the drum and key buffers with integer bit-shift quantisation (6 bits for 12B, 4 bits for 8B) plus 2-sample hold (22050 -> 11025 Hz). `grit_mode` is saved in v4.
+- **Screwed master speed (`TPE`).** `SPD 100 / SPD 85 / SPD 75` cycles `screwed_speed`: the sequencer timer, drum/bass/melody/keys/sampler playback rates and the vocal take playback all scale by the same percentage, so tempo and pitch move together. `screwed_speed` is saved in v4.
+- **Tape DSP (`TPE`).** CLEAN / WARM / WORN / RADIO / DEAD now apply per-mode drive gain, soft-clip saturation knee, low-pass smoothing, a gentle deterministic hiss floor, quantisation, and slow wow/flutter via the sine LUT (WORN and DEAD wobble the most). `tape` is saved in v2+.
+- **Row FX sends (`MIX`).** Each of the 8 rows has a level bar, a Tape Dirt send bar (upper nibble) and a Slapback send bar (lower nibble). Tape Dirt plays an overdriven copy of the row sample on channel 12 at the send level; Slapback schedules two echoes on channel 11 (19 and 37 ticks later). `row_fx_send[8]` is saved in v4.
+
 ## What is tested, and what is not
 
 - `ds/tests/test_sigil_c.c` - 42 host checks: v4 round trip byte for byte, every field including vocal/gear
@@ -119,10 +130,21 @@ v1-v3 files still load with defaults; out-of-range v4 fields clamp. The same `ms
   (1.5 S 5K), LOAD -> `TAKE LOADED` (6.9 S 20K), REV and PIT- update (P-3, REV), trim 0.0-58.0, PLAY posts a
   channel-10 command. Screens in `ds/artifacts/memphis_sigil/screens/memphis_sigil_voc_*.png`. The Hollow was
   rebuilt with the same v4 `msig.h` (`hollow_world.nds`).
+- **Gear modes seen in headless DeSmuME (22 Dec 2026).** SEQ: `16TH` -> `12TRP` reads `P.grid_mode=1`, step runs 0..11
+  (vs 0..15 straight) and playback commands over 180 frames drop from 46 to 38; `ROLL` reads `roll_on=1` and
+  playback commands rise to 106. TAPE: `SPD` cycles `screwed_speed` 0/1/2; WORN/RADIO redraw the tape strip and the
+  wav buffer hash changes from CLEAN while `wavd` stays dirty. MIX: `GRIT` cycles 0/1/2 and changes both `wav`
+  and `kw` hashes (OFF restores CLEAN); decay `+/-` changes the 808 decay (2/1/0); dragging row 0 gives
+  `D12 E13` (`0xCD`) and row 1 gives `E13` (`0x0D`), and playback with sends adds echo/dirt commands (62 vs 46
+  over 180 frames). MEL: `CBEL` cycles 0/1/2, row C4 enters note 0 then rest then note 0 with cowbell. FIL: save
+  slot 0, NEW, LOAD restores grid 1, grit 2, speed 1 and sends `0xCD 0x0D`. Screens in
+  `ds/artifacts/memphis_sigil/screens/memphis_sigil_gear_*.png`. `ds/tests/test_gear_c.c` 18/0.
 - **Not verified:** cart Flash erase/write/verify on a real type-3 chip, real DS microphone audio (headless
   DeSmuME feeds an emulated mic), sound by ear, RG DS Plus / DraStic, and a full `ds/tests/sigil_rom_e2e.py`
   run (paths and tab coordinates updated, not re-run).
 
-Not built: the rest of the handoff spec's P1-P3 items - triplet/grit/screwed/decay/roll gear features and
-row FX send UI, the Hollow campaign, WAV renderer and editor parity for v4 vocals; melody polyphony, sample
-chopping, and Crypt Studio reaching the new VOC tab (it shares the file format only).
+Not built: the rest of the handoff spec's P2-P3 items - the Hollow campaign, WAV renderer and editor parity for
+the melody layer and v4 vocals; melody polyphony, sample chopping, mute/solo in MIX, Crypt Studio reaching the
+new gear/VOC tabs (it shares the file format only). The 808 decay, ROLL and MEL cowbell switches are live
+performance controls because the v4 format has no fields for them; triplet, grit, screwed speed and row FX sends
+persist in v4.

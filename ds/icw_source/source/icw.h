@@ -192,6 +192,13 @@ void story_run(u16 *sub, int player);
 void house_run(u16 *sub, int player);
 void jabroni_hawk(u16 *sub, int player);   // the whole skater, straight from the main menu
 void intro_run(u16 *sub);
+/* boot cutscene pieces: the town street (world.c) and the cabinet attract screens (arcade.c) */
+void town_intro_begin(int player, int district);
+void town_intro_draw(int t, int total);
+void town_intro_end(void);
+void arcade_demo_begin(int cab);
+void arcade_demo_draw(void);
+void arcade_demo_end(void);
 extern int money;
 /* The open world keeps a friendship count for every named wrestler you talk to, and at most one romance.
  * Both go into the save file, so a friendship you make in Ponyville is still there after a reset. */

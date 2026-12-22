@@ -1972,6 +1972,56 @@ static void sky_now(void)
     else if (h >= 18) { r = r * 9 / 10; g = g * 4 / 5; b = b * 9 / 10; }
     glClearColor(r, g, b, 31);
 }
+
+// ---------------------------------------------------------------- boot cutscene: the town street (intro.c)
+// The opening film uses the same district builder and the same people the player meets from the menu. It runs
+// once at boot, before the save-slot menu, and gives the textures back when it ends.
+static int town_demo_on;
+void town_intro_begin(int player, int district)
+{
+    who_player = player;
+    cur = district; dd = &DIST[cur];
+    build_district();
+    bgm_stop();                              // build_district starts the town song; the opening keeps its own
+    town_demo_on = 1;
+}
+void town_intro_end(void)
+{
+    town_demo_on = 0;
+    world_tex_free(-1);
+    glClearColor(4, 4, 8, 31);
+}
+void town_intro_draw(int t, int total)
+{
+    if (!town_demo_on) return;
+    const Look *me = cast_look(who_player);
+    float k = total > 1 ? (float)t / (float)(total - 1) : 0;
+    float px = -22.0f + k * 15.0f, pz = 0.4f, pyaw = 90;             // the wrestler walks east along the main road
+    float camx = -30.0f + k * 17.0f, camz = 7.5f, camh = 4.4f;       // the camera follows from the south side
+    float tx = px + 3.0f, ty = 1.6f, tz = -9.0f;                     // across the road at the arena and Holo Hits
+    for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, camh * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+    }
+    lights_on();
+    Pose pp;
+    walk_pose_simple(&pp, t * 0.22f, 0.05f, 0);
+    wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2);
+    for (int i = 0; i < nn; i++) {
+        if (!npc_out(N[i].d) || N[i].lk == me) continue;
+        if (fabsf(N[i].x - camx) > 24 || fabsf(N[i].z - camz) > 24) continue;
+        Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+        wr_lod = 2; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + (i & 7));
+    }
+    wr_lod = 0;
+    sky_now();
+    glFlush(0);
+}
 void world_run(u16 *subfb, int player)
 {
     sub = subfb;

@@ -1,22 +1,62 @@
-// Boot: the studio mark on the top screen, then the ring. Two men walk in, tie up, one is thrown into the ropes,
-// takes a clothesline, is lifted and thrown down through the gap between the screens, lands flat on the bottom
-// screen, gets covered, and the count goes up on the top screen. Then the start menu crashes down on them.
+// Boot cutscene: the studio mark on the top screen, then a short film of the promotion before the save-slot
+// menu. It opens in the ring (two men walk in, tie up, one takes a clothesline, the lift and the throw down,
+// lands flat on the bottom screen and gets pinned for the count), cuts to the 3D town of Lakewood with its
+// buildings and its people, then to the mini games at the Holo Hits arcade, goes back to the ring for the
+// finish, and the ICW title logo fades in on the bottom screen before the save slots appear.
 //
-// This keeps the shape the owner asked for (the two-screen fall) and rebuilds the wrestling itself: every beat is a
-// keyed pose pair with an eased blend, so a body settles instead of snapping, and each beat has its own sound and
-// camera. A, START or the touch screen skip from the first frame.
+// Every beat is a keyed pose pair with an eased blend, so a body settles instead of snapping, and each beat
+// has its own sound and camera. A, START or the touch screen skip straight to the save-slot menu.
 #include "icw.h"
 #include <string.h>
 #include "studio_logop_bin.h"
-#include "menu_0_bin.h"
+#include "belt_world_bin.h"
 #include "font_big_bin.h"
 #include "font_ui_bin.h"
 
 static int skip(void) { input_scan(); return (keys_down() & (KEY_START | KEY_A | KEY_TOUCH)) != 0; }
 /* smoothstep: 0 and 1 with no sudden start or stop, which is what made the first version read as mechanical */
 static float ease(float t) { if (t < 0) t = 0; if (t > 1) t = 1; return t * t * (3.0f - 2.0f * t); }
-static int cl(int v) { return v < 0 ? 0 : v > 31 ? 31 : v; }
 static float lerpf(float a, float b, float k) { return a + (b - a) * k; }
+
+/* ---------------------------------------------------------------- the 2D screens */
+/* the full-screen studio mark, dimmed by v (0..31) so it can fade up from black */
+static void blit_dim(u16 *dst, const void *bin, int v)
+{
+    const u16 *pal = (const u16 *)bin;
+    const u8 *ix = (const u8 *)bin + 512;
+    for (int i = 0; i < 256 * 192; i++) {
+        u16 c = pal[ix[i]];
+        int r = ((c & 31) * (v + 1)) >> 5, g = (((c >> 5) & 31) * (v + 1)) >> 5, b = (((c >> 10) & 31) * (v + 1)) >> 5;
+        dst[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
+    }
+}
+/* a card on the bottom screen for the town and arcade shots: dark gradient, a big line, a small line, the skip note */
+static void card(u16 *fb, const char *big, const char *small, const char *tiny, int v)
+{
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 64) * v / 31, (1 + y / 96) * v / 31, (5 + y / 32) * v / 31));
+    if (v <= 0) return;
+    draw_text_c(fb, font_big_bin, 128, 66, big, RGB15(v, v * 27 / 31, v * 8 / 31));
+    if (small) draw_text_c(fb, font_ui_bin, 128, 92, small, RGB15(v * 24 / 31, v * 25 / 31, v));
+    if (tiny) draw_text_c(fb, font_ui_bin, 128, 114, tiny, RGB15(v * 18 / 31, v * 18 / 31, v * 22 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 178, "START: SKIP", RGB15(13, 13, 16));
+}
+/* the title logo screen: the ICW belt, the promotion name and the studio line, faded by v (0..31) */
+static void title_logo(u16 *fb, int v)
+{
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 64) * v / 31, (1 + y / 96) * v / 31, (6 + y / 28) * v / 31));
+    if (v <= 0) return;
+    const u16 *art = (const u16 *)belt_world_bin;
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 208; x++) {
+            u16 px = art[y * 208 + x];
+            if (!px) continue;
+            fb[(30 + y) * 256 + 24 + x] = (u16)(((px & 31) * v / 31) | ((((px >> 5) & 31) * v / 31) << 5) | ((((px >> 10) & 31) * v / 31) << 10) | BIT(15));
+        }
+    draw_text_c(fb, font_big_bin, 128, 108, "INDIE PROMOTION", RGB15(v, v * 27 / 31, v * 8 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 128, "INTERNATIONAL CHAMPIONS WRESTLING", RGB15(v * 22 / 31, v * 22 / 31, v * 26 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 152, "NOTAREAL GAME STUDIO", RGB15(v * 16 / 31, v * 16 / 31, v * 20 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 176, "A: START", RGB15(v * 24 / 31, v * 24 / 31, v * 24 / 31));
+}
 
 /* ---------------------------------------------------------------- the poses */
 static void stance(Pose *p)
@@ -158,22 +198,26 @@ static void count_text(u16 *fb, int n)
 
 void intro_run(u16 *sub)
 {
-    /* ---- the studio mark, on the TOP screen (the sub picture is moved up for it, then back) */
-    blit_pal8(sub, studio_logop_bin);
-    lcdSwap();
+    int skipped = 0;
+
+    /* ---- 0: the studio mark, on the TOP screen, fading up from black ------------------------------------ */
     glClearColor(0, 0, 0, 31);
-    for (int i = 0; i < 120; i++) {
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0); swiWaitForVBlank();
-        if (i > 18 && skip()) break;
-        if (i == 8) sfx(SFX_COIN);
+    lcdSwap();                                     // the 2D framebuffer goes to the top panel for the mark
+    for (int i = 0; i < 88; i++) {
+        int v = i < 16 ? i * 2 : (i > 74 ? (88 - i) * 31 / 14 : 31);
+        if (v < 0) v = 0; if (v > 31) v = 31;
+        blit_dim(sub, studio_logop_bin, v);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0);    // the 3D engine underneath stays black
+        swiWaitForVBlank();
+        if (i > 14 && i < 74 && skip()) { skipped = 1; break; }
     }
-    lcdSwap();
+    lcdSwap();                                     // the picture goes back to the normal panels
     for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
     glClearColor(4, 4, 8, 31);
+    if (skipped) return;
 
     const Look *a = cast_look(C_STEVE), *b = cast_look(C_VIPER);
     Pose pa, pb, p0, p1;
-    int skipped = 0;
     bgm_start(0);
 
     /* ---- ACT 1, on the top screen: walk in, tie up, shove, clothesline, the lift, the throw ---------------- */
@@ -234,7 +278,46 @@ void intro_run(u16 *sub)
         swiWaitForVBlank();
     }
 
-    /* ---- ACT 2, on the bottom screen: he comes through the gap and lands on the canvas -------------------- */
+    /* ---- 2, top screen: the 3D town. Lakewood's main street, the buildings, the people --------------------- */
+    if (!skipped) {
+        town_intro_begin(C_STEVE, 0);
+        bgm_start(0);
+        for (int t = 0; t < 180 && !skipped; t++) {
+            frame++;
+            if (skip()) { skipped = 1; break; }
+            town_intro_draw(t, 180);
+            int v = t < 14 ? t * 31 / 14 : 31;
+            card(ui_back, "LAKEWOOD, WASHINGTON", "THE ARENA, THE SHOPS, THE PEOPLE", 0, v);
+            ui_flip(sub);
+            swiWaitForVBlank();
+        }
+        town_intro_end();
+        for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
+    }
+
+    /* ---- 3, top screen: the mini games at Holo Hits -------------------------------------------------------- */
+    if (!skipped) {
+        static const int CABS[3] = { 1, 5, 7 };     // VIPER BROS, DIRT ROAD BRAWLER, AIR HOCKEY
+        static const char *const CAB_SUB[3] = { "RUN, JUMP, SMASH THE BRICKS", "SETTLE IT ON THE DIRT ROAD", "FIRST TO SEVEN" };
+        for (int c = 0; c < 3 && !skipped; c++) {
+            int cab = CABS[c];
+            arcade_demo_begin(cab);
+            for (int t = 0; t < 70 && !skipped; t++) {
+                frame++;
+                if (skip()) { skipped = 1; break; }
+                arcade_demo_draw();
+                int v = t < 10 ? t * 31 / 10 : 31;
+                card(ui_back, ARC[cab].title, CAB_SUB[c], "HOLO HITS ARCADE", v);
+                ui_flip(sub);
+                swiWaitForVBlank();
+            }
+        }
+        arcade_demo_end();
+        glClearColor(4, 4, 8, 31);
+        for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
+    }
+
+    /* ---- ACT 2, back in the ring, on the bottom screen: he comes through the gap and lands on the canvas ---- */
     if (!skipped) {
         lcdSwap();                                     /* 3D on the bottom panel, the broken edge on the top */
         sfx(SFX_CROWD);
@@ -277,25 +360,23 @@ void intro_run(u16 *sub)
         lcdSwap();                                     /* the picture goes back to the top screen */
     }
 
-    /* ---- the start menu crashes down onto the bottom screen ---------------------------------------------- */
-    if (!skipped) sfx(SFX_BELL);
-    const u16 *menu = (const u16 *)menu_0_bin;
-    static const s16 DROP[14] = { -192, -150, -104, -56, 0, -22, -34, -22, 0, -8, -12, -6, 0, 0 };
-    for (int i = 0; i < 14; i++) {
-        int off = DROP[i];
-        for (int y = 0; y < 192; y++) {
-            int sy = y - off;
-            if (sy >= 0 && sy < 192) memcpy(ui_back + y * 256, menu + sy * 256, 512);
-            else for (int x = 0; x < 256; x++) ui_back[y * 256 + x] = BIT(15);
-        }
-        if (i == 4) { sfx(SFX_SLAM); sfx(SFX_CROWD); }
-        if (i == 8) sfx(SFX_HIT);
-        for (int f = 0; f < 2; f++) {
+    /* ---- 5: the title logo fades in on the bottom screen, then the save-slot menu takes over --------------- */
+    if (!skipped) {
+        sfx(SFX_BELL);
+        for (int t = 0; t < 116 && !skipped; t++) {
+            frame++;
+            if (t > 8 && skip()) { skipped = 1; break; }
             glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-            gluLookAt(6 * SC, 5 * SC, 8 * SC, 0, 1.4f * SC, 0, 0, 1, 0);
-            draw_scene(); glFlush(0); swiWaitForVBlank();
-            if (f == 0) ui_flip(sub);
+            float an = 0.4f + t * 0.009f;
+            gluLookAt(sinf(an) * 8.5f * SC, (6.4f + 1.6f * ease(t / 116.0f)) * SC, cosf(an) * 8.5f * SC,
+                      0, 1.4f * SC, 0, 0, 1, 0);
+            draw_scene();
+            lights_on();
+            glFlush(0);
+            int v = t < 30 ? (int)(ease(t / 30.0f) * 31.0f) : (t > 100 ? (116 - t) * 31 / 16 : 31);
+            title_logo(ui_back, v < 0 ? 0 : v > 31 ? 31 : v);
+            ui_flip(sub);
+            swiWaitForVBlank();
         }
     }
-    (void)cl;
 }

@@ -3746,10 +3746,10 @@
    "depends": [
     "WP-7.149"
    ],
-   "status": "in_progress",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-22",
-   "notes": ""
+   "notes": "2026-12-22 done (Freebuff). Owner: the Notareal Game Studio mark was gone from the first splash screen, and asked for a cinematic cutscene before the save-state options that shows the wrestling, the 3D world and the arcade mini games, returns to in-ring action, and has the title logo screen fade in before the save-slot menu. main.c calls intro_run(sub) before slot_picker() (test builds still skip it). intro.c: the NOTAREAL GAME STUDIO mark fades up on the top screen (blit_dim over studio_logop_bin); ACT 1 in the ring (walk in, tie up, shove, clothesline, lift, throw); a 3D Lakewood street shot in world.c (town_intro_begin/draw/end: district builder, arena, Holo Hits, walking wrestler, town NPCs, bottom card); the VIPER BROS, DIRT ROAD BRAWLER and AIR HOCKEY attract screens in arcade.c (arcade_demo_begin/draw/end); ACT 2 back in the ring (two-screen fall, cover, 1-2-3 count); the ICW belt title logo fading in on the bottom screen over the orbiting arena before the save-slot menu. A/START/touch skips straight to the slots; picking a slot still goes straight to the MATCH / STORY / CREATE / EXPLORE menu (WP-7.149 stays). EWRAM was over by ~47 KB with the logo back: menu_0.bin (98,304 B) is now paletted menu_0p.bin (49,664 B) drawn with blit_pal8 by show_menu, made by tools/gen_ui_pal.py (now also skips raw screens that are gone); BSS ends 0x0237f940, 1,728 B spare. Release ROM 2,268,548 B md5 95585abad90d73d062dbd5afab7b0faf. Verified in headless DeSmuME: frame 120 studio mark; ring, Lakewood town, VIPER BROS, DIRT ROAD BRAWLER, AIR HOCKEY, two-screen fall and count 1-2-3, title logo fade (near black 1660, dim 1676, full 1692), slot picker at 2120; A at 100 -> slot picker by 160, slot 1 -> menu by 300 with no cutscene replay; START in the town -> slots by 900; EXPLORE opens Lakewood and MATCH runs Steve vs Viper after the cutscene. Pack updated. NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real-pad play, full-length hardware viewing."
   }
  ]
 }

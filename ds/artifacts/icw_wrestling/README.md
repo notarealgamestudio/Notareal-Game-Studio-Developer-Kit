@@ -326,3 +326,23 @@ mis-slotted picture would show the wrong number):
 Checks made on those runs: twelve of twelve matched by name, `WRCF 484B` unchanged byte for byte, `FACE 98356B`
 and `PORT 50836B` written into a 1,475,452-byte ROM (block 149,776 of 262,144 B), five screenshots each run, a
 pack with an unmatched name reported and refused when nothing matches, and a flat folder read as head skins.
+
+### Boot cutscene (22 December 2026, WP-7.162)
+
+`icw_wrestling.nds` 2,268,548 B, md5 `95585abad90d73d062dbd5afab7b0faf`.
+
+The boot now plays a cutscene before the save-slot menu, as the owner asked: (a) the NOTAREAL GAME STUDIO mark fades up on the top screen; (b) ACT 1 in the ring (walk in, tie up, shove, clothesline, lift, throw); (c) a 3D shot of Lakewood's main street with the arena, Holo Hits, a walking wrestler and the town NPCs (`world.c` `town_intro_begin` / `town_intro_draw` / `town_intro_end`); (d) the attract screens of VIPER BROS, DIRT ROAD BRAWLER and AIR HOCKEY in Holo Hits (`arcade.c` `arcade_demo_begin` / `arcade_demo_draw` / `arcade_demo_end`); (e) ACT 2 back in the ring, the two-screen fall and the 1-2-3 count; (f) the ICW belt title logo fades in on the bottom screen over the orbiting arena, then the save-slot menu appears. A, START or a tap skips straight to the save slots; picking a slot still opens the MATCH / STORY / CREATE / EXPLORE menu. Source: `ds/icw_source/source/intro.c` (the "Boot intro" section above describes the 14 December version that ended with the start menu dropping in; that ending is gone).
+
+| Shot | Frame | What it shows |
+| --- | --- | --- |
+| `icw_boot_studio_logo.png` | 60 | the NOTAREAL GAME STUDIO mark on the top screen |
+| `icw_boot_ring.png` | 380 | the clothesline and lift in the ring |
+| `icw_boot_town.png` | 760 | Lakewood main street, the ICW Arena and the town card |
+| `icw_boot_arcade.png` | 1120 | VIPER BROS attract screen and card |
+| `icw_boot_arcade_brawler.png` | 1250 | DIRT ROAD BRAWLER attract screen and card |
+| `icw_boot_arcade_hockey.png` | 1350 | AIR HOCKEY attract screen and card |
+| `icw_boot_count.png` | 1550 | the two-screen fall and count 1 on the broken top screen |
+| `icw_boot_title.png` | 1860 | the ICW belt title logo on the bottom screen, arena on top |
+| `icw_boot_slots.png` | 2120 | the save-slot menu after the title |
+
+Seen in headless DeSmuME: each shot in order, the title fade (near black at 1660, dim at 1676, full at 1692), A at frame 100 skips to the slot picker (by 160) and picking slot 1 opens the title menu by 300 with no cutscene replay, START during the town shot reaches the slot picker by 900, EXPLORE opens Lakewood and MATCH runs Steve vs Viper afterwards. Not verified: the RG DS Plus, DraStic, sound, real-pad play.

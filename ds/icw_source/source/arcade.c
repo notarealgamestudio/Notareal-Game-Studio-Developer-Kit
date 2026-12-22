@@ -2546,3 +2546,19 @@ const Arcade ARC[8] = {
     { "TRIPLE T'S CARVED QUEST", "SAVE BALLERINA CAPPUCCINA!", "D-PAD MOVE  A JUMP  B CHISEL", cann_init, plat_cont, plat_tick, plat_draw, plat_score, plat_hud },
     { "AIR HOCKEY", "FIRST TO SEVEN.", "TOUCH OR D-PAD: YOUR MALLET", hockey_init, hockey_cont, hockey_tick, hockey_draw, hockey_score, hockey_hud },
 };
+
+// ---------------------------------------------------------------- boot cutscene: cabinet attract screens (intro.c)
+// One attract-mode frame of a cabinet, with no coin panel and no input: the opening film cuts between the
+// cabinets the player can play in Holo Hits.
+static int demo_cab = -1;
+void arcade_demo_begin(int cab)
+{
+    demo_cab = cab >= 0 && cab < 8 ? cab : -1;
+    if (demo_cab >= 0) ARC[demo_cab].init();
+}
+void arcade_demo_end(void) { demo_cab = -1; }
+void arcade_demo_draw(void)
+{
+    if (demo_cab < 0) return;
+    ARC[demo_cab].draw(1);           // every cabinet draw flushes the 3D frame itself
+}

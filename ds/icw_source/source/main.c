@@ -10,7 +10,7 @@
 #include "tex_crowd_bin.h"
 #include "tex_floor_bin.h"
 #include "tex_tron_bin.h"
-#include "menu_0_bin.h"
+#include "menu_0p_bin.h"
 
 #include "icw.h"
 #include "font_ui_bin.h"
@@ -24,7 +24,7 @@ typedef struct { int x, y, w, h; } Button;
 static const Button buttons[4] = { { 8, 40, 116, 60 }, { 132, 40, 116, 60 }, { 8, 108, 116, 60 }, { 132, 108, 116, 60 } };
 static void show_menu(int hot)
 {
-    memcpy(ui_back, menu_0_bin, 256 * 192 * 2);
+    blit_pal8(ui_back, menu_0p_bin);                  // the menu art as 256 palette entries + index bytes: 48 KB, not 96 KB
     if (hot >= 0 && hot < 4) {                        // gold frame around the highlighted button
         const Button *b = &buttons[hot];
         u16 c = RGB15(31, 26, 6);
@@ -306,8 +306,9 @@ int main(void)
 #endif
     int hot = -1, cam = 0;
 #if !defined(SKATE_TEST) && !defined(MATCH_TEST) && !defined(WORLD_TEST) && !defined(SCENE_TEST) && !defined(ARCADE_TEST) && !defined(ROOM_TEST) && !defined(HOUSE_TEST) && !defined(INTERIOR_TEST) && !defined(HH_TEST)
+    intro_run(sub);                     // studio mark, the ring, the town, the arcade, the ring again, title card
     slot_picker();
-    frame = 0;                          // the intro attract loop waits 300 frames on the title, not on the picker
+    frame = 0;
 #endif
     show_menu(hot);
     bgm_start(0);

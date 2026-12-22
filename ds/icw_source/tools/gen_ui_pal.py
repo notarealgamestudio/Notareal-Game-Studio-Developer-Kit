@@ -16,7 +16,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, '..', 'data')
-NAMES = ['studio_logo', 'caw_bg', 'hud_gen']
+NAMES = ['studio_logo', 'caw_bg', 'hud_gen', 'menu_0']
 W, H = 256, 192
 
 
@@ -36,7 +36,10 @@ def read_raw(path):
 
 def main():
     for n in NAMES:
-        im, opaque = read_raw(os.path.join(DATA, n + '.bin'))
+        src = os.path.join(DATA, n + '.bin')
+        if not os.path.exists(src):
+            continue                                  # the raw screens are dropped once their paletted copy ships
+        im, opaque = read_raw(src)
         if opaque != W * H:
             raise SystemExit(f'{n}: {W * H - opaque} pixels have no alpha bit; keep this one raw')
         q = im.quantize(colors=256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG)

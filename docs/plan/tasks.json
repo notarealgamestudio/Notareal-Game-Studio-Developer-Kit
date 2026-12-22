@@ -3948,10 +3948,10 @@
       "depends": [
         "FB-1"
       ],
-      "status": "todo",
-      "owner": "",
+      "status": "doing",
+      "owner": "freebuff",
       "updated": "2026-12-22",
-      "notes": "NOT DONE this session. What exists: ds/tools/build_friendship.js exports every table from ds/kit/nrlife_data.js into fs_data.h/.c and merges ds/kit/nrlife_live.json (LE.fix + LE.resolve) when that file exists. Remaining: the editor export button that writes nrlife_live.json, the non-coder change of a person, shop and bead seen in the built ROM, an engine-only workspace and timeline mode."
+      "notes": "Claimed by freebuff 2026-12-22. What exists: ds/tools/build_friendship.js exports every table from ds/kit/nrlife_data.js into fs_data.h/.c and merges ds/kit/nrlife_live.json (LE.fix + LE.resolve) when that file exists. Working on: the editor export button that writes nrlife_live.json, edits for people, shops, beads, dialogue and looks reaching the new ROM, the non-coder change seen in the built ROM, an engine-only workspace and timeline mode."
     },
     {
       "id": "FB-10",

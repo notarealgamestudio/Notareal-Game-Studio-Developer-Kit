@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 ## 2026-12-22 - Freebuff - FB-2..FB-8 (FB-9 not started, FB-10 blocked): Friendship Bracelets DS creator, save, bench, people, shops, business, town, story
 
 - Owner: "yes use icw 3d world as base for open world part of the game but the the characters should look cuter and more feminine, impliment all parts of the plan for friendship bracelets".
@@ -15,7 +14,6 @@
 - Commands and results: `cd ds && node tools/build_friendship.js --build` -> ROM 340,868 B; `node ds/tests/test_friendship.js` -> 82 passed, 0 failed; `fb_bot.py --scenario scores` -> 20 C scores dumped, 250 frames; `--scenario bench,maya,sale` PASS; `--scenario save` + `--scenario reload` PASS; `--scenario events` PASS; `--scenario business` PASS (stages [1,2,3,4,5]); `--scenario town` PASS (8/8 districts, 27/27 doors, 20.0 frames/60); `--probe 3,dept_luxe,90` -> prompt=1 i=22.
 - NOT VERIFIED: chip/EEPROM save persistence (headless has no backup chip); the full new-game-to-end-of-chapter-2 run with no debug keys (bot scenarios use real screens/keys plus test pokes for some inputs, e.g. day/time, chapter, rep, money); the eight endings by real playthroughs (self-test only); every one of the 52 people walked to individually; world loop in headless DeSmuME ~20 game frames per 60 emulated frames is not console FPS; sound by ear; RG DS Plus hardware; bracelet visibly on Maya's wrist at camera distance; host-a-gathering message in a screenshot.
 - Next task: FB-9 (editor export of the world to `ds/kit/nrlife_live.json` and the timeline mode), then FB-10 on the owner's hardware, then the no-poke chapter 1-2 playthrough.
-=======
 ## 2026-12-22 — Freebuff — MS-2: Memphis Sigil - Crypt Studio inside The Hollow open world
 
 - Owner: "continue" after MS-1 (the Crypt Studio door said it was not wired into the build).
@@ -36,7 +34,6 @@
 - Boot (`main.c`): no ICW intro/menu; a "MEMPHIS SIGIL / THE HOLLOW / LOADING THE BLOCK..." card draws on the bottom screen at once, then `world_run(sub, C_JOE)` in a loop. Pause menu cut to RESUME, SAVE GAME, QUIT TO TITLE.
 - Seen in headless DeSmuME (`/tmp/venv` py-desmume + extracted libglib/libGL): frame 130 title card, frame 170 the night street (dark sky, dim street, player walking), walk with UP/RIGHT, talk to DEACON (lines type out, archetype greeting, reply), Crypt Studio door prompt with title + description + "B: BACK". Probing ROMs: /tmp/t_door and /tmp/t_talk with `WORLD_START_PX/PZ` and `WORLD_START_TALK 0`.
 - NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real pad, more than a few steps walked; districts 1-3 not walked in the emulator; the Crypt Studio is not yet linked to the `ds/engine/sigil` music engine; car travel and the save slot picker are not wired for the new districts. NOT DONE: linking the studio to the music part, interiors, story.
->>>>>>> f466646d09b419490673d8270def1357e8a352b6
 
 ## 2026-12-22 - Freebuff - WP-7.163: Tony Soprano Pro Skater DS - solid building signs and wall rides on building walls
 

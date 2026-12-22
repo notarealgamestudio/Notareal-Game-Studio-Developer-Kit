@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* build_hollow.js - patch a real SGPJ project (kit/nrsigil.js) into the prebuilt Memphis Sigil / Hollow Chorus DS engine.
+/* build_hollow.js - patch a real SGPJ project (kit/nrsigil.js) into the prebuilt Memphis Sigil DS engine.
  * This did not exist before: the shipped nr_sigil.nds had an empty NRGDATA1 block (0 sections). The engine only
  * reads an SGPJ section (main.c: load only checks "SGPJ"), so this is also the first thing that actually boots
  * the music-production side of the game instead of an undefined/blank state.
@@ -11,14 +11,14 @@
 const path = require('path'), fs = require('fs'), root = path.join(__dirname, '..');
 global.window = global;
 const NR = require(path.join(root, 'kit/nrkit.js')), S = require(path.join(root, 'kit/nrsigil.js'));
-const out = process.argv[2] || path.join(root, 'artifacts/hollow', 'hollow_chorus.nds');
+const out = process.argv[2] || path.join(root, 'artifacts/memphis_sigil', 'memphis_sigil.nds');
 const engineIn = path.join(root, 'engine/sigil/nr_sigil.nds');
 let P = S.starter('boom-bap');
 P.name = 'THE HOLLOW';
 S.applyKit(P, S.KIT_LIST.findIndex(k => k.id === 'hollow'));
 const b = S.buildDS(P);
 let rom = NR.patchROM(new Uint8Array(fs.readFileSync(engineIn)), b.block).rom;
-try { rom = NR.patchBanner(rom, { title: 'MEMPHIS SIGIL\nHollow Chorus' }); } catch (e) { console.log('banner', e.message); }
+try { rom = NR.patchBanner(rom, { title: 'MEMPHIS SIGIL\nNotareal Game Studios' }); } catch (e) { console.log('banner', e.message); }
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, rom);
 console.log(out, rom.length, 'warnings', b.warnings);

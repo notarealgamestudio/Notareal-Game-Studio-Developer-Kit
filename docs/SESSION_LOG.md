@@ -1,3 +1,12 @@
+## 2026-12-22 - Freebuff - Memphis Sigil ROM name fix
+
+- Owner: "it got mistakenly renamed hollow chorus by the AI at some point I never asked for that. it's in the rom files".
+- Cause: `ds/tools/build_hollow.js` set the DS banner to `MEMPHIS SIGIL\nHollow Chorus` and wrote the artifact as `ds/artifacts/hollow/hollow_chorus.nds`; the ROM packs shipped it as `Hollow Chorus.nds` / `hollow_chorus.nds`.
+- Fix: every Memphis Sigil ROM banner is now `MEMPHIS SIGIL\nNotareal Game Studios` (the in-game title in `ds/engine/sigil/source/main.c` was already `MEMPHIS SIGIL`). Renamed `ds/artifacts/hollow/hollow_chorus.nds` to `ds/artifacts/memphis_sigil/memphis_sigil.nds`, both `downloads/ROMs_2026-12-1x/roms/NDS/Hollow Chorus.nds` to `Memphis Sigil.nds`, and the DS entry inside all 15 download/release zips (`Memphis Sigil.nds`, and `NR_ROMS/Nintendo_DS/memphis_sigil.nds` in the two release zips). README lists, checksums and `ds/audit` notes updated: 333,188 B `2010e882`, 330,108 B `96255bf7`. `ds/tools/build_hollow.js` now writes the new name and banner. `docs/audit/PROTECTED.md` lists Memphis Sigil and Hollow Chorus as two names.
+- Left as they were: the separate monster-collection RPG `ds/engine/monrpg` (Hollow Chorus, DS/GBA/N64) and the in-game "The Hollow" layer inside Memphis Sigil.
+- Checks: `node ds/tools/build_hollow.js /tmp/test_sigil_build.nds` reproduces the artifact byte for byte (`2010e882`); every loose Sigil ROM and zip entry banner reads `MEMPHIS SIGIL / Notareal Game Studios` with no "Hollow Chorus" string; all 15 zips pass `testzip`; `node ds/tests/test_sigil.js` 56 passed.
+- NOT VERIFIED: the ROM was file-checked only; it was not booted on the handheld or in an emulator.
+
 ## 2026-12-22 - Freebuff - WP-7.162: ICW boot cutscene, NOTAREAL mark back on the splash screen and title logo before the save-slot menu
 
 - Owner: "you took the not a real game studio completely off the beginning of the first flash screen, and before you get to the save state options you should create a cinematic wrestling cut scene that shows off the wrestling the 3D world and the mini games at the arcade before going back to in ring action where a title logo screen fades in before you see the save state menu".

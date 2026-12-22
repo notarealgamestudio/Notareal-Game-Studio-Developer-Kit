@@ -1096,3 +1096,57 @@ not include the new N64 engine source; full N64 107-name book/eight stats/landin
 migration was checked by code review and source checks, not on-cartridge or with a real old save on hardware.
 The editor bundle and packaged page/desktop program were refreshed from the changed kit/editor sources
 (`test_build_stamp` 14/0).
+
+## 2026-12-22 (WP-7.163): building signs stay solid, and the skater wall rides building walls
+
+Owner: "on Tony Soprano pro skater some of the signs on the buildings flash on and off and have like little lines going
+through them as they disappear and reappear and I also noticed that the walls of buildings dont allow you to wall ride
+I want to be able to do wall rides".
+
+**Flashing signs.** The engine draws with the DS Z-buffer (`glFlush(0)`), which is linear between the near and the far
+plane. The far plane was 180 GL units at world scale 0.16 (1,125 m), so one depth step was about 3.4 cm, while signs
+sat 1-2 cm in front of their boards and walls: every camera move let the letters and their backing cut through each
+other. `main.c` now sets the far plane to 24 GL units (150 m, still past the 104 m skyline), a 4.6 mm depth step. The
+sign layers are also spread by hand (`skate3d.c`):
+- `landmark_body` sign texts sit 10-14 cm in front of their boards (`-0.42/-0.43/-0.37`).
+- `level_dress` facade signs use four board layers z1..z4 with 4 cm steps and the text 6-10 cm in front (`tz`); the deck
+  railing moved in from `AZ - 0.40` to `AZ - 0.62` (posts and bar in `build_park`) and the deck pool to `AZ - 0.72` to
+  make room; the level 3 dumpsters moved to `x = -31.5 + i*7`.
+- `geo_mall`: boards/windows/accent bands spread (`xw 14.50`, `xb 14.54`, accent `xw - 0.05`, mall sign letters at
+  +-14.40, FOOD COURT lettering at z -18.95). `geo_prison` STATE PEN text at `-D2 + 0.52`; `geo_leather` curtains at
+  z 13.96 and stage text at 13.90 (in front of the stage face at 14.0); `geo_club` wainscot -6.44 and sign text -6.31;
+  `geo_pork` brick 0.06, display glass 0.27/0.30, meats 0.32..0.39, door glass 0.27/0.30 and text 0.38.
+
+**Wall rides.** Wall riding existed only on the arena side walls and the far wall clamp. Added `wr_face(x, z, y)` after
+`solid_centre`: it finds the nearest face of a solid `XBox` (not a floor) or `Obst` that is at least 1 m long and
+`h >= y + 0.7` within `WALL_REACH` 0.85 m, and sets `wr_nx/nz` (face normal), `wr_c`, `wr_tx/tz` (ride direction),
+`wr_yaw` and `wr_hit` (`200 + i` for an `XBox`, `i + 1` for an `Obst`). A face whose ride direction runs straight into
+another solid (a concave corner) is skipped.
+- Box-face lock, just before `sx = nx; sz = nz;`: when `air && !vert && sy > 0.35` and X is held with `spd > 0.04` or a
+  wall touch this frame (`hit`), the skater snaps to the face at `WALL_GAP` 0.36 m, `wr_t = 30`, `wr_box = 1`,
+  `yaw = yawvis = wr_yaw`, `spin = 0`, pays `add_misc(9)` (WALLRIDE, 250) and clears `natas_done` so X still spins
+  (NATAS) and B kicks off with WALLIE. While `wr_t > 0 && wr_box` the ride holds the face, and it ends when the face
+  behind the skater is no longer `wr_hit` (a corner), when the next 0.41 m along the face is solid, or when the timer
+  runs out.
+- The far wall (facade) ride now also locks on the deck edge (`qh > 0`, `AZ - 1.3` line) and on the ground line
+  (`AZ - 2.2`) of the original, cinema and leather levels: `air && !vert && sy > 0.35 && spd > 0.04 && wr_t == 0 && X`
+  starts the ride with `wr_yaw = 90/-90` from `sin(yaw)` and pays WALLRIDE. The arena side wall ride is unchanged
+  (`wr_box = 0`); deck clamp, gap and camera constants did not move.
+
+**Checked.** DS engine builds with BlocksDS (0 errors); release ROM `glorified_crew.nds` 953,732 B md5
+`b6eebbf5c9099393fa3216137973d1f7`, verify ok (SKCF, SKPK, SKLV, SKCH, SKLM, ASET, MUSC); N64 `glorified_crew.z64`
+2,101,248 B md5 `42ffb07a1f3ae09b90afdf8803440221` (old engine binary, new data block). Debug build (`-DSK_DBG`, headless
+DeSmuME, `ds/tools/skatebot.py`): level 0 deck facade ollie + hold X gives `wr_t 30, wr_box 0, wr_yaw 90`, +250
+WALLRIDE, slides along the facade at z 32.70, +5 a frame; a wall touch with the ollie (spd 0.025, hit 1) gives `wr_t 30,
+wr_box 1, wr_hit 203, yaw 0`, x snapped 14.34 -> 14.24 and rides along z; food court back wall gives `wr_box 1,
+wr_hit 206` and x advances at z -31.44; a 1.0 m planter (Obst) is ignored; the arena side wall ride still gives
+`wr_t > 0` with y rising; the concave corner of the mall shop face (z 25.8) gives no lock. Shots (headless DeSmuME):
+level 0 spawn/mid/deck/corner, Satriale's, Bada Bing, Barone Sanitation, mall storefronts, cinema screen and back
+wall, Leather and Lace stage; signs and letters single and solid. Release ROM boots through the North Caldwell cut
+scene into play (spawn, push, ollie shots). Host tests: `test_fixes`, `test_knowledge`, `test_tasks`, `test_docs`,
+`test_rom_markers`, `test_build_stamp`, `test_readme`, `test_skate_thps`, `test_skate_pro`, `test_skate64` pass;
+`test_skate_levels` is 77 passed with its one known failure (the N64 template ROM is older than the N64 source and
+no libdragon toolchain is installed here). NOT VERIFIED: real hardware (RG DS Plus, DraStic), sound by ear, feel by hand; the flicker was
+not captured in motion, so the fix rests on the depth-step calculation and the wider layer gaps, checked in still
+frames at several distances and levels. ROM pack `downloads/Notareal_ROMs_all_updated_2026-12-15.zip` repacked;
+fix register, knowledge, game page, task board and session log updated.

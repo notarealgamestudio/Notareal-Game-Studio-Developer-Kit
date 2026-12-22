@@ -26,7 +26,7 @@ int main(int argc, char **argv)
     glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(48, 256.0 / 192.0, 0.2, 180);   /* near 0.25 m, not 0.05: five times the depth precision, so floor markings and tiles stop flickering away (the camera never comes that close) */   /* far enough to reach the skyline backdrop at +/-60: at 40 it was clipped and the horizon was flat clear colour */
+    gluPerspective(48, 256.0 / 192.0, 0.2, 24);   /* WP-7.163: far 24 GL (150 m) still reaches the skyline backdrop (about 104 m at most from a corner camera) and the landmarks. The DS Z depth buffer is linear between near and far, so the old 180 GL (1125 m) had a 3.4 cm depth step and signs 1-2 cm off their walls flickered; 24 GL makes the step 4.6 mm */
     dmaCopy(splash_bin, sub, 256 * 192 * 2);                       // NOTAREAL logo first
     for (int i = 0; i < 150; i++) swiWaitForVBlank();
     skate_save_path(argc, argv);

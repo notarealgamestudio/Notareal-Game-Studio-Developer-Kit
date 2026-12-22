@@ -35,6 +35,7 @@
 #include "w_field_bin.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
+#include "street.h"
 
 #define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 void camera_reset(void) {}
@@ -670,7 +671,7 @@ static void phone_static(void)
     u16 *fb = ui_back;
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2, 3, 6));
     fill_rect(fb, 0, 0, 256, 20, RGB15(4, 5, 10)); fill_rect(fb, 0, 20, 256, 21, RGB15(29, 23, 7));
-    draw_text(fb, font_ui_bin, 6, 4, dd->name, RGB15(26, 27, 31));
+    draw_text(fb, font_ui_bin, 6, 2, dd->name, RGB15(26, 27, 31));
     fill_rect(fb, 4, 24, 252, 166, RGB15(4, 4, 8));   /* the map: dark ground, not daylight green */
     if (dd->ground == 0) { fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(11, 11, 15)); fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(11, 11, 15)); }
     if (dd->ground == 1) { fill_rect(fb, 4, MY(-9), 252, MY(10), RGB15(9, 9, 13)); fill_rect(fb, 4, MY(14), 252, MY(22), RGB15(12, 12, 16)); }
@@ -1599,14 +1600,16 @@ static void phone_draw(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
     phone_static();
+    street_hud_draw(fb, cur);
     char b[24]; sprintf(b, "$%d", money);
-    { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 4, b, RGB15(31, 26, 8)); }
-    draw_text(fb, font_ui_bin, 132, 5, clock_str(), RGB15(22, 24, 30));
+    { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 2, b, RGB15(31, 26, 8)); }
+    draw_text(fb, font_ui_bin, 132, 2, clock_str(), RGB15(22, 24, 30));
     for (int i = 0; i < nn; i++) { if (!npc_out(N[i].d)) continue; int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
     int x = MX(px), y = MY(pz);
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
     int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
     fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
+    street_map_draw(fb, cur);
     int tbox = (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) ? 84 : 108;
     if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
     if (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) {
@@ -1629,7 +1632,7 @@ static void phone_draw(float px, float pz, float pyaw)
             char lb[64]; snprintf(lb, sizeof lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
             draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
         }
-        draw_text(fb, font_ui_bin, 6, 175, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
     } else if (talk_npc >= 0) {
         const NpcDef *d = N[talk_npc].d; int tx = 10;
         const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
@@ -1637,7 +1640,7 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
         if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 186, 114, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
         wrap_text(fb, tx, talk_stage == TS_REPLY ? 127 : 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, talk_stage == TS_REPLY ? 180 : 175, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
@@ -1672,7 +1675,7 @@ static void phone_draw(float px, float pz, float pyaw)
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
         const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : "A: ENTER   B: BACK";
         if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
-        draw_text(fb, font_ui_bin, 6, 175, foot, RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, foot, RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
@@ -1682,23 +1685,23 @@ static void phone_draw(float px, float pz, float pyaw)
         int locked = ex->need && !unlocks[ex->need - 1];
         draw_text(fb, font_big_bin, 10, 111, ex->label, RGB15(31, 26, 8));
         wrap_text(fb, 10, 131, 236, locked ? "A padlock and a chain. The gate opens for the farmer who finished his story." : ex->msg, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
     } else if (world_story && world_goal) {
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     } else if (in_car) {
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
-        draw_text(fb, font_ui_bin, 6, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
-    } else if (near_car) draw_text(fb, font_ui_bin, 6, 175, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
-        draw_text_fit(fb, font_ui_bin, 128, 99, life_note, RGB15(31, 31, 31), 220);
+        draw_text_fit(fb, font_ui_bin, 142, 99, life_note, RGB15(31, 31, 31), 208);
     }
     if (talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && !in_car && show_msg_t <= 0) {
         char sb[64]; int n2 = 0;
@@ -1711,6 +1714,7 @@ static void phone_draw(float px, float pz, float pyaw)
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
     }
+    street_objective_draw(fb);
     if (drunk_level() == 2) wobble_fb(fb);
     ui_flip(sub);
 }
@@ -1818,7 +1822,7 @@ static void road_travel(void)
     else if (fabsf(car.z - r->lane) < 5.0f && car.x < -lim) d = 3;
     if (d < 0 || r->to[d] == 255) return;             /* no road that way: the map edge stops the car */
     cur = r->to[d]; dd = &DIST[cur];
-    build_district(); phone_static();
+    build_district(); phone_static(); street_enter_district(cur);
     { const Road *n = &ROAD[cur]; float t = 33.0f;
       int e = d == 0 ? 1 : d == 1 ? 0 : d == 2 ? 3 : 2;        /* the end you come in at */
       if (n->axis == (e < 2 ? 0 : 1)) {
@@ -2021,6 +2025,7 @@ void world_run(u16 *subfb, int player)
     dd = &DIST[cur];
     build_district();
     phone_static();
+    street_init(); street_enter_district(cur);
     const Look *me = cast_look(player);
     float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
     float camyaw = pyaw;
@@ -2078,11 +2083,15 @@ void world_run(u16 *subfb, int player)
 
     while (!quit) {
         frame++;
-        if ((frame & 31) == 0) life_advance(1);      /* one game minute every half second: an hour is 32 s */
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
+        int street_can = talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
+        int sat_was = street_satchel_open();
+        street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
+        if (street_satchel_open() || sat_was) { kd = 0; kh = 0; }   /* satchel freezes the street */
+        if (!street_satchel_open() && (frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
-        int run = (kh & KEY_R) != 0, redraw = 0;     /* R runs. B used to run as well, which the owner did not ask for. */
+        int run = (kh & KEY_R) != 0, redraw = sat_was;     /* R runs. B used to run as well, which the owner did not ask for. */
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
@@ -2196,7 +2205,7 @@ void world_run(u16 *subfb, int player)
             else if ((kd & KEY_A) && e->need && !unlocks[e->need - 1]) { sfx(SFX_BELL); redraw = 1; }   // locked gate: no trip
             else if ((kd & KEY_A) && e->to != 255) {
                 cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; camyaw = pyaw;
-                build_district(); phone_static(); prompt_exit = -1;
+                build_district(); phone_static(); street_enter_district(cur); prompt_exit = -1;
                 in_car = 0; car_park();
             } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
             speed = 0; redraw = 1;
@@ -2304,6 +2313,7 @@ void world_run(u16 *subfb, int player)
             glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
         }
         lights_on();
+        street_draw_world(px, pz, camx, camz, scy, ccy);
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
@@ -2343,7 +2353,8 @@ void world_run(u16 *subfb, int player)
         swiWaitForVBlank();
         if (life_note_t > 0) life_note_t--;
         if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
-        if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
+        if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
+        else if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
     }
     bgm_stop();
     world_tex_free(-1);

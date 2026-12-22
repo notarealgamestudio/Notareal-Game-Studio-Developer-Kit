@@ -148,3 +148,39 @@ the melody layer and v4 vocals; melody polyphony, sample chopping, mute/solo in 
 new gear/VOC tabs (it shares the file format only). The 808 decay, ROLL and MEL cowbell switches are live
 performance controls because the v4 format has no fields for them; triplet, grit, screwed speed and row FX sends
 persist in v4.
+
+
+## The Hollow street campaign (MS-6)
+
+The 3D open world now plays as a GTA-style street slice driven by `ds/engine/hollow/source/street.c` / `street.h`, called from `world_run`:
+
+- **Turf and gangs**: four original gangs own the districts - CASKET CREW (The Hollow), CRUMP HOUNDS (Crump Avenue), MOUND SYNDICATE (Orange Mound), WOLF RIVER KINGS (Wolf River). Four members each (leader 95 HP, others 50) chase, strafe and shoot on foot inside 16 m; bodies use four `npc_look` gang looks and show up as red dots (leaders gold) on the phone map. Entering a district prints its turf line and resets that district's crew.
+- **Guns**: start with PISTOL (24 rounds). SHOTGUN (+10) and SMG (+30) pickups, plus ammo boxes, sit in the world (blue/grey blips). X cycles owned guns, Y fires with auto-aim on the nearest hostile in front (12 m pistol / 9 m shotgun / 11 m SMG; 10% headshot crit). Hits show an impact spark; shots show a muzzle flash. Empty gun: click, or a close pistol-whip.
+- **Talismans, rings and jewelry**: six relics with one equip slot (L, RELICS tab, A to equip/unequip): CASKET NAIL (+50% gun damage), OBSIDIAN SIGNET RING (+25 max HP), 808 COWBELL CHARM (35% faster fire), WOLF RIVER TOOTH (fast health regen), RED-LIGHT BAND RING (+50% cash from kills), GOLD GRILL CHAIN (-35% damage taken). Pickups are green map blips and floating 3D items.
+- **The eight Memphis Rap Sigils**: the eight real tape titles are used as artifact names only; all fatalities, gangs and cult lore are original fiction. Each tape is a floating 3D cassette and a pink map blip; walking over it pays $150 and records it. The eighth pays +$1000 and prints "ALL EIGHT TAPES FOUND. THE SEAL IS BROKEN." (`st_tape_mask == 0xFF`). The satchel's TAPES page lists all eight (MANIAC - WORLD OF A PSYCHO 94, LIL RAMSEY - GOIN UNDACOVA 94, PSYCHO - THE RETURN OF PSYCHO 95, TEN WANTED MEN - WANTED D.O.A. 95, CHILDREN OF CORN - THE SINGLE 95, H.O.H. - LIVIN IN A CASKET 95, MR TINIMAINE - 19 TINI 5 95, N.O.D. - NIGGAZ OF DESTRUCTION 96) with a legend/truth detail per found tape. The LORE page tells the July 2017 4chan /x/ legend (souls trapped in the tape; sickness, dread, hallucinations) and debunks it: cheap 4-track recorders, worn cassettes, a TR-808 and horrorcore imagery as rebellion/metaphor for poverty and violence. The real tape titles are not presented as evidence against the real artists.
+- **HUD and controls**: the phone header gains a second row: HP number + bar, weapon/ammo, TAPES n/8, five heat pips (kill heat decays), gold marker when a relic is equipped. X cycles guns, Y fires, L opens the SIGIL CASE (L/B close, LEFT/RIGHT tabs, UP/DOWN pick, A equip on RELICS). The satchel freezes the street. Pickup messages appear in the MSG strip. Kill cash goes into the normal money variable and saves with the rest of the game; tape/relic/ammo/equip state is session RAM only for now.
+
+**Seen in headless DeSmuME (22 Dec 2026)**, release ROM `hollow_world.nds` 1,825,156 B md5 `306767b2734e8419fafe68d0b754e932`: frame 120 title card; Hollow boot HUD; 6x Y on a Casket Crew member -> shots 6/hits 3/kills 1/heat 1/ammo 24->18/HP 100->93/money 120->157; walk to (0,4) picks GOIN UNDACOVA (mask 0x2, money ->307); satchel TAPES/RELICS/LORE screens render (shots in `ds/artifacts/memphis_sigil/screens/hollow_street_*.png`). Test builds with `WORLD_START_DISTRICT/PX/PZ`: Crump Avenue relic OBSIDIAN SIGNET picked and equipped -> HP/maxHP 100->125; ammo box 24->36; SMG pickup have mask 1->5, weapon 2, ammo 30; X cycles 2->0->2; Y fires SMG 30->29.
+
+**Not verified / still open**: collecting all eight tapes in one run (the 0xFF reward branch only code-reviewed), wasted/respawn, exit/road district transitions, the other relic effects individually, SHOTGUN pickup directly, Orange Mound/Wolf River visuals, saving street state, real DS/RG DS Plus/DraStic, sound by ear. MS-6 remains `doing`: scripted mission chapters/violent story scenes, save persistence, and a Crypt Studio pass for the supplied phonk production notes (130-160 BPM or half-time 65-80, pitched 808 cowbell melodies, fast hat rolls, 808 slides, tape saturation/wobble, 8-16/16-32/8-16/16-32/4-8 bar arrangement).
+
+
+### Story mission chapters: THE EIGHTH PRESSING (first arc)
+
+`street.c` adds a four-chapter scripted arc. An unknown number texts that D-Ray is dead and four crews took his tapes. Each chapter targets one gang's turf: kill four members of its crew, recover the talisman/ring/jewelry they took, and take back both tapes the crew kept. The final message flips the legend: "EIGHT TAPES. THE CURSE WAS A LIE." All gangs, deaths and the arc are original fiction.
+
+| Chapter | District / gang | Objectives (in order) | Reward |
+|---|---|---|---|
+| CH1 GOIN UNDACOVA | The Hollow / CASKET CREW | kill 4 Casket Crew; find CASKET NAIL; take tapes 0+1 | $200 |
+| CH2 CRUMP | Crump Avenue / CRUMP HOUNDS | kill 4 Crump Hounds; find OBSIDIAN SIGNET + RED-LIGHT BAND; take tapes 2+3 | $300 |
+| CH3 MOUND | Orange Mound / MOUND SYNDICATE | kill 4 Mound Syndicate; find 808 COWBELL CHARM; take tapes 4+5 | $400 |
+| CH4 WOLF RIVER | Wolf River / WOLF RIVER KINGS | kill 4 Wolf River Kings; find WOLF RIVER TOOTH + GOLD GRILL CHAIN; take tapes 6+7 | $1000 |
+
+- The arc uses all four gangs, all six relic pickups and all eight sigil tapes.
+- The phone shows the current objective in the bottom bar (gold; green when complete): e.g. "CH1 KILL CASKET CREW 0/4", "CH1 FIND THE CASKET NAIL", "CH2 FIND BOTH CRUMP RELICS 1/2", "CH1 TAKE HOLLOW TAPES 1/2", then "STORY COMPLETE: THE BLOCK IS YOURS". Phone footers moved up to y=181 to make room for the objective line at y=171.
+- Scripted messages appear in the phone's MSG strip: the intro ("UNKNOWN: D-RAY DEAD. GET THE TAPES."), a message when each objective completes, and a chapter-clear message that names the next crew ("HOLLOW CLEAR. CRUMP HOUNDS NEXT.", "CRUMP CLEAR. ORANGE MOUND NEXT.", "MOUND CLEAR. WOLF RIVER IS LAST.", "EIGHT TAPES. THE CURSE WAS A LIE.").
+- State is in globals `ms_chapter`, `ms_step`, `ms_gang_kills`, `ms_complete` (session RAM, like the rest of the street layer). The starting district message is replaced on the first frame by the intro text. After a mission message the objective logic holds for 120-300 ticks before sending the next one, so chained messages do not overwrite each other.
+
+**Seen in headless DeSmuME (22 Dec 2026)**, release ROM md5 `e973dcf2b9645f3a7cd9cd83c663ebdd`, 1,827,204 B: boot objective and intro message; 8x Y killed a Casket Crew member and `ms_gang_kills` went 0->1. Test builds (`WORLD_START_DISTRICT/PX/PZ`): Hollow start (-30,4) picked tape 0, poked kills reached the relic step, real walk picked the Casket Nail, real walk picked tape 1 and cleared CH1 -> CH2 KILL CRUMP HOUNDS 0/4, money 270->620; Crump start (-5,6) picked the Obsidian Signet, 10x Y gave 2 real Crump Hound kills (`ms_gang_kills=2`), poked kills/masks showed CH2 FIND BOTH CRUMP RELICS 1/2, CH2 TAKE CRUMP TAPES 0/2, CH3 KILL MOUND SYNDICATE 0/4, then poked CH3/CH4 masks reached `ms_complete=1` with "STORY COMPLETE: THE BLOCK IS YOURS" and the final message. Screens in `ds/artifacts/memphis_sigil/screens/hollow_story_*.png`.
+
+**Not verified / still open**: full un-poked playthrough of the four chapters; kills for CH1/CH3/CH4 and several relic/tape pickups for CH2-CH4 were set by probe pokes rather than earned by walking and shooting; travel between districts during a mission; mission state saving (not in SaveData); real hardware/sound. Next MS-6 steps: save persistence for street and mission state, more chapters, and the Crypt Studio phonk pass.

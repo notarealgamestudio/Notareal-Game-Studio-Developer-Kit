@@ -163,3 +163,20 @@ SLOT 1 and returned to the picker; Moonlight saved SLOT 1, returned to the title
 chip/FAT persistence across power-off, slots 2/3 each walked, X-twice erase, old-save migration against real chip
 or card data, DraStic / RG DS Plus / real hardware. ROMs: ICW 2,273,668 B `eabeb2df`, Tony 592,260 B `166114b2`,
 Moonlight 387,460 B `4bb7cb1e`.
+
+## 12. Memphis Sigil vocal takes (`VOC4` cart flash directory, 22 December 2026)
+
+The standalone studio ROM (`ds/engine/sigil/nr_sigil.nds`, standalone build `memphis_sigil.nds`) stores its two
+recorded vocal takes in the cartridge backup chip only when it is type 3 (0x04100000 flash) and at least
+0x40000 bytes: `cardEepromGetType() == 3` and `cardEepromGetSize() >= 0x40000` are checked at boot.
+
+- Offset 0: 256-byte directory page holding `VOC4` and 16-byte slot records at +16 and +32 (used, rate mode,
+  pitch, flags, block count, sample count, CRC).
+- Slot 0 data at 0x10000; slot 1 at 0x40000 (requires chip size >= 0x80000).
+- Save erases 3 x 64 KB sectors per slot, writes 256-byte chunks with 3-VBlank waits, then reads back to verify.
+- RAM mirror `voc_ram[2][189888]` is used on any other chip or when no chip answers; the VOC header then shows
+  `RAM 2` instead of `FLASH`.
+
+**Seen in headless DeSmuME (RAM mirror only):** record take 1 -> stop (`TAKE 6.9 S 20K`) -> SAVE (`SAVED TO
+RAM`); take 2 record/save separately (`1.5 S 5K`); take 1 LOAD (`TAKE LOADED`); REV/PIT-/trim changed and shown.
+**Not seen:** a real type-3 flash erase/write/verify, persistence across power-off, or SD.

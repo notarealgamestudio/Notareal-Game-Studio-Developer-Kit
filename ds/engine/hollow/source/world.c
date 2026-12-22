@@ -1651,7 +1651,7 @@ static void phone_draw(float px, float pz, float pyaw)
         } else if (bd->kind == K_LOCKED) {
             dtxt = "Nailed shut. Something behind the boards is breathing.";
         } else if (bd->kind == K_STUDIO) {
-            dtxt = "The Crypt Studio. Red light under the door. It is not wired into this build yet.";
+            dtxt = "The Crypt Studio. Red light under the door. Somebody left the 808 running.";
         } else if (bd->kind == K_MATCH) {
             if (world_story) dtxt = "Your match is tonight. Ready?";
             else if (show_night()) { sprintf(card, "SHOW NIGHT. %s IS BOOKED. THE PURSE IS DOUBLE.", cast_name(card_opponent())); dtxt = card; }
@@ -1670,7 +1670,7 @@ static void phone_draw(float px, float pz, float pyaw)
             }
         }
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
-        const char *foot = (bd->kind == K_LOCKED || bd->kind == K_STUDIO) ? "B: BACK" : "A: ENTER   B: BACK";
+        const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : "A: ENTER   B: BACK";
         if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
         draw_text(fb, font_ui_bin, 6, 175, foot, RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
@@ -2137,8 +2137,19 @@ void world_run(u16 *subfb, int player)
                     prompt_door = -1; redraw = 1;
                 } else if (rh >= 0 && life_home_id() != rh) {
                     life_say("YOU ALREADY RENT A PLACE."); sfx(SFX_BELL); prompt_door = -1; redraw = 1;
-                } else if (b->kind == K_LOCKED || b->kind == K_STUDIO) {
-                    strcpy(show_msg, b->kind == K_STUDIO ? "THE STUDIO IS NOT WIRED UP YET" : "NAILED SHUT FROM OUTSIDE");
+                } else if (b->kind == K_STUDIO) {
+                    /* the Crypt Studio: the music workstation opens behind the red door, then the block is
+                     * rebuilt and the street music comes back in */
+                    prompt_door = -1; redraw = 1;
+                    bgm_stop();
+                    world_tex_free(-1);
+                    glClearColor(2, 1, 4, 31);
+                    studio_run(sub, player);
+                    build_district();
+                    bgm_start(dd->bgm);
+                    px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                } else if (b->kind == K_LOCKED) {
+                    strcpy(show_msg, "NAILED SHUT FROM OUTSIDE");
                     show_msg_t = 170; sfx(SFX_BELL); prompt_door = -1; redraw = 1;
                 } else {
                 bgm_stop();

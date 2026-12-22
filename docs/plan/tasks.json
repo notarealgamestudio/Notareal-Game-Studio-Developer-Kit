@@ -4031,6 +4031,28 @@
       "owner": "freebuff",
       "updated": "2026-12-22",
       "notes": "studio.c gains a FILES view (third tab after SEQ and 808 BASS) with eight track slots: each row shows the track name or EMPTY with its own SAVE and LOAD button, NEW TRACK resets to the default project, NAME opens the on-screen keyboard titled TRACK NAME, and the current project name is shown at the bottom right. Files use the music ROM format and path (fat:/MEMPHIS_SIGIL/PROJECTS/SONG_001..008.msig via ms_pack/ms_unpack, .tmp then verify then .bak, same as ds/engine/sigil), so tracks move between the music ROM and the Crypt Studio. Without SD (no DLDI) the eight slots still save and load for this run in RAM and the header reads THIS RUN ONLY instead of SD CARD. A loaded 32-step music ROM track reports LOADED - 16 STEP VIEW because the SEQ grid here is 16 steps. default_project now fills P.mel with MS_MEL_REST (was zero, which reads as a melody note on every step in the music ROM format). Header layout moved to make room for FILES: SEQ (2,0,32,15), 808 (36,0,40,15), KIT (78,0,32,15) with the kit name beside it or OCT-/OCT+ (78/114,0,34,15) with the root note, FILES (184,0,34,15), OUT (220,0,34,15). ui.c keyboard() now takes a title string (caw.c passes ENTER NICKNAME) and is given the real bottom-screen pointer because ui_back is off-screen and the keyboard never flips it. Seen in headless DeSmuME test build (WORLD_START_PX 32.5 / PZ -8.2): FILES list, CLAP cell added, SAVE row 1 (SAVED - THIS RUN ONLY), NAME keyboard typed HOLLOW, save row 1, NEW TRACK, LOAD row 1 -> HOLLOW loaded and the CLAP cell back in SEQ; OUT returns to the street. Release ROM 1,810,820 B md5 5f02db35bb4b4df67cbbfdd64e8953d4, title card at frame 120 and night street at 170; BSS ends 0x02328050 (about 360 KB spare). NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real stylus/pad; the SD write/read path was not run (headless DeSmuME has no DLDI so fatInitDefault failed and the RAM fallback was used). NOT DONE: melody/keys/tape tabs, cartridge-chip track storage, interiors for the other buildings, car travel, save slot picker, more story."
+    },
+    {
+      "id": "MS-4",
+      "phase": 8,
+      "title": "Memphis Sigil studio: .msig v4, DS mic capture on ARM7, IMA-ADPCM vocals, VOC tab, cart flash takes, rebuilt v3/v4 ROM",
+      "start_from": [
+        "ds/engine/sigil/source/msig.h",
+        "ds/engine/sigil/source/main.c",
+        "ds/arm7/source/main.c",
+        "ds/shared/mailbox.h",
+        "ds/kit/nrsigil.js"
+      ],
+      "deliverable": "ds/engine/sigil/nr_sigil.nds + ds/engine/sigil/source/voc.h + ds/arm7/arm7_minimal.elf",
+      "done_when": "Host tests pass for v4 codec and ADPCM; ROM boots; VOC tab records through the polled ARM7 mic mailbox and plays back on channel 10",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-3"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "Claimed from the Gemini developer handoff checklist (P0/P1: rebuild nr_sigil.nds, ARM7 mic mailbox, IMA-ADPCM encoder, .msig v4, VOC tab, cart flash takes)."
     }
   ]
 }

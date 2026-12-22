@@ -27,6 +27,7 @@ T.TYPES = {
     fight: { label: 'Fight / wrestling match', family: 'fight', group: 'Fighting & wrestling', icon: '🤼', about: 'A match from the Fight tab (PC / DS).' },
     sigil: { label: 'Rhythm / music maker', family: 'music', group: 'Music & rhythm', icon: '🎚', about: 'The Sigil music workstation: the player performs a song set (Rhythm tab). PC / Xbox and the Memphis Sigil DS ROM.' },
     bracelet: { label: 'Bracelet shop', family: 'bracelet', group: 'Open world & adventure', icon: '📿', about: 'The bracelet shop / bead arranging game (Bracelet tab). PC / Xbox and the DS bracelet ROM.' },
+    friendship: { label: 'Friendship town (DS life sim)', family: 'bracelet', group: 'Open world & adventure', icon: '🏡', about: 'The walkable 3D friendship town in the DS ROM (Bracelet tab): people, shops, the bead bench, business, chapters and endings.' },
     dsgame: { label: 'DS game (Wreck Road, baseball, basketball, job sim, rail shooter, side-scroller)', family: 'dsgame', group: 'Minigames & arcade', icon: '🎮', about: 'One of the dedicated DS games (DS game settings tab). Nintendo DS ROM.' },
     moonlight: { label: 'Moonlight Holler DS (3D farm)', family: 'moonlight', group: 'Open world & adventure', icon: '🌙', about: 'The 3D farm with a stylus screen (Moonlight tab). Nintendo DS ROM.' },
     godsim: { label: 'Cosmos Keeper (god sim)', family: 'godsim', group: 'Open world & adventure', icon: '🌌', about: 'The god sim: 12 stages from the Big Bang to the Singularity (God sim tab). PC / Xbox and the Cosmos Keeper DS ROM.' }
@@ -49,7 +50,7 @@ T.PALETTE = [
     { id: 'room', type: 'arcade', mode: 'room', label: 'Arcade room (walk-in, machines)', icon: '🕹', group: 'Minigames & arcade' }, { id: 'claw', type: 'arcade', mode: 'claw', label: 'Claw machine', icon: '🧸', group: 'Minigames & arcade' },
     { id: 'puzzle', type: 'puzzle', label: 'Match-3 / bracelet arrange' }, { id: 'money', type: 'arcade', mode: 'money', label: 'Money Stackaz (falling blocks)', icon: '🟪', group: 'Minigames & arcade' }, { id: 'falling', type: 'arcade', mode: 'falling', label: 'Falling blocks', icon: '🟪', group: 'Minigames & arcade' }, { id: 'memory', type: 'arcade', mode: 'memory', label: 'Memory pairs', icon: '🃏', group: 'Minigames & arcade' },
     { id: 'breakout', type: 'arcade', mode: 'breakout', label: 'Breakout', icon: '🧱', group: 'Minigames & arcade' }, { id: 'coloring', type: 'arcade', mode: 'coloring', label: 'Coloring book', icon: '🖍', group: 'Minigames & arcade' },
-    { id: 'sigil', type: 'sigil' }, { id: 'bracelet', type: 'bracelet' }, { id: 'cosmos', type: 'godsim', label: 'Cosmos Keeper (god sim)' }, { id: 'moonlight', type: 'moonlight', label: 'Moonlight Holler DS (3D farm)' }, { id: 'dsgame', type: 'dsgame', label: 'DS game (settings tab)' }
+    { id: 'sigil', type: 'sigil' }, { id: 'bracelet', type: 'bracelet' }, { id: 'friendship', type: 'friendship', label: 'Friendship town (3D life sim)', icon: '🏡', group: 'Open world & adventure' }, { id: 'cosmos', type: 'godsim', label: 'Cosmos Keeper (god sim)' }, { id: 'moonlight', type: 'moonlight', label: 'Moonlight Holler DS (3D farm)' }, { id: 'dsgame', type: 'dsgame', label: 'DS game (settings tab)' }
 ].map(p => { const t = T.TYPES[p.type]; return Object.assign({ label: t.label, icon: t.icon, group: t.group }, p); });
 /* palette entries that can actually be built right now (an engine that is not loaded is hidden) */
 T.palette = () => T.PALETTE.filter(p => p.type !== 'arcade' || (Arcade && Arcade.MODES && Arcade.MODES[p.mode]));
@@ -65,7 +66,7 @@ T.CAN = {
 let uid = 1; T.newId = () => 's' + (uid++) + Math.floor(Math.random() * 1e4).toString(36);
 T.step = (type, o = {}) => Object.assign({ id: T.newId(), type, title: o.title || T.TYPES[type].label, text: '', speaker: '', mode: '', cfg: {}, level: 0, map: '', onWin: 'next', onLose: T.TYPES[type].family === 'story' ? 'next' : 'retry', needs: '', sets: '', reward: 0, music: null, transition: '', dur: 0, lines: [], choices: [], triggers: [] }, o);
 /* rough length in seconds, for the width of a clip on the timeline ruler */
-T.length = s => { if (s.dur) return s.dur / 60; const t = s.type; if (t === 'title') return 4; if (t === 'loading') return 3; if (t === 'cutscene') return 6; if (t === 'dialogue') return Math.max(4, (s.lines && s.lines.length || String(s.text || '').split('\n').length) * 4); if (t === 'menu') return 4; if (t === 'credits') return 20; if (t === 'transition') return 1.5; if (t === 'arcade') { if (s.mode === 'room') return 120; return 90; } if (t === 'level') return 120; if (t === 'race') return 90; if (t === 'rpg' || t === 'world') return 300; if (t === 'fight') return 150; if (t === 'sigil') return 180; if (t === 'bracelet') return 240; if (t === 'godsim') return 300; return 60; };
+T.length = s => { if (s.dur) return s.dur / 60; const t = s.type; if (t === 'title') return 4; if (t === 'loading') return 3; if (t === 'cutscene') return 6; if (t === 'dialogue') return Math.max(4, (s.lines && s.lines.length || String(s.text || '').split('\n').length) * 4); if (t === 'menu') return 4; if (t === 'credits') return 20; if (t === 'transition') return 1.5; if (t === 'arcade') { if (s.mode === 'room') return 120; return 90; } if (t === 'level') return 120; if (t === 'race') return 90; if (t === 'rpg' || t === 'world') return 300; if (t === 'fight') return 150; if (t === 'sigil') return 180; if (t === 'bracelet') return 240; if (t === 'friendship') return 900; if (t === 'godsim') return 300; return 60; };
 T.get = P => (P.timeline = Array.isArray(P.timeline) ? P.timeline : []);
 /* A starter timeline for ANY game type: the story intro, the sections that make up this game (whatever engine it
  * uses), and the ending. `engine` is the one NRTemplates reported; when it is missing the project is inspected.
@@ -90,6 +91,14 @@ T.forProject = (P, engine) => {
         (P.mon.story || []).filter(b => b && b.text).slice(1, 6).forEach(b => add('cutscene', { title: 'Story ' + b.id, text: b.text }));
     }
     else if (engine === 'music' || (P.sigil && engine !== 'arcade')) add('sigil', { title: ttl });
+    else if (engine === 'friendship' || (P.bracelet && (P.bracelet.engine === 'friendship' || P.bracelet.life))) {
+        /* the walkable DS town: a title, how the story starts, the town itself and the endings */
+        const life = P.bracelet && P.bracelet.life, ch = (life && life.chapters) || [], en = (life && life.endings) || [];
+        add('title', { title: ttl, text: 'A life in beads' });
+        if (ch[0]) add('cutscene', { title: ('Chapter 1: ' + (ch[0].n || 'New Beginnings')).slice(0, 30), speaker: 'Chapter 1', text: String(ch[0].goal || ch[0].n || '').slice(0, 160) });
+        add('friendship', { title: ttl });
+        add('credits', { title: 'Endings', text: 'THE END\n' + (en.length ? en.map(e => e.n).join('\n') : 'Thanks for playing') });
+    }
     else if (engine === 'bracelet' || P.bracelet) add('bracelet', { title: ttl });
     else if (engine === 'godsim' || P.godsim) add('godsim', { title: ttl });
     else if (engine === 'moonlight' || P.moonlight) add('moonlight', { title: ttl });

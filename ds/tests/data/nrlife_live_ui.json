@@ -1,0 +1,9927 @@
+{
+ "ver": 1,
+ "world": {
+  "preset": "spring",
+  "skyTop": "#7ab8e8",
+  "skyBottom": "#d8ecf8",
+  "ground": "#6aa85a",
+  "health": 100
+ },
+ "districts": [
+  {
+   "id": "square",
+   "n": "Friendship Square",
+   "about": "Fountain, benches, bulletin board, outdoor market, cafe, park, event stage and the bus stop.",
+   "open": 0,
+   "music": "town",
+   "col": [
+    226,
+    190,
+    120
+   ],
+   "shops": [
+    "Sunny Side Cafe",
+    "Town Hall & Stage",
+    "Bus Stop",
+    "Outdoor Market Lot",
+    "Park (gather)",
+    "Your Bedroom Workshop"
+   ],
+   "design": "Friendship Square design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "bead",
+   "n": "Bead Boulevard",
+   "about": "Every shop a jewelry maker needs; stock rotates by day, season and supplier trust.",
+   "open": 0,
+   "music": "retail",
+   "col": [
+    240,
+    150,
+    170
+   ],
+   "shops": [
+    "Bead Barn",
+    "Charm Shop",
+    "Crystal & Stone",
+    "Thread Emporium",
+    "Secondhand Craft Supply",
+    "Jewelry Tools",
+    "Fabric & Ribbon Store",
+    "Specialty Imports"
+   ],
+   "design": "Beadwork showcase design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "arts",
+   "n": "Arts Quarter",
+   "about": "Studios, workshops, gallery and the creative co-op; collaborations start here.",
+   "open": 0,
+   "music": "arts",
+   "col": [
+    170,
+    150,
+    220
+   ],
+   "shops": [
+    "Art Studio",
+    "Creative Co-op (workshop)",
+    "Photography Studio",
+    "Music Venue",
+    "Fashion Design School",
+    "Gallery",
+    "Rooftop Hangout"
+   ],
+   "design": "Gallery collection design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "fashion",
+   "n": "Fashion District",
+   "about": "Designer boutiques and the fashion agency. Intimidating at first; reputation and friends open the doors.",
+   "open": 25,
+   "music": "fashion",
+   "col": [
+    210,
+    210,
+    220
+   ],
+   "shops": [
+    "Designer Boutiques",
+    "Luxury Department Store",
+    "Fashion Agency",
+    "Modeling Studio",
+    "Jewelry Showroom",
+    "Grand Hotel",
+    "Upscale Restaurant"
+   ],
+   "design": "Runway statement design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "boardwalk",
+   "n": "Boardwalk",
+   "about": "Beach, pier, arcade and the tourist markets. Shells, sea glass and driftwood wash up here.",
+   "open": 0,
+   "music": "boardwalk",
+   "col": [
+    120,
+    200,
+    230
+   ],
+   "shops": [
+    "Beach (gather)",
+    "Pier & Fishing",
+    "Arcade",
+    "Ice Cream Stand",
+    "Souvenir Shops",
+    "Tourist Markets"
+   ],
+   "design": "Seashell summer design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "old",
+   "n": "Old Town",
+   "about": "Antique jewelers, a pawn shop, the museum and a hidden courtyard. Vintage parts and traditional techniques.",
+   "open": 0,
+   "music": "oldtown",
+   "col": [
+    180,
+    150,
+    120
+   ],
+   "shops": [
+    "Antique Jewelry Store",
+    "Pawn Shop",
+    "Museum",
+    "Old Library",
+    "Vintage Market",
+    "Traditional Jewelry Workshop",
+    "Hidden Courtyard",
+    "Trailhead (gather)"
+   ],
+   "design": "Vintage heirloom design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "mall",
+   "n": "Shopping Mall",
+   "about": "Clothing shops, kiosks, food court and the cinema. A kiosk here reaches broader customers.",
+   "open": 0,
+   "music": "retail",
+   "col": [
+    220,
+    220,
+    180
+   ],
+   "shops": [
+    "Jewelry Kiosk Row",
+    "Clothing Shops",
+    "Department Store",
+    "Food Court",
+    "Cinema",
+    "Accessory Stores"
+   ],
+   "design": "Market day design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  },
+  {
+   "id": "row",
+   "n": "Jewelry Row",
+   "about": "Manufacturers, wholesale gem suppliers and luxury brands. The late-game industry.",
+   "open": 60,
+   "music": "fashion",
+   "col": [
+    200,
+    205,
+    215
+   ],
+   "shops": [
+    "Wholesale Gem Suppliers",
+    "Manufacturers",
+    "Luxury Brands",
+    "Trade Center",
+    "Corporate Offices",
+    "Exhibition Hall"
+   ],
+   "design": "Signature collection design",
+   "skin": "plain",
+   "poster": "",
+   "roof": ""
+  }
+ ],
+ "npcs": [
+  {
+   "id": "maya",
+   "n": "Maya Rose",
+   "circle": "beadheads",
+   "age": "young adult",
+   "career": "bracelet maker",
+   "about": "Welcoming bracelet maker; your first close friend. Loves colorful materials and handmade gifts.",
+   "styles": [
+    "colorful",
+    "cute"
+   ],
+   "traits": [
+    "friendly",
+    "generous",
+    "artistic"
+   ],
+   "home": "square",
+   "birthday": 4,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "long",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    240,
+    130,
+    168
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "vivienne",
+   "n": "Vivienne Sterling",
+   "circle": "luxe",
+   "age": "adult",
+   "career": "fashion enthusiast",
+   "about": "Wealthy and initially dismissive of casual handmade jewelry, but can come to respect craftsmanship.",
+   "styles": [
+    "luxury",
+    "elegant"
+   ],
+   "traits": [
+    "materialistic",
+    "perfectionist",
+    "dramatic"
+   ],
+   "home": "fashion",
+   "birthday": 39,
+   "major": true,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "long",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "jax",
+   "n": "Jax Moreno",
+   "circle": "artkids",
+   "age": "young adult",
+   "career": "experimental artist",
+   "about": "Works in recycled materials, wire and glass; pushes you to try unconventional things.",
+   "styles": [
+    "artistic",
+    "industrial",
+    "punk"
+   ],
+   "traits": [
+    "artistic",
+    "adventurous",
+    "sarcastic"
+   ],
+   "home": "arts",
+   "birthday": 79,
+   "major": true,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "short",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "tessa",
+   "n": "Tessa Bloom",
+   "circle": "glitter",
+   "age": "young adult",
+   "career": "trendsetter and social-media personality",
+   "about": "Trendsetter whose posts can make a design sell out.",
+   "styles": [
+    "cute",
+    "streetwear",
+    "colorful"
+   ],
+   "traits": [
+    "extroverted",
+    "impulsive",
+    "competitive"
+   ],
+   "home": "mall",
+   "birthday": 1,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "ponytail",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    110,
+    190,
+    235
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "renee",
+   "n": "Renee Park",
+   "circle": "bizcrew",
+   "age": "adult",
+   "career": "business mentor",
+   "about": "Ambitious mentor with sales, marketing and networking expertise.",
+   "styles": [
+    "minimalist",
+    "elegant"
+   ],
+   "traits": [
+    "ambitious",
+    "practical",
+    "loyal"
+   ],
+   "home": "row",
+   "birthday": 39,
+   "major": false,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "bun",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "bellamy",
+   "n": "Mr. Bellamy",
+   "circle": "oldsouls",
+   "age": "senior",
+   "career": "jeweler and repair craftsman",
+   "about": "Experienced jeweler who teaches traditional techniques and repairs.",
+   "styles": [
+    "vintage",
+    "elegant"
+   ],
+   "traits": [
+    "traditional",
+    "perfectionist",
+    "forgiving"
+   ],
+   "home": "old",
+   "birthday": 75,
+   "major": true,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "bald",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    80,
+    70,
+    170
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "nicolette",
+   "n": "Nicolette Vale",
+   "circle": "fashionistas",
+   "age": "adult",
+   "career": "professional designer",
+   "about": "Designs collections; commissions accessories and expects quality and deadlines.",
+   "styles": [
+    "elegant",
+    "abstract",
+    "goth"
+   ],
+   "traits": [
+    "ambitious",
+    "perfectionist",
+    "dramatic"
+   ],
+   "home": "fashion",
+   "birthday": 112,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "long",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    80,
+    70,
+    170
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "sam",
+   "n": "Sam Rivera",
+   "circle": "rockhounds",
+   "age": "young adult",
+   "career": "mineral collector",
+   "about": "Leads expeditions to hidden material spots.",
+   "styles": [
+    "nature",
+    "bohemian"
+   ],
+   "traits": [
+    "adventurous",
+    "curious",
+    "friendly"
+   ],
+   "home": "old",
+   "birthday": 38,
+   "major": true,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "short",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    245,
+    150,
+    50
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "amara_osei",
+   "n": "Amara Osei",
+   "circle": "beadheads",
+   "age": "senior",
+   "career": "barista",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "cute",
+    "punk"
+   ],
+   "traits": [
+    "ambitious",
+    "introverted",
+    "generous"
+   ],
+   "home": "square",
+   "birthday": 75,
+   "major": false,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "short",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    60,
+    170,
+    90
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "camila_kowalski",
+   "n": "Camila Kowalski",
+   "circle": "glitter",
+   "age": "young adult",
+   "career": "makeup artist",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "cute",
+    "bohemian"
+   ],
+   "traits": [
+    "ambitious",
+    "curious",
+    "forgiving"
+   ],
+   "home": "mall",
+   "birthday": 111,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "ponytail",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "tobias_castellanos",
+   "n": "Tobias Castellanos",
+   "circle": "artkids",
+   "age": "adult",
+   "career": "photographer",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "abstract",
+    "nature"
+   ],
+   "traits": [
+    "adventurous",
+    "competitive",
+    "loyal"
+   ],
+   "home": "arts",
+   "birthday": 35,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "ponytail",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    80,
+    70,
+    170
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "camila_moreau",
+   "n": "Camila Moreau",
+   "circle": "luxe",
+   "age": "adult",
+   "career": "hotelier",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "minimalist",
+    "goth"
+   ],
+   "traits": [
+    "traditional",
+    "shy",
+    "sarcastic"
+   ],
+   "home": "fashion",
+   "birthday": 74,
+   "major": true,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "short",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    245,
+    215,
+    70
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "paloma_moreau",
+   "n": "Paloma Moreau",
+   "circle": "rockhounds",
+   "age": "teen",
+   "career": "geologist",
+   "about": "Part of The Rockhounds.",
+   "styles": [
+    "celestial",
+    "romantic"
+   ],
+   "traits": [
+    "practical",
+    "competitive",
+    "friendly"
+   ],
+   "home": "old",
+   "birthday": 112,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "bun",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    150,
+    80,
+    190
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "omar_prescott",
+   "n": "Omar Prescott",
+   "circle": "fashionistas",
+   "age": "senior",
+   "career": "model",
+   "about": "Part of The Fashionistas.",
+   "styles": [
+    "abstract",
+    "punk"
+   ],
+   "traits": [
+    "sarcastic",
+    "romantic",
+    "extroverted"
+   ],
+   "home": "fashion",
+   "birthday": 35,
+   "major": true,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "long",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "desmond_kowalski",
+   "n": "Desmond Kowalski",
+   "circle": "bizcrew",
+   "age": "adult",
+   "career": "investor",
+   "about": "Part of The Business Crew.",
+   "styles": [
+    "minimalist",
+    "nature"
+   ],
+   "traits": [
+    "materialistic",
+    "competitive",
+    "jealous"
+   ],
+   "home": "row",
+   "birthday": 71,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "short",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    130,
+    90,
+    60
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "lucas_duarte",
+   "n": "Lucas Duarte",
+   "circle": "oldsouls",
+   "age": "teen",
+   "career": "watch repairer",
+   "about": "Part of The Old Souls.",
+   "styles": [
+    "romantic",
+    "vintage"
+   ],
+   "traits": [
+    "artistic",
+    "friendly",
+    "lazy"
+   ],
+   "home": "old",
+   "birthday": 109,
+   "major": true,
+   "look": "man_blue",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "curly",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    30,
+    30,
+    34
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "hana_okafor",
+   "n": "Hana Okafor",
+   "circle": "beadheads",
+   "age": "senior",
+   "career": "barista",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "bohemian",
+    "punk"
+   ],
+   "traits": [
+    "competitive",
+    "jealous",
+    "perfectionist"
+   ],
+   "home": "square",
+   "birthday": 37,
+   "major": false,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "long",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    220,
+    50,
+    60
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "greta_haddad",
+   "n": "Greta Haddad",
+   "circle": "glitter",
+   "age": "senior",
+   "career": "stylist",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "streetwear",
+    "elegant"
+   ],
+   "traits": [
+    "materialistic",
+    "forgiving",
+    "friendly"
+   ],
+   "home": "mall",
+   "birthday": 70,
+   "major": true,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "long",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    240,
+    130,
+    180
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "liam_alvarez",
+   "n": "Liam Alvarez",
+   "circle": "artkids",
+   "age": "teen",
+   "career": "musician",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "industrial",
+    "vintage"
+   ],
+   "traits": [
+    "romantic",
+    "loyal",
+    "curious"
+   ],
+   "home": "arts",
+   "birthday": 110,
+   "major": false,
+   "look": "man_blue",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "long",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "imani_banerjee",
+   "n": "Imani Banerjee",
+   "circle": "luxe",
+   "age": "young adult",
+   "career": "collector",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "minimalist",
+    "luxury"
+   ],
+   "traits": [
+    "introverted",
+    "curious",
+    "artistic"
+   ],
+   "home": "fashion",
+   "birthday": 34,
+   "major": true,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "long",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    110,
+    190,
+    235
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "sofia_fitzgerald",
+   "n": "Sofia Fitzgerald",
+   "circle": "rockhounds",
+   "age": "teen",
+   "career": "geologist",
+   "about": "Part of The Rockhounds.",
+   "styles": [
+    "celestial",
+    "elegant"
+   ],
+   "traits": [
+    "adventurous",
+    "materialistic",
+    "romantic"
+   ],
+   "home": "old",
+   "birthday": 69,
+   "major": false,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "curly",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    130,
+    90,
+    60
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "sofia_tanaka",
+   "n": "Sofia Tanaka",
+   "circle": "fashionistas",
+   "age": "senior",
+   "career": "model",
+   "about": "Part of The Fashionistas.",
+   "styles": [
+    "streetwear",
+    "colorful"
+   ],
+   "traits": [
+    "friendly",
+    "artistic",
+    "generous"
+   ],
+   "home": "fashion",
+   "birthday": 107,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    245,
+    150,
+    50
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "liam_tanaka",
+   "n": "Liam Tanaka",
+   "circle": "bizcrew",
+   "age": "young adult",
+   "career": "marketing manager",
+   "about": "Part of The Business Crew.",
+   "styles": [
+    "industrial",
+    "bohemian"
+   ],
+   "traits": [
+    "materialistic",
+    "traditional",
+    "friendly"
+   ],
+   "home": "row",
+   "birthday": 35,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "bun",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    110,
+    190,
+    235
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "sunny_rahman",
+   "n": "Sunny Rahman",
+   "circle": "oldsouls",
+   "age": "senior",
+   "career": "librarian",
+   "about": "Part of The Old Souls.",
+   "styles": [
+    "nature",
+    "abstract"
+   ],
+   "traits": [
+    "materialistic",
+    "introverted",
+    "forgiving"
+   ],
+   "home": "old",
+   "birthday": 71,
+   "major": true,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "long",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    245,
+    150,
+    50
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "liam_rahman",
+   "n": "Liam Rahman",
+   "circle": "beadheads",
+   "age": "teen",
+   "career": "barista",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "cute",
+    "punk"
+   ],
+   "traits": [
+    "traditional",
+    "artistic",
+    "competitive"
+   ],
+   "home": "square",
+   "birthday": 107,
+   "major": false,
+   "look": "man_blue",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "long",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    150,
+    80,
+    190
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "amara_alvarez",
+   "n": "Amara Alvarez",
+   "circle": "glitter",
+   "age": "teen",
+   "career": "boutique clerk",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "romantic",
+    "streetwear"
+   ],
+   "traits": [
+    "introverted",
+    "forgiving",
+    "romantic"
+   ],
+   "home": "mall",
+   "birthday": 33,
+   "major": true,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "curly",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    245,
+    150,
+    50
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "priya_nakamura",
+   "n": "Priya Nakamura",
+   "circle": "artkids",
+   "age": "young adult",
+   "career": "sculptor",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "industrial",
+    "goth"
+   ],
+   "traits": [
+    "extroverted",
+    "adventurous",
+    "sarcastic"
+   ],
+   "home": "arts",
+   "birthday": 70,
+   "major": false,
+   "look": "girl",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "curly",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    130,
+    90,
+    60
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "gideon_ellison",
+   "n": "Gideon Ellison",
+   "circle": "luxe",
+   "age": "adult",
+   "career": "art dealer",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "elegant",
+    "romantic"
+   ],
+   "traits": [
+    "loyal",
+    "traditional",
+    "forgiving"
+   ],
+   "home": "fashion",
+   "birthday": 106,
+   "major": true,
+   "look": "man_blue",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "bun",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    245,
+    120,
+    100
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "anders_haddad",
+   "n": "Anders Haddad",
+   "circle": "rockhounds",
+   "age": "adult",
+   "career": "museum guide",
+   "about": "Part of The Rockhounds.",
+   "styles": [
+    "celestial",
+    "romantic"
+   ],
+   "traits": [
+    "jealous",
+    "forgiving",
+    "lazy"
+   ],
+   "home": "old",
+   "birthday": 30,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "ponytail",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "felix_abernathy",
+   "n": "Felix Abernathy",
+   "circle": "fashionistas",
+   "age": "young adult",
+   "career": "model",
+   "about": "Part of The Fashionistas.",
+   "styles": [
+    "elegant",
+    "minimalist"
+   ],
+   "traits": [
+    "impulsive",
+    "introverted",
+    "ambitious"
+   ],
+   "home": "fashion",
+   "birthday": 69,
+   "major": true,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "short",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "mei_sorensen",
+   "n": "Mei Sorensen",
+   "circle": "bizcrew",
+   "age": "teen",
+   "career": "accountant",
+   "about": "Part of The Business Crew.",
+   "styles": [
+    "industrial",
+    "abstract"
+   ],
+   "traits": [
+    "forgiving",
+    "practical",
+    "curious"
+   ],
+   "home": "row",
+   "birthday": 105,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "short",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    30,
+    30,
+    34
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "kai_lindqvist",
+   "n": "Kai Lindqvist",
+   "circle": "oldsouls",
+   "age": "adult",
+   "career": "retired teacher",
+   "about": "Part of The Old Souls.",
+   "styles": [
+    "vintage",
+    "romantic"
+   ],
+   "traits": [
+    "perfectionist",
+    "forgiving",
+    "jealous"
+   ],
+   "home": "old",
+   "birthday": 29,
+   "major": true,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "curly",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    60,
+    170,
+    90
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "carmen_prescott",
+   "n": "Carmen Prescott",
+   "circle": "beadheads",
+   "age": "young adult",
+   "career": "barista",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "colorful",
+    "ocean"
+   ],
+   "traits": [
+    "extroverted",
+    "traditional",
+    "forgiving"
+   ],
+   "home": "square",
+   "birthday": 66,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "ponytail",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    220,
+    50,
+    60
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "sunny_nakamura",
+   "n": "Sunny Nakamura",
+   "circle": "glitter",
+   "age": "senior",
+   "career": "makeup artist",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "romantic",
+    "vintage"
+   ],
+   "traits": [
+    "impulsive",
+    "forgiving",
+    "perfectionist"
+   ],
+   "home": "mall",
+   "birthday": 104,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "short",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    220,
+    50,
+    60
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "dev_nakamura",
+   "n": "Dev Nakamura",
+   "circle": "artkids",
+   "age": "adult",
+   "career": "musician",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "abstract",
+    "luxury"
+   ],
+   "traits": [
+    "materialistic",
+    "traditional",
+    "competitive"
+   ],
+   "home": "arts",
+   "birthday": 27,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "curly",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    240,
+    130,
+    180
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "theo_brennan",
+   "n": "Theo Brennan",
+   "circle": "luxe",
+   "age": "young adult",
+   "career": "art dealer",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "luxury",
+    "vintage"
+   ],
+   "traits": [
+    "jealous",
+    "forgiving",
+    "shy"
+   ],
+   "home": "fashion",
+   "birthday": 67,
+   "major": true,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "short",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "paloma_voss",
+   "n": "Paloma Voss",
+   "circle": "rockhounds",
+   "age": "young adult",
+   "career": "geologist",
+   "about": "Part of The Rockhounds.",
+   "styles": [
+    "bohemian",
+    "elegant"
+   ],
+   "traits": [
+    "introverted",
+    "extroverted",
+    "lazy"
+   ],
+   "home": "old",
+   "birthday": 105,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "long",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    245,
+    120,
+    100
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "noah_nakamura",
+   "n": "Noah Nakamura",
+   "circle": "fashionistas",
+   "age": "young adult",
+   "career": "seamstress",
+   "about": "Part of The Fashionistas.",
+   "styles": [
+    "elegant",
+    "artistic"
+   ],
+   "traits": [
+    "extroverted",
+    "shy",
+    "practical"
+   ],
+   "home": "fashion",
+   "birthday": 28,
+   "major": true,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    160,
+    215,
+    70
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "theo_alvarez",
+   "n": "Theo Alvarez",
+   "circle": "bizcrew",
+   "age": "teen",
+   "career": "marketing manager",
+   "about": "Part of The Business Crew.",
+   "styles": [
+    "industrial",
+    "ocean"
+   ],
+   "traits": [
+    "friendly",
+    "curious",
+    "sarcastic"
+   ],
+   "home": "row",
+   "birthday": 63,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "dark",
+   "hair": "ponytail",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "esme_chen",
+   "n": "Esme Chen",
+   "circle": "oldsouls",
+   "age": "teen",
+   "career": "librarian",
+   "about": "Part of The Old Souls.",
+   "styles": [
+    "nature",
+    "bohemian"
+   ],
+   "traits": [
+    "introverted",
+    "sarcastic",
+    "forgiving"
+   ],
+   "home": "old",
+   "birthday": 101,
+   "major": true,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    24,
+    18,
+    14
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "oscar_nakamura",
+   "n": "Oscar Nakamura",
+   "circle": "beadheads",
+   "age": "young adult",
+   "career": "student",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "bohemian",
+    "punk"
+   ],
+   "traits": [
+    "perfectionist",
+    "shy",
+    "curious"
+   ],
+   "home": "square",
+   "birthday": 29,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "bun",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    160,
+    215,
+    70
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  },
+  {
+   "id": "felix_santos",
+   "n": "Felix Santos",
+   "circle": "glitter",
+   "age": "young adult",
+   "career": "makeup artist",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "romantic",
+    "vintage"
+   ],
+   "traits": [
+    "jealous",
+    "adventurous",
+    "artistic"
+   ],
+   "home": "mall",
+   "birthday": 65,
+   "major": true,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "bun",
+   "hairCol": [
+    40,
+    40,
+    44
+   ],
+   "shirt": [
+    60,
+    170,
+    90
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "zoe_rahman",
+   "n": "Zoe Rahman",
+   "circle": "artkids",
+   "age": "adult",
+   "career": "musician",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "punk",
+    "elegant"
+   ],
+   "traits": [
+    "adventurous",
+    "friendly",
+    "sarcastic"
+   ],
+   "home": "arts",
+   "birthday": 100,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "short",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    240,
+    130,
+    180
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "wes_ibarra",
+   "n": "Wes Ibarra",
+   "circle": "luxe",
+   "age": "young adult",
+   "career": "hotelier",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "minimalist",
+    "streetwear"
+   ],
+   "traits": [
+    "jealous",
+    "introverted",
+    "sarcastic"
+   ],
+   "home": "fashion",
+   "birthday": 27,
+   "major": true,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "curly",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    50,
+    100,
+    210
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "felix_lindqvist",
+   "n": "Felix Lindqvist",
+   "circle": "rockhounds",
+   "age": "adult",
+   "career": "hiker",
+   "about": "Part of The Rockhounds.",
+   "styles": [
+    "celestial",
+    "artistic"
+   ],
+   "traits": [
+    "sarcastic",
+    "loyal",
+    "curious"
+   ],
+   "home": "old",
+   "birthday": 62,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    240,
+    240,
+    238
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "lena_santos",
+   "n": "Lena Santos",
+   "circle": "fashionistas",
+   "age": "young adult",
+   "career": "model",
+   "about": "Part of The Fashionistas.",
+   "styles": [
+    "goth",
+    "luxury"
+   ],
+   "traits": [
+    "impulsive",
+    "artistic",
+    "introverted"
+   ],
+   "home": "fashion",
+   "birthday": 100,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    150,
+    152,
+    160
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "amara_novak",
+   "n": "Amara Novak",
+   "circle": "bizcrew",
+   "age": "adult",
+   "career": "wholesaler",
+   "about": "Part of The Business Crew.",
+   "styles": [
+    "elegant",
+    "ocean"
+   ],
+   "traits": [
+    "romantic",
+    "sarcastic",
+    "traditional"
+   ],
+   "home": "row",
+   "birthday": 24,
+   "major": false,
+   "look": "woman_green",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "curly",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    150,
+    80,
+    190
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "rafael_nakamura",
+   "n": "Rafael Nakamura",
+   "circle": "oldsouls",
+   "age": "adult",
+   "career": "antique dealer",
+   "about": "Part of The Old Souls.",
+   "styles": [
+    "nature",
+    "bohemian"
+   ],
+   "traits": [
+    "extroverted",
+    "artistic",
+    "curious"
+   ],
+   "home": "old",
+   "birthday": 61,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "pale",
+   "hair": "ponytail",
+   "hairCol": [
+    120,
+    50,
+    30
+   ],
+   "shirt": [
+    240,
+    130,
+    180
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "zoe_brennan",
+   "n": "Zoe Brennan",
+   "circle": "beadheads",
+   "age": "senior",
+   "career": "teacher",
+   "about": "Part of The Beadheads.",
+   "styles": [
+    "bohemian",
+    "punk"
+   ],
+   "traits": [
+    "dramatic",
+    "materialistic",
+    "artistic"
+   ],
+   "home": "square",
+   "birthday": 99,
+   "major": false,
+   "look": "woman_red",
+   "sex": "f",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "long",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    245,
+    215,
+    70
+   ],
+   "pants": [
+    60,
+    60,
+    70
+   ]
+  },
+  {
+   "id": "theo_whitaker",
+   "n": "Theo Whitaker",
+   "circle": "glitter",
+   "age": "young adult",
+   "career": "influencer",
+   "about": "Part of The Glitter Girls.",
+   "styles": [
+    "romantic",
+    "goth"
+   ],
+   "traits": [
+    "practical",
+    "sarcastic",
+    "perfectionist"
+   ],
+   "home": "mall",
+   "birthday": 24,
+   "major": false,
+   "look": "man_worker",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "fair",
+   "hair": "short",
+   "hairCol": [
+    190,
+    190,
+    195
+   ],
+   "shirt": [
+    245,
+    150,
+    50
+   ],
+   "pants": [
+    46,
+    60,
+    100
+   ]
+  },
+  {
+   "id": "hugo_mbeki",
+   "n": "Hugo Mbeki",
+   "circle": "artkids",
+   "age": "teen",
+   "career": "painter",
+   "about": "Part of The Art Kids.",
+   "styles": [
+    "industrial",
+    "cute"
+   ],
+   "traits": [
+    "lazy",
+    "curious",
+    "artistic"
+   ],
+   "home": "arts",
+   "birthday": 62,
+   "major": false,
+   "look": "man_guard",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "brown",
+   "hair": "ponytail",
+   "hairCol": [
+    70,
+    44,
+    28
+   ],
+   "shirt": [
+    40,
+    175,
+    170
+   ],
+   "pants": [
+    40,
+    40,
+    50
+   ]
+  },
+  {
+   "id": "liam_lindqvist",
+   "n": "Liam Lindqvist",
+   "circle": "luxe",
+   "age": "senior",
+   "career": "executive",
+   "about": "Part of The Luxe Society.",
+   "styles": [
+    "elegant",
+    "vintage"
+   ],
+   "traits": [
+    "generous",
+    "traditional",
+    "materialistic"
+   ],
+   "home": "fashion",
+   "birthday": 99,
+   "major": false,
+   "look": "man_blue",
+   "sex": "m",
+   "role": "wander",
+   "body": "average",
+   "outfit": "tshirt",
+   "skin": "tan",
+   "hair": "curly",
+   "hairCol": [
+    150,
+    110,
+    60
+   ],
+   "shirt": [
+    245,
+    120,
+    100
+   ],
+   "pants": [
+    110,
+    90,
+    70
+   ]
+  }
+ ],
+ "types": [
+  {
+   "id": "friend",
+   "n": "Friendship bracelet",
+   "tier": 0,
+   "base": 1.5,
+   "labor": 45,
+   "slots": [
+    10,
+    24
+   ],
+   "tags": [
+    "colorful",
+    "cute"
+   ]
+  },
+  {
+   "id": "beaded",
+   "n": "Beaded bracelet",
+   "tier": 0,
+   "base": 2,
+   "labor": 40,
+   "slots": [
+    12,
+    22
+   ],
+   "tags": []
+  },
+  {
+   "id": "anklet",
+   "n": "Anklet",
+   "tier": 0,
+   "base": 2,
+   "labor": 50,
+   "slots": [
+    14,
+    26
+   ],
+   "tags": [
+    "ocean"
+   ]
+  },
+  {
+   "id": "necklace",
+   "n": "Simple necklace",
+   "tier": 0,
+   "base": 3,
+   "labor": 60,
+   "slots": [
+    16,
+    28
+   ],
+   "tags": []
+  },
+  {
+   "id": "keychain",
+   "n": "Keychain",
+   "tier": 0,
+   "base": 1.5,
+   "labor": 25,
+   "slots": [
+    4,
+    10
+   ],
+   "tags": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "phone",
+   "n": "Phone charm",
+   "tier": 0,
+   "base": 2,
+   "labor": 30,
+   "slots": [
+    4,
+    12
+   ],
+   "tags": [
+    "cute"
+   ]
+  },
+  {
+   "id": "charm",
+   "n": "Charm bracelet",
+   "tier": 1,
+   "base": 4,
+   "labor": 70,
+   "slots": [
+    10,
+    20
+   ],
+   "tags": [
+    "vintage"
+   ]
+  },
+  {
+   "id": "layered",
+   "n": "Layered necklace",
+   "tier": 1,
+   "base": 5,
+   "labor": 90,
+   "slots": [
+    20,
+    34
+   ],
+   "tags": [
+    "elegant"
+   ]
+  },
+  {
+   "id": "earrings",
+   "n": "Earrings (pair)",
+   "tier": 1,
+   "base": 4,
+   "labor": 50,
+   "slots": [
+    3,
+    8
+   ],
+   "tags": []
+  },
+  {
+   "id": "ring",
+   "n": "Ring",
+   "tier": 1,
+   "base": 5,
+   "labor": 60,
+   "slots": [
+    3,
+    9
+   ],
+   "tags": [
+    "minimalist"
+   ]
+  },
+  {
+   "id": "wirestone",
+   "n": "Wire-wrapped stone",
+   "tier": 1,
+   "base": 7,
+   "labor": 80,
+   "slots": [
+    2,
+    6
+   ],
+   "tags": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "resin",
+   "n": "Resin pendant",
+   "tier": 1,
+   "base": 6,
+   "labor": 90,
+   "slots": [
+    2,
+    6
+   ],
+   "tags": [
+    "artistic",
+    "nature"
+   ]
+  },
+  {
+   "id": "namejewel",
+   "n": "Personalized name jewelry",
+   "tier": 1,
+   "base": 5,
+   "labor": 60,
+   "slots": [
+    6,
+    16
+   ],
+   "tags": [
+    "cute"
+   ]
+  },
+  {
+   "id": "mixed",
+   "n": "Mixed-material piece",
+   "tier": 1,
+   "base": 6,
+   "labor": 100,
+   "slots": [
+    10,
+    24
+   ],
+   "tags": [
+    "artistic"
+   ]
+  },
+  {
+   "id": "silver",
+   "n": "Silver jewelry",
+   "tier": 2,
+   "base": 14,
+   "labor": 140,
+   "slots": [
+    8,
+    20
+   ],
+   "tags": [
+    "elegant"
+   ]
+  },
+  {
+   "id": "goldpiece",
+   "n": "Gold jewelry",
+   "tier": 2,
+   "base": 22,
+   "labor": 160,
+   "slots": [
+    8,
+    20
+   ],
+   "tags": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "gemset",
+   "n": "Gemstone setting",
+   "tier": 2,
+   "base": 26,
+   "labor": 170,
+   "slots": [
+    3,
+    8
+   ],
+   "tags": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "customcut",
+   "n": "Custom-cut stone piece",
+   "tier": 2,
+   "base": 30,
+   "labor": 180,
+   "slots": [
+    2,
+    6
+   ],
+   "tags": [
+    "luxury",
+    "artistic"
+   ]
+  },
+  {
+   "id": "finechain",
+   "n": "Fine chain",
+   "tier": 2,
+   "base": 20,
+   "labor": 150,
+   "slots": [
+    20,
+    40
+   ],
+   "tags": [
+    "minimalist",
+    "elegant"
+   ]
+  },
+  {
+   "id": "luxbrace",
+   "n": "Luxury bracelet",
+   "tier": 2,
+   "base": 34,
+   "labor": 190,
+   "slots": [
+    8,
+    18
+   ],
+   "tags": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "designer",
+   "n": "Designer pendant",
+   "tier": 2,
+   "base": 32,
+   "labor": 170,
+   "slots": [
+    3,
+    8
+   ],
+   "tags": [
+    "artistic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "finecoll",
+   "n": "Fine-jewelry collection piece",
+   "tier": 3,
+   "base": 70,
+   "labor": 240,
+   "slots": [
+    10,
+    24
+   ],
+   "tags": [
+    "luxury",
+    "elegant"
+   ]
+  },
+  {
+   "id": "customring",
+   "n": "Custom ring",
+   "tier": 3,
+   "base": 80,
+   "labor": 220,
+   "slots": [
+    3,
+    9
+   ],
+   "tags": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "luxneck",
+   "n": "Luxury gemstone necklace",
+   "tier": 3,
+   "base": 110,
+   "labor": 260,
+   "slots": [
+    12,
+    26
+   ],
+   "tags": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "watch",
+   "n": "Watch / accessory",
+   "tier": 3,
+   "base": 95,
+   "labor": 250,
+   "slots": [
+    8,
+    16
+   ],
+   "tags": [
+    "industrial",
+    "luxury"
+   ]
+  },
+  {
+   "id": "corporate",
+   "n": "Corporate collection piece",
+   "tier": 3,
+   "base": 85,
+   "labor": 230,
+   "slots": [
+    8,
+    20
+   ],
+   "tags": [
+    "minimalist",
+    "elegant"
+   ]
+  },
+  {
+   "id": "limited",
+   "n": "Limited edition",
+   "tier": 3,
+   "base": 120,
+   "labor": 280,
+   "slots": [
+    10,
+    24
+   ],
+   "tags": [
+    "artistic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "signature",
+   "n": "Signature line piece",
+   "tier": 3,
+   "base": 140,
+   "labor": 300,
+   "slots": [
+    10,
+    24
+   ],
+   "tags": [
+    "artistic"
+   ]
+  }
+ ],
+ "comps": [
+  {
+   "id": "plastic_red",
+   "n": "Plastic bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_coral",
+   "n": "Plastic bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_orange",
+   "n": "Plastic bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_yellow",
+   "n": "Plastic bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_lime",
+   "n": "Plastic bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_green",
+   "n": "Plastic bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_teal",
+   "n": "Plastic bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_sky",
+   "n": "Plastic bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_blue",
+   "n": "Plastic bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_indigo",
+   "n": "Plastic bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_purple",
+   "n": "Plastic bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_pink",
+   "n": "Cupcake bead",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    250,
+    120,
+    170
+   ],
+   "v": 0.75,
+   "st": [
+    "cute",
+    "colorful",
+    "cute",
+    "romantic"
+   ]
+  },
+  {
+   "id": "plastic_white",
+   "n": "Plastic bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_black",
+   "n": "Plastic bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful",
+    "goth"
+   ]
+  },
+  {
+   "id": "plastic_brown",
+   "n": "Plastic bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "plastic_gray",
+   "n": "Plastic bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.05,
+   "st": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "glass_red",
+   "n": "Glass bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_coral",
+   "n": "Glass bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_orange",
+   "n": "Glass bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_yellow",
+   "n": "Glass bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_lime",
+   "n": "Glass bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_green",
+   "n": "Glass bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_teal",
+   "n": "Glass bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_sky",
+   "n": "Glass bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_blue",
+   "n": "Glass bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_indigo",
+   "n": "Glass bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_purple",
+   "n": "Glass bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_pink",
+   "n": "Glass bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant",
+    "cute",
+    "romantic"
+   ]
+  },
+  {
+   "id": "glass_white",
+   "n": "Glass bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_black",
+   "n": "Glass bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant",
+    "goth"
+   ]
+  },
+  {
+   "id": "glass_brown",
+   "n": "Glass bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "glass_gray",
+   "n": "Glass bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.1,
+   "st": [
+    "colorful",
+    "elegant"
+   ]
+  },
+  {
+   "id": "wood_red",
+   "n": "Wooden bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_coral",
+   "n": "Wooden bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_orange",
+   "n": "Wooden bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_yellow",
+   "n": "Wooden bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_lime",
+   "n": "Wooden bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_green",
+   "n": "Wooden bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_teal",
+   "n": "Wooden bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_sky",
+   "n": "Wooden bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_blue",
+   "n": "Wooden bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_indigo",
+   "n": "Wooden bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_purple",
+   "n": "Wooden bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_pink",
+   "n": "Wooden bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian",
+    "cute",
+    "romantic"
+   ]
+  },
+  {
+   "id": "wood_white",
+   "n": "Wooden bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_black",
+   "n": "Wooden bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian",
+    "goth"
+   ]
+  },
+  {
+   "id": "wood_brown",
+   "n": "Wooden bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "wood_gray",
+   "n": "Wooden bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.08,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "clay_red",
+   "n": "Clay bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_coral",
+   "n": "Clay bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_orange",
+   "n": "Clay bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_yellow",
+   "n": "Clay bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_lime",
+   "n": "Clay bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_green",
+   "n": "Clay bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_teal",
+   "n": "Clay bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_sky",
+   "n": "Clay bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_blue",
+   "n": "Clay bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_indigo",
+   "n": "Clay bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_purple",
+   "n": "Clay bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_pink",
+   "n": "Clay bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute",
+    "cute",
+    "romantic"
+   ]
+  },
+  {
+   "id": "clay_white",
+   "n": "Clay bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_black",
+   "n": "Clay bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute",
+    "goth"
+   ]
+  },
+  {
+   "id": "clay_brown",
+   "n": "Clay bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "clay_gray",
+   "n": "Clay bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.09,
+   "st": [
+    "artistic",
+    "cute"
+   ]
+  },
+  {
+   "id": "letter_A",
+   "n": "Alphabet bead A",
+   "kind": "letter",
+   "letter": "A",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_B",
+   "n": "Alphabet bead B",
+   "kind": "letter",
+   "letter": "B",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_C",
+   "n": "Alphabet bead C",
+   "kind": "letter",
+   "letter": "C",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_D",
+   "n": "Alphabet bead D",
+   "kind": "letter",
+   "letter": "D",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_E",
+   "n": "Alphabet bead E",
+   "kind": "letter",
+   "letter": "E",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_F",
+   "n": "Alphabet bead F",
+   "kind": "letter",
+   "letter": "F",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_G",
+   "n": "Alphabet bead G",
+   "kind": "letter",
+   "letter": "G",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_H",
+   "n": "Alphabet bead H",
+   "kind": "letter",
+   "letter": "H",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_I",
+   "n": "Alphabet bead I",
+   "kind": "letter",
+   "letter": "I",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_J",
+   "n": "Alphabet bead J",
+   "kind": "letter",
+   "letter": "J",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_K",
+   "n": "Alphabet bead K",
+   "kind": "letter",
+   "letter": "K",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_L",
+   "n": "Alphabet bead L",
+   "kind": "letter",
+   "letter": "L",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_M",
+   "n": "Alphabet bead M",
+   "kind": "letter",
+   "letter": "M",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_N",
+   "n": "Alphabet bead N",
+   "kind": "letter",
+   "letter": "N",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_O",
+   "n": "Alphabet bead O",
+   "kind": "letter",
+   "letter": "O",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_P",
+   "n": "Alphabet bead P",
+   "kind": "letter",
+   "letter": "P",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_Q",
+   "n": "Alphabet bead Q",
+   "kind": "letter",
+   "letter": "Q",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_R",
+   "n": "Alphabet bead R",
+   "kind": "letter",
+   "letter": "R",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_S",
+   "n": "Alphabet bead S",
+   "kind": "letter",
+   "letter": "S",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_T",
+   "n": "Alphabet bead T",
+   "kind": "letter",
+   "letter": "T",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_U",
+   "n": "Alphabet bead U",
+   "kind": "letter",
+   "letter": "U",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_V",
+   "n": "Alphabet bead V",
+   "kind": "letter",
+   "letter": "V",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_W",
+   "n": "Alphabet bead W",
+   "kind": "letter",
+   "letter": "W",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_X",
+   "n": "Alphabet bead X",
+   "kind": "letter",
+   "letter": "X",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_Y",
+   "n": "Alphabet bead Y",
+   "kind": "letter",
+   "letter": "Y",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "letter_Z",
+   "n": "Alphabet bead Z",
+   "kind": "letter",
+   "letter": "Z",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.12,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "cotton_red",
+   "n": "Cotton thread (red)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_coral",
+   "n": "Cotton thread (coral)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_orange",
+   "n": "Cotton thread (orange)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_yellow",
+   "n": "Cotton thread (yellow)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_lime",
+   "n": "Cotton thread (lime)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_green",
+   "n": "Cotton thread (green)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_teal",
+   "n": "Cotton thread (teal)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_sky",
+   "n": "Cotton thread (sky)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_blue",
+   "n": "Cotton thread (blue)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_indigo",
+   "n": "Cotton thread (indigo)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_purple",
+   "n": "Cotton thread (purple)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_pink",
+   "n": "Cotton thread (pink)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_white",
+   "n": "Cotton thread (white)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_black",
+   "n": "Cotton thread (black)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_brown",
+   "n": "Cotton thread (brown)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "cotton_gray",
+   "n": "Cotton thread (gray)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.03,
+   "st": [
+    "colorful"
+   ]
+  },
+  {
+   "id": "elastic",
+   "n": "Elastic cord",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.03,
+   "st": [
+    "minimalist"
+   ]
+  },
+  {
+   "id": "nylon_black",
+   "n": "Nylon cord (black)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.04,
+   "st": [
+    "streetwear",
+    "goth"
+   ]
+  },
+  {
+   "id": "ribbon_red",
+   "n": "Ribbon (red)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_coral",
+   "n": "Ribbon (coral)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_orange",
+   "n": "Ribbon (orange)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_yellow",
+   "n": "Ribbon (yellow)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_lime",
+   "n": "Ribbon (lime)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_green",
+   "n": "Ribbon (green)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_teal",
+   "n": "Ribbon (teal)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_sky",
+   "n": "Ribbon (sky)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_blue",
+   "n": "Ribbon (blue)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_indigo",
+   "n": "Ribbon (indigo)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_purple",
+   "n": "Ribbon (purple)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_pink",
+   "n": "Ribbon (pink)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_white",
+   "n": "Ribbon (white)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_black",
+   "n": "Ribbon (black)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_brown",
+   "n": "Ribbon (brown)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "ribbon_gray",
+   "n": "Ribbon (gray)",
+   "kind": "cord",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.06,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "charm_heart",
+   "n": "Heart charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.25,
+   "st": [
+    "cute",
+    "romantic"
+   ]
+  },
+  {
+   "id": "charm_star",
+   "n": "Star charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.25,
+   "st": [
+    "celestial",
+    "cute"
+   ]
+  },
+  {
+   "id": "charm_smile",
+   "n": "Smiley charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.25,
+   "st": [
+    "cute",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "charm_flower",
+   "n": "Flower charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.25,
+   "st": [
+    "nature",
+    "cute"
+   ]
+  },
+  {
+   "id": "charm_moon",
+   "n": "Moon charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.25,
+   "st": [
+    "celestial"
+   ]
+  },
+  {
+   "id": "charm_sun",
+   "n": "Sun charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.25,
+   "st": [
+    "celestial",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "charm_butterfly",
+   "n": "Butterfly charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.25,
+   "st": [
+    "nature",
+    "cute"
+   ]
+  },
+  {
+   "id": "charm_key",
+   "n": "Key charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.25,
+   "st": [
+    "vintage"
+   ]
+  },
+  {
+   "id": "charm_feather",
+   "n": "Feather charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.25,
+   "st": [
+    "bohemian",
+    "nature"
+   ]
+  },
+  {
+   "id": "charm_anchor",
+   "n": "Anchor charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.25,
+   "st": [
+    "ocean"
+   ]
+  },
+  {
+   "id": "charm_cloud",
+   "n": "Cloud charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.25,
+   "st": [
+    "cute",
+    "celestial"
+   ]
+  },
+  {
+   "id": "charm_bolt",
+   "n": "Lightning charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.25,
+   "st": [
+    "punk",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "seaglass_white",
+   "n": "Sea glass (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "seaglass_teal",
+   "n": "Sea glass (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "seaglass_green",
+   "n": "Sea glass (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "seaglass_sky",
+   "n": "Sea glass (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "seaglass_pink",
+   "n": "Sea glass (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "seaglass_brown",
+   "n": "Sea glass (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.5,
+   "st": [
+    "ocean",
+    "nature"
+   ]
+  },
+  {
+   "id": "pearl_white",
+   "n": "Pearl (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.8,
+   "st": [
+    "elegant",
+    "romantic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "pearl_pink",
+   "n": "Pearl (blush)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.8,
+   "st": [
+    "elegant",
+    "romantic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "pearl_gray",
+   "n": "Pearl (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.8,
+   "st": [
+    "elegant",
+    "romantic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "pearl_black",
+   "n": "Pearl (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.8,
+   "st": [
+    "elegant",
+    "romantic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "pearl_yellow",
+   "n": "Pearl (cream)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.8,
+   "st": [
+    "elegant",
+    "romantic",
+    "luxury"
+   ]
+  },
+  {
+   "id": "ceramic_red",
+   "n": "Handmade ceramic bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_coral",
+   "n": "Handmade ceramic bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_orange",
+   "n": "Handmade ceramic bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_yellow",
+   "n": "Handmade ceramic bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_lime",
+   "n": "Handmade ceramic bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_green",
+   "n": "Handmade ceramic bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_teal",
+   "n": "Handmade ceramic bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_sky",
+   "n": "Handmade ceramic bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_blue",
+   "n": "Handmade ceramic bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_indigo",
+   "n": "Handmade ceramic bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_purple",
+   "n": "Handmade ceramic bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_pink",
+   "n": "Handmade ceramic bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_white",
+   "n": "Handmade ceramic bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_black",
+   "n": "Handmade ceramic bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_brown",
+   "n": "Handmade ceramic bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "ceramic_gray",
+   "n": "Handmade ceramic bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.45,
+   "st": [
+    "artistic",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_red",
+   "n": "Vintage bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_blue",
+   "n": "Vintage bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_green",
+   "n": "Vintage bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_purple",
+   "n": "Vintage bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_orange",
+   "n": "Vintage bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_teal",
+   "n": "Vintage bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_pink",
+   "n": "Vintage bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "vintage_yellow",
+   "n": "Vintage bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.6,
+   "st": [
+    "vintage",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "faceted_red",
+   "n": "Faceted glass (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_coral",
+   "n": "Faceted glass (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_orange",
+   "n": "Faceted glass (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_yellow",
+   "n": "Faceted glass (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_lime",
+   "n": "Faceted glass (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_green",
+   "n": "Faceted glass (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_teal",
+   "n": "Faceted glass (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_sky",
+   "n": "Faceted glass (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_blue",
+   "n": "Faceted glass (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_indigo",
+   "n": "Faceted glass (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_purple",
+   "n": "Faceted glass (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_pink",
+   "n": "Faceted glass (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_white",
+   "n": "Faceted glass (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_black",
+   "n": "Faceted glass (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_brown",
+   "n": "Faceted glass (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "faceted_gray",
+   "n": "Faceted glass (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.35,
+   "st": [
+    "elegant",
+    "colorful"
+   ]
+  },
+  {
+   "id": "pony_red",
+   "n": "Pony bead (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_coral",
+   "n": "Pony bead (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_orange",
+   "n": "Pony bead (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_yellow",
+   "n": "Pony bead (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_lime",
+   "n": "Pony bead (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_green",
+   "n": "Pony bead (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_teal",
+   "n": "Pony bead (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_sky",
+   "n": "Pony bead (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_blue",
+   "n": "Pony bead (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_indigo",
+   "n": "Pony bead (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_purple",
+   "n": "Pony bead (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_pink",
+   "n": "Pony bead (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_white",
+   "n": "Pony bead (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_black",
+   "n": "Pony bead (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_brown",
+   "n": "Pony bead (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "pony_gray",
+   "n": "Pony bead (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 0,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.04,
+   "st": [
+    "colorful",
+    "streetwear"
+   ]
+  },
+  {
+   "id": "bicone_red",
+   "n": "Crystal bicone (red)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_coral",
+   "n": "Crystal bicone (coral)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    120,
+    100
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_orange",
+   "n": "Crystal bicone (orange)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_yellow",
+   "n": "Crystal bicone (yellow)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_lime",
+   "n": "Crystal bicone (lime)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_green",
+   "n": "Crystal bicone (green)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_teal",
+   "n": "Crystal bicone (teal)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_sky",
+   "n": "Crystal bicone (sky)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_blue",
+   "n": "Crystal bicone (blue)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_indigo",
+   "n": "Crystal bicone (indigo)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_purple",
+   "n": "Crystal bicone (purple)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_pink",
+   "n": "Crystal bicone (pink)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_white",
+   "n": "Crystal bicone (white)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_black",
+   "n": "Crystal bicone (black)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_brown",
+   "n": "Crystal bicone (brown)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "bicone_gray",
+   "n": "Crystal bicone (gray)",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.4,
+   "st": [
+    "elegant",
+    "celestial"
+   ]
+  },
+  {
+   "id": "stone_howlite",
+   "n": "Howlite",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.7,
+   "st": [
+    "minimalist",
+    "nature"
+   ]
+  },
+  {
+   "id": "stone_aventurine",
+   "n": "Aventurine",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 0.7,
+   "st": [
+    "nature"
+   ]
+  },
+  {
+   "id": "stone_tigereye",
+   "n": "Tiger eye",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.7,
+   "st": [
+    "bohemian",
+    "nature"
+   ]
+  },
+  {
+   "id": "stone_hematite",
+   "n": "Hematite",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.7,
+   "st": [
+    "industrial",
+    "punk"
+   ]
+  },
+  {
+   "id": "stone_carnelian",
+   "n": "Carnelian",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    150,
+    50
+   ],
+   "v": 0.7,
+   "st": [
+    "bohemian"
+   ]
+  },
+  {
+   "id": "stone_onyx",
+   "n": "Black onyx",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 0.7,
+   "st": [
+    "goth",
+    "elegant"
+   ]
+  },
+  {
+   "id": "stone_sodalite",
+   "n": "Sodalite",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 0.7,
+   "st": [
+    "celestial",
+    "nature"
+   ]
+  },
+  {
+   "id": "stone_jasper",
+   "n": "Red jasper",
+   "kind": "stone",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 0.7,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "metal_silver_star",
+   "n": "Silver star charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 1.2,
+   "st": [
+    "celestial",
+    "elegant"
+   ]
+  },
+  {
+   "id": "metal_silver_heart",
+   "n": "Silver heart charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 1.2,
+   "st": [
+    "romantic",
+    "elegant"
+   ]
+  },
+  {
+   "id": "metal_copper_leaf",
+   "n": "Copper leaf charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 1.2,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "metal_skull",
+   "n": "Skull charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 1.2,
+   "st": [
+    "punk",
+    "goth"
+   ]
+  },
+  {
+   "id": "metal_stud",
+   "n": "Spike stud",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 1.2,
+   "st": [
+    "punk",
+    "industrial"
+   ]
+  },
+  {
+   "id": "metal_gear",
+   "n": "Gear charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 1.2,
+   "st": [
+    "industrial"
+   ]
+  },
+  {
+   "id": "metal_shell_charm",
+   "n": "Shell charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 1.2,
+   "st": [
+    "ocean"
+   ]
+  },
+  {
+   "id": "metal_compass",
+   "n": "Compass charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 1.2,
+   "st": [
+    "vintage",
+    "adventure"
+   ]
+  },
+  {
+   "id": "metal_crown",
+   "n": "Crown charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 1.2,
+   "st": [
+    "luxury",
+    "cute"
+   ]
+  },
+  {
+   "id": "metal_infinity",
+   "n": "Infinity charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 1.2,
+   "st": [
+    "romantic",
+    "minimalist"
+   ]
+  },
+  {
+   "id": "metal_dice",
+   "n": "Dice charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 1.2,
+   "st": [
+    "streetwear"
+   ]
+  },
+  {
+   "id": "metal_rose",
+   "n": "Rose charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 1.2,
+   "st": [
+    "romantic",
+    "goth"
+   ]
+  },
+  {
+   "id": "find_shell",
+   "n": "Beach shell",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "ocean"
+   ]
+  },
+  {
+   "id": "find_driftwood",
+   "n": "Driftwood bead",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "ocean"
+   ]
+  },
+  {
+   "id": "find_beachstone",
+   "n": "Beach stone",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "ocean"
+   ]
+  },
+  {
+   "id": "find_seed",
+   "n": "Park seed",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    130,
+    90,
+    60
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "find_dryflower",
+   "n": "Pressed flower",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "find_button",
+   "n": "Old button",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "find_crystal_frag",
+   "n": "Crystal fragment",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "find_mineral_frag",
+   "n": "Mineral fragment",
+   "kind": "bead",
+   "letter": "",
+   "tier": 1,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 0.3,
+   "st": [
+    "nature",
+    "bohemian"
+   ]
+  },
+  {
+   "id": "gem_amethyst_round",
+   "n": "Amethyst (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 3,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_amethyst_faceted",
+   "n": "Amethyst (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_amethyst_nugget",
+   "n": "Amethyst (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 2.7,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_rosequartz_round",
+   "n": "Rose quartz (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 3,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "gem_rosequartz_faceted",
+   "n": "Rose quartz (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "gem_rosequartz_nugget",
+   "n": "Rose quartz (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    130,
+    180
+   ],
+   "v": 2.7,
+   "st": [
+    "romantic",
+    "cute"
+   ]
+  },
+  {
+   "id": "gem_citrine_round",
+   "n": "Citrine (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 3,
+   "st": [
+    "bohemian"
+   ]
+  },
+  {
+   "id": "gem_citrine_faceted",
+   "n": "Citrine (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "bohemian"
+   ]
+  },
+  {
+   "id": "gem_citrine_nugget",
+   "n": "Citrine (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 2.7,
+   "st": [
+    "bohemian"
+   ]
+  },
+  {
+   "id": "gem_garnet_round",
+   "n": "Garnet (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 3,
+   "st": [
+    "romantic",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_garnet_faceted",
+   "n": "Garnet (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "romantic",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_garnet_nugget",
+   "n": "Garnet (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 2.7,
+   "st": [
+    "romantic",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_turquoise_round",
+   "n": "Turquoise (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 3,
+   "st": [
+    "bohemian",
+    "ocean"
+   ]
+  },
+  {
+   "id": "gem_turquoise_faceted",
+   "n": "Turquoise (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "bohemian",
+    "ocean"
+   ]
+  },
+  {
+   "id": "gem_turquoise_nugget",
+   "n": "Turquoise (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 2.7,
+   "st": [
+    "bohemian",
+    "ocean"
+   ]
+  },
+  {
+   "id": "gem_opal_round",
+   "n": "Opal (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 3,
+   "st": [
+    "celestial",
+    "elegant"
+   ]
+  },
+  {
+   "id": "gem_opal_faceted",
+   "n": "Opal (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "celestial",
+    "elegant"
+   ]
+  },
+  {
+   "id": "gem_opal_nugget",
+   "n": "Opal (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 2.7,
+   "st": [
+    "celestial",
+    "elegant"
+   ]
+  },
+  {
+   "id": "gem_jade_round",
+   "n": "Jade (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 3,
+   "st": [
+    "elegant",
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_jade_faceted",
+   "n": "Jade (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "elegant",
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_jade_nugget",
+   "n": "Jade (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 2.7,
+   "st": [
+    "elegant",
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_lapis_round",
+   "n": "Lapis lazuli (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 3,
+   "st": [
+    "celestial",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_lapis_faceted",
+   "n": "Lapis lazuli (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "celestial",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_lapis_nugget",
+   "n": "Lapis lazuli (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    80,
+    70,
+    170
+   ],
+   "v": 2.7,
+   "st": [
+    "celestial",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_moonstone_round",
+   "n": "Moonstone (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 3,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_moonstone_faceted",
+   "n": "Moonstone (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_moonstone_nugget",
+   "n": "Moonstone (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 2.7,
+   "st": [
+    "celestial",
+    "romantic"
+   ]
+  },
+  {
+   "id": "gem_labradorite_round",
+   "n": "Labradorite (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 3,
+   "st": [
+    "celestial",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_labradorite_faceted",
+   "n": "Labradorite (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "celestial",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_labradorite_nugget",
+   "n": "Labradorite (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 2.7,
+   "st": [
+    "celestial",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_fluorite_round",
+   "n": "Fluorite (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 3,
+   "st": [
+    "nature",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_fluorite_faceted",
+   "n": "Fluorite (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "nature",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_fluorite_nugget",
+   "n": "Fluorite (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 2.7,
+   "st": [
+    "nature",
+    "artistic"
+   ]
+  },
+  {
+   "id": "gem_malachite_round",
+   "n": "Malachite (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 3,
+   "st": [
+    "nature",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_malachite_faceted",
+   "n": "Malachite (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "nature",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_malachite_nugget",
+   "n": "Malachite (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 2.7,
+   "st": [
+    "nature",
+    "vintage"
+   ]
+  },
+  {
+   "id": "gem_peridot_round",
+   "n": "Peridot (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 3,
+   "st": [
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_peridot_faceted",
+   "n": "Peridot (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_peridot_nugget",
+   "n": "Peridot (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    160,
+    215,
+    70
+   ],
+   "v": 2.7,
+   "st": [
+    "nature"
+   ]
+  },
+  {
+   "id": "gem_topaz_round",
+   "n": "Blue topaz (round)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 3,
+   "st": [
+    "elegant",
+    "ocean"
+   ]
+  },
+  {
+   "id": "gem_topaz_faceted",
+   "n": "Blue topaz (faceted)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 3.9000000000000004,
+   "st": [
+    "elegant",
+    "ocean"
+   ]
+  },
+  {
+   "id": "gem_topaz_nugget",
+   "n": "Blue topaz (nugget)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    110,
+    190,
+    235
+   ],
+   "v": 2.7,
+   "st": [
+    "elegant",
+    "ocean"
+   ]
+  },
+  {
+   "id": "asilver_bead",
+   "n": "Antique silver bead",
+   "kind": "bead",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 4.5,
+   "st": [
+    "vintage",
+    "elegant"
+   ]
+  },
+  {
+   "id": "asilver_charm",
+   "n": "Antique silver charm",
+   "kind": "bead",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 4.5,
+   "st": [
+    "vintage"
+   ]
+  },
+  {
+   "id": "rpearl_tahiti",
+   "n": "Rare Tahitian pearl",
+   "kind": "bead",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    30,
+    30,
+    34
+   ],
+   "v": 4.5,
+   "st": [
+    "luxury",
+    "elegant"
+   ]
+  },
+  {
+   "id": "rpearl_gold",
+   "n": "Rare golden pearl",
+   "kind": "bead",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 4.5,
+   "st": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "silver_bead",
+   "n": "Sterling silver bead",
+   "kind": "bead",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 4.5,
+   "st": [
+    "elegant",
+    "minimalist"
+   ]
+  },
+  {
+   "id": "silver_chain",
+   "n": "Sterling chain link",
+   "kind": "metal",
+   "letter": "",
+   "tier": 2,
+   "rgb": [
+    150,
+    152,
+    160
+   ],
+   "v": 4.5,
+   "st": [
+    "minimalist"
+   ]
+  },
+  {
+   "id": "prem_gold_bead",
+   "n": "Gold bead",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 14,
+   "st": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "prem_gold_link",
+   "n": "Gold chain link",
+   "kind": "metal",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 12,
+   "st": [
+    "luxury",
+    "minimalist"
+   ]
+  },
+  {
+   "id": "prem_gold_charm",
+   "n": "Gold charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    245,
+    215,
+    70
+   ],
+   "v": 18,
+   "st": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "prem_plat_bead",
+   "n": "Platinum bead",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 26,
+   "st": [
+    "luxury",
+    "elegant"
+   ]
+  },
+  {
+   "id": "prem_diamond",
+   "n": "Diamond (high grade)",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    240,
+    240,
+    238
+   ],
+   "v": 60,
+   "st": [
+    "luxury",
+    "elegant"
+   ]
+  },
+  {
+   "id": "prem_emerald",
+   "n": "Emerald",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    60,
+    170,
+    90
+   ],
+   "v": 48,
+   "st": [
+    "luxury"
+   ]
+  },
+  {
+   "id": "prem_ruby",
+   "n": "Ruby",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    220,
+    50,
+    60
+   ],
+   "v": 52,
+   "st": [
+    "luxury",
+    "romantic"
+   ]
+  },
+  {
+   "id": "prem_sapphire",
+   "n": "Sapphire",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    50,
+    100,
+    210
+   ],
+   "v": 50,
+   "st": [
+    "luxury",
+    "celestial"
+   ]
+  },
+  {
+   "id": "prem_vintage_rare",
+   "n": "Rare vintage component",
+   "kind": "stone",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    150,
+    80,
+    190
+   ],
+   "v": 30,
+   "st": [
+    "vintage",
+    "luxury"
+   ]
+  },
+  {
+   "id": "prem_deco_clasp",
+   "n": "Art-deco gem charm",
+   "kind": "charm",
+   "letter": "",
+   "tier": 3,
+   "rgb": [
+    40,
+    175,
+    170
+   ],
+   "v": 34,
+   "st": [
+    "vintage",
+    "luxury"
+   ]
+  }
+ ],
+ "patterns": [
+  {
+   "id": "stripe_candy",
+   "n": "Candy stripe",
+   "struct": "stripe",
+   "palette": "Candy"
+  },
+  {
+   "id": "pairs_candy",
+   "n": "Candy pairs",
+   "struct": "pairs",
+   "palette": "Candy"
+  },
+  {
+   "id": "chevron_candy",
+   "n": "Candy chevron",
+   "struct": "chevron",
+   "palette": "Candy"
+  },
+  {
+   "id": "gradient_candy",
+   "n": "Candy gradient",
+   "struct": "gradient",
+   "palette": "Candy"
+  },
+  {
+   "id": "wave_candy",
+   "n": "Candy wave",
+   "struct": "wave",
+   "palette": "Candy"
+  },
+  {
+   "id": "checker_candy",
+   "n": "Candy checker",
+   "struct": "checker",
+   "palette": "Candy"
+  },
+  {
+   "id": "pulse_candy",
+   "n": "Candy pulse",
+   "struct": "pulse",
+   "palette": "Candy"
+  },
+  {
+   "id": "triples_candy",
+   "n": "Candy triples",
+   "struct": "triples",
+   "palette": "Candy"
+  },
+  {
+   "id": "solid_candy",
+   "n": "Candy solid",
+   "struct": "solid",
+   "palette": "Candy"
+  },
+  {
+   "id": "mirror_candy",
+   "n": "Candy mirror",
+   "struct": "mirror",
+   "palette": "Candy"
+  },
+  {
+   "id": "stripe_sunset",
+   "n": "Sunset stripe",
+   "struct": "stripe",
+   "palette": "Sunset"
+  },
+  {
+   "id": "pairs_sunset",
+   "n": "Sunset pairs",
+   "struct": "pairs",
+   "palette": "Sunset"
+  },
+  {
+   "id": "chevron_sunset",
+   "n": "Sunset chevron",
+   "struct": "chevron",
+   "palette": "Sunset"
+  },
+  {
+   "id": "gradient_sunset",
+   "n": "Sunset gradient",
+   "struct": "gradient",
+   "palette": "Sunset"
+  },
+  {
+   "id": "wave_sunset",
+   "n": "Sunset wave",
+   "struct": "wave",
+   "palette": "Sunset"
+  },
+  {
+   "id": "checker_sunset",
+   "n": "Sunset checker",
+   "struct": "checker",
+   "palette": "Sunset"
+  },
+  {
+   "id": "pulse_sunset",
+   "n": "Sunset pulse",
+   "struct": "pulse",
+   "palette": "Sunset"
+  },
+  {
+   "id": "triples_sunset",
+   "n": "Sunset triples",
+   "struct": "triples",
+   "palette": "Sunset"
+  },
+  {
+   "id": "solid_sunset",
+   "n": "Sunset solid",
+   "struct": "solid",
+   "palette": "Sunset"
+  },
+  {
+   "id": "mirror_sunset",
+   "n": "Sunset mirror",
+   "struct": "mirror",
+   "palette": "Sunset"
+  },
+  {
+   "id": "stripe_ocean",
+   "n": "Ocean stripe",
+   "struct": "stripe",
+   "palette": "Ocean"
+  },
+  {
+   "id": "pairs_ocean",
+   "n": "Ocean pairs",
+   "struct": "pairs",
+   "palette": "Ocean"
+  },
+  {
+   "id": "chevron_ocean",
+   "n": "Ocean chevron",
+   "struct": "chevron",
+   "palette": "Ocean"
+  },
+  {
+   "id": "gradient_ocean",
+   "n": "Ocean gradient",
+   "struct": "gradient",
+   "palette": "Ocean"
+  },
+  {
+   "id": "wave_ocean",
+   "n": "Ocean wave",
+   "struct": "wave",
+   "palette": "Ocean"
+  },
+  {
+   "id": "checker_ocean",
+   "n": "Ocean checker",
+   "struct": "checker",
+   "palette": "Ocean"
+  },
+  {
+   "id": "pulse_ocean",
+   "n": "Ocean pulse",
+   "struct": "pulse",
+   "palette": "Ocean"
+  },
+  {
+   "id": "triples_ocean",
+   "n": "Ocean triples",
+   "struct": "triples",
+   "palette": "Ocean"
+  },
+  {
+   "id": "solid_ocean",
+   "n": "Ocean solid",
+   "struct": "solid",
+   "palette": "Ocean"
+  },
+  {
+   "id": "mirror_ocean",
+   "n": "Ocean mirror",
+   "struct": "mirror",
+   "palette": "Ocean"
+  },
+  {
+   "id": "stripe_forest",
+   "n": "Forest stripe",
+   "struct": "stripe",
+   "palette": "Forest"
+  },
+  {
+   "id": "pairs_forest",
+   "n": "Forest pairs",
+   "struct": "pairs",
+   "palette": "Forest"
+  },
+  {
+   "id": "chevron_forest",
+   "n": "Forest chevron",
+   "struct": "chevron",
+   "palette": "Forest"
+  },
+  {
+   "id": "gradient_forest",
+   "n": "Forest gradient",
+   "struct": "gradient",
+   "palette": "Forest"
+  },
+  {
+   "id": "wave_forest",
+   "n": "Forest wave",
+   "struct": "wave",
+   "palette": "Forest"
+  },
+  {
+   "id": "checker_forest",
+   "n": "Forest checker",
+   "struct": "checker",
+   "palette": "Forest"
+  },
+  {
+   "id": "pulse_forest",
+   "n": "Forest pulse",
+   "struct": "pulse",
+   "palette": "Forest"
+  },
+  {
+   "id": "triples_forest",
+   "n": "Forest triples",
+   "struct": "triples",
+   "palette": "Forest"
+  },
+  {
+   "id": "solid_forest",
+   "n": "Forest solid",
+   "struct": "solid",
+   "palette": "Forest"
+  },
+  {
+   "id": "mirror_forest",
+   "n": "Forest mirror",
+   "struct": "mirror",
+   "palette": "Forest"
+  },
+  {
+   "id": "stripe_berry",
+   "n": "Berry stripe",
+   "struct": "stripe",
+   "palette": "Berry"
+  },
+  {
+   "id": "pairs_berry",
+   "n": "Berry pairs",
+   "struct": "pairs",
+   "palette": "Berry"
+  },
+  {
+   "id": "chevron_berry",
+   "n": "Berry chevron",
+   "struct": "chevron",
+   "palette": "Berry"
+  },
+  {
+   "id": "gradient_berry",
+   "n": "Berry gradient",
+   "struct": "gradient",
+   "palette": "Berry"
+  },
+  {
+   "id": "wave_berry",
+   "n": "Berry wave",
+   "struct": "wave",
+   "palette": "Berry"
+  },
+  {
+   "id": "checker_berry",
+   "n": "Berry checker",
+   "struct": "checker",
+   "palette": "Berry"
+  },
+  {
+   "id": "pulse_berry",
+   "n": "Berry pulse",
+   "struct": "pulse",
+   "palette": "Berry"
+  },
+  {
+   "id": "triples_berry",
+   "n": "Berry triples",
+   "struct": "triples",
+   "palette": "Berry"
+  },
+  {
+   "id": "solid_berry",
+   "n": "Berry solid",
+   "struct": "solid",
+   "palette": "Berry"
+  },
+  {
+   "id": "mirror_berry",
+   "n": "Berry mirror",
+   "struct": "mirror",
+   "palette": "Berry"
+  },
+  {
+   "id": "stripe_midnight",
+   "n": "Midnight stripe",
+   "struct": "stripe",
+   "palette": "Midnight"
+  },
+  {
+   "id": "pairs_midnight",
+   "n": "Midnight pairs",
+   "struct": "pairs",
+   "palette": "Midnight"
+  },
+  {
+   "id": "chevron_midnight",
+   "n": "Midnight chevron",
+   "struct": "chevron",
+   "palette": "Midnight"
+  },
+  {
+   "id": "gradient_midnight",
+   "n": "Midnight gradient",
+   "struct": "gradient",
+   "palette": "Midnight"
+  },
+  {
+   "id": "wave_midnight",
+   "n": "Midnight wave",
+   "struct": "wave",
+   "palette": "Midnight"
+  },
+  {
+   "id": "checker_midnight",
+   "n": "Midnight checker",
+   "struct": "checker",
+   "palette": "Midnight"
+  },
+  {
+   "id": "pulse_midnight",
+   "n": "Midnight pulse",
+   "struct": "pulse",
+   "palette": "Midnight"
+  },
+  {
+   "id": "triples_midnight",
+   "n": "Midnight triples",
+   "struct": "triples",
+   "palette": "Midnight"
+  },
+  {
+   "id": "solid_midnight",
+   "n": "Midnight solid",
+   "struct": "solid",
+   "palette": "Midnight"
+  },
+  {
+   "id": "mirror_midnight",
+   "n": "Midnight mirror",
+   "struct": "mirror",
+   "palette": "Midnight"
+  },
+  {
+   "id": "stripe_mono",
+   "n": "Mono stripe",
+   "struct": "stripe",
+   "palette": "Mono"
+  },
+  {
+   "id": "pairs_mono",
+   "n": "Mono pairs",
+   "struct": "pairs",
+   "palette": "Mono"
+  },
+  {
+   "id": "chevron_mono",
+   "n": "Mono chevron",
+   "struct": "chevron",
+   "palette": "Mono"
+  },
+  {
+   "id": "gradient_mono",
+   "n": "Mono gradient",
+   "struct": "gradient",
+   "palette": "Mono"
+  },
+  {
+   "id": "wave_mono",
+   "n": "Mono wave",
+   "struct": "wave",
+   "palette": "Mono"
+  },
+  {
+   "id": "checker_mono",
+   "n": "Mono checker",
+   "struct": "checker",
+   "palette": "Mono"
+  },
+  {
+   "id": "pulse_mono",
+   "n": "Mono pulse",
+   "struct": "pulse",
+   "palette": "Mono"
+  },
+  {
+   "id": "triples_mono",
+   "n": "Mono triples",
+   "struct": "triples",
+   "palette": "Mono"
+  },
+  {
+   "id": "solid_mono",
+   "n": "Mono solid",
+   "struct": "solid",
+   "palette": "Mono"
+  },
+  {
+   "id": "mirror_mono",
+   "n": "Mono mirror",
+   "struct": "mirror",
+   "palette": "Mono"
+  },
+  {
+   "id": "stripe_rainbow",
+   "n": "Rainbow stripe",
+   "struct": "stripe",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "pairs_rainbow",
+   "n": "Rainbow pairs",
+   "struct": "pairs",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "chevron_rainbow",
+   "n": "Rainbow chevron",
+   "struct": "chevron",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "gradient_rainbow",
+   "n": "Rainbow gradient",
+   "struct": "gradient",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "wave_rainbow",
+   "n": "Rainbow wave",
+   "struct": "wave",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "checker_rainbow",
+   "n": "Rainbow checker",
+   "struct": "checker",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "pulse_rainbow",
+   "n": "Rainbow pulse",
+   "struct": "pulse",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "triples_rainbow",
+   "n": "Rainbow triples",
+   "struct": "triples",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "solid_rainbow",
+   "n": "Rainbow solid",
+   "struct": "solid",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "mirror_rainbow",
+   "n": "Rainbow mirror",
+   "struct": "mirror",
+   "palette": "Rainbow"
+  },
+  {
+   "id": "stripe_pastel",
+   "n": "Pastel stripe",
+   "struct": "stripe",
+   "palette": "Pastel"
+  },
+  {
+   "id": "pairs_pastel",
+   "n": "Pastel pairs",
+   "struct": "pairs",
+   "palette": "Pastel"
+  },
+  {
+   "id": "chevron_pastel",
+   "n": "Pastel chevron",
+   "struct": "chevron",
+   "palette": "Pastel"
+  },
+  {
+   "id": "gradient_pastel",
+   "n": "Pastel gradient",
+   "struct": "gradient",
+   "palette": "Pastel"
+  },
+  {
+   "id": "wave_pastel",
+   "n": "Pastel wave",
+   "struct": "wave",
+   "palette": "Pastel"
+  },
+  {
+   "id": "checker_pastel",
+   "n": "Pastel checker",
+   "struct": "checker",
+   "palette": "Pastel"
+  },
+  {
+   "id": "pulse_pastel",
+   "n": "Pastel pulse",
+   "struct": "pulse",
+   "palette": "Pastel"
+  },
+  {
+   "id": "triples_pastel",
+   "n": "Pastel triples",
+   "struct": "triples",
+   "palette": "Pastel"
+  },
+  {
+   "id": "solid_pastel",
+   "n": "Pastel solid",
+   "struct": "solid",
+   "palette": "Pastel"
+  },
+  {
+   "id": "mirror_pastel",
+   "n": "Pastel mirror",
+   "struct": "mirror",
+   "palette": "Pastel"
+  },
+  {
+   "id": "stripe_earth",
+   "n": "Earth stripe",
+   "struct": "stripe",
+   "palette": "Earth"
+  },
+  {
+   "id": "pairs_earth",
+   "n": "Earth pairs",
+   "struct": "pairs",
+   "palette": "Earth"
+  },
+  {
+   "id": "chevron_earth",
+   "n": "Earth chevron",
+   "struct": "chevron",
+   "palette": "Earth"
+  },
+  {
+   "id": "gradient_earth",
+   "n": "Earth gradient",
+   "struct": "gradient",
+   "palette": "Earth"
+  },
+  {
+   "id": "wave_earth",
+   "n": "Earth wave",
+   "struct": "wave",
+   "palette": "Earth"
+  },
+  {
+   "id": "checker_earth",
+   "n": "Earth checker",
+   "struct": "checker",
+   "palette": "Earth"
+  },
+  {
+   "id": "pulse_earth",
+   "n": "Earth pulse",
+   "struct": "pulse",
+   "palette": "Earth"
+  },
+  {
+   "id": "triples_earth",
+   "n": "Earth triples",
+   "struct": "triples",
+   "palette": "Earth"
+  },
+  {
+   "id": "solid_earth",
+   "n": "Earth solid",
+   "struct": "solid",
+   "palette": "Earth"
+  },
+  {
+   "id": "mirror_earth",
+   "n": "Earth mirror",
+   "struct": "mirror",
+   "palette": "Earth"
+  },
+  {
+   "id": "stripe_citrus",
+   "n": "Citrus stripe",
+   "struct": "stripe",
+   "palette": "Citrus"
+  },
+  {
+   "id": "pairs_citrus",
+   "n": "Citrus pairs",
+   "struct": "pairs",
+   "palette": "Citrus"
+  },
+  {
+   "id": "chevron_citrus",
+   "n": "Citrus chevron",
+   "struct": "chevron",
+   "palette": "Citrus"
+  },
+  {
+   "id": "gradient_citrus",
+   "n": "Citrus gradient",
+   "struct": "gradient",
+   "palette": "Citrus"
+  },
+  {
+   "id": "wave_citrus",
+   "n": "Citrus wave",
+   "struct": "wave",
+   "palette": "Citrus"
+  },
+  {
+   "id": "checker_citrus",
+   "n": "Citrus checker",
+   "struct": "checker",
+   "palette": "Citrus"
+  },
+  {
+   "id": "pulse_citrus",
+   "n": "Citrus pulse",
+   "struct": "pulse",
+   "palette": "Citrus"
+  },
+  {
+   "id": "triples_citrus",
+   "n": "Citrus triples",
+   "struct": "triples",
+   "palette": "Citrus"
+  },
+  {
+   "id": "solid_citrus",
+   "n": "Citrus solid",
+   "struct": "solid",
+   "palette": "Citrus"
+  },
+  {
+   "id": "mirror_citrus",
+   "n": "Citrus mirror",
+   "struct": "mirror",
+   "palette": "Citrus"
+  },
+  {
+   "id": "stripe_sky",
+   "n": "Sky stripe",
+   "struct": "stripe",
+   "palette": "Sky"
+  },
+  {
+   "id": "pairs_sky",
+   "n": "Sky pairs",
+   "struct": "pairs",
+   "palette": "Sky"
+  },
+  {
+   "id": "chevron_sky",
+   "n": "Sky chevron",
+   "struct": "chevron",
+   "palette": "Sky"
+  },
+  {
+   "id": "gradient_sky",
+   "n": "Sky gradient",
+   "struct": "gradient",
+   "palette": "Sky"
+  },
+  {
+   "id": "wave_sky",
+   "n": "Sky wave",
+   "struct": "wave",
+   "palette": "Sky"
+  },
+  {
+   "id": "checker_sky",
+   "n": "Sky checker",
+   "struct": "checker",
+   "palette": "Sky"
+  },
+  {
+   "id": "pulse_sky",
+   "n": "Sky pulse",
+   "struct": "pulse",
+   "palette": "Sky"
+  },
+  {
+   "id": "triples_sky",
+   "n": "Sky triples",
+   "struct": "triples",
+   "palette": "Sky"
+  },
+  {
+   "id": "solid_sky",
+   "n": "Sky solid",
+   "struct": "solid",
+   "palette": "Sky"
+  },
+  {
+   "id": "mirror_sky",
+   "n": "Sky mirror",
+   "struct": "mirror",
+   "palette": "Sky"
+  },
+  {
+   "id": "stripe_blush",
+   "n": "Blush stripe",
+   "struct": "stripe",
+   "palette": "Blush"
+  },
+  {
+   "id": "pairs_blush",
+   "n": "Blush pairs",
+   "struct": "pairs",
+   "palette": "Blush"
+  },
+  {
+   "id": "chevron_blush",
+   "n": "Blush chevron",
+   "struct": "chevron",
+   "palette": "Blush"
+  },
+  {
+   "id": "gradient_blush",
+   "n": "Blush gradient",
+   "struct": "gradient",
+   "palette": "Blush"
+  },
+  {
+   "id": "wave_blush",
+   "n": "Blush wave",
+   "struct": "wave",
+   "palette": "Blush"
+  },
+  {
+   "id": "checker_blush",
+   "n": "Blush checker",
+   "struct": "checker",
+   "palette": "Blush"
+  },
+  {
+   "id": "pulse_blush",
+   "n": "Blush pulse",
+   "struct": "pulse",
+   "palette": "Blush"
+  },
+  {
+   "id": "triples_blush",
+   "n": "Blush triples",
+   "struct": "triples",
+   "palette": "Blush"
+  },
+  {
+   "id": "solid_blush",
+   "n": "Blush solid",
+   "struct": "solid",
+   "palette": "Blush"
+  },
+  {
+   "id": "mirror_blush",
+   "n": "Blush mirror",
+   "struct": "mirror",
+   "palette": "Blush"
+  },
+  {
+   "id": "stripe_jewel",
+   "n": "Jewel stripe",
+   "struct": "stripe",
+   "palette": "Jewel"
+  },
+  {
+   "id": "pairs_jewel",
+   "n": "Jewel pairs",
+   "struct": "pairs",
+   "palette": "Jewel"
+  },
+  {
+   "id": "chevron_jewel",
+   "n": "Jewel chevron",
+   "struct": "chevron",
+   "palette": "Jewel"
+  },
+  {
+   "id": "gradient_jewel",
+   "n": "Jewel gradient",
+   "struct": "gradient",
+   "palette": "Jewel"
+  },
+  {
+   "id": "wave_jewel",
+   "n": "Jewel wave",
+   "struct": "wave",
+   "palette": "Jewel"
+  },
+  {
+   "id": "checker_jewel",
+   "n": "Jewel checker",
+   "struct": "checker",
+   "palette": "Jewel"
+  },
+  {
+   "id": "pulse_jewel",
+   "n": "Jewel pulse",
+   "struct": "pulse",
+   "palette": "Jewel"
+  },
+  {
+   "id": "triples_jewel",
+   "n": "Jewel triples",
+   "struct": "triples",
+   "palette": "Jewel"
+  },
+  {
+   "id": "solid_jewel",
+   "n": "Jewel solid",
+   "struct": "solid",
+   "palette": "Jewel"
+  },
+  {
+   "id": "mirror_jewel",
+   "n": "Jewel mirror",
+   "struct": "mirror",
+   "palette": "Jewel"
+  },
+  {
+   "id": "stripe_neon",
+   "n": "Neon stripe",
+   "struct": "stripe",
+   "palette": "Neon"
+  },
+  {
+   "id": "pairs_neon",
+   "n": "Neon pairs",
+   "struct": "pairs",
+   "palette": "Neon"
+  },
+  {
+   "id": "chevron_neon",
+   "n": "Neon chevron",
+   "struct": "chevron",
+   "palette": "Neon"
+  },
+  {
+   "id": "gradient_neon",
+   "n": "Neon gradient",
+   "struct": "gradient",
+   "palette": "Neon"
+  },
+  {
+   "id": "wave_neon",
+   "n": "Neon wave",
+   "struct": "wave",
+   "palette": "Neon"
+  },
+  {
+   "id": "checker_neon",
+   "n": "Neon checker",
+   "struct": "checker",
+   "palette": "Neon"
+  },
+  {
+   "id": "pulse_neon",
+   "n": "Neon pulse",
+   "struct": "pulse",
+   "palette": "Neon"
+  },
+  {
+   "id": "triples_neon",
+   "n": "Neon triples",
+   "struct": "triples",
+   "palette": "Neon"
+  },
+  {
+   "id": "solid_neon",
+   "n": "Neon solid",
+   "struct": "solid",
+   "palette": "Neon"
+  },
+  {
+   "id": "mirror_neon",
+   "n": "Neon mirror",
+   "struct": "mirror",
+   "palette": "Neon"
+  }
+ ],
+ "venues": [
+  {
+   "id": "bedroom",
+   "n": "Cozy Home Studio",
+   "stage": 1,
+   "rent": 0,
+   "traffic": 1,
+   "cap": 2,
+   "about": "Make jewelry at home and sell to friends."
+  },
+  {
+   "id": "stall",
+   "n": "Market Stall",
+   "stage": 2,
+   "rent": 20,
+   "traffic": 6,
+   "cap": 10,
+   "about": "Rent a booth in Friendship Square: table, sign, trays, lighting, packaging, labels."
+  },
+  {
+   "id": "kiosk",
+   "n": "Mall Kiosk",
+   "stage": 3,
+   "rent": 55,
+   "traffic": 14,
+   "cap": 20,
+   "about": "Reach broader customers in the Shopping Mall."
+  },
+  {
+   "id": "boutique",
+   "n": "Small Boutique",
+   "stage": 4,
+   "rent": 140,
+   "traffic": 26,
+   "cap": 40,
+   "about": "Rent a storefront: layout, products, staff, branding, music, signage."
+  },
+  {
+   "id": "designer",
+   "n": "Designer Boutique",
+   "stage": 5,
+   "rent": 380,
+   "traffic": 40,
+   "cap": 70,
+   "about": "Recognition, large commissions and fashion collaborations."
+  },
+  {
+   "id": "brand",
+   "n": "Luxury Brand",
+   "stage": 6,
+   "rent": 900,
+   "traffic": 80,
+   "cap": 140,
+   "about": "Optional expansion: more stores, employees, collections, manufacturers."
+  }
+ ],
+ "weekly": [
+  {
+   "id": "craftclub",
+   "n": "Crafting Club",
+   "wd": 3,
+   "from": 18,
+   "to": 21,
+   "at": "cafe",
+   "circle": "beadheads",
+   "kind": "social"
+  },
+  {
+   "id": "flea",
+   "n": "Flea Market",
+   "wd": 5,
+   "from": 9,
+   "to": 15,
+   "at": "old_town_market",
+   "circle": "oldsouls",
+   "kind": "market"
+  },
+  {
+   "id": "fashionmeet",
+   "n": "Fashion Meetup",
+   "wd": 4,
+   "from": 17,
+   "to": 20,
+   "at": "designer_row",
+   "circle": "fashionistas",
+   "kind": "social"
+  },
+  {
+   "id": "artshop",
+   "n": "Art Workshop",
+   "wd": 1,
+   "from": 15,
+   "to": 18,
+   "at": "art_studio",
+   "circle": "artkids",
+   "kind": "workshop"
+  },
+  {
+   "id": "rockclub",
+   "n": "Rock Collecting Walk",
+   "wd": 6,
+   "from": 9,
+   "to": 13,
+   "at": "trail",
+   "circle": "rockhounds",
+   "kind": "gather"
+  },
+  {
+   "id": "cafehang",
+   "n": "Cafe Hangout",
+   "wd": 2,
+   "from": 12,
+   "to": 15,
+   "at": "cafe",
+   "circle": "glitter",
+   "kind": "social"
+  },
+  {
+   "id": "compete",
+   "n": "Jewelry Competition",
+   "wd": 6,
+   "from": 15,
+   "to": 18,
+   "at": "hall",
+   "circle": "",
+   "kind": "contest"
+  },
+  {
+   "id": "stallday",
+   "n": "Square Market Day",
+   "wd": 5,
+   "from": 10,
+   "to": 16,
+   "at": "market",
+   "circle": "",
+   "kind": "market"
+  },
+  {
+   "id": "biznet",
+   "n": "Business Mixer",
+   "wd": 0,
+   "from": 18,
+   "to": 20,
+   "at": "trade_center",
+   "circle": "bizcrew",
+   "kind": "social"
+  }
+ ],
+ "seasonal": [
+  {
+   "id": "seas_0",
+   "season": 0,
+   "day": 8,
+   "n": "Flower Festival",
+   "theme": "nature",
+   "kind": "festival"
+  },
+  {
+   "id": "seas_1",
+   "season": 0,
+   "day": 15,
+   "n": "Pastel Design Contest",
+   "theme": "cute",
+   "kind": "contest"
+  },
+  {
+   "id": "seas_2",
+   "season": 0,
+   "day": 22,
+   "n": "Garden Market",
+   "theme": "nature",
+   "kind": "market"
+  },
+  {
+   "id": "seas_3",
+   "season": 1,
+   "day": 6,
+   "n": "Beach Festival",
+   "theme": "ocean",
+   "kind": "festival"
+  },
+  {
+   "id": "seas_4",
+   "season": 1,
+   "day": 14,
+   "n": "Boardwalk Market",
+   "theme": "ocean",
+   "kind": "market"
+  },
+  {
+   "id": "seas_5",
+   "season": 1,
+   "day": 24,
+   "n": "Ocean Collection Contest",
+   "theme": "ocean",
+   "kind": "contest"
+  },
+  {
+   "id": "seas_6",
+   "season": 2,
+   "day": 7,
+   "n": "Vintage Fair",
+   "theme": "vintage",
+   "kind": "market"
+  },
+  {
+   "id": "seas_7",
+   "season": 2,
+   "day": 16,
+   "n": "Harvest Festival",
+   "theme": "bohemian",
+   "kind": "festival"
+  },
+  {
+   "id": "seas_8",
+   "season": 2,
+   "day": 23,
+   "n": "Earthy & Amber Contest",
+   "theme": "nature",
+   "kind": "contest"
+  },
+  {
+   "id": "seas_9",
+   "season": 3,
+   "day": 5,
+   "n": "Holiday Market",
+   "theme": "elegant",
+   "kind": "market"
+  },
+  {
+   "id": "seas_10",
+   "season": 3,
+   "day": 14,
+   "n": "Snowflake Contest",
+   "theme": "minimalist",
+   "kind": "contest"
+  },
+  {
+   "id": "seas_11",
+   "season": 3,
+   "day": 21,
+   "n": "Gift Exchange",
+   "theme": "romantic",
+   "kind": "social"
+  },
+  {
+   "id": "seas_12",
+   "season": 3,
+   "day": 26,
+   "n": "Charity Event",
+   "theme": "elegant",
+   "kind": "charity"
+  }
+ ],
+ "commissions": [
+  {
+   "id": "pair",
+   "n": "Matching bracelets for two best friends",
+   "count": 2,
+   "budget": [
+    20,
+    45
+   ],
+   "days": 6,
+   "q": 35,
+   "rep": 0,
+   "circles": [
+    "beadheads",
+    "glitter"
+   ]
+  },
+  {
+   "id": "birthday",
+   "n": "Birthday gift for a sibling",
+   "count": 1,
+   "budget": [
+    15,
+    40
+   ],
+   "days": 5,
+   "q": 30,
+   "rep": 0,
+   "circles": [
+    "beadheads",
+    "oldsouls",
+    "rockhounds"
+   ]
+  },
+  {
+   "id": "prom",
+   "n": "Prom jewelry to match an outfit",
+   "count": 2,
+   "budget": [
+    50,
+    120
+   ],
+   "days": 7,
+   "q": 45,
+   "rep": 10,
+   "circles": [
+    "glitter",
+    "fashionistas"
+   ]
+  },
+  {
+   "id": "wedding",
+   "n": "Wedding jewelry for a bridal party",
+   "count": 4,
+   "budget": [
+    220,
+    520
+   ],
+   "days": 14,
+   "q": 55,
+   "rep": 25,
+   "circles": [
+    "luxe",
+    "oldsouls"
+   ]
+  },
+  {
+   "id": "runway",
+   "n": "Fashion collection accessories",
+   "count": 5,
+   "budget": [
+    500,
+    1400
+   ],
+   "days": 12,
+   "q": 65,
+   "rep": 40,
+   "circles": [
+    "fashionistas"
+   ]
+  },
+  {
+   "id": "corporate",
+   "n": "Corporate collection (aesthetic, budget, deadline)",
+   "count": 6,
+   "budget": [
+    1500,
+    4200
+   ],
+   "days": 18,
+   "q": 70,
+   "rep": 55,
+   "circles": [
+    "bizcrew",
+    "luxe"
+   ]
+  },
+  {
+   "id": "celebrity",
+   "n": "Exclusive celebrity commission",
+   "count": 1,
+   "budget": [
+    3000,
+    9000
+   ],
+   "days": 10,
+   "q": 85,
+   "rep": 70,
+   "circles": [
+    "luxe",
+    "fashionistas"
+   ]
+  }
+ ],
+ "rivals": [
+  {
+   "id": "perf",
+   "n": "Hazel Quinn",
+   "about": "Affordable-handmade perfectionist",
+   "skill": 5,
+   "themes": [
+    "cute",
+    "colorful"
+   ]
+  },
+  {
+   "id": "lux",
+   "n": "Auguste Marchand",
+   "about": "Luxury designer",
+   "skill": 8,
+   "themes": [
+    "luxury",
+    "elegant"
+   ]
+  },
+  {
+   "id": "infl",
+   "n": "Kiki Delacroix",
+   "about": "Trend-following influencer",
+   "skill": 4,
+   "themes": [
+    "streetwear",
+    "cute"
+   ]
+  },
+  {
+   "id": "trad",
+   "n": "Old Tomas Brandt",
+   "about": "Traditional jeweler",
+   "skill": 7,
+   "themes": [
+    "vintage",
+    "nature"
+   ]
+  },
+  {
+   "id": "artist",
+   "n": "Wren Okonkwo",
+   "about": "Artist who dislikes commerce",
+   "skill": 6,
+   "themes": [
+    "artistic",
+    "abstract"
+   ]
+  },
+  {
+   "id": "aggr",
+   "n": "Brock Hollis",
+   "about": "Aggressive competitor",
+   "skill": 6,
+   "themes": [
+    "industrial",
+    "punk"
+   ]
+  }
+ ],
+ "chapters": [
+  {
+   "n": "New Beginnings",
+   "goal": "Meet Maya, learn the basics, make and gift your first bracelet, explore Friendship Square."
+  },
+  {
+   "n": "Finding Your People",
+   "goal": "Meet the social circles and become Friendly with people in at least two circles."
+  },
+  {
+   "n": "A Creative Identity",
+   "goal": "Develop a recognizable style (5 pieces in one style) and enter your first jewelry competition."
+  },
+  {
+   "n": "Making a Living",
+   "goal": "Sell jewelry, earn $300 in sales and rent a market stall."
+  },
+  {
+   "n": "Reputation",
+   "goal": "Finish a major commission and reach reputation 35."
+  },
+  {
+   "n": "Friendship Bracelets",
+   "goal": "Open your first boutique with three friends supporting you."
+  },
+  {
+   "n": "The Fashion World",
+   "goal": "Enter professional circles, finish a collaboration and design a 5-piece collection."
+  },
+  {
+   "n": "Your Legacy",
+   "goal": "Exhibit your personal collection. The ending reflects your relationships, style, business and choices."
+  }
+ ],
+ "endings": [
+  {
+   "id": "community",
+   "n": "Community Jeweler",
+   "about": "A beloved neighborhood shop."
+  },
+  {
+   "id": "fashion",
+   "n": "Fashion Designer",
+   "about": "Fashion-house collaborations."
+  },
+  {
+   "id": "mogul",
+   "n": "Luxury Mogul",
+   "about": "A high-end brand and multiple stores."
+  },
+  {
+   "id": "visionary",
+   "n": "Artistic Visionary",
+   "about": "Experimental work shown in galleries and museums."
+  },
+  {
+   "id": "friendship",
+   "n": "Friendship Specialist",
+   "about": "Sentimental personalized jewelry."
+  },
+  {
+   "id": "collector",
+   "n": "Collector",
+   "about": "Rare materials and jewelry expertise."
+  },
+  {
+   "id": "butterfly",
+   "n": "Social Butterfly",
+   "about": "A broad network and popularity."
+  },
+  {
+   "id": "indie",
+   "n": "Independent Creator",
+   "about": "A small handmade business and loyal customers."
+  }
+ ],
+ "circles": [
+  {
+   "id": "beadheads",
+   "n": "The Beadheads",
+   "about": "Casual hobbyists: friendship bracelets, craft nights, sharing and trading.",
+   "styles": [
+    "colorful",
+    "cute",
+    "bohemian"
+   ],
+   "home": "square",
+   "hang": "cafe",
+   "skill": "beading",
+   "perk": "free pattern each friendship stage",
+   "teaches": "beginner patterns, cooperative crafting"
+  },
+  {
+   "id": "glitter",
+   "n": "The Glitter Girls",
+   "about": "Fashion-conscious socialites: trends, makeup, parties.",
+   "styles": [
+    "cute",
+    "romantic",
+    "streetwear",
+    "colorful"
+   ],
+   "home": "mall",
+   "hang": "foodcourt",
+   "skill": "social",
+   "perk": "boutique discounts and influencer buzz",
+   "teaches": "trend forecasting"
+  },
+  {
+   "id": "artkids",
+   "n": "The Art Kids",
+   "about": "Experimental artists: unusual materials, music, photography.",
+   "styles": [
+    "artistic",
+    "abstract",
+    "punk",
+    "industrial"
+   ],
+   "home": "arts",
+   "hang": "rooftop",
+   "skill": "design",
+   "perk": "exhibition invites",
+   "teaches": "unconventional techniques"
+  },
+  {
+   "id": "luxe",
+   "n": "The Luxe Society",
+   "about": "Wealthy collectors and executives who value prestige and quality.",
+   "styles": [
+    "luxury",
+    "elegant",
+    "minimalist"
+   ],
+   "home": "fashion",
+   "hang": "fine_dining",
+   "skill": "business",
+   "perk": "high-value commissions",
+   "teaches": "luxury standards"
+  },
+  {
+   "id": "rockhounds",
+   "n": "The Rockhounds",
+   "about": "Mineral collectors and geology fans: exploration, identification, rare materials.",
+   "styles": [
+    "nature",
+    "bohemian",
+    "celestial"
+   ],
+   "home": "old",
+   "hang": "museum",
+   "skill": "gemology",
+   "perk": "rare-material tips",
+   "teaches": "gemology and expeditions"
+  },
+  {
+   "id": "fashionistas",
+   "n": "The Fashionistas",
+   "about": "Designers, stylists, models and fashion students.",
+   "styles": [
+    "elegant",
+    "streetwear",
+    "abstract",
+    "goth"
+   ],
+   "home": "fashion",
+   "hang": "agency",
+   "skill": "design",
+   "perk": "runway commissions",
+   "teaches": "styling"
+  },
+  {
+   "id": "bizcrew",
+   "n": "The Business Crew",
+   "about": "Entrepreneurs and investors: sales, marketing, wholesale.",
+   "styles": [
+    "minimalist",
+    "elegant",
+    "industrial"
+   ],
+   "home": "row",
+   "hang": "trade_center",
+   "skill": "business",
+   "perk": "wholesale supplier access",
+   "teaches": "marketing and expansion"
+  },
+  {
+   "id": "oldsouls",
+   "n": "The Old Souls",
+   "about": "Older residents and traditional craftspeople: antiques, vintage, local history.",
+   "styles": [
+    "vintage",
+    "nature",
+    "romantic"
+   ],
+   "home": "old",
+   "hang": "library",
+   "skill": "metalworking",
+   "perk": "vintage sourcing",
+   "teaches": "repairs and historical patterns"
+  }
+ ],
+ "buildings": [
+  {
+   "id": "cafe",
+   "n": "Sunny Side Cafe",
+   "kind": "venue",
+   "district": "square"
+  },
+  {
+   "id": "hall",
+   "n": "Town Hall & Stage",
+   "kind": "venue",
+   "district": "square"
+  },
+  {
+   "id": "bus",
+   "n": "Bus Stop",
+   "kind": "venue",
+   "district": "square"
+  },
+  {
+   "id": "market",
+   "n": "Outdoor Market Lot",
+   "kind": "venue",
+   "district": "square"
+  },
+  {
+   "id": "park",
+   "n": "Park (gather)",
+   "kind": "gather",
+   "district": "square"
+  },
+  {
+   "id": "home",
+   "n": "Your Bedroom Workshop",
+   "kind": "home",
+   "district": "square"
+  },
+  {
+   "id": "bead_barn",
+   "n": "Rose Bead Barn",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "charm_shop",
+   "n": "Charm Shop",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "crystal_stone",
+   "n": "Crystal & Stone",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "thread_emporium",
+   "n": "Thread Emporium",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "secondhand",
+   "n": "Secondhand Craft Supply",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "jewelry_tools",
+   "n": "Jewelry Tools",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "fabric_ribbon",
+   "n": "Fabric & Ribbon Store",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "imports",
+   "n": "Specialty Imports",
+   "kind": "shop",
+   "district": "bead"
+  },
+  {
+   "id": "art_studio",
+   "n": "Art Studio",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "arts_coop",
+   "n": "Creative Co-op (workshop)",
+   "kind": "workshop",
+   "district": "arts"
+  },
+  {
+   "id": "photo",
+   "n": "Photography Studio",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "music_venue",
+   "n": "Music Venue",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "fashion_school",
+   "n": "Fashion Design School",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "gallery",
+   "n": "Gallery",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "rooftop",
+   "n": "Rooftop Hangout",
+   "kind": "venue",
+   "district": "arts"
+  },
+  {
+   "id": "designer_row",
+   "n": "Designer Boutiques",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "dept_luxe",
+   "n": "Luxury Department Store",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "agency",
+   "n": "Fashion Agency",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "modeling",
+   "n": "Modeling Studio",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "showroom",
+   "n": "Jewelry Showroom",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "hotel",
+   "n": "Grand Hotel",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "fine_dining",
+   "n": "Upscale Restaurant",
+   "kind": "venue",
+   "district": "fashion"
+  },
+  {
+   "id": "beach",
+   "n": "Beach (gather)",
+   "kind": "gather",
+   "district": "boardwalk"
+  },
+  {
+   "id": "pier",
+   "n": "Pier & Fishing",
+   "kind": "venue",
+   "district": "boardwalk"
+  },
+  {
+   "id": "arcade",
+   "n": "Arcade",
+   "kind": "venue",
+   "district": "boardwalk"
+  },
+  {
+   "id": "icecream",
+   "n": "Ice Cream Stand",
+   "kind": "venue",
+   "district": "boardwalk"
+  },
+  {
+   "id": "souvenir",
+   "n": "Souvenir Shops",
+   "kind": "shop",
+   "district": "boardwalk"
+  },
+  {
+   "id": "tourist_market",
+   "n": "Tourist Markets",
+   "kind": "venue",
+   "district": "boardwalk"
+  },
+  {
+   "id": "old_town_antique",
+   "n": "Antique Jewelry Store",
+   "kind": "shop",
+   "district": "old"
+  },
+  {
+   "id": "pawn",
+   "n": "Pawn Shop",
+   "kind": "shop",
+   "district": "old"
+  },
+  {
+   "id": "museum",
+   "n": "Museum",
+   "kind": "venue",
+   "district": "old"
+  },
+  {
+   "id": "library",
+   "n": "Old Library",
+   "kind": "venue",
+   "district": "old"
+  },
+  {
+   "id": "old_town_market",
+   "n": "Vintage Market",
+   "kind": "shop",
+   "district": "old"
+  },
+  {
+   "id": "trad_workshop",
+   "n": "Traditional Jewelry Workshop",
+   "kind": "workshop",
+   "district": "old"
+  },
+  {
+   "id": "courtyard",
+   "n": "Hidden Courtyard",
+   "kind": "venue",
+   "district": "old"
+  },
+  {
+   "id": "trail",
+   "n": "Trailhead (gather)",
+   "kind": "gather",
+   "district": "old"
+  },
+  {
+   "id": "kiosk",
+   "n": "Jewelry Kiosk Row",
+   "kind": "venue",
+   "district": "mall"
+  },
+  {
+   "id": "mall_clothes",
+   "n": "Clothing Shops",
+   "kind": "venue",
+   "district": "mall"
+  },
+  {
+   "id": "mall_dept",
+   "n": "Department Store",
+   "kind": "venue",
+   "district": "mall"
+  },
+  {
+   "id": "foodcourt",
+   "n": "Food Court",
+   "kind": "venue",
+   "district": "mall"
+  },
+  {
+   "id": "cinema",
+   "n": "Cinema",
+   "kind": "venue",
+   "district": "mall"
+  },
+  {
+   "id": "mall_accessory",
+   "n": "Accessory Stores",
+   "kind": "shop",
+   "district": "mall"
+  },
+  {
+   "id": "jewelry_row",
+   "n": "Wholesale Gem Suppliers",
+   "kind": "shop",
+   "district": "row"
+  },
+  {
+   "id": "manufacturer",
+   "n": "Manufacturers",
+   "kind": "venue",
+   "district": "row"
+  },
+  {
+   "id": "luxury_brand",
+   "n": "Luxury Brands",
+   "kind": "venue",
+   "district": "row"
+  },
+  {
+   "id": "trade_center",
+   "n": "Trade Center",
+   "kind": "venue",
+   "district": "row"
+  },
+  {
+   "id": "corporate",
+   "n": "Corporate Offices",
+   "kind": "venue",
+   "district": "row"
+  },
+  {
+   "id": "expo",
+   "n": "Exhibition Hall",
+   "kind": "venue",
+   "district": "row"
+  }
+ ],
+ "lines": {
+  "stage": [
+   [
+    "Oh. Hi. Do I know you?",
+    "Excuse me, I am in a hurry.",
+    "You are new around here."
+   ],
+   [
+    "Hey, we have met, right? Nice bracelet.",
+    "Oh, hello again.",
+    "Good to see a familiar face."
+   ],
+   [
+    "Hi! I was hoping I would run into you.",
+    "You are fun to talk to, you know that?",
+    "Got any new designs?"
+   ],
+   [
+    "There you are! Come hang out.",
+    "I told everyone about your jewelry.",
+    "You always make my day better."
+   ],
+   [
+    "I can tell you anything, can I not?",
+    "Honestly? You are one of my favorite people.",
+    "Whatever you are making next, I want in."
+   ],
+   [
+    "You are my best friend. That is just a fact.",
+    "I would not trust anyone else with this.",
+    "Remember when we first met? Look at us now."
+   ],
+   [
+    "We are partners in this. Whatever happens.",
+    "I would not be who I am without you.",
+    "Let us build something that lasts."
+   ]
+  ],
+  "trait": {
+   "friendly": "You have such a warm way about you.",
+   "shy": "...Sorry, I get nervous. I like talking to you, though.",
+   "extroverted": "Everyone should come! The more the merrier!",
+   "introverted": "I recharge alone, but your company is easy.",
+   "competitive": "Do not think I will let you win the next contest.",
+   "generous": "Take it, really. I insist.",
+   "materialistic": "Quality shows. I notice what things cost.",
+   "artistic": "I see colors in everything. Even this conversation.",
+   "practical": "Will it hold up, though? That is what I wonder.",
+   "romantic": "Sunsets and sea glass... I am a sucker for both.",
+   "ambitious": "I am going places. Come along if you can keep up.",
+   "lazy": "Can we sit? Walking is a lot.",
+   "perfectionist": "The clasp is slightly off. Sorry, I notice these things.",
+   "impulsive": "Let us do something, right now! Anything!",
+   "loyal": "I stand by my friends. Always.",
+   "dramatic": "You will not BELIEVE the day I have had.",
+   "sarcastic": "Oh sure, another masterpiece. Obviously.",
+   "curious": "How did you make that? Show me everything.",
+   "traditional": "They do not make them like they used to.",
+   "adventurous": "Hidden trails, secret beaches, let us go find them.",
+   "jealous": "I saw you with the others. I am not bothered. Much.",
+   "forgiving": "Water under the bridge. Truly."
+  },
+  "gift": {
+   "love": [
+    "I love it! I am wearing it right now.",
+    "This is exactly me. How did you know?",
+    "I will never take this off."
+   ],
+   "like": [
+    "Oh, this is lovely, thank you!",
+    "Nice work. I will wear it.",
+    "That is so thoughtful."
+   ],
+   "ok": [
+    "Thanks. That is kind of you.",
+    "Oh. Well, thank you."
+   ],
+   "dislike": [
+    "Hm. Not really my style, but thanks.",
+    "I... appreciate the thought."
+   ]
+  },
+  "remember": [
+   "I still wear the {d} you made me.",
+   "This {d} always gets compliments. Thank you.",
+   "Your {d} is my favorite piece."
+  ],
+  "circle": {
+   "beadheads": "Craft night is at my house!",
+   "glitter": "Pink is back. Trust me, I know these things.",
+   "artkids": "The gallery wants something raw this season.",
+   "luxe": "One expects a certain standard, you understand.",
+   "rockhounds": "Found a vein of something sparkly out on the trail.",
+   "fashionistas": "The collection needs a statement piece. Hint, hint.",
+   "bizcrew": "Margins. Always think about margins.",
+   "oldsouls": "My grandmother wore a necklace like that."
+  },
+  "ask": [
+   "What are you into lately?",
+   "Tell me about your week.",
+   "Any news around town?"
+  ]
+ }
+}

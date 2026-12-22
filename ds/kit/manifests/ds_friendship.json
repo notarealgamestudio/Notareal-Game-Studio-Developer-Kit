@@ -1,0 +1,102 @@
+{
+ "manifest": 1,
+ "id": "ds/friendship",
+ "name": "nr_friendship (open world life sim)",
+ "version": "1.0.0",
+ "platforms": [
+  "nds"
+ ],
+ "genres": [
+  "open world life sim"
+ ],
+ "toolchain": {
+  "language": [
+   "C"
+  ],
+  "build_system": "BlocksDS",
+  "build_env": "BLOCKSDS=/opt/blocksds/core"
+ },
+ "rom": "ds/engine/friendship/nr_friendship.nds",
+ "source_dir": "ds/engine/friendship",
+ "data_block_tags_seen": [
+  "MAYA",
+  "FFB1",
+  "LONG",
+  "WAVY",
+  "FAIR",
+  "DEEP",
+  "BLUE",
+  "NONE",
+  "COZY",
+  "SLIM",
+  "SOFT",
+  "FULL",
+  "TALL",
+  "BARE",
+  "HAIR",
+  "SKIN",
+  "EYES",
+  "TYPE",
+  "CORD",
+  "NAME",
+  "BACK",
+  "CHAT"
+ ],
+ "tests": {
+  "listed": [
+   "ds/tests/data/friendship_scores_c.json",
+   "ds/tests/test_friendship.js"
+  ],
+  "node_results": [
+   {
+    "file": "ds/tests/test_friendship.js",
+    "passed": true
+   }
+  ]
+ },
+ "features": [
+  {
+   "feature": "3D town",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "life sim",
+   "state": "tested",
+   "proof": "ds/tests/test_friendship.js"
+  },
+  {
+   "feature": "jewelry bench",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "8 districts",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "52 people",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "chapters and endings",
+   "state": "limited",
+   "note": "declared in the registry; no passing node test here names it"
+  },
+  {
+   "feature": "data-driven from the Bracelet tab",
+   "state": "tested",
+   "proof": "ds/tests/test_friendship.js"
+  }
+ ],
+ "known_limitations": [
+  "3D town: declared in the registry; no passing node test here names it",
+  "jewelry bench: declared in the registry; no passing node test here names it",
+  "8 districts: declared in the registry; no passing node test here names it",
+  "52 people: declared in the registry; no passing node test here names it",
+  "chapters and endings: declared in the registry; no passing node test here names it"
+ ],
+ "generated": "tools/gen_manifests.js (do not edit; put human states in docs/engines_overrides.json)"
+}

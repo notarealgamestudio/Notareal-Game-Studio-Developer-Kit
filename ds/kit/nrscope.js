@@ -9,7 +9,7 @@
     /* engine -> the Game types + Assets tabs it uses (the first entry is its main editor) */
     S.SETS = {
         richmond: ['richmond'], moonlight: ['moonlight'], getaway: ['getaway', 'sprite3d', ...AUDIO], dsgame: ['dsgame'], maker: ['maker'], godsim: ['godsim', 'evolution'], cruise: ['cruise', 'sprite3d'], bmac: ['bmac'], wrestling: ['wrestling', 'paint', ...AUDIO], fight: ['fight', 'paint', ...AUDIO],
-        puzzle: ['puzzle', 'arcade', 'paint', ...AUDIO], sigil: ['sigil', ...AUDIO], bracelet: ['bracelet', 'arcade', 'level3d', 'chars', 'sprite3d', 'paint', ...AUDIO], color: ['color', 'arcade', 'paint'],
+        puzzle: ['puzzle', 'arcade', 'paint', ...AUDIO], sigil: ['sigil', ...AUDIO], bracelet: ['bracelet', 'arcade', 'level3d', 'chars', 'sprite3d', 'paint', ...AUDIO], friendship: ['bracelet'], color: ['color', 'arcade', 'paint'],
         berea: ['berea', 'arcade', 'world', 'chars', 'assets', 'paint', 'art', ...AUDIO], frontier: ['frontier', 'level3d', 'chars', 'sprite3d', 'paint', ...AUDIO], mhgb: ['mhgb'], mon: ['mon', 'paint', ...AUDIO],
         world: ['world', 'chars', 'assets', 'paint', 'art', 'gfx', ...AUDIO], arcade3d: ['arcade', 'level3d', 'chars', 'sprite3d', 'paint', 'assets', ...AUDIO], arcade2d: ['arcade', 'paint', 'assets', ...AUDIO],
         race2d: ['level', 'arcade', 'paint', 'assets', 'art', ...AUDIO], fps: ['level', 'paint', 'assets', ...AUDIO], side2d: ['level', 'chars', 'assets', 'paint', 'art', 'gfx', ...AUDIO]
@@ -19,7 +19,7 @@
         if (!P) return null; const m = P.arcade && P.arcade.mode || '', g = String(P.genre || '');
         if (P.richmond64) return 'richmond'; if (P.moonlight) return 'moonlight'; if (P.getaway) return 'getaway'; if (P.dsgame) return 'dsgame'; if (P.maker) return 'maker'; if (P.mon) return 'mon'; if (P.godsim) return 'godsim'; if (P.race && P.race.n64) return 'cruise'; if (P.bmac) return 'bmac';
         if (P.coloring || m === 'coloring' || m === 'paint') return 'color'; if (P.sigil) return 'sigil'; if (P.wrestle || /wrestling/.test(g)) return 'wrestling'; if (P.fight) return 'fight';
-        if (P.puzzle || m === 'money' || m === 'falling' || m === 'memory') return 'puzzle'; if (P.bracelet) return 'bracelet'; if (P.berea) return 'berea'; if (m === 'frontier3d') return 'frontier';
+        if (P.puzzle || m === 'money' || m === 'falling' || m === 'memory') return 'puzzle'; if (P.bracelet) return P.bracelet.engine === 'friendship' ? 'friendship' : 'bracelet'; if (P.berea) return 'berea'; if (m === 'frontier3d') return 'frontier';
         if (P.world && (P.world.maps || []).length) return 'world';
         if (P.arcade) return is3D(P) ? 'arcade3d' : (m === 'race' || m === 'kartparty') ? 'race2d' : 'arcade2d';
         if (P.level3d) return 'arcade3d';

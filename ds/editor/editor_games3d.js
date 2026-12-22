@@ -259,17 +259,22 @@ function hollowPanel(box) {
 }
 
 /* ================================================================== Friendship Bracelets (3D town) */
-let bLifePage = 0, bCompPage = 0, bPatPage = 0;
+let bLifePage = 0, bCompPage = 0, bPatPage = 0, bShopPage = 0;
 function braceLifePanel(box) {
     if (typeof NRLifeEdit === 'undefined') return;
     let L = NRLifeEdit.ensure(P);
     g3SyncWorld(L.world);
-    const commit = () => { NRLifeEdit.set(P, L); g3SyncWorld(L.world); dirty = true; };   /* keep the edited objects; P gets a repaired copy */
+    /* L stays the object P holds, so a later edit is never written to a stale copy (the old code replaced P.bracelet.life with a repaired clone on the first edit) */
+    const commit = () => { P.bracelet.life = L; g3SyncWorld(L.world); dirty = true; };
     const statLine = el('p', { class: 'hint' }, '');
     const stats = () => { const s = NRLifeEdit.stats(L), camp = NRLifeEdit.campaign(L); statLine.textContent = `${s.districts} districts, ${s.npcs} people, ${s.comps} jewelry parts, ${s.patterns} patterns, ${s.types} jewelry types, ${s.venues} business stages, ${s.events} events, ${s.commissions} commission kinds, ${s.rivals} rivals, ${s.chapters} chapters, ${s.endings} endings. ${camp.objectives.length} design objectives; final contest: ${camp.finalRival ? camp.finalRival.n : 'missing'}.`; };
     stats();
-    const distBox = el('div', {}), npcBox = el('div', {}), typeBox = el('div', {}), venueBox = el('div', {}), eventBox = el('div', {}), jobBox = el('div', {}), rivalBox = el('div', {}), storyBox = el('div', {}), compBox = el('div', {}), patBox = el('div', {});
+    const distBox = el('div', {}), npcBox = el('div', {}), typeBox = el('div', {}), venueBox = el('div', {}), eventBox = el('div', {}), jobBox = el('div', {}), rivalBox = el('div', {}), storyBox = el('div', {}), compBox = el('div', {}), patBox = el('div', {}), shopBox = el('div', {}), lineBox = el('div', {});
     const nth = (arr, n) => arr.slice(n * 8, n * 8 + 8);
+    const hexOf = c => '#' + (c || [0, 0, 0]).map(v => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+    const pickCol = (o, k) => el('input', { type: 'color', value: hexOf(o[k]), style: 'width:32px;height:22px;padding:0', onchange: e => { o[k] = g3HexRgb(e.target.value); commit(); } });
+    const selOf = (o, k, list) => el('select', { onchange: e => { o[k] = e.target.value; commit(); } }, ...list.map(v => { const x = el('option', { value: v }, v); if (String(o[k]) === String(v)) x.selected = true; return x; }));
+    const txtOf = (o, k, len, w) => el('input', { value: o[k] || '', maxlength: len, style: 'width:' + (w || 150) + 'px', onchange: e => { o[k] = e.target.value.slice(0, len); commit(); } });
 
     const drawDist = () => {
         distBox.innerHTML = '';
@@ -283,10 +288,14 @@ function braceLifePanel(box) {
         const rows = nth(L.npcs, bLifePage);
         npcBox.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { bLifePage = Math.max(0, bLifePage - 1); drawNpc(); } }, '◀'), el('span', { class: 'hint' }, `people ${bLifePage * 8 + 1}-${Math.min(L.npcs.length, bLifePage * 8 + 8)} of ${L.npcs.length}`), el('button', { class: 'alt', onclick: () => { bLifePage = Math.min(Math.max(0, Math.ceil(L.npcs.length / 8) - 1), bLifePage + 1); drawNpc(); } }, '▶')));
         rows.forEach(n => npcBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' },
-            g3Txt(n, 'n', 28, 130), g3Txt(n, 'career', 40, 130), g3Txt(n, 'age', 14, 60), el('label', {}, 'lives ', g3Sel(n, 'home', L.districts.map(d => d.id), commit)), el('label', {}, 'circle ', g3Sel(n, 'circle', L.circles.map(c => c.id), commit)),
-            ...[0, 1].map(k => el('label', {}, 'style ' + (k + 1) + ' ', el('select', { onchange: e => { n.styles = n.styles || []; n.styles[k] = e.target.value; commit(); } }, ...NRLifeData.STYLES.map(v => { const o = el('option', { value: v }, v); if (n.styles[k] === v) o.selected = true; return o; })))),
+            txtOf(n, 'n', 28, 130), txtOf(n, 'career', 40, 130), txtOf(n, 'age', 14, 60), el('label', {}, 'lives ', g3Sel(n, 'home', L.districts.map(d => d.id), commit)), el('label', {}, 'circle ', g3Sel(n, 'circle', L.circles.map(c => c.id), commit)),
+            ...[0, 1, 2].map(k => el('label', {}, 'style ' + (k + 1) + ' ', el('select', { onchange: e => { n.styles = n.styles || []; if (e.target.value) n.styles[k] = e.target.value; else n.styles = n.styles.filter((v, i) => i !== k); commit(); } },
+                el('option', { value: '' }, '—'), ...NRLifeData.STYLES.map(v => { const o = el('option', { value: v }, v); if (n.styles && n.styles[k] === v) o.selected = true; return o; })))),
             el('input', { type: 'number', min: 1, max: 112, value: n.birthday, title: 'birthday (day 1-112)', style: 'width:56px', onchange: e => { n.birthday = +e.target.value || 1; commit(); } }),
-            g3Txt(n, 'about', 160, 220),
+            txtOf(n, 'about', 160, 220),
+            el('span', { class: 'row wrap', title: 'The look the DS ROM draws: skin tone, hair, hair colour, shirt and trousers (bald is drawn as short hair)' },
+                el('label', {}, 'skin ', selOf(n, 'skin', NRLifeEdit.SKINS)), el('label', {}, 'hair ', selOf(n, 'hair', NRLifeEdit.HAIRS)),
+                el('label', {}, 'hair colour ', pickCol(n, 'hairCol')), el('label', {}, 'shirt ', pickCol(n, 'shirt')), el('label', {}, 'trousers ', pickCol(n, 'pants'))),
             ...g3PersonLook(n, commit, true))));
     };
     const drawTypes = () => {
@@ -319,7 +328,29 @@ function braceLifePanel(box) {
         compBox.innerHTML = '';
         const rows = L.comps.slice(bCompPage * 8, bCompPage * 8 + 8);
         compBox.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { bCompPage = Math.max(0, bCompPage - 1); drawComps(); } }, '◀'), el('span', { class: 'hint' }, `parts ${bCompPage * 8 + 1}-${Math.min(L.comps.length, bCompPage * 8 + 8)} of ${L.comps.length}`), el('button', { class: 'alt', onclick: () => { bCompPage = Math.min(Math.max(0, Math.ceil(L.comps.length / 8) - 1), bCompPage + 1); drawComps(); } }, '▶')));
-        rows.forEach(c => compBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, g3Txt(c, 'n', 32, 170), g3Sel(c, 'kind', ['bead', 'letter', 'charm', 'stone'], commit), g3Num('tier', c, 'tier', 0, 3, commit), el('label', {}, '$ ', el('input', { type: 'number', min: .01, max: 999, step: .01, value: c.v, style: 'width:64px', onchange: e => { c.v = +e.target.value || .2; commit(); } })))));
+        rows.forEach(c => compBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' },
+            txtOf(c, 'n', 32, 190), g3Sel(c, 'kind', ['bead', 'letter', 'cord', 'charm', 'stone', 'metal'], () => drawComps()), g3Num('tier', c, 'tier', 0, 3, commit),
+            el('label', {}, '$ ', el('input', { type: 'number', min: .01, max: 999, step: .01, value: c.v, style: 'width:64px', onchange: e => { c.v = +e.target.value || .2; commit(); } })),
+            el('label', {}, 'colour ', pickCol(c, 'rgb')),
+            el('input', { value: (c.st || []).join(', '), placeholder: 'styles', title: 'Style words this part matches, separated by commas (cute, luxury, ocean ...)', style: 'width:150px', onchange: e => { c.st = e.target.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).slice(0, 4); commit(); } }),
+            c.kind === 'letter' || c.letter ? el('input', { value: c.letter || '', maxlength: 1, title: 'Letter on the bead', style: 'width:28px', onchange: e => { c.letter = e.target.value.toUpperCase().slice(0, 1); commit(); } }) : '')));
+    };
+    const drawShops = () => {
+        shopBox.innerHTML = '';
+        const rows = L.buildings.slice(bShopPage * 8, bShopPage * 8 + 8), dn = id => (L.districts.find(d => d.id === id) || { n: id }).n;
+        shopBox.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { bShopPage = Math.max(0, bShopPage - 1); drawShops(); } }, '◀'), el('span', { class: 'hint' }, `shops ${bShopPage * 8 + 1}-${Math.min(L.buildings.length, bShopPage * 8 + 8)} of ${L.buildings.length}`), el('button', { class: 'alt', onclick: () => { bShopPage = Math.min(Math.max(0, Math.ceil(L.buildings.length / 8) - 1), bShopPage + 1); drawShops(); } }, '▶')));
+        rows.forEach(b => shopBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, txtOf(b, 'n', 28, 230), el('span', { class: 'hint' }, dn(b.district) + ' · ' + b.kind))));
+    };
+    const drawLines = () => {
+        lineBox.innerHTML = '';
+        const LN = L.lines, sec = (title, rows) => { lineBox.append(el('h5', { style: 'margin:6px 0 2px' }, title)); rows.forEach(r => lineBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, ...r))); };
+        const li = (o, k, len, w) => el('input', { value: o[k] || '', maxlength: len, style: 'width:' + (w || 190) + 'px', onchange: e => { o[k] = e.target.value.slice(0, len); commit(); } });
+        sec('At each friendship stage (stranger to trusted partner)', LN.stage.map((row, i) => [el('b', { style: 'width:120px' }, NRLifeData.STAGES[i] || ('Stage ' + (i + 1))), ...row.map((_, k) => li(row, k, 60))]));
+        sec('When a gift is loved, liked, okay or disliked', ['love', 'like', 'ok', 'dislike'].map(lv => [el('b', { style: 'width:120px' }, lv), ...LN.gift[lv].map((_, k) => li(LN.gift[lv], k, 60))]));
+        sec('Remembering a bracelet you gave', [LN.remember.map((_, k) => li(LN.remember, k, 60))]);
+        sec('Asking about the week', [LN.ask.map((_, k) => li(LN.ask, k, 60))]);
+        sec('By social circle', Object.keys(LN.circle).map(k => [el('b', { style: 'width:120px' }, k), li(LN.circle, k, 80, 300)]));
+        sec('By personality trait', Object.keys(LN.trait).map(k => [el('b', { style: 'width:120px' }, k), li(LN.trait, k, 80, 300)]));
     };
     const drawPats = () => {
         patBox.innerHTML = '';
@@ -327,22 +358,31 @@ function braceLifePanel(box) {
         patBox.append(el('div', { class: 'row wrap' }, el('button', { class: 'alt', onclick: () => { bPatPage = Math.max(0, bPatPage - 1); drawPats(); } }, '◀'), el('span', { class: 'hint' }, `patterns ${bPatPage * 8 + 1}-${Math.min(L.patterns.length, bPatPage * 8 + 8)} of ${L.patterns.length}`), el('button', { class: 'alt', onclick: () => { bPatPage = Math.min(Math.max(0, Math.ceil(L.patterns.length / 8) - 1), bPatPage + 1); drawPats(); } }, '▶')));
         rows.forEach(p => patBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' }, g3Txt(p, 'n', 32, 190), el('label', {}, 'shape ', g3Sel(p, 'struct', Object.keys(NRLifeData.STRUCT), commit)), el('label', {}, 'palette ', g3Sel(p, 'palette', Object.keys(NRLifeData.PALETTES), commit)))));
     };
-    drawDist(); drawNpc(); drawTypes(); drawVenues(); drawEvents(); drawJobs(); drawRivals(); drawStory(); drawComps(); drawPats();
+    drawDist(); drawNpc(); drawTypes(); drawVenues(); drawEvents(); drawJobs(); drawRivals(); drawStory(); drawComps(); drawPats(); drawShops(); drawLines();
+    const saveLive = () => {
+        P.bracelet.engine = 'friendship'; P.bracelet.life = L; dirty = true;
+        download('nrlife_live.json', JSON.stringify(NRLifeEdit.ensure(P), null, 1), 'application/json');
+        L = P.bracelet.life;
+        notify('Saved nrlife_live.json. Put that file in ds/kit/ and run: node ds/tools/build_friendship.js --build. The built ROM (ds/artifacts/friendship_bracelets/friendship_bracelets.nds) then has your people, shops, beads, dialogue, rules, looks and music.');
+    };
 
-    box.append(el('h3', {}, '🏘 Friendship Town - the 3D DS world'),
-        el('p', { class: 'hint' }, 'The bracelet game is a walkable 3D town on the DS, not only the bench screen: eight districts, every one of the 52 people standing in the district they live in, each district\'s shops and a gathering spot. The bead and design tools stay the workbench inside that town. Everything below is the game data.'),
+    box.append(el('h3', {}, '🏘 Friendship Bracelets (DS) - people, shops, beads, dialogue, rules, looks and music'),
+        el('p', { class: 'hint' }, 'This is the whole DS game in ds/engine/friendship: eight walkable districts, 54 shop doors, 52 people with looks, schedules, talk, gifts and friendship stages, the touch bead bench, shops with rotating stock, the business stages, chapters and eight endings. Everything below is game data: press "Save for the DS ROM (nrlife_live.json)", put the file in ds/kit/ and run node ds/tools/build_friendship.js --build for a new friendship_bracelets.nds with your changes.'),
         statLine, g3WorldLook(L.world, NRLifeEdit.WORLDS, commit), g3HeroLook(),
         el('p', { class: 'hint' }, g3Note()),
         el('div', { class: 'row wrap' },
+            el('button', { class: 'go', title: 'Saves your people, shops, beads, dialogue, rules, looks and music as nrlife_live.json for the DS build', onclick: saveLive }, '⬇ Save for the DS ROM (nrlife_live.json)'),
             ...g3CampaignButtons(() => { L = NRLifeEdit.set(P, L); return NRLifeEdit.level(L, P); }, 'Friendship Town', (P.meta && P.meta.title) || 'Friendship Town', { short: '3D town', ds: '⬇ 3D DS town ROM (.nds)' }),
             el('button', { class: 'alt', onclick: () => download('friendship_town.json', JSON.stringify(NRLifeEdit.ensure(P), null, 1), 'application/json') }, '⬇ Export world data'),
             el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { L = NRLifeEdit.set(P, JSON.parse(await f.text())); dirty = true; renderAll(); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import world data'),
             el('button', { class: 'alt', onclick: () => { if (!confirm('Reset the town to the generated world?')) return; P.bracelet.life = NRLifeEdit.seed((P.bracelet.cfg || {}).seed || 7); L = P.bracelet.life; dirty = true; renderAll(); } }, '↻ Reset'),
             el('button', { class: 'alt', title: 'Earn reputation, open every district, collect all eight designs and win the final contest', onclick: () => { const r = NRLifeEdit.simulate(L); notify(r.ok ? 'Win path exists: ' + r.steps.length + ' steps, all ' + r.objectives + ' designs, final contest won at ' + r.state.rep + ' reputation.' : 'No win path: ' + (r.stuck[0] ? r.stuck[0].name + ' needs ' + r.stuck[0].needs.rep + ' reputation (have ' + r.stuck[0].rep + ')' : 'the final contest is unreachable')); } }, '✅ Test win path')),
-        el('p', { class: 'hint' }, 'Both ROMs are data-only builds on the prebuilt world3d engine. The bead-shop ROM (Export DS ROM at the top of the tab) is the workbench activity; this is the town it sits in.'),
+        el('p', { class: 'hint' }, '"Save for the DS ROM" writes nrlife_live.json for ds/engine/friendship (the full game: town, people, bench, shops, business, story). The 3D town ROM and the bead-shop ROM at the top of the tab are the older data-only builds on the prebuilt world3d and bracelet engines.'),
         el('details', { open: '' }, el('summary', {}, 'Districts (' + L.districts.length + ')'), distBox),
         el('details', { open: '' }, el('summary', {}, 'People (' + L.npcs.length + ')'), npcBox),
-        el('details', {}, el('summary', {}, 'Shops and rent (' + L.venues.length + ')'), venueBox),
+        el('details', {}, el('summary', {}, 'Shops & buildings (' + L.buildings.length + ')'), el('p', { class: 'hint' }, 'The name of every shop door in the eight districts. The DS ROM shows these names on the door prompt and in the talk lines.'), shopBox),
+        el('details', {}, el('summary', {}, 'Dialogue (' + (L.lines.stage.length * 3 + Object.keys(L.lines.trait).length + 12 + L.lines.remember.length + L.lines.ask.length + Object.keys(L.lines.circle).length) + ' lines)'), el('p', { class: 'hint' }, 'What people say when you talk to them: by friendship stage, by personality trait, by social circle, when they remember a bracelet you gave them, and when a gift is loved, liked, okay or disliked.'), lineBox),
+        el('details', {}, el('summary', {}, 'Business stages and rent (' + L.venues.length + ')'), venueBox),
         el('details', {}, el('summary', {}, 'Jewelry types (' + L.types.length + ')'), typeBox),
         el('details', {}, el('summary', {}, 'Events (' + (L.weekly.length + L.seasonal.length) + ')'), eventBox),
         el('details', {}, el('summary', {}, 'Commissions (' + L.commissions.length + ')'), jobBox),

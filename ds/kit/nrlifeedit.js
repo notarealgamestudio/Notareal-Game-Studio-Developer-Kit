@@ -25,6 +25,24 @@
     const num = (v, d, lo, hi) => { const n = +v; return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
     const txt = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
     const rgb15 = c => (c[0] >> 3) | (c[1] >> 3) << 5 | (c[2] >> 3) << 10;
+    const rgb3 = (a, d) => (Array.isArray(a) ? [0, 1, 2].map(i => num(a[i], d[i], 0, 255)) : d.slice());
+    const HAIRS = ['short', 'ponytail', 'long', 'bun', 'curly', 'bob', 'braids', 'twin', 'wavy', 'buzz', 'bald'];
+    const SKINS = ['pale', 'fair', 'tan', 'brown', 'dark'];
+    const SKIN_RGB = { pale: [236, 206, 186], fair: [226, 186, 156], tan: [200, 146, 108], brown: [150, 98, 66], dark: [96, 62, 44] };
+    const PART_KINDS = ['bead', 'letter', 'cord', 'charm', 'stone', 'metal'];
+    /* dialogue: same shape as LD.LINES, every line trimmed, a missing line keeps the generated one (the DS game and the browser game both read it) */
+    const linesFix = l => {
+        const B = LD.LINES, s = l && typeof l === 'object' ? l : {}, one = (v, d, n) => txt(v, n) || d;
+        return {
+            stage: B.stage.map((row, i) => row.map((def, k) => one(((s.stage || [])[i] || [])[k], def, 60))),
+            trait: Object.keys(B.trait).reduce((o, k) => (o[k] = one((s.trait || {})[k], B.trait[k], 80), o), {}),
+            gift: Object.keys(B.gift).reduce((o, k) => (o[k] = B.gift[k].map((def, i) => one(((s.gift || {})[k] || [])[i], def, 60)), o), {}),
+            remember: B.remember.map((def, i) => one((s.remember || [])[i], def, 60)),
+            circle: Object.keys(B.circle).reduce((o, k) => (o[k] = one((s.circle || {})[k], B.circle[k], 80), o), {}),
+            ask: B.ask.map((def, i) => one((s.ask || [])[i], def, 60))
+        };
+    };
+    E.HAIRS = HAIRS; E.SKINS = SKINS; E.PART_KINDS = PART_KINDS;
 
     const DESIGNS = { square: 'Friendship Square design', bead: 'Beadwork showcase design', arts: 'Gallery collection design', fashion: 'Runway statement design', boardwalk: 'Seashell summer design', old: 'Vintage heirloom design', mall: 'Market day design', row: 'Signature collection design' };
 
@@ -48,7 +66,10 @@
         return {
             ver: E.VER, world: worldDefault(),
             districts: w.districts.map(d => ({ id: d.id, n: d.n, about: d.about, open: d.open || 0, music: d.music || 'town', col: (d.col || [200, 190, 160]).slice(0, 3), shops: (d.shops || []).map(s => s[1]), design: DESIGNS[d.id] || (d.n + ' design'), skin: 'plain' })),
-            npcs: w.npcs.map((n, i) => ({ id: n.id, n: n.n, circle: n.circle, age: n.age, career: n.career, about: n.about, styles: (n.styles || []).slice(0, 2), traits: (n.traits || []).slice(0, 3), home: n.home, birthday: n.birthday, major: !!n.major, look: (sexOf(n.n) === 'f' ? ['woman_red', 'woman_green', 'girl'] : ['man_blue', 'man_worker', 'man_guard'])[i % 3], sex: sexOf(n.n), role: 'wander', body: 'average', outfit: 'tshirt' })),
+            npcs: w.npcs.map((n, i) => ({ id: n.id, n: n.n, circle: n.circle, age: n.age, career: n.career, about: n.about,             styles: (n.styles || []).slice(0, 3), traits: (n.traits || []).slice(0, 3), home: n.home, birthday: n.birthday, major: !!n.major, look: (sexOf(n.n) === 'f' ? ['woman_red', 'woman_green', 'girl'] : ['man_blue', 'man_worker', 'man_guard'])[i % 3], sex: sexOf(n.n), role: 'wander', body: 'average', outfit: 'tshirt',
+                skin: SKINS.includes(n.skin) ? n.skin : 'tan', hair: (n.looks && n.looks.hair) || 'short', hairCol: ((n.looks && n.looks.hairCol) || [24, 18, 14]).slice(0, 3), shirt: ((n.looks && n.looks.shirt) || [120, 190, 230]).slice(0, 3), pants: ((n.looks && n.looks.pants) || [60, 60, 90]).slice(0, 3) })),
+            buildings: w.buildings.map(b => ({ id: b.id, n: b.n, kind: b.kind, district: b.district })),
+            lines: linesFix(LD.LINES),
             types: LD.TYPES.map(t => ({ id: t.id, n: t.n, tier: t.tier, base: t.base, labor: t.labor, slots: (t.slots || [10, 20]).slice(0, 2), tags: (t.tags || []).slice(0, 4) })),
             comps: w.comps.map(c => ({ id: c.id, n: c.n, kind: c.kind, tier: c.tier, rgb: (c.rgb || [200, 200, 200]).slice(0, 3), v: c.v, st: (c.st || []).slice(0, 4), letter: c.letter || '' })),
             patterns: w.patterns.map(p => ({ id: p.id, n: p.n, struct: p.struct, palette: p.palette })),
@@ -73,59 +94,72 @@
     const structIds = () => Object.keys(LD.STRUCT);
     const paletteIds = () => Object.keys(LD.PALETTES);
 
-    const LISTS = ['districts', 'npcs', 'types', 'comps', 'patterns', 'venues', 'weekly', 'seasonal', 'commissions', 'rivals', 'chapters', 'endings', 'circles'];
+    const LISTS = ['districts', 'npcs', 'buildings', 'types', 'comps', 'patterns', 'venues', 'weekly', 'seasonal', 'commissions', 'rivals', 'chapters', 'endings', 'circles'];
     E.fix = (life, P) => {
         const seed = typeof P === 'number' ? P : (((P && P.bracelet && P.bracelet.cfg) || {}).seed || 7);
         const o = life && typeof life === 'object' ? clone(life) : {};
         /* the generated town is only built when a list is missing: fixing a complete world does not regenerate 450 objects */
-        const d = LISTS.some(k => !Array.isArray(o[k]) || !o[k].length) ? E.seed(seed) : { districts: [], npcs: [], types: [], comps: [], patterns: [], venues: [], weekly: [], seasonal: [], commissions: [], rivals: [], chapters: [], endings: [], circles: [] };
+        const missing = LISTS.some(k => !Array.isArray(o[k]) || !o[k].length) || !o.lines || typeof o.lines !== 'object';
+        const d = missing ? E.seed(seed) : { districts: [], npcs: [], buildings: [], types: [], comps: [], patterns: [], venues: [], weekly: [], seasonal: [], commissions: [], rivals: [], chapters: [], endings: [], circles: [], lines: null };
         const L = { ver: E.VER, world: worldFix(o.world) }, DL = distIds(), CL = circleIds(), ST = styleIds();
         L.districts = (Array.isArray(o.districts) && o.districts.length ? o.districts : d.districts).map((x, i) => ({ id: x.id || (d.districts[i] && d.districts[i].id) || 'district' + i, n: txt(x.n, 28) || 'District ' + (i + 1), about: txt(x.about, 160), open: num(x.open, 0, 0, 999), music: txt(x.music, 16) || 'town', col: (Array.isArray(x.col) ? x.col.slice(0, 3) : [200, 190, 160]).map(v => num(v, 190, 0, 255)), shops: (Array.isArray(x.shops) ? x.shops : []).slice(0, 8).map(s => txt(s, 28)), design: txt(x.design, 40) || 'New design', skin: txt(x.skin, 32) || 'plain', poster: txt(x.poster, 32), roof: txt(x.roof, 32) }));
         L.npcs = (Array.isArray(o.npcs) && o.npcs.length ? o.npcs : d.npcs).map((x, i) => ({
             id: x.id || (d.npcs[i] && d.npcs[i].id) || 'npc' + i, n: txt(x.n, 28) || 'Person ' + (i + 1), circle: CL.includes(x.circle) ? x.circle : CL[0],
             age: txt(x.age, 14) || 'adult', career: txt(x.career, 40), about: txt(x.about, 160),
-            styles: (Array.isArray(x.styles) ? x.styles : []).filter(s => ST.includes(s)).slice(0, 2),
+            styles: (Array.isArray(x.styles) ? x.styles : []).filter(s => ST.includes(s)).slice(0, 3),
             traits: (Array.isArray(x.traits) ? x.traits : []).slice(0, 3).map(t => txt(t, 16)).filter(Boolean),
-            home: DL.includes(x.home) ? x.home : DL[0], birthday: num(x.birthday, 1, 1, 112), major: !!x.major,
+            home: DL.includes(x.home) ? x.home : DL[0], birthday: Math.round(num(x.birthday, 1, 1, 112)), major: !!x.major,
             look: txt(x.look, 24) || ((x.sex === 'f' || (!x.sex && sexOf(x.n) === 'f')) ? ['woman_red', 'woman_green', 'girl'] : ['man_blue', 'man_worker', 'man_guard'])[i % 3],
             sex: x.sex === 'f' || (!x.sex && sexOf(x.n) === 'f') ? 'f' : 'm', role: txt(x.role, 16) || 'wander',
-            body: txt(x.body, 16) || 'average', outfit: txt(x.outfit, 16) || 'tshirt'
+            body: txt(x.body, 16) || 'average', outfit: txt(x.outfit, 16) || 'tshirt',
+            skin: SKINS.includes(x.skin) ? x.skin : 'tan', hair: HAIRS.includes(x.hair) ? x.hair : 'short',
+            hairCol: rgb3(x.hairCol, [24, 18, 14]), shirt: rgb3(x.shirt, [120, 190, 230]), pants: rgb3(x.pants, [60, 60, 90])
         }));
         L.types = (Array.isArray(o.types) && o.types.length ? o.types : d.types).map((x, i) => ({
-            id: x.id || (d.types[i] && d.types[i].id) || 'type' + i, n: txt(x.n, 30) || 'Type ' + (i + 1), tier: num(x.tier, 0, 0, 3),
+            id: x.id || (d.types[i] && d.types[i].id) || 'type' + i, n: txt(x.n, 30) || 'Type ' + (i + 1), tier: Math.round(num(x.tier, 0, 0, 3)),
             base: num(x.base, 2, 0, 9999), labor: num(x.labor, 40, 0, 600),
             slots: [num((x.slots || [])[0], 10, 1, 40), num((x.slots || [])[1], 20, 1, 40)].sort((a, b) => a - b),
             tags: (Array.isArray(x.tags) ? x.tags : []).filter(t => ST.includes(t)).slice(0, 4)
         }));
         L.comps = (Array.isArray(o.comps) && o.comps.length ? o.comps : d.comps).map((x, i) => ({
-            id: x.id || (d.comps[i] && d.comps[i].id) || 'comp' + i, n: txt(x.n, 32) || 'Part ' + (i + 1), kind: ['bead', 'letter', 'charm', 'stone'].includes(x.kind) ? x.kind : 'bead', letter: txt(x.letter, 1).toUpperCase(),
-            tier: num(x.tier, 0, 0, 3), rgb: (Array.isArray(x.rgb) ? x.rgb.slice(0, 3) : [200, 200, 200]).map(v => num(v, 200, 0, 255)),
-            v: num(x.v, 0.2, 0.01, 999), st: (Array.isArray(x.st) ? x.st : []).filter(t => ST.includes(t)).slice(0, 4)
+            id: x.id || (d.comps[i] && d.comps[i].id) || 'comp' + i, n: txt(x.n, 32) || 'Part ' + (i + 1), kind: PART_KINDS.includes(x.kind) ? x.kind : 'bead', letter: txt(x.letter, 1).toUpperCase(),
+            tier: Math.round(num(x.tier, 0, 0, 3)), rgb: (Array.isArray(x.rgb) ? x.rgb.slice(0, 3) : [200, 200, 200]).map(v => num(v, 200, 0, 255)),
+            v: num(x.v, 0.2, 0.01, 999), st: (Array.isArray(x.st) ? x.st : []).map(t => txt(t, 16)).filter(Boolean).slice(0, 4)
         }));
         L.patterns = (Array.isArray(o.patterns) && o.patterns.length ? o.patterns : d.patterns).map((x, i) => ({
             id: x.id || (d.patterns[i] && d.patterns[i].id) || 'pat' + i, n: txt(x.n, 32) || 'Pattern ' + (i + 1),
             struct: structIds().includes(x.struct) ? x.struct : structIds()[0], palette: paletteIds().includes(x.palette) ? x.palette : paletteIds()[0]
         }));
-        L.venues = (Array.isArray(o.venues) && o.venues.length ? o.venues : d.venues).map((x, i) => ({ id: x.id || (d.venues[i] && d.venues[i].id) || 'venue' + i, n: txt(x.n, 26) || 'Venue ' + (i + 1), stage: num(x.stage, i + 1, 1, 6), rent: num(x.rent, 0, 0, 99999), traffic: num(x.traffic, 1, 0, 500), cap: num(x.cap, 2, 1, 500), about: txt(x.about, 160) }));
-        L.weekly = (Array.isArray(o.weekly) && o.weekly.length ? o.weekly : d.weekly).map((x, i) => ({ id: x.id || 'weekly' + i, n: txt(x.n, 32) || 'Event ' + (i + 1), wd: num(x.wd, 0, 0, 6), from: num(x.from, 10, 0, 23), to: num(x.to, 18, 0, 23), at: txt(x.at, 24) || 'square', circle: CL.includes(x.circle) ? x.circle : '', kind: txt(x.kind, 12) || 'social' }));
+        L.venues = (Array.isArray(o.venues) && o.venues.length ? o.venues : d.venues).map((x, i) => ({ id: x.id || (d.venues[i] && d.venues[i].id) || 'venue' + i, n: txt(x.n, 26) || 'Venue ' + (i + 1), stage: Math.round(num(x.stage, i + 1, 1, 6)), rent: num(x.rent, 0, 0, 99999), traffic: Math.round(num(x.traffic, 1, 0, 500)), cap: Math.round(num(x.cap, 2, 1, 500)), about: txt(x.about, 160) }));
+        L.weekly = (Array.isArray(o.weekly) && o.weekly.length ? o.weekly : d.weekly).map((x, i) => ({ id: x.id || 'weekly' + i, n: txt(x.n, 32) || 'Event ' + (i + 1), wd: Math.round(num(x.wd, 0, 0, 6)), from: Math.round(num(x.from, 10, 0, 23)), to: Math.round(num(x.to, 18, 0, 23)), at: txt(x.at, 24) || 'square', circle: CL.includes(x.circle) ? x.circle : '', kind: txt(x.kind, 12) || 'social' }));
         L.seasonal = (Array.isArray(o.seasonal) && o.seasonal.length ? o.seasonal : d.seasonal).map((x, i) => ({ id: x.id || 'seas_' + i, season: num(x.season, 0, 0, 3), day: num(x.day, 1, 1, 28), n: txt(x.n, 32) || 'Season event ' + (i + 1), theme: ST.includes(x.theme) ? x.theme : 'colorful', kind: txt(x.kind, 12) || 'festival' }));
-        L.commissions = (Array.isArray(o.commissions) && o.commissions.length ? o.commissions : d.commissions).map((x, i) => ({ id: x.id || 'job' + i, n: txt(x.n, 40) || 'Commission ' + (i + 1), count: num(x.count, 1, 1, 20), budget: [num((x.budget || [])[0], 20, 0, 99999), num((x.budget || [])[1], 40, 0, 99999)].sort((a, b) => a - b), days: num(x.days, 5, 1, 60), q: num(x.q, 30, 0, 100), rep: num(x.rep, 0, 0, 999), circles: (Array.isArray(x.circles) ? x.circles : []).filter(c => CL.includes(c)).slice(0, 4) }));
+        L.commissions = (Array.isArray(o.commissions) && o.commissions.length ? o.commissions : d.commissions).map((x, i) => ({ id: x.id || 'job' + i, n: txt(x.n, 64) || 'Commission ' + (i + 1), count: Math.round(num(x.count, 1, 1, 20)), budget: [num((x.budget || [])[0], 20, 0, 99999), num((x.budget || [])[1], 40, 0, 99999)].sort((a, b) => a - b), days: Math.round(num(x.days, 5, 1, 60)), q: Math.round(num(x.q, 30, 0, 100)), rep: Math.round(num(x.rep, 0, 0, 999)), circles: (Array.isArray(x.circles) ? x.circles : []).filter(c => CL.includes(c)).slice(0, 4) }));
         L.rivals = (Array.isArray(o.rivals) && o.rivals.length ? o.rivals : d.rivals).map((x, i) => ({ id: x.id || 'rival' + i, n: txt(x.n, 28) || 'Rival ' + (i + 1), about: txt(x.about, 120), skill: num(x.skill, 5, 0, 10), themes: (Array.isArray(x.themes) ? x.themes : []).filter(t => ST.includes(t)).slice(0, 2) }));
         L.chapters = (Array.isArray(o.chapters) && o.chapters.length ? o.chapters : d.chapters).map((x, i) => ({ n: txt(x.n, 32) || 'Chapter ' + (i + 1), goal: txt(x.goal, 200) }));
         L.endings = (Array.isArray(o.endings) && o.endings.length ? o.endings : d.endings).map((x, i) => ({ id: x.id || 'end' + i, n: txt(x.n, 32) || 'Ending ' + (i + 1), about: txt(x.about, 120) }));
         L.circles = (Array.isArray(o.circles) && o.circles.length ? o.circles : d.circles).map((x, i) => ({ id: x.id || 'circle' + i, n: txt(x.n, 30) || 'Circle ' + (i + 1), about: txt(x.about, 140), styles: (Array.isArray(x.styles) ? x.styles : []).filter(t => ST.includes(t)).slice(0, 4), home: DL.includes(x.home) ? x.home : DL[0], hang: txt(x.hang, 24), skill: txt(x.skill, 16), perk: txt(x.perk, 80), teaches: txt(x.teaches, 80) }));
+        L.buildings = (Array.isArray(o.buildings) && o.buildings.length ? o.buildings : d.buildings).map((x, i) => ({
+            id: x.id || (d.buildings[i] && d.buildings[i].id) || 'bldg' + i, n: txt(x.n, 28) || 'Shop ' + (i + 1), kind: txt(x.kind, 12) || 'shop', district: DL.includes(x.district) ? x.district : DL[0]
+        }));
+        L.lines = linesFix(o.lines || d.lines);
         return L;
     };
 
-    /* generated geometry (plate positions, doorways, schedules, looks) stays; the editable fields win */
+    /* generated geometry (plate positions, doorways, schedules) stays; the editable fields win */
     const worldOf = (L, seed) => {
         const w = LD.build(seed || 7);
         const pick = (g, x, keys) => { const o = Object.assign({}, g); for (const k of keys) if (x[k] !== undefined) o[k] = x[k]; return o; };
-        const dm = new Map(L.districts.map(d => [d.id, d]));
+        const dm = new Map(L.districts.map(d => [d.id, d])), bm = new Map((L.buildings || []).map(b => [b.id, b.n]));
         const districts = w.districts.filter(d => dm.has(d.id)).map(d => pick(d, dm.get(d.id), ['n', 'about', 'open', 'music']));
         const keep = new Set(districts.map(d => d.id));
-        const buildings = w.buildings.filter(b => keep.has(b.district)).map(b => { const d = dm.get(b.district); return d ? Object.assign({}, b, { open: d.open }) : b; });
-        const npcs = L.npcs.map(n => { const g = w.npcs.find(x => x.id === n.id); return g ? pick(g, n, ['n', 'circle', 'age', 'career', 'about', 'styles', 'traits', 'home', 'birthday', 'major']) : Object.assign({ idx: 0, mood: 'content', skills: {}, gifts: {}, secret: '', goal: '', looks: {}, work: 'square', hang: 'cafe', weekday: [], weekend: [], links: [], arc: '' }, n); });
+        const buildings = w.buildings.filter(b => keep.has(b.district)).map(b => { const d = dm.get(b.district), o = d ? Object.assign({}, b, { open: d.open }) : Object.assign({}, b); if (bm.get(b.id)) o.n = bm.get(b.id); return o; });
+        const npcs = L.npcs.map(n => { const g = w.npcs.find(x => x.id === n.id); if (!g) return Object.assign({ idx: 0, mood: 'content', skills: {}, gifts: {}, secret: '', goal: '', looks: {}, work: 'square', hang: 'cafe', weekday: [], weekend: [], links: [], arc: '' }, n);
+            const o = pick(g, n, ['n', 'circle', 'age', 'career', 'about', 'styles', 'traits', 'home', 'birthday', 'major']);
+            o.sex = n.sex === 'f' || n.sex === 'm' ? n.sex : sexOf(n.n);
+            o.skin = SKINS.includes(n.skin) ? n.skin : g.skin;
+            o.looks = Object.assign({}, g.looks, { hair: n.hair || g.looks.hair, hairCol: n.hairCol || g.looks.hairCol, shirt: n.shirt || g.looks.shirt, pants: n.pants || g.looks.pants });
+            if (SKIN_RGB[o.skin]) o.looks.skin = SKIN_RGB[o.skin].slice();
+            return o; });
         return { districts, buildings, npcs, comps: L.comps, patterns: L.patterns };
     };
 
@@ -142,6 +176,7 @@
             CHAPTERS: L.chapters,
             ENDINGS: L.endings,
             CIRCLES: byId(LD.CIRCLES, L.circles),
+            LINES: L.lines,
             STYLES: LD.STYLES
         };
     };

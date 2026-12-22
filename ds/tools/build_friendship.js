@@ -7,17 +7,21 @@
 // "Export for DS ROM"), its edited tables win and are merged over the generated town.
 // Usage: node ds/tools/build_friendship.js            (write fs_data.h / fs_data.c)
 //        node ds/tools/build_friendship.js --build    (also run make and copy the ROM to artifacts/)
+//        node ds/tools/build_friendship.js --live <file>   (use another saved world instead of ds/kit/nrlife_live.json)
+//        node ds/tools/build_friendship.js --out <dir>     (write the headers to another folder; used by the tests)
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ds = path.join(__dirname, '..'), root = path.join(ds, '..');
 const LD = require(path.join(ds, 'kit', 'nrlife_data.js'));
 const LE = require(path.join(ds, 'kit', 'nrlifeedit.js'));
-
-const LIVE = path.join(ds, 'kit', 'nrlife_live.json');
+const argv = process.argv.slice(2), argOf = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const LIVE = argOf('--live') || path.join(ds, 'kit', 'nrlife_live.json');
+const OUT = argOf('--out') || path.join(ds, 'engine', 'friendship', 'source');
 let life = null;
 if (fs.existsSync(LIVE)) {
-    try { life = LE.fix(JSON.parse(fs.readFileSync(LIVE, 'utf8'))); console.log('using edited world: ds/kit/nrlife_live.json'); }
-    catch (e) { console.log('nrlife_live.json unreadable (' + e.message + '): using nrlife_data.js'); }
+    try { life = LE.fix(JSON.parse(fs.readFileSync(LIVE, 'utf8'))); console.log('using edited world: ' + path.relative(root, LIVE)); }
+    catch (e) { console.log(path.basename(LIVE) + ' unreadable (' + e.message + '): using nrlife_data.js'); }
 }
+if (OUT !== path.join(ds, 'engine', 'friendship', 'source') && argv.includes('--build')) throw new Error('--out writes headers only; run --build without --out.');
 const res = life ? LE.resolve(life, 7) : null;
 const world = res ? res.world : LD.build(7);
 const D = res ? Object.assign({}, LD, res.tables) : LD;
@@ -65,7 +69,7 @@ const NPCS = world.npcs.map((n, i) => {
     return {
         id: n.id, n: n.n, about: n.about, secret: n.secret, goal: n.goal,
         circle: Math.max(0, circleIdx(n.circle)), home: Math.max(0, homeD), workB: workB < 0 ? 255 : workB, hangB: hangB < 0 ? 255 : hangB,
-        birthday: n.birthday || 1, major: n.major ? 1 : 0, female: female(n.n) ? 1 : 0,
+        birthday: n.birthday || 1, major: n.major ? 1 : 0, female: n.sex === 'f' ? 1 : n.sex === 'm' ? 0 : (female(n.n) ? 1 : 0),
         skin: SKIN_TONES[n.skin] != null ? SKIN_TONES[n.skin] : 2, hair, hairc: hairColIdx(looks.hairCol || [24, 18, 14]), eyes: i % 5,
         shirt: colorIdx(looks.shirt || [120, 190, 230]), pants: colorIdx(looks.pants || [60, 60, 90]), teaches: SK.indexOf(n.teaches || (LD.circle(n.circle) || {}).skill),
         styles: (n.styles || []).slice(0, 3).map(STY).map(v => v < 0 ? 0 : v), ns: Math.min(3, (n.styles || []).length),
@@ -119,6 +123,32 @@ const GATHER = {
 const GATHER_AT = { beach: 'beach', park: 'park', flea: 'old_town_market', trail: 'trail' };
 const START_INV = [['cotton_pink', 3], ['cotton_blue', 3], ['cotton_yellow', 2], ['plastic_pink', 8], ['plastic_white', 8], ['plastic_sky', 8], ['glass_yellow', 6], ['glass_teal', 6], ['letter_M', 1], ['letter_A', 1], ['letter_Y', 1], ['charm_heart', 1], ['elastic', 3]];
 
+/* what the saved world changed compared with the generated one: printed so a designer sees their edits in the build log */
+const CHANGES = [];
+if (life) {
+    const gw = LD.build(7), the = D.LINES || LD.LINES;
+    const nz = v => v == null ? '' : v, same = (a, b) => JSON.stringify(nz(a)) === JSON.stringify(nz(b));
+    const cmp = (label, rows, base, key, fields) => rows.forEach(r => { const g = base.find(x => x.id === r.id); if (g && fields.some(f => !same(g[f], r[f]))) CHANGES.push(label + ' "' + g.n + '" -> "' + r.n + '"'); });
+    cmp('person', world.npcs, gw.npcs, 'id', ['n', 'circle', 'home', 'styles', 'traits', 'birthday']);
+    world.npcs.forEach(n => { const g = gw.npcs.find(x => x.id === n.id); if (g && !!g.major !== !!n.major) CHANGES.push('person "' + g.n + '" -> ' + (n.major ? 'major' : 'not major')); });
+    cmp('shop', world.buildings, gw.buildings, 'id', ['n']);
+    cmp('part', world.comps, gw.comps, 'id', ['n', 'kind', 'rgb', 'v', 'st', 'letter', 'tier']);
+    cmp('district', world.districts, LD.DISTRICTS, 'id', ['n', 'about', 'open', 'music']);
+    cmp('venue', D.VENUES, LD.VENUES, 'id', ['n', 'rent', 'traffic', 'cap']);
+    cmp('jewelry type', D.TYPES, LD.TYPES, 'id', ['n', 'tier', 'base', 'labor', 'slots', 'tags']);
+    cmp('event', D.WEEKLY, LD.WEEKLY, 'id', ['n', 'wd', 'from', 'to']);
+    cmp('commission', D.COMMISSION_KINDS, LD.COMMISSION_KINDS, 'id', ['n', 'count', 'budget', 'days', 'q', 'rep']);
+    cmp('rival', D.RIVALS, LD.RIVALS, 'id', ['n', 'about', 'skill', 'themes']);
+    cmp('ending', D.ENDINGS, LD.ENDINGS, 'id', ['n', 'about']);
+    world.npcs.forEach(n => { const g = gw.npcs.find(x => x.id === n.id); if (g && ((g.sex || (female(g.n) ? 'f' : 'm')) !== n.sex || g.skin !== n.skin || JSON.stringify(g.looks) !== JSON.stringify(n.looks))) CHANGES.push('look ' + n.n + ' (' + n.skin + ', ' + n.looks.hair + ', ' + n.sex + ')'); });
+    if (JSON.stringify(the) !== JSON.stringify(LD.LINES)) {
+        let k = 0; const cnt = (a, b) => { if (typeof a === 'string' || typeof b === 'string') { if (a !== b) k++; } else if (a && b) Object.keys(a).forEach(x => cnt(a[x], b[x])); }; cnt(the, LD.LINES);
+        CHANGES.push(k + ' dialogue line' + (k === 1 ? '' : 's'));
+    }
+    if (world.districts.length !== LD.DISTRICTS.length || world.buildings.length !== gw.buildings.length) CHANGES.push('districts ' + world.districts.length + ', shops ' + world.buildings.length);
+    console.log('edits picked up from the saved world: ' + (CHANGES.length ? CHANGES.slice(0, 12).join('; ') + (CHANGES.length > 12 ? '; ... (' + CHANGES.length + ' in all)' : '') : 'none (same as the generated world)'));
+}
+
 /* ------------------------------------------------------------------ emit C */
 let h = '', c = '';
 h += '// Generated by ds/tools/build_friendship.js from ds/kit/nrlife_data.js' + (life ? ' and ds/kit/nrlife_live.json' : '') + ' - do not edit by hand.\n';
@@ -167,7 +197,7 @@ arr('FB_CHAPTERS', 'FbChapter', CHAPTERS.map(x => '{ ' + cs(x.n) + ', ' + cs(x.g
 arr('FB_ENDINGS', 'FbEnding', ENDINGS.map(x => '{ ' + cs(x.id) + ', ' + cs(x.n) + ', ' + cs(x.about) + ' }'));
 
 // dialogue
-const L = LD.LINES;
+const L = D.LINES || LD.LINES;
 arr('FB_L_STAGE', 'char *', L.stage.flatMap(a => a.map(cs)));
 arr('FB_L_TRAIT', 'char *', LD.TRAITS.map(t => cs(L.trait[t] || '...')));
 arr('FB_L_GIFT', 'char *', ['love', 'like', 'ok', 'dislike'].flatMap(k => L.gift[k].map(cs)));
@@ -202,7 +232,8 @@ h += '#define FB_START_INV_N ' + START_INV.length + '\n#define FB_HO_HAIR_N ' + 
 h += '#define FB_HO_HEIGHT_LO ' + fl(HO.height[0]) + '\n#define FB_HO_HEIGHT_HI ' + fl(HO.height[1]) + '\n';
 h += '#define FB_DATA_LIVE ' + (life ? 1 : 0) + '\n#endif\n';
 
-const outDir = path.join(ds, 'engine', 'friendship', 'source');
+const outDir = OUT;
+if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'fs_data.h'), h);
 fs.writeFileSync(path.join(outDir, 'fs_data.c'), c);
 console.log('wrote fs_data.h/.c: ' + world.districts.length + ' districts, ' + world.buildings.length + ' buildings, ' + world.npcs.length + ' people, ' + world.comps.length + ' parts, ' + PATTERNS.length + ' patterns' + (life ? ' (edited world)' : ''));

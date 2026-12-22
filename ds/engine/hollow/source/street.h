@@ -11,5 +11,6 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
 void street_map_draw(u16 *fb, int district);
 void street_hud_draw(u16 *fb, int district);
 int street_satchel_open(void);
+void street_objective_draw(u16 *fb);
 void street_satchel_draw(u16 *fb);
 #endif

@@ -1632,7 +1632,7 @@ static void phone_draw(float px, float pz, float pyaw)
             char lb[64]; snprintf(lb, sizeof lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
             draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
         }
-        draw_text(fb, font_ui_bin, 6, 175, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
     } else if (talk_npc >= 0) {
         const NpcDef *d = N[talk_npc].d; int tx = 10;
         const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
@@ -1640,7 +1640,7 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
         if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 186, 114, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
         wrap_text(fb, tx, talk_stage == TS_REPLY ? 127 : 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, talk_stage == TS_REPLY ? 180 : 175, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
@@ -1675,7 +1675,7 @@ static void phone_draw(float px, float pz, float pyaw)
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
         const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : "A: ENTER   B: BACK";
         if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
-        draw_text(fb, font_ui_bin, 6, 175, foot, RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, foot, RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
@@ -1685,19 +1685,19 @@ static void phone_draw(float px, float pz, float pyaw)
         int locked = ex->need && !unlocks[ex->need - 1];
         draw_text(fb, font_big_bin, 10, 111, ex->label, RGB15(31, 26, 8));
         wrap_text(fb, 10, 131, 236, locked ? "A padlock and a chain. The gate opens for the farmer who finished his story." : ex->msg, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
     } else if (world_story && world_goal) {
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     } else if (in_car) {
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
-        draw_text(fb, font_ui_bin, 6, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
-    } else if (near_car) draw_text(fb, font_ui_bin, 6, 175, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
@@ -1714,6 +1714,7 @@ static void phone_draw(float px, float pz, float pyaw)
         fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
         draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
     }
+    street_objective_draw(fb);
     if (drunk_level() == 2) wobble_fb(fb);
     ui_flip(sub);
 }

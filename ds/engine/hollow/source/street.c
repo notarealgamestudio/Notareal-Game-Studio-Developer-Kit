@@ -32,6 +32,9 @@ int st_shots = 0, st_hits = 0;
 int st_satchel = 0, st_tab = 0, st_sel = 0;
 int st_district = 0;
 int st_wasted = 0;
+/* scripted story mission state (see ChapterDef below) */
+int ms_chapter = 0, ms_step = 0, ms_gang_kills = 0, ms_complete = 0;
+static int ms_started = 0, ms_msg_hold = 0;
 float st_px = 0, st_pz = 0;
 int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
@@ -209,10 +212,11 @@ static void apply_equip(int old)
     }
 }
 
-static void kill_enemy(Gang *g)
+static void kill_enemy(Gang *g, int d)
 {
     g->alive = 0; g->dead_t = 0;
     st_kills++;
+    if (!ms_complete && ms_step == 0 && d == ms_chapter && ms_gang_kills < 4) ms_gang_kills++;
     int reward = 25 + srnd(20) + (g->leader ? 60 : 0);
     if (st_equip == 4) reward = reward * 3 / 2;
     money += reward;
@@ -243,7 +247,7 @@ static void street_fire(float px, float pz, float pyaw, int d)
             best->hp -= 8; st_hits++;
             st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5; st_muzzle = 3;
             st_muz_x = best->x; st_muz_z = best->z;
-            if (best->hp <= 0) kill_enemy(best);
+            if (best->hp <= 0) kill_enemy(best, d);
         } else life_say("CLICK. NO AMMO.");
         sfx(SFX_UI);
         return;
@@ -270,9 +274,95 @@ static void street_fire(float px, float pz, float pyaw, int d)
         if (srnd(100) < 10) dmg *= 2;                      // occasional head shot
         best->hp -= dmg; st_hits++;
         st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5;
-        if (best->hp <= 0) kill_enemy(best);
+        if (best->hp <= 0) kill_enemy(best, d);
     }
     sfx(w == 1 ? SFX_SLAM : SFX_HIT_LT);
+}
+
+/* ---- scripted story: THE EIGHTH PRESSING ------------------------------------------------------------
+ * Four chapters, one for each gang. Each chapter: kill four members of the crew that holds the block,
+ * recover the talisman/ring/jewelry they took from D-Ray, and take both tapes the crew kept. The whole
+ * arc uses all four gangs, all six relic pickups and all eight sigil tapes. The legend is debunked in the
+ * last message: the curse was a story used to sell bootleg dubs; the crews and the killing are original
+ * fiction. State is session RAM, like the rest of the street layer. */
+enum { MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
+typedef struct {
+    const char *turf, *gang, *kill_msg, *relic_msg, *done_msg;
+    u8 district, relic_mask, tape_mask;
+    int reward;
+} ChapterDef;
+static const ChapterDef CHAPTERS[N_DIST] = {
+    { "HOLLOW", "CASKET CREW",
+      "CASKET CREW BROKE. FIND THE NAIL.",
+      "NAIL TAKEN. TAKE BOTH TAPES.",
+      "HOLLOW CLEAR. CRUMP HOUNDS NEXT.",
+      0, 0x01, 0x03, 200 },
+    { "CRUMP", "CRUMP HOUNDS",
+      "HOUNDS DOWN. FIND BOTH RELICS.",
+      "RELICS TAKEN. TAKE BOTH TAPES.",
+      "CRUMP CLEAR. ORANGE MOUND NEXT.",
+      1, 0x12, 0x0c, 300 },
+    { "MOUND", "MOUND SYNDICATE",
+      "MOUND BROKE. FIND THE COWBELL.",
+      "COWBELL TAKEN. TAKE BOTH TAPES.",
+      "MOUND CLEAR. WOLF RIVER IS LAST.",
+      2, 0x04, 0x30, 400 },
+    { "RIVER", "WOLF RIVER KINGS",
+      "KINGS DOWN. FIND BOTH RELICS.",
+      "RELICS TAKEN. TAKE LAST TAPES.",
+      "EIGHT TAPES. THE CURSE WAS A LIE.",
+      3, 0x28, 0xc0, 1000 },
+};
+static int bit_count(int v) { int n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
+
+static void mission_tick(void)
+{
+    if (ms_complete) return;
+    if (ms_msg_hold > 0) { ms_msg_hold--; return; }
+    if (ms_chapter < 0 || ms_chapter >= N_DIST) ms_chapter = 0;
+    for (;;) {
+        const ChapterDef *c = &CHAPTERS[ms_chapter];
+        if (ms_step == MS_KILL) {
+            if (ms_gang_kills < 4) return;
+            ms_step = MS_RELIC;
+            if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; return; }
+        }
+        if (ms_step == MS_RELIC) {
+            if ((st_relic_mask & c->relic_mask) != c->relic_mask) return;
+            ms_step = MS_TAPES;
+            if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; return; }
+        }
+        if (ms_step == MS_TAPES) {
+            if ((st_tape_mask & c->tape_mask) != c->tape_mask) return;
+            ms_step = MS_DONE;
+            money += c->reward;
+            if (ms_chapter == N_DIST - 1) {
+                ms_complete = 1; life_say(c->done_msg); sfx(SFX_CROWD); ms_msg_hold = 300; return;
+            }
+            ms_chapter++; ms_step = MS_KILL; ms_gang_kills = 0;
+            life_say(c->done_msg); sfx(SFX_CROWD); ms_msg_hold = 180; return;
+        }
+        return;
+    }
+}
+
+void street_objective_draw(u16 *fb)
+{
+    char b[64];
+    int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
+    const ChapterDef *cd = &CHAPTERS[c];
+    if (ms_complete) snprintf(b, sizeof b, "STORY COMPLETE: THE BLOCK IS YOURS");
+    else if (ms_step == MS_KILL) snprintf(b, sizeof b, "CH%d KILL %s %d/4", c + 1, cd->gang, ms_gang_kills > 4 ? 4 : ms_gang_kills);
+    else if (ms_step == MS_RELIC) {
+        if (bit_count(cd->relic_mask) > 1) snprintf(b, sizeof b, "CH%d FIND BOTH %s RELICS %d/2", c + 1, cd->turf, bit_count(st_relic_mask & cd->relic_mask));
+        else {
+            int ri = 0; while (ri < N_RELICS && !(cd->relic_mask & (1 << ri))) ri++;
+            snprintf(b, sizeof b, "CH%d FIND THE %s", c + 1, ri < N_RELICS ? RELICS[ri].name : "RELIC");
+        }
+    } else snprintf(b, sizeof b, "CH%d TAKE %s TAPES %d/2", c + 1, cd->turf, bit_count(st_tape_mask & cd->tape_mask));
+    if (ms_complete) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(16, 30, 18), 246);
+    else if (ms_step == MS_RELIC) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(24, 30, 12), 246);
+    else draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(31, 26, 8), 246);
 }
 
 static void pickups(float px, float pz, int d, int on_foot)
@@ -344,6 +434,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz;
     if (st_satchel) { satchel_input(kd); return; }
+    if (!ms_started) { ms_started = 1; life_say("UNKNOWN: D-RAY DEAD. GET THE TAPES."); }
     if (can_act && !in_car) {
         if (kd & KEY_L) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
         if (kd & KEY_X) {
@@ -368,6 +459,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     } else regen_acc = 0;
 
     if (can_act && !in_car) pickups(*px, *pz, d, 1);
+    mission_tick();
 
     /* gang AI */
     for (int i = 0; i < N_ENEMY; i++) {

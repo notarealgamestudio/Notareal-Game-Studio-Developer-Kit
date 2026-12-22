@@ -54,6 +54,23 @@ void free_tex(int id)
 }
 
 void poly(int alpha, int id) { PFMT(POLY_ALPHA(alpha) | POLY_CULL_NONE | POLY_ID(id)); }
+void poly_toon(int id) { PFMT(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(id) | POLY_TOON_HIGHLIGHT); }
+void poly_fog(int id) { PFMT(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(id) | POLY_FOG); }
+
+// Cel-shaded box: one flat colour block of the toon atlas (fx_toon_tex), 3 band values chosen by face orientation.
+// Bind the atlas with BIND(fx_toon_tex) and call poly_toon(id) before using it.
+void tbox(float x0, float y0, float z0, float x1, float y1, float z1, int block)
+{
+    int tu = (block & 15) * 4 + 2, tv = (block >> 4) * 4 + 2;
+    if (block < 0 || block > 255) { block = FX_C_WHITE; tu = (block & 15) * 4 + 2; tv = (block >> 4) * 4 + 2; }
+    BEGIN(GL_QUADS);
+    C(255, 0, 0);   T(tu, tv); V(x0, y1, z0); T(tu, tv); V(x1, y1, z0); T(tu, tv); V(x1, y1, z1); T(tu, tv); V(x0, y1, z1);;     // top   (band 31)
+    C(184, 0, 0);   T(tu, tv); V(x0, y0, z1); T(tu, tv); V(x1, y0, z1); T(tu, tv); V(x1, y1, z1); T(tu, tv); V(x0, y1, z1);;     // front (band 23)
+    C(184, 0, 0);   T(tu, tv); V(x0, y0, z0); T(tu, tv); V(x1, y0, z0); T(tu, tv); V(x1, y1, z0); T(tu, tv); V(x0, y1, z0);;     // back
+    C(112, 0, 0);   T(tu, tv); V(x0, y0, z0); T(tu, tv); V(x0, y0, z1); T(tu, tv); V(x0, y1, z1); T(tu, tv); V(x0, y1, z0);;     // sides (band 14)
+    C(112, 0, 0);   T(tu, tv); V(x1, y0, z0); T(tu, tv); V(x1, y0, z1); T(tu, tv); V(x1, y1, z1); T(tu, tv); V(x1, y1, z0);;
+    END();
+}
 
 // Untextured box with simple face shading.
 void box(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
@@ -74,7 +91,7 @@ u32 g_reclen, g_room;
 u8 g_trunc;
 static const u32 CHAR_WORDS = 60000;
 static u32 char_pool[60000], char_used;
-u32 town_geom_pool[24000]; static u32 town_used;
+u32 town_geom_pool[48000]; static u32 town_used;
 u32 preview_pool[9000]; static u32 preview_used;
 u32 bench_pool[4096]; static u32 bench_used;
 static u32 *cur_pool = char_pool, *cur_used = &char_used;

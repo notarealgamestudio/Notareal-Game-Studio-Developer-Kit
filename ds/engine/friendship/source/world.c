@@ -92,20 +92,21 @@ static void add_prop(int type, float x, float z)
 static void build_prop(const u8 *t, float x, float z)
 {
     int type = *t;
+    (void)x; (void)z;           // list is built at the origin and placed by its matrix in draw_district
     if (type == 0) {            // lamp
-        box(x - 0.08f, 0, z - 0.08f, x + 0.08f, 3.4f, z + 0.08f, 66, 68, 80);
-        box(x - 0.20f, 3.4f, z - 0.20f, x + 0.20f, 3.75f, z + 0.20f, 250, 238, 176);
-        box(x - 0.26f, 3.75f, z - 0.26f, x + 0.26f, 3.85f, z + 0.26f, 60, 62, 74);
+        tbox(-0.08f, 0, -0.08f, 0.08f, 3.4f, 0.08f, FX_C_LAMP);
+        tbox(-0.20f, 3.4f, -0.20f, 0.20f, 3.75f, 0.20f, FX_C_LAMPLIT);
+        tbox(-0.26f, 3.75f, -0.26f, 0.26f, 3.85f, 0.26f, FX_C_DARK);
     } else if (type == 1) {     // tree
-        box(x - 0.15f, 0, z - 0.15f, x + 0.15f, 1.7f, z + 0.15f, 96, 66, 40);
-        box(x - 1.05f, 1.5f, z - 1.05f, x + 1.05f, 3.1f, z + 1.05f, 48, 110, 46);
-        box(x - 0.72f, 2.9f, z - 0.72f, x + 0.72f, 4.0f, z + 0.72f, 66, 132, 56);
-        if (cur_dist == 0 || cur_dist == 5) { box(x - 0.95f, 2.1f, z - 0.95f, x - 0.55f, 2.5f, z - 0.55f, 244, 140, 180); }
+        tbox(-0.15f, 0, -0.15f, 0.15f, 1.7f, 0.15f, FX_C_TRUNK);
+        tbox(-1.05f, 1.5f, -1.05f, 1.05f, 3.1f, 1.05f, FX_C_LEAF);
+        tbox(-0.72f, 2.9f, -0.72f, 0.72f, 4.0f, 0.72f, FX_C_LEAF2);
+        if (cur_dist == 0 || cur_dist == 5) tbox(-0.95f, 2.1f, -0.95f, -0.55f, 2.5f, -0.55f, FX_C_FLOWER);
     } else {                    // bench facing the plaza
-        box(x - 1.25f, 0.40f, z - 0.30f, x + 1.25f, 0.50f, z + 0.30f, 156, 116, 74);
-        box(x - 1.25f, 0.50f, z + 0.22f, x + 1.25f, 1.08f, z + 0.34f, 140, 100, 62);
-        box(x - 1.12f, 0, z - 0.24f, x - 1.00f, 0.40f, z + 0.24f, 70, 70, 78);
-        box(x + 1.00f, 0, z - 0.24f, x + 1.12f, 0.40f, z + 0.24f, 70, 70, 78);
+        tbox(-1.25f, 0.40f, -0.30f, 1.25f, 0.50f, 0.30f, FX_C_BENCH);
+        tbox(-1.25f, 0.50f, 0.22f, 1.25f, 1.08f, 0.34f, FX_C_BENCH2);
+        tbox(-1.12f, 0, -0.24f, -1.00f, 0.40f, 0.24f, FX_C_METAL);
+        tbox(1.00f, 0, -0.24f, 1.12f, 0.40f, 0.24f, FX_C_METAL);
     }
 }
 
@@ -132,62 +133,59 @@ static void build_district(int d)
     for (gq = 0; gq < 4; gq++) {
         gox = QC[gq][0]; goz = QC[gq][1];
         rec_begin();
-        poly(31, 0);
+        poly_fog(0);                                 // lit, textured ground: the one thing the fog eats
         BIND(tGrass); BEGIN(GL_QUADS); C(226, 238, 214);
         grass_cut(PAVE, npave, 8);
         END();
         BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
         for (int i = 0; i < npave; i++) gquad(PAVE[i][0], PAVE[i][1], PAVE[i][2], PAVE[i][3], 0, 12);
         END();
-        BIND(0);
-        // boundary hedges
-        int r = 46, g = 106, b = 54;
-        box(-33, 0, -33, 33, 1.15f, -32.2f, r, g, b);
-        box(-33, 0, 32.2f, 33, 1.15f, 33, r, g, b);
-        box(-33, 0, -32.2f, -32.2f, 1.15f, 32.2f, r, g, b);
-        box(32.2f, 0, -32.2f, 33, 1.15f, 32.2f, r, g, b);
+        // boundary hedges (cel shaded, fog free)
+        BIND(fx_toon_tex); poly_toon(0);
+        tbox(-33, 0, -33, 33, 1.15f, -32.2f, FX_C_HEDGE);
+        tbox(-33, 0, 32.2f, 33, 1.15f, 33, FX_C_HEDGE);
+        tbox(-33, 0, -32.2f, -32.2f, 1.15f, 32.2f, FX_C_HEDGE);
+        tbox(32.2f, 0, -32.2f, 33, 1.15f, 32.2f, FX_C_HEDGE);
         dl_ground[gq] = rec_end();
     }
-    // buildings
+    // buildings: cel-shaded boxes coloured by their atlas blocks (base = 2*i, roof = 2*i+1 of FB_BLDGS)
     for (int i = 0; i < D->bn; i++) {
         const FbBldg *b = &FB_BLDGS[D->b0 + i];
+        int sb = (D->b0 + i) * 2, rb = sb + 1;
         rec_begin();
-        poly(31, 0);
+        BIND(fx_toon_tex);
+        poly_toon(0);
         float w = b->w / 2, dd = b->d / 2, h = b->h;
-        int r = b->r, g = b->g, bl = b->b;
-        box(-w, 0, -dd, w, h, dd, r, g, bl);
-        box(-w - 0.25f, h, -dd - 0.25f, w + 0.25f, h + 0.4f, dd + 0.25f, b->rr, b->rg, b->rb);
-        box(-w * 0.3f, h + 0.4f, -dd * 0.4f, -w * 0.3f + 0.8f, h + 1.4f, -dd * 0.4f + 0.8f, 150, 110, 96);
+        tbox(-w, 0, -dd, w, h, dd, sb);
+        tbox(-w - 0.25f, h, -dd - 0.25f, w + 0.25f, h + 0.4f, dd + 0.25f, rb);
+        tbox(-w * 0.3f, h + 0.4f, -dd * 0.4f, -w * 0.3f + 0.8f, h + 1.4f, -dd * 0.4f + 0.8f, FX_C_ROOFBOX);
         // plaza-facing wall at z = +dd for the north row, z = -dd for the south row
         float zf = b->row == 0 ? dd + 0.03f : -dd - 0.03f;
         int zdir = b->row == 0 ? 1 : -1;
         float za = zf, zb = zf + zdir * 0.10f;
-        int zmin = za < zb ? (int)(za * 100) : (int)(zb * 100), zmax = za < zb ? (int)(zb * 100) : (int)(za * 100);
-        (void)zmin; (void)zmax;
         float z0 = za < zb ? za : zb, z1 = za < zb ? zb : za;
         // door with frame and glass
-        box(-1.05f, 0, z0, 1.05f, 2.55f, z1, 246, 236, 220);
-        box(-0.88f, 0, z0 - 0.03f, 0.88f, 2.35f, z1 + 0.03f, 110, 74, 58);
-        box(-0.66f, 1.25f, z0 - 0.055f, 0.66f, 2.2f, z1 + 0.055f, 150, 200, 226);
-        box(0.52f, 1.02f, z0 - 0.075f, 0.64f, 1.14f, z1 + 0.075f, 250, 214, 100);
+        tbox(-1.05f, 0, z0, 1.05f, 2.55f, z1, FX_C_CREAM);
+        tbox(-0.88f, 0, z0 - 0.03f, 0.88f, 2.35f, z1 + 0.03f, FX_C_WOOD);
+        tbox(-0.66f, 1.25f, z0 - 0.055f, 0.66f, 2.2f, z1 + 0.055f, FX_C_DOORGLASS);
+        tbox(0.52f, 1.02f, z0 - 0.075f, 0.64f, 1.14f, z1 + 0.075f, FX_C_HANDLE);
         // two windows
         for (int k = 0; k < 2; k++) {
             float wxc = (k ? 1 : -1) * (w * 0.55f + 0.8f);
             if (wxc < -w + 1.2f) wxc = (k ? 1 : -1) * 1.9f;
             if (wxc > w - 1.2f) wxc = (k ? 1 : -1) * 1.9f;
-            box(wxc - 0.9f, 1.15f, z0, wxc + 0.9f, 2.55f, z1, 246, 236, 220);
-            box(wxc - 0.72f, 1.3f, z0 - 0.03f, wxc + 0.72f, 2.4f, z1 + 0.03f, 160, 208, 232);
-            box(wxc - 0.05f, 1.3f, z0 - 0.05f, wxc + 0.05f, 2.4f, z1 + 0.05f, 246, 236, 220);
+            tbox(wxc - 0.9f, 1.15f, z0, wxc + 0.9f, 2.55f, z1, FX_C_CREAM);
+            tbox(wxc - 0.72f, 1.3f, z0 - 0.03f, wxc + 0.72f, 2.4f, z1 + 0.03f, FX_C_WINGLASS);
+            tbox(wxc - 0.05f, 1.3f, z0 - 0.05f, wxc + 0.05f, 2.4f, z1 + 0.05f, FX_C_CREAM);
         }
         // striped awning over the door and sign board in the roof colour
         for (int k = 0; k < 7; k++) {
             float ax0 = -w + 0.3f + (2 * w - 0.6f) * k / 7.0f, ax1 = -w + 0.3f + (2 * w - 0.6f) * (k + 1) / 7.0f;
-            int cr = (k & 1) ? 246 : b->rr, cg = (k & 1) ? 240 : b->rg, cb = (k & 1) ? 228 : b->rb;
             float az0 = b->row == 0 ? dd + 0.05f : -dd - 1.05f, az1 = b->row == 0 ? dd + 1.05f : -dd - 0.05f;
-            box(ax0, 2.75f, az0, ax1, 2.95f, az1, cr, cg, cb);
+            tbox(ax0, 2.75f, az0, ax1, 2.95f, az1, (k & 1) ? FX_C_CREAM : rb);
         }
-        box(-w * 0.6f, 3.25f, b->row == 0 ? dd + 0.02f : -dd - 0.14f, w * 0.6f, 4.15f, b->row == 0 ? dd + 0.14f : -dd - 0.02f, b->rr, b->rg, b->rb);
-        box(-w * 0.55f, 3.45f, b->row == 0 ? dd + 0.15f : -dd - 0.17f, w * 0.55f, 3.95f, b->row == 0 ? dd + 0.18f : -dd - 0.15f, 250, 242, 220);
+        tbox(-w * 0.6f, 3.25f, b->row == 0 ? dd + 0.02f : -dd - 0.14f, w * 0.6f, 4.15f, b->row == 0 ? dd + 0.14f : -dd - 0.02f, rb);
+        tbox(-w * 0.55f, 3.45f, b->row == 0 ? dd + 0.15f : -dd - 0.17f, w * 0.55f, 3.95f, b->row == 0 ? dd + 0.18f : -dd - 0.15f, FX_C_GOLD);
         dl_bldg[i] = rec_end();
     }
     // props: lamps, benches, trees placed where they do not collide with a building
@@ -205,14 +203,15 @@ static void build_district(int d)
         float tx = TREE[i][0], tz = TREE[i][1];
         if (!in_bldg_range(d, tx, tz, 1.5f) && fabsf(tx) > 3.0f) add_prop(1, tx, tz);
     }
-    for (int i = 0; i < nprop; i++) { rec_begin(); poly(31, 0); build_prop(&prop_t[i], prop_x[i], prop_z[i]); dl_prop[i] = rec_end(); }
-    // the plaza fountain (the round feature in the middle of every district)
-    rec_begin(); poly(31, 0);
-    box(-2.4f, 0, -2.4f, 2.4f, 0.45f, 2.4f, 196, 190, 180);
-    box(-2.0f, 0.45f, -2.0f, 2.0f, 0.5f, 2.0f, 90, 170, 225);
-    box(-0.3f, 0.5f, -0.3f, 0.3f, 1.6f, 0.3f, 200, 196, 188);
-    box(-0.9f, 1.55f, -0.9f, 0.9f, 1.72f, 0.9f, 210, 206, 198);
-    box(-0.55f, 1.72f, -0.55f, 0.55f, 1.85f, 0.55f, 180, 220, 240);
+    for (int i = 0; i < nprop; i++) { rec_begin(); BIND(fx_toon_tex); poly_toon(0); build_prop(&prop_t[i], 0, 0); dl_prop[i] = rec_end(); }
+    // the plaza fountain (the round feature in the middle of every district); fx_env_sphere() floats a chrome
+    // bead over its top every frame
+    rec_begin(); BIND(fx_toon_tex); poly_toon(0);
+    tbox(-2.4f, 0, -2.4f, 2.4f, 0.45f, 2.4f, FX_C_STONE);
+    tbox(-2.0f, 0.45f, -2.0f, 2.0f, 0.5f, 2.0f, FX_C_WATER);
+    tbox(-0.3f, 0.5f, -0.3f, 0.3f, 1.6f, 0.3f, FX_C_STONE2);
+    tbox(-0.9f, 1.55f, -0.9f, 0.9f, 1.72f, 0.9f, FX_C_STONE3);
+    tbox(-0.55f, 1.72f, -0.55f, 0.55f, 1.85f, 0.55f, FX_C_WATER2);
     dl_fount = rec_end();
     rec_pool(NULL, 0);
     built = 1;
@@ -228,7 +227,6 @@ static void build_looks(int d)
     for (int i = 0; i < FB_NPC_N && nlooks < 12; i++) {
         if (FB_NPCS[i].home != d) continue;
         look_owner[nlooks] = i;
-        fb_dbg_prompt = 30 + nlooks;
         fb_npc_look_with_rel(i, &npc_looks[nlooks]);
         nlooks++;
     }
@@ -377,12 +375,8 @@ static void draw_district(float camx, float camz, float fx, float fz)
 
 static void sky_now(void)
 {
-    int h = G.min / 60, r = 14, g = 21, b = 31;
-    if (h >= 22 || h < 5) { r = 2; g = 3; b = 10; }
-    else if (h < 7) { r = r * 2 / 3; g = g * 2 / 3; b = b * 3 / 4; }
-    else if (h >= 20) { r = r * 3 / 4; g = g * 2 / 3; b = b * 3 / 4; }
-    else if (h >= 18) { r = r * 9 / 10; g = g * 4 / 5; b = b * 9 / 10; }
-    glClearColor(r, g, b, 31);
+    fx_set_sky(cur_dist, G.min / 60);        // pre-rendered sky panorama palette + fog colour for the hour/district
+    glClearColor(0, 0, 0, 0);                // 3D rear plane is transparent: the BG2 sky shows behind the world
 }
 
 static void walk_pose(Pose *p, float walk, float speed, int run)
@@ -398,9 +392,11 @@ static void walk_pose(Pose *p, float walk, float speed, int run)
     p->py = -MAT_Y - fabsf(s) * 0.03f * amp + sinf(frame * 0.06f) * 0.006f;
 }
 
-// The title screen view: a slow orbit over the current district.
+// The title screen view: a slow orbit over the current district. 3D sits between the BG2 sky panorama and the
+// BG1 glint overlay + OBJ petals, with the plaza's chrome bead and W-buffered fog for depth.
 void title_top(void)
 {
+    if (fx_capture_active()) fx_capture_end();
     float t = frame * 0.006f;
     float camx = sinf(t) * 13.0f, camz = 15.0f + cosf(t) * 12.0f;
     float tx = 0, tz = 0, dx = tx - camx, dz = tz - camz, l = sqrtf(dx * dx + dz * dz);
@@ -413,29 +409,40 @@ void title_top(void)
     wr_lod = 1;
     for (int i = 0; i < nlooks; i++) draw_wrestler(&npc_looks[i], 0, 0, 0, &mp, 3);
     wr_lod = 0;
-    sky_now();
-    glFlush(0);
+    fx_edge_colors(frame);
+    fx_env_sphere(0, 2.95f, 0, 0.60f, (int)(frame * 2));
+    sky_now();                                   // sky palette + fog colour + transparent rear plane
+    fx_sky_scroll((int)(frame * 0.45f) & 511);
+    fx_shimmer(1, frame, frame / 3);
+    fx_particles(12, frame);
+    glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
 }
 
-// Creator preview: a live turning look on a small round stage.
+// Creator preview: a live turning look on a small round stage (cel shaded, ink outlines, shadow volume, sky).
 void creator_top(const FbLookSpec *s, int spin)
 {
+    if (fx_capture_active()) fx_capture_end();
     static FbLookSpec last;
     if (!preview_ok || memcmp(&last, s, sizeof *s)) { fb_preview_look(&preview_look, s); last = *s; preview_ok = 1; }
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt(0, 3.0f * SC, 3.4f * SC, 0, 1.55f * SC, 0, 0, 1, 0);
-    glPushMatrix();
-    box(-1.6f, -0.25f, -1.6f, 1.6f, 0.0f, 1.6f, 236, 200, 214);
-    box(-1.3f, 0.0f, -1.3f, 1.3f, 0.08f, 1.3f, 250, 236, 240);
-    glPopMatrix(1);
+    gluLookAt(0, 2.75f * SC, 3.9f * SC, 0, 1.05f * SC, 0, 0, 1, 0);
+    BIND(fx_toon_tex); poly_toon(0);
+    tbox(-1.6f, -0.25f, -1.6f, 1.6f, 0.0f, 1.6f, FX_C_PLAT2);
+    tbox(-1.3f, 0.0f, -1.3f, 1.3f, 0.08f, 1.3f, FX_C_PLAT1);
     lights_on();
     wr_lod = 1;
-    glPushMatrix(); glTranslatef(0, 0, 0); glRotateY((float)spin);
+    glPushMatrix(); glRotateY((float)spin);
     draw_wrestler(&preview_look, 0, 0, 0, &(Pose){ 0 }, 2);
     glPopMatrix(1);
     wr_lod = 0;
-    glClearColor(22, 16, 28, 31);
-    glFlush(0);
+    fx_edge_colors(frame + spin);
+    fx_shadow_box(0, 0, 0.30f, 1.70f, 0.80f, 1.0f, 0.50f);     // soft shadow volume on the stage (fits its 1.3 m radius)
+    fx_env_sphere(0.98f, 1.55f, -1.05f, 0.32f, (int)(frame * 3));
+    sky_now();
+    fx_sky_scroll((int)(frame * 0.35f) & 511);
+    fx_shimmer(1, frame, frame / 3);
+    fx_particles(10, frame);
+    glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
 }
 
 // Bracelet bench preview: the current design as a bead ring that turns on the top screen.
@@ -478,6 +485,8 @@ static void bench_build(const FbDesign *d)
     rec_end();
     rec_pool(NULL, 0);
 }
+// Screen capture feedback: the 3D stage is captured into VRAM bank D (displayed directly) and blended with the
+// previous frame at 10:6, so turning the bracelet leaves a soft motion-blur trail behind every bead.
 void bench_top(const FbDesign *d, int spin)
 {
     u32 sig = 2166136261u;
@@ -485,21 +494,23 @@ void bench_top(const FbDesign *d, int spin)
     for (int i = 0; i < FB_MAX_SLOTS; i++) { sig ^= bp[i]; sig *= 16777619u; }
     sig ^= d->len | (d->type << 8) | (d->clasp << 16) | ((u32)d->cord << 20);
     if ((int)sig != bench_sig) { bench_build(d); bench_sig = (int)sig; }
+    if (!fx_capture_active()) fx_capture_begin(RGB15(16, 12, 26));
+    glClearColor(12, 8, 22, 31);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(0, 3.1f * SC, 4.2f * SC, 0, 1.4f * SC, 0, 0, 1, 0);
-    glPushMatrix();
-    box(-3.0f, -0.3f, -2.4f, 3.0f, -0.05f, 2.4f, 62, 46, 78);
-    box(-2.6f, -0.05f, -2.0f, 2.6f, 0.0f, 2.0f, 96, 72, 116);
-    glPopMatrix(1);
+    BIND(fx_toon_tex); poly_toon(0);
+    tbox(-3.0f, -0.3f, -2.4f, 3.0f, -0.05f, 2.4f, FX_C_STAGE1);
+    tbox(-2.6f, -0.05f, -2.0f, 2.6f, 0.0f, 2.0f, FX_C_STAGE2);
     lights_on();
     glPushMatrix();
-    glTranslatef(0, 0, 0);
     glRotateY((float)spin);
     glTranslatef(0, -0.1f, 0);
     glCallList((const u32 *)bench_pool);
     glPopMatrix(1);
-    glClearColor(16, 12, 26, 31);
-    glFlush(0);
+    fx_edge_colors(frame + spin);
+    fx_env_sphere(0, 1.30f, 0, 0.34f, spin * 3);              // glossy bead at the centre of the ring
+    glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
+    fx_capture_frame();
 }
 
 // ---------------------------------------------------------------- bottom screen HUD
@@ -600,8 +611,80 @@ static void handle_building(int bldg)
     screens_building(bldg);
 }
 
+// Dual-screen panorama (SELECT in town): Engine A renders the upper and the lower half of one 256x384 view on
+// alternate frames; each half is captured into VRAM and shown on the other screen as a 16-bit bitmap, so both
+// screens show live 3D at 30 fps and line up into one tall picture.
+static void pano_draw(float camx, float camz, float fx, float fz, float px, float pz, float camyaw, int half)
+{
+    glMatrixMode(GL_PROJECTION); glLoadIdentity();
+    if (half == 0) glFrustumf32(floattof32(-0.01773f), floattof32(0.01773f), 0, floattof32(0.02659f), floattof32(0.05f), floattof32(40.0f));
+    else glFrustumf32(floattof32(-0.01773f), floattof32(0.01773f), floattof32(-0.02659f), 0, floattof32(0.05f), floattof32(40.0f));
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, 4.4f * SC, camz * SC, (px + fx * 4.0f) * SC, 1.8f * SC, (pz + fz * 4.0f) * SC, 0, 1, 0);
+    draw_district(camx, camz, fx, fz);
+    lights_on();
+    Pose pp; walk_pose(&pp, 0, 0, 0);
+    wr_lod = 2;
+    draw_wrestler(&fb_player_look, px, pz, 180.0f - camyaw + 180.0f, &pp, 2);
+    for (int i = 0; i < FB_NPC_N; i++) {
+        if (!npc_vis[i]) continue;
+        float ddx = px - npc_x[i], ddz = pz - npc_z[i], md = sqrtf(ddx * ddx + ddz * ddz);
+        if (md > 26.0f) continue;
+        int li = -1; for (int k = 0; k < nlooks; k++) if (look_owner[k] == i) li = k;
+        if (li < 0) continue;
+        Pose mp; walk_pose(&mp, 0, 0, 0);
+        draw_wrestler(&npc_looks[li], npc_x[i], npc_z[i], atan2f(ddx, ddz) * 57.3f, &mp, 3);
+    }
+    wr_lod = 0;
+    fx_edge_colors(frame);
+    fx_env_sphere(0, 2.95f, 0, 0.60f, (int)(frame * 2));
+    fx_sky_clear();
+    glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
+    glMatrixMode(GL_PROJECTION); glLoadIdentity();
+    gluPerspective(48, 256.0 / 192.0, 0.05, 40);
+    glMatrixMode(GL_MODELVIEW);
+}
+
+static void world_panorama(void)
+{
+    fb_dbg_screen = 40;
+    fx_pano_enter();
+    int top_half = 1;
+    for (;;) {
+        frame++;
+        input_scan();
+        u32 kd = keys_down(), kh = keys_held();
+        if (kd & (KEY_SELECT | KEY_B | KEY_START)) break;
+        float px = G.px, pz = G.pz, camyaw = G.yaw;
+        if (kh & KEY_LEFT) camyaw += 2.2f;
+        if (kh & KEY_RIGHT) camyaw -= 2.2f;
+        float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
+        float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
+        if (pu) {
+            float sp = (kh & KEY_R) ? 0.095f : 0.05f;
+            float nx = px + fx0 * pu * sp, nz = pz + fz0 * pu * sp;
+            if (!blocked(nx, pz)) px = nx;
+            if (!blocked(px, nz)) pz = nz;
+        }
+        G.px = px; G.pz = pz; G.yaw = camyaw;
+        float dist = 7.5f;
+        for (float d = 0.25f; d <= 7.5f; d += 0.25f) {
+            float tx = px - fx0 * d, tz = pz - fz0 * d;
+            if (blocked(tx, tz)) { dist = d - 0.3f; if (dist < 1.2f) dist = 1.2f; break; }
+        }
+        float camx = px - fx0 * dist, camz = pz - fz0 * dist;
+        swiWaitForVBlank();
+        fx_pano_frame(top_half);                     // main LCD + capture bank for this frame (alternates)
+        pano_draw(camx, camz, fx0, fz0, px, pz, camyaw, top_half ? 1 : 0);   // far (upper) half on top, near (lower) half on bottom
+        top_half = !top_half;
+    }
+    fx_pano_end();
+    fb_dbg_screen = 1;
+}
+
 void world_run(void)
 {
+    if (fx_capture_active()) fx_capture_end();
     prompt = PR_NONE; prompt_i = 0;
     fb_quit_to_title = 0;
     memset(npc_vis, 0, sizeof npc_vis);
@@ -678,13 +761,29 @@ void world_run(void)
                 mp.sh[0] = 4; mp.sh[1] = 4; mp.roll[0] = mp.roll[1] = 8;
                 wr_lod = 2;
                 draw_wrestler(&npc_looks[li], npc_x[i], npc_z[i], yaw, &mp, 3);
+                fx_shadow_person(npc_x[i], npc_z[i], 0.30f, 1.72f);
             }
             wr_lod = 0;
+            // the player's shadow volume (behind the character so it never darkens her own feet)
+            fx_shadow_person(px, pz, 0.30f, 1.75f);
+            // prompt beacon: glowing crystal over the door / person you can interact with (pulsing gold outline)
+            if (prompt == PR_BLDG) {
+                const FbBldg *b = &FB_BLDGS[prompt_i];
+                fx_beacon(b->doorx, 3.30f, b->doorz + (b->row == 0 ? 0.85f : -0.85f), frame);
+            } else if (prompt == PR_NPC) {
+                fx_beacon(npc_x[prompt_i], 1.98f, npc_z[prompt_i], frame);
+            }
+            fx_edge_colors(frame);
+            fx_env_sphere(0, 2.95f, 0, 0.60f, (int)(frame * 2));   // chrome bead over the plaza fountain, fog immune
         }
         fb_dbg_px = px; fb_dbg_pz = pz; fb_dbg_yaw = camyaw; fb_dbg_prompt = prompt; fb_dbg_prompt_i = prompt_i;
         sky_now();
-        glFlush(0);
+        fx_sky_scroll(-(int)(camyaw * 0.9f) & 511);
+        fx_shimmer(1, frame, frame / 3);
+        fx_particles(10, frame);
+        glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
         swiWaitForVBlank();
+        fx_tick();
         if ((frame & 1) == 0 || prompt != last_prompt || G.msg_t != last_msg_t) { hud_draw(px, pz); last_prompt = prompt; last_msg_t = G.msg_t; }
         else ui_flip(fb_sub);
         // input: interact or open the phone menu
@@ -693,6 +792,11 @@ void world_run(void)
             if (fb_quit_to_title) break;
             if ((int)G.district != cur_dist) { world_enter(G.district, 0, 8.2f, 180); }
             else build_looks(cur_dist);
+            refresh_npcs();
+        } else if (kd & KEY_SELECT) {
+            sfx(SFX_UI);
+            world_panorama();
+            last_prompt = -2;
             refresh_npcs();
         } else if (kd & KEY_A) {
             if (prompt == PR_BLDG) { sfx(SFX_BELL); handle_building(prompt_i); }

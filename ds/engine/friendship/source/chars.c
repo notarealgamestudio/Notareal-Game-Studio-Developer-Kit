@@ -16,7 +16,7 @@ static const C3 LIPCOL[5] = { {216,128,138}, {234,104,132}, {228,48,70}, {246,13
 
 Look fb_player_look;
 int fb_face_slots;
-static int face_ids[24], nface_ids;
+static int face_ids[48], nface_ids;
 static u8 face_hi[64 * 64 * 3];
 static u16 face_tex[64 * 64];
 
@@ -207,6 +207,34 @@ static void paint_face(int female, int skin, int hair, int hairc, int eyes, int 
         }
 }
 
+// ---------------------------------------------------------------- cel material atlas (16x16, 2x2 px blocks)
+extern u16 look_mat[64];
+extern int look_mat_tex;
+void look_mat_setup(const Look *lk);
+static u8 mat_texels[16 * 16] ALIGN(4);
+static void mat_atlas_for(Look *lk)
+{
+    static u16 mpal[256] ALIGN(4);
+    static int built;
+    if (!built) {
+        for (int k = 0; k < 64; k++) {
+            int u = (k & 7) * 2, v = (k >> 3) * 2;
+            mat_texels[v * 16 + u] = mat_texels[v * 16 + u + 1] = mat_texels[(v + 1) * 16 + u] = mat_texels[(v + 1) * 16 + u + 1] = (u8)k;
+        }
+        built = 1;
+    }
+    look_mat_setup(lk);
+    for (int i = 0; i < 256; i++) mpal[i] = i < 64 ? look_mat[i] : 0;
+    DC_FlushRange(mat_texels, sizeof mat_texels); DC_FlushRange(mpal, sizeof mpal);
+    int id;
+    glGenTextures(1, &id);
+    glBindTexture(0, id);
+    glTexImage2D(0, 0, GL_RGB256, 16, 16, 0, TEXGEN_TEXCOORD, mat_texels);
+    glColorTableEXT(0, 0, 256, 0, 0, mpal);
+    lk->matTex = id; look_mat_tex = id;
+    if (nface_ids < 48) face_ids[nface_ids++] = id;
+}
+
 // ---------------------------------------------------------------- look builder
 static C3 col3(int i) { if (i < 0 || i >= FB_COLOR_N) i = 0; return (C3){ FB_COLORS[i].r, FB_COLORS[i].g, FB_COLORS[i].b }; }
 
@@ -229,8 +257,9 @@ void fb_look_build(Look *lk, const FbLookSpec *s)
     lk->sleeveless = (s->outfit == OUT_DRESS || s->outfit == OUT_ELEGANT || s->outfit == OUT_SKIRT) ? 1 : 0;
     DC_FlushRange(face_tex, sizeof face_tex);
     lk->faceTex = load_tex_pal(face_tex, 64, 64, 1);
-    if (nface_ids < 24) face_ids[nface_ids++] = lk->faceTex;
+    if (nface_ids < 48) face_ids[nface_ids++] = lk->faceTex;
     fb_face_slots++;
+    mat_atlas_for(lk);
     build_look2(lk, 1);
 }
 
@@ -243,15 +272,17 @@ void fb_chars_reset(void)
 }
 
 // Creator preview: one look rebuilt in the preview pool (the face texture of the last preview is replaced).
-static int preview_face = -1;
+static int preview_face = -1, preview_mat = -1;
 void fb_preview_look(Look *lk, const FbLookSpec *s)
 {
     if (preview_face > 0) { free_tex(preview_face); preview_face = -1; }
+    if (preview_mat > 0) { free_tex(preview_mat); preview_mat = -1; }
     rec_pool(preview_pool, REC_WORDS(preview_pool));
     rec_pool_reset(preview_pool);
+    int before = nface_ids;
     fb_look_build(lk, s);
     rec_pool(NULL, 0);
-    if (nface_ids > 0) { preview_face = face_ids[nface_ids - 1]; face_ids[nface_ids - 1] = -1; nface_ids--; }
+    if (nface_ids >= before + 2) { preview_face = face_ids[nface_ids - 2]; preview_mat = face_ids[nface_ids - 1]; nface_ids -= 2; }
 }
 
 static FbLookSpec spec_of_npc(int i)

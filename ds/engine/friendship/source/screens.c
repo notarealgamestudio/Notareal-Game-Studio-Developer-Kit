@@ -258,6 +258,7 @@ void screens_creator(void)
         creator_top(&cr, cr_spin);
         cr_spin += 2;
         swiWaitForVBlank();
+        fx_tick();
     }
 }
 
@@ -460,6 +461,7 @@ void screens_bench(void)
         bench_top(d, bench_spin);
         bench_spin += 2;
         swiWaitForVBlank();
+        fx_tick();
     }
 }
 

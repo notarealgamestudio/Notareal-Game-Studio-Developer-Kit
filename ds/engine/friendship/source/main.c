@@ -89,6 +89,7 @@ static int title_screen(void)
         (void)n;
         title_top();
         swiWaitForVBlank();
+        fx_tick();
         frame++;
         t++;
     }
@@ -97,22 +98,24 @@ static int title_screen(void)
 int main(void)
 {
     defaultExceptionHandler();
-    videoSetMode(MODE_0_3D);
+    // Layers (main engine, mode 5): BG2 sky bitmap at 0x06000000 (bank D), BG1 glint overlay (tiles in bank B),
+    // 3D in between, OBJ particles from bank E. Bank A holds the textures, F/G the texture palettes, C the HUD.
     videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_TEXTURE);
-    vramSetBankB(VRAM_B_TEXTURE);
-    vramSetBankD(VRAM_D_TEXTURE);
+    vramSetBankB(VRAM_B_MAIN_BG_0x06020000);
+    vramSetBankC(VRAM_C_SUB_BG);
+    vramSetBankD(VRAM_D_MAIN_BG_0x06000000);
+    vramSetBankE(VRAM_E_MAIN_SPRITE);
     vramSetBankF(VRAM_F_TEX_PALETTE);
     vramSetBankG(VRAM_G_TEX_PALETTE_SLOT1);
-    vramSetBankC(VRAM_C_SUB_BG);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     sub = bgGetGfxPtr(bg);
     fb_sub = sub;
 
     glInit();
-    glEnable(GL_TEXTURE_2D | GL_ANTIALIAS | GL_BLEND | GL_OUTLINE);
-    for (int i = 0; i < 8; i++) glSetOutlineColor(i, RGB15(3, 2, 5));
-    glClearColor(6, 9, 14, 31);
+    glEnable(GL_TEXTURE_2D | GL_BLEND | GL_OUTLINE);    // no GL_ANTIALIAS: 1 px ink outlines stay crisp
+    fx_init();                                         // mode 5 layers, sky, toon table, fog, env map, sprites
+    glClearColor(0, 0, 0, 0);
     glClearPolyID(63);
     glClearDepth(0x7FFF);
     glViewport(0, 0, 255, 191);

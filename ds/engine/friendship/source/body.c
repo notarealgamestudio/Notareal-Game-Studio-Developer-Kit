@@ -1,16 +1,39 @@
 // ICW character model: lit, jointed figures built from smooth lathed segments on the shared 15-joint rig,
 // with photo-textured heads. Two levels of detail are baked per character (near / far).
 #include "fb.h"
+#include <string.h>
 
 int wr_lod;                 // 1 = far body (rooms, ring crowd), 2 = lean street body for town NPCs
 static int LOD;
 static float XS = 1, ZS = 1;
 
+// Cel materials: every u16 colour used by a look lives in a fixed slot of the look's 16x16 material atlas
+// (2x2 px blocks, texel (k&7)*2+1, (k>>3)*2+1). mat_col() selects the block; the shader turns the light into a
+// toon band index (DIFAMB white/dark), and the texture multiplies the band by the block colour.
+u16 look_mat[64];
+int look_mat_tex;
+void look_mat_setup(const Look *lk)
+{
+    static const u16 EARR[4] = { RGB15(31, 26, 10), RGB15(31, 30, 29), RGB15(31, 16, 24), RGB15(10, 26, 26) };
+    static const u16 NAIL[5] = { RGB15(31, 26, 12), RGB15(31, 30, 29), RGB15(31, 15, 23), RGB15(10, 27, 27), RGB15(3, 3, 5) };
+    memset(look_mat, 0, sizeof look_mat);
+    look_mat[0] = lk->skin; look_mat[1] = lk->hair; look_mat[2] = lk->hair2; look_mat[3] = lk->top; look_mat[4] = lk->pants;
+    look_mat[5] = lk->boots; look_mat[6] = lk->accent; look_mat[7] = lk->eyes; look_mat[8] = RGB15(31, 31, 31);
+    for (int i = 0; i < 4; i++) look_mat[9 + i] = EARR[i];
+    for (int i = 0; i < 5; i++) look_mat[13 + i] = NAIL[i];
+    look_mat[18] = lk->wrist1; look_mat[19] = lk->wrist2 ? lk->wrist2 : lk->wrist1;
+}
+static u8 mat_u = 1, mat_v = 1;
 static void mat_col(u16 c)
 {
-    int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-    DIFAMB(c, RGB15(r * 2 / 5, g * 2 / 5, b * 2 / 5));
+    int k = 0;
+    while (k < 20 && look_mat[k] != c) k++;
+    if (k >= 20) k = 0;
+    mat_u = (u8)((k & 7) * 2 + 1); mat_v = (u8)((k >> 3) * 2 + 1);
+    DIFAMB(RGB15(31, 31, 31), RGB15(9, 9, 12));
+    BIND(look_mat_tex);
 }
+static inline void TV(float x, float y, float z) { T(mat_u, mat_v); V(x, y, z); }
 static inline void N(float x, float y, float z) { NRM(NORMAL_PACK(floattov10(x), floattov10(y), floattov10(z))); }
 static inline void tr(float x, float y, float z) { glTranslatef(x * SC, y * SC, z * SC); }
 
@@ -26,10 +49,10 @@ static void lathe(const Ring *r, int n, u16 col, float k)
         for (int s = 0; s < SEG; s++) {
             float a0 = s * 6.2832f / SEG, a1 = (s + 1) * 6.2832f / SEG;
             float s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1);
-            N(s0 * 0.97f, 0, c0 * 0.97f); V(s0 * r[i].rx * XS * k, r[i].y, r[i].oz + c0 * r[i].rz * ZS * k);
-            N(s1 * 0.97f, 0, c1 * 0.97f); V(s1 * r[i].rx * XS * k, r[i].y, r[i].oz + c1 * r[i].rz * ZS * k);
-            N(s1 * 0.97f, 0, c1 * 0.97f); V(s1 * r[i + 1].rx * XS * k, r[i + 1].y, r[i + 1].oz + c1 * r[i + 1].rz * ZS * k);
-            N(s0 * 0.97f, 0, c0 * 0.97f); V(s0 * r[i + 1].rx * XS * k, r[i + 1].y, r[i + 1].oz + c0 * r[i + 1].rz * ZS * k);
+            N(s0 * 0.97f, 0, c0 * 0.97f); TV(s0 * r[i].rx * XS * k, r[i].y, r[i].oz + c0 * r[i].rz * ZS * k);
+            N(s1 * 0.97f, 0, c1 * 0.97f); TV(s1 * r[i].rx * XS * k, r[i].y, r[i].oz + c1 * r[i].rz * ZS * k);
+            N(s1 * 0.97f, 0, c1 * 0.97f); TV(s1 * r[i + 1].rx * XS * k, r[i + 1].y, r[i + 1].oz + c1 * r[i + 1].rz * ZS * k);
+            N(s0 * 0.97f, 0, c0 * 0.97f); TV(s0 * r[i + 1].rx * XS * k, r[i + 1].y, r[i + 1].oz + c0 * r[i + 1].rz * ZS * k);
         }
     END();
 }
@@ -48,10 +71,10 @@ static void bust(float cx, float y, float z, float rx, float ry, float rz, u16 c
         for (int s = 0; s < SEG; s++) {
             float a0 = s * 6.2832f / SEG, a1 = (s + 1) * 6.2832f / SEG;
             float sa0 = sinf(a0), ca0 = cosf(a0), sa1 = sinf(a1), ca1 = cosf(a1);
-            N(ca0 * c0, sa0 * c0, s0); V((cx + ca0 * rx * c0) * XS * k, y + sa0 * ry * c0, (z + s0 * rz) * ZS * k);
-            N(ca1 * c0, sa1 * c0, s0); V((cx + ca1 * rx * c0) * XS * k, y + sa1 * ry * c0, (z + s0 * rz) * ZS * k);
-            N(ca1 * c1, sa1 * c1, s1); V((cx + ca1 * rx * c1) * XS * k, y + sa1 * ry * c1, (z + s1 * rz) * ZS * k);
-            N(ca0 * c1, sa0 * c1, s1); V((cx + ca0 * rx * c1) * XS * k, y + sa0 * ry * c1, (z + s1 * rz) * ZS * k);
+            N(ca0 * c0, sa0 * c0, s0); TV((cx + ca0 * rx * c0) * XS * k, y + sa0 * ry * c0, (z + s0 * rz) * ZS * k);
+            N(ca1 * c0, sa1 * c0, s0); TV((cx + ca1 * rx * c0) * XS * k, y + sa1 * ry * c0, (z + s0 * rz) * ZS * k);
+            N(ca1 * c1, sa1 * c1, s1); TV((cx + ca1 * rx * c1) * XS * k, y + sa1 * ry * c1, (z + s1 * rz) * ZS * k);
+            N(ca0 * c1, sa0 * c1, s1); TV((cx + ca0 * rx * c1) * XS * k, y + sa0 * ry * c1, (z + s1 * rz) * ZS * k);
         }
     }
     END();
@@ -62,12 +85,12 @@ static void lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16
     x0 *= XS; x1 *= XS;
     mat_col(col);
     BEGIN(GL_QUADS);
-    N(0, 0.99f, 0);  V(x0, y1, z0); V(x1, y1, z0); V(x1, y1, z1); V(x0, y1, z1);
-    if (LOD != 2) { N(0, -0.99f, 0); V(x0, y0, z0); V(x1, y0, z0); V(x1, y0, z1); V(x0, y0, z1); }
-    N(0, 0, 0.99f);  V(x0, y0, z1); V(x1, y0, z1); V(x1, y1, z1); V(x0, y1, z1);
-    N(0, 0, -0.99f); V(x0, y0, z0); V(x1, y0, z0); V(x1, y1, z0); V(x0, y1, z0);
-    N(-0.99f, 0, 0); V(x0, y0, z0); V(x0, y0, z1); V(x0, y1, z1); V(x0, y1, z0);
-    N(0.99f, 0, 0);  V(x1, y0, z0); V(x1, y0, z1); V(x1, y1, z1); V(x1, y1, z0);
+    N(0, 0.99f, 0);  TV(x0, y1, z0); TV(x1, y1, z0); TV(x1, y1, z1); TV(x0, y1, z1);
+    if (LOD != 2) { N(0, -0.99f, 0); TV(x0, y0, z0); TV(x1, y0, z0); TV(x1, y0, z1); TV(x0, y0, z1); }
+    N(0, 0, 0.99f);  TV(x0, y0, z1); TV(x1, y0, z1); TV(x1, y1, z1); TV(x0, y1, z1);
+    N(0, 0, -0.99f); TV(x0, y0, z0); TV(x1, y0, z0); TV(x1, y1, z0); TV(x0, y1, z0);
+    N(-0.99f, 0, 0); TV(x0, y0, z0); TV(x0, y0, z1); TV(x0, y1, z1); TV(x0, y1, z0);
+    N(0.99f, 0, 0);  TV(x1, y0, z0); TV(x1, y0, z1); TV(x1, y1, z1); TV(x1, y1, z0);
     END();
 }
 
@@ -78,8 +101,8 @@ static void head(const Look *lk)
     const float H = 0.27f, RX = 0.094f, RZ = 0.106f;
     const int TS = lk->face2x ? 2 : 1;
     float xs = XS, zs = ZS; XS = ZS = 1;
+    DIFAMB(RGB15(31, 31, 31), RGB15(9, 9, 12));
     BIND(lk->faceTex);
-    mat_col(RGB15(31, 31, 31));
     BEGIN(GL_QUADS);
     for (int r = 0; r < RING; r++) {
         float y0 = H * r / RING, y1 = H * (r + 1) / RING, k0, k1;
@@ -98,7 +121,6 @@ static void head(const Look *lk)
         }
     }
     END();
-    BIND(0);
     if (!lk->face2x && LOD != 2) lbox(-0.011f, 0.086f, 0.098f, 0.011f, 0.128f, 0.117f, lk->skin);
     if (!lk->face2x && lk->goatee && LOD != 2) lbox(-0.028f, 0.005f, 0.088f, 0.028f, 0.058f, 0.112f, lk->hair);
     static const Ring HAWK[3] = { { 0.21f, 0.026f, 0.090f, 0 }, { 0.29f, 0.018f, 0.074f, 0 }, { 0.31f, 0.004f, 0.02f, 0 } };
@@ -279,7 +301,6 @@ static void build_parts(Look *lk, const u32 **dl)
 
     rec_begin();
     head(lk);
-    BIND(0);
     dl[DL_HEAD] = rec_end();
     XS = ZS = 1;
 }
@@ -437,8 +458,8 @@ void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, i
         }
         dl = lk->dl + 16;
     } else dl = lk->dl + (wr_lod ? 8 : 0);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_ID(polyid));
-    glBindTexture(0, 0);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_TOON_HIGHLIGHT | POLY_ID(polyid));
+    glBindTexture(0, lk->matTex);
     glPushMatrix();
     float h = lk->height;
     tr(x, MAT_Y + 1.02f * h, z);

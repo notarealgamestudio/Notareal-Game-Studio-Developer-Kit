@@ -64,7 +64,7 @@ void rec_begin(void);
 void rec_pool(u32 *buf, u32 words);   // words = size of buf; NULL = back to the shared character pool
 #define REC_WORDS(a) ((u32)(sizeof(a) / sizeof((a)[0])))
 void rec_pool_reset(u32 *buf);        // reuse a pool from the start (used when a district or a look is rebuilt)
-extern u32 town_geom_pool[24000];     // static district geometry pool
+extern u32 town_geom_pool[48000];     // static district geometry pool
 extern u32 bench_pool[4096];          // designer preview pool
 extern u32 preview_pool[9000];        // creator preview pool
 const u32 *rec_end(void);
@@ -127,6 +127,7 @@ typedef struct {
     u8 longLashes;      // cute face style
     u16 wrist1, wrist2; // gifted bracelet on the right wrist (0 = none)
     int faceTex;        // cylindrical head texture (0 = none)
+    int matTex;         // 16x16 cel material atlas: 2x2 px colour blocks addressed by mat_col()
     const u32 *dl[24];  // baked body-part display lists (near, far, lean street)
 } Look;
 void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, int polyid);
@@ -379,4 +380,7 @@ void world_travel(int district);
 int world_district(void);
 void world_place_player(int bldg);
 extern int fb_clock_min, fb_day_no;
+
+// ---- visual effects (fx.c)
+#include "fx.h"
 #endif

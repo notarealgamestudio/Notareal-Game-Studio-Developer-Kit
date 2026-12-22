@@ -326,7 +326,7 @@ function braceLifePanel(box) {
             el('label', {}, '$ ', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[0], style: 'width:64px', onchange: e => { c.budget[0] = +e.target.value || 0; commit(); } })),
             el('label', {}, 'to $', el('input', { type: 'number', min: 0, max: 99999, value: c.budget[1], style: 'width:64px', onchange: e => { c.budget[1] = +e.target.value || 0; commit(); } })),
             g3Num('days', c, 'days', 1, 60, commit), g3Num('quality', c, 'q', 0, 100, commit), g3Num('rep', c, 'rep', 0, 100, commit),
-            el('span', { class: 'hint' }, 'circles: ', ...L.circles.map(ci => el('label', { title: 'Send this commission from ' + ci.n }, el('input', { type: 'checkbox', checked: (c.circles || []).includes(ci.id) ? 'checked' : null, onchange: e => { c.circles = (c.circles || []).filter(x => x !== ci.id); if (e.target.checked) c.circles.push(ci.id); commit(); } }), ci.id)))));
+            el('span', { class: 'hint' }, 'circles: ', ...L.circles.map(ci => el('label', { title: 'Send this commission from ' + ci.n }, el('input', { type: 'checkbox', checked: (c.circles || []).includes(ci.id) ? 'checked' : null, onchange: e => { c.circles = (c.circles || []).filter(x => x !== ci.id); if (e.target.checked) c.circles.push(ci.id); commit(); } }), ci.id))))));
     };
     const drawRivals = () => {
         rivalBox.innerHTML = '';

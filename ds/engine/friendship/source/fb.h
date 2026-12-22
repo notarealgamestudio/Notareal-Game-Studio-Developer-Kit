@@ -91,7 +91,7 @@ typedef struct { const char *n; u8 r, g, b; } FbColor;
 typedef struct { const char *id, *n, *music, *about; u8 open, b0, bn, gx, gy; u8 r, g, b; } FbDistrict;
 typedef struct { const char *id, *n, *kind; u8 dist, row; float x, z, w, d, h, doorx, doorz; u8 r, g, b, rr, rg, rb; } FbBldg;
 typedef struct { const char *id, *n, *about, *secret, *goal; u8 circle, home, workB, hangB, birthday, major, female, skin, hair, hairc, eyes, shirt, pants, teaches;
-                 u8 styles[3], ns; const char *mats[2]; u8 cols[2], traits[3]; } FbNpc;
+                 u8 styles[3], ns; const char *mats[2]; u8 cols[2], traits[3]; const char *voice[3]; } FbNpc;
 typedef struct { const char *id, *n; u8 kind, tier, r, g, b, letter; u16 cents; u32 st; u16 shops; } FbComp;
 typedef struct { const char *id, *n; u8 tier, shape, s0, s1, need[FB_SK_N]; u16 labor, base100; u32 tags; } FbType;
 typedef struct { const char *n; u8 s, p, level; } FbPattern;

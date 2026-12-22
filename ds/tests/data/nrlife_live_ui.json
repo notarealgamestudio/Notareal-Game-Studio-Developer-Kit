@@ -163,7 +163,7 @@
    "n": "Shopping Mall",
    "about": "Clothing shops, kiosks, food court and the cinema. A kiosk here reaches broader customers.",
    "open": 0,
-   "music": "retail",
+   "music": "mall",
    "col": [
     220,
     220,
@@ -187,7 +187,7 @@
    "n": "Jewelry Row",
    "about": "Manufacturers, wholesale gem suppliers and luxury brands. The late-game industry.",
    "open": 60,
-   "music": "fashion",
+   "music": "row",
    "col": [
     200,
     205,
@@ -9121,7 +9121,7 @@
  "commissions": [
   {
    "id": "pair",
-   "n": "Matching bracelets for two best friends",
+   "n": "Matching friend pair",
    "count": 2,
    "budget": [
     20,
@@ -9137,7 +9137,7 @@
   },
   {
    "id": "birthday",
-   "n": "Birthday gift for a sibling",
+   "n": "Sibling birthday gift",
    "count": 1,
    "budget": [
     15,
@@ -9154,7 +9154,7 @@
   },
   {
    "id": "prom",
-   "n": "Prom jewelry to match an outfit",
+   "n": "Prom outfit jewelry",
    "count": 2,
    "budget": [
     50,
@@ -9170,7 +9170,7 @@
   },
   {
    "id": "wedding",
-   "n": "Wedding jewelry for a bridal party",
+   "n": "Bridal party jewelry",
    "count": 4,
    "budget": [
     220,
@@ -9186,7 +9186,7 @@
   },
   {
    "id": "runway",
-   "n": "Fashion collection accessories",
+   "n": "Fashion collection set",
    "count": 5,
    "budget": [
     500,
@@ -9201,7 +9201,7 @@
   },
   {
    "id": "corporate",
-   "n": "Corporate collection (aesthetic, budget, deadline)",
+   "n": "Corporate collection",
    "count": 6,
    "budget": [
     1500,
@@ -9217,7 +9217,7 @@
   },
   {
    "id": "celebrity",
-   "n": "Exclusive celebrity commission",
+   "n": "Celebrity commission",
    "count": 1,
    "budget": [
     3000,

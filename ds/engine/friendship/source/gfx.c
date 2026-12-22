@@ -128,7 +128,7 @@ extern void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
 int fb_music_tune = -1;
 static int m_step, m_timer, m_lead_ch = 10, m_bass_ch = 11;
 typedef struct { u8 lead[32]; u8 bass[16]; u16 tempo; } FbTune;
-// note = MIDI number, 0 = rest. 8 tunes keyed by the district "music" field: town, retail, arts, fashion, boardwalk, oldtown.
+// note = MIDI number, 0 = rest. 8 tunes keyed by the district "music" field: town, retail, arts, fashion, boardwalk, oldtown, mall, row.
 static const FbTune TUNES[] = {
     { { 76, 79, 84, 79, 76, 79, 81, 79, 76, 79, 84, 86, 84, 81, 79, 76, 74, 76, 79, 76, 74, 76, 74, 72, 74, 76, 79, 84, 81, 79, 76, 0 },
       { 48, 0, 55, 0, 52, 0, 55, 0, 45, 0, 52, 0, 48, 0, 55, 0 }, 14 },                                       // town: bright plaza jingle
@@ -142,6 +142,10 @@ static const FbTune TUNES[] = {
       { 44, 0, 51, 0, 48, 0, 51, 0, 41, 0, 48, 0, 44, 0, 51, 0 }, 14 },                                       // boardwalk: sunny surf tune
     { { 64, 67, 72, 67, 64, 67, 69, 67, 64, 67, 72, 74, 72, 69, 67, 64, 62, 64, 67, 64, 62, 64, 62, 60, 62, 64, 67, 72, 69, 67, 64, 0 },
       { 41, 0, 48, 0, 45, 0, 48, 0, 38, 0, 45, 0, 41, 0, 48, 0 }, 18 },                                       // oldtown: gentle music-box
+    { { 77, 81, 84, 81, 77, 81, 79, 81, 84, 88, 86, 84, 81, 79, 77, 74, 77, 81, 84, 81, 77, 81, 79, 76, 79, 81, 84, 81, 79, 77, 74, 0 },
+      { 46, 0, 53, 0, 50, 0, 53, 0, 43, 0, 50, 0, 46, 0, 53, 0 }, 13 },                                       // mall: bright indoor arcade pop
+    { { 75, 79, 82, 87, 82, 79, 75, 79, 82, 87, 89, 87, 82, 79, 77, 80, 84, 87, 84, 80, 77, 80, 82, 84, 87, 89, 87, 84, 82, 79, 75, 0 },
+      { 51, 0, 58, 0, 55, 0, 58, 0, 49, 0, 56, 0, 51, 0, 58, 0 }, 16 }                                        // row: late-night luxury lounge
 };
 static int tune_for(const char *name)
 {
@@ -150,6 +154,8 @@ static int tune_for(const char *name)
     if (!strcmp(name, "fashion")) return 3;
     if (!strcmp(name, "boardwalk")) return 4;
     if (!strcmp(name, "oldtown")) return 5;
+    if (!strcmp(name, "mall")) return 6;
+    if (!strcmp(name, "row")) return 7;
     return 0;
 }
 static int midi_hz(int n) { return (int)(440.0f * powf(2.0f, (n - 69) / 12.0f) + 0.5f); }

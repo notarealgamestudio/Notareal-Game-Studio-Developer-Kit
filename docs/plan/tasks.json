@@ -3972,7 +3972,7 @@
       "status": "blocked",
       "owner": "freebuff",
       "updated": "2026-12-22",
-      "notes": "Partly in the ROM: per-district music and sound effects, painted faces, clothing looks and balance tables (all exported from nrlife_data.js). BLOCKED on the done_when: the owner's playthrough on the RG DS Plus (owner must act). Sound was not checked by ear and nothing was tuned on hardware; headless emulator frame rate is not console FPS."
+      "notes": "Partly in the ROM (build side done 2026-12-22, Freebuff): per-district music (8 distinct tunes, mall/row added), sound effects, painted faces, clothing looks and balance tables; spec content now present: 103 commission kinds, 52 events (19 weekly + 33 seasonal), per-major voice lines for the 24 majors (LD.voice, used in talk at stage 1+), editor rows for events/commissions (building/circle/kind/theme, brief type, pager), commission and event list text made readable in the 122/104 px columns. Seen in headless DeSmuME: commissions accepted through BUSINESS > COMMISSIONS & ORDERS (Festival wrist stacks, Corporate collection, Museum patron gifts), Bead Swap Meet attended (social xp 0 -> 6), Winter Lights Market listed. BLOCKED on the done_when: the owner's playthrough on the RG DS Plus (owner must act). Sound was not checked by ear and nothing was tuned on hardware; chip save untestable headless; headless emulator frame rate is not console FPS; the new editor rows were build-tested only (no browser run this session)."
     },
     {
       "id": "MS-1",

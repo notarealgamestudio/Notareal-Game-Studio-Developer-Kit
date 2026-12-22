@@ -115,7 +115,7 @@
         A.tasteLevel = t => t >= .62 ? 'love' : t >= .38 ? 'like' : t >= .15 ? 'ok' : 'dislike';
         A.line = (id, kind) => {
             const n = npcMap[id], rl = A.rel(id), r = dayRnd('line' + id + kind, s.day + rl.chat), st = D.LINES.stage[rl.stage]; let L1 = st[Math.floor(r() * st.length)]; const w = s.worn[id], wd = w && s.designs.find(x => x.id === w);
-            if (wd && r() < .6) L1 = pickFrom(D.LINES.remember, r).replace('{d}', wd.name); else if (kind === 'chat' && r() < .45) L1 = D.LINES.trait[n.traits[Math.floor(r() * n.traits.length)]]; else if (kind === 'circle' || (r() < .3 && rl.stage >= 1)) L1 = D.LINES.circle[n.circle];
+            if (wd && r() < .6) L1 = pickFrom(D.LINES.remember, r).replace('{d}', wd.name); else if (kind === 'chat' && n.major && rl.stage >= 1 && r() < .5) L1 = D.voice(n)[Math.floor(r() * 3)]; else if (kind === 'chat' && r() < .45) L1 = D.LINES.trait[n.traits[Math.floor(r() * n.traits.length)]]; else if (kind === 'circle' || (r() < .3 && rl.stage >= 1)) L1 = D.LINES.circle[n.circle];
             if (n.mood === 'irritable') L1 = '*sighs* ' + L1; return L1;
         };
         const pickFrom = (a, r) => a[Math.floor(r() * a.length) % a.length];

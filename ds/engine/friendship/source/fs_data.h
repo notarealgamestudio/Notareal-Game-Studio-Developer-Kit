@@ -24,9 +24,9 @@ extern const FbVenue FB_VENUES[6];
 extern const FbCircle FB_CIRCLES[8];
 extern const FbUpgrade FB_UPGRADES[8];
 extern const FbHomeType FB_HOMETYPES[4];
-extern const FbWeekly FB_WEEKLY[9];
-extern const FbSeasonal FB_SEASONAL[13];
-extern const FbCommKind FB_COMMKINDS[7];
+extern const FbWeekly FB_WEEKLY[19];
+extern const FbSeasonal FB_SEASONAL[33];
+extern const FbCommKind FB_COMMKINDS[103];
 extern const FbRival FB_RIVALS[6];
 extern const FbJob FB_JOBS[5];
 extern const FbChapter FB_CHAPTERS[8];
@@ -63,9 +63,9 @@ extern const u8 FB_START_INV[13][2];
 #define FB_VENUE_N 6
 #define FB_UPGRADE_N 8
 #define FB_HOMETYPE_N 4
-#define FB_WEEKLY_N 9
-#define FB_SEASONAL_N 13
-#define FB_COMMKIND_N 7
+#define FB_WEEKLY_N 19
+#define FB_SEASONAL_N 33
+#define FB_COMMKIND_N 103
 #define FB_RIVAL_N 6
 #define FB_JOB_N 5
 #define FB_START_INV_N 13

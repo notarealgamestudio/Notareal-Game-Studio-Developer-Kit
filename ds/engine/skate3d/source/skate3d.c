@@ -165,6 +165,13 @@ static float sx, sz, sy, vy, yaw, yawvis, spd, camyaw, spin, pitch_s, roll_s;
 static float spin_acc;      /* the spin rate of this air, degrees a frame: it builds while LEFT or RIGHT is held */
 static char air_last[64];   /* the last flip or grab of this air, so the spin is named with it (540 KICKFLIP) */
 static int wr_t, wr_side, hp_done; static float wr_yaw;          // wall ride timer / side / heading, handplant done
+/* WP-7.163: the wall ride also runs on solid walls (mall shop blocks, food court walls, dumpsters). wr_box marks a
+ * ride on a solid face (its solid_at id is wr_hit), held WALL_GAP in front of the face; wr_nx, wr_nz, wr_c are
+ * that face: normal pointing into the park and plane n.pos = wr_c. Boundary walls (the arena sides and the far end
+ * wall) are ridden on their own line, wr_box = 0. */
+#define WALL_GAP 0.36f
+#define WALL_REACH 0.85f
+static int wr_box, wr_hit; static float wr_nx, wr_nz, wr_c, wr_tx, wr_tz;
 static float vz_air;                                  // sideways drift of a vert air: out over the coping, then pulled back into the ramp
 static int vturn_done, rev_t, bank_t, stall_t, still_t; static float vhold;   /* still_t: no coping grab for a moment after a drop-in */
 static int crouch_t, sw, air_lv, lv_t, q180_t, q180_dir, qtap_dir, qtap_t, xfer_spine, xfer_hip, xfer_done;   /* WP-7.160 movement state */
@@ -773,18 +780,18 @@ static void landmark_body(int which)
         mb(-2.9f, 3.9f, -0.3f, 2.9f, 4.9f, -0.02f, 240, 236, 228);                       /* sign board */
         mb(-2.1f, 4.05f, -0.36f, 2.1f, 4.7f, -0.08f, 226, 132, 150);                     /* sign lettering */
         mb(-4.6f, 0, -1.0f, -3.9f, 1.1f, 3.0f, 154, 122, 82);                          /* pork-store crates */
-        txt_lm = 1; sign_text(0, 4.1f, -0.37f, 0.098f, "SATRIALE'S", 176, 36, 36); txt_lm = 0;
+        txt_lm = 1; sign_text(0, 4.1f, -0.42f, 0.098f, "SATRIALE'S", 176, 36, 36); txt_lm = 0;
     } else if (decor == 2) {
         mb(-4.3f, 3.6f, -0.32f, 4.3f, 4.6f, -0.02f, r[0], r[1], r[2]);                    /* neon band in the roof colour */
         mb(-1.2f, 0, -0.24f, 1.2f, 2.7f, -0.02f, d[0], d[1], d[2]);                       /* lit doorway */
         mb(-3.8f, 3.65f, -0.36f, 3.8f, 4.55f, -0.3f, 24, 10, 20);                          /* dark backing for the neon letters */
-        txt_lm = 1; sign_text(0, 3.72f, -0.38f, 0.125f, "BADA BING", 255, 80, 170); txt_lm = 0;
+        txt_lm = 1; sign_text(0, 3.72f, -0.43f, 0.125f, "BADA BING", 255, 80, 170); txt_lm = 0;
         for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0.8f, -0.12f, -3.5f + i * 2.8f, 3.4f, 0.02f, 236, 90, 220);
     } else if (decor == 3) {
         mb(-4.4f, 3.9f, -0.3f, 4.4f, 5.0f, -0.02f, r[0], r[1], r[2]);                    /* depot fascia */
         for (int i = 0; i < 3; i++) mb(-4.0f + i * 2.8f, 0, -0.9f, -2.8f + i * 2.8f, 1.4f, 1.6f, 44, 124, 66);  /* dumpsters */
         mb(2.2f, 0, -0.26f, 4.2f, 2.8f, -0.02f, 92, 92, 98);                              /* roller door */
-        txt_lm = 1; sign_text(0, 4.0f, -0.34f, 0.14f, "BARONE", 30, 30, 44); txt_lm = 0;
+        txt_lm = 1; sign_text(0, 4.0f, -0.37f, 0.14f, "BARONE", 30, 30, 44); txt_lm = 0;
     } else {
         mb(-4.4f, 0, -1.0f, -3.4f, 1.2f, 3.0f, 46, 132, 64);                            /* hedge by the house */
         mb(-4.2f, 5.6f, -0.2f, -0.4f, 7.0f, 1.6f, r[0], r[1], r[2]);                    /* gable in the roof colour */
@@ -920,7 +927,7 @@ static void geo_mall(void)
     static const u8 SHC[8][3] = { {196,54,54},{214,146,42},{46,92,168},{160,66,150},{62,132,70},{188,96,42},{42,140,150},{118,72,168} };
     BIND(0); BEGIN(GL_QUADS);
     for (int s = -1; s <= 1; s += 2) {
-        float xb = s * 14.54f, xw = s * 14.56f;
+        float xb = s * 14.54f, xw = s * 14.50f;   /* WP-7.163: sign band 6 cm off the wall, window 4 cm off the band */
         for (int i = 0; i < 8; i++) {
             float z0 = -19.0f + i * 5.6f, z1 = z0 + 5.6f;
             const u8 *sc = SHC[(i + (s > 0 ? 3 : 0)) % 8];
@@ -928,16 +935,16 @@ static void geo_mall(void)
             mqx(xb, z0 + 0.25f, z1 - 0.25f, 5.15f, 5.75f, sc[0], sc[1], sc[2]);                 /* upper sign band */
             mqx(xw, z0 + 0.30f, z0 + 1.20f, 0, 2.05f, 38, 44, 58);                              /* shop door */
             mqx(xw, z0 + 1.35f, z1 - 0.35f, 0.45f, 2.05f, 214, 228, 242);                       /* display window */
-            mqx(xw - s * 0.01f, z0 + 1.35f, z1 - 0.35f, 0.45f, 0.75f, sc[0] * 3 / 4, sc[1] * 3 / 4, sc[2] * 3 / 4);
+            mqx(xw - s * 0.05f, z0 + 1.35f, z1 - 0.35f, 0.45f, 0.75f, sc[0] * 3 / 4, sc[1] * 3 / 4, sc[2] * 3 / 4);
             mqx(xb, z0 + 0.25f, z1 - 0.25f, 2.12f, 2.78f, sc[0], sc[1], sc[2]);                 /* ground sign band */
         }
     }
     END();
     /* A few shop names on the side walls: enough to read as stores without blowing the polygon budget. */
-    mall_sign_x(-14.52f, 2.18f, -10.6f, 0.08f, "BOOKS", 1, 255, 246, 220);
-    mall_sign_x(-14.52f, 2.18f, 6.2f, 0.08f, "CAFE", 1, 255, 246, 220);
-    mall_sign_x(14.52f, 2.18f, -5.0f, 0.08f, "TOYS", 0, 255, 246, 220);
-    mall_sign_x(14.52f, 2.18f, 17.4f, 0.08f, "PIZZA", 0, 255, 246, 220);
+    mall_sign_x(-14.40f, 2.18f, -10.6f, 0.08f, "BOOKS", 1, 255, 246, 220);
+    mall_sign_x(-14.40f, 2.18f, 6.2f, 0.08f, "CAFE", 1, 255, 246, 220);
+    mall_sign_x(14.40f, 2.18f, -5.0f, 0.08f, "TOYS", 0, 255, 246, 220);
+    mall_sign_x(14.40f, 2.18f, 17.4f, 0.08f, "PIZZA", 0, 255, 246, 220);
     /* Food court: six counter stalls along the back wall, each with a dark serving hatch, front counter, menu board and coloured sign. */
     BIND(0); BEGIN(GL_QUADS);
     static const u8 FC[6][3] = { {196,58,48},{222,142,44},{232,198,74},{72,122,82},{166,72,148},{58,120,168} };
@@ -952,7 +959,7 @@ static void geo_mall(void)
     }
     END();
     box(-14.6f, 5.85f, -19.25f, 14.6f, 6.9f, -19.05f, 42, 54, 104);     /* portal beam into the food court */
-    txt_lm = 0; txt_mir = 0; sign_text(0, 6.03f, -19.0f, 0.10f, "FOOD COURT", 255, 226, 140);
+    txt_lm = 0; txt_mir = 0; sign_text(0, 6.03f, -18.95f, 0.10f, "FOOD COURT", 255, 226, 140);
     /* Entrance doors and THE MALL lettering on the wall behind the spawn. */
     box(-3.5f, 0, 25.72f, 3.5f, 3.6f, 25.79f, 46, 52, 68);
     box(-3.1f, 0.1f, 25.68f, -0.1f, 3.25f, 25.73f, 176, 214, 236); box(0.1f, 0.1f, 25.68f, 3.1f, 3.25f, 25.73f, 176, 214, 236);
@@ -1052,7 +1059,7 @@ static void geo_prison(void)
     box(10.9f, 0, -0.5f, 11.1f, 0.5f, 0.5f, 40, 40, 48); box(14.9f, 0, -0.5f, 15.1f, 0.5f, 0.5f, 40, 40, 48);
     for (int i = 0; i < 3; i++) box(15.8f + i * 0.5f, 0, -1.6f - i * 0.2f, 16.3f + i * 0.5f, 0.34f, -1.5f - i * 0.2f, 90, 90, 98);   /* dumbbell rack */
     box(-21.6f, 0.0f, -6.8f, -18.4f, 3.6f, -6.4f, 70, 66, 62); box(-21.2f, 0.0f, -6.8f, -18.8f, 3.2f, -6.48f, 44, 44, 52);          /* guard shack by the deck */
-    txt_mir = 0; txt_lm = 0; sign_text(0, 3.0f, -D2 + 0.42f, 0.22f, "STATE PEN", 222, 202, 120);
+    txt_mir = 0; txt_lm = 0; sign_text(0, 3.0f, -D2 + 0.52f, 0.22f, "STATE PEN", 222, 202, 120);
 }
 static void geo_mountain(void)
 {
@@ -1156,9 +1163,9 @@ static void geo_leather(void)
     box(16.0f, 0.54f, -0.05f, 30.0f, 0.62f, 0.0f, 255, 60, 170); box(15.95f, 0.0f, 0.0f, 16.02f, 0.6f, 14.0f, 255, 60, 170);
     box(14.8f, 0, 14.0f, 30.4f, 5.2f, 14.5f, 34, 16, 30);
     BIND(0); BEGIN(GL_QUADS);
-    for (int i = 0; i < 10; i++) mqz(14.42f, 15.6f + i * 1.46f, 16.9f + i * 1.46f, 0.6f, 4.6f, (i & 1) ? 128 : 96, 16, (i & 1) ? 44 : 32);
+    for (int i = 0; i < 10; i++) mqz(13.96f, 15.6f + i * 1.46f, 16.9f + i * 1.46f, 0.6f, 4.6f, (i & 1) ? 128 : 96, 16, (i & 1) ? 44 : 32);
     END();
-    txt_mir = 1; txt_lm = 0; sign_text(22.6f, 2.9f, 14.38f, 0.14f, "LEATHER AND LACE", 255, 120, 180); txt_mir = 0;
+    txt_mir = 1; txt_lm = 0; sign_text(22.6f, 2.9f, 13.90f, 0.14f, "LEATHER AND LACE", 255, 120, 180); txt_mir = 0;
     box(16.0f, 1.15f, -0.05f, 30.0f, 1.25f, 0.05f, 214, 218, 232); box(15.95f, 1.15f, 0.0f, 16.05f, 1.25f, 14.0f, 214, 218, 232); box(29.95f, 1.15f, 0.0f, 30.05f, 1.25f, 14.0f, 214, 218, 232);
     for (int i = 0; i < 5; i++) { box(16.0f + i * 3.4f, 0.6f, -0.04f, 16.08f + i * 3.4f, 1.15f, 0.04f, 70, 74, 84); box(15.96f, 0.6f, 0.6f + i * 2.8f, 16.04f, 1.15f, 0.68f + i * 2.8f, 70, 74, 84); box(29.96f, 0.6f, 0.6f + i * 2.8f, 30.04f, 1.15f, 0.68f + i * 2.8f, 70, 74, 84); }
     sign_text(0, 2.5f, AZ - 0.1f, 0.22f, "LEATHER AND LACE", 255, 140, 190);
@@ -1327,8 +1334,8 @@ static void build_park(void)
     g_mark[6] = g_reclen;
     for (int s = -1; s <= 1; s += 2) {                                         // coping pipes and deck railings
         box(-AX, (qh - 0.04f), s * (AZ - 2.2f) - 0.07f, AX, (qh + 0.1f), s * (AZ - 2.2f) + 0.07f, 200, 204, 214);
-        for (int i = 0; i < 9; i += 2) box(-(AX - 0.2f) + i * (AX * 0.25f), qh, s * (AZ - 0.4f) - 0.05f, -(AX - 0.3f) + i * (AX * 0.25f), (qh + 1.0f), s * (AZ - 0.4f) + 0.05f, 60, 60, 70);
-        box(-AX, (qh + 0.95f), s * (AZ - 0.4f) - 0.05f, AX, (qh + 1.05f), s * (AZ - 0.4f) + 0.05f, 220, 180, 40);
+        for (int i = 0; i < 9; i += 2) box(-(AX - 0.2f) + i * (AX * 0.25f), qh, s * (AZ - 0.62f) - 0.05f, -(AX - 0.3f) + i * (AX * 0.25f), (qh + 1.0f), s * (AZ - 0.62f) + 0.05f, 60, 60, 70);   /* WP-7.163: the deck railing stands in to AZ - 0.62, leaving room between it and the facade for the sign layers */
+        box(-AX, (qh + 0.95f), s * (AZ - 0.62f) - 0.05f, AX, (qh + 1.05f), s * (AZ - 0.62f) + 0.05f, 220, 180, 40);
     }
     }
 
@@ -1598,6 +1605,44 @@ static void solid_centre(int hit, float *cx, float *cz)
     else if (hit >= 200) { const XBox *b = &XB[hit - 200]; *cx = (b->x0 + b->x1) * 0.5f; *cz = (b->z0 + b->z1) * 0.5f; }
     else if (hit >= 100) { *cx = lmx + lvx * 0.9f * lm_su; *cz = lmz + lvz * 0.9f * lm_su; }
     else { const Obst *o = &PK->obs[hit - 1]; *cx = (o->x0 + o->x1) * 0.5f; *cz = (o->z0 + o->z1) * 0.5f; }
+}
+/* WP-7.163: the nearest tall wall face a skater in the air can wall ride: a side of a solid box or prop (mall shop
+ * blocks, food court walls, dumpsters) within WALL_REACH of his centre. A face counts as a wall when it is at
+ * least 0.7 m above his feet and at least 1 m long (posts and low ledges are not). Sets the face normal pointing
+ * into the park, its plane and the heading along it (the way he is going, or +x / +z when square to it). */
+static int wr_face(float x, float z, float y)
+{
+    float best = WALL_REACH, bx0 = 0, bx1 = 0, bz0 = 0, bz1 = 0; int side = -1, id = 0;
+    float fx = sinf(yaw / DEG), fz = cosf(yaw / DEG);
+    for (int pass = 0; pass < 2; pass++) {
+        int nb = pass ? nXB : PK->nobs;
+        for (int i = 0; i < nb; i++) {
+            float x0, x1, z0, z1, h;
+            if (pass) { const XBox *b = &XB[i]; if (b->floor == 1) continue; x0 = b->x0; z0 = b->z0; x1 = b->x1; z1 = b->z1; h = b->h; }
+            else { const Obst *o = &PK->obs[i]; x0 = o->x0; z0 = o->z0; x1 = o->x1; z1 = o->z1; h = o->h; }
+            if (h < y + 0.7f) continue;                          /* too low to ride beside */
+            if (x1 - x0 < 1.0f && z1 - z0 < 1.0f) continue;      /* a post or a small prop, not a wall */
+            float d = best; int fd = -1;
+            if (z > z0 - 0.05f && z < z1 + 0.05f) {
+                if (x0 - x >= 0 && x0 - x < d) { d = x0 - x; fd = 0; }
+                if (x - x1 >= 0 && x - x1 < d) { d = x - x1; fd = 1; }
+            }
+            if (x > x0 - 0.05f && x < x1 + 0.05f) {
+                if (z0 - z >= 0 && z0 - z < d) { d = z0 - z; fd = 2; }
+                if (z - z1 >= 0 && z - z1 < d) { d = z - z1; fd = 3; }
+            }
+            if (fd < 0) continue;
+            /* a face whose heading runs straight into another solid (a corner) cannot be ridden */
+            float ax = fd < 2 ? x : x + (fx >= 0 ? 0.45f : -0.45f), az2 = fd < 2 ? z + (fz >= 0 ? 0.45f : -0.45f) : z;
+            if (solid_at(ax, az2, y, 0.25f)) continue;
+            best = d; side = fd; id = pass ? 200 + i : i + 1; bx0 = x0; bx1 = x1; bz0 = z0; bz1 = z1;
+        }
+    }
+    if (side < 0) return 0;
+    if (side < 2) { wr_nx = side == 0 ? -1.0f : 1.0f; wr_nz = 0; wr_c = side == 0 ? -bx0 : bx1; wr_tx = 0; wr_tz = fz >= 0 ? 1.0f : -1.0f; wr_yaw = atan2f(wr_tx, wr_tz) * DEG; }
+    else { wr_nx = 0; wr_nz = side == 2 ? -1.0f : 1.0f; wr_c = side == 2 ? -bz0 : bz1; wr_tz = 0; wr_tx = fx >= 0 ? 1.0f : -1.0f; wr_yaw = fx >= 0 ? 90.0f : -90.0f; }
+    wr_hit = id;
+    return 1;
 }
 
 #define MAPX 4
@@ -3601,7 +3646,7 @@ static int skate_game(void)
                 { float cx, cz; int h2 = solid_at(nx, nz, sy, 0.25f);
                   for (int k = 0; h2 && k < 24; k++) { solid_centre(h2, &cx, &cz); float ex = nx - cx, ez = nz - cz, l = sqrtf(ex * ex + ez * ez); if (l < 0.01f) { ex = 1; ez = 0; l = 1; } nx += ex / l * 0.12f; nz += ez / l * 0.12f; h2 = solid_at(nx, nz, sy, 0.25f); } }
                 if (nx < -(AX - 1.15f) || nx > AX - 1.15f) {
-                    if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_misc(9); natas_done = 0; }
+                    if (air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = nx > 0 ? 1 : -1; wr_box = 0; wr_yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; add_misc(9); natas_done = 0; }
                     else if (air && !vert && sy > 0.25f && (kd & K_GRAB)) { yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; vy = 0.10f; spd *= 0.92f; yawvis = yaw; add_misc(17); }   /* A at the wall: FOOTPLANT */
                     else if (air && !vert && sy > 0.35f && (kd & K_OLLIE)) { yaw = cosf(yaw / DEG) >= 0 ? 0.0f : 180.0f; nx = sx; vy = 0.13f; spd *= 0.9f; yawvis = yaw; add_misc(8); }   /* the plant keeps the board on the wall's line, it no longer mirrors it back at the middle */
                     /* The side wall used to mirror the heading (yaw = -yaw), so touching it turned the board round 180
@@ -3613,10 +3658,20 @@ static int skate_game(void)
                 /* A wall stops the board; it must not turn the skater round in mid-air. Reversing the heading there is
                  * what fired a trick started on the way to a ramp back towards the middle of the level. In the air the
                  * board just stops at the wall and comes down where it is. */
-                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) { nz = nz < 0 ? -(AZ - 2.2f) : AZ - 2.2f; spd *= 0.8f; }   /* stop at the wall, keep the heading: the ground mirror here was the same bounce */
+                /* WP-7.163: the far end wall, in the levels that have one (the building facades of levels 0-3, the
+                 * cinema and the leather club end walls, the built-in parks): hold X in the air beside it to wall
+                 * ride along it on its line, the same way as the side walls. */
+                int farwall = !is_new || is_cinema || is_leather;
+                if (PK->qh <= 0 && fabsf(nz) >= AZ - 2.2f) {
+                    if (farwall && air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = 0; wr_box = 0; wr_yaw = sinf(yaw / DEG) >= 0 ? 90.0f : -90.0f; nz = sz; add_misc(9); natas_done = 0; }
+                    else { nz = nz < 0 ? -(AZ - 2.2f) : AZ - 2.2f; spd *= 0.8f; }   /* stop at the wall, keep the heading: the ground mirror here was the same bounce */
+                }
                 if (PK->qh > 0) {   // the lip: roll up and over it to launch, roll along the deck behind it, or drop back in
                     float az = fabsf(nz), sg = nz < 0 ? -1.0f : 1.0f;
-                    if (az >= AZ - 1.3f) { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.9f; }   /* the deck edge slows you a little, it used to stop you dead */
+                    if (az >= AZ - 1.3f) {   /* the deck edge slows you a little, it used to stop you dead; holding X in the air here rides the building facade */
+                        if (farwall && air && !vert && sy > 0.35f && spd > 0.04f && wr_t == 0 && (kh & KEY_X)) { wr_t = 30; wr_side = 0; wr_box = 0; wr_yaw = sinf(yaw / DEG) >= 0 ? 90.0f : -90.0f; nz = sz; add_misc(9); natas_done = 0; }
+                        else { nz = sg * (AZ - 1.3f); if (!air) spd *= 0.9f; }
+                    }
                     if (!air && fabsf(sz) >= AZ - 2.2f && az < AZ - 2.2f && spd > 0.05f) {   /* off the deck and into the ramp: drop in down the wall */
                         air = 1; air_t = 0; vert = 1; vturn_done = 1; sy = PK->qh; vy = 0; spin = 0; yaw = sz > 0 ? 180.0f : 0.0f; yawvis = yaw; nz = sg * (AZ - 2.25f); vz_air = -sg * 0.02f; board_reset();
                     } else if (!air && fabsf(sz) < AZ - 2.2f && az >= AZ - 2.2f && spd > 0.05f) {   /* with a run-up you launch off the lip; at walking pace you just roll onto the deck */
@@ -3638,6 +3693,15 @@ static int skate_game(void)
                         vz_air = sg * 0.0015f; spd *= 0.95f;   /* the wall is vertical at the lip: the board goes almost straight up */
                         if (kh & KEY_X) cope_catch(kh);                          // hold X: catch the coping on the way down, not on the launch frame
                     } else if (air && !vert && az >= AZ - 2.2f && sy < PK->qh - 0.2f) { nz = sg * (AZ - 2.25f); spd *= 0.7f; }   // flew into the wall below the lip: stop at it, do not turn him back towards the middle
+                }
+                /* WP-7.163: a wall ride on a solid face (shop fronts, food court walls, dumpsters). The face is held
+                 * WALL_GAP in front of it; the ride ends when the face runs out at a corner or below the skater. */
+                if (wr_t > 0 && wr_box) {
+                    if (solid_at(nx - wr_nx * (WALL_GAP + 0.07f), nz - wr_nz * (WALL_GAP + 0.07f), sy, 0.0f) != wr_hit || solid_at(nx + wr_tx * (WALL_GAP + 0.05f), nz + wr_tz * (WALL_GAP + 0.05f), sy, 0.25f)) wr_t = 0;
+                } else if (wr_t == 0 && air && !vert && sy > 0.35f && (spd > 0.04f || hit) && (kh & KEY_X) && wr_face(nx, nz, sy)) {
+                    float dd = nx * wr_nx + nz * wr_nz - wr_c;
+                    nx += wr_nx * (WALL_GAP - dd); nz += wr_nz * (WALL_GAP - dd);
+                    wr_t = 30; wr_box = 1; yaw = wr_yaw; yawvis = yaw; spin = 0; add_misc(9); natas_done = 0;
                 }
                 sx = nx; sz = nz;
                 if (is_prison && (fabsf(sx) >= AX - 1.25f || fabsf(sz) >= AZ - 2.3f)) { bail(); say("SNIPER! NO ESCAPE!"); if (sx > AX - 1.25f) sx = AX - 2.0f; if (sx < -(AX - 1.25f)) sx = -(AX - 2.0f); if (sz > AZ - 2.3f) sz = AZ - 3.0f; if (sz < -(AZ - 2.3f)) sz = -(AZ - 3.0f); }
@@ -4008,7 +4072,7 @@ static void geo_club(void)
     flat(-11.5f, -6.5f, 12, 8, 0, 66, 18, 28);                                      /* carpet */
     flat(-11.5f, -6.5f, 12, 8, 3.8f, 20, 12, 16);                                   /* ceiling */
     for (int i = 0; i < 9; i++) { float x0 = -11.5f + i * 2.6f; zq(x0, 0, x0 + 2.6f, 3.8f, -6.5f, (i & 1) ? 126 : 100, (i & 1) ? 26 : 20, (i & 1) ? 44 : 36); }   /* back wall */
-    zq(-11.5f, 0, 12, 1.1f, -6.49f, 70, 38, 28);                                    /* wainscot */
+    zq(-11.5f, 0, 12, 1.1f, -6.44f, 70, 38, 28);                                    /* wainscot */
     xq(12, 0, -6.5f, 3.8f, 8, 100, 24, 40);
     xq(-11.5f, 0, -6.5f, 3.8f, -4.3f, 100, 24, 40); xq(-11.5f, 0, -1.7f, 3.8f, 8, 100, 24, 40); xq(-11.5f, 2.7f, -4.3f, 3.8f, -1.7f, 100, 24, 40);
     box(-11.9f, 0, -4.5f, -11.3f, 2.9f, -4.25f, 40, 22, 20); box(-11.9f, 0, -1.75f, -11.3f, 2.9f, -1.5f, 40, 22, 20); box(-11.9f, 2.7f, -4.5f, -11.3f, 2.9f, -1.5f, 40, 22, 20);   /* door frame */
@@ -4018,7 +4082,7 @@ static void geo_club(void)
     box(1.6f, 0.4f, -1.04f, 11.6f, 0.5f, -0.99f, 255, 60, 170);                     /* neon edge */
     for (int i = 0; i < 10; i++) zq(1.6f + i, 0.5f, 2.6f + i, 3.4f, -6.45f, (i & 1) ? 150 : 118, 14, (i & 1) ? 46 : 36);    /* velvet curtain */
     box(2.2f, 2.55f, -6.5f, 11.0f, 3.65f, -6.4f, 24, 10, 20);
-    sign_text(6.6f, 2.72f, -6.38f, 0.135f, "BADA BING", 255, 80, 170);               /* the neon sign */
+    sign_text(6.6f, 2.72f, -6.31f, 0.135f, "BADA BING", 255, 80, 170);               /* the neon sign */
     for (int i = 0; i < 2; i++) { float x = 3.2f + i * 6.6f; box(x, 0.5f, -5.4f, x + 0.07f, 3.7f, -5.33f, 214, 218, 226); flat(x - 0.2f, -5.6f, x + 0.27f, -5.13f, 0.58f, 214, 218, 226); }
     box(-10.6f, 0, -6.4f, -3.4f, 1.1f, -5.2f, 92, 52, 30); box(-10.7f, 1.1f, -6.4f, -3.3f, 1.18f, -5.1f, 150, 98, 54);   /* the bar */
     for (int i = 0; i < 7; i++) zq(-10.2f + i * 1.0f, 1.55f, -9.95f + i * 1.0f, 2.0f + (i % 3) * 0.15f, -6.1f, 70 + (i * 60) % 180, 120 + (i * 37) % 120, 60 + (i * 91) % 160);
@@ -4036,16 +4100,16 @@ static void geo_pork(void)
     flat(-29, 3.7f, 29, 29, -0.05f, 54, 56, 62);                                                      /* the street */
     for (int i = 0; i < 7; i++) flat(-28 + i * 8, 14.0f, -24.5f + i * 8, 14.3f, -0.04f, 230, 200, 60);
     box(-7.2f, 0, -8, 5.4f, 5.0f, 0, 144, 74, 58);                                                   /* the store, brick */
-    for (int i = 0; i < 14; i++) zq(-7.2f, 0.3f + i * 0.34f, 5.4f, 0.34f + i * 0.34f, 0.01f, 126, 62, 48);   /* brick courses */
+    for (int i = 0; i < 14; i++) zq(-7.2f, 0.3f + i * 0.34f, 5.4f, 0.34f + i * 0.34f, 0.06f, 126, 62, 48);   /* brick courses */
     box(-7.4f, 5.0f, -8, 5.6f, 5.4f, 0.35f, 226, 218, 204);                                           /* cornice */
     box(5.6f, 0, -8, 14, 6.4f, 0, 120, 134, 150); box(5.4f, 6.4f, -8, 14.2f, 6.7f, 0.3f, 90, 94, 100);   /* the next house, siding */
     for (int i = 0; i < 3; i++) win(6.8f + i * 2.4f, 3.4f, 7.9f + i * 2.4f, 5.2f, 0.0f, i != 1);
-    box(6.4f, 0, 0, 7.8f, 2.6f, 0.2f, 232, 230, 224); zq(6.55f, 0.1f, 7.65f, 2.5f, 0.22f, 96, 66, 44);
+    box(6.4f, 0, 0, 7.8f, 2.6f, 0.2f, 232, 230, 224); zq(6.55f, 0.1f, 7.65f, 2.5f, 0.27f, 96, 66, 44);
     box(-6.5f, 0.8f, -0.1f, -2.1f, 3.0f, 0.2f, 38, 28, 24);                                           /* display window */
-    zq(-6.3f, 1.0f, -2.3f, 2.8f, 0.22f, 190, 220, 228); zq(-6.3f, 1.0f, -2.3f, 1.5f, 0.24f, 238, 234, 226);
-    for (int i = 0; i < 5; i++) box(-6.0f + i * 0.8f, 1.6f + (i & 1) * 0.3f, 0.2f, -5.75f + i * 0.8f, 2.5f, 0.28f, 170, 52, 52);   /* hanging meats */
+    zq(-6.3f, 1.0f, -2.3f, 2.8f, 0.27f, 190, 220, 228); zq(-6.3f, 1.0f, -2.3f, 1.5f, 0.30f, 238, 234, 226);
+    for (int i = 0; i < 5; i++) box(-6.0f + i * 0.8f, 1.6f + (i & 1) * 0.3f, 0.32f, -5.75f + i * 0.8f, 2.5f, 0.39f, 170, 52, 52);   /* hanging meats */
     box(-6.5f, 0, -0.05f, -2.1f, 0.8f, 0.25f, 70, 46, 34);
-    box(-1.3f, 0, -0.1f, 0.7f, 2.7f, 0.2f, 38, 28, 24); zq(-1.1f, 0.1f, 0.5f, 2.5f, 0.22f, 112, 72, 44); zq(-0.8f, 1.2f, 0.2f, 2.3f, 0.24f, 190, 224, 232);
+    box(-1.3f, 0, -0.1f, 0.7f, 2.7f, 0.2f, 38, 28, 24); zq(-1.1f, 0.1f, 0.5f, 2.5f, 0.27f, 112, 72, 44); zq(-0.8f, 1.2f, 0.2f, 2.3f, 0.30f, 190, 224, 232);
     box(0.4f, 1.45f, 0.22f, 0.65f, 1.65f, 0.3f, 220, 190, 60);
     for (int i = 0; i < 7; i++) {                                                                     /* striped awning, sloping out over the sidewalk */
         float x0 = -6.8f + i * 1.45f, x1 = x0 + 1.45f; int on = i & 1;
@@ -4055,7 +4119,7 @@ static void geo_pork(void)
     }
     box(-5.1f, 3.65f, -0.05f, 2.1f, 4.75f, 0.3f, 236, 230, 214);                                      /* sign board */
     box(-5.2f, 3.6f, -0.1f, 2.2f, 3.67f, 0.34f, 38, 124, 66); box(-5.2f, 4.75f, -0.1f, 2.2f, 4.82f, 0.34f, 38, 124, 66);
-    sign_text(-1.5f, 3.9f, 0.33f, 0.108f, "SATRIALE'S", 176, 36, 36);
+    sign_text(-1.5f, 3.9f, 0.38f, 0.108f, "SATRIALE'S", 176, 36, 36);
     box(-7.9f, 0, -0.3f, -7.5f, 3.9f, 0.2f, 140, 100, 70); box(-8.2f, 3.7f, -0.3f, -7.2f, 3.8f, 0.2f, 140, 100, 70);   /* utility pole */
     box(-4.4f, 0, 2.4f, -4.05f, 0.7f, 2.75f, 200, 38, 38); box(-4.5f, 0.7f, 2.35f, -3.95f, 0.8f, 2.8f, 200, 38, 38);   /* fire hydrant */
     box(4.3f, 0, 0.7f, 4.9f, 1.0f, 1.3f, 68, 76, 72);                                                  /* bin */
@@ -4069,7 +4133,10 @@ static void level_dress(int which)
     #define SX(v) ((v) * KX)
     float qh = PK->qh;
     int zs = cosf(PK->yaw / DEG) >= 0 ? 1 : -1;
-    float wz = zs * (AZ - 0.30f), z1 = zs * (AZ - 0.31f), tz = zs * (AZ - 0.32f);
+    /* WP-7.163: the layers used to sit 1 cm apart in the 5 cm gap behind the railing, under the old 3.4 cm depth
+     * step, so every sign flickered against its board. The wall stays at AZ - 0.30, the railing moved in to
+     * AZ - 0.62, and the layers now step 4 cm: a sign text is 10 cm off its board and 22 cm off the wall. */
+    float wz = zs * (AZ - 0.30f), z1 = zs * (AZ - 0.34f), z2 = zs * (AZ - 0.38f), z3 = zs * (AZ - 0.42f), z4 = zs * (AZ - 0.46f), tz = zs * (AZ - 0.52f);
     txt_mir = zs > 0;
     switch (which & 3) {
     case 0:   /* North Caldwell: the Soprano house front, hedge, lit windows and the pool on the deck */
@@ -4077,35 +4144,35 @@ static void level_dress(int which)
         zq(-AX, 2.25f, AX, 2.8f, z1, 44, 104, 56);
         for (int i = -1; i <= 1; i += 2) {
             float x0 = i < 0 ? -20.0f : 15.0f, x1 = x0 + 5.0f;
-            zq(x0 - 0.25f, 2.55f, x1 + 0.25f, 3.95f, z1, 70, 56, 44);
-            zq(x0, 2.8f, x1, 3.7f, z1, 200, 238, 250);
-            zq((x0 + x1) * 0.5f - 0.06f, 2.8f, (x0 + x1) * 0.5f + 0.06f, 3.7f, z1, 70, 56, 44);
+            zq(x0 - 0.25f, 2.55f, x1 + 0.25f, 3.95f, z2, 70, 56, 44);
+            zq(x0, 2.8f, x1, 3.7f, z3, 200, 238, 250);
+            zq((x0 + x1) * 0.5f - 0.06f, 2.8f, (x0 + x1) * 0.5f + 0.06f, 3.7f, z4, 70, 56, 44);
         }
         sign_text(0, 3.8f, tz, 0.28f, "NORTH CALDWELL", 60, 40, 24);
         if (qh > 0) {                                                    /* the pool on the far corner of the deck */
-            float px0 = AX - 12.0f, px1 = AX - 3.0f, pz0 = AZ - 2.1f, pz1 = AZ - 0.45f;
-            if (zs < 0) { pz0 = -(AZ - 0.45f); pz1 = -(AZ - 2.1f); }
+            float px0 = AX - 12.0f, px1 = AX - 3.0f, pz0 = AZ - 2.1f, pz1 = AZ - 0.72f;
+            if (zs < 0) { pz0 = -(AZ - 0.72f); pz1 = -(AZ - 2.1f); }
             flat(px0, pz0, px1, pz1, qh + 0.03f, 46, 138, 204);
-            for (int i = 0; i < 3; i++) flat(px0 + 1.0f + i * 2.4f, pz0 + 0.5f + (i & 1) * 0.4f, px0 + 2.2f + i * 2.4f, pz0 + 0.75f + (i & 1) * 0.4f, qh + 0.04f, 120, 200, 238);
+            for (int i = 0; i < 3; i++) flat(px0 + 1.0f + i * 2.4f, pz0 + 0.5f + (i & 1) * 0.4f, px0 + 2.2f + i * 2.4f, pz0 + 0.75f + (i & 1) * 0.4f, qh + 0.06f, 120, 200, 238);
         }
         break;
     case 1:   /* Satriale's: brick front, striped awning and a big SATRIALE'S board; hydrant and crates in the park */
         zq(-AX, 0, AX, 7.05f, wz, 144, 74, 58);
         for (int i = 0; i < 8; i++) zq(-AX, 2.28f + i * 0.55f, AX, 2.34f + i * 0.55f, z1, 118, 58, 46);
         for (int i = 0; i < 12; i++) { float x0 = -AX + i * (AX / 6.0f), x1 = x0 + AX / 6.0f; int on = i & 1;
-            zq(x0, 2.55f, x1, 3.35f, z1, on ? 240 : 38, on ? 238 : 124, on ? 232 : 66); }
-        zq(-11.0f, 3.55f, 11.0f, 5.95f, z1, 236, 230, 214);
-        zq(-11.0f, 3.55f, 11.0f, 3.68f, z1, 38, 124, 66); zq(-11.0f, 5.82f, 11.0f, 5.95f, z1, 38, 124, 66);
+            zq(x0, 2.55f, x1, 3.35f, z2, on ? 240 : 38, on ? 238 : 124, on ? 232 : 66); }
+        zq(-11.0f, 3.55f, 11.0f, 5.95f, z3, 236, 230, 214);
+        zq(-11.0f, 3.55f, 11.0f, 3.68f, z4, 38, 124, 66); zq(-11.0f, 5.82f, 11.0f, 5.95f, z4, 38, 124, 66);
         sign_text(0, 3.78f, tz, 0.26f, "SATRIALE'S", 176, 36, 36);
         box(SX(-14), 0, 9.6f * KZ, SX(-14) + 0.35f, 0.7f, 9.6f * KZ + 0.35f, 200, 38, 38); prop(SX(-14) - 0.1f, 9.6f * KZ - 0.1f, SX(-14) + 0.45f, 9.6f * KZ + 0.45f, 0.8f); box(SX(-14) - 0.1f, 0.7f, 9.6f * KZ - 0.05f, SX(-14) + 0.45f, 0.8f, 9.6f * KZ + 0.4f, 200, 38, 38);
         box(26.0f, 0, -25.5f, 27.6f, 0.5f, -24.7f, 130, 94, 60); prop(26.0f, -25.5f, 27.6f, -24.7f, 0.5f);
         break;
     case 2:   /* Bada Bing: dark brick, neon lines and the big club sign; velvet rope posts along the side wall */
         zq(-AX, 0, AX, 7.05f, wz, 36, 24, 40);
-        for (int i = 0; i < 7; i++) zq(-AX, 3.08f + i * 0.5f, AX, 3.14f + i * 0.5f, z1, 30, 20, 34);
-        zq(-AX, 3.12f, AX, 3.24f, z1, 70, 230, 255);
-        zq(-AX, 5.98f, AX, 6.1f, z1, 255, 70, 170);
-        zq(-10.5f, 3.2f, 10.5f, 5.9f, z1, 24, 10, 20);
+        for (int i = 0; i < 7; i++) zq(-AX, 3.08f + i * 0.5f, AX, 3.14f + i * 0.5f, z2, 30, 20, 34);
+        zq(-AX, 3.12f, AX, 3.24f, z4, 70, 230, 255);
+        zq(-AX, 5.98f, AX, 6.1f, z4, 255, 70, 170);
+        zq(-10.5f, 3.2f, 10.5f, 5.9f, z3, 24, 10, 20);
         sign_text(0, 3.45f, tz, 0.30f, "BADA BING", 255, 80, 170);
         for (int i = 0; i < 6; i++) { float x = AX - 1.5f, z = -9.0f + i * 3.6f; xq(x, 0, z, 1.0f, z + 0.1f, 214, 176, 60); prop(x - 0.08f, z - 0.08f, x + 0.18f, z + 0.18f, 1.1f); flat(x - 0.1f, z - 0.1f, x + 0.2f, z + 0.2f, 1.1f, 214, 176, 60); }
         box(AX - 1.53f, 0.75f, -9.0f, AX - 1.43f, 0.82f, 9.0f, 170, 20, 40);   /* the rope runs along the side wall now, not across the vert ramp */
@@ -4113,10 +4180,10 @@ static void level_dress(int which)
     default:  /* Barone Sanitation: yard wall with its board, dumpsters painted on the wall */
         zq(-AX, 0, AX, 7.05f, wz, 150, 154, 160);
         for (int i = 0; i < 13; i++) { float x = -AX + i * (AX / 6.0f); zq(x, 2.25f, x + 0.12f, 7.05f, z1, 90, 94, 100); }
-        zq(-13.0f, 3.15f, 13.0f, 5.75f, z1, 236, 236, 224);
-        zq(-13.0f, 3.15f, 13.0f, 3.29f, z1, 40, 120, 70); zq(-13.0f, 5.61f, 13.0f, 5.75f, z1, 40, 120, 70);
+        zq(-13.0f, 3.15f, 13.0f, 5.75f, z2, 236, 236, 224);
+        zq(-13.0f, 3.15f, 13.0f, 3.29f, z3, 40, 120, 70); zq(-13.0f, 5.61f, 13.0f, 5.75f, z3, 40, 120, 70);
         sign_text(0, 3.75f, tz, 0.21f, "BARONE SANITATION", 40, 120, 70);
-        for (int i = 0; i < 3; i++) { float x = -30.0f + i * 7.0f; zq(x, 2.15f, x + 4.0f, 3.35f, z1, 44, 124, 66); zq(x, 3.35f, x + 4.0f, 3.55f, z1, 30, 90, 50); }
+        for (int i = 0; i < 3; i++) { float x = -31.5f + i * 7.0f; zq(x, 2.15f, x + 4.0f, 3.35f, z2, 44, 124, 66); zq(x, 3.35f, x + 4.0f, 3.55f, z2, 30, 90, 50); }
         break;
     }
     #undef SX

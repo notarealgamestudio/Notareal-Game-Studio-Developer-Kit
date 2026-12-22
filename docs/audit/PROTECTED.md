@@ -16,7 +16,7 @@ Files, formats and names that must not be renamed, removed or have their format 
 - `ds/kit/nrknowledge.js`: Joy's fix library. Entries are appended, never deleted.
 
 ## Names (never rename or retitle)
-Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Squared Circle Icons, ICW, Moonlight Holler (Super Moonlight Holler), Convenience Store 64, Bmac Goes to War, Richmond 64, Cosmos Keeper, Somari Maker, Lakewood Run, Memphis Sigil / Hollow Chorus, NOTAREAL Game Studio, NOTAREAL HOOPS, and every character name the owner gave. If unsure, ask.
+Tony Soprano Pro Skater - Glorified Crew, Get Away Drivers, Squared Circle Icons, ICW, Moonlight Holler (Super Moonlight Holler), Convenience Store 64, Bmac Goes to War, Richmond 64, Cosmos Keeper, Somari Maker, Lakewood Run, Memphis Sigil, Hollow Chorus, NOTAREAL Game Studio, NOTAREAL HOOPS, and every character name the owner gave. If unsure, ask.
 
 ## Areas owned by another agent
 - Wrestling 64 renderer and Bmac engine work have recently been done by Freebuff; fetch and read `docs/SESSION_LOG.md` before editing them and say in the session report what you changed.

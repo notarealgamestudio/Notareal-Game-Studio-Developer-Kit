@@ -175,13 +175,13 @@ been rebuilt with the input fix, so X, Y and the touch screen now arrive.
   roms/NDS/Cosmos Keeper.nds                    348,548 6f587151
   roms/NDS/Somari Maker.nds                     523,652 0c926e07
   roms/NDS/Moonlight Holler.nds                 382,340 3e556459
-  roms/NDS/Hollow Chorus.nds                    333,188 36115558
+  roms/NDS/Memphis Sigil.nds                    333,188 2010e882
 
   Each game was rebuilt from its engine and then its own data builder, so the
   game data is the same as before. The only change in each file is the ARM7.
   Booted headless: Friendship Bracelets shows its title and OPEN SHOP, Cosmos
   Keeper its title and two ways in, Somari Maker its title, Moonlight Holler
-  its logo (the same frame as the old file), Hollow Chorus its logo and
+  its logo (the same frame as the old file), Memphis Sigil its logo and
   LOADING. Not played on the handheld.
 
 Before that (12 December): the air tricks and the ramp ledge grind work in
@@ -495,7 +495,7 @@ FULL LIST
 roms/NDS
   Cosmos Keeper.nds                          348,548  6f587151
   Friendship Bracelets.nds                   252,804  cc3f3abd
-  Hollow Chorus.nds                          333,188  36115558
+  Memphis Sigil.nds                          333,188  2010e882
   ICW Indie Promotion.nds                  1,950,084  0158391f
   Moonlight Holler.nds                       382,340  3e556459
   Somari Maker.nds                           523,652  0c926e07

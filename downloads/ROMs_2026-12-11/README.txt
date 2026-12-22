@@ -234,7 +234,7 @@ FULL LIST
 roms/NDS
   Cosmos Keeper.nds                          344,444  2d2b078b
   Friendship Bracelets.nds                   248,700  42e43279
-  Hollow Chorus.nds                          330,108  1731d1f4
+  Memphis Sigil.nds                          330,108  96255bf7
   ICW Indie Promotion.nds                  1,944,964  2403ce70
   Moonlight Holler.nds                       378,236  421a1f21
   Somari Maker.nds                           522,620  70a93626

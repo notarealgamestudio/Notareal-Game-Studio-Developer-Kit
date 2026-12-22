@@ -4073,6 +4073,27 @@
       "owner": "freebuff",
       "updated": "2026-12-22",
       "notes": "P1 gear features are done and verified in headless DeSmuME. Added ds/engine/sigil/source/gear.h (triplet grid 12x32 vs 16x24 ticks, roll gap, screwed speed pct, minor/phrygian scale snap, grit quantise, 808 decay lengths, send nibbles) and ds/tests/test_gear_c.c (18/0). SEQ: 16TH/12TRP toggle (P.grid_mode, persisted), 12 columns and 12T GRID on top; ROLL arms extra 32nd/triplet hat hits (106 vs 46 commands/180f); step runs 0..11 vs 0..15. MIX: GRIT OFF/12B/8B (persisted; re-quantises wav/kw/vocal to 6 or 4 bits + 11025 Hz hold), 808 DEC -/+ (SHRT 4000 / MID 9000 / LONG full sample; live), per-row Level / Tape Dirt (upper nibble, channel 12 aux from overdriven wavd) / Slapback (lower nibble, 2 echoes on channel 11 at 19/37 ticks) sends (persisted). TPE: SPD 100/85/75 (persisted) scales sequencer timer and all playback hz; tape CLEAN/WARM/WORN/RADIO/DEAD upgraded with soft-clip knee, hiss floor, wobble LUT; layout fixed so messages show above transport. MEL: CBEL OFF/MIN/PHR (live) plays 808 cowbell sample on channel 9 and locks note rows to C natural minor/C phrygian. Verified state in emulator: grid 1, grit 1/2, speed 1, decay 1/0/2, fx 0xCD/0x0D, melcb 1/2, save slot 0 -> NEW -> LOAD restores grid/grit/speed/fx; wav/wavd/wavb/kw buffer hashes show DSP changes; screens memphis_sigil_gear_*.png. ROM nr_sigil.nds rebuilt 348,784 B; artifact memphis_sigil.nds rebuilt and downloads/ROMs_2026-12-12 copy updated. STILL TO DO in MS-5: P2 Hollow campaign, P3 WAV/editor parity, mute/solo per row, persistence for decay/roll/cowbell (v4 has no fields)."
+    },
+    {
+      "id": "MS-6",
+      "phase": 8,
+      "title": "Memphis Sigil: The Hollow street campaign - guns, occult talismans/rings/jewelry, street gangs, the eight sigil tapes",
+      "start_from": [
+        "ds/engine/hollow/source/world.c",
+        "ds/engine/hollow/source/street.c",
+        "ds/engine/hollow/source/street.h"
+      ],
+      "deliverable": "GTA-style street slice in the 3D open world: hostile gangs per district, gun combat with weapons/ammo, occult talismans and rings/jewelry with effects, eight collectible sigil tapes with lore in a satchel/journal UI, and the 8-tape payoff",
+      "done_when": "Combat, pickups, satchel and phone HUD work in the Hollow ROM and are verified in emulator; tasks/session/docs updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-1",
+        "MS-5"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "Started. Owner direction: 3D open world plays like GTA with guns, occult talismans/rings/jewelry, violent original storyline/lore, street gangs, and the eight Memphis Rap Sigils tapes (2017 /x/ legend: tapes allegedly trap murder victims' souls; reality is 4-track/808 lo-fi and horrorcore metaphor). Use original gang names; real tape titles are lore artifacts only, not accusations against real artists. Full eight-tape names supplied by the user; phonk production notes kept for the Crypt Studio follow-up."
     }
   ]
 }

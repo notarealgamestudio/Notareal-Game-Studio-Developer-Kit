@@ -3785,10 +3785,10 @@
    "done_when": "Boots in the emulator; walk the whole square; screenshot logged",
    "suggest": "freebuff",
    "depends": [],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-22",
-   "notes": ""
+   "notes": "Engine ds/engine/friendship + ROM ds/artifacts/friendship_bracelets/friendship_bracelets.nds (237,444 B, md5 426dab8b54287383b01af251b23d5dcb). Headless DeSmuME (ds/tools/fb_tour.py, 4,861 frames, no crash): logo at frame 40, title at frame 120 with no keys, square walked end to end (fountain plaza, Maya, park, cafe door, hall door, stage, market, bus stop, east road, welcome arch, south gate, pause menu, back to title); shots ds/artifacts/friendship_bracelets/screens/fb1_*.png. NOT VERIFIED: RG DS Plus, DraStic, sound, real pad. Next: FB-2."
   },
   {
    "id": "FB-2",

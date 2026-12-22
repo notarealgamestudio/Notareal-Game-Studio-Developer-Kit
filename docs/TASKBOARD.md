@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**214 work packages:** 134 done, 47 in progress, 1 blocked, 32 to do.
+**214 work packages:** 135 done, 46 in progress, 1 blocked, 32 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), FB-2 (freebuff), FB-3 (freebuff), FB-9 (freebuff)
 
 ## Phase 0 - baseline and contracts
 
@@ -250,7 +250,7 @@ Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node
 
 | ID | Work package | Status | Owner | Suggested | Depends on | Done when |
 |---|---|---|---|---|---|---|
-| FB-1 | Friendship Bracelets: new DS engine base (logo, title, Friendship Square in 3D, follow camera) | doing (2026-12-22) | freebuff | freebuff | - | Boots in the emulator; walk the whole square; screenshot logged |
+| FB-1 | Friendship Bracelets: new DS engine base (logo, title, Friendship Square in 3D, follow camera) | done (2026-12-22) | freebuff | freebuff | - | Boots in the emulator; walk the whole square; screenshot logged — Engine ds/engine/friendship + ROM ds/artifacts/friendship_bracelets/friendship_bracelets.nds (237,444 B, md5 426dab8b54287383b01af251b23d5dcb). Headless DeSmuME (ds/tools/fb_tour.py, 4,861 frames, no crash): logo at frame 40, title at frame 120 with no keys, square walked end to end (fountain plaza, Maya, park, cafe door, hall door, stage, market, bus stop, east road, welcome arch, south gate, pause menu, back to title); shots ds/artifacts/friendship_bracelets/screens/fb1_*.png. NOT VERIFIED: RG DS Plus, DraStic, sound, real pad. Next: FB-2. |
 | FB-2 | Friendship Bracelets: character creator and versioned save with backup copy | todo (2026-12-22) | - | freebuff | FB-1 | Look and position survive power-off |
 | FB-3 | Friendship Bracelets: bracelet bench (touch designer, 3D preview, pattern and quality scoring) | todo (2026-12-22) | - | freebuff | FB-1 | 20 designs score the same as nrlife.js; saved design reloads |
 | FB-4 | Friendship Bracelets: Maya and the Beadheads (schedules, talk, gifts, relationship stages, gifted bracelet on the wrist) | todo (2026-12-22) | - | freebuff | FB-1, FB-2 | Maya wears the gift after reload |

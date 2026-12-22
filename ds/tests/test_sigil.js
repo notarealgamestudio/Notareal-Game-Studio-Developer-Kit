@@ -20,8 +20,12 @@ for (let i = 0; i < 6; i++) { const q = S.fromKorgDemo(i); t('korg demo ' + i, q
 // ---- v3: melody layer, drum kits and the old saves that must keep loading
 const Q = S.starter('boom-bap');
 Q.kit = 2; Q.melv = 5; Q.meloct = 3; Q.tape = 1; Q.mel[2][5] = 19; Q.mel[4][31] = 24;
+Q.vocal_slot = 1; Q.vocal_rate_mode = 2; Q.vocal_trim_start = 15; Q.vocal_trim_end = 480; Q.vocal_pitch = -5; Q.vocal_flags = 0x15; Q.grid_mode = 1; Q.grit_mode = 2; Q.screwed_speed = 1; Q.row_fx_send = [3, 20, 37, 54, 71, 88, 105, 122];
 const qb = S.pack(Q), qr = S.unpack(qb);
-t('v3 pack size', qb.length === S.SIZE && S.SIZE === 1681 && qb[4] === 3);
+t('v4 pack size', qb.length === S.SIZE && S.SIZE === 1700 && qb[4] === 4);
+t('v4 vocal reference round-trips', qr.ok === 0 && qr.proj.vocal_slot === 1 && qr.proj.vocal_rate_mode === 2 && qr.proj.vocal_trim_start === 15 && qr.proj.vocal_trim_end === 480 && qr.proj.vocal_pitch === -5);
+t('v4 flags and row fx round-trip', qr.proj.vocal_flags === 0x15 && qr.proj.grid_mode === 1 && qr.proj.grit_mode === 2 && qr.proj.screwed_speed === 1 && qr.proj.row_fx_send[7] === 122);
+t('v4 bad fields are clamped on load', (() => { const B = S.pack(S.blank()); const t0 = B.length - 23; B[t0] = 9; B[t0 + 1] = 7; B[t0 + 2] = 132; B[t0 + 3] = 3; B[t0 + 4] = 200; B[t0 + 5] = 0; B[t0 + 6] = 99; B[t0 + 7] = 255; B[t0 + 8] = 5; B[t0 + 9] = 9; B[t0 + 10] = 4; const c = S.crc(B, B.length - 4); B[B.length - 4] = c & 255; B[B.length - 3] = (c >>> 8) & 255; B[B.length - 2] = (c >>> 16) & 255; B[B.length - 1] = c >>> 24; const r = S.unpack(B); return r.ok === 0 && r.proj.vocal_slot === 255 && r.proj.vocal_rate_mode === 0 && r.proj.vocal_trim_start === 600 && r.proj.vocal_trim_end === 600 && r.proj.vocal_pitch === 12 && r.proj.vocal_flags === 31 && r.proj.grid_mode === 0 && r.proj.grit_mode === 0 && r.proj.screwed_speed === 0; })());
 t('melody layer round-trips', qr.ok === 0 && qr.proj.mel[2][5] === 19 && qr.proj.mel[4][31] === 24 && qr.proj.mel[0][1] === 255);
 t('kit and melody preset round-trip', qr.proj.kit === 2 && qr.proj.melv === 5 && qr.proj.meloct === 3);
 t('tape colour round-trips (a v2 field the packer used to drop)', qr.proj.tape === 1 && S.unpack(S.pack(Object.assign(S.blank(), { tape: 4 }))).proj.tape === 4);
@@ -33,14 +37,17 @@ t('twelve melody presets, all different', S.MELODY.length === 12 && new Set(S.ME
 const st = S.starter('house');
 t('a starter carries a melody and a kit', st.kit >= 0 && st.kit < S.KITS && st.mel[0].filter(n => n !== 255).length >= 3);
 t('summary counts melody notes', S.summary(st).mel >= 3 && S.summary(st).mel > S.summary(S.blank()).mel);
-// a v2 file is the first 1506 payload bytes with version 2; a v1 file drops the tape/bassv pair
+// a v3 file is the first 1669 payload bytes with version 3; v2 is 1506; v1 drops the tape/bassv pair
 function older(ver) {
-    const v3 = S.pack(Q), pay = v3.slice(8, 8 + 1669);
-    const body = ver === 2 ? pay.slice(0, 1506) : Buffer.concat([pay.slice(0, 64), pay.slice(66, 1506)]);
+    const v4 = S.pack(Q), pay = v4.slice(8, 8 + 1688);
+    const body = ver === 3 ? pay.slice(0, 1669) : ver === 2 ? pay.slice(0, 1506) : Buffer.concat([pay.slice(0, 64), pay.slice(66, 1506)]);
     const head = Buffer.from([77, 83, 73, 71, ver, 0, body.length & 255, body.length >> 8]);
     const all = Buffer.concat([head, body]); const c = S.crc(all, all.length);
     return Buffer.concat([all, Buffer.from([c & 255, (c >>> 8) & 255, (c >>> 16) & 255, c >>> 24])]);
 }
+const r3 = S.unpack(older(3));
+t('a v3 save still loads', r3.ok === 0 && r3.proj.bpm === Q.bpm && r3.proj.kit === 2 && r3.proj.mel[2][5] === 19);
+t('a v3 save gets the v4 defaults', r3.proj.vocal_slot === 255 && r3.proj.vocal_rate_mode === 0 && r3.proj.vocal_trim_end === 600 && r3.proj.vocal_pitch === 0 && r3.proj.vocal_flags === 0 && r3.proj.grid_mode === 0 && r3.proj.grit_mode === 0 && r3.proj.screwed_speed === 0 && r3.proj.row_fx_send.every(v => v === 0));
 const r2 = S.unpack(older(2));
 t('a v2 save still loads', r2.ok === 0 && r2.proj.bpm === Q.bpm && r2.proj.name === Q.name);
 t('a v2 save keeps its tape and gets an empty melody', r2.proj.tape === 1 && r2.proj.kit === 0 && r2.proj.mel[2][5] === 255);

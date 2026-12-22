@@ -7,7 +7,7 @@
 #define MB_MAGIC_ARM7 0x37574349u   // "ICW7": set by the ARM7 once it is servicing the mailbox
 #define MB_RING 32
 
-enum { MB_NOP, MB_SAMPLE, MB_PSG, MB_NOISE, MB_KILL, MB_VOL, MB_TIMER, MB_MASTER };
+enum { MB_NOP, MB_SAMPLE, MB_PSG, MB_NOISE, MB_KILL, MB_VOL, MB_TIMER, MB_MASTER, MB_MIC_START, MB_MIC_STOP };
 
 // w0: op | ch << 8 | vol << 16 | pan << 24
 // SAMPLE: w1 source address, w2 length in words, w3 timer | format << 16 | loop << 18 | (loop start words/4) << 20
@@ -23,6 +23,9 @@ typedef struct {
     volatile uint32_t wr;                    // written by ARM9 (next slot to fill)
     volatile uint32_t rd;                    // written by ARM7 (next slot to execute)
     volatile MbCmd cmd[MB_RING];
+    volatile uint32_t mic_wr;                // ARM7: monotonic count of mic samples written into the ring
+    volatile uint32_t mic_state;             // ARM7: 1 while capturing, 0 stopped
+    volatile uint32_t mic_hz;                // ARM7: capture rate in Hz
 } Mailbox;
 
 _Static_assert(sizeof(Mailbox) <= 0x480, "mailbox must fit below the firmware user settings");

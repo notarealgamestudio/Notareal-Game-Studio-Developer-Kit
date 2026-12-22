@@ -9,3 +9,5 @@ include $(BLOCKSDS)/sys/default_makefiles/rom_arm9/Makefile
 NDSTOOL_ARGS	+= -uc 0
 # Kit ARM7 (from ICW): sound + input over a polled shared-memory mailbox, no FIFO interrupts (DraStic drops them)
 ARM7ELF		:= ../../arm7/arm7_minimal.elf
+# rebuild the ROM when the shared ARM7 ELF changes (the stock rule does not list it as a prerequisite)
+nr_sigil.nds: $(ARM7ELF)

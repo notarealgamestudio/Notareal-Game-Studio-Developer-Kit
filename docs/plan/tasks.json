@@ -4049,10 +4049,30 @@
       "depends": [
         "MS-3"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-22",
-      "notes": "Claimed from the Gemini developer handoff checklist (P0/P1: rebuild nr_sigil.nds, ARM7 mic mailbox, IMA-ADPCM encoder, .msig v4, VOC tab, cart flash takes)."
+      "notes": "Done in this pass (P0 of the Gemini handoff spec): (1) msig.h v4 (MS_VER 4, payload 1688, total 1700) shared byte-identical by ds/engine/sigil and ds/engine/hollow; adds vocal_slot, vocal_rate_mode, vocal_trim_start, vocal_trim_end, vocal_pitch, vocal_flags, grid_mode, grit_mode, screwed_speed, row_fx_send[8]; v1-v3 files unpack with defaults and v4 fields clamp on read; nrsigil.js updated to v4 (C test 42/42, JS test 61/61 incl. old-version fixtures). (2) ds/shared/mailbox.h appends mic_wr/mic_state/mic_hz after cmd; ARM7 MB_MIC_START/MB_MIC_STOP poll a TIMER3 (reload 0x10000-(16777216+hz/2)/hz, CR = TIMER_ENABLE|ClockDivider_1|(1<<6), clear REG_IF=IRQ_TIMER3), read micReadData12()>>4-128 into a power-of-two ring and bump mic_wr; rebuilt ds/arm7/arm7_minimal.elf; snd_mic_start/stop/count/state on ARM9. (3) ds/engine/sigil/source/voc.h: IMA-ADPCM 516-byte blocks (int16 predictor, u8 index, u8 pad, 512 nibble bytes = 1024 samples), <<8/>>8 scaling, block 0 primed to first sample; VOC_SLOT_MAX 190000, VOC_MAXBLOCKS 368, VOC_MAXBYTES 189888, VOC_MAXSAMP 376832 (60 s at 6 kHz = 352 blocks = 181,632 B); test_voc_c.c 16/16. (4) VOC tab (10th tab at x=225..249) in main.c: TAKE 1/2, RATE cycle 6K/4K/8K/3K, RAM/FLASH source, waveform + length, REC/PLAY (channel 10 PCM8, software-decoded, trim, REV, pitch via SY_SEMI_Q8, screwed 85/75%), LOAD/SAVE, IN+/OUT- trim, status messages. Sigil input now reads pen/keys straight from MAILBOX as Hollow does (old snd_input tested the wrong KEY_TOUCH bit). (5) Cart flash: only cardEepromGetType()==3 with size >= 0x40000; VOC4 directory at 0, 16-byte slot records at +16/+32, slot 0 at 0x10000, slot 1 at 0x40000 (size >= 0x80000 required), 3x64 KB sector erase, 256-byte chunks, VBlank waits, read-back verify; RAM mirror fallback. (6) Rebuilt ROMs: ds/engine/sigil/nr_sigil.nds 343,664 B md5 fcdb30edb93a1fa421c851f59883b7d7 -> artifact ds/artifacts/memphis_sigil/memphis_sigil.nds 343,664 B md5 90b9c880c55a470ad90b7fcdf4fc493d; hollow rebuilt with v4 msig.h, hollow_world.nds 1,811,844 B md5 1ff6682b683d855b7f53f71cedd93727; both copies in downloads/ROMs_2026-12-12 updated. Boot wait cut to 30 frames so the menu is up before frame 120. Seen in headless DeSmuME (RAM paths): menu -> FREE STUDIO -> VOC; REC starts (mic_state=1, mic_hz=6000) and fills the ring (mic_wr 19750 at ~220 frames, 41519 at stop); REC stops -> 'TAKE 6.9 S 20K'; SAVE -> 'SAVED TO RAM'; TAKE 2 -> REC -> SAVE 1.5 S 5K; TAKE 1 LOAD -> 'TAKE LOADED' 6.9 S 20K; REV and PIT- update display (P-3, REV) and trim 0.0-58.0; PLAY posts a channel-10 command. Screens in ds/artifacts/memphis_sigil/screens/memphis_sigil_voc_{tab,rec,saved,loaded}.png. NOT DONE: P1 gear features (triplet/grit/screwed rows/decay/roll and row effect sends in UI), P2 Hollow campaign, P3 WAV renderer/editor parity with v4 vocals; Hollow's Crypt Studio still shows only SEQ/808/FILES (shares v4 format only). NOT VERIFIED: cart flash erase/write on real chip, real DS microphone input, sound by ear, RG DS Plus/DraStic, sigil_rom_e2e.py full run (script paths/tabs updated but not re-run)."
+    },
+    {
+      "id": "MS-5",
+      "phase": 8,
+      "title": "Memphis Sigil: handoff P1-P3 - gear features (triplet/grit/screwed/decay/roll + row fx sends), Hollow campaign, WAV/editor parity",
+      "start_from": [
+        "ds/engine/sigil/source/main.c",
+        "ds/engine/hollow/source/studio.c",
+        "ds/kit/nrsigil.js"
+      ],
+      "deliverable": "P1 gear UI/functions, P2 Hollow campaign chapters, P3 WAV + kit/editor v4 parity",
+      "done_when": "Each item from the Gemini handoff spec works in the ROM/emulator or kit tests and is logged",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-4"
+      ],
+      "status": "todo",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "Remaining Gemini handoff spec items not covered by MS-4: P1 gear features (triplets, grit mode, screwed speed playback, drum decay, roll, per-row fx sends UI), P2 Hollow campaign, P3 WAV renderer vocal rendering and editor/kit parity. Also real cart flash take storage and real mic verification on hardware."
     }
   ]
 }

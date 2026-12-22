@@ -3,15 +3,15 @@
    starter projects built from the Korg DS-10 / M01 data, and the DS ROM data block (section "SGPJ"). */
 (function (root) {
     const node = typeof module !== 'undefined', S = {};
-    S.ROWS = 8; S.STEPS = 32; S.PATS = 5; S.VER = 3; S.HZ = 22050; S.MEL = 25; S.MEL_REST = 255; S.KITS = 4;
-    S.PAY = { 1: 1504, 2: 1506, 3: 1669 }; S.SIZE = 8 + S.PAY[3] + 4;   // v3 adds kit/melv/meloct + 5x32 melody steps
+    S.ROWS = 8; S.STEPS = 32; S.PATS = 5; S.VER = 4; S.HZ = 22050; S.MEL = 25; S.MEL_REST = 255; S.KITS = 4;
+    S.PAY = { 1: 1504, 2: 1506, 3: 1669, 4: 1688 }; S.SIZE = 8 + S.PAY[4] + 4;   // v4 adds the vocal reference and gear tail (19 bytes)
     S.SOUNDS = [['808 KICK', 'KICK'], ['PUNCH KICK', 'PNCH'], ['SNARE', 'SNR'], ['CLAP', 'CLAP'], ['CLOSED HAT', 'CHAT'], ['OPEN HAT', 'OHAT'], ['COWBELL', 'COWB'], ['RIMSHOT', 'RIM'], ['METAL HAT', 'METL'], ['PERC TOM', 'PERC'], ['808 BASS', 'BASS'], ['SNAP SNARE', 'SNP2']];
     const LEN = [11025, 5512, 4851, 5512, 1543, 8820, 6615, 1323, 3308, 6615, 19845, 4410], TUNE = [[0x11, 0x4c], [0x11, 0x43], [0x1d, 0x44], [0x1d, 0x21], [0x7f, 0], [0x7f, 1], [0x15, 0x1c], [0x39, 0], [0x7f, 3], [0x3e, 0], [0x0e, 0x61], [0x39, 0]];
     S.LEN = LEN; S.ROOT_MIDI = 33; S.PAN = [64, 64, 80, 40, 90, 100, 30, 64];
     /* ---------------- CRC32 + codec */
     const CT = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; CT[i] = c >>> 0; }
     S.crc = (b, n) => { let c = 0xFFFFFFFF; for (let i = 0; i < n; i++) c = CT[(c ^ b[i]) & 255] ^ (c >>> 8); return (~c) >>> 0; };
-    S.blank = () => ({ name: 'NEW SONG', bpm: 100, swing: 0, master: 110, npat: 5, chainlen: 1, chain: new Array(16).fill(0), songmode: 0, bassnote: 33, snd: [0, 2, 3, 4, 5, 6, 7, 10], pitch: new Array(8).fill(0), vol: [118, 100, 100, 80, 100, 70, 100, 115], tape: 0, bassv: 255, kit: 0, melv: 0, meloct: 4, pat: Array.from({ length: 5 }, () => Array.from({ length: 8 }, () => new Array(32).fill(0))), note: Array.from({ length: 5 }, () => new Array(32).fill(0)), mel: Array.from({ length: 5 }, () => new Array(32).fill(255)) });
+    S.blank = () => ({ name: 'NEW SONG', bpm: 100, swing: 0, master: 110, npat: 5, chainlen: 1, chain: new Array(16).fill(0), songmode: 0, bassnote: 33, snd: [0, 2, 3, 4, 5, 6, 7, 10], pitch: new Array(8).fill(0), vol: [118, 100, 100, 80, 100, 70, 100, 115], tape: 0, bassv: 255, kit: 0, melv: 0, meloct: 4, pat: Array.from({ length: 5 }, () => Array.from({ length: 8 }, () => new Array(32).fill(0))), note: Array.from({ length: 5 }, () => new Array(32).fill(0)), mel: Array.from({ length: 5 }, () => new Array(32).fill(255)), vocal_slot: 255, vocal_rate_mode: 0, vocal_trim_start: 0, vocal_trim_end: 600, vocal_pitch: 0, vocal_flags: 0, grid_mode: 0, grit_mode: 0, screwed_speed: 0, row_fx_send: new Array(8).fill(0) });
     /* the four drum kits and the twelve melody presets, in the same order as engine/sigil/source/main.c */
     S.KIT_LIST = [{ id: 'graveyard', name: 'GRAVEYARD', snd: [0, 2, 3, 4, 5, 6, 7, 10] }, { id: 'cassette', name: 'CASSETTE', snd: [1, 11, 3, 4, 5, 7, 9, 10] }, { id: 'hollow', name: 'HOLLOW', snd: [0, 2, 3, 8, 5, 9, 6, 10] }, { id: 'club', name: 'CLUB', snd: [1, 2, 3, 4, 5, 6, 9, 10] }];
     S.MELODY = ['MINOR PIANO', 'HAUNTED ORGAN', 'CHOIR PAD', 'COLD STRINGS', 'DETUNED BELLS', 'BLACK CANDLE', 'CHAPEL CHOIR', 'RADIO GHOST', 'CHURCH ORGAN', 'VINYL KEYS', 'FOG PAD', 'FUNK CLAV'];
@@ -24,6 +24,10 @@
         Q.melv = q(P.melv, 0, 11, 0); Q.meloct = q(P.meloct, 2, 5, 4); Q.bassnote = q(P.bassnote, 0, 127, 33);
         Q.snd = (P.snd || []).map(v => q(v, 0, S.SOUNDS.length - 1, 0)); Q.vol = (P.vol || []).map(v => q(v, 0, 127, 100));
         Q.pitch = (P.pitch || []).map(v => q(v, -24, 24, 0)); Q.chain = (P.chain || []).slice(0, 16).map(v => q(v, 0, 4, 0));
+        Q.vocal_slot = P.vocal_slot == null ? 255 : q(P.vocal_slot, 0, 255, 255); if (Q.vocal_slot !== 255 && Q.vocal_slot > 3) Q.vocal_slot = 255;
+        Q.vocal_rate_mode = q(P.vocal_rate_mode, 0, 3, 0); Q.vocal_trim_start = q(P.vocal_trim_start, 0, 600, 0); Q.vocal_trim_end = q(P.vocal_trim_end == null ? 600 : P.vocal_trim_end, 0, 600, 600); if (Q.vocal_trim_end < Q.vocal_trim_start) Q.vocal_trim_end = Q.vocal_trim_start;
+        Q.vocal_pitch = q(P.vocal_pitch, -12, 12, 0); Q.vocal_flags = q(P.vocal_flags, 0, 31, 0); Q.grid_mode = q(P.grid_mode, 0, 1, 0); Q.grit_mode = q(P.grit_mode, 0,2, 0); Q.screwed_speed = q(P.screwed_speed, 0, 2, 0);
+        Q.row_fx_send = Array.from({ length: 8 }, (_, i) => q((P.row_fx_send || [])[i], 0, 255, 0));
         return Q;
     };
     S.pack = P => {
@@ -36,6 +40,9 @@
         for (let p = 0; p < 5; p++) { for (let r = 0; r < 8; r++) for (let s = 0; s < 32; s++) b[o++] = P.pat[p][r][s] | 0; for (let s = 0; s < 32; s++) b[o++] = P.note[p][s] | 0; }
         b[o++] = P.kit | 0; b[o++] = P.melv | 0; b[o++] = P.meloct == null ? 4 : P.meloct | 0;
         for (let p = 0; p < 5; p++) for (let s = 0; s < 32; s++) b[o++] = P.mel[p][s] == null ? 255 : P.mel[p][s] | 0;
+        b[o++] = P.vocal_slot & 255; b[o++] = P.vocal_rate_mode & 255; b[o++] = P.vocal_trim_start & 255; b[o++] = (P.vocal_trim_start >> 8) & 255;
+        b[o++] = P.vocal_trim_end & 255; b[o++] = (P.vocal_trim_end >> 8) & 255; b[o++] = P.vocal_pitch & 255; b[o++] = P.vocal_flags & 255;
+        b[o++] = P.grid_mode & 255; b[o++] = P.grit_mode & 255; b[o++] = P.screwed_speed & 255; for (let i = 0; i < 8; i++) b[o++] = P.row_fx_send[i] & 255;
         const pay = o - (sz + 2); b[sz] = pay & 255; b[sz + 1] = pay >> 8; const c = S.crc(b, o); b[o++] = c & 255; b[o++] = (c >>> 8) & 255; b[o++] = (c >>> 16) & 255; b[o++] = c >>> 24; return b.slice(0, o);
     };
     /* returns {ok:0, proj} or {ok:code}: 1 too short, 2 bad magic, 3 version too new, 4 bad crc, 5 size mismatch / out of range */
@@ -47,9 +54,14 @@
         if (ver >= 2) { P.tape = b[o++]; P.bassv = b[o++]; } else { P.tape = 0; P.bassv = 255; }
         for (let p = 0; p < 5; p++) { for (let r = 0; r < 8; r++) for (let s2 = 0; s2 < 32; s2++) P.pat[p][r][s2] = b[o++]; for (let s2 = 0; s2 < 32; s2++) P.note[p][s2] = b[o++]; }
         if (ver >= 3) { P.kit = b[o++]; P.melv = b[o++]; P.meloct = b[o++]; for (let p = 0; p < 5; p++) for (let s2 = 0; s2 < 32; s2++) P.mel[p][s2] = b[o++]; }
+        if (ver >= 4) { P.vocal_slot = b[o++]; P.vocal_rate_mode = b[o++]; P.vocal_trim_start = b[o] | b[o + 1] << 8; o += 2; P.vocal_trim_end = b[o] | b[o + 1] << 8; o += 2; P.vocal_pitch = (b[o++] << 24) >> 24; P.vocal_flags = b[o++]; P.grid_mode = b[o++]; P.grit_mode = b[o++]; P.screwed_speed = b[o++]; for (let i = 0; i < 8; i++) P.row_fx_send[i] = b[o++]; }
         if (P.bpm < 40 || P.bpm > 240 || P.npat > 5 || P.chainlen > 16) return { ok: 5 };
         if (P.kit >= S.KITS) P.kit = 0; if (P.melv > 11) P.melv = 0; if (P.meloct < 2 || P.meloct > 5) P.meloct = 4;
         for (let p = 0; p < 5; p++) for (let s2 = 0; s2 < 32; s2++) if (P.mel[p][s2] >= S.MEL && P.mel[p][s2] !== 255) P.mel[p][s2] = 255;
+        if (P.vocal_slot !== 255 && P.vocal_slot > 3) P.vocal_slot = 255; if (P.vocal_rate_mode >= 4) P.vocal_rate_mode = 0;
+        if (P.vocal_trim_start > 600) P.vocal_trim_start = 600; if (P.vocal_trim_end > 600) P.vocal_trim_end = 600; if (P.vocal_trim_end < P.vocal_trim_start) P.vocal_trim_end = P.vocal_trim_start;
+        if (P.vocal_pitch < -12) P.vocal_pitch = -12; if (P.vocal_pitch > 12) P.vocal_pitch = 12; P.vocal_flags &= 0x1F;
+        if (P.grid_mode > 1) P.grid_mode = 0; if (P.grit_mode > 2) P.grit_mode = 0; if (P.screwed_speed > 2) P.screwed_speed = 0;
         return { ok: 0, proj: P };
     };
     /* ---------------- the integer drum synth (mirror of synth.h) */

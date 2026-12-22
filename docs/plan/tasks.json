@@ -4069,10 +4069,10 @@
       "depends": [
         "MS-4"
       ],
-      "status": "todo",
+      "status": "doing",
       "owner": "freebuff",
       "updated": "2026-12-22",
-      "notes": "Remaining Gemini handoff spec items not covered by MS-4: P1 gear features (triplets, grit mode, screwed speed playback, drum decay, roll, per-row fx sends UI), P2 Hollow campaign, P3 WAV renderer vocal rendering and editor/kit parity. Also real cart flash take storage and real mic verification on hardware."
+      "notes": "Claimed for P1 gear features pass: triplet grid, cowbell scale lock in MEL, 808 decay, roll/flam in SEQ, 12-bit/8-bit grit in MIX, screwed master speed on tempo+pitch, tape hiss/wobble/saturation, per-row Tape Dirt/Slapback sends in MIX; verify in headless DeSmuME."
     }
   ]
 }

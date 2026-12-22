@@ -156,7 +156,7 @@ int seq_step(void);
 int theme_used(const Theme *t);
 void theme_run(u16 *sub, void (*top)(void));
 const Theme *cast_theme(int id);
-int keyboard(u16 *fb, char *name, int maxlen, void (*top)(void));
+int keyboard(u16 *fb, char *name, int maxlen, const char *title, void (*top)(void));
 #define ICW_SAVE_SLOTS 3
 int save_scan_slots(void);
 int save_slot_valid(int slot);

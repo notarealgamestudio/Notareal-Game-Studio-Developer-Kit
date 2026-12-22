@@ -4011,6 +4011,26 @@
       "owner": "freebuff",
       "updated": "2026-12-22",
       "notes": "The Crypt Studio door (K_STUDIO) now opens studio.c: top screen is a night 3D room on the DS hardware (control-room window, red RECORDING lamp, mixing desk with LEDs that follow the eight rows, CRYPT STUDIO sign, mic, couch, rug, tape machine); bottom screen is the Memphis Sigil drum machine with the same synth.h, msig.h and groove_bank.h copied from ds/engine/sigil: 8 rows x 16 steps, five patterns A-E, four kits (GRAVEYARD, CASSETTE, HOLLOW, CLUB), 12 sounds rendered at first entry, M01 groove bank (GRV-/GRV+), CLEAR, RANDOM, swing, BPM +/- and the 808 BASS piano roll (OCT-/OCT+ root). Sound uses the town ARM7 mailbox on channels 0-7; playback is frame-paced at 900/bpm frames per 16th, the same tempo as the music ROM timer. Entering stops the street music, frees the town textures and sets night_dim 0; OUT, B or START stops the voices and rebuilds the district. Seen in headless DeSmuME (test build with WORLD_START_PX 32.5 / PZ -8.2): room + SEQ screen, PLAY (step highlight and row LEDs move), cell edits on KICK/SNR/CHAT, 808 BASS tab, bass note add, BPM 92->94, RANDOM, OUT back to the street, world still walks. Release ROM boots to the title card at frame 120 and the night street at 170. NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real stylus/pad; the samples are generated and sent but not heard. NOT DONE: saving studio tracks to SD or the cartridge, the melody/keys/tape tabs from the music ROM, interiors for the other buildings."
+    },
+    {
+      "id": "MS-3",
+      "phase": 8,
+      "title": "Memphis Sigil: The Hollow - Crypt Studio tracks (save, name and load eight .msig tracks)",
+      "start_from": [
+        "ds/engine/hollow/source/studio.c",
+        "ds/engine/hollow/source/ui.c",
+        "ds/engine/sigil/source/main.c"
+      ],
+      "deliverable": "ds/engine/hollow/source/studio.c + rebuilt ds/artifacts/memphis_sigil/hollow_world.nds",
+      "done_when": "In the emulator the FILES tab saves a track, renames it, resets with NEW TRACK and loads it back with its cells; screenshots logged",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-2"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-22",
+      "notes": "studio.c gains a FILES view (third tab after SEQ and 808 BASS) with eight track slots: each row shows the track name or EMPTY with its own SAVE and LOAD button, NEW TRACK resets to the default project, NAME opens the on-screen keyboard titled TRACK NAME, and the current project name is shown at the bottom right. Files use the music ROM format and path (fat:/MEMPHIS_SIGIL/PROJECTS/SONG_001..008.msig via ms_pack/ms_unpack, .tmp then verify then .bak, same as ds/engine/sigil), so tracks move between the music ROM and the Crypt Studio. Without SD (no DLDI) the eight slots still save and load for this run in RAM and the header reads THIS RUN ONLY instead of SD CARD. A loaded 32-step music ROM track reports LOADED - 16 STEP VIEW because the SEQ grid here is 16 steps. default_project now fills P.mel with MS_MEL_REST (was zero, which reads as a melody note on every step in the music ROM format). Header layout moved to make room for FILES: SEQ (2,0,32,15), 808 (36,0,40,15), KIT (78,0,32,15) with the kit name beside it or OCT-/OCT+ (78/114,0,34,15) with the root note, FILES (184,0,34,15), OUT (220,0,34,15). ui.c keyboard() now takes a title string (caw.c passes ENTER NICKNAME) and is given the real bottom-screen pointer because ui_back is off-screen and the keyboard never flips it. Seen in headless DeSmuME test build (WORLD_START_PX 32.5 / PZ -8.2): FILES list, CLAP cell added, SAVE row 1 (SAVED - THIS RUN ONLY), NAME keyboard typed HOLLOW, save row 1, NEW TRACK, LOAD row 1 -> HOLLOW loaded and the CLAP cell back in SEQ; OUT returns to the street. Release ROM 1,810,820 B md5 5f02db35bb4b4df67cbbfdd64e8953d4, title card at frame 120 and night street at 170; BSS ends 0x02328050 (about 360 KB spare). NOT VERIFIED: RG DS Plus, DraStic, sound by ear, real stylus/pad; the SD write/read path was not run (headless DeSmuME has no DLDI so fatInitDefault failed and the RAM fallback was used). NOT DONE: melody/keys/tape tabs, cartridge-chip track storage, interiors for the other buildings, car travel, save slot picker, more story."
     }
   ]
 }

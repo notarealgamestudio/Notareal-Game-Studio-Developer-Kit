@@ -340,7 +340,7 @@ static void top_full(void) { int z = zoom; zoom = 0; preview(); zoom = z; }
 
 static void open_special(int o)
 {
-    if (o == O_NAME) keyboard(ui_sub, caw_name, 16, top_full);
+    if (o == O_NAME) keyboard(ui_sub, caw_name, 16, "ENTER NICKNAME", top_full);
     if (o == O_THEME) theme_run(ui_sub, top_full);
 }
 

@@ -103,12 +103,12 @@ static const char *KROWS[4] = { "ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ.-'!", "01234
 #define KB_KEYH 21
 #define KB_BOTY (KB_Y0 + 4 * KB_PITCH)
 
-static void kb_draw(u16 *fb, const char *buf)
+static void kb_draw(u16 *fb, const char *buf, const char *title)
 {
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 24, 3 + y / 48, 7 + y / 20));
     for (int y = 0; y < 22; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(25 - y / 2, 3, 5));
     fill_rect(fb, 0, 22, 256, 24, RGB15(29, 23, 7));
-    draw_text_c(fb, font_big_bin, 128, 2, "ENTER NICKNAME", RGB15(31, 31, 31));
+    draw_text_c(fb, font_big_bin, 128, 2, title, RGB15(31, 31, 31));
     fill_rect(fb, 8, 27, 248, 51, RGB15(1, 1, 3));
     fill_rect(fb, 8, 50, 248, 51, RGB15(29, 23, 7));
     draw_text_c(fb, font_big_bin, 128, 30, buf, RGB15(31, 27, 10));
@@ -128,12 +128,12 @@ static void kb_draw(u16 *fb, const char *buf)
     draw_text_c(fb, font_ui_bin, 128, 177, "TAP THE KEYS. OK WHEN DONE.", RGB15(20, 21, 27));
 }
 
-int keyboard(u16 *fb, char *name, int maxlen, void (*top)(void))
+int keyboard(u16 *fb, char *name, int maxlen, const char *title, void (*top)(void))
 {
     char buf[24];
     strncpy(buf, name, sizeof buf - 1); buf[sizeof buf - 1] = 0;
     int n = strlen(buf), fresh = 1;
-    kb_draw(fb, buf);
+    kb_draw(fb, buf, title);
     while (1) {
         frame++;
         input_scan();
@@ -157,7 +157,7 @@ int keyboard(u16 *fb, char *name, int maxlen, void (*top)(void))
             }
             changed = 1; fresh = 0;
         }
-        if (changed) kb_draw(fb, buf);
+        if (changed) kb_draw(fb, buf, title);
         top();
         swiWaitForVBlank();
     }

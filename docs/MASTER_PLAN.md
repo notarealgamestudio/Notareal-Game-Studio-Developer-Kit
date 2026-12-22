@@ -204,3 +204,4 @@ WP-7.40 is the owner's video-ready sign-off. The per-game plans in `ds/docs/plan
 
 - **MS-1 Memphis Sigil: The Hollow open world** (done 2026-12-22): `ds/engine/hollow` from the ICW town code, 4 night districts, `ds/artifacts/memphis_sigil/hollow_world.nds`.
 - **MS-2 Memphis Sigil: Crypt Studio in the open world** (done 2026-12-22): `ds/engine/hollow/source/studio.c`; the `K_STUDIO` door opens a 3D studio room and the Memphis Sigil drum machine (8x16, four kits, five patterns, 808 bass), `hollow_world.nds` rebuilt.
+- **MS-3 Memphis Sigil: Crypt Studio tracks** (done 2026-12-22): FILES tab in the studio, eight `.msig` slots shared with the music ROM (`fat:/MEMPHIS_SIGIL/PROJECTS`), SAVE/LOAD, NAME keyboard, NEW TRACK, RAM fallback without SD; `hollow_world.nds` rebuilt.

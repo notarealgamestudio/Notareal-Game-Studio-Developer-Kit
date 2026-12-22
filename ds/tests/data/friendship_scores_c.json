@@ -1,0 +1,122 @@
+[
+{
+"q": 44,
+"fair": 560,
+"labor": 46,
+"pat": "alternating"
+},
+{
+"q": 53,
+"fair": 1085,
+"labor": 43,
+"pat": "name: MAY"
+},
+{
+"q": 54,
+"fair": 1410,
+"labor": 53,
+"pat": "name: MAY"
+},
+{
+"q": 56,
+"fair": 2015,
+"labor": 64,
+"pat": "chevron"
+},
+{
+"q": 53,
+"fair": 2970,
+"labor": 26,
+"pat": "alternating"
+},
+{
+"q": 53,
+"fair": 1415,
+"labor": 73,
+"pat": "name: MAY"
+},
+{
+"q": 50,
+"fair": 2040,
+"labor": 97,
+"pat": "name: MAYY"
+},
+{
+"q": 53,
+"fair": 1650,
+"labor": 52,
+"pat": "chevron"
+},
+{
+"q": 54,
+"fair": 2305,
+"labor": 60,
+"pat": "alternating"
+},
+{
+"q": 56,
+"fair": 4665,
+"labor": 80,
+"pat": "gradient"
+},
+{
+"q": 49,
+"fair": 1465,
+"labor": 61,
+"pat": "name: MAY"
+},
+{
+"q": 52,
+"fair": 2180,
+"labor": 102,
+"pat": "symmetric"
+},
+{
+"q": 41,
+"fair": 3410,
+"labor": 143,
+"pat": "alternating"
+},
+{
+"q": 52,
+"fair": 6780,
+"labor": 163,
+"pat": "name: MAY"
+},
+{
+"q": 51,
+"fair": 9300,
+"labor": 178,
+"pat": "gradient"
+},
+{
+"q": 48,
+"fair": 8585,
+"labor": 196,
+"pat": "chevron"
+},
+{
+"q": 47,
+"fair": 7970,
+"labor": 178,
+"pat": "alternating"
+},
+{
+"q": 53,
+"fair": 2135,
+"labor": 90,
+"pat": "gradient"
+},
+{
+"q": 57,
+"fair": 1440,
+"labor": 30,
+"pat": "gradient"
+},
+{
+"q": 51,
+"fair": 10315,
+"labor": 180,
+"pat": "chevron"
+}
+]

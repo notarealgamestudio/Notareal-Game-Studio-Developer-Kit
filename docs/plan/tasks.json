@@ -3771,6 +3771,208 @@
    "owner": "freebuff",
    "updated": "2026-12-22",
    "notes": ""
+  },
+  {
+   "id": "FB-1",
+   "phase": 8,
+   "title": "Friendship Bracelets: new DS engine base (logo, title, Friendship Square in 3D, follow camera)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Boots in the emulator; walk the whole square; screenshot logged",
+   "suggest": "freebuff",
+   "depends": [],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-2",
+   "phase": 8,
+   "title": "Friendship Bracelets: character creator and versioned save with backup copy",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Look and position survive power-off",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-3",
+   "phase": 8,
+   "title": "Friendship Bracelets: bracelet bench (touch designer, 3D preview, pattern and quality scoring)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "20 designs score the same as nrlife.js; saved design reloads",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-4",
+   "phase": 8,
+   "title": "Friendship Bracelets: Maya and the Beadheads (schedules, talk, gifts, relationship stages, gifted bracelet on the wrist)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Maya wears the gift after reload",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-1",
+    "FB-2"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-5",
+   "phase": 8,
+   "title": "Friendship Bracelets: chapter 1-2 (Bead Boulevard shops, rotating stock, inventory, first sale)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "New game to end of chapter 2 played through with no debug keys",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-3",
+    "FB-4"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-6",
+   "phase": 8,
+   "title": "Friendship Bracelets: business (stall, pricing, commissions, kiosk, boutique layout and staff)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Each stage reachable; no money soft-lock",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-5"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-7",
+   "phase": 8,
+   "title": "Friendship Bracelets: remaining six districts, all 52 people, gatherings and events",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Every door and district visited; memory and frame rate measured",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-5"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-8",
+   "phase": 8,
+   "title": "Friendship Bracelets: chapters 3-8, rivals, eight endings, home upgrades",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "All eight endings reached in the test run",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-6",
+    "FB-7"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-9",
+   "phase": 8,
+   "title": "Friendship Bracelets: editor tabs drive the new ROM (districts, people, dialogue, parts, rules, looks, music); timeline mode",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "A non-coder changes a person, a shop and a bead and sees it in the built ROM",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-1"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
+  },
+  {
+   "id": "FB-10",
+   "phase": 8,
+   "title": "Friendship Bracelets: polish (district music, effects, faces, clothing art, balance)",
+   "start_from": [
+    "docs/FRIENDSHIP_BRACELETS_PLAN.md",
+    "ds/kit/nrlife_data.js",
+    "ds/icw_source/source"
+   ],
+   "deliverable": "ds/engine/friendship + ROM",
+   "done_when": "Owner's playthrough on the RG DS Plus",
+   "suggest": "freebuff",
+   "depends": [
+    "FB-8",
+    "FB-9"
+   ],
+   "status": "todo",
+   "owner": "",
+   "updated": "2026-12-22",
+   "notes": ""
   }
  ]
 }

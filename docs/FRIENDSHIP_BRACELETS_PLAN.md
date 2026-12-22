@@ -1,0 +1,57 @@
+# Friendship Bracelets (DS): from bead-shop minigame to the game in the handoff
+
+Written after reading the repo at commit 04d2ba60. Spec: `Friendship_Bracelets_Claude_Developer_Handoff.docx`
+(the owner's source of truth; title, names, circles and districts stay as written).
+
+## 1. What exists today
+
+| Piece | Where | State |
+|---|---|---|
+| Shipped DS ROM | `ds/engine/bracelet` (332-line `main.c`) | Menu-driven bead shop: buy, fill 12 slots, sell, 28 days. No town, no walking, no save. This is the placeholder. |
+| Life-sim rules | `ds/kit/nrlife.js`, `nrlife_ui.js` | PC/browser only: calendar, schedules, relationships, gifts, design scoring, skills, shops, business stages, commissions, chapters, endings |
+| Content | `ds/kit/nrlife_data.js`, `nrlifeedit.js` | 8 districts, 54 buildings, 52 people, 305 parts, 150 patterns; editable in the Bracelet tab |
+| "3D town" export | `ds/engine/world3d` | Walkable boxes and standing people; no dialogue, shop or bench triggers |
+| `ds/engine/life3d` | "Tiny Town" | A different five-building game. `nrenginekit.js` labels it as the Friendship Bracelets town, which is wrong |
+| Proven DS town engine | `ds/icw_source/source` | `world.c`, `rooms.c`, `interior.c`, `story.c`, `save.c`, talk menus with gifts and friends, character creator (`caw.c`) |
+
+`test_life`, `test_life_handoff`, `test_bracelet` and `test_bracelet_edit` pass (Node only). No ROM was built or
+booted while writing this plan.
+
+**The gap is the DS game, not the design.** Most content and rules exist in JavaScript and never reach the cartridge.
+
+## 2. Approach
+
+1. New engine folder `ds/engine/friendship`, started from the ICW town, interior, talk, story, creator and save code.
+   Leave ICW itself untouched. Do not build on `world3d` or `life3d`.
+2. Export the existing content into data sections of the ROM, so every table stays editable in the kit with no code.
+3. Port the rules in `nrlife.js` to C one system at a time. The JS stays as the reference: same seed and same
+   actions must give the same results.
+4. Keep `ds/engine/bracelet` as a shared minigame (the market-stall rush) that other games can host.
+
+## 3. Work packages (in order)
+
+| ID | Build | Done when |
+|---|---|---|
+| FB-1 Base | New engine from ICW code; NOTAREAL logo (skippable, title within about 2 s); Friendship Square in 3D; follow camera | Boots in the emulator; walk the whole square; screenshot logged |
+| FB-2 Creator + save | Skin, face, eyes, hair, clothes, shoes, accessories, makeup, nails, earrings, glasses, proportions; versioned save with backup copy | Look and position survive power-off |
+| FB-3 Bench | Touch designer: base, length, drag beads, clasp, pendant; rotating 3D preview on top; pattern and quality scoring | 20 designs score the same as `nrlife.js`; saved design reloads |
+| FB-4 People | Maya plus Beadheads: schedules, talk, gifts, relationship values and stages, gifted bracelet visible on the wrist | Maya wears the gift after reload |
+| FB-5 Chapter 1-2 | Bead Boulevard with enterable shops, rotating stock, inventory, first sale | New game to end of chapter 2 played through with no debug keys |
+| FB-6 Business | Stall, pricing, commissions, kiosk, boutique layout and staff | Each stage reachable; no money soft-lock |
+| FB-7 Town | Remaining six districts, all 52 people, gathering, weekly and seasonal events | Every door and district visited; memory and frame rate measured |
+| FB-8 Story | Chapters 3-8, rivals, eight endings, home upgrades | All eight endings reached in the test run |
+| FB-9 Kit | Editor tabs drive the new ROM (districts, people, dialogue, parts, rules, looks, music); engine-only workspace; timeline mode | A non-coder changes a person, a shop and a bead and sees it in the built ROM |
+| FB-10 Polish | District music, sound effects, faces, clothing art, balance | Owner's playthrough on the RG DS Plus |
+
+FB-1 to FB-5 are the first playable vertical slice. It is not to be called the finished game.
+
+## 4. Risks and checks
+
+- Memory: load one district at a time; simulate only the people in it, derive the rest from schedules.
+- 305 parts and 150 patterns: store as compact tables, draw parts from shared shapes plus palettes.
+- Dialogue: audit what `nrlife_data.js` holds before FB-4; 20 major characters need their own lines.
+- Gap against spec: it asks for 50+ named people (52 exist) and 300+ parts (305 exist); 100+ commissions and
+  30+ events still need counting.
+- Use the ROM data library for movement and camera values, and record which entries were used.
+- Every problem and fix goes into `ds/kit/nrknowledge.js` for Joy; every step into `docs/SESSION_LOG.md`.
+- Source for the engine is committed with each ROM. Add FB-1 to FB-10 to `docs/plan/tasks.json` before starting.

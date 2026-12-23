@@ -148,7 +148,123 @@ static void gl_prop_at(int k, int cx, int cy)
     }
 }
 
-/* ---------- shops and offices: shaded box + roof slab, textured storefront bays, door, upper windows, sign ---------- */
+/* ---------- painted sky: gradient dome bands, cloud billboards and Mount Rainier, drawn without fog ---------- */
+static float g_ang_diff(float a, float b)
+{
+    float d = a - b;
+    while (d > 3.1415927f) d -= 6.2831853f;
+    while (d < -3.1415927f) d += 6.2831853f;
+    return d;
+}
+static float g_rainier_h(float t)
+{
+    float a = 1.0f - f_abs((t - 0.08f) / 0.92f); if (a <= 0.02f) return 0.0f;
+    float h = 46.0f * a * (0.58f + 0.42f * a);
+    h += a * (2.2f * f_sin(t * 9.0f + 0.6f) + 1.4f * f_sin(t * 23.0f + 1.7f));
+    return h > 1.0f ? h : 1.0f;
+}
+#define G_SKY_R 140.0f
+static void gl_sky(void)
+{
+    float hyaw = f_atan2(Fx, Fz), half_fov = 0.576f;       /* horizontal half field of view (52 deg vertical, 4:3) */
+    int br[6], bg[6], bb[6]; float yb[6];
+    static const float ELEV[6] = { -6.0f, 0.0f, 4.0f, 9.0f, 15.0f, 24.0f };
+    for (int i = 0; i < 6; i++)
+    {
+        float t = ELEV[i] / 24.0f; if (t < 0) t = 0; if (t > 1) t = 1; t = t * t * (3.0f - 2.0f * t);
+        br[i] = g_comb(FOG_R, sk[0], t); bg[i] = g_comb(FOG_G, sk[1], t); bb[i] = g_comb(FOG_B, sk[2], t);
+        float s = f_sin(ELEV[i] * 0.0174533f), c = f_cos(ELEV[i] * 0.0174533f);
+        yb[i] = camy + G_SKY_R * s / c;
+    }
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));     /* sky: no fog */
+    /* sky wall: 12 chord segments of a 140 m cylinder around the camera, bands from below the horizon up to 24 deg */
+    float hw = G_SKY_R * 0.267949f;
+    for (int s = 0; s < 12; s++)
+    {
+        float a = s * 0.5235988f + 0.2617994f;
+        if (f_abs(g_ang_diff(a, hyaw)) > half_fov + 0.36f) continue;
+        float dx = f_sin(a), dz = f_cos(a), tx = f_cos(a) * hw, tz = -f_sin(a) * hw;
+        glPushMatrix();
+        glTranslatef(dx * G_SKY_R * GSC, (30.0f - camy) * GSC, dz * G_SKY_R * GSC);
+        glBegin(GL_QUADS);
+        for (int i = 0; i < 5; i++)
+        {
+            g_rgb(br[i + 1], bg[i + 1], bb[i + 1]); gv(-tx, yb[i + 1] - 30.0f, -tz); gv(tx, yb[i + 1] - 30.0f, tz);
+            g_rgb(br[i], bg[i], bb[i]); gv(tx, yb[i] - 30.0f, tz); gv(-tx, yb[i] - 30.0f, -tz);
+        }
+        glEnd();
+        glPopMatrix(1);
+    }
+    /* clouds: 10 flat billboards at 116 m, shaded underside, pink at dusk, grey-blue at night */
+    if (night_f < 0.85f)
+    {
+        float df = dusk_f, nk = 1.0f - 0.55f * night_f;
+        int c0r = g_comb(31, 31, df), c0g = g_comb(31, 20, df), c0b = g_comb(31, 16, df);
+        int c1r = g_comb(27, 30, df), c1g = g_comb(28, 18, df), c1b = g_comb(30, 16, df);
+        int c2r = g_comb(21, 22, df), c2g = g_comb(23, 14, df), c2b = g_comb(28, 18, df);
+        c0r = (int)(c0r * nk); c0g = (int)(c0g * nk); c0b = (int)(c0b * nk + 4 * night_f);
+        c1r = (int)(c1r * nk); c1g = (int)(c1g * nk); c1b = (int)(c1b * nk + 4 * night_f);
+        c2r = (int)(c2r * nk); c2g = (int)(c2g * nk); c2b = (int)(c2b * nk + 4 * night_f);
+        const float RC = 116.0f;
+        for (int c = 0; c < 10; c++)
+        {
+            float ca = c * 0.6283f + 0.42f, cw = 24.0f + (float)((c * 11) % 22);
+            if (f_abs(g_ang_diff(ca, hyaw)) > half_fov + cw * 0.5f / RC + 0.12f) continue;
+            float ce = (5.0f + (float)((c * 17 + 3) % 11)) * 0.0174533f, ch = cw * 0.42f;
+            float cyw = camy + RC * f_sin(ce) / f_cos(ce);
+            float rx = f_cos(ca) * cw * 0.5f, rz = -f_sin(ca) * cw * 0.5f;
+            glPushMatrix();
+            glTranslatef(f_sin(ca) * RC * GSC, (cyw - camy) * GSC, f_cos(ca) * RC * GSC);
+            glBegin(GL_QUADS);
+            /* underside */
+            g_rgb(c2r, c2g, c2b);
+            gv(-rx, -0.50f * ch, -rz); gv(rx, -0.50f * ch, rz); gv(rx, -0.10f * ch, rz); gv(-rx, -0.10f * ch, -rz);
+            /* middle bank */
+            g_rgb(c1r, c1g, c1b);
+            gv(-rx * 0.80f, -0.16f * ch, -rz * 0.80f); gv(rx * 0.80f, -0.16f * ch, rz * 0.80f); gv(rx * 0.80f, 0.24f * ch, rz * 0.80f); gv(-rx * 0.80f, 0.24f * ch, -rz * 0.80f);
+            /* sunlit top */
+            g_rgb(c0r, c0g, c0b);
+            gv(-rx * 0.46f, 0.16f * ch, -rz * 0.46f); gv(rx * 0.46f, 0.16f * ch, rz * 0.46f); gv(rx * 0.46f, 0.50f * ch, rz * 0.46f); gv(-rx * 0.46f, 0.50f * ch, -rz * 0.46f);
+            glEnd();
+            glPopMatrix(1);
+        }
+    }
+    /* Mount Rainier: snow-capped silhouette 130 m away at world azimuth 0.9 rad */
+    {
+        float ma = 0.9f;
+        if (f_abs(g_ang_diff(ma, hyaw)) < half_fov + 0.58f)
+        {
+            const float MR = 130.0f, MW = 60.0f;
+            float dirx = f_sin(ma), dirz = f_cos(ma), tgx = f_cos(ma), tgz = -f_sin(ma);
+            int rk_r = (int)(11 + (4 - 11) * night_f), rk_g = (int)(14 + (5 - 14) * night_f), rk_b = (int)(22 + (12 - 22) * night_f);
+            int sn_r = (int)(30 + (12 - 30) * night_f), sn_g = (int)(30 + (13 - 30) * night_f), sn_b = (int)(31 + (18 - 31) * night_f);
+            int lo_r = g_comb(rk_r, FOG_R, 0.72f), lo_g = g_comb(rk_g, FOG_G, 0.72f), lo_b = g_comb(rk_b, FOG_B, 0.72f);
+            int hi_r = g_comb(rk_r, FOG_R, 0.40f), hi_g = g_comb(rk_g, FOG_G, 0.40f), hi_b = g_comb(rk_b, FOG_B, 0.40f);
+            int sf_r = g_comb(sn_r, FOG_R, 0.30f), sf_g = g_comb(sn_g, FOG_G, 0.30f), sf_b = g_comb(sn_b, FOG_B, 0.30f);
+            glPushMatrix();
+            glTranslatef(dirx * MR * GSC, -camy * GSC, dirz * MR * GSC);
+            glBegin(GL_QUADS);
+            for (int i = 0; i < 16; i++)
+            {
+                float t0 = -1.0f + i * 0.125f, t1 = t0 + 0.125f;
+                float h0 = g_rainier_h(t0), h1 = g_rainier_h(t1);
+                float x0 = t0 * MW, x1 = t1 * MW;
+                float line = 19.0f + 3.0f * f_sin(t0 * 13.0f);
+                int t0r = h0 > line ? sf_r : hi_r, t0g = h0 > line ? sf_g : hi_g, t0b = h0 > line ? sf_b : hi_b;
+                int t1r = h1 > 19.0f + 3.0f * f_sin(t1 * 13.0f) ? sf_r : hi_r, t1g = h1 > 19.0f + 3.0f * f_sin(t1 * 13.0f) ? sf_g : hi_g, t1b = h1 > 19.0f + 3.0f * f_sin(t1 * 13.0f) ? sf_b : hi_b;
+                g_rgb(lo_r, lo_g, lo_b);
+                gv(x0 * tgx, -4.0f, x0 * tgz); gv(x1 * tgx, -4.0f, x1 * tgz);
+                g_rgb(t1r, t1g, t1b); gv(x1 * tgx, h1, x1 * tgz);
+                g_rgb(t0r, t0g, t0b); gv(x0 * tgx, h0, x0 * tgz);
+            }
+            glEnd();
+            glPopMatrix(1);
+        }
+    }
+    gl_polyfmt(31);
+}
+
+/* ---------- shops and offices: brick box walls + roof slab, textured storefront bays, door, upper windows, sign ---------- */
 static void gl_building(int bi)
 {
     const bld_t *b = &blds[bi]; int f = b->fac;
@@ -166,7 +282,20 @@ static void gl_building(int bi)
     int rr = FAC_ROOF[f][0] / 8, rg = FAC_ROOF[f][1] / 8, rb = FAC_ROOF[f][2] / 8;
     glPushMatrix();
     glTranslatef((cx - camx) * GSC, -camy * GSC, (cz - camz) * GSC);
-    g_boxl(-hx, 0, -hz, hx, h, hz, cr, cg, cb);
+    /* brick side/back walls in the building colour (neutral brick texture, 2 m per repeat) */
+    {   float wu = w * 32.0f, du = d * 32.0f, vh = h * 32.0f;
+        g_bind(gtex_wall);
+        glBegin(GL_QUADS);
+        g_rgb((int)(cr * 9 / 10 * G_AMB), (int)(cg * 9 / 10 * G_AMB), (int)(cb * 9 / 10 * G_AMB));   /* north */
+        gt(0, vh); gv(hx, 0, -hz); gt(wu, vh); gv(-hx, 0, -hz); gt(wu, 0); gv(-hx, h, -hz); gt(0, 0); gv(hx, h, -hz);
+        g_rgb((int)(cr * 8 / 10 * G_AMB), (int)(cg * 8 / 10 * G_AMB), (int)(cb * 8 / 10 * G_AMB));   /* west */
+        gt(0, vh); gv(-hx, 0, -hz); gt(du, vh); gv(-hx, 0, hz); gt(du, 0); gv(-hx, h, hz); gt(0, 0); gv(-hx, h, -hz);
+        g_rgb((int)(cr * 9 / 10 * G_AMB), (int)(cg * 9 / 10 * G_AMB), (int)(cb * 9 / 10 * G_AMB));   /* east */
+        gt(0, vh); gv(hx, 0, hz); gt(du, vh); gv(hx, 0, -hz); gt(du, 0); gv(hx, h, -hz); gt(0, 0); gv(hx, h, hz);
+        g_rgb((int)(cr * G_AMB), (int)(cg * G_AMB), (int)(cb * G_AMB));                               /* south, behind the facade bays */
+        gt(0, vh); gv(-hx, 0, hz); gt(wu, vh); gv(hx, 0, hz); gt(wu, 0); gv(hx, h, hz); gt(0, 0); gv(-hx, h, hz);
+        glEnd();
+    }
     g_boxl(-hx - 0.25f, h, -hz - 0.25f, hx + 0.25f, h + 0.35f, hz + 0.25f, rr, rg, rb);
     /* storefront: one facade texture bay per 6 m cell on the south face */
     int tr, tg, tb; g_day_tint(&tr, &tg, &tb);
@@ -242,7 +371,21 @@ static void gl_house(int hi)
     static const unsigned char HW[4][3] = { { 200, 190, 160 }, { 150, 170, 190 }, { 190, 150, 140 }, { 170, 190, 160 } };
     glPushMatrix();
     glTranslatef((cx - camx) * GSC, -camy * GSC, (cz - camz) * GSC);
-    g_boxl(-hw, 0, -hd, hw, EH, hd, HW[v][0] / 8, HW[v][1] / 8, HW[v][2] / 8);
+    /* clapboard siding walls in the house colour (neutral siding texture, 2 m per repeat) */
+    {   int sr = HW[v][0] / 8, sg = HW[v][1] / 8, sb = HW[v][2] / 8;
+        float wu = hw * 64.0f, du = hd * 64.0f, vh = EH * 32.0f;
+        g_bind(gtex_siding);
+        glBegin(GL_QUADS);
+        g_rgb((int)(sr * 9 / 10 * G_AMB), (int)(sg * 9 / 10 * G_AMB), (int)(sb * 9 / 10 * G_AMB));   /* north */
+        gt(0, vh); gv(hw, 0, -hd); gt(wu, vh); gv(-hw, 0, -hd); gt(wu, 0); gv(-hw, EH, -hd); gt(0, 0); gv(hw, EH, -hd);
+        g_rgb((int)(sr * 8 / 10 * G_AMB), (int)(sg * 8 / 10 * G_AMB), (int)(sb * 8 / 10 * G_AMB));   /* west */
+        gt(0, vh); gv(-hw, 0, -hd); gt(du, vh); gv(-hw, 0, hd); gt(du, 0); gv(-hw, EH, hd); gt(0, 0); gv(-hw, EH, -hd);
+        g_rgb((int)(sr * 9 / 10 * G_AMB), (int)(sg * 9 / 10 * G_AMB), (int)(sb * 9 / 10 * G_AMB));   /* east */
+        gt(0, vh); gv(hw, 0, hd); gt(du, vh); gv(hw, 0, -hd); gt(du, 0); gv(hw, EH, -hd); gt(0, 0); gv(hw, EH, hd);
+        g_rgb((int)(sr * G_AMB), (int)(sg * G_AMB), (int)(sb * G_AMB));                               /* south, behind the house front */
+        gt(0, vh); gv(-hw, 0, hd); gt(wu, vh); gv(hw, 0, hd); gt(wu, 0); gv(hw, EH, hd); gt(0, 0); gv(-hw, EH, hd);
+        glEnd();
+    }
     /* gable roof: two slopes along x, ridge over z = 0 at height RH */
     g_bind(0);
     {
@@ -289,6 +432,7 @@ static void scene_render(void)
     night_on_ = night_f > 0.25f;
     glClearColor(FOG_R > 31 ? 31 : FOG_R, FOG_G > 31 ? 31 : FOG_G, FOG_B > 31 ? 31 : FOG_B, 31);
     gl_polyfmt(31);
+    gl_sky();
     unsigned pt0 = G_TNOW();
     gl_ground();
     dbg_pt_gr = (unsigned short)(G_TNOW() - pt0); pt0 = G_TNOW();

@@ -449,6 +449,9 @@ static void interior_update(unsigned kd, unsigned kh, int sx, int sy)
     }
 }
 static void flat3(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { abox((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, r, g, b); }
+#ifdef STORE_DS_GL
+#include "st_gl_room.h"
+#endif
 static void render_room(void)
 {
     memset(zb, 0, sizeof zb); int fr = 20, fg = 20, fb = 18, wr = 25, wg = 24, wbl = 22, th = room;
@@ -461,13 +464,16 @@ static void render_room(void)
     G_AMB = 1.0f; glClearColor(1, 1, 3, 31); gl_polyfmt(31);
 #endif
     FOG_R = FOG_G = FOG_B = 2; FOGK = 0.003f; cam_set(ROOM_W / 2, 9.2f, ROOM_D + 8.0f, PI_H, -0.62f);
-#ifdef STORE_DS_GL
-    /* close the room with a ceiling so the camera (looking down from above the back wall) never sees past the walls */
-    quad3(v3(0, 4.2f, ROOM_D), v3(ROOM_W, 4.2f, ROOM_D), v3(ROOM_W, 4.2f, 0), v3(0, 4.2f, 0), RGB15(fr, fg, fb));
-#endif
+    /* GL mode has no ceiling slab: the camera looks down into the open-front room (dollhouse cutaway) so the back
+     * wall, windows, shelves and cabinets all stay visible; the non-GL path below keeps its painted layout. */
+#ifndef STORE_DS_GL
     for (int j = 0; j < (int)ROOM_D; j++) for (int i = 0; i < (int)ROOM_W; i++) { int k = (i + j) & 1; g_noz = 1; quad3(v3((float)i, 0, (float)j), v3((float)i, 0, j + 1.0f), v3(i + 1.0f, 0, j + 1.0f), v3(i + 1.0f, 0, (float)j), RGB15(fr + k, fg + k, fb + k)); g_noz = 0; }
+#endif
     quad3(v3(0, 0, 0), v3(ROOM_W, 0, 0), v3(ROOM_W, 4.2f, 0), v3(0, 4.2f, 0), RGB15(wr, wg, wbl)); quad3(v3(0, 0, ROOM_D), v3(0, 0, 0), v3(0, 4.2f, 0), v3(0, 4.2f, ROOM_D), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10)); quad3(v3(ROOM_W, 0, 0), v3(ROOM_W, 0, ROOM_D), v3(ROOM_W, 4.2f, ROOM_D), v3(ROOM_W, 4.2f, 0), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10));
     flat3(0, 3.9f, 0, ROOM_W, 4.2f, 0.1f, wr * 3 / 4, wg * 3 / 4, wbl * 3 / 4); flat3(ROOM_W / 2 - 1.4f, 0, ROOM_D - 0.1f, ROOM_W / 2 + 1.4f, 0.03f, ROOM_D + 0.4f, 24, 5, 5);        /* trim and the exit mat */
+#ifdef STORE_DS_GL
+    gl_room_furniture(th, fr, fg, fb, wr, wg, wbl);
+#else
     for (int w = 0; w < 3; w++) flat3(2 + w * 4.2f, 1.6f, 0.02f, 4 + w * 4.2f, 3.2f, 0.06f, 12, 20, 29);
     if (th == 1) {
         for (int r = 0; r < 3; r++) { float z = 2.5f + r * 2.2f - 0.9f; flat3(1.5f, 0, z - 0.35f, 8.5f, 1.7f, z + 0.35f, 22, 22, 24); for (int k = 0; k < 7; k++) flat3(1.7f + k, 0.4f + (k & 1) * 0.6f, z - 0.42f, 2.5f + k, 0.75f + (k & 1) * 0.6f, z + 0.42f, (k * 37 % 10) * 3 + 4, (k * 53 % 10) * 3 + 4, (k * 71 % 10) * 3 + 4); }
@@ -482,6 +488,7 @@ static void render_room(void)
     else if (th == R_LOFT) { flat3(1, 0, 6, 5, 0.6f, 8, 10, 12, 18); flat3(9, 0, 1, 13, 0.9f, 3, 6, 6, 7); flat3(9.5f, 0.9f, 1.2f, 10.5f, 1.3f, 2, 4, 4, 5); flat3(5, 0, 1, 8, 1.4f, 1.6f, 4, 4, 6); }
     else flat3(9, 0, 3, 12.5f, 1.1f, 4, 16, 12, 9);
     if (th >= 200 && th < 300) { flat3(1, 0, 1, 4, 0.7f, 3, 24, 12, 8); flat3(10, 0, 5, 13, 0.5f, 7, 10, 8, 6); }
+#endif /* STORE_DS_GL */
     FOGK = 0.0f;
     draw_person(ix, iz, iyaw, ianim, ispeed, &L_AUSTIN, 0);
     const char *o = room_owner(th); const Look *lk;

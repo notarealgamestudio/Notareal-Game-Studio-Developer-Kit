@@ -35,12 +35,18 @@ static int g_fog_on = 1;
 #include "facade_bin.h"
 #include "sign_bin.h"
 #include "house_bin.h"
+#include "wall_bin.h"
+#include "siding_bin.h"
+#include "floor_bin.h"
+#include "products_bin.h"
+#include "arcade_bin.h"
 
 #define GTEX_FAC_SZ 8704        /* 512-byte palette + 128*64 texels */
 #define GTEX_SIGN_SZ 2080       /* 32-byte palette + 128*32 4bpp */
 #define GTEX_HOUSE_SZ 4128      /* 32-byte palette + 128*64 4bpp */
 
 static int gtex_ga, gtex_gb, gtex_fac[FACADES], gtex_sign[FACADES], gtex_house[4];
+static int gtex_wall, gtex_siding, gtex_floor, gtex_products, gtex_arcade;   /* brick, clapboard, vinyl tiles, shelf strip, arcade screen */
 static int g_bound = -1;        /* texture currently bound in the GL state (skips repeated glBindTexture calls) */
 static inline void g_bind(int t) { if (g_bound != t) { g_bound = t; glBindTexture(0, t); } }
 
@@ -67,6 +73,11 @@ static void gl_tex_init(void)
     for (int f = 0; f < FACADES; f++) gtex_fac[f] = g_tex8(facade_bin + f * GTEX_FAC_SZ, 128, 64);
     for (int f = 0; f < FACADES; f++) gtex_sign[f] = g_tex4(sign_bin + f * GTEX_SIGN_SZ, 128, 32);
     for (int v = 0; v < 4; v++) gtex_house[v] = g_tex4(house_bin + v * GTEX_HOUSE_SZ, 128, 64);
+    gtex_wall = g_tex8(wall_bin, 64, 64);
+    gtex_siding = g_tex8(siding_bin, 64, 64);
+    gtex_floor = g_tex8(floor_bin, 64, 64);
+    gtex_products = g_tex8(products_bin, 128, 32);
+    gtex_arcade = g_tex4(arcade_bin, 32, 32);
     glBindTexture(0, 0); g_bound = -1;
 }
 
@@ -106,6 +117,7 @@ static inline void g_rgb(int r, int g, int b)
     glColor3b((u8)(r << 3), (u8)(g << 3), (u8)(b << 3));
 }
 static inline void g_rgbv(u16 col) { g_rgb(col & 31, (col >> 5) & 31, (col >> 10) & 31); }
+static inline int g_comb(int a, int b, float k) { int v = (int)(a + (b - a) * k + 0.5f); return v < 0 ? 0 : v > 31 ? 31 : v; }
 static inline void gv(float x, float y, float z) { glVertex3v16(floattov16(x * GSC), floattov16(y * GSC), floattov16(z * GSC)); }
 /* camera-relative vertex for the small world objects (actors, props): x,y,z are world metres, the camera is the
  * modelview origin, and the object is culled to stay inside the +-8 unit (64 m) v16 range. No matrix push needed. */

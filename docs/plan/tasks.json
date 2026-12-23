@@ -4155,6 +4155,27 @@
       "owner": "freebuff",
       "updated": "2026-12-23",
       "notes": "2026-12-23 done: new source/st_gl.h + source/st_gl_scene.h (libnds GL: ground atlases, storefront/sign/house textures from tools/gen_ds_art.py -> data/*.bin, buildings, houses, props/trees, cuboid actors at camera-relative vertices, hardware fog, day/night tint and lit windows), Makefile BINDIRS := data + -DSTORE_DS_GL, old software draw code kept behind #ifndef STORE_DS_GL. ROM 559,728 B md5 b154fb6103805ef1442ab4ed4effc57f. Probe 38/38 PASS; tour 0.46 frames/vblank (about 2.1 vblanks/frame at the road view, was 6.6 on the first working GL build and about 4 on the old software renderer at 128x96). Speed pass: single frustum-culled ground pass, actor LOD, texture-bind tracking, panel cache + DMA, h_steps cap 2. Not verified: RG DS Plus/DraStic/real hardware, sound, frame rate on hardware, EEPROM/SD save across power cycle. Limits: flat-colour sky (no clouds/Rainier on 3D screen), plain building side walls, interiors still the old flat boxes."
+    },
+    {
+      "id": "WP-7.166",
+      "phase": 7,
+      "title": "Convenience Store DS: 3D art polish (painted sky with clouds and Mount Rainier, brick/siding walls, tiled 3D interiors)",
+      "start_from": [
+        "ds/engine/storeds/source/st_gl_scene.h",
+        "ds/engine/storeds/source/st_gl_room.h",
+        "ds/engine/storeds/source/store_game.h",
+        "ds/engine/storeds/tools/gen_ds_art.py"
+      ],
+      "deliverable": "Polish the DS hardware 3D look: painted gradient sky with clouds and Mount Rainier on the 3D screen, brick/siding textures on building and house side walls, and richer 3D interiors (tiled floors, 3D shelves with products and counters), then rebuild the ROM, refresh the screenshots/artifact and docs",
+      "done_when": "storeds builds into nr_storeds.nds; probe passes; tour and look screenshots show the sky, Rainier, brick/siding walls, tiled interiors with shelves/counters; frame rate unchanged; host.c still compiles; artifact, docs and knowledge updated",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.165"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-23",
+      "notes": "2026-12-23 done: gen_ds_art.py adds wall.bin (64x64 brick), siding.bin (64x64 clapboard), floor.bin (64x64 vinyl tiles), products.bin (128x32 shelf strip), arcade.bin (32x32 4bpp screen); st_gl.h loads them as gtex_wall/siding/floor/products/arcade. st_gl_scene.h: gl_sky() draws gradient dome bands (FOG horizon -> sk zenith, day/dusk/night), 10 cloud billboards and Mount Rainier at azimuth 0.9 rad, 130 m, snow line ~19 m, no fog, culled by camera yaw; gl_building/gl_house walls are textured brick/clapboard tinted by the building/house colour. New st_gl_room.h: tiled floor, baseboards, ceiling light panels, sky-gradient windows for every room; Quick Mart 3D gondola shelves with product strips, checkout counter with belt/register, produce crates, glass-door fridge, sign; Holo Hits 4 arcade cabinets with pixel-art screens, neon strips, prize counter, bench; richer 3D pieces for the other rooms. render_room GL path drops the opaque ceiling slab so the back wall, windows and furniture are visible. ROM 593,520 B md5 c4fa258bb06b3b25b4dcf0dbc7c43eee. Probe OK; tour 0.46 frames/vblank (2.14 vbl/frame, unchanged); new ds/tests/store_ds_look.py shots. Not verified: real hardware/DraStic, frame rate on hardware, rooms other than Quick Mart and Holo Hits not screenshot-checked one by one."
     }
   ]
 }

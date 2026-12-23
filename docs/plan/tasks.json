@@ -4133,6 +4133,28 @@
       "owner": "freebuff",
       "updated": "2026-12-23",
       "notes": "Done in headless DeSmuME. main.c: look_set_toon() fills toon_tab (3 bands 17/25/31 scaled by the preset ambient), glSetToonTable, glLight 0/1, outline colours (dark ink, warm player id 9, violet boss id 20), hardware fog colour and reversed density table with glFogShift(4)/glFogOffset(50); draw_person()/m_prism/m_seg/m_tri builds the low-poly hero, Stevie and Old Man Steve with face cards (tex_face_ash/stevie/steve.bin) and a 64x64 colour swatch atlas (tex_actor.bin) because DS toon multiplies band x texel colour; OAM overlay (overlay_init/overlay_draw) shows P/V/F on top screen toggled by a rising-edge L+R chord in step(). ROM ds/engine/stevie3d/nr_stevie3d.nds 516,208 B. Seen: hero model with green tunic, brown hair, face, boots and warm outline; toon banding, tree outlines, fog on far ridge; counter P1493 V5452 F15 at spawn toggle. gfx_check.py all checks pass (toon was removed from terrain/trees/Hollow batches because toon band replaced their baked colours and failed the grass/crown colour checks). Not verified: RG DS Plus, DraStic, real hardware, sound, FPS on hardware. Not done from Claude's suggestions: repo size cleanup (release zips/CI, root images, history rewrite), ROM data blocks, main.c split, 2D sky/mountain layers, enemy/boss models, AA (libnds: conflicts with edge marking)."
+    },
+    {
+      "id": "WP-7.165",
+      "phase": 7,
+      "title": "Convenience Store DS: hardware 3D overhaul (libnds GL open world like ICW, native 256x192, speed pass)",
+      "start_from": [
+        "ds/engine/storeds/source/main.c",
+        "ds/engine/storeds/source/store_game.h",
+        "ds/engine/storeds/source/store_core.h",
+        "ds/engine/storeds/source/store.c",
+        "ds/engine/storeds/Makefile"
+      ],
+      "deliverable": "Replace the 128x96 software rasteriser in the DS build with the DS 3D hardware (libnds GL, same technique as ICW): textured ground/storefronts/signs/houses from generated paletted textures, 3D low-poly people/cars/props/trees, hardware fog, follow camera, bottom-screen mode-5 panel with cached redraw, and a speed pass so the open world runs near 30 frames/s in the emulator timer; story/save/arcade/touch unchanged",
+      "done_when": "storeds builds with BlocksDS into nr_storeds.nds; headless DeSmuME probe passes all checks; tour screenshots show the textured 3D town day/night and the timer profile is about 2 vblanks/frame; host.c still compiles; artifact, docs and knowledge updated",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.153"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-23",
+      "notes": "2026-12-23 done: new source/st_gl.h + source/st_gl_scene.h (libnds GL: ground atlases, storefront/sign/house textures from tools/gen_ds_art.py -> data/*.bin, buildings, houses, props/trees, cuboid actors at camera-relative vertices, hardware fog, day/night tint and lit windows), Makefile BINDIRS := data + -DSTORE_DS_GL, old software draw code kept behind #ifndef STORE_DS_GL. ROM 559,728 B md5 b154fb6103805ef1442ab4ed4effc57f. Probe 38/38 PASS; tour 0.46 frames/vblank (about 2.1 vblanks/frame at the road view, was 6.6 on the first working GL build and about 4 on the old software renderer at 128x96). Speed pass: single frustum-culled ground pass, actor LOD, texture-bind tracking, panel cache + DMA, h_steps cap 2. Not verified: RG DS Plus/DraStic/real hardware, sound, frame rate on hardware, EEPROM/SD save across power cycle. Limits: flat-colour sky (no clouds/Rainier on 3D screen), plain building side walls, interiors still the old flat boxes."
     }
   ]
 }

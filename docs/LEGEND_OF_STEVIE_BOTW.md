@@ -4,6 +4,10 @@ Added 2026-12-14. The owner asked for detailed research on *The Legend of Zelda:
 adaptation of it to *Legend Of Stevie*. This file is the research, the mapping from each BoTW system to this game and
 its DS engine (`ds/engine/stevie3d`), and what is actually in the ROM now.
 
+**Status note (2026-12-23):** this file is the original Handoff 01 research and system mapping for BoTW in
+Legend of Stevie. The **single source of truth** for the Handoff 02 v2 build status, every WP-7.12x..WP-7.16x slice
+and the open gaps is `docs/LEGEND_OF_STEVIE_BOTW2.md`. If the two disagree, BOTW2.md is current.
+
 ## 1. What BoTW does, in its own terms
 
 Sources: GDC 2017 talks and the design write-ups summarised below (GamesIndustry.biz, gamedeveloper.com, the Theseus

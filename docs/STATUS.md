@@ -3,7 +3,7 @@
 Owner's specification: `docs/handoff/MASTER_IMPLEMENTATION_HANDOFF.md`. Working notes: `docs/LEGEND_OF_STEVIE.md`.
 Engine: `ds/engine/stevie3d/`. ROM: `nr_stevie3d.nds`, 490,372 bytes, md5 `b33aa162c481211da610294241319cef`.
 Save research for all three games: `docs/SAVES.md`.
-Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`. Story bible: `docs/LEGEND_OF_STEVIE_STORY.md`.
+Breath of the Wild research and mapping: `docs/LEGEND_OF_STEVIE_BOTW.md`; current Stevie build status and gaps: `docs/LEGEND_OF_STEVIE_BOTW2.md`. Story bible: `docs/LEGEND_OF_STEVIE_STORY.md`.
 
 Allowed states only: `not started`, `in progress`, `implemented (untested)`, `emulator-tested (evidence)`,
 `RG DS Plus-tested (evidence)`, `hardware-tested (evidence)`. No other wording.

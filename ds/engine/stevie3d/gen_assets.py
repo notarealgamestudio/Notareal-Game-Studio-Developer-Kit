@@ -406,8 +406,48 @@ def icons():
         f.write(outb)
     print('icons', 16, 16, len(outb))
 
+def tex_face(name, hair, beard=False, lips=(170, 80, 74), skin=(252, 198, 152)):
+    # 32x32 face card for the low-poly character models: skin, fringe, eyes, brows, nose and mouth.
+    img = Image.new('RGBA', (32, 32), skin + (255,))
+    d = ImageDraw.Draw(img)
+    dark = tuple(max(0, c - 70) for c in hair)
+    # hair fringe across the top and sideburns
+    d.rectangle([0, 0, 31, 7], fill=hair + (255,))
+    d.polygon([(0, 7), (8, 12), (16, 9), (24, 12), (31, 7), (31, 0), (0, 0)], fill=hair + (255,))
+    d.rectangle([0, 6, 2, 18], fill=hair + (255,)); d.rectangle([29, 6, 31, 18], fill=hair + (255,))
+    # brows
+    d.rectangle([6, 11, 12, 12], fill=dark + (255,)); d.rectangle([19, 11, 25, 12], fill=dark + (255,))
+    # eyes: white, dark pupil, small highlight
+    for ex in (9, 22):
+        d.ellipse([ex - 4, 13, ex + 4, 19], fill=(250, 250, 250, 255))
+        d.ellipse([ex - 2, 14, ex + 2, 18], fill=(46, 32, 24, 255))
+        d.point((ex - 1, 15), fill=(255, 255, 255, 255))
+    # nose shading and mouth
+    d.line([(16, 18), (15, 22), (17, 22)], fill=tuple(max(0, c - 36) for c in skin) + (255,))
+    d.line([(12, 25), (16, 27), (20, 25)], fill=lips + (255,))
+    if beard:
+        d.rectangle([5, 23, 26, 31], fill=hair + (255,))
+        d.line([(11, 24), (21, 24)], fill=lips + (255,))
+    save_img(name, img)
+
+def tex_actor():
+    # 4x4 swatch atlas for the toon-shaded character models: the toon band multiplies the texel colour.
+    sw = [(252, 198, 152), (54, 168, 74), (36, 118, 52), (92, 62, 36), (240, 96, 48), (198, 48, 56), (138, 30, 40),
+          (82, 56, 36), (104, 84, 68), (224, 156, 48), (150, 140, 126), (100, 92, 84), (232, 232, 238), (220, 100, 56),
+          (255, 80, 80), (130, 190, 250)]
+    img = Image.new('RGBA', (64, 64))
+    d = ImageDraw.Draw(img)
+    for i, c in enumerate(sw):
+        x0 = (i % 4) * 16; y0 = (i // 4) * 16
+        d.rectangle([x0, y0, x0 + 15, y0 + 15], fill=c + (255,))
+    save_img('tex_actor', img)
+
 if __name__ == '__main__':
     tex_grass(); tex_sand(); tex_snow(); tex_stone(); tex_ash(); tex_rock(); tex_wood()
     tex_tree(); tex_cloud(); tex_sun(); tex_moon()
+    tex_face('tex_face_ash', (62, 42, 26))
+    tex_face('tex_face_stevie', (156, 50, 26), lips=(196, 70, 72))
+    tex_face('tex_face_steve', (226, 226, 232), beard=True, lips=(120, 110, 110), skin=(238, 182, 140))
+    tex_actor()
     title_bg(); ui_bg(); icons()
     print('assets done')

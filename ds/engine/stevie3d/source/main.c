@@ -26,6 +26,10 @@
 #include "tex_cloud_bin.h"
 #include "tex_sun_bin.h"
 #include "tex_moon_bin.h"
+#include "tex_face_ash_bin.h"
+#include "tex_face_stevie_bin.h"
+#include "tex_face_steve_bin.h"
+#include "tex_actor_bin.h"
 #include "title_bin.h"
 #include "ui_bg_bin.h"
 #include "icons_bin.h"
@@ -56,6 +60,9 @@ static s16 H[HNV * HNV];              // heights, already in v16
 static s16 SIN[512];
 static u16 gramp[26];
 static int polyCount, vertCount, secCount, grassTex, rockTex, sandTex, snowTex, stoneTex, ashTex, woodTex, treeTex, cloudTex, sunTex, moonTex, texFail, frames, hudFrames;
+static int faceAshTex, faceStevieTex, faceSteveTex, actorTex;   // 32x32 face textures for the character models
+static int counterShow;                               // top-screen polygon/vertex/FPS overlay (L+R in play)
+static int counterHold;                               // frames L+R have been held together
 static int msEmu, fps10 = 600, dbgX, dbgY, dbgK;
 static volatile int dbgGoalX, dbgGoalZ;      // last goal the beacon/NEXT line pointed at (for the check scripts)
 static float hurtT;                   // seconds left of Ash's hit flash; person() is drawn before the combat state
@@ -310,13 +317,16 @@ static void look_apply_now(void);
 static void look_set_wx(int w, int announce);
 static void look_mode_changed(void);
 static void look_update(float dt);
+static void look_set_toon(void);
 
 // ------------------------------------------------------------------ helpers
+// Face lighting factor only: the ambient tint of the time/weather preset now lives in the hardware toon table
+// (look_set_toon), so shade() no longer applies it a second time.
 static u16 shade(u16 c, int f)
 {
-    int r = (((c & 31) * f >> 5) * lookAmbR) >> 5;
-    int g = ((((c >> 5) & 31) * f >> 5) * lookAmbG) >> 5;
-    int b = ((((c >> 10) & 31) * f >> 5) * lookAmbB) >> 5;
+    int r = (c & 31) * f >> 5;
+    int g = ((c >> 5) & 31) * f >> 5;
+    int b = ((c >> 10) & 31) * f >> 5;
     return RGB15(r, g, b) | BIT(15);
 }
 static int iv16(float metres) { return (int)(metres * VUNIT); }
@@ -548,35 +558,173 @@ static void tree_cones(int x16, int y16, int z16, int t, unsigned k)
     for (int i = 18; i < 36; i++)
     { glVertex3v16((v16)(x16 + treeq[t][i][0]), (v16)(y16 + treeq[t][i][1]), (v16)(z16 + treeq[t][i][2])); if ((i % 3) == 2) { polyCount++; vertCount += 3; } }
 }
-static void person(float x, float y, float z, float yaw, float sc, float anim, int glide)
+// ------------------------------------------------------------------ low-poly character model (about 300 triangles)
+// The old box figure is replaced by a 6-12 sided head, torso, limbs, hair, boots and a 32x32 face texture, drawn
+// with the DS hardware lights and the toon table so the three light bands give it the cel-shaded DS look.
+// DS toon shading multiplies the toon band by the texel colour, so the body binds a 4x4 colour swatch atlas.
+enum { SW_SKIN = 0, SW_ASH_TUNIC, SW_ASH_DARK, SW_ASH_HAIR, SW_STEVIE_HAIR, SW_STEVIE_TUNIC, SW_STEVIE_DARK,
+       SW_BOOT, SW_PANTS, SW_BELT, SW_ROBE, SW_ROBE_DARK, SW_WHITE_HAIR, SW_LEATHER, SW_HURT, SW_METAL };
+static void m_vert(float ox, float oy, float oz, float s, float c, float sc, float lx, float ly, float lz, int sw)
 {
-    float sw = sinf(anim) * 0.5f, c = cosf(yaw), s = sinf(yaw);
-    // One skin tone for both siblings; the hair and the clothes tell them apart. Ash: dark brown hair, green tunic.
-    // Stevie: red hair, deep red tunic.
-    u16 tunic = hero ? (RGB15(19, 5, 6) | BIT(15)) : (RGB15(5, 16, 7) | BIT(15));
-    u16 skin = RGB15(26, 20, 14) | BIT(15);
-    u16 hair = hero ? (RGB15(31, 10, 4) | BIT(15)) : (RGB15(12, 8, 5) | BIT(15));
-    u16 boot = RGB15(9, 6, 4) | BIT(15);
-    if (hurtT > 0.0f)                       // a red flash over Ash when the husk lands a blow
-    { tunic = RGB15(31, 8, 8) | BIT(15); skin = RGB15(31, 14, 12) | BIT(15); }
-    qbox_sc(x + c * 0.14f * sc, y, z - s * 0.14f * sc, 0.09f * sc, 0.62f * sc, 0.1f * sc, s, c, boot);
-    qbox_sc(x - c * 0.14f * sc, y, z + s * 0.14f * sc, 0.09f * sc, 0.62f * sc, 0.1f * sc, s, c, boot);
-    qbox_sc(x, y + 0.6f * sc, z, 0.23f * sc, 0.62f * sc, 0.14f * sc, s, c, tunic);
-    qbox_sc(x, y + 1.2f * sc, z, 0.13f * sc, 0.26f * sc, 0.13f * sc, s, c, skin);
-    qbox_sc(x + s * 0.02f * sc, y + 1.44f * sc, z, 0.17f * sc, 0.09f * sc, 0.17f * sc, s, c, hair);
-    if (hero) qbox_sc(x - s * 0.06f * sc, y + 1.10f * sc, z + c * 0.09f * sc, 0.19f * sc, 0.50f * sc, 0.11f * sc, s, c, hair);
-    if (glide)
+    float wx = ox + (lx * c + lz * s) * sc, wz = oz + (-lx * s + lz * c) * sc, wy = oy + ly * sc;
+    glTexCoord2t16((sw & 3) * 256 + 128, (sw >> 2) * 256 + 128);     // centre of one 16x16 swatch in the 64x64 atlas
+    glVertex3v16(floattov16(wx * SC), floattov16(wy * SC), floattov16(wz * SC));
+    vertCount++;
+}
+// One flat-shaded triangle in character-local metres; the normal is taken from the winding.
+static void m_tri(float ox, float oy, float oz, float s, float c, float sc,
+                  float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, int sw)
+{
+    float nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    float ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    float nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    float nl = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (nl < 1e-6f) { nx = 0; ny = 1; nz = 0; } else { nx /= nl; ny /= nl; nz /= nl; }
+    float wnx = nx * c + nz * s, wnz = -nx * s + nz * c;
+    glNormal(NORMAL_PACK(floattov10(wnx), floattov10(ny), floattov10(wnz)));
+    m_vert(ox, oy, oz, s, c, sc, ax, ay, az, sw);
+    m_vert(ox, oy, oz, s, c, sc, bx, by, bz, sw);
+    m_vert(ox, oy, oz, s, c, sc, cx, cy, cz, sw);
+    polyCount++;
+}
+// A vertical n-sided prism (torso, head, hair, belt) with an optional top cap.
+static void m_prism(float ox, float oy, float oz, float s, float c, float sc,
+                    float y0, float y1, float r0, float r1, int n, int sw, int cap)
+{
+    for (int i = 0; i < n; i++)
     {
-        qbox_sc(x + c * 0.5f * sc, y + 1.75f * sc, z - s * 0.5f * sc, 0.7f * sc, 0.06f * sc, 0.35f * sc, s, c, RGB15(22, 10, 6) | BIT(15));
-        qbox_sc(x - c * 0.5f * sc, y + 1.75f * sc, z + s * 0.5f * sc, 0.7f * sc, 0.06f * sc, 0.35f * sc, s, c, RGB15(22, 10, 6) | BIT(15));
+        float a0 = i * 6.2831853f / n, a1 = (i + 1) * 6.2831853f / n;
+        float x0 = sinf(a0), z0 = cosf(a0), x1 = sinf(a1), z1 = cosf(a1);
+        float A0x = x0 * r0, A0z = z0 * r0, B0x = x1 * r0, B0z = z1 * r0;
+        float B1x = x1 * r1, B1z = z1 * r1, A1x = x0 * r1, A1z = z0 * r1;
+        m_tri(ox, oy, oz, s, c, sc, A0x, y0, A0z, B0x, y0, B0z, B1x, y1, B1z, sw);
+        m_tri(ox, oy, oz, s, c, sc, A0x, y0, A0z, B1x, y1, B1z, A1x, y1, A1z, sw);
+        if (cap) m_tri(ox, oy, oz, s, c, sc, 0, y1, 0, A1x, y1, A1z, B1x, y1, B1z, sw);
     }
-    if (blocking)                                                                 // the shield Ash raises with Y
-        qbox_sc(x + s * 0.44f * sc, y + 0.42f * sc, z - c * 0.44f * sc, 0.27f * sc, 0.66f * sc, 0.05f * sc, s, c, RGB15(13, 19, 25) | BIT(15));
+}
+// One n-sided limb segment between two character-local points (legs, arms, boots, ponytail, staff).
+static void m_seg(float ox, float oy, float oz, float s, float c, float sc,
+                  float ax, float ay, float az, float bx, float by, float bz, float r0, float r1, int n, int sw)
+{
+    float ux = bx - ax, uy = by - ay, uz = bz - az, l = sqrtf(ux * ux + uy * uy + uz * uz);
+    if (l < 1e-5f) return;
+    ux /= l; uy /= l; uz /= l;
+    float rx = 0, ry = 1, rz = 0;
+    if (fabsf(uy) > 0.9f) { rx = 1; ry = 0; }
+    float px = uy * rz - uz * ry, py = uz * rx - ux * rz, pz = ux * ry - uy * rx;
+    float pl = sqrtf(px * px + py * py + pz * pz); px /= pl; py /= pl; pz /= pl;
+    float qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+    for (int i = 0; i < n; i++)
+    {
+        float a0 = i * 6.2831853f / n, a1 = (i + 1) * 6.2831853f / n;
+        float c0 = cosf(a0), s0 = sinf(a0), c1 = cosf(a1), s1 = sinf(a1);
+        float d0x = px * c0 + qx * s0, d0y = py * c0 + qy * s0, d0z = pz * c0 + qz * s0;
+        float d1x = px * c1 + qx * s1, d1y = py * c1 + qy * s1, d1z = pz * c1 + qz * s1;
+        float A0x = ax + d0x * r0, A0y = ay + d0y * r0, A0z = az + d0z * r0;
+        float B0x = ax + d1x * r0, B0y = ay + d1y * r0, B0z = az + d1z * r0;
+        float B1x = bx + d1x * r1, B1y = by + d1y * r1, B1z = bz + d1z * r1;
+        float A1x = bx + d0x * r1, A1y = by + d0y * r1, A1z = bz + d0z * r1;
+        m_tri(ox, oy, oz, s, c, sc, A0x, A0y, A0z, B0x, B0y, B0z, B1x, B1y, B1z, sw);
+        m_tri(ox, oy, oz, s, c, sc, A0x, A0y, A0z, B1x, B1y, B1z, A1x, A1y, A1z, sw);
+    }
+}
+static int hero_kind(void) { return hero ? 1 : 0; }
+static void draw_person(float x, float y, float z, float yaw, float sc, float anim, int glide, int kind)
+{
+    float s = sinf(yaw), c = cosf(yaw), sw = sinf(anim) * 0.55f;
+    int tunic = kind == 1 ? SW_STEVIE_TUNIC : (kind == 2 ? SW_ROBE : SW_ASH_TUNIC);
+    int tunic2 = kind == 1 ? SW_STEVIE_DARK : (kind == 2 ? SW_ROBE_DARK : SW_ASH_DARK);
+    int hair = kind == 1 ? SW_STEVIE_HAIR : (kind == 2 ? SW_WHITE_HAIR : SW_ASH_HAIR);
+    int skin = (kind == 0 && hurtT > 0.0f) ? SW_HURT : SW_SKIN;
+    if (kind == 0 && hurtT > 0.0f) tunic = SW_HURT;
+    int id = 9;                                              // POLY_ID 9: edge colour 1 (warm ink)
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(id) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_TOON_HIGHLIGHT | POLY_FOG);
+    glMaterialf(GL_DIFFUSE, RGB15(31, 31, 31));               // white material: hardware lights pick the toon band
+    glMaterialf(GL_AMBIENT, RGB15(11, 11, 14));
+    glBindTexture(0, actorTex);
+    glBegin(GL_TRIANGLES);
+    if (kind == 2)                                          // Old Man Steve: a long robe instead of legs and tunic
+    {
+        m_prism(x, y, z, s, c, sc, 0.02f, 1.18f, 0.30f, 0.18f, 10, tunic, 1);
+        m_prism(x, y, z, s, c, sc, 1.02f, 1.16f, 0.20f, 0.23f, 10, tunic2, 0);
+        m_prism(x, y, z, s, c, sc, 1.16f, 1.27f, 0.065f, 0.07f, 6, skin, 0);
+        m_prism(x, y, z, s, c, sc, 1.24f, 1.54f, 0.16f, 0.17f, 12, skin, 1);
+        m_prism(x, y, z, s, c, sc, 1.46f, 1.62f, 0.195f, 0.05f, 12, hair, 1);
+        m_prism(x, y, z, s, c, sc, 1.16f, 1.28f, 0.11f, 0.07f, 8, hair, 0);
+        m_seg(x, y, z, s, c, sc, -0.23f, 1.08f, 0.0f, -0.32f, 0.66f, 0.12f, 0.07f, 0.05f, 6, tunic);
+        m_seg(x, y, z, s, c, sc,  0.23f, 1.08f, 0.0f,  0.34f, 0.70f, 0.08f, 0.07f, 0.05f, 6, tunic);
+        m_seg(x, y, z, s, c, sc,  0.34f, 0.70f, 0.08f,  0.36f, 0.02f, 0.04f, 0.04f, 0.04f, 6, SW_LEATHER);
+    }
     else
     {
-        qbox_sc(x + c * 0.33f * sc, y + 0.72f * sc, z - s * 0.33f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, sinf(sw), cosf(sw), skin);
-        qbox_sc(x - c * 0.33f * sc, y + 0.72f * sc, z + s * 0.33f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, sinf(sw), cosf(sw), skin);
+        // legs and boots, with a walk swing
+        for (int k = 0; k < 2; k++)
+        {
+            float sd = k ? -1.0f : 1.0f, fz = sw * sd * 0.16f;
+            m_seg(x, y, z, s, c, sc, sd * 0.115f, 0.10f, fz, sd * 0.115f, 0.62f, 0.0f, 0.078f, 0.098f, 6, SW_PANTS);
+            m_seg(x, y, z, s, c, sc, sd * 0.115f, 0.02f, fz, sd * 0.115f, 0.16f, fz, 0.092f, 0.086f, 6, SW_BOOT);
+            m_seg(x, y, z, s, c, sc, sd * 0.115f, 0.045f, fz, sd * 0.115f, 0.045f, fz + 0.15f, 0.078f, 0.062f, 6, SW_BOOT);
+        }
+        // tunic, flared hem, belt and collar
+        m_prism(x, y, z, s, c, sc, 0.60f, 1.20f, 0.225f, 0.165f, 10, tunic, 1);
+        m_prism(x, y, z, s, c, sc, 0.50f, 0.66f, 0.265f, 0.225f, 10, tunic2, 0);
+        m_prism(x, y, z, s, c, sc, 0.78f, 0.86f, 0.236f, 0.232f, 10, SW_BELT, 0);
+        m_prism(x, y, z, s, c, sc, 1.08f, 1.20f, 0.19f, 0.215f, 10, tunic2, 0);
+        // neck, head, hair cap and back hair (or Stevie's red ponytail)
+        m_prism(x, y, z, s, c, sc, 1.16f, 1.27f, 0.065f, 0.07f, 6, skin, 0);
+        m_prism(x, y, z, s, c, sc, 1.24f, 1.54f, 0.16f, 0.17f, 12, skin, 1);
+        m_prism(x, y, z, s, c, sc, 1.46f, 1.62f, 0.195f, 0.05f, 12, hair, 1);
+        m_seg(x, y, z, s, c, sc, 0, 1.46f, -0.13f, 0, 1.24f, -0.18f, 0.16f, 0.11f, 8, hair);
+        if (kind == 1) m_seg(x, y, z, s, c, sc, 0, 1.36f, -0.17f, sw * 0.05f, 0.96f, -0.30f, 0.07f, 0.025f, 6, hair);
+        // arms: sleeves and arms, or held forward with the shield
+        for (int k = 0; k < 2; k++)
+        {
+            float sd = k ? -1.0f : 1.0f;
+            if (kind == 0 && blocking)
+            {
+                m_seg(x, y, z, s, c, sc, sd * 0.22f, 1.10f, 0.02f, sd * 0.27f, 0.86f, 0.30f, 0.068f, 0.05f, 6, tunic);
+                m_seg(x, y, z, s, c, sc, sd * 0.27f, 0.86f, 0.30f, sd * 0.28f, 0.72f, 0.42f, 0.05f, 0.042f, 6, skin);
+            }
+            else
+            {
+                m_seg(x, y, z, s, c, sc, sd * 0.235f, 1.10f, 0.0f, sd * 0.30f, 0.92f, -sw * sd * 0.16f, 0.07f, 0.055f, 6, tunic);
+                m_seg(x, y, z, s, c, sc, sd * 0.30f, 0.92f, -sw * sd * 0.16f, sd * 0.31f, 0.70f, -sw * sd * 0.28f, 0.055f, 0.044f, 6, skin);
+            }
+        }
+        if (kind == 0 && blocking)                              // the shield quads Ash raises with Y
+        {
+            m_tri(x, y, z, s, c, sc, -0.28f, 0.36f, 0.40f, 0.28f, 0.36f, 0.40f, 0.28f, 1.04f, 0.40f, SW_METAL);
+            m_tri(x, y, z, s, c, sc, -0.28f, 0.36f, 0.40f, 0.28f, 1.04f, 0.40f, -0.28f, 1.04f, 0.40f, SW_METAL);
+        }
     }
+    if (glide)                                                  // paraglider wing
+    {
+        m_tri(x, y, z, s, c, sc, -0.95f, 1.72f, -0.10f, 0.95f, 1.72f, -0.10f, 0.0f, 1.95f, 0.35f, SW_LEATHER);
+        m_tri(x, y, z, s, c, sc, -0.95f, 1.72f, -0.10f, 0.95f, 1.72f, -0.10f, 0.0f, 1.95f, -0.40f, SW_ROBE_DARK);
+        m_seg(x, y, z, s, c, sc, -0.36f, 1.36f, 0.0f, -0.90f, 1.72f, -0.10f, 0.02f, 0.02f, 4, SW_BOOT);
+        m_seg(x, y, z, s, c, sc,  0.36f, 1.36f, 0.0f,  0.90f, 1.72f, -0.10f, 0.02f, 0.02f, 4, SW_BOOT);
+    }
+    glEnd();
+    // face texture: a 32x32 card just in front of the head (skin, eyes, brows, mouth, fringe).
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(id));
+    glBindTexture(0, kind == 1 ? faceStevieTex : (kind == 2 ? faceSteveTex : faceAshTex));
+    glColor(RGB15(31, 31, 31) | BIT(15));
+    float fw = 0.148f, fz = 0.168f, yt = 1.51f, yb = 1.255f;
+    float X0 = x + (-fw * c + fz * s) * sc, Z0 = z + (fw * s + fz * c) * sc;   // local (-fw, fz)
+    float X1 = x + ( fw * c + fz * s) * sc, Z1 = z + (-fw * s + fz * c) * sc;  // local (+fw, fz)
+    v16 YT = floattov16((y + yt * sc) * SC), YB = floattov16((y + yb * sc) * SC);
+    glBegin(GL_QUADS);
+    glTexCoord2t16(0, 0);       glVertex3v16(floattov16(X0 * SC), YT, floattov16(Z0 * SC));
+    glTexCoord2t16(1024, 0);    glVertex3v16(floattov16(X1 * SC), YT, floattov16(Z1 * SC));
+    glTexCoord2t16(1024, 1024); glVertex3v16(floattov16(X1 * SC), YB, floattov16(Z1 * SC));
+    glTexCoord2t16(0, 1024);    glVertex3v16(floattov16(X0 * SC), YB, floattov16(Z0 * SC));
+    polyCount++; vertCount += 4;
+    glEnd();
+    glBindTexture(0, 0);
+}
+static void person(float x, float y, float z, float yaw, float sc, float anim, int glide)
+{
+    draw_person(x, y, z, yaw, sc, anim, glide, hero_kind());
 }
 
 // ------------------------------------------------------------------ state
@@ -810,6 +958,41 @@ static void look_eval(float day, int wx, u16 *sky, u16 *hor, u16 *sun, u16 *clou
     *rain = (u8)(((int)a->rain + (int)b->rain) / 2);
     *flash = (u8)(a->flash | b->flash);
 }
+// Hardware look: the time/weather preset drives the 32-entry toon table (shadow / mid / light bands), the two
+// hardware lights, the edge-marking ink colours and the hardware fog colour and density table.
+static u16 toon_tab[32];
+static void look_set_toon(void)
+{
+    int ar = lookAmbR, ag = lookAmbG, ab = lookAmbB;
+    if (ar < 4) ar = 4; if (ag < 4) ag = 4; if (ab < 4) ab = 4;
+    u16 hi = RGB15(ar, ag, ab);
+    u16 md = RGB15(ar * 25 / 31, ag * 25 / 31, ab * 25 / 31);
+    u16 sh = RGB15(ar * 17 / 31, ag * 17 / 31, ab * 17 / 31);
+    for (int i = 0; i < 32; i++) toon_tab[i] = i < 11 ? sh : (i < 22 ? md : hi);
+    glSetToonTable(toon_tab);
+    glLight(0, RGB15(31 * ar / 31, 29 * ag / 31, 25 * ab / 31), floattov10(-0.35f), floattov10(-0.85f), floattov10(-0.40f));
+    glLight(1, RGB15(9 * ar / 31, 11 * ag / 31, 18 * ab / 31), floattov10(0.5f), floattov10(-0.2f), floattov10(0.8f));
+    glMaterialf(GL_SPECULAR, RGB15(4, 4, 4));
+    glMaterialf(GL_EMISSION, RGB15(1, 1, 2));
+    // thin tinted edge marking: dark preset-tinted ink, a warm ink for the player and a violet ink for the boss.
+    u16 ink = RGB15(1 + ar * 2 / 31, 1 + ag * 2 / 31, 2 + ab * 2 / 31);
+    u16 warm = RGB15(5 + ar / 4, 2 + ag / 6, 1 + ab / 8);
+    u16 violet = RGB15(4 + ar / 6, 1 + ag / 8, 6 + ab / 4);
+    for (int i = 0; i < 8; i++) glSetOutlineColor(i, ink);
+    glSetOutlineColor(1, warm);
+    glSetOutlineColor(2, violet);
+    // hardware fog: colour comes from the preset lookFog, density table from lookFogEff (0 clear .. 32 storm/haze).
+    glFogColor(lookFog & 31, (lookFog >> 5) & 31, (lookFog >> 10) & 31, 31);
+    // The DS W-buffer depth is largest at the lens, so fog table index 31 is the nearest polygon and index 0 the
+    // horizon. Density is zero for indices above startI (the clear near band) and rises toward the far entries.
+    int f = lookFogEff;
+    int startI = 2 + f * 14 / 32; if (startI < 2) startI = 2; if (startI > 26) startI = 26;
+    for (int i = 0; i < 32; i++)
+    {
+        int v = i >= startI ? 0 : (startI - i) * 127 / startI; if (v > 127) v = 127;
+        glFogDensity(i, v);
+    }
+}
 static void look_apply_now(void)
 {
     u16 s0, h0, su0, c0, t0, s1, h1, su1, c1, t1;
@@ -841,6 +1024,7 @@ static void look_apply_now(void)
     lookFogStart2 = start * start; lookFogEnd2 = end * end;
     lookFogMaxK = fogAmt * 8; if (lookFogMaxK > 255) lookFogMaxK = 255;
     lookFogScale = (float)lookFogMaxK / (lookFogEnd2 - lookFogStart2);
+    look_set_toon();
     if (!look_is_wet()) lookWetWarned = 0;
 }
 static void look_set_wx(int w, int announce)
@@ -1981,7 +2165,7 @@ static int near_box(float x0, float x1, float z0, float z1, float r)
 static void draw_mountains(void)
 {
     int cy = (int)(cosf(camyaw) * 4096.0f), sy = (int)(sinf(camyaw) * 4096.0f), og = iv16(py);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_TOON_HIGHLIGHT | POLY_FOG);
     glBegin(GL_QUADS);
     for (int r = 1; r >= 0; r--)
     {
@@ -2050,7 +2234,7 @@ static void draw_terrain(void)
     int csx = (int)((cam_sx + SPAN * 0.5f) / 24.0f), csz = (int)((cam_sz + SPAN * 0.5f) / 24.0f);
     if (csx < 0) csx = 0; if (csx > GRID - 1) csx = GRID - 1;
     if (csz < 0) csz = 0; if (csz > GRID - 1) csz = GRID - 1;
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1) | POLY_FOG);
     // The far plane clips at 20 m from the camera: only the 3x3 sectors around the camera can be seen.
     for (int sz = csz - 1; sz <= csz + 1; sz++)
     for (int sx = csx - 1; sx <= csx + 1; sx++)
@@ -2129,7 +2313,7 @@ static void draw_trees(void)
     int cx16 = iv16(cam_sx), cz16 = iv16(cam_sz);
     float rx = cosf(camyaw), rz = sinf(camyaw);
     glBindTexture(0, treeTex);
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2) | POLY_FOG);
     glBegin(GL_QUADS);
     for (int i = 0; i < ntree; i++)
     {
@@ -2384,19 +2568,7 @@ static void draw_old_man(void)
 {
     if (ghostStage > 0 || hp <= 0.0f) return;
     if (!near_p(steveX, steveZ, 26.0f)) return;
-    float cx = steveX - px, cz = steveZ - pz;
-    float cy = ground(steveX, steveZ) - py;
-    u16 robe = RGB15(15, 14, 12) | BIT(15), pale = RGB15(27, 23, 19) | BIT(15);
-    u16 hair = RGB15(28, 28, 29) | BIT(15), staff = RGB15(11, 7, 4) | BIT(15);
-    qbox_sc(cx, cy + 0.02f, cz, 0.30f, 0.22f, 0.20f, 0.0f, 1.0f, robe);
-    qbox_sc(cx, cy + 0.62f, cz, 0.26f, 0.90f, 0.18f, 0.0f, 1.0f, robe);
-    qbox_sc(cx - 0.19f, cy + 0.80f, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);
-    qbox_sc(cx + 0.19f, cy + 0.80f, cz, 0.07f, 0.50f, 0.09f, 0.0f, 1.0f, robe);
-    qbox_sc(cx, cy + 1.18f, cz, 0.14f, 0.24f, 0.14f, 0.0f, 1.0f, pale);
-    qbox_sc(cx, cy + 1.39f, cz, 0.23f, 0.06f, 0.23f, 0.0f, 1.0f, hair);
-    qbox_sc(cx, cy + 1.45f, cz, 0.12f, 0.13f, 0.12f, 0.0f, 1.0f, robe);
-    qbox_sc(cx, cy + 1.15f, cz + 0.11f, 0.10f, 0.17f, 0.06f, 0.0f, 1.0f, hair);
-    qbox_sc(cx + 0.34f, cy + 0.02f, cz, 0.04f, 1.55f, 0.04f, 0.0f, 1.0f, staff);
+    draw_person(steveX - px, ground(steveX, steveZ) - py, steveZ - pz, 0.0f, 1.0f, 0.0f, 0, 2);
 }
 // The wild/ridable horse. Riding draws it at the player origin; otherwise it stands where it was left.
 static void draw_horse(void)
@@ -2684,7 +2856,7 @@ static void draw_camps(void)
 }
 static void draw_ruins_and_player(void)
 {
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3) | POLY_TOON_HIGHLIGHT | POLY_FOG);
     glBegin(GL_TRIANGLES);
     glColor(RGB15(16, 16, 14) | BIT(15));
     for (int i = 0; i < 4; i++)
@@ -2726,22 +2898,22 @@ static void draw_ruins_and_player(void)
     draw_fire();
     draw_shrine();
     draw_tower();
-    draw_old_man();
     draw_horse();
     for (int i = 0; i < FOE_ALL; i++) draw_foe(i);
     draw_arrows();
     if (!riding) draw_sword();
-    if (riding) person(0.0f, 0.95f, 0.0f, yaw, 1.0f, anim, 0);
-    else person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding);
     glEnd();
+    draw_old_man();
+    if (riding) draw_person(0.0f, 0.95f, 0.0f, yaw, 1.0f, anim, 0, hero_kind());
+    else draw_person(0.0f, 0.0f, 0.0f, yaw, 1.0f, anim, gliding, hero_kind());
     if (ghostStage > 0)
     {
-        glPolyFmt(POLY_ALPHA(13) | POLY_CULL_NONE | POLY_ID(2));
+        glPolyFmt(POLY_ALPHA(13) | POLY_CULL_NONE | POLY_ID(6));
         glBegin(GL_QUADS);
         draw_steve();
         glEnd();
-        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     }
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
 }
 
 // ------------------------------------------------------------------ touch screen
@@ -3466,6 +3638,7 @@ static void step(float dt)
         }
         return;
     }
+    { int chord = (kh & (KEY_L | KEY_R)) == (KEY_L | KEY_R); if (chord && !counterHold) counterShow = !counterShow; counterHold = chord; }
     if (kd & KEY_SELECT) { page_cycle(); blocking = 0; swT = 0.0f; }
     if (page <= PG_SHRINES || page == PG_COOK)
     {
@@ -3869,7 +4042,7 @@ static void draw_hollow(void)
         crown = RGB15(28, 22, 6) | BIT(15), eye = RGB15(31, 6, 6) | BIT(15),
         blight = RGB15(18, 6, 26) | BIT(15);
     if (hollowHurt > 0.0f) { robe = RGB15(26, 20, 28) | BIT(15); robe2 = RGB15(31, 26, 31) | BIT(15); }
-    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(20) | POLY_FOG);
     glBegin(GL_QUADS);
     for (int i = 0; i < 8; i++)
     {
@@ -3913,6 +4086,56 @@ static void draw_sparks(void)
         polyCount++; vertCount += 4;
     }
     glEnd();
+}
+
+// ------------------------------------------------------------------ top-screen counter overlay (device test)
+// Hold L+R in play to toggle a polygon / vertex / FPS readout on the top screen. It is drawn as 8x8 OAM sprites
+// built from font.bin with a black drop shadow, so it sits over the 3D view without touching the bottom screen.
+static int ovInit, ovActive;
+static void overlay_init(void)
+{
+    oamInit(&oamMain, SpriteMapping_1D_32, false);
+    for (int i = 0; i < 96; i++)
+    {
+        const u8 *g = font_bin + i * 64;
+        vu32 *dst = (vu32 *)((u8 *)SPRITE_GFX + i * 32);
+        for (int j = 0; j < 8; j++)
+        {
+            u32 row = 0;
+            for (int k = 0; k < 8; k++) if (g[j * 8 + k]) row |= (u32)1 << (k * 4);
+            dst[j] = row;
+        }
+    }
+    ((vu32 *)SPRITE_PALETTE)[0] = 0x7FFF0000u;      // palette 0: colour 1 = white
+    ((vu32 *)SPRITE_PALETTE)[8] = 0x00000000u;      // palette 1: colour 1 = black (drop shadow)
+    for (int i = 0; i < 64; i++) oamSetHidden(&oamMain, i, true);
+    oamUpdate(&oamMain);
+    ovInit = 1; ovActive = 0;
+}
+static void overlay_draw(void)
+{
+    if (!ovInit) return;
+    char buf[24];
+    sprintf(buf, "P%04d V%04d F%02d", polyCount, vertCount, fps10 / 10);
+    int used = 0;
+    for (int i = 0; buf[i] && used + 2 <= 64; i++)
+    {
+        int ch = (unsigned char)buf[i]; if (ch < 32 || ch > 127) ch = 32;
+        const void *gfx = (const void *)(SPRITE_GFX + (ch - 32) * 16);
+        int x = 3 + i * 7, y = 2;
+        oamSet(&oamMain, used++, x + 1, y + 1, 0, 1, SpriteSize_8x8, SpriteColorFormat_16Color, gfx, -1, false, false, false, false, false);
+        oamSet(&oamMain, used++, x, y, 0, 0, SpriteSize_8x8, SpriteColorFormat_16Color, gfx, -1, false, false, false, false, false);
+    }
+    for (int i = used; i < ovActive; i++) oamSetHidden(&oamMain, i, true);
+    ovActive = used;
+    oamUpdate(&oamMain);
+}
+static void overlay_hide(void)
+{
+    if (!ovInit || ovActive == 0) return;
+    for (int i = 0; i < ovActive; i++) oamSetHidden(&oamMain, i, true);
+    ovActive = 0;
+    oamUpdate(&oamMain);
 }
 
 // ------------------------------------------------------------------ render
@@ -5405,13 +5628,21 @@ int main(void)
     defaultExceptionHandler();
     powerOn(POWER_ALL_2D | POWER_3D_CORE);
     lcdMainOnTop();
-    videoSetMode(MODE_0_3D);
+    videoSetMode(MODE_0_3D | DISPLAY_SPR_ACTIVE);
     videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_TEXTURE);
     vramSetBankC(VRAM_C_SUB_BG);
+    vramSetBankE(VRAM_E_MAIN_SPRITE);
     int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     botv = bgGetGfxPtr(bg);
-    glInit(); glEnable(GL_TEXTURE_2D); glViewport(0, 0, 255, 191);      // no AA: it is the most expensive option on this GPU
+    glInit();
+    // DS look hardware: toon table shading (GL_TOON_HIGHLIGHT off), thin tinted edge marking, hardware fog.
+    // No GL_ANTIALIAS: on this GPU it conflicts with edge marking and costs fill rate; the ink edges stay crisp.
+    glEnable(GL_TEXTURE_2D | GL_OUTLINE | GL_FOG);
+    glDisable(GL_TOON_HIGHLIGHT);
+    glFogShift(4); glFogOffset(50);
+    glViewport(0, 0, 255, 191);
+    overlay_init();
 
     setup_world();
     music_init();
@@ -5426,6 +5657,10 @@ int main(void)
     cloudTex = load_tex(tex_cloud_bin, 64, 64);
     sunTex = load_tex(tex_sun_bin, 32, 32);
     moonTex = load_tex(tex_moon_bin, 32, 32);
+    faceAshTex = load_tex(tex_face_ash_bin, 32, 32);
+    faceStevieTex = load_tex(tex_face_stevie_bin, 32, 32);
+    faceSteveTex = load_tex(tex_face_steve_bin, 32, 32);
+    actorTex = load_tex(tex_actor_bin, 64, 64);
     dur = (int)wearMax; stamina = staminaMax;      // the save file may have changed both
     px = spawnX; pz = spawnZ; py = ground(px, pz);
     foe_init_all();
@@ -5449,6 +5684,7 @@ int main(void)
             if (sv_type() > 0) { sv_read_settings(); sv_scan_slots(); }
         }
         render();
+        if (counterShow) overlay_draw(); else overlay_hide();
         u16 now = TIMER2_DATA; ticks += (u16)(now - lastT); lastT = now;
         msEmu = ticks * 1000 / 32768; ticks = 0;
         // The music runs on the measured frame time, not on the 1/60 s the game logic uses: a frame the DS cannot

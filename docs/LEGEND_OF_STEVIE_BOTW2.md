@@ -10,8 +10,42 @@ camps with linked guards and reward chests (WP-7.132), eight named regions with 
 card, a midpoint twist, a final boss and ending, deeper Steve/Stevie dialogue, story-tied missions and saved story
 flags. WP-7.137 adds the DS visual comparison and pre-rendered graphics pass: painted title art, a pre-rendered
 UI background and 16 item icons, seven terrain tiles with biome tints, textured tree/cloud/sun/moon sprites, and
-hit sparks, screen shake and hit-stop for sword hits. Expanded combat, dungeons/other abilities, full
-edit-on-screen data files and 3D character models of Handoff 02 are still open.
+hit sparks, screen shake and hit-stop for sword hits. WP-7.164 adds the DS look hardware (toon table and hardware
+lights, tinted edge marking, hardware fog, low-poly face-textured hero models) and an L+R polygon/vertex/FPS
+counter overlay for device testing. Expanded combat, dungeons/other abilities, full edit-on-screen data files,
+ROM data blocks and a 2D sky/mountain layer are still open.
+
+**No boot film:** the ROM shows the title within about two seconds of launch (no logo card). An earlier handoff line
+saying every ROM opens on a NOTAREAL logo is wrong; the owner corrected it on 2026-12-23.
+
+## What is in this build (WP-7.164 DS look hardware and device counter overlay)
+
+- **Toon table and hardware lights:** `look_set_toon()` fills a 32-entry `toon_tab` (3 bands: shadow 17/31, mid 25/31,
+  light = the preset ambient tint) and uploads it with `glSetToonTable`; two hardware lights `glLight(0..1)` are set
+  there too. The time/weather presets now drive the toon ramps (day bright, night/storm tinted), so `shade()` is a
+  plain face factor and no longer carries the ambient tint.
+- **Characters:** the hero boxes are replaced by `draw_person()`: a 6-12 sided head, torso, limbs, boots, hair (or
+  Stevie's red ponytail), shield, paraglider wing and Old Man Steve's robe and staff; about 300 triangles for Ash.
+  Each character has a 32x32 face texture (`tex_face_ash/stevie/steve.bin`) drawn as a card on the front of the
+  head. Because DS toon shading multiplies the toon band by the texel colour, the body binds a 64x64 colour swatch
+  atlas (`tex_actor.bin`) and uses a white/dark material so the hardware lights pick the band.
+- **Edge marking:** `GL_OUTLINE` is on; outline colours 0-7 are dark preset-tinted ink, colour 1 is a warm ink for the
+  player (`POLY_ID 9`) and colour 2 a violet ink for the Hollow King (`POLY_ID 20`). Terrain/props id 1/3, trees 2,
+  ghost 6.
+- **Hardware fog:** `glFogShift(4); glFogOffset(50);` and a reversed density table (0 at index 31, rising toward
+  index 0 with the preset fog amount) make the near terrain clear and the far ridge fade to the horizon colour.
+  The old manual vertex haze stays as a second layer.
+- **AA not enabled:** libnds notes `GL_ANTIALIAS` conflicts with edge marking and costs fill rate; the code keeps it
+  off (the old frame-trig fix also warns against it).
+- **Device counter overlay:** hold **L + R** during play to toggle `P#### V#### F##` (polygons, vertices, FPS x10) at
+  the top-left of the top screen. Drawn with 8x8 OAM sprites (96 font tiles in `SPRITE_GFX`, white with black
+  shadow) over `MODE_0_3D | DISPLAY_SPR_ACTIVE`; a rising-edge chord test avoids the emulator frame jitter.
+- **Frame budget:** at spawn the counter reads `P1493 V5452` (budget 2048 / 6144), so the model fits the DS budget.
+- **Check:** `ds/engine/stevie3d/gfx_check.py` passes (all 23 checks) on the rebuilt ROM; shots
+  `shots/stevie3d_wp164_overlay.png` (counter over play), `shots/stevie3d_wp164_hero.png` (zoomed hero) and the
+  refreshed `shots/gfx_*.png`.
+- **Not verified:** RG DS Plus, DraStic, real hardware frame pacing/sound; the overlay FPS number is the headless
+  DeSmuME measurement, not a handheld measurement.
 
 ## What is in this build (WP-7.136 story structure and eight improvements)
 
@@ -328,14 +362,14 @@ edit-on-screen data files and 3D character models of Handoff 02 are still open.
 
 | Handoff area | State |
 | --- | --- |
-| Look foundation: time/weather presets, sky, fog/haze, particles, wet climbing | **Done (WP-7.128)** as a first pass; hardware fog, bloom/heat shimmer and richer sky art are not done |
+| Look foundation: time/weather presets, sky, fog/haze, particles, wet climbing | **Done (WP-7.128)** as a first pass; **WP-7.164** adds hardware fog, toon table/lights, edge marking and face-textured hero models; 2D sky/mountain layers, bloom/heat shimmer and richer sky art are not done |
 | Cooking with named ingredients and recipes | **Done (WP-7.129)** as a first pass; recipes are a C table, not yet editable on screen or in a data file |
 | Elemental chemistry table and reactions (fire/water/ice/lightning/wind) | **Done (WP-7.130)** as a first pass; stones and reactions are a C table, not yet editable on screen; no grass fire, ice blocks or metal lightning |
 | Camps, enemy camps and expanded combat | **Camps done (WP-7.132)** as a first pass (three camps, linked guards, tent/fire/chest, saved flags); expanded combat moves/weapons and camp editing on screen are still open |
 | Proper shrine puzzles and rewards | **Done (WP-7.131)** as a first pass; glyph offsets and element locks are a C table, not yet editable on screen; no interior shrine rooms |
 | Full regions, dungeons, abilities, collectibles, enemies, 8-region target | **Regions, collectibles and spin attack done (WP-7.133)** as a first pass (eight named regions, discovery banner, one token per region, map readout, spin attack); other abilities, more collectible kinds and the full dungeon/enemy roster are still open |
 | Data files / editor exposure for all new content | **Partly done (WP-7.134)**: TUNE rows now edit cook time, regrow time, dish cap, five chemistry status timers, burn rate, shrine reward/glyph count and camp reward live and save in the slot; look presets, recipe tables, reaction rows, glyph offsets, camp positions and region names/tokens are still C tables |
-| Face art, new models and reference screenshots | **Face art done (WP-7.135)**: 2D pixel faces for Ash, Stevie and Old Man Steve on the title screen, slot cards and talk line, plus a hand-built pixel reference sheet; 3D character models are unchanged |
+| Face art, new models and reference screenshots | **Face art done (WP-7.135)**, **3D models started (WP-7.164)**: 2D pixel faces plus low-poly face-textured 3D models for Ash, Stevie and Old Man Steve; full enemy/boss models and more art are still open |
 | Story structure, villain, ending and saved story flags | **Done (WP-7.136)**: Zelda structure review, Hollow King boss, four acts, opening card, midpoint twist, ending pages, deeper dialogue, story-tied missions and `SLT6` story flags; full voice/cutscene direction and more side-story arcs are still open |
 | Graphics and gameplay feel | **Done (WP-7.137)**: DS Zelda screenshot comparison, pre-rendered title art, UI background, 16 icons, 7 terrain tiles with biome tints, tree/cloud/sun/moon sprites, hit sparks, screen shake and hit-stop; 3D character models, cel shading, touch controls and more art are still open |
 
@@ -344,7 +378,7 @@ collectibles and enemies, the contextual prompt set, reference screenshots, and 
 
 ## Not verified
 
-The RG DS Plus, DraStic, real hardware, audio by ear and real-pad play. Cartridge EEPROM save types still report no
+The RG DS Plus, DraStic, real hardware, audio by ear and real-pad play (WP-7.164 look and counter overlay were seen only in headless DeSmuME; the FPS readout is emulator speed). Cartridge EEPROM save types still report no
 chip in DeSmuME here, so save/reload was proven across RAM slots in one run, not across a power-off. The look was
 seen only at spawn/day/night/storm in the frames above, not across the full map or in dungeons. Cooking was checked
 with symbol-assisted teleports and state setup, not by walking the whole plateau by pad; cold guard was checked by

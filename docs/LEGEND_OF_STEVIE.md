@@ -791,3 +791,22 @@ Release ROM at this point: 294,788 B md5 `5a84d4a458ce82d4e20971d63ad0d26a`. See
 `chem_check.py` 34/34, `cook_check.py` 30/30 and `shrine_check.py` 35/35 still pass. Regions/tokens are a C table,
 not yet editable on screen. Not verified: RG DS Plus, DraStic, real hardware, audio, real-pad play, EEPROM power-off
 saves, walking all regions by pad, spin on groups/guardians/glyphs.
+
+
+## 2026-12-23 — DS look hardware and device counter (WP-7.164)
+
+The DS look hardware pass on the 3D prototype, and the first step on Claude's five suggestions (2026-12-23):
+
+- **Done:** toon table + hardware lights driven by the time/weather presets, tinted edge marking (`GL_OUTLINE`
+  with dark ink, warm player ink and violet boss ink), hardware fog colour/density table, low-poly face-textured
+  3D models for Ash, Stevie and Old Man Steve (`draw_person`, face textures `tex_face_*.bin`, colour swatch atlas
+  `tex_actor.bin`), and a hold-L+R top-screen overlay (`P#### V#### F##`).
+- **No boot film:** the ROM boots straight to the title; the earlier handoff line claiming a NOTAREAL logo before
+  every ROM is wrong (owner correction).
+- **Details and limits:** `docs/LEGEND_OF_STEVIE_BOTW2.md` (WP-7.164 section), which is now the single source of
+  truth for Handoff 02 status; `docs/LEGEND_OF_STEVIE_BOTW.md` is the Handoff 01 research archive.
+- **Not done / needs the owner:** release zips and CI-built bundles (`repo size`), history rewrite (destructive),
+  moving tracked binaries to GitHub Releases, ROM data blocks for story/chemistry/camps/regions, splitting
+  `main.c`, 2D sky/mountain background layers, full enemy/boss models, anti-aliasing.
+- **Verified:** build + headless DeSmuME (`gfx_check.py` all checks pass, counter overlay and hero model seen in
+  screenshots); not on RG DS Plus, DraStic or real hardware.

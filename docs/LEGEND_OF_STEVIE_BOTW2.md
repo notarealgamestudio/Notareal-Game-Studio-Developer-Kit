@@ -15,8 +15,9 @@ lights, tinted edge marking, hardware fog, low-poly face-textured hero models) a
 counter overlay for device testing. Expanded combat, dungeons/other abilities, full edit-on-screen data files,
 ROM data blocks and a 2D sky/mountain layer are still open.
 
-**No boot film:** the ROM shows the title within about two seconds of launch (no logo card). An earlier handoff line
-saying every ROM opens on a NOTAREAL logo is wrong; the owner corrected it on 2026-12-23.
+**NOTAREAL logo at start:** every game made opens on the NOTAREAL logo (owner rule, 2026-12-23; it replaces the
+earlier no-boot-film rule). This build has no logo screen yet: it goes straight to the painted title (the old logo
+splash was replaced by the painted title art in WP-7.137). Task WP-7.165 tracks adding the logo.
 
 ## What is in this build (WP-7.164 DS look hardware and device counter overlay)
 

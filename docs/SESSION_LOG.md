@@ -1,3 +1,9 @@
+## 2026-12-24 — Freebuff — updated ROM pack: `downloads/Notareal_ROMs_all_updated_2026-12-24.zip`
+
+- Owner asked for an updated zip file of all the ROMs we have been working on. Built `downloads/Notareal_ROMs_all_updated_2026-12-24.zip` (9,701,934 B, md5 a20af258386497fbc18e1ee97b00ed37) from the 15 December pack contents with the four DS ROMs that changed since: `Legend of Stevie.nds` from `ds/engine/stevie3d/nr_stevie3d.nds` (WP-7.164, 516,208 B, md5 12ccae4b5ba409906a68fddb052a337b), `Friendship Bracelets.nds` from `ds/artifacts/friendship_bracelets/friendship_bracelets.nds` (FB-1..FB-11, 510,852 B, md5 2d01c67dbf01cc32b07bc8db01158fc5), `Memphis Sigil.nds` from `ds/artifacts/memphis_sigil/memphis_sigil.nds` (MS-3..MS-5, 348,784 B, md5 60d8b5aaa8670878aec1d2edf3dfbb4c) and the new `Memphis Sigil - The Hollow.nds` from `ds/artifacts/memphis_sigil/hollow_world.nds` (MS-1..MS-6, 1,827,204 B, md5 e973dcf2b9645f3a7cd9cd83c663ebdd). Pack layout `ROMs_2026-12-24/roms/<console>` plus `README.txt` (31 ROMs: NDS 10, N64 6, SFC 4, GBA 2, GBC 2, GB 2, PSX 4, NES 1).
+- Checks: `unzip -t` clean; extracted pack compared with the source ROMs (4/4 identical) and with the 15 December pack (`diff -rq`: only those 4 files differ); `downloads/README.md` updated. Nothing was played; the handheld and emulators were not used.
+- NOT VERIFIED: RG DS Plus, DraStic, sound, real-pad play; the 23 December NOTAREAL-logo rule is still open (WP-7.165).
+
 ## 2026-12-23 — Freebuff — rule change: every game opens on the NOTAREAL logo
 
 - Owner: "for future reference every game made is to have the Notareal logo at start." This replaces the 2026-12-11 no-boot-film rule.

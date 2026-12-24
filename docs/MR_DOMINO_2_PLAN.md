@@ -90,6 +90,21 @@ every fail reason, a gadget firing, results, and every domino flat behind the ch
 console build (no PSn00bSDK here and the owner's disc is not in the repo) and everything visual and audible on
 the handheld. The host harness checks the rules and the screen flow, not the 1998 look.
 
+**Domino Run base build, 2026-12-24 (Freebuff).** The owner asked to implement this plan in Domino Run and use
+it as the base for the new ROM. `games_source/domino_run_psx` now builds **No One Can Stop Mr. Domino 2**
+(`mr_domino_2.bin` + `.cue`, 2,718,912 B, md5 e96133de9f3df6e68f51639b29247717, kept in `ds/artifacts/mr_domino_2/`).
+Done on the self-contained Domino Run engine (no owner-disc assets): title NO ONE CAN STOP MR. DOMINO 2, five
+characters, SLOW/FAST speed, seven stage cards and themes (QUICK MART plus the section 6 proposals TOY STORE,
+DINER KITCHEN, VIDEO ARCADE, BEACH BOARDWALK, TRAIN STATION, DOMINO FACTORY), 88 dominoes at the start with four
+crates of +60, pause/resume/quit, fail-and-retry, results with PLACE / TRICKS / DOMINOES LEFT BEHIND / NUMBERS LEFT
+/ SCORE / RANK, and an ending screen with the final score. Verified with `node ds/tests/test_mrdom2_run.js`
+(39 checks, 0 failed: `ds/tests/mrdom2_host_dump.c` compiles the whole engine against `ds/tests/host/psx` and the
+test bot clears all seven stages in 16,142 frames, grand total 88,340). **Not done:** the 1998 look and the
+owner-disc assets (textured floors, character meshes and DMN clips, VAB music, STR movies), separate gadget
+visuals per theme, different loop shapes per stage, the memory-card save, and the art/map tools of section 7.
+**Not verified:** the ROM was built here with PSn00bSDK 0.24 but not booted in an emulator or on the RG DS Plus
+(no PSX BIOS/emulator here).
+
 ---
 
 ## 4. Engine work (PlayStation, PSn00bSDK)
@@ -277,7 +292,9 @@ Each phase: commit and push, a SESSION_LOG entry, and an F() entry per fix.
 
 ## 13. Files
 
-- Game: `games_source/mr_domino_2_psx/` (code, `tools/export_assets.py`, CMake, `iso.xml`).
+- Game (owner-disc-asset version): `games_source/mr_domino_2_psx/` (code, `tools/export_assets.py`, CMake, `iso.xml`).
+- Game (Domino Run base, builds in this repo with PSn00bSDK 0.24, 2026-12-24): `games_source/domino_run_psx/`,
+  built ROM in `ds/artifacts/mr_domino_2/mr_domino_2.bin` + `.cue`, test `ds/tests/test_mrdom2_run.js`.
 - Rippers and writers: `ds/tools/psx_rip/` (`tmd.py`, `dmn.py`, `th4.py`, `vram.py`, `texview.py`,
   `view.py`, `stage_top.py`, `export_art.py`, `export_sound.py`).
 - Mechanic reference: `games_source/domino_run_psx/` (run-and-lay loop, chain, trick pads).

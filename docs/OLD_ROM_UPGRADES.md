@@ -18,7 +18,7 @@ The pack is `downloads/Notareal_ROMs_all_updated_2026-12-24.zip`.
 | Goodwill | SFC | `roms/SFC/Goodwill.sfc` | imported 2026-12-08 | `games_source/goodwill_snes`, forked from the Super Moonlight Holler engine. Needs PVSnesLib to rebuild. |
 | Hounds: Reloaded | SFC | `roms/SFC/Hounds Reloaded.sfc` | imported 2026-12-08 | `games_source/hounds_reloaded_snes`, 65816/SPC700 assembly with its own assembler, tools and test emulator in the folder. |
 | Super Moonlight Holler | SFC | `roms/SFC/Super Moonlight Holler.sfc` | imported 2026-12-08 | `games_source/super_moonlight_holler_snes` (v3.1). The owner's original SNES source was uploaded 8 December; `snes/README.md` has the PVSnesLib rebuild steps. |
-| Domino Run | PSX | `roms/PSX/domino_run.bin` + `.cue` | 2026-12-08 | `games_source/domino_run_psx`. Described in `games_source/INDEX.md` as the earlier attempt that departed from the original; `docs/MR_DOMINO_2_PLAN.md` is the plan for the proper sequel. |
+| Domino Run | PSX | `roms/PSX/domino_run.bin` + `.cue` | 2026-12-08 (source now the Mr. Domino 2 base, 2026-12-24) | `games_source/domino_run_psx`, now the base for No One Can Stop Mr. Domino 2: the first pass (title, five characters, SLOW/FAST, seven stage themes, 88-domino supply, pause, results, ending) is in `ds/artifacts/mr_domino_2/mr_domino_2.bin` + `.cue`; see `docs/MR_DOMINO_2_PLAN.md`. |
 
 ## Almost two weeks (last changed 11-12 December)
 

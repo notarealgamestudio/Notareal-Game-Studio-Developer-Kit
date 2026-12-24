@@ -1,8 +1,10 @@
-/* DOMINO RUN - "Quick Mart" level.  NOTAREAL Game Studio, PlayStation (PSn00bSDK).
- * A level in the style of No One Can Stop Mr. Domino, starring our own domino, DOM.
- * Run the loop, lay a continuous line of dominoes, steer them onto TRICK pads, dodge
- * shoppers, jump wet-floor signs, grab domino crates - and stay ahead of the chain.
- * Integer / fixed point only (no FPU on the PS1).  1 m = 128 units, 4096 = 1.0, 4096 = 360 deg. */
+/* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
+ * PlayStation (PSn00bSDK), built on the DOMINO RUN engine (games_source/domino_run_psx).
+ * Seven stages, five characters, SLOW/FAST speed, run the loop, lay a continuous line of
+ * dominoes, steer them onto TRICK pads, dodge the crowd, jump obstacles, grab domino crates -
+ * and stay ahead of the chain.  Integer / fixed point only (no FPU on the PS1).
+ * 1 m = 128 units, 4096 = 1.0, 4096 = 360 deg.
+ * Stage themes 2-7 follow docs/MR_DOMINO_2_PLAN.md (proposals until the owner picks). */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -103,6 +105,54 @@ static inline void fog(int *r, int *g, int *b, int z) {
     *r += ((fogr - *r) * t) >> 8; *g += ((fogg - *g) * t) >> 8; *b += ((fogb - *b) * t) >> 8;
 }
 
+/* ------------------------------------------------------------ stages (7) */
+/* Theme 1 is Domino Run's Quick Mart; themes 2-7 are the proposals in docs/MR_DOMINO_2_PLAN.md
+   (toy store, diner kitchen, video arcade, beach boardwalk, train station, domino factory). */
+typedef struct {
+    const char *name, *blurb;
+    int wall[3], fog[3];
+    int flA[3], flB[3];
+    int tr[3], tr2[3], edge[3];
+    const char *gadname[5];
+    int transpose;
+} stage_t;
+#define NSTAGE 7
+static const stage_t STAGES[NSTAGE] = {
+    {"QUICK MART", "OPEN ALL NIGHT",
+     {120, 150, 170}, {200, 196, 186}, {226, 226, 218}, {208, 208, 200},
+     {196, 120, 64}, {186, 112, 64}, {250, 220, 40},
+     {"SODA TOWER", "REGISTER JACKPOT", "CART RUN", "SLUSHIE GEYSER", "FIREWORKS"}, 0},
+    {"TOY STORE", "EVERYTHING IS GIANT",
+     {130, 170, 215}, {238, 228, 204}, {236, 220, 176}, {220, 202, 156},
+     {214, 64, 64}, {198, 52, 52}, {250, 214, 60},
+     {"BLOCK TOWER", "WIND-UP MARCH", "TRAIN SET LOOP", "BUBBLE POP", "TOY FIREWORKS"}, 2},
+    {"DINER KITCHEN", "ORDER UP!",
+     {150, 160, 165}, {214, 222, 224}, {232, 236, 234}, {190, 216, 214},
+     {206, 56, 48}, {190, 44, 38}, {250, 236, 214},
+     {"PLATE STACK", "TOASTER POP", "KETCHUP SQUIRT", "MILKSHAKE FOUNTAIN", "FLAMBE"}, 4},
+    {"VIDEO ARCADE", "INSERT COIN",
+     {18, 8, 46}, {26, 18, 48}, {54, 40, 84}, {40, 30, 66},
+     {40, 180, 220}, {30, 150, 190}, {250, 80, 200},
+     {"PINBALL FLIPPER", "CLAW MACHINE", "DANCE PAD", "HIGH SCORE", "PARTY LIGHTS"}, 7},
+    {"BEACH BOARDWALK", "SUNNY SIDE UP",
+     {120, 185, 232}, {154, 214, 238}, {234, 214, 160}, {222, 200, 146},
+     {170, 120, 70}, {150, 102, 56}, {240, 230, 200},
+     {"SANDCASTLE WAVE", "BEACH BALL BOUNCE", "FERRIS WHEEL", "KITE FLIGHT", "BOARDWALK FIREWORKS"}, 5},
+    {"TRAIN STATION", "ALL ABOARD",
+     {148, 158, 168}, {192, 192, 184}, {202, 198, 188}, {186, 182, 172},
+     {230, 190, 40}, {214, 174, 30}, {90, 90, 96},
+     {"TURNSTILE SPIN", "DEPARTURE BOARD", "TICKET STAMP", "MODEL LOCOMOTIVE", "STEAM WHISTLE"}, -2},
+    {"DOMINO FACTORY", "WHERE EVERY DOMINO IS BORN",
+     {74, 64, 54}, {62, 56, 50}, {100, 92, 82}, {86, 78, 70},
+     {150, 150, 160}, {130, 130, 140}, {250, 200, 50},
+     {"CONVEYOR BELT", "STAMPING PRESS", "MOTHER DOMINO", "PAINT DIP", "GIANT TOPPLE"}, -5},
+};
+static const stage_t *ST = &STAGES[0];
+static int stage_i, character, speed_sel;
+static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?"};
+static const int CCOL[5][3] = {{34, 34, 40}, {236, 230, 224}, {44, 84, 180}, {44, 140, 72}, {110, 60, 150}};
+static const int CHAT[5][3] = {{250, 210, 40}, {250, 120, 180}, {250, 200, 60}, {250, 220, 120}, {250, 120, 60}};
+
 /* draw one world-space quad in Z order (TL, TR, BL, BR as seen from its front). cull: 1 = backface cull */
 static int quad(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, int r, int g, int b, int cull, int bias) {
     if (!room(sizeof(POLY_F4))) return 0;
@@ -182,7 +232,8 @@ static void backdrop(void) {
     if (!room(sizeof(POLY_G4))) return;
     POLY_G4 *p = (POLY_G4 *)nextpri; setPolyG4(p);
     setXY4(p, 0, 0, SW, 0, 0, 38, SW, 38);
-    setRGB0(p, 120, 150, 170); setRGB1(p, 120, 150, 170); setRGB2(p, fogr, fogg, fogb); setRGB3(p, fogr, fogg, fogb);
+    setRGB0(p, ST->wall[0], ST->wall[1], ST->wall[2]); setRGB1(p, ST->wall[0], ST->wall[1], ST->wall[2]);
+    setRGB2(p, fogr, fogg, fogb); setRGB3(p, fogr, fogg, fogb);
     addPrim(db[dba].ot + OT_LEN - 1, p); nextpri += sizeof(POLY_G4);
 }
 
@@ -242,8 +293,9 @@ static void music_tick(void) {
     if (++mtick < 7) return;
     mtick = 0;
     int st = mstep & 63;
-    if (M_BASS[st]) voice(0, a_square, NOTE_PITCH[M_BASS[st] - 12], 0x1000, 5);
-    if (M_LEAD[st]) voice(1, a_tri, NOTE_PITCH[M_LEAD[st]], 0x1800, 12);
+    int tr = ST->transpose;
+    if (M_BASS[st]) { int n = M_BASS[st] - 12 + tr; if (n < 0) n = 0; if (n > 127) n = 127; voice(0, a_square, NOTE_PITCH[n], 0x1000, 5); }
+    if (M_LEAD[st]) { int n = M_LEAD[st] + tr; if (n < 0) n = 0; if (n > 127) n = 127; voice(1, a_tri, NOTE_PITCH[n], 0x1800, 12); }
     int d = M_DRUM[st & 15];
     if (d == 1) voice(2, a_noise, getSPUSampleRate(30000), 0x0900, 0);
     if (d == 2) voice(3, a_thud, getSPUSampleRate(22050), 0x2000, 0);
@@ -271,7 +323,7 @@ static int ndom, chain_i, chain_on, chain_wait;
 static int supply;
 
 enum { G_SODA, G_REGISTER, G_CART, G_SLUSHIE, G_FIREWORKS, NGAD };
-static const char *GNAME[NGAD] = {"SODA TOWER", "REGISTER JACKPOT", "CART RUN", "SLUSHIE GEYSER", "FIREWORKS"};
+#define GNAME(g) (ST->gadname[(g)])
 typedef struct { int s, lat, prop_lat, armed, dom_i, fired, t; } gad_t;
 static gad_t gad[NGAD] = {
     {14 * MU, -110, -390, 0, -1, 0, 0},
@@ -308,16 +360,16 @@ static void burst(int x, int y, int z, int n, int spd, int r, int g, int b) {
 
 /* player */
 static int ps16, plat, pjump, pjv, pdown, pinv, prun, pfin, pspeed;
-static int score, tricks, toppled, state, timer, msg_t, fail_reason, best;
+static int score, tricks, toppled, state, timer, msg_t, fail_reason, best, grand, paused_from;
 static char msg[40];
-enum { ST_TITLE, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL };
+enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_CARD, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE, ST_ENDING };
 #define PS (ps16 >> 4)
 #define FINISH_S (TRACK_LEN - 2 * MU)   /* start is at 5 m, so the camera never sits on the goal */
 
 static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t = t; }
 
 static void reset_level(void) {
-    ndom = 0; chain_i = 0; chain_on = 0; chain_wait = 0; supply = 150;
+    ndom = 0; chain_i = 0; chain_on = 0; chain_wait = 0; supply = 88;
     ps16 = (5 * MU) << 4; plat = 0; pjump = 0; pjv = 0; pdown = 0; pinv = 0; prun = 0; pfin = 0;
     score = 0; tricks = 0; toppled = 0; msg_t = 0; fail_reason = 0;
     for (int i = 0; i < NGAD; i++) { gad[i].armed = 0; gad[i].dom_i = -1; gad[i].fired = 0; gad[i].t = 0; }
@@ -332,6 +384,14 @@ static void reset_level(void) {
         shop[i].pants[0] = 40 + rnd(40); shop[i].pants[1] = 50 + rnd(30); shop[i].pants[2] = 80 + rnd(60);
     }
 }
+static void load_stage(int i) {
+    if (i < 0 || i >= NSTAGE) i = 0;
+    stage_i = i; ST = &STAGES[i];
+    fogr = ST->fog[0]; fogg = ST->fog[1]; fogb = ST->fog[2];
+    setRGB0(&db[0].draw, ST->wall[0], ST->wall[1], ST->wall[2]);
+    setRGB0(&db[1].draw, ST->wall[0], ST->wall[1], ST->wall[2]);
+    reset_level();
+}
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom];
@@ -341,14 +401,14 @@ static void place_domino(void) {
         int ds = PS - gad[g].s, dl = plat - gad[g].lat;
         if (ds > -40 && ds < 40 && dl > -55 && dl < 55) {
             gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g;
-            char b[40]; sprintf(b, "TRICK SET: %s", GNAME[g]); say(b, 70); chime();
+            char b[40]; sprintf(b, "TRICK SET: %s", GNAME(g)); say(b, 70); chime();
         }
     }
     ndom++; supply--;
 }
 static void fire_gadget(int g) {
     gad[g].fired = 1; gad[g].t = 0; tricks++; score += 1000;
-    char b[40]; sprintf(b, "%s! +1000", GNAME[g]); say(b, 90);
+    char b[40]; sprintf(b, "%s! +1000", GNAME(g)); say(b, 90);
     int x, z, a; track_pos(gad[g].s, gad[g].prop_lat, &x, &z, &a);
     switch (g) {
     case G_SODA:
@@ -385,8 +445,8 @@ static void draw_floor(void) {
         if (x0 < -30 * MU || x0 >= 30 * MU || z0 < -20 * MU || z0 >= 20 * MU) continue;
         if (!in_view(x0 + MU, z0 + MU, 2 * MU)) continue;
         SVECTOR a = {x0, 0, z0 + 2 * MU}, b = {x0 + 2 * MU, 0, z0 + 2 * MU}, c = {x0, 0, z0}, d = {x0 + 2 * MU, 0, z0};
-        int w = ((tx ^ tz) & 1) ? 226 : 208;
-        quad(&a, &b, &c, &d, w, w, w - 8, 0, 6);
+        const int *fc = ((tx ^ tz) & 1) ? ST->flA : ST->flB;
+        quad(&a, &b, &c, &d, fc[0], fc[1], fc[2], 0, 6);
     }
 }
 static void draw_track(int s_from, int s_to) {
@@ -401,8 +461,10 @@ static void draw_track(int s_from, int s_to) {
             SVECTOR p0 = {x1 + (n1x * lb >> 12), 0, z1 + (n1z * lb >> 12)}, p1 = {x1 + (n1x * la >> 12), 0, z1 + (n1z * la >> 12)};
             SVECTOR p2 = {x0 + (n0x * lb >> 12), 0, z0 + (n0z * lb >> 12)}, p3 = {x0 + (n0x * la >> 12), 0, z0 + (n0z * la >> 12)};
             int stripe = ((s / MU) & 1);
-            if (k == 1) quad(&p0, &p1, &p2, &p3, stripe ? 196 : 186, stripe ? 120 : 112, 64, 0, 3);
-            else quad(&p0, &p1, &p2, &p3, 250, 220, 40, 0, 2);
+            if (k == 1) {
+                const int *tc = stripe ? ST->tr : ST->tr2;
+                quad(&p0, &p1, &p2, &p3, tc[0], tc[1], tc[2], 0, 3);
+            } else quad(&p0, &p1, &p2, &p3, ST->edge[0], ST->edge[1], ST->edge[2], 0, 2);
         }
     }
     /* start / finish line */
@@ -411,7 +473,7 @@ static void draw_track(int s_from, int s_to) {
 }
 typedef struct { short x0, z0, x1, z1, h; uint8_t r, g, b, kind; } fix_t;
 #define FX(x0, z0, x1, z1, h, r, g, b, k) {(x0) * MU / 2, (z0) * MU / 2, (x1) * MU / 2, (z1) * MU / 2, (h) * MU / 10, r, g, b, k}
-static const fix_t FIX[] = {
+static const fix_t FIX_1[] = {
     /* store walls */
     FX(-60, -40, 60, -38, 40, 150, 170, 190, 0), FX(-60, 38, 60, 40, 40, 170, 160, 150, 0),
     FX(-60, -38, -58, 38, 40, 170, 160, 150, 0), FX(58, -38, 60, 38, 40, 170, 160, 150, 0),
@@ -426,10 +488,64 @@ static const fix_t FIX[] = {
     /* end caps inside */
     FX(-30, -6, -28, 6, 15, 60, 150, 90, 1), FX(28, -6, 30, 6, 15, 230, 180, 40, 1),
 };
-#define NFIX (int)(sizeof(FIX) / sizeof(FIX[0]))
+/* themed fixtures: block boxes (kind 0), three-band shelves (kind 1), coolers/cabinets (kind 2) */
+static const fix_t FIX_2[] = {
+    FX(-60, -40, 60, -38, 40, 210, 70, 70, 0), FX(-60, 38, 60, 40, 40, 60, 100, 200, 0),
+    FX(-60, -38, -58, 38, 40, 230, 190, 60, 0), FX(58, -38, 60, 38, 40, 60, 160, 90, 0),
+    FX(-26, -14, -8, -4, 22, 230, 190, 60, 1), FX(8, 4, 26, 14, 22, 200, 70, 70, 1),
+    FX(-22, 6, -10, 16, 16, 70, 120, 210, 0), FX(10, -16, 22, -6, 16, 60, 160, 90, 0),
+    FX(-2, -2, 2, 2, 30, 250, 250, 250, 0),
+};
+static const fix_t FIX_3[] = {
+    FX(-60, -40, 60, -38, 40, 180, 190, 195, 0), FX(-60, 38, 60, 40, 40, 200, 60, 50, 0),
+    FX(-60, -38, -58, 38, 40, 200, 60, 50, 0), FX(58, -38, 60, 38, 40, 180, 190, 195, 0),
+    FX(-26, -14, -6, -6, 18, 210, 60, 48, 0), FX(8, 8, 26, 16, 18, 210, 60, 48, 0),
+    FX(-24, 8, -10, 16, 22, 170, 180, 190, 2), FX(10, -16, 24, -8, 22, 230, 230, 235, 0),
+    FX(-4, -3, 4, 3, 12, 235, 225, 190, 1),
+};
+static const fix_t FIX_4[] = {
+    FX(-60, -40, 60, -38, 40, 34, 26, 70, 0), FX(-60, 38, 60, 40, 40, 24, 18, 56, 0),
+    FX(-60, -38, -58, 38, 40, 70, 40, 120, 0), FX(58, -38, 60, 38, 40, 70, 40, 120, 0),
+    FX(-27, -15, -15, -9, 26, 40, 190, 220, 2), FX(-11, -15, 1, -9, 26, 240, 70, 190, 2),
+    FX(5, -15, 17, -9, 26, 250, 200, 50, 2), FX(-27, 9, -15, 15, 26, 60, 220, 130, 2),
+    FX(-11, 9, 1, 15, 26, 240, 100, 60, 2), FX(5, 9, 17, 15, 26, 80, 130, 240, 2),
+    FX(-3, -2, 3, 2, 20, 250, 80, 200, 0),
+};
+static const fix_t FIX_5[] = {
+    FX(-60, -40, 60, -38, 16, 232, 214, 160, 0), FX(-60, 38, 60, 40, 16, 232, 214, 160, 0),
+    FX(-30, -10, -18, -4, 24, 200, 90, 70, 1), FX(18, -10, 30, -4, 24, 70, 150, 200, 1),
+    FX(-26, 5, -16, 12, 18, 250, 230, 190, 0), FX(16, 5, 26, 12, 18, 250, 230, 190, 0),
+    FX(-3, -3, 3, 3, 34, 240, 220, 170, 0),
+};
+static const fix_t FIX_6[] = {
+    FX(-60, -40, 60, -38, 44, 170, 160, 150, 0), FX(-60, 38, 60, 40, 44, 150, 150, 160, 0),
+    FX(-60, -38, -58, 38, 44, 150, 150, 160, 0), FX(58, -38, 60, 38, 44, 170, 160, 150, 0),
+    FX(-28, -15, -10, -10, 16, 190, 120, 70, 0), FX(10, 10, 28, 15, 16, 190, 120, 70, 0),
+    FX(-20, 6, -2, 12, 26, 60, 70, 90, 2), FX(4, -14, 20, -8, 18, 230, 190, 40, 0),
+    FX(-2, -2, 2, 2, 28, 90, 90, 96, 0),
+};
+static const fix_t FIX_7[] = {
+    FX(-60, -40, 60, -38, 44, 80, 72, 64, 0), FX(-60, 38, 60, 40, 44, 70, 62, 56, 0),
+    FX(-60, -38, -58, 38, 44, 70, 62, 56, 0), FX(58, -38, 60, 38, 44, 80, 72, 64, 0),
+    FX(-28, -16, -8, -10, 22, 150, 150, 160, 0), FX(8, -16, 28, -10, 22, 150, 150, 160, 0),
+    FX(-28, 10, -8, 16, 22, 150, 150, 160, 0), FX(8, 10, 28, 16, 22, 150, 150, 160, 0),
+    FX(-12, 9, -4, 14, 30, 250, 200, 50, 1), FX(4, 9, 12, 14, 30, 250, 200, 50, 1),
+    FX(-2, -2, 2, 2, 44, 250, 250, 240, 0),
+};
+static const fix_t *stage_fix(int s, int *n) {
+    static const fix_t *const T[NSTAGE] = {FIX_1, FIX_2, FIX_3, FIX_4, FIX_5, FIX_6, FIX_7};
+    static const int N[NSTAGE] = {
+        (int)(sizeof(FIX_1) / sizeof(FIX_1[0])), (int)(sizeof(FIX_2) / sizeof(FIX_2[0])),
+        (int)(sizeof(FIX_3) / sizeof(FIX_3[0])), (int)(sizeof(FIX_4) / sizeof(FIX_4[0])),
+        (int)(sizeof(FIX_5) / sizeof(FIX_5[0])), (int)(sizeof(FIX_6) / sizeof(FIX_6[0])),
+        (int)(sizeof(FIX_7) / sizeof(FIX_7[0]))};
+    if (s < 0 || s >= NSTAGE) s = 0;
+    *n = N[s]; return T[s];
+}
 static void draw_fixtures(void) {
-    for (int i = 0; i < NFIX; i++) {
-        const fix_t *f = &FIX[i];
+    int nf; const fix_t *fx = stage_fix(stage_i, &nf);
+    for (int i = 0; i < nf; i++) {
+        const fix_t *f = &fx[i];
         int cx = (f->x0 + f->x1) / 2, cz = (f->z0 + f->z1) / 2;
         int hw = (f->x1 - f->x0) / 2, hd = (f->z1 - f->z0) / 2;
         int rad = hw > hd ? hw : hd;
@@ -487,9 +603,9 @@ static void draw_dom(int x, int z, int a, int hop, int phase, int down, int chee
         AT(sw, -40, lx, lz); box(lx, hop + ah, lz, a, 12, 11, 50, 0, 0, 40, 40, 44, 0);
     }
     int by = down ? 4 : hop + 40;
-    box(x, by, z, a, 24, 68, 132, tilt, -12, 34, 34, 40, 0);                  /* body */
+    box(x, by, z, a, 24, 68, 132, tilt, -12, CCOL[character][0], CCOL[character][1], CCOL[character][2], 0);   /* body */
     if (!down) {
-        box(x, by + 110, z, a, 28, 72, 12, 0, 0, 250, 210, 40, 0);               /* headband */
+        box(x, by + 110, z, a, 28, 72, 12, 0, 0, CHAT[character][0], CHAT[character][1], CHAT[character][2], 0);   /* headband */
         /* pips on the back (camera side) and divider line */
         int bt = -13;
         static const short P[8][2] = {{-17, 92}, {17, 92}, {0, 78}, {-17, 44}, {17, 44}, {-17, 18}, {17, 18}, {0, 31}};
@@ -585,7 +701,7 @@ static void draw_props(void) {
     }
     /* goal: big golden domino at the finish */
     track_pos(FINISH_S + MU, 0, &x, &z, &a);
-    if (state != ST_TITLE && state != ST_COUNT && in_view(x, z, 2 * MU)) box(x, 0, z, a, 30, 160, 260, state == ST_RESULT ? 700 : 0, 15, 255, 200, 40, 0);
+    if (state != ST_TITLE && state != ST_SELECT && state != ST_SPEED && state != ST_CARD && state != ST_COUNT && state != ST_ENDING && in_view(x, z, 2 * MU)) box(x, 0, z, a, 30, 160, 260, state == ST_RESULT ? 700 : 0, 15, 255, 200, 40, 0);
 }
 static void draw_particles(void) {
     for (int i = 0; i < MAXP; i++) {
@@ -619,21 +735,64 @@ static void panel(int x, int y, int w, int h) {
     setRGB0(t, 10, 12, 30); setXY0(t, x, y); setWH(t, w, h);
     addPrim(db[dba].ot, t); nextpri += sizeof(TILE);
 }
+static const char *placing(int sc) { return sc >= 9500 ? "1ST" : sc >= 7500 ? "2ND" : sc >= 5500 ? "3RD" : "4TH"; }
 static void hud(void) {
     if (state == ST_TITLE) {
-        panel(40, 20, 240, 36); panel(8, 180, 304, 56);
-        FntPrint(-1, "\n\n          D O M I N O   R U N\n\n");
-        FntPrint(-1, "            LEVEL: QUICK MART\n\n\n\n\n\n\n\n\n\n\n\n");
-        if (frame_no & 32) FntPrint(-1, "              PRESS START\n\n");
+        panel(24, 14, 272, 44); panel(8, 168, 304, 64);
+        FntPrint(-1, "\n\n      NO ONE CAN STOP\n");
+        FntPrint(-1, "       MR. DOMINO 2\n\n");
+        if (frame_no & 32) FntPrint(-1, "          PRESS START\n\n");
         else FntPrint(-1, "\n\n");
-        FntPrint(-1, "  X HOLD: LAY DOMINOES  O: SPRINT\n");
-        FntPrint(-1, "  SQUARE: JUMP     LEFT/RIGHT: STEER\n");
-        if (best) FntPrint(-1, "            BEST %d\n", best);
-        FntPrint(-1, "          NOTAREAL GAME STUDIO");
+        FntPrint(-1, "  X LAY  O DASH  SQUARE JUMP\n");
+        FntPrint(-1, "  LEFT/RIGHT STEER  START PAUSE\n");
+        FntPrint(-1, "        NOTAREAL GAME STUDIO");
+        return;
+    }
+    if (state == ST_SELECT) {
+        panel(24, 40, 272, 140);
+        FntPrint(-1, "\n\n\n        CHARACTER SELECT\n\n\n");
+        FntPrint(-1, "           < %s >\n\n", CNAME[character]);
+        FntPrint(-1, "       LEFT / RIGHT TO CHOOSE\n");
+        FntPrint(-1, "           START TO CONFIRM\n");
+        return;
+    }
+    if (state == ST_SPEED) {
+        panel(50, 48, 220, 120);
+        FntPrint(-1, "\n\n\n\n         SPEED SELECT\n\n");
+        FntPrint(-1, "            %s\n\n", speed_sel ? "FAST" : "SLOW");
+        FntPrint(-1, "      LEFT / RIGHT TO CHANGE\n");
+        FntPrint(-1, "         START TO CONFIRM\n");
+        return;
+    }
+    if (state == ST_CARD) {
+        panel(24, 40, 272, 140);
+        FntPrint(-1, "\n\n\n           STAGE %d\n\n", stage_i + 1);
+        FntPrint(-1, "        %s\n", ST->name);
+        FntPrint(-1, "      %s\n\n", ST->blurb);
+        if (frame_no & 32) FntPrint(-1, "          PRESS START\n");
+        FntPrint(-1, "\n        %s", CNAME[character]);
+        return;
+    }
+    if (state == ST_ENDING) {
+        panel(20, 30, 280, 170);
+        FntPrint(-1, "\n\n\n        CONGRATULATIONS!\n\n");
+        FntPrint(-1, "      ALL 7 STAGES CLEARED!\n\n");
+        FntPrint(-1, "     FINAL SCORE  %7d\n\n", grand);
+        FntPrint(-1, "   NOTAREAL GAME STUDIO 2026\n\n");
+        if (frame_no & 32) FntPrint(-1, "          PRESS START\n");
+        return;
+    }
+    if (state == ST_PAUSE) {
+        panel(80, 80, 160, 80);
+        FntPrint(-1, "\n\n\n\n           PAUSED\n\n");
+        FntPrint(-1, "        START  RESUME\n");
+        FntPrint(-1, "        SELECT TITLE\n");
         return;
     }
     int gap = 0;
     if (chain_on && ndom) gap = (PS - dom[chain_i].s) * 10 / MU;
+    if (state != ST_RESULT && state != ST_FAIL)
+        FntPrint(-1, " STAGE %d %s\n", stage_i + 1, ST->name);
     FntPrint(-1, " DOMINOES %3d   SCORE %6d\n", supply, score);
     FntPrint(-1, " TRICKS %d/5    CRATES %d/4\n", tricks, (crate[0].taken + crate[1].taken + crate[2].taken + crate[3].taken));
     if (state == ST_RUN) {
@@ -646,21 +805,22 @@ static void hud(void) {
         FntPrint(-1, "\n\n\n\n\n\n                 %s\n", n > 0 ? (n == 3 ? "3" : n == 2 ? "2" : "1") : "GO!");
     }
     if (msg_t > 0) { char pad[24]; int n = 20 - (int)strlen(msg) / 2; if (n < 0) n = 0; memset(pad, ' ', n); pad[n] = 0; FntPrint(-1, "\n\n\n\n\n%s%s\n", pad, msg); }
-    panel(0, 0, SW, 34);
-    if (state == ST_FAIL) panel(16, 96, 288, 40);
-    if (state == ST_RESULT) panel(40, 64, 240, 120);
+    panel(0, 0, SW, 42);
+    if (state == ST_FAIL) panel(16, 96, 288, 48);
+    if (state == ST_RESULT) panel(24, 40, 272, 160);
     if (state == ST_FAIL) {
         FntPrint(-1, "\n\n\n\n\n\n");
         FntPrint(-1, fail_reason == 1 ? "        THE CHAIN CAUGHT DOM!\n" : fail_reason == 2 ? "    GAP IN THE LINE! CHAIN STOPPED\n" : "         OUT OF DOMINOES!\n");
-        FntPrint(-1, "\n          PRESS START TO RETRY\n");
+        FntPrint(-1, "\n        START TO RETRY\n");
     }
     if (state == ST_RESULT) {
-        FntPrint(-1, "\n\n\n          QUICK MART CLEAR!\n\n");
-        FntPrint(-1, "      DOMINOES TOPPLED  %4d\n", toppled);
-        FntPrint(-1, "      TRICKS            %d/5\n", tricks);
+        int ci = 0; for (int k = 0; k < NCRATE; k++) ci += crate[k].taken;
+        FntPrint(-1, "\n\n          STAGE %d CLEAR!\n\n", stage_i + 1);
+        FntPrint(-1, "      PLACE              %s\n", placing(score));
+        FntPrint(-1, "      TRICKS           %d/5\n", tricks);
+        FntPrint(-1, "      DOMINOES LEFT BEHIND %3d\n", supply);
+        FntPrint(-1, "      NUMBERS LEFT       %d\n", NCRATE - ci);
         FntPrint(-1, "      SCORE         %7d\n\n", score);
-        const char *rank = score >= 9500 ? "S" : score >= 7500 ? "A" : score >= 5500 ? "B" : "C";
-        FntPrint(-1, "             RANK  %s\n\n", rank);
         if (frame_no & 32) FntPrint(-1, "          PRESS START\n");
     }
 }
@@ -696,6 +856,7 @@ static void update_chain(void) {
             sfx(a_thud, getSPUSampleRate(8000), 0x3fff);
         } else if (state == ST_FINALE) {
             state = ST_RESULT; timer = 0; score += 2000 + (tricks == 5 ? 3000 : 0);
+            grand += score;
             if (score > best) best = score;
             int x, z, a; track_pos(FINISH_S + MU, 0, &x, &z, &a);
             for (int k = 0; k < 4; k++) spawn(x + (k - 2) * 60, 120, z, 0, 240 + k * 15, 0, 60, 255, 255, 200, 16, 0);
@@ -704,13 +865,16 @@ static void update_chain(void) {
     }
 }
 #ifdef NR_AUTOTEST
-/* test bot: steers onto trick pads and crates, dodges shoppers, jumps signs, sprints when the chain is close */
+/* test bot: steers onto trick pads and crates, dodges the crowd, jumps obstacles, sprints when the chain is close */
+static int autopilot = 1;
 static void bot(void) {
     btn_prev = btn; btn = PAD_CROSS; stick_x = 0;
-    if (state == ST_TITLE || state == ST_RESULT || state == ST_FAIL) { if ((frame_no & 63) == 0) btn |= PAD_START; return; }
+    if (state == ST_SELECT || state == ST_SPEED || state == ST_CARD) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
+    if (state == ST_TITLE || state == ST_RESULT || state == ST_FAIL || state == ST_ENDING) { if ((frame_no & 63) == 0) btn |= PAD_START; return; }
+    if (state == ST_PAUSE) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
     int target = 0, best_d = 99999;
     for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) { int d = gad[g].s - PS; if (d > 0 && d < 7 * MU && d < best_d) { best_d = d; target = gad[g].lat; } }
-    if (best_d == 99999) for (int i = 0; i < NCRATE; i++) if (!crate[i].taken) { int d = crate[i].s - PS; if (d > 0 && d < 6 * MU && d < best_d) { best_d = d; target = crate[i].lat; } }
+    if (best_d == 99999) for (int k = 0; k < NCRATE; k++) if (!crate[k].taken) { int d = crate[k].s - PS; if (d > 0 && d < 6 * MU && d < best_d) { best_d = d; target = crate[k].lat; } }
     for (int i = 0; i < NSHOP; i++) { int d = shop[i].s - PS; if (d > -40 && d < 2 * MU) { int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12; target = lat > 0 ? lat - 140 : lat + 140; if (target > 220) target = 220; if (target < -220) target = -220; } }
     for (int i = 0; i < NSIGN; i++) { int d = SIGNS[i].s - PS; if (d > 0 && d < 50) btn |= PAD_SQUARE; }
     if (plat < target - 6) btn |= PAD_LEFT; else if (plat > target + 6) btn |= PAD_RIGHT;
@@ -723,7 +887,7 @@ static void update_run(void) {
         pdown += 60;
         if (pdown > 900 + 60 * 40) { pdown = 0; pinv = 70; }
     } else if (!pfin) {
-        int spd = HELD(PAD_CIRCLE) ? 205 : 150;
+        int spd = (speed_sel ? 180 : 145) + (HELD(PAD_CIRCLE) ? 40 : 0);
         ps16 += spd; prun += spd > 160 ? 260 : 200;
         int steer = 0;
         if (HELD(PAD_LEFT) || stick_x < 0) steer = 1;      /* left = +n */
@@ -752,16 +916,16 @@ static void update_run(void) {
         for (int i = 0; i < NSHOP; i++) {
             int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12;
             int ds = PS - shop[i].s, dl = plat - lat;
-            if (ds > -36 && ds < 36 && dl > -44 && dl < 44) { pdown = 1; say("OOF! WATCH THE SHOPPERS", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); break; }
+            if (ds > -36 && ds < 36 && dl > -44 && dl < 44) { pdown = 1; say("OOF! WATCH OUT", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); break; }
         }
         for (int i = 0; i < NSIGN && !pdown; i++) {
             int ds = PS - SIGNS[i].s, dl = plat - SIGNS[i].lat;
-            if (ds > -30 && ds < 30 && dl > -40 && dl < 40 && pjump < 40) { pdown = 1; say("SLIPPED! JUMP THE WET FLOOR SIGNS", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); }
+            if (ds > -30 && ds < 30 && dl > -40 && dl < 40 && pjump < 40) { pdown = 1; say("SLIPPED! JUMP THE OBSTACLES", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); }
         }
     }
     for (int i = 0; i < NCRATE; i++) if (!crate[i].taken) {
         int ds = PS - crate[i].s, dl = plat - crate[i].lat;
-        if (ds > -40 && ds < 40 && dl > -55 && dl < 55) { crate[i].taken = 1; supply += 50; say("+50 DOMINOES", 60); chime(); }
+        if (ds > -40 && ds < 40 && dl > -55 && dl < 55) { crate[i].taken = 1; supply += 60; say("+60 DOMINOES", 60); chime(); }
     }
     for (int i = 0; i < NSHOP; i++) shop[i].ph = (shop[i].ph + shop[i].spd) & 4095;
     if (!chain_on && ++chain_wait > 150 && ndom) { chain_on = 1; say("THE CHAIN IS COMING!", 60); }
@@ -774,7 +938,97 @@ static void update_run(void) {
 }
 
 /* ------------------------------------------------------------ main */
-int main(int argc, const char **argv) {
+static int orbit;
+static void game_frame(void) {
+    frame_no++;
+    read_pad();
+#ifdef NR_AUTOTEST
+    if (autopilot) { uint16_t keep = btn_prev; bot(); btn_prev = keep; }
+#endif
+    music_tick();
+    if (msg_t > 0) msg_t--;
+    timer++;
+    switch (state) {
+    case ST_TITLE:
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SELECT; timer = 0; beep(72, 8, 0x2800); }
+        break;
+    case ST_SELECT:
+        if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SPEED; timer = 0; beep(72, 8, 0x2800); }
+        break;
+    case ST_SPEED:
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) { speed_sel ^= 1; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { grand = 0; load_stage(0); state = ST_CARD; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
+        break;
+    case ST_CARD:
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
+        break;
+    case ST_COUNT:
+        if (timer % 60 == 0 && timer < 180) beep(72, 8, 0x2800);
+        if (timer >= 180) { state = ST_RUN; timer = 0; beep(84, 20, 0x3000); music_on = 1; mstep = 0; place_domino(); }
+        break;
+    case ST_RUN: case ST_FINALE:
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; music_on = 0; beep(72, 8, 0x2800); break; }
+        update_run();
+        break;
+    case ST_PAUSE:
+        if (PRESSED(PAD_START)) { state = paused_from; timer = 0; music_on = 1; beep(72, 8, 0x2800); }
+        else if (PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        break;
+    case ST_RESULT:
+        update_chain();
+        if (timer > 60 && PRESSED(PAD_START)) {
+            if (stage_i + 1 < NSTAGE) { load_stage(stage_i + 1); state = ST_CARD; timer = 0; music_on = 0; }
+            else { state = ST_ENDING; timer = 0; music_on = 1; }
+            beep(72, 8, 0x2800);
+        }
+        break;
+    case ST_FAIL:
+        update_chain();
+        if (pdown && pdown < 900) pdown += 60;
+        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_COUNT; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
+        else if (timer > 60 && PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        break;
+    case ST_ENDING:
+        if (timer > 60 && PRESSED(PAD_START)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        break;
+    }
+    update_particles();
+
+    /* camera */
+    int px, pz, pa; track_pos(PS, plat, &px, &pz, &pa);
+    int menu = state == ST_TITLE || state == ST_SELECT || state == ST_SPEED || state == ST_CARD || state == ST_ENDING;
+    if (menu) {
+        orbit += 4;
+        int ox = px + ((COS(orbit) * 380) >> 12), oz = pz + ((SIN(orbit) * 380) >> 12);
+        set_camera(ox, 175, oz, (orbit + 2048) & 4095);
+    } else {
+        int fs = PS, flat = plat;
+        if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) { fs = dom[chain_i].s; flat = dom[chain_i].lat; }
+        if (state == ST_RESULT) { fs = FINISH_S - MU; flat = 0; }
+        int cx, cz, ca, hx, hz, ha;
+        track_pos(fs - 560, flat * 6 / 10, &cx, &cz, &ca);
+        track_at(fs - MU, &hx, &hz, &ha);
+        set_camera(cx, 400, cz, ha);
+    }
+    /* draw */
+    backdrop();
+    draw_floor();
+    int base = menu ? PS : ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom ? dom[chain_i].s : PS);
+    draw_track(base - 6 * MU, base + 26 * MU);
+    if (base + 26 * MU > TRACK_LEN) draw_track(0, base + 26 * MU - TRACK_LEN);
+    draw_fixtures();
+    draw_props();
+    draw_dominoes();
+    for (int i = 0; i < NSHOP; i++) draw_shopper(i);
+    draw_dom(px, pz, pa, pjump, prun, pdown, state == ST_RESULT || pfin, menu);
+    draw_particles();
+    hud();
+    FntFlush(-1);
+    flip();
+}
+static void game_init(void) {
     ResetGraph(0);
     notareal_psx_splash(nr_splash);       /* every Notareal ROM opens on the logo */
     init_display();
@@ -787,65 +1041,13 @@ int main(int argc, const char **argv) {
     init_sound();
     FntLoad(960, 0);
     FntOpen(0, 8, SW, SH - 8, 0, 1200);
-    reset_level();
+    character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0;
+    load_stage(0);
     state = ST_TITLE; music_on = 1;
-    int orbit = 0;
-    while (1) {
-        frame_no++;
-        read_pad();
-#ifdef NR_AUTOTEST
-        { uint16_t keep = btn_prev; bot(); btn_prev = keep; }
-#endif
-        music_tick();
-        if (msg_t > 0) msg_t--;
-        timer++;
-        switch (state) {
-        case ST_TITLE:
-            orbit += 6;
-            if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
-            break;
-        case ST_COUNT:
-            if (timer % 60 == 0 && timer < 180) beep(timer == 120 ? 72 : 72, 8, 0x2800);
-            if (timer >= 180) { state = ST_RUN; timer = 0; beep(84, 20, 0x3000); music_on = 1; mstep = 0; place_domino(); }
-            break;
-        case ST_RUN: case ST_FINALE: update_run(); break;
-        case ST_RESULT: case ST_FAIL:
-            update_chain();
-            if (pdown && pdown < 900) pdown += 60;
-            if (timer > 60 && PRESSED(PAD_START)) { state = ST_TITLE; timer = 0; music_on = 1; reset_level(); }
-            break;
-        }
-        update_particles();
-
-        /* camera */
-        int px, pz, pa; track_pos(PS, plat, &px, &pz, &pa);
-        if (state == ST_TITLE) {
-            int ox = px + ((COS(orbit) * 380) >> 12), oz = pz + ((SIN(orbit) * 380) >> 12);
-            set_camera(ox, 175, oz, (orbit + 2048) & 4095);
-        } else {
-            int fs = PS, flat = plat;
-            if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) { fs = dom[chain_i].s; flat = dom[chain_i].lat; }
-            if (state == ST_RESULT) { fs = FINISH_S - MU; flat = 0; }
-            int cx, cz, ca, hx, hz, ha;
-            track_pos(fs - 560, flat * 6 / 10, &cx, &cz, &ca);
-            track_at(fs - MU, &hx, &hz, &ha);
-            set_camera(cx, 400, cz, ha);
-        }
-        /* draw */
-        backdrop();
-        draw_floor();
-        int base = (state == ST_TITLE) ? PS : ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom ? dom[chain_i].s : PS);
-        draw_track(base - 6 * MU, base + 26 * MU);
-        if (base + 26 * MU > TRACK_LEN) draw_track(0, base + 26 * MU - TRACK_LEN);
-        draw_fixtures();
-        draw_props();
-        draw_dominoes();
-        for (int i = 0; i < NSHOP; i++) draw_shopper(i);
-        draw_dom(px, pz, pa, pjump, prun, pdown, state == ST_RESULT || pfin, state == ST_TITLE);
-        draw_particles();
-        hud();
-        FntFlush(-1);
-        flip();
-    }
+}
+int main(int argc, const char **argv) {
+    (void)argc; (void)argv;
+    game_init();
+    while (1) game_frame();
     return 0;
 }

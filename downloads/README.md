@@ -1,6 +1,6 @@
 # ROM pack (24 December 2026): `Notareal_ROMs_all_updated_2026-12-24.zip`
 
-9,701,934 B, md5 `a20af258`, same `roms/<console>` layout (31 ROM files: one more than the 15 December pack), fresh `README.txt`.
+9,700,053 B, md5 `83c708d1`, same `roms/<console>` layout (31 ROM files: one more than the 15 December pack), fresh `README.txt`.
 
 New and updated files in this pack:
 
@@ -9,7 +9,13 @@ New and updated files in this pack:
 - `roms/NDS/Memphis Sigil.nds` - 348,784 B, md5 `60d8b5aaa8670878aec1d2edf3dfbb4c`. MS-3 to MS-5 add Crypt Studio tracks that save, name and load, the .msig v4 format, ARM7 mic capture, IMA-ADPCM vocal takes, the VOC tab, cart flash takes, and P1 gear features (triplet grid, ROLL, cowbell scale lock, 808 decay, grit, screwed speed, row FX sends).
 - `roms/NDS/Memphis Sigil - The Hollow.nds` - NEW, 1,827,204 B, md5 `e973dcf2b9645f3a7cd9cd83c663ebdd`. MS-1 to MS-6: The Hollow open world on the ICW 3D town base, the Crypt Studio behind the red door, a street campaign with four gangs, guns, occult talismans and eight collectible sigil tapes, and scripted story mission chapters (THE EIGHTH PRESSING).
 
-Every other file is the 15 December pack, byte for byte. The 23 December rule that every game opens on the NOTAREAL logo is not in all of these ROMs yet (WP-7.165 is open). None of these ROMs was tried on the RG DS Plus or in DraStic here.
+Every other file is the same as in the 15 December pack file, byte for byte. That pack file was refreshed on 22 December with the latest ICW and Tony Soprano builds, so this pack already holds the 21-22 December work:
+
+- `roms/NDS/ICW Indie Promotion.nds` - 2,268,548 B, md5 `95585abad90d73d062dbd5afab7b0faf`. WP-7.161 and WP-7.162 (Palomino lap dance fixes, Notareal Game Studio boot mark, skippable boot cutscene before the save slots).
+- `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` - 953,732 B, md5 `b6eebbf5c9099393fa3216137973d1f7`. WP-7.159, WP-7.160 and WP-7.163 (bass-only track removed, movement/gameplay improvements 3-14, solid building signs, wall rides on building walls).
+- `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` - 2,101,248 B, md5 `42ffb07a1f3ae09b90afdf8803440221`. WP-7.160 movement rules in the data block (engine binary not rebuilt after WP-7.160).
+
+All three match the current source ROMs in the repo; no ICW or Tony Soprano commit has landed since 22 December. The 23 December rule that every game opens on the NOTAREAL logo is not in all of these ROMs yet (WP-7.165 is open). None of these ROMs was tried on the RG DS Plus or in DraStic here.
 
 ## Earlier pack notes (15 December 2026 and before)
 

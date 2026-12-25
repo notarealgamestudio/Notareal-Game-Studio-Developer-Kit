@@ -1,3 +1,37 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: stages 2-6 scenery props, scenery rotation checked, the jama patrol measured (ninth build)
+
+- Owner: fix scenery rotation, play the stage 2-6 props, measure the jama patrol, then brainstorm follow-ups.
+- Stages 2-6 scenery: `scenery` lists in `stages/stage02.json`..`stage06.json` from `overlay_dis.py` props():
+  31, 38, 51, 33, 34 props (angles 0/90/180/270 degrees; variants 1..8; models up to 54 of the stage prop file).
+  `stage_data.py` emits ST2_SCEN..ST6_SCEN; `stage_data.py --check` OK (6 stages, 38 switches, 4 optional).
+- Scenery rotation: checked against the original, no code change. All 24 stage 1 angles and positions in
+  `stage01.json` equal the original's live 32-byte prop records (RAM dumps f10600..f24000, record table pointer
+  0x800b45b4): 0 degrees = identity, 90 = [[0,0,4096],[0,4096,0],[-4096,0,0]], 180 = diag(-4096,4096,-4096),
+  270 = [[0,0,-4096],[0,4096,0],[4096,0,0]]. The yaw at `0x80018e64` is (angle << 12) * 0xb60b60b7 magic /
+  4096 = angle * 4096 / 360 (truncated), passed to RotMatrix({0, yaw, 0}) = [[cy,0,sy],[0,1,0],[-sy,0,cy]]
+  (psxgte.h; the GTE applies the rows to the vertex), which is the matrix `set_object(tilt 0)` builds. The
+  earlier "angle sign not verified" item is now verified.
+- PSX build played in pcsx_rearmed (temp `load_stage(n)` at the card confirm, reverted): stages 2, 3, 4, 5 and 6
+  start and show their props (stage 2 snack boxes and candy jars, stage 3 room props, stage 4 park props,
+  stage 5 ride props, stage 6 banners). The host harness draws stand-in shapes, so only the PSX run shows them.
+- JAMA patrol (original disc, pcsx_rearmed RAM, inputs `5700-5720:A,6300-6320:A,6500-6520:B,6900-6920:X,
+  8600-8620:B,9000-9020:A,9400-9420:X,9800-9820:Y`):
+  - 10-frame dumps f10850..f11400: the shown position 0x800d61a8 stays in 1950..2150 and walks 1950, 2050,
+    2150 (0x800d61a0 = 370, 0x800d61a4 = 0, slot 0x800d36f0 = 0x82, 0x800d3748 = -900 the whole run).
+  - 1-frame dumps f10920..f10970: one leg is 100 units in 7 steps of 100/7 (14.3) units, one step every 2
+    frames: 2050, 2036, 2021, 2007, 1993, 1979, 1964, 1950 (f10938..f10952) = 100 units in 14 frames (7.1 units
+    a frame). It holds 16 frames at 2050 (f10923..f10938) and 16 frames at 1950 (f10951..f10966).
+  - State 0x800d2ca8 = 1 while the position rises, 2 while it falls; target 0x800d2cf0 = 1950/2050/2150.
+  - The aim coordinate 0x800d2ce4 is the walker's board cell coordinate (200-unit steps -1750, -1550 .. 850;
+    map/col/row at 0x800b2d4c..4e); a move needs |cell - 0x2ce4| < 101 (0x800c80c4).
+  - Our stage 1 intruder stays ours; no JSON change.
+- Host test: block 23b checks all six scenery lists (counts, first and last entry, model index < nprop, yaw < 4096,
+  a run start in every stage). `node ds/tests/test_domino2.js` 324 pass 0 fail.
+- Follow-up brainstorm (sequel identity, the opening cutscene with pre-rendered art, game functions):
+  `docs/MR_DOMINO_2_SEQUEL_PLAN.md` §0.7.
+- Not verified: stage 2-6 board origins (their switches and tiles stay ours), the variant number meaning, the
+  link between the 370 speed word and the measured 7.1 units a frame.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: M3 all 30 real stage 1 tile cells, kinds 3 and 14 decoded (eighth build)
 
 - Owner: fit all 30 real stage 1 tile cells into `stage01.json` and decode tile kinds 3 and 14.

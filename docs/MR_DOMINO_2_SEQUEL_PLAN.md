@@ -132,6 +132,53 @@ playthrough.
 - `stages/stage01.json` tiles = all 30 real cells (9 accel, 11 decel, 2 stall, 6 drag, 2 goal). New engine kinds
   `stall`, `drag` and `goal` (marker only); `stage_t.ntile`, `NTILE` 32 cap. Host test 308 pass, 0 fail.
 
+### 0.7 Eighth update (25 December 2026, same day): stages 2-6 scenery, rotation verified, the jama patrol measured, follow-up brainstorm
+
+- Stages 2-6 scenery added (`stages/stage02.json`..`stage06.json`: 31, 38, 51, 33, 34 props from the overlays).
+  Scenery rotation checked against the original's live RAM records: unchanged and equal. PSX build played into
+  stages 2-6: their props show on screen. Host test 324 pass, 0 fail. Details: `docs/MR_DOMINO_2_PLAN.md` §30.
+- JAMA patrol measured from the original's RAM: shown position 0x800d61a8 walks 1950..2150 in 100-unit legs of
+  7 steps of 14.3 units (one step every 2 frames, 100 units in 14 frames, 7.1 units a frame), holding about 16
+  frames at each end (2050, 1950); state 0x800d2ca8 1 = rising, 2 = falling; target 0x800d2cf0 1950/2050/2150;
+  aim coordinate 0x800d2ce4 = walker's board cell coordinate, a move needs |cell - 0x2ce4| < 101.
+
+**Follow-up brainstorm — how the sequel becomes recognisably *No One Can Stop Mr. Domino 2***
+
+1. **Opening cutscene, pre-rendered, original style (the key item).** One `OPENING.STR` at 320×240, 15 fps,
+   MDEC with XA stereo, about 45 s, like the official ROM's opening: offline-rendered CGI at high resolution,
+   downscaled with the original's 15-bit dither look, warm wood / red / blue palette, low tabletop camera with
+   strong perspective (ordinary places at giant scale), every domino hit on a "click" sound cue, music in the
+   original's style, no speech. Storyboard: NOTAREAL splash → domino chain running through the Domino Factory
+   → the giant press stamps a huge domino → tiles rain over the seven new places → the five characters drop in
+   one by one → the camera lands on the giant library with the chunky logo card "NO ONE CAN STOP MR. DOMINO 2".
+   The intro plays once on boot before the title, as in the original. Pipeline: `tools/mkstr.py` (frames and WAV
+   to STR/XA; test playback with the strvideo spike first, M4/A2).
+2. **Same cover-to-cover grammar.** Splash, opening, title (PRESS START), menu (START / RESTART / OPTION),
+   OPTION, SCORE RANKING, character card, stage card (number, title, two-line tagline), result / rank screens,
+   staff roll: same layout, fonts and colours as now, so the disc reads as the same series at first glance.
+3. **Same functions, same numbers.** The original six stages faithfully remade (M3) *before* the new ones, then
+   seven new stages in the same format (5-8 required tricks + extras, 8 tiles, one intruder, supply, 3-5 texture
+   pages + one Y256 page, palette, card, music, trick cutscene). Keep the original's rules and values: lay modes,
+   chain scoring, breath/stamina, continue count, the eight ranks TOWN..UNIVERSE and their thresholds, the five
+   characters and their unlock rules. No new mechanics that the original does not have.
+4. **Sequel identity anchors.** The logo in the original's style with a big "2"; the same five characters and
+   their rivalry; the intruder (jama) in every stage; each stage an ordinary place at giant scale; the domino
+   chain as the one verb. A short "The story so far" line on the menu background ties 1 and 2 together.
+5. **Pre-rendered art set (one style guide).** Opening (45 s), one trick vignette per new stage (about 5 s
+   each, shown when that stage's last trick fires), ending (30 s) and five character tags (5 s each), staff roll
+   (60-90 s). One render setup, one palette and dither pass, one resolution/fps, all encoded by the same tool.
+6. **Cutscene per trick in the original's manner.** The original marks every trick; keep the in-engine cue as
+   fallback and upgrade the new stages' trick moments to the pre-rendered vignettes.
+7. **Audio parity.** Extract the six original XA themes from the owner's disc for stages 1-6; compose seven new
+   XA tracks in the same style for the new stages; keep the SE bank (chain clicks, COUNT/GO/CLEAR/FAIL); the
+   SOUND MIXING screen with BGM / SE / VOICE bars, VOICE used for announcer lines only if recorded.
+8. **Presentation parity.** 15-bit colour with dithering, HUD in the original's layout (PTS left, STAGE and DOM
+   top, trick lamps, domino gauge), the original stage 6 as three parts (6-1, 6-2, 6-3), the same result and
+   ranking tables; memory-card save and icon frames like the original.
+9. **Before the cutscene work:** finish the open RE items (stage 2-6 board origins, gadget prop indices, jama
+   patrol link at 370 versus 7.1 units a frame), the prop texture look (some stage 1 props draw as flat white),
+   and the XA/STR playback spike. Then the opening cutscene first, as it sets the style for the rest.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)
@@ -285,7 +332,7 @@ like it. The table is the acceptance list; positions come from the ROM work in �
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
-| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **all 30 real tiles placed (9 accel, 11 decel, 2 stall, 6 drag, 2 goal; NTILE cap 32)**; **24 real scenery props placed**; gadget props; table felt colours (`STAGEnn.DAT`) |
+| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **all 30 real tiles placed (9 accel, 11 decel, 2 stall, 6 drag, 2 goal; NTILE cap 32)**; **24 real scenery props placed**; **stages 2-6 scenery props placed (31/38/51/33/34)**; gadget props; table felt colours (`STAGEnn.DAT`) |
 | 2 Shop Till You Drop | 7 | — | Rising/falling floor panels, freezer (cold/slow zone) | Official title; 7 tricks; shelf route matching the original |
 | 3 Grandpa's in the House | 5 | — | Family reaction chain (full combo changes the last reaction) | 5 tricks; face switches; route/stairs |
 | 4 Tripping in the Park | 5 | side area with extra switches | Optional side area, fire/ladder | Add 5 required + optional; side route |
@@ -548,7 +595,7 @@ no-code editor edits.
 
 | RE | Question | How | Blocks |
 |---|---|---|---|
-| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1: switches, tile number field (cell bits 19..22; 1 = accel, 2 = decel, 15 = lap end), 24 scenery props in `stage01.json`. All 30 stage 1 cells are in `stage01.json` (1 = accel, 2 = decel, 3 = stall, 14 = drag, 15 = goal marker); kinds 3 and 14 are decoded (plan §29). Left: the original's 3/14/15 versus the manual's Reset/Recover/Hint names, the jama patrol (task slots at `0x800d3938`; see plan §28), stage 2-6 board origins (their switches/tiles stay ours), gadget prop indices | M3 (stage fidelity) |
+| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1: switches, tile number field (cell bits 19..22; 1 = accel, 2 = decel, 15 = lap end), scenery props of all six stages in `stage01.json`..`stage06.json` (24, 31, 38, 51, 33, 34; the stage 1 angles equal the original's live RAM records, plan §30). All 30 stage 1 cells are in `stage01.json` (1 = accel, 2 = decel, 3 = stall, 14 = drag, 15 = goal marker); kinds 3 and 14 are decoded (plan §29). Left: the original's 3/14/15 versus the manual's Reset/Recover/Hint names, the jama patrol measured (plan §30: 100-unit legs of 7 steps at 7.1 units a frame, 16-frame holds at 1950/2050; task slots at `0x800d3938`, plan §28), stage 2-6 board origins (their switches/tiles stay ours), gadget prop indices | M3 (stage fidelity) |
 | RE-2 | `STAGEnn.DAT` layout (runtime palette bank + tables) and "Clut Change" code | Parse the 42,048-byte file (starts with 16-bit colours: white then grey ramps) against the stage overlay's palette calls | S7 (palettes) |
 | RE-3 | Rival names for stages 2–6 in the ranking screen | Emulator screenshots of the original's ranking screen per stage, or locate the encoded name table | F2 (ranking) |
 | RE-4 | Jump/fall tiles (`gModifyJumpFromTile`, `InitFallRun`) | Observe the original in the emulator | S8 |

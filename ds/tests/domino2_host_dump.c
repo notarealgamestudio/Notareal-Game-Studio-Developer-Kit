@@ -896,18 +896,42 @@ int main(int argc, char **argv) {
         host_card_exists = 1;
     }
 
-    /* ---- 23b. static scenery: stage 1 carries the overlay's 24 props; the other stages have no list yet ---- */
+    /* ---- 23b. static scenery: every stage carries its overlay's prop list ---- */
     {
         const scen_t *s = STAGES[0].scen;
-        chk(STAGES[0].nscen == 24 && STAGES[1].nscen == 0, "stage 1 carries the overlay's 24 scenery props and stage 2 has none yet");
+        static const int NSC[6] = {24, 31, 38, 51, 33, 34};
+        int ok = 1;
+        for (int n = 0; n < 6; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
+        chk(ok, "each stage carries its overlay's scenery props (24, 31, 38, 51, 33, 34)");
         chk(s[0].x == -1550 && s[0].y == -50 && s[0].z == -450 && s[0].model == 5 && s[0].variant == 5 && s[0].yaw == 0,
-            "the first scenery prop is the overlay's prop 1 (x -1550, y -50, z -450, model 5, angle 0)");
+            "the first stage 1 prop is the overlay's prop 1 (x -1550, y -50, z -450, model 5, angle 0)");
         chk(s[23].x == 1950 && s[23].y == 100 && s[23].z == -1050 && s[23].model == 27 && s[23].variant == 7 && s[23].yaw == 2048,
-            "the last scenery prop is the overlay's prop 24 (x 1950, y 100, z -1050, model 27, angle 180)");
+            "the last stage 1 prop is the overlay's prop 24 (x 1950, y 100, z -1050, model 27, angle 180)");
+        {
+            const scen_t *s2 = STAGES[1].scen, *s3 = STAGES[2].scen, *s4 = STAGES[3].scen, *s5 = STAGES[4].scen, *s6 = STAGES[5].scen;
+            chk(s2[0].x == -2250 && s2[0].z == -1050 && s2[0].model == 2 && s2[0].yaw == 0 && s2[30].model == 51 && s2[30].yaw == 3072,
+                "stage 2's props are its overlay's 31: model 2 at (-2250, -1050) angle 0, model 51 at the end angle 270");
+            chk(s3[0].x == 50 && s3[0].z == -3650 && s3[0].model == 0 && s3[0].yaw == 1024 && s3[37].model == 19 && s3[37].yaw == 2048,
+                "stage 3's props are its overlay's 38: model 0 at (50, -3650) angle 90, model 19 at the end angle 180");
+            chk(s4[0].x == -1750 && s4[0].z == 3250 && s4[0].model == 5 && s4[0].yaw == 0 && s4[50].model == 19 && s4[50].yaw == 2048,
+                "stage 4's props are its overlay's 51: model 5 at (-1750, 3250) angle 0, model 19 at the end angle 180");
+            chk(s5[0].x == -350 && s5[0].y == -450 && s5[0].z == -950 && s5[0].model == 33 && s5[32].model == 17 && s5[32].yaw == 0,
+                "stage 5's props are its overlay's 33: model 33 at (-350, -450, -950), model 17 at the end angle 0");
+            chk(s6[0].x == 850 && s6[0].y == 950 && s6[0].z == 450 && s6[0].model == 0 && s6[0].yaw == 0 && s6[33].yaw == 1024,
+                "stage 6's props are its overlay's 34 (all model 0 with angles 0/90/180/270)");
+        }
+        for (int n = 0; n < 6; n++) {
+            load_stage(n); reset_level();
+            { const scen_t *sc = STAGES[n].scen; int all = 1;
+              for (int i = 0; i < STAGES[n].nscen; i++) if (sc[i].model >= nprop || sc[i].yaw >= 4096) all = 0;
+              chk(all, "every scenery model index is a model of the stage's prop file and every yaw fits 4096 units"); }
+            begin(0, 0); step(0, 40);          /* to_select() reloads stage 1 for the select mat; the run then starts here */
+            load_stage(n); reset_level(); begin(0, 0); step(0, 40);
+            chk(state == ST_RUN, "stage run starts and draws its scenery without a fault");
+        }
+        load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        { int all = 1; for (int i = 0; i < STAGES[0].nscen; i++) if (s[i].model >= nprop || s[i].yaw >= 4096) all = 0;
-          chk(all, "every scenery model index is a model of the stage's prop file and every yaw fits 4096 units"); }
-        chk(state == ST_RUN, "the stage 1 run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 24, "the stage 1 run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */

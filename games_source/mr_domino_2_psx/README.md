@@ -73,8 +73,9 @@ what is built and what is still open).
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
   `--selftest`), and stage 1 now starts at the original's start (-1250, 0, -1750), puts its 5 switches at the
   decoded cells, all 30 of its tile cells (T1 s/lat) and its 24 scenery props at the overlay's world points
-  (`scenery` in `stage01.json`: x, y, z, model, angle, variant; `draw_world()` draws them with the stage's prop
-  file). The tile number is cell bits 19..22: 1 = accel, 2 = decel, 3 = stall (walker stops about 50 frames;
+  (`scenery`: x, y, z, model, angle, variant; stages 2-6 hold their own lists too: 31, 38, 51, 33, 34 props;
+  `draw_world()` draws them with the stage's prop file; the angle is `angle * 4096 / 360` as in the original,
+  checked against the original's live prop records). The tile number is cell bits 19..22: 1 = accel, 2 = decel, 3 = stall (walker stops about 50 frames;
   the handler zeroes the pending/banked chain points 0x3ff4/0x3ffc), 14 = drag (about 30% speed for about 45
   frames), 15 = goal (the original's lap end: stop, fade, restart at the start cell; a marker in our rules),
   all measured from the original's frame trace; the 8 overlay anchors are the camera rail, not tiles.
@@ -82,8 +83,10 @@ what is built and what is still open).
   STAGE02..06.BIN (`--check` OK for all six: switches, floor boards, tile cells, props, actors, start, lane
   grid); their headers differ (scores only for stages 1, 3, 4; STAGE05 has no header stubs; STAGE06 tile values
   6/7/8 are not decoded), the board origins are measured for stage 1 only, and the actors are animated prop ids,
-  not the obstacle. The obstacle (jama) code in STAGE01 is a task of 4 slots (speed 370 = 23.1 units a frame) but
-  its patrol is not decoded, so the stage intruder positions stay ours. A board
+  not the obstacle. The obstacle (jama) code in STAGE01 is a task of 4 slots (speed 370, shown position 0x800d61a8);
+  measured in the original: it walks 1950..2150 in 100-unit legs of 7 steps (one step every 2 frames, 100 units
+  in 14 frames), holds 16 frames at 2050 and at 1950, and moves only while the walker's board cell is within
+  100 units. The stage intruder positions still stay ours. A board
   cell is 100 units wide, `world_x = X0[map] + 100*col`, `world_z = Z0[map] - 100*row`, with the 11 map origins
   in `BOARD_ORIGINS` (measured from the original in pcsx_rearmed; a lap with D-pad LEFT / RIGHT steering visits
   every map). The switches are (s, lat) 2496/100, 6272/50, 8480/50, 12800/75, 15200/281 on the course; the

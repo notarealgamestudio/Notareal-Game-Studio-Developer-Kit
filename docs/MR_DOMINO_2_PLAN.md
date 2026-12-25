@@ -821,6 +821,29 @@ music or movie files):
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
 
+## 30. 2026-12-25 — M3: stages 2-6 scenery props, scenery rotation checked, the jama patrol measured (ninth build)
+
+- Stages 2-6 scenery: `stages/stage02.json`..`stage06.json` hold `scenery` lists from `overlay_dis.py` props():
+  31, 38, 51, 33, 34 props (angles 0/90/180/270; variants 1..8; models up to 54). `stages.h` has ST2_SCEN..
+  ST6_SCEN; `stage_data.py --check` OK.
+- Scenery rotation: verified, not changed. The 24 stage 1 records in the original's live RAM (0x800b45b4 record
+  table, dumps f10600..f24000) equal the JSON angles and positions: 0 = identity, 90 = [[0,0,4096],[0,4096,0],
+  [-4096,0,0]], 180 = diag(-4096,4096,-4096), 270 = [[0,0,-4096],[0,4096,0],[4096,0,0]]. EXE: yaw =
+  (angle << 12) × 0xb60b60b7 / 4096 = angle × 4096 / 360, RotMatrix({0, yaw, 0}) = [[cy,0,sy],[0,1,0],
+  [-sy,0,cy]] (psxgte.h doc; GTE applies rows to the vertex) = `set_object(tilt 0)`.
+- PSX build run (pcsx_rearmed; temp `load_stage(n)` at the card confirm, reverted): stages 2-6 start and show
+  their props on screen.
+- JAMA patrol (original disc RAM, 10-frame dumps f10850..f11400 and 1-frame dumps f10920..f10970):
+  - position 0x800d61a8 walks 1950..2150 in 100-unit legs; one leg = 7 steps of 100/7 (14.3) units, one step
+    every 2 frames (2050, 2036, 2021, 2007, 1993, 1979, 1964, 1950 in f10938..f10952) = 100 units in 14 frames
+    (7.1 units a frame); holds 16 frames at 2050 and 16 frames at 1950; 0x800d61a0 = 370, 0x800d36f0 = 0x82.
+  - state 0x800d2ca8 1 = rising, 2 = falling; target 0x800d2cf0 = 1950/2050/2150; aim coordinate 0x800d2ce4
+    = walker's board cell coordinate (200-unit steps), move needs |cell - 0x2ce4| < 101.
+  - stage01.json intruder unchanged (ours).
+- Host test block 23b covers all six scenery lists; `node ds/tests/test_domino2.js` 324 pass 0 fail.
+- Not verified: stage 2-6 board origins, variant meaning, 370 versus 7.1 units a frame, texture look of props
+  that draw as flat white shapes (stage 1 clock and chess pieces).
+
 ## 29. 2026-12-25 — M3: all 30 real stage 1 tile cells, kinds 3 and 14 decoded (eighth build)
 
 - Kinds 3 and 14 (traces `tl.txt`, `te2.txt`, `te.txt` + dispatch `0x80019b24`):

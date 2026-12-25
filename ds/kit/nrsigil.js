@@ -93,24 +93,159 @@
     const SEMI = [256, 271, 287, 304, 322, 341, 362, 383, 406, 430, 456, 483, 512];
     S.rate = semis => { let oct = 0; while (semis >= 12) { semis -= 12; oct++; } while (semis < 0) { semis += 12; oct--; } const hz = (S.HZ * SEMI[semis]) >> 8; return oct >= 0 ? hz << oct : hz >> -oct; };
     let cache = null; S.sounds = () => cache || (cache = S.SOUNDS.map((_, i) => S.render(i)));
-    /* ---------------- render a project to a mono 16-bit WAV, following the DS sequencer (96 PPQ ticks, swing on odd steps, hat choke, chain) */
-    S.renderWav = (P, o = {}) => {
-        const sr = o.rate || 44100, snds = S.sounds(), bars = o.bars || (P.songmode && P.chainlen ? P.chainlen : 2), tickSec = 60 / P.bpm / 96, total = bars * 16 * 24, events = [];
-        for (let t = 0, step = 0, cp = 0; t < total; ) {
-            const pp = P.songmode && P.chainlen ? P.chain[cp] % 5 : (o.pattern || 0), sw = (step & 1) ? P.swing : 0, at = (t + sw) * tickSec;
-            for (let r = 0; r < 8; r++) { const v = P.pat[pp][r][step]; if (v) events.push({ at, r, v, semis: r === 7 ? P.note[pp][step] + (P.bassnote - S.ROOT_MIDI) : 0 }); }
-            t += 24; if (++step >= 16) { step = 0; if (P.songmode && P.chainlen && ++cp >= P.chainlen) cp = 0; }
+    /* ---------------- Crypt Keys voices (mirror of keys_init in engine/sigil/source/main.c: 12 melody presets + 8 bass voices, 128-sample loops) */
+    S.VOC_RATE = [6000, 4000, 8000, 3000];
+    S.BASSV = ['SUB 808', 'BLACK BASS', 'REVEREND DRONE', 'CASSETTE WOBBLE', 'HOLLOW SQUARE', 'DISTORTED LOW', 'SERPENT FUNK', 'GRAVEYARD GROWL'];
+    S.TAPE_NAMES = ['CLEAN', 'WARM', 'WORN', 'RADIO', 'DEAD'];
+    const KH = [[100, 50, 30, 20, 10, 6, 3, 2], [100, 80, 60, 0, 40, 0, 0, 20], [100, 30, 60, 20, 25, 10, 10, 5], [100, 70, 55, 45, 35, 25, 18, 10], [100, 0, 0, 60, 0, 0, 45, 35], [100, 40, 10, 0, 0, 0, 0, 0],
+        [80, 100, 50, 30, 15, 0, 10, 0], [0, 0, 0, 0, 0, 0, 0, 0], [100, 100, 0, 50, 0, 30, 0, 0], [100, 15, 40, 5, 12, 0, 3, 0], [100, 60, 0, 25, 0, 10, 0, 0], [60, 100, 70, 90, 50, 40, 30, 20],
+        [100, 0, 0, 0, 0, 0, 0, 0], [100, 50, 33, 25, 20, 16, 14, 12], [100, 60, 0, 0, 0, 0, 0, 0], [100, 0, 50, 0, 30, 0, 20, 0], [100, 0, 33, 0, 20, 0, 14, 0], [100, 50, 33, 25, 20, 16, 14, 12], [100, 70, 90, 40, 50, 20, 25, 10], [100, 80, 70, 60, 50, 40, 40, 30]];
+    let kwCache = null;
+    S.keys = () => {
+        if (kwCache) return kwCache;
+        const out = []; let rs = 0x51C0FFEE >>> 0;
+        const noise = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return ((rs >>> 8) << 16) >> 16; };
+        for (let v = 0; v < 20; v++) {
+            let sw = 0, mx = 1; for (let h = 0; h < 8; h++) sw += KH[v][h];
+            const tmp = new Int32Array(128); let lp = 0;
+            for (let i = 0; i < 128; i++) {
+                let a = 0;
+                if (sw) { for (let h = 0; h < 8; h++) if (KH[v][h]) a += KH[v][h] * (LUT[((i * (h + 1)) << 25) >>> 24] >> 4); a = Math.trunc(a / sw); }
+                else { const n = noise() >> 1; lp += (n - lp) >> 2; a = lp >> 1; }
+                if (v === 17 || v === 19) a = a * 3;
+                tmp[i] = a; if (a > mx) mx = a; if (-a > mx) mx = -a;
+            }
+            const o = new Int8Array(128);
+            for (let i = 0; i < 128; i++) { const q = Math.trunc(tmp[i] * 110 / mx); o[i] = q > 127 ? 127 : q < -128 ? -128 : q; }
+            out.push(o);
         }
-        const n = Math.ceil(sr * (total * tickSec + 1.2)), out = new Float32Array(n), chokes = events.filter(e => e.r === 3).map(e => Math.round(e.at * sr)).sort((x, y) => x - y);
-        events.sort((a, b) => a.at - b.at);
-        for (const e of events) {
-            const d = snds[P.snd[e.r]] || snds[0], hz = S.rate(P.pitch[e.r] + e.semis), vol = Math.min(127, Math.floor(e.v * P.vol[e.r] / 127)) / 127 * (P.master / 127) * 0.5, start = Math.round(e.at * sr), stepS = hz / sr, len = d.length & ~3;
-            const cut = e.r === 4 ? (chokes.find(c => c > start) ?? Infinity) : Infinity;   // a closed hat kills the open hat that is still ringing (the DS does the same with snd_stop)
-            for (let k = 0, pos = 0; pos < len; k++, pos += stepS) { const idx = start + k; if (idx >= n || idx >= cut) break; out[idx] += d[pos | 0] / 128 * vol; }
+        return (kwCache = out);
+    };
+    S.keyHz = m => { let s = m - 60, oct = 0; while (s >= 12) { s -= 12; oct++; } while (s < 0) { s += 12; oct--; } const hz = (33489 * SEMI[s]) >> 8; return oct >= 0 ? hz << oct : hz >> -oct; };
+    S.vocHz = (mode, pitch) => { const r = S.VOC_RATE[(mode | 0) >= 0 && (mode | 0) < 4 ? mode | 0 : 0]; let s = pitch | 0, oct = 0; if (s < -12) s = -12; else if (s > 12) s = 12; while (s >= 12) { s -= 12; oct++; } while (s < 0) { s += 12; oct--; } const hz = (r * SEMI[s]) >> 8; return oct >= 0 ? hz << oct : hz >> -oct; };
+    /* cowbell scale lock (gear_scale_ok in engine/sigil/source/gear.h): 1 = C natural minor, 2 = C phrygian */
+    const SCALE = { 1: [1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0], 2: [1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0] };
+    S.scaleOk = (note, mode) => { if (mode !== 1 && mode !== 2) return true; let p = note % 12; if (p < 0) p += 12; return !!SCALE[mode][p]; };
+    S.scaleSnap = (note, mode) => { if (mode !== 1 && mode !== 2) return note; for (let n = note; n >= 0; n--) if (S.scaleOk(n, mode)) return n; return 0; };
+    /* ---------------- sound bank following the DS engine: clean sounds -> tape colour (wow/flutter, drive, soft clip, low-pass, hiss, bits) -> grit (quantise + 11025 Hz hold) -> 808 short/mid decay copies; dirt send copy from the clean sounds */
+    let wav0c = null, wavdc = null; const bankc = new Map();
+    const wav0 = () => {
+        if (wav0c) return wav0c; const snds = S.sounds(), off = []; let tot = 0;
+        for (let i = 0; i < snds.length; i++) { off.push(tot); tot += (snds[i].length + 3) & ~3; }
+        const buf = new Int8Array(tot); for (let i = 0; i < snds.length; i++) buf.set(snds[i], off[i]);
+        return (wav0c = { buf, off });
+    };
+    S.dirtBuf = () => {
+        if (wavdc) return wavdc; const W = wav0(), d = new Int8Array(W.buf.length);
+        for (let k = 0; k < W.buf.length; k++) { let v = W.buf[k] * 2; v = v > 80 ? 80 + Math.trunc((v - 80) / 4) : v < -80 ? -80 + Math.trunc((v + 80) / 4) : v; d[k] = v > 127 ? 127 : v < -128 ? -128 : v; }
+        return (wavdc = d);
+    };
+    const bank = (tape, grit, decay) => {
+        const key = (tape | 0) + '|' + (grit | 0) + '|' + (decay | 0); let b = bankc.get(key); if (b) return b;
+        const W = wav0(), snds = S.sounds(), base = new Int8Array(W.buf.length), fx = tape | 0;
+        const lp = [255, 150, 110, 70, 90], bits = [8, 8, 6, 5, 4], gain = [16, 22, 26, 18, 34], clip = [127, 92, 78, 70, 60], hiss = [0, 1, 2, 3, 4], wob = [0, 4, 10, 6, 26], wobInc = [0, 780000, 1170000, 520000, 1450000];
+        for (let i = 0; i < snds.length; i++) {
+            const n = snds[i].length & ~3, c = snds[i], o = W.off[i]; let y = 0, ph = 0, rs = (0x7A9E1234 + i * 977) >>> 0;
+            const noise = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return ((rs >>> 8) << 16) >> 16; };
+            for (let k = 0; k < n; k++) {
+                let pos = k; if (wob[fx]) { ph = (ph + wobInc[fx]) >>> 0; pos += (LUT[ph >>> 24] * wob[fx]) >> 15; if (pos < 0) pos = 0; if (pos >= n) pos = n - 1; }
+                let v = (c[pos] * gain[fx]) >> 4;
+                if (fx) { const t = clip[fx]; v = v > t ? t + Math.trunc((v - t) / 4) : v < -t ? -t + Math.trunc((v + t) / 4) : v; }
+                y += ((v - y) * lp[fx]) >> 8; if (fx) v = y;
+                if (fx) v += noise() >> (15 - hiss[fx]);
+                if (v > 127) v = 127; if (v < -128) v = -128;
+                v &= ~((1 << (8 - bits[fx])) - 1); base[o + k] = v;
+            }
+        }
+        if (grit) { let prev = 0; for (let k = 0; k < base.length; k++) { const v = base[k]; if (!(k & 1)) prev = (grit | 0) === 1 ? v & ~3 : v & ~15; base[k] = prev; } }
+        const wb = [], bd = [4000, 9000], bo = W.off[10], full = snds[10].length & ~3;
+        for (let d = 0; d < 2; d++) { let n = bd[d]; if (n > full) n = full; const arr = new Int8Array(n); for (let k = 0; k < n; k++) { const env = Math.trunc((n - k) * 32767 / n); arr[k] = (base[bo + k] * env) >> 15; } wb.push(arr); }
+        b = { base, off: W.off, wavb: wb }; bankc.set(key, b); return b;
+    };
+    const keysGrit = (grit) => {
+        const kw = S.keys(); if (!grit) return kw;
+        return kw.map(row => { const o = Int8Array.from(row); let prev = 0; for (let i = 0; i < o.length; i++) { const v = o[i]; if (!(i & 1)) prev = (grit | 0) === 1 ? v & ~3 : v & ~15; o[i] = prev; } return o; });
+    };
+    /* ---------------- render a project to a mono 16-bit WAV, following the DS sequencer: 96 PPQ ticks, swing on odd straight steps, triplet grid (12 x 32), roll, 808 decay, hat choke, chain, tape/grit, row FX sends (Tape Dirt + Slapback), screwed speed, melody layer, optional vocal take (PCM) and row mute/solo.
+       Options: rate (44100), bars, pattern, decay (0/1/2), roll (bool), cb (0/1/2 cowbell scale lock), mute / solo (bit masks over rows 0-7), take (Int8Array decoded vocal take at VOC_RATE[P.vocal_rate_mode]). */
+    S.renderWav = (P, o = {}) => {
+        const sr = o.rate || 44100, pct = P.screwed_speed === 1 ? 85 : P.screwed_speed === 2 ? 75 : 100, spd = pct / 100;
+        const decay = o.decay == null ? 2 : o.decay | 0, cb = o.cb | 0, rollOn = !!o.roll, mute = o.mute | 0, solo = o.solo | 0;
+        const grid = P.grid_mode ? 1 : 0, ns = grid ? 12 : 16, tps = grid ? 32 : 24, barTicks = ns * tps;
+        const tickSec = (60 / P.bpm / 96) * (100 / pct), totalTicks = (o.bars || (P.songmode && P.chainlen ? P.chainlen : 2)) * barTicks;
+        const B = bank(P.tape, P.grit_mode, decay), KW = keysGrit(P.grit_mode), DB = S.dirtBuf(), wavd = DB;
+        const voices = [], active = new Array(16).fill(null), echoes = [], hits = { n: 0 };
+        const play = (ch, buf, len, hz, vol, tT, endT, loop) => {
+            if (vol < 1 || !buf || len <= 0 || hz <= 0) return;
+            const v = { ch, startT: tT, endT, buf, len: Math.min(len, buf.length), hz, vol, loop: !!loop };
+            const p = active[ch]; if (p && p.endT > tT) p.endT = tT; active[ch] = v; voices.push(v);
+        };
+        const stopCh = (ch, tT) => { const p = active[ch]; if (p && p.endT > tT) p.endT = tT; active[ch] = null; };
+        const sampleEnd = (tT, len, hz) => tT + (len / hz) / tickSec;
+        const bassFire = (semis, v, tT) => { const hz = Math.trunc(S.keyHz(semis + S.ROOT_MIDI) * pct / 100), dur = decay === 0 ? 8 : decay === 1 ? 14 : 21; play(7, KW[12 + (P.bassv & 7)], 128, hz, v, tT, tT + dur, true); };
+        const echoAdd = (row, vel, semis, ticks) => { if (echoes.length < 32) echoes.push({ row, vel, semis, ticks }); };
+        const echoPlay = (e, tT) => {
+            if (e.vel < 1) return; let s = P.snd[e.row] | 0; if (s >= 12) s = 0;
+            const hz = Math.trunc(S.rate(P.pitch[e.row] + e.semis) * pct / 100); let buf, len;
+            if (e.row === 7 && s === 10 && decay < 2) { buf = B.wavb[decay]; len = buf.length; } else { len = LEN[s] & ~3; buf = B.base.subarray(B.off[s], B.off[s] + len); }
+            play(11, buf, len, hz, e.vel, tT, sampleEnd(tT, len, hz), false);
+        };
+        const melFire = (m, tT) => {
+            if (cb) { let hz = Math.trunc(S.rate(m - 60) * pct / 100); if (hz < 200) hz = 200; const len = LEN[6] & ~3; play(9, B.base.subarray(B.off[6], B.off[6] + len), len, hz, 105, tT, sampleEnd(tT, len, hz), false); return; }
+            const v = P.melv > 11 ? 0 : P.melv; play(9, KW[v], 128, Math.trunc(S.keyHz(m) * pct / 100), 105, tT, tT + 22, true);
+        };
+        const fire = (row, vel, semis, tT) => {
+            if (vel < 1 || ((mute >> row) & 1) || (solo && !((solo >> row) & 1))) return;
+            let s = P.snd[row] | 0; if (s >= 12) s = 0;
+            const hz = Math.trunc(S.rate(P.pitch[row] + semis) * pct / 100); let v = Math.trunc(vel * P.vol[row] / 127); if (v > 127) v = 127;
+            hits.n++;
+            if (row === 7 && P.bassv < 8) { bassFire(semis, v, tT); return; }
+            if (row === 3) stopCh(4, tT);
+            let buf, len; const alen = LEN[s] & ~3;
+            if (row === 7 && s === 10 && decay < 2) { buf = B.wavb[decay]; len = buf.length; } else { buf = B.base.subarray(B.off[s], B.off[s] + alen); len = alen; }
+            play(row, buf, len, hz, v, tT, sampleEnd(tT, len, hz), false);
+            const se = P.row_fx_send[row] | 0, d = se >> 4, e = se & 15;
+            if (d) { const dv = Math.trunc((v * d + 9) / 18); play(12, wavd.subarray(B.off[s], B.off[s] + alen), alen, hz, dv, tT, sampleEnd(tT, alen, hz), false); }
+            if (e) { echoAdd(row, Math.trunc((v * e + 9) / 18), semis, 19); echoAdd(row, Math.trunc((v * e + 18) / 36), semis, 37); }
+        };
+        const chain = P.chain || [], cpat = o.pattern || 0, mel = P.mel || [];
+        let rollLeft = 0, rollTimer = 0, rollGap = grid ? 16 : 12, rollVel = 0, tick = 0, step = 0, chainpos = 0;
+        for (let t = 0; t < totalTicks; t++) {
+            for (let i = 0; i < echoes.length; ) { if (--echoes[i].ticks === 0) { const e = echoes[i]; echoes[i] = echoes[echoes.length - 1]; echoes.pop(); echoPlay(e, t); } else i++; }
+            if (rollLeft > 0 && --rollTimer <= 0) { fire(3, Math.trunc(rollVel * 3 / 4), 0, t); rollLeft--; rollTimer = rollGap; }
+            const pp = ((P.songmode && P.chainlen ? chain[chainpos] : cpat) | 0) % 5, sw = (!grid && (step & 1)) ? P.swing : 0;
+            if (tick === sw) {
+                for (let r = 0; r < 8; r++) { const v = P.pat[pp][r][step]; if (v) fire(r, v, r === 7 ? P.note[pp][step] + (P.bassnote - S.ROOT_MIDI) : 0, t); }
+                const m = mel[pp] ? mel[pp][step] : 255; if (m !== 255 && m != null && m < S.MEL) melFire(12 * ((P.meloct == null ? 4 : P.meloct) + 1) + m, t);
+                if (rollOn && P.pat[pp][3][step]) { rollLeft = 3; rollGap = grid ? 16 : 12; rollTimer = rollGap; rollVel = P.pat[pp][3][step]; }
+            }
+            if (++tick >= tps) { tick = 0; if (++step >= ns) { step = 0; if (P.songmode && P.chainlen) { if (++chainpos >= P.chainlen) chainpos = 0; } } }
+        }
+        const n = Math.ceil(sr * (totalTicks * tickSec + 1.2)), out = new Float32Array(n);
+        voices.sort((a, b) => a.startT - b.startT);
+        const limT = totalTicks + 2;
+        for (const v of voices) {
+            const s0 = Math.round(v.startT * tickSec * sr), s1 = Math.min(n, Math.round(Math.min(v.endT, limT) * tickSec * sr));
+            const stepS = v.hz / sr, g = (v.vol / 127) * (P.master / 127) * 0.5; let pos = 0;
+            for (let idx = s0; idx < s1; idx++) { const i = pos | 0; if (i >= v.len) break; out[idx] += (v.buf[i] / 128) * g; pos += stepS; if (v.loop && pos >= v.len) pos -= v.len; }
+        }
+        let vocalSeconds = 0;
+        if (o.take && o.take.length) {
+            const mode = P.vocal_rate_mode < 4 ? P.vocal_rate_mode | 0 : 0, rate = S.VOC_RATE[mode], tn = Math.min(o.take.length, 376832);
+            let a = Math.trunc(P.vocal_trim_start * rate / 10) & ~3, e = Math.trunc(P.vocal_trim_end * rate / 10);
+            if (P.vocal_trim_end >= 600 || e > tn) e = tn; e &= ~3;
+            if (a < e) {
+                const p = Int8Array.from(o.take.subarray(a, e)), count = p.length;
+                if (P.vocal_flags & 1) p.reverse();
+                if (P.grit_mode) { let prev = 0; for (let i = 0; i < count; i++) { const v = p[i]; if (!(i & 1)) prev = P.grit_mode === 1 ? v & ~3 : v & ~15; p[i] = prev; } }
+                let hz = S.vocHz(mode, P.vocal_pitch); if (P.screwed_speed === 1) hz = Math.trunc(hz * 85 / 100); else if (P.screwed_speed === 2) hz = Math.trunc(hz * 75 / 100);
+                if (count >= 4) { const stepS = hz / sr, g = (120 / 127) * (P.master / 127) * 0.5, lim = Math.ceil(count / stepS) + 1; let pos = 0; for (let k = 0; k < lim && k < n; k++, pos += stepS) out[k] += (p[pos | 0] / 128) * g; vocalSeconds = count / hz; }
+            }
         }
         let peak = 1; for (const v of out) peak = Math.max(peak, Math.abs(v)); const b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), w = (p, t) => [...t].forEach((c, i) => b[p + i] = c.charCodeAt(0));
         w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
-        for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(out[i] / peak * 30000))), true); return { wav: b, seconds: n / sr, hits: events.length };
+        for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(out[i] / peak * 30000))), true);
+        return { wav: b, seconds: n / sr, hits: hits.n, voices: voices.length, vocalSeconds };
     };
     /* ---------------- starter projects: DS-10 demo tempos/chains + M01 grooves */
     const D = () => node ? require('./nrsigil_data.js') : root.NRSigilData;

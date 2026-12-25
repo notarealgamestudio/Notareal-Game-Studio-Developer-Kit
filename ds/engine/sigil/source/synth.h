@@ -23,7 +23,7 @@ typedef struct { uint32_t s; } SyRng;
 static inline int sy_noise(SyRng *r) { r->s ^= r->s << 13; r->s ^= r->s >> 17; r->s ^= r->s << 5; return (int)(int16_t)(r->s >> 8); }
 static inline int sy_sat(int v) { return v > 127 ? 127 : v < -128 ? -128 : v; }
 // returns number of samples written (== SY_LEN[id])
-static int sy_render(int id, int8_t *o)
+static inline int sy_render(int id, int8_t *o)
 {
     int n = SY_LEN[id], t0 = SY_TUNE[id][0], t1 = SY_TUNE[id][1]; SyRng r = { 0x9E3779B9u + id * 2654435u }; uint32_t ph = 0, ph2 = 0, ph3 = 0; int env = 32767, envf = 32767, px = 0, p2 = 0;
     for (int i = 0; i < n; i++)

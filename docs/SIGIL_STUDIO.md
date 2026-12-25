@@ -122,8 +122,12 @@ v1-v3 files still load with defaults; out-of-range v4 fields clamp. The same `ms
   fields, clamping, all refusals, and real v1-v3 files loading with their defaults.
 - `ds/tests/test_voc_c.c` - 16 host checks on `voc.h`: IMA round trips (sine max error 27/255, mean 0.5), silence,
   single-block decode, square wave, overflow and partial-tail handling, and the 60 s 6 kHz size budget.
-- `ds/tests/test_sigil.js` - 61 checks: v4 codec, the synth parity hashes (unchanged), starters, WAV render, the
-  ROM block, the new vocal/gear fields, and v1-v3 compatibility built from real byte layouts.
+- `ds/tests/test_sigil.js` - 103 checks: v4 codec, the synth parity hashes (unchanged), starters, WAV render, the
+  ROM block, the new vocal/gear fields, v1-v3 compatibility built from real byte layouts, and the P3 WAV
+  renderer (Crypt Keys hashes, scale lock, triplet grid, ROLL, 808 decay, hat choke, row FX sends, grit,
+  tape + grit, screwed speed, melody layer and all 12 voices, cowbell lock, mute, solo, bass voice, vocal take
+  with reverse/trim). `ds/tests/test_keys_c.c` - host C parity test for `keys.h`: 20 voices, 0 failed; every
+  voice FNV hash equals `S.keys()` in `ds/kit/nrsigil.js`.
 - **Built and run in headless DeSmuME (22 Dec 2026).** `ds/engine/sigil/nr_sigil.nds` is the v4 engine:
   boot menu -> FREE STUDIO -> VOC, REC fills the mic ring (`mic_state=1`, `mic_hz=6000`, `mic_wr` 19750 at
   ~220 frames, 41519 at stop), REC stops -> `TAKE 6.9 S 20K`, SAVE -> `SAVED TO RAM`, TAKE 2 records/saves
@@ -139,15 +143,30 @@ v1-v3 files still load with defaults; out-of-range v4 fields clamp. The same `ms
   over 180 frames). MEL: `CBEL` cycles 0/1/2, row C4 enters note 0 then rest then note 0 with cowbell. FIL: save
   slot 0, NEW, LOAD restores grid 1, grit 2, speed 1 and sends `0xCD 0x0D`. Screens in
   `ds/artifacts/memphis_sigil/screens/memphis_sigil_gear_*.png`. `ds/tests/test_gear_c.c` 18/0.
+- **MS-5 part 2 seen in headless DeSmuME (25 Dec 2026).** ROM `nr_sigil.nds` 350,832 B md5
+  `83b46cc9d2c8020bbf9b5f6436b11ed7` (same file copied to `ds/artifacts/memphis_sigil/memphis_sigil.nds` and
+  `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil.nds`): frame 120 shows the title/wheel and main menu;
+  FREE STUDIO opens the SEQ screen. MIX: tapping `M` on row 0 sets `row_mute` 1 (top screen shows KICK in red
+  with an empty meter) and tapping again clears it; tapping `S` on row 2 sets `row_solo` 4 (top screen shows
+  CLAP in gold). Melody sustain: pattern cleared, PLAY for 400 frames, all 14 `MB_SAMPLE` commands in the
+  mailbox ring are channel 9 (melody) with the loop bit (w3 bit 18) set, timer 65348 (before the fix they were
+  one-shot 128-sample blips). Screens in `ds/artifacts/memphis_sigil/screens/memphis_sigil_ms13_*.png`.
+- **Editor / kit (25 Dec 2026).** `ds/kit/nrsigil.js` `renderWav` now mirrors the DS ISR rules for the melody
+  layer, gear modes, row sends, mute/solo and the v4 vocal take (optional `o.take`); `ds/editor/editor_sigil.js`
+  adds the kit, grid, ROLL, grit, speed, 808 decay and cowbell lock rows, per-row M/S buttons and D/E send
+  inputs, the melody layer editor (preset, octave, LOW/HIGH pages, 25-note grid with scale dimming/snap) and the
+  vocal take controls (take 1-4/NONE, rate, trim, pitch, reverse). `ds/dist/notareal_studio.html` rebuilt; all
+  three inline scripts parse. A node DOM-stub smoke run of the editor tab passed 20/20 (button clicks, melody
+  cell click/toggle, mute/solo, D/E inputs, `sigilOpts`, WAV render, .msig round trip). The editor was NOT
+  opened in a browser (no Playwright here).
 - **Not verified:** cart Flash erase/write/verify on a real type-3 chip, real DS microphone audio (headless
   DeSmuME feeds an emulated mic), sound by ear, RG DS Plus / DraStic, and a full `ds/tests/sigil_rom_e2e.py`
   run (paths and tab coordinates updated, not re-run).
 
-Not built: the rest of the handoff spec's P2-P3 items - the Hollow campaign, WAV renderer and editor parity for
-the melody layer and v4 vocals; melody polyphony, sample chopping, mute/solo in MIX, Crypt Studio reaching the
-new gear/VOC tabs (it shares the file format only). The 808 decay, ROLL and MEL cowbell switches are live
-performance controls because the v4 format has no fields for them; triplet, grit, screwed speed and row FX sends
-persist in v4.
+Not built (still open): melody polyphony, sample chopping, Crypt Studio reaching the new gear/VOC/phonk tabs
+(`ds/engine/hollow/source/studio.c` still shares the file format only) and save persistence for 808 decay, ROLL,
+MEL cowbell lock and mute/solo (live controls, the v4 format has no fields for them; triplet, grit, screwed
+speed and row FX sends persist in v4). The Hollow street campaign is built under MS-6 (see below).
 
 
 ## The Hollow street campaign (MS-6)

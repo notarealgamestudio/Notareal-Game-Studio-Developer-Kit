@@ -14,6 +14,7 @@
 #include "synth.h"
 #include "voc.h"
 #include "gear.h"
+#include "keys.h"
 #include "../../../shared/mailbox.h"
 #include "groove_bank.h"
 #include "font_bin.h"
@@ -63,6 +64,7 @@ static Q queue[32];
 static volatile unsigned qw, qr;
 // Memphis gear state: 808 decay (0 SHRT, 1 MID, 2 LONG), roll armed, cowbell scale lock in MEL (0 off, 1 minor, 2 phrygian)
 static int bass_decay = 2, mel_cb;
+static int row_mute, row_solo;   // MIX mute / solo bit masks (live switches, not stored in v4)
 static volatile int roll_on, roll_left, roll_timer, roll_gap, roll_vel;
 static int8_t wavd[80000] __attribute__((aligned(32)));       // Tape Dirt send copy (overdriven + soft clipped)
 static int8_t wavb[2][12000] __attribute__((aligned(32)));    // long-decay 808 variants (short, mid)
@@ -100,6 +102,7 @@ static void echo_play(int row, int vel, int semis)
 }
 static void fire(int row, int vel, int semis)
 {
+    if ((row_mute >> row) & 1) return; if (row_solo && !((row_solo >> row) & 1)) return;
     int s = P.snd[row]; if (s >= SY_N) s = 0; int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
     int v = vel * P.vol[row] / 127; if (v > 127) v = 127;
     if (row == 7 && P.bassv < 8) { bass_fire(semis, v); flash[row] = 10; return; }
@@ -182,7 +185,7 @@ static void default_project(void)
     const uint8_t sd[8] = { S_KICK808, S_SNARE, S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_RIM, S_BASS808 }; for (int r = 0; r < 8; r++) { P.snd[r] = sd[r]; P.vol[r] = 100; P.pitch[r] = 0; }
     P.vol[0] = 118; P.vol[3] = 80; P.vol[5] = 70; P.vol[7] = 115;
     P.kit = 0; P.melv = 0; P.meloct = 4; memset(P.mel, MS_MEL_REST, sizeof P.mel);
-    P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0; P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send); bass_decay = 2; mel_cb = 0; roll_on = 0;
+    P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0; P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send); bass_decay = 2; mel_cb = 0; roll_on = 0; row_mute = 0; row_solo = 0;
     {   static const uint8_t mel0[16] = { 12, 255, 255, 15, 255, 19, 255, 255, 17, 255, 255, 12, 255, 255, 255, 255 };
         for (int p = 0; p < 2; p++) for (int s2 = 0; s2 < 16; s2++) P.mel[p][s2] = mel0[s2]; }
     static const uint8_t kA[16] = { 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0 }, kB[16] = { 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,1 };
@@ -286,7 +289,7 @@ static void draw_top(void)
         sprintf(b, "STEP %02d", (playing ? vstep : 0) + 1); text(6, 56, b, C_SILV); text(6, 68, playing ? (rec ? "REC" : "PLAY") : "STOP", rec && playing ? C_RED : playing ? C_GOLDH : C_CHAR2);
         text(6, 80, P.songmode ? "SONG" : "LOOP", C_PURPH); if (P.songmode) { sprintf(b, "POS %d/%d", chainpos + 1, P.chainlen); text(6, 92, b, C_PURPH); }
         text(6, 170 - 26, P.name, C_CHAR2);
-        for (int r = 0; r < 8; r++) { int h = flash[r] * 4; rect(238, 34 + r * 18, 12, 14, C_CHAR); rect(238, 34 + r * 18 + 14 - h * 14 / 40, 12, h * 14 / 40, r == 0 ? C_RED : C_GOLD); text(218, 37 + r * 18, SY_SHORT[P.snd[r]], C_CHAR2); }
+        for (int r = 0; r < 8; r++) { int h = flash[r] * 4; rect(238, 34 + r * 18, 12, 14, C_CHAR); rect(238, 34 + r * 18 + 14 - h * 14 / 40, 12, h * 14 / 40, r == 0 ? C_RED : C_GOLD); int mu = (row_mute >> r) & 1; text(218, 37 + r * 18, SY_SHORT[P.snd[r]], mu ? C_RED : ((row_solo >> r) & 1) ? C_GOLDH : C_CHAR2); if (mu) rect(238, 34 + r * 18, 12, 14, C_CHAR2); }
         int cur = playing ? vstep : -1, pp = playing ? vpat : editpat;
         int ns = gear_steps(P.grid_mode), sx = P.grid_mode ? 17 : 13;
         for (int i = 0; i < ns; i++) { int on = 0; for (int r = 0; r < 8; r++) if (P.pat[pp][r][i]) on = 1; rect(24 + i * sx, 170, 10, 8, i == cur ? C_GOLDH : on ? C_PURPH : C_CHAR); if (!P.grid_mode ? !(i & 3) : !(i % 3)) rect(24 + i * sx, 180, 10, 2, C_GOLD); }
@@ -580,22 +583,8 @@ static int8_t bw[12 * BN] __attribute__((aligned(32)));
 static const char *const KEY_NAME[12] = { "MINOR PIANO", "HAUNTED ORGAN", "CHOIR PAD", "COLD STRINGS", "DETUNED BELLS", "BLACK CANDLE", "CHAPEL CHOIR", "RADIO GHOST", "CHURCH ORGAN", "VINYL KEYS", "FOG PAD", "FUNK CLAV" };
 static const char *const BASSV_NAME[8] = { "SUB 808", "BLACK BASS", "REVEREND DRONE", "CASSETTE WOBBLE", "HOLLOW SQUARE", "DISTORTED LOW", "SERPENT FUNK", "GRAVEYARD GROWL" };
 static const char *const BONE_NAME[12] = { "CRACKLE", "RADIO", "CHOIR HIT", "BELL TOLL", "TAPE STOP", "DOOR CREAK", "WHISPER", "ORGAN STAB", "HORROR DRONE", "CANDLE HISS", "GHOST VOX", "CHAIN" };
-static const uint8_t KH[20][8] = {
-    { 100, 50, 30, 20, 10, 6, 3, 2 }, { 100, 80, 60, 0, 40, 0, 0, 20 }, { 100, 30, 60, 20, 25, 10, 10, 5 }, { 100, 70, 55, 45, 35, 25, 18, 10 }, { 100, 0, 0, 60, 0, 0, 45, 35 }, { 100, 40, 10, 0, 0, 0, 0, 0 },
-    { 80, 100, 50, 30, 15, 0, 10, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0 }, { 100, 100, 0, 50, 0, 30, 0, 0 }, { 100, 15, 40, 5, 12, 0, 3, 0 }, { 100, 60, 0, 25, 0, 10, 0, 0 }, { 60, 100, 70, 90, 50, 40, 30, 20 },
-    { 100, 0, 0, 0, 0, 0, 0, 0 }, { 100, 50, 33, 25, 20, 16, 14, 12 }, { 100, 60, 0, 0, 0, 0, 0, 0 }, { 100, 0, 50, 0, 30, 0, 20, 0 }, { 100, 0, 33, 0, 20, 0, 14, 0 }, { 100, 50, 33, 25, 20, 16, 14, 12 }, { 100, 70, 90, 40, 50, 20, 25, 10 }, { 100, 80, 70, 60, 50, 40, 40, 30 } };
 static void keys_init(void)
-{   SyRng r = { 0x51C0FFEEu };
-    for (int v = 0; v < 20; v++)
-    {   int sw = 0, mx = 1, tmp[KW]; for (int h = 0; h < 8; h++) sw += KH[v][h]; int lp = 0;
-        for (int i = 0; i < KW; i++)
-        {   int a = 0;
-            if (sw) { for (int h = 0; h < 8; h++) if (KH[v][h]) a += KH[v][h] * (sy_osc((uint32_t)(i * (h + 1)) << 25) >> 4); a = a / sw; }
-            else { int n = sy_noise(&r) >> 1; lp += (n - lp) >> 2; a = lp >> 1; }
-            if (v == 17 || v == 19) a = a * 3;
-            tmp[i] = a; if (a > mx) mx = a; if (-a > mx) mx = -a; }
-        for (int i = 0; i < KW; i++) { int o = tmp[i] * 110 / mx; kw[v][i] = (int8_t)(o > 127 ? 127 : o < -128 ? -128 : o); }
-    }
+{   keys_build(kw);
     for (int id = 0; id < 12; id++)
     {   SyRng q = { 0xB0E5u + id * 7919u }; uint32_t p1 = 0, p2 = 0; int lp = 0, px = 0, e = 32767; int8_t *o = bw + id * BN;
         for (int i = 0; i < BN; i++)
@@ -644,7 +633,7 @@ static void mel_fire(int m)
 {
     int spd = gear_speed_pct(P.screwed_speed);
     if (mel_cb) { int hz = sy_rate(m - 60) * spd / 100; if (hz < 200) hz = 200; snd_sample_ch(9, wav + wavoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, 105, 74, 0); mel_len = 40; return; }
-    int v = P.melv > 11 ? 0 : P.melv; snd_sample_ch(9, kw[v], KW, 0, key_hz(m) * spd / 100, 105, 74, 0); mel_len = 22;
+    int v = P.melv > 11 ? 0 : P.melv; snd_sample_ch(9, kw[v], KW, 0, key_hz(m) * spd / 100, 105, 74, 1); mel_len = 22;   // loop the 128-sample cycle until mel_len stops it
 }
 static void keys_stop(void) { if (keyhold >= 0) { kenv_on = 0; kenv_rel = 8; keyhold = -1; } }
 static void keys_bottom(int top)
@@ -721,16 +710,19 @@ static void mix_bottom(int top)
     text(169, top + 2, "808 DEC", C_SILV);
     for (int i = 0; i < 8; i++)
     {   int y = top + 14 + i * 13, v = P.vol[i]; int d = gear_send_dirt(P.row_fx_send[i]), e = gear_send_echo(P.row_fx_send[i]);
-        text(2, y + 2, SY_SHORT[P.snd[i]], C_SILV);
-        rect(32, y, 70, 11, C_CHAR); frame(32, y, 70, 11, C_PURP); rect(33, y + 1, 68 * v / 127, 9, i == 7 ? C_RED : C_GOLD);
-        if (pheld && hit(32, y, 70, 11, tx_, ty_)) { int nv = (tx_ - 32) * 127 / 68; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }
-        rect(106, y, 44, 11, C_CHAR); frame(106, y, 44, 11, C_PURP); if (d) rect(107, y + 1, 42 * d / 15, 9, C_RED);
-        if (pheld && hit(106, y, 44, 11, tx_, ty_)) { int nd = (tx_ - 106) * 16 / 44; if (nd > 15) nd = 15; P.row_fx_send[i] = (uint8_t)((nd << 4) | e); }
-        rect(154, y, 44, 11, C_CHAR); frame(154, y, 44, 11, C_PURP); if (e) rect(155, y + 1, 42 * e / 15, 9, C_GOLD);
-        if (pheld && hit(154, y, 44, 11, tx_, ty_)) { int ne = (tx_ - 154) * 16 / 44; if (ne > 15) ne = 15; P.row_fx_send[i] = (uint8_t)((d << 4) | ne); }
-        sprintf(b, "D%d E%d", d, e); text(202, y + 2, b, C_SILV);
+        int muted = (row_mute >> i) & 1, solo = (row_solo >> i) & 1;
+        text(2, y + 2, SY_SHORT[P.snd[i]], muted ? C_CHAR2 : C_SILV);
+        rect(34, y, 54, 11, C_CHAR); frame(34, y, 54, 11, C_PURP); rect(35, y + 1, 52 * v / 127, 9, muted ? C_CHAR2 : i == 7 ? C_RED : C_GOLD);
+        if (pheld && hit(34, y, 54, 11, tx_, ty_)) { int nv = (tx_ - 34) * 127 / 52; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }
+        rect(90, y, 32, 11, C_CHAR); frame(90, y, 32, 11, C_PURP); if (d) rect(91, y + 1, 30 * d / 15, 9, C_RED);
+        if (pheld && hit(90, y, 32, 11, tx_, ty_)) { int nd = (tx_ - 90) * 16 / 32; if (nd > 15) nd = 15; P.row_fx_send[i] = (uint8_t)((nd << 4) | e); }
+        rect(124, y, 32, 11, C_CHAR); frame(124, y, 32, 11, C_PURP); if (e) rect(125, y + 1, 30 * e / 15, 9, C_GOLD);
+        if (pheld && hit(124, y, 32, 11, tx_, ty_)) { int ne = (tx_ - 124) * 16 / 32; if (ne > 15) ne = 15; P.row_fx_send[i] = (uint8_t)((d << 4) | ne); }
+        if (button(158, y, 20, 11, "M", muted, 0)) { row_mute ^= 1 << i; say(muted ? "ROW UNMUTED" : "ROW MUTED"); }
+        if (button(180, y, 20, 11, "S", solo, 0)) { row_solo ^= 1 << i; say(solo ? "SOLO OFF" : "ROW SOLO"); }
+        sprintf(b, "D%d E%d", d, e); text(204, y + 2, b, C_SILV);
     }
-    text(3, 137, "DRAG LEVEL / DIRT / ECHO", C_CHAR2);
+    text(3, 137, "LEVEL/DIRT/ECHO M=MUTE S=SOLO", C_CHAR2);
 }
 
 // ---------------------------------------------------------------- track naming for the six mixtape slots (rename applies to the saved track too)

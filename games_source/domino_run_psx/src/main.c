@@ -238,6 +238,8 @@ static void backdrop(void) {
 }
 
 /* ------------------------------------------------------------ track helpers */
+static int wrap_s(int s) { while (s < 0) s += TRACK_LEN; while (s >= TRACK_LEN) s -= TRACK_LEN; return s; }
+static int sdiff(int a, int b) { int d = wrap_s(a - b); if (d > TRACK_LEN / 2) d -= TRACK_LEN; return d; }
 /* s in units (0..TRACK_LEN), returns world x,z and heading */
 static void track_at(int s, int *x, int *z, int *a) {
     while (s < 0) s += TRACK_LEN;
@@ -317,10 +319,12 @@ static void init_sound(void) {
 #define D_T 15
 #define FALL_MAX 760                  /* ~67 degrees: resting on the next one */
 #define FALL_NEXT 260                 /* angle at which it knocks the next one */
-typedef struct { short s, lat, x, z, a, tilt, state, trick; } dom_t;   /* state 0 stand 1 falling 2 down */
+typedef struct { int us; short s, lat, x, z, a, tilt, state, trick; } dom_t;   /* state 0 stand 1 falling 2 down; us = unwrapped distance along the laps */
 static dom_t dom[MAXD];
-static int ndom, chain_i, chain_on, chain_wait;
-static int supply;
+static int ndom, chain_i, chain_on, chain_done, chain_len;
+static int supply, laps;
+static int stam;                      /* stamina: drains while running, body darkens; 0 = GAME OVER */
+#define STAM_MAX 3600                 /* 60 seconds of running without a recover tile */
 
 enum { G_SODA, G_REGISTER, G_CART, G_SLUSHIE, G_FIREWORKS, NGAD };
 #define GNAME(g) (ST->gadname[(g)])
@@ -335,6 +339,13 @@ static gad_t gad[NGAD] = {
 typedef struct { int s, lat, taken; } crate_t;
 #define NCRATE 4
 static crate_t crate[NCRATE] = {{24 * MU, 120, 0}, {46 * MU, -120, 0}, {68 * MU, 120, 0}, {90 * MU, -110, 0}};
+/* floor tiles as in the original: recover (full stamina) and reset (wipe standing dominoes) */
+typedef struct { int s, lat; } tile_t;
+#define NRECOVER 2
+static const tile_t RECOVER[NRECOVER] = {{26 * MU, 140}, {88 * MU, -140}};
+#define NRESET 1
+static const tile_t RESET_T[NRESET] = {{62 * MU, 190}};
+static int reset_cool;
 typedef struct { int s, lat; } sign_t;
 #define NSIGN 3
 static const sign_t SIGNS[NSIGN] = {{30 * MU, 60}, {64 * MU, -100}, {95 * MU, 0}};
@@ -362,15 +373,16 @@ static void burst(int x, int y, int z, int n, int spd, int r, int g, int b) {
 static int ps16, plat, pjump, pjv, pdown, pinv, prun, pfin, pspeed;
 static int score, tricks, toppled, state, timer, msg_t, fail_reason, best, grand, paused_from;
 static char msg[40];
-enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_CARD, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE, ST_ENDING };
+enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_CARD, ST_COUNT, ST_RUN, ST_CHAIN, ST_RESULT, ST_FAIL, ST_PAUSE, ST_ENDING };
 #define PS (ps16 >> 4)
+#define START_S (5 * MU)
 #define FINISH_S (TRACK_LEN - 2 * MU)   /* start is at 5 m, so the camera never sits on the goal */
 
 static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t = t; }
 
 static void reset_level(void) {
-    ndom = 0; chain_i = 0; chain_on = 0; chain_wait = 0; supply = 88;
-    ps16 = (5 * MU) << 4; plat = 0; pjump = 0; pjv = 0; pdown = 0; pinv = 0; prun = 0; pfin = 0;
+    ndom = 0; chain_i = 0; chain_on = 0; chain_done = 0; chain_len = 0; supply = 88; laps = 0; stam = STAM_MAX; reset_cool = 0;
+    ps16 = START_S << 4; plat = 0; pjump = 0; pjv = 0; pdown = 0; pinv = 0; prun = 0; pfin = 0;
     score = 0; tricks = 0; toppled = 0; msg_t = 0; fail_reason = 0;
     for (int i = 0; i < NGAD; i++) { gad[i].armed = 0; gad[i].dom_i = -1; gad[i].fired = 0; gad[i].t = 0; }
     for (int i = 0; i < NCRATE; i++) crate[i].taken = 0;
@@ -395,10 +407,10 @@ static void load_stage(int i) {
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom];
-    int x, z, a; track_pos(PS, plat, &x, &z, &a);
-    d->s = PS; d->lat = plat; d->x = x; d->z = z; d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
+    int s = wrap_s(PS), x, z, a; track_pos(s, plat, &x, &z, &a);
+    d->us = PS; d->s = s; d->lat = plat; d->x = x; d->z = z; d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
     for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
-        int ds = PS - gad[g].s, dl = plat - gad[g].lat;
+        int ds = sdiff(s, gad[g].s), dl = plat - gad[g].lat;
         if (ds > -40 && ds < 40 && dl > -55 && dl < 55) {
             gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g;
             char b[40]; sprintf(b, "TRICK SET: %s", GNAME(g)); say(b, 70); chime();
@@ -603,9 +615,10 @@ static void draw_dom(int x, int z, int a, int hop, int phase, int down, int chee
         AT(sw, -40, lx, lz); box(lx, hop + ah, lz, a, 12, 11, 50, 0, 0, 40, 40, 44, 0);
     }
     int by = down ? 4 : hop + 40;
-    box(x, by, z, a, 24, 68, 132, tilt, -12, CCOL[character][0], CCOL[character][1], CCOL[character][2], 0);   /* body */
+    int dim = 55 + stam * 45 / STAM_MAX; if (dim > 100) dim = 100;
+    box(x, by, z, a, 24, 68, 132, tilt, -12, CCOL[character][0] * dim / 100, CCOL[character][1] * dim / 100, CCOL[character][2] * dim / 100, 0);   /* body, darker as stamina drains */
     if (!down) {
-        box(x, by + 110, z, a, 28, 72, 12, 0, 0, CHAT[character][0], CHAT[character][1], CHAT[character][2], 0);   /* headband */
+        box(x, by + 110, z, a, 28, 72, 12, 0, 0, CHAT[character][0] * dim / 100, CHAT[character][1] * dim / 100, CHAT[character][2] * dim / 100, 0);   /* headband */
         /* pips on the back (camera side) and divider line */
         int bt = -13;
         static const short P[8][2] = {{-17, 92}, {17, 92}, {0, 78}, {-17, 44}, {17, 44}, {-17, 18}, {17, 18}, {0, 31}};
@@ -656,6 +669,23 @@ static void draw_props(void) {
         track_pos(crate[i].s, crate[i].lat, &x, &z, &a);
         if (in_view(x, z, MU)) { int bob = (SIN(frame_no * 40) * 8) >> 12; box(x, 10 + bob, z, (a + frame_no * 12) & 4095, 60, 60, 50, 0, 0, 170, 110, 50, 0);
             box(x, 60 + bob, z, (a + frame_no * 12) & 4095, 40, 40, 6, 0, 0, 250, 250, 250, 0); }
+    }
+    for (int i = 0; i < NRECOVER; i++) {
+        track_pos(RECOVER[i].s, RECOVER[i].lat, &x, &z, &a);
+        if (in_view(x, z, MU)) {
+            int pul = (SIN(frame_no * 70) * 30) >> 12;
+            box(x, 0, z, a, 90, 90, 2, 0, 0, 40, 190 + pul, 90, 0);
+            box(x, 0, z, a, 26, 90, 4, 0, 0, 240, 250, 240, 0);
+            box(x, 0, z, a, 90, 26, 4, 0, 0, 240, 250, 240, 0);
+        }
+    }
+    for (int i = 0; i < NRESET; i++) {
+        track_pos(RESET_T[i].s, RESET_T[i].lat, &x, &z, &a);
+        if (in_view(x, z, MU)) {
+            int pul = (SIN(frame_no * 90) * 40) >> 12;
+            box(x, 0, z, a, 90, 90, 2, 0, 0, 240, 180 + pul, 40, 0);
+            box(x, 0, z, a, 50, 50, 4, 0, 0, 40, 40, 40, 0);
+        }
     }
     for (int g = 0; g < NGAD; g++) {
         gad_t *G = &gad[g];
@@ -738,13 +768,17 @@ static void panel(int x, int y, int w, int h) {
 static const char *placing(int sc) { return sc >= 9500 ? "1ST" : sc >= 7500 ? "2ND" : sc >= 5500 ? "3RD" : "4TH"; }
 static void hud(void) {
     if (state == ST_TITLE) {
-        panel(24, 14, 272, 44); panel(8, 168, 304, 64);
+        panel(24, 10, 272, 44); panel(8, 142, 304, 92);
         FntPrint(-1, "\n\n      NO ONE CAN STOP\n");
         FntPrint(-1, "       MR. DOMINO 2\n\n");
         if (frame_no & 32) FntPrint(-1, "          PRESS START\n\n");
         else FntPrint(-1, "\n\n");
-        FntPrint(-1, "  X LAY  O DASH  SQUARE JUMP\n");
-        FntPrint(-1, "  LEFT/RIGHT STEER  START PAUSE\n");
+        FntPrint(-1, " HOLD X / O / SQ / TRI TO LAY\n");
+        FntPrint(-1, " UP/DOWN SPEED  LEFT/RIGHT STEER\n");
+        FntPrint(-1, " FULL LAP: BUMP THE FIRST DOMINO\n");
+        FntPrint(-1, " HIT EVERY TRICK SWITCH TO CLEAR\n");
+        FntPrint(-1, " WATCH STAMINA - GRAB A RECOVER TILE\n");
+        FntPrint(-1, "         START PAUSE\n");
         FntPrint(-1, "        NOTAREAL GAME STUDIO");
         return;
     }
@@ -789,35 +823,41 @@ static void hud(void) {
         FntPrint(-1, "        SELECT TITLE\n");
         return;
     }
-    int gap = 0;
-    if (chain_on && ndom) gap = (PS - dom[chain_i].s) * 10 / MU;
-    if (state != ST_RESULT && state != ST_FAIL)
+    char tb[8], stb[13];
+    for (int g = 0; g < NGAD; g++) tb[g] = gad[g].fired ? '#' : gad[g].armed ? '*' : '.';
+    tb[NGAD] = 0;
+    for (int k = 0; k < 12; k++) stb[k] = (stam * 12 / STAM_MAX > k) ? '#' : '.';
+    stb[12] = 0;
+    if (state != ST_RESULT && state != ST_FAIL) {
         FntPrint(-1, " STAGE %d %s\n", stage_i + 1, ST->name);
-    FntPrint(-1, " DOMINOES %3d   SCORE %6d\n", supply, score);
-    FntPrint(-1, " TRICKS %d/5    CRATES %d/4\n", tricks, (crate[0].taken + crate[1].taken + crate[2].taken + crate[3].taken));
-    if (state == ST_RUN) {
-        if (!chain_on) FntPrint(-1, " CHAIN STARTS SOON...\n");
-        else FntPrint(-1, " CHAIN %d.%dm BEHIND %s\n", gap / 10, gap % 10, gap < 40 && (frame_no & 8) ? "!!" : "");
-        if (!HELD(PAD_CROSS) && !pdown && (frame_no & 16)) FntPrint(-1, "\n HOLD X TO LAY DOMINOES!\n");
-    } else FntPrint(-1, "\n");
+        FntPrint(-1, " DOMINOES %3d   SCORE %6d\n", supply, score);
+        FntPrint(-1, " STAMINA %s %3d%%\n", stb, stam * 100 / STAM_MAX);
+        FntPrint(-1, " TRICKS %d/%d  %s\n", tricks, NGAD, tb);
+        if (state == ST_CHAIN) FntPrint(-1, " CHAIN %d DOMINOES DOWN!\n", chain_len);
+        else if (state == ST_COUNT) FntPrint(-1, " GET READY...\n");
+        else if (!ndom) FntPrint(-1, " LAP %d - HOLD X TO LAY A LINE\n", laps + 1);
+        else FntPrint(-1, " LAP %d - FULL LAP BUMPS THE LINE\n", laps + 1);
+    }
     if (state == ST_COUNT) {
         int n = 3 - timer / 60;
         FntPrint(-1, "\n\n\n\n\n\n                 %s\n", n > 0 ? (n == 3 ? "3" : n == 2 ? "2" : "1") : "GO!");
     }
     if (msg_t > 0) { char pad[24]; int n = 20 - (int)strlen(msg) / 2; if (n < 0) n = 0; memset(pad, ' ', n); pad[n] = 0; FntPrint(-1, "\n\n\n\n\n%s%s\n", pad, msg); }
     panel(0, 0, SW, 42);
-    if (state == ST_FAIL) panel(16, 96, 288, 48);
+    if (state == ST_FAIL) panel(16, 96, 288, 64);
     if (state == ST_RESULT) panel(24, 40, 272, 160);
     if (state == ST_FAIL) {
-        FntPrint(-1, "\n\n\n\n\n\n");
-        FntPrint(-1, fail_reason == 1 ? "        THE CHAIN CAUGHT DOM!\n" : fail_reason == 2 ? "    GAP IN THE LINE! CHAIN STOPPED\n" : "         OUT OF DOMINOES!\n");
-        FntPrint(-1, "\n        START TO RETRY\n");
+        FntPrint(-1, "\n\n\n\n\n\n\n\n");
+        FntPrint(-1, fail_reason == 1 ? "        OUT OF STAMINA!\n" : "         OUT OF DOMINOES!\n");
+        FntPrint(-1, "        GAME OVER\n");
+        FntPrint(-1, "        START TO RETRY\n");
+        FntPrint(-1, "        SELECT FOR TITLE\n");
     }
     if (state == ST_RESULT) {
         int ci = 0; for (int k = 0; k < NCRATE; k++) ci += crate[k].taken;
         FntPrint(-1, "\n\n          STAGE %d CLEAR!\n\n", stage_i + 1);
         FntPrint(-1, "      PLACE              %s\n", placing(score));
-        FntPrint(-1, "      TRICKS           %d/5\n", tricks);
+        FntPrint(-1, "      TRICKS           %d/%d\n", tricks, NGAD);
         FntPrint(-1, "      DOMINOES LEFT BEHIND %3d\n", supply);
         FntPrint(-1, "      NUMBERS LEFT       %d\n", NCRATE - ci);
         FntPrint(-1, "      SCORE         %7d\n\n", score);
@@ -826,59 +866,76 @@ static void hud(void) {
 }
 
 /* ------------------------------------------------------------ update */
+/* The chain starts when Dom completes a full lap and bumps the first standing domino. */
+static void start_chain(void) {
+    chain_on = 1; chain_done = 0; chain_i = 0; chain_len = 0; state = ST_CHAIN; timer = 0;
+    say("BUMP! WATCH THE CHAIN...", 120);
+    sfx(a_thud, getSPUSampleRate(11025), 0x3000);
+    for (int i = 0; i < ndom; i++) { dom[i].state = 0; dom[i].tilt = 0; }
+}
+static void chain_finish(void) {
+    /* fallen dominoes are gone; standing ones (beyond a gap) stay for the next lap */
+    int w = 0;
+    for (int i = 0; i < ndom; i++) if (dom[i].state != 2) dom[w++] = dom[i];
+    ndom = w; chain_on = 0; chain_done = 0; chain_i = 0;
+    if (tricks >= NGAD) {
+        state = ST_RESULT; timer = 0; score += 2000 + 3000;  /* all tricks in one chain bonus */
+        grand += score; if (score > best) best = score;
+        int x, z, a; track_pos(FINISH_S + MU, 0, &x, &z, &a);
+        for (int k = 0; k < 4; k++) spawn(x + (k - 2) * 60, 120, z, 0, 240 + k * 15, 0, 60, 255, 255, 200, 16, 0);
+        say("STAGE CLEAR!", 120); chime();
+    } else {
+        state = ST_RUN; timer = 0;
+        say("CHAIN STOPPED - LAY ANOTHER LINE", 80);
+    }
+}
 static void update_chain(void) {
     if (!chain_on) return;
-    if (chain_i >= ndom) return;
-    dom_t *d = &dom[chain_i];
-    for (int i = chain_i; i < ndom && i <= chain_i + 2; i++) {
+    for (int i = 0; i < ndom; i++) {          /* every falling domino keeps going to flat */
         dom_t *e = &dom[i];
-        if (e->state == 1) {
-            e->tilt += 42 + e->tilt / 12;   /* ~6 frames per domino: chain ~4 m/s, Dom runs 4.5 (sprint 6) */
-            if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; }
+        if (e->state == 1) { e->tilt += 42 + e->tilt / 12; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
+    }
+    if (!chain_done) {
+        if (chain_i >= ndom) chain_done = 1;
+        else {
+            dom_t *d = &dom[chain_i];
+            if (d->state == 0) {
+                d->state = 1; toppled++; chain_len++;
+                score += 10 + (chain_len > 60 ? 60 : chain_len);      /* longer chain, more points a domino */
+                if (d->trick >= 0 && !gad[d->trick].fired) fire_gadget(d->trick);
+                if (frame_no & 1) sfx(a_clack, getSPUSampleRate(20000 + rnd(8000)), 0x1800);
+            }
+            if (d->tilt >= FALL_NEXT) {
+                if (chain_i + 1 < ndom) {
+                    dom_t *n = &dom[chain_i + 1];
+                    int dx = n->x - d->x, dz = n->z - d->z;
+                    if (dx * dx + dz * dz > MAXGAP * MAXGAP) { chain_done = 1; say("GAP! THE CHAIN STOPPED", 90); }
+                    else chain_i++;
+                } else chain_done = 1;
+            }
         }
     }
-    if (d->state == 0) {
-        d->state = 1; toppled++; score += 10;
-        if (d->trick >= 0) fire_gadget(d->trick);
-        if (frame_no & 1) sfx(a_clack, getSPUSampleRate(20000 + rnd(8000)), 0x1800);
-    }
-    if (d->tilt >= FALL_NEXT) {
-        if (chain_i + 1 < ndom) {
-            dom_t *n = &dom[chain_i + 1];
-            int dx = n->x - d->x, dz = n->z - d->z;
-            if (dx * dx + dz * dz > MAXGAP * MAXGAP) { if (state == ST_RUN || state == ST_FINALE) { state = ST_FAIL; fail_reason = 2; timer = 0; music_on = 0; sfx(a_thud, getSPUSampleRate(8000), 0x3fff); } return; }
-            chain_i++;
-        } else if (state == ST_RUN) {
-            /* reached the newest domino: the chain caught Dom (or he stopped laying) */
-            state = ST_FAIL; timer = 0; music_on = 0;
-            fail_reason = (PS - d->s < 2 * SPACING || pdown) ? 1 : (supply <= 0 ? 3 : 2);
-            if (fail_reason == 1) pdown = 1;
-            sfx(a_thud, getSPUSampleRate(8000), 0x3fff);
-        } else if (state == ST_FINALE) {
-            state = ST_RESULT; timer = 0; score += 2000 + (tricks == 5 ? 3000 : 0);
-            grand += score;
-            if (score > best) best = score;
-            int x, z, a; track_pos(FINISH_S + MU, 0, &x, &z, &a);
-            for (int k = 0; k < 4; k++) spawn(x + (k - 2) * 60, 120, z, 0, 240 + k * 15, 0, 60, 255, 255, 200, 16, 0);
-            say("GOAL!", 120); chime();
-        }
+    if (chain_done) {
+        int falling = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 1) { falling = 1; break; }
+        if (!falling) chain_finish();
     }
 }
 #ifdef NR_AUTOTEST
-/* test bot: steers onto trick pads and crates, dodges the crowd, jumps obstacles, sprints when the chain is close */
+/* test bot: steers onto trick switches, crates and (when low) recover tiles, dodges the crowd, lays a full lap */
 static int autopilot = 1;
 static void bot(void) {
     btn_prev = btn; btn = PAD_CROSS; stick_x = 0;
     if (state == ST_SELECT || state == ST_SPEED || state == ST_CARD) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
     if (state == ST_TITLE || state == ST_RESULT || state == ST_FAIL || state == ST_ENDING) { if ((frame_no & 63) == 0) btn |= PAD_START; return; }
     if (state == ST_PAUSE) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
-    int target = 0, best_d = 99999;
-    for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) { int d = gad[g].s - PS; if (d > 0 && d < 7 * MU && d < best_d) { best_d = d; target = gad[g].lat; } }
-    if (best_d == 99999) for (int k = 0; k < NCRATE; k++) if (!crate[k].taken) { int d = crate[k].s - PS; if (d > 0 && d < 6 * MU && d < best_d) { best_d = d; target = crate[k].lat; } }
-    for (int i = 0; i < NSHOP; i++) { int d = shop[i].s - PS; if (d > -40 && d < 2 * MU) { int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12; target = lat > 0 ? lat - 140 : lat + 140; if (target > 220) target = 220; if (target < -220) target = -220; } }
-    for (int i = 0; i < NSIGN; i++) { int d = SIGNS[i].s - PS; if (d > 0 && d < 50) btn |= PAD_SQUARE; }
+    if (state != ST_RUN) return;
+    btn |= PAD_UP;
+    int sx = wrap_s(PS), target = 0, best_d = 99999;
+    for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) { int d = wrap_s(gad[g].s - sx); if (d > 0 && d < 6 * MU && d < best_d) { best_d = d; target = gad[g].lat; } }
+    if (stam < STAM_MAX / 2) for (int k = 0; k < NRECOVER; k++) { int d = wrap_s(RECOVER[k].s - sx); if (d > 0 && d < 5 * MU && d < best_d) { best_d = d; target = RECOVER[k].lat; } }
+    for (int k = 0; k < NCRATE; k++) if (!crate[k].taken) { int d = wrap_s(crate[k].s - sx); if (d > 0 && d < 5 * MU && d < best_d) { best_d = d; target = crate[k].lat; } }
+    for (int i = 0; i < NSHOP; i++) { int d = sdiff(shop[i].s, sx); if (d > -40 && d < 2 * MU) { int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12; target = lat > 0 ? lat - 140 : lat + 140; if (target > 220) target = 220; if (target < -220) target = -220; } }
     if (plat < target - 6) btn |= PAD_LEFT; else if (plat > target + 6) btn |= PAD_RIGHT;
-    if (chain_on && ndom && PS - dom[chain_i].s < 5 * MU) btn |= PAD_CIRCLE;
 }
 #endif
 static void update_run(void) {
@@ -886,50 +943,68 @@ static void update_run(void) {
     if (pdown) {
         pdown += 60;
         if (pdown > 900 + 60 * 40) { pdown = 0; pinv = 70; }
-    } else if (!pfin) {
-        int spd = (speed_sel ? 180 : 145) + (HELD(PAD_CIRCLE) ? 40 : 0);
+    } else {
+        /* D-pad UP = fast, DOWN = slow (the speed screen sets the starting speed); no jump, no dash */
+        int fast = speed_sel;
+        if (HELD(PAD_UP)) fast = 1;
+        if (HELD(PAD_DOWN)) fast = 0;
+        int spd = fast ? 180 : 145;
         ps16 += spd; prun += spd > 160 ? 260 : 200;
+        laps = PS > START_S ? (PS - START_S) / TRACK_LEN : 0;
         int steer = 0;
         if (HELD(PAD_LEFT) || stick_x < 0) steer = 1;      /* left = +n */
         if (HELD(PAD_RIGHT) || stick_x > 0) steer = -1;
         plat += steer * 5;
         if (plat > 225) plat = 225; if (plat < -225) plat = -225;
-        if (PRESSED(PAD_SQUARE) && !pjump) { pjv = 15; pjump = 1; }
-        if (HELD(PAD_CROSS)) {
-            int last = ndom ? dom[ndom - 1].s : -9999;
+        /* any face button lays dominoes behind Dom while held */
+        if (HELD(PAD_CROSS) || HELD(PAD_CIRCLE) || HELD(PAD_SQUARE) || HELD(PAD_TRIANGLE)) {
+            int last = ndom ? dom[ndom - 1].us : -9999;
             if (PS - last >= SPACING) place_domino();
-            if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES! GRAB A CRATE", 40);
+            if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES! GRAB A BOX", 40);
         }
-        if (PS >= FINISH_S) {
-            pfin = 1; state = ST_FINALE; say("FINISH! WATCH THE CHAIN...", 120);
-            /* the last domino must reach the goal */
-            if (ndom && FINISH_S + MU / 2 - dom[ndom - 1].s < MAXGAP + 20 && ndom < MAXD) {
-                dom_t *d = &dom[ndom]; int x, z, a; track_pos(FINISH_S + 20, 0, &x, &z, &a);
-                d->s = FINISH_S + 20; d->lat = 0; d->x = x; d->z = z; d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
-                if (ndom) { int dx = x - dom[ndom - 1].x, dz = z - dom[ndom - 1].z; if (dx * dx + dz * dz <= MAXGAP * MAXGAP) ndom++; }
+        int sx = wrap_s(PS);
+        /* recover tiles: stamina back to full */
+        for (int i = 0; i < NRECOVER; i++) {
+            int ds = sdiff(sx, RECOVER[i].s), dl = plat - RECOVER[i].lat;
+            if (ds > -40 && ds < 40 && dl > -60 && dl < 60 && stam < STAM_MAX) { stam = STAM_MAX; say("STAMINA FULL!", 60); chime(); }
+        }
+        /* reset tile: wipes standing dominoes and arms of tricks not yet fired */
+        if (reset_cool > 0) reset_cool--;
+        for (int i = 0; i < NRESET; i++) {
+            int ds = sdiff(sx, RESET_T[i].s), dl = plat - RESET_T[i].lat;
+            if (ds > -40 && ds < 40 && dl > -50 && dl < 50 && reset_cool == 0) {
+                ndom = 0; chain_on = 0; chain_done = 0; chain_i = 0; reset_cool = 90;
+                for (int g = 0; g < NGAD; g++) if (gad[g].armed && !gad[g].fired) { gad[g].armed = 0; gad[g].dom_i = -1; }
+                say("RESET! DOMINOES CLEARED", 80); sfx(a_noise, getSPUSampleRate(12000), 0x2800);
             }
         }
-    }
-    if (pjump) { pjump += pjv; pjv -= 1; if (pjump <= 0) { pjump = 0; pjv = 0; } }
-    /* collisions */
-    if (!pdown && !pinv && !pfin) {
-        for (int i = 0; i < NSHOP; i++) {
-            int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12;
-            int ds = PS - shop[i].s, dl = plat - lat;
-            if (ds > -36 && ds < 36 && dl > -44 && dl < 44) { pdown = 1; say("OOF! WATCH OUT", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); break; }
+        for (int i = 0; i < NCRATE; i++) if (!crate[i].taken) {
+            int ds = sdiff(sx, crate[i].s), dl = plat - crate[i].lat;
+            if (ds > -40 && ds < 40 && dl > -55 && dl < 55) { crate[i].taken = 1; supply += 60; say("DOMINO BOX +60", 60); chime(); }
         }
-        for (int i = 0; i < NSIGN && !pdown; i++) {
-            int ds = PS - SIGNS[i].s, dl = plat - SIGNS[i].lat;
-            if (ds > -30 && ds < 30 && dl > -40 && dl < 40 && pjump < 40) { pdown = 1; say("SLIPPED! JUMP THE OBSTACLES", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); }
+        if (!pdown && !pinv) {
+            for (int i = 0; i < NSHOP; i++) {
+                int lat = (SIN(shop[i].ph) * shop[i].amp) >> 12;
+                int ds = sdiff(sx, shop[i].s), dl = plat - lat;
+                if (ds > -36 && ds < 36 && dl > -44 && dl < 44) { pdown = 1; say("OOF! WATCH OUT", 60); sfx(a_thud, getSPUSampleRate(14000), 0x3fff); break; }
+            }
         }
-    }
-    for (int i = 0; i < NCRATE; i++) if (!crate[i].taken) {
-        int ds = PS - crate[i].s, dl = plat - crate[i].lat;
-        if (ds > -40 && ds < 40 && dl > -55 && dl < 55) { crate[i].taken = 1; supply += 60; say("+60 DOMINOES", 60); chime(); }
+        /* stamina drains while running; zero is GAME OVER */
+        if (stam > 0) stam--;
+        if (stam <= 0) {
+            state = ST_FAIL; fail_reason = 1; timer = 0; music_on = 0;
+            say("GAME OVER", 120); sfx(a_thud, getSPUSampleRate(8000), 0x3fff);
+            return;
+        }
+        if (supply <= 0 && ndom == 0) {
+            state = ST_FAIL; fail_reason = 2; timer = 0; music_on = 0;
+            sfx(a_thud, getSPUSampleRate(8000), 0x3fff);
+            return;
+        }
+        /* a full lap back to the first standing domino bumps it and starts the chain */
+        if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + TRACK_LEN) start_chain();
     }
     for (int i = 0; i < NSHOP; i++) shop[i].ph = (shop[i].ph + shop[i].spd) & 4095;
-    if (!chain_on && ++chain_wait > 150 && ndom) { chain_on = 1; say("THE CHAIN IS COMING!", 60); }
-    update_chain();
     for (int g = 0; g < NGAD; g++) if (gad[g].fired) {
         gad[g].t++;
         int x, z, a; track_pos(gad[g].s, gad[g].prop_lat, &x, &z, &a);
@@ -966,18 +1041,21 @@ static void game_frame(void) {
         break;
     case ST_COUNT:
         if (timer % 60 == 0 && timer < 180) beep(72, 8, 0x2800);
-        if (timer >= 180) { state = ST_RUN; timer = 0; beep(84, 20, 0x3000); music_on = 1; mstep = 0; place_domino(); }
+        if (timer >= 180) { state = ST_RUN; timer = 0; beep(84, 20, 0x3000); music_on = 1; mstep = 0; }
         break;
-    case ST_RUN: case ST_FINALE:
+    case ST_RUN:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; music_on = 0; beep(72, 8, 0x2800); break; }
         update_run();
+        break;
+    case ST_CHAIN:
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; music_on = 0; beep(72, 8, 0x2800); break; }
+        update_chain();
         break;
     case ST_PAUSE:
         if (PRESSED(PAD_START)) { state = paused_from; timer = 0; music_on = 1; beep(72, 8, 0x2800); }
         else if (PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
         break;
     case ST_RESULT:
-        update_chain();
         if (timer > 60 && PRESSED(PAD_START)) {
             if (stage_i + 1 < NSTAGE) { load_stage(stage_i + 1); state = ST_CARD; timer = 0; music_on = 0; }
             else { state = ST_ENDING; timer = 0; music_on = 1; }
@@ -985,7 +1063,6 @@ static void game_frame(void) {
         }
         break;
     case ST_FAIL:
-        update_chain();
         if (pdown && pdown < 900) pdown += 60;
         if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_COUNT; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
         else if (timer > 60 && PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
@@ -997,15 +1074,16 @@ static void game_frame(void) {
     update_particles();
 
     /* camera */
-    int px, pz, pa; track_pos(PS, plat, &px, &pz, &pa);
+    int ws = wrap_s(PS);
+    int px, pz, pa; track_pos(ws, plat, &px, &pz, &pa);
     int menu = state == ST_TITLE || state == ST_SELECT || state == ST_SPEED || state == ST_CARD || state == ST_ENDING;
     if (menu) {
         orbit += 4;
         int ox = px + ((COS(orbit) * 380) >> 12), oz = pz + ((SIN(orbit) * 380) >> 12);
         set_camera(ox, 175, oz, (orbit + 2048) & 4095);
     } else {
-        int fs = PS, flat = plat;
-        if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) { fs = dom[chain_i].s; flat = dom[chain_i].lat; }
+        int fs = ws, flat = plat;
+        if (state == ST_CHAIN && chain_i < ndom) { fs = dom[chain_i].s; flat = dom[chain_i].lat; }
         if (state == ST_RESULT) { fs = FINISH_S - MU; flat = 0; }
         int cx, cz, ca, hx, hz, ha;
         track_pos(fs - 560, flat * 6 / 10, &cx, &cz, &ca);
@@ -1015,14 +1093,14 @@ static void game_frame(void) {
     /* draw */
     backdrop();
     draw_floor();
-    int base = menu ? PS : ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom ? dom[chain_i].s : PS);
+    int base = menu ? ws : ((state == ST_CHAIN && chain_i < ndom) ? dom[chain_i].s : ws);
     draw_track(base - 6 * MU, base + 26 * MU);
     if (base + 26 * MU > TRACK_LEN) draw_track(0, base + 26 * MU - TRACK_LEN);
     draw_fixtures();
     draw_props();
     draw_dominoes();
     for (int i = 0; i < NSHOP; i++) draw_shopper(i);
-    draw_dom(px, pz, pa, pjump, prun, pdown, state == ST_RESULT || pfin, menu);
+    draw_dom(px, pz, pa, 0, prun, pdown, state == ST_RESULT, menu);
     draw_particles();
     hud();
     FntFlush(-1);

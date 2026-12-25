@@ -105,6 +105,20 @@ visuals per theme, different loop shapes per stage, the memory-card save, and th
 **Not verified:** the ROM was built here with PSn00bSDK 0.24 but not booted in an emulator or on the RG DS Plus
 (no PSX BIOS/emulator here).
 
+**Original-rule pass, 2026-12-25 (Freebuff).** The owner asked for the ROM to function more like the original
+and linked the original disc's `.cue`. `games_source/domino_run_psx` now plays with the original's core rules:
+D-pad UP/DOWN changes speed (SLOW/FAST only sets the start); any face button held lays dominoes (no jump, no
+dash); Dom runs laps and, on returning to the first standing domino, bumps it and stands still while the chain
+falls; a gap stops the chain but is not a game over (fallen dominoes go, standing ones past the gap stay); five
+trick switches per stage must be armed by a laid domino and hit by the chain, and the stage clears only when all
+five have fired; stamina drains while running and darkens Dom, recover tiles refill it, zero is GAME OVER; reset
+tile wipes standing dominoes and re-arms unfired tricks; 88 dominoes at the start with four boxes of +60. Test:
+`node ds/tests/test_mrdom2_run.js` 63 checks, 0 failed (61 in `ds/tests/mrdom2_host_dump.c`; the bot clears all
+seven stages with 0 game overs in 24,686 frames, grand 188,930). ROM rebuilt: `ds/artifacts/mr_domino_2/`
+`mr_domino_2.bin` 2,723,616 B, md5 cd0383abd72aebd60f5794a704a2a93c. Still not done: original assets/look,
+per-theme gadget models, different loop shapes, accel/decel tiles, hint tiles, the original's obstacle
+characters, save, movies. Still not verified: not booted in an emulator or on the RG DS Plus.
+
 ---
 
 ## 4. Engine work (PlayStation, PSn00bSDK)

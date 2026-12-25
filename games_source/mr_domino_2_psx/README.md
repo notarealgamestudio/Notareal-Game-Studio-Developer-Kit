@@ -8,7 +8,8 @@ here and must be copied back there.
 ## What this build is (25 December 2026)
 
 A remake-style build on the original's own assets: the NOTAREAL splash, then the original-style front end and
-Stage 1 (Phat Tony's Casino) played with the real characters.
+two stages from the disc played with the real characters: Stage 1 (Phat Tony's Casino) and Stage 2 (the snack
+and candy shop), one after the other.
 
 - Splash: NOTAREAL logo (`../../psx/notareal_psx.c`, image `build_assets_local/splash.bin`), about 100 frames,
   skippable with START / CROSS / SELECT.
@@ -17,9 +18,22 @@ Stage 1 (Phat Tony's Casino) played with the real characters.
 - SELECT CHARACTER: the five real 3D characters (their own meshes and DMN animation files), front view on the mat.
 - SELECT NUMBER: the character's back with the chosen pips (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9).
 - SELECT SPEED (SLOW / FAST), then the PHAT TONY'S CASINO stage card, 3-2-1, and the run.
-- Run: any face button lays dominoes, LEFT/RIGHT steers, UP/DOWN speed, no dash; real casino floor, real dominoes,
-  4 trick pads with gadget props, 7 domino boxes (+40 each), 88 dominoes to start; reach the finish and the chain
-  topples for STAGE CLEAR; a gap, stopping, running out or getting caught fails the run. START pauses.
+- Stage 1 run: any face button lays dominoes, LEFT/RIGHT steers, UP/DOWN speed, no dash; real casino floor, real
+  dominoes, 4 trick pads with gadget props, 8 domino boxes (+40 each), 88 dominoes to start; reach the finish and
+  the chain topples for STAGE CLEAR; a gap, stopping, running out or getting caught fails the run. START pauses.
+- STAGE CLEAR -> START goes into Stage 2, SNACK AND CANDY SHOP: the real snack shop floor tiles (STAGE02/C02.TMD),
+  its 5 texture pages + the y256 page, its palette (PALET02.BIN) and its own props (STAGE02/O02.TMD); a longer
+  course (22112 units) that climbs the shelves (0 -> 300 -> 600 -> 900 -> 1200 and back down to the aisle), 4 trick
+  pads (LOLLIPOP SPIN, CANDY DROP, JELLY BEAN, GUMBALL) and 8 domino boxes. Its results screen shows ALL STAGES
+  CLEAR with the total of both stages; START keeps the total for the ranking and returns to the title.
+- Stage 2 card: "SNACK AND CANDY SHOP" is our own title for the stage (no official English name is in the disc
+  strings); the course is our own rounded-rectangle loop traced over the floor tiles.
+- VRAM: Stage 1 pages at x 320/448/576 with the y256 page at (320,256) and the character sheet at (832,0) (tpage
+  13); Stage 2 pages at x 320..832 with the y256 page at (832,256) (tpages 29/30) and the character sheet moved to
+  (320,256) (tpage 21). The character and domino CLUTs stay at (832,480/481) in both stages.
+- Stage data lives in `STAGES[2]` in `src/main.c`; `load_stage(n)` uploads the textures and loads the floor and
+  props; `ground_y(s, lat)` is the height grid for Stage 1 and the course profile `T2_Y` for Stage 2
+  (`src/tracks.h`, written by `tools/make_track.py`).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`), ported
   from `games_source/domino_run_psx`.
 
@@ -50,5 +64,6 @@ select screen, the run and STAGE CLEAR were seen there. The RG DS Plus and sound
 headers in `ds/tests/host/psx/` and stand-in asset blobs in `ds/tests/domino2_host_assets.c`, then plays the
 game on the PC: title, menu, OPTION rows, ranking, controls pages, the five characters and their meshes and
 animation files, SELECT NUMBER pips, SLOW/FAST, a full lap at both speeds (laying with SQUARE and with
-CIRCLE), pause, each fail reason, a trick-pad gadget and the results screen: 69 checks, 0 failed. It checks the
+CIRCLE), pause, each fail reason, a trick-pad gadget, the results screen, and the Stage 1 -> Stage 2 flow
+with a full Stage 2 lap: 83 checks, 0 failed. It checks the
 rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it needs.

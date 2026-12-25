@@ -189,7 +189,7 @@ int main(int argc, char **argv) {
     chk(grand == score, "the final score is kept for the ranking screen");
     step(0, 70);
     press(PAD_START);
-    chk(state == ST_TITLE, "START on the results returns to the title");
+    chk(state == ST_CARD && stage == 1, "START on the results opens the stage 2 card");
 
     /* ---- 7. FAST gets round in fewer frames, and also clears ---- */
     {
@@ -253,6 +253,41 @@ int main(int argc, char **argv) {
         }
         chk(armed, "driving over a trick pad arms its gadget");
         chk(fired && tricks >= 1, "the chain over the pad fires the gadget and scores it");
+    }
+
+    /* ---- 13. stage 1 leads into stage 2, and stage 2 leads back to the title ---- */
+    {
+        int t1, t2, maxy = 0, f;
+        begin(0, 0);
+        play(PAD_CROSS, 4000);
+        chk(state == ST_RESULT && stage == 0, "stage 1 ends on the STAGE CLEAR screen");
+        t1 = score;
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 1, "START on the stage 1 results opens the stage 2 card");
+        chk(total == t1 && t1 > 0, "the stage 1 score is kept in the running total");
+        chk(strcmp(STAGES[stage].name, "SNACK AND CANDY SHOP") == 0, "the stage 2 card shows the snack and candy shop");
+        chk(strcmp(STAGES[stage].blurb1, STAGES[0].blurb1) != 0, "the stage 2 card has its own text");
+        chk(STAGES[stage].len > STAGES[0].len, "the stage 2 course is longer than stage 1");
+        press(PAD_START);
+        chk(state == ST_COUNT, "the stage 2 card starts the countdown");
+        step(0, 190);
+        chk(state == ST_RUN && dom[0].y >= 0, "stage 2 reaches the run");
+        f = 0;
+        while (f < 6000 && state != ST_RESULT && state != ST_FAIL) {
+            step(PAD_CROSS, 1); f++;
+            if (py > maxy) maxy = py;
+        }
+        chk(state == ST_RESULT && stage == 1, "a full lap of stage 2 reaches ALL STAGES CLEAR");
+        step(0, 40);
+        chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
+        chk(ndom >= 340, "stage 2 takes a full line of dominoes round the long course");
+        chk(all_flat(), "the stage 2 chain knocks down every domino");
+        t2 = total + score;
+        chk(t2 > t1, "the total after stage 2 adds both stages");
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");
     }
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);

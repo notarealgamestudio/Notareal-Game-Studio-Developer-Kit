@@ -368,3 +368,30 @@ The owner asked for the real characters and the look of the original game. `game
 - Still to do: the rest of the stages (STAGE02-06, 13, 14 are on the disc), real gadget behaviour, sound and
   music, intro/cutscenes, the original's full rule set in this engine (the Domino Run rule port is in
   `games_source/domino_run_psx`), multi-lap stages, save/ranking data.
+
+---
+
+## 15. 2026-12-25 — Stage 2 (snack and candy shop) real-asset build
+
+The real-asset engine now carries two stages from the disc and goes from the end of Stage 1 into Stage 2.
+
+- Stage 2 = `STAGE02/` (snack and candy shop). Assets exported to gitignored `build_assets_local/`:
+  `floor2.bin` (C02.TMD), `props2.bin` (O02.TMD), `s2_0..s2_4.bin` (B0200..B0204), `s2_y256.bin` (B0209),
+  `pal2.bin` (PALET02.BIN).
+- Course (`src/tracks.h`, `tools/make_track.py`): `T2_X/Z/A/Y`, rounded rectangle (-2380,-3260)..(2480,3380),
+  r 520, start (-2380,-2586) heading +z, 22112 units (Stage 1: 15776). `T2_Y` is a feet-height profile
+  (0 -> 300 -> 600 -> 900 -> 1200 top shelf -> drop to 0), because the 50-unit height grid of the stage picks
+  up the tall shelf boxes and cannot be used as floor.
+- VRAM: Stage 2 needs five pages at x 320..832 and the y256 page at (832,256) (tpage 29/30), so the character
+  sheet moves to (320,256) (tpage 21) in Stage 2 only; character/domino CLUTs stay at (832,480/481).
+- `STAGES[2]` table in `src/main.c`: card text, course, blobs, texture pages, palette, character place/tpage,
+  gadgets, boxes, prop indices, trick names; `load_stage(n)` uploads and loads one stage. `ground_y(s, lat)`:
+  Stage 1 = height grid, Stage 2 = `T2_Y`.
+- Stage 2 tricks: LOLLIPOP SPIN, CANDY DROP, JELLY BEAN, GUMBALL; 8 boxes, 4 pads, pads/boxes inside the
+  corridors (lats +-110).
+- Flow: Stage 1 STAGE CLEAR -> START -> Stage 2 card -> run -> ALL STAGES CLEAR (FINAL + TOTAL) -> START ->
+  title; `total` keeps the two-stage score, `grand` holds it for the ranking screen.
+- Tests: `node ds/tests/test_domino2.js` 83 pass, 0 fail. Private ROM: `downloads/private_real_build/`
+  4,238,304 B md5 bd19934207c0f65065483df75069775a.
+- Next: stages 3-6 (STAGE03..06, 13, 14 on the disc), Stage 2 SOUND/real gadget behaviour, camera touching
+  the shelves (near prims are skipped), a played side-by-side check of the Stage 2 route against the original.

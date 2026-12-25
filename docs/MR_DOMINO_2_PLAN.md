@@ -456,3 +456,24 @@ replaced in `src/main.c`:
 - Seen in pcsx_rearmed: Stage 1 laying with CIRCLE, lap bump, chain with gauge + points, trick armed -> fired
   (+500, DOM +70), next line, OUT OF DOMINOES -> GAME OVER -> START -> card -> 3-2-1 -> fresh run.
 - Next: RG DS Plus play test and tuning, hint tiles, original HUD art, stages 4-6, sound.
+
+## 18. 2026-12-25 — original look: opening cinema, menu/OPTION, back view, trick cutscenes
+
+The owner asked for the original game as the reference for the cinematic, the menu and its options, the
+characters' facing and the reaction of the trick switches. Original disc studied in pcsx_rearmed.
+
+- Opening cinema (`ST_INTRO`, `intro_render()`, 910 frames, in-engine, after the title once a boot, any pad button
+  skips): beige `NO ONE CAN STOP / MR. DOMINO 2! / NOW LOADING!!` card with dashed line, rings of light + white
+  flash, Mr. Domino rising out of the mist (`set_camera(0,247,-330,1024)`), dusk hills, four heroes with names,
+  logo card + `GET READY!`. Then the menu.
+- Menu = original: START (red) / RESTART Xn (dim, skipped by the cursor while 0; grows on GAME OVER retry) / OPTION
+  (blue); diamonds both sides. OPTION = original: SCORE RANKING (STAGE 1 RANKING rivals + YOU, scroll), SOUND
+  MIXING (BGM/SE/VOICE bars, stored only), BUTTON ASSIGN (page 2 HOW TO PLAY), MEMORY CARD (no card). X/START = OK,
+  TRIANGLE = back.
+- Facing: standing dominoes draw `(1024 - a)` so pips face along the line and the player sees the plain back; Dom's
+  run yaw stays `(1024 - a)` (back to the camera; a 180 flip test showed his face, reverted). Facing is not checked
+  in the host harness (visual only).
+- Trick cutscene (`ST_CUT`, 110 frames): camera on the switch's gadget, hop + spin, trick name / `+500 x tricks`,
+  skip with X or START after 10 frames, chain resumes. Camera `gad.s + 40 - 480 + cut_t*2`, height ground + 500.
+- Tests: `node ds/tests/test_domino2.js` 144 pass, 0 fail. ROM: 5,174,400 B md5 830f114b5d4a223e885c68f170b22c86.
+- Next: real sound under SOUND MIXING, saved ranking scores, stages 4-6, RG DS Plus check.

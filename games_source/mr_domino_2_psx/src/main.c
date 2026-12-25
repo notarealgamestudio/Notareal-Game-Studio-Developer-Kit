@@ -318,8 +318,14 @@ typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick; } dom_t; 
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_CHAIN, ST_RESULT, ST_FAIL, ST_PAUSE };
+       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
+static int restarts;         /* the original's RESTART Xn count on the menu: GAME OVER retries this session */
+static int intro_done;       /* the opening cinematic plays once per boot, after the title */
+static int rank_top, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll, SOUND MIXING */
+static int cut_g, cut_t;     /* the little trick cutscene: which switch fired, and its frame */
+#define CUT_LEN 110          /* how long a trick cutscene holds the chain */
+typedef struct { const char *n; int s, me; } rank_t;
 static int character;        /* 0-4: the five characters of the original's select screen */
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
 static int paused_from;      /* the state START paused out of */
@@ -415,8 +421,9 @@ static void update_chain(void) {
                 gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
                 score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
                 supply += TRICK_BONUS;
-                char b[40]; sprintf(b, "%s! +%d", GNAME[stage][d->trick], 500 * chain_tricks); say(b, 90);
                 if (tricks >= NGAD) cleared = 1;
+                cut_g = d->trick; cut_t = 0; state = ST_CUT; timer = 0;   /* the trick reacts: a little cutscene */
+                return;
             }
         }
         if (d->tilt >= FALL_NEXT) {
@@ -483,7 +490,9 @@ static void update_run(void) {
     for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
     int x, z, a; track_pos(PS, plat, &x, &z, &a);
     int ty = ground_y(PS, plat); py += (ty - py) / 3;
-    int want = (1024 - a) & 4095,   /* back to the camera, smile forward */ diff = ((want - pyaw + 2048) & 4095) - 2048; pyaw = (pyaw + diff / 3) & 4095;
+    /* back to the camera, smile forward */
+    int want = (1024 - a) & 4095;
+    int diff = ((want - pyaw + 2048) & 4095) - 2048; pyaw = (pyaw + diff / 3) & 4095;
 }
 
 /* ---------------------------------------------------------------- original-style front end: block letters, tiles, mat */
@@ -694,13 +703,132 @@ static void draw_select_scene(int back) {
     set_camera(cx, py + SEL_H, cz, cyaw);
     draw_character(0, 0, 0);
 }
+/* ---------------------------------------------------------------- the opening cinematic (after the title, as in the original)
+ * The original plays its opening movie before the menu: the "NO ONE CAN STOP Mr. DOMINO!!!!!! / NOW LOADING!!" card pops
+ * up word by word, rings of light grow into a white flash, Mr. Domino rises out of the mist into a blue sky, then stands
+ * on green hills at dusk, the other four heroes each get a shot over their own colour, and the logo closes it.  This
+ * engine has no movie decoder, so the same shots are played with the real character meshes in front of 2D backdrops. */
+static void intro_ring(int cx, int cy, int r, int th, int cr, int cg, int cb) {
+    if (r <= th + 2) return;
+    bg_tile(cx - r, cy - r, 2 * r, th, cr, cg, cb); bg_tile(cx - r, cy + r - th, 2 * r, th, cr, cg, cb);
+    bg_tile(cx - r, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb); bg_tile(cx + r - th, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb);
+}
+/* one of the five real characters standing alone in front of the cinematic backdrop */
+static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame) {
+    const OBJ *ch = &charO[who < 0 || who >= nchar ? 0 : who];
+    int nvm = ch->h->nv;
+    for (int i = 0; i < nvm && i < 128; i++) pose[i] = ch->v[i];
+    if (nclip > 0) {
+        int c = clip; if (c < 0 || c >= nclip) c = 0;
+        int n = clipn[c], nv = clipnv[c];
+        if (n > 0) {
+            int f = frame % n; if (f < 0) f = 0;
+            const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
+            for (int i = 0; i < nvm && i < 128 && i < nv; i++) {
+                pose[i].vx += d[i * 3]; pose[i].vy += d[i * 3 + 1]; pose[i].vz += d[i * 3 + 2];
+            }
+        }
+    }
+    set_object(x, y, z, yaw & 4095, 0);
+    tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
+    draw_obj(ch, pose, 0);
+    tsb_ov = -1; clut_ov = -1;
+}
+#define INTRO_LEN 910
+static void intro_render(void) {
+    int t = timer < 0 ? 0 : timer;
+    if (t < 150) {
+        /* the original's loading card: NO / ONE / CAN / STOP ... MR. DOMINO!!!!!! / NOW LOADING!! on beige */
+        bg_tile(0, 0, SW, SH, 198, 180, 136);
+        for (int i = 0; i < 40; i++) bg_tile(i * 8, 150 + ((i & 1) ? 3 : -3), 8, 3, 40, 36, 34);
+        bg_flush();
+        static const char *W[4] = {"NO", "ONE", "CAN", "STOP"}; static const int WX[4] = {30, 92, 152, 214};
+        for (int i = 0; i < 4; i++) if (t >= 4 + i * 12) big_text(WX[i], 24, 3, W[i], 250, 248, 240);
+        if (t >= 54) big_text_c(68, 4, "MR. DOMINO 2!", 250, 248, 240);
+        if (t >= 74 && (t < 98 || (t & 16))) big_text_c(170, 2, "NOW LOADING!!", 250, 248, 240);
+        return;
+    }
+    if (t < 330) {
+        /* rings of light open in the dark and grow into a white flash */
+        int u = t - 150;
+        if (u > 120) bg_tile(0, 0, SW, SH, 255, 255, 255);
+        bg_tile(0, 0, SW, SH, 8, 14, 44);
+        int g = 26 + u / 2; if (g > 150) g = 150;
+        bg_tile(160 - g, 120 - g, 2 * g, 2 * g, 246, 240, 255);
+        for (int k = 0; k < 6; k++) {
+            int rr = 24 + ((u * 2 + k * 44) % 270), br = 110 + 100 * k / 5;
+            intro_ring(160, 120, rr, 9, br, br, 255);
+        }
+        bg_flush();
+        return;
+    }
+    if (t < 500) {
+        /* Mr. Domino rises out of the white mist into a blue sky */
+        int u = t - 330, n = 170;
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, 18 + k * 50 / 255, 66 + k * 60 / 255, 170 + k * 40 / 255);
+        }
+        for (int i = 0; i < 8; i++) bg_tile(0, 152 + i * 11, SW, 12, 246, 248, 255);
+        for (int i = 0; i < 10; i++) bg_tile(20 + i * 30 + ((u / 3 + i * 13) % 14), 140 + (i & 1) * 8, 30, 10, 246, 248, 255);
+        bg_flush();
+        set_camera(0, 247, -330, 1024);
+        draw_hero(0, 0, -170 + u * 180 / n, 0, 640 + u * 240 / n, 0, 0);
+        return;
+    }
+    if (t < 670) {
+        /* Mr. Domino on green hills under a dusk sky */
+        int u = t - 500;
+        for (int y = 0; y < 120; y += 8) {
+            int k = y * 255 / 120;
+            bg_tile(0, y, SW, 8, 22 + k * 160 / 255, 36 + k * 96 / 255, 118 - k * 24 / 255);
+        }
+        bg_tile(0, 120, SW, 16, 250, 168, 92);
+        bg_tile(0, 136, SW, 104, 44, 116, 64);
+        bg_tile(0, 150, 130, 90, 58, 138, 78); bg_tile(196, 146, 124, 94, 54, 130, 74);
+        bg_tile(64, 166, 190, 74, 70, 150, 86);
+        bg_flush();
+        set_camera(0, 250, -360, 1024);
+        draw_hero(0, 0, 0, 0, 1024 + 300 + u / 2, 0, 0);
+        return;
+    }
+    if (t < 790) {
+        /* the other four heroes, each over their own colour, with their name */
+        int u = t - 670, who = 1 + u / 30, ph = u % 30;
+        if (who > 4) who = 4;
+        static const int C[4][3] = {{20, 90, 104}, {70, 40, 116}, {126, 66, 28}, {28, 58, 40}};
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, C[who - 1][0] + k * 46 / 255, C[who - 1][1] + k * 46 / 255, C[who - 1][2] + k * 52 / 255);
+        }
+        bg_tile(0, 198, SW, 42, 18, 20, 38);
+        bg_flush();
+        set_camera(0, 260, -380, 1024);
+        draw_hero(who, 0, 0, 0, 1024 + 330 + ph / 3, 0, 0);
+        big_text_c(208, 2, CNAME[who], 250, 248, 240);
+        return;
+    }
+    /* the logo card */
+    mat_bg(0);
+    front_logo();
+    if ((t >> 4) & 1) big_text_c(160, 2, "GET READY!", 255, 222, 80);
+    else big_text_c(160, 2, "GET READY!", 255, 120, 96);
+}
+/* the menu cursor: the original's RESTART Xn row is not selectable while it reads X0 */
+static void menu_next(int dir) {
+    for (int k = 0; k < 3; k++) {
+        menu_i = (menu_i + dir + 3) % 3;
+        if (menu_i == 1 && restarts == 0) continue;
+        break;
+    }
+}
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r)) draw_obj(&floorO[i], 0, 14); }
-    /* dominoes: pip face toward the runner, fall the way he ran */
+    /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
-        set_object(d->x, d->y, d->z, (3072 - d->a) & 4095, -d->tilt);
+        set_object(d->x, d->y, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }
     /* trick pads (flat chevron tile prop) and gadget props */
@@ -709,7 +837,11 @@ static void draw_world(void) {
         int y = ground_y(gad[g].s, gad[g].lat);
         set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[STAGES[stage].ppad], 0, 4);
         int hop = 0, spin = 0;
-        if (gad[g].fired && gad[g].t < 60) { hop = (SIN(gad[g].t * 34) * 160) >> 12; if (hop < 0) hop = -hop; spin = gad[g].t * 90; }
+        if (gad[g].fired && gad[g].t < CUT_LEN) {
+            int ht = gad[g].t < 60 ? gad[g].t : 120 - gad[g].t; if (ht < 0) ht = 0;
+            hop = (SIN(ht * 40) * 230) >> 12; if (hop < 0) hop = -hop;
+            spin = gad[g].t * 130;
+        }
         int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
         int gx, gz, ga; track_pos(gad[g].s + 40, glat, &gx, &gz, &ga);
         set_object(gx, ground_y(gad[g].s + 40, glat) + 50 + hop, gz, spin, spin / 2); draw_obj(&propO[gad[g].prop], 0, 0);
@@ -731,12 +863,12 @@ static void draw_world(void) {
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
 static void hud(void) {
     char b[64];
-    int playing = state == ST_COUNT || state == ST_RUN || state == ST_CHAIN || state == ST_PAUSE
+    int playing = state == ST_COUNT || state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
     if (playing) {
         sprintf(b, "PTS %d", score); big_text(6, 6, 1, b, 250, 248, 240);
         sprintf(b, "DOM %d", supply); big_text(SW - 6 - big_w(b, 1), 6, 1, b, 250, 248, 240);
-        if (state == ST_RUN || state == ST_CHAIN || state == ST_COUNT || state == ST_PAUSE || state == ST_RESULT) {
+        if (state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_COUNT || state == ST_PAUSE || state == ST_RESULT) {
             sprintf(b, "STAGE %d", stage + 1); big_text_c(6, 1, b, 200, 210, 230);
             for (int g = 0; g < NGAD; g++) {           /* trick lamp: gold = fired, amber = armed, dark = open */
                 int r = 60, gg = 66, b2 = 86;
@@ -759,37 +891,93 @@ static void hud(void) {
         static const char *IT[3] = {"START", "RESTART", "OPTION"};
         front_logo();
         for (int i = 0; i < 3; i++) {
-            int y = 126 + i * 24, col = i == menu_i ? 0 : (i == 1 ? 1 : 2);
-            int r = col == 0 ? 255 : col == 1 ? 120 : 244, g = col == 0 ? 222 : col == 1 ? 126 : 244, bb = col == 0 ? 64 : col == 1 ? 150 : 236;
-            int x = (SW - big_w(IT[i], 2)) / 2;
-            big_text(x, y, 2, IT[i], r, g, bb);
-            if (i == 1) big_text(x + big_w(IT[i], 2) + 12, y, 2, "X0", r, g, bb);
-            if (i == menu_i) diamond(x - 18, y + 8, 255, 222, 64);
+            int y = 122 + i * 24, on = i == menu_i, dim = (i == 1) && restarts == 0;
+            char lb[24]; if (i == 1) sprintf(lb, "RESTART X%d", restarts); else strcpy(lb, IT[i]);
+            int r, g, bb;
+            if (on) { if (i == 0) { r = 255; g = 96; bb = 96; } else if (i == 1) { r = 210; g = 210; bb = 220; } else { r = 110; g = 156; bb = 250; } }
+            else if (dim) { r = 104; g = 100; bb = 100; }
+            else { r = 96; g = 96; bb = 104; }
+            int x = (SW - big_w(lb, 2)) / 2;
+            big_text(x, y, 2, lb, r, g, bb);
+            if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + big_w(lb, 2) + 16, y + 8, r, g, bb); }
         }
         big_text_c(214, 1, "UP/DOWN PICK   X OR START OK", 60, 84, 64);
         break;
     }
     case ST_OPTIONS: {
-        static const char *IT[4] = {"MEMORY CARD", "SCORE RANKING", "CONTROLS", "EXIT"};
-        panel(36, 44, 248, 168);
-        big_text_c(52, 2, "OPTION", 255, 222, 80);
+        static const char *IT[4] = {"SCORE RANKING", "SOUND MIXING", "BUTTON ASSIGN", "MEMORY CARD"};
+        static const int OC[4][3] = {{150, 220, 120}, {255, 222, 80}, {255, 150, 60}, {250, 100, 100}};
+        big_text_c(10, 2, "OPTION", 96, 180, 250);
         for (int i = 0; i < 4; i++) {
-            int y = 84 + i * 22, on = i == opt_i;
-            big_text(60, y, 1, IT[i], on ? 255 : 225, on ? 222 : 225, on ? 80 : 220);
-            if (on) diamond(50, y + 4, 255, 222, 64);
+            int y = 82 + i * 24, on = i == opt_i;
+            if (on) {
+                int x = (SW - big_w(IT[i], 2)) / 2;
+                big_text(x, y, 2, IT[i], OC[i][0], OC[i][1], OC[i][2]);
+                diamond(x - 16, y + 8, OC[i][0], OC[i][1], OC[i][2]); diamond(x + big_w(IT[i], 2) + 16, y + 8, OC[i][0], OC[i][1], OC[i][2]);
+            } else big_text_c(y, 2, IT[i], 92, 96, 110);
         }
-        big_text(180, 84, 1, "NO CARD", 150, 160, 190);
-        if (frame_no & 32) big_text_c(194, 1, "X  OK   START  BACK", 180, 190, 220);
+        big_text_c(212, 1, "X  OK     TRIANGLE  BACK", 60, 84, 64);
         break;
     }
-    case ST_RANKING:
-        panel(36, 44, 248, 168);
-        big_text_c(52, 2, "SCORE RANKING", 255, 222, 80);
-        if (best) { sprintf(b, "BEST STAGE SCORE  %d", best); big_text_c(96, 1, b, 240, 240, 235); }
-        else big_text_c(96, 1, "NO SCORES YET", 170, 180, 210);
-        if (grand) { sprintf(b, "LAST GAME  %d", grand); big_text_c(112, 1, b, 200, 210, 235); }
-        if (frame_no & 32) big_text_c(184, 1, "PRESS ANY BUTTON", 180, 190, 220);
+    case ST_RANKING: {
+        /* the original's stage ranking screen: the rival list with points, three rows shown and scrolled */
+        static const char *RN[6] = {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK"};
+        static const int RS[6] = {5000, 4200, 3600, 3000, 2600, 2200};
+        rank_t re[7];
+        for (int i = 0; i < 6; i++) { re[i].n = RN[i]; re[i].s = RS[i]; re[i].me = 0; }
+        re[6].n = "YOU"; re[6].s = best; re[6].me = 1;
+        for (int i = 1; i < 7; i++) { int j = i; while (j > 0 && re[j].s > re[j - 1].s) { rank_t t2 = re[j]; re[j] = re[j - 1]; re[j - 1] = t2; j--; } }
+        big_text_c(10, 2, "STAGE 1 RANKING", 150, 220, 120);
+        for (int k = 0; k < 3; k++) {
+            int i = rank_top + k; if (i > 6) break;
+            int y = 50 + k * 46;
+            sprintf(b, "%d", i + 1); big_text(26, y, 2, b, 250, 248, 240);
+            big_text(78, y + 2, 2, re[i].n, re[i].me ? 255 : 120, re[i].me ? 222 : 200, re[i].me ? 80 : 240);
+            sprintf(b, "%d", re[i].s); big_text(212, y + 2, 2, b, 250, 110, 100);
+            big_text(212 + big_w(b, 2) + 4, y + 10, 1, "PTS", 190, 200, 225);
+            for (int d = 0; d < 4; d++) diamond(90 + d * 14, y + 26, 200 - d * 26, 150 + d * 10, 90 + d * 26);
+        }
+        arrow_r(300, 80, 250, 248, 240); if (rank_top > 0) arrow_l(14, 80, 250, 248, 240);
+        big_text_c(214, 1, "UP/DOWN SCROLL     X  EXIT", 60, 84, 64);
         break;
+    }
+    case ST_SOUND: {
+        static const char *SN[3] = {"BGM", "SE", "VOICE"};
+        int *lv[3] = {&sound_bgm, &sound_se, &sound_voice};
+        big_text_c(10, 2, "SOUND MIXING", 255, 222, 80);
+        for (int i = 0; i < 3; i++) {
+            int y = 64 + i * 38, on = i == sound_i;
+            big_text(40, y, 2, SN[i], on ? 255 : 120, on ? 222 : 126, on ? 80 : 150);
+            for (int k = 0; k < 10; k++) {
+                int f = k < *lv[i];
+                rect(130 + k * 14, y + 2, 10, 14, f ? (on ? 255 : 150) : 40, f ? (on ? 222 : 160) : 44, f ? (on ? 80 : 190) : 56);
+            }
+            sprintf(b, "%d", *lv[i]); big_text(282, y + 2, 1, b, 240, 240, 235);
+            if (on) diamond(22, y + 9, 255, 222, 80);
+        }
+        big_text_c(192, 1, "LEFT/RIGHT  LEVEL     UP/DOWN  ROW", 205, 235, 210);
+        big_text_c(212, 1, "TRIANGLE  BACK", 60, 84, 64);
+        break;
+    }
+    case ST_MEMCARD:
+        panel(30, 50, 260, 140);
+        big_text_c(62, 2, "MEMORY CARD", 250, 110, 100);
+        big_text_c(96, 1, "NO MEMORY CARD EXISTS", 240, 240, 235);
+        big_text_c(110, 1, "IN MEMORY CARD SLOT 1", 240, 240, 235);
+        big_text_c(132, 1, "STAGE SCORES LAST", 200, 210, 235);
+        big_text_c(146, 1, "UNTIL THE POWER GOES OFF", 200, 210, 235);
+        if (frame_no & 32) big_text_c(168, 1, "TRIANGLE  BACK", 255, 222, 80);
+        break;
+    case ST_CUT: {
+        char tb[40];
+        sprintf(tb, "%s!", GNAME[stage][cut_g < 0 || cut_g >= NGAD ? 0 : cut_g]);
+        big_text(12, 30, 2, tb, 255, 226, 90);
+        sprintf(tb, "+%d", 500 * chain_tricks);
+        big_text(SW - 12 - big_w(tb, 2), 30, 2, tb, 250, 248, 240);
+        big_text_c(210, 1, "THE FALLING DOMINOES SET OFF THE TRICK!", 250, 248, 240);
+        if (cut_t > 10 && (frame_no & 32)) big_text_c(224, 1, "X OR START  SKIP", 255, 226, 90);
+        break;
+    }
     case ST_HOWTO: {
         static const char *L[2][5] = {
             { "HOLD ANY FACE BUTTON TO LAY DOMINOES",
@@ -803,7 +991,7 @@ static void hud(void) {
               "RESET TILES CLEAR LINE AND TRICKS",
               "START  PAUSE     SELECT  TITLE" } };
         panel(20, 30, 280, 190);
-        big_text_c(38, 2, "CONTROLS", 255, 222, 80);
+        big_text_c(38, 2, howto_page ? "HOW TO PLAY" : "BUTTON ASSIGN", 255, 222, 80);
         for (int i = 0; i < 5; i++) big_text_c(68 + i * 14, 1, L[howto_page][i], 232, 232, 226);
         big_text_c(144, 1, howto_page ? "PAGE 2 OF 2" : "PAGE 1 OF 2", 150, 160, 190);
         if (frame_no & 32) big_text_c(170, 1, "X  NEXT PAGE    START  BACK", 255, 222, 80);
@@ -898,13 +1086,21 @@ static void game_frame(void) {
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
     case ST_TITLE:
-        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE)) { state = ST_MENU; menu_i = 0; timer = 0; }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
+            if (!intro_done) { intro_done = 1; state = ST_INTRO; timer = 0; }     /* the opening cinematic, once a boot */
+            else { state = ST_MENU; menu_i = 0; timer = 0; }
+        }
+        break;
+    case ST_INTRO:
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) { state = ST_MENU; menu_i = 0; timer = 0; }
+        else if (timer >= INTRO_LEN) { state = ST_MENU; menu_i = 0; timer = 0; }
         break;
     case ST_MENU:
-        if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) menu_i = menu_i == 0 ? 2 : 0;
+        if (PRESSED(PAD_UP)) menu_next(-1);
+        if (PRESSED(PAD_DOWN)) menu_next(1);
         if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; }
         else if (confirm) {
-            if (menu_i == 0) { total = 0; load_stage(0); reset_level(); load_character_anim(character); state = ST_SELECT; timer = 0; }
+            if (menu_i == 0 || menu_i == 1) { total = 0; restarts = 0; load_stage(0); reset_level(); load_character_anim(character); state = ST_SELECT; timer = 0; }
             else if (menu_i == 2) { state = ST_OPTIONS; opt_i = 0; timer = 0; }
         }
         break;
@@ -913,13 +1109,28 @@ static void game_frame(void) {
         if (PRESSED(PAD_DOWN)) opt_i = (opt_i + 1) % 4;
         if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; }
         else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
-            if (opt_i == 1) { state = ST_RANKING; timer = 0; }
+            if (opt_i == 0) { rank_top = 0; state = ST_RANKING; timer = 0; }
+            else if (opt_i == 1) { sound_i = 0; state = ST_SOUND; timer = 0; }
             else if (opt_i == 2) { state = ST_HOWTO; howto_page = 0; timer = 0; }
-            else if (opt_i == 3) { state = ST_MENU; menu_i = 0; timer = 0; }
+            else { state = ST_MEMCARD; timer = 0; }
         }
         break;
     case ST_RANKING:
+        if (PRESSED(PAD_UP)) rank_top = rank_top > 0 ? rank_top - 1 : 4;
+        if (PRESSED(PAD_DOWN)) rank_top = rank_top < 4 ? rank_top + 1 : 0;
         if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
+        break;
+    case ST_SOUND: {
+        static int *lv[3] = {&sound_bgm, &sound_se, &sound_voice};
+        if (PRESSED(PAD_UP)) sound_i = (sound_i + 2) % 3;
+        if (PRESSED(PAD_DOWN)) sound_i = (sound_i + 1) % 3;
+        if (PRESSED(PAD_LEFT) && *lv[sound_i] > 0) (*lv[sound_i])--;
+        if (PRESSED(PAD_RIGHT) && *lv[sound_i] < 10) (*lv[sound_i])++;
+        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_OPTIONS; timer = 0; }
+        break;
+    }
+    case ST_MEMCARD:
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
         break;
     case ST_HOWTO:
         if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) { howto_page ^= 1; timer = 0; }
@@ -959,6 +1170,11 @@ static void game_frame(void) {
         update_chain();
         for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
         break;
+    case ST_CUT:                                          /* the little trick cutscene holds the chain while it plays */
+        cut_t++;
+        for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
+        if (cut_t >= CUT_LEN || (cut_t > 10 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)))) { state = ST_CHAIN; timer = 0; }
+        break;
     case ST_PAUSE:
         if (PRESSED(PAD_START)) { state = paused_from; timer = 0; }
         else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
@@ -972,16 +1188,20 @@ static void game_frame(void) {
         }
         break;
     case ST_FAIL:
-        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_CARD; timer = 0; }        /* another try */
+        if (timer > 60 && PRESSED(PAD_START)) { restarts++; reset_level(); state = ST_CARD; timer = 0; }        /* another try */
         else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
-        || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD) {
+        || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
+        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD) {
         setRGB0(&db[dba].draw, 170, 146, 108);
-        mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
-        if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);
-        hud();
+        if (state == ST_INTRO) intro_render();
+        else {
+            mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
+            if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);
+            hud();
+        }
         ui_flush();
         flip();
         return;
@@ -989,8 +1209,17 @@ static void game_frame(void) {
     {
         int fs = PS;
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].us;
-        int cx, cz, ca; track_pos(fs - 860, plat * 6 / 10, &cx, &cz, &ca);
-        set_camera(cx, ground_y(fs - 860, 0) + 600, cz, ca);
+        if (state == ST_CUT) {
+            /* the little trick cutscene: the camera closes in on the switch and its gadget while it reacts */
+            int g = cut_g < 0 || cut_g >= NGAD ? 0 : cut_g;
+            int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+            int cs = gad[g].s + 40 - 480 + cut_t * 2, cl = glat + (cut_t - CUT_LEN / 2) / 8;
+            int cx, cz, ca; track_pos(cs, cl, &cx, &cz, &ca);
+            set_camera(cx, ground_y(gad[g].s, gad[g].lat) + 500, cz, ca);
+        } else {
+            int cx, cz, ca; track_pos(fs - 860, plat * 6 / 10, &cx, &cz, &ca);
+            set_camera(cx, ground_y(fs - 860, 0) + 600, cz, ca);
+        }
     }
     draw_world();
     hud();
@@ -1012,6 +1241,7 @@ static void game_init(void) {
     load_character_anim(0);
     load_stage(0);                                 /* Phat Tony's Casino first */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
+    restarts = 0; intro_done = 0; rank_top = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     reset_level(); state = ST_TITLE; timer = 0;
 }
 

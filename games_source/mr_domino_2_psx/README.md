@@ -13,8 +13,15 @@ and candy shop) and Stage 3 (Grandpa's in the House), one after the other.
 
 - Splash: NOTAREAL logo (`../../psx/notareal_psx.c`, image `build_assets_local/splash.bin`), about 100 frames,
   skippable with START / CROSS / SELECT.
-- Title `PRESS ANY BUTTON!`, then the menu: START / RESTART X0 (dim) / OPTION.
-- OPTION: MEMORY CARD (NO CARD), SCORE RANKING, CONTROLS (2 pages), EXIT.
+- Title `PRESS ANY BUTTON!`, then the opening cinema, once a boot (in-engine, skippable with any pad button; the
+  original's opening studied from the disc): beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card with
+  the dashed line, rings of light -> white flash, Mr. Domino rising out of the mist, Mr. Domino on the hills at
+  dusk, the four heroes each on their colour band with their name, logo card `GET READY!` (910 frames, `intro_render`).
+- Menu, as in the original: START / RESTART X0 (dim, cursor skips it until a retry has happened) / OPTION, with
+  diamonds on both sides of the selected row and the original's red (START), white (RESTART) and blue (OPTION) colours.
+- OPTION, as in the original: SCORE RANKING (green; `STAGE 1 RANKING` list, the rivals plus YOU = your best total,
+  UP/DOWN scrolls 3 rows at a time) / SOUND MIXING (yellow; BGM, SE, VOICE bars 0-10, LEFT/RIGHT, default 8) /
+  BUTTON ASSIGN (orange; page 2 is HOW TO PLAY) / MEMORY CARD (red; no card). X or START picks, TRIANGLE goes back.
 - SELECT CHARACTER: the five real 3D characters (their own meshes and DMN animation files), front view on the mat.
 - SELECT NUMBER: the character's back with the chosen pips (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9).
 - SELECT SPEED (SLOW / FAST), then the PHAT TONY'S CASINO stage card, 3-2-1, and the run.
@@ -23,7 +30,11 @@ and candy shop) and Stage 3 (Grandpa's in the House), one after the other.
   There is no finish line and no timer: after a full lap he must bump the FIRST standing domino (in its lane) and the
   line falls while he stands still. A gap stops the chain (no game over); standing dominoes stay for the next lap.
   4 trick switches a stage: a domino laid on a switch arms it, the falling line fires it (lamp lights, +500 x trick
-  number in one chain, 70 dominoes back). All 4 tricks fired = STAGE CLEAR. Stamina drains while he runs and his
+  number in one chain, 70 dominoes back). Firing a trick opens a little cutscene (`ST_CUT`, 110 frames): the camera
+  closes on the switch and its gadget while the gadget hops and spins, `CHIP TOWER!` and `+500` show top left and
+  top right, `X OR START SKIP` after 10 frames, then the chain carries on. Dom is drawn with his back to the player
+  (back pips, face away along the course) and standing dominoes show their plain backs, pips along the line, as in
+  the original's run view. All 4 tricks fired = STAGE CLEAR. Stamina drains while he runs and his
   body darkens; zero = GAME OVER (START retries). 8 floor tiles a stage: white RECOVER refills stamina, yellow
   RESET wipes the line and tricks (score kept), flickering blue ACCEL / red DECEL change his speed for a while.
   Fast running scores points, slow running loses them. HUD: PTS, DOM, STAGE, 4 trick lamps, domino power gauge.
@@ -87,6 +98,7 @@ game on the PC: title, menu, OPTION rows, ranking, controls pages, the five char
 animation files, SELECT NUMBER pips, SLOW/FAST, the original rules (run alone, steer, speed, lay and stop, lap bump
 into the chain, gap stops the chain, stamina drain and GAME OVER with retry, recover / reset / accel / decel tiles,
 trick switch armed and fired), pause, and a scripted player (`bot_pad`) that clears Stage 1 -> Stage 2 -> Stage 3
-by firing every trick, then the title with the total kept: 117 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds
+by firing every trick, then the title with the total kept: 144 checks, 0 failed (also the opening cinema, the menu
+rows, the OPTION sub-screens, the trick cutscene start/skip/time-out and the RESTART retry row). The CD-ROM stand-in in `ds/tests/host/psx/` feeds
 the same stage files through the engine's `cd_load()` path. It checks the
 rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it needs.

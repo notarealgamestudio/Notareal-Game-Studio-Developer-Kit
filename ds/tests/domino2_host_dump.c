@@ -63,7 +63,7 @@ static void press(unsigned short b) { step(b, 2); step(0, 2); }
 /* back to a fresh title screen, then walk the front end the way a player does: title -> menu -> START ->
  * SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> stage card -> 3-2-1. */
 static void to_title(void) { reset_level(); state = ST_TITLE; timer = 0; step(0, 2); }
-static void to_menu(void) { to_title(); press(PAD_START); }
+static void to_menu(void) { to_title(); press(PAD_START); if (state == ST_INTRO) press(PAD_START); }
 static void to_select(void) { to_menu(); press(PAD_START); }
 static void to_number(void) { to_select(); press(PAD_START); }
 static void to_speed(void) { to_number(); press(PAD_START); }
@@ -125,32 +125,69 @@ int main(int argc, char **argv) {
     chk(host_ot_prims > 0, "the renderer emits primitives on the host");
     chk(frame_no > 0 && nui == 0, "the 2D tile queue is emptied every frame");
 
-    /* ---- 2. title -> menu -> OPTION ---- */
+    /* ---- the opening cinematic, once a boot, after the title (the original plays its opening before the menu) ---- */
+    step(0, 40);
     press(PAD_START);
-    chk(state == ST_MENU && menu_i == 0, "any button on the title opens the menu on START");
+    chk(state == ST_INTRO && intro_done, "any button on the title opens the opening cinematic");
+    {
+        int t0 = timer, f = 0;
+        while (f < 6) { step(0, 30); f++; if (state != ST_INTRO) break; }
+        chk(state == ST_INTRO && timer > t0, "the opening cinematic plays on its own, shot after shot");
+    }
+    press(PAD_START);
+    chk(state == ST_MENU && menu_i == 0, "START skips the opening cinematic to the menu");
+
+    /* ---- 2. the menu (START / RESTART X0 / OPTION) and the original's OPTION screens ---- */
     press(PAD_TRIANGLE);
     chk(state == ST_TITLE, "TRIANGLE on the menu goes back to the title");
     press(PAD_START);
+    chk(state == ST_MENU && menu_i == 0, "after the opening the title goes straight to the menu");
     press(PAD_DOWN);
-    chk(menu_i == 2, "DOWN on the menu moves to OPTION");
-    press(PAD_DOWN);
-    chk(menu_i == 0, "DOWN on the menu wraps back to START");
-    press(PAD_DOWN);
+    chk(menu_i == 2, "DOWN skips the dim RESTART X0 row and picks OPTION");
+    press(PAD_UP);
+    chk(menu_i == 0, "UP goes back to START");
+    press(PAD_UP);
+    chk(menu_i == 2, "UP from START wraps to OPTION");
     press(PAD_START);
     chk(state == ST_OPTIONS && opt_i == 0, "START on OPTION opens the OPTION screen");
     press(PAD_DOWN);
     chk(opt_i == 1, "DOWN moves through the OPTION rows");
     press(PAD_CROSS);
-    chk(state == ST_RANKING, "X on SCORE RANKING opens the ranking screen");
-    step(0, 14); press(PAD_START);
-    chk(state == ST_OPTIONS, "any button leaves the ranking screen");
+    chk(state == ST_SOUND, "X on SOUND MIXING opens the sound mixer");
+    press(PAD_DOWN); press(PAD_RIGHT); press(PAD_RIGHT);
+    chk(sound_se == 10 && sound_bgm == 8 && sound_voice == 8, "the sound mixer raises the chosen channel");
+    press(PAD_LEFT);
+    chk(sound_se == 9, "and lowers it again");
+    press(PAD_DOWN); press(PAD_RIGHT); press(PAD_LEFT);
+    chk(sound_voice == 8, "DOWN picks the next channel");
+    press(PAD_TRIANGLE);
+    chk(state == ST_OPTIONS, "TRIANGLE leaves the sound mixer");
     press(PAD_DOWN);
     press(PAD_CROSS);
-    chk(state == ST_HOWTO && howto_page == 0, "X on CONTROLS opens the controls pages");
+    chk(state == ST_HOWTO && howto_page == 0, "X on BUTTON ASSIGN opens the button pages");
     step(0, 14); press(PAD_CROSS);
-    chk(howto_page == 1, "X flips to the second controls page");
+    chk(howto_page == 1, "X flips to the second page");
     step(0, 14); press(PAD_START);
-    chk(state == ST_OPTIONS, "START leaves the controls pages");
+    chk(state == ST_OPTIONS, "START leaves the button pages");
+    press(PAD_DOWN);
+    press(PAD_CROSS);
+    chk(state == ST_MEMCARD, "X on MEMORY CARD opens the memory card screen");
+    step(0, 14); press(PAD_START);
+    chk(state == ST_OPTIONS, "START leaves the memory card screen");
+    press(PAD_UP); press(PAD_UP); press(PAD_UP);
+    chk(opt_i == 0, "UP moves back to SCORE RANKING");
+    press(PAD_CROSS);
+    chk(state == ST_RANKING && rank_top == 0, "X on SCORE RANKING opens the stage ranking");
+    press(PAD_DOWN);
+    chk(rank_top == 1, "DOWN scrolls the ranking list");
+    press(PAD_UP);
+    chk(rank_top == 0, "UP scrolls it back");
+    press(PAD_UP);
+    chk(rank_top == 4, "UP from the top wraps to the bottom of the list");
+    press(PAD_DOWN);
+    chk(rank_top == 0, "DOWN from the bottom wraps back to the top");
+    step(0, 14); press(PAD_TRIANGLE);
+    chk(state == ST_OPTIONS, "TRIANGLE leaves the ranking screen");
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "START on OPTION returns to the menu with START selected");
 
@@ -287,9 +324,21 @@ int main(int argc, char **argv) {
     step(0, 70);
     press(PAD_START);
     chk(state == ST_CARD && stage == 0, "START on GAME OVER opens the stage card for another try");
+    chk(restarts == 1, "the retry adds one to the RESTART count");
     press(PAD_START);
     step(0, 190);
     chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
+    press(PAD_START);
+    press(PAD_SELECT);
+    chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
+    press(PAD_START);
+    chk(state == ST_MENU && menu_i == 0, "the title goes straight to the menu now that the opening has played");
+    press(PAD_DOWN);
+    chk(menu_i == 1, "with a restart on the count the RESTART row is selectable");
+    press(PAD_START);
+    chk(state == ST_SELECT && restarts == 0, "START on RESTART clears the count and opens SELECT CHARACTER");
+    press(PAD_TRIANGLE);
+    chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
 
     /* ---- 10. the reset tile wipes the line and the tricks but keeps the score ---- */
     begin(0, 0);
@@ -331,8 +380,21 @@ int main(int argc, char **argv) {
         while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(gad[0].armed || gad[0].fired, "a domino laid on the trick switch arms it");
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
+        chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
         chk(score >= 500, "the trick scores its bonus");
         chk(supply > sup0 - 80 + TRICK_BONUS - 1 || supply >= 88, "the fired trick gives dominoes back");
+        { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(f2 < 30 ? PAD_START : 0, 1); f2++; }
+          chk(state == ST_CHAIN, "START skips the trick cutscene and the chain goes on"); }
+    }
+    begin(0, 0);
+    {
+        int f = 0;
+        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_CUT, "a trick cutscene starts the moment the switch fires");
+        step(0, CUT_LEN - 15);
+        chk(state == ST_CUT, "the cutscene holds the chain for its full length");
+        step(0, 20);
+        chk(state == ST_CHAIN, "the trick cutscene ends by itself and the chain goes on");
     }
 
     /* ---- 13. firing every trick clears the stage; the score is kept; START opens the next stage ---- */

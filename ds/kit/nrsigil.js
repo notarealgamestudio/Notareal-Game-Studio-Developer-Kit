@@ -13,7 +13,7 @@
     S.crc = (b, n) => { let c = 0xFFFFFFFF; for (let i = 0; i < n; i++) c = CT[(c ^ b[i]) & 255] ^ (c >>> 8); return (~c) >>> 0; };
     S.blank = () => ({ name: 'NEW SONG', bpm: 100, swing: 0, master: 110, npat: 5, chainlen: 1, chain: new Array(16).fill(0), songmode: 0, bassnote: 33, snd: [0, 2, 3, 4, 5, 6, 7, 10], pitch: new Array(8).fill(0), vol: [118, 100, 100, 80, 100, 70, 100, 115], tape: 0, bassv: 255, kit: 0, melv: 0, meloct: 4, pat: Array.from({ length: 5 }, () => Array.from({ length: 8 }, () => new Array(32).fill(0))), note: Array.from({ length: 5 }, () => new Array(32).fill(0)), mel: Array.from({ length: 5 }, () => new Array(32).fill(255)), vocal_slot: 255, vocal_rate_mode: 0, vocal_trim_start: 0, vocal_trim_end: 600, vocal_pitch: 0, vocal_flags: 0, grid_mode: 0, grit_mode: 0, screwed_speed: 0, row_fx_send: new Array(8).fill(0) });
     /* the four drum kits and the twelve melody presets, in the same order as engine/sigil/source/main.c */
-    S.KIT_LIST = [{ id: 'graveyard', name: 'GRAVEYARD', snd: [0, 2, 3, 4, 5, 6, 7, 10] }, { id: 'cassette', name: 'CASSETTE', snd: [1, 11, 3, 4, 5, 7, 9, 10] }, { id: 'hollow', name: 'HOLLOW', snd: [0, 2, 3, 8, 5, 9, 6, 10] }, { id: 'club', name: 'CLUB', snd: [1, 2, 3, 4, 5, 6, 9, 10] }];
+    S.KIT_LIST = [{ id: 'graveyard', name: 'GRAVEYARD', snd: [0, 2, 3, 4, 5, 6, 7, 10] }, { id: 'cassette', name: 'CASSETTE', snd: [1, 11, 3, 4, 5, 7, 9, 10] }, { id: 'northside', name: 'NORTHSIDE', snd: [0, 2, 3, 8, 5, 9, 6, 10] }, { id: 'club', name: 'CLUB', snd: [1, 2, 3, 4, 5, 6, 9, 10] }];
     S.MELODY = ['MINOR PIANO', 'HAUNTED ORGAN', 'CHOIR PAD', 'COLD STRINGS', 'DETUNED BELLS', 'BLACK CANDLE', 'CHAPEL CHOIR', 'RADIO GHOST', 'CHURCH ORGAN', 'VINYL KEYS', 'FOG PAD', 'FUNK CLAV'];
     S.applyKit = (P, k) => { const kit = S.KIT_LIST[((+k % S.KITS) + S.KITS) % S.KITS]; P.kit = S.KIT_LIST.indexOf(kit); for (let r = 0; r < 8; r++) P.snd[r] = kit.snd[r]; P.snd[7] = 10; return P; };
     /* clamp to the ranges unpack() accepts, so a project built from a capability-map value always reloads */
@@ -95,7 +95,7 @@
     let cache = null; S.sounds = () => cache || (cache = S.SOUNDS.map((_, i) => S.render(i)));
     /* ---------------- Crypt Keys voices (mirror of keys_init in engine/sigil/source/main.c: 12 melody presets + 8 bass voices, 128-sample loops) */
     S.VOC_RATE = [6000, 4000, 8000, 3000];
-    S.BASSV = ['SUB 808', 'BLACK BASS', 'REVEREND DRONE', 'CASSETTE WOBBLE', 'HOLLOW SQUARE', 'DISTORTED LOW', 'SERPENT FUNK', 'GRAVEYARD GROWL'];
+    S.BASSV = ['SUB 808', 'BLACK BASS', 'REVEREND DRONE', 'CASSETTE WOBBLE', 'NORTH SQUARE', 'DISTORTED LOW', 'SERPENT FUNK', 'GRAVEYARD GROWL'];
     S.TAPE_NAMES = ['CLEAN', 'WARM', 'WORN', 'RADIO', 'DEAD'];
     const KH = [[100, 50, 30, 20, 10, 6, 3, 2], [100, 80, 60, 0, 40, 0, 0, 20], [100, 30, 60, 20, 25, 10, 10, 5], [100, 70, 55, 45, 35, 25, 18, 10], [100, 0, 0, 60, 0, 0, 45, 35], [100, 40, 10, 0, 0, 0, 0, 0],
         [80, 100, 50, 30, 15, 0, 10, 0], [0, 0, 0, 0, 0, 0, 0, 0], [100, 100, 0, 50, 0, 30, 0, 0], [100, 15, 40, 5, 12, 0, 3, 0], [100, 60, 0, 25, 0, 10, 0, 0], [60, 100, 70, 90, 50, 40, 30, 20],

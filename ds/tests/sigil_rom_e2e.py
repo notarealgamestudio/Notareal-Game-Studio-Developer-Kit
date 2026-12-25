@@ -46,12 +46,12 @@ chk('pressing a key posts a sound command (%d)' % (n1 - n0), n1 - n0 >= 1); chk(
 tap(212, 6, 2); run(2); tap(25, 18 + 17 + 6, 4); run(4); n3 = m.read_long(0x02FFF814); tap(60, 18 + 34 + 50, 6); run(2); chk('next voice then another key plays', m.read_long(0x02FFF814) > n3)
 tap(100, 18 + 6, 4); run(2); b0 = shot().crop((0, 192 + 18, 256, 192 + 100)).tobytes(); tap(160, 18 + 30 + 10, 4); run(2); chk('BASS mode redraws the tab', b0 != k0.tobytes())
 tap(100, 18 + 6, 2); run(2); tap(170, 18 + 6, 4); run(4); n4 = m.read_long(0x02FFF814); tap(60, 18 + 30 + 12, 6); run(3); n5 = m.read_long(0x02FFF814); chk('Bone Sampler pad fires a one-shot (%d)' % (n5 - n4), n5 - n4 >= 1)
-# THE HOLLOW: battles, progress, locks (a fresh game: the starter tracks are 140 BPM so the first battle is lost, then a re-saved 85 BPM worn-tape track wins)
+# NORTH MEMPHIS career: battles, progress, locks (a fresh game: the starter tracks are 140 BPM so the first battle is lost, then a re-saved 85 BPM worn-tape track wins)
 def reg(y0, y1): return shot().crop((0, 192 + y0, 256, 192 + y1))
 def hasc(im, f): return any(f(c[1]) and c[0] > 8 for c in (im.getcolors(70000) or []))
 tap(20, 6, 3); run(2)                                              # SEQ tab (keep transport state simple)
 tap(160, 6, 3); run(2); tap(220, 92, 4); run(6)                    # FILE tab -> MENU
-tap(128, 85, 4); run(6); h0 = reg(0, 192); chk('menu has THE HOLLOW and it opens the hub (6 sigil boxes drawn)', hasc(h0.crop((0, 12, 256, 24)), lambda c: c[0] > 140 and c[1] > 140 and c[2] > 150))
+tap(128, 85, 4); run(6); h0 = reg(0, 192); chk('menu has NORTH MEMPHIS and it opens the hub (6 sigil boxes drawn)', hasc(h0.crop((0, 12, 256, 24)), lambda c: c[0] > 140 and c[1] > 140 and c[2] > 150))
 tap(60, 82, 4); run(6); tap(60, 33, 4); run(4); tap(20, 112, 4); run(4); a0 = reg(140, 190); tap(50, 133, 4); run(6); a1 = reg(140, 190); shot().save('/tmp/hollow_battle.png'); h0.save('/tmp/hollow_hub.png')
 chk('FIGHT at 140 BPM loses (red LOSS text)', a0.tobytes() != a1.tobytes() and hasc(a1, lambda c: c[0] > 150 and c[1] < 60 and c[2] < 60))
 tap(135, 133, 4); run(4)                                           # BACK to hub

@@ -1,7 +1,7 @@
 /* SIXTH SEAL: Memphis Underground. Game-logic layer for the Memphis Sigil music maker, written from the product handoff:
  * a six-slot mixtape of editable beat data (not audio), the virtual rack (Graveyard Drums, Bone Sampler, Black Bass, Crypt Keys, Tape Deck) with curated presets,
  * the six sigils that unlock sounds, beat-battle scoring from measurable pattern properties, weekend DJ-gig scoring from saved-track metadata, cash and respect,
- * a day clock and the districts of The Hollow. Everything is plain data and pure functions (node + editor), so the studio, the DS engine and the PC build can share it.
+ * a day clock and the districts of North Memphis. Everything is plain data and pure functions (node + editor), so the studio, the DS engine and the PC build can share it.
  * Original names and fictional lore only. The DS engine today plays the drum/sequencer part (nrsigil.js); this layer is the progression and save model around it. */
 (function (root) {
 'use strict';
@@ -13,23 +13,23 @@ X.KITS = [
     { id: 'grave', name: 'Grave Mark Distorted', voices: ['KICK', 'SNR', 'CLAP', 'METL', 'OHAT', 'COWB', 'PERC', 'BASS'], snd: [0, 11, 3, 8, 5, 6, 9, 10], sigil: 'grave_mark', about: 'Crushed drums for the dark end of the tape.' },
     { id: 'serpent', name: 'Serpent Groove', voices: ['PNCH', 'SNR', 'CLAP', 'CHAT', 'OHAT', 'COWB', 'RIM', 'PERC'], snd: [1, 2, 3, 4, 5, 6, 7, 9], sigil: 'serpent_groove', about: 'Bouncy funk pocket.' }
 ];
-X.BASS = [['Sub 808', 'sub'], ['Black Bass', 'saw'], ['Reverend Drone', 'drone'], ['Cassette Wobble', 'wobble'], ['Hollow Square', 'square'], ['Distorted Low', 'dist'], ['Serpent Funk', 'funk'], ['Graveyard Growl', 'growl']].map((a, i) => ({ id: i, name: a[0], wave: a[1], sigil: i === 6 ? 'serpent_groove' : i === 7 ? 'grave_mark' : null }));
-X.KEYS = [['Minor Piano', 'piano'], ['Haunted Organ', 'organ'], ['Choir Pad', 'choir'], ['Cold Strings', 'strings'], ['Detuned Bells', 'bells'], ['Black Candle Pad', 'pad', 'black_candle'], ['Chapel Choir', 'choir2', 'hollow_eye'], ['Radio Ghost', 'noise', 'dead_frequency'], ['Church Organ Slow', 'organ2'], ['Vinyl Keys', 'ep'], ['Fog Pad', 'pad2', 'black_candle'], ['Funk Clav', 'clav', 'serpent_groove']].map((a, i) => ({ id: i, name: a[0], wave: a[1], sigil: a[2] || null }));
-X.PADS = ['Vinyl Crackle', 'Radio Noise', 'Choir Hit', 'Bell Toll', 'Tape Stop', 'Door Creak', 'Whisper', 'Organ Stab', 'Horror Drone', 'Candle Hiss', 'Ghost Vox', 'Chain Rattle'].map((n, i) => ({ id: i, name: n, sigil: i === 8 || i === 10 ? 'hollow_eye' : null }));
+X.BASS = [['Sub 808', 'sub'], ['Black Bass', 'saw'], ['Reverend Drone', 'drone'], ['Cassette Wobble', 'wobble'], ['North Square', 'square'], ['Distorted Low', 'dist'], ['Serpent Funk', 'funk'], ['Graveyard Growl', 'growl']].map((a, i) => ({ id: i, name: a[0], wave: a[1], sigil: i === 6 ? 'serpent_groove' : i === 7 ? 'grave_mark' : null }));
+X.KEYS = [['Minor Piano', 'piano'], ['Haunted Organ', 'organ'], ['Choir Pad', 'choir'], ['Cold Strings', 'strings'], ['Detuned Bells', 'bells'], ['Black Candle Pad', 'pad', 'black_candle'], ['Chapel Choir', 'choir2', 'red_eye'], ['Radio Ghost', 'noise', 'dead_frequency'], ['Church Organ Slow', 'organ2'], ['Vinyl Keys', 'ep'], ['Fog Pad', 'pad2', 'black_candle'], ['Funk Clav', 'clav', 'serpent_groove']].map((a, i) => ({ id: i, name: a[0], wave: a[1], sigil: a[2] || null }));
+X.PADS = ['Vinyl Crackle', 'Radio Noise', 'Choir Hit', 'Bell Toll', 'Tape Stop', 'Door Creak', 'Whisper', 'Organ Stab', 'Horror Drone', 'Candle Hiss', 'Ghost Vox', 'Chain Rattle'].map((n, i) => ({ id: i, name: n, sigil: i === 8 || i === 10 ? 'red_eye' : null }));
 X.TAPE = [{ id: 0, name: 'Clean', sat: 0, hiss: 0, lo: 0, wow: 0 }, { id: 1, name: 'Warm Cassette', sat: 30, hiss: 10, lo: 20, wow: 10 }, { id: 2, name: 'Worn Tape', sat: 50, hiss: 30, lo: 45, wow: 30 }, { id: 3, name: 'Radio Static', sat: 20, hiss: 60, lo: 60, wow: 15, sigil: 'dead_frequency' }, { id: 4, name: 'Dead Frequency', sat: 70, hiss: 55, lo: 70, wow: 55, sigil: 'dead_frequency' }];
 /* curated combinations (drum kit + bass + keys + tape + tempo + starter grooves) that sound good together */
 X.PRESETS = [
     { name: 'Dark Kit + Sub + Choir', kit: 'dust', bass: 0, keys: 2, tape: 1, bpm: 78 }, { name: 'Basement Reverend', kit: 'dust', bass: 2, keys: 8, tape: 2, bpm: 66 }, { name: 'Boom Bap Ghost', kit: 'dust', bass: 0, keys: 0, tape: 1, bpm: 92 },
     { name: 'Chapel Bells', kit: 'crypt', bass: 1, keys: 4, tape: 1, bpm: 84 }, { name: 'Cold Strings Trap', kit: 'crypt', bass: 0, keys: 3, tape: 0, bpm: 140 }, { name: 'Blackout Tape', kit: 'grave', bass: 5, keys: 7, tape: 4, bpm: 70 },
-    { name: 'Hollow Choir', kit: 'grave', bass: 7, keys: 6, tape: 2, bpm: 74 }, { name: 'Serpent Pocket', kit: 'serpent', bass: 6, keys: 11, tape: 1, bpm: 98 }, { name: 'Fog Walker', kit: 'dust', bass: 3, keys: 10, tape: 2, bpm: 80 },
+    { name: 'Grave Choir', kit: 'grave', bass: 7, keys: 6, tape: 2, bpm: 74 }, { name: 'Serpent Pocket', kit: 'serpent', bass: 6, keys: 11, tape: 1, bpm: 98 }, { name: 'Fog Walker', kit: 'dust', bass: 3, keys: 10, tape: 2, bpm: 80 },
     { name: 'Candle Room', kit: 'crypt', bass: 4, keys: 5, tape: 1, bpm: 72 }
 ];
 X.unlocked = (prog, item) => !item.sigil || prog.sigils.includes(item.sigil);
 /* ---------------- the six sigils */
 X.SIGILS = [
     { id: 'grave_mark', name: 'Grave Mark', unlocks: 'Distorted drum kit, Graveyard Growl bass', how: 'Cemetery quest', place: 'The Graveyard' },
-    { id: 'hollow_eye', name: 'Hollow Eye', unlocks: 'Horror and ambient samples, Chapel Choir', how: 'Chapel quest', place: 'The Chapel' },
-    { id: 'sixfold_seal', name: 'Sixfold Seal', unlocks: 'The sixth instrument layer: a second keys part', how: 'Main storyline', place: 'The Hollow' },
+    { id: 'red_eye', name: 'Red Eye', unlocks: 'Horror and ambient samples, Chapel Choir', how: 'Chapel quest', place: 'The Chapel' },
+    { id: 'sixfold_seal', name: 'Sixfold Seal', unlocks: 'The sixth instrument layer: a second keys part', how: 'Main storyline', place: 'North Memphis' },
     { id: 'black_candle', name: 'Black Candle', unlocks: 'Ambient and pad presets', how: 'Club reputation milestone (30 respect)', place: 'The Blacklight Club', respect: 30 },
     { id: 'serpent_groove', name: 'Serpent Groove', unlocks: 'Funk bass, Serpent kit, Funk Clav', how: 'Win a beat battle', place: 'The Strip' },
     { id: 'dead_frequency', name: 'Dead Frequency', unlocks: 'Radio Static and Dead Frequency tape', how: 'Hidden studio quest', place: 'The Underground Studio' }
@@ -71,7 +71,7 @@ X.finishGig = (prog, res) => { prog.cash += res.cash; prog.respect += res.respec
 X.grant = (prog, id) => { if (!X.SIGILS.some(s => s.id === id)) throw new Error('unknown sigil ' + id); if (!prog.sigils.includes(id)) { prog.sigils.push(id); return true; } return false; };
 X.milestones = prog => { const g = []; if (prog.respect >= 30 && X.grant(prog, 'black_candle')) g.push('black_candle'); if (prog.hollow && prog.battlesWon >= 3 && prog.gigs >= 2 && X.grant(prog, 'sixfold_seal')) g.push('sixfold_seal'); return g; };
 X.nextDay = prog => { prog.day = (prog.day + 1) % 7; if (prog.day === 0) prog.week++; return { day: X.DAYS[prog.day], saturday: prog.day === 5, sunday: prog.day === 6 }; };
-X.questSigil = (prog, quest) => { const m = { cemetery: 'grave_mark', chapel: 'hollow_eye', studio_secret: 'dead_frequency' }[quest]; if (!m) throw new Error('unknown quest'); if (!prog.hollow) return { ok: false, why: 'Finish the six-track mixtape first.' }; return { ok: true, sigil: m, new: X.grant(prog, m) }; };
+X.questSigil = (prog, quest) => { const m = { cemetery: 'grave_mark', chapel: 'red_eye', studio_secret: 'dead_frequency' }[quest]; if (!m) throw new Error('unknown quest'); if (!prog.hollow) return { ok: false, why: 'Finish the six-track mixtape first.' }; return { ok: true, sigil: m, new: X.grant(prog, m) }; };
 /* what the player can pick right now */
 X.available = (prog, content) => { const c = content || {}, K = c.kits && c.kits.length ? c.kits : X.KITS, B = c.bass && c.bass.length ? c.bass : X.BASS, Y = c.keys && c.keys.length ? c.keys : X.KEYS, P = c.pads && c.pads.length ? c.pads : X.PADS, T = c.tape && c.tape.length ? c.tape : X.TAPE; return { kits: K.filter(k => X.unlocked(prog, k)), bass: B.filter(k => X.unlocked(prog, k)), keys: Y.filter(k => X.unlocked(prog, k)), pads: P.filter(k => X.unlocked(prog, k)), tape: T.filter(k => X.unlocked(prog, k)) }; };
 /* ---------------- versioned save with CRC (six slots; the sample audio stays in ROM, only IDs and parameters are stored) */

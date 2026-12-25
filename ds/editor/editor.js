@@ -964,7 +964,7 @@ async function testPlay() {
     if (typeof NRTemplates !== 'undefined' && NRTemplates.repair && NRTemplates.repair(P)) dirty = true;
     /* wrestling is its own 3D game: never let a leftover level or 2D fight setting hijack Test play */
     if (P.wrestle && /wrestling/i.test(String(P.genre || '')) && typeof playWrestle64 === 'function') return playWrestle64();
-    /* a project with a built 3D world plays that world: the Hollow / town, not only its tool screen */
+    /* a project with a built 3D world plays that world: the North Memphis map / town, not only its tool screen */
     if (P.level3d && Array.isArray(P.level3d.objs) && P.level3d.objs.length && typeof playWorld3D === 'function') return playWorld3D();
     if (P.sigil && String(P.genre) === 'music_maker' && !(P.arcade && P.arcade.mode)) return notify('This project is a song, not a game: edit it on the Sigil tab and press ▶ Play there to hear it. Play here is for games.');
     if (P.miniMode === 'race' && P.levels && P.levels.length && typeof NRRace3D !== 'undefined') return raceTestPlay();

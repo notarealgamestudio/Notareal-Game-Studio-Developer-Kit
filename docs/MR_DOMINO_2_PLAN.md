@@ -613,3 +613,47 @@ The owner asked for a detailed sequel plan and how to improve the current build.
   note was wrong.
 - Checks: docs only (`node --check ds/kit/nrknowledge.js`, `node tools/gen_taskboard.js`); no ROM rebuild,
   no emulator run; host result (188 pass) untouched.
+
+## 23. 2026-12-25 — Sequel plan started: rules, ranks, unlocks, save and memory card (second build)
+
+The owner asked to implement the sequel plan. First slice landed in the engine (the parts that need no new art,
+music or movie files):
+
+- Per-stage trick data: `MAXGAD 12`, `NTILE 10`, `stage_t.ngad/need`; switch names and positions in `STn_GAD`
+  (Stage 1: 5; Stage 2: 7, title now `SHOP TILL YOU DROP`; Stage 3: 5; Stage 4: 5 + 2 optional; Stage 5: 8 + 2
+  optional; Stage 6: 4). Each switch has its own refund (70) and a `required` flag; clear = all required fired.
+- Hint tiles (`TK_HINT`, cyan): a standing domino on a hint tile links the chain across a gap (up to `HINT_LINK`).
+- ROM rank ladder: `RANK_THR[6][8]` (0x800734C4), `RANKWORD` TOWN..UNIVERSE, `rank_for()`; results now show
+  PLACE (from the 10 ROM rival scores per stage, `RIVAL_SCORE`), TRICKS n/need, DOMINOES LEFT BEHIND, NUMBERS
+  LEFT, `YOU ARE THE BEST IN/ON THE ...`, `RANK IN THE ...` on a new best, FINAL, NEXT/TOTAL; per-stage best
+  score and best rank tracked.
+- Intruders: `OBS[6]` one per stage patrols a lane stretch (`obs_s16`); a hit makes Dom reel 60 frames (no death,
+  no laying). Drawn with the stage's domino prop for now.
+- Continues: `continues` (3 per new game via START; GAME OVER START spends one and retries from the card, none ->
+  title; menu `RESTART Xn`); pause menu RESUME / RESTART / RETIRE (UP/DOWN + X; START resumes; SELECT title).
+- Characters: speed/breath traits (Bruce +8%, Pierre -15% +150% breath drain, D-M-?0 +20% +90% drain); unlocks
+  start with Mr./Miss, Bruce on beating the game, Pierre on County all six + beat, D-M-?0 on U.S. all six + beat;
+  select screen skips locked characters.
+- Save: `src/save.h` (`save_data_t`, pack/unpack, sum checksum, 64-byte blob in one 8 KB block); memory card in
+  `main.c`: `BASLUS-DOMINO2` block file over 128-byte sectors with the standard directory entry (0x51, size
+  0x2000, name at +10, XOR checksums), format (header, free dir 0xA0, broken-sector list, write-test frame),
+  save/load/overwrite; BIOS card calls on PSX (`InitCARD`, `StartCARD`, `_bu_init`, `_card_read`, `_card_write`,
+  `_card_info`), in-memory card on the host (`host_card`). MEMORY CARD screen: FORMAT with ARE YOU SURE, SAVE,
+  LOAD, OVER WRITE, original messages; LOAD sets `have_save` and the menu gains a CONTINUE row that reloads the
+  saved stage card.
+- Front end: ranking all six stages (LEFT/RIGHT), 10 ROM rivals + YOU, 11 entries scrolled 3 rows; BUTTON ASSIGN
+  page 1 real lay-button remap (ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE), stored in the save and used by
+  `lay_held()`; HOW TO PLAY text updated.
+- Tests: `ds/tests/domino2_host_dump.c` grown from 188 to 281 checks (stage counts, names, rank boundaries,
+  placing, results values, hint link, continues, traits, unlocks, remap, save block, card format/checksums, menu
+  flow with FORMAT/SAVE/LOAD, CONTINUE, no-card case, intruder stumble); `ds/tests/host/psx/psx_host.h` gains
+  `#define NR_HOST 1`.
+- Build and emulator: real-asset ROM rebuilt with PSn00bSDK 0.24 (ISO 7,970,928 B, md5
+  `550e291793deedd669570391f5e05737`, EXE 505,856 B), copied to the private `downloads/private_real_build/`.
+  pcsx_rearmed (HLE BIOS) shots showed the new menu, OPTION, STAGE 1 and STAGE 2 rankings (RIGHT switches
+  stage), BUTTON ASSIGN page, MEMORY CARD (CARD 1, FORMAT confirm, SAVE -> DATA EXISTS ON MEMORY CARD with LOAD /
+  OVER WRITE / FORMAT, LOAD) and the menu with CONTINUE. Not verified: hardware, a real card on the RG DS Plus,
+  save persistence across emulator runs, the new rules in the emulator, sound by ear.
+- Still open from the plan: stage JSON + generator, real placements/mechanics/three-part Stage 6, palettes,
+  camera, music (XA) and movies (STR), seven new stages, endings/staff, editor and tools. All listed in the
+  sequel plan's new §0 status.

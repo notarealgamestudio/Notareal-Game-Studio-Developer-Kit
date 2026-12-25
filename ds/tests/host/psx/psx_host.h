@@ -178,3 +178,4 @@ static int CdRead(int sectors, unsigned int *buf, int mode) {
 }
 static int CdReadSync(int mode, unsigned char *res) { (void)mode; (void)res; return 0; }
 #endif
+#define NR_HOST 1

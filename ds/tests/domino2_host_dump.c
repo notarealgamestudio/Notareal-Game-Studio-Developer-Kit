@@ -80,6 +80,7 @@ static void press(unsigned short b) { step(b, 2); step(0, 2); }
 static void to_title(void) { reset_level(); state = ST_TITLE; timer = 0; step(0, 2); }
 static void to_menu(void) { to_title(); press(PAD_START); if (state == ST_INTRO) press(PAD_START); }
 static void to_select(void) { to_menu(); press(PAD_START); }
+static void to_options(void) { to_menu(); for (int i = 0; i < 6 && menu_kind(menu_i) != 3; i++) press(PAD_DOWN); press(PAD_START); }
 static void to_number(void) { to_select(); press(PAD_START); }
 static void to_speed(void) { to_number(); press(PAD_START); }
 static void begin(int ch, int spd) {
@@ -112,7 +113,7 @@ static unsigned short bot_pad(void) {
     }
     if (!recover && !avoid) {
         int best = 950;                              /* lay the last stretch of line before an open switch */
-        for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
+        for (int g = 0; g < STAGES[stage].ngad; g++) if (!gad[g].armed && !gad[g].fired) {
             int ds = sdiff(gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; lay = 1; }
         }
         if (!lay && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
@@ -198,24 +199,42 @@ int main(int argc, char **argv) {
     press(PAD_UP);
     chk(rank_top == 0, "UP scrolls it back");
     press(PAD_UP);
-    chk(rank_top == 4, "UP from the top wraps to the bottom of the list");
+    chk(rank_top == 8, "UP from the top wraps to the bottom of the list (11 entries, 3 rows)");
     press(PAD_DOWN);
     chk(rank_top == 0, "DOWN from the bottom wraps back to the top");
+    press(PAD_RIGHT);
+    chk(rank_stage == 1 && rank_top == 0, "RIGHT switches the ranking to stage 2");
+    press(PAD_LEFT);
+    chk(rank_stage == 0 && rank_top == 0, "LEFT switches it back to stage 1");
     step(0, 14); press(PAD_TRIANGLE);
     chk(state == ST_OPTIONS, "TRIANGLE leaves the ranking screen");
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "START on OPTION returns to the menu with START selected");
 
-    /* ---- 3. SELECT CHARACTER ---- */
+    /* ---- 3. SELECT CHARACTER: only Mr. and Miss Domino start unlocked; LEFT/RIGHT skip the locked three ---- */
     to_select();
     chk(state == ST_SELECT, "START on the menu opens SELECT CHARACTER");
     chk(camy == py + SEL_H, "the select screen frames the real 3D character on the mat");
+    chk(unlocked[0] && unlocked[1] && !unlocked[2] && !unlocked[3] && !unlocked[4], "only Mr. and Miss Domino start unlocked");
     press(PAD_RIGHT);
-    chk(character == 1, "right picks the next character");
+    chk(character == 1, "right picks the next unlocked character");
+    press(PAD_RIGHT);
+    chk(character == 0, "locked characters are skipped: right from Miss Domino wraps to Mr. Domino");
     press(PAD_LEFT);
-    chk(character == 0, "left picks the previous character");
+    chk(character == 1, "left from Mr. Domino picks Miss Domino");
     press(PAD_LEFT);
-    chk(character == 4, "left from the first character wraps to the fifth");
+    chk(character == 0, "left skips the locked characters back to Mr. Domino");
+    unlocked[2] = unlocked[3] = unlocked[4] = 1;       /* unlock the other three for the mesh and play tests */
+    press(PAD_RIGHT);
+    chk(character == 1, "with all five unlocked right picks the next character");
+    press(PAD_RIGHT);
+    chk(character == 2, "and the next one is Bruce");
+    press(PAD_LEFT);
+    chk(character == 1, "left goes back");
+    press(PAD_LEFT);
+    chk(character == 0, "back on Mr. Domino");
+    press(PAD_LEFT);
+    chk(character == 4, "left from the first character wraps to the fifth now that it is unlocked");
     press(PAD_RIGHT);
     chk(character == 0, "right from the fifth wraps back to the first");
     {
@@ -339,7 +358,7 @@ int main(int argc, char **argv) {
     step(0, 70);
     press(PAD_START);
     chk(state == ST_CARD && stage == 0, "START on GAME OVER opens the stage card for another try");
-    chk(restarts == 1, "the retry adds one to the RESTART count");
+    chk(continues == 2, "the retry spends one of the three continues");
     press(PAD_START);
     step(0, 190);
     chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
@@ -349,9 +368,9 @@ int main(int argc, char **argv) {
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "the title goes straight to the menu now that the opening has played");
     press(PAD_DOWN);
-    chk(menu_i == 1, "with a restart on the count the RESTART row is selectable");
+    chk(menu_i == 1, "with continues left the RESTART row is selectable");
     press(PAD_START);
-    chk(state == ST_SELECT && restarts == 0, "START on RESTART clears the count and opens SELECT CHARACTER");
+    chk(state == ST_SELECT && continues == 2, "START on RESTART opens SELECT CHARACTER and keeps the continues");
     press(PAD_TRIANGLE);
     chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
 
@@ -417,8 +436,8 @@ int main(int argc, char **argv) {
         int t1, t2, f;
         begin(0, 0);
         f = bot_play(9000);
-        chk(state == ST_RESULT && stage == 0, "firing all four tricks clears stage 1 and opens the results");
-        chk(tricks == NGAD, "all four of stage 1's tricks were fired");
+        chk(state == ST_RESULT && stage == 0, "firing all five tricks clears stage 1 and opens the results");
+        chk(tricks == STAGES[0].ngad && req_done == STAGES[0].need, "all five of stage 1's required tricks were fired");
         chk(ndom == 0, "stage 1 clears with its last line down: nothing is left behind");
         chk(score > 0 && best >= score, "the stage scores points and the best score follows");
         t1 = score;
@@ -426,7 +445,7 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_CARD && stage == 1, "START on the stage 1 results opens the stage 2 card");
         chk(total == t1 && t1 > 0, "the stage 1 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "SNACK AND CANDY SHOP") == 0, "the stage 2 card shows the snack and candy shop");
+        chk(strcmp(STAGES[stage].name, "SHOP TILL YOU DROP") == 0, "the stage 2 card shows the original's Shop Till You Drop");
         chk(strcmp(STAGES[stage].blurb1, STAGES[0].blurb1) != 0, "the stage 2 card has its own text");
         chk(STAGES[stage].len > STAGES[0].len, "the stage 2 course is longer than stage 1");
         press(PAD_START);
@@ -441,7 +460,7 @@ int main(int argc, char **argv) {
           chk(state == ST_RESULT && stage == 1, "firing all the tricks of stage 2 clears it");
           chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
         }
-        chk(tricks == NGAD && ndom == 0, "stage 2 clears with all tricks fired and every line down");
+        chk(req_done == STAGES[1].need && ndom == 0, "stage 2 clears with all seven tricks fired and every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 2 adds both stages");
         step(0, 70);
@@ -464,7 +483,7 @@ int main(int argc, char **argv) {
           chk(state == ST_RESULT && stage == 2, "firing all the tricks of stage 3 gives ALL STAGES CLEAR");
           chk(maxy >= 190, "the stage 3 runner climbs the stairs to the raised room floor");
         }
-        chk(tricks == NGAD && ndom == 0, "stage 3 clears with all tricks fired and every line down");
+        chk(req_done == STAGES[2].need && ndom == 0, "stage 3 clears with all five tricks fired and every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 3 adds all three stages");
         step(0, 70);
@@ -482,7 +501,7 @@ int main(int argc, char **argv) {
         chk(nprop == 165 && STAGES[stage].floor[0] == 'S', "stage 4 loads its floor tiles and props through the disc path");
         f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 3, "firing all the tricks of stage 4 clears the park");
-        chk(tricks == NGAD && ndom == 0, "stage 4 clears with all tricks fired and every line down");
+        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and two optional ones fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 4 adds four stages");
         step(0, 70);
@@ -504,7 +523,7 @@ int main(int argc, char **argv) {
           chk(state == ST_RESULT && stage == 4, "firing all the tricks of stage 5 clears the amusement park");
           chk(miny >= 440 && maxy <= 760, "the stage 5 runner stays on the park walkways' heights (450-750)");
         }
-        chk(tricks == NGAD && ndom == 0, "stage 5 clears with all tricks fired and every line down");
+        chk(req_done == STAGES[4].need && tricks == STAGES[4].ngad && ndom == 0, "stage 5 clears with its eight required tricks and two optional ones fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 5 adds five stages");
         step(0, 70);
@@ -520,7 +539,7 @@ int main(int argc, char **argv) {
         chk(state == ST_RUN && supply == 170, "stage 6 reaches the run with 170 dominoes");
         f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 5, "firing all the tricks of stage 6 gives ALL STAGES CLEAR");
-        chk(tricks == NGAD && ndom == 0, "stage 6 clears with all tricks fired and every line down");
+        chk(req_done == STAGES[5].need && ndom == 0, "stage 6 clears with all four tricks fired and every line down");
         chk(py > 1000, "the stage 6 runner runs on the town's rooftop level (1185)");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 6 adds all six stages");
@@ -584,6 +603,244 @@ int main(int argc, char **argv) {
         begin(0, 0);
         step(0, 120);
         chk(host_spu_keyon_n > k0, "the 3-2-1 countdown ticks and the go sound key voices");
+    }
+
+    /* ---- 17. stage trick counts, names and the original's rank ladder ---- */
+    {
+        chk(STAGES[0].ngad == 5 && STAGES[0].need == 5, "stage 1 has the original's five required tricks");
+        chk(STAGES[1].ngad == 7 && STAGES[1].need == 7, "stage 2 has seven required tricks");
+        chk(STAGES[2].ngad == 5 && STAGES[2].need == 5, "stage 3 has five required tricks");
+        chk(STAGES[3].ngad == 7 && STAGES[3].need == 5, "stage 4 has five required tricks and two optional switches");
+        chk(STAGES[4].ngad == 10 && STAGES[4].need == 8, "stage 5 has eight required tricks and two optional switches");
+        chk(STAGES[5].ngad == 4 && STAGES[5].need == 4, "stage 6 needs its four rooftop tricks");
+        chk(strcmp(STAGES[1].name, "SHOP TILL YOU DROP") == 0, "stage 2 carries the original's title");
+        chk(strcmp(STAGES[0].gad[4].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
+            "every switch has its own name");
+        chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1200 && RIVAL_SCORE[4][0] == 18000, "the rival tables hold the ROM's default scores");
+        chk(rank_for(0, 999) == -1 && rank_for(0, 1000) == 0 && rank_for(0, 1800) == 1, "stage 1 starts at 1000 (TOWN) and 1800 (CITY)");
+        { int ok = 1; for (int s = 0; s < NSTAGE; s++) { if (rank_for(s, RANK_THR[s][0] - 1) != -1) ok = 0;
+            for (int r = 0; r < 8; r++) if (rank_for(s, RANK_THR[s][r]) != r) ok = 0; if (rank_for(s, 99999) != 7) ok = 0; }
+          chk(ok, "every stage's eight rank thresholds map to TOWN..UNIVERSE"); }
+        chk(rank_for(0, 8000) == 4 && strcmp(RANKWORD[4], "U.S.") == 0, "8000 on stage 1 is U.S.");
+        chk(rank_for(1, 40000) == 7 && rank_for(4, 70000) == 7, "the top threshold of every stage is UNIVERSE");
+    }
+    {
+        int s0 = stage; stage = 0;
+        chk(placing(6000) == 1 && placing(5000) == 1 && placing(4999) == 2 && placing(1200) == 10 && placing(0) == 10,
+            "placing comes from the stage's ten rival scores");
+        stage = 1;
+        chk(placing(7999) == 2 && placing(8000) == 1, "stage 2 placing uses stage 2's rivals");
+        stage = s0;
+    }
+
+    /* ---- 18. the results screen: rank, NUMBERS LEFT and the best rank per stage ---- */
+    {
+        int f;
+        begin(0, 0);
+        stage_best[0] = 0; best_rank[0] = -1; clear_rank = -1; clear_rank_was = -1;
+        f = bot_play(9000);
+        chk(state == ST_RESULT && stage == 0, "the bot clears stage 1 again for the rank checks");
+        chk(clear_rank == rank_for(0, score), "the clear sets the rank from the final score");
+        chk(clear_rank >= 0 && best_rank[0] == clear_rank, "the stage's best rank follows the clear");
+        chk(clear_rank_was == -1 && clear_rank > clear_rank_was, "the first rank on a stage is a new best (RANK IN)");
+        chk(supply > 0, "NUMBERS LEFT is the dominoes left in stock");
+        chk(score == (int)stage_best[0] && score > 0, "the stage's best score is kept per stage");
+        step(0, 70); press(PAD_START);
+        chk(state == ST_CARD && stage == 1, "START moves on to the stage 2 card after the rank clear");
+    }
+
+    /* ---- 19. hint tiles link the chain across a gap ---- */
+    {
+        int f = 0, hi = -1;
+        begin(0, 0);
+        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_HINT) { hi = i; break; }
+        chk(hi >= 0, "stage 1 has a hint tile");
+        step(PAD_CROSS, 1);
+        chk(ndom == 1, "a single domino is laid at the start");
+        ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat;
+        step(PAD_SQUARE, 1);
+        chk(ndom == 2 && hint_at(dom[1].s, dom[1].lat) == hi, "the second domino stands on the hint tile, far ahead");
+        ps16 = 300 << 4; plat = dom[0].lat;
+        while (f < 2500 && state != ST_CHAIN) { step(0, 1); f++; }
+        chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
+        f = 0; while (f < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f++; }
+        chk(state == ST_RUN && ndom == 0 && score > 0, "the hint tile links the chain across the gap and both dominoes fall");
+    }
+
+    /* ---- 20. continues: three per new game, a retry spends one, none left goes to the title ---- */
+    {
+        begin(0, 0);
+        chk(continues == CONTINUES_NEW, "a new game starts with three continues");
+        continues = 0;
+        stam = 2; step(0, 6);
+        chk(state == ST_FAIL, "zero stamina is GAME OVER with no continues left");
+        step(0, 70); press(PAD_START);
+        chk(state == ST_TITLE, "START on GAME OVER with no continues goes to the title");
+    }
+
+    /* ---- 21. character traits and unlocks ---- */
+    {
+        int a, b;
+        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        begin(0, 0);
+        a = ps16; step(0, 20); a = ps16 - a;        /* Mr. Domino: 100% speed */
+        begin(2, 0);                                 /* Bruce: +8% */
+        b = ps16; step(0, 20); b = ps16 - b;
+        chk(b > a, "Bruce runs faster than Mr. Domino");
+        begin(3, 0);                                 /* Pierre: -15% */
+        b = ps16; step(0, 20); b = ps16 - b;
+        chk(b < a, "Pierre runs slower than Mr. Domino");
+        begin(0, 0);
+        { int s0 = stam; step(0, 40); a = s0 - stam; }
+        begin(3, 0);
+        { int s0 = stam; step(0, 40); b = s0 - stam; }
+        chk(b > a && a > 0, "Pierre's breath runs out faster than Mr. Domino's");
+        campaign_done = 0; unlocked[2] = unlocked[3] = unlocked[4] = 0;
+        for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4;
+        unlock_check();
+        chk(!unlocked[2] && !unlocked[3] && !unlocked[4], "no unlocks before the game is beaten");
+        campaign_done = 1; best_rank[0] = 0; unlock_check();
+        chk(unlocked[2] && !unlocked[3] && !unlocked[4], "beating the game unlocks Bruce; Pierre and D-M-?0 still need their ranks");
+        for (int i = 0; i < NSTAGE; i++) best_rank[i] = 2; unlock_check();
+        chk(unlocked[3] && !unlocked[4], "County on every stage unlocks Pierre");
+        for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4; unlock_check();
+        chk(unlocked[4], "U.S. on every stage unlocks D-M-?0");
+        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+    }
+
+    /* ---- 22. BUTTON ASSIGN: the lay button can be remapped and the game uses it ---- */
+    {
+        to_options();
+        chk(state == ST_OPTIONS, "OPTION opens from the menu");
+        for (int i = 0; i < 4 && opt_i != 2; i++) press(PAD_DOWN);
+        press(PAD_CROSS);
+        chk(state == ST_HOWTO && howto_page == 0 && lay_mode == 0, "X on BUTTON ASSIGN opens the assignment page");
+        step(0, 12); press(PAD_RIGHT);
+        chk(lay_mode == 1, "RIGHT changes the lay button to CROSS");
+        press(PAD_LEFT);
+        chk(lay_mode == 0, "LEFT changes it back to ANY FACE");
+        press(PAD_LEFT);
+        chk(lay_mode == 4, "LEFT from ANY FACE wraps to TRIANGLE");
+        begin(0, 0);
+        chk(lay_mode == 4 && state == ST_RUN, "the remap survives into the run");
+        step(PAD_SQUARE, 40);
+        chk(ndom == 0, "with TRIANGLE assigned, SQUARE does not lay dominoes");
+        step(PAD_TRIANGLE, 40);
+        chk(ndom > 0, "TRIANGLE lays dominoes");
+        lay_mode = 0;
+        begin(0, 0);
+        step(PAD_SQUARE, 20);
+        chk(ndom > 0, "back on ANY FACE, SQUARE lays dominoes again");
+    }
+
+    /* ---- 23. the save block, the memory-card file and the FORMAT / SAVE / LOAD menu ---- */
+    {
+        save_data_t sv, out; uint8_t blk[SAVE_BLOCK_SIZE];
+        memset(&sv, 0, sizeof sv); sv.stage = 3; sv.character = 2; sv.speed = 1; sv.lay = 4; sv.bgm = 6; sv.se = 7; sv.voice = 5;
+        sv.continues = 2; sv.unlocked[2] = 1; sv.best_rank[0] = 4; sv.best_rank[5] = -1; sv.stage_best[0] = 12345; sv.stage_best[4] = 28000;
+        save_pack(&sv, blk);
+        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2', "the save block carries the DMN2 header");
+        chk(save_unpack(&out, blk) && out.stage == 3 && out.character == 2 && out.speed == 1 && out.lay == 4 &&
+            out.bgm == 6 && out.se == 7 && out.voice == 5 && out.continues == 2 && out.unlocked[2] == 1 &&
+            out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.stage_best[0] == 12345 && out.stage_best[4] == 28000,
+            "the save block round-trips every field");
+        blk[25] ^= 1;
+        chk(!save_unpack(&out, blk), "a changed byte fails the save checksum");
+        memset(host_card, 0, sizeof host_card);           /* a blank, unformatted card */
+        host_card_exists = 1; host_card_reads = host_card_writes = 0;
+        chk(mc_present() && !mc_is_formatted() && mc_load_data(blk) == -4, "a blank card reads as unformatted");
+        chk(mc_format() == 0 && mc_is_formatted() && !mc_has_file(), "FORMAT writes the MC header, the free directory and no file");
+        chk(host_card[0][0] == 'M' && host_card[0][1] == 'C' && host_card[0][127] == mc_xor(host_card[0]), "the formatted card has a valid header frame");
+        chk(host_card[1][0] == 0xA0 && host_card[1][8] == 0xFF && host_card[1][9] == 0xFF, "the directory frames are free (0xA0, next FFFF)");
+        save_pack(&sv, blk);
+        chk(mc_save_data(blk) == 0 && mc_has_file(), "SAVE writes the BASLUS-DOMINO2 block file into the directory");
+        chk(host_card[1][0] == 0x51 && host_card[1][5] == 0x20 && strncmp((const char *)&host_card[1][10], "BASLUS-DOMINO2", 20) == 0,
+            "the directory entry is in use (0x51), one 8 KB block, with the product name");
+        chk(host_card[1][127] == mc_xor(host_card[1]), "the directory entry carries its XOR checksum");
+        { int ok = 1; for (int s = 0; s < 64; s++) if (host_card[64 + s][127] != mc_xor(host_card[64 + s])) ok = 0;
+          chk(ok, "every data sector of the file carries its XOR checksum"); }
+        { uint8_t rd[SAVE_BLOCK_SIZE]; save_data_t o2;
+          chk(mc_load_data(rd) == 0 && save_unpack(&o2, rd) && o2.stage == 3 && o2.stage_best[4] == 28000 && o2.best_rank[0] == 4,
+              "LOAD reads the block file back and unpacks it"); }
+        host_card_exists = 0;
+        chk(!mc_present() && mc_save_data(blk) == -1 && mc_load_data(blk) == -1, "with no card in slot 1 the card calls fail cleanly");
+        host_card_exists = 1;
+    }
+    {
+        save_data_t sv; uint8_t blk[SAVE_BLOCK_SIZE];
+        memset(host_card, 0, sizeof host_card); host_card_exists = 1;     /* a fresh, unformatted card for the menu walk */
+        to_options();
+        for (int i = 0; i < 4 && opt_i != 3; i++) press(PAD_DOWN);
+        press(PAD_CROSS);
+        chk(state == ST_MEMCARD && mc_card == 1 && mc_fmt == 0 && mc_action_kind(0) == 3, "MEMORY CARD on a blank card offers FORMAT");
+        step(0, 12); press(PAD_CROSS);
+        chk(mc_confirm == 1, "X on FORMAT asks ARE YOU SURE");
+        press(PAD_RIGHT);
+        chk(mc_confirm == 2, "RIGHT picks NO");
+        press(PAD_LEFT);
+        chk(mc_confirm == 1, "LEFT picks YES");
+        press(PAD_CROSS);
+        chk(mc_confirm == 0 && mc_fmt == 1 && mc_card == 1, "X on YES formats the card");
+        step(0, 12);
+        chk(mc_action_kind(0) == 0 && mc_action_kind(1) == 3, "after FORMAT the card offers SAVE and FORMAT");
+        load_stage(2); reset_level();                    /* stand on stage 3 so the save remembers it */
+        character = 2; speed_sel = 1; lay_mode = 4; sound_bgm = 6; continues = 2;
+        best_rank[1] = 3; stage_best[1] = 7777; unlocked[2] = 1;
+        press(PAD_CROSS);
+        chk(mc_file == 1 && mc_action_kind(0) == 1 && mc_action_kind(1) == 2 && mc_action_kind(2) == 3, "X on SAVE writes the file: now LOAD, OVER WRITE, FORMAT");
+        { int r = mc_load_data(blk);
+          chk(r == 0 && save_unpack(&sv, blk) && sv.stage == 2 && sv.character == 2 && sv.speed == 1 && sv.lay == 4 && sv.bgm == 6 &&
+              sv.continues == 2 && sv.best_rank[1] == 3 && sv.stage_best[1] == 7777, "the saved file holds the live settings and records"); }
+        step(0, 12); press(PAD_DOWN);
+        chk(mc_sel == 1 && mc_action_kind(1) == 2, "DOWN picks OVER WRITE");
+        press(PAD_UP);
+        chk(mc_sel == 0 && mc_action_kind(0) == 1, "UP picks LOAD");
+        character = 0; speed_sel = 0; lay_mode = 0; sound_bgm = 8; continues = 0; best_rank[1] = -1; stage_best[1] = 0; have_save = 0;
+        load_stage(0);
+        press(PAD_CROSS);
+        chk(character == 2 && speed_sel == 1 && lay_mode == 4 && sound_bgm == 6 && continues == 2 &&
+            best_rank[1] == 3 && stage_best[1] == 7777, "X on LOAD restores the saved settings and records");
+        chk(have_save == 1 && stage == 2 && state == ST_MEMCARD, "after LOAD the save is live, on its saved stage");
+        step(0, 12); press(PAD_START);
+        chk(state == ST_OPTIONS, "START leaves the memory card screen");
+        press(PAD_START);
+        chk(state == ST_MENU && menu_count() == 4 && menu_kind(1) == 1, "with a save loaded the menu shows CONTINUE");
+        press(PAD_DOWN);
+        chk(menu_i == 1 && menu_kind(menu_i) == 1, "DOWN picks CONTINUE");
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 2, "CONTINUE opens the saved stage's card");
+    }
+    {
+        host_card_exists = 0;
+        to_options();
+        for (int i = 0; i < 4 && opt_i != 3; i++) press(PAD_DOWN);
+        press(PAD_CROSS);
+        chk(state == ST_MEMCARD && mc_card == 0 && mc_action_count() == 0, "with no card the memory card screen offers no action");
+        step(0, 12); press(PAD_START);
+        chk(state == ST_OPTIONS, "START leaves the empty memory card screen");
+        host_card_exists = 1;
+    }
+
+    /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
+    {
+        int p0;
+        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        begin(0, 0);
+        chk(OBS[0].s0 == 6800 && OBS[0].lat == -320, "stage 1 has its intruder position");
+        chk(obs_s16 > ((OBS[0].s0 - 100) << 4) && obs_s16 < ((OBS[0].s0 + 100) << 4), "the intruder starts near the middle of its stretch of lane");
+        { int s0 = obs_s16; step(0, 10); chk(obs_s16 != s0, "the intruder patrols its stretch of lane while Dom runs"); }
+        ps16 = obs_s16; plat = OBS[0].lat;            /* stand right on the intruder */
+        step(0, 1);
+        chk(reel_t > 0 && state == ST_RUN, "running into the intruder makes Dom stumble, not die");
+        plat = 0;                                     /* step out of its lane so the test does not hit it again */
+        p0 = ps16;
+        step(0, 20);
+        chk(ps16 == p0 && state == ST_RUN, "while he reels he does not move");
+        step(0, 60);
+        chk(reel_t == 0, "the stumble wears off after a second");
+        p0 = ps16; step(0, 5);
+        chk(ps16 > p0, "then Dom runs on");
+        stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
     }
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);

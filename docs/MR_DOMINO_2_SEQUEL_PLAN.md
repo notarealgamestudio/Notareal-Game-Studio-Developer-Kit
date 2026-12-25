@@ -4,6 +4,33 @@ Date: 2026-12-25. Author: Freebuff. Companion to `docs/MR_DOMINO_ORIGINAL_DEEP_D
 base). This is the working plan: what the sequel is, what is wrong or missing in the current build,
 how to fix it, and the order to build the rest.
 
+### 0. Status (second build, 25 December 2026)
+
+Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts
+(5 / 7 / 5 / 5+2 / 8+2 / 4), R2 hint tiles, R4 per-switch refunds, R5 the ROM rank ladder (6 x 8 thresholds,
+TOWN..UNIVERSE), R6 results (PLACE from the rival scores, NUMBERS LEFT, `YOU ARE THE BEST IN/ON THE ...`,
+`RANK IN THE ...` on a new best; name entry still open), R7 one patrolling intruder per stage (stumble for a
+second, no death; unselected-character intruders still open), R8 continues (3 a new game, spent on GAME OVER,
+none -> title) and the pause menu RESUME/RESTART/RETIRE, R9 character speed/breath traits and the original
+unlocks (Bruce/Pierre/D-M-?0, lock skip on the select screen), R10 pause flow (HURRY UP text still open),
+S2 official titles and counts (Stage 2 = SHOP TILL YOU DROP, real switch counts, positions still ours),
+F2 ranking for all six stages with their 10 ROM rival scores + YOU and LEFT/RIGHT stage switch (rival names for
+stages 2-6 are placeholders), F3 lay-button remap (ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE; full
+five-button map still open), F4 memory card FORMAT / SAVE / LOAD / OVER WRITE with confirmation and the
+original's messages, F5 how-to text, B1 the save block (`src/save.h`, `BASLUS-DOMINO2`, one 8 KB block, sum
+checksum), B2 the card I/O through the card's own 128-byte sectors (BIOS card calls on the console; in-memory
+card in the host harness) and T5 the harness growth. Seen in pcsx_rearmed (HLE BIOS): the new menu, per-stage
+ranking, the memory-card screen with FORMAT confirmation, SAVE -> DATA EXISTS ON MEMORY CARD, LOAD and the CONTINUE
+row on the menu. NOT verified: a real card on the RG DS Plus, save persistence across emulator runs (HLE card is
+in memory), the new rules in the emulator (host test only), sound by ear.
+
+Still open: R3 scoring/gauge tuning, R7 character intruders, R11 timer hook, S1 stage JSON + generator, S3 real
+switch/tile placements, S4 alternate routes, S5 stage mechanics and the three-part Stage 6, S6 camera, S7 runtime
+palettes, S8 jump tiles, F1 attract/OPENING row, ranking name entry, A1-A6 music and movies (XA/STR pipeline,
+track production, engine players), T1-T4/T6/T7 (manifest build, art/model writers, overlay disassembler, no-code
+editor, emulator scripts, performance), M8 the seven new stages, M9 endings/staff/balance, M10 the RG DS Plus
+playthrough.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)

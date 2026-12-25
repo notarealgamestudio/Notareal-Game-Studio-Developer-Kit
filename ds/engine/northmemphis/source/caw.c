@@ -369,9 +369,12 @@ typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8]
                  signed char ddx[SHOP_COUNT], ddz[SHOP_COUNT];
                  /* ---- hours on the gym weights, 0..10 */
                  int train_pts;
-                 /* ---- Memphis Sigil: North Memphis street and mission progress (street.c): 24 bytes, 480 total.
-                  * An old 456-byte save has no block: save_slot_read zero-fills it and street_state_present says no. */
+                 /* ---- Memphis Sigil: North Memphis street and mission progress (street.c): 44 bytes, 500 total.
+                  * It also holds the saved district's crew and the car spot (bytes 24-43, see street.c).
+                  * An old 456-byte save has no block, an old 480-byte save has only bytes 0-23: save_slot_read
+                  * zero-fills the rest and street_state_present / byte 40 say no. */
                  u8 street[STREET_SAVE_BYTES]; } SaveData;
+typedef char sv_size_check[(sizeof(SaveData) == 500) ? 1 : -1];   /* SV_DATA_MAX is 500: 512-byte chip record less its 12-byte header */
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void fill_save(SaveData *s)
 {
@@ -395,6 +398,7 @@ static void fill_save(SaveData *s)
     memcpy(s->ddx, deco_dx, sizeof s->ddx); memcpy(s->ddz, deco_dz, sizeof s->ddz);
     s->train_pts = train_pts;
     street_save_state(s->street);
+    world_car_save(s->street);
 }
 static void apply_save(const SaveData *s)
 {
@@ -416,6 +420,7 @@ static void apply_save(const SaveData *s)
     memcpy(deco_dx, s->ddx, sizeof s->ddx); memcpy(deco_dz, s->ddz, sizeof s->ddz);
     train_pts = s->train_pts; if (train_pts < 0 || train_pts > 10) train_pts = 0;
     if (street_state_present(s->street)) street_load_state(s->street); else street_new_game();
+    world_car_load(s->street);
 }
 static int write_active(void)
 {
@@ -435,6 +440,25 @@ int caw_slot_summary(int slot, char *name, int name_n, int *day, int *money_out,
     if (prog) { int mx = 0; for (int i = 0; i < 8; i++) { int v = s.prog[i] & 0xff; if (v > mx) mx = v; if (i == 0) { v = (s.prog[0] >> 8) & 0xff; if (v > mx) mx = v; } } if (mx > 8) mx = 8; *prog = mx; }
     return 1;
 }
+/* slot text for the in-game save screen: name, day, cash, chapter (0..3), story complete and tapes (0..8) */
+int caw_slot_info(int slot, char *name, int name_n, int *day, int *money_out, int *chapter, int *done, int *tapes)
+{
+    SaveData s;
+    if (slot < 0 || slot >= ICW_SAVE_SLOTS) return 0;
+    if (!save_slot_read(slot, &s, sizeof s)) return 0;
+    if (name && name_n > 0) { strncpy(name, s.name, (size_t)(name_n - 1)); name[name_n - 1] = 0; }
+    if (day) *day = s.day_no;
+    if (money_out) *money_out = s.money;
+    street_block_info(s.street, chapter, done, tapes, 0);
+    return 1;
+}
+int caw_save_slot(int slot)
+{
+    if (slot < 0 || slot >= ICW_SAVE_SLOTS) slot = 0;
+    active_slot = slot;
+    return write_active();
+}
+int caw_active_slot(void) { return active_slot; }
 int caw_load_slot(int slot)
 {
     if (slot < 0 || slot >= ICW_SAVE_SLOTS) slot = 0;

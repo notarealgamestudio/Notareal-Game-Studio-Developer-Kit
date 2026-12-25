@@ -1779,6 +1779,27 @@ static void car_step(float gas, float brake, float steer)
     if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
 }
 static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; }
+/* the pickup in the save block (street.h): x and z in half metres (s8), heading / 2. Only written when the
+ * block says the gang and car bytes are there (byte 40); a loaded spot is put back after car_park in world_run. */
+static int car_pend; static float car_px, car_pz, car_pa;
+static int car_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); return q < -128 ? -128 : q > 127 ? 127 : q; }
+void world_car_save(u8 out[STREET_SAVE_BYTES])
+{
+    if (!out[STREET_EXT_AT]) return;
+    out[STREET_CAR_OFF + 0] = (u8)(s8)car_s8(car.x);
+    out[STREET_CAR_OFF + 1] = (u8)(s8)car_s8(car.z);
+    float a = car.a; while (a < 0) a += 360; while (a >= 360) a -= 360;
+    out[STREET_CAR_OFF + 2] = (u8)((int)(a * 0.5f) & 0xff);
+}
+void world_car_load(const u8 in[STREET_SAVE_BYTES])
+{
+    car_pend = 0;
+    if (!in[STREET_EXT_AT]) return;
+    car_px = (s8)in[STREET_CAR_OFF + 0] / 2.0f;
+    car_pz = (s8)in[STREET_CAR_OFF + 1] / 2.0f;
+    car_pa = (float)in[STREET_CAR_OFF + 2] * 2.0f;
+    car_pend = 1;
+}
 // View-cone test in the ground plane: (dx, dz) from the camera, forward (fx, fz), rad = object radius.
 static int in_view(float dx, float dz, float fx, float fz, float rad)
 {
@@ -1889,13 +1910,104 @@ static void npc_update(Npc *n, int i, float px, float pz)
     }
 }
 
-// START menu: resume, save, the handheld (if owned), quit to the slot picker. Returns 1 to leave the world.
+/* The in-game save screen: three slots. A saves into (or loads from) the selected slot, X erases (press
+ * again to confirm), B goes back. SAVE GAME asks for a second A before it overwrites a slot that is not the
+ * one in play. Returns 1 when the world must be left so the boot loop reloads the active slot (a slot was
+ * loaded, or the slot in play was erased). */
+static int slot_screen(int save_mode)
+{
+    int sel = caw_active_slot(), dirty = 1, arm_ow = -1, arm_del = -1; char note[40] = "";
+    if (sel < 0 || sel >= ICW_SAVE_SLOTS) sel = 0;
+    while (1) {
+        if (dirty) {
+            dirty = 0;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 48, 2 + y / 64, 8 + y / 32));
+            fill_rect(fb, 0, 0, 256, 30, RGB15(8, 3, 14)); fill_rect(fb, 0, 30, 256, 32, RGB15(29, 23, 7));
+            draw_text_c(fb, font_big_bin, 128, 5, save_mode ? "SAVE GAME" : "LOAD GAME", RGB15(31, 31, 31));
+            draw_text_c(fb, font_ui_bin, 128, 19, "NORTH MEMPHIS - PICK A SLOT", RGB15(31, 27, 10));
+            for (int i = 0; i < ICW_SAVE_SLOTS; i++) {
+                int y0 = 40 + i * 38, h = 32;
+                char nm[24], b[56]; int day = 0, money = 0, ch = 0, done = 0, tp = 0;
+                int valid = caw_slot_info(i, nm, sizeof nm, &day, &money, &ch, &done, &tp);
+                fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+                if (i == sel) {
+                    fill_rect(fb, 12, y0, 244, y0 + 1, RGB15(31, 27, 10)); fill_rect(fb, 12, y0 + h - 1, 244, y0 + h, RGB15(31, 27, 10));
+                    fill_rect(fb, 12, y0, 13, y0 + h, RGB15(31, 27, 10)); fill_rect(fb, 243, y0, 244, y0 + h, RGB15(31, 27, 10));
+                }
+                if (!valid) {
+                    sprintf(b, "SLOT %d   NEW GAME", i + 1); draw_text_c(fb, font_ui_bin, 128, y0 + 4, b, RGB15(31, 31, 31));
+                    draw_text_c(fb, font_ui_bin, 128, y0 + 17, save_mode ? "EMPTY - A: SAVE HERE" : "EMPTY SLOT", RGB15(16, 18, 24));
+                } else {
+                    sprintf(b, "SLOT %d   %s%s", i + 1, nm, i == caw_active_slot() ? "  (NOW)" : "");
+                    draw_text_fit(fb, font_ui_bin, 128, y0 + 4, b, RGB15(31, 27, 10), 220);
+                    if (done) sprintf(b, "DAY %d  $%d  STORY COMPLETE  TAPES %d/8", day, money, tp);
+                    else sprintf(b, "DAY %d  $%d  CH %d/4  TAPES %d/8", day, money, ch + 1, tp);
+                    draw_text_fit(fb, font_ui_bin, 128, y0 + 17, b, RGB15(20, 28, 20), 220);
+                }
+            }
+            if (note[0]) draw_text_c(fb, font_ui_bin, 128, 158, note, RGB15(31, 27, 10));
+            else if (!save_has_media()) draw_text_c(fb, font_ui_bin, 128, 158, "NO CHIP OR SD - SAVES LAST THIS RUN", RGB15(26, 16, 10));
+            else draw_text_c(fb, font_ui_bin, 128, 158, "3 SAVE SLOTS", RGB15(18, 20, 26));
+            draw_text_c(fb, font_ui_bin, 128, 174, save_mode ? "A: SAVE   X: ERASE   B: BACK" : "A: LOAD   X: ERASE   B: BACK", RGB15(20, 21, 27));
+            ui_flip(sub);
+        }
+        input_scan();
+        u32 k = keys_down();
+        if (k & KEY_B) return 0;
+        if (k & KEY_UP) { sel = (sel + ICW_SAVE_SLOTS - 1) % ICW_SAVE_SLOTS; arm_ow = arm_del = -1; note[0] = 0; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % ICW_SAVE_SLOTS; arm_ow = arm_del = -1; note[0] = 0; dirty = 1; }
+        if (k & KEY_X) {
+            if (caw_slot_info(sel, 0, 0, 0, 0, 0, 0, 0)) {
+                if (arm_del == sel) {
+                    int active = (sel == caw_active_slot());
+                    caw_erase_slot(sel);
+                    if (active) return 1;               /* the slot in play is gone: leave the world and start fresh */
+                    arm_del = -1; strcpy(note, "SLOT ERASED"); sfx(SFX_COIN);
+                } else { arm_del = sel; arm_ow = -1; strcpy(note, "PRESS X AGAIN TO ERASE"); sfx(SFX_UI); }
+            } else { strcpy(note, "SLOT IS ALREADY EMPTY"); sfx(SFX_UI); }
+            dirty = 1;
+        }
+        int pick = -1;
+        if (k & (KEY_A | KEY_START)) pick = sel;
+        if (k & KEY_TOUCH) {
+            touchPosition tp; touch_get(&tp);
+            for (int i = 0; i < ICW_SAVE_SLOTS; i++) {
+                int y0 = 40 + i * 38;
+                if (tp.px >= 12 && tp.px < 244 && tp.py >= y0 && tp.py < y0 + 32) {
+                    if (sel == i) pick = i;
+                    else { sel = i; arm_ow = arm_del = -1; note[0] = 0; }
+                    dirty = 1;
+                }
+            }
+        }
+        if (pick >= 0) {
+            int valid = caw_slot_info(pick, 0, 0, 0, 0, 0, 0, 0);
+            if (save_mode) {
+                if (valid && pick != caw_active_slot() && arm_ow != pick) { arm_ow = pick; arm_del = -1; strcpy(note, "PRESS A AGAIN TO OVERWRITE"); sfx(SFX_UI); }
+                else {
+                    int ok = caw_save_slot(pick);
+                    arm_ow = arm_del = -1;
+                    strcpy(note, !ok ? "SAVE FAILED" : (save_has_media() ? "SAVED" : "SAVED - THIS RUN ONLY"));
+                    sfx(ok ? SFX_OK : SFX_BELL);
+                }
+                dirty = 1;
+            } else {
+                if (!valid) { strcpy(note, "SLOT IS EMPTY"); sfx(SFX_BELL); dirty = 1; }
+                else { caw_load_slot(pick); sfx(SFX_OK); return 1; }
+            }
+        }
+        swiWaitForVBlank();
+    }
+}
+
+// START menu: resume, save game, load game, quit to title. Returns 1 to leave the world (the boot loop reloads).
 static int pause_menu(int player)
 {
     (void)player;
     int sel = 0, dirty = 1; char note[40] = "";
     while (1) {
-        static const char *const G[3] = { "RESUME", "SAVE GAME", "QUIT TO TITLE" };
+        static const char *const G[4] = { "RESUME", "SAVE GAME", "LOAD GAME", "QUIT TO TITLE" };
         if (dirty) {
             dirty = 0;
             u16 *fb = ui_back;
@@ -1903,12 +2015,13 @@ static int pause_menu(int player)
             fill_rect(fb, 0, 0, 256, 24, RGB15(8, 2, 10)); fill_rect(fb, 0, 24, 256, 26, RGB15(26, 16, 5));
             draw_text_c(fb, font_big_bin, 128, 4, "PAUSED", RGB15(31, 31, 31));
             draw_text_c(fb, font_ui_bin, 128, 32, "NORTH MEMPHIS", RGB15(24, 14, 8));
-            for (int i = 0; i < 3; i++) {
-                int y0 = 52 + i * 34, h = 28;
+            for (int i = 0; i < 4; i++) {
+                int y0 = 46 + i * 28, h = 24;
                 fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(22, 12, 4) : RGB15(5, 5, 9));
                 if (i == sel) { fill_rect(fb, 12, y0, 244, y0 + 1, RGB15(31, 22, 8)); fill_rect(fb, 12, y0 + h - 1, 244, y0 + h, RGB15(31, 22, 8)); }
                 draw_text_c(fb, font_big_bin, 128, y0 + (h - 13) / 2, G[i], RGB15(31, 31, 31));
             }
+            { char sb[64]; sprintf(sb, "SLOT %d %s   SAVE / LOAD: 3 SLOTS", caw_active_slot() + 1, caw_slot_info(caw_active_slot(), 0, 0, 0, 0, 0, 0, 0) ? "IN USE" : "EMPTY"); draw_text_c(fb, font_ui_bin, 128, 160, sb, RGB15(18, 20, 26)); }
             if (note[0]) draw_text_c(fb, font_ui_bin, 128, 166, note, RGB15(24, 31, 20));
             draw_text(fb, font_ui_bin, 6, 178, "TAP, OR UP/DOWN + A      B: BACK", RGB15(20, 21, 27));
             ui_flip(sub);
@@ -1916,14 +2029,15 @@ static int pause_menu(int player)
         input_scan();
         u32 k = keys_down();
         int pick = -1;
-        if (k & KEY_UP) { sel = (sel + 2) % 3; dirty = 1; }
-        if (k & KEY_DOWN) { sel = (sel + 1) % 3; dirty = 1; }
+        if (k & KEY_UP) { sel = (sel + 3) % 4; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % 4; dirty = 1; }
         if (k & KEY_A) pick = sel;
-        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 3; i++) { int y0 = 52 + i * 34, h = 28; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 4; i++) { int y0 = 46 + i * 28, h = 24; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
         if (k & (KEY_B | KEY_START)) return 0;
         if (pick == 0) return 0;
-        if (pick == 1) { game_save_now(); strcpy(note, save_has_media() ? "SAVED" : "SAVED THIS RUN ONLY"); sfx(SFX_OK); dirty = 1; }
-        if (pick == 2) { game_save(); return 1; }
+        if (pick == 1) { if (slot_screen(1)) return 1; dirty = 1; }
+        if (pick == 2) { if (slot_screen(0)) return 1; dirty = 1; }
+        if (pick == 3) { game_save(); return 1; }
         swiWaitForVBlank();
     }
 }
@@ -2035,13 +2149,15 @@ void world_run(u16 *subfb, int player)
     dd = &DIST[cur];
     build_district();
     phone_static();
-    street_init(); street_enter_district(cur);
+    street_init(); street_enter_district(cur); street_restore_gang();   /* the fresh spawn, then the saved crew back over it */
     const Look *me = cast_look(player);
     float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
     { float rx, rz, ryaw; if (street_resume_place(&rx, &rz, &ryaw)) { px = rx; pz = rz; pyaw = ryaw; } }   // and at its spot
     float camyaw = pyaw;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     in_car = 0; near_car = 0; car_park();
+    if (car_pend && cur == street_resume_district()) { car.x = car_px; car.z = car_pz; car.a = car_pa; car.speed = 0; }   /* the saved car spot */
+    car_pend = 0;
 #ifdef WORLD_START_CLOCK
     clock_min = WORLD_START_CLOCK;                  // test hook: start the day at a set time
 #endif

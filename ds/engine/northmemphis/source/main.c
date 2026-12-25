@@ -271,9 +271,10 @@ int main(void)
         ui_flip(sub);
     }
 
-    /* MEMPHIS SIGIL: NORTH MEMPHIS - boot straight into the open world. Save slot 1 is loaded first, so the
-     * saved street and mission progress comes back; QUIT TO TITLE in the pause menu returns here and reloads. */
-    for (;;) { caw_load_slot(0); world_run(sub, C_JOE); }
+    /* MEMPHIS SIGIL: NORTH MEMPHIS - boot straight into the open world. The active save slot (slot 1 at boot)
+     * is loaded first, so the saved street and mission progress comes back; QUIT TO TITLE, or LOAD GAME in the
+     * in-game save screen, returns here and reloads the active slot. */
+    for (;;) { caw_load_slot(caw_active_slot()); world_run(sub, C_JOE); }
 
 #ifdef SCENE_TEST
     { extern void scene_test(u16 *); scene_test(sub); }

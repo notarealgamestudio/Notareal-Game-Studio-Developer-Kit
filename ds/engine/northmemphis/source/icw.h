@@ -1,6 +1,7 @@
 #ifndef ICW_H
 #define ICW_H
 #include <nds.h>
+#include "street.h"
 // Sound goes through our own shared-memory mailbox (snd.c) instead of libnds's FIFO messages.
 void snd_enable(void);
 int snd_play_sample(const void *data, int fmt, u32 bytes, int hz, int vol, int pan, int loop, int lp);
@@ -171,6 +172,10 @@ int save_has_media(void);
 int save_write(const void *data, int size);
 int save_read(void *data, int size);
 int caw_slot_summary(int slot, char *name, int name_n, int *day, int *money_out, int *prog);
+/* the in-game save screen: slot text for the North Memphis save, saving into a slot, and the slot in play */
+int caw_slot_info(int slot, char *name, int name_n, int *day, int *money_out, int *chapter, int *done, int *tapes);
+int caw_save_slot(int slot);
+int caw_active_slot(void);
 int caw_load_slot(int slot);
 void caw_new_game_slot(int slot);
 int caw_erase_slot(int slot);
@@ -194,6 +199,8 @@ void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u
 const u16 *town_portrait(int i);   // the same card for a townsperson, or 0 (rooms.c)
 void world_run(u16 *sub, int player);
 int world_exit_pos(int d, int i, float *x, float *z);   // where exit i of district d is (story waypoint)
+void world_car_save(u8 out[STREET_SAVE_BYTES]);         // the pickup's spot and heading in the save block (world.c)
+void world_car_load(const u8 in[STREET_SAVE_BYTES]);
 void studio_run(u16 *sub, int player);   // the Crypt Studio behind the red door in Smokey City (studio.c)
 void interior_run(u16 *sub, int player);
 void story_run(u16 *sub, int player);

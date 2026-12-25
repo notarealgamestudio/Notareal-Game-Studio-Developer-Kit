@@ -22,7 +22,7 @@
 #define SV_SMALL   168          // one of three packed records on a 4 Kbit (512-byte) chip
 #define SV_SMALL_D (SV_SMALL - 12)
 #define SV_DATA_MAX (SV_MAX - 12)
-#define SV_CACHE   480          // SaveData size (456 before the 24-byte North Memphis street block), still fits a 512-byte chip block
+#define SV_CACHE   500          // SaveData size: 456 + the 44-byte North Memphis street block (crew and car included), fits a 512-byte chip block with its 12-byte header
 
 typedef struct { u32 magic, len, crc; u8 data[SV_DATA_MAX]; } SvRec;
 typedef struct { u32 magic, len, crc; u8 data[SV_SMALL_D]; } SvSmall;

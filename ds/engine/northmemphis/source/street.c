@@ -43,6 +43,9 @@ static int ms_started = 0, ms_msg_hold = 0;
 float st_px = 0, st_pz = 0, st_pyaw = 180;
 static int st_has_save = 0;          /* a save was loaded: the world resumes at st_px/st_pz in st_district */
 static u32 st_taken_load;            /* pickup taken bits from the save, applied when the pickup tables exist */
+static u8 st_gang_hp[N_ENEMY], st_gang_alive[N_ENEMY], st_gang_x[N_ENEMY], st_gang_z[N_ENEMY];   /* saved crew, waiting for street_restore_gang */
+static u16 st_gang_dead[N_ENEMY];
+static int st_gang_ok = 0, st_gang_dist = 0;
 int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
 static int shoot_cd, regen_t, regen_acc;
@@ -195,11 +198,14 @@ void street_init(void)
     shoot_cd = 0; regen_t = 0; regen_acc = 0;
 }
 
-/* ---- the save block (24 bytes; caw.c keeps it in SaveData; an old 456-byte save has no block) --------------
+/* ---- the save block (44 bytes; caw.c keeps it in SaveData; an old 456-byte save has no block) --------------
  * 0-3 pickup taken bits (PKDEF index), 4-7 player spot in quarter metres (two s16), 8 HP, 9-11 ammo
  * (pistol/shotgun/SMG), 12 guns owned, 13 current gun, 14 tapes, 15 relics, 16 equipped relic + 1 (0 none),
- * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 zero. HP 0 means
- * no street state yet. */
+ * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 zero.
+ * 24-39 the saved district's crew, 4 bytes a member: HP (0..95) | 0x80 alive, dead timer / 8, x and z in
+ * half metres (s8); 40 = 1 when these bytes and the car are present; 41-43 car x, z (s8 half metres) and
+ * heading / 2 (world_car_save). HP 0 at byte 8 means no street state yet (an old save). */
+static int st_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); return q < -128 ? -128 : q > 127 ? 127 : q; }
 void street_save_state(u8 out[STREET_SAVE_BYTES])
 {
     memset(out, 0, STREET_SAVE_BYTES);
@@ -222,6 +228,19 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
     out[17] = (u8)(ms_complete ? 1 : 0);
     out[18] = (u8)ms_chapter; out[19] = (u8)ms_step; out[20] = (u8)ms_gang_kills;
     out[21] = (u8)(ms_started ? 1 : 0); out[22] = (u8)st_district;
+    if (inited) {
+        int gd = st_district; if (gd < 0 || gd >= N_DIST) gd = 0;
+        for (int i = 0; i < N_ENEMY; i++) {
+            const Gang *g = &en[gd][i];
+            int ghp = g->hp; if (ghp < 0) ghp = 0; else if (ghp > 95) ghp = 95;
+            out[STREET_GANG_OFF + i * 4 + 0] = (u8)(ghp | (g->alive ? 0x80 : 0));
+            int dt = g->dead_t; if (dt < 0) dt = 0; else if (dt > 1200) dt = 1200;
+            out[STREET_GANG_OFF + i * 4 + 1] = (u8)(dt / 8);
+            out[STREET_GANG_OFF + i * 4 + 2] = (u8)(s8)st_s8(g->x);
+            out[STREET_GANG_OFF + i * 4 + 3] = (u8)(s8)st_s8(g->z);
+        }
+        out[STREET_EXT_AT] = 1;                 /* gang and car are in the block; world_car_save writes 41-43 */
+    }
 }
 
 int street_state_present(const u8 in[STREET_SAVE_BYTES]) { return in[8] != 0; }
@@ -259,6 +278,18 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
     st_satchel = 0; st_tab = 0; st_sel = 0;
     st_kills = 0; st_wasted = 0; st_shots = 0; st_hits = 0;
     st_taken_load = taken; st_has_save = 1;
+    st_gang_ok = 0;
+    if (in[STREET_EXT_AT] != 0) {                    /* saved crew of the saved district; applied after the fresh spawn */
+        st_gang_dist = st_district;
+        for (int i = 0; i < N_ENEMY; i++) {
+            u8 b0 = in[STREET_GANG_OFF + i * 4 + 0];
+            st_gang_hp[i] = (u8)(b0 & 0x7f); st_gang_alive[i] = (u8)((b0 & 0x80) ? 1 : 0);
+            st_gang_dead[i] = (u16)in[STREET_GANG_OFF + i * 4 + 1] * 8;
+            st_gang_x[i] = (u8)(s8)in[STREET_GANG_OFF + i * 4 + 2];
+            st_gang_z[i] = (u8)(s8)in[STREET_GANG_OFF + i * 4 + 3];
+        }
+        st_gang_ok = 1;
+    }
     if (inited) st_apply_taken();
 }
 
@@ -272,7 +303,7 @@ void street_new_game(void)
     ms_chapter = 0; ms_step = MS_SCENE; ms_gang_kills = 0; ms_complete = 0; ms_started = 0; ms_msg_hold = 0;
     ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0;
     shoot_cd = 0; regen_t = 0; regen_acc = 0;
-    st_has_save = 0; st_taken_load = 0;
+    st_has_save = 0; st_taken_load = 0; st_gang_ok = 0;
     if (inited) {
         for (int d = 0; d < N_DIST; d++) { for (int i = 0; i < PK[d].n; i++) PK[d].p[i].taken = 0; spawn_district(d); }
     }
@@ -288,6 +319,41 @@ int street_resume_place(float *px, float *pz, float *pyaw)
 }
 
 void street_place(float x, float z) { st_px = x; st_pz = z; }
+
+/* put the saved crew of the saved district back over the fresh spawn (world_run calls this after street_enter_district) */
+void street_restore_gang(void)
+{
+    if (!st_gang_ok) return;
+    st_gang_ok = 0;
+    if (st_gang_dist != st_district || st_district < 0 || st_district >= N_DIST) return;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[st_district][i];
+        g->alive = st_gang_alive[i];
+        g->hp = (int)st_gang_hp[i];
+        if (g->alive) { if (g->hp < 1) g->hp = 1; if (g->hp > g->maxhp) g->hp = g->maxhp; }
+        else g->hp = 0;
+        g->dead_t = (int)st_gang_dead[i];
+        g->x = (s8)st_gang_x[i] / 2.0f; g->z = (s8)st_gang_z[i] / 2.0f;
+        g->speed = 0;
+    }
+}
+
+/* read-only summary of a saved street block: chapter (0..3), story complete, tapes found (0..8), district */
+void street_block_info(const u8 in[STREET_SAVE_BYTES], int *chapter, int *done, int *tapes, int *district)
+{
+    int c = 0, d = 0, tp = 0, dn = 0;
+    if (in[8] != 0) {
+        c = in[18]; if (c >= N_DIST) c = 0;
+        dn = in[17] ? 1 : 0;
+        for (int i = 0; i < N_TAPES; i++) if (in[14] & (1 << i)) tp++;
+        d = in[22]; if (d >= N_DIST) d = 0;
+        if (dn) c = N_DIST - 1;
+    }
+    if (chapter) *chapter = c;
+    if (done) *done = dn;
+    if (tapes) *tapes = tp;
+    if (district) *district = d;
+}
 
 void street_enter_district(int d)
 {

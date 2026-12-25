@@ -425,7 +425,7 @@ void creator_top(const FbLookSpec *s, int spin)
     static FbLookSpec last;
     if (!preview_ok || memcmp(&last, s, sizeof *s)) { fb_preview_look(&preview_look, s); last = *s; preview_ok = 1; }
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
-    gluLookAt(0, 2.75f * SC, 3.9f * SC, 0, 1.05f * SC, 0, 0, 1, 0);
+    gluLookAt(0, 3.2f * SC, 3.6f * SC, 0, 1.8f * SC, 0, 0, 1, 0);   // full body head to boots, head not cut off
     BIND(fx_toon_tex); poly_toon(0);
     tbox(-1.6f, -0.25f, -1.6f, 1.6f, 0.0f, 1.6f, FX_C_PLAT2);
     tbox(-1.3f, 0.0f, -1.3f, 1.3f, 0.08f, 1.3f, FX_C_PLAT1);
@@ -690,8 +690,8 @@ void world_run(void)
     memset(npc_vis, 0, sizeof npc_vis);
     refresh_npcs();
     fb_dbg_screen = 1;
-    int walk_t = 0, last_prompt = -1;
-    u16 last_msg_t = 0xFFFF;
+    int walk_t = 0, last_prompt = -1, last_prompt_i = -1, last_hx = 0, last_hz = 0;
+    u32 last_msg_h = 0xFFFFFFFFu;
     while (!fb_quit_to_title) {
         frame++;
         fb_dbg_screen = 1;
@@ -757,7 +757,7 @@ void world_run(void)
                 int li = -1; for (int k = 0; k < nlooks; k++) if (look_owner[k] == i) li = k;
                 if (li < 0) continue;
                 Pose mp; walk_pose(&mp, 0, 0, 0);
-                mp.torso = 3 + sinf(frame * 0.05f + i) * 1.5f;
+                mp.torso = 3 + (fx_sin[(((u32)frame * 33379u + (u32)i * 667580u) >> 16) & 63] * 1.5f) / 127.0f;
                 mp.sh[0] = 4; mp.sh[1] = 4; mp.roll[0] = mp.roll[1] = 8;
                 wr_lod = 2;
                 draw_wrestler(&npc_looks[li], npc_x[i], npc_z[i], yaw, &mp, 3);
@@ -784,8 +784,17 @@ void world_run(void)
         glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
         swiWaitForVBlank();
         fx_tick();
-        if ((frame & 1) == 0 || prompt != last_prompt || G.msg_t != last_msg_t) { hud_draw(px, pz); last_prompt = prompt; last_msg_t = G.msg_t; }
-        else ui_flip(fb_sub);
+        // Redraw the 2D HUD only when something on it changed (prompt, message, map marker or the clock every 16
+        // frames). It used to redraw on every frame because G.msg_t counts down, which halved the frame rate in town.
+        {
+            u32 mh = 2166136261u;
+            for (const char *mp_ = G.msg; *mp_; mp_++) { mh ^= (u8)*mp_; mh *= 16777619u; }
+            int hx = (int)(px * 2.0f), hz = (int)(pz * 2.0f);
+            if ((frame & 15) == 0 || prompt != last_prompt || prompt_i != last_prompt_i || mh != last_msg_h || hx != last_hx || hz != last_hz) {
+                hud_draw(px, pz);
+                last_prompt = prompt; last_prompt_i = prompt_i; last_msg_h = mh; last_hx = hx; last_hz = hz;
+            }
+        }
         // input: interact or open the phone menu
         if (kd & KEY_START) {
             screens_phone();

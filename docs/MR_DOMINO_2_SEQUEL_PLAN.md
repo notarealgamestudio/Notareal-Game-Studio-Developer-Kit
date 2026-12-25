@@ -52,6 +52,31 @@ playthrough.
 - Next: S3 (decode real switch/tile positions, RE-1 overlay tool), S5 stage mechanics, S6 camera, R7 character
   intruders, F2 name entry, then audio (M5) and movies (M6) spikes.
 
+### 0.2 Third update (25 December 2026, same day): M3 overlay decoder, stage 1 start and tiles
+
+- New `games_source/mr_domino_2_psx/tools/overlay_dis.py` (pure Python, no capstone, no disc files in the repo):
+  reads a stage overlay `STAGEnn.BIN` loaded at 0x800C2000 (file offset = VA - base). It reads the header
+  (u32 gadget count, error strings, the count handler stubs `j tail; addiu s1, zero, K` and each K score),
+  finds the init calls to the six EXE helpers (0x80017424 switches, 0x80016714 floor boards, 0x80018e64 props,
+  0x80019080 actors, 0x80014ec8 start, 0x8002cc50 settings), takes their arguments from the instructions
+  before each call and its delay slot, and decodes the tables: switch cells, board (w, h) + 32-bit cells,
+  props, actors, start, and the 119-node lane grid with the 8 anchor records that follow it. Options: `--check`,
+  `--maps`, `--switches`, `--props`, `--anchors`, `--json`, `--selftest` (synthetic overlay, run by the host test).
+- `STAGE01.BIN` decodes to: 5 switches as floor board cells (map, col, row) = (2,1,7), (4,19,3), (7,2,1),
+  (9,13,2), (10,3,2) with icon tiles 9/20/24/32/36 and scores 100/120/150/200/250; 11 floor boards with 835
+  cells; start (-1250, 0, -1750) at map 0 cell (2, 9); 24 props, 4 actors; 119 lane nodes; 8 anchors (track
+  points with a vector, `k1` and scale 512). `STAGE03/04` decode the same way (scores included); stages 2, 5
+  and 6 use other init layouts and only partly decode.
+- `stages/stage01.json`: `loop.rotate_to = [-1250, -1750]` moves the course start to the decoded start (the
+  track arrays change; length stays 15776). The first 8 floor tiles are the 8 decoded anchor points converted
+  to (s, lat) on the loop: (2880,150), (3936,171), (5984,-17), (7136,266), (10656,50), (11648,222), (13664,75),
+  (14752,352). Tile kinds are our assignment (the overlay does not say which anchor is which kind) and 2 extra
+  tiles fill the engine's NTILE=10. The 5 switches and the intruder keep their old track layout, re-based for
+  the rotated start; the switch board cells cannot be converted to world yet because the board cell -> world
+  placement table is still open (RE-1).
+- Tests: host test 292 checks (a new check runs `overlay_dis.py --selftest`), 0 failed. The intruder position
+  and the stage 1 switch name checks follow the new data.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)

@@ -680,3 +680,29 @@ music or movie files):
 - ROM: ISO 7,970,928 B, md5 e645002e29edbdcc5f5746d2e2b283bf, EXE 505,856 B; private copy + README updated.
 - Still open, in the plan's §0.1 "Next" list: S3 real placements, S5 mechanics, S6 camera, R7 character intruders,
   F1 attract loop, F2 name entry, M5 audio, M6 movies, M7 tools, M8 seven new stages.
+
+## 25. 2026-12-25 — M3: overlay decoder, stage 1 start and tiles (fourth build)
+
+- New `games_source/mr_domino_2_psx/tools/overlay_dis.py`: pure Python decoder for the stage overlays
+  `STAGEnn.BIN` (loaded at 0x800C2000, file offset = VA - base). Header: u32 gadget count, strings, handler
+  pointer table; each stub `j tail; addiu s1, zero, K` gives the switch score K. The tool finds the init calls
+  to the EXE helpers (0x80017424 switches, 0x80016714 floor boards, 0x80018e64 props, 0x80019080 actors,
+  0x80014ec8 start, 0x8002cc50 settings + lane grid), reads a0..a3 and stack words from the instructions before
+  each call and its delay slot, and decodes: switch cells (map, col, row) + tile numbers, 11 floor boards
+  (w, h, 32-bit cells), 24 props (position, model, variant, angle), 4 actors, start, 119 lane nodes (24 bytes
+  each) and the 8 anchors after the grid. Options `--switches --maps --props --anchors --json --check
+  --selftest`; `--selftest` builds a synthetic overlay and is run by the host test.
+- STAGE01.BIN: 5 switches on boards (2,1,7), (4,19,3), (7,2,1), (9,13,2), (10,3,2); icon tiles 9/20/24/32/36;
+  scores 100/120/150/200/250; 11 boards, 835 cells; start (-1250,0,-1750) map 0 cell (2,9); 24 props, 4 actors;
+  119 nodes; 8 anchors. STAGE03 and STAGE04 decode the same way; stages 2, 5, 6 partly.
+- `stages/stage01.json`: `loop.rotate_to = [-1250, -1750]` (decoded start, T1 length stays 15776); tiles 0..7 =
+  the 8 anchors as (s, lat) (2880,150) (3936,171) (5984,-17) (7136,266) (10656,50) (11648,222) (13664,75)
+  (14752,352), kinds assigned by us; tiles 8..9 extra for NTILE=10. Switches and intruder keep our layout,
+  re-based for the rotated start (tricks become HIGH ROLLER 2048, ROULETTE SPIN 3448, DICE ROLL 6624,
+  CHIP TOWER 10224, LUCKY DICE 14024; intruder s 11824). Switch world positions remain open: the switch cells
+  are floor board cells and the board cell -> world table is not decoded yet.
+- Tests: `ds/tests/domino2_host_dump.c` recover-tile, switch-name and intruder-position checks follow the new
+  data; `ds/tests/test_domino2.js` runs `overlay_dis.py --selftest`: 292 pass, 0 fail.
+- Docs: sequel plan §0.2, this section, README, nrknowledge `domino2-overlay-dis`, WP-9.1 notes, taskboard.
+- Not done: board cell -> world mapping (real switch s/lat), the anchor's role (tiles vs. other track marks),
+  stage 1 tile kinds, real props/tiles from the 24-prop table, ROM rebuild.

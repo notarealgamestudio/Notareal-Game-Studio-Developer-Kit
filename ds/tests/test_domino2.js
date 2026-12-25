@@ -30,6 +30,12 @@ for (const [tool, hdr] of [['make_track.py', 'tracks.h'], ['stage_data.py', 'sta
         t(`the stage JSON files match src/${hdr} (${tool} --check)`, false, ((e.stdout || '') + (e.stderr || e.message || '')).toString().slice(0, 400));
     }
 }
+try {
+    execFileSync('python3', [path.join(game, 'tools', 'overlay_dis.py'), '--selftest'], { encoding: 'utf8', timeout: 60000, stdio: 'pipe' });
+    t('the overlay decoder decodes a synthetic STAGEnn.BIN (overlay_dis.py --selftest)', true);
+} catch (e) {
+    t('the overlay decoder decodes a synthetic STAGEnn.BIN (overlay_dis.py --selftest)', false, ((e.stdout || '') + (e.stderr || e.message || '')).toString().slice(0, 400));
+}
 try { require('fs').unlinkSync(exe); } catch (e) { }
 console.log('Mr. Domino 2 rules and front end (PSX, host)', ok, 'pass', bad, 'fail');
 process.exit(bad ? 1 : 0);

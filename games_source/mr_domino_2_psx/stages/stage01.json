@@ -9,6 +9,7 @@
     "rect": [-1450, -2825, 2100, 2100],
     "r": 700,
     "start_x": 0,
+    "rotate_to": [-1250, -1750],
     "heights": {
       "mode": "none"
     }
@@ -32,55 +33,55 @@
   },
   "supply": 88,
   "tricks": [{
-    "name": "DICE ROLL",
-    "s": 1600,
-    "lat": 200,
-    "prop": 6,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "CHIP TOWER",
-    "s": 5200,
-    "lat": -220,
-    "prop": 30,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "LUCKY DICE",
-    "s": 9000,
-    "lat": 180,
-    "prop": 7,
-    "refund": 70,
-    "required": true
-  }, {
     "name": "HIGH ROLLER",
-    "s": 12800,
+    "s": 2048,
     "lat": -200,
     "prop": 8,
     "refund": 70,
     "required": true
   }, {
     "name": "ROULETTE SPIN",
-    "s": 14200,
+    "s": 3448,
     "lat": 150,
     "prop": 10,
     "refund": 70,
     "required": true
+  }, {
+    "name": "DICE ROLL",
+    "s": 6624,
+    "lat": 200,
+    "prop": 6,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "CHIP TOWER",
+    "s": 10224,
+    "lat": -220,
+    "prop": 30,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "LUCKY DICE",
+    "s": 14024,
+    "lat": 180,
+    "prop": 7,
+    "refund": 70,
+    "required": true
   }],
   "tiles": [
-    {"s": 1200, "lat": 0, "kind": "recover"},
-    {"s": 3200, "lat": -120, "kind": "reset"},
-    {"s": 5400, "lat": 120, "kind": "accel"},
-    {"s": 7400, "lat": 0, "kind": "decel"},
-    {"s": 9600, "lat": -120, "kind": "recover"},
-    {"s": 11800, "lat": 120, "kind": "reset"},
-    {"s": 13600, "lat": 0, "kind": "accel"},
-    {"s": 14800, "lat": 0, "kind": "recover"},
-    {"s": 8000, "lat": 0, "kind": "hint"},
-    {"s": 2400, "lat": 120, "kind": "recover"}
+    {"s": 2880, "lat": 150, "kind": "recover"},
+    {"s": 3936, "lat": 171, "kind": "reset"},
+    {"s": 5984, "lat": -17, "kind": "hint"},
+    {"s": 7136, "lat": 266, "kind": "accel"},
+    {"s": 10656, "lat": 50, "kind": "decel"},
+    {"s": 11648, "lat": 222, "kind": "recover"},
+    {"s": 13664, "lat": 75, "kind": "reset"},
+    {"s": 14752, "lat": 352, "kind": "accel"},
+    {"s": 15000, "lat": -150, "kind": "recover"},
+    {"s": 5000, "lat": -250, "kind": "recover"}
   ],
   "intruder": {
-    "s": 6800,
+    "s": 11824,
     "lat": -320,
     "speed": 24
   },

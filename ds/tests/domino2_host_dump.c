@@ -358,8 +358,9 @@ int main(int argc, char **argv) {
     begin(0, 0);
     { int s0 = stam; step(0, 50); chk(stam < s0, "stamina drains while Dom runs"); }
     begin(0, 0);
-    { int f = 0; stam = 100;                     /* the recover tile sits at s=1200 in lane 0 */
-      while (f < 300 && !tiles[0].used && state == ST_RUN) { step(0, 1); f++; }
+    { int f = 0; stam = 100;                     /* start just before the recover tile in its own lane */
+      ps16 = (tiles[0].s - 30) << 4; plat = tiles[0].lat;
+      while (f < 60 && !tiles[0].used && state == ST_RUN) { step(0, 1); f++; }
       chk(tiles[0].used && stam >= STAM_MAX - 30, "the recover tile refills stamina to full");
       step(0, 20);
       chk(stam < STAM_MAX, "and it is used up: stamina drains again after it"); }
@@ -626,7 +627,7 @@ int main(int argc, char **argv) {
         chk(STAGES[4].ngad == 10 && STAGES[4].need == 8, "stage 5 has eight required tricks and two optional switches");
         chk(STAGES[5].ngad == 4 && STAGES[5].need == 4, "stage 6 needs its four rooftop tricks");
         chk(strcmp(STAGES[1].name, "SHOP TILL YOU DROP") == 0, "stage 2 carries the original's title");
-        chk(strcmp(STAGES[0].gad[4].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
+        chk(strcmp(STAGES[0].gad[1].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
             "every switch has its own name");
         chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1200 && RIVAL_SCORE[4][0] == 18000, "the rival tables hold the ROM's default scores");
         chk(!strcmp(RIVAL_NAME[0][0], "DOMINO") && !strcmp(RIVAL_NAME[3][9], "CHAIN") && !strcmp(RIVAL_NAME[5][9], "CHAIN"), "the rival names come from the stage JSON, one row a stage");
@@ -840,7 +841,7 @@ int main(int argc, char **argv) {
         int p0;
         for (int i = 0; i < 5; i++) unlocked[i] = 1;
         begin(0, 0);
-        chk(OBS[0].s0 == 6800 && OBS[0].lat == -320, "stage 1 has its intruder position");
+        chk(OBS[0].s0 == 11824 && OBS[0].lat == -320, "stage 1 has its intruder position");
         chk(obs_s16 > ((OBS[0].s0 - 100) << 4) && obs_s16 < ((OBS[0].s0 + 100) << 4), "the intruder starts near the middle of its stretch of lane");
         { int s0 = obs_s16; step(0, 10); chk(obs_s16 != s0, "the intruder patrols its stretch of lane while Dom runs"); }
         ps16 = obs_s16; plat = OBS[0].lat;            /* stand right on the intruder */

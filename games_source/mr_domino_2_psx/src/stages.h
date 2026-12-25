@@ -35,7 +35,7 @@ static const int RIVAL_SCORE[NSTAGE][10] = {
 /* the course intruder (the original's "jama" obstacle): one per stage, speed in 16ths of a unit a frame */
 typedef struct { int s0, lat, speed; } obs_def_t;
 static const obs_def_t OBS[NSTAGE] = {
-    {6800, -320, 24},
+    {11824, -320, 24},
     {10200, 300, 20},
     {16200, -300, 22},
     {10200, 320, 24},
@@ -45,15 +45,15 @@ static const obs_def_t OBS[NSTAGE] = {
 
 /* stage 1: PHAT TONY'S CASINO */
 static const gad_t ST1_GAD[] = {
-    {"DICE ROLL", 1600, 200, 6, 70, 1}, {"CHIP TOWER", 5200, -220, 30, 70, 1},
-    {"LUCKY DICE", 9000, 180, 7, 70, 1}, {"HIGH ROLLER", 12800, -200, 8, 70, 1},
-    {"ROULETTE SPIN", 14200, 150, 10, 70, 1}
+    {"HIGH ROLLER", 2048, -200, 8, 70, 1}, {"ROULETTE SPIN", 3448, 150, 10, 70, 1},
+    {"DICE ROLL", 6624, 200, 6, 70, 1}, {"CHIP TOWER", 10224, -220, 30, 70, 1},
+    {"LUCKY DICE", 14024, 180, 7, 70, 1}
 };
 static const tile_t ST1_TILE[NTILE] = {
-    {1200, 0, TK_RECOVER}, {3200, -120, TK_RESET}, {5400, 120, TK_ACCEL},
-    {7400, 0, TK_DECEL}, {9600, -120, TK_RECOVER}, {11800, 120, TK_RESET},
-    {13600, 0, TK_ACCEL}, {14800, 0, TK_RECOVER}, {8000, 0, TK_HINT},
-    {2400, 120, TK_RECOVER}
+    {2880, 150, TK_RECOVER}, {3936, 171, TK_RESET}, {5984, -17, TK_HINT},
+    {7136, 266, TK_ACCEL}, {10656, 50, TK_DECEL}, {11648, 222, TK_RECOVER},
+    {13664, 75, TK_RESET}, {14752, 352, TK_ACCEL}, {15000, -150, TK_RECOVER},
+    {5000, -250, TK_RECOVER}
 };
 
 /* stage 2: SHOP TILL YOU DROP */

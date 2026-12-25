@@ -66,11 +66,16 @@ what is built and what is still open).
   `_bu_init`, `_card_read`, `_card_write`, `_card_info`); the host harness uses an in-memory card.
 - The six stages: the real floor tiles, props, texture pages, palettes and character sheet from the owner's disc
   (Stage 2 22112 units with the shelf climb; Stage 3 24416 units with the raised room floor; Stage 4 16000;
-  Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours. The stage data
-  lives in `stages/stage01.json`..`stage06.json` (card text, loop, assets, props, tricks, tiles, intruder, ranks,
-  rivals); `tools/make_track.py` builds `src/tracks.h` from the JSON loops and `tools/stage_data.py` builds
-  `src/stages.h` (STAGES, STn_GAD, STn_TILE, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the
-  JSON and both have `--check`, which the host test runs.
+  Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours, apart from
+  stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
+  props, actors, start, lane grid, anchors; `--check`, `--json`, `--selftest`), and stage 1 now starts at the
+  original's start (-1250, 0, -1750) and puts its first 8 floor tiles on the 8 decoded track anchor points
+  (tile kinds are ours; 2 more tiles fill NTILE=10). The original's switches are floor board cells (map, col,
+  row) and wait for the board cell to world table (open). The stage data lives in `stages/stage01.json`..
+  `stage06.json` (card text, loop, assets, props, tricks, tiles, intruder, ranks, rivals); `tools/make_track.py`
+  builds `src/tracks.h` from the JSON loops and `tools/stage_data.py` builds `src/stages.h` (STAGES, STn_GAD,
+  STn_TILE, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the JSON and both have `--check`,
+  which the host test runs (together with `overlay_dis.py --selftest`).
 - Stage data, asset loading (textures, palette, floor `FLRn.BIN`, props `PRPn.BIN`, height grid / `T2_Y`..`T6_Y`
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
@@ -119,7 +124,7 @@ fired, per-stage trick counts, optional switches, intruder stumble), the ROM ran
 values, the pause menu rows, and a scripted player (`bot_pad`) that clears Stage 1 -> ... -> Stage 6 by firing
 every trick, then the final title with the total kept. It also tests the save block (pack, checksum, unpack), the
 memory-card format/directory/checksums, the card menu (FORMAT -> SAVE -> LOAD), the CONTINUE flow, the OPTION
-OPENING replay, and that `src/tracks.h` and `src/stages.h` match the stage JSON files (two generator `--check`
-runs): 291 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
+OPENING replay, that `src/tracks.h` and `src/stages.h` match the stage JSON files (two generator `--check`
+  runs) and that the overlay decoder passes its selftest: 292 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
 path. It checks the rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it
 needs.

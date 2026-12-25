@@ -71,18 +71,24 @@ what is built and what is still open).
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
   `--selftest`), and stage 1 now starts at the original's start (-1250, 0, -1750), puts its 5 switches at the
-  decoded cells and its 10 tiles on real tile cells: the tile number is cell bits 19..22 (1 = accel, 2 = decel,
-  verified from the original's frame trace; 15 = lap end; 3 and 14 not verified), and the JSON carries the 9
-  accel cells and the decel cell map 4 (3,4) with NTILE=10; the 8 overlay anchors are the camera rail, not tiles.
-  A board
+  decoded cells, its 10 tiles on real tile cells and its 24 scenery props at the overlay's world points
+  (`scenery` in `stage01.json`: x, y, z, model, angle, variant; `draw_world()` draws them with the stage's prop
+  file). The tile number is cell bits 19..22 (1 = accel, 2 = decel, verified from the original's frame trace;
+  15 = lap end; 3 and 14 not verified), and the JSON carries the 9 accel cells and the decel cell map 4 (3,4)
+  with NTILE=10; the 8 overlay anchors are the camera rail, not tiles. `overlay_dis.py` also decodes
+  STAGE02..06.BIN (`--check` OK for all six: switches, floor boards, tile cells, props, actors, start, lane
+  grid); their headers differ (scores only for stages 1, 3, 4; STAGE05 has no header stubs; STAGE06 tile values
+  6/7/8 are not decoded), the board origins are measured for stage 1 only, and the actors are animated prop ids,
+  not the obstacle. The obstacle (jama) code in STAGE01 is a task of 4 slots (speed 370 = 23.1 units a frame) but
+  its patrol is not decoded, so the stage intruder positions stay ours. A board
   cell is 100 units wide, `world_x = X0[map] + 100*col`, `world_z = Z0[map] - 100*row`, with the 11 map origins
   in `BOARD_ORIGINS` (measured from the original in pcsx_rearmed; a lap with D-pad LEFT / RIGHT steering visits
   every map). The switches are (s, lat) 2496/100, 6272/50, 8480/50, 12800/75, 15200/281 on the course; the
   intruder position is still ours. The stage data lives in `stages/stage01.json`..
   `stage06.json` (card text, loop, assets, props, tricks, tiles, intruder, ranks, rivals); `tools/make_track.py`
   builds `src/tracks.h` from the JSON loops and `tools/stage_data.py` builds `src/stages.h` (STAGES, STn_GAD,
-  STn_TILE, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the JSON and both have `--check`,
-  which the host test runs (together with `overlay_dis.py --selftest`).
+  STn_TILE, STn_SCEN, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the JSON and both have
+  `--check`, which the host test runs (together with `overlay_dis.py --selftest`).
 - Stage data, asset loading (textures, palette, floor `FLRn.BIN`, props `PRPn.BIN`, height grid / `T2_Y`..`T6_Y`
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
@@ -132,6 +138,6 @@ values, the pause menu rows, and a scripted player (`bot_pad`) that clears Stage
 every trick, then the final title with the total kept. It also tests the save block (pack, checksum, unpack), the
 memory-card format/directory/checksums, the card menu (FORMAT -> SAVE -> LOAD), the CONTINUE flow, the OPTION
 OPENING replay, that `src/tracks.h` and `src/stages.h` match the stage JSON files (two generator `--check`
-  runs) and that the overlay decoder passes its selftest: 292 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
+  runs) and that the overlay decoder passes its selftest: 297 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
 path. It checks the rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it
 needs.

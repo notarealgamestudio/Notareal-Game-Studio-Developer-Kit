@@ -5,10 +5,11 @@
     python3 tools/stage_data.py --check   exit 1 when src/stages.h is not up to date (used by the host test)
 
 Each stages/stageNN.json holds one stage: card text, loop (read by tools/make_track.py), CD asset file names,
-prop indices, supply, trick switches, floor tiles, the intruder and the 10 rivals + 8 rank thresholds.  The
-generator validates every field, then writes the C tables STAGES[NSTAGE], STn_GAD, STn_TILE, OBS, RANK_THR,
-RIVAL_SCORE, RIVAL_NAME and RANKWORD.  Add a stage: copy a stageNN.json, edit it, run make_track.py and
-stage_data.py, and add its assets to export_assets.py / iso.xml.
+prop indices, supply, trick switches, floor tiles, the intruder, optional static scenery (world x, y, z, model
+index, angle in degrees, variant) and the 10 rivals + 8 rank thresholds.  The generator validates every field,
+then writes the C tables STAGES[NSTAGE], STn_GAD, STn_TILE, STn_SCEN, OBS, RANK_THR, RIVAL_SCORE, RIVAL_NAME and
+RANKWORD.  Add a stage: copy a stageNN.json, edit it, run make_track.py and stage_data.py, and add its assets to
+export_assets.py / iso.xml.
 """
 import glob, json, os, re, sys
 
@@ -151,6 +152,23 @@ def load(path):
             fail("intruder.%s must be an integer" % k)
     if ob["speed"] <= 0:
         fail("intruder.speed must be positive")
+    sc = st.get("scenery", [])
+    if not isinstance(sc, list) or len(sc) > 128:
+        fail("scenery must be a list of at most 128 static props")
+    for i, p in enumerate(sc):
+        tag = "scenery %d" % (i + 1)
+        if not isinstance(p, dict):
+            fail("%s is not an object" % tag)
+        for k in ("x", "y", "z", "model", "angle"):
+            if not isint(p.get(k)):
+                fail("%s.%s must be an integer" % (tag, k))
+        if not (0 <= p["model"] <= 255):
+            fail("%s.model must be 0..255" % tag)
+        if not (0 <= p["angle"] <= 359):
+            fail("%s.angle must be 0..359 degrees" % tag)
+        if "variant" in p and not (isint(p["variant"]) and 0 <= p["variant"] <= 255):
+            fail("%s.variant must be 0..255" % tag)
+    st["_scenery"] = sc
     rk = st["ranks"]
     if not (isinstance(rk, list) and len(rk) == N_RANKS and all(isint(v) and v > 0 for v in rk)):
         fail("ranks must be %d positive integers" % N_RANKS)
@@ -200,10 +218,17 @@ def emit(stages):
     A("static const obs_def_t OBS[NSTAGE] = {")
     A("    " + ",\n    ".join("{%d, %d, %d}" % (st["intruder"]["s"], st["intruder"]["lat"], st["intruder"]["speed"]) for st in stages))
     A("};")
+    A("/* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */")
     for i, st in enumerate(stages):
         n = i + 1
         A("")
         A("/* stage %d: %s */" % (n, st["title"]))
+        sc = st.get("_scenery") or []
+        if sc:
+            rows = ["{%d, %d, %d, %d, %d, %d}" % (p["x"], p["y"], p["z"], (p["angle"] * 4096 // 360) & 4095, p["model"], p.get("variant", 0)) for p in sc]
+            A("static const scen_t ST%d_SCEN[] = {" % n)
+            A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
+            A("};")
         rows = ["{%s, %d, %d, %d, %d, %d}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0) for t in st["tricks"]]
         A("static const gad_t ST%d_GAD[] = {" % n)
         A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
@@ -225,7 +250,8 @@ def emit(stages):
         A("      %s, %s," % (cs(st["blurb"][0]), cs(st["blurb"][1])))
         A("      %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, cs(a["floor"]), cs(a["props"])))
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
-        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d }," % (n, n, len(st["tricks"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"]))
+        sc = st.get("_scenery") or []
+        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %s, %d }," % (n, n, len(st["tricks"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc)))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"

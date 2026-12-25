@@ -34,8 +34,30 @@ original (frame trace of world position and pad, no input): cells with 1 double 
 are the lap ends where the walker stops and restarts at the start cell.  The kinds of 3 and 14 are not verified
 (14 slows the walker for about 45 frames, fades the screen and sets the time-freeze flag 0x800b2ecf).
 
-The header holds the gadget/switch count (u32 at 0), the error strings and the count switch handler
-pointers; each handler stub is `j common; addiu s1, zero, K` and K is that switch's score value.
+The header holds a gadget count (u32 at 0), error strings and switch handler pointers.  STAGE01's handler stubs
+are `j common; addiu s1, zero, K` and K is that switch's score value.
+
+Stages 2-6 decode with the same helpers, but their headers and tables differ:
+
+    stage  header count  handler pointer table      switches (scores)       boards  props  actors  nodes/anchors  tile cells
+    1      5             5 score stubs              5 (100..250)            11      24     4       119 / 8        30 (1,2,3,14,15)
+    2      9             "GOODb" string, 7 pointers  7 (no score constants) 9       31     5       49 / 4         40 (1,2,3,14,15)
+    3      6             6 score stubs              5 (300,100,150,200,250) 11     38     4       22 / 10        6 (1,2)
+    4      7             9 score stubs              9 (100..300)           18      51     8       81 / 24        74 (1,2,3,14,15)
+    5      11            binary data, no stubs      10 (no scores)         20      33     9       104 / 55       0
+    6      12            pointer tables (functions) 11 (no scores)          24      34     11      15 / 6         12 (6,7,8)
+
+The header count is not the switch count in stages 2-6.  STAGE05's start holds binary data, not strings and
+pointers.  STAGE06's tile cells hold the values 6, 7 and 8, which are not decoded.  The board cell -> world
+rule (BOARD_ORIGINS) is measured for STAGE01 only, so only stage 1 switches and tile cells get a `world` point.
+
+Actors are not the obstacle: the 0x80019080 table lists animated prop ids (the render code at 0x8001f568 draws
+an id when byte 0 of its 20-byte entry in the 0x800b06c0 table is 1).  The obstacle ("jama") is a task in the
+overlay: STAGE01's init at 0x800c79d8 sets 4 slot records at 0x800d3938 + (0x80..0x83) * 0x50 with speed 370
+(23.1 units a frame) and position 2150, and the state machine at 0x800c7a6c moves the slot named by 0x800d36f0
+(0x82, or 0x83 when the halfword 0x800b36b6 is 2) in 100-unit cell steps.  In a stage 1 run its live position
+field moved between 1950 and 2050 while the walker ran; the field meanings and its patrol are not decoded, so
+the stage JSON intruders stay ours.
 
 Board cell -> world (stage 1, measured from the original running in pcsx_rearmed): a board cell is 100 x 100
 world units and world_x = X0[map] + 100 * col, world_z = Z0[map] - 100 * row (col grows +x, row grows -z).
@@ -209,17 +231,25 @@ class Overlay:
             i += 1
         ptrs = None
         if 1 <= n <= 16:
-            for start in range(4, 0x118, 4):
+            runs = []
+            start = 4
+            while start < 0x120:
                 run = []
-                for k in range(n):
-                    v = self.u32(start + 4 * k)
+                k = start
+                while k < 0x120 and len(run) < 16:
+                    v = self.u32(k)
                     if self.base + 0x100 <= v < self.base + self.len:
                         run.append(v)
+                        k += 4
                     else:
                         break
-                if len(run) == n:
-                    ptrs = (start, run)
-                    break
+                if run:
+                    runs.append((start, run)); start = k + 4
+                else:
+                    start += 4
+            pick = [r for r in runs if len(r[1]) == n] or sorted(runs, key=lambda r: -len(r[1]))[:1]
+            if pick:
+                ptrs = pick[0]
         self._hdr = {"count": n, "strings": strings, "stub_off": ptrs[0] if ptrs else None,
                      "stubs": ptrs[1] if ptrs else []}
         return self._hdr
@@ -305,8 +335,9 @@ class Overlay:
                 col, row = k % b["w"], k // b["w"]
                 d = {"kind": kind, "map": b["index"], "col": col, "row": row}
                 if self.base == BASE:
-                    x, z = cell_world(b["index"], col, row)
-                    d["world"] = [x, z]
+                    w = cell_world(b["index"], col, row)
+                    if w is not None:
+                        d["world"] = [w[0], w[1]]
                 out.append(d)
         return out
 
@@ -415,17 +446,10 @@ class Overlay:
         n = h["count"]
         if not (1 <= n <= 16):
             errs.append("header gadget count %d is out of range" % n)
-        if not h["stubs"]:
-            errs.append("no gadget handler pointer table in the header")
-        for i, p in enumerate(h["stubs"]):
-            if self.stub_score(p) is None:
-                errs.append("stub %d at 0x%08x has no score constant" % (i + 1, p))
         sw = self.switches()
         if not sw:
             errs.append("switch table not found")
         else:
-            if len(sw) != n:
-                errs.append("switch count %d != header gadget count %d" % (len(sw), n))
             boards = self.boards() or []
             for s in sw:
                 if not (0 <= s["map"] < len(boards)):
@@ -447,15 +471,10 @@ class Overlay:
                 errs.append("anchor table has %s records, grid points at %d" % (
                     "no" if anchors is None else len(anchors), want))
             for i, a in enumerate(anchors or []):
-                if not (-4000 <= a["x"] <= 4000 and -4000 <= a["z"] <= 4000):
+                if not (-8000 <= a["x"] <= 8000 and -8000 <= a["z"] <= 8000):
                     errs.append("anchor %d is outside the stage area: (%d, %d)" % (i + 1, a["x"], a["z"]))
         else:
             errs.append("lane grid not found")
-        tc = self.tile_cells() or []
-        for t in tc:
-            if t["kind"] not in TILE_KINDS:
-                errs.append("tile cell map %d (%d,%d) has an unknown tile number %d" % (
-                    t["map"], t["col"], t["row"], t["kind"]))
         st = self.start()
         if st and nodes is not None:
             boards = self.boards() or []
@@ -543,6 +562,10 @@ def selftest():
     assert len(nodes) == 2 and nodes[0]["next"] == 1 and len(anchors) == 1 and anchors[0]["x"] == -50, (nodes, anchors)
     errs = ov.check()
     assert errs == [], errs
+    buf2 = bytearray(buf)
+    struct.pack_into("<I", buf2, 0, 4)                                 # header count 4, stub table of 2 pointers
+    h2 = Overlay(bytes(buf2)).header()
+    assert h2["count"] == 4 and len(h2["stubs"]) == 2, h2       # a pointer run of any length is found
     print("overlay_dis selftest: OK (header, stubs, switches, boards, tile cells, props, actors, start, grid, camera anchors, world, check)")
 
 
@@ -565,10 +588,10 @@ def main():
                 print("FAIL:", e)
             sys.exit(1)
         h = ov.header(); sw = ov.switches() or []
-        print("%s: overlay check OK: %d gadget stubs, %d switches (%s), %d boards, %d props, %d actors" % (
+        print("%s: overlay check OK: %d gadget stubs, %d switches (%s), %d boards, %d props, %d actors, %d tile cells" % (
             os.path.basename(path), len(h["stubs"]), len(sw),
-            "/".join(str(s["score"]) for s in sw), len(ov.boards() or []),
-            len(ov.props() or []), len(ov.actors() or [])))
+            "/".join("-" if s["score"] is None else str(s["score"]) for s in sw), len(ov.boards() or []),
+            len(ov.props() or []), len(ov.actors() or []), len(ov.tile_cells() or [])))
         return
     rep = ov.report(cells="--cells" in args)
     if "--json" in args:

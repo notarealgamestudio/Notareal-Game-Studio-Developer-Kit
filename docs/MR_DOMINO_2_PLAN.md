@@ -771,3 +771,52 @@ music or movie files):
   `--tiles` prints 30 tile cells (1 x 9, 2 x 11, 3 x 2, 14 x 6, 15 x 2).
 - Not done: the kinds 3 and 14, the real cells left out by NTILE=10, the intruder position, stages 2-6 overlays,
   ROM rebuild.
+
+## 28. 2026-12-25 — M3: stages 2-6 overlays, the jama decode, stage 1 scenery props (seventh build)
+
+- `tools/overlay_dis.py` decodes all six overlays (`--check` OK for STAGE01..06.BIN): `header()` finds a pointer
+  run of any length, `check()` does not demand header count == switch count, `tile_cells()` leaves `world` out
+  for maps without origins, anchor bounds are +-8000 (stage 3 reaches 4500).
+- Decoded (owner's release, not in the repo):
+
+  | stage | header count | handler pointers | switches (scores) | boards | props | actors | lane nodes / anchors | tile cells |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | 5 | 5 score stubs | 5 (100/120/150/200/250) | 11 | 24 | 4 | 119 / 8 | 30 (1,2,3,14,15) |
+  | 2 | 9 | 7 pointers to functions | 7 (no score constants) | 9 | 31 | 5 | 49 / 4 | 40 (1,2,3,14,15) |
+  | 3 | 6 | 6 score stubs | 5 (300/100/150/200/250) | 11 | 38 | 4 | 22 / 10 | 6 (1,2) |
+  | 4 | 7 | 9 score stubs | 9 (100/110/120/130/150/170/200/250/300) | 18 | 51 | 8 | 81 / 24 | 74 (1,2,3,14,15) |
+  | 5 | 11 | binary start, no stubs | 10 (no scores) | 20 | 33 | 9 | 104 / 55 | 0 |
+  | 6 | 12 | pointer tables | 11 (no scores) | 24 | 34 | 11 | 15 / 6 | 11 (values 6,7,8, not decoded) |
+
+  Switch cells: stage 2 (0,2,35,t3) (0,3,6,t10) (2,16,0,t20) (4,1,2,t31) (4,2,15,t34) (7,35,2,t45)
+  (7,24,2,t49); stage 3 (9,2,21,t27) (2,2,19,t6) (4,1,15,t12) (8,3,29,t23) (8,3,13,t21); stage 4
+  (5,1,0,t9) (5,11,1,t10) (8,2,2,t18) (10,12,16,t25) (2,1,2,t0) (11,21,2,t26) (12,2,1,t36) (3,7,1,t35)
+  (14,20,0,t40); stage 5 (9,6,11,t26) (10,6,1,t12) (12,1,4,t30) (12,6,19,t43) (14,4,8,t39) (16,4,5,t9)
+  (0,7,17,t13) (1,21,2,t10) (4,2,7,t46) (6,21,2,t45); stage 6 (1,11,1) (2,2,10) (3,7,1) (10,16,3)
+  (11,3,12) (12,18,4) (13,2,9) (21,3,10) (22,14,4) (22,3,2) (23,3,13), tile numbers 0. Starts: stage 2
+  (-2450,0,-1750) map 0 (2,45); stage 3 (-1350,0,-3650) map 10 (4,3); stage 4 (-3150,0,850) map 4 (1,30);
+  stage 5 (-250,-450,-950) map 8 (2,6); stage 6 first start (950,1000,-450) map 0 (2,11) (3 start calls, the
+  3 sub-stages).
+- Intruder / obstacle (jama): the `0x80019080` actor table is NOT the obstacle. It lists animated prop ids: the
+  render code at `0x8001f568` draws an id when byte 0 of its 20-byte entry in `0x800b06c0` is 1; in the stage 1
+  RAM dumps actor ids 22 and 24 flip active during the run. Stage 1's 4 actors are at (-1450,0,1250),
+  (1950,0,1550), (2050,100,-650), (150,0,-2850) with ids 11, 22, 24, 34.
+- The jama is a task inside the overlay: STAGE01's init `0x800c79d8` sets 4 slot records at
+  `0x800d3938 + (0x80..0x83) * 0x50` to speed 370 (23.1 units a frame; the JSON intruder speed is 24) and
+  position 2150, sets `0x800d3748 = -900`, and picks the active slot `0x800d36f0` = 0x82, or 0x83 when the
+  halfword `0x800b36b6` is 2. The state machine `0x800c7a6c..0x800c82d0` reads the walker direction
+  (`0x800b2ec1` via `0x800153c4`), the walker position (`0x800b2e80/82/84` via `0x80015354`) and the pointer
+  `0x800b2cf8` (`0x80015394`), jumps on the direction through the 8-entry table `0x800c2108`, and moves the
+  position field by |cell - walker coordinate| clamped to 100 units (0x65) a step. Live in the stage 1 run (RAM
+  dumps f10600..f14600) the speed stayed 370 and the position moved 2150 -> 2093 -> 2050 -> 1950 ... in 100-unit
+  cell steps. Not decoded: the coordinate meaning and the patrol; the JSON intruder stays ours.
+- Stage 1 props: the 24 overlay props (world x, y, z, model, variant, angle 0/90/180/270 degrees) are `scenery`
+  in `stages/stage01.json` (first (-1550,-50,-450) model 5 variant 5 angle 0; last (1950,100,-1050) model 27
+  variant 7 angle 180; models 0..34 of O01.TMD's 91 objects). `stage_data.py` validates `scenery` and emits
+  `scen_t ST1_SCEN[]`; `stage_t` gains `scen`/`nscen`; `draw_world()` draws them (`model < nprop`, range 220,
+  yaw = angle * 4096 / 360).
+- Host test block 23b checks the scenery; `node ds/tests/test_domino2.js` 297 pass 0 fail; `overlay_dis.py
+  --selftest` OK; `stage_data.py --check` OK.
+- Not verified: the on-screen scenery (the PSX build was not rebuilt or run), the angle sign and variant meaning,
+  the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
+  STAGE06 tile values 6/7/8.

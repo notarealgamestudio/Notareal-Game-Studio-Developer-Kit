@@ -210,6 +210,8 @@ typedef struct { const char *name; int s, lat, prop, refund, required; int armed
 /* floor tiles of a stage: the original's four common kinds plus the hint tile that links one trick's chain to the next */
 typedef struct { int s, lat, kind, used; } tile_t;
 enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL, TK_HINT };
+/* static stage scenery (from the stage overlay's prop list): world x, y, z, yaw in 4096ths of a turn, model, variant */
+typedef struct { short x, y, z, yaw; unsigned char model, variant; } scen_t;
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
@@ -224,6 +226,7 @@ typedef struct {
     int pdom, ppad, gside;                          /* props: domino, trick pad, and how far the gadget prop stands to the side */
     int supply0;                                    /* dominoes he starts the stage with */
     int dom_dy;                                     /* height offset of the domino prop (its model may start above/below its origin) */
+    const scen_t *scen; int nscen;                  /* static scenery from the stage overlay: prop list with world positions */
 } stage_t;
 #include "stages.h"
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
@@ -1166,6 +1169,12 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_HINT) { r = on ? 90 : 50; g = on ? 220 : 180; b = 230; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
         draw_floor_tile(x, ground_y(tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 90);
+    }
+    /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
+    for (int i = 0; i < STAGES[stage].nscen; i++) {
+        const scen_t *sc = &STAGES[stage].scen[i];
+        if (sc->model >= nprop || !visible(sc->x, sc->z, 220)) continue;
+        set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
 }

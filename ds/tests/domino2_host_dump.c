@@ -844,6 +844,20 @@ int main(int argc, char **argv) {
         host_card_exists = 1;
     }
 
+    /* ---- 23b. static scenery: stage 1 carries the overlay's 24 props; the other stages have no list yet ---- */
+    {
+        const scen_t *s = STAGES[0].scen;
+        chk(STAGES[0].nscen == 24 && STAGES[1].nscen == 0, "stage 1 carries the overlay's 24 scenery props and stage 2 has none yet");
+        chk(s[0].x == -1550 && s[0].y == -50 && s[0].z == -450 && s[0].model == 5 && s[0].variant == 5 && s[0].yaw == 0,
+            "the first scenery prop is the overlay's prop 1 (x -1550, y -50, z -450, model 5, angle 0)");
+        chk(s[23].x == 1950 && s[23].y == 100 && s[23].z == -1050 && s[23].model == 27 && s[23].variant == 7 && s[23].yaw == 2048,
+            "the last scenery prop is the overlay's prop 24 (x 1950, y 100, z -1050, model 27, angle 180)");
+        begin(0, 0); step(0, 40);
+        { int all = 1; for (int i = 0; i < STAGES[0].nscen; i++) if (s[i].model >= nprop || s[i].yaw >= 4096) all = 0;
+          chk(all, "every scenery model index is a model of the stage's prop file and every yaw fits 4096 units"); }
+        chk(state == ST_RUN, "the stage 1 run draws its scenery without a fault");
+    }
+
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
     {
         int p0;

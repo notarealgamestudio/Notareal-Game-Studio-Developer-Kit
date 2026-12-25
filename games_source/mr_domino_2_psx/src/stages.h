@@ -42,8 +42,23 @@ static const obs_def_t OBS[NSTAGE] = {
     {19600, -300, 20},
     {7600, 320, 22}
 };
+/* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */
 
 /* stage 1: PHAT TONY'S CASINO */
+static const scen_t ST1_SCEN[] = {
+    {-1550, -50, -450, 0, 5, 5}, {-1050, -50, -350, 0, 6, 7},
+    {-350, 0, 1950, 1024, 12, 7}, {50, 0, 2150, 1024, 16, 5},
+    {850, 0, 2050, 1024, 18, 7}, {2050, 0, 950, 0, 23, 3},
+    {1950, 100, -750, 2048, 26, 5}, {2150, 100, -750, 2048, 27, 7},
+    {2250, 100, -1550, 2048, 27, 5}, {1550, 0, -2450, 2048, 28, 6},
+    {1750, 0, -2650, 2048, 28, 8}, {-350, 0, -2550, 3072, 34, 3},
+    {-350, 0, -2850, 3072, 34, 1}, {-1450, 0, 950, 0, 11, 5},
+    {-1450, 0, -1950, 0, 1, 5}, {-1150, 0, -1950, 0, 0, 7},
+    {2150, 0, 1350, 2048, 23, 5}, {-1150, 0, -1350, 0, 2, 7},
+    {-1150, 0, 950, 0, 11, 5}, {-1350, 0, 1250, 0, 11, 7},
+    {-1250, 0, 1250, 0, 11, 7}, {-350, 0, 2150, 1024, 12, 7},
+    {1950, 0, 950, 2048, 23, 1}, {1950, 100, -1050, 2048, 27, 7}
+};
 static const gad_t ST1_GAD[] = {
     {"HIGH ROLLER", 2496, 100, 8, 70, 1}, {"ROULETTE SPIN", 6272, 50, 10, 70, 1},
     {"DICE ROLL", 8480, 50, 6, 70, 1}, {"CHIP TOWER", 12800, 75, 30, 70, 1},
@@ -130,32 +145,32 @@ static const stage_t STAGES[NSTAGE] = {
       "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
       { "S10.BIN", "S11.BIN", "S12.BIN" }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN",
-      ST1_GAD, ST1_TILE, 5, 5, 11, 5, 220, 88, 0 },
+      ST1_GAD, ST1_TILE, 5, 5, 11, 5, 220, 88, 0, ST1_SCEN, 24 },
     { "SHOP TILL YOU DROP", "GIANT SNACK BOXES AND CANDY JARS",
       "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
       { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN",
-      ST2_GAD, ST2_TILE, 7, 7, 13, 87, 120, 130, 0 },
+      ST2_GAD, ST2_TILE, 7, 7, 13, 87, 120, 130, 0, 0, 0 },
     { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA",
       "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
       { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN",
-      ST3_GAD, ST3_TILE, 5, 5, 148, 252, 120, 140, 0 },
+      ST3_GAD, ST3_TILE, 5, 5, 148, 252, 120, 140, 0, 0, 0 },
     /* stages 4-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */
     { "TRIPPING IN THE PARK", "A SUNNY WALK ROUND THE PARK",
       "STROLL THE PARK PATHS PAST THE TREES AND BENCHES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, "STG4\\FLR4.BIN", "STG4\\PRP4.BIN",
       { "STG4\\S40.BIN", "STG4\\S41.BIN", "STG4\\S42.BIN", "STG4\\S43.BIN", "STG4\\S44.BIN" }, 5, "STG4\\S4Y.BIN", 832, 320, 256, 21, "STG4\\PAL4.BIN",
-      ST4_GAD, ST4_TILE, 7, 5, 6, 123, 120, 150, 205 },
+      ST4_GAD, ST4_TILE, 7, 5, 6, 123, 120, 150, 205, 0, 0 },
     { "FUN PARK MASSIVE", "THE RIDES AND THE WALKWAYS",
       "CLIMB THE AMUSEMENT PARK WALKWAYS PAST THE RIDES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
       { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN", "STG5\\S54.BIN" }, 5, "STG5\\S5Y.BIN", 832, 320, 256, 21, "STG5\\PAL5.BIN",
-      ST5_GAD, ST5_TILE, 10, 8, 59, 40, 60, 160, 0 },
+      ST5_GAD, ST5_TILE, 10, 8, 59, 40, 60, 160, 0, 0, 0 },
     { "NO ONE CAN STOP MR. DOMINO", "THE ROOFTOPS OF THE TOWN",
       "RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
       { "STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN" }, 4, "STG6\\S6Y.BIN", 320, 832, 0, 13, "STG6\\PAL6.BIN",
-      ST6_GAD, ST6_TILE, 4, 4, 41, 11, 120, 170, -23 },
+      ST6_GAD, ST6_TILE, 4, 4, 41, 11, 120, 170, -23, 0, 0 },
 };
 #endif

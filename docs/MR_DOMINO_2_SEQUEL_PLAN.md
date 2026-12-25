@@ -106,6 +106,22 @@ playthrough.
   JSON yet. `overlay_dis.py` has `tile_cells()`, `TILE_KINDS` and `--tiles`. Tests 9, 10 and 19 (recover,
   reset, hint) run on stage 2's list through `stage_data(n)`; host test 292 pass, 0 fail.
 
+### 0.5 Sixth update (25 December 2026, same day): stages 2-6 overlays, the jama decode, stage 1 scenery
+
+- `overlay_dis.py` decodes all six overlays (`--check` OK for STAGE01..06.BIN): header pointer runs of any
+  length, no header-count vs switch-count rule, `world` only for maps in `BOARD_ORIGINS`, anchor bounds +-8000.
+- Decoded per stage (switches / boards / props / actors / lane nodes / anchors / tile cells): 2: 7 (no scores)
+  / 9 / 31 / 5 / 49 / 4 / 40; 3: 5 (300/100/150/200/250) / 11 / 38 / 4 / 22 / 10 / 6; 4: 9 (100..300) / 18 /
+  51 / 8 / 81 / 24 / 74; 5: 10 (no scores) / 20 / 33 / 9 / 104 / 55 / 0; 6: 11 (no scores) / 24 / 34 / 11 /
+  15 / 6 / 11 (values 6,7,8, not decoded). Details in `docs/MR_DOMINO_2_PLAN.md` §28. No board origins for maps 2-6, so
+  the JSONs keep our switch and tile positions.
+- Intruder / obstacle: the `0x80019080` actors are animated prop ids, not the obstacle. The jama is an overlay
+  task (STAGE01 init `0x800c79d8`, state machine `0x800c7a6c`): 4 slot records at `0x800d3938 + (0x80..0x83)*0x50`,
+  speed 370 (23.1 units a frame), position field 2150, active slot 0x82 (0x83 when `0x800b36b6` is 2); live it
+  moved 2150 -> 2093 -> 2050 -> 1950 in 100-unit cell steps. Coordinate meaning and patrol: not decoded.
+- Stage 1 props: `scenery` in `stages/stage01.json` = the 24 overlay props (x, y, z, model, angle, variant);
+  `stage_data.py` emits `scen_t ST1_SCEN[]`; `main.c` `draw_world()` draws them. Host test 297 pass, 0 fail.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)
@@ -259,7 +275,7 @@ like it. The table is the acceptance list; positions come from the ROM work in �
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
-| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **real tiles done: 9 accel + 1 decel cell of the 30 (NTILE=10)**; gadget props; table felt colours (`STAGEnn.DAT`) |
+| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **real tiles done: 9 accel + 1 decel cell of the 30 (NTILE=10)**; **24 real scenery props placed**; gadget props; table felt colours (`STAGEnn.DAT`) |
 | 2 Shop Till You Drop | 7 | — | Rising/falling floor panels, freezer (cold/slow zone) | Official title; 7 tricks; shelf route matching the original |
 | 3 Grandpa's in the House | 5 | — | Family reaction chain (full combo changes the last reaction) | 5 tricks; face switches; route/stairs |
 | 4 Tripping in the Park | 5 | side area with extra switches | Optional side area, fire/ladder | Add 5 required + optional; side route |
@@ -522,7 +538,7 @@ no-code editor edits.
 
 | RE | Question | How | Blocks |
 |---|---|---|---|
-| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1 tiles: the tile number is cell bits 19..22; 1 = accel and 2 = decel are verified from the original trace, 15 = lap end; the 9 accel cells and 1 decel cell are in `stage01.json`. Left: kinds 3 and 14 (not mapped), the other 10 decel cells + goal cells (NTILE=10), obstacle/intruder definitions, stages 2-6 overlays (other init layouts), gadget prop indices | M3 (stage fidelity) |
+| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1: switches, tile number field (cell bits 19..22; 1 = accel, 2 = decel, 15 = lap end), 24 scenery props in `stage01.json`. All six overlays decode with `overlay_dis.py` (`--check` OK), but maps 2-6 have no board origins, so their switches/tiles stay ours. Left: kinds 3 and 14, the other 10 decel cells + goal cells (NTILE=10), the jama patrol (task slots at `0x800d3938`; see plan §28), stage 2-6 board origins, gadget prop indices | M3 (stage fidelity) |
 | RE-2 | `STAGEnn.DAT` layout (runtime palette bank + tables) and "Clut Change" code | Parse the 42,048-byte file (starts with 16-bit colours: white then grey ramps) against the stage overlay's palette calls | S7 (palettes) |
 | RE-3 | Rival names for stages 2–6 in the ranking screen | Emulator screenshots of the original's ranking screen per stage, or locate the encoded name table | F2 (ranking) |
 | RE-4 | Jump/fall tiles (`gModifyJumpFromTile`, `InitFallRun`) | Observe the original in the emulator | S8 |

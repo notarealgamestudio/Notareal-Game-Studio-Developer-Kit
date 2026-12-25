@@ -1,9 +1,10 @@
 # ROM pack (24 December 2026): `Notareal_ROMs_all_updated_2026-12-24.zip`
 
-9,700,053 B, md5 `83c708d1`, same `roms/<console>` layout (31 ROM files: one more than the 15 December pack), fresh `README.txt`.
+9,690,326 B, md5 `d9f78aec`, same `roms/<console>` layout (31 ROM files: one more than the 15 December pack), fresh `README.txt`.
 
 New and updated files in this pack:
 
+- `roms/PSX/mr_domino_2.bin` + `mr_domino_2.cue` - **No One Can Stop Mr. Domino 2**, replaces `domino_run.bin` + `domino_run.cue` (both out of the pack). 2,751,840 B, md5 `3bda91cce33a70d2d4e1d700c8d5d578`. Fan sequel to the 1998 No One Can Stop Mr. Domino with seven new stages (QUICK MART, TOY STORE, DINER KITCHEN, VIDEO ARCADE, BEACH BOARDWALK, TRAIN STATION, DOMINO FACTORY) and five characters. Opens on the NOTAREAL logo, then a title screen with a drawn domino logo, a main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY), and a 26 s in-engine cinematic intro that plays after the title and skips with START. Rules follow the original: lap bump, trick switches, stamina, recover and reset tiles. Copy the `.bin` and `.cue` to `roms/PSX` and open `mr_domino_2.cue` with the RetroArch PlayStation core. Built here, not booted: the screens, intro timing and sound still wait for a test on the RG DS Plus.
 - `roms/NDS/Legend of Stevie.nds` - 516,208 B, md5 `12ccae4b5ba409906a68fddb052a337b`. WP-7.164 adds DS look hardware (32-entry toon table, two hardware lights, tinted edge marking, hardware fog that follows the look presets), low-poly face-textured hero models for Ash, Stevie and Old Man Steve, and a hold-L+R polygon/vertex counter overlay at the top-left.
 - `roms/NDS/Friendship Bracelets.nds` - 510,852 B, md5 `2d01c67dbf01cc32b07bc8db01158fc5`. FB-1 to FB-11 replace the old base with a new DS engine that opens on the NOTAREAL logo and has a title and a 3D Friendship Square, plus the creator, save, bench, people, shops, business, town and story (103 commissions, 52 events, major voice lines, 8 district tunes), and a hardware visual effects pass (toon shading, ink outlines, shadow volumes, fog, an environment map, a dual-screen 3D panorama, capture motion blur, a 2D/3D sandwich and a per-scanline warp).
 - `roms/NDS/Memphis Sigil.nds` - 348,784 B, md5 `60d8b5aaa8670878aec1d2edf3dfbb4c`. MS-3 to MS-5 add Crypt Studio tracks that save, name and load, the .msig v4 format, ARM7 mic capture, IMA-ADPCM vocal takes, the VOC tab, cart flash takes, and P1 gear features (triplet grid, ROLL, cowbell scale lock, 808 decay, grit, screwed speed, row FX sends).
@@ -15,7 +16,7 @@ Every other file is the same as in the 15 December pack file, byte for byte. Tha
 - `roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds` - 953,732 B, md5 `b6eebbf5c9099393fa3216137973d1f7`. WP-7.159, WP-7.160 and WP-7.163 (bass-only track removed, movement/gameplay improvements 3-14, solid building signs, wall rides on building walls).
 - `roms/N64/Tony Soprano Pro Skater - Glorified Crew.z64` - 2,101,248 B, md5 `42ffb07a1f3ae09b90afdf8803440221`. WP-7.160 movement rules in the data block (engine binary not rebuilt after WP-7.160).
 
-All three match the current source ROMs in the repo; no ICW or Tony Soprano commit has landed since 22 December. The 23 December rule that every game opens on the NOTAREAL logo is not in all of these ROMs yet (WP-7.165 is open). None of these ROMs was tried on the RG DS Plus or in DraStic here.
+All three match the current source ROMs in the repo; no ICW or Tony Soprano commit has landed since 22 December. The 23 December rule that every game opens on the NOTAREAL logo is not in all of these ROMs yet (WP-7.165 is open). None of these ROMs was tried on the RG DS Plus or in DraStic here. The PSX ROM was built here but not booted (no PlayStation BIOS or emulator on this machine).
 
 ## Earlier pack notes (15 December 2026 and before)
 

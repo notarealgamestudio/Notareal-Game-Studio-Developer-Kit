@@ -1,3 +1,10 @@
+## 2026-12-25 — Freebuff — 24 December ROM pack updated with Mr. Domino 2 (PSX)
+
+- Owner: "update the december 24 zip with these". Checked every ROM in the repo for a newer file: only `ds/artifacts/mr_domino_2/mr_domino_2.bin` + `.cue` (2,751,840 B, md5 3bda91cce33a70d2d4e1d700c8d5d578) changed after the pack was built on 24 December. All DS/N64/SFC/GB/GBC/GBA/NES ROMs in the pack still match their sources.
+- Rebuilt `downloads/Notareal_ROMs_all_updated_2026-12-24.zip` (9,690,326 B, md5 d9f78aec29b9d8817fa66d432d891960, 42 entries, 31 ROM files): `roms/PSX/domino_run.bin` + `domino_run.cue` are replaced by `roms/PSX/mr_domino_2.bin` + `mr_domino_2.cue` (No One Can Stop Mr. Domino 2 with the original-style rules, title, menu and intro). Every other entry is the old zip entry byte for byte with the same timestamps. `README.txt` in the pack and `downloads/README.md` now list the PSX game and say it was built but not booted.
+- Checks: `unzip -tq` clean; zip extracted and compared with the old zip (`diff -rq`: only README.txt and the two PSX files differ); `mr_domino_2.bin`/`.cue` in the zip match `ds/artifacts/mr_domino_2/` byte for byte (md5 3bda91cce33a70d2d4e1d700c8d5d578).
+- NOT VERIFIED: the PSX ROM was not booted (no PSX BIOS or emulator here); screens, intro timing and sound were not seen or heard. No ROM was played.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: title, menu, cinematic intro
 
 - Owner: needs a cinematic intro, a title screen and a menu like the real game, the fan sequel based on the original in every way but with our new levels.

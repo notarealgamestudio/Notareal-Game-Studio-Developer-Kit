@@ -313,3 +313,47 @@ Owner: "I did tell you that I didn't want that name in the game at all this is s
 **Checks**: `test_sigil.js` 103/0, `test_sixthseal.js` 38/0, `test_ai_knowledge.js` 17/0, `test_capabilities.js` 27/0, `test_templates.js` 341/0, `test_faces.js` 50/0, `test_build_stamp.js` 14/0, editor Sigil DOM-stub smoke 20/20; `test_world_games.js` 71 passed / 2 failed, both pre-existing Friendship Town failures (plan-table counts and the `row` stuck report) in `nrlifeedit.js` data this pass did not touch.
 
 **Not verified**: real DS / RG DS Plus / DraStic; sound by ear (volume 0); driving to road ends by car (code-checked only); the Studio page in a real browser; save persistence for street/mission state (still session RAM); `ds/tests/sigil_rom_e2e.py` not re-run (its menu label was updated to NORTH MEMPHIS). Internal C identifiers (`pg.hollow`, `SC_HOLLOW`, `hollow_bottom`, `hollowPanel`, `hollow_content`/`hollow_set`/`hollow_world` tool ids) keep their old spelling; they are not shown in either game.
+
+### PR #3 record (25 Dec 2026)
+
+PR #3 (https://github.com/notarealgamestudio/Notareal-Game-Studio-Developer-Kit/pull/3) is closed and merged with the old Friendship Bracelets FB-12 title and body, not the North Memphis text. It could not be edited: the PR tool can only open a new PR, no GitHub credential exists in the VM, and a push meant to open a fresh PR landed directly on `main` (`33f00481..76f919e3`), which made GitHub mark #3 merged. `main` and `freebuff/815a23656fe0847716b0b6ac` are both at `76f919e3`, and history was not rewritten. The correct title and body are kept here for reference only.
+
+**Title**
+
+`Memphis Sigil: North Memphis rename, full ten-tab Crypt Studio gear, and the playable story campaign`
+
+**Body**
+
+```text
+## North Memphis rename
+- "The Hollow" is removed from the game, the 2D Sigil ROM, the editor and the release ROM. The 3D game is North Memphis (ds/engine/northmemphis, Memphis Sigil - North Memphis.nds).
+- Real North Memphis districts replace the invented ones: Smokey City, Frayser, Raleigh, Hyde Park. Same coordinates, exits and pickups.
+- The story uses real Memphis phonk lore (the 2017 4chan /x/ prologue, Juicy J, DJ Paul, Crunchy Black, Tommy Wright III, Street Smart Records, Evil Pimp and others) told factually. The ending debunks the curse legend. D-Ray, the crews and the relics are original fiction.
+- 2D Sigil ROM menu and career screen show NORTH MEMPHIS; editor, tools and knowledge updated.
+
+## Full Crypt Studio gear in the 3D game
+The Crypt Studio in Smokey City had only SEQ, 808 and FILES. It now has all ten tabs of the 2D Sigil studio:
+SEQ (16TH/12TRP grid, 36 grooves, ROLL, swing), PAD (4 kits), 808 (13-note roll, 8 bass voices, decay), MEL (25-note roll, 12 presets, cowbell lock), SNG (16-slot chain), MIX (LEVEL/DIRT/ECHO bars, mute, solo, GRIT), FIL (8 .msig slots on SD), TPE (5 tape modes, SPEED 100/85/75), KEY (Crypt Keys, bass, Bone Sampler, piano, live record into melody or bass) and VOC (two mic takes, IMA-ADPCM, 6 s cap, reverse, pitch, trim, SD TAKE_1/2.voc, channel 10).
+
+## Playable story campaign
+- Story cards: the 3-page prologue "THE EIGHTH PRESSING", chapter scenes in each district, clear cards, and the 3-page ending "EIGHT TAPES. THE CURSE WAS A LIE."
+- Waypoints: gold pillar in the world, marker on the map, distance in the objective line.
+- Travel fixes: road exit ids, Orange Mound and Crump bus stops, Crump respawn.
+- Full campaign re-run in headless DeSmuME from boot to ending: CAMPAIGN OK in 451.9 s (4 chapters, 4 kills x 4 districts, 6 relics, 8 tapes).
+- Every game opens on the NOTAREAL mark.
+
+## Also in this branch
+- Memphis Sigil MS-5 P3: WAV renderer and editor parity, melody sustain fix, MIX mute/solo.
+- Friendship Bracelets FB-12: frame rate, faces and people, hyperpop music.
+- Legend of Stevie WP-7.164: DS look hardware, low-poly hero, L+R counter overlay.
+- AGENTS.md rule: every game opens on the NOTAREAL logo.
+
+## Checks
+- BlocksDS make passes; both ROMs built; North Memphis ROM has no "hollow" string.
+- Headless DeSmuME with touch and keypad: walked to the studio, opened it, exercised all ten tabs, returned OUT to the street. Screens in ds/artifacts/memphis_sigil/screens/north_studio_*.png.
+- Tests: test_ai_knowledge.js 17/0, gen_taskboard.js --check OK, test_sigil.js 103/0, test_sixthseal.js 38/0, test_friendship.js 82/0, host C tests test_keys_c.c, test_gear_c.c, test_voc_c.c pass.
+
+## Not verified
+- Real DS / RG DS Plus / DraStic hardware, the microphone on a real device, sound by ear (volume 0), SD TAKE_*.voc files on a real card, other road ends by car (code-checked only), save persistence for street and mission state (session RAM).
+```
+

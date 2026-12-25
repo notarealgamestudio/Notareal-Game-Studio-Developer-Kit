@@ -1,3 +1,17 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: lit textured props get a face shade (eleventh build)
+
+- Request: fix untextured props (continued), then continue until the game is complete.
+- The white chess pieces, the clock and the slabs are objects of the stage FLOOR file (C01.TMD models 3-11, 22,
+  24-27, 32-35), not only of O01.TMD; the first attempt (props only) changed nothing visible for that reason.
+- `tools/export_assets.py`: `pack_objs(objs, shade=True)` sets rgb of each lit textured prim to one flat shade from
+  its face normal, `54 + 74 * |N.L|` (world L = (0.25, 0.80, 0.45), two-sided); floor*.bin and props*.bin use it.
+  `src/main.c` `draw_obj` textured prims now use `pr->rgb[0]` (was 128) unless the character override is on.
+- PSX build rebuilt with re-exported assets and run in pcsx_rearmed (stage 1, inputs of the earlier run): shot 2300
+  shows the chess pieces and the clock with grey shaded faces, the wood floor a bit darker; no crash. A first try
+  with shade 112..176 showed no change (shade >= 128 clips to white).
+- Host test 324 pass 0 fail; `stage_data.py --check` OK; `make_track.py --check` OK.
+- Not verified: stage 2-6 look on screen, gouraud shading, the original's light tint (ours is neutral grey).
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: the real jama patrol in the engine (tenth build)
 
 - Request: fix untextured props, play the stage 2-6 switches, use the real jama patrol, start the opening STR;

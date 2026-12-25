@@ -8,9 +8,28 @@ sys.path.insert(0,os.path.join(HERE,'..','..','..','ds','tools','psx_rip'))
 from tmd import parse_tmd
 import dmn
 disc=sys.argv[1];out=os.path.join(HERE,'..','build_assets_local');os.makedirs(out,exist_ok=True)
-def pack_objs(objs):
+import math
+# light for lit textured props (the original shades them with GTE lighting; white-CLUT props such as the stage 1
+# chess pieces and the clock are otherwise flat white).  World Y is up; the light comes from above and the front.
+_LX, _LY, _LZ = 0.25, 0.80, 0.45
+_LN = math.sqrt(_LX * _LX + _LY * _LY + _LZ * _LZ); _LX, _LY, _LZ = _LX / _LN, _LY / _LN, _LZ / _LN
+_SH_AMB, _SH_DIF = 54, 74
+
+def prim_shade(v, p):
+    """flat shade of a lit textured prim from its face normal (two-sided): shade = amb + dif * |N.L|"""
+    a, b, c = v[p['idx'][0]], v[p['idx'][1]], v[p['idx'][2]]
+    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    wx, wy, wz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+    nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
+    l = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if l < 1e-9: return 128
+    d = abs((nx * _LX + ny * _LY + nz * _LZ) / l)
+    return max(0, min(255, int(_SH_AMB + _SH_DIF * d + 0.5)))
+
+def pack_objs(objs, shade=False):
     """model.bin: u32 nobj, per obj: u16 nv,u16 np, s16 cx,cy,cz,r, verts s16[4]*nv, prims 28B*np
-    prim: u8 quad,u8 tex,u16 idx[4],u8 uv[8],u16 tsb,u16 clut,u8 rgb[3],u8 pad (=28 bytes)"""
+    prim: u8 quad,u8 tex,u16 idx[4],u8 uv[8],u16 tsb,u16 clut,u8 rgb[3],u8 pad (=28 bytes)
+    shade=True (props files): lit textured prims get rgb = their flat shade instead of neutral 128"""
     b=struct.pack('<I',len(objs))
     for o in objs:
         v=o['verts'];nv=len(v)
@@ -24,12 +43,12 @@ def pack_objs(objs):
         for p in o['prims']:
             idx=(p['idx']+[p['idx'][-1]]*4)[:4];uv=[x for q in p['uv'] for x in q]+[0]*8;uv=uv[:8]
             rgb=list(p['rgb'][0]) if p['rgb'] else [128,128,128]
-            if p['tex'] and p['lit']: rgb=[128,128,128]
+            if p['tex'] and p['lit']: rgb=[prim_shade(v, p)] * 3 if shade else [128,128,128]
             b+=struct.pack('<BB4H8BHH3B3x',int(p['quad']),int(p['tex']),*idx,*uv,p['tsb'] or 0,p['clut'] or 0,*rgb)
     return b
 def rd(p): return open(os.path.join(disc,p),'rb').read()
-open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD'))))
-open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD'))))
+open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD')), shade=True))
+open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD')), shade=True))
 c13=rd('STAGE13/C13.TMD');n=struct.unpack('<I',c13[:4])[0];offs=list(struct.unpack('<%dI'%n,c13[4:4+4*n]))+[len(c13)]
 open(os.path.join(out,'chars.bin'),'wb').write(pack_objs([parse_tmd(c13[offs[i]:offs[i+1]])[0] for i in range(5)]))
 # animation: for DOMINO0k.DMN, chunks with 90-vertex frames -> anim_k.bin: u16 nclips; per clip u16 nframes; frames s16[3]*90
@@ -51,8 +70,8 @@ for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_
 print('ok',os.listdir(out))
 
 # stage 2 (the snack and candy shop): floor tiles, props, 5 texture pages + the y256 page, palette
-open(os.path.join(out,'floor2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/C02.TMD'))))
-open(os.path.join(out,'props2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/O02.TMD'))))
+open(os.path.join(out,'floor2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/C02.TMD')), shade=True))
+open(os.path.join(out,'props2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/O02.TMD')), shade=True))
 for k in range(5):
     open(os.path.join(out,'s2_%d.bin'%k),'wb').write(rd('STAGE02/B020%d.TH4'%k))
 open(os.path.join(out,'s2_y256.bin'),'wb').write(rd('STAGE02/B0209.TH4'))
@@ -60,8 +79,8 @@ open(os.path.join(out,'pal2.bin'),'wb').write(rd('STAGE02/PALET02.BIN'))
 print('stage 2 ok')
 
 # stage 3 (grandpa's house): floor tiles, props, 5 texture pages + the y256 page, palette
-open(os.path.join(out,'floor3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/C03.TMD'))))
-open(os.path.join(out,'props3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/O03.TMD'))))
+open(os.path.join(out,'floor3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/C03.TMD')), shade=True))
+open(os.path.join(out,'props3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/O03.TMD')), shade=True))
 for k in range(5):
     open(os.path.join(out,'s3_%d.bin'%k),'wb').write(rd('STAGE03/B030%d.TH4'%k))
 open(os.path.join(out,'s3_y256.bin'),'wb').write(rd('STAGE03/B0309.TH4'))
@@ -71,8 +90,8 @@ print('stage 3 ok')
 # stages 4-6 (the park, the amusement park, the town): floor tiles, props, texture pages + y256 page, palette
 # (stage 6 has four texture pages: B0600..B0603)
 for n, d in ((4, 'STAGE04'), (5, 'STAGE05'), (6, 'STAGE06')):
-    open(os.path.join(out, 'floor%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/C0%d.TMD' % n))))
-    open(os.path.join(out, 'props%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/O0%d.TMD' % n))))
+    open(os.path.join(out, 'floor%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/C0%d.TMD' % n)), shade=True))
+    open(os.path.join(out, 'props%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/O0%d.TMD' % n)), shade=True))
     for k in range(5):
         fn = d + '/B0%d%02d.TH4' % (n, k)
         if os.path.exists(os.path.join(disc, fn)):

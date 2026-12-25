@@ -300,7 +300,7 @@ Made the same way as the intro: Blender at 320x240, new music cue, psxavenc to S
 
 | Item | Why | Method |
 |---|---|---|
-| Runtime palettes | CHECKED: not the cause of the white props (see below) | VRAM read from pcsx_rearmed savestates (`retro_serialize`; the VRAM sits in the state at the offset that matches the `PALETnn.BIN` rows, stride 2048 B), stage 1 at f10900, f11400, f12000, f12600: the palette rect (64..768, 480..512) equals `PALET01.BIN` except the animation CLUTs at (64..432, 503/505/506/509). The CLUTs at x=512..768 (e.g. (576,480) of prop models 16/18/23, (752,480)) stay white `0xFFFF` in the original too. The white props are lit textured prims (TMD `gour`/`lit`, no `rgb`): the original shades them per vertex (normals + light); `draw_obj` draws every textured prim at rgb 128 flat. Fix = lighting for lit prims, not a palette table |
+| Runtime palettes | CHECKED: not the cause of the white props (see below) | VRAM read from pcsx_rearmed savestates (`retro_serialize`; the VRAM sits in the state at the offset that matches the `PALETnn.BIN` rows, stride 2048 B), stage 1 at f10900, f11400, f12000, f12600: the palette rect (64..768, 480..512) equals `PALET01.BIN` except the animation CLUTs at (64..432, 503/505/506/509). The CLUTs at x=512..768 (e.g. (576,480) of prop models 16/18/23, (752,480)) stay white `0xFFFF` in the original too. The white props are lit textured prims (TMD `gour`/`lit`, no `rgb`): the original shades them per vertex (normals + light); `draw_obj` draws every textured prim at rgb 128 flat. Fix = lighting for lit prims, not a palette table; done as a flat face shade in the eleventh build (section 32) |
 | Prop placement | remakes and gadget positions | disassemble `STAGEnn.BIN` with capstone or r2 and find the placement tables, or log object positions from RAM |
 | Gadget behaviour | true-to-game feel | watch each gadget in the emulator frame by frame; decode the overlay where needed |
 | Laying and chain rules | exact feel | measure spacing, chain delay and gap rule from emulator footage and RAM |
@@ -820,6 +820,24 @@ music or movie files):
 - Not verified: the on-screen scenery (the PSX build was not rebuilt or run), the angle sign and variant meaning,
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
+
+## 32. 2026-12-25 — M3: lit textured props get a face shade; the white props stop being flat (eleventh build)
+
+- Cause (checked earlier): the original's CLUTs at x=512..768 stay white `0xFFFF` too, so the flat white props are
+  lit textured prims drawn with rgb 128 and no light. The chess pieces, the clock and the big white slabs are
+  objects of the FLOOR file (C01.TMD models 3-11, 22, 24-27, 32-35), not only of the props file.
+- `tools/export_assets.py`: `pack_objs(objs, shade=True)` gives each lit textured prim `rgb =` one flat shade from
+  its face normal: `shade = 54 + 74 * |N.L|` (L = (0.25, 0.80, 0.45) world, Y up, two-sided) = 54..128. The floor
+  (`floor*.bin`) and props (`props*.bin`) files are packed with shade=True; the character sheet and the
+  untextured prims keep their own rgb.
+- `src/main.c` `draw_obj`: a textured prim now uses `pr->rgb[0]` for its colour (was the constant 128); the
+  character still overrides it with `rgb_ov`.
+- PSX build rebuilt (assets re-exported from the owner disc, ISO rebuilt) and run in pcsx_rearmed (stage 1,
+  shots 2150..2600): shot 2300 shows the chess pieces and the clock with grey shaded faces and the wooden floor
+  a bit darker; no crash. First try with shade 112..176 showed no change because shade >= 128 clips to white.
+- Not done: gouraud (per-vertex) shading like the original, the colour tint of the original's light (ours is
+  neutral grey), the white CLUT props in stages 2-6 not checked on screen.
+- Host test 324 pass 0 fail; `stage_data.py --check` OK; `make_track.py --check` OK.
 
 ## 31. 2026-12-25 — M3: the real jama patrol in the engine (tenth build)
 

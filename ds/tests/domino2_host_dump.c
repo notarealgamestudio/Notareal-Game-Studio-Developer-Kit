@@ -93,6 +93,8 @@ static void begin(int ch, int spd) {
     press(PAD_START);                                  /* stage card -> countdown */
     step(0, 190);
 }
+/* another stage's data in the same run (stage 2 carries all five tile kinds; stage 1's tiles are its decoded original ones) */
+static void stage_data(int n) { load_stage(n); reset_level(); }
 /* a player for the original's rules: lays a line that ends on the next open trick switch, steers onto the
  * switch's lane to set it, goes for a recover tile when stamina is low, keeps off the reset tiles, and steers
  * into the first standing domino's lane to bump it after a full lap. */
@@ -359,11 +361,13 @@ int main(int argc, char **argv) {
     { int s0 = stam; step(0, 50); chk(stam < s0, "stamina drains while Dom runs"); }
     begin(0, 0);
     { int f = 0; stam = 100;                     /* start just before the recover tile in its own lane */
+      stage_data(1);
       ps16 = (tiles[0].s - 30) << 4; plat = tiles[0].lat;
       while (f < 60 && !tiles[0].used && state == ST_RUN) { step(0, 1); f++; }
       chk(tiles[0].used && stam >= STAM_MAX - 30, "the recover tile refills stamina to full");
       step(0, 20);
-      chk(stam < STAM_MAX, "and it is used up: stamina drains again after it"); }
+      chk(stam < STAM_MAX, "and it is used up: stamina drains again after it");
+      stage_data(0); }
     begin(0, 0);
     stam = 3;
     step(0, 5);
@@ -391,13 +395,15 @@ int main(int argc, char **argv) {
     begin(0, 0);
     {
         int sc;
+        stage_data(1);
         step(PAD_CROSS, 40);
         chk(ndom >= 5, "a line is laid before the reset tile");
         sc = score;
         ps16 = (tiles[1].s - 30) << 4; plat = tiles[1].lat;       /* just before the reset tile in its lane */
         step(0, 12);
         chk(ndom == 0 && tricks == 0 && cleared == 0, "the reset tile clears the placed dominoes and the tricks");
-        chk(score >= sc && supply < 88, "the reset tile keeps the score, and the dominoes it wiped stay spent");
+        chk(score >= sc && supply < STAGES[stage].supply0, "the reset tile keeps the score, and the dominoes it wiped stay spent");
+        stage_data(0);
     }
 
     /* ---- 11. acceler and deceler tiles change the speed for a while ---- */
@@ -668,8 +674,9 @@ int main(int argc, char **argv) {
     {
         int f = 0, hi = -1;
         begin(0, 0);
+        stage_data(1);
         for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_HINT) { hi = i; break; }
-        chk(hi >= 0, "stage 1 has a hint tile");
+        chk(hi >= 0, "stage 2 has a hint tile");
         step(PAD_CROSS, 1);
         chk(ndom == 1, "a single domino is laid at the start");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat;
@@ -680,6 +687,7 @@ int main(int argc, char **argv) {
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
         f = 0; while (f < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f++; }
         chk(state == ST_RUN && ndom == 0 && score > 0, "the hint tile links the chain across the gap and both dominoes fall");
+        stage_data(0);
     }
 
     /* ---- 20. continues: three per new game, a retry spends one, none left goes to the title ---- */

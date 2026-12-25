@@ -69,16 +69,16 @@
     "required": true
   }],
   "tiles": [
-    {"s": 2880, "lat": 150, "kind": "recover"},
-    {"s": 3936, "lat": 171, "kind": "reset"},
-    {"s": 5984, "lat": -17, "kind": "hint"},
-    {"s": 7136, "lat": 266, "kind": "accel"},
-    {"s": 10656, "lat": 50, "kind": "decel"},
-    {"s": 11648, "lat": 222, "kind": "recover"},
-    {"s": 13664, "lat": 75, "kind": "reset"},
-    {"s": 14752, "lat": 352, "kind": "accel"},
-    {"s": 9600, "lat": -180, "kind": "recover"},
-    {"s": 5000, "lat": -250, "kind": "recover"}
+    {"s": 1297, "lat": -100, "kind": "accel"},
+    {"s": 2697, "lat": 0, "kind": "accel"},
+    {"s": 2697, "lat": 300, "kind": "accel"},
+    {"s": 4646, "lat": 150, "kind": "decel"},
+    {"s": 5074, "lat": -50, "kind": "accel"},
+    {"s": 7574, "lat": -50, "kind": "accel"},
+    {"s": 9674, "lat": 150, "kind": "accel"},
+    {"s": 10474, "lat": -150, "kind": "accel"},
+    {"s": 12036, "lat": 371, "kind": "accel"},
+    {"s": 15573, "lat": 0, "kind": "accel"}
   ],
   "intruder": {
     "s": 11824,

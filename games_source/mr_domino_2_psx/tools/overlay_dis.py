@@ -2,7 +2,7 @@
 """Decode a stage overlay STAGEnn.BIN of the original Mr. Domino from the owner's disc.
 
     python3 tools/overlay_dis.py <STAGE01.BIN> [--base 0x800C2000] [--switches] [--maps] [--props]
-                                 [--anchors] [--world] [--cells] [--json out.json] [--check] [--selftest]
+                                 [--anchors] [--tiles] [--world] [--cells] [--json out.json] [--check] [--selftest]
     python3 tools/overlay_dis.py --selftest         run the decoder on a synthetic overlay (no disc needed)
 
 The overlays are MIPS code + data loaded at 0x800C2000 (file offset = VA - base).  The EXE calls the
@@ -21,6 +21,18 @@ instruction stream before each jal, including its delay slot):
     0x8002cc50(settings)                             stage settings {start node, ..., node count} followed
                                                      at +0x14 by the lane grid (24-byte nodes) and the
                                                      anchor table (24-byte records: point, vector, k1, scale)
+
+The grid and its anchors are the camera rail: the EXE camera set-up at 0x8002d1c8 and its heading helpers
+(0x8002d940, 0x8002dc90, 0x8002de94, 0x8002e858, 0x8002e94c) read the anchor table through the EXE global
+0x800909cc, and the anchor vector, k1 (yaw) and 512 scale are used the same way.  They are NOT floor tiles.
+
+The floor tiles are fields of the floor board cells: bits 19..22 (a 4-bit tile/event number).  The per-cell
+handler at 0x800197d0 reads it (cell >> 19) & 0xf and dispatches 0x80019b24 on it; 0x80015b54 can write it
+back.  STAGE01 has 30 special cells: 1 (9 cells), 2 (11), 3 (2), 14 (6), 15 (2).  Measured in the running
+original (frame trace of world position and pad, no input): cells with 1 double the walker's speed for about
+40 frames (acceleration), cells with 2 halve it for about 120 frames (deceleration), and the two cells with 15
+are the lap ends where the walker stops and restarts at the start cell.  The kinds of 3 and 14 are not verified
+(14 slows the walker for about 45 frames, fades the screen and sets the time-freeze flag 0x800b2ecf).
 
 The header holds the gadget/switch count (u32 at 0), the error strings and the count switch handler
 pointers; each handler stub is `j common; addiu s1, zero, K` and K is that switch's score value.
@@ -48,6 +60,11 @@ EXE_HELPERS = {
 }
 GRID_FIELDS = ("x", "y", "z", "w", "dx", "dy", "dz", "w2", "next", "branch", "anchor", "pad")
 CELL = 100                       # world units per board cell (both axes)
+TILE_KINDS = {1: ("accel", "measured: doubles the walker speed for about 40 frames"),
+              2: ("decel", "measured: halves the walker speed for about 120 frames"),
+              3: ("event3", "not verified"),
+              14: ("event14", "not verified: slow for about 45 frames, screen fade, time freeze flag"),
+              15: ("goal", "measured: the lap end, the walker stops and restarts at the start cell")}
 BOARD_ORIGINS = {                # STAGE01 map -> (X0, Z0): world x of col 0's centre, world z of row 0's centre
     0: (-1450, -850), 1: (-1650, -50), 2: (-1450, 1450), 3: (-1450, 2250), 4: (-650, 2350),
     5: (1350, 2150), 6: (1950, 1250), 7: (1850, 550), 8: (1350, -2150), 9: (-550, -2550),
@@ -273,6 +290,26 @@ class Overlay:
                         "cells": cells, "aux": aux})
         return out
 
+    def tile_cells(self):
+        """Board cells with a tile/event number in bits 19..22: kind, map, col, row and world (x, z)."""
+        boards = self.boards()
+        if boards is None:
+            return None
+        out = []
+        for b in boards:
+            n = b["w"] * b["h"]
+            for k, w in enumerate(b["cells"][:n]):
+                kind = (w >> 19) & 0xF
+                if not kind:
+                    continue
+                col, row = k % b["w"], k // b["w"]
+                d = {"kind": kind, "map": b["index"], "col": col, "row": row}
+                if self.base == BASE:
+                    x, z = cell_world(b["index"], col, row)
+                    d["world"] = [x, z]
+                out.append(d)
+        return out
+
     def props(self):
         a = self.call(0x80018e64)
         if not a:
@@ -414,6 +451,11 @@ class Overlay:
                     errs.append("anchor %d is outside the stage area: (%d, %d)" % (i + 1, a["x"], a["z"]))
         else:
             errs.append("lane grid not found")
+        tc = self.tile_cells() or []
+        for t in tc:
+            if t["kind"] not in TILE_KINDS:
+                errs.append("tile cell map %d (%d,%d) has an unknown tile number %d" % (
+                    t["map"], t["col"], t["row"], t["kind"]))
         st = self.start()
         if st and nodes is not None:
             boards = self.boards() or []
@@ -446,6 +488,8 @@ def selftest():
     put(0x800, "<8h", 0, 0, 0, 0, 1, 1, 0, 0)
     put(0x820, "<2H", 9, 36)
     put(0x900, "<2I", BASE + 0xA00, BASE + 0xA10)                        # board cell arrays (2x2 each)
+    put(0xA00, "<4I", 0, 0x00080000, 0, 0)                               # map 0 cell (1,0): tile kind 1
+    put(0xA10, "<4I", 0, 0, 0, 0)
     put(0x920, "<2I", 0, 0)                                              # aux table
     put(0x940, "<4H", 2, 2, 2, 2)                                        # board w, h
     put(0x960, "<4h", -100, 0, 200, 0)                                   # prop 0
@@ -488,6 +532,9 @@ def selftest():
     assert cell_world(7, 2, 1) == (2050, 450) and cell_world(10, 3, 2) == (-1150, -2250), "world origins"
     bd = ov.boards()
     assert len(bd) == 2 and bd[0]["w"] == 2 and bd[0]["h"] == 2 and bd[1]["cells_off"] == 0xA10, bd
+    tc = ov.tile_cells()
+    assert tc == [{"kind": 1, "map": 0, "col": 1, "row": 0, "world": [-1350, -850]}], tc
+    assert TILE_KINDS[1][0] == "accel" and TILE_KINDS[2][0] == "decel"
     assert ov.props()[0]["x"] == -100 and ov.props()[0]["model"] == 7, ov.props()
     assert ov.actors()[0]["z"] == -400 and ov.actors()[0]["model"] == 3, ov.actors()
     st = ov.start()
@@ -496,7 +543,7 @@ def selftest():
     assert len(nodes) == 2 and nodes[0]["next"] == 1 and len(anchors) == 1 and anchors[0]["x"] == -50, (nodes, anchors)
     errs = ov.check()
     assert errs == [], errs
-    print("overlay_dis selftest: OK (header, stubs, switches, boards, props, actors, start, grid, anchors, world, check)")
+    print("overlay_dis selftest: OK (header, stubs, switches, boards, tile cells, props, actors, start, grid, camera anchors, world, check)")
 
 
 def main():
@@ -552,7 +599,16 @@ def main():
         for i, a in enumerate(rep["anchors"] or []):
             print("anchor %d: (%6d,%4d,%6d) dir (%d,%d,%d) k1 0x%x scale %d" % (
                 i, a["x"], a["y"], a["z"], a["dx"], a["dy"], a["dz"], a["k1"], a["scale"]))
-    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--world", "--json", "--check")):
+    if "--tiles" in args:
+        tc = ov.tile_cells() or []
+        for t in tc:
+            lab = TILE_KINDS.get(t["kind"], ("?", ""))
+            print("tile cell kind %2d (%s): map %2d col %2d row %2d%s" % (
+                t["kind"], lab[0], t["map"], t["col"], t["row"],
+                "  world (%d, %d)" % tuple(t["world"]) if "world" in t else ""))
+        print("%d tile cells: %s" % (len(tc), ", ".join(
+            "%d x %d" % (n, sum(1 for t in tc if t["kind"] == n)) for n in sorted(set(t["kind"] for t in tc)))))
+    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--tiles", "--world", "--json", "--check")):
         h = rep["header"]
         print("base 0x%08x, %d bytes" % (base, len(data)))
         print("gadget count %d, stubs %s" % (h["count"], " ".join("0x%08x" % p for p in h["stubs"])))
@@ -567,9 +623,9 @@ def main():
             print("  start (%d,%d,%d) map %s col %s row %s" % (
                 rep["start"]["x"], rep["start"]["y"], rep["start"]["z"], rep["start"]["map"],
                 rep["start"]["col"], rep["start"]["row"]))
-        print("  %d props, %d actors, %d lane nodes, %d anchors" % (
+        print("  %d props, %d actors, %d lane nodes, %d camera anchors, %d tile cells" % (
             len(rep["props"] or []), len(rep["actors"] or []),
-            len(rep["_nodes"] or []), len(rep["anchors"] or [])))
+            len(rep["_nodes"] or []), len(rep["anchors"] or []), len(ov.tile_cells() or [])))
 
 
 if __name__ == "__main__":

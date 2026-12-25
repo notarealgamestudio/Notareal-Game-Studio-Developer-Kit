@@ -91,6 +91,21 @@ playthrough.
   DICE. Tile kinds, the 2 extra tiles and the intruder position are still ours.
 - Tests: host test 292 pass, 0 fail; `overlay_dis.py --selftest` and `--check` OK.
 
+### 0.4 Fifth update (25 December 2026, same day): the real stage 1 tile kinds
+
+- The 8 anchors are the camera rail, not tiles (EXE global `0x800909cc`; read only by the camera code at
+  `0x8002d1c8` and its helpers). The real floor tiles are bits 19..22 of the board cells; the per-cell handler
+  `0x800197d0` reads `(cell >> 19) & 0xf` and calls `0x80019b24` on it. STAGE01 has 30 special cells: 1 (9),
+  2 (11), 3 (2), 14 (6), 15 (2).
+- Kinds from the original's frame trace: 1 = accel (speed 7.5 -> 16.5 units a frame for about 40 frames),
+  2 = decel (3.5 units a frame for about 120 frames), 15 = lap end (stop about 160 frames, then restart at the
+  start cell). Not verified: 14 (slow 4.5, screen fade, timer freeze flag `0x2ecf`, SE 0xe) and 3 (sets
+  `0x2cc0`, SE 0xd, child proc 1).
+- `stages/stage01.json` tiles are 10 real cells converted to T1 (s, lat): the 9 accel cells and the decel cell
+  4646/150 (map 4 (3,4)). NTILE is 10, so the other real cells, the goal cells and the kinds 3/14 are not in the
+  JSON yet. `overlay_dis.py` has `tile_cells()`, `TILE_KINDS` and `--tiles`. Tests 9, 10 and 19 (recover,
+  reset, hint) run on stage 2's list through `stage_data(n)`; host test 292 pass, 0 fail.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)
@@ -244,7 +259,7 @@ like it. The table is the acceptance list; positions come from the ROM work in �
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
-| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; gadget props; table felt colours (`STAGEnn.DAT`) |
+| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **real tiles done: 9 accel + 1 decel cell of the 30 (NTILE=10)**; gadget props; table felt colours (`STAGEnn.DAT`) |
 | 2 Shop Till You Drop | 7 | — | Rising/falling floor panels, freezer (cold/slow zone) | Official title; 7 tricks; shelf route matching the original |
 | 3 Grandpa's in the House | 5 | — | Family reaction chain (full combo changes the last reaction) | 5 tricks; face switches; route/stairs |
 | 4 Tripping in the Park | 5 | side area with extra switches | Optional side area, fire/ladder | Add 5 required + optional; side route |
@@ -507,7 +522,7 @@ no-code editor edits.
 
 | RE | Question | How | Blocks |
 |---|---|---|---|
-| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Left: tile kinds (the 8 anchors are placed, kinds ours), obstacle/intruder definitions, stages 2-6 overlays (other init layouts), gadget prop indices | M3 (stage fidelity) |
+| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1 tiles: the tile number is cell bits 19..22; 1 = accel and 2 = decel are verified from the original trace, 15 = lap end; the 9 accel cells and 1 decel cell are in `stage01.json`. Left: kinds 3 and 14 (not mapped), the other 10 decel cells + goal cells (NTILE=10), obstacle/intruder definitions, stages 2-6 overlays (other init layouts), gadget prop indices | M3 (stage fidelity) |
 | RE-2 | `STAGEnn.DAT` layout (runtime palette bank + tables) and "Clut Change" code | Parse the 42,048-byte file (starts with 16-bit colours: white then grey ramps) against the stage overlay's palette calls | S7 (palettes) |
 | RE-3 | Rival names for stages 2–6 in the ranking screen | Emulator screenshots of the original's ranking screen per stage, or locate the encoded name table | F2 (ranking) |
 | RE-4 | Jump/fall tiles (`gModifyJumpFromTile`, `InitFallRun`) | Observe the original in the emulator | S8 |

@@ -53,7 +53,8 @@ what is built and what is still open).
   Per-stage best score and best rank are kept.
 - Stamina drains while Dom runs and his body darkens; zero = GAME OVER. START spends one of the three continues
   and retries from the stage card; with none left it returns to the title. 10 floor tiles a stage: white RECOVER,
-  yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT.
+  yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT. (Stage 1's 10
+  are its decoded original cells: the 9 accel cells and one decel cell.)
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
   title). HUD: PTS, DOM, STAGE, trick lamps, domino power gauge.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
@@ -68,9 +69,12 @@ what is built and what is still open).
   (Stage 2 22112 units with the shelf climb; Stage 3 24416 units with the raised room floor; Stage 4 16000;
   Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours, apart from
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
-  props, actors, start, lane grid, anchors; `--check`, `--json`, `--world`, `--selftest`), and stage 1 now
-  starts at the original's start (-1250, 0, -1750), puts its first 8 floor tiles on the 8 decoded track anchor
-  points (tile kinds are ours; 2 more tiles fill NTILE=10) and puts its 5 switches at the decoded cells: a board
+  tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
+  `--selftest`), and stage 1 now starts at the original's start (-1250, 0, -1750), puts its 5 switches at the
+  decoded cells and its 10 tiles on real tile cells: the tile number is cell bits 19..22 (1 = accel, 2 = decel,
+  verified from the original's frame trace; 15 = lap end; 3 and 14 not verified), and the JSON carries the 9
+  accel cells and the decel cell map 4 (3,4) with NTILE=10; the 8 overlay anchors are the camera rail, not tiles.
+  A board
   cell is 100 units wide, `world_x = X0[map] + 100*col`, `world_z = Z0[map] - 100*row`, with the 11 map origins
   in `BOARD_ORIGINS` (measured from the original in pcsx_rearmed; a lap with D-pad LEFT / RIGHT steering visits
   every map). The switches are (s, lat) 2496/100, 6272/50, 8480/50, 12800/75, 15200/281 on the course; the

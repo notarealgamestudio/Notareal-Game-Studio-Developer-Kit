@@ -737,3 +737,37 @@ music or movie files):
 - Checks: `node ds/tests/test_domino2.js` 292 pass 0 fail; `overlay_dis.py --selftest` and `--check` OK.
 - Not done: stage 1 tile kinds, the intruder position, the 24 props / 4 actors placement in the engine, stages
   2-6 overlays (other init layouts), ROM rebuild.
+
+## 27. 2026-12-25 — M3: real stage 1 tile kinds from the board cells (sixth build)
+
+- The 8 anchors are NOT floor tiles: they are the camera rail. The EXE global `0x800909cc` points to the anchor
+  table and only the camera code reads it (`0x8002d1c8` sets GTE registers and calls `0x8002d940`, `0x8002dc90`,
+  `0x8002de94`, `0x8002e858`, `0x8002e94c`); no floor or tile code touches them.
+- The real floor tiles are bits 19..22 of the board cells (a 4-bit tile/event number). The per-cell handler
+  `0x800197d0` reads `(cell >> 19) & 0xf` and calls `0x80019b24` on it; `0x80015b54` writes it back. STAGE01 has
+  30 special cells: 1 (9 cells), 2 (11), 3 (2), 14 (6), 15 (2).
+- Kinds, measured in a frame trace of the original running in pcsx_rearmed (world position and pad, no input,
+  and with D-pad LEFT held):
+  - 1 = **accel**: (2,3,5) @(-1150,950) at f12606 and (2,0,5) @(-1450,950) at f12952..13076 double the walker
+    speed (7.5 -> 16.5 units a frame) for about 40 frames.
+  - 2 = **decel**: (4,3,4) @(-350,1950) at f12700..12840 and (8,3,5) @(1650,-2650) halve the speed to 3.5
+    units a frame for about 120 frames.
+  - 15 = **lap end (goal)**: the 2 cells (6,0,3) @(1950,950) and (9,2,3) @(-350,-2850); the walker stops for
+    about 160 frames, then restarts at the start cell (0,2,9). It is not one of the engine's 5 tile kinds.
+  - 14 = not verified: slows to 4.5 units a frame for about 45 frames, screen fade (`0x2e94`), freezes the stage
+    timer (`0x2ecf=1`, checked at `0x8001ca64`), SE 0xe, pushes child proc 4.
+  - 3 = not verified: the 2 cells (6,1,3) @(2050,950) and (9,2,0) @(-350,-2550) next to the lap ends; sets
+    `0x2cc0=1`, zeroes struct 0, SE 0xd, pushes child proc 1.
+- `stages/stage01.json` tiles are now 10 real cells converted to T1 (s, lat) (nearest sample, signed lat): the
+  9 accel cells 1297/-100, 2697/0, 2697/300, 5074/-50, 7574/-50, 9674/150, 10474/-150, 12036/371, 15573/0 and
+  the decel cell 4646/150 (map 4 (3,4)). NTILE is 10, so the other 10 decel cells, the goal cells and the kinds
+  3/14 are not in the JSON yet. The invented tiles on the anchors and the 2 extra tiles are gone. `tracks.h` and
+  `stages.h` regenerated.
+- `tools/overlay_dis.py`: `TILE_KINDS`, `tile_cells()`, `--tiles`; `--check` rejects an unknown tile number;
+  the selftest asserts the tile cell decode; docstring: anchors = camera rail, not tiles.
+- Host test: tests 9 (recover), 10 (reset) and 19 (hint) read stage 2's tile list through a new helper
+  `stage_data(n)` because stage 1 has no such tile now; the reset tile check uses `STAGES[stage].supply0`.
+- Checks: `node ds/tests/test_domino2.js` 292 pass 0 fail; `overlay_dis.py --selftest` and `--check` OK;
+  `--tiles` prints 30 tile cells (1 x 9, 2 x 11, 3 x 2, 14 x 6, 15 x 2).
+- Not done: the kinds 3 and 14, the real cells left out by NTILE=10, the intruder position, stages 2-6 overlays,
+  ROM rebuild.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export OWNER-DISC assets for Mr. Domino 2 (personal fan project) into build_assets_local/.
-Usage: export_assets.py <extracted disc dir containing CHARA/ STAGE01/ STAGE02/ STAGE13/>
+Usage: export_assets.py <extracted disc dir containing CHARA/ STAGE01/ STAGE02/ STAGE03/ STAGE13/>
 Uses ds/tools/psx_rip (tmd.py, dmn.py). Output is never committed (see .gitignore)."""
 import sys,os,struct
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +57,15 @@ for k in range(5):
 open(os.path.join(out,'s2_y256.bin'),'wb').write(rd('STAGE02/B0209.TH4'))
 open(os.path.join(out,'pal2.bin'),'wb').write(rd('STAGE02/PALET02.BIN'))
 print('stage 2 ok')
+
+# stage 3 (grandpa's house): floor tiles, props, 5 texture pages + the y256 page, palette
+open(os.path.join(out,'floor3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/C03.TMD'))))
+open(os.path.join(out,'props3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/O03.TMD'))))
+for k in range(5):
+    open(os.path.join(out,'s3_%d.bin'%k),'wb').write(rd('STAGE03/B030%d.TH4'%k))
+open(os.path.join(out,'s3_y256.bin'),'wb').write(rd('STAGE03/B0309.TH4'))
+open(os.path.join(out,'pal3.bin'),'wb').write(rd('STAGE03/PALET03.BIN'))
+print('stage 3 ok')
 
 # floor height grid for stage 1 (50-unit cells, s16 height, -32768 = no floor)
 def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):

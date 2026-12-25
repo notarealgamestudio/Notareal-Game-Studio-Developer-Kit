@@ -61,6 +61,32 @@
 		<directory_tree>
 			<file name="SYSTEM.CNF"		type="data" source="${PROJECT_SOURCE_DIR}/system.cnf" />
 			<file name="MRDOM2.EXE"	type="data" source="mrdom2.exe" />
+			<!-- stage assets: read from the disc at stage load (see cd_load() in src/main.c) -->
+			<file name="FLR1.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor.bin" />
+			<file name="PRP1.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props.bin" />
+			<file name="S10.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s1_0.bin" />
+			<file name="S11.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s1_1.bin" />
+			<file name="S12.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s1_2.bin" />
+			<file name="S1Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s1_y256.bin" />
+			<file name="PAL1.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal.bin" />
+			<file name="FLR2.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor2.bin" />
+			<file name="PRP2.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props2.bin" />
+			<file name="S20.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_0.bin" />
+			<file name="S21.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_1.bin" />
+			<file name="S22.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_2.bin" />
+			<file name="S23.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_3.bin" />
+			<file name="S24.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_4.bin" />
+			<file name="S2Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_y256.bin" />
+			<file name="PAL2.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal2.bin" />
+			<file name="FLR3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor3.bin" />
+			<file name="PRP3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props3.bin" />
+			<file name="S30.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_0.bin" />
+			<file name="S31.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_1.bin" />
+			<file name="S32.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_2.bin" />
+			<file name="S33.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_3.bin" />
+			<file name="S34.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_4.bin" />
+			<file name="S3Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_y256.bin" />
+			<file name="PAL3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal3.bin" />
 			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's

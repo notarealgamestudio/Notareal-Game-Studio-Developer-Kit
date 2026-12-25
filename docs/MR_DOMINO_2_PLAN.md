@@ -395,3 +395,27 @@ The real-asset engine now carries two stages from the disc and goes from the end
   4,238,304 B md5 bd19934207c0f65065483df75069775a.
 - Next: stages 3-6 (STAGE03..06, 13, 14 on the disc), Stage 2 SOUND/real gadget behaviour, camera touching
   the shelves (near prims are skipped), a played side-by-side check of the Stage 2 route against the original.
+
+## 16. 2026-12-25 — Stage 3 (Grandpa's in the House) real-asset build, stage assets on the CD
+
+- Stage 3 = disc `STAGE03/`, "Grandpa's in the House". `export_assets.py` adds floor3 (C03.TMD, 30 tiles),
+  props3 (O03.TMD, 296 props), s3_0..4 (B0300..B0304), s3_y256 (B0309), pal3 (PALET03.BIN).
+- `make_track.py` adds `T3_*` + `T3_Y[764]`: rounded rect (-2450,-4300)..(1800,4250) r 700, start (-2450,-2991),
+  len 24416 (763 samples); feet profile T3_Y: 0 flat, 11550..12060 up the bottom stairs to the raised 200
+  floor, 17060..17470 down the top stairs. Every sample is on real floor.
+- `STAGES[3]` in `src/main.c`: VRAM as Stage 2 (5 pages at x 320..832, y256 at (832,256), character sheet at
+  (320,256) tpage 21, palette at (64,480)). O03 prop indices: domino 148, trick pad 252, gadgets 176 chair,
+  177 table, 249 toy car, 79 salt shaker -> CHAIR TUMBLE, TABLE TOPPLE, TOY CAR CRASH, SALT SPILL. Pads ST3_GAD
+  `{3000,110},{8900,-110},{13500,110},{18600,-110}`, boxes ST3_BOX (8). MAXOBJ 100 -> 320.
+- Flow: Stage 2 STAGE CLEAR ("NEXT STAGE 3") -> START -> Stage 3 card -> run -> ALL STAGES CLEAR (FINAL +
+  TOTAL of three stages) -> START -> title.
+- EXE size: three stages incbin'd made the EXE 2,332,672 B (`_end` 0x8028FDB8, past 2 MB RAM) and the ROM hung.
+  Stage assets are now CD files (25 names, see `iso.xml`) read in `load_stage(n)` via `cd_load()` (CdSearchFile,
+  CdControl(CdlSetloc, &f.pos, 0), CdRead, CdReadSync) into floorbuf/propsbuf/texbuf (192/200/64 K). EXE 372,736 B,
+  `_end` 0x80123d58. Host stand-in `<psxcd.h>` + CD hooks in `ds/tests/host/psx/psx_host.h`.
+- Tests: `node ds/tests/test_domino2.js` 97 pass, 0 fail. Private ROM: `downloads/private_real_build/` 5,160,288 B
+  md5 05a85dbc0bb012d591c55114801e7a14.
+- Seen in pcsx_rearmed: Stage 2 result -> START -> Stage 3 card -> run on the real house floor -> tricks ->
+  ALL STAGES CLEAR FINAL 10830 TOTAL 25600 -> START -> title.
+- Next: stages 4-6 (STAGE04..06, 13, 14 on the disc), sound, a loading cue during the CD reads, camera
+  touching walls, a played side-by-side check of the Stage 3 route against the original.

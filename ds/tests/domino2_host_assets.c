@@ -10,6 +10,7 @@
 #define NCH 5
 #define NPROP 40
 #define NPROP2 96
+#define NPROP3 296
 #define ANIM_CLIPS 3
 #define ANIM_FRAMES 2
 #define ANIM_NV 90
@@ -30,6 +31,10 @@ const unsigned char floor2_bin[16] BLOB = {0};
 const unsigned char props2_bin[16384] BLOB = {0};
 const unsigned char s2_0_bin[4] BLOB = {0}, s2_1_bin[4] BLOB = {0}, s2_2_bin[4] BLOB = {0}, s2_3_bin[4] BLOB = {0},
                     s2_4_bin[4] BLOB = {0}, s2_y256_bin[4] BLOB = {0}, pal2_bin[4] BLOB = {0};
+const unsigned char floor3_bin[16] BLOB = {0};
+const unsigned char props3_bin[32768] BLOB = {0};
+const unsigned char s3_0_bin[4] BLOB = {0}, s3_1_bin[4] BLOB = {0}, s3_2_bin[4] BLOB = {0}, s3_3_bin[4] BLOB = {0},
+                    s3_4_bin[4] BLOB = {0}, s3_y256_bin[4] BLOB = {0}, pal3_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
@@ -43,7 +48,22 @@ static const int prop2_nv[NPROP2] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
 };
-static unsigned char scratch[16384];
+static const int prop3_nv[NPROP3] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+};
+static unsigned char scratch[40000];
 
 static void put16(void *p, unsigned short v) { memcpy(p, &v, 2); }
 static void put32(void *p, unsigned int v) { memcpy(p, &v, 4); }
@@ -101,6 +121,8 @@ void domino2_build_assets(void) {
     fill(props_bin, scratch, n);
     n = build_models(scratch, prop2_nv, NPROP2);          /* stage 2 floor (2 objects) and 96 props (O02.TMD), same stand-in shapes */
     fill(props2_bin, scratch, n);
+    n = build_models(scratch, prop3_nv, NPROP3);          /* stage 3's 296 props (O03.TMD), same stand-in shapes */
+    fill(props3_bin, scratch, n);
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;

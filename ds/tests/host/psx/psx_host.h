@@ -149,4 +149,30 @@ static void SpuSetKey(int on, int mask) { (void)on; (void)mask; }
 static int getSPUAddr(int a) { return a; }
 static int getSPUSampleRate(int r) { return r; }
 
+/* ---- CD-ROM: the test's host_cd_file(name, &size) gives the stand-in blob for a disc file ---- */
+typedef struct { int pos; char name[16]; int size; } CdlFILE;
+typedef int CdlCommand;
+#define CdlSetloc 0x02
+#define CdlModeSpeed 0x80
+static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) { (void)cmd; (void)param; (void)res; return 1; }
+static void *(*host_cd_file)(const char *name, int *size);
+static const void *host_cd_data; static int host_cd_left;
+static int CdInit(void) { return 1; }
+static CdlFILE *CdSearchFile(CdlFILE *f, const char *name) {
+    int sz = 0; void *d = 0;
+    if (name && name[0] == '\\') name++;
+    if (host_cd_file) d = host_cd_file(name, &sz);
+    if (!d) return 0;
+    host_cd_data = d; host_cd_left = sz;
+    memset(f, 0, sizeof *f); f->size = sz;
+    return f;
+}
+static int CdRead(int sectors, unsigned int *buf, int mode) {
+    int n = sectors * 2048; (void)mode;
+    if (n > host_cd_left) n = host_cd_left;
+    if (host_cd_data && buf) memcpy(buf, host_cd_data, (size_t)n);
+    host_cd_data = 0; host_cd_left = 0;
+    return 1;
+}
+static int CdReadSync(int mode, unsigned char *res) { (void)mode; (void)res; return 0; }
 #endif

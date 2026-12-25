@@ -19,6 +19,33 @@
 void domino2_build_assets(void);
 static const int CH_NV[5] = {90, 120, 98, 88, 120};   /* the disc's vertex counts, C13.TMD entries 0-4 */
 
+/* ---------------------------------------------------------------- CD stand-in ---- */
+/* On a PlayStation the stage assets are files on the disc, read by cd_load(); here the same disc names map to the
+ * stand-in blobs of ds/tests/domino2_host_assets.c, so every stage loads through the same code path. */
+extern const unsigned char floor_bin[16], floor2_bin[16], props_bin[8192], props2_bin[16384];
+extern const unsigned char s1_0_bin[4], s1_1_bin[4], s1_2_bin[4], s1_y256_bin[4], pal_bin[4];
+extern const unsigned char s2_0_bin[4], s2_1_bin[4], s2_2_bin[4], s2_3_bin[4], s2_4_bin[4], s2_y256_bin[4], pal2_bin[4];
+extern const unsigned char floor3_bin[16], props3_bin[32768];
+extern const unsigned char s3_0_bin[4], s3_1_bin[4], s3_2_bin[4], s3_3_bin[4], s3_4_bin[4], s3_y256_bin[4], pal3_bin[4];
+static void *host_cd_asset(const char *name, int *size) {
+    static const struct { const char *n; const void *p; int sz; } T[] = {
+        {"FLR1.BIN", floor_bin, sizeof floor_bin}, {"PRP1.BIN", props_bin, sizeof props_bin},
+        {"S10.BIN", s1_0_bin, sizeof s1_0_bin}, {"S11.BIN", s1_1_bin, sizeof s1_1_bin}, {"S12.BIN", s1_2_bin, sizeof s1_2_bin},
+        {"S1Y.BIN", s1_y256_bin, sizeof s1_y256_bin}, {"PAL1.BIN", pal_bin, sizeof pal_bin},
+        {"FLR2.BIN", floor2_bin, sizeof floor2_bin}, {"PRP2.BIN", props2_bin, sizeof props2_bin},
+        {"S20.BIN", s2_0_bin, sizeof s2_0_bin}, {"S21.BIN", s2_1_bin, sizeof s2_1_bin}, {"S22.BIN", s2_2_bin, sizeof s2_2_bin},
+        {"S23.BIN", s2_3_bin, sizeof s2_3_bin}, {"S24.BIN", s2_4_bin, sizeof s2_4_bin}, {"S2Y.BIN", s2_y256_bin, sizeof s2_y256_bin},
+        {"PAL2.BIN", pal2_bin, sizeof pal2_bin},
+        {"FLR3.BIN", floor3_bin, sizeof floor3_bin}, {"PRP3.BIN", props3_bin, sizeof props3_bin},
+        {"S30.BIN", s3_0_bin, sizeof s3_0_bin}, {"S31.BIN", s3_1_bin, sizeof s3_1_bin}, {"S32.BIN", s3_2_bin, sizeof s3_2_bin},
+        {"S33.BIN", s3_3_bin, sizeof s3_3_bin}, {"S34.BIN", s3_4_bin, sizeof s3_4_bin}, {"S3Y.BIN", s3_y256_bin, sizeof s3_y256_bin},
+        {"PAL3.BIN", pal3_bin, sizeof pal3_bin},
+    };
+    for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
+        if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
+    return 0;
+}
+
 /* ---------------------------------------------------------------- pad + frame helpers ---- */
 static int fails;
 static void chk(int cond, const char *name) {
@@ -70,6 +97,7 @@ static int play_until_fail(unsigned short held, int max) {
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
     domino2_build_assets();
+    host_cd_file = host_cd_asset;
     game_init();
 
     /* ---- 1. boot: the title screen ---- */
@@ -255,9 +283,9 @@ int main(int argc, char **argv) {
         chk(fired && tricks >= 1, "the chain over the pad fires the gadget and scores it");
     }
 
-    /* ---- 13. stage 1 leads into stage 2, and stage 2 leads back to the title ---- */
+    /* ---- 13. stage 1 leads into stage 2, stage 2 into stage 3, and stage 3 back to the title ---- */
     {
-        int t1, t2, maxy = 0, f;
+        int t1, t2, maxy = 0, f = 0;
         begin(0, 0);
         play(PAD_CROSS, 4000);
         chk(state == ST_RESULT && stage == 0, "stage 1 ends on the STAGE CLEAR screen");
@@ -278,13 +306,38 @@ int main(int argc, char **argv) {
             step(PAD_CROSS, 1); f++;
             if (py > maxy) maxy = py;
         }
-        chk(state == ST_RESULT && stage == 1, "a full lap of stage 2 reaches ALL STAGES CLEAR");
+        chk(state == ST_RESULT && stage == 1, "a full lap of stage 2 reaches STAGE CLEAR");
         step(0, 40);
         chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
         chk(ndom >= 340, "stage 2 takes a full line of dominoes round the long course");
         chk(all_flat(), "the stage 2 chain knocks down every domino");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 2 adds both stages");
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 2, "START on the stage 2 results opens the stage 3 card");
+        chk(total == t2, "the stage 2 score is kept in the running total");
+        chk(strcmp(STAGES[stage].name, "GRANDPA'S IN THE HOUSE") == 0, "the stage 3 card shows grandpa's house");
+        chk(strcmp(STAGES[stage].blurb1, STAGES[1].blurb1) != 0, "the stage 3 card has its own text");
+        chk(STAGES[stage].len > STAGES[1].len, "the stage 3 course is longer than stage 2");
+        chk(nprop == 296, "stage 3 loads all 296 of its own props from O03.TMD");
+        press(PAD_START);
+        chk(state == ST_COUNT, "the stage 3 card starts the countdown");
+        step(0, 190);
+        chk(state == ST_RUN, "stage 3 reaches the run");
+        maxy = 0; f = 0;
+        while (f < 7000 && state != ST_RESULT && state != ST_FAIL) {
+            step(PAD_CROSS, 1); f++;
+            if (py > maxy) maxy = py;
+        }
+        chk(state == ST_RESULT && stage == 2, "a full lap of stage 3 reaches ALL STAGES CLEAR");
+        step(0, 40);
+        chk(maxy >= 190, "the stage 3 runner climbs the stairs to the raised room floor");
+        chk(ndom >= 380, "stage 3 takes a full line of dominoes round its course");
+        chk(all_flat(), "the stage 3 chain knocks down every domino");
+        chk(tricks >= 1, "stage 3 fires at least one of its own gadgets on a straight run");
+        t2 = total + score;
+        chk(t2 > t1, "the total after stage 3 adds all three stages");
         step(0, 70);
         press(PAD_START);
         chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");

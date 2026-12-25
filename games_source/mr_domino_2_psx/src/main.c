@@ -11,6 +11,7 @@
 #include <psxgte.h>
 #include <psxapi.h>
 #include <psxpad.h>
+#include <psxcd.h>
 #include <stdarg.h>
 #include <inline_c.h>
 #include "sintab.h"
@@ -25,17 +26,30 @@
 static inline int SIN(int a) { return SINTAB[a & 4095]; }
 static inline int COS(int a) { return SINTAB[(a + 1024) & 4095]; }
 
-extern const uint8_t floor_bin[], props_bin[], chars_bin[], heights_bin[];
-extern const uint8_t floor2_bin[], props2_bin[];
+extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
 extern const uint8_t splash_bin[];
-extern const uint8_t s1_0_bin[], s1_1_bin[], s1_2_bin[], s1_y256_bin[], pal_bin[], char_tex_bin[];
-extern const uint8_t s2_0_bin[], s2_1_bin[], s2_2_bin[], s2_3_bin[], s2_4_bin[], s2_y256_bin[], pal2_bin[];
+extern const uint8_t char_tex_bin[];
+
+/* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
+ * stages the EXE would pass the console's 2 MB of RAM.  Each kind has one buffer that every stage reuses. */
+static uint8_t floorbuf[192 * 1024], propsbuf[200 * 1024], texbuf[64 * 1024];
+static int cd_load(const char *name, void *dst) {
+    char p[24]; int i = 0;
+    p[i++] = '\\';
+    for (int k = 0; name[k] && i < 20; k++) p[i++] = name[k];
+    p[i] = 0;
+    CdlFILE f;
+    if (!CdSearchFile(&f, p)) return 0;
+    CdControl(CdlSetloc, &f.pos, 0);
+    if (!CdRead((f.size + 2047) >> 11, (uint32_t *)dst, CdlModeSpeed)) return 0;
+    return CdReadSync(0, 0) == 0;
+}
 
 typedef struct { uint16_t nv, np; int16_t cx, cy, cz, r; } OHDR;
 typedef struct { uint8_t quad, tex; uint16_t idx[4]; uint8_t uv[8]; uint16_t tsb, clut; uint8_t rgb[3], pad[3]; } PRIM;
 typedef struct { const OHDR *h; const SVECTOR *v; const PRIM *p; } OBJ;
-#define MAXOBJ 100
+#define MAXOBJ 320                /* stage 3's prop file O03.TMD has 296 objects */
 static OBJ floorO[MAXOBJ], propO[MAXOBJ], charO[8];
 static int nfloor, nprop, nchar;
 static void load_model(const uint8_t *d, OBJ *o, int *n) {
@@ -191,10 +205,11 @@ typedef struct { int s, lat, prop, armed, dom_i, fired, t; } gad_t;
 typedef struct { int s, lat, taken; } box_t;
 #define NGAD 4
 #define NBOX 8
-#define NSTAGE 2
-static const char *GNAME[2][NGAD] = {
+#define NSTAGE 3
+static const char *GNAME[3][NGAD] = {
     {"DICE ROLL", "CHIP TOWER", "LUCKY DICE", "HIGH ROLLER"},                 /* stage 1: casino tricks */
     {"LOLLIPOP SPIN", "CANDY DROP", "JELLY BEAN", "GUMBALL"},                  /* stage 2: snack shop tricks */
+    {"CHAIR TUMBLE", "TABLE TOPPLE", "TOY CAR CRASH", "SALT SPILL"},           /* stage 3: house tricks */
 };
 /* stage 1: Phat Tony's Casino - trick pads (prop 6, 30, 7, 8) and 8 domino boxes (+40 each) */
 static const gad_t ST1_GAD[NGAD] = {{1600, 200, 6}, {5200, -220, 30}, {9000, 180, 7}, {12800, -200, 8}};
@@ -202,27 +217,33 @@ static const box_t ST1_BOX[NBOX] = {{1200, 0}, {3200, -120}, {5400, 120}, {7400,
 /* stage 2: the snack and candy shop - the aisle, the ramps up the shelves and the top shelf */
 static const gad_t ST2_GAD[NGAD] = {{3000, 110, 39}, {8500, -110, 31}, {13600, 110, 59}, {19000, -110, 81}};
 static const box_t ST2_BOX[NBOX] = {{1400, 0}, {4200, -110}, {7000, 110}, {9800, 0}, {12500, -110}, {15200, 110}, {18000, 0}, {20300, 0}};
+/* stage 3: grandpa's house - the corridor ring, the right room's stairs and its raised floor */
+static const gad_t ST3_GAD[NGAD] = {{3000, 110, 176}, {8900, -110, 177}, {13500, 110, 249}, {18600, -110, 79}};
+static const box_t ST3_BOX[NBOX] = {{1200, 0}, {4300, -110}, {6800, 110}, {10400, 0}, {12600, -110}, {15400, 110}, {17800, 0}, {21000, 0}};
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
     int ns, len;
-    const uint8_t *floor, *props;                   /* floor tiles and props (models from the disc) */
-    const uint8_t *tex[5]; int ntex;                /* texture pages at VRAM x = 320 + 128 * i, y = 0 */
-    const uint8_t *y256; int y256_x;                /* page at VRAM y = 256 (x = y256_x) */
+    const char *floor, *props;                      /* CD files: floor tiles and props (models from the disc) */
+    const char *tex[5]; int ntex;                   /* CD files: texture pages at VRAM x = 320 + 128 * i, y = 0 */
+    const char *y256; int y256_x;                   /* CD file: page at VRAM y = 256 (x = y256_x) */
     int char_x, char_y, char_tp;                    /* where the character sheet goes, and its tpage number */
-    const uint8_t *pal;                             /* CLUT rect, 704 x 32 at (64,480) */
+    const char *pal;                                /* CD file: CLUT rect, 704 x 32 at (64,480) */
     const gad_t *gad; const box_t *box;
     int pdom, ppad, gside;                          /* props: domino, trick pad, and how far the gadget prop stands to the side */
 } stage_t;
 static const stage_t STAGES[NSTAGE] = {
     { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR", "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
-      T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, floor_bin, props_bin,
-      { s1_0_bin, s1_1_bin, s1_2_bin, 0, 0 }, 3, s1_y256_bin, 320, 832, 0, 13, pal_bin, ST1_GAD, ST1_BOX, 11, 5, 220 },
+      T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
+      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_BOX, 11, 5, 220 },
     { "SNACK AND CANDY SHOP", "GIANT SNACK BOXES AND CANDY JARS", "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
-      T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, floor2_bin, props2_bin,
-      { s2_0_bin, s2_1_bin, s2_2_bin, s2_3_bin, s2_4_bin }, 5, s2_y256_bin, 832, 320, 256, 21, pal2_bin, ST2_GAD, ST2_BOX, 13, 87, 120 },
+      T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
+      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_BOX, 13, 87, 120 },
+    { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA", "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
+      T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
+      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_BOX, 148, 252, 120 },
 };
-static int stage;                 /* 0 = Phat Tony's Casino, 1 = the snack and candy shop */
+static int stage;                 /* 0 = Phat Tony's Casino, 1 = the snack and candy shop, 2 = grandpa's house */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
 static void track_at(int s, int *x, int *z, int *a) {
     const stage_t *st = &STAGES[stage];
@@ -244,7 +265,7 @@ static int floor_y(int x, int z) {            /* stage 1: height grid from the f
     if (gx < 0 || gz < 0 || gx >= HNX || gz >= HNZ) return 0;
     int h = HG[gz * HNX + gx]; return h < -1000 ? 0 : h;
 }
-static int track_y(int s) {                   /* stage 2: the climbing course carries its own feet height */
+static int track_y(int s) {                   /* stages 2 and 3: the climbing course carries its own feet height */
     const stage_t *st = &STAGES[stage];
     if (!st->ty) return 0;
     while (s < 0) s += st->len; while (s >= st->len) s -= st->len;
@@ -308,12 +329,14 @@ static void load_stage(int n) {
     if (n < 0 || n >= NSTAGE) n = 0;
     const stage_t *st = &STAGES[n];
     stage = n;
-    for (int i = 0; i < st->ntex; i++) upload(st->tex[i], 320 + 128 * i, 0, 128, 256);
-    upload(st->y256, st->y256_x, 256, 128, 224);
-    upload(st->pal, 64, 480, 704, 32);
+    for (int i = 0; i < st->ntex; i++) if (cd_load(st->tex[i], texbuf)) upload(texbuf, 320 + 128 * i, 0, 128, 256);
+    if (cd_load(st->y256, texbuf)) upload(texbuf, st->y256_x, 256, 128, 224);
+    if (cd_load(st->pal, texbuf)) upload(texbuf, 64, 480, 704, 32);
     upload(char_tex_bin, st->char_x, st->char_y, 128, 224);   /* character sheet = STAGE13/B1305: 512x224 4bpp */
     char_tsb = st->char_tp;
-    load_model(st->floor, floorO, &nfloor); load_model(st->props, propO, &nprop);
+    nfloor = 0; nprop = 0;
+    if (cd_load(st->floor, floorbuf)) load_model(floorbuf, floorO, &nfloor);
+    if (cd_load(st->props, propsbuf)) load_model(propsbuf, propO, &nprop);
     HG = 0; HNX = 0; HNZ = 0;
     if (!st->ty) { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
     for (int g = 0; g < NGAD; g++) gad[g] = st->gad[g];
@@ -868,6 +891,7 @@ static void game_frame(void) {
 
 static void game_init(void) {
     ResetGraph(0);
+    CdInit();                                              /* stage assets are read from the disc at stage load */
     notareal_psx_splash((const uint32_t *)splash_bin);     /* the studio rule: every game opens on the NOTAREAL logo */
     init_display();
     InitGeom();

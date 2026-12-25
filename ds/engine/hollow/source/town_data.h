@@ -79,7 +79,7 @@ static const Bldg B_CA[] = {
 };
 static const Exit E_CA[] = {
     { -36, -6, "THE HOLLOW", "West again to The Hollow. A: walk it.", 0, 33, 0 },
-    { 0, 36, "BUS STOP", "Route 9 south to Orange Mound. A: ride it.", 2, 0, -30 },
+    { 0, 36, "BUS STOP", "Route 9 south to Orange Mound. A: ride it.", 2, 0, 30 },
 };
 static const NpcDef N_CA[] = {
     { 100, -6, -8, "BIG ROY", { "Motel's full. It has been full since the storm and nobody has checked out.", "I mind the desk. I mind the door. I do not mind the noises upstairs.", "You want a room? Room 9 is free. It has been free since I started.", "Do not take room 9." },
@@ -115,7 +115,7 @@ static const Bldg B_OM[] = {
     { 28, -30, 38, -12, 4.5f, fa_barber_bin, 46, 44, 54, 0, "MOUND FADES", K_LOCKED, 0 },
 };
 static const Exit E_OM[] = {
-    { 0, -36, "BUS STOP", "Route 9 north back to Crump Avenue. A: ride it.", 1, 0, 28 },
+    { 0, 36, "BUS STOP", "Route 9 back to Crump Avenue. A: ride it.", 1, 0, 28 },
 };
 static const NpcDef N_OM[] = {
     { 106, -4, -6, "SHORTY", { "Mound used to have the best bar-b-q in Tennessee. Now it has me.", "You hear that hum? That is the whole block pretending the lights still work.", "I used to run sound for the talent shows at the grocery. Then the PA started talking back.", "You want to know the Mound? Listen to the quiet. It has a beat." },

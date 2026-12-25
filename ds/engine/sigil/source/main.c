@@ -927,6 +927,7 @@ static void hollow_bottom(void)
         if (button(129, 98, 124, 24, "NEXT DAY", 0, 0)) { next_day(); prog_save(); sprintf(b, "IT IS %s", DAYN[pg.day]); hsay(b); }
         if (button(3, 126, 250, 16, "MAIN MENU", 0, 0)) { career = 0; scene = SC_MENU; }
         text(4, 150, hmsg, C_GOLDH); text(4, 164, pg.hollow ? "HOLLOW OPEN" : "SAVE ALL SIX TAPE SLOTS", C_SILV);
+        text(4, 175, "3D OPEN-WORLD STORY: PLAY", C_GOLDH); text(4, 184, "MEMPHIS SIGIL - THE HOLLOW.NDS", C_SILV);
         return; }
     if (hsub == 1)
     {   for (int i = 0; i < 4; i++) { int y = 26 + i * 17; char l[32]; sprintf(l, "%s%s", RIV[i].name, (pg.beaten >> i) & 1 ? " *" : ""); if (button(3, y, 124, 15, l, hrival == i, 0)) { hrival = i; hdone = 0; } }

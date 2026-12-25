@@ -15,6 +15,7 @@
 #include "icw.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
+#include "studio_logop_bin.h"
 
 // Bottom screen
 static u16 *sub;
@@ -238,6 +239,28 @@ int main(void)
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
+
+    /* The NOTAREAL studio mark on the top screen: every studio game opens on it, and A/START/touch skips it. */
+    {
+        const u16 *pal = (const u16 *)studio_logop_bin;
+        const u8 *ix = (const u8 *)studio_logop_bin + 512;
+        lcdSwap();                                     // the 2D framebuffer goes to the top panel for the mark
+        for (int i = 0; i < 70; i++) {
+            int v = i < 14 ? i * 2 : (i > 58 ? (70 - i) * 31 / 12 : 31);
+            if (v < 0) v = 0; if (v > 31) v = 31;
+            for (int k = 0; k < 256 * 192; k++) {
+                u16 c = pal[ix[k]];
+                int r = ((c & 31) * (v + 1)) >> 5, g = (((c >> 5) & 31) * (v + 1)) >> 5, b = (((c >> 10) & 31) * (v + 1)) >> 5;
+                sub[k] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
+            }
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0);
+            swiWaitForVBlank();
+            input_scan();
+            if (i > 12 && i < 58 && (keys_down() & (KEY_START | KEY_A | KEY_TOUCH))) break;
+        }
+        lcdSwap();                                     // the picture goes back to the normal panels
+        for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
+    }
 
     /* Title card on the bottom screen while the first block is built (shows straight away at boot). */
     {

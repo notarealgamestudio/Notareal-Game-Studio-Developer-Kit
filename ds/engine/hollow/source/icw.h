@@ -189,6 +189,7 @@ void npc_look(Look *lk, int sex, int skin, int hair, int hairc, int eyes, int be
 void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u16 *out);   // 46x46 card, no texture
 const u16 *town_portrait(int i);   // the same card for a townsperson, or 0 (rooms.c)
 void world_run(u16 *sub, int player);
+int world_exit_pos(int d, int i, float *x, float *z);   // where exit i of district d is (story waypoint)
 void studio_run(u16 *sub, int player);   // the Crypt Studio behind the red door on The Hollow (studio.c)
 void interior_run(u16 *sub, int player);
 void story_run(u16 *sub, int player);

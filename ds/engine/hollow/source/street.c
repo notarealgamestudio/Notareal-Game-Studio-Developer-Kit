@@ -33,6 +33,8 @@ int st_satchel = 0, st_tab = 0, st_sel = 0;
 int st_district = 0;
 int st_wasted = 0;
 /* scripted story mission state (see ChapterDef below) */
+enum { MS_SCENE, MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
+enum { STY_NONE, STY_PROLOGUE, STY_CHAPTER, STY_CLEAR, STY_ENDING };
 int ms_chapter = 0, ms_step = 0, ms_gang_kills = 0, ms_complete = 0;
 static int ms_started = 0, ms_msg_hold = 0;
 float st_px = 0, st_pz = 0;
@@ -96,7 +98,7 @@ static const float ESPAWN[N_DIST][N_ENEMY][2] = {
     { { -10, 4 }, { 12, 4 }, { 28, 6 }, { -24, 10 } },
     { { -4, -6 }, { 8, 6 }, { 24, 10 }, { -6, 18 } },
 };
-static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 36 }, { 0, 0 }, { 0, 0 } };
+static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 30 }, { 0, 0 }, { 0, 0 } };   // where you wake up after WASTED (Crump: in the lot, off the bus stop, whose prompt would pin you)
 static Look glook[N_DIST];
 
 enum { PK_TAPE, PK_RELIC, PK_WEAPON, PK_AMMO };
@@ -216,7 +218,7 @@ static void kill_enemy(Gang *g, int d)
 {
     g->alive = 0; g->dead_t = 0;
     st_kills++;
-    if (!ms_complete && ms_step == 0 && d == ms_chapter && ms_gang_kills < 4) ms_gang_kills++;
+    if (!ms_complete && ms_step == MS_KILL && d == ms_chapter && ms_gang_kills < 4) ms_gang_kills++;
     int reward = 25 + srnd(20) + (g->leader ? 60 : 0);
     if (st_equip == 4) reward = reward * 3 / 2;
     money += reward;
@@ -280,34 +282,40 @@ static void street_fire(float px, float pz, float pyaw, int d)
 }
 
 /* ---- scripted story: THE EIGHTH PRESSING ------------------------------------------------------------
- * Four chapters, one for each gang. Each chapter: kill four members of the crew that holds the block,
- * recover the talisman/ring/jewelry they took from D-Ray, and take both tapes the crew kept. The whole
- * arc uses all four gangs, all six relic pickups and all eight sigil tapes. The legend is debunked in the
- * last message: the curse was a story used to sell bootleg dubs; the crews and the killing are original
- * fiction. State is session RAM, like the rest of the street layer. */
-enum { MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
+ * A playable story campaign in four chapters, one for each gang. Each chapter opens with a scene at a
+ * spot in the district (the story card on the bottom screen: A next page, B skip), then: kill four
+ * members of the crew that holds the block, recover the talisman/ring/jewelry they took from D-Ray, and
+ * take both tapes the crew kept. The whole arc uses all four gangs, all six relic pickups and all eight
+ * sigil tapes. The legend is debunked in the ending card: the curse was a story used to sell bootleg dubs;
+ * the crews and the killing are original fiction. State is session RAM, like the rest of the street layer. */
+/* where each chapter's scene is heard */
+static const float SPOT[N_DIST][2] = { { 16.0f, -4.0f }, { -22.0f, 6.0f }, { 0.0f, 22.0f }, { 0.0f, -26.0f } };
 typedef struct {
-    const char *turf, *gang, *kill_msg, *relic_msg, *done_msg;
+    const char *turf, *gang, *spot, *start_msg, *kill_msg, *relic_msg, *done_msg;
     u8 district, relic_mask, tape_mask;
     int reward;
 } ChapterDef;
 static const ChapterDef CHAPTERS[N_DIST] = {
-    { "HOLLOW", "CASKET CREW",
+    { "HOLLOW", "CASKET CREW", "SIGIL RECORDS",
+      "CASKET CREW: 4 IN THE HOLLOW.",
       "CASKET CREW BROKE. FIND THE NAIL.",
       "NAIL TAKEN. TAKE BOTH TAPES.",
       "HOLLOW CLEAR. CRUMP HOUNDS NEXT.",
       0, 0x01, 0x03, 200 },
-    { "CRUMP", "CRUMP HOUNDS",
+    { "CRUMP", "CRUMP HOUNDS", "TAPE ROOM",
+      "CRUMP HOUNDS: 4 ON THE STRIP.",
       "HOUNDS DOWN. FIND BOTH RELICS.",
       "RELICS TAKEN. TAKE BOTH TAPES.",
       "CRUMP CLEAR. ORANGE MOUND NEXT.",
       1, 0x12, 0x0c, 300 },
-    { "MOUND", "MOUND SYNDICATE",
+    { "MOUND", "MOUND SYNDICATE", "PAYPHONE",
+      "MOUND SYNDICATE: 4 IN THE LOT.",
       "MOUND BROKE. FIND THE COWBELL.",
       "COWBELL TAKEN. TAKE BOTH TAPES.",
       "MOUND CLEAR. WOLF RIVER IS LAST.",
       2, 0x04, 0x30, 400 },
-    { "RIVER", "WOLF RIVER KINGS",
+    { "RIVER", "WOLF RIVER KINGS", "RIVER END",
+      "WOLF RIVER KINGS: 4 AT THE WATER.",
       "KINGS DOWN. FIND BOTH RELICS.",
       "RELICS TAKEN. TAKE LAST TAPES.",
       "EIGHT TAPES. THE CURSE WAS A LIE.",
@@ -315,33 +323,177 @@ static const ChapterDef CHAPTERS[N_DIST] = {
 };
 static int bit_count(int v) { int n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
 
+/* how to travel from district r toward the chapter's district: the next district on the way, and which
+ * exit of r that is (Hollow: 0 east to Crump, 1 west to Wolf River; Crump: 0 west to the Hollow, 1 the
+ * bus to Orange Mound; Orange Mound: 0 the bus to Crump; Wolf River: 0 north to the Hollow - town_data.h). */
+static const signed char NEXT_EXIT[N_DIST][N_DIST] = {
+    { 0, 0, 0, 1 }, { 0, 0, 1, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 },
+};
+
+/* story cards: the prologue, the four chapter scenes, the three chapter clears and the ending */
+typedef struct { const char *title, *sub, *p[3]; } StoryScene;
+static const StoryScene STY_PRO = { "THE EIGHTH PRESSING", "MEMPHIS SIGIL: THE HOLLOW", {
+    "2017. AN ANON ON /X/ SAYS EIGHT MEMPHIS TAPES ARE CURSED. PLAY THEM AND YOU HEAR A VOICE NOBODY RECORDED. KEEP PLAYING AND THE STREET REMEMBERS YOU.",
+    "THE TAPES CAME OUT OF A BACK ROOM AT SIGIL RECORDS. D-RAY PRESSED THEM IN 96 ON A 4-TRACK AND A BORROWED 808. EIGHT TAPES. EIGHT DUBBED COPIES.",
+    "LAST NIGHT D-RAY STOPPED ANSWERING. HIS LAST TEXT: GET THE TAPES. FOUR CREWS TOOK ONE EACH. THEY ARE STILL ON THE BLOCK, AND THE TAPES ARE STILL PLAYING." } };
+static const StoryScene STY_INTRO[N_DIST] = {
+    { "CHAPTER 1: GOIN UNDACOVA", "SIGIL RECORDS, THE HOLLOW", {
+      "THE SHUTTER OF SIGIL RECORDS IS UP. INSIDE, A CASSETTE DECK CLICKS AND STOPS. D-RAY'S VOICE, CALM, LIKE HE KNEW YOU WOULD COME.",
+      "\"IF YOU ARE HEARING THIS, THE CASKET CREW ALREADY BROKE IN. THEY TOOK THE FIRST TWO TAPES AND MY NAIL - THE ONE PRISED OFF A CASKET LID.\"",
+      "\"THEY RUN THE HOLLOW. FOUR OF THEM. PUT THEM DOWN, TAKE BACK MY NAIL AND BOTH TAPES. THEN TAKE THE ROAD EAST, TO CRUMP.\"" } },
+    { "CHAPTER 2: CRUMP AVENUE", "TAPE ROOM, CRUMP AVENUE", {
+      "THE TAPE ROOM IS DARK EXCEPT FOR ONE RED LAMP. A DECK SPINS BY ITSELF. D-RAY'S VOICE AGAIN, TIRED NOW.",
+      "\"CRUMP HOUNDS. THE MOTEL CREW. THEY KEEP MY OBSIDIAN SIGNET AND THE RED-LIGHT BAND. THE TAPES THEY TOOK ARE THE RETURN OF PSYCHO AND WANTED D.O.A.\"",
+      "\"FOUR HOUNDS HOLD THIS STRIP. DROP THEM. TAKE THE RELICS AND THE TAPES. THE BUS STOP AT THE SOUTH END RIDES TO THE MOUND.\"" } },
+    { "CHAPTER 3: ORANGE MOUND", "THE PAYPHONE, ORANGE MOUND", {
+      "THE PAYPHONE IN THE MOUND LOT RINGS AS YOU WALK UP. NOBODY IS ON THE LINE. THEN THE SPEAKER CLICKS, AND IT IS D-RAY.",
+      "\"MOUND SYNDICATE. THEY HOLD THE OLD LOT. THEY TOOK THE 808 COWBELL CHARM - IT STILL RINGS WHEN NOBODY TOUCHES IT. AND TWO MORE TAPES: THE SINGLE AND LIVIN IN A CASKET.\"",
+      "\"FOUR MOUND MEN. TAKE THEM OUT, TAKE IT ALL BACK. THEN RIDE THE BUS NORTH TO CRUMP AND WALK WEST TO THE HOLLOW.\"" } },
+    { "CHAPTER 4: WOLF RIVER", "THE RIVER END, WOLF RIVER", {
+      "THE ROAD ENDS AT THE WATER. FOUR CARS. FOUR KINGS. ON THE HOOD SITS A TAPE DECK, STILL PLAYING.",
+      "\"WOLF RIVER KINGS. THE LAST TWO TAPES. MY TOOTH, AND THE GOLD CHAIN THAT DRINKS BULLETS. THEY THINK THE TAPES MAKE THEM UNTOUCHABLE.\"",
+      "\"THEY DO NOT. THE TAPES ARE TAPE. DROP FOUR KINGS, TAKE EVERYTHING BACK, AND WE END THIS ON THE RIVER.\"" } },
+};
+static const StoryScene STY_CLR[N_DIST] = {
+    { "CHAPTER 1 CLEAR", "GOIN UNDACOVA IS BACK", {
+      "CASKET CREW IS DONE. THE NAIL IS COLD IN YOUR POCKET. THE STREET HAS GONE QUIET, THE WAY IT DOES WHEN SOMEONE IS WATCHING.",
+      "NEXT: CRUMP AVENUE. TAKE THE ROAD EAST OUT OF THE HOLLOW. THE CRUMP HOUNDS HOLD THE STRIP.", "" } },
+    { "CHAPTER 2 CLEAR", "CRUMP AVENUE IS BACK", {
+      "CRUMP HOUNDS ARE DONE. THE SIGNET FITS LIKE IT WAS CUT FOR YOU. THE STREETLIGHTS ON CRUMP FLICKER ONCE, AND STAY ON.",
+      "NEXT: ORANGE MOUND. THE BUS STOP IS AT THE SOUTH END OF CRUMP AVENUE. RIDE IT TO THE MOUND.", "" } },
+    { "CHAPTER 3 CLEAR", "ORANGE MOUND IS BACK", {
+      "MOUND SYNDICATE IS DONE. THE COWBELL CHARM RINGS ONCE AND GOES SILENT. THE LOT IS JUST A LOT AGAIN.",
+      "NEXT: WOLF RIVER. RIDE THE BUS BACK TO CRUMP, WALK WEST TO THE HOLLOW, THEN TAKE THE ROAD WEST TO THE RIVER.", "" } },
+    { "", "", { "", "", "" } },
+};
+static const StoryScene STY_END = { "EIGHT TAPES. THE CURSE WAS A LIE.", "THE EIGHTH PRESSING - END", {
+    "EIGHT TAPES LINED UP ON THE HOOD OF A CAR. YOU PLAY ONE. IT IS A 4-TRACK PUSHED INTO THE RED. A BORROWED 808. D-RAY LAUGHING AT HIS OWN JOKE.",
+    "NO SOULS IN THE TAPE. NO GHOST IN THE ROOM. THE LEGEND STARTED IN A 2017 /X/ THREAD AND THE BLOCK KEPT IT, BECAUSE A CURSE SELLS DUBBED COPIES.",
+    "THE CREWS ARE DONE. THE TAPES ARE YOURS. THE STREET WILL TELL THIS STORY FOR YEARS, AND EVERY WORD OF IT WILL BE WRONG. THE BLOCK IS YOURS." } };
+
+int ms_scene = STY_NONE, ms_page = 0, ms_scene_ch = 0;   /* the story card that is up (globals so a test can read them) */
+static int story_pages(int scene)
+{
+    return scene == STY_PROLOGUE ? 3 : scene == STY_CHAPTER ? 3 : scene == STY_CLEAR ? 2 : scene == STY_ENDING ? 3 : 0;
+}
+static const StoryScene *story_scene(int scene, int ch)
+{
+    if (scene == STY_PROLOGUE) return &STY_PRO;
+    if (scene == STY_ENDING) return &STY_END;
+    if (ch < 0 || ch >= N_DIST) ch = 0;
+    return scene == STY_CLEAR ? &STY_CLR[ch] : &STY_INTRO[ch];
+}
+int street_story_open(void) { return ms_scene != STY_NONE; }
+
+/* what the story wants next and where it is in the district that holds it: the spot (MS_SCENE), the nearest
+ * living gang member (MS_KILL), or the nearest relic/tape still missing (MS_RELIC/MS_TAPES). When the
+ * player is in another district it points at the exit that leads on toward the chapter's district. */
+static int ms_target(float *tx, float *tz, int *on_exit)
+{
+    *on_exit = 0;
+    if (ms_complete) return 0;
+    int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
+    const ChapterDef *cd = &CHAPTERS[c];
+    int td = cd->district;
+    if (td != st_district) {
+        int ex = NEXT_EXIT[st_district][td];
+        if (ex >= 0 && world_exit_pos(st_district, ex, tx, tz)) { *on_exit = 1; return 1; }
+        return 0;
+    }
+    float bx = 0, bz = 0, best = 1e9f; int found = 0;
+    if (ms_step == MS_SCENE) { bx = SPOT[c][0]; bz = SPOT[c][1]; found = 1; }
+    else if (ms_step == MS_KILL) {
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[td][i]; if (!g->alive) continue;
+            float dx = g->x - st_px, dz = g->z - st_pz, d2 = dx * dx + dz * dz;
+            if (d2 < best) { best = d2; bx = g->x; bz = g->z; found = 1; }
+        }
+    } else if (ms_step == MS_RELIC || ms_step == MS_TAPES) {
+        PickupList *L = &PK[td];
+        int mask = ms_step == MS_RELIC ? cd->relic_mask : cd->tape_mask;
+        int kind = ms_step == MS_RELIC ? PK_RELIC : PK_TAPE;
+        for (int i = 0; i < L->n; i++) {
+            Pickup *p = &L->p[i];
+            if (p->taken || p->kind != kind || !(mask & (1 << p->arg))) continue;
+            float dx = p->x - st_px, dz = p->z - st_pz, d2 = dx * dx + dz * dz;
+            if (d2 < best) { best = d2; bx = p->x; bz = p->z; found = 1; }
+        }
+    }
+    if (!found) return 0;
+    *tx = bx; *tz = bz;
+    return 1;
+}
+
+static void story_close(int scene, int ch)
+{
+    if (scene == STY_PROLOGUE) { ms_step = MS_SCENE; life_say("UNKNOWN: D-RAY DEAD. GET THE TAPES."); }
+    else if (scene == STY_CHAPTER) { if (ch < 0 || ch >= N_DIST) ch = 0; ms_step = MS_KILL; life_say(CHAPTERS[ch].start_msg); }
+    else if (scene == STY_CLEAR) { if (ch < 0 || ch >= N_DIST) ch = 0; life_say(CHAPTERS[ch].done_msg); }
+    else if (scene == STY_ENDING) life_say("THE CURSE WAS A LIE. THE BLOCK IS YOURS.");
+    ms_msg_hold = 0;
+}
+
+/* A/START/TOUCH: next page (close on the last page). B: skip the whole card. Returns 1 while a card is up. */
+int street_story_input(u32 kd)
+{
+    if (ms_scene == STY_NONE) return 0;
+    int n = story_pages(ms_scene);
+    if (kd & KEY_B) ms_page = n;
+    else if (kd & (KEY_A | KEY_START | KEY_TOUCH)) ms_page++;
+    if (ms_page >= n) {
+        int sc = ms_scene, ch = ms_scene_ch;
+        ms_scene = STY_NONE; ms_page = 0;
+        story_close(sc, ch);
+        return 0;
+    }
+    if (kd & (KEY_A | KEY_START | KEY_TOUCH | KEY_B)) sfx(SFX_UI);
+    return 1;
+}
+
+void street_story_draw(u16 *fb)
+{
+    int n = story_pages(ms_scene); if (n <= 0) return;
+    if (ms_page >= n) ms_page = n - 1; if (ms_page < 0) ms_page = 0;
+    const StoryScene *sc = story_scene(ms_scene, ms_scene_ch);
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 110, 4 + y / 36));
+    fill_rect(fb, 0, 0, 256, 39, RGB15(9, 3, 12));
+    fill_rect(fb, 0, 39, 256, 41, RGB15(29, 23, 7));
+    draw_text_fit(fb, font_big_bin, 128, 5, sc->title, RGB15(31, 26, 8), 244);
+    draw_text_fit(fb, font_ui_bin, 128, 24, sc->sub, RGB15(24, 22, 28), 244);
+    int y = 50;
+    st_wrap(fb, 14, &y, 228, sc->p[ms_page], RGB15(29, 29, 31), 11, 156);
+    char b[24]; snprintf(b, sizeof b, "%d/%d", ms_page + 1, n);
+    draw_text(fb, font_ui_bin, 226, 166, b, RGB15(22, 23, 28));
+    fill_rect(fb, 0, 178, 256, 192, RGB15(3, 3, 7));
+    fill_rect(fb, 0, 178, 256, 179, RGB15(29, 23, 7));
+    draw_text_fit(fb, font_ui_bin, 128, 182, ms_page + 1 < n ? "A: NEXT   B: SKIP" : "A: CLOSE   B: SKIP", RGB15(31, 28, 12), 240);
+}
+
 static void mission_tick(void)
 {
-    if (ms_complete) return;
+    if (ms_complete || ms_scene != STY_NONE) return;
     if (ms_msg_hold > 0) { ms_msg_hold--; return; }
     if (ms_chapter < 0 || ms_chapter >= N_DIST) ms_chapter = 0;
-    for (;;) {
-        const ChapterDef *c = &CHAPTERS[ms_chapter];
-        if (ms_step == MS_KILL) {
-            if (ms_gang_kills < 4) return;
-            ms_step = MS_RELIC;
-            if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; return; }
-        }
-        if (ms_step == MS_RELIC) {
-            if ((st_relic_mask & c->relic_mask) != c->relic_mask) return;
-            ms_step = MS_TAPES;
-            if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; return; }
-        }
-        if (ms_step == MS_TAPES) {
-            if ((st_tape_mask & c->tape_mask) != c->tape_mask) return;
-            ms_step = MS_DONE;
-            money += c->reward;
-            if (ms_chapter == N_DIST - 1) {
-                ms_complete = 1; life_say(c->done_msg); sfx(SFX_CROWD); ms_msg_hold = 300; return;
-            }
-            ms_chapter++; ms_step = MS_KILL; ms_gang_kills = 0;
-            life_say(c->done_msg); sfx(SFX_CROWD); ms_msg_hold = 180; return;
-        }
+    const ChapterDef *c = &CHAPTERS[ms_chapter];
+    if (ms_step == MS_SCENE) return;
+    if (ms_step == MS_KILL) {
+        if (ms_gang_kills < 4) return;
+        ms_step = MS_RELIC;
+        if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; return; }
+    }
+    if (ms_step == MS_RELIC) {
+        if ((st_relic_mask & c->relic_mask) != c->relic_mask) return;
+        ms_step = MS_TAPES;
+        if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; return; }
+    }
+    if (ms_step == MS_TAPES) {
+        if ((st_tape_mask & c->tape_mask) != c->tape_mask) return;
+        ms_step = MS_DONE;
+        money += c->reward;
+        ms_scene_ch = ms_chapter; ms_page = 0;
+        if (ms_chapter == N_DIST - 1) { ms_complete = 1; ms_scene = STY_ENDING; sfx(SFX_CROWD); return; }
+        ms_scene = STY_CLEAR; sfx(SFX_CROWD);
+        ms_chapter++; ms_step = MS_SCENE; ms_gang_kills = 0;
         return;
     }
 }
@@ -351,7 +503,12 @@ void street_objective_draw(u16 *fb)
     char b[64];
     int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
     const ChapterDef *cd = &CHAPTERS[c];
+    float tx = 0, tz = 0; int on_exit = 0, has = ms_target(&tx, &tz, &on_exit);
     if (ms_complete) snprintf(b, sizeof b, "STORY COMPLETE: THE BLOCK IS YOURS");
+    else if (ms_step == MS_SCENE) {
+        if (cd->district == st_district) snprintf(b, sizeof b, "CH%d GO TO THE %s", c + 1, cd->spot);
+        else snprintf(b, sizeof b, "CH%d TRAVEL TO %s", c + 1, cd->turf);
+    }
     else if (ms_step == MS_KILL) snprintf(b, sizeof b, "CH%d KILL %s %d/4", c + 1, cd->gang, ms_gang_kills > 4 ? 4 : ms_gang_kills);
     else if (ms_step == MS_RELIC) {
         if (bit_count(cd->relic_mask) > 1) snprintf(b, sizeof b, "CH%d FIND BOTH %s RELICS %d/2", c + 1, cd->turf, bit_count(st_relic_mask & cd->relic_mask));
@@ -360,9 +517,22 @@ void street_objective_draw(u16 *fb)
             snprintf(b, sizeof b, "CH%d FIND THE %s", c + 1, ri < N_RELICS ? RELICS[ri].name : "RELIC");
         }
     } else snprintf(b, sizeof b, "CH%d TAKE %s TAPES %d/2", c + 1, cd->turf, bit_count(st_tape_mask & cd->tape_mask));
+    int len = (int)strlen(b);
+    if (has && !ms_complete && len < 34) {
+        float dx = tx - st_px, dz = tz - st_pz;
+        snprintf(b + len, sizeof b - len, " %dM", (int)(sqrtf(dx * dx + dz * dz) + 0.5f));
+    }
     if (ms_complete) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(16, 30, 18), 246);
     else if (ms_step == MS_RELIC) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(24, 30, 12), 246);
     else draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(31, 26, 8), 246);
+    /* at the story spot: the footer becomes the prompt for the chapter scene */
+    if (!ms_complete && ms_step == MS_SCENE && cd->district == st_district) {
+        float dx = SPOT[c][0] - st_px, dz = SPOT[c][1] - st_pz;
+        if (dx * dx + dz * dz < 2.2f * 2.2f) {
+            fill_rect(fb, 0, 180, 256, 192, RGB15(2, 2, 5));
+            draw_text_fit(fb, font_ui_bin, 128, 182, "A: LISTEN TO D-RAY", RGB15(31, 28, 12), 246);
+        }
+    }
 }
 
 static void pickups(float px, float pz, int d, int on_foot)
@@ -434,7 +604,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz;
     if (st_satchel) { satchel_input(kd); return; }
-    if (!ms_started) { ms_started = 1; life_say("UNKNOWN: D-RAY DEAD. GET THE TAPES."); }
+    if (!ms_started) { ms_started = 1; ms_scene = STY_PROLOGUE; ms_scene_ch = 0; ms_page = 0; }   /* the story card opens on the first frame */
     if (can_act && !in_car) {
         if (kd & KEY_L) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
         if (kd & KEY_X) {
@@ -458,6 +628,14 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
         if (regen_t > need && ++regen_acc >= every) { regen_acc = 0; st_hp++; }
     } else regen_acc = 0;
 
+    /* at the chapter's story spot: A opens the chapter scene */
+    if (can_act && !in_car && ms_step == MS_SCENE && ms_chapter >= 0 && ms_chapter < N_DIST) {
+        float sdx = SPOT[ms_chapter][0] - *px, sdz = SPOT[ms_chapter][1] - *pz;
+        if (sdx * sdx + sdz * sdz < 2.2f * 2.2f && (kd & KEY_A)) {
+            ms_scene = STY_CHAPTER; ms_scene_ch = ms_chapter; ms_page = 0; sfx(SFX_UI);
+            return;
+        }
+    }
     if (can_act && !in_car) pickups(*px, *pz, d, 1);
     mission_tick();
 
@@ -609,6 +787,21 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
         wr_lod = 0;
     }
 
+    /* story waypoint: a gold pillar of light on whatever the story wants next (a spot, a gang member,
+     * a relic or tape, or the road out of the district) */
+    {
+        float tx = 0, tz = 0; int on_exit = 0;
+        if (ms_target(&tx, &tz, &on_exit)) {
+            glPushMatrix();
+            glTranslatef(tx * SC, 0, tz * SC);
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(31));
+            box(-0.05f, 0.0f, -0.05f, 0.05f, 0.92f, 0.05f, 255, 210, 60);
+            box(-0.17f, 0.30f, -0.17f, 0.17f, 0.40f, 0.17f, 255, 236, 140);
+            glPopMatrix(1);
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+        }
+    }
+
     /* muzzle flash and impact spark */
     if (st_muzzle > 0) {
         glPushMatrix();
@@ -647,6 +840,17 @@ void street_map_draw(u16 *fb, int d)
         if (!g->alive) continue;
         int x = 128 + (int)(g->x * 2.6f), y = 96 + (int)(g->z * 1.6f);
         fill_rect(fb, x - 1, y - 1, x + 1, y + 1, g->leader ? RGB15(31, 26, 8) : RGB15(31, 6, 6));
+    }
+    /* the story waypoint on the map: a flashing gold marker */
+    {
+        float tx = 0, tz = 0; int on_exit = 0;
+        if (d == st_district && ms_target(&tx, &tz, &on_exit)) {
+            int x = 128 + (int)(tx * 2.6f), y = 96 + (int)(tz * 1.6f);
+            if (x < 8) x = 8; if (x > 248) x = 248; if (y < 44) y = 44; if (y > 150) y = 150;
+            u16 col = ((frame >> 4) & 1) ? RGB15(31, 30, 18) : RGB15(31, 18, 4);
+            fill_rect(fb, x - 3, y - 1, x + 4, y, col); fill_rect(fb, x - 3, y + 1, x + 4, y + 2, col);
+            fill_rect(fb, x - 1, y - 3, x, y + 4, col); fill_rect(fb, x + 1, y - 3, x + 2, y + 4, col);
+        }
     }
 }
 

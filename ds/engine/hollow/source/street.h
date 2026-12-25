@@ -12,5 +12,9 @@ void street_map_draw(u16 *fb, int district);
 void street_hud_draw(u16 *fb, int district);
 int street_satchel_open(void);
 void street_objective_draw(u16 *fb);
+/* the story campaign cards (prologue, chapter scene, chapter clear, ending) on the bottom screen */
+int street_story_open(void);
+int street_story_input(u32 kd);
+void street_story_draw(u16 *fb);
 void street_satchel_draw(u16 *fb);
 #endif

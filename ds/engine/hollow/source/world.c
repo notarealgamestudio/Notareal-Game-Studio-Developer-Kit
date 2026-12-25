@@ -87,10 +87,10 @@ typedef struct { float carx, carz, cara, lane; u8 axis, to[4]; } Road;   // lane
  * every direction you can drive goes somewhere different. You come in at the opposite end of the new road,
  * facing into the map. */
 static const Road ROAD[NDIST] = {
-    { 0.0f, 10.0f, 180, 0, 0, { 4, 255, 1, 3 } },        // The Hollow: south to Orange Mound, east to Crump Avenue, west to Wolf River
-    { 0.0f, -6.0f, 180, 0, 0, { 4, 0, 255, 255 } },      // Crump Avenue: south to The Hollow
-    { 0.0f, 6.0f, 180, 0, 0, { 255, 0, 255, 255 } },     // Orange Mound: north to The Hollow
-    { 0.0f, -8.0f, 180, 0, 0, { 4, 0, 255, 255 } },      // Wolf River: south to The Hollow
+    { 0.0f, 10.0f, 180, 0, 0, { 2, 1, 1, 3 } },          // The Hollow: north to Orange Mound, south to Crump Avenue, east to Crump Avenue, west to Wolf River
+    { 0.0f, -6.0f, 180, 0, 0, { 0, 255, 255, 0 } },      // Crump Avenue: north to The Hollow, west to The Hollow
+    { 0.0f, 6.0f, 180, 0, 0, { 255, 0, 255, 255 } },     // Orange Mound: south to The Hollow
+    { 0.0f, -8.0f, 180, 0, 0, { 0, 255, 255, 255 } },    // Wolf River: north to The Hollow
 };
 
 // ---------------------------------------------------------------- runtime state
@@ -1813,6 +1813,14 @@ static void car_draw(void)
 /* Driving to any end of this place's road loads whatever that direction leads to, and puts the car at the
  * opposite end of the new road, facing in. Each direction has its own place (ROAD.to), so north and south of
  * the same road are two different towns. */
+/* the position of exit i in district d (for the story waypoint when it points at a road out) */
+int world_exit_pos(int d, int i, float *x, float *z)
+{
+    if (d < 0 || d >= NDIST || i < 0 || i >= DIST[d].ne) return 0;
+    *x = DIST[d].e[i].x; *z = DIST[d].e[i].z;
+    return 1;
+}
+
 static void road_travel(void)
 {
     const Road *r = &ROAD[cur]; float lim = 34.0f; int d = -1;   /* before the map edge stops the car, so the change always fires */
@@ -2085,13 +2093,15 @@ void world_run(u16 *subfb, int player)
         frame++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
-        int street_can = talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
+        int story_was = street_story_open();
+        int story_up = street_story_input(kd);                    /* a story card takes A/B and locks the street */
+        int street_can = !story_was && !story_up && talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
         int sat_was = street_satchel_open();
         street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
-        if (street_satchel_open() || sat_was) { kd = 0; kh = 0; }   /* satchel freezes the street */
+        if (street_satchel_open() || sat_was || story_was || story_up) { kd = 0; kh = 0; }   /* satchel or story card freezes the street */
         if (!street_satchel_open() && (frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
-        int run = (kh & KEY_R) != 0, redraw = sat_was;     /* R runs. B used to run as well, which the owner did not ask for. */
+        int run = (kh & KEY_R) != 0, redraw = sat_was || (story_was && !street_story_open());   /* R runs. B used to run as well, which the owner did not ask for. */
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
@@ -2353,7 +2363,8 @@ void world_run(u16 *subfb, int player)
         swiWaitForVBlank();
         if (life_note_t > 0) life_note_t--;
         if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
-        if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
+        if (street_story_open()) { street_story_draw(ui_back); ui_flip(sub); }
+        else if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
         else if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
     }
     bgm_stop();

@@ -84,9 +84,14 @@ GRID_FIELDS = ("x", "y", "z", "w", "dx", "dy", "dz", "w2", "next", "branch", "an
 CELL = 100                       # world units per board cell (both axes)
 TILE_KINDS = {1: ("accel", "measured: doubles the walker speed for about 40 frames"),
               2: ("decel", "measured: halves the walker speed for about 120 frames"),
-              3: ("event3", "not verified"),
-              14: ("event14", "not verified: slow for about 45 frames, screen fade, time freeze flag"),
-              15: ("goal", "measured: the lap end, the walker stops and restarts at the start cell")}
+              3: ("stall", "measured: stops the walker for about 50 frames, then he runs on at normal speed; the handler "
+                           "0x80015d80 sets walk mode 0x2e88=1, state 0x2cc0=1 and timer 0, zeroes the pending chain points "
+                           "0x3ff4, the banked chain bonus 0x3ffc and 0x2e92, then SE 0xd and event 1"),
+              14: ("drag", "measured: drops the speed to about 30% for about 45 frames, then normal speed; the handler sets "
+                            "0x2e98 1 (mode < 2) or 2, 0x2e9a 2 or 3 (the trace counts it 3,2,1,0 after fast entry and 2,1,0 "
+                            "after normal entry), 0x2cc0 4 or 5 and calls 0x80014bb0(4)"),
+              15: ("goal", "measured: the lap end: the walker stops about 160 frames, the screen fades (0x2e94), the stage "
+                           "timer freezes (0x2ecf=1) and he restarts at the start cell; SE 0xe, event 4")}
 BOARD_ORIGINS = {                # STAGE01 map -> (X0, Z0): world x of col 0's centre, world z of row 0's centre
     0: (-1450, -850), 1: (-1650, -50), 2: (-1450, 1450), 3: (-1450, 2250), 4: (-650, 2350),
     5: (1350, 2150), 6: (1950, 1250), 7: (1850, 550), 8: (1350, -2150), 9: (-550, -2550),
@@ -553,7 +558,8 @@ def selftest():
     assert len(bd) == 2 and bd[0]["w"] == 2 and bd[0]["h"] == 2 and bd[1]["cells_off"] == 0xA10, bd
     tc = ov.tile_cells()
     assert tc == [{"kind": 1, "map": 0, "col": 1, "row": 0, "world": [-1350, -850]}], tc
-    assert TILE_KINDS[1][0] == "accel" and TILE_KINDS[2][0] == "decel"
+    assert TILE_KINDS[1][0] == "accel" and TILE_KINDS[2][0] == "decel", TILE_KINDS
+    assert TILE_KINDS[3][0] == "stall" and TILE_KINDS[14][0] == "drag" and TILE_KINDS[15][0] == "goal", TILE_KINDS
     assert ov.props()[0]["x"] == -100 and ov.props()[0]["model"] == 7, ov.props()
     assert ov.actors()[0]["z"] == -400 and ov.actors()[0]["model"] == 3, ov.actors()
     st = ov.start()

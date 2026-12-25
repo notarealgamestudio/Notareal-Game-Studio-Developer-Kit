@@ -52,9 +52,10 @@ what is built and what is still open).
   COUNTY, COUNTRY, U.S., WORLD, EARTH, UNIVERSE), `RANK IN THE <rank>` on a new best, FINAL, NEXT/TOTAL.
   Per-stage best score and best rank are kept.
 - Stamina drains while Dom runs and his body darkens; zero = GAME OVER. START spends one of the three continues
-  and retries from the stage card; with none left it returns to the title. 10 floor tiles a stage: white RECOVER,
-  yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT. (Stage 1's 10
-  are its decoded original cells: the 9 accel cells and one decel cell.)
+  and retries from the stage card; with none left it returns to the title. Up to 32 (NTILE) floor tiles a stage:
+  white RECOVER, yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT,
+  grey STALL (stands still 50 frames), gold DRAG (30% speed for 45 frames), white GOAL (marker; the lap rule is
+  the domino bump). Stage 1's 30 are its decoded original cells: 9 accel, 11 decel, 2 stall, 6 drag, 2 goal.
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
   title). HUD: PTS, DOM, STAGE, trick lamps, domino power gauge.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
@@ -71,11 +72,13 @@ what is built and what is still open).
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
   `--selftest`), and stage 1 now starts at the original's start (-1250, 0, -1750), puts its 5 switches at the
-  decoded cells, its 10 tiles on real tile cells and its 24 scenery props at the overlay's world points
+  decoded cells, all 30 of its tile cells (T1 s/lat) and its 24 scenery props at the overlay's world points
   (`scenery` in `stage01.json`: x, y, z, model, angle, variant; `draw_world()` draws them with the stage's prop
-  file). The tile number is cell bits 19..22 (1 = accel, 2 = decel, verified from the original's frame trace;
-  15 = lap end; 3 and 14 not verified), and the JSON carries the 9 accel cells and the decel cell map 4 (3,4)
-  with NTILE=10; the 8 overlay anchors are the camera rail, not tiles. `overlay_dis.py` also decodes
+  file). The tile number is cell bits 19..22: 1 = accel, 2 = decel, 3 = stall (walker stops about 50 frames;
+  the handler zeroes the pending/banked chain points 0x3ff4/0x3ffc), 14 = drag (about 30% speed for about 45
+  frames), 15 = goal (the original's lap end: stop, fade, restart at the start cell; a marker in our rules),
+  all measured from the original's frame trace; the 8 overlay anchors are the camera rail, not tiles.
+  `overlay_dis.py` also decodes
   STAGE02..06.BIN (`--check` OK for all six: switches, floor boards, tile cells, props, actors, start, lane
   grid); their headers differ (scores only for stages 1, 3, 4; STAGE05 has no header stubs; STAGE06 tile values
   6/7/8 are not decoded), the board origins are measured for stage 1 only, and the actors are animated prop ids,

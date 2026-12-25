@@ -1,3 +1,35 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: M3 all 30 real stage 1 tile cells, kinds 3 and 14 decoded (eighth build)
+
+- Owner: fit all 30 real stage 1 tile cells into `stage01.json` and decode tile kinds 3 and 14.
+- Kinds 3 and 14 decoded (from the EXE dispatch `0x80019b24` and the pcsx_rearmed frame traces `tl.txt` / `te2.txt` / `te.txt`):
+  - 3 = stall: at (9,2,0) @(-350,-2550) the walker stops about 50 frames, then runs on at normal speed
+    (`te2.txt` f12176..12236). Handler: calls `0x80015d80` (walk mode `0x2e88`=1, state `0x2cc0`=1, timer
+    `0x2e98`=0, zeroes the pending chain points `0x3ff4`, the banked chain bonus `0x3ffc` and `0x2e92`), SE 0xd,
+    event 1. Cells: (6,1,3) @(2050,950), (9,2,0) @(-350,-2550).
+  - 14 = drag: at (6,2,1) @(2150,1150) entered fast (16.75 u/f) the speed drops to 4.5 u/f, at (0,0,5)
+    @(-1450,-1350) entered normal (7.2 u/f) to 2.25 u/f, for about 45 frames (about 30% of the entry speed),
+    then normal speed resumes. Handler: `0x2e98`=1 (mode < 2) or 2, `0x2e9a`=2 or 3 (the trace logs `0x2e9a`
+    counting 3,2,1,0 after fast entry and 2,1,0 after normal entry), `0x2cc0`=4 or 5, `0x80014bb0(4)`.
+    Cells: (0,0,5), (3,4,4), (6,2,1), (6,1,6), (7,1,8), (7,3,8).
+  - Correction to the sixth build entry: the screen fade (`0x2e94`), the timer freeze (`0x2ecf`=1), SE 0xe and
+    event 4 belong to kind 15 (the lap end), not to 14; 14 has no fade and no timer freeze.
+- `stages/stage01.json`: all 30 real tile cells with their kinds: 9 accel, 11 decel, 2 stall, 6 drag, 2 goal
+  (each converted to T1 s/lat with the make_track loop + nearest sample, `lat = dx*tz - dz*tx`; the 10 old
+  entries keep their values; lat 400 at s 1397 is past LAT_MAX 380 and still reaches the centre lane at the clamp).
+- Engine: new kinds `stall` (`TK_STALL`: Dom stands still 50 frames, cooldown 40), `drag` (`TK_DRAG`: speed x 30/100
+  for 45 frames, triggered on entering the tile), `goal` (`TK_GOAL`: marker only - our lap rule is the domino
+  bump, so it has no rule). `stage_t` gains `ntile`; the tile loops use `STAGES[stage].ntile`; `NTILE` is now the
+  32 cap and the JSON accepts 1..32 tiles. `stage_data.py` emits `STn_TILE[<count>]` and the ntile field;
+  `overlay_dis.py` `TILE_KINDS` text updated, selftest checks the names of 3, 14, 15.
+- Host tests: the stage 1 rule checks (6, 7, 11) run on the clear lane `plat = -300` (the real drag cell (0,0,5)
+  maps to T1 397/0, right at the start lane, so `begin()` ends inside it); new block 11b checks the 30 cells
+  and their kinds, the drag speed (30%), the stall (stands still 50 frames, then runs on) and the goal marker
+  (runs across, score and tricks kept). `node ds/tests/test_domino2.js` 308 pass 0 fail; `overlay_dis.py
+  --selftest` OK; `--check` OK for all six; `stage_data.py --check` OK.
+- Not verified: stage 1's real tiles on screen (no PSX build run), the meaning of the counters 0x3ff4/0x3ffc
+  (read as pending and banked chain points from the code at 0x80013b5c), whether the original kinds 3/14/15
+  are the manual's Reset / Recover / Hint tiles (not established), STAGE06 tile values 6/7/8.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: M3 stages 2-6 overlays, the jama decode, stage 1 scenery props (seventh build)
 
 - Owner: decode stages 2 through 6 overlays, decode intruders / obstacle, place stage 1 props.

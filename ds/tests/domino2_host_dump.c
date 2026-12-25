@@ -103,12 +103,12 @@ static unsigned short bot_pad(void) {
     if (state != ST_RUN) return 0;
     if (stam < 4000) {                               /* recover tile: the next unused one, a little ahead */
         int best = 1800;
-        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
             int ds = sdiff(tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
         }
     }
     if (!recover) {                                  /* keep off the reset tiles */
-        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_RESET) {
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RESET) {
             int ds = sdiff(tiles[i].s, ps);
             if (ds >= 0 && ds < 380 && plat - tiles[i].lat < 110 && tiles[i].lat - plat < 110) { tgt = tiles[i].lat >= 0 ? -150 : 150; avoid = 1; }
         }
@@ -306,6 +306,7 @@ int main(int argc, char **argv) {
 
     /* ---- 6. the original's run: Dom runs by himself, steers, speeds up, slows down and lays while a face button is held ---- */
     begin(0, 0);
+    plat = -300; step(0, 50);                       /* the real stage 1 has a drag tile on the centre lane just past the start: run off it */
     {
         int p0;
         p0 = ps16; step(0, 10);
@@ -316,19 +317,22 @@ int main(int argc, char **argv) {
           chk(fast > slow, "UP speeds Dom up and DOWN slows him down"); }
     }
     begin(0, 0);
+    plat = -300; step(0, 50);
     step(PAD_SQUARE, 30);
     chk(ndom > 3, "holding a face button lays dominoes behind him");
     chk(supply == 88 - ndom, "each domino laid takes one from the counter");
     chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
     begin(0, 0);
+    plat = -300; step(0, 50);
     step(PAD_CROSS, 20); step(0, 30);
     chk(ndom >= 2 && ndom <= 5, "letting go of the button stops the line: no more dominoes are laid");
 
     /* ---- 7. a full lap, then bumping the first domino starts the chain; Dom stands still while it falls ---- */
     begin(0, 0);
+    plat = -300; step(0, 50);
     {
         int f = 0, p0;
-        step(PAD_CROSS, 40);                        /* a short line at the start, lane 0 */
+        step(PAD_CROSS, 40);                        /* a short line at the start, clear lane */
         chk(ndom >= 5, "a line of dominoes is laid at the start");
         while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN, "after a full lap Dom bumps the first domino and the chain starts");
@@ -408,9 +412,10 @@ int main(int argc, char **argv) {
 
     /* ---- 11. acceler and deceler tiles change the speed for a while ---- */
     begin(0, 0);
+    drag_t = drag_hold = 0;                         /* the drag tile at the start lane is not part of this check */
     {
         int a0, d_tile = -1, f = 0;
-        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_ACCEL) { d_tile = i; break; }
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_ACCEL) { d_tile = i; break; }
         ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
         step(0, 12);
         chk(fast_t > 0, "the acceleration tile speeds Dom up for a while");
@@ -420,11 +425,58 @@ int main(int argc, char **argv) {
     begin(0, 0);
     {
         int d_tile = -1;
-        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_DECEL) { d_tile = i; break; }
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_DECEL) { d_tile = i; break; }
         ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
         step(0, 12);
         chk(slow_t > 0, "the deceleration tile slows Dom down for a while");
     }
+
+    /* ---- 11b. the real stage 1 tile list: all 30 board cells with their decoded kinds ---- */
+    begin(0, 0);
+    {
+        int n1 = 0, n2 = 0, n3 = 0, n14 = 0, n15 = 0;
+        for (int i = 0; i < STAGES[stage].ntile; i++) {
+            if (tiles[i].kind == TK_ACCEL) n1++; else if (tiles[i].kind == TK_DECEL) n2++;
+            else if (tiles[i].kind == TK_STALL) n3++; else if (tiles[i].kind == TK_DRAG) n14++;
+            else if (tiles[i].kind == TK_GOAL) n15++;
+        }
+        chk(STAGES[stage].ntile == 30, "stage 1 holds all 30 real floor tile cells");
+        chk(n1 == 9 && n2 == 11 && n3 == 2 && n14 == 6 && n15 == 2, "the 30 real cells: 9 accel, 11 decel, 2 stall, 6 drag, 2 goal");
+    }
+    begin(0, 0);
+    {                                               /* drag tile: 30% speed for a moment, then normal */
+        int d_tile = -1, f = 0, a0;
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_DRAG) { d_tile = i; break; }
+        ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
+        while (f < 20 && drag_t == 0 && state == ST_RUN) { step(0, 1); f++; }
+        chk(drag_t > 0, "the drag tile slows Dom down for a moment");
+        a0 = ps16; step(0, 10);
+        chk(ps16 - a0 < 10 * SPD_SLOW && ps16 - a0 > 10 * SPD_SLOW * 25 / 100, "while dragged he runs at about 30% of the speed");
+        step(0, 60);
+        chk(drag_t == 0, "the drag wears off");
+    }
+    begin(0, 0);
+    {                                               /* stall tile: stands still for 50 frames, then runs on; the line stays */
+        int s_tile = -1, f = 0;
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_STALL) { s_tile = i; break; }
+        ps16 = (tiles[s_tile].s - 30) << 4; plat = tiles[s_tile].lat;
+        while (f < 20 && stall_t == 0 && state == ST_RUN) { step(0, 1); f++; }
+        chk(stall_t > 0, "the stall tile stops Dom");
+        { int p0 = ps16; step(0, 20); chk(ps16 == p0, "he stands still while stalled"); }
+        step(0, 50);
+        { int p0 = ps16; step(0, 5); chk(ps16 > p0, "then he runs on at normal speed"); }
+    }
+    begin(0, 0);
+    { int g = -1; for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_GOAL) { g = i; break; }
+      chk(g >= 0, "stage 1 has the two real goal (lap end) cells");
+      if (g >= 0) {
+          int p0, sc0 = score, tr0 = tricks;
+          ps16 = (tiles[g].s - 30) << 4; plat = tiles[g].lat;
+          step(0, 12);
+          p0 = ps16; step(0, 5);
+          chk(ps16 > p0, "a goal tile is a marker only: he runs across it");
+          chk(score >= sc0 && tricks == tr0 && state == ST_RUN, "a goal tile keeps the run, the score and the tricks");
+      } }
 
     /* ---- 12. a domino laid on a trick switch arms it; the falling chain presses it and it fires ---- */
     begin(0, 0);
@@ -675,7 +727,7 @@ int main(int argc, char **argv) {
         int f = 0, hi = -1;
         begin(0, 0);
         stage_data(1);
-        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_HINT) { hi = i; break; }
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_HINT) { hi = i; break; }
         chk(hi >= 0, "stage 2 has a hint tile");
         step(PAD_CROSS, 1);
         chk(ndom == 1, "a single domino is laid at the start");

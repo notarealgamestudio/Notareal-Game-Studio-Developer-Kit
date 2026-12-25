@@ -5,8 +5,8 @@
     python3 tools/stage_data.py --check   exit 1 when src/stages.h is not up to date (used by the host test)
 
 Each stages/stageNN.json holds one stage: card text, loop (read by tools/make_track.py), CD asset file names,
-prop indices, supply, trick switches, floor tiles, the intruder, optional static scenery (world x, y, z, model
-index, angle in degrees, variant) and the 10 rivals + 8 rank thresholds.  The generator validates every field,
+prop indices, supply, trick switches, floor tiles (1..NTILE, the NTILE cap), the intruder, optional static scenery
+(world x, y, z, model index, angle in degrees, variant) and the 10 rivals + 8 rank thresholds.  The generator validates every field,
 then writes the C tables STAGES[NSTAGE], STn_GAD, STn_TILE, STn_SCEN, OBS, RANK_THR, RIVAL_SCORE, RIVAL_NAME and
 RANKWORD.  Add a stage: copy a stageNN.json, edit it, run make_track.py and stage_data.py, and add its assets to
 export_assets.py / iso.xml.
@@ -18,11 +18,12 @@ ROOT = os.path.dirname(HERE)
 STAGES_DIR = os.path.join(ROOT, "stages")
 OUT = os.path.join(ROOT, "src", "stages.h")
 MAXGAD = 12
-NTILE = 10
+NTILE = 32
 N_RANKS = 8
 N_RIVALS = 10
 RANKWORD = ["TOWN", "CITY", "COUNTY", "COUNTRY", "U.S.", "WORLD", "EARTH", "UNIVERSE"]
-TILE_KINDS = {"recover": "TK_RECOVER", "reset": "TK_RESET", "accel": "TK_ACCEL", "decel": "TK_DECEL", "hint": "TK_HINT"}
+TILE_KINDS = {"recover": "TK_RECOVER", "reset": "TK_RESET", "accel": "TK_ACCEL", "decel": "TK_DECEL", "hint": "TK_HINT",
+              "stall": "TK_STALL", "drag": "TK_DRAG", "goal": "TK_GOAL"}
 ASSET_RE = re.compile(r"^(?:[A-Z0-9]{1,6}\\)?[A-Z0-9]{1,8}\.[A-Z0-9]{1,3}$")
 TEXT_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'!?-:/&+")
 
@@ -135,8 +136,8 @@ def load(path):
     if need == 0:
         fail("at least one trick must be required to clear the stage")
     tl = st["tiles"]
-    if not (isinstance(tl, list) and len(tl) == NTILE):
-        fail("tiles must list exactly %d floor tiles" % NTILE)
+    if not (isinstance(tl, list) and 1 <= len(tl) <= NTILE):
+        fail("tiles must list 1..%d floor tiles" % NTILE)
     for i, t in enumerate(tl):
         tag = "tile %d" % (i + 1)
         if not isinstance(t, dict) or t.get("kind") not in TILE_KINDS:
@@ -234,7 +235,7 @@ def emit(stages):
         A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
         A("};")
         rows = ["{%d, %d, %s}" % (t["s"], t["lat"], TILE_KINDS[t["kind"]]) for t in st["tiles"]]
-        A("static const tile_t ST%d_TILE[NTILE] = {" % n)
+        A("static const tile_t ST%d_TILE[%d] = {" % (n, len(st["tiles"])))
         A("    " + ",\n    ".join(", ".join(rows[j:j + 3]) for j in range(0, len(rows), 3)))
         A("};")
     A("")
@@ -251,7 +252,7 @@ def emit(stages):
         A("      %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, cs(a["floor"]), cs(a["props"])))
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
-        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %s, %d }," % (n, n, len(st["tricks"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc)))
+        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d }," % (n, n, len(st["tricks"]), len(st["tiles"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc)))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"

@@ -820,3 +820,25 @@ music or movie files):
 - Not verified: the on-screen scenery (the PSX build was not rebuilt or run), the angle sign and variant meaning,
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
+
+## 29. 2026-12-25 — M3: all 30 real stage 1 tile cells, kinds 3 and 14 decoded (eighth build)
+
+- Kinds 3 and 14 (traces `tl.txt`, `te2.txt`, `te.txt` + dispatch `0x80019b24`):
+  - 3 = `stall`: the walker stops about 50 frames at (9,2,0), then runs on at normal speed; `0x80015d80` sets
+    walk mode 1, state 1, timer 0 and zeroes `0x3ff4` (pending chain points), `0x3ffc` (banked chain bonus) and
+    `0x2e92`; SE 0xd, event 1.
+  - 14 = `drag`: speed drops to about 30% of the entry speed for about 45 frames ((6,2,1) 16.75 -> 4.5 u/f,
+    (0,0,5) 7.2 -> 2.25 u/f), then normal; `0x2e98` 1/2, `0x2e9a` 2/3 (3,2,1,0 after fast entry; 2,1,0 after
+    normal entry), `0x2cc0` 4/5, `0x80014bb0(4)`.
+  - Correction: the fade `0x2e94`, the timer freeze `0x2ecf`=1, SE 0xe and event 4 are kind 15 (lap end), not 14.
+- `stages/stage01.json` tiles = all 30 real board cells (T1 s/lat): 9 accel, 11 decel, 2 stall, 6 drag, 2 goal
+  (the old 10 entries keep their values).
+- Engine: `TK_STALL` (stand still 50 frames, 40 frame cooldown), `TK_DRAG` (speed x 30/100 for 45 frames, on
+  entering), `TK_GOAL` (marker only; our lap rule is the domino bump). `stage_t` gains `ntile`; tile loops use
+  `STAGES[stage].ntile`; `NTILE` is the 32 cap (JSON 1..32 tiles).
+- Host tests: the stage 1 rule checks 6, 7, 11 run on the clear lane `plat = -300` (the real drag cell (0,0,5) is
+  T1 397/0, at the start lane); new block 11b checks the 30 cells, the drag, the stall and the goal marker.
+  `node ds/tests/test_domino2.js` 308 pass 0 fail; `overlay_dis.py --selftest` OK; `--check` OK for six stages;
+  `stage_data.py --check` OK.
+- Not verified: the tiles on screen (no PSX build run), the meaning of `0x3ff4`/`0x3ffc` (read as chain points),
+  whether 3/14/15 are the manual's Reset/Recover/Hint tiles, STAGE06 tile values 6/7/8.

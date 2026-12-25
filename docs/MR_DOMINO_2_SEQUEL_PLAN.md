@@ -122,6 +122,16 @@ playthrough.
 - Stage 1 props: `scenery` in `stages/stage01.json` = the 24 overlay props (x, y, z, model, angle, variant);
   `stage_data.py` emits `scen_t ST1_SCEN[]`; `main.c` `draw_world()` draws them. Host test 297 pass, 0 fail.
 
+### 0.6 Seventh update (25 December 2026, same day): all 30 real stage 1 tile cells, kinds 3 and 14 decoded
+
+- Kinds 3 and 14 decoded (`docs/MR_DOMINO_2_PLAN.md` §29): 3 = `stall` (walker stops about 50 frames, then runs
+  on; `0x80015d80` zeroes the pending/banked chain points `0x3ff4`/`0x3ffc` and `0x2e92`, SE 0xd, event 1);
+  14 = `drag` (speed about 30% for about 45 frames: 16.75 -> 4.5 u/f after fast entry, 7.2 -> 2.25 u/f after
+  normal entry; `0x2e98` 1/2, `0x2e9a` 2/3, `0x2cc0` 4/5). The fade `0x2e94`, timer freeze `0x2ecf` and SE 0xe
+  of the sixth update belong to 15 (lap end), not 14.
+- `stages/stage01.json` tiles = all 30 real cells (9 accel, 11 decel, 2 stall, 6 drag, 2 goal). New engine kinds
+  `stall`, `drag` and `goal` (marker only); `stage_t.ntile`, `NTILE` 32 cap. Host test 308 pass, 0 fail.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)
@@ -275,7 +285,7 @@ like it. The table is the acceptance list; positions come from the ROM work in �
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
-| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **real tiles done: 9 accel + 1 decel cell of the 30 (NTILE=10)**; **24 real scenery props placed**; gadget props; table felt colours (`STAGEnn.DAT`) |
+| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **all 30 real tiles placed (9 accel, 11 decel, 2 stall, 6 drag, 2 goal; NTILE cap 32)**; **24 real scenery props placed**; gadget props; table felt colours (`STAGEnn.DAT`) |
 | 2 Shop Till You Drop | 7 | — | Rising/falling floor panels, freezer (cold/slow zone) | Official title; 7 tricks; shelf route matching the original |
 | 3 Grandpa's in the House | 5 | — | Family reaction chain (full combo changes the last reaction) | 5 tricks; face switches; route/stairs |
 | 4 Tripping in the Park | 5 | side area with extra switches | Optional side area, fire/ladder | Add 5 required + optional; side route |
@@ -538,7 +548,7 @@ no-code editor edits.
 
 | RE | Question | How | Blocks |
 |---|---|---|---|
-| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1: switches, tile number field (cell bits 19..22; 1 = accel, 2 = decel, 15 = lap end), 24 scenery props in `stage01.json`. All six overlays decode with `overlay_dis.py` (`--check` OK), but maps 2-6 have no board origins, so their switches/tiles stay ours. Left: kinds 3 and 14, the other 10 decel cells + goal cells (NTILE=10), the jama patrol (task slots at `0x800d3938`; see plan §28), stage 2-6 board origins, gadget prop indices | M3 (stage fidelity) |
+| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Done for stage 1: switches, tile number field (cell bits 19..22; 1 = accel, 2 = decel, 15 = lap end), 24 scenery props in `stage01.json`. All 30 stage 1 cells are in `stage01.json` (1 = accel, 2 = decel, 3 = stall, 14 = drag, 15 = goal marker); kinds 3 and 14 are decoded (plan §29). Left: the original's 3/14/15 versus the manual's Reset/Recover/Hint names, the jama patrol (task slots at `0x800d3938`; see plan §28), stage 2-6 board origins (their switches/tiles stay ours), gadget prop indices | M3 (stage fidelity) |
 | RE-2 | `STAGEnn.DAT` layout (runtime palette bank + tables) and "Clut Change" code | Parse the 42,048-byte file (starts with 16-bit colours: white then grey ramps) against the stage overlay's palette calls | S7 (palettes) |
 | RE-3 | Rival names for stages 2–6 in the ranking screen | Emulator screenshots of the original's ranking screen per stage, or locate the encoded name table | F2 (ranking) |
 | RE-4 | Jump/fall tiles (`gModifyJumpFromTile`, `InitFallRun`) | Observe the original in the emulator | S8 |

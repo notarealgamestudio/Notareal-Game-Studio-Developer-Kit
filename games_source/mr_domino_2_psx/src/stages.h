@@ -45,14 +45,14 @@ static const obs_def_t OBS[NSTAGE] = {
 
 /* stage 1: PHAT TONY'S CASINO */
 static const gad_t ST1_GAD[] = {
-    {"HIGH ROLLER", 2048, -200, 8, 70, 1}, {"ROULETTE SPIN", 3448, 150, 10, 70, 1},
-    {"DICE ROLL", 6624, 200, 6, 70, 1}, {"CHIP TOWER", 10224, -220, 30, 70, 1},
-    {"LUCKY DICE", 14024, 180, 7, 70, 1}
+    {"HIGH ROLLER", 2496, 100, 8, 70, 1}, {"ROULETTE SPIN", 6272, 50, 10, 70, 1},
+    {"DICE ROLL", 8480, 50, 6, 70, 1}, {"CHIP TOWER", 12800, 75, 30, 70, 1},
+    {"LUCKY DICE", 15200, 281, 7, 70, 1}
 };
 static const tile_t ST1_TILE[NTILE] = {
     {2880, 150, TK_RECOVER}, {3936, 171, TK_RESET}, {5984, -17, TK_HINT},
     {7136, 266, TK_ACCEL}, {10656, 50, TK_DECEL}, {11648, 222, TK_RECOVER},
-    {13664, 75, TK_RESET}, {14752, 352, TK_ACCEL}, {15000, -150, TK_RECOVER},
+    {13664, 75, TK_RESET}, {14752, 352, TK_ACCEL}, {9600, -180, TK_RECOVER},
     {5000, -250, TK_RECOVER}
 };
 

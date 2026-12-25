@@ -68,10 +68,13 @@ what is built and what is still open).
   (Stage 2 22112 units with the shelf climb; Stage 3 24416 units with the raised room floor; Stage 4 16000;
   Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours, apart from
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
-  props, actors, start, lane grid, anchors; `--check`, `--json`, `--selftest`), and stage 1 now starts at the
-  original's start (-1250, 0, -1750) and puts its first 8 floor tiles on the 8 decoded track anchor points
-  (tile kinds are ours; 2 more tiles fill NTILE=10). The original's switches are floor board cells (map, col,
-  row) and wait for the board cell to world table (open). The stage data lives in `stages/stage01.json`..
+  props, actors, start, lane grid, anchors; `--check`, `--json`, `--world`, `--selftest`), and stage 1 now
+  starts at the original's start (-1250, 0, -1750), puts its first 8 floor tiles on the 8 decoded track anchor
+  points (tile kinds are ours; 2 more tiles fill NTILE=10) and puts its 5 switches at the decoded cells: a board
+  cell is 100 units wide, `world_x = X0[map] + 100*col`, `world_z = Z0[map] - 100*row`, with the 11 map origins
+  in `BOARD_ORIGINS` (measured from the original in pcsx_rearmed; a lap with D-pad LEFT / RIGHT steering visits
+  every map). The switches are (s, lat) 2496/100, 6272/50, 8480/50, 12800/75, 15200/281 on the course; the
+  intruder position is still ours. The stage data lives in `stages/stage01.json`..
   `stage06.json` (card text, loop, assets, props, tricks, tiles, intruder, ranks, rivals); `tools/make_track.py`
   builds `src/tracks.h` from the JSON loops and `tools/stage_data.py` builds `src/stages.h` (STAGES, STn_GAD,
   STn_TILE, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the JSON and both have `--check`,

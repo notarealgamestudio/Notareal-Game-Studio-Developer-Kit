@@ -2,7 +2,7 @@
 """Decode a stage overlay STAGEnn.BIN of the original Mr. Domino from the owner's disc.
 
     python3 tools/overlay_dis.py <STAGE01.BIN> [--base 0x800C2000] [--switches] [--maps] [--props]
-                                 [--anchors] [--cells] [--json out.json] [--check] [--selftest]
+                                 [--anchors] [--world] [--cells] [--json out.json] [--check] [--selftest]
     python3 tools/overlay_dis.py --selftest         run the decoder on a synthetic overlay (no disc needed)
 
 The overlays are MIPS code + data loaded at 0x800C2000 (file offset = VA - base).  The EXE calls the
@@ -25,6 +25,13 @@ instruction stream before each jal, including its delay slot):
 The header holds the gadget/switch count (u32 at 0), the error strings and the count switch handler
 pointers; each handler stub is `j common; addiu s1, zero, K` and K is that switch's score value.
 
+Board cell -> world (stage 1, measured from the original running in pcsx_rearmed): a board cell is 100 x 100
+world units and world_x = X0[map] + 100 * col, world_z = Z0[map] - 100 * row (col grows +x, row grows -z).
+BOARD_ORIGINS holds the X0, Z0 of STAGE01's 11 boards, read from the original's world position register at
+every cell change during laps that visit maps 0..10 (no input, then LEFT / RIGHT steering at the junction
+cells; a held LEFT on an 8-step heading turns the walker off the base lane).  --world prints each switch
+and its world point; --switches prints it too when the map is in BOARD_ORIGINS.
+
 `--check` verifies the decoded stage against itself and exits non-zero on a failure.  No capstone and no
 disc files in the repo are needed.
 """
@@ -40,6 +47,20 @@ EXE_HELPERS = {
     0x8002cc50: "settings + lane grid",
 }
 GRID_FIELDS = ("x", "y", "z", "w", "dx", "dy", "dz", "w2", "next", "branch", "anchor", "pad")
+CELL = 100                       # world units per board cell (both axes)
+BOARD_ORIGINS = {                # STAGE01 map -> (X0, Z0): world x of col 0's centre, world z of row 0's centre
+    0: (-1450, -850), 1: (-1650, -50), 2: (-1450, 1450), 3: (-1450, 2250), 4: (-650, 2350),
+    5: (1350, 2150), 6: (1950, 1250), 7: (1850, 550), 8: (1350, -2150), 9: (-550, -2550),
+    10: (-1450, -2050),
+}
+
+
+def cell_world(map_no, col, row):
+    """World (x, z) of a floor board cell centre, or None when the map's origin is not measured."""
+    o = BOARD_ORIGINS.get(map_no)
+    if o is None:
+        return None
+    return o[0] + CELL * col, o[1] - CELL * row
 
 
 def s16(v):
@@ -223,8 +244,12 @@ class Overlay:
         for i in range(n):
             m, c, r, p = struct.unpack_from("<4h", self.data, tab + 8 * i)
             t = self.u16(tiles + 2 * i) if tiles is not None and tiles + 2 * i + 2 <= self.len else None
-            out.append({"index": i, "map": m, "col": c, "row": r, "tile": t,
-                        "score": self.stub_score(stubs[i]) if i < len(stubs) else None})
+            w = cell_world(m, c, r) if self.base == BASE else None
+            d = {"index": i, "map": m, "col": c, "row": r, "tile": t,
+                 "score": self.stub_score(stubs[i]) if i < len(stubs) else None}
+            if w is not None:
+                d["world"] = [w[0], w[1]]
+            out.append(d)
         return out
 
     def boards(self):
@@ -457,8 +482,10 @@ def selftest():
     assert h["count"] == 2 and h["stubs"] == [BASE + 0x300, BASE + 0x320], h
     assert [ov.stub_score(BASE + 0x300), ov.stub_score(BASE + 0x320)] == [100, 250]
     sw = ov.switches()
-    assert sw and sw[0] == {"index": 0, "map": 0, "col": 0, "row": 0, "tile": 9, "score": 100}, sw
+    assert sw and sw[0] == {"index": 0, "map": 0, "col": 0, "row": 0, "tile": 9, "score": 100, "world": [-1450, -850]}, sw
     assert sw[1]["map"] == 1 and sw[1]["tile"] == 36 and sw[1]["score"] == 250, sw
+    assert sw[0]["world"] == [-1450, -850] and sw[1]["world"] == [-1550, -50], sw
+    assert cell_world(7, 2, 1) == (2050, 450) and cell_world(10, 3, 2) == (-1150, -2250), "world origins"
     bd = ov.boards()
     assert len(bd) == 2 and bd[0]["w"] == 2 and bd[0]["h"] == 2 and bd[1]["cells_off"] == 0xA10, bd
     assert ov.props()[0]["x"] == -100 and ov.props()[0]["model"] == 7, ov.props()
@@ -469,7 +496,7 @@ def selftest():
     assert len(nodes) == 2 and nodes[0]["next"] == 1 and len(anchors) == 1 and anchors[0]["x"] == -50, (nodes, anchors)
     errs = ov.check()
     assert errs == [], errs
-    print("overlay_dis selftest: OK (header, stubs, switches, boards, props, actors, start, grid, anchors, check)")
+    print("overlay_dis selftest: OK (header, stubs, switches, boards, props, actors, start, grid, anchors, world, check)")
 
 
 def main():
@@ -502,10 +529,15 @@ def main():
         clean = {k: v for k, v in rep.items() if not k.startswith("_")}
         json.dump(clean, open(out, "w"), indent=1)
         print("wrote", out)
-    if "--switches" in args:
+    if "--switches" in args or "--world" in args:
         for s in rep["switches"] or []:
-            print("switch %d: map %d col %d row %d  tile %s  score %s" % (
-                s["index"] + 1, s["map"], s["col"], s["row"], s["tile"], s["score"]))
+            print("switch %d: map %d col %d row %d  tile %s  score %s%s" % (
+                s["index"] + 1, s["map"], s["col"], s["row"], s["tile"], s["score"],
+                "  world (%d, %d)" % tuple(s["world"]) if "world" in s else ""))
+    if "--world" in args:
+        for k in sorted(BOARD_ORIGINS):
+            print("board %2d: X0 %6d  Z0 %6d  (col 0 at x %d, row 0 at z %d, %d units a cell)" % (
+                k, BOARD_ORIGINS[k][0], BOARD_ORIGINS[k][1], BOARD_ORIGINS[k][0], BOARD_ORIGINS[k][1], CELL))
     if "--maps" in args:
         for b in rep.get("boards", []):
             print("map %2d: %2d x %2d = %3d cells @ file 0x%x" % (
@@ -520,14 +552,15 @@ def main():
         for i, a in enumerate(rep["anchors"] or []):
             print("anchor %d: (%6d,%4d,%6d) dir (%d,%d,%d) k1 0x%x scale %d" % (
                 i, a["x"], a["y"], a["z"], a["dx"], a["dy"], a["dz"], a["k1"], a["scale"]))
-    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--json", "--check")):
+    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--world", "--json", "--check")):
         h = rep["header"]
         print("base 0x%08x, %d bytes" % (base, len(data)))
         print("gadget count %d, stubs %s" % (h["count"], " ".join("0x%08x" % p for p in h["stubs"])))
         print("strings: %s" % " | ".join(s["text"] for s in h["strings"]))
         for s in rep["switches"] or []:
-            print("  switch %d: map %d col %d row %d tile %s score %s" % (
-                s["index"] + 1, s["map"], s["col"], s["row"], s["tile"], s["score"]))
+            print("  switch %d: map %d col %d row %d tile %s score %s%s" % (
+                s["index"] + 1, s["map"], s["col"], s["row"], s["tile"], s["score"],
+                " world (%d, %d)" % tuple(s["world"]) if "world" in s else ""))
         if rep.get("boards"):
             print("  %d floor boards, %d cells" % (len(rep["boards"]), sum(b["cell_count"] for b in rep["boards"])))
         if rep["start"]:

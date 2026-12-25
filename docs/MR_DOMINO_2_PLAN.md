@@ -706,3 +706,34 @@ music or movie files):
 - Docs: sequel plan §0.2, this section, README, nrknowledge `domino2-overlay-dis`, WP-9.1 notes, taskboard.
 - Not done: board cell -> world mapping (real switch s/lat), the anchor's role (tiles vs. other track marks),
   stage 1 tile kinds, real props/tiles from the 24-prop table, ROM rebuild.
+
+## 26. 2026-12-25 — M3: board cell -> world, stage 1's real switch positions (fifth build)
+
+- Board cell -> world, measured from the original running in pcsx_rearmed with a headless frontend that logged
+  world x/y/z, cell map/col/row and the pad every frame: `world_x = X0[map] + 100*col`, `world_z = Z0[map] -
+  100*row`; 100 units a cell, y from the floor heights. Board origins (X0, Z0): 0 (-1450,-850), 1 (-1650,-50),
+  2 (-1450,1450), 3 (-1450,2250), 4 (-650,2350), 5 (1350,2150), 6 (1950,1250), 7 (1850,550), 8 (1350,-2150),
+  9 (-550,-2550), 10 (-1450,-2050). The origins are not plain literal tables in the overlay, STAGE01.DAT or the
+  EXE; they come from the trace.
+- Routes seen in the trace: the no-input lap walks map0 col 2 rows 9..0, map1 (4,7)..(4,4)..(5,4)..(5,0), map2
+  col 3 rows 14..0, map3 diag (3,7)..(7,3), map4 row 4 cols 0..19, map5 diag (0,2)..(6,8), map6 col 0 rows 0..3
+  and stops at (6,0,3) (world 1950, 950) for about 160 frames before the lap restarts. Holding D-pad LEFT leaves
+  the lane at the junction cells (cell bit 31 with pad bit 0x8000): map4 row 4 to (19,2), map5 (0,0)..(8,8),
+  map6 col 2 rows 0..6, map7 col 4 rows 0..26, map8 diag (8,0)..(0,8), map9 (19,4)..(14,4)..(2,3) where it
+  stops. LEFT to map9 col 14 then RIGHT (cell bit 30 with pad bit 0x2000) climbs map9's diagonal to (10,0),
+  row 0 to (8,0).., map10 (8,5)..(3,0) (world -1150,-2050) and map0 (3,11) up col 3 into map1. `0x8001b9e0` does
+  the junction turn on the pad word `0x800b76fc` (LEFT 0x8000, RIGHT 0x2000, UP 0x1000, DOWN 0x4000, A/B/X/Y
+  0x20/0x40/0x10/0x80); the cell's direction bits 13..15 are the 8-step heading.
+- Switch world points and their T1 (s, lat) (nearest sample, signed lateral offset, rounded): (2,1,7) -> (-1350,
+  750) -> s 2496, lat 100; (4,19,3) -> (1250, 2050) -> 6272, 50; (7,2,1) -> (2050, 450) -> 8480, 50; (9,13,2) ->
+  (750, -2750) -> 12800, 75; (10,3,2) -> (-1150, -2250) -> 15200, 281. `stages/stage01.json` tricks become
+  HIGH ROLLER 2496/100, ROULETTE SPIN 6272/50, DICE ROLL 8480/50, CHIP TOWER 12800/75, LUCKY DICE 15200/281
+  (the old order kept; it is the switch table's score order 100/120/150/200/250).
+- The invented extra tile at (15000, -150) lay on the approach to the real LUCKY DICE switch; its recover kind
+  pulled the host bot off the switch lane and FAST missed arming it on lap 1. Moved to (9600, -180). The 8
+  anchor tiles keep their (s, lat); all tile kinds and the 2 extra tiles remain ours.
+- `tools/overlay_dis.py`: `BOARD_ORIGINS`, `cell_world(map, col, row)`, switch records carry `world`, new
+  `--world` option (also shown by `--switches` and the default report), docstring, selftest assertion.
+- Checks: `node ds/tests/test_domino2.js` 292 pass 0 fail; `overlay_dis.py --selftest` and `--check` OK.
+- Not done: stage 1 tile kinds, the intruder position, the 24 props / 4 actors placement in the engine, stages
+  2-6 overlays (other init layouts), ROM rebuild.

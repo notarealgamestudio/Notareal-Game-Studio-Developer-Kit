@@ -77,6 +77,20 @@ playthrough.
 - Tests: host test 292 checks (a new check runs `overlay_dis.py --selftest`), 0 failed. The intruder position
   and the stage 1 switch name checks follow the new data.
 
+### 0.3 Fourth update (25 December 2026, same day): board cell -> world, real stage 1 switches
+
+- Board cell -> world, read from the original in pcsx_rearmed (per-frame world position + cell + pad trace):
+  `world_x = X0[map] + 100*col`, `world_z = Z0[map] - 100*row`, 100 units a cell. Origins: map0 (-1450,-850),
+  1 (-1650,-50), 2 (-1450,1450), 3 (-1450,2250), 4 (-650,2350), 5 (1350,2150), 6 (1950,1250), 7 (1850,550),
+  8 (1350,-2150), 9 (-550,-2550), 10 (-1450,-2050). A plain lap walks maps 0-6; D-pad LEFT at the junction
+  cells (cell bit 31 + pad 0x8000) takes maps 7, 8, 9 and LEFT then RIGHT (cell bit 30 + pad 0x2000) adds map
+  10. `overlay_dis.py` carries the table (`BOARD_ORIGINS`, `cell_world()`, `--world`).
+- `stages/stage01.json` switches are now the real ones on the loop: HIGH ROLLER 2496/100, ROULETTE SPIN
+  6272/50, DICE ROLL 8480/50, CHIP TOWER 12800/75, LUCKY DICE 15200/281 (world points from the switch cells).
+  The invented extra tile at (15000,-150) moved to (9600,-180) so it no longer disturbs the approach to LUCKY
+  DICE. Tile kinds, the 2 extra tiles and the intruder position are still ours.
+- Tests: host test 292 pass, 0 fail; `overlay_dis.py --selftest` and `--check` OK.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)
@@ -230,7 +244,7 @@ like it. The table is the acceptance list; positions come from the ROM work in �
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
-| 1 Phat Tony's Casino | 5 | — | Real switch/gadget placement; runtime palette changes | 5th trick; true casino course; table felt colours (`STAGEnn.DAT`) |
+| 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; gadget props; table felt colours (`STAGEnn.DAT`) |
 | 2 Shop Till You Drop | 7 | — | Rising/falling floor panels, freezer (cold/slow zone) | Official title; 7 tricks; shelf route matching the original |
 | 3 Grandpa's in the House | 5 | — | Family reaction chain (full combo changes the last reaction) | 5 tricks; face switches; route/stairs |
 | 4 Tripping in the Park | 5 | side area with extra switches | Optional side area, fire/ladder | Add 5 required + optional; side route |
@@ -493,7 +507,7 @@ no-code editor edits.
 
 | RE | Question | How | Blocks |
 |---|---|---|---|
-| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Disassemble `STAGEnn.BIN` at 0x800C0000 (string/pointer header, capstone) and find tables near `InitializeGadget`; or read from pcsx_rearmed RAM snapshots | M3 (stage fidelity) |
+| RE-1 | Real switch/tile positions, gadget prop index lists, obstacle definitions per original stage | Done for stage 1 switches: `overlay_dis.py` decodes STAGE01.BIN and the board cell -> world rule and all 11 map origins come from a pcsx_rearmed trace (§0.3). Left: tile kinds (the 8 anchors are placed, kinds ours), obstacle/intruder definitions, stages 2-6 overlays (other init layouts), gadget prop indices | M3 (stage fidelity) |
 | RE-2 | `STAGEnn.DAT` layout (runtime palette bank + tables) and "Clut Change" code | Parse the 42,048-byte file (starts with 16-bit colours: white then grey ramps) against the stage overlay's palette calls | S7 (palettes) |
 | RE-3 | Rival names for stages 2–6 in the ranking screen | Emulator screenshots of the original's ranking screen per stage, or locate the encoded name table | F2 (ranking) |
 | RE-4 | Jump/fall tiles (`gModifyJumpFromTile`, `InitFallRun`) | Observe the original in the emulator | S8 |

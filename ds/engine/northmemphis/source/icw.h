@@ -14,6 +14,10 @@ void snd_vol(int ch, int vol);
 void snd_pitch(int ch, int hz);
 void snd_stop(int ch);
 void snd_master(int vol);
+void snd_mic_start(void *ring, u32 bytes, int hz);   // ARM7 microphone capture into a RAM ring (power-of-two bytes)
+void snd_mic_stop(void);
+u32 snd_mic_count(void);
+int snd_mic_state(void);
 void snd_input(void);
 #define soundEnable() snd_enable()
 #define soundPlaySample(d, f, n, hz, v, p, l, lp) snd_play_sample((d), (f), (n), (hz), (v), (p), (l), (lp))

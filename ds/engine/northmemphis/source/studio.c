@@ -1,10 +1,21 @@
 // MEMPHIS SIGIL: NORTH MEMPHIS - the Crypt Studio, behind the red door in Smokey City.
 // Top screen: the studio at night on the DS 3D hardware (one dark room, the control-room window, the red
-// RECORDING lamp and the CRYPT STUDIO sign on the wall). Bottom screen: the Memphis Sigil drum machine -
-// 8 rows x 16 steps, five patterns, four kits, 12 sounds synthesised at boot, the Korg M01 groove bank
-// and the 808 bass piano roll. The synth, project format and groove bank are the same files as the
+// RECORDING lamp and the CRYPT STUDIO sign on the wall). Bottom screen: the whole Memphis Sigil studio gear,
+// ten tabs, the same tools the Memphis rap records were cut on:
+//   SEQ  8 rows x 16 or 12 step grid, M01 grooves, swing, hat ROLL
+//   PAD  eight drum pads: sound, pitch and level per row, four drum kits
+//   808  bass roll, nine bass voices (808 bass sample, eight Black Bass voices), 808 decay
+//   MEL  melody roll (25 notes, 12 Crypt Keys voices, octave, 808 cowbell scale lock)
+//   SNG  song chain of up to 16 pattern slots (A-E)
+//   MIX  nine levels (eight rows + master), per-row mute/solo, Tape Dirt and Slapback sends, 12/8-bit grit
+//   FIL  eight .msig track slots on SD (fat:/MEMPHIS_SIGIL/PROJECTS), the same files the music ROM writes
+//   TPE  tape deck: CLEAN / WARM / WORN / RADIO / DEAD tape colours and screwed speed 100/85/75
+//   KEY  live instruments: Crypt Keys (12 voices), Black Bass (8 voices), Bone Sampler (12 pads), live REC
+//   VOC  DS microphone vocal takes: 4-bit IMA-ADPCM, trim, pitch, reverse, screwed speed, SD/RAM save
+// The synth, project format, keys, gear helpers, vocal codec and groove bank are the same files as the
 // Memphis Sigil music ROM (copied from ds/engine/sigil/source).
-// Sound goes through the town's ARM7 mailbox (snd.c): channels 0-7 carry the eight rows.
+// Sound goes through the town's ARM7 mailbox (snd.c): channels 0-7 carry the eight rows, 8 live keys,
+// 9 melody, 10 vocal take, 11 slapback echo, 12 Tape Dirt send, 14 Bone Sampler.
 #include "icw.h"
 #include <fat.h>
 #include <nds/arm9/dldi.h>
@@ -14,9 +25,13 @@
 #include "synth.h"
 #include "msig.h"
 #include "groove_bank.h"
+#include "gear.h"
+#include "keys.h"
+#include "voc.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 #include "fa_crypt_bin.h"
+#include "../../../shared/mailbox.h"
 
 #define C_BLK   RGB15(1, 1, 2)
 #define C_CHAR  RGB15(5, 5, 7)
@@ -26,22 +41,63 @@
 #define C_GOLD  RGB15(21, 17, 6)
 #define C_GOLDH RGB15(29, 25, 11)
 #define C_SILV  RGB15(20, 20, 23)
+#define C_RED   RGB15(24, 3, 3)
 #define C_WHITE RGB15(30, 30, 30)
 
+// ---------------------------------------------------------------- memory: the whole studio fits in the 3D game's RAM
 static Proj P;
-static int8_t wav[80000] __attribute__((aligned(32)));
+static int8_t wav[80000] __attribute__((aligned(32)));      // the tape-coloured drum sounds (WAV data for the ARM7)
+static int8_t clean[20000] __attribute__((aligned(32)));    // one clean rendered sound while the tape deck colours it
+static int8_t dirtpl[20000] __attribute__((aligned(32)));   // hot Tape Dirt copy of the sound being fired
 static int wavoff[SY_N];
-static int playing, step, acc, flash[8], editpat;
-static int view, selrow, grv;                               // view: 0 SEQ - 1 808 BASS - 2 TRACKS
-enum { V_SEQ, V_808, V_FILES };
-static int msg_t;
-static char msg[40];
-static u16 *fb;
-static int tSign, inited;
+#define KW 128
+#define BN 4200
+static int8_t kw[20][KW] __attribute__((aligned(32)));      // 12 Crypt Keys voices + 8 Black Bass voices
+static int8_t bone[12 * BN] __attribute__((aligned(32)));   // Bone Sampler: 12 one-shot found sounds
+
+// ---------------------------------------------------------------- studio state
+enum { V_SEQ, V_PAD, V_808, V_MEL, V_SNG, V_MIX, V_FILES, V_TAPE, V_KEY, V_VOC, V_N };
+static int view = V_SEQ, selrow, grv, editpat, playing, rec, step, acc, flash[8], msg_t, first_wrap;
+static int chainpos, vstep = -1, vpat;
+static int bass_decay = 2, mel_cb, melpage;                 // 808 decay (0 SHRT, 1 MID, 2 LONG); cowbell lock (0 off, 1 minor, 2 phrygian)
+static int row_mute, row_solo;                              // MIX mute / solo bit masks (live switches, not stored in v4)
+static int roll_on, roll_left, roll_vel, roll_acc;
+static char msg[48];
+static u16 *fb, *subfb;
+static int tSign, inited, leave_now;
 static unsigned rngs = 0x1234567;
+static int gx, gy, gdown, gheld;                            // pen: gdown = tap edge, gheld = pen still down, gx/gy = position
+static int voc_play;                                          // vocal take playing on channel 10 (VOC tab)
+static void room_draw(void);
+static void transport(int on);
+static void voc_leave(void);
+
+static void say(const char *s) { strncpy(msg, s, 47); msg[47] = 0; msg_t = 150; }
+static int rnd(void) { rngs ^= rngs << 13; rngs ^= rngs >> 17; rngs ^= rngs << 5; return rngs & 0x7fffffff; }
+static int cur_pp(void) { int pp = P.songmode ? P.chain[chainpos] : editpat; if (pp >= MS_PATS) pp = 0; return pp; }
+static int hit(int x, int y, int w, int h, int ax, int ay) { return ax >= x && ax < x + w && ay >= y && ay < y + h; }
+static void bframe(int x, int y, int w, int h, u16 col)
+{
+    fill_rect(fb, x, y, x + w, y + 1, col); fill_rect(fb, x, y + h - 1, x + w, y + h, col);
+    fill_rect(fb, x, y, x + 1, y + h, col); fill_rect(fb, x + w - 1, y, x + w, y + h, col);
+}
+// an on-screen button: draws itself and returns 1 on the frame the pen lands inside it
+static int btn(int x, int y, int w, int h, const char *lab, int on)
+{
+    int inside = hit(x, y, w, h, gx, gy) && gheld;
+    fill_rect(fb, x, y, x + w, y + h, on ? C_PURPH : inside ? C_CHAR2 : C_CHAR);
+    bframe(x, y, w, h, on ? C_GOLD : C_PURP);
+    draw_text_fit(fb, font_ui_bin, x + w / 2, y + (h - font_ui_bin[0]) / 2, lab, on ? C_GOLDH : C_SILV, w - 4);
+    return gdown && hit(x, y, w, h, gx, gy);
+}
+static void note_name(int midi, char *o)
+{
+    static const char *const N[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    sprintf(o, "%s%d", N[midi % 12], midi / 12 - 1);
+}
 
 static const uint8_t ROWPAN[8] = { 64, 64, 80, 40, 90, 100, 30, 64 };
-// the four drum kits (same order and numbers as kit/nrsigil.js KIT_LIST); row 7 is always the 808 bass
+// the four drum kits (same order and numbers as kit/nrsigil.js KIT_LIST); row 7 is always the bass
 static const uint8_t KIT_SND[4][8] = {
     { S_KICK808,   S_SNARE,  S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_RIM,  S_BASS808 },
     { S_KICKPUNCH, S_SNARE2, S_CLAP, S_CHAT, S_OHAT, S_RIM,     S_PERC, S_BASS808 },
@@ -49,6 +105,11 @@ static const uint8_t KIT_SND[4][8] = {
     { S_KICKPUNCH, S_SNARE,  S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_PERC, S_BASS808 }
 };
 static const char *const KIT_NAME[MS_KITS] = { "GRAVEYARD", "CASSETTE", "NORTHSIDE", "CLUB" };
+static const char *const KEY_NAME[12] = { "MINOR PIANO", "HAUNTED ORGAN", "CHOIR PAD", "COLD STRINGS", "DETUNED BELLS", "BLACK CANDLE", "CHAPEL CHOIR", "RADIO GHOST", "CHURCH ORGAN", "VINYL KEYS", "FOG PAD", "FUNK CLAV" };
+static const char *const BASSV_NAME[8] = { "SUB 808", "BLACK BASS", "REVEREND DRONE", "CASSETTE WOBBLE", "NORTH SQUARE", "DISTORTED LOW", "SERPENT FUNK", "GRAVEYARD GROWL" };
+static const char *const BONE_NAME[12] = { "CRACKLE", "RADIO", "CHOIR HIT", "BELL TOLL", "TAPE STOP", "DOOR CREAK", "WHISPER", "ORGAN STAB", "HORROR DRONE", "CANDLE HISS", "GHOST VOX", "CHAIN" };
+static const char *const TAPE_NAMES[5] = { "CLEAN", "WARM", "WORN", "RADIO", "DEAD" };
+static const char *const TAPE_DESC[5] = { "CLEAN HEAD - FULL RANGE", "WARM TAPE - ROLLED TOP", "WORN TAPE - DULL AND HISSY", "RADIO DUB - THIN AND NOISY", "DEAD TAPE - 4-BIT GHOST" };
 
 // ---------------------------------------------------------------- tracks: the same .msig files the music ROM writes
 // fat:/MEMPHIS_SIGIL/PROJECTS/SONG_001..008.msig - a track saved in the Memphis Sigil ROM loads here, and the
@@ -59,10 +120,6 @@ static int ramlen[MS_TRACKS];
 static char trkname[MS_TRACKS][16];
 static int trkused[MS_TRACKS];
 static int trkslot, sd_state;                               // sd_state: 0 untried, 1 SD works, -1 no SD
-static u16 *subfb;                                          // the bottom screen's own memory, for the on-screen keyboard
-static void say(const char *s);
-static void transport(int on);
-static void room_draw(void);
 static int sd_ok(void)
 {
     if (!sd_state) {
@@ -78,11 +135,7 @@ static int trk_read(const char *p, Proj *t)
     FILE *f = fopen(p, "rb"); if (!f) return 9;
     static uint8_t b[MS_SIZE + 16]; int n = fread(b, 1, sizeof b, f); fclose(f); return ms_unpack(t, b, n);
 }
-static void trk_name(int i, const Proj *t)
-{
-    trkused[i] = 1;
-    snprintf(trkname[i], 16, "%.15s", t->name);
-}
+static void trk_name(int i, const Proj *t) { trkused[i] = 1; snprintf(trkname[i], 16, "%.15s", t->name); }
 static void trk_scan(void)
 {
     for (int i = 0; i < MS_TRACKS; i++) {
@@ -95,13 +148,6 @@ static void trk_scan(void)
         }
         if (ramlen[i] && !ms_unpack(&t, ramtrk[i], ramlen[i])) trk_name(i, &t);
     }
-}
-static void after_load(void)
-{
-    if (P.kit >= MS_KITS) P.kit = 0;
-    P.tape = 0;                                                 // no tape deck in this room yet
-    int m = P.master; if (m > 127) m = 127;
-    snd_master(m);
 }
 static void trk_save(int n)
 {
@@ -118,6 +164,7 @@ static void trk_save(int n)
     remove(bak); rename(p, bak); if (rename(tmp, p)) { say("SD WRITE ERROR"); return; }
     say("SAVED TO SD");
 }
+static void after_load(void);
 static void trk_load(int n)
 {
     transport(0);
@@ -148,21 +195,197 @@ static void rename_track(void)
     }
 }
 
-static int rnd(void) { rngs ^= rngs << 13; rngs ^= rngs >> 17; rngs ^= rngs << 5; return rngs & 0x7fffffff; }
-static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msg_t = 150; }
+// ---------------------------------------------------------------- gear: grit, keys, tape deck, Bass, melody, sequencer
+static void apply_grit(int8_t *d, int n)
+{
+    if (!P.grit_mode) return;
+    int prev = 0;
+    for (int i = 0; i < n; i++) { int v = d[i]; if (!(i & 1)) prev = gear_grit_quant(v, P.grit_mode); d[i] = (int8_t)prev; }   // quantise + 11025 Hz sample-and-hold
+}
+static void keys_init(void)
+{   keys_build(kw);
+    for (int id = 0; id < 12; id++)
+    {   SyRng q = { 0xB0E5u + id * 7919u }; uint32_t p1 = 0, p2 = 0; int lp = 0, px = 0, e = 32767; int8_t *o = bone + id * BN;
+        for (int i = 0; i < BN; i++)
+        {   int v = 0, nz = sy_noise(&q), fade = (BN - i) * 32767 / BN, rise = i * 32767 / BN, sw = i < BN / 2 ? rise * 2 : fade * 2; if (sw > 32767) sw = 32767;
+            switch (id)
+            {   case 0: v = (i % 53 == 0 || (nz & 255) < 3) ? ((nz >> 6) * 3) : (nz >> 9); v = (int)((int64_t)v * fade >> 15) * 2; break;
+                case 1: lp += (nz - lp) >> 2; p1 += sy_inc(1000 << 8); v = (lp >> 1) + (sy_osc(p1) >> 4); v = (int)((int64_t)v * sw >> 15); break;
+                case 2: p1 += sy_inc(220 << 8); p2 += sy_inc(223 << 8); v = (sy_osc(p1) + sy_osc(p2) + sy_osc(p1 * 2) / 2 + sy_osc(p2 * 3) / 3) / 2; v = (int)((int64_t)v * e >> 15); e = e * 32752 >> 15; break;
+                case 3: p1 += sy_inc(262 << 8); p2 += sy_inc(655 << 8); v = (int)(((int64_t)sy_osc(p1) * 2 + sy_osc(p2)) * e >> 15) / 2; e = e * 32762 >> 15; break;
+                case 4: p1 += sy_inc((int)((int64_t)fade * 300 >> 15) << 8) + 1; v = ((p1 >> 24) < 128 ? 12000 : -12000); v = (int)((int64_t)v * fade >> 15); break;
+                case 5: p1 += sy_inc((90 + (sy_osc(i << 20) >> 11) + (i >> 7)) << 8); v = ((p1 >> 24) - 128) * 90; v += nz >> 5; v = (int)((int64_t)v * sw >> 15); break;
+                case 6: { int hp = nz - px; px = nz; lp += (hp - lp) >> 1; v = (int)((int64_t)lp * sw >> 15); break; }
+                case 7: p1 += sy_inc(196 << 8); p2 += sy_inc(294 << 8); v = ((p1 >> 31) ? 9000 : -9000) + ((p2 >> 31) ? 6000 : -6000); v = (int)((int64_t)v * e >> 15); e = e * 32700 >> 15; break;
+                case 8: p1 += sy_inc(55 << 8); p2 += sy_inc(58 << 8); v = ((p1 >> 24) - 128) * 80 + ((p2 >> 24) - 128) * 80; v = (int)((int64_t)v * sw >> 15); break;
+                case 9: { int hp = nz - px; px = nz; v = (int)((int64_t)hp * fade >> 15) >> 1; break; }
+                case 10: p1 += sy_inc((330 + (sy_osc(i << 21) >> 10)) << 8); p2 += sy_inc(990 << 8); v = (sy_osc(p1) + sy_osc(p2) / 3 + (nz >> 4)); v = (int)((int64_t)v * sw >> 15); break;
+                default: { int g = ((i >> 9) & 3) ? 0 : 1; if (g && (i & 511) == 0) e = 32767; p1 += sy_inc(2200 << 8); v = (int)(((int64_t)(nz >> 1) + sy_osc(p1)) * (g ? e : 0) >> 15); e = e * 32600 >> 15; break; }
+            }
+            o[i] = (int8_t)sy_sat(v >> 8);
+        }
+    }
+    DC_FlushRange(kw, sizeof kw); DC_FlushRange(bone, sizeof bone);
+}
+static void keys_refresh(void)
+{
+    keys_init();
+    if (P.grit_mode) { apply_grit((int8_t *)kw, sizeof kw); apply_grit(bone, sizeof bone); DC_FlushRange(kw, sizeof kw); DC_FlushRange(bone, sizeof bone); }
+}
+static void tape_apply(int fx)
+{   // per tape mode: lowpass, quantise bits, drive (x16), soft-clip knee, hiss bits, wow/flutter depth (samples) and cycle speed
+    static const uint8_t lp[5] = { 255, 150, 110, 70, 90 }, bits[5] = { 8, 8, 6, 5, 4 }, gain[5] = { 16, 22, 26, 18, 34 };
+    static const uint8_t clip[5] = { 127, 92, 78, 70, 60 }, hiss[5] = { 0, 1, 2, 3, 4 }, wob[5] = { 0, 4, 10, 6, 26 };
+    static const uint32_t wob_inc[5] = { 0, 780000u, 1170000u, 520000u, 1450000u };
+    P.tape = (uint8_t)fx;
+    for (int i = 0; i < SY_N; i++)
+    {   int n = SY_LEN[i], y = 0; int8_t *d = wav + wavoff[i];
+        sy_render(i, clean);                                     // clean render, then the tape deck colours it on the way into wav
+        SyRng r = { 0x7A9E1234u + (uint32_t)i * 977u }; uint32_t ph = 0;
+        for (int k = 0; k < n; k++)
+        {   int pos = k; if (wob[fx]) { ph += wob_inc[fx]; pos += (int)((int64_t)sy_lut[ph >> 24] * wob[fx] >> 15); if (pos < 0) pos = 0; if (pos >= n) pos = n - 1; }
+            int v = clean[pos]; v = (v * gain[fx]) >> 4;
+            if (fx) { int t = clip[fx]; v = v > t ? t + (v - t) / 4 : v < -t ? -t + (v + t) / 4 : v; }   // soft-clip saturation
+            y += ((v - y) * lp[fx]) >> 8; v = fx ? y : v;
+            if (fx) v += sy_noise(&r) >> (15 - hiss[fx]);   // gentle tape hiss floor
+            if (v > 127) v = 127; if (v < -128) v = -128;
+            v &= ~((1 << (8 - bits[fx])) - 1); d[k] = (int8_t)v;
+        }
+    }
+    apply_grit(wav, 80000);
+    DC_FlushRange(wav, sizeof wav);
+    keys_refresh();
+}
+static void gear_refresh(void) { tape_apply(P.tape); }
+
+static int key_hz(int m) { int s = m - 60, oct = 0; while (s >= 12) { s -= 12; oct++; } while (s < 0) { s += 12; oct--; } int hz = (33489 * SY_SEMI_Q8[s]) >> 8; return oct >= 0 ? hz << oct : hz >> -oct; }
+
+// live instruments (KEYS tab): Crypt Keys, Black Bass and the Bone Sampler
+static int kmode, kvoice[2], koct[2] = { 4, 2 }, keyhold = -1, bpitch;
+static const uint8_t WKEY[8] = { 0, 2, 4, 5, 7, 9, 11, 12 }, BKEY_AT[5] = { 1, 2, 4, 5, 6 }, BKEY_SEMI[5] = { 1, 3, 6, 8, 10 };
+static void bass_fire(int semis, int vel);
+static void mel_fire(int m);
+static int kenv_on, kenv_t, kenv_rel, kenv_perc, kenv_v;
+static int bass_stop, mel_stop;
+static void key_on(int semis)
+{   int m = 12 * (koct[kmode] + 1) + semis, v = kmode ? 12 + kvoice[1] : kvoice[0]; kenv_on = 1; kenv_t = 0; kenv_rel = 0; kenv_v = 0;
+    kenv_perc = kmode ? 1 : (kvoice[0] == 0 || kvoice[0] == 4 || kvoice[0] == 9 || kvoice[0] == 11);
+    snd_sample_ch(8, kw[v], KW, 0, key_hz(m) * gear_speed_pct(P.screwed_speed) / 100, 15, 64, 1);
+    if (rec && playing)
+    {   int pp = cur_pp(), s = step; if (s < 0 || s >= MS_STEPS) return;
+        if (kmode == 0) { int n = m - 12 * (P.meloct + 1); if (n >= 0 && n < MS_MEL) { P.mel[pp][s] = (uint8_t)n; P.melv = (uint8_t)kvoice[0]; } }   // KEYS -> melody
+        else if (kmode == 1) { int n = m - P.bassnote; if (n >= 0 && n <= 12) { P.pat[pp][7][s] = 100; P.note[pp][s] = (uint8_t)n; } } }                    // BASS -> row 7
+}
+static void keys_env(void)
+{
+    if (kenv_on) { kenv_t++; int v = kenv_t < 5 ? kenv_t * 20 : 100; if (kenv_perc && kenv_t >= 5) { v = 100 - (kenv_t - 5) * 100 / 70; if (v < 0) v = 0; } kenv_v = v; snd_vol(8, v); }
+    else if (kenv_rel > 0) { kenv_rel--; snd_vol(8, kenv_v * kenv_rel / 8); if (!kenv_rel) snd_stop(8); }
+}
+static void keys_stop(void) { if (keyhold >= 0) { kenv_on = 0; kenv_rel = 8; keyhold = -1; } }
+
+static void bass_fire(int semis, int vel)
+{
+    int m = semis + SY_ROOT_MIDI; if (vel > 127) vel = 127; if (P.bassv >= 8) return;
+    snd_sample_ch(7, kw[12 + P.bassv], KW, 0, key_hz(m) * gear_speed_pct(P.screwed_speed) / 100, vel, 64, 1);
+    bass_stop = bass_decay == 0 ? 8 : bass_decay == 1 ? 14 : 21;
+}
+// the melody layer: one voice on channel 9, so it never steals the bass or the live keys; mel_cb = 808 cowbell scale lock
+static void mel_fire(int m)
+{
+    int spd = gear_speed_pct(P.screwed_speed);
+    if (mel_cb) { int hz = sy_rate(m - 60) * spd / 100; if (hz < 200) hz = 200; snd_sample_ch(9, wav + wavoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, 105, 74, 0); mel_stop = 34; return; }
+    int v = P.melv > 11 ? 0 : P.melv; snd_sample_ch(9, kw[v], KW, 0, key_hz(m) * spd / 100, 105, 74, 1); mel_stop = 16;   // loop the 128-sample cycle until mel_stop stops it
+}
+
+// slapback echo + Tape Dirt sends (MIX tab): two repeats on channel 11, an overdriven copy of the sound on channel 12
+typedef struct { uint8_t row, vel; int8_t semis; uint16_t frames; } Echo;
+#define NECHO 32
+static Echo echoes[NECHO];
+static int necho;
+static void echo_add(int row, int vel, int semis, int ticks)
+{
+    if (necho >= NECHO || vel < 1) return;
+    Echo *e = &echoes[necho++]; e->row = (uint8_t)row; e->vel = (uint8_t)vel; e->semis = (int8_t)semis;
+    int f = (ticks * 75 + P.bpm) / (2 * P.bpm); e->frames = (uint16_t)(f < 1 ? 1 : f);
+}
+static void echo_play(int row, int vel, int semis)
+{
+    int s = P.snd[row]; if (s >= SY_N) s = 0;
+    int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
+    snd_sample_ch(11, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, vel, ROWPAN[row], 0);    // channel 11 = slapback echo bus
+}
+static void dirt_send(int row, int s, int hz, int vol)
+{
+    int n = SY_LEN[s] & ~3; const int8_t *c = wav + wavoff[s];
+    for (int k = 0; k < n; k++) { int v = c[k] * 2; v = v > 80 ? 80 + (v - 80) / 4 : v < -80 ? -80 + (v + 80) / 4 : v; dirtpl[k] = (int8_t)(v > 127 ? 127 : v < -128 ? -128 : v); }
+    DC_FlushRange(dirtpl, (u32)n);
+    snd_sample_ch(12, dirtpl, (u32)n, 0, hz, vol, ROWPAN[row], 0);                    // channel 12 = Tape Dirt aux send
+}
+static void fire(int row, int vel, int semis)
+{
+    if ((row_mute >> row) & 1) return; if (row_solo && !((row_solo >> row) & 1)) return;
+    int s = P.snd[row]; if (s >= SY_N) s = 0;
+    int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
+    int v = vel * P.vol[row] / 127; if (v > 127) v = 127;
+    if (row == 7 && P.bassv < 8) { bass_fire(semis, v); flash[row] = 10; return; }
+    if (row == 3) snd_stop(4);                                   // closed hat chokes the open hat
+    snd_sample_ch(row, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, v, ROWPAN[row], 0);
+    if (row == 7) bass_stop = P.bassv < 8 ? 0 : bass_decay == 0 ? 10 : bass_decay == 1 ? 22 : 0;   // 808 decay
+    int d = gear_send_dirt(P.row_fx_send[row]), e = gear_send_echo(P.row_fx_send[row]);
+    if (d) dirt_send(row, s, hz, (v * d + 9) / 18);
+    if (e) { echo_add(row, (v * e + 9) / 18, semis, 19); echo_add(row, (v * e + 18) / 36, semis, 37); }   // slapback: two repeats
+    flash[row] = 10;
+}
+static void trig_step(int pp, int st)
+{
+    for (int r = 0; r < 8; r++) { int v = P.pat[pp][r][st]; if (v) fire(r, v, r == 7 ? P.note[pp][st] + (P.bassnote - SY_ROOT_MIDI) : 0); }
+    { int m = P.mel[pp][st]; if (m != MS_MEL_REST && m < MS_MEL) mel_fire(12 * (P.meloct + 1) + m); }   // the melody layer, channel 9
+}
+static void transport(int on)
+{
+    if (on) { step = gear_steps(P.grid_mode) - 1; acc = 0; chainpos = 0; first_wrap = 1; roll_left = 0; necho = 0; vstep = -1; playing = 1; }
+    else { playing = 0; for (int c = 0; c < 15; c++) snd_stop(c); keyhold = -1; kenv_on = 0; kenv_rel = 0; roll_left = 0; necho = 0; vstep = -1; voc_play = 0; bass_stop = 0; mel_stop = 0; }
+}
+// one call per frame: tempo is 900/bpm frames a 16th (same 96 PPQ as the music ROM), 1200/bpm in the 12-step triplet grid
+static void seq_frame(void)
+{
+    for (int i = 0; i < necho; ) { if (--echoes[i].frames == 0) { echo_play(echoes[i].row, echoes[i].vel, echoes[i].semis); echoes[i] = echoes[--necho]; } else i++; }
+    if (roll_left > 0) { roll_acc += P.bpm; int gap = P.grid_mode ? 600 : 450; while (roll_left > 0 && roll_acc >= gap) { roll_acc -= gap; fire(3, roll_vel * 3 / 4, 0); roll_left--; } }
+    if (!playing) return;
+    int sw = P.grid_mode ? 0 : P.swing * 900 / 24;
+    acc += P.bpm;
+    int need = (P.grid_mode ? 1200 : 900) + ((step & 1) ? -sw : sw);
+    if (acc < need) return;
+    acc -= need;
+    int ns = gear_steps(P.grid_mode);
+    if (++step >= ns) { step = 0; if (P.songmode && P.chainlen) { if (!first_wrap) { if (++chainpos >= P.chainlen) chainpos = 0; } } first_wrap = 0; }
+    if (chainpos >= P.chainlen) chainpos = 0;
+    int pp = cur_pp();
+    vstep = step; vpat = pp;
+    trig_step(pp, step);
+    if (roll_on && P.pat[pp][3][step]) { roll_left = 3; roll_vel = P.pat[pp][3][step]; roll_acc = 0; }
+}
+
+// ---------------------------------------------------------------- drums info / project defaults
 static void kit_apply(int k) { if (k < 0 || k >= MS_KITS) k = 0; P.kit = (uint8_t)k; for (int r = 0; r < 8; r++) P.snd[r] = KIT_SND[k][r]; }
 static void set_bpm(int b) { if (b < 40) b = 40; if (b > 240) b = 240; P.bpm = (uint16_t)b; }
 
-// The first pattern is the 808 / snare / clap backbeat of the music ROM; patterns C-E start as M01 grooves.
+// The first two patterns are the 808 / snare / clap backbeat with a minor Crypt Keys melody; patterns C-E start as M01 grooves.
 static void default_project(void)
 {
     memset(&P, 0, sizeof P);
     strcpy(P.name, "CRYPT SESSION");
-    P.bpm = 92; P.swing = 3; P.master = 110; P.npat = MS_PATS; P.bassnote = 33; P.tape = 0; P.bassv = 0xFF;
-    memset(P.mel, MS_MEL_REST, sizeof P.mel);                   // no melody layer here yet: keep it empty for the music ROM
+    P.bpm = 92; P.swing = 3; P.master = 110; P.npat = MS_PATS; P.chainlen = 4; P.chain[0] = 0; P.chain[1] = 0; P.chain[2] = 1; P.chain[3] = 0; P.songmode = 0;
+    P.bassnote = 33; P.bassv = 0xFF; P.tape = 0; P.kit = 0; P.melv = 0; P.meloct = 4;
+    memset(P.mel, MS_MEL_REST, sizeof P.mel);
+    P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0;
+    P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send);
+    bass_decay = 2; mel_cb = 0; roll_on = 0; row_mute = 0; row_solo = 0; melpage = 0;
     kit_apply(0);
     for (int r = 0; r < 8; r++) { P.vol[r] = 100; P.pitch[r] = 0; }
     P.vol[0] = 118; P.vol[3] = 80; P.vol[5] = 70; P.vol[7] = 115;
+    {   static const uint8_t mel0[16] = { 12, 255, 255, 15, 255, 19, 255, 255, 17, 255, 255, 12, 255, 255, 255, 255 };
+        for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) P.mel[p][s] = mel0[s]; }
     static const uint8_t kA[16] = { 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0 }, kB[16] = { 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,1 };
     for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) {
         const uint8_t *k = p ? kB : kA; if (k[s]) P.pat[p][0][s] = s == 0 ? 127 : 100;
@@ -177,6 +400,7 @@ static void default_project(void)
     for (int p = 2; p < MS_PATS; p++) for (int r = 0; r < 8; r++) for (int s = 0; s < 16; s++) P.pat[p][r][s] = GRV[(p * 7 + 1) % GRV_N][r][s];
     for (int s = 0; s < 16; s++) P.pat[2][7][s] = 0;
     for (int p = 3; p < MS_PATS; p++) for (int s = 0; s < 16; s++) P.pat[p][7][s] = 0;
+    tape_apply(0);
 }
 static void load_groove(void)
 {
@@ -197,212 +421,472 @@ static void rand_pattern(int p)
         if (rnd() % 5 == 0) { static const uint8_t bn[7] = { 0, 0, 3, 5, 7, 10, 12 }; P.pat[p][7][s] = 100; P.note[p][s] = bn[rnd() % 7]; }
     }
 }
+static void after_load(void)
+{
+    if (P.tape > 4) P.tape = 0;
+    if (P.bassv > 7 && P.bassv != 0xFF) P.bassv = 0xFF;
+    if (P.kit >= MS_KITS) P.kit = 0;
+    if (P.melv > 11) P.melv = 0;
+    if (P.meloct < 2 || P.meloct > 5) P.meloct = 4;
+    if (P.vocal_slot != 255 && P.vocal_slot > 1) P.vocal_slot = 255;
+    if (P.vocal_rate_mode >= VOC_RATES) P.vocal_rate_mode = 0;
+    if (P.vocal_trim_start > 600) P.vocal_trim_start = 600;
+    if (P.vocal_trim_end > 600) P.vocal_trim_end = 600;
+    if (P.vocal_trim_end < P.vocal_trim_start) P.vocal_trim_end = P.vocal_trim_start;
+    if (P.vocal_pitch < -12) P.vocal_pitch = -12; if (P.vocal_pitch > 12) P.vocal_pitch = 12;
+    P.vocal_flags &= 0x1F;
+    if (P.grid_mode > 1) P.grid_mode = 0; if (P.grit_mode > 2) P.grit_mode = 0; if (P.screwed_speed > 2) P.screwed_speed = 0;
+    if (P.chainlen < 1) P.chainlen = 1; if (P.chainlen > 16) P.chainlen = 16;
+    for (int i = 0; i < 16; i++) if (P.chain[i] >= MS_PATS) P.chain[i] = 0;
+    if (P.npat == 0 || P.npat > MS_PATS) P.npat = MS_PATS;
+    int m = P.master; if (m > 127) m = 127;
+    snd_master(m);
+    gear_refresh();
+}
 
-// ---------------------------------------------------------------- sequencer (one frame at a time, like the town music)
-// 900 / bpm frames for a 16th at 60 Hz = the same tempo as the music ROM's timer (bpm * 8/5 ticks a second, 24 a 16th).
-static void fire(int row, int vel, int semis)
+// ---------------------------------------------------------------- VOC: DS mic vocal take (polled ARM7 mic capture, 4-bit IMA-ADPCM, channel 10 playback)
+// A take is six seconds at most (48,000 samples at 8 kHz); the encoded take is 516 bytes per 1024 samples.
+#define VO_RING 2048
+#define VOC_SECONDS 6
+#define VC_MAXSAMP 48000
+#define VC_MAXBYTES 25000
+static int8_t voc_ring[VO_RING] __attribute__((aligned(32)));
+static uint8_t voc_buf[VC_MAXBYTES + 256] __attribute__((aligned(32)));
+static uint8_t voc_ram[VC_MAXBYTES + 256];                    // RAM copy of take 1 (the run's own save)
+static int8_t voc_pcm[VC_MAXSAMP + 64] __attribute__((aligned(32)));
+typedef struct { uint8_t used, rate_mode; int8_t pitch; uint8_t flags; uint32_t nblocks, samples, crc; } VocSlot;
+static VocSlot vslot[2];
+static int voc_slot, voc_ram_slot = -1, voc_rec, voc_len, voc_wait, voc_playf;
+static uint32_t voc_samp, voc_rd, voc_limit;
+static VocEnc venc;
+static uint8_t voc_hist[64];
+static char voc_msg[40] = "HOLD REC AND SPEAK";
+static void voc_pump_frame(void);
+static void vsay(const char *s) { strncpy(voc_msg, s, 39); voc_msg[39] = 0; }
+static void voc_path(char *o, int s) { sprintf(o, "fat:/MEMPHIS_SIGIL/PROJECTS/TAKE_%d.voc", s + 1); }
+static int voc_hz(int mode, int pitch)
 {
-    int s = P.snd[row]; if (s >= SY_N) s = 0;
-    int hz = sy_rate(P.pitch[row] + semis);
-    int v = vel * P.vol[row] / 127; if (v > 127) v = 127;
-    if (row == 3) snd_stop(4);                                   // closed hat chokes the open hat
-    snd_sample_ch(row, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, v, ROWPAN[row], 0);
-    flash[row] = 10;
+    if (mode < 0 || mode >= VOC_RATES) mode = 0;
+    int hz = VOC_RATE[mode], s = pitch, oct = 0;
+    if (s < -12) s = -12; else if (s > 12) s = 12;
+    while (s >= 12) { s -= 12; oct++; }
+    while (s < 0) { s += 12; oct--; }
+    int r = (hz * SY_SEMI_Q8[s]) >> 8;
+    return oct >= 0 ? r << oct : r >> -oct;
 }
-static void trig_step(int pp, int st)
+static void voc_play_toggle(void)
 {
-    for (int r = 0; r < 8; r++) {
-        int v = P.pat[pp][r][st];
-        if (v) fire(r, v, r == 7 ? P.note[pp][st] + (P.bassnote - SY_ROOT_MIDI) : 0);
+    if (voc_play) { snd_stop(10); voc_play = 0; return; }
+    if (voc_len <= 0) { vsay("NOTHING RECORDED"); return; }
+    int n = voc_decode(voc_buf, voc_len, voc_pcm, VC_MAXSAMP);
+    if (voc_samp && (u32)n > voc_samp) n = (int)voc_samp;
+    int mode = P.vocal_rate_mode < VOC_RATES ? P.vocal_rate_mode : 0; int rate = VOC_RATE[mode];
+    int a = ((int)P.vocal_trim_start * rate / 10) & ~3, e = (int)P.vocal_trim_end * rate / 10;
+    if (e > n || P.vocal_trim_end >= 600) e = n;
+    e &= ~3;
+    if (a >= e) { vsay("TRIM RANGE EMPTY"); return; }
+    int count = e - a; int8_t *p = voc_pcm + a;
+    if (P.vocal_flags & 1) for (int i = 0; i < count / 2; i++) { int8_t t = p[i]; p[i] = p[count - 1 - i]; p[count - 1 - i] = t; }
+    apply_grit(p, count);
+    DC_FlushRange(p, (u32)count);
+    int hz = voc_hz(P.vocal_rate_mode, P.vocal_pitch);
+    if (P.screwed_speed == 1) hz = hz * 85 / 100; else if (P.screwed_speed == 2) hz = hz * 75 / 100;
+    if (count < 4) { vsay("TAKE TOO SHORT"); return; }
+    snd_sample_ch(10, p, (u32)count, 0, hz, 120, 64, 0);
+    voc_play = 1; voc_playf = (int)((u32)count * 60u / (u32)(hz > 0 ? hz : 1)) + 2;
+}
+static void voc_take_finish(const char *m)
+{
+    voc_len = voc_enc_finish(&venc); if (voc_len < 0) voc_len = venc.len;
+    voc_samp = venc.nsamples;
+    if (voc_samp == 0 || voc_len <= 0) { voc_len = 0; voc_samp = 0; vsay("NO MIC INPUT"); return; }
+    if (m) { vsay(m); return; }
+    int rate = VOC_RATE[P.vocal_rate_mode < VOC_RATES ? P.vocal_rate_mode : 0];
+    char b[32]; sprintf(b, "TAKE %d.%d S", (int)(voc_samp / (u32)rate), (int)(voc_samp % (u32)rate) * 10 / rate); vsay(b);
+}
+static void voc_rec_begin(void)
+{
+    if (voc_play) { snd_stop(10); voc_play = 0; }
+    int mode = P.vocal_rate_mode < VOC_RATES ? P.vocal_rate_mode : 0; int rate = VOC_RATE[mode];
+    voc_len = 0; voc_samp = 0; voc_rd = 0; voc_wait = 0; memset(voc_hist, 0, sizeof voc_hist);
+    voc_limit = (u32)rate * VOC_SECONDS; if (voc_limit > VC_MAXSAMP) voc_limit = VC_MAXSAMP;
+    voc_enc_init(&venc, voc_buf, VC_MAXBYTES);
+    snd_mic_start(voc_ring, VO_RING, rate);
+    voc_rec = 1; vsay("RECORDING - TAP REC TO STOP");
+}
+static void voc_rec_end(void)
+{
+    if (!voc_rec) return;
+    voc_pump_frame();
+    if (!voc_rec) return;
+    snd_mic_stop(); voc_rec = 0; voc_take_finish(NULL);
+}
+static void voc_pump_frame(void)
+{
+    if (voc_play) { if (--voc_playf <= 0) voc_play = 0; }
+    if (!voc_rec) return;
+    if (!snd_mic_state()) { if (++voc_wait > 30) { voc_rec = 0; snd_mic_stop(); vsay("NO MIC INPUT"); } return; }
+    voc_wait = 0;
+    DC_InvalidateRange(voc_ring, sizeof voc_ring);
+    u32 cnt = snd_mic_count();
+    while (voc_rd != cnt)
+    {   int8_t s = voc_ring[voc_rd & (VO_RING - 1)]; voc_rd++;
+        int a = s < 0 ? -s : s;
+        int bin = (int)(venc.nsamples * 64u / (voc_limit ? voc_limit : 1)); if (bin > 63) bin = 63;
+        if ((u32)a > voc_hist[bin]) voc_hist[bin] = (uint8_t)a;
+        if (!venc.overflow) voc_enc_feed(&venc, &s, 1);
+        if (venc.overflow) break;
     }
+    if (venc.nsamples >= voc_limit || venc.overflow) { snd_mic_stop(); voc_rec = 0; voc_take_finish(venc.overflow ? "TAKE FULL" : "TAKE COMPLETE"); }
 }
-static void transport(int on)
+static void voc_leave(void)
 {
-    if (on) { step = 15; acc = 0; playing = 1; }
-    else { playing = 0; for (int c = 0; c < 8; c++) snd_stop(c); }
+    if (voc_rec) voc_rec_end();
+    if (voc_play) { snd_stop(10); voc_play = 0; }
 }
-static int seq_tick_frame(void)
+// slot save: 0 saved to SD, 1 saved to RAM only (no SD), 2 nothing recorded, 4 take 2 needs an SD card, 5 SD write error
+static int voc_store_save(int s)
 {
-    if (!playing) return 0;
-    acc += P.bpm;
-    int sw = P.swing * 900 / 24;                                  // swing is in 96 PPQ ticks, 24 to a 16th
-    int need = 900 + ((step & 1) ? -sw : sw);
-    if (acc < need) return 0;
-    acc -= need;
-    step = (step + 1) & 15;
-    trig_step(editpat, step);
+    if (voc_len <= 0 || s < 0 || s > 1) return 2;
+    vslot[s].used = 1; vslot[s].rate_mode = P.vocal_rate_mode; vslot[s].pitch = P.vocal_pitch; vslot[s].flags = P.vocal_flags;
+    vslot[s].nblocks = (uint32_t)(voc_len / VOC_BBYTES); vslot[s].samples = voc_samp; vslot[s].crc = ms_crc(voc_buf, voc_len);
+    P.vocal_slot = (uint8_t)s;
+    int inram = 0;
+    if (s == 0) { memcpy(voc_ram, voc_buf, (size_t)voc_len); voc_ram_slot = 0; inram = 1; }
+    if (!sd_ok()) return inram ? 1 : 4;
+    char p[64], tmp[64]; voc_path(p, s); sprintf(tmp, "%s.tmp", p);
+    FILE *f = fopen(tmp, "wb"); if (!f) return 5;
+    uint8_t h[16]; memcpy(h, "VOC1", 4); h[4] = P.vocal_rate_mode; h[5] = (uint8_t)P.vocal_pitch; h[6] = P.vocal_flags; h[7] = 0;
+    for (int i = 0; i < 4; i++) { h[8 + i] = (uint8_t)(vslot[s].nblocks >> (8 * i)); h[12 + i] = (uint8_t)(vslot[s].samples >> (8 * i)); }
+    uint8_t cb[4]; for (int i = 0; i < 4; i++) cb[i] = (uint8_t)(vslot[s].crc >> (8 * i));
+    int ok = fwrite(h, 1, 16, f) == 16 && fwrite(voc_buf, 1, (size_t)voc_len, f) == (size_t)voc_len && fwrite(cb, 1, 4, f) == 4;
+    fclose(f);
+    if (!ok) { remove(tmp); return 5; }
+    remove(p); if (rename(tmp, p)) return 5;
+    return 0;
+}
+// slot load: 0 loaded, 1 empty, 2 bad crc
+static int voc_store_load(int s)
+{
+    if (s < 0 || s > 1) return 1;
+    char p[64]; voc_path(p, s);
+    if (sd_ok()) {
+        FILE *f = fopen(p, "rb");
+        if (f) {
+            uint8_t h[16], cb[4]; int ok = fread(h, 1, 16, f) == 16 && !memcmp(h, "VOC1", 4);
+            uint32_t nb = 0, sm = 0, cr = 0; int len = 0;
+            if (ok) {
+                for (int i = 0; i < 4; i++) { nb |= (uint32_t)h[8 + i] << (8 * i); sm |= (uint32_t)h[12 + i] << (8 * i); }
+                len = (int)nb * VOC_BBYTES;
+                if (nb == 0 || len > VC_MAXBYTES || sm > VC_MAXSAMP || h[4] >= VOC_RATES) ok = 0;
+                else ok = fread(voc_buf, 1, (size_t)len, f) == (size_t)len && fread(cb, 1, 4, f) == 4;
+            }
+            fclose(f);
+            if (ok) {
+                for (int i = 0; i < 4; i++) cr |= (uint32_t)cb[i] << (8 * i);
+                if (ms_crc(voc_buf, len) != cr) { vslot[s].used = 0; return 2; }
+                vslot[s].used = 1; vslot[s].rate_mode = h[4]; vslot[s].pitch = (int8_t)h[5]; vslot[s].flags = h[6]; vslot[s].nblocks = nb; vslot[s].samples = sm; vslot[s].crc = cr;
+                voc_len = len; voc_samp = sm; voc_slot = s;
+                P.vocal_slot = (uint8_t)s; P.vocal_rate_mode = vslot[s].rate_mode; P.vocal_pitch = vslot[s].pitch; P.vocal_flags = vslot[s].flags;
+                memset(voc_hist, 0x40, sizeof voc_hist);
+                return 0;
+            }
+        }
+    }
+    if (s == 0 && voc_ram_slot == 0 && vslot[0].used) {
+        int len = (int)vslot[0].nblocks * VOC_BBYTES;
+        if (len > 0 && len <= VC_MAXBYTES && vslot[0].samples <= VC_MAXSAMP && ms_crc(voc_ram, len) == vslot[0].crc) {
+            memcpy(voc_buf, voc_ram, (size_t)len);
+            voc_len = len; voc_samp = vslot[0].samples; voc_slot = 0;
+            P.vocal_slot = 0; P.vocal_rate_mode = vslot[0].rate_mode; P.vocal_pitch = vslot[0].pitch; P.vocal_flags = vslot[0].flags;
+            memset(voc_hist, 0x40, sizeof voc_hist);
+            return 0;
+        }
+    }
     return 1;
 }
 
-// ---------------------------------------------------------------- bottom screen
-static int hit(int x, int y, int w, int h, int ax, int ay) { return ax >= x && ax < x + w && ay >= y && ay < y + h; }
-static void btn(int x, int y, int w, int h, const char *lab, int on)
+static void switch_tab(int i)
 {
-    fill_rect(fb, x, y, x + w, y + h, on ? C_PURPH : C_CHAR);
-    fill_rect(fb, x, y, x + w, y + 1, on ? C_GOLD : C_PURP);
-    fill_rect(fb, x, y + h - 1, x + w, y + h, on ? C_GOLD : C_PURP);
-    fill_rect(fb, x, y, x + 1, y + h, on ? C_GOLD : C_PURP);
-    fill_rect(fb, x + w - 1, y, x + w, y + h, on ? C_GOLD : C_PURP);
-    draw_text_fit(fb, font_ui_bin, x + w / 2, y + (h - font_ui_bin[0]) / 2, lab, on ? C_GOLDH : C_SILV, w - 6);
+    if (view == V_KEY && i != V_KEY) keys_stop();
+    if (view == V_VOC && i != V_VOC) voc_leave();
+    view = i;
 }
-static void note_name(int midi, char *o)
+static void draw_tabs(void)
 {
-    static const char *const N[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    sprintf(o, "%s%d", N[midi % 12], midi / 12 - 1);
+    static const char *const tabn[V_N] = { "SEQ", "PAD", "808", "MEL", "SNG", "MIX", "FIL", "TPE", "KEY", "VOC" };
+    for (int i = 0; i < V_N; i++) if (btn(i * 25, 0, 25, 15, tabn[i], view == i)) switch_tab(i);
 }
+static int toast(void) { if (msg_t > 0) { draw_text_fit(fb, font_ui_bin, 128, 175, msg, C_GOLDH, 248); return 1; } return 0; }
+static const char *bass_label(void) { return P.bassv < 8 ? BASSV_NAME[P.bassv] : "808 SAMPLE"; }
+static int bv_idx(void) { return P.bassv < 8 ? (int)P.bassv : 8; }
+static void bv_set(int i) { P.bassv = i >= 8 ? 0xFF : (uint8_t)i; }
+
+// ---------------------------------------------------------------- bottom screen, drawn every frame (stylus controls react at once)
 static void draw_bottom(void)
 {
     char b[48];
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
-    btn(2, 0, 32, 15, "SEQ", view == V_SEQ);
-    btn(36, 0, 40, 15, "808", view == V_808);
-    if (view == V_SEQ) {
-        btn(78, 0, 32, 15, "KIT", 0);
-        draw_text_fit(fb, font_ui_bin, 146, 4, KIT_NAME[P.kit], C_GOLDH, 68);
-    } else if (view == V_808) {
-        btn(78, 0, 34, 15, "OCT-", 0); btn(114, 0, 34, 15, "OCT+", 0);
-        note_name(P.bassnote, b); draw_text(fb, font_ui_bin, 152, 4, b, C_GOLD);
-    } else {
-        draw_text_c(fb, font_ui_bin, 146, 4, "TRACKS", C_SILV);
-    }
-    btn(184, 0, 34, 15, "FILES", view == V_FILES);
-    btn(220, 0, 34, 15, "OUT", 0);
+    draw_tabs();
 
     if (view == V_FILES) {
-        draw_text(fb, font_ui_bin, 4, 21, "TRACK LIST", C_GOLD);
+        draw_text(fb, font_ui_bin, 4, 19, "TRACK LIST", C_GOLD);
         const char *st = sd_ok() ? "SD CARD" : "THIS RUN ONLY";
-        draw_text(fb, font_ui_bin, 252 - text_width(font_ui_bin, st), 21, st, sd_ok() ? C_SILV : C_GOLDH);
+        draw_text_fit(fb, font_ui_bin, 250, 19, st, sd_ok() ? C_SILV : C_GOLDH, 104);
     } else {
-    btn(2, 17, 50, 16, playing ? "STOP" : "PLAY", playing);
-    btn(54, 17, 18, 16, "-", 0);
-    sprintf(b, "%d BPM", P.bpm); draw_text_c(fb, font_ui_bin, 94, 21, b, C_GOLDH);
-    btn(118, 17, 18, 16, "+", 0);
-    for (int i = 0; i < MS_PATS; i++) { char l[2] = { (char)('A' + i), 0 }; btn(140 + i * 23, 17, 21, 16, l, editpat == i); }
+        if (btn(2, 17, 42, 16, playing ? "STOP" : "PLAY", playing)) transport(!playing);
+        if (btn(46, 17, 28, 16, "REC", rec)) { rec ^= 1; say(rec ? "REC ON - LIVE KEYS SAVE" : "REC OFF"); }
+        if (btn(76, 17, 16, 16, "-", 0)) set_bpm(P.bpm - 2);
+        sprintf(b, "%d", P.bpm); draw_text_c(fb, font_ui_bin, 110, 19, b, C_GOLDH);
+        if (btn(128, 17, 16, 16, "+", 0)) set_bpm(P.bpm + 2);
+        for (int i = 0; i < MS_PATS; i++) { char l[2] = { (char)('A' + i), 0 }; if (btn(146 + i * 22, 17, 21, 16, l, editpat == i)) editpat = i; }
     }
 
-    int cur = playing ? step : -1;
+    int pp = editpat, cur = (playing && vpat == pp) ? vstep : -1;
+
     if (view == V_SEQ) {
+        int ns = gear_steps(P.grid_mode), cw = P.grid_mode ? 18 : 14;
         for (int r = 0; r < 8; r++) {
             int y = 36 + r * 14;
             fill_rect(fb, 0, y, 30, y + 13, r == selrow ? C_PURPH : C_CHAR);
-            draw_text(fb, font_ui_bin, 2, y + 3, SY_SHORT[P.snd[r]], r == selrow ? C_GOLDH : C_SILV);
-            for (int s = 0; s < 16; s++) {
-                int x = 31 + s * 14, v = P.pat[editpat][r][s];
-                fill_rect(fb, x, y, x + 13, y + 13, v ? (v > 110 ? C_GOLDH : v > 75 ? C_GOLD : C_PURPH) : ((s >> 2) & 1 ? C_CHAR : C_CHAR2));
-                if (v) fill_rect(fb, x + 1, y + 12 - v * 10 / 127, x + 12, y + 13, C_BLK);
-                if (s == cur) {
-                    fill_rect(fb, x, y, x + 13, y + 1, C_WHITE); fill_rect(fb, x, y + 12, x + 13, y + 13, C_WHITE);
-                    fill_rect(fb, x, y, x + 1, y + 13, C_WHITE); fill_rect(fb, x + 12, y, x + 13, y + 13, C_WHITE);
+            draw_text_fit(fb, font_ui_bin, 15, y, SY_SHORT[P.snd[r]], r == selrow ? C_GOLDH : C_SILV, 27);
+            for (int s = 0; s < ns; s++) {
+                int x = 31 + s * cw, v = P.pat[pp][r][s];
+                fill_rect(fb, x, y, x + cw - 1, y + 13, v ? (v > 110 ? C_GOLDH : v > 75 ? C_GOLD : C_PURPH) : ((s >> 2) & 1 ? C_CHAR : C_CHAR2));
+                if (v) fill_rect(fb, x + 1, y + 12 - v * 10 / 127, x + cw - 2, y + 13, C_BLK);
+                if (s == cur) bframe(x, y, cw - 1, 13, C_WHITE);
+            }
+        }
+        if (gdown && gy >= 36 && gy < 148) {
+            int r = (gy - 36) / 14;
+            if (gx < 30) { selrow = r; fire(r, 110, r == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+            else {
+                int s = (gx - 31) / cw;
+                if (s >= 0 && s < ns) {
+                    int v = P.pat[pp][r][s];
+                    if (v) P.pat[pp][r][s] = 0;
+                    else { P.pat[pp][r][s] = r == 0 ? 127 : 105; fire(r, 105, r == 7 ? P.note[pp][s] + (P.bassnote - SY_ROOT_MIDI) : 0); }
+                    selrow = r;
                 }
             }
         }
+        if (btn(2, 152, 32, 16, "GRV-", 0)) { grv = (grv + GRV_N - 1) % GRV_N; load_groove(); }
+        if (btn(36, 152, 32, 16, "GRV+", 0)) { grv = (grv + 1) % GRV_N; load_groove(); }
+        sprintf(b, "M01 %02d", grv + 1); draw_text(fb, font_ui_bin, 72, 153, b, C_GOLD);
+        if (btn(114, 152, 44, 16, P.grid_mode ? "12TRP" : "16TH", P.grid_mode)) {
+            P.grid_mode ^= 1;
+            if (playing) { step = gear_steps(P.grid_mode) - 1; acc = 0; first_wrap = 1; }
+            say(P.grid_mode ? "12-STEP TRIPLET" : "16-STEP GRID");
+        }
+        if (btn(160, 152, 38, 16, "ROLL", roll_on)) { roll_on ^= 1; if (!roll_on) roll_left = 0; say(roll_on ? "ROLL ARMED" : "ROLL OFF"); }
+        if (btn(200, 152, 26, 16, "CLR", 0)) { memset(P.pat[pp], 0, sizeof P.pat[pp]); memset(P.note[pp], 0, 32); say("PATTERN CLEARED"); }
+        if (btn(228, 152, 26, 16, "RND", 0)) { rand_pattern(pp); say("NEW PATTERN"); }
+        if (btn(2, 171, 38, 16, "SWG-", 0)) { if (P.swing > 0) P.swing--; }
+        if (btn(42, 171, 38, 16, "SWG+", 0)) { if (P.swing < 10) P.swing++; }
+        sprintf(b, "SWG%d", P.swing); draw_text(fb, font_ui_bin, 84, 172, b, C_SILV);
+        if (msg_t > 0) draw_text_fit(fb, font_ui_bin, 188, 172, msg, C_GOLDH, 130);
+        else draw_text_fit(fb, font_ui_bin, 188, 172, "TAP CELLS TO SET STEPS", C_CHAR2, 130);
+    } else if (view == V_PAD) {
+        for (int i = 0; i < 8; i++) {
+            int x = 3 + (i & 3) * 63, y = 36 + (i >> 2) * 42;       // 36..76, 78..118
+            int on = flash[i] > 0 || i == selrow;
+            fill_rect(fb, x, y, x + 60, y + 40, flash[i] ? C_GOLD : on ? C_PURPH : C_CHAR);
+            bframe(x, y, 60, 40, C_GOLD);
+            draw_text_fit(fb, font_ui_bin, x + 30, y + 13, SY_SHORT[P.snd[i]], flash[i] ? C_BLK : C_GOLDH, 54);
+            sprintf(b, "%d", i + 1); draw_text(fb, font_ui_bin, x + 4, y + 3, b, C_SILV);
+            if (gdown && hit(x, y, 60, 40, gx, gy)) { selrow = i; fire(i, 118, i == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+        }
+        if (btn(3, 122, 42, 16, "KIT<", 0)) { kit_apply((P.kit + MS_KITS - 1) % MS_KITS); say(KIT_NAME[P.kit]); }
+        if (btn(211, 122, 42, 16, "KIT>", 0)) { kit_apply((P.kit + 1) % MS_KITS); say(KIT_NAME[P.kit]); }
+        draw_text_fit(fb, font_ui_bin, 128, 123, KIT_NAME[P.kit], C_GOLD, 158);
+        if (btn(3, 140, 38, 16, "SND-", 0)) { P.snd[selrow] = (P.snd[selrow] + SY_N - 1) % SY_N; fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+        if (btn(43, 140, 38, 16, "SND+", 0)) { P.snd[selrow] = (P.snd[selrow] + 1) % SY_N; fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+        if (btn(85, 140, 36, 16, "PIT-", 0)) { if (P.pitch[selrow] > -12) P.pitch[selrow]--; fire(selrow, 110, 0); }
+        if (btn(123, 140, 36, 16, "PIT+", 0)) { if (P.pitch[selrow] < 12) P.pitch[selrow]++; fire(selrow, 110, 0); }
+        if (btn(163, 140, 42, 16, "VOL-", 0)) { if (P.vol[selrow] > 8) P.vol[selrow] -= 4; }
+        if (btn(207, 140, 44, 16, "VOL+", 0)) { if (P.vol[selrow] < 123) P.vol[selrow] += 4; }
+        sprintf(b, "ROW %d %s P%+d V%d", selrow + 1, SY_NAME[P.snd[selrow]], P.pitch[selrow], P.vol[selrow]);
+        draw_text_fit(fb, font_ui_bin, 128, 159, b, C_GOLD, 248);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "TAP A PAD TO PLAY IT", C_CHAR2, 248);
     } else if (view == V_808) {
         for (int k = 12; k >= 0; k--) {
             int y = 36 + (12 - k) * 8, midi = P.bassnote + k;
             int blk = midi % 12 == 1 || midi % 12 == 3 || midi % 12 == 6 || midi % 12 == 8 || midi % 12 == 10;
             fill_rect(fb, 0, y, 30, y + 7, blk ? C_CHAR2 : C_SILV);
-            note_name(midi, b); draw_text(fb, font_ui_bin, 2, y, b, C_BLK);
+            if (!(k & 1)) { note_name(midi, b); draw_text(fb, font_ui_bin, 2, y, b, C_BLK); }
             for (int s = 0; s < 16; s++) {
-                int x = 31 + s * 14, on = P.pat[editpat][7][s] && P.note[editpat][s] == k;
+                int x = 31 + s * 14, on = P.pat[pp][7][s] && P.note[pp][s] == k;
                 fill_rect(fb, x, y, x + 13, y + 7, on ? C_GOLDH : blk ? C_CHAR : C_CHAR2);
                 if (s == cur) fill_rect(fb, x, y, x + 13, y + 1, C_WHITE);
             }
         }
-    } else {
+        if (gdown && gy >= 36 && gy < 140 && gx >= 31) {
+            int k = 12 - (gy - 36) / 8, s = (gx - 31) / 14;
+            if (P.pat[pp][7][s] && P.note[pp][s] == k) P.pat[pp][7][s] = 0;
+            else { P.pat[pp][7][s] = 105; P.note[pp][s] = (uint8_t)k; fire(7, 105, k + (P.bassnote - SY_ROOT_MIDI)); }
+        }
+        if (btn(2, 143, 36, 16, "OCT-", 0)) { if (P.bassnote > 21) P.bassnote -= 12; }
+        if (btn(40, 143, 36, 16, "OCT+", 0)) { if (P.bassnote < 57) P.bassnote += 12; }
+        note_name(P.bassnote, b); draw_text(fb, font_ui_bin, 82, 144, b, C_GOLD);
+        if (btn(104, 143, 46, 16, "BSV-", 0)) { bv_set((bv_idx() + 8) % 9); fire(7, 105, P.bassnote - SY_ROOT_MIDI); say(bass_label()); }
+        if (btn(152, 143, 46, 16, "BSV+", 0)) { bv_set((bv_idx() + 1) % 9); fire(7, 105, P.bassnote - SY_ROOT_MIDI); say(bass_label()); }
+        if (btn(202, 143, 52, 16, bass_decay == 0 ? "SHT" : bass_decay == 1 ? "MID" : "LONG", bass_decay != 2)) { bass_decay = (bass_decay + 1) % 3; say(bass_decay == 0 ? "808 DECAY SHORT" : bass_decay == 1 ? "808 DECAY MID" : "808 DECAY LONG"); }
+        if (!toast()) { sprintf(b, "VOICE: %s", bass_label()); draw_text_fit(fb, font_ui_bin, 128, 176, b, C_GOLDH, 248); }
+    } else if (view == V_MEL) {
+        if (btn(2, 143, 18, 16, "<", 0)) P.melv = (uint8_t)((P.melv + 11) % 12);
+        if (btn(22, 143, 18, 16, ">", 0)) P.melv = (uint8_t)((P.melv + 1) % 12);
+        draw_text_fit(fb, font_ui_bin, 88, 144, KEY_NAME[P.melv % 12], C_GOLDH, 84);
+        if (btn(134, 143, 60, 16, mel_cb == 0 ? "CBEL OFF" : mel_cb == 1 ? "CBEL MIN" : "CBEL PHR", mel_cb != 0)) { mel_cb = (mel_cb + 1) % 3; say(mel_cb == 0 ? "COWBELL OFF" : mel_cb == 1 ? "808 COWBELL MINOR" : "808 COWBELL PHRYGIAN"); }
+        if (btn(198, 143, 56, 16, melpage ? "HIGH" : "LOW", melpage)) melpage ^= 1;
+        for (int k = 12; k >= 0; k--) {
+            int note = melpage * 12 + k, y = 36 + (12 - k) * 8;
+            if (note >= MS_MEL) continue;
+            int blk = note % 12 == 1 || note % 12 == 3 || note % 12 == 6 || note % 12 == 8 || note % 12 == 10;
+            int ok = !mel_cb || gear_scale_ok(note, mel_cb);
+            if (!(k & 1)) { note_name(12 * (P.meloct + 1) + note, b); draw_text(fb, font_ui_bin, 1, y, b, ok ? (blk ? C_CHAR2 : C_SILV) : C_CHAR2); }
+            for (int s = 0; s < 16; s++) { int x = 31 + s * 14, on = P.mel[pp][s] == note; fill_rect(fb, x, y, x + 13, y + 7, on ? C_GOLDH : !ok ? C_BLK : ((s >> 2) & 1 ? C_CHAR : C_CHAR2)); if (s == cur) fill_rect(fb, x, y, x + 13, y + 1, C_WHITE); }
+        }
+        if (gdown && gy >= 36 && gy < 140 && gx >= 31) {
+            int note = melpage * 12 + 12 - (gy - 36) / 8, s = (gx - 31) / 14;
+            if (mel_cb) note = gear_scale_snap(note, mel_cb);
+            if (note >= 0 && note < MS_MEL) { P.mel[pp][s] = P.mel[pp][s] == note ? MS_MEL_REST : (uint8_t)note; if (P.mel[pp][s] != MS_MEL_REST) mel_fire(12 * (P.meloct + 1) + note); }
+        }
+        if (!toast()) {
+            if (btn(2, 171, 36, 16, "OCT-", 0)) { if (P.meloct > 2) P.meloct--; }
+            if (btn(40, 171, 36, 16, "OCT+", 0)) { if (P.meloct < 5) P.meloct++; }
+            if (btn(80, 171, 62, 16, "CLR MEL", 0)) { memset(P.mel[pp], MS_MEL_REST, MS_STEPS); say("MELODY CLEARED"); }
+            sprintf(b, "OCT %d", P.meloct); draw_text(fb, font_ui_bin, 150, 172, b, C_GOLD);
+        }
+    } else if (view == V_SNG) {
+        draw_text(fb, font_ui_bin, 4, 36, "SONG CHAIN - TAP A SLOT", C_GOLD);
+        for (int i = 0; i < 16; i++) {
+            int x = 3 + (i & 7) * 31, y = 54 + (i >> 3) * 34, used = i < P.chainlen;
+            fill_rect(fb, x, y, x + 29, y + 30, used ? (playing && P.songmode && i == chainpos ? C_GOLD : C_PURPH) : C_CHAR);
+            bframe(x, y, 29, 30, used ? C_GOLD : C_PURP);
+            char l[2] = { used ? (char)('A' + (P.chain[i] < MS_PATS ? P.chain[i] : 0)) : '-', 0 };
+            draw_text_c(fb, font_ui_bin, x + 14, y + 8, l, used ? C_GOLDH : C_CHAR2);
+            if (gdown && hit(x, y, 29, 30, gx, gy)) { if (!used) { for (int j = P.chainlen; j <= i; j++) P.chain[j] = editpat; P.chainlen = i + 1; } else P.chain[i] = (uint8_t)((P.chain[i] + 1) % MS_PATS); }
+        }
+        if (btn(3, 126, 62, 16, P.songmode ? "SONG:ON" : "SONG:OFF", P.songmode)) { P.songmode ^= 1; say(P.songmode ? "SONG PLAYS THE CHAIN" : "LOOP ONE PATTERN"); }
+        if (btn(68, 126, 40, 16, "LEN-", 0)) { if (P.chainlen > 1) P.chainlen--; }
+        if (btn(110, 126, 40, 16, "LEN+", 0)) { if (P.chainlen < 16) { P.chain[P.chainlen] = (uint8_t)editpat; P.chainlen++; } }
+        sprintf(b, "LEN %d", P.chainlen); draw_text(fb, font_ui_bin, 156, 127, b, C_SILV);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "SONG PLAYS PATTERNS A-E IN THIS ORDER", C_CHAR2, 248);
+    } else if (view == V_MIX) {
+        for (int i = 0; i < 8; i++) {
+            int y = 36 + i * 13, v = P.vol[i]; int d = gear_send_dirt(P.row_fx_send[i]), e = gear_send_echo(P.row_fx_send[i]);
+            int muted = (row_mute >> i) & 1, solo = (row_solo >> i) & 1;
+            draw_text_fit(fb, font_ui_bin, 16, y, SY_SHORT[P.snd[i]], muted ? C_CHAR2 : C_SILV, 30);
+            fill_rect(fb, 34, y, 82, y + 11, C_CHAR); bframe(34, y, 48, 11, C_PURP);
+            fill_rect(fb, 35, y + 1, 35 + 46 * v / 127, y + 10, muted ? C_CHAR2 : i == 7 ? C_RED : C_GOLD);
+            if (gheld && hit(34, y, 48, 11, gx, gy)) { int nv = (gx - 35) * 127 / 46; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }
+            fill_rect(fb, 86, y, 116, y + 11, C_CHAR); bframe(86, y, 30, 11, C_PURP);
+            if (d) fill_rect(fb, 87, y + 1, 87 + 28 * d / 15, y + 10, C_RED);
+            if (gheld && hit(86, y, 30, 11, gx, gy)) { int nd = (gx - 87) * 16 / 28; if (nd < 0) nd = 0; if (nd > 15) nd = 15; P.row_fx_send[i] = (uint8_t)((nd << 4) | e); }
+            fill_rect(fb, 120, y, 150, y + 11, C_CHAR); bframe(120, y, 30, 11, C_PURP);
+            if (e) fill_rect(fb, 121, y + 1, 121 + 28 * e / 15, y + 10, C_GOLD);
+            if (gheld && hit(120, y, 30, 11, gx, gy)) { int ne = (gx - 121) * 16 / 28; if (ne < 0) ne = 0; if (ne > 15) ne = 15; P.row_fx_send[i] = (uint8_t)((d << 4) | ne); }
+            if (btn(154, y, 22, 11, "M", muted)) { row_mute ^= 1 << i; say(muted ? "ROW UNMUTED" : "ROW MUTED"); }
+            if (btn(180, y, 22, 11, "S", solo)) { row_solo ^= 1 << i; say(solo ? "SOLO OFF" : "ROW SOLO"); }
+            sprintf(b, "D%d E%d", d, e); draw_text(fb, font_ui_bin, 206, y - 1, b, C_SILV);
+        }
+        if (btn(2, 143, 62, 16, P.grit_mode == 0 ? "GRIT OFF" : P.grit_mode == 1 ? "GRIT 12B" : "GRIT 8B", P.grit_mode != 0)) { P.grit_mode = (uint8_t)((P.grit_mode + 1) % 3); gear_refresh(); say(P.grit_mode == 0 ? "GRIT OFF" : P.grit_mode == 1 ? "GRIT 12-BIT" : "GRIT 8-BIT"); }
+        if (btn(66, 143, 22, 16, "-", 0) && bass_decay > 0) { bass_decay--; say(bass_decay == 0 ? "808 DECAY SHORT" : "808 DECAY MID"); }
+        sprintf(b, "DEC %s", bass_decay == 0 ? "SHT" : bass_decay == 1 ? "MID" : "LONG"); draw_text_fit(fb, font_ui_bin, 128, 144, b, C_GOLDH, 78);
+        if (btn(170, 143, 22, 16, "+", 0) && bass_decay < 2) { bass_decay++; say(bass_decay == 1 ? "808 DECAY MID" : "808 DECAY LONG"); }
+        draw_text_fit(fb, font_ui_bin, 225, 144, "808", C_SILV, 56);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "DRAG LEVEL/DIRT/ECHO. M=MUTE S=SOLO", C_CHAR2, 248);
+    } else if (view == V_FILES) {
         for (int i = 0; i < MS_TRACKS; i++) {
             int y = 36 + i * 14, on = i == trkslot;
-            fill_rect(fb, 2, y, 150, y + 13, on ? C_PURPH : C_CHAR);
-            fill_rect(fb, 2, y, 150, y + 1, on ? C_GOLD : C_PURP);
-            fill_rect(fb, 2, y + 12, 150, y + 13, on ? C_GOLD : C_PURP);
-            fill_rect(fb, 2, y, 3, y + 13, on ? C_GOLD : C_PURP);
-            fill_rect(fb, 149, y, 150, y + 13, on ? C_GOLD : C_PURP);
-            sprintf(b, "%02d", i + 1); draw_text(fb, font_ui_bin, 7, y + 3, b, on ? C_GOLDH : C_GOLD);
-            if (trkused[i]) draw_text_fit(fb, font_ui_bin, 98, y + 3, trkname[i][0] ? trkname[i] : "SAVED", on ? C_GOLDH : C_SILV, 96);
-            else draw_text(fb, font_ui_bin, 30, y + 3, "EMPTY", C_CHAR2);
-            btn(154, y, 48, 13, "SAVE", 0);
-            btn(206, y, 48, 13, "LOAD", 0);
+            fill_rect(fb, 2, y, 150, y + 13, on ? C_PURPH : C_CHAR); bframe(2, y, 148, 13, on ? C_GOLD : C_PURP);
+            sprintf(b, "%02d", i + 1); draw_text(fb, font_ui_bin, 7, y, b, on ? C_GOLDH : C_GOLD);
+            if (trkused[i]) draw_text_fit(fb, font_ui_bin, 98, y, trkname[i][0] ? trkname[i] : "SAVED", on ? C_GOLDH : C_SILV, 92);
+            else draw_text(fb, font_ui_bin, 30, y, "EMPTY", C_CHAR2);
+            if (btn(154, y, 48, 13, "SAVE", 0)) { trkslot = i; trk_save(i); }
+            if (btn(206, y, 48, 13, "LOAD", 0)) { trkslot = i; trk_load(i); }
+            if (gdown && hit(2, y, 148, 13, gx, gy)) trkslot = i;
         }
-    }
-    if (view == V_FILES) {
-        btn(2, 152, 84, 16, "NEW TRACK", 0);
-        btn(90, 152, 80, 16, "NAME", 0);
-        draw_text_fit(fb, font_ui_bin, 216, 156, P.name[0] ? P.name : "UNTITLED", C_GOLDH, 74);
-        draw_text_fit(fb, font_ui_bin, 128, 175, msg_t > 0 ? msg : "TAP SAVE OR LOAD", C_GOLDH, 240);
-    } else {
-    btn(2, 152, 46, 16, "GRV-", 0); btn(50, 152, 46, 16, "GRV+", 0);
-    sprintf(b, "M01 %02d", grv + 1); draw_text(fb, font_ui_bin, 100, 156, b, C_GOLD);
-    btn(142, 152, 52, 16, "CLEAR", 0); btn(196, 152, 56, 16, "RANDOM", 0);
-    btn(2, 171, 44, 16, "SWG-", 0); btn(48, 171, 44, 16, "SWG+", 0);
-    sprintf(b, "SWG %d", P.swing); draw_text(fb, font_ui_bin, 96, 175, b, C_SILV);
-    draw_text_fit(fb, font_ui_bin, 195, 175, msg_t > 0 ? msg : "TAP A CELL TO SET IT", C_GOLDH, 112);
-    }
-}
-// returns 1 when the screen needs a redraw, 2 when OUT was tapped
-static int handle_tap(int x, int y)
-{
-    if (y < 16) {
-        if (hit(2, 0, 32, 15, x, y)) { view = V_SEQ; return 1; }
-        if (hit(36, 0, 40, 15, x, y)) { view = V_808; return 1; }
-        if (hit(184, 0, 34, 15, x, y)) { if (view != V_FILES) trk_scan(); view = V_FILES; return 1; }
-        if (hit(220, 0, 34, 15, x, y)) return 2;
-        if (view == V_SEQ) {
-            if (hit(78, 0, 32, 15, x, y)) { kit_apply((P.kit + 1) % MS_KITS); say(KIT_NAME[P.kit]); return 1; }
-        } else if (view == V_808) {
-            if (hit(78, 0, 34, 15, x, y)) { if (P.bassnote > 21) P.bassnote -= 12; return 1; }
-            if (hit(114, 0, 34, 15, x, y)) { if (P.bassnote < 57) P.bassnote += 12; return 1; }
-        }
-        return 0;
-    }
-    if (view == V_FILES) {
-        if (y >= 36 && y < 148) {
-            int i = (y - 36) / 14;
-            if (x >= 2 && x < 150) { trkslot = i; return 1; }
-            if (hit(154, 36 + i * 14, 48, 13, x, y)) { trkslot = i; trk_save(i); return 1; }
-            if (hit(206, 36 + i * 14, 48, 13, x, y)) { trkslot = i; trk_load(i); return 1; }
-            return 0;
-        }
-        if (y >= 152 && y < 168) {
-            if (hit(2, 152, 84, 16, x, y)) { transport(0); default_project(); grv = 0; snd_master(P.master); say("NEW TRACK"); return 1; }
-            if (hit(90, 152, 80, 16, x, y)) { transport(0); rename_track(); return 1; }
-        }
-        return 0;
-    }
-    if (y >= 17 && y < 33) {
-        if (hit(2, 17, 50, 16, x, y)) { transport(!playing); return 1; }
-        if (hit(54, 17, 18, 16, x, y)) { set_bpm(P.bpm - 2); return 1; }
-        if (hit(118, 17, 18, 16, x, y)) { set_bpm(P.bpm + 2); return 1; }
-        for (int i = 0; i < MS_PATS; i++) if (hit(140 + i * 23, 17, 21, 16, x, y)) { editpat = i; say("PATTERN"); return 1; }
-        return 0;
-    }
-    if (view == V_SEQ) {
-        if (y >= 36 && y < 148) {
-            int r = (y - 36) / 14, s = (x - 31) / 14;
-            if (x < 30) { selrow = r; fire(r, 110, r == 7 ? P.bassnote - SY_ROOT_MIDI : 0); return 1; }
-            if (x >= 31 && x < 255) {
-                int v = P.pat[editpat][r][s];
-                if (v) P.pat[editpat][r][s] = 0;
-                else { P.pat[editpat][r][s] = r == 0 ? 127 : 105; fire(r, 105, r == 7 ? P.note[editpat][s] + (P.bassnote - SY_ROOT_MIDI) : 0); }
-                selrow = r; return 1;
+        if (btn(2, 152, 66, 16, "NEW TRACK", 0)) { transport(0); default_project(); grv = 0; say("NEW TRACK"); }
+        if (btn(72, 152, 44, 16, "NAME", 0)) { transport(0); rename_track(); }
+        int out = btn(120, 152, 38, 16, "OUT", 0);
+        draw_text_fit(fb, font_ui_bin, 207, 153, P.name[0] ? P.name : "UNTITLED", C_GOLDH, 92);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "FAT:/MEMPHIS_SIGIL/PROJECTS", C_CHAR2, 248);
+        if (out) leave_now = 1;
+    } else if (view == V_TAPE) {
+        draw_text(fb, font_ui_bin, 4, 36, "TAPE DECK - FOUR TRACK COLOUR", C_GOLD);
+        for (int i = 0; i < 5; i++) if (btn(3 + i * 50, 56, 48, 24, TAPE_NAMES[i], P.tape == i)) { tape_apply(i); say(TAPE_NAMES[i]); }
+        draw_text_fit(fb, font_ui_bin, 128, 86, TAPE_DESC[P.tape < 5 ? P.tape : 0], C_GOLDH, 248);
+        draw_text(fb, font_ui_bin, 4, 106, "SCREWED SPEED - TAPE SLOWED DOWN", C_GOLD);
+        if (btn(3, 124, 76, 22, "SPEED 100", P.screwed_speed == 0)) { P.screwed_speed = 0; say("SPEED 100%"); }
+        if (btn(89, 124, 76, 22, "SPEED 85", P.screwed_speed == 1)) { P.screwed_speed = 1; say("SCREWED 85%"); }
+        if (btn(175, 124, 76, 22, "SPEED 75", P.screwed_speed == 2)) { P.screwed_speed = 2; say("SCREWED 75%"); }
+        draw_text_fit(fb, font_ui_bin, 128, 151, "RECOLOURS DRUMS, KEYS AND TAKES", C_CHAR2, 248);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "CLEAN HEAD, WARM, WORN, RADIO OR DEAD TAPE", C_CHAR2, 248);
+    } else if (view == V_KEY) {
+        static const char *const mn[3] = { "KEYS", "BASS", "BONE" };
+        for (int i = 0; i < 3; i++) if (btn(3 + i * 84, 36, 82, 16, mn[i], kmode == i)) { keys_stop(); kmode = i; }
+        if (kmode == 2) {
+            draw_text(fb, font_ui_bin, 4, 56, "BONE SAMPLER - TAP A PAD", C_GOLD);
+            for (int i = 0; i < 12; i++) {
+                int x = 3 + (i & 3) * 63, y = 74 + (i >> 2) * 30; int on = gheld && hit(x, y, 60, 27, gx, gy);
+                fill_rect(fb, x, y, x + 60, y + 27, on ? C_GOLD : C_PURPH); bframe(x, y, 60, 27, C_GOLD);
+                draw_text_fit(fb, font_ui_bin, x + 30, y + 6, BONE_NAME[i], on ? C_BLK : C_GOLDH, 56);
+                if (gdown && hit(x, y, 60, 27, gx, gy)) { snd_sample_ch(14, bone + i * BN, BN & ~3, 0, sy_rate(bpitch) * gear_speed_pct(P.screwed_speed) / 100, 110, 64, 0); say(BONE_NAME[i]); }
             }
+        } else {
+            int v = kmode; int *vs = &kvoice[v], n = v ? 8 : 12;
+            if (btn(3, 56, 22, 16, "<", 0)) { keys_stop(); *vs = (*vs + n - 1) % n; }
+            if (btn(231, 56, 22, 16, ">", 0)) { keys_stop(); *vs = (*vs + 1) % n; }
+            draw_text_fit(fb, font_ui_bin, 128, 57, v ? BASSV_NAME[*vs] : KEY_NAME[*vs], C_GOLDH, 200);
+            int ky = 78, kh = 56, kcur = -1;
+            for (int i = 0; i < 8; i++) { int x = 4 + i * 31; fill_rect(fb, x, ky, x + 30, ky + kh, keyhold == WKEY[i] ? C_GOLD : C_SILV); bframe(x, ky, 30, kh, C_CHAR); }
+            for (int j = 0; j < 5; j++) { int x = 4 + BKEY_AT[j] * 31 - 9; fill_rect(fb, x, ky, x + 18, ky + 32, keyhold == BKEY_SEMI[j] ? C_GOLDH : C_BLK); bframe(x, ky, 18, 32, C_CHAR2); }
+            if (gheld && gy >= ky && gy < ky + kh && gx >= 4 && gx < 252) {
+                for (int j = 0; j < 5 && kcur < 0; j++) { int x = 4 + BKEY_AT[j] * 31 - 9; if (gy < ky + 32 && gx >= x && gx < x + 18) kcur = BKEY_SEMI[j]; }
+                if (kcur < 0) { int i = (gx - 4) / 31; if (i > 7) i = 7; kcur = WKEY[i]; }
+            }
+            if (kcur != keyhold) { if (kcur < 0) keys_stop(); else { if (keyhold >= 0) snd_stop(8); keyhold = kcur; key_on(kcur); } }
+            int oy = 140; int lo = v ? 1 : 2, hi = v ? 4 : 6;
+            if (btn(3, oy, 40, 16, "OCT-", 0) && koct[v] > lo) { keys_stop(); koct[v]--; }
+            if (btn(45, oy, 40, 16, "OCT+", 0) && koct[v] < hi) { keys_stop(); koct[v]++; }
+            { char nb[8]; note_name(12 * (koct[v] + 1), nb); sprintf(b, "C=%s", nb); } draw_text(fb, font_ui_bin, 90, oy + 1, b, C_GOLD);
+            if (v) { int on = P.bassv == *vs; if (btn(126, oy, 126, 16, on ? "BASS: THIS VOICE" : "BASS: 808 SAMPLE", on)) { if (on) P.bassv = 0xFF; else P.bassv = (uint8_t)*vs; } }
+            else draw_text_fit(fb, font_ui_bin, 190, oy + 1, rec && playing ? "RECORDING" : "HOLD A KEY", rec && playing ? C_RED : C_SILV, 128);
         }
-    } else if (y >= 36 && y < 140 && x >= 31 && x < 255) {
-        int k = 12 - (y - 36) / 8, s = (x - 31) / 14;
-        if (P.pat[editpat][7][s] && P.note[editpat][s] == k) P.pat[editpat][7][s] = 0;
-        else { P.pat[editpat][7][s] = 105; P.note[editpat][s] = (uint8_t)k; fire(7, 105, k + (P.bassnote - SY_ROOT_MIDI)); }
-        return 1;
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, rec ? "REC: PLAY AND HOLD KEYS TO WRITE THEM" : "HOLD A KEY. REC+PLAY WRITES MELODY/BASS", C_CHAR2, 248);
+    } else if (view == V_VOC) {
+        static const char *const RN[4] = { "6K", "4K", "8K", "3K" };
+        int mode = P.vocal_rate_mode < VOC_RATES ? P.vocal_rate_mode : 0, rate = VOC_RATE[mode];
+        if (btn(2, 36, 50, 16, "TAKE 1", voc_slot == 0)) { if (voc_rec) voc_rec_end(); if (voc_play) { snd_stop(10); voc_play = 0; } voc_slot = 0; }
+        if (btn(54, 36, 50, 16, "TAKE 2", voc_slot == 1)) { if (voc_rec) voc_rec_end(); if (voc_play) { snd_stop(10); voc_play = 0; } voc_slot = 1; }
+        sprintf(b, "RATE %s", RN[mode]); if (btn(106, 36, 66, 16, b, 0)) { if (!voc_rec) P.vocal_rate_mode = (uint8_t)((P.vocal_rate_mode + 1) % VOC_RATES); }
+        draw_text(fb, font_ui_bin, 180, 37, sd_ok() ? "SD+RAM" : "RAM", C_SILV);
+        fill_rect(fb, 3, 54, 253, 80, C_CHAR); bframe(3, 54, 250, 26, C_PURP);
+        for (int i = 0; i < 64; i++) {
+            if (voc_len <= 0 && !voc_rec) continue;
+            int h = voc_hist[i] * 22 / 128; if (h < 1 && voc_hist[i]) h = 1;
+            if (h > 0) fill_rect(fb, 6 + i * 3, 78 - h, 8 + i * 3, 78, (voc_rec && i == (int)(venc.nsamples * 64u / (voc_limit ? voc_limit : 1))) ? C_WHITE : C_GOLD);
+        }
+        if (voc_rec) { int p = (int)(venc.nsamples * 246 / (voc_limit ? voc_limit : 1)); fill_rect(fb, 5, 77, 5 + p, 79, C_RED); }
+        else if (voc_len <= 0) draw_text_c(fb, font_ui_bin, 128, 60, "NO TAKE - TAP REC", C_CHAR2);
+        else { fill_rect(fb, 92, 56, 164, 70, C_CHAR); sprintf(b, "%d.%d S  %dK", (int)(voc_samp / (u32)rate), (int)(voc_samp % (u32)rate) * 10 / rate, voc_len / 1024); draw_text_c(fb, font_ui_bin, 128, 59, b, C_SILV); }
+        if (btn(3, 83, 46, 16, voc_rec ? "STOP" : "REC", voc_rec)) { if (voc_rec) voc_rec_end(); else voc_rec_begin(); }
+        if (btn(51, 83, 46, 16, voc_play ? "STOP" : "PLAY", voc_play)) voc_play_toggle();
+        if (btn(99, 83, 38, 16, "REV", P.vocal_flags & 1)) P.vocal_flags ^= 1;
+        if (btn(139, 83, 30, 16, "PIT-", 0)) { if (P.vocal_pitch > -12) P.vocal_pitch--; }
+        if (btn(171, 83, 30, 16, "PIT+", 0)) { if (P.vocal_pitch < 12) P.vocal_pitch++; }
+        sprintf(b, "P%+d", P.vocal_pitch); draw_text(fb, font_ui_bin, 204, 84, b, C_GOLDH);
+        if (btn(3, 102, 46, 16, "LOAD", 0)) { int r = voc_store_load(voc_slot); if (r == 0) { voc_len = (int)vslot[voc_slot].nblocks * VOC_BBYTES; voc_samp = vslot[voc_slot].samples; vsay("TAKE LOADED"); } else vsay(r == 2 ? "BAD TAKE - CRC" : "SLOT EMPTY"); }
+        if (btn(51, 102, 46, 16, "SAVE", 0)) { int r = voc_store_save(voc_slot); vsay(r == 0 ? "SAVED TO SD" : r == 1 ? "SAVED TO RAM" : r == 4 ? "TAKE 2 NEEDS SD" : r == 5 ? "SD WRITE ERROR" : "RECORD FIRST"); }
+        if (btn(99, 102, 38, 16, "IN+", 0)) { if (P.vocal_trim_start + 10 < P.vocal_trim_end) P.vocal_trim_start += 10; }
+        if (btn(139, 102, 38, 16, "OUT-", 0)) { if (P.vocal_trim_end > P.vocal_trim_start + 10) P.vocal_trim_end -= 10; }
+        sprintf(b, "%d.%d-%d.%d", P.vocal_trim_start / 10, P.vocal_trim_start % 10, P.vocal_trim_end / 10, P.vocal_trim_end % 10); draw_text(fb, font_ui_bin, 181, 103, b, C_SILV);
+        sprintf(b, "MIC TAKE %s  %s  %d.%d-%d.%dS", RN[mode], (P.vocal_flags & 1) ? "REV" : "FWD", P.vocal_trim_start / 10, P.vocal_trim_start % 10, P.vocal_trim_end / 10, P.vocal_trim_end % 10);
+        draw_text_fit(fb, font_ui_bin, 128, 121, b, C_GOLD, 248);
+        draw_text_fit(fb, font_ui_bin, 128, 137, voc_msg, C_GOLDH, 248);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "6 SEC MAX. HOLD THE DS TO THE SPEAKER", C_CHAR2, 248);
     }
-    if (y >= 152 && y < 168) {
-        if (hit(2, 152, 46, 16, x, y)) { grv = (grv + GRV_N - 1) % GRV_N; load_groove(); return 1; }
-        if (hit(50, 152, 46, 16, x, y)) { grv = (grv + 1) % GRV_N; load_groove(); return 1; }
-        if (hit(142, 152, 52, 16, x, y)) { memset(P.pat[editpat], 0, sizeof P.pat[editpat]); memset(P.note[editpat], 0, 32); say("PATTERN CLEARED"); return 1; }
-        if (hit(196, 152, 56, 16, x, y)) { rand_pattern(editpat); say("NEW PATTERN"); return 1; }
-        return 0;
-    }
-    if (y >= 171 && y < 187) {
-        if (hit(2, 171, 44, 16, x, y)) { if (P.swing > 0) P.swing--; return 1; }
-        if (hit(48, 171, 44, 16, x, y)) { if (P.swing < 10) P.swing++; return 1; }
-    }
-    return 0;
 }
 
 // ---------------------------------------------------------------- top screen: the studio room
@@ -480,8 +964,8 @@ static void room_draw(void)
     /* dark red rug under the desk and the lead running to the tape machine */
     box(-1.6f, 0.005f, -2.35f, 1.6f, 0.02f, -0.6f, 46, 16, 26);
     box(-1.4f, 0.01f, -2.15f, 1.4f, 0.025f, -0.8f, 30, 12, 20);
-    box(-0.9f, 0.02f, -2.5f, -0.84f, 0.045f, -0.2f, 16, 14, 20);
-    box(-0.9f, 0.02f, -0.26f, 2.5f, 0.045f, -0.2f, 16, 14, 20);
+    box(-0.9f, 0.02f, -2.5f, -0.84f, 0.045f, -0.2f, 16, 14, 18);
+    box(-0.9f, 0.02f, -0.26f, 2.5f, 0.045f, -0.2f, 16, 14, 18);
     /* reel-to-reel tape machine, front right */
     box(2.6f, 0.0f, 0.6f, 3.7f, 1.0f, 1.7f, 34, 30, 44);
     box(2.85f, 1.0f, 0.95f, 3.15f, 1.05f, 1.25f, 96, 88, 106);
@@ -493,6 +977,7 @@ static void room_draw(void)
 }
 
 // ---------------------------------------------------------------- entry point (world.c calls this from the Crypt Studio door)
+static int leave_now;
 void studio_run(u16 *sub, int player)
 {
     (void)player;
@@ -503,40 +988,52 @@ void studio_run(u16 *sub, int player)
     if (!inited) {
         for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
         draw_text_c(fb, font_big_bin, 128, 62, "CRYPT STUDIO", RGB15(31, 26, 8));
-        draw_text_c(fb, font_ui_bin, 128, 84, "RENDERING THE 808...", RGB15(20, 20, 23));
+        draw_text_c(fb, font_ui_bin, 128, 84, "RENDERING THE CRYPT GEAR...", RGB15(20, 20, 23));
         ui_flip(sub);
         sy_init();
         int off = 0;
         for (int i = 0; i < SY_N; i++) { wavoff[i] = off; off += (sy_render(i, wav + off) + 3) & ~3; }
         DC_FlushRange(wav, sizeof wav);
-        default_project(); grv = 0; trk_scan(); inited = 1;
+        keys_init();
+        default_project(); grv = 0; view = V_SEQ; editpat = 0; selrow = 0; rec = 0; playing = 0;
+        memset(vslot, 0, sizeof vslot); voc_ram_slot = -1; voc_len = 0; voc_samp = 0; voc_slot = 0; voc_msg[0] = 0; strcpy(voc_msg, "HOLD REC AND SPEAK");
+        trk_scan(); inited = 1;
     }
     tSign = load_pal16(fa_crypt_bin, 128, 64);
     snd_master(P.master);
     glClearColor(2, 1, 4, 31);
-    int dirty = 1, quit = 0;
-    while (!quit) {
+    leave_now = 0;
+    while (1) {
         frame++;
         input_scan();
         u32 kd = keys_down();
         if (kd & (KEY_B | KEY_START)) break;
-        if (kd & KEY_X) { transport(!playing); dirty = 1; }
-        if (kd & KEY_TOUCH) {
-            touchPosition tp; touch_get(&tp);
-            int r = handle_tap(tp.px, tp.py);
-            if (r == 2) quit = 1;
-            if (r) dirty = 1;
-        }
-        if (seq_tick_frame()) dirty = 1;
-        if (playing) dirty = 1;
-        for (int i = 0; i < 8; i++) if (flash[i] > 0) { flash[i]--; dirty = 1; }
-        if (msg_t > 0 && --msg_t == 0) dirty = 1;
+        if (kd & KEY_X) transport(!playing);
+        Mailbox *mb = MAILBOX;
+        int pen = (mb->magic == MB_MAGIC_ARM7) && (mb->keyxy & KEY_TOUCH) ? 1 : 0;
+        int tx = mb->px, ty = mb->py;
+        if (tx < 0 || tx > 255 || ty < 0 || ty > 191) pen = 0;
+        gdown = 0;
+        if (pen) { gx = tx; gy = ty; }
+        if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp); gx = tp.px; gy = tp.py; gdown = 1; }
+        gheld = pen;
+        seq_frame();
+        keys_env();
+        voc_pump_frame();
+        if (!pen && keyhold >= 0) keys_stop();
+        if (msg_t > 0) msg_t--;
+        for (int i = 0; i < 8; i++) if (flash[i] > 0) flash[i]--;
+        if (bass_stop > 0 && --bass_stop == 0) snd_stop(7);
+        if (mel_stop > 0 && --mel_stop == 0) snd_stop(9);
+        draw_bottom();
         room_draw();
-        if (dirty) { draw_bottom(); ui_flip(sub); dirty = 0; }
+        if (leave_now) { leave_now = 0; break; }
+        ui_flip(sub);
         swiWaitForVBlank();
     }
-    playing = 0;
-    for (int c = 0; c < 8; c++) snd_stop(c);
+    voc_leave();
+    keys_stop();
+    playing = 0; for (int c = 0; c < 15; c++) snd_stop(c);
     if (tSign) { glDeleteTextures(1, &tSign); tSign = 0; }
     snd_master(127);
     night_dim = dimWas;

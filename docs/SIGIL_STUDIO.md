@@ -163,10 +163,69 @@ v1-v3 files still load with defaults; out-of-range v4 fields clamp. The same `ms
   DeSmuME feeds an emulated mic), sound by ear, RG DS Plus / DraStic, and a full `ds/tests/sigil_rom_e2e.py`
   run (paths and tab coordinates updated, not re-run).
 
-Not built (still open): melody polyphony, sample chopping, Crypt Studio reaching the new gear/VOC/phonk tabs
-(`ds/engine/northmemphis/source/studio.c` still shares the file format only) and save persistence for 808 decay, ROLL,
-MEL cowbell lock and mute/solo (live controls, the v4 format has no fields for them; triplet, grit, screwed
-speed and row FX sends persist in v4). The North Memphis street campaign is built under MS-6 (see below).
+Not built (still open): melody polyphony, sample chopping, save persistence for 808 decay, ROLL, MEL cowbell lock
+and mute/solo (live controls, the v4 format has no fields for them; triplet, grit, screwed speed and row FX sends
+persist in v4). The 3D Crypt Studio now carries the same ten studio tabs (see "The Crypt Studio in North Memphis"
+below). The North Memphis street campaign is built under MS-6 (see below).
+
+## The Crypt Studio in North Memphis (3D game): the full studio gear (25 Dec 2026)
+
+Owner: "okay on the music part of the game I want people to have access to similar tools as the rappers
+mentioned earlier, not just the drum machine part". The Crypt Studio behind the red door in Smokey City
+(`ds/engine/northmemphis/source/studio.c`, opened from the `K_STUDIO` door) had only SEQ, 808 bass and FILES.
+It now has the 2D studio's ten tabs, in the 2D order:
+
+| Tab | In the Crypt Studio |
+|---|---|
+| **SEQ** | 8 rows x 16 steps or 12-step triplet grid (`16TH` / `12TRP`), 36 M01 grooves (GRV- / GRV+), ROLL, CLR, RND, SWG- / SWG+, row labels audition, tap a cell to place or remove a hit (tap a placed step to clear, row 0 hits at 127), transport PLAY/STOP, REC, - BPM +, patterns A-E. |
+| **PAD** | 8 pads (tap to play), KIT< / KIT>, SND- / SND+, PIT- / PIT+, VOL- / VOL+, row readout. |
+| **808** | 13-note bass roll (tap to set/clear), OCT- / OCT+, BSV- / BSV+ cycles the eight Black Bass voices and the 808 SAMPLE, 808 decay SHT / MID / LONG. |
+| **MEL** | 25-note melody roll (LOW / HIGH pages), 12 Crypt Keys presets < >, CBEL OFF / MIN / PHR scale lock, OCT- / OCT+, CLR MEL. |
+| **SNG** | 16-slot song chain A-E (tap empty to add, tap filled to cycle), SONG:ON / OFF, LEN- / LEN+. |
+| **MIX** | 8 rows with draggable LEVEL, DIRT (Tape Dirt) and ECHO (Slapback) bars, M mute, S solo, GRIT OFF / 12B / 8B, 808 DEC - / +. |
+| **FIL** | 8 `.msig` track slots with SAVE / LOAD, NEW TRACK, NAME (letter keyboard) and OUT (leave the studio); SD `fat:/MEMPHIS_SIGIL/PROJECTS/SONG_nnn.msig` with a `.tmp` verify and `.bak` fallback, RAM mirror per slot when no SD card is present. |
+| **TPE** | Tape deck CLEAN / WARM / WORN / RADIO / DEAD (re-renders `sy_render` -> `clean` -> coloured `wav`, applies grit and rebuilds the keys and Bone pads) and screwed speed SPEED 100 / 85 / 75. |
+| **KEY** | KEYS (12 Crypt Keys voices), BASS (8 Black Bass voices, BASS: THIS VOICE / BASS: 808 SAMPLE toggle), BONE (12-pad Bone Sampler on channel 14). 8 white / 5 black piano keys with touch-hold and an envelope; with REC on and the sequencer playing, played keys write the melody and bass keys write row 7. |
+| **VOC** | TAKE 1 / 2, RATE 6K / 4K / 8K / 3K, waveform box, REC / STOP, PLAY / STOP, REV, PIT- / PIT+, LOAD / SAVE, IN+ / OUT- trim (0.1 s), 6 s cap per take. |
+
+- **Mic and ARM7.** The North Memphis Makefile now uses `ARM7ELF := ../../arm7/arm7_minimal.elf` (the tracked
+  mic-capable ARM7 from `ds/arm7` that the 2D ROM uses); `snd.c` gained `snd_mic_start/stop/count/state`
+  wrappers that post `MB_MIC_START` / `MB_MIC_STOP` and read `mic_wr`, `mic_state`, `mic_hz` from the mailbox
+  (`icw.h` declares them). `gear.h`, `keys.h` and `voc.h` are copied unchanged from `ds/engine/sigil/source`.
+- **Vocal takes.** Captured through the mic ring into `voc_ring`, encoded with the shared IMA-ADPCM `voc.h`
+  into `voc_buf` (6 s cap: `VC_MAXSAMP 48000`, `VC_MAXBYTES 25000`; 3.2 s at 6 kHz is 9804 bytes = 19 blocks).
+  Playback decodes, trims, optionally reverses, applies pitch and screwed speed, and plays on **channel 10**.
+  TAKE 1 is mirrored in RAM (`voc_ram`) for LATER LOAD in the same run; TAKE 2 needs the SD card (`TAKE 2 NEEDS SD`).
+  SD files: `fat:/MEMPHIS_SIGIL/PROJECTS/TAKE_1.voc` and `TAKE_2.voc` (header `VOC1`, rate, pitch, flags,
+  nblocks, samples, payload, CRC). There is no cart-flash path in the 3D game. If the mic stays down 30 frames
+  the tab says `NO MIC INPUT`.
+- **Channels and RAM.** Drum rows 0-7, live keys 8, melody 9, vocal 10, Slapback echo bus 11, Tape Dirt 12,
+  Bone Sampler 14; leaving the studio stops channels 0-14 and restores the town music. The new buffers
+  (`clean` 20 KB, `dirtpl` 20 KB, `kw` 2.5 KB, `bone` 50 KB, `voc_buf` + `voc_ram` 50 KB, `voc_ring` 2 KB) leave
+  `.bss` ending at `0x0236FED0` with the EW RAM heap starting at `0x02380000` (about 65 KB spare).
+- **Blocking re-renders.** Tapping GRIT or a tape colour re-renders the drum and key buffers, which takes
+  about 0.7 s of DS time; taps during that window are dropped (same as the 2D studio).
+
+**Seen in headless DeSmuME (25 Dec 2026, py-desmume, real touch and keypad input, `/tmp/studio_test.py` and
+`/tmp/studio_probe2.py`)** on `ds/artifacts/memphis_sigil/north_memphis.nds` 1,910,384 B md5
+`ae1b70da3ad9580ce78a41e2c0351be7` (= `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds`):
+walked to the Crypt Studio mat (32.5, -9.1) in Smokey City, A opened the studio (`tSign` 11, `P.name`
+`CRYPT SESSION`, 92 BPM). SEQ: cell row 1 step 2 -> 105 then 0; PLAY runs (`playing` 1, STOP on screen, step
+column advancing, `north_studio_seq_play.png`), 12TRP sets `grid_mode` 1 and shows 12 columns, RND fills 16
+cells, CLR empties the pattern, GRV+ -> groove 1. PAD: pad plays and selects row, KIT> switches kit. 808: BSV
+cycles voices (`bassv` 0xFF -> 0 -> 1 -> 0), decay cycles 2 -> 0, note step set (note 5). MEL: note 12 on
+LOW, CBEL cycles 0/1/0, HIGH page writes 24. SNG: LEN- 4 -> 3, SONG:ON 1. MIX: level drag -> `vol[0]` 99, dirt
+drag -> `row_fx_send[0]` 0x80, echo drag -> 0x8a, GRIT 0 -> 1 (`GRIT 12-BIT`), M tap `ROW MUTED`. FIL: SAVE ->
+`trkused[0]` 1 (`SAVED - THIS RUN ONLY`, no SD in the emulator). TPE: WORN -> `tape` 2 then CLEAN 0; SPEED 85 /
+75 / 100 -> `screwed_speed` 1 / 2 / 0. KEY: holding white key 0 gives `keyhold` 0 (gold key, `north_studio_key_rec.png`),
+release -1; holding x=150 hits black key 8; BASS mode 1, BONE mode 2, Bone pad plays. VOC: REC with mic
+capture (`mic_state` 1, `mic_hz` 6000, `mic_wr` 21482 = 3.5 s) -> STOP `TAKE 3.5 S` (`voc_len` 10836); SAVE ->
+`SAVED TO RAM`; LOAD TAKE 2 -> `SLOT EMPTY`; LOAD TAKE 1 -> `TAKE LOADED` (9804 B, 3.2 s); PLAY -> `voc_play` 1,
+STOP -> 0; REV -> `vocal_flags` 1; IN+ / OUT- trim 1.0-59.0 s. REC + PLAY on SEQ then holding a Crypt Keys key
+for 25 frames wrote melody notes into `P.mel[0]` (steps 3, 5, 8, 11) while `playing` 1; B (or OUT on FIL)
+returned to the street with the HUD and the town music (`north_studio_left.png`). The full story campaign was re-run
+on the same ROM afterwards (`/tmp/campaign.py`): `CAMPAIGN OK in 451.9 s` (4 chapters, relic 0x3F, tape 0xFF, money 4917). Tab shots:
+`ds/artifacts/memphis_sigil/screens/north_studio_{seq,seq_play,pad,808,mel,sng,mix,fil,tpe,key,bone,voc,left}.png`.
 
 
 ## The North Memphis street campaign (MS-6)

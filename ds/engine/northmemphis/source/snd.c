@@ -31,6 +31,11 @@ void snd_vol(int ch, int vol) { post(head(MB_VOL, ch, vol, 0), 0, 0, 0); }
 void snd_pitch(int ch, int hz) { post(head(MB_TIMER, ch, 0, 0), 0, 0, snd_t(hz)); }
 void snd_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
+// Polled ARM7 microphone capture into a RAM ring (the mic-capable ARM7 in ds/arm7).
+void snd_mic_start(void *ring, u32 bytes, int hz) { post(head(MB_MIC_START, 0, 0, 0), (u32)ring, (u32)hz, bytes); }
+void snd_mic_stop(void) { post(head(MB_MIC_STOP, 0, 0, 0), 0, 0, 0); }
+u32 snd_mic_count(void) { Mailbox *mb = MAILBOX; return mb->magic == MB_MAGIC_ARM7 ? mb->mic_wr : 0; }
+int snd_mic_state(void) { Mailbox *mb = MAILBOX; return mb->magic == MB_MAGIC_ARM7 ? (int)mb->mic_state : 0; }
 
 // libnds-compatible wrappers for sound effects: channels 11-13 for samples, 12-13 PSG, 14 noise.
 // (0-10 and 15 belong to the music engine.)

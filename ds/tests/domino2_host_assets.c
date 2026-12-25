@@ -11,6 +11,9 @@
 #define NPROP 40
 #define NPROP2 96
 #define NPROP3 296
+#define NPROP4 165            /* STAGE04/O04.TMD */
+#define NPROP5 177            /* STAGE05/O05.TMD */
+#define NPROP6 159            /* STAGE06/O06.TMD */
 #define ANIM_CLIPS 3
 #define ANIM_FRAMES 2
 #define ANIM_NV 90
@@ -35,6 +38,18 @@ const unsigned char floor3_bin[16] BLOB = {0};
 const unsigned char props3_bin[32768] BLOB = {0};
 const unsigned char s3_0_bin[4] BLOB = {0}, s3_1_bin[4] BLOB = {0}, s3_2_bin[4] BLOB = {0}, s3_3_bin[4] BLOB = {0},
                     s3_4_bin[4] BLOB = {0}, s3_y256_bin[4] BLOB = {0}, pal3_bin[4] BLOB = {0};
+const unsigned char floor4_bin[16] BLOB = {0};
+const unsigned char props4_bin[16640] BLOB = {0};
+const unsigned char s4_0_bin[4] BLOB = {0}, s4_1_bin[4] BLOB = {0}, s4_2_bin[4] BLOB = {0}, s4_3_bin[4] BLOB = {0},
+                    s4_4_bin[4] BLOB = {0}, s4_y256_bin[4] BLOB = {0}, pal4_bin[4] BLOB = {0};
+const unsigned char floor5_bin[16] BLOB = {0};
+const unsigned char props5_bin[17920] BLOB = {0};
+const unsigned char s5_0_bin[4] BLOB = {0}, s5_1_bin[4] BLOB = {0}, s5_2_bin[4] BLOB = {0}, s5_3_bin[4] BLOB = {0},
+                    s5_4_bin[4] BLOB = {0}, s5_y256_bin[4] BLOB = {0}, pal5_bin[4] BLOB = {0};
+const unsigned char floor6_bin[16] BLOB = {0};
+const unsigned char props6_bin[16000] BLOB = {0};
+const unsigned char s6_0_bin[4] BLOB = {0}, s6_1_bin[4] BLOB = {0}, s6_2_bin[4] BLOB = {0}, s6_3_bin[4] BLOB = {0},
+                    s6_y256_bin[4] BLOB = {0}, pal6_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
@@ -69,11 +84,11 @@ static void put16(void *p, unsigned short v) { memcpy(p, &v, 2); }
 static void put32(void *p, unsigned int v) { memcpy(p, &v, 4); }
 
 /* model.bin: u32 count, per object u16 nv, u16 np, s16 cx, cy, cz, r, verts s16[4]*nv, prim 28 B*np */
-static int build_models(unsigned char *b, const int *nvs, int nobj) {
+static int build_models(const unsigned char *b, const int *nvs, int nobj) {
     int o = 0, k;
     put32(b + o, (unsigned int)nobj); o += 4;
     for (int i = 0; i < nobj; i++) {
-        int nv = nvs[i];
+        int nv = nvs ? nvs[i] : 4;
         short hdr[4];
         put16(b + o, (unsigned short)nv); put16(b + o + 2, 2);
         o += 4;
@@ -97,7 +112,7 @@ static int build_models(unsigned char *b, const int *nvs, int nobj) {
     return o;
 }
 /* anim_k.bin: u16 nclips, per clip u16 nframes, u16 nv, then frames of s16 dx, dy, dz * nv */
-static int build_anim(unsigned char *b) {
+static int build_anim(const unsigned char *b) {
     int o = 0;
     put16(b + o, ANIM_CLIPS); o += 2;
     for (int c = 0; c < ANIM_CLIPS; c++) {
@@ -123,6 +138,12 @@ void domino2_build_assets(void) {
     fill(props2_bin, scratch, n);
     n = build_models(scratch, prop3_nv, NPROP3);          /* stage 3's 296 props (O03.TMD), same stand-in shapes */
     fill(props3_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP4);                 /* stages 4-6 prop files (O04/O05/O06.TMD) with stand-in shapes */
+    fill(props4_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP5);
+    fill(props5_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP6);
+    fill(props6_bin, scratch, n);
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;

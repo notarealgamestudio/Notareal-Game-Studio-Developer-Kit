@@ -5,7 +5,9 @@ set(A ${PROJECT_SOURCE_DIR}/build_assets_local)
 # Small assets live in the EXE.  The stage assets (floor tiles, props, texture pages, palettes) are files on the
 # disc instead and are read at stage load, so the EXE stays well inside the console's 2 MB of RAM.
 set(EXE_ASSETS chars anim_1 anim_2 anim_3 anim_4 anim_5 heights char_tex splash)
-set(CD_ASSETS floor props s1_0 s1_1 s1_2 s1_y256 pal floor2 props2 s2_0 s2_1 s2_2 s2_3 s2_4 s2_y256 pal2 floor3 props3 s3_0 s3_1 s3_2 s3_3 s3_4 s3_y256 pal3)
+set(CD_ASSETS floor props s1_0 s1_1 s1_2 s1_y256 pal floor2 props2 s2_0 s2_1 s2_2 s2_3 s2_4 s2_y256 pal2 floor3 props3 s3_0 s3_1 s3_2 s3_3 s3_4 s3_y256 pal3
+               floor4 props4 s4_0 s4_1 s4_2 s4_3 s4_4 s4_y256 pal4 floor5 props5 s5_0 s5_1 s5_2 s5_3 s5_4 s5_y256 pal5
+               floor6 props6 s6_0 s6_1 s6_2 s6_3 s6_y256 pal6)
 foreach(f ${EXE_ASSETS} ${CD_ASSETS})
   if(NOT EXISTS ${A}/${f}.bin)
     message(FATAL_ERROR "missing ${A}/${f}.bin - run tools/export_assets.py <disc dir> first")

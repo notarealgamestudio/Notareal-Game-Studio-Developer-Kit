@@ -8,8 +8,9 @@ here and must be copied back there.
 ## What this build is (25 December 2026)
 
 A remake-style build on the original's own assets: the NOTAREAL splash, then the original-style front end and
-three stages from the disc played with the real characters: Stage 1 (Phat Tony's Casino), Stage 2 (the snack
-and candy shop) and Stage 3 (Grandpa's in the House), one after the other.
+six stages from the disc played with the real characters: Stage 1 (Phat Tony's Casino), Stage 2 (the snack
+and candy shop), Stage 3 (Grandpa's in the House), Stage 4 (Tripping in the Park), Stage 5 (Fun Park Massive) and
+Stage 6 (No One Can Stop Mr. Domino), one after the other.
 
 - Splash: NOTAREAL logo (`../../psx/notareal_psx.c`, image `build_assets_local/splash.bin`), about 100 frames,
   skippable with START / CROSS / SELECT.
@@ -50,17 +51,40 @@ and candy shop) and Stage 3 (Grandpa's in the House), one after the other.
   reached by the bottom stairs and left by the top stairs), 4 trick pads (CHAIR TUMBLE, TABLE TOPPLE, TOY CAR
   CRASH, SALT SPILL) and 8 domino boxes. Its results screen shows ALL STAGES CLEAR with the total of all three
   stages; START keeps the total for the ranking and returns to the title.
+- STAGE CLEAR -> START goes into Stage 4, TRIPPING IN THE PARK ("A SUNNY WALK ROUND THE PARK"): the real park
+  floor (STAGE04/C04.TMD, 283 KB) and its 165 props (STAGE04/O04.TMD), 5 texture pages S40..S44 + S4Y and PAL4; a
+  16,000-unit rounded-rectangle loop over the park paths (0 -> 15 height steps), 4 trick pads (SKATEBOARD, PICNIC
+  FLIP, PARASOL SPIN, TREE TOPPLE) and 8 domino boxes; 150 dominoes; the domino prop is O04 object 6, drawn 205
+  units up.
+- STAGE CLEAR -> START goes into Stage 5, FUN PARK MASSIVE ("THE RIDES AND THE WALKWAYS"): the real amusement park
+  floor (STAGE05/C05.TMD) and its 177 props (STAGE05/O05.TMD), S50..S54 + S5Y and PAL5; a 20,832-unit loop traced
+  along the park's middle walkway (heights 450..750), 4 trick pads (CAROUSEL SPIN, ROCKET RIDE, BUMPER CAR, BIG
+  TOP) and 8 domino boxes; 160 dominoes; domino prop O05 object 59, pad 40.
+- STAGE CLEAR -> START goes into Stage 6, NO ONE CAN STOP MR. DOMINO ("THE ROOFTOPS OF THE TOWN"): the real town
+  floor (STAGE06/C06.TMD, 232 KB) and its 159 props (STAGE06/O06.TMD), 4 texture pages S60..S63 + S6Y and PAL6; a
+  16,224-unit ring over the rooftops at height 1185, 4 trick pads (TAXI HONK, SCOOTER ROLL, STREET SIGN, BUILDING)
+  and 8 domino boxes; 170 dominoes; domino prop O06 object 41, drawn 23 units down. Its results screen shows ALL
+  STAGES CLEAR with the total of all six stages.
 - Stage 2 and Stage 3 cards: the card names are our own titles for the stages (no official English name is in the
-  disc strings); the courses are our own loops traced over the floor tiles.
+  disc strings); the courses are our own loops traced over the floor tiles. Stages 4-6 use the official stage names
+  (GameFAQs FAQ 4684) with our own subtitles, blurbs and trick names.
 - VRAM: Stage 1 pages at x 320/448/576 with the y256 page at (320,256) and the character sheet at (832,0) (tpage
   13); Stage 2 pages at x 320..832 with the y256 page at (832,256) (tpages 29/30) and the character sheet moved to
-  (320,256) (tpage 21). The character and domino CLUTs stay at (832,480/481) in both stages.
-- Stage data lives in `STAGES[3]` in `src/main.c`; `load_stage(n)` uploads the textures and loads the floor and
-  props; `ground_y(s, lat)` is the height grid for Stage 1 and the course profile `T2_Y` / `T3_Y` for Stage 2 and
-  Stage 3 (`src/tracks.h`, written by `tools/make_track.py`).
+  (320,256) (tpage 21). The character and domino CLUTs stay at (832,480/481) in every stage. Stages 4 and 5 use the same layout as Stages
+  2 and 3; Stage 6 has four pages S60..S63 at x 320..704 with the y256 page at (320,256) and the character sheet at
+  (832,0) (tpage 13).
+- Stage data lives in `STAGES[6]` in `src/main.c`; `load_stage(n)` uploads the textures and loads the floor and
+  props; `ground_y(s, lat)` is the height grid for Stage 1 and the course profile `T2_Y` .. `T6_Y` for Stages 2-6
+  (`src/tracks.h`, written by `tools/make_track.py`; the Stage 5 waypoints are embedded there too). `dom_dy` in the
+  stage table shifts the domino prop up or down (Stage 4 +205, Stage 6 -23).
+- Stages 1-3 already fill 23 of the ISO9660 root directory's 30 entries, so the stage 4-6 files live in the disc
+  folders `STG4/`, `STG5/`, `STG6/` (`STG4\FLR4.BIN` etc.; `cd_load()` prefixes the root backslash and keeps inner
+  ones).
 - The stage assets (floor tiles, props, texture pages, palettes: `FLR1..3.BIN`, `PRP1..3.BIN`, `S10..S12`/`S1Y`/
-  `PAL1`, `S20..S24`/`S2Y`/`PAL2`, `S30..S34`/`S3Y`/`PAL3`) are files on the disc, not in the EXE: with three
-  stages in the EXE it passed the console's 2 MB of RAM. `load_stage(n)` reads them with `CdSearchFile`,
+  `PAL1`, `S20..S24`/`S2Y`/`PAL2`, `S30..S34`/`S3Y`/`PAL3`, `STG4..6/FLR4..6` `PRP4..6` `S40..S44`/`S50..S54`/
+  `S60..S63` `S4Y..S6Y` `PAL4..6`) are files on the disc, not in the EXE: with all
+  stages in the EXE it passed the console's 2 MB of RAM. `floorbuf` is 288 KB: Stage 4's C04.TMD is 283 KB and
+  Stage 6's C06.TMD 232 KB (a 192 KB buffer froze the console in `load_stage(3)`). `load_stage(n)` reads them with `CdSearchFile`,
   `CdControl(CdlSetloc)`, `CdRead` and `CdReadSync` into three buffers that every stage reuses (`cd_load()` in
   `src/main.c`, the file list in `iso.xml`). The small assets (characters, animations, height grid, character
   sheet, splash) stay in the EXE.
@@ -87,8 +111,10 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 The owner's handheld opens the `.cue` from `roms/PSX`. The build has been booted on this machine with
 pcsx_rearmed through `ds/tools/emurun.py` (HLE BIOS): splash, every front-end screen, the five characters on the
 select screen, the run on Stage 1 laying with a held button, the lap bump and chain with the gauge and points,
-a trick armed and fired, OUT OF DOMINOES -> GAME OVER -> START retry were seen there; the full three-stage clear
-is covered by the host test only. The RG DS Plus and sound were not checked.
+a trick armed and fired, OUT OF DOMINOES -> GAME OVER -> START retry were seen there; the full six-stage clear
+is covered by the host test only. Stages 4, 5 and 6 were seen in pcsx_rearmed with a temporary stage-start patch
+(card, 3-2-1 and the run laying dominoes; on Stage 5 the walkway loop passes through tree props right in front of
+the camera). The RG DS Plus and sound were not checked.
 
 ## Testing without a console or the disc
 
@@ -97,8 +123,8 @@ headers in `ds/tests/host/psx/` and stand-in asset blobs in `ds/tests/domino2_ho
 game on the PC: title, menu, OPTION rows, ranking, controls pages, the five characters and their meshes and
 animation files, SELECT NUMBER pips, SLOW/FAST, the original rules (run alone, steer, speed, lay and stop, lap bump
 into the chain, gap stops the chain, stamina drain and GAME OVER with retry, recover / reset / accel / decel tiles,
-trick switch armed and fired), pause, and a scripted player (`bot_pad`) that clears Stage 1 -> Stage 2 -> Stage 3
-by firing every trick, then the title with the total kept: 144 checks, 0 failed (also the opening cinema, the menu
+trick switch armed and fired), pause, and a scripted player (`bot_pad`) that clears Stage 1 -> ... -> Stage 6
+by firing every trick, then the final title with the total kept: 178 checks, 0 failed (also the opening cinema, the menu
 rows, the OPTION sub-screens, the trick cutscene start/skip/time-out and the RESTART retry row). The CD-ROM stand-in in `ds/tests/host/psx/` feeds
 the same stage files through the engine's `cd_load()` path. It checks the
 rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it needs.

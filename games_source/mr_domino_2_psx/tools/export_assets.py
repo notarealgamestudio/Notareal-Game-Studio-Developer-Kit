@@ -18,6 +18,7 @@ def pack_objs(objs):
             mn=[min(a[k] for a in v) for k in range(3)];mx=[max(a[k] for a in v) for k in range(3)]
             c=[(mn[k]+mx[k])//2 for k in range(3)];c[1]=-c[1];r=int(max(((a[0]-c[0])**2+(a[1]-c[1])**2+(a[2]-c[2])**2)**.5 for a in v))+1
         else: c=[0,0,0];r=1
+        if r>32767: r=32767       # stage 4's flag pole cap floats at y=20000: its culling radius would not fit s16
         b+=struct.pack('<HH4h',nv,len(o['prims']),*c,r)
         for a in v: b+=struct.pack('<4h',a[0],-a[1],a[2],0)   # world Y up (the camera matrix is the matching mirrored one)
         for p in o['prims']:
@@ -66,6 +67,19 @@ for k in range(5):
 open(os.path.join(out,'s3_y256.bin'),'wb').write(rd('STAGE03/B0309.TH4'))
 open(os.path.join(out,'pal3.bin'),'wb').write(rd('STAGE03/PALET03.BIN'))
 print('stage 3 ok')
+
+# stages 4-6 (the park, the amusement park, the town): floor tiles, props, texture pages + y256 page, palette
+# (stage 6 has four texture pages: B0600..B0603)
+for n, d in ((4, 'STAGE04'), (5, 'STAGE05'), (6, 'STAGE06')):
+    open(os.path.join(out, 'floor%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/C0%d.TMD' % n))))
+    open(os.path.join(out, 'props%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/O0%d.TMD' % n))))
+    for k in range(5):
+        fn = d + '/B0%d%02d.TH4' % (n, k)
+        if os.path.exists(os.path.join(disc, fn)):
+            open(os.path.join(out, 's%d_%d.bin' % (n, k)), 'wb').write(rd(fn))
+    open(os.path.join(out, 's%d_y256.bin' % n), 'wb').write(rd(d + '/B0%d09.TH4' % n))
+    open(os.path.join(out, 'pal%d.bin' % n), 'wb').write(rd(d + '/PALET0%d.BIN' % n))
+print('stages 4-6 ok')
 
 # floor height grid for stage 1 (50-unit cells, s16 height, -32768 = no floor)
 def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):

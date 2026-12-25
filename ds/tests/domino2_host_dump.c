@@ -27,6 +27,10 @@ extern const unsigned char s1_0_bin[4], s1_1_bin[4], s1_2_bin[4], s1_y256_bin[4]
 extern const unsigned char s2_0_bin[4], s2_1_bin[4], s2_2_bin[4], s2_3_bin[4], s2_4_bin[4], s2_y256_bin[4], pal2_bin[4];
 extern const unsigned char floor3_bin[16], props3_bin[32768];
 extern const unsigned char s3_0_bin[4], s3_1_bin[4], s3_2_bin[4], s3_3_bin[4], s3_4_bin[4], s3_y256_bin[4], pal3_bin[4];
+extern const unsigned char floor4_bin[16], props4_bin[16640], floor5_bin[16], props5_bin[17920], floor6_bin[16], props6_bin[16000];
+extern const unsigned char s4_0_bin[4], s4_1_bin[4], s4_2_bin[4], s4_3_bin[4], s4_4_bin[4], s4_y256_bin[4], pal4_bin[4];
+extern const unsigned char s5_0_bin[4], s5_1_bin[4], s5_2_bin[4], s5_3_bin[4], s5_4_bin[4], s5_y256_bin[4], pal5_bin[4];
+extern const unsigned char s6_0_bin[4], s6_1_bin[4], s6_2_bin[4], s6_3_bin[4], s6_y256_bin[4], pal6_bin[4];
 static void *host_cd_asset(const char *name, int *size) {
     static const struct { const char *n; const void *p; int sz; } T[] = {
         {"FLR1.BIN", floor_bin, sizeof floor_bin}, {"PRP1.BIN", props_bin, sizeof props_bin},
@@ -40,6 +44,17 @@ static void *host_cd_asset(const char *name, int *size) {
         {"S30.BIN", s3_0_bin, sizeof s3_0_bin}, {"S31.BIN", s3_1_bin, sizeof s3_1_bin}, {"S32.BIN", s3_2_bin, sizeof s3_2_bin},
         {"S33.BIN", s3_3_bin, sizeof s3_3_bin}, {"S34.BIN", s3_4_bin, sizeof s3_4_bin}, {"S3Y.BIN", s3_y256_bin, sizeof s3_y256_bin},
         {"PAL3.BIN", pal3_bin, sizeof pal3_bin},
+        {"STG4\\FLR4.BIN", floor4_bin, sizeof floor4_bin}, {"STG4\\PRP4.BIN", props4_bin, sizeof props4_bin},
+        {"STG4\\S40.BIN", s4_0_bin, sizeof s4_0_bin}, {"STG4\\S41.BIN", s4_1_bin, sizeof s4_1_bin}, {"STG4\\S42.BIN", s4_2_bin, sizeof s4_2_bin},
+        {"STG4\\S43.BIN", s4_3_bin, sizeof s4_3_bin}, {"STG4\\S44.BIN", s4_4_bin, sizeof s4_4_bin}, {"STG4\\S4Y.BIN", s4_y256_bin, sizeof s4_y256_bin},
+        {"STG4\\PAL4.BIN", pal4_bin, sizeof pal4_bin},
+        {"STG5\\FLR5.BIN", floor5_bin, sizeof floor5_bin}, {"STG5\\PRP5.BIN", props5_bin, sizeof props5_bin},
+        {"STG5\\S50.BIN", s5_0_bin, sizeof s5_0_bin}, {"STG5\\S51.BIN", s5_1_bin, sizeof s5_1_bin}, {"STG5\\S52.BIN", s5_2_bin, sizeof s5_2_bin},
+        {"STG5\\S53.BIN", s5_3_bin, sizeof s5_3_bin}, {"STG5\\S54.BIN", s5_4_bin, sizeof s5_4_bin}, {"STG5\\S5Y.BIN", s5_y256_bin, sizeof s5_y256_bin},
+        {"STG5\\PAL5.BIN", pal5_bin, sizeof pal5_bin},
+        {"STG6\\FLR6.BIN", floor6_bin, sizeof floor6_bin}, {"STG6\\PRP6.BIN", props6_bin, sizeof props6_bin},
+        {"STG6\\S60.BIN", s6_0_bin, sizeof s6_0_bin}, {"STG6\\S61.BIN", s6_1_bin, sizeof s6_1_bin}, {"STG6\\S62.BIN", s6_2_bin, sizeof s6_2_bin},
+        {"STG6\\S63.BIN", s6_3_bin, sizeof s6_3_bin}, {"STG6\\S6Y.BIN", s6_y256_bin, sizeof s6_y256_bin}, {"STG6\\PAL6.BIN", pal6_bin, sizeof pal6_bin},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
         if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
@@ -452,6 +467,63 @@ int main(int argc, char **argv) {
         chk(tricks == NGAD && ndom == 0, "stage 3 clears with all tricks fired and every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 3 adds all three stages");
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 3, "START on the stage 3 results opens the stage 4 card");
+        chk(total == t2, "the stage 3 score is kept in the running total");
+        chk(strcmp(STAGES[stage].name, "TRIPPING IN THE PARK") == 0, "the stage 4 card shows the park");
+        chk(strcmp(STAGES[stage].blurb1, STAGES[2].blurb1) != 0, "the stage 4 card has its own text");
+        chk(nprop == 165, "stage 4 loads all 165 of its own props from O04.TMD");
+        chk(STAGES[stage].ntex == 5 && STAGES[stage].ty == T4_Y, "stage 4 loads its own texture pages and course heights");
+        press(PAD_START);
+        chk(state == ST_COUNT, "the stage 4 card starts the countdown");
+        step(0, 190);
+        chk(state == ST_RUN && supply == 150, "stage 4 reaches the run with 150 dominoes");
+        chk(nprop == 165 && STAGES[stage].floor[0] == 'S', "stage 4 loads its floor tiles and props through the disc path");
+        f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RESULT && stage == 3, "firing all the tricks of stage 4 clears the park");
+        chk(tricks == NGAD && ndom == 0, "stage 4 clears with all tricks fired and every line down");
+        t2 = total + score;
+        chk(t2 > t1, "the total after stage 4 adds four stages");
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 4, "START on the stage 4 results opens the stage 5 card");
+        chk(total == t2, "the stage 4 score is kept in the running total");
+        chk(strcmp(STAGES[stage].name, "FUN PARK MASSIVE") == 0, "the stage 5 card shows the amusement park");
+        chk(strcmp(STAGES[stage].blurb1, STAGES[3].blurb1) != 0, "the stage 5 card has its own text");
+        chk(nprop == 177, "stage 5 loads all 177 of its own props from O05.TMD");
+        press(PAD_START);
+        chk(state == ST_COUNT, "the stage 5 card starts the countdown");
+        step(0, 190);
+        chk(state == ST_RUN && supply == 160, "stage 5 reaches the run with 160 dominoes");
+        { int miny = 9999, maxy = -9999; f = 0;
+          while (f < 24000 && state != ST_RESULT && state != ST_FAIL) {
+              step(bot_pad(), 1); f++;
+              if (py < miny) miny = py; if (py > maxy) maxy = py;
+          }
+          chk(state == ST_RESULT && stage == 4, "firing all the tricks of stage 5 clears the amusement park");
+          chk(miny >= 440 && maxy <= 760, "the stage 5 runner stays on the park walkways' heights (450-750)");
+        }
+        chk(tricks == NGAD && ndom == 0, "stage 5 clears with all tricks fired and every line down");
+        t2 = total + score;
+        chk(t2 > t1, "the total after stage 5 adds five stages");
+        step(0, 70);
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 5, "START on the stage 5 results opens the stage 6 card");
+        chk(total == t2, "the stage 5 score is kept in the running total");
+        chk(strcmp(STAGES[stage].name, "NO ONE CAN STOP MR. DOMINO") == 0, "the stage 6 card shows the town rooftops");
+        chk(strcmp(STAGES[stage].blurb1, STAGES[4].blurb1) != 0, "the stage 6 card has its own text");
+        chk(nprop == 159 && STAGES[stage].ntex == 4, "stage 6 loads its 159 props and four texture pages from O06.TMD");
+        press(PAD_START);
+        chk(state == ST_COUNT, "the stage 6 card starts the countdown");
+        step(0, 190);
+        chk(state == ST_RUN && supply == 170, "stage 6 reaches the run with 170 dominoes");
+        f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RESULT && stage == 5, "firing all the tricks of stage 6 gives ALL STAGES CLEAR");
+        chk(tricks == NGAD && ndom == 0, "stage 6 clears with all tricks fired and every line down");
+        chk(py > 1000, "the stage 6 runner runs on the town's rooftop level (1185)");
+        t2 = total + score;
+        chk(t2 > t1, "the total after stage 6 adds all six stages");
         step(0, 70);
         press(PAD_START);
         chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");

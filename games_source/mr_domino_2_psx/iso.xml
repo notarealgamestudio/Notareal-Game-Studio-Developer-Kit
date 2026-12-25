@@ -87,6 +87,39 @@
 			<file name="S34.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_4.bin" />
 			<file name="S3Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_y256.bin" />
 			<file name="PAL3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal3.bin" />
+			<!-- stages 4-6 live in their own folders: the disc root directory can hold at most 30 entries -->
+			<dir name="STG4">
+				<file name="FLR4.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor4.bin" />
+				<file name="PRP4.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props4.bin" />
+				<file name="S40.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_0.bin" />
+				<file name="S41.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_1.bin" />
+				<file name="S42.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_2.bin" />
+				<file name="S43.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_3.bin" />
+				<file name="S44.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_4.bin" />
+				<file name="S4Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_y256.bin" />
+				<file name="PAL4.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal4.bin" />
+			</dir>
+			<dir name="STG5">
+				<file name="FLR5.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor5.bin" />
+				<file name="PRP5.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props5.bin" />
+				<file name="S50.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_0.bin" />
+				<file name="S51.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_1.bin" />
+				<file name="S52.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_2.bin" />
+				<file name="S53.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_3.bin" />
+				<file name="S54.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_4.bin" />
+				<file name="S5Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_y256.bin" />
+				<file name="PAL5.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal5.bin" />
+			</dir>
+			<dir name="STG6">
+				<file name="FLR6.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor6.bin" />
+				<file name="PRP6.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props6.bin" />
+				<file name="S60.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_0.bin" />
+				<file name="S61.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_1.bin" />
+				<file name="S62.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_2.bin" />
+				<file name="S63.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_3.bin" />
+				<file name="S6Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_y256.bin" />
+				<file name="PAL6.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal6.bin" />
+			</dir>
 			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's

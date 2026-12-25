@@ -33,7 +33,7 @@ extern const uint8_t char_tex_bin[];
 
 /* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
  * stages the EXE would pass the console's 2 MB of RAM.  Each kind has one buffer that every stage reuses. */
-static uint8_t floorbuf[192 * 1024], propsbuf[200 * 1024], texbuf[64 * 1024];
+static uint8_t floorbuf[288 * 1024], propsbuf[200 * 1024], texbuf[64 * 1024];   /* stage 4's C04.TMD is 283 KB, stage 6's C06.TMD 232 KB */
 static int cd_load(const char *name, void *dst) {
     char p[24]; int i = 0;
     p[i++] = '\\';
@@ -207,11 +207,14 @@ typedef struct { int s, lat, kind, used; } tile_t;
 enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL };
 #define NGAD 4
 #define NTILE 8
-#define NSTAGE 3
-static const char *GNAME[3][NGAD] = {
+#define NSTAGE 6
+static const char *GNAME[6][NGAD] = {
     {"DICE ROLL", "CHIP TOWER", "LUCKY DICE", "HIGH ROLLER"},                 /* stage 1: casino tricks */
     {"LOLLIPOP SPIN", "CANDY DROP", "JELLY BEAN", "GUMBALL"},                  /* stage 2: snack shop tricks */
     {"CHAIR TUMBLE", "TABLE TOPPLE", "TOY CAR CRASH", "SALT SPILL"},           /* stage 3: house tricks */
+    {"SKATEBOARD", "PICNIC FLIP", "PARASOL SPIN", "TREE TOPPLE"},              /* stage 4: park tricks */
+    {"CAROUSEL SPIN", "ROCKET RIDE", "BUMPER CAR", "BIG TOP"},                 /* stage 5: amusement park tricks */
+    {"TAXI HONK", "SCOOTER ROLL", "STREET SIGN", "BUILDING"},                  /* stage 6: town tricks */
 };
 /* stage 1: Phat Tony's Casino - trick pads (prop 6, 30, 7, 8) and 8 floor tiles */
 static const gad_t ST1_GAD[NGAD] = {{1600, 200, 6}, {5200, -220, 30}, {9000, 180, 7}, {12800, -200, 8}};
@@ -225,6 +228,19 @@ static const tile_t ST2_TILE[NTILE] = {{1400, 0, TK_RECOVER}, {4200, -110, TK_RE
 static const gad_t ST3_GAD[NGAD] = {{3000, 110, 176}, {8900, -110, 177}, {13500, 110, 249}, {18600, -110, 79}};
 static const tile_t ST3_TILE[NTILE] = {{1200, 0, TK_RECOVER}, {4300, -110, TK_RESET}, {6800, 110, TK_ACCEL}, {10400, 0, TK_DECEL},
                                        {12600, -110, TK_RECOVER}, {15400, 110, TK_RESET}, {17800, 0, TK_ACCEL}, {21000, 0, TK_RECOVER}};
+/* stage 4: tripping in the park - the flat ground loop (props: domino 6, pad 123, gadgets 67 skateboard, 74 picnic, 119 parasol, 0 tree) */
+static const gad_t ST4_GAD[NGAD] = {{1500, 200, 67}, {5200, -220, 74}, {8800, 180, 119}, {12200, -200, 0}};
+static const tile_t ST4_TILE[NTILE] = {{1100, 0, TK_RECOVER}, {3000, -120, TK_RESET}, {4600, 120, TK_ACCEL}, {6200, 0, TK_DECEL},
+                                       {8000, -120, TK_RECOVER}, {9800, 120, TK_RESET}, {11600, 0, TK_ACCEL}, {13600, 0, TK_RECOVER}};
+/* stage 5: fun park massive - the walkway loop (props: domino 59, pad 40, gadgets 14 carousel, 25 rocket, 30 bumper car, 90 big top);
+ * the walkways are narrow, so the pads and tiles stay close to the centre line */
+static const gad_t ST5_GAD[NGAD] = {{2800, 60, 14}, {7200, -60, 25}, {11600, 60, 30}, {16000, -60, 90}};
+static const tile_t ST5_TILE[NTILE] = {{1400, 0, TK_RECOVER}, {4000, -60, TK_RESET}, {6200, 60, TK_ACCEL}, {8400, 0, TK_DECEL},
+                                       {10400, -60, TK_RECOVER}, {12800, 60, TK_RESET}, {14800, 0, TK_ACCEL}, {17600, 0, TK_RECOVER}};
+/* stage 6: no one can stop mr. domino - the rooftop ring of the town (props: domino 41, pad 11, gadgets 49 taxi, 29 scooter, 26 sign, 112 building) */
+static const gad_t ST6_GAD[NGAD] = {{1500, 180, 49}, {5600, -180, 29}, {9200, 180, 26}, {12800, -180, 112}};
+static const tile_t ST6_TILE[NTILE] = {{1100, 0, TK_RECOVER}, {3000, -180, TK_RESET}, {4400, 180, TK_ACCEL}, {6000, 0, TK_DECEL},
+                                       {7600, -180, TK_RECOVER}, {10000, 180, TK_RESET}, {11600, 0, TK_ACCEL}, {13800, 0, TK_RECOVER}};
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
@@ -237,19 +253,30 @@ typedef struct {
     const gad_t *gad; const tile_t *tile;
     int pdom, ppad, gside;                          /* props: domino, trick pad, and how far the gadget prop stands to the side */
     int supply0;                                    /* dominoes he starts the stage with */
+    int dom_dy;                                     /* height offset of the domino prop (its model may start above/below its origin) */
 } stage_t;
 static const stage_t STAGES[NSTAGE] = {
     { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR", "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "THEN BUMP THE FIRST ONE TO START THE CHAIN.",
       T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
-      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_TILE, 11, 5, 220, 88 },
+      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_TILE, 11, 5, 220, 88, 0 },
     { "SNACK AND CANDY SHOP", "GIANT SNACK BOXES AND CANDY JARS", "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
-      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_TILE, 13, 87, 120, 130 },
+      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_TILE, 13, 87, 120, 130, 0 },
     { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA", "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
-      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_TILE, 148, 252, 120, 140 },
+      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_TILE, 148, 252, 120, 140, 0 },
+    /* stages 4-6: their assets sit in the disc folders STG4/ STG5/ STG6/ (the disc root directory is full with stages 1-3) */
+    { "TRIPPING IN THE PARK", "A SUNNY WALK ROUND THE PARK", "STROLL THE PARK PATHS PAST THE TREES AND BENCHES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, "STG4\\FLR4.BIN", "STG4\\PRP4.BIN",
+      { "STG4\\S40.BIN", "STG4\\S41.BIN", "STG4\\S42.BIN", "STG4\\S43.BIN", "STG4\\S44.BIN" }, 5, "STG4\\S4Y.BIN", 832, 320, 256, 21, "STG4\\PAL4.BIN", ST4_GAD, ST4_TILE, 6, 123, 120, 150, 205 },
+    { "FUN PARK MASSIVE", "THE RIDES AND THE WALKWAYS", "CLIMB THE AMUSEMENT PARK WALKWAYS PAST THE RIDES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
+      { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN", "STG5\\S54.BIN" }, 5, "STG5\\S5Y.BIN", 832, 320, 256, 21, "STG5\\PAL5.BIN", ST5_GAD, ST5_TILE, 59, 40, 60, 160, 0 },
+    { "NO ONE CAN STOP MR. DOMINO", "THE ROOFTOPS OF THE TOWN", "RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
+      { "STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN" }, 4, "STG6\\S6Y.BIN", 320, 832, 0, 13, "STG6\\PAL6.BIN", ST6_GAD, ST6_TILE, 41, 11, 120, 170, -23 },
 };
-static int stage;                 /* 0 = Phat Tony's Casino, 1 = the snack and candy shop, 2 = grandpa's house */
+static int stage;                 /* 0 = Phat Tony's Casino, 1 = the snack and candy shop, 2 = grandpa's house, 3 = the park, 4 = the amusement park, 5 = the town rooftop */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
 static void track_at(int s, int *x, int *z, int *a) {
     const stage_t *st = &STAGES[stage];
@@ -828,7 +855,7 @@ static void draw_world(void) {
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
-        set_object(d->x, d->y, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
+        set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }
     /* trick pads (flat chevron tile prop) and gadget props */

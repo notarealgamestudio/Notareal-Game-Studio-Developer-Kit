@@ -477,3 +477,39 @@ characters' facing and the reaction of the trick switches. Original disc studied
   skip with X or START after 10 frames, chain resumes. Camera `gad.s + 40 - 480 + cut_t*2`, height ground + 500.
 - Tests: `node ds/tests/test_domino2.js` 144 pass, 0 fail. ROM: 5,174,400 B md5 830f114b5d4a223e885c68f170b22c86.
 - Next: real sound under SOUND MIXING, saved ranking scores, stages 4-6, RG DS Plus check.
+
+## 19. 2026-12-25 — Stages 4-6 from the disc: Tripping in the Park, Fun Park Massive, No One Can Stop Mr. Domino
+
+The owner's disc has six stages; stages 1-3 were in the build and the flow ended at Stage 3's ALL STAGES CLEAR.
+Stages 4-6 added the same way as 2-3 (official names from GameFAQs FAQ 4684; subtitles, blurbs and trick names ours).
+
+- Stage 4 TRIPPING IN THE PARK: STAGE04/C04.TMD floor (283,488 B, 30 objects) and O04.TMD (165 props), S40..S44 + S4Y
+  + PAL4. Loop = rounded rectangle (-2800,600)-(2800,3600) r700, T4_NS 500, T4_LEN 16000; heights from the real park
+  floor (0..15, max step 15). Domino prop 6 (`dom_dy` +205), pad 123; gadgets SKATEBOARD 67, PICNIC FLIP 74,
+  PARASOL SPIN 119, TREE TOPPLE 0; 8 domino boxes; supply 150. VRAM as Stage 3.
+- Stage 5 FUN PARK MASSIVE: C05.TMD (82,984 B), O05.TMD (177 props), S50..S54 + S5Y + PAL5. Loop = the park's middle
+  walkway, 78 hand-traced waypoints resampled to T5_NS 651, T5_LEN 20832; 0 misses on the real C05 floor, heights
+  450..750, max step 16 (bottom loops, top rings and the h=0 start pad are not on it). Domino prop 59, pad 40;
+  gadgets CAROUSEL SPIN 14, ROCKET RIDE 25, BUMPER CAR 30, BIG TOP 90; supply 160.
+- Stage 6 NO ONE CAN STOP MR. DOMINO: C06.TMD (231,944 B), O06.TMD (159 props), S60..S63 (four pages) + S6Y + PAL6.
+  Loop = rounded rectangle (-2100,-2100)-(2100,2100) r350 on the town rooftop level, flat T6_Y 1185; T6_NS 507,
+  T6_LEN 16224. Domino prop 41 (`dom_dy` -23), pad 11; gadgets TAXI HONK 49, SCOOTER ROLL 29, STREET SIGN 26,
+  BUILDING 112; supply 170. VRAM: pages x 320..704, y256 page at (320,256), character sheet at (832,0) (tpage 13).
+- Disc layout: the ISO9660 root holds 30 entries and stages 1-3 already use 23, so the new files sit in the folders
+  STG4/ STG5/ STG6/ (`iso.xml` dirs; `STAGES[]` names `STG4\\FLR4.BIN` ...; `cd_load()` builds `\` + name).
+- Flow: STAGE CLEAR -> next stage, Stage 6 -> ALL STAGES CLEAR with the total of all six, START = title.
+- Fixes found on the way: `floorbuf` raised 192 KB -> 288 KB (C04.TMD overflows 192 KB; on pcsx_rearmed
+  `load_stage(3)` froze and then died at PC 0x00c30101, the host test never noticed because its floor blobs are
+  empty); `export_assets.py` clamps a culling radius above 32767 (C04 object 24, the flag pole cap at y=20000,
+  has r 40001); host stand-in blobs props4/5/6 sized 100 B per object (16640/17920/16000 B; the old 16384/17408
+  sizes overflowed into the next blob at -O1).
+- Tests: `node ds/tests/test_domino2.js` 178 pass, 0 fail (bot clears all six stages; checks props 165/177/159,
+  supply 150/160/170, Stage 5 heights 440..760, Stage 6 py > 1000, the cards, ALL STAGES CLEAR and grand == total).
+- ROM: `downloads/private_real_build/mr_domino_2.bin` 7,850,976 B md5 20ef0df88e3b7191f93b3613f319636b; EXE
+  401,408 B, _end 0x801439a4.
+- Seen in pcsx_rearmed (temporary stage-start patch, reverted): Stage 4 card / 3-2-1 / run laying dominoes (DOM
+  150 -> 137); Stage 5 card / run (DOM 160 -> 105; the walkway loop passes through tree props in front of the camera);
+  Stage 6 card / run (DOM 170 -> 159, rooftop ring); final ROM boot -> title -> menu -> Stage 1 run.
+- NOT VERIFIED: full six-stage playthrough on the console / emulator (host test only), Stage 4-6 trick cutscenes
+  in the emulator, RG DS Plus, sound. Next: sound, saved ranking, RG DS Plus check.
+

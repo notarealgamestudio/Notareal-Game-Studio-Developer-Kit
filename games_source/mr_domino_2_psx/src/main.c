@@ -124,7 +124,7 @@ static inline int view_depth(int x, int z) {
 }
 
 /* draw every prim of an object with the current GTE matrices.  vtx overrides o->v (animation). */
-static int tsb_ov = -1, clut_ov = -1;   /* texture override for characters */
+static int tsb_ov = -1, clut_ov = -1, rgb_ov = -1;   /* texture and colour override for characters (rgb_ov: stamina darkening) */
 static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
     const PRIM *pr = o->p; const SVECTOR *v = vtx ? vtx : o->v;
     for (int i = 0; i < o->h->np; i++, pr++) {
@@ -147,7 +147,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2 + z3) >> 2;
             if (pr->tex) { setPolyFT4(p); setUV4(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5], pr->uv[6], pr->uv[7]);
-                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; setRGB0(p, 128, 128, 128);
+                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { int t = rgb_ov >= 0 ? rgb_ov : 128; setRGB0(p, t, t, t); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT4);
             } else { POLY_F4 *f = (POLY_F4 *)p; /* same x/y fields; recopy */
@@ -165,7 +165,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2) / 3;
             if (pr->tex) { setPolyFT3(p); setUV3(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5]);
-                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; setRGB0(p, 128, 128, 128);
+                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { int t = rgb_ov >= 0 ? rgb_ov : 128; setRGB0(p, t, t, t); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT3);
             } else { POLY_F3 *f = (POLY_F3 *)p;
@@ -202,24 +202,29 @@ static void read_pad(void) {
 
 /* ---------------------------------------------------------------- course, floor height, stages */
 typedef struct { int s, lat, prop, armed, dom_i, fired, t; } gad_t;
-typedef struct { int s, lat, taken; } box_t;
+/* floor tiles of a stage: the original's four common kinds */
+typedef struct { int s, lat, kind, used; } tile_t;
+enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL };
 #define NGAD 4
-#define NBOX 8
+#define NTILE 8
 #define NSTAGE 3
 static const char *GNAME[3][NGAD] = {
     {"DICE ROLL", "CHIP TOWER", "LUCKY DICE", "HIGH ROLLER"},                 /* stage 1: casino tricks */
     {"LOLLIPOP SPIN", "CANDY DROP", "JELLY BEAN", "GUMBALL"},                  /* stage 2: snack shop tricks */
     {"CHAIR TUMBLE", "TABLE TOPPLE", "TOY CAR CRASH", "SALT SPILL"},           /* stage 3: house tricks */
 };
-/* stage 1: Phat Tony's Casino - trick pads (prop 6, 30, 7, 8) and 8 domino boxes (+40 each) */
+/* stage 1: Phat Tony's Casino - trick pads (prop 6, 30, 7, 8) and 8 floor tiles */
 static const gad_t ST1_GAD[NGAD] = {{1600, 200, 6}, {5200, -220, 30}, {9000, 180, 7}, {12800, -200, 8}};
-static const box_t ST1_BOX[NBOX] = {{1200, 0}, {3200, -120}, {5400, 120}, {7400, 0}, {9600, -120}, {11800, 120}, {13600, 0}, {14800, 0}};
+static const tile_t ST1_TILE[NTILE] = {{1200, 0, TK_RECOVER}, {3200, -120, TK_RESET}, {5400, 120, TK_ACCEL}, {7400, 0, TK_DECEL},
+                                       {9600, -120, TK_RECOVER}, {11800, 120, TK_RESET}, {13600, 0, TK_ACCEL}, {14800, 0, TK_RECOVER}};
 /* stage 2: the snack and candy shop - the aisle, the ramps up the shelves and the top shelf */
 static const gad_t ST2_GAD[NGAD] = {{3000, 110, 39}, {8500, -110, 31}, {13600, 110, 59}, {19000, -110, 81}};
-static const box_t ST2_BOX[NBOX] = {{1400, 0}, {4200, -110}, {7000, 110}, {9800, 0}, {12500, -110}, {15200, 110}, {18000, 0}, {20300, 0}};
+static const tile_t ST2_TILE[NTILE] = {{1400, 0, TK_RECOVER}, {4200, -110, TK_RESET}, {7000, 110, TK_ACCEL}, {9800, 0, TK_DECEL},
+                                       {12500, -110, TK_RECOVER}, {15200, 110, TK_RESET}, {18000, 0, TK_ACCEL}, {20300, 0, TK_RECOVER}};
 /* stage 3: grandpa's house - the corridor ring, the right room's stairs and its raised floor */
 static const gad_t ST3_GAD[NGAD] = {{3000, 110, 176}, {8900, -110, 177}, {13500, 110, 249}, {18600, -110, 79}};
-static const box_t ST3_BOX[NBOX] = {{1200, 0}, {4300, -110}, {6800, 110}, {10400, 0}, {12600, -110}, {15400, 110}, {17800, 0}, {21000, 0}};
+static const tile_t ST3_TILE[NTILE] = {{1200, 0, TK_RECOVER}, {4300, -110, TK_RESET}, {6800, 110, TK_ACCEL}, {10400, 0, TK_DECEL},
+                                       {12600, -110, TK_RECOVER}, {15400, 110, TK_RESET}, {17800, 0, TK_ACCEL}, {21000, 0, TK_RECOVER}};
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
@@ -229,19 +234,20 @@ typedef struct {
     const char *y256; int y256_x;                   /* CD file: page at VRAM y = 256 (x = y256_x) */
     int char_x, char_y, char_tp;                    /* where the character sheet goes, and its tpage number */
     const char *pal;                                /* CD file: CLUT rect, 704 x 32 at (64,480) */
-    const gad_t *gad; const box_t *box;
+    const gad_t *gad; const tile_t *tile;
     int pdom, ppad, gside;                          /* props: domino, trick pad, and how far the gadget prop stands to the side */
+    int supply0;                                    /* dominoes he starts the stage with */
 } stage_t;
 static const stage_t STAGES[NSTAGE] = {
-    { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR", "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
+    { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR", "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "THEN BUMP THE FIRST ONE TO START THE CHAIN.",
       T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
-      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_BOX, 11, 5, 220 },
-    { "SNACK AND CANDY SHOP", "GIANT SNACK BOXES AND CANDY JARS", "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
+      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_TILE, 11, 5, 220, 88 },
+    { "SNACK AND CANDY SHOP", "GIANT SNACK BOXES AND CANDY JARS", "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
-      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_BOX, 13, 87, 120 },
-    { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA", "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "REACH THE FINISH, THEN LET THE CHAIN GO.",
+      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_TILE, 13, 87, 120, 130 },
+    { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA", "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
-      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_BOX, 148, 252, 120 },
+      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_TILE, 148, 252, 120, 140 },
 };
 static int stage;                 /* 0 = Phat Tony's Casino, 1 = the snack and candy shop, 2 = grandpa's house */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
@@ -280,24 +286,39 @@ static int ground_y(int s, int lat) {         /* feet height on the course at s,
 }
 
 /* ---------------------------------------------------------------- game state */
+/* Rules follow the original game (manual, FAQ and the disc played in an emulator), not Domino Run:
+ *   - Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN is speed, a face button held lays
+ *     dominoes behind him from a limited stock (88 / 130 / 140).  There is no finish line and no timer.
+ *   - After a full lap he must bump the FIRST standing domino (be in its lane when he comes round).  He stands
+ *     still while the line falls.  A gap stops the chain; fallen dominoes are gone, standing ones stay.
+ *   - A falling domino presses the trick switch it was laid on: the trick fires, lights a trick lamp, gives
+ *     dominoes back and scores; tricks fired in one chain double, triple and so on.  All NGAD tricks lit = clear.
+ *   - Stamina drains while he runs and his body darkens; zero = GAME OVER.  Recover tiles refill it, Reset tiles
+ *     wipe the line and the tricks, Accel/Decel tiles change his speed for a while.  Speed scores or costs points.
+ */
 #define SPACING 60                /* distance between laid dominoes */
 #define MAXGAP 150                /* a neighbour further than this is a real gap and stops the chain */
-#define MAXD 400
+#define MAXD 480
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
-#define FALL_NEXT 460             /* the next domino starts at this lean: about 8 frames a domino */
+#define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
 #define CHAIN_GROW 46             /* lean added a frame by the falling domino's foot */
 #define CHAIN_DIV 10              /* and it speeds up as it leans: + tilt / this */
-#define CHAIN_FINALE_GROW 320     /* at the finish the line topples much faster, so the show does not drag */
 #define LAT_MAX 380
-#define PICK_ALONG 70             /* how close (along the course) a box or trick pad must be */
-#define PICK_SIDE 150             /* how far to the side it can still be reached */
+#define PICK_ALONG 70             /* how close (along the course) a domino must be laid to a trick switch */
+#define PICK_SIDE 130             /* how far to the side of the switch it can still be */
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
-typedef struct { short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* state 0 stand, 1 falling, 2 down */
+#define TRICK_BONUS 70            /* dominoes a fired trick gives back */
+#define STAM_MAX 4800             /* frames of running before the stamina runs out (80 seconds) */
+#define BUMP_LAT 90               /* how close to the first domino's lane Dom must be to bump it */
+#define TILE_LONG 45              /* half the reach of a floor tile along the course */
+#define TILE_SIDE 55              /* half its reach to the side */
+#define TILE_TIME 150             /* frames an accel or decel tile works */
+typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* us = absolute distance run when laid; state 0 stand, 1 falling, 2 down */
 static dom_t dom[MAXD];
-static int ndom, chain_i, chain_on, chain_wait, supply;
+static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE };
+       ST_COUNT, ST_RUN, ST_CHAIN, ST_RESULT, ST_FAIL, ST_PAUSE };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int character;        /* 0-4: the five characters of the original's select screen */
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
@@ -314,17 +335,18 @@ static int placing(int s) {
     if (s >= 4000) return 5; if (s >= 2500) return 6; if (s >= 1500) return 7; if (s >= 1000) return 8;
     if (s >= 500) return 9; return 10;
 }
-static int ps16, plat, pfin, pcaught, py, pyaw, pframe, ptick, laps;
+static int ps16, plat, py, pyaw, pframe, ptick;
 #define PS (ps16 >> 4)
-#define FINISH_S (STAGES[stage].len - 200)
 static char msg[40]; static int msg_t;
 static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t = t; }
 
-/* gadgets and boxes of the loaded stage (see the stage table above) */
+/* gadgets and floor tiles of the loaded stage (see the stage table above) */
 static gad_t gad[NGAD];
-static box_t boxes[NBOX];
+static tile_t tiles[NTILE];
+static int wrap_s(int v) { int L = STAGES[stage].len; v %= L; if (v < 0) v += L; return v; }
+static int sdiff(int a, int b) { int L = STAGES[stage].len, d = a - b; while (d > L / 2) d -= L; while (d < -L / 2) d += L; return d; }
 
-/* load one stage: its texture pages, palette, floor tiles, props, course heights, trick pads and boxes */
+/* load one stage: its texture pages, palette, floor tiles, props, course heights, trick pads and floor tiles */
 static void load_stage(int n) {
     if (n < 0 || n >= NSTAGE) n = 0;
     const stage_t *st = &STAGES[n];
@@ -340,80 +362,124 @@ static void load_stage(int n) {
     HG = 0; HNX = 0; HNZ = 0;
     if (!st->ty) { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
     for (int g = 0; g < NGAD; g++) gad[g] = st->gad[g];
-    for (int i = 0; i < NBOX; i++) boxes[i] = st->box[i];
+    for (int i = 0; i < NTILE; i++) tiles[i] = st->tile[i];
 }
 
 static void reset_level(void) {
-    ndom = 0; chain_i = 0; chain_on = 0; chain_wait = 0; supply = 88;
-    ps16 = 300 << 4; plat = 0; pfin = 0; pcaught = 0; pframe = 0; laps = 0;
+    ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
+    supply = STAGES[stage].supply0;
+    ps16 = 300 << 4; plat = 0; pframe = 0;
+    stam = STAM_MAX; fast_t = slow_t = 0; pt_speed = 0; reset_cool = 0;
     score = 0; tricks = 0; msg_t = 0; fail_reason = 0;
     for (int g = 0; g < NGAD; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
-    for (int i = 0; i < NBOX; i++) boxes[i].taken = 0;
+    for (int i = 0; i < NTILE; i++) tiles[i] = STAGES[stage].tile[i];
     int x, z, a; track_pos(PS, 0, &x, &z, &a); py = ground_y(PS, 0); pyaw = (1024 - a) & 4095;
 }
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int x, z, a; track_pos(PS, plat, &x, &z, &a);
-    d->s = PS; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(PS, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
+    int ps = wrap_s(PS);
+    d->us = PS; d->s = (short)ps; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(PS, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
     for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
-        int ds = PS - gad[g].s, dl = plat - gad[g].lat;
+        int ds = sdiff(ps, gad[g].s), dl = plat - gad[g].lat;
         if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", GNAME[stage][g]); say(b, 70); }
     }
     ndom++; supply--;
 }
+/* the chain has ended: fallen dominoes are gone, standing ones (beyond a gap) stay for the next lap */
+static void chain_end(void) {
+    int w = 0;
+    for (int i = 0; i < ndom; i++) if (dom[i].state != 2) dom[w++] = dom[i];
+    ndom = w; chain_on = 0; chain_i = 0; chain_len = 0; chain_tricks = 0;
+    if (cleared) {                              /* every trick is lit: the stage is clear */
+        int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
+        score += 2000 - behind * 10; if (score < 0) score = 0;      /* clear bonus, less the dominoes left standing */
+        if (score > best) best = score;
+        state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120);
+    } else { state = ST_RUN; timer = 0; }
+}
 static void update_chain(void) {
-    if (!chain_on || chain_i >= ndom) return;
-    int grow = (state == ST_FINALE) ? CHAIN_FINALE_GROW : CHAIN_GROW;
+    if (!chain_on) return;
     for (int i = 0; i < ndom; i++) {          /* every domino behind the head keeps falling to flat */
         dom_t *e = &dom[i];
-        if (e->state == 1) { e->tilt += grow + e->tilt / CHAIN_DIV; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
+        if (e->state == 1) { e->tilt += CHAIN_GROW + e->tilt / CHAIN_DIV; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
     }
-    dom_t *d = &dom[chain_i];
-    if (d->state == 0) {
-        d->state = 1; score += 10;
-        if (d->trick >= 0) { gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; score += 500; char b[40]; sprintf(b, "%s! +500", GNAME[stage][d->trick]); say(b, 80); }
-    }
-    if (d->tilt >= FALL_NEXT) {
-        if (chain_i + 1 < ndom) {
-            dom_t *n = &dom[chain_i + 1]; int dx = n->x - d->x, dz = n->z - d->z;
-            if (dx * dx + dz * dz > MAXGAP * MAXGAP) { if (state == ST_RUN || state == ST_FINALE) { state = ST_FAIL; fail_reason = 2; timer = 0; } return; }
-            chain_i++;
-        } else if (state == ST_RUN) {
-            /* the chain has reached the last domino laid: it caught him, he stopped laying, or he has none left */
-            int close = (PS - d->s) < 2 * SPACING;
-            state = ST_FAIL; timer = 0;
-            fail_reason = close ? 1 : (supply <= 0 ? 3 : 4);
-        } else if (state == ST_FINALE) {
-            state = ST_RESULT; timer = 0; score += 2000 + (tricks == NGAD ? 3000 : 0); if (score > best) best = score;
-            say("GOAL!", 120);
+    int done = 0;
+    if (chain_i >= ndom) done = 1;
+    else {
+        dom_t *d = &dom[chain_i];
+        if (d->state == 0) {
+            d->state = 1; chain_len++;
+            score += 10 + (chain_len > 60 ? 60 : chain_len);          /* domino power gauge: a longer run scores more a piece */
+            if (d->trick >= 0) {                                      /* the falling domino presses the trick switch */
+                gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
+                score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
+                supply += TRICK_BONUS;
+                char b[40]; sprintf(b, "%s! +%d", GNAME[stage][d->trick], 500 * chain_tricks); say(b, 90);
+                if (tricks >= NGAD) cleared = 1;
+            }
         }
+        if (d->tilt >= FALL_NEXT) {
+            if (chain_i + 1 < ndom) {
+                dom_t *n = &dom[chain_i + 1]; int dx = n->x - d->x, dz = n->z - d->z;
+                if (dx * dx + dz * dz > MAXGAP * MAXGAP) { done = 1; say("GAP! THE CHAIN STOPPED", 90); }
+                else chain_i++;
+            } else done = 1;
+        }
+    }
+    if (done) {
+        int falling = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 1) { falling = 1; break; }
+        if (!falling) chain_end();
     }
 }
 static void update_run(void) {
-    if (!pfin) {
-        int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
-        if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
-        ps16 += spd;
-        if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
-        if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
-        /* any face button lays dominoes behind him while held, as in the original */
-        if (HELD(PAD_CROSS) || HELD(PAD_CIRCLE) || HELD(PAD_SQUARE) || HELD(PAD_TRIANGLE)) {
-            int last = ndom ? dom[ndom - 1].s : -9999;
-            if (PS - last >= SPACING) place_domino();
-            if (supply <= 0 && (frame_no & 31) == 0) say("GRAB A BOX!", 40);
-        }
-        if (++ptick >= 3) { ptick = 0; pframe++; }
-        if (PS >= FINISH_S) {
-            pfin = 1; state = ST_FINALE; say("FINISH! WATCH THE CHAIN...", 120);
-            if (!chain_on) chain_on = 1;
+    const int L = STAGES[stage].len;
+    int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
+    if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
+    if (slow_t > 0) { slow_t--; if (!HELD(PAD_UP)) spd = SPD_SLOW; }
+    else if (fast_t > 0) { fast_t--; if (!HELD(PAD_DOWN)) spd = SPD_FAST; }
+    ps16 += spd;
+    int ps = wrap_s(PS);
+    if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
+    if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
+    /* running fast earns points, slowing down loses them */
+    if (spd >= SPD_FAST) { if (++pt_speed >= 4) { pt_speed = 0; score += 1; } }
+    else { if (++pt_speed >= 16) { pt_speed = 0; if (score > 0) score--; } }
+    /* any face button held lays dominoes behind him, as in the original */
+    if (HELD(PAD_CROSS) || HELD(PAD_CIRCLE) || HELD(PAD_SQUARE) || HELD(PAD_TRIANGLE)) {
+        int last = ndom ? dom[ndom - 1].us : -9999;
+        if (PS - last >= SPACING) place_domino();
+        if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES!", 40);
+    }
+    if (++ptick >= 3) { ptick = 0; pframe++; }
+    /* floor tiles */
+    for (int i = 0; i < NTILE; i++) {
+        int ds = sdiff(ps, tiles[i].s), dl = plat - tiles[i].lat;
+        if (ds <= -TILE_LONG || ds >= TILE_LONG || dl <= -TILE_SIDE || dl >= TILE_SIDE) continue;
+        switch (tiles[i].kind) {
+        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = STAM_MAX; say("STAMINA FULL!", 60); } break;
+        case TK_RESET: if (reset_cool == 0) {
+            ndom = 0; chain_len = 0; tricks = 0; cleared = 0; reset_cool = 90;
+            for (int g = 0; g < NGAD; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
+            say("RESET! LINE AND TRICKS CLEARED", 90);
+        } break;
+        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; say("SPEED UP!", 40); } break;
+        case TK_DECEL: if (slow_t == 0 && fast_t == 0) { slow_t = TILE_TIME; say("SLOW DOWN!", 40); } break;
         }
     }
-    for (int i = 0; i < NBOX; i++) if (!boxes[i].taken) {
-        int ds = PS - boxes[i].s, dl = plat - boxes[i].lat;
-        if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { boxes[i].taken = 1; supply += 40; say("+40 DOMINOES", 60); }
+    if (reset_cool > 0) reset_cool--;
+    /* stamina drains while he runs; zero is GAME OVER */
+    if (stam > 0) stam--;
+    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; say("GAME OVER", 120); return; }
+    if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; return; }
+    /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
+    if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + L) {
+        int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
+        if (dl <= BUMP_LAT) {
+            chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
+            say("BUMP! WATCH THE CHAIN...", 120);
+        }
     }
-    if (!chain_on && ++chain_wait > 150 && ndom) { chain_on = 1; say("HERE COMES THE CHAIN!", 60); }
-    update_chain();
     for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
     int x, z, a; track_pos(PS, plat, &x, &z, &a);
     int ty = ground_y(PS, plat); py += (ty - py) / 3;
@@ -584,9 +650,36 @@ static void draw_character(int clip, int frame, int yaw_add) {
     }
     int x, z, a; track_pos(PS, plat, &x, &z, &a);
     set_object(x, py, z, (pyaw + yaw_add) & 4095, 0);
+    rgb_ov = 128;
+    if ((state == ST_RUN || state == ST_CHAIN || state == ST_FAIL) && stam < STAM_MAX) {
+        int t = 40 + 88 * stam / STAM_MAX; if (t < 128) rgb_ov = t;       /* his body darkens as stamina drains */
+    }
     tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
     draw_obj(ch, pose, -30);
-    tsb_ov = -1; clut_ov = -1;
+    tsb_ov = -1; clut_ov = -1; rgb_ov = -1;
+}
+/* a flat coloured square on the floor for a stage tile (the disc's floor tiles carry no usable positions for these) */
+static void draw_floor_tile(int x, int y, int z, int yaw, int r, int g, int b, int size) {
+    if (nextpri + 64 >= pktend) return;
+    SVECTOR v[4]; int hs = size / 2;
+    v[0].vx = -hs; v[0].vy = 0; v[0].vz = -hs; v[1].vx = hs; v[1].vy = 0; v[1].vz = -hs;
+    v[2].vx = hs; v[2].vy = 0; v[2].vz = hs; v[3].vx = -hs; v[3].vy = 0; v[3].vz = hs;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    set_object(x, y, z, yaw, 0);
+    int z0, z1, z2, z3;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
+    if (z0 < 30 || z1 < 30 || z2 < 30) return;
+    POLY_F4 *p = (POLY_F4 *)nextpri;
+    setPolyF4(p);
+    gte_stsxy3(&p->x0, &p->x1, &p->x2);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
+    if (z3 < 30) return;
+    gte_stsxy(&p->x3);
+    setRGB0(p, r, g, b);
+    int za = (z0 + z1 + z2 + z3) >> 2;
+    int ot = (za >> 2) + 3; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
+    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
 }
 /* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
  * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
@@ -621,25 +714,37 @@ static void draw_world(void) {
         int gx, gz, ga; track_pos(gad[g].s + 40, glat, &gx, &gz, &ga);
         set_object(gx, ground_y(gad[g].s + 40, glat) + 50 + hop, gz, spin, spin / 2); draw_obj(&propO[gad[g].prop], 0, 0);
     }
-    for (int i = 0; i < NBOX; i++) if (!boxes[i].taken) {
-        int x, z, a; track_pos(boxes[i].s, boxes[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
-        set_object(x, ground_y(boxes[i].s, boxes[i].lat) + 20 + ((SIN(frame_no * 40) * 12) >> 12), z, frame_no * 30, 1024);
-        clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
+    /* stage floor tiles: recover = white, reset = yellow, accel = flashing blue, decel = flashing red */
+    for (int i = 0; i < NTILE; i++) {
+        if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
+        int x, z, a; track_pos(tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
+        int r, g, b, on = (frame_no >> 3) & 1;
+        if (tiles[i].kind == TK_RECOVER) { r = 246; g = 242; b = 232; }
+        else if (tiles[i].kind == TK_RESET) { r = 250; g = 205; b = 60; }
+        else if (tiles[i].kind == TK_ACCEL) { r = on ? 70 : 36; g = on ? 130 : 70; b = on ? 250 : 140; }
+        else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
+        draw_floor_tile(x, ground_y(tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 90);
     }
-    draw_character(pfin || state == ST_RESULT ? 6 : 1, (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
+    draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
 static void hud(void) {
-    static const char *FAIL[5] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!", "THE CHAIN STOPPED!"};
     char b[64];
-    int playing = state == ST_COUNT || state == ST_RUN || state == ST_FINALE || state == ST_PAUSE
+    int playing = state == ST_COUNT || state == ST_RUN || state == ST_CHAIN || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
     if (playing) {
         sprintf(b, "PTS %d", score); big_text(6, 6, 1, b, 250, 248, 240);
         sprintf(b, "DOM %d", supply); big_text(SW - 6 - big_w(b, 1), 6, 1, b, 250, 248, 240);
-        if (state == ST_RUN || state == ST_FINALE || state == ST_COUNT || state == ST_RESULT) {
+        if (state == ST_RUN || state == ST_CHAIN || state == ST_COUNT || state == ST_PAUSE || state == ST_RESULT) {
             sprintf(b, "STAGE %d", stage + 1); big_text_c(6, 1, b, 200, 210, 230);
+            for (int g = 0; g < NGAD; g++) {           /* trick lamp: gold = fired, amber = armed, dark = open */
+                int r = 60, gg = 66, b2 = 86;
+                if (gad[g].fired) { r = 255; gg = 220; b2 = 70; } else if (gad[g].armed) { r = 230; gg = 140; b2 = 50; }
+                rect(6 + g * 14, 20, 10, 8, 20, 22, 34); rect(7 + g * 14, 21, 8, 6, r, gg, b2);
+            }
+            rect(6, 32, 62, 6, 20, 22, 34);            /* domino power gauge: the dominoes that fell in one run */
+            if (chain_len > 0) { int w = chain_len > 60 ? 60 : chain_len; rect(7, 33, w, 4, 255, 200, 60); }
         }
     }
     switch (state) {
@@ -690,13 +795,13 @@ static void hud(void) {
             { "HOLD ANY FACE BUTTON TO LAY DOMINOES",
               "LEFT / RIGHT  STEER",
               "UP / DOWN  SPEED",
-              "REACH THE FINISH, THEN WATCH THE CHAIN",
-              "A GAP STOPS THE CHAIN AND THE RUN" },
-            { "TRICK PADS FIRE WHEN THE CHAIN HITS",
-              "BOXES GIVE YOU MORE DOMINOES",
-              "DO NOT STOP LAYING - THE CHAIN CATCHES YOU",
-              "START  PAUSE     SELECT  TITLE",
-              "TRIANGLE  BACK TO THE MENU" } };
+              "A FULL LAP: BUMP THE FIRST DOMINO",
+              "THE FALLING LINE SETS THE TRICK SWITCHES" },
+            { "FIRE EVERY TRICK TO CLEAR THE STAGE",
+              "FAST SCORES POINTS - SLOW LOSES THEM",
+              "RECOVER TILES REFILL STAMINA",
+              "RESET TILES CLEAR LINE AND TRICKS",
+              "START  PAUSE     SELECT  TITLE" } };
         panel(20, 30, 280, 190);
         big_text_c(38, 2, "CONTROLS", 255, 222, 80);
         for (int i = 0; i < 5; i++) big_text_c(68 + i * 14, 1, L[howto_page][i], 232, 232, 226);
@@ -773,10 +878,11 @@ static void hud(void) {
         if ((frame_no & 32) && timer > 60) big_text_c(170, 2, "PRESS START", 250, 248, 240);
         break;
     case ST_FAIL:
-        panel(30, 84, 260, 84);
-        big_text_c(94, 2, FAIL[fail_reason < 1 || fail_reason > 4 ? 4 : fail_reason], 255, 110, 96);
-        big_text_c(120, 1, "THE RUN IS OVER", 190, 200, 225);
-        if (timer > 60 && (frame_no & 32)) big_text_c(140, 2, "PRESS START", 250, 248, 240);
+        panel(30, 84, 260, 92);
+        big_text_c(92, 2, "GAME OVER", 255, 110, 96);
+        big_text_c(120, 1, fail_reason == 1 ? "OUT OF STAMINA! HE BECAME A DOMINO" : "OUT OF DOMINOES!", 240, 240, 235);
+        if (timer > 60 && (frame_no & 32)) big_text_c(144, 2, "PRESS START", 250, 248, 240);
+        big_text_c(166, 1, "START RETRY   SELECT TITLE", 170, 180, 205);
         break;
     }
     if (msg_t > 0 && playing && state != ST_PAUSE) {
@@ -845,9 +951,13 @@ static void game_frame(void) {
         if (timer >= 180) { state = ST_RUN; timer = 0; }
         break;
     case ST_RUN:
-    case ST_FINALE:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; break; }
         update_run();
+        break;
+    case ST_CHAIN:
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; break; }
+        update_chain();
+        for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
         break;
     case ST_PAUSE:
         if (PRESSED(PAD_START)) { state = paused_from; timer = 0; }
@@ -855,7 +965,6 @@ static void game_frame(void) {
         break;
     case ST_RESULT:
         grand = total + score;                 /* last game's running total, for the ranking screen */
-        update_chain();
         if (timer > 60 && PRESSED(PAD_START)) {
             total += score;
             if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
@@ -863,8 +972,8 @@ static void game_frame(void) {
         }
         break;
     case ST_FAIL:
-        update_chain();
-        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_TITLE; timer = 0; }
+        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_CARD; timer = 0; }        /* another try */
+        else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
@@ -879,7 +988,7 @@ static void game_frame(void) {
     }
     {
         int fs = PS;
-        if ((state == ST_FINALE || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].s;
+        if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].us;
         int cx, cz, ca; track_pos(fs - 860, plat * 6 / 10, &cx, &cz, &ca);
         set_camera(cx, ground_y(fs - 860, 0) + 600, cz, ca);
     }

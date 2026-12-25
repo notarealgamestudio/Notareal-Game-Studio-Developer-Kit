@@ -18,9 +18,16 @@ and candy shop) and Stage 3 (Grandpa's in the House), one after the other.
 - SELECT CHARACTER: the five real 3D characters (their own meshes and DMN animation files), front view on the mat.
 - SELECT NUMBER: the character's back with the chosen pips (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9).
 - SELECT SPEED (SLOW / FAST), then the PHAT TONY'S CASINO stage card, 3-2-1, and the run.
-- Stage 1 run: any face button lays dominoes, LEFT/RIGHT steers, UP/DOWN speed, no dash; real casino floor, real
-  dominoes, 4 trick pads with gadget props, 8 domino boxes (+40 each), 88 dominoes to start; reach the finish and
-  the chain topples for STAGE CLEAR; a gap, stopping, running out or getting caught fails the run. START pauses.
+- Stages play by the original's rules, not Domino Run's: Dom runs round a closed course on his own, LEFT/RIGHT steers
+  lanes, UP/DOWN speed, any face button held lays dominoes behind him (88 in Stage 1, 130 in Stage 2, 140 in Stage 3).
+  There is no finish line and no timer: after a full lap he must bump the FIRST standing domino (in its lane) and the
+  line falls while he stands still. A gap stops the chain (no game over); standing dominoes stay for the next lap.
+  4 trick switches a stage: a domino laid on a switch arms it, the falling line fires it (lamp lights, +500 x trick
+  number in one chain, 70 dominoes back). All 4 tricks fired = STAGE CLEAR. Stamina drains while he runs and his
+  body darkens; zero = GAME OVER (START retries). 8 floor tiles a stage: white RECOVER refills stamina, yellow
+  RESET wipes the line and tricks (score kept), flickering blue ACCEL / red DECEL change his speed for a while.
+  Fast running scores points, slow running loses them. HUD: PTS, DOM, STAGE, 4 trick lamps, domino power gauge.
+  START pauses. `src/main.c`: `dom_t`, `tile_t`, `STn_GAD`, `STn_TILE`, `place_domino`, `update_chain`, `update_run`.
 - STAGE CLEAR -> START goes into Stage 2, SNACK AND CANDY SHOP: the real snack shop floor tiles (STAGE02/C02.TMD),
   its 5 texture pages + the y256 page, its palette (PALET02.BIN) and its own props (STAGE02/O02.TMD); a longer
   course (22112 units) that climbs the shelves (0 -> 300 -> 600 -> 900 -> 1200 and back down to the aisle), 4 trick
@@ -68,15 +75,18 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 
 The owner's handheld opens the `.cue` from `roms/PSX`. The build has been booted on this machine with
 pcsx_rearmed through `ds/tools/emurun.py` (HLE BIOS): splash, every front-end screen, the five characters on the
-select screen, the run and STAGE CLEAR were seen there. The RG DS Plus and sound were not checked.
+select screen, the run on Stage 1 laying with a held button, the lap bump and chain with the gauge and points,
+a trick armed and fired, OUT OF DOMINOES -> GAME OVER -> START retry were seen there; the full three-stage clear
+is covered by the host test only. The RG DS Plus and sound were not checked.
 
 ## Testing without a console or the disc
 
 `node ds/tests/test_domino2.js` (from `ds/tests`) compiles the whole engine against stand-in PlayStation
 headers in `ds/tests/host/psx/` and stand-in asset blobs in `ds/tests/domino2_host_assets.c`, then plays the
 game on the PC: title, menu, OPTION rows, ranking, controls pages, the five characters and their meshes and
-animation files, SELECT NUMBER pips, SLOW/FAST, a full lap at both speeds (laying with SQUARE and with
-CIRCLE), pause, each fail reason, a trick-pad gadget, the results screen, and the Stage 1 -> Stage 2 -> Stage 3
-flow with full Stage 2 and Stage 3 laps: 97 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds
+animation files, SELECT NUMBER pips, SLOW/FAST, the original rules (run alone, steer, speed, lay and stop, lap bump
+into the chain, gap stops the chain, stamina drain and GAME OVER with retry, recover / reset / accel / decel tiles,
+trick switch armed and fired), pause, and a scripted player (`bot_pad`) that clears Stage 1 -> Stage 2 -> Stage 3
+by firing every trick, then the title with the total kept: 117 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds
 the same stage files through the engine's `cd_load()` path. It checks the
 rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it needs.

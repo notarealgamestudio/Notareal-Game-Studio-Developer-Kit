@@ -77,20 +77,38 @@ static void begin(int ch, int spd) {
     press(PAD_START);                                  /* stage card -> countdown */
     step(0, 190);
 }
-/* hold the given buttons and play until the run ends; returns the frames played */
-static int play(unsigned short held, int max) {
-    int f = 0;
-    while (f < max && state != ST_RESULT && state != ST_FAIL) { step(held, 1); f++; }
-    return f;
+/* a player for the original's rules: lays a line that ends on the next open trick switch, steers onto the
+ * switch's lane to set it, goes for a recover tile when stamina is low, keeps off the reset tiles, and steers
+ * into the first standing domino's lane to bump it after a full lap. */
+static unsigned short bot_pad(void) {
+    int ps = wrap_s(PS), tgt = 0, lay = 0, recover = 0, avoid = 0;
+    if (state != ST_RUN) return 0;
+    if (stam < 4000) {                               /* recover tile: the next unused one, a little ahead */
+        int best = 1800;
+        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
+            int ds = sdiff(tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
+        }
+    }
+    if (!recover) {                                  /* keep off the reset tiles */
+        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_RESET) {
+            int ds = sdiff(tiles[i].s, ps);
+            if (ds >= 0 && ds < 380 && plat - tiles[i].lat < 110 && tiles[i].lat - plat < 110) { tgt = tiles[i].lat >= 0 ? -150 : 150; avoid = 1; }
+        }
+    }
+    if (!recover && !avoid) {
+        int best = 950;                              /* lay the last stretch of line before an open switch */
+        for (int g = 0; g < NGAD; g++) if (!gad[g].armed && !gad[g].fired) {
+            int ds = sdiff(gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; lay = 1; }
+        }
+        if (!lay && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
+    }
+    unsigned short held = lay ? PAD_CROSS : 0;
+    if (plat < tgt - 6) held |= PAD_LEFT; else if (plat > tgt + 6) held |= PAD_RIGHT;
+    return held;
 }
-static int all_flat(void) {
-    for (int i = 0; i < ndom; i++) if (dom[i].state != 2) return 0;
-    return 1;
-}
-/* hold the buttons and play until the run fails; returns the frames played */
-static int play_until_fail(unsigned short held, int max) {
+static int bot_play(int max) {
     int f = 0;
-    while (f < max && state != ST_FAIL) { step(held, 1); f++; }
+    while (f < max && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
     return f;
 }
 
@@ -184,11 +202,12 @@ int main(int argc, char **argv) {
     press(PAD_TRIANGLE);
     chk(state == ST_SELECT, "TRIANGLE on SELECT NUMBER goes back to the character");
 
-    /* ---- 5. SELECT SPEED ---- */
+    /* ---- 5. SELECT SPEED and the stage card ---- */
     begin(0, 0);
     chk(state == ST_RUN && speed_sel == 0, "the SLOW selection reaches the run through the stage card and 3-2-1");
-    chk(supply == 88, "the run starts with the original's 88 dominoes");
-    chk(py == py && ndom == 0 && chain_on == 0, "a fresh run has no dominoes laid and the chain idle");
+    chk(supply == 88, "stage 1 starts with the original's 88 dominoes");
+    chk(ndom == 0 && chain_on == 0 && cleared == 0, "a fresh run has no dominoes laid and the chain idle");
+    chk(stam >= STAM_MAX - 30, "stamina starts full and starts draining as Dom runs");
     to_speed();
     chk(state == ST_SPEED, "START on the number opens SELECT SPEED");
     press(PAD_RIGHT);
@@ -200,95 +219,131 @@ int main(int argc, char **argv) {
     press(PAD_TRIANGLE);
     chk(state == ST_SPEED, "TRIANGLE on the stage card goes back to SELECT SPEED");
 
-    /* ---- 6. a full lap at SLOW: lay the whole way with SQUARE, the chain follows, the goal is reached ---- */
-    int slow_frames;
+    /* ---- 6. the original's run: Dom runs by himself, steers, speeds up, slows down and lays while a face button is held ---- */
     begin(0, 0);
-    slow_frames = play(PAD_SQUARE, 4000);
-    chk(state == ST_RESULT, "a full lap laying with any face button (SQUARE) reaches STAGE CLEAR");
-    chk(ndom > 200 && ndom <= MAXD, "the lap lays a full line of dominoes");
-    chk(score > 0 && best >= score, "the lap scores points and the best score follows");
-    chk(tricks == 0, "a straight run fires no gadgets");
-    chk(supply > 0, "the boxes on the line keep him in dominoes to the end");
-    { int taken = 0; for (int i = 0; i < NBOX; i++) if (boxes[i].taken) taken++;
-      chk(taken == NBOX, "every domino box on the line is picked up on the way round"); }
-    step(0, 30);
-    chk(all_flat(), "every domino of the line finishes flat behind the chain");
-    chk(chain_i == ndom - 1, "the chain reaches the last domino laid");
-    chk(grand == score, "the final score is kept for the ranking screen");
-    step(0, 70);
-    press(PAD_START);
-    chk(state == ST_CARD && stage == 1, "START on the results opens the stage 2 card");
-
-    /* ---- 7. FAST gets round in fewer frames, and also clears ---- */
     {
-        int fast_frames;
-        begin(0, 1);
-        chk(state == ST_RUN && speed_sel == 1, "the FAST selection reaches the run");
-        fast_frames = play(PAD_CIRCLE, 4000);
-        chk(state == ST_RESULT, "a full lap at FAST also reaches STAGE CLEAR");
-        chk(fast_frames < slow_frames, "FAST finishes in fewer frames than SLOW");
+        int p0;
+        p0 = ps16; step(0, 10);
+        chk(ps16 > p0 && state == ST_RUN, "Dom runs on his own - no button is needed to keep going");
+        p0 = plat; step(PAD_LEFT, 4); chk(plat > p0, "LEFT moves Dom across the course");
+        p0 = plat; step(PAD_RIGHT, 8); chk(plat < p0, "RIGHT moves him back the other way");
+        { int a0 = ps16; step(PAD_UP, 5); int fast = ps16 - a0; step(0, 10); a0 = ps16; step(PAD_DOWN, 5); int slow = ps16 - a0;
+          chk(fast > slow, "UP speeds Dom up and DOWN slows him down"); }
+    }
+    begin(0, 0);
+    step(PAD_SQUARE, 30);
+    chk(ndom > 3, "holding a face button lays dominoes behind him");
+    chk(supply == 88 - ndom, "each domino laid takes one from the counter");
+    chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
+    begin(0, 0);
+    step(PAD_CROSS, 20); step(0, 30);
+    chk(ndom >= 2 && ndom <= 5, "letting go of the button stops the line: no more dominoes are laid");
+
+    /* ---- 7. a full lap, then bumping the first domino starts the chain; Dom stands still while it falls ---- */
+    begin(0, 0);
+    {
+        int f = 0, p0;
+        step(PAD_CROSS, 40);                        /* a short line at the start, lane 0 */
+        chk(ndom >= 5, "a line of dominoes is laid at the start");
+        while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
+        chk(state == ST_CHAIN, "after a full lap Dom bumps the first domino and the chain starts");
+        p0 = ps16; step(0, 6);
+        chk(ps16 == p0, "Dom stands still while the dominoes fall");
+        f = 0; while (f < 600 && state == ST_CHAIN) { step(0, 1); f++; }
+        chk(state == ST_RUN && ndom == 0, "the fallen line is gone and Dom runs on for the next lap");
+        chk(score > 0, "the dominoes that fell scored points");
+        chk(tricks == 0 && cleared == 0, "a line that hits no trick switch does not clear the stage");
     }
 
-    /* ---- 8. pause ---- */
-    begin(0, 0);
-    step(PAD_CROSS, 30);
-    press(PAD_START);
-    chk(state == ST_PAUSE, "START during the run pauses the game");
-    { int ps = ps16; step(0, 10); chk(ps16 == ps, "nothing moves while paused"); }
-    press(PAD_START);
-    chk(state == ST_RUN, "START again resumes the run");
-    press(PAD_START);
-    press(PAD_SELECT);
-    chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
-
-    /* ---- 9. a gap stops the chain ---- */
-    begin(0, 0);
-    step(PAD_CROSS, 30);                       /* lay a few */
-    step(0, 25);                               /* run on without laying */
-    play_until_fail(PAD_CROSS, 600);           /* then lay again, far from the last domino */
-    chk(state == ST_FAIL && fail_reason == 2, "a gap in the line stops the chain and fails the run");
-
-    /* ---- 10. stopping the laying fails the run, and so does running out ---- */
-    begin(0, 0);
-    step(PAD_CROSS, 30);
-    play_until_fail(0, 600);
-    chk(state == ST_FAIL && fail_reason == 4, "the chain reaching the end of the line stops the run");
-    begin(0, 0);
-    step(PAD_CROSS, 30);
-    /* hold the counter at zero: the boxes on the course would otherwise refill it on the way */
-    { int f = 0; while (f < 600 && state != ST_FAIL) { supply = 0; step(0, 1); f++; } }
-    chk(state == ST_FAIL && fail_reason == 3, "with no dominoes left the run fails as out of dominoes");
-    step(0, 70);
-    press(PAD_START);
-    chk(state == ST_TITLE, "START on the fail screen returns to the title");
-
-    /* ---- 11. the chain reaching a runner who stopped just ahead is "caught" ---- */
-    begin(0, 0);
-    step(PAD_CROSS, 30);
-    { int f = 0; while (f < 600 && state != ST_FAIL) { supply = 0; ps16 = (dom[ndom - 1].s + 60) << 4; step(0, 1); f++; } }
-    chk(state == ST_FAIL && fail_reason == 1, "the chain catching the runner fails as caught");
-
-    /* ---- 12. trick pads arm a gadget and the chain fires it ---- */
+    /* ---- 8. a gap stops the chain without a game over; the dominoes beyond the gap stay for the next lap ---- */
     begin(0, 0);
     {
-        int f = 0, armed = 0, fired = 0;
-        while (f < 900 && state != ST_RESULT && state != ST_FAIL) {
-            unsigned short held = PAD_CROSS;
-            if (plat < 194) held |= PAD_LEFT; else if (plat > 206) held |= PAD_RIGHT;
-            step(held, 1); f++;
-            if (gad[0].armed) armed = 1;
-            if (gad[0].fired) { fired = 1; break; }
-        }
-        chk(armed, "driving over a trick pad arms its gadget");
-        chk(fired && tricks >= 1, "the chain over the pad fires the gadget and scores it");
+        int f = 0, total_dom;
+        step(PAD_CROSS, 30);                        /* first line */
+        step(0, 25);                                /* no button: the gap */
+        step(PAD_CROSS, 30);                        /* second line */
+        total_dom = ndom;
+        chk(total_dom >= 8, "two separate lines are laid with a gap between them");
+        while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
+        chk(state == ST_CHAIN, "the full lap starts the chain at the first domino");
+        f = 0; while (f < 600 && state == ST_CHAIN) { step(0, 1); f++; }
+        chk(state == ST_RUN, "the chain stops at the gap and the run goes on - no game over");
+        chk(ndom > 0 && ndom < total_dom, "the fallen line is gone and the line beyond the gap stays standing");
     }
 
-    /* ---- 13. stage 1 leads into stage 2, stage 2 into stage 3, and stage 3 back to the title ---- */
+    /* ---- 9. stamina drains, the recover tile refills it, zero is GAME OVER and START retries the stage ---- */
+    begin(0, 0);
+    { int s0 = stam; step(0, 50); chk(stam < s0, "stamina drains while Dom runs"); }
+    begin(0, 0);
+    { int f = 0; stam = 100;                     /* the recover tile sits at s=1200 in lane 0 */
+      while (f < 300 && !tiles[0].used && state == ST_RUN) { step(0, 1); f++; }
+      chk(tiles[0].used && stam >= STAM_MAX - 30, "the recover tile refills stamina to full");
+      step(0, 20);
+      chk(stam < STAM_MAX, "and it is used up: stamina drains again after it"); }
+    begin(0, 0);
+    stam = 3;
+    step(0, 5);
+    chk(state == ST_FAIL && fail_reason == 1, "zero stamina is GAME OVER");
+    step(0, 70);
+    press(PAD_START);
+    chk(state == ST_CARD && stage == 0, "START on GAME OVER opens the stage card for another try");
+    press(PAD_START);
+    step(0, 190);
+    chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
+
+    /* ---- 10. the reset tile wipes the line and the tricks but keeps the score ---- */
+    begin(0, 0);
     {
-        int t1, t2, maxy = 0, f = 0;
+        int sc;
+        step(PAD_CROSS, 40);
+        chk(ndom >= 5, "a line is laid before the reset tile");
+        sc = score;
+        ps16 = (tiles[1].s - 30) << 4; plat = tiles[1].lat;       /* just before the reset tile in its lane */
+        step(0, 12);
+        chk(ndom == 0 && tricks == 0 && cleared == 0, "the reset tile clears the placed dominoes and the tricks");
+        chk(score >= sc && supply < 88, "the reset tile keeps the score, and the dominoes it wiped stay spent");
+    }
+
+    /* ---- 11. acceler and deceler tiles change the speed for a while ---- */
+    begin(0, 0);
+    {
+        int a0, d_tile = -1, f = 0;
+        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_ACCEL) { d_tile = i; break; }
+        ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
+        step(0, 12);
+        chk(fast_t > 0, "the acceleration tile speeds Dom up for a while");
+        a0 = ps16; step(0, 10);
+        chk(ps16 - a0 == 10 * SPD_FAST, "while it works he runs at fast speed without the button");
+    }
+    begin(0, 0);
+    {
+        int d_tile = -1;
+        for (int i = 0; i < NTILE; i++) if (tiles[i].kind == TK_DECEL) { d_tile = i; break; }
+        ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
+        step(0, 12);
+        chk(slow_t > 0, "the deceleration tile slows Dom down for a while");
+    }
+
+    /* ---- 12. a domino laid on a trick switch arms it; the falling chain presses it and it fires ---- */
+    begin(0, 0);
+    {
+        int f = 0, sup0 = supply;
+        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(gad[0].armed || gad[0].fired, "a domino laid on the trick switch arms it");
+        chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
+        chk(score >= 500, "the trick scores its bonus");
+        chk(supply > sup0 - 80 + TRICK_BONUS - 1 || supply >= 88, "the fired trick gives dominoes back");
+    }
+
+    /* ---- 13. firing every trick clears the stage; the score is kept; START opens the next stage ---- */
+    {
+        int t1, t2, f;
         begin(0, 0);
-        play(PAD_CROSS, 4000);
-        chk(state == ST_RESULT && stage == 0, "stage 1 ends on the STAGE CLEAR screen");
+        f = bot_play(9000);
+        chk(state == ST_RESULT && stage == 0, "firing all four tricks clears stage 1 and opens the results");
+        chk(tricks == NGAD, "all four of stage 1's tricks were fired");
+        chk(ndom == 0, "stage 1 clears with its last line down: nothing is left behind");
+        chk(score > 0 && best >= score, "the stage scores points and the best score follows");
         t1 = score;
         step(0, 70);
         press(PAD_START);
@@ -300,17 +355,16 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_COUNT, "the stage 2 card starts the countdown");
         step(0, 190);
-        chk(state == ST_RUN && dom[0].y >= 0, "stage 2 reaches the run");
-        f = 0;
-        while (f < 6000 && state != ST_RESULT && state != ST_FAIL) {
-            step(PAD_CROSS, 1); f++;
-            if (py > maxy) maxy = py;
+        chk(state == ST_RUN && supply == 130, "stage 2 reaches the run with 130 dominoes");
+        { int maxy = 0; f = 0;
+          while (f < 12000 && state != ST_RESULT && state != ST_FAIL) {
+              step(bot_pad(), 1); f++;
+              if (py > maxy) maxy = py;
+          }
+          chk(state == ST_RESULT && stage == 1, "firing all the tricks of stage 2 clears it");
+          chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
         }
-        chk(state == ST_RESULT && stage == 1, "a full lap of stage 2 reaches STAGE CLEAR");
-        step(0, 40);
-        chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
-        chk(ndom >= 340, "stage 2 takes a full line of dominoes round the long course");
-        chk(all_flat(), "the stage 2 chain knocks down every domino");
+        chk(tricks == NGAD && ndom == 0, "stage 2 clears with all tricks fired and every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 2 adds both stages");
         step(0, 70);
@@ -324,24 +378,49 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_COUNT, "the stage 3 card starts the countdown");
         step(0, 190);
-        chk(state == ST_RUN, "stage 3 reaches the run");
-        maxy = 0; f = 0;
-        while (f < 7000 && state != ST_RESULT && state != ST_FAIL) {
-            step(PAD_CROSS, 1); f++;
-            if (py > maxy) maxy = py;
+        chk(state == ST_RUN && supply == 140, "stage 3 reaches the run with 140 dominoes");
+        { int maxy = 0; f = 0;
+          while (f < 14000 && state != ST_RESULT && state != ST_FAIL) {
+              step(bot_pad(), 1); f++;
+              if (py > maxy) maxy = py;
+          }
+          chk(state == ST_RESULT && stage == 2, "firing all the tricks of stage 3 gives ALL STAGES CLEAR");
+          chk(maxy >= 190, "the stage 3 runner climbs the stairs to the raised room floor");
         }
-        chk(state == ST_RESULT && stage == 2, "a full lap of stage 3 reaches ALL STAGES CLEAR");
-        step(0, 40);
-        chk(maxy >= 190, "the stage 3 runner climbs the stairs to the raised room floor");
-        chk(ndom >= 380, "stage 3 takes a full line of dominoes round its course");
-        chk(all_flat(), "the stage 3 chain knocks down every domino");
-        chk(tricks >= 1, "stage 3 fires at least one of its own gadgets on a straight run");
+        chk(tricks == NGAD && ndom == 0, "stage 3 clears with all tricks fired and every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 3 adds all three stages");
         step(0, 70);
         press(PAD_START);
         chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");
     }
+
+    /* ---- 14. FAST clears stage 1 in fewer frames than SLOW, and the fast run scores the speed points ---- */
+    {
+        int slowf, fastf, slow_score, fast_score;
+        begin(0, 0); slowf = bot_play(9000);
+        chk(state == ST_RESULT, "the bot clears stage 1 at SLOW");
+        slow_score = score;
+        begin(0, 1);
+        chk(state == ST_RUN && speed_sel == 1, "the FAST selection reaches the run");
+        fastf = bot_play(9000);
+        chk(state == ST_RESULT, "the bot clears stage 1 at FAST too");
+        chk(fastf < slowf, "FAST clears in fewer frames than SLOW");
+        fast_score = score;
+        chk(fast_score > slow_score, "running fast scores more than walking: speed points count");
+        ps16 = 0;
+    }
+    /* ---- 15. START pauses, SELECT returns to the title; a paused chain resumes ---- */
+    begin(0, 0);
+    step(PAD_CROSS, 30);
+    press(PAD_START);
+    chk(state == ST_PAUSE, "START during the run pauses the game");
+    { int ps = ps16; step(0, 10); chk(ps16 == ps, "nothing moves while paused"); }
+    press(PAD_START);
+    chk(state == ST_RUN, "START again resumes the run");
+    press(PAD_START);
+    press(PAD_SELECT);
+    chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

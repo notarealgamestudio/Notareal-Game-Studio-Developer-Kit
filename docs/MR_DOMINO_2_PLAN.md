@@ -419,3 +419,40 @@ The real-asset engine now carries two stages from the disc and goes from the end
   ALL STAGES CLEAR FINAL 10830 TOTAL 25600 -> START -> title.
 - Next: stages 4-6 (STAGE04..06, 13, 14 on the disc), sound, a loading cue during the CD reads, camera
   touching walls, a played side-by-side check of the Stage 3 route against the original.
+
+## 17. 2026-12-25 — rules reworked to the original game (closed loop, lap bump, trick switches, tiles, stamina)
+
+Researched from the manual, FAQ 4684, the Japanese wiki, HG101, the speedrun guide and the original disc played in
+an emulator. The Domino Run rules (finish line, getting caught, gap = fail, stopping = fail, pickup boxes) are
+replaced in `src/main.c`:
+
+- Run: Dom runs round the closed course on his own (`SPD_SLOW` 200/16, `SPD_FAST` 280/16 units a frame; UP/DOWN
+  override, START speed selection as before). LEFT/RIGHT move `plat` 7 a frame (limit 380). A held face button
+  lays a domino every 60 units (`SPACING`) behind him; stock `supply0` = 88 / 130 / 140.
+- Lap bump: when `PS >= dom[0].us + L` and `|plat - dom[0].lat| <= BUMP_LAT 90` the run enters `ST_CHAIN`; Dom
+  stands still (ps16 frozen). `update_chain` lays the head down, adds `10 + min(chain_len, 60)` points, advances
+  every ~8 frames (`FALL_NEXT 460`, `CHAIN_GROW 46`, `CHAIN_DIV 10`), stops at a neighbour further than
+  `MAXGAP 150` ("GAP! THE CHAIN STOPPED"), and fires the trick of any domino laid on a switch.
+- Trick switches: `gad_t` (4 per stage, `STn_GAD`); a domino laid within 70 along / 130 to the side arms it once.
+  Firing gives `500 * chain_tricks` points (tricks in one chain double, triple...), `TRICK_BONUS 70` dominoes
+  back, lights lamp `g`; `tricks == NGAD` sets `cleared`. End of chain: state 2 (flat) dominoes are removed,
+  state 0 (beyond a gap) stay; cleared -> clear bonus `2000 - 10 * standing`, results; else back to `ST_RUN`.
+- Floor tiles: `tile_t` + `STn_TILE` (8 a stage, at the old box positions): `TK_RECOVER` (one use, stamina full),
+  `TK_RESET` (line, armed and fired tricks cleared, score kept, 90-frame cooldown), `TK_ACCEL` / `TK_DECEL`
+  (150 frames of fast / slow). Drawn by `draw_floor_tile()` as flat quads (white, yellow, flashing blue, flashing
+  red). The disc's floor tiles carry no usable positions for these, so they are drawn, not disc objects.
+- Stamina: `STAM_MAX 4800` frames of running, 1 a frame; `draw_character` darkens the body (`rgb_ov`) as it
+  drains. Zero -> `ST_FAIL` reason 1, "OUT OF DOMINOES" dead end (supply 0, ndom 0, not cleared) -> reason 2;
+  GAME OVER screen, START retries via the stage card, SELECT goes to the title.
+- Scoring: +1 per 4 fast frames, -1 per 16 slow frames (floor 0), chain points, trick bonus, clear bonus; the
+  results screen (PLACE, TRICKS n/4, DOMINOES LEFT BEHIND, FINAL, NEXT/TOTAL) is unchanged.
+- HUD: 4 trick lamps (dark / amber armed / gold fired) and the domino power gauge (`min(chain_len, 60)`).
+- Not modelled from the original yet: hint tiles that continue a chain across a gap, obstacle characters, the
+  original's HUD art and rank titles. Constants (`STAM_MAX`, `SPACING`, `TRICK_BONUS`) chosen from the host bot
+  clearing all three stages, not tuned by hand on the console.
+- Tests: `node ds/tests/test_domino2.js` 117 pass, 0 fail (new `bot_pad()`/`bot_play()` player; sections 5-15
+  cover every rule above and the full Stage 1 -> 2 -> 3 clear).
+- ROM: 5,162,640 B md5 d06893c4ac4162544aa9d28dfdec2c85; EXE 374,784 B, `_end` 0x801258d4.
+- Seen in pcsx_rearmed: Stage 1 laying with CIRCLE, lap bump, chain with gauge + points, trick armed -> fired
+  (+500, DOM +70), next line, OUT OF DOMINOES -> GAME OVER -> START -> card -> 3-2-1 -> fresh run.
+- Next: RG DS Plus play test and tuning, hint tiles, original HUD art, stages 4-6, sound.

@@ -24,6 +24,7 @@ const unsigned char anim_5_bin[4096] BLOB = {0};
 const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
+const unsigned char splash_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};

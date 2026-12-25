@@ -349,3 +349,22 @@ Each phase: commit and push, a SESSION_LOG entry, and an F() entry per fix.
   `build_assets_local/` from `tools/export_assets.py <extracted disc dir>` first.
 - On the RG DS Plus: copy `mr_domino_2.bin` + `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with the
   RetroArch PlayStation core. Never ship a bare PS-EXE.
+
+---
+
+## 14. 2026-12-25 — real-asset remake build
+
+The owner asked for the real characters and the look of the original game. `games_source/mr_domino_2_psx`
+(real-asset engine) now boots as a remake-style fan sequel:
+
+- NOTAREAL splash, then title -> menu (START / RESTART X0 / OPTION) -> OPTION (MEMORY CARD, SCORE RANKING,
+  CONTROLS 2 pages, EXIT) -> SELECT CHARACTER (real mesh, front view) -> SELECT NUMBER (real back + pip overlay,
+  CDEF defaults) -> SELECT SPEED -> PHAT TONY'S CASINO stage card -> 3-2-1 -> run -> STAGE CLEAR / fail card.
+- Engine notes for whoever continues: `glyph_index()` must return -1 for a space; the title screen needs about
+  1720 tiles (`MAXUI` 3600); the select camera is distance 440 / height 295 with the fixed 25 degree pitch;
+  `anim_4.bin` (DAM?0) has no clips, so the select scenes and the world use the rest pose for him; the results
+  "DOMINOES LEFT BEHIND" counts laid dominoes still standing.
+- Private ROM (real assets, gitignored): `downloads/private_real_build/mr_domino_2.bin` + `.cue`.
+- Still to do: the rest of the stages (STAGE02-06, 13, 14 are on the disc), real gadget behaviour, sound and
+  music, intro/cutscenes, the original's full rule set in this engine (the Domino Run rule port is in
+  `games_source/domino_run_psx`), multi-lap stages, save/ranking data.

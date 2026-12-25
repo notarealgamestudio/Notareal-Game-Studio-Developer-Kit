@@ -72,3 +72,14 @@ def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):
     return struct.pack('<4h',X0,Z0,C,NX)+struct.pack('<h',NZ)+b''.join(struct.pack('<%dh'%NX,*r) for r in H)
 open(os.path.join(out,'heights.bin'),'wb').write(heights(rd('STAGE01/C01.TMD')))
 print('heights ok')
+
+# the NOTAREAL splash (our own logo art, shown first as the studio rule says): made by the Domino Run asset tool
+import subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    subprocess.run([sys.executable, os.path.join(HERE, '..', '..', 'domino_run_psx', 'tools', 'make_assets.py'), out], check=True)
+    import shutil
+    shutil.move(os.path.join(out, 'splash.raw'), os.path.join(out, 'splash.bin'))   # CMakeLists wants <name>.bin
+    print('splash ok', os.path.exists(os.path.join(out, 'splash.bin')))
+except Exception as e:
+    print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)

@@ -1,8 +1,9 @@
 /* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
  * PlayStation (PSn00bSDK).  Uses the original game's models/animation/textures ripped from the
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
- * Y up, 4096 = 1.0 / 360 deg.  Stage 1 floor + props, Mr. Domino with his real animation,
- * and a chain of dominoes to topple. */
+ * Y up, 4096 = 1.0 / 360 deg.  Stage 1 (Phat Tony's Casino) floor + props, the five real characters with
+ * their own meshes and animations, real dominoes, and an original-style front end: NOTAREAL splash,
+ * title, START / RESTART X0 / OPTION menu, OPTION, SELECT CHARACTER, SELECT NUMBER, SELECT SPEED. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include <inline_c.h>
 #include "sintab.h"
 #include "tracks.h"
+#include "notareal_psx.h"
 
 #define SW 320
 #define SH 240
@@ -25,6 +27,7 @@ static inline int COS(int a) { return SINTAB[(a + 1024) & 4095]; }
 
 extern const uint8_t floor_bin[], props_bin[], chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
+extern const uint8_t splash_bin[];
 extern const uint8_t s1_0_bin[], s1_1_bin[], s1_2_bin[], s1_y256_bin[], pal_bin[], char_tex_bin[];
 
 typedef struct { uint16_t nv, np; int16_t cx, cy, cz, r; } OHDR;
@@ -217,18 +220,22 @@ static int floor_y(int x, int z) {
 #define LAT_MAX 380
 #define PICK_ALONG 70             /* how close (along the course) a box or trick pad must be */
 #define PICK_SIDE 150             /* how far to the side it can still be reached */
-#define SPD_SLOW 200              /* 16ths of a unit a frame: the options screen's SLOW */
+#define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
-#define SPD_DASH 60               /* Circle is a dash on top of either speed */
 typedef struct { short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* state 0 stand, 1 falling, 2 down */
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_wait, supply;
-enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE };
-static int state, timer, frame_no, score, tricks, best, fail_reason;
+enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
+       ST_COUNT, ST_RUN, ST_FINALE, ST_RESULT, ST_FAIL, ST_PAUSE };
+static int state, timer, frame_no, score, tricks, best, grand, fail_reason, menu_i, opt_i, howto_page;
 static int character;        /* 0-4: the five characters of the original's select screen */
-static int speed_sel;        /* 0 = SLOW, 1 = FAST, as on the original's options screen */
+static int speed_sel;        /* 0 = SLOW, 1 = FAST */
 static int paused_from;      /* the state START paused out of */
-static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?"};
+static int dot_top, dot_bot, dot_sel;   /* SELECT NUMBER: the two halves of the domino and the picked half */
+static const int CDEF[5][2] = {{2, 5}, {5, 2}, {6, 6}, {1, 1}, {9, 9}};
+static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?0"};
+static const char *const CTAG[5] = {"THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
+                                    "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS"};
 static const char *const CORD[10] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"};
 /* placing on the results screen, from the final points (no original table is decoded yet) */
 static int placing(int s) {
@@ -247,7 +254,7 @@ static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t 
 static const char *GNAME[NGAD] = {"DICE ROLL", "CHIP TOWER", "LUCKY DICE", "HIGH ROLLER"};
 typedef struct { int s, lat, prop, armed, dom_i, fired, t; } gad_t;
 static gad_t gad[NGAD] = {{1600, 200, 6}, {5200, -220, 30}, {9000, 180, 7}, {12800, -200, 8}};
-/* domino boxes: +30 dominoes */
+/* domino boxes: +40 dominoes */
 #define NBOX 7
 typedef struct { int s, lat, taken; } box_t;
 static box_t boxes[NBOX] = {{1200, 0}, {3200, -120}, {5400, 120}, {7400, 0}, {9600, -120}, {11800, 120}, {13600, 0}};
@@ -300,11 +307,13 @@ static void update_chain(void) {
 }
 static void update_run(void) {
     if (!pfin) {
-        int spd = (speed_sel ? SPD_FAST : SPD_SLOW) + (HELD(PAD_CIRCLE) ? SPD_DASH : 0);   /* 16ths of a unit per frame */
+        int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
+        if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
         ps16 += spd;
         if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
         if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
-        if (HELD(PAD_CROSS)) {
+        /* any face button lays dominoes behind him while held, as in the original */
+        if (HELD(PAD_CROSS) || HELD(PAD_CIRCLE) || HELD(PAD_SQUARE) || HELD(PAD_TRIANGLE)) {
             int last = ndom ? dom[ndom - 1].s : -9999;
             if (PS - last >= SPACING) place_domino();
             if (supply <= 0 && (frame_no & 31) == 0) say("GRAB A BOX!", 40);
@@ -327,6 +336,143 @@ static void update_run(void) {
     int want = (1024 - a) & 4095,   /* back to the camera, smile forward */ diff = ((want - pyaw + 2048) & 4095) - 2048; pyaw = (pyaw + diff / 3) & 4095;
 }
 
+/* ---------------------------------------------------------------- original-style front end: block letters, tiles, mat */
+/* is there room in this frame's packet buffer for n more bytes? */
+static inline int room(int n) { return nextpri + n < pktend; }
+/* 2D tiles are collected and added to the ordering table in reverse: the first one drawn is the first one
+   added to the bucket, so the first call ends up at the bottom and the last call on top. */
+#define MAXUI 3600
+static TILE *ui_p[MAXUI]; static int nui;
+static void ui_tile(int x, int y, int w, int h, int r, int g, int b, int semi) {
+    if (w <= 0 || h <= 0 || nui >= MAXUI || !room(sizeof(TILE))) return;
+    TILE *t = (TILE *)nextpri; setTile(t); if (semi) setSemiTrans(t, 1);
+    setRGB0(t, r, g, b); setXY0(t, x, y); setWH(t, w, h);
+    nextpri += sizeof(TILE); ui_p[nui++] = t;
+}
+static void ui_flush(void) { for (int i = nui - 1; i >= 0; i--) addPrim(db[dba].ot, ui_p[i]); nui = 0; }
+/* background tiles go to the far end of the ordering table so the 3D character draws in front of them */
+#define MAXBG 160
+static TILE *bg_p[MAXBG]; static int nbg;
+static void bg_tile(int x, int y, int w, int h, int r, int g, int b) {
+    if (w <= 0 || h <= 0 || nbg >= MAXBG || !room(sizeof(TILE))) return;
+    TILE *t = (TILE *)nextpri; setTile(t); setRGB0(t, r, g, b); setXY0(t, x, y); setWH(t, w, h);
+    nextpri += sizeof(TILE); bg_p[nbg++] = t;
+}
+static void bg_flush(void) { for (int i = nbg - 1; i >= 0; i--) addPrim(db[dba].ot + OT_LEN - 1, bg_p[i]); nbg = 0; }
+/* 50% dark panel in front of the scene so text stays readable */
+static void panel(int x, int y, int w, int h) { ui_tile(x, y, w, h, 10, 12, 30, 1); }
+static void rect(int x, int y, int w, int h, int r, int g, int b) { ui_tile(x, y, w, h, r, g, b, 0); }
+static const uint8_t GFONT[42][7] = {
+    {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30}, {14,17,16,16,16,17,14}, {30,17,17,17,17,17,30},
+    {31,16,16,30,16,16,31}, {31,16,16,30,16,16,16}, {14,17,16,23,17,17,15}, {17,17,17,31,17,17,17},
+    {31,4,4,4,4,4,31}, {7,2,2,2,2,18,12}, {17,18,20,24,20,18,17}, {16,16,16,16,16,16,31},
+    {17,27,21,21,17,17,17}, {17,25,21,19,17,17,17}, {14,17,17,17,17,17,14}, {30,17,17,30,16,16,16},
+    {14,17,17,17,21,18,13}, {30,17,17,30,20,18,17}, {15,16,16,14,1,1,30}, {31,4,4,4,4,4,4},
+    {17,17,17,17,17,17,14}, {17,17,17,17,17,10,4}, {17,17,17,21,21,27,17}, {17,17,10,4,10,17,17},
+    {17,17,10,4,4,4,4}, {31,1,2,4,8,16,31},
+    {14,19,21,21,25,17,14}, {4,12,4,4,4,4,14}, {14,17,1,2,4,8,31}, {30,1,1,14,1,1,30},
+    {2,6,10,18,31,2,2}, {31,16,30,1,1,17,14}, {14,16,16,30,17,17,14}, {31,1,2,4,8,8,8},
+    {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14},
+    {0,0,0,0,0,12,12}, {4,4,4,4,4,0,4}, {14,17,1,2,4,0,4}, {0,0,0,31,0,0,0}, {0,12,12,0,12,12,0},
+    {4,4,8,0,0,0,0}
+};
+static const char GFONT_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'";
+static int glyph_index(char c) {
+    if (c == ' ') return -1;              /* a space is no glyph: strchr would find the end of the table */
+    if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
+    const char *p = strchr(GFONT_CHARS, c);
+    return p ? (int)(p - GFONT_CHARS) : -1;
+}
+static void big_glyph(int x, int y, int sc, int gi, int pass, int r, int g, int b) {
+    for (int ry = 0; ry < 7; ry++) {
+        int rx = 0;
+        while (rx < 5) {
+            while (rx < 5 && !(GFONT[gi][ry] & (16 >> rx))) rx++;
+            int st = rx; while (rx < 5 && (GFONT[gi][ry] & (16 >> rx))) rx++;
+            if (rx > st) {
+                int px = x + st * sc, py = y + ry * sc, w = (rx - st) * sc;
+                if (pass == 0) rect(px - 2, py - 2, w + 4, sc + 4, 0, 0, 0);
+                else rect(px, py, w, sc, r, g, b);
+            }
+        }
+    }
+}
+static int big_text(int x, int y, int sc, const char *s, int r, int g, int b) {
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0, cx = x; s[i]; i++, cx += 6 * sc) {
+            int gi = glyph_index(s[i]); if (gi >= 0) big_glyph(cx, y, sc, gi, pass, r, g, b);
+        }
+    return x + (int)strlen(s) * 6 * sc - sc;
+}
+static int big_w(const char *s, int sc) { return (int)strlen(s) * 6 * sc - sc; }
+static void big_text_c(int y, int sc, const char *s, int r, int g, int b) { big_text((SW - big_w(s, sc)) / 2, y, sc, s, r, g, b); }
+static void diamond(int cx, int cy, int r, int g, int b) {
+    rect(cx - 2, cy - 5, 4, 10, r, g, b); rect(cx - 4, cy - 3, 8, 6, r, g, b); rect(cx - 6, cy - 1, 12, 2, r, g, b);
+}
+static void arrow_l(int cx, int cy, int r, int g, int b) {
+    for (int i = 0; i < 8; i++) rect(cx + i * 2, cy - i * 2, 2, i * 4 + 2, r, g, b);
+}
+static void arrow_r(int cx, int cy, int r, int g, int b) {
+    for (int i = 0; i < 8; i++) rect(cx - 2 - i * 2, cy - i * 2, 2, i * 4 + 2, r, g, b);
+}
+/* the original's green zigzag mat: mode 0 = title/menu band, mode 1 = select screens (green bands top and bottom) */
+static void mat_bg(int mode) {
+    const int tr = 170, tg = 146, tb = 108, gr = 62, gg = 132, gb = 92;
+    bg_tile(0, 0, SW, SH, tr, tg, tb);
+    if (mode == 0) {
+        bg_tile(0, 44, SW, 152, gr, gg, gb);
+        for (int i = 0; i < 20; i++) {
+            bg_tile(i * 16, i & 1 ? 36 : 40, 16, 8, gr, gg, gb);
+            bg_tile(i * 16, i & 1 ? 192 : 196, 16, 8, gr, gg, gb);
+        }
+    } else {
+        bg_tile(0, 0, SW, 38, gr, gg, gb);
+        bg_tile(0, 202, SW, 38, gr, gg, gb);
+        for (int i = 0; i < 20; i++) {
+            bg_tile(i * 16, 38, 16, i & 1 ? 10 : 4, gr, gg, gb);
+            bg_tile(i * 16, i & 1 ? 192 : 198, 16, i & 1 ? 10 : 4, gr, gg, gb);
+        }
+    }
+    bg_flush();
+}
+/* the title logo: NO ONE CAN STOP / MR. DOMINO with the domino badge at the top right, as in the original */
+static void logo_tile(int x, int y, int w, int h, int kind);
+static void front_logo(void) {
+    big_text(12, 10, 2, "NO ONE CAN STOP", 250, 248, 240);
+    big_text(12, 34, 2, "MR.", 250, 248, 240);
+    big_text(48, 28, 4, "DOMINO", 250, 248, 240);
+    big_text(196, 28, 4, "2", 255, 206, 64);
+    rect(232, 6, 84, 90, 16, 12, 30);
+    rect(235, 9, 78, 84, 24, 110, 200);
+    rect(238, 12, 72, 78, 246, 244, 236);
+    logo_tile(246, 18, 56, 66, 0);
+    rect(246, 90, 56, 3, 16, 12, 30);
+}
+/* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
+static void logo_tile(int x, int y, int w, int h, int kind) {
+    rect(x - 3, y - 3, w + 6, h + 6, 16, 12, 30);
+    rect(x, y, w, h, 244, 240, 230);
+    rect(x + 4, y + h / 2 - 1, w - 8, 2, 30, 30, 38);
+    int ps = w / 5; if (ps < 6) ps = 6;
+    int x1 = x + w / 4, x2 = x + w * 3 / 4, xm = x + w / 2;
+    int y1 = y + h / 4, y2 = y + h * 3 / 4;
+    rect(x1 - ps / 2, y1 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y1 - ps / 2, ps, ps, 28, 28, 36);
+    if (kind == 1) {
+        rect(x1 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(xm - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36);
+    } else {
+        rect(x1 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36);
+    }
+}
+/* a die face (0-9 pips) in a 3x3 grid for the SELECT NUMBER overlay on the character's back */
+static void pip_dot(int x, int y) {
+    rect(x - 2, y - 2, 4, 4, 28, 26, 32); rect(x - 1, y - 3, 2, 6, 28, 26, 32); rect(x - 3, y - 1, 6, 2, 28, 26, 32);
+}
+static void draw_pips(int cx, int cy, int n) {
+    static const uint16_t M[10] = {0, 0x010, 0x044, 0x054, 0x155, 0x157, 0x16d, 0x15d, 0x1ef, 0x1ff};
+    uint16_t m = M[n < 0 || n > 9 ? 0 : n];
+    for (int i = 0; i < 9; i++) if (m & (1 << i)) pip_dot(cx + ((i % 3) - 1) * 11, cy + ((i / 3) - 1) * 8);
+}
+
 /* ---------------------------------------------------------------- drawing */
 #define DOM_OBJ 11
 #define DOMCLUT ((481 << 6) | (CHAR_PAGE_X / 16))
@@ -336,6 +482,41 @@ static int visible(int x, int z, int r) {
     int s = SIN(camyaw), c = COS(camyaw), dx = x - camx, dz = z - camz;
     int d = (dx * c + dz * s) >> 12, side = (dx * s - dz * c) >> 12; if (side < 0) side = -side;
     return !(d < -r || d > VIEWD + r || side > d + d / 2 + r + 300);
+}
+/* the chosen character, with the original's own mesh and his own animation clip */
+static void draw_character(int clip, int frame, int yaw_add) {
+    const OBJ *ch = &charO[character < nchar ? character : 0];
+    int nvm = ch->h->nv;
+    for (int i = 0; i < nvm && i < 128; i++) pose[i] = ch->v[i];
+    if (nclip > 0) {
+        int c = clip; if (c < 0 || c >= nclip) c = 0;
+        int n = clipn[c], nv = clipnv[c];
+        if (n > 0) {
+            int f = frame % n; if (f < 0) f = 0;
+            const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
+            for (int i = 0; i < nvm && i < 128 && i < nv; i++) {
+                pose[i].vx += d[i * 3]; pose[i].vy += d[i * 3 + 1]; pose[i].vz += d[i * 3 + 2];
+            }
+        }
+    }
+    int x, z, a; track_pos(PS, plat, &x, &z, &a);
+    set_object(x, py, z, (pyaw + yaw_add) & 4095, 0);
+    tsb_ov = (CHAR_PAGE_X / 64); clut_ov = (480 << 6) | (CHAR_PAGE_X / 16);
+    draw_obj(ch, pose, -30);
+    tsb_ov = -1; clut_ov = -1;
+}
+/* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
+ * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
+ * screen y ~176 and the head at ~64 (camera distance 440, height 295 above the floor). */
+#define SEL_D 440
+#define SEL_H 295
+static void draw_select_scene(int back) {
+    int x, z, a; track_pos(PS, plat, &x, &z, &a);
+    int fwdx = COS(a), fwdz = SIN(a), cx, cz, cyaw;
+    if (!back) { cx = x + ((fwdx * SEL_D) >> 12); cz = z + ((fwdz * SEL_D) >> 12); cyaw = (a + 2048) & 4095; }
+    else { cx = x - ((fwdx * SEL_D) >> 12); cz = z - ((fwdz * SEL_D) >> 12); cyaw = a; }
+    set_camera(cx, py + SEL_H, cz, cyaw);
+    draw_character(0, 0, 0);
 }
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
@@ -361,101 +542,213 @@ static void draw_world(void) {
         set_object(x, floor_y(x, z) + 20 + ((SIN(frame_no * 40) * 12) >> 12), z, frame_no * 30, 1024);
         clut_ov = DOMCLUT; draw_obj(&propO[DOM_OBJ], 0, 0); clut_ov = -1;
     }
-    /* the chosen character, with his own mesh and animation */
-    if (nclip) {
-        const OBJ *ch = &charO[character < nchar ? character : 0];
-        int nvm = ch->h->nv;
-        int c = pfin || state == ST_RESULT ? 6 : 1; if (c >= nclip) c = 0;
-        int n = clipn[c], nv = clipnv[c], f = (state == ST_RUN || state == ST_COUNT) ? pframe % n : 0;
-        const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
-        /* the animation clips have 90 vertices; the characters with more keep their rest position on the rest */
-        for (int i = 0; i < nvm && i < 128; i++) {
-            pose[i] = ch->v[i];
-            if (i < nv) { pose[i].vx += d[i * 3]; pose[i].vy += d[i * 3 + 1]; pose[i].vz += d[i * 3 + 2]; }
-        }
-        int x, z, a; track_pos(PS, plat, &x, &z, &a);
-        set_object(x, py, z, pyaw, state == ST_FAIL && fail_reason == 1 ? 900 : 0);
-        tsb_ov = (CHAR_PAGE_X / 64); clut_ov = (480 << 6) | (CHAR_PAGE_X / 16);
-        draw_obj(ch, pose, -30);
-        tsb_ov = -1; clut_ov = -1;
-    }
+    draw_character(pfin || state == ST_RESULT ? 6 : 1, (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
 }
-/* HUD text goes into the frame's ordering table with FntSort, the way PSn00bSDK's own example does it: text flushed
- * with FntFlush ignores the buffer's clip area and lands in the wrong framebuffer.  Bucket 0 is drawn last, so the
- * text sits on top of the world.  x is in pixels, y is the top of the 8-pixel line. */
-static void hud_at(int x, int y, const char *fmt, ...) {
-    char b[96];
-    va_list ap;
-    if (nextpri + 32 * sizeof(SPRT_8) + 128 >= pktend) return;
-    va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
-    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, x, y, b);
-}
-/* PSn00bSDK's debug font is 16 pixels wide per character (8x8 glyphs at 2x), so a line holds 20 characters on a
- * 320-wide screen.  Centring on 8 pixels a character pushed every line off both edges. */
-#define FONT_W 16
-#define HUD_COLS (SW / FONT_W)
-static void hud_mid(int y, const char *fmt, ...) {
-    char b[96];
-    va_list ap;
-    if (nextpri + 32 * sizeof(SPRT_8) + 128 >= pktend) return;
-    va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
-    nextpri = (uint8_t *)FntSort(db[dba].ot, nextpri, (SW - (int)strlen(b) * FONT_W) / 2, y, b);
-}
+
+/* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
 static void hud(void) {
     static const char *FAIL[5] = {"", "THE CHAIN CAUGHT YOU!", "THE CHAIN BROKE!", "OUT OF DOMINOES!", "THE CHAIN STOPPED!"};
+    char b[64];
     int playing = state == ST_COUNT || state == ST_RUN || state == ST_FINALE || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
-    if (playing) { hud_at(8, 8, "PTS %6d", score); hud_at(SW - 8 * FONT_W, 8, "DOM %3d", supply); }
-    if (state == ST_TITLE) {
-        hud_mid(56, "NO ONE CAN STOP");
-        hud_mid(80, "MR. DOMINO 2");
-        if (frame_no & 32) hud_mid(128, "PRESS START");
-        hud_mid(152, "X LAY  L/R STEER");
-        hud_mid(176, "O DASH");
-        if (best) hud_mid(200, "BEST %d", best);
-    } else if (state == ST_SELECT) {
-        hud_mid(72, "CHOOSE YOUR DOMINO");
-        hud_mid(112, "< %s >", CNAME[character]);
-        hud_mid(168, "PAD PICK  START GO");
-    } else if (state == ST_SPEED) {
-        hud_mid(96, "SPEED  %s", speed_sel ? "FAST" : "SLOW");
-        hud_mid(168, "PAD PICK  START GO");
-    } else if (state == ST_PAUSE) {
-        hud_mid(104, "PAUSED");
-        hud_mid(136, "START RESUME");
-    } else if (state == ST_COUNT) hud_mid(112, "%d", 3 - timer / 60);
-    else if (state == ST_RESULT) {
-        hud_mid(64, "STAGE CLEAR!");
-        hud_mid(80, "PLACE %s", CORD[placing(score) - 1]);
-        hud_mid(96, "TRICKS %d/%d", tricks, NGAD);
-        hud_mid(112, "LEFT %d", supply);
-        hud_mid(136, "FINAL %d", score);
-        hud_mid(160, "PRESS START");
-    } else if (state == ST_FAIL) {
-        hud_mid(104, "%s", FAIL[fail_reason]);
-        hud_mid(136, "PRESS START");
+    if (playing) {
+        sprintf(b, "PTS %d", score); big_text(6, 6, 1, b, 250, 248, 240);
+        sprintf(b, "DOM %d", supply); big_text(SW - 6 - big_w(b, 1), 6, 1, b, 250, 248, 240);
+        if (state == ST_RUN || state == ST_FINALE || state == ST_COUNT) big_text_c(6, 1, "STAGE 1", 200, 210, 230);
     }
-    if (msg_t > 0 && state != ST_TITLE) hud_mid(40, "%s", msg);
-    if (state == ST_RUN && !ndom && (frame_no & 32)) hud_mid(200, "HOLD X TO LAY");
+    switch (state) {
+    case ST_TITLE:
+        front_logo();
+        if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!", 255, 222, 80);
+        big_text_c(160, 1, "A FAN SEQUEL TO THE 1998 CLASSIC", 244, 248, 236);
+        big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
+        if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
+        break;
+    case ST_MENU: {
+        static const char *IT[3] = {"START", "RESTART", "OPTION"};
+        front_logo();
+        for (int i = 0; i < 3; i++) {
+            int y = 126 + i * 24, col = i == menu_i ? 0 : (i == 1 ? 1 : 2);
+            int r = col == 0 ? 255 : col == 1 ? 120 : 244, g = col == 0 ? 222 : col == 1 ? 126 : 244, bb = col == 0 ? 64 : col == 1 ? 150 : 236;
+            int x = (SW - big_w(IT[i], 2)) / 2;
+            big_text(x, y, 2, IT[i], r, g, bb);
+            if (i == 1) big_text(x + big_w(IT[i], 2) + 12, y, 2, "X0", r, g, bb);
+            if (i == menu_i) diamond(x - 18, y + 8, 255, 222, 64);
+        }
+        big_text_c(214, 1, "UP/DOWN PICK   X OR START OK", 60, 84, 64);
+        break;
+    }
+    case ST_OPTIONS: {
+        static const char *IT[4] = {"MEMORY CARD", "SCORE RANKING", "CONTROLS", "EXIT"};
+        panel(36, 44, 248, 168);
+        big_text_c(52, 2, "OPTION", 255, 222, 80);
+        for (int i = 0; i < 4; i++) {
+            int y = 84 + i * 22, on = i == opt_i;
+            big_text(60, y, 1, IT[i], on ? 255 : 225, on ? 222 : 225, on ? 80 : 220);
+            if (on) diamond(50, y + 4, 255, 222, 64);
+        }
+        big_text(180, 84, 1, "NO CARD", 150, 160, 190);
+        if (frame_no & 32) big_text_c(194, 1, "X  OK   START  BACK", 180, 190, 220);
+        break;
+    }
+    case ST_RANKING:
+        panel(36, 44, 248, 168);
+        big_text_c(52, 2, "SCORE RANKING", 255, 222, 80);
+        if (best) { sprintf(b, "BEST STAGE SCORE  %d", best); big_text_c(96, 1, b, 240, 240, 235); }
+        else big_text_c(96, 1, "NO SCORES YET", 170, 180, 210);
+        if (grand) { sprintf(b, "LAST GAME  %d", grand); big_text_c(112, 1, b, 200, 210, 235); }
+        if (frame_no & 32) big_text_c(184, 1, "PRESS ANY BUTTON", 180, 190, 220);
+        break;
+    case ST_HOWTO: {
+        static const char *L[2][5] = {
+            { "HOLD ANY FACE BUTTON TO LAY DOMINOES",
+              "LEFT / RIGHT  STEER",
+              "UP / DOWN  SPEED",
+              "REACH THE FINISH, THEN WATCH THE CHAIN",
+              "A GAP STOPS THE CHAIN AND THE RUN" },
+            { "TRICK PADS FIRE WHEN THE CHAIN HITS",
+              "BOXES GIVE YOU MORE DOMINOES",
+              "DO NOT STOP LAYING - THE CHAIN CATCHES YOU",
+              "START  PAUSE     SELECT  TITLE",
+              "TRIANGLE  BACK TO THE MENU" } };
+        panel(20, 30, 280, 190);
+        big_text_c(38, 2, "CONTROLS", 255, 222, 80);
+        for (int i = 0; i < 5; i++) big_text_c(68 + i * 14, 1, L[howto_page][i], 232, 232, 226);
+        big_text_c(144, 1, howto_page ? "PAGE 2 OF 2" : "PAGE 1 OF 2", 150, 160, 190);
+        if (frame_no & 32) big_text_c(170, 1, "X  NEXT PAGE    START  BACK", 255, 222, 80);
+        break;
+    }
+    case ST_SELECT:
+        big_text_c(8, 2, "SELECT CHARACTER", 255, 200, 62);
+        arrow_l(76, 120, 255, 222, 64); arrow_r(244, 120, 255, 222, 64);
+        big_text_c(188, 2, CNAME[character], 22, 44, 116);
+        big_text_c(208, 1, CTAG[character], 244, 248, 235);
+        big_text_c(224, 1, "LEFT/RIGHT PICK   X OR START OK", 205, 235, 210);
+        break;
+    case ST_NUMBER:
+        big_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
+        /* the pips are painted over the body of the real model: first a white patch that hides the pips the
+         * texture already has on his back, then the divider and the chosen number's pips */
+        rect(139, 113, 42, 46, 242, 242, 236);
+        draw_pips(160, 123, dot_top); draw_pips(160, 150, dot_bot);
+        rect(160 - 17, 136, 34, 2, 34, 30, 36);
+        arrow_l(62, 123, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
+        arrow_r(258, 123, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
+        arrow_l(62, 150, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
+        arrow_r(258, 150, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
+        big_text_c(207, 1, "UP/DOWN PICK HALF   LEFT/RIGHT PICK DOTS", 244, 248, 235);
+        big_text_c(222, 1, "X OR START OK    TRIANGLE BACK", 205, 235, 210);
+        break;
+    case ST_SPEED:
+        big_text_c(8, 2, "SELECT SPEED", 250, 110, 96);
+        big_text(66, 188, 2, "SLOW", speed_sel == 0 ? 255 : 120, speed_sel == 0 ? 222 : 126, speed_sel == 0 ? 64 : 150);
+        big_text(214, 188, 2, "FAST", speed_sel == 1 ? 255 : 120, speed_sel == 1 ? 222 : 126, speed_sel == 1 ? 64 : 150);
+        if (speed_sel == 0) diamond(52, 196, 255, 222, 64); else diamond(200, 196, 255, 222, 64);
+        big_text_c(208, 1, "LEFT/RIGHT PICK   X OR START OK", 244, 248, 235);
+        big_text_c(223, 1, "TRIANGLE BACK", 205, 235, 210);
+        break;
+    case ST_CARD:
+        panel(16, 36, 288, 172);
+        big_text_c(46, 2, "PHAT TONY'S CASINO", 255, 216, 80);
+        big_text_c(72, 1, "STAGE 1 - THE HIGH ROLLER FLOOR", 236, 236, 226);
+        big_text_c(86, 1, "LAY A LINE OF DOMINOES ROUND THE FLOOR,", 186, 196, 225);
+        big_text_c(98, 1, "REACH THE FINISH, THEN LET THE CHAIN GO.", 186, 196, 225);
+        sprintf(b, "CHARACTER  %s", CNAME[character]); big_text(40, 122, 1, b, 240, 240, 232);
+        sprintf(b, "NUMBER  %d AND %d", dot_top, dot_bot); big_text(40, 136, 1, b, 240, 240, 232);
+        sprintf(b, "SPEED  %s", speed_sel ? "FAST" : "SLOW"); big_text(40, 150, 1, b, 240, 240, 232);
+        if (frame_no & 32) big_text_c(176, 2, "PRESS START", 250, 248, 240);
+        break;
+    case ST_PAUSE:
+        panel(70, 88, 180, 70);
+        big_text_c(96, 2, "PAUSED", 255, 222, 80);
+        big_text_c(122, 1, "START RESUME", 240, 240, 235);
+        big_text_c(136, 1, "SELECT TITLE", 190, 200, 225);
+        break;
+    case ST_COUNT: {
+        int n = 3 - timer / 60; if (n < 1) n = 1;
+        sprintf(b, "%d", n);
+        big_text_c(86, 5, b, 255, 226, 90);
+        break;
+    }
+    case ST_RESULT:
+        panel(30, 40, 260, 164);
+        big_text_c(50, 2, "STAGE CLEAR!", 255, 216, 80);
+        sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(76, 1, b, 240, 240, 232);
+        sprintf(b, "TRICKS  %d/%d", tricks, NGAD); big_text_c(88, 1, b, 240, 240, 232);
+        { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;     /* laid but not knocked over */
+          sprintf(b, "DOMINOES LEFT BEHIND  %d", behind); }
+        big_text_c(100, 1, b, 240, 240, 232);
+        sprintf(b, "FINAL  %d", score); big_text_c(114, 2, b, 255, 226, 90);
+        if ((frame_no & 32) && timer > 60) big_text_c(176, 2, "PRESS START", 250, 248, 240);
+        break;
+    case ST_FAIL:
+        panel(30, 84, 260, 84);
+        big_text_c(94, 2, FAIL[fail_reason < 1 || fail_reason > 4 ? 4 : fail_reason], 255, 110, 96);
+        big_text_c(120, 1, "THE RUN IS OVER", 190, 200, 225);
+        if (timer > 60 && (frame_no & 32)) big_text_c(140, 2, "PRESS START", 250, 248, 240);
+        break;
+    }
+    if (msg_t > 0 && playing && state != ST_PAUSE) {
+        int sc = (int)strlen(msg) > 24 ? 1 : 2;
+        big_text_c(42, sc, msg, 255, 226, 90);
+    }
+    if (state == ST_RUN && !ndom && (frame_no & 16)) big_text_c(206, 1, "HOLD ANY FACE BUTTON TO LAY", 250, 248, 240);
 }
 
 /* ---------------------------------------------------------------- one frame */
-static int orbit;
 static void game_frame(void) {
     frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--;
+    int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
     case ST_TITLE:
-        orbit += 8;
-        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SELECT; timer = 0; }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE)) { state = ST_MENU; menu_i = 0; timer = 0; }
+        break;
+    case ST_MENU:
+        if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) menu_i = menu_i == 0 ? 2 : 0;
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; }
+        else if (confirm) {
+            if (menu_i == 0) { load_character_anim(character); state = ST_SELECT; timer = 0; }
+            else if (menu_i == 2) { state = ST_OPTIONS; opt_i = 0; timer = 0; }
+        }
+        break;
+    case ST_OPTIONS:
+        if (PRESSED(PAD_UP)) opt_i = (opt_i + 3) % 4;
+        if (PRESSED(PAD_DOWN)) opt_i = (opt_i + 1) % 4;
+        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; }
+        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
+            if (opt_i == 1) { state = ST_RANKING; timer = 0; }
+            else if (opt_i == 2) { state = ST_HOWTO; howto_page = 0; timer = 0; }
+            else if (opt_i == 3) { state = ST_MENU; menu_i = 0; timer = 0; }
+        }
+        break;
+    case ST_RANKING:
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
+        break;
+    case ST_HOWTO:
+        if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) { howto_page ^= 1; timer = 0; }
+        else if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
         break;
     case ST_SELECT:
         if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; load_character_anim(character); }
         if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; load_character_anim(character); }
-        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SPEED; timer = 0; }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; }
+        else if (confirm) { dot_top = CDEF[character][0]; dot_bot = CDEF[character][1]; dot_sel = 0; state = ST_NUMBER; timer = 0; }
+        break;
+    case ST_NUMBER:
+        if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) dot_sel ^= 1;
+        if (PRESSED(PAD_LEFT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 9) % 10; }
+        if (PRESSED(PAD_RIGHT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 1) % 10; }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SELECT; timer = 0; }
+        else if (confirm) { state = ST_SPEED; timer = 0; }
         break;
     case ST_SPEED:
-        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) speed_sel ^= 1;
-        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { reset_level(); state = ST_COUNT; timer = 0; }
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT) || PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) speed_sel ^= 1;
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_NUMBER; timer = 0; }
+        else if (confirm) { reset_level(); state = ST_CARD; timer = 0; }
+        break;
+    case ST_CARD:
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SPEED; timer = 0; }
+        else if (confirm) { reset_level(); state = ST_COUNT; timer = 0; }
         break;
     case ST_COUNT:
         if (timer >= 180) { state = ST_RUN; timer = 0; }
@@ -467,40 +760,54 @@ static void game_frame(void) {
         break;
     case ST_PAUSE:
         if (PRESSED(PAD_START)) { state = paused_from; timer = 0; }
+        else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
         break;
     case ST_RESULT:
+        grand = score;
+        update_chain();
+        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_TITLE; timer = 0; }
+        break;
     case ST_FAIL:
         update_chain();
-        if (timer > 60 && PRESSED(PAD_START)) { state = ST_TITLE; timer = 0; reset_level(); }
+        if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_TITLE; timer = 0; }
         break;
     }
-    int x, z, a; track_pos(PS, plat, &x, &z, &a);
-    if (state == ST_TITLE) set_camera(x - ((COS(orbit) * 700) >> 12), py + 520, z - ((SIN(orbit) * 700) >> 12), orbit);
-    else {
+    if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
+        || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD) {
+        setRGB0(&db[dba].draw, 170, 146, 108);
+        mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
+        if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);
+        hud();
+        ui_flush();
+        flip();
+        return;
+    }
+    {
         int fs = PS;
-        if ((state == ST_FINALE || state == ST_RESULT) && chain_i < ndom) fs = dom[chain_i].s;
-        int cx, cz, ca; track_pos(fs - 700, plat * 6 / 10, &cx, &cz, &ca);
-        int hx, hz, ha; track_at(fs - 100, &hx, &hz, &ha);
-        set_camera(cx, floor_y(cx, cz) + 560, cz, ha);
+        if ((state == ST_FINALE || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].s;
+        int cx, cz, ca; track_pos(fs - 860, plat * 6 / 10, &cx, &cz, &ca);
+        set_camera(cx, floor_y(cx, cz) + 600, cz, ca);
     }
     draw_world();
     hud();
-    flip();          /* flip draws the frame and then the HUD text into the same buffer */
+    ui_flush();
+    flip();
 }
 
 static void game_init(void) {
     ResetGraph(0);
+    notareal_psx_splash((const uint32_t *)splash_bin);     /* the studio rule: every game opens on the NOTAREAL logo */
     init_display();
     InitGeom();
     gte_SetGeomOffset(SW / 2, SH / 2);
     gte_SetGeomScreen(300);
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
     load_vram();
-    FntLoad(960, 0);                       /* the debug font texture, used by FntSort in hud() */
     load_model(floor_bin, floorO, &nfloor); load_model(props_bin, propO, &nprop); load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
     { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
-    reset_level(); state = ST_TITLE;
+    character = 0; speed_sel = 0; best = 0; grand = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
+    reset_level(); state = ST_TITLE; timer = 0;
 }
 
 int main(int argc, const char **argv) {

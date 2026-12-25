@@ -821,6 +821,28 @@ music or movie files):
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
 
+## 34. 2026-12-25 — M3: the prop light fitted to named faces of a chess pawn (thirteenth build)
+
+- The light of section 33 rested on a left/right half comparison of a piece. Redone against faces whose normals are
+  known from the model: the white pawn on the red/white board (`/tmp/origshots2/shot_11450.raw`, pixel box
+  x 204..246, y 128..176). Its plinth (STAGE01/C01.TMD models 4-7) has a flat top ring and 45 degree chamfers:
+  - top ring, n = (0, 1, 0): mean colour (189,155,153);
+  - west chamfer, n = (-0.894, 0.447, 0): mean (144,118,116);
+  - south chamfer, n = (0, 0.894, -0.447): mean (164,139,139).
+  The camera looks toward +Z, so these are the three faces the camera sees on the near side of the plinth.
+- The piece has a pink material tint (the white squares next to it read (240,240,240) neutral, so the tint is the
+  piece, not the light). Fit: shade = 46 + 59 * |N.L| in rgb units (128 = full texture), L = (-0.115, 0.927, 0.357)
+  (from above, a little to the west and toward the camera), tint = (0.975, 0.80, 0.79). This gives rgb
+  (98,80,79) for a +Y face -> pixel (189,155,153), (160,132,130) for the south chamfer and (144,118,116) for the west.
+- `tools/export_assets.py`: `prim_shade` returns three channels (amb 46, dif 59, L above, tint), capped at 127;
+  `pack_objs(objs, shade, tint)`; only `floor.bin` (stage 1 C01.TMD, the pieces and the clock) gets the pink tint,
+  the other floor/props files stay neutral with the same light. `src/main.c` `draw_obj`: textured prims now use
+  all three rgb bytes (the stamina override stays grey).
+- Check: PSX build, stage 1 shot 2300. The piece faces in our render read (188,152,148) on the lit side and
+  (148,120,120) on the chamfer, against the measured (189,155,153) and (144,118,116). Host test 324 pass 0 fail;
+  `stage_data.py --check`, `make_track.py --check` OK. Stages 2-6 were not re-run after this change; their files
+  keep the neutral tint and a +Y face there now renders 195 instead of 215.
+
 ## 33. 2026-12-25 — M3: the prop shade light measured from the original screenshots; stages 2-6 checked on screen (twelfth build)
 
 - Light measured from the original's raw screenshots of stage 1 (`/tmp/origshots2/shot_11410.raw`, `shot_11380.raw`):

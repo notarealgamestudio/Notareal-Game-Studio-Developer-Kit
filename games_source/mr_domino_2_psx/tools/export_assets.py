@@ -10,28 +10,35 @@ import dmn
 disc=sys.argv[1];out=os.path.join(HERE,'..','build_assets_local');os.makedirs(out,exist_ok=True)
 import math
 # light for lit textured props (the original shades them with GTE lighting; white-CLUT props such as the stage 1
-# chess pieces and the clock are otherwise flat white).  Measured from the original's screenshots (stage 1,
-# /tmp/origshots2/shot_11410.raw and shot_11380.raw): the white-CLUT props draw as NEUTRAL greys - top faces
-# about (240,240,240), the sides (176..208) and the dark faces about (136) - so the light is white, from above
-# and tilted toward the right-front of the screen (the right half of a piece is brighter: mean (210,204,207)
-# against (184,165,165) on the left half).  Shade in rgb units where 128 = full texture: 240/255 * 128 = 120,
-# 136/255 * 128 = 68.  World Y is up.
-_LX, _LY, _LZ = 0.30, 0.80, 0.45
+# chess pieces are otherwise flat white).  Measured from the original's screenshots (stage 1, red/white board,
+# /tmp/origshots2/shot_11450.raw): the white pawn's base shows three faces whose normals are known from its model
+# (STAGE01/C01.TMD models 4-7: the plinth has a flat top ring and 45 degree chamfers):
+#   top ring     n=(0, 1, 0)           reads (189,155,153) in the screenshot
+#   west chamfer n=(-0.894, 0.447, 0)  reads (144,118,116)
+#   south chamfer n=(0, 0.894, -0.447) reads (164,139,139)
+# Fitted to those three faces: shade = amb + dif * |N.L| in rgb units where 128 = full texture (the render pixel is
+# 248 * rgb / 128), with amb 46, dif 59, direction (-0.115, 0.927, 0.357) (from above, a little to the west and
+# toward the camera) and the pink material tint (0.975, 0.80, 0.79) of the pieces.  This makes a +Y face render
+# (189,155,153) and the two chamfers (144,118,116) and (160,132,130).  World Y is up.
+_LX, _LY, _LZ = -0.115, 0.927, 0.357
 _LN = math.sqrt(_LX * _LX + _LY * _LY + _LZ * _LZ); _LX, _LY, _LZ = _LX / _LN, _LY / _LN, _LZ / _LN
-_SH_AMB, _SH_DIF = 68, 52
+_SH_AMB, _SH_DIF = 46, 59
+_SH_TINT = (0.975, 0.80, 0.79)   # the stage 1 board pieces; (1,1,1) = neutral
 
-def prim_shade(v, p):
-    """flat shade of a lit textured prim from its face normal (two-sided): shade = amb + dif * |N.L|"""
+def prim_shade(v, p, tint=_SH_TINT):
+    """flat shade of a lit textured prim from its face normal (two-sided): rgb = tint * (amb + dif * |N.L|),
+    clamped to 127 (128 = full texture; higher values clip to white on the PSX)"""
     a, b, c = v[p['idx'][0]], v[p['idx'][1]], v[p['idx'][2]]
     ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
     wx, wy, wz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
     nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
     l = math.sqrt(nx * nx + ny * ny + nz * nz)
-    if l < 1e-9: return 128
+    if l < 1e-9: return (127, 127, 127)
     d = abs((nx * _LX + ny * _LY + nz * _LZ) / l)
-    return max(0, min(255, int(_SH_AMB + _SH_DIF * d + 0.5)))
+    s = _SH_AMB + _SH_DIF * d
+    return tuple(max(0, min(127, int(t * s + 0.5))) for t in tint)
 
-def pack_objs(objs, shade=False):
+def pack_objs(objs, shade=False, tint=(1.0, 1.0, 1.0)):
     """model.bin: u32 nobj, per obj: u16 nv,u16 np, s16 cx,cy,cz,r, verts s16[4]*nv, prims 28B*np
     prim: u8 quad,u8 tex,u16 idx[4],u8 uv[8],u16 tsb,u16 clut,u8 rgb[3],u8 pad (=28 bytes)
     shade=True (props files): lit textured prims get rgb = their flat shade instead of neutral 128"""
@@ -48,11 +55,11 @@ def pack_objs(objs, shade=False):
         for p in o['prims']:
             idx=(p['idx']+[p['idx'][-1]]*4)[:4];uv=[x for q in p['uv'] for x in q]+[0]*8;uv=uv[:8]
             rgb=list(p['rgb'][0]) if p['rgb'] else [128,128,128]
-            if p['tex'] and p['lit']: rgb=[prim_shade(v, p)] * 3 if shade else [128,128,128]
+            if p['tex'] and p['lit']: rgb=list(prim_shade(v, p, tint)) if shade else [128,128,128]
             b+=struct.pack('<BB4H8BHH3B3x',int(p['quad']),int(p['tex']),*idx,*uv,p['tsb'] or 0,p['clut'] or 0,*rgb)
     return b
 def rd(p): return open(os.path.join(disc,p),'rb').read()
-open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD')), shade=True))
+open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD')), shade=True, tint=_SH_TINT))
 open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD')), shade=True))
 c13=rd('STAGE13/C13.TMD');n=struct.unpack('<I',c13[:4])[0];offs=list(struct.unpack('<%dI'%n,c13[4:4+4*n]))+[len(c13)]
 open(os.path.join(out,'chars.bin'),'wb').write(pack_objs([parse_tmd(c13[offs[i]:offs[i+1]])[0] for i in range(5)]))

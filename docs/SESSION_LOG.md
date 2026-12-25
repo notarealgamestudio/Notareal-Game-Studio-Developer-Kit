@@ -1,3 +1,16 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: prop light fitted to named faces of a chess pawn (thirteenth build)
+
+- Request: verify the new light on one clear face with a known normal instead of the left/right half comparison.
+- Picked the white pawn's plinth on the red/white board (`shot_11450.raw`): top ring n=(0,1,0) reads (189,155,153),
+  west chamfer n=(-0.894,0.447,0) reads (144,118,116), south chamfer n=(0,0.894,-0.447) reads (164,139,139).
+  The pieces carry a pink material tint (the white board squares next to them are neutral (240,240,240)).
+- `export_assets.py`: shade = 46 + 59*|N.L| with L = (-0.115, 0.927, 0.357), per-channel rgb = tint * shade,
+  tint (0.975, 0.80, 0.79) for stage 1 floor.bin only (pieces and clock), neutral elsewhere; capped at 127.
+  `main.c` `draw_obj`: textured prims use rgb[0..2]. Assets re-exported, PSX rebuilt.
+- Check: stage 1 shot 2300 -> pieces read (188,152,148) and (148,120,120) against the measured (189,155,153) and
+  (144,118,116). Host test 324 pass 0 fail; stage_data.py --check and make_track.py --check OK.
+- Not re-run: stages 2-6 on screen after this change.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: prop shade light measured from the original; stages 2-6 checked on screen (twelfth build)
 
 - Request: measure the original's light (GTE setup or screenshots) and use it in the prop shade, then check

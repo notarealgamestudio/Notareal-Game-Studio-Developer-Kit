@@ -151,7 +151,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2 + z3) >> 2;
             if (pr->tex) { setPolyFT4(p); setUV4(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5], pr->uv[6], pr->uv[7]);
-                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { int t = rgb_ov >= 0 ? rgb_ov : pr->rgb[0]; setRGB0(p, t, t, t); }
+                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT4);
             } else { POLY_F4 *f = (POLY_F4 *)p; /* same x/y fields; recopy */
@@ -169,7 +169,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2) / 3;
             if (pr->tex) { setPolyFT3(p); setUV3(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5]);
-                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { int t = rgb_ov >= 0 ? rgb_ov : pr->rgb[0]; setRGB0(p, t, t, t); }
+                p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT3);
             } else { POLY_F3 *f = (POLY_F3 *)p;

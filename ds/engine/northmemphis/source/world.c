@@ -1841,6 +1841,7 @@ static void road_travel(void)
     car.speed = 0.10f;
     in_car = 1; near_car = 0; road_moved = 1;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    street_place(car.x, car.z); game_save();          /* the arrival is the new checkpoint */
 }
 
 static void walk_pose_simple(Pose *p, float walk, float speed, int run)
@@ -2025,10 +2026,11 @@ void world_run(u16 *subfb, int player)
 {
     sub = subfb;
     who_player = player;
+    cur = 0;
 #ifdef WORLD_START_DISTRICT
     cur = WORLD_START_DISTRICT;                     // test hook: boot straight into one district
 #else
-    cur = 0;
+    { int rd = street_resume_district(); if (rd >= 0) cur = rd; }   // a loaded save resumes in its district
 #endif
     dd = &DIST[cur];
     build_district();
@@ -2036,6 +2038,7 @@ void world_run(u16 *subfb, int player)
     street_init(); street_enter_district(cur);
     const Look *me = cast_look(player);
     float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
+    { float rx, rz, ryaw; if (street_resume_place(&rx, &rz, &ryaw)) { px = rx; pz = rz; pyaw = ryaw; } }   // and at its spot
     float camyaw = pyaw;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     in_car = 0; near_car = 0; car_park();
@@ -2217,6 +2220,7 @@ void world_run(u16 *subfb, int player)
                 cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; camyaw = pyaw;
                 build_district(); phone_static(); street_enter_district(cur); prompt_exit = -1;
                 in_car = 0; car_park();
+                street_place(px, pz); game_save();        /* the arrival is the new checkpoint */
             } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
             speed = 0; redraw = 1;
         } else if (in_car) {

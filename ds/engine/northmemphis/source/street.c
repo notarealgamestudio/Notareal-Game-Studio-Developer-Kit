@@ -38,8 +38,11 @@ int st_wasted = 0;
 enum { MS_SCENE, MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
 enum { STY_NONE, STY_PROLOGUE, STY_CHAPTER, STY_CLEAR, STY_ENDING };
 int ms_chapter = 0, ms_step = 0, ms_gang_kills = 0, ms_complete = 0;
+int ms_scene = STY_NONE, ms_page = 0, ms_scene_ch = 0;   /* the story card that is up (globals so a test can read them) */
 static int ms_started = 0, ms_msg_hold = 0;
-float st_px = 0, st_pz = 0;
+float st_px = 0, st_pz = 0, st_pyaw = 180;
+static int st_has_save = 0;          /* a save was loaded: the world resumes at st_px/st_pz in st_district */
+static u32 st_taken_load;            /* pickup taken bits from the save, applied when the pickup tables exist */
 int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
 static int shoot_cd, regen_t, regen_acc;
@@ -104,7 +107,7 @@ static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 30 }, { 0, 0 }, { 0, 0 } 
 static Look glook[N_DIST];
 
 enum { PK_TAPE, PK_RELIC, PK_WEAPON, PK_AMMO };
-typedef struct { u8 kind, arg, taken; float x, z; } Pickup;
+typedef struct { u8 kind, arg, taken, id; float x, z; } Pickup;   /* id = PKDEF index, used by the save taken bits */
 typedef struct { u8 district; const char *label; Pickup p[8]; int n; } PickupList;
 static PickupList PK[N_DIST];
 /* the pickup tables are rebuilt in street_init so the taken flags survive a world_run restart */
@@ -162,6 +165,16 @@ static void spawn_district(int d)
     }
 }
 
+/* the pickup taken flags of the loaded save (st_taken_load) go into the pickup tables */
+static void st_apply_taken(void)
+{
+    for (int d = 0; d < N_DIST; d++)
+        for (int i = 0; i < PK[d].n; i++) {
+            Pickup *p = &PK[d].p[i];
+            p->taken = (u8)((st_taken_load >> (p->id & 31)) & 1);
+        }
+}
+
 void street_init(void)
 {
     if (inited) return;
@@ -170,9 +183,10 @@ void street_init(void)
     for (int i = 0; i < N_PICK; i++) {
         int d = PKDEF[i].district;
         Pickup *p = &PK[d].p[PK[d].n++];
-        p->kind = PKDEF[i].kind; p->arg = PKDEF[i].arg; p->taken = 0; p->x = PKDEF[i].x; p->z = PKDEF[i].z;
+        p->kind = PKDEF[i].kind; p->arg = PKDEF[i].arg; p->taken = 0; p->x = PKDEF[i].x; p->z = PKDEF[i].z; p->id = (u8)i;
     }
     for (int d = 0; d < N_DIST; d++) PK[d].district = (u8)d;
+    st_apply_taken();
     /* four gang looks: original crews with their own colours, all built on the town body builder */
     npc_look(&glook[0], 0, 3, HAIR_SHORT, 0, 1, 2, 4, 4, 4, 1.00f, 1.02f);   // Smoke City Crew: black on black
     npc_look(&glook[1], 0, 5, HAIR_MULLET, 1, 0, 1, 0, 4, 5, 1.01f, 1.04f);  // Frayser Hounds: red top
@@ -180,6 +194,100 @@ void street_init(void)
     npc_look(&glook[3], 0, 6, HAIR_BALD, 0, 3, 3, 6, 4, 0, 1.02f, 1.06f);     // Hyde Park Kings: gold
     shoot_cd = 0; regen_t = 0; regen_acc = 0;
 }
+
+/* ---- the save block (24 bytes; caw.c keeps it in SaveData; an old 456-byte save has no block) --------------
+ * 0-3 pickup taken bits (PKDEF index), 4-7 player spot in quarter metres (two s16), 8 HP, 9-11 ammo
+ * (pistol/shotgun/SMG), 12 guns owned, 13 current gun, 14 tapes, 15 relics, 16 equipped relic + 1 (0 none),
+ * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 zero. HP 0 means
+ * no street state yet. */
+void street_save_state(u8 out[STREET_SAVE_BYTES])
+{
+    memset(out, 0, STREET_SAVE_BYTES);
+    u32 taken = 0;
+    if (inited)
+        for (int d = 0; d < N_DIST; d++)
+            for (int i = 0; i < PK[d].n; i++)
+                if (PK[d].p[i].taken) taken |= 1u << (PK[d].p[i].id & 31);
+    int xx = (int)(st_px * 4.0f + (st_px < 0 ? -0.5f : 0.5f)), zz = (int)(st_pz * 4.0f + (st_pz < 0 ? -0.5f : 0.5f));
+    if (xx < -32768) xx = -32768; else if (xx > 32767) xx = 32767;
+    if (zz < -32768) zz = -32768; else if (zz > 32767) zz = 32767;
+    out[0] = (u8)taken; out[1] = (u8)(taken >> 8); out[2] = (u8)(taken >> 16); out[3] = (u8)(taken >> 24);
+    out[4] = (u8)xx; out[5] = (u8)((u16)xx >> 8); out[6] = (u8)zz; out[7] = (u8)((u16)zz >> 8);
+    int hp = st_hp; if (hp < 1) hp = 1; else if (hp > 255) hp = 255;
+    out[8] = (u8)hp;
+    out[9] = (u8)st_ammo[0]; out[10] = (u8)st_ammo[1]; out[11] = (u8)st_ammo[2];
+    out[12] = (u8)st_have_mask; out[13] = (u8)st_weapon;
+    out[14] = (u8)st_tape_mask; out[15] = (u8)st_relic_mask;
+    out[16] = (u8)(st_equip + 1);
+    out[17] = (u8)(ms_complete ? 1 : 0);
+    out[18] = (u8)ms_chapter; out[19] = (u8)ms_step; out[20] = (u8)ms_gang_kills;
+    out[21] = (u8)(ms_started ? 1 : 0); out[22] = (u8)st_district;
+}
+
+int street_state_present(const u8 in[STREET_SAVE_BYTES]) { return in[8] != 0; }
+
+void street_load_state(const u8 in[STREET_SAVE_BYTES])
+{
+    u32 taken = (u32)in[0] | ((u32)in[1] << 8) | ((u32)in[2] << 16) | ((u32)in[3] << 24);
+    s16 xx = (s16)((u16)in[4] | ((u16)in[5] << 8)), zz = (s16)((u16)in[6] | ((u16)in[7] << 8));
+    st_have_mask = in[12] | 1;                      /* the pistol is always owned */
+    for (int w = 0; w < N_WEAP; w++) {
+        st_ammo[w] = in[9 + w];
+        if (st_ammo[w] > WPN[w].ammo_max) st_ammo[w] = WPN[w].ammo_max;
+        if (!(st_have_mask & (1 << w))) st_ammo[w] = 0;
+    }
+    st_weapon = in[13]; if (st_weapon >= N_WEAP || !(st_have_mask & (1 << st_weapon))) st_weapon = 0;
+    st_tape_mask = in[14];
+    st_relic_mask = in[15] & 0x3f;
+    st_equip = (int)in[16] - 1;
+    if (st_equip < -1 || st_equip >= N_RELICS || (st_equip >= 0 && !(st_relic_mask & (1 << st_equip)))) st_equip = -1;
+    st_maxhp = (st_equip == 1) ? 125 : 100;
+    st_hp = in[8]; if (st_hp < 1) st_hp = 1; else if (st_hp > st_maxhp) st_hp = st_maxhp;
+    ms_complete = in[17] ? 1 : 0;
+    ms_chapter = in[18]; if (ms_chapter >= N_DIST) ms_chapter = 0;
+    ms_step = in[19]; ms_gang_kills = in[20]; if (ms_gang_kills > 4) ms_gang_kills = 4;
+    if (ms_step > MS_TAPES) {                        /* saved on the frame a chapter cleared */
+        ms_step = MS_SCENE; ms_gang_kills = 0;
+        if (ms_chapter < N_DIST - 1) ms_chapter++;
+    }
+    if (ms_complete) { ms_chapter = N_DIST - 1; ms_step = MS_DONE; ms_gang_kills = 4; }
+    ms_started = in[21] ? 1 : 0;
+    ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0; ms_msg_hold = 0;   /* a card is never left open on load */
+    st_district = in[22]; if (st_district >= N_DIST) st_district = 0;
+    st_px = xx / 4.0f; st_pz = zz / 4.0f; st_pyaw = 180;
+    st_heat = 0; st_heat_cd = 1500; shoot_cd = 0; regen_t = 0; regen_acc = 0;
+    st_satchel = 0; st_tab = 0; st_sel = 0;
+    st_kills = 0; st_wasted = 0; st_shots = 0; st_hits = 0;
+    st_taken_load = taken; st_has_save = 1;
+    if (inited) st_apply_taken();
+}
+
+void street_new_game(void)
+{
+    st_hp = 100; st_maxhp = 100; st_ammo[0] = 24; st_ammo[1] = st_ammo[2] = 0;
+    st_have_mask = 1; st_weapon = 0; st_tape_mask = 0; st_relic_mask = 0; st_equip = -1;
+    st_kills = 0; st_heat = 0; st_heat_cd = 1500; st_shots = 0; st_hits = 0; st_wasted = 0;
+    st_satchel = 0; st_tab = 0; st_sel = 0; st_district = 0;
+    st_px = 0; st_pz = 0; st_pyaw = 180;
+    ms_chapter = 0; ms_step = MS_SCENE; ms_gang_kills = 0; ms_complete = 0; ms_started = 0; ms_msg_hold = 0;
+    ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0;
+    shoot_cd = 0; regen_t = 0; regen_acc = 0;
+    st_has_save = 0; st_taken_load = 0;
+    if (inited) {
+        for (int d = 0; d < N_DIST; d++) { for (int i = 0; i < PK[d].n; i++) PK[d].p[i].taken = 0; spawn_district(d); }
+    }
+}
+
+int street_resume_district(void) { return st_has_save && st_district >= 0 && st_district < N_DIST ? st_district : -1; }
+
+int street_resume_place(float *px, float *pz, float *pyaw)
+{
+    if (!st_has_save) return 0;
+    *px = st_px; *pz = st_pz; *pyaw = st_pyaw;
+    return 1;
+}
+
+void street_place(float x, float z) { st_px = x; st_pz = z; }
 
 void street_enter_district(int d)
 {
@@ -202,8 +310,10 @@ static void wasted(float *px, float *pz, float *pyaw)
     spawn_district(st_district);
     *px = SAFE[st_district][0]; *pz = SAFE[st_district][1]; *pyaw = 180;
     st_wasted++;
+    st_px = *px; st_pz = *pz; st_pyaw = 180;      /* the save keeps the spot you wake up at, not where you fell */
     life_say("WASTED. THE BLOCK TAKES $50.");
     sfx(SFX_BAIL);
+    game_save();
 }
 
 static void apply_equip(int old)
@@ -229,6 +339,7 @@ static void kill_enemy(Gang *g, int d)
     if (g->leader) life_say("GANG LEADER DOWN. THE BLOCK NOTICED.");
     else life_say("GANG MEMBER DOWN.");
     sfx(SFX_HIT);
+    game_save();
 }
 
 static void street_fire(float px, float pz, float pyaw, int d)
@@ -373,7 +484,6 @@ static const StoryScene STY_END = { "EIGHT TAPES. THE CURSE WAS A LEGEND.", "THE
     "THIS IS HOW IT REALLY WENT. JUICY J AND DJ PAUL WERE DJS IN 1991 AND SAMPLED HALLOWEEN AND FRIDAY THE 13TH. CRUNCHY BLACK CAME OUT OF NORTH MEMPHIS IN 1995. TOMMY WRIGHT III WAS 15 WHEN HE CUT MEMPHIS MASSACRE IN ONE DAY. EVIL PIMP BUILT HORROR THEATRE WITH KRUCIFIX KLAN.",
     "LIL GRIMM SAID IT PLAIN: IT WAS NEVER SATANISM, IT WAS SURVIVING THE STREETS. THE CURSE STARTED IN A 2017 4CHAN /X/ THREAD AND THE BLOCK KEPT IT, BECAUSE A CURSE SELLS DUBBED COPIES. THE CREWS ARE DONE. THE TAPES ARE YOURS. THE BLOCK IS YOURS." } };
 
-int ms_scene = STY_NONE, ms_page = 0, ms_scene_ch = 0;   /* the story card that is up (globals so a test can read them) */
 static int story_pages(int scene)
 {
     return scene == STY_PROLOGUE ? 3 : scene == STY_CHAPTER ? 3 : scene == STY_CLEAR ? 2 : scene == STY_ENDING ? 3 : 0;
@@ -446,6 +556,7 @@ int street_story_input(u32 kd)
         int sc = ms_scene, ch = ms_scene_ch;
         ms_scene = STY_NONE; ms_page = 0;
         story_close(sc, ch);
+        game_save();
         return 0;
     }
     if (kd & (KEY_A | KEY_START | KEY_TOUCH | KEY_B)) sfx(SFX_UI);
@@ -481,21 +592,22 @@ static void mission_tick(void)
     if (ms_step == MS_KILL) {
         if (ms_gang_kills < 4) return;
         ms_step = MS_RELIC;
-        if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; return; }
+        if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; game_save(); return; }
     }
     if (ms_step == MS_RELIC) {
         if ((st_relic_mask & c->relic_mask) != c->relic_mask) return;
         ms_step = MS_TAPES;
-        if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; return; }
+        if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; game_save(); return; }
     }
     if (ms_step == MS_TAPES) {
         if ((st_tape_mask & c->tape_mask) != c->tape_mask) return;
         ms_step = MS_DONE;
         money += c->reward;
         ms_scene_ch = ms_chapter; ms_page = 0;
-        if (ms_chapter == N_DIST - 1) { ms_complete = 1; ms_scene = STY_ENDING; sfx(SFX_CROWD); return; }
+        if (ms_chapter == N_DIST - 1) { ms_complete = 1; ms_scene = STY_ENDING; sfx(SFX_CROWD); game_save(); return; }
         ms_scene = STY_CLEAR; sfx(SFX_CROWD);
         ms_chapter++; ms_step = MS_SCENE; ms_gang_kills = 0;
+        game_save();
         return;
     }
 }
@@ -541,13 +653,14 @@ static void pickups(float px, float pz, int d, int on_foot)
 {
     if (d < 0 || d >= N_DIST) return;
     PickupList *L = &PK[d];
+    int got = 0;
     for (int i = 0; i < L->n; i++) {
         Pickup *p = &L->p[i];
         if (p->taken) continue;
         float dx = p->x - px, dz = p->z - pz;
         if (dx * dx + dz * dz > 1.7f * 1.7f) continue;
         if (!on_foot && p->kind != PK_TAPE) continue;
-        p->taken = 1;
+        p->taken = 1; got = 1;
         if (p->kind == PK_TAPE) {
             int was_all = (st_tape_mask == 0xff);
             st_tape_mask |= 1 << p->arg;
@@ -578,6 +691,7 @@ static void pickups(float px, float pz, int d, int on_foot)
             sfx(SFX_COIN); life_say("AMMO PICKED UP.");
         }
     }
+    if (got) game_save();
 }
 
 static void satchel_input(u32 kd)
@@ -596,6 +710,7 @@ static void satchel_input(u32 kd)
         st_equip = (st_equip == st_sel) ? -1 : st_sel;
         apply_equip(old);
         sfx(SFX_OK);
+        game_save();
     }
 }
 
@@ -604,7 +719,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
 {
     (void)kh;
     if (d < 0 || d >= N_DIST) d = 0;
-    st_district = d; st_px = *px; st_pz = *pz;
+    st_district = d; st_px = *px; st_pz = *pz; st_pyaw = *pyaw;
     if (st_satchel) { satchel_input(kd); return; }
     if (!ms_started) { ms_started = 1; ms_scene = STY_PROLOGUE; ms_scene_ch = 0; ms_page = 0; }   /* the story card opens on the first frame */
     if (can_act && !in_car) {

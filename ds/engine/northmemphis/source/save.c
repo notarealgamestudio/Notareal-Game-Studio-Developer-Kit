@@ -22,7 +22,7 @@
 #define SV_SMALL   168          // one of three packed records on a 4 Kbit (512-byte) chip
 #define SV_SMALL_D (SV_SMALL - 12)
 #define SV_DATA_MAX (SV_MAX - 12)
-#define SV_CACHE   456          // SaveData size, kept small to fit the DS RAM budget
+#define SV_CACHE   480          // SaveData size (456 before the 24-byte North Memphis street block), still fits a 512-byte chip block
 
 typedef struct { u32 magic, len, crc; u8 data[SV_DATA_MAX]; } SvRec;
 typedef struct { u32 magic, len, crc; u8 data[SV_SMALL_D]; } SvSmall;
@@ -307,8 +307,9 @@ int save_slot_read(int slot, void *data, int size)
 {
     save_ensure_scan();
     if (slot < 0 || slot >= ICW_SAVE_SLOTS || !data || !sv_valid[slot]) return 0;
-    if (size < 0 || size > SV_CACHE || sv_len[slot] != size) return 0;
-    memcpy(data, sv_cache[slot], (size_t)size);
+    if (size < 0 || size > SV_CACHE || sv_len[slot] <= 0 || sv_len[slot] > size) return 0;
+    memset(data, 0, (size_t)size);                 // a shorter old save (456 B, before the street block) zero-fills the tail
+    memcpy(data, sv_cache[slot], (size_t)sv_len[slot]);
     return 1;
 }
 

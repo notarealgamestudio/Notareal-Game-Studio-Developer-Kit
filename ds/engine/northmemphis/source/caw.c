@@ -1,6 +1,7 @@
 // Create-a-Wrestler: tabbed editor on the bottom screen, live 3D preview on top.
 // The face map is painted at run time (same layout as the offline faces in tools/gen_m1_assets.py).
 #include "icw.h"
+#include "street.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -250,6 +251,7 @@ static void reset_all(void)
     money = 120; has_handheld = 0; toys = 0;
     memset(unlocks, 0, sizeof unlocks);
     life_new_game();
+    street_new_game();
     train_pts = 0;
 }
 void caw_init(void) { active_slot = 0; save_scan_slots(); reset_all(); apply(); }
@@ -366,7 +368,10 @@ typedef struct { int opt[O_N]; char name[20]; Theme theme; int prog[8], align[8]
                  /* ---- where each piece of the flat's furniture was moved to */
                  signed char ddx[SHOP_COUNT], ddz[SHOP_COUNT];
                  /* ---- hours on the gym weights, 0..10 */
-                 int train_pts; } SaveData;
+                 int train_pts;
+                 /* ---- Memphis Sigil: North Memphis street and mission progress (street.c): 24 bytes, 480 total.
+                  * An old 456-byte save has no block: save_slot_read zero-fills it and street_state_present says no. */
+                 u8 street[STREET_SAVE_BYTES]; } SaveData;
 static int save_status;    // 0 none, 1 saved, -1 no card
 static void fill_save(SaveData *s)
 {
@@ -389,6 +394,7 @@ static void fill_save(SaveData *s)
     memcpy(s->club_like, club_like, sizeof s->club_like); memcpy(s->club_tips, club_tips, sizeof s->club_tips); s->club_num = club_num;
     memcpy(s->ddx, deco_dx, sizeof s->ddx); memcpy(s->ddz, deco_dz, sizeof s->ddz);
     s->train_pts = train_pts;
+    street_save_state(s->street);
 }
 static void apply_save(const SaveData *s)
 {
@@ -409,6 +415,7 @@ static void apply_save(const SaveData *s)
     memcpy(club_like, s->club_like, sizeof s->club_like); memcpy(club_tips, s->club_tips, sizeof s->club_tips); club_num = s->club_num;
     memcpy(deco_dx, s->ddx, sizeof s->ddx); memcpy(deco_dz, s->ddz, sizeof s->ddz);
     train_pts = s->train_pts; if (train_pts < 0 || train_pts > 10) train_pts = 0;
+    if (street_state_present(s->street)) street_load_state(s->street); else street_new_game();
 }
 static int write_active(void)
 {

@@ -357,3 +357,27 @@ SEQ (16TH/12TRP grid, 36 grooves, ROLL, swing), PAD (4 kits), 808 (13-note roll,
 - Real DS / RG DS Plus / DraStic hardware, the microphone on a real device, sound by ear (volume 0), SD TAKE_*.voc files on a real card, other road ends by car (code-checked only), save persistence for street and mission state (session RAM).
 ```
 
+### Street and mission progress saved (25 Dec 2026)
+
+Owner: "save mission progress and brainstorm follow-ups". Until now the street layer was session RAM only, and the North Memphis boot loop (`for (;;) world_run(sub, C_JOE);`) never loaded a save.
+
+- **Save block.** 24 bytes at the end of `SaveData` (`caw.c`; `STREET_SAVE_BYTES` in `street.h`): pickup taken bits (PKDEF index, 32 bits), spot in quarter metres (two s16), HP, ammo (3), guns owned, current gun, tapes, relics, equipped relic + 1 (0 none), story complete, chapter, step, chapter kills, prologue done, district, one zero byte. `SaveData` is 480 bytes (was 456); `SV_CACHE` in `save.c` is 480 and still fits a 512-byte chip record.
+- **Old saves.** `save_slot_read` accepts a shorter record and zero-fills the tail: a 456-byte save loads as before and starts the street fresh (HP byte 0 = no block).
+- **Boot / resume.** `main.c` loads slot 1 before every `world_run`; QUIT TO TITLE in the pause menu saves, leaves the world and the loop reloads it. `world_run` resumes in the saved district (`street_resume_district`) and at the saved spot and heading (`street_resume_place`). An open story card is never restored: a save in MS_SCENE returns at the story spot.
+- **Autosave (`game_save()`).** pickup, kill, relic equip/unequip, WASTED respawn, story card close, chapter step changes, foot exit/bus travel, car road travel; SAVE GAME in the pause menu stays.
+- **Not saved:** gang members' positions/HP/alive state (each district's four members respawn on load), heat, kill/shot/wasted counters, car position, the open card page.
+- **Seen in headless DeSmuME** (`/tmp/save_test.py`, `/tmp/save_old_test.py`; ROM `ds/artifacts/memphis_sigil/north_memphis.nds` 1,913,456 B md5 `baff25fac3d6685b247051384bc72dee`): tape 0 pickup autosaved (record 480 B); a poked mid-mission state (hp 63, max HP 125, Obsidian Signet equipped, pistol ammo 7, step KILL, kills 2) survived SAVE GAME -> QUIT TO TITLE -> reload at the saved spot in Smokey City, with the prologue not replayed and the tape not paid twice; a 456-byte old save (name OLDSAVE, cash 999) loaded with cash and name kept and a fresh street. `SAVE TEST OK`, `OLD SAVE TEST OK`. Campaign re-run on the same ROM: `CAMPAIGN OK in 443.3 s` (done 1, ch 3, step 4, relic 0x3f, tape 0xff, wasted 3, money 4834).
+- **Not verified:** backup chip or SD persistence across power-off on real hardware (headless DeSmuME has no chip: `svt` -2), the 512-byte chip (type 1) RLE fit with a full block, car-position resume, mid-chapter gang bodies.
+
+**Follow-up ideas (brainstorm, not built):**
+
+- Save the four gang members' alive/HP/dead timers so a reload cannot refill bodies already dropped in the current chapter.
+- A three-slot LOAD/GAME screen in the game (pause menu, and at boot when slot 1 is empty) with name, day, cash, chapter and tapes.
+- A SAVED / SAVED THIS RUN ONLY toast on autosave and a last-save marker on the pause screen.
+- Save the open story card (scene, chapter, page) so a save on a clear card resumes on it.
+- Save the Crypt Studio project (.msig) and vocal take with the street save.
+- Persist heat, kill/wasted stats and the car position.
+- A second arc / NG+ after STORY COMPLETE (add a version byte or grow the block to 32 bytes).
+- Bring back the 2D Sigil boot menu flow (slot picker, EXPLORE AS, story career) now that saves load, or remove that dead ICW menu code.
+- Check chip and SD saves across power-off on the RG DS Plus (DraStic and RetroArch).
+

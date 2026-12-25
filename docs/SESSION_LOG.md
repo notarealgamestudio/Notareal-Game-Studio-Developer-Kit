@@ -1,3 +1,19 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: white props root cause checked (no build, no game change)
+
+- Request: fix untextured props, play the stage 2-6 switches, use the real jama patrol, start the opening STR.
+  This turn checked the white props only; the other three items are not started.
+- VRAM check of the original disc (pcsx_rearmed, `retro_serialize` savestates at f10900, f11400, f12000, f12600 of
+  the stage 1 run; VRAM found in the state by the `PALET01.BIN` rows, stride 2048 B, base = 2726213 in the state):
+  - The VRAM palette rect (64..768, 480..512) equals `PALET01.BIN`; the only runtime CLUT fills are the animation
+    CLUTs at (64..432, 503/505/506/509) (e.g. (240..336, 506) and (240..336, 509) at f10900).
+  - The CLUTs at x=512..768, e.g. (576,480) used by prop models 16/18/23 and (752,480), stay `0xFFFF` white in the
+    original too. So a runtime palette bank is not the cause of the flat white props. (The "Clut Change" code at
+    0x800c76c4.. only updates 16-colour slots at x=336..704 on rows 480..482.)
+  - The white props are lit textured prims (TMD `lit` true, `gour` true or false, `rgb` empty): the original shades
+    them per vertex from the normals and the light; `draw_obj` in `src/main.c` draws every textured prim with
+    rgb 128 flat and no lighting. Fix = lighting for lit prims (needs normals exported in `prim.bin`), not a palette.
+- Plan open item "Runtime palettes" updated with this result. No source change, no rebuild. `tools/__pycache__` removed.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: stages 2-6 scenery props, scenery rotation checked, the jama patrol measured (ninth build)
 
 - Owner: fix scenery rotation, play the stage 2-6 props, measure the jama patrol, then brainstorm follow-ups.

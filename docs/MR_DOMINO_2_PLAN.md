@@ -300,7 +300,7 @@ Made the same way as the intro: Blender at 320x240, new music cue, psxavenc to S
 
 | Item | Why | Method |
 |---|---|---|
-| Runtime palettes | half the props show wrong colours | dump VRAM from pcsx_rearmed mid-stage (add a VRAM dump to `emurun.py`), or follow the "Clut Change" code in `STAGEnn.BIN` |
+| Runtime palettes | CHECKED: not the cause of the white props (see below) | VRAM read from pcsx_rearmed savestates (`retro_serialize`; the VRAM sits in the state at the offset that matches the `PALETnn.BIN` rows, stride 2048 B), stage 1 at f10900, f11400, f12000, f12600: the palette rect (64..768, 480..512) equals `PALET01.BIN` except the animation CLUTs at (64..432, 503/505/506/509). The CLUTs at x=512..768 (e.g. (576,480) of prop models 16/18/23, (752,480)) stay white `0xFFFF` in the original too. The white props are lit textured prims (TMD `gour`/`lit`, no `rgb`): the original shades them per vertex (normals + light); `draw_obj` draws every textured prim at rgb 128 flat. Fix = lighting for lit prims, not a palette table |
 | Prop placement | remakes and gadget positions | disassemble `STAGEnn.BIN` with capstone or r2 and find the placement tables, or log object positions from RAM |
 | Gadget behaviour | true-to-game feel | watch each gadget in the emulator frame by frame; decode the overlay where needed |
 | Laying and chain rules | exact feel | measure spacing, chain delay and gap rule from emulator footage and RAM |

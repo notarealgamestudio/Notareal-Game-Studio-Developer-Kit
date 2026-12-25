@@ -556,6 +556,36 @@ int main(int argc, char **argv) {
     press(PAD_SELECT);
     chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
 
+    /* ---- 16. sound effects: the original's SE bank goes into SPU RAM, and game events key SPU voices ---- */
+    {
+        int k0;
+        chk(se_ready && host_spu_write_n == SE_BANK_LEN, "the sound-effect bank is uploaded to SPU RAM at boot");
+        chk(SE_NSONG == 27 && SE_NEV > 100 && SE_NSMP > 0, "the sound-effect tables hold the 27 original SE sequences");
+        to_title();
+        k0 = host_spu_keyon_n;
+        press(PAD_START);
+        chk(state == ST_MENU && host_spu_keyon_n == k0 + 1, "confirming on the title keys a sound");
+        k0 = host_spu_keyon_n;
+        press(PAD_DOWN); press(PAD_UP);
+        chk(host_spu_keyon_n == k0 + 2, "moving through the menu keys the cursor sound");
+        k0 = host_spu_keyon_n;
+        step(0, 40);
+        chk(host_spu_keyon_n == k0 && se_song < 0, "a sound sequence releases its voice and ends on its own");
+        begin(0, 0);
+        k0 = host_spu_keyon_n;
+        step(PAD_CIRCLE, 200);
+        chk(ndom >= 4 && host_spu_keyon_n > k0, "laying dominoes keys the lay sound");
+        k0 = host_spu_keyon_n;
+        bot_play(9000);
+        chk(state == ST_RESULT, "the bot still clears stage 1 with the sound code running");
+        chk(host_spu_keyon_n > k0 + 20, "the bump, the chain notes, the trick jingles and the stage clear all key voices");
+        chk(se_song == SE_CLEAR, "the stage clear jingle is playing on the results screen");
+        k0 = host_spu_keyon_n;
+        begin(0, 0);
+        step(0, 120);
+        chk(host_spu_keyon_n > k0, "the 3-2-1 countdown ticks and the go sound key voices");
+    }
+
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

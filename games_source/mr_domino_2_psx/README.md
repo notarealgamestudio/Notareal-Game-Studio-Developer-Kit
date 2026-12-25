@@ -21,7 +21,8 @@ Stage 6 (No One Can Stop Mr. Domino), one after the other.
 - Menu, as in the original: START / RESTART X0 (dim, cursor skips it until a retry has happened) / OPTION, with
   diamonds on both sides of the selected row and the original's red (START), white (RESTART) and blue (OPTION) colours.
 - OPTION, as in the original: SCORE RANKING (green; `STAGE 1 RANKING` list, the rivals plus YOU = your best total,
-  UP/DOWN scrolls 3 rows at a time) / SOUND MIXING (yellow; BGM, SE, VOICE bars 0-10, LEFT/RIGHT, default 8) /
+  UP/DOWN scrolls 3 rows at a time) / SOUND MIXING (yellow; BGM, SE, VOICE bars 0-10, LEFT/RIGHT, default 8;
+  the SE bar is live - it scales the sound effects, RIGHT plays a tick; BGM and VOICE are stored only) /
   BUTTON ASSIGN (orange; page 2 is HOW TO PLAY) / MEMORY CARD (red; no card). X or START picks, TRIANGLE goes back.
 - SELECT CHARACTER: the five real 3D characters (their own meshes and DMN animation files), front view on the mat.
 - SELECT NUMBER: the character's back with the chosen pips (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9).
@@ -88,6 +89,18 @@ Stage 6 (No One Can Stop Mr. Domino), one after the other.
   `CdControl(CdlSetloc)`, `CdRead` and `CdReadSync` into three buffers that every stage reuses (`cd_load()` in
   `src/main.c`, the file list in `iso.xml`). The small assets (characters, animations, height grid, character
   sheet, splash) stay in the EXE.
+- Sound effects: the original's own SE. `tools/make_se.py <extract>` reads STAGE04's VAB bank (`STAGE04.VH`/`.VB`;
+  programs 3..16 are the common SE instruments in every stage bank) and the SE sequences in `STAGE04.SET` (the
+  pQES songs; songs 1..39 match STAGE01's and STAGE13's 1..16) and writes `src/se.h` (27 sequences: events on
+  the 60 Hz frame clock, tone envelopes, sample offsets; numbers only, like `src/tracks.h`, committed) and
+  gitignored `build_assets_local/se_bank.bin` (86,176 B of VAG sample bodies, incbin'd into the EXE as
+  `se_bank_bin`). Map (ours, from each song's shape): MOVE, OK, BACK, LAY, CHAIN0..15 (chromatic run, one note
+  every two dominoes of the falling line), TRICK (arpeggio), CLEAR (the stage's ~4 s multi-channel jingle),
+  FAIL, COUNT, BUMP, ARM, GO. `src/main.c` uploads the bank to SPU RAM at 0x4000 at boot (`se_init()`) and plays
+  the sequences (`se_play`, `se_tick`, 16 voices round robin) scaled by the SOUND MIXING SE bar: moving,
+  confirming and backing in every screen, the 3-2-1 ticks and GO, laying (SE_ARM on a trick pad), the bump, the
+  falling chain, the trick cutscene, STAGE CLEAR and GAME OVER. Music on the original is on the XA streams of
+  STAGE.STR / COMMON.STR (mkpsxiso cannot put XA in the image), so BGM and VOICE stay stored only.
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`), ported
   from `games_source/domino_run_psx`.
 
@@ -102,7 +115,7 @@ Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain a
 
 ```
 python3 tools/export_assets.py <extracted disc dir>   # real assets from the owner's disc (never committed); also
-                                                      # writes splash.bin via ../../domino_run_psx/tools/make_assets.py
+                                                      # writes se.h + se_bank.bin (tools/make_se.py) and splash.bin
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=<sdk>/lib/libpsn00b/cmake/sdk.cmake \
       -DPSN00BSDK_TC=<sdk> -DCMAKE_BUILD_TYPE=Release
 cmake --build build                                   # build/mr_domino_2.bin + .cue
@@ -114,7 +127,9 @@ select screen, the run on Stage 1 laying with a held button, the lap bump and ch
 a trick armed and fired, OUT OF DOMINOES -> GAME OVER -> START retry were seen there; the full six-stage clear
 is covered by the host test only. Stages 4, 5 and 6 were seen in pcsx_rearmed with a temporary stage-start patch
 (card, 3-2-1 and the run laying dominoes; on Stage 5 the walkway loop passes through tree props right in front of
-the camera). The RG DS Plus and sound were not checked.
+the camera). Sound effects were checked only by the emulator's audio counter (0 nonzero samples with no pad
+input, 3,116 with one title confirm, 9,348 after the front end, 28,156 after the front end, laying and pause);
+they were not listened to, the XA music is not in the image, and the RG DS Plus was not checked.
 
 ## Testing without a console or the disc
 
@@ -124,7 +139,8 @@ game on the PC: title, menu, OPTION rows, ranking, controls pages, the five char
 animation files, SELECT NUMBER pips, SLOW/FAST, the original rules (run alone, steer, speed, lay and stop, lap bump
 into the chain, gap stops the chain, stamina drain and GAME OVER with retry, recover / reset / accel / decel tiles,
 trick switch armed and fired), pause, and a scripted player (`bot_pad`) that clears Stage 1 -> ... -> Stage 6
-by firing every trick, then the final title with the total kept: 178 checks, 0 failed (also the opening cinema, the menu
-rows, the OPTION sub-screens, the trick cutscene start/skip/time-out and the RESTART retry row). The CD-ROM stand-in in `ds/tests/host/psx/` feeds
+by firing every trick, then the final title with the total kept: 188 checks, 0 failed (also the opening cinema, the menu
+rows, the OPTION sub-screens, the trick cutscene start/skip/time-out, the RESTART retry row, and the sound
+effects: SPU bank upload, cursor/confirm/lay/chain/trick/clear/countdown key-on calls in the SPU stand-in). The CD-ROM stand-in in `ds/tests/host/psx/` feeds
 the same stage files through the engine's `cd_load()` path. It checks the
 rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it needs.

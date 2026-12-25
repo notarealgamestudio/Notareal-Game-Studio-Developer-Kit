@@ -14,6 +14,9 @@
 #define NPROP4 165            /* STAGE04/O04.TMD */
 #define NPROP5 177            /* STAGE05/O05.TMD */
 #define NPROP6 159            /* STAGE06/O06.TMD */
+#define SE_LEN_ONLY
+#include "../../games_source/mr_domino_2_psx/src/se.h"
+#undef SE_LEN_ONLY
 #define ANIM_CLIPS 3
 #define ANIM_FRAMES 2
 #define ANIM_NV 90
@@ -30,6 +33,7 @@ const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
 const unsigned char splash_bin[4] BLOB = {0};
+const unsigned char se_bank_bin[SE_BANK_LEN] BLOB = {0};   /* the engine only uploads it to the SPU on the console */
 const unsigned char floor2_bin[16] BLOB = {0};
 const unsigned char props2_bin[16384] BLOB = {0};
 const unsigned char s2_0_bin[4] BLOB = {0}, s2_1_bin[4] BLOB = {0}, s2_2_bin[4] BLOB = {0}, s2_3_bin[4] BLOB = {0},

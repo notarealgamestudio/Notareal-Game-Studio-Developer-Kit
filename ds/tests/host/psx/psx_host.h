@@ -143,9 +143,11 @@ static unsigned short host_spu_master_l, host_spu_master_r, host_spu_freq[32], h
 static void SpuInit(void) { }
 static void SpuSetTransferMode(int m) { (void)m; }
 static void SpuSetTransferStartAddr(int a) { (void)a; }
-static void SpuWrite(const void *d, int n) { (void)d; (void)n; }
+static int host_spu_keyon_n, host_spu_keyoff_n, host_spu_write_n;
+static void SpuSetCommonMasterVolume(short l, short r) { host_spu_master_l = (unsigned short)l; host_spu_master_r = (unsigned short)r; }
+static void SpuWrite(const void *d, int n) { (void)d; host_spu_write_n += n; }
 static void SpuIsTransferCompleted(int m) { (void)m; }
-static void SpuSetKey(int on, int mask) { (void)on; (void)mask; }
+static void SpuSetKey(int on, int mask) { (void)mask; if (on) host_spu_keyon_n++; else host_spu_keyoff_n++; }
 static int getSPUAddr(int a) { return a; }
 static int getSPUSampleRate(int r) { return r; }
 

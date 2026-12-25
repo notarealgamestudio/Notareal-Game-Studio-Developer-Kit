@@ -115,3 +115,6 @@ try:
     print('splash ok', os.path.exists(os.path.join(out, 'splash.bin')))
 except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
+
+# the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
+subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)

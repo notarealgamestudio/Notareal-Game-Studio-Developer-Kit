@@ -513,3 +513,40 @@ Stages 4-6 added the same way as 2-3 (official names from GameFAQs FAQ 4684; sub
 - NOT VERIFIED: full six-stage playthrough on the console / emulator (host test only), Stage 4-6 trick cutscenes
   in the emulator, RG DS Plus, sound. Next: sound, saved ranking, RG DS Plus check.
 
+## 20. 2026-12-25 — Sound effects: the original's SE bank on the SPU
+
+Next stated item after Stages 4-6: "sound, saved ranking, RG DS Plus check". The original's music is on the XA
+streams of STAGE.STR / COMMON.STR (mkpsxiso cannot put XA in the image) and SET "songs" 0/75 are only 2-5 s
+jingles. Its sound effects are small pQES sequences in the stage SET played on the stage's VAB bank (programs
+3..16 are the same SE instruments in every stage bank; STAGE04 SET songs 1..39 match STAGE01's and STAGE13's
+1..16), so they fit in the EXE.
+
+- `tools/make_se.py <extract>`: VAB (VH header, ProgAtr 128x16, VagAtr, u16 size table, VB bodies) + SET (pQES
+  header res/tempo at [8:10]/[10:13], events at 15 with var-length deltas and running status, meta 0x2F/0x51,
+  9n/8n notes, Cn program, Bn ctrl 7) -> `src/se.h` + `build_assets_local/se_bank.bin`. Tone pick: first with
+  min<=note<=max else nearest centre; pitch 4096*2^((note-centre+shift/128)/12), clamped 64..0x3FFF; note
+  volume = vel*ctrl7*tone.vol*prog.mvol/127^3; tick -> frames = tick*tempo/res*0.00006 (60 Hz); note-off at
+  least 3 frames after note-on. Bank: 29 samples, 86,176 B; 150 events, 27 sequences. `se_smp_t.off` is 32-bit
+  (offsets pass 65535). `export_assets.py` calls it.
+- Map (our choice by shape): MOVE=1, OK=4, BACK=3, LAY=15, CHAIN0..15 = songs 16..31, TRICK=36, CLEAR=0 (the
+  stage's ~4 s jingle), FAIL=12, COUNT=35, BUMP=11, ARM=37, GO=9.
+- Engine (`src/main.c`): SE player at `SE_BASE 0x4000`, 16 SPU voices round robin; `se_init()` in `game_init()`
+  after `load_vram()` (SpuInit, DMA, SpuWrite, wait, master volume 0x3FFF); `se_play(id)` cuts voices of other
+  sequences; `se_tick()` each frame first thing in `game_frame()`; key on writes ADSR1/2, ADDR (getSPUAddr),
+  FREQ, VOL L/R = ev.vol*sound_se/10 (clamped 0x3FFF), then `BARRIER(); SpuSetKey(1, 1<<v)`; key off matches
+  the sequence's voice by channel+pitch; sequence ends after its last event.
+- Triggers: title/menu/OPTION/ranking/sound/select/number/speed/card/pause confirmations, moves and backs;
+  countdown 3-2-1 (timer 1/61/121) and GO; `place_domino` SE_ARM on a trick pad else SE_LAY; bump SE_BUMP;
+  chain falling every 2nd domino SE_CHAIN0..15 (index chain_len>>1, clamped 15); ST_CUT start SE_TRICK;
+  stage clear SE_CLEAR; GAME OVER SE_FAIL; sound mixer RIGHT plays SE_LAY as a level tick.
+- `CMakeLists.txt`: `se_bank` in EXE_ASSETS (incbin `se_bank_bin`). Host: `se_bank_bin[SE_BANK_LEN]` stand-in
+  in `domino2_host_assets.c` (se.h with `SE_LEN_ONLY`), SpuWrite byte count and SpuSetKey on/off counters in
+  `ds/tests/host/psx/psx_host.h`, `SpuSetCommonMasterVolume` stub; `domino2_host_dump.c` section 16 (bank
+  uploaded at boot, 27 sequences, title confirm, menu moves, sequence ends, laying, bot clears Stage 1 with
+  sound on, SE_CLEAR on the results screen, countdown ticks).
+- Tests: `node ds/tests/test_domino2.js` 188 pass, 0 fail.
+- ROM: `downloads/private_real_build/mr_domino_2.bin` 7,954,464 B md5 a9d07669cd065e2f05fe9d6f93a71577; EXE
+  771,936 B, `_end` 0x80159d88.
+- pcsx_rearmed audio counter: 0 nonzero samples with no pad input; 3,116 with one title START; 9,348 after the
+  front end; 28,156 after front end + laying + pause. NOT VERIFIED: by ear on the RG DS Plus, XA music (not in
+  the image), saved ranking, BGM/VOICE bars (stored only). Next: saved ranking, RG DS Plus check.

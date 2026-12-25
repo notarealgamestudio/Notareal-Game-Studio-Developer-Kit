@@ -12,10 +12,12 @@
 #include <psxapi.h>
 #include <psxpad.h>
 #include <psxcd.h>
+#include <psxspu.h>
 #include <stdarg.h>
 #include <inline_c.h>
 #include "sintab.h"
 #include "tracks.h"
+#include "se.h"
 #include "notareal_psx.h"
 
 #define SW 320
@@ -30,6 +32,7 @@ extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
 extern const uint8_t splash_bin[];
 extern const uint8_t char_tex_bin[];
+extern const uint8_t se_bank_bin[];
 
 /* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
  * stages the EXE would pass the console's 2 MB of RAM.  Each kind has one buffer that every stage reuses. */
@@ -379,6 +382,56 @@ static tile_t tiles[NTILE];
 static int wrap_s(int v) { int L = STAGES[stage].len; v %= L; if (v < 0) v += L; return v; }
 static int sdiff(int a, int b) { int L = STAGES[stage].len, d = a - b; while (d > L / 2) d -= L; while (d < -L / 2) d += L; return d; }
 
+
+/* ---------------------------------------------------------------- sound effects */
+/* The original's own stage sound effects: STAGE04's VAB bank (programs 3..16 are the common SE instruments that
+ * every stage bank carries) and the SE sequences in its SET file.  tools/make_se.py writes se.h (the sequence events
+ * and tone envelopes, numbers only) and build_assets_local/se_bank.bin (the VAG samples, which CMake puts in the
+ * EXE as se_bank_bin).  se_init() uploads the bank to SPU RAM once at boot; se_play() starts one sequence on the
+ * game's 60 Hz frame clock and se_tick() runs it.  The SOUND MIXING "SE" level scales every effect. */
+#define SE_BASE 0x4000
+#define SE_VOICES 16
+static int se_ready, se_song = -1, se_pos, se_first, se_n, se_frame, se_rr;
+static unsigned char se_von[SE_VOICES], se_vsong[SE_VOICES], se_vch[SE_VOICES];
+static unsigned short se_vpitch[SE_VOICES];
+static void se_key_off(int v) { SpuSetKey(0, 1 << v); se_von[v] = 0; }
+static void se_init(void) {
+    SpuInit();
+    SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
+    SpuSetTransferStartAddr(SE_BASE);
+    SpuWrite((const uint32_t *)se_bank_bin, SE_BANK_LEN);
+    SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+    SpuSetCommonMasterVolume(0x3FFF, 0x3FFF);
+    se_ready = 1;
+}
+static void se_play(int id) {
+    if (!se_ready || id < 0 || id >= SE_NSONG) return;
+    for (int v = 0; v < SE_VOICES; v++) if (se_von[v] && se_vsong[v] != id) se_key_off(v);
+    se_song = id; se_pos = 0; se_frame = 0; se_first = SE_SONG[id].first; se_n = SE_SONG[id].n;
+}
+static void se_tick(void) {
+    if (!se_ready || se_song < 0) return;
+    while (se_pos < se_n && SE_EV[se_first + se_pos].t <= se_frame) {
+        const se_ev_t *e = &SE_EV[se_first + se_pos++];
+        if (e->op) {                                    /* key on: the next SPU voice, round robin */
+            int v = se_rr; se_rr = (se_rr + 1) % SE_VOICES;
+            const se_smp_t *s = &SE_SMP[e->smp];
+            int vol = e->vol * sound_se * 127 / 10; if (vol > 0x3FFF) vol = 0x3FFF;
+            if (se_von[v]) se_key_off(v);
+            SPU_CH_ADSR1(v) = s->adsr1; SPU_CH_ADSR2(v) = s->adsr2;
+            SPU_CH_ADDR(v) = getSPUAddr(SE_BASE + s->off); SPU_CH_FREQ(v) = e->pitch;
+            SPU_CH_VOL_L(v) = (uint16_t)vol; SPU_CH_VOL_R(v) = (uint16_t)vol;
+            BARRIER(); SpuSetKey(1, 1 << v);
+            se_von[v] = 1; se_vsong[v] = (unsigned char)se_song; se_vch[v] = e->ch; se_vpitch[v] = e->pitch;
+        } else {                                        /* key off: the voice of this sequence with the same pitch */
+            for (int v = 0; v < SE_VOICES; v++)
+                if (se_von[v] && se_vsong[v] == se_song && se_vch[v] == e->ch && se_vpitch[v] == e->pitch) { se_key_off(v); break; }
+        }
+    }
+    se_frame++;
+    if (se_pos >= se_n) se_song = -1;
+}
+
 /* load one stage: its texture pages, palette, floor tiles, props, course heights, trick pads and floor tiles */
 static void load_stage(int n) {
     if (n < 0 || n >= NSTAGE) n = 0;
@@ -417,7 +470,7 @@ static void place_domino(void) {
         int ds = sdiff(ps, gad[g].s), dl = plat - gad[g].lat;
         if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", GNAME[stage][g]); say(b, 70); }
     }
-    ndom++; supply--;
+    ndom++; supply--; se_play(d->trick >= 0 ? SE_ARM : SE_LAY);
 }
 /* the chain has ended: fallen dominoes are gone, standing ones (beyond a gap) stay for the next lap */
 static void chain_end(void) {
@@ -428,7 +481,7 @@ static void chain_end(void) {
         int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
         score += 2000 - behind * 10; if (score < 0) score = 0;      /* clear bonus, less the dominoes left standing */
         if (score > best) best = score;
-        state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120);
+        state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120); se_play(SE_CLEAR);
     } else { state = ST_RUN; timer = 0; }
 }
 static void update_chain(void) {
@@ -442,7 +495,7 @@ static void update_chain(void) {
     else {
         dom_t *d = &dom[chain_i];
         if (d->state == 0) {
-            d->state = 1; chain_len++;
+            d->state = 1; chain_len++; se_play(SE_CHAIN0 + ((chain_len >> 1) > 15 ? 15 : (chain_len >> 1)));   /* the chain climbs the scale */
             score += 10 + (chain_len > 60 ? 60 : chain_len);          /* domino power gauge: a longer run scores more a piece */
             if (d->trick >= 0) {                                      /* the falling domino presses the trick switch */
                 gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
@@ -450,6 +503,7 @@ static void update_chain(void) {
                 supply += TRICK_BONUS;
                 if (tricks >= NGAD) cleared = 1;
                 cut_g = d->trick; cut_t = 0; state = ST_CUT; timer = 0;   /* the trick reacts: a little cutscene */
+                se_play(SE_TRICK);
                 return;
             }
         }
@@ -504,14 +558,14 @@ static void update_run(void) {
     if (reset_cool > 0) reset_cool--;
     /* stamina drains while he runs; zero is GAME OVER */
     if (stam > 0) stam--;
-    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; say("GAME OVER", 120); return; }
-    if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; return; }
+    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; say("GAME OVER", 120); se_play(SE_FAIL); return; }
+    if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; se_play(SE_FAIL); return; }
     /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
     if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + L) {
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
         if (dl <= BUMP_LAT) {
             chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
-            say("BUMP! WATCH THE CHAIN...", 120);
+            say("BUMP! WATCH THE CHAIN...", 120); se_play(SE_BUMP);
         }
     }
     for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
@@ -1109,13 +1163,14 @@ static void hud(void) {
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--;
+    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--; se_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
     case ST_TITLE:
         if (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
             if (!intro_done) { intro_done = 1; state = ST_INTRO; timer = 0; }     /* the opening cinematic, once a boot */
             else { state = ST_MENU; menu_i = 0; timer = 0; }
+            se_play(SE_OK);
         }
         break;
     case ST_INTRO:
@@ -1123,19 +1178,21 @@ static void game_frame(void) {
         else if (timer >= INTRO_LEN) { state = ST_MENU; menu_i = 0; timer = 0; }
         break;
     case ST_MENU:
-        if (PRESSED(PAD_UP)) menu_next(-1);
-        if (PRESSED(PAD_DOWN)) menu_next(1);
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; }
+        if (PRESSED(PAD_UP)) { menu_next(-1); se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { menu_next(1); se_play(SE_MOVE); }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         else if (confirm) {
+            se_play(SE_OK);
             if (menu_i == 0 || menu_i == 1) { total = 0; restarts = 0; load_stage(0); reset_level(); load_character_anim(character); state = ST_SELECT; timer = 0; }
             else if (menu_i == 2) { state = ST_OPTIONS; opt_i = 0; timer = 0; }
         }
         break;
     case ST_OPTIONS:
-        if (PRESSED(PAD_UP)) opt_i = (opt_i + 3) % 4;
-        if (PRESSED(PAD_DOWN)) opt_i = (opt_i + 1) % 4;
-        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; }
+        if (PRESSED(PAD_UP)) { opt_i = (opt_i + 3) % 4; se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { opt_i = (opt_i + 1) % 4; se_play(SE_MOVE); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; se_play(SE_BACK); }
         else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
+            se_play(SE_OK);
             if (opt_i == 0) { rank_top = 0; state = ST_RANKING; timer = 0; }
             else if (opt_i == 1) { sound_i = 0; state = ST_SOUND; timer = 0; }
             else if (opt_i == 2) { state = ST_HOWTO; howto_page = 0; timer = 0; }
@@ -1143,57 +1200,58 @@ static void game_frame(void) {
         }
         break;
     case ST_RANKING:
-        if (PRESSED(PAD_UP)) rank_top = rank_top > 0 ? rank_top - 1 : 4;
-        if (PRESSED(PAD_DOWN)) rank_top = rank_top < 4 ? rank_top + 1 : 0;
-        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
+        if (PRESSED(PAD_UP)) { rank_top = rank_top > 0 ? rank_top - 1 : 4; se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { rank_top = rank_top < 4 ? rank_top + 1 : 0; se_play(SE_MOVE); }
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     case ST_SOUND: {
         static int *lv[3] = {&sound_bgm, &sound_se, &sound_voice};
-        if (PRESSED(PAD_UP)) sound_i = (sound_i + 2) % 3;
-        if (PRESSED(PAD_DOWN)) sound_i = (sound_i + 1) % 3;
-        if (PRESSED(PAD_LEFT) && *lv[sound_i] > 0) (*lv[sound_i])--;
-        if (PRESSED(PAD_RIGHT) && *lv[sound_i] < 10) (*lv[sound_i])++;
-        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_OPTIONS; timer = 0; }
+        if (PRESSED(PAD_UP)) { sound_i = (sound_i + 2) % 3; se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { sound_i = (sound_i + 1) % 3; se_play(SE_MOVE); }
+        if (PRESSED(PAD_LEFT) && *lv[sound_i] > 0) { (*lv[sound_i])--; se_play(SE_MOVE); }
+        if (PRESSED(PAD_RIGHT) && *lv[sound_i] < 10) { (*lv[sound_i])++; se_play(SE_LAY); }   /* a short tick to hear the level */
+        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     }
     case ST_MEMCARD:
-        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     case ST_HOWTO:
-        if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) { howto_page ^= 1; timer = 0; }
-        else if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; }
+        if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) { howto_page ^= 1; timer = 0; se_play(SE_MOVE); }
+        else if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     case ST_SELECT:
-        if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; load_character_anim(character); }
-        if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; load_character_anim(character); }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; }
-        else if (confirm) { dot_top = CDEF[character][0]; dot_bot = CDEF[character][1]; dot_sel = 0; state = ST_NUMBER; timer = 0; }
+        if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; load_character_anim(character); se_play(SE_MOVE); }
+        if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; load_character_anim(character); se_play(SE_MOVE); }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; se_play(SE_BACK); }
+        else if (confirm) { se_play(SE_OK); dot_top = CDEF[character][0]; dot_bot = CDEF[character][1]; dot_sel = 0; state = ST_NUMBER; timer = 0; }
         break;
     case ST_NUMBER:
-        if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) dot_sel ^= 1;
-        if (PRESSED(PAD_LEFT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 9) % 10; }
-        if (PRESSED(PAD_RIGHT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 1) % 10; }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SELECT; timer = 0; }
-        else if (confirm) { state = ST_SPEED; timer = 0; }
+        if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) { dot_sel ^= 1; se_play(SE_MOVE); }
+        if (PRESSED(PAD_LEFT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 9) % 10; se_play(SE_MOVE); }
+        if (PRESSED(PAD_RIGHT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 1) % 10; se_play(SE_MOVE); }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SELECT; timer = 0; se_play(SE_BACK); }
+        else if (confirm) { se_play(SE_OK); state = ST_SPEED; timer = 0; }
         break;
     case ST_SPEED:
-        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT) || PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) speed_sel ^= 1;
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_NUMBER; timer = 0; }
-        else if (confirm) { reset_level(); state = ST_CARD; timer = 0; }
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT) || PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) { speed_sel ^= 1; se_play(SE_MOVE); }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_NUMBER; timer = 0; se_play(SE_BACK); }
+        else if (confirm) { se_play(SE_OK); reset_level(); state = ST_CARD; timer = 0; }
         break;
     case ST_CARD:
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SPEED; timer = 0; }
-        else if (confirm) { reset_level(); state = ST_COUNT; timer = 0; }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SPEED; timer = 0; se_play(SE_BACK); }
+        else if (confirm) { se_play(SE_OK); reset_level(); state = ST_COUNT; timer = 0; }
         break;
     case ST_COUNT:
-        if (timer >= 180) { state = ST_RUN; timer = 0; }
+        if (timer == 1 || timer == 61 || timer == 121) se_play(SE_COUNT);
+        if (timer >= 180) { state = ST_RUN; timer = 0; se_play(SE_GO); }
         break;
     case ST_RUN:
-        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; break; }
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; se_play(SE_OK); break; }
         update_run();
         break;
     case ST_CHAIN:
-        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; break; }
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; se_play(SE_OK); break; }
         update_chain();
         for (int g = 0; g < NGAD; g++) if (gad[g].fired) gad[g].t++;
         break;
@@ -1203,20 +1261,21 @@ static void game_frame(void) {
         if (cut_t >= CUT_LEN || (cut_t > 10 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)))) { state = ST_CHAIN; timer = 0; }
         break;
     case ST_PAUSE:
-        if (PRESSED(PAD_START)) { state = paused_from; timer = 0; }
-        else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
+        if (PRESSED(PAD_START)) { state = paused_from; timer = 0; se_play(SE_OK); }
+        else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         break;
     case ST_RESULT:
         grand = total + score;                 /* last game's running total, for the ranking screen */
         if (timer > 60 && PRESSED(PAD_START)) {
+            se_play(SE_OK);
             total += score;
             if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
             else { grand = total; total = 0; reset_level(); state = ST_TITLE; timer = 0; }
         }
         break;
     case ST_FAIL:
-        if (timer > 60 && PRESSED(PAD_START)) { restarts++; reset_level(); state = ST_CARD; timer = 0; }        /* another try */
-        else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; }
+        if (timer > 60 && PRESSED(PAD_START)) { restarts++; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }        /* another try */
+        else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
@@ -1264,6 +1323,7 @@ static void game_init(void) {
     gte_SetGeomScreen(300);
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
     load_vram();                                   /* character and domino palettes, shared by every stage */
+    se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
     load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
     load_stage(0);                                 /* Phat Tony's Casino first */

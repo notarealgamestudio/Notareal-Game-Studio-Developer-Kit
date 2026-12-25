@@ -149,9 +149,21 @@ static const stage_t STAGES[NSTAGE] = {
 };
 static const stage_t *ST = &STAGES[0];
 static int stage_i, character, speed_sel;
+static int menu_i, opt_i, intro_t, intro_next, show_intro = 1;
 static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?"};
 static const int CCOL[5][3] = {{34, 34, 40}, {236, 230, 224}, {44, 84, 180}, {44, 140, 72}, {110, 60, 150}};
 static const int CHAT[5][3] = {{250, 210, 40}, {250, 120, 180}, {250, 200, 60}, {250, 220, 120}, {250, 120, 60}};
+static const char *const CTAG[5] = {
+    "THE HERO - NORMAL SPEED", "SKIPS ALONG - NORMAL SPEED", "VERY FAST - HARD TO HANDLE",
+    "VERY SLOW - STEADY HANDS", "UNKNOWN - THE HIDDEN FIFTH"
+};
+static const char *const CEND[5][2] = {
+    {"MR. DOMINO JUMPS OFF THE ROOF AND LANDS", "AS A PLAIN DOMINO. A GIRL PICKS HIM UP."},
+    {"MISS DOMINO RUNS INTO A WALL. MR. DOMINO", "FOLLOWS, AND THEY LIE SIDE BY SIDE."},
+    {"BRUCE RACES OFF INTO THE NIGHT, STILL", "TRYING TO OUTRUN THE CHAIN."},
+    {"PIERRE TAKES THE SLOW ROAD HOME, AND", "EVERY DOMINO WAITS FOR HIM."},
+    {"DAM? WAS NEVER ON THE GUEST LIST...", "BUT THE DOMINOES STILL FALL FOR HIM."}
+};
 
 /* draw one world-space quad in Z order (TL, TR, BL, BR as seen from its front). cull: 1 = backface cull */
 static int quad(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, int r, int g, int b, int cull, int bias) {
@@ -267,7 +279,9 @@ static int upload(const void *d, int size) {
 }
 static int voice_off_at[24];
 static int frame_no;
+static int sound_on = 1;
 static void voice(int ch, int addr, int pitch, int vol, int frames) {
+    if (!sound_on) return;
     SpuSetKey(0, 1 << ch);
     SPU_CH_FREQ(ch) = pitch; SPU_CH_ADDR(ch) = getSPUAddr(addr);
     SPU_CH_VOL_L(ch) = vol; SPU_CH_VOL_R(ch) = vol;
@@ -373,7 +387,7 @@ static void burst(int x, int y, int z, int n, int spd, int r, int g, int b) {
 static int ps16, plat, pjump, pjv, pdown, pinv, prun, pfin, pspeed;
 static int score, tricks, toppled, state, timer, msg_t, fail_reason, best, grand, paused_from;
 static char msg[40];
-enum { ST_TITLE, ST_SELECT, ST_SPEED, ST_CARD, ST_COUNT, ST_RUN, ST_CHAIN, ST_RESULT, ST_FAIL, ST_PAUSE, ST_ENDING };
+enum { ST_TITLE, ST_MENU, ST_SELECT, ST_SPEED, ST_CARD, ST_COUNT, ST_RUN, ST_CHAIN, ST_RESULT, ST_FAIL, ST_PAUSE, ST_ENDING, ST_INTRO, ST_OPTIONS, ST_HOWTO };
 #define PS (ps16 >> 4)
 #define START_S (5 * MU)
 #define FINISH_S (TRACK_LEN - 2 * MU)   /* start is at 5 m, so the camera never sits on the goal */
@@ -765,62 +779,330 @@ static void panel(int x, int y, int w, int h) {
     setRGB0(t, 10, 12, 30); setXY0(t, x, y); setWH(t, w, h);
     addPrim(db[dba].ot, t); nextpri += sizeof(TILE);
 }
+static void rect(int x, int y, int w, int h, int r, int g, int b) {
+    if (!room(sizeof(TILE))) return;
+    TILE *t = (TILE *)nextpri; setTile(t); setRGB0(t, r, g, b); setXY0(t, x, y); setWH(t, w, h);
+    addPrim(db[dba].ot, t); nextpri += sizeof(TILE);
+}
+/* place a text line at pixel (x,y); the font is 8x8 so x and y snap to 8 px */
+static void text_xy(int x, int y, const char *s) {
+    char buf[200]; int n = 0;
+    int lines = (y - 8) / 8; if (lines < 0) lines = 0;
+    for (int i = 0; i < lines && n < 170; i++) buf[n++] = '\n';
+    int sp = x / 8; for (int i = 0; i < sp && n < 180; i++) buf[n++] = ' ';
+    for (int i = 0; s[i] && n < 198; i++) buf[n++] = s[i];
+    buf[n] = 0; FntPrint(-1, "%s", buf);
+}
+static void text_c(int y, const char *s) {
+    int len = (int)strlen(s); if (len > 40) len = 40;
+    text_xy((40 - len) * 4 & ~7, y, s);
+}
+/* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
+static void logo_tile(int x, int y, int w, int h, int kind) {
+    rect(x - 3, y - 3, w + 6, h + 6, 16, 12, 30);
+    rect(x, y, w, h, 244, 240, 230);
+    rect(x + 4, y + h / 2 - 1, w - 8, 2, 30, 30, 38);
+    int ps = w / 5; if (ps < 6) ps = 6;
+    int x1 = x + w / 4, x2 = x + w * 3 / 4, xm = x + w / 2;
+    int y1 = y + h / 4, y2 = y + h * 3 / 4;
+    if (kind == 1) {
+        for (int i = 0; i < 3; i++) rect((i == 0 ? x1 : i == 1 ? xm : x2) - ps / 2, y1 - ps / 2, ps, ps, 28, 28, 36);
+        rect(x1 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36);
+    } else {
+        rect(x1 - ps / 2, y1 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y1 - ps / 2, ps, ps, 28, 28, 36);
+        rect(x1 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(xm - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36);
+    }
+}
+/* title attract scene: a fan of standing dominoes on the Quick Mart floor with Dom at the start */
+static void title_setup(void) {
+    load_stage(0);
+    ndom = 0;
+    for (int i = 0; i < 18; i++) {
+        int s = wrap_s(8 * MU + i * (SPACING + 10));
+        int lat = i >= 14 ? 0 : ((i & 1) ? 80 : -80);
+        int x, z, a; track_pos(s, lat, &x, &z, &a);
+        dom_t *d = &dom[ndom++];
+        d->us = s; d->s = s; d->lat = lat; d->x = x; d->z = z; d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
+    }
+    character = 0; stam = STAM_MAX; plat = 0; pdown = 0;
+}
+/* ------------------------------------------------------------ cinematic intro (after the title, skippable) */
+#define INTRO_LEN 1560
+static void intro_prepare_dom(void) {
+    ndom = 0;
+    for (int i = 0; i < 130; i++) {
+        int s = wrap_s(6 * MU + i * SPACING);
+        int x, z, a; track_pos(s, 0, &x, &z, &a);
+        dom_t *d = &dom[ndom++];
+        d->us = s; d->s = s; d->lat = 0; d->x = x; d->z = z; d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
+    }
+}
+static void intro_begin(int next) {
+    intro_t = 0; intro_next = next; state = ST_INTRO; timer = 0; music_on = 1; mstep = 0;
+    character = 0; stam = STAM_MAX; intro_prepare_dom();
+    beep(60, 12, 0x2800);
+}
+static void intro_end(void) {
+    intro_t = 0; timer = 0; music_on = 1;
+    if (intro_next == ST_SELECT) { load_stage(0); state = ST_SELECT; }
+    else { title_setup(); state = ST_TITLE; }
+    beep(72, 8, 0x2800);
+}
+static void update_intro(void) {
+    intro_t++;
+    if (intro_t == 110) sfx(a_thud, getSPUSampleRate(11025), 0x3000);
+    if (intro_t == 256 || intro_t == 496 || intro_t == 752 || intro_t == 1032 || intro_t == 1232) chime();
+    if (intro_t > 256 && intro_t < 752 && (intro_t & 3) == 0) sfx(a_clack, getSPUSampleRate(20000 + rnd(6000)), 0x1200);
+    if (intro_t >= 1032 && intro_t < 1232 && (intro_t & 1) == 0) sfx(a_clack, getSPUSampleRate(18000 + rnd(6000)), 0x1400);
+    if (intro_t >= 1290 && (intro_t & 15) == 0) chime();
+    if (intro_t > 15 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_SELECT))) { intro_end(); return; }
+    if (intro_t >= INTRO_LEN) intro_end();
+}
+static void intro_draw(void) {
+    int t = intro_t;
+    if (t < 256) {
+        /* shot 1: a dark table, one giant domino tips over and lands */
+        setRGB0(&db[dba].draw, 10, 4, 8);
+        fogr = 10; fogg = 4; fogb = 8;
+        set_camera(0, 200 - t / 10, -560 + t, 1024);
+        box(0, -30, 160, 0, 1100, 760, 30, 0, 0, 96, 28, 34, 0);
+        int tilt = t < 80 ? 0 : (t < 120 ? (t - 80) * (FALL_MAX / 40) : FALL_MAX);
+        box(-60, 0, 80, 0, 26, 110, 220, tilt, 13, 245, 240, 230, 0);
+        int t2 = t > 190 ? (t - 190) * 22 : 0; if (t2 > FALL_MAX) t2 = FALL_MAX;
+        box(170, 0, 80, 0, 26, 110, 220, t2, 13, 245, 240, 230, 0);
+        if (t == 120) burst(-60, 20, 80, 14, 40, 230, 220, 200);
+        draw_particles();
+        rect(0, 0, SW, 20, 0, 0, 0); rect(0, 220, SW, 20, 0, 0, 0);
+        text_xy(232, 4, "START: SKIP");
+        text_c(225, t < 110 ? "NOTAREAL GAME STUDIO PRESENTS" : t < 190 ? "ONE DOMINO..." : "...CHANGES EVERYTHING");
+    } else if (t < 496) {
+        /* shot 2: a low camera races along a falling line through Quick Mart */
+        int lt = t - 256;
+        ST = &STAGES[0]; stage_i = 0;
+        fogr = ST->fog[0]; fogg = ST->fog[1]; fogb = ST->fog[2];
+        setRGB0(&db[dba].draw, ST->wall[0], ST->wall[1], ST->wall[2]);
+        int base = 8 * MU + lt * (18 * MU) / 240;
+        int front_s = base - 2 * MU;
+        for (int i = 0; i < ndom; i++) {
+            int ti = (front_s - dom[i].s) * 45;
+            if (ti < 0) ti = 0; if (ti > FALL_MAX) ti = FALL_MAX;
+            dom[i].tilt = ti; dom[i].state = ti <= 0 ? 0 : (ti >= FALL_MAX ? 2 : 1);
+        }
+        int cx, cz, ca, hx, hz, ha;
+        track_pos(base - 460, 0, &cx, &cz, &ca);
+        track_at(base - 80, &hx, &hz, &ha);
+        set_camera(cx, 175, cz, ha);
+        backdrop(); draw_floor();
+        draw_track(base - 5 * MU, base + 26 * MU);
+        draw_fixtures();
+        draw_dominoes();
+        draw_particles();
+        rect(0, 0, SW, 20, 0, 0, 0); rect(0, 220, SW, 20, 0, 0, 0);
+        text_xy(232, 4, "START: SKIP");
+        text_c(225, lt < 120 ? "ONE LITTLE PUSH..." : "...SENDS A CHAIN ACROSS THE WORLD");
+    } else if (t < 752) {
+        /* shot 3: the seven new stages flash past, each with its card */
+        int lt = t - 496; int k = lt / 36; if (k > 6) k = 6; int ft = lt - k * 36;
+        ST = &STAGES[k]; stage_i = k;
+        fogr = ST->fog[0]; fogg = ST->fog[1]; fogb = ST->fog[2];
+        setRGB0(&db[dba].draw, ST->wall[0], ST->wall[1], ST->wall[2]);
+        int base = wrap_s(8 * MU + (k * 3 + ft) * MU / 3);
+        int cx, cz, ca, hx, hz, ha;
+        track_pos(base - 420, 0, &cx, &cz, &ca);
+        track_at(base - 60, &hx, &hz, &ha);
+        set_camera(cx, 210, cz, ha);
+        backdrop(); draw_floor();
+        draw_track(base - 5 * MU, base + 26 * MU);
+        if (base + 26 * MU > TRACK_LEN) draw_track(0, base + 26 * MU - TRACK_LEN);
+        draw_fixtures();
+        track_pos(base + 2 * MU, 0, &hx, &hz, &ha);
+        box(hx, 0, hz, ha, 26, 100, 200, (ft & 16) ? 300 : 0, 13, 250, 220, 70, 0);
+        draw_particles();
+        rect(0, 0, SW, 20, 0, 0, 0); rect(0, 220, SW, 20, 0, 0, 0);
+        rect(48, 66, 224, 60, 14, 12, 34);
+        char b[40]; sprintf(b, "STAGE %d OF %d", k + 1, NSTAGE);
+        text_c(76, b); text_c(92, ST->name); text_c(108, ST->blurb); text_c(225, "OUR NEW LEVELS");
+        text_xy(232, 4, "START: SKIP");
+    } else if (t < 1032) {
+        /* shot 4: the five characters each get a hero shot */
+        int lt = t - 752; int k = lt / 56; if (k > 4) k = 4; int ft = lt - k * 56;
+        character = k; ST = &STAGES[k]; stage_i = k;
+        fogr = 18; fogg = 14; fogb = 34;
+        setRGB0(&db[dba].draw, 18, 14, 34);
+        int ang = k * 600 + ft * 9;
+        int ox = (COS(ang) * 330) >> 12, oz = (SIN(ang) * 330) >> 12;
+        set_camera(ox, 150, oz, (ang + 2048) & 4095);
+        backdrop(); draw_floor();
+        box(0, 0, 0, 0, 240, 240, 4, 0, 0, 250, 224, 110, 0);
+        for (int j = 0; j < 8; j++) {
+            int ti = (ft - j * 4) * 70; if (ti < 0) ti = 0; if (ti > FALL_MAX) ti = FALL_MAX;
+            box(-330 + j * 62, 0, -190, 0, 16, 48, 96, ti, 8, 245, 240, 230, 0);
+        }
+        draw_dom(0, 0, ang, 0, ft * 50, 0, 0, 1);
+        draw_particles();
+        rect(0, 0, SW, 20, 0, 0, 0); rect(0, 178, SW, 42, 0, 0, 0);
+        text_xy(232, 4, "START: SKIP");
+        text_c(185, CNAME[k]); text_c(197, CTAG[k]); text_c(209, "STARRING IN 7 NEW LEVELS");
+    } else if (t < 1232) {
+        /* shot 5: the big chain set piece */
+        int lt = t - 1032;
+        setRGB0(&db[dba].draw, 16, 6, 10);
+        fogr = 16; fogg = 6; fogb = 10;
+        set_camera(0, 290 - lt / 6, -900 + lt * 2, 1024);
+        box(0, -20, 120, 0, 2200, 1000, 20, 0, 0, 82, 24, 30, 0);
+        int front = 5 + lt * 34 / 120; if (front > 33) front = 33;
+        for (int i = 0; i < 34; i++) {
+            int ti = i < front ? FALL_MAX : (i == front ? (lt % 4) * 130 : 0);
+            box(-560 + i * 34, 0, 0, 0, 16, 70, 150, ti, 8, 245, 240, 230, 0);
+        }
+        if ((lt % 5) == 0) burst(-560 + front * 34, 30, 0, 5, 35, 255, 214, 70);
+        draw_particles();
+        rect(0, 0, SW, 20, 0, 0, 0); rect(0, 220, SW, 20, 0, 0, 0);
+        text_xy(232, 4, "START: SKIP");
+        if (lt > 40) text_c(54, "ONE LITTLE PUSH...");
+        if (lt > 95) text_c(70, "...AND NOTHING CAN STOP IT!");
+        text_c(225, "THE DOMINO EFFECT - 7 NEW LEVELS");
+    } else {
+        /* shot 6: the logo sting */
+        int lt = t - 1232;
+        rect(0, 0, SW, SH, 12, 8, 22);
+        rect(0, 38, SW, 2, 250, 200, 60); rect(0, 148, SW, 2, 250, 200, 60);
+        int drop = lt < 30 ? (30 - lt) * 10 : 0;
+        logo_tile(76, 46 - drop, 60, 96, 0);
+        logo_tile(144, 46 - drop, 60, 96, 1);
+        text_c(166, "NO ONE CAN STOP");
+        text_c(180, "MR. DOMINO 2");
+        if (lt > 60) text_c(198, "7 NEW LEVELS - 5 CHARACTERS");
+        if (lt > 120 && (frame_no & 32)) text_c(216, "PRESS START");
+    }
+}
 static const char *placing(int sc) { return sc >= 9500 ? "1ST" : sc >= 7500 ? "2ND" : sc >= 5500 ? "3RD" : "4TH"; }
 static void hud(void) {
-    if (state == ST_TITLE) {
-        panel(24, 10, 272, 44); panel(8, 142, 304, 92);
-        FntPrint(-1, "\n\n      NO ONE CAN STOP\n");
-        FntPrint(-1, "       MR. DOMINO 2\n\n");
-        if (frame_no & 32) FntPrint(-1, "          PRESS START\n\n");
-        else FntPrint(-1, "\n\n");
-        FntPrint(-1, " HOLD X / O / SQ / TRI TO LAY\n");
-        FntPrint(-1, " UP/DOWN SPEED  LEFT/RIGHT STEER\n");
-        FntPrint(-1, " FULL LAP: BUMP THE FIRST DOMINO\n");
-        FntPrint(-1, " HIT EVERY TRICK SWITCH TO CLEAR\n");
-        FntPrint(-1, " WATCH STAMINA - GRAB A RECOVER TILE\n");
-        FntPrint(-1, "         START PAUSE\n");
-        FntPrint(-1, "        NOTAREAL GAME STUDIO");
+    if (state == ST_TITLE || state == ST_MENU) {
+        panel(8, 8, 304, 88);
+        logo_tile(20, 20, 40, 64, 0);
+        logo_tile(66, 20, 40, 64, 1);
+        text_xy(120, 20, "NO ONE CAN STOP");
+        text_xy(120, 40, "MR. DOMINO 2");
+        text_xy(120, 58, "THE FAN SEQUEL");
+        text_xy(120, 72, "NOTAREAL GAME STUDIO");
+        if (state == ST_TITLE) {
+            if (frame_no & 32) text_c(156, "PRESS START");
+            text_c(188, "7 NEW STAGES - 5 CHARACTERS");
+            text_c(206, "A GIANT WORLD OF DOMINOES");
+            return;
+        }
+        panel(72, 108, 176, 100);
+        text_c(116, "MAIN MENU");
+        static const char *const MI[4] = {"NEW GAME", "OPENING", "OPTIONS", "HOW TO PLAY"};
+        for (int i = 0; i < 4; i++) {
+            char b[24]; sprintf(b, "%c %s", i == menu_i ? '>' : ' ', MI[i]);
+            text_xy(104, 136 + i * 16, b);
+        }
+        text_c(220, "UP/DOWN MOVE   START CHOOSE");
+        text_c(234, "SQUARE BACK");
+        return;
+    }
+    if (state == ST_OPTIONS) {
+        panel(40, 56, 240, 156);
+        text_c(64, "OPTIONS");
+        char b[48];
+        sprintf(b, "%c GAME SPEED   %s", opt_i == 0 ? '>' : ' ', speed_sel ? "FAST" : "SLOW"); text_xy(56, 92, b);
+        sprintf(b, "%c SOUND        %s", opt_i == 1 ? '>' : ' ', sound_on ? "ON" : "OFF"); text_xy(56, 112, b);
+        sprintf(b, "%c OPENING      %s", opt_i == 2 ? '>' : ' ', show_intro ? "PLAY" : "SKIP"); text_xy(56, 132, b);
+        text_xy(56, 156, "CONTROLS:");
+        text_xy(56, 170, "X/O/SQ/TRI - HOLD TO LAY");
+        text_xy(56, 182, "UP/DOWN SPEED  L/R STEER");
+        text_xy(56, 194, "START PAUSE  SELECT TITLE");
+        text_c(222, "UP/DOWN  LEFT/RIGHT  START BACK");
+        return;
+    }
+    if (state == ST_HOWTO) {
+        panel(12, 36, 296, 168);
+        text_c(42, "HOW TO PLAY");
+        static const char *const HL[11] = {
+            "HOLD X/O/SQ/TRI TO LAY A LINE",
+            "UP/DOWN SPEED  LEFT/RIGHT STEER",
+            "FULL LAP: BUMP THE FIRST DOMINO",
+            "DOM STANDS STILL WHILE IT FALLS",
+            "A GAP STOPS THE CHAIN, NOT THE RUN",
+            "LAY A DOMINO ON A TRICK PAD TO ARM IT",
+            "FIRE ALL 5 TRICK SWITCHES TO CLEAR",
+            "BRIGHT PADS = TRICK SWITCHES",
+            "GREEN CROSS = RECOVER STAMINA",
+            "BLACK/YELLOW = RESET (CLEARS LINE)",
+            "STAMINA 0 IS GAME OVER"
+        };
+        for (int i = 0; i < 11; i++) text_xy(20, 62 + i * 11, HL[i]);
+        text_c(214, "START BACK");
         return;
     }
     if (state == ST_SELECT) {
-        panel(24, 40, 272, 140);
-        FntPrint(-1, "\n\n\n        CHARACTER SELECT\n\n\n");
-        FntPrint(-1, "           < %s >\n\n", CNAME[character]);
-        FntPrint(-1, "       LEFT / RIGHT TO CHOOSE\n");
-        FntPrint(-1, "           START TO CONFIRM\n");
+        panel(0, 0, SW, 36);
+        char b[48];
+        text_xy(12, 8, "CHARACTER SELECT");
+        sprintf(b, "%d / 5", character + 1); text_xy(264, 8, b);
+        panel(0, 176, SW, 64);
+        sprintf(b, "< %s >", CNAME[character]); text_c(183, b);
+        text_c(195, CTAG[character]);
+        text_c(207, "START CONFIRM");
+        text_c(219, "SQUARE BACK");
         return;
     }
     if (state == ST_SPEED) {
-        panel(50, 48, 220, 120);
-        FntPrint(-1, "\n\n\n\n         SPEED SELECT\n\n");
-        FntPrint(-1, "            %s\n\n", speed_sel ? "FAST" : "SLOW");
-        FntPrint(-1, "      LEFT / RIGHT TO CHANGE\n");
-        FntPrint(-1, "         START TO CONFIRM\n");
+        panel(0, 0, SW, 36);
+        text_c(12, "SPEED SELECT");
+        rect(40, 72, 110, 86, speed_sel ? 48 : 22, speed_sel ? 54 : 26, speed_sel ? 80 : 34);
+        rect(170, 72, 110, 86, speed_sel ? 22 : 48, speed_sel ? 26 : 54, speed_sel ? 34 : 80);
+        int bx = speed_sel ? 170 : 40;
+        rect(bx - 3, 69, 116, 3, 250, 206, 60); rect(bx - 3, 158, 116, 3, 250, 206, 60);
+        rect(bx - 3, 69, 3, 92, 250, 206, 60); rect(bx + 110, 69, 3, 92, 250, 206, 60);
+        text_xy(74, 96, "SLOW"); text_xy(204, 96, "FAST");
+        text_xy(46, 122, "STARTS SLOW"); text_xy(176, 122, "STARTS FAST");
+        text_xy(46, 134, "BEGINNER"); text_xy(176, 134, "EXPERT");
+        text_c(184, speed_sel ? "FAST - FOR PLAYERS WHO KNOW THE COURSE" : "SLOW - RECOMMENDED FOR BEGINNERS");
+        text_c(204, "LEFT/RIGHT CHANGE  START CONFIRM");
+        text_c(220, "SQUARE BACK");
         return;
     }
     if (state == ST_CARD) {
-        panel(24, 40, 272, 140);
-        FntPrint(-1, "\n\n\n           STAGE %d\n\n", stage_i + 1);
-        FntPrint(-1, "        %s\n", ST->name);
-        FntPrint(-1, "      %s\n\n", ST->blurb);
-        if (frame_no & 32) FntPrint(-1, "          PRESS START\n");
-        FntPrint(-1, "\n        %s", CNAME[character]);
+        rect(12, 28, 296, 180, 14, 12, 34);
+        rect(12, 28, 296, 3, 250, 206, 60); rect(12, 205, 296, 3, 250, 206, 60);
+        char b[64];
+        sprintf(b, "STAGE %d OF %d", stage_i + 1, NSTAGE); text_c(40, b);
+        text_c(60, ST->name);
+        text_c(76, ST->blurb);
+        text_c(100, "A GIANT PLACE AT GIANT SCALE");
+        text_c(116, "5 TRICK SWITCHES TO FIND");
+        sprintf(b, "CHARACTER - %s", CNAME[character]); text_c(140, b);
+        sprintf(b, "SPEED - %s", speed_sel ? "FAST" : "SLOW"); text_c(156, b);
+        if (frame_no & 32) text_c(184, "PRESS START");
         return;
     }
     if (state == ST_ENDING) {
-        panel(20, 30, 280, 170);
-        FntPrint(-1, "\n\n\n        CONGRATULATIONS!\n\n");
-        FntPrint(-1, "      ALL 7 STAGES CLEARED!\n\n");
-        FntPrint(-1, "     FINAL SCORE  %7d\n\n", grand);
-        FntPrint(-1, "   NOTAREAL GAME STUDIO 2026\n\n");
-        if (frame_no & 32) FntPrint(-1, "          PRESS START\n");
+        rect(12, 12, 296, 216, 14, 12, 34);
+        rect(12, 12, 296, 3, 250, 206, 60); rect(12, 225, 296, 3, 250, 206, 60);
+        char b[64];
+        text_c(24, "CONGRATULATIONS!");
+        text_c(40, "ALL 7 NEW LEVELS CLEARED!");
+        sprintf(b, "ENDING - %s", CNAME[character]); text_c(62, b);
+        text_c(78, CEND[character][0]);
+        text_c(90, CEND[character][1]);
+        sprintf(b, "FINAL SCORE %d", grand); text_c(112, b);
+        sprintf(b, "BEST STAGE SCORE %d", best); text_c(124, b);
+        text_c(146, "CREDITS");
+        text_c(160, "GAME - NOTAREAL GAME STUDIO");
+        text_c(172, "ENGINE - DOMINO RUN");
+        text_c(184, "7 NEW LEVELS - QUICK MART AND 6 WORLDS");
+        text_c(196, "A FAN SEQUEL - FOR PERSONAL USE");
+        if (frame_no & 32) text_c(212, "PRESS START");
         return;
     }
     if (state == ST_PAUSE) {
         panel(80, 80, 160, 80);
-        FntPrint(-1, "\n\n\n\n           PAUSED\n\n");
-        FntPrint(-1, "        START  RESUME\n");
-        FntPrint(-1, "        SELECT TITLE\n");
+        text_c(96, "PAUSED");
+        text_c(120, "START  RESUME");
+        text_c(136, "SELECT TITLE");
         return;
     }
     char tb[8], stb[13];
@@ -925,8 +1207,9 @@ static void update_chain(void) {
 static int autopilot = 1;
 static void bot(void) {
     btn_prev = btn; btn = PAD_CROSS; stick_x = 0;
-    if (state == ST_SELECT || state == ST_SPEED || state == ST_CARD) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
-    if (state == ST_TITLE || state == ST_RESULT || state == ST_FAIL || state == ST_ENDING) { if ((frame_no & 63) == 0) btn |= PAD_START; return; }
+    if (state == ST_INTRO) { if (intro_t > 20 && (frame_no & 31) == 0) btn |= PAD_START; return; }
+    if (state == ST_SELECT || state == ST_SPEED || state == ST_CARD || state == ST_MENU) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
+    if (state == ST_TITLE || state == ST_RESULT || state == ST_FAIL || state == ST_ENDING || state == ST_OPTIONS || state == ST_HOWTO) { if ((frame_no & 63) == 0) btn |= PAD_START; return; }
     if (state == ST_PAUSE) { if ((frame_no & 31) == 0) btn |= PAD_START; return; }
     if (state != ST_RUN) return;
     btn |= PAD_UP;
@@ -1025,15 +1308,46 @@ static void game_frame(void) {
     timer++;
     switch (state) {
     case ST_TITLE:
-        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SELECT; timer = 0; beep(72, 8, 0x2800); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_MENU; menu_i = 0; timer = 0; beep(72, 8, 0x2800); }
+        break;
+    case ST_MENU:
+        if (PRESSED(PAD_UP)) { menu_i = (menu_i + 3) % 4; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_DOWN)) { menu_i = (menu_i + 1) % 4; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) {
+            if (menu_i == 0) { if (show_intro) intro_begin(ST_SELECT); else { load_stage(0); state = ST_SELECT; timer = 0; } }
+            else if (menu_i == 1) intro_begin(ST_TITLE);
+            else if (menu_i == 2) { state = ST_OPTIONS; opt_i = 0; timer = 0; }
+            else { state = ST_HOWTO; timer = 0; }
+            beep(72, 8, 0x2800);
+        }
+        break;
+    case ST_OPTIONS:
+        if (PRESSED(PAD_UP)) { opt_i = (opt_i + 2) % 3; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_DOWN)) { opt_i = (opt_i + 1) % 3; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT) || PRESSED(PAD_CROSS)) {
+            if (opt_i == 0) speed_sel ^= 1;
+            else if (opt_i == 1) { sound_on = !sound_on; if (sound_on) beep(72, 6, 0x2400); }
+            else show_intro = !show_intro;
+            beep(72, 6, 0x2400);
+        }
+        if (PRESSED(PAD_START) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; beep(72, 6, 0x2400); }
+        break;
+    case ST_HOWTO:
+        if (PRESSED(PAD_START) || PRESSED(PAD_SQUARE) || PRESSED(PAD_CROSS) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; beep(72, 6, 0x2400); }
+        break;
+    case ST_INTRO:
+        update_intro();
         break;
     case ST_SELECT:
         if (PRESSED(PAD_LEFT)) { character = (character + 4) % 5; beep(72, 6, 0x2400); }
         if (PRESSED(PAD_RIGHT)) { character = (character + 1) % 5; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; beep(72, 6, 0x2400); }
         if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { state = ST_SPEED; timer = 0; beep(72, 8, 0x2800); }
         break;
     case ST_SPEED:
         if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) { speed_sel ^= 1; beep(72, 6, 0x2400); }
+        if (PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT)) { load_stage(0); state = ST_SELECT; timer = 0; beep(72, 6, 0x2400); }
         if (PRESSED(PAD_START) || PRESSED(PAD_CROSS)) { grand = 0; load_stage(0); state = ST_CARD; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
         break;
     case ST_CARD:
@@ -1053,7 +1367,7 @@ static void game_frame(void) {
         break;
     case ST_PAUSE:
         if (PRESSED(PAD_START)) { state = paused_from; timer = 0; music_on = 1; beep(72, 8, 0x2800); }
-        else if (PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        else if (PRESSED(PAD_SELECT)) { title_setup(); state = ST_TITLE; timer = 0; music_on = 1; }
         break;
     case ST_RESULT:
         if (timer > 60 && PRESSED(PAD_START)) {
@@ -1065,22 +1379,25 @@ static void game_frame(void) {
     case ST_FAIL:
         if (pdown && pdown < 900) pdown += 60;
         if (timer > 60 && PRESSED(PAD_START)) { reset_level(); state = ST_COUNT; timer = 0; music_on = 0; beep(72, 8, 0x2800); }
-        else if (timer > 60 && PRESSED(PAD_SELECT)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        else if (timer > 60 && PRESSED(PAD_SELECT)) { title_setup(); state = ST_TITLE; timer = 0; music_on = 1; }
         break;
     case ST_ENDING:
-        if (timer > 60 && PRESSED(PAD_START)) { load_stage(0); state = ST_TITLE; timer = 0; music_on = 1; }
+        if (timer > 60 && PRESSED(PAD_START)) { title_setup(); state = ST_TITLE; timer = 0; music_on = 1; }
         break;
     }
     update_particles();
+    if (state == ST_INTRO) { intro_draw(); FntFlush(-1); flip(); return; }
 
     /* camera */
     int ws = wrap_s(PS);
     int px, pz, pa; track_pos(ws, plat, &px, &pz, &pa);
-    int menu = state == ST_TITLE || state == ST_SELECT || state == ST_SPEED || state == ST_CARD || state == ST_ENDING;
+    int menu = state == ST_TITLE || state == ST_MENU || state == ST_SELECT || state == ST_SPEED || state == ST_CARD || state == ST_ENDING || state == ST_OPTIONS || state == ST_HOWTO;
     if (menu) {
         orbit += 4;
-        int ox = px + ((COS(orbit) * 380) >> 12), oz = pz + ((SIN(orbit) * 380) >> 12);
-        set_camera(ox, 175, oz, (orbit + 2048) & 4095);
+        int rad = state == ST_SELECT ? 300 : (state == ST_TITLE || state == ST_MENU) ? 420 : 380;
+        int chh = state == ST_SELECT ? 150 : (state == ST_TITLE || state == ST_MENU) ? 190 : 175;
+        int ox = px + ((COS(orbit) * rad) >> 12), oz = pz + ((SIN(orbit) * rad) >> 12);
+        set_camera(ox, chh, oz, (orbit + 2048) & 4095);
     } else {
         int fs = ws, flat = plat;
         if (state == ST_CHAIN && chain_i < ndom) { fs = dom[chain_i].s; flat = dom[chain_i].lat; }
@@ -1100,7 +1417,7 @@ static void game_frame(void) {
     draw_props();
     draw_dominoes();
     for (int i = 0; i < NSHOP; i++) draw_shopper(i);
-    draw_dom(px, pz, pa, 0, prun, pdown, state == ST_RESULT, menu);
+    draw_dom(px, pz, state == ST_SELECT ? orbit : pa, 0, prun, pdown, state == ST_RESULT, menu);
     draw_particles();
     hud();
     FntFlush(-1);
@@ -1119,8 +1436,9 @@ static void game_init(void) {
     init_sound();
     FntLoad(960, 0);
     FntOpen(0, 8, SW, SH - 8, 0, 1200);
-    character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0;
-    load_stage(0);
+    character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0; menu_i = 0; opt_i = 0;
+    show_intro = 1; sound_on = 1;
+    title_setup();
     state = ST_TITLE; music_on = 1;
 }
 int main(int argc, const char **argv) {

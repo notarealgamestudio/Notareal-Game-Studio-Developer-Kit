@@ -1,9 +1,11 @@
 // No One Can Stop Mr. Domino 2 on the DOMINO RUN engine (PlayStation, PSn00bSDK): builds the generated synth
 // assets, compiles the WHOLE engine against ds/tests/host/psx (stand-in PS libraries) and plays it on the PC:
-// title, character select (5), SLOW/FAST and D-pad speed, 88-domino supply, laying with any face button,
-// pause, the full-lap bump and standing-still chain, a gap stopping the chain, trick switches armed and fired,
-// the stage clearing only when all five tricks fire, stamina/recover/GAME OVER, the reset tile, results and the
-// full seven-stage campaign to the ending screen with the built-in test bot.
+// title screen (drawn logo, PRESS START), main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY), options, how to
+// play, the skippable six-shot cinematic intro after the title, character select (5), SLOW/FAST cards and D-pad
+// speed, stage card, 88-domino supply, laying with any face button, pause, the full-lap bump and standing-still
+// chain, a gap stopping the chain, trick switches armed and fired, the stage clearing only when all five tricks
+// fire, stamina/recover/GAME OVER, the reset tile, results, the ending card and the full seven-stage campaign
+// with the built-in test bot.
 // No console, no PSX toolchain, no owner's disc.  See ds/tests/mrdom2_host_dump.c for each check.
 const { execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');

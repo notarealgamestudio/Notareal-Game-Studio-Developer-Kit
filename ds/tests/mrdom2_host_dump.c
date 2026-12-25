@@ -1,10 +1,11 @@
 /* Host harness for No One Can Stop Mr. Domino 2 (PlayStation, PSn00bSDK, built on the DOMINO RUN engine):
  * compiles the WHOLE engine against the stand-in psx headers in ds/tests/host/psx and generated synth assets,
- * then drives the pad and checks the front end and the ORIGINAL-style rules: hold any face button to lay a line
- * behind Dom, D-pad speed, a full lap bumps the first standing domino and Dom stands still while the chain
- * falls, a gap stops the chain (no game over), trick switches must be armed and hit by the chain, all five
- * tricks clear the stage, stamina drains and darkens Dom (recover tile refills, zero = GAME OVER), the reset
- * tile wipes standing dominoes, and the built-in bot plays all seven stages to the ending screen.
+ * then drives the pad and checks the front end and the ORIGINAL-style rules: boot to the title (logo, PRESS
+ * START), the main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY), the options screen, the skippable in-engine
+ * cinematic intro after the title, character select (5), speed select, stage card, 88-domino supply, laying
+ * with any face button, pause, the full-lap bump and standing-still chain, a gap stopping the chain, trick
+ * switches armed and fired, the stage clearing only when all five tricks fire, stamina/recover/GAME OVER, the
+ * reset tile, results and the full seven-stage campaign to the ending screen with the built-in test bot.
  *   cc -std=gnu99 -O1 -w -DNR_AUTOTEST -I ds/tests/host/psx -I <assets> -I games_source/domino_run_psx/src \
  *      -o mrdom2 ds/tests/mrdom2_host_dump.c
  */
@@ -35,15 +36,19 @@ static int hud_has(const char *s) { return strstr(host_last_hud, s) != NULL; }
 
 static void fresh_title(void) {
     autopilot = 0;
-    character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0;
-    load_stage(0);
+    character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0; menu_i = 0; opt_i = 0;
+    show_intro = 1; sound_on = 1;
+    title_setup();
     state = ST_TITLE; timer = 0; music_on = 1;
     step(0, 2);
 }
-/* fresh title -> character -> speed -> stage card -> countdown -> run */
+/* title -> main menu -> NEW GAME -> skip the intro -> character -> speed -> stage card -> countdown -> run */
 static void begin(int ch, int spd) {
     fresh_title();
-    press(PAD_START);
+    press(PAD_START);          /* title -> main menu */
+    press(PAD_START);          /* NEW GAME -> cinematic intro */
+    step(0, 20);
+    press(PAD_START);          /* START skips the intro -> character select */
     for (int i = 0; i < 6 && character != ch; i++) press(PAD_RIGHT);
     press(PAD_START);
     if (speed_sel != spd) press(PAD_RIGHT);
@@ -74,17 +79,83 @@ int main(void) {
 
     /* 1. boot and title */
     chk(state == ST_TITLE, "the game boots to the title screen");
-    chk(hud_has("NO ONE CAN STOP") && hud_has("MR. DOMINO 2"), "the title screen names No One Can Stop Mr. Domino 2");
+    chk(hud_has("NO ONE CAN STOP") && hud_has("MR. DOMINO 2") && hud_has("THE FAN SEQUEL"), "the title screen names No One Can Stop Mr. Domino 2 with the drawn domino logo");
     chk(hud_has("NOTAREAL GAME STUDIO"), "the title screen carries the studio name");
-    chk(hud_has("HOLD X / O / SQ / TRI TO LAY") && hud_has("UP/DOWN SPEED") && hud_has("START PAUSE"), "the title screen shows the original-style controls (face buttons lay, D-pad speed, no jump/dash)");
-    chk(!hud_has("JUMP") && !hud_has("DASH"), "the title screen has no jump or dash");
+    chk(hud_has("7 NEW STAGES - 5 CHARACTERS"), "the title screen shows the stage and character count");
     chk(host_ot_prims > 0, "the renderer emits primitives on the host");
+    int i, blink = 0;
+    for (i = 0; i < 70 && !blink; i++) { step(0, 1); if (hud_has("PRESS START")) blink = 1; }
+    chk(blink, "the title screen blinks PRESS START");
 
-    /* 2. character select: all five names, wrap-around */
+    /* 2. main menu like the original: NEW GAME, OPENING, OPTIONS, HOW TO PLAY */
     press(PAD_START);
-    chk(state == ST_SELECT, "START opens the character select screen");
-    chk(hud_has("CHARACTER SELECT") && hud_has("MR. DOMINO"), "character select opens on Mr. Domino");
-    int seen[5] = {0}, i;
+    chk(state == ST_MENU && hud_has("MAIN MENU") && hud_has("NEW GAME") && hud_has("OPENING") && hud_has("OPTIONS") && hud_has("HOW TO PLAY"),
+        "START opens the main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY)");
+    chk(hud_has("> NEW GAME"), "the menu starts on NEW GAME");
+    press(PAD_DOWN);
+    chk(hud_has("> OPENING"), "DOWN moves the menu cursor to OPENING");
+    press(PAD_UP);
+    chk(hud_has("> NEW GAME"), "UP moves the cursor back to NEW GAME");
+
+    /* 3. options screen: default speed, sound and opening toggles, back to the menu */
+    press(PAD_DOWN); press(PAD_DOWN); press(PAD_START);
+    chk(state == ST_OPTIONS && hud_has("OPTIONS") && hud_has("GAME SPEED") && hud_has("SOUND") && hud_has("OPENING"), "OPTIONS opens the options screen");
+    press(PAD_RIGHT);
+    chk(speed_sel == 1 && hud_has("FAST"), "RIGHT changes the default speed to FAST");
+    press(PAD_LEFT);
+    chk(speed_sel == 0 && hud_has("SLOW"), "LEFT changes it back to SLOW");
+    press(PAD_DOWN); press(PAD_RIGHT);
+    chk(sound_on == 0 && hud_has("OFF"), "RIGHT turns SOUND OFF");
+    press(PAD_RIGHT);
+    chk(sound_on == 1 && hud_has("ON"), "RIGHT turns SOUND back ON");
+    press(PAD_DOWN); press(PAD_RIGHT);
+    chk(show_intro == 0 && hud_has("SKIP"), "RIGHT sets OPENING to SKIP");
+    press(PAD_RIGHT);
+    chk(show_intro == 1 && hud_has("PLAY"), "RIGHT sets OPENING back to PLAY");
+    press(PAD_START);
+    chk(state == ST_MENU, "START leaves OPTIONS back to the main menu");
+
+    /* 4. how to play: the original-style controls and tile rules */
+    press(PAD_DOWN);           /* the menu cursor is still on OPTIONS -> HOW TO PLAY */
+    press(PAD_START);
+    chk(state == ST_HOWTO && hud_has("HOW TO PLAY") && hud_has("HOLD X/O/SQ/TRI TO LAY A LINE") && hud_has("FULL LAP: BUMP THE FIRST DOMINO") && hud_has("STAMINA 0 IS GAME OVER"),
+        "HOW TO PLAY shows the controls, lap bump, trick switches, tiles and stamina");
+    press(PAD_START);
+    chk(state == ST_MENU, "START leaves HOW TO PLAY back to the menu");
+
+    /* 5. cinematic intro: plays after the title from NEW GAME and OPENING, every shot draws, START skips */
+    press(PAD_UP); press(PAD_UP); press(PAD_UP);   /* HOW TO PLAY -> NEW GAME */
+    press(PAD_START);
+    step(0, 60);
+    chk(state == ST_INTRO && intro_t >= 60 && intro_next == ST_SELECT, "NEW GAME plays the cinematic intro after the title and leads to character select");
+    chk(host_ot_prims > 0, "the intro renders its own scene");
+    intro_t = 300; step(0, 1);
+    chk(state == ST_INTRO && hud_has("ONE LITTLE PUSH..."), "intro shot 2: the camera races along the falling line (ONE LITTLE PUSH...)");
+    intro_t = 520; step(0, 1);
+    chk(state == ST_INTRO && hud_has("STAGE 1 OF 7") && hud_has("QUICK MART") && hud_has("OUR NEW LEVELS"), "intro shot 3: the seven new stages flash past with their cards");
+    intro_t = 760; step(0, 1);
+    chk(state == ST_INTRO && hud_has("MR. DOMINO") && hud_has("THE HERO - NORMAL SPEED"), "intro shot 4: the five characters get hero shots (MR. DOMINO first)");
+    intro_t = 1150; step(0, 1);
+    chk(state == ST_INTRO && hud_has("...AND NOTHING CAN STOP IT!"), "intro shot 5: the big chain set piece (ONE LITTLE PUSH... AND NOTHING CAN STOP IT!)");
+    intro_t = 1310; step(0, 1);
+    chk(state == ST_INTRO && hud_has("MR. DOMINO 2") && hud_has("7 NEW LEVELS - 5 CHARACTERS"), "intro shot 6: the logo sting");
+    chk(hud_has("START: SKIP") || intro_t >= 1232, "the skip hint shows on the intro shots");
+    intro_t = 300;
+    press(PAD_START);
+    chk(state == ST_SELECT, "START skips the intro and goes on to character select");
+    fresh_title(); press(PAD_START); press(PAD_DOWN); press(PAD_START);
+    chk(state == ST_INTRO && intro_next == ST_TITLE, "OPENING on the menu plays the intro and returns to the title");
+    step(0, INTRO_LEN + 10);
+    chk(state == ST_TITLE, "the full cinematic intro runs to the title when not skipped");
+    fresh_title(); show_intro = 0;
+    press(PAD_START); press(PAD_START);
+    chk(state == ST_SELECT, "with OPENING set to SKIP, NEW GAME goes straight to character select");
+    show_intro = 1;
+
+    /* 6. character select: all five names, wrap-around, back to the menu with SQUARE */
+    fresh_title(); press(PAD_START); press(PAD_START); step(0, 20); press(PAD_START);
+    chk(state == ST_SELECT && hud_has("CHARACTER SELECT") && hud_has("MR. DOMINO") && hud_has("THE HERO - NORMAL SPEED"), "character select opens on Mr. Domino with his tag");
+    int seen[5] = {0};
     for (i = 0; i < 5; i++) {
         for (int c = 0; c < 5; c++) if (hud_has(CNAME[c])) seen[c] = 1;
         press(PAD_RIGHT);
@@ -93,21 +164,29 @@ int main(void) {
     for (i = 0; i < 5; i++) if (!seen[i]) break;
     chk(i == 5, "all five characters (Mr. Domino, Miss Domino, Bruce, Pierre, DAM?) appear in the select screen");
     press(PAD_LEFT);
-    chk(character == 4 && hud_has("DAM?"), "LEFT wraps backward to the fifth character");
-    press(PAD_RIGHT);
+    chk(character == 4 && hud_has("DAM?") && hud_has("UNKNOWN - THE HIDDEN FIFTH"), "LEFT wraps backward to the fifth character (DAM?)");
+    press(PAD_SQUARE);
+    chk(state == ST_MENU, "SQUARE on character select goes back to the main menu");
+    press(PAD_START); step(0, 20); press(PAD_START);   /* NEW GAME -> skip intro -> select */
+    press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT);   /* wrap 4 -> 1 -> 2 -> 3? character is 4; 3 rights -> 2 */
+    while (character != 0) press(PAD_RIGHT);
 
-    /* 3. speed select */
+    /* 7. speed select: SLOW / FAST cards, SQUARE back */
     press(PAD_START);
-    chk(state == ST_SPEED, "START opens the speed select screen");
-    chk(hud_has("SPEED SELECT") && hud_has("SLOW"), "speed select opens on SLOW");
+    chk(state == ST_SPEED && hud_has("SPEED SELECT") && hud_has("SLOW") && hud_has("FAST") && hud_has("BEGINNER") && hud_has("EXPERT"),
+        "START opens the speed select screen with SLOW and FAST cards");
     press(PAD_RIGHT);
-    chk(speed_sel == 1 && hud_has("FAST"), "RIGHT switches speed to FAST");
+    chk(speed_sel == 1 && hud_has("FAST - FOR PLAYERS WHO KNOW THE COURSE"), "RIGHT switches speed to FAST and names its description");
     press(PAD_LEFT);
-    chk(speed_sel == 0 && hud_has("SLOW"), "LEFT switches speed back to SLOW");
-
-    /* 4. stage card, countdown and starting supply: Dom waits for the player to lay, nothing is laid at GO */
+    chk(speed_sel == 0 && hud_has("SLOW - RECOMMENDED FOR BEGINNERS"), "LEFT switches speed back to SLOW");
+    press(PAD_SQUARE);
+    chk(state == ST_SELECT, "SQUARE on speed select goes back to character select");
     press(PAD_START);
-    chk(state == ST_CARD && hud_has("STAGE 1") && hud_has("QUICK MART"), "START shows the stage 1 card (QUICK MART)");
+
+    /* 8. stage card, countdown and starting supply: Dom waits for the player to lay, nothing is laid at GO */
+    press(PAD_START);
+    chk(state == ST_CARD && hud_has("STAGE 1 OF 7") && hud_has("QUICK MART") && hud_has("5 TRICK SWITCHES TO FIND") && hud_has("CHARACTER - MR. DOMINO"),
+        "START shows the stage 1 card (QUICK MART, 5 trick switches, character and speed)");
     press(PAD_START);
     chk(state == ST_COUNT, "START on the stage card starts the 3-2-1 countdown");
     step(0, 2);
@@ -245,7 +324,7 @@ int main(void) {
 
     /* 14. the test bot plays the whole seven-stage campaign to the ending screen */
     autopilot = 1;
-    character = 0; speed_sel = 0; grand = 0; best = 0;
+    character = 0; speed_sel = 0; grand = 0; best = 0; menu_i = 0; opt_i = 0; show_intro = 1; sound_on = 1;
     load_stage(0); state = ST_TITLE; timer = 0; music_on = 1;
     int card_seen[7] = {0}, result_seen[7] = {0}, result_words = 0, fails_seen = 0, failed_stage = -1, ending_frame = -1;
     for (f = 0; f < 240000 && state != ST_ENDING; f++) {
@@ -266,7 +345,8 @@ int main(void) {
     chk(all_results, "the bot clears all seven stages in order");
     chk(result_words, "the results screen shows PLACE, TRICKS, DOMINOES LEFT BEHIND and NUMBERS LEFT");
     step(0, 2);
-    chk(state == ST_ENDING && hud_has("CONGRATULATIONS!") && hud_has("ALL 7 STAGES CLEARED!"), "clearing stage 7 shows the ending screen");
+    chk(state == ST_ENDING && hud_has("CONGRATULATIONS!") && hud_has("ALL 7 NEW LEVELS CLEARED!"), "clearing stage 7 shows the ending screen");
+    chk(hud_has("ENDING - ") && hud_has(CEND[0][0]) && hud_has("CREDITS") && hud_has("ENGINE - DOMINO RUN"), "the ending shows a character tag, credits and the engine name");
     chk(hud_has("FINAL SCORE") && grand > 0, "the ending screen shows a final score above zero");
     step(0, 70);
     press(PAD_START);

@@ -119,6 +119,19 @@ seven stages with 0 game overs in 24,686 frames, grand 188,930). ROM rebuilt: `d
 per-theme gadget models, different loop shapes, accel/decel tiles, hint tiles, the original's obstacle
 characters, save, movies. Still not verified: not booted in an emulator or on the RG DS Plus.
 
+**Front end and cinematic intro pass, 2026-12-25 (Freebuff).** The owner asked for a cinematic intro, a title
+screen and a menu like the real game, with our new levels. Added in `games_source/domino_run_psx/src/main.c`:
+new title screen with a drawn domino logo and attract scene; main menu (NEW GAME, OPENING, OPTIONS, HOW TO
+PLAY); OPTIONS (default speed, sound, opening play/skip); HOW TO PLAY; a skippable 26-second in-engine cinematic
+intro (six shots: table domino, line race through Quick Mart, seven stage cards, five character hero shots,
+giant chain, logo sting); restyled character select (character tag and orbit camera), speed select cards, stage
+cards, and an ending card with per-character ending tags and credits. Boot still shows the NOTAREAL splash, then
+the title; the intro plays after the title from NEW GAME or OPENING and START/X/SELECT skips it. Tests:
+`node ds/tests/test_mrdom2_run.js` 90 pass, 0 fail (87 harness checks; bot clears all seven stages with 0 game
+overs, grand 188,930); `node ds/tests/test_domino2.js` still 48 pass. ROM rebuilt: `ds/artifacts/mr_domino_2/`
+`mr_domino_2.bin` 2,751,840 B, md5 3bda91cce33a70d2d4e1d700c8d5d578. Not an STR movie and no owner assets; no
+memory card save; still not booted in an emulator or on the RG DS Plus.
+
 ---
 
 ## 4. Engine work (PlayStation, PSn00bSDK)

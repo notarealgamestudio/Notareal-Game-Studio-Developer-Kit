@@ -550,3 +550,36 @@ jingles. Its sound effects are small pQES sequences in the stage SET played on t
 - pcsx_rearmed audio counter: 0 nonzero samples with no pad input; 3,116 with one title START; 9,348 after the
   front end; 28,156 after front end + laying + pause. NOT VERIFIED: by ear on the RG DS Plus, XA music (not in
   the image), saved ranking, BGM/VOICE bars (stored only). Next: saved ranking, RG DS Plus check.
+
+## 21. 2026-12-25 — Original-game deep dive and sequel scope (ROM + sources)
+
+The owner asked for a deep dive on the original ROM in code and online sources to fix the full scope of the
+sequel. Full study: **`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`**. No game code changed.
+
+- Online (manual, FAQ 4684, speedrun guide, TCRF, Wikipedia, HG101, reviews): release facts (JP SLPS-01095,
+  US SLUS-00804, EU SLES-01354; 1 player; 1 block save), official stage names (Phat Tony's Casino, Shop Till
+  You Drop, Grandpa's in the House, Tripping in the Park, Fun Park Massive, No One Can Stop Mr. Domino),
+  trick counts (5, 7, 5, 5+extras, 8+extras, 3-part stage 6), unlocks (Bruce = beat game; Pierre = County all
+  six + beat; D△M•?0 = U.S. all six + beat), five endings, JP/US/EU differences, rules (hold a face button,
+  lap bump, hint tiles link tricks, reset keeps score, speed is score, continues, pause RESTART/RETIRE/EXIT),
+  and the `YOU ARE THE BEST …` rank ladder.
+- ROM (SLUS_008.04): 8 rank names at 0x80073440 and **6 stages × 8 thresholds at 0x800734C4** (decoded table
+  in the doc; matches the speedrun guide for stages 1, 2, 5, 6); rank compare 0x80036F10, results draw
+  0x80038FB8. Save: product `BASLUS-00804DOM`, 8 KB card buffer 0x800B0CC0, checksum of 0x1FFC bytes at
+  0x800B2CBC, builder 0x800307EC, load 0x80030D4C, 0x898-byte payload at 0x800B3748 (stage, char, speed,
+  volumes, config, 6 per-stage best-rank bytes, 5 unlock bytes, 6×10 ranking entries); default rival scores
+  0x80072598 (10 per stage) with colour tables 0x80072688 / 0x8007291C / 0x80072B74. Stage advance 0x800130DC.
+  Disc: STR list (OPENING, END1-5, STAFF, ADLOGO, STAGE.STR, COMMON.STR), per-stage overlays at 0x800C0000
+  (gadget + obstacle "Jama" code), STAGE13/STAGE14 front-end/title overlays, STAGEnn.DAT palette bank
+  (undecoded), object budgets (C/O 40/91, 57/96, 30/296, 54/165, 60/177, 86/159), DMN per-character vertex
+  counts and frame layout.
+- Scope for the sequel (§9 of the doc): a gap table original → current build → needed, covering hint tiles,
+  per-stage trick counts, obstacle intruders, continues, pause menu, scoring/rank thresholds, unlocks,
+  stage fidelity (real placements, alternate routes, stage-specific mechanics, multipart stage 6), full
+  OPTION (6×10 ranking, real button remap, memory-card save/load/format/overwrite), music route (XA/CD-DA
+  vs VAB-sequenced), cinematics (OPENING, 5 endings, STAFF), then the seven new stages and editor controls;
+  build order S0–S7 and open owner decisions (stage 1 theme, story hook, 5 or 6 characters, keep original
+  stages, music route, QoL departures, save layout).
+- Checks: docs only (`node -e require nrknowledge`, `node tools/gen_taskboard.js`); no ROM rebuild or
+  emulator run. Next: owner answers the open questions; then S1 (rules complete) or saved ranking/memory
+  card in the current build.

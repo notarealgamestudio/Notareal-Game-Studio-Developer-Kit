@@ -12,6 +12,10 @@ six stages from the disc played with the real characters: Stage 1 (Phat Tony's C
 and candy shop), Stage 3 (Grandpa's in the House), Stage 4 (Tripping in the Park), Stage 5 (Fun Park Massive) and
 Stage 6 (No One Can Stop Mr. Domino), one after the other.
 
+The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
+[`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). It lists the original's
+rank thresholds (`0x800734C4`), save block, ranking tables, disc/overlay map and the gap list to close.
+
 - Splash: NOTAREAL logo (`../../psx/notareal_psx.c`, image `build_assets_local/splash.bin`), about 100 frames,
   skippable with START / CROSS / SELECT.
 - Title `PRESS ANY BUTTON!`, then the opening cinema, once a boot (in-engine, skippable with any pad button; the

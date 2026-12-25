@@ -10,10 +10,15 @@ import dmn
 disc=sys.argv[1];out=os.path.join(HERE,'..','build_assets_local');os.makedirs(out,exist_ok=True)
 import math
 # light for lit textured props (the original shades them with GTE lighting; white-CLUT props such as the stage 1
-# chess pieces and the clock are otherwise flat white).  World Y is up; the light comes from above and the front.
-_LX, _LY, _LZ = 0.25, 0.80, 0.45
+# chess pieces and the clock are otherwise flat white).  Measured from the original's screenshots (stage 1,
+# /tmp/origshots2/shot_11410.raw and shot_11380.raw): the white-CLUT props draw as NEUTRAL greys - top faces
+# about (240,240,240), the sides (176..208) and the dark faces about (136) - so the light is white, from above
+# and tilted toward the right-front of the screen (the right half of a piece is brighter: mean (210,204,207)
+# against (184,165,165) on the left half).  Shade in rgb units where 128 = full texture: 240/255 * 128 = 120,
+# 136/255 * 128 = 68.  World Y is up.
+_LX, _LY, _LZ = 0.30, 0.80, 0.45
 _LN = math.sqrt(_LX * _LX + _LY * _LY + _LZ * _LZ); _LX, _LY, _LZ = _LX / _LN, _LY / _LN, _LZ / _LN
-_SH_AMB, _SH_DIF = 54, 74
+_SH_AMB, _SH_DIF = 68, 52
 
 def prim_shade(v, p):
     """flat shade of a lit textured prim from its face normal (two-sided): shade = amb + dif * |N.L|"""

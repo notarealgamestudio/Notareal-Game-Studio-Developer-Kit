@@ -821,6 +821,25 @@ music or movie files):
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
 
+## 33. 2026-12-25 — M3: the prop shade light measured from the original screenshots; stages 2-6 checked on screen (twelfth build)
+
+- Light measured from the original's raw screenshots of stage 1 (`/tmp/origshots2/shot_11410.raw`, `shot_11380.raw`):
+  - The white-CLUT props (chess pieces, clock) draw as NEUTRAL greys: top faces about (240,240,240), the sides
+    (176..208) and the dark faces about 136; the clock's bright parts tilt only slightly blue ((198,193,217)).
+    So the light colour is white (the invented light was neutral too; now it is measured).
+  - The right half of a piece is brighter than the left half (mean (210,204,207) against (184,165,165)), so the
+    light comes from above and tilts toward the right-front of the screen.
+  - Shade range in rgb units where 128 = full texture: 240/255*128 = 120 (lit) and 136/255*128 = 68 (dark).
+- `tools/export_assets.py`: `_LX, _LY, _LZ = 0.30, 0.80, 0.45`, `_SH_AMB, _SH_DIF = 68, 52` (was 0.25/0.80/0.45 and
+  54, 74). Everything else of the face shade is the same as section 32. The GTE light setup in the EXE
+  (CTC2 writes to control regs 0x08..0x0E) was not decoded; the measurement comes from the screenshots.
+- Stages 2-6 on screen (PSX build in pcsx_rearmed, temporary `load_stage(n)` at the card confirm, reverted and
+  rebuilt): stage 2 shows the snack boxes with a light top face and a darker side face (the shade works there
+  too); stages 3, 4, 5 and 6 start and draw their scenes and props (stage 3 white blocks, stage 4 the pale
+  park ground and a lamp post, stage 5 the tile ring, stage 6 the red floor and white props). No crash in any.
+- Host test 324 pass 0 fail; `stage_data.py --check` OK. Not verified: the light in the original is per-vertex
+  gouraud with its own GTE setup; ours is one flat shade per face and ignores the prop yaw.
+
 ## 32. 2026-12-25 — M3: lit textured props get a face shade; the white props stop being flat (eleventh build)
 
 - Cause (checked earlier): the original's CLUTs at x=512..768 stay white `0xFFFF` too, so the flat white props are

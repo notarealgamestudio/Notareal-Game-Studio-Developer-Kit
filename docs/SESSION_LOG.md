@@ -1,3 +1,21 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: prop shade light measured from the original; stages 2-6 checked on screen (twelfth build)
+
+- Request: measure the original's light (GTE setup or screenshots) and use it in the prop shade, then check
+  stages 2-6 on screen.
+- The GTE light setup was not decoded (the EXE writes control regs 0x08..0x0E through libgte helpers; the light
+  data is built at run time). Measured from the original raw screenshots instead (shot_11410.raw, shot_11380.raw):
+  the white-CLUT props draw as neutral greys (top about 240, sides 176..208, dark about 136; the clock slightly
+  blue (198,193,217)); the right half of a piece is brighter ((210,204,207) vs (184,165,165)) so the light is
+  white, from above and tilted to the right-front.
+- `export_assets.py`: light (0.30, 0.80, 0.45), shade `68 + 52*|N.L|` (range 68..120 = the measured 240 and 136
+  in rgb units where 128 is full texture), was (0.25,0.80,0.45) and 54 + 74 (54..127). Assets re-exported; PSX
+  build rebuilt; stage 1 shot 2300 shows the shaded pieces and clock.
+- Stages 2-6 on screen (PSX in pcsx_rearmed, temporary `load_stage(n)` at the card confirm, reverted, rebuilt;
+  shots at 2300): stage 2 snack boxes show a light top and darker side (shade works), stages 3-6 start and draw
+  their scenes and props; no crash. Shots in /tmp/s26_1..6/m.png.
+- Host test 324 pass 0 fail; `stage_data.py --check` OK.
+- Not verified: per-vertex gouraud, prop yaw in the shade, the exact original light matrix.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: lit textured props get a face shade (eleventh build)
 
 - Request: fix untextured props (continued), then continue until the game is complete.

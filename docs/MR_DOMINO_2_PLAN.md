@@ -583,3 +583,33 @@ sequel. Full study: **`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`**. No game code cha
 - Checks: docs only (`node -e require nrknowledge`, `node tools/gen_taskboard.js`); no ROM rebuild or
   emulator run. Next: owner answers the open questions; then S1 (rules complete) or saved ranking/memory
   card in the current build.
+
+## 22. 2026-12-25 — Detailed sequel plan and improvement roadmap
+
+The owner asked for a detailed sequel plan and how to improve the current build. Full plan:
+**`docs/MR_DOMINO_2_SEQUEL_PLAN.md`** (new document; no game code changed).
+
+- Work backlog with priority/size/acceptance: engine rules R1–R11 (per-stage trick count and required
+  count, hint tiles, real scoring shapes, trick refunds, ROM rank thresholds + `YOU ARE THE BEST …`,
+  results with `NUMBERS LEFT`, obstacle intruders, continues + pause RESTART/RETIRE/EXIT, character
+  traits + unlock gating, camera), original-stage fidelity S1–S8 (stage JSON as one source of truth,
+  official titles and counts 5/7/5/5+/8+/3-part, real switch/tile placement, alternate routes,
+  stage mechanics incl. the three-part Stage 6, palettes from `STAGEnn.DAT`), front end/save F1–F5 +
+  B1–B3 (CONTINUE row, full OPTION, 6×10→7×10 ranking with rival tables, name entry, real BUTTON
+  ASSIGN, memory-card UI, 1-block save `BASLUS-DOMINO2` over the BIOS card functions in `psxapi.h`),
+  audio/movies A1–A6, tooling/tests T1–T7 (manifest build, png2th4/obj2tmd/mid2seq, overlay
+  disassembler, no-code stage editor, host harness to 260+ checks).
+- Seven new stage specs: owner slot (recommended The Giant Library; alternatives Movie Theater, The Big
+  Bathroom), Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station, Domino Factory
+  (3 parts). Each: loop, 5–8 required + 2 optional tricks with names/gadgets, intruder, supply, tiles,
+  music, palette, object budget; rank thresholds per stage proposed.
+- Foundation: stage JSON schema v1, `tools/stage_data.py` → generated `stages.h`/`tracks.h`/`ranks.h`;
+  disc layout `STG1..STG7` + `MOV/` + `XA/` keeps the ISO root under 30 entries.
+- Milestones M0–M10 with exit checks; first five steps: ROM rank thresholds/results line, stage JSON +
+  generator, host checks, memory-card save, XA/STR feasibility spike.
+- Correction found while writing (updated in the deep-dive §9.4 and README): mkpsxiso 2.03 DOES support
+  `<file type="mixed">` XA/STR files and `<track type="audio">`; PSn00bSDK ships `cdrom/cdxa` and
+  `mdec/strvideo` (psxpress) examples. Music and movies are feasible; the earlier "mkpsxiso cannot"
+  note was wrong.
+- Checks: docs only (`node --check ds/kit/nrknowledge.js`, `node tools/gen_taskboard.js`); no ROM rebuild,
+  no emulator run; host result (188 pass) untouched.

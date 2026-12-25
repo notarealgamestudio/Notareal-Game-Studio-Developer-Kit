@@ -15,6 +15,9 @@ Stage 6 (No One Can Stop Mr. Domino), one after the other.
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). It lists the original's
 rank thresholds (`0x800734C4`), save block, ranking tables, disc/overlay map and the gap list to close.
+The detailed sequel plan and improvement roadmap is in
+[`docs/MR_DOMINO_2_SEQUEL_PLAN.md`](../../docs/MR_DOMINO_2_SEQUEL_PLAN.md): the backlog for the current build
+(R1–R11, S1–S8, F1–F5, B1–B3, A1–A6, T1–T7), the seven new stage specs, the data pipeline and milestones M0–M10.
 
 - Splash: NOTAREAL logo (`../../psx/notareal_psx.c`, image `build_assets_local/splash.bin`), about 100 frames,
   skippable with START / CROSS / SELECT.
@@ -104,7 +107,9 @@ rank thresholds (`0x800734C4`), save block, ranking tables, disc/overlay map and
   the sequences (`se_play`, `se_tick`, 16 voices round robin) scaled by the SOUND MIXING SE bar: moving,
   confirming and backing in every screen, the 3-2-1 ticks and GO, laying (SE_ARM on a trick pad), the bump, the
   falling chain, the trick cutscene, STAGE CLEAR and GAME OVER. Music on the original is on the XA streams of
-  STAGE.STR / COMMON.STR (mkpsxiso cannot put XA in the image), so BGM and VOICE stay stored only.
+  STAGE.STR / COMMON.STR. Earlier notes said mkpsxiso cannot put XA in the image; that is wrong:
+  mkpsxiso 2.03 supports `<file type="mixed">` for XA/STR files and PSn00bSDK has `cdrom/cdxa` and
+  `mdec/strvideo` examples. BGM and VOICE are still unplayed in this build; music is planned (sequel plan §6).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`), ported
   from `games_source/domino_run_psx`.
 
@@ -133,7 +138,7 @@ is covered by the host test only. Stages 4, 5 and 6 were seen in pcsx_rearmed wi
 (card, 3-2-1 and the run laying dominoes; on Stage 5 the walkway loop passes through tree props right in front of
 the camera). Sound effects were checked only by the emulator's audio counter (0 nonzero samples with no pad
 input, 3,116 with one title confirm, 9,348 after the front end, 28,156 after the front end, laying and pause);
-they were not listened to, the XA music is not in the image, and the RG DS Plus was not checked.
+they were not listened to, the build has no music yet, and the RG DS Plus was not checked.
 
 ## Testing without a console or the disc
 

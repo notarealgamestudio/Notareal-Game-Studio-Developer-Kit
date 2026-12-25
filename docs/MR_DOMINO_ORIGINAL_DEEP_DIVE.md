@@ -463,22 +463,30 @@ cross-compatibility.
 
 ### 9.4 Music route decision
 
-The blocker is that `mkpsxiso` cannot embed mode-2/XA streams in the image, so the original's
-STAGE.STR/COMMON.STR music is not currently playable in our ROM. Options, in order of fidelity:
+**Correction (2026-12-25, sequel plan session):** an earlier note said `mkpsxiso` cannot embed
+mode-2/XA streams. That is wrong. `mkpsxiso` 2.03 (the copy shipped with PSn00bSDK 0.24) supports
+`<file type="mixed">` for CD-XA and STR files inside the data track, and `<track type="audio">`
+for CD-DA tracks. PSn00bSDK also ships two working examples: `cdrom/cdxa` (XA audio playback with
+`CdlSetmode` RT/SF/Speed, `CdlSetfilter`, `CdlReadS`) and `mdec/strvideo` (STR video + XA audio
+using `psxpress.h`, MDEC DMA and per-sector demux). So the original's STAGE.STR/COMMON.STR music
+(and the OPENING/END/STAFF movies) are technically playable in our ROM. Options, in order of
+fidelity:
 
-1. **Custom XA/CD-DA authoring**: put XA/DA tracks on the disc with a tool other than mkpsxiso
-   (e.g. append an audio track through a cue/bin writer and play it via CD-DA, or embed XA audio
-   with a custom image writer). Highest fidelity, most work, must be tested in pcsx_rearmed and on
-   the RG DS Plus.
+1. **XA on disc (`type="mixed"`)**: put `.XA` music files (or the original XA streams) in the
+   image and play them with the cdxa recipe; volume through SOUND MIXING (SPU CD volume). Highest
+   fidelity; encoding needs an XA encoder (e.g. `psxavenc`, build from source). Test in
+   pcsx_rearmed and on the RG DS Plus.
 2. **BGM from the original VAB + SEQ**: sequence the stage themes with the original's instruments
    (`make_se.py` already parses VAB/SET; `mid2seq`-style writer needed) and play them on SPU while
    keeping the SE bank. Fits in the EXE/disc data, fully under our control, but is a re-performance
    of the original music rather than the XA stream.
-3. **Rip the XA to WAV and re-encode to CD-DA**: same as 1 but using the original music. Check the
-   owner's asset rules: the audio is owner-disc material and stays local, like the models.
+3. **CD-DA**: a `<track type="audio">` on the cue/bin. Only one continuous audio track is easy;
+   per-track seeking for many stage themes is awkward. Not recommended for BGM.
 
-This decision gates the audio scope; the report recommends testing option 1 early because it also
-unlocks opening/ending/staff audio.
+Recommendation: option 1 first (it also unlocks opening/ending/staff audio via the `strvideo`
+pipeline); keep option 2 as fallback. Check the owner's asset rules: the original audio is
+owner-disc material and stays local, like the models. Details: `docs/MR_DOMINO_2_SEQUEL_PLAN.md`
+§6.
 
 ### 9.5 Suggested build order for the full scope
 
@@ -502,7 +510,7 @@ unlocks opening/ending/staff audio.
 3. Keep the five characters only, or add a sixth?
 4. Should the sequel keep the six original stages as playable remakes (the current build's base)
    alongside the seven new stages, or replace them?
-5. Music route (§9.4): XA/CD-DA fidelity, or VAB-sequenced BGM?
+5. Music route (§9.4): XA on disc (`type="mixed"`, recommended) or VAB-sequenced BGM?
 6. Quality-of-life departures from the original (stage select, save on results, continue-free
    retry) — allowed or keep the original's quirks?
 7. Save: original-compatible layout or a clean sequel layout (§9.3)?

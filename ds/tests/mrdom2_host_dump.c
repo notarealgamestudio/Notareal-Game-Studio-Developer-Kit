@@ -1,11 +1,13 @@
 /* Host harness for No One Can Stop Mr. Domino 2 (PlayStation, PSn00bSDK, built on the DOMINO RUN engine):
  * compiles the WHOLE engine against the stand-in psx headers in ds/tests/host/psx and generated synth assets,
- * then drives the pad and checks the front end and the ORIGINAL-style rules: boot to the title (logo, PRESS
- * START), the main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY), the options screen, the skippable in-engine
- * cinematic intro after the title, character select (5), speed select, stage card, 88-domino supply, laying
- * with any face button, pause, the full-lap bump and standing-still chain, a gap stopping the chain, trick
- * switches armed and fired, the stage clearing only when all five tricks fire, stamina/recover/GAME OVER, the
- * reset tile, results and the full seven-stage campaign to the ending screen with the built-in test bot.
+ * then drives the pad and checks the front end and the ORIGINAL-style rules: boot to the title (PRESS ANY
+ * BUTTON), the main menu (START, RESTART X0, OPTION), the option screen (memory card, score ranking, sound
+ * mixing, opening, controls, exit), score ranking, controls, the intro that plays once (skippable, or skipped
+ * with OPENING SKIP), SELECT CHARACTER (5), SELECT NUMBER (top and bottom dots 0-9 of the character), SELECT
+ * SPEED (SLOW / FAST), stage card with the chosen number, 88-domino supply, laying with any face button, pause,
+ * the full-lap bump and standing-still chain, a gap stopping the chain, trick switches armed and fired, the
+ * stage clearing only when all five tricks fire, stamina/recover/GAME OVER, the reset tile, results and the
+ * full seven-stage campaign to the ending screen with the built-in test bot.
  *   cc -std=gnu99 -O1 -w -DNR_AUTOTEST -I ds/tests/host/psx -I <assets> -I games_source/domino_run_psx/src \
  *      -o mrdom2 ds/tests/mrdom2_host_dump.c
  */
@@ -37,20 +39,22 @@ static int hud_has(const char *s) { return strstr(host_last_hud, s) != NULL; }
 static void fresh_title(void) {
     autopilot = 0;
     character = 0; speed_sel = 0; grand = 0; best = 0; orbit = 0; menu_i = 0; opt_i = 0;
-    show_intro = 1; sound_on = 1;
+    show_intro = 1; sound_on = 1; intro_seen = 0; dot_sel = 0;
+    dot_top = CDEF[0][0]; dot_bot = CDEF[0][1];
     title_setup();
     state = ST_TITLE; timer = 0; music_on = 1;
     step(0, 2);
 }
-/* title -> main menu -> NEW GAME -> skip the intro -> character -> speed -> stage card -> countdown -> run */
+/* title -> menu -> START (intro, skipped) -> SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> card -> run */
 static void begin(int ch, int spd) {
     fresh_title();
     press(PAD_START);          /* title -> main menu */
-    press(PAD_START);          /* NEW GAME -> cinematic intro */
+    press(PAD_START);          /* START -> the intro plays the first time */
     step(0, 20);
-    press(PAD_START);          /* START skips the intro -> character select */
+    press(PAD_START);          /* skip the intro -> SELECT CHARACTER */
     for (int i = 0; i < 6 && character != ch; i++) press(PAD_RIGHT);
-    press(PAD_START);
+    press(PAD_START);          /* character -> SELECT NUMBER (the character's own dots) */
+    press(PAD_START);          /* number -> SELECT SPEED */
     if (speed_sel != spd) press(PAD_RIGHT);
     press(PAD_START);          /* speed -> stage card */
     press(PAD_START);          /* card -> countdown */
@@ -76,58 +80,60 @@ int main(void) {
     game_init();
     autopilot = 0;                 /* manual pad tests first; the bot plays the campaign later */
     step(0, 10);
+    int i;
 
-    /* 1. boot and title */
+    /* 1. boot and title like the original: drawn logo, badge, PRESS ANY BUTTON, credits */
     chk(state == ST_TITLE, "the game boots to the title screen");
-    chk(hud_has("NO ONE CAN STOP") && hud_has("MR. DOMINO 2") && hud_has("THE FAN SEQUEL"), "the title screen names No One Can Stop Mr. Domino 2 with the drawn domino logo");
-    chk(hud_has("NOTAREAL GAME STUDIO"), "the title screen carries the studio name");
-    chk(hud_has("7 NEW STAGES - 5 CHARACTERS"), "the title screen shows the stage and character count");
-    chk(host_ot_prims > 0, "the renderer emits primitives on the host");
-    int i, blink = 0;
-    for (i = 0; i < 70 && !blink; i++) { step(0, 1); if (hud_has("PRESS START")) blink = 1; }
-    chk(blink, "the title screen blinks PRESS START");
+    chk(hud_has("NOTAREAL GAME STUDIO") && hud_has("BASED ON THE 1998 ARTDINK GAME"), "the title screen carries the studio name and the 1998 Artdink credit");
+    chk(host_ot_prims > 0, "the renderer emits primitives on the host (block-letter logo, mat and domino)");
+    press(PAD_CROSS);
+    chk(state == ST_MENU, "any face button on the title opens the main menu");
 
-    /* 2. main menu like the original: NEW GAME, OPENING, OPTIONS, HOW TO PLAY */
-    press(PAD_START);
-    chk(state == ST_MENU && hud_has("MAIN MENU") && hud_has("NEW GAME") && hud_has("OPENING") && hud_has("OPTIONS") && hud_has("HOW TO PLAY"),
-        "START opens the main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY)");
-    chk(hud_has("> NEW GAME"), "the menu starts on NEW GAME");
+    /* 2. main menu like the original: START, RESTART X0 (dim, not selectable), OPTION */
+    fresh_title(); press(PAD_START);
+    chk(state == ST_MENU && menu_i == 0, "START opens the main menu on START");
     press(PAD_DOWN);
-    chk(hud_has("> OPENING"), "DOWN moves the menu cursor to OPENING");
+    chk(menu_i == 2, "DOWN moves from START to OPTION and skips RESTART X0");
+    press(PAD_DOWN);
+    chk(menu_i == 0, "DOWN wraps from OPTION back to START");
     press(PAD_UP);
-    chk(hud_has("> NEW GAME"), "UP moves the cursor back to NEW GAME");
+    chk(menu_i == 2, "UP wraps from START back to OPTION");
+    press(PAD_START);
+    chk(state == ST_OPTIONS && opt_i == 0, "START on OPTION opens the option screen");
 
-    /* 3. options screen: default speed, sound and opening toggles, back to the menu */
-    press(PAD_DOWN); press(PAD_DOWN); press(PAD_START);
-    chk(state == ST_OPTIONS && hud_has("OPTIONS") && hud_has("GAME SPEED") && hud_has("SOUND") && hud_has("OPENING"), "OPTIONS opens the options screen");
-    press(PAD_RIGHT);
-    chk(speed_sel == 1 && hud_has("FAST"), "RIGHT changes the default speed to FAST");
+    /* 3. option screen: MEMORY CARD, SCORE RANKING, SOUND MIXING, OPENING, CONTROLS, EXIT */
+    chk(host_ot_prims > 0 && hud_has("> MEMORY CARD") && hud_has("NO CARD") && hud_has("SCORE RANKING") && hud_has("SOUND MIXING") && hud_has("OPENING") && hud_has("CONTROLS") && hud_has("EXIT"),
+        "OPTION lists MEMORY CARD (NO CARD), SCORE RANKING, SOUND MIXING, OPENING, CONTROLS, EXIT");
+    press(PAD_DOWN);
+    chk(opt_i == 1 && hud_has("> SCORE RANKING"), "DOWN moves the cursor to SCORE RANKING");
+    press(PAD_CROSS);
+    chk(state == ST_RANKING && hud_has("RANK  SCORE") && hud_has("NO SCORES YET") && hud_has("LAST GAME"), "X on SCORE RANKING opens the ranking page (no scores yet, last game)");
+    press(PAD_START);
+    chk(state == ST_OPTIONS && opt_i == 1, "START leaves SCORE RANKING back to OPTION");
+    press(PAD_DOWN); press(PAD_RIGHT);
+    chk(opt_i == 2 && sound_on == 0 && hud_has("> SOUND MIXING") && hud_has("OFF"), "RIGHT on SOUND MIXING turns sound OFF");
     press(PAD_LEFT);
-    chk(speed_sel == 0 && hud_has("SLOW"), "LEFT changes it back to SLOW");
-    press(PAD_DOWN); press(PAD_RIGHT);
-    chk(sound_on == 0 && hud_has("OFF"), "RIGHT turns SOUND OFF");
-    press(PAD_RIGHT);
-    chk(sound_on == 1 && hud_has("ON"), "RIGHT turns SOUND back ON");
-    press(PAD_DOWN); press(PAD_RIGHT);
-    chk(show_intro == 0 && hud_has("SKIP"), "RIGHT sets OPENING to SKIP");
+    chk(sound_on == 1 && hud_has("ON"), "LEFT turns sound back ON");
+    press(PAD_DOWN); press(PAD_LEFT);
+    chk(opt_i == 3 && show_intro == 0 && hud_has("> OPENING") && hud_has("SKIP"), "LEFT on OPENING sets it to SKIP");
     press(PAD_RIGHT);
     chk(show_intro == 1 && hud_has("PLAY"), "RIGHT sets OPENING back to PLAY");
+    press(PAD_DOWN);
+    chk(opt_i == 4 && hud_has("> CONTROLS"), "DOWN moves the cursor to CONTROLS");
+    press(PAD_CROSS);
+    chk(state == ST_HOWTO && hud_has("HOLD X/O/SQ/TRI TO LAY A LINE") && hud_has("FULL LAP: BUMP THE FIRST DOMINO") && hud_has("STAMINA 0 IS GAME OVER"),
+        "X on CONTROLS shows the controls, lap bump, trick switches, tiles and stamina");
     press(PAD_START);
-    chk(state == ST_MENU, "START leaves OPTIONS back to the main menu");
+    chk(state == ST_OPTIONS && opt_i == 4, "START leaves CONTROLS back to OPTION");
+    press(PAD_DOWN);
+    chk(opt_i == 5 && hud_has("> EXIT"), "DOWN moves the cursor to EXIT");
+    press(PAD_CROSS);
+    chk(state == ST_MENU, "X on EXIT returns to the main menu");
 
-    /* 4. how to play: the original-style controls and tile rules */
-    press(PAD_DOWN);           /* the menu cursor is still on OPTIONS -> HOW TO PLAY */
-    press(PAD_START);
-    chk(state == ST_HOWTO && hud_has("HOW TO PLAY") && hud_has("HOLD X/O/SQ/TRI TO LAY A LINE") && hud_has("FULL LAP: BUMP THE FIRST DOMINO") && hud_has("STAMINA 0 IS GAME OVER"),
-        "HOW TO PLAY shows the controls, lap bump, trick switches, tiles and stamina");
-    press(PAD_START);
-    chk(state == ST_MENU, "START leaves HOW TO PLAY back to the menu");
-
-    /* 5. cinematic intro: plays after the title from NEW GAME and OPENING, every shot draws, START skips */
-    press(PAD_UP); press(PAD_UP); press(PAD_UP);   /* HOW TO PLAY -> NEW GAME */
-    press(PAD_START);
+    /* 4. intro: plays once from START, skippable, and stays off after it has been seen or with OPENING SKIP */
+    fresh_title(); press(PAD_START); press(PAD_START);
     step(0, 60);
-    chk(state == ST_INTRO && intro_t >= 60 && intro_next == ST_SELECT, "NEW GAME plays the cinematic intro after the title and leads to character select");
+    chk(state == ST_INTRO && intro_t >= 60 && intro_next == ST_SELECT, "START plays the intro before SELECT CHARACTER");
     chk(host_ot_prims > 0, "the intro renders its own scene");
     intro_t = 300; step(0, 1);
     chk(state == ST_INTRO && hud_has("ONE LITTLE PUSH..."), "intro shot 2: the camera races along the falling line (ONE LITTLE PUSH...)");
@@ -136,57 +142,80 @@ int main(void) {
     intro_t = 760; step(0, 1);
     chk(state == ST_INTRO && hud_has("MR. DOMINO") && hud_has("THE HERO - NORMAL SPEED"), "intro shot 4: the five characters get hero shots (MR. DOMINO first)");
     intro_t = 1150; step(0, 1);
-    chk(state == ST_INTRO && hud_has("...AND NOTHING CAN STOP IT!"), "intro shot 5: the big chain set piece (ONE LITTLE PUSH... AND NOTHING CAN STOP IT!)");
+    chk(state == ST_INTRO && hud_has("...AND NOTHING CAN STOP IT!"), "intro shot 5: the big chain set piece");
     intro_t = 1310; step(0, 1);
     chk(state == ST_INTRO && hud_has("MR. DOMINO 2") && hud_has("7 NEW LEVELS - 5 CHARACTERS"), "intro shot 6: the logo sting");
-    chk(hud_has("START: SKIP") || intro_t >= 1232, "the skip hint shows on the intro shots");
     intro_t = 300;
     press(PAD_START);
-    chk(state == ST_SELECT, "START skips the intro and goes on to character select");
-    fresh_title(); press(PAD_START); press(PAD_DOWN); press(PAD_START);
-    chk(state == ST_INTRO && intro_next == ST_TITLE, "OPENING on the menu plays the intro and returns to the title");
-    step(0, INTRO_LEN + 10);
-    chk(state == ST_TITLE, "the full cinematic intro runs to the title when not skipped");
+    chk(state == ST_SELECT && intro_seen == 1, "START skips the intro, marks it seen and opens SELECT CHARACTER");
+    press(PAD_TRIANGLE);
+    chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
+    press(PAD_START);
+    chk(state == ST_SELECT, "the second START skips the intro because it was already seen");
     fresh_title(); show_intro = 0;
     press(PAD_START); press(PAD_START);
-    chk(state == ST_SELECT, "with OPENING set to SKIP, NEW GAME goes straight to character select");
+    chk(state == ST_SELECT, "with OPENING set to SKIP, START goes straight to SELECT CHARACTER");
     show_intro = 1;
 
-    /* 6. character select: all five names, wrap-around, back to the menu with SQUARE */
+    /* 5. SELECT CHARACTER: all five names, wrap-around, TRIANGLE back to the menu */
     fresh_title(); press(PAD_START); press(PAD_START); step(0, 20); press(PAD_START);
-    chk(state == ST_SELECT && hud_has("CHARACTER SELECT") && hud_has("MR. DOMINO") && hud_has("THE HERO - NORMAL SPEED"), "character select opens on Mr. Domino with his tag");
+    chk(state == ST_SELECT && hud_has("THE HERO - NORMAL SPEED") && hud_has("CIRCLE/X/SQUARE OK   TRIANGLE EXIT"), "SELECT CHARACTER opens on Mr. Domino with his tag and the pad hint");
     int seen[5] = {0};
     for (i = 0; i < 5; i++) {
-        for (int c = 0; c < 5; c++) if (hud_has(CNAME[c])) seen[c] = 1;
+        for (int c = 0; c < 5; c++) if (hud_has(CTAG[c])) seen[c] = 1;
         press(PAD_RIGHT);
     }
     chk(character == 0, "five RIGHT presses wrap the character list back to the first");
     for (i = 0; i < 5; i++) if (!seen[i]) break;
     chk(i == 5, "all five characters (Mr. Domino, Miss Domino, Bruce, Pierre, DAM?) appear in the select screen");
     press(PAD_LEFT);
-    chk(character == 4 && hud_has("DAM?") && hud_has("UNKNOWN - THE HIDDEN FIFTH"), "LEFT wraps backward to the fifth character (DAM?)");
-    press(PAD_SQUARE);
-    chk(state == ST_MENU, "SQUARE on character select goes back to the main menu");
-    press(PAD_START); step(0, 20); press(PAD_START);   /* NEW GAME -> skip intro -> select */
-    press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT);   /* wrap 4 -> 1 -> 2 -> 3? character is 4; 3 rights -> 2 */
-    while (character != 0) press(PAD_RIGHT);
+    chk(character == 4 && hud_has("UNKNOWN - THE HIDDEN FIFTH"), "LEFT wraps backward to the fifth character (DAM?)");
 
-    /* 7. speed select: SLOW / FAST cards, SQUARE back */
-    press(PAD_START);
-    chk(state == ST_SPEED && hud_has("SPEED SELECT") && hud_has("SLOW") && hud_has("FAST") && hud_has("BEGINNER") && hud_has("EXPERT"),
-        "START opens the speed select screen with SLOW and FAST cards");
+    /* 6. SELECT NUMBER like the original: the character's own dots, UP/DOWN picks the half, LEFT/RIGHT counts 0-9 */
+    fresh_title(); press(PAD_START); press(PAD_START); step(0, 20); press(PAD_START);
+    press(PAD_CROSS);
+    chk(state == ST_NUMBER && dot_top == 2 && dot_bot == 5 && dot_sel == 0, "OK on Mr. Domino opens SELECT NUMBER on the top half with 2 and 5");
+    chk(hud_has("UP/DOWN: PICK HALF  LEFT/RIGHT: DOTS") && hud_has("CIRCLE/X/SQUARE OK   TRIANGLE EXIT"), "SELECT NUMBER shows the pad hint");
     press(PAD_RIGHT);
-    chk(speed_sel == 1 && hud_has("FAST - FOR PLAYERS WHO KNOW THE COURSE"), "RIGHT switches speed to FAST and names its description");
+    chk(dot_top == 3 && dot_bot == 5, "RIGHT adds a dot to the top half (2 -> 3)");
+    press(PAD_LEFT); press(PAD_LEFT); press(PAD_LEFT);
+    chk(dot_top == 0 && dot_bot == 5, "LEFT counts down and wraps the top half past 0 to 9 to 0");
+    press(PAD_UP);
+    chk(dot_sel == 1, "UP switches to the bottom half");
+    press(PAD_RIGHT);
+    chk(dot_top == 0 && dot_bot == 6, "RIGHT then changes the bottom half (5 -> 6)");
     press(PAD_LEFT);
-    chk(speed_sel == 0 && hud_has("SLOW - RECOMMENDED FOR BEGINNERS"), "LEFT switches speed back to SLOW");
-    press(PAD_SQUARE);
-    chk(state == ST_SELECT, "SQUARE on speed select goes back to character select");
+    chk(dot_bot == 5, "LEFT changes the bottom half back to 5");
+    press(PAD_TRIANGLE);
+    chk(state == ST_SELECT, "TRIANGLE on SELECT NUMBER goes back to SELECT CHARACTER");
+    press(PAD_RIGHT);                    /* Miss Domino: her own default dots 5 and 2 */
+    press(PAD_START);
+    chk(state == ST_NUMBER && character == 1 && dot_top == 5 && dot_bot == 2 && dot_sel == 0, "Miss Domino starts on her own dots (5 and 2) on the top half");
     press(PAD_START);
 
-    /* 8. stage card, countdown and starting supply: Dom waits for the player to lay, nothing is laid at GO */
+    /* 7. SELECT SPEED like the original: SLOW / FAST, LEFT/RIGHT changes, TRIANGLE back to SELECT NUMBER */
+    chk(state == ST_SPEED && speed_sel == 0, "OK on SELECT NUMBER opens SELECT SPEED on SLOW");
+    chk(hud_has("LEFT/RIGHT CHANGE   CIRCLE/X/SQUARE OK") && hud_has("TRIANGLE EXIT TO SELECT NUMBER"), "SELECT SPEED shows the pad hint");
+    press(PAD_RIGHT);
+    chk(speed_sel == 1, "RIGHT switches speed to FAST");
+    press(PAD_LEFT);
+    chk(speed_sel == 0, "LEFT switches speed back to SLOW");
+    press(PAD_TRIANGLE);
+    chk(state == ST_NUMBER, "TRIANGLE on SELECT SPEED goes back to SELECT NUMBER");
     press(PAD_START);
-    chk(state == ST_CARD && hud_has("STAGE 1 OF 7") && hud_has("QUICK MART") && hud_has("5 TRICK SWITCHES TO FIND") && hud_has("CHARACTER - MR. DOMINO"),
-        "START shows the stage 1 card (QUICK MART, 5 trick switches, character and speed)");
+    press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT);
+    press(PAD_START);
+    chk(state == ST_CARD && stage_i == 0, "SELECT SPEED OK loads stage 1 and shows the stage card");
+
+    /* 8. stage card, countdown and starting supply: the chosen number shows; nothing is laid at GO */
+    fresh_title(); press(PAD_START); press(PAD_START); step(0, 20); press(PAD_START);
+    press(PAD_RIGHT);                    /* Miss Domino */
+    press(PAD_START); press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT);   /* top 5 -> 8 */
+    press(PAD_UP); press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT); press(PAD_RIGHT);   /* bottom 2 -> 6 */
+    press(PAD_START); press(PAD_RIGHT);  /* FAST */
+    press(PAD_START);
+    chk(state == ST_CARD && hud_has("STAGE 1 OF 7") && hud_has("QUICK MART") && hud_has("5 TRICK SWITCHES TO FIND") && hud_has("CHARACTER - MISS DOMINO") && hud_has("NUMBER - 8 AND 6") && hud_has("SPEED - FAST"),
+        "the stage card shows the stage, the character, the chosen number (8 AND 6) and the speed");
     press(PAD_START);
     chk(state == ST_COUNT, "START on the stage card starts the 3-2-1 countdown");
     step(0, 2);
@@ -325,6 +354,7 @@ int main(void) {
     /* 14. the test bot plays the whole seven-stage campaign to the ending screen */
     autopilot = 1;
     character = 0; speed_sel = 0; grand = 0; best = 0; menu_i = 0; opt_i = 0; show_intro = 1; sound_on = 1;
+    intro_seen = 0; dot_sel = 0; dot_top = CDEF[0][0]; dot_bot = CDEF[0][1];
     load_stage(0); state = ST_TITLE; timer = 0; music_on = 1;
     int card_seen[7] = {0}, result_seen[7] = {0}, result_words = 0, fails_seen = 0, failed_stage = -1, ending_frame = -1;
     for (f = 0; f < 240000 && state != ST_ENDING; f++) {

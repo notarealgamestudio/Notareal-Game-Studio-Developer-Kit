@@ -132,6 +132,25 @@ overs, grand 188,930); `node ds/tests/test_domino2.js` still 48 pass. ROM rebuil
 `mr_domino_2.bin` 2,751,840 B, md5 3bda91cce33a70d2d4e1d700c8d5d578. Not an STR movie and no owner assets; no
 memory card save; still not booted in an emulator or on the RG DS Plus.
 
+**Original-style front end pass, 2026-12-25 evening (Freebuff).** The owner played the 24 December ROM and
+said the start and menu were nothing like the original and there were no options for different dominoes. The
+ROM was booted in pcsx_rearmed here: the menu text was off screen (the `text_xy` helper emitted leading newlines
+into a shared FntPrint buffer, so rows cascaded) and the logo tiles were drawn in the wrong order (one LIFO
+bucket). The original disc (archive.org `psx_mrdomino` CHD, for viewing only) was booted to study the flow, and
+the front end was rewritten to match it: NOTAREAL splash (now drawn with Pillow; it was blank before) -> title
+`PRESS ANY BUTTON!` with block-letter logo, badge and a small white Dom -> menu `START / RESTART X0 / OPTION`
+-> intro plays once (skippable, OPENING PLAY/SKIP) -> `SELECT CHARACTER` (5, white Mr. Domino with face) ->
+`SELECT NUMBER` (dots on the back's top and bottom halves, 0-9, per-character defaults) -> `SELECT SPEED`
+(SLOW/FAST) -> stage card with `NUMBER - n AND m`. OPTION: MEMORY CARD (NO CARD), SCORE RANKING, SOUND MIXING,
+OPENING, CONTROLS, EXIT. 2D tiles are queued and flushed in reverse (background to the far OT bucket so the 3D
+domino draws over them); face quads and back dots have the right winding and depth bias; front-screen cameras
+sit high to centre the domino under the game's 25-degree camera. ROM rebuilt: `ds/artifacts/mr_domino_2/`
+`mr_domino_2.bin` 2,744,784 B, md5 496ff9d0070e79a0f538e3165f6c223f; pack `downloads/Notareal_ROMs_all_updated_2026-12-24.zip`
+rebuilt (9,717,090 B, md5 ff772c03595fe899c914c2a7d0852b33). Checks: `node ds/tests/test_mrdom2_run.js` 101
+pass, 0 fail; `node ds/tests/test_domino2.js` 48 pass. Seen in pcsx_rearmed: splash, title, menu, options,
+ranking, controls, intro, character/number/speed select, stage card, run, pause. NOT verified: RG DS Plus, sound
+by ear, full campaign on the console core.
+
 ---
 
 ## 4. Engine work (PlayStation, PSn00bSDK)

@@ -5,34 +5,40 @@ Fan sequel for the owner's own enjoyment, PlayStation (PSn00bSDK). The folder ke
 2026-12-24 to use Domino Run as the base for the new ROM; this is that build. The plan is
 `docs/MR_DOMINO_2_PLAN.md`.
 
-## Front end and cinematic intro (2026-12-25)
+## Front end like the original (2026-12-25)
 
-- **Boot:** the NOTAREAL logo splash (short), then the **title screen**. The title has a drawn domino logo, the
-  attract scene (Dom and a fan of standing dominoes on the Quick Mart floor), `PRESS START`, and the stage and
-  character count. The logo comes first and the intro comes after the title, as the studio rule requires.
-- **Main menu** (START on the title): `NEW GAME`, `OPENING`, `OPTIONS`, `HOW TO PLAY`, with a `>` cursor.
-  UP/DOWN moves, START or X chooses, SQUARE or SELECT goes back.
-- **Cinematic intro** (in-engine, 26 s, 6 shots, about 1560 frames): a giant domino tips over on a dark table;
-  a low camera races along a falling line through Quick Mart; the seven new stages flash past with their stage
-  cards; the five characters each get a hero shot with name and tag; a giant 34-domino chain topples on a red
-  table; the logo sting ends on `NO ONE CAN STOP MR. DOMINO 2`. Letterbox bars, captions and a `START: SKIP`
-  hint. START, X or SELECT skips it at any time. It plays on `NEW GAME` (then goes to character select) and on
-  `OPENING` (then returns to the title). Set `OPENING` to `SKIP` in OPTIONS to go straight to character select.
-- **OPENING / OPTIONS / HOW TO PLAY:** OPTIONS holds `GAME SPEED` (SLOW/FAST default), `SOUND` (ON/OFF), `OPENING`
-  (PLAY/SKIP) and a controls summary. HOW TO PLAY lists the controls, lap bump, gaps, trick switches, tiles and
-  stamina. Both return to the menu with START.
-- **Character select** (like the original): rotating 3D character facing the camera, `< NAME >`, a tag (for
-  example `THE HERO - NORMAL SPEED`, `SKIPS ALONG - NORMAL SPEED`, `VERY FAST - HARD TO HANDLE`), LEFT/RIGHT to
-  choose, START/X to confirm, SQUARE to go back to the menu.
-- **Speed select:** two cards, SLOW (BEGINNER) and FAST (EXPERT), with descriptions; START confirms, SQUARE goes
-  back to character select.
-- **Stage card:** bordered card with `STAGE n OF 7`, the stage name and blurb, `A GIANT PLACE AT GIANT SCALE`,
-  `5 TRICK SWITCHES TO FIND`, the chosen character and speed, and `PRESS START`.
-- **Ending:** after stage 7, a bordered ending card with a per-character ending tag (based on the original's
-  endings), final score, best stage score and credits, then PRESS START back to the title.
+The front end copies the flow and look of the 1998 game (checked against the original disc booted in
+pcsx_rearmed):
 
-The intro is drawn by the game engine in the flat-shaded Domino Run style. It is not an STR/MDEC movie and it
-does not use the owner's opening video or music.
+- **Boot:** the NOTAREAL logo splash (about 1.7 s, START/X/SELECT skips it), then the **title**.
+- **Title:** tan stone border, green zigzag mat, `NO ONE CAN STOP` / `MR. DOMINO` in chunky white block letters
+  with a black outline, the blue-outlined domino badge top right, a small white Dom bouncing in the middle,
+  blinking red `PRESS ANY BUTTON!`, and the credits `FAN SEQUEL - NOTAREAL GAME STUDIO` /
+  `BASED ON THE 1998 ARTDINK GAME`. Any face button or START opens the menu.
+- **Menu:** `START`, `RESTART X0` (dim, not selectable), `OPTION`. The selected row is red with diamond
+  bullets. UP/DOWN moves between START and OPTION; START/X/OK chooses; TRIANGLE returns to the title.
+- **Intro:** `START` plays the in-engine intro once (26 s, 6 shots), then goes to SELECT CHARACTER. START/X/O
+  or any confirm skips it; after it has played once it is skipped in later games; `OPENING` in OPTION can set
+  it to SKIP.
+- **OPTION:** MEMORY CARD (NO CARD - there is no save yet), SCORE RANKING (best stage score and last game
+  total), SOUND MIXING (ON/OFF), OPENING (PLAY/SKIP), CONTROLS (the how-to-play list), EXIT. START goes back.
+- **SELECT CHARACTER:** the 3D character facing the camera between green arrows, name in green below, the tag
+  (`THE HERO - NORMAL SPEED`, ...), `CIRCLE/X/SQUARE OK   TRIANGLE EXIT`. LEFT/RIGHT cycles all five.
+- **SELECT NUMBER:** the character seen from behind with the dots on its back. UP/DOWN picks the top or bottom
+  half (the green arrows move to the chosen half), LEFT/RIGHT changes that half's count 0-9 with wrap. Each
+  character starts on its own dots (Mr. Domino 2 and 5, Miss Domino 5 and 2, Bruce 6 and 6, Pierre 1 and 1,
+  DAM? 9 and 9). OK goes on; TRIANGLE goes back to SELECT CHARACTER.
+- **SELECT SPEED:** the character from behind, `SLOW` and `FAST` at the bottom with diamonds on the selected
+  one. LEFT/RIGHT changes; OK starts the stage; TRIANGLE goes back to SELECT NUMBER.
+- **Stage card:** shows the stage, blurb, `CHARACTER - ...`, `NUMBER - n AND m`, `SPEED - ...`, `PRESS START`.
+- **Ending:** shows the final score, best stage score, the chosen number, a per-character ending tag and
+  credits.
+
+Mr. Domino is a white domino with dark eyes, a smile and dark dots like the original; the other four are
+tinted with their own colours and small caps. The back dots in the front end are drawn with the chosen counts;
+the running dominoes on the track keep their fixed pips. The intro is flat-shaded in-engine drawing, not
+STR/MDEC video, and uses no owner-disc assets. The option screen and ranking text are 8x8 FntPrint lines on a
+dark panel; the titles, logo, menu and character names are drawn with a 5x7 block font (TILE prims).
 
 ## Rules (original-style pass, 2026-12-25)
 
@@ -89,12 +95,18 @@ the NOTAREAL logo from `n64/nr_logo.png`).
     node ds/tests/test_mrdom2_run.js
 
 It generates the synthetic assets, compiles the whole engine against the stand-in PlayStation headers in
-`ds/tests/host/psx/` with `-DNR_AUTOTEST`, and plays it on the PC: 87 harness checks (90 in the JS runner) cover
-the title screen, the main menu, OPTIONS, HOW TO PLAY, the cinematic intro (all six shots and START skip, plus
-OPENING and SKIP), all five characters and wrap-around, SLOW/FAST and D-pad speed, the stage card and 88-domino
-supply, laying with all four face buttons, pause and resume, a full-lap bump with Dom standing still, a gap
-stopping the chain without a game over, trick pads armed and fired, the stage clearing only when all five tricks
-fire, stamina drain/recover/GAME OVER, the reset tile, the stage palette and gadget names, the ending card and
-credits, and the test bot clearing all seven stages to the ending. The harness
-checks rules and screen flow, not the console's pictures, timing or sound. The built ROM has NOT been booted in
-an emulator or on the RG DS Plus (no PSX BIOS/emulator here).
+`ds/tests/host/psx/` with `-DNR_AUTOTEST`, and plays it on the PC: 98 harness checks (101 in the JS runner) cover
+the title, the menu (START / RESTART X0 skipped / OPTION), the option screen (ranking, sound, opening, controls,
+exit), the intro (plays once, six shots, skip, OPENING SKIP), SELECT CHARACTER (five names, wrap), SELECT NUMBER
+(dots, half select, counting and wrap, Miss Domino's own dots), SELECT SPEED, the stage card with the chosen
+number, 88-domino supply, laying with all four face buttons, pause and resume, a full-lap bump with Dom standing
+still, a gap stopping the chain without a game over, trick pads armed and fired, the stage clearing only when all
+five tricks fire, stamina drain/recover/GAME OVER, the reset tile, the stage palette and gadget names, the ending
+card and the bot clearing all seven stages to the ending. The harness checks rules and screen flow, not the
+console's pictures, timing or sound.
+
+The built ROM was booted here in the `pcsx_rearmed` core (HLE BIOS) via `ds/tools/emurun.py`: splash, title,
+menu, option screen, score ranking, controls, intro, SELECT CHARACTER, SELECT NUMBER, SELECT SPEED, stage card,
+run and pause were seen (contact sheet: `ds/artifacts/mr_domino_2/screens_frontend.png`). In that core the
+libretro button names map to PSX: A = CIRCLE, B = CROSS, X = TRIANGLE. Not verified: the RG DS Plus, sound by
+ear, a complete stage through the final ending on the console core.

@@ -1,8 +1,10 @@
 // No One Can Stop Mr. Domino 2 on the DOMINO RUN engine (PlayStation, PSn00bSDK): builds the generated synth
 // assets, compiles the WHOLE engine against ds/tests/host/psx (stand-in PS libraries) and plays it on the PC:
-// title screen (drawn logo, PRESS START), main menu (NEW GAME, OPENING, OPTIONS, HOW TO PLAY), options, how to
-// play, the skippable six-shot cinematic intro after the title, character select (5), SLOW/FAST cards and D-pad
-// speed, stage card, 88-domino supply, laying with any face button, pause, the full-lap bump and standing-still
+// title screen (drawn logo, PRESS ANY BUTTON), main menu (START, RESTART X0, OPTION), option screen (memory
+// card, score ranking, sound mixing, opening, controls, exit), score ranking, controls, the intro that plays
+// once from START (skippable, or off with OPENING SKIP), SELECT CHARACTER (5), SELECT NUMBER (top and bottom
+// dots 0-9 per character), SELECT SPEED (SLOW/FAST), the stage card with the chosen number, 88-domino supply,
+// laying with any face button, pause, the full-lap bump and standing-still
 // chain, a gap stopping the chain, trick switches armed and fired, the stage clearing only when all five tricks
 // fire, stamina/recover/GAME OVER, the reset tile, results, the ending card and the full seven-stage campaign
 // with the built-in test bot.
@@ -31,7 +33,7 @@ const lines = out.split('\n').filter(l => /^(PASS|FAIL) /.test(l));
 for (const l of lines) t(l.slice(5), l.startsWith('PASS'));
 const info = out.split('\n').find(l => l.startsWith('INFO '));
 if (info) console.log(info);
-t('the harness ran its checks', lines.length >= 36, lines.length + ' checks');
+t('the harness ran its checks', lines.length >= 44, lines.length + ' checks');
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { }
 console.log('No One Can Stop Mr. Domino 2 (PSX, host, Domino Run base)', ok, 'pass', bad, 'fail');
 process.exit(bad ? 1 : 0);

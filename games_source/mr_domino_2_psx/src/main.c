@@ -232,12 +232,17 @@ typedef struct {
 } stage_t;
 #include "stages.h"
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
- * stumble for a second when he runs into it.  Positions are ours until the overlay tables are decoded; the props
- * are the stage's own domino prop for now. */
-#define OBS_SPAN 700
+ * stumble for a second when he runs into it.  The prop is the stage's own domino prop for now.
+ * The patrol is the original's, measured from its RAM (stage 1): it starts idle at the high end, wakes when Dom
+ * leaves his start cell, then walks 100-unit legs in 7 steps of 100/7 units (one step every 2 frames, 14 frames
+ * a leg) between waypoints 100 units apart.  At each waypoint it waits at least 16 frames and until Dom has
+ * entered a new 200-unit board cell; it turns around at lo and hi.  The position is kept in 1/14 units: a leg
+ * is 1400 and a step 200.  Stages 2-6 use our own lo..hi stretch on the same walk. */
 #define OBS_HIT 55
 #define REEL_LEN 60
-static int obs_s16, obs_dir, reel_t;
+#define OBS_LEG14 1400
+#define OBS_STEP14 200
+static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t;
 static int stage;                 /* 0 = Phat Tony's Casino, 1 = Shop Till You Drop, 2 = grandpa's house, 3 = the park, 4 = the amusement park, 5 = the town rooftop */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
 static void track_at(int s, int *x, int *z, int *a) {
@@ -624,7 +629,8 @@ static void reset_level(void) {
     ps16 = 300 << 4; plat = 0; pframe = 0;
     stam = STAM_MAX; stam_acc = 0; fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0;
     score = 0; tricks = 0; req_done = 0; msg_t = 0; fail_reason = 0; pause_i = 0;
-    obs_s16 = OBS[stage].s0 << 4; obs_dir = 1; reel_t = 0;
+    obs_pos14 = OBS[stage].hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
+    obs_newcell = 0; obs_active = 0; reel_t = 0;
     for (int g = 0; g < STAGES[stage].ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
     for (int i = 0; i < STAGES[stage].ntile; i++) tiles[i] = STAGES[stage].tile[i];
     int x, z, a; track_pos(PS, 0, &x, &z, &a); py = ground_y(PS, 0); pyaw = (1024 - a) & 4095;
@@ -728,13 +734,23 @@ static void update_run(void) {
     int ps = wrap_s(PS);
     if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
     if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
-    /* the intruder walks up and down its stretch of lane; running into it makes Dom stumble (no death) */
+    /* the intruder patrols its stretch of lane; running into it makes Dom stumble (no death) */
     {
         const obs_def_t *od = &OBS[stage];
-        obs_s16 += obs_dir * od->speed;
-        if (obs_s16 > (od->s0 + OBS_SPAN) << 4) { obs_s16 = (od->s0 + OBS_SPAN) << 4; obs_dir = -1; }
-        if (obs_s16 < (od->s0 - OBS_SPAN) << 4) { obs_s16 = (od->s0 - OBS_SPAN) << 4; obs_dir = 1; }
-        { int os = wrap_s(obs_s16 >> 4), dl = plat - od->lat, ds = sdiff(ps, os);
+        int cell = ps / 200;                                  /* Dom's board cell coordinate (200-unit cells) */
+        if (cell != obs_cell) { obs_cell = cell; obs_newcell = 1; }
+        if (!obs_active) {
+            if (ps >= 200) { obs_active = 1; obs_walk = 1; obs_step = 0; obs_newcell = 0; obs_dir = -1; }
+        } else if (obs_walk) {
+            obs_step++;
+            if ((obs_step & 1) == 0) obs_pos14 += obs_dir * OBS_STEP14;
+            if (obs_step >= 14) { obs_walk = 0; obs_hold = 0; }
+        } else if (++obs_hold >= 16 && obs_newcell) {
+            obs_newcell = 0; obs_hold = 0; obs_walk = 1; obs_step = 0;
+            if (obs_dir < 0 && obs_pos14 <= od->lo * 14) obs_dir = 1;
+            else if (obs_dir > 0 && obs_pos14 >= od->hi * 14) obs_dir = -1;
+        }
+        { int os = wrap_s((obs_pos14 + 7) / 14), dl = plat - od->lat, ds = sdiff(ps, os);
           if (ds > -OBS_HIT && ds < OBS_HIT && dl > -OBS_HIT && dl < OBS_HIT) {
               reel_t = REEL_LEN; say("INTRUDER! DOM STUMBLED", 60); se_play(SE_BUMP);
           } }
@@ -1164,7 +1180,7 @@ static void draw_world(void) {
     }
     /* the stage's intruder (jama): the stage's domino prop, bouncing along its stretch of lane */
     {
-        const obs_def_t *od = &OBS[stage]; int os = wrap_s(obs_s16 >> 4), ox, oz, oa;
+        const obs_def_t *od = &OBS[stage]; int os = wrap_s((obs_pos14 + 7) / 14), ox, oz, oa;
         track_pos(os, od->lat, &ox, &oz, &oa);
         if (visible(ox, oz, 200)) {
             int hop = (SIN((frame_no & 63) * 64) * 40) >> 12; if (hop < 0) hop = -hop;

@@ -1,3 +1,24 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: the real jama patrol in the engine (tenth build)
+
+- Request: fix untextured props, play the stage 2-6 switches, use the real jama patrol, start the opening STR;
+  then continue until the game is complete. This build does the jama patrol only.
+- Patrol (measured earlier from the original RAM; this turn the /tmp/jam dumps f10850..f11400 show the whole cycle:
+  idle at 2150 while the aim coordinate 0x800d2ce4 is 0, then 2150 -> 2050 -> 1950 -> 2050 -> 2150 ...; it holds
+  at each waypoint 16 frames AND while the aim coordinate (Dom's 200-unit cell coordinate) does not change; e.g.
+  f11100..f11220 it stands at 2050 for 130 frames while aim stays -550 and walks on when aim becomes -350).
+- `stages/stage01.json` intruder = `{"lo": 1950, "hi": 2150, "lat": -320}`; stages 2-6 = old s +- 700 (ours) as
+  lo/hi; `stage_data.py` checks lo < hi, (hi - lo) % 100 == 0 and emits `obs_def_t { lo, hi, lat }`.
+- `src/main.c`: the intruder state machine (idle at hi, wakes when ps >= 200, 100-unit legs in 7 steps of 100/7
+  every 2 frames = 14 frames a leg, position in 1/14 units, 16-frame hold plus a new 200-unit Dom cell before the
+  next leg, turn around at lo/hi). Same hit rule (55) and 60-frame stumble.
+- Host tests: block 24 rewritten for lo/hi/lat, the idle start, the patrol after Dom runs on, the hit and the
+  stumble; `node ds/tests/test_domino2.js` 324 pass 0 fail; `stage_data.py --check` OK; `make_track.py --check` OK.
+- PSX build rebuilt and run in pcsx_rearmed (stage 1, inputs `150-160:START,...`, shots 2150/2300/2450/2600): the
+  stage 1 run starts and plays (shot 2450: STAGE 1, DRAGGED! message, Dom on the lane). No stumble seen in those
+  shots; the intruder's hop/stumble on screen is not verified.
+- Not verified: wake threshold, exact cell gate, stage 1 lane lat, jama prop model.
+- Not done yet: the white-prop lighting fix, the stage 2-6 switch play, the opening STR.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: white props root cause checked (no build, no game change)
 
 - Request: fix untextured props, play the stage 2-6 switches, use the real jama patrol, start the opening STR.

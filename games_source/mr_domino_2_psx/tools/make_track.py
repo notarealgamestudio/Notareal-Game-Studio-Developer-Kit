@@ -22,7 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 STAGES_DIR = os.path.join(ROOT, "stages")
 OUT = os.path.join(ROOT, "src", "tracks.h")
-OBS_SPAN = 700          # keep in step with main.c
 
 
 def rounded_rect(x0, z0, x1, z1, r, start_x):
@@ -124,8 +123,8 @@ def build(path, stage):
         if not (0 <= t["s"] < L):
             fail("tile %d sits at s=%d, off the %d unit loop" % (i + 1, t["s"], L))
     ob = stage["intruder"]
-    if not (0 <= ob["s"] and ob["s"] + OBS_SPAN <= L):
-        fail("intruder patrol (s=%d .. s=%d) does not fit the %d unit loop" % (ob["s"], ob["s"] + OBS_SPAN, L))
+    if not (0 <= ob["lo"] < ob["hi"] <= L):
+        fail("intruder patrol (lo=%d .. hi=%d) does not fit the %d unit loop" % (ob["lo"], ob["hi"], L))
     return pts, y
 
 

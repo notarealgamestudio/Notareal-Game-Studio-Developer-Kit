@@ -938,11 +938,12 @@ int main(int argc, char **argv) {
     {
         int p0;
         for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        load_stage(0); reset_level();
+        chk(OBS[0].lo == 1950 && OBS[0].hi == 2150 && OBS[0].lat == -320, "stage 1 has the original jama patrol stretch");
+        chk(obs_pos14 == OBS[0].hi * 14 && !obs_active, "the intruder waits at the high end of its stretch until Dom leaves the start cell");
         begin(0, 0);
-        chk(OBS[0].s0 == 11824 && OBS[0].lat == -320, "stage 1 has its intruder position");
-        chk(obs_s16 > ((OBS[0].s0 - 100) << 4) && obs_s16 < ((OBS[0].s0 + 100) << 4), "the intruder starts near the middle of its stretch of lane");
-        { int s0 = obs_s16; step(0, 10); chk(obs_s16 != s0, "the intruder patrols its stretch of lane while Dom runs"); }
-        ps16 = obs_s16; plat = OBS[0].lat;            /* stand right on the intruder */
+        { int s0 = obs_pos14; step(0, 60); chk(ps16 > (200 << 4) && obs_pos14 != s0, "the intruder patrols its stretch of lane once Dom runs on"); }
+        ps16 = ((obs_pos14 + 7) / 14) << 4; plat = OBS[0].lat;            /* stand right on the intruder */
         step(0, 1);
         chk(reel_t > 0 && state == ST_RUN, "running into the intruder makes Dom stumble, not die");
         plat = 0;                                     /* step out of its lane so the test does not hit it again */

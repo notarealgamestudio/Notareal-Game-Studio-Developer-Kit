@@ -32,15 +32,16 @@ static const int RIVAL_SCORE[NSTAGE][10] = {
     {18000, 16000, 14000, 12000, 10000, 8000, 7000, 6000, 5000, 4000},
     {7000, 6400, 5600, 4800, 4000, 3400, 2800, 2200, 1500, 1200},
 };
-/* the course intruder (the original's "jama" obstacle): one per stage, speed in 16ths of a unit a frame */
-typedef struct { int s0, lat, speed; } obs_def_t;
+/* the course intruder (the original's "jama" obstacle): one per stage: patrol ends lo..hi on the course
+ * (100-unit waypoints), lane lat */
+typedef struct { int lo, hi, lat; } obs_def_t;
 static const obs_def_t OBS[NSTAGE] = {
-    {11824, -320, 24},
-    {10200, 300, 20},
-    {16200, -300, 22},
-    {10200, 320, 24},
-    {19600, -300, 20},
-    {7600, 320, 22}
+    {1950, 2150, -320},
+    {9500, 10900, 300},
+    {15500, 16900, -300},
+    {9500, 10900, 320},
+    {18900, 20300, -300},
+    {6900, 8300, 320}
 };
 /* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */
 

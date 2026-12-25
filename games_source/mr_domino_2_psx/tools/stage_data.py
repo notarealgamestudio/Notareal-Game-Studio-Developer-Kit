@@ -148,11 +148,13 @@ def load(path):
     if sum(1 for t in tl if t["kind"] == "hint") > 1:
         fail("at most one hint tile a stage")
     ob = st["intruder"]
-    for k in ("s", "lat", "speed"):
+    for k in ("lo", "hi", "lat"):
         if not isinstance(ob, dict) or not isint(ob.get(k)):
             fail("intruder.%s must be an integer" % k)
-    if ob["speed"] <= 0:
-        fail("intruder.speed must be positive")
+    if ob["hi"] <= ob["lo"]:
+        fail("intruder.hi must be greater than intruder.lo")
+    if (ob["hi"] - ob["lo"]) % 100 != 0:
+        fail("intruder.hi - intruder.lo must be a multiple of 100 (100-unit waypoints)")
     sc = st.get("scenery", [])
     if not isinstance(sc, list) or len(sc) > 128:
         fail("scenery must be a list of at most 128 static props")
@@ -214,10 +216,11 @@ def emit(stages):
     for st in stages:
         A("    {%s}," % ", ".join(str(r["score"]) for r in st["rivals"]))
     A("};")
-    A("/* the course intruder (the original's \"jama\" obstacle): one per stage, speed in 16ths of a unit a frame */")
-    A("typedef struct { int s0, lat, speed; } obs_def_t;")
+    A("/* the course intruder (the original's \"jama\" obstacle): one per stage: patrol ends lo..hi on the course")
+    A(" * (100-unit waypoints), lane lat */")
+    A("typedef struct { int lo, hi, lat; } obs_def_t;")
     A("static const obs_def_t OBS[NSTAGE] = {")
-    A("    " + ",\n    ".join("{%d, %d, %d}" % (st["intruder"]["s"], st["intruder"]["lat"], st["intruder"]["speed"]) for st in stages))
+    A("    " + ",\n    ".join("{%d, %d, %d}" % (st["intruder"]["lo"], st["intruder"]["hi"], st["intruder"]["lat"]) for st in stages))
     A("};")
     A("/* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */")
     for i, st in enumerate(stages):

@@ -821,6 +821,24 @@ music or movie files):
   the stage 2-6 switch and tile positions in the JSONs (no board origins for those maps), the jama meaning, the
   STAGE06 tile values 6/7/8.
 
+## 31. 2026-12-25 — M3: the real jama patrol in the engine (tenth build)
+
+- `stages/stage01.json` intruder = the original's patrol: `{"lo": 1950, "hi": 2150, "lat": -320}` (the lane lat is
+  still ours). Stages 2-6 keep our stretches as `lo`/`hi` = the old s ± 700 on the same walk.
+- `stage_data.py` validates lo < hi and (hi - lo) % 100 == 0, and emits `obs_def_t { lo, hi, lat }`.
+- `src/main.c` patrol (from the original RAM dumps f10850..f11400 and the 1-frame dumps f10920..f10970): idle at
+  hi; wakes when Dom leaves the start cell (ps >= 200); walks 100-unit legs in 7 steps of 100/7 units, one step
+  every 2 frames (14 frames a leg), the position kept in 1/14 units (leg 1400, step 200) so the shown value
+  rounds like the original (2050, 2036, 2021, 2007, 1993, 1979, 1964, 1950); at each waypoint it waits at least
+  16 frames and until Dom has entered a new 200-unit board cell; it turns around at lo and hi. The hit rule
+  (55 units) and the 60-frame stumble are unchanged.
+- Host tests block 24 updated (lo/hi/lat, idle at hi, patrol after Dom runs on, the hit and the stumble);
+  `node ds/tests/test_domino2.js` 324 pass 0 fail; `stage_data.py --check` OK; `make_track.py --check` OK.
+- PSX build rebuilt and run in pcsx_rearmed (stage 1, inputs of the earlier run, shots 2150..2600): the run starts
+  and plays (shot 2450). The stumble on screen was not seen in these shots.
+- Not verified: the wake threshold (ps >= 200 is our reading of "Dom leaves the start cell"), the exact cell
+  gate (we use ps / 200), the stage 1 lane lat (ours), the jama prop (still the stage's domino prop).
+
 ## 30. 2026-12-25 — M3: stages 2-6 scenery props, scenery rotation checked, the jama patrol measured (ninth build)
 
 - Stages 2-6 scenery: `stages/stage02.json`..`stage06.json` hold `scenery` lists from `overlay_dis.py` props():

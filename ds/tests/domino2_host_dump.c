@@ -208,6 +208,18 @@ int main(int argc, char **argv) {
     chk(rank_stage == 0 && rank_top == 0, "LEFT switches it back to stage 1");
     step(0, 14); press(PAD_TRIANGLE);
     chk(state == ST_OPTIONS, "TRIANGLE leaves the ranking screen");
+    press(PAD_UP);
+    chk(opt_i == 4, "UP from SCORE RANKING wraps to the new OPENING row");
+    press(PAD_CROSS);
+    chk(state == ST_INTRO && timer < 20, "X on OPENING replays the opening cinema");
+    step(0, 12); press(PAD_START);
+    chk(state == ST_OPTIONS && opt_i == 4, "skipping the opening from OPTION goes back to OPTION");
+    press(PAD_CROSS);
+    chk(state == ST_INTRO, "OPENING can be replayed again after the first viewing");
+    step(0, INTRO_LEN + 4);
+    chk(state == ST_OPTIONS && opt_i == 4, "the opening returns to OPTION when it runs out");
+    press(PAD_DOWN);
+    chk(opt_i == 0, "DOWN from OPENING wraps back to SCORE RANKING");
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "START on OPTION returns to the menu with START selected");
 
@@ -617,6 +629,8 @@ int main(int argc, char **argv) {
         chk(strcmp(STAGES[0].gad[4].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
             "every switch has its own name");
         chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1200 && RIVAL_SCORE[4][0] == 18000, "the rival tables hold the ROM's default scores");
+        chk(!strcmp(RIVAL_NAME[0][0], "DOMINO") && !strcmp(RIVAL_NAME[3][9], "CHAIN") && !strcmp(RIVAL_NAME[5][9], "CHAIN"), "the rival names come from the stage JSON, one row a stage");
+        chk(!strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") && STAGES[3].gad[1].required == 0 && STAGES[3].gad[2].required == 1, "the generated switch tables keep their names and required flags");
         chk(rank_for(0, 999) == -1 && rank_for(0, 1000) == 0 && rank_for(0, 1800) == 1, "stage 1 starts at 1000 (TOWN) and 1800 (CITY)");
         { int ok = 1; for (int s = 0; s < NSTAGE; s++) { if (rank_for(s, RANK_THR[s][0] - 1) != -1) ok = 0;
             for (int r = 0; r < 8; r++) if (rank_for(s, RANK_THR[s][r]) != r) ok = 0; if (rank_for(s, 99999) != 7) ok = 0; }

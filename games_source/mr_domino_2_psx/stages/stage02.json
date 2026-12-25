@@ -1,0 +1,116 @@
+{
+  "id": 2,
+  "title": "SHOP TILL YOU DROP",
+  "sub": "GIANT SNACK BOXES AND CANDY JARS",
+  "blurb": ["CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T2",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-2380, -3260, 2480, 3380],
+    "r": 520,
+    "start_x": 0,
+    "rotate_to": [-2330, -2600],
+    "heights": {
+      "mode": "knots",
+      "knots": [[0, 0], [2600, 0], [3300, 300], [6400, 300], [7150, 600], [8950, 600], [9750, 900], [15250, 900], [16400, 1200], [20200, 1200], [20550, 1050], [20800, 1050], [21250, 750], [21650, 0]]
+    }
+  },
+  "assets": {
+    "floor": "FLR2.BIN",
+    "props": "PRP2.BIN",
+    "tex": ["S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN"],
+    "y256": "S2Y.BIN",
+    "y256_x": 832,
+    "char_x": 320,
+    "char_y": 256,
+    "char_tp": 21,
+    "pal": "PAL2.BIN"
+  },
+  "props": {
+    "domino": 13,
+    "pad": 87,
+    "side": 120,
+    "dom_dy": 0
+  },
+  "supply": 130,
+  "tricks": [{
+    "name": "LOLLIPOP SPIN",
+    "s": 3000,
+    "lat": 110,
+    "prop": 39,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "SODA POP",
+    "s": 5600,
+    "lat": 110,
+    "prop": 38,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "CANDY DROP",
+    "s": 8500,
+    "lat": -110,
+    "prop": 31,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "COOKIE CUT",
+    "s": 11200,
+    "lat": -110,
+    "prop": 58,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "JELLY BEAN",
+    "s": 13600,
+    "lat": 110,
+    "prop": 59,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "JAR DROP",
+    "s": 16200,
+    "lat": 110,
+    "prop": 82,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "GUMBALL",
+    "s": 19000,
+    "lat": -110,
+    "prop": 81,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 1400, "lat": 0, "kind": "recover"},
+    {"s": 4200, "lat": -110, "kind": "reset"},
+    {"s": 7000, "lat": 110, "kind": "accel"},
+    {"s": 9800, "lat": 0, "kind": "decel"},
+    {"s": 12500, "lat": -110, "kind": "recover"},
+    {"s": 15200, "lat": 110, "kind": "reset"},
+    {"s": 18000, "lat": 0, "kind": "accel"},
+    {"s": 20300, "lat": 0, "kind": "recover"},
+    {"s": 5000, "lat": 110, "kind": "hint"},
+    {"s": 21200, "lat": -110, "kind": "recover"}
+  ],
+  "intruder": {
+    "s": 10200,
+    "lat": 300,
+    "speed": 20
+  },
+  "ranks": [2000, 4600, 6000, 8000, 12000, 18000, 30000, 40000],
+  "rivals": [
+    {"name": "DOMINO", "score": 8000},
+    {"name": "CHESS", "score": 7200},
+    {"name": "DICE", "score": 6400},
+    {"name": "PAGE1", "score": 5600},
+    {"name": "POKER", "score": 4800},
+    {"name": "B. JACK", "score": 4000},
+    {"name": "TOPPLE", "score": 3200},
+    {"name": "SPINNER", "score": 2800},
+    {"name": "LUCKY", "score": 2500},
+    {"name": "CHAIN", "score": 2200}
+  ]
+}

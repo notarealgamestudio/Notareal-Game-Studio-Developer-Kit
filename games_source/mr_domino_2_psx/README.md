@@ -27,7 +27,8 @@ what is built and what is still open).
 - OPTION: SCORE RANKING (all six stages with LEFT/RIGHT; each stage shows its 10 default rivals from the ROM's
   tables at `0x80072598` plus YOU, 3 rows at a time, UP/DOWN scroll; rival names for stages 2-6 are placeholders) /
   SOUND MIXING (BGM, SE, VOICE bars; the SE bar is live, BGM and VOICE are stored only) / BUTTON ASSIGN (page 1:
-  LEFT/RIGHT picks the lay button ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE; page 2: HOW TO PLAY) / MEMORY CARD
+  LEFT/RIGHT picks the lay button ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE; page 2: HOW TO PLAY) / OPENING
+  (replays the opening cinema; returns to OPTION) / MEMORY CARD
   (CARD 1: SAVE, LOAD, OVER WRITE, FORMAT with an ARE YOU SURE prompt, and the original's messages; "NO MEMORY CARD
   EXISTS IN MEMORY CARD SLOT 1" without a card). X or START picks, TRIANGLE goes back.
 - SELECT CHARACTER: the five real 3D characters (own meshes and DMN animation files), front view on the mat.
@@ -65,8 +66,11 @@ what is built and what is still open).
   `_bu_init`, `_card_read`, `_card_write`, `_card_info`); the host harness uses an in-memory card.
 - The six stages: the real floor tiles, props, texture pages, palettes and character sheet from the owner's disc
   (Stage 2 22112 units with the shelf climb; Stage 3 24416 units with the raised room floor; Stage 4 16000;
-  Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours; the stage cards
-  and switch lists are in `STAGES[6]`, `ST1_GAD`..`ST6_GAD`, `ST1_TILE`..`ST6_TILE`, `OBS[6]` in `src/main.c`.
+  Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours. The stage data
+  lives in `stages/stage01.json`..`stage06.json` (card text, loop, assets, props, tricks, tiles, intruder, ranks,
+  rivals); `tools/make_track.py` builds `src/tracks.h` from the JSON loops and `tools/stage_data.py` builds
+  `src/stages.h` (STAGES, STn_GAD, STn_TILE, OBS, RANK_THR, RIVAL_NAME, RIVAL_SCORE, RANKWORD). Both validate the
+  JSON and both have `--check`, which the host test runs.
 - Stage data, asset loading (textures, palette, floor `FLRn.BIN`, props `PRPn.BIN`, height grid / `T2_Y`..`T6_Y`
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
@@ -114,7 +118,8 @@ hint link, stamina drain, GAME OVER and continues, recover / reset / accel / dec
 fired, per-stage trick counts, optional switches, intruder stumble), the ROM rank ladder and placing, results
 values, the pause menu rows, and a scripted player (`bot_pad`) that clears Stage 1 -> ... -> Stage 6 by firing
 every trick, then the final title with the total kept. It also tests the save block (pack, checksum, unpack), the
-memory-card format/directory/checksums, the card menu (FORMAT -> SAVE -> LOAD), and the CONTINUE flow: 281 checks,
-0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
+memory-card format/directory/checksums, the card menu (FORMAT -> SAVE -> LOAD), the CONTINUE flow, the OPTION
+OPENING replay, and that `src/tracks.h` and `src/stages.h` match the stage JSON files (two generator `--check`
+runs): 291 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
 path. It checks the rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it
 needs.

@@ -1,0 +1,94 @@
+{
+  "id": 6,
+  "title": "NO ONE CAN STOP MR. DOMINO",
+  "sub": "THE ROOFTOPS OF THE TOWN",
+  "blurb": ["RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T6",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-2100, -2100, 2100, 2100],
+    "r": 350,
+    "start_x": 0,
+    "heights": {
+      "mode": "const",
+      "y": 1185
+    }
+  },
+  "assets": {
+    "floor": "STG6\\FLR6.BIN",
+    "props": "STG6\\PRP6.BIN",
+    "tex": ["STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN"],
+    "y256": "STG6\\S6Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "STG6\\PAL6.BIN"
+  },
+  "props": {
+    "domino": 41,
+    "pad": 11,
+    "side": 120,
+    "dom_dy": -23
+  },
+  "supply": 170,
+  "tricks": [{
+    "name": "TAXI HONK",
+    "s": 1500,
+    "lat": 180,
+    "prop": 49,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "SCOOTER ROLL",
+    "s": 5600,
+    "lat": -180,
+    "prop": 29,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "STREET SIGN",
+    "s": 9200,
+    "lat": 180,
+    "prop": 26,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "BUILDING",
+    "s": 12800,
+    "lat": -180,
+    "prop": 112,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 1100, "lat": 0, "kind": "recover"},
+    {"s": 3000, "lat": -180, "kind": "reset"},
+    {"s": 4400, "lat": 180, "kind": "accel"},
+    {"s": 6000, "lat": 0, "kind": "decel"},
+    {"s": 7600, "lat": -180, "kind": "recover"},
+    {"s": 10000, "lat": 180, "kind": "reset"},
+    {"s": 11600, "lat": 0, "kind": "accel"},
+    {"s": 13800, "lat": 0, "kind": "recover"},
+    {"s": 14200, "lat": 0, "kind": "hint"},
+    {"s": 14600, "lat": 0, "kind": "recover"}
+  ],
+  "intruder": {
+    "s": 7600,
+    "lat": 320,
+    "speed": 22
+  },
+  "ranks": [1000, 3000, 5000, 7000, 10000, 20000, 30000, 40000],
+  "rivals": [
+    {"name": "DOMINO", "score": 7000},
+    {"name": "CHESS", "score": 6400},
+    {"name": "DICE", "score": 5600},
+    {"name": "PAGE1", "score": 4800},
+    {"name": "POKER", "score": 4000},
+    {"name": "B. JACK", "score": 3400},
+    {"name": "TOPPLE", "score": 2800},
+    {"name": "SPINNER", "score": 2200},
+    {"name": "LUCKY", "score": 1500},
+    {"name": "CHAIN", "score": 1200}
+  ]
+}

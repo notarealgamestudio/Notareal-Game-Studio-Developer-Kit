@@ -210,54 +210,6 @@ typedef struct { const char *name; int s, lat, prop, refund, required; int armed
 /* floor tiles of a stage: the original's four common kinds plus the hint tile that links one trick's chain to the next */
 typedef struct { int s, lat, kind, used; } tile_t;
 enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL, TK_HINT };
-#define MAXGAD 12
-#define NTILE 10
-#define NSTAGE 6
-/* Stage trick counts follow the original (deep dive §2): 5, 7, 5, 5+2, 8+2, 4 (stage 6's three parts are still one ring).
- * The switch positions are ours until the overlay tables are decoded (RE-1 in the sequel plan). */
-static const gad_t ST1_GAD[] = {   /* Phat Tony's Casino: tricks 1-4 were here before; the 5th is new */
-    {"DICE ROLL", 1600, 200, 6, 70, 1}, {"CHIP TOWER", 5200, -220, 30, 70, 1}, {"LUCKY DICE", 9000, 180, 7, 70, 1},
-    {"HIGH ROLLER", 12800, -200, 8, 70, 1}, {"ROULETTE SPIN", 14200, 150, 10, 70, 1}};
-static const tile_t ST1_TILE[NTILE] = {{1200, 0, TK_RECOVER}, {3200, -120, TK_RESET}, {5400, 120, TK_ACCEL}, {7400, 0, TK_DECEL},
-                                       {9600, -120, TK_RECOVER}, {11800, 120, TK_RESET}, {13600, 0, TK_ACCEL}, {14800, 0, TK_RECOVER},
-                                       {8000, 0, TK_HINT}, {2400, 120, TK_RECOVER}};
-/* Shop Till You Drop: the aisle, the ramps up the shelves and the top shelf */
-static const gad_t ST2_GAD[] = {
-    {"LOLLIPOP SPIN", 3000, 110, 39, 70, 1}, {"SODA POP", 5600, 110, 38, 70, 1}, {"CANDY DROP", 8500, -110, 31, 70, 1},
-    {"COOKIE CUT", 11200, -110, 58, 70, 1}, {"JELLY BEAN", 13600, 110, 59, 70, 1}, {"JAR DROP", 16200, 110, 82, 70, 1},
-    {"GUMBALL", 19000, -110, 81, 70, 1}};
-static const tile_t ST2_TILE[NTILE] = {{1400, 0, TK_RECOVER}, {4200, -110, TK_RESET}, {7000, 110, TK_ACCEL}, {9800, 0, TK_DECEL},
-                                       {12500, -110, TK_RECOVER}, {15200, 110, TK_RESET}, {18000, 0, TK_ACCEL}, {20300, 0, TK_RECOVER},
-                                       {5000, 110, TK_HINT}, {21200, -110, TK_RECOVER}};
-static const gad_t ST3_GAD[] = {   /* Grandpa's in the House: corridor ring, the right room's stairs and raised floor */
-    {"CHAIR TUMBLE", 3000, 110, 176, 70, 1}, {"TABLE TOPPLE", 8900, -110, 177, 70, 1}, {"TOY CAR CRASH", 13500, 110, 249, 70, 1},
-    {"SALT SPILL", 18600, -110, 79, 70, 1}, {"CLOCK WIND", 21400, 110, 175, 70, 1}};
-static const tile_t ST3_TILE[NTILE] = {{1200, 0, TK_RECOVER}, {4300, -110, TK_RESET}, {6800, 110, TK_ACCEL}, {10400, 0, TK_DECEL},
-                                       {12600, -110, TK_RECOVER}, {15400, 110, TK_RESET}, {17800, 0, TK_ACCEL}, {21000, 0, TK_RECOVER},
-                                       {11000, 110, TK_HINT}, {22800, 0, TK_RECOVER}};
-static const gad_t ST4_GAD[] = {   /* Tripping in the Park: 5 required + 2 optional (KITE FLY, FIRE HYDRANT) */
-    {"SKATEBOARD", 1500, 200, 67, 70, 1}, {"KITE FLY", 3400, -200, 69, 70, 0}, {"PICNIC FLIP", 5200, -220, 74, 70, 1},
-    {"FIRE HYDRANT", 7200, 200, 75, 70, 0}, {"PARASOL SPIN", 8800, 180, 119, 70, 1}, {"TREE TOPPLE", 12200, -200, 0, 70, 1},
-    {"BENCH SLIDE", 14400, 200, 68, 70, 1}};
-static const tile_t ST4_TILE[NTILE] = {{1100, 0, TK_RECOVER}, {3000, -120, TK_RESET}, {4600, 120, TK_ACCEL}, {6200, 0, TK_DECEL},
-                                       {8000, -120, TK_RECOVER}, {9800, 120, TK_RESET}, {11600, 0, TK_ACCEL}, {13600, 0, TK_RECOVER},
-                                       {10600, 0, TK_HINT}, {15600, 0, TK_RECOVER}};
-/* Fun Park Massive: 8 required + 2 optional (BALLOON POP, POPCORN CART); the walkways are narrow, so lat stays at +-60 */
-static const gad_t ST5_GAD[] = {
-    {"CAROUSEL SPIN", 2800, 60, 14, 70, 1}, {"FERRIS WHEEL", 4400, 60, 15, 70, 1}, {"BALLOON POP", 5600, 60, 16, 70, 0},
-    {"ROCKET RIDE", 7200, -60, 25, 70, 1}, {"TEA CUPS", 9400, 60, 26, 70, 1}, {"BUMPER CAR", 11600, 60, 30, 70, 1},
-    {"FUN SLIDE", 13600, -60, 31, 70, 1}, {"POPCORN CART", 15000, 60, 27, 70, 0}, {"BIG TOP", 16000, -60, 90, 70, 1},
-    {"ROLLER COASTER", 18200, -60, 91, 70, 1}};
-static const tile_t ST5_TILE[NTILE] = {{1400, 0, TK_RECOVER}, {4000, -60, TK_RESET}, {6200, 60, TK_ACCEL}, {8400, 0, TK_DECEL},
-                                       {10400, -60, TK_RECOVER}, {12800, 60, TK_RESET}, {14800, 0, TK_ACCEL}, {17600, 0, TK_RECOVER},
-                                       {19000, 0, TK_HINT}, {19800, 0, TK_RECOVER}};
-static const gad_t ST6_GAD[] = {   /* No One Can Stop Mr. Domino: the rooftop ring */
-    {"TAXI HONK", 1500, 180, 49, 70, 1}, {"SCOOTER ROLL", 5600, -180, 29, 70, 1}, {"STREET SIGN", 9200, 180, 26, 70, 1},
-    {"BUILDING", 12800, -180, 112, 70, 1}};
-static const tile_t ST6_TILE[NTILE] = {{1100, 0, TK_RECOVER}, {3000, -180, TK_RESET}, {4400, 180, TK_ACCEL}, {6000, 0, TK_DECEL},
-                                       {7600, -180, TK_RECOVER}, {10000, 180, TK_RESET}, {11600, 0, TK_ACCEL}, {13800, 0, TK_RECOVER},
-                                       {14200, 0, TK_HINT}, {14600, 0, TK_RECOVER}};
-#define NGAD_COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
@@ -273,36 +225,13 @@ typedef struct {
     int supply0;                                    /* dominoes he starts the stage with */
     int dom_dy;                                     /* height offset of the domino prop (its model may start above/below its origin) */
 } stage_t;
-static const stage_t STAGES[NSTAGE] = {
-    { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR", "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "THEN BUMP THE FIRST ONE TO START THE CHAIN.",
-      T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
-      { "S10.BIN", "S11.BIN", "S12.BIN", 0, 0 }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN", ST1_GAD, ST1_TILE, NGAD_COUNT(ST1_GAD), 5, 11, 5, 220, 88, 0 },
-    { "SHOP TILL YOU DROP", "GIANT SNACK BOXES AND CANDY JARS", "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
-      { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN", ST2_GAD, ST2_TILE, NGAD_COUNT(ST2_GAD), 7, 13, 87, 120, 130, 0 },
-    { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA", "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
-      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN", ST3_GAD, ST3_TILE, NGAD_COUNT(ST3_GAD), 5, 148, 252, 120, 140, 0 },
-    /* stages 4-6: their assets sit in the disc folders STG4/ STG5/ STG6/ (the disc root directory is full with stages 1-3) */
-    { "TRIPPING IN THE PARK", "A SUNNY WALK ROUND THE PARK", "STROLL THE PARK PATHS PAST THE TREES AND BENCHES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, "STG4\\FLR4.BIN", "STG4\\PRP4.BIN",
-      { "STG4\\S40.BIN", "STG4\\S41.BIN", "STG4\\S42.BIN", "STG4\\S43.BIN", "STG4\\S44.BIN" }, 5, "STG4\\S4Y.BIN", 832, 320, 256, 21, "STG4\\PAL4.BIN", ST4_GAD, ST4_TILE, NGAD_COUNT(ST4_GAD), 5, 6, 123, 120, 150, 205 },
-    { "FUN PARK MASSIVE", "THE RIDES AND THE WALKWAYS", "CLIMB THE AMUSEMENT PARK WALKWAYS PAST THE RIDES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
-      { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN", "STG5\\S54.BIN" }, 5, "STG5\\S5Y.BIN", 832, 320, 256, 21, "STG5\\PAL5.BIN", ST5_GAD, ST5_TILE, NGAD_COUNT(ST5_GAD), 8, 59, 40, 60, 160, 0 },
-    { "NO ONE CAN STOP MR. DOMINO", "THE ROOFTOPS OF THE TOWN", "RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
-      { "STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN" }, 4, "STG6\\S6Y.BIN", 320, 832, 0, 13, "STG6\\PAL6.BIN", ST6_GAD, ST6_TILE, NGAD_COUNT(ST6_GAD), 4, 41, 11, 120, 170, -23 },
-};
+#include "stages.h"
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
  * stumble for a second when he runs into it.  Positions are ours until the overlay tables are decoded; the props
  * are the stage's own domino prop for now. */
-typedef struct { int s0, lat, speed; } obs_def_t;      /* speed in 16ths of a unit a frame */
 #define OBS_SPAN 700
 #define OBS_HIT 55
 #define REEL_LEN 60
-static const obs_def_t OBS[NSTAGE] = {
-    {6800, -320, 24}, {10200, 300, 20}, {16200, -300, 22}, {10200, 320, 24}, {19600, -300, 20}, {7600, 320, 22}};
 static int obs_s16, obs_dir, reel_t;
 static int stage;                 /* 0 = Phat Tony's Casino, 1 = Shop Till You Drop, 2 = grandpa's house, 3 = the park, 4 = the amusement park, 5 = the town rooftop */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
@@ -386,6 +315,7 @@ static int have_save;        /* a save is loaded on the memory card: CONTINUE sh
 static int pause_i;          /* pause menu row: 0 RESUME, 1 RESTART, 2 RETIRE */
 #define PAUSE_ROWS 3
 static int intro_done;       /* the opening cinematic plays once per boot, after the title */
+static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was replayed from OPTION -> OPENING */
 static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll + stage, SOUND MIXING */
 static int cut_g, cut_t;     /* the little trick cutscene: which switch fired, and its frame */
 #define CUT_LEN 110          /* how long a trick cutscene holds the chain */
@@ -399,33 +329,15 @@ static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIER
 static const char *const CTAG[5] = {"THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
                                     "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS"};
 static const char *const CORD[10] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"};
-/* the original's rank ladder (deep dive §2.1) and its 6 stages x 8 score thresholds, decoded from the ROM at
- * 0x800734C4; the names are the ROM's own (0x80073440).  rank_for() returns 0 (TOWN) .. 7 (UNIVERSE) or -1. */
-static const char *const RANKWORD[8] = {"TOWN", "CITY", "COUNTY", "COUNTRY", "U.S.", "WORLD", "EARTH", "UNIVERSE"};
-static const int RANK_THR[NSTAGE][8] = {
-    {1000, 1800, 3000, 5000, 8000, 12000, 15000, 25000},
-    {2000, 4600, 6000, 8000, 12000, 18000, 30000, 40000},
-    {2000, 2800, 4000, 6000, 8000, 13000, 18000, 28000},
-    {1800, 3000, 5000, 7000, 9000, 20000, 30000, 40000},
-    {3000, 5000, 8000, 18000, 28000, 42000, 60000, 70000},
-    {1000, 3000, 5000, 7000, 10000, 20000, 30000, 40000},
-};
+/* the original's rank ladder (deep dive §2.1): RANKWORD and RANK_THR (6 x 8, decoded from the ROM at 0x800734C4)
+ * come from stages.h (generated from the stage JSON).  rank_for() returns 0 (TOWN) .. 7 (UNIVERSE) or -1. */
 static int rank_for(int st, int s) {
     int r = -1;
     for (int i = 0; i < 8; i++) if (s >= RANK_THR[st][i]) r = i;
     return r;
 }
-/* the default rival tables the original ships in the EXE (0x80072598): 10 scores per stage.  The first six rival
- * names are the ones the original's ranking screen shows for stage 1; the rest are placeholders until RE-3. */
-static const int RIVAL_SCORE[NSTAGE][10] = {
-    {5000, 4200, 3600, 3000, 2600, 2200, 1800, 1600, 1400, 1200},
-    {8000, 7200, 6400, 5600, 4800, 4000, 3200, 2800, 2500, 2200},
-    {6000, 5500, 5000, 4500, 4000, 3500, 3000, 2800, 2600, 2400},
-    {7000, 6400, 5800, 5200, 4800, 4200, 3600, 3000, 2500, 2000},
-    {18000, 16000, 14000, 12000, 10000, 8000, 7000, 6000, 5000, 4000},
-    {7000, 6400, 5600, 4800, 4000, 3400, 2800, 2200, 1500, 1200},
-};
-static const char *const RIVAL_NAME[10] = {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"};
+/* the default rival tables (RIVAL_SCORE from the ROM's 0x80072598, RIVAL_NAME: the first six names are the ones the
+ * original's ranking screen shows for stage 1, the rest are ours) come from stages.h (generated from the stage JSON). */
 /* placing on the results screen: 1 + the rivals of this stage that scored more than us */
 static int placing(int s) {
     int p = 1;
@@ -1306,11 +1218,11 @@ static void hud(void) {
         break;
     }
     case ST_OPTIONS: {
-        static const char *IT[4] = {"SCORE RANKING", "SOUND MIXING", "BUTTON ASSIGN", "MEMORY CARD"};
-        static const int OC[4][3] = {{150, 220, 120}, {255, 222, 80}, {255, 150, 60}, {250, 100, 100}};
+        static const char *IT[5] = {"SCORE RANKING", "SOUND MIXING", "BUTTON ASSIGN", "MEMORY CARD", "OPENING"};
+        static const int OC[5][3] = {{150, 220, 120}, {255, 222, 80}, {255, 150, 60}, {250, 100, 100}, {200, 180, 250}};
         big_text_c(10, 2, "OPTION", 96, 180, 250);
-        for (int i = 0; i < 4; i++) {
-            int y = 82 + i * 24, on = i == opt_i;
+        for (int i = 0; i < 5; i++) {
+            int y = 70 + i * 24, on = i == opt_i;
             if (on) {
                 int x = (SW - big_w(IT[i], 2)) / 2;
                 big_text(x, y, 2, IT[i], OC[i][0], OC[i][1], OC[i][2]);
@@ -1323,7 +1235,7 @@ static void hud(void) {
     case ST_RANKING: {
         /* the original's stage ranking screen: the stage's 10 default rivals plus YOU, three rows shown and scrolled */
         rank_t re[11];
-        for (int i = 0; i < 10; i++) { re[i].n = RIVAL_NAME[i]; re[i].s = RIVAL_SCORE[rank_stage][i]; re[i].me = 0; }
+        for (int i = 0; i < 10; i++) { re[i].n = RIVAL_NAME[rank_stage][i]; re[i].s = RIVAL_SCORE[rank_stage][i]; re[i].me = 0; }
         re[10].n = "YOU"; re[10].s = stage_best[rank_stage]; re[10].me = 1;
         for (int i = 1; i < 11; i++) { int j = i; while (j > 0 && re[j].s > re[j - 1].s) { rank_t t2 = re[j]; re[j] = re[j - 1]; re[j - 1] = t2; j--; } }
         sprintf(b, "STAGE %d RANKING", rank_stage + 1); big_text_c(10, 2, b, 150, 220, 120);
@@ -1553,8 +1465,11 @@ static void game_frame(void) {
         }
         break;
     case ST_INTRO:
-        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) { state = ST_MENU; menu_i = 0; timer = 0; }
-        else if (timer >= INTRO_LEN) { state = ST_MENU; menu_i = 0; timer = 0; }
+        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
+            state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
+        } else if (timer >= INTRO_LEN) {
+            state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
+        }
         break;
     case ST_MENU:
         if (PRESSED(PAD_UP)) { menu_next(-1); se_play(SE_MOVE); }
@@ -1574,15 +1489,16 @@ static void game_frame(void) {
         }
         break;
     case ST_OPTIONS:
-        if (PRESSED(PAD_UP)) { opt_i = (opt_i + 3) % 4; se_play(SE_MOVE); }
-        if (PRESSED(PAD_DOWN)) { opt_i = (opt_i + 1) % 4; se_play(SE_MOVE); }
+        if (PRESSED(PAD_UP)) { opt_i = (opt_i + 4) % 5; se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { opt_i = (opt_i + 1) % 5; se_play(SE_MOVE); }
         if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; se_play(SE_BACK); }
         else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
             se_play(SE_OK);
             if (opt_i == 0) { rank_top = 0; rank_stage = 0; state = ST_RANKING; timer = 0; }
             else if (opt_i == 1) { sound_i = 0; state = ST_SOUND; timer = 0; }
             else if (opt_i == 2) { state = ST_HOWTO; howto_page = 0; timer = 0; }
-            else { mc_sel = 0; mc_confirm = 0; mc_refresh(); state = ST_MEMCARD; timer = 0; }
+            else if (opt_i == 3) { mc_sel = 0; mc_confirm = 0; mc_refresh(); state = ST_MEMCARD; timer = 0; }
+            else { intro_ret = 1; state = ST_INTRO; timer = 0; }      /* OPENING: replay the opening cinema */
         }
         break;
     case ST_RANKING:
@@ -1744,7 +1660,7 @@ static void game_init(void) {
     load_character_anim(0);
     load_stage(0);                                 /* Phat Tony's Casino first */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
-    continues = 0; intro_done = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
+    continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
     unlocked[0] = 1; unlocked[1] = 1; unlocked[2] = unlocked[3] = unlocked[4] = 0;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }

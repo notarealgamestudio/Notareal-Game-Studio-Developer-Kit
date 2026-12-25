@@ -1,3 +1,12 @@
+## 2026-12-25 — Freebuff — Mr. Domino 2: M1 stage JSON + generators, OPTION OPENING row (third build)
+
+- Owner: continue the sequel plan, add the stage JSON and generator, then the next milestones; keep host tests green and push.
+- M1 data foundation: `games_source/mr_domino_2_psx/stages/stage01.json`..`stage06.json` now hold all stage data (card text, loop, assets, props, supply, switches, tiles, intruder, ranks, rivals). `tools/make_track.py` reads the JSON loops (and checks positions fit the loop) to write `src/tracks.h` (same output as before); new `tools/stage_data.py` validates the JSON and writes `src/stages.h` (RANKWORD, RANK_THR, RIVAL_NAME per stage, RIVAL_SCORE, OBS, STn_GAD, STn_TILE, STAGES). Both have `--check`; `main.c` no longer holds any stage table.
+- Tests: `ds/tests/test_domino2.js` runs both `--check`s; harness adds two table checks (rival names per stage, generated switch names/flags): 291 pass, 0 fail.
+- M4 slice: OPTION fifth row `OPENING` replays the opening cinema and returns to OPTION on skip or end (`intro_ret`); 6 new host checks. Seen in pcsx_rearmed: OPTION with five rows, OPENING selected, opening replaying.
+- ROM rebuilt: ISO 7,970,928 B, md5 e645002e29edbdcc5f5746d2e2b283bf, EXE 505,856 B; private copy and its README updated. Docs: sequel plan §0.1, plan §24, README, nrknowledge `domino2-stage-json`, WP-9.1 notes + taskboard.
+- Not done: attract loop on the title, name entry, real switch/tile placements (RE-1), stage mechanics, camera, character intruders, music (XA), movies (STR), seven new stages, editor.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: sequel plan started in the engine (rules, ranks, unlocks, save, memory card)
 
 - Owner: "okay implements all your plans". First slice of the sequel plan in code: every item that needs no new art, music, movie or editor work. The rest is listed in the plan's new §0 status.

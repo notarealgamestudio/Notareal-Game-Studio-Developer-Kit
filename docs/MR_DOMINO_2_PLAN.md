@@ -657,3 +657,26 @@ music or movie files):
 - Still open from the plan: stage JSON + generator, real placements/mechanics/three-part Stage 6, palettes,
   camera, music (XA) and movies (STR), seven new stages, endings/staff, editor and tools. All listed in the
   sequel plan's new §0 status.
+
+## 24. 2026-12-25 — M1 data foundation: stage JSON + generators; OPENING row in OPTION (third build)
+
+- Stage data moved out of `src/main.c` into `games_source/mr_domino_2_psx/stages/stage01.json`..`stage06.json`:
+  title, subtitle, blurb, loop (rounded_rect or waypoints, rotate_to, heights none/knots/list/const), asset file
+  names and placement, prop indices, supply, trick switches, 10 tiles, intruder, 8 rank thresholds, 10 rivals
+  (name + score each).
+- `tools/make_track.py` now builds `src/tracks.h` from the JSON loops; it also checks that every trick, tile and
+  the intruder patrol sits inside the loop. Regenerated tracks.h is byte-identical to the old one below its header.
+- New `tools/stage_data.py`: validates the JSON (font-safe text lengths, 8.3 asset names, switch/tile/rival/rank
+  counts, one or more required tricks, rising ranks, descending rival scores, rival name lengths) and writes
+  `src/stages.h` (NSTAGE, MAXGAD, NTILE, RANKWORD, RANK_THR, RIVAL_NAME[NSTAGE][10], RIVAL_SCORE, obs_def_t + OBS,
+  STn_GAD, STn_TILE, STAGES). Both tools take `--check`.
+- `main.c`: the hand-written switch/tile/STAGES/OBS/rank/rival tables are gone; it includes stages.h after the
+  `stage_t` typedef, and the ranking screen reads `RIVAL_NAME[rank_stage][i]`.
+- Tests: `ds/tests/test_domino2.js` runs `make_track.py --check` and `stage_data.py --check`; harness gains two
+  checks (rival names per stage, generated switch names/required flags) -> 291 pass, 0 fail.
+- M4 slice: OPTION has a fifth row `OPENING` (purple). X replays the in-engine opening cinema; skip or end returns to
+  OPTION (`intro_ret`). Host checks: wrap UP/DOWN to and from OPENING, replay, skip back to OPTION, replay again,
+  timeout back to OPTION. Seen in pcsx_rearmed (OPTION with five rows and OPENING selected; the opening replaying).
+- ROM: ISO 7,970,928 B, md5 e645002e29edbdcc5f5746d2e2b283bf, EXE 505,856 B; private copy + README updated.
+- Still open, in the plan's §0.1 "Next" list: S3 real placements, S5 mechanics, S6 camera, R7 character intruders,
+  F1 attract loop, F2 name entry, M5 audio, M6 movies, M7 tools, M8 seven new stages.

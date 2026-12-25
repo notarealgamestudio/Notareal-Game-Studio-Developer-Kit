@@ -1,0 +1,100 @@
+{
+  "id": 1,
+  "title": "PHAT TONY'S CASINO",
+  "sub": "THE HIGH ROLLER FLOOR",
+  "blurb": ["LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T1",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-1450, -2825, 2100, 2100],
+    "r": 700,
+    "start_x": 0,
+    "heights": {
+      "mode": "none"
+    }
+  },
+  "assets": {
+    "floor": "FLR1.BIN",
+    "props": "PRP1.BIN",
+    "tex": ["S10.BIN", "S11.BIN", "S12.BIN"],
+    "y256": "S1Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "PAL1.BIN"
+  },
+  "props": {
+    "domino": 11,
+    "pad": 5,
+    "side": 220,
+    "dom_dy": 0
+  },
+  "supply": 88,
+  "tricks": [{
+    "name": "DICE ROLL",
+    "s": 1600,
+    "lat": 200,
+    "prop": 6,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "CHIP TOWER",
+    "s": 5200,
+    "lat": -220,
+    "prop": 30,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "LUCKY DICE",
+    "s": 9000,
+    "lat": 180,
+    "prop": 7,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "HIGH ROLLER",
+    "s": 12800,
+    "lat": -200,
+    "prop": 8,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "ROULETTE SPIN",
+    "s": 14200,
+    "lat": 150,
+    "prop": 10,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 1200, "lat": 0, "kind": "recover"},
+    {"s": 3200, "lat": -120, "kind": "reset"},
+    {"s": 5400, "lat": 120, "kind": "accel"},
+    {"s": 7400, "lat": 0, "kind": "decel"},
+    {"s": 9600, "lat": -120, "kind": "recover"},
+    {"s": 11800, "lat": 120, "kind": "reset"},
+    {"s": 13600, "lat": 0, "kind": "accel"},
+    {"s": 14800, "lat": 0, "kind": "recover"},
+    {"s": 8000, "lat": 0, "kind": "hint"},
+    {"s": 2400, "lat": 120, "kind": "recover"}
+  ],
+  "intruder": {
+    "s": 6800,
+    "lat": -320,
+    "speed": 24
+  },
+  "ranks": [1000, 1800, 3000, 5000, 8000, 12000, 15000, 25000],
+  "rivals": [
+    {"name": "DOMINO", "score": 5000},
+    {"name": "CHESS", "score": 4200},
+    {"name": "DICE", "score": 3600},
+    {"name": "PAGE1", "score": 3000},
+    {"name": "POKER", "score": 2600},
+    {"name": "B. JACK", "score": 2200},
+    {"name": "TOPPLE", "score": 1800},
+    {"name": "SPINNER", "score": 1600},
+    {"name": "LUCKY", "score": 1400},
+    {"name": "CHAIN", "score": 1200}
+  ]
+}

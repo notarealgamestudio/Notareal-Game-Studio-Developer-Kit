@@ -31,6 +31,27 @@ track production, engine players), T1-T4/T6/T7 (manifest build, art/model writer
 editor, emulator scripts, performance), M8 the seven new stages, M9 endings/staff/balance, M10 the RG DS Plus
 playthrough.
 
+### 0.1 Second update (25 December 2026, same day): M1 data foundation
+
+- Stage data moved out of `main.c` into `stages/stage01.json`..`stage06.json`: card text, loop (rect or waypoints,
+  rotate_to, height knots/list/const), CD asset names, VRAM/character-sheet placement, prop indices, supply, trick
+  switches (name, s, lat, prop, refund, required), 10 floor tiles (kind recover/reset/accel/decel/hint), intruder,
+  8 rank thresholds and the 10 rivals (name + score per stage).
+- `tools/make_track.py` now reads the JSON loops (and checks that tricks, tiles and the intruder patrol fit on the
+  loop) and writes `src/tracks.h`; the regenerated tracks.h is identical to the old one apart from its header line.
+- New `tools/stage_data.py` validates every field (text the 5x7 block font can draw, 8.3 asset names, counts,
+  required flag, rising ranks, descending rivals) and writes `src/stages.h`: NSTAGE/MAXGAD/NTILE, RANKWORD,
+  RANK_THR, RIVAL_NAME[NSTAGE][10] (one row a stage), RIVAL_SCORE, OBS, STn_GAD, STn_TILE and STAGES. Both tools
+  have `--check`; `ds/tests/test_domino2.js` runs both, and the harness checks rival names and switch flags.
+- `main.c` keeps only the types (`gad_t`, `tile_t`, `stage_t`) and `#include "stages.h"`; the ranking screen uses
+  `RIVAL_NAME[rank_stage][i]`. Host test 291 pass, 0 fail.
+- M4 slice: OPTION gained the `OPENING` row (fifth row, purple): X replays the in-engine opening cinema and returns
+  to OPTION on skip or at its end. Seen in pcsx_rearmed (OPTION with five rows, OPENING selected, the opening
+  replaying). The title attract loop is still open.
+- ROM rebuilt: ISO 7,970,928 B, md5 e645002e29edbdcc5f5746d2e2b283bf, EXE 505,856 B; private copy updated.
+- Next: S3 (decode real switch/tile positions, RE-1 overlay tool), S5 stage mechanics, S6 camera, R7 character
+  intruders, F2 name entry, then audio (M5) and movies (M6) spikes.
+
 ---
 
 ## 1. Where the build is now (25 December 2026)

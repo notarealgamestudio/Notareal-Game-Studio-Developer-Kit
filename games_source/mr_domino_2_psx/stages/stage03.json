@@ -1,0 +1,102 @@
+{
+  "id": 3,
+  "title": "GRANDPA'S IN THE HOUSE",
+  "sub": "THE ROOMS, THE STAIRS AND GRANDPA",
+  "blurb": ["RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T3",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-2450, -4300, 1800, 4250],
+    "r": 700,
+    "start_x": 0,
+    "rotate_to": [-2450, -3000],
+    "heights": {
+      "mode": "knots",
+      "knots": [[0, 0], [11550, 0], [12060, 200], [17060, 200], [17470, 0]]
+    }
+  },
+  "assets": {
+    "floor": "FLR3.BIN",
+    "props": "PRP3.BIN",
+    "tex": ["S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN"],
+    "y256": "S3Y.BIN",
+    "y256_x": 832,
+    "char_x": 320,
+    "char_y": 256,
+    "char_tp": 21,
+    "pal": "PAL3.BIN"
+  },
+  "props": {
+    "domino": 148,
+    "pad": 252,
+    "side": 120,
+    "dom_dy": 0
+  },
+  "supply": 140,
+  "tricks": [{
+    "name": "CHAIR TUMBLE",
+    "s": 3000,
+    "lat": 110,
+    "prop": 176,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "TABLE TOPPLE",
+    "s": 8900,
+    "lat": -110,
+    "prop": 177,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "TOY CAR CRASH",
+    "s": 13500,
+    "lat": 110,
+    "prop": 249,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "SALT SPILL",
+    "s": 18600,
+    "lat": -110,
+    "prop": 79,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "CLOCK WIND",
+    "s": 21400,
+    "lat": 110,
+    "prop": 175,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 1200, "lat": 0, "kind": "recover"},
+    {"s": 4300, "lat": -110, "kind": "reset"},
+    {"s": 6800, "lat": 110, "kind": "accel"},
+    {"s": 10400, "lat": 0, "kind": "decel"},
+    {"s": 12600, "lat": -110, "kind": "recover"},
+    {"s": 15400, "lat": 110, "kind": "reset"},
+    {"s": 17800, "lat": 0, "kind": "accel"},
+    {"s": 21000, "lat": 0, "kind": "recover"},
+    {"s": 11000, "lat": 110, "kind": "hint"},
+    {"s": 22800, "lat": 0, "kind": "recover"}
+  ],
+  "intruder": {
+    "s": 16200,
+    "lat": -300,
+    "speed": 22
+  },
+  "ranks": [2000, 2800, 4000, 6000, 8000, 13000, 18000, 28000],
+  "rivals": [
+    {"name": "DOMINO", "score": 6000},
+    {"name": "CHESS", "score": 5500},
+    {"name": "DICE", "score": 5000},
+    {"name": "PAGE1", "score": 4500},
+    {"name": "POKER", "score": 4000},
+    {"name": "B. JACK", "score": 3500},
+    {"name": "TOPPLE", "score": 3000},
+    {"name": "SPINNER", "score": 2800},
+    {"name": "LUCKY", "score": 2600},
+    {"name": "CHAIN", "score": 2400}
+  ]
+}

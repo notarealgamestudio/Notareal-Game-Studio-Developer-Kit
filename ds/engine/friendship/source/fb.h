@@ -7,6 +7,12 @@
 #include <nds.h>
 
 // ---- sound (ds/engine/arm7 mailbox, snd.c)
+void snd_sample_ch(int ch, const void *data, u32 bytes, int fmt, int hz, int vol, int pan, int loop);
+void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
+void snd_noise_ch(int ch, int hz, int vol, int pan);
+void snd_vol(int ch, int vol);
+void snd_pitch(int ch, int hz);
+void snd_stop(int ch);
 void snd_enable(void);
 int snd_play_sample(const void *data, int fmt, u32 bytes, int hz, int vol, int pan, int loop, int lp);
 int snd_play_psg(int duty, int hz, int vol, int pan);
@@ -172,7 +178,8 @@ enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_CO
 void sfx(int kind);
 void sfx_tick(void);
 
-// ---- music (gfx.c PSG sequencer: one short tune per district)
+// ---- music (music.c sample sequencer: lo-fi bedroom pop / hyperpop, one song per district)
+void fb_music_boot(void);
 void fb_music(int tune);
 void fb_music_tick(void);
 extern int fb_music_tune;

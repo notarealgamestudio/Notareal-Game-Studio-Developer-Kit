@@ -66,7 +66,7 @@ static int title_screen(void)
 {
     int t = 0, sel = 0, has_save = fb_save_exists();
     int n = 1;
-    fb_music(1);                       // hyperpop title loop (continues through the creator)
+    fb_music(1);                       // title song = TOWN SQUARE (continues through the creator)
     while (1) {
         input_scan();
         u32 kd = keys_down();
@@ -124,6 +124,7 @@ int main(void)
     glLoadIdentity();
     gluPerspective(48, 256.0 / 192.0, 0.05, 40);
 
+    fb_music_boot();                   // render the drum kit and the loop instruments once
     fb_game_new();
     world_boot();
     while (1) {

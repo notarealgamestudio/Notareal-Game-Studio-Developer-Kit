@@ -403,3 +403,12 @@ Owner: the 3D ROM played ICW's music and was an ICW reskin; it now has its own s
 - **ICW removal:** `main.c` boots the NOTAREAL logo, the title card and the world loop only; `world.c` handles K_STUDIO/K_LOCKED doors only; `player_look()` replaces `cast_look`; `cast.c` and the other old ICW modules are not linked. ROM 1,917,552 -> 489,072 B, md5 `d3704d910e7db20d6b07545cdb2d3047`.
 - **Seen in headless DeSmuME** (`/tmp/music_test.py` MUSIC TEST OK, `/tmp/radio_auto_test.py` RADIO AUTO TEST OK, `/tmp/save_test3.py` SAVE2 TEST OK): phonk track 1 on boot, radio toggle on/off with sample commands sent to the ARM7, radio auto-on after leaving the Crypt Studio, save screen working. Screens `ds/artifacts/memphis_sigil/screens/north_music_*.png`, `north_pause_radio_*.png`, `north_radio_*.png`.
 - **Not verified:** sound by ear (volume 0), real hardware/DraStic, tracks 2..4 in their districts, SD save files `/memphis_save*.bin`.
+
+### North Memphis phonk upgrade and 26 December pack (26 Dec 2026, later session)
+
+Owner: Memphis Sigil is supposed to have 90s Memphis phonk music; Friendship Bracelets hyperpop / lo-fi bedroom pop; the FB touch controls still changed the audio.
+
+- **`phonk.c` rewrite:** the 808 bass was silent in the first pass (row 7 velocities zero); now active with per-track decay. Each track is a 32-step super-bar (16-step A bar + 16-step B answer, `bn2`/`mel2`, `sizeof(Phonk)` 204, `SONGS` 0x3fc), with 808 kick/snare/hats/rim/cowbell hooks and a Crypt Keys melody on eerie voices (MINOR PIANO, HAUNTED ORGAN, DETUNED BELLS, VINYL KEYS, CHAPEL CHOIR; HYDE PARK uses bells). Tape hiss bed rendered at boot (2048 B, channel 15, volume 22) plays under all phonk tracks and stops in `song_stop` (now stops channels 0..15). Tracks: NORTH MEMPHIS 86 BPM (title), SMOKEY CITY 78, FRAYSER 84, RALEIGH 94, HYDE PARK 70. Radio unchanged.
+- **Seen:** `/tmp/music_test.py` MUSIC TEST OK, `/tmp/radio_auto_test.py` RADIO AUTO TEST OK, `/tmp/phonk_check.py` PHONK CHECK OK (hiss rms 6.95 peak 33, SAMPLE ch 7 808 bass present, hiss on ch 15 at restart, all 5 tracks send kick/snare/hats/bass/melody).
+- **Delivered:** `ds/artifacts/memphis_sigil/north_memphis.nds` 489,072 B md5 `abbf03be72b7354377e4618e68d66e1f`, copies in `downloads/ROMs_2026-12-12/roms/NDS/` and the new pack `downloads/Notareal_ROMs_all_updated_2026-12-26.zip` (9,929,883 B, md5 `56aa6edcf581be0ed8bc4f228a19e11b`).
+- **Not verified:** sound by ear (volume 0), real hardware/DraStic, mix balance of hiss and 808 bass against SFX.

@@ -1,4 +1,16 @@
-# ROM pack (24 December 2026): `Notareal_ROMs_all_updated_2026-12-24.zip`
+# ROM pack (26 December 2026): `Notareal_ROMs_all_updated_2026-12-26.zip`
+
+9,929,883 B, md5 `56aa6edcf581be0ed8bc4f228a19e11b`, same `roms/<console>` layout (32 ROM files: one more than the 24 December pack - `Memphis Sigil - North Memphis.nds` is in this pack for the first time), fresh `README.txt`. `unzip -tq` OK.
+
+New and updated files in this pack:
+
+- `roms/NDS/Friendship Bracelets.nds` - **FB-13**, 525,188 B, md5 `4ded1b48619c75b3d2d72d0ab62275e0`. The 15 and 24 December packs and the `downloads/ROMs_2026-12-12` folder held the old 12 December ROM (252,804 B, md5 `cc3f3abd5311b2206566b0a218fafdeb`, the old `bracelet` engine) with the touch-control audio bug and the old beep tune; FB-11 and FB-12 were never delivered. That is why nothing seemed fixed. FB-13 has a new sampled soundtrack rendered at boot (`source/music.c`): 8-bit PCM drums (soft/pop kick, soft snare, clap, muffled/bright hats, open hat, rim, shaker, bell, vinyl crackle loop) and five looped waves (keys, pad, saw, vox, sub) on sample channels 0-10. Eight original songs mapped to the districts: lo-fi bedroom pop in Town Square (84 BPM), Galleries (76), Seaside (96), History Quarter (72) and Gem Row (100); hyperpop in Shopping Street (150), Boutiques (156) and Mall Hall (160); the title plays the Town Square song. Sound effects moved to sample channels 11/15 and PSG channels 12-13, away from the music channels; headless probe: taps in the title and the town send no PSG, noise or effect commands. FB-12 (frame rate, distinct faces and people) is included. Not heard by ear (headless DeSmuME at volume 0).
+- `roms/NDS/Memphis Sigil - North Memphis.nds` - **NEW in this pack**, 489,072 B, md5 `abbf03be72b7354377e4618e68d66e1f`. The 3D North Memphis open world (`Memphis Sigil - The Hollow.nds` is the old top-down story ROM; `Memphis Sigil.nds` is the 2D music game). It has the Crypt Studio behind the red door, the 90s Memphis phonk soundtrack and the street radio. MS-7 adds the phonk score: five tracks from the Crypt Studio 808 kit at 78-94 BPM (title 86 BPM), 808 bass, cowbell/rim hooks, two-bar phrases (A bar + B answer), eerie keys (organ, detuned bells, vinyl keys, choir) and a tape hiss bed on channel 15. No ICW music or ICW modules. Not heard by ear (headless DeSmuME at volume 0).
+- `roms/NDS/Memphis Sigil.nds` - 2D Memphis Sigil, rebuilt from current source, 350,832 B, md5 `26b1b861de9fc95dc66ffb36cb46b45b`.
+
+Every other file is the same as in the 24 December pack, byte for byte. None of these ROMs was tried on the RG DS Plus or in DraStic here.
+
+## Previous pack (24 December 2026): `Notareal_ROMs_all_updated_2026-12-24.zip`
 
 9,717,090 B, md5 `ff772c03`, same `roms/<console>` layout (31 ROM files: one more than the 15 December pack), fresh `README.txt`.
 

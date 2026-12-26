@@ -31,23 +31,62 @@ __attribute__((used)) volatile int dbg_mode, dbg_x, dbg_z, dbg_room, dbg_beat, d
 __attribute__((used)) volatile int dbg_incar, dbg_dialog, dbg_script, dbg_pause, dbg_card, dbg_cardn, dbg_end, dbg_flend, dbg_arcade, dbg_arcsel;
 __attribute__((used)) volatile int dbg_frames, dbg_vbl, dbg_keys, dbg_touch, dbg_song, dbg_mnotes, dbg_save, dbg_svram, dbg_mh, dbg_arcscore;
 __attribute__((used)) volatile int dbg_hi0, dbg_hi1, dbg_hi2, dbg_px, dbg_py, dbg_ix, dbg_iz, dbg_nearcar, dbg_near_door, dbg_roomdoor;
+/* frame profiler (timer 0, 64x prescaler: 8756 ticks = 1 DS vblank at 59.8 Hz) */
+__attribute__((used)) volatile unsigned dbg_pt_upd, dbg_pt_ren, dbg_pt_pres, dbg_pt_gr, dbg_pt_pr, dbg_pt_bl, dbg_pt_ac;
+__attribute__((used)) volatile unsigned dbg_pt_mus, dbg_pt_dlg, dbg_pt_out, dbg_pt_wld, dbg_pt_sto, dbg_pt_ped, dbg_pt_car, dbg_pt_hfr, dbg_pt_pnl, dbg_pt_rd, dbg_pt_cp;
 
 /* ---- sound: 60 Hz music/blip tick, blips on PSG 12-13 (music owns 8-11 and noise 14) ---- */
 static void blip_tick(void)
 {
     for (int c = 12; c < 14; c++) if (blip_until[c] && vbl_count >= blip_until[c]) { snd_stop(c); blip_until[c] = 0; }
 }
+static void panel_draw(void);
+static unsigned panel_hash(void);
+#ifdef STORE_DS_GL
+static u16 panel_base[256 * 192] __attribute__((aligned(8)));
+static unsigned panel_last_h;
+#endif
 pix_t *h_frame(void)
 {
 
     int d = vbl_count - last_audio_vbl; last_audio_vbl = vbl_count; if (d < 1) d = 1; if (d > 8) d = 8;
+#ifdef STORE_DS_GL
+    unsigned hf0 = G_TNOW();
+#endif
     mus_tick(d); blip_tick();
+#ifdef STORE_DS_GL
+    dbg_pt_mus = (unsigned short)(G_TNOW() - hf0); hf0 = G_TNOW();
+#endif
+#ifdef STORE_DS_GL
+    /* DS hardware-3D build: the top screen is the 3D layer; fb is the lower-screen bitmap. Draw the touch panel
+     * first here, then render()/ds_hook() put the game overlays (dialog, title, pause, arcade) on top of it. */
+    fb = bot_frame;
+    if (!arc_state)
+    {   /* redraw the touch panel + map only when its content changes; otherwise copy the cached panel so overlays
+         * (dialog, title, pause, messages) draw on top of it without the cost of repainting every frame */
+        unsigned h = panel_hash();
+#ifdef STORE_DS_GL
+        unsigned hf1 = G_TNOW();
+#endif
+        if (panel_last_h != h) { panel_draw(); panel_last_h = h; dbg_pt_pnl = (unsigned short)(G_TNOW() - hf1); hf1 = G_TNOW(); dmaCopy(bot_frame, panel_base, sizeof bot_frame); dbg_pt_rd = (unsigned short)(G_TNOW() - hf1); }
+        else { dmaCopy(panel_base, bot_frame, sizeof bot_frame); dbg_pt_rd = (unsigned short)(G_TNOW() - hf1); dbg_pt_pnl = 0; }
+        dbg_pt_cp = (unsigned short)(G_TNOW() - hf1);
+    }
+    else panel_last_h = 0;
+    dbg_pt_hfr = (unsigned short)(G_TNOW() - hf0);
+#else
     fb = top_frame;
+#endif
     return fb;
 }
 int h_steps(void)
 {
-    int d = vbl_count - last_step_vbl; last_step_vbl = vbl_count; if (d < 1) d = 1; if (d > 4) d = 4;
+    int d = vbl_count - last_step_vbl; last_step_vbl = vbl_count; if (d < 1) d = 1;
+#ifdef STORE_DS_GL
+    if (d > 2) d = 2;   /* hardware-3D build: at most 2 logic steps per rendered frame */
+#else
+    if (d > 4) d = 4;
+#endif
     return d;
 }
 void h_stick(int *sx, int *sy) { *sx = 0; *sy = 0; }
@@ -236,7 +275,11 @@ static void panel_dpad(const char *sub)
 }
 static void panel_left_title(void)
 {
+#ifdef STORE_DS_GL
+    static const char *LN[] = { "DS HARDWARE 3D - LAKEWOOD OPEN WORLD", "13 CHAPTERS - 31 BEATS - 3 ENDS", "D-PAD  WALK / TURN / STEER", "A  TALK/DOOR/GAS  B  HIT/BRAKE", "X  VIEW  Y  HAND  L  RUN  R  CAR", "START  PAUSE - HOLO HITS (B)", "QUICK MART: MH PRODUCE (X)" };
+#else
     static const char *LN[] = { "GAME BOY STORY - 64 LOOK", "13 CHAPTERS - 31 BEATS - 3 ENDS", "D-PAD  WALK / TURN / STEER", "A  TALK/DOOR/GAS  B  HIT/BRAKE", "X  VIEW  Y  HAND  L  RUN  R  CAR", "START  PAUSE - HOLO HITS (B)", "QUICK MART: MH PRODUCE (X)" };
+#endif
     for (unsigned i = 0; i < sizeof LN / sizeof LN[0]; i++) txt(8, 34 + (int)i * 10, LN[i], i == 0 ? RGB15(31, 28, 10) : i == 1 ? RGB15(26, 26, 30) : RGB15(20, 22, 28), 1);
 }
 static void panel_title(void)
@@ -356,27 +399,35 @@ static void update_dbg(void)
     dbg_arcscore = arc_state == 2 ? vb_score : arc_state == 3 ? pm_score : arc_state == 4 ? ld_score : 0;
     dbg_ix = (int)(ix * 10); dbg_iz = (int)(iz * 10); dbg_nearcar = near_car; dbg_near_door = near_door;
 }
-static int panel_skip(void)
+static unsigned panel_hash(void)
 {
-    /* redraw the lower screen only when something it shows has changed (blinks every 8 frames still tick) */
+    /* hash of everything the lower-screen panel + map shows (blinks every 8 frames still tick) */
     unsigned h = 2166136261u;
 #define PMIX(v) do { h ^= (unsigned)(v); h *= 16777619u; } while (0)
     PMIX(gs_state); PMIX(arc_state); PMIX(arc_sel); PMIX(have_save); PMIX(cur_beat); PMIX(cash); PMIX(health); PMIX((int)(wanted * 16)); PMIX(game_day); PMIX((int)game_min);
     PMIX(room); PMIX(near_door); PMIX(near_car); PMIX(in_car); if (in_car >= 0) PMIX((int)(cars[in_car].speed * 200)); PMIX(pause_t); PMIX(dialog_active()); PMIX(phone_t > 0 ? 1 : 0);
     if (phone_t > 0) PMIX(phone_from[0]); PMIX(msg_t > 0 ? 1 : 0); if (msg_t > 0) PMIX((unsigned char)msg[0]); PMIX(banner_t > 0 ? 1 : 0); if (banner_t > 0) { PMIX(banner_a[0]); PMIX(banner_b[0]); }
-    if (gs_state == GS_PLAY) { PMIX(frames >> 3); PMIX(frames >> 4); } PMIX(caught3); int pen = (snd_keys & KEY_TOUCH) != 0; PMIX(pen); if (pen) { PMIX(snd_touch.px); PMIX(snd_touch.py); }
+    if (gs_state == GS_PLAY) { if (wanted > 0) PMIX(frames >> 3); PMIX(frames >> 4); } PMIX(caught3); int pen = (snd_keys & KEY_TOUCH) != 0; PMIX(pen); if (pen) { PMIX(snd_touch.px); PMIX(snd_touch.py); }
     PMIX(arc_hi[0]); PMIX(arc_hi[1]); PMIX(arc_hi[2]);
     if (arc_state == 2) PMIX(vb_score); else if (arc_state == 3) PMIX(pm_score); else if (arc_state == 4) PMIX(ld_score);
-    if (arc_state >= 2) return 0;
+    if (arc_state >= 2) return h;
     int pcx = (int)(p_x / CS), pcy = (int)(p_z / CS); PMIX(pcx); PMIX(pcy); PMIX((int)((p_x - pcx * CS) * 64)); PMIX((int)((p_z - pcy * CS) * 64));
-    for (int i = 0; i < MAX_PEDS; i++) { PMIX(peds[i].active); if (peds[i].active) { PMIX(peds[i].kind); PMIX((int)(peds[i].x * 8)); PMIX((int)(peds[i].z * 8)); } }
+    for (int i = 0; i < MAX_PEDS; i++) if (peds[i].active && peds[i].kind == 1) { PMIX(i); PMIX((int)(peds[i].x * 8)); PMIX((int)(peds[i].z * 8)); }   /* only police show on the map */
     { float tx, tz; if (beat_target(&tx, &tz)) { PMIX((int)(tx * 8)); PMIX((int)(tz * 8)); } }
-    static unsigned last_h; int same = (h == last_h); last_h = h; return same;
+    return h;
 #undef PMIX
 }
+#ifndef STORE_DS_GL
+static int panel_skip(void)
+{
+    /* redraw the lower screen only when something it shows has changed */
+    unsigned h = panel_hash(); static unsigned last_h; int same = (h == last_h); last_h = h; return same;
+}
+#endif
 void h_present(const pix_t *buf)
 {
     (void)buf; rendered_frames++;
+#ifndef STORE_DS_GL
     int pdraw = !panel_skip();
     if (pdraw) panel_draw();
     update_dbg();
@@ -384,18 +435,43 @@ void h_present(const pix_t *buf)
     DC_FlushRange(top_frame, sizeof top_frame);
     dmaCopy(top_frame, top_vram, sizeof top_frame);
     if (pdraw) { DC_FlushRange(bot_frame, sizeof bot_frame); dmaCopy(bot_frame, bot_vram, sizeof bot_frame); }
+#else
+    glFlush(0);                       /* render the queued 3D frame and swap the 3D buffers */
+    update_dbg();
+    swiWaitForVBlank();
+    DC_FlushRange(bot_frame, sizeof bot_frame);
+    dmaCopy(bot_frame, bot_vram, sizeof bot_frame);   /* lower screen: panel + story text, redrawn every frame */
+#endif
 }
 
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
-    defaultExceptionHandler(); powerOn(POWER_ALL_2D); lcdMainOnTop();
-
+    defaultExceptionHandler();
+#ifdef STORE_DS_GL
+    powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop();
+    /* top screen: mode 0 = the DS 3D hardware; bottom screen: mode 5 bitmap panel (same as ICW).
+     * VRAM A/B/D hold textures, F/G the texture palettes, C the bottom-screen bitmap. */
+    videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D);
+    vramSetBankA(VRAM_A_TEXTURE); vramSetBankB(VRAM_B_TEXTURE); vramSetBankD(VRAM_D_TEXTURE);
+    vramSetBankF(VRAM_F_TEX_PALETTE); vramSetBankG(VRAM_G_TEX_PALETTE_SLOT1);
+    vramSetBankC(VRAM_C_SUB_BG);
+    int b2 = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
+    bot_vram = bgGetGfxPtr(b2);
+    glInit();
+    glEnable(GL_TEXTURE_2D | GL_ANTIALIAS | GL_BLEND);
+    glClearColor(3, 4, 10, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    glViewport(0, 0, 255, 191);
+    gl_tex_init();
+    TIMER0_DATA = 0; TIMER0_CR = TIMER_ENABLE | TIMER_DIV_64;   /* frame profiler clock */
+#else
+    powerOn(POWER_ALL_2D); lcdMainOnTop();
     videoSetMode(MODE_5_2D); videoSetModeSub(MODE_5_2D);
     vramSetBankA(VRAM_A_MAIN_BG); vramSetBankC(VRAM_C_SUB_BG);
     int b1 = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     int b2 = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
     top_vram = bgGetGfxPtr(b1); bot_vram = bgGetGfxPtr(b2);
+#endif
     irqSet(IRQ_VBLANK, vbl_isr); irqEnable(IRQ_VBLANK);
     for (int i = 0; i < 20; i++) { swiWaitForVBlank(); snd_input(); }   /* let the ARM7 mailbox come up; no boot film */
     snd_master(112);

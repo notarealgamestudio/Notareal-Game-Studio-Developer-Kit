@@ -101,6 +101,8 @@ static int bld_door(const bld_t *b)       /* door cell on the south face, or -1 
 }
 
 /* ---- rendering ---- */
+static float light_k(void) { float n = night_amt(); return 1.0f - 0.62f * n; }
+#ifndef STORE_DS_GL   /* the DS hardware-3D build draws the town in st_gl_scene.h / gl_render_room instead */
 static void draw_sky(void)
 {
     sky_colours(); int h = WH / 2 + 6;
@@ -108,7 +110,6 @@ static void draw_sky(void)
     {   float t = y < h ? (float)y / (float)h : 1.0f; t = t * t; int r = (int)(sk[0] + (FOG_R - sk[0]) * t), g = (int)(sk[1] + (FOG_G - sk[1]) * t), b = (int)(sk[2] + (FOG_B - sk[2]) * t);
         u32 c = RGB15(r, g, b); c |= c << 16; u32 *row = (u32 *)(wb + y * WW); for (int x = 0; x < WW / 2; x++) row[x] = c; }
 }
-static float light_k(void) { float n = night_amt(); return 1.0f - 0.62f * n; }
 static void ground_cell(int cx, int cy)
 {
     int k = world_grid[cy][cx]; int gk = k;
@@ -187,3 +188,4 @@ static void building_at(int bi)
     abox(dx, 1.15f, zf + 0.05f, 0.8f, 1.15f, 0.05f, 5, 5, 8);
     if (f >= 1) abox(cx, h > 7 ? 4.6f : 3.5f, zf + 0.12f, w / 2 - 0.4f, 0.45f, 0.1f, FAC_ROOF[f][0] / 6 > 31 ? 31 : FAC_ROOF[f][0] / 6, FAC_ROOF[f][1] / 6 > 31 ? 31 : FAC_ROOF[f][1] / 6, FAC_ROOF[f][2] / 6 > 31 ? 31 : FAC_ROOF[f][2] / 6);
 }
+#endif /* !STORE_DS_GL */

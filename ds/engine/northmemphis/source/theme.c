@@ -334,8 +334,6 @@ void theme_run(u16 *sub, void (*top)(void))
 // ---------------------------------------------------------------- sound effects and background music
 // PSG / noise one-shots with automatic cut-off; sfx_tick() runs from input_scan() every frame.
 static int fx_ch[6] = { -1, -1, -1, -1, -1, -1 }, fx_t[6], fx_init = 1;   // -1 = free slot
-static int bgm_on, bgm_cur = -1;
-static Theme bgm;
 static void fx(int ch, int frames)
 {
     if (ch < 0) return;                                   // no free channel (or no reply)
@@ -346,7 +344,7 @@ static void fx(int ch, int frames)
 void sfx_tick(void)
 {
     for (int i = 0; i < 6; i++) if (fx_ch[i] >= 0 && --fx_t[i] <= 0) { soundKill(fx_ch[i]); fx_ch[i] = -1; }
-    if (bgm_on) seq_tick();
+    phonk_tick();                                       /* the block soundtrack / the street radio (phonk.c) */
 }
 void sfx(int kind)
 {
@@ -380,59 +378,3 @@ void crowd_react(int level)
     fx(soundPlayNoise(2800, 80, 44), 96); fx(soundPlayNoise(4000, 64, 38), 120);
     fx(soundPlayPSG(DutyCycle_50, 2100, 26, 34), 10); fx(soundPlayNoise(5200, 40, 22), 64);
 }
-// Background music: an original looping groove per place over a 4-bar chord progression
-// (0 menu/arena, 1 town, 2 shop, 3 farm, 4 match). Bass and melody move with the chords.
-static void bgm_pattern(Theme *t, int which)
-{
-    memset(t, 0, sizeof *t);
-    static const u8 BASS[5][16] = {
-        { 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0, 0, 0 },     // menu: laid-back hip-hop bounce
-        { 1, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0, 3, 0 },     // town: easy walk
-        { 1, 0, 4, 0, 1, 0, 0, 3, 0, 0, 1, 0, 4, 0, 3, 0 },     // shop: lounge
-        { 1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 4, 0, 6, 0 },     // farm: country two-step
-        { 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 4, 0, 3, 2 },     // match: driving
-        { 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 3, 2 },     // skate: punk eighth-note bass
-    };
-    static const u8 LEAD[5][16] = {
-        { 0, 0, 6, 0, 0, 7, 0, 6, 0, 0, 0, 0, 5, 0, 4, 0 },
-        { 6, 0, 0, 5, 0, 0, 4, 0, 0, 0, 5, 0, 0, 0, 0, 0 },
-        { 0, 0, 0, 6, 0, 0, 7, 0, 8, 0, 0, 0, 7, 0, 6, 0 },
-        { 4, 0, 5, 0, 6, 0, 0, 0, 6, 0, 5, 0, 4, 0, 0, 0 },
-        { 6, 0, 0, 6, 0, 7, 0, 0, 8, 0, 7, 0, 6, 0, 5, 0 },
-        { 6, 0, 5, 0, 6, 0, 7, 0, 6, 0, 5, 0, 4, 0, 5, 0 },     // skate: shouted hook
-    };
-    static const u8 KICK[5][16] = {
-        { 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0 },
-        { 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 },
-        { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 },
-        { 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 },
-        { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 },
-        { 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0 },     // skate: punk kick
-    };
-    memcpy(t->note[0], BASS[which], 16); memcpy(t->note[1], LEAD[which], 16); memcpy(t->on[0], KICK[which], 16);
-    if (which == 0 || which == 2 || which == 4 || which == 5) { t->on[1][4] = t->on[1][12] = 1; }
-    if (which == 5) { t->on[1][14] = 1; t->on[3][4] = t->on[3][12] = 1; }                // snare and clap on 2 and 4, a pickup before the bar
-    if (which == 1 || which == 3) { t->on[3][4] = t->on[3][12] = 1; }
-    for (int s = 0; s < 16; s += (which == 4 ? 1 : 2)) t->on[2][s] = 1;
-    if (which == 2) for (int s = 1; s < 16; s += 4) t->on[2][s] = 1;
-    static const u8 TEMPO[6] = { 88, 96, 84, 104, 132, 172 }, KEY[6] = { 4, 9, 2, 7, 9, 7 };
-    t->tempo = TEMPO[which]; t->key = KEY[which];
-}
-void bgm_start(int which)
-{
-    static const s8 PROG[6][4] = {
-        { 0, 8, 3, 10 },     // i  VI  III VII
-        { 0, 5, 10, 3 },     // i  iv  VII III
-        { 0, 3, 8, 7 },      // i  III VI  v
-        { 0, 10, 8, 10 },    // i  VII VI  VII
-        { 0, 8, 10, 7 },     // i  VI  VII v
-        { 0, 8, 3, 10 },     // skate: E C G D
-    };
-    static const u8 SWING[6] = { 22, 14, 26, 10, 0, 0 };
-    if (which < 0 || which > 5) which = 0;
-    bgm_cur = which;
-    bgm_pattern(&bgm, which);
-    seq_stop(); seq_start(&bgm); prog = PROG[which]; swing = SWING[which]; bgm_on = 1;
-}
-void bgm_stop(void) { bgm_on = 0; bgm_cur = -1; seq_stop(); }
-int bgm_now(void) { return bgm_on ? bgm_cur : -1; }

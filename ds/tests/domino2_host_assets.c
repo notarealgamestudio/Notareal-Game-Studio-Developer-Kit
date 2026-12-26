@@ -9,21 +9,50 @@
 #define BLOB __attribute__((section(".data"), used))
 #define NCH 5
 #define NPROP 40
+#define NPROP2 96
+#define NPROP3 296
+#define NPROP4 165            /* STAGE04/O04.TMD */
+#define NPROP5 177            /* STAGE05/O05.TMD */
+#define NPROP6 159            /* STAGE06/O06.TMD */
+#define SE_LEN_ONLY
+#include "../../games_source/mr_domino_2_psx/src/se.h"
+#undef SE_LEN_ONLY
 #define ANIM_CLIPS 3
 #define ANIM_FRAMES 2
-#define ANIM_NV 90
 
 const unsigned char floor_bin[16] BLOB = {0};
 const unsigned char props_bin[8192] BLOB = {0};
 const unsigned char chars_bin[8192] BLOB = {0};
-const unsigned char anim_1_bin[4096] BLOB = {0};
-const unsigned char anim_2_bin[4096] BLOB = {0};
-const unsigned char anim_3_bin[4096] BLOB = {0};
-const unsigned char anim_4_bin[4096] BLOB = {0};
-const unsigned char anim_5_bin[4096] BLOB = {0};
+const unsigned char anim_1_bin[8192] BLOB = {0};
+const unsigned char anim_2_bin[8192] BLOB = {0};
+const unsigned char anim_3_bin[8192] BLOB = {0};
+const unsigned char anim_4_bin[8192] BLOB = {0};
+const unsigned char anim_5_bin[8192] BLOB = {0};
 const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
+const unsigned char splash_bin[4] BLOB = {0};
+const unsigned char se_bank_bin[SE_BANK_LEN] BLOB = {0};   /* the engine only uploads it to the SPU on the console */
+const unsigned char floor2_bin[16] BLOB = {0};
+const unsigned char props2_bin[16384] BLOB = {0};
+const unsigned char s2_0_bin[4] BLOB = {0}, s2_1_bin[4] BLOB = {0}, s2_2_bin[4] BLOB = {0}, s2_3_bin[4] BLOB = {0},
+                    s2_4_bin[4] BLOB = {0}, s2_y256_bin[4] BLOB = {0}, pal2_bin[4] BLOB = {0};
+const unsigned char floor3_bin[16] BLOB = {0};
+const unsigned char props3_bin[32768] BLOB = {0};
+const unsigned char s3_0_bin[4] BLOB = {0}, s3_1_bin[4] BLOB = {0}, s3_2_bin[4] BLOB = {0}, s3_3_bin[4] BLOB = {0},
+                    s3_4_bin[4] BLOB = {0}, s3_y256_bin[4] BLOB = {0}, pal3_bin[4] BLOB = {0};
+const unsigned char floor4_bin[16] BLOB = {0};
+const unsigned char props4_bin[16640] BLOB = {0};
+const unsigned char s4_0_bin[4] BLOB = {0}, s4_1_bin[4] BLOB = {0}, s4_2_bin[4] BLOB = {0}, s4_3_bin[4] BLOB = {0},
+                    s4_4_bin[4] BLOB = {0}, s4_y256_bin[4] BLOB = {0}, pal4_bin[4] BLOB = {0};
+const unsigned char floor5_bin[16] BLOB = {0};
+const unsigned char props5_bin[17920] BLOB = {0};
+const unsigned char s5_0_bin[4] BLOB = {0}, s5_1_bin[4] BLOB = {0}, s5_2_bin[4] BLOB = {0}, s5_3_bin[4] BLOB = {0},
+                    s5_4_bin[4] BLOB = {0}, s5_y256_bin[4] BLOB = {0}, pal5_bin[4] BLOB = {0};
+const unsigned char floor6_bin[16] BLOB = {0};
+const unsigned char props6_bin[16000] BLOB = {0};
+const unsigned char s6_0_bin[4] BLOB = {0}, s6_1_bin[4] BLOB = {0}, s6_2_bin[4] BLOB = {0}, s6_3_bin[4] BLOB = {0},
+                    s6_y256_bin[4] BLOB = {0}, pal6_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
@@ -31,17 +60,38 @@ static const int prop_nv[NPROP] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
 };
-static unsigned char scratch[8192];
+static const int prop2_nv[NPROP2] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+};
+static const int prop3_nv[NPROP3] = {
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+};
+static unsigned char scratch[40000];
 
 static void put16(void *p, unsigned short v) { memcpy(p, &v, 2); }
 static void put32(void *p, unsigned int v) { memcpy(p, &v, 4); }
 
 /* model.bin: u32 count, per object u16 nv, u16 np, s16 cx, cy, cz, r, verts s16[4]*nv, prim 28 B*np */
-static int build_models(unsigned char *b, const int *nvs, int nobj) {
+static int build_models(const unsigned char *b, const int *nvs, int nobj) {
     int o = 0, k;
     put32(b + o, (unsigned int)nobj); o += 4;
     for (int i = 0; i < nobj; i++) {
-        int nv = nvs[i];
+        int nv = nvs ? nvs[i] : 4;
         short hdr[4];
         put16(b + o, (unsigned short)nv); put16(b + o + 2, 2);
         o += 4;
@@ -65,12 +115,12 @@ static int build_models(unsigned char *b, const int *nvs, int nobj) {
     return o;
 }
 /* anim_k.bin: u16 nclips, per clip u16 nframes, u16 nv, then frames of s16 dx, dy, dz * nv */
-static int build_anim(unsigned char *b) {
+static int build_anim(unsigned char *b, int nv) {
     int o = 0;
     put16(b + o, ANIM_CLIPS); o += 2;
     for (int c = 0; c < ANIM_CLIPS; c++) {
-        put16(b + o, ANIM_FRAMES); put16(b + o + 2, ANIM_NV); o += 4;
-        for (int f = 0; f < ANIM_FRAMES; f++) for (int v = 0; v < ANIM_NV; v++) {
+        put16(b + o, ANIM_FRAMES); put16(b + o + 2, (unsigned short)nv); o += 4;
+        for (int f = 0; f < ANIM_FRAMES; f++) for (int v = 0; v < nv; v++) {
             short d[3]; d[0] = (short)(f * 2); d[1] = (short)(v % 3); d[2] = 0;
             memcpy(b + o, d, 6); o += 6;
         }
@@ -87,10 +137,20 @@ void domino2_build_assets(void) {
     fill(chars_bin, scratch, n);
     n = build_models(scratch, prop_nv, NPROP);            /* the domino (11), the trick pad (5), the gadget props */
     fill(props_bin, scratch, n);
+    n = build_models(scratch, prop2_nv, NPROP2);          /* stage 2 floor (2 objects) and 96 props (O02.TMD), same stand-in shapes */
+    fill(props2_bin, scratch, n);
+    n = build_models(scratch, prop3_nv, NPROP3);          /* stage 3's 296 props (O03.TMD), same stand-in shapes */
+    fill(props3_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP4);                 /* stages 4-6 prop files (O04/O05/O06.TMD) with stand-in shapes */
+    fill(props4_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP5);
+    fill(props5_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP6);
+    fill(props6_bin, scratch, n);
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;
-        n = build_anim(scratch);
+        n = build_anim(scratch, ch_nv[i]);
         fill(dst, scratch, n);
     }
     /* heights.bin: s16 X0, Z0, cell, NX, NZ then the grid.  A flat floor at 0 keeps the test about the rules. */

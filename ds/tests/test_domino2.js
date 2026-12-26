@@ -20,6 +20,22 @@ try {
 const lines = out.split('\n').filter(l => /^(PASS|FAIL) /.test(l));
 for (const l of lines) t(l.slice(5), l.startsWith('PASS'));
 t('the harness ran its checks', lines.length >= 40, lines.length + ' checks');
+// S1: the stage data lives in stages/*.json; the committed headers must match the JSON (python3 tools/... --check)
+const game = path.join(dir, '..', '..', 'games_source', 'mr_domino_2_psx');
+for (const [tool, hdr] of [['make_track.py', 'tracks.h'], ['stage_data.py', 'stages.h']]) {
+    try {
+        execFileSync('python3', [path.join(game, 'tools', tool), '--check'], { encoding: 'utf8', timeout: 60000, stdio: 'pipe' });
+        t(`the stage JSON files match src/${hdr} (${tool} --check)`, true);
+    } catch (e) {
+        t(`the stage JSON files match src/${hdr} (${tool} --check)`, false, ((e.stdout || '') + (e.stderr || e.message || '')).toString().slice(0, 400));
+    }
+}
+try {
+    execFileSync('python3', [path.join(game, 'tools', 'overlay_dis.py'), '--selftest'], { encoding: 'utf8', timeout: 60000, stdio: 'pipe' });
+    t('the overlay decoder decodes a synthetic STAGEnn.BIN (overlay_dis.py --selftest)', true);
+} catch (e) {
+    t('the overlay decoder decodes a synthetic STAGEnn.BIN (overlay_dis.py --selftest)', false, ((e.stdout || '') + (e.stderr || e.message || '')).toString().slice(0, 400));
+}
 try { require('fs').unlinkSync(exe); } catch (e) { }
 console.log('Mr. Domino 2 rules and front end (PSX, host)', ok, 'pass', bad, 'fail');
 process.exit(bad ? 1 : 0);

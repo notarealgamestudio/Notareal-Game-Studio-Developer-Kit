@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Generates PSX assets for Domino Run: Notareal splash (15bpp), sine table, SPU ADPCM samples."""
 import math, random, struct, sys, os
-from PIL import Image
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 
-# --- splash: 320x240 15-bit BGR555 full screen, logo centred
-logo = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'n64', 'nr_logo.png')).convert('RGB')
-scr = Image.new('RGB', (320, 240), (0, 0, 0)); scr.paste(logo, ((320 - logo.width) // 2, (240 - logo.height) // 2))
+# --- splash: 320x240 15-bit BGR555 full screen, logo centred (Pillow is optional: a host test can build without it)
 raw = bytearray()
-for y in range(240):
-    for x in range(320):
-        r, g, b = scr.getpixel((x, y))
-        raw += struct.pack('<H', (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10))
+try:
+    from PIL import Image
+    logo = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'n64', 'nr_logo.png')).convert('RGB')
+    scr = Image.new('RGB', (320, 240), (0, 0, 0)); scr.paste(logo, ((320 - logo.width) // 2, (240 - logo.height) // 2))
+    for y in range(240):
+        for x in range(320):
+            r, g, b = scr.getpixel((x, y))
+            raw += struct.pack('<H', (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10))
+except ImportError:
+    raw = bytes(320 * 240 * 2)
 open(f'{out}/splash.raw', 'wb').write(raw)
 
 # --- sine table: 4096 entries per turn, 4096 = 1.0 (PSn00bSDK's isin units differ between versions; no floats on target)

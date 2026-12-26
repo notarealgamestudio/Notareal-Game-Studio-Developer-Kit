@@ -1374,28 +1374,12 @@
       "required": true
     },
     {
-      "name": "KITE FLY",
-      "s": 4384,
-      "lat": -200,
-      "prop": 69,
-      "refund": 70,
-      "required": false
-    },
-    {
       "name": "PICNIC FLIP",
       "s": 6848,
       "lat": -220,
       "prop": 74,
       "refund": 70,
       "required": true
-    },
-    {
-      "name": "FIRE HYDRANT",
-      "s": 9280,
-      "lat": 200,
-      "prop": 75,
-      "refund": 70,
-      "required": false
     },
     {
       "name": "PARASOL SPIN",
@@ -1419,7 +1403,7 @@
       "lat": 200,
       "prop": 68,
       "refund": 70,
-      "required": true
+      "required": false
     },
     {
       "name": "SWING PUSH",
@@ -1435,7 +1419,7 @@
       "lat": 180,
       "prop": 72,
       "refund": 70,
-      "required": false
+      "required": true
     }
   ],
   "tiles": [
@@ -1545,6 +1529,141 @@
     {
       "name": "CHAIN",
       "score": 2000
+    }
+  ],
+  "branches": [
+    {
+      "name": "PARK CORNER CUT",
+      "side": 1,
+      "points": [
+        [
+          -3100,
+          1900
+        ],
+        [
+          -2500,
+          2850
+        ],
+        [
+          -2250,
+          3100
+        ],
+        [
+          -1950,
+          3150
+        ]
+      ],
+      "fillet": 250,
+      "heights": {
+        "mode": "const",
+        "y": 0
+      },
+      "tricks": [
+        {
+          "name": "KITE FLY",
+          "s": 900,
+          "lat": -150,
+          "prop": 69,
+          "refund": 70,
+          "required": false
+        }
+      ],
+      "tiles": []
+    },
+    {
+      "name": "RAISED DECK LOOP",
+      "side": 1,
+      "points": [
+        [
+          2950,
+          0
+        ],
+        [
+          2800,
+          -1600
+        ],
+        [
+          2250,
+          -1550
+        ],
+        [
+          1700,
+          -1500
+        ],
+        [
+          1300,
+          -1450
+        ],
+        [
+          950,
+          -1450
+        ],
+        [
+          200,
+          -1400
+        ],
+        [
+          -500,
+          -1400
+        ],
+        [
+          -1250,
+          -1400
+        ],
+        [
+          -2200,
+          -1500
+        ],
+        [
+          -2650,
+          -1500
+        ],
+        [
+          -2900,
+          -1400
+        ],
+        [
+          -3100,
+          -700
+        ]
+      ],
+      "fillet": 250,
+      "heights": {
+        "mode": "knots",
+        "knots": [
+          [
+            0,
+            450
+          ],
+          [
+            700,
+            300
+          ],
+          [
+            4800,
+            300
+          ],
+          [
+            5600,
+            0
+          ],
+          [
+            7936,
+            0
+          ]
+        ]
+      },
+      "tricks": [
+        {
+          "name": "FIRE HYDRANT",
+          "s": 3500,
+          "lat": 150,
+          "prop": 75,
+          "refund": 70,
+          "required": false
+        }
+      ],
+      "tiles": []
     }
   ]
 }

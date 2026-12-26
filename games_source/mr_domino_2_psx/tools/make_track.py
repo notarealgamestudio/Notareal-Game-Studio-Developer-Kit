@@ -14,7 +14,13 @@ optional "rotate_to": [x, z] (moves the course start to the sample nearest that 
 "none" writes no Tn_Y array and the stage table passes ty = 0.  tricks, tiles and the intruder must sit on the
 loop (0 <= s < length; the intruder's patrol must fit inside the loop).
 
-Writes TRACK_STEP and per stage Tn_X, Tn_Z, Tn_A, Tn_NS, Tn_LEN (len in units) and Tn_Y when the loop has a height.
+A part may also have "branches": alternate routes that leave the main loop at a fork and rejoin it later.  Each
+branch lists "points": [[x, z], ...] from the fork (first point, snapped to the nearest main sample) to the join
+(last point, snapped the same way), optional "fillet" and "heights" (same modes as the loop), and its own tricks
+and tiles.  It writes an open track (TnBk_X/Z/A/Y, NS samples, LEN = (NS-1) * STEP), plus TnBk_FORK_S and
+TnBk_JOIN_S: the main-loop positions of the fork and the join.
+
+Writes TRACK_STEP and per stage/part/branch track arrays.
 """
 import glob, json, math, os, sys
 
@@ -73,6 +79,37 @@ def fillet(pts, R):
     return out
 
 
+def fillet_open(pts, R):
+    """Round the interior corners of an open polyline; the first and last points stay where they are."""
+    if len(pts) < 3:
+        return list(pts)
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        p0 = pts[i - 1]; p1 = pts[i]; p2 = pts[i + 1]
+        v1 = (p0[0] - p1[0], p0[1] - p1[1]); v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        l1 = math.hypot(*v1); l2 = math.hypot(*v2)
+        if l1 < 1e-9 or l2 < 1e-9:
+            continue
+        u1 = (v1[0] / l1, v1[1] / l1); u2 = (v2[0] / l2, v2[1] / l2)
+        ang = math.acos(max(-1.0, min(1.0, u1[0] * u2[0] + u1[1] * u2[1])))
+        if ang < 0.05 or ang > math.pi - 0.05:
+            out.append(p1); continue
+        t = min(R / math.tan(ang / 2), 0.45 * l1, 0.45 * l2)
+        r = t * math.tan(ang / 2)
+        bis = (u1[0] + u2[0], u1[1] + u2[1]); lb = math.hypot(*bis); bis = (bis[0] / lb, bis[1] / lb)
+        dc = t / math.cos(ang / 2)
+        c = (p1[0] + bis[0] * dc, p1[1] + bis[1] * dc)
+        a = (p1[0] + u1[0] * t, p1[1] + u1[1] * t); b = (p1[0] + u2[0] * t, p1[1] + u2[1] * t)
+        a0 = math.atan2(a[1] - c[1], a[0] - c[0]); a1 = math.atan2(b[1] - c[1], b[0] - c[0])
+        da = ((a1 - a0 + math.pi) % (2 * math.pi)) - math.pi
+        k = max(2, int(abs(da) * r / 40))
+        for j in range(k + 1):
+            aa = a0 + da * j / k
+            out.append((c[0] + r * math.cos(aa), c[1] + r * math.sin(aa)))
+    out.append(pts[-1])
+    return out
+
+
 def resample(pts):
     out = [pts[0]]; acc = 0
     for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
@@ -80,6 +117,24 @@ def resample(pts):
         while acc >= STEP:
             t = 1 - (acc - STEP) / d if d else 0
             out.append((ax + (bx - ax) * t, az + (bz - az) * t)); acc -= STEP
+    return out
+
+
+def resample_open(pts):
+    """Resample an open polyline into n+1 evenly spaced points (n segments of about STEP units)."""
+    cum = [0.0]
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        cum.append(cum[-1] + math.hypot(bx - ax, bz - az))
+    total = cum[-1]
+    n = max(1, int(round(total / STEP)))
+    out = []; seg = 0
+    for k in range(n + 1):
+        d = total * k / n
+        while seg < len(pts) - 2 and cum[seg + 1] < d:
+            seg += 1
+        l = cum[seg + 1] - cum[seg]
+        t = 0 if l < 1e-9 else (d - cum[seg]) / l
+        out.append((pts[seg][0] + (pts[seg + 1][0] - pts[seg][0]) * t, pts[seg][1] + (pts[seg + 1][1] - pts[seg][1]) * t))
     return out
 
 
@@ -106,6 +161,24 @@ def emit(name, pts, Y=None):
                name, n + 1, ','.join(map(str, X)), name, n + 1, ','.join(map(str, Z)), name, n + 1, ','.join(map(str, A))))
     if Y is not None:
         YY = list(Y) + [Y[0]]
+        out += 'static const short %s_Y[%d]={%s};\n' % (name, n + 1, ','.join(map(str, YY)))
+    return out
+
+
+def emit_open(name, pts, Y=None, fork_s=0, join_s=0):
+    """Emit an open branch track: n samples, n-1 segments, LEN = (n-1)*STEP; arrays hold one extra slot."""
+    n = len(pts); X = [round(p[0]) for p in pts]; Z = [round(p[1]) for p in pts]
+    A = []
+    for i in range(n):
+        a = max(0, i - 1); b = min(n - 1, i + 1)
+        A.append(round(math.atan2(Z[b] - Z[a], X[b] - X[a]) * 4096 / (2 * math.pi)) & 4095)
+    X.append(X[-1]); Z.append(Z[-1]); A.append(A[-1])
+    out = ('#define %s_NS %d\n#define %s_LEN %d\n#define %s_FORK_S %d\n#define %s_JOIN_S %d\n' % (
+               name, n, name, (n - 1) * STEP, name, fork_s, name, join_s) +
+           'static const short %s_X[%d]={%s};\nstatic const short %s_Z[%d]={%s};\nstatic const short %s_A[%d]={%s};\n' % (
+               name, n + 1, ','.join(map(str, X)), name, n + 1, ','.join(map(str, Z)), name, n + 1, ','.join(map(str, A))))
+    if Y is not None:
+        YY = list(Y) + [Y[-1]]
         out += 'static const short %s_Y[%d]={%s};\n' % (name, n + 1, ','.join(map(str, YY)))
     return out
 
@@ -160,6 +233,58 @@ def build(path, part):
     return pts, y
 
 
+def nearest_s(pts, x, z):
+    k = min(range(len(pts)), key=lambda i: (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2)
+    return k
+
+
+def build_branch(main_pts, br, tag="branch"):
+    """Build one branch track from its JSON: an open path from the fork to the join on the main loop.
+
+    The first and last points of br["points"] are snapped to the nearest main sample: fork_s and join_s are
+    those main-loop positions, and the branch track starts and ends exactly on the main track there."""
+    def fail(msg):
+        raise ValueError("%s: %s" % (tag, msg))
+
+    wp = br.get("points")
+    if not (isinstance(wp, list) and len(wp) >= 2):
+        fail("branch points must list [fork, ...waypoints..., join]")
+    pts = [(float(p[0]), float(p[1])) for p in wp]
+    k = nearest_s(main_pts, pts[0][0], pts[0][1]); j = nearest_s(main_pts, pts[-1][0], pts[-1][1])
+    if k == j:
+        fail("branch fork and join snap to the same main sample")
+    wpts = [main_pts[k]] + pts[1:-1] + [main_pts[j]]
+    if br.get("fillet"):
+        wpts = fillet_open(wpts, float(br["fillet"]))
+    bp = resample_open(wpts)
+    if len(bp) < 3:
+        fail("branch is shorter than 3 samples")
+    L = (len(bp) - 1) * STEP
+    h = br.get("heights", {"mode": "none"}); mode = h.get("mode")
+    if mode == "none":
+        y = None
+    elif mode == "knots":
+        knots = h["knots"]
+        if len(knots) < 2 or any(knots[i][0] > knots[i + 1][0] for i in range(len(knots) - 1)):
+            fail("branch height knots must be at least two and in course order")
+        y = [height_at(knots, i * STEP) for i in range(len(bp))]
+    elif mode == "list":
+        y = list(h["values"])
+        if len(y) != len(bp):
+            fail("branch heights list has %d values, the branch has %d samples" % (len(y), len(bp)))
+    elif mode == "const":
+        y = [int(h["y"])] * len(bp)
+    else:
+        fail("branch heights mode must be none, knots, list or const")
+    for i, t in enumerate(br.get("tricks", [])):
+        if not (0 <= t["s"] < L):
+            fail("branch trick %d (%s) sits at s=%d, off the %d unit branch" % (i + 1, t.get("name"), t["s"], L))
+    for i, t in enumerate(br.get("tiles", [])):
+        if not (0 <= t["s"] < L):
+            fail("branch tile %d sits at s=%d, off the %d unit branch" % (i + 1, t["s"], L))
+    return {"pts": bp, "y": y, "fork_s": k * STEP, "join_s": j * STEP, "len": L, "ns": len(bp)}
+
+
 def main():
     files = sorted(glob.glob(os.path.join(STAGES_DIR, "stage*.json")))
     if not files:
@@ -174,6 +299,14 @@ def main():
             name = stage["track"] if len(parts) == 1 else stage["track"] + chr(65 + j)
             out += emit(name, pts, y)
             notes.append("%s%s loop %d units, start [%d, %d]" % (os.path.basename(path), "" if len(parts) == 1 else " part %d" % (j + 1), len(pts) * STEP, round(pts[0][0]), round(pts[0][1])))
+            for k, br in enumerate(part.get("branches", [])):
+                try:
+                    info = build_branch(pts, br, "%s: branch %d" % (os.path.basename(path), k + 1))
+                except ValueError as e:
+                    sys.exit(str(e))
+                bname = name + "B" + str(k)
+                out += emit_open(bname, info["pts"], info["y"], info["fork_s"], info["join_s"])
+                notes.append("%s branch %d units, fork s=%d join s=%d" % (bname, info["len"], info["fork_s"], info["join_s"]))
     old = open(OUT).read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:
         if old != out:

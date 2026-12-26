@@ -23,7 +23,8 @@ N_RANKS = 8
 N_RIVALS = 10
 RANKWORD = ["TOWN", "CITY", "COUNTY", "COUNTRY", "U.S.", "WORLD", "EARTH", "UNIVERSE"]
 TILE_KINDS = {"recover": "TK_RECOVER", "reset": "TK_RESET", "accel": "TK_ACCEL", "decel": "TK_DECEL", "hint": "TK_HINT",
-              "stall": "TK_STALL", "drag": "TK_DRAG", "goal": "TK_GOAL"}
+              "stall": "TK_STALL", "drag": "TK_DRAG", "goal": "TK_GOAL",
+              "jump": "TK_JUMP", "drop": "TK_DROP", "drain": "TK_DRAIN"}
 ASSET_RE = re.compile(r"^(?:[A-Z0-9]{1,6}\\)?[A-Z0-9]{1,8}\.[A-Z0-9]{1,3}$")
 TEXT_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'!?-:/&+")
 
@@ -121,7 +122,7 @@ def load(path):
 
         def check_tiles(tl, what, allow_empty):
             if not isinstance(tl, list) or (not allow_empty and len(tl) < 1) or len(tl) > NTILE:
-                pfail("%s must list 1..%d floor tiles" % (what, NTILE))
+                pfail("%s must list %d..%d floor tiles" % (what, 0 if allow_empty else 1, NTILE))
             for i, t in enumerate(tl):
                 tg = "%s %d" % (what, i + 1)
                 if not isinstance(t, dict) or t.get("kind") not in TILE_KINDS:
@@ -129,11 +130,20 @@ def load(path):
                 for k in ("s", "lat"):
                     if not isint(t.get(k)):
                         pfail("%s.%s must be an integer" % (tg, k))
+                for k in ("to_s", "to_lat"):
+                    if k in t and not isint(t[k]):
+                        pfail("%s.%s must be an integer" % (tg, k))
+                if t["kind"] == "jump" and ("to_s" not in t or "to_lat" not in t):
+                    pfail("%s jump tile needs to_s and to_lat" % tg)
+                if t["kind"] == "drop" and "to_s" not in t:
+                    pfail("%s drop tile needs to_s" % tg)
+                if t["kind"] == "drain" and "to_lat" not in t:
+                    pfail("%s drain tile needs to_lat" % tg)
             return sum(1 for t in tl if t["kind"] == "hint")
 
         tr = p["tricks"]; tl = p["tiles"]
         need = check_tricks(tr, "trick", False)
-        hints = check_tiles(tl, "tile", False)
+        hints = check_tiles(tl, "tile", True)
         ob = p["intruder"]
         for k in ("lo", "hi", "lat"):
             if not isinstance(ob, dict) or not isint(ob.get(k)):
@@ -360,7 +370,8 @@ def emit(stages):
             A("static const gad_t ST%dP%d_GAD[] = {" % (n, j))
             A("    " + ",\n    ".join(", ".join(rows[k:k + 2]) for k in range(0, len(rows), 2)))
             A("};")
-            rows = ["{%d, %d, %s, %d}" % (t["s"], t["lat"], TILE_KINDS[t["kind"]], t["_route"]) for t in part["_tiles"]]
+            rows = ["{%d, %d, %s, %d, %d, %d, 0}" % (t["s"], t["lat"], TILE_KINDS[t["kind"]], t["_route"],
+                                                       t.get("to_s", 0), t.get("to_lat", 0)) for t in part["_tiles"]]
             A("static const tile_t ST%dP%d_TILE[%d] = {" % (n, j, len(part["_tiles"])))
             A("    " + ",\n    ".join(", ".join(rows[k:k + 3]) for k in range(0, len(rows), 3)))
             A("};")

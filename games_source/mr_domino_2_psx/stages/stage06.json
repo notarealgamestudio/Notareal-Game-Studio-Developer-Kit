@@ -460,18 +460,7 @@
           "required": true
         }
       ],
-      "tiles": [
-        {
-          "s": 1300,
-          "lat": 0,
-          "kind": "recover"
-        },
-        {
-          "s": 5350,
-          "lat": 0,
-          "kind": "recover"
-        }
-      ],
+      "tiles": [],
       "intruder": {
         "lo": 3600,
         "hi": 6000,
@@ -517,7 +506,20 @@
             "y": -950
           },
           "tricks": [],
-          "tiles": []
+          "tiles": [
+            {
+              "s": 2928,
+              "lat": -100,
+              "kind": "drain",
+              "to_lat": -50
+            },
+            {
+              "s": 2928,
+              "lat": 0,
+              "kind": "drain",
+              "to_lat": -50
+            }
+          ]
         }
       ]
     },
@@ -1251,44 +1253,53 @@
       ],
       "tiles": [
         {
-          "s": 704,
-          "lat": 120,
-          "kind": "accel"
+          "s": 512,
+          "lat": 150,
+          "kind": "jump",
+          "to_s": 928,
+          "to_lat": 215
         },
         {
-          "s": 1568,
-          "lat": -120,
-          "kind": "decel"
+          "s": 1184,
+          "lat": 168,
+          "kind": "jump",
+          "to_s": 2688,
+          "to_lat": 164
         },
         {
-          "s": 2400,
-          "lat": 0,
-          "kind": "accel"
+          "s": 2944,
+          "lat": 202,
+          "kind": "jump",
+          "to_s": 3360,
+          "to_lat": 122
         },
         {
-          "s": 3264,
-          "lat": -120,
-          "kind": "decel"
+          "s": 4256,
+          "lat": 77,
+          "kind": "jump",
+          "to_s": 4768,
+          "to_lat": 55
         },
         {
-          "s": 4128,
-          "lat": 120,
-          "kind": "accel"
+          "s": 5376,
+          "lat": 72,
+          "kind": "jump",
+          "to_s": 6496,
+          "to_lat": 127
         },
         {
-          "s": 4992,
-          "lat": -120,
-          "kind": "decel"
+          "s": 6976,
+          "lat": 202,
+          "kind": "jump",
+          "to_s": 7392,
+          "to_lat": 150
         },
         {
-          "s": 5824,
-          "lat": 0,
-          "kind": "accel"
-        },
-        {
-          "s": 6688,
-          "lat": 0,
-          "kind": "hint"
+          "s": 7488,
+          "lat": 150,
+          "kind": "jump",
+          "to_s": 416,
+          "to_lat": 150
         }
       ],
       "intruder": {
@@ -1347,11 +1358,11 @@
                 3300
               ],
               [
-                3400,
+                3008,
                 3300
               ],
               [
-                3700,
+                3104,
                 2800
               ],
               [
@@ -1378,7 +1389,15 @@
               "required": true
             }
           ],
-          "tiles": []
+          "tiles": [
+            {
+              "s": 3008,
+              "lat": 0,
+              "kind": "drop",
+              "to_s": 3104,
+              "to_lat": 0
+            }
+          ]
         }
       ]
     }

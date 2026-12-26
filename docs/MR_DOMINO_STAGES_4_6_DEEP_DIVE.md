@@ -89,7 +89,8 @@ So the later stages were built on three different axes:
 | 6 | **No One Can Stop Mr. Domino** | **11** | none (pointer tables) | **24** | 34 | **11** | **35 (15+4+16) / 17** | **11 (6,7,8,14)** |
 
 "Special tile cells" are floor board cells whose kind field is not 0: 1 accel, 2 decel, 3 stall,
-14 drag, 15 goal/lap end (kinds 3, 14 and 15 measured in stage 1; 6/7/8 in stage 6 are not decoded).
+14 drag, 15 goal/lap end (kinds 3, 14 and 15 measured in stage 1; 6/7/8 in stage 6 decoded 26 Dec:
+jump, drop and drain).
 Stage 6's single kind 14 cell is on the street part; its other 10 cells use its own kinds 6/7/8.
 
 ### 1.2 Floor models (decoded: `C0n.TMD` exported to `build_assets_local/floor*.bin`, measured by `tools/stage_map.py`)
@@ -361,7 +362,7 @@ Decoded switch cells (board, col, row; tile numbers 0):
 - The stage 6 handler table points to **code** (pointer tables), not score stubs, and the header
   count is 12 with 11 switches. Its switch points are not stored as simple constants.
 
-### 3.3 The only stage with tile kinds 6, 7 and 8 (decoded, kinds open)
+### 3.3 The only stage with tile kinds 6, 7 and 8 (decoded: jump, drop, drain)
 
 - **11 special tile cells** on the board maps, split by part (re-decoded 26 Dec):
 
@@ -375,10 +376,33 @@ Decoded switch cells (board, col, row; tile numbers 0):
   **none** at all. Stage 6 has only **one** common cell (a drag on the street); the other 10 are
   kinds 6, 7, 8, which appear in no other stage. Earlier notes said "12 cells (6,7,8)"; the
   current decode is 11 cells and includes the one kind-14 cell.
-- The manual says "There are also tiles unique to each stage." Kinds 6/7/8 are stage 6's own.
-  Their handlers are not decoded. The sewer's two kind-8 cells sit at the tail entrance (board 4
-  is the tail) and could be a one-way/gate or a pipe; the rooftop's seven kind-6 cells follow
-  the ring and could be hazards or lifts; that is **open**.
+- The manual says "There are also tiles unique to each stage." Kinds 6/7/8 are stage 6's own,
+  and all three are now decoded from `STAGE06.BIN` (overlay dispatcher `0x800cb298` reads the
+  current cell kind and jumps through the table at overlay VA `0x800c2260`; the continuations at
+  `0x800c2280` finish the move, fire event 6 and unfreeze the controls):
+  - **Kind 6 = rooftop jump (7 cells).** Handler `0x800ccd48` / continuation `0x800cce68`: stalls
+    the walker, finds its world x/z in the 7-entry table at `0x800e5cb0` (stride `0x1c`: s16 x0,
+    z0, x1, z1; u16 destination map, col, row; s16 f3; s16 axis), moves it linearly along the
+    axis at `100*f3` units over `100*f3/30` frames, arcs upward by `f3*32*sin(t*2048/dur)/4096`
+    (engine Y-up; the original subtracts from its Y-down value), then places it on the
+    destination cell and resets the camera. The 7 cells are all on the outer/left lane and jump
+    forward along the rooftop ring: map20 (3,4) `(-950,-1150)->(-450,-1150)` f3 5 +x; map20 (9,4)
+    `(-350,-1150)->(350,-1150)` f3 7 +x; map20 (17,4) `(450,-1150)->(950,-1150)` f3 5 +x; map21
+    (4,14) `(1150,-750)->(1150,750)` f3 15 +z; map22 (16,1) `(950,1150)->(450,1150)` f3 5 -x;
+    map22 (2,1) `(-450,1150)->(-950,1150)` f3 5 -x; map23 (1,7) `(-1150,550)->(-1150,-550)` f3 11 -z.
+    Flights are 16, 23, 36 or 50 frames with a 160..480 unit arc.
+  - **Kind 7 = rooftop drop (1 cell, map 23 (4,9), world (-850,350)).** Handler `0x800cd170` /
+    continuation `0x800cd1b4`: stalls, event 6; phase 0 slides z 350 -> 250 over 6 frames (to cell
+    (4,10)); phase 1 waits 8 frames; phase 2 lowers world y 3300 -> 2800 over 16 frames with
+    `y = 2800 + 500*cos(k*64)/4096`; then places the walker at map23 (4,10) world `(-850,2800,250)`.
+    This is the step down at the end of the elevated inner branch (lane node 8 -> 9, same x/z,
+    height 3300 -> 2800); all frames are stalls, about 30 frames total.
+  - **Kind 8 = sewer drain / exit (2 cells, map 4 (1,1),(2,1), x 950/1050, row 1 z 3900).**
+    Handler `0x800cda20` / continuation `0x800cda94`: stalls, freezes; phase 0 moves x 950 or 1050
+    -> 1000 (the seam of the two cells) over 20 frames, event 6; phase 2 rises 400 units (overlay
+    y 950 -> 550, world -950 -> -550) and fades `255*frame/60` over 60 frames; at 60 frames it
+    unfreezes, sets the current kind to 0 and sets the part index (`-0xfb8`) to 1 (street). Map 4
+    X0 850 / Z0 4000 is inferred from the floor tail end; the board is 24 rows at z 4000..1700.
 - Stage 4, by contrast, has 74 cells of the common kinds: the park is about many ordinary tiles;
   stage 6 is about a few special ones.
 
@@ -401,18 +425,21 @@ Decoded switch cells (board, col, row; tile numbers 0):
 
 `stages/stage06.json` today:
 
-- Loop: rounded rectangle (-2100,-2100)–(2100,2100), r 350, **flat at y = 1185** (the terrace
-  level of the real model), T6_LEN 16224. It uses one level only, not the three parts.
-- Tricks: 4 (TAXI HONK, SCOOTER ROLL, STREET SIGN, BUILDING), all required, with our positions.
-- Tiles: 10 of our own (recover/reset/accel/decel/hint), not the real kinds 6/7/8.
+- Three parts: sewer ring 7264 units with branch SEWER TAIL 8000 (3 tricks, world y -1000..-950);
+  street square 10688 units (4 tricks, world y 0); rooftop ring 7776 units with branch ROOFTOP
+  INNER 4288 (4 tricks, world y 2800..3300). All 11 switches are required.
+- Tiles: the decoded cells replace the old placeholders. Sewer tail branch: 2 kind 8 drains at
+  s 2928, lat -100 and 0 (to_lat -50). Street: 1 kind 14 drag at s 5024, lat 0. Rooftop main:
+  7 kind 6 jumps at s 512 lat 150 -> 928/215, 1184/168 -> 2688/164, 2944/202 -> 3360/122,
+  4256/77 -> 4768/55, 5376/72 -> 6496/127, 6976/202 -> 7392/150, 7488/150 -> 416/150.
+  Rooftop inner branch: 1 kind 7 drop at s 3008, lat 0 -> s 3104, lat 0; the branch height knots
+  stay at 3300 until s 3008 then drop to 2800 at s 3104.
 - Fixed: 34 real scenery props and real floor/props/textures; scenery grounded (26 Dec fix).
-- World sign in the test: Stage 6 py > 1000 (only proves the terrace ring height).
 
-To make stage 6 faithful we now know the three loops on three heights (sewer world y -1000..-950,
-street 0, rooftop 2800..3300), the 3 starts and start cells, and the 11 switch cells on their
-boards. Still needed: the tile kinds 6/7/8 handlers (and the kind 14 street cell), a clear rule
-per part (3 / 4 / 4) and the per-part switch/board origins for the maps without a start
-(only boards 0, 10 and 20 have an origin from their start cell).
+Still open: the 11 switch handler functions and their scores, and the per-part switch/board
+origins for maps without a start cell (only boards 0, 10 and 20 have an origin from their start
+cell). The three new tile kinds are not yet played in a PSX emulator, and no disc was rebuilt
+here.
 
 ---
 
@@ -461,7 +488,7 @@ What is missing for faithful advanced stages:
   (e.g. a `branch` node on the loop with its own waypoint list that rejoins), or two loops.
 - **Per-part stages** (stage 6): a stage made of 2–3 parts, each with its own loop, start, tricks,
   tiles and clear count, shown one after the other.
-- **New tile kinds 6/7/8** (once decoded) and the stage-specific transitions.
+- **New tile kinds 6/7/8** (now decoded as jump/drop/drain, and in the stage 6 JSON/engine).
 - **Real board origins** for stages 2–6 (measured the same way as stage 1's `BOARD_ORIGINS`).
 - `tools/stage_map.py` (new) draws the real floor and props from the local floor bins, so the
   layout of any stage can be checked against the JSON without the disc.
@@ -472,20 +499,21 @@ What is missing for faithful advanced stages:
 
 Done in the 26 Dec re-decode (owner disc `Track 1.bin`): stage 4 all 81 lane nodes with
 `next`/`branch`, its 7 fork nodes and their routes, all 74 tile cells and the switch-to-score
-order; stage 6 all 3 starts in play order, the 3 lane grids, the 11 switches split by part and
-the 11 tile cells split by part.
+order; stage 6 all 3 starts in play order, the 3 lane grids, the 11 switches split by part, the
+11 tile cells split by part, and the stage 6 tile handlers for kinds 6 (jump), 7 (drop) and
+8 (drain).
 
 Still open:
 
-1. **Disassemble the stage 6 tile handlers** (kinds 6, 7, 8) and the 11 switch handler functions
-   to learn what each unique cell does and what each switch scores.
+1. **Disassemble the 11 stage 6 switch handler functions** to learn what each switch scores.
 2. **Measure board origins** for the maps that hold no start cell (17 of stage 4's 18, 3 of
    stage 6's 8 per part map groups). Then the switch cells get world positions and we can say
    formally which stage 4 switches lie on the main loop and which on the side routes.
 3. **Watch/record the original stage 4 side route** to mark which 4 of the 9 switches are the
    optional ones (the score hint puts the 4 highest scores on the detours).
 4. **Build**: stage 4 real 81-node loop with branches + 9 switches (5 required); stage 5 real
-   8 + 2; stage 6 three parts (sewer/street/rooftop) with the real tile kinds once decoded.
+   8 + 2; stage 6 three parts (sewer/street/rooftop) with the real tile kinds (done for tiles;
+   switch scores still open).
 
 ## 6. Sources
 

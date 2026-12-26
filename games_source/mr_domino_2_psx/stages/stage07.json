@@ -1,0 +1,674 @@
+{
+  "id": 7,
+  "title": "DOMINO FACTORY",
+  "sub": "WHERE EVERY DOMINO IS BORN",
+  "blurb": [
+    "THE PLACE WHERE EVERY DOMINO IS BORN.",
+    "RUN THE BELTS, THE PRESS AND THE MOTHER DOMINO."
+  ],
+  "track": "T7",
+  "assets": {
+    "floor": "STG6\\FLR6.BIN",
+    "props": "STG6\\PRP6.BIN",
+    "tex": [
+      "STG6\\S60.BIN",
+      "STG6\\S61.BIN",
+      "STG6\\S62.BIN",
+      "STG6\\S63.BIN"
+    ],
+    "y256": "STG6\\S6Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "STG6\\PAL6.BIN"
+  },
+  "props": {
+    "domino": 41,
+    "pad": 11,
+    "side": 120,
+    "dom_dy": -23
+  },
+  "scenery": [
+    {
+      "x": 603,
+      "y": 0,
+      "z": 99,
+      "model": 0,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -461,
+      "y": 0,
+      "z": -208,
+      "model": 0,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 674,
+      "y": 0,
+      "z": 471,
+      "model": 0,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 745,
+      "y": 0,
+      "z": 647,
+      "model": 0,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -532,
+      "y": 0,
+      "z": 186,
+      "model": 0,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": 319,
+      "y": 0,
+      "z": -208,
+      "model": 0,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 745,
+      "y": 0,
+      "z": -11,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -461,
+      "y": 0,
+      "z": 208,
+      "model": 0,
+      "angle": 270,
+      "variant": 7
+    },
+    {
+      "x": 674,
+      "y": 0,
+      "z": 537,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 745,
+      "y": 0,
+      "z": 33,
+      "model": 0,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 674,
+      "y": 0,
+      "z": 800,
+      "model": 0,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 532,
+      "y": 0,
+      "z": -186,
+      "model": 0,
+      "angle": 90,
+      "variant": 1
+    },
+    {
+      "x": 248,
+      "y": 0,
+      "z": -296,
+      "model": 0,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 958,
+      "y": 0,
+      "z": -164,
+      "model": 0,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 390,
+      "y": 0,
+      "z": 274,
+      "model": 0,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": 106,
+      "y": 0,
+      "z": 296,
+      "model": 0,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": -319,
+      "y": 0,
+      "z": 318,
+      "model": 0,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": -1029,
+      "y": 0,
+      "z": -77,
+      "model": 0,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -958,
+      "y": 0,
+      "z": 121,
+      "model": 0,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 887,
+      "y": 0,
+      "z": 77,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -887,
+      "y": 0,
+      "z": -77,
+      "model": 0,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": -532,
+      "y": 0,
+      "z": -274,
+      "model": 0,
+      "angle": 90,
+      "variant": 3
+    },
+    {
+      "x": -1100,
+      "y": 0,
+      "z": -77,
+      "model": 0,
+      "angle": 180,
+      "variant": 3
+    },
+    {
+      "x": -958,
+      "y": 0,
+      "z": 11,
+      "model": 0,
+      "angle": 180,
+      "variant": 1
+    },
+    {
+      "x": 1029,
+      "y": 0,
+      "z": 252,
+      "model": 0,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 461,
+      "y": 0,
+      "z": -208,
+      "model": 0,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 603,
+      "y": 0,
+      "z": -77,
+      "model": 0,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 319,
+      "y": 0,
+      "z": 208,
+      "model": 0,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": -461,
+      "y": 0,
+      "z": -230,
+      "model": 0,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 674,
+      "y": 0,
+      "z": -77,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 35,
+      "y": 0,
+      "z": 252,
+      "model": 0,
+      "angle": 270,
+      "variant": 7
+    },
+    {
+      "x": 319,
+      "y": 0,
+      "z": 252,
+      "model": 0,
+      "angle": 270,
+      "variant": 3
+    },
+    {
+      "x": -674,
+      "y": 0,
+      "z": -99,
+      "model": 0,
+      "angle": 180,
+      "variant": 1
+    },
+    {
+      "x": 177,
+      "y": 0,
+      "z": -186,
+      "model": 0,
+      "angle": 90,
+      "variant": 3
+    }
+  ],
+  "supply": 170,
+  "ranks": [
+    2000,
+    5000,
+    8000,
+    12000,
+    20000,
+    32000,
+    46000,
+    64000
+  ],
+  "rivals": [
+    {
+      "name": "STAMP",
+      "score": 5000
+    },
+    {
+      "name": "PRESS",
+      "score": 4200
+    },
+    {
+      "name": "KILN",
+      "score": 3600
+    },
+    {
+      "name": "BELT",
+      "score": 3000
+    },
+    {
+      "name": "CRATE",
+      "score": 2600
+    },
+    {
+      "name": "PAINT",
+      "score": 2200
+    },
+    {
+      "name": "SIREN",
+      "score": 1800
+    },
+    {
+      "name": "GEAR",
+      "score": 1500
+    },
+    {
+      "name": "BATCH",
+      "score": 1300
+    },
+    {
+      "name": "MOLD",
+      "score": 1100
+    }
+  ],
+  "parts": [
+    {
+      "loop": {
+        "kind": "rounded_rect",
+        "rect": [
+          -1100,
+          -800,
+          1100,
+          800
+        ],
+        "r": 300,
+        "start_x": -500,
+        "lane": 220,
+        "heights": {
+          "mode": "const",
+          "y": 0
+        }
+      },
+      "tricks": [
+        {
+          "name": "CONVEYOR BELT",
+          "s": 1184,
+          "lat": 0,
+          "prop": 26,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "SORTING ARM",
+          "s": 2368,
+          "lat": 90,
+          "prop": 29,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "PAINT SPRAY",
+          "s": 3552,
+          "lat": -90,
+          "prop": 41,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "PACKING CRATE",
+          "s": 4736,
+          "lat": 70,
+          "prop": 49,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "STACKER",
+          "s": 5920,
+          "lat": -70,
+          "prop": 20,
+          "refund": 70,
+          "required": true
+        }
+      ],
+      "tiles": [
+        {
+          "s": 384,
+          "lat": 0,
+          "kind": "recover"
+        },
+        {
+          "s": 1568,
+          "lat": 90,
+          "kind": "recover"
+        },
+        {
+          "s": 2944,
+          "lat": -90,
+          "kind": "recover"
+        },
+        {
+          "s": 4128,
+          "lat": 60,
+          "kind": "reset"
+        },
+        {
+          "s": 5312,
+          "lat": -60,
+          "kind": "reset"
+        },
+        {
+          "s": 6496,
+          "lat": 0,
+          "kind": "accel"
+        },
+        {
+          "s": 768,
+          "lat": 90,
+          "kind": "decel"
+        },
+        {
+          "s": 1952,
+          "lat": -90,
+          "kind": "hint"
+        }
+      ],
+      "intruder": {
+        "lo": 2400,
+        "hi": 4400,
+        "lat": 100
+      }
+    },
+    {
+      "loop": {
+        "kind": "rounded_rect",
+        "rect": [
+          -1150,
+          -800,
+          1050,
+          850
+        ],
+        "r": 300,
+        "start_x": -500,
+        "lane": 220,
+        "heights": {
+          "mode": "const",
+          "y": 0
+        }
+      },
+      "tricks": [
+        {
+          "name": "KILN DOOR",
+          "s": 1184,
+          "lat": 0,
+          "prop": 26,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "STEAM VENT",
+          "s": 2400,
+          "lat": 90,
+          "prop": 29,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "STAMPING PRESS",
+          "s": 3584,
+          "lat": -90,
+          "prop": 41,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "QUALITY ARM",
+          "s": 4800,
+          "lat": 70,
+          "prop": 49,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "PALLET LIFT",
+          "s": 5984,
+          "lat": -70,
+          "prop": 20,
+          "refund": 70,
+          "required": true
+        }
+      ],
+      "tiles": [
+        {
+          "s": 384,
+          "lat": 0,
+          "kind": "recover"
+        },
+        {
+          "s": 1600,
+          "lat": 90,
+          "kind": "recover"
+        },
+        {
+          "s": 2976,
+          "lat": -90,
+          "kind": "recover"
+        },
+        {
+          "s": 4192,
+          "lat": 60,
+          "kind": "reset"
+        },
+        {
+          "s": 5376,
+          "lat": -60,
+          "kind": "reset"
+        },
+        {
+          "s": 6592,
+          "lat": 0,
+          "kind": "accel"
+        },
+        {
+          "s": 800,
+          "lat": 90,
+          "kind": "decel"
+        },
+        {
+          "s": 1984,
+          "lat": -90,
+          "kind": "hint"
+        }
+      ],
+      "intruder": {
+        "lo": 2500,
+        "hi": 4500,
+        "lat": 100
+      }
+    },
+    {
+      "loop": {
+        "kind": "rounded_rect",
+        "rect": [
+          -1000,
+          -850,
+          1000,
+          850
+        ],
+        "r": 350,
+        "start_x": -500,
+        "lane": 220,
+        "heights": {
+          "mode": "const",
+          "y": 0
+        }
+      },
+      "tricks": [
+        {
+          "name": "GIANT STAMP",
+          "s": 1344,
+          "lat": 0,
+          "prop": 26,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "GANTRY CRANE",
+          "s": 2720,
+          "lat": 90,
+          "prop": 29,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "MASTER SWITCH",
+          "s": 4064,
+          "lat": -90,
+          "prop": 41,
+          "refund": 70,
+          "required": true
+        },
+        {
+          "name": "MOTHER DOMINO",
+          "s": 5440,
+          "lat": 70,
+          "prop": 49,
+          "refund": 70,
+          "required": true
+        }
+      ],
+      "tiles": [
+        {
+          "s": 448,
+          "lat": 0,
+          "kind": "recover"
+        },
+        {
+          "s": 1792,
+          "lat": 90,
+          "kind": "recover"
+        },
+        {
+          "s": 3168,
+          "lat": -90,
+          "kind": "recover"
+        },
+        {
+          "s": 4768,
+          "lat": 60,
+          "kind": "reset"
+        },
+        {
+          "s": 6112,
+          "lat": -60,
+          "kind": "reset"
+        },
+        {
+          "s": 896,
+          "lat": 0,
+          "kind": "accel"
+        },
+        {
+          "s": 2240,
+          "lat": 90,
+          "kind": "decel"
+        },
+        {
+          "s": 3616,
+          "lat": -90,
+          "kind": "hint"
+        }
+      ],
+      "intruder": {
+        "lo": 2300,
+        "hi": 4300,
+        "lat": 100
+      }
+    }
+  ]
+}

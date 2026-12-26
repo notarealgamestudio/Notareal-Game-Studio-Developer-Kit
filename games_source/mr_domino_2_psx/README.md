@@ -7,10 +7,13 @@ here and must be copied back there.
 
 ## What this build is (25 December 2026, second build)
 
-A remake-style build on the original's own assets: the NOTAREAL splash, then the original-style front end and
-six stages from the disc played with the real characters: Stage 1 (Phat Tony's Casino), Stage 2 (Shop Till You
-Drop), Stage 3 (Grandpa's in the House), Stage 4 (Tripping in the Park), Stage 5 (Fun Park Massive) and Stage 6
-(No One Can Stop Mr. Domino), one after the other.
+A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
+end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 The Giant Library,
+Stage 2 Toy Store, Stage 3 Diner Kitchen, Stage 4 Video Arcade, Stage 5 Beach Boardwalk, Stage 6 Train Station
+and Stage 7 Domino Factory (three parts: conveyor hall, press and kiln hall, mother-domino chamber). The rules,
+chain, trick switches, ranks, continues, pause, characters, unlocks, save and card UI are the original's. The
+new stages reuse the original stage asset sets and scaled scenery (stage 7 reuses the stage 6 set); new themed
+art, models, music and movies for these seven stages are not built yet.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -36,13 +39,13 @@ what is built and what is still open).
 - SELECT NUMBER (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9), SELECT SPEED (SLOW / FAST), stage card,
   3-2-1, run.
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN speed; a face
-  button held lays dominoes behind him (88 / 130 / 140 / 150 / 160 / 170 a stage). After a full lap he must bump
+  button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (cyan) links the chain across a gap to a standing
   domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane: running into it makes Dom
   stumble for a second, no death.
-- Trick switches per stage follow the original's counts: 5 (Stage 1), 7 (Stage 2), 5 (Stage 3), 5 required + 2
-  optional (Stage 4), 8 required + 2 optional (Stage 5), 4 (Stage 6). A domino laid on a switch arms it; the
+- Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
+  10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; +500 x trick number in one chain;
   the switch's own refund of 70 dominoes) and opens a 110-frame cutscene with the gadget hop. All required tricks
   fired = STAGE CLEAR.
@@ -55,20 +58,25 @@ what is built and what is still open).
   and retries from the stage card; with none left it returns to the title. Up to 32 (NTILE) floor tiles a stage:
   white RECOVER, yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT,
   grey STALL (stands still 50 frames), gold DRAG (30% speed for 45 frames), white GOAL (marker; the lap rule is
-  the domino bump). Stage 1's 30 are its decoded original cells: 9 accel, 11 decel, 2 stall, 6 drag, 2 goal.
+  the domino bump), plus the decoded JUMP, DROP and DRAIN tile kinds. Each new stage carries 8 planned tiles
+  (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
   title). HUD: PTS, DOM, STAGE, trick lamps, domino power gauge.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
   D-M-?0 +20% speed and slower breath drain. Unlocks as in the original: Bruce for beating the game, Pierre for
-  County on all six stages + beating it, D-M-?0 for U.S. on all six + beating it.
-- Save: one 8 KB block file `BASLUS-DOMINO2` on the memory card in slot 1 (`src/save.h`: magic DMN2, version,
-  stage, character, speed, lay mode, volumes, continues, unlock flags, per-stage best rank and best score, sum
-  checksum) written through the card's own 128-byte sectors (directory frame state 0x51, name at +10, XOR
+  County on all seven stages + beating it, D-M-?0 for U.S. on all seven + beating it.
+- Save: one 8 KB block file `BASLUS-DOMINO2` on the memory card in slot 1 (`src/save.h`: magic DMN2, version 2
+  for seven stages, stage, character, speed, lay mode, volumes, continues, unlock flags, per-stage best rank and
+  best score for 7 stages, sum checksum) written through the card's own 128-byte sectors (directory frame state 0x51, name at +10, XOR
   checksums; 64 data sectors at block*64). On the console it uses the BIOS card calls (`InitCARD`, `StartCARD`,
   `_bu_init`, `_card_read`, `_card_write`, `_card_info`); the host harness uses an in-memory card.
-- The six stages: the real floor tiles, props, texture pages, palettes and character sheet from the owner's disc
-  (Stage 2 22112 units with the shelf climb; Stage 3 24416 units with the raised room floor; Stage 4 16000;
-  Stage 5 20832; Stage 6 16224). Courses, switch positions and intruder positions are still ours, apart from
+- The stages in this mirror reuse the original disc asset sets per theme (stage 1 FLR1/PRP1, stages 2-6 the
+  original stages 2-6 sets, stage 7 the stage 6 set); new stage-specific art and models are not built. New
+  loops: Library 16288 + Centre Stack Detour 4992; Toy Store 16512 + Shelf Climb 3776; Diner Kitchen 19104;
+  Video Arcade 18528; Beach Boardwalk 20064 + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino
+  Factory parts 7104, 7200, 6816. Scenery is the matching original prop list scaled to each loop on flat y=0
+  (24, 31, 38, 51, 33, 34, 34 props). The old six-stage overlay text below describes the original-asset source
+  data kept in the tools and history. Courses, switch positions and intruder positions are still ours, apart from
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
   `--selftest`), and stage 1 now starts at the original's start (-1250, 0, -1750), puts its 5 switches at the
@@ -148,6 +156,7 @@ values, the pause menu rows, and a scripted player (`bot_pad`) that clears Stage
 every trick, then the final title with the total kept. It also tests the save block (pack, checksum, unpack), the
 memory-card format/directory/checksums, the card menu (FORMAT -> SAVE -> LOAD), the CONTINUE flow, the OPTION
 OPENING replay, that `src/tracks.h` and `src/stages.h` match the stage JSON files (two generator `--check`
-  runs) and that the overlay decoder passes its selftest: 297 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
+  runs), clears all seven new stages including the three factory parts and optional branch switches, and checks
+that the overlay decoder passes its selftest: 324 checks, 0 failed. The CD-ROM stand-in in `ds/tests/host/psx/` feeds the same stage files through the engine's `cd_load()`
 path. It checks the rules and the screen flow, not the console's pictures or timing. `cc` is the only tool it
 needs.

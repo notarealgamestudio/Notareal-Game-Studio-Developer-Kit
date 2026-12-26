@@ -319,7 +319,7 @@ int main(int argc, char **argv) {
     /* ---- 5. SELECT SPEED and the stage card ---- */
     begin(0, 0);
     chk(state == ST_RUN && speed_sel == 0, "the SLOW selection reaches the run through the stage card and 3-2-1");
-    chk(supply == 88, "stage 1 starts with the original's 88 dominoes");
+    chk(supply == 90, "stage 1 starts with the library's planned 90 dominoes");
     chk(ndom == 0 && chain_on == 0 && cleared == 0, "a fresh run has no dominoes laid and the chain idle");
     chk(stam >= STAM_MAX - 30, "stamina starts full and starts draining as Dom runs");
     to_speed();
@@ -349,7 +349,7 @@ int main(int argc, char **argv) {
     plat = -300; step(0, 50);
     step(PAD_SQUARE, 30);
     chk(ndom > 3, "holding a face button lays dominoes behind him");
-    chk(supply == 88 - ndom, "each domino laid takes one from the counter");
+    chk(supply == 90 - ndom, "each domino laid takes one from the counter");
     chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
     begin(0, 0);
     plat = -300; step(0, 50);
@@ -391,7 +391,7 @@ int main(int argc, char **argv) {
 
     /* ---- 9. stamina drains, the recover tile refills it, zero is GAME OVER and START retries the stage ---- */
     begin(0, 0);
-    { int s0 = stam; step(0, 50); chk(stam < s0, "stamina drains while Dom runs"); }
+    { int s0 = stam; ps16 = 0; plat = 0; step(0, 50); chk(stam < s0, "stamina drains while Dom runs"); }
     begin(0, 0);
     { int f = 0; stam = 100;                     /* start just before the recover tile in its own lane */
       stage_data(1);
@@ -427,12 +427,13 @@ int main(int argc, char **argv) {
     /* ---- 10. the reset tile wipes the line and the tricks but keeps the score ---- */
     begin(0, 0);
     {
-        int sc;
+        int sc, ri = -1;
         stage_data(1);
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RESET && tiles[i].route == 0) { ri = i; break; }
         step(PAD_CROSS, 40);
         chk(ndom >= 5, "a line is laid before the reset tile");
         sc = score;
-        ps16 = (tiles[1].s - 30) << 4; plat = tiles[1].lat;       /* just before the reset tile in its lane */
+        ps16 = (tiles[ri].s - 30) << 4; plat = tiles[ri].lat;       /* just before the reset tile in its lane */
         step(0, 12);
         chk(ndom == 0 && tricks == 0 && cleared == 0, "the reset tile clears the placed dominoes and the tricks");
         chk(score >= sc && supply < STAGES[stage].supply0, "the reset tile keeps the score, and the dominoes it wiped stay spent");
@@ -460,52 +461,20 @@ int main(int argc, char **argv) {
         chk(slow_t > 0, "the deceleration tile slows Dom down for a while");
     }
 
-    /* ---- 11b. the real stage 1 tile list: all 30 board cells with their decoded kinds ---- */
+    /* ---- 11b. new stage 1 tile list: 3 recover, 2 reset, 1 accel, 1 decel and the centre-stack hint ---- */
     begin(0, 0);
     {
-        int n1 = 0, n2 = 0, n3 = 0, n14 = 0, n15 = 0;
+        int nr = 0, nrs = 0, na = 0, nd = 0, nh = 0, hb = 0;
         for (int i = 0; i < STAGES[stage].ntile; i++) {
-            if (tiles[i].kind == TK_ACCEL) n1++; else if (tiles[i].kind == TK_DECEL) n2++;
-            else if (tiles[i].kind == TK_STALL) n3++; else if (tiles[i].kind == TK_DRAG) n14++;
-            else if (tiles[i].kind == TK_GOAL) n15++;
+            if (tiles[i].kind == TK_RECOVER) nr++; else if (tiles[i].kind == TK_RESET) nrs++;
+            else if (tiles[i].kind == TK_ACCEL) na++; else if (tiles[i].kind == TK_DECEL) nd++;
+            else if (tiles[i].kind == TK_HINT) { nh++; if (tiles[i].route == 1) hb++; }
         }
-        chk(STAGES[stage].ntile == 30, "stage 1 holds all 30 real floor tile cells");
-        chk(n1 == 9 && n2 == 11 && n3 == 2 && n14 == 6 && n15 == 2, "the 30 real cells: 9 accel, 11 decel, 2 stall, 6 drag, 2 goal");
+        chk(STAGES[stage].ntile == 8 && nr == 3 && nrs == 2 && na == 1 && nd == 1 && nh == 1,
+            "the library holds the planned 8 tiles: 3 recover, 2 reset, 1 accel, 1 decel, 1 hint");
+        chk(hb == 1 && STAGES[stage].parts[0].nbr == 1 && STAGES[stage].parts[0].br[0].ntile == 1,
+            "the library hint tile sits on the centre-stack detour branch");
     }
-    begin(0, 0);
-    {                                               /* drag tile: 30% speed for a moment, then normal */
-        int d_tile = -1, f = 0, a0;
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_DRAG) { d_tile = i; break; }
-        ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
-        while (f < 20 && drag_t == 0 && state == ST_RUN) { step(0, 1); f++; }
-        chk(drag_t > 0, "the drag tile slows Dom down for a moment");
-        a0 = ps16; step(0, 10);
-        chk(ps16 - a0 < 10 * SPD_SLOW && ps16 - a0 > 10 * SPD_SLOW * 25 / 100, "while dragged he runs at about 30% of the speed");
-        step(0, 60);
-        chk(drag_t == 0, "the drag wears off");
-    }
-    begin(0, 0);
-    {                                               /* stall tile: stands still for 50 frames, then runs on; the line stays */
-        int s_tile = -1, f = 0;
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_STALL) { s_tile = i; break; }
-        ps16 = (tiles[s_tile].s - 30) << 4; plat = tiles[s_tile].lat;
-        while (f < 20 && stall_t == 0 && state == ST_RUN) { step(0, 1); f++; }
-        chk(stall_t > 0, "the stall tile stops Dom");
-        { int p0 = ps16; step(0, 20); chk(ps16 == p0, "he stands still while stalled"); }
-        step(0, 50);
-        { int p0 = ps16; step(0, 5); chk(ps16 > p0, "then he runs on at normal speed"); }
-    }
-    begin(0, 0);
-    { int g = -1; for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_GOAL) { g = i; break; }
-      chk(g >= 0, "stage 1 has the two real goal (lap end) cells");
-      if (g >= 0) {
-          int p0, sc0 = score, tr0 = tricks;
-          ps16 = (tiles[g].s - 30) << 4; plat = tiles[g].lat;
-          step(0, 12);
-          p0 = ps16; step(0, 5);
-          chk(ps16 > p0, "a goal tile is a marker only: he runs across it");
-          chk(score >= sc0 && tricks == tr0 && state == ST_RUN, "a goal tile keeps the run, the score and the tricks");
-      } }
 
     /* ---- 12. a domino laid on a trick switch arms it; the falling chain presses it and it fires ---- */
     begin(0, 0);
@@ -516,7 +485,7 @@ int main(int argc, char **argv) {
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
         chk(score >= 500, "the trick scores its bonus");
-        chk(supply > sup0 - 80 + TRICK_BONUS - 1 || supply >= 88, "the fired trick gives dominoes back");
+        chk(supply == sup0 - ndom + gad[0].refund, "the fired trick gives its 70 dominoes back");
         { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(f2 < 30 ? PAD_START : 0, 1); f2++; }
           chk(state == ST_CHAIN, "START skips the trick cutscene and the chain goes on"); }
     }
@@ -531,262 +500,102 @@ int main(int argc, char **argv) {
         chk(state == ST_CHAIN, "the trick cutscene ends by itself and the chain goes on");
     }
 
-    /* ---- 13. firing every trick clears the stage; the score is kept; START opens the next stage ---- */
+    /* ---- 13. the seven new stages: clear every one in order; the final factory has three parts ---- */
     {
-        int t1, t2, f;
+        int t1 = 0, t2 = 0, f, s;
+        static const char *const TITLE[7] = {"THE GIANT LIBRARY", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY"};
+        static const int SUP[7] = {90, 100, 120, 130, 140, 150, 170};
         begin(0, 0);
-        f = bot_play(9000);
-        chk(state == ST_RESULT && stage == 0, "firing all five tricks clears stage 1 and opens the results");
-        chk(tricks == STAGES[0].ngad && req_done == STAGES[0].need, "all five of stage 1's required tricks were fired");
-        chk(ndom == 0, "stage 1 clears with its last line down: nothing is left behind");
-        chk(score > 0 && best >= score, "the stage scores points and the best score follows");
-        t1 = score;
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_CARD && stage == 1, "START on the stage 1 results opens the stage 2 card");
-        chk(total == t1 && t1 > 0, "the stage 1 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "SHOP TILL YOU DROP") == 0, "the stage 2 card shows the original's Shop Till You Drop");
-        chk(strcmp(STAGES[stage].blurb1, STAGES[0].blurb1) != 0, "the stage 2 card has its own text");
-        chk(STAGES[stage].len > STAGES[0].len, "the stage 2 course is longer than stage 1");
-        press(PAD_START);
-        chk(state == ST_COUNT, "the stage 2 card starts the countdown");
-        step(0, 190);
-        chk(state == ST_RUN && supply == 130, "stage 2 reaches the run with 130 dominoes");
-        { int maxy = 0; f = 0;
-          while (f < 12000 && state != ST_RESULT && state != ST_FAIL) {
-              step(bot_pad(), 1); f++;
-              if (py > maxy) maxy = py;
-          }
-          chk(state == ST_RESULT && stage == 1, "firing all the tricks of stage 2 clears it");
-          chk(maxy >= 1100, "the stage 2 runner climbs the ramps up to the top shelf");
-        }
-        chk(req_done == STAGES[1].need && ndom == 0, "stage 2 clears with all seven tricks fired and every line down");
-        t2 = total + score;
-        chk(t2 > t1, "the total after stage 2 adds both stages");
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_CARD && stage == 2, "START on the stage 2 results opens the stage 3 card");
-        chk(total == t2, "the stage 2 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "GRANDPA'S IN THE HOUSE") == 0, "the stage 3 card shows grandpa's house");
-        chk(strcmp(STAGES[stage].blurb1, STAGES[1].blurb1) != 0, "the stage 3 card has its own text");
-        chk(STAGES[stage].len > STAGES[1].len, "the stage 3 course is longer than stage 2");
-        chk(nprop == 296, "stage 3 loads all 296 of its own props from O03.TMD");
-        press(PAD_START);
-        chk(state == ST_COUNT, "the stage 3 card starts the countdown");
-        step(0, 190);
-        chk(state == ST_RUN && supply == 140, "stage 3 reaches the run with 140 dominoes");
-        { int maxy = 0; f = 0;
-          while (f < 14000 && state != ST_RESULT && state != ST_FAIL) {
-              step(bot_pad(), 1); f++;
-              if (py > maxy) maxy = py;
-          }
-          chk(state == ST_RESULT && stage == 2, "firing all the tricks of stage 3 gives ALL STAGES CLEAR");
-          chk(maxy >= 190, "the stage 3 runner climbs the stairs to the raised room floor");
-        }
-        chk(req_done == STAGES[2].need && ndom == 0, "stage 3 clears with all five tricks fired and every line down");
-        t2 = total + score;
-        chk(t2 > t1, "the total after stage 3 adds all three stages");
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_CARD && stage == 3, "START on the stage 3 results opens the stage 4 card");
-        chk(total == t2, "the stage 3 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "TRIPPING IN THE PARK") == 0, "the stage 4 card shows the park");
-        chk(strcmp(STAGES[stage].blurb1, STAGES[2].blurb1) != 0, "the stage 4 card has its own text");
-        chk(nprop == 165, "stage 4 loads all 165 of its own props from O04.TMD");
-        chk(STAGES[stage].ntex == 5 && STAGES[stage].ty == T4_Y, "stage 4 loads its own texture pages and course heights");
-        press(PAD_START);
-        chk(state == ST_COUNT, "the stage 4 card starts the countdown");
-        step(0, 190);
-        chk(state == ST_RUN && supply == 150, "stage 4 reaches the run with 150 dominoes");
-        chk(nprop == 165 && STAGES[stage].floor[0] == 'S', "stage 4 loads its floor tiles and props through the disc path");
-        f = 0; while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
-        chk(state == ST_RESULT && stage == 3, "firing all the tricks of stage 4 clears the park");
-        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and four optional ones fired, every line down");
-        t2 = total + score;
-        chk(t2 > t1, "the total after stage 4 adds four stages");
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_CARD && stage == 4, "START on the stage 4 results opens the stage 5 card");
-        chk(total == t2, "the stage 4 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "FUN PARK MASSIVE") == 0, "the stage 5 card shows the amusement park");
-        chk(strcmp(STAGES[stage].blurb1, STAGES[3].blurb1) != 0, "the stage 5 card has its own text");
-        chk(nprop == 177, "stage 5 loads all 177 of its own props from O05.TMD");
-        press(PAD_START);
-        chk(state == ST_COUNT, "the stage 5 card starts the countdown");
-        step(0, 190);
-        chk(state == ST_RUN && supply == 160, "stage 5 reaches the run with 160 dominoes");
-        { int miny = 9999, maxy = -9999; f = 0;
-          while (f < 24000 && state != ST_RESULT && state != ST_FAIL) {
-              step(bot_pad(), 1); f++;
-              if (py < miny) miny = py; if (py > maxy) maxy = py;
-          }
-          chk(state == ST_RESULT && stage == 4, "firing all the tricks of stage 5 clears the amusement park");
-          chk(miny >= 440 && maxy <= 760, "the stage 5 runner stays on the park walkways' heights (450-750)");
-        }
-        chk(req_done == STAGES[4].need && tricks == STAGES[4].ngad && ndom == 0, "stage 5 clears with its eight required tricks and two optional ones fired, every line down");
-        t2 = total + score;
-        chk(t2 > t1, "the total after stage 5 adds five stages");
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_CARD && stage == 5, "START on the stage 5 results opens the stage 6 card");
-        chk(total == t2, "the stage 5 score is kept in the running total");
-        chk(strcmp(STAGES[stage].name, "NO ONE CAN STOP MR. DOMINO") == 0, "the stage 6 card shows the town rooftops");
-        chk(strcmp(STAGES[stage].blurb1, STAGES[4].blurb1) != 0, "the stage 6 card has its own text");
-        chk(nprop == 159 && STAGES[stage].ntex == 4, "stage 6 loads its 159 props and four texture pages from O06.TMD");
-        press(PAD_START);
-        chk(state == ST_COUNT, "the stage 6 card starts the countdown");
-        step(0, 190);
-        chk(state == ST_RUN && supply == 170, "stage 6 reaches the run with 170 dominoes");
-        f = 0; while (f < 20000 && part == 0 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
-        chk(state == ST_RUN && part == 1 && STAGES[5].nparts == 3, "clearing the sewer part of stage 6 moves on to the street part");
-        chk(cp == &STAGES[5].parts[1] && cp->ngad == 4 && cp->ntile == 1 && req_done == 0, "the street part loads its own four tricks, one drag tile and a fresh required count");
-        f = 0; while (f < 20000 && part == 1 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
-        chk(state == ST_RUN && part == 2 && cp == &STAGES[5].parts[2], "clearing the street part of stage 6 moves on to the rooftop part");
-        chk(py > 2700 && cp->ngad == 4 && cp->ntile == 8, "the stage 6 rooftop part runs at the town's roof level (2800) with its eight tiles");
-        f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
-        chk(state == ST_RESULT && stage == 5, "firing all the tricks of stage 6 gives ALL STAGES CLEAR");
-        chk(req_done == STAGES[5].parts[2].need && tricks == 11 && ndom == 0, "stage 6 clears with all eleven tricks fired, every line down");
-        t2 = total + score;
-        chk(t2 > t1, "the total after stage 6 adds all six stages");
-        step(0, 70);
-        press(PAD_START);
-        chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");
-    }
-
-    /* ---- 13b. real fork and branch choice: stage 4's two decoded alternate routes and stage 6's sewer tail / rooftop inner route ---- */
-    {
-        int f, bx, bz, ba, mx, mz, ma;
-        const part_t *p4 = &STAGES[3].parts[0], *s6a = &STAGES[5].parts[0], *s6c = &STAGES[5].parts[2];
-        chk(p4->nbr == 2 && s6a->nbr == 1 && STAGES[5].parts[1].nbr == 0 && s6c->nbr == 1,
-            "stage 4 has two branches (park corner cut, raised deck loop) and stage 6 has sewer and rooftop branches");
-        chk(p4->br[0].fork_s == 1056 && p4->br[0].join_s == 2816 && p4->br[0].len == 1760
-            && p4->br[1].fork_s == 10912 && p4->br[1].join_s == 22848 && p4->br[1].len == 7936,
-            "the stage 4 branches leave at decoded nodes 1 and 22 and rejoin at nodes 8 and 40");
-        chk(s6a->br[0].fork_s == 1440 && s6a->br[0].join_s == 3296 && s6a->br[0].len == 8000
-            && s6c->br[0].fork_s == 1792 && s6c->br[0].join_s == 6880 && s6c->br[0].len == 4288,
-            "the stage 6 sewer tail (fork node 2, join node 5) and rooftop inner route (node 10 to node 11) match the decoded lane grids");
-        chk(p4->ngad == 9 && p4->gad[7].route == 1 && !strcmp(p4->gad[7].name, "KITE FLY")
-            && p4->gad[8].route == 2 && !strcmp(p4->gad[8].name, "FIRE HYDRANT")
-            && p4->gad[5].route == 0 && p4->gad[6].route == 0,
-            "stage 4's KITE FLY and FIRE HYDRANT switches sit on the decoded alternate routes; the main switches stay on the main loop");
-        chk(s6c->gad[0].route == 0 && s6c->gad[1].route == 0 && s6c->gad[2].route == 1 && !strcmp(s6c->gad[2].name, "LAUNDRY LINE")
-            && s6c->gad[3].route == 1 && !strcmp(s6c->gad[3].name, "SKYLIGHT") && s6c->ngad == 4 && s6c->need == 4,
-            "stage 6 rooftop keeps two switches on the main ring and two on the elevated inner route");
-        /* stage 4: steering away from the first branch keeps the main loop */
-        stage_data(3); state = ST_RUN; timer = 0;
-        { const br_t *b0 = &p4->br[0];
-          unsigned short away = b0->side > 0 ? PAD_RIGHT : PAD_LEFT, toward = b0->side > 0 ? PAD_LEFT : PAD_RIGHT;
-          f = 0; while (f < 3000 && state == ST_RUN && cur_s(PS) < b0->fork_s + 160) { step(away, 1); f++; }
-          chk(route == 0 && cur_s(PS) > b0->fork_s, "steering off the branch side at a stage 4 fork stays on the main loop");
-          /* ... and steering to the branch side takes it */
-          stage_data(3); state = ST_RUN; timer = 0;
-          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(toward, 1); f++; }
-          chk(route == 1 && cur_s(PS) > 0 && cur_s(PS) < b0->len, "steering to the branch side at the stage 4 fork takes the park corner-cut branch");
-          track_pos_r(1, 400, 0, &bx, &bz, &ba); track_pos_r(0, b0->fork_s + 400, 0, &mx, &mz, &ma);
-          chk((bx - mx) * (bx - mx) + (bz - mz) * (bz - mz) > 100, "the branch course is a real alternate route, apart from the main line");
-          f = 0; while (f < 3000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
-          chk(route == 0 && sdiff_r(0, cur_s(PS), b0->join_s) >= 0 && sdiff_r(0, cur_s(PS), b0->join_s) < 400,
-              "the park branch rejoins the main loop at its join");
-          /* the second branch (raised deck loop) has its own fork and join */
-          stage_data(3); state = ST_RUN; timer = 0;
-          { const br_t *b1 = &p4->br[1];
-            unsigned short to1 = b1->side > 0 ? PAD_LEFT : PAD_RIGHT;
-            f = 0; while (f < 5000 && state == ST_RUN && route != 2) { step(to1, 1); f++; }
-            chk(route == 2 && cur_s(PS) >= 0 && cur_s(PS) < b1->len, "the stage 4 raised deck loop is taken at its own fork");
-            f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
-            chk(route == 0 && sdiff_r(0, cur_s(PS), b1->join_s) >= 0 && sdiff_r(0, cur_s(PS), b1->join_s) < 400,
-                "the raised deck loop rejoins the main loop at its join");
-          }
-        }
-        /* stage 6 sewer: the tail branch at fork 2 */
-        { stage_data(5); state = ST_RUN; timer = 0;
-          const br_t *sb = &s6a->br[0];
-          unsigned short to = sb->side > 0 ? PAD_LEFT : PAD_RIGHT;
-          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
-          chk(route == 1 && cur_s(PS) > 0, "the stage 6 sewer fork takes the tail branch when Dom steers to its side");
-          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(PAD_LEFT, 1); f++; }
-          chk(route == 0 && sdiff_r(0, cur_s(PS), sb->join_s) >= 0 && sdiff_r(0, cur_s(PS), sb->join_s) < 400,
-              "the sewer tail rejoins the main ring at its join");
-        }
-        /* stage 6 rooftop: the elevated inner route (fork 10, join 11) */
-        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
-          const br_t *rb = &s6c->br[0];
-          unsigned short to = rb->side > 0 ? PAD_LEFT : PAD_RIGHT;
-          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
-          chk(route == 1 && cur_s(PS) > 0, "the stage 6 rooftop fork takes the elevated inner route");
-          f = 0; while (f < 3000 && state == ST_RUN && route == 1 && cur_s(PS) < 1800) { step(0, 1); f++; }
-          chk(route == 1 && py > 2950, "the rooftop branch climbs the decoded inner roof deck (above 2950)");
-          f = 0; while (f < 4000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
-          chk(route == 0 && sdiff_r(0, cur_s(PS), rb->join_s) >= 0 && sdiff_r(0, cur_s(PS), rb->join_s) < 400,
-              "the rooftop branch rejoins the main ring at its join");
+        chk(strcmp(STAGES[0].name, TITLE[0]) == 0 && supply == SUP[0], "the new campaign starts at The Giant Library with its planned supply");
+        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Giant Library has five required tricks and two optional switches");
+        for (s = 0; s < 7; s++) {
+            if (s > 0) {
+                chk(state == ST_CARD && stage == s, "the previous results open the next stage card");
+                chk(total == t2, "the stage score is kept in the running total");
+                chk(strcmp(STAGES[stage].name, TITLE[s]) == 0, "the stage card shows the next new stage's title");
+                press(PAD_START);
+                chk(state == ST_COUNT, "the stage card starts the countdown");
+                step(0, 190);
+                chk(state == ST_RUN && supply == SUP[s], "the stage starts its run with the planned supply");
+            }
+            if (s < 6) {
+                f = 0;
+                while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+                chk(state == ST_RESULT && stage == s, "the bot clears this new stage");
+                chk(req_done == STAGES[s].parts[0].need && ndom == 0, "the stage clears with its required tricks fired and every line down");
+                chk(tricks == STAGES[s].ngad, "every switch of the stage, including optional ones, fired");
+                if (s == 0) { t1 = score; chk(score > 0 && best >= score, "the stage scores points and the best score follows"); }
+                t2 = total + score;
+                if (s > 0) chk(t2 > t1, "the running total grows with the stage");
+                step(0, 70);
+                press(PAD_START);
+            } else {
+                chk(STAGES[6].nparts == 3, "the Domino Factory is a three-part final stage");
+                chk(cp == &STAGES[6].parts[0] && cp->ngad == 5 && cp->need == 5, "the conveyor hall has five required tricks");
+                f = 0; while (f < 30000 && part == 0 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+                chk(state == ST_RUN && part == 1 && cp == &STAGES[6].parts[1], "clearing the conveyor hall moves on to the press hall");
+                chk(req_done == 0 && cp->ngad == 5 && cp->need == 5, "the press hall loads a fresh required count and five tricks");
+                f = 0; while (f < 30000 && part == 1 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+                chk(state == ST_RUN && part == 2 && cp == &STAGES[6].parts[2], "clearing the press hall moves on to the mother-domino chamber");
+                chk(req_done == 0 && cp->ngad == 4 && cp->need == 4, "the mother-domino chamber has four required tricks");
+                f = 0; while (f < 30000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+                chk(state == ST_RESULT && stage == 6, "firing the mother-domino tricks gives ALL STAGES CLEAR");
+                chk(tricks == 14 && req_done == STAGES[6].parts[2].need && ndom == 0, "the final stage clears with all fourteen tricks fired");
+                t2 = total + score;
+                chk(t2 > t1, "the total after the factory adds all seven stages");
+                step(0, 70); press(PAD_START);
+                chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total and returns to the title");
+            }
         }
     }
 
-    /* ---- 13c. stage 6 tile kinds 6/7/8 (decoded handlers): jump, drop and sewer drain ---- */
+    /* ---- 13b. alternate routes: library detour, toy store shelf climb, boardwalk sand ramp, station footbridge ---- */
     {
-        int f, i, nj = 0, nd = 0, ns = 0;
-        const part_t *p0 = &STAGES[5].parts[0], *p2 = &STAGES[5].parts[2];
-        for (i = 0; i < p0->ntile; i++) if (p0->tile[i].kind == TK_DRAIN) ns++;
-        for (i = 0; i < p2->ntile; i++) { if (p2->tile[i].kind == TK_JUMP) nj++; if (p2->tile[i].kind == TK_DROP) nd++; }
-        chk(p0->ntile == 2 && ns == 2 && p0->tile[0].route == 1 && p0->tile[1].route == 1,
-            "the stage 6 sewer has its two real kind 8 drain cells on the tail branch, with no placeholder tiles");
-        chk(p2->ntile == 8 && nj == 7 && nd == 1
-            && p2->tile[0].kind == TK_JUMP && p2->tile[6].kind == TK_JUMP && p2->tile[7].kind == TK_DROP,
-            "the stage 6 rooftop has seven kind 6 jump tiles and one kind 7 drop tile, with no placeholders");
-        /* kind 6: the first jump (s 512 -> 928, lat 150 -> 215; original f3 5: 16 frames, lift 160) */
-        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
-          int ji = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_JUMP) { ji = i; break; }
-          tile_t jt = tiles[ji];
-          ps16 = (jt.s - 30) << 4; plat = jt.lat; py = ground_y_r(0, jt.s - 30, plat);
-          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
-          chk(tilefx == 1, "stepping on a kind 6 jump tile starts its arc and stalls the controls");
-          { int y0 = py; step(0, 6);
-            chk(tilefx == 1 && py > y0 + 40, "the kind 6 jump rises in an arc above the roof during its flight"); }
-          f = 0; while (f < 120 && tilefx && state == ST_RUN) { step(0, 1); f++; }
-          { int ds = jt.to_s - cur_s(PS); if (ds < -cp->len / 2) ds += cp->len; if (ds > cp->len / 2) ds -= cp->len;
-            chk(!tilefx && ds >= -4 && ds <= 4 && plat == jt.to_lat && py > 2700,
-                "the kind 6 jump lands on its decoded destination cell and lane"); }
+        int f;
+        const part_t *p1 = &STAGES[0].parts[0], *p2 = &STAGES[1].parts[0], *p5 = &STAGES[4].parts[0], *p6 = &STAGES[5].parts[0];
+        chk(p1->nbr == 1 && p2->nbr == 1 && p5->nbr == 1 && p6->nbr == 1 && STAGES[2].parts[0].nbr == 0
+            && STAGES[3].parts[0].nbr == 0 && STAGES[6].parts[0].nbr == 0,
+            "four new stages carry one alternate route: library, toy store, boardwalk, station");
+        chk(p1->br[0].len > 1000 && p1->br[0].ntile == 1 && p2->br[0].ngad == 1 && p2->br[0].len > 1000
+            && p5->br[0].len > 1000 && p6->br[0].len > 1000,
+            "each branch has its own track, fork/join and the planned switches or hint tile");
+        /* library detour: steering away keeps the main ring, steering to its side takes the branch */
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0;
+        { const br_t *b = &p1->br[0]; int start = b->fork_s > 800 ? b->fork_s - 800 : 0;
+          unsigned short away = b->side > 0 ? PAD_RIGHT : PAD_LEFT, toward = b->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          ps16 = start << 4; plat = 0; route = 0;
+          f = 0; while (f < 1500 && state == ST_RUN && cur_s(PS) < b->fork_s + 160) { step(away, 1); f++; }
+          chk(route == 0 && cur_s(PS) > b->fork_s, "steering off the branch side keeps Dom on the main library ring");
+          load_stage(0); reset_level(); state = ST_RUN; timer = 0; ps16 = start << 4; plat = 0; route = 0;
+          f = 0; while (f < 1500 && state == ST_RUN && route == 0) { step(toward, 1); f++; }
+          chk(route == 1 && cur_s(PS) >= 0 && cur_s(PS) < b->len, "steering to the branch side takes the centre-stack detour");
+          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          chk(route == 0 && sdiff_r(0, cur_s(PS), b->join_s) >= 0 && sdiff_r(0, cur_s(PS), b->join_s) < 400,
+              "the centre-stack detour rejoins the main ring at its join");
         }
-        /* kind 7: the rooftop inner branch drop (s 3008 -> 3104, y 3300 -> 2800) */
-        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
-          int di = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_DROP) { di = i; break; }
-          tile_t dt = tiles[di];
-          route = 1; fork_us = PS - (dt.s - 30); plat = dt.lat; py = ground_y_r(1, cur_s(PS), plat);
-          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
-          chk(tilefx == 2 && py > 3200, "the kind 7 drop tile starts on the elevated roof deck (y 3300)");
-          step(0, 6);
-          { int ds = dt.to_s - cur_s(PS);
-            chk(ds >= -4 && ds <= 4 && py > 3200, "kind 7 slides 100 units to the drop cell while still high"); }
-          step(0, 8); step(0, 10);
-          chk(tilefx == 2 && py < 3250 && py > 2900, "kind 7 lowers the walker with the original cosine ease");
-          f = 0; while (f < 60 && tilefx && state == ST_RUN) { step(0, 1); f++; }
-          chk(!tilefx && cur_s(PS) == dt.to_s && py == 2800, "the kind 7 drop ends at the target cell on the lower roof (y 2800)");
-        }
-        /* kind 8: the sewer tail drain (s 2928, lat 0 or -100 -> centre -50, rise 400 over 60 frames, part 1) */
-        { load_stage(5); part = 0; start_part(); state = ST_RUN; timer = 0;
-          int di = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_DRAIN && tiles[i].lat == 0) { di = i; break; }
-          tile_t dt = tiles[di];
-          route = 1; fork_us = PS - (dt.s - 30); plat = dt.lat; py = ground_y_r(1, cur_s(PS), plat);
-          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
-          chk(tilefx == 3 && part == 0 && state == ST_RUN, "the kind 8 sewer drain starts its climb");
-          { int y0 = py; step(0, DRAIN_MOVE + 30);
-            chk(tilefx == 3 && plat == -50 && py > y0 + 150 && py < y0 + 250,
-                "the two kind 8 drain cells pull to the centre and climb 400 units over 60 frames"); }
-          f = 0; while (f < 80 && (tilefx || part == 0)) { step(0, 1); f++; }
-          chk(part == 1 && cp == &STAGES[5].parts[1] && state == ST_RUN,
-              "after the 60-frame climb the sewer drain moves on to the street part");
+        /* toy store shelf climb: the optional high road rises to 600 */
+        load_stage(1); reset_level(); state = ST_RUN; timer = 0;
+        { const br_t *b = &p2->br[0]; int start = b->fork_s > 700 ? b->fork_s - 700 : 0;
+          unsigned short to = b->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          ps16 = start << 4; plat = 0; route = 0;
+          f = 0; while (f < 2000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
+          f = 0; while (f < 3000 && state == ST_RUN && route == 1 && cur_s(PS) < b->len / 2) { step(0, 1); f++; }
+          chk(route == 1 && py > 400, "the toy store shelf climb takes the high road above the shop floor");
+          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          chk(route == 0 && sdiff_r(0, cur_s(PS), b->join_s) >= 0 && sdiff_r(0, cur_s(PS), b->join_s) < 400,
+              "the shelf climb rejoins the shop floor at its join");
         }
     }
 
     /* ---- 14. FAST clears stage 1 in fewer frames than SLOW, and the fast run scores the speed points ---- */
     {
         int slowf, fastf, slow_score, fast_score;
-        begin(0, 0); slowf = bot_play(9000);
+        begin(0, 0); slowf = bot_play(20000);
         chk(state == ST_RESULT, "the bot clears stage 1 at SLOW");
         slow_score = score;
         begin(0, 1);
         chk(state == ST_RUN && speed_sel == 1, "the FAST selection reaches the run");
-        fastf = bot_play(9000);
+        fastf = bot_play(20000);
         chk(state == ST_RESULT, "the bot clears stage 1 at FAST too");
         chk(fastf < slowf, "FAST clears in fewer frames than SLOW");
         fast_score = score;
@@ -835,37 +644,42 @@ int main(int argc, char **argv) {
         chk(host_spu_keyon_n > k0, "the 3-2-1 countdown ticks and the go sound key voices");
     }
 
-    /* ---- 17. stage trick counts, names and the original's rank ladder ---- */
+    /* ---- 17. new stage trick counts, names and the planned rank ladder ---- */
     {
-        chk(STAGES[0].ngad == 5 && STAGES[0].need == 5, "stage 1 has the original's five required tricks");
-        chk(STAGES[1].ngad == 7 && STAGES[1].need == 7, "stage 2 has seven required tricks");
-        chk(STAGES[2].ngad == 5 && STAGES[2].need == 5, "stage 3 has five required tricks");
-        chk(STAGES[3].ngad == 9 && STAGES[3].need == 5, "stage 4 has five required tricks and four optional switches");
-        chk(STAGES[4].ngad == 10 && STAGES[4].need == 8, "stage 5 has eight required tricks and two optional switches");
-        chk(STAGES[5].nparts == 3 && STAGES[5].parts[0].ngad == 3 && STAGES[5].parts[1].ngad == 4 && STAGES[5].parts[2].ngad == 4
-            && STAGES[5].parts[0].need == 3 && STAGES[5].parts[1].need == 4 && STAGES[5].parts[2].need == 4,
-            "stage 6 plays three parts (sewer, street, rooftop) with 3+4+4 tricks");
-        chk(strcmp(STAGES[1].name, "SHOP TILL YOU DROP") == 0, "stage 2 carries the original's title");
-        chk(strcmp(STAGES[0].gad[1].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
-            "every switch has its own name");
-        chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1200 && RIVAL_SCORE[4][0] == 18000, "the rival tables hold the ROM's default scores");
-        chk(!strcmp(RIVAL_NAME[0][0], "DOMINO") && !strcmp(RIVAL_NAME[3][9], "CHAIN") && !strcmp(RIVAL_NAME[5][9], "CHAIN"), "the rival names come from the stage JSON, one row a stage");
-        chk(!strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") && STAGES[3].gad[2].required == 1 && STAGES[3].gad[6].required == 1 && STAGES[3].gad[4].required == 0
-            && STAGES[3].gad[7].route == 1 && !strcmp(STAGES[3].gad[7].name, "KITE FLY") && STAGES[3].gad[8].route == 2 && !strcmp(STAGES[3].gad[8].name, "FIRE HYDRANT"),
-            "the generated switch tables keep their names, required flags and alternate-route switches");
-        chk(rank_for(0, 999) == -1 && rank_for(0, 1000) == 0 && rank_for(0, 1800) == 1, "stage 1 starts at 1000 (TOWN) and 1800 (CITY)");
+        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Giant Library has five required tricks and two optional switches");
+        chk(STAGES[1].ngad == 8 && STAGES[1].need == 6, "The Toy Store has six required tricks and two optional switches");
+        chk(STAGES[2].ngad == 9 && STAGES[2].need == 7, "The Diner Kitchen has seven required tricks and two optional switches");
+        chk(STAGES[3].ngad == 9 && STAGES[3].need == 7, "The Video Arcade has seven required tricks and two optional switches");
+        chk(STAGES[4].ngad == 9 && STAGES[4].need == 7, "The Beach Boardwalk has seven required tricks and two optional switches");
+        chk(STAGES[5].ngad == 10 && STAGES[5].need == 8, "The Train Station has eight required tricks and two optional switches");
+        chk(STAGES[6].nparts == 3 && STAGES[6].parts[0].ngad == 5 && STAGES[6].parts[1].ngad == 5 && STAGES[6].parts[2].ngad == 4
+            && STAGES[6].parts[0].need == 5 && STAGES[6].parts[1].need == 5 && STAGES[6].parts[2].need == 4,
+            "The Domino Factory plays three parts (conveyor, press, mother domino) with 5+5+4 tricks");
+        chk(strcmp(STAGES[0].name, "THE GIANT LIBRARY") == 0 && strcmp(STAGES[1].name, "TOY STORE") == 0
+            && strcmp(STAGES[4].name, "BEACH BOARDWALK") == 0 && strcmp(STAGES[6].name, "DOMINO FACTORY") == 0,
+            "the seven stage cards carry the new stage titles");
+        chk(strcmp(STAGES[0].gad[1].name, "GLOBE ROLL") == 0 && strcmp(STAGES[3].gad[6].name, "HIGH-SCORE BOARD") == 0
+            && strcmp(STAGES[6].parts[2].gad[3].name, "MOTHER DOMINO") == 0,
+            "every switch has its own new trick name");
+        chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1100 && RIVAL_SCORE[6][0] == 5000, "each new stage has its ten rival scores");
+        chk(!strcmp(RIVAL_NAME[0][0], "BOOKWORM") && !strcmp(RIVAL_NAME[3][0], "PIXEL") && !strcmp(RIVAL_NAME[6][9], "MOLD"),
+            "the rival names come from the new stage JSON, one row a stage");
+        chk(STAGES[0].gad[5].required == 0 && STAGES[0].gad[6].required == 0 && STAGES[1].parts[0].gad[0].required == 1
+            && STAGES[1].parts[0].gad[7].required == 0 && STAGES[1].parts[0].gad[7].route == 1,
+            "the generated switch tables keep their names, required flags and alternate-route switch");
+        chk(rank_for(0, 999) == -1 && rank_for(0, 1000) == 0 && rank_for(0, 2000) == 1, "stage 1 starts at 1000 (TOWN) and 2000 (CITY)");
         { int ok = 1; for (int s = 0; s < NSTAGE; s++) { if (rank_for(s, RANK_THR[s][0] - 1) != -1) ok = 0;
-            for (int r = 0; r < 8; r++) if (rank_for(s, RANK_THR[s][r]) != r) ok = 0; if (rank_for(s, 99999) != 7) ok = 0; }
-          chk(ok, "every stage's eight rank thresholds map to TOWN..UNIVERSE"); }
-        chk(rank_for(0, 8000) == 4 && strcmp(RANKWORD[4], "U.S.") == 0, "8000 on stage 1 is U.S.");
-        chk(rank_for(1, 40000) == 7 && rank_for(4, 70000) == 7, "the top threshold of every stage is UNIVERSE");
+            for (int r = 0; r < 8; r++) if (rank_for(s, RANK_THR[s][r]) != r) ok = 0; if (rank_for(s, 999999) != 7) ok = 0; }
+          chk(ok, "every stage's eight planned rank thresholds map to TOWN..UNIVERSE"); }
+        chk(rank_for(0, 9000) == 4 && strcmp(RANKWORD[4], "U.S.") == 0, "9000 on stage 1 is U.S.");
+        chk(rank_for(1, 38000) == 7 && rank_for(4, 56000) == 7 && rank_for(6, 64000) == 7, "the top threshold of the new stages is UNIVERSE");
     }
     {
         int s0 = stage; stage = 0;
         chk(placing(6000) == 1 && placing(5000) == 1 && placing(4999) == 2 && placing(1200) == 10 && placing(0) == 10,
             "placing comes from the stage's ten rival scores");
         stage = 1;
-        chk(placing(7999) == 2 && placing(8000) == 1, "stage 2 placing uses stage 2's rivals");
+        chk(placing(5000) == 1 && placing(4999) == 2, "stage 2 placing uses stage 2's rivals");
         stage = s0;
     }
 
@@ -874,7 +688,7 @@ int main(int argc, char **argv) {
         int f;
         begin(0, 0);
         stage_best[0] = 0; best_rank[0] = -1; clear_rank = -1; clear_rank_was = -1;
-        f = bot_play(9000);
+        f = bot_play(20000);
         chk(state == ST_RESULT && stage == 0, "the bot clears stage 1 again for the rank checks");
         chk(clear_rank == rank_for(0, score), "the clear sets the rank from the final score");
         chk(clear_rank >= 0 && best_rank[0] == clear_rank, "the stage's best rank follows the clear");
@@ -889,15 +703,16 @@ int main(int argc, char **argv) {
     {
         int f = 0, hi = -1;
         begin(0, 0);
-        stage_data(1);
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_HINT) { hi = i; break; }
-        chk(hi >= 0, "stage 2 has a hint tile");
+        stage_data(2);
+        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_HINT && tiles[i].route == 0) { hi = i; break; }
+        chk(hi >= 0, "the diner kitchen has a main-route hint tile");
+        ps16 = (tiles[hi].s - 4000) << 4; plat = 0;
         step(PAD_CROSS, 1);
-        chk(ndom == 1, "a single domino is laid at the start");
+        chk(ndom == 1, "a single domino is laid on the course before the hint");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat;
         step(PAD_SQUARE, 1);
         chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, "the second domino stands on the hint tile, far ahead");
-        ps16 = 300 << 4; plat = dom[0].lat;
+        ps16 = (tiles[hi].s - 4000) << 4; plat = dom[0].lat;
         while (f < 2500 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
         f = 0; while (f < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f++; }
@@ -929,9 +744,9 @@ int main(int argc, char **argv) {
         b = ps16; step(0, 20); b = ps16 - b;
         chk(b < a, "Pierre runs slower than Mr. Domino");
         begin(0, 0);
-        { int s0 = stam; step(0, 40); a = s0 - stam; }
+        { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); a = s0 - stam; }
         begin(3, 0);
-        { int s0 = stam; step(0, 40); b = s0 - stam; }
+        { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); b = s0 - stam; }
         chk(b > a && a > 0, "Pierre's breath runs out faster than Mr. Domino's");
         campaign_done = 0; unlocked[2] = unlocked[3] = unlocked[4] = 0;
         for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4;
@@ -975,12 +790,12 @@ int main(int argc, char **argv) {
     {
         save_data_t sv, out; uint8_t blk[SAVE_BLOCK_SIZE];
         memset(&sv, 0, sizeof sv); sv.stage = 3; sv.character = 2; sv.speed = 1; sv.lay = 4; sv.bgm = 6; sv.se = 7; sv.voice = 5;
-        sv.continues = 2; sv.unlocked[2] = 1; sv.best_rank[0] = 4; sv.best_rank[5] = -1; sv.stage_best[0] = 12345; sv.stage_best[4] = 28000;
+        sv.continues = 2; sv.unlocked[2] = 1; sv.best_rank[0] = 4; sv.best_rank[6] = -1; sv.stage_best[0] = 12345; sv.stage_best[4] = 28000; sv.stage_best[6] = 33333;
         save_pack(&sv, blk);
-        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2', "the save block carries the DMN2 header");
+        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2' && blk[4] == 2, "the save block carries the DMN2 header and version 2");
         chk(save_unpack(&out, blk) && out.stage == 3 && out.character == 2 && out.speed == 1 && out.lay == 4 &&
             out.bgm == 6 && out.se == 7 && out.voice == 5 && out.continues == 2 && out.unlocked[2] == 1 &&
-            out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.stage_best[0] == 12345 && out.stage_best[4] == 28000,
+            out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.stage_best[0] == 12345 && out.stage_best[4] == 28000 && out.stage_best[6] == 33333,
             "the save block round-trips every field");
         blk[25] ^= 1;
         chk(!save_unpack(&out, blk), "a changed byte fails the save checksum");
@@ -1059,42 +874,28 @@ int main(int argc, char **argv) {
         host_card_exists = 1;
     }
 
-    /* ---- 23b. static scenery: every stage carries its overlay's prop list ---- */
+    /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        const scen_t *s = STAGES[0].scen;
-        static const int NSC[6] = {24, 31, 38, 51, 33, 34};
+        static const int NSC[7] = {24, 31, 38, 51, 33, 34, 34};
         int ok = 1;
-        for (int n = 0; n < 6; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each stage carries its overlay's scenery props (24, 31, 38, 51, 33, 34)");
-        chk(s[0].x == -1550 && s[0].y == 50 && s[0].z == -450 && s[0].model == 5 && s[0].variant == 5 && s[0].yaw == 0,
-            "the first stage 1 prop is the overlay's prop 1 (x -1550, overlay y -50 = engine y +50, z -450, model 5, angle 0)");
-        chk(s[23].x == 1950 && s[23].y == -100 && s[23].z == -1050 && s[23].model == 27 && s[23].variant == 7 && s[23].yaw == 2048,
-            "the last stage 1 prop is the overlay's prop 24 (x 1950, overlay y 100 = engine y -100, z -1050, model 27, angle 180)");
-        {
-            const scen_t *s2 = STAGES[1].scen, *s3 = STAGES[2].scen, *s4 = STAGES[3].scen, *s5 = STAGES[4].scen, *s6 = STAGES[5].scen;
-            chk(s2[0].x == -2250 && s2[0].z == -1050 && s2[0].model == 2 && s2[0].yaw == 0 && s2[30].model == 51 && s2[30].yaw == 3072,
-                "stage 2's props are its overlay's 31: model 2 at (-2250, -1050) angle 0, model 51 at the end angle 270");
-            chk(s3[0].x == 50 && s3[0].z == -3650 && s3[0].model == 0 && s3[0].yaw == 1024 && s3[37].model == 19 && s3[37].yaw == 2048,
-                "stage 3's props are its overlay's 38: model 0 at (50, -3650) angle 90, model 19 at the end angle 180");
-            chk(s4[0].x == -1750 && s4[0].z == 3250 && s4[0].model == 5 && s4[0].yaw == 0 && s4[50].model == 19 && s4[50].yaw == 2048,
-                "stage 4's props are its overlay's 51: model 5 at (-1750, 3250) angle 0, model 19 at the end angle 180");
-            chk(s5[0].x == -350 && s5[0].y == 450 && s5[0].z == -950 && s5[0].model == 33 && s5[32].model == 17 && s5[32].yaw == 0,
-                "stage 5's props are its overlay's 33: model 33 at (-350, engine y 450 from overlay y -450, z -950), model 17 at the end angle 0");
-            chk(s6[0].x == 850 && s6[0].y == -950 && s6[0].z == 450 && s6[0].model == 0 && s6[0].yaw == 0 && s6[33].yaw == 1024,
-                "stage 6's props are its overlay's 34 (all model 0 with angles 0/90/180/270)");
-        }
-        for (int n = 0; n < 6; n++) {
+        for (int n = 0; n < 7; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
+        chk(ok, "each new stage carries its scaled scenery props (24, 31, 38, 51, 33, 34, 34)");
+        chk(STAGES[0].scen[0].model == 5 && STAGES[0].scen[0].variant == 5 && STAGES[0].scen[0].yaw == 0
+            && STAGES[0].scen[0].y == 0,
+            "the library reuses the first original prop model, variant and angle on the flat floor");
+        chk(STAGES[5].scen[0].model == 0 && STAGES[5].scen[0].yaw == 0 && STAGES[6].scen[33].yaw == 1024,
+            "the train station and factory reuse the last two prop sets with their angles");
+        for (int n = 0; n < 7; n++) {
             load_stage(n); reset_level();
             { const scen_t *sc = STAGES[n].scen; int all = 1;
               for (int i = 0; i < STAGES[n].nscen; i++) if (sc[i].model >= nprop || sc[i].yaw >= 4096) all = 0;
               chk(all, "every scenery model index is a model of the stage's prop file and every yaw fits 4096 units"); }
-            begin(0, 0); step(0, 40);          /* to_select() reloads stage 1 for the select mat; the run then starts here */
             load_stage(n); reset_level(); begin(0, 0); step(0, 40);
             chk(state == ST_RUN, "stage run starts and draws its scenery without a fault");
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 24, "the stage 1 run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 24, "the library run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
@@ -1102,7 +903,7 @@ int main(int argc, char **argv) {
         int p0;
         for (int i = 0; i < 5; i++) unlocked[i] = 1;
         load_stage(0); reset_level();
-        chk(OBS[0].lo == 1950 && OBS[0].hi == 2150 && OBS[0].lat == -120, "stage 1 has the jama patrol stretch in the left lane of the real course");
+        chk(OBS[0].lo == 5700 && OBS[0].hi == 7700 && OBS[0].lat == 100, "the library has its intruder patrol on the middle stretch of the main ring");
         chk(obs_pos14 == OBS[0].hi * 14 && !obs_active, "the intruder waits at the high end of its stretch until Dom leaves the start cell");
         begin(0, 0);
         { int s0 = obs_pos14; step(0, 60); chk(ps16 > (200 << 4) && obs_pos14 != s0, "the intruder patrols its stretch of lane once Dom runs on"); }

@@ -1,30 +1,36 @@
 {
   "id": 1,
-  "title": "PHAT TONY'S CASINO",
-  "sub": "THE HIGH ROLLER FLOOR",
-  "blurb": ["LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "title": "THE GIANT LIBRARY",
+  "sub": "SILENCE IS NOT AN OPTION",
+  "blurb": [
+    "THE BOOKS ARE HUGE. THE DOMINOES ARE SMALL.",
+    "RUN ROUND THE HALL AND BUMP THE FIRST DOMINO."
+  ],
   "track": "T1",
   "loop": {
-    "kind": "waypoints",
-    "fillet": 240,
-    "points": [
-      [-1300, -1800], [-1300, -900], [-1300, 1450], [-1300, 1550], [-1200, 1650], [-1100, 1750],
-      [-1000, 1850], [-900, 1950], [-800, 2050], [-750, 2150], [-700, 2250], [-600, 2230],
-      [-450, 2140], [0, 2125], [1100, 2110], [1300, 2080], [1420, 1990], [1500, 1900],
-      [1600, 1800], [1700, 1700], [1800, 1600], [1900, 1500], [1980, 1410], [2050, 1320],
-      [2050, 600], [2050, -2100], [1970, -2190], [1870, -2290], [1770, -2390], [1670, -2490],
-      [1570, -2590], [1470, -2690], [1410, -2790], [1360, -2880], [1300, -2930], [1200, -2860],
-      [1100, -2770], [1000, -2750], [-650, -2750], [-730, -2660], [-830, -2560], [-930, -2460],
-      [-1030, -2360], [-1130, -2260], [-1230, -2160], [-1300, -2070], [-1300, -1900]
+    "kind": "rounded_rect",
+    "rect": [
+      -2500,
+      -1850,
+      2500,
+      1850
     ],
-    "rotate_to": [-1250, -1750],
-    "heights": {"mode": "none"},
-    "lane": 205
+    "r": 650,
+    "start_x": -1000,
+    "lane": 220,
+    "heights": {
+      "mode": "const",
+      "y": 0
+    }
   },
   "assets": {
     "floor": "FLR1.BIN",
     "props": "PRP1.BIN",
-    "tex": ["S10.BIN", "S11.BIN", "S12.BIN"],
+    "tex": [
+      "S10.BIN",
+      "S11.BIN",
+      "S12.BIN"
+    ],
     "y256": "S1Y.BIN",
     "y256_x": 320,
     "char_x": 832,
@@ -39,87 +45,391 @@
     "dom_dy": 0
   },
   "scenery": [
-    {"x": -1550, "y": -50, "z": -450, "model": 5, "angle": 0, "variant": 5},
-    {"x": -1050, "y": -50, "z": -350, "model": 6, "angle": 0, "variant": 7},
-    {"x": -350, "y": 0, "z": 1950, "model": 12, "angle": 90, "variant": 7},
-    {"x": 50, "y": 0, "z": 2150, "model": 16, "angle": 90, "variant": 5},
-    {"x": 850, "y": 0, "z": 2050, "model": 18, "angle": 90, "variant": 7},
-    {"x": 2050, "y": 0, "z": 950, "model": 23, "angle": 0, "variant": 3},
-    {"x": 1950, "y": 100, "z": -750, "model": 26, "angle": 180, "variant": 5},
-    {"x": 2150, "y": 100, "z": -750, "model": 27, "angle": 180, "variant": 7},
-    {"x": 2250, "y": 100, "z": -1550, "model": 27, "angle": 180, "variant": 5},
-    {"x": 1550, "y": 0, "z": -2450, "model": 28, "angle": 180, "variant": 6},
-    {"x": 1750, "y": 0, "z": -2650, "model": 28, "angle": 180, "variant": 8},
-    {"x": -350, "y": 0, "z": -2550, "model": 34, "angle": 270, "variant": 3},
-    {"x": -350, "y": 0, "z": -2850, "model": 34, "angle": 270, "variant": 1},
-    {"x": -1450, "y": 0, "z": 950, "model": 11, "angle": 0, "variant": 5},
-    {"x": -1450, "y": 0, "z": -1950, "model": 1, "angle": 0, "variant": 5},
-    {"x": -1150, "y": 0, "z": -1950, "model": 0, "angle": 0, "variant": 7},
-    {"x": 2150, "y": 0, "z": 1350, "model": 23, "angle": 180, "variant": 5},
-    {"x": -1150, "y": 0, "z": -1350, "model": 2, "angle": 0, "variant": 7},
-    {"x": -1150, "y": 0, "z": 950, "model": 11, "angle": 0, "variant": 5},
-    {"x": -1350, "y": 0, "z": 1250, "model": 11, "angle": 0, "variant": 7},
-    {"x": -1250, "y": 0, "z": 1250, "model": 11, "angle": 0, "variant": 7},
-    {"x": -350, "y": 0, "z": 2150, "model": 12, "angle": 90, "variant": 7},
-    {"x": 1950, "y": 0, "z": 950, "model": 23, "angle": 180, "variant": 1},
-    {"x": 1950, "y": 100, "z": -1050, "model": 27, "angle": 180, "variant": 7}
+    {
+      "x": -1722,
+      "y": 0,
+      "z": -292,
+      "model": 5,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1167,
+      "y": 0,
+      "z": -227,
+      "model": 6,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -389,
+      "y": 0,
+      "z": 1266,
+      "model": 12,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 56,
+      "y": 0,
+      "z": 1396,
+      "model": 16,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 944,
+      "y": 0,
+      "z": 1331,
+      "model": 18,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 2278,
+      "y": 0,
+      "z": 617,
+      "model": 23,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 2167,
+      "y": 0,
+      "z": -487,
+      "model": 26,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 2389,
+      "y": 0,
+      "z": -487,
+      "model": 27,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": 2500,
+      "y": 0,
+      "z": -1006,
+      "model": 27,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 1722,
+      "y": 0,
+      "z": -1590,
+      "model": 28,
+      "angle": 180,
+      "variant": 6
+    },
+    {
+      "x": 1944,
+      "y": 0,
+      "z": -1720,
+      "model": 28,
+      "angle": 180,
+      "variant": 8
+    },
+    {
+      "x": -389,
+      "y": 0,
+      "z": -1655,
+      "model": 34,
+      "angle": 270,
+      "variant": 3
+    },
+    {
+      "x": -389,
+      "y": 0,
+      "z": -1850,
+      "model": 34,
+      "angle": 270,
+      "variant": 1
+    },
+    {
+      "x": -1611,
+      "y": 0,
+      "z": 617,
+      "model": 11,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1611,
+      "y": 0,
+      "z": -1266,
+      "model": 1,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1278,
+      "y": 0,
+      "z": -1266,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 2389,
+      "y": 0,
+      "z": 876,
+      "model": 23,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1278,
+      "y": 0,
+      "z": -876,
+      "model": 2,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -1278,
+      "y": 0,
+      "z": 617,
+      "model": 11,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1500,
+      "y": 0,
+      "z": 811,
+      "model": 11,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -1389,
+      "y": 0,
+      "z": 811,
+      "model": 11,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -389,
+      "y": 0,
+      "z": 1396,
+      "model": 12,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 2167,
+      "y": 0,
+      "z": 617,
+      "model": 23,
+      "angle": 180,
+      "variant": 1
+    },
+    {
+      "x": 2167,
+      "y": 0,
+      "z": -682,
+      "model": 27,
+      "angle": 180,
+      "variant": 7
+    }
   ],
-  "supply": 88,
+  "supply": 90,
   "tricks": [
-    {"name": "HIGH ROLLER", "s": 2486, "lat": -50, "prop": 8, "refund": 70, "required": true},
-    {"name": "ROULETTE SPIN", "s": 6181, "lat": 35, "prop": 10, "refund": 70, "required": true},
-    {"name": "DICE ROLL", "s": 8155, "lat": 0, "prop": 6, "refund": 70, "required": true},
-    {"name": "CHIP TOWER", "s": 12418, "lat": 0, "prop": 30, "refund": 70, "required": true},
-    {"name": "LUCKY DICE", "s": 14518, "lat": -7, "prop": 7, "refund": 70, "required": true}
+    {
+      "name": "BOOK DROP",
+      "s": 2016,
+      "lat": 0,
+      "prop": 8,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "GLOBE ROLL",
+      "s": 4064,
+      "lat": 90,
+      "prop": 10,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "LADDER SLIDE",
+      "s": 12192,
+      "lat": 40,
+      "prop": 6,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "READING LAMP",
+      "s": 14240,
+      "lat": -40,
+      "prop": 30,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "CARD CATALOGUE",
+      "s": 10176,
+      "lat": -70,
+      "prop": 7,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "QUIET PLEASE",
+      "s": 6080,
+      "lat": -90,
+      "prop": 12,
+      "refund": 70,
+      "required": false
+    },
+    {
+      "name": "PAPER AIRPLANE",
+      "s": 8128,
+      "lat": 70,
+      "prop": 16,
+      "refund": 70,
+      "required": false
+    }
   ],
   "tiles": [
-    {"s": 386, "lat": -150, "kind": "drag"},
-    {"s": 386, "lat": 150, "kind": "decel"},
-    {"s": 14868, "lat": -150, "kind": "accel"},
-    {"s": 14868, "lat": 150, "kind": "decel"},
-    {"s": 1386, "lat": 250, "kind": "decel"},
-    {"s": 1286, "lat": -250, "kind": "accel"},
-    {"s": 2986, "lat": -50, "kind": "decel"},
-    {"s": 2986, "lat": 50, "kind": "decel"},
-    {"s": 2686, "lat": -150, "kind": "accel"},
-    {"s": 2686, "lat": 150, "kind": "accel"},
-    {"s": 3670, "lat": -35, "kind": "drag"},
-    {"s": 4569, "lat": -13, "kind": "decel"},
-    {"s": 4969, "lat": -26, "kind": "accel"},
-    {"s": 5770, "lat": 63, "kind": "decel"},
-    {"s": 4575, "lat": 187, "kind": "decel"},
-    {"s": 7300, "lat": -114, "kind": "accel"},
-    {"s": 7455, "lat": -100, "kind": "drag"},
-    {"s": 7655, "lat": 100, "kind": "goal"},
-    {"s": 7655, "lat": 0, "kind": "stall"},
-    {"s": 7955, "lat": 0, "kind": "drag"},
-    {"s": 8855, "lat": 100, "kind": "drag"},
-    {"s": 8855, "lat": -100, "kind": "drag"},
-    {"s": 9355, "lat": 100, "kind": "accel"},
-    {"s": 9355, "lat": -100, "kind": "decel"},
-    {"s": 9655, "lat": 100, "kind": "decel"},
-    {"s": 10155, "lat": -200, "kind": "accel"},
-    {"s": 11372, "lat": 184, "kind": "accel"},
-    {"s": 11372, "lat": -99, "kind": "decel"},
-    {"s": 13518, "lat": 200, "kind": "stall"},
-    {"s": 13518, "lat": -100, "kind": "goal"}
+    {
+      "s": 992,
+      "lat": 0,
+      "kind": "recover"
+    },
+    {
+      "s": 3040,
+      "lat": 90,
+      "kind": "recover"
+    },
+    {
+      "s": 5088,
+      "lat": -90,
+      "kind": "recover"
+    },
+    {
+      "s": 7104,
+      "lat": 60,
+      "kind": "reset"
+    },
+    {
+      "s": 9152,
+      "lat": -60,
+      "kind": "reset"
+    },
+    {
+      "s": 11168,
+      "lat": 0,
+      "kind": "accel"
+    },
+    {
+      "s": 13216,
+      "lat": 90,
+      "kind": "decel"
+    }
   ],
   "intruder": {
-    "lo": 1950,
-    "hi": 2150,
-    "lat": -120
+    "lo": 5700,
+    "hi": 7700,
+    "lat": 100
   },
-  "ranks": [1000, 1800, 3000, 5000, 8000, 12000, 15000, 25000],
+  "ranks": [
+    1000,
+    2000,
+    3500,
+    5500,
+    9000,
+    14000,
+    20000,
+    30000
+  ],
   "rivals": [
-    {"name": "DOMINO", "score": 5000},
-    {"name": "CHESS", "score": 4200},
-    {"name": "DICE", "score": 3600},
-    {"name": "PAGE1", "score": 3000},
-    {"name": "POKER", "score": 2600},
-    {"name": "B. JACK", "score": 2200},
-    {"name": "TOPPLE", "score": 1800},
-    {"name": "SPINNER", "score": 1600},
-    {"name": "LUCKY", "score": 1400},
-    {"name": "CHAIN", "score": 1200}
+    {
+      "name": "BOOKWORM",
+      "score": 5000
+    },
+    {
+      "name": "ATLAS",
+      "score": 4200
+    },
+    {
+      "name": "OCTAVO",
+      "score": 3600
+    },
+    {
+      "name": "FOLIO",
+      "score": 3000
+    },
+    {
+      "name": "SPINE",
+      "score": 2600
+    },
+    {
+      "name": "QUIET",
+      "score": 2200
+    },
+    {
+      "name": "PAGE1",
+      "score": 1800
+    },
+    {
+      "name": "INDEX",
+      "score": 1500
+    },
+    {
+      "name": "DUE DATE",
+      "score": 1300
+    },
+    {
+      "name": "SHUSH",
+      "score": 1100
+    }
+  ],
+  "branches": [
+    {
+      "name": "CENTRE STACK DETOUR",
+      "side": 1,
+      "points": [
+        [
+          -2400,
+          0
+        ],
+        [
+          -900,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          900,
+          0
+        ],
+        [
+          2400,
+          0
+        ]
+      ],
+      "fillet": 0,
+      "heights": {
+        "mode": "const",
+        "y": 0
+      },
+      "tricks": [],
+      "tiles": [
+        {
+          "s": 2496,
+          "lat": 0,
+          "kind": "hint"
+        }
+      ]
+    }
   ]
 }

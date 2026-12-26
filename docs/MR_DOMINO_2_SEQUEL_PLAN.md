@@ -4,6 +4,16 @@ Date: 2026-12-25. Author: Freebuff. Companion to `docs/MR_DOMINO_ORIGINAL_DEEP_D
 base). This is the working plan: what the sequel is, what is wrong or missing in the current build,
 how to fix it, and the order to build the rest.
 
+### 0.0 Seven-stage sequel campaign in the engine (26 December 2026)
+
+`games_source/mr_domino_2_psx` now plays the seven new stages of section 5 in place of the original six: The
+Giant Library, Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station and the three-part Domino
+Factory. The rules engine stays the decoded original (run/lay/lap bump, chain, stamina, hint and floor tiles,
+trick switches with refunds and cutscenes, optional switches, branches, intruder stumble, continues, pause,
+ranks, save/card UI, multi-part stages). Each new stage reuses a matching original disc asset set and its scaled
+scenery because new themed art, music and movies are not built yet. Save format version 2 stores seven stages.
+`node ds/tests/test_domino2.js` passes 324 checks.
+
 ### 0. Status (second build, 25 December 2026)
 
 Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts

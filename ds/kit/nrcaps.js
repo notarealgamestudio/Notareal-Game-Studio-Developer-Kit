@@ -175,7 +175,7 @@
             num('sigil.master', 'Master volume', 'music', S.master, 110, L.master),
             num('sigil.npat', 'Patterns', 'music', S.npat, 5, L.npat),
             num('sigil.chainlen', 'Song length (patterns)', 'music', S.chainlen, 1, L.chainlen),
-            knob('sigil.kit', 'Drum kit', 'music', S.kit, 0, { enum: [0, 1, 2, 3], labels: ['Graveyard', 'Cassette', 'Hollow', 'Club'] }),
+            knob('sigil.kit', 'Drum kit', 'music', S.kit, 0, { enum: [0, 1, 2, 3], labels: ['Graveyard', 'Cassette', 'Northside', 'Club'] }),
             num('sigil.meloct', 'Melody octave', 'music', S.meloct, 4, L.meloct),
             num('sigil.bassnote', 'Bass root note', 'music', S.bassnote, 33, L.note)];
         (S.vol || []).forEach((v, i) => out.push(num('sigil.vol.' + i, 'Track ' + (i + 1) + ' volume', 'music', v, 100, L.vol)));

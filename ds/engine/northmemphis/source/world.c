@@ -1,0 +1,2493 @@
+// ICW open world: three districts joined by bus stops and the farm truck.
+//   Lakewood (Convenience Store / Hounds / ICW), Prince Royal Plaza (Goodwill), Moonlight Holler (the farm games).
+// 3D on the top screen, the phone (map, goal, dialogue) on the bottom. Every building has a marked door.
+#include "icw.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#pragma GCC optimize("Os")   // the town fills most of EWRAM; size keeps the ROM inside it
+
+#include "fa_arena_bin.h"
+#include "fa_quickmart_bin.h"
+#include "fa_cardshop_bin.h"
+#include "fa_house_bin.h"
+#include "fa_walton_bin.h"
+#include "fa_vane_bin.h"
+#include "fa_goodwill_bin.h"
+#include "fa_binmart_bin.h"
+#include "fa_binmart_jewel_bin.h"
+#include "fa_vane_hdl_bin.h"
+#include "fa_cardshop_som_bin.h"
+#include "fa_trailer_bin.h"
+#include "fa_daycare_bin.h"
+#include "fa_shawns_bin.h"
+#include "fa_buffet_bin.h"
+#include "fa_pizza_bin.h"
+#include "fa_pal_bin.h"
+#include "fa_belts_bin.h"
+#include "fa_janice_bin.h"
+#include "fa_barn_bin.h"
+#include "fa_farmhouse_bin.h"
+#include "w_grass_bin.h"
+#include "w_road_bin.h"
+#include "w_road_ew_bin.h"
+#include "w_walk_bin.h"
+#include "w_field_bin.h"
+#include "font_ui_bin.h"
+#include "font_big_bin.h"
+#include "street.h"
+
+#define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
+void camera_reset(void) {}
+int world_story; int world_quit_story; int icw_goto_slots;
+int night_dim = 142;   /* 55% brightness with a cold blue lift: a street at 10:40 at night */
+const char *world_goal;
+const Look *town_look(int i);
+void room_run(u16 *sub, int player, int id, const char *label);
+void arcade_free(u16 *sub, int cab, int free);
+extern int has_handheld;
+
+enum { K_MATCH, K_HOLO, K_JOE, K_ROOM, K_LOCKED, K_STUDIO };
+typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
+typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 need; } Exit;   // need: 1 + the story unlock that opens it, 0 always open
+/* One person in the street. `lines` is the greeting, shown a line at a time on A. `q` is the question that
+ * follows it: the phone then offers up to three answers, each with its own reply and a friendship step.
+ * cast >= 100 is a townsperson (their look comes from town_look), love is the romance slot: 1 JANICE,
+ * 2 HEMAVATI, 3 MARIAH. */
+/* Personality archetypes (WP-7.151): every person in the town has one, and it colours how they greet you,
+ * how they react to what you say and what they will talk about beyond their own question. */
+enum { P_WARM, P_GRUFF, P_SHARP, P_NERVOUS, P_FLIRTY, P_PROUD, P_CHEERFUL, P_SLY, P_POLITE, P_TOUGH, P_TALKATIVE, P_DEADPAN, P_QUIRK, P_COUNT };
+typedef struct {
+    u8 cast; float x, z; const char *name; const char *lines[4];
+    const char *q; const char *opt[3], *reply[3]; signed char fr[3]; u8 love, fs;
+    /* the day: work and home are building indices in this district's list (-1 none). Every NpcDef must set
+     * .work explicitly: an omitted field becomes 0, which is the first building in the district. Use -1 for
+     * people with no job. From w0 to w1 the person walks to work, at night they walk home, the rest of the
+     * time they drift around their own street. */
+    signed char work, home; u8 sched, w0, w1;
+    const char *warm;   // one more line, once you are friends (3 points)
+    const char *friend[2];   // what a friend hears in place of the last two lines
+    u8 fem;                  // 1: a woman. A romance needs the other half.
+    u8 looki;                // 0: the town look that goes with the id, else 1 + the look number
+    u8 pers;                 // P_* personality archetype (world.c): voice, reactions and second topic
+} NpcDef;
+typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
+#define N_(a) (int)(sizeof a / sizeof a[0])
+
+#include "town_data.h"
+
+
+
+/* the car and the road out of each place.
+ * end: 0 north (z=-40), 1 south (z=+40), 2 east (x=+40), 3 west (x=-40). axis: 0 the road runs north-south, 1 east-west.
+ * to: the place reached by driving to that end. A pair points at each other with opposite ends, so the car always
+ * arrives at the far end of the other place's road, facing in. */
+typedef struct { float carx, carz, cara, lane; u8 axis, to[4]; } Road;   // lane: the road centre across the axis
+/* to[0..3] is the place the road reaches at its north, south, east and west end (255 = no road that way), so
+ * every direction you can drive goes somewhere different. You come in at the opposite end of the new road,
+ * facing into the map. */
+static const Road ROAD[NDIST] = {
+    { 0.0f, 10.0f, 180, 0, 0, { 2, 1, 1, 3 } },          // Smokey City: north to Raleigh, south to Frayser, east to Frayser, west to Hyde Park
+    { 0.0f, -6.0f, 180, 0, 0, { 0, 255, 255, 0 } },      // Frayser: north to Smokey City, west to Smokey City
+    { 0.0f, 6.0f, 180, 0, 0, { 255, 0, 255, 255 } },     // Raleigh: south to Smokey City
+    { 0.0f, -8.0f, 180, 0, 0, { 0, 255, 255, 255 } },    // Hyde Park: north to Smokey City
+};
+
+// ---------------------------------------------------------------- runtime state
+/* down: frames left on the ground after the car hit them. hurt: they get up limping and stay hurt for the rest
+ * of the visit, which is the visible injury the owner asked for. */
+typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; u8 down, hurt; } Npc;
+static Npc N[16];
+static int nn, cur;
+static const District *dd;
+static int npc_out(const NpcDef *d);   // 0 when a person without a schedule has gone home for the night
+static int rain_now(void);
+static int tGrass, tRoad, tRoadEW, tWalk, tField, btex[NDIST][10];
+
+/* A finished story changes a shop: the sign on the building, the name on the phone map and the door prompt
+ * all come from here, so they can never disagree. */
+static const char *bname(const Bldg *b)
+{
+    if ((unlocks[UN_REBECCA]) && !strcmp(b->name, "BINMART")) return "FRIENDSHIP BRACELETS";
+    if ((unlocks[UN_AUSTIN]) && !strcmp(b->name, "DR. VANE")) return "HDL OFFICE";
+    if ((unlocks[UN_SQUID]) && !strcmp(b->name, "HOLO HITS")) return "HOLO HITS COMICS";
+    return b->name;
+}
+static const char *bname_map(const Bldg *b)      // the phone map has room for a short label
+{
+    if (!strcmp(b->name, "STORAGE 1-12")) return "STORAGE";
+    if (!strcmp(b->name, "HAUL YARD")) return "HAUL";
+    if (!strcmp(b->name, "BAIT AND TACKLE")) return "BAIT";
+    if (!strcmp(b->name, "CREEK HOUSE")) return "CREEK";
+    if (!strcmp(b->name, "PAWN AND PAWN")) return "PAWN";
+    if (!strcmp(b->name, "SILO SHED")) return "SILO";
+    if (!strcmp(b->name, "HAY BARN")) return "HAY";
+    if (!strcmp(b->name, "GAS AND GARAGE")) return "GAS";
+    if (!strcmp(b->name, "MOTEL OFFICE")) return "MOTEL";
+    if (!strcmp(b->name, "ROUTE 9 DINER")) return "ROUTE 9";
+    if (!strcmp(b->name, "STEVE & REBECCA")) return "TRAILER";
+    if (!strcmp(b->name, "LAKEWOOD LOFTS")) return "LOFTS";
+    if (!strcmp(b->name, "LAKEWOOD GYM")) return "GYM";
+    if (!strcmp(b->name, "CROSSROADS DINER")) return "DINER";
+    if (!strcmp(b->name, "BLOCK 7 APARTMENTS")) return "BLOCK 7";
+    if (!strcmp(b->name, "CORNER STORE")) return "STORE";
+    if (!strcmp(b->name, "BODY SHOP")) return "SHOP";
+    if (!strcmp(b->name, "WASH AND DRY")) return "WASH";
+    if (!strcmp(b->name, "MAPLE ST HOUSES")) return "HOUSES";
+    if (!strcmp(b->name, "THE BLOCKS DINER")) return "DINER";
+    if (!strcmp(b->name, "HOUSE 12")) return "HOUSE";
+    if (!strcmp(b->name, "WEST END APTS")) return "APTS";
+    if (!strcmp(b->name, "BUDGET MART")) return "MART";
+    if (!strcmp(b->name, "THE WEST END DINER")) return "DINER";
+    if (!strcmp(b->name, "CALDER HOUSES")) return "HOUSES";
+    if (!strcmp(b->name, "HOUSE 9")) return "HOUSE";
+    if (!strcmp(b->name, "THE WEST END LAUNDRY")) return "LAUNDRY";
+    if (!strcmp(b->name, "CHICKEN COOP")) return "COOP";
+    if (!strcmp(b->name, "BINMART") && unlocks[UN_REBECCA]) return "JEWELRY";
+    if (!strcmp(b->name, "DR. VANE") && unlocks[UN_AUSTIN]) return "HDL";
+    if (!strcmp(b->name, "HOLO HITS") && unlocks[UN_SQUID]) return "COMICS";
+    return bname(b);
+}
+static const void *btex_for(const Bldg *b)
+{
+    if ((unlocks[UN_REBECCA]) && !strcmp(b->name, "BINMART")) return fa_binmart_jewel_bin;
+    if ((unlocks[UN_AUSTIN]) && !strcmp(b->name, "DR. VANE")) return fa_vane_hdl_bin;
+    if ((unlocks[UN_SQUID]) && !strcmp(b->name, "HOLO HITS")) return fa_cardshop_som_bin;
+    return b->tex;
+}
+/* The district's display lists, and the card shop's while you are inside it. The card shop rebuilds the
+ * town on the way out, so the two never need their own memory: one pool, 48 KB saved. */
+u32 town_geom_pool[16000];
+static const u32 *dl_ground[8], *dl_bldg[10], *dl_props;
+static const float QC[4][2] = { { -20, -20 }, { 20, -20 }, { -20, 20 }, { 20, 20 } };
+static float gox, goz;
+static int gq;
+
+static int load_pal16(const void *bin, int w, int h)
+{
+    int id;
+    glGenTextures(1, &id);
+    glBindTexture(0, id);
+    glTexImage2D(0, 0, GL_RGB16, w, h, 0, TEXGEN_TEXCOORD, (const u8 *)bin + 32);
+    glColorTableEXT(0, 0, 16, 0, 0, (const u16 *)bin);
+    return id;
+}
+
+static void gquad(float x0, float z0, float x1, float z1, float y, float tpm)
+{
+    float sx = x1 - x0, sz = z1 - z0;
+    int nx = (int)(sx / 20.0f + 0.999f), nz = (int)(sz / 20.0f + 0.999f);
+    for (int j = 0; j < nz; j++)
+        for (int i = 0; i < nx; i++) {
+            float a0 = x0 + sx * i / nx, a1 = x0 + sx * (i + 1) / nx, b0 = z0 + sz * j / nz, b1 = z0 + sz * (j + 1) / nz;
+            float cx = (a0 + a1) / 2, cz = (b0 + b1) / 2;
+            if (((cx >= 0) + 2 * (cz >= 0)) != gq) continue;
+            int u0 = (int)(a0 * tpm) % 1024, v0 = (int)(b0 * tpm) % 1024, u1 = u0 + (int)((a1 - a0) * tpm), v1 = v0 + (int)((b1 - b0) * tpm);
+            T(u0, v0); V(a0 - gox, y, b0 - goz); T(u1, v0); V(a1 - gox, y, b0 - goz);
+            T(u1, v1); V(a1 - gox, y, b1 - goz); T(u0, v1); V(a0 - gox, y, b1 - goz);
+        }
+}
+// box in the current quadrant's local space (skipped when it belongs to another quadrant)
+static void gbox(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b)
+{
+    float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    if (((cx >= 0) + 2 * (cz >= 0)) != gq) return;
+    box(x0 - gox, y0, z0 - goz, x1 - gox, y1, z1 - goz, r, g, b);
+}
+static void gtree(float x, float z, float s)
+{
+    gbox(x - 0.15f, 0, z - 0.15f, x + 0.15f, 1.4f * s, z + 0.15f, 96, 66, 40);
+    gbox(x - 1.0f * s, 1.2f * s, z - 1.0f * s, x + 1.0f * s, 2.6f * s, z + 1.0f * s, 46, 104, 44);
+    gbox(x - 0.7f * s, 2.5f * s, z - 0.7f * s, x + 0.7f * s, 3.4f * s, z + 0.7f * s, 60, 126, 52);
+}
+
+// Grass everywhere except under the given rectangles, so no ground layers overlap (overlapping coplanar
+// layers z-fight - the flashing road/grass reported on DraStic). Cells come from the rectangles' own edges.
+static void grass_cut(const float (*r)[4], int n, float tpm)
+{
+    float xs[48], zs[48]; int nx = 0, nz = 0;
+    xs[nx++] = -40; xs[nx++] = 40; zs[nz++] = -40; zs[nz++] = 40;
+    for (int i = 0; i < n; i++) { xs[nx++] = r[i][0]; xs[nx++] = r[i][2]; zs[nz++] = r[i][1]; zs[nz++] = r[i][3]; }
+    for (int i = 0; i < nx; i++) for (int j = i + 1; j < nx; j++) if (xs[j] < xs[i]) { float t = xs[i]; xs[i] = xs[j]; xs[j] = t; }
+    for (int i = 0; i < nz; i++) for (int j = i + 1; j < nz; j++) if (zs[j] < zs[i]) { float t = zs[i]; zs[i] = zs[j]; zs[j] = t; }
+    for (int a = 0; a + 1 < nx; a++) for (int b = 0; b + 1 < nz; b++) {
+        float x0 = xs[a], x1 = xs[a + 1], z0 = zs[b], z1 = zs[b + 1];
+        if (x1 - x0 < 0.01f || z1 - z0 < 0.01f || x0 < -40 || x1 > 40 || z0 < -40 || z1 > 40) continue;
+        float cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; int covered = 0;
+        for (int i = 0; i < n; i++) if (cx > r[i][0] && cx < r[i][2] && cz > r[i][1] && cz < r[i][3]) { covered = 1; break; }
+        if (!covered) gquad(x0, z0, x1, z1, 0, tpm);
+    }
+}
+
+// Texture VRAM is tight (every wrestler face is 16 KB): the town keeps only the current district's storefronts,
+// and gives everything back while you're inside Holo Hits and when you leave town.
+static void world_tex_load(void)
+{
+    if (tGrass) return;
+    tGrass = load_tex(w_grass_bin, 64, 64, 1); tRoad = load_tex(w_road_bin, 64, 64, 1); tRoadEW = load_tex(w_road_ew_bin, 64, 64, 1);
+    tWalk = load_tex(w_walk_bin, 64, 64, 1); tField = load_tex(w_field_bin, 64, 64, 1);
+}
+static void del_tex(int *t) { if (*t) { glDeleteTextures(1, t); *t = 0; } }
+static void world_tex_free(int keep_district)
+{
+    for (int d = 0; d < NDIST; d++) if (d != keep_district) for (int i = 0; i < 10; i++) del_tex(&btex[d][i]);
+    if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
+}
+
+static void build_district(void)
+{
+    world_tex_free(cur);
+    world_tex_load();
+    rec_pool(town_geom_pool, REC_WORDS(town_geom_pool));
+    for (gq = 0; gq < 4; gq++) {
+        gox = QC[gq][0]; goz = QC[gq][1];
+        rec_begin();
+        poly(31, 0);
+        int g = dd->ground;
+        static const float CUT0[11][4] = { { -40, -7, 40, -4 }, { -40, 4, 40, 7 }, { -7, -40, -4, -7 }, { 4, -40, 7, -7 }, { -7, 7, -4, 40 }, { 4, 7, 7, 40 },
+                                           { -24, 7, -7, 12 }, { 22, 7, 38, 12 }, { -40, -4, 40, 4 }, { -4, -40, 4, -4 }, { -4, 4, 4, 40 } };
+        static const float CUT1[4][4] = { { -40, -12, 40, -9 }, { -40, 14, 40, 22 }, { -40, -9, 40, 10 }, { -1, 10.4f, 5, 13.6f } };
+        static const float CUT2[6][4] = { { -38, 4, -10, 36 }, { 10, 12, 24, 36 }, { -3, -12, 3, 40 }, { 26, 16, 39, 38 }, { -8, 12, -4, 16 }, { -40, -40, -39.99f, -39.99f } };
+        static const float CUT3[1][4] = { { -3.5f, -40, 3.5f, 40 } };
+        static const float CUTV[1][4] = { { -4.2f, -40, 4.2f, 40 } };      /* second place: the road runs north-south */
+        static const float CUTH[1][4] = { { -40, -4.2f, 40, 4.2f } };      /* second place: the road runs east-west */
+        BIND(tGrass); BEGIN(GL_QUADS); C(230, 240, 220);
+        if (g == 0) grass_cut(CUT0, 11, 8); else if (g == 1) grass_cut(CUT1, 4, 8); else if (g == 2) grass_cut(CUT2, 5, 8);
+        else if (g == 3) grass_cut(CUT3, 1, 8); else if (g == 4) grass_cut(ROAD[cur].axis ? CUTH : CUTV, 1, 8);
+        else { static const float CUT5[1][4] = { { -7, -40, 7, 40 } }; grass_cut(CUT5, 1, 8); }
+        END();
+        if (g == 0) {
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255);
+            gquad(-40, -7, 40, -4, 0, 12); gquad(-40, 4, 40, 7, 0, 12); gquad(-7, -40, -4, -7, 0, 12); gquad(4, -40, 7, -7, 0, 12);
+            gquad(-7, 7, -4, 40, 0, 12); gquad(4, 7, 7, 40, 0, 12); gquad(-24, 7, -7, 12, 0, 12); gquad(22, 7, 38, 12, 0, 12); END();
+            BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, -4, 40, 4, 0, 8); END();
+            BIND(tRoad); BEGIN(GL_QUADS); gquad(-4, -40, 4, -4, 0, 8); gquad(-4, 4, 4, 40, 0, 8); END();
+            BIND(0);
+            for (int i = -3; i <= 3; i++) { if (i == 0) continue; gtree(i * 9.0f + 2, -8.5f, 1.0f); }
+            /* dead streetlamps: dark poles, not one of them lit */
+            for (int i = -4; i <= 4; i++) if (i) { float x = i * 10.0f; gbox(x - 0.08f, 0, -4.6f, x + 0.08f, 4.8f, -4.4f, 38, 38, 46); gbox(x - 0.26f, 4.8f, -4.8f, x + 0.26f, 4.96f, -4.2f, 58, 42, 38); }
+            for (int i = -2; i <= 2; i++) { float x = i * 12.0f + 5.0f; gbox(x - 0.08f, 0, 4.4f, x + 0.08f, 4.8f, 4.6f, 38, 38, 46); gbox(x - 0.26f, 4.8f, 4.2f, x + 0.26f, 4.96f, 4.8f, 58, 42, 38); }
+            gbox(-27, 0, -10.5f, -22.5f, 1.5f, -8.9f, 42, 40, 48); gbox(-25.6f, 1.5f, -10.2f, -23.8f, 2.3f, -9.2f, 26, 26, 32);        // burnt-out sedan
+            gbox(-26.8f, 0.4f, -9.1f, -26.2f, 0.9f, -8.6f, 18, 18, 22); gbox(-23.6f, 0.4f, -9.1f, -23.0f, 0.9f, -8.6f, 18, 18, 22);
+            gbox(8.0f, 0, 11.0f, 10.6f, 1.6f, 13.2f, 34, 54, 40); gbox(7.7f, 1.6f, 10.8f, 10.9f, 1.75f, 13.4f, 26, 38, 32);             // dumpster, lid half open
+            gbox(12.4f, 0, 11.0f, 12.8f, 0.7f, 11.4f, 26, 34, 28); gbox(12.1f, 0, 12.0f, 12.9f, 0.9f, 12.8f, 24, 30, 26);             // trash bags by the dumpster
+            gbox(35, 0, -7.6f, 37, 2.4f, -7.4f, 42, 44, 66); gbox(34.8f, 2.4f, -7.8f, 37.2f, 2.5f, -6.4f, 90, 38, 42);                  // bus shelter, one red tube
+            gbox(-38, 0, -8.8f, -34.4f, 1.3f, -7.2f, 58, 52, 54); gbox(-37.2f, 1.3f, -8.7f, -35.8f, 2.0f, -7.3f, 44, 38, 42);          // wrecked van
+            gbox(-2.7f, 0, 30.4f, -2.3f, 2.4f, 30.8f, 48, 48, 58); gbox(2.3f, 0, 30.4f, 2.7f, 2.4f, 30.8f, 48, 48, 58);               // the south gate posts
+            gbox(-2.8f, 2.2f, 30.4f, 2.8f, 2.5f, 30.8f, 32, 32, 40);
+            for (int i = 0; i < 9; i++) gbox(-1.8f + i * 0.45f, 0.3f, 30.5f, -1.65f + i * 0.45f, 2.2f, 30.7f, 38, 38, 46);               // chained shut
+            gbox(20, 0, -6, 22, 0.9f, -4.8f, 24, 24, 30); gbox(20.2f, 0.9f, -5.8f, 21.8f, 1.15f, -5.0f, 18, 18, 24);                   // cracked payphone
+            gbox(-33, 0, 5.6f, -32.2f, 0.9f, 6.2f, 28, 38, 30);                                                                         // trash bags
+        } else if (g == 1) {
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-40, -12, 40, -9, 0, 12); END();
+            BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, 14, 40, 22, 0, 8); END();
+            BIND(0);
+            gbox(-40, 0, -9, -20.01f, 0.02f, 10, 50, 50, 56); gbox(-19.99f, 0, -9, -0.01f, 0.02f, 10, 50, 50, 56);
+            gbox(0.01f, 0, -9, 19.99f, 0.02f, 10, 50, 50, 56); gbox(20.01f, 0, -9, 40, 0.02f, 10, 50, 50, 56);                      // the lot
+            for (int i = 0; i < 14; i++) { float x = -36 + i * 5.4f; gbox(x, 0.02f, -7, x + 0.15f, 0.09f, -2, 230, 230, 230); gbox(x, 0.02f, 2, x + 0.15f, 0.09f, 7, 230, 230, 230); }
+            gbox(-1, 0, 10.4f, 5, 0.04f, 13.6f, 70, 70, 78); gbox(1.6f, 0.04f, 11.6f, 2.4f, 0.12f, 12.4f, 230, 60, 60);              // drive-thru lane and bell strip
+            gbox(-3, 0, 10.2f, -2.8f, 2.6f, 10.4f, 90, 90, 100); gbox(-4.2f, 2.0f, 10.1f, -1.6f, 2.8f, 10.5f, 30, 80, 170);         // DONATIONS sign
+            gbox(-37, 0, 7.4f, -35, 2.4f, 7.6f, 60, 110, 200); gbox(-37.2f, 2.4f, 7.2f, -34.8f, 2.5f, 8.6f, 60, 110, 200);          // bus shelter
+            for (int i = 0; i < 4; i++) { float x = -30 + i * 20.0f; gbox(x - 0.1f, 0, 0, x + 0.1f, 6, 0.2f, 90, 90, 100); gbox(x - 0.8f, 6, -0.2f, x + 0.8f, 6.2f, 0.4f, 255, 240, 200); }
+            gbox(9, 0, 6, 10.8f, 1.4f, 9.6f, 60, 140, 80); gbox(-22, 0, -3, -20.4f, 1.0f, -1.8f, 200, 200, 210);                    // cart return, stray cart
+        } else if (g == 2) {
+            BIND(tField); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-38, 4, -10, 36, 0, 8); gquad(10, 12, 24, 36, 0, 8); END();
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 180, 130); gquad(-3, -12, 3, 40, 0, 8); END();
+            BIND(0);
+            gbox(26, 0, 16, 39, 0.03f, 38, 60, 120, 200);                                                                           // the lake
+            gbox(30 - 0.25f, 0, 2, 30 + 0.25f, 7, 2.5f, 150, 150, 160);                                                             // windmill tower
+            gbox(27.2f, 6.6f, 2.6f, 32.8f, 7.0f, 2.7f, 240, 240, 240); gbox(29.8f, 4.2f, 2.6f, 30.2f, 9.8f, 2.7f, 240, 240, 240);
+            gbox(4, 0, -16, 8, 0.9f, -13.4f, 150, 110, 70); gbox(4.2f, 0.9f, -15.8f, 7.8f, 1.0f, -13.6f, 230, 210, 150);            // guinea pig hutch
+            gbox(4.8f, 1.0f, -15, 5.2f, 1.2f, -14.6f, 250, 250, 250); gbox(6.2f, 1.0f, -14.8f, 6.6f, 1.2f, -14.4f, 200, 140, 80);
+            for (int i = 0; i < 9; i++) gbox(-10 + i * 2.5f, 0, 1.6f, -9.9f + i * 2.5f, 1.0f, 1.7f, 120, 90, 56);
+            gbox(-10, 0.6f, 1.62f, 10, 0.7f, 1.68f, 120, 90, 56);
+            gtree(-34, -8, 1.3f); gtree(34, -8, 1.2f); gtree(-36, -34, 1.4f); gtree(36, -32, 1.1f); gtree(20, 6, 1.0f);
+            gbox(-2, 0, 30, 2, 1.3f, 31.8f, 170, 40, 40); gbox(-1.2f, 1.3f, 30.2f, 0.4f, 2.0f, 31.6f, 150, 30, 30);                 // the truck
+            gbox(-8, 0, 12, -4, 0.03f, 16, 150, 110, 64);                                                                           // the brawling spot
+        } else if (g == 3) {
+            /* ---- The South Farm: the lane, the garden, the hen yard and the trailer skirt ---- */
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-3, -40, 3, 40, 0, 8); END();
+            BIND(0);
+            gbox(-2.7f, 0, -32.4f, -2.3f, 2.4f, -32.0f, 130, 96, 58); gbox(2.3f, 0, -32.4f, 2.7f, 2.4f, -32.0f, 130, 96, 58);
+            gbox(-2.8f, 2.2f, -32.4f, 2.8f, 2.5f, -32.0f, 150, 112, 66);
+            for (int i = 0; i < 7; i++) gbox(-1.9f + i * 0.62f, 0.35f, -32.3f, -1.7f + i * 0.62f, 2.2f, -32.1f, 160, 120, 70);        // gate bars
+            gbox(-14.2f, 0, 17.4f, -3.2f, 0.5f, 19.6f, 150, 110, 64);                                                                 // garden beds
+            gbox(-11.4f, 0, 17.4f, -10.2f, 0.5f, 19.6f, 150, 110, 64);
+            gbox(-7.4f, 0, 17.4f, -6.2f, 0.5f, 19.6f, 150, 110, 64);
+            for (int b = 0; b < 3; b++) for (int i = 0; i < 5; i++) {
+                float x = -14.0f + b * 4.0f + (i % 3) * 0.9f, z = 17.7f + (i / 3) * 0.9f;
+                gbox(x, 0.45f, z, x + 0.28f, 0.62f, z + 0.28f, 60, 150, 62);                                                         // tomato and pepper plants
+            }
+            gbox(-1.6f, 0, 15.6f, 1.6f, 0.5f, 16.4f, 120, 92, 60); gbox(-1.0f, 0.5f, 15.8f, -0.6f, 0.7f, 16.2f, 240, 220, 60);       // the sunflower
+            gbox(-0.4f, 0.5f, 15.8f, 0.4f, 0.75f, 16.2f, 250, 200, 40);
+            for (int i = 0; i <= 8; i++) {                                                                                             // white hen fence
+                float z = 1.5f + i * 2.0f;
+                gbox(5.6f, 0, z - 0.06f, 5.72f, 1.1f, z + 0.06f, 236, 236, 230); gbox(21.2f, 0, z - 0.06f, 21.32f, 1.1f, z + 0.06f, 236, 236, 230);
+                if (i < 8) { gbox(5.6f, 0.75f, z, 5.72f, 0.87f, z + 2, 240, 240, 234); gbox(21.2f, 0.75f, z, 21.32f, 0.87f, z + 2, 240, 240, 234); }
+            }
+            for (int i = 0; i <= 8; i++) gbox(5.6f + i * 2.0f, 0.75f, 1.5f, 7.6f + i * 2.0f, 0.87f, 1.62f, 240, 240, 234);
+            gbox(5.6f, 0.75f, 17.0f, 21.3f, 0.87f, 17.12f, 236, 236, 230);
+            for (int i = 0; i < 7; i++) {                                                                                              // the hens
+                float x = 8.0f + (i * 37) % 11, z = 4.0f + (i * 53) % 11;
+                gbox(x, 0.02f, z, x + 0.34f, 0.4f, z + 0.5f, 248, 248, 244);
+                gbox(x + 0.28f, 0.34f, z + 0.34f, x + 0.42f, 0.5f, z + 0.48f, 250, 250, 246);
+                gbox(x + 0.30f, 0.5f, z + 0.36f, x + 0.40f, 0.56f, z + 0.46f, 214, 46, 40);
+                gbox(x + 0.42f, 0.38f, z + 0.38f, x + 0.5f, 0.44f, z + 0.44f, 240, 190, 60);
+            }
+            gbox(-14.0f, 0, -11.8f, -3.0f, 0.18f, -11.4f, 240, 240, 236);                                                               // trailer step
+            gbox(-2.2f, 0, -22.2f, -1.9f, 1.0f, -21.9f, 96, 70, 50); gbox(-15.1f, 0, -22.2f, -14.8f, 1.0f, -21.9f, 96, 70, 50);
+            gbox(9.6f, 0, -14.6f, 20.4f, 0.2f, -14.2f, 150, 110, 64);                                                                  // coop ramp
+            gbox(23, 0, 4, 24, 1.2f, 5, 120, 92, 60); gbox(23.05f, 0.5f, 4.05f, 23.95f, 1.1f, 4.95f, 60, 70, 140);                    // feed bin
+            gtree(-32, -14, 1.2f); gtree(32, -16, 1.3f); gtree(-33, 24, 1.1f); gtree(30, 30, 1.2f);
+        } else if (g == 4) {
+            /* ---- a back road out of the town: the same road surface, grass, trees and this place's own props ---- */
+            if (ROAD[cur].axis) {
+                BIND(tRoadEW); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-40, -4, 40, 4, 0, 8); END();
+                BIND(0);
+                for (int i = -6; i <= 6; i++) { gbox(i * 5.4f - 0.08f, 0.02f, -5.0f, i * 5.4f + 0.08f, 0.5f, -4.85f, 120, 96, 62); }
+                for (int i = 0; i < 5; i++) { gtree(-30 + i * 15.0f, -14 - (i % 2) * 6, 1.1f); gtree(-24 + i * 13.0f, 16 + (i % 3) * 5, 1.0f); }
+            } else {
+                BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-4, -40, 4, 40, 0, 8); END();
+                BIND(0);
+                for (int i = -6; i <= 6; i++) { gbox(-5.0f, 0.02f, i * 5.4f - 0.08f, -4.85f, 0.5f, i * 5.4f + 0.08f, 120, 96, 62); }
+                for (int i = 0; i < 5; i++) { gtree(-14 - (i % 2) * 6, -30 + i * 15.0f, 1.1f); gtree(16 + (i % 3) * 5, -24 + i * 13.0f, 1.0f); }
+            }
+            if (cur == 4) {                                                        // ROUTE 9: diner sign, pumps, a big rig
+                gbox(-8.0f, 0, 6.0f, -7.6f, 5.0f, 6.4f, 96, 96, 104); gbox(-9.4f, 4.6f, 6.1f, -6.2f, 6.2f, 6.3f, 250, 210, 70);
+                gbox(8.0f, 0, 4.0f, 10.4f, 0.18f, 9.0f, 200, 200, 206); gbox(8.4f, 0.18f, 4.6f, 9.0f, 1.9f, 5.2f, 210, 60, 50);
+                gbox(9.4f, 0.18f, 4.6f, 10.0f, 1.9f, 5.2f, 210, 60, 50); gbox(8.4f, 1.9f, 4.6f, 10.0f, 2.1f, 5.2f, 230, 230, 220);
+                gbox(14.0f, 0, 20.0f, 18.4f, 3.2f, 23.0f, 160, 40, 36); gbox(18.4f, 0, 20.2f, 30.0f, 3.4f, 22.8f, 220, 214, 198);
+                gbox(17.9f, 0.6f, 20.6f, 18.5f, 2.6f, 22.4f, 90, 140, 170);
+            } else if (cur == 5) {                                                 // STORAGE: a row of unit doors and a fence
+                for (int i = 0; i < 6; i++) { float x = -34 + i * 3.6f; gbox(x, 0, -12.0f, x + 3.2f, 3.0f, -11.6f, 178, 178, 182); gbox(x + 0.2f, 0, -11.6f, x + 3.0f, 2.6f, -11.4f, 120, 124, 130); }
+                for (int i = 0; i < 12; i++) { float z = -34 + i * 6.0f; gbox(-38.0f, 0, z, -37.7f, 1.6f, z + 0.3f, 150, 150, 156); }
+                gbox(-37.9f, 1.3f, -34.0f, -37.6f, 1.5f, 32.0f, 160, 160, 166); gbox(6.0f, 0, 8.0f, 9.0f, 1.6f, 11.0f, 150, 120, 60);
+                gbox(6.4f, 1.6f, 8.4f, 8.6f, 2.8f, 10.6f, 90, 120, 90);
+            } else if (cur == 6) {                                                 // CREEK BRIDGE: a covered bridge over the water
+                gbox(-6.0f, 0, -12.0f, 6.0f, 3.4f, -4.0f, 130, 96, 58);            // the bridge deck and shed sides
+                gbox(-6.2f, 3.4f, -12.0f, 6.2f, 3.8f, -4.0f, 96, 66, 44);          // roof
+                gbox(-3.6f, 0, -11.6f, 3.6f, 0.02f, -4.4f, 60, 110, 150);          // the creek under it
+                gbox(-6.2f, 0, -4.2f, -5.8f, 1.6f, -3.8f, 150, 150, 156); gbox(5.8f, 0, -4.2f, 6.2f, 1.6f, -3.8f, 150, 150, 156);
+                gbox(-30.0f, 0, 14.0f, -29.6f, 3.2f, 14.4f, 96, 70, 50); gbox(-30.4f, 3.0f, 13.6f, -29.2f, 4.0f, 14.8f, 210, 60, 50);
+            } else if (cur == 9 || cur == 10) {                                     // THE BLOCKS and WEST END: a quiet street of houses
+                for (int i = -4; i <= 4; i++) { float x = i * 8.0f; gbox(x - 0.09f, 0, -5.2f, x + 0.09f, 3.2f, -5.0f, 90, 90, 100);
+                    gbox(x - 0.5f, 3.2f, -5.4f, x + 0.5f, 3.35f, -4.8f, 250, 240, 200);
+                    gbox(x - 0.09f, 0, 5.2f, x + 0.09f, 3.2f, 5.4f, 90, 90, 100); gbox(x - 0.5f, 3.2f, 4.8f, x + 0.5f, 3.35f, 5.4f, 250, 240, 200); }
+                gbox(-3.0f, 0, -5.6f, -2.4f, 0.7f, -5.0f, 200, 60, 50);                    // hydrant
+                gbox(6.0f, 0, 6.4f, 9.0f, 1.9f, 8.6f, 60, 90, 160); gbox(6.3f, 1.2f, 6.6f, 8.7f, 1.7f, 8.4f, 120, 170, 200);   // a parked car
+                for (int i = 0; i < 4; i++) { gbox(-28 + i * 18.0f, 0, 7.6f, -27.7f, 1.4f, 7.9f, 150, 150, 156); }
+            } else {                                                               // FAR FIELD: hay, a silo, a water trough
+                for (int i = 0; i < 7; i++) gbox(-26.0f + i * 7.0f, 0, 14.0f, -24.0f + i * 7.0f, 1.3f, 16.0f, 200, 176, 96);
+                gbox(24.0f, 0, -6.0f, 30.0f, 7.0f, 0.0f, 190, 190, 196); gbox(23.8f, 7.0f, -6.2f, 30.2f, 7.6f, 0.2f, 150, 150, 156);
+                gbox(-12.0f, 0, 6.0f, -8.0f, 0.7f, 8.0f, 120, 120, 126); gbox(-11.6f, 0.2f, 6.4f, -8.4f, 0.6f, 7.6f, 60, 110, 150);
+                gbox(-24.0f, 0, -6.0f, -23.6f, 4.6f, -5.6f, 96, 70, 50);
+            }
+        } else {
+            /* ---- PONYVILLE: a paved main street between two sidewalks, lamps, a neon marquee, a bus shelter ---- */
+            BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-7, -40, -4, 40, 0, 12); gquad(4, -40, 7, 40, 0, 12); END();
+            BIND(tRoad); BEGIN(GL_QUADS); C(214, 184, 136); gquad(-4, -40, 4, 40, 0, 8); END();
+            BIND(0);
+            for (int i = -4; i <= 4; i++) {
+                float z = i * 8.0f;
+                gbox(-4.5f, 0, z - 0.1f, -4.2f, 3.4f, z + 0.1f, 90, 90, 100); gbox(-4.8f, 3.4f, z - 0.3f, -3.9f, 3.55f, z + 0.3f, 250, 240, 200);
+                gbox(4.2f, 0, z - 0.1f, 4.5f, 3.4f, z + 0.1f, 90, 90, 100); gbox(3.9f, 3.4f, z - 0.3f, 4.8f, 3.55f, z + 0.3f, 250, 240, 200);
+            }
+            gbox(-30.5f, 5.6f, -3.2f, -23.5f, 7.4f, -3.0f, 118, 22, 38);      // dead red marquee sign
+            gbox(-29.0f, 5.9f, -3.1f, -25.0f, 7.1f, -2.9f, 42, 10, 20);
+            gbox(-27.0f, 0, -1.4f, -26.7f, 2.6f, -1.1f, 70, 22, 30);             // a door with a red bulb over it
+            gbox(-2.4f, 0, 28.0f, -1.6f, 2.6f, 28.4f, 42, 44, 66); gbox(-2.6f, 2.6f, 27.8f, -1.4f, 2.8f, 29.0f, 90, 38, 42);      // bus shelter
+            gbox(-11.0f, 0, 1.0f, -10.6f, 1.3f, 1.4f, 58, 58, 64);               // a bin on the kerb
+            for (int i = 0; i < 4; i++) gbox(-34.0f + i * 4.0f, 0, 26.0f, -33.0f + i * 4.0f, 1.6f, 26.2f, 38, 38, 46);
+            gbox(-6.4f, 0, -12.0f, -6.0f, 3.6f, -11.6f, 34, 34, 42); gbox(-6.9f, 3.6f, -12.4f, -5.5f, 4.0f, -11.2f, 18, 16, 20);   // traffic light, all three dead
+            gbox(6.0f, 0, 14.0f, 6.6f, 1.0f, 14.6f, 26, 44, 34);                                                                     // trash bag
+        }
+        dl_ground[gq] = rec_end();
+    }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        if (!btex[cur][i]) btex[cur][i] = load_pal16(btex_for(b), 128, 64);
+        rec_begin();
+        poly(31, 0);
+        BIND(0);
+        float w = (b->x1 - b->x0) / 2, d = (b->z1 - b->z0) / 2, h = b->h;
+        box(-w, 0, -d, w, h, d, b->r, b->g, b->b);
+        box(-w - 0.2f, h, -d - 0.2f, w + 0.2f, h + 0.3f, d + 0.2f, b->r * 3 / 5, b->g * 3 / 5, b->b * 3 / 5);
+        float fz = b->face == 0 ? d + 0.03f : -d - 0.03f, fw = w > 9 ? 9 : w, fh = h > 6 ? 6 : h;                 // storefront texture centred on the door
+        BIND(btex[cur][i]); BEGIN(GL_QUADS); C(255, 255, 255);
+        if (b->face == 0) { T(0, 64); V(-fw, 0, fz); T(128, 64); V(fw, 0, fz); T(128, 0); V(fw, fh, fz); T(0, 0); V(-fw, fh, fz); }
+        else { T(0, 64); V(fw, 0, fz); T(128, 64); V(-fw, 0, fz); T(128, 0); V(-fw, fh, fz); T(0, 0); V(fw, fh, fz); }
+        END(); BIND(0);
+        float mz = b->face == 0 ? d : -d - 1.2f;
+        box(-1.1f, 0.01f, mz, 1.1f, 0.04f, mz + 1.2f, 240, 220, 80);                                              // yellow doormat marks the way in
+        dl_bldg[i] = rec_end();
+    }
+    rec_pool(NULL, 0);
+    nn = dd->nn;
+    for (int i = 0; i < nn; i++) {
+        const NpcDef *d = &dd->n[i];
+        int li = d->looki ? d->looki - 1 : d->cast - 100;
+        N[i] = (Npc){ .lk = d->cast < 100 ? cast_look_lod(d->cast) : town_look(li), .x = d->x, .z = d->z, .hx = d->x, .hz = d->z, .yaw = 180, .timer = 60 + i * 37, .d = d };
+    }
+    glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
+    bgm_start(dd->bgm);
+}
+
+static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) / 2; *z = b->face == 0 ? b->z1 + 0.9f : b->z0 - 0.9f; }
+
+// ---------------------------------------------------------------- phone (bottom screen)
+static u16 *sub;
+static int talk_npc = -1, talk_line, talk_chars, talk_warm, prompt_door = -1, prompt_exit = -1;
+/* conversation stages: greeting lines, the hub of topics, the reply to a topic, and the two question screens */
+enum { TS_LINES, TS_HUB, TS_REPLY, TS_ASK, TS_ASK2 };
+static int talk_stage, talk_sel, talk_ans;
+static int talk_mask, talk_delta;               /* topics already asked this talk, last friendship change */
+static char talk_buf[200];                      /* the reply that depends on what you just said (was 120: a long name in the intro line ran past it and into who_player) */
+static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
+/* the friendships and the one romance; both go into the save file */
+signed char friend_pts[52];
+signed char love_pts[4];
+int drinks;                        // beers drunk, one wears off every game hour
+int ring_grade_sum, ring_matches;  // the critic's scores, for the work rate
+int start_bonus_paid;              // a starting cash bonus is paid once per character
+int drunk_level(void) { return drinks > 8 ? 2 : drinks >= 2 ? 1 : 0; }
+int drink_power(void) { return drinks >= 2 ? 5 : 4; }   // damage is multiplied by this and divided by four
+/* How hard the town thinks you work: the shifts you have done and the grades you have earned in the ring,
+ * 0..10. Shops and people read it, so a wrestler who works gets a different town from one who does not. */
+int work_rate(void)
+{
+    int s = shifts_done > 10 ? 10 : shifts_done;
+    int g = ring_matches ? ring_grade_sum / ring_matches : 0;
+    int r = (s + g / 20 + 1) / 2;
+    if (r < 0) r = 0;
+    if (r > 10) r = 10;
+    return r;
+}
+int train_pts;                    // hours on the gym weights, 0..10; the ring reads it as extra damage
+static int train_day = -1;        // one session a day
+/* An hour on the weights at the LAKEWOOD GYM. Each point lands as extra damage in the ring, so a wrestler who
+ * trains wins more of the close ones. One session a day, and it is saved. */
+const char *gym_train(void)
+{
+    static char msg[92];
+    if (train_pts >= 10) return "TEN. THE GYM HAS NOTHING LEFT TO GIVE YOU.";
+    if (train_day == day_no) return "YOU TRAINED TODAY. THE MUSCLES NEED A DAY.";
+    train_day = day_no; train_pts++;
+    life_advance(60);
+    sprintf(msg, "AN HOUR OF TRAINING. POWER %d/10: YOUR BLOWS LAND HARDER IN THE RING.", train_pts);
+    game_save();
+    return msg;
+}
+signed char lover, lover_gift;
+static const char *const LOVER_NAME[4] = { "", "JANICE", "HEMAVATI", "MARIAH" };
+
+/* ---- the life sim: the clock, a job, an apartment you rent, the things you put in it, who you are seeing and
+ * the three ICW belts. world.c owns the state, caw.c puts it in the save, rooms.c reads it and match.c keeps the
+ * belts up to date. */
+int clock_min = 22 * 60 + 40, day_no = 1, life_rent_day = 0;
+int job = JOB_NONE;
+u8 apartment;
+u16 owned;
+u8 food_days;                    // days the Walton Market food basket lasts
+signed char dating = -1, movein = -1;
+u8 club_like[CLUB_N], club_tips[CLUB_N], club_num;
+/* club_num bits 0-1 are the dancers' numbers, bit 2 marks that the first-morning cutscene has played,
+ * bit 3 marks that Viper has the partner locked in the flat, and bits 4-6 count the days since he last
+ * gave her snacks (0..6). It is saved with the rest of club_num, so the save size does not move. */
+#define CLUB_MORNING BIT(2)
+#define CLUB_LOCKED BIT(3)
+#define CLUB_SNACK_MASK (u8)(7 << 4)
+#define CLUB_FAMILY_GIFT BIT(7)   /* one family gift per day, shared by all family members */
+int life_first_morning(void) { return dating >= 0 && !(club_num & CLUB_MORNING); }
+void life_first_morning_done(void) { club_num |= (u8)CLUB_MORNING; }
+static void morning_reset(void) { club_num &= (u8)~CLUB_MORNING; }
+static void lock_clear(void) { club_num &= (u8)~(CLUB_LOCKED | CLUB_SNACK_MASK); }
+int life_locked(void) { return (club_num & CLUB_LOCKED) && dating >= 0 && movein >= 0 && movein == dating; }
+int life_snack_days(void) { return (club_num >> 4) & 7; }
+void life_snack_give(void) { club_num &= (u8)~CLUB_SNACK_MASK; }
+void life_unlock(void) { lock_clear(); }
+signed char deco_dx[SHOP_COUNT], deco_dz[SHOP_COUNT];   // where the flat's furniture has been moved to
+signed char belt_holder[BELT_COUNT] = { C_VIPER, C_MICHELLE, C_DANNY };
+u8 player_belts;
+const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITLE", "ICW EXTREME TITLE" };
+/* The entrance taglines: one line per wrestler, taken from that character's own story, look and job in the files
+ * (the farm, the firing, the mask, the club, the food truck and so on), so every walk to the ring is his own. */
+const char *ent_line(int id)
+{
+    switch (id) {
+    case C_STEVE: return "THE FARM BOY";
+    case C_AUSTIN: return "THE FIRED MAN";
+    case C_VIPER: return "THE SERPENT";
+    case C_JOE: return "THE SKATER KID";
+    case C_MICHELLE: return "THE FIRST LADY";
+    case C_DANNY: return "THE BIG FELLA";
+    case C_REBECCA: return "THE FARM'S OWN";
+    case C_CLIFF: return "THE BOOKER";
+    case C_SQUID: return "THE LUCHADOR";
+    case C_VANE: return "THE MAD DOCTOR";
+    case C_THIEF: return "THE THIEF";
+    case C_MONTE: return "THE CHAMPION";
+    case C_HEATHER: return "THE WILDCARD";
+    case C_DEX: return "THE QUIET MAN";
+    case C_SLOT1: return "THE CHEF";          /* BMAC: nine years in an arena kitchen */
+    case C_SLOT2: return "THE COACH";          /* the sports man who is always half drunk */
+    case C_SLOT3: return "MISS CAMERA";        /* DAISY wants the lens on her */
+    case C_SLOT4: return "THE CHICAGO MAN";    /* NICK: phones by day, fights by night */
+    case C_SLOT5: return "LA PARTY";           /* CARMEN: comedy and music out of LA */
+    case C_SLOT6: return "THE PIZZA GIRL";     /* MISTY, from Papa G's */
+    case C_SLOT7: return "THE PROFESSOR";      /* VICTOR: two degrees and one bad knee */
+    case C_SLOT8: return "NEW IN TOWN";        /* YI, and everybody says it like a warning */
+    case C_SLOT9: return "THE MASKED MAN";     /* MANY, the household name in the mask */
+    case C_SLOT10: return "THE RICH GIRL";     /* TAMMI, who came with money */
+    case C_SLOT11: return "THE LEGEND'S SON";  /* CORY, his father's crowd */
+    case C_SLOT12: return "THE DANCER";        /* RONDA, one number a night at the club */
+    case C_CAW: return "THE NEW BLOOD";
+    }
+    return "THE CHALLENGER";
+}
+int ent_belt_of(int id)
+{
+    for (int b = 0; b < BELT_COUNT; b++) if (belt_holder[b] == id) return b;
+    return -1;
+}
+/* ---- places to rent: three apartments (room 16) and three houses (room 29). Each has its own deposit and
+ * weekly rent; apartment/bit 0 + home index in bits 1-3 keeps all of it in the one saved byte. */
+typedef struct { const char *name; u8 room; int deposit, rent; } HomeDef;
+static const HomeDef HOMES[HOME_COUNT] = {
+    { "BLOCK 7 APARTMENTS", 16, 300, 50 },
+    { "LAKEWOOD LOFTS", 16, 350, 60 },
+    { "WEST END APTS", 16, 250, 40 },
+    { "MAPLE ST HOUSES", 29, 400, 70 },
+    { "HOUSE 9", 29, 350, 60 },
+    { "CREEK HOUSE", 29, 300, 55 },
+};
+#define POWER_WEEK 20
+int life_home_id(void)
+{
+    if (!(apartment & 1)) return -1;
+    int h = (apartment >> 1) & 7;
+    return h < HOME_COUNT ? h : 0;
+}
+int life_home_room(void)
+{
+    int h = life_home_id();
+    return h < 0 ? -1 : HOMES[h].room;
+}
+static int rent_home_of(const Bldg *b)
+{
+    if (b->kind != K_ROOM) return -1;
+    for (int i = 0; i < HOME_COUNT; i++) if (!strcmp(b->name, HOMES[i].name)) return i;
+    return -1;
+}
+/* ---- messages on the phone: one line at a time, so the town can tell you what changed ---- */
+static char life_note[48];
+static int life_note_t;
+void life_say(const char *s) { strncpy(life_note, s, 47); life_note[47] = 0; life_note_t = 360; }
+
+static int show_wins, show_msg_t;   // this session's wins toward the World Title, and the message timer
+void life_new_game(void)
+{
+    clock_min = 22 * 60 + 40; day_no = 1; life_rent_day = 0; job = JOB_NONE;
+    apartment = 0; owned = 0; dating = -1; movein = -1;
+    belt_holder[BELT_WORLD] = C_VIPER; belt_holder[BELT_WOMENS] = C_MICHELLE; belt_holder[BELT_EXTREME] = C_DANNY;
+    player_belts = 0;
+    drinks = 0; wage_owed = 0; job_pay_day = -1; shifts_done = 0;
+    ring_grade_sum = ring_matches = 0; start_bonus_paid = 0;
+    memset(friend_pts, 0, sizeof friend_pts);      // a new game starts with no friends and no partner
+    memset(love_pts, 0, sizeof love_pts);
+    lover = 0; lover_gift = 0;
+    memset(club_like, 0, sizeof club_like); memset(club_tips, 0, sizeof club_tips); club_num = 0;
+    memset(deco_dx, 0, sizeof deco_dx); memset(deco_dz, 0, sizeof deco_dz);
+    show_wins = 0; show_msg_t = 0;
+    food_days = 0; life_note_t = 0;
+    train_pts = 0; train_day = -1;
+    job_shift_day = -1;                            // a shift is once a day, and a new game has not worked yet
+}
+const char *clock_str(void)
+{
+    static const char *DOW[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+    static char b[12];
+    int d = (day_no - 1) % 7; if (d < 0) d += 7;
+    sprintf(b, "%s %02d:%02d", DOW[d], clock_min / 60, clock_min % 60);
+    return b;
+}
+void life_advance(int minutes)
+{
+    if (minutes <= 0) return;
+    clock_min += minutes;
+    while (clock_min >= 1440) {
+        clock_min -= 1440; day_no++;
+        lover_gift = 0;                                            /* a new day: the present can be given again */
+        club_num &= (u8)~CLUB_FAMILY_GIFT;                         /* a new day: family can give a gift again */
+        if (drinks) drinks--;                                      /* one drink wears off each hour */
+        if (food_days && --food_days == 0) { owned &= (u16)~BIT(SHOP_FOOD); life_say("THE FOOD BASKET IS EMPTY."); }
+        /* Payday: the shifts worked since the last one pay out in a lump. Goodwill and the Chinese buffet
+         * pay every two weeks, the rest every week. */
+        if (job >= 0 && job_pay_day > 0 && day_no >= job_pay_day) {
+            if (wage_owed > 0) { money += wage_owed; life_say("PAYDAY. THE WAGES ARE IN."); }
+            wage_owed = 0;
+            job_pay_day = day_no + JOB_PERIOD[job];
+        }
+        int hid = life_home_id();
+        if (hid >= 0 && day_no > life_rent_day) {                  /* rent and power are due every seven days */
+            int bill = HOMES[hid].rent + POWER_WEEK;
+            if (money >= bill) { money -= bill; life_rent_day = day_no + 6; life_say("RENT AND POWER PAID."); }
+            else { apartment = 0; movein = -1; lock_clear(); life_say("YOU ARE BEHIND ON THE RENT."); }
+        } else if (hid >= 0 && day_no + 1 >= life_rent_day) life_say("RENT IS DUE TOMORROW.");
+        else life_say("A NEW DAY.");
+        if (life_locked()) {                                       /* Viper's locked partner: a week without snacks */
+            int sd = life_snack_days() + 1;
+            if (sd >= 7) {
+                lock_clear(); dating = -1; movein = -1;
+                life_say("SHE RAN AWAY. THE POLICE ARE LOOKING FOR VIPER.");
+            } else {
+                club_num = (u8)((club_num & ~CLUB_SNACK_MASK) | (sd << 4));
+                if (sd >= 5) life_say(sd >= 6 ? "SHE IS WATCHING THE DOOR. GIVE HER SNACKS." : "SHE IS GETTING HUNGRY. SNACKS WOULD HELP.");
+            }
+        }
+    }
+}
+/* ---- the show: doors at seven, a booked card, and a purse that doubles on the night ---- */
+static int show_night(void) { int h = clock_min / 60; return h >= 19 && h < 23; }
+static int card_opponent(void)
+{
+    static const int CARD[8] = { C_SLOT1, C_SLOT2, C_SLOT3, C_SLOT4, C_SLOT5, C_SLOT6, C_SLOT7, C_SLOT8 };
+    return CARD[(day_no * 3 + 1) % 8];
+}
+/* The show night: what the last match paid, and the World Title once three shows are won. The purse and the
+ * title both go into the save with the rest of the money. */
+static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
+/* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
+typedef struct { float x, z, a, speed; } Car;
+static Car car;
+static int in_car, near_car, road_moved;
+#define MX(x) (128 + (int)((x) * 2.6f))
+#define MY(z) (96 + (int)((z) * 1.6f))
+
+/* The phone map is painted straight onto the bottom screen every time it is drawn. It used to be cached
+ * in a second 96 KB screen buffer, which the new shopfronts needed more: the map is a few hundred
+ * rectangles, and the screen is copied out anyway. */
+static void phone_static(void)
+{
+    u16 *fb = ui_back;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2, 3, 6));
+    fill_rect(fb, 0, 0, 256, 20, RGB15(4, 5, 10)); fill_rect(fb, 0, 20, 256, 21, RGB15(29, 23, 7));
+    draw_text(fb, font_ui_bin, 6, 2, dd->name, RGB15(26, 27, 31));
+    fill_rect(fb, 4, 24, 252, 166, RGB15(4, 4, 8));   /* the map: dark ground, not daylight green */
+    if (dd->ground == 0) { fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(11, 11, 15)); fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(11, 11, 15)); }
+    if (dd->ground == 1) { fill_rect(fb, 4, MY(-9), 252, MY(10), RGB15(9, 9, 13)); fill_rect(fb, 4, MY(14), 252, MY(22), RGB15(12, 12, 16)); }
+    if (dd->ground == 2) { fill_rect(fb, MX(-3), MY(-12), MX(3), 166, RGB15(18, 14, 9)); fill_rect(fb, MX(26), MY(16), 252, 160, RGB15(6, 12, 22)); }
+    if (dd->ground == 3) { fill_rect(fb, MX(-3), 24, MX(3), 166, RGB15(18, 14, 9));                                                     // farm lane
+                           fill_rect(fb, MX(-14), MY(17), MX(-3), MY(20), RGB15(24, 18, 8)); fill_rect(fb, MX(6), MY(2), MX(21), MY(17), RGB15(14, 22, 12)); }
+    if (dd->ground == 4) {                                                                                                               // back road out of town
+        if (ROAD[cur].axis) fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(18, 14, 9)); else fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(18, 14, 9));
+        fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
+    }
+    if (dd->ground == 5) {                                                                                                               // Ponyville main street
+        fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(11, 10, 14));
+        fill_rect(fb, MX(-7), 24, MX(-4), 166, RGB15(14, 14, 20)); fill_rect(fb, MX(4), 24, MX(7), 166, RGB15(14, 14, 20));
+    }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        int x0 = MX(b->x0), x1 = MX(b->x1), y0 = MY(b->z0), y1 = MY(b->z1);
+        if (y0 < 24) y0 = 24;
+        fill_rect(fb, x0, y0, x1 - 1, y1, CC_RGB(b->r * 2 / 3, b->g * 2 / 3, b->b * 2 / 3));
+        float dx, dz; door_pos(b, &dx, &dz); fill_rect(fb, MX(dx) - 2, MY(dz) - 2, MX(dx) + 2, MY(dz) + 2, RGB15(31, 28, 8));
+        const char *nm = bname_map(b); char sh[10];
+        if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { int k = (x1 - x0) / 7; if (k > 9) k = 9; strncpy(sh, nm, k); sh[k] = 0; nm = sh; }
+        draw_text_c(fb, font_ui_bin, (x0 + x1) / 2, (y0 + y1) / 2 - 6, nm, RGB15(31, 31, 31));
+    }
+    for (int i = 0; i < dd->ne; i++) fill_rect(fb, MX(dd->e[i].x) - 2, MY(dd->e[i].z) - 2, MX(dd->e[i].x) + 3, MY(dd->e[i].z) + 3, dd->e[i].to == 255 ? RGB15(20, 20, 24) : RGB15(10, 28, 14));
+    fill_rect(fb, 0, 170, 256, 192, RGB15(3, 3, 7)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
+}
+
+static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 col)
+{
+    char line[64]; int ll = 0, cx = 0; char word[40]; int wl = 0, shown = 0;
+    for (int i = 0;; i++) {
+        char ch = s[i];
+        if (shown >= n) ch = 0;
+        if (ch == ' ' || ch == 0) {
+            word[wl] = 0;
+            int ww = text_width(font_ui_bin, word) + 4;
+            if (cx + ww > w && ll) { line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col); y += 13; ll = 0; cx = 0; }
+            for (int k = 0; k < wl; k++) line[ll++] = word[k];
+            line[ll++] = ' '; cx += ww; wl = 0;
+            if (ch == 0) break;
+        } else if (wl < 39) word[wl++] = ch;
+        shown++;
+    }
+    line[ll] = 0; draw_text(fb, font_ui_bin, x, y, line, col);
+}
+
+/* ---- the choices in a conversation ---------------------------------------------------------------
+ * A question with up to three answers, each with its own reply and a friendship step. Friendship runs
+ * from -9 (hated enemy) to 9 (family). Bad answers, insults, car hits and breakups push it down; enough
+ * bad interactions make an enemy. Adults of the other sex can be asked out at 2 friendship points; four
+ * bisexual people (Monte, Victor, Misty and Ronda) can offer themselves to a same-sex player once
+ * friendship is full (9) with a 50% chance each time you talk. Janice and Rhonda also have a 50% chance
+ * to offer to sleep with any friendly wrestler (4+) regardless of sex. Hemavati flirts with Austin far
+ * more often than with anyone else. */
+static int npc_pts(const NpcDef *d)
+{
+    if (d->love) return love_pts[d->love];
+    return d->fs ? friend_pts[d->fs] : 0;
+}
+static void npc_pts_set(const NpcDef *d, int v)
+{
+    if (v < -9) v = -9;
+    if (v > 9) v = 9;
+    if (d->love) love_pts[d->love] = v;
+    else if (d->fs && d->fs < (int)sizeof friend_pts) friend_pts[d->fs] = v;
+}
+static const char *friend_label(const NpcDef *d, char *b, int n)
+{
+    int p = npc_pts(d);
+    if (p >= 9) return "FAMILY";
+    if (p <= -4) { snprintf(b, n, "ENEMY %d", -p); return b; }
+    if (p < 0) { snprintf(b, n, "COLD %d", -p); return b; }
+    if (p == 0) return "STRANGER";
+    snprintf(b, n, "FRIEND %d", p);
+    return b;
+}
+/* Family discount: 25% off at any room where a family member works. */
+int family_discount_pct(int room_id)
+{
+    for (int di = 0; di < NDIST; di++)
+        for (int ni = 0; ni < DIST[di].nn; ni++) {
+            const NpcDef *d = &DIST[di].n[ni];
+            if (npc_pts(d) < 9) continue;
+            if (d->work < 0 || d->work >= DIST[di].nb) continue;
+            const Bldg *b = &DIST[di].b[d->work];
+            if (b->kind == K_ROOM && b->arg == room_id) return 25;
+        }
+    return 0;
+}
+/* ---- who you can court --------------------------------------------------------------------------
+ * Every named person in the town can be a friend and, if they are the other half and you are both free,
+ * more than that. Steve and Rebecca are the one exception: they are together in every story and stay that
+ * way. The choices below the three normal answers are the life sim ones: ask them out, ask them to move in,
+ * end it, or ask a friend for a small favour. */
+enum { EXT_NONE, EXT_DATE, EXT_MOVEIN, EXT_BREAKUP, EXT_FAVOUR, EXT_INTRO, EXT_WEEK, EXT_SWEET, EXT_ROMANCE,
+       EXT_SNACK, EXT_UNLOCK, EXT_LOCK, EXT_SLEEP, EXT_APOLOGIZE, EXT_INSULT, EXT_TIP, EXT_GIFT };
+
+/* For the three bisexual partner options the player has to match their sex: Monte (fs 51) and Victor
+ * (fs 21) for a man, Misty (fs 15) for a woman. At full friendship (9) each talk rolls a 50% chance
+ * that they offer themselves; offer_ok is held for the whole conversation so the answer list cannot
+ * flicker between frames. Rhonda (fs 26) and Janice (fs 46) have their own offer below: a 50% chance
+ * to sleep with any friendly wrestler (4+), whatever the player's sex. */
+static int offer_fs = -1, offer_ok, hem_flirt_ok;
+static int bi_candidate(const NpcDef *d)
+{
+    return d && d->fem == (u8)cast_fem(who_player) &&
+           (d->fs == 15 || d->fs == 21 || d->fs == 51);
+}
+static int bi_offer(const NpcDef *d)
+{
+    return offer_ok && offer_fs == d->fs && bi_candidate(d) && npc_pts(d) >= 9 && dating < 0;
+}
+static int sleep_candidate(const NpcDef *d)
+{
+    return d && (d->fs == 26 || d->fs == 46);       /* Rhonda and Janice */
+}
+static int sleep_offer(const NpcDef *d)
+{
+    return offer_ok && offer_fs == d->fs && sleep_candidate(d) && npc_pts(d) >= 4 && dating < 0;
+}
+static char offer_buf[200];
+static const char *bi_offer_line(const NpcDef *d)
+{
+    if (!bi_offer(d)) return NULL;
+    snprintf(offer_buf, sizeof offer_buf, "%s holds your gaze. \"I have thought about it. If you want more than friends, I am saying yes.\"", d->name);
+    return offer_buf;
+}
+static const char *sleep_offer_line(const NpcDef *d)
+{
+    if (!sleep_offer(d)) return NULL;
+    snprintf(offer_buf, sizeof offer_buf, "%s leans close and lowers her voice. \"I have thought about it. If you want to come home with me, I am saying yes.\"", d->name);
+    return offer_buf;
+}
+static const char *hem_flirt_line(void)
+{
+    if (who_player == C_AUSTIN)
+        return "HEMAVATI looks up and smiles like she has waited all day. \"Austin. Sit where I can see you.\"";
+    return "HEMAVATI glances up from the bench, then looks again. \"You have a good face for leather.\"";
+}
+static void talk_begin(const NpcDef *d)
+{
+    offer_fs = d ? d->fs : -1;
+    offer_ok = 0; hem_flirt_ok = 0;
+    if (!d) return;
+    if (sleep_candidate(d) && npc_pts(d) >= 4 && dating < 0) {
+#ifdef WORLD_SLEEP_FORCE
+        offer_ok = (WORLD_SLEEP_FORCE) ? 1 : 0;
+#else
+        offer_ok = rand() & 1;                       /* 50% chance Janice or Rhonda offers */
+#endif
+    } else if (bi_candidate(d) && npc_pts(d) >= 9 && dating < 0) {
+#ifdef WORLD_BI_FORCE
+        offer_ok = (WORLD_BI_FORCE) ? 1 : 0;
+#else
+        offer_ok = rand() & 1;                       /* 50% chance to offer themselves */
+#endif
+    }
+    if (d->fs == 47) {                               /* Hemavati: 80% for Austin, 20% for anyone else */
+#ifdef WORLD_HEM_FORCE
+        hem_flirt_ok = (WORLD_HEM_FORCE) ? 1 : 0;
+#else
+        hem_flirt_ok = (rand() % 100) < (who_player == C_AUSTIN ? 80 : 20);
+#endif
+    }
+}
+
+/* ---- how well somebody knows you --------------------------------------------------------------
+ * The same person talks differently at each level: a stranger, an acquaintance, a friend, one of their
+ * own, the person you are seeing and the person who lives with you. The greeting, the questions offered
+ * and the small favours all follow the level, so a friendship that grows is a friendship you can hear. */
+static char tier_buf[176];
+static int npc_tier(const NpcDef *d)
+{
+    if (movein >= 0 && movein == (signed char)d->fs) return 5;
+    if (dating >= 0 && dating == (signed char)d->fs) return 4;
+    int p = npc_pts(d);
+    if (p >= 9) return 6;                            /* family: the top level */
+    if (p <= -4) return -1;                          /* enemy: enough bad interactions */
+    return p >= 7 ? 3 : p >= 4 ? 2 : p >= 1 ? 1 : 0;
+}
+/* ---- personalities ------------------------------------------------------------------------------
+ * Each archetype has its own voice: a greeting for every friendship tier (stranger to family), a reaction
+ * to what you say, and a second topic with three answers of its own. The person's own lines, question and
+ * replies in town_data.h stay unique; the archetype is the manner they say everything in. */
+typedef struct {
+    const char *name, *like, *dislike, *meh;
+    const char *q2, *o2[3], *r2[3]; signed char fr2[3];
+    const char *neg, *t[7];
+} Pers;
+static const Pers PERS[P_COUNT] = {
+    [P_WARM] = { "WARM", "%s warms to that.", "%s looks a little hurt.", "%s listens.",
+        "WHO LOOKS AFTER YOU WHEN YOU ARE LOW?", { "I WILL CHECK ON YOU", "YOU LOOK AFTER EVERYONE", "YOU ARE TOO SOFT" },
+        { "%s laughs softly. \"Nobody has asked me that in a while. I might take you up on it.\"", "%s nods. \"Somebody has to. It has been me for a long time.\"", "%s's smile stays, but it thins. \"Soft is how I get through the week.\"" }, { 2, 1, -1 },
+        "%s does not look up. \"I do not have it in me to be nice to you today.\"",
+        { "%s gives you an easy smile. \"Hey. I do not think we have met.\"", "%s looks glad to see you. \"Hey, you. How is it going?\"", "%s waves you over. \"Come sit a minute, if you have one.\"", "%s brightens. \"There is my favourite face in town.\"", "%s forgets the room when you walk up, the way they always do.", "%s has your cup out before you sit. \"Long day? Tell me.\"", "%s takes your coat and pushes you toward the good chair. \"You are family. Sit.\"" } },
+    [P_GRUFF] = { "GRUFF", "%s grunts. That is a compliment.", "%s's jaw tightens.", "%s grunts.",
+        "YOU ALWAYS THIS QUIET?", { "I LISTEN MORE THAN I TALK", "I DO NOT WASTE WORDS", "YOU FIRST" },
+        { "%s almost smiles. \"Good. Most people talk to hear themselves.\"", "%s nods once. \"Fair enough. Neither do I.\"", "%s looks at you flatly. \"You came over here to talk. So talk.\"" }, { 2, 1, -1 },
+        "%s does not turn around. \"We are done talking.\"",
+        { "%s looks you over once. \"What do you want?\"", "%s gives you a short nod. \"You again. All right.\"", "%s shifts over. \"Make it quick. I am working.\"", "%s grunts. \"You are all right, you know that?\"", "%s's hand finds your shoulder, light and rough.", "%s has two cups out. \"Sit. Do not make me say it twice.\"", "%s points at the chair. \"Family sits. What do you need?\"" } },
+    [P_SHARP] = { "SHARP", "%s gives you a sharp nod.", "%s files that away.", "%s weighs it.",
+        "DO YOU READ PEOPLE?", { "I READ THE ROOM", "I WATCH HANDS", "I DO NOT HAVE TIME" },
+        { "%s tips their head. \"Then you already know I am right.\"", "%s smiles thin. \"Hands do not lie. Good answer.\"", "%s says, \"Then you miss the obvious.\"" }, { 2, 1, -1 },
+        "%s's eyes go flat. \"I have your number now. Off you go.\"",
+        { "%s glances up, quick and exact. \"You need something?\"", "%s says, \"You. Good. I have a question for you.\"", "%s makes room beside them. \"I like the way you think. Mostly.\"", "%s says your name like it is a private joke. \"Sit down.\"", "%s watches you a second longer than needed.", "%s has the coffee on. \"You are late. I noticed.\"", "%s slides the good chair toward you. \"Family gets the inside information. Sit.\"" } },
+    [P_NERVOUS] = { "NERVOUS", "%s relaxes a little.", "%s steps back.", "%s fidgets.",
+        "AM I TALKING TOO MUCH?", { "TAKE YOUR TIME", "I LIKE LISTENING", "YEAH, A BIT" },
+        { "%s lets out a breath. \"Okay. Okay. Thank you.\"", "%s brightens. \"Really? Most people walk away.\"", "%s goes red and stops talking. Then, quietly, \"Sorry.\"" }, { 2, 1, -1 },
+        "%s hunches away from you. \"Please. Not today.\"",
+        { "%s looks up like you caught them doing something. \"Oh. Hi. Sorry. Hi.\"", "%s says, \"Oh, hey. I was just thinking about what to say to you.\"", "%s manages a real smile. \"You always come over. I like that.\"", "%s talks faster and laughs at the end of it, easy now.", "%s's hand finds yours and holds on.", "%s has been waiting by the window. \"I did not know when you would be back.\"", "%s saved you a seat and guards it. \"I worried you forgot me.\"" } },
+    [P_FLIRTY] = { "FLIRTY", "%s likes that, and does not hide it.", "%s's smile cools.", "%s raises an eyebrow.",
+        "DO YOU FLIRT WITH EVERYONE, OR JUST ME?", { "JUST YOU", "I AM BEING POLITE", "YOU STARTED IT" },
+        { "%s smiles slow. \"Good answer.\"", "%s snorts. \"Polite. Sure.\"", "%s laughs. \"I did, did I not.\"" }, { 2, -1, 1 },
+        "%s looks past you like you are someone else's problem.",
+        { "%s looks you up and down, unhurried. \"Well. Hello, stranger.\"", "%s catches your eye across the room and holds it. \"There you are.\"", "%s leans in close enough to be a choice. \"I was getting bored.\"", "%s says something in your ear that makes the room feel smaller.", "%s hooks a finger through your belt loop. \"I was hoping you would come by.\"", "%s is in your shirt and grinning. \"Coffee is on. Kiss first.\"", "%s kisses your cheek and pushes you into a chair. \"Family privileges.\"" } },
+    [P_PROUD] = { "PROUD", "%s lifts their chin at that.", "%s does not like being talked down to.", "%s considers it.",
+        "DO YOU KNOW WHO I AM?", { "EVERYBODY DOES", "I KNOW YOU", "SOME OF US DO NOT CARE" },
+        { "%s preens. \"Then you know what you are getting.\"", "%s softens a fraction. \"Most people just want the photo.\"", "%s's chin comes up. \"Careful. I have a long memory.\"" }, { 2, 1, -2 },
+        "%s looks at you like a rejected autograph. \"You may leave.\"",
+        { "%s lets you look first. \"Do you know who I am?\"", "%s grants you a nod. \"You are paying attention. Good.\"", "%s stands a little straighter for you. \"You have taste.\"", "%s says, \"You are one of the few people whose opinion I would hear.\"", "%s lets the mask slip for you, and only you.", "%s has kept the good seat empty. \"I was saving this for you.\"", "%s says your name with their own. \"We are blood now. That means something.\"" } },
+    [P_CHEERFUL] = { "CHEERFUL", "%s beams at you.", "Even %s's smile drops.", "%s bounces the thought around.",
+        "HOW DO YOU STAY SO UPBEAT?", { "BECAUSE I HAVE GOT THIS TOWN", "SOMEBODY HAS TO BE", "I FAKE IT MOST DAYS" },
+        { "%s laughs. \"Because the town gives it back. Today it did.\"", "%s says, \"Then today I am doing my job.\"", "%s grins wider. \"Fake it till the card fills up.\"" }, { 2, 2, 1 },
+        "%s's smile stays fixed and cold. \"Oh. You.\"",
+        { "%s lights up at nothing in particular. \"Hey! Welcome! You need anything?\"", "%s waves big enough for the street to see. \"Look who is back!\"", "%s says, \"You came to the right person. I am always in a good mood.\"", "%s laughs at something you said yesterday, to himself.", "%s's face does a thing it only does for you.", "%s has a plate and a chair waiting. \"Sit down, tell me everything.\"", "%s says, \"You are family now. That is the best news I have had all week.\"" } },
+    [P_SLY] = { "SLY", "%s grins like you both got away with something.", "%s's eyes narrow.", "%s tucks the answer away.",
+        "WHAT ARE YOU REALLY AFTER?", { "STRAIGHT BUSINESS", "NOTHING YOU WOULD MISS", "A FRIEND" },
+        { "%s taps the counter. \"Then we will get along.\"", "%s laughs low. \"I like the way you think.\"", "%s blinks, thrown off script. \"Hunh. That is new.\"" }, { 2, 1, 2 },
+        "%s watches you like a marked card. \"I am not interested.\"",
+        { "%s checks your hands, then your face. \"What are you after?\"", "%s says, \"You have got a good face for a bad idea. I like that.\"", "%s leans on the counter, easy. \"All right. You are not a cop.\"", "%s says, \"I might have something interesting for you. Later.\"", "%s saves you the good seat where he can watch the door.", "%s slides you a coffee and something extra. \"Do not ask.\"", "%s says, \"Family gets the real price. The real one.\"" } },
+    [P_POLITE] = { "POLITE", "%s bows their head, pleased.", "%s stays polite, but the warmth goes.", "%s nods politely.",
+        "HOW DO YOU STAY SO HUMBLE?", { "YOU EARN IT", "PEOPLE WATCH YOU", "IT IS A GOOD ACT" },
+        { "%s smiles. \"My father used to say that. He was right.\"", "%s looks around the room. \"I know. I try to be worth it.\"", "%s's shoulders straighten. \"It is not an act.\"" }, { 2, 1, -1 },
+        "%s inclines his head coldly. \"Good day.\"",
+        { "%s sets his glass down. \"Hello. I do not believe we have met properly.\"", "%s shakes your hand with both of his. \"Good to see you again.\"", "%s asks after your day and means it.", "%s says, \"You are my favourite person in this building. Do not tell my father.\"", "%s's hand stays on the small of your back.", "%s pulled out the chair before you walked in.", "%s says, \"You are family. That is the best thing I can say about anyone.\"" } },
+    [P_TOUGH] = { "TOUGH", "%s tests your grip, satisfied.", "%s squares up an inch.", "%s takes your measure.",
+        "DO YOU SPAR?", { "ANY TIME", "I WOULD LOSE", "ONLY WITH WORDS" },
+        { "%s smiles, sharp. \"Good. I need a partner who does not quit.\"", "%s says, \"Then I will go easy. Once.\"", "%s snorts. \"Words are cheap in a ring.\"" }, { 2, 1, -1 },
+        "%s stares you down until you look away. \"Not with me, you do not.\"",
+        { "%s looks you over, checking your balance. \"You need something?\"", "%s gives you a hard nod. \"You came back. Good.\"", "%s says, \"You have got some spine. Stick around.\"", "%s says, \"You teach me something, I teach you something.\"", "%s's shoulder rests against yours, solid.", "%s has an extra plate out. \"Sit. Eat. Do not argue.\"", "%s says, \"Family stands with family. Even when it is hard.\"" } },
+    [P_TALKATIVE] = { "TALKATIVE", "%s lights up and starts to say more.", "%s pauses. That does not happen often.", "%s takes a breath and adds it to the pile.",
+        "DO YOU EVER STOP TALKING?", { "KEEP GOING, I AM LISTENING", "I COULD LISTEN ALL DAY", "SOMETIMES YOU COULD STOP" },
+        { "%s beams. \"Most people try to get a word in. You do not. I like that.\"", "%s says, \"All day? You are my favourite listener already.\"", "%s stops. Then, quietly, \"All right. I hear you.\"" }, { 2, 2, -2 },
+        "%s talks to the wall instead of you. \"No, I have said plenty to that one.\"",
+        { "%s starts mid-story. \"...and that is when I found this place. Oh, hello. Pull up.\"", "%s says, \"I was just talking about you. All good things. Some good things.\"", "%s says, \"I will keep it short today. Shorter than usual.\"", "%s saves you the story he thinks you will like best.", "%s tells you the thing he has never told the whole story of.", "%s is already talking from the next room. \"Come in, come in.\"", "%s says, \"You are the one I tell everything to now. Family.\"" } },
+    [P_DEADPAN] = { "DEADPAN", "%s almost smiles.", "%s's face does not move. That is the bad sign.", "%s looks at you for a second.",
+        "DO YOU FIND ME FUNNY?", { "EVERY TIME", "ONLY WHEN YOU MEAN TO BE", "I CAN NOT TELL" },
+        { "%s says, \"Then I am doing better than I thought.\"", "%s answers, \"Good. That is the only time I am funny.\"", "%s shrugs. \"Neither can I. We are even.\"" }, { 2, 1, 0 },
+        "%s regards you like a flat tire. \"No.\"",
+        { "%s looks up. \"Mm. You are standing in my light.\"", "%s says, \"Oh. It is you. Hello.\"", "%s moves over and does not say anything, which is an invitation.", "%s deadpans something that is almost certainly a joke.", "%s's mouth twitches when you come in. That is a whole smile.", "%s sets your cup down. \"Two sugars. Do not get used to me remembering.\"", "%s says, \"You are family. I will pretend that is not a big deal.\"" } },
+    [P_QUIRK] = { "QUIRK", "%s ruffles its feathers, pleased.", "%s clucks at you flatly.", "%s tilts its head.",
+        "BAWK BAWK?", { "BAWK", "BAWK BAWK", "BAWK BAWK BAWK" },
+        { "The hen approves. That is now a language you both speak.", "The hen does a small dance around your boots.", "The hen answers in three parts. You think you agreed to something." }, { 2, 2, 1 },
+        "%s turns its back and pecks the ground with feeling.",
+        { "%s stares at your boots. \"Bawk.\"", "%s blinks at you with one eye. \"Bawk.\"", "%s steps closer, head tilting. \"Bawk bawk.\"", "%s leaves a feather in your hand. You did not see the transaction happen.", "%s follows you down the yard, complaining softly.", "%s waits at the gate at seven. It expects you.", "%s guards your boots like family. You feel chosen." } },
+};
+static const char *pers_greet(const NpcDef *d)
+{
+    const Pers *ps = &PERS[d->pers % P_COUNT];
+    int t = npc_tier(d), w = work_rate(), p = npc_pts(d);
+    if (p < 0) { snprintf(tier_buf, sizeof tier_buf, ps->neg, d->name); return tier_buf; }
+    if (t < 0) t = 0;
+    if (t > 6) t = 6;
+    snprintf(tier_buf, sizeof tier_buf, ps->t[t], d->name);
+    if (t >= 3) {                                   /* the town has an opinion about your work rate */
+        size_t n = strlen(tier_buf);
+        if (w >= 7) snprintf(tier_buf + n, sizeof tier_buf - n, " Word is you never stop working.");
+        else if (w <= 2) snprintf(tier_buf + n, sizeof tier_buf - n, " They say you have been taking it easy.");
+    }
+    return tier_buf;
+}
+/* the line a conversation is on: the level's greeting, then the person's own three lines, then the one
+ * extra line they only say to a friend. Enemies get insults; family gets tips and discount hints. */
+static const char *talk_line_text(const NpcDef *d)
+{
+    if (talk_line <= 0) {
+        const char *ol = sleep_offer_line(d);
+        if (ol) return ol;
+        ol = bi_offer_line(d);
+        if (ol) return ol;
+        if (hem_flirt_ok && d->fs == 47) return hem_flirt_line();
+        return pers_greet(d);
+    }
+    int t = npc_tier(d), p = npc_pts(d);
+    if (p < 0) {
+        switch (talk_line) {
+        case 1: snprintf(offer_buf, sizeof offer_buf, "%s laughs without warmth. \"You have some nerve, walking up to me.\"", d->name); break;
+        case 2: snprintf(offer_buf, sizeof offer_buf, "%s says, \"I remember what you said. Do not think I forgot.\"", d->name); break;
+        case 3: snprintf(offer_buf, sizeof offer_buf, "%s turns away. \"Go bother somebody who still likes you.\"", d->name); break;
+        default: snprintf(offer_buf, sizeof offer_buf, "%s mutters something rude under their breath.", d->name); break;
+        }
+        return offer_buf;
+    }
+    if (t >= 6) {
+        switch (talk_line) {
+        case 1: snprintf(offer_buf, sizeof offer_buf, "%s leans in. \"You are family now. I do not say that to many people.\"", d->name); break;
+        case 2: snprintf(offer_buf, sizeof offer_buf, "%s says, \"Ask me for a tip. I will tell you how to get the most out of this town.\"", d->name); break;
+        case 3:
+            if (d->work >= 0 && d->work < dd->nb)
+                snprintf(offer_buf, sizeof offer_buf, "%s says, \"At %s my name still means something. Mention it and you get the family price.\"", d->name, bname(&dd->b[d->work]));
+            else
+                snprintf(offer_buf, sizeof offer_buf, "%s says, \"I have no shop to get you into, but you are family. That counts for something.\"", d->name);
+            break;
+        default: snprintf(offer_buf, sizeof offer_buf, "%s says, \"And if anyone gives you trouble, you tell me. Family looks after family.\"", d->name); break;
+        }
+        return offer_buf;
+    }
+    if (talk_line >= 4) {
+        if (t >= 4) return "They do not fill the silence. Neither do you, and it is comfortable.";
+        return d->warm ? d->warm : pers_greet(d);
+    }
+    if (t >= 2 && d->friend[talk_line - 1]) return d->friend[talk_line - 1];
+    return d->lines[talk_line];
+}
+static int locked_pair(int c) { return c == C_STEVE || c == C_REBECCA; }
+static int npc_extra(const NpcDef *d, int k)
+{
+    /* Every person in the town has their own friendship slot, so every person can be a friend and, if
+     * they are the other half, more than a friend. Steve and Rebecca are the one exception: they are
+     * together in every story and stay that way. The partner is stored as the friendship slot itself,
+     * because the town's ids run out at 255 and several people share one look. */
+    if (locked_pair(d->cast)) return EXT_NONE;
+    if (dating >= 0 && dating == (signed char)d->fs) {
+        if (life_locked()) {                             // Viper's locked-in menu stays short and focused
+            if (k == 0) return EXT_ROMANCE;
+            if (k == 1) return EXT_SNACK;
+            if (k == 2) return EXT_UNLOCK;
+            if (k == 3) return EXT_BREAKUP;
+            return EXT_NONE;
+        }
+        int can_move = apartment && movein < 0;
+        if (k == 0) return EXT_ROMANCE;                  // TALK ABOUT US: the long conversations
+        if (k == 1) return EXT_DATE;
+        if (k == 2) return EXT_SWEET;
+        if (k == 3) return can_move ? EXT_MOVEIN : EXT_NONE;
+        if (k == 4) {                                    // Viper's unique option, once she has moved in
+            if (who_player == C_VIPER && movein == (signed char)d->fs && npc_cast_at(d->fs) >= 100) return EXT_LOCK;
+            return EXT_NONE;
+        }
+        if (k == 5) return EXT_BREAKUP;
+        return EXT_NONE;
+    }
+    int p = npc_pts(d);
+    int date_ok = dating < 0 && ((d->fem != cast_fem(who_player) && p >= 2) || bi_offer(d));
+    if (k == 0) {
+        if (sleep_offer(d)) return EXT_SLEEP;
+        if (date_ok) return EXT_DATE;
+        return (p >= 3 && p < 9) ? EXT_FAVOUR : EXT_NONE;
+    }
+    if (k == 1) {
+        if (sleep_offer(d)) {
+            if (date_ok) return EXT_DATE;
+            return (p >= 3 && p < 9) ? EXT_FAVOUR : EXT_NONE;
+        }
+        return p < 0 ? EXT_APOLOGIZE : EXT_NONE;
+    }
+    /* the level changes what you can say: a stranger gets an introduction, a close friend gets asked about
+     * their week, family gets a tip and a gift, and an enemy gets an apology or an insult. */
+    if (k == 2) {
+        if (p < 0) return EXT_NONE;
+        if (p == 0) return EXT_INTRO;
+        if (p >= 9) return EXT_TIP;
+        return EXT_NONE;
+    }
+    if (k == 3) {
+        if (p >= 9) return EXT_GIFT;
+        if (p >= 5) return EXT_WEEK;
+        return EXT_NONE;
+    }
+    if (k == 4) return p > -9 ? EXT_INSULT : EXT_NONE;
+    return EXT_NONE;
+}
+/* the date: pick a place, pay for it, then three beats with the person's portrait */
+const u16 *npc_card_at(int fs);
+static int date_place(void)
+{
+    static const char *const NAME[4] = { "THE DINER", "THE LAKE", "THE CLUB", "THE PARK" };
+    static const int COST[4] = { 10, 0, 20, 0 };
+    int sel = 0;
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(4, 2, 6 + y / 26));
+        fill_rect(fb, 0, 0, 256, 26, RGB15(12, 4, 14)); fill_rect(fb, 0, 26, 256, 27, RGB15(29, 23, 7));
+        draw_text(fb, font_big_bin, 8, 5, "WHERE TO?", RGB15(31, 26, 8));
+        draw_text(fb, font_ui_bin, 8, 32, clock_str(), RGB15(22, 24, 30));
+        for (int i = 0; i < 4; i++) {
+            int y = 62 + i * 26;
+            if (i == sel) fill_rect(fb, 10, y - 4, 246, y + 20, RGB15(24, 18, 4));
+            char row[40];
+            if (COST[i]) sprintf(row, "%s  $%d", NAME[i], COST[i]); else sprintf(row, "%s  FREE", NAME[i]);
+            draw_text(fb, font_big_bin, 16, y, row, money >= COST[i] ? RGB15(31, 31, 31) : RGB15(15, 10, 10));
+        }
+        draw_text(fb, font_ui_bin, 6, 175, "UP/DOWN: PICK   A: GO   B: NOT TONIGHT", RGB15(20, 21, 27));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan(); u32 k = keys_down();
+            if (k & KEY_UP) { sel = (sel + 3) % 4; sfx(SFX_UI); break; }
+            if (k & KEY_DOWN) { sel = (sel + 1) % 4; sfx(SFX_UI); break; }
+            if (k & KEY_B) return -1;
+            if (k & KEY_A) {
+                if (money < COST[sel]) { sfx(SFX_BELL); break; }
+                money -= COST[sel]; return sel;
+            }
+        }
+    }
+}
+static int date_run(const NpcDef *d)
+{
+    static const char *const PLACE[4] = { "THE DINER", "THE LAKE", "THE CLUB", "THE PARK" };
+    static const char *const BEAT[4][3] = {
+        { "The diner gives you the booth by the window. Two coffees, one pie, and an hour that goes too fast.",
+          "They steal one of your fries and dare you to say something. You do not.",
+          "The waitress knows their name and does not charge for the second coffee." },
+        { "The lake is flat and grey and the wind takes the first thing you say. You say it again, louder.",
+          "You walk the whole shore. They tell you about the town and do not check their phone once.",
+          "The light goes down behind the windmill. Neither of you moves for a while." },
+        { "The club is loud and they know the doorman. He waves you both past the line.",
+          "They dance and you hold the table. When they come back they are out of breath and smiling.",
+          "The night bus is late. You wait for it together and let it go past." },
+        { "The park is quiet, the path still damp from the sprinklers. They walk beside you and do not hurry.",
+          "They point out the duck pond, the old bandstand, the bench with initials carved in it. You sit.",
+          "The afternoon gets long and warm. Nobody suggests leaving." },
+    };
+    int place = date_place();
+    if (place < 0) return 0;
+    int cid = d->cast;
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : (cid < 100 ? cast_portrait(cid) : town_portrait(cid - 100));
+    int s = 0;
+    while (s < 3) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(4, 2, 6 + y / 26));
+        fill_rect(fb, 0, 0, 256, 26, RGB15(12, 4, 14)); fill_rect(fb, 0, 26, 256, 27, RGB15(29, 23, 7));
+        draw_text(fb, font_big_bin, 8, 5, "A NIGHT OUT", RGB15(31, 26, 8));
+        draw_text(fb, font_ui_bin, 8, 32, clock_str(), RGB15(22, 24, 30));
+        { int pw = text_width(font_ui_bin, PLACE[place]); draw_text(fb, font_ui_bin, 250 - pw, 32, PLACE[place], RGB15(31, 26, 8)); }
+        if (pp) for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(60 + yy) * 256 + 12 + xx] = pp[yy * 46 + xx] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 46, d->name, RGB15(31, 20, 12));
+        wrap_text(fb, 66, 64, 180, BEAT[place][s], 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: NEXT", RGB15(20, 21, 27));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank();
+            input_scan();
+            u32 k = keys_down();
+            if (k & KEY_A) break;
+            if (k & KEY_B) { s = 2; break; }
+        }
+        s++;
+    }
+    sfx(SFX_OK);
+    return 1;
+}
+/* Janice and Rhonda's offer: a short night scene, then she is your partner. No place to pick and no bill. */
+static int sleep_run(const NpcDef *d)
+{
+    static const char *const BEAT[3] = {
+        "%s takes your hand and does not let go. \"Not here. Come with me.\"",
+        "The door closes. The town gets very far away. She laughs once, close to your ear.",
+        "Later, neither of you reaches for the light. The night is easy and warm.",
+    };
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : NULL;
+    int s = 0;
+    while (s < 3) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(5, 2, 8 + y / 30));
+        fill_rect(fb, 0, 0, 256, 26, RGB15(14, 4, 13)); fill_rect(fb, 0, 26, 256, 27, RGB15(29, 23, 7));
+        draw_text(fb, font_big_bin, 8, 5, "A NIGHT TOGETHER", RGB15(31, 26, 8));
+        if (pp) for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(60 + yy) * 256 + 12 + xx] = pp[yy * 46 + xx] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 46, d->name, RGB15(31, 20, 12));
+        char buf[200]; snprintf(buf, sizeof buf, BEAT[s], d->name);
+        wrap_text(fb, 66, 64, 180, buf, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 175, "A: NEXT   B: NOT TONIGHT", RGB15(20, 21, 27));
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan(); u32 k = keys_down();
+            if (k & KEY_A) break;
+            if (k & KEY_B) return 0;
+        }
+        s++;
+    }
+    sfx(SFX_OK);
+    return 1;
+}
+/* ---- talking it through: the four long conversations that open once you are seeing someone -----
+ * Each topic has a first answer, three things you can say back, and the reply that follows. They
+ * stay on the bottom screen with the partner's card, so a relationship is a thing you can hear
+ * grow after the first date instead of one more menu row that never changes. */
+static const char *romance_talk(const NpcDef *d)
+{
+    static const char *const TOPIC[4] = {
+        "HOW ARE YOU, REALLY?", "WHAT ARE WE?", "WHAT DO YOU WANT NEXT?", "TELL ME SOMETHING TRUE",
+    };
+    static const char *const ASK[4] = {
+        "%s is quiet for a moment. \"Tired. Happy. Both. I did not think I would stay in this town this long.\"",
+        "%s turns to face you. \"I do not have a label for it. I know I look for you first in a room.\"",
+        "%s thinks about it properly. \"A place with a door that locks. Work that pays. You in the kitchen in the morning.\"",
+        "%s looks at the ceiling. \"I have been happier since you walked in. That is the truest thing I know.\"",
+    };
+    static const char *const PICK[4][3] = {
+        { "WHAT KEEPS YOU HERE?", "DO YOU WANT TO TALK ABOUT IT?", "SAME. LET'S DO NOTHING TODAY." },
+        { "THAT IS ENOUGH FOR ME", "I WANT THIS TO BE REAL", "I DO NOT KNOW YET" },
+        { "A DOOR THAT LOCKS", "I COULD ASK ABOUT A PLACE", "AND A DOG?" },
+        { "I HAVE TOO", "I WAS SCARED TO SAY IT", "SAY IT AGAIN" },
+    };
+    static const char *const ANSWER[4][3] = {
+        { "You. %s says it fast, then laughs at how fast it came out. The ring, too. The people. But mostly you.",
+          "%s tells you about the long week, the money, the noise that never quite stops. It is not a speech. It is just true.",
+          "%s grins. \"Nothing sounds perfect. We can be bored together.\"" },
+        { "%s nods slowly. \"Good. I was worried you would want a speech.\"",
+          "%s takes your hand. \"It is real. It was real before the coffee even finished.\"",
+          "%s does not flinch. \"That is fair. Stay anyway.\"" },
+        { "%s laughs. \"Look at us. Big dreams.\"",
+          "%s raises an eyebrow. \"You mean it? Then I am picking the sofa.\"",
+          "%s says a dog, definitely a dog, and starts listing names." },
+        { "%s goes quiet, and then touches your shoulder to theirs. The silence is good.",
+          "%s smiles. \"Me too. For a whole week.\"",
+          "%s says it again, slower, looking right at you." },
+    };
+    static const char *const CLOSE[4] = {
+        "You talk until the coffee goes cold. Nothing is solved, and everything is easier.",
+        "It is not a promise. It is better: two people saying the true thing out loud.",
+        "The afternoon plans itself while you talk. A place. A dog. A door that locks.",
+        "You stay like that for a while, close, not saying much at all.",
+    };
+    static char rbuf[200];
+    int topic = 0, stage = 0, sel = 0, ans = 0;
+    const u16 *pp = d->fs ? npc_card_at(d->fs) : (d->cast < 100 ? cast_portrait(d->cast) : NULL);
+    while (1) {
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(5, 2, 8 + y / 40));
+        fill_rect(fb, 0, 0, 256, 24, RGB15(14, 4, 13)); fill_rect(fb, 0, 24, 256, 25, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 4, "US", RGB15(31, 26, 10));
+        if (pp) for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(32 + y) * 256 + 12 + x] = pp[y * 46 + x] | BIT(15);
+        draw_text(fb, font_big_bin, 66, 34, d->name, RGB15(31, 22, 24));
+        draw_text(fb, font_ui_bin, 66, 52, "YOU ARE SEEING EACH OTHER", RGB15(26, 18, 22));
+        if (stage == 0) {
+            for (int i = 0; i < 4; i++) {
+                int y = 90 + i * 19;
+                if (i == sel) fill_rect(fb, 10, y - 3, 246, y + 14, RGB15(24, 12, 4));
+                char row[48]; sprintf(row, "%c %s", i == sel ? '>' : ' ', TOPIC[i]);
+                draw_text(fb, font_big_bin, 16, y, row, i == sel ? RGB15(31, 28, 12) : RGB15(26, 22, 26));
+            }
+            draw_text(fb, font_ui_bin, 6, 172, "UP/DOWN: PICK   A: ASK   B: BACK TO THEM", RGB15(20, 21, 27));
+        } else if (stage == 1) {
+            snprintf(rbuf, sizeof rbuf, ASK[topic], d->name);
+            wrap_text(fb, 12, 70, 232, rbuf, 999, RGB15(31, 31, 31));
+            for (int i = 0; i < 3; i++) {
+                int y = 118 + i * 16;
+                if (i == sel) fill_rect(fb, 10, y - 2, 246, y + 13, RGB15(24, 12, 4));
+                char row[48]; sprintf(row, "%c %s", i == sel ? '>' : ' ', PICK[topic][i]);
+                draw_text(fb, i == sel ? font_big_bin : font_ui_bin, 16, y, row, i == sel ? RGB15(31, 28, 12) : RGB15(26, 22, 26));
+            }
+            draw_text(fb, font_ui_bin, 6, 172, "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
+        } else {
+            snprintf(rbuf, sizeof rbuf, ANSWER[topic][ans], d->name);
+            wrap_text(fb, 12, 72, 232, rbuf, 999, RGB15(31, 31, 31));
+            wrap_text(fb, 12, 128, 232, CLOSE[topic], 999, RGB15(24, 26, 31));
+            draw_text(fb, font_ui_bin, 6, 172, "A: BACK", RGB15(20, 21, 27));
+        }
+        ui_flip(sub);
+        while (1) {
+            swiWaitForVBlank(); input_scan();
+            u32 k = keys_down();
+            if (stage == 0) {
+                if (k & KEY_B) return "You leave the rest unsaid.";
+                if (k & KEY_UP) { sel = (sel + 3) % 4; sfx(SFX_UI); break; }
+                if (k & KEY_DOWN) { sel = (sel + 1) % 4; sfx(SFX_UI); break; }
+                if (k & KEY_A) { topic = sel; sel = 0; stage = 1; sfx(SFX_UI); break; }
+            } else if (stage == 1) {
+                if (k & KEY_B) { stage = 0; sel = topic; sfx(SFX_UI); break; }
+                if (k & KEY_UP) { sel = (sel + 2) % 3; sfx(SFX_UI); break; }
+                if (k & KEY_DOWN) { sel = (sel + 1) % 3; sfx(SFX_UI); break; }
+                if (k & KEY_A) { ans = sel; stage = 2; sfx(SFX_UI); break; }
+            } else {
+                if (k & (KEY_A | KEY_B)) { stage = 0; sel = topic; sfx(SFX_UI); break; }
+            }
+        }
+    }
+}
+static int extra_count(const NpcDef *d)
+{
+    int n = 0;
+    for (int k = 0; k < 8; k++) if (npc_extra(d, k) != EXT_NONE) n++;
+    return n;
+}
+/* the hub has two topics of its own (the person's question and a personality question) plus the life-sim extras */
+static int talk_nopt(const NpcDef *d) { return 2 + extra_count(d); }
+static const char *pers_q2(const NpcDef *d)
+{
+    static char q2[72];
+    snprintf(q2, sizeof q2, "%s", PERS[d->pers % P_COUNT].q2);
+    return q2;
+}
+static const char *pers_opt2(const NpcDef *d, int i)
+{
+    if (i < 0 || i > 2) return "";
+    return PERS[d->pers % P_COUNT].o2[i];
+}
+static const char *pers_reply2(const NpcDef *d, int i)
+{
+    static char r2[160];
+    if (i < 0 || i > 2) return "";
+    snprintf(r2, sizeof r2, PERS[d->pers % P_COUNT].r2[i], d->name);
+    return r2;
+}
+/* The extra answers are numbered by the order they are offered, not by their key: the tier options are
+ * sparse (a stranger has INTRO, a close friend has WEEK), so a missing key must not leave a blank row. */
+static int extra_at(const NpcDef *d, int idx)
+{
+    for (int k = 0; k < 8; k++) {
+        int e = npc_extra(d, k);
+        if (e == EXT_NONE) continue;
+        if (idx-- == 0) return e;
+    }
+    return EXT_NONE;
+}
+/* A family member's tip is about the thing they know best: their workplace, or the ring if they wrestle. */
+static const char *family_tip(const NpcDef *d)
+{
+    int room = -1;
+    if (d->work >= 0 && d->work < dd->nb && dd->b[d->work].kind == K_ROOM) room = dd->b[d->work].arg;
+    const char *t;
+    switch (room) {
+    case 17: t = "Train at the gym once a day. Each hour adds damage in the ring."; break;
+    case 18: case 19: t = "Eat before a match. A full plate adds spirit and the crowd remembers."; break;
+    case 13: t = "Tip the stage and fill the LIKE bar before you ask for a number."; break;
+    case 0: case 3: case 4: t = "Work shifts and bank wages. Payday pays in a lump, and the town notices a worker."; break;
+    case 14: t = "Win three shows and the ICW World Title is yours."; break;
+    case 21: t = "Bring your pickup in before nine. Jo looks at it for free."; break;
+    case 26: t = "A shift a day keeps the rent paid. Work rate adds to every shift."; break;
+    case 12: case 27: case 28: t = "The farm pays every week. Work a morning, then train at the gym."; break;
+    case 25: t = "Sal keeps a belt in the back. Be fair with him and he may show you."; break;
+    case 8: t = "Eat before a match. A slice adds spirit for the next one."; break;
+    default: t = "Talk to everyone and watch the FRIEND meter. Every answer moves how they see you."; break;
+    }
+    snprintf(offer_buf, sizeof offer_buf, "TIP: %s", t);
+    return offer_buf;
+}
+static const char *extra_opt_text(const NpcDef *d, int e)
+{
+    switch (e) {
+    case EXT_DATE:
+        if (dating == (signed char)d->fs) return "TAKE THEM OUT AGAIN";
+        return bi_candidate(d) ? "ACCEPT THEIR OFFER" : "ASK THEM OUT";
+    case EXT_MOVEIN: return "ASK THEM TO MOVE IN";
+    case EXT_BREAKUP: return "END IT";
+    case EXT_FAVOUR: return "ASK A SMALL FAVOUR";
+    case EXT_INTRO: return "WHO ARE YOU?";
+    case EXT_WEEK: return "HOW IS YOUR WEEK GOING?";
+    case EXT_SWEET: return "SAY SOMETHING SWEET";
+    case EXT_ROMANCE: return "TALK ABOUT US";
+    case EXT_SNACK: return "GIVE HER SNACKS";
+    case EXT_UNLOCK: return "UNLOCK THE DOOR";
+    case EXT_LOCK: return "LOCK HER IN THE HOUSE";
+    case EXT_SLEEP: return "ACCEPT HER OFFER";
+    case EXT_APOLOGIZE: return "APOLOGIZE";
+    case EXT_INSULT: return "INSULT THEM";
+    case EXT_TIP: return "ASK FOR A TIP";
+    case EXT_GIFT: return "ACCEPT A GIFT";
+    default: return "";
+    }
+}
+/* hub rows: 0 = the person's own question, 1 = the personality question, 2.. = the life-sim extras */
+static const char *hub_opt_text(const NpcDef *d, int i)
+{
+    if (i == 0) return d->q ? d->q : "";
+    if (i == 1) return pers_q2(d);
+    return extra_opt_text(d, extra_at(d, i - 2));
+}
+static const char *main_reply(const NpcDef *d, int i)
+{
+    if (d->fs == 47 && hem_flirt_ok && who_player == C_AUSTIN) {
+        static const char *const HEM_A[3] = {
+            "So she does, and takes her time. \"Stand there,\" she says. \"Let me see the leather on your arm.\"",
+            "She says not yet, then tilts her head. \"But if you win one, I will make it fit you myself.\"",
+            "She laughs. \"I only make them,\" she says. Then, quieter: \"Though I could be persuaded.\"",
+        };
+        return HEM_A[i];
+    }
+    return d->reply[i] ? d->reply[i] : "";
+}
+static void talk_apply_main(const NpcDef *d, int i)
+{
+    talk_delta = 0; talk_buf[0] = 0;
+    if (i < 0 || i > 2) return;
+    if (talk_mask & 1) { strcpy(talk_buf, "You already went over that. They wait to see what else you have."); return; }
+    talk_mask |= 1;
+    int before = npc_pts(d);
+    snprintf(talk_buf, sizeof talk_buf, "%s", main_reply(d, i));
+    npc_pts_set(d, before + d->fr[i]);
+    talk_delta = npc_pts(d) - before;
+}
+static void talk_apply_second(const NpcDef *d, int i)
+{
+    talk_delta = 0; talk_buf[0] = 0;
+    if (i < 0 || i > 2) return;
+    if (talk_mask & 2) { strcpy(talk_buf, "You already asked them that. They smile and wait."); return; }
+    talk_mask |= 2;
+    const Pers *ps = &PERS[d->pers % P_COUNT];
+    int before = npc_pts(d);
+    snprintf(talk_buf, sizeof talk_buf, "%s", pers_reply2(d, i));
+    npc_pts_set(d, before + ps->fr2[i]);
+    talk_delta = npc_pts(d) - before;
+}
+static const char *pers_react_text(const NpcDef *d, int delta)
+{
+    static char react[128];
+    const Pers *ps = &PERS[d->pers % P_COUNT];
+    const char *f = delta > 0 ? ps->like : delta < 0 ? ps->dislike : ps->meh;
+    char body[96];
+    snprintf(body, sizeof body, f, d->name);
+    if (delta) snprintf(react, sizeof react, "[%s %+d]", body, delta);
+    else snprintf(react, sizeof react, "[%s]", body);
+    return react;
+}
+static void talk_apply_extra(const NpcDef *d, int e)
+{
+    int before = npc_pts(d);
+    talk_buf[0] = 0;
+    switch (e) {
+    case EXT_DATE:
+        if (!date_run(d)) { strcpy(talk_buf, "Not tonight, then."); break; }
+        lock_clear(); morning_reset();
+        dating = d->fs;
+        if (d->love) lover = d->love;
+        npc_pts_set(d, npc_pts(d) + 2);
+        life_say("A DATE IS ON THE BOOKS.");
+        snprintf(talk_buf, sizeof talk_buf, "%s says yes. One date on the books.", d->name);
+        break;
+    case EXT_SLEEP:
+        if (!sleep_run(d)) { strcpy(talk_buf, "You back out. She shrugs and turns away."); break; }
+        lock_clear(); morning_reset();
+        dating = d->fs;
+        if (d->love) lover = d->love;
+        npc_pts_set(d, npc_pts(d) + 2);
+        life_say("A NIGHT TOGETHER. SHE IS YOUR PARTNER.");
+        snprintf(talk_buf, sizeof talk_buf, "%s takes your hand. The night belongs to the two of you.", d->name);
+        break;
+    case EXT_APOLOGIZE:
+        npc_pts_set(d, npc_pts(d) + 2);
+        if (npc_pts(d) < 0) snprintf(talk_buf, sizeof talk_buf, "You say sorry. %s listens, but does not forgive you yet.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "You say sorry, and mean it. %s lets the anger go.", d->name);
+        break;
+    case EXT_INSULT:
+        npc_pts_set(d, npc_pts(d) - 3);
+        sfx(SFX_BELL);
+        if (npc_pts(d) <= -4) snprintf(talk_buf, sizeof talk_buf, "You say it. %s goes cold. You have made an enemy.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "%s's face hardens. \"Say that again and we are done.\"", d->name);
+        break;
+    case EXT_TIP:
+        snprintf(talk_buf, sizeof talk_buf, "%s", family_tip(d));
+        break;
+    case EXT_GIFT:
+        if (club_num & CLUB_FAMILY_GIFT) {
+            strcpy(talk_buf, "You already got your gift today. Family does not mean endless.");
+        } else {
+            club_num |= (u8)CLUB_FAMILY_GIFT;
+            money += 120;
+            sfx(SFX_COIN);
+            snprintf(talk_buf, sizeof talk_buf, "%s presses a valuable gift into your hand: $120. \"Family looks after family.\"", d->name);
+        }
+        break;
+    case EXT_MOVEIN:
+        movein = d->fs; npc_pts_set(d, npc_pts(d) + 1);
+        snprintf(talk_buf, sizeof talk_buf, "%s brings a box up the stairs and puts it by your sofa. It is official.", d->name);
+        break;
+    case EXT_LOCK:
+        if (who_player == C_VIPER && movein == (signed char)d->fs && dating == (signed char)d->fs && npc_cast_at(d->fs) >= 100) {
+            club_num = (u8)((club_num & ~CLUB_SNACK_MASK) | CLUB_LOCKED);
+            sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You turn the key. %s stays inside, hidden from the town. Bring snacks or she will leave.", d->name);
+        }
+        break;
+    case EXT_SNACK:
+        if (life_locked()) {
+            life_snack_give(); sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You hand %s a bag of snacks. She takes it and stops counting the days.", d->name);
+        }
+        break;
+    case EXT_UNLOCK:
+        if (life_locked()) {
+            life_unlock(); sfx(SFX_OK);
+            snprintf(talk_buf, sizeof talk_buf, "You unlock the door. %s can go out again, and she knows it.", d->name);
+        }
+        break;
+    case EXT_BREAKUP:
+        lock_clear(); morning_reset();
+        if (dating == (signed char)d->fs) dating = -1;
+        if (movein == (signed char)d->fs) movein = -1;
+        npc_pts_set(d, npc_pts(d) - 2);
+        snprintf(talk_buf, sizeof talk_buf, "%s says okay, and means it, and that is somehow worse.", d->name);
+        break;
+    case EXT_FAVOUR: {
+        int pay = npc_pts(d) >= 6 ? 50 : 25;       // a close friend digs deeper
+        money += pay;
+        npc_pts_set(d, npc_pts(d) - 1);            // a favour costs a little of the friendship, so it is not free money
+        snprintf(talk_buf, sizeof talk_buf, "%s digs out $%d and says do not make it weird.", d->name, pay);
+        break; }
+    case EXT_INTRO:
+        npc_pts_set(d, npc_pts(d) + 1);
+        snprintf(talk_buf, sizeof talk_buf, "%s tells you the short version: who they are, what they do, and one thing they would rather forget. It is a start.", d->name);
+        break;
+    case EXT_WEEK:
+        npc_pts_set(d, npc_pts(d) + 1);
+        if (work_rate() >= 7) snprintf(talk_buf, sizeof talk_buf, "%s says they have heard about your shifts and your matches, and that the town notices people who work.", d->name);
+        else if (work_rate() <= 2) snprintf(talk_buf, sizeof talk_buf, "%s says nobody has seen much of you at work. They say it kindly. It still lands.", d->name);
+        else snprintf(talk_buf, sizeof talk_buf, "%s says their week was long, and asks about yours, and listens to the answer.", d->name);
+        break;
+    case EXT_SWEET:
+        npc_pts_set(d, npc_pts(d) + 1);
+        snprintf(talk_buf, sizeof talk_buf, "You say something soft and true and a little stupid. %s holds it for a second before answering.", d->name);
+        break;
+    case EXT_ROMANCE:
+        npc_pts_set(d, npc_pts(d) + 1);
+        snprintf(talk_buf, sizeof talk_buf, "%s", romance_talk(d));
+        break;
+    default: break;
+    }
+    if (!talk_buf[0]) strcpy(talk_buf, "Nothing comes of it.");
+    talk_delta = npc_pts(d) - before;
+}
+static const char *talk_reply_text(const NpcDef *d)
+{
+    static char full[360];
+    if (!talk_buf[0]) return "";
+    snprintf(full, sizeof full, "%s  %s", talk_buf, pers_react_text(d, talk_delta));
+    return full;
+}
+/* A saved partner id is either a wrestler or one of the three women of Ponyville, whose ids are past the cast table.
+ * The cast table answers for the wrestlers; the three lovers get their names here. */
+const char *person_name(int id)
+{
+    if (id == 105) return "JANICE";
+    if (id == 106) return "HEMAVATI";
+    if (id == 107) return "MARIAH";
+    return cast_name(id);
+}
+/* ---- the town's own people, found by their friendship slot ---------------------------------------
+ * A partner is stored as a friendship slot because it is the only number that is unique to one person
+ * in the whole town. These helpers turn that slot back into a name, an id, a body or a portrait, so
+ * the phone, the match, the flat and the morning after all agree about who you are seeing. */
+static const NpcDef *npc_by_fs(int fs)
+{
+    if (fs <= 0) return NULL;
+    for (int d = 0; d < NDIST; d++)
+        for (int i = 0; i < DIST[d].nn; i++)
+            if (DIST[d].n[i].fs == fs) return &DIST[d].n[i];
+    return NULL;
+}
+int npc_cast_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d ? d->cast : -1; }
+const char *npc_name_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d ? d->name : "SOMEONE"; }
+int npc_town_look_at(int fs) { const NpcDef *d = npc_by_fs(fs); return d && d->cast >= 100 ? (d->looki ? d->looki - 1 : d->cast - 100) : -1; }
+int npc_fs_of_cast(int cast)
+{
+    for (int d = 0; d < NDIST; d++)
+        for (int i = 0; i < DIST[d].nn; i++)
+            if (DIST[d].n[i].cast == (u8)cast) return DIST[d].n[i].fs;
+    return -1;
+}
+const u16 *npc_card_at(int fs)
+{
+    const NpcDef *d = npc_by_fs(fs);
+    if (!d) return NULL;
+    if (d->cast < 100) return cast_portrait(d->cast);
+    return town_portrait(npc_town_look_at(fs));
+}
+/* ---- the club's dates ------------------------------------------------------------------------
+ * A dancer's number buys one night out. The date is the town's own date scene, which asks where to go
+ * and plays three beats with her picture, and it ends with her as your partner, so the next morning is
+ * the one where you wake up beside somebody. */
+int life_take_out(int fs)
+{
+    int cast = npc_cast_at(fs);
+    if (cast < 0) return 0;
+    NpcDef t; memset(&t, 0, sizeof t);
+    t.cast = (u8)cast; t.name = npc_name_at(fs); t.fs = (u8)fs;
+    if (!date_run(&t)) return 0;
+    lock_clear(); morning_reset();
+    dating = (signed char)fs;
+    life_say("A DATE IS ON THE BOOKS.");
+    game_save();
+    return 1;
+}
+/* Where the next morning happens: your own flat if you rent one, otherwise the partner's place. */
+int life_partner_home(void)
+{
+    if (dating < 0) return -1;
+    int hr = life_home_room();
+    if (hr >= 0) return hr;                                  /* your place, with the things you bought */
+    if (movein >= 0) return 16;
+    if (npc_cast_at(dating) == 105) return 15;               /* Janice's front room */
+    return 20;                                               /* a house on the street */
+}
+/* The jewelry on the dresser: one present a day, and the person you are seeing likes it. */
+int life_gift(void)
+{
+    if (dating < 0 || lover_gift) return 0;
+    for (int d = 0; d < NDIST; d++)
+        for (int i = 0; i < DIST[d].nn; i++)
+            if (DIST[d].n[i].fs == (u8)dating) {
+                npc_pts_set(&DIST[d].n[i], npc_pts(&DIST[d].n[i]) + 1);
+                lover_gift = 1; game_save(); return 1;
+            }
+    return 0;
+}
+
+/* The wobbly picture: each line of the phone is copied across by a little, a few lines are darker and the
+ * whole thing breathes. It is the old set with a bad aerial, not a filter over the game. */
+static void wobble_fb(u16 *fb)
+{
+    static u16 row[256];                      /* one line at a time: no second screen in memory */
+    for (int y = 0; y < 192; y++) {
+        int off = (int)(sinf(y * 0.19f + frame * 0.21f) * 5.0f + sinf(frame * 0.06f) * 2.0f);
+        memcpy(row, fb + y * 256, sizeof row);
+        for (int x = 0; x < 256; x++) {
+            int sx = x + off; if (sx < 0) sx = 0; if (sx > 255) sx = 255;
+            u16 c = row[sx];
+            if ((y & 3) == 0) c = ((c >> 1) & 0x3DEF) | BIT(15);        /* a dark scan line */
+            fb[y * 256 + x] = c;
+        }
+    }
+}
+
+static void phone_draw(float px, float pz, float pyaw)
+{
+    u16 *fb = ui_back;
+    phone_static();
+    street_hud_draw(fb, cur);
+    char b[24]; sprintf(b, "$%d", money);
+    { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 2, b, RGB15(31, 26, 8)); }
+    draw_text(fb, font_ui_bin, 132, 2, clock_str(), RGB15(22, 24, 30));
+    for (int i = 0; i < nn; i++) { if (!npc_out(N[i].d)) continue; int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
+    int x = MX(px), y = MY(pz);
+    fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
+    int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
+    fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
+    street_map_draw(fb, cur);
+    int tbox = (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) ? 84 : 108;
+    if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
+    if (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) {
+        const NpcDef *d = N[talk_npc].d;
+        /* the portrait sits on the right, so the name, the question and every answer have the left side to
+         * themselves: the hub can have eight rows (two topics plus six extras), so it uses the tight layout. */
+        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 40; yy++) for (int xx = 0; xx < 40; xx++) fb[(88 + yy) * 256 + 210 + xx] = pp[yy * 46 + xx] | BIT(15); }
+        int n = talk_stage == TS_HUB ? talk_nopt(d) : 3;
+        int tight = n > 4;
+        const char *qtext = talk_stage == TS_HUB ? "WHAT DO YOU SAY?" : talk_stage == TS_ASK ? (d->q ? d->q : "") : pers_q2(d);
+        draw_text(fb, tight ? font_ui_bin : font_big_bin, 10, 86, d->name, RGB15(31, 26, 8));
+        if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 150, 87, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
+        if (tight) draw_text(fb, font_ui_bin, 10, 97, qtext, RGB15(24, 25, 31));
+        else wrap_text(fb, 10, 100, 190, qtext, 999, RGB15(24, 25, 31));
+        int oy = tight ? (n > 6 ? 110 : 108) : 118, dy = tight ? (n > 6 ? 8 : 9) : 11;
+        for (int i = 0; i < n; i++) {
+            int y = oy + i * dy;
+            if (i == talk_sel) fill_rect(fb, 8, y - 1, 248, y + dy - 2, RGB15(20, 16, 4));
+            const char *ot = talk_stage == TS_HUB ? hub_opt_text(d, i) : talk_stage == TS_ASK ? (d->opt[i] ? d->opt[i] : "") : pers_opt2(d, i);
+            char lb[64]; snprintf(lb, sizeof lb, "%c %s", i == talk_sel ? '>' : ' ', ot);
+            draw_text(fb, font_ui_bin, 10, y, lb, i == talk_sel ? RGB15(31, 28, 12) : RGB15(22, 23, 28));
+        }
+        draw_text(fb, font_ui_bin, 6, 181, talk_stage == TS_HUB ? "UP/DOWN: PICK   A: ASK   B: WALK AWAY" : "UP/DOWN: PICK   A: SAY IT   B: BACK", RGB15(20, 21, 27));
+    } else if (talk_npc >= 0) {
+        const NpcDef *d = N[talk_npc].d; int tx = 10;
+        const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
+        if (d->cast < 100) { const u16 *pp = cast_portrait(d->cast); for (int yy = 0; yy < 46; yy++) for (int xx = 0; xx < 46; xx++) fb[(116 + yy) * 256 + 8 + xx] = pp[yy * 46 + xx] | BIT(15); tx = 60; }
+        draw_text(fb, font_big_bin, tx, 111, d->name, RGB15(31, 26, 8));
+        if (d->love || d->fs) { char hb[16]; draw_text(fb, font_ui_bin, 186, 114, friend_label(d, hb, sizeof hb), RGB15(31, 14, 20)); }
+        wrap_text(fb, tx, talk_stage == TS_REPLY ? 127 : 131, 246 - tx - 10, line, talk_chars, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 181, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
+    } else if (prompt_door >= 0) {
+        const Bldg *bd = &dd->b[prompt_door];
+        draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
+        const char *dtxt = "The door's open.";
+        static char card[80];
+        int rh = rent_home_of(bd);
+        if (rh >= 0) {
+            if (!(apartment & 1)) { sprintf(card, "For rent. Deposit $%d, rent $%d a week plus power.", HOMES[rh].deposit, HOMES[rh].rent); dtxt = card; }
+            else if (life_home_id() == rh) dtxt = "Your home. The door is open.";
+            else { sprintf(card, "You already rent %s.", HOMES[life_home_id()].name); dtxt = card; }
+        } else if (bd->kind == K_LOCKED) {
+            dtxt = "Nailed shut. Something behind the boards is breathing.";
+        } else if (bd->kind == K_STUDIO) {
+            dtxt = "The Crypt Studio. Red light under the door. Somebody left the 808 running.";
+        } else if (bd->kind == K_MATCH) {
+            if (world_story) dtxt = "Your match is tonight. Ready?";
+            else if (show_night()) { sprintf(card, "SHOW NIGHT. %s IS BOOKED. THE PURSE IS DOUBLE.", cast_name(card_opponent())); dtxt = card; }
+            else if (player_belts & BIT(BELT_WORLD)) dtxt = "The champ is home. Doors open at seven.";
+            else dtxt = "Doors open at seven. A practice match pays half.";
+        } else {
+            /* GTA V keeps people where their day says they should be, and so does this town: the door tells you
+             * who is on a shift in there right now, which is how the routines read without a map of blips. */
+            int h = clock_min / 60;
+            for (int i = 0; i < nn; i++) {
+                const NpcDef *d = N[i].d;
+                if (!d->sched || d->work != prompt_door || h < d->w0 || h >= d->w1) continue;
+                sprintf(card, "%s is inside, on a shift until %d:00.", d->name, d->w1);
+                dtxt = card;
+                break;
+            }
+        }
+        wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
+        const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : "A: ENTER   B: BACK";
+        if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
+        draw_text(fb, font_ui_bin, 6, 181, foot, RGB15(20, 21, 27));
+    } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
+        fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
+        draw_text_c(fb, font_ui_bin, 128, 148, (player_belts & BIT(BELT_WORLD)) ? "ICW CHAMPION" : show_sub, RGB15(31, 31, 31));
+    } else if (prompt_exit >= 0) {
+        const Exit *ex = &dd->e[prompt_exit];
+        int locked = ex->need && !unlocks[ex->need - 1];
+        draw_text(fb, font_big_bin, 10, 111, ex->label, RGB15(31, 26, 8));
+        wrap_text(fb, 10, 131, 236, locked ? "A padlock and a chain. The gate opens for the farmer who finished his story." : ex->msg, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 181, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
+    } else if (world_story && world_goal) {
+        fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
+        draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
+        wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    } else if (in_car) {
+        char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
+        sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
+        fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
+        draw_text(fb, font_ui_bin, 6, 181, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
+        fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
+        draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
+        draw_text_fit(fb, font_ui_bin, 142, 99, life_note, RGB15(31, 31, 31), 208);
+    }
+    if (talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && !in_car && show_msg_t <= 0) {
+        char sb[64]; int n2 = 0;
+        if (job >= 0) n2 += sprintf(sb + n2, "%s", JOB_NAME[job]); else n2 += sprintf(sb + n2, "THE STREETS ARE QUIET");
+        if (apartment) n2 += sprintf(sb + n2, "  HOME");
+        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", npc_name_at(movein));
+        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", npc_name_at(dating));
+        if (player_belts) n2 += sprintf(sb + n2, "  CHAMP");
+        if (rain_now()) n2 += sprintf(sb + n2, "  RAIN");
+        fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
+        draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
+    }
+    street_objective_draw(fb);
+    if (drunk_level() == 2) wobble_fb(fb);
+    ui_flip(sub);
+}
+
+static int blocked(float x, float z)
+{
+    if (x < -38.5f || x > 38.5f || z < -38.5f || z > 38.5f) return 1;
+    for (int i = 0; i < dd->nb; i++) { const Bldg *b = &dd->b[i]; if (x > b->x0 - 0.4f && x < b->x1 + 0.4f && z > b->z0 - 0.4f && z < b->z1 + 0.4f) return 1; }
+    return 0;
+}
+
+// ---------------------------------------------------------------- the pickup (the Convenience Store 64 car, in these units)
+// The car is 4.2 long and 1.9 wide; car_free tests its four corners, so a wall stops the body, not a point in the middle.
+static int car_free(float x, float z, float a)
+{
+    float s = sinf(a / 57.3f), c = cosf(a / 57.3f);
+    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+        float wx = x + s * 1.9f * i - c * 0.85f * j, wz = z + c * 1.9f * i + s * 0.85f * j;
+        if (blocked(wx, wz)) return 0;
+    }
+    return 1;
+}
+/* A person in the road: the car knocks them down and hurts them. Over 40 mph they also remember the plate, so the
+ * friendship drops. The body takes speed off the car, so a hit is felt at the wheel too. */
+static void car_hit_people(void)
+{
+    float sp = fabsf(car.speed);
+    if (!in_car || sp < 0.05f) return;
+    int mph = (int)(sp * 216.0f / 1.609f);
+    for (int i = 0; i < nn; i++) {
+        Npc *n = &N[i];
+        if (n->down || !npc_out(n->d)) continue;
+        float dx = n->x - car.x, dz = n->z - car.z;
+        if (dx * dx + dz * dz > 1.7f) continue;            /* the reach of the bonnet and the wings */
+        n->down = 240; n->hurt = 1; n->speed = 0; n->hx = n->x; n->hz = n->z;
+        n->yaw = car.a + 90;                               /* he goes over the bonnet, not through it */
+        sfx(SFX_HIT);
+        if (mph > 40 && n->d->fs) {
+            npc_pts_set(n->d, npc_pts(n->d) - 3);
+            life_say("YOU HIT SOMEONE AT OVER 40 MPH. THIS TOWN REMEMBERS.");
+        } else life_say("YOU KNOCKED SOMEONE DOWN. THEY ARE HURT.");
+        car.speed *= 0.55f;
+    }
+}
+static void car_step(float gas, float brake, float steer)
+{
+    int wob = drunk_level() == 2;
+    if (wob) {                                                     /* past eight drinks the wheel pulls */
+        steer += sinf(frame * 0.17f) * 1.1f + sinf(frame * 0.043f) * 0.6f;
+        if (gas) gas *= 0.55f;
+    }
+    if (gas) car.speed += car.speed < 0 ? 0.060f : 0.040f;          // about 90 km/h at the top, so 40 mph is reachable
+    if (brake) car.speed -= car.speed > 0 ? 0.065f : 0.022f;         // the brake is also reverse
+    if (!gas && !brake) car.speed *= 0.985f;
+    if (car.speed > (wob ? 0.20f : 0.42f)) car.speed = wob ? 0.20f : 0.42f;
+    if (car.speed < -0.10f) car.speed = -0.10f;
+    float grip = fabsf(car.speed) > 0.12f ? 1.0f : fabsf(car.speed) / 0.12f;   // no turning on the spot
+    if (car.speed < 0) grip = -grip;
+    car.a += steer * 2.4f * grip;
+    float nx = car.x + sinf(car.a / 57.3f) * car.speed, nz = car.z + cosf(car.a / 57.3f) * car.speed;
+    if (car_free(nx, car.z, car.a)) car.x = nx; else car.speed *= -0.20f;      // a wall stops the car and rocks it back
+    if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
+}
+static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; }
+/* the pickup in the save block (street.h): x and z in half metres (s8), heading / 2. Only written when the
+ * block says the gang and car bytes are there (byte 40); a loaded spot is put back after car_park in world_run. */
+static int car_pend; static float car_px, car_pz, car_pa;
+static int car_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); return q < -128 ? -128 : q > 127 ? 127 : q; }
+void world_car_save(u8 out[STREET_SAVE_BYTES])
+{
+    if (!out[STREET_EXT_AT]) return;
+    out[STREET_CAR_OFF + 0] = (u8)(s8)car_s8(car.x);
+    out[STREET_CAR_OFF + 1] = (u8)(s8)car_s8(car.z);
+    float a = car.a; while (a < 0) a += 360; while (a >= 360) a -= 360;
+    out[STREET_CAR_OFF + 2] = (u8)((int)(a * 0.5f) & 0xff);
+}
+void world_car_load(const u8 in[STREET_SAVE_BYTES])
+{
+    car_pend = 0;
+    if (!in[STREET_EXT_AT]) return;
+    car_px = (s8)in[STREET_CAR_OFF + 0] / 2.0f;
+    car_pz = (s8)in[STREET_CAR_OFF + 1] / 2.0f;
+    car_pa = (float)in[STREET_CAR_OFF + 2] * 2.0f;
+    car_pend = 1;
+}
+// View-cone test in the ground plane: (dx, dz) from the camera, forward (fx, fz), rad = object radius.
+static int in_view(float dx, float dz, float fx, float fz, float rad)
+{
+    float fwd = dx * fx + dz * fz;
+    if (fwd < -rad) return 0;
+    float lat = dz * fx - dx * fz; if (lat < 0) lat = -lat;
+    return lat <= (fwd > 0 ? fwd * 0.65f : 0.0f) + rad + 1.0f;
+}
+static void car_draw(void)
+{
+    glPushMatrix();
+    glTranslatef(car.x * SC, 0, car.z * SC);
+    glRotateY(car.a);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glBindTexture(0, 0);
+    box(-0.95f, 0.30f, -2.10f, 0.95f, 0.98f, 2.10f, 152, 36, 34);              // body
+    box(-0.86f, 0.98f, 0.10f, 0.86f, 1.72f, 1.55f, 146, 32, 30);              // cab
+    box(-0.78f, 1.12f, 1.50f, 0.78f, 1.66f, 1.58f, 96, 150, 186);             // windscreen
+    box(-0.80f, 1.12f, 0.14f, 0.80f, 1.62f, 0.20f, 96, 150, 186);             // rear window
+    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.22f, 0.05f, 128, 30, 28);             // bed sides
+    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.06f, 0.05f, 110, 26, 24);             // bed floor
+    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+        float wx0 = i > 0 ? 0.75f : -1.05f, wz0 = j > 0 ? 1.05f : -1.65f;
+        box(wx0, 0, wz0, wx0 + 0.30f, 0.56f, wz0 + 0.60f, 42, 42, 46);
+    }
+    box(-0.80f, 0.55f, 2.08f, -0.45f, 0.82f, 2.14f, 250, 240, 190);          // headlights
+    box(0.45f, 0.55f, 2.08f, 0.80f, 0.82f, 2.14f, 250, 240, 190);
+    box(-0.80f, 0.55f, -2.12f, -0.45f, 0.82f, -2.06f, 220, 60, 50);           // tail lights
+    box(0.45f, 0.55f, -2.12f, 0.80f, 0.82f, -2.06f, 220, 60, 50);
+    glPopMatrix(1);
+}
+/* Driving to any end of this place's road loads whatever that direction leads to, and puts the car at the
+ * opposite end of the new road, facing in. Each direction has its own place (ROAD.to), so north and south of
+ * the same road are two different towns. */
+/* the position of exit i in district d (for the story waypoint when it points at a road out) */
+int world_exit_pos(int d, int i, float *x, float *z)
+{
+    if (d < 0 || d >= NDIST || i < 0 || i >= DIST[d].ne) return 0;
+    *x = DIST[d].e[i].x; *z = DIST[d].e[i].z;
+    return 1;
+}
+
+static void road_travel(void)
+{
+    const Road *r = &ROAD[cur]; float lim = 34.0f; int d = -1;   /* before the map edge stops the car, so the change always fires */
+    if (fabsf(car.x - r->lane) < 5.0f && car.z < -lim) d = 0;
+    else if (fabsf(car.x - r->lane) < 5.0f && car.z > lim) d = 1;
+    else if (fabsf(car.z - r->lane) < 5.0f && car.x > lim) d = 2;
+    else if (fabsf(car.z - r->lane) < 5.0f && car.x < -lim) d = 3;
+    if (d < 0 || r->to[d] == 255) return;             /* no road that way: the map edge stops the car */
+    cur = r->to[d]; dd = &DIST[cur];
+    build_district(); phone_static(); street_enter_district(cur);
+    { const Road *n = &ROAD[cur]; float t = 33.0f;
+      int e = d == 0 ? 1 : d == 1 ? 0 : d == 2 ? 3 : 2;        /* the end you come in at */
+      if (n->axis == (e < 2 ? 0 : 1)) {
+          if (e < 2) { car.x = n->lane; car.z = e == 0 ? -t : t; car.a = e == 0 ? 0 : 180; }
+          else { car.z = n->lane; car.x = e == 2 ? t : -t; car.a = e == 2 ? 270 : 90; }
+      } else { car.x = n->carx; car.z = n->carz; car.a = n->cara; }   /* the roads cross: park at the usual spot */
+    }
+    car.speed = 0.10f;
+    in_car = 1; near_car = 0; road_moved = 1;
+    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    street_place(car.x, car.z); game_save();          /* the arrival is the new checkpoint */
+}
+
+static void walk_pose_simple(Pose *p, float walk, float speed, int run)
+{
+    memset(p, 0, sizeof *p);
+    float s = sinf(walk), amp = speed > 0.001f ? 1.0f : 0.0f;
+    p->sh[0] = 8 - 22 * s * amp * (run ? 1.6f : 1); p->sh[1] = 8 + 22 * s * amp * (run ? 1.6f : 1);
+    p->roll[0] = p->roll[1] = 10; p->el[0] = p->el[1] = run && amp ? 80 : 14;
+    p->hip[0] = 24 * s * amp * (run ? 1.4f : 1); p->hip[1] = -24 * s * amp * (run ? 1.4f : 1);
+    p->kn[0] = (s < 0 ? -s * 34 : 4) * amp + 3; p->kn[1] = (s > 0 ? s * 34 : 4) * amp + 3;
+    p->hroll[0] = p->hroll[1] = 4;
+    p->torso = run && amp ? 12 : sinf(frame * 0.06f) * 1.2f;
+    p->py = -MAT_Y - fabsf(s) * 0.03f * amp + sinf(frame * 0.06f) * 0.006f;
+}
+
+/* The day in the street: in the morning everybody walks to work, in the evening everybody walks home, and in
+ * between they drift around their own patch. The clock is the only thing that moves them, so the same street
+ * is a different street at nine in the morning and at ten at night. */
+static void npc_update(Npc *n, int i, float px, float pz)
+{
+    if (n->down) { n->down--; n->speed = 0; return; }    /* on the ground after the car hit them */
+    if (i == talk_npc) { n->speed = 0; n->yaw = atan2f(px - n->x, pz - n->z) * 57.3f; return; }
+    const NpcDef *d = n->d;
+    int h = clock_min / 60, bi = -1;
+    if (d->sched) {
+        if (d->work >= 0 && h >= d->w0 && h < d->w1) bi = d->work;      /* the shift comes first: night work exists */
+        else if (h >= 21 || h < 7) bi = d->home;
+    }
+    if (bi >= 0 && bi < dd->nb) {                     /* walk to the door of the place that owns this hour */
+        float tx, tz; door_pos(&dd->b[bi], &tx, &tz);
+        n->hx = tx + (i % 3 - 1) * 1.1f; n->hz = tz + (i % 2 ? 0.7f : -0.7f);
+        n->timer = 240;
+    } else if (--n->timer <= 0) {
+        n->timer = 120 + rand() % 240;
+        if (rand() & 1) { float a = (rand() % 628) / 100.0f; n->hx = d->x + cosf(a) * 3; n->hz = d->z + sinf(a) * 3; }
+    }
+    float dx = n->hx - n->x, dz = n->hz - n->z, dd2 = sqrtf(dx * dx + dz * dz);
+    n->speed = 0;
+    if (dd2 > 0.3f) {
+        float sp = dd2 > 4.0f ? 0.034f : 0.018f;      /* a long walk to work is a proper walk */
+        if (n->hurt) sp *= 0.55f;                     /* hurt by a car: they limp for the rest of the day */
+        float nx = n->x + dx / dd2 * sp, nz = n->z + dz / dd2 * sp;
+        if (!blocked(nx, nz)) { n->x = nx; n->z = nz; n->speed = sp; n->walk += sp * 7.5f; n->yaw = atan2f(dx, dz) * 57.3f; }
+        else { n->hx = n->x; n->hz = n->z; }
+    }
+}
+
+/* The in-game save screen: three slots. A saves into (or loads from) the selected slot, X erases (press
+ * again to confirm), B goes back. SAVE GAME asks for a second A before it overwrites a slot that is not the
+ * one in play. Returns 1 when the world must be left so the boot loop reloads the active slot (a slot was
+ * loaded, or the slot in play was erased). */
+static int slot_screen(int save_mode)
+{
+    int sel = caw_active_slot(), dirty = 1, arm_ow = -1, arm_del = -1; char note[40] = "";
+    if (sel < 0 || sel >= ICW_SAVE_SLOTS) sel = 0;
+    while (1) {
+        if (dirty) {
+            dirty = 0;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 48, 2 + y / 64, 8 + y / 32));
+            fill_rect(fb, 0, 0, 256, 30, RGB15(8, 3, 14)); fill_rect(fb, 0, 30, 256, 32, RGB15(29, 23, 7));
+            draw_text_c(fb, font_big_bin, 128, 5, save_mode ? "SAVE GAME" : "LOAD GAME", RGB15(31, 31, 31));
+            draw_text_c(fb, font_ui_bin, 128, 19, "NORTH MEMPHIS - PICK A SLOT", RGB15(31, 27, 10));
+            for (int i = 0; i < ICW_SAVE_SLOTS; i++) {
+                int y0 = 40 + i * 38, h = 32;
+                char nm[24], b[56]; int day = 0, money = 0, ch = 0, done = 0, tp = 0;
+                int valid = caw_slot_info(i, nm, sizeof nm, &day, &money, &ch, &done, &tp);
+                fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+                if (i == sel) {
+                    fill_rect(fb, 12, y0, 244, y0 + 1, RGB15(31, 27, 10)); fill_rect(fb, 12, y0 + h - 1, 244, y0 + h, RGB15(31, 27, 10));
+                    fill_rect(fb, 12, y0, 13, y0 + h, RGB15(31, 27, 10)); fill_rect(fb, 243, y0, 244, y0 + h, RGB15(31, 27, 10));
+                }
+                if (!valid) {
+                    sprintf(b, "SLOT %d   NEW GAME", i + 1); draw_text_c(fb, font_ui_bin, 128, y0 + 4, b, RGB15(31, 31, 31));
+                    draw_text_c(fb, font_ui_bin, 128, y0 + 17, save_mode ? "EMPTY - A: SAVE HERE" : "EMPTY SLOT", RGB15(16, 18, 24));
+                } else {
+                    sprintf(b, "SLOT %d   %s%s", i + 1, nm, i == caw_active_slot() ? "  (NOW)" : "");
+                    draw_text_fit(fb, font_ui_bin, 128, y0 + 4, b, RGB15(31, 27, 10), 220);
+                    if (done) sprintf(b, "DAY %d  $%d  STORY COMPLETE  TAPES %d/8", day, money, tp);
+                    else sprintf(b, "DAY %d  $%d  CH %d/4  TAPES %d/8", day, money, ch + 1, tp);
+                    draw_text_fit(fb, font_ui_bin, 128, y0 + 17, b, RGB15(20, 28, 20), 220);
+                }
+            }
+            if (note[0]) draw_text_c(fb, font_ui_bin, 128, 158, note, RGB15(31, 27, 10));
+            else if (!save_has_media()) draw_text_c(fb, font_ui_bin, 128, 158, "NO CHIP OR SD - SAVES LAST THIS RUN", RGB15(26, 16, 10));
+            else draw_text_c(fb, font_ui_bin, 128, 158, "3 SAVE SLOTS", RGB15(18, 20, 26));
+            draw_text_c(fb, font_ui_bin, 128, 174, save_mode ? "A: SAVE   X: ERASE   B: BACK" : "A: LOAD   X: ERASE   B: BACK", RGB15(20, 21, 27));
+            ui_flip(sub);
+        }
+        input_scan();
+        u32 k = keys_down();
+        if (k & KEY_B) return 0;
+        if (k & KEY_UP) { sel = (sel + ICW_SAVE_SLOTS - 1) % ICW_SAVE_SLOTS; arm_ow = arm_del = -1; note[0] = 0; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % ICW_SAVE_SLOTS; arm_ow = arm_del = -1; note[0] = 0; dirty = 1; }
+        if (k & KEY_X) {
+            if (caw_slot_info(sel, 0, 0, 0, 0, 0, 0, 0)) {
+                if (arm_del == sel) {
+                    int active = (sel == caw_active_slot());
+                    caw_erase_slot(sel);
+                    if (active) return 1;               /* the slot in play is gone: leave the world and start fresh */
+                    arm_del = -1; strcpy(note, "SLOT ERASED"); sfx(SFX_COIN);
+                } else { arm_del = sel; arm_ow = -1; strcpy(note, "PRESS X AGAIN TO ERASE"); sfx(SFX_UI); }
+            } else { strcpy(note, "SLOT IS ALREADY EMPTY"); sfx(SFX_UI); }
+            dirty = 1;
+        }
+        int pick = -1;
+        if (k & (KEY_A | KEY_START)) pick = sel;
+        if (k & KEY_TOUCH) {
+            touchPosition tp; touch_get(&tp);
+            for (int i = 0; i < ICW_SAVE_SLOTS; i++) {
+                int y0 = 40 + i * 38;
+                if (tp.px >= 12 && tp.px < 244 && tp.py >= y0 && tp.py < y0 + 32) {
+                    if (sel == i) pick = i;
+                    else { sel = i; arm_ow = arm_del = -1; note[0] = 0; }
+                    dirty = 1;
+                }
+            }
+        }
+        if (pick >= 0) {
+            int valid = caw_slot_info(pick, 0, 0, 0, 0, 0, 0, 0);
+            if (save_mode) {
+                if (valid && pick != caw_active_slot() && arm_ow != pick) { arm_ow = pick; arm_del = -1; strcpy(note, "PRESS A AGAIN TO OVERWRITE"); sfx(SFX_UI); }
+                else {
+                    int ok = caw_save_slot(pick);
+                    arm_ow = arm_del = -1;
+                    strcpy(note, !ok ? "SAVE FAILED" : (save_has_media() ? "SAVED" : "SAVED - THIS RUN ONLY"));
+                    sfx(ok ? SFX_OK : SFX_BELL);
+                }
+                dirty = 1;
+            } else {
+                if (!valid) { strcpy(note, "SLOT IS EMPTY"); sfx(SFX_BELL); dirty = 1; }
+                else { caw_load_slot(pick); sfx(SFX_OK); return 1; }
+            }
+        }
+        swiWaitForVBlank();
+    }
+}
+
+// START menu: resume, save game, load game, quit to title. Returns 1 to leave the world (the boot loop reloads).
+static int pause_menu(int player)
+{
+    (void)player;
+    int sel = 0, dirty = 1; char note[40] = "";
+    while (1) {
+        static const char *const G[4] = { "RESUME", "SAVE GAME", "LOAD GAME", "QUIT TO TITLE" };
+        if (dirty) {
+            dirty = 0;
+            u16 *fb = ui_back;
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 44, 2 + y / 64, 5 + y / 28));
+            fill_rect(fb, 0, 0, 256, 24, RGB15(8, 2, 10)); fill_rect(fb, 0, 24, 256, 26, RGB15(26, 16, 5));
+            draw_text_c(fb, font_big_bin, 128, 4, "PAUSED", RGB15(31, 31, 31));
+            draw_text_c(fb, font_ui_bin, 128, 32, "NORTH MEMPHIS", RGB15(24, 14, 8));
+            for (int i = 0; i < 4; i++) {
+                int y0 = 46 + i * 28, h = 24;
+                fill_rect(fb, 12, y0, 244, y0 + h, i == sel ? RGB15(22, 12, 4) : RGB15(5, 5, 9));
+                if (i == sel) { fill_rect(fb, 12, y0, 244, y0 + 1, RGB15(31, 22, 8)); fill_rect(fb, 12, y0 + h - 1, 244, y0 + h, RGB15(31, 22, 8)); }
+                draw_text_c(fb, font_big_bin, 128, y0 + (h - 13) / 2, G[i], RGB15(31, 31, 31));
+            }
+            { char sb[64]; sprintf(sb, "SLOT %d %s   SAVE / LOAD: 3 SLOTS", caw_active_slot() + 1, caw_slot_info(caw_active_slot(), 0, 0, 0, 0, 0, 0, 0) ? "IN USE" : "EMPTY"); draw_text_c(fb, font_ui_bin, 128, 160, sb, RGB15(18, 20, 26)); }
+            if (note[0]) draw_text_c(fb, font_ui_bin, 128, 166, note, RGB15(24, 31, 20));
+            draw_text(fb, font_ui_bin, 6, 178, "TAP, OR UP/DOWN + A      B: BACK", RGB15(20, 21, 27));
+            ui_flip(sub);
+        }
+        input_scan();
+        u32 k = keys_down();
+        int pick = -1;
+        if (k & KEY_UP) { sel = (sel + 3) % 4; dirty = 1; }
+        if (k & KEY_DOWN) { sel = (sel + 1) % 4; dirty = 1; }
+        if (k & KEY_A) pick = sel;
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); for (int i = 0; i < 4; i++) { int y0 = 46 + i * 28, h = 24; if (tp.py >= y0 && tp.py < y0 + h) pick = i; } }
+        if (k & (KEY_B | KEY_START)) return 0;
+        if (pick == 0) return 0;
+        if (pick == 1) { if (slot_screen(1)) return 1; dirty = 1; }
+        if (pick == 2) { if (slot_screen(0)) return 1; dirty = 1; }
+        if (pick == 3) { game_save(); return 1; }
+        swiWaitForVBlank();
+    }
+}
+
+
+/* The street at night: the sky darkens with the clock, and the people without a schedule go home. */
+static int npc_out(const NpcDef *d)
+{
+    if (life_locked() && d->fs && d->fs == (u8)movein) return 0;   /* locked in the house, unseen by the town */
+    int h = clock_min / 60;
+    return !(d->cast >= 100 && !d->sched && (h >= 23 || h < 6));
+}
+static int rain_now(void)
+{
+#ifdef WORLD_WEATHER
+    return WORLD_WEATHER;
+#else
+    return day_no > 0 && (day_no % 3) == 0;       /* every third day is a rain day */
+#endif
+}
+static void draw_rain(float px, float pz)
+{
+    glBindTexture(0, 0);
+    glPolyFmt(POLY_ALPHA(18) | POLY_CULL_NONE | POLY_ID(30));
+    glPushMatrix();
+    glTranslatef(px * SC, 0, pz * SC);
+    BEGIN(GL_QUADS);
+    for (int i = 0; i < 40; i++) {
+        float a = i * 2.399f, rad = 1.6f + (i % 6) * 0.85f;
+        float wx = cosf(a) * rad, wz = sinf(a) * rad;
+        float y = 4.2f - fmodf(frame * 0.16f + i * 0.43f, 4.2f);
+        C(176, 208, 240);
+        V(wx, y, wz); V(wx + 0.05f, y + 0.55f, wz); V(wx + 0.03f, y + 0.55f, wz + 0.025f); V(wx - 0.02f, y, wz + 0.025f);
+    }
+    END();
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
+}
+static void sky_now(void)
+{
+    int h = clock_min / 60, r = dd->sky[0], g = dd->sky[1], b = dd->sky[2];
+    if (rain_now()) { r = r * 3 / 5; g = g * 3 / 5; b = b * 7 / 10; }
+    if (h >= 22 || h < 5) { r = 2; g = 2; b = 8; }
+    else if (h < 7) { r = r * 2 / 3; g = g * 2 / 3; b = b * 3 / 4; }
+    else if (h >= 20) { r = r * 3 / 4; g = g * 2 / 3; b = b * 3 / 4; }
+    else if (h >= 18) { r = r * 9 / 10; g = g * 4 / 5; b = b * 9 / 10; }
+    glClearColor(r, g, b, 31);
+}
+
+// ---------------------------------------------------------------- boot cutscene: the town street (intro.c)
+// The opening film uses the same district builder and the same people the player meets from the menu. It runs
+// once at boot, before the save-slot menu, and gives the textures back when it ends.
+static int town_demo_on;
+void town_intro_begin(int player, int district)
+{
+    who_player = player;
+    cur = district; dd = &DIST[cur];
+    build_district();
+    bgm_stop();                              // build_district starts the town song; the opening keeps its own
+    town_demo_on = 1;
+}
+void town_intro_end(void)
+{
+    town_demo_on = 0;
+    world_tex_free(-1);
+    glClearColor(4, 4, 8, 31);
+}
+void town_intro_draw(int t, int total)
+{
+    if (!town_demo_on) return;
+    const Look *me = cast_look(who_player);
+    float k = total > 1 ? (float)t / (float)(total - 1) : 0;
+    float px = -22.0f + k * 15.0f, pz = 0.4f, pyaw = 90;             // the wrestler walks east along the main road
+    float camx = -30.0f + k * 17.0f, camz = 7.5f, camh = 4.4f;       // the camera follows from the south side
+    float tx = px + 3.0f, ty = 1.6f, tz = -9.0f;                     // across the road at the arena and Holo Hits
+    for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, camh * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+    }
+    lights_on();
+    Pose pp;
+    walk_pose_simple(&pp, t * 0.22f, 0.05f, 0);
+    wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2);
+    for (int i = 0; i < nn; i++) {
+        if (!npc_out(N[i].d) || N[i].lk == me) continue;
+        if (fabsf(N[i].x - camx) > 24 || fabsf(N[i].z - camz) > 24) continue;
+        Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+        wr_lod = 2; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + (i & 7));
+    }
+    wr_lod = 0;
+    sky_now();
+    glFlush(0);
+}
+void world_run(u16 *subfb, int player)
+{
+    sub = subfb;
+    who_player = player;
+    cur = 0;
+#ifdef WORLD_START_DISTRICT
+    cur = WORLD_START_DISTRICT;                     // test hook: boot straight into one district
+#else
+    { int rd = street_resume_district(); if (rd >= 0) cur = rd; }   // a loaded save resumes in its district
+#endif
+    dd = &DIST[cur];
+    build_district();
+    phone_static();
+    street_init(); street_enter_district(cur); street_restore_gang();   /* the fresh spawn, then the saved crew back over it */
+    const Look *me = cast_look(player);
+    float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
+    { float rx, rz, ryaw; if (street_resume_place(&rx, &rz, &ryaw)) { px = rx; pz = rz; pyaw = ryaw; } }   // and at its spot
+    float camyaw = pyaw;
+    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    in_car = 0; near_car = 0; car_park();
+    if (car_pend && cur == street_resume_district()) { car.x = car_px; car.z = car_pz; car.a = car_pa; car.speed = 0; }   /* the saved car spot */
+    car_pend = 0;
+#ifdef WORLD_START_CLOCK
+    clock_min = WORLD_START_CLOCK;                  // test hook: start the day at a set time
+#endif
+#ifdef WORLD_START_CAR
+    car.z = 0; car.a = 180; in_car = 1;            // test hook: at the wheel, on the north road, facing its end
+#endif
+#ifdef WORLD_HIT_TEST
+    /* test hook: the car is doing about 45 mph and the nearest person is right in front of it */
+    in_car = 1; car.a = 0; car.speed = 0.34f;
+    { int near = 0; float bd = 1e9f;
+      for (int i = 0; i < nn; i++) { float dx = N[i].x - px, dz = N[i].z - pz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; near = i; } }
+      car.x = N[near].x; car.z = N[near].z + 1.6f; car.a = 180; }
+    car_hit_people();
+#endif
+#ifdef WORLD_START_DOOR
+    px = -21; pz = -9.4f; pyaw = 180;               // test hook: on the mat outside the ICW Arena door
+#endif
+#ifdef WORLD_START_FRIEND
+    for (int di = 0; di < NDIST; di++) for (int ni = 0; ni < DIST[di].nn; ni++) npc_pts_set(&DIST[di].n[ni], WORLD_START_FRIEND);
+#endif
+#ifdef WORLD_START_DRINKS
+    drinks = WORLD_START_DRINKS;                   // test hook: a wrestler who has had a few
+#endif
+#ifdef WORLD_START_PARTNER
+    dating = (signed char)WORLD_START_PARTNER; movein = (signed char)WORLD_START_PARTNER;
+    apartment = 1; money = 500; owned |= (u16)(BIT(SHOP_FOOD) | BIT(SHOP_JEWELRY)); food_days = 7;
+#endif
+#ifdef WORLD_START_PX
+    px = WORLD_START_PX; pz = WORLD_START_PZ;      // test hook: stand at a point, e.g. in front of a rental door
+#endif
+#ifdef WORLD_START_MONEY
+    money = WORLD_START_MONEY;                      // test hook: enough cash for a deposit
+#endif
+#ifdef WORLD_START_TALK
+    talk_npc = WORLD_START_TALK; talk_line = 0; talk_chars = 0; talk_stage = TS_LINES; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_mask = 0; talk_delta = 0;
+#endif
+#ifdef WORLD_START_ASK
+    talk_stage = TS_ASK;                            // test hook: straight to the person's question
+#endif
+#ifdef WORLD_START_TOPIC
+    talk_stage = TS_ASK2;                           // test hook: straight to the personality question
+#endif
+    if (talk_npc >= 0) talk_begin(N[talk_npc].d);  // roll the offer or Hemavati flirt for this conversation
+    /* the money that comes with the character: TAMMI arrives with a trust fund, paid once per save */
+    if (!start_bonus_paid && cast_cash(player) > 0) {
+        money += cast_cash(player); start_bonus_paid = 1;
+        life_say("THE TRUST FUND IS IN."); game_save();
+    }
+    int quit = 0;
+
+    while (!quit) {
+        frame++;
+        input_scan();
+        u32 kd = keys_down(), kh = keys_held();
+        int story_was = street_story_open();
+        int story_up = street_story_input(kd);                    /* a story card takes A/B and locks the street */
+        int street_can = !story_was && !story_up && talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
+        int sat_was = street_satchel_open();
+        street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
+        if (street_satchel_open() || sat_was || story_was || story_up) { kd = 0; kh = 0; }   /* satchel or story card freezes the street */
+        if (!street_satchel_open() && (frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
+        if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
+        int run = (kh & KEY_R) != 0, redraw = sat_was || (story_was && !street_story_open());   /* R runs. B used to run as well, which the owner did not ask for. */
+
+        if (talk_npc >= 0) {
+            const NpcDef *d = N[talk_npc].d;
+            if (talk_stage == TS_HUB) {                                /* pick a topic */
+                int n = talk_nopt(d);
+                if (kd & KEY_UP) talk_sel = (talk_sel + n - 1) % n;
+                if (kd & KEY_DOWN) talk_sel = (talk_sel + 1) % n;
+                if (kd & KEY_B) talk_npc = -1;
+                else if (kd & KEY_A) {
+                    if (talk_sel == 0) { talk_stage = TS_ASK; talk_sel = 0; sfx(SFX_UI); }
+                    else if (talk_sel == 1) { talk_stage = TS_ASK2; talk_sel = 0; sfx(SFX_UI); }
+                    else { talk_apply_extra(d, extra_at(d, talk_sel - 2)); talk_stage = TS_REPLY; talk_chars = 0; game_save(); }
+                }
+            } else if (talk_stage == TS_ASK || talk_stage == TS_ASK2) { /* pick an answer */
+                if (kd & KEY_UP) talk_sel = (talk_sel + 2) % 3;
+                if (kd & KEY_DOWN) talk_sel = (talk_sel + 1) % 3;
+                if (kd & KEY_B) { talk_stage = TS_HUB; talk_sel = 0; }
+                else if (kd & KEY_A) {
+                    if (talk_stage == TS_ASK) talk_apply_main(d, talk_sel); else talk_apply_second(d, talk_sel);
+                    talk_stage = TS_REPLY; talk_chars = 0; game_save();
+                }
+            } else {
+                const char *line = talk_stage == TS_REPLY ? talk_reply_text(d) : talk_line_text(d);
+                int len = strlen(line);
+                if (talk_chars < len) talk_chars++;
+                if (kd & KEY_A) {
+                    if (talk_chars < len) talk_chars = len;
+                    else if (talk_stage == TS_REPLY) { talk_stage = TS_HUB; talk_sel = 0; }
+                    else if (talk_line >= 4) { talk_stage = TS_HUB; talk_sel = 0; }
+                    /* an empty fourth line is skipped, so the hub opens right after the last thing they say */
+                    else if (++talk_line >= 4 || !d->lines[talk_line][0]) {
+                        if (d->warm && !talk_warm && npc_pts(d) >= 3) { talk_warm = 1; talk_line = 4; talk_chars = 0; }
+                        else { talk_stage = TS_HUB; talk_sel = 0; }
+                    } else talk_chars = 0;
+                } else if (kd & KEY_B) talk_npc = -1;
+            }
+            speed = 0; redraw = 1;
+        } else if (prompt_door >= 0) {
+            if (kd & KEY_B) prompt_door = -1;
+            if (kd & KEY_A) {
+                const Bldg *b = &dd->b[prompt_door];
+                float dx, dz; door_pos(b, &dx, &dz);
+                if (b->kind == K_MATCH && world_story) { prompt_door = -1; break; }
+                int rh = rent_home_of(b);
+                if (rh >= 0 && !(apartment & 1)) {
+                    if (money >= HOMES[rh].deposit) {
+                        money -= HOMES[rh].deposit; apartment = (u8)(1 | (rh << 1)); life_rent_day = day_no + 6; game_save();
+                        strcpy(show_msg, "KEYS IN HAND"); show_msg_t = 200; sfx(SFX_COIN);
+                        sprintf(show_sub, "RENT $%d A WEEK", HOMES[rh].rent);
+                        life_say("RENT IS DUE IN A WEEK.");
+                    } else { sprintf(show_msg, "DEPOSIT $%d", HOMES[rh].deposit); show_msg_t = 180; sfx(SFX_BELL); }
+                    prompt_door = -1; redraw = 1;
+                } else if (rh >= 0 && life_home_id() != rh) {
+                    life_say("YOU ALREADY RENT A PLACE."); sfx(SFX_BELL); prompt_door = -1; redraw = 1;
+                } else if (b->kind == K_STUDIO) {
+                    /* the Crypt Studio: the music workstation opens behind the red door, then the block is
+                     * rebuilt and the street music comes back in */
+                    prompt_door = -1; redraw = 1;
+                    bgm_stop();
+                    world_tex_free(-1);
+                    glClearColor(2, 1, 4, 31);
+                    studio_run(sub, player);
+                    build_district();
+                    bgm_start(dd->bgm);
+                    px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                } else if (b->kind == K_LOCKED) {
+                    strcpy(show_msg, "NAILED SHUT FROM OUTSIDE");
+                    show_msg_t = 170; sfx(SFX_BELL); prompt_door = -1; redraw = 1;
+                } else {
+                bgm_stop();
+                if (b->kind == K_MATCH) {
+                    static const int OPP[19] = { C_VIPER, C_DANNY, C_JOE, C_STEVE, C_AUSTIN, C_REBECCA, C_MICHELLE, C_SQUID, C_MONTE, C_THIEF, C_VANE,
+                                                 C_SLOT1, C_SLOT2, C_SLOT3, C_SLOT4, C_SLOT5, C_SLOT6, C_SLOT7, C_SLOT8 };
+                    int o = show_night() ? card_opponent() : pick_cast(sub, "TONIGHT'S OPPONENT", OPP, 19, NULL);
+                    glClearColor(4, 4, 8, 31);
+                    if (o >= 0 && o != player) {
+                        int win = match_run(sub, player, o);
+                        int grade = match_grade();
+                        int pay = (win ? 250 : 75) + grade * 2;    /* the purse and the critic's bonus */
+                        pay = pay * (10 + cast_fame(player) * 3) / 10;   /* a famous name sells the tickets */
+                        if (show_night()) pay *= 2;                /* the show pays double */
+                        money += pay; show_wins += win;
+                        ring_grade_sum += grade; if (ring_matches < 200) ring_matches++;   /* feeds the work rate */
+                        sprintf(show_msg, win ? "YOU WON  $%d" : "PAID  $%d", pay);
+                        sprintf(show_sub, "GRADE %c", match_grade_letter());
+                        show_msg_t = 200;
+                        if (show_wins >= 3 && !(player_belts & BIT(BELT_WORLD))) {
+                            /* three shows won: the World Title is yours, through the same state the match code uses,
+                             * so the gallery, the HUD and the save all agree. */
+                            belt_holder[BELT_WORLD] = (signed char)player; player_belts |= (u8)BIT(BELT_WORLD);
+                            strcpy(show_msg, "THE ICW WORLD TITLE IS YOURS"); show_msg_t = 260; sfx(SFX_CROWD);
+                            life_say("THE WORLD TITLE IS YOURS.");
+                        }
+                        game_save();
+                    }
+                }
+                else if (b->kind == K_HOLO) { world_tex_free(-1); interior_run(sub, player); build_district(); }
+                else if (b->kind == K_JOE) house_run(sub, player);
+                else if (rh >= 0) room_run(sub, player, HOMES[rh].room, bname(b));
+                else room_run(sub, player, b->arg, bname(b));
+                glClearColor(dd->sky[0], dd->sky[1], dd->sky[2], 31);
+                bgm_start(dd->bgm);
+                px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                prompt_door = -1;
+                }
+            }
+            speed = 0; redraw = 1;
+        } else if (prompt_exit >= 0) {
+            const Exit *e = &dd->e[prompt_exit];
+            if (kd & KEY_B) prompt_exit = -1;
+            else if ((kd & KEY_A) && e->need && !unlocks[e->need - 1]) { sfx(SFX_BELL); redraw = 1; }   // locked gate: no trip
+            else if ((kd & KEY_A) && e->to != 255) {
+                cur = e->to; dd = &DIST[cur]; px = e->ax; pz = e->az; camyaw = pyaw;
+                build_district(); phone_static(); street_enter_district(cur); prompt_exit = -1;
+                in_car = 0; car_park();
+                street_place(px, pz); game_save();        /* the arrival is the new checkpoint */
+            } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
+            speed = 0; redraw = 1;
+        } else if (in_car) {
+            /* driving: the pad drives the pickup, the camera sits behind the car, the player is in the seat */
+            if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
+            if (kd & KEY_A) {                                   /* step out on the driver's side */
+                in_car = 0; car.speed = 0;
+                float sx2 = car.x + cosf(car.a / 57.3f) * 1.7f, sz2 = car.z - sinf(car.a / 57.3f) * 1.7f;
+                if (!blocked(sx2, sz2)) { px = sx2; pz = sz2; } else { px = car.x; pz = car.z; }
+                near_car = 1; redraw = 1;
+            } else {
+                float gas = (kh & KEY_UP) ? 1.0f : 0.0f, brake = (kh & KEY_DOWN) ? 1.0f : 0.0f;
+                float steer = ((kh & KEY_LEFT) ? 1.0f : 0.0f) - ((kh & KEY_RIGHT) ? 1.0f : 0.0f);
+                car_step(gas, brake, steer);
+                car_hit_people();                               /* anyone in front of the bonnet goes down */
+                road_travel();                                  /* the end of the road loads its second place */
+                px = car.x; pz = car.z; pyaw = car.a;
+                near_car = 0; redraw = 1;
+            }
+        } else {
+            if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
+            /* The pad walks and turns the view: UP walks the way you look, DOWN backs up, and LEFT and RIGHT
+             * turn your point of view (and so the walking line) left and right. Turning used to be impossible:
+             * the view was fixed until the car drove or a new place loaded. */
+            if (kh & KEY_LEFT) camyaw += 2.2f;
+            if (kh & KEY_RIGHT) camyaw -= 2.2f;
+            float pu = ((kh & KEY_UP) ? 1.0f : 0.0f) - ((kh & KEY_DOWN) ? 1.0f : 0.0f);
+            float fx0 = sinf(camyaw / 57.3f), fz0 = cosf(camyaw / 57.3f);
+            float dx = fx0 * pu, dz = fz0 * pu;
+            speed = 0;
+            if (dx || dz) {
+                float l = sqrtf(dx * dx + dz * dz), sp = run ? 0.095f : 0.05f;
+                if (drunk_level()) sp *= 0.82f;                 /* a couple of drinks: slower, and stronger */
+                float nx = px + dx / l * sp, nz = pz + dz / l * sp;
+                if (!blocked(nx, pz)) px = nx;
+                if (!blocked(px, nz)) pz = nz;
+                float ty = atan2f(dx, dz) * 57.3f, d2 = ty - pyaw;
+                while (d2 > 180) d2 -= 360;
+                while (d2 < -180) d2 += 360;
+                pyaw += d2 * 0.3f;
+                speed = sp; walk += run ? 0.32f : 0.2f;
+                if (((int)(walk / 3.14f)) != ((int)((walk - (run ? 0.32f : 0.2f)) / 3.14f))) sfx(SFX_STEP);
+            }
+            // walking onto a doormat or up to a bus stop opens its prompt straight away; A works too
+            int nd = -1, ne = -1;
+            for (int i = 0; i < dd->nb; i++) { float ddx, ddz; door_pos(&dd->b[i], &ddx, &ddz); float ex = ddx - px, ez = ddz - pz; if (ex * ex + ez * ez < 4.0f) nd = i; }   /* a wide door still answers */
+            for (int i = 0; i < dd->ne; i++) { float ex = dd->e[i].x - px, ez = dd->e[i].z - pz; if (ex * ex + ez * ez < 3.0f) ne = i; }
+            static int armed = 1;
+            if (nd < 0 && ne < 0) armed = 1;
+            { float dcx = car.x - px, dcz = car.z - pz; near_car = dcx * dcx + dcz * dcz < 7.0f; }
+            if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; talk_npc = -1; prompt_door = -1; prompt_exit = -1; }
+            else if (kd & KEY_A) {
+                float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f), best = 2.4f;
+                for (int i = 0; i < nn; i++) {
+                    if (!npc_out(N[i].d)) continue;
+                    float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
+                    if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
+                }
+                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = TS_LINES; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_mask = 0; talk_delta = 0; talk_begin(N[talk_npc].d); }
+                else if (nd >= 0) prompt_door = nd;
+                else if (ne >= 0) prompt_exit = ne;
+            } else if (armed && (dx || dz)) {
+                if (nd >= 0) { prompt_door = nd; armed = 0; }
+                else if (ne >= 0) { prompt_exit = ne; armed = 0; }
+            }
+        }
+        for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
+
+        /* Walking keeps the camera heading the town was entered with. It used to swing round behind the walker, so
+         * every press turned the whole world until the walker was going up the screen again: LEFT and RIGHT then
+         * moved him the opposite way on screen, and the pad never matched what you saw. With the heading held still,
+         * UP is up the screen, RIGHT is right, and LEFT is left. The car still gets a chase camera. */
+        if (in_car) {
+            if (road_moved) { camyaw = car.a; road_moved = 0; }        /* a new place: no long swing from the old heading */
+            else { float d = car.a - camyaw; while (d > 180) d -= 360; while (d < -180) d += 360; camyaw += d * 0.10f; }
+        } else if (road_moved) { camyaw = 180; road_moved = 0; }
+        float scy = sinf(camyaw / 57.3f), ccy = cosf(camyaw / 57.3f);
+        float dist = in_car ? 9.5f : 7.5f, chgt = in_car ? 5.8f : 4.8f;    /* high and far enough to see a door and its sign ahead */
+        float camx = px - scy * dist, camz = pz - ccy * dist;
+        while (dist > 2.6f && blocked(camx, camz)) { dist -= 0.5f; camx = px - scy * dist; camz = pz - ccy * dist; }
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        float ox = px, oz = pz;
+        gluLookAt(camx * SC, chgt * SC, camz * SC, (px + scy * 4.0f) * SC, 2.2f * SC, (pz + ccy * 4.0f) * SC, 0, 1, 0);
+        /* past eight drinks the world rolls like an old set with a bad aerial: the camera banks, and the
+         * phone on the bottom screen swims with it (see wobble_fb). */
+        if (drunk_level() == 2) glRotateZ(sinf(frame * 0.13f) * 3.2f + sinf(frame * 0.07f) * 1.6f);
+        for (int q = 0; q < 4; q++) {
+            float qx0 = QC[q][0] - 20.0f, qx1 = QC[q][0] + 20.0f, qz0 = QC[q][1] - 20.0f, qz1 = QC[q][1] + 20.0f;
+            float ddx = camx < qx0 ? qx0 - camx : (camx > qx1 ? camx - qx1 : 0.0f);
+            float ddz = camz < qz0 ? qz0 - camz : (camz > qz1 ? camz - qz1 : 0.0f);
+            if (ddx * ddx + ddz * ddz > 1600.0f) continue;            /* beyond the 40 m far plane */
+            float c0 = (qx0 - camx) * scy + (qz0 - camz) * ccy, c1 = (qx1 - camx) * scy + (qz0 - camz) * ccy;
+            float c2 = (qx0 - camx) * scy + (qz1 - camz) * ccy, c3 = (qx1 - camx) * scy + (qz1 - camz) * ccy;
+            if (c0 < -12.0f && c1 < -12.0f && c2 < -12.0f && c3 < -12.0f) continue;   /* behind the camera */
+            glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
+        }
+        for (int i = 0; i < dd->nb; i++) {
+            const Bldg *b = &dd->b[i];
+            float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+            if ((bx - px) * (bx - px) + (bz - pz) * (bz - pz) > 1024.0f) continue;
+            { float bw = (b->x1 - b->x0) * 0.5f, bd = (b->z1 - b->z0) * 0.5f;
+              if (!in_view(bx - camx, bz - camz, scy, ccy, (bw > bd ? bw : bd) + 1.5f)) continue; }
+            glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        }
+        lights_on();
+        street_draw_world(px, pz, camx, camz, scy, ccy);
+        Pose pp;
+        walk_pose_simple(&pp, walk, speed, run);
+        { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
+        if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
+        {
+            /* People stay drawn out to 20 m (the old range) in front of the camera. Beyond 7 m they use the
+             * lean street body, and the 8 nearest are drawn first, so a crowd cannot push the frame past the
+             * DS 3D budget while nobody vanishes at the edge of view. */
+            int vis[16], nv = 0; float vd[16];
+            for (int i = 0; i < nn; i++) {
+                if (!npc_out(N[i].d)) continue;
+                float ex = N[i].x - ox, ez = N[i].z - oz;
+                if (N[i].lk == me || ex * ex + ez * ez > 400.0f) continue;
+                if (!in_view(N[i].x - camx, N[i].z - camz, scy, ccy, 1.2f)) continue;
+                vis[nv] = i; vd[nv] = ex * ex + ez * ez; nv++;
+            }
+            for (int a = 0; a < nv && a < 8; a++) {
+                int bi = a;
+                for (int b = a + 1; b < nv; b++) if (vd[b] < vd[bi]) bi = b;
+                if (bi != a) { int ti = vis[a]; vis[a] = vis[bi]; vis[bi] = ti; float td = vd[a]; vd[a] = vd[bi]; vd[bi] = td; }
+                int i = vis[a];
+                float ex = N[i].x - ox, ez = N[i].z - oz;
+                Pose np;
+                if (N[i].down) {                    /* knocked down: low on the ground, arms out, not moving */
+                    memset(&np, 0, sizeof np);
+                    np.py = -MAT_Y - 0.72f;
+                    np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
+                    np.kn[0] = np.kn[1] = 4; np.head = 12;
+                } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+                wr_lod = vd[a] > 49.0f ? 2 : 1;
+                draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
+            }
+        }
+        if (rain_now()) draw_rain(px, pz);
+        sky_now();
+        glFlush(0);
+        swiWaitForVBlank();
+        if (life_note_t > 0) life_note_t--;
+        if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
+        if (street_story_open()) { street_story_draw(ui_back); ui_flip(sub); }
+        else if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
+        else if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
+    }
+    bgm_stop();
+    world_tex_free(-1);
+    glClearColor(4, 4, 8, 31);
+}

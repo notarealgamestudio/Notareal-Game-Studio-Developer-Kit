@@ -16,6 +16,7 @@ enum {
 #define FX_ID_ENV    24
 
 extern int fx_toon_tex;      // texture id of the toon atlas (bound with BIND(fx_toon_tex) before tbox)
+extern const s8 fx_sin[64];  // sin(2*pi*i/64) * 127, integer table for the per-frame effects
 
 void fx_init(void);
 void fx_tick(void);                      // call right after swiWaitForVBlank(): HDMA re-arm + OAM flush

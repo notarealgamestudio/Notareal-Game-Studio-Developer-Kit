@@ -215,14 +215,14 @@
         catch (e) { w.parent[w.key] = old; return no('That change does not build: ' + e.message); }
     } });
     /* the music game and the bracelet game are 3D worlds; these give the assistant the same tables the tabs edit */
-    const Hollow = () => typeof require === 'function' ? require('./nrhollow.js') : root.NRHollow;
+    const NorthMemphis = () => typeof require === 'function' ? require('./nrnorthmemphis.js') : root.NRNorthMemphis;
     const LifeEdit = () => typeof require === 'function' ? require('./nrlifeedit.js') : root.NRLifeEdit;
-    T.register({ id: 'hollow_content', about: 'Read The Hollow, the 3D music game: its areas (venue, crowd, unlock, rival), rivals with their measurable challenges and rewards, the six sigils, the rack (kits, basses, keys, pads, tape) and the presets. The Sigil tab edits the same object and can build it into a 3D DS world.', args: {}, permission: 'read', output: 'counts and the content', fn: (a, c) => {
-        const P = c.P(); if (!P) return no('No game open.'); const H = Hollow(), C = H.content(P), s = H.stats(C), v = H.validate(C);
+    T.register({ id: 'hollow_content', about: 'Read North Memphis, the 3D music game: its areas (venue, crowd, unlock, rival), rivals with their measurable challenges and rewards, the six sigils, the rack (kits, basses, keys, pads, tape) and the presets. The Sigil tab edits the same object and can build it into a 3D DS world.', args: {}, permission: 'read', output: 'counts and the content', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); const H = NorthMemphis(), C = H.content(P), s = H.stats(C), v = H.validate(C);
         return ok(`${s.areas} areas (${s.gigs} gig venues), ${s.rivals} rivals, ${s.sigils} sigils, ${s.kits} kits, ${s.presets} presets` + (v.warnings.length ? ' - ' + v.warnings[0] : ''), C);
     } });
-    T.register({ id: 'hollow_set', about: 'Edit one value of The Hollow content by path, e.g. "areas.0.name" "Beale Street", "areas.2.open" 25, "rivals.0.reward.cash" 200, "rivals.0.challenge.bpmMax" 95, "sigils.0.name" "Grave Mark", "presets.1.bpm" 84. Refuses a change that breaks the map.', args: { path: 'dotted path into the content', value: 'new value (text, number or JSON)' }, permission: 'workspace', output: 'old -> new', fn: (a, c) => {
-        const P = c.P(); if (!P) return no('No game open.'); const H = Hollow(), C = H.content(P), w = pwalk(C, String(a.path || ''));
+    T.register({ id: 'hollow_set', about: 'Edit one value of the North Memphis content by path, e.g. "areas.0.name" "Beale Street", "areas.2.open" 25, "rivals.0.reward.cash" 200, "rivals.0.challenge.bpmMax" 95, "sigils.0.name" "Grave Mark", "presets.1.bpm" 84. Refuses a change that breaks the map.', args: { path: 'dotted path into the content', value: 'new value (text, number or JSON)' }, permission: 'workspace', output: 'old -> new', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); const H = NorthMemphis(), C = H.content(P), w = pwalk(C, String(a.path || ''));
         if (!w || !(w.key in w.parent)) return no('There is no "' + a.path + '". Use hollow_content first.');
         const old = w.parent[w.key]; let v = a.value; if (typeof v === 'string' && /^[[{\d]/.test(v)) { try { v = JSON.parse(v); } catch (e) { } }
         if (typeof old === 'number' && typeof v === 'string' && v.trim() !== '' && isFinite(+v)) v = +v;
@@ -230,9 +230,9 @@
         if (chk.errors.length) { H.set(P, C); return no('That change breaks the game: ' + chk.errors[0]); }
         return ok(a.path + ': ' + JSON.stringify(old) + ' -> ' + JSON.stringify(v) + (chk.warnings.length ? ' (' + chk.warnings[0] + ')' : ''), { path: a.path, old, value: v, warnings: chk.warnings });
     } });
-    T.register({ id: 'hollow_world', about: 'Build The Hollow content into the walkable 3D level (P.level3d) the DS / N64 / PSX world engine plays: one plaza per area with its venue, the rivals standing in their areas, sigils to collect and enemies in battle areas. The Sigil tab exports it as a ROM.', args: {}, permission: 'workspace', output: 'object counts', fn: (a, c) => {
-        const P = c.P(); if (!P) return no('No game open.'); const H = Hollow(), C = H.set(P, H.content(P)); P.level3d = H.level(C);
-        return ok('The Hollow is now a 3D level: ' + P.level3d.objs.length + ' objects (buildings, props, rivals, pickups) on a ' + (P.level3d.half * 2) + 'm map.', { level3d: P.level3d });
+    T.register({ id: 'hollow_world', about: 'Build the North Memphis content into the walkable 3D level (P.level3d) the DS / N64 / PSX world engine plays: one plaza per area with its venue, the rivals standing in their areas, sigils to collect and enemies in battle areas. The Sigil tab exports it as a ROM.', args: {}, permission: 'workspace', output: 'object counts', fn: (a, c) => {
+        const P = c.P(); if (!P) return no('No game open.'); const H = NorthMemphis(), C = H.set(P, H.content(P)); P.level3d = H.level(C);
+        return ok('North Memphis is now a 3D level: ' + P.level3d.objs.length + ' objects (buildings, props, rivals, pickups) on a ' + (P.level3d.half * 2) + 'm map.', { level3d: P.level3d });
     } });
     T.register({ id: 'town_content', about: 'Read Friendship Town, the 3D bracelet game: 8 districts, all 52 people (home, circle, career, styles), 305 jewelry parts, 150 patterns, jewelry types, shops and rent, weekly and seasonal events, commissions, rivals, chapters and endings. The Bracelet tab edits the same data.', args: {}, permission: 'read', output: 'counts and the data', fn: (a, c) => {
         const P = c.P(); if (!P) return no('No game open.'); const LE = LifeEdit(), L = LE.ensure(P), s = LE.stats(L);

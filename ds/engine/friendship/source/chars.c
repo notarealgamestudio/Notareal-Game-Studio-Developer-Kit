@@ -5,6 +5,7 @@
 #include "fs_data.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define CC8(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 typedef struct { u8 r, g, b; } C3;
@@ -18,7 +19,11 @@ Look fb_player_look;
 int fb_face_slots;
 static int face_ids[48], nface_ids;
 static u8 face_hi[64 * 64 * 3];
-static u16 face_tex[64 * 64];
+// Direct 16-bit face texture (8 KB): no palette at all. DS texture palette RAM is only 2 KB, so the old 256-colour
+// paletted faces and material atlases ran out after four looks and every look after that showed another look's
+// colours. 13 faces + the toon atlas + env map + ground tiles still fit the 128 KB texture bank.
+static u16 face_tex[64 * 64] ALIGN(4);
+static int preview_face = -1, preview_mat = -1;
 
 // ---------------------------------------------------------------- face painter (64x64, drawn straight into the texture)
 static void px3(int x, int y, C3 c)
@@ -30,7 +35,7 @@ static void px3(int x, int y, C3 c)
 }
 static void ell(float x0, float y0, float x1, float y1, C3 c)
 {
-    float cx = x0 + x1, cy = y0 + y1, rx = x1 - x0, ry = y1 - y0;
+    float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, rx = (x1 - x0) * 0.5f, ry = (y1 - y0) * 0.5f;
     if (rx <= 0 || ry <= 0) return;
     int ya = (int)y0, yb = (int)y1 + 1, xa = (int)x0, xb = (int)x1 + 1;
     for (int y = ya; y < yb; y++)
@@ -41,7 +46,7 @@ static void ell(float x0, float y0, float x1, float y1, C3 c)
 }
 static void ring_ell(float x0, float y0, float x1, float y1, float th, C3 c)
 {
-    float cx = x0 + x1, cy = y0 + y1, rx = x1 - x0, ry = y1 - y0;
+    float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, rx = (x1 - x0) * 0.5f, ry = (y1 - y0) * 0.5f;
     if (rx <= 0 || ry <= 0) return;
     int ya = (int)y0, yb = (int)y1 + 1, xa = (int)x0, xb = (int)x1 + 1;
     for (int y = ya; y < yb; y++)
@@ -95,6 +100,43 @@ static void paint_face(int female, int skin, int hair, int hairc, int eyes, int 
     C3 blushc = { (u8)(sk.r * 74 / 100 + 70 > 255 ? 255 : sk.r * 74 / 100 + 70), (u8)(sk.g * 58 / 100 + 34), (u8)(sk.b * 60 / 100 + 38) };
     C3 linec = { 30, 18, 22 };
     for (int i = 0; i < 64 * 64; i++) { face_hi[i * 3] = sk.r; face_hi[i * 3 + 1] = sk.g; face_hi[i * 3 + 2] = sk.b; }
+    // hair painted first: the fringe and side locks frame the face, then the features go on top
+    C3 hrc2 = mul(hrc, 108);
+    switch (hair) {
+    case HAIR_SHORT:
+        rect(0, 0, 64, 20, hrc); ell(20, 13, 44, 27, sk); rect(0, 0, 13, 44, hrc); rect(51, 0, 64, 44, hrc); rect(0, 0, 64, 15, hrc);
+        ell(27, 12, 44, 19, hrc2); break;
+    case HAIR_LONG: case HAIR_WAVY: case HAIR_PONY:
+        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 28, sk); rect(0, 0, 20, 64, hrc); rect(44, 0, 64, 64, hrc); rect(0, 0, 64, 15, hrc);
+        ell(24, 12, 40, 20, hrc2);
+        if (hair == HAIR_WAVY) { for (int i = 0; i < 6; i++) { ell(1 + i * 0.2f, 18 + i * 7.0f, 9, 24 + i * 7.0f, mul(hrc, 116)); ell(55, 18 + i * 7.0f, 63, 24 + i * 7.0f, mul(hrc, 116)); } }
+        if (hair == HAIR_PONY) { rect(29, 0, 35, 8, mul(hrc, 80)); }
+        break;
+    case HAIR_BUN:
+        rect(0, 0, 64, 21, hrc); ell(20, 15, 44, 29, sk); rect(0, 0, 15, 40, hrc); rect(49, 0, 64, 40, hrc); rect(0, 0, 64, 16, hrc);
+        ell(27, 12, 40, 18, hrc2); break;
+    case HAIR_BOB:
+        rect(0, 0, 64, 22, hrc); ell(20, 13, 44, 27, sk); rect(0, 0, 15, 52, hrc); rect(49, 0, 64, 52, hrc); rect(0, 0, 64, 14, hrc);
+        ell(18, 46, 27, 56, hrc); ell(37, 46, 46, 56, hrc); ell(25, 11, 41, 19, hrc2); break;
+    case HAIR_CURLY:
+        rect(0, 0, 64, 20, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 13, 42, hrc); rect(51, 0, 64, 42, hrc);
+        for (int i = 0; i < 22; i++) { unsigned h = hsh(i + seed, 17 + i); float u = 4 + (h & 255) / 255.0f * 56, v = 2 + ((h >> 8) & 255) / 255.0f * 20; ell(u - 2.6f, v - 2.6f, u + 2.6f, v + 2.6f, (i & 1) ? hrc2 : hrc); }
+        break;
+    case HAIR_BRAIDS:
+        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 64, 15, hrc); ell(25, 12, 41, 19, hrc2);
+        for (int i = 0; i < 7; i++) { ell(6, 20 + i * 6.0f, 16, 26 + i * 6.0f, (i & 1) ? hrc2 : hrc); ell(48, 20 + i * 6.0f, 58, 26 + i * 6.0f, (i & 1) ? hrc : hrc2); }
+        break;
+    case HAIR_TWIN:
+        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 64, 15, hrc); ell(25, 12, 41, 19, hrc2);
+        ell(0, 20, 10, 44, hrc); ell(54, 20, 64, 44, hrc); ell(2, 34, 11, 62, hrc); ell(53, 34, 62, 62, hrc);
+        ell(4, 22, 8, 26, (C3){ 246, 160, 200 }); ell(56, 22, 60, 26, (C3){ 246, 160, 200 }); break;
+    case HAIR_PIXIE:
+        rect(0, 0, 64, 19, hrc); ell(19, 14, 45, 26, sk); rect(0, 0, 10, 32, hrc); rect(54, 0, 64, 32, hrc); rect(0, 0, 64, 13, hrc);
+        ell(34, 8, 48, 16, hrc2); break;
+    case HAIR_MOHAWK:
+        rect(0, 0, 64, 22, mul(sk, 72)); rect(26, 0, 38, 24, hrc); rect(0, 0, 8, 64, hrc); rect(56, 0, 64, 64, hrc); break;
+    default: break;
+    }
     ell(23, 25, 41, 49, light);                                     // soft forehead and cheeks
     ell(28.2f, 46, 35.8f, 54, light);                               // softer chin
     rect(0, 58, 64, 64, shade);
@@ -162,43 +204,6 @@ static void paint_face(int female, int skin, int hair, int hairc, int eyes, int 
         rect(19.6f, 30.0f, 21.0f, 30.9f, fr); rect(43.0f, 30.0f, 44.4f, 30.9f, fr);
         ell(22.4f, 29.2f, 24.6f, 30.0f, (C3){ 220, 228, 240 }); ell(34.6f, 29.2f, 36.8f, 30.0f, (C3){ 220, 228, 240 });
     }
-    // hair painted over the forehead and around the face
-    C3 hrc2 = mul(hrc, 108);
-    switch (hair) {
-    case HAIR_SHORT:
-        rect(0, 0, 64, 20, hrc); ell(20, 13, 44, 27, sk); rect(0, 0, 13, 44, hrc); rect(51, 0, 64, 44, hrc); rect(0, 0, 64, 15, hrc);
-        ell(27, 12, 44, 19, hrc2); break;
-    case HAIR_LONG: case HAIR_WAVY: case HAIR_PONY:
-        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 28, sk); rect(0, 0, 20, 64, hrc); rect(44, 0, 64, 64, hrc); rect(0, 0, 64, 15, hrc);
-        ell(24, 12, 40, 20, hrc2);
-        if (hair == HAIR_WAVY) { for (int i = 0; i < 6; i++) { ell(1 + i * 0.2f, 18 + i * 7.0f, 9, 24 + i * 7.0f, mul(hrc, 116)); ell(55, 18 + i * 7.0f, 63, 24 + i * 7.0f, mul(hrc, 116)); } }
-        if (hair == HAIR_PONY) { rect(29, 0, 35, 8, mul(hrc, 80)); }
-        break;
-    case HAIR_BUN:
-        rect(0, 0, 64, 21, hrc); ell(20, 15, 44, 29, sk); rect(0, 0, 15, 40, hrc); rect(49, 0, 64, 40, hrc); rect(0, 0, 64, 16, hrc);
-        ell(27, 12, 40, 18, hrc2); break;
-    case HAIR_BOB:
-        rect(0, 0, 64, 22, hrc); ell(20, 13, 44, 27, sk); rect(0, 0, 15, 52, hrc); rect(49, 0, 64, 52, hrc); rect(0, 0, 64, 14, hrc);
-        ell(18, 46, 27, 56, hrc); ell(37, 46, 46, 56, hrc); ell(25, 11, 41, 19, hrc2); break;
-    case HAIR_CURLY:
-        rect(0, 0, 64, 20, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 13, 42, hrc); rect(51, 0, 64, 42, hrc);
-        for (int i = 0; i < 22; i++) { unsigned h = hsh(i + seed, 17 + i); float u = 4 + (h & 255) / 255.0f * 56, v = 2 + ((h >> 8) & 255) / 255.0f * 20; ell(u - 2.6f, v - 2.6f, u + 2.6f, v + 2.6f, (i & 1) ? hrc2 : hrc); }
-        break;
-    case HAIR_BRAIDS:
-        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 64, 15, hrc); ell(25, 12, 41, 19, hrc2);
-        for (int i = 0; i < 7; i++) { ell(6, 20 + i * 6.0f, 16, 26 + i * 6.0f, (i & 1) ? hrc2 : hrc); ell(48, 20 + i * 6.0f, 58, 26 + i * 6.0f, (i & 1) ? hrc : hrc2); }
-        break;
-    case HAIR_TWIN:
-        rect(0, 0, 64, 21, hrc); ell(21, 14, 43, 27, sk); rect(0, 0, 64, 15, hrc); ell(25, 12, 41, 19, hrc2);
-        ell(0, 20, 10, 44, hrc); ell(54, 20, 64, 44, hrc); ell(2, 34, 11, 62, hrc); ell(53, 34, 62, 62, hrc);
-        ell(4, 22, 8, 26, (C3){ 246, 160, 200 }); ell(56, 22, 60, 26, (C3){ 246, 160, 200 }); break;
-    case HAIR_PIXIE:
-        rect(0, 0, 64, 19, hrc); ell(19, 14, 45, 26, sk); rect(0, 0, 10, 32, hrc); rect(54, 0, 64, 32, hrc); rect(0, 0, 64, 13, hrc);
-        ell(34, 8, 48, 16, hrc2); break;
-    case HAIR_MOHAWK:
-        rect(0, 0, 64, 22, mul(sk, 72)); rect(26, 0, 38, 24, hrc); rect(0, 0, 8, 64, hrc); rect(56, 0, 64, 64, hrc); break;
-    default: break;
-    }
     shade_face(hrc, hair == HAIR_BALD);
     for (int y = 0; y < 64; y++)
         for (int x = 0; x < 64; x++) {
@@ -207,30 +212,33 @@ static void paint_face(int female, int skin, int hair, int hairc, int eyes, int 
         }
 }
 
-// ---------------------------------------------------------------- cel material atlas (16x16, 2x2 px blocks)
-extern u16 look_mat[64];
+// ---------------------------------------------------------------- cel material atlas (16x16, 2x2 px blocks, 16 colours)
+// One 16-colour, 4 bpp texture (32 bytes of palette) per look: the 13 looks of a full district fit the 2 KB palette RAM.
+extern u16 look_mat[16];
 extern int look_mat_tex;
 void look_mat_setup(const Look *lk);
-static u8 mat_texels[16 * 16] ALIGN(4);
+static u8 mat_texels[16 * 16 / 2] ALIGN(4);
 static void mat_atlas_for(Look *lk)
 {
-    static u16 mpal[256] ALIGN(4);
     static int built;
     if (!built) {
-        for (int k = 0; k < 64; k++) {
-            int u = (k & 7) * 2, v = (k >> 3) * 2;
-            mat_texels[v * 16 + u] = mat_texels[v * 16 + u + 1] = mat_texels[(v + 1) * 16 + u] = mat_texels[(v + 1) * 16 + u + 1] = (u8)k;
-        }
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 16; x++) {
+                int k = ((y >> 1) & 1) * 8 + (x >> 1);       // blocks 0..7 on rows 0-1, 8..15 on rows 2-3
+                int i = y * 16 + x;
+                if (i & 1) mat_texels[i >> 1] |= (u8)(k << 4); else mat_texels[i >> 1] = (u8)k;
+            }
         built = 1;
     }
     look_mat_setup(lk);
-    for (int i = 0; i < 256; i++) mpal[i] = i < 64 ? look_mat[i] : 0;
+    u16 mpal[16] ALIGN(4);
+    for (int i = 0; i < 16; i++) mpal[i] = look_mat[i];
     DC_FlushRange(mat_texels, sizeof mat_texels); DC_FlushRange(mpal, sizeof mpal);
     int id;
     glGenTextures(1, &id);
     glBindTexture(0, id);
-    glTexImage2D(0, 0, GL_RGB256, 16, 16, 0, TEXGEN_TEXCOORD, mat_texels);
-    glColorTableEXT(0, 0, 256, 0, 0, mpal);
+    glTexImage2D(0, 0, GL_RGB16, 16, 16, 0, TEXGEN_TEXCOORD, mat_texels);
+    glColorTableEXT(0, 0, 16, 0, 0, mpal);
     lk->matTex = id; look_mat_tex = id;
     if (nface_ids < 48) face_ids[nface_ids++] = id;
 }
@@ -244,7 +252,7 @@ void fb_look_build(Look *lk, const FbLookSpec *s)
     paint_face(s->female, skin, s->hair, s->hairc, s->eyes, s->makeup, s->glasses, s->seed);
     C3 sk = SKIN[skin], hr = HAIRC[s->hairc < 0 || s->hairc > 7 ? 0 : s->hairc];
     C3 tp = col3(s->shirt), pn = col3(s->pants), sh = col3(s->shoes);
-    int acc = s->outfit == OUT_ELEGANT ? 12 : s->shirt;   // white accent on elegant outfits
+    int acc = s->accent ? (s->accent - 1) % FB_COLOR_N : (s->outfit == OUT_ELEGANT ? 12 : s->shirt);   // white accent on elegant outfits
     C3 ac = col3(acc);
     memset(lk, 0, sizeof *lk);
     lk->skin = CC8(sk.r, sk.g, sk.b); lk->hair = lk->hair2 = CC8(hr.r, hr.g, hr.b);
@@ -252,11 +260,11 @@ void fb_look_build(Look *lk, const FbLookSpec *s)
     lk->accent = CC8(ac.r, ac.g, ac.b); lk->eyes = CC8(EYES[s->eyes % 5].r, EYES[s->eyes % 5].g, EYES[s->eyes % 5].b);
     lk->fem = s->female ? 1 : 0; lk->hairstyle = s->hair; lk->height = s->height; lk->build = s->build;
     lk->outfit = s->outfit; lk->makeup = s->makeup; lk->glasses = s->glasses ? 1 : 0;
-    lk->nails = s->nails; lk->earrings = s->earrings; lk->longLashes = 1;
+    lk->nails = s->nails; lk->earrings = s->earrings; lk->longLashes = 1; lk->accessory = s->accessory;
     lk->wrist1 = s->wrist1; lk->wrist2 = s->wrist2;
     lk->sleeveless = (s->outfit == OUT_DRESS || s->outfit == OUT_ELEGANT || s->outfit == OUT_SKIRT) ? 1 : 0;
     DC_FlushRange(face_tex, sizeof face_tex);
-    lk->faceTex = load_tex_pal(face_tex, 64, 64, 1);
+    lk->faceTex = load_tex(face_tex, 64, 64, 1);
     if (nface_ids < 48) face_ids[nface_ids++] = lk->faceTex;
     fb_face_slots++;
     mat_atlas_for(lk);
@@ -268,11 +276,12 @@ void fb_chars_reset(void)
 {
     for (int i = 0; i < nface_ids; i++) free_tex(face_ids[i]);
     nface_ids = 0; fb_face_slots = 0;
+    if (preview_face > 0) { free_tex(preview_face); preview_face = -1; }
+    if (preview_mat > 0) { free_tex(preview_mat); preview_mat = -1; }
     rec_pool_reset(NULL);
 }
 
 // Creator preview: one look rebuilt in the preview pool (the face texture of the last preview is replaced).
-static int preview_face = -1, preview_mat = -1;
 void fb_preview_look(Look *lk, const FbLookSpec *s)
 {
     if (preview_face > 0) { free_tex(preview_face); preview_face = -1; }
@@ -298,6 +307,12 @@ static FbLookSpec spec_of_npc(int i)
     s.earrings = n->female ? 1 + (i % 4) : 0;
     s.outfit = n->female ? (i % 6) : ((i % 2) ? OUT_HOODIE : OUT_CASUAL);
     s.shirt = n->shirt; s.pants = n->pants; s.shoes = n->female ? (i % 3 == 0 ? 12 : 11) : 13;
+    // A bright accent per person (bow or cap + waist band) so town people stand apart from each other, and their
+    // own shirt/trousers from the editor still show.
+    { static const u8 BRIGHT[12] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12 };
+      int a = BRIGHT[(i * 5 + 2) % 12]; if (a == n->shirt || a == n->pants) a = BRIGHT[(i * 5 + 8) % 12];
+      s.accent = (u8)(a + 1); }
+    s.accessory = n->female ? 1 : 2;
     s.height = n->female ? 0.93f + (i % 5) * 0.015f : 0.97f + (i % 5) * 0.014f;
     s.build = n->female ? 0.90f + (i % 4) * 0.02f : 0.96f + (i % 3) * 0.03f;
     return s;

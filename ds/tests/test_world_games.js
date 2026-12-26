@@ -5,7 +5,7 @@
 'use strict';
 const path = require('path');
 process.chdir(path.join(__dirname, '..', 'tools'));
-const H = require('../kit/nrhollow.js');
+const H = require('../kit/nrnorthmemphis.js');
 const E = require('../kit/nrlifeedit.js');
 const W3 = require('../kit/nrworld3d.js');
 const Arcade = require('../kit/nrarcade.js');
@@ -117,18 +117,18 @@ ok(bench.customers.some(c => /NOVA REYES/.test(c.n)), 'the exported bench custom
 
 /* ---------------- a full win path exists in each level ---------------- */
 const hw = H.simulate(C), hcamp = H.campaign(C);
-ok(hw.ok && hw.objectives === 7 && hw.steps.filter(x => x.what === 'rival').length === 6, 'The Hollow campaign can be finished: 6 rival battles, 7 objectives and the Warden');
+ok(hw.ok && hw.objectives === 7 && hw.steps.filter(x => x.what === 'rival').length === 6, 'The North Memphis campaign can be finished: 6 rival battles, 7 objectives and the Warden');
 ok(hw.steps.some(x => x.what === 'final' && x.won), 'the final rival is beaten at the end of the winning route');
 ok(hw.steps.every((step, i, arr) => i === 0 || arr.findIndex(x => x.area === step.area) <= i), 'the winning route visits the areas in gate order');
 ok(hcamp.objectives.length === 7 && hcamp.objectives.filter(o => o.kind === 'track').length === 6 && hcamp.objectives.some(o => o.kind === 'seal'), 'the objectives are six tracks plus the Sixth Seal, not anonymous stars');
 ok(hcamp.finalRival && hcamp.finalRival.name === 'The Warden', 'the final rival is a named end boss');
 const hg = hcamp.areas.filter(a => a.requires.respect > 0 || a.requires.sigils.length);
-ok(hg.length === 3 && hg.find(a => a.id === 'hollow').requires.sigils.includes('sixfold_seal'), 'Rooftop, Radio and The Hollow are gated by respect and sigils');
-ok(!H.canEnter({ respect: 999, sigils: [] }, hcamp.areas.find(a => a.id === 'hollow')), 'respect alone cannot open The Hollow: the Sixfold Seal is required');
+ok(hg.length === 3 && hg.find(a => a.id === 'north').requires.sigils.includes('sixfold_seal'), 'Rooftop, Radio and North Memphis are gated by respect and sigils');
+ok(!H.canEnter({ respect: 999, sigils: [] }, hcamp.areas.find(a => a.id === 'north')), 'respect alone cannot open North Memphis: the Sixfold Seal is required');
 ok(!H.canEnter({ respect: 0, sigils: ['sixfold_seal'] }, hcamp.areas.find(a => a.id === 'rooftop')), 'a sigil alone cannot open a respect gate');
 const noGhost = H.content(C); noGhost.rivals = noGhost.rivals.filter(r => r.id !== 'ghost');
 const dead = H.simulate(noGhost);
-ok(!dead.ok && dead.stuck.some(x => x.area === 'hollow'), 'removing the sigil source makes the end unreachable and the test says why');
+ok(!dead.ok && dead.stuck.some(x => x.area === 'north'), 'removing the sigil source makes the end unreachable and the test says why');
 ok(hl.objectives.length === 7 && hl.objs.filter(o => o.t === 'star').length === 7 && hl.objs.filter(o => o.t === 'boss').length === 1, 'the level places exactly the 7 named objectives and the final rival');
 const hlh = header(build(hl).block);
 ok(hlh.goal === 7 && hlh.etypes === 4 && hlh.weapons === 1, 'the level goal is the 7 objectives, with a real boss enemy type and a starting weapon');

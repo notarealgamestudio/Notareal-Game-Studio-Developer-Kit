@@ -801,8 +801,8 @@ The DS look hardware pass on the 3D prototype, and the first step on Claude's fi
   with dark ink, warm player ink and violet boss ink), hardware fog colour/density table, low-poly face-textured
   3D models for Ash, Stevie and Old Man Steve (`draw_person`, face textures `tex_face_*.bin`, colour swatch atlas
   `tex_actor.bin`), and a hold-L+R top-screen overlay (`P#### V#### F##`).
-- **No boot film:** the ROM boots straight to the title; the earlier handoff line claiming a NOTAREAL logo before
-  every ROM is wrong (owner correction).
+- **Boot:** the ROM boots straight to the title; it has no NOTAREAL logo screen yet. The owner made "every game
+  opens on the NOTAREAL logo" a standing rule on 2026-12-23 (WP-7.165), replacing the earlier no-boot-film rule.
 - **Details and limits:** `docs/LEGEND_OF_STEVIE_BOTW2.md` (WP-7.164 section), which is now the single source of
   truth for Handoff 02 status; `docs/LEGEND_OF_STEVIE_BOTW.md` is the Handoff 01 research archive.
 - **Not done / needs the owner:** release zips and CI-built bundles (`repo size`), history rewrite (destructive),

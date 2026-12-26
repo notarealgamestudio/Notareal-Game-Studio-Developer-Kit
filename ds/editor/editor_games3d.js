@@ -1,4 +1,4 @@
-/* ------------------------------------------------------------------ 3D world games: The Hollow and the bracelet town.
+/* ------------------------------------------------------------------ 3D world games: North Memphis and the bracelet town.
    Both music and bracelet games are 3D worlds on the DS, not just a music screen or a design screen.
    These panels edit the world content (areas / people / shops / events / rivals) and build the same
    content into a real walkable 3D level (P.level3d) for the prebuilt world3d engine, then export it
@@ -113,7 +113,7 @@ const g3KeepMsg = () => 'Kept your 3D level (' + g3LevelCount() + ' objects). No
 
 
 /* Play / Test a project's 3D world: the browser sandbox (NRArcade -> NR3DSandbox) builds its world from
-   P.level3d, so the Hollow / Friendship Town can be walked here instead of only seen on the tool screens.
+   P.level3d, so North Memphis / Friendship Town can be walked here instead of only seen on the tool screens.
    This is a preview of the packed world, not the DS hardware and not the music/bench minigames. */
 async function playWorld3D() {
     if (!P) return;
@@ -191,14 +191,14 @@ function g3CampaignButtons(getLevel, name, romTitle, labels) {
     ];
 }
 
-/* ================================================================== The Hollow (music game) */
+/* ================================================================== North Memphis (music game) */
 function hollowPanel(box) {
-    if (typeof NRHollow === 'undefined') return;
-    let C = NRHollow.content(P);
+    if (typeof NRNorthMemphis === 'undefined') return;
+    let C = NRNorthMemphis.content(P);
     g3SyncWorld(C.world);
-    const commit = () => { NRHollow.set(P, C); g3SyncWorld(C.world); dirty = true; };   /* keep the edited objects the panel is bound to; P gets a repaired copy */
+    const commit = () => { NRNorthMemphis.set(P, C); g3SyncWorld(C.world); dirty = true; };   /* keep the edited objects the panel is bound to; P gets a repaired copy */
     const stats = () => {
-        const s = NRHollow.stats(C), v = NRHollow.validate(C), camp = NRHollow.campaign(C);
+        const s = NRNorthMemphis.stats(C), v = NRNorthMemphis.validate(C), camp = NRNorthMemphis.campaign(C);
         return `${s.areas} areas (${s.gigs} gig venues), ${s.rivals} rivals, ${s.sigils} sigils, ${s.objectives} track/sigil objectives, ${s.gates} gated areas, final rival ${camp.finalRival ? camp.finalRival.name : 'missing'}.` + (v.warnings.length ? ' ⚠️ ' + v.warnings.slice(0, 2).join(' ') : '');
     };
     const statLine = el('p', { class: 'hint' }, stats());
@@ -208,10 +208,10 @@ function hollowPanel(box) {
         areasBox.innerHTML = '';
         C.areas.forEach((a, i) => {
             const row = el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' });
-            row.append(g3Txt(a, 'name', 28, 150), g3Sel(a, 'kind', NRHollow.KINDS, commit), g3Num('respect', a, 'open', 0, 999, commit),
+            row.append(g3Txt(a, 'name', 28, 150), g3Sel(a, 'kind', NRNorthMemphis.KINDS, commit), g3Num('respect', a, 'open', 0, 999, commit),
                 el('label', { title: 'a sigil the player must own before this area opens' }, 'gate ', g3Sel(a, 'sigil', [''].concat(C.sigils.map(x => x.id)), commit)),
                 el('label', { title: 'the track/sigil this area holds' }, 'objective ', g3Txt(a.objective, 'name', 40, 160)),
-                g3Sel(a.objective, 'kind', [''].concat(NRHollow.OBJECTIVE_KINDS), commit),
+                g3Sel(a.objective, 'kind', [''].concat(NRNorthMemphis.OBJECTIVE_KINDS), commit),
                 el('label', { title: 'the last area: needs every objective and ends with the final rival' }, el('input', { type: 'checkbox', checked: !!a.final, onchange: e => { a.final = e.target.checked; commit(); } }), ' final'),
                 el('label', { title: 'cash a DJ gig here pays' }, '$ ', el('input', { type: 'number', min: 0, max: 9999, value: a.pay, style: 'width:66px', onchange: e => { a.pay = +e.target.value || 0; commit(); } })),
                 el('input', { type: 'color', value: a.col, style: 'width:32px;height:22px;padding:0', onchange: e => { a.col = e.target.value; commit(); } }),
@@ -242,17 +242,18 @@ function hollowPanel(box) {
         sigBox.append(el('button', { class: 'alt', onclick: () => { C.sigils.push({ id: 'sigil' + (C.sigils.length + 1), name: 'New sigil', unlocks: '', how: '', place: '' }); commit(); drawSigils(); } }, '+ Add sigil'));
     };
     drawAreas(); drawRivals(); drawSigils();
-    box.append(el('h3', {}, '🗺 The Hollow - 3D world and its game content'),
+    box.append(el('h3', {}, '🗺 North Memphis - 3D world and its game content'),
         el('p', { class: 'hint' }, 'The songs are the soundtrack; this is the game they are played in. Eight areas you walk around on the DS, each with a venue, a rival, a gate (respect or sigil) and one mixtape track. Edit them here, then build or export the 3D world.'),
-        statLine, g3WorldLook(C.world, NRHollow.WORLDS, commit), g3HeroLook(),
+        statLine, g3WorldLook(C.world, NRNorthMemphis.WORLDS, commit), g3HeroLook(),
         el('p', { class: 'hint' }, g3Note()),
         el('div', { class: 'row wrap' },
-            ...g3CampaignButtons(() => { C = NRHollow.set(P, C); return NRHollow.level(C); }, 'The Hollow', (P.meta && P.meta.title) || 'The Hollow', { short: '3D world', ds: '⬇ 3D DS ROM (.nds)' }),
-            el('button', { class: 'alt', onclick: () => download('hollow_content.json', JSON.stringify(NRHollow.content(P), null, 1), 'application/json') }, '⬇ Export content'),
-            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { C = NRHollow.set(P, JSON.parse(await f.text())); dirty = true; renderAll(); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import content'),
-            el('button', { class: 'alt', onclick: () => { if (!confirm('Reset The Hollow to the shipped areas, rivals and sigils?')) return; C = NRHollow.reset(P); dirty = true; renderAll(); } }, '↻ Reset'),
-            el('button', { class: 'alt', title: 'Walk the gates in order and prove the campaign can be finished', onclick: () => { const r = NRHollow.simulate(C); notify(r.ok ? 'Win path exists: ' + r.steps.length + ' steps, all ' + r.objectives + ' objectives, final rival beaten (' + r.state.sigils.join(', ') + ').' : 'No win path: ' + (r.stuck[0] ? r.stuck[0].name + ' needs ' + JSON.stringify(r.stuck[0].needs) : 'the final rival is unreachable')); } }, '✅ Test win path')),
+            ...g3CampaignButtons(() => { C = NRNorthMemphis.set(P, C); return NRNorthMemphis.level(C); }, 'North Memphis', (P.meta && P.meta.title) || 'North Memphis', { short: '3D world', ds: '⬇ 3D DS ROM (.nds)' }),
+            el('button', { class: 'alt', onclick: () => download('north_memphis_content.json', JSON.stringify(NRNorthMemphis.content(P), null, 1), 'application/json') }, '⬇ Export content'),
+            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { C = NRNorthMemphis.set(P, JSON.parse(await f.text())); dirty = true; renderAll(); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import content'),
+            el('button', { class: 'alt', onclick: () => { if (!confirm('Reset North Memphis to the shipped areas, rivals and sigils?')) return; C = NRNorthMemphis.reset(P); dirty = true; renderAll(); } }, '↻ Reset'),
+            el('button', { class: 'alt', title: 'Walk the gates in order and prove the campaign can be finished', onclick: () => { const r = NRNorthMemphis.simulate(C); notify(r.ok ? 'Win path exists: ' + r.steps.length + ' steps, all ' + r.objectives + ' objectives, final rival beaten (' + r.state.sigils.join(', ') + ').' : 'No win path: ' + (r.stuck[0] ? r.stuck[0].name + ' needs ' + JSON.stringify(r.stuck[0].needs) : 'the final rival is unreachable')); } }, '✅ Test win path')),
         el('p', { class: 'hint' }, 'The 3D ROM takes the world from the prebuilt world3d engine (data-only): buildings and props are boxes, people are NPC characters. It is the whole map you walk, not a menu.'),
+        el('p', { class: 'hint' }, 'Story campaign: the lore-based open-world story game, THE EIGHTH PRESSING, is the separate DS ROM Memphis Sigil - North Memphis (engine ds/engine/northmemphis, artifact ds/artifacts/memphis_sigil/north_memphis.nds): four real North Memphis districts (Smokey City, Frayser, Raleigh, Hyde Park), four crews, D-Ray\'s eight tapes, six relics and the story cards on the bottom screen. The story uses the 2017 4chan /x/ Memphis rap sigil legend and real 1990s Memphis rap history (Juicy J, DJ Paul, Crunchy Black, Tommy Wright III, Children of the Corn, Evil Pimp), and debunks the curse. This panel builds the music-career North Memphis map (areas, rivals, sigils) on the world3d sandbox engine.'),
         el('details', { open: '' }, el('summary', {}, 'Areas (' + C.areas.length + ')'), areasBox),
         el('details', { open: '' }, el('summary', {}, 'Rivals (' + C.rivals.length + ')'), rivalsBox),
         el('details', {}, el('summary', {}, 'Sigils (' + C.sigils.length + ')'), sigBox));

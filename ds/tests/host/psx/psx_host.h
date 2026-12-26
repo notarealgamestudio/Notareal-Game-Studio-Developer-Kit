@@ -16,6 +16,9 @@ typedef struct { unsigned int pad; RECT clip; short ofs[2]; RECT tw; unsigned in
 
 typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; } P_TAG;
 typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2, x3, y3; } POLY_F4;
+typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2, x3, y3; unsigned char r1, g1, b1, r2, g2, b2, r3, g3, b3; } POLY_G4;
+typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; short x0, y0, x1, y1, w, h; } TILE;
+typedef struct { short vx, vy; } DVECTOR;
 typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2; } POLY_F3;
 typedef struct { unsigned int tag; unsigned char r0, g0, b0, code;
                  short x0, y0, u0, v0, clut, x1, y1, u1, v1, tpage, x2, y2, u2, v2, pad2, x3, y3, u3, v3, pad3; } POLY_FT4;
@@ -27,7 +30,7 @@ typedef struct { unsigned int tag; unsigned char r0, g0, b0, code; short x, y, u
 typedef struct { short vx, vy, vz, pad; } SVECTOR;
 typedef struct { short m[3][3]; int t[3]; } MATRIX;
 
-typedef struct { unsigned char stat, type; unsigned short btn; } PADTYPE;
+typedef struct { unsigned char stat, type; unsigned short btn; unsigned char ls_x; } PADTYPE;
 #define PAD_SELECT 0x0001
 #define PAD_L3 0x0002
 #define PAD_R3 0x0004
@@ -60,7 +63,7 @@ static void PutDispEnv(void *e) { (void)e; }
 static void PutDrawEnv(void *e) { (void)e; }
 static void SetDispMask(int m) { (void)m; }
 /* every frame ends here, so this is where the collected HUD text becomes the frame's text for the test */
-static void DrawOTag(void *p) { (void)p; memcpy(host_last_hud, host_hud, sizeof host_last_hud); host_hud[0] = 0; }
+static void DrawOTag(void *p) { (void)p; if (host_hud[0]) { memcpy(host_last_hud, host_hud, sizeof host_last_hud); host_hud[0] = 0; } }
 static void ClearOTagR(unsigned int *ot, int n) { memset(ot, 0, (size_t)n * 4); }
 static void addPrim(void *ot, void *p) { (void)ot; (void)p; host_ot_prims++; }
 static void LoadImage(RECT *r, unsigned int *d) { (void)r; (void)d; }
@@ -68,6 +71,16 @@ static void SetDefDispEnv(DISPENV *e, int x, int y, int w, int h) { memset(e, 0,
 static void SetDefDrawEnv(DRAWENV *e, int x, int y, int w, int h) { memset(e, 0, sizeof *e); e->clip.x = (short)x; e->clip.y = (short)y; e->clip.w = (unsigned short)w; e->clip.h = (unsigned short)h; }
 #define setRGB0(p, r, g, b) do { (p)->r0 = (unsigned char)(r); (p)->g0 = (unsigned char)(g); (p)->b0 = (unsigned char)(b); } while (0)
 #define setPolyF4(p) memset((p), 0, sizeof(POLY_F4))
+#define setPolyG4(p) memset((p), 0, sizeof(POLY_G4))
+#define setTile(p) memset((p), 0, sizeof(TILE))
+#define setSemiTrans(p, v) do { (void)(p); (void)(v); } while (0)
+#define setXY0(p, a, b) do { (p)->x0 = (short)(a); (p)->y0 = (short)(b); } while (0)
+#define setWH(p, a, b) do { (p)->w = (short)(a); (p)->h = (short)(b); } while (0)
+#define setXY4(p, a, b, c, d, e, f, g, h) do { (p)->x0 = (short)(a); (p)->y0 = (short)(b); (p)->x1 = (short)(c); (p)->y1 = (short)(d); \
+    (p)->x2 = (short)(e); (p)->y2 = (short)(f); (p)->x3 = (short)(g); (p)->y3 = (short)(h); } while (0)
+#define setRGB1(p, r, g, b) do { (p)->r1 = (unsigned char)(r); (p)->g1 = (unsigned char)(g); (p)->b1 = (unsigned char)(b); } while (0)
+#define setRGB2(p, r, g, b) do { (p)->r2 = (unsigned char)(r); (p)->g2 = (unsigned char)(g); (p)->b2 = (unsigned char)(b); } while (0)
+#define setRGB3(p, r, g, b) do { (p)->r3 = (unsigned char)(r); (p)->g3 = (unsigned char)(g); (p)->b3 = (unsigned char)(b); } while (0)
 #define setPolyF3(p) memset((p), 0, sizeof(POLY_F3))
 #define setPolyFT4(p) memset((p), 0, sizeof(POLY_FT4))
 #define setPolyFT3(p) memset((p), 0, sizeof(POLY_FT3))
@@ -103,9 +116,11 @@ static void gte_ldv3(const SVECTOR *a, const SVECTOR *b, const SVECTOR *c) { (vo
 static void gte_rtps(void) { }
 static void gte_rtpt(void) { }
 static void gte_nop(void) { }
+static void gte_nclip(void) { }
+static void gte_stopz(int *z) { *z = 1; }
 static void gte_stsz(int *z) { *z = 100; }
 static void gte_stsz3(int *a, int *b, int *c) { *a = 100; *b = 100; *c = 100; }
-static void gte_stsxy(short *xy) { xy[0] = 120; xy[1] = 110; }
+static void gte_stsxy(void *xy) { short *p = (short *)xy; p[0] = 120; p[1] = 110; }
 static void gte_stsxy3(short *a, short *b, short *c) { a[0] = 100; a[1] = 100; b[0] = 150; b[1] = 100; c[0] = 100; c[1] = 150; }
 
 /* ---- pad: the test writes the raw pad words, the engine's own read_pad() decodes them ---- */
@@ -113,4 +128,54 @@ static void InitPAD(void *a, int la, void *b, int lb) { (void)a; (void)la; (void
 static void StartPAD(void) { }
 static void ChangeClearPAD(int v) { (void)v; }
 
+/* ---- SPU: stand-in registers and no-op sound calls (the engine only needs the calls to compile) ---- */
+#define SPU_TRANSFER_BY_DMA 0
+#define SPU_TRANSFER_WAIT 1
+#define SPU_MASTER_VOL_L host_spu_master_l
+#define SPU_MASTER_VOL_R host_spu_master_r
+#define SPU_CH_FREQ(ch) host_spu_freq[(ch) & 31]
+#define SPU_CH_ADDR(ch) host_spu_addr[(ch) & 31]
+#define SPU_CH_VOL_L(ch) host_spu_vol_l[(ch) & 31]
+#define SPU_CH_VOL_R(ch) host_spu_vol_r[(ch) & 31]
+#define SPU_CH_ADSR1(ch) host_spu_adsr1[(ch) & 31]
+#define SPU_CH_ADSR2(ch) host_spu_adsr2[(ch) & 31]
+static unsigned short host_spu_master_l, host_spu_master_r, host_spu_freq[32], host_spu_addr[32], host_spu_vol_l[32], host_spu_vol_r[32], host_spu_adsr1[32], host_spu_adsr2[32];
+static void SpuInit(void) { }
+static void SpuSetTransferMode(int m) { (void)m; }
+static void SpuSetTransferStartAddr(int a) { (void)a; }
+static int host_spu_keyon_n, host_spu_keyoff_n, host_spu_write_n;
+static void SpuSetCommonMasterVolume(short l, short r) { host_spu_master_l = (unsigned short)l; host_spu_master_r = (unsigned short)r; }
+static void SpuWrite(const void *d, int n) { (void)d; host_spu_write_n += n; }
+static void SpuIsTransferCompleted(int m) { (void)m; }
+static void SpuSetKey(int on, int mask) { (void)mask; if (on) host_spu_keyon_n++; else host_spu_keyoff_n++; }
+static int getSPUAddr(int a) { return a; }
+static int getSPUSampleRate(int r) { return r; }
+
+/* ---- CD-ROM: the test's host_cd_file(name, &size) gives the stand-in blob for a disc file ---- */
+typedef struct { int pos; char name[16]; int size; } CdlFILE;
+typedef int CdlCommand;
+#define CdlSetloc 0x02
+#define CdlModeSpeed 0x80
+static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) { (void)cmd; (void)param; (void)res; return 1; }
+static void *(*host_cd_file)(const char *name, int *size);
+static const void *host_cd_data; static int host_cd_left;
+static int CdInit(void) { return 1; }
+static CdlFILE *CdSearchFile(CdlFILE *f, const char *name) {
+    int sz = 0; void *d = 0;
+    if (name && name[0] == '\\') name++;
+    if (host_cd_file) d = host_cd_file(name, &sz);
+    if (!d) return 0;
+    host_cd_data = d; host_cd_left = sz;
+    memset(f, 0, sizeof *f); f->size = sz;
+    return f;
+}
+static int CdRead(int sectors, unsigned int *buf, int mode) {
+    int n = sectors * 2048; (void)mode;
+    if (n > host_cd_left) n = host_cd_left;
+    if (host_cd_data && buf) memcpy(buf, host_cd_data, (size_t)n);
+    host_cd_data = 0; host_cd_left = 0;
+    return 1;
+}
+static int CdReadSync(int mode, unsigned char *res) { (void)mode; (void)res; return 0; }
 #endif
+#define NR_HOST 1

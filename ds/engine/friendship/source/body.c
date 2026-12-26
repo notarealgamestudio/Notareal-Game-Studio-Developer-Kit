@@ -10,25 +10,25 @@ static float XS = 1, ZS = 1;
 // Cel materials: every u16 colour used by a look lives in a fixed slot of the look's 16x16 material atlas
 // (2x2 px blocks, texel (k&7)*2+1, (k>>3)*2+1). mat_col() selects the block; the shader turns the light into a
 // toon band index (DIFAMB white/dark), and the texture multiplies the band by the block colour.
-u16 look_mat[64];
+u16 look_mat[16];
 int look_mat_tex;
+static const u16 EARR[4] = { RGB15(31, 26, 10), RGB15(31, 30, 29), RGB15(31, 16, 24), RGB15(10, 26, 26) };
+static const u16 NAIL[5] = { RGB15(31, 26, 12), RGB15(31, 30, 29), RGB15(31, 15, 23), RGB15(10, 27, 27), RGB15(3, 3, 5) };
 void look_mat_setup(const Look *lk)
 {
-    static const u16 EARR[4] = { RGB15(31, 26, 10), RGB15(31, 30, 29), RGB15(31, 16, 24), RGB15(10, 26, 26) };
-    static const u16 NAIL[5] = { RGB15(31, 26, 12), RGB15(31, 30, 29), RGB15(31, 15, 23), RGB15(10, 27, 27), RGB15(3, 3, 5) };
     memset(look_mat, 0, sizeof look_mat);
     look_mat[0] = lk->skin; look_mat[1] = lk->hair; look_mat[2] = lk->hair2; look_mat[3] = lk->top; look_mat[4] = lk->pants;
     look_mat[5] = lk->boots; look_mat[6] = lk->accent; look_mat[7] = lk->eyes; look_mat[8] = RGB15(31, 31, 31);
-    for (int i = 0; i < 4; i++) look_mat[9 + i] = EARR[i];
-    for (int i = 0; i < 5; i++) look_mat[13 + i] = NAIL[i];
-    look_mat[18] = lk->wrist1; look_mat[19] = lk->wrist2 ? lk->wrist2 : lk->wrist1;
+    look_mat[9] = lk->earrings ? EARR[(lk->earrings - 1) & 3] : 0;
+    look_mat[10] = lk->nails ? NAIL[(lk->nails - 1) % 5] : 0;
+    look_mat[11] = lk->wrist1; look_mat[12] = lk->wrist2 ? lk->wrist2 : lk->wrist1;
 }
 static u8 mat_u = 1, mat_v = 1;
 static void mat_col(u16 c)
 {
     int k = 0;
-    while (k < 20 && look_mat[k] != c) k++;
-    if (k >= 20) k = 0;
+    while (k < 13 && look_mat[k] != c) k++;
+    if (k >= 13) k = 0;
     mat_u = (u8)((k & 7) * 2 + 1); mat_v = (u8)((k >> 3) * 2 + 1);
     DIFAMB(RGB15(31, 31, 31), RGB15(9, 9, 12));
     BIND(look_mat_tex);
@@ -178,9 +178,16 @@ static void head(const Look *lk)
     default: break;
     }
     XS = xs; ZS = zs;
+    if (lk->accessory == 1) {                            // hair bow in the person's accent colour
+        lbox(-0.140f, 0.225f, 0.010f, -0.018f, 0.310f, 0.080f, lk->accent);
+        lbox(0.018f, 0.225f, 0.010f, 0.140f, 0.310f, 0.080f, lk->accent);
+        lbox(-0.026f, 0.238f, 0.028f, 0.026f, 0.298f, 0.088f, lk->accent);
+    } else if (lk->accessory == 2) {                     // bright cap
+        lbox(-0.108f, 0.238f, -0.080f, 0.108f, 0.302f, 0.072f, lk->accent);
+        lbox(-0.088f, 0.230f, 0.060f, 0.088f, 0.252f, 0.155f, lk->accent);
+    }
     if (lk->earrings) {                                  // gold, pearl, pink or teal drops on both ears
-        static const u16 EC[4] = { RGB15(31, 26, 10), RGB15(31, 30, 29), RGB15(31, 16, 24), RGB15(10, 26, 26) };
-        u16 ec = EC[(lk->earrings - 1) & 3];
+        u16 ec = EARR[(lk->earrings - 1) & 3];
         lbox(-0.108f, 0.070f, 0.000f, -0.086f, 0.125f, 0.036f, ec);
         lbox(0.086f, 0.070f, 0.000f, 0.108f, 0.125f, 0.036f, ec);
     }
@@ -229,7 +236,7 @@ static void torso_build(Look *lk, const u32 **dl)
               lbox(-0.10f, 0.38f, 0.07f, -0.06f, 0.53f, 0.126f, lk->pants); lbox(0.06f, 0.38f, 0.07f, 0.10f, 0.53f, 0.126f, lk->pants);
               lbox(-0.105f, 0.36f, 0.12f, -0.07f, 0.395f, 0.134f, lk->accent); lbox(0.07f, 0.36f, 0.12f, 0.105f, 0.395f, 0.134f, lk->accent);
           }
-      } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !lk->club && !LOD)
+      } else if (lk->accent != lk->top && !lk->stripes && !lk->vest && !lk->club && (!LOD || LOD == 2))
           lbox(-0.07f, 0.30f, f ? 0.125f : 0.112f, 0.07f, 0.40f, f ? 0.14f : 0.126f, lk->accent);
       lathe(f ? NF : NK, 2, lk->skin, 1); }
     dl[DL_TORSO] = rec_end();
@@ -289,8 +296,7 @@ static void build_parts(Look *lk, const u32 **dl)
       if (LOD != 2) {
           lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin);
           if (lk->nails) {                                      // painted nails: gold, pearl, pink, teal or black tips
-              static const u16 NC[5] = { RGB15(31, 26, 12), RGB15(31, 30, 29), RGB15(31, 15, 23), RGB15(10, 27, 27), RGB15(3, 3, 5) };
-              lbox(-0.034f * as, -0.372f, -0.020f, 0.034f * as, -0.352f, 0.044f, NC[(lk->nails - 1) % 5]);
+              lbox(-0.034f * as, -0.372f, -0.020f, 0.034f * as, -0.352f, 0.044f, NAIL[(lk->nails - 1) % 5]);
           }
           if (lk->wrist1) {                                     // the gifted bracelet, two bead-coloured bands at the wrist
               lbox(-0.050f * as, -0.315f, -0.050f, 0.050f * as, -0.292f, 0.050f, lk->wrist1);

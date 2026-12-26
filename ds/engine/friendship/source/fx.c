@@ -21,6 +21,10 @@
 #define FX_SHIM_MAP   ((vu16 *)0x0600F800)
 
 int fx_toon_tex = 0;                  // replaced by the real id in fx_init
+const s8 fx_sin[64] = { 0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 118, 122, 125, 127,
+                        127, 127, 125, 122, 118, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12,
+                        0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -118, -122, -125, -127,
+                        -127, -127, -125, -122, -118, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12 };
 static int env_tex = 0;
 static u16 toon_pal[256] ALIGN(4);
 static u8 toon_texels[64 * 64] ALIGN(4);
@@ -266,9 +270,13 @@ void fx_shimmer(int enable, int frame, int yscroll)
     }
     REG_DISPCNT |= DISPLAY_BG1_ACTIVE;
     REG_BG1VOFS = (u16)(yscroll & 255);
+    // Integer sine table (1/64 turn, 16.16 phase): the two waves cost 384 table lookups instead of 384 sinf() calls
+    // on the 67 MHz ARM9 (soft-float), which was a large slice of the frame in town and in the creator.
+    u32 f1 = (u32)frame * 60082u, f2 = (u32)frame * (0u - 86785u);
     for (int y = 0; y < 192; y++) {
-        float w = 6.0f * sinf(y * 0.170f + frame * 0.090f) + 3.0f * sinf(y * 0.410f - frame * 0.130f);
-        hdma_stage[y] = (u16)((int)(w + 8.5f) & 255);     // horizontal shift per scanline: waves the glints sideways
+        int s1 = fx_sin[((f1 + (u32)y * 113489u) >> 16) & 63];
+        int s2 = fx_sin[((f2 + (u32)y * 273708u) >> 16) & 63];
+        hdma_stage[y] = (u16)(((6 * s1 + 3 * s2 + 1081) >> 7) & 255);   // horizontal shift per scanline
     }
     hdma_on = 1;
     hdma_pend = 1;
@@ -282,10 +290,12 @@ void fx_particles(int count, int frame)
     for (int i = 0; i < 24; i++) {
         if (i >= count) { oamSetHidden(&oamMain, i, true); continue; }
         int sp = 1 + (i % 3);
-        int x = (i * 73 + frame * sp + (int)(sinf(frame * 0.035f + i * 1.7f) * 9.0f)) % 288;
+        int wx = (fx_sin[(((u32)frame * 23365u + (u32)i * 1134890u) >> 16) & 63] * 9) >> 7;
+        int wy = (fx_sin[(((u32)frame * 33379u + (u32)i * 667580u) >> 16) & 63] * 5) >> 7;
+        int x = (i * 73 + frame * sp + wx) % 288;
         if (x < 0) x += 288;
         x -= 16;
-        int y = (i * 47 + frame * (1 + (i & 1)) + (int)(sinf(frame * 0.05f + i) * 5.0f)) % 224;
+        int y = (i * 47 + frame * (1 + (i & 1)) + wy) % 224;
         if (y < 0) y += 224;
         y -= 16;
         int petal = (i % 5) == 4;
@@ -298,9 +308,8 @@ void fx_particles(int count, int frame)
 // ---------------------------------------------------------------------------------------------------- edge colours
 void fx_edge_colors(int frame)
 {
-    float s = sinf(frame * 0.22f);
-    int g1 = 20 + (int)(10.0f * s);                    // pulsing gold (poly ids 8..15)
-    int b2 = 12 + (int)(12.0f * (0.5f + 0.5f * sinf(frame * 0.31f)));   // prompt glow (ids 16..23)
+    int g1 = 20 + ((10 * fx_sin[((u32)frame * 146868u >> 16) & 63]) >> 7);        // pulsing gold (poly ids 8..15)
+    int b2 = 18 + ((6 * fx_sin[((u32)frame * 206950u >> 16) & 63]) >> 7);          // prompt glow (ids 16..23)
     glSetOutlineColor(1, RGB15(31, g1, 2));
     glSetOutlineColor(2, RGB15(31, 22 + (b2 >> 1), b2));
 }
@@ -446,7 +455,7 @@ void fx_beacon(float x, float y, float z, int frame)
     glBindTexture(0, fx_toon_tex);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(FX_ID_PROMPT) | POLY_TOON_HIGHLIGHT);
     glPushMatrix();
-    glTranslatef(x * SC, (y + 0.10f + 0.05f * sinf(frame * 0.12f)) * SC, z * SC);
+    glTranslatef(x * SC, (y + 0.10f + 0.05f * (fx_sin[((u32)frame * 80110u >> 16) & 63] / 127.0f)) * SC, z * SC);
     glRotateY((float)frame * 3.0f);
     glScalef(0.055f, 0.075f, 0.055f);
     {

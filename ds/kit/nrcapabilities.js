@@ -49,7 +49,7 @@
         { id: 'arcade', label: 'Minigames and their content designers', tab: 'arcade', fn: 'arcadeTab', ai: ['set_arcade', 'get_design', 'set_design', 'add_design_item', 'remove_design_item'] },
         { id: 'war_loadout', label: '3D warfare: weapon rack and the two-weapon loadout', tab: 'arcade', fn: 'arcadeTab', ai: ['project_get', 'project_set'] },
         { id: 'war_edit', label: '3D warfare: characters from the cast, weapons, enemies, squads and colours', tab: 'arcade', fn: 'arcadeTab', ai: ['project_get', 'project_set'] },
-        { id: 'sigil', label: 'Sigil Studio + The Hollow 3D world: areas, rivals, sigils, rack', tab: 'sigil', fn: 'sigilTab', ai: ['project_set', 'hollow_content', 'hollow_set', 'hollow_world'] },
+        { id: 'sigil', label: 'Sigil Studio + North Memphis 3D world: areas, rivals, sigils, rack', tab: 'sigil', fn: 'sigilTab', ai: ['project_set', 'hollow_content', 'hollow_set', 'hollow_world'] },
         { id: 'bracelet', label: 'Friendship Town 3D world + bead bench: districts, people, shops, events', tab: 'bracelet', fn: 'braceletTab', ai: ['project_set', 'bracelet_data', 'bracelet_set', 'town_content', 'town_set', 'town_world'] },
         { id: 'godsim', label: 'Cosmos Keeper: stages, upgrades, traits', tab: 'godsim', fn: 'godsimTab', ai: ['project_set'] },
         { id: 'berea', label: 'Berea wasteland RPG: campaign, settlement, quests', tab: 'berea', fn: 'bereaTab', ai: ['berea_validate', 'berea_simulate', 'berea_apply_real', 'berea_build', 'berea_quest_check'] },

@@ -66,6 +66,7 @@ static int title_screen(void)
 {
     int t = 0, sel = 0, has_save = fb_save_exists();
     int n = 1;
+    fb_music(1);                       // hyperpop title loop (continues through the creator)
     while (1) {
         input_scan();
         u32 kd = keys_down();

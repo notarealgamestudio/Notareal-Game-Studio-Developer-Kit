@@ -66,5 +66,6 @@ Allowed states only: `not started`, `in progress`, `implemented (untested)`, `em
 | Sound effects | not started | The music is the only sound |
 | Save file | implemented (untested) | `sv_save`/`sv_load` over card EEPROM; no chip answered in the emulator (see `docs/SAVES.md`) |
 | Save probe waits for the chip and verifies the read-back | emulator-tested (refusal path) | Tune page reads `NO SAVE CHIP (TYPE -1) - THIS RUN ONLY`; the wait and the compare are in `sv_probe`/`sv_save` |
-| Boot inside 2 s, no boot film | emulator-tested | `shots/stevie3d_three_enemies_boot.png` (frame 120 is the plateau) |
+| Boot inside 2 s | emulator-tested | `shots/stevie3d_three_enemies_boot.png` (frame 120 is the plateau) |
+| NOTAREAL logo at start | not started | Owner rule 2026-12-23: every game opens on the NOTAREAL logo (WP-7.165); this ROM goes straight to the title |
 | Frame rate on real hardware | not started | Emulator timing is not a DS measurement |

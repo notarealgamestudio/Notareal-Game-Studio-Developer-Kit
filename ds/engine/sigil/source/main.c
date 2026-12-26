@@ -14,6 +14,7 @@
 #include "synth.h"
 #include "voc.h"
 #include "gear.h"
+#include "keys.h"
 #include "../../../shared/mailbox.h"
 #include "groove_bank.h"
 #include "font_bin.h"
@@ -63,6 +64,7 @@ static Q queue[32];
 static volatile unsigned qw, qr;
 // Memphis gear state: 808 decay (0 SHRT, 1 MID, 2 LONG), roll armed, cowbell scale lock in MEL (0 off, 1 minor, 2 phrygian)
 static int bass_decay = 2, mel_cb;
+static int row_mute, row_solo;   // MIX mute / solo bit masks (live switches, not stored in v4)
 static volatile int roll_on, roll_left, roll_timer, roll_gap, roll_vel;
 static int8_t wavd[80000] __attribute__((aligned(32)));       // Tape Dirt send copy (overdriven + soft clipped)
 static int8_t wavb[2][12000] __attribute__((aligned(32)));    // long-decay 808 variants (short, mid)
@@ -78,7 +80,7 @@ static const uint8_t KIT_SND[4][8] = {
     { S_KICK808,   S_SNARE,  S_CLAP, S_METALHAT, S_OHAT, S_PERC, S_COWBELL, S_BASS808 },
     { S_KICKPUNCH, S_SNARE,  S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_PERC, S_BASS808 }
 };
-static const char *const KIT_NAME[4] = { "GRAVEYARD", "CASSETTE", "HOLLOW", "CLUB" };
+static const char *const KIT_NAME[4] = { "GRAVEYARD", "CASSETTE", "NORTHSIDE", "CLUB" };
 static void kit_apply(int k) { if (k < 0 || k >= MS_KITS) k = 0; P.kit = (uint8_t)k; for (int r = 0; r < 8; r++) P.snd[r] = KIT_SND[k][r]; }
 static int mel_len;
 static void qput(int t, int row, int vel, int semis) { unsigned w = qw; if (w - qr >= 32) return; queue[w & 31] = (Q){ t, row, vel, semis }; qw = w + 1; }
@@ -100,6 +102,7 @@ static void echo_play(int row, int vel, int semis)
 }
 static void fire(int row, int vel, int semis)
 {
+    if ((row_mute >> row) & 1) return; if (row_solo && !((row_solo >> row) & 1)) return;
     int s = P.snd[row]; if (s >= SY_N) s = 0; int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
     int v = vel * P.vol[row] / 127; if (v > 127) v = 127;
     if (row == 7 && P.bassv < 8) { bass_fire(semis, v); flash[row] = 10; return; }
@@ -182,7 +185,7 @@ static void default_project(void)
     const uint8_t sd[8] = { S_KICK808, S_SNARE, S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_RIM, S_BASS808 }; for (int r = 0; r < 8; r++) { P.snd[r] = sd[r]; P.vol[r] = 100; P.pitch[r] = 0; }
     P.vol[0] = 118; P.vol[3] = 80; P.vol[5] = 70; P.vol[7] = 115;
     P.kit = 0; P.melv = 0; P.meloct = 4; memset(P.mel, MS_MEL_REST, sizeof P.mel);
-    P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0; P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send); bass_decay = 2; mel_cb = 0; roll_on = 0;
+    P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0; P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send); bass_decay = 2; mel_cb = 0; roll_on = 0; row_mute = 0; row_solo = 0;
     {   static const uint8_t mel0[16] = { 12, 255, 255, 15, 255, 19, 255, 255, 17, 255, 255, 12, 255, 255, 255, 255 };
         for (int p = 0; p < 2; p++) for (int s2 = 0; s2 < 16; s2++) P.mel[p][s2] = mel0[s2]; }
     static const uint8_t kA[16] = { 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0 }, kB[16] = { 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,1 };
@@ -286,7 +289,7 @@ static void draw_top(void)
         sprintf(b, "STEP %02d", (playing ? vstep : 0) + 1); text(6, 56, b, C_SILV); text(6, 68, playing ? (rec ? "REC" : "PLAY") : "STOP", rec && playing ? C_RED : playing ? C_GOLDH : C_CHAR2);
         text(6, 80, P.songmode ? "SONG" : "LOOP", C_PURPH); if (P.songmode) { sprintf(b, "POS %d/%d", chainpos + 1, P.chainlen); text(6, 92, b, C_PURPH); }
         text(6, 170 - 26, P.name, C_CHAR2);
-        for (int r = 0; r < 8; r++) { int h = flash[r] * 4; rect(238, 34 + r * 18, 12, 14, C_CHAR); rect(238, 34 + r * 18 + 14 - h * 14 / 40, 12, h * 14 / 40, r == 0 ? C_RED : C_GOLD); text(218, 37 + r * 18, SY_SHORT[P.snd[r]], C_CHAR2); }
+        for (int r = 0; r < 8; r++) { int h = flash[r] * 4; rect(238, 34 + r * 18, 12, 14, C_CHAR); rect(238, 34 + r * 18 + 14 - h * 14 / 40, 12, h * 14 / 40, r == 0 ? C_RED : C_GOLD); int mu = (row_mute >> r) & 1; text(218, 37 + r * 18, SY_SHORT[P.snd[r]], mu ? C_RED : ((row_solo >> r) & 1) ? C_GOLDH : C_CHAR2); if (mu) rect(238, 34 + r * 18, 12, 14, C_CHAR2); }
         int cur = playing ? vstep : -1, pp = playing ? vpat : editpat;
         int ns = gear_steps(P.grid_mode), sx = P.grid_mode ? 17 : 13;
         for (int i = 0; i < ns; i++) { int on = 0; for (int r = 0; r < 8; r++) if (P.pat[pp][r][i]) on = 1; rect(24 + i * sx, 170, 10, 8, i == cur ? C_GOLDH : on ? C_PURPH : C_CHAR); if (!P.grid_mode ? !(i & 3) : !(i % 3)) rect(24 + i * sx, 180, 10, 2, C_GOLD); }
@@ -305,7 +308,7 @@ static int tape_fx;                                          // 0 CLEAN, 1 WARM,
 static const char *TAPE_NAMES[5] = { "CLEAN", "WARM", "WORN", "RADIO", "DEAD" };
 enum { SG_GRAVE = 1, SG_EYE = 2, SG_SIX = 4, SG_CANDLE = 8, SG_SERP = 16, SG_DEAD = 32 };
 typedef struct { uint8_t day, week, battles, gigs, hollow, sigils, beaten; uint16_t cash, respect; } Prog;
-static Prog pg; static int career;                          // career = playing through The Hollow (sigils lock sounds); FREE STUDIO has everything
+static Prog pg; static int career;                          // career = playing through the North Memphis career (sigils lock sounds); FREE STUDIO has everything
 static int ok_bit(int bit) { return !career || !bit || (pg.sigils & bit); }
 static int key_lock(int v) { static const uint8_t L[12] = { 0, 0, 0, 0, 0, SG_CANDLE, SG_EYE, SG_DEAD, 0, 0, 0, SG_SERP }; return L[v]; }
 static int bass_lock(int v) { static const uint8_t L[8] = { 0, 0, 0, 0, 0, SG_GRAVE, SG_SERP, SG_GRAVE }; return L[v]; }
@@ -376,7 +379,7 @@ static void tape_bottom(int top)
     if (button(126, top + 74, 62, 14, P.screwed_speed == 0 ? "SPD 100" : P.screwed_speed == 1 ? "SPD 85" : "SPD 75", P.screwed_speed != 0, 0))
     {   P.screwed_speed = (uint8_t)((P.screwed_speed + 1) % 3); seq_timer(); say(P.screwed_speed == 0 ? "SPEED 100%" : P.screwed_speed == 1 ? "SCREWED 85%" : "SCREWED 75%"); }
     for (int i = 0; i < 5; i++) if (button(3 + i * 49, top + 90, 47, 15, (i >= 3 && !ok_bit(SG_DEAD)) ? "LOCK" : TAPE_NAMES[i], tape_fx == i, 0)) { if (i >= 3 && !ok_bit(SG_DEAD)) say("NEEDS DEAD FREQUENCY"); else { tape_apply(i); say(TAPE_NAMES[i]); } }
-    if (filled >= 6) { text(4, top + 108, "MIXTAPE COMPLETE", C_GOLDH); if (!mix_done_shown) { mix_done_shown = 1; say("THE HOLLOW UNLOCKED"); } } else { sprintf(b, "SAVE %d MORE TO UNLOCK", 6 - filled); text(4, top + 108, b, C_SILV); }
+            if (filled >= 6) { text(4, top + 108, "MIXTAPE COMPLETE", C_GOLDH); if (!mix_done_shown) { mix_done_shown = 1; say("NORTH MEMPHIS UNLOCKED"); } } else { sprintf(b, "SAVE %d MORE TO UNLOCK", 6 - filled); text(4, top + 108, b, C_SILV); }
     text(4, top + 118, msg, C_GOLDH);
 }
 
@@ -578,24 +581,10 @@ static void voc_bottom(int top)
 static int8_t kw[20][KW] __attribute__((aligned(32)));
 static int8_t bw[12 * BN] __attribute__((aligned(32)));
 static const char *const KEY_NAME[12] = { "MINOR PIANO", "HAUNTED ORGAN", "CHOIR PAD", "COLD STRINGS", "DETUNED BELLS", "BLACK CANDLE", "CHAPEL CHOIR", "RADIO GHOST", "CHURCH ORGAN", "VINYL KEYS", "FOG PAD", "FUNK CLAV" };
-static const char *const BASSV_NAME[8] = { "SUB 808", "BLACK BASS", "REVEREND DRONE", "CASSETTE WOBBLE", "HOLLOW SQUARE", "DISTORTED LOW", "SERPENT FUNK", "GRAVEYARD GROWL" };
+static const char *const BASSV_NAME[8] = { "SUB 808", "BLACK BASS", "REVEREND DRONE", "CASSETTE WOBBLE", "NORTH SQUARE", "DISTORTED LOW", "SERPENT FUNK", "GRAVEYARD GROWL" };
 static const char *const BONE_NAME[12] = { "CRACKLE", "RADIO", "CHOIR HIT", "BELL TOLL", "TAPE STOP", "DOOR CREAK", "WHISPER", "ORGAN STAB", "HORROR DRONE", "CANDLE HISS", "GHOST VOX", "CHAIN" };
-static const uint8_t KH[20][8] = {
-    { 100, 50, 30, 20, 10, 6, 3, 2 }, { 100, 80, 60, 0, 40, 0, 0, 20 }, { 100, 30, 60, 20, 25, 10, 10, 5 }, { 100, 70, 55, 45, 35, 25, 18, 10 }, { 100, 0, 0, 60, 0, 0, 45, 35 }, { 100, 40, 10, 0, 0, 0, 0, 0 },
-    { 80, 100, 50, 30, 15, 0, 10, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0 }, { 100, 100, 0, 50, 0, 30, 0, 0 }, { 100, 15, 40, 5, 12, 0, 3, 0 }, { 100, 60, 0, 25, 0, 10, 0, 0 }, { 60, 100, 70, 90, 50, 40, 30, 20 },
-    { 100, 0, 0, 0, 0, 0, 0, 0 }, { 100, 50, 33, 25, 20, 16, 14, 12 }, { 100, 60, 0, 0, 0, 0, 0, 0 }, { 100, 0, 50, 0, 30, 0, 20, 0 }, { 100, 0, 33, 0, 20, 0, 14, 0 }, { 100, 50, 33, 25, 20, 16, 14, 12 }, { 100, 70, 90, 40, 50, 20, 25, 10 }, { 100, 80, 70, 60, 50, 40, 40, 30 } };
 static void keys_init(void)
-{   SyRng r = { 0x51C0FFEEu };
-    for (int v = 0; v < 20; v++)
-    {   int sw = 0, mx = 1, tmp[KW]; for (int h = 0; h < 8; h++) sw += KH[v][h]; int lp = 0;
-        for (int i = 0; i < KW; i++)
-        {   int a = 0;
-            if (sw) { for (int h = 0; h < 8; h++) if (KH[v][h]) a += KH[v][h] * (sy_osc((uint32_t)(i * (h + 1)) << 25) >> 4); a = a / sw; }
-            else { int n = sy_noise(&r) >> 1; lp += (n - lp) >> 2; a = lp >> 1; }
-            if (v == 17 || v == 19) a = a * 3;
-            tmp[i] = a; if (a > mx) mx = a; if (-a > mx) mx = -a; }
-        for (int i = 0; i < KW; i++) { int o = tmp[i] * 110 / mx; kw[v][i] = (int8_t)(o > 127 ? 127 : o < -128 ? -128 : o); }
-    }
+{   keys_build(kw);
     for (int id = 0; id < 12; id++)
     {   SyRng q = { 0xB0E5u + id * 7919u }; uint32_t p1 = 0, p2 = 0; int lp = 0, px = 0, e = 32767; int8_t *o = bw + id * BN;
         for (int i = 0; i < BN; i++)
@@ -644,7 +633,7 @@ static void mel_fire(int m)
 {
     int spd = gear_speed_pct(P.screwed_speed);
     if (mel_cb) { int hz = sy_rate(m - 60) * spd / 100; if (hz < 200) hz = 200; snd_sample_ch(9, wav + wavoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, 105, 74, 0); mel_len = 40; return; }
-    int v = P.melv > 11 ? 0 : P.melv; snd_sample_ch(9, kw[v], KW, 0, key_hz(m) * spd / 100, 105, 74, 0); mel_len = 22;
+    int v = P.melv > 11 ? 0 : P.melv; snd_sample_ch(9, kw[v], KW, 0, key_hz(m) * spd / 100, 105, 74, 1); mel_len = 22;   // loop the 128-sample cycle until mel_len stops it
 }
 static void keys_stop(void) { if (keyhold >= 0) { kenv_on = 0; kenv_rel = 8; keyhold = -1; } }
 static void keys_bottom(int top)
@@ -661,7 +650,7 @@ static void keys_bottom(int top)
     if (button(3, top + 17, 22, 13, "<", 0, 1)) { keys_stop(); *vs = (*vs + n - 1) % n; } if (button(231, top + 17, 22, 13, ">", 0, 1)) { keys_stop(); *vs = (*vs + 1) % n; }
     textc(128, top + 20, v ? BASSV_NAME[*vs] : KEY_NAME[*vs], C_GOLDH);
     { int lk = kmode ? bass_lock(*vs) : key_lock(*vs);
-      if (!ok_bit(lk)) { keys_stop(); text(8, top + 44, "LOCKED - WIN THE SIGIL:", C_RED); text(8, top + 58, lk == SG_GRAVE ? "GRAVE MARK" : lk == SG_EYE ? "HOLLOW EYE" : lk == SG_CANDLE ? "BLACK CANDLE" : lk == SG_SERP ? "SERPENT GROOVE" : "DEAD FREQUENCY", C_GOLDH); return; } }
+      if (!ok_bit(lk)) { keys_stop(); text(8, top + 44, "LOCKED - WIN THE SIGIL:", C_RED); text(8, top + 58, lk == SG_GRAVE ? "GRAVE MARK" : lk == SG_EYE ? "RED EYE" : lk == SG_CANDLE ? "BLACK CANDLE" : lk == SG_SERP ? "SERPENT GROOVE" : "DEAD FREQUENCY", C_GOLDH); return; } }
     int ky = top + 34, kh = 58; int cur = -1;
     for (int i = 0; i < 8; i++) { int x = 4 + i * 31, on = (keyhold == WKEY[i]); rect(x, ky, 30, kh, on ? C_GOLD : C_SILV); frame(x, ky, 30, kh, C_CHAR); }
     for (int j = 0; j < 5; j++) { int x = 4 + BKEY_AT[j] * 31 - 9, on = (keyhold == BKEY_SEMI[j]); rect(x, ky, 18, 34, on ? C_GOLDH : C_BLK); frame(x, ky, 18, 34, C_CHAR2); }
@@ -721,16 +710,19 @@ static void mix_bottom(int top)
     text(169, top + 2, "808 DEC", C_SILV);
     for (int i = 0; i < 8; i++)
     {   int y = top + 14 + i * 13, v = P.vol[i]; int d = gear_send_dirt(P.row_fx_send[i]), e = gear_send_echo(P.row_fx_send[i]);
-        text(2, y + 2, SY_SHORT[P.snd[i]], C_SILV);
-        rect(32, y, 70, 11, C_CHAR); frame(32, y, 70, 11, C_PURP); rect(33, y + 1, 68 * v / 127, 9, i == 7 ? C_RED : C_GOLD);
-        if (pheld && hit(32, y, 70, 11, tx_, ty_)) { int nv = (tx_ - 32) * 127 / 68; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }
-        rect(106, y, 44, 11, C_CHAR); frame(106, y, 44, 11, C_PURP); if (d) rect(107, y + 1, 42 * d / 15, 9, C_RED);
-        if (pheld && hit(106, y, 44, 11, tx_, ty_)) { int nd = (tx_ - 106) * 16 / 44; if (nd > 15) nd = 15; P.row_fx_send[i] = (uint8_t)((nd << 4) | e); }
-        rect(154, y, 44, 11, C_CHAR); frame(154, y, 44, 11, C_PURP); if (e) rect(155, y + 1, 42 * e / 15, 9, C_GOLD);
-        if (pheld && hit(154, y, 44, 11, tx_, ty_)) { int ne = (tx_ - 154) * 16 / 44; if (ne > 15) ne = 15; P.row_fx_send[i] = (uint8_t)((d << 4) | ne); }
-        sprintf(b, "D%d E%d", d, e); text(202, y + 2, b, C_SILV);
+        int muted = (row_mute >> i) & 1, solo = (row_solo >> i) & 1;
+        text(2, y + 2, SY_SHORT[P.snd[i]], muted ? C_CHAR2 : C_SILV);
+        rect(34, y, 54, 11, C_CHAR); frame(34, y, 54, 11, C_PURP); rect(35, y + 1, 52 * v / 127, 9, muted ? C_CHAR2 : i == 7 ? C_RED : C_GOLD);
+        if (pheld && hit(34, y, 54, 11, tx_, ty_)) { int nv = (tx_ - 34) * 127 / 52; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }
+        rect(90, y, 32, 11, C_CHAR); frame(90, y, 32, 11, C_PURP); if (d) rect(91, y + 1, 30 * d / 15, 9, C_RED);
+        if (pheld && hit(90, y, 32, 11, tx_, ty_)) { int nd = (tx_ - 90) * 16 / 32; if (nd > 15) nd = 15; P.row_fx_send[i] = (uint8_t)((nd << 4) | e); }
+        rect(124, y, 32, 11, C_CHAR); frame(124, y, 32, 11, C_PURP); if (e) rect(125, y + 1, 30 * e / 15, 9, C_GOLD);
+        if (pheld && hit(124, y, 32, 11, tx_, ty_)) { int ne = (tx_ - 124) * 16 / 32; if (ne > 15) ne = 15; P.row_fx_send[i] = (uint8_t)((d << 4) | ne); }
+        if (button(158, y, 20, 11, "M", muted, 0)) { row_mute ^= 1 << i; say(muted ? "ROW UNMUTED" : "ROW MUTED"); }
+        if (button(180, y, 20, 11, "S", solo, 0)) { row_solo ^= 1 << i; say(solo ? "SOLO OFF" : "ROW SOLO"); }
+        sprintf(b, "D%d E%d", d, e); text(204, y + 2, b, C_SILV);
     }
-    text(3, 137, "DRAG LEVEL / DIRT / ECHO", C_CHAR2);
+    text(3, 137, "LEVEL/DIRT/ECHO M=MUTE S=SOLO", C_CHAR2);
 }
 
 // ---------------------------------------------------------------- track naming for the six mixtape slots (rename applies to the saved track too)
@@ -843,7 +835,7 @@ static void studio_bottom(void)
         if (button(3, top + 66, 60, 18, "SAVE", 0, 0)) { int r = save_slot(slot); say(r == 0 ? "SAVED TO SD" : r == 1 ? "SAVED TO RAM SLOT" : r == 3 ? "VERIFY FAILED" : "SD WRITE ERROR"); }
         if (button(66, top + 66, 60, 18, "LOAD", 0, 0)) { int r = load_slot(slot); say(r == 0 ? "LOADED FROM SD" : r == 1 ? "LOADED FROM RAM" : r == 4 ? "RECOVERED FROM BAK" : "NOTHING IN SLOT"); if (r != 9) { seq_timer(); } }
         if (button(129, top + 66, 60, 18, "NEW", 0, 0)) { transport_play(0); default_project(); gear_refresh(); seq_timer(); say("NEW PROJECT"); }
-        if (button(192, top + 66, 60, 18, career ? "HOLLOW" : "MENU", 0, 0)) { transport_play(0); if (career) { scene = SC_HOLLOW; hsub = 0; } else scene = SC_MENU; }
+        if (button(192, top + 66, 60, 18, career ? "CAREER" : "MENU", 0, 0)) { transport_play(0); if (career) { scene = SC_HOLLOW; hsub = 0; } else scene = SC_MENU; }
         text(4, top + 92, msg, C_GOLDH); text(4, top + 106, "FAT:/MEMPHIS_SIGIL/PROJECTS", C_CHAR2);
     }
     // transport
@@ -860,10 +852,10 @@ static void studio_bottom(void)
     if (button(224, 171, 28, 19, "RND", 0, 0)) rand_pattern(editpat);
 }
 
-// ---------------------------------------------------------------- THE HOLLOW: rivals, beat battles, club gigs, sigils (progress saved on SD, RAM copy as fallback)
+// ---------------------------------------------------------------- NORTH MEMPHIS: rivals, beat battles, club gigs, sigils (progress saved on SD, RAM copy as fallback)
 // A track is judged on what a saved project really holds: tempo, drum voices and hits, off-beat variety, bass notes, bass voice, swing and tape colour.
 static const char *DAYN[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
-static const char *SIG_NAME[6] = { "GRAVE MARK", "HOLLOW EYE", "SIXFOLD SEAL", "BLACK CANDLE", "SERPENT GROOVE", "DEAD FREQUENCY" };
+static const char *SIG_NAME[6] = { "GRAVE MARK", "RED EYE", "SIXFOLD SEAL", "BLACK CANDLE", "SERPENT GROOVE", "DEAD FREQUENCY" };
 static const char *SIG_HOW[6] = { "WIN 1 BATTLE", "15 RESPECT", "3 WINS 2 GIGS", "30 RESPECT", "BEAT CEMETERY", "ALL 4 RIVALS" };
 typedef struct { const char *name, *l1, *l2, *l3; uint8_t cash, resp, sigil; } Rival;
 static const Rival RIV[4] = {
@@ -924,7 +916,7 @@ static void hsay(const char *s) { strncpy(hmsg, s, 33); hmsg[33] = 0; }
 static void hollow_bottom(void)
 {
     fb = botb; hgrad(0, 192, C_BLK, C_PURP); char b[64]; pg.hollow = pg.hollow || tape_filled() >= 6; prog_milestones();
-    textc(128, 4, "THE HOLLOW", C_GOLDH); sprintf(b, "%s WK%d  $%d  RESP %d", DAYN[pg.day], pg.week, pg.cash, pg.respect); textc(128, 15, b, C_SILV);
+    textc(128, 4, "NORTH MEMPHIS", C_GOLDH); sprintf(b, "%s WK%d  $%d  RESP %d", DAYN[pg.day], pg.week, pg.cash, pg.respect); textc(128, 15, b, C_SILV);
     if (hsub == 0)
     {   for (int i = 0; i < 6; i++) { int x = 3 + i * 42; rect(x, 28, 40, 22, (pg.sigils >> i) & 1 ? C_GOLD : C_CHAR); frame(x, 28, 40, 22, C_PURP); char l[3] = { 'A' + i, 0 }; textc(x + 20, 35, (pg.sigils >> i) & 1 ? "*" : l, (pg.sigils >> i) & 1 ? C_BLK : C_CHAR2);
             if (pdown && hit(x, 28, 40, 22, tx_, ty_)) { sprintf(b, "%s: %s", SIG_NAME[i], (pg.sigils >> i) & 1 ? "OWNED" : SIG_HOW[i]); hsay(b); } }
@@ -934,7 +926,8 @@ static void hollow_bottom(void)
         if (button(3, 98, 124, 24, "STUDIO", 0, 0)) { career = 1; scene = SC_STUDIO; tab = T_TAPE; }
         if (button(129, 98, 124, 24, "NEXT DAY", 0, 0)) { next_day(); prog_save(); sprintf(b, "IT IS %s", DAYN[pg.day]); hsay(b); }
         if (button(3, 126, 250, 16, "MAIN MENU", 0, 0)) { career = 0; scene = SC_MENU; }
-        text(4, 150, hmsg, C_GOLDH); text(4, 164, pg.hollow ? "HOLLOW OPEN" : "SAVE ALL SIX TAPE SLOTS", C_SILV);
+        text(4, 150, hmsg, C_GOLDH); text(4, 164, pg.hollow ? "NORTH MEMPHIS OPEN" : "SAVE ALL SIX TAPE SLOTS", C_SILV);
+        text(4, 175, "3D OPEN-WORLD STORY: PLAY", C_GOLDH); text(4, 184, "MEMPHIS SIGIL - NORTH MEMPHIS", C_SILV);
         return; }
     if (hsub == 1)
     {   for (int i = 0; i < 4; i++) { int y = 26 + i * 17; char l[32]; sprintf(l, "%s%s", RIV[i].name, (pg.beaten >> i) & 1 ? " *" : ""); if (button(3, y, 124, 15, l, hrival == i, 0)) { hrival = i; hdone = 0; } }
@@ -970,7 +963,7 @@ static void menu_bottom(void)
 {
     fb = botb; hgrad(0, 192, C_BLK, C_PURP); textc(128, 14, "MEMPHIS SIGIL", C_GOLDH); textc(128, 26, "DS MUSIC WORKSTATION", C_SILV);
     if (button(48, 40, 160, 26, "FREE STUDIO", 0, 0)) { career = 0; scene = SC_STUDIO; tab = T_SEQ; }
-    if (button(48, 72, 160, 26, "THE HOLLOW", 0, 0)) { scene = SC_HOLLOW; hsub = 0; hsay(pg.hollow ? "WELCOME BACK" : "SAVE 6 TRACKS TO ENTER"); }
+    if (button(48, 72, 160, 26, "NORTH MEMPHIS", 0, 0)) { scene = SC_HOLLOW; hsub = 0; hsay(pg.hollow ? "WELCOME BACK" : "SAVE 6 TRACKS TO ENTER"); }
     if (button(48, 104, 160, 26, "LOAD PROJECT", 0, 0)) { career = 0; scene = SC_STUDIO; tab = T_FILE; }
     if (button(48, 136, 160, 26, "ABOUT", 0, 0)) scene = SC_ABOUT;
     textc(128, 174, "TAP WITH THE STYLUS", C_CHAR2);
@@ -1001,7 +994,7 @@ int main(void)
         touchPosition t = { 0 }; int kd, kh;
         snd_input(); scanKeys();
         {   // input from the ARM7 mailbox: touch and X/Y are not on the ARM9 keypad register, and libnds's
-            // touch copy can hold a stale pen position (see hollow/source/ui.c input_scan)
+            // touch copy can hold a stale pen position (see northmemphis/source/ui.c input_scan)
             static int pen_prev, xy_prev;
             static u16 xy_down;
             Mailbox *mb = MAILBOX;

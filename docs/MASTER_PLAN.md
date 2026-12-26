@@ -202,8 +202,9 @@ Shared packages: WP-7.1, WP-7.2, WP-7.3, WP-7.4, WP-7.5, WP-7.6, WP-7.7, WP-7.8,
 
 WP-7.40 is the owner's video-ready sign-off. The per-game plans in `ds/docs/plans/` stay in force (section 8).
 
-- **MS-1 Memphis Sigil: The Hollow open world** (done 2026-12-22): `ds/engine/hollow` from the ICW town code, 4 night districts, `ds/artifacts/memphis_sigil/hollow_world.nds`.
+- **MS-1 Memphis Sigil: The Hollow open world** (done 2026-12-22): `ds/engine/hollow` from the ICW town code, 4 night districts, `ds/artifacts/memphis_sigil/hollow_world.nds`. (Renamed on 25 Dec 2026 at the owner's request: the invented name "The Hollow" is gone; it is `ds/engine/northmemphis`, `ds/artifacts/memphis_sigil/north_memphis.nds`, set in real North Memphis - see `docs/SIGIL_STUDIO.md`.)
 - **MS-2 Memphis Sigil: Crypt Studio in the open world** (done 2026-12-22): `ds/engine/hollow/source/studio.c`; the `K_STUDIO` door opens a 3D studio room and the Memphis Sigil drum machine (8x16, four kits, five patterns, 808 bass), `hollow_world.nds` rebuilt.
 - **MS-3 Memphis Sigil: Crypt Studio tracks** (done 2026-12-22): FILES tab in the studio, eight `.msig` slots shared with the music ROM (`fat:/MEMPHIS_SIGIL/PROJECTS`), SAVE/LOAD, NAME keyboard, NEW TRACK, RAM fallback without SD; `hollow_world.nds` rebuilt.
 
 - **WP-7.164 Legend of Stevie: DS look hardware and device counter overlay** (done 2026-12-23): toon table + hardware lights from the look presets, tinted edge marking, hardware fog, low-poly face-textured 3D models for Ash/Stevie/Old Man Steve (`draw_person`, `tex_face_*.bin`, `tex_actor.bin`), and a hold-L+R top-screen `P#### V#### F##` overlay; ROM `ds/engine/stevie3d/nr_stevie3d.nds` rebuilt, `gfx_check.py` passes in headless DeSmuME.
+- **WP-7.165 NOTAREAL logo at start of every game** (todo, owner rule 2026-12-23): every game opens on the NOTAREAL logo (short, about one to two seconds, skippable with A/START/touch), then the title or play. Replaces the 2026-12-11 no-boot-film rule in `AGENTS.md`. Legend of Stevie and any other game without the logo need it added.

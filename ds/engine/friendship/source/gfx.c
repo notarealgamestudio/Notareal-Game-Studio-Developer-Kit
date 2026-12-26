@@ -140,29 +140,40 @@ void sfx(int kind)
     }
 }
 
-// ---- district music: a short looping PSG tune per district music name (lead + bass, channels 10 and 11)
+// ---- background music: a fast, bright hyperpop loop per district (lead + offbeat bass + sparkle arpeggio,
+// channels 10, 11 and 9). Tempo 6 frames per step = 10 notes a second. Keyed by the district "music" field:
+// town, retail, arts, fashion, boardwalk, oldtown, mall, row.
 extern void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
 int fb_music_tune = -1;
-static int m_step, m_timer, m_lead_ch = 10, m_bass_ch = 11;
-typedef struct { u8 lead[32]; u8 bass[16]; u16 tempo; } FbTune;
-// note = MIDI number, 0 = rest. 8 tunes keyed by the district "music" field: town, retail, arts, fashion, boardwalk, oldtown, mall, row.
+static int m_step, m_timer, m_lead_ch = 10, m_bass_ch = 11, m_arp_ch = 9;
+typedef struct { u8 lead[32]; u8 bass[16]; u8 arp[8]; u16 tempo; } FbTune;
+// note = MIDI number, 0 = rest. Lead is pitched high (like a sped-up vocal), the arp is staccato sparkle, the bass
+// bounces under both.
 static const FbTune TUNES[] = {
-    { { 76, 79, 84, 79, 76, 79, 81, 79, 76, 79, 84, 86, 84, 81, 79, 76, 74, 76, 79, 76, 74, 76, 74, 72, 74, 76, 79, 84, 81, 79, 76, 0 },
-      { 48, 0, 55, 0, 52, 0, 55, 0, 45, 0, 52, 0, 48, 0, 55, 0 }, 14 },                                       // town: bright plaza jingle
-    { { 72, 72, 76, 79, 76, 72, 74, 76, 79, 79, 76, 74, 72, 74, 76, 72, 69, 72, 76, 74, 72, 69, 72, 74, 76, 79, 81, 79, 76, 74, 72, 0 },
-      { 40, 0, 47, 0, 45, 0, 47, 0, 40, 0, 43, 0, 45, 0, 47, 0 }, 13 },                                       // retail: bouncy shop loop
-    { { 69, 73, 76, 81, 76, 73, 69, 73, 76, 81, 84, 81, 76, 73, 71, 74, 79, 83, 79, 74, 71, 74, 76, 79, 81, 84, 81, 79, 76, 73, 69, 0 },
-      { 45, 0, 52, 0, 49, 0, 52, 0, 43, 0, 50, 0, 45, 0, 52, 0 }, 16 },                                       // arts: airy minor waltz
-    { { 74, 78, 81, 86, 81, 78, 74, 78, 81, 86, 88, 86, 81, 78, 76, 79, 83, 86, 83, 79, 76, 79, 81, 83, 86, 88, 86, 83, 81, 78, 74, 0 },
-      { 50, 0, 57, 0, 54, 0, 57, 0, 48, 0, 55, 0, 50, 0, 57, 0 }, 15 },                                       // fashion: sleek high riff
-    { { 79, 76, 72, 76, 79, 81, 84, 81, 79, 76, 72, 76, 74, 76, 79, 84, 81, 79, 76, 72, 74, 76, 79, 76, 72, 74, 76, 79, 76, 74, 72, 0 },
-      { 44, 0, 51, 0, 48, 0, 51, 0, 41, 0, 48, 0, 44, 0, 51, 0 }, 14 },                                       // boardwalk: sunny surf tune
-    { { 64, 67, 72, 67, 64, 67, 69, 67, 64, 67, 72, 74, 72, 69, 67, 64, 62, 64, 67, 64, 62, 64, 62, 60, 62, 64, 67, 72, 69, 67, 64, 0 },
-      { 41, 0, 48, 0, 45, 0, 48, 0, 38, 0, 45, 0, 41, 0, 48, 0 }, 18 },                                       // oldtown: gentle music-box
-    { { 77, 81, 84, 81, 77, 81, 79, 81, 84, 88, 86, 84, 81, 79, 77, 74, 77, 81, 84, 81, 77, 81, 79, 76, 79, 81, 84, 81, 79, 77, 74, 0 },
-      { 46, 0, 53, 0, 50, 0, 53, 0, 43, 0, 50, 0, 46, 0, 53, 0 }, 13 },                                       // mall: bright indoor arcade pop
-    { { 75, 79, 82, 87, 82, 79, 75, 79, 82, 87, 89, 87, 82, 79, 77, 80, 84, 87, 84, 80, 77, 80, 82, 84, 87, 89, 87, 84, 82, 79, 75, 0 },
-      { 51, 0, 58, 0, 55, 0, 58, 0, 49, 0, 56, 0, 51, 0, 58, 0 }, 16 }                                        // row: late-night luxury lounge
+    { { 84, 84, 88, 88, 91, 88, 84, 88, 91, 93, 91, 88, 86, 88, 84, 84, 84, 84, 88, 88, 91, 93, 96, 91, 93, 91, 88, 86, 88, 84, 86, 0 },
+      { 36, 36, 43, 36, 36, 36, 43, 36, 41, 41, 48, 41, 43, 43, 47, 43 },
+      { 96, 100, 103, 100, 96, 100, 103, 108 }, 6 },                                       // town: candy C major pop
+    { { 86, 86, 90, 93, 90, 86, 90, 93, 95, 93, 90, 86, 88, 90, 86, 81, 86, 86, 90, 93, 98, 95, 93, 90, 93, 90, 88, 86, 90, 93, 90, 0 },
+      { 38, 38, 45, 38, 38, 38, 45, 38, 43, 43, 50, 43, 45, 45, 49, 45 },
+      { 98, 102, 105, 102, 98, 102, 105, 110 }, 6 },                                       // retail: bouncy D major hook
+    { { 88, 91, 95, 91, 88, 91, 95, 100, 98, 95, 91, 88, 91, 95, 98, 91, 88, 91, 95, 91, 88, 91, 95, 100, 102, 100, 98, 95, 91, 98, 95, 0 },
+      { 40, 40, 47, 40, 40, 40, 47, 40, 45, 45, 52, 45, 43, 43, 50, 43 },
+      { 100, 103, 107, 103, 100, 103, 107, 112 }, 6 },                                     // arts: bittersweet E minor shimmer
+    { { 90, 94, 97, 94, 90, 94, 97, 99, 102, 99, 97, 94, 92, 94, 90, 87, 90, 94, 97, 94, 90, 94, 97, 99, 104, 102, 99, 97, 94, 97, 94, 0 },
+      { 42, 42, 49, 42, 42, 42, 49, 42, 47, 47, 54, 47, 45, 45, 52, 45 },
+      { 102, 106, 109, 106, 102, 106, 109, 114 }, 6 },                                     // fashion: sleek F# minor riff
+    { { 91, 91, 95, 98, 95, 91, 95, 98, 100, 98, 95, 91, 93, 95, 91, 86, 91, 91, 95, 98, 102, 100, 98, 95, 98, 95, 93, 91, 95, 98, 95, 0 },
+      { 43, 43, 50, 43, 43, 43, 50, 43, 48, 48, 55, 48, 50, 50, 54, 50 },
+      { 103, 107, 110, 107, 103, 107, 110, 115 }, 6 },                                     // boardwalk: sunny G major sprint
+    { { 81, 84, 88, 84, 81, 84, 88, 93, 91, 88, 84, 81, 84, 88, 91, 84, 81, 84, 88, 84, 81, 84, 88, 93, 96, 93, 91, 88, 84, 91, 88, 0 },
+      { 45, 45, 52, 45, 45, 45, 52, 45, 41, 41, 48, 41, 43, 43, 47, 43 },
+      { 93, 96, 100, 96, 93, 96, 100, 105 }, 6 },                                          // oldtown: music-box A minor with a bright top
+    { { 89, 93, 96, 93, 89, 93, 96, 101, 98, 96, 93, 89, 91, 93, 89, 84, 89, 93, 96, 93, 89, 93, 96, 101, 103, 101, 98, 96, 93, 96, 93, 0 },
+      { 46, 46, 53, 46, 46, 46, 53, 46, 41, 41, 48, 41, 48, 48, 55, 48 },
+      { 101, 105, 108, 105, 101, 105, 108, 113 }, 6 },                                     // mall: arcade pop blast
+    { { 92, 96, 99, 96, 92, 96, 99, 104, 101, 99, 96, 92, 94, 96, 92, 87, 92, 96, 99, 96, 92, 96, 99, 104, 106, 104, 101, 99, 96, 99, 96, 0 },
+      { 44, 44, 51, 44, 44, 44, 51, 44, 49, 49, 56, 49, 51, 51, 55, 51 },
+      { 104, 108, 111, 108, 104, 108, 111, 116 }, 6 }                                      // row: late-night luxury sparkling in E flat
 };
 static int tune_for(const char *name)
 {
@@ -190,9 +201,10 @@ void fb_music_tick(void)
     if (++m_timer < TUNES[fb_music_tune].tempo) return;
     m_timer = 0;
     const FbTune *t = &TUNES[fb_music_tune];
-    int li = m_step & 31, bi = (m_step >> 1) & 15;
-    if (t->lead[li]) snd_psg_ch(m_lead_ch, 2, midi_hz(t->lead[li]), 12, 64); else snd_psg_ch(m_lead_ch, 2, 0, 0, 64);
-    if ((m_step & 1) == 0) { if (t->bass[bi]) snd_psg_ch(m_bass_ch, 1, midi_hz(t->bass[bi]), 16, 64); else snd_psg_ch(m_bass_ch, 1, 0, 0, 64); }
+    int li = m_step & 31, bi = (m_step >> 1) & 15, ai = m_step & 7;
+    if (t->lead[li]) snd_psg_ch(m_lead_ch, 2, midi_hz(t->lead[li]), 18, 64); else snd_psg_ch(m_lead_ch, 2, 0, 0, 64);
+    if ((m_step & 1) == 0) { if (t->bass[bi]) snd_psg_ch(m_bass_ch, 1, midi_hz(t->bass[bi]), 24, 64); else snd_psg_ch(m_bass_ch, 1, 0, 0, 64); }
+    if (t->arp[ai]) snd_psg_ch(m_arp_ch, 0, midi_hz(t->arp[ai]), 11, (m_step & 1) ? 96 : 32); else snd_psg_ch(m_arp_ch, 0, 0, 0, 64);
     m_step++;
 }
 void sfx_tick(void) { fb_music_tick(); }

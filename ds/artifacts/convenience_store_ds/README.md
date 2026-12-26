@@ -8,7 +8,7 @@ Game Boy story**: 13 chapters, 31 beats and three endings (`store_story.h` gener
 converted to DS PSG music, the 80x64 Lakewood world, day/night, radar, driveable traffic, police stars, shop interiors, Quick
 Mart register / thief catching and the virtual Set / loft / hotel rooms.
 
-## Hardware 3D overhaul (23 December, WP-7.165)
+## Hardware 3D overhaul (23 December, WP-7.167)
 The old 128x96 software rasteriser (doubled to the top screen) is gone from the DS build. The town is now drawn by the DS 3D
 engine with libnds GL, the same technique as the ICW open world, at the full native 256x192:
 - **Top screen = mode 0 (pure 3D).** Paletted hardware textures generated from the painted art by `tools/gen_ds_art.py`

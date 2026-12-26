@@ -50,24 +50,30 @@ int fbu_list(const char *title, const char *const *items, const char *const *sub
     int sel = sel_io ? *sel_io : 0;
     if (sel >= n) sel = n - 1;
     if (sel < 0) sel = 0;
+    int redraw = 1, shown_note = 0;
     while (1) {
         frame++;
         input_scan();
         u32 kd = keys_down();
+        int have_note = fl_note && fl_note[0];
+        if (kd || have_note != shown_note) redraw = 1;
         int pages = (n + 6) / 7; if (pages < 1) pages = 1;
         int page = sel / 7; if (page >= pages) page = pages - 1;
         int first = page * 7;
-        scr_bg(title);
-        for (int r = 0; r < 7 && first + r < n; r++) draw_row(r, items[first + r], subs ? subs[first + r] : 0, first + r == sel);
-        if (n == 0) draw_text_c(ui_back, font_ui_bin, 128, 66, "NOTHING HERE YET.", C_DIM);
-        if (fl_note && fl_note[0]) draw_text_fit(ui_back, font_ui_bin, 128, 160, fl_note, C_PINK, 240);
-        if (G.msg[0]) draw_text_fit(ui_back, font_ui_bin, 128, 168, G.msg, RGB15(31, 22, 28), 240);
-        {
-            char hint[56]; snprintf(hint, sizeof hint, "A: PICK  B: BACK%s", pages > 1 ? "  L/R: PAGE" : "");
-            draw_text_fit(ui_back, font_ui_bin, 128, 180, hint, C_DIM, 240);
-            if (pages > 1) { char pg[16]; snprintf(pg, sizeof pg, "%d/%d", page + 1, pages); draw_text(ui_back, font_ui_bin, 226, 166, pg, C_GOLD); }
+        if (redraw) {          // only repaint when the list or its selection changed (the sub screen keeps its image)
+            scr_bg(title);
+            for (int r = 0; r < 7 && first + r < n; r++) draw_row(r, items[first + r], subs ? subs[first + r] : 0, first + r == sel);
+            if (n == 0) draw_text_c(ui_back, font_ui_bin, 128, 66, "NOTHING HERE YET.", C_DIM);
+            if (have_note) draw_text_fit(ui_back, font_ui_bin, 128, 160, fl_note, C_PINK, 240);
+            if (G.msg[0]) draw_text_fit(ui_back, font_ui_bin, 128, 168, G.msg, RGB15(31, 22, 28), 240);
+            {
+                char hint[56]; snprintf(hint, sizeof hint, "A: PICK  B: BACK%s", pages > 1 ? "  L/R: PAGE" : "");
+                draw_text_fit(ui_back, font_ui_bin, 128, 180, hint, C_DIM, 240);
+                if (pages > 1) { char pg[16]; snprintf(pg, sizeof pg, "%d/%d", page + 1, pages); draw_text(ui_back, font_ui_bin, 226, 166, pg, C_GOLD); }
+            }
+            ui_flip(fb_sub);
+            redraw = 0; shown_note = have_note;
         }
-        ui_flip(fb_sub);
         swiWaitForVBlank();
         int tapped = -1;
         if (kd & KEY_TOUCH) {
@@ -85,6 +91,7 @@ int fbu_list(const char *title, const char *const *items, const char *const *sub
         if (kd & KEY_A) { if (n > 0) { if (sel_io) *sel_io = sel; sfx(SFX_OK); return sel; } }
         if ((kd & (KEY_B | KEY_START)) || n == 0) { if (sel_io) *sel_io = sel; return -1; }
         /* the note only lasts for the first frame after an action */
+        if (kd) redraw = 1;
         fl_note = 0;
     }
 }
@@ -211,11 +218,13 @@ void screens_creator(void)
 {
     cr_spec_from_G();
     cr_spin = 0; cr_sel = 0;
-    fb_music(0);
+    // the title's hyperpop tune keeps playing through the creator (fb_music used to stop it here)
+    int redraw = 1;
     while (1) {
         frame++;
         input_scan();
         u32 kd = keys_down();
+        if (kd) redraw = 1;
         touchPosition tp; tp.px = tp.py = 0;
         int is_tap = (kd & KEY_TOUCH) != 0;
         if (is_tap) touch_get(&tp);
@@ -240,21 +249,25 @@ void screens_creator(void)
         }
         if (cr_sel == 0 && (dir != 0 || (is_tap && tp.py < 180 && ((tp.px >= 128 ? 1 : 0) * 8 + (tp.py - 26) / 19) == 0))) {
             if (keyboard(ui_back, G.hero_name, 12, cr_top_cb)) sfx(SFX_OK);
+            redraw = 1;
         } else if (dir != 0) cr_cycle(cr_sel, dir);
-        // draw
-        u16 *fb = ui_back;
-        scr_bg("CREATE YOUR DESIGNER");
-        for (int i = 0; i < 16; i++) {
-            int c = i / 8, r = i % 8, x0 = 4 + c * 126, y0 = 26 + r * 19;
-            int sel = i == cr_sel;
-            fill_rect(fb, x0, y0, x0 + 122, y0 + 17, sel ? RGB15(26, 8, 16) : RGB15(8, 8, 15));
-            fill_rect(fb, x0, y0, x0 + 122, y0 + 1, sel ? RGB15(31, 24, 10) : RGB15(15, 16, 25));
-            char lbl[40]; cr_field_name(i, lbl, sizeof lbl);
-            draw_text_fit(fb, font_ui_bin, x0 + 61, y0 + 4, lbl, sel ? C_GOLD : C_WHITE, 116);
+        // draw the menu only when it changed: a full 256x192 repaint every frame was half the frame time here
+        if (redraw) {
+            u16 *fb = ui_back;
+            scr_bg("CREATE YOUR DESIGNER");
+            for (int i = 0; i < 16; i++) {
+                int c = i / 8, r = i % 8, x0 = 4 + c * 126, y0 = 26 + r * 19;
+                int sel = i == cr_sel;
+                fill_rect(fb, x0, y0, x0 + 122, y0 + 17, sel ? RGB15(26, 8, 16) : RGB15(8, 8, 15));
+                fill_rect(fb, x0, y0, x0 + 122, y0 + 1, sel ? RGB15(31, 24, 10) : RGB15(15, 16, 25));
+                char lbl[40]; cr_field_name(i, lbl, sizeof lbl);
+                draw_text_fit(fb, font_ui_bin, x0 + 61, y0 + 4, lbl, sel ? C_GOLD : C_WHITE, 116);
+            }
+            fill_rect(fb, 60, 180, 196, 190, RGB15(26, 8, 16));
+            draw_text_c(fb, font_ui_bin, 128, 182, "START / TAP: DONE", C_GOLD);
+            ui_flip(fb_sub);
+            redraw = 0;
         }
-        fill_rect(fb, 60, 180, 196, 190, RGB15(26, 8, 16));
-        draw_text_c(fb, font_ui_bin, 128, 182, "START / TAP: DONE", C_GOLD);
-        ui_flip(fb_sub);
         creator_top(&cr, cr_spin);
         cr_spin += 2;
         swiWaitForVBlank();

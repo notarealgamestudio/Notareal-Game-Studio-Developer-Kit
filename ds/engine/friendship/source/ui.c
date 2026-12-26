@@ -19,21 +19,24 @@ void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col)
     const u16 *tab = (const u16 *)(font + 4);
     const u8 *pix = font + 4 + 95 * 4;
     int cr = col & 31, cg = (col >> 5) & 31, cb = (col >> 10) & 31;
+    int yy0 = y < 0 ? -y : 0, yy1 = y + H > 192 ? 192 - y : H;
+    if (yy1 <= yy0) return;
     for (; *s; s++) {
         int c = (u8)*s; if (c < 32 || c > 126) c = '?';
         int w = tab[(c - 32) * 2], off = tab[(c - 32) * 2 + 1];
-        for (int yy = 0; yy < H; yy++) {
-            int py = y + yy;
-            if (py < 0 || py >= 192) continue;
-            for (int xx = 0; xx < w; xx++) {
-                int px = x + xx;
-                if (px < 0 || px >= 256) continue;
-                int a = pix[off + yy * w + xx];
-                if (a < 24) continue;
-                u16 *d = &fb[py * 256 + px];
-                int dr = *d & 31, dg = (*d >> 5) & 31, db = (*d >> 10) & 31;
-                dr += ((cr - dr) * a) >> 8; dg += ((cg - dg) * a) >> 8; db += ((cb - db) * a) >> 8;
-                *d = RGB15(dr, dg, db) | BIT(15);
+        int xa = x < 0 ? 0 : x, xb = x + w > 256 ? 256 : x + w;
+        if (xb > xa) {
+            for (int yy = yy0; yy < yy1; yy++) {
+                const u8 *src = pix + off + yy * w;
+                u16 *dst = &fb[(y + yy) * 256];
+                for (int px = xa; px < xb; px++) {
+                    int a = src[px - x];
+                    if (a < 24) continue;
+                    u16 *d = &dst[px];
+                    int dr = *d & 31, dg = (*d >> 5) & 31, db = (*d >> 10) & 31;
+                    dr += ((cr - dr) * a) >> 8; dg += ((cg - dg) * a) >> 8; db += ((cb - db) * a) >> 8;
+                    *d = RGB15(dr, dg, db) | BIT(15);
+                }
             }
         }
         x += w - 1;
@@ -86,9 +89,21 @@ void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 co
 
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col)
 {
-    for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++)
-            if (x >= 0 && x < 256 && y >= 0 && y < 192) fb[y * 256 + x] = col | BIT(15);
+    // Clamp once and fill each row with aligned 32-bit stores: the menus fill a full 256x192 screen per redraw and
+    // the old per-pixel bounds check made the creator, HUD and lists take a big part of the frame.
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > 256) x1 = 256; if (y1 > 192) y1 = 192;
+    if (x1 <= x0 || y1 <= y0) return;
+    u16 c = col | BIT(15);
+    u32 c2 = c | ((u32)c << 16);
+    for (int y = y0; y < y1; y++) {
+        u16 *row = &fb[y * 256];
+        int x = x0;
+        if (x & 1) row[x++] = c;
+        u32 *w = (u32 *)&row[x];
+        int nw = (x1 - x) >> 1;
+        for (int k = 0; k < nw; k++) w[k] = c2;
+        if ((x1 - x) & 1) row[x1 - 1] = c;
+    }
 }
 
 // ---------------------------------------------------------------- on-screen keyboard
@@ -157,7 +172,7 @@ int keyboard(u16 *fb, char *name, int maxlen, void (*top)(void))
             }
             changed = 1; fresh = 0;
         }
-        if (changed) kb_draw(fb, buf);
+        if (changed) { kb_draw(fb, buf); ui_flip(fb_sub); }
         top();
         swiWaitForVBlank();
     }

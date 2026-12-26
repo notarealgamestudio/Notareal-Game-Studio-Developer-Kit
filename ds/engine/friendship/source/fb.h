@@ -125,6 +125,7 @@ typedef struct {
     u8 fem, outfit, makeup, glasses, nails, earrings;   // creator look fields: outfit (OUT_*), makeup (MK_*), nails/earrings colour index+1 (0 none)
     u8 goatee, overalls, stripes, face2x, vest, sleeveless, club;
     u8 longLashes;      // cute face style
+    u8 accessory;       // town people: 1 hair bow, 2 bright cap (0 none)
     u16 wrist1, wrist2; // gifted bracelet on the right wrist (0 = none)
     int faceTex;        // cylindrical head texture (0 = none)
     int matTex;         // 16x16 cel material atlas: 2x2 px colour blocks addressed by mat_col()
@@ -139,6 +140,7 @@ float pose_low(const Look *lk, const Pose *p);
 float pose_ground(const Look *lk, const Pose *p, float surface);
 typedef struct {
     u8 female, skin, hair, hairc, eyes, makeup, glasses, nails, earrings, outfit, shirt, pants, shoes, seed;
+    u8 accent, accessory;   // accent colour index+1 (0 = same as shirt); accessory 1 bow, 2 cap
     float height, build;
     u16 wrist1, wrist2;
 } FbLookSpec;

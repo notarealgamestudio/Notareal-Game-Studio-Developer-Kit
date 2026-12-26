@@ -970,13 +970,14 @@ int main(int argc, char **argv) {
 
     /* ---- 25. lane clamp: Dom cannot leave the track floor on any of the six levels ---- */
     {
-        int ok = 1, ok2 = 1;
+        int ok = 1, ok2 = 1, ok3 = 1;
         for (int n = 0; n < NSTAGE; n++) {
+            const stage_t *st = &STAGES[n];
             int lo, hi;
             load_stage(n); reset_level();
-            for (int s = 0; s < CS->len; s += 160) {
+            for (int s = 0; s < CS->len; s++) {
                 lane_at(CS, s, &lo, &hi);
-                if (lo > 0 || hi < 0 || hi - lo < 40) ok = 0;
+                if (lo > 0 || hi < 0 || lo < -380 || hi > 380) ok = 0;   /* holds the centre line, within the floor cap */
             }
             state = ST_RUN; timer = 0;
             step(PAD_LEFT, 160);
@@ -985,9 +986,27 @@ int main(int argc, char **argv) {
             step(PAD_RIGHT, 240);
             lane_at(CS, wrap_s(PS), &lo, &hi);
             if (plat != lo) ok2 = 0;
+            /* every tile and every trick switch must be reachable from inside the lane */
+            for (int i = 0; i < st->ntile; i++) {
+                int hit = 0;
+                for (int ds = -TILE_LONG + 1; ds < TILE_LONG && !hit; ds++) {
+                    lane_at(st, st->tile[i].s + ds, &lo, &hi);
+                    if (st->tile[i].lat > lo - TILE_SIDE && st->tile[i].lat < hi + TILE_SIDE) hit = 1;
+                }
+                if (!hit) ok3 = 0;
+            }
+            for (int g = 0; g < st->ngad; g++) {
+                int hit = 0;
+                for (int ds = -PICK_ALONG + 1; ds < PICK_ALONG && !hit; ds++) {
+                    lane_at(st, st->gad[g].s + ds, &lo, &hi);
+                    if (st->gad[g].lat > lo - PICK_SIDE && st->gad[g].lat < hi + PICK_SIDE) hit = 1;
+                }
+                if (!hit) ok3 = 0;
+            }
         }
-        chk(ok, "every level's lane holds a valid left/right range on the track floor at every course sample");
+        chk(ok, "every level's lane holds the centre line and stays within the lateral cap at every course position");
         chk(ok2, "holding LEFT or RIGHT stops Dom at the edge of the track floor");
+        chk(ok3, "every floor tile and trick switch can be reached from the track lane");
         load_stage(0); reset_level();
     }
 
@@ -1054,6 +1073,10 @@ int main(int argc, char **argv) {
             CS->gad[0].required == 1, "the level uses the placed obstacles as its required switches");
         chk(strcmp(STAGES[0].name, "QUICK MART") == 0 && STAGES[0].ngad == 5 && STAGES[0].need == 5,
             "the pre-made stage table itself is not changed by the creator");
+        press(PAD_TRIANGLE);
+        chk(state == ST_CEDIT && creator_play == 0 && cr_n == 2, "TRIANGLE on the creator's card goes back to the editor");
+        press(PAD_START);
+        chk(state == ST_CARD && creator_play == 1, "START in the editor opens the creator's card again");
         press(PAD_START); step(0, 190);
         chk(state == ST_RUN && supply == STAGES[0].supply0, "the creator level runs with the track's own domino supply");
         lay_mode = 0;                                 /* the BUTTON ASSIGN test above left TRIANGLE as the lay button */

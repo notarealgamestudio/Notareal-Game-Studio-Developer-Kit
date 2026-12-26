@@ -1,3 +1,43 @@
+## 2026-12-26 — Freebuff — Mr. Domino 2: review of the lane clamp and LEVEL CREATOR (eighth private build)
+
+- Request: review the lane clamp and level creator change with fresh eyes; simplify the creator and map
+  code, cut unneeded parts, and check the lane bounds and tile repositions for edge cases.
+- Lane edge cases found and fixed: (1) `tools/make_lane.py` verified the lane only at each sample and
+  halfway between samples, but the engine draws the lane as a straight line between samples. The floor
+  bounds taken at every course unit showed the lane hanging over the floor between samples by up to 250
+  units (Quick Mart near spot 17290, where the floor is only 0..50 wide; smaller overhangs on the Arena,
+  Mall, Farm and White House). The tool now measures the floor bounds once per course unit, pulls in any
+  sample end whose interpolated lane sticks out, and verifies every unit: 60 samples tightened (Quick
+  Mart 31, Arena 13, Mall 2, Farm 8, Base 0, White House 6), `checks bad 0` for all six.
+  (2) `lane_at()` widened any lane narrower than 40 to [-20, 20]; at the narrow walkways (lanes that
+  correctly pinch to [0, 0]) that pushed Dom off the floor. The fallback and the unused `LAT_MAX` are
+  gone. (3) After the tighter lanes the Quick Mart goal tile (lat 5, lane [0, 0]) and the White House
+  decel tile at spot 21364 (lat -150, lane [0, 200] there) sat off the walkable lane; moved to lat 0 and
+  lat 100. All 38 switches and 72 tiles are reachable from the lane (new host check).
+- Creator/map simplification: `st_pos()` is now the one track position helper (`track_pos` and the
+  creator's map and map dots use it; the duplicate `cr_track_pos` and `track_at` are gone); `st_sdist`
+  replaces `cr_sdist`; the map fit (`cr_map_setup`) runs once when the editor opens instead of every
+  frame; `cr_map_line` drops the duplicate-pixel skip; `creator_back()` replaces three copies of the
+  return-to-editor code; `reset_level()` loads the switches from the stage row (`gad[g] = CS->gad[g]`),
+  so `creator_start` no longer copies them; `cr_lane_lat` drops a lane-range guard its callers never
+  need; the creator refund uses TRICK_BONUS. Fix: TRIANGLE on the YOUR LEVEL card went to SELECT SPEED,
+  from where a player could reach the campaign menu with `creator_play` still set; it now returns to the
+  editor, and `load_stage` clears `creator_play`.
+- Checks: `node ds/tests/test_domino2.js` 362 pass, 0 fail (new: lane holds the centre line and stays in
+  the 380 cap at every course position, every floor tile and trick switch reachable from the lane,
+  TRIANGLE on the creator card returns to the editor). `make_track.py --check` and `stage_data.py --check`
+  pass; `make_lane.py` reports `checks bad 0` for all six.
+- Rebuilt the real-asset ROM with PSn00bSDK 0.24 reinstalled in /tmp: 8,003,856 B, md5
+  46bff6875c11a7d28aa0fe7fd6c435a3. Booted in pcsx_rearmed: NOTAREAL logo and title at frame 420. A
+  temporary start copy (outside the repo source) opened the editor on the Mall with two obstacles, then
+  the YOUR LEVEL card and the Mall run with those two switches (shots copied to shot_creator_*.png).
+- Private build folder updated (new .bin/.cue, README eighth-build block, pack zip rebuilt: 11,859,198 B,
+  md5 98ad4b5a837a8959afb5fbc35d14189a, `unzip -tq` clean, ROM inside matches md5).
+- NOT VERIFIED: the six lane edge runs on screen were not repeated after the tightening (the new lane is
+  a subset of the old one and was checked against the floor mesh at every course unit); the full creator
+  play-through and result screen were not repeated on screen after this pass (host test covers them);
+  RG DS Plus hardware, real-pad play, sound.
+
 ## 2026-12-26 — Freebuff — Mr. Domino 2: track-floor lane clamp on all six levels + LEVEL CREATOR (seventh private build)
 
 - Request: (1) check all six levels and make sure the player cannot walk outside the area the track is on;

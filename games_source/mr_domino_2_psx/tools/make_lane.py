@@ -11,11 +11,12 @@ Samples where the centre line itself is off the floor (stage 1's height knots) t
 their nearest measured neighbours.
 
 The result is made conservative: every sample's lane is the intersection of its own measured bounds and
-those of its two neighbours (left = the largest left bound, right = the smallest right bound).  A check at
-each sample and halfway between samples then pulls any end that still hangs over the floor back in by 10
-units until the whole lane sits on the floor.  The result is written as
-"lane": {"left": [...], "right": [...]} into every stage JSON (left <= 0 <= right, at least +-20 wide);
-the engine clamps Dom to that range so he cannot leave the track floor.
+those of its two neighbours (left = the largest left bound, right = the smallest right bound).  The engine
+interpolates the lane in a straight line between samples, so the lane is then checked at every course unit
+(the measured floor bounds are taken once per unit): any end that still hangs over the floor is pulled in
+until the whole lane sits on the floor at every unit.  The result is written as
+"lane": {"left": [...], "right": [...]} into every stage JSON (left <= 0 <= right; on a narrow walkway the
+lane can pinch to [0, 0]).  The engine clamps Dom to that range so he cannot leave the track floor.
 
 This is needed only to re-measure after a floor mesh or a course centre line changes; the JSON files in git
 already hold the measured lane.  Read src/tracks.h (run tools/make_track.py first), and run
@@ -196,51 +197,42 @@ def main():
                 lo = -MIN_W
             L.append(lo)
             R.append(hi)
-        # pull in any end that still hangs over the floor at a sample or halfway between two samples
-        for _ in range(30):
+        # the lane is straight between samples, so check it at every course unit: pull in any end that
+        # still hangs over the floor there (fine[] holds the measured bounds at each unit position)
+        fine = [fl.bounds(tr, s, gy_at(s)) for s in range(N * STEP)]
+        for _ in range(64):
             changed = False
-            for s in range(0, N * STEP, STEP // 2):
-                i = (s % (N * STEP)) // STEP
-                f = s % STEP
-                j = (i + 1) % N
-                w = f / STEP
-                b = fl.bounds(tr, s, gy_at(s))
+            for s, b in enumerate(fine):
                 if b is None:
                     continue                  # centre off the floor here: nothing to measure against
-                rl, rr = b
+                i, f = divmod(s, STEP)
+                j = (i + 1) % N
+                w = f / STEP
                 # the interpolated lane ends at this s must not stick out past the measured bounds here
-                l_mid = L[i] + (L[j] - L[i]) * w
-                r_mid = R[i] + (R[j] - R[i]) * w
-                if l_mid < rl - 1e-6:
+                if L[i] + (L[j] - L[i]) * w < b[0] - 1e-6:
                     for k in (i, j):
-                        if L[k] < 0:
-                            nl = min(0, max(L[k] + 10, int(rl)))
-                            if nl != L[k]:
-                                L[k] = nl
-                                changed = True
-                if r_mid > rr + 1e-6:
+                        nl = min(0, max(L[k], b[0]))
+                        if nl != L[k]:
+                            L[k] = nl
+                            changed = True
+                if R[i] + (R[j] - R[i]) * w > b[1] + 1e-6:
                     for k in (i, j):
-                        if R[k] > 0:
-                            nr = max(0, min(R[k] - 10, int(rr)))
-                            if nr != R[k]:
-                                R[k] = nr
-                                changed = True
+                        nr = max(0, min(R[k], b[1]))
+                        if nr != R[k]:
+                            R[k] = nr
+                            changed = True
             if not changed:
                 break
-        # verify: every lane end sits on the floor at every sample and halfway point
+        # verify: every lane end sits on the floor at every course unit
         bad = 0
-        for i in range(N):
-            for s in (i * STEP, i * STEP + STEP // 2):
-                k = (s % (N * STEP)) // STEP
-                f = s % STEP
-                j = (k + 1) % N
-                w = f / STEP
-                b = fl.bounds(tr, s, gy_at(s))
-                if b is None:
-                    continue
-                rl, rr = b
-                if L[k] + (L[j] - L[k]) * w < rl - 1e-6 or R[k] + (R[j] - R[k]) * w > rr + 1e-6:
-                    bad += 1
+        for s, b in enumerate(fine):
+            if b is None:
+                continue
+            i, f = divmod(s, STEP)
+            j = (i + 1) % N
+            w = f / STEP
+            if L[i] + (L[j] - L[i]) * w < b[0] - 1e-6 or R[i] + (R[j] - R[i]) * w > b[1] + 1e-6:
+                bad += 1
         d["lane"] = {"left": L, "right": R}
         with open(path, "w") as f:
             json.dump(d, f, indent=2)

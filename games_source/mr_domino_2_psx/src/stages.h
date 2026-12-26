@@ -73,7 +73,7 @@ static const tile_t ST1_TILE[12] = {
     {2764, 150, TK_RECOVER}, {4606, -150, TK_ACCEL}, {6449, 150, TK_HINT},
     {8292, -150, TK_RESET}, {10134, 150, TK_DRAG}, {11977, -55, TK_STALL},
     {13820, 85, TK_RECOVER}, {15662, -5, TK_ACCEL}, {17505, 40, TK_DECEL},
-    {19348, -25, TK_DECEL}, {21190, 5, TK_GOAL}, {921, -150, TK_RECOVER}
+    {19348, -25, TK_DECEL}, {21190, 0, TK_GOAL}, {921, -150, TK_RECOVER}
 };
 
 /* stage 2: ICW ARENA */
@@ -242,7 +242,7 @@ static const tile_t ST6_TILE[12] = {
     {3052, 150, TK_RECOVER}, {5086, -150, TK_ACCEL}, {7121, 150, TK_HINT},
     {9156, -150, TK_RESET}, {11190, 150, TK_DRAG}, {13225, -150, TK_STALL},
     {15260, 150, TK_RECOVER}, {17294, -85, TK_ACCEL}, {19329, 150, TK_DECEL},
-    {21364, -150, TK_DECEL}, {23398, 150, TK_GOAL}, {1017, -135, TK_RECOVER}
+    {21364, 100, TK_DECEL}, {23398, 150, TK_GOAL}, {1017, -135, TK_RECOVER}
 };
 
 /* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches */

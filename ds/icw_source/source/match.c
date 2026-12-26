@@ -229,9 +229,21 @@ static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" }
 #define DOWN_BASE 130    // taker's floor time after a two-man move (TNA Impact DS: lying idle 75 frames + get-up 55 = 130)
 #define TOPR_DUR 130     // top-rope dive: climb, pose, fly, land at TOPR_HIT, then 70 frames down (TNA AerialCrossBody clip 60 frames)
 #define TOPR_HIT 60      // frame of the dive when it lands on the downed rival
-#define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
+#define SUB_TAP 240      // frames a hold can be kept before the ref calls for the bell (In + Cyc + Wrench + Cyc)
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
 #define SUB_MASH 6       // what one press of A or B is worth
+/* TNA Impact DS submission holds are five-phase clip pairs (docs/research/tna2010/CODE_AND_ANIM.md): In (lock it in),
+ * Cyc (hold loop), Wrench (tighten), Out (release) and Win (tap-out ending). Measured pairs: Arm Breaker In 85-99/84-99,
+ * Cyc 65/65, Wrench 136/136, Out 100/100, Win 250/199-204; Knee Bar 70/70, 71/71, no Wrench clip, 60/60, 130/130;
+ * Standing Sleeper 65/65, 62/62, 50/50, 67/67, 140/139. ICW's three holds copy those frames; the knee bar has no
+ * wrench clip in TNA, so its Wrench phase uses the cyc length. */
+typedef struct { u16 in, cyc, wrench, out, win; } SubHold;
+static const SubHold SUB_HOLD[3] = {
+    { 90, 65, 136, 100, 250 },   // 0 arm bar  = TNA Arm Breaker (SubGrndArmBreaker*)
+    { 70, 71,  70,  60, 130 },   // 1 leg lock = TNA Knee Bar (SubGrndKneeBar*)
+    { 65, 62,  50,  67, 140 },   // 2 sleeper  = TNA Standing Sleeper (SubStandSleeper*)
+};
+static int sub_ph, sub_tot;      // hold phase: 0 In, 1 Cyc, 2 Wrench, 3 Out, 4 Win; and frames since the hold started
 static void try_submit(W *a, W *d);
 static int rope_near(const W *p);
 static void toss_out(W *a, W *d);
@@ -454,8 +466,17 @@ static void hold_frame(W *a, W *d)
         pd.hip[1] = 54 + br * 6; pd.kn[1] = 120; pd.hip[0] = 6; pd.kn[0] = 10;
         pd.sh[0] = 34; pd.sh[1] = 30; pd.el[0] = 78; pd.el[1] = 82; pd.roll[0] = 24; pd.roll[1] = 20;
     }
-    pose_lerp(&a->pose, &a->pose, &pa, 0.35f);
-    pose_lerp(&d->pose, &d->pose, &pd, 0.35f);
+    if (sub_ph == 2) { pd.torso += 8; pd.head -= 8; }          // Wrench: he bends him a little further
+    if (sub_ph == 4) { float tap = sinf(frame * 0.9f); pd.sh[0] = 30 + 50 * (tap > 0 ? tap : 0); pd.el[0] = 20; }   // Win: he slaps the mat
+    if (sub_ph == 3) {                                         // Out: he lets go and stands back up; the other man is free
+        pa = mk(); pa.py = -0.16f; pa.torso = 16; pa.head = -4;
+        pa.sh[0] = 40; pa.sh[1] = 44; pa.el[0] = 60; pa.el[1] = 56; pa.roll[0] = 20; pa.roll[1] = 20;
+        pa.hip[0] = 40; pa.kn[0] = 56; pa.hip[1] = 10; pa.kn[1] = 30;
+        pd = a->sub == 2 ? P_KNEEL : P_LYING;
+    }
+    float k = (sub_ph == 0 || sub_ph == 3) ? 0.2f : 0.35f;
+    pose_lerp(&a->pose, &a->pose, &pa, k);
+    pose_lerp(&d->pose, &d->pose, &pd, k);
 }
 
 static void walk_pose(W *a)
@@ -928,8 +949,9 @@ static void try_submit(W *a, W *d)
         d->x = a->x + fx * 0.52f; d->z = a->z + fz * 0.52f;
     }
     a->mv = d->mv = 0; a->esc = d->esc = 0; d->facedown = 0;
-    set_state(a, S_SUB_A, 9999);
-    set_state(d, S_SUB_D, 9999);
+    sub_ph = 0; sub_tot = 0;
+    set_state(a, S_SUB_A, SUB_HOLD[a->sub].in);
+    set_state(d, S_SUB_D, SUB_HOLD[a->sub].in);
     a->cool = 12;
     char b[32]; strcpy(b, SUB_NAME[a->sub]); strcat(b, " LOCKED IN!");
     banner_text(b, RGB15(31, 26, 10));
@@ -1118,9 +1140,10 @@ static void update_w(W *a, W *d, int idx)
             int fr[6] = { 0, dur * 20 / 100, dur * 35 / 100, dur * 55 / 100, dur * 70 / 100, dur };
             const Pose *ps[6] = { &P_STANCE, &P_STOMPU, &P_STOMP, &P_STOMPU, &P_STOMP, &P_STANCE };
             keys(&a->pose, a->t, 6, fr, ps);
-            if (a->t == fr[2] || a->t == fr[4]) {
-                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt(d, m->dmg); gain(a, m->mom); thud(1); motion_hit(&d->mo, 0.5f); }
-                motion_hit(&a->mo, 0.4f);
+            if (a->t == fr[2] || a->t == fr[4]) motion_hit(&a->mo, 0.4f);
+            if (a->t == fr[3]) a->hit_done = 0;                // the second stomp is its own blow
+            if (!a->hit_done && ((a->t >= fr[2] && a->t < fr[3]) || in_hitwin(a->t, fr[4])) && d->state == S_DOWN && dist(a, d) < 1.8f) {
+                hurt(d, m->dmg); gain(a, m->mom); thud(1); motion_hit(&d->mo, 0.5f); a->hit_done = 1;
             }
         } else if (a->mv == 1) {                        // leap and drop the elbow
             int a0 = dur * 25 / 100, b0 = dur * 50 / 100, c0 = dur * 65 / 100;
@@ -1130,9 +1153,9 @@ static void update_w(W *a, W *d, int idx)
             float k = a->t < a0 ? a->t / (float)a0 : a->t < b0 ? 1.0f : a->t < c0 ? 1.0f - (a->t - b0) / (float)(c0 - b0) : 0;
             a->pose.py += 0.55f * k;
             if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == hit) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); }
-                motion_hit(&a->mo, 0.8f);
+            if (a->t == hit) motion_hit(&a->mo, 0.8f);
+            if (in_hitwin(a->t, hit) && !a->hit_done && d->state == S_DOWN && dist(a, d) < 1.6f) {
+                hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); a->hit_done = 1;
             }
         } else {                                        // leg drop: jump, fall back across his chest
             int a0 = dur * 24 / 100, b0 = dur * 48 / 100, c0 = dur * 68 / 100;
@@ -1142,9 +1165,9 @@ static void update_w(W *a, W *d, int idx)
             float k = a->t < a0 ? a->t / (float)a0 : a->t < b0 ? 1.0f : a->t < c0 ? 1.0f - (a->t - b0) / (float)(c0 - b0) : 0;
             a->pose.py += 0.5f * k;
             if (a->t < hit && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == hit) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); }
-                motion_hit(&a->mo, 0.7f);
+            if (a->t == hit) motion_hit(&a->mo, 0.7f);
+            if (in_hitwin(a->t, hit) && !a->hit_done && d->state == S_DOWN && dist(a, d) < 1.6f) {
+                hurt(d, m->dmg); gain(a, m->mom); thud(2); motion_hit(&d->mo, 0.9f); a->hit_done = 1;
             }
         }
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
@@ -1163,8 +1186,9 @@ static void update_w(W *a, W *d, int idx)
         if (a->t < ra) { float k = a->t / (float)ra; q.body = -72 * k; q.py = 0.30f * k; }
         else if (a->t > fa) { float k = (a->t - fa) / (float)ra; if (k > 1) k = 1; q.body = -72 - 18 * k; q.py = 0.30f - 1.22f * k * k; }
         pose_lerp(&a->pose, &a->pose, &q, 0.7f);
-        if (a->t < hit) { a->x += fx * 0.075f; a->z += fz * 0.075f; }
-        if (a->t == hit) { if (land_hit(a, d, m->dmg, 1, 2)) motion_hit(&d->mo, 1.0f); }
+        if (a->t < hit && dist(a, d) > 0.6f) { a->x += fx * 0.075f; a->z += fz * 0.075f; }   // stop in front of him: a dropkick that flew past always whiffed
+        if (a->t == hit) motion_hit(&a->mo, 0.8f);
+        if (in_hitwin(a->t, hit) && !a->hit_done) { if (land_hit(a, d, m->dmg, 1, 2)) { a->hit_done = 1; motion_hit(&d->mo, 1.0f); } }
         if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_GETUP, 70); a->facedown = 0; motion_fall(&a->mo, 0.3f, 1.2f); }
         break;
     }
@@ -1266,10 +1290,10 @@ static void update_w(W *a, W *d, int idx)
         break;
     }
     case S_SUB_A: {
-        hold_frame(a, d);
-        if (a->t % 30 == 0) { hurt(d, 1); gain(a, 1); }
-        if (a->t >= a->dur) set_state(a, S_IDLE, 0);
-        break;
+        W *def = d;
+        for (int i = 0; i < NR; i++) if (i != idx && w[i].state == S_SUB_D) { def = &w[i]; break; }
+        hold_frame(a, def);
+        break;                                        // the phases and the bell are run by update_sub()
     }
     case S_SUB_D: {
         W *att = d;
@@ -1554,49 +1578,98 @@ static void update_ref(void)
     }
 }
 
-// Resolve a submission: the defender mashes to fill the escape meter before the tap count runs out.
+// Submissions, five phases as in TNA Impact DS: In (lock it in, no escape), Cyc (the defender fights the hold),
+// Wrench (tighter, damage twice as fast), Out (let go, both men get up) and Win (the tap-out ending before the bell).
+static void sub_release(W *a, W *d)
+{
+    if (sub_ph == 3 || sub_ph == 4) return;
+    sub_ph = 3;
+    set_state(a, S_SUB_A, SUB_HOLD[a->sub].out);
+    set_state(d, S_SUB_D, SUB_HOLD[a->sub].out);
+}
+
 static void update_sub(void)
 {
     if (match_over) return;
-    int di = -1;
+    int di = -1, ai = -1;
     for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_SUB_D) { di = i; break; }
-    if (di < 0) return;
-    W *d = &w[di], *a = NULL;
-    for (int i = 0; i < NR; i++) if (i != di && w[i].state == S_SUB_A) a = &w[i];
-    if (!a) return;                                  // the holder let go
+    for (int i = 0; i < NR; i++) if (i != di && w[i].state == S_SUB_A) { ai = i; break; }
+    if (di < 0 || ai < 0) {                          // nobody in the hold: free the holder and forget the phases
+        if (ai >= 0) { set_state(&w[ai], S_IDLE, 0); w[ai].cool = 18; }
+        sub_ph = 0; sub_started = 0;
+        return;
+    }
+    W *d = &w[di], *a = &w[ai];
+    const SubHold *h = &SUB_HOLD[a->sub];
     if (!sub_started) sub_started = 1;
+    sub_tot++;
+    if (sub_ph == 3) {                               // Out: the hold is released, both men come up
+        if (a->t >= a->dur) {
+            set_state(a, S_IDLE, 0); a->cool = 18;
+            set_state(d, S_GETUP, 70); d->esc = 0;
+            sub_ph = 0; sub_started = 0;
+        }
+        return;
+    }
+    if (sub_ph == 4) {                               // Win: the tap-out ending plays, then the bell
+        if (a->t >= a->dur) {
+            static char how[32]; strcpy(how, SUB_NAME[a->sub]); strcat(how, " - TAPPED OUT");
+            set_state(d, S_DOWN, 99999);
+            end_match(ai, how);
+            sub_ph = 0; sub_started = 0;
+        }
+        return;
+    }
+    if (sub_ph == 0) {                               // In: the hold is locked in; no escape yet
+        if (a->t >= a->dur) {
+            sub_ph = 1;
+            set_state(a, S_SUB_A, h->cyc);
+            set_state(d, S_SUB_D, h->cyc);
+        }
+        return;
+    }
     if (di == 1) {                                   // the CPU fights the hold, but a worn-down rival cannot keep it up:
-        int h = d->health, chance = h > 60 ? 4 : h > 35 ? 8 : 14;   // at full health he escapes, at half he just fails
+        int hp = d->health, chance = hp > 60 ? 4 : hp > 35 ? 8 : 14;   // at full health he escapes, at half he just fails
         if ((rand() % chance) == 0) d->esc += 3;
     }
-    if (match_type != MT_NODQ && match_type != MT_CAGE && (fabsf(d->x) > 2.25f || fabsf(d->z) > 2.25f) && a->t > 40) {
+    if (match_type != MT_NODQ && match_type != MT_CAGE && (fabsf(d->x) > 2.25f || fabsf(d->z) > 2.25f) && sub_tot > 40) {
         banner_text("ROPE BREAK!", RGB15(31, 26, 10));       // the ropes save him
-        set_state(a, S_IDLE, 0); a->cool = 18;
-        set_state(d, S_GETUP, 70); d->esc = 0;
-        sub_started = 0;
+        sub_release(a, d);
         return;
     }
     if (d->esc >= SUB_ESCAPE) {
         banner_text("ESCAPED THE HOLD", RGB15(31, 31, 31));
         hurt(d, 3);
-        set_state(a, S_IDLE, 0); a->cool = 18;
-        set_state(d, S_GETUP, 70); d->esc = 0;
-        sub_started = 0;
+        sub_release(a, d);
         return;
     }
-    if (a->t >= SUB_TAP) {
+    if (sub_tot >= SUB_TAP) {                         // the ref has seen enough: he calls for the bell
         if (match_type == MT_RUMBLE) {                  // safety net: a rumble hold never wins the match
             banner_text("ROPE BREAK!", RGB15(31, 26, 10));
-            set_state(a, S_IDLE, 0); a->cool = 18;
-            set_state(d, S_GETUP, 70); d->esc = 0;
-            sub_started = 0;
+            sub_release(a, d);
             return;
         }
-        static char how[32]; strcpy(how, SUB_NAME[a->sub]); strcat(how, " - TAPPED OUT");
         banner_text("TAP OUT!", RGB15(31, 26, 10));
-        set_state(d, S_DOWN, 99999);
-        end_match(widx(a), how);
-        sub_started = 0;
+        sub_ph = 4;
+        set_state(a, S_SUB_A, h->win);
+        set_state(d, S_SUB_D, h->win);
+        return;
+    }
+    if (sub_ph == 1) {                                // Cyc: the hold stays on; one point of damage every half second
+        if (a->t % 30 == 0) { hurt(d, 1); gain(a, 1); }
+        if (a->t >= a->dur) {                         // and then the attacker wrenches it in
+            sub_ph = 2;
+            set_state(a, S_SUB_A, h->wrench);
+            set_state(d, S_SUB_D, h->wrench);
+            banner_text("WRENCHING IT IN!", RGB15(31, 26, 10));
+        }
+    } else {                                          // Wrench: tighter, damage twice as fast, then back to the loop
+        if (a->t % 15 == 0) { hurt(d, 1); gain(a, 1); }
+        if (a->t >= a->dur) {
+            sub_ph = 1;
+            set_state(a, S_SUB_A, h->cyc);
+            set_state(d, S_SUB_D, h->cyc);
+        }
     }
 }
 
@@ -1671,7 +1744,7 @@ static void end_match(int wi, const char *how)
                   : crit_grade == 'C' ? "They watched. They did not stand up."
                   : "Too quiet. Work the crowd first.";
     }
-    match_over = 1; win_idx = wi; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
+    match_over = 1; win_idx = wi; sub_ph = 0; sub_started = 0; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
     exit_sx = fabsf(win->x) > fabsf(win->z);                 // which side he will leave the ring by
     exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
     char b[40]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!  GRADE "); b[strlen(b)] = crit_grade; b[strlen(b) + 1] = 0;
@@ -2279,7 +2352,7 @@ int match_run(u16 *subfb, int player, int opp)
     spirit_bonus = 0;
     match_over = 0; banner_shown = -1; ref_distracted = 0; ref_timer = 600; ban_timer = 0;
     falls[0] = falls[1] = 0; lms_downs[0] = lms_downs[1] = 0; lms_down = -1; climb[0] = climb[1] = 0; win_idx = 0;
-    sub_started = 0;
+    sub_started = 0; sub_ph = 0; sub_tot = 0;
     w[0].wep = w[1].wep = 0; w[0].bleed = w[1].bleed = 0;
     if (match_type == MT_RUMBLE) { rumble_setup(); skip_player_entrance = 0; }   // four in the ring, more to come
     props_reset();                                    // chairs and sticks for a No DQ match
@@ -2393,8 +2466,8 @@ int match_run(u16 *subfb, int player, int opp)
                 if (kd & (KEY_A | KEY_B)) mash++;
                 if (pin_count == 0 && !ban_timer) banner_text("MASH A + B TO KICK OUT!", RGB15(31, 26, 10));
             }
-            else if (s->state == S_SUB_D) { if (kd & (KEY_A | KEY_B)) s->esc += SUB_MASH; }        // mash out of a hold
-            else if (s->state == S_SUB_A) { if (kd & (KEY_A | KEY_B)) { set_state(s, S_IDLE, 0); s->cool = 16; set_state(o, S_GETUP, 70); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
+            else if (s->state == S_SUB_D) { if (sub_ph >= 1 && sub_ph <= 2 && (kd & (KEY_A | KEY_B))) s->esc += SUB_MASH; }   // mash out: not while the hold is still being locked in
+            else if (s->state == S_SUB_A) { if ((kd & (KEY_A | KEY_B)) && sub_ph != 3 && sub_ph != 4) { sub_release(s, o); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
             else if (s->state == S_DOWN && lms_down == 0) { if (kd & (KEY_A | KEY_B)) lms_mash++; }
             else {
                 // camera-relative: UP walks away from the camera, RIGHT walks screen-right
@@ -2419,10 +2492,14 @@ int match_run(u16 *subfb, int player, int opp)
                   if (mt == 1308) { try_block(o, s); }
                   if (mt == 1400) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 1.1f; in_dir = 2; try_strike(s, o); }              // big boot
                   if (mt == 1500) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 2.4f; s->run = 1; in_dir = 1; try_strike(s, o); }   // spear
-                  if (mt == 1600) { TP(); set_state(o, S_DOWN, 9999); o->pose = P_LYING; o->health = 30; in_dir = 2; try_grapple(s, o); }   // sleeper hold
+                  if (mt == 1600) { TP(); set_state(o, S_DOWN, 9999); o->pose = P_LYING; o->health = 100; in_dir = 2; try_grapple(s, o); }   // sleeper hold, rival fresh: In -> Cyc -> Wrench -> Out
                   if (mt == 1650) { TP(); set_state(s, S_IDLE, 0); o->health = 100; set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 2; try_strike(s, o); }  // leg drop
                   if (mt == 1800) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->spirit = 60; in_dir = 1; try_grapple(s, o); }                    // chokeslam
-                  if (mt == 2100) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->health = 100; s->x = 2.4f; s->z = 2.4f; set_state(o, S_DOWN, 600); o->pose = P_LYING; try_taunt(s); }  // top rope dive
+                  if (mt == 2000) { TP(); set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 0; try_strike(s, o); }   // two stomps: hit window and hit_done reset
+                  if (mt == 2100) { TP(); set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 1; try_strike(s, o); }   // elbow drop
+                  if (mt == 2200) { TP(); s->z = 1.4f; s->run = 1; in_dir = 0; try_grapple(s, o); }                               // running dropkick
+                  if (mt == 2400) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->health = 100; s->x = 2.4f; s->z = 2.4f; set_state(o, S_DOWN, 600); o->pose = P_LYING; try_taunt(s); }  // top rope dive
+                  if (mt == 2700) { TP(); set_state(s, S_IDLE, 0); set_state(o, S_DOWN, 9999); o->pose = P_LYING; o->health = 30; in_dir = 2; try_grapple(s, o); }   // sleeper hold, rival worn: Win phase and tap out
                   #undef TP
                 }
                 if (frame == 1600) {                           // fixed-frame heavy blow: the freeze and shake are measurable

@@ -36,6 +36,8 @@ md5 `13a49d0ddc0fddb511a1a249542b20a6`.
 | `move.dat` record | 248 B: `[u32 id][7 × (28-byte name + u32)][20 field bytes]`, 395 records |
 | Strike hit window (fields[15..16]) | frames, median width 8 (jab 13..17, snap kick 16..21, chop 25..31, submissions 100==100) |
 | Hit reaction id (fields[11]) | 18 knockdown (72 of 130 strikes), 0 light flinch (28), 19 ×17, 32 ×9, 10 ×2, 40 ×2 |
+| Submission hold phases (clip pairs) | In → Cyc → Wrench → Out → Win: Arm Breaker 90/65/136/100/250, Knee Bar 70/71/–/60/130, Standing Sleeper 65/62/50/67/140 |
+| Submission records in `move.dat` | In handler (11,13), Out (6,7), Win (17,53); no Cyc or Wrench record |
 
 ## Tried and not decoded
 
@@ -52,4 +54,6 @@ The studio's Wrestling tab exports `ds/engine/wrestling/nr_wrestling.nds` (not t
 has the same TNA timings (`wr_floor 130`, `wr_topr 130`, `wr_topr_hit 60`) and reads a `WTMG` section (three u16: floor
 frames, dive length, landing frame) written from the tab's *Match timing (frames)* fields (WP-7.170). Since WP-7.171
 both this engine and the full game test a strike's hit on every frame of an 8-frame window (`HIT_WIN 8`) from its hit
-frame and land it once, as TNA does.
+frame and land it once, as TNA does; since WP-7.172 the same window covers the ground attacks (two stomps, elbow drop,
+leg drop) and the dropkick, and the full-game ICW plays its three submission holds in TNA's five phases (In, Cyc,
+Wrench, Out, Win) with the measured TNA frame counts.

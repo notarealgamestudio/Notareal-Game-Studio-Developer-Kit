@@ -509,9 +509,10 @@ static void update_w(W *a, W *d, int idx)
             static const int fr[6] = { 0, 8, 14, 22, 28, 40 };
             const Pose *ps[6] = { &P_STANCE, &P_STOMPU, &P_STOMP, &P_STOMPU, &P_STOMP, &P_STANCE };
             keys(&a->pose, a->t, 6, fr, ps);
-            if (a->t == 14 || a->t == 28) {
-                if (d->state == S_DOWN && dist(a, d) < 1.8f) { hurt_part(d, 6, LIMB_LEG); gain(a, 5); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); }
-                motion_hit(&a->mo, 0.4f);
+            if (a->t == 14 || a->t == 28) motion_hit(&a->mo, 0.4f);
+            if (a->t == 22) a->hit_done = 0;              // the second stomp is its own blow
+            if (!a->hit_done && (in_hitwin(a->t, 14) || in_hitwin(a->t, 28)) && d->state == S_DOWN && dist(a, d) < 1.8f) {
+                hurt_part(d, 6, LIMB_LEG); gain(a, 5); sfx(SFX_HIT); motion_hit(&d->mo, 0.5f); a->hit_done = 1;
             }
         } else if (a->mv == 1) {                        // leap and drop the elbow
             static const int fr[5] = { 0, 14, 28, 36, 56 };
@@ -520,9 +521,9 @@ static void update_w(W *a, W *d, int idx)
             float k = a->t < 14 ? a->t / 14.0f : a->t < 28 ? 1.0f : a->t < 36 ? 1.0f - (a->t - 28) / 8.0f : 0;
             a->pose.py += 0.55f * k;
             if (a->t < 30 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == 36) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt_part(d, 11, LIMB_LEG); gain(a, 8); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
-                motion_hit(&a->mo, 0.8f);
+            if (a->t == 36) motion_hit(&a->mo, 0.8f);
+            if (in_hitwin(a->t, 36) && !a->hit_done && d->state == S_DOWN && dist(a, d) < 1.6f) {
+                hurt_part(d, 11, LIMB_LEG); gain(a, 8); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); a->hit_done = 1;
             }
         } else {                                        // leg drop: jump, fall back across his chest
             static const int fr[5] = { 0, 12, 24, 34, 50 };
@@ -531,9 +532,9 @@ static void update_w(W *a, W *d, int idx)
             float k = a->t < 12 ? a->t / 12.0f : a->t < 24 ? 1.0f : a->t < 34 ? 1.0f - (a->t - 24) / 10.0f : 0;
             a->pose.py += 0.5f * k;
             if (a->t < 26 && dist(a, d) > 0.7f) { a->x += fx * 0.03f; a->z += fz * 0.03f; }
-            if (a->t == 34) {
-                if (d->state == S_DOWN && dist(a, d) < 1.6f) { hurt_part(d, 12, LIMB_LEG); gain(a, 9); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); }
-                motion_hit(&a->mo, 0.7f);
+            if (a->t == 34) motion_hit(&a->mo, 0.7f);
+            if (in_hitwin(a->t, 34) && !a->hit_done && d->state == S_DOWN && dist(a, d) < 1.6f) {
+                hurt_part(d, 12, LIMB_LEG); gain(a, 9); sfx(SFX_SLAM); motion_hit(&d->mo, 0.9f); a->hit_done = 1;
             }
         }
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
@@ -546,7 +547,8 @@ static void update_w(W *a, W *d, int idx)
         else if (a->t > 22) { float k = (a->t - 22) / 8.0f; if (k > 1) k = 1; q.body = -72 - 18 * k; q.py = 0.30f - 1.22f * k * k; }
         pose_lerp(&a->pose, &a->pose, &q, 0.7f);
         if (a->t < 20) { a->x += fx * 0.075f; a->z += fz * 0.075f; }
-        if (a->t == 12) { if (!land_hit(a, d, 15, 1)) { /* whiffed */ } else motion_hit(&d->mo, 1.0f); }
+        if (a->t == 12) motion_hit(&a->mo, 0.8f);
+        if (in_hitwin(a->t, 12) && !a->hit_done) { if (land_hit(a, d, 15, 1)) { a->hit_done = 1; motion_hit(&d->mo, 1.0f); } }
         if (a->t >= a->dur) { a->pose = P_LYING; set_state(a, S_GETUP, 70); a->facedown = 0; motion_fall(&a->mo, 0.3f, 1.2f); }
         break;
     }
@@ -1250,10 +1252,9 @@ int match_run(u16 *subfb, int player, int opp)
                   if (mt == 400) { TP(); in_dir = 4; try_grapple(s, o); }
                   if (mt == 600) { TP(); in_dir = 3; try_grapple(s, o); }
                   if (mt == 800) { TP(); in_dir = 2; try_grapple(s, o); }
-                  if (mt == 1000) { TP(); set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 0; try_strike(s, o); }
-                  if (mt == 1100) { TP(); set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 1; try_strike(s, o); }
-                  if (mt == 1200) { TP(); s->z = 3.5f; s->run = 1; }
-                  if (mt == 1212) { in_dir = 0; try_grapple(s, o); }
+                  if (mt == 1000) { TP(); set_state(s, S_IDLE, 0); o->health = 100; set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 0; try_strike(s, o); }
+                  if (mt == 1100) { TP(); set_state(s, S_IDLE, 0); o->health = 100; set_state(o, S_DOWN, 400); o->pose = P_LYING; in_dir = 1; try_strike(s, o); }
+                  if (mt == 1200) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 1.4f; s->run = 1; in_dir = 0; try_grapple(s, o); }
                   if (mt == 1300) { TP(); s->run = 0; try_strike(s, o); }
                   if (mt == 1308) { try_block(o, s); }
                   if (mt == 1400) { TP(); set_state(s, S_IDLE, 0); o->health = 100; s->z = 1.1f; in_dir = 2; try_strike(s, o); }              // big boot

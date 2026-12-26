@@ -3853,6 +3853,26 @@
       "notes": "2026-12-26 done (Freebuff). Owner: Take the TNA ROM into a match in headless DeSmuME and read the loaded move.dat structures from RAM to find what the 24-byte block fields mean (hit frame, damage, stun), then use what you find to improve ICW. Match reached (START/A), savestate frame 2449; raw move.dat at 0x022014cc, wrestlers at 0x021997a4 / 0x021a003c (stride 0x898), active record copied to 0x02199a30. Record layout corrected: 395 x 248 B = u32 id + 7 x (28-byte name + u32) + 20 field bytes (the old block +20 is the next record's id). Proven: [15..16] hit window (frames, median width 8; jab 13..17, snap kick 16..21, chop 25..31), [14] contact pose frame, [11] hit reaction id (18 knockdown 72/130, 0 flinch 28, 19 x17, 32 x9, 10 x2, 40 x2; 0x204e5e8 writes [victim+0xec]), [8] handler index into 0x020986dc (48 entries), [0..1] flags, [4..5] second window, [6],[7],[10],[12] event params. No damage/stun-length byte found; no decreasing RAM word at hits. ICW: HIT_WIN 8 + in_hitwin + hit_done in ds/engine/wrestling/source/match.c and ds/icw_source/source/match.c for S_CHAIN/S_STRIKE/S_KICK/S_LARIAT/S_BOOT/S_SPEAR/S_SWING. Headless MOVE_TEST: chain health 100->95->88->78->73->68, chokeslam 68->53. Engine ROM 1,486,960 B md5 2740e3dbcf6f3202ccf6fc01c387ad83; icw.nds 2,270,596 B md5 cd207327bf067e899c3440577a020cdd. Not checked: handheld, DraStic, sound, real-pad play, browser page; icw.nds not run this pass."
     },
     {
+      "id": "WP-7.172",
+      "phase": 7,
+      "title": "TNA Impact DS submissions in five phases (In, Cyc, Wrench, Out, Win) with the TNA clip frame counts, and hit windows for the ground attacks and dropkick",
+      "start_from": [
+        "docs/research/tna2010/CODE_AND_ANIM.md",
+        "ds/icw_source/source/match.c",
+        "ds/engine/wrestling/source/match.c"
+      ],
+      "deliverable": "Based on the TNA Impact: Cross the Line and SmackDown vs. Raw 2010 ROM findings, ICW's three submission holds play the five TNA phases with TNA clip frame counts (arm bar 90/65/136/100/250, leg lock 70/71/70/60/130, sleeper 65/62/50/67/140), the ground attacks and the dropkick stay live for an 8-frame hit window and land once, and the dropkick stops in front of the rival.",
+      "done_when": "both match.c files build into nr_wrestling.nds and icw.nds; a headless DeSmuME MOVE_TEST run shows the sleeper phases, an escape, a tap-out and one landing per ground attack and dropkick; tests pass; research note, README, fixes, knowledge, ICW_FIXES, task board and session log are updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.171"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-26",
+      "notes": "2026-12-26 done (Freebuff). Owner: based on everything learned from both ROMs (TNA Impact: Cross the Line DS, SmackDown vs. Raw 2010 DS), improve ICW. TNA holds: In handler (11,13) reaction 13, Out (6,7) reaction 0, Win (17,53) reaction 18/19, windows 0,0 or 0,17; Cyc and Wrench clips have no move.dat record; clip counts Arm Breaker 90/65/136/100/250, Knee Bar 70/71/-/60/130, Standing Sleeper 65/62/50/67/140. Full-game match.c: SUB_HOLD[3], SUB_TAP 240, sub_ph/sub_tot/sub_release/hold_frame phase poses; In no escape, Cyc 1 dmg per 30 frames + CPU escape roll (chance 4/8/14 by health), Wrench 1 dmg per 15 frames + banner WRENCHING IT IN!, Out release (holder IDLE cool 18, defender GETUP 70), Win tap-out then end_match; mash in Cyc/Wrench, let-go banner LET HIM GO; hit windows in S_GROUND (stomps at 8 and 16, elbow 28, leg drop 29) and S_DROP (15, steps only while dist > 0.6). Engine: S_GROUND (stomps 14..22 and 28..36, elbow 36, leg drop 34), S_DROP 12..20. arena.c pool 200000 -> 199000 words (EWRAM link had overflowed by 704 B). Headless DeSmuME full-game MOVE_TEST build: sleeper fresh rival In 65 -> Cyc 62 (hp 99 at t30, 98 at t60) -> Wrench 50 (97 at t15, 96 at t30) -> Out 67 at sub_tot 159 -> holder IDLE, rival GETUP 70 at sub_tot 225; worn rival (hp 30) In 65 -> Cyc 62 -> Wrench 50 -> Cyc 62 -> Win 140 at sub_tot 241 -> match over at sub_tot 380; leg drop once at t=29 (100->93), stomps once each at t=8 (85->81) and t=16 (81->77), elbow drop once at t=28 (77->70), dropkick once at t=15 (70->61), top rope once at t=60 (100->88) then COVER/PINNED kick-out. Engine MOVE_TEST: stomp landed at t=14 (hp 100->94) and t=22 (94->88), elbow drop once at t=36 (100->89), dropkick once at t=12 (100->85, KNOCK 24), leg drop once at t=34 (100->88). Engine ROM 1,486,960 B md5 b816248d8a1c8bc246f14cd05e57b7fa; full-game ROM 2,271,620 B md5 fc05195ebedc114db77f141a15b5fb52 (built, not run this pass). Not checked: handheld, DraStic, sound by ear, real-pad play, studio page in a browser."
+    },
+    {
       "id": "FB-1",
       "phase": 8,
       "title": "Friendship Bracelets: new DS engine base (logo, title, Friendship Square in 3D, follow camera)",

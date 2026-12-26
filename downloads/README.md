@@ -1,4 +1,15 @@
-# ROM pack (26 December 2026, c): `Notareal_ROMs_all_updated_2026-12-26c.zip`
+# ROM pack (26 December 2026, d): `Notareal_ROMs_all_updated_2026-12-26d.zip`
+
+10,127,866 B, md5 `c4961113b17cc765cb2455f86c5e4747`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26c pack with only the Mr. Domino 2 PSX disc replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt from `games_source/mr_domino_2_psx` with its own new stage art and the domino-place lights. 7,039,536 B, md5 `55cee548737c0fe862b1415ace368652`. The 26c pack still carried the 25 December 2,744,784 B build (md5 `496ff9d0070e79a0f538e3165f6c223f`). (1) Track: a continuous floor slab with low kerbs under the whole course, plus a flat road strip with two coloured rails along every route (main loop and branches) so the player sees the track. (2) Domino-place spots flash like the original's lights: a pulsing square on the floor and a bouncing diamond above it (gold = required switch, cyan = optional switch, green = domino placed). (3) All seven stages have their own art from `tools/gen_stage_art.py` (floor tiles, kerb, palette, texture pages, scenery props, one gadget model per trick switch): stage 1 is now the QUICK MART (shelves, chiller, counter, sign, soda, milk, cereal; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE, BARCODE SCAN; branch STOCKROOM DETOUR), then Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station and Domino Factory; the factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN). `ds/artifacts/mr_domino_2/mr_domino_2.bin` and `downloads/ROMs_2026-12-12/roms/PSX/` hold the same file (`domino_run.*` removed from that folder).
+- Every other ROM is the same as in the 26c pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in an emulator here. The disc was built and its files were checked inside the ISO (`dumpsxiso`), and the engine passes the host harness (324 checks), but this machine has no PlayStation emulator core, so the new art, markers and road were not seen on screen.
+
+## Previous pack (26 December 2026, c): `Notareal_ROMs_all_updated_2026-12-26c.zip`
 
 9,533,464 B, md5 `6de16dc4ad1bfed9c9255f8a6335750b`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26b pack with the rebuilt ICW full-game ROM (everything worked on today after 26b: WP-7.170 to WP-7.173 for ICW; WP-9.1 Mr. Domino 2 seven-stage campaign and stage editor are in the repo source, not in the PSX disc).
 

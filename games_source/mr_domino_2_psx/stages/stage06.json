@@ -40,283 +40,443 @@
     "pal": "STG6\\PAL6.BIN"
   },
   "props": {
-    "domino": 41,
-    "pad": 11,
+    "domino": 0,
+    "pad": 1,
     "side": 120,
-    "dom_dy": -23
+    "dom_dy": 0
   },
   "scenery": [
     {
-      "x": 1837,
+      "x": -1408,
       "y": 0,
-      "z": 290,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -1405,
-      "y": 0,
-      "z": -612,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 2053,
-      "y": 0,
-      "z": 1384,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": 2269,
-      "y": 0,
-      "z": 1899,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -1621,
-      "y": 0,
-      "z": 547,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": 973,
-      "y": 0,
-      "z": -612,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 2269,
-      "y": 0,
-      "z": -32,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -1405,
-      "y": 0,
-      "z": 612,
-      "model": 0,
-      "angle": 270,
-      "variant": 7
-    },
-    {
-      "x": 2053,
-      "y": 0,
-      "z": 1577,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": 2269,
-      "y": 0,
-      "z": 97,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 2053,
-      "y": 0,
-      "z": 2350,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 1621,
-      "y": 0,
-      "z": -547,
-      "model": 0,
-      "angle": 90,
-      "variant": 1
-    },
-    {
-      "x": 756,
-      "y": 0,
-      "z": -869,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 2918,
-      "y": 0,
-      "z": -483,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": 1189,
-      "y": 0,
-      "z": 805,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": 324,
-      "y": 0,
-      "z": 869,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": -973,
-      "y": 0,
-      "z": 934,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": -3134,
-      "y": 0,
-      "z": -225,
-      "model": 0,
+      "z": 1782,
+      "model": 2,
       "angle": 180,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -2918,
+      "x": -832,
       "y": 0,
-      "z": 354,
-      "model": 0,
+      "z": 1630,
+      "model": 3,
       "angle": 180,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": 2702,
+      "x": -256,
       "y": 0,
-      "z": 225,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2702,
-      "y": 0,
-      "z": -225,
-      "model": 0,
+      "z": 1758,
+      "model": 4,
       "angle": 180,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": -1621,
+      "x": 320,
       "y": 0,
-      "z": -805,
-      "model": 0,
-      "angle": 90,
-      "variant": 3
-    },
-    {
-      "x": -3350,
-      "y": 0,
-      "z": -225,
-      "model": 0,
+      "z": 1607,
+      "model": 5,
       "angle": 180,
-      "variant": 3
+      "variant": 0
     },
     {
-      "x": -2918,
+      "x": 896,
       "y": 0,
-      "z": 32,
-      "model": 0,
+      "z": 1735,
+      "model": 6,
       "angle": 180,
-      "variant": 1
+      "variant": 0
     },
     {
-      "x": 3134,
+      "x": 1472,
       "y": 0,
-      "z": 740,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
+      "z": 1583,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
     },
     {
-      "x": 1405,
+      "x": 2048,
       "y": 0,
-      "z": -612,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
+      "z": 1711,
+      "model": 8,
+      "angle": 180,
+      "variant": 0
     },
     {
-      "x": 1837,
+      "x": 2567,
       "y": 0,
-      "z": -225,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
+      "z": 1839,
+      "model": 9,
+      "angle": 186,
+      "variant": 0
     },
     {
-      "x": 973,
+      "x": 2641,
       "y": 0,
-      "z": 612,
-      "model": 0,
+      "z": 1655,
+      "model": 2,
+      "angle": 228,
+      "variant": 0
+    },
+    {
+      "x": 2816,
+      "y": 0,
+      "z": 1571,
+      "model": 3,
+      "angle": 269,
+      "variant": 0
+    },
+    {
+      "x": 2664,
+      "y": 0,
+      "z": 1005,
+      "model": 4,
       "angle": 270,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -1405,
+      "x": 2793,
       "y": 0,
-      "z": -676,
-      "model": 0,
-      "angle": 90,
-      "variant": 7
+      "z": 429,
+      "model": 5,
+      "angle": 270,
+      "variant": 0
     },
     {
-      "x": 2053,
+      "x": 2641,
       "y": 0,
-      "z": -225,
-      "model": 0,
+      "z": -147,
+      "model": 6,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2769,
+      "y": 0,
+      "z": -723,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2617,
+      "y": 0,
+      "z": -1299,
+      "model": 8,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2735,
+      "y": 0,
+      "z": -1616,
+      "model": 9,
+      "angle": 294,
+      "variant": 0
+    },
+    {
+      "x": 2329,
+      "y": 0,
+      "z": -1722,
+      "model": 3,
       "angle": 0,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 108,
+      "x": -2279,
       "y": 0,
-      "z": 740,
-      "model": 0,
-      "angle": 270,
-      "variant": 7
+      "z": -1628,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
     },
     {
-      "x": 973,
+      "x": -2616,
       "y": 0,
-      "z": 740,
-      "model": 0,
-      "angle": 270,
-      "variant": 3
+      "z": -1746,
+      "model": 4,
+      "angle": 23,
+      "variant": 0
     },
     {
-      "x": -2053,
+      "x": -2733,
       "y": 0,
-      "z": -290,
-      "model": 0,
-      "angle": 180,
-      "variant": 1
-    },
-    {
-      "x": 540,
-      "y": 0,
-      "z": -547,
-      "model": 0,
+      "z": -1350,
+      "model": 6,
       "angle": 90,
-      "variant": 3
+      "variant": 0
+    },
+    {
+      "x": -2581,
+      "y": 0,
+      "z": -774,
+      "model": 7,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2709,
+      "y": 0,
+      "z": -198,
+      "model": 8,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2837,
+      "y": 0,
+      "z": 378,
+      "model": 9,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2686,
+      "y": 0,
+      "z": 954,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2814,
+      "y": 0,
+      "z": 1529,
+      "model": 3,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2645,
+      "y": 0,
+      "z": 1611,
+      "model": 4,
+      "angle": 131,
+      "variant": 0
+    },
+    {
+      "x": -2598,
+      "y": 0,
+      "z": 1786,
+      "model": 5,
+      "angle": 172,
+      "variant": 0
+    },
+    {
+      "x": -2099,
+      "y": 0,
+      "z": 1639,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1216,
+      "y": 0,
+      "z": 2908,
+      "model": 6,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -384,
+      "y": 0,
+      "z": 2896,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 448,
+      "y": 0,
+      "z": 2883,
+      "model": 8,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 1280,
+      "y": 0,
+      "z": 2870,
+      "model": 5,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 2112,
+      "y": 0,
+      "z": 2857,
+      "model": 6,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 3230,
+      "y": 0,
+      "z": 2791,
+      "model": 7,
+      "angle": 29,
+      "variant": 0
+    },
+    {
+      "x": 3951,
+      "y": 0,
+      "z": 1592,
+      "model": 8,
+      "angle": 89,
+      "variant": 0
+    },
+    {
+      "x": 3939,
+      "y": 0,
+      "z": 749,
+      "model": 5,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3927,
+      "y": 0,
+      "z": -83,
+      "model": 6,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3914,
+      "y": 0,
+      "z": -915,
+      "model": 7,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3857,
+      "y": 0,
+      "z": -1891,
+      "model": 8,
+      "angle": 105,
+      "variant": 0
+    },
+    {
+      "x": 2915,
+      "y": 0,
+      "z": -2838,
+      "model": 5,
+      "angle": 165,
+      "variant": 0
+    },
+    {
+      "x": 1945,
+      "y": 0,
+      "z": -2876,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1113,
+      "y": 0,
+      "z": -2863,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 281,
+      "y": 0,
+      "z": -2850,
+      "model": 8,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -551,
+      "y": 0,
+      "z": -2958,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1383,
+      "y": 0,
+      "z": -2945,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -2215,
+      "y": 0,
+      "z": -2932,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -3356,
+      "y": 0,
+      "z": -2657,
+      "model": 8,
+      "angle": 217,
+      "variant": 0
+    },
+    {
+      "x": -3907,
+      "y": 0,
+      "z": -1478,
+      "model": 5,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3894,
+      "y": 0,
+      "z": -646,
+      "model": 6,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3881,
+      "y": 0,
+      "z": 186,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3868,
+      "y": 0,
+      "z": 1018,
+      "model": 8,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3761,
+      "y": 0,
+      "z": 2038,
+      "model": 5,
+      "angle": 293,
+      "variant": 0
+    },
+    {
+      "x": -2757,
+      "y": 0,
+      "z": 2948,
+      "model": 6,
+      "angle": 352,
+      "variant": 0
+    },
+    {
+      "x": -1843,
+      "y": 0,
+      "z": 2950,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
     }
   ],
   "supply": 150,
@@ -325,7 +485,7 @@
       "name": "TURNSTILE SPIN",
       "s": 1920,
       "lat": 0,
-      "prop": 5,
+      "prop": 10,
       "refund": 70,
       "required": true
     },
@@ -333,7 +493,7 @@
       "name": "DEPARTURE BOARD",
       "s": 3872,
       "lat": 90,
-      "prop": 8,
+      "prop": 11,
       "refund": 70,
       "required": true
     },
@@ -341,7 +501,7 @@
       "name": "TICKET PUNCH",
       "s": 5824,
       "lat": -90,
-      "prop": 10,
+      "prop": 12,
       "refund": 70,
       "required": true
     },
@@ -349,7 +509,7 @@
       "name": "LUGGAGE CART",
       "s": 7776,
       "lat": 70,
-      "prop": 12,
+      "prop": 13,
       "refund": 70,
       "required": true
     },
@@ -365,7 +525,7 @@
       "name": "PLATFORM CLOCK",
       "s": 17536,
       "lat": 0,
-      "prop": 16,
+      "prop": 15,
       "refund": 70,
       "required": true
     },
@@ -373,7 +533,7 @@
       "name": "MODEL LOCOMOTIVE",
       "s": 19488,
       "lat": 90,
-      "prop": 18,
+      "prop": 16,
       "refund": 70,
       "required": true
     },
@@ -381,7 +541,7 @@
       "name": "BUFFER STOP",
       "s": 15584,
       "lat": 100,
-      "prop": 20,
+      "prop": 17,
       "refund": 70,
       "required": true
     },
@@ -389,7 +549,7 @@
       "name": "PORTER BELL",
       "s": 11680,
       "lat": 40,
-      "prop": 22,
+      "prop": 18,
       "refund": 70,
       "required": false
     },
@@ -397,7 +557,7 @@
       "name": "STEAM VENT",
       "s": 13632,
       "lat": -40,
-      "prop": 24,
+      "prop": 19,
       "refund": 70,
       "required": false
     }

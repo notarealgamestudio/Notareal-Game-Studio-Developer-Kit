@@ -30,270 +30,349 @@
       "S20.BIN",
       "S21.BIN",
       "S22.BIN",
-      "S23.BIN",
-      "S24.BIN"
+      "S23.BIN"
     ],
     "y256": "S2Y.BIN",
-    "y256_x": 832,
-    "char_x": 320,
-    "char_y": 256,
-    "char_tp": 21,
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
     "pal": "PAL2.BIN"
   },
   "props": {
-    "domino": 13,
-    "pad": 87,
+    "domino": 0,
+    "pad": 1,
     "side": 120,
     "dom_dy": 0
   },
   "scenery": [
     {
-      "x": -2208,
+      "x": -940,
       "y": 0,
-      "z": -532,
+      "z": 1216,
       "model": 2,
-      "angle": 0,
-      "variant": 5
+      "angle": 180,
+      "variant": 0
     },
     {
-      "x": -2502,
+      "x": -364,
       "y": 0,
-      "z": -279,
+      "z": 1075,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 212,
+      "y": 0,
+      "z": 1194,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 788,
+      "y": 0,
+      "z": 1053,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1364,
+      "y": 0,
+      "z": 1172,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1934,
+      "y": 0,
+      "z": 1291,
+      "model": 8,
+      "angle": 181,
+      "variant": 0
+    },
+    {
+      "x": 2069,
+      "y": 0,
+      "z": 1029,
+      "model": 9,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 1928,
+      "y": 0,
+      "z": 453,
+      "model": 2,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2047,
+      "y": 0,
+      "z": -123,
+      "model": 4,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 1907,
+      "y": 0,
+      "z": -699,
+      "model": 5,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2027,
+      "y": 0,
+      "z": -1151,
+      "model": 6,
+      "angle": 282,
+      "variant": 0
+    },
+    {
+      "x": 1694,
+      "y": 0,
+      "z": -1204,
+      "model": 8,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -1762,
+      "y": 0,
+      "z": -1138,
+      "model": 6,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -1999,
+      "y": 0,
+      "z": -1246,
+      "model": 7,
+      "angle": 36,
+      "variant": 0
+    },
+    {
+      "x": -2036,
+      "y": 0,
+      "z": -631,
       "model": 3,
-      "angle": 0,
-      "variant": 7
+      "angle": 90,
+      "variant": 0
     },
     {
-      "x": -2306,
+      "x": -1895,
       "y": 0,
-      "z": -25,
+      "z": -55,
+      "model": 9,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2014,
+      "y": 0,
+      "z": 521,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -1873,
+      "y": 0,
+      "z": 1097,
+      "model": 4,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -1296,
+      "y": 0,
+      "z": 1170,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -812,
+      "y": 0,
+      "z": 2387,
       "model": 4,
       "angle": 0,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -2208,
+      "x": -44,
       "y": 0,
-      "z": 330,
-      "model": 6,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2502,
-      "y": 0,
-      "z": 786,
-      "model": 9,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2208,
-      "y": 0,
-      "z": 837,
+      "z": 2394,
       "model": 8,
       "angle": 0,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -2306,
+      "x": 724,
       "y": 0,
-      "z": 887,
+      "z": 2401,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 1492,
+      "y": 0,
+      "z": 2408,
+      "model": 4,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 2544,
+      "y": 0,
+      "z": 2266,
       "model": 8,
-      "angle": 0,
-      "variant": 1
+      "angle": 29,
+      "variant": 0
     },
     {
-      "x": -2109,
+      "x": 3101,
       "y": 0,
-      "z": 1597,
-      "model": 12,
-      "angle": 0,
-      "variant": 6
-    },
-    {
-      "x": -834,
-      "y": 0,
-      "z": 1749,
-      "model": 17,
+      "z": 1093,
+      "model": 7,
       "angle": 90,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -442,
+      "x": 3108,
       "y": 0,
-      "z": 1800,
-      "model": 20,
+      "z": 325,
+      "model": 4,
       "angle": 90,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 49,
+      "x": 3115,
       "y": 0,
-      "z": 1749,
-      "model": 21,
+      "z": -443,
+      "model": 8,
       "angle": 90,
-      "variant": 3
+      "variant": 0
     },
     {
-      "x": 245,
+      "x": 3115,
       "y": 0,
-      "z": 1648,
-      "model": 21,
-      "angle": 90,
-      "variant": 5
+      "z": -1272,
+      "model": 7,
+      "angle": 97,
+      "variant": 0
     },
     {
-      "x": 2109,
+      "x": 2280,
       "y": 0,
-      "z": 1394,
-      "model": 31,
+      "z": -2281,
+      "model": 4,
+      "angle": 164,
+      "variant": 0
+    },
+    {
+      "x": 1374,
+      "y": 0,
+      "z": -2335,
+      "model": 8,
       "angle": 180,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": 2404,
+      "x": 606,
       "y": 0,
-      "z": 1192,
-      "model": 32,
+      "z": -2341,
+      "model": 7,
       "angle": 180,
-      "variant": 1
+      "variant": 0
     },
     {
-      "x": 2109,
+      "x": -162,
       "y": 0,
-      "z": 938,
-      "model": 33,
+      "z": -2348,
+      "model": 4,
       "angle": 180,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 2306,
+      "x": -930,
       "y": 0,
-      "z": 938,
-      "model": 34,
+      "z": -2355,
+      "model": 8,
       "angle": 180,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 2208,
+      "x": -1698,
       "y": 0,
-      "z": -735,
-      "model": 41,
+      "z": -2362,
+      "model": 7,
       "angle": 180,
-      "variant": 3
+      "variant": 0
     },
     {
-      "x": 2404,
+      "x": -2828,
       "y": 0,
-      "z": -837,
-      "model": 42,
-      "angle": 180,
-      "variant": 5
+      "z": -1994,
+      "model": 4,
+      "angle": 227,
+      "variant": 0
     },
     {
-      "x": 932,
-      "y": 0,
-      "z": -1445,
-      "model": 46,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": 736,
-      "y": 0,
-      "z": -1597,
-      "model": 49,
-      "angle": 270,
-      "variant": 7
-    },
-    {
-      "x": -2109,
-      "y": 0,
-      "z": -1394,
-      "model": 54,
-      "angle": 270,
-      "variant": 6
-    },
-    {
-      "x": -2208,
-      "y": 0,
-      "z": -1192,
-      "model": 54,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": -2600,
-      "y": 0,
-      "z": -989,
-      "model": 1,
-      "angle": 0,
-      "variant": 1
-    },
-    {
-      "x": -2306,
+      "x": -3175,
       "y": 0,
       "z": -887,
-      "model": 1,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2502,
-      "y": 0,
-      "z": -887,
-      "model": 1,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2502,
-      "y": 0,
-      "z": -532,
-      "model": 2,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -2404,
-      "y": 0,
-      "z": 330,
-      "model": 6,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -834,
-      "y": 0,
-      "z": 1699,
-      "model": 17,
-      "angle": 90,
-      "variant": 7
-    },
-    {
-      "x": 147,
-      "y": 0,
-      "z": -1496,
-      "model": 51,
+      "model": 8,
       "angle": 270,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 49,
+      "x": -3182,
       "y": 0,
-      "z": -1445,
-      "model": 51,
+      "z": -119,
+      "model": 7,
       "angle": 270,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": 49,
+      "x": -3188,
       "y": 0,
-      "z": -1597,
-      "model": 51,
+      "z": 649,
+      "model": 4,
       "angle": 270,
-      "variant": 5
+      "variant": 0
+    },
+    {
+      "x": -3086,
+      "y": 0,
+      "z": 1660,
+      "model": 8,
+      "angle": 295,
+      "variant": 0
+    },
+    {
+      "x": -1936,
+      "y": 0,
+      "z": 2402,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -1168,
+      "y": 0,
+      "z": 2409,
+      "model": 4,
+      "angle": 0,
+      "variant": 0
     }
   ],
   "supply": 100,
@@ -302,7 +381,7 @@
       "name": "JACK IN THE BOX",
       "s": 2048,
       "lat": 0,
-      "prop": 2,
+      "prop": 10,
       "refund": 70,
       "required": true
     },
@@ -310,7 +389,7 @@
       "name": "WIND-UP ROBOTS",
       "s": 4128,
       "lat": 90,
-      "prop": 8,
+      "prop": 11,
       "refund": 70,
       "required": true
     },
@@ -318,7 +397,7 @@
       "name": "TRAIN SET",
       "s": 6176,
       "lat": -90,
-      "prop": 10,
+      "prop": 12,
       "refund": 70,
       "required": true
     },
@@ -326,7 +405,7 @@
       "name": "BLOCK TOWER",
       "s": 8256,
       "lat": 70,
-      "prop": 12,
+      "prop": 13,
       "refund": 70,
       "required": true
     },
@@ -342,7 +421,7 @@
       "name": "TEDDY TOSS",
       "s": 12384,
       "lat": 40,
-      "prop": 16,
+      "prop": 15,
       "refund": 70,
       "required": true
     },
@@ -350,7 +429,7 @@
       "name": "YO-YO",
       "s": 10304,
       "lat": -70,
-      "prop": 18,
+      "prop": 16,
       "refund": 70,
       "required": false
     }
@@ -502,7 +581,7 @@
           "name": "SPINNING TOP",
           "s": 1888,
           "lat": 0,
-          "prop": 20,
+          "prop": 17,
           "refund": 70,
           "required": false
         }

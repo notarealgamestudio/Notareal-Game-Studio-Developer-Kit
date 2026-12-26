@@ -53,6 +53,10 @@ const unsigned char floor6_bin[16] BLOB = {0};
 const unsigned char props6_bin[16000] BLOB = {0};
 const unsigned char s6_0_bin[4] BLOB = {0}, s6_1_bin[4] BLOB = {0}, s6_2_bin[4] BLOB = {0}, s6_3_bin[4] BLOB = {0},
                     s6_y256_bin[4] BLOB = {0}, pal6_bin[4] BLOB = {0};
+const unsigned char floor7_bin[16] BLOB = {0};
+const unsigned char props7_bin[16384] BLOB = {0};
+const unsigned char s7_0_bin[4] BLOB = {0}, s7_1_bin[4] BLOB = {0}, s7_2_bin[4] BLOB = {0}, s7_3_bin[4] BLOB = {0},
+                    s7_y256_bin[4] BLOB = {0}, pal7_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
@@ -147,6 +151,8 @@ void domino2_build_assets(void) {
     fill(props5_bin, scratch, n);
     n = build_models(scratch, 0, NPROP6);
     fill(props6_bin, scratch, n);
+    n = build_models(scratch, 0, 24);                     /* stage 7 (Domino Factory) has its own prop file: 24 objects */
+    fill(props7_bin, scratch, n);
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;

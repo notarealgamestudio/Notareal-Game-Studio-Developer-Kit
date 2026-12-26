@@ -75,7 +75,6 @@
 			<file name="S21.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_1.bin" />
 			<file name="S22.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_2.bin" />
 			<file name="S23.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_3.bin" />
-			<file name="S24.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_4.bin" />
 			<file name="S2Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_y256.bin" />
 			<file name="PAL2.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal2.bin" />
 			<file name="FLR3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor3.bin" />
@@ -84,7 +83,6 @@
 			<file name="S31.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_1.bin" />
 			<file name="S32.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_2.bin" />
 			<file name="S33.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_3.bin" />
-			<file name="S34.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_4.bin" />
 			<file name="S3Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_y256.bin" />
 			<file name="PAL3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal3.bin" />
 			<!-- stages 4-6 live in their own folders: the disc root directory can hold at most 30 entries -->
@@ -95,7 +93,6 @@
 				<file name="S41.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_1.bin" />
 				<file name="S42.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_2.bin" />
 				<file name="S43.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_3.bin" />
-				<file name="S44.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_4.bin" />
 				<file name="S4Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_y256.bin" />
 				<file name="PAL4.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal4.bin" />
 			</dir>
@@ -106,7 +103,6 @@
 				<file name="S51.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_1.bin" />
 				<file name="S52.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_2.bin" />
 				<file name="S53.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_3.bin" />
-				<file name="S54.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_4.bin" />
 				<file name="S5Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_y256.bin" />
 				<file name="PAL5.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal5.bin" />
 			</dir>
@@ -119,6 +115,15 @@
 				<file name="S63.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_3.bin" />
 				<file name="S6Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_y256.bin" />
 				<file name="PAL6.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal6.bin" />
+				<!-- stage 7 (Domino Factory) has its own art set in the same folder -->
+				<file name="FLR7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor7.bin" />
+				<file name="PRP7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props7.bin" />
+				<file name="S70.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_0.bin" />
+				<file name="S71.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_1.bin" />
+				<file name="S72.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_2.bin" />
+				<file name="S73.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_3.bin" />
+				<file name="S7Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_y256.bin" />
+				<file name="PAL7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal7.bin" />
 			</dir>
 			<!--
 				This file is only required if you are using dynamic linking

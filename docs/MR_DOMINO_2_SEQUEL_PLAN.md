@@ -27,6 +27,23 @@ track geometry as `tools/make_track.py`, undo/redo, live validation matching `to
 data (`--check` passes) and `ds/tests/test_domino2_editor.js` passes 78 checks. Export still feeds the
 generators and PSX rebuild by hand; in-studio one-click stage build remains open.
 
+### 0.0.2 Own stage art, visible road and domino-place lights (26 December 2026)
+
+After the owner tested the ROM and reported that Dom still left the track, that the domino-place spots were not
+clear (in the original they are like flashing lights), that the seven stages only showed slightly recoloured
+original art, and that stage 1 still opened at Fat Tony's Casino, `tools/gen_stage_art.py` now builds a complete
+own art set for each of the seven stages: a 4 x 16-colour palette bank, 4-bit texture pages, floor tiles and
+kerbs, a continuous floor slab under the whole course with low kerb walls (plus floor ribbons on raised branch
+routes), 7-9 scenery props and one gadget model per trick switch. Stage 1 is the QUICK MART with its own words
+(tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE, BARCODE SCAN;
+branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA, COFFEE); stage 7
+has its own files in `STG6/` (FLR7, PRP7, S70-73, S7Y, PAL7). The engine draws a flat road strip with coloured
+rails along every route (main loop and branches) and flashes every domino-place spot: a pulsing floor square
+and a bouncing camera-facing diamond (gold = required, cyan = optional, green = armed). The disc was rebuilt on
+26 December 2026 (7,039,536 B, md5 `55cee548737c0fe862b1415ace368652`) and shipped as ROM pack 26d; the host
+harness passes 324 checks and the stage editor data was regenerated. Still open: music, movies, and seeing the
+new art on screen.
+
 ### 0. Status (second build, 25 December 2026)
 
 Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts

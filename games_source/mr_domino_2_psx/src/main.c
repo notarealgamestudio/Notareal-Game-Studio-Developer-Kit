@@ -1,8 +1,9 @@
 /* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
  * PlayStation (PSn00bSDK).  Uses the original game's models/animation/textures ripped from the
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
- * Y up, 4096 = 1.0 / 360 deg.  Stage 1 (Phat Tony's Casino) floor + props, the five real characters with
- * their own meshes and animations, real dominoes, and an original-style front end: NOTAREAL splash,
+ * Y up, 4096 = 1.0 / 360 deg.  Every stage has its own floor slab with kerbs, scenery, trick gadgets,
+ * textures and palette (tools/gen_stage_art.py makes them; stage 1 is the QUICK MART).  The five real
+ * characters with their own meshes and animations, real dominoes, and an original-style front end: NOTAREAL splash,
  * title, START / RESTART X0 / OPTION menu, OPTION, SELECT CHARACTER, SELECT NUMBER, SELECT SPEED. */
 #include <stdint.h>
 #include <stdio.h>
@@ -270,8 +271,8 @@ typedef struct {
 #define OBS_LEG14 1400
 #define OBS_STEP14 200
 static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t;
-static int stage;                 /* 0 = Phat Tony's Casino, 1 = Shop Till You Drop, 2 = grandpa's house, 3 = the park, 4 = the amusement park, 5 = the town rooftop */
-static int part;                  /* part of the loaded stage in play (0 for stages 1-5; 0..2 for stage 6) */
+static int stage;                 /* 0 = Quick Mart, 1 = Toy Store, 2 = Diner Kitchen, 3 = Video Arcade, 4 = Beach Boardwalk, 5 = Train Station, 6 = Domino Factory */
+static int part;                  /* part of the loaded stage in play (0 for stages 1-6; 0..2 for stage 7) */
 static const part_t *cp;          /* the part in play: course, switches, floor tiles, lane, intruder */
 static int route;                 /* 0 = the part's main loop, k+1 = branch k of the part (a fork choice) */
 static int phase0;                /* main loop position = wrap(PS - phase0, main length) */
@@ -1192,6 +1193,55 @@ static void draw_floor_tile(int x, int y, int z, int yaw, int r, int g, int b, i
     int ot = (za >> 2) + 3; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
     addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
 }
+/* a flat coloured quad from four world-space corners (the track road strip); heights are per corner */
+static void draw_world_quad(int x0, int y0, int z0, int x1, int y1, int z1, int x2, int y2, int z2, int x3, int y3, int z3,
+                            int r, int g, int b, int zbias) {
+    if (nextpri + 64 >= pktend) return;
+    SVECTOR v[4];
+    v[0].vx = x0; v[0].vy = y0; v[0].vz = z0; v[1].vx = x1; v[1].vy = y1; v[1].vz = z1;
+    v[2].vx = x2; v[2].vy = y2; v[2].vz = z2; v[3].vx = x3; v[3].vy = y3; v[3].vz = z3;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    set_object(0, 0, 0, 0, 0);                     /* corners are already in world space */
+    int z0_, z1_, z2_, z3_;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0_, &z1_, &z2_);
+    if (z0_ < 30 || z1_ < 30 || z2_ < 30) return;
+    POLY_F4 *p = (POLY_F4 *)nextpri;
+    setPolyF4(p);
+    gte_stsxy3(&p->x0, &p->x1, &p->x2);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3_);
+    if (z3_ < 30) return;
+    gte_stsxy(&p->x3);
+    setRGB0(p, r, g, b);
+    int za = (z0_ + z1_ + z2_ + z3_) >> 2;
+    int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
+    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
+}
+/* a camera-facing diamond (flat quad in the view plane) over a domino-place spot */
+static void draw_diamond(int x, int y, int z, int hs, int r, int g, int b) {
+    if (nextpri + 64 >= pktend) return;
+    SVECTOR v[4];
+    v[0].vx = -hs; v[0].vy = 0;   v[0].vz = 0;
+    v[1].vx = 0;   v[1].vy = hs;  v[1].vz = 0;
+    v[2].vx = hs;  v[2].vy = 0;   v[2].vz = 0;
+    v[3].vx = 0;   v[3].vy = -hs; v[3].vz = 0;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    set_object(x, y, z, (1024 - camyaw) & 4095, 0);      /* faces the camera from any angle */
+    int z0, z1, z2, z3;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
+    if (z0 < 30 || z1 < 30 || z2 < 30) return;
+    POLY_F4 *p = (POLY_F4 *)nextpri;
+    setPolyF4(p);
+    gte_stsxy3(&p->x0, &p->x1, &p->x2);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
+    if (z3 < 30) return;
+    gte_stsxy(&p->x3);
+    setRGB0(p, r, g, b);
+    int za = (z0 + z1 + z2 + z3) >> 2;
+    int ot = (za >> 2) - 20; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
+    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
+}
 /* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
  * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
  * screen y ~176 and the head at ~64 (camera distance 440, height 295 above the floor). */
@@ -1349,18 +1399,63 @@ static void save_apply(const save_data_t *s) {
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r)) draw_obj(&floorO[i], 0, 14); }
+    /* the course road: a flat strip along every route (main loop and branches) so the player always sees where
+     * the track is.  Light road with two coloured rails in the stage's own colours. */
+    {
+        static const uint8_t ROAD[7][3] = {
+            {238, 232, 214}, {240, 224, 190}, {248, 236, 218}, {72, 62, 138}, {240, 222, 172}, {212, 202, 186}, {158, 164, 176} };
+        static const uint8_t RAIL[7][3] = {
+            {36, 150, 142}, {214, 64, 64}, {200, 52, 52}, {236, 60, 180}, {230, 70, 60}, {186, 58, 44}, {250, 200, 40} };
+        int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
+        for (int r = 0; r <= cp->nbr; r++) {
+            int L = route_len(r), step = 96, seg = 0;
+            for (int s = 0; s < L; s += step, seg++) {
+                int s1 = s + step; if (r > 0) { if (s1 > L - 1) s1 = L - 1; } else s1 %= L;
+                int ax, az, a0, bx, bz, a1;
+                track_pos_r(r, s, 0, &ax, &az, &a0); track_pos_r(r, s1, 0, &bx, &bz, &a1);
+                if (!visible((ax + bx) >> 1, (az + bz) >> 1, 420)) continue;
+                int ya = ground_y_r(r, s, 0) + 3, yb = ground_y_r(r, s1, 0) + 3;
+                int lx0 = (SIN(a0) * 396) >> 12, lz0 = -((COS(a0) * 396) >> 12), lx1 = (SIN(a1) * 396) >> 12, lz1 = -((COS(a1) * 396) >> 12);
+                int ix0 = (SIN(a0) * 306) >> 12, iz0 = -((COS(a0) * 306) >> 12), ix1 = (SIN(a1) * 306) >> 12, iz1 = -((COS(a1) * 306) >> 12);
+                int sh = (seg & 1) ? -14 : 0;
+                int rr = ROAD[si][0] + sh, rg = ROAD[si][1] + sh, rb = ROAD[si][2] + sh;
+                if (rr < 0) rr = 0; if (rg < 0) rg = 0; if (rb < 0) rb = 0;
+                draw_world_quad(ax + ix0, ya, az + iz0, bx + ix1, yb, bz + iz1, bx - ix1, yb, bz - iz1, ax - ix0, ya, az - iz0, rr, rg, rb, 11);
+                draw_world_quad(ax + lx0, ya, az + lz0, bx + lx1, yb, bz + lz1, bx + ix1, yb, bz + iz1, ax + ix0, ya, az + iz0, RAIL[si][0], RAIL[si][1], RAIL[si][2], 11);
+                draw_world_quad(ax - ix0, ya, az - iz0, bx - ix1, yb, bz - iz1, bx - lx1, yb, bz - lz1, ax - lx0, ya, az - lz0, RAIL[si][0], RAIL[si][1], RAIL[si][2], 11);
+            }
+        }
+    }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
         set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }
-    /* trick pads (flat chevron tile prop) and gadget props */
+    /* domino-place pads (flashing marker + chevron tile prop) and the trick gadget beside each one */
     for (int g = 0; g < cp->ngad; g++) {
         int gr = gad[g].route;
         int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
         int y = ground_y_r(gr, gad[g].s, gad[g].lat);
         set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[STAGES[stage].ppad], 0, 4);
+        /* the domino-place spot flashes like the original's lights: a pulsing square on the floor and a
+         * bouncing diamond above it.  gold = required switch, cyan = optional switch, green = domino placed. */
+        {
+            int ph = (frame_no >> 2) & 15, br = ph < 8 ? ph : 15 - ph;      /* 0..8..0, 4 frames a step */
+            int cr, cg, cb, dr, dg, db2, f;
+            if (gad[g].fired) { cr = 70; cg = 74; cb = 88; dr = 44; dg = 46; db2 = 58; f = 6; }
+            else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; dr = 26; dg = 120; db2 = 50; f = 8 + br; }
+            else if (gad[g].required) { cr = 255; cg = 214; cb = 50; dr = 150; dg = 100; db2 = 20; f = 3 + br * 13 / 8; }
+            else { cr = 90; cg = 214; cb = 255; dr = 40; dg = 100; db2 = 140; f = 3 + br * 13 / 8; }
+            int sz = 178 + br * 5;
+            draw_floor_tile(x, y + 4, z, (1024 - a) & 4095, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4, sz);
+            draw_floor_tile(x, y + 5, z, (1024 - a) & 4095, (dr * 3) >> 4, (dg * 3) >> 4, (db2 * 3) >> 4, sz - 58);
+            if (!gad[g].fired || gad[g].t < CUT_LEN) {
+                int bob = (SIN((frame_no & 31) * 128) * 14) >> 12;
+                draw_diamond(x, y + 195 + bob, z, 30 + br, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4);
+                draw_diamond(x, y + 195 + bob, z, 15 + (br >> 1), 255, 255, 255);
+            }
+        }
         int hop = 0, spin = 0;
         if (gad[g].fired && gad[g].t < CUT_LEN) {
             int ht = gad[g].t < 60 ? gad[g].t : 120 - gad[g].t; if (ht < 0) ht = 0;
@@ -1910,7 +2005,7 @@ static void game_init(void) {
     se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
     load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
-    load_stage(0);                                 /* Phat Tony's Casino first */
+    load_stage(0);                                 /* the Quick Mart first */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
     continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;

@@ -5,15 +5,23 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## What this build is (25 December 2026, second build)
+## What this build is (26 December 2026, third build: own stage art)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
-end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 The Giant Library,
+end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
 Stage 2 Toy Store, Stage 3 Diner Kitchen, Stage 4 Video Arcade, Stage 5 Beach Boardwalk, Stage 6 Train Station
 and Stage 7 Domino Factory (three parts: conveyor hall, press and kiln hall, mother-domino chamber). The rules,
-chain, trick switches, ranks, continues, pause, characters, unlocks, save and card UI are the original's. The
-new stages reuse the original stage asset sets and scaled scenery (stage 7 reuses the stage 6 set); new themed
-art, models, music and movies for these seven stages are not built yet.
+chain, trick switches, ranks, continues, pause, characters, unlocks, save and card UI are the original's.
+
+Since 26 December 2026 every stage has its **own art**, made by `tools/gen_stage_art.py` (Pillow; it runs at the
+end of `tools/export_assets.py` and rewrites the stage JSONs): a 4 x 16-colour palette bank, 4-bit texture pages
+(3-4 S files a stage), floor tiles and kerbs, a continuous floor slab with low kerb walls under the whole course
+(and floor ribbons on raised branch routes), 7-9 scenery props and one gadget model per trick switch (26 total).
+The library art and the original casino are gone: stage 1 is the Quick Mart (shelves, chiller, counter, sign,
+milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
+BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
+COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
+Music and movies for the seven stages are still not built.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -44,6 +52,11 @@ what is built and what is still open).
   over); standing dominoes stay for the next lap. A **hint tile** (cyan) links the chain across a gap to a standing
   domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane: running into it makes Dom
   stumble for a second, no death.
+- Track and domino-place lights (`src/main.c`): each pad flashes like the original's lights: a pulsing square on
+  the floor (178..216 units, brightness 3/16..16/16) inside a dim base square and a bouncing camera-facing
+  diamond above it (`draw_diamond`, `draw_world_quad`); gold = required switch, cyan = optional switch, green =
+  armed, dim grey = fired. A flat road strip with two coloured rails runs along every route of the loaded part
+  (main loop and branches, 96-unit segments, half width 306 with rails to 396) at ground + 3 in the stage's colours.
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
   10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; +500 x trick number in one chain;
@@ -70,12 +83,12 @@ what is built and what is still open).
   best score for 7 stages, sum checksum) written through the card's own 128-byte sectors (directory frame state 0x51, name at +10, XOR
   checksums; 64 data sectors at block*64). On the console it uses the BIOS card calls (`InitCARD`, `StartCARD`,
   `_bu_init`, `_card_read`, `_card_write`, `_card_info`); the host harness uses an in-memory card.
-- The stages in this mirror reuse the original disc asset sets per theme (stage 1 FLR1/PRP1, stages 2-6 the
-  original stages 2-6 sets, stage 7 the stage 6 set); new stage-specific art and models are not built. New
-  loops: Library 16288 + Centre Stack Detour 4992; Toy Store 16512 + Shelf Climb 3776; Diner Kitchen 19104;
-  Video Arcade 18528; Beach Boardwalk 20064 + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino
-  Factory parts 7104, 7200, 6816. Scenery is the matching original prop list scaled to each loop on flat y=0
-  (24, 31, 38, 51, 33, 34, 34 props). The old six-stage overlay text below describes the original-asset source
+- The stages in this mirror now carry their own generated art sets (`tools/gen_stage_art.py`): stage 1
+  FLR1/PRP1/S10-12/PAL1, stages 2-3 the same names with their number, stages 4-5 `STG4`/`STG5`, stage 6
+  `STG6/FLR6,PRP6,S60-63,...`, stage 7 `STG6/FLR7,PRP7,S70-73,S7Y,PAL7`. New loops: Quick Mart 16288 + Stockroom
+  Detour 4992; Toy Store 16512 + Shelf Climb 3776; Diner Kitchen 19104; Video Arcade 18528; Beach Boardwalk 20064
+  + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino Factory parts 7104, 7200, 6816. Scenery is
+  placed beside each loop at least 450 units from every route on flat y=0 (50, 41, 54, 26, 51, 54, 16 props). The old six-stage overlay text below describes the original-asset source
   data kept in the tools and history. Courses, switch positions and intruder positions are still ours, apart from
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
@@ -149,7 +162,8 @@ Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain a
 
 ```
 python3 tools/export_assets.py <extracted disc dir>   # real assets from the owner's disc (never committed); also
-                                                      # writes se.h + se_bank.bin (tools/make_se.py) and splash.bin
+                                                      # writes se.h + se_bank.bin (tools/make_se.py), splash.bin,
+                                                      # and runs tools/gen_stage_art.py (own art for all 7 stages)
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=<sdk>/lib/libpsn00b/cmake/sdk.cmake \
       -DPSN00BSDK_TC=<sdk> -DCMAKE_BUILD_TYPE=Release
 cmake --build build                                   # build/mr_domino_2.bin + .cue

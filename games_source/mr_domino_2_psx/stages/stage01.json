@@ -1,10 +1,10 @@
 {
   "id": 1,
-  "title": "THE GIANT LIBRARY",
-  "sub": "SILENCE IS NOT AN OPTION",
+  "title": "QUICK MART",
+  "sub": "OPEN ALL NIGHT",
   "blurb": [
-    "THE BOOKS ARE HUGE. THE DOMINOES ARE SMALL.",
-    "RUN ROUND THE HALL AND BUMP THE FIRST DOMINO."
+    "RUN THE AISLES OF THE GIANT QUICK MART.",
+    "LAY A LINE PAST THE SHELVES AND THE TILL."
   ],
   "track": "T1",
   "loop": {
@@ -39,257 +39,465 @@
     "pal": "PAL1.BIN"
   },
   "props": {
-    "domino": 11,
-    "pad": 5,
+    "domino": 0,
+    "pad": 1,
     "side": 120,
     "dom_dy": 0
   },
   "scenery": [
     {
-      "x": -1722,
+      "x": -808,
       "y": 0,
-      "z": -292,
-      "model": 5,
-      "angle": 0,
-      "variant": 5
+      "z": 1282,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
     },
     {
-      "x": -1167,
+      "x": -232,
       "y": 0,
-      "z": -227,
+      "z": 1130,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 344,
+      "y": 0,
+      "z": 1258,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 920,
+      "y": 0,
+      "z": 1107,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1496,
+      "y": 0,
+      "z": 1235,
+      "model": 8,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1793,
+      "y": 0,
+      "z": 1096,
+      "model": 9,
+      "angle": 201,
+      "variant": 0
+    },
+    {
+      "x": 1990,
+      "y": 0,
+      "z": 847,
+      "model": 6,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 1814,
+      "y": 0,
+      "z": -881,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 1941,
+      "y": 0,
+      "z": -1223,
+      "model": 5,
+      "angle": 294,
+      "variant": 0
+    },
+    {
+      "x": 1462,
+      "y": 0,
+      "z": -1269,
+      "model": 9,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 886,
+      "y": 0,
+      "z": -1117,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 310,
+      "y": 0,
+      "z": -1246,
       "model": 6,
       "angle": 0,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": -389,
+      "x": -266,
       "y": 0,
-      "z": 1266,
-      "model": 12,
-      "angle": 90,
-      "variant": 7
-    },
-    {
-      "x": 56,
-      "y": 0,
-      "z": 1396,
-      "model": 16,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 944,
-      "y": 0,
-      "z": 1331,
-      "model": 18,
-      "angle": 90,
-      "variant": 7
-    },
-    {
-      "x": 2278,
-      "y": 0,
-      "z": 617,
-      "model": 23,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 2167,
-      "y": 0,
-      "z": -487,
-      "model": 26,
-      "angle": 180,
-      "variant": 5
-    },
-    {
-      "x": 2389,
-      "y": 0,
-      "z": -487,
-      "model": 27,
-      "angle": 180,
-      "variant": 7
-    },
-    {
-      "x": 2500,
-      "y": 0,
-      "z": -1006,
-      "model": 27,
-      "angle": 180,
-      "variant": 5
-    },
-    {
-      "x": 1722,
-      "y": 0,
-      "z": -1590,
-      "model": 28,
-      "angle": 180,
-      "variant": 6
-    },
-    {
-      "x": 1944,
-      "y": 0,
-      "z": -1720,
-      "model": 28,
-      "angle": 180,
-      "variant": 8
-    },
-    {
-      "x": -389,
-      "y": 0,
-      "z": -1655,
-      "model": 34,
-      "angle": 270,
-      "variant": 3
-    },
-    {
-      "x": -389,
-      "y": 0,
-      "z": -1850,
-      "model": 34,
-      "angle": 270,
-      "variant": 1
-    },
-    {
-      "x": -1611,
-      "y": 0,
-      "z": 617,
-      "model": 11,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -1611,
-      "y": 0,
-      "z": -1266,
-      "model": 1,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -1278,
-      "y": 0,
-      "z": -1266,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": 2389,
-      "y": 0,
-      "z": 876,
-      "model": 23,
-      "angle": 180,
-      "variant": 5
-    },
-    {
-      "x": -1278,
-      "y": 0,
-      "z": -876,
+      "z": -1094,
       "model": 2,
       "angle": 0,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": -1278,
+      "x": -842,
       "y": 0,
-      "z": 617,
-      "model": 11,
+      "z": -1222,
+      "model": 4,
       "angle": 0,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -1500,
+      "x": -1418,
       "y": 0,
-      "z": 811,
-      "model": 11,
+      "z": -1070,
+      "model": 7,
       "angle": 0,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": -1389,
+      "x": -1834,
       "y": 0,
-      "z": 811,
-      "model": 11,
-      "angle": 0,
-      "variant": 7
+      "z": -1202,
+      "model": 5,
+      "angle": 14,
+      "variant": 0
     },
     {
-      "x": -389,
+      "x": -1825,
       "y": 0,
-      "z": 1396,
-      "model": 12,
+      "z": -925,
+      "model": 9,
       "angle": 90,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 2167,
+      "x": -1930,
       "y": 0,
-      "z": 617,
-      "model": 23,
-      "angle": 180,
-      "variant": 1
+      "z": 803,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
     },
     {
-      "x": 2167,
+      "x": -1786,
       "y": 0,
-      "z": -682,
-      "model": 27,
+      "z": 1163,
+      "model": 4,
+      "angle": 107,
+      "variant": 0
+    },
+    {
+      "x": -1540,
+      "y": 0,
+      "z": 1104,
+      "model": 5,
       "angle": 180,
-      "variant": 7
+      "variant": 0
+    },
+    {
+      "x": -552,
+      "y": 0,
+      "z": 2395,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 344,
+      "y": 0,
+      "z": 2358,
+      "model": 4,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 1240,
+      "y": 0,
+      "z": 2460,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 2384,
+      "y": 0,
+      "z": 2300,
+      "model": 8,
+      "angle": 27,
+      "variant": 0
+    },
+    {
+      "x": 3035,
+      "y": 0,
+      "z": 1039,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3138,
+      "y": 0,
+      "z": 143,
+      "model": 4,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3100,
+      "y": 0,
+      "z": -753,
+      "model": 7,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 2776,
+      "y": 0,
+      "z": -1983,
+      "model": 8,
+      "angle": 131,
+      "variant": 0
+    },
+    {
+      "x": 1526,
+      "y": 0,
+      "z": -2375,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 630,
+      "y": 0,
+      "z": -2478,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -266,
+      "y": 0,
+      "z": -2440,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1162,
+      "y": 0,
+      "z": -2403,
+      "model": 8,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -2228,
+      "y": 0,
+      "z": -2302,
+      "model": 2,
+      "angle": 200,
+      "variant": 0
+    },
+    {
+      "x": -3118,
+      "y": 0,
+      "z": -1117,
+      "model": 4,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3080,
+      "y": 0,
+      "z": -221,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3043,
+      "y": 0,
+      "z": 675,
+      "model": 8,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -2815,
+      "y": 0,
+      "z": 1834,
+      "model": 2,
+      "angle": 304,
+      "variant": 0
+    },
+    {
+      "x": -1604,
+      "y": 0,
+      "z": 2458,
+      "model": 4,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -1764,
+      "y": 0,
+      "z": -518,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1443,
+      "y": 0,
+      "z": -530,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1123,
+      "y": 0,
+      "z": -542,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -801,
+      "y": 0,
+      "z": -554,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -481,
+      "y": 0,
+      "z": -505,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -160,
+      "y": 0,
+      "z": -516,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 160,
+      "y": 0,
+      "z": -528,
+      "model": 7,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 481,
+      "y": 0,
+      "z": -539,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 801,
+      "y": 0,
+      "z": -551,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1127,
+      "y": 0,
+      "z": -500,
+      "model": 7,
+      "angle": 179,
+      "variant": 0
+    },
+    {
+      "x": 1447,
+      "y": 0,
+      "z": -508,
+      "model": 5,
+      "angle": 179,
+      "variant": 0
+    },
+    {
+      "x": 1768,
+      "y": 0,
+      "z": -517,
+      "model": 9,
+      "angle": 179,
+      "variant": 0
     }
   ],
   "supply": 90,
   "tricks": [
     {
-      "name": "BOOK DROP",
+      "name": "SODA TOWER",
       "s": 2016,
       "lat": 0,
-      "prop": 8,
-      "refund": 70,
-      "required": true
-    },
-    {
-      "name": "GLOBE ROLL",
-      "s": 4064,
-      "lat": 90,
       "prop": 10,
       "refund": 70,
       "required": true
     },
     {
-      "name": "LADDER SLIDE",
+      "name": "REGISTER JACKPOT",
+      "s": 4064,
+      "lat": 90,
+      "prop": 11,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "CART RUN",
       "s": 12192,
       "lat": 40,
-      "prop": 6,
+      "prop": 12,
       "refund": 70,
       "required": true
     },
     {
-      "name": "READING LAMP",
+      "name": "SLUSHIE GEYSER",
       "s": 14240,
       "lat": -40,
-      "prop": 30,
+      "prop": 13,
       "refund": 70,
       "required": true
     },
     {
-      "name": "CARD CATALOGUE",
+      "name": "FIREWORKS",
       "s": 10176,
       "lat": -70,
-      "prop": 7,
+      "prop": 14,
       "refund": 70,
       "required": true
     },
     {
-      "name": "QUIET PLEASE",
+      "name": "ICE CREAM FREEZE",
       "s": 6080,
       "lat": -90,
-      "prop": 12,
+      "prop": 15,
       "refund": 70,
       "required": false
     },
     {
-      "name": "PAPER AIRPLANE",
+      "name": "BARCODE SCAN",
       "s": 8128,
       "lat": 70,
       "prop": 16,
@@ -351,49 +559,49 @@
   ],
   "rivals": [
     {
-      "name": "BOOKWORM",
+      "name": "SODA",
       "score": 5000
     },
     {
-      "name": "ATLAS",
+      "name": "CHIPS",
       "score": 4200
     },
     {
-      "name": "OCTAVO",
+      "name": "MILK",
       "score": 3600
     },
     {
-      "name": "FOLIO",
+      "name": "CEREAL",
       "score": 3000
     },
     {
-      "name": "SPINE",
+      "name": "CART",
       "score": 2600
     },
     {
-      "name": "QUIET",
+      "name": "TILL",
       "score": 2200
     },
     {
-      "name": "PAGE1",
+      "name": "SLUSH",
       "score": 1800
     },
     {
-      "name": "INDEX",
+      "name": "DONUT",
       "score": 1500
     },
     {
-      "name": "DUE DATE",
+      "name": "PIZZA",
       "score": 1300
     },
     {
-      "name": "SHUSH",
+      "name": "COFFEE",
       "score": 1100
     }
   ],
   "branches": [
     {
-      "name": "CENTRE STACK DETOUR",
+      "name": "STOCKROOM DETOUR",
       "side": 1,
       "points": [
         [

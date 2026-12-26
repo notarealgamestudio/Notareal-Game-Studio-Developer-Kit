@@ -31,6 +31,8 @@ extern const unsigned char floor4_bin[16], props4_bin[16640], floor5_bin[16], pr
 extern const unsigned char s4_0_bin[4], s4_1_bin[4], s4_2_bin[4], s4_3_bin[4], s4_4_bin[4], s4_y256_bin[4], pal4_bin[4];
 extern const unsigned char s5_0_bin[4], s5_1_bin[4], s5_2_bin[4], s5_3_bin[4], s5_4_bin[4], s5_y256_bin[4], pal5_bin[4];
 extern const unsigned char s6_0_bin[4], s6_1_bin[4], s6_2_bin[4], s6_3_bin[4], s6_y256_bin[4], pal6_bin[4];
+extern const unsigned char floor7_bin[16], props7_bin[16384];
+extern const unsigned char s7_0_bin[4], s7_1_bin[4], s7_2_bin[4], s7_3_bin[4], s7_y256_bin[4], pal7_bin[4];
 static void *host_cd_asset(const char *name, int *size) {
     static const struct { const char *n; const void *p; int sz; } T[] = {
         {"FLR1.BIN", floor_bin, sizeof floor_bin}, {"PRP1.BIN", props_bin, sizeof props_bin},
@@ -55,6 +57,9 @@ static void *host_cd_asset(const char *name, int *size) {
         {"STG6\\FLR6.BIN", floor6_bin, sizeof floor6_bin}, {"STG6\\PRP6.BIN", props6_bin, sizeof props6_bin},
         {"STG6\\S60.BIN", s6_0_bin, sizeof s6_0_bin}, {"STG6\\S61.BIN", s6_1_bin, sizeof s6_1_bin}, {"STG6\\S62.BIN", s6_2_bin, sizeof s6_2_bin},
         {"STG6\\S63.BIN", s6_3_bin, sizeof s6_3_bin}, {"STG6\\S6Y.BIN", s6_y256_bin, sizeof s6_y256_bin}, {"STG6\\PAL6.BIN", pal6_bin, sizeof pal6_bin},
+        {"STG6\\FLR7.BIN", floor7_bin, sizeof floor7_bin}, {"STG6\\PRP7.BIN", props7_bin, sizeof props7_bin},
+        {"STG6\\S70.BIN", s7_0_bin, sizeof s7_0_bin}, {"STG6\\S71.BIN", s7_1_bin, sizeof s7_1_bin}, {"STG6\\S72.BIN", s7_2_bin, sizeof s7_2_bin},
+        {"STG6\\S73.BIN", s7_3_bin, sizeof s7_3_bin}, {"STG6\\S7Y.BIN", s7_y256_bin, sizeof s7_y256_bin}, {"STG6\\PAL7.BIN", pal7_bin, sizeof pal7_bin},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
         if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
@@ -503,11 +508,11 @@ int main(int argc, char **argv) {
     /* ---- 13. the seven new stages: clear every one in order; the final factory has three parts ---- */
     {
         int t1 = 0, t2 = 0, f, s;
-        static const char *const TITLE[7] = {"THE GIANT LIBRARY", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY"};
+        static const char *const TITLE[7] = {"QUICK MART", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY"};
         static const int SUP[7] = {90, 100, 120, 130, 140, 150, 170};
         begin(0, 0);
-        chk(strcmp(STAGES[0].name, TITLE[0]) == 0 && supply == SUP[0], "the new campaign starts at The Giant Library with its planned supply");
-        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Giant Library has five required tricks and two optional switches");
+        chk(strcmp(STAGES[0].name, TITLE[0]) == 0 && supply == SUP[0], "the new campaign starts at the Quick Mart with its planned supply");
+        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Quick Mart has five required tricks and two optional switches");
         for (s = 0; s < 7; s++) {
             if (s > 0) {
                 chk(state == ST_CARD && stage == s, "the previous results open the next stage card");
@@ -646,7 +651,7 @@ int main(int argc, char **argv) {
 
     /* ---- 17. new stage trick counts, names and the planned rank ladder ---- */
     {
-        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Giant Library has five required tricks and two optional switches");
+        chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Quick Mart has five required tricks and two optional switches");
         chk(STAGES[1].ngad == 8 && STAGES[1].need == 6, "The Toy Store has six required tricks and two optional switches");
         chk(STAGES[2].ngad == 9 && STAGES[2].need == 7, "The Diner Kitchen has seven required tricks and two optional switches");
         chk(STAGES[3].ngad == 9 && STAGES[3].need == 7, "The Video Arcade has seven required tricks and two optional switches");
@@ -655,14 +660,14 @@ int main(int argc, char **argv) {
         chk(STAGES[6].nparts == 3 && STAGES[6].parts[0].ngad == 5 && STAGES[6].parts[1].ngad == 5 && STAGES[6].parts[2].ngad == 4
             && STAGES[6].parts[0].need == 5 && STAGES[6].parts[1].need == 5 && STAGES[6].parts[2].need == 4,
             "The Domino Factory plays three parts (conveyor, press, mother domino) with 5+5+4 tricks");
-        chk(strcmp(STAGES[0].name, "THE GIANT LIBRARY") == 0 && strcmp(STAGES[1].name, "TOY STORE") == 0
+        chk(strcmp(STAGES[0].name, "QUICK MART") == 0 && strcmp(STAGES[1].name, "TOY STORE") == 0
             && strcmp(STAGES[4].name, "BEACH BOARDWALK") == 0 && strcmp(STAGES[6].name, "DOMINO FACTORY") == 0,
             "the seven stage cards carry the new stage titles");
-        chk(strcmp(STAGES[0].gad[1].name, "GLOBE ROLL") == 0 && strcmp(STAGES[3].gad[6].name, "HIGH-SCORE BOARD") == 0
+        chk(strcmp(STAGES[0].gad[1].name, "REGISTER JACKPOT") == 0 && strcmp(STAGES[3].gad[6].name, "HIGH-SCORE BOARD") == 0
             && strcmp(STAGES[6].parts[2].gad[3].name, "MOTHER DOMINO") == 0,
             "every switch has its own new trick name");
         chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1100 && RIVAL_SCORE[6][0] == 5000, "each new stage has its ten rival scores");
-        chk(!strcmp(RIVAL_NAME[0][0], "BOOKWORM") && !strcmp(RIVAL_NAME[3][0], "PIXEL") && !strcmp(RIVAL_NAME[6][9], "MOLD"),
+        chk(!strcmp(RIVAL_NAME[0][0], "SODA") && !strcmp(RIVAL_NAME[3][0], "PIXEL") && !strcmp(RIVAL_NAME[6][9], "MOLD"),
             "the rival names come from the new stage JSON, one row a stage");
         chk(STAGES[0].gad[5].required == 0 && STAGES[0].gad[6].required == 0 && STAGES[1].parts[0].gad[0].required == 1
             && STAGES[1].parts[0].gad[7].required == 0 && STAGES[1].parts[0].gad[7].route == 1,
@@ -876,15 +881,14 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[7] = {24, 31, 38, 51, 33, 34, 34};
+        static const int NSC[7] = {50, 41, 54, 26, 51, 54, 16};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage */
         int ok = 1;
         for (int n = 0; n < 7; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its scaled scenery props (24, 31, 38, 51, 33, 34, 34)");
-        chk(STAGES[0].scen[0].model == 5 && STAGES[0].scen[0].variant == 5 && STAGES[0].scen[0].yaw == 0
-            && STAGES[0].scen[0].y == 0,
-            "the library reuses the first original prop model, variant and angle on the flat floor");
-        chk(STAGES[5].scen[0].model == 0 && STAGES[5].scen[0].yaw == 0 && STAGES[6].scen[33].yaw == 1024,
-            "the train station and factory reuse the last two prop sets with their angles");
+        chk(ok, "each new stage carries its own scenery props (50, 41, 54, 26, 51, 54, 16)");
+        chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
+            "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
+        chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
+            "the train station and factory place their own scenery models on the flat floor");
         for (int n = 0; n < 7; n++) {
             load_stage(n); reset_level();
             { const scen_t *sc = STAGES[n].scen; int all = 1;
@@ -895,7 +899,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 24, "the library run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 50, "the Quick Mart run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */

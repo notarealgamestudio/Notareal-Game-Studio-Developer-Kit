@@ -150,3 +150,5 @@ except Exception as e:
 
 # the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
 subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)
+# the sequel's own stage art: floors, kerbs, scenery, gadgets, textures and palettes for all seven stages
+subprocess.run([sys.executable, os.path.join(HERE, 'gen_stage_art.py')], check=True)

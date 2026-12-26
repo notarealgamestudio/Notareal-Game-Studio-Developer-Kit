@@ -1,0 +1,1908 @@
+#!/usr/bin/env python3
+"""THE SEQUEL'S OWN ART for the seven Mr. Domino 2 stages.
+
+Each of the seven sequel stages gets its own themed art instead of reusing (and slightly
+recolouring) the original game's asset sets: a 16-colour palette bank, 4-bit texture pages
+(512x256, two 256x256 pages each), a continuous floor slab under the whole course, low kerb
+walls, themed scenery props, trick-switch gadgets and a bright pad. It also rewrites the
+`assets`, `props`, `scenery` and trick `prop` fields of stages/stage*.json so the generated
+headers (make_track.py, stage_data.py) match the files.
+
+Needs Pillow (the export tool already does). Run with the same Python as export_assets.py:
+
+    python3 tools/gen_stage_art.py            # all seven stages + stage JSON
+    python3 tools/gen_stage_art.py --only 1   # one stage
+    python3 tools/gen_stage_art.py --preview /tmp/dm2_preview   # top-down PNG maps
+
+The files are written to build_assets_local/ (never committed: build_assets_local is ignored);
+on a fresh disc export export_assets.py calls this at the end.
+"""
+import json, math, os, struct, sys
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import make_track
+
+STAGES_DIR = os.path.join(ROOT, "stages")
+OUT = os.path.join(ROOT, "build_assets_local")
+STEP = make_track.STEP
+
+# ---------------------------------------------------------------- tiny 5x7 block font (same glyphs as main.c)
+GF = {
+ 'A': (14,17,17,31,17,17,17), 'B': (30,17,17,30,17,17,30), 'C': (14,17,16,16,16,17,14),
+ 'D': (30,17,17,17,17,17,30), 'E': (31,16,16,30,16,16,31), 'F': (31,16,16,30,16,16,16),
+ 'G': (14,17,16,23,17,17,15), 'H': (17,17,17,31,17,17,17), 'I': (31,4,4,4,4,4,31),
+ 'J': (7,2,2,2,2,18,12), 'K': (17,18,20,24,20,18,17), 'L': (16,16,16,16,16,16,31),
+ 'M': (17,27,21,21,17,17,17), 'N': (17,25,21,19,17,17,17), 'O': (14,17,17,17,17,17,14),
+ 'P': (30,17,17,30,16,16,16), 'Q': (14,17,17,17,21,18,13), 'R': (30,17,17,30,20,18,17),
+ 'S': (15,16,16,14,1,1,30), 'T': (31,4,4,4,4,4,4), 'U': (17,17,17,17,17,17,14),
+ 'V': (17,17,17,17,17,10,4), 'W': (17,17,17,21,21,27,17), 'X': (17,17,10,4,10,17,17),
+ 'Y': (17,17,10,4,4,4,4), 'Z': (31,1,2,4,8,16,31), '0': (14,19,21,21,25,17,14),
+ '1': (4,12,4,4,4,4,14), '2': (14,17,1,2,4,8,31), '3': (30,1,1,14,1,1,30),
+ '4': (2,6,10,18,31,2,2), '5': (31,16,30,1,1,17,14), '6': (14,16,16,30,17,17,14),
+ '7': (31,1,2,4,8,8,8), '8': (14,17,17,14,17,17,14), '9': (14,17,17,15,1,1,14),
+ '.': (0,0,0,0,0,12,12), ',': (4,4,8,0,0,0,0), '!': (4,4,4,4,4,0,4), '?': (14,17,1,2,4,0,4),
+ '-': (0,0,0,31,0,0,0), ':': (0,12,12,0,12,12,0), "'": (4,4,8,0,0,0,0), '+': (0,4,4,31,4,4,0),
+}
+
+
+def C(r, g, b):
+    return (r, g, b)
+
+
+def shade(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c)
+
+
+def mix(a, b, t):
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def rect(d, x, y, w, h, c):
+    if w <= 0 or h <= 0:
+        return
+    d.rectangle([x, y, x + w - 1, y + h - 1], fill=c)
+
+
+def ptext(d, x, y, s, c, sc=1):
+    for ch in s.upper():
+        g = GF.get(ch)
+        if g:
+            for ry in range(7):
+                row = g[ry]
+                for rx in range(5):
+                    if row & (16 >> rx):
+                        rect(d, x + rx * sc, y + ry * sc, sc, sc, c)
+        x += 6 * sc
+
+
+def ctext(d, W, y, s, c, sc=1):
+    w = len(s) * 6 * sc - sc
+    ptext(d, max(0, (W - w) // 2), y, s, c, sc)
+
+
+def pfill(c):
+    def f(im):
+        fill(im, c)
+    return f
+
+
+def fill(im, c):
+    ImageDraw.Draw(im).rectangle([0, 0, im.width - 1, im.height - 1], fill=c)
+
+
+def pchecker(c1, c2, n=4):
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        for y in range(n):
+            for x in range(n):
+                rect(d, x * W // n, y * H // n, W // n, H // n, c1 if (x + y) % 2 else c2)
+    return f
+
+
+def pstripes(c1, c2, n=4, horiz=False):
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        for k in range(n):
+            if horiz:
+                rect(d, 0, k * H // n, W, H // n, c1 if k % 2 else c2)
+            else:
+                rect(d, k * W // n, 0, W // n, H, c1 if k % 2 else c2)
+    return f
+
+
+def pplanks(c1, c2, n=4, horiz=True):
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        for k in range(n):
+            if horiz:
+                rect(d, 0, k * H // n, W, H // n, c1 if k % 2 else c2)
+                rect(d, 0, k * H // n, W, 1, shade(c2, 0.6))
+            else:
+                rect(d, k * W // n, 0, W // n, H, c1 if k % 2 else c2)
+                rect(d, k * W // n, 0, 1, H, shade(c2, 0.6))
+            off = (k * 13) % 24
+            rect(d, (k * W // n + off) % W if not horiz else (k * 17) % W, k * H // n if horiz else (k * 11) % H, 1, H // n if horiz else 1, shade(c2, 0.6))
+    return f
+
+
+def pbricks(c1, c2, mortar, bw=16, bh=8):
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        fill(im, mortar)
+        rows = H // bh
+        for r in range(rows):
+            off = (bw // 2) if r % 2 else 0
+            x = -off
+            while x < W:
+                rect(d, x + 1, r * bh + 1, bw - 1, bh - 1, c1 if (r + x // bw) % 2 else c2)
+                x += bw
+    return f
+
+
+def phazard(c1, c2, n=4):
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        fill(im, c2)
+        for k in range(-n, 2 * n):
+            x = k * W // n
+            d.polygon([(x, H), (x + W // (2 * n), H), (x + W // (2 * n) + H, 0), (x + H, 0)], fill=c1)
+    return f
+
+
+# ---------------------------------------------------------------- texture atlas + palette bank
+class Slot:
+    def __init__(self, page, x, y, w, h, pal, im, raw):
+        self.page, self.x, self.y, self.w, self.h, self.pal, self.im, self.raw = page, x, y, w, h, pal, im, raw
+
+
+class Atlas:
+    def __init__(self, n_pages, pals):
+        self.n = n_pages; self.pals = pals; self.slots = []
+        self.page = 0; self.cx = 4; self.cy = 4; self.shelf = 0
+
+    def add(self, w, h, pal, paint=None, raw=False):
+        if w > 252 or h > 252:
+            raise ValueError("slot too big: %dx%d" % (w, h))
+        if self.cx + w + 4 > 256:
+            self.cy += self.shelf + 4; self.cx = 4; self.shelf = 0
+        if self.cy + h + 4 > 256:
+            self.page += 1; self.cx = 4; self.cy = 4; self.shelf = 0
+        if self.page >= self.n:
+            raise ValueError("texture atlas is full (%d pages); raise the page count" % self.n)
+        im = Image.new("L" if raw else "RGB", (w, h), 0 if raw else (0, 0, 0))
+        if paint:
+            paint(im)
+        s = Slot(self.page, self.cx, self.cy, w, h, pal, im, raw)
+        self.slots.append(s)
+        self.cx += w + 4; self.shelf = max(self.shelf, h)
+        return s
+
+    def save(self, tex_paths):
+        """Write the S<n>k.BIN texture files (each 512x256 4bpp = two 256x256 pages)."""
+        npages = len(tex_paths) * 2
+        quads = []
+        cache = {}
+        for p in range(npages):
+            quads.append([[0] * 256 for _ in range(256)])
+        for s in self.slots:
+            q = quads[s.page]
+            pal = self.pals[s.pal]
+            px = s.im.load()
+            for y in range(s.h):
+                row = q[s.y + y]
+                for x in range(s.w):
+                    v = px[x, y]
+                    if s.raw:
+                        idx = int(v) & 15
+                    else:
+                        idx = cache.get(v)
+                        if idx is None:
+                            best = 0; bd = 10 ** 9
+                            for k, pc in enumerate(pal):
+                                dd = (v[0] - pc[0]) ** 2 + (v[1] - pc[1]) ** 2 + (v[2] - pc[2]) ** 2
+                                if dd < bd:
+                                    bd = dd; best = k
+                            idx = cache[v] = best
+                    row[s.x + x] = idx
+        for k, path in enumerate(tex_paths):
+            out = bytearray(256 * 256)
+            for y in range(256):
+                a = quads[2 * k][y]; b = quads[2 * k + 1][y]
+                row = bytearray(256)
+                for x in range(128):
+                    row[x] = (a[2 * x] << 4) | a[2 * x + 1]
+                    row[128 + x] = (b[2 * x] << 4) | b[2 * x + 1]
+                out[y * 256:(y + 1) * 256] = row
+            open(path, "wb").write(out)
+
+
+def write_palette(path, pals):
+    """PAL file: 704x32 halfwords (45,056 B) uploaded at (64,480); rows 0..3 = our four 16-colour CLUTs."""
+    out = bytearray(704 * 32 * 2)
+    for r in range(min(4, len(pals))):
+        for i in range(16):
+            R, G, B = pals[r][i]
+            c = (R >> 3) | ((G >> 3) << 5) | ((B >> 3) << 10)
+            off = (r * 704 + i) * 2
+            out[off] = c & 255; out[off + 1] = (c >> 8) & 255
+    open(path, "wb").write(out)
+
+
+def write_y256(path, pal_idx=4):
+    """S<n>Y.BIN: 512x224 4bpp (57,344 B); filler page in the stage's colours (unused by our models)."""
+    out = bytearray(224 * 256)
+    for y in range(224):
+        for x in range(256):
+            hi = pal_idx if ((x // 32 + y // 32) & 1) else 3
+            lo = pal_idx if (((x + 1) // 32 + y // 32) & 1) else 3
+            out[y * 256 + x] = (hi << 4) | lo
+    open(path, "wb").write(out)
+
+
+# ---------------------------------------------------------------- model builder (tools/export_assets.py OBJ format)
+class Model:
+    def __init__(self):
+        self.v = []; self.p = []
+
+    def _vert(self, p):
+        self.v.append((int(round(p[0])), int(round(p[1])), int(round(p[2]))))
+        return len(self.v) - 1
+
+    def face(self, pts, slot, uv=(0.0, 0.0, 1.0, 1.0), color=None):
+        """Quad; pts in UV order TL,TR,BR,BL.  slot None or an RGB tuple -> flat colour (0..255)."""
+        if isinstance(slot, tuple):
+            color = slot; slot = None
+        idx = [self._vert(q) for q in pts]
+        if slot is not None:
+            u0, v0, u1, v1 = uv
+            X = slot.x; Y = slot.y; W = slot.w; H = slot.h
+            us = [X + u0 * W, X + u1 * W, X + u1 * W, X + u0 * W]
+            vs = [Y + v0 * H, Y + v0 * H, Y + v1 * H, Y + v1 * H]
+            uv8 = [max(0, min(255, int(round(a)))) for q in zip(us, vs) for a in q]
+            clut = ((480 + slot.pal) << 6) | 4
+            self.p.append((1, 1, idx, uv8, 5 + slot.page, clut, [128, 128, 128]))
+        else:
+            c = color or (255, 255, 255)
+            self.p.append((1, 0, idx, [0] * 8, 0, 0, [int(c[0]), int(c[1]), int(c[2])]))
+
+    def tri(self, pts, slot, uvs, color=None):
+        if isinstance(slot, tuple):
+            color = slot; slot = None
+        idx = [self._vert(q) for q in pts]
+        if slot is not None:
+            X = slot.x; Y = slot.y; W = slot.w; H = slot.h
+            us = [X + uvs[k][0] * W for k in range(3)]
+            vs = [Y + uvs[k][1] * H for k in range(3)]
+            uv6 = [max(0, min(255, int(round(a)))) for q in zip(us, vs) for a in q]
+            clut = ((480 + slot.pal) << 6) | 4
+            self.p.append((0, 1, [idx[0], idx[1], idx[2], idx[2]], uv6 + [0, 0], 5 + slot.page, clut, [128, 128, 128]))
+        else:
+            c = color or (255, 255, 255)
+            self.p.append((0, 0, [idx[0], idx[1], idx[2], idx[2]], [0] * 8, 0, 0, [int(c[0]), int(c[1]), int(c[2])]))
+
+    def face_tiled(self, pts, slot, tu=1, tv=1):
+        """Subdivide a face into tu x tv quads, each showing the whole slot."""
+        tl, tr, br, bl = [tuple(float(c) for c in q) for q in pts]
+        def lerp(a, b, t):
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+        for j in range(tv):
+            for i in range(tu):
+                p00 = lerp(lerp(tl, tr, i / tu), lerp(bl, br, i / tu), j / tv)
+                p10 = lerp(lerp(tl, tr, (i + 1) / tu), lerp(bl, br, (i + 1) / tu), j / tv)
+                p11 = lerp(lerp(tl, tr, (i + 1) / tu), lerp(bl, br, (i + 1) / tu), (j + 1) / tv)
+                p01 = lerp(lerp(tl, tr, i / tu), lerp(bl, br, i / tu), (j + 1) / tv)
+                self.face([p00, p10, p11, p01], slot)
+
+
+def m_box(m, x0, x1, z0, z1, y0, y1, side, top=None, front=None, back=None):
+    """Axis-aligned box.  -Z is the front face (text reads upright from the -Z side)."""
+    if front is None:
+        front = side
+    if back is None:
+        back = front
+    m.face([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)], front)
+    m.face([(x1, y1, z1), (x0, y1, z1), (x0, y0, z1), (x1, y0, z1)], back)
+    m.face([(x0, y1, z1), (x0, y1, z0), (x0, y0, z0), (x0, y0, z1)], side)
+    m.face([(x1, y1, z0), (x1, y1, z1), (x1, y0, z1), (x1, y0, z0)], side)
+    if top is not None:
+        m.face([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], top)
+
+
+def m_boxc(m, cx, cz, w, d, y0, h, side, top=None, front=None, back=None):
+    m_box(m, cx - w // 2, cx + w // 2, cz - d // 2, cz + d // 2, y0, y0 + h, side, top, front, back)
+
+
+def m_cyl(m, cx, cz, r, y0, y1, side, top=None, n=8):
+    pts = [(cx + r * math.cos(2 * math.pi * k / n), cz + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    for k in range(n):
+        a = pts[k]; b = pts[(k + 1) % n]
+        m.face([(a[0], y1, a[1]), (b[0], y1, b[1]), (b[0], y0, b[1]), (a[0], y0, a[1])], side,
+               uv=(k / n, 0.0, (k + 1) / n, 1.0))
+    if top is not None:
+        for k in range(n):
+            a = pts[k]; b = pts[(k + 1) % n]
+            a0 = 2 * math.pi * k / n; a1 = 2 * math.pi * (k + 1) / n
+            m.tri([(cx, y1, cz), (a[0], y1, a[1]), (b[0], y1, b[1])], top,
+                  [(0.5, 0.5), (0.5 + 0.5 * math.cos(a0), 0.5 + 0.5 * math.sin(a0)),
+                   (0.5 + 0.5 * math.cos(a1), 0.5 + 0.5 * math.sin(a1))])
+
+
+def pack_models(models):
+    out = bytearray(struct.pack("<I", len(models)))
+    for m in models:
+        nv = len(m.v); np_ = len(m.p)
+        if nv == 0 or np_ == 0:
+            raise ValueError("empty model in the props/floor list")
+        xs = [v[0] for v in m.v]; ys = [v[1] for v in m.v]; zs = [v[2] for v in m.v]
+        cx = (min(xs) + max(xs)) // 2; cy = (min(ys) + max(ys)) // 2; cz = (min(zs) + max(zs)) // 2
+        r = int(max(math.dist(v, (cx, cy, cz)) for v in m.v)) + 1
+        r = min(r, 32767)
+        out += struct.pack("<HH4h", nv, np_, cx, cy, cz, r)
+        for x, y, z in m.v:
+            out += struct.pack("<4h", x, y, z, 0)
+        for (quad, tex, idx, uv, tsb, clut, rgb) in m.p:
+            ii = (list(idx) + [idx[-1]] * 4)[:4]
+            uu = (list(uv) + [0] * 8)[:8]
+            out += struct.pack("<BB4H8BHH3B3x", quad, tex, ii[0], ii[1], ii[2], ii[3],
+                               *[max(0, min(255, int(v))) for v in uu], tsb & 0xffff, clut & 0xffff,
+                               int(rgb[0]) & 255, int(rgb[1]) & 255, int(rgb[2]) & 255)
+    return bytes(out)
+
+
+# ---------------------------------------------------------------- floor slab + kerb walls
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, cell=200, chunk=8):
+    """A continuous floor of 200-unit quads under the whole course, plus low kerb walls round the edge."""
+    mx = 1400
+    bounds = [int(round(v)) for v in bounds]
+    x0 = ((bounds[0] - mx) // cell) * cell; z0 = ((bounds[1] - mx) // cell) * cell
+    x1 = ((bounds[2] + mx) // cell + 1) * cell; z1 = ((bounds[3] + mx) // cell + 1) * cell
+    nx = (x1 - x0) // cell; nz = (z1 - z0) // cell
+    models = []
+    for bz in range(0, nz, chunk):
+        for bx in range(0, nx, chunk):
+            m = Model()
+            for iz in range(bz, min(bz + chunk, nz)):
+                for ix in range(bx, min(bx + chunk, nx)):
+                    X = x0 + ix * cell; Z = z0 + iz * cell
+                    s = accent if ((ix * 3 + iz * 5) % 13 == 0) else tile
+                    m.face([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], s)
+            models.append(m)
+    # kerb walls: 400-unit tiled faces, 140 high, 50 thick
+    h = 140; th = 50; seg = 400
+    for (ax, az, bx, bz, nx_, nz_) in ((x0, z0, x1, z0, 0, 1), (x0, z1, x1, z1, 0, -1),
+                                       (x0, z0, x0, z1, 1, 0), (x1, z0, x1, z1, -1, 0)):
+        m = Model()
+        if az == bz:   # along X
+            n = (x1 - x0) // seg
+            m.face_tiled([(x0, h, az - nz_ * th), (x1, h, az - nz_ * th), (x1, 0, az - nz_ * th), (x0, 0, az - nz_ * th)], kerb, n, 1)
+            m.face_tiled([(x1, h, az), (x0, h, az), (x0, 0, az), (x1, 0, az)], kerb, n, 1)
+            m.face_tiled([(x0, h, az), (x1, h, az), (x1, h, az - nz_ * th), (x0, h, az - nz_ * th)], kerb_top, n, 1)
+        else:
+            n = (z1 - z0) // seg
+            xa = ax + nx_ * th
+            m.face_tiled([(ax, h, bz), (ax, h, az), (ax, 0, az), (ax, 0, bz)], kerb, n, 1)
+            m.face_tiled([(xa, h, az), (xa, h, bz), (xa, 0, bz), (xa, 0, az)], kerb, n, 1)
+            m.face_tiled([(ax, h, az), (ax, h, bz), (xa, h, bz), (xa, h, az)], kerb_top, n, 1)
+        models.append(m)
+    return models, (x0, z0, x1, z1)
+
+
+# ---------------------------------------------------------------- loop samples + scenery placement
+def stage_loops(n):
+    path = os.path.join(STAGES_DIR, "stage%02d.json" % n)
+    st = json.load(open(path))
+    parts = st.get("parts") or [st]
+    loops = []
+    for p in parts:
+        pts, y = make_track.build(path, p)
+        loops.append({"pts": pts, "y": y, "br": []})
+        for br in p.get("branches", []):
+            info = make_track.build_branch(pts, br)
+            loops[-1]["br"].append(info)
+    return st, loops
+
+
+def bounds_of(loops):
+    xs = []; zs = []
+    _ = 0
+    for lp in loops:
+        xs += [p[0] for p in lp["pts"]]; zs += [p[1] for p in lp["pts"]]
+        for b in lp["br"]:
+            xs += [p[0] for p in b["pts"]]; zs += [p[1] for p in b["pts"]]
+    return min(xs), min(zs), max(xs), max(zs)
+
+
+def scenery_along(pts, names, index, lane, every=20, start=8, lat0=480, lat1=900, side=1, y=0, seed=0):
+    """Place props beside a loop: `side` +1 = left of travel, -1 = right (inside for our clockwise loops)."""
+    out = []; n = len(pts); k = start; j = 0
+    while k < n:
+        i = k % n
+        p = pts[i]; q = pts[(i + 1) % n]
+        dx = q[0] - p[0]; dz = q[1] - p[1]
+        L = math.hypot(dx, dz)
+        if L > 1e-6:
+            ux, uz = dx / L, dz / L
+            lx, lz = uz, -ux
+            frac = ((i * 7919 + seed * 104729) % 1000) / 1000.0
+            lat = (lat0 + frac * (lat1 - lat0)) * side
+            x = p[0] + lx * lat; z = p[1] + lz * lat
+            ddx = -lx * side; ddz = -lz * side
+            ang = math.degrees(math.atan2(-ddx, -ddz)) % 360
+            out.append({"x": int(round(x)), "y": y, "z": int(round(z)),
+                        "model": index[names[j % len(names)]], "angle": int(round(ang)) % 360, "variant": 0})
+            j += 1
+        k += every
+    return out
+
+
+def face_origin(x, z, tx=0, tz=0):
+    ang = math.degrees(math.atan2(-(tx - x), -(tz - z))) % 360
+    return int(round(ang)) % 360
+
+
+# ---------------------------------------------------------------- kit: a stage's props file
+class Kit:
+    def __init__(self, atlas):
+        self.a = atlas; self.props = []; self.names = {}; self.solids = {}
+
+    def model(self, name):
+        m = Model(); self.props.append(m); self.names[name] = len(self.props) - 1
+        return m
+
+    def slot(self, w, h, pal, paint, raw=False):
+        return self.a.add(w, h, pal, paint, raw)
+
+    def solid(self, pal, rgb):
+        key = (pal, rgb)
+        if key not in self.solids:
+            self.solids[key] = self.a.add(4, 4, pal, pfill(rgb))
+        return self.solids[key]
+
+    def label(self, w, h, pal, bg, fg, lines, border=None, sc=1):
+        """A sign / label panel with centred text lines."""
+        def paint(im):
+            d = ImageDraw.Draw(im)
+            fill(im, bg)
+            if border is not None:
+                rect(d, 0, 0, w, 2, border); rect(d, 0, h - 2, w, 2, border)
+                rect(d, 0, 0, 2, h, border); rect(d, w - 2, 0, 2, h, border)
+            rows = [lines] if isinstance(lines, str) else lines
+            lh = 8 * sc + 3
+            y = max(2, (h - len(rows) * lh) // 2 + 1)
+            for ln in rows:
+                ctext(d, w, y, ln, fg, sc)
+                y += lh
+        return self.a.add(w, h, pal, paint)
+
+    def shelf_slot(self, pal, frame, prods, rows=4, cols=5, title=None, title_fg=(255, 255, 255), w=96, h=96):
+        def paint(im):
+            d = ImageDraw.Draw(im)
+            fill(im, frame)
+            rect(d, 4, 4, w - 8, h - 8, shade(frame, 0.7))
+            top = 12 if title else 4
+            rh = (h - top - 4) // rows
+            for r in range(rows):
+                y = top + r * rh
+                rect(d, 5, y + rh - 4, w - 10, 4, shade(frame, 0.5))
+                cw = (w - 12) // cols
+                for c in range(cols):
+                    if (r * 3 + c) % 7 == 5:
+                        continue
+                    col = prods[(r * cols + c) % len(prods)]
+                    xx = 6 + c * cw
+                    rect(d, xx + 1, y + 2, cw - 2, rh - 8, col)
+                    rect(d, xx + 3, y + 4 + (c % 3) * 2, cw - 6, 3, shade(col, 1.3))
+                    rect(d, xx + 3, y + rh - 11, cw - 6, 2, shade(col, 0.6))
+            if title:
+                rect(d, 0, 0, w, 11, shade(frame, 0.45))
+                ctext(d, w, 2, title, title_fg, 1)
+        return self.a.add(w, h, pal, paint)
+
+    def wrap_slot(self, pal, bg, fg, text=None, band=None, w=64, h=32, sc=1):
+        def paint(im):
+            d = ImageDraw.Draw(im)
+            fill(im, bg)
+            if band is not None:
+                rect(d, 0, h // 2 - 6, w, 12, band)
+            if text:
+                ctext(d, w, (h - 7 * sc) // 2, text, fg, sc)
+        return self.a.add(w, h, pal, paint)
+
+
+# ---------------------------------------------------------------- shared models + generic prop builders
+def paint_domino(im):
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 31, 31], fill=8)
+    d.rectangle([2, 2, 29, 29], fill=9)
+    d.rectangle([2, 15, 29, 16], fill=8)
+    for (x, y) in ((10, 6), (18, 6), (10, 21), (14, 26), (18, 21)):
+        d.rectangle([x, y, x + 3, y + 3], fill=0)
+
+
+def add_domino(k):
+    dom = k.slot(32, 32, 3, paint_domino, raw=True)
+    white = k.slot(4, 4, 3, pfill(9), raw=True)
+    m = k.model("domino")
+    m_box(m, -36, 36, -11, 11, 0, 128, white, white, dom, dom)
+    return m
+
+
+def add_pad(k):
+    """Domino-place pad.  Raw palette-3 indices: 0 = dark field, 1 = bright mark."""
+    def paint(im):
+        d = ImageDraw.Draw(im)
+        fill(im, 0)
+        rect(d, 0, 0, 64, 5, 1); rect(d, 0, 59, 64, 5, 1); rect(d, 0, 0, 5, 64, 1); rect(d, 59, 0, 5, 64, 1)
+        for j in range(2):
+            y = 14 + j * 16
+            d.polygon([(18, y + 12), (32, y), (46, y + 12), (46, y + 6), (32, y - 6), (18, y + 6)], fill=1)
+        ctext(d, 64, 48, "PLACE", 1)
+    s = k.slot(64, 64, 3, paint, raw=True)
+    dark = k.slot(4, 4, 3, pfill(0), raw=True)
+    m = k.model("pad")
+    m_box(m, -75, 75, -75, 75, 0, 4, dark, s)
+    return m
+
+
+def prop_shelf(k, name, w, d, h, pal, frame, prods, rows=4, cols=5, title=None, title_fg=(255, 255, 255)):
+    s = k.shelf_slot(pal, frame, prods, rows, cols, title, title_fg)
+    m = k.model(name)
+    m_box(m, -w // 2, w // 2, -d // 2, d // 2, 0, h, k.solid(pal, frame), k.solid(pal, shade(frame, 0.75)), s, s)
+    return m
+
+
+def prop_sign(k, name, text, pal, bg, fg, border, w=340, h=88, post_h=170, post_rgb=(60, 60, 70), sc=2):
+    s = k.label(200, 32, pal, bg, fg, text, border, sc)
+    m = k.model(name)
+    pr = k.solid(pal, post_rgb)
+    m_box(m, -w // 2 + 14, -w // 2 + 38, -12, 12, 0, post_h, pr, pr)
+    m_box(m, w // 2 - 38, w // 2 - 14, -12, 12, 0, post_h, pr, pr)
+    m_box(m, -w // 2, w // 2, -8, 8, post_h, post_h + h, k.solid(pal, border or bg),
+          k.solid(pal, shade(border or bg, 1.2)), s, s)
+    return m
+
+
+def prop_box(k, name, w, d, h, pal, bg, fg, text, border=None, top=None):
+    s = k.label(96, 64, pal, bg, fg, text.split("|"), border)
+    m = k.model(name)
+    m_box(m, -w // 2, w // 2, -d // 2, d // 2, 0, h, k.solid(pal, shade(bg, 0.8)),
+          k.solid(pal, top or shade(bg, 1.15)), s, s)
+    return m
+
+
+def prop_can(k, name, r, h, pal, bg, fg, text, band=None, top=None, n=8):
+    s = k.wrap_slot(pal, bg, fg, text, band, 64, 32)
+    m = k.model(name)
+    m_cyl(m, 0, 0, r, 0, h, s, k.solid(pal, top or shade(bg, 0.85)), n)
+    return m
+
+
+def prop_cyl(k, name, r, h, pal, rgb, rgb_top=None, n=8):
+    m = k.model(name)
+    m_cyl(m, 0, 0, r, 0, h, k.solid(pal, rgb), k.solid(pal, rgb_top or shade(rgb, 1.15)), n)
+    return m
+
+
+def prop_stack(k, name, parts, pal):
+    """parts: list of (w, d, h, y, rgb, text or None, fg)"""
+    m = k.model(name)
+    for i, (w, d, h, y, rgb, text, fg) in enumerate(parts):
+        top = k.solid(pal, shade(rgb, 1.15))
+        if text:
+            fr = k.label(64, 64, pal, rgb, fg, text)
+        else:
+            fr = k.solid(pal, rgb)
+        m_box(m, -w // 2, w // 2, -d // 2, d // 2, y, y + h, k.solid(pal, shade(rgb, 0.8)), top, fr, fr)
+    return m
+
+
+# ---------------------------------------------------------------- Stage 1: QUICK MART
+PALS_QM = [
+    [C(20,24,30),C(250,248,240),C(238,232,214),C(222,224,206),C(36,150,142),C(18,96,96),C(140,206,196),C(206,48,48),
+     C(250,214,64),C(240,140,50),C(70,160,90),C(50,100,190),C(150,154,160),C(70,74,84),C(132,92,52),C(244,150,176)],
+    [C(20,24,30),C(250,248,240),C(36,150,142),C(18,96,96),C(140,206,196),C(206,48,48),C(250,214,64),C(150,154,160),
+     C(70,74,84),C(132,92,52),C(190,196,204),C(50,100,190),C(70,160,90),C(240,140,50),C(236,228,210),C(96,180,170)],
+    [C(20,24,30),C(250,248,240),C(206,48,48),C(250,214,64),C(50,100,190),C(70,160,90),C(240,140,50),C(244,150,176),
+     C(140,206,196),C(36,150,142),C(132,92,52),C(150,154,160),C(190,196,204),C(70,74,84),C(110,60,140),C(236,228,210)],
+    [C(12,14,18),C(206,48,48),C(36,150,142),C(250,214,64),C(240,140,50),C(50,100,190),C(70,160,90),C(244,150,176),
+     C(186,190,196),C(250,248,250),C(236,228,210),C(214,226,220),C(140,206,196),C(150,154,160),C(70,74,84),C(255,255,255)],
+]
+
+
+def theme_quickmart(k):
+    a = k.a
+    teal = C(36,150,142); dteal = C(18,96,96); red = C(206,48,48); yel = C(250,214,64)
+    white = C(250,248,240); cream = C(238,232,214)
+
+    def acc(im):
+        d = ImageDraw.Draw(im); fill(im, teal)
+        d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
+        rect(d, 13, 13, 6, 6, red)
+    tile = a.add(32, 32, 0, pchecker(cream, C(224,226,210), 4))
+    accent = a.add(32, 32, 0, acc)
+    kerb = a.add(32, 32, 0, pstripes(teal, white, 4, True))
+    kerb_top = k.solid(0, dteal)
+
+    prods = [red, yel, C(50,100,190), C(70,160,90), C(240,140,50), C(244,150,176), white, C(140,206,196), C(110,60,140)]
+    prop_shelf(k, "shelf", 320, 80, 300, 1, teal, prods, 4, 5, "QUICK MART", white)
+    prop_shelf(k, "shelf2", 320, 80, 300, 1, red, prods[::-1], 4, 5, "SNACKS", yel)
+
+    def chill(im):
+        d = ImageDraw.Draw(im); fill(im, white); rect(d, 0, 0, 96, 12, teal); ctext(d, 96, 2, "COLD DRINKS", white)
+        rect(d, 8, 15, 80, 74, C(190,226,240))
+        for c in range(4):
+            for r in range(3):
+                rect(d, 12 + c * 20, 20 + r * 23, 12, 17, [red, C(50,100,190), C(70,160,90), yel][(c + r) % 4])
+        rect(d, 44, 15, 4, 74, shade(teal, 0.8)); rect(d, 86, 30, 3, 34, shade(teal, 0.5))
+    cs = k.slot(96, 96, 1, chill)
+    m = k.model("chiller")
+    m_box(m, -130, 130, -45, 45, 0, 320, k.solid(1, white), k.solid(1, C(210,216,214)), cs, cs)
+
+    csl = k.label(128, 32, 1, teal, white, "QUICK MART", white)
+    m = k.model("counter")
+    m_box(m, -180, 180, -60, 60, 0, 130, k.solid(1, shade(teal, 0.8)), k.solid(1, cream), csl, csl)
+    prop_sign(k, "sign", "QUICK MART", 1, white, red, red, 360, 84, 180, shade(teal, 0.7))
+    prop_box(k, "milk", 120, 60, 170, 1, white, C(50,100,190), "MILK", C(50,100,190), C(190,220,240))
+    prop_box(k, "cereal", 130, 50, 180, 2, yel, red, "CRUNCH", red, C(250,230,140))
+    prop_can(k, "soda", 48, 130, 2, red, white, "FIZZ", white, C(190,200,204))
+
+    # SODA TOWER: six giant cans stacked 3-2-1
+    m = k.model("g_sodatower")
+    for (cx, y, col, nm) in ((-90, 0, red, "SODA"), (0, 0, C(50,100,190), "COLA"), (90, 0, yel, "FIZZ"),
+                             (-45, 106, C(70,160,90), "LIME"), (45, 106, C(240,140,50), "ORANGE"), (0, 212, red, "SODA")):
+        s = k.wrap_slot(2, col, white, nm, white)
+        m_cyl(m, cx, 0, 40, y, y + 108, s, k.solid(2, C(200,206,210)))
+
+    # REGISTER JACKPOT
+    m = k.model("g_register")
+    body = k.solid(1, C(150,154,160)); dark = k.solid(1, C(70,74,84))
+    m_box(m, -120, 120, -70, 70, 0, 90, body, k.solid(1, C(190,196,204)),
+          k.label(96, 32, 2, yel, red, "JACKPOT!"), dark)
+    m_box(m, -70, 70, -40, 40, 90, 175, dark, dark, k.label(96, 48, 2, C(20,24,30), C(90,240,120), ["WIN", "9999"]), dark)
+
+    # CART RUN
+    def wire(im):
+        d = ImageDraw.Draw(im); fill(im, C(190,196,204))
+        for i in range(0, 96, 8):
+            rect(d, i, 0, 2, 64, C(120,126,134)); rect(d, 0, i, 96, 2, C(120,126,134))
+        rect(d, 18, 20, 60, 24, red); ctext(d, 96, 28, "MART", white)
+    ws = k.slot(96, 64, 2, wire)
+    m = k.model("g_cart")
+    gray = k.solid(2, C(150,156,164)); dark2 = k.solid(2, C(60,64,72))
+    m_box(m, -130, 130, -80, 80, 40, 180, gray, k.solid(2, C(200,206,214)), ws, ws)
+    for wx in (-90, 90):
+        for wz in (-55, 55):
+            m_cyl(m, wx, wz, 22, 0, 26, dark2, dark2, 6)
+    m_box(m, -130, -116, -80, -66, 180, 300, gray, gray)
+    m_box(m, 116, 130, -80, -66, 180, 300, gray, gray)
+    m_box(m, -130, 130, -80, -66, 296, 316, red, red)
+
+    # SLUSHIE GEYSER
+    m = k.model("g_slushie")
+    m_box(m, -100, 100, -60, 60, 0, 100, k.solid(2, red), k.solid(2, red), k.label(96, 32, 2, white, red, "SLUSHIE"))
+
+    def slush(im):
+        d = ImageDraw.Draw(im); fill(im, C(50,100,190))
+        for i in range(0, 64, 16):
+            rect(d, i, 0, 8, 32, red)
+        ctext(d, 64, 12, "SLUSH", white)
+    ss = k.slot(64, 32, 2, slush)
+    m_cyl(m, 0, 0, 74, 100, 270, ss, k.solid(2, C(190,226,240)))
+    m_cyl(m, 0, 0, 40, 270, 300, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 110, 20, 26, 0, 80, k.solid(2, white), k.solid(2, white), 6)
+
+    # FIREWORKS
+    m = k.model("g_fireworks")
+    m_box(m, -130, 130, -60, 60, 0, 80, k.solid(2, C(50,100,190)), k.solid(2, red),
+          k.label(160, 32, 2, C(30,30,60), yel, "FIREWORKS", yel, 2), None)
+    cols = [red, yel, C(70,160,90), C(50,100,190), C(244,150,176)]
+    for i, col in enumerate(cols):
+        x = -96 + i * 48
+        s = k.wrap_slot(2, col, white, None, white)
+        m_cyl(m, x, 0, 13, 80, 240 + (i % 2) * 20, s, k.solid(2, col), 6)
+        m_cyl(m, x, 0, 8, 240 + (i % 2) * 20, 268 + (i % 2) * 20, k.solid(2, white), k.solid(2, white), 6)
+
+    # ICE CREAM FREEZE
+    m = k.model("g_icecream")
+    m_box(m, -140, 140, -70, 70, 0, 130, k.solid(2, white), k.solid(2, C(190,226,240)),
+          k.label(128, 48, 2, white, C(50,100,190), ["ICE CREAM", "FREEZE"], C(50,100,190), 2))
+    m_box(m, -120, 120, -50, 50, 130, 150, k.solid(2, C(140,206,196)), k.solid(2, C(190,226,240)), k.solid(2, C(140,206,196)))
+
+    # BARCODE SCAN
+    m = k.model("g_scan")
+    m_box(m, -70, 70, -70, 70, 0, 16, k.solid(1, C(150,154,160)), k.solid(1, C(190,196,204)))
+    m_box(m, -30, 30, -24, 24, 16, 240, k.solid(1, C(150,154,160)), k.solid(1, C(70,74,84)))
+    m_box(m, -60, 60, -50, -16, 200, 270, k.solid(1, C(70,74,84)), k.solid(1, C(70,74,84)),
+          k.label(96, 32, 2, C(20,24,30), C(250,60,60), "SCAN"), k.solid(1, C(70,74,84)))
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda"],
+        "gad": {"SODA TOWER": "g_sodatower", "REGISTER JACKPOT": "g_register", "CART RUN": "g_cart",
+                "SLUSHIE GEYSER": "g_slushie", "FIREWORKS": "g_fireworks", "ICE CREAM FREEZE": "g_icecream",
+                "BARCODE SCAN": "g_scan"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 2: TOY STORE
+PALS_TOY = [
+    [C(24,18,14),C(250,248,240),C(232,204,156),C(214,180,126),C(214,64,64),C(52,100,200),C(250,214,60),C(70,160,90),
+     C(240,140,50),C(60,170,170),C(150,80,180),C(244,150,176),C(150,104,60),C(96,64,36),C(150,154,160),C(70,74,84)],
+    [C(24,18,14),C(250,248,240),C(214,64,64),C(52,100,200),C(250,214,60),C(232,204,156),C(214,180,126),C(150,104,60),
+     C(96,64,36),C(70,160,90),C(240,140,50),C(60,170,170),C(150,154,160),C(70,74,84),C(150,80,180),C(244,150,176)],
+    [C(24,18,14),C(250,248,240),C(214,64,64),C(52,100,200),C(250,214,60),C(70,160,90),C(240,140,50),C(244,150,176),
+     C(150,80,180),C(60,170,170),C(120,200,236),C(232,204,156),C(150,104,60),C(190,196,204),C(170,220,70),C(170,40,60)],
+    [C(12,12,16),C(214,64,64),C(250,214,60),C(52,100,200),C(70,160,90),C(240,140,50),C(150,80,180),C(244,150,176),
+     C(186,186,190),C(250,248,250),C(232,204,156),C(60,170,170),C(120,200,236),C(150,104,60),C(70,74,84),C(255,255,255)],
+]
+
+
+def theme_toystore(k):
+    a = k.a
+    red = C(214,64,64); blue = C(52,100,200); yel = C(250,214,60); green = C(70,160,90)
+    white = C(250,248,240); wood = C(232,204,156); dwood = C(150,104,60)
+    tile = a.add(32, 32, 0, pplanks(wood, C(214,180,126), 4, True))
+
+    def acc(im):
+        d = ImageDraw.Draw(im); fill(im, blue)
+        rect(d, 2, 2, 13, 13, red); rect(d, 17, 2, 13, 13, yel); rect(d, 2, 17, 13, 13, yel); rect(d, 17, 17, 13, 13, red)
+        ctext(d, 32, 12, "T", white, 1)
+    accent = a.add(32, 32, 0, acc)
+    kerb = a.add(32, 32, 0, pstripes(red, white, 4, True))
+    kerb_top = k.solid(0, blue)
+
+    prods = [red, blue, yel, green, C(240,140,50), C(244,150,176), C(150,80,180), C(60,170,170), white]
+    prop_shelf(k, "shelf", 320, 80, 300, 1, red, prods, 4, 5, "TOYS", white)
+    prop_shelf(k, "shelf2", 320, 80, 300, 1, blue, prods[3:] + prods[:3], 4, 5, "GAMES", yel)
+    prop_stack(k, "blocks", [(110, 110, 100, 0, red, "T", white), (110, 110, 100, 100, yel, "O", red),
+                             (110, 110, 100, 200, blue, "Y", white)], 1)
+    # teddy bear
+    m = k.model("teddy"); brown = C(150,104,60); tan = C(232,204,156)
+    m_box(m, -90, 90, -60, 60, 0, 120, k.solid(2, brown), k.solid(2, brown))
+    m_box(m, -70, 70, -50, 50, 120, 230, k.solid(2, brown), k.solid(2, brown),
+          k.label(64, 64, 2, brown, C(24,18,14), ["TEDDY"], tan), k.solid(2, brown))
+    for sx in (-1, 1):
+        m_box(m, sx * 90 - (20 if sx < 0 else 0), sx * 90 + (20 if sx > 0 else 0), -30, 30, 130, 220, k.solid(2, brown), k.solid(2, brown))
+        m_box(m, sx * 48 - 16, sx * 48 + 16, -25, 25, 230, 262, k.solid(2, tan), k.solid(2, tan))
+    # beach-style ball
+    def ballpaint(im):
+        d = ImageDraw.Draw(im); fill(im, yel)
+        for i in range(0, 64, 16):
+            rect(d, i, 0, 8, 32, red if (i // 16) % 2 else blue)
+            rect(d, i + 8, 0, 8, 32, white)
+    bs = k.slot(64, 32, 2, ballpaint)
+    m = k.model("ball"); m_cyl(m, 0, 0, 82, 0, 150, bs, k.solid(2, white))
+    # robot
+    m = k.model("robot"); steel = C(150,154,160); dark = C(70,74,84)
+    m_box(m, -60, 60, -40, 40, 30, 140, k.solid(2, C(120,200,236)), k.solid(2, steel), k.label(64, 48, 2, C(120,200,236), C(24,18,14), ["BEEP"], dark), k.solid(2, C(120,200,236)))
+    m_box(m, -45, 45, -32, 32, 140, 205, k.solid(2, steel), k.solid(2, steel), k.label(64, 32, 2, steel, red, "EYES"), k.solid(2, steel))
+    for sx in (-1, 1):
+        m_box(m, sx * 38 - 16, sx * 38 + 16, -22, 22, 0, 30, k.solid(2, dark), k.solid(2, dark))
+    m_box(m, 60, 80, -8, 8, 100, 160, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, 80, 100, -20, 20, 110, 150, k.solid(2, yel), k.solid(2, yel))
+    # toy box
+    prop_box(k, "toybox", 240, 160, 110, 1, red, yel, "TOYS", yel, C(214,64,64))
+    prop_sign(k, "sign", "TOY STORE", 1, white, red, red, 340, 88, 180, dwood)
+
+    # JACK-IN-THE-BOX
+    def stripes64(c1, c2):
+        return pstripes(c1, c2, 8, False)
+    js = k.slot(96, 96, 2, lambda im: (fill(im, yel), [rect(ImageDraw.Draw(im), i, 0, 6, 96, red) for i in range(0, 96, 16)],
+                                         ctext(ImageDraw.Draw(im), 96, 40, "JACK", blue, 2), ctext(ImageDraw.Draw(im), 96, 62, "IN THE BOX", blue, 1)))
+    m = k.model("g_jack")
+    m_box(m, -90, 90, -90, 90, 0, 150, k.solid(2, red), k.solid(2, yel), js, js)
+    m_box(m, -90, 90, -90, 90, 150, 170, k.solid(2, blue), k.solid(2, blue))
+    m_cyl(m, 0, 0, 14, 170, 235, k.solid(2, steel), k.solid(2, steel), 6)
+    m_box(m, -45, 45, -35, 35, 235, 315, k.solid(2, C(244,150,176)), k.solid(2, yel), k.label(64, 64, 2, C(244,150,176), blue, ["POP!"], blue), k.solid(2, C(244,150,176)))
+
+    # WIND-UP ROBOTS: three little robots in a row
+    m = k.model("g_robots")
+    for i, col in enumerate((red, blue, green)):
+        x = -110 + i * 110
+        m_box(m, x - 36, x + 36, -30, 30, 0, 75, k.solid(2, col), k.solid(2, steel), k.label(64, 32, 2, col, white, "WIND"), k.solid(2, col))
+        m_box(m, x - 28, x + 28, -24, 24, 75, 125, k.solid(2, steel), k.solid(2, steel), k.solid(2, yel), k.solid(2, steel))
+        m_box(m, x - 6, x + 6, -6, 6, 125, 155, k.solid(2, yel), k.solid(2, yel))
+
+    # TRAIN SET
+    m = k.model("g_train")
+    m_box(m, -150, 150, -60, 60, 0, 24, k.solid(2, dwood), k.solid(2, dwood))
+    m_box(m, -130, 40, -44, 44, 24, 110, k.solid(2, C(170,40,60)), k.solid(2, red), k.label(64, 32, 2, C(170,40,60), yel, "TRAIN"), k.solid(2, C(170,40,60)))
+    m_box(m, 40, 130, -44, 44, 24, 160, k.solid(2, red), k.solid(2, red), k.label(64, 32, 2, red, white, "STEAM"), k.solid(2, red))
+    m_cyl(m, 80, 0, 18, 160, 205, k.solid(2, dark), k.solid(2, dark), 6)
+    for wx in (-95, -35, 85):
+        for wz in (-48, 48):
+            m_cyl(m, wx, wz, 26, 0, 24, k.solid(2, dark), k.solid(2, dark), 6)
+    for sx in (0, 1):
+        m_box(m, -150, 150, (-52 if sx else 44), (-44 if sx else 52), 24, 34, k.solid(2, steel), k.solid(2, steel))
+
+    # BLOCK TOWER: five lettered cubes
+    m = k.model("g_tower")
+    for i, (ch, col, fg) in enumerate((("B", red, white), ("L", yel, red), ("O", blue, white), ("C", green, white), ("K", C(240,140,50), white))):
+        s = k.label(64, 64, 2, col, fg, ch, None, 3)
+        m_box(m, -55, 55, -55, 55, i * 100, i * 100 + 96, k.solid(2, shade(col, 0.8)), k.solid(2, shade(col, 1.15)), s, s)
+
+    # ROCKING HORSE
+    m = k.model("g_horse")
+    m_box(m, -140, 140, -40, 40, 0, 24, k.solid(2, dwood), k.solid(2, wood))
+    m_box(m, -110, 90, -30, 30, 110, 200, k.solid(2, C(150,104,60)), k.solid(2, C(150,104,60)))
+    m_box(m, 60, 130, -26, 26, 180, 270, k.solid(2, C(150,104,60)), k.solid(2, C(150,104,60)), k.label(64, 64, 2, C(150,104,60), white, ["HORSE"], dwood), k.solid(2, C(150,104,60)))
+    for x in (-80, 60):
+        for zz in (-24, 24):
+            m_box(m, x - 10, x + 10, zz - 6, zz + 6, 24, 115, k.solid(2, dwood), k.solid(2, dwood))
+    m_box(m, -130, -100, -20, 20, 150, 190, k.solid(2, C(150,104,60)), k.solid(2, C(150,104,60)))
+
+    # TEDDY TOSS
+    m = k.model("g_teddy")
+    m_box(m, -150, 150, -70, 70, 0, 40, k.solid(2, dwood), k.solid(2, wood), k.label(64, 32, 2, dwood, yel, "TOSS"), k.solid(2, dwood))
+    for x in (-110, 110):
+        m_box(m, x - 16, x + 16, -50, 50, 40, 130, k.solid(2, wood), k.solid(2, wood))
+    m_box(m, -140, 140, -20, 20, 120, 146, k.solid(2, red), k.solid(2, red))
+    m_box(m, 50, 150, -36, 36, 146, 226, k.solid(2, C(150,104,60)), k.solid(2, C(150,104,60)), k.label(64, 64, 2, C(150,104,60), white, ["TEDDY"]), k.solid(2, C(150,104,60)))
+
+    # YO-YO
+    m = k.model("g_yoyo")
+    s = k.wrap_slot(2, red, white, "YO-YO", yel)
+    m_cyl(m, 0, 0, 78, 0, 26, s, k.solid(2, yel), 8)
+    m_cyl(m, 0, 0, 78, 58, 84, s, k.solid(2, yel), 8)
+    m_cyl(m, 0, 0, 20, 24, 60, k.solid(2, steel), k.solid(2, steel), 6)
+    m_box(m, -70, 70, -70, 70, 84, 104, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -8, 8, -8, 8, 104, 300, k.solid(2, white), k.solid(2, white))
+
+    # SPINNING TOP (Toy Store branch trick)
+    def toppaint(im):
+        d = ImageDraw.Draw(im); fill(im, red)
+        for i in range(0, 64, 16):
+            rect(d, i, 0, 8, 32, yel); rect(d, i + 8, 0, 8, 32, blue)
+        ctext(d, 64, 12, "TOP", white)
+    ts = k.slot(64, 32, 2, toppaint)
+    m = k.model("g_top")
+    m_cyl(m, 0, 0, 30, 0, 40, k.solid(2, yel), k.solid(2, yel), 8)
+    m_cyl(m, 0, 0, 78, 40, 120, ts, k.solid(2, yel), 8)
+    m_cyl(m, 0, 0, 40, 120, 150, k.solid(2, blue), k.solid(2, blue), 8)
+    m_cyl(m, 0, 0, 10, 150, 215, k.solid(2, steel), k.solid(2, steel), 6)
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["shelf", "shelf2", "blocks", "teddy", "ball", "robot", "toybox", "sign"],
+        "gad": {"JACK IN THE BOX": "g_jack", "WIND-UP ROBOTS": "g_robots", "TRAIN SET": "g_train",
+                "BLOCK TOWER": "g_tower", "ROCKING HORSE": "g_horse", "TEDDY TOSS": "g_teddy",
+                "YO-YO": "g_yoyo", "SPINNING TOP": "g_top"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 3: DINER KITCHEN
+PALS_DINE = [
+    [C(24,16,14),C(250,246,236),C(244,228,196),C(200,52,52),C(44,160,160),C(250,200,70),C(240,140,150),C(186,196,204),
+     C(90,100,112),C(120,76,44),C(70,44,28),C(80,168,96),C(240,132,50),C(60,110,190),C(224,226,228),C(150,154,160)],
+    [C(24,16,14),C(250,246,236),C(200,52,52),C(44,160,160),C(186,196,204),C(90,100,112),C(244,228,196),C(120,76,44),
+     C(70,44,28),C(250,200,70),C(80,168,96),C(60,110,190),C(240,132,50),C(224,226,228),C(150,154,160),C(240,140,150)],
+    [C(24,16,14),C(250,246,236),C(252,214,80),C(220,60,50),C(204,96,72),C(110,190,80),C(216,152,72),C(250,200,60),
+     C(230,70,50),C(186,196,204),C(120,76,44),C(240,132,50),C(244,228,196),C(240,140,150),C(70,44,28),C(250,246,236)],
+    [C(12,10,10),C(200,52,52),C(44,160,160),C(250,200,70),C(240,132,50),C(80,168,96),C(60,110,190),C(240,140,150),
+     C(186,196,204),C(250,248,244),C(244,228,196),C(224,226,228),C(120,76,44),C(150,154,160),C(90,100,112),C(255,255,255)],
+]
+
+
+def theme_diner(k):
+    a = k.a
+    red = C(200,52,52); teal = C(44,160,160); yel = C(250,200,70); white = C(250,246,236); cream = C(244,228,196)
+    steel = C(186,196,204); dsteel = C(90,100,112); brown = C(120,76,44); dbrown = C(70,44,28)
+    green = C(80,168,96); pink = C(240,140,150); orange = C(240,132,50)
+    tile = a.add(32, 32, 0, pchecker(cream, red, 4))
+
+    def acc(im):
+        d = ImageDraw.Draw(im); fill(im, teal); rect(d, 3, 3, 26, 26, C(70,180,176)); ctext(d, 32, 12, "24H", white)
+    accent = a.add(32, 32, 0, acc)
+    kerb = a.add(32, 32, 0, pstripes(red, white, 4, True)); kerb_top = k.solid(0, dsteel)
+
+    food = [red, green, yel, orange, pink, C(252,214,80), brown, cream, white]
+    prop_shelf(k, "shelf", 300, 80, 300, 1, teal, food, 4, 5, "POTS", white)
+    prop_shelf(k, "shelf2", 300, 80, 300, 1, brown, food[::-1], 4, 5, "PLATES", yel)
+
+    m = k.model("counter")
+    m_box(m, -300, 300, -70, 70, 0, 110, k.solid(1, brown), k.solid(1, cream), k.label(160, 32, 1, red, white, "DINER", white, 2), k.solid(1, brown))
+    m = k.model("stove")
+    m_box(m, -140, 140, -80, 80, 0, 110, k.solid(2, steel), k.solid(2, C(60,64,70)), k.label(120, 32, 2, dsteel, white, "STOVE", None, 2), k.solid(2, steel))
+    for bx in (-65, 65):
+        m_cyl(m, bx, 0, 42, 110, 124, k.solid(2, C(40,40,46)), k.solid(2, C(40,40,46)))
+        m_cyl(m, bx, 0, 30, 124, 132, k.solid(2, orange), k.solid(2, orange))
+    m = k.model("fridge")
+    m_box(m, -100, 100, -60, 60, 0, 380, k.solid(1, white), k.solid(1, steel), k.label(128, 96, 2, white, red, ["FRIDGE", "KEEP", "COLD"], teal), k.solid(1, white))
+    m_box(m, 86, 104, -66, -56, 60, 200, k.solid(1, steel), k.solid(1, steel))
+    prop_can(k, "ketchup", 56, 200, 2, red, white, "KETCHUP", white, C(230,230,230))
+    prop_box(k, "chefbox", 150, 70, 190, 1, cream, red, "CHEF", teal, C(250,238,214))
+    prop_sign(k, "sign", "DINER KITCHEN", 1, white, red, red, 360, 88, 180, dsteel)
+
+    # TOASTER POP
+    m = k.model("g_toaster")
+    m_box(m, -130, 130, -70, 70, 0, 130, k.solid(2, steel), k.solid(2, C(60,64,70)),
+          k.label(128, 48, 2, steel, red, ["TOASTER", "POP!"], None, 2), k.solid(2, steel))
+    for tx in (-60, 60):
+        m_box(m, tx - 40, tx + 40, -8, 8, 130, 210, k.solid(2, C(216,152,72)), k.solid(2, C(250,214,120)), k.solid(2, C(216,152,72)))
+    m_box(m, -140, 140, -70, -56, 0, 12, k.solid(2, C(60,64,70)), k.solid(2, C(60,64,70)))
+
+    # KETTLE WHISTLE
+    m = k.model("g_kettle")
+    s = k.wrap_slot(2, red, white, "KETTLE", white, 64, 32)
+    m_cyl(m, 0, 0, 110, 0, 150, s, k.solid(2, steel))
+    m_cyl(m, 0, 0, 50, 150, 210, k.solid(2, steel), k.solid(2, white))
+    m_box(m, 80, 190, -18, 18, 90, 150, k.solid(2, steel), k.solid(2, steel))
+    m_box(m, 190, 214, -14, 14, 120, 160, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 0, 0, 8, 210, 236, k.solid(2, white), k.solid(2, white), 6)
+
+    # PANCAKE FLIP
+    m = k.model("g_pancake")
+    s = k.wrap_slot(2, C(216,152,72), C(250,220,140), "PANCAKE", C(250,200,60), 64, 32)
+    for i in range(4):
+        m_cyl(m, 0, 0, 120 - i * 6, i * 26, i * 26 + 24, s, k.solid(2, C(216,152,72)))
+    m_box(m, -30, 30, -30, 30, 106, 122, k.solid(2, yel), k.solid(2, yel))
+    m_cyl(m, 0, 0, 150, 0, 14, k.solid(2, white), k.solid(2, white))
+
+    # PLATE STACK
+    m = k.model("g_plates")
+    s = k.wrap_slot(2, white, red, "PLATES", red, 64, 32)
+    for i in range(6):
+        m_cyl(m, 0, 0, 110, i * 26, i * 26 + 22, s, k.solid(2, i % 2 and cream or white))
+    m_cyl(m, 0, 0, 60, 158, 172, k.solid(2, red), k.solid(2, red))
+
+    # KETCHUP SQUIRT
+    m = k.model("g_ketchup")
+    m_box(m, -110, 110, -70, 70, 0, 30, k.solid(2, steel), k.solid(2, C(60,64,70)))
+    s = k.wrap_slot(2, red, white, "KETCHUP", white, 64, 32)
+    m_cyl(m, 0, 0, 66, 20, 250, s, k.solid(2, red))
+    m_cyl(m, 0, 0, 30, 250, 300, k.solid(2, C(230,230,230)), k.solid(2, white))
+    m_cyl(m, 0, 0, 12, 300, 330, k.solid(2, red), k.solid(2, red), 6)
+
+    # FRIDGE DOOR
+    m = k.model("g_fridge")
+    m_box(m, -160, 160, -60, 60, 0, 360, k.solid(1, white), k.solid(1, steel),
+          k.label(128, 96, 2, white, C(60,110,190), ["FRIDGE", "DOOR"], teal), k.solid(1, white))
+    m_box(m, -150, 150, -70, -60, 180, 192, k.solid(1, steel), k.solid(1, steel))
+    m_box(m, 120, 146, -84, -60, 60, 220, k.solid(1, steel), k.solid(1, steel))
+
+    # BLENDER SPIN
+    m = k.model("g_blender")
+    m_box(m, -100, 100, -80, 80, 0, 120, k.solid(2, steel), k.solid(2, C(60,64,70)),
+          k.label(128, 48, 2, steel, red, ["BLENDER", "GO"], None, 2), k.solid(2, steel))
+    s = k.wrap_slot(2, C(160,220,240), red, "BLEND", C(230,70,60), 64, 32)
+    m_cyl(m, 0, 0, 70, 120, 290, s, k.solid(2, white))
+    m_box(m, -80, 80, -80, 80, 290, 310, k.solid(2, red), k.solid(2, red))
+    m_cyl(m, 0, 0, 14, 310, 330, k.solid(2, red), k.solid(2, red), 6)
+
+    # MOP BUCKET
+    m = k.model("g_mop")
+    s = k.wrap_slot(2, C(60,110,190), white, "MOP", white, 64, 32)
+    m_cyl(m, 0, 0, 110, 0, 130, s, k.solid(2, C(40,80,150)))
+    m_cyl(m, 0, 0, 96, 130, 136, k.solid(2, C(120,190,230)), k.solid(2, C(120,190,230)))
+    m_box(m, 40, 64, -12, 12, 130, 330, k.solid(2, brown), k.solid(2, brown))
+    m_cyl(m, 52, 0, 34, 0, 90, k.solid(2, cream), k.solid(2, cream), 8)
+
+    # EGG CRACK
+    m = k.model("g_egg")
+    m_cyl(m, 0, 0, 140, 0, 20, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 0, 0, 110, 20, 34, k.solid(2, C(250,250,246)), k.solid(2, C(250,250,246)))
+    m_cyl(m, 0, 0, 45, 30, 58, k.solid(2, C(252,200,40)), k.solid(2, C(250,214,90)))
+    m_cyl(m, 110, 20, 36, 34, 62, k.solid(2, white), k.solid(2, white), 6)
+    m_cyl(m, -110, 20, 30, 34, 60, k.solid(2, cream), k.solid(2, cream), 6)
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["counter", "shelf", "shelf2", "stove", "fridge", "ketchup", "chefbox", "sign"],
+        "gad": {"TOASTER POP": "g_toaster", "KETTLE WHISTLE": "g_kettle", "PANCAKE FLIP": "g_pancake",
+                "PLATE STACK": "g_plates", "KETCHUP SQUIRT": "g_ketchup", "FRIDGE DOOR": "g_fridge",
+                "BLENDER SPIN": "g_blender", "MOP BUCKET": "g_mop", "EGG CRACK": "g_egg"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 4: VIDEO ARCADE
+PALS_ARC = [
+    [C(10,8,20),C(250,250,255),C(236,60,180),C(60,220,230),C(120,60,200),C(250,220,60),C(50,90,220),C(60,220,120),
+     C(250,120,170),C(250,140,40),C(30,26,70),C(60,40,110),C(150,154,170),C(60,60,80),C(160,240,240),C(230,50,60)],
+    [C(10,8,20),C(250,250,255),C(236,60,180),C(60,220,230),C(120,60,200),C(250,220,60),C(50,90,220),C(60,220,120),
+     C(30,26,70),C(60,40,110),C(150,154,170),C(60,60,80),C(230,50,60),C(250,140,40),C(160,240,240),C(250,120,170)],
+    [C(10,8,20),C(60,240,120),C(60,220,230),C(250,220,60),C(236,60,180),C(250,250,255),C(50,90,220),C(230,50,60),
+     C(250,140,40),C(120,60,200),C(160,240,240),C(250,120,170),C(150,154,170),C(60,60,80),C(60,40,110),C(250,250,255)],
+    [C(8,8,16),C(236,60,180),C(60,220,230),C(250,220,60),C(60,220,120),C(120,60,200),C(50,90,220),C(230,50,60),
+     C(250,250,255),C(160,240,240),C(250,140,40),C(250,120,170),C(60,40,110),C(60,60,80),C(150,154,170),C(255,255,255)],
+]
+
+
+def theme_arcade(k):
+    a = k.a
+    dark = C(30,26,70); mid = C(60,40,110); mag = C(236,60,180); cyan = C(60,220,230); yel = C(250,220,60)
+    pur = C(120,60,200); blue = C(50,90,220); grn = C(60,220,120); red = C(230,50,60); white = C(250,250,255)
+    pink = C(250,120,170); org = C(250,140,40); dgrey = C(60,60,80); grey = C(150,154,170)
+
+    def tilef(im):
+        d = ImageDraw.Draw(im); fill(im, dark)
+        rect(d, 0, 0, 32, 1, cyan); rect(d, 0, 0, 1, 32, cyan); rect(d, 0, 31, 32, 1, cyan)
+        rect(d, 15, 0, 2, 32, C(60,40,110)); rect(d, 0, 15, 32, 2, C(60,40,110))
+
+    def accf(im):
+        d = ImageDraw.Draw(im); fill(im, mid)
+        d.polygon([(16,3), (20,12), (29,12), (22,18), (25,28), (16,22), (7,28), (10,18), (3,12), (12,12)], fill=yel)
+    tile = a.add(32, 32, 0, tilef); accent = a.add(32, 32, 0, accf)
+    kerb = a.add(32, 32, 0, pstripes(mag, cyan, 4, True)); kerb_top = k.solid(0, cyan)
+
+    def screen(text, bg):
+        return k.label(48, 48, 2, C(8,8,16), bg if isinstance(bg, tuple) else grn, text, None, 1)
+
+    def cab(name, body, scr, scr_col, title, title_col):
+        m = k.model(name); b = k.solid(1, body); d = k.solid(1, C(20,20,30))
+        m_box(m, -90, 90, -70, 70, 0, 80, b, d)
+        m_box(m, -90, 90, -70, 70, 80, 240, b, b, k.label(96, 64, 2, C(8,8,16), scr_col, scr, None, 2), b)
+        m_box(m, -96, 96, -80, -66, 96, 190, d, d)
+        m_box(m, -94, 94, -82, -62, 228, 262, k.solid(1, shade(body, 0.8)), k.solid(1, shade(body, 0.8)), k.label(96, 32, 2, shade(body, 0.55), title_col, title, None, 2), d)
+        m_box(m, -96, 96, -84, -62, 70, 82, d, d)
+        m_cyl(m, -40, -74, 10, 82, 100, k.solid(2, red), k.solid(2, red), 6)
+        m_cyl(m, 10, -74, 10, 82, 100, k.solid(2, yel), k.solid(2, yel), 6)
+        m_cyl(m, 54, -74, 10, 82, 100, k.solid(2, grn), k.solid(2, grn), 6)
+        return m
+    cab("cabinet", mag, "PLAY", grn, "ARCADE", yel)
+    cab("cabinet2", blue, "HIGH", yel, "NEON 84", cyan)
+    cab("cabinet3", pur, "WIN", cyan, "LASER", pink)
+    prop_sign(k, "sign", "VIDEO ARCADE", 1, white, mag, cyan, 360, 88, 180, dgrey, 2)
+    prop_box(k, "token", 130, 130, 130, 2, yel, C(80,60,10), "TOKEN", C(250,170,40), C(250,240,160))
+    m = k.model("dance")
+    m_box(m, -170, 170, -170, 170, 0, 24, k.solid(2, dgrey), k.label(128, 128, 2, mid, cyan, ["DANCE", "DANCE"], mag, 2), k.solid(2, dgrey))
+    m_cyl(m, 0, 0, 120, 24, 34, k.solid(2, mid), k.solid(2, mag))
+    m = k.model("claw")
+    m_box(m, -120, 120, -90, 90, 0, 140, k.solid(1, red), k.solid(1, dark), k.label(96, 32, 2, red, yel, "CLAW", None, 2), k.solid(1, red))
+    m_box(m, -110, 110, -80, 80, 140, 330, k.solid(2, C(160,240,240)), k.solid(2, red), k.solid(2, C(160,240,240)), k.solid(2, C(160,240,240)))
+    m_box(m, -20, 20, -80, -70, 320, 340, k.solid(2, grey), k.solid(2, grey))
+    for px, col in ((-70, yel), (0, pink), (70, grn)):
+        m_box(m, px - 20, px + 20, -50, -10, 140, 180, k.solid(2, col), k.solid(2, col))
+
+    # PINBALL FLIPPER
+    m = k.model("g_flipper")
+    m_box(m, -170, 170, -80, 80, 0, 70, k.solid(1, blue), k.solid(1, dark), k.label(128, 32, 2, dark, cyan, "PINBALL", None, 2), k.solid(1, blue))
+    m_box(m, -170, 170, -80, 80, 70, 100, k.solid(2, C(160,240,240)), k.solid(2, C(160,240,240)), k.label(128, 48, 2, C(160,240,240), red, ["FLIP", "FLIP"], None, 2), k.solid(2, C(160,240,240)))
+    m_box(m, -130, -20, 50, 66, 30, 60, k.solid(2, white), k.solid(2, white))
+    m_box(m, 20, 130, 50, 66, 30, 60, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 0, -40, 22, 100, 122, k.solid(2, yel), k.solid(2, yel), 6)
+
+    # CLAW MACHINE
+    m = k.model("g_claw")
+    m_box(m, -130, 130, -90, 90, 0, 150, k.solid(1, mag), k.solid(1, dark), k.label(96, 48, 2, mag, yel, ["CLAW", "WIN"], cyan, 2), k.solid(1, mag))
+    m_box(m, -120, 120, -80, 80, 150, 340, k.solid(2, C(160,240,240)), k.solid(2, yel), k.solid(2, C(160,240,240)), k.solid(2, C(160,240,240)))
+    m_box(m, -12, 12, -84, -66, 320, 350, k.solid(2, grey), k.solid(2, grey))
+    m_box(m, -40, -12, -84, -70, 270, 320, k.solid(2, grey), k.solid(2, grey))
+    m_box(m, 12, 40, -84, -70, 270, 320, k.solid(2, grey), k.solid(2, grey))
+    for i, col in enumerate((yel, red, grn, pink)):
+        m_box(m, -90 + i * 50, -60 + i * 50, -50, -16, 150, 184, k.solid(2, col), k.solid(2, col))
+
+    # DANCE PAD
+    m = k.model("g_dance")
+    m_box(m, -180, 180, -180, 180, 0, 26, k.solid(2, dgrey), k.solid(2, mid), k.solid(2, dgrey))
+    for (px, pz, col) in ((0, -90, mag), (0, 90, cyan), (-90, 0, yel), (90, 0, grn)):
+        m_box(m, px - 44, px + 44, pz - 44, pz + 44, 26, 34, k.solid(2, col), k.solid(2, col))
+    m_box(m, -40, 40, -40, 40, 26, 36, k.solid(2, white), k.solid(2, white))
+
+    # AIR HOCKEY
+    m = k.model("g_hockey")
+    m_box(m, -180, 180, -100, 100, 0, 40, k.solid(1, blue), k.solid(1, blue))
+    for px in (-150, 150):
+        m_box(m, px - 16, px + 16, -90, 90, 40, 130, k.solid(1, mag), k.solid(1, mag))
+    m_box(m, -180, 180, -110, 110, 120, 150, k.solid(2, C(250,250,255)), k.label(128, 64, 2, white, blue, ["AIR", "HOCKEY"], mag, 2), k.solid(2, white), k.solid(2, white))
+    m_box(m, -180, 180, -114, 114, 30, 120, k.solid(1, dark), k.solid(1, dark))
+
+    # WHACK-A-MOLE
+    m = k.model("g_mole")
+    m_box(m, -170, 170, -90, 90, 0, 140, k.solid(1, grn), k.solid(1, C(70,140,80)), k.label(128, 32, 1, grn, yel, "WHACK-A-MOLE", None, 2), k.solid(1, grn))
+    for i, px in enumerate((-110, 0, 110)):
+        m_cyl(m, px, 0, 44, 140, 146, k.solid(2, C(20,20,30)), k.solid(2, C(20,20,30)))
+        m_cyl(m, px, 0, 34, 140, 190 + (i % 2) * 20, k.solid(2, C(150,110,80)), k.solid(2, C(182,140,104)))
+
+    # HIGH-SCORE BOARD
+    m = k.model("g_score")
+    m_box(m, -150, 150, -40, 40, 0, 340, k.solid(1, dark), k.solid(1, dark),
+          k.label(128, 128, 2, C(8,8,16), grn, ["HIGH", "SCORE", "1 9 9 9", "2 8 5 0"], mag, 2), k.solid(1, dark))
+    m_box(m, -170, 170, -50, 50, 340, 380, k.solid(1, mag), k.solid(1, yel), k.solid(1, mag), k.solid(1, mag))
+
+    # CHANGE MACHINE
+    m = k.model("g_change")
+    m_box(m, -110, 110, -70, 70, 0, 260, k.solid(1, grey), k.solid(1, C(200,204,214)),
+          k.label(96, 96, 2, grey, red, ["CHANGE", "COINS", "$1"], cyan, 2), k.solid(1, grey))
+    m_box(m, -40, 40, -76, -70, 190, 206, k.solid(1, C(20,20,30)), k.solid(1, C(20,20,30)))
+    m_box(m, -60, 60, -80, -70, 30, 60, k.solid(1, C(200,204,214)), k.solid(1, C(200,204,214)))
+
+    # JOYSTICK
+    m = k.model("g_joystick")
+    m_box(m, -130, 130, -80, 80, 0, 80, k.solid(1, dgrey), k.solid(1, dark), k.label(96, 32, 2, dark, cyan, "JOYSTICK", mag, 2), k.solid(1, dgrey))
+    m_cyl(m, -10, 0, 18, 80, 230, k.solid(2, grey), k.solid(2, grey), 6)
+    m_cyl(m, -10, 0, 46, 230, 290, k.solid(2, red), k.solid(2, red))
+    m_cyl(m, 80, 30, 22, 80, 104, k.solid(2, yel), k.solid(2, yel), 6)
+    m_cyl(m, 80, -30, 22, 80, 104, k.solid(2, cyan), k.solid(2, cyan), 6)
+
+    # BOWLING ALLEY
+    m = k.model("g_bowl")
+    m_box(m, -170, 170, -90, 90, 0, 40, k.solid(1, dgrey), k.solid(1, mid), k.label(96, 32, 2, dgrey, yel, "BOWL", yel, 2), k.solid(1, dgrey))
+    for i, px in enumerate((-110, 0, 110)):
+        s = k.wrap_slot(2, white, red, None, red, 64, 32)
+        m_cyl(m, px, 0, 26, 40, 130, s, k.solid(2, white), 6)
+        m_cyl(m, px, 0, 14, 130, 170, s, k.solid(2, white), 6)
+    m_cyl(m, 40, 60, 34, 40, 106, k.slot(64, 32, 2, pfill(blue)), k.solid(2, blue), 8)
+    m_cyl(m, -50, 62, 34, 40, 106, k.slot(64, 32, 2, pfill(mag)), k.solid(2, mag), 8)
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["cabinet", "cabinet2", "cabinet3", "sign", "token", "dance", "claw"],
+        "gad": {"PINBALL FLIPPER": "g_flipper", "CLAW MACHINE": "g_claw", "DANCE PAD": "g_dance",
+                "AIR HOCKEY": "g_hockey", "BOWLING ALLEY": "g_bowl", "WHACK-A-MOLE": "g_mole",
+                "HIGH-SCORE BOARD": "g_score", "CHANGE MACHINE": "g_change", "JOYSTICK": "g_joystick"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 5: BEACH BOARDWALK
+PALS_BEACH = [
+    [C(40,28,20),C(250,248,240),C(240,220,160),C(210,186,120),C(196,146,90),C(140,96,56),C(40,150,200),C(110,206,236),
+     C(240,250,250),C(230,70,60),C(250,210,60),C(50,110,200),C(70,170,110),C(250,150,170),C(250,140,60),C(160,160,170)],
+    [C(40,28,20),C(250,248,240),C(196,146,90),C(140,96,56),C(240,220,160),C(210,186,120),C(230,70,60),C(250,210,60),
+     C(40,150,200),C(110,206,236),C(50,110,200),C(70,170,110),C(250,150,170),C(250,140,60),C(160,160,170),C(250,238,214)],
+    [C(40,28,20),C(250,248,240),C(230,70,60),C(250,210,60),C(50,110,200),C(70,170,110),C(250,150,170),C(250,140,60),
+     C(110,206,236),C(40,150,200),C(240,220,160),C(250,238,214),C(196,146,90),C(140,96,56),C(160,160,170),C(150,90,170)],
+    [C(16,24,36),C(230,70,60),C(250,210,60),C(50,110,200),C(40,150,200),C(110,206,236),C(70,170,110),C(250,140,60),
+     C(250,150,170),C(240,220,160),C(250,248,240),C(250,238,214),C(196,146,90),C(160,160,170),C(150,90,170),C(255,255,255)],
+]
+
+
+def theme_beach(k):
+    a = k.a
+    wood = C(196,146,90); dwood = C(140,96,56); sand = C(240,220,160); wet = C(210,186,120)
+    red = C(230,70,60); yel = C(250,210,60); blue = C(50,110,200); sea = C(40,150,200); foam = C(240,250,250)
+    cream = C(250,238,214); grn = C(70,170,110); pink = C(250,150,170); org = C(250,140,60); white = C(250,248,240); grey = C(160,160,170)
+    tile = a.add(32, 32, 0, pplanks(wood, dwood, 4, True))
+
+    def accf(im):
+        d = ImageDraw.Draw(im); fill(im, sea)
+        for y in (5, 15, 25):
+            for x in range(0, 32, 8):
+                rect(d, x + ((y // 10) % 2) * 4, y, 6, 2, foam)
+        rect(d, 22, 2, 6, 6, yel)
+    accent = a.add(32, 32, 0, accf)
+    kerb = a.add(32, 32, 0, pstripes(red, foam, 4, True)); kerb_top = k.solid(0, dwood)
+
+    def stripes(c1, c2, n=8):
+        return lambda im: pstripes(c1, c2, n, False)(im)
+
+    m = k.model("hut")
+    for lx in (-90, 90):
+        for lz in (-60, 60):
+            m_box(m, lx - 10, lx + 10, lz - 10, lz + 10, 0, 110, k.solid(1, dwood), k.solid(1, dwood))
+    m_box(m, -130, 130, -90, 90, 110, 280, k.solid(1, wood), k.solid(1, cream), k.label(128, 96, 2, white, red, ["LIFE", "GUARD"], red, 2), k.solid(1, wood))
+    m_box(m, -150, 150, -110, 110, 280, 310, k.solid(1, red), k.solid(1, red))
+
+    m = k.model("umbrella")
+    us = k.slot(64, 32, 2, stripes(red, foam, 8))
+    m_cyl(m, 0, 0, 14, 0, 250, k.solid(2, cream), k.solid(2, cream), 6)
+    m_cyl(m, 0, 0, 150, 250, 290, us, k.solid(2, red))
+    m_cyl(m, 0, 0, 105, 290, 325, us, k.solid(2, yel))
+
+    m = k.model("ball")
+    bs = k.slot(64, 32, 2, lambda im: (pstripes(yel, blue, 8, False)(im), [rect(ImageDraw.Draw(im), 0, y, 64, 3, foam) for y in (4, 15, 26)]))
+    m_cyl(m, 0, 0, 80, 0, 60, bs, k.solid(2, foam))
+    m_cyl(m, 0, 0, 100, 60, 130, bs, k.solid(2, foam))
+    m_cyl(m, 0, 0, 66, 130, 176, bs, k.solid(2, white))
+
+    m = k.model("surfboard")
+    m_box(m, -48, 48, -14, 14, 0, 340, k.solid(2, yel), k.solid(2, foam), k.label(64, 128, 2, yel, red, ["SURF"], None, 2), k.solid(2, yel))
+
+    m = k.model("icecream")
+    m_box(m, -140, 140, -70, 70, 40, 180, k.solid(1, pink), k.solid(1, cream), k.label(160, 48, 2, pink, white, ["ICE CREAM"], white, 2), k.solid(1, pink))
+    for wx in (-90, 90):
+        for wz in (-55, 55):
+            m_cyl(m, wx, wz, 26, 0, 44, k.solid(2, C(50,50,60)), k.solid(2, C(50,50,60)), 6)
+
+    m = k.model("gull")
+    m_cyl(m, 0, 0, 16, 0, 160, k.solid(2, dwood), k.solid(2, dwood), 6)
+    m_box(m, -30, 70, -30, 30, 160, 240, k.solid(2, white), k.solid(2, white), k.label(64, 32, 2, white, red, "GULL", None, 2), k.solid(2, white))
+    m_box(m, 70, 110, -8, 8, 190, 210, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -90, -30, -20, 20, 190, 230, k.solid(2, grey), k.solid(2, grey))
+
+    prop_sign(k, "sign", "BEACH BOARDWALK", 1, white, red, sea, 400, 88, 190, dwood)
+
+    m = k.model("post")
+    pm = k.wrap_slot(2, dwood, cream, None, C(250,220,150), 64, 32)
+    m_cyl(m, 0, 0, 34, 0, 150, pm, k.solid(2, cream))
+
+    # SANDCASTLE WAVE
+    m = k.model("g_sandcastle")
+    m_box(m, -150, 150, -150, 150, 0, 110, k.solid(2, wet), k.solid(2, sand), k.label(64, 32, 2, sand, red, "SAND", None, 2), k.solid(2, wet))
+    for (px, pz) in ((-110, -110), (110, -110), (-110, 110), (110, 110)):
+        m_cyl(m, px, pz, 44, 0, 190, k.solid(2, wet), k.solid(2, sand), 6)
+    m_box(m, -50, 50, -50, 50, 110, 250, k.solid(2, wet), k.solid(2, sand))
+    m_box(m, -50, 50, -50, 50, 250, 300, k.solid(2, red), k.solid(2, red), k.label(64, 32, 2, red, yel, "WIN"), k.solid(2, red))
+    m_box(m, 40, 46, -4, 4, 300, 340, k.solid(2, dwood), k.solid(2, dwood))
+
+    # BEACH BALL
+    m = k.model("g_ball")
+    b2 = k.wrap_slot(2, red, white, "BEACH", yel, 64, 32)
+    m_cyl(m, 0, 0, 100, 0, 60, b2, k.solid(2, red))
+    m_cyl(m, 0, 0, 150, 60, 190, b2, k.solid(2, foam))
+    m_cyl(m, 0, 0, 100, 190, 240, b2, k.solid(2, blue))
+
+    # ICE CREAM CART
+    m = k.model("g_icecream")
+    m_box(m, -160, 160, -80, 80, 30, 160, k.solid(1, pink), k.solid(1, cream), k.label(160, 32, 2, pink, white, "ICE CREAM", white, 2), k.solid(1, pink))
+    for wx in (-100, 100):
+        for wz in (-60, 60):
+            m_cyl(m, wx, wz, 30, 0, 36, k.solid(2, C(50,50,60)), k.solid(2, C(50,50,60)), 6)
+    m_cyl(m, 0, 0, 56, 160, 230, k.solid(2, C(216,152,72)), k.solid(2, C(216,152,72)))
+    m_cyl(m, 0, 0, 70, 230, 290, k.solid(2, pink), k.solid(2, foam))
+    m_cyl(m, 0, 0, 46, 290, 330, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 0, 0, 12, 330, 350, k.solid(2, red), k.solid(2, red), 6)
+
+    # SURFBOARD SLIDE
+    m = k.model("g_surf")
+    m_cyl(m, 0, 0, 150, 0, 30, k.solid(2, sea), k.solid(2, foam))
+    m_box(m, -55, 55, -18, 18, 30, 380, k.solid(2, yel), k.solid(2, foam), k.label(64, 128, 2, yel, red, ["SURF", "SLIDE"], None, 2), k.solid(2, yel))
+
+    # DECK CHAIR FOLD
+    m = k.model("g_deck")
+    fab = k.slot(64, 32, 2, stripes(red, foam, 8))
+    wk = k.solid(2, wood)
+    m_box(m, -120, 120, -120, 120, 0, 20, wk, wk)
+    m_box(m, -120, -100, -120, 120, 20, 130, wk, wk)
+    m_box(m, 100, 120, -120, 120, 20, 130, wk, wk)
+    m_box(m, -100, 100, -110, 10, 20, 70, fab, k.solid(2, dwood), fab, fab)
+    m_box(m, -100, 100, 20, 120, 70, 230, wk, k.solid(2, dwood), fab, fab)
+
+    # PIER CRANE
+    m = k.model("g_crane")
+    m_box(m, -150, 150, -100, 100, 0, 60, k.solid(1, dwood), k.solid(1, wood), k.label(64, 32, 2, dwood, yel, "PIER"), k.solid(1, dwood))
+    m_box(m, -24, 24, -24, 24, 60, 360, k.solid(1, red), k.solid(1, red))
+    m_box(m, -160, 160, -14, 14, 340, 372, k.solid(1, red), k.solid(1, red))
+    m_box(m, -12, 12, -8, 8, 200, 340, k.solid(2, grey), k.solid(2, grey))
+    m_box(m, -40, 40, -30, 30, 160, 200, k.solid(2, yel), k.solid(2, yel))
+
+    # GULL SWARM
+    m = k.model("g_gull")
+    m_cyl(m, 0, 0, 30, 0, 120, k.solid(2, dwood), k.solid(2, dwood), 6)
+    m_box(m, -80, 80, -50, 50, 120, 200, k.solid(2, white), k.solid(2, white), k.label(96, 32, 2, white, red, "GULLS", None, 2), k.solid(2, white))
+    m_box(m, -180, -90, -30, 30, 140, 220, k.solid(2, grey), k.solid(2, grey))
+    m_box(m, 90, 180, -30, 30, 140, 220, k.solid(2, grey), k.solid(2, grey))
+    m_cyl(m, 0, 0, 34, 200, 250, k.solid(2, white), k.solid(2, white), 6)
+    m_box(m, -8, 8, -70, -30, 210, 230, k.solid(2, yel), k.solid(2, yel))
+
+    # HOT DOG STAND
+    m = k.model("g_hotdog")
+    m_box(m, -180, 180, -90, 90, 0, 70, k.solid(2, grey), k.solid(2, C(200,204,214)), k.solid(2, grey), k.solid(2, grey))
+    m_box(m, -180, 180, -90, 90, 70, 150, k.solid(2, C(216,152,72)), k.solid(2, C(240,190,110)), k.label(96, 32, 2, red, yel, "HOT DOG", yel, 2), k.solid(2, C(216,152,72)))
+    m_box(m, -150, 150, -40, 40, 150, 200, k.solid(2, C(204,96,72)), k.solid(2, C(204,96,72)))
+    m_box(m, -130, 130, -10, 10, 200, 206, k.solid(2, yel), k.solid(2, yel))
+
+    # LIFEGUARD CHAIR
+    m = k.model("g_lifeguard")
+    wk = k.solid(2, wood); dk = k.solid(2, dwood)
+    for lx in (-80, 80):
+        for lz in (-80, 80):
+            m_box(m, lx - 12, lx + 12, lz - 12, lz + 12, 0, 200, wk, wk)
+    m_box(m, -110, 110, -100, 100, 200, 230, wk, wk, k.label(128, 32, 2, wood, white, "LIFE GUARD", None, 1), wk)
+    m_box(m, -110, 110, 80, 100, 230, 380, wk, wk, k.label(64, 64, 2, wood, red, ["LIFE"], red, 2), wk)
+    m_box(m, -110, 110, -100, -80, 230, 300, wk, wk)
+    m_cyl(m, 0, -20, 46, 230, 262, k.slot(64, 32, 2, stripes(red, foam, 8)), k.solid(2, red))
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["hut", "umbrella", "ball", "surfboard", "icecream", "gull", "post", "sign"],
+        "gad": {"SANDCASTLE WAVE": "g_sandcastle", "BEACH BALL": "g_ball", "ICE CREAM CART": "g_icecream",
+                "SURFBOARD SLIDE": "g_surf", "DECK CHAIR FOLD": "g_deck", "PIER CRANE": "g_crane",
+                "GULL SWARM": "g_gull", "HOT DOG STAND": "g_hotdog", "LIFEGUARD CHAIR": "g_lifeguard"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 6: TRAIN STATION
+PALS_TRAIN = [
+    [C(22,20,24),C(250,248,240),C(196,186,170),C(160,150,136),C(186,58,44),C(36,84,150),C(250,206,70),C(70,150,90),
+     C(250,140,50),C(140,146,154),C(70,74,84),C(120,80,48),C(80,52,30),C(200,204,214),C(228,230,236),C(246,226,120)],
+    [C(22,20,24),C(250,248,240),C(186,58,44),C(36,84,150),C(250,206,70),C(196,186,170),C(160,150,136),C(120,80,48),
+     C(80,52,30),C(70,150,90),C(250,140,50),C(140,146,154),C(70,74,84),C(200,204,214),C(228,230,236),C(246,226,120)],
+    [C(22,20,24),C(250,248,240),C(186,58,44),C(36,84,150),C(250,206,70),C(70,150,90),C(250,140,50),C(120,80,48),
+     C(100,60,36),C(140,146,154),C(200,204,214),C(246,226,120),C(170,180,190),C(60,64,72),C(30,30,36),C(220,130,120)],
+    [C(14,14,18),C(186,58,44),C(250,206,70),C(36,84,150),C(70,150,90),C(250,140,50),C(140,146,154),C(200,204,214),
+     C(196,186,170),C(250,248,250),C(228,230,236),C(246,226,120),C(120,80,48),C(70,74,84),C(140,90,70),C(255,255,255)],
+]
+
+
+def theme_train(k):
+    a = k.a
+    red = C(186,58,44); blue = C(36,84,150); yel = C(250,206,70); stone = C(196,186,170); dstone = C(160,150,136)
+    wood = C(120,80,48); dwood = C(80,52,30); steel = C(140,146,154); dsteel = C(70,74,84)
+    white = C(250,248,240); cream = C(228,230,236); lblue = C(200,204,214); grn = C(70,150,90); org = C(250,140,50)
+
+    def tilef(im):
+        pchecker(stone, dstone, 2)(im)
+        d = ImageDraw.Draw(im)
+        for v in (0, 16):
+            rect(d, 0, v, 32, 1, dsteel); rect(d, v, 0, 1, 32, dsteel)
+    tile = a.add(32, 32, 0, tilef)
+
+    def accf(im):
+        d = ImageDraw.Draw(im); fill(im, yel)
+        for y in range(2, 32, 6):
+            for x in range(2 + ((y // 6) % 2) * 4, 32, 8):
+                rect(d, x, y, 3, 3, dsteel)
+    accent = a.add(32, 32, 0, accf)
+    kerb = a.add(32, 32, 0, pstripes(red, white, 4, False)); kerb_top = k.solid(0, dsteel)
+
+    m = k.model("loco")
+    m_box(m, -200, 200, -90, 90, 30, 120, k.solid(1, blue), k.solid(1, dsteel), k.label(160, 48, 2, blue, yel, ["STEAM", "LINES"], None, 2), k.solid(1, blue))
+    m_box(m, -170, 110, -70, 70, 120, 210, k.solid(1, red), k.solid(1, red))
+    m_cyl(m, -120, 0, 28, 210, 300, k.solid(2, dsteel), k.solid(2, lblue), 8)
+    m_box(m, -200, -170, -90, 90, 120, 150, k.solid(1, dsteel), k.solid(1, dsteel))
+    for wx in (-130, 0, 130):
+        for wz in (-94, 94):
+            m_cyl(m, wx, wz, 40, 0, 30, k.solid(2, dsteel), k.solid(2, steel), 8)
+
+    m = k.model("carriage")
+    m_box(m, -210, 210, -90, 90, 30, 230, k.solid(1, blue), k.solid(1, dsteel), k.label(160, 64, 2, blue, yel, ["1ST CLASS"], None, 2), k.solid(1, blue))
+    m_box(m, -210, 210, -94, 94, 230, 250, k.solid(1, red), k.solid(1, red))
+    for wx in (-140, 140):
+        for wz in (-94, 94):
+            m_cyl(m, wx, wz, 40, 0, 30, k.solid(2, dsteel), k.solid(2, steel), 8)
+
+    m = k.model("signal")
+    m_cyl(m, 0, 0, 22, 0, 260, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_box(m, -30, 30, -40, 40, 170, 310, k.solid(1, dsteel), k.solid(1, C(30,30,36)), k.label(64, 96, 2, C(30,30,36), grn, ["GO"], red), k.solid(1, dsteel))
+    m_box(m, -12, 12, -46, -40, 200, 236, k.solid(2, grn), k.solid(2, grn))
+    m_box(m, -12, 12, -46, -40, 262, 296, k.solid(2, red), k.solid(2, red))
+
+    m = k.model("clock")
+    m_box(m, -50, 50, -24, 24, 0, 200, k.solid(1, dsteel), k.solid(1, dsteel))
+    m_box(m, -11, 11, -34, 34, 0, 34, k.solid(1, dsteel), k.solid(1, dsteel))
+    m_box(m, -90, 90, -40, 40, 200, 360, k.solid(1, red), k.solid(1, red), k.label(128, 128, 2, white, dsteel, ["12  3", "6  9"], red, 2), k.solid(1, red))
+
+    m = k.model("bench")
+    m_box(m, -160, 160, -50, 50, 40, 60, k.solid(1, wood), k.solid(1, wood))
+    m_box(m, -160, 160, 40, 56, 60, 190, k.solid(1, wood), k.solid(1, wood), k.label(128, 32, 2, wood, yel, "PLATFORM 2", None, 1), k.solid(1, wood))
+    for lx in (-140, 140):
+        m_box(m, lx - 10, lx + 10, -45, 45, 0, 40, k.solid(2, dsteel), k.solid(2, dsteel))
+
+    m = k.model("tickets")
+    m_box(m, -120, 120, -80, 80, 0, 260, k.solid(1, cream), k.solid(1, dsteel), k.label(96, 96, 2, cream, red, ["TICKETS", "TRAINS", "TO DAY"], blue, 1), k.solid(1, lblue))
+    m_box(m, -130, 130, -96, 96, 260, 300, k.solid(1, red), k.solid(1, red))
+    prop_stack(k, "luggage", [(150, 90, 90, 0, wood, "LUGGAGE", white), (110, 70, 70, 90, red, "CASES", yel)], 2)
+    prop_sign(k, "sign", "TRAIN STATION", 1, white, red, red, 380, 88, 180, dsteel)
+
+    # TURNSTILE SPIN
+    m = k.model("g_turnstile")
+    m_box(m, -130, 130, -80, 80, 0, 24, k.solid(1, dsteel), k.solid(1, steel), k.label(64, 32, 2, dsteel, yel, "TURN"), k.solid(1, dsteel))
+    m_box(m, -100, -78, -60, -38, 24, 160, k.solid(1, steel), k.solid(1, steel))
+    m_cyl(m, 0, 0, 20, 24, 160, k.solid(2, steel), k.solid(2, steel), 6)
+    m_box(m, -16, 16, -120, 120, 110, 130, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_box(m, -16, 16, -120, 120, 70, 88, k.solid(2, red), k.solid(2, red))
+
+    # DEPARTURE BOARD
+    m = k.model("g_board")
+    m_box(m, -160, 160, -30, 30, 0, 360, k.solid(1, dsteel), k.solid(1, dsteel),
+          k.label(128, 96, 2, C(12,14,20), yel, ["DEPART", "10:02", "10:15", "ON TIME"], red, 2), k.solid(1, dsteel))
+
+    # TICKET PUNCH
+    m = k.model("g_punch")
+    m_box(m, -100, 100, -70, 70, 0, 100, k.solid(2, steel), k.solid(2, red), k.label(96, 32, 2, steel, red, "TICKET", None, 2), k.solid(2, steel))
+    m_box(m, -30, 30, -14, 14, 100, 260, k.solid(2, dsteel), k.solid(2, yel))
+    m_box(m, -70, 70, -40, 40, 260, 300, k.solid(2, red), k.solid(2, red))
+
+    # LUGGAGE CART
+    m = k.model("g_cart")
+    m_box(m, -170, 170, -90, 90, 30, 50, k.solid(2, steel), k.solid(2, steel))
+    for wx in (-110, 110):
+        for wz in (-70, 70):
+            m_cyl(m, wx, wz, 30, 0, 34, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_box(m, -170, -150, -90, 90, 50, 220, k.solid(2, steel), k.solid(2, steel))
+    m_box(m, -150, 10, -70, 70, 50, 160, k.solid(2, org), k.solid(2, C(250,180,90)), k.label(64, 64, 2, org, white, ["CASE"]), k.solid(2, org))
+    m_box(m, 30, 150, -60, 60, 50, 150, k.solid(2, red), k.solid(2, red), k.label(64, 64, 2, red, yel, ["BAGS"]), k.solid(2, red))
+
+    # SIGNAL ARM
+    m = k.model("g_arm")
+    m_cyl(m, -60, 0, 24, 0, 280, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_box(m, -80, -40, -40, 40, 250, 310, k.solid(2, red), k.solid(2, red))
+    m_box(m, -80, 160, -8, 8, 262, 300, k.solid(2, red), k.solid(2, red), k.label(64, 32, 2, red, white, "STOP", None, 2), k.solid(2, red))
+    m_box(m, 140, 190, -20, 20, 270, 290, k.solid(2, yel), k.solid(2, yel))
+
+    # PLATFORM CLOCK
+    m = k.model("g_clock")
+    m_cyl(m, 0, 0, 18, 0, 200, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_cyl(m, 0, 0, 120, 200, 280, k.solid(2, white), k.solid(2, white))
+    m_cyl(m, 0, 0, 132, 200, 288, k.solid(2, red), k.solid(2, red))
+    m_box(m, -8, 8, -80, 0, 240, 248, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_box(m, -8, 8, -4, 4, 240, 274, k.solid(2, dsteel), k.solid(2, dsteel))
+
+    # MODEL LOCOMOTIVE
+    m = k.model("g_loco")
+    m_box(m, -180, 180, -80, 80, 30, 110, k.solid(2, blue), k.solid(2, red), k.label(96, 32, 2, blue, yel, "LOCO", None, 2), k.solid(2, blue))
+    m_box(m, -140, 80, -60, 60, 110, 190, k.solid(2, red), k.solid(2, red))
+    m_cyl(m, -90, 0, 26, 190, 270, k.solid(2, dsteel), k.solid(2, lblue), 8)
+    for wx in (-110, 0, 110):
+        for wz in (-84, 84):
+            m_cyl(m, wx, wz, 34, 0, 26, k.solid(2, dsteel), k.solid(2, steel), 8)
+
+    # BUFFER STOP
+    m = k.model("g_buffer")
+    for bx in (-110, 110):
+        m_box(m, bx - 24, bx + 24, -40, 40, 0, 190, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_box(m, -150, 150, -60, 60, 190, 300, k.solid(2, red), k.solid(2, red), k.label(96, 32, 2, red, yel, "STOP", yel, 2), k.solid(2, red))
+    m_box(m, -170, 170, -70, 70, 120, 190, k.solid(2, steel), k.solid(2, steel))
+
+    # PORTER BELL
+    m = k.model("g_bell")
+    m_box(m, -140, 140, -100, 100, 0, 90, k.solid(2, wood), k.solid(2, wood), k.label(96, 32, 2, wood, yel, "BELL", None, 2), k.solid(2, wood))
+    s = k.wrap_slot(2, yel, dwood, "BELL", org, 64, 32)
+    m_cyl(m, 0, 0, 100, 90, 110, k.solid(2, yel), k.solid(2, org))
+    m_cyl(m, 0, 0, 80, 110, 180, s, k.solid(2, yel))
+    m_cyl(m, 0, 0, 40, 180, 220, s, k.solid(2, yel))
+    m_cyl(m, 0, 0, 16, 220, 260, k.solid(2, org), k.solid(2, org), 6)
+
+    # STEAM VENT
+    m = k.model("g_steam")
+    m_cyl(m, 0, 0, 80, 0, 30, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_cyl(m, 0, 0, 44, 30, 130, k.solid(2, steel), k.solid(2, steel))
+    s = k.wrap_slot(2, white, dsteel, "STEAM", lblue, 64, 32)
+    m_cyl(m, 0, 0, 70, 140, 200, s, k.solid(2, white))
+    m_cyl(m, 0, 0, 100, 200, 260, s, k.solid(2, white))
+    m_cyl(m, 0, 0, 66, 260, 310, s, k.solid(2, white))
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"],
+        "gad": {"TURNSTILE SPIN": "g_turnstile", "DEPARTURE BOARD": "g_board", "TICKET PUNCH": "g_punch",
+                "LUGGAGE CART": "g_cart", "SIGNAL ARM": "g_arm", "PLATFORM CLOCK": "g_clock",
+                "MODEL LOCOMOTIVE": "g_loco", "BUFFER STOP": "g_buffer", "PORTER BELL": "g_bell",
+                "STEAM VENT": "g_steam"},
+    }
+
+
+# ---------------------------------------------------------------- Stage 7: DOMINO FACTORY
+PALS_FACT = [
+    [C(18,18,22),C(250,248,240),C(120,124,134),C(90,94,104),C(250,200,40),C(220,60,50),C(60,160,160),C(250,140,40),
+     C(70,74,84),C(200,204,214),C(150,154,164),C(140,90,50),C(90,60,36),C(250,220,60),C(160,200,220),C(200,60,40)],
+    [C(18,18,22),C(250,248,240),C(200,204,214),C(150,154,164),C(90,94,104),C(70,74,84),C(250,200,40),C(220,60,50),
+     C(60,160,160),C(250,140,40),C(120,124,134),C(140,90,50),C(90,60,36),C(160,200,220),C(250,220,60),C(230,230,236)],
+    [C(18,18,22),C(250,248,240),C(250,200,40),C(220,60,50),C(60,160,160),C(250,140,40),C(120,124,134),C(90,94,104),
+     C(140,90,50),C(90,60,36),C(200,204,214),C(150,154,164),C(70,74,84),C(160,200,220),C(250,220,60),C(230,230,236)],
+    [C(10,10,12),C(250,200,40),C(220,60,50),C(60,160,160),C(250,140,40),C(90,94,104),C(200,204,214),C(150,154,164),
+     C(120,124,134),C(250,248,250),C(230,230,236),C(250,220,60),C(140,90,50),C(70,74,84),C(160,200,220),C(255,255,255)],
+]
+
+
+def theme_factory(k):
+    a = k.a
+    yel = C(250,200,40); red = C(220,60,50); teal = C(60,160,160); org = C(250,140,40)
+    steel = C(120,124,134); dsteel = C(90,94,104); lsteel = C(200,204,214); white = C(250,248,240)
+    wood = C(140,90,50); dwood = C(90,60,36); dark = C(18,18,22); dk = C(70,74,84); ice = C(160,200,220)
+
+    def tilef(im):
+        d = ImageDraw.Draw(im); fill(im, steel)
+        rect(d, 0, 0, 32, 2, dsteel); rect(d, 0, 30, 32, 2, dsteel); rect(d, 0, 0, 2, 32, dsteel); rect(d, 30, 0, 2, 32, dsteel)
+        for (px, py) in ((5, 5), (26, 5), (5, 26), (26, 26)):
+            rect(d, px, py, 3, 3, lsteel); rect(d, px + 3, py + 3, 2, 2, dsteel)
+        rect(d, 13, 13, 6, 6, dsteel)
+    tile = a.add(32, 32, 0, tilef)
+    accent = a.add(32, 32, 0, phazard(yel, C(24,24,28), 4))
+    kerb = a.add(32, 32, 0, pstripes(yel, C(24,24,28), 4, True)); kerb_top = k.solid(0, dsteel)
+
+    m = k.model("press")
+    m_box(m, -160, 160, -110, 110, 0, 120, k.solid(1, steel), k.solid(1, dsteel),
+          k.label(128, 48, 2, steel, yel, ["PRESS"], None, 2), k.solid(1, steel))
+    m_box(m, -160, 160, -110, 110, 310, 410, k.solid(1, dsteel), k.solid(1, steel),
+          k.label(160, 48, 2, dsteel, yel, ["DOMINO PRESS"], yel, 1), k.solid(1, dsteel))
+    for px in (-130, 130):
+        m_box(m, px - 26, px + 26, -90, 90, 120, 310, k.solid(1, steel), k.solid(1, steel))
+    m_box(m, -100, 100, -80, 80, 220, 310, k.solid(1, lsteel), k.solid(1, lsteel), k.label(64, 32, 2, lsteel, red, "RAM"), k.solid(1, lsteel))
+
+    m = k.model("conveyor")
+    for px in (-180, 180):
+        m_box(m, px - 16, px + 16, -50, 50, 0, 70, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_box(m, -220, 220, -70, 70, 70, 100, k.solid(2, dk), k.solid(2, C(40,42,48)), k.label(64, 32, 2, C(40,42,48), yel, "BELT"), k.solid(2, dk))
+    for px in (-150, -50, 50, 150):
+        m_cyl(m, px, 0, 26, 100, 130, k.solid(2, steel), k.solid(2, lsteel), 6)
+
+    prop_box(k, "crate", 220, 180, 180, 2, wood, white, "DOMINO", yel, C(170,116,70))
+    prop_can(k, "barrel", 80, 210, 2, teal, white, "OIL", white, dsteel)
+    prop_sign(k, "sign", "DOMINO FACTORY", 1, white, red, red, 400, 88, 190, dsteel)
+
+    m = k.model("pipes")
+    for i, px in enumerate((-70, 0, 70)):
+        s = k.wrap_slot(2, steel if i != 1 else org, white, None, dsteel)
+        m_cyl(m, px, 0, 30, 0, 300 + i * 20, s, k.solid(2, lsteel), 6)
+    m_box(m, -100, 100, -10, 10, 200, 236, k.solid(2, steel), k.solid(2, steel))
+
+    m = k.model("domhuge")
+    m_box(m, -110, 110, -30, 30, 0, 360, k.solid(2, lsteel), k.solid(2, yel),
+          k.label(128, 128, 2, white, dark, ["DOMINO"], dk, 2), k.label(128, 128, 2, white, dark, ["DOMINO"], dk, 2))
+
+    m = k.model("gantry")
+    for px in (-200, 200):
+        m_box(m, px - 18, px + 18, -50, 50, 0, 320, k.solid(1, yel), k.solid(1, yel))
+    m_box(m, -240, 240, -40, 40, 300, 350, k.solid(1, yel), k.solid(1, dsteel), k.label(128, 32, 2, yel, dark, "GANTRY", dsteel, 2), k.solid(1, yel))
+
+    # CONVEYOR BELT
+    m = k.model("g_belt")
+    m_box(m, -180, 180, -80, 80, 0, 60, k.solid(2, dsteel), k.solid(2, dsteel))
+    for px in (-140, 140):
+        m_cyl(m, px, 0, 30, 60, 120, k.solid(2, steel), k.solid(2, lsteel), 8)
+    m_box(m, -190, 190, -90, 90, 60, 140, k.solid(2, dk), k.solid(2, C(40,42,48)), k.label(128, 48, 2, dk, yel, ["BELT", "GO"], None, 2), k.solid(2, dk))
+
+    # SORTING ARM
+    m = k.model("g_arm")
+    m_box(m, -140, 140, -80, 80, 0, 100, k.solid(2, steel), k.solid(2, dsteel), k.label(128, 32, 2, steel, yel, "SORT", None, 2), k.solid(2, steel))
+    m_cyl(m, -70, 0, 24, 100, 240, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_box(m, -90, 160, -16, 16, 230, 260, k.solid(2, org), k.solid(2, yel), k.solid(2, org), k.solid(2, org))
+    m_box(m, 160, 200, -36, 36, 200, 290, k.solid(2, red), k.solid(2, red))
+
+    # PAINT SPRAY
+    m = k.model("g_spray")
+    m_box(m, -140, 140, -70, 70, 0, 80, k.solid(2, steel), k.solid(2, dsteel), k.label(128, 32, 2, steel, yel, "PAINT", None, 2), k.solid(2, steel))
+    for px in (-70, 70):
+        m_box(m, px - 24, px + 24, -20, 20, 80, 150, k.solid(2, teal), k.solid(2, teal))
+        for j, cc in enumerate((red, yel, org)):
+            m_cyl(m, px + (j - 1) * 8, -60, 12, 80 + j * 24, 104 + j * 24, k.solid(2, cc), k.solid(2, cc), 6)
+    m_cyl(m, 0, 0, 26, 80, 200, k.solid(2, lsteel), k.solid(2, lsteel), 6)
+    m_cyl(m, 0, 0, 14, 200, 240, k.solid(2, yel), k.solid(2, yel), 6)
+
+    # PACKING CRATE
+    m = k.model("g_crate")
+    m_box(m, -140, 140, -100, 100, 0, 160, k.solid(2, wood), k.solid(2, C(170,116,70)), k.label(128, 64, 2, wood, white, ["PACK", "DOMINO"], yel, 1), k.solid(2, wood))
+    m_box(m, -150, 150, -110, -100, 60, 90, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -150, 150, 100, 110, 60, 90, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -40, 40, -40, 40, 160, 220, k.solid(2, white), k.solid(2, yel))
+
+    # STACKER / PALLET LIFT base
+    m = k.model("g_lift")
+    for px in (-150, 150):
+        m_box(m, px - 20, px + 20, -40, 40, 0, 260, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -170, 170, -50, 50, 260, 290, k.solid(2, steel), k.solid(2, steel))
+    for px in (-100, 100):
+        m_box(m, px - 18, px + 18, -110, 110, 10, 34, k.solid(2, lsteel), k.solid(2, lsteel))
+    m_box(m, -130, 130, -90, 90, 34, 160, k.solid(2, dwood), k.solid(2, wood), k.label(128, 48, 2, dwood, yel, ["STACK"], None, 2), k.solid(2, dwood))
+
+    # KILN DOOR
+    m = k.model("g_kiln")
+    m_box(m, -160, 160, -90, 90, 0, 300, k.solid(2, red), k.solid(2, dsteel), k.label(128, 96, 2, org, dark, ["KILN", "220 C"], red, 2), k.solid(2, red))
+    m_box(m, -100, 100, -104, -90, 40, 240, k.solid(2, dk), k.solid(2, dk), k.label(64, 64, 2, dk, yel, ["HOT"], None, 2), k.solid(2, dk))
+    m_cyl(m, 0, 0, 30, 300, 360, k.solid(2, dsteel), k.solid(2, dsteel), 8)
+
+    # STEAM VENT
+    m = k.model("g_vent")
+    m_cyl(m, 0, 0, 70, 0, 30, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_cyl(m, 0, 0, 40, 30, 140, k.solid(2, steel), k.solid(2, steel))
+    s = k.wrap_slot(2, white, dsteel, "VENT", ice, 64, 32)
+    m_cyl(m, 0, 0, 64, 150, 210, s, k.solid(2, white))
+    m_cyl(m, 0, 0, 96, 210, 270, s, k.solid(2, white))
+    m_cyl(m, 0, 0, 60, 270, 320, s, k.solid(2, white))
+
+    # STAMPING PRESS
+    m = k.model("g_press")
+    m_box(m, -150, 150, -90, 90, 0, 90, k.solid(2, steel), k.solid(2, dsteel), k.label(128, 32, 2, steel, yel, "STAMP", None, 2), k.solid(2, steel))
+    for px in (-110, 110):
+        m_box(m, px - 22, px + 22, -60, 60, 90, 280, k.solid(2, steel), k.solid(2, steel))
+    m_box(m, -150, 150, -80, 80, 280, 350, k.solid(2, dsteel), k.solid(2, dsteel))
+    m_box(m, -80, 80, -50, 50, 180, 280, k.solid(2, lsteel), k.solid(2, yel))
+    m_cyl(m, 0, 0, 30, 350, 400, k.solid(2, red), k.solid(2, red), 8)
+
+    # QUALITY ARM
+    m = k.model("g_qc")
+    m_box(m, -130, 130, -70, 70, 0, 80, k.solid(2, steel), k.solid(2, dsteel), k.label(96, 32, 2, steel, yel, "CHECK", None, 1), k.solid(2, steel))
+    m_cyl(m, 0, 0, 22, 80, 260, k.solid(2, yel), k.solid(2, yel), 6)
+    m_box(m, -30, 150, -16, 16, 240, 270, k.solid(2, yel), k.solid(2, yel))
+    m_cyl(m, 150, 0, 56, 170, 210, k.slot(64, 32, 2, pfill(ice)), k.solid(2, ice))
+    m_cyl(m, 150, 0, 40, 210, 222, k.solid(2, white), k.solid(2, white))
+
+    # PALLET LIFT
+    m = k.model("g_pallet")
+    m_box(m, -170, 170, -100, 100, 20, 50, k.solid(2, wood), k.solid(2, C(170,116,70)), k.label(96, 32, 2, wood, yel, "PALLET", None, 1), k.solid(2, wood))
+    for wx in (-120, 0, 120):
+        m_box(m, wx - 16, wx + 16, -84, -70, 0, 20, k.solid(2, dwood), k.solid(2, dwood))
+    m_box(m, -110, 110, -80, 80, 50, 170, k.solid(2, dsteel), k.solid(2, dk), k.label(96, 32, 2, dsteel, yel, "LIFT", None, 2), k.solid(2, dsteel))
+    m_box(m, -170, -140, -20, 20, 50, 280, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, 140, 170, -20, 20, 50, 280, k.solid(2, yel), k.solid(2, yel))
+
+    # GIANT STAMP
+    m = k.model("g_gstamp")
+    m_box(m, -150, 150, -100, 100, 0, 30, k.solid(2, dk), k.solid(2, dsteel))
+    s = k.wrap_slot(2, red, white, "STAMP", yel, 64, 32)
+    m_cyl(m, 0, 0, 110, 30, 200, s, k.solid(2, red))
+    m_cyl(m, 0, 0, 60, 200, 240, k.solid(2, yel), k.solid(2, yel))
+    m_cyl(m, 0, 0, 24, 240, 340, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_cyl(m, 0, 0, 50, 340, 380, k.solid(2, red), k.solid(2, red))
+
+    # GANTRY CRANE
+    m = k.model("g_crane")
+    for px in (-180, 180):
+        m_box(m, px - 18, px + 18, -50, 50, 0, 300, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -220, 220, -40, 40, 300, 350, k.solid(2, yel), k.solid(2, dsteel), k.label(96, 32, 2, yel, dark, "CRANE", dsteel, 2), k.solid(2, yel))
+    m_box(m, -30, 30, -30, 30, 200, 300, k.solid(2, dk), k.solid(2, dk))
+    m_box(m, -90, 90, -50, 50, 140, 200, k.solid(2, red), k.solid(2, red), k.label(64, 32, 2, red, yel, "LOAD", None, 2), k.solid(2, red))
+
+    # MASTER SWITCH
+    m = k.model("g_switch")
+    m_box(m, -120, 120, -80, 80, 0, 120, k.solid(2, yel), k.solid(2, dsteel), k.label(128, 64, 2, yel, dark, ["MASTER", "SWITCH"], red, 1), k.solid(2, yel))
+    m_cyl(m, 0, 0, 20, 120, 300, k.solid(2, dsteel), k.solid(2, dsteel), 6)
+    m_cyl(m, 0, 0, 50, 300, 360, k.solid(2, red), k.solid(2, red))
+    m_box(m, -60, 60, -70, -60, 60, 100, k.solid(2, dk), k.solid(2, dk))
+
+    # MOTHER DOMINO
+    def mom(im):
+        d = ImageDraw.Draw(im); fill(im, white)
+        rect(d, 3, 3, 58, 90, dsteel); rect(d, 7, 7, 50, 82, white)
+        rect(d, 7, 46, 50, 4, dark)
+        for (px, py) in ((20, 20), (44, 20), (32, 32), (20, 60), (44, 60), (32, 74)):
+            rect(d, px - 4, py - 4, 9, 9, dark)
+    ms = k.slot(64, 96, 2, mom)
+    m = k.model("g_mother")
+    m_box(m, -110, 110, -36, 36, 0, 30, k.solid(2, yel), k.solid(2, yel))
+    m_box(m, -120, 120, -48, 48, 30, 440, k.solid(2, yel), k.solid(2, yel), ms, ms)
+    m_box(m, -130, 130, -56, 56, 440, 470, k.solid(2, red), k.solid(2, red))
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["press", "conveyor", "crate", "barrel", "sign", "pipes", "domhuge", "gantry"],
+        "gad": {"CONVEYOR BELT": "g_belt", "SORTING ARM": "g_arm", "PAINT SPRAY": "g_spray", "PACKING CRATE": "g_crate",
+                "STACKER": "g_lift", "KILN DOOR": "g_kiln", "STEAM VENT": "g_vent", "STAMPING PRESS": "g_press",
+                "QUALITY ARM": "g_qc", "PALLET LIFT": "g_pallet", "GIANT STAMP": "g_gstamp", "GANTRY CRANE": "g_crane",
+                "MASTER SWITCH": "g_switch", "MOTHER DOMINO": "g_mother"},
+    }
+
+
+# ---------------------------------------------------------------- stage driver
+def clear_of_all(x, z, loops, r=470):
+    r2 = r * r
+    for lp in loops:
+        for pts in [lp["pts"]] + [b["pts"] for b in lp["br"]]:
+            for (px, pz) in pts:
+                if (px - x) ** 2 + (pz - z) ** 2 < r2:
+                    return False
+    return True
+
+
+def place_scenery(loops, index, cfg, floor_bounds):
+    out = []
+    for (li, bi, names, side, every, start, lat0, lat1, seed) in cfg:
+        lp = loops[li]
+        pts = lp["pts"] if bi is None else lp["br"][bi]["pts"]
+        cand = scenery_along(pts, names, index, 0, every=every, start=start, lat0=lat0, lat1=lat1, side=side, y=0, seed=seed)
+        for c in cand:
+            x, z = c["x"], c["z"]
+            if not clear_of_all(x, z, loops):
+                continue
+            if not (floor_bounds[0] + 200 <= x <= floor_bounds[2] - 200 and floor_bounds[1] + 200 <= z <= floor_bounds[3] - 200):
+                continue
+            if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 160 * 160 for o in out):
+                continue
+            c["variant"] = 0
+            out.append(c)
+    return out[:128]
+
+
+def build_ribbons(loops, tile, accent, half=430):
+    """Floor strips along raised routes (branches that climb off y = 0)."""
+    models = []
+    for lp in loops:
+        for pts, y in [(lp["pts"], lp["y"])] + [(b["pts"], b["y"]) for b in lp["br"]]:
+            if y is None or max(abs(v) for v in y) == 0:
+                continue
+            n = len(pts); m = None; cnt = 0
+            for i in range(0, n, 2):
+                j = (i + 2) % n
+                (ax, az), (bx, bz) = pts[i], pts[j]
+                ya, yb = y[i] + 2, y[j] + 2
+                dx, dz = bx - ax, bz - az
+                L = math.hypot(dx, dz) or 1.0
+                lx, lz = dz / L, -dx / L
+                s = accent if ((i // 2) % 5 == 0) else tile
+                if m is None or cnt >= 16:
+                    m = Model(); models.append(m); cnt = 0
+                m.face([(ax + lx * half, ya, az + lz * half), (bx + lx * half, yb, bz + lz * half),
+                        (bx - lx * half, yb, bz - lz * half), (ax - lx * half, ya, az - lz * half)], s)
+                cnt += 1
+    return models
+
+
+THEMES = {
+    1: (PALS_QM, theme_quickmart), 2: (PALS_TOY, theme_toystore), 3: (PALS_DINE, theme_diner),
+    4: (PALS_ARC, theme_arcade), 5: (PALS_BEACH, theme_beach), 6: (PALS_TRAIN, theme_train),
+    7: (PALS_FACT, theme_factory),
+}
+
+# sub-folder on the disc, number of S files, floor name, props name, pal name, tex pattern, y256 name
+STAGE_FILES = {
+    1: ("", 3, "FLR1.BIN", "PRP1.BIN", "PAL1.BIN", "S1%d.BIN", "S1Y.BIN"),
+    2: ("", 4, "FLR2.BIN", "PRP2.BIN", "PAL2.BIN", "S2%d.BIN", "S2Y.BIN"),
+    3: ("", 4, "FLR3.BIN", "PRP3.BIN", "PAL3.BIN", "S3%d.BIN", "S3Y.BIN"),
+    4: ("STG4", 4, "FLR4.BIN", "PRP4.BIN", "PAL4.BIN", "S4%d.BIN", "S4Y.BIN"),
+    5: ("STG5", 4, "FLR5.BIN", "PRP5.BIN", "PAL5.BIN", "S5%d.BIN", "S5Y.BIN"),
+    6: ("STG6", 4, "FLR6.BIN", "PRP6.BIN", "PAL6.BIN", "S6%d.BIN", "S6Y.BIN"),
+    7: ("STG6", 4, "FLR7.BIN", "PRP7.BIN", "PAL7.BIN", "S7%d.BIN", "S7Y.BIN"),
+}
+
+# (loop index, branch index or None, model names, side (+1 left/outside, -1 right/inside), every, start,
+#  lat0, lat1, seed)
+SCEN_CFG = {
+    1: [(0, None, ["shelf", "chiller", "milk", "counter", "cereal", "soda", "shelf2", "sign"], 1, 18, 6, 500, 780, 1),
+        (0, None, ["shelf", "chiller", "milk", "cereal"], -1, 28, 14, 500, 640, 2),
+        (0, 0, ["counter", "soda", "milk"], 1, 10, 3, 500, 560, 3)],
+    2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 18, 5, 500, 760, 1),
+        (0, None, ["blocks", "toybox", "robot"], -1, 24, 9, 500, 620, 2),
+        (0, 0, ["blocks", "ball"], 1, 12, 4, 500, 580, 3)],
+    3: [(0, None, ["counter", "shelf", "stove", "ketchup", "fridge", "chefbox", "shelf2", "sign"], 1, 16, 4, 500, 720, 1),
+        (0, None, ["counter", "stove", "chefbox"], -1, 24, 8, 500, 600, 2)],
+    4: [(0, None, ["cabinet", "cabinet2", "cabinet3", "token", "claw", "dance", "sign"], 1, 18, 6, 500, 740, 1),
+        (0, None, ["cabinet", "cabinet2", "cabinet3"], -1, 22, 10, 500, 600, 2)],
+    5: [(0, None, ["hut", "umbrella", "ball", "icecream", "gull", "surfboard", "post", "sign"], 1, 18, 5, 500, 760, 1),
+        (0, None, ["umbrella", "post", "hut"], -1, 30, 11, 520, 600, 2),
+        (0, 0, ["post", "umbrella"], 1, 10, 3, 500, 580, 3)],
+    6: [(0, None, ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"], 1, 18, 6, 500, 780, 1),
+        (0, None, ["bench", "tickets", "luggage", "clock"], -1, 26, 12, 500, 620, 2),
+        (0, 0, ["signal", "luggage"], 1, 12, 4, 500, 560, 3)],
+    7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 8, 4, 600, 640, 1),
+        (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 8, 7, 860, 900, 2),
+        (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 8, 10, 1120, 1160, 3)],
+}
+
+# Stage 1 was the library asset set; it is now the QUICK MART, with its own words.
+STAGE1 = dict(
+    title="QUICK MART",
+    sub="OPEN ALL NIGHT",
+    blurb=["RUN THE AISLES OF THE GIANT QUICK MART.", "LAY A LINE PAST THE SHELVES AND THE TILL."],
+    tricks=["SODA TOWER", "REGISTER JACKPOT", "CART RUN", "SLUSHIE GEYSER", "FIREWORKS", "ICE CREAM FREEZE", "BARCODE SCAN"],
+    branch="STOCKROOM DETOUR",
+    rivals=["SODA", "CHIPS", "MILK", "CEREAL", "CART", "TILL", "SLUSH", "DONUT", "PIZZA", "COFFEE"],
+)
+
+
+def rename_stage1(doc):
+    doc["title"] = STAGE1["title"]
+    doc["sub"] = STAGE1["sub"]
+    doc["blurb"] = list(STAGE1["blurb"])
+    for t, nm in zip(doc.get("tricks", []), STAGE1["tricks"]):
+        t["name"] = nm
+    for b in doc.get("branches", []):
+        b["name"] = STAGE1["branch"]
+    for r, nm in zip(doc.get("rivals", []), STAGE1["rivals"]):
+        r["name"] = nm
+
+
+def fix_trick_props(doc, gad, names):
+    lists = []
+    if "parts" in doc:
+        for p in doc["parts"]:
+            lists.append(p.get("tricks", []))
+            lists += [b.get("tricks", []) for b in p.get("branches", [])]
+    else:
+        lists.append(doc.get("tricks", []))
+        lists += [b.get("tricks", []) for b in doc.get("branches", [])]
+    for lst in lists:
+        for t in lst:
+            key = t["name"].upper()
+            if key not in gad:
+                raise SystemExit("no gadget model for trick %r" % t["name"])
+            t["prop"] = names[gad[key]]
+
+
+def preview_map(path, loops, scenery, floor_bounds):
+    xs = []; zs = []
+    for lp in loops:
+        for pts in [lp["pts"]] + [b["pts"] for b in lp["br"]]:
+            xs += [p[0] for p in pts]; zs += [p[1] for p in pts]
+    xs += [floor_bounds[0], floor_bounds[2]]; zs += [floor_bounds[1], floor_bounds[3]]
+    x0, x1, z0, z1 = min(xs) - 200, max(xs) + 200, min(zs) - 200, max(zs) + 200
+    W = 900; sc = (W - 20) / max(x1 - x0, 1); H = int((z1 - z0) * sc) + 20
+    if H > 1400:
+        sc = 1380.0 / (z1 - z0); W = int((x1 - x0) * sc) + 20; H = 1400
+    im = Image.new("RGB", (max(W, 40), max(H, 40)), (16, 16, 16)); d = ImageDraw.Draw(im)
+    def P(x, z):
+        return (10 + (x - x0) * sc, 10 + (z - z0) * sc)
+    d.rectangle([P(floor_bounds[0], floor_bounds[1]), P(floor_bounds[2], floor_bounds[3])], outline=(0, 120, 0))
+    col = [(255, 255, 255), (80, 160, 255), (255, 200, 60), (255, 90, 90)]
+    for li, lp in enumerate(loops):
+        for j, pts in enumerate([lp["pts"]] + [b["pts"] for b in lp["br"]]):
+            xy = [P(p[0], p[1]) for p in pts]
+            d.line(xy + [xy[0]], fill=col[j % 4], width=3)
+            for (px, pz) in pts[::8]:
+                cx, cy = P(px, pz)
+                d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=col[j % 4])
+    for s in scenery:
+        cx, cy = P(s["x"], s["z"])
+        d.rectangle([cx - 3, cy - 3, cx + 3, cy + 3], fill=(255, 60, 220))
+    d.text((8, 8), "stage map: white=loop blue=branch green=floor pink=scenery", fill=(200, 200, 200))
+    im.save(path)
+
+
+def build_stage(n, preview=None, update=True):
+    pals, fn = THEMES[n]
+    sub, ntex, floor_n, props_n, pal_n, texpat, y_n = STAGE_FILES[n]
+    outdir = OUT                 # local names: floor4.bin, s4_0.bin, ... all in build_assets_local (see iso.xml)
+    os.makedirs(outdir, exist_ok=True)
+    atlas = Atlas(ntex * 2, pals)
+    k = Kit(atlas)
+    add_domino(k)
+    add_pad(k)
+    th = fn(k)
+    st, loops = stage_loops(n)
+    names = k.names
+    for nm in th["scenery"]:
+        if nm not in names:
+            raise SystemExit("stage %d: scenery model %r was not built" % (n, nm))
+    for tn, mn in th["gad"].items():
+        if mn not in names:
+            raise SystemExit("stage %d: gadget %r model %r was not built" % (n, tn, mn))
+    bounds = bounds_of(loops)
+    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"])
+    ribs = build_ribbons(loops, th["floor"][0], th["floor"][1])
+    floor_models = fl_models + ribs
+    scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds)
+    loc = "" if n == 1 else str(n)       # local names CMakeLists.txt / iso.xml read (floor.bin, s1_0.bin, ...)
+    lfloor = "floor%s.bin" % loc; lprops = "props%s.bin" % loc; lpal = "pal%s.bin" % loc
+    ltex = "s%d_%%d.bin" % n; ly = "s%d_y256.bin" % n
+    fp = os.path.join(outdir, lfloor); pp = os.path.join(outdir, lprops)
+    palp = os.path.join(outdir, lpal); yp = os.path.join(outdir, ly)
+    fdata = pack_models(floor_models); pdata = pack_models(k.props)
+    open(fp, "wb").write(fdata)
+    open(pp, "wb").write(pdata)
+    atlas.save([os.path.join(outdir, ltex % i) for i in range(ntex)])
+    write_palette(palp, pals)
+    write_y256(yp)
+    if update:
+        path = os.path.join(STAGES_DIR, "stage%02d.json" % n)
+        doc = json.load(open(path))
+        if n == 1:
+            rename_stage1(doc)
+        jsub = (sub + "\\") if sub else ""
+        doc["assets"] = {"floor": jsub + floor_n, "props": jsub + props_n,
+                         "tex": [jsub + (texpat % i) for i in range(ntex)],
+                         "y256": jsub + y_n, "y256_x": 320, "char_x": 832, "char_y": 0, "char_tp": 13,
+                         "pal": jsub + pal_n}
+        doc["props"] = {"domino": 0, "pad": 1, "side": 120, "dom_dy": 0}
+        doc["scenery"] = scenery
+        fix_trick_props(doc, th["gad"], names)
+        with open(path, "w") as f:
+            json.dump(doc, f, indent=2)
+            f.write("\n")
+    if preview:
+        os.makedirs(preview, exist_ok=True)
+        preview_map(os.path.join(preview, "stage%02d_map.png" % n), loops, scenery, fl_bounds)
+        # texture sheet preview (all S files side by side, 4bpp -> RGB with the stage palette)
+        sheets = []
+        for i in range(ntex):
+            raw = open(os.path.join(outdir, ltex % i), "rb").read()
+            im = Image.new("RGB", (512, 256))
+            px = im.load()
+            for y in range(256):
+                for x in range(512):
+                    pg = x // 256; xx = x % 256
+                    b = raw[y * 256 + pg * 128 + (xx >> 1)]
+                    idx = (b >> 4) if (xx & 1) == 0 else (b & 15)
+                    px[x, y] = pals[0][idx]
+            sheets.append(im)
+        big = Image.new("RGB", (512 * ntex, 256))
+        for i, im in enumerate(sheets):
+            big.paste(im, (i * 512, 0))
+        big.save(os.path.join(preview, "stage%02d_tex.png" % n))
+    return "props=%d floor_models=%d quads=%d scenery=%d slots=%d pages=%d/%d floor=%dKB props=%dKB" % (
+        len(k.props), len(floor_models), sum(len(m.p) for m in floor_models), len(scenery), len(atlas.slots),
+        (atlas.page + 1), ntex * 2, len(fdata) // 1024, len(pdata) // 1024)
+
+
+def main():
+    args = sys.argv[1:]
+    only = None; preview = None; update = True
+    i = 0
+    while i < len(args):
+        if args[i] == "--only":
+            only = int(args[i + 1]); i += 2
+        elif args[i] == "--preview":
+            preview = args[i + 1]; i += 2
+        elif args[i] == "--no-json":
+            update = False; i += 1
+        else:
+            raise SystemExit("unknown argument: " + args[i])
+    os.makedirs(OUT, exist_ok=True)
+    for n in ([only] if only else [1, 2, 3, 4, 5, 6, 7]):
+        print("stage %d: %s" % (n, build_stage(n, preview, update)))
+
+
+if __name__ == "__main__":
+    main()

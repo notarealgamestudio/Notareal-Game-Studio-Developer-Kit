@@ -8,299 +8,155 @@
   ],
   "track": "T7",
   "assets": {
-    "floor": "STG6\\FLR6.BIN",
-    "props": "STG6\\PRP6.BIN",
+    "floor": "STG6\\FLR7.BIN",
+    "props": "STG6\\PRP7.BIN",
     "tex": [
-      "STG6\\S60.BIN",
-      "STG6\\S61.BIN",
-      "STG6\\S62.BIN",
-      "STG6\\S63.BIN"
+      "STG6\\S70.BIN",
+      "STG6\\S71.BIN",
+      "STG6\\S72.BIN",
+      "STG6\\S73.BIN"
     ],
-    "y256": "STG6\\S6Y.BIN",
+    "y256": "STG6\\S7Y.BIN",
     "y256_x": 320,
     "char_x": 832,
     "char_y": 0,
     "char_tp": 13,
-    "pal": "STG6\\PAL6.BIN"
+    "pal": "STG6\\PAL7.BIN"
   },
   "props": {
-    "domino": 41,
-    "pad": 11,
+    "domino": 0,
+    "pad": 1,
     "side": 120,
-    "dom_dy": -23
+    "dom_dy": 0
   },
   "scenery": [
     {
-      "x": 603,
+      "x": -372,
       "y": 0,
-      "z": 99,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -461,
-      "y": 0,
-      "z": -208,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 674,
-      "y": 0,
-      "z": 471,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": 745,
-      "y": 0,
-      "z": 647,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": -532,
-      "y": 0,
-      "z": 186,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": 319,
-      "y": 0,
-      "z": -208,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 745,
-      "y": 0,
-      "z": -11,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -461,
-      "y": 0,
-      "z": 208,
-      "model": 0,
-      "angle": 270,
-      "variant": 7
-    },
-    {
-      "x": 674,
-      "y": 0,
-      "z": 537,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": 745,
-      "y": 0,
-      "z": 33,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 674,
-      "y": 0,
-      "z": 800,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 532,
-      "y": 0,
-      "z": -186,
-      "model": 0,
-      "angle": 90,
-      "variant": 1
-    },
-    {
-      "x": 248,
-      "y": 0,
-      "z": -296,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 958,
-      "y": 0,
-      "z": -164,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": 390,
-      "y": 0,
-      "z": 274,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": 106,
-      "y": 0,
-      "z": 296,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": -319,
-      "y": 0,
-      "z": 318,
-      "model": 0,
-      "angle": 270,
-      "variant": 5
-    },
-    {
-      "x": -1029,
-      "y": 0,
-      "z": -77,
-      "model": 0,
+      "z": 184,
+      "model": 2,
       "angle": 180,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -958,
+      "x": -116,
       "y": 0,
-      "z": 121,
-      "model": 0,
+      "z": 170,
+      "model": 3,
       "angle": 180,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": 887,
+      "x": 140,
       "y": 0,
-      "z": 77,
-      "model": 0,
-      "angle": 0,
-      "variant": 7
-    },
-    {
-      "x": -887,
-      "y": 0,
-      "z": -77,
-      "model": 0,
+      "z": 196,
+      "model": 4,
       "angle": 180,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": -532,
+      "x": 396,
       "y": 0,
-      "z": -274,
-      "model": 0,
-      "angle": 90,
-      "variant": 3
-    },
-    {
-      "x": -1100,
-      "y": 0,
-      "z": -77,
-      "model": 0,
+      "z": 182,
+      "model": 5,
       "angle": 180,
-      "variant": 3
+      "variant": 0
     },
     {
-      "x": -958,
+      "x": 477,
       "y": 0,
-      "z": 11,
-      "model": 0,
-      "angle": 180,
-      "variant": 1
-    },
-    {
-      "x": 1029,
-      "y": 0,
-      "z": 252,
-      "model": 0,
-      "angle": 0,
-      "variant": 3
-    },
-    {
-      "x": 461,
-      "y": 0,
-      "z": -208,
-      "model": 0,
-      "angle": 90,
-      "variant": 5
-    },
-    {
-      "x": 603,
-      "y": 0,
-      "z": -77,
-      "model": 0,
-      "angle": 0,
-      "variant": 5
-    },
-    {
-      "x": 319,
-      "y": 0,
-      "z": 208,
-      "model": 0,
+      "z": -161,
+      "model": 3,
       "angle": 270,
-      "variant": 5
+      "variant": 0
     },
     {
-      "x": -461,
+      "x": 74,
       "y": 0,
-      "z": -230,
-      "model": 0,
-      "angle": 90,
-      "variant": 7
-    },
-    {
-      "x": 674,
-      "y": 0,
-      "z": -77,
-      "model": 0,
+      "z": -173,
+      "model": 9,
       "angle": 0,
-      "variant": 7
+      "variant": 0
     },
     {
-      "x": 35,
+      "x": -182,
       "y": 0,
-      "z": 252,
-      "model": 0,
-      "angle": 270,
-      "variant": 7
+      "z": -199,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
     },
     {
-      "x": 319,
+      "x": -438,
       "y": 0,
-      "z": 252,
-      "model": 0,
-      "angle": 270,
-      "variant": 3
+      "z": -184,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
     },
     {
-      "x": -674,
+      "x": -276,
       "y": 0,
-      "z": -99,
-      "model": 0,
+      "z": -46,
+      "model": 3,
       "angle": 180,
-      "variant": 1
+      "variant": 0
     },
     {
-      "x": 177,
+      "x": -20,
       "y": 0,
-      "z": -186,
-      "model": 0,
+      "z": -20,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 236,
+      "y": 0,
+      "z": -34,
+      "model": 5,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 419,
+      "y": 0,
+      "z": -10,
+      "model": 9,
+      "angle": 324,
+      "variant": 0
+    },
+    {
+      "x": -251,
+      "y": 0,
+      "z": 298,
+      "model": 9,
       "angle": 90,
-      "variant": 3
+      "variant": 0
+    },
+    {
+      "x": -507,
+      "y": 0,
+      "z": 72,
+      "model": 4,
+      "angle": 143,
+      "variant": 0
+    },
+    {
+      "x": 332,
+      "y": 0,
+      "z": -273,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -516,
+      "y": 0,
+      "z": 270,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
     }
   ],
   "supply": 170,
@@ -379,7 +235,7 @@
           "name": "CONVEYOR BELT",
           "s": 1184,
           "lat": 0,
-          "prop": 26,
+          "prop": 10,
           "refund": 70,
           "required": true
         },
@@ -387,7 +243,7 @@
           "name": "SORTING ARM",
           "s": 2368,
           "lat": 90,
-          "prop": 29,
+          "prop": 11,
           "refund": 70,
           "required": true
         },
@@ -395,7 +251,7 @@
           "name": "PAINT SPRAY",
           "s": 3552,
           "lat": -90,
-          "prop": 41,
+          "prop": 12,
           "refund": 70,
           "required": true
         },
@@ -403,7 +259,7 @@
           "name": "PACKING CRATE",
           "s": 4736,
           "lat": 70,
-          "prop": 49,
+          "prop": 13,
           "refund": 70,
           "required": true
         },
@@ -411,7 +267,7 @@
           "name": "STACKER",
           "s": 5920,
           "lat": -70,
-          "prop": 20,
+          "prop": 14,
           "refund": 70,
           "required": true
         }
@@ -486,7 +342,7 @@
           "name": "KILN DOOR",
           "s": 1184,
           "lat": 0,
-          "prop": 26,
+          "prop": 15,
           "refund": 70,
           "required": true
         },
@@ -494,7 +350,7 @@
           "name": "STEAM VENT",
           "s": 2400,
           "lat": 90,
-          "prop": 29,
+          "prop": 16,
           "refund": 70,
           "required": true
         },
@@ -502,7 +358,7 @@
           "name": "STAMPING PRESS",
           "s": 3584,
           "lat": -90,
-          "prop": 41,
+          "prop": 17,
           "refund": 70,
           "required": true
         },
@@ -510,7 +366,7 @@
           "name": "QUALITY ARM",
           "s": 4800,
           "lat": 70,
-          "prop": 49,
+          "prop": 18,
           "refund": 70,
           "required": true
         },
@@ -518,7 +374,7 @@
           "name": "PALLET LIFT",
           "s": 5984,
           "lat": -70,
-          "prop": 20,
+          "prop": 19,
           "refund": 70,
           "required": true
         }
@@ -593,7 +449,7 @@
           "name": "GIANT STAMP",
           "s": 1344,
           "lat": 0,
-          "prop": 26,
+          "prop": 20,
           "refund": 70,
           "required": true
         },
@@ -601,7 +457,7 @@
           "name": "GANTRY CRANE",
           "s": 2720,
           "lat": 90,
-          "prop": 29,
+          "prop": 21,
           "refund": 70,
           "required": true
         },
@@ -609,7 +465,7 @@
           "name": "MASTER SWITCH",
           "s": 4064,
           "lat": -90,
-          "prop": 41,
+          "prop": 22,
           "refund": 70,
           "required": true
         },
@@ -617,7 +473,7 @@
           "name": "MOTHER DOMINO",
           "s": 5440,
           "lat": 70,
-          "prop": 49,
+          "prop": 23,
           "refund": 70,
           "required": true
         }

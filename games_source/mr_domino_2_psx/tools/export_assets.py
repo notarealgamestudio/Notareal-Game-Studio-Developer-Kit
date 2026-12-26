@@ -63,7 +63,8 @@ open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C
 open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD')), shade=True))
 c13=rd('STAGE13/C13.TMD');n=struct.unpack('<I',c13[:4])[0];offs=list(struct.unpack('<%dI'%n,c13[4:4+4*n]))+[len(c13)]
 open(os.path.join(out,'chars.bin'),'wb').write(pack_objs([parse_tmd(c13[offs[i]:offs[i+1]])[0] for i in range(5)]))
-# animation: for DOMINO0k.DMN, chunks with 90-vertex frames -> anim_k.bin: u16 nclips; per clip u16 nframes; frames s16[3]*90
+# animation: for DOMINO0k.DMN, the dense clips -> anim_k.bin: u16 nclips; per clip u16 nframes, u16 nv; frames
+# s16[3]*nv.  nv is the character's own mesh count from C13.TMD (90, 120, 98, 88, 120), never a fixed 90.
 for k in range(1,6):
     x=rd('CHARA/DOMINO0%d.DMN'%k);clips=[]
     for i,ty,c in dmn.chunks(x):

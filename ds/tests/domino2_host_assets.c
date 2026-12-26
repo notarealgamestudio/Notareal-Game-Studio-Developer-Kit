@@ -19,16 +19,15 @@
 #undef SE_LEN_ONLY
 #define ANIM_CLIPS 3
 #define ANIM_FRAMES 2
-#define ANIM_NV 90
 
 const unsigned char floor_bin[16] BLOB = {0};
 const unsigned char props_bin[8192] BLOB = {0};
 const unsigned char chars_bin[8192] BLOB = {0};
-const unsigned char anim_1_bin[4096] BLOB = {0};
-const unsigned char anim_2_bin[4096] BLOB = {0};
-const unsigned char anim_3_bin[4096] BLOB = {0};
-const unsigned char anim_4_bin[4096] BLOB = {0};
-const unsigned char anim_5_bin[4096] BLOB = {0};
+const unsigned char anim_1_bin[8192] BLOB = {0};
+const unsigned char anim_2_bin[8192] BLOB = {0};
+const unsigned char anim_3_bin[8192] BLOB = {0};
+const unsigned char anim_4_bin[8192] BLOB = {0};
+const unsigned char anim_5_bin[8192] BLOB = {0};
 const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
@@ -116,12 +115,12 @@ static int build_models(const unsigned char *b, const int *nvs, int nobj) {
     return o;
 }
 /* anim_k.bin: u16 nclips, per clip u16 nframes, u16 nv, then frames of s16 dx, dy, dz * nv */
-static int build_anim(const unsigned char *b) {
+static int build_anim(unsigned char *b, int nv) {
     int o = 0;
     put16(b + o, ANIM_CLIPS); o += 2;
     for (int c = 0; c < ANIM_CLIPS; c++) {
-        put16(b + o, ANIM_FRAMES); put16(b + o + 2, ANIM_NV); o += 4;
-        for (int f = 0; f < ANIM_FRAMES; f++) for (int v = 0; v < ANIM_NV; v++) {
+        put16(b + o, ANIM_FRAMES); put16(b + o + 2, (unsigned short)nv); o += 4;
+        for (int f = 0; f < ANIM_FRAMES; f++) for (int v = 0; v < nv; v++) {
             short d[3]; d[0] = (short)(f * 2); d[1] = (short)(v % 3); d[2] = 0;
             memcpy(b + o, d, 6); o += 6;
         }
@@ -151,7 +150,7 @@ void domino2_build_assets(void) {
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;
-        n = build_anim(scratch);
+        n = build_anim(scratch, ch_nv[i]);
         fill(dst, scratch, n);
     }
     /* heights.bin: s16 X0, Z0, cell, NX, NZ then the grid.  A flat floor at 0 keeps the test about the rules. */

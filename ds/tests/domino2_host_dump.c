@@ -257,7 +257,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 6 && character != c; i++) press(PAD_RIGHT);
             step(0, 2);
             if (charO[c].h->nv != CH_NV[c]) meshes = 0;
-            if (nclip < 1 || clipnv[0] != 90) anims = 0;
+            /* the clip's morphing vertex count must equal that character's own mesh (Miss Domino 120, not 90) */
+            if (nclip < 1 || clipnv[0] != CH_NV[c]) anims = 0;
             if (CNAME[c][0] == 0) names = 0;
         }
         chk(meshes, "each character selects its own real mesh");

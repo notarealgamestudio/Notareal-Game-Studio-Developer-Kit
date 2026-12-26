@@ -65,7 +65,7 @@ static void load_model(const uint8_t *d, OBJ *o, int *n) {
     }
 }
 /* animation clips */
-static const uint8_t *clipf[16]; static int clipn[16], nclip, clipnv[16];
+static const uint8_t *clipf[16]; static int clipn[16], nclip, clipnv[16], anim_cur = -1;
 static void load_anim(const uint8_t *d) {
     nclip = *(const uint16_t *)d; d += 2;
     for (int i = 0; i < nclip && i < 16; i++) {
@@ -76,7 +76,8 @@ static void load_anim(const uint8_t *d) {
 /* each of the original's five characters has its own mesh and its own animation file (CHARA/DOMINO0n.DMN) */
 static void load_character_anim(int c) {
     static const uint8_t *const ANIM[5] = {anim_1_bin, anim_2_bin, anim_3_bin, anim_4_bin, anim_5_bin};
-    load_anim(ANIM[c >= 0 && c < 5 ? c : 0]);
+    anim_cur = c >= 0 && c < 5 ? c : 0;
+    load_anim(ANIM[anim_cur]);
 }
 
 /* ---------------------------------------------------------------- display */
@@ -1029,11 +1030,16 @@ static void intro_ring(int cx, int cy, int r, int th, int cr, int cg, int cb) {
     bg_tile(cx - r, cy - r, 2 * r, th, cr, cg, cb); bg_tile(cx - r, cy + r - th, 2 * r, th, cr, cg, cb);
     bg_tile(cx - r, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb); bg_tile(cx + r - th, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb);
 }
-/* one of the five real characters standing alone in front of the cinematic backdrop */
+/* one of the five real characters standing alone in front of the cinematic backdrop.  Each hero uses his or her
+ * own animation file: the clips morph the character's own vertex count (90 Mr, 120 Miss/DAM, 98 Bruce, 88 Pierre),
+ * so Mr. Domino's 90-vertex clip on another mesh would tear it apart. */
 static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame) {
-    const OBJ *ch = &charO[who < 0 || who >= nchar ? 0 : who];
+    int idx = who < 0 || who >= nchar ? 0 : who;
+    const OBJ *ch = &charO[idx];
     int nvm = ch->h->nv;
     for (int i = 0; i < nvm && i < 128; i++) pose[i] = ch->v[i];
+    int prev = anim_cur;
+    load_character_anim(idx);
     if (nclip > 0) {
         int c = clip; if (c < 0 || c >= nclip) c = 0;
         int n = clipn[c], nv = clipnv[c];
@@ -1045,6 +1051,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
             }
         }
     }
+    load_character_anim(prev);
     set_object(x, y, z, yaw & 4095, 0);
     tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
     draw_obj(ch, pose, 0);

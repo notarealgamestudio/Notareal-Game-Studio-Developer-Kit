@@ -364,8 +364,7 @@ Root: `SYSTEM.CNF`, `SLUS_008.04` (612,352 B), folders `CHARA`, `STAGE01`–`STA
     sit 732 bytes apart (724 bytes of frame + 8 bytes of metadata, 0 in the files seen). The
     morphing vertex count matches each character's mesh: 90 (Domino), 120 (Miss, D△M•?0), 98
     (Bruce), 88 (Pierre).
-  - Chunk types 1, 3, 4, 5, 6, 7, 8, 9 occur; types 7/8 are the dense clips `dmn.py` already
-    reads; types 3/4/6 include partial/sparse clips (e.g. Domino's clip 3 starts 59 vertices,
+  - Chunk types 1, 3, 4, 5, 6, 7, 8, 9 occur; dense clips start at chunk offset 12 with a `u32` count equal to the character's own vertex count and stride `12 + nv*8` (last frame has no 8-byte trailer) - `dmn.py` reads all five characters this way since 2026-12-26; types 3/4/6 include partial/sparse clips (e.g. Domino's clip 3 starts 59 vertices,
     clip 6 starts 28 — sub-part or secondary-part morphs). Clips 8–15 are small keyframe/index
     tables. The remaining types 3 and 6 and the auxiliary tables are still unmapped.
 - **Other**: `STAGE13.SET` (5,890 B, 113 pQES markers) is the front-end jingle/SE bank. There are

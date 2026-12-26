@@ -17,8 +17,11 @@
   `DOM 88`. A temporary `ST_RUN` start build showed the White House halls (`STAGE 6`) and the Oval Office ending.
 - `ds/tests/domino2_host_dump.c`: stage names, lengths, prop counts, height checks, scenery lists, the intruder
   stretch, tile counts and the final-stage flow updated to the new data; 321 checks pass, 0 fail.
-- Not verified: the six levels played start to finish on the RG DS Plus, and the artwork of the arena, mall, farm
-  and base bundles on screen (only the shop and the house bundles were looked at).
+- All six levels were then checked on screen with temporary start builds in pcsx_rearmed: stage 2 (casino
+  floor, `STAGE 2`, `DOM 130`), stage 3 (fun park walkway, `STAGE 3`, `DOM 140`), stage 4 (park cobbles and
+  wall, `STAGE 4`, `DOM 150`) and stage 5 (rooftop deck, `STAGE 5`, `DOM 160`) draw with their own floors,
+  scenery and HUD; a stage card build shows the farm card text fits the panel.
+- Not verified: the six levels played start to finish on the RG DS Plus, and the sound by ear.
 
 ## 2026-12-26 — Freebuff — Mr. Domino: original played in the harness; title screen made to look retail (fifth private build)
 

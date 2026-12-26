@@ -1,9 +1,10 @@
 # ROM pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
 
-9,961,138 B, md5 `0e24e19da8cdcd7f30be8ab72032d5e8`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK.
+9,964,039 B, md5 `f9a5942a7add71d42f094deea34d8c03`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK.
 
-New in this pack (frame-rate pass):
+New in this pack (frame-rate pass and the ICW two-man move timing):
 
+- `roms/NDS/ICW Indie Promotion.nds` - **WP-7.168**, 2,269,572 B, md5 `e8db1264a0c8c7e96d251df52858040f`. SmackDown vs. Raw 2010 research pass 2 (`docs/research/svr2010/CODE_AND_ANIM.md`: NitroFS, 17 overlays, clip frame counts - giver median 20 frames, taker median 121) and the ICW two-man moves that follow it: the giver of a slam, DDT, neckbreaker, suplex or chokeslam is free 14 frames after it lands while the taker sells the rest and goes down on his own timer; Forehead Tap still runs to the cover. The 15 December pack (`Notareal_ROMs_all_updated_2026-12-15.zip`, now 8,698,296 B, md5 `117280844887d59c9e761856d75241ba`) carries the same ICW ROM and README line.
 - `roms/NDS/Friendship Bracelets.nds` - **FB-14**, 525,188 B, md5 `161550df7ee9e85922dc1664eb521ec6`. Stencil shadow volumes are replaced by cached ground-projected convex-hull alpha shadows (same directional elongated look for the player and NPCs, about a quarter of the frame cost). The bottom HUD repaints fully only on prompt/message changes, repaints only the clock strip on ticks and only the cached map + marker while walking, and uses 32-bit DMA row copies. Headless DeSmuME game frames per 60 emulated: idle at spawn 52-56 -> 56-59, after running to the far corner 29 -> 54-56, after walking further 29 -> 52-56, walking 28 -> 54-55, running 28 -> 54. FB-13 music and touch/audio fix are still included.
 - `roms/NDS/Memphis Sigil - North Memphis.nds` - **MS-8**, 489,072 B, md5 `8feb6ca29aa121bf5c1323620060bc85`. The phone base (header, roads, building blocks, names, exit marks, bottom bar) is cached once per district, the phone redraws every 16 frames instead of 8, the parked car blip is drawn live, rain streaks are precomputed instead of 40 sinf/cosf/fmodf per frame, and ui_flip uses 32-bit DMA. Headless DeSmuME: idle, walking, running and rain all 48 -> 56.5 game frames per 60 (96 -> 113 per 120). The phonk soundtrack is still included.
 

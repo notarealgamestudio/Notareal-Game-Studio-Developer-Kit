@@ -2,6 +2,28 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## SvR 2010 pair timing for two-man moves (WP-7.168, 26 December 2026)
+- Research: `docs/research/svr2010/CODE_AND_ANIM.md` (new) plus the corrected `README.md` and `MOVES_AND_RIG.md`
+  there. SmackDown vs. Raw 2010 keeps two clips per two-man move: the giver's `_0` clip (median 20 frames) and the
+  taker's `_1` clip (median 121 frames), and the taker's clip carries the landing, the lying and the get-up.
+  `.mpf`/`.apf` are model and attribute packages (219 / 88 under `3D/BG`), not move tables.
+- `match.c`: `pair_frame(att, def, t)` now takes the time from the taker's timer and only places the taker while
+  the giver is still in the move. `PAIR_TAIL 14`: the giver leaves the pair state `hit + 14` frames after impact
+  (slam 94 frames instead of 200, belly suplex 60 instead of 200, chokeslam 102 instead of 200, DDT/neckbreaker
+  into `S_GETUP 70`, free at 130 instead of 170), to `S_IDLE` or `S_GETUP`. The taker's escape check also accepts
+  the giver in `S_GETUP` (found in the emulator: the giver's get-up after a DDT/neckbreaker was mistaken for the
+  other half being gone, and both stood up at once). The taker's own timer ends the pair at `dur` and puts him in
+  `S_DOWN 240 + (100 - health)` whatever the update order; before, a giver updated first could leave the taker
+  standing up in 70 frames. Forehead Tap (fin 3) still ends in the cover. The taker's down time is unchanged:
+  the top-rope dive needs a rival down at frame 98 of `S_TOPR`.
+- Seen in headless DeSmuME (`-DMATCH_TEST -DMOVE_TEST`, states read from RAM): DDT giver `GETUP` at t=60, taker
+  `FIN_D` to t=100 then `DOWN 257` (giver `IDLE` 70 frames later, taker still down 226); chokeslam giver `IDLE` at
+  t=102, taker `DOWN 272`; suplex giver `IDLE` at t=60, taker `DOWN 283`; neckbreaker giver `GETUP` at t=60, taker
+  `DOWN 293`. Shots `screens/icw_pair_ddt_giver_up.png`, `icw_pair_chokeslam_giver_up.png`,
+  `icw_pair_suplex_giver_up.png`, `icw_pair_neckbreaker_giver_up.png`. Not seen: the RG DS Plus, CPU-initiated
+  pairs, Rumble Royale, the Forehead Tap cover, sound, real-pad play, the feel in the hands.
+- Release ROM 2,269,572 B, md5 `e8db1264a0c8c7e96d251df52858040f`.
+
 ## Viper story mode and the Mariah talk fixes (WP-7.156, 19 December 2026)
 - **Viper story**: `source/story_viper.h` (new) holds `VIPER_1..VIPER_8` as plain `Cmd` arrays and `GEN_VIPER[8]`; `story.c` maps `C_VIPER` to path 10 and save slot 8, indexes `EPI[11]` with `EP_VIPER` (THE MORNING AFTER), and takes the chapter stipulation from `OP_MATCH`'s `b` field (`K_MATCHT(opp, MT_NODQ|MT_CAGE|MT_LMS)`). `main.c` `STORY[10]` adds `C_VIPER`; `caw.c` packs slot 8 into the high byte of `prog[0]`/`align[0]` so the 456 B `SaveData` and old saves stay valid, and `caw_slot_summary` masks the low bytes. Chapters: 1 FIVE FINGER DISCOUNT (singles vs Austin, tire gauges), 2 COPPER AND CLEANERS (No DQ vs the Thief), 3 THE BURN RATE (cage vs Danny), 4 THE DOOR (LMS vs Joe, the locked girlfriend), 5 DR. VANE WILL SEE YOU NOW (No DQ vs Michelle), 6 WANTED IN PONYVILLE (LMS vs Monte, the police), 7 THE LAST SCORE (cage vs the Thief), 8 THE LAST DOLLAR (No DQ vs Steve, World Title), epilogue THE MORNING AFTER. When Viper's locked partner runs away the world note is now `SHE RAN AWAY. THE POLICE ARE LOOKING FOR VIPER.`
 - **Mariah / Palomino talk**: the owner saw a blue top screen after talking to Mariah in the club. It was not reproduced in headless DeSmuME on the release ROM. Real defects fixed in that path: `talk_buf` in `world.c` was 120 B and the EXT_INTRO reply (`<name> tells you the short version...`, 114 fixed characters) plus a name of 6+ characters wrote past the buffer into `who_player`; `talk_buf` is 200 B and all replies use `snprintf`; the hub row label `lb[64]` uses `snprintf`; `caw.c` clamps the eye colour in `paint_face`/`npc_look_p`/`npc_portrait` because Mariah's town look asks for `eyes = 5` and `EYES` has five entries (0..4).

@@ -219,6 +219,7 @@ static const WrestleMove *wmv(int type, int input)
 static int wdur(const WrestleMove *m) { return m ? m->frames : 20; }
 static int whit(const WrestleMove *m) { return m && m->hit ? m->hit : wdur(m) / 2; }
 static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
+#define PAIR_TAIL 14     // frames the giver of a two-man move stays in it after it lands (SvR 2010: giver clip median 20 frames, taker 121)
 #define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
 #define SUB_MASH 6       // what one press of A or B is worth
@@ -250,9 +251,9 @@ static void place_def(W *a, W *d, float dist, float side, float yaw_off)
 }
 
 // The attacker's pose, the victim's pose, and where the victim stands, for every two-man move.
-static void pair_frame(W *att, W *def)
+static void pair_frame(W *att, W *def, int t)
 {
-    int mv = att->pairmv, t = att->t;
+    int mv = att->pairmv;
     Pose pa = P_KNEEL, pd = P_LYING;
     float dist = 0.55f, side = 0;
     if (mv == 0) {                                       // body slam: lift him across the chest and drop him
@@ -408,7 +409,8 @@ static void pair_frame(W *att, W *def)
     }
     att->pose = pa;
     def->pose = pd;
-    place_def(att, def, dist, side, 180);
+    // once the giver has left the move the taker sells the rest where he is, not carried by the giver's position
+    if (att->state == S_FIN_A || att->state == S_SUPLEX_A) place_def(att, def, dist, side, 180);
 }
 
 // The three submission holds: the man in the hold is put where the hold puts him, and both bodies sell it.
@@ -1171,24 +1173,30 @@ static void update_w(W *a, W *d, int idx)
     case S_FIN_A: case S_FIN_D: case S_SUPLEX_A: case S_SUPLEX_D: {
         int att_side = (a->state == S_FIN_A || a->state == S_SUPLEX_A);
         W *att = att_side ? a : d, *def = att_side ? d : a;
-        if (att == def || (!att_side && att->state != S_FIN_A && att->state != S_SUPLEX_A)) {
+        int mv = att->pairmv;
+        int hit = (mv == 0) ? 80 : (mv == 4) ? 88 : 46;      // the frame the man on the move lands it
+        /* SvR 2010 gives a two-man move two clips: the giver's is short (median 20 frames) and the taker's is long
+         * (median 117). So the giver is free a short beat after it lands while the taker sells the rest of the bump
+         * from his own timer. Forehead Tap plays out to the cover instead. */
+        int tail = (a->state == S_FIN_A && a->fin == 3) ? a->dur : hit + PAIR_TAIL;
+        if (att == def || def->pairmv != mv || (!att_side && att->state != S_FIN_A && att->state != S_SUPLEX_A && att->state != S_IDLE && att->state != S_GETUP)) {
             set_state(a, S_GETUP, 70);                  // the other half is gone: stand up
             break;
         }
-        pair_frame(att, def);
+        pair_frame(att, def, a->t);
         if (att_side) {
-            int mv = a->pairmv;
-            int impact = (mv == 0 && a->t == 80) || ((mv == 1 || mv == 2 || mv == 3 || mv == 5) && a->t == 46) || (mv == 4 && a->t == 88);
-            if (impact) {
+            if (a->t == hit) {
                 int dmg = a->fdmg ? a->fdmg : (mv == 5 ? 16 : 28);   // signature finishers keep their own damage
                 hurt(def, dmg);
                 thud(3);
                 motion_fall(&def->mo, 0.35f, 1.2f);
             }
             if (a->t >= a->dur) {
-                if (a->state == S_SUPLEX_A) { set_state(a, S_GETUP, 70); a->pose = P_STANCE; }
-                else if (a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
-                else { set_state(a, S_GETUP, 70); a->pose = P_KNEEL; }
+                if (a->state == S_FIN_A && a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
+                else set_state(a, S_IDLE, 0);
+            } else if (a->t >= tail) {
+                if (mv == 1 || mv == 2) { a->pose = P_LYING; a->facedown = 0; set_state(a, S_GETUP, 70); }   // he went down with him
+                else set_state(a, S_IDLE, 0);           // the giver is up, free to move
             }
         } else if (a->t >= a->dur) {
             a->pose = a->pairmv == 1 ? P_LYINGFD : P_LYING;

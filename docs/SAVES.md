@@ -180,3 +180,17 @@ recorded vocal takes in the cartridge backup chip only when it is type 3 (0x0410
 **Seen in headless DeSmuME (RAM mirror only):** record take 1 -> stop (`TAKE 6.9 S 20K`) -> SAVE (`SAVED TO
 RAM`); take 2 record/save separately (`1.5 S 5K`); take 1 LOAD (`TAKE LOADED`); REV/PIT-/trim changed and shown.
 **Not seen:** a real type-3 flash erase/write/verify, persistence across power-off, or SD.
+
+## 13. Convenience Store DS: pause SAVE GAME / EXIT TO TITLE (26 December 2026)
+
+The DS game (`ds/engine/storeds`) keeps one 40-byte `SaveRec` (`CSDS` magic) in the cart EEPROM type 1/2/3 (probed, same
+code as maker2d/ICW), else `/convenience_store_ds.sav` on SD through DLDI, else a RAM mirror (`DSSV` pack: magic, length,
+CRC, data inside the 256-byte chip block; `SV_DATA` 64). The pause menu is **RESUME / SAVE GAME / EXIT TO TITLE**; SAVE
+GAME writes at any time and shows `SAVED TO CART CHIP`, `SAVED TO SD CARD` or `SAVED - NO SAVE CHIP` (RAM only). The
+record holds chapter beat, day, clock, cash, health, rep, Moonlight Holler day, the three arcade high scores, player
+position and, inside a room, the room, door and interior spot. CONTINUE on the title restores all of it. Old 24-byte
+records load with the stats kept and the player at the Quick Mart start.
+
+**Seen in headless DeSmuME (RAM mirror only):** probe 51/51 PASS: pause SAVE GAME and EXIT TO TITLE write; CONTINUE
+restores room 11 at (ix 70, iz 85) and a street spot (243, 183) from the saved record bytes after a ROM reset. **Not seen:**
+chip or SD persistence across a power-off, DraStic, RG DS Plus or real hardware.

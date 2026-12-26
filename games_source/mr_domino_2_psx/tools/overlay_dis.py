@@ -51,7 +51,10 @@ The header count is not the switch count in stages 2-6.  STAGE05's start holds b
 pointers.  STAGE06 is three sub-stages in one overlay: three start calls (maps 0, 10, 20), each with its own
 settings block and lane grid (6-1 sewer 15 nodes, 6-2 street 4 nodes, 6-3 rooftop 16 nodes; 6 anchors).  Its
 11 tile cells are kind 8 x2 on map 4 (6-1), kind 14 x1 on map 12 (6-2), kind 6 x7 and kind 7 x1 on maps
-20..23 (6-3).  Kinds 6, 7 and 8 appear in no other stage and their handlers are not decoded.
+20..23 (6-3).  Kinds 6, 7 and 8 appear in no other stage.  Their STAGE06 handlers are decoded:
+kind 6 (0x800ccd48) is a rooftop jump along the ring (sine arc, place on a destination cell),
+kind 7 (0x800cd170) is the rooftop inner-route drop (slide 100, wait 8 frames, cosine fall y 3300 -> 2800),
+kind 8 (0x800cda20) is the sewer tail drain (move to x 1000, then climb 400 over 60 frames to the street).
 
 The board cell -> world rule (world_x = X0 + 100*col, world_z = Z0 - 100*row) uses STAGE01's measured
 BOARD_ORIGINS table.  For any other stage the origin of a start board is derived from its start call
@@ -98,7 +101,16 @@ TILE_KINDS = {1: ("accel", "measured: doubles the walker speed for about 40 fram
                             "0x2e98 1 (mode < 2) or 2, 0x2e9a 2 or 3 (the trace counts it 3,2,1,0 after fast entry and 2,1,0 "
                             "after normal entry), 0x2cc0 4 or 5 and calls 0x80014bb0(4)"),
               15: ("goal", "measured: the lap end: the walker stops about 160 frames, the screen fades (0x2e94), the stage "
-                           "timer freezes (0x2ecf=1) and he restarts at the start cell; SE 0xe, event 4")}
+                           "timer freezes (0x2ecf=1) and he restarts at the start cell; SE 0xe, event 4"),
+              6: ("jump", "decoded STAGE06 handler 0x800ccd48 / 0x800cce68: stalls, event 6, finds the walker in the seven-entry "
+                          "jump table 0x800e5cb0 (world x0,z0 -> destination map/col/row, f3, axis), moves linearly at "
+                          "100*f3 units over 100*f3/30 frames with a f3*32 sine arc, then places it on the destination cell"),
+              7: ("drop", "decoded STAGE06 handler 0x800cd170 / 0x800cd1b4: stalls, event 6, slides 100 units over 6 frames, "
+                          "waits 8 frames, lowers world y 3300 -> 2800 over 16 frames with a cosine ease, then places the "
+                          "walker on board 23 (4,10) at (-850, -2800, 250)"),
+              8: ("drain", "decoded STAGE06 handler 0x800cda20 / 0x800cda94: stalls and freezes; moves to x 1000 over 20 "
+                           "frames from x 950 or 1050, event 6; rises 400 units (world -950 -> -550) and fades over 60 "
+                           "frames, then unfreezes and advances from the sewer part to the street part")}
 BOARD_ORIGINS = {                # STAGE01 map -> (X0, Z0): world x of col 0's centre, world z of row 0's centre
     0: (-1450, -850), 1: (-1650, -50), 2: (-1450, 1450), 3: (-1450, 2250), 4: (-650, 2350),
     5: (1350, 2150), 6: (1950, 1250), 7: (1850, 550), 8: (1350, -2150), 9: (-550, -2550),

@@ -704,7 +704,7 @@ int main(int argc, char **argv) {
           unsigned short to = sb->side > 0 ? PAD_LEFT : PAD_RIGHT;
           f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
           chk(route == 1 && cur_s(PS) > 0, "the stage 6 sewer fork takes the tail branch when Dom steers to its side");
-          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(PAD_LEFT, 1); f++; }
           chk(route == 0 && sdiff_r(0, cur_s(PS), sb->join_s) >= 0 && sdiff_r(0, cur_s(PS), sb->join_s) < 400,
               "the sewer tail rejoins the main ring at its join");
         }
@@ -719,6 +719,62 @@ int main(int argc, char **argv) {
           f = 0; while (f < 4000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
           chk(route == 0 && sdiff_r(0, cur_s(PS), rb->join_s) >= 0 && sdiff_r(0, cur_s(PS), rb->join_s) < 400,
               "the rooftop branch rejoins the main ring at its join");
+        }
+    }
+
+    /* ---- 13c. stage 6 tile kinds 6/7/8 (decoded handlers): jump, drop and sewer drain ---- */
+    {
+        int f, i, nj = 0, nd = 0, ns = 0;
+        const part_t *p0 = &STAGES[5].parts[0], *p2 = &STAGES[5].parts[2];
+        for (i = 0; i < p0->ntile; i++) if (p0->tile[i].kind == TK_DRAIN) ns++;
+        for (i = 0; i < p2->ntile; i++) { if (p2->tile[i].kind == TK_JUMP) nj++; if (p2->tile[i].kind == TK_DROP) nd++; }
+        chk(p0->ntile == 2 && ns == 2 && p0->tile[0].route == 1 && p0->tile[1].route == 1,
+            "the stage 6 sewer has its two real kind 8 drain cells on the tail branch, with no placeholder tiles");
+        chk(p2->ntile == 8 && nj == 7 && nd == 1
+            && p2->tile[0].kind == TK_JUMP && p2->tile[6].kind == TK_JUMP && p2->tile[7].kind == TK_DROP,
+            "the stage 6 rooftop has seven kind 6 jump tiles and one kind 7 drop tile, with no placeholders");
+        /* kind 6: the first jump (s 512 -> 928, lat 150 -> 215; original f3 5: 16 frames, lift 160) */
+        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
+          int ji = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_JUMP) { ji = i; break; }
+          tile_t jt = tiles[ji];
+          ps16 = (jt.s - 30) << 4; plat = jt.lat; py = ground_y_r(0, jt.s - 30, plat);
+          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
+          chk(tilefx == 1, "stepping on a kind 6 jump tile starts its arc and stalls the controls");
+          { int y0 = py; step(0, 6);
+            chk(tilefx == 1 && py > y0 + 40, "the kind 6 jump rises in an arc above the roof during its flight"); }
+          f = 0; while (f < 120 && tilefx && state == ST_RUN) { step(0, 1); f++; }
+          { int ds = jt.to_s - cur_s(PS); if (ds < -cp->len / 2) ds += cp->len; if (ds > cp->len / 2) ds -= cp->len;
+            chk(!tilefx && ds >= -4 && ds <= 4 && plat == jt.to_lat && py > 2700,
+                "the kind 6 jump lands on its decoded destination cell and lane"); }
+        }
+        /* kind 7: the rooftop inner branch drop (s 3008 -> 3104, y 3300 -> 2800) */
+        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
+          int di = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_DROP) { di = i; break; }
+          tile_t dt = tiles[di];
+          route = 1; fork_us = PS - (dt.s - 30); plat = dt.lat; py = ground_y_r(1, cur_s(PS), plat);
+          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
+          chk(tilefx == 2 && py > 3200, "the kind 7 drop tile starts on the elevated roof deck (y 3300)");
+          step(0, 6);
+          { int ds = dt.to_s - cur_s(PS);
+            chk(ds >= -4 && ds <= 4 && py > 3200, "kind 7 slides 100 units to the drop cell while still high"); }
+          step(0, 8); step(0, 10);
+          chk(tilefx == 2 && py < 3250 && py > 2900, "kind 7 lowers the walker with the original cosine ease");
+          f = 0; while (f < 60 && tilefx && state == ST_RUN) { step(0, 1); f++; }
+          chk(!tilefx && cur_s(PS) == dt.to_s && py == 2800, "the kind 7 drop ends at the target cell on the lower roof (y 2800)");
+        }
+        /* kind 8: the sewer tail drain (s 2928, lat 0 or -100 -> centre -50, rise 400 over 60 frames, part 1) */
+        { load_stage(5); part = 0; start_part(); state = ST_RUN; timer = 0;
+          int di = -1; for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_DRAIN && tiles[i].lat == 0) { di = i; break; }
+          tile_t dt = tiles[di];
+          route = 1; fork_us = PS - (dt.s - 30); plat = dt.lat; py = ground_y_r(1, cur_s(PS), plat);
+          f = 0; while (f < 40 && !tilefx && state == ST_RUN) { step(0, 1); f++; }
+          chk(tilefx == 3 && part == 0 && state == ST_RUN, "the kind 8 sewer drain starts its climb");
+          { int y0 = py; step(0, DRAIN_MOVE + 30);
+            chk(tilefx == 3 && plat == -50 && py > y0 + 150 && py < y0 + 250,
+                "the two kind 8 drain cells pull to the centre and climb 400 units over 60 frames"); }
+          f = 0; while (f < 80 && (tilefx || part == 0)) { step(0, 1); f++; }
+          chk(part == 1 && cp == &STAGES[5].parts[1] && state == ST_RUN,
+              "after the 60-frame climb the sewer drain moves on to the street part");
         }
     }
 

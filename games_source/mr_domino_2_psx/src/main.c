@@ -208,11 +208,13 @@ static void read_pad(void) {
 /* ---------------------------------------------------------------- course, floor height, stages */
 /* one trick switch: name, course position, gadget prop index, dominoes it gives back, 1 = required to clear the stage */
 typedef struct { const char *name; int s, lat, prop, refund, required, route; int armed, dom_i, fired, t; } gad_t;
-/* floor tiles of a stage: the original's four common kinds, the hint tile that links one trick's chain to the next,
- * and the three more kinds decoded from the stage 1 board cells: stall (original kind 3), drag (kind 14) and goal
- * (kind 15, the original's lap end; our lap rule is the domino bump, so a goal tile is a marker only) */
-typedef struct { int s, lat, kind, route, used; } tile_t;
-enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL, TK_HINT, TK_STALL, TK_DRAG, TK_GOAL };
+/* floor tiles of a stage: the original's common kinds, the hint tile that links one trick's chain to the next, the
+ * three kinds decoded from the stage 1 board cells (stall = original kind 3, drag = kind 14, goal = kind 15, the
+ * original's lap end; our lap rule is the domino bump, so a goal tile is a marker only) and the three stage 6 kinds
+ * decoded from STAGE06.BIN: jump (kind 6, leaps to to_s/to_lat), drop (kind 7, slides to to_s and lowers to the
+ * ground height there) and drain (kind 8, climbs and moves on to the next part).  to_s/to_lat are for those kinds. */
+typedef struct { int s, lat, kind, route, to_s, to_lat, used; } tile_t;
+enum { TK_RECOVER, TK_RESET, TK_ACCEL, TK_DECEL, TK_HINT, TK_STALL, TK_DRAG, TK_GOAL, TK_JUMP, TK_DROP, TK_DRAIN };
 /* static stage scenery (from the stage overlay's prop list): world x, y, z, yaw in 4096ths of a turn, model, variant */
 typedef struct { short x, y, z, yaw; unsigned char model, variant; } scen_t;
 /* the course intruder (the original's "jama" obstacle): patrol ends lo..hi on the course (100-unit waypoints), lane lat */
@@ -371,6 +373,12 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define DRAG_PCT 30               /* speed left while dragged */
 #define STALL_TIME 50             /* frames a stall tile (original kind 3) stops Dom */
 #define STALL_COOL 40             /* frames before a stall tile can fire again */
+#define DROP_SLIDE 6              /* stage 6 kind 7: slide 100 units over 6 frames, wait 8, lower 16 */
+#define DROP_WAIT 8
+#define DROP_FALL 16
+#define DRAIN_MOVE 20             /* stage 6 kind 8: 20 frames to the drain centre, then 60 frames up 400 */
+#define DRAIN_RISE 60
+#define DRAIN_LIFT 400
 typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route; } dom_t;   /* us = absolute distance run when laid; state 0 stand, 1 falling, 2 down */
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
@@ -589,6 +597,8 @@ static void char_next(int dir) {
 /* gadgets and floor tiles of the loaded stage (see the stage table above) */
 static gad_t gad[MAXGAD];
 static tile_t tiles[NTILE];
+static int tilefx;                /* active stage 6 tile motion: 0 none, 1 jump (kind 6), 2 drop (kind 7), 3 drain (kind 8) */
+static int fx_t, fx_ds, fx_us0, fx_l0, fx_l1, fx_s1, fx_y0, fx_y1, fx_lift, fx_dur;
 static int wrap_s(int v) { return wrap_r(route, v); }
 static int sdiff(int a, int b) { return sdiff_r(route, a, b); }
 /* the hint tile under a point, or -1: a domino standing on a hint tile links one trick's chain to the next */
@@ -690,6 +700,7 @@ static void start_part(void) {
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0;
+    tilefx = 0; fx_t = 0;
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
     obs_newcell = 0; obs_active = 0; reel_t = 0;
@@ -793,8 +804,77 @@ static void update_chain(void) {
         if (!falling) chain_end();
     }
 }
+/* the stage 6 tile motions, decoded from the overlay handlers: kind 6 jump (0x800ccd48/0x800cce68), kind 7
+ * drop (0x800cd170/0x800cd1b4) and kind 8 drain (0x800cda20/0x800cda94).  They stall the controls and move the
+ * walker without the normal run update. */
+static void start_tile_fx(int i, int ps, int lat0) {
+    tile_t *t = &tiles[i];
+    if (t->kind == TK_JUMP) {                  /* 500..1500 world units, 100*f3/30 frames, lift f3*32 */
+        int x0, z0, a0, x1, z1, a1;
+        track_pos_r(route, ps, lat0, &x0, &z0, &a0);
+        track_pos_r(route, t->to_s, t->to_lat, &x1, &z1, &a1);
+        int dx = x1 - x0; if (dx < 0) dx = -dx;
+        int dz = z1 - z0; if (dz < 0) dz = -dz;
+        int d = dx > dz ? dx : dz;
+        int f3 = (d + 50) / 100; if (f3 < 1) f3 = 1;
+        int ds = t->to_s - ps; if (ds <= 0) ds += cp->len;
+        fx_ds = ds; fx_us0 = ps16; fx_l0 = lat0; fx_l1 = t->to_lat; fx_s1 = t->to_s;
+        fx_y0 = py; fx_lift = f3 * 32; fx_dur = 100 * f3 / 30; if (fx_dur < 1) fx_dur = 1;
+        fx_t = 0; tilefx = 1;
+    } else if (t->kind == TK_DROP) {           /* kind 7: 6 frames slide, 8 wait, 16 fall with cosine ease */
+        int ds = t->to_s - ps; if (ds < 0) ds = 0;
+        fx_ds = ds; fx_us0 = ps16; fx_l0 = lat0; fx_l1 = t->to_lat; fx_s1 = t->to_s;
+        fx_y0 = py; fx_y1 = ground_y_r(route, t->to_s, t->to_lat);
+        fx_t = 0; tilefx = 2;
+    } else {                                    /* kind 8: 20 frames to the centre, then 60 frames climb 400 */
+        fx_l0 = lat0; fx_l1 = t->to_lat; fx_y0 = py;
+        fx_t = 0; tilefx = 3;
+        say("SEWER EXIT!", 60);
+    }
+}
+static void update_tile_fx(void) {
+    fx_t++;
+    if (tilefx == 1) {
+        if (fx_t >= fx_dur) {
+            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = ground_y_r(route, fx_s1, fx_l1);
+            tilefx = 0; return;
+        }
+        ps16 = fx_us0 + (((fx_ds << 4) * fx_t) / fx_dur);
+        plat = fx_l0 + ((fx_l1 - fx_l0) * fx_t) / fx_dur;
+        int ang = (fx_t << 11) / fx_dur;
+        py = fx_y0 + ((fx_lift * SIN(ang)) >> 12);
+    } else if (tilefx == 2) {
+        if (fx_t <= DROP_SLIDE) {
+            ps16 = fx_us0 + (((fx_ds << 4) * fx_t) / DROP_SLIDE);
+            plat = fx_l0 + ((fx_l1 - fx_l0) * fx_t) / DROP_SLIDE;
+            py = fx_y0;
+        } else if (fx_t <= DROP_SLIDE + DROP_WAIT) {
+            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = fx_y0;
+        } else if (fx_t <= DROP_SLIDE + DROP_WAIT + DROP_FALL) {
+            int k = fx_t - DROP_SLIDE - DROP_WAIT - 1;
+            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1;
+            py = fx_y1 + (((fx_y0 - fx_y1) * COS(k * 64)) >> 12);
+        } else {
+            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = fx_y1; tilefx = 0;
+        }
+    } else if (tilefx == 3) {
+        if (fx_t <= DRAIN_MOVE) {
+            plat = fx_l0 + ((fx_l1 - fx_l0) * fx_t) / DRAIN_MOVE;
+            py = fx_y0;
+        } else if (fx_t <= DRAIN_MOVE + DRAIN_RISE) {
+            int k = fx_t - DRAIN_MOVE;
+            plat = fx_l1; py = fx_y0 + DRAIN_LIFT * k / DRAIN_RISE;
+        } else {
+            tilefx = 0; plat = fx_l1; py = fx_y0 + DRAIN_LIFT;
+            if (part + 1 < STAGES[stage].nparts) {
+                part++; start_part(); state = ST_RUN; timer = 0; say("UP TO THE STREET!", 120); se_play(SE_CLEAR);
+            }
+        }
+    }
+}
 static void update_run(void) {
     const int L = cp->len;
+    if (tilefx) { update_tile_fx(); return; }
     if (stall_t > 0) { stall_t--; return; }     /* stood still on a stall tile (original kind 3) */
     if (reel_t > 0) { reel_t--; return; }          /* stumbled into the intruder: he reels for a second and lays nothing */
     static const int spd_mul[5] = {100, 100, 108, 85, 120};   /* character speed: Mr/Miss, Bruce +8%, Pierre -15%, D-M-?0 +20% */
@@ -885,6 +965,9 @@ static void update_run(void) {
         case TK_DRAG: on_drag = 1; if (!drag_hold) { drag_t = DRAG_TIME; say("DRAGGED!", 40); } break;
         case TK_STALL: if (stall_cool == 0) { stall_t = STALL_TIME; stall_cool = STALL_TIME + STALL_COOL; say("STOPPED!", 40); } break;
         case TK_GOAL: break;                     /* the original's lap end: a marker, our lap end is the domino bump */
+        case TK_JUMP: if (!tilefx) start_tile_fx(i, ps, plat); break;
+        case TK_DROP: if (!tilefx) start_tile_fx(i, ps, plat); break;
+        case TK_DRAIN: if (!tilefx) start_tile_fx(i, ps, plat); break;
         }
     }
     drag_hold = on_drag;
@@ -1303,7 +1386,8 @@ static void draw_world(void) {
         }
     }
     /* stage floor tiles: recover = white, reset = yellow, accel = flashing blue, decel = flashing red, hint = cyan,
-     * stall = flashing grey (original kind 3), drag = flashing gold (kind 14), goal = white strip (kind 15) */
+     * stall = flashing grey (kind 3), drag = flashing gold (kind 14), goal = white strip (kind 15), stage 6 jump =
+     * flashing green (kind 6), drop = flashing violet (kind 7), drain = flashing steel blue (kind 8) */
     for (int i = 0; i < cp->ntile; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int tr = tiles[i].route;
@@ -1316,6 +1400,9 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_STALL) { r = on ? 200 : 120; g = on ? 200 : 120; b = on ? 200 : 120; }
         else if (tiles[i].kind == TK_DRAG) { r = on ? 250 : 150; g = on ? 225 : 120; b = on ? 70 : 20; }
         else if (tiles[i].kind == TK_GOAL) { r = on ? 250 : 190; g = on ? 250 : 190; b = on ? 250 : 190; }
+        else if (tiles[i].kind == TK_JUMP) { r = on ? 120 : 60; g = on ? 250 : 150; b = on ? 130 : 70; }
+        else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
+        else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
         draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 90);
     }

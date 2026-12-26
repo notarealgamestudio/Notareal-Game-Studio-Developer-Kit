@@ -2,7 +2,7 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
-## TNA five-phase submissions and the rest of the hit windows (WP-7.172, 26 December 2026)
+## TNA five-phase submissions and the rest of the hit windows (WP-7.173, 26 December 2026)
 - TNA's holds are five clip phrases: `In` (lock it in), `Cyc` (loop while the defender fights), `Wrench` (tighter),
   `Out` (release) and `Win` (tap-out). Only In (handler 11,13, reaction 13), Out (6,7, reaction 0) and Win (17,53,
   reaction 18 or 19) are `move.dat` records; their window is `0,0` or `0,17` (always live), and the `Cyc` and

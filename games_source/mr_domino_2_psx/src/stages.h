@@ -69,16 +69,16 @@ static const gad_t ST1P0_GAD[] = {
     {"LUCKY DICE", 14518, -7, 7, 70, 1, 0}
 };
 static const tile_t ST1P0_TILE[30] = {
-    {386, -150, TK_DRAG, 0}, {386, 150, TK_DECEL, 0}, {14868, -150, TK_ACCEL, 0},
-    {14868, 150, TK_DECEL, 0}, {1386, 250, TK_DECEL, 0}, {1286, -250, TK_ACCEL, 0},
-    {2986, -50, TK_DECEL, 0}, {2986, 50, TK_DECEL, 0}, {2686, -150, TK_ACCEL, 0},
-    {2686, 150, TK_ACCEL, 0}, {3670, -35, TK_DRAG, 0}, {4569, -13, TK_DECEL, 0},
-    {4969, -26, TK_ACCEL, 0}, {5770, 63, TK_DECEL, 0}, {4575, 187, TK_DECEL, 0},
-    {7300, -114, TK_ACCEL, 0}, {7455, -100, TK_DRAG, 0}, {7655, 100, TK_GOAL, 0},
-    {7655, 0, TK_STALL, 0}, {7955, 0, TK_DRAG, 0}, {8855, 100, TK_DRAG, 0},
-    {8855, -100, TK_DRAG, 0}, {9355, 100, TK_ACCEL, 0}, {9355, -100, TK_DECEL, 0},
-    {9655, 100, TK_DECEL, 0}, {10155, -200, TK_ACCEL, 0}, {11372, 184, TK_ACCEL, 0},
-    {11372, -99, TK_DECEL, 0}, {13518, 200, TK_STALL, 0}, {13518, -100, TK_GOAL, 0}
+    {386, -150, TK_DRAG, 0, 0, 0, 0}, {386, 150, TK_DECEL, 0, 0, 0, 0}, {14868, -150, TK_ACCEL, 0, 0, 0, 0},
+    {14868, 150, TK_DECEL, 0, 0, 0, 0}, {1386, 250, TK_DECEL, 0, 0, 0, 0}, {1286, -250, TK_ACCEL, 0, 0, 0, 0},
+    {2986, -50, TK_DECEL, 0, 0, 0, 0}, {2986, 50, TK_DECEL, 0, 0, 0, 0}, {2686, -150, TK_ACCEL, 0, 0, 0, 0},
+    {2686, 150, TK_ACCEL, 0, 0, 0, 0}, {3670, -35, TK_DRAG, 0, 0, 0, 0}, {4569, -13, TK_DECEL, 0, 0, 0, 0},
+    {4969, -26, TK_ACCEL, 0, 0, 0, 0}, {5770, 63, TK_DECEL, 0, 0, 0, 0}, {4575, 187, TK_DECEL, 0, 0, 0, 0},
+    {7300, -114, TK_ACCEL, 0, 0, 0, 0}, {7455, -100, TK_DRAG, 0, 0, 0, 0}, {7655, 100, TK_GOAL, 0, 0, 0, 0},
+    {7655, 0, TK_STALL, 0, 0, 0, 0}, {7955, 0, TK_DRAG, 0, 0, 0, 0}, {8855, 100, TK_DRAG, 0, 0, 0, 0},
+    {8855, -100, TK_DRAG, 0, 0, 0, 0}, {9355, 100, TK_ACCEL, 0, 0, 0, 0}, {9355, -100, TK_DECEL, 0, 0, 0, 0},
+    {9655, 100, TK_DECEL, 0, 0, 0, 0}, {10155, -200, TK_ACCEL, 0, 0, 0, 0}, {11372, 184, TK_ACCEL, 0, 0, 0, 0},
+    {11372, -99, TK_DECEL, 0, 0, 0, 0}, {13518, 200, TK_STALL, 0, 0, 0, 0}, {13518, -100, TK_GOAL, 0, 0, 0, 0}
 };
 static const part_t ST1_PARTS[1] = {
     { T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, ST1P0_GAD, ST1P0_TILE, 5, 30, 5, 205, {1950, 2150, -120}, 0, 0 },
@@ -110,10 +110,10 @@ static const gad_t ST2P0_GAD[] = {
     {"GUMBALL", 19000, -110, 81, 70, 1, 0}
 };
 static const tile_t ST2P0_TILE[10] = {
-    {1400, 0, TK_RECOVER, 0}, {4200, -110, TK_RESET, 0}, {7000, 110, TK_ACCEL, 0},
-    {9800, 0, TK_DECEL, 0}, {12500, -110, TK_RECOVER, 0}, {15200, 110, TK_RESET, 0},
-    {18000, 0, TK_ACCEL, 0}, {20300, 0, TK_RECOVER, 0}, {5000, 110, TK_HINT, 0},
-    {21200, -110, TK_RECOVER, 0}
+    {1400, 0, TK_RECOVER, 0, 0, 0, 0}, {4200, -110, TK_RESET, 0, 0, 0, 0}, {7000, 110, TK_ACCEL, 0, 0, 0, 0},
+    {9800, 0, TK_DECEL, 0, 0, 0, 0}, {12500, -110, TK_RECOVER, 0, 0, 0, 0}, {15200, 110, TK_RESET, 0, 0, 0, 0},
+    {18000, 0, TK_ACCEL, 0, 0, 0, 0}, {20300, 0, TK_RECOVER, 0, 0, 0, 0}, {5000, 110, TK_HINT, 0, 0, 0, 0},
+    {21200, -110, TK_RECOVER, 0, 0, 0, 0}
 };
 static const part_t ST2_PARTS[1] = {
     { T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, ST2P0_GAD, ST2P0_TILE, 7, 10, 7, 380, {9500, 10900, 300}, 0, 0 },
@@ -147,10 +147,10 @@ static const gad_t ST3P0_GAD[] = {
     {"CLOCK WIND", 21400, 110, 175, 70, 1, 0}
 };
 static const tile_t ST3P0_TILE[10] = {
-    {1200, 0, TK_RECOVER, 0}, {4300, -110, TK_RESET, 0}, {6800, 110, TK_ACCEL, 0},
-    {10400, 0, TK_DECEL, 0}, {12600, -110, TK_RECOVER, 0}, {15400, 110, TK_RESET, 0},
-    {17800, 0, TK_ACCEL, 0}, {21000, 0, TK_RECOVER, 0}, {11000, 110, TK_HINT, 0},
-    {22800, 0, TK_RECOVER, 0}
+    {1200, 0, TK_RECOVER, 0, 0, 0, 0}, {4300, -110, TK_RESET, 0, 0, 0, 0}, {6800, 110, TK_ACCEL, 0, 0, 0, 0},
+    {10400, 0, TK_DECEL, 0, 0, 0, 0}, {12600, -110, TK_RECOVER, 0, 0, 0, 0}, {15400, 110, TK_RESET, 0, 0, 0, 0},
+    {17800, 0, TK_ACCEL, 0, 0, 0, 0}, {21000, 0, TK_RECOVER, 0, 0, 0, 0}, {11000, 110, TK_HINT, 0, 0, 0, 0},
+    {22800, 0, TK_RECOVER, 0, 0, 0, 0}
 };
 static const part_t ST3_PARTS[1] = {
     { T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, ST3P0_GAD, ST3P0_TILE, 5, 10, 5, 380, {15500, 16900, -300}, 0, 0 },
@@ -193,10 +193,10 @@ static const gad_t ST4P0_GAD[] = {
     {"FIRE HYDRANT", 3500, 150, 75, 70, 0, 2}
 };
 static const tile_t ST4P0_TILE[10] = {
-    {1216, 0, TK_RECOVER, 0}, {3552, -120, TK_RESET, 0}, {5856, 120, TK_ACCEL, 0},
-    {8192, 0, TK_DECEL, 0}, {10496, -120, TK_RECOVER, 0}, {12832, 120, TK_RESET, 0},
-    {15136, 0, TK_ACCEL, 0}, {17472, 0, TK_RECOVER, 0}, {19776, 0, TK_HINT, 0},
-    {22112, 0, TK_RECOVER, 0}
+    {1216, 0, TK_RECOVER, 0, 0, 0, 0}, {3552, -120, TK_RESET, 0, 0, 0, 0}, {5856, 120, TK_ACCEL, 0, 0, 0, 0},
+    {8192, 0, TK_DECEL, 0, 0, 0, 0}, {10496, -120, TK_RECOVER, 0, 0, 0, 0}, {12832, 120, TK_RESET, 0, 0, 0, 0},
+    {15136, 0, TK_ACCEL, 0, 0, 0, 0}, {17472, 0, TK_RECOVER, 0, 0, 0, 0}, {19776, 0, TK_HINT, 0, 0, 0, 0},
+    {22112, 0, TK_RECOVER, 0, 0, 0, 0}
 };
 static const br_t ST4P0_BR0[1] = {
     { T4B0_X, T4B0_Z, T4B0_A, T4B0_Y, T4B0_NS, T4B0_LEN, 1056, 2816, 1, 7, 1, 10, 0 },
@@ -239,10 +239,10 @@ static const gad_t ST5P0_GAD[] = {
     {"BIG TOP", 16000, -60, 90, 70, 1, 0}, {"ROLLER COASTER", 18200, -60, 91, 70, 1, 0}
 };
 static const tile_t ST5P0_TILE[10] = {
-    {1400, 0, TK_RECOVER, 0}, {4000, -60, TK_RESET, 0}, {6200, 60, TK_ACCEL, 0},
-    {8400, 0, TK_DECEL, 0}, {10400, -60, TK_RECOVER, 0}, {12800, 60, TK_RESET, 0},
-    {14800, 0, TK_ACCEL, 0}, {17600, 0, TK_RECOVER, 0}, {19000, 0, TK_HINT, 0},
-    {19800, 0, TK_RECOVER, 0}
+    {1400, 0, TK_RECOVER, 0, 0, 0, 0}, {4000, -60, TK_RESET, 0, 0, 0, 0}, {6200, 60, TK_ACCEL, 0, 0, 0, 0},
+    {8400, 0, TK_DECEL, 0, 0, 0, 0}, {10400, -60, TK_RECOVER, 0, 0, 0, 0}, {12800, 60, TK_RESET, 0, 0, 0, 0},
+    {14800, 0, TK_ACCEL, 0, 0, 0, 0}, {17600, 0, TK_RECOVER, 0, 0, 0, 0}, {19000, 0, TK_HINT, 0, 0, 0, 0},
+    {19800, 0, TK_RECOVER, 0, 0, 0, 0}
 };
 static const part_t ST5_PARTS[1] = {
     { T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, ST5P0_GAD, ST5P0_TILE, 10, 10, 8, 380, {18900, 20300, -300}, 0, 0 },
@@ -273,10 +273,10 @@ static const gad_t ST6P0_GAD[] = {
     {"DRAIN PIPE", 4700, 150, 26, 60, 1, 0}
 };
 static const tile_t ST6P0_TILE[2] = {
-    {1300, 0, TK_RECOVER, 0}, {5350, 0, TK_RECOVER, 0}
+    {2928, -100, TK_DRAIN, 1, 0, -50, 0}, {2928, 0, TK_DRAIN, 1, 0, -50, 0}
 };
 static const br_t ST6P0_BR0[1] = {
-    { T6AB0_X, T6AB0_Z, T6AB0_A, T6AB0_Y, T6AB0_NS, T6AB0_LEN, 1440, 3296, 1, 3, 0, 2, 0 },
+    { T6AB0_X, T6AB0_Z, T6AB0_A, T6AB0_Y, T6AB0_NS, T6AB0_LEN, 1440, 3296, 1, 3, 0, 0, 2 },
 };
 static const br_t ST6P0_BR[1] = {
     ST6P0_BR0[0]
@@ -286,19 +286,19 @@ static const gad_t ST6P1_GAD[] = {
     {"STREET SIGN", 6400, 150, 26, 70, 1, 0}, {"BUILDING", 8992, -150, 112, 70, 1, 0}
 };
 static const tile_t ST6P1_TILE[1] = {
-    {5024, 0, TK_DRAG, 0}
+    {5024, 0, TK_DRAG, 0, 0, 0, 0}
 };
 static const gad_t ST6P2_GAD[] = {
     {"TV AERIAL", 1000, 150, 49, 70, 1, 0}, {"WATER TOWER", 7300, -150, 29, 70, 1, 0},
     {"LAUNDRY LINE", 1500, 150, 26, 70, 1, 1}, {"SKYLIGHT", 3000, -150, 112, 70, 1, 1}
 };
 static const tile_t ST6P2_TILE[8] = {
-    {704, 120, TK_ACCEL, 0}, {1568, -120, TK_DECEL, 0}, {2400, 0, TK_ACCEL, 0},
-    {3264, -120, TK_DECEL, 0}, {4128, 120, TK_ACCEL, 0}, {4992, -120, TK_DECEL, 0},
-    {5824, 0, TK_ACCEL, 0}, {6688, 0, TK_HINT, 0}
+    {512, 150, TK_JUMP, 0, 928, 215, 0}, {1184, 168, TK_JUMP, 0, 2688, 164, 0}, {2944, 202, TK_JUMP, 0, 3360, 122, 0},
+    {4256, 77, TK_JUMP, 0, 4768, 55, 0}, {5376, 72, TK_JUMP, 0, 6496, 127, 0}, {6976, 202, TK_JUMP, 0, 7392, 150, 0},
+    {7488, 150, TK_JUMP, 0, 416, 150, 0}, {3008, 0, TK_DROP, 1, 3104, 0, 0}
 };
 static const br_t ST6P2_BR0[1] = {
-    { T6CB0_X, T6CB0_Z, T6CB0_A, T6CB0_Y, T6CB0_NS, T6CB0_LEN, 1792, 6880, -1, 2, 2, 8, 0 },
+    { T6CB0_X, T6CB0_Z, T6CB0_A, T6CB0_Y, T6CB0_NS, T6CB0_LEN, 1792, 6880, -1, 2, 2, 7, 1 },
 };
 static const br_t ST6P2_BR[1] = {
     ST6P2_BR0[0]

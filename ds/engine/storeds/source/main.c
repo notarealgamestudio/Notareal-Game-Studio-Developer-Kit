@@ -2,7 +2,8 @@
  * Top screen (256x192, mode 5 bitmap): the CS64 software-rendered town, interiors, HUD, title, endings and the Holo Hits arcade.
  * Bottom screen (256x192): big map, clock / cash / health / objective, and touch buttons mapped onto the game keys.
  * Sound: the kit polled mailbox drives the 5 N64 songs through the DS PSG (music_ds.h) and small PSG blips (h_blip).
- * Save: cartridge EEPROM/FLASH first (same probe as ICW), SD file fallback (lazy), RAM mirror as last resort. */
+ * Save: cartridge EEPROM/FLASH first (same probe as ICW), SD file fallback (lazy), RAM mirror as last resort.
+ * Boot: the shared NOTAREAL GAME STUDIO mark shows for about one second (A, START or touch skips it) before the title. */
 #include <nds.h>
 #include <fat.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #include "store.c"
 #include "music_ds.h"
 #include "arcade_ds.h"
+#include "studio_logop_bin.h"
 
 /* ---- display ---- */
 static volatile int vbl_count;
@@ -29,6 +31,7 @@ static int blip_until[16];
 /* ---- debug values for the headless DeSmuME probe (read with nm + a RAM dump) ---- */
 __attribute__((used)) volatile int dbg_mode, dbg_x, dbg_z, dbg_room, dbg_beat, dbg_cash, dbg_day, dbg_min, dbg_health, dbg_wanted;
 __attribute__((used)) volatile int dbg_incar, dbg_dialog, dbg_script, dbg_pause, dbg_card, dbg_cardn, dbg_end, dbg_flend, dbg_arcade, dbg_arcsel;
+__attribute__((used)) volatile int dbg_psel, dbg_pmsg;
 __attribute__((used)) volatile int dbg_frames, dbg_vbl, dbg_keys, dbg_touch, dbg_song, dbg_mnotes, dbg_save, dbg_svram, dbg_mh, dbg_arcscore;
 __attribute__((used)) volatile int dbg_hi0, dbg_hi1, dbg_hi2, dbg_px, dbg_py, dbg_ix, dbg_iz, dbg_nearcar, dbg_near_door, dbg_roomdoor;
 /* frame profiler (timer 0, 64x prescaler: 8756 ticks = 1 DS vblank at 59.8 Hz) */
@@ -100,10 +103,10 @@ void h_start(void) { }
 
 /* ---- save: cartridge backup chip first, then an SD file, then a RAM mirror ---- */
 #define SV_MAGIC 0x53445343u      /* "CSDS" */
-#define SV_DATA  32
+#define SV_DATA  64
 #define SV_BLOCK 256
 typedef struct { u32 magic, len, crc; u8 data[SV_DATA]; } DsSv;
-static u8 sv_ram[SV_DATA]; static int sv_ram_len, sv_ram_valid, sv_writes, sv_reads;
+static u8 sv_ram[SV_DATA]; static int sv_ram_len, sv_ram_valid, sv_writes, sv_reads, sv_last_media;
 static int sv_chip = -2, sv_fat_state;
 static u32 sv_crc(const u8 *p, u32 n) { u32 h = 2166136261u; for (u32 i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; } return h; }
 static int sv_unit(int t) { return t == 2 ? 128 : t == 3 ? 256 : 8; }
@@ -164,11 +167,12 @@ static int sv_check(const u8 *blk, void *buf, int n)
 }
 void h_save_write(const void *b, int n)
 {
-    u8 blk[SV_BLOCK]; sv_pack(b, n, blk); sv_writes++;
+    u8 blk[SV_BLOCK]; sv_pack(b, n, blk); sv_writes++; sv_last_media = 0;
     if (n >= 0 && n <= SV_DATA) { memcpy(sv_ram, b, (size_t)n); sv_ram_len = n; sv_ram_valid = 1; }
-    int t = sv_type(); if (t > 0) { if (sv_chip_write(t, blk, SV_BLOCK)) return; }
-    if (fat_ok()) { FILE *f = fopen("/convenience_store_ds.sav", "wb"); if (f) { fwrite(blk, 1, 12 + SV_DATA, f); fclose(f); } }
+    int t = sv_type(); if (t > 0) { if (sv_chip_write(t, blk, SV_BLOCK)) { sv_last_media = 1; return; } }
+    if (fat_ok()) { FILE *f = fopen("/convenience_store_ds.sav", "wb"); if (f) { fwrite(blk, 1, 12 + SV_DATA, f); fclose(f); sv_last_media = 2; } }
 }
+int h_save_media(void) { return sv_last_media; }
 int h_save_read(void *b, int n)
 {
     u8 blk[SV_BLOCK];
@@ -212,6 +216,9 @@ unsigned h_keys(void)
             else if (tbtn(40, 110, 176, 50)) kf |= K_START;           /* big TAP TO START / CONTINUE */
         }
         else if (gs_state == GS_CARD || gs_state == GS_END) kf |= K_KICK;
+        else if (pause_t)
+        {   for (int i = 0; i < PAUSE_N; i++) if (tbtn(PM_X, PM_Y + i * PM_STEP, PM_W, PM_H)) pause_tap = i;   /* tap a pause menu row: pick and confirm it */
+        }
         else if (arc_state == 0 || arc_state >= 1)
         {   if (tbtn(TL_X, TROW_Y, 38, TROW_H)) kf |= K_ABIL;
             if (tbtn(TR_X, TROW_Y, 38, TROW_H)) kf |= K_GREN;
@@ -302,6 +309,19 @@ static void panel_msg(void)
     panel_btn(TA_X, TA_Y, TB_W, TB_H, 0, "A", "OK", 0);
     panel_btn(TS_X, TROW_Y, 44, TROW_H, 0, "ST", "", 0);
 }
+static void panel_pause(void)
+{
+    int pen = (snd_keys & KEY_TOUCH) != 0;
+    static const char *NM[PAUSE_N] = { "RESUME", "SAVE GAME", "EXIT TO TITLE" };
+    static const char *SB[PAUSE_N] = { "BACK TO PLAY", "KEEP YOUR STATE", "SAVES, THEN TITLE" };
+    for (int i = 0; i < PAUSE_N; i++)
+    {   int y = PM_Y + i * PM_STEP; int on = pause_sel == i;
+        panel_btn(PM_X, y, PM_W, PM_H, on || (pen && tbtn(PM_X, y, PM_W, PM_H)), NM[i], on ? SB[i] : "", 0);
+    }
+    if (pause_msg_t > 0) txt_c(SW / 2, 158, pause_msg, RGB15(12, 31, 12), 1);
+    else txt_c(SW / 2, 158, "D-PAD: PICK   A: OK   START: RESUME", RGB15(22, 24, 30), 1);
+    txt_c(SW / 2, 170, "CONVENIENCE STORE DS", RGB15(14, 15, 22), 1);
+}
 static const char *loc_name(void)
 {
     if (room < 0) return "LAKEWOOD, WA";
@@ -384,6 +404,7 @@ static void panel_draw(void)
     if (arc_state) panel_arcade();
     else if (gs_state == GS_TITLE) panel_title();
     else if (gs_state == GS_CARD || gs_state == GS_END) panel_msg();
+    else if (pause_t) panel_pause();
     else panel_play();
     fb = save;
 }
@@ -391,7 +412,7 @@ static void update_dbg(void)
 {
     dbg_mode = gs_state; dbg_px = (int)(p_x * 10); dbg_py = (int)(p_z * 10); dbg_room = room; dbg_roomdoor = room_door;
     dbg_beat = cur_beat; dbg_cash = cash; dbg_day = game_day; dbg_min = (int)game_min; dbg_health = health; dbg_wanted = (int)(wanted * 10);
-    dbg_incar = in_car; dbg_dialog = dialog_active(); dbg_script = sc_cur != 0; dbg_pause = pause_t;
+    dbg_incar = in_car; dbg_dialog = dialog_active(); dbg_script = sc_cur != 0; dbg_pause = pause_t; dbg_psel = pause_sel; dbg_pmsg = pause_msg_t;
     dbg_card = gs_state == GS_CARD ? 1 : 0; dbg_cardn = gs_state == GS_CARD ? card_n : 0; dbg_end = gs_state == GS_END ? 1 : 0; dbg_flend = fl_end;
     dbg_arcade = arc_state; dbg_arcsel = arc_sel; dbg_frames = rendered_frames; dbg_vbl = vbl_count; dbg_keys = last_keys_dbg; dbg_touch = touch_dbg;
     dbg_song = mus_cur + 1; dbg_mnotes = mus_note_count; dbg_save = sv_writes; dbg_svram = sv_ram_valid; dbg_mh = mh_day;
@@ -404,7 +425,7 @@ static unsigned panel_hash(void)
     /* hash of everything the lower-screen panel + map shows (blinks every 8 frames still tick) */
     unsigned h = 2166136261u;
 #define PMIX(v) do { h ^= (unsigned)(v); h *= 16777619u; } while (0)
-    PMIX(gs_state); PMIX(arc_state); PMIX(arc_sel); PMIX(have_save); PMIX(cur_beat); PMIX(cash); PMIX(health); PMIX((int)(wanted * 16)); PMIX(game_day); PMIX((int)game_min);
+    PMIX(gs_state); PMIX(arc_state); PMIX(arc_sel); PMIX(have_save); PMIX(pause_t); PMIX(pause_sel); PMIX(pause_msg_t > 0 ? 1 : 0); if (pause_msg_t > 0) PMIX((unsigned char)pause_msg[0]); PMIX(cur_beat); PMIX(cash); PMIX(health); PMIX((int)(wanted * 16)); PMIX(game_day); PMIX((int)game_min);
     PMIX(room); PMIX(near_door); PMIX(near_car); PMIX(in_car); if (in_car >= 0) PMIX((int)(cars[in_car].speed * 200)); PMIX(pause_t); PMIX(dialog_active()); PMIX(phone_t > 0 ? 1 : 0);
     if (phone_t > 0) PMIX(phone_from[0]); PMIX(msg_t > 0 ? 1 : 0); if (msg_t > 0) PMIX((unsigned char)msg[0]); PMIX(banner_t > 0 ? 1 : 0); if (banner_t > 0) { PMIX(banner_a[0]); PMIX(banner_b[0]); }
     if (gs_state == GS_PLAY) { if (wanted > 0) PMIX(frames >> 3); PMIX(frames >> 4); } PMIX(caught3); int pen = (snd_keys & KEY_TOUCH) != 0; PMIX(pen); if (pen) { PMIX(snd_touch.px); PMIX(snd_touch.py); }
@@ -444,6 +465,41 @@ void h_present(const pix_t *buf)
 #endif
 }
 
+/* ---- boot logo: the shared NOTAREAL GAME STUDIO mark, about one second, then the title. A, START or touch skips it. ---- */
+#define LOGO_FRAMES 30
+static void logo_draw(u16 *dst, int v)
+{
+    const u16 *pal = (const u16 *)studio_logop_bin; const u8 *ix = (const u8 *)studio_logop_bin + 512;
+    for (int i = 0; i < SW * SH; i++)
+    {   u16 c = pal[ix[i]]; int r = ((c & 31) * (v + 1)) >> 5, g = (((c >> 5) & 31) * (v + 1)) >> 5, b = (((c >> 10) & 31) * (v + 1)) >> 5;
+        dst[i] = (u16)(0x8000u | r | (g << 5) | (b << 10));
+    }
+}
+static void boot_logo(void)
+{
+#ifdef STORE_DS_GL
+    u16 *dst = bot_frame;               /* hardware-3D build: the logo is the lower-screen bitmap; the 3D top screen stays dark */
+#else
+    u16 *dst = top_frame;
+#endif
+    for (int f = 0; f < LOGO_FRAMES; f++)
+    {   snd_input(); scanKeys();
+        unsigned k = (keysHeld() & 0x03FFu) | snd_keys;
+        logo_draw(dst, f < 6 ? f * 5 : 31);
+#ifdef STORE_DS_GL
+        glClearColor(0, 0, 1, 31); glFlush(0);
+#endif
+        DC_FlushRange(dst, 256 * 192 * 2);
+#ifdef STORE_DS_GL
+        dmaCopy(dst, bot_vram, 256 * 192 * 2);
+#else
+        dmaCopy(dst, top_vram, 256 * 192 * 2);
+#endif
+        swiWaitForVBlank();
+        if (f >= 3 && (k & (KEY_A | KEY_START | KEY_TOUCH))) break;
+    }
+}
+
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
@@ -473,8 +529,9 @@ int main(int argc, char **argv)
     top_vram = bgGetGfxPtr(b1); bot_vram = bgGetGfxPtr(b2);
 #endif
     irqSet(IRQ_VBLANK, vbl_isr); irqEnable(IRQ_VBLANK);
-    for (int i = 0; i < 20; i++) { swiWaitForVBlank(); snd_input(); }   /* let the ARM7 mailbox come up; no boot film */
+    for (int i = 0; i < 20; i++) { swiWaitForVBlank(); snd_input(); }   /* let the ARM7 mailbox come up */
     snd_master(112);
+    boot_logo();                                                         /* NOTAREAL GAME STUDIO mark; A, START or touch skips it */
     last_step_vbl = last_audio_vbl = vbl_count;
     store_run();
     return 0;

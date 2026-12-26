@@ -54,6 +54,6 @@ The studio's Wrestling tab exports `ds/engine/wrestling/nr_wrestling.nds` (not t
 has the same TNA timings (`wr_floor 130`, `wr_topr 130`, `wr_topr_hit 60`) and reads a `WTMG` section (three u16: floor
 frames, dive length, landing frame) written from the tab's *Match timing (frames)* fields (WP-7.170). Since WP-7.171
 both this engine and the full game test a strike's hit on every frame of an 8-frame window (`HIT_WIN 8`) from its hit
-frame and land it once, as TNA does; since WP-7.172 the same window covers the ground attacks (two stomps, elbow drop,
+frame and land it once, as TNA does; since WP-7.173 the same window covers the ground attacks (two stomps, elbow drop,
 leg drop) and the dropkick, and the full-game ICW plays its three submission holds in TNA's five phases (In, Cyc,
 Wrench, Out, Win) with the measured TNA frame counts.

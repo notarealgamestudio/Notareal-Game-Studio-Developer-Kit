@@ -269,9 +269,9 @@ build; the dive code is the permanent one). Shots: `ds/artifacts/icw_wrestling/s
 
 **Not changed:** the giver's `PAIR_TAIL 14` (SvR) stays, because TNA's giver/victim lockstep is a different editing
 style and the SvR early release was itself a measured improvement. The finisher pin/win phases (TNA's `Fin_Gore` is
-grab + lift + slam + pin + win/kick-out clips) are still not in ICW; the submission phases are (WP-7.172 below).
+grab + lift + slam + pin + win/kick-out clips) are still not in ICW; the submission phases are (WP-7.173 below).
 
-**Five-phase submissions and the rest of the strike windows (WP-7.172).** TNA keeps each hold as an `In` record (lock
+**Five-phase submissions and the rest of the strike windows (WP-7.173).** TNA keeps each hold as an `In` record (lock
 it in), a `Cyc` clip (the loop while the defender fights), a `Wrench` clip (the tighter phase), an `Out` record
 (release) and a `Win` record (the tap-out); the clip pairs give the frame counts (section 5). The full-game ICW
 (`ds/icw_source/source/match.c`) now plays those five phases on its three holds with `SUB_HOLD[3]` = { in, cyc,

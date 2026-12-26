@@ -1,6 +1,6 @@
 // Save data. Three save slots. The cartridge backup chip (EEPROM or FLASH) is tried first, because DraStic and
 // real DS carts emulate it and it needs no DLDI driver. The old SD card file (FAT via DLDI) is kept as a fallback.
-// Slot 1 keeps the old /icw_save.bin file so an existing save loads as slot 1.
+// SD file names: /memphis_save.bin for slot 1 and /memphis_save_N.bin for the other slots.
 //
 // Chip layout:
 //   type 2/3 (8 KB+): raw 512-byte records at 1024, 1536, 2048. An old [ICWS] record at 0 migrates to slot 1.
@@ -198,8 +198,8 @@ static int fat_ok(void)
 
 static void fat_name(int slot, char *out, size_t n)
 {
-    if (slot <= 0) snprintf(out, n, "/icw_save.bin");
-    else snprintf(out, n, "/icw_save_%d.bin", slot + 1);
+    if (slot <= 0) snprintf(out, n, "/memphis_save.bin");
+    else snprintf(out, n, "/memphis_save_%d.bin", slot + 1);
 }
 
 static int fat_write_slot(int slot, const void *data, int size)

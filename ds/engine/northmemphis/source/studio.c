@@ -227,6 +227,21 @@ static void keys_init(void)
     }
     DC_FlushRange(kw, sizeof kw); DC_FlushRange(bone, sizeof bone);
 }
+// The drums and the Crypt Keys cycles are rendered once for the whole game: the Crypt Studio plays with them and
+// so does the block's soundtrack (phonk.c), so the world has its music before the player finds the red door.
+static void default_project(void);
+static int booted;
+void studio_boot(void)
+{
+    if (booted) return;
+    booted = 1;
+    sy_init();
+    int off = 0;
+    for (int i = 0; i < SY_N; i++) { wavoff[i] = off; off += (sy_render(i, wav + off) + 3) & ~3; }
+    DC_FlushRange(wav, sizeof wav);
+    keys_init();
+    default_project(); grv = 0; view = V_SEQ; editpat = 0; selrow = 0; rec = 0; playing = 0;
+}
 static void keys_refresh(void)
 {
     keys_init();
@@ -986,16 +1001,13 @@ void studio_run(u16 *sub, int player)
     fb = ui_back;
     subfb = sub;
     if (!inited) {
-        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
-        draw_text_c(fb, font_big_bin, 128, 62, "CRYPT STUDIO", RGB15(31, 26, 8));
-        draw_text_c(fb, font_ui_bin, 128, 84, "RENDERING THE CRYPT GEAR...", RGB15(20, 20, 23));
-        ui_flip(sub);
-        sy_init();
-        int off = 0;
-        for (int i = 0; i < SY_N; i++) { wavoff[i] = off; off += (sy_render(i, wav + off) + 3) & ~3; }
-        DC_FlushRange(wav, sizeof wav);
-        keys_init();
-        default_project(); grv = 0; view = V_SEQ; editpat = 0; selrow = 0; rec = 0; playing = 0;
+        if (!booted) {
+            for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
+            draw_text_c(fb, font_big_bin, 128, 62, "CRYPT STUDIO", RGB15(31, 26, 8));
+            draw_text_c(fb, font_ui_bin, 128, 84, "RENDERING THE CRYPT GEAR...", RGB15(20, 20, 23));
+            ui_flip(sub);
+        }
+        studio_boot();
         memset(vslot, 0, sizeof vslot); voc_ram_slot = -1; voc_len = 0; voc_samp = 0; voc_slot = 0; voc_msg[0] = 0; strcpy(voc_msg, "HOLD REC AND SPEAK");
         trk_scan(); inited = 1;
     }
@@ -1038,4 +1050,27 @@ void studio_run(u16 *sub, int player)
     snd_master(127);
     night_dim = dimWas;
     glClearColor(4, 4, 8, 31);
+}
+
+// ---------------------------------------------------------------- the studio's sounds for the block (phonk.c)
+const int8_t *studio_drum(int id, int *len_out)
+{
+    if (id < 0 || id >= SY_N) id = 0;
+    if (len_out) *len_out = SY_LEN[id] & ~3;
+    return wav + wavoff[id];
+}
+const int8_t *studio_key(int i) { return kw[i < 0 ? 0 : i % 20]; }
+int studio_note_hz(int midi) { return key_hz(midi); }
+const uint8_t *studio_kit_snd(int kit) { return KIT_SND[kit < 0 ? 0 : kit % MS_KITS]; }
+const char *studio_track_name(void) { return P.name[0] ? P.name : "CRYPT SESSION"; }
+// The radio: run the track that is in the Crypt Studio (P) out in the world. phonk.c owns the switch between
+// this and the block's own phonk tracks; the studio owns the sequencer, so it ticks it when asked.
+void studio_radio_start(void) { if (booted) transport(1); }
+void studio_radio_stop(void) { if (booted) transport(0); }
+void studio_radio_tick(void)
+{
+    if (!playing) return;
+    seq_frame(); keys_env();
+    if (bass_stop > 0 && --bass_stop == 0) snd_stop(7);
+    if (mel_stop > 0 && --mel_stop == 0) snd_stop(9);
 }

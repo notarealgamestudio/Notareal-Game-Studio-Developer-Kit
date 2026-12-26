@@ -202,6 +202,19 @@ int world_exit_pos(int d, int i, float *x, float *z);   // where exit i of distr
 void world_car_save(u8 out[STREET_SAVE_BYTES]);         // the pickup's spot and heading in the save block (world.c)
 void world_car_load(const u8 in[STREET_SAVE_BYTES]);
 void studio_run(u16 *sub, int player);   // the Crypt Studio behind the red door in Smokey City (studio.c)
+/* the studio sound bank shared with the block soundtrack, and the street radio (studio.c, phonk.c) */
+void studio_boot(void);
+const int8_t *studio_drum(int id, int *len_out);
+const int8_t *studio_key(int i);
+int studio_note_hz(int midi);
+const uint8_t *studio_kit_snd(int kit);
+const char *studio_track_name(void);
+void studio_radio_start(void);
+void studio_radio_stop(void);
+void studio_radio_tick(void);
+void phonk_tick(void);
+void phonk_radio(int on);
+int phonk_radio_on(void);
 void interior_run(u16 *sub, int player);
 void story_run(u16 *sub, int player);
 void house_run(u16 *sub, int player);

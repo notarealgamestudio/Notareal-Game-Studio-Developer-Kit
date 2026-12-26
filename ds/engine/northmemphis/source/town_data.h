@@ -171,9 +171,9 @@ static const NpcDef N_WR[] = {
 // ---------------------------------------------------------------- the four districts
 static const District DIST[NDIST] = {
     { "SMOKEY CITY", 0, B_HW, N_(B_HW), E_HW, N_(E_HW), N_HW, N_(N_HW), { 6, 5, 13 }, 1, 0, 18 },
-    { "FRAYSER", 5, B_CA, N_(B_CA), E_CA, N_(E_CA), N_CA, N_(N_CA), { 8, 4, 12 }, 1, 0, 40 },
-    { "RALEIGH", 1, B_OM, N_(B_OM), E_OM, N_(E_OM), N_OM, N_(N_OM), { 10, 5, 10 }, 1, 0, -30 },
-    { "HYDE PARK", 5, B_WR, N_(B_WR), E_WR, N_(E_WR), N_WR, N_(N_WR), { 3, 5, 11 }, 1, 0, -28 },
+    { "FRAYSER", 5, B_CA, N_(B_CA), E_CA, N_(E_CA), N_CA, N_(N_CA), { 8, 4, 12 }, 2, 0, 40 },
+    { "RALEIGH", 1, B_OM, N_(B_OM), E_OM, N_(E_OM), N_OM, N_(N_OM), { 10, 5, 10 }, 3, 0, -30 },
+    { "HYDE PARK", 5, B_WR, N_(B_WR), E_WR, N_(E_WR), N_WR, N_(N_WR), { 3, 5, 11 }, 4, 0, -28 },
 };
 
 // ---------------------------------------------------------------- ground spots used by the world code that still refers

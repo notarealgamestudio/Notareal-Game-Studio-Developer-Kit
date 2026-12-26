@@ -994,3 +994,34 @@ music or movie files):
   1 drag), rooftop (9-node ring, y 2800, 4 switches, 7 speed tiles + 1 hint); 11 switches 3+4+4 all required.
 - Checks: host test 327 pass 0 fail; tools --check OK. Not verified on PSX/emulator; board origins for
   non-start maps and tile kinds 6/7/8 handlers still open.
+
+## 37. 2026-12-26 — Real fork and branch choice in the course engine (stage 4 and stage 6 alternate routes)
+
+- Engine: `br_t` branches in `part_t`; route state (`route`, `phase0`, `fork_us`); `cur_s()`, `track_at_r()`,
+  `track_pos_r()`, `track_y_r()`, `ground_y_r()`, `wrap_r()`, `sdiff_r()` make every track lookup route aware.
+  A branch is an open course from `fork_s` to `join_s` on the main loop; the player picks it at the fork by
+  steering to its side (`side` +1 left, -1 right; `FORK_SIDE` 50 units). At the branch end the main phase is
+  set from the join, so the lap continues without a jump. Switches and floor tiles carry a `route` number
+  (0 main, k+1 branch k); dominoes store their route; the intruder and its patrol stay on the main loop; the
+  cutscene camera and painter use each switch/tile's own route.
+- Stage 4 JSON: two decoded branches from the graph: PARK CORNER CUT (fork node 1, branch 5-6-7 -> join node 8,
+  1760 units) with optional KITE FLY (s 900, route 1), and RAISED DECK LOOP (fork node 22, branch
+  23-69-70-75-48-49-50-51-53-54-55 -> join node 40, 7936 units, decoded heights 450/300/0) with optional
+  FIRE HYDRANT (s 3500, route 2). Main loop keeps 7 switches (5 required, 2 optional). Required flags for
+  BENCH SLIDE (optional) and BALLOON POP (required) swapped so a clear needs the last main switch and the
+  bot fires all 9 tricks. Main tiles stay on the main loop.
+- Stage 6 JSON: sewer main loop is now the decoded 9-node ring (7264 units, nodes 0..8) with the south tail
+  as branch SEWER TAIL (fork node 3, branch 9-10-11-12-13-14 -> join node 5, 8000 units, world y -950); its 3
+  switches and 2 recover tiles sit on the main ring outside the skipped stretch; intruder 3600..6000. Street
+  has no fork (4 nodes). Rooftop keeps the outer ring (7776 units) and adds branch ROOFTOP INNER (fork node
+  10/0, branch 3-5-6-7-8-9 -> join node 11, 4288 units, decoded heights 2800..3300); 2 switches stay on the
+  main ring (TV AERIAL, WATER TOWER) and 2 move to the branch (LAUNDRY LINE, SKYLIGHT), still 4 required.
+- Tools: `make_track.py` accepts `"branches"` (open track `TnBk_*`, `FORK_S`, `JOIN_S`, fillet_open,
+  resample_open); `stage_data.py` validates branches (points, side, heights, own tricks/tiles, totals) and
+  emits `br_t` tables and route-tagged switches/tiles; `tracks.h`/`stages.h` regenerated.
+- Tests: host bot tracks the route, keys off branch switches and avoids a fork side it does not want. New
+  host checks: branch counts and fork/join/len values against the decoded lane grids, route tags of the
+  branch switches, steering off the side stays on the main loop, steering to the side enters the stage 4
+  corner cut and raised deck loop, the stage 6 sewer tail and rooftop inner route (climbing above 2950 at
+  the roof deck), alternate course is apart from the main line, and every branch rejoins at its join.
+  `node ds/tests/test_domino2.js` 343 pass 0 fail. Not verified on PSX/emulator; no disc rebuild here.

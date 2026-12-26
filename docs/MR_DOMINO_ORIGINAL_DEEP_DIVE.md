@@ -71,9 +71,10 @@ Other stage facts:
 - Chaining a trick into the next switch through a **Hint Tile** pays a multiplied bonus; a
   one-push full combo is the designed high-score route.
 
-See `docs/MR_DOMINO_STAGES_4_6_DEEP_DIVE.md` (26 Dec 2026) for the full study of stage 4 (open park,
-5 required + 4 optional switches, prop cues, branch rail) and stage 6 (three sub-stages stacked in one
-town model, tile kinds 6/7/8).
+See `docs/MR_DOMINO_STAGES_4_6_DEEP_DIVE.md` (26 Dec 2026, re-decoded after the owner sent the disc) for the
+full study of stage 4 (open park, 5 required + 4 optional switches, prop cues, 81-node branch rail with 7
+forks) and stage 6 (three sub-stages in one town model: sewer, street and rooftop, each with its own start
+and lane grid; 11 switches 3+4+4; tile kinds 6/7/8).
 
 ### 2.1 Rank ladder and thresholds (decoded from the ROM)
 

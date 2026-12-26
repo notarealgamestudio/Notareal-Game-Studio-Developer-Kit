@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Top-down map of a stage's real floor geometry and scenery (owner-disc assets, local only).
 
-    python3 tools/stage_map.py <stage 1-6> [--out map.png]
+    python3 tools/stage_map.py <stage 1-6> [--out map.png] [--lanes overlay.json]
 
 Reads build_assets_local/floorN.bin (packed C0n.TMD floor objects, world Y up) and stages/stageNN.json
 (scenery prop list decoded from STAGEnn.BIN).  Draws every upward-facing floor prim as a filled
 triangle coloured by its height band, then marks the scenery props (red) and the start point of the
-loop (green).  Stage 6 is drawn as its height layers (sewer, street, rooftop levels).  Needs no disc
+loop (green).  Stage 6 is drawn as its height layers (sewer, street, rooftop levels).  With --lanes
+the tool also draws the original's real lane grid from an `overlay_dis.py --json` dump: white dots
+are lane nodes, orange dots are branch nodes (a fork), cyan lines are `next` links and magenta lines
+are `branch` links; stage 6 draws one grid per layer (sewer, street, rooftop).  Needs no disc
 files; the floor bins come from tools/export_assets.py.  Writes a PNG (no PIL needed).
 """
 import json, os, struct, sys, zlib
@@ -86,7 +89,38 @@ def rect(px, w, h, cx, cy, col, r=2):
             px[i], px[i + 1], px[i + 2] = col
 
 
-def draw(n, out, layer=None):
+def line(px, w, h, a, b, col):
+    steps = max(abs(b[0] - a[0]), abs(b[1] - a[1]), 1)
+    for k in range(steps + 1):
+        xx = a[0] + (b[0] - a[0]) * k // steps
+        zz = a[1] + (b[1] - a[1]) * k // steps
+        if 0 <= xx < w and 0 <= zz < h:
+            i = (zz * w + xx) * 3
+            px[i], px[i + 1], px[i + 2] = col
+
+
+def draw_lanes(px, w, h, x0, z0, S, g, start):
+    nodes = g.get('nodes') or []
+    def pt(i):
+        nd = nodes[i]
+        return int((nd['x'] - x0) * S), int((nd['z'] - z0) * S)
+    for i, nd in enumerate(nodes):
+        a = pt(i)
+        for key, col in (('next', (90, 200, 255)), ('branch', (255, 80, 220))):
+            j = nd.get(key, -1)
+            if 0 <= j < len(nodes):
+                line(px, w, h, a, pt(j), col)
+    for i, nd in enumerate(nodes):
+        a = pt(i)
+        if nd.get('branch', -1) >= 0:
+            rect(px, w, h, a[0], a[1], (255, 160, 40), 3)      # fork node
+        else:
+            rect(px, w, h, a[0], a[1], (240, 240, 240), 2)
+    if start:
+        rect(px, w, h, int((start['x'] - x0) * S), int((start['z'] - z0) * S), (40, 220, 80), 4)
+
+
+def draw(n, out, layer=None, lanes=None):
     layers = layer
     S = 0.045
     objs = parse_floor(os.path.join(ASSETS, 'floor.bin' if n == 1 else 'floor%d.bin' % n))
@@ -122,21 +156,28 @@ def draw(n, out, layer=None):
             if not (layers[1] - 250 <= wy <= layers[2]):
                 continue
         rect(px, w, h, int((s['x'] - x0) * S), int((s['z'] - z0) * S), (220, 50, 50), 1)
-    pts = st['loop'].get('points')
-    if pts:
-        sx, sz = pts[0][0], pts[0][1]
-        rect(px, w, h, int((sx - x0) * S), int((sz - z0) * S), (40, 220, 80), 3)
-    if 'loop' in st and st['loop'].get('kind') == 'waypoints':
-        wp = st['loop']['points']
-        for i in range(len(wp) - 1):
-            ax, az = int((wp[i][0] - x0) * S), int((wp[i][1] - z0) * S)
-            bx, bz = int((wp[i + 1][0] - x0) * S), int((wp[i + 1][1] - z0) * S)
-            steps = max(abs(bx - ax), abs(bz - az), 1)
-            for k in range(steps + 1):
-                xx = ax + (bx - ax) * k // steps; zz = az + (bz - az) * k // steps
-                if 0 <= xx < w and 0 <= zz < h:
-                    i = (zz * w + xx) * 3
-                    px[i], px[i + 1], px[i + 2] = (80, 200, 255)
+    if lanes is not None:
+        grids = lanes.get('grids') or []
+        starts = lanes.get('starts') or []
+        gi = {'sewer': 0, 'street': 1, 'rooftop': 2}.get(layers[0]) if layers is not None else 0
+        if gi is not None and gi < len(grids):
+            draw_lanes(px, w, h, x0, z0, S, grids[gi], starts[gi] if gi < len(starts) else None)
+    else:
+        pts = st['loop'].get('points')
+        if pts:
+            sx, sz = pts[0][0], pts[0][1]
+            rect(px, w, h, int((sx - x0) * S), int((sz - z0) * S), (40, 220, 80), 3)
+        if 'loop' in st and st['loop'].get('kind') == 'waypoints':
+            wp = st['loop']['points']
+            for i in range(len(wp) - 1):
+                ax, az = int((wp[i][0] - x0) * S), int((wp[i][1] - z0) * S)
+                bx, bz = int((wp[i + 1][0] - x0) * S), int((wp[i + 1][1] - z0) * S)
+                steps = max(abs(bx - ax), abs(bz - az), 1)
+                for k in range(steps + 1):
+                    xx = ax + (bx - ax) * k // steps; zz = az + (bz - az) * k // steps
+                    if 0 <= xx < w and 0 <= zz < h:
+                        i = (zz * w + xx) * 3
+                        px[i], px[i + 1], px[i + 2] = (80, 200, 255)
     png(out, w, h, px)
     print('wrote %s %dx%d  objs %d  scenery %d  x[%d..%d] z[%d..%d]' % (out, w, h, len(objs), len(sc), x0, x1, z0, z1))
 
@@ -144,12 +185,15 @@ def draw(n, out, layer=None):
 def main():
     n = int(sys.argv[1])
     out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '/tmp/stage%d_map.png' % n
+    lanes = None
+    if '--lanes' in sys.argv:
+        lanes = json.load(open(sys.argv[sys.argv.index('--lanes') + 1]))
     if n == 6:
         # four height layers of the one town model: sewer (below), street, terrace, upper rooftop
         for name, lo, hi in (('sewer', -2000, -300), ('street', -300, 1000), ('terrace', 1000, 2700), ('rooftop', 2700, 5000)):
-            draw(n, out.replace('.png', '_%s.png' % name), layer=(name, lo, hi))
+            draw(n, out.replace('.png', '_%s.png' % name), layer=(name, lo, hi), lanes=lanes)
         return
-    draw(n, out)
+    draw(n, out, lanes=lanes)
 
 
 if __name__ == '__main__':

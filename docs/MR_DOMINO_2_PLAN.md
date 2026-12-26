@@ -942,3 +942,39 @@ music or movie files):
   `stage_data.py --check` OK.
 - Not verified: the tiles on screen (no PSX build run), the meaning of `0x3ff4`/`0x3ffc` (read as chain points),
   whether 3/14/15 are the manual's Reset/Recover/Hint tiles, STAGE06 tile values 6/7/8.
+
+## 35. 2026-12-26 — Stage 4 and stage 6 overlay re-decode from the owner's disc (deep dive follow-up)
+
+- The owner sent the original US disc (`No One Can Stop Mr. Domino (USA) (Track 1).bin`, 220 MB, from
+  Google Drive) after the stage 4/6 deep dive. `STAGE04.BIN` and `STAGE06.BIN` are re-decoded with
+  `tools/overlay_dis.py` (owner-disc files stay out of git; the dumps are in `build_assets_local/`).
+- `tools/overlay_dis.py`: new `starts()` (all start calls), `grids()` (all settings blocks + lane grids +
+  anchors), `--grid`; `report()` carries `starts` and `grids`; duplicate calls of the same start/settings block
+  (stage 4 calls them twice/three times from re-used init paths) are merged; `check()` checks every grid and
+  every start. Board cell -> world is stage-aware: stage 1 uses the measured `BOARD_ORIGINS`, any other stage
+  derives the origin of each start board from its start cell (`X0 = x - 100*col`, `Z0 = z + 100*row`); the
+  old code applied stage 1 origins to equal map numbers of stages 4/6 (wrong `world` points, now gone).
+  Overlay Y is Y-down for lane nodes, anchors, props and starts (world y = -overlay y).
+- Stage 4 decoded: 81 lane nodes, one main 38-node cycle following `next`, 7 fork nodes (1, 18, 22, 42, 51,
+  62, 69). The big branch at 18 drops to overlay y -450 (world +450, raised deck), runs through 20-22-69-70-75
+  and rejoins at 48, or continues 24..29-30..40-0 (whole south-west outer loop); 42 has a west bypass
+  44-76..80-51; 1 and 62 have equal-length corner variants; 51/69 link to the outer loop. 9 switches with
+  score stubs in table order: (5,1,0) 100, (5,11,1) 110, (8,2,2) 120, (10,12,16) 130, (2,1,2) 150,
+  (11,21,2) 170, (12,2,1) 200, (3,7,1) 250, (14,20,0) 300 (tile 9/10/18/25/0/26/36/35/40). Start
+  (-3150,0,850) map 4 (1,30) gives board 4 origin (-3250, 3850).
+- Stage 6 decoded: 3 sub-stages in play order, each with a start, settings block and lane grid:
+  6-1 sewer start (950,1000,-450) overlay = world (950,-1000,-450) map 0 (2,11), grid 15 nodes / 6 anchors,
+  fork 2 to tail 9..14; 6-2 street start (-850,0,-1350) map 10 (8,2), grid 4 nodes / 4 anchors (square
+  +-1400); 6-3 rooftop start (-50,-2800,-950) overlay = world (-50,2800,-950) map 20 (12,2), grid 16 nodes /
+  7 anchors, forks 3 and 10. 11 switches 3+4+4 by part (maps 1-3, 10-13, 21-23). 11 tile cells: kind 8 x2 on
+  board 4 (sewer tail), kind 14 x1 on board 12 (street), kind 6 x7 on boards 20-23 and kind 7 x1 on board 23
+  (rooftop). (Earlier note "12 cells, 6/7/8 only" was wrong.)
+- `tools/stage_map.py --lanes <overlay_json>` draws the real lane grid over the floor map (white node, orange
+  fork, cyan `next`, magenta `branch`, green start; stage 6 one grid per layer). New maps:
+  `shots/domino_stage4_lane_map.png`, `shots/domino_stage6_lane_{sewer,street,rooftop}.png`.
+- `docs/MR_DOMINO_STAGES_4_6_DEEP_DIVE.md` updated with the re-decoded facts and corrected stage 4 height
+  shares (low channel world y -50..-40 ~13 %, path ~49 %, raised terrace ~15 %, upper deck y 400..450 ~13 %).
+- Checks: `node ds/tests/test_domino2.js` 324 pass 0 fail (runs `overlay_dis.py --selftest`);
+  `overlay_dis.py --selftest` OK; `--check` OK for STAGE01..06.BIN from the disc; `stage_data.py --check`,
+  `make_track.py --check` OK. No engine code changed. Open: which 4 stage 4 switches are optional, board
+  origins for non-start maps, tile kinds 6/7/8 handlers.

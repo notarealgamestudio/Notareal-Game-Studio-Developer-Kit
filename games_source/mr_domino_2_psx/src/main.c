@@ -229,7 +229,8 @@ typedef struct {
     int pdom, ppad, gside;                          /* props: domino, trick pad, and how far the gadget prop stands to the side */
     int supply0;                                    /* dominoes he starts the stage with */
     int dom_dy;                                     /* height offset of the domino prop (its model may start above/below its origin) */
-    const scen_t *scen; int nscen;                  /* static scenery from the stage overlay: prop list with world positions */
+    const scen_t *scen; int nscen;                  /* static scenery from the stage overlay: prop list with world positions (Y up) */
+    int lane;                                       /* half width Dom can steer to either side of the centre line (LAT_MAX when the JSON has no lane) */
 } stage_t;
 #include "stages.h"
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
@@ -734,7 +735,8 @@ static void update_run(void) {
     ps16 += spd;
     int ps = wrap_s(PS);
     if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
-    if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
+    { int lm = STAGES[stage].lane > 0 && STAGES[stage].lane < LAT_MAX ? STAGES[stage].lane : LAT_MAX;
+      if (plat > lm) plat = lm; if (plat < -lm) plat = -lm; }
     /* the intruder patrols its stretch of lane; running into it makes Dom stumble (no death) */
     {
         const obs_def_t *od = &OBS[stage];
@@ -761,8 +763,12 @@ static void update_run(void) {
     else { if (++pt_speed >= 16) { pt_speed = 0; if (score > 0) score--; } }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one) */
     if (lay_held()) {
-        int last = ndom ? dom[ndom - 1].us : -9999;
-        if (PS - last >= SPACING) place_domino();
+        /* dominoes stand SPACING world units apart behind him (world distance, not course distance: at the edge of a
+         * turn the outside of the lane is longer than the centre line, and a course-distance gap would break the line) */
+        int lx, lz, la, place = 1;
+        if (ndom) { track_pos(PS, plat, &lx, &lz, &la); int dx = lx - dom[ndom - 1].x, dz = lz - dom[ndom - 1].z;
+                    place = dx * dx + dz * dz >= SPACING * SPACING && PS > dom[ndom - 1].us; }
+        if (place) place_domino();
         if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES!", 40);
     }
     if (++ptick >= 3) { ptick = 0; pframe++; }
@@ -1183,7 +1189,9 @@ static void draw_world(void) {
         }
         int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
         int gx, gz, ga; track_pos(gad[g].s + 40, glat, &gx, &gz, &ga);
-        set_object(gx, ground_y(gad[g].s + 40, glat) + 50 + hop, gz, spin, spin / 2); draw_obj(&propO[gad[g].prop], 0, 0);
+        const OBJ *gp = &propO[gad[g].prop];
+        int glift = 0; for (int k = 0; k < gp->h->nv; k++) if (gp->v[k].vy < glift) glift = gp->v[k].vy;   /* rest the model's base on the floor */
+        set_object(gx, ground_y(gad[g].s + 40, glat) - glift + hop, gz, spin, spin / 2); draw_obj(gp, 0, 0);
     }
     /* the stage's intruder (jama): the stage's domino prop, bouncing along its stretch of lane */
     {
@@ -1191,8 +1199,10 @@ static void draw_world(void) {
         track_pos(os, od->lat, &ox, &oz, &oa);
         if (visible(ox, oz, 200)) {
             int hop = (SIN((frame_no & 63) * 64) * 40) >> 12; if (hop < 0) hop = -hop;
-            set_object(ox, ground_y(os, od->lat) + 40 + hop, oz, (frame_no * 90) & 4095, (frame_no * 45) & 4095);
-            draw_obj(&propO[STAGES[stage].pdom], 0, 0);
+            const OBJ *op = &propO[STAGES[stage].pdom]; int olift = 0;
+            for (int k = 0; k < op->h->nv; k++) if (op->v[k].vy < olift) olift = op->v[k].vy;
+            set_object(ox, ground_y(os, od->lat) - olift + hop, oz, (frame_no * 90) & 4095, (frame_no * 45) & 4095);
+            draw_obj(op, 0, 0);
         }
     }
     /* stage floor tiles: recover = white, reset = yellow, accel = flashing blue, decel = flashing red, hint = cyan,
@@ -1674,6 +1684,7 @@ static void game_frame(void) {
         flip();
         return;
     }
+    setRGB0(&db[dba].draw, 34, 22, 14);     /* the 3D stages clear to the dark room void (the front end left the mat tan) */
     {
         int fs = PS;
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].us;
@@ -1685,8 +1696,12 @@ static void game_frame(void) {
             int cx, cz, ca; track_pos(cs, cl, &cx, &cz, &ca);
             set_camera(cx, ground_y(gad[g].s, gad[g].lat) + 500, cz, ca);
         } else {
-            int cx, cz, ca; track_pos(fs - 860, plat * 6 / 10, &cx, &cz, &ca);
-            set_camera(cx, ground_y(fs - 860, 0) + 600, cz, ca);
+            /* chase camera: right behind Dom along his own heading, so he stays in the middle of the view and the view turns
+             * the moment his course turns (the old one sat 860 units back along the track and lost him at every bend) */
+            int wx, wz, wa; track_pos(fs, plat, &wx, &wz, &wa);
+            int cx, cz, ca; track_pos(fs, plat * 6 / 10, &cx, &cz, &ca);
+            (void)wx; (void)wz;
+            set_camera(cx - ((COS(wa) * 680) >> 12), py + 520, cz - ((SIN(wa) * 680) >> 12), wa);
         }
     }
     draw_world();

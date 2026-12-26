@@ -83,3 +83,18 @@ Owner report after playing FB-11: "the frame rate makes it unplayable", "the cha
 ROM: `ds/artifacts/friendship_bracelets/friendship_bracelets.nds` 519,044 B (BlocksDS). Screens: `fb12_creator.png`, `fb12_creator_turn.png`, `fb12_town.png`, `fb12_npc_{home,park,hall,north}.png`. Checks: `ds/tests/test_friendship.js` 82/82, `ds/tests/test_friendship_live.js` 39/39 (`test_kit.js` needs `pngjs` in `ds/tools/node_modules`, not installed; no kit/editor file changed except the `nrknowledge.js` data entries).
 
 Limits / not verified: sound by ear, real RG DS Plus / DraStic hardware, real-time hardware FPS, chip save. The headless emulator (py-desmume 0.9.12 soft rasterizer, 4 worker threads) sometimes deadlocks on some camera views with one `rasterizer rendering at x=495! oops!` line; the same build and view passed on retry (emulator bug, the DS clips in hardware). NPC faces are small at the 7.5 m camera; they read best in the creator and close-ups.
+
+## 7. Status at 2026-12-26 (fourth session, Freebuff) — FB-13: sampled hyperpop / lo-fi bedroom pop soundtrack, touch/audio split, new pack
+
+Owner report after playing "Friendship Bracelets": the touch controls still changed the audio and the music was still not hyperpop / lo-fi bedroom pop.
+
+| Item | State | Evidence / limit |
+|---|---|---|
+| Stale ROM (why "nothing was fixed") | fixed | The downloads folder and the 15 and 24 December packs all held the old 12 December `bracelet` ROM (252,804 B, md5 `cc3f3abd5311b2206566b0a218fafdeb`) with the touch bug and the old beep tune; FB-11 and FB-12 were never delivered. Now delivered: FB-13 525,188 B md5 `4ded1b48619c75b3d2d72d0ab62275e0` in `ds/artifacts/friendship_bracelets/`, `downloads/ROMs_2026-12-12/roms/NDS/` and `downloads/Notareal_ROMs_all_updated_2026-12-26.zip` (`ROMs_2026-12-26/roms/NDS/Friendship Bracelets.nds`). |
+| Soundtrack | in ROM | `source/music.c`: boot-rendered 8-bit PCM at 22050 Hz - drums (soft/pop kick, soft snare, clap, muffled/bright hats, open hat, rim, shaker, bell, vinyl crackle loop), five loop waves (KEYS, PAD, SAW, VOX, SUB), 32-step A/B patterns with swing, 8 songs by district name. Lo-fi bedroom pop: TOWN SQUARE 84 BPM, GALLERIES 76, SEASIDE 96, HISTORY QUARTER 72, GEM ROW 100. Hyperpop: SHOPPING STREET 150, BOUTIQUES 156, MALL HALL 160. Title plays the town song. Old PSG music block in `gfx.c` removed. Not heard (headless, volume 0). |
+| Touch vs audio | fixed | Music uses sample channels 0-10; SFX use sample 11/15, PSG 12-13 and noise 14. Headless probe: taps in title and town send no PSG, noise or effect commands; all 8 songs still play drums, bass, chords, lead and arp. |
+| FB-12 items | included | Frame rate, distinct faces and people (see section 6) are in this ROM. |
+
+ROM: `ds/artifacts/friendship_bracelets/friendship_bracelets.nds` 525,188 B, md5 `4ded1b48619c75b3d2d72d0ab62275e0`. Screens: `fb13_title.png`, `fb13_creator.png`, `fb13_town.png`. Checks: `/tmp/fb_music_test.py` `FB MUSIC TEST OK` (21 PASS), `ds/tests/test_friendship.js` 82/82, `ds/tests/test_friendship_live.js` 39/39.
+
+Limits / not verified: sound by ear (headless DeSmuME at volume 0), real RG DS Plus / DraStic touch and audio, mix balance music vs SFX.

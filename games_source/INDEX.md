@@ -9,7 +9,7 @@ Where each game's final source lives. Built ROMs are in `releases/NOTAREAL_ROMS.
 | Goodwill | SNES | `games_source/goodwill_snes` (forked from the Super Moonlight Holler engine) | 65816 asm + SPC700 |
 | Hounds: Reloaded | SNES | `games_source/hounds_reloaded_snes` | own 65816/SPC700 assembler in `tools/`, own test emulator in `emu/` |
 | Super Moonlight Holler | SNES | `games_source/super_moonlight_holler_snes` (v3.1) and the owner's original in `snes/games/super_moonlight_holler` | 65816 asm + SPC700 |
-| Domino Run (earlier attempt that departed from the original; Mr. Domino 2 is to be a fan sequel that looks like the original) | PSX | `games_source/domino_run_psx` | PSn00bSDK |
+| No One Can Stop Mr. Domino 2 (built on the Domino Run engine since 2026-12-24; the plan is `docs/MR_DOMINO_2_PLAN.md`) | PSX | `games_source/domino_run_psx` (artifacts in `ds/artifacts/mr_domino_2/`) | PSn00bSDK |
 | Lakewood Run | GB/GBC/GBA/NES/SNES | `ds/artifacts/lakewood_run/source`, `mini/` | see `mini/` |
 | ICW wrestling | DS | `ds/icw_source`, `ds/engine/wrestling` | BlocksDS |
 | Tony Soprano Pro Skater | DS, N64 | `ds/engine/skate3d`, `ds/engine/skate64`, built by `ds/tools/build_soprano.js` | BlocksDS, libdragon |

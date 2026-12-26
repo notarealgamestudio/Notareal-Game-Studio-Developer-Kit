@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export OWNER-DISC assets for Mr. Domino 2 (personal fan project) into build_assets_local/.
-Usage: export_assets.py <extracted disc dir containing CHARA/ STAGE01/ STAGE13/>
+Usage: export_assets.py <extracted disc dir containing CHARA/ STAGE01/ STAGE02/ STAGE03/ STAGE13/>
 Uses ds/tools/psx_rip (tmd.py, dmn.py). Output is never committed (see .gitignore)."""
 import sys,os,struct
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -8,9 +8,40 @@ sys.path.insert(0,os.path.join(HERE,'..','..','..','ds','tools','psx_rip'))
 from tmd import parse_tmd
 import dmn
 disc=sys.argv[1];out=os.path.join(HERE,'..','build_assets_local');os.makedirs(out,exist_ok=True)
-def pack_objs(objs):
+import math
+# light for lit textured props (the original shades them with GTE lighting; white-CLUT props such as the stage 1
+# chess pieces are otherwise flat white).  Measured from the original's screenshots (stage 1, red/white board,
+# /tmp/origshots2/shot_11450.raw): the white pawn's base shows three faces whose normals are known from its model
+# (STAGE01/C01.TMD models 4-7: the plinth has a flat top ring and 45 degree chamfers):
+#   top ring     n=(0, 1, 0)           reads (189,155,153) in the screenshot
+#   west chamfer n=(-0.894, 0.447, 0)  reads (144,118,116)
+#   south chamfer n=(0, 0.894, -0.447) reads (164,139,139)
+# Fitted to those three faces: shade = amb + dif * |N.L| in rgb units where 128 = full texture (the render pixel is
+# 248 * rgb / 128), with amb 46, dif 59, direction (-0.115, 0.927, 0.357) (from above, a little to the west and
+# toward the camera) and the pink material tint (0.975, 0.80, 0.79) of the pieces.  This makes a +Y face render
+# (189,155,153) and the two chamfers (144,118,116) and (160,132,130).  World Y is up.
+_LX, _LY, _LZ = -0.115, 0.927, 0.357
+_LN = math.sqrt(_LX * _LX + _LY * _LY + _LZ * _LZ); _LX, _LY, _LZ = _LX / _LN, _LY / _LN, _LZ / _LN
+_SH_AMB, _SH_DIF = 46, 59
+_SH_TINT = (0.975, 0.80, 0.79)   # the stage 1 board pieces; (1,1,1) = neutral
+
+def prim_shade(v, p, tint=_SH_TINT):
+    """flat shade of a lit textured prim from its face normal (two-sided): rgb = tint * (amb + dif * |N.L|),
+    clamped to 127 (128 = full texture; higher values clip to white on the PSX)"""
+    a, b, c = v[p['idx'][0]], v[p['idx'][1]], v[p['idx'][2]]
+    ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    wx, wy, wz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+    nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
+    l = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if l < 1e-9: return (127, 127, 127)
+    d = abs((nx * _LX + ny * _LY + nz * _LZ) / l)
+    s = _SH_AMB + _SH_DIF * d
+    return tuple(max(0, min(127, int(t * s + 0.5))) for t in tint)
+
+def pack_objs(objs, shade=False, tint=(1.0, 1.0, 1.0)):
     """model.bin: u32 nobj, per obj: u16 nv,u16 np, s16 cx,cy,cz,r, verts s16[4]*nv, prims 28B*np
-    prim: u8 quad,u8 tex,u16 idx[4],u8 uv[8],u16 tsb,u16 clut,u8 rgb[3],u8 pad (=28 bytes)"""
+    prim: u8 quad,u8 tex,u16 idx[4],u8 uv[8],u16 tsb,u16 clut,u8 rgb[3],u8 pad (=28 bytes)
+    shade=True (props files): lit textured prims get rgb = their flat shade instead of neutral 128"""
     b=struct.pack('<I',len(objs))
     for o in objs:
         v=o['verts'];nv=len(v)
@@ -18,17 +49,18 @@ def pack_objs(objs):
             mn=[min(a[k] for a in v) for k in range(3)];mx=[max(a[k] for a in v) for k in range(3)]
             c=[(mn[k]+mx[k])//2 for k in range(3)];c[1]=-c[1];r=int(max(((a[0]-c[0])**2+(a[1]-c[1])**2+(a[2]-c[2])**2)**.5 for a in v))+1
         else: c=[0,0,0];r=1
+        if r>32767: r=32767       # stage 4's flag pole cap floats at y=20000: its culling radius would not fit s16
         b+=struct.pack('<HH4h',nv,len(o['prims']),*c,r)
         for a in v: b+=struct.pack('<4h',a[0],-a[1],a[2],0)   # world Y up (the camera matrix is the matching mirrored one)
         for p in o['prims']:
             idx=(p['idx']+[p['idx'][-1]]*4)[:4];uv=[x for q in p['uv'] for x in q]+[0]*8;uv=uv[:8]
             rgb=list(p['rgb'][0]) if p['rgb'] else [128,128,128]
-            if p['tex'] and p['lit']: rgb=[128,128,128]
+            if p['tex'] and p['lit']: rgb=list(prim_shade(v, p, tint)) if shade else [128,128,128]
             b+=struct.pack('<BB4H8BHH3B3x',int(p['quad']),int(p['tex']),*idx,*uv,p['tsb'] or 0,p['clut'] or 0,*rgb)
     return b
 def rd(p): return open(os.path.join(disc,p),'rb').read()
-open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD'))))
-open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD'))))
+open(os.path.join(out,'floor.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/C01.TMD')), shade=True, tint=_SH_TINT))
+open(os.path.join(out,'props.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE01/O01.TMD')), shade=True))
 c13=rd('STAGE13/C13.TMD');n=struct.unpack('<I',c13[:4])[0];offs=list(struct.unpack('<%dI'%n,c13[4:4+4*n]))+[len(c13)]
 open(os.path.join(out,'chars.bin'),'wb').write(pack_objs([parse_tmd(c13[offs[i]:offs[i+1]])[0] for i in range(5)]))
 # animation: for DOMINO0k.DMN, chunks with 90-vertex frames -> anim_k.bin: u16 nclips; per clip u16 nframes; frames s16[3]*90
@@ -48,6 +80,37 @@ for k in range(1,6):
 for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1305.TH4')):
     open(os.path.join(out,name+'.bin'),'wb').write(rd(src))
 print('ok',os.listdir(out))
+
+# stage 2 (the snack and candy shop): floor tiles, props, 5 texture pages + the y256 page, palette
+open(os.path.join(out,'floor2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/C02.TMD')), shade=True))
+open(os.path.join(out,'props2.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE02/O02.TMD')), shade=True))
+for k in range(5):
+    open(os.path.join(out,'s2_%d.bin'%k),'wb').write(rd('STAGE02/B020%d.TH4'%k))
+open(os.path.join(out,'s2_y256.bin'),'wb').write(rd('STAGE02/B0209.TH4'))
+open(os.path.join(out,'pal2.bin'),'wb').write(rd('STAGE02/PALET02.BIN'))
+print('stage 2 ok')
+
+# stage 3 (grandpa's house): floor tiles, props, 5 texture pages + the y256 page, palette
+open(os.path.join(out,'floor3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/C03.TMD')), shade=True))
+open(os.path.join(out,'props3.bin'),'wb').write(pack_objs(parse_tmd(rd('STAGE03/O03.TMD')), shade=True))
+for k in range(5):
+    open(os.path.join(out,'s3_%d.bin'%k),'wb').write(rd('STAGE03/B030%d.TH4'%k))
+open(os.path.join(out,'s3_y256.bin'),'wb').write(rd('STAGE03/B0309.TH4'))
+open(os.path.join(out,'pal3.bin'),'wb').write(rd('STAGE03/PALET03.BIN'))
+print('stage 3 ok')
+
+# stages 4-6 (the park, the amusement park, the town): floor tiles, props, texture pages + y256 page, palette
+# (stage 6 has four texture pages: B0600..B0603)
+for n, d in ((4, 'STAGE04'), (5, 'STAGE05'), (6, 'STAGE06')):
+    open(os.path.join(out, 'floor%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/C0%d.TMD' % n)), shade=True))
+    open(os.path.join(out, 'props%d.bin' % n), 'wb').write(pack_objs(parse_tmd(rd(d + '/O0%d.TMD' % n)), shade=True))
+    for k in range(5):
+        fn = d + '/B0%d%02d.TH4' % (n, k)
+        if os.path.exists(os.path.join(disc, fn)):
+            open(os.path.join(out, 's%d_%d.bin' % (n, k)), 'wb').write(rd(fn))
+    open(os.path.join(out, 's%d_y256.bin' % n), 'wb').write(rd(d + '/B0%d09.TH4' % n))
+    open(os.path.join(out, 'pal%d.bin' % n), 'wb').write(rd(d + '/PALET0%d.BIN' % n))
+print('stages 4-6 ok')
 
 # floor height grid for stage 1 (50-unit cells, s16 height, -32768 = no floor)
 def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):
@@ -72,3 +135,17 @@ def heights(tmd,X0=-2400,Z0=-3900,C=50,NX=113,NZ=144):
     return struct.pack('<4h',X0,Z0,C,NX)+struct.pack('<h',NZ)+b''.join(struct.pack('<%dh'%NX,*r) for r in H)
 open(os.path.join(out,'heights.bin'),'wb').write(heights(rd('STAGE01/C01.TMD')))
 print('heights ok')
+
+# the NOTAREAL splash (our own logo art, shown first as the studio rule says): made by the Domino Run asset tool
+import subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    subprocess.run([sys.executable, os.path.join(HERE, '..', '..', 'domino_run_psx', 'tools', 'make_assets.py'), out], check=True)
+    import shutil
+    shutil.move(os.path.join(out, 'splash.raw'), os.path.join(out, 'splash.bin'))   # CMakeLists wants <name>.bin
+    print('splash ok', os.path.exists(os.path.join(out, 'splash.bin')))
+except Exception as e:
+    print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
+
+# the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
+subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)

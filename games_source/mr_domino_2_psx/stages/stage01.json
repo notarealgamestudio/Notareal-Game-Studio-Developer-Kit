@@ -1,0 +1,147 @@
+{
+  "id": 1,
+  "title": "PHAT TONY'S CASINO",
+  "sub": "THE HIGH ROLLER FLOOR",
+  "blurb": ["LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T1",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-1450, -2825, 2100, 2100],
+    "r": 700,
+    "start_x": 0,
+    "rotate_to": [-1250, -1750],
+    "heights": {
+      "mode": "none"
+    }
+  },
+  "assets": {
+    "floor": "FLR1.BIN",
+    "props": "PRP1.BIN",
+    "tex": ["S10.BIN", "S11.BIN", "S12.BIN"],
+    "y256": "S1Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "PAL1.BIN"
+  },
+  "props": {
+    "domino": 11,
+    "pad": 5,
+    "side": 220,
+    "dom_dy": 0
+  },
+  "scenery": [
+    {"x": -1550, "y": -50, "z": -450, "model": 5, "angle": 0, "variant": 5},
+    {"x": -1050, "y": -50, "z": -350, "model": 6, "angle": 0, "variant": 7},
+    {"x": -350, "y": 0, "z": 1950, "model": 12, "angle": 90, "variant": 7},
+    {"x": 50, "y": 0, "z": 2150, "model": 16, "angle": 90, "variant": 5},
+    {"x": 850, "y": 0, "z": 2050, "model": 18, "angle": 90, "variant": 7},
+    {"x": 2050, "y": 0, "z": 950, "model": 23, "angle": 0, "variant": 3},
+    {"x": 1950, "y": 100, "z": -750, "model": 26, "angle": 180, "variant": 5},
+    {"x": 2150, "y": 100, "z": -750, "model": 27, "angle": 180, "variant": 7},
+    {"x": 2250, "y": 100, "z": -1550, "model": 27, "angle": 180, "variant": 5},
+    {"x": 1550, "y": 0, "z": -2450, "model": 28, "angle": 180, "variant": 6},
+    {"x": 1750, "y": 0, "z": -2650, "model": 28, "angle": 180, "variant": 8},
+    {"x": -350, "y": 0, "z": -2550, "model": 34, "angle": 270, "variant": 3},
+    {"x": -350, "y": 0, "z": -2850, "model": 34, "angle": 270, "variant": 1},
+    {"x": -1450, "y": 0, "z": 950, "model": 11, "angle": 0, "variant": 5},
+    {"x": -1450, "y": 0, "z": -1950, "model": 1, "angle": 0, "variant": 5},
+    {"x": -1150, "y": 0, "z": -1950, "model": 0, "angle": 0, "variant": 7},
+    {"x": 2150, "y": 0, "z": 1350, "model": 23, "angle": 180, "variant": 5},
+    {"x": -1150, "y": 0, "z": -1350, "model": 2, "angle": 0, "variant": 7},
+    {"x": -1150, "y": 0, "z": 950, "model": 11, "angle": 0, "variant": 5},
+    {"x": -1350, "y": 0, "z": 1250, "model": 11, "angle": 0, "variant": 7},
+    {"x": -1250, "y": 0, "z": 1250, "model": 11, "angle": 0, "variant": 7},
+    {"x": -350, "y": 0, "z": 2150, "model": 12, "angle": 90, "variant": 7},
+    {"x": 1950, "y": 0, "z": 950, "model": 23, "angle": 180, "variant": 1},
+    {"x": 1950, "y": 100, "z": -1050, "model": 27, "angle": 180, "variant": 7}
+  ],
+  "supply": 88,
+  "tricks": [{
+    "name": "HIGH ROLLER",
+    "s": 2496,
+    "lat": 100,
+    "prop": 8,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "ROULETTE SPIN",
+    "s": 6272,
+    "lat": 50,
+    "prop": 10,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "DICE ROLL",
+    "s": 8480,
+    "lat": 50,
+    "prop": 6,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "CHIP TOWER",
+    "s": 12800,
+    "lat": 75,
+    "prop": 30,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "LUCKY DICE",
+    "s": 15200,
+    "lat": 281,
+    "prop": 7,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 397, "lat": 0, "kind": "drag"},
+    {"s": 397, "lat": 300, "kind": "decel"},
+    {"s": 1297, "lat": -100, "kind": "accel"},
+    {"s": 1397, "lat": 400, "kind": "decel"},
+    {"s": 2697, "lat": 0, "kind": "accel"},
+    {"s": 2697, "lat": 300, "kind": "accel"},
+    {"s": 2997, "lat": 100, "kind": "decel"},
+    {"s": 2997, "lat": 200, "kind": "decel"},
+    {"s": 3836, "lat": 159, "kind": "drag"},
+    {"s": 4646, "lat": -50, "kind": "decel"},
+    {"s": 4646, "lat": 150, "kind": "decel"},
+    {"s": 5074, "lat": -50, "kind": "accel"},
+    {"s": 5874, "lat": 50, "kind": "decel"},
+    {"s": 7574, "lat": -50, "kind": "accel"},
+    {"s": 7774, "lat": -50, "kind": "drag"},
+    {"s": 7974, "lat": 50, "kind": "stall"},
+    {"s": 7974, "lat": 150, "kind": "goal"},
+    {"s": 8274, "lat": 50, "kind": "drag"},
+    {"s": 9174, "lat": -50, "kind": "drag"},
+    {"s": 9174, "lat": 150, "kind": "drag"},
+    {"s": 9674, "lat": -50, "kind": "decel"},
+    {"s": 9674, "lat": 150, "kind": "accel"},
+    {"s": 9974, "lat": 150, "kind": "decel"},
+    {"s": 10474, "lat": -150, "kind": "accel"},
+    {"s": 11838, "lat": 119, "kind": "decel"},
+    {"s": 12036, "lat": 371, "kind": "accel"},
+    {"s": 13898, "lat": -25, "kind": "goal"},
+    {"s": 13898, "lat": 275, "kind": "stall"},
+    {"s": 15573, "lat": 0, "kind": "accel"},
+    {"s": 15573, "lat": 300, "kind": "decel"}
+  ],
+  "intruder": {
+    "lo": 1950,
+    "hi": 2150,
+    "lat": -320
+  },
+  "ranks": [1000, 1800, 3000, 5000, 8000, 12000, 15000, 25000],
+  "rivals": [
+    {"name": "DOMINO", "score": 5000},
+    {"name": "CHESS", "score": 4200},
+    {"name": "DICE", "score": 3600},
+    {"name": "PAGE1", "score": 3000},
+    {"name": "POKER", "score": 2600},
+    {"name": "B. JACK", "score": 2200},
+    {"name": "TOPPLE", "score": 1800},
+    {"name": "SPINNER", "score": 1600},
+    {"name": "LUCKY", "score": 1400},
+    {"name": "CHAIN", "score": 1200}
+  ]
+}

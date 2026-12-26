@@ -1,0 +1,557 @@
+# No One Can Stop Mr. Domino — Deep Dive and Scope for Mr. Domino 2
+
+Date: 2026-12-25. Author: Freebuff. Purpose: a full study of the original game (its ROM and its
+documented design) so the sequel's scope is clear and nothing is guessed.
+
+Two evidence streams:
+
+1. **The owner's US disc** (`SLUS_008.04`, extracted to `/tmp/orig_extract/`): file inventory, MIPS
+   executable disassembly (capstone), data tables, save code, ranking code, stage overlays, DMN
+   animation files, movie and sound banks. Addresses below are PlayStation RAM addresses (the EXE
+   loads at `0x80010000`; stage overlays load at `0x800C0000`). Tools used: `/tmp/dom/mdis.py`,
+   `/tmp/dom/xref.py`, `/tmp/dom/ptrs.py` (session scratch, same methods as `ds/tools/psx_rip/`).
+2. **Published sources**: US manual PDF, GameFAQs FAQ 4684 (Tseng, 1999), GameFAQs cheats and
+   reviews, speedrun.com guide "Character Info and Unlocks" and leaderboards, TCRF, Wikipedia,
+   MobyGames, Hardcore Gaming 101, psx-spx, and the DominoRecomp project's stage-select notes.
+
+A companion machine-readable summary is in `ds/kit/nrknowledge.js` (entries starting
+`domino2-original-`). This document is the design reference for plan §21.
+
+---
+
+## 1. Release facts
+
+| Item | Value |
+|---|---|
+| Titles | JP ドミノ君をとめないで。 / US **No One Can Stop Mr. Domino** / EU **Mr. Domino** |
+| Developer / publishers | Artdink; JP Artdink, US Acclaim, EU JVC Music Europe |
+| Serials & dates | JP SLPS-01095 (8 Jan 1998), JP Best Choice SLPS-02536 (6 Jan 2000), EU SLES-01354 (Sep 1998), US **SLUS-00804** (30 Nov / 2 Dec 1998) |
+| Players / save | 1 player, no 2P mode; **1 memory card block**, one save per card |
+| Credits | Director Tomotsu Satō, producer Masahisa Okamoto, programmer Tatsuo Oku, artist Shuji Kasai, composer Shingo Murakami |
+| JP ending theme | 「KICKがカンジン」 by FUNNY GENE (not in the US disc) |
+| Campaign length | about 20 minutes played clean; under 12 minutes with constant acceleration; speedrun record 9:15 (Any% Slow, D△M•?0, Turbo) |
+| Not present | no stage select, no bonus stages, no 2P, no difficulty setting (SLOW/FAST is a scoring choice) |
+
+Genre: Artdink calls it a "domino-chain action game"; the US box says "3D strategy puzzle". The
+honest description is **run-and-lay puzzle racing**: you drive an unstoppable domino around a closed
+course, build a chain, trigger stage gadgets, and then chase a score rank.
+
+---
+
+## 2. The six stages
+
+Names are the in-game English titles (FAQ 4684; corroborated by the speedrun guide and the
+Japanese titles on Artdink's site / ja.wikipedia). "Tricks" are the stage's required gadget switches;
+"supply" is the starting domino count. C = floor TMD objects, O = prop TMD objects, measured from the
+disc headers (`C0n.TMD` / `O0n.TMD`).
+
+| # | English title | Japanese title | Place at giant scale | Tricks | Supply | C / O | Texture pages |
+|---|---|---|---|---|---|---|---|
+| 1 | **Phat Tony's Casino** | あそびに行くからね。 | Casino floor: billiards, dice, chess, dominoes, playing cards, chips | 5 | 88 | 40 / 91 | B0100–0102, B0109 |
+| 2 | **Shop Till You Drop** (also "Shop 'till you drop") | コンビニにほえろ！ | Japanese convenience store: giant snack boxes (real brands, two renamed in US/EU), shelves, a climb to the top shelf | 7 | 130 | 57 / 96 | B0200–0204, B0209 |
+| 3 | **Grandpa's in the House** | じいちゃんがフルパワー。 | Japanese family home: kitchen, fridge, living room, stairs to a raised room; every switch carries a family member's face | 5 | ~130–150 | 30 / 296 | B0300–0304, B0309 |
+| 4 | **Tripping in the Park** | 晴れた日は、ドドドドド。 | Public park: trees, stone paths, benches, fire, ladders; has optional side areas with extra switches | 5 required + extras | ~130–150 | 54 / 165 | B0400–0404, B0409 |
+| 5 | **Fun Park Massive** | グッナイエブリバディ。 | Night amusement park: Carousel, Rocket, Bumper Cars, Big Top, Ferris wheel, coaster, train, pirates, fireworks | 8 required + extras | ~130–150 | 60 / 177 | B0500–0504, B0509 |
+| 6 | **No One Can Stop Mr. Domino** | ドミノ君をとめないで。 | Town in **three sub-stages**: sewer, street/sidewalk, building rooftop; tanks appear; the character's ending plays after the rooftop | 3 parts (6-1, 6-2, 6-3; 6-3 has 1+3 = 4 required) | ~130–150 | 86 / 159 | B0600–0603, B0609 |
+
+Trick-count evidence: speedrun guide ("remaining 6 switches" on stage 2, "1 switch + 4 switch" on
+stage 3, "5 required switches plus one extra" on stage 4, "8 required switches plus two extra" on
+stage 5, "6-1 and 6-2 full combo, then 6-3 is 1 switch then 3 switches" on stage 6); stage 1's 5
+from a full playthrough write-up. The FAQ's "activate all of the trick tiles" is loose wording; the
+manual says "activate the target number of tricks", and each stage has its own target.
+
+Other stage facts:
+- Tricks restore a set number of dominoes when fired (supply economy is part of each stage's design).
+- Alternate routes/branches exist (stage 4's extra area; stage 3 has different routes; stage 2's
+  shelf climb; stage 5's rides). Only the required tricks must fire to clear; extra switches pay
+  score.
+- Stage-specific mechanics: rising/falling floor panels and a freezer on stage 2, family trick
+  reactions on stage 3 (chaining all tricks changes the last reaction), park side areas on stage 4,
+  the three-part finale on stage 6.
+- Chaining a trick into the next switch through a **Hint Tile** pays a multiplied bonus; a
+  one-push full combo is the designed high-score route.
+
+### 2.1 Rank ladder and thresholds (decoded from the ROM)
+
+The ROM holds the rank names as a pointer table at `0x80073440`:
+`TOWN, CITY, COUNTY, COUNTRY, U.S., WORLD, EARTH, UNIVERSE` (8 ranks, low to high).
+The screen composes `YOU ARE THE BEST` (`0x80010DD4`) + `IN THE` / `ON THE`
+(`0x80010DF4` / `0x80010DEC`) + the rank word.
+
+The score thresholds are a table of **6 stages × 8 u32** at **`0x800734C4`** (index = score must
+reach this value for that rank). The rank compare routine at `0x80036F10` reads the stage number,
+the stage score, loops the 8 thresholds and keeps the highest rank reached. The results screen
+(`0x80038FB8` onwards) draws the rank word from the pointer table.
+
+| Stage | TOWN | CITY | COUNTY | COUNTRY | U.S. | WORLD | EARTH | UNIVERSE |
+|---|---|---|---|---|---|---|---|---|
+| 1 Phat Tony's Casino | 1000 | 1800 | 3000 | 5000 | **8000** | 12000 | 15000 | 25000 |
+| 2 Shop Till You Drop | 2000 | 4600 | 6000 | 8000 | **12000** | 18000 | 30000 | 40000 |
+| 3 Grandpa's in the House | 2000 | 2800 | 4000 | 6000 | **8000** | 13000 | 18000 | 28000 |
+| 4 Tripping in the Park | 1800 | 3000 | 5000 | 7000 | **9000** | 20000 | 30000 | 40000 |
+| 5 Fun Park Massive | 3000 | 5000 | 8000 | 18000 | **28000** | 42000 | 60000 | 70000 |
+| 6 No One Can Stop Mr. Domino | 1000 | 3000 | 5000 | 7000 | **10000** | 20000 | 30000 | 40000 |
+
+Cross-check: the speedrun guide's "Best in the U.S." minimums on the SLOW setting are 8000, 12000,
+8500, 10000, 28000 and 10000. The ROM table matches stages 1, 2, 5 and 6 exactly; stages 3 and 4
+differ by 500 (8000 vs 8500, 9000 vs 10000) — guide measurement or a regional/version difference.
+The guide also notes FAST pays nearly double score for the same threshold.
+
+**Unlock rules tied to the ladder**:
+- **Bruce**: finish/beat the game with Mr. Domino or Miss Domino.
+- **Pierre-Domino**: "Best in the County" (JP 県内一) or better on **all six stages**, then finish the game.
+- **D△M•?0** (the alien domino): "Best in the U.S." (JP 東洋一) or better on **all six stages**, then finish the game.
+
+Per-stage best rank is saved (see §5): 6 bytes at payload offset `+0x14`.
+
+Results-screen wording (partly from the current build and reviews; rank words and thresholds are
+confirmed from the ROM): `CLEAR STAGE`, `SCORE`, `RANK IN`, `NAME ENTRY`, `CONTINUE`, placing
+(1st–10th), `DOMINOES LEFT BEHIND`, `NUMBERS LEFT`, final score and the `YOU ARE THE BEST ...` rank
+line. A review confirms the dominoes-left-standing penalty and a chain-colour high-score entry with
+non-letter name entry.
+
+---
+
+## 3. Characters
+
+Five playable characters. Only the first two are available at the start; the other three also appear
+on courses as **intruder/obstacle characters** ("jama" in the code — Japanese 邪魔, "obstacle") when
+not selected.
+
+| # | US name | JP name | Speed / trait | Unlock | Ending | DMN vertex count |
+|---|---|---|---|---|---|---|
+| 1 | **Mr. Domino** | ドミノ君 | normal (default) | start | Jumps from the rooftop, shatters into an ordinary domino; a young woman picks him up | 90 |
+| 2 | **Miss Domino** | ドミーナちゃん | same as Mr.; skips instead of running (cosmetic) | start | Runs into a wall, becomes a normal domino; Mr. Domino joins her | 120 |
+| 3 | **Bruce** | ドミノザエモン | slightly faster, harder to control | beat the game | Explodes into a normal domino; a black bird carries him off into the sunset | 98 |
+| 4 | **Pierre-Domino** | ピエール・ドミノ | slowest, runs out of breath fastest | County (or better) on all six + beat the game | Collapses exhausted into a domino; the sky rains on him | 88 |
+| 5 | **D△M•?0** | ド☆ミ△○ | fastest, moves "very unusually"; the glyph string is the name | U.S. (or better) on all six + beat the game | Melts to goo, becomes a domino, a UFO beams him up | 120 |
+
+- The **SELECT NUMBER** screen picks top and bottom pips (0–9 each; DOWN changes the lower half).
+  No source shows a mechanical effect for the pips — they are a cosmetic/identity choice.
+- The player character cannot be changed mid-game.
+- Speed hierarchy: Pierre < Mr. Domino = Miss Domino < Bruce < D△M•?0.
+- Manual copy: "Characters other than Mr. Domino or Miss Domino appear as intruders but once you
+  finish the game using either Mr. Domino or Miss Domino, you can play with different characters."
+- Manual on intruders: "These troublemakers appear on the course and get in your way." Getting hit
+  does **not** kill: Dom reels and is shoved into an adjacent lane, breaking the chain being laid.
+
+---
+
+## 4. Rules, controls and scoring
+
+### 4.1 Controls (default; BUTTON ASSIGN lets every action be remapped)
+
+- D-pad **Up** accelerate, **Down** slow down, **Left/Right** shift lane diagonally.
+- **Square / Circle / Cross / Triangle** = drop a domino behind you. All four do the same; the
+  button must be **held**, not tapped.
+- **START** = pause / confirm. L1/L2/R1/R2 unused by default.
+
+### 4.2 The loop
+
+1. Dom runs around a closed course on his own; the player steers lanes and throttles speed. The
+   camera is a quarter/behind view that pre-rotates into corners (a well-known quirk).
+2. Holding a face button drops one domino per tile behind him from a fixed stock.
+3. **Trick switch**: a raised switch tile in front of a gadget. A domino laid on it is "armed"; the
+   falling chain fires it.
+4. **Lap bump**: after a full lap Dom runs into the **first standing domino**; he stops and the
+   chain falls. A **gap** (more than one tile between dominoes) stops the chain; dominoes past the
+   gap stay standing for the next pass. A gap is not a game over.
+5. **Hint Tile** (glowing crosshairs): a domino laid on it continues a chain from the trick that
+   just fired, so a chain can run switch → hint → switch and link tricks. Linking tricks multiplies
+   their bonus; a single-pass full combo pays the most.
+6. **Trick cutscene**: firing a switch cuts to a short camera shot of the gadget doing its comedy
+   routine; the gadget's debris/mechanism lands on the next Hint Tile to continue the chain.
+7. **Clear**: fire the stage's required number of tricks (not necessarily all in one chain).
+8. **Dominoes**: changing tricks restores a set number of dominoes. Running out before the required
+   tricks fails the stage.
+9. **Stamina**: drains constantly; Dom's body darkens as it falls; at zero he turns into a plain
+   domino → GAME OVER. Recover Tiles refill it. Stamina is roughly "just over two laps" at base
+   speed on stage 1.
+10. **Continues**: a pool of restarts is granted per run (the "RESTART Xn" count on the menu and the
+    saved byte). Running out sends the player back to the start. Pause menu: **RESTART** (restart
+    current stage), **RETIRE** (back to title), **EXIT** (resume).
+
+### 4.3 Floor tiles
+
+| Tile | Manual name | Effect |
+|---|---|---|
+| Hint Tile | Hint Tile | Continues a chain from the trick that just fired to the next switch; needed for combos |
+| Reset Tile | Reset Tile | Wipes laid dominoes and re-arms tricks — **does not refill stamina and does not clear the score**. The standard score-banking technique: fire tricks short of the clear count, hit Reset, repeat |
+| Recover | Recover Tile | Refills all stamina, single use (red cross) |
+| Acceleration | Acceleration Tile | Forces a burst of speed (blue flashing); dangerous near obstacles |
+| Deceleration | Deceleration Tile | Forces slow-down (red flashing) |
+| Stage-specific | — | e.g. stage 2's rising/falling floor panels and freezer; stage 4's side routes |
+
+### 4.4 Scoring
+
+- **Speed is score**: holding Up increases score continuously; Down drains score (easier to
+  survive). The SLOW/FAST start choice changes the rate (FAST ≈ double score for the same rank
+  thresholds).
+- **Domino Power Gauge**: a thermometer that fills with the current chain; the longer the chain, the
+  more points per falling domino. It changes colour as it fills.
+- **Trick bonus**: multiplied when tricks are linked in one chain (double, triple, …).
+- **Clear bonus** and a penalty for **dominoes left standing** at results; "NUMBERS LEFT" is the
+  remaining supply.
+- One-push full combos are worth more than the same tricks in separate passes. Stage-design
+  thresholds for the top rank are in §2.1.
+
+---
+
+## 5. Save data and rankings (decoded from the ROM)
+
+### 5.1 Card side
+
+- Product/file name string in the EXE: **`bu00:BASLUS-00804DOM`** (`0x80010DA4`); both ports
+  (`bu00:*`, `bu10:*`) are probed. One 8 KB block, one save per card.
+- UI strings in the EXE and in the front-end overlay (`STAGE13.BIN`): `MEMORY`, `CARD`,
+  `CARD 1`, `CARD 2`, `SAVE`, `LOAD`, `OVER WRITE`, `FORMAT`, `YES`, `NO`, `OK`,
+  `ARE YOU SURE`, `NOW SAVING`, `NOW FORMATTING`, `SAVE ERROR`, `FORMAT ERROR`,
+  `NO MEMORY CARD EXISTS`, `NO DATA EXISTS IN THE MEMORY CARD`, `DATA EXISTS ON MEMORY CARD`,
+  `NO EMPTY BLOCK IN THE MEMORY CARD`, `UNFORMATTED MEMORY CARD`, `IN MEMORY CARD SLOT%d`.
+- Save path: OPTION → MEMORY CARD → SAVE / LOAD / OVERWRITE / FORMAT. Load then CONTINUE on the menu.
+  Only the stage in progress and the high-score/ranking data are written, so you cannot bank a
+  cleared stage directly from the clear screen.
+
+### 5.2 RAM layout and routines
+
+- Card block buffer: **`0x800B0CC0`** (8 KB). Checksum = sum of `0x1FFC` bytes (u32 words) stored at
+  **`0x800B2CBC`**; `0x80030D4C` verifies it, then copies the 2200-byte payload from card to
+  **`0x800B3748`** and unpacks fields.
+- Save builder: `0x800307EC` (writes the payload fields, copies default ranking tables into it, then)
+  `0x80030D14` computes the checksum and `0x80030D48` stores it.
+- Load unpacks: `0x3748`→stage (`0x800B2D98`), `0x3749`→character (`0x800B36B6`), `0x374C`→speed mode
+  (`0x800A5248`), `0x374D`→BGM volume (`0x800B6BBC`, via `0x800469B0`), `0x374E`→SE volume
+  (`0x800B45A8`, via `0x80044534`), `0x3750/52/54/56/58`→five 16-bit config fields
+  (`0x800A5DDE/E0/DA/DC/D8`).
+
+Payload at `0x800B3748` (2200 bytes = `0x898`):
+
+| Offset | Size | Default | Meaning |
+|---|---|---|---|
+| `+0x00` | 1 | 0 | stage index (0 = new game → stage 1) |
+| `+0x01` | 1 | 1 | character (0–4) |
+| `+0x02` | 1 | 2 | saved with 2, not unpacked by load (unknown) |
+| `+0x03` | 1 | 5 | saved with 5, not unpacked (unknown) |
+| `+0x04` | 1 | 1 | speed mode (SLOW/FAST) |
+| `+0x05` | 1 | 0xFF | BGM volume |
+| `+0x06` | 1 | 0xFF | SE volume |
+| `+0x08` | 2×5 | 0x1000, 0x4000, 0x2000, 0x8000, 0x00F0 | five 16-bit config fields restored to `0x800A5DD8..E0` (a button-assign set: the four face-button bits and the D-pad mask fit these values) |
+| `+0x14` | 6 | 0 | **best rank per stage** (stage 0–5), compared in the ranking routine (`0x800B375B+stage`) |
+| `+0x1A` | 2 | — | padding/unknown |
+| `+0x1C` | 5 | 0 | **character unlock flags**; `0x800B3764` is the byte the GameShark "Bruce Unlocked" code writes |
+| `+0x24` | rest | copied tables | 6 stages × 10 high-score entries: score (u32), 11-byte colour/flag set, 10 pattern bytes, 6-color bytes — copied from the default tables below; the player's own entry is merged in |
+
+Default ranking tables in the EXE (the rival list each stage starts with):
+
+- **Scores**: 60 u32 at **`0x80072598`** (10 per stage, descending). Per stage:
+  1. 5000, 4200, 3600, 3000, 2600, 2200, 1800, 1600, 1400, 1200
+  2. 8000, 7200, 6400, 5600, 4800, 4000, 3200, 2800, 2500, 2200
+  3. 6000, 5500, 5000, 4500, 4000, 3500, 3000, 2800, 2600, 2400
+  4. 7000, 6400, 5800, 5200, 4800, 4200, 3600, 3000, 2500, 2000
+  5. 18000, 16000, 14000, 12000, 10000, 8000, 7000, 6000, 5000, 4000
+  6. 7000, 6400, 5600, 4800, 4000, 3400, 2800, 2200, 1500, 1200
+- **Colour/flag sets**: `0x80072688`, 110 bytes per stage (10 entries × 11 bytes; values 0–5 plus
+  0xFF filler).
+- **Pattern bytes**: `0x8007291C`, 100 bytes per stage (10 entries × 10 bytes of 0/1 — the little
+  domino rack picture shown for each entry, since a review notes the ranking shows the chain and its
+  colours).
+- **Colour bytes**: `0x80072B74`, 60 bytes per stage (10 entries × 6 bytes, values 0–0x2C).
+- The rival *names* seen on the original's ranking screen (stage 1: DOMINO, CHESS, DICE, PAGE1,
+  POKER, B. JACK) are not plain ASCII in the EXE or overlay files; they are drawn from the
+  front-end texture sheets or another encoded table. Only the stage-1 six names were read from
+  emulator screens; the other stages' names are still unknown.
+- Ranking screen layout: `STAGE n RANKING`, 3 rows visible scrolled by UP/DOWN, rank position, name,
+  score with `PTS`, and a domino-chain colour strip per entry; `YOU` is inserted with the player's
+  best score.
+
+### 5.3 Cheat/debug addresses (GameShark, US)
+
+`800B6BAC` byte = continues (set 5 → infinite); `800B2D98` halfword = stage; `800B2D54` halfword =
+"time" (0x0A50 = 2640); `8008CEE0` 32-bit = score (max code writes 99,999,999); `8008CC04`
+halfword = health/stamina (21) with `800B76B6` = 0x7BDE; `800B3764` byte = Bruce unlocked;
+`800B76FC` halfword = debug flag (Select+Left/Right per TCRF; code `D00B76FC 1100 / 3006EA9A 0001 /
+D00B76FC 4100 / 3006EA9A 0000`).
+
+Independent confirmation from DominoRecomp: the stage-advance routine at
+`0x800130DC..0x80013118` reads the stage counter and either stores 1 (new game path) or
+current+1; the save-load routine at `0x80030D4C` reads the stage byte from the payload. The
+recomp notes' "0x800BCC0" is a typo for our **`0x800B0CC0`** (capstone shows `lui 0x800b` +
+`addiu 0xcc0`).
+
+---
+
+## 6. Front end, menus and flow
+
+From the manual, the disc strings, and the original booted in pcsx_rearmed (earlier session):
+
+- **Boot**: Acclaim and Artdink logos; memory-card notice; beige `NO ONE CAN STOP Mr. DOMINO!` /
+  `NOW LOADING!` card with a wavy line; the **OPENING** movie (about 44 s, XA stereo): rings of
+  light, white flash, Dom rising out of mist, hills at dusk, the heroes; then the front end.
+- **Menu**: logo, `START` (red), `CONTINUE` when a save is loaded, `RESTART Xn` (dim and skipped
+  while n = 0; grows with GAME OVER retries), `OPTION` (blue); diamonds on both sides of the cursor.
+- **OPTION**: `SCORE RANKING` (green), `SOUND MIXING` (yellow; BGM + SE; the current build adds a
+  VOICE bar, which is not confirmed by the manual), `BUTTON ASSIGN` (orange; remaps functions,
+  SETTING / DEFAULT), `MEMORY CARD` (red; SAVE / LOAD / OVERWRITE / FORMAT), `OPENING`, `EXIT`.
+  Manual text names MEMORY CARD, SCORE RANKING, SOUND MIXING, BUTTON ASSIGN and EXIT; OPENING is
+  player-attested.
+- **SELECT CHARACTER** (5 slots; locked ones unavailable), **SELECT NUMBER** (top/bottom pips,
+  DOWN changes the lower half), **SELECT SPEED** (SLOW/FAST), stage card, countdown with `READY` /
+  `GO` / `HURRY UP` (`0x80010DBC..`), run.
+- **Results**: placing, tricks, dominoes left behind, numbers left, score, rank (`RANK IN` for a new
+  entry, `NAME ENTRY` with symbol/character choices).
+- **Endings**: one per character (END1–END5 on the disc; about 25–27 s each). **STAFF** roll
+  (JP: live-action photo montage of Domino merchandise in a city; US/EU: plain credit crawl),
+  `ADLOGO` (9 s). All five endings are the rooftop finale of stage 6 followed by the character's
+  own tag.
+- **Movies on the disc**: `ADLOGO.STR`, `OPENING.STR`, `END1..END5.STR`, `STAFF.STR` (paths
+  `\STR\...;1` in the EXE), plus the XA music streams `STAGE.STR` and `COMMON.STR`.
+
+---
+
+## 7. Disc inventory (US `SLUS_008.04`)
+
+Root: `SYSTEM.CNF`, `SLUS_008.04` (612,352 B), folders `CHARA`, `STAGE01`–`STAGE06`, `STAGE13`,
+`STAGE14`, `STR`. Total content ≈ 181 MB STR + ≈ 12 MB stage data.
+
+| Folder | Files | Notes |
+|---|---|---|
+| STAGE01 | C01.TMD (185,228), O01.TMD (128,484), B0100–0102.TH4 (3×65,536), B0109.TH4 (57,344), PALET01.BIN (45,056), STAGE01.BIN (85,840), STAGE01.DAT (42,048), STAGE01.SET (8,149), STAGE01.VH (34,336), STAGE01.VB (482,832) | 40 floor + 91 prop objects |
+| STAGE02 | C02 220,344; O02 118,688; B0200–0204 (5×65,536); B0209 57,344; PALET02 45,056; STAGE02.BIN 120,328; .DAT 42,048; .SET 8,652; .VH 43,552; .VB 491,376 | 57 floor + 96 props |
+| STAGE03 | C03 203,772; O03 262,104; B0300–0304 (5×65,536); B0309 57,344; STAGE03.BIN 203,360; .SET 10,529; .VH 50,208; .VB 474,176 | 30 floor + 296 props |
+| STAGE04 | C04 388,036; O04 201,920; B0400–0404 + B0409; STAGE04.BIN 159,962; .SET 8,098; .VH 48,160; .VB 496,976 | 54 floor + 165 props |
+| STAGE05 | C05 106,020; O05 230,912; B0500–0504 + B0509; STAGE05.BIN 169,125; .SET 11,587; .VH 44,576; .VB 489,920 | 60 floor + 177 props |
+| STAGE06 | C06 303,060; O06 223,508; B0600–0603 (4×65,536); B0609; STAGE06.BIN 184,460; .SET 11,150; .VH 50,208; .VB 501,392 | 86 floor + 159 props |
+| STAGE13 | C13.TMD 94,040 (5 character meshes + chunks), B1300/B1301.TH4, B1305/B1306.TH4, B1306.TV4 57,100, C01/C02.TIM, MEM001–003.TIM 77,344 each (card icons), LEGEAL.TIM 38,464, ACCLAIM.TIM 77,344, STAGE13.BIN 129,200 (front-end overlay), .SET 5,890, .VH 11,296, .VB 448,176 | character/front-end assets |
+| STAGE14 | STAGE14.BIN 71,717 | title/attract overlay (`PRESS ANY BUTTON`, gadget strings) |
+| CHARA | DOMINO01–05.DMN (38,884 / 53,448 / 40,932 / 32,484 / 58,204) | one animation file per character |
+| STR | ADLOGO 2,768,896; COMMON 38,715,392; END1–5 8,404,992 / 8,323,072 / 7,782,400 / 8,323,072 / 8,323,072; OPENING 13,680,640; STAFF 55,293,952; STAGE 37,666,816 | movies + XA music |
+
+### 7.1 Formats and code findings
+
+- **Overlays** (`STAGEnn.BIN`, `STAGE13.BIN`, `STAGE14.BIN`) load at **`0x800C0000`** (the main EXE
+  calls overlay code at `0x800Cxxxx`; the first words are a string/pointer header, e.g. STAGE01.BIN
+  starts `05 00 00 00`, the gadget error string, then pointers `0x800C2898…`). Each stage overlay
+  carries its own gadget and obstacle code: strings like `Error:In InitializeGadget gadget_no[%d]`,
+  `Clut Change Failed!!` (stage 1), `Error:InitializeS3Mat No Support Mat[%d]` and `Error:DoorProc!!`
+  (stage 3), `Error:Add Gadget Point gadget_no[%d]` (stage 4), `Jama NotSupport` /
+  `Error:SetJamaAction1 Dir[%d]` (obstacles) in all of them. `STAGE13.BIN` holds the front-end
+  strings (`RESTART`, `START`, `OPTION`, `SELECT CHARACTER`, `SELECT NUMBER`, `SLOW`, `FAST`,
+  `SELECT SPEED`, memory-card messages, `SCORE RANKING`, `SOUND MIXING`, `BUTTON ASSIGN`,
+  `MEMORY CARD`, `STAGE1..6`, `RANKING`, `BGM`, `SETTING`, `DEFAULT`, `SAVE`, `LOAD`);
+  `STAGE14.BIN` holds the title screen (`PRESS ANY BUTTON`).
+- **Running the real thing** (DominoRecomp): the game streams stage overlays from disc as code and
+  all six stages have separate overlays; the recomp project covers them with 437 native shards.
+- **`STAGEnn.DAT`** (42,048 B each): starts with 16-bit colour data (white `0x7FFF` then a 5-bit
+  grey/colour ramp) — a runtime palette/CLUT bank used by the stage overlay's "Clut Change" code —
+  followed by further stage tables. Not decoded yet. This is the missing piece for the half-finished
+  runtime palettes (`PALETnn.BIN` covers only the static area).
+- **TMD**: `Cnn.TMD` floor tiles, `Onn.TMD` props; standard PSX TMD (magic `0x41`). Object counts
+  in §2.
+- **TH4**: 64 KB = 512×256 4-bit pages (57,344 = 512×224 for the `..09` page).
+- **`PALETnn.BIN`** 45,056 B = 704×32 CLUT area at VRAM (64,480); palettes past x=512 are set at
+  run time.
+- **SET/VAB**: each stage's `STAGEnn.SET` is a pQES bank (141–185 pQES markers: short jingles and
+  the SE sequences; 27 distinct SE sequences were mapped in `src/se.h` from STAGE04's SET, songs
+  1..39 matching STAGE01/STAGE13); `STAGEnn.VH/.VB` is the instrument/sample bank (≈ 480–500 KB of
+  VB). Music itself is on the XA streams `STAGE.STR` / `COMMON.STR` (US build), 1–2 minutes each;
+  the Zophar PSF set names COMMON streams of 1:04, 2:01 and 0:54 plus OPENING 0:44, END1 0:25,
+  STAFF 2:59. The PC/disc has one CD audio track too.
+- **DMN animation** (per-character vertex-morph clips):
+  - Header: `u32 76`, then 16 descriptors `type<<24 | offset`; 8 clips (indices 0–7) plus 8 small
+    auxiliary tables (8–15).
+  - Clip data: 12-byte chunk header (type, 0, parameter), then frames. A frame is
+    `u32 vertex_count` + `vertex_count` × 8-byte delta (`int16 dx,dy,dz,pad`); 90-vertex frames
+    sit 732 bytes apart (724 bytes of frame + 8 bytes of metadata, 0 in the files seen). The
+    morphing vertex count matches each character's mesh: 90 (Domino), 120 (Miss, D△M•?0), 98
+    (Bruce), 88 (Pierre).
+  - Chunk types 1, 3, 4, 5, 6, 7, 8, 9 occur; types 7/8 are the dense clips `dmn.py` already
+    reads; types 3/4/6 include partial/sparse clips (e.g. Domino's clip 3 starts 59 vertices,
+    clip 6 starts 28 — sub-part or secondary-part morphs). Clips 8–15 are small keyframe/index
+    tables. The remaining types 3 and 6 and the auxiliary tables are still unmapped.
+- **Other**: `STAGE13.SET` (5,890 B, 113 pQES markers) is the front-end jingle/SE bank. There are
+  leftover dev strings (`SCREEN_0.BMP`, `Saving : %s -->`, `Done`), plus debug strings and an
+  assertion handler (`Assertion failed: file "%s", line %d`, `GAGE.c`).
+
+---
+
+## 8. Documented design intent (why the game works)
+
+From the manual foreword, Artdink's site, reviews (GameSpot 6.9, IGN 7.8, EGM 7.5, Famitsu 25/40,
+GameRankings 71%) and HG101:
+
+- **You author a Rube Goldberg machine, then watch it fire.** The fun is the plan, the run and the
+  pay-off (tricks are "benign catastrophes" — a boxing glove, a bomb, a groin punch, a
+  schoolgirl's trick, tanks, a UFO).
+- **Hybrid racing + puzzle.** Speed is both risk and score; memorising a course and routing a
+  full combo is racing-line logic applied to a puzzle.
+- **One ordinary place at giant scale.** Players are the size of a normal domino in an oversized
+  room; each stage is a single location, not a world.
+- **Score chase + unlock ladder.** Eight rank words per stage, ten rivals per stage to beat,
+  three unlockable characters, per-stage best ranks saved, reset-tile score farming as the
+  expert route.
+- **Surreal, benign humour** and a lovable mascot; six short stages, about 20 minutes played clean.
+- **Criticism to avoid in a sequel**: grid-mushy movement and camera pre-rotation; no stage select;
+  no save immediately after a clear; finite continues in a score-attack game; stage 2's tight
+  domino economy; switches hard to tell from scenery; no incentive for big chains beyond points;
+  only six stages and no unlockable stages.
+
+---
+
+## 9. Scope for the sequel: what "No One Can Stop Mr. Domino 2" should be
+
+The sequel should be the original game's **complete experience** — every rule, screen, sound,
+save and reward the original has — with **new places at giant scale** as its content (plan §6).
+The current build (`games_source/mr_domino_2_psx`) is an excellent remake-style base: real
+characters, six real stage floors/props/textures, SE, original-style front end, loop/bump chain,
+tricks with cutscenes, tiles, stamina, results. But it is still a **subset** of the original's
+scope. Below is the full scope, as a gap list and a build order.
+
+### 9.1 Feature checklist (original → current build → needed)
+
+| Area | Original (evidence) | Current build | Needed for full scope |
+|---|---|---|---|
+| Core loop | Run, lane, speed, held-button lay, lap bump, gap leaves standing, trick switch, clear when required tricks fire | Yes (4 tricks per stage all required) | Required-trick counts per stage; hint-tile chain continuation; trick-domino refunds; gaps keep standing dominoes (verify) |
+| Tricks per stage | 5, 7, 5, 5+extras, 8+extras, 3-part (6-1/6-2/6-3) | 4 each | Stage table per real stage with the real required counts; extra/optional switches for combo score |
+| Hint tiles | Chain continues trick → hint → next switch; combos multiply | Missing | Add Hint tile kind and combo logic (paid by the original's design) |
+| Obstacles | Unselected characters intrude ("jama"), hit = reel + lane shove, breaks the chain; tanks on stage 6 | Missing | Per-stage intruders with identity and behaviour, hit reaction, no death |
+| Continues | Pool of restarts ("RESTART Xn"); saved; GAME OVER spends one; zero → back to start | `restarts` counter exists on menu but no pool/game-over spend | Real continue pool with save byte and menu row |
+| Pause | RESTART / RETIRE / EXIT | START pause (RESUME / TITLE only) | Pause menu with RESTART, RETIRE, EXIT |
+| Scoring | Speed score (+/−), Domino Power Gauge, chain length pays more, trick combo multiplier, clear bonus, standing-domino penalty, NUMBERS LEFT | Simplified (fixed chain points, 500×tricks, 2000−10×standing, generic placing) | Scoring model and results text to match the original's categories and feel |
+| Ranks | 8 ranks TOWN…UNIVERSE; per-stage thresholds from ROM (`0x800734C4`); `YOU ARE THE BEST IN/ON THE …`; `RANK IN` | Fixed CORD placing only; no worded rank | Use the ROM thresholds table; show `YOU ARE THE BEST …`; per-stage best rank saved; placing from the 10-entry table |
+| Characters | 5; only Mr./Miss at start; Bruce = beat game; Pierre = County all six; D△M•?0 = U.S. all six; glide/skip differences; distinct endings | 5 selectable, all unlocked; no speed differences; one ending card | Unlock flags (save `+0x1C` bytes), speed/breath traits, locked select screen, 5 endings |
+| Pips (SELECT NUMBER) | Top/bottom 0–9, DOWN changes lower half; cosmetic | Yes (CDEF defaults) | Keep; default 2/5, 5/2, 6/6, 1/1, 9/9 matches original defaults |
+| Stage select/no | None; campaign is linear; one save per card | Linear six-stage flow | Keep linear campaign; no stage select (or add as a deliberate sequel extra) |
+| Stage fidelity | Real tile layouts, real switch positions, real gadget behaviours, alternate routes, stage-specific mechanics (stage 2 panels/freezer, stage 3 faces/reactions, stage 4 side route, stage 6 multipart sewers→street→rooftop, tanks) | Real floor/prop models, **our** traced loops, 4 chosen gadget props, no real switch placement, no alt routes, stage 6 single rooftop ring | Decode/observe placements (STAGEnn.BIN + STAGEnn.DAT) or rebuild from emulator capture; add per-stage mechanics and multipart stage 6 |
+| Front end | Logos → NOTAREAL (studio rule) → title/menu START/CONTINUE/RESTART Xn/OPTION → OPENING → select char/number/speed → card → READY/GO/HURRY UP | NOTAREAL splash, title, in-engine opening (910 f), menu START/RESTART/OPTION, select, results | Add CONTINUE, HURRY UP/countdown wording, OPENING in menu, attract/demo, real OPENING.STR or an improved in-engine one |
+| OPTION | SCORE RANKING / SOUND MIXING (BGM+SE) / BUTTON ASSIGN (working remap) / MEMORY CARD (save/load/overwrite/format) / OPENING / EXIT | 4 rows; ranking stage 1 only with 6 hard-coded rivals; SOUND MIXING (SE live, BGM/VOICE stored); BUTTON ASSIGN is a HOW TO PLAY page; MEMORY CARD says no card | Full ranking screen (6 stages × 10 rivals from ROM tables + YOU, scroll, chain colours); real button remap stored in save; real memory card UI; opening toggle |
+| Save | 1 block, `BASLUS-00804DOM`, 8 KB card buffer with checksum, 0x898-byte payload (stage, char, speed, volumes, config, per-stage best ranks, unlock flags, rankings); SAVE/LOAD/OVERWRITE/FORMAT from OPTION; CONTINUE on menu | None | Implement save/load/format/overwrite; decide whether to use the original format or a compatible one (see §9.3) |
+| Audio | XA music streams (STAGE/COMMON), stage VAB banks, SET SE and jingles, XA opening/ending/staff audio, 1 CD audio track, JP ending theme | Original SE bank (27 sequences, 29 samples) on SPU; no music/voice | Music route decision (see §9.4); per-stage BGM + title + results + staff; voice if kept; SOUND MIXING must drive real BGM/SE/VOICE |
+| Movies | OPENING (44 s), END1–5 (25–27 s each), STAFF (3 min), ADLOGO (9 s), all STR/MDEC | In-engine opening (910 frames), no endings/staff, no STR playback | STR playback path (MDEC) or better in-engine cinematics; endings per character; staff roll; sequel's own intro and final ending (plan §5, §8b) |
+| Extras | Debug mode, no 2P, JP/US differences (brands, nosebleed gag, credits, rank names) | — | Optional; not required for the sequel's identity |
+| Editor / no-code (studio rule) | — | Stage data hard-coded in `main.c` `STAGES[]`, `tracks.h`, `make_track.py` | The studio completion test: expose stages, tricks, tiles, scoring, character stats, music, text in the editor with live preview and persistence |
+
+### 9.2 What the sequel adds beyond a faithful remake (plan §6)
+
+- **Seven new stages**, each one ordinary place at giant scale, never reusing the original's six
+  places: stage 1 slot **owner to pick** (the earlier high-roller idea is the first game's casino —
+  rejected), Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station, and the final
+  **Domino Factory** ("the mother domino"). Per stage: a closed loop about the original's length
+  (Stage 1 is 15,776 units; our traced stages are 16,000–24,416), 5–8 required tricks plus extra
+  switches, 2–3 shortcuts, 8–12 gadgets, 8 tiles, about the original's object budgets: C 30–86 floor
+  objects, O 91–296 prop objects, 3–5 texture pages + one 224-row page, one palette area.
+- **Sequel presentation**: new title with "2", new opening, new stage cards, new trick names and
+  gadgets, a story hook (owner picks), final ending through all new stages, per-character ending
+  tags, staff roll.
+- **Characters**: keep the five originals exactly (mesh, faces, pips, animation); optional sixth
+  character only if the owner wants one. Speed traits/endings as in the original.
+- **Audio**: new music in the original's style through the original VAB instruments; SE already
+  done; the opening/final-ending cues.
+- **Deliberate quality-of-life improvements** (owner to confirm): stage select after a clear, save
+  from the results screen, a retry option that does not eat continues, widescreen-free PSX-correct
+  320×240 stays, fewer "gotcha" switches (clearer switch art).
+
+### 9.3 Save format decision
+
+Option A — **be compatible with the original US save block** (product name `BASLUS-00804DOM` would
+clash with a real save on the same card, so use a distinct product name such as
+`BASLUS-00804DOM2` or `BASLUS-DOMINO2` and the same structure). Pros: the original layout is now
+fully mapped (§5.2), and a 1-block save on the RG DS Plus is proven. Cons: none for the sequel; the
+card icon can reuse the original's MEM001–003.TIM style.
+Option B — a new, simpler format for the sequel's larger ranking (7 stages) and unlock flags.
+Recommended: **B with the same 1-block, checksum-at-end structure**, unless the owner wants
+cross-compatibility.
+
+### 9.4 Music route decision
+
+**Correction (2026-12-25, sequel plan session):** an earlier note said `mkpsxiso` cannot embed
+mode-2/XA streams. That is wrong. `mkpsxiso` 2.03 (the copy shipped with PSn00bSDK 0.24) supports
+`<file type="mixed">` for CD-XA and STR files inside the data track, and `<track type="audio">`
+for CD-DA tracks. PSn00bSDK also ships two working examples: `cdrom/cdxa` (XA audio playback with
+`CdlSetmode` RT/SF/Speed, `CdlSetfilter`, `CdlReadS`) and `mdec/strvideo` (STR video + XA audio
+using `psxpress.h`, MDEC DMA and per-sector demux). So the original's STAGE.STR/COMMON.STR music
+(and the OPENING/END/STAFF movies) are technically playable in our ROM. Options, in order of
+fidelity:
+
+1. **XA on disc (`type="mixed"`)**: put `.XA` music files (or the original XA streams) in the
+   image and play them with the cdxa recipe; volume through SOUND MIXING (SPU CD volume). Highest
+   fidelity; encoding needs an XA encoder (e.g. `psxavenc`, build from source). Test in
+   pcsx_rearmed and on the RG DS Plus.
+2. **BGM from the original VAB + SEQ**: sequence the stage themes with the original's instruments
+   (`make_se.py` already parses VAB/SET; `mid2seq`-style writer needed) and play them on SPU while
+   keeping the SE bank. Fits in the EXE/disc data, fully under our control, but is a re-performance
+   of the original music rather than the XA stream.
+3. **CD-DA**: a `<track type="audio">` on the cue/bin. Only one continuous audio track is easy;
+   per-track seeking for many stage themes is awkward. Not recommended for BGM.
+
+Recommendation: option 1 first (it also unlocks opening/ending/staff audio via the `strvideo`
+pipeline); keep option 2 as fallback. Check the owner's asset rules: the original audio is
+owner-disc material and stays local, like the models. Details: `docs/MR_DOMINO_2_SEQUEL_PLAN.md`
+§6.
+
+### 9.5 Suggested build order for the full scope
+
+| Phase | Deliverable | Acceptance check |
+|---|---|---|
+| S0 (now) | Deep-dive document, research entries, roadmap | This document reviewed by the owner |
+| S1 Core rules complete | Hint tiles, trick refunds, continue pool, pause menu (RESTART/RETIRE/EXIT), obstacle intruders, chain gauge, real scoring and rank ladder with ROM thresholds, `YOU ARE THE BEST …` rank line, results categories | Host test extends `test_domino2.js`; bot clears all stages; rank thresholds/graded cases covered |
+| S2 Stage fidelity | Real switch/tile placement and gadget behaviour per stage (from overlays/observation), per-stage required trick counts, alternate routes, stage-specific mechanics, multipart stage 6; real rival names/ranking data per stage; official titles on cards ("Shop Till You Drop", etc.) | Side-by-side emulator frames against the original for each stage's flow and tricks |
+| S3 Front end + save | CONTINUE/RESTART menu, full OPTION (ranking 6×10, working BUTTON ASSIGN, MEMORY CARD SAVE/LOAD/OVERWRITE/FORMAT), attract/demo, unlock gating | Save survives a reboot in pcsx_rearmed; unlocks trigger at the documented thresholds; ranking matches original stage 1 scores |
+| S4 Audio | Music route decision implemented; SOUND MIXING drives real BGM/SE/VOICE; staff/results music | Music audible in pcsx_rearmed; RG DS Plus check |
+| S5 Cinematics | OPENING, five endings, staff roll, final ending (STR if feasible) | Movies play in the emulator and on the RG DS Plus with sound |
+| S6 Sequel content | Seven new stages (toy store, diner kitchen, video arcade, beach boardwalk, train station, domino factory final, owner's stage 1), each with 5–8 tricks, titles, music, palettes, props; new intro/ending/story hook | Every stage beatable start to finish; owner playtest on RG DS Plus |
+| S7 Editor/customisation | No-code controls for stages, tricks, tiles, characters, scoring, text, music; presets; undo/redo; persistence | Studio north-star test: a non-coder can turn this game into a different game on screen |
+
+---
+
+## 10. Open questions for the owner
+
+1. Stage 1 theme for the sequel (plan §6 slot 1); the other six proposals stand unless changed.
+2. Story hook for the intro.
+3. Keep the five characters only, or add a sixth?
+4. Should the sequel keep the six original stages as playable remakes (the current build's base)
+   alongside the seven new stages, or replace them?
+5. Music route (§9.4): XA on disc (`type="mixed"`, recommended) or VAB-sequenced BGM?
+6. Quality-of-life departures from the original (stage select, save on results, continue-free
+   retry) — allowed or keep the original's quirks?
+7. Save: original-compatible layout or a clean sequel layout (§9.3)?
+
+## 11. Unknowns / limits of this study
+
+- Trick names as printed on the original's cards are not in the US EXE as plain ASCII (they may be
+  in the overlays' textures); our project's trick names are our own.
+- Rival names for stages 2–6 in the ranking table are still unknown; the score defaults and
+  colours are decoded.
+- `STAGEnn.DAT` layout (runtime palettes + tables) is not decoded; the Clut Change code is in the
+  stage overlays.
+- DMN clip types 3/4/6 and auxiliary chunks 8–15 are not fully decoded (the 0–7 clip types 7/8
+  and the per-character vertex counts are known).
+- STR files in the extract do not open with ffprobe directly (raw/variant stream header); durations
+  are from the Zophar PSF set and the project's earlier art-pack notes, not measured here.
+- The stage overlay code (gadget behaviour, obstacle AI, switch placement) was only inspected at
+  the string/header level; decoding it with a disassembler is the next RE step for stage fidelity.
+- The manual PDF is image-only (no embedded text); manual quotes come from the web research pass.
+- No new ROM build or emulator run was part of this task; the current build's 188-check host test
+  result stands from the previous session and was not re-run here.
+
+## 12. Sources
+
+- Disc extract: `/tmp/orig_extract/` (owner's US SLUS_008.04; not in the repo).
+- Manual (US): https://romtail.net/wp-content/uploads/2026/07/playstation-manual-No-One-Can-Stop-Mr.-Domino.pdf
+- FAQ 4684 (Tseng): https://gamefaqs.gamespot.com/ps/198207-no-one-can-stop-mr-domino/faqs/4684
+- Character info & unlocks + thresholds: https://www.speedrun.com/nocsmd/guides/1lt0h
+- Speedrun boards: https://www.speedrun.com/nocsmd
+- Cheats: https://gamefaqs.gamespot.com/ps/198207-no-one-can-stop-mr-domino/cheats ,
+  https://gamehacking.org/game/89338 ,
+  https://github.com/libretro/libretro-database/blob/master/cht/Sony%20-%20PlayStation/No%20One%20Can%20Stop%20Mr.%20Domino%20%28USA%29%20%28GameShark%29.cht
+- Regional differences / debug: https://tcrf.net/No_One_Can_Stop_Mr._Domino ,
+  https://www.mobygames.com/game/25101/no-one-can-stop-mr-domino
+- Release data / credits / reception: https://en.wikipedia.org/wiki/No_One_Can_Stop_Mr._Domino! ,
+  https://ja.wikipedia.org/wiki/ドミノ君をとめないで。 , https://gamefaqs.gamespot.com/ps/198207-no-one-can-stop-mr-domino/data ,
+  https://www.artdink.co.jp/japanese/title/domino , https://psxdatacenter.com/games/U/N/SLUS-00804.html
+- Reviews: GameSpot https://www.gamespot.com/reviews/no-one-can-stop-mr-domino-review/1900-2548484 ,
+  IGN https://www.ign.com/articles/1998/12/03/no-one-can-stop-mr-domino ,
+  HG101 https://hardcoregaming101.net/no-one-can-stop-mr-domino
+- Formats: https://psx-spx.consoledev.net/cdromfileformats/ (TMD in DATA/DOT1 archives)
+- Recomp project: https://github.com/nikeymikey/DominoRecomp (stage counter / save routines,
+  overlay streaming), https://raw.githubusercontent.com/nikeymikey/DominoRecomp/main/docs/stage-select-findings.md
+- PSF track names/durations: https://www.zophar.net/music/playstation-psf/no-one-can-stop-mr-domino

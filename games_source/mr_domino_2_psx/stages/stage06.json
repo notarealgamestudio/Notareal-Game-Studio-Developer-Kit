@@ -1,0 +1,130 @@
+{
+  "id": 6,
+  "title": "NO ONE CAN STOP MR. DOMINO",
+  "sub": "THE ROOFTOPS OF THE TOWN",
+  "blurb": ["RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "track": "T6",
+  "loop": {
+    "kind": "rounded_rect",
+    "rect": [-2100, -2100, 2100, 2100],
+    "r": 350,
+    "start_x": 0,
+    "heights": {
+      "mode": "const",
+      "y": 1185
+    }
+  },
+  "assets": {
+    "floor": "STG6\\FLR6.BIN",
+    "props": "STG6\\PRP6.BIN",
+    "tex": ["STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN"],
+    "y256": "STG6\\S6Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "STG6\\PAL6.BIN"
+  },
+  "props": {
+    "domino": 41,
+    "pad": 11,
+    "side": 120,
+    "dom_dy": -23
+  },
+  "scenery": [
+    {"x": 850, "y": 950, "z": 450, "model": 0, "angle": 0, "variant": 5},
+    {"x": -650, "y": 1000, "z": -950, "model": 0, "angle": 90, "variant": 5},
+    {"x": 950, "y": 950, "z": 2150, "model": 0, "angle": 0, "variant": 5},
+    {"x": 1050, "y": 950, "z": 2950, "model": 0, "angle": 0, "variant": 5},
+    {"x": -750, "y": 950, "z": 850, "model": 0, "angle": 270, "variant": 5},
+    {"x": 450, "y": 1000, "z": -950, "model": 0, "angle": 90, "variant": 5},
+    {"x": 1050, "y": 1000, "z": -50, "model": 0, "angle": 0, "variant": 7},
+    {"x": -650, "y": 950, "z": 950, "model": 0, "angle": 270, "variant": 7},
+    {"x": 950, "y": 950, "z": 2450, "model": 0, "angle": 0, "variant": 7},
+    {"x": 1050, "y": 950, "z": 150, "model": 0, "angle": 0, "variant": 3},
+    {"x": 950, "y": 950, "z": 3650, "model": 0, "angle": 0, "variant": 3},
+    {"x": 750, "y": 1000, "z": -850, "model": 0, "angle": 90, "variant": 1},
+    {"x": 350, "y": 0, "z": -1350, "model": 0, "angle": 90, "variant": 5},
+    {"x": 1350, "y": 0, "z": -750, "model": 0, "angle": 0, "variant": 5},
+    {"x": 550, "y": 0, "z": 1250, "model": 0, "angle": 270, "variant": 5},
+    {"x": 150, "y": 0, "z": 1350, "model": 0, "angle": 270, "variant": 5},
+    {"x": -450, "y": 0, "z": 1450, "model": 0, "angle": 270, "variant": 5},
+    {"x": -1450, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 5},
+    {"x": -1350, "y": 0, "z": 550, "model": 0, "angle": 180, "variant": 5},
+    {"x": 1250, "y": 0, "z": 350, "model": 0, "angle": 0, "variant": 7},
+    {"x": -1250, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 7},
+    {"x": -750, "y": 0, "z": -1250, "model": 0, "angle": 90, "variant": 3},
+    {"x": -1550, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 3},
+    {"x": -1350, "y": 0, "z": 50, "model": 0, "angle": 180, "variant": 1},
+    {"x": 1450, "y": 0, "z": 1150, "model": 0, "angle": 0, "variant": 3},
+    {"x": 650, "y": -2800, "z": -950, "model": 0, "angle": 90, "variant": 5},
+    {"x": 850, "y": -2800, "z": -350, "model": 0, "angle": 0, "variant": 5},
+    {"x": 450, "y": -2800, "z": 950, "model": 0, "angle": 270, "variant": 5},
+    {"x": -650, "y": -2800, "z": -1050, "model": 0, "angle": 90, "variant": 7},
+    {"x": 950, "y": -2800, "z": -350, "model": 0, "angle": 0, "variant": 7},
+    {"x": 50, "y": -2800, "z": 1150, "model": 0, "angle": 270, "variant": 7},
+    {"x": 450, "y": -2800, "z": 1150, "model": 0, "angle": 270, "variant": 3},
+    {"x": -950, "y": -2800, "z": -450, "model": 0, "angle": 180, "variant": 1},
+    {"x": 250, "y": -2800, "z": -850, "model": 0, "angle": 90, "variant": 3}
+  ],
+  "supply": 170,
+  "tricks": [{
+    "name": "TAXI HONK",
+    "s": 1500,
+    "lat": 180,
+    "prop": 49,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "SCOOTER ROLL",
+    "s": 5600,
+    "lat": -180,
+    "prop": 29,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "STREET SIGN",
+    "s": 9200,
+    "lat": 180,
+    "prop": 26,
+    "refund": 70,
+    "required": true
+  }, {
+    "name": "BUILDING",
+    "s": 12800,
+    "lat": -180,
+    "prop": 112,
+    "refund": 70,
+    "required": true
+  }],
+  "tiles": [
+    {"s": 1100, "lat": 0, "kind": "recover"},
+    {"s": 3000, "lat": -180, "kind": "reset"},
+    {"s": 4400, "lat": 180, "kind": "accel"},
+    {"s": 6000, "lat": 0, "kind": "decel"},
+    {"s": 7600, "lat": -180, "kind": "recover"},
+    {"s": 10000, "lat": 180, "kind": "reset"},
+    {"s": 11600, "lat": 0, "kind": "accel"},
+    {"s": 13800, "lat": 0, "kind": "recover"},
+    {"s": 14200, "lat": 0, "kind": "hint"},
+    {"s": 14600, "lat": 0, "kind": "recover"}
+  ],
+  "intruder": {
+    "lo": 6900,
+    "hi": 8300,
+    "lat": 320
+  },
+  "ranks": [1000, 3000, 5000, 7000, 10000, 20000, 30000, 40000],
+  "rivals": [
+    {"name": "DOMINO", "score": 7000},
+    {"name": "CHESS", "score": 6400},
+    {"name": "DICE", "score": 5600},
+    {"name": "PAGE1", "score": 4800},
+    {"name": "POKER", "score": 4000},
+    {"name": "B. JACK", "score": 3400},
+    {"name": "TOPPLE", "score": 2800},
+    {"name": "SPINNER", "score": 2200},
+    {"name": "LUCKY", "score": 1500},
+    {"name": "CHAIN", "score": 1200}
+  ]
+}

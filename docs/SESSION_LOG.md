@@ -1,3 +1,25 @@
+## 2026-12-26 — Freebuff — Mr. Domino 2: Back from the Boneyard — six new themed levels and the Oval Office ending (sixth private build)
+
+- Request: the game is now "No One Can Stop Mr. Domino 2: Back from the Boneyard", with six new levels in this
+  order: Quick Mart, ICW Arena, the Galleria Mall, Moonlight Holler Farm, the Military Base and the White House,
+  ending with Mr. Domino as president in the Oval Office.
+- `stages/stage01..06.json`: new title, sub-title and card text. Each slot takes one of the original disc's stage
+  bundles (1 = the shop, 2 = the casino, 3 = the fun park, 4 = the park, 5 = the rooftops, 6 = the house), so its
+  floor model, props and textures match its own course. New switch names and positions (5/7/5/7/10/4 switches,
+  5/7/5/5/8/4 required), 12 floor tiles a stage with one hint and one goal, a new intruder patrol (stage 1:
+  8800..10000) and new rival names. Supply, rank ladder and rival scores stay per slot.
+- `src/main.c`: the logo now reads `MR. DOMINO 2` with `BACK FROM THE BONEYARD` under it; the opening card reads
+  `MR. DOMINO 2!` and shows the same line. New `ST_END` screen after the last stage: cream walls, gold curtains,
+  the seal and the desk, Mr. Domino standing in the Oval Office, `MR. DOMINO IS PRESIDENT` / `PRESIDENT DOMINO`;
+  START returns to the title.
+- Rebuilt the real-asset PSX image (7,980,336 B, md5 6925188d2e53d6e111a66d4f5af68ac3) and booted it in
+  pcsx_rearmed: frame 700 shows the new title, and the shop level runs with its own floor, shelves, `STAGE 1` and
+  `DOM 88`. A temporary `ST_RUN` start build showed the White House halls (`STAGE 6`) and the Oval Office ending.
+- `ds/tests/domino2_host_dump.c`: stage names, lengths, prop counts, height checks, scenery lists, the intruder
+  stretch, tile counts and the final-stage flow updated to the new data; 321 checks pass, 0 fail.
+- Not verified: the six levels played start to finish on the RG DS Plus, and the artwork of the arena, mall, farm
+  and base bundles on screen (only the shop and the house bundles were looked at).
+
 ## 2026-12-26 — Freebuff — Mr. Domino: original played in the harness; title screen made to look retail (fifth private build)
 
 - Request: play through the original No One Can Stop Mr. Domino ROM to learn how it looks and works, and remove

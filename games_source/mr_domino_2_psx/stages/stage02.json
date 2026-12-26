@@ -1,149 +1,421 @@
 {
   "id": 2,
-  "title": "SHOP TILL YOU DROP",
-  "sub": "GIANT SNACK BOXES AND CANDY JARS",
-  "blurb": ["CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "title": "ICW ARENA",
+  "sub": "THE RING AND THE ROPES",
+  "blurb": [
+    "CIRCLE THE RING OF THE ICW ARENA,",
+    "BUMP THE FIRST DOMINO TO START THE CHAIN."
+  ],
   "track": "T2",
   "loop": {
     "kind": "rounded_rect",
-    "rect": [-2380, -3260, 2480, 3380],
-    "r": 520,
+    "rect": [
+      -1450,
+      -2825,
+      2100,
+      2100
+    ],
+    "r": 700,
     "start_x": 0,
-    "rotate_to": [-2330, -2600],
+    "rotate_to": [
+      -1250,
+      -1750
+    ],
     "heights": {
-      "mode": "knots",
-      "knots": [[0, 0], [2600, 0], [3300, 300], [6400, 300], [7150, 600], [8950, 600], [9750, 900], [15250, 900], [16400, 1200], [20200, 1200], [20550, 1050], [20800, 1050], [21250, 750], [21650, 0]]
+      "mode": "none"
     }
   },
   "assets": {
-    "floor": "FLR2.BIN",
-    "props": "PRP2.BIN",
-    "tex": ["S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN"],
-    "y256": "S2Y.BIN",
-    "y256_x": 832,
-    "char_x": 320,
-    "char_y": 256,
-    "char_tp": 21,
-    "pal": "PAL2.BIN"
+    "floor": "FLR1.BIN",
+    "props": "PRP1.BIN",
+    "tex": [
+      "S10.BIN",
+      "S11.BIN",
+      "S12.BIN"
+    ],
+    "y256": "S1Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "PAL1.BIN"
   },
   "props": {
-    "domino": 13,
-    "pad": 87,
-    "side": 120,
+    "domino": 11,
+    "pad": 5,
+    "side": 220,
     "dom_dy": 0
   },
-  "scenery": [
-    {"x": -2250, "y": 0, "z": -1050, "model": 2, "angle": 0, "variant": 5},
-    {"x": -2550, "y": 0, "z": -550, "model": 3, "angle": 0, "variant": 7},
-    {"x": -2350, "y": 0, "z": -50, "model": 4, "angle": 0, "variant": 5},
-    {"x": -2250, "y": -300, "z": 650, "model": 6, "angle": 0, "variant": 7},
-    {"x": -2550, "y": -300, "z": 1550, "model": 9, "angle": 0, "variant": 7},
-    {"x": -2250, "y": -300, "z": 1650, "model": 8, "angle": 0, "variant": 5},
-    {"x": -2350, "y": -300, "z": 1750, "model": 8, "angle": 0, "variant": 1},
-    {"x": -2150, "y": -300, "z": 3150, "model": 12, "angle": 0, "variant": 6},
-    {"x": -850, "y": -600, "z": 3450, "model": 17, "angle": 90, "variant": 5},
-    {"x": -450, "y": -600, "z": 3550, "model": 20, "angle": 90, "variant": 7},
-    {"x": 50, "y": -600, "z": 3450, "model": 21, "angle": 90, "variant": 3},
-    {"x": 250, "y": -600, "z": 3250, "model": 21, "angle": 90, "variant": 5},
-    {"x": 2150, "y": -900, "z": 2750, "model": 31, "angle": 180, "variant": 5},
-    {"x": 2450, "y": -900, "z": 2350, "model": 32, "angle": 180, "variant": 1},
-    {"x": 2150, "y": -900, "z": 1850, "model": 33, "angle": 180, "variant": 7},
-    {"x": 2350, "y": -900, "z": 1850, "model": 34, "angle": 180, "variant": 7},
-    {"x": 2250, "y": -900, "z": -1450, "model": 41, "angle": 180, "variant": 3},
-    {"x": 2450, "y": -900, "z": -1650, "model": 42, "angle": 180, "variant": 5},
-    {"x": 950, "y": -1200, "z": -2850, "model": 46, "angle": 270, "variant": 5},
-    {"x": 750, "y": -1200, "z": -3150, "model": 49, "angle": 270, "variant": 7},
-    {"x": -2150, "y": 0, "z": -2750, "model": 54, "angle": 270, "variant": 6},
-    {"x": -2250, "y": 0, "z": -2350, "model": 54, "angle": 0, "variant": 3},
-    {"x": -2650, "y": 0, "z": -1950, "model": 1, "angle": 0, "variant": 1},
-    {"x": -2350, "y": 0, "z": -1750, "model": 1, "angle": 0, "variant": 7},
-    {"x": -2550, "y": 0, "z": -1750, "model": 1, "angle": 0, "variant": 7},
-    {"x": -2550, "y": 0, "z": -1050, "model": 2, "angle": 0, "variant": 7},
-    {"x": -2450, "y": -300, "z": 650, "model": 6, "angle": 0, "variant": 7},
-    {"x": -850, "y": -600, "z": 3350, "model": 17, "angle": 90, "variant": 7},
-    {"x": 150, "y": -1200, "z": -2950, "model": 51, "angle": 270, "variant": 7},
-    {"x": 50, "y": -1200, "z": -2850, "model": 51, "angle": 270, "variant": 5},
-    {"x": 50, "y": -1200, "z": -3150, "model": 51, "angle": 270, "variant": 5}
-  ],
   "supply": 130,
-  "tricks": [{
-    "name": "LOLLIPOP SPIN",
-    "s": 3000,
-    "lat": 110,
-    "prop": 39,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "SODA POP",
-    "s": 5600,
-    "lat": 110,
-    "prop": 38,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "CANDY DROP",
-    "s": 8500,
-    "lat": -110,
-    "prop": 31,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "COOKIE CUT",
-    "s": 11200,
-    "lat": -110,
-    "prop": 58,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "JELLY BEAN",
-    "s": 13600,
-    "lat": 110,
-    "prop": 59,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "JAR DROP",
-    "s": 16200,
-    "lat": 110,
-    "prop": 82,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "GUMBALL",
-    "s": 19000,
-    "lat": -110,
-    "prop": 81,
-    "refund": 70,
-    "required": true
-  }],
+  "ranks": [
+    2000,
+    4600,
+    6000,
+    8000,
+    12000,
+    18000,
+    30000,
+    40000
+  ],
+  "rivals": [
+    {
+      "name": "REFEREE",
+      "score": 8000
+    },
+    {
+      "name": "CHAMP",
+      "score": 7200
+    },
+    {
+      "name": "BOOKER",
+      "score": 6400
+    },
+    {
+      "name": "RING CREW",
+      "score": 5600
+    },
+    {
+      "name": "MASKED",
+      "score": 4800
+    },
+    {
+      "name": "HEEL",
+      "score": 4000
+    },
+    {
+      "name": "TAG TEAM",
+      "score": 3200
+    },
+    {
+      "name": "BELL",
+      "score": 2800
+    },
+    {
+      "name": "TIMEKEE",
+      "score": 2500
+    },
+    {
+      "name": "ROOKIE",
+      "score": 2200
+    }
+  ],
+  "tricks": [
+    {
+      "name": "TOP ROPE",
+      "s": 1352,
+      "lat": 110,
+      "prop": 8,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "BODY SLAM",
+      "s": 3605,
+      "lat": -110,
+      "prop": 10,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "CHAIR SHOT",
+      "s": 5859,
+      "lat": 110,
+      "prop": 6,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "PIN FALL",
+      "s": 8113,
+      "lat": -110,
+      "prop": 30,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "SUPLEX",
+      "s": 10367,
+      "lat": 110,
+      "prop": 7,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "TURNBUCKLE",
+      "s": 12620,
+      "lat": -110,
+      "prop": 8,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "BELL RING",
+      "s": 14874,
+      "lat": 110,
+      "prop": 10,
+      "refund": 70,
+      "required": true
+    }
+  ],
   "tiles": [
-    {"s": 1400, "lat": 0, "kind": "recover"},
-    {"s": 4200, "lat": -110, "kind": "reset"},
-    {"s": 7000, "lat": 110, "kind": "accel"},
-    {"s": 9800, "lat": 0, "kind": "decel"},
-    {"s": 12500, "lat": -110, "kind": "recover"},
-    {"s": 15200, "lat": 110, "kind": "reset"},
-    {"s": 18000, "lat": 0, "kind": "accel"},
-    {"s": 20300, "lat": 0, "kind": "recover"},
-    {"s": 5000, "lat": 110, "kind": "hint"},
-    {"s": 21200, "lat": -110, "kind": "recover"}
+    {
+      "s": 1972,
+      "lat": 150,
+      "kind": "recover"
+    },
+    {
+      "s": 3286,
+      "lat": -150,
+      "kind": "accel"
+    },
+    {
+      "s": 4601,
+      "lat": 150,
+      "kind": "hint"
+    },
+    {
+      "s": 5916,
+      "lat": -150,
+      "kind": "reset"
+    },
+    {
+      "s": 7230,
+      "lat": 150,
+      "kind": "drag"
+    },
+    {
+      "s": 8545,
+      "lat": -150,
+      "kind": "stall"
+    },
+    {
+      "s": 9860,
+      "lat": 150,
+      "kind": "recover"
+    },
+    {
+      "s": 11174,
+      "lat": -150,
+      "kind": "accel"
+    },
+    {
+      "s": 12489,
+      "lat": 150,
+      "kind": "decel"
+    },
+    {
+      "s": 13804,
+      "lat": -150,
+      "kind": "decel"
+    },
+    {
+      "s": 15118,
+      "lat": 150,
+      "kind": "goal"
+    },
+    {
+      "s": 657,
+      "lat": -150,
+      "kind": "recover"
+    }
   ],
   "intruder": {
-    "lo": 9500,
-    "hi": 10900,
-    "lat": 300
+    "lo": 6300,
+    "hi": 7500,
+    "lat": -230
   },
-  "ranks": [2000, 4600, 6000, 8000, 12000, 18000, 30000, 40000],
-  "rivals": [
-    {"name": "DOMINO", "score": 8000},
-    {"name": "CHESS", "score": 7200},
-    {"name": "DICE", "score": 6400},
-    {"name": "PAGE1", "score": 5600},
-    {"name": "POKER", "score": 4800},
-    {"name": "B. JACK", "score": 4000},
-    {"name": "TOPPLE", "score": 3200},
-    {"name": "SPINNER", "score": 2800},
-    {"name": "LUCKY", "score": 2500},
-    {"name": "CHAIN", "score": 2200}
+  "scenery": [
+    {
+      "x": -1550,
+      "y": -50,
+      "z": -450,
+      "model": 5,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1050,
+      "y": -50,
+      "z": -350,
+      "model": 6,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -350,
+      "y": 0,
+      "z": 1950,
+      "model": 12,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 50,
+      "y": 0,
+      "z": 2150,
+      "model": 16,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 850,
+      "y": 0,
+      "z": 2050,
+      "model": 18,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 2050,
+      "y": 0,
+      "z": 950,
+      "model": 23,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 1950,
+      "y": 100,
+      "z": -750,
+      "model": 26,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 2150,
+      "y": 100,
+      "z": -750,
+      "model": 27,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": 2250,
+      "y": 100,
+      "z": -1550,
+      "model": 27,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 1550,
+      "y": 0,
+      "z": -2450,
+      "model": 28,
+      "angle": 180,
+      "variant": 6
+    },
+    {
+      "x": 1750,
+      "y": 0,
+      "z": -2650,
+      "model": 28,
+      "angle": 180,
+      "variant": 8
+    },
+    {
+      "x": -350,
+      "y": 0,
+      "z": -2550,
+      "model": 34,
+      "angle": 270,
+      "variant": 3
+    },
+    {
+      "x": -350,
+      "y": 0,
+      "z": -2850,
+      "model": 34,
+      "angle": 270,
+      "variant": 1
+    },
+    {
+      "x": -1450,
+      "y": 0,
+      "z": 950,
+      "model": 11,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1450,
+      "y": 0,
+      "z": -1950,
+      "model": 1,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1150,
+      "y": 0,
+      "z": -1950,
+      "model": 0,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 2150,
+      "y": 0,
+      "z": 1350,
+      "model": 23,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1150,
+      "y": 0,
+      "z": -1350,
+      "model": 2,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -1150,
+      "y": 0,
+      "z": 950,
+      "model": 11,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": -1350,
+      "y": 0,
+      "z": 1250,
+      "model": 11,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -1250,
+      "y": 0,
+      "z": 1250,
+      "model": 11,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -350,
+      "y": 0,
+      "z": 2150,
+      "model": 12,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 1950,
+      "y": 0,
+      "z": 950,
+      "model": 23,
+      "angle": 180,
+      "variant": 1
+    },
+    {
+      "x": 1950,
+      "y": 100,
+      "z": -1050,
+      "model": 27,
+      "angle": 180,
+      "variant": 7
+    }
   ]
 }

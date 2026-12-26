@@ -243,7 +243,7 @@ typedef struct {
 #define OBS_LEG14 1400
 #define OBS_STEP14 200
 static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t;
-static int stage;                 /* 0 = Phat Tony's Casino, 1 = Shop Till You Drop, 2 = grandpa's house, 3 = the park, 4 = the amusement park, 5 = the town rooftop */
+static int stage;                 /* 0 = Quick Mart, 1 = ICW Arena, 2 = the mall, 3 = Moonlight Holler Farm, 4 = the military base, 5 = the White House */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
 static void track_at(int s, int *x, int *z, int *a) {
     const stage_t *st = &STAGES[stage];
@@ -317,7 +317,7 @@ typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick; } dom_t; 
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD };
+       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_END };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
 #define CONTINUES_NEW 3
@@ -910,12 +910,13 @@ static void mat_bg(int mode) {
     }
     bg_flush();
 }
-/* the title logo: NO ONE CAN STOP / MR. DOMINO with the domino badge at the top right, as in the original */
+/* the title logo: NO ONE CAN STOP / MR. DOMINO 2 with the domino badge at the top right, as in the original */
 static void logo_tile(int x, int y, int w, int h, int kind);
 static void front_logo(void) {
     big_text(12, 10, 2, "NO ONE CAN STOP", 250, 248, 240);
     big_text(12, 34, 2, "MR.", 250, 248, 240);
     big_text(48, 28, 4, "DOMINO", 250, 248, 240);
+    big_text(200, 28, 4, "2", 250, 248, 240);
     rect(232, 6, 84, 90, 16, 12, 30);
     rect(235, 9, 78, 84, 24, 110, 200);
     rect(238, 12, 72, 78, 246, 244, 236);
@@ -1059,7 +1060,8 @@ static void intro_render(void) {
         bg_flush();
         static const char *W[4] = {"NO", "ONE", "CAN", "STOP"}; static const int WX[4] = {30, 92, 152, 214};
         for (int i = 0; i < 4; i++) if (t >= 4 + i * 12) big_text(WX[i], 24, 3, W[i], 250, 248, 240);
-        if (t >= 54) big_text_c(68, 4, "MR. DOMINO!", 250, 248, 240);
+        if (t >= 54) big_text_c(68, 4, "MR. DOMINO 2!", 250, 248, 240);
+        if (t >= 64) big_text_c(112, 2, "BACK FROM THE BONEYARD", 250, 248, 240);
         if (t >= 74 && (t < 98 || (t & 16))) big_text_c(170, 2, "NOW LOADING!!", 250, 248, 240);
         return;
     }
@@ -1128,6 +1130,28 @@ static void intro_render(void) {
     front_logo();
     if ((t >> 4) & 1) big_text_c(160, 2, "GET READY!", 255, 222, 80);
     else big_text_c(160, 2, "GET READY!", 255, 120, 96);
+}
+/* the ending: the White House is cleared, so Mr. Domino stands in the Oval Office as president */
+#define END_LEN 900
+static void end_render(void) {
+    /* cream walls, gold curtains, two daylit windows, the seal in the blue carpet */
+    bg_tile(0, 0, SW, SH, 236, 228, 206);
+    bg_tile(0, 0, SW, 18, 214, 202, 174);
+    bg_tile(0, 18, SW, 4, 246, 242, 230);
+    bg_tile(0, 150, SW, 90, 34, 48, 92);
+    bg_tile(0, 150, SW, 4, 220, 200, 150);
+    bg_tile(0, 0, 32, 152, 206, 168, 64); bg_tile(288, 0, 32, 152, 206, 168, 64);
+    for (int i = 0; i < 5; i++) { bg_tile(5 + i * 6, 0, 3, 152, 168, 130, 44); bg_tile(292 + i * 6, 0, 3, 152, 168, 130, 44); }
+    bg_tile(40, 26, 32, 52, 186, 214, 236); bg_tile(248, 26, 32, 52, 186, 214, 236);
+    bg_tile(55, 26, 2, 52, 120, 146, 170); bg_tile(263, 26, 2, 52, 120, 146, 170);
+    for (int r = 24; r > 0; r -= 4) bg_tile(58 - r, 108 - r, 2 * r, 2 * r, r > 14 ? 46 : 58, r > 14 ? 62 : 74, r > 14 ? 112 : 124);
+    bg_tile(52, 102, 12, 12, 236, 228, 206);
+    bg_tile(120, 34, 80, 118, 34, 48, 92);          /* the dark panel behind the president */
+    bg_tile(116, 34, 3, 118, 206, 168, 64); bg_tile(201, 34, 3, 118, 206, 168, 64);
+    bg_tile(206, 150, 84, 5, 120, 82, 48);          /* the desk in front of him */
+    bg_flush();
+    set_camera(0, 240, -500, 1024);
+    draw_hero(0, 0, -30, 0, 1024 + 330, 0, 0);
 }
 /* fill the save block from the live game state, and restore the game state from a loaded save */
 static void save_fill(save_data_t *s) {
@@ -1235,6 +1259,7 @@ static void hud(void) {
     switch (state) {
     case ST_TITLE:
         front_logo();
+        big_text_c(112, 2, "BACK FROM THE BONEYARD", 255, 222, 80);
         if (frame_no & 32) big_text_c(150, 2, "PRESS ANY BUTTON!", 255, 222, 80);
         big_text_c(196, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
         if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
@@ -1475,8 +1500,16 @@ static void hud(void) {
         }
         sprintf(b, "FINAL  %d", score); big_text_c(128, 2, b, 255, 226, 90);
         if (stage + 1 < NSTAGE) { sprintf(b, "NEXT  STAGE %d", stage + 2); big_text_c(150, 2, b, 236, 236, 226); }
-        else { sprintf(b, "TOTAL  %d", total + score); big_text_c(150, 2, b, 236, 236, 226); }
+        else { sprintf(b, "TOTAL  %d", total + score); big_text_c(146, 2, b, 236, 236, 226);
+               big_text_c(166, 1, "THE OVAL OFFICE AWAITS", 255, 226, 90); }
         if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
+        break;
+    case ST_END:
+        big_text_c(8, 2, "THE WHITE HOUSE", 255, 216, 80);
+        big_text_c(30, 1, "MR. DOMINO IS PRESIDENT", 34, 48, 92);
+        big_text_c(176, 2, "PRESIDENT DOMINO", 255, 226, 90);
+        big_text_c(198, 1, "BACK FROM THE BONEYARD", 255, 226, 90);
+        if (frame_no & 32) big_text_c(216, 1, "PRESS START  THANK YOU FOR PLAYING", 250, 248, 240);
         break;
     case ST_FAIL:
         panel(20, 84, 280, 92);
@@ -1641,7 +1674,12 @@ static void game_frame(void) {
             se_play(SE_OK);
             total += score;
             if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
-            else { grand = total; total = 0; reset_level(); state = ST_TITLE; timer = 0; }
+            else { grand = total; total = 0; state = ST_END; timer = 0; }                                   /* the White House is done: the ending */
+        }
+        break;
+    case ST_END:
+        if (timer > 20 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) {
+            reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK);
         }
         break;
     case ST_FAIL:
@@ -1653,9 +1691,10 @@ static void game_frame(void) {
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
-        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD) {
+        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_END) {
         setRGB0(&db[dba].draw, 170, 146, 108);
         if (state == ST_INTRO) intro_render();
+        else if (state == ST_END) { end_render(); hud(); }
         else {
             mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
             if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);
@@ -1699,7 +1738,7 @@ static void game_init(void) {
     se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
     load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
-    load_stage(0);                                 /* Phat Tony's Casino first */
+    load_stage(0);                                 /* the Quick Mart first */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
     continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;

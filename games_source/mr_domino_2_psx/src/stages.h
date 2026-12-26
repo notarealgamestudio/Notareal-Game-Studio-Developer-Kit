@@ -17,12 +17,12 @@ static const int RANK_THR[NSTAGE][8] = {
 };
 /* each stage's 10 default rivals (names and scores; stage 1 shows the original's first six names) */
 static const char *const RIVAL_NAME[NSTAGE][10] = {
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
-    {"DOMINO", "CHESS", "DICE", "PAGE1", "POKER", "B. JACK", "TOPPLE", "SPINNER", "LUCKY", "CHAIN"},
+    {"CLERK", "MASCOT", "STOCKER", "BAGGER", "CART KID", "SLURPEE", "DONUT", "MOP", "SAMPLE", "COUPON"},
+    {"REFEREE", "CHAMP", "BOOKER", "RING CREW", "MASKED", "HEEL", "TAG TEAM", "BELL", "TIMEKEE", "ROOKIE"},
+    {"SKATER", "SECURITY", "BARISTA", "FOOD COURT", "MALL RAT", "SANTA", "GOTH", "ARCADE", "SHOPPER", "VALET"},
+    {"FARMER", "TRUCKER", "COWBOY", "HIRED HAND", "VET", "PLOWMAN", "ROOSTER", "SCARECROW", "GOAT", "PIGLET"},
+    {"GENERAL", "COLONEL", "MAJOR", "CAPTAIN", "SERGEANT", "CORPORAL", "PRIVATE", "RECRUIT", "MEDIC", "K-9"},
+    {"PRESIDENT", "VEEP", "SPEAKER", "CHIEF", "PRESS SEC", "AGENT", "CABINET", "SENATOR", "JUDGE", "MAYOR"},
 };
 static const int RIVAL_SCORE[NSTAGE][10] = {
     {5000, 4200, 3600, 3000, 2600, 2200, 1800, 1600, 1400, 1200},
@@ -36,50 +36,17 @@ static const int RIVAL_SCORE[NSTAGE][10] = {
  * (100-unit waypoints), lane lat */
 typedef struct { int lo, hi, lat; } obs_def_t;
 static const obs_def_t OBS[NSTAGE] = {
-    {1950, 2150, -320},
-    {9500, 10900, 300},
-    {15500, 16900, -300},
-    {9500, 10900, 320},
-    {18900, 20300, -300},
-    {6900, 8300, 320}
+    {8800, 10000, -230},
+    {6300, 7500, -230},
+    {8300, 9500, -180},
+    {6400, 7600, -320},
+    {6400, 7600, -300},
+    {9700, 10900, -230}
 };
 /* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */
 
-/* stage 1: PHAT TONY'S CASINO */
+/* stage 1: QUICK MART */
 static const scen_t ST1_SCEN[] = {
-    {-1550, -50, -450, 0, 5, 5}, {-1050, -50, -350, 0, 6, 7},
-    {-350, 0, 1950, 1024, 12, 7}, {50, 0, 2150, 1024, 16, 5},
-    {850, 0, 2050, 1024, 18, 7}, {2050, 0, 950, 0, 23, 3},
-    {1950, 100, -750, 2048, 26, 5}, {2150, 100, -750, 2048, 27, 7},
-    {2250, 100, -1550, 2048, 27, 5}, {1550, 0, -2450, 2048, 28, 6},
-    {1750, 0, -2650, 2048, 28, 8}, {-350, 0, -2550, 3072, 34, 3},
-    {-350, 0, -2850, 3072, 34, 1}, {-1450, 0, 950, 0, 11, 5},
-    {-1450, 0, -1950, 0, 1, 5}, {-1150, 0, -1950, 0, 0, 7},
-    {2150, 0, 1350, 2048, 23, 5}, {-1150, 0, -1350, 0, 2, 7},
-    {-1150, 0, 950, 0, 11, 5}, {-1350, 0, 1250, 0, 11, 7},
-    {-1250, 0, 1250, 0, 11, 7}, {-350, 0, 2150, 1024, 12, 7},
-    {1950, 0, 950, 2048, 23, 1}, {1950, 100, -1050, 2048, 27, 7}
-};
-static const gad_t ST1_GAD[] = {
-    {"HIGH ROLLER", 2496, 100, 8, 70, 1}, {"ROULETTE SPIN", 6272, 50, 10, 70, 1},
-    {"DICE ROLL", 8480, 50, 6, 70, 1}, {"CHIP TOWER", 12800, 75, 30, 70, 1},
-    {"LUCKY DICE", 15200, 281, 7, 70, 1}
-};
-static const tile_t ST1_TILE[30] = {
-    {397, 0, TK_DRAG}, {397, 300, TK_DECEL}, {1297, -100, TK_ACCEL},
-    {1397, 400, TK_DECEL}, {2697, 0, TK_ACCEL}, {2697, 300, TK_ACCEL},
-    {2997, 100, TK_DECEL}, {2997, 200, TK_DECEL}, {3836, 159, TK_DRAG},
-    {4646, -50, TK_DECEL}, {4646, 150, TK_DECEL}, {5074, -50, TK_ACCEL},
-    {5874, 50, TK_DECEL}, {7574, -50, TK_ACCEL}, {7774, -50, TK_DRAG},
-    {7974, 50, TK_STALL}, {7974, 150, TK_GOAL}, {8274, 50, TK_DRAG},
-    {9174, -50, TK_DRAG}, {9174, 150, TK_DRAG}, {9674, -50, TK_DECEL},
-    {9674, 150, TK_ACCEL}, {9974, 150, TK_DECEL}, {10474, -150, TK_ACCEL},
-    {11838, 119, TK_DECEL}, {12036, 371, TK_ACCEL}, {13898, -25, TK_GOAL},
-    {13898, 275, TK_STALL}, {15573, 0, TK_ACCEL}, {15573, 300, TK_DECEL}
-};
-
-/* stage 2: SHOP TILL YOU DROP */
-static const scen_t ST2_SCEN[] = {
     {-2250, 0, -1050, 0, 2, 5}, {-2550, 0, -550, 0, 3, 7},
     {-2350, 0, -50, 0, 4, 5}, {-2250, -300, 650, 0, 6, 7},
     {-2550, -300, 1550, 0, 9, 7}, {-2250, -300, 1650, 0, 8, 5},
@@ -97,54 +64,79 @@ static const scen_t ST2_SCEN[] = {
     {150, -1200, -2950, 3072, 51, 7}, {50, -1200, -2850, 3072, 51, 5},
     {50, -1200, -3150, 3072, 51, 5}
 };
-static const gad_t ST2_GAD[] = {
-    {"LOLLIPOP SPIN", 3000, 110, 39, 70, 1}, {"SODA POP", 5600, 110, 38, 70, 1},
-    {"CANDY DROP", 8500, -110, 31, 70, 1}, {"COOKIE CUT", 11200, -110, 58, 70, 1},
-    {"JELLY BEAN", 13600, 110, 59, 70, 1}, {"JAR DROP", 16200, 110, 82, 70, 1},
-    {"GUMBALL", 19000, -110, 81, 70, 1}
+static const gad_t ST1_GAD[] = {
+    {"FREEZER DOOR", 2653, 110, 39, 70, 1}, {"SLURPEE SPILL", 7075, -110, 38, 70, 1},
+    {"SNACK CRASH", 11498, 110, 31, 70, 1}, {"CANDY JAR", 15920, -110, 58, 70, 1},
+    {"CHECKOUT", 20343, 110, 59, 70, 1}
 };
-static const tile_t ST2_TILE[10] = {
-    {1400, 0, TK_RECOVER}, {4200, -110, TK_RESET}, {7000, 110, TK_ACCEL},
-    {9800, 0, TK_DECEL}, {12500, -110, TK_RECOVER}, {15200, 110, TK_RESET},
-    {18000, 0, TK_ACCEL}, {20300, 0, TK_RECOVER}, {5000, 110, TK_HINT},
-    {21200, -110, TK_RECOVER}
+static const tile_t ST1_TILE[12] = {
+    {2764, 150, TK_RECOVER}, {4606, -150, TK_ACCEL}, {6449, 150, TK_HINT},
+    {8292, -150, TK_RESET}, {10134, 150, TK_DRAG}, {11977, -150, TK_STALL},
+    {13820, 150, TK_RECOVER}, {15662, -150, TK_ACCEL}, {17505, 150, TK_DECEL},
+    {19348, -150, TK_DECEL}, {21190, 150, TK_GOAL}, {921, -150, TK_RECOVER}
 };
 
-/* stage 3: GRANDPA'S IN THE HOUSE */
+/* stage 2: ICW ARENA */
+static const scen_t ST2_SCEN[] = {
+    {-1550, -50, -450, 0, 5, 5}, {-1050, -50, -350, 0, 6, 7},
+    {-350, 0, 1950, 1024, 12, 7}, {50, 0, 2150, 1024, 16, 5},
+    {850, 0, 2050, 1024, 18, 7}, {2050, 0, 950, 0, 23, 3},
+    {1950, 100, -750, 2048, 26, 5}, {2150, 100, -750, 2048, 27, 7},
+    {2250, 100, -1550, 2048, 27, 5}, {1550, 0, -2450, 2048, 28, 6},
+    {1750, 0, -2650, 2048, 28, 8}, {-350, 0, -2550, 3072, 34, 3},
+    {-350, 0, -2850, 3072, 34, 1}, {-1450, 0, 950, 0, 11, 5},
+    {-1450, 0, -1950, 0, 1, 5}, {-1150, 0, -1950, 0, 0, 7},
+    {2150, 0, 1350, 2048, 23, 5}, {-1150, 0, -1350, 0, 2, 7},
+    {-1150, 0, 950, 0, 11, 5}, {-1350, 0, 1250, 0, 11, 7},
+    {-1250, 0, 1250, 0, 11, 7}, {-350, 0, 2150, 1024, 12, 7},
+    {1950, 0, 950, 2048, 23, 1}, {1950, 100, -1050, 2048, 27, 7}
+};
+static const gad_t ST2_GAD[] = {
+    {"TOP ROPE", 1352, 110, 8, 70, 1}, {"BODY SLAM", 3605, -110, 10, 70, 1},
+    {"CHAIR SHOT", 5859, 110, 6, 70, 1}, {"PIN FALL", 8113, -110, 30, 70, 1},
+    {"SUPLEX", 10367, 110, 7, 70, 1}, {"TURNBUCKLE", 12620, -110, 8, 70, 1},
+    {"BELL RING", 14874, 110, 10, 70, 1}
+};
+static const tile_t ST2_TILE[12] = {
+    {1972, 150, TK_RECOVER}, {3286, -150, TK_ACCEL}, {4601, 150, TK_HINT},
+    {5916, -150, TK_RESET}, {7230, 150, TK_DRAG}, {8545, -150, TK_STALL},
+    {9860, 150, TK_RECOVER}, {11174, -150, TK_ACCEL}, {12489, 150, TK_DECEL},
+    {13804, -150, TK_DECEL}, {15118, 150, TK_GOAL}, {657, -150, TK_RECOVER}
+};
+
+/* stage 3: THE GALLERIA MALL */
 static const scen_t ST3_SCEN[] = {
-    {50, -100, -3650, 1024, 0, 3}, {50, -50, -3750, 1024, 0, 1},
-    {-650, 0, -3550, 1024, 0, 5}, {-150, -50, -3750, 1024, 29, 5},
-    {750, 0, -3550, 1024, 1, 5}, {1050, 0, -3850, 1024, 1, 7},
-    {1550, 0, -3450, 0, 3, 6}, {1850, -200, -1150, 0, 7, 7},
-    {1550, -200, -1150, 0, 7, 5}, {1950, -200, -250, 0, 9, 6},
-    {2150, -200, 850, 0, 10, 5}, {2250, -200, 950, 0, 10, 7},
-    {2050, -200, 2950, 0, 13, 1}, {2050, -200, 3150, 0, 13, 5},
-    {2050, 0, 4050, 3072, 14, 8}, {1550, 0, 4250, 3072, 15, 6},
-    {-150, 0, 4550, 3072, 17, 5}, {-1550, 0, 3750, 2048, 19, 7},
-    {-1550, -200, 1350, 2048, 22, 7}, {-1450, -200, 850, 2048, 23, 5},
-    {-1650, -200, 50, 2048, 24, 5}, {-1750, -200, -1050, 2048, 25, 7},
-    {-1450, -200, -1050, 2048, 25, 7}, {-1550, -200, -1250, 2048, 26, 5},
-    {-1650, -200, -1250, 2048, 26, 5}, {-1750, -200, -2250, 2048, 27, 5},
-    {1550, -200, -1850, 0, 7, 7}, {1850, -200, -1850, 0, 7, 5},
-    {1650, -200, -250, 0, 9, 8}, {2250, -200, 1950, 0, 11, 5},
-    {2150, -200, 1850, 0, 11, 7}, {450, 0, 4350, 0, 16, 3},
-    {450, 0, 4650, 3072, 16, 1}, {-1650, -200, 450, 2048, 24, 7},
-    {1550, 0, -2350, 0, 6, 7}, {1650, 0, -2350, 0, 6, 5},
-    {1750, -200, -1850, 0, 7, 7}, {-1650, 0, 3750, 2048, 19, 7}
+    {-350, -450, -950, 0, 33, 1}, {1350, -650, 50, 0, 22, 1},
+    {1650, -650, 50, 0, 23, 3}, {150, -450, -3950, 0, 52, 4},
+    {1650, -650, 850, 0, 17, 3}, {1450, -950, 2050, 0, 10, 4},
+    {-1050, -450, -4150, 1024, 54, 3}, {-350, -450, -750, 0, 26, 5},
+    {-750, -450, 750, 0, 14, 5}, {-2250, -450, 750, 2048, 18, 5},
+    {-1850, -450, -450, 2048, 30, 5}, {-1550, -750, -2050, 1024, 43, 6},
+    {250, -750, -1750, 1024, 38, 5}, {1450, -750, -950, 0, 35, 5},
+    {-150, -650, 1450, 2048, 14, 5}, {1450, -950, 1950, 0, 10, 6},
+    {350, -750, 250, 1024, 26, 6}, {650, -450, -2150, 2048, 39, 5},
+    {550, -450, -3150, 2048, 46, 5}, {1450, -575, -2650, 3072, 47, 5},
+    {-750, -450, -2750, 3072, 44, 5}, {-1750, -450, -3750, 2048, 50, 5},
+    {-850, -450, -4050, 1024, 54, 5}, {-850, -450, -4250, 1024, 54, 5},
+    {-750, -450, -4150, 1024, 54, 5}, {-50, -650, 1350, 2048, 15, 5},
+    {1350, -650, 750, 0, 22, 5}, {-1550, -550, 2950, 2048, 1, 6},
+    {650, -950, 1750, 1024, 9, 5}, {1050, -450, -1050, 2048, 35, 5},
+    {550, -750, -1750, 1024, 39, 7}, {650, -450, -2350, 2048, 39, 7},
+    {1550, -650, 950, 0, 17, 7}
 };
 static const gad_t ST3_GAD[] = {
-    {"CHAIR TUMBLE", 3000, 110, 176, 70, 1}, {"TABLE TOPPLE", 8900, -110, 177, 70, 1},
-    {"TOY CAR CRASH", 13500, 110, 249, 70, 1}, {"SALT SPILL", 18600, -110, 79, 70, 1},
-    {"CLOCK WIND", 21400, 110, 175, 70, 1}
+    {"SKATE SHOP", 2499, 60, 14, 70, 1}, {"ESCALATOR", 6666, -60, 15, 70, 1},
+    {"FOOD COURT", 10832, 60, 16, 70, 1}, {"FOUNTAIN", 14999, -60, 25, 70, 1},
+    {"ARCADE", 19165, 60, 26, 70, 1}
 };
-static const tile_t ST3_TILE[10] = {
-    {1200, 0, TK_RECOVER}, {4300, -110, TK_RESET}, {6800, 110, TK_ACCEL},
-    {10400, 0, TK_DECEL}, {12600, -110, TK_RECOVER}, {15400, 110, TK_RESET},
-    {17800, 0, TK_ACCEL}, {21000, 0, TK_RECOVER}, {11000, 110, TK_HINT},
-    {22800, 0, TK_RECOVER}
+static const tile_t ST3_TILE[12] = {
+    {2604, 100, TK_RECOVER}, {4340, -100, TK_ACCEL}, {6076, 100, TK_HINT},
+    {7812, -100, TK_RESET}, {9548, 100, TK_DRAG}, {11284, -100, TK_STALL},
+    {13020, 100, TK_RECOVER}, {14756, -100, TK_ACCEL}, {16492, 100, TK_DECEL},
+    {18228, -100, TK_DECEL}, {19964, 100, TK_GOAL}, {868, -100, TK_RECOVER}
 };
 
-/* stage 4: TRIPPING IN THE PARK */
+/* stage 4: MOONLIGHT HOLLER FARM */
 static const scen_t ST4_SCEN[] = {
     {-1750, 0, 3250, 0, 5, 6}, {450, 0, 3750, 1024, 12, 5},
     {450, 0, 3550, 1024, 12, 7}, {2950, -300, -450, 2048, 21, 1},
@@ -174,54 +166,20 @@ static const scen_t ST4_SCEN[] = {
     {2950, 0, 1850, 2048, 19, 5}
 };
 static const gad_t ST4_GAD[] = {
-    {"SKATEBOARD", 1500, 200, 67, 70, 1}, {"KITE FLY", 3400, -200, 69, 70, 0},
-    {"PICNIC FLIP", 5200, -220, 74, 70, 1}, {"FIRE HYDRANT", 7200, 200, 75, 70, 0},
-    {"PARASOL SPIN", 8800, 180, 119, 70, 1}, {"TREE TOPPLE", 12200, -200, 0, 70, 1},
-    {"BENCH SLIDE", 14400, 200, 68, 70, 1}
+    {"HAY ROLL", 1371, 200, 67, 70, 1}, {"SILO SLAM", 3657, -200, 69, 70, 1},
+    {"WINDMILL", 5942, 200, 0, 70, 0}, {"TRACTOR TIP", 8228, -200, 74, 70, 1},
+    {"BARN DOOR", 10514, 200, 68, 70, 0}, {"SCARECROW", 12800, -200, 75, 70, 1},
+    {"COOP DASH", 15085, 200, 119, 70, 1}
 };
-static const tile_t ST4_TILE[10] = {
-    {1100, 0, TK_RECOVER}, {3000, -120, TK_RESET}, {4600, 120, TK_ACCEL},
-    {6200, 0, TK_DECEL}, {8000, -120, TK_RECOVER}, {9800, 120, TK_RESET},
-    {11600, 0, TK_ACCEL}, {13600, 0, TK_RECOVER}, {10600, 0, TK_HINT},
-    {15600, 0, TK_RECOVER}
+static const tile_t ST4_TILE[12] = {
+    {2000, 240, TK_RECOVER}, {3333, -240, TK_ACCEL}, {4666, 240, TK_HINT},
+    {6000, -240, TK_RESET}, {7333, 240, TK_DRAG}, {8666, -240, TK_STALL},
+    {10000, 240, TK_RECOVER}, {11333, -240, TK_ACCEL}, {12666, 240, TK_DECEL},
+    {14000, -240, TK_DECEL}, {15333, 240, TK_GOAL}, {666, -240, TK_RECOVER}
 };
 
-/* stage 5: FUN PARK MASSIVE */
+/* stage 5: MILITARY BASE */
 static const scen_t ST5_SCEN[] = {
-    {-350, -450, -950, 0, 33, 1}, {1350, -650, 50, 0, 22, 1},
-    {1650, -650, 50, 0, 23, 3}, {150, -450, -3950, 0, 52, 4},
-    {1650, -650, 850, 0, 17, 3}, {1450, -950, 2050, 0, 10, 4},
-    {-1050, -450, -4150, 1024, 54, 3}, {-350, -450, -750, 0, 26, 5},
-    {-750, -450, 750, 0, 14, 5}, {-2250, -450, 750, 2048, 18, 5},
-    {-1850, -450, -450, 2048, 30, 5}, {-1550, -750, -2050, 1024, 43, 6},
-    {250, -750, -1750, 1024, 38, 5}, {1450, -750, -950, 0, 35, 5},
-    {-150, -650, 1450, 2048, 14, 5}, {1450, -950, 1950, 0, 10, 6},
-    {350, -750, 250, 1024, 26, 6}, {650, -450, -2150, 2048, 39, 5},
-    {550, -450, -3150, 2048, 46, 5}, {1450, -575, -2650, 3072, 47, 5},
-    {-750, -450, -2750, 3072, 44, 5}, {-1750, -450, -3750, 2048, 50, 5},
-    {-850, -450, -4050, 1024, 54, 5}, {-850, -450, -4250, 1024, 54, 5},
-    {-750, -450, -4150, 1024, 54, 5}, {-50, -650, 1350, 2048, 15, 5},
-    {1350, -650, 750, 0, 22, 5}, {-1550, -550, 2950, 2048, 1, 6},
-    {650, -950, 1750, 1024, 9, 5}, {1050, -450, -1050, 2048, 35, 5},
-    {550, -750, -1750, 1024, 39, 7}, {650, -450, -2350, 2048, 39, 7},
-    {1550, -650, 950, 0, 17, 7}
-};
-static const gad_t ST5_GAD[] = {
-    {"CAROUSEL SPIN", 2800, 60, 14, 70, 1}, {"FERRIS WHEEL", 4400, 60, 15, 70, 1},
-    {"BALLOON POP", 5600, 60, 16, 70, 0}, {"ROCKET RIDE", 7200, -60, 25, 70, 1},
-    {"TEA CUPS", 9400, 60, 26, 70, 1}, {"BUMPER CAR", 11600, 60, 30, 70, 1},
-    {"FUN SLIDE", 13600, -60, 31, 70, 1}, {"POPCORN CART", 15000, 60, 27, 70, 0},
-    {"BIG TOP", 16000, -60, 90, 70, 1}, {"ROLLER COASTER", 18200, -60, 91, 70, 1}
-};
-static const tile_t ST5_TILE[10] = {
-    {1400, 0, TK_RECOVER}, {4000, -60, TK_RESET}, {6200, 60, TK_ACCEL},
-    {8400, 0, TK_DECEL}, {10400, -60, TK_RECOVER}, {12800, 60, TK_RESET},
-    {14800, 0, TK_ACCEL}, {17600, 0, TK_RECOVER}, {19000, 0, TK_HINT},
-    {19800, 0, TK_RECOVER}
-};
-
-/* stage 6: NO ONE CAN STOP MR. DOMINO */
-static const scen_t ST6_SCEN[] = {
     {850, 950, 450, 0, 0, 5}, {-650, 1000, -950, 1024, 0, 5},
     {950, 950, 2150, 0, 0, 5}, {1050, 950, 2950, 0, 0, 5},
     {-750, 950, 850, 3072, 0, 5}, {450, 1000, -950, 1024, 0, 5},
@@ -240,49 +198,85 @@ static const scen_t ST6_SCEN[] = {
     {50, -2800, 1150, 3072, 0, 7}, {450, -2800, 1150, 3072, 0, 3},
     {-950, -2800, -450, 2048, 0, 1}, {250, -2800, -850, 1024, 0, 3}
 };
-static const gad_t ST6_GAD[] = {
-    {"TAXI HONK", 1500, 180, 49, 70, 1}, {"SCOOTER ROLL", 5600, -180, 29, 70, 1},
-    {"STREET SIGN", 9200, 180, 26, 70, 1}, {"BUILDING", 12800, -180, 112, 70, 1}
+static const gad_t ST5_GAD[] = {
+    {"TANK ROLL", 973, 180, 49, 70, 1}, {"JET BLAST", 2595, -180, 29, 70, 1},
+    {"FLAG POLE", 4218, 180, 49, 70, 0}, {"RADAR SPIN", 5840, -180, 26, 70, 1},
+    {"CRATE DROP", 7463, 180, 112, 70, 1}, {"SIREN", 9085, -180, 29, 70, 0},
+    {"BUNKER BUST", 10707, 180, 49, 70, 1}, {"GUARD POST", 12330, -180, 29, 70, 1},
+    {"MESS HALL", 13952, 180, 26, 70, 1}, {"PARADE DECK", 15575, -180, 112, 70, 1}
 };
-static const tile_t ST6_TILE[10] = {
-    {1100, 0, TK_RECOVER}, {3000, -180, TK_RESET}, {4400, 180, TK_ACCEL},
-    {6000, 0, TK_DECEL}, {7600, -180, TK_RECOVER}, {10000, 180, TK_RESET},
-    {11600, 0, TK_ACCEL}, {13800, 0, TK_RECOVER}, {14200, 0, TK_HINT},
-    {14600, 0, TK_RECOVER}
+static const tile_t ST5_TILE[12] = {
+    {2028, 220, TK_RECOVER}, {3380, -220, TK_ACCEL}, {4732, 220, TK_HINT},
+    {6084, -220, TK_RESET}, {7436, 220, TK_DRAG}, {8788, -220, TK_STALL},
+    {10140, 220, TK_RECOVER}, {11492, -220, TK_ACCEL}, {12844, 220, TK_DECEL},
+    {14196, -220, TK_DECEL}, {15548, 220, TK_GOAL}, {676, -220, TK_RECOVER}
+};
+
+/* stage 6: THE WHITE HOUSE */
+static const scen_t ST6_SCEN[] = {
+    {50, -100, -3650, 1024, 0, 3}, {50, -50, -3750, 1024, 0, 1},
+    {-650, 0, -3550, 1024, 0, 5}, {-150, -50, -3750, 1024, 29, 5},
+    {750, 0, -3550, 1024, 1, 5}, {1050, 0, -3850, 1024, 1, 7},
+    {1550, 0, -3450, 0, 3, 6}, {1850, -200, -1150, 0, 7, 7},
+    {1550, -200, -1150, 0, 7, 5}, {1950, -200, -250, 0, 9, 6},
+    {2150, -200, 850, 0, 10, 5}, {2250, -200, 950, 0, 10, 7},
+    {2050, -200, 2950, 0, 13, 1}, {2050, -200, 3150, 0, 13, 5},
+    {2050, 0, 4050, 3072, 14, 8}, {1550, 0, 4250, 3072, 15, 6},
+    {-150, 0, 4550, 3072, 17, 5}, {-1550, 0, 3750, 2048, 19, 7},
+    {-1550, -200, 1350, 2048, 22, 7}, {-1450, -200, 850, 2048, 23, 5},
+    {-1650, -200, 50, 2048, 24, 5}, {-1750, -200, -1050, 2048, 25, 7},
+    {-1450, -200, -1050, 2048, 25, 7}, {-1550, -200, -1250, 2048, 26, 5},
+    {-1650, -200, -1250, 2048, 26, 5}, {-1750, -200, -2250, 2048, 27, 5},
+    {1550, -200, -1850, 0, 7, 7}, {1850, -200, -1850, 0, 7, 5},
+    {1650, -200, -250, 0, 9, 8}, {2250, -200, 1950, 0, 11, 5},
+    {2150, -200, 1850, 0, 11, 7}, {450, 0, 4350, 0, 16, 3},
+    {450, 0, 4650, 3072, 16, 1}, {-1650, -200, 450, 2048, 24, 7},
+    {1550, 0, -2350, 0, 6, 7}, {1650, 0, -2350, 0, 6, 5},
+    {1750, -200, -1850, 0, 7, 7}, {-1650, 0, 3750, 2048, 19, 7}
+};
+static const gad_t ST6_GAD[] = {
+    {"OATH OF OFFICE", 3662, 110, 176, 70, 1}, {"DESK SLAM", 9766, -110, 177, 70, 1},
+    {"PRESS ROOM", 15870, 110, 249, 70, 1}, {"SECRET SERVICE", 21974, -110, 79, 70, 1}
+};
+static const tile_t ST6_TILE[12] = {
+    {3052, 150, TK_RECOVER}, {5086, -150, TK_ACCEL}, {7121, 150, TK_HINT},
+    {9156, -150, TK_RESET}, {11190, 150, TK_DRAG}, {13225, -150, TK_STALL},
+    {15260, 150, TK_RECOVER}, {17294, -150, TK_ACCEL}, {19329, 150, TK_DECEL},
+    {21364, -150, TK_DECEL}, {23398, 150, TK_GOAL}, {1017, -150, TK_RECOVER}
 };
 
 /* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches */
 static const stage_t STAGES[NSTAGE] = {
-    { "PHAT TONY'S CASINO", "THE HIGH ROLLER FLOOR",
-      "LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T1_X, T1_Z, T1_A, 0, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
-      { "S10.BIN", "S11.BIN", "S12.BIN" }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN",
-      ST1_GAD, ST1_TILE, 5, 30, 5, 11, 5, 220, 88, 0, ST1_SCEN, 24 },
-    { "SHOP TILL YOU DROP", "GIANT SNACK BOXES AND CANDY JARS",
-      "CLIMB THE RAMP PAST THE GIANT SNACK BOXES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
+    { "QUICK MART", "THE AISLES AFTER HOURS",
+      "RUN THE AISLES OF THE QUICK MART,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T1_X, T1_Z, T1_A, T1_Y, T1_NS, T1_LEN, "FLR2.BIN", "PRP2.BIN",
       { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN", "S24.BIN" }, 5, "S2Y.BIN", 832, 320, 256, 21, "PAL2.BIN",
-      ST2_GAD, ST2_TILE, 7, 10, 7, 13, 87, 120, 130, 0, ST2_SCEN, 31 },
-    { "GRANDPA'S IN THE HOUSE", "THE ROOMS, THE STAIRS AND GRANDPA",
-      "RUN THROUGH THE ROOMS OF GRANDPA'S HOUSE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
-      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN",
-      ST3_GAD, ST3_TILE, 5, 10, 5, 148, 252, 120, 140, 0, ST3_SCEN, 38 },
-    /* stages 4-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */
-    { "TRIPPING IN THE PARK", "A SUNNY WALK ROUND THE PARK",
-      "STROLL THE PARK PATHS PAST THE TREES AND BENCHES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      ST1_GAD, ST1_TILE, 5, 12, 5, 13, 87, 120, 88, 0, ST1_SCEN, 31 },
+    { "ICW ARENA", "THE RING AND THE ROPES",
+      "CIRCLE THE RING OF THE ICW ARENA,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T2_X, T2_Z, T2_A, 0, T2_NS, T2_LEN, "FLR1.BIN", "PRP1.BIN",
+      { "S10.BIN", "S11.BIN", "S12.BIN" }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN",
+      ST2_GAD, ST2_TILE, 7, 12, 7, 11, 5, 220, 130, 0, ST2_SCEN, 24 },
+    /* stages 3-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */
+    { "THE GALLERIA MALL", "THE CONCOURSE AND THE SKATERS",
+      "SKATE THE CONCOURSE OF THE GALLERIA MALL,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
+      { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN", "STG5\\S54.BIN" }, 5, "STG5\\S5Y.BIN", 832, 320, 256, 21, "STG5\\PAL5.BIN",
+      ST3_GAD, ST3_TILE, 5, 12, 5, 59, 40, 60, 140, 0, ST3_SCEN, 33 },
+    { "MOONLIGHT HOLLER FARM", "THE BARNYARD AND THE FIELDS",
+      "RUN THE BARNYARD OF MOONLIGHT HOLLER FARM,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
       T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, "STG4\\FLR4.BIN", "STG4\\PRP4.BIN",
       { "STG4\\S40.BIN", "STG4\\S41.BIN", "STG4\\S42.BIN", "STG4\\S43.BIN", "STG4\\S44.BIN" }, 5, "STG4\\S4Y.BIN", 832, 320, 256, 21, "STG4\\PAL4.BIN",
-      ST4_GAD, ST4_TILE, 7, 10, 5, 6, 123, 120, 150, 205, ST4_SCEN, 51 },
-    { "FUN PARK MASSIVE", "THE RIDES AND THE WALKWAYS",
-      "CLIMB THE AMUSEMENT PARK WALKWAYS PAST THE RIDES,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
-      { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN", "STG5\\S54.BIN" }, 5, "STG5\\S5Y.BIN", 832, 320, 256, 21, "STG5\\PAL5.BIN",
-      ST5_GAD, ST5_TILE, 10, 10, 8, 59, 40, 60, 160, 0, ST5_SCEN, 33 },
-    { "NO ONE CAN STOP MR. DOMINO", "THE ROOFTOPS OF THE TOWN",
-      "RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
-      T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
+      ST4_GAD, ST4_TILE, 7, 12, 5, 6, 123, 120, 150, 205, ST4_SCEN, 51 },
+    { "MILITARY BASE", "THE RUNWAY AND THE BUNKERS",
+      "RUN THE RUNWAY AND THE BUNKERS OF THE BASE,", "BUMP THE FIRST DOMINO TO START THE CHAIN.",
+      T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
       { "STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN" }, 4, "STG6\\S6Y.BIN", 320, 832, 0, 13, "STG6\\PAL6.BIN",
-      ST6_GAD, ST6_TILE, 4, 10, 4, 41, 11, 120, 170, -23, ST6_SCEN, 34 },
+      ST5_GAD, ST5_TILE, 10, 12, 8, 41, 11, 120, 160, -23, ST5_SCEN, 34 },
+    { "THE WHITE HOUSE", "THE HALLS AND THE OVAL OFFICE",
+      "RUN THE HALLS OF THE WHITE HOUSE,", "BUMP THE FIRST DOMINO TO TAKE THE OATH.",
+      T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "FLR3.BIN", "PRP3.BIN",
+      { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN", "S34.BIN" }, 5, "S3Y.BIN", 832, 320, 256, 21, "PAL3.BIN",
+      ST6_GAD, ST6_TILE, 4, 12, 4, 148, 252, 120, 170, 0, ST6_SCEN, 38 },
 };
 #endif

@@ -1,130 +1,533 @@
 {
   "id": 6,
-  "title": "NO ONE CAN STOP MR. DOMINO",
-  "sub": "THE ROOFTOPS OF THE TOWN",
-  "blurb": ["RUN ROUND THE ROOFTOPS HIGH ABOVE THE STREETS,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
+  "title": "THE WHITE HOUSE",
+  "sub": "THE HALLS AND THE OVAL OFFICE",
+  "blurb": [
+    "RUN THE HALLS OF THE WHITE HOUSE,",
+    "BUMP THE FIRST DOMINO TO TAKE THE OATH."
+  ],
   "track": "T6",
   "loop": {
     "kind": "rounded_rect",
-    "rect": [-2100, -2100, 2100, 2100],
-    "r": 350,
+    "rect": [
+      -2450,
+      -4300,
+      1800,
+      4250
+    ],
+    "r": 700,
     "start_x": 0,
+    "rotate_to": [
+      -2450,
+      -3000
+    ],
     "heights": {
-      "mode": "const",
-      "y": 1185
+      "mode": "knots",
+      "knots": [
+        [
+          0,
+          0
+        ],
+        [
+          11550,
+          0
+        ],
+        [
+          12060,
+          200
+        ],
+        [
+          17060,
+          200
+        ],
+        [
+          17470,
+          0
+        ]
+      ]
     }
   },
   "assets": {
-    "floor": "STG6\\FLR6.BIN",
-    "props": "STG6\\PRP6.BIN",
-    "tex": ["STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN"],
-    "y256": "STG6\\S6Y.BIN",
-    "y256_x": 320,
-    "char_x": 832,
-    "char_y": 0,
-    "char_tp": 13,
-    "pal": "STG6\\PAL6.BIN"
+    "floor": "FLR3.BIN",
+    "props": "PRP3.BIN",
+    "tex": [
+      "S30.BIN",
+      "S31.BIN",
+      "S32.BIN",
+      "S33.BIN",
+      "S34.BIN"
+    ],
+    "y256": "S3Y.BIN",
+    "y256_x": 832,
+    "char_x": 320,
+    "char_y": 256,
+    "char_tp": 21,
+    "pal": "PAL3.BIN"
   },
   "props": {
-    "domino": 41,
-    "pad": 11,
+    "domino": 148,
+    "pad": 252,
     "side": 120,
-    "dom_dy": -23
+    "dom_dy": 0
   },
-  "scenery": [
-    {"x": 850, "y": 950, "z": 450, "model": 0, "angle": 0, "variant": 5},
-    {"x": -650, "y": 1000, "z": -950, "model": 0, "angle": 90, "variant": 5},
-    {"x": 950, "y": 950, "z": 2150, "model": 0, "angle": 0, "variant": 5},
-    {"x": 1050, "y": 950, "z": 2950, "model": 0, "angle": 0, "variant": 5},
-    {"x": -750, "y": 950, "z": 850, "model": 0, "angle": 270, "variant": 5},
-    {"x": 450, "y": 1000, "z": -950, "model": 0, "angle": 90, "variant": 5},
-    {"x": 1050, "y": 1000, "z": -50, "model": 0, "angle": 0, "variant": 7},
-    {"x": -650, "y": 950, "z": 950, "model": 0, "angle": 270, "variant": 7},
-    {"x": 950, "y": 950, "z": 2450, "model": 0, "angle": 0, "variant": 7},
-    {"x": 1050, "y": 950, "z": 150, "model": 0, "angle": 0, "variant": 3},
-    {"x": 950, "y": 950, "z": 3650, "model": 0, "angle": 0, "variant": 3},
-    {"x": 750, "y": 1000, "z": -850, "model": 0, "angle": 90, "variant": 1},
-    {"x": 350, "y": 0, "z": -1350, "model": 0, "angle": 90, "variant": 5},
-    {"x": 1350, "y": 0, "z": -750, "model": 0, "angle": 0, "variant": 5},
-    {"x": 550, "y": 0, "z": 1250, "model": 0, "angle": 270, "variant": 5},
-    {"x": 150, "y": 0, "z": 1350, "model": 0, "angle": 270, "variant": 5},
-    {"x": -450, "y": 0, "z": 1450, "model": 0, "angle": 270, "variant": 5},
-    {"x": -1450, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 5},
-    {"x": -1350, "y": 0, "z": 550, "model": 0, "angle": 180, "variant": 5},
-    {"x": 1250, "y": 0, "z": 350, "model": 0, "angle": 0, "variant": 7},
-    {"x": -1250, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 7},
-    {"x": -750, "y": 0, "z": -1250, "model": 0, "angle": 90, "variant": 3},
-    {"x": -1550, "y": 0, "z": -350, "model": 0, "angle": 180, "variant": 3},
-    {"x": -1350, "y": 0, "z": 50, "model": 0, "angle": 180, "variant": 1},
-    {"x": 1450, "y": 0, "z": 1150, "model": 0, "angle": 0, "variant": 3},
-    {"x": 650, "y": -2800, "z": -950, "model": 0, "angle": 90, "variant": 5},
-    {"x": 850, "y": -2800, "z": -350, "model": 0, "angle": 0, "variant": 5},
-    {"x": 450, "y": -2800, "z": 950, "model": 0, "angle": 270, "variant": 5},
-    {"x": -650, "y": -2800, "z": -1050, "model": 0, "angle": 90, "variant": 7},
-    {"x": 950, "y": -2800, "z": -350, "model": 0, "angle": 0, "variant": 7},
-    {"x": 50, "y": -2800, "z": 1150, "model": 0, "angle": 270, "variant": 7},
-    {"x": 450, "y": -2800, "z": 1150, "model": 0, "angle": 270, "variant": 3},
-    {"x": -950, "y": -2800, "z": -450, "model": 0, "angle": 180, "variant": 1},
-    {"x": 250, "y": -2800, "z": -850, "model": 0, "angle": 90, "variant": 3}
-  ],
   "supply": 170,
-  "tricks": [{
-    "name": "TAXI HONK",
-    "s": 1500,
-    "lat": 180,
-    "prop": 49,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "SCOOTER ROLL",
-    "s": 5600,
-    "lat": -180,
-    "prop": 29,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "STREET SIGN",
-    "s": 9200,
-    "lat": 180,
-    "prop": 26,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "BUILDING",
-    "s": 12800,
-    "lat": -180,
-    "prop": 112,
-    "refund": 70,
-    "required": true
-  }],
+  "ranks": [
+    1000,
+    3000,
+    5000,
+    7000,
+    10000,
+    20000,
+    30000,
+    40000
+  ],
+  "rivals": [
+    {
+      "name": "PRESIDENT",
+      "score": 7000
+    },
+    {
+      "name": "VEEP",
+      "score": 6400
+    },
+    {
+      "name": "SPEAKER",
+      "score": 5600
+    },
+    {
+      "name": "CHIEF",
+      "score": 4800
+    },
+    {
+      "name": "PRESS SEC",
+      "score": 4000
+    },
+    {
+      "name": "AGENT",
+      "score": 3400
+    },
+    {
+      "name": "CABINET",
+      "score": 2800
+    },
+    {
+      "name": "SENATOR",
+      "score": 2200
+    },
+    {
+      "name": "JUDGE",
+      "score": 1500
+    },
+    {
+      "name": "MAYOR",
+      "score": 1200
+    }
+  ],
+  "tricks": [
+    {
+      "name": "OATH OF OFFICE",
+      "s": 3662,
+      "lat": 110,
+      "prop": 176,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "DESK SLAM",
+      "s": 9766,
+      "lat": -110,
+      "prop": 177,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "PRESS ROOM",
+      "s": 15870,
+      "lat": 110,
+      "prop": 249,
+      "refund": 70,
+      "required": true
+    },
+    {
+      "name": "SECRET SERVICE",
+      "s": 21974,
+      "lat": -110,
+      "prop": 79,
+      "refund": 70,
+      "required": true
+    }
+  ],
   "tiles": [
-    {"s": 1100, "lat": 0, "kind": "recover"},
-    {"s": 3000, "lat": -180, "kind": "reset"},
-    {"s": 4400, "lat": 180, "kind": "accel"},
-    {"s": 6000, "lat": 0, "kind": "decel"},
-    {"s": 7600, "lat": -180, "kind": "recover"},
-    {"s": 10000, "lat": 180, "kind": "reset"},
-    {"s": 11600, "lat": 0, "kind": "accel"},
-    {"s": 13800, "lat": 0, "kind": "recover"},
-    {"s": 14200, "lat": 0, "kind": "hint"},
-    {"s": 14600, "lat": 0, "kind": "recover"}
+    {
+      "s": 3052,
+      "lat": 150,
+      "kind": "recover"
+    },
+    {
+      "s": 5086,
+      "lat": -150,
+      "kind": "accel"
+    },
+    {
+      "s": 7121,
+      "lat": 150,
+      "kind": "hint"
+    },
+    {
+      "s": 9156,
+      "lat": -150,
+      "kind": "reset"
+    },
+    {
+      "s": 11190,
+      "lat": 150,
+      "kind": "drag"
+    },
+    {
+      "s": 13225,
+      "lat": -150,
+      "kind": "stall"
+    },
+    {
+      "s": 15260,
+      "lat": 150,
+      "kind": "recover"
+    },
+    {
+      "s": 17294,
+      "lat": -150,
+      "kind": "accel"
+    },
+    {
+      "s": 19329,
+      "lat": 150,
+      "kind": "decel"
+    },
+    {
+      "s": 21364,
+      "lat": -150,
+      "kind": "decel"
+    },
+    {
+      "s": 23398,
+      "lat": 150,
+      "kind": "goal"
+    },
+    {
+      "s": 1017,
+      "lat": -150,
+      "kind": "recover"
+    }
   ],
   "intruder": {
-    "lo": 6900,
-    "hi": 8300,
-    "lat": 320
+    "lo": 9700,
+    "hi": 10900,
+    "lat": -230
   },
-  "ranks": [1000, 3000, 5000, 7000, 10000, 20000, 30000, 40000],
-  "rivals": [
-    {"name": "DOMINO", "score": 7000},
-    {"name": "CHESS", "score": 6400},
-    {"name": "DICE", "score": 5600},
-    {"name": "PAGE1", "score": 4800},
-    {"name": "POKER", "score": 4000},
-    {"name": "B. JACK", "score": 3400},
-    {"name": "TOPPLE", "score": 2800},
-    {"name": "SPINNER", "score": 2200},
-    {"name": "LUCKY", "score": 1500},
-    {"name": "CHAIN", "score": 1200}
+  "scenery": [
+    {
+      "x": 50,
+      "y": -100,
+      "z": -3650,
+      "model": 0,
+      "angle": 90,
+      "variant": 3
+    },
+    {
+      "x": 50,
+      "y": -50,
+      "z": -3750,
+      "model": 0,
+      "angle": 90,
+      "variant": 1
+    },
+    {
+      "x": -650,
+      "y": 0,
+      "z": -3550,
+      "model": 0,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": -150,
+      "y": -50,
+      "z": -3750,
+      "model": 29,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 750,
+      "y": 0,
+      "z": -3550,
+      "model": 1,
+      "angle": 90,
+      "variant": 5
+    },
+    {
+      "x": 1050,
+      "y": 0,
+      "z": -3850,
+      "model": 1,
+      "angle": 90,
+      "variant": 7
+    },
+    {
+      "x": 1550,
+      "y": 0,
+      "z": -3450,
+      "model": 3,
+      "angle": 0,
+      "variant": 6
+    },
+    {
+      "x": 1850,
+      "y": -200,
+      "z": -1150,
+      "model": 7,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 1550,
+      "y": -200,
+      "z": -1150,
+      "model": 7,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 1950,
+      "y": -200,
+      "z": -250,
+      "model": 9,
+      "angle": 0,
+      "variant": 6
+    },
+    {
+      "x": 2150,
+      "y": -200,
+      "z": 850,
+      "model": 10,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 2250,
+      "y": -200,
+      "z": 950,
+      "model": 10,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 2050,
+      "y": -200,
+      "z": 2950,
+      "model": 13,
+      "angle": 0,
+      "variant": 1
+    },
+    {
+      "x": 2050,
+      "y": -200,
+      "z": 3150,
+      "model": 13,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 2050,
+      "y": 0,
+      "z": 4050,
+      "model": 14,
+      "angle": 270,
+      "variant": 8
+    },
+    {
+      "x": 1550,
+      "y": 0,
+      "z": 4250,
+      "model": 15,
+      "angle": 270,
+      "variant": 6
+    },
+    {
+      "x": -150,
+      "y": 0,
+      "z": 4550,
+      "model": 17,
+      "angle": 270,
+      "variant": 5
+    },
+    {
+      "x": -1550,
+      "y": 0,
+      "z": 3750,
+      "model": 19,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": -1550,
+      "y": -200,
+      "z": 1350,
+      "model": 22,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": -1450,
+      "y": -200,
+      "z": 850,
+      "model": 23,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1650,
+      "y": -200,
+      "z": 50,
+      "model": 24,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1750,
+      "y": -200,
+      "z": -1050,
+      "model": 25,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": -1450,
+      "y": -200,
+      "z": -1050,
+      "model": 25,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": -1550,
+      "y": -200,
+      "z": -1250,
+      "model": 26,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1650,
+      "y": -200,
+      "z": -1250,
+      "model": 26,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": -1750,
+      "y": -200,
+      "z": -2250,
+      "model": 27,
+      "angle": 180,
+      "variant": 5
+    },
+    {
+      "x": 1550,
+      "y": -200,
+      "z": -1850,
+      "model": 7,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 1850,
+      "y": -200,
+      "z": -1850,
+      "model": 7,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 1650,
+      "y": -200,
+      "z": -250,
+      "model": 9,
+      "angle": 0,
+      "variant": 8
+    },
+    {
+      "x": 2250,
+      "y": -200,
+      "z": 1950,
+      "model": 11,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 2150,
+      "y": -200,
+      "z": 1850,
+      "model": 11,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 450,
+      "y": 0,
+      "z": 4350,
+      "model": 16,
+      "angle": 0,
+      "variant": 3
+    },
+    {
+      "x": 450,
+      "y": 0,
+      "z": 4650,
+      "model": 16,
+      "angle": 270,
+      "variant": 1
+    },
+    {
+      "x": -1650,
+      "y": -200,
+      "z": 450,
+      "model": 24,
+      "angle": 180,
+      "variant": 7
+    },
+    {
+      "x": 1550,
+      "y": 0,
+      "z": -2350,
+      "model": 6,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": 1650,
+      "y": 0,
+      "z": -2350,
+      "model": 6,
+      "angle": 0,
+      "variant": 5
+    },
+    {
+      "x": 1750,
+      "y": -200,
+      "z": -1850,
+      "model": 7,
+      "angle": 0,
+      "variant": 7
+    },
+    {
+      "x": -1650,
+      "y": 0,
+      "z": 3750,
+      "model": 19,
+      "angle": 180,
+      "variant": 7
+    }
   ]
 }

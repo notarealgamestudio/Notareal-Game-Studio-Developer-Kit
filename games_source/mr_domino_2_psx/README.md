@@ -1,16 +1,26 @@
-# Mr. Domino 2 (mirror)
+# No One Can Stop Mr. Domino 2: Back from the Boneyard (mirror)
 
 The main home of this project is the private repo `notarealgamestudio/No-One-Can-Stop-Mr-Domino-2`.
 This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot open the private repo, so the
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## What this build is (25 December 2026, second build)
+## What this build is (26 December 2026, sixth build)
+
+`NO ONE CAN STOP / MR. DOMINO 2 / BACK FROM THE BONEYARD` on the title screen. The NOTAREAL splash, then the
+original-style front end and six stages played with the real characters and the original's own models, one after
+the other: Stage 1 Quick Mart (the shop aisles), Stage 2 ICW Arena (the ring), Stage 3 the Galleria Mall (the
+skate concourse), Stage 4 Moonlight Holler Farm (the barnyard), Stage 5 the Military Base (runway and bunkers)
+and Stage 6 the White House (the halls and the Oval Office). Clearing Stage 6 ends the game in the Oval Office:
+`MR. DOMINO IS PRESIDENT`.
+
+Each stage now names one of the original disc's stage bundles: the level order is new, the bundles are swapped
+between the six slots, and the switch names, switch positions, floor-tile layout, intruder patrol, rival names
+and card text are new for every level. The 3D floors, props and textures are still the original disc's, so the
+course shapes follow the bundle's own floor.
 
 A remake-style build on the original's own assets: the NOTAREAL splash, then the original-style front end and
-six stages from the disc played with the real characters: Stage 1 (Phat Tony's Casino), Stage 2 (Shop Till You
-Drop), Stage 3 (Grandpa's in the House), Stage 4 (Tripping in the Park), Stage 5 (Fun Park Massive) and Stage 6
-(No One Can Stop Mr. Domino), one after the other.
+six stages from the disc played with the real characters, one after the other.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and

@@ -2,6 +2,26 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## TNA strike hit window in ICW (WP-7.171, 26 December 2026)
+- The TNA Impact: Cross the Line (DS) ROM was taken into a match in headless DeSmuME and the loaded `move.dat` records
+  were read from RAM (`0x022014cc`; the active record is copied to `0x02199a30` = wrestler struct `0x021997a4` + 0x28c).
+  A record is 248 bytes: `[u32 id][7 name slots x 32 B][20 field bytes]` (395 records, not "394 groups + 24-byte blocks":
+  the old block `+20` word is the next record's id).
+- Proven fields (`docs/research/tna2010/CODE_AND_ANIM.md` section 3): `[15..16]` **hit window** in frames (`0x204f230`;
+  jab 13..17, snap kick 16..21, chop 25..31; median width 8 over 130 strike records), polled every frame by the strike
+  handler and landed once per target; `[14]` contact pose frame for the hit box; `[11]` hit reaction id written to
+  `[victim+0xec]` (18 = knockdown in 72 of 130 strike records, 0 = light flinch in 28); `[8]` action handler index into
+  the 48-entry table at `0x020986dc`; `[0..1]` action flags; `[4..5]` a second time window; `[6],[7],[10],[12]` event
+  parameters. No damage or stun-length byte is in the record (not decoded).
+- ICW change: `ds/engine/wrestling/source/match.c` and `ds/icw_source/source/match.c` gain `#define HIT_WIN 8`,
+  `in_hitwin(t, hit)` and a `hit_done` flag (reset in `set_state`); `S_CHAIN`, `S_STRIKE`, `S_KICK`, `S_LARIAT`,
+  `S_BOOT`, `S_SPEAR`, `S_SWING` test `land_hit` on every frame from `hit` to `hit + 8` and land the blow once; the
+  motion swing still plays on the hit frame.
+- Seen in headless DeSmuME (engine `MOVE_TEST` build, `w` 0x02297c98, stride 0x1f8, state +24, health +36): the 4-blow
+  chain hit once per blow, rival health 100 -> 95 -> 88 -> 78 -> 73 -> 68, chokeslam 68 -> 53. Engine ROM 1,486,960 B
+  md5 `2740e3dbcf6f3202ccf6fc01c387ad83`; full-game ROM 2,270,596 B md5 `cd207327bf067e899c3440577a020cdd` (built, not
+  run this pass). Not checked: handheld, DraStic, sound by ear, real-pad play, the studio page in a browser.
+
 ## TNA timing in the studio's exported engine and the editor (WP-7.170, 26 December 2026)
 - The Fight tab's *Export 3D wrestling DS ROM* does not export the full-game `ds/icw_source` ROM. It patches the studio
   roster block into the smaller prebuilt engine `ds/engine/wrestling/nr_wrestling.nds` (source

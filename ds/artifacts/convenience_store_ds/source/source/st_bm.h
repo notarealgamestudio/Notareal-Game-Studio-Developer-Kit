@@ -74,11 +74,13 @@ static void upscale(void)
 #define FOC 250.0f
 #define NEARZ 0.25f
 static float camx, camy, camz, Rx, Rz, Ux, Uy, Uz, Fx, Fy, Fz;
+#ifndef STORE_DS_GL   /* the GL build declares its own cam_set (sets the projection and view matrix too) in st_gl.h */
 static void cam_set(float x, float y, float z, float yaw, float pitch)
 {
     float sy = f_sin(yaw), cy = f_cos(yaw), sp = f_sin(pitch), cp = f_cos(pitch);
     camx = x; camy = y; camz = z; Fx = sy * cp; Fy = sp; Fz = cy * cp; Rx = cy; Rz = -sy; Ux = -sy * sp; Uy = cp; Uz = -cy * sp;
 }
+#endif
 /* ---------- fog / colour mixing ---------- */
 static int FOG_R, FOG_G, FOG_B; static float FOGK = 0.012f; static float LIGHT_AMB = 0.55f;
 static u16 shade_col(int r, int g, int b, float k, float dist)   /* k = light 0..1.3, dist = camera distance */
@@ -92,6 +94,7 @@ static u16 shade_col(int r, int g, int b, float k, float dist)   /* k = light 0.
  * 1/z is a plane over the screen, so it is set up once per polygon and stepped with integer adds. ---------- */
 static int ceili(float x) { int i = (int)x; return i + (x > (float)i); }
 static int floori(float x) { int i = (int)x; return i - (x < (float)i); }
+#ifndef STORE_DS_GL
 #define ZK 12000.0f
 #define ZKK (ZK * 4096.0f)
 static int poly_count; static unsigned px_count, row_count; static int g_noz; /* g_noz: skip the depth test (ground tiles are drawn first and nothing is below them) */
@@ -145,7 +148,9 @@ static void poly_cam(const CV *in, int n, u16 col)
 static inline __attribute__((always_inline)) CV to_cam(V3 p) { float dx = p.x - camx, dy = p.y - camy, dz = p.z - camz; CV c = { dx * Rx + dz * Rz, dx * Ux + dy * Uy + dz * Uz, dx * Fx + dy * Fy + dz * Fz }; return c; }
 static void poly3(const V3 *in, int n, u16 col) { CV c[10]; for (int i = 0; i < n && i < 10; i++) c[i] = to_cam(in[i]); poly_cam(c, n, col); }
 static inline __attribute__((always_inline)) void quad3(V3 a, V3 b, V3 c, V3 d, u16 col) { V3 p[4] = { a, b, c, d }; poly3(p, 4, col); }
+#endif /* !STORE_DS_GL */
 static float dist3(float x, float y, float z) { float dx = x - camx, dy = y - camy, dz = z - camz; return f_sqrt(dx * dx + dy * dy + dz * dz); }
+#ifndef STORE_DS_GL
 /* ---------- cuboids with a limb pitch, a body pitch and a yaw (so a person is a handful of boxes) ----------
  * Fast path: the centre and the three half-axes are moved into camera space once; the corners are then just sums, only the visible
  * faces are shaded and drawn, and each corner is projected at most once. */
@@ -262,6 +267,7 @@ static void tbox(const Xf *X, float hy, float bx, float bz, float tx, float tz, 
 /* 6-sided tapered prism: arms, thighs, shins, necks. Reads as a rounded limb instead of a Minecraft block */
 static void tprism(const Xf *X, float hy, float bx, float bz, float tx, float tz, int r, int g, int b)
 { shape(X, 6, 0.5235988f, 0, hy, bx, bz, tx, tz, r, g, b); }
+#endif /* !STORE_DS_GL */
 /* ---------- 2D drawing into the framebuffer ---------- */
 #include "font_bin.h"
 static void put(int x, int y, u16 c) { if ((unsigned)x < SW && (unsigned)y < SH) fb[y * SW + x] = TOPIX(c); }

@@ -73,6 +73,21 @@ static void fx_update(void)
         if (p->life < 0) p->life = 0;
     }
 }
+#ifdef STORE_DS_GL
+/* DS hardware-3D build: every particle is a small lit chip drawn through the 3D layer (no sprite rasteriser). */
+static void fx_draw(const Fxp *p)
+{
+    if (p->life <= 0) return; float k = p->life / p->max_life; if (k > 1) k = 1;
+    float size = p->size;
+    if (p->spr == FX_SMOKE || p->spr == FX_DUST) size *= 1.75f - 0.75f * k;
+    else if (k < 0.4f) size *= 0.55f + 0.45f * k / 0.4f;
+    float d = dist3(p->x, p->y, p->z); if (d > 55.0f) return;
+    const U8 *c = k > 0.6f ? fx_col[p->spr][2] : k > 0.25f ? fx_col[p->spr][1] : fx_col[p->spr][0];
+    float s = size * 0.5f; if (s < 0.04f) s = 0.04f;
+    if (p->spr == FX_SPARK || p->spr == FX_GLASS) { abox(p->x, p->y, p->z, s, s, s, c[0], c[1], c[2]); return; }
+    abox(p->x, p->y + s, p->z, s, s * 0.9f, s, c[0], c[1], c[2]);
+}
+#else
 /* One small lit palette per effect type and fog level (3 colours x 16 shades), cached like the people and car palettes.
  * Cheaper than build_lut(): 48 entries, not 240, which matters when a crash puts 30 sprites on screen. */
 typedef struct { unsigned char spr, fl; unsigned ser; U16 lut[256]; } FxLut;
@@ -95,4 +110,5 @@ static void fx_draw(const Fxp *p)
     else if (k < 0.4f) size *= 0.55f + 0.45f * k / 0.4f;                          /* sparks and glass shrink as they die */
     spr_idx(fx_px[p->spr], 16, 16, 8, 8, p->x, p->y, p->z, 16.0f / size, p->flip, fx_lut(p->spr, fog_lv(dist3(p->x, p->y, p->z))), 1.0f);
 }
+#endif /* STORE_DS_GL */
 #endif

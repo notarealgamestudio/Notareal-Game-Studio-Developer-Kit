@@ -65,30 +65,40 @@ static u16 flatc(int r, int g, int b, float d) { return shade_col(r, g, b, light
 static void draw_person(float x, float z, float yaw, float walk, float speed, const Look *lk, int down)
 {
     float d = dist3(x, 1, z); if (d > 70) return;
+    /* level of detail by distance (DS 3D: every box is a draw of its own, so far people drop the small parts) */
+    int lod = d < 7.0f ? 2 : d < 16.0f ? 1 : 0;
     float sw = speed > 0.01f ? f_sin(walk) * 0.75f : 0, w = (lk->extra & 4) ? 1.3f : 1.0f; const unsigned char *sk = SKIN[lk->skin & 3];
     if (down) { cuboid(x, 0, z, yaw, 0, 0, 0, 0, 0, 0, 0.18f, 0, 0.3f, 0.18f, 0.85f, lk->sr, lk->sg, lk->sb); return; }
     int pr = lk->pr, pg = lk->pg, pb = lk->pb;
     cuboid(x, 0, z, yaw, 0, 0, 0.9f, 0, sw, -0.12f * w, -0.45f, 0, 0.1f * w, 0.45f, 0.11f * w, pr, pg, pb);
     cuboid(x, 0, z, yaw, 0, 0, 0.9f, 0, -sw, 0.12f * w, -0.45f, 0, 0.1f * w, 0.45f, 0.11f * w, pr, pg, pb);
+    if (lod >= 1) {
     cuboid(x, 0, z, yaw, 0, -0.12f * w, 0.9f, 0, sw, 0, -0.88f, 0.04f, 0.11f * w, 0.05f, 0.15f, 3, 3, 3);       /* shoes */
     cuboid(x, 0, z, yaw, 0, 0.12f * w, 0.9f, 0, -sw, 0, -0.88f, 0.04f, 0.11f * w, 0.05f, 0.15f, 3, 3, 3);
+    }
     cuboid(x, 0, z, yaw, 0, 0, 0, 0, 0, 0, 1.2f, 0, 0.26f * w, 0.32f, 0.14f * w, lk->sr, lk->sg, lk->sb);
+    if (lod >= 1) {
     cuboid(x, 0, z, yaw, 0, 0.35f * w, 1.45f, 0, -sw, 0, -0.28f, 0, 0.07f * w, 0.3f, 0.08f * w, lk->sr, lk->sg, lk->sb);
     cuboid(x, 0, z, yaw, 0, -0.35f * w, 1.45f, 0, sw, 0, -0.28f, 0, 0.07f * w, 0.3f, 0.08f * w, lk->sr, lk->sg, lk->sb);
+    }
+    if (lod >= 2) {
     cuboid(x, 0, z, yaw, 0, 0.35f * w, 1.45f, 0, -sw, 0, -0.6f, 0, 0.065f * w, 0.07f, 0.075f * w, sk[0], sk[1], sk[2]);      /* hands */
     cuboid(x, 0, z, yaw, 0, -0.35f * w, 1.45f, 0, sw, 0, -0.6f, 0, 0.065f * w, 0.07f, 0.075f * w, sk[0], sk[1], sk[2]);
     cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.17f, 0, 0.07f, 0.06f, 0.07f, sk[0] * 9 / 10, sk[1] * 9 / 10, sk[2] * 9 / 10);   /* neck */
+    }
     cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.42f, 0, 0.15f, 0.16f, 0.14f, sk[0], sk[1], sk[2]);                                /* head */
     if (lk->style != 2) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.62f, -0.01f, 0.165f, lk->style == 3 ? 0.05f : 0.06f, 0.15f, lk->hr, lk->hg, lk->hb);   /* hair top / cap */
+    if (lod >= 2) {
     if (lk->style == 1) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.45f, -0.12f, 0.165f, 0.2f, 0.05f, lk->hr, lk->hg, lk->hb);          /* long hair */
     if (lk->style == 3) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.58f, 0.2f, 0.14f, 0.025f, 0.09f, lk->hr, lk->hg, lk->hb);            /* cap brim */
     cuboid(x, 0, z, yaw, 0, -0.065f, 1.58f, 0, 0, 0, 0.45f, 0.145f, 0.025f, 0.03f, 0.01f, 2, 2, 3); cuboid(x, 0, z, yaw, 0, 0.065f, 1.58f, 0, 0, 0, 0.45f, 0.145f, 0.025f, 0.03f, 0.01f, 2, 2, 3);   /* eyes */
     if (lk->extra & 1) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.3f, 0.1f, 0.14f, 0.07f, 0.06f, lk->hr, lk->hg, lk->hb);                     /* beard */
     if (lk->extra & 2) cuboid(x, 0, z, yaw, 0, 0, 1.58f, 0, 0, 0, 0.46f, 0.155f, 0.14f, 0.025f, 0.01f, 2, 2, 4);                                /* glasses */
+    }
 }
 static void shadow_at(float x, float z, float rx, float rz, float yaw)
 {
-    float d = dist3(x, 0, z); if (d > 60) return; float s = f_sin(yaw), c = f_cos(yaw); u16 col = shade_col(2, 3, 2, light_k() * 0.5f, d);
+    float d = dist3(x, 0, z); if (d > 30) return; float s = f_sin(yaw), c = f_cos(yaw); u16 col = shade_col(2, 3, 2, light_k() * 0.5f, d);
     V3 p[4]; float ex[4] = { -rx, rx, rx, -rx }, ez[4] = { -rz, -rz, rz, rz };
     for (int i = 0; i < 4; i++) p[i] = v3(x + ex[i] * c + ez[i] * s, 0.02f, z - ex[i] * s + ez[i] * c); g_noz = 1; poly3(p, 4, col); g_noz = 0;
 }
@@ -173,10 +183,10 @@ static void car_draw(const Car *c)
     CP(0, 0.6f, 0, 0.92f, 0.32f, 2.1f, r, g, b);
     if (c->cop) CP(0, 0.65f, 0, 0.94f, 0.12f, 2.12f, 26, 26, 26);
     if (c->kindc && !c->cop) { CP(0, 1.1f, 0.9f, 0.84f, 0.3f, 0.7f, r, g, b); CP(0, 0.95f, -0.9f, 0.86f, 0.1f, 0.95f, r * 3 / 4, g * 3 / 4, b * 3 / 4); }
-    else { CP(0, 1.12f, -0.2f, 0.8f, 0.3f, 1.05f, r, g, b); CP(0, 1.14f, 0.82f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0, 1.14f, -1.24f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); CP(-0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); }
-    CP(0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2);
-    int lit = night > 0.3f; CP(0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18); CP(-0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18);
-    CP(0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2); CP(-0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2);
+    else { CP(0, 1.12f, -0.2f, 0.8f, 0.3f, 1.05f, r, g, b); if (d < 24) { CP(0, 1.14f, 0.82f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0, 1.14f, -1.24f, 0.74f, 0.2f, 0.02f, 4, 6, 9); CP(0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); CP(-0.81f, 1.14f, -0.2f, 0.02f, 0.2f, 0.85f, 4, 6, 9); } }
+    if (d < 16) { CP(0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, 1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); CP(-0.95f, 0.26f, -1.35f, 0.07f, 0.26f, 0.3f, 2, 2, 2); }
+    int lit = night > 0.3f; if (d < 22) { CP(0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18); CP(-0.62f, 0.7f, 2.12f, 0.2f, 0.08f, 0.03f, lit ? 31 : 26, lit ? 30 : 26, lit ? 20 : 18); }
+    if (d < 22) { CP(0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2); CP(-0.62f, 0.7f, -2.12f, 0.2f, 0.08f, 0.03f, 24, 2, 2); }
     if (c->cop) { int ph = (frames >> 3) & 1; CP(-0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 31 : 6, 2, ph ? 3 : 4); CP(0.35f, 1.5f, 0, 0.3f, 0.07f, 0.12f, ph ? 6 : 6, 3, ph ? 4 : 31); }
     #undef CP
 }
@@ -439,17 +449,31 @@ static void interior_update(unsigned kd, unsigned kh, int sx, int sy)
     }
 }
 static void flat3(float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b) { abox((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, r, g, b); }
+#ifdef STORE_DS_GL
+#include "st_gl_room.h"
+#endif
 static void render_room(void)
 {
     memset(zb, 0, sizeof zb); int fr = 20, fg = 20, fb = 18, wr = 25, wg = 24, wbl = 22, th = room;
     if (th == 3) { fr = 22; fg = 14; fb = 7; wr = 29; wg = 23; wbl = 15; } if (th == 8 || th == R_SET) { fr = 11; fg = 8; fb = 10; wr = 16; wg = 14; wbl = 16; } if (th == 11) { fr = 5; fg = 4; fb = 9; wr = 8; wg = 6; wbl = 13; }
     if (th >= 200 && th < 300) { fr = 15; fg = 11; fb = 7; wr = 27; wg = 25; wbl = 22; } if (th == R_HOTEL) { fr = 16; fg = 8; fb = 8; wr = 24; wg = 22; wbl = 19; } if (th == R_LOFT) { fr = 12; fg = 12; fb = 14; wr = 17; wg = 17; wbl = 20; }
     if (th == 10) { fr = 10; fg = 10; fb = 11; wr = 18; wg = 18; wbl = 17; } if (th == 9) { fr = 24; fg = 22; fb = 20; wr = 28; wg = 28; wbl = 28; }
+#ifndef STORE_DS_GL
     for (int y = 0; y < WH; y++) { u32 c = RGB15(1, 1, 3); c |= c << 16; u32 *row = (u32 *)(wb + y * WW); for (int x = 0; x < WW / 2; x++) row[x] = c; }
+#else
+    G_AMB = 1.0f; glClearColor(1, 1, 3, 31); gl_polyfmt(31);
+#endif
     FOG_R = FOG_G = FOG_B = 2; FOGK = 0.003f; cam_set(ROOM_W / 2, 9.2f, ROOM_D + 8.0f, PI_H, -0.62f);
+    /* GL mode has no ceiling slab: the camera looks down into the open-front room (dollhouse cutaway) so the back
+     * wall, windows, shelves and cabinets all stay visible; the non-GL path below keeps its painted layout. */
+#ifndef STORE_DS_GL
     for (int j = 0; j < (int)ROOM_D; j++) for (int i = 0; i < (int)ROOM_W; i++) { int k = (i + j) & 1; g_noz = 1; quad3(v3((float)i, 0, (float)j), v3((float)i, 0, j + 1.0f), v3(i + 1.0f, 0, j + 1.0f), v3(i + 1.0f, 0, (float)j), RGB15(fr + k, fg + k, fb + k)); g_noz = 0; }
+#endif
     quad3(v3(0, 0, 0), v3(ROOM_W, 0, 0), v3(ROOM_W, 4.2f, 0), v3(0, 4.2f, 0), RGB15(wr, wg, wbl)); quad3(v3(0, 0, ROOM_D), v3(0, 0, 0), v3(0, 4.2f, 0), v3(0, 4.2f, ROOM_D), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10)); quad3(v3(ROOM_W, 0, 0), v3(ROOM_W, 0, ROOM_D), v3(ROOM_W, 4.2f, ROOM_D), v3(ROOM_W, 4.2f, 0), RGB15(wr * 9 / 10, wg * 9 / 10, wbl * 9 / 10));
     flat3(0, 3.9f, 0, ROOM_W, 4.2f, 0.1f, wr * 3 / 4, wg * 3 / 4, wbl * 3 / 4); flat3(ROOM_W / 2 - 1.4f, 0, ROOM_D - 0.1f, ROOM_W / 2 + 1.4f, 0.03f, ROOM_D + 0.4f, 24, 5, 5);        /* trim and the exit mat */
+#ifdef STORE_DS_GL
+    gl_room_furniture(th, fr, fg, fb, wr, wg, wbl);
+#else
     for (int w = 0; w < 3; w++) flat3(2 + w * 4.2f, 1.6f, 0.02f, 4 + w * 4.2f, 3.2f, 0.06f, 12, 20, 29);
     if (th == 1) {
         for (int r = 0; r < 3; r++) { float z = 2.5f + r * 2.2f - 0.9f; flat3(1.5f, 0, z - 0.35f, 8.5f, 1.7f, z + 0.35f, 22, 22, 24); for (int k = 0; k < 7; k++) flat3(1.7f + k, 0.4f + (k & 1) * 0.6f, z - 0.42f, 2.5f + k, 0.75f + (k & 1) * 0.6f, z + 0.42f, (k * 37 % 10) * 3 + 4, (k * 53 % 10) * 3 + 4, (k * 71 % 10) * 3 + 4); }
@@ -464,13 +488,16 @@ static void render_room(void)
     else if (th == R_LOFT) { flat3(1, 0, 6, 5, 0.6f, 8, 10, 12, 18); flat3(9, 0, 1, 13, 0.9f, 3, 6, 6, 7); flat3(9.5f, 0.9f, 1.2f, 10.5f, 1.3f, 2, 4, 4, 5); flat3(5, 0, 1, 8, 1.4f, 1.6f, 4, 4, 6); }
     else flat3(9, 0, 3, 12.5f, 1.1f, 4, 16, 12, 9);
     if (th >= 200 && th < 300) { flat3(1, 0, 1, 4, 0.7f, 3, 24, 12, 8); flat3(10, 0, 5, 13, 0.5f, 7, 10, 8, 6); }
+#endif /* STORE_DS_GL */
     FOGK = 0.0f;
     draw_person(ix, iz, iyaw, ianim, ispeed, &L_AUSTIN, 0);
     const char *o = room_owner(th); const Look *lk;
     if (o && (lk = named_look(o))) draw_person(th == 8 ? 9.7f : th == 3 ? 7.0f : th == R_HOTEL ? 3.0f : th == R_SET ? 7.0f : 10.7f, th == 8 ? 2.6f : th == 3 ? 2.2f : th == R_HOTEL ? 5.5f : th == R_SET ? 4.5f : 3.0f, PI_H, 0, 0, lk, 0);
     o = room_owner2(th); if (o && (lk = named_look(o))) draw_person(10.0f, 3.5f, PI_H, 0, 0, lk, 0);
     for (int i = 0; i < 3; i++) if (custs[i].state) draw_person(custs[i].x, custs[i].z, custs[i].yaw, custs[i].anim, (custs[i].state == 2 || custs[i].state == 4) ? 0 : 1, &custs[i].look, custs[i].state == 6);
+#ifndef STORE_DS_GL
     upscale();
+#endif
 }
 
 /* ================= story engine ================= */
@@ -648,10 +675,19 @@ static void world_update(void)
     int nped = night_amt() > 0.5f ? 6 : 10, cops = 0;
     for (int i = 0; i < MAX_PEDS; i++) { Ped *p = &peds[i]; if (p->active && d2(p->x, p->z, p_x, p_z) > 95 * 95) p->active = 0; if (p->active && p->kind == 1) cops++; }
     int want_cops = wanted >= 4 ? 3 : wanted >= 2 ? 2 : wanted >= 1.5f ? 1 : 0;
+#ifdef STORE_DS_GL
+    unsigned w0 = G_TNOW();
+#endif
     for (int i = 0, n = 0; i < MAX_PEDS; i++) { Ped *p = &peds[i]; if (!p->active) { if (cops < want_cops) { spawn_ped(p, 1); cops++; } else if (n < nped && rndi(16) == 0) spawn_ped(p, 0); } if (p->active) { n++; ped_update(p); } }
+#ifdef STORE_DS_GL
+    dbg_pt_ped = (unsigned short)(G_TNOW() - w0); w0 = G_TNOW();
+#endif
     int cc = 0; for (int i = 0; i < MAX_CARS; i++) { Car *c = &cars[i]; if (i == in_car) continue; if (c->active && !c->parked && d2(c->x, c->z, p_x, p_z) > 130 * 130) c->active = 0; if (c->active && c->cop) cc++; }
     int want_cc = wanted >= 3 ? (wanted >= 4.5f ? 2 : 1) : 0;
-    for (int i = 4; i < MAX_CARS; i++) { Car *c = &cars[i]; if (i == in_car) continue; if (!c->active && rndi(32) == 0) { if (cc < want_cc) { spawn_car(c, 1); cc++; } else spawn_car(c, 0); } if (c->active) traffic_update(c); }
+    for (int i = 4; i < MAX_CARS; i++) { Car *c = &cars[i]; if (i == in_car) continue; if (c->active && rndi(32) == 0) { if (cc < want_cc) { spawn_car(c, 1); cc++; } else spawn_car(c, 0); } if (c->active) traffic_update(c); }
+#ifdef STORE_DS_GL
+    dbg_pt_car = (unsigned short)(G_TNOW() - w0);
+#endif
     for (int i = 0; i < 4; i++) if (i != in_car && cars[i].active && cars[i].driver != 0) cars[i].speed *= 0.9f;
     crime_clock += 1.0f / 60.0f; if (wanted > 0 && crime_clock > 12.0f) { wanted -= 1; if (wanted < 0) wanted = 0; crime_clock = 0; }
     if (in_car >= 0 && f_abs(cars[in_car].speed) > 3) busted_clock = 0;
@@ -726,26 +762,66 @@ static int wrap_text(int x, int y, const char *s, int maxc, u16 col)
 static void hud(void)
 {
     char t[24], b[48];
+#ifndef STORE_DS_GL
     rect(176, 4, 76, 34, RGB15(2, 2, 5)); clock_str(t); txt(180, 6, t, RGB15(31, 31, 31), 1); strcpy(b, "DAY "); itoa_(game_day, b + 4); txt(180, 16, b, RGB15(20, 24, 31), 1);
     b[0] = '$'; itoa_(cash, b + 1); txt(180, 26, b, RGB15(8, 31, 8), 1);
     rect(176, 40, 76, 5, RGB15(3, 3, 3)); rect(177, 41, (health < 0 ? 0 : health) * 74 / 100, 3, RGB15(31, 6, 6));
     if (wanted > 0) for (int i = 0; i < 5; i++) { u16 c = (float)i < wanted ? (((frames >> 3) & 1) ? RGB15(31, 6, 6) : RGB15(8, 8, 31)) : RGB15(6, 6, 7); rect(178 + i * 14, 48, 12, 9, c); }
     if (cur_beat < NBEATS && !dialog_active()) { rect(4, 4, 168, 34, RGB15(1, 1, 4)); wrap_text(8, 6, BEATS[cur_beat].obj, 20, RGB15(31, 28, 6)); }
     if (in_car >= 0) { char s[16]; s[0] = 0; itoa_((int)(f_abs(cars[in_car].speed) * 3.6f), s); strcat(s, " KMH"); rect(176, 62, 76, 12, RGB15(1, 1, 4)); txt(180, 64, s, RGB15(31, 31, 31), 1); }
+#else
+    (void)t; (void)b;   /* DS hardware-3D build: the clock, cash, health, objective and radar live on the lower-screen panel */
+#endif
+#ifdef STORE_DS_GL
+    if (msg_t > 0 && !dialog_active()) { char m[32]; int n = (int)strlen(msg); if (n > 28) n = 28; memcpy(m, msg, n); m[n] = 0; rect(SW / 2 - n * 4 - 8, 93, n * 8 + 16, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 96, m, RGB15(31, 31, 18), 1); }
+#else
     if (msg_t > 0 && !dialog_active()) { char m[32]; int n = (int)strlen(msg); if (n > 28) n = 28; memcpy(m, msg, n); m[n] = 0; rect(SW / 2 - n * 4 - 6, 150, n * 8 + 12, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 153, m, RGB15(31, 31, 18), 1); }
-    if (banner_t > 0) { txt_c(SW / 2, 70, banner_a, RGB15(31, 31, 31), 2); txt_c(SW / 2, 90, banner_b, RGB15(22, 26, 31), 1); }
+#endif
+    if (banner_t > 0) {
+#ifdef STORE_DS_GL
+        rect(0, 62, SW, 38, RGB15(1, 1, 4)); txt_c(SW / 2, 68, banner_a, RGB15(31, 31, 31), 2); txt_c(SW / 2, 86, banner_b, RGB15(22, 26, 31), 1);
+#else
+        txt_c(SW / 2, 70, banner_a, RGB15(31, 31, 31), 2); txt_c(SW / 2, 90, banner_b, RGB15(22, 26, 31), 1);
+#endif
+    }
+#ifndef STORE_DS_GL
     if (near_door >= 0 && room < 0 && !dialog_active() && in_car < 0) { char d[48]; strcpy(d, "A: ENTER "); strcat(d, doors[near_door].name); if (strlen(d) > 30) d[30] = 0; rect(SW / 2 - (int)strlen(d) * 4 - 6, 134, (int)strlen(d) * 8 + 12, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 137, d, RGB15(31, 31, 31), 1); }
     else if (room < 0 && in_car < 0 && !dialog_active() && cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT) { float tx, tz; if (beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 30) { rect(SW / 2 - 40, 134, 80, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 137, "A: TALK", RGB15(31, 31, 31), 1); } }
+#else
+    if (room < 0 && in_car < 0 && !dialog_active() && cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT && near_door < 0) { float tx, tz; if (beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 30) { rect(SW / 2 - 48, 89, 96, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 92, "A: TALK", RGB15(31, 31, 31), 1); } }
+#endif
     if (room >= 0 && !dialog_active() && gs_state == GS_PLAY)
-    {   if (room == 1) { char s[48], n[8]; strcpy(s, "A:RING B:TACKLE X:PRODUCE "); itoa_(caught3, n); strcat(s, n); rect(4, 172, 248, 12, RGB15(1, 1, 4)); txt(6, 174, s, RGB15(26, 26, 31), 1); }
+    {
+#ifndef STORE_DS_GL
+        if (room == 1) { char s[48], n[8]; strcpy(s, "A:RING B:TACKLE X:PRODUCE "); itoa_(caught3, n); strcat(s, n); rect(4, 172, 248, 12, RGB15(1, 1, 4)); txt(6, 174, s, RGB15(26, 26, 31), 1); }
         else if (room == 11) { rect(4, 172, 248, 12, RGB15(1, 1, 4)); txt(6, 174, "B:ARCADE CABINETS   A:TALK", RGB15(31, 26, 10), 1); }
+#else
+        if (room == 1) { char s[48], n[8]; strcpy(s, "A:RING B:TACKLE X:PRODUCE "); itoa_(caught3, n); strcat(s, n); rect(2, 178, 252, 12, RGB15(1, 1, 4)); txt(6, 180, s, RGB15(26, 26, 31), 1); }
+        else if (room == 11) { rect(2, 178, 252, 12, RGB15(1, 1, 4)); txt(6, 180, "B:ARCADE CABINETS   A:TALK", RGB15(31, 26, 10), 1); }
+#endif
     }
-    if (phone_t > 0 && !dialog_active()) { phone_t--; rect(126, 52, 126, 56, RGB15(2, 2, 6)); rect(127, 53, 124, 10, RGB15(4, 8, 22)); char tt[40]; strcpy(tt, "PHONE: "); strncat(tt, phone_from, 15); tt[22] = 0; txt(132, 55, tt, RGB15(31, 31, 31), 1); wrap_text(132, 68, phone_msg, 15, RGB15(26, 28, 31)); }
+    if (phone_t > 0 && !dialog_active()) {
+        phone_t--;
+#ifdef STORE_DS_GL
+        rect(2, 62, 252, 62, RGB15(2, 2, 6)); rect(3, 63, 250, 10, RGB15(4, 8, 22)); char tt[40]; strcpy(tt, "PHONE: "); strncat(tt, phone_from, 15); tt[22] = 0; txt(8, 65, tt, RGB15(31, 31, 31), 1); wrap_text(8, 78, phone_msg, 29, RGB15(26, 28, 31));
+#else
+        rect(126, 52, 126, 56, RGB15(2, 2, 6)); rect(127, 53, 124, 10, RGB15(4, 8, 22)); char tt[40]; strcpy(tt, "PHONE: "); strncat(tt, phone_from, 15); tt[22] = 0; txt(132, 55, tt, RGB15(31, 31, 31), 1); wrap_text(132, 68, phone_msg, 15, RGB15(26, 28, 31));
+#endif
+    }
     if (dialog_active())
-    {   Q *q = &dq[dq_h]; int nl = ((int)strlen(q->text) + 28) / 29 + (q->nopt ? q->nopt : 0); int y0 = 176 - 10 - nl * 10; if (y0 < 44) y0 = 44; rect(4, y0 - 8, 248, 184 - y0 + 8, RGB15(1, 1, 5)); rect(5, y0 - 7, 246, 10, RGB15(6, 6, 16)); txt(10, y0 - 6, q->who, RGB15(31, 28, 6), 1);
+    {
+        Q *q = &dq[dq_h]; int nl = ((int)strlen(q->text) + 28) / 29 + (q->nopt ? q->nopt : 0);
+#ifdef STORE_DS_GL
+        int y0 = 190 - 10 - nl * 10; if (y0 < 54) y0 = 54; rect(4, y0 - 8, 248, 192 - y0 + 4, RGB15(1, 1, 5)); rect(5, y0 - 7, 246, 10, RGB15(6, 6, 16)); txt(10, y0 - 6, q->who, RGB15(31, 28, 6), 1);
+        int y = wrap_text(10, y0 + 6, q->text, 29, RGB15(31, 31, 31));
+        for (int k = 0; k < q->nopt; k++) { char s[40]; strcpy(s, k == dsel ? "> " : "  "); strncat(s, q->opt[k], 25); s[27] = 0; txt(16, y, s, k == dsel ? RGB15(31, 28, 6) : RGB15(20, 20, 24), 1); y += 10; }
+        if (!q->nopt && ((frames >> 4) & 1)) txt(236, 178, "v", RGB15(31, 31, 31), 1);
+#else
+        int y0 = 176 - 10 - nl * 10; if (y0 < 44) y0 = 44; rect(4, y0 - 8, 248, 184 - y0 + 8, RGB15(1, 1, 5)); rect(5, y0 - 7, 246, 10, RGB15(6, 6, 16)); txt(10, y0 - 6, q->who, RGB15(31, 28, 6), 1);
         int y = wrap_text(10, y0 + 6, q->text, 29, RGB15(31, 31, 31));
         for (int k = 0; k < q->nopt; k++) { char s[40]; strcpy(s, k == dsel ? "> " : "  "); strncat(s, q->opt[k], 25); s[27] = 0; txt(16, y, s, k == dsel ? RGB15(31, 28, 6) : RGB15(20, 20, 24), 1); y += 10; }
         if (!q->nopt && ((frames >> 4) & 1)) txt(236, 172, "v", RGB15(31, 31, 31), 1);
+#endif
     }
 }
 static void draw_card(void)
@@ -768,10 +844,14 @@ static void draw_title(void)
 {
     int d = door_for_fac(1); float dx = d >= 0 ? (doors[d].x + 0.5f) * CS : (SPOT_START_X + 0.5f) * CS, dz = d >= 0 ? (doors[d].y + 1.0f) * CS : (SPOT_START_Y + 0.5f) * CS;
     float a = frames * 0.004f; cam_yaw = 3.14159f + f_sin(a) * 0.35f; p_x = dx + 9 * f_sin(a); p_z = dz + 14.0f; game_min = 18 * 60 + 40; title_mode = 1; render_world2(); title_mode = 0;
+#ifndef STORE_DS_GL   /* DS hardware-3D build: the title is the live 3D storefront; the lower-screen panel carries the menu */
     shd_c(SW / 2, 14, "CONVENIENCE", RGB15(31, 30, 24), 2); shd_c(SW / 2, 34, "STORE DS", RGB15(31, 30, 24), 3); shd_c(SW / 2, 66, "THE SHOW NEVER ENDS", RGB15(31, 8, 8), 1);
     shd_c(SW / 2, 80, "LAKEWOOD, WA", RGB15(24, 28, 31), 1);
     shd_c(SW / 2, 96, "GAME BOY STORY - 64 LOOK", RGB15(20, 22, 26), 1);
     if ((frames >> 5) & 1) txt_c(SW / 2, 148, have_save ? "START: CONTINUE" : "PRESS START", RGB15(31, 31, 31), 1); if (have_save) txt_c(SW / 2, 162, "B: NEW GAME", RGB15(24, 24, 28), 1); txt_c(SW / 2, 178, "NOTAREAL GAME STUDIO 2026", RGB15(14, 14, 16), 1);
+#else
+    (void)shd_c;
+#endif
 }
 static void draw_pause(void)
 {
@@ -804,13 +884,33 @@ static void update(unsigned kd, unsigned kh, int sx, int sy)
     if (pause_t) { if (kd & K_START) pause_t = 0; return; }
     if ((kd & K_START) && !dialog_active() && !sc_cur) { pause_t = 1; return; }
     game_min += MIN_PER_SEC / 60.0f; if (game_min >= 1440) { game_min -= 1440; game_day++; }
+#ifdef STORE_DS_GL
+    unsigned u0 = G_TNOW();
+#endif
     { int had = dialog_active(); dialog_input(kd, kh); if (had) kd &= ~(unsigned)(K_KICK | K_USE | K_START | K_RELOAD); }
-    if (room >= 0) interior_update(kd, kh, sx, sy); else { outside_update(kd, kh, sx, sy); world_update(); }
+#ifdef STORE_DS_GL
+    dbg_pt_dlg = (unsigned short)(G_TNOW() - u0); u0 = G_TNOW();
+#endif
+    if (room >= 0) interior_update(kd, kh, sx, sy); else outside_update(kd, kh, sx, sy);
+#ifdef STORE_DS_GL
+    dbg_pt_out = (unsigned short)(G_TNOW() - u0); u0 = G_TNOW();
+#endif
+    if (room < 0) world_update();
+#ifdef STORE_DS_GL
+    dbg_pt_wld = (unsigned short)(G_TNOW() - u0); u0 = G_TNOW();
+#endif
     story_update(kd);
+#ifdef STORE_DS_GL
+    dbg_pt_sto = (unsigned short)(G_TNOW() - u0);
+#endif
 }
 static void render(void)
 {
     if (gs_state == GS_TITLE) { draw_title(); return; }
+#ifdef STORE_DS_GL
+    /* story cards and the ending are bottom-screen text: keep the 3D screen dark instead of a stale frame */
+    if (gs_state == GS_CARD || gs_state == GS_END) { glClearColor(0, 0, 1, 31); gl_polyfmt(31); }
+#endif
     if (gs_state == GS_CARD) { draw_card(); return; }
     if (gs_state == GS_END) { draw_end(); return; }
     if (room >= 0) render_room(); else render_world2();
@@ -823,7 +923,20 @@ static void store_run(void)
     {
         fb = h_frame(); int steps = h_steps(), sx = 0, sy = 0; unsigned kh = h_keys(); h_stick(&sx, &sy); unsigned kd = kh & ~st_prev; st_prev = kh;
         if (ds_hook(kd, kh, &steps)) { h_present(fb); continue; }
+#ifdef STORE_DS_GL
+        unsigned q0 = G_TNOW();
+#endif
         for (int s = 0; s < steps; s++) update(s == 0 ? kd : 0, kh, sx, sy);
-        render(); h_present(fb);
+#ifdef STORE_DS_GL
+        dbg_pt_upd = (unsigned short)(G_TNOW() - q0); q0 = G_TNOW();
+#endif
+        render();
+#ifdef STORE_DS_GL
+        dbg_pt_ren = (unsigned short)(G_TNOW() - q0); q0 = G_TNOW();
+#endif
+        h_present(fb);
+#ifdef STORE_DS_GL
+        dbg_pt_pres = (unsigned short)(G_TNOW() - q0);
+#endif
     }
 }

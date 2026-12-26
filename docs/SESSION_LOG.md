@@ -1,3 +1,10 @@
+## 2026-12-26 - Freebuff - WP-9.1: Mr. Domino 2 real-asset disc rebuilt after the sequel stages
+
+- **Built:** PSn00bSDK 0.24 (already unpacked at `/tmp/psx/sdk/PSn00bSDK-0.24-Linux`) plus `cmake`/`ninja` from `/tmp/venv/bin` built `games_source/mr_domino_2_psx/build/mrdom2.exe` (612,352 B), `mr_domino_2.bin` (8,093,232 B, md5 `4f3ecf0f7e7d95873313d42c37e4f7f2`, 3441 sectors) and `mr_domino_2.cue` from the existing local owner-disc assets in `build_assets_local/` (no re-export needed). Copied to `downloads/private_real_build/` (gitignored; replaces the 02:23 build that predated the seven sequel stages).
+- **Boot check:** `ds/tools/emurun.py` with the pcsx_rearmed core (HLE BIOS): frame 60 shows the NOTAREAL logo, frame 480 shows the beige `NO ONE CAN STOP MR. DOMINO 2!` card (`build/shots/boot_*.png`, gitignored).
+- **Why it was late:** earlier stage/editor passes ran no PSX build because `cmake`, `ninja` and `mipsel-none-elf-gcc` were not on `PATH` in this chat, and the README build step needs all three. The ROM in `downloads/private_real_build` was from before the stage rewrite. Now that a build ran, stage JSON edits made in the editor still need `make_track.py`/`stage_data.py` and this same `cmake --build` step by hand.
+- **NOT VERIFIED:** a stage run, stage clear, sound by ear, memory card, the RG DS Plus; no engine source changed in this pass, so the host test was not rerun.
+
 ## 2026-12-26 - Freebuff - WP-9.1: Mr. Domino 2 stage editor places every marker, tile, obstacle and branch
 
 - **Stage editor:** new no-code browser page `games_source/mr_domino_2_psx/editor/index.html` + `editor.js` + `model.js` + generated `stages-data.js` (7 current sequel stages). It is a standalone offline page, outside `ds/kit` and `ds/editor`, and edits the real `stages/stage*.json` schema.

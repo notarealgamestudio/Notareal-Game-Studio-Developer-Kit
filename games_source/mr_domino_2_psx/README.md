@@ -117,7 +117,10 @@ what is built and what is still open).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
-or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds.
+or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
+rebuilt on 26 December 2026 from the seven sequel stages (`build/mr_domino_2.bin` 8,093,232 B, md5
+`4f3ecf0f7e7d95873313d42c37e4f7f2`, EXE 612,352 B) with PSn00bSDK 0.24 and booted in pcsx_rearmed to the NOTAREAL
+logo and the `NO ONE CAN STOP MR. DOMINO 2!` card; a stage run in the emulator was not checked in that pass.
 
 ## Creating your own stage (no-code editor)
 

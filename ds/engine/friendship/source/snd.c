@@ -32,14 +32,14 @@ void snd_pitch(int ch, int hz) { post(head(MB_TIMER, ch, 0, 0), 0, 0, snd_t(hz))
 void snd_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
 
-// libnds-compatible wrappers for sound effects: channels 11-13 for samples, 12-13 PSG, 14 noise.
-// (0-10 and 15 belong to the music engine.)
+// libnds-compatible wrappers for sound effects: channels 11 and 15 for samples, 12-13 PSG, 14 noise.
+// (0-10 belong to the music sequencer in music.c, so an effect never cuts a music voice.)
 static int rr_s, rr_p;
 void snd_enable(void) {}
 int snd_play_sample(const void *data, int fmt, u32 bytes, int hz, int vol, int pan, int loop, int lp)
 {
     (void)lp;
-    int ch = 11 + rr_s; rr_s = (rr_s + 1) % 3;
+    int ch = (rr_s ^= 1) ? 15 : 11;
     snd_sample_ch(ch, data, bytes, fmt, hz, vol, pan, loop);
     return ch;
 }

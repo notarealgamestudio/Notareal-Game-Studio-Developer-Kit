@@ -1,3 +1,20 @@
+## 2026-12-26 — Freebuff — Mr. Domino: original played in the harness; title screen made to look retail (fifth private build)
+
+- Request: play through the original No One Can Stop Mr. Domino ROM to learn how it looks and works, and remove
+  the fan-made remake/sequel wording from the title screen so it reads like a real game.
+- Original booted in pcsx_rearmed from `/tmp/orig_disc/mrdomino.cue` and taken to play (shots in /tmp/origshots).
+  Title: `NO ONE CAN STOP / Mr. DOMINO`, `PRESS ANY BUTTON!!`, 1998 Artdink copyright, no number. Menu:
+  START / RESTART x0 / OPTION. SELECT CHARACTER (rotating model, green checker), then SELECT NUMBER (pips on
+  his back, left/right arrows), then play. Casino HUD: 5 trick lamps, green stamina gauge, points top right,
+  domino supply 88 bottom right. Real props seen: chess set, cheese wheel, peppermint candy, dice, tally tiles.
+- `src/main.c`: removed the logo `2`, removed `A FAN SEQUEL TO THE 1998 CLASSIC`, moved `PRESS ANY BUTTON!` down
+  and `NOTAREAL GAME STUDIO` to the bottom line; the opening loading card now reads `MR. DOMINO!`; header
+  comment no longer says fan sequel.
+- Rebuilt the real-asset PSX image (7,975,632 B, md5 66e02dbf8e3e53ac1df247ee692a5ce3) and booted it: frame 340
+  shows the clean title, frame 760 the `MR. DOMINO!` card. Copied into `downloads/private_real_build/` (gitignored)
+  and rebuilt `Notareal_ROMs_all_updated_2026-12-26.zip`; `unzip -tq` OK and the packed bin md5 matches.
+- Not verified: the new title on the RG DS Plus, and gameplay after this text-only change.
+
 ## 2026-12-25 — Freebuff — Mr. Domino 2: prop light fitted to named faces of a chess pawn (thirteenth build)
 
 - Request: verify the new light on one clear face with a known normal instead of the left/right half comparison.

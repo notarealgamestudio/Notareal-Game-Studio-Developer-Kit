@@ -1,4 +1,4 @@
-/* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
+/* NO ONE CAN STOP MR. DOMINO - owner's personal project, NOTAREAL Game Studio.
  * PlayStation (PSn00bSDK).  Uses the original game's models/animation/textures ripped from the
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
  * Y up, 4096 = 1.0 / 360 deg.  Stage 1 (Phat Tony's Casino) floor + props, the five real characters with
@@ -916,7 +916,6 @@ static void front_logo(void) {
     big_text(12, 10, 2, "NO ONE CAN STOP", 250, 248, 240);
     big_text(12, 34, 2, "MR.", 250, 248, 240);
     big_text(48, 28, 4, "DOMINO", 250, 248, 240);
-    big_text(196, 28, 4, "2", 255, 206, 64);
     rect(232, 6, 84, 90, 16, 12, 30);
     rect(235, 9, 78, 84, 24, 110, 200);
     rect(238, 12, 72, 78, 246, 244, 236);
@@ -1060,7 +1059,7 @@ static void intro_render(void) {
         bg_flush();
         static const char *W[4] = {"NO", "ONE", "CAN", "STOP"}; static const int WX[4] = {30, 92, 152, 214};
         for (int i = 0; i < 4; i++) if (t >= 4 + i * 12) big_text(WX[i], 24, 3, W[i], 250, 248, 240);
-        if (t >= 54) big_text_c(68, 4, "MR. DOMINO 2!", 250, 248, 240);
+        if (t >= 54) big_text_c(68, 4, "MR. DOMINO!", 250, 248, 240);
         if (t >= 74 && (t < 98 || (t & 16))) big_text_c(170, 2, "NOW LOADING!!", 250, 248, 240);
         return;
     }
@@ -1236,9 +1235,8 @@ static void hud(void) {
     switch (state) {
     case ST_TITLE:
         front_logo();
-        if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!", 255, 222, 80);
-        big_text_c(160, 1, "A FAN SEQUEL TO THE 1998 CLASSIC", 244, 248, 236);
-        big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
+        if (frame_no & 32) big_text_c(150, 2, "PRESS ANY BUTTON!", 255, 222, 80);
+        big_text_c(196, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
         if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
         break;
     case ST_MENU: {

@@ -98,3 +98,19 @@ Owner report after playing "Friendship Bracelets": the touch controls still chan
 ROM: `ds/artifacts/friendship_bracelets/friendship_bracelets.nds` 525,188 B, md5 `4ded1b48619c75b3d2d72d0ab62275e0`. Screens: `fb13_title.png`, `fb13_creator.png`, `fb13_town.png`. Checks: `/tmp/fb_music_test.py` `FB MUSIC TEST OK` (21 PASS), `ds/tests/test_friendship.js` 82/82, `ds/tests/test_friendship_live.js` 39/39.
 
 Limits / not verified: sound by ear (headless DeSmuME at volume 0), real RG DS Plus / DraStic touch and audio, mix balance music vs SFX.
+
+## 8. Status at 2026-12-26 (fifth session, Freebuff) — FB-14: frame-rate pass (cached projected shadows, split HUD)
+
+Owner: "try to improve frame rate while maintaining cool graphic effects".
+
+| Item | State | Evidence / limit |
+|---|---|---|
+| Shadows | faster | `fx.c`/`fx.h`: stencil shadow volumes replaced by a cached ground-projected convex-hull alpha shadow fan (same directional elongated look for player + NPCs; `fx_shadow_box` gained ground height `gy`, player 0.02, creator 0.085). Stencil pass was ~25 fps of the frame. |
+| HUD | faster | `world.c`: full repaint only on prompt/message changes; clock strip (rows 36-100) on 16-frame ticks; map base cached (`map_bg`) with only the player marker redrawn while walking (rows 36-132). `ui.c`: `ui_flip` uses 32-bit `dmaCopyWords`; new `ui_flip_rows` copies only a row band. |
+| Frame rate (headless DeSmuME, game frames per 60) | improved | idle at spawn 52 -> 59; walking 28 -> 55; idle after running to z=4.40 29 -> 54-56; idle after walking to z=2.50 29 -> 52-56. `fx_shimmer` off gave the same 56 heavy idle, so shimmer, particles, outlines, env map and fog were kept. |
+| Visuals | checked | Screens viewed: `newshadow_start/run_end/walk_end.png`, `flip_run.png` — directional elongated shadows, toon look, shimmer, particles and HUD text/map intact. |
+
+ROM: `ds/artifacts/friendship_bracelets/friendship_bracelets.nds` 525,188 B, md5 `161550df7ee9e85922dc1664eb521ec6`. Checks: `test_friendship.js` 82/82, `test_friendship_live.js` 39/39.
+
+Limits / not verified: real RG DS Plus / DraStic hardware frame rate; sound; other districts and NPC-heavy views; emulator timing is not device speed.
+

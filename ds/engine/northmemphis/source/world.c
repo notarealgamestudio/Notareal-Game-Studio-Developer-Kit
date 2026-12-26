@@ -607,9 +607,11 @@ static int in_car, near_car, road_moved;
 #define MX(x) (128 + (int)((x) * 2.6f))
 #define MY(z) (96 + (int)((z) * 1.6f))
 
-/* The phone map is painted straight onto the bottom screen every time it is drawn. It used to be cached
- * in a second 96 KB screen buffer, which the new shopfronts needed more: the map is a few hundred
- * rectangles, and the screen is copied out anyway. */
+/* The phone base (header, roads, buildings and their names, exits, bottom bar) is static for a district, so it
+ * is built once into phone_base and copied back before each HUD pass. Rebuilding it with every phone frame was
+ * a large slice of the street frame rate. The parked car blip is drawn per frame instead. */
+static u16 phone_base[256 * 192];
+static int phone_base_dist = -1;
 static void phone_static(void)
 {
     u16 *fb = ui_back;
@@ -624,7 +626,6 @@ static void phone_static(void)
                            fill_rect(fb, MX(-14), MY(17), MX(-3), MY(20), RGB15(24, 18, 8)); fill_rect(fb, MX(6), MY(2), MX(21), MY(17), RGB15(14, 22, 12)); }
     if (dd->ground == 4) {                                                                                                               // back road out of town
         if (ROAD[cur].axis) fill_rect(fb, 4, MY(-4), 252, MY(4), RGB15(18, 14, 9)); else fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(18, 14, 9));
-        fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
     }
     if (dd->ground == 5) {                                                                                                               // Ponyville main street
         fill_rect(fb, MX(-4), 24, MX(4), 166, RGB15(11, 10, 14));
@@ -642,6 +643,8 @@ static void phone_static(void)
     }
     for (int i = 0; i < dd->ne; i++) fill_rect(fb, MX(dd->e[i].x) - 2, MY(dd->e[i].z) - 2, MX(dd->e[i].x) + 3, MY(dd->e[i].z) + 3, dd->e[i].to == 255 ? RGB15(20, 20, 24) : RGB15(10, 28, 14));
     fill_rect(fb, 0, 170, 256, 192, RGB15(3, 3, 7)); fill_rect(fb, 0, 170, 256, 171, RGB15(29, 23, 7));
+    { u32 *d = (u32 *)phone_base; const u32 *s = (const u32 *)fb; for (int i = 0; i < 256 * 192 / 2; i++) d[i] = s[i]; }
+    phone_base_dist = cur;
 }
 
 static void wrap_text(u16 *fb, int x, int y, int w, const char *s, int n, u16 col)
@@ -1530,7 +1533,8 @@ static void wobble_fb(u16 *fb)
 static void phone_draw(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
-    phone_static();
+    if (phone_base_dist != cur) phone_static();
+    else { u32 *d = (u32 *)fb; const u32 *s = (const u32 *)phone_base; for (int i = 0; i < 256 * 192 / 2; i++) d[i] = s[i]; }
     street_hud_draw(fb, cur);
     char b[24]; sprintf(b, "$%d", money);
     { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 2, b, RGB15(31, 26, 8)); }
@@ -1540,6 +1544,7 @@ static void phone_draw(float px, float pz, float pyaw)
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
     int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
     fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
+    if (dd->ground == 4) fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
     street_map_draw(fb, cur);
     int tbox = (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) ? 84 : 108;
     if (talk_npc >= 0 || prompt_door >= 0 || prompt_exit >= 0) { fill_rect(fb, 4, tbox, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, tbox, 252, tbox + 1, RGB15(29, 23, 7)); }
@@ -1994,15 +1999,24 @@ static int rain_now(void)
 }
 static void draw_rain(float px, float pz)
 {
+    static float rx[40], rz[40];
+    static int rain_init;
+    if (!rain_init) {
+        for (int i = 0; i < 40; i++) {
+            float a = i * 2.399f, rad = 1.6f + (i % 6) * 0.85f;
+            rx[i] = cosf(a) * rad; rz[i] = sinf(a) * rad;
+        }
+        rain_init = 1;
+    }
     glBindTexture(0, 0);
     glPolyFmt(POLY_ALPHA(18) | POLY_CULL_NONE | POLY_ID(30));
     glPushMatrix();
     glTranslatef(px * SC, 0, pz * SC);
     BEGIN(GL_QUADS);
     for (int i = 0; i < 40; i++) {
-        float a = i * 2.399f, rad = 1.6f + (i % 6) * 0.85f;
-        float wx = cosf(a) * rad, wz = sinf(a) * rad;
-        float y = 4.2f - fmodf(frame * 0.16f + i * 0.43f, 4.2f);
+        float wx = rx[i], wz = rz[i];
+        int ph = (frame * 16 + i * 43) % 420;          // same 4.2 m fall as before, without fmodf/sinf/cosf per drop
+        float y = (420 - ph) * 0.01f;
         C(176, 208, 240);
         V(wx, y, wz); V(wx + 0.05f, y + 0.55f, wz); V(wx + 0.03f, y + 0.55f, wz + 0.025f); V(wx - 0.02f, y, wz + 0.025f);
     }
@@ -2368,7 +2382,7 @@ void world_run(u16 *subfb, int player)
         if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
         if (street_story_open()) { street_story_draw(ui_back); ui_flip(sub); }
         else if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
-        else if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
+        else if (redraw || (frame & 15) == 0) phone_draw(px, pz, pyaw);
     }
     bgm_stop();
     world_tex_free(-1);

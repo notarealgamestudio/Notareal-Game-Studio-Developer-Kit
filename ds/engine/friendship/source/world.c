@@ -37,6 +37,7 @@ static int gq;
 #define MAX_PAVE 24
 static float PAVE[MAX_PAVE][4];
 static int npave;
+static int map_bg_dirty = 1;               // the cached map base must be rebuilt
 
 // ---------------------------------------------------------------- looks of the people in this district
 static Look npc_looks[12];
@@ -324,6 +325,7 @@ static int blocked(float x, float z)
 
 static void refresh_npcs(void)
 {
+    map_bg_dirty = 1;
     int count[FB_BLDG_N]; memset(count, 0, sizeof count);
     for (int i = 0; i < FB_NPC_N; i++) {
         npc_vis[i] = 0;
@@ -436,7 +438,7 @@ void creator_top(const FbLookSpec *s, int spin)
     glPopMatrix(1);
     wr_lod = 0;
     fx_edge_colors(frame + spin);
-    fx_shadow_box(0, 0, 0.30f, 1.70f, 0.80f, 1.0f, 0.50f);     // soft shadow volume on the stage (fits its 1.3 m radius)
+    fx_shadow_box(0, 0, 0.30f, 1.70f, 0.80f, 1.0f, 0.50f, 0.085f);     // soft cast shadow on the stage (fits its 1.3 m radius)
     fx_env_sphere(0.98f, 1.55f, -1.05f, 0.32f, (int)(frame * 3));
     sky_now();
     fx_sky_scroll((int)(frame * 0.35f) & 511);
@@ -525,13 +527,18 @@ static const char *zone_at(void)
     if (cur_dist == 6) return "MALL HALL";
     return "GEM ROW";
 }
-static void draw_map(u16 *fb, float px, float pz)
+#define MAP_X 8
+#define MAP_Y 38
+#define MAP_S 92
+#define MAP_BUF_S 96
+static u16 map_bg[MAP_BUF_S * MAP_BUF_S];
+static int map_bg_ok;
+#define MPX(x) (MAP_X + (int)(((x) + 32.5f) * (MAP_S / 65.0f)))
+#define MPZ(z) (MAP_Y + (int)(((z) + 32.5f) * (MAP_S / 65.0f)))
+static void draw_map_base(u16 *fb)
 {
-    const int mx = 8, my = 38, ms = 92;
-    #define MPX(x) (mx + (int)(((x) + 32.5f) * (ms / 65.0f)))
-    #define MPZ(z) (my + (int)(((z) + 32.5f) * (ms / 65.0f)))
-    fill_rect(fb, mx - 2, my - 2, mx + ms + 2, my + ms + 2, RGB15(29, 23, 7));
-    fill_rect(fb, mx, my, mx + ms, my + ms, RGB15(8, 15, 10));
+    fill_rect(fb, MAP_X - 2, MAP_Y - 2, MAP_X + MAP_S + 2, MAP_Y + MAP_S + 2, RGB15(29, 23, 7));
+    fill_rect(fb, MAP_X, MAP_Y, MAP_X + MAP_S, MAP_Y + MAP_S, RGB15(8, 15, 10));
     for (int i = 0; i < 3 && i < npave; i++) fill_rect(fb, MPX(PAVE[i][0]), MPZ(PAVE[i][1]), MPX(PAVE[i][2]), MPZ(PAVE[i][3]), RGB15(16, 17, 22));
     fill_rect(fb, MPX(-2.4f), MPZ(-2.4f), MPX(2.4f), MPZ(2.4f), RGB15(6, 16, 28));
     const FbDistrict *D = &FB_DISTRICTS[cur_dist];
@@ -540,15 +547,37 @@ static void draw_map(u16 *fb, float px, float pz)
         fill_rect(fb, MPX(b->x - b->w / 2), MPZ(b->z - b->d / 2), MPX(b->x + b->w / 2), MPZ(b->z + b->d / 2), RGB15(b->r >> 3, b->g >> 3, b->b >> 3));
     }
     for (int i = 0; i < FB_NPC_N; i++) if (npc_vis[i]) fill_rect(fb, MPX(npc_x[i]) - 1, MPZ(npc_z[i]) - 1, MPX(npc_x[i]) + 2, MPZ(npc_z[i]) + 2, RGB15(31, 11, 20));
+}
+static void draw_map_player(u16 *fb, float px, float pz)
+{
     int ppx = MPX(px), ppz = MPZ(pz);
-    if (ppx < mx + 1) ppx = mx + 1;
-    if (ppx > mx + ms - 5) ppx = mx + ms - 5;
-    if (ppz < my + 1) ppz = my + 1;
-    if (ppz > my + ms - 5) ppz = my + ms - 5;
+    if (ppx < MAP_X + 1) ppx = MAP_X + 1;
+    if (ppx > MAP_X + MAP_S - 5) ppx = MAP_X + MAP_S - 5;
+    if (ppz < MAP_Y + 1) ppz = MAP_Y + 1;
+    if (ppz > MAP_Y + MAP_S - 5) ppz = MAP_Y + MAP_S - 5;
     fill_rect(fb, ppx - 1, ppz - 1, ppx + 5, ppz + 5, RGB15(1, 1, 2));
     fill_rect(fb, ppx, ppz, ppx + 4, ppz + 4, RGB15(31, 27, 8));
-    #undef MPX
-    #undef MPZ
+}
+static void map_store(u16 *fb)
+{
+    for (int y = 0; y < MAP_BUF_S; y++) {
+        const u32 *src = (const u32 *)&fb[(MAP_Y - 2 + y) * 256 + (MAP_X - 2)];
+        u32 *dst = (u32 *)&map_bg[y * MAP_BUF_S];
+        for (int x = 0; x < MAP_BUF_S / 2; x++) dst[x] = src[x];
+    }
+}
+static void map_restore(u16 *fb)
+{
+    for (int y = 0; y < MAP_BUF_S; y++) {
+        u32 *dst = (u32 *)&fb[(MAP_Y - 2 + y) * 256 + (MAP_X - 2)];
+        const u32 *src = (const u32 *)&map_bg[y * MAP_BUF_S];
+        for (int x = 0; x < MAP_BUF_S / 2; x++) dst[x] = src[x];
+    }
+}
+static void map_ensure(u16 *fb)
+{
+    if (!map_bg_ok || map_bg_dirty) { draw_map_base(fb); map_store(fb); map_bg_ok = 1; map_bg_dirty = 0; }
+    else map_restore(fb);
 }
 
 static int prompt, prompt_i;
@@ -569,17 +598,11 @@ static void prompt_text(char *l1, char *l2)
     }
 }
 
-static void hud_draw(float px, float pz)
+static const char *const FB_WD[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+static void hud_right_panel(u16 *fb)
 {
-    u16 *fb = ui_back;
-    static const char *const WD[7] = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
     char b[64];
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 4 + y / 40, 9 + y / 30));
-    fill_rect(fb, 0, 0, 256, 22, RGB15(4, 10, 16));
-    fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
-    draw_text_c(fb, font_big_bin, 128, 2, FB_DISTRICTS[cur_dist].n, RGB15(31, 26, 10));
-    draw_map(fb, px, pz);
-    sprintf(b, "%s %02d:%02d", WD[fb_weekday()], G.min / 60, G.min % 60);
+    sprintf(b, "%s %02d:%02d", FB_WD[fb_weekday()], G.min / 60, G.min % 60);
     draw_text(fb, font_ui_bin, 104, 38, b, RGB15(31, 27, 10));
     sprintf(b, "$%d.%02d", G.money_c / 100, G.money_c % 100);
     draw_text(fb, font_ui_bin, 104, 50, b, RGB15(12, 31, 14));
@@ -590,6 +613,17 @@ static void hud_draw(float px, float pz)
     draw_text_fit(fb, font_ui_bin, 180, 74, zone_at(), RGB15(22, 22, 28), 140);
     draw_text(fb, font_ui_bin, 104, 86, "CH.", RGB15(18, 20, 26));
     { char cb[28]; snprintf(cb, sizeof cb, "%s", G.chapter < 8 ? FB_CHAPTERS[G.chapter].n : "STORY COMPLETE"); draw_text(fb, font_ui_bin, 124, 86, cb, RGB15(29, 22, 31)); }
+}
+static void hud_draw(float px, float pz)
+{
+    u16 *fb = ui_back;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 4 + y / 40, 9 + y / 30));
+    fill_rect(fb, 0, 0, 256, 22, RGB15(4, 10, 16));
+    fill_rect(fb, 0, 22, 256, 23, RGB15(29, 23, 7));
+    draw_text_c(fb, font_big_bin, 128, 2, FB_DISTRICTS[cur_dist].n, RGB15(31, 26, 10));
+    map_ensure(fb);
+    draw_map_player(fb, px, pz);
+    hud_right_panel(fb);
     fill_rect(fb, 6, 134, 250, 160, RGB15(29, 23, 7));
     fill_rect(fb, 8, 136, 248, 158, RGB15(7, 9, 16));
     draw_text_fit(fb, font_ui_bin, 128, 141, G.msg[0] ? G.msg : "WALK THE TOWN. TALK TO PEOPLE. MAKE BRACELETS.", RGB15(29, 26, 14), 232);
@@ -599,8 +633,27 @@ static void hud_draw(float px, float pz)
     fill_rect(fb, 8, 164, 248, 187, RGB15(20, 8, 14));
     draw_text_fit(fb, font_ui_bin, 128, 168, l1, RGB15(31, 30, 31), 232);
     draw_text_fit(fb, font_ui_bin, 128, 178, l2, RGB15(31, 22, 28), 232);
-    ui_flip(fb_sub);
 }
+// Clock / money / energy only change the right panel: repaint that strip instead of the whole bottom screen.
+static void hud_clock_update(void)
+{
+    u16 *fb = ui_back;
+    for (int y = 36; y < 100; y++) fill_rect(fb, 104, y, 256, y + 1, RGB15(2 + y / 64, 4 + y / 40, 9 + y / 30));
+    hud_right_panel(fb);
+}
+// Walking moves the map marker: restore the cached map and repaint the marker only.
+static void hud_map_update(float px, float pz)
+{
+    u16 *fb = ui_back;
+    map_ensure(fb);
+    draw_map_player(fb, px, pz);
+}
+#undef MAP_X
+#undef MAP_Y
+#undef MAP_S
+#undef MAP_BUF_S
+#undef MPX
+#undef MPZ
 
 // ---------------------------------------------------------------- interactions and the game loop
 static void handle_building(int bldg)
@@ -784,15 +837,20 @@ void world_run(void)
         glFlush(GL_TRANS_MANUALSORT | GL_WBUFFERING);
         swiWaitForVBlank();
         fx_tick();
-        // Redraw the 2D HUD only when something on it changed (prompt, message, map marker or the clock every 16
-        // frames). It used to redraw on every frame because G.msg_t counts down, which halved the frame rate in town.
+        // Redraw the 2D HUD in pieces: a full repaint only when the prompt or message changes, the clock strip
+        // every 16 frames, and just the map marker while walking. The old full redraw on every move and clock tick
+        // was a large slice of the frame in town.
         {
             u32 mh = 2166136261u;
             for (const char *mp_ = G.msg; *mp_; mp_++) { mh ^= (u8)*mp_; mh *= 16777619u; }
             int hx = (int)(px * 2.0f), hz = (int)(pz * 2.0f);
-            if ((frame & 15) == 0 || prompt != last_prompt || prompt_i != last_prompt_i || mh != last_msg_h || hx != last_hx || hz != last_hz) {
+            if (prompt != last_prompt || prompt_i != last_prompt_i || mh != last_msg_h) {
                 hud_draw(px, pz);
                 last_prompt = prompt; last_prompt_i = prompt_i; last_msg_h = mh; last_hx = hx; last_hz = hz;
+                ui_flip(fb_sub);
+            } else {
+                if ((frame & 15) == 0) { hud_clock_update(); ui_flip_rows(fb_sub, 36, 100); }
+                if (hx != last_hx || hz != last_hz || (frame & 63) == 1) { hud_map_update(px, pz); ui_flip_rows(fb_sub, 36, 132); last_hx = hx; last_hz = hz; }
             }
         }
         // input: interact or open the phone menu

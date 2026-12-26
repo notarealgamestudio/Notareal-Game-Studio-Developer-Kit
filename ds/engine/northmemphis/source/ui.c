@@ -225,7 +225,16 @@ void touch_get(touchPosition *t) { *t = tap_pos; }
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).
 u16 ui_back[256 * 192];
 // DMA reads main RAM, not the CPU cache: flush first or the screen gets a stale mix of old and new pixels.
-void ui_flip(u16 *dst) { DC_FlushRange(ui_back, sizeof ui_back); dmaCopy(ui_back, dst, sizeof ui_back); }
+void ui_flip(u16 *dst) { DC_FlushRange(ui_back, sizeof ui_back); dmaCopyWords(3, ui_back, dst, sizeof ui_back); }
+// Copy only a band of screen rows (used by small HUD strips so the rest is not flushed or copied).
+void ui_flip_rows(u16 *dst, int y0, int y1)
+{
+    if (y0 < 0) y0 = 0; if (y1 > 192) y1 = 192;
+    if (y1 <= y0) return;
+    u32 off = (u32)y0 * 256, bytes = (u32)(y1 - y0) * 512;
+    DC_FlushRange(&ui_back[off], bytes);
+    dmaCopyWords(3, &ui_back[off], &dst[off], bytes);
+}
 
 /* A full screen of UI art, stored as a 256 colour palette and one index byte per pixel, so three screens cost
  * 48 KB each instead of 96 KB. The pixels land in the same 16-bit framebuffer the raw screens used. */

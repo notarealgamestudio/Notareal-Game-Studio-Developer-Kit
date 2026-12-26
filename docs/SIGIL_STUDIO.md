@@ -412,3 +412,14 @@ Owner: Memphis Sigil is supposed to have 90s Memphis phonk music; Friendship Bra
 - **Seen:** `/tmp/music_test.py` MUSIC TEST OK, `/tmp/radio_auto_test.py` RADIO AUTO TEST OK, `/tmp/phonk_check.py` PHONK CHECK OK (hiss rms 6.95 peak 33, SAMPLE ch 7 808 bass present, hiss on ch 15 at restart, all 5 tracks send kick/snare/hats/bass/melody).
 - **Delivered:** `ds/artifacts/memphis_sigil/north_memphis.nds` 489,072 B md5 `abbf03be72b7354377e4618e68d66e1f`, copies in `downloads/ROMs_2026-12-12/roms/NDS/` and the new pack `downloads/Notareal_ROMs_all_updated_2026-12-26.zip` (9,929,883 B, md5 `56aa6edcf581be0ed8bc4f228a19e11b`).
 - **Not verified:** sound by ear (volume 0), real hardware/DraStic, mix balance of hiss and 808 bass against SFX.
+
+### North Memphis frame-rate pass (26 Dec 2026, later session, MS-8)
+
+Owner: "try to improve frame rate while maintaining cool graphic effects".
+
+- **Baseline (headless DeSmuME, game frames per 120 emulated):** street idle 96 (48/60), walk 96, run 96, rain 96.
+- **Changes:** `world.c` caches the static phone base (header, roads, building blocks and names, exits, bottom bar) in `phone_base[256*192]` once per district and restores it before each live HUD pass; parked-car blip drawn live for ground 4; phone redraw every 16 frames instead of 8 (plus `redraw` flag); `draw_rain` precomputes 40 wx/wz and uses integer phase instead of 40 `sinf`/`cosf`/`fmodf` per frame; `ui_flip` uses 32-bit `dmaCopyWords`, new `ui_flip_rows`; `street.c` waypoint blink half-period 32 frames.
+- **Measured:** idle 113/120 (56.5/60) twice, walk 113, run 113, rain 113 on the banner-patched artifact. Screens viewed: walk, run, rain (map, labels, player blip, clock advancing, rain streaks).
+- **Delivered:** `ds/artifacts/memphis_sigil/north_memphis.nds` 489,072 B md5 `8feb6ca29aa121bf5c1323620060bc85`, copies in `downloads/ROMs_2026-12-12/roms/NDS/` and `downloads/Notareal_ROMs_all_updated_2026-12-26b.zip` (9,961,138 B, md5 `0e24e19da8cdcd7f30be8ab72032d5e8`).
+- **Not verified:** real RG DS Plus / DraStic hardware frame rate, sound by ear, other districts, talk/pause/satchel screens under the cached phone.
+

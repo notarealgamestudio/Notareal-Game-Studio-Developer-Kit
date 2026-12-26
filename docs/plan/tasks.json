@@ -4215,6 +4215,49 @@
       "owner": "freebuff",
       "updated": "2026-12-26",
       "notes": "Owner: touch controls on the touch screen still affected the audio and the music was still not hyperpop / lo-fi bedroom pop. CAUSE: the delivered ROM was the old 12 Dec bracelet engine (252,804 B md5 cc3f3abd5311b2206566b0a218fafdeb) in downloads/ROMs_2026-12-12/roms/NDS and the 15/24 Dec packs; FB-11/FB-12 were never delivered. MUSIC (source/music.c, new): boot-rendered 8-bit PCM at 22050 Hz - drums (soft/pop kick, soft snare, clap, muffled/bright hats, open hat, rim, shaker, bell, vinyl crackle loop), five 256-sample loop waves (KEYS, PAD, SAW, VOX, SUB), 32-step A/B patterns with swing, 8 songs keyed by district name: lo-fi bedroom pop TOWN SQUARE 84 BPM, GALLERIES 76, SEASIDE 96, HISTORY QUARTER 72, GEM ROW 100; hyperpop SHOPPING STREET 150, BOUTIQUES 156, MALL HALL 160; title plays the town song (fb_music(1)); fb_music_boot() before fb_game_new(); fb_music_tick() from sfx_tick(). CHANNELS: music samples 0-10 (0 kick, 1 snare, 2 hat, 3 perc, 4 bass, 5-7 chords, 8 lead, 9 arp bell, 10 vinyl); SFX samples 11/15, PSG 12-13, noise 14; old PSG music block in gfx.c removed. Seen: /tmp/fb_music_test.py FB MUSIC TEST OK (21 PASS: title tune 0, sample buffers non-silent, sample commands on ch 0-10 with valid RAM pointers, taps in title and town add no PSG/noise/effect commands, all 8 songs play drums/bass/chords/lead/arp, vinyl on songs 0,2,4,5,7 and at title); /tmp/fb_probe.py tap probe; test_friendship.js 82/82; test_friendship_live.js 39/39; screens fb13_title/creator/town.png. NOT VERIFIED: sound by ear (headless, volume 0), real RG DS Plus / DraStic touch and audio, mix balance music vs SFX."
+    },
+    {
+      "id": "FB-14",
+      "phase": 8,
+      "title": "Friendship Bracelets DS: frame-rate pass - cached ground-projected alpha shadows and split HUD redraw (54-59 incl. HUD)",
+      "start_from": [
+        "ds/engine/friendship/source/fx.c",
+        "ds/engine/friendship/source/fx.h",
+        "ds/engine/friendship/source/world.c",
+        "ds/engine/friendship/source/ui.c",
+        "ds/engine/friendship/source/fb.h"
+      ],
+      "deliverable": "FB ROM 525,188 B md5 161550df7ee9e85922dc1664eb521ec6 in ds/artifacts/friendship_bracelets/friendship_bracelets.nds + downloads/ROMs_2026-12-12/roms/NDS/Friendship Bracelets.nds + downloads/Notareal_ROMs_all_updated_2026-12-26b.zip",
+      "done_when": "town idle and walking frame rate is close to 60 in headless DeSmuME with shadows, shimmer, particles, outlines and HUD still on; screenshots checked; FB tests pass; ROM and pack delivered; docs updated",
+      "suggest": "freebuff",
+      "depends": [
+        "FB-13"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-26",
+      "notes": "Owner: 'try to improve frame rate while maintaining cool graphic effects'. PROFILE (headless DeSmuME, game frame increments per 60 emulated, rebuilt engine ROM + matching ELF, volume 0): FB town idle at spawn 52/60; after running to z=4.40 29/60; after walking to z=2.50 29/60; walking 28/60. Disabling the two fx_shadow_person calls lifted the heavy views to 53-54/60 -> stencil shadow volumes (fx_shadow_box, player + every NPC) were the main cost (~25 fps). FIXES: (1) fx.c/fx.h: replaced the stencil shadow volume pass with a cached ground-projected convex-hull alpha shadow fan (FxShadow cache, monotone-chain hull of base + projected-top rectangle, alpha 18 black triangles, POLY_ID 40); fx_shadow_box gains ground-height gy (player 0.02f, creator 0.085f); world.c draws shadows for player and NPCs again. (2) world.c HUD: full repaint only when prompt, prompt_i or message hash changes or msg_t countdown actually changes; clock strip (rows 36-100) only every 16 frame tick; cached map base (map_bg 96x96, rebuilt after refresh_npcs) with only the player marker redrawn while walking (rows 36-132); right panel text factored into hud_right_panel. (3) ui.c ui_flip now uses 32-bit dmaCopyWords + new ui_flip_rows(y0,y1) flushes/copies only the updated row band. MEASURED final: idle at spawn 59/60 (was 52), walking forward 55/60 (was 28), running to z=2.5 and idle there 54-56/60 (was 29), heavy idle 56/60 without HUD change. Disabling fx_shimmer in a test build gave the same 56/60 heavy idle, so the shimmer/HDMA and other effects were kept at no measurable cost. Seen headless: screenshots newshadow_start/run_end/walk_end, flip_walk/run, hud_* (shadows directional and elongated as before, HUD text and map correct). Checks: test_friendship.js 82/82, test_friendship_live.js 39/39. NOT VERIFIED: real RG DS Plus / DraStic hardware FPS, sound, other districts/NPC-heavy views, and actual hardware vs emulator timing."
+    },
+    {
+      "id": "MS-8",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis DS frame-rate pass - cached phone base, slower phone redraw, precomputed rain streaks, 32-bit ui_flip (48 -> 56.5)",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/ui.c",
+        "ds/engine/northmemphis/source/icw.h"
+      ],
+      "deliverable": "North Memphis ROM 489,072 B md5 8feb6ca29aa121bf5c1323620060bc85 in ds/artifacts/memphis_sigil/north_memphis.nds + downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds + downloads/Notareal_ROMs_all_updated_2026-12-26b.zip",
+      "done_when": "street idle, walking, running and rain frame rate is close to 60 in headless DeSmuME with the phone, rain and 3D scene unchanged; screenshots checked; tests pass; ROM and pack delivered; docs updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-7"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-26",
+      "notes": "Owner: 'try to improve frame rate while maintaining cool graphic effects'. BASELINE headless DeSmuME (game frame increments per 120 emulated, volume 0): North Memphis street idle 96 (48/60), walk 96, run 96, rain (day_no poked to 3) 96. MAIN COST: phone_draw rebuilt the whole static phone screen (phone_static: full gradient, roads, every building block and name, exit marks, bottom bar) plus street_hud_draw/street_map_draw and ui_flip every 8 frames. FIXES: (1) world.c: phone_base[256*192] caches the static phone base once per district; phone_static() builds it and stores it, phone_draw() restores it before the live HUD/map/panels pass; parked-car blip on ground==4 is drawn per frame instead of baked into the base; phone_static() still called on district changes/unlocks to rebuild. (2) phone redraw moved from every 8 frames to every 16 frames (plus redraw flag on state changes). (3) draw_rain: precomputed 40 wx/wz positions and integer phase (frame*16 + i*43) mod 420 replaces 40 sinf/cosf/fmodf per frame (same fall). (4) ui.c ui_flip uses 32-bit dmaCopyWords; ui_flip_rows helper added. street.c waypoint blink half-period 32 frames to match phone tick. MEASURED final on artifact ROM (banner-patched) + ELF: idle 113/120 (56.5/60) twice, walk 113, run 113, rain 113. Seen headless: screenshots walk_up/run_up/rain (phone map, labels, player blip, objective distance, clock updates MON 22:51 -> 22:57 -> 23:01, rain streaks visible). Checks: test_sigil.js 103/103. NOT VERIFIED: real RG DS Plus / DraStic hardware FPS, sound, talk/pause/satchel screens under the cached phone, other districts, emulator vs hardware timing."
     }
   ]
 }

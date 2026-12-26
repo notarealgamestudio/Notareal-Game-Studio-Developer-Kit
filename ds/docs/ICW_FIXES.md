@@ -2,6 +2,48 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## TNA five-phase submissions and the rest of the hit windows (WP-7.173, 26 December 2026)
+- TNA's holds are five clip phrases: `In` (lock it in), `Cyc` (loop while the defender fights), `Wrench` (tighter),
+  `Out` (release) and `Win` (tap-out). Only In (handler 11,13, reaction 13), Out (6,7, reaction 0) and Win (17,53,
+  reaction 18 or 19) are `move.dat` records; their window is `0,0` or `0,17` (always live), and the `Cyc` and
+  `Wrench` clips have no record. Clip frame counts: Arm Breaker 90/65/136/100/250, Knee Bar 70/71/-/60/130, Standing
+  Sleeper 65/62/50/67/140 (`docs/research/tna2010/CODE_AND_ANIM.md` sections 3 and 5).
+- Full-game ICW (`ds/icw_source/source/match.c`): `SubHold SUB_HOLD[3]` = { in, cyc, wrench, out, win } — arm bar
+  90/65/136/100/250, leg lock 70/71/70/60/130 (no TNA Wrench clip; uses the Cyc length), sleeper 65/62/50/67/140;
+  `SUB_TAP 240` (was 150), `sub_ph` 0..4, `sub_tot`, `sub_release()`. In = no escape and no damage; Cyc = 1 damage
+  every 30 frames, the CPU can slip out (chance 4/8/14 % by health, escape roll +3); Wrench = 1 damage every 15
+  frames, the pose bends further, banner WRENCHING IT IN!; Out = release poses, holder `S_IDLE` cool 18, defender
+  `S_GETUP 70`; Win = the defender slaps the mat, then `end_match(ai, "<HOLD> - TAPPED OUT")`. The player can mash
+  in Cyc and Wrench, let go (banner LET HIM GO -> Out), a rope break, an escape or a rumble goes to Out; `S_SUB_A`
+  only calls `hold_frame` in `update_w`. `end_match` and `match_run` reset the phase and the hold counter. The
+  60-point escape meter stays.
+- Hit windows in the remaining attacks (both `match.c` files): full-game `S_GROUND` stomp (t 8, and the second stomp
+  at t 16 is its own blow; `hit_done` reset at the first window's end), elbow drop (hit 28), leg drop (hit 29),
+  `S_DROP` (hit 15); engine `S_GROUND` stomp (windows 14..22 and 28..36, reset at 22), elbow (36), leg drop (34),
+  `S_DROP` (window 12..20). TNA's ground strikes have windows too (`AttackElbowDrop_01` 33..40,
+  `AttackKneeDrop_01` 37..42, `TBLegDrop` 23..27, `AttackDropkick_01` 13..22).
+- Dropkick: full-game `S_DROP` now steps only while `dist(a, d) > 0.6f`; before, it moved 14 x 0.075 m = 1.05 m, so
+  any start closer than 1.05 m passed the rival and failed the facing test (a 1.4 m start lands at t=15). The engine
+  `S_DROP` (hit at 12, 0.9 m) already stops short.
+- Seen in headless DeSmuME (full-game `-DMATCH_TEST -DMOVE_TEST` build `icwt.nds`, deleted after the test; `w`
+  0x02355ef4, stride 584 B, state/t/dur/health +32/+36/+40/+44, `sub_ph` 0x02355ca4, `sub_tot` 0x02355ca0): sleeper
+  on a fresh rival — In 65 -> Cyc 62 (hp 99 at t30, 98 at t60) -> Wrench 50 (hp 97 at t15, 96 at t30) -> Out 67 at
+  sub_tot 159 (hp 94) -> holder IDLE, rival GETUP 70 at sub_tot 225; sleeper on a worn rival (health 30) — In 65 ->
+  Cyc 62 (29 at t30, 28 at t60) -> Wrench 50 (27, 26, 25) -> Cyc 62 (24, 23) -> Win 140 at sub_tot 241 -> match
+  over at sub_tot 380, rival DOWN 99999; leg drop landed once at t=29 (hp 100 -> 93); two stomps landed once each at
+  t=8 (85 -> 81) and t=16 (81 -> 77); elbow drop once at t=28 (77 -> 70); dropkick once at t=15 (70 -> 61), rival
+  KNOCK then DOWN 129; top rope once at t=60 (100 -> 88), COVER/PINNED, kick-out.
+- Engine MOVE_TEST (headless DeSmuME, `w` 0x02297d88, stride 0x1f8, state/t/dur/health +24/+28/+32/+36): stomp
+  landed at t=14 (hp 100 -> 94) and at t=22 (94 -> 88), elbow drop once at t=36 (100 -> 89), dropkick once at t=12
+  (100 -> 85, KNOCK 24), leg drop once at t=34 (100 -> 88).
+- Memory: the release link overflowed EWRAM by 704 B (`0x23802c0`); the arena display-list pool in `arena.c` is
+  199,000 words (was 200,000; 189,897 words were the worst seen in the WP-7.115 stress run, so 9,103 words stay
+  spare, and a full pool drops a list instead of writing past its end). BSS now ends at 0x0237f278.
+- Release ROMs: engine `ds/engine/wrestling/nr_wrestling.nds` 1,486,960 B md5
+  `b816248d8a1c8bc246f14cd05e57b7fa`; full-game `ds/icw_source/icw.nds` 2,271,620 B md5
+  `fc05195ebedc114db77f141a15b5fb52` (built, not run this pass; the test builds were run). Not checked: the studio
+  page in a browser, handheld, DraStic, sound by ear, real-pad play.
+
 ## TNA strike hit window in ICW (WP-7.171, 26 December 2026)
 - The TNA Impact: Cross the Line (DS) ROM was taken into a match in headless DeSmuME and the loaded `move.dat` records
   were read from RAM (`0x022014cc`; the active record is copied to `0x02199a30` = wrestler struct `0x021997a4` + 0x28c).

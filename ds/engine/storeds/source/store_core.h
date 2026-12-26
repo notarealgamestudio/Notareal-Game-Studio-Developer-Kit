@@ -21,6 +21,7 @@ void h_blip(int hz, int ch);
 void h_mus_song(int id);               /* 0 title 1 couch static (day) 2 sharma spice (shops) 3 night shift 4 chrome hounds (chase) */
 int h_save_read(void *buf, int n);       /* EEPROM (N64) or a file (PC host): fills buf, 0 when there is no save device */
 void h_save_write(const void *buf, int n);
+int h_save_media(void);                   /* where the last save went: 0 RAM only, 1 cart chip, 2 SD file */
 void h_start(void);                    /* called once after the start position is set (the PC host overrides it for tests) */
 int ds_hook(unsigned kd, unsigned kh, int *steps);   /* DS-only per-frame hook (arcade cabinets); the PC host returns 0 */
 #define K_UP 1

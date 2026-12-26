@@ -118,6 +118,14 @@ value goes down when a hit lands (a full 4 MiB diff at frames 470/474/500/600/90
 decreasing word), so the health/damage system is elsewhere and was not found. What is proven is the **hit window**
 ([15],[16]) and the **reaction id** ([11]).
 
+**Submission records.** Hold moves are kept as three handler kinds, not as one strike: `In` (lock it in) uses handler
+`(11,13)` with reaction 13, `Out` (release) uses `(6,7)` with reaction 0, and `Win` (tap-out ending) uses `(17,53)`
+with reaction 18 or 19, e.g. `SubGrndArmBreakerInLeft_A`, `SubGrndArmBreakerOutLeft_V`,
+`SubGrndArmBreakerWinLeft_A`, `SubStandSleeperIn_A`, `SubStandSleeperOut_V`, `SubStandSleeperWIN_A`. Their
+`[15],[16]` window is `0,0` or `0,17` (always live). The `Cyc` (loop) and `Wrench` (tighten) phases have clips in
+`characters/Ch_Male/` but no record of their own; the ground submission strikes (`SubGrndElbowDrop_A`,
+`SubGrndHeadTwist_A`, `SubGrndKickBack_A`, ...) do have records with windows like 21..31, 95,95, 68,68.
+
 `character.dat` is the action / moveset name table: **378 unique tokens** in the same NUL-terminated style, e.g.
 `ClimbRopesFast`, `wBigBoot`, `wKick1`, `wPunchChopStrong`, `PunchBigRight`, `ScoopSlam`, `StandTRack`,
 `MPressToss`, `LockUp`, `HipToss`, `ShoulderBreak`, `LHeadbutt`, `LChokeSlam`, `LIrishWhip`, `FBlackHoleSlam`,
@@ -260,8 +268,39 @@ build; the dive code is the permanent one). Shots: `ds/artifacts/icw_wrestling/s
 `icw_tna_topr_land.png`. The constants are compile-time, not exposed in the editor.
 
 **Not changed:** the giver's `PAIR_TAIL 14` (SvR) stays, because TNA's giver/victim lockstep is a different editing
-style and the SvR early release was itself a measured improvement. The submission phases (In/Cyc/Wrench/Out/Win)
-and the finisher pin/win phases were not added to ICW this pass; they are the clearest next feature.
+style and the SvR early release was itself a measured improvement. The finisher pin/win phases (TNA's `Fin_Gore` is
+grab + lift + slam + pin + win/kick-out clips) are still not in ICW; the submission phases are (WP-7.173 below).
+
+**Five-phase submissions and the rest of the strike windows (WP-7.173).** TNA keeps each hold as an `In` record (lock
+it in), a `Cyc` clip (the loop while the defender fights), a `Wrench` clip (the tighter phase), an `Out` record
+(release) and a `Win` record (the tap-out); the clip pairs give the frame counts (section 5). The full-game ICW
+(`ds/icw_source/source/match.c`) now plays those five phases on its three holds with `SUB_HOLD[3]` = { in, cyc,
+wrench, out, win }: arm bar 90/65/136/100/250 (from TNA `ArmBreaker`), leg lock 70/71/70/60/130 (from TNA `KneeBar`;
+TNA has no Wrench clip for it, so its Wrench phase uses the Cyc length), sleeper 65/62/50/67/140 (from TNA
+`Sleeper`). In = lock it in, no escape yet; Cyc = the defender fights, 1 damage every 30 frames, the CPU can slip out
+(escape chance 4/8/14 % by health, roll counter +3); Wrench = tighter (the pose bends a little further, 1 damage
+every 15 frames, banner WRENCHING IT IN!); Out = release (holder `S_IDLE` after 18 frames cool, defender
+`S_GETUP 70`); Win = the tap-out ending (the defender slaps the mat, then `end_match` with ... TAPPED OUT). A rope
+break, an escape, a rumble or let-go goes to Out; the player's let-go ends it at once (banner LET HIM GO). The ref
+calls the bell at `SUB_TAP 240` frames of holding (was 150); the 60-point escape meter stays. `S_SUB_A` only calls
+`hold_frame` in `update_w`; `end_match` and `match_run` reset the phase and the hold counter.
+
+The hit window now also covers the ground attacks and the dropkick, which TNA stores as strikes too
+(`AttackElbowDrop_01` 33..40, `AttackKneeDrop_01` 37..42, `TBLegDrop` 23..27, `AttackDropkick_01` 13..22): full-game
+`S_GROUND` (both stomps, the second is its own blow; the elbow drop; the leg drop) and `S_DROP`; engine `S_GROUND`
+(two stomps, elbow drop, leg drop) and `S_DROP`. The full-game dropkick also stops in front of the rival (it steps
+only while `dist > 0.6`): before it moved 14 x 0.075 m = 1.05 m, so a start closer than about 1.05 m passed him and
+failed the facing test. Seen in headless DeSmuME (full game `-DMATCH_TEST -DMOVE_TEST` build, `w` 0x02355ef4, stride
+584 B, state/t/dur/health +32/+36/+40/+44, `sub_ph` 0x02355ca4, `sub_tot` 0x02355ca0): sleeper on a fresh rival (hp
+100) - In 65 -> Cyc 62 (hp 99 at t30, 98 at t60) -> Wrench 50 (hp 97 at t15, 96 at t30) -> Out 67 at sub_tot 159 (hp
+94) -> holder IDLE, rival GETUP 70 at sub_tot 225; sleeper on a worn rival (hp 30) - In 65 -> Cyc 62 (29 at t30, 28
+at t60) -> Wrench 50 (27, 26, 25) -> Cyc 62 (24, 23) -> Win 140 at sub_tot 241 -> match over at sub_tot 380, rival
+DOWN 99999; leg drop landed once at t=29 (hp 100 -> 93); two stomps landed once each at t=8 (85 -> 81) and t=16 (81
+-> 77); elbow drop once at t=28 (77 -> 70); dropkick once at t=15 (70 -> 61), rival KNOCK then DOWN 129; top rope
+once at t=60 (100 -> 88), COVER/PINNED, kick-out. Engine MOVE_TEST build: stomp landed at t=14 (hp 100 -> 94) and
+at t=22 (94 -> 88), elbow drop once at t=36 (100 -> 89), dropkick once at t=12 (100 -> 85, KNOCK 24), leg drop once at
+t=34 (100 -> 88). The arena display-list pool `arena.c pool` went from 200,000 to
+199,000 words to make 704 B in EWRAM for the new code (worst seen 189,897 words, WP-7.115).
 
 **The same numbers in the studio's exported game (WP-7.170).** The Fight tab's *Export 3D wrestling DS ROM* does not
 export the full-game `ds/icw_source` ROM: it patches the studio roster block into the smaller prebuilt engine

@@ -269,7 +269,7 @@ static void draw_flashes(void)
 }
 
 static const u32 *arena_dl;
-static u32 pool[200000];
+static u32 pool[199000];   // 1,000 words less: the submission and hit-window code needed 704 B in EWRAM; 189,897 words were the worst seen (WP-7.115), so 9,103 words stay spare
 u32 *g_rec;
 u32 g_reclen, g_room;
 u8 g_trunc;

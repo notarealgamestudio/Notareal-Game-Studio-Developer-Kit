@@ -512,14 +512,86 @@ static int beat_target(float *x, float *z)
     if (b->kind == BK_SPOT || b->kind == BK_DRIVE) { *x = (SPOT_XY[b->where][0] + 0.5f) * CS; *z = (SPOT_XY[b->where][1] + 0.5f) * CS; return 1; }
     return 0;
 }
-/* ---- save: one record in EEPROM, written when a chapter beat is completed; Continue on the title screen loads it ---- */
-typedef struct { unsigned magic; short beat, day; short min, cash, health, rep; short mh_day, hi_viper, hi_pill, hi_dream; } SaveRec;
+/* ---- save: one record in the cart chip / SD file / RAM mirror, written by SAVE GAME in the pause menu, on a chapter
+ * beat and on leaving the arcade; Continue on the title screen loads it (chapter, clock, cash, health, position and
+ * room, Moonlight Holler day, the three arcade high scores) ---- */
+typedef struct { unsigned magic; short beat, day; short min, cash, health, rep; short mh_day, hi_viper, hi_pill, hi_dream;
+                 short px16, pz16, yaw100, room, room_door, ix100, iz100, spare; } SaveRec;
+typedef struct { unsigned magic; short beat, day; short min, cash, health, rep; short mh_day, hi_viper, hi_pill, hi_dream; } SaveOld;   /* 24-byte record of the 23 December build */
 #define SAVE_MAGIC 0x53445343u   /* "CSDS" (DS save: adds the Moonlight Holler day and the three arcade high scores) */
 static int have_save; static SaveRec save_rec;
-static void save_game(void) { SaveRec r; r.magic = SAVE_MAGIC; r.beat = (short)cur_beat; r.day = (short)game_day; r.min = (short)game_min; r.cash = (short)cash; r.health = (short)health; r.rep = (short)shop_rep; r.mh_day = (short)mh_day; r.hi_viper = (short)arc_hi[0]; r.hi_pill = (short)arc_hi[1]; r.hi_dream = (short)arc_hi[2]; h_save_write(&r, sizeof r); save_rec = r; have_save = cur_beat > 0; }
-static void save_probe(void) { SaveRec r; have_save = 0; if (h_save_read(&r, sizeof r) && r.magic == SAVE_MAGIC && r.beat > 0 && r.beat < 1000) { save_rec = r; have_save = r.beat < NBEATS ? 1 : 0; mh_day = r.mh_day; arc_hi[0] = r.hi_viper; arc_hi[1] = r.hi_pill; arc_hi[2] = r.hi_dream; } }
+static void save_game(void)
+{
+    SaveRec r; memset(&r, 0, sizeof r);
+    r.magic = SAVE_MAGIC; r.beat = (short)cur_beat; r.day = (short)game_day; r.min = (short)game_min; r.cash = (short)cash; r.health = (short)health; r.rep = (short)shop_rep;
+    r.mh_day = (short)mh_day; r.hi_viper = (short)arc_hi[0]; r.hi_pill = (short)arc_hi[1]; r.hi_dream = (short)arc_hi[2];
+    r.px16 = (short)(p_x * 16.0f); r.pz16 = (short)(p_z * 16.0f); r.yaw100 = (short)(p_yaw * 100.0f); r.room = (short)room; r.room_door = (short)room_door;
+    if (room >= 0) { r.ix100 = (short)(ix * 100.0f); r.iz100 = (short)(iz * 100.0f); }
+    h_save_write(&r, sizeof r); save_rec = r; have_save = 1;
+}
+static void save_probe(void)
+{
+    SaveRec r; SaveOld o; have_save = 0; memset(&r, 0, sizeof r);
+    if (h_save_read(&r, sizeof r) && r.magic == SAVE_MAGIC && r.beat >= 0 && r.beat <= NBEATS) { save_rec = r; have_save = 1; }
+    else if (h_save_read(&o, sizeof o) && o.magic == SAVE_MAGIC && o.beat > 0 && o.beat <= NBEATS)
+    {   /* old 24-byte record: keep the chapter and stats, put the player at the Quick Mart start */
+        r.magic = SAVE_MAGIC; r.beat = o.beat; r.day = o.day; r.min = o.min; r.cash = o.cash; r.health = o.health; r.rep = o.rep;
+        r.mh_day = o.mh_day; r.hi_viper = o.hi_viper; r.hi_pill = o.hi_pill; r.hi_dream = o.hi_dream; r.room = -1; r.room_door = -1;
+        r.px16 = (short)((SPOT_START_X + 0.5f) * CS * 16.0f); r.pz16 = (short)((SPOT_START_Y + 0.5f) * CS * 16.0f); r.yaw100 = 314;
+        save_rec = r; have_save = 1;
+    }
+    if (have_save) { mh_day = save_rec.mh_day; arc_hi[0] = save_rec.hi_viper; arc_hi[1] = save_rec.hi_pill; arc_hi[2] = save_rec.hi_dream; }
+}
 static void save_erase(void) { SaveRec r; memset(&r, 0, sizeof r); h_save_write(&r, sizeof r); have_save = 0; }
 static void next_beat(void) { cur_beat++; if (cur_beat < NBEATS) { char s[48]; strcpy(s, "NEW OBJECTIVE"); say(s); } save_game(); }
+/* ---- pause menu (in-game save): RESUME / SAVE GAME / EXIT TO TITLE. The row geometry is shared with the touch map in main.c ---- */
+#define PAUSE_N 3
+#define PM_X 24
+#define PM_Y 56
+#define PM_W 208
+#define PM_H 26
+#define PM_STEP 32
+static int pause_tap = -1;             /* pause row tapped on the DS touch panel this frame (-1 = none) */
+static int pause_sel, pause_msg_t, pause_age; static char pause_msg[32];
+static void pause_input(unsigned kd)
+{
+    pause_age++;
+    if (pause_tap >= 0)
+    {   /* a tap picks and confirms the row; taps in the first frames after the menu opens are the tail of the touch that paused the game */
+        if (pause_age >= 4) { pause_sel = pause_tap > PAUSE_N - 1 ? PAUSE_N - 1 : pause_tap; kd |= K_KICK; }
+        pause_tap = -1;
+    }
+    if (kd & K_UP) { if (pause_sel > 0) pause_sel--; h_blip(900, 0); }
+    if (kd & K_DOWN) { if (pause_sel < PAUSE_N - 1) pause_sel++; h_blip(900, 0); }
+    int act = -1;
+    if (kd & K_KICK) act = pause_sel;
+    else if (kd & (K_START | K_RELOAD)) act = 0;   /* START or B: back to play */
+    if (act == 0) { pause_t = 0; pause_msg_t = 0; return; }
+    if (act == 1)
+    {   save_game(); int m = h_save_media();
+        strcpy(pause_msg, m == 1 ? "SAVED TO CART CHIP" : m == 2 ? "SAVED TO SD CARD" : "SAVED - NO SAVE CHIP"); pause_msg_t = 180; h_blip(1400, 0);
+    }
+    else if (act == 2)
+    {   save_game(); pause_t = 0; pause_msg_t = 0; pause_sel = 0; gs_state = GS_TITLE; dq_n = 0; sc_cur = 0;
+        if (in_car >= 0) { cars[in_car].driver = -1; cars[in_car].speed = 0; in_car = -1; }
+    }
+}
+static void continue_game(void)     /* restore the saved chapter, clock, cash, health, position and room */
+{
+    gs_state = GS_PLAY; cur_beat = save_rec.beat; game_day = save_rec.day; game_min = (float)save_rec.min; cash = save_rec.cash; health = save_rec.health; shop_rep = save_rec.rep;
+    mh_day = save_rec.mh_day; arc_hi[0] = save_rec.hi_viper; arc_hi[1] = save_rec.hi_pill; arc_hi[2] = save_rec.hi_dream;
+    if (in_car >= 0) { cars[in_car].driver = -1; cars[in_car].speed = 0; in_car = -1; }
+    wanted = 0; crime_clock = 0; dq_n = 0; sc_cur = 0; pause_t = 0; card_t = 0;
+    if (save_rec.room >= 0)
+    {   enter_room(save_rec.room, save_rec.room_door); ix = save_rec.ix100 / 100.0f; iz = save_rec.iz100 / 100.0f;
+        if (ix < 0.5f || ix > ROOM_W - 0.5f) ix = ROOM_W / 2; if (iz < 0.8f || iz > ROOM_D - 0.3f) iz = ROOM_D - 1.5f;
+    }
+    else
+    {   room = -1; room_door = -1; p_x = save_rec.px16 / 16.0f; p_z = save_rec.pz16 / 16.0f; p_yaw = save_rec.yaw100 / 100.0f; cam_yaw = p_yaw;
+        if (p_x <= 0 || p_z <= 0) { p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; }
+    }
+    say("GAME LOADED");
+}
 static void start_script(const SL *s) { sc_cur = s; sc_wait_choice = 0; sc_skip = 0; }
 static void card_begin(int n) { card_n = n; card_t = 0; gs_state = GS_CARD; dq_n = 0; }
 static int script_step(void)       /* returns 1 while a script is running */
@@ -790,7 +862,7 @@ static void hud(void)
 #else
     if (room < 0 && in_car < 0 && !dialog_active() && cur_beat < NBEATS && BEATS[cur_beat].kind == BK_SPOT && near_door < 0) { float tx, tz; if (beat_target(&tx, &tz) && d2(p_x, p_z, tx, tz) < 30) { rect(SW / 2 - 48, 89, 96, 14, RGB15(1, 1, 4)); txt_c(SW / 2, 92, "A: TALK", RGB15(31, 31, 31), 1); } }
 #endif
-    if (room >= 0 && !dialog_active() && gs_state == GS_PLAY)
+    if (room >= 0 && !dialog_active() && gs_state == GS_PLAY && !pause_t)
     {
 #ifndef STORE_DS_GL
         if (room == 1) { char s[48], n[8]; strcpy(s, "A:RING B:TACKLE X:PRODUCE "); itoa_(caught3, n); strcat(s, n); rect(4, 172, 248, 12, RGB15(1, 1, 4)); txt(6, 174, s, RGB15(26, 26, 31), 1); }
@@ -855,9 +927,27 @@ static void draw_title(void)
 }
 static void draw_pause(void)
 {
-    rect(10, 20, 236, 154, RGB15(1, 1, 5)); txt_c(SW / 2, 26, "PAUSED", RGB15(31, 30, 24), 2); int y = 48;
-    static const char *CT[] = { "D-PAD  TURN / WALK / STEER", "A      TALK / DOOR / GAS", "B      PUNCH / BRAKE", "X      1ST / 3RD PERSON", "Y      HANDBRAKE (CAR)", "R      GET IN / OUT OF CAR", "L HOLD RUN", "START  RESUME", "TOUCH  LOWER-SCREEN BUTTONS", "       MAP, CLOCK AND CASH" };
-    for (unsigned i = 0; i < sizeof CT / sizeof CT[0]; i++) { txt(20, y, CT[i], RGB15(26, 26, 30), 1); y += 11; }
+    rect(10, 28, 236, 150, RGB15(1, 1, 5)); rect(10, 28, 236, 1, RGB15(30, 24, 8));
+    txt_c(SW / 2, 32, "PAUSED", RGB15(31, 30, 24), 2);
+    static const char *NM[PAUSE_N] = { "RESUME", "SAVE GAME", "EXIT TO TITLE" };
+    static const char *SB[PAUSE_N] = { "BACK TO PLAY", "KEEP YOUR STATE", "SAVES, THEN TITLE" };
+    for (int i = 0; i < PAUSE_N; i++)
+    {   int y = PM_Y + i * PM_STEP; int on = pause_sel == i;
+        rect(PM_X, y, PM_W, PM_H, on ? RGB15(30, 22, 8) : RGB15(8, 9, 16)); rect(PM_X + 1, y + 1, PM_W - 2, PM_H - 2, on ? RGB15(22, 14, 6) : RGB15(4, 5, 10));
+        txt(PM_X + 6, y + 4, on ? ">" : " ", RGB15(31, 28, 10), 1);
+        txt(PM_X + 16, y + 4, NM[i], on ? RGB15(31, 30, 22) : RGB15(26, 26, 30), 1);
+        txt(PM_X + 16, y + 15, SB[i], on ? RGB15(26, 22, 16) : RGB15(14, 15, 20), 1);
+    }
+    if (pause_msg_t > 0) txt_c(SW / 2, 158, pause_msg, RGB15(12, 31, 12), 1);
+    else txt_c(SW / 2, 158, "D-PAD: PICK   A: OK   START: RESUME", RGB15(22, 24, 30), 1);
+    txt_c(SW / 2, 168, "A USE B HIT X VIEW R CAR L RUN", RGB15(16, 18, 24), 1);
+}
+static void new_game_start(void)
+{
+    gs_state = GS_PLAY; cur_beat = 0; cash = 0; health = 100; shop_rep = 0; mh_day = -1; wanted = 0; crime_clock = 0; busted_clock = 0; caught3 = 0; fl_end = 0;
+    if (in_car >= 0) { cars[in_car].driver = -1; cars[in_car].speed = 0; in_car = -1; }
+    room = -1; room_door = -1; enter_t = 0; sc_cur = 0; dq_n = 0; card_t = 0; pause_t = 0; pause_msg_t = 0; pause_sel = 0;
+    game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro);
 }
 
 /* ================= music ================= */
@@ -873,16 +963,17 @@ static void mus_pick(void)
 /* ================= main loop ================= */
 static void update(unsigned kd, unsigned kh, int sx, int sy)
 {
-    frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--; mus_pick();
-    if (gs_state == GS_TITLE && have_save && (kd & K_START)) {   /* Continue: the saved chapter, time, cash and health; the player starts at the shop */
-        gs_state = GS_PLAY; cur_beat = save_rec.beat; game_day = save_rec.day; game_min = (float)save_rec.min; cash = save_rec.cash; health = save_rec.health; shop_rep = save_rec.rep; mh_day = save_rec.mh_day; arc_hi[0] = save_rec.hi_viper; arc_hi[1] = save_rec.hi_pill; arc_hi[2] = save_rec.hi_dream;
-        p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; say("GAME LOADED"); return; }
-    if (gs_state == GS_TITLE && have_save && (kd & K_KICK)) save_erase();
-    if (gs_state == GS_TITLE) { if (kd & (K_START | K_KICK)) { gs_state = GS_PLAY; game_min = 9 * 60 + 4; p_x = (SPOT_START_X + 0.5f) * CS; p_z = (SPOT_START_Y + 0.5f) * CS; p_yaw = 3.14159f; cam_yaw = 3.14159f; start_script(SC_intro); } return; }
+    frames++; if (msg_t > 0) msg_t--; if (banner_t > 0) banner_t--; if (pause_msg_t > 0) pause_msg_t--; mus_pick();
+    if (gs_state == GS_TITLE && have_save && (kd & K_START)) { continue_game(); return; }   /* Continue: the saved chapter, clock, cash, health, position and room */
+    if (gs_state == GS_TITLE)
+    {   if (kd & (K_KICK | K_RELOAD)) { if (have_save) save_erase(); new_game_start(); }   /* A or B: NEW GAME (B erases the old save) */
+        else if (kd & K_START) new_game_start();
+        return;
+    }
     if (gs_state == GS_CARD) { card_t++; if (card_t > 300 || (card_t > 30 && (kd & (K_KICK | K_START)))) { gs_state = GS_PLAY; card_t = 0; } return; }
     if (gs_state == GS_END) { end_t++; if (end_t > 240 && (kd & K_START)) { gs_state = GS_PLAY; cur_beat = NBEATS; } return; }
-    if (pause_t) { if (kd & K_START) pause_t = 0; return; }
-    if ((kd & K_START) && !dialog_active() && !sc_cur) { pause_t = 1; return; }
+    if (pause_t) { pause_input(kd); return; }
+    if ((kd & K_START) && !dialog_active() && !sc_cur) { pause_t = 1; pause_sel = 0; pause_msg_t = 0; pause_age = 0; pause_tap = -1; h_blip(700, 0); return; }
     game_min += MIN_PER_SEC / 60.0f; if (game_min >= 1440) { game_min -= 1440; game_day++; }
 #ifdef STORE_DS_GL
     unsigned u0 = G_TNOW();

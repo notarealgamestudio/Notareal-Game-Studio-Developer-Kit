@@ -220,6 +220,9 @@ static int wdur(const WrestleMove *m) { return m ? m->frames : 20; }
 static int whit(const WrestleMove *m) { return m && m->hit ? m->hit : wdur(m) / 2; }
 static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
 #define PAIR_TAIL 14     // frames the giver of a two-man move stays in it after it lands (SvR 2010: giver clip median 20 frames, taker 121)
+#define DOWN_BASE 130    // taker's floor time after a two-man move (TNA Impact DS: lying idle 75 frames + get-up 55 = 130)
+#define TOPR_DUR 130     // top-rope dive: climb, pose, fly, land at TOPR_HIT, then 70 frames down (TNA AerialCrossBody clip 60 frames)
+#define TOPR_HIT 60      // frame of the dive when it lands on the downed rival
 #define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
 #define SUB_MASH 6       // what one press of A or B is worth
@@ -975,7 +978,7 @@ static void try_taunt(W *a)
         W *o = rival;
         if (o && o->state == S_DOWN && dist(a, o) > 1.8f && dist(a, o) < 5.4f) {
             a->yaw = face_to(a, o);
-            set_state(a, S_TOPR, 170);
+            set_state(a, S_TOPR, TOPR_DUR);
             banner_text("TOP ROPE!", RGB15(31, 31, 31));
             return;
         }
@@ -1201,7 +1204,7 @@ static void update_w(W *a, W *d, int idx)
         } else if (a->t >= a->dur) {
             a->pose = a->pairmv == 1 ? P_LYINGFD : P_LYING;
             a->facedown = (a->pairmv == 1);
-            set_state(a, S_DOWN, 240 + (100 - a->health));
+            set_state(a, S_DOWN, DOWN_BASE + (100 - a->health));
         }
         break;
     }
@@ -1317,24 +1320,24 @@ static void update_w(W *a, W *d, int idx)
         }
         break;
     }
-    case S_TOPR: {                                        // top-rope dive: climb (TNA: ~60-95 frames), pose, fly, land
+    case S_TOPR: {                                        // top-rope dive: climb 28, pose 12, fly 20, land at TOPR_HIT 60 (TNA AerialCrossBody clip 60 frames)
         const float TOP = 1.55f;
-        if (a->t < 44) {
-            float k = a->t / 44.0f; a->base = TOP * k;
-            Pose p = P_CLIMB; p.sh[(a->t / 11) & 1] += 30; p.hip[(a->t / 11) & 1] += 25;
+        if (a->t < 28) {
+            float k = a->t / 28.0f; a->base = TOP * k;
+            Pose p = P_CLIMB; p.sh[(a->t / 7) & 1] += 30; p.hip[(a->t / 7) & 1] += 25;
             pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-        } else if (a->t < 74) {
+        } else if (a->t < 40) {
             a->base = TOP; a->yaw = face_to(a, d);
             Pose p = P_TAUNT; p.py = 0.0f; pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-            if (a->t == 56) sfx(SFX_CROWD);
+            if (a->t == 32) sfx(SFX_CROWD);
             a->ox = a->x; a->oz = a->z; a->tx = d->x; a->tz = d->z;
-        } else if (a->t < 98) {
-            float k = (a->t - 74) / 24.0f;
+        } else if (a->t < TOPR_HIT) {
+            float k = (a->t - 40) / (float)(TOPR_HIT - 40);
             a->x = a->ox + (a->tx - a->ox) * k; a->z = a->oz + (a->tz - a->oz) * k;
             a->base = TOP * (1 - k * k) * 0.8f + 0.05f;
             a->yaw = face_to(a, d);
             Pose q = P_SPEAR; q.py = 0.1f; pose_lerp(&a->pose, &a->pose, &q, 0.5f);
-        } else if (a->t == 98) {
+        } else if (a->t == TOPR_HIT) {
             a->base = 0;
             if (dist(a, d) < 1.3f && (d->state == S_DOWN || !standing(d) || d->state == S_HIT)) {
                 hurt(d, 20); gain(a, 14); gain(d, 6); thud(3); motion_hit(&d->mo, 1.0f); motion_hit(&a->mo, 0.8f);

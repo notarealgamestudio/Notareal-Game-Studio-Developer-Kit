@@ -11,6 +11,7 @@ extraction. No ROM, no decompressed game asset and no extracted table is committ
 | Tony Hawk drive link (first) | **Tony Hawk's Proving Ground** (DS, 2007), title `TONY HAWK PG`, code `YT9E`, Rev.00 | 64 MB | skater movement, ramps, vert air, camera per state | boots headless; tutorial level reached and a savestate kept; no physics number yet |
 | Transformers drive link (second) | **Transformers: Autobots** (DS, 2007), XenoPhobia release, file `1161 - Transformers - Autobots (U)(XenoPhobia).nds`, sent as a `.7z` | 64 MB | open 3D world: how the camera follows the player, how the world streams | downloaded and unpacked; not booted yet |
 | Wrestling drive link (third) | **WWE SmackDown vs. Raw 2010** (DS, 2009), title `SMACKDOWN 10`, code `CXUE` | 128 MB | how a wrestler moves through a move, timing and impact | downloaded; not booted yet |
+| Wrestling drive link (fourth) | **TNA Impact: Cross the Line** (DS), title `TNAIMPACTCRL`, code `BTXE` (`BTXES5`), Rev.00, md5 `13a49d0ddc0fddb511a1a249542b20a6` | 64 MB | two-man move timing, sell/down time, top-rope dive, move classes and clip phases | decoded statically; not booted |
 
 ## The extracted data, in one place
 
@@ -22,6 +23,10 @@ the rules that stop a body sinking into the floor, for both the skater and the w
   clip headers (giver median 20 frames, taker median 121; `.mpf`/`.apf` are model packages, not move tables).
 - `docs/research/svr2010/MOVES_AND_RIG.md` - 2,074 move clips in pairs, the wrestler model and bone names, a measured
   throw and a body still down 2.2 s later.
+- `docs/research/tna2010/CODE_AND_ANIM.md` - TNA Impact: Cross the Line (DS): the 2,892 NitroFS files, the
+  single 634,520 B ARM9, the `world/structor3` move database and all 1,024 `.dsan` clips (259 `_A`, 260 `_V`, 505
+  singles; 217 paired bases in lockstep, A median 120 and V median 125 frames; lying idle 75, get-up 55, aerial
+  crossbody 60; phased finishers and five-phase submissions). `README.md` there has the quick numbers.
 - `docs/research/transformers/OPEN_WORLD_DATA.md` - how the open world moves: 1,528 scene matrices, 30 Hz scene, 1.0-1.3
   KB of world data a frame.
 

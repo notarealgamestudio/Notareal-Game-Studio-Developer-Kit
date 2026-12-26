@@ -5,6 +5,12 @@ const r = K.buildDSWrestling({ wrestle: W }), b = r.block, dv = new DataView(b.b
 ck(String.fromCharCode(...b.slice(20, 24)) === 'WRCF', 'section id WRCF'); ck(b[off] === 3 && b[off + 1] === 2, 'count 3, match type 2');
 ck(b[off + 2] === 1, 'rules byte: body-part damage on by default');
 ck(K.buildDSWrestling({ wrestle: { ...W, limbs: false } }).block[off + 2] === 0, 'body-part damage can be turned off');
+/* WTMG: match timings in frames, the TNA Impact: Cross the Line numbers by default; the engine reads them, no rebuild needed */
+const tr = K.buildDSWrestling({ wrestle: { ...W, floorFrames: 200, topRopeFrames: 160, topRopeLand: 90 } }).block, tdv = new DataView(tr.buffer, tr.byteOffset), toff = tdv.getUint32(24 + 12, true);
+ck(tdv.getUint32(16, true) === 2 && String.fromCharCode(...tr.slice(20 + 12, 24 + 12)) === 'WTMG', 'project timings are written as a second section WTMG');
+ck(tr[toff] === 200 && tr[toff + 1] === 0 && tr[toff + 2] === 160 && tr[toff + 4] === 90, 'WTMG holds floor 200, top-rope 160, landing 90');
+ck(K.buildDSWrestling({ wrestle: { ...W, floorFrames: undefined, topRopeFrames: undefined, topRopeLand: undefined } }).block.length < tr.length, 'no WTMG when the project leaves the engine its TNA defaults');
+ck(/int wr_floor = 130/.test(require('fs').readFileSync(__dirname + '/../engine/wrestling/source/match.c', 'utf8')) && /"WTMG"/.test(require('fs').readFileSync(__dirname + '/../engine/wrestling/source/main.c', 'utf8')), 'the engine source reads WTMG and defaults to the TNA numbers');
 const rec = off + 4 + 80; ck(String.fromCharCode(...b.slice(rec, rec + 8)) === 'LADY HEX', 'name upper-cased'); ck(b[rec + 16] === 1 && b[rec + 17] === 5 && b[rec + 27] === 3 && b[rec + 28] === 1, 'look, finisher and heel bytes');
 ck(b[rec + 25] === 95 && b[rec + 26] === 90, 'height and build x100');
 ck(b[off + 4 + 32] === 100 && b[off + 4 + 40 + 33] === 110, 'stat bytes (power/toughness)');

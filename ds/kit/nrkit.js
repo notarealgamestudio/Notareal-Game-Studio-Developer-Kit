@@ -628,7 +628,9 @@ NR.buildDSSkate = (P, o = {}) => {
 };
 /* DS 3D wrestling ROM (engine/wrestling, the ICW match engine): WRCF section = up to 12 wrestlers (40-byte records, see engine/wrestling/source/main.c) + the match type */
 NR.WRESTLE_MAX = 12;   // roster slots the DS engine has (main.c SLOT[12]); the select screen draws them 6 x 2
-NR.WRESTLE_DEFAULT = () => ({ title: 'Pro Wrestling', matchType: 5, roster: [
+/* floorFrames / topRopeFrames / topRopeLand: TNA Impact: Cross the Line timings in frames (docs/research/tna2010/CODE_AND_ANIM.md) - a two-man move's victim lies 75 frames and gets up in 55 (130), the top-rope crossbody clip is 60 frames and the dive lasts 130. Written as the WTMG section; the engine's own defaults are these same numbers. */
+NR.WRESTLE_TIMING = () => ({ floorFrames: 130, topRopeFrames: 130, topRopeLand: 60 });
+NR.WRESTLE_DEFAULT = () => ({ title: 'Pro Wrestling', matchType: 5, ...NR.WRESTLE_TIMING(), roster: [
     { name: 'Hero', sex: 0, skin: 2, hair: 1, hairc: 1, eyes: 1, beard: 0, top: 1, pants: 2, boots: 4, height: 1, build: 1, fin: 0, heel: 0, preset: 0, key: 5, tempo: 124, power: 100, tough: 100, speed: 100, gain: 100 },
     { name: 'Rival', sex: 0, skin: 4, hair: 0, hairc: 0, eyes: 2, beard: 1, top: 3, pants: 1, boots: 2, height: 1.05, build: 1.1, fin: 2, heel: 1, preset: 1, key: 3, tempo: 96, power: 110, tough: 110, speed: 90, gain: 100 }] });
 /* the shared cast: one list of characters (look + per-game extras) used by every game type. c.games = { wrestling, skate } turns a character on or off for a game (default on). */
@@ -648,6 +650,10 @@ NR.buildDSWrestling = P => {
     /* PORT section: a menu picture that is not the face skin (c.portraitWrap = { b64: 46x46 RGB555 }); the roster grid, the select screen and the match HUD draw it, the head keeps the FACE wrap. 4236-byte records */
     const shots = []; R.forEach((w, i) => { if (w.portraitWrap && w.portraitWrap.b64) { const raw = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(w.portraitWrap.b64, 'base64')) : Uint8Array.from(atob(w.portraitWrap.b64), ch => ch.charCodeAt(0)); if (raw.length === 46 * 46 * 2) shots.push([i, raw]); } });
     if (shots.length) { const pb = new Uint8Array(4 + shots.length * 4236); pb[0] = shots.length; shots.forEach(([slot, raw], k) => { pb[4 + k * 4236] = slot; pb.set(raw, 4 + k * 4236 + 4); }); secs.push(['PORT', pb]); }
+    /* WTMG section: the match timings in frames, three u16 - floor time after a two-man move, top-rope dive length, frame the dive lands on. Only written when the project sets them; the engine defaults are the TNA Impact numbers (130, 130, 60). */
+    if (W.floorFrames != null || W.topRopeFrames != null || W.topRopeLand != null) { const D = NR.WRESTLE_TIMING(), d = new Uint8Array(6), v = new DataView(d.buffer);
+        const floor = Math.max(60, Math.min(255, Math.round(W.floorFrames == null ? D.floorFrames : +W.floorFrames))), top = Math.max(100, Math.min(250, Math.round(W.topRopeFrames == null ? D.topRopeFrames : +W.topRopeFrames))), land = Math.max(20, Math.min(top - 70, Math.round(W.topRopeLand == null ? D.topRopeLand : +W.topRopeLand)));
+        v.setUint16(0, floor, true); v.setUint16(2, top, true); v.setUint16(4, land, true); secs.push(['WTMG', d]); }
     const hdr = 20 + 12 * secs.length; let off = (hdr + 15) & ~15; const offs = secs.map(([, d]) => { const o = off; off = (off + d.length + 15) & ~15; return o; });
     const blk = new Uint8Array(off), v = new DataView(blk.buffer);
     blk.set([...'NRGDATA1'].map(ch => ch.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, secs.length, true);

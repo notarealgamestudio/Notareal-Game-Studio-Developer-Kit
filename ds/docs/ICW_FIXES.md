@@ -2,6 +2,66 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## TNA timing in the studio's exported engine and the editor (WP-7.170, 26 December 2026)
+- The Fight tab's *Export 3D wrestling DS ROM* does not export the full-game `ds/icw_source` ROM. It patches the studio
+  roster block into the smaller prebuilt engine `ds/engine/wrestling/nr_wrestling.nds` (source
+  `ds/engine/wrestling/source`, 1,320-line `match.c`), which still had `S_DOWN 240/260 + (100 - health)` and a
+  170-frame top-rope dive with the landing at 98. So the TNA numbers of WP-7.169 did not reach the editor's game.
+- Engine `match.c`: `wr_floor = 130`, `wr_topr = 130`, `wr_topr_hit = 60` (TNA: lying 75 + get-up 55; the
+  `AerialCrossBody` clip is 60 frames; 70 frames down). The four S_FIN_D / S_SUPLEX_D taker down times use `wr_floor`;
+  `try_taunt` sets `S_TOPR wr_topr`; `S_TOPR` scales climb `hit*7/15` (28 of 60), pose `hit*2/3` (40 of 60), the crowd
+  sound at `pose*4/5` (32), flies `pose..hit`, lands at `hit`, sets `t = dur - 70`, then `S_GETUP 70`.
+- Engine `main.c` `load_timing()`: reads a new **`WTMG`** section of the data block, three little-endian u16: floor time,
+  dive length, landing frame. Clamps 60..255, 100..250, 20..(dive - 70). Without the section the TNA defaults stand, so
+  older projects behave the same.
+- `ds/kit/nrkit.js`: `NR.WRESTLE_TIMING()` = `{ floorFrames: 130, topRopeFrames: 130, topRopeLand: 60 }`, part of
+  `WRESTLE_DEFAULT()`. `buildDSWrestling` adds the `WTMG` section only when the project sets those three fields.
+- `ds/editor/editor_fight.js`, Wrestling tab: a **Match timing (frames)** row with three number fields (floor time
+  after a two-man move 60..255, top-rope dive 100..250, dive lands at 20..180). No code edit is needed to change them.
+- Seen in headless DeSmuME 0.9.12, engine `MOVE_TEST` build (states from RAM, `w` 0x022979b8, stride 500, state / t /
+  dur / health at +24 / +28 / +32 / +36):
+  - defaults: chokeslam taker `DOWN 145` (health 85), neckbreaker `DOWN 162` (68), `DOWN 182` (48), suplex `DOWN 221`
+    (29), last pair `DOWN 154` (76); top rope dur 130, lands at t=60 (global frame 2854), `GETUP` at t=130, then
+    `COVER` and `PINNED` (kickout);
+  - test ROM patched with `WTMG [200, 160, 90]`: taker `DOWN 213` (87), `228` (72), `246` (54), `221` (37); top rope
+    dur 160, `GETUP` at t=159 of 160.
+- Rebuilt engine ROM `ds/engine/wrestling/nr_wrestling.nds` 1,486,960 B, md5 `95699adb9baf6d80d4dd7b7290fcb5cf`;
+  release build boots to the SINGLE MATCH list in headless DeSmuME. Editor rebuilt: `ds/dist/notareal_studio.html`
+  21,169,635 B, copied to `ds/launcher/studio.html`, `ds/launcher/desktop/launcher.cjs` 27,360,251 B.
+- Research note `docs/research/tna2010/CODE_AND_ANIM.md` updated with the measured `move.dat` layout: 2,765 name
+  records, 394 name groups of exactly 7 names (215 end in a `C...` class tag, 179 in `None`), 394 complete 24-byte
+  blocks + one 20-byte partial block at the end; the 28-byte name buffer overflows into the id word for names longer
+  than 27 characters (28-char name leaves `0xffffff00`); the block's field meanings are still unknown. The TNA ROM
+  boots to the title in headless DeSmuME; it was not taken into a match.
+- Not seen: the RG DS Plus, DraStic, sound by ear, real-pad play, the feel in the hands, CPU play, the studio page in
+  a browser (the editor was rebuilt, not opened). `test_facewrap.js` fails three checks on the old and the new engine
+  ROM alike (pre-existing; not touched). The full-game `ds/icw_source` constants `DOWN_BASE`, `TOPR_DUR`, `TOPR_HIT`
+  stay compile-time.
+
+## TNA Impact pair timing: shorter taker down time and top-rope dive (WP-7.169, 26 December 2026)
+- Research: `docs/research/tna2010/CODE_AND_ANIM.md` and `README.md` (new). TNA Impact: Cross the Line (DS, `BTXE`,
+  64 MiB, md5 `13a49d0ddc0fddb511a1a249542b20a6`): 2,892 NitroFS files in 46 folders, one 634,520 B ARM9,
+  `world/structor3/move.dat` (97,960 B move database, 567 animation names, classes `CGStandCounter`, `CGrabAerial`,
+  `CGSuplex`, `CGrabStndRvsSplx` ...), `character.dat` (378 action names), all 1,024 `.dsan` headers (frame count
+  at +4; 259 `_A`, 260 `_V`, 505 singles; 217 paired bases). TNA authors both sides of a pair in **lockstep**
+  (130 of 217 bases equal within 2 frames; A median 120, V median 125; ratio 1.00 - unlike SvR's 20/121), with
+  phased finishers (e.g. `Fin_Gore_Rhino` A 409 + A1 200 + A2 130 + Pin 32; V 661 + V1..V4) and five-phase
+  submissions (In/Cyc/Wrench/Out/Win; Ankle Lock 190/182, 199/199, 128/128, 134/134, 305/276).
+- `match.c`: `DOWN_BASE 130` = TNA's lying idle `IdleGrndFaceup_01` (75) + get-up `IdleGrndFacedownGetup_01` (55).
+  The taker of a two-man move goes into `S_DOWN 130 + (100 - health)` (130-230 frames) instead of
+  `240 + (100 - health)` (240-340). `TOPR_DUR 130` / `TOPR_HIT 60`: the top-rope dive is climb 28, pose 12, fly
+  20, land at 60 (TNA `AerialCrossBody_01` = 60 frames), then 70 frames down and the get-up; it was 170 frames
+  with the landing at 98. A rival downed by any pair move (130 frames minimum) is still down when the dive lands.
+  The giver's SvR `PAIR_TAIL 14` is unchanged.
+- Seen in headless DeSmuME (`-DMATCH_TEST -DMOVE_TEST`, states read from RAM): DDT giver `GETUP` at t=60, taker
+  `FIN_D` to 100 then `DOWN 147` (health 83); chokeslam giver `IDLE` at t=102, taker `DOWN 162`; suplex giver
+  `IDLE` at t=60, taker `DOWN 173`; neckbreaker giver `GETUP` at t=60, taker `DOWN 183`. Top rope (temporary early
+  `MOVE_TEST` trigger, reverted before the release build): lands at t=60 of 130, `GETUP` at t=130, then `COVER`
+  and `PINNED`. Shots `screens/icw_tna_pair_down.png`, `screens/icw_tna_topr_land.png`. Not seen: the RG DS
+  Plus, DraStic, CPU-initiated pairs, Rumble Royale, sound, real-pad play, the feel in the hands. The constants
+  are compile-time, not editor-exposed.
+- Release ROM 2,269,572 B, md5 `327bd9840c4b99474b2b2a5802cbee02`.
+
 ## SvR 2010 pair timing for two-man moves (WP-7.168, 26 December 2026)
 - Research: `docs/research/svr2010/CODE_AND_ANIM.md` (new) plus the corrected `README.md` and `MOVES_AND_RIG.md`
   there. SmackDown vs. Raw 2010 keeps two clips per two-man move: the giver's `_0` clip (median 20 frames) and the

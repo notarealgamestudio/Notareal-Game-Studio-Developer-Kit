@@ -54,7 +54,7 @@ def load(path):
         st = json.load(open(path))
     except Exception as e:
         fail("bad JSON: %s" % e)
-    for k in ("id", "title", "sub", "blurb", "track", "loop", "assets", "props", "supply", "tricks", "tiles", "intruder", "ranks", "rivals"):
+    for k in ("id", "title", "sub", "blurb", "track", "loop", "lane", "assets", "props", "supply", "tricks", "tiles", "intruder", "ranks", "rivals"):
         if k not in st:
             fail("missing field %r" % k)
     if not isint(st["id"]) or st["id"] < 1:
@@ -82,6 +82,14 @@ def load(path):
             fail("waypoints loop needs at least 3 [x, z] points")
     if "rotate_to" in lp and not (isinstance(lp["rotate_to"], list) and len(lp["rotate_to"]) == 2):
         fail("loop.rotate_to must be [x, z]")
+    ln = st["lane"]
+    if not (isinstance(ln, dict) and isinstance(ln.get("left"), list) and isinstance(ln.get("right"), list)):
+        fail("lane must hold left and right lists")
+    for k in ("left", "right"):
+        if not ln[k] or any(not isint(v) for v in ln[k]):
+            fail("lane.%s must list integers" % k)
+    if any(v > 0 for v in ln["left"]) or any(v < 0 for v in ln["right"]):
+        fail("lane.left must be <= 0 and lane.right >= 0")
     h = lp.get("heights", {"mode": "none"})
     if not isinstance(h, dict) or h.get("mode") not in ("none", "knots", "list", "const"):
         fail("loop.heights.mode must be none, knots, list or const")
@@ -252,7 +260,7 @@ def emit(stages):
             A("    /* stages %d-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */" % n)
         A("    { %s, %s," % (cs(st["title"]), cs(st["sub"])))
         A("      %s, %s," % (cs(st["blurb"][0]), cs(st["blurb"][1])))
-        A("      %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, cs(a["floor"]), cs(a["props"])))
+        A("      %s_X, %s_Z, %s_A, %s, %s_L, %s_R, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, tr, tr, cs(a["floor"]), cs(a["props"])))
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
         A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d }," % (n, n, len(st["tricks"]), len(st["tiles"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc)))

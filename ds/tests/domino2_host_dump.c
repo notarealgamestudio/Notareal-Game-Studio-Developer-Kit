@@ -74,6 +74,12 @@ static void pad_hold(unsigned short held) {
 }
 static void step(unsigned short held, int n) { pad_hold(held); while (n-- > 0) game_frame(); }
 static void press(unsigned short b) { step(b, 2); step(0, 2); }
+/* hold the d-pad toward a lane until Dom is in it (the lane clamp can push him off a hard-set lat) */
+static unsigned short steer_to(int lat) {
+    unsigned short h = 0;
+    if (plat < lat - 6) h |= PAD_LEFT; else if (plat > lat + 6) h |= PAD_RIGHT;
+    return h;
+}
 
 /* back to a fresh title screen, then walk the front end the way a player does: title -> menu -> START ->
  * SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> stage card -> 3-2-1. */
@@ -334,7 +340,7 @@ int main(int argc, char **argv) {
         int f = 0, p0;
         step(PAD_CROSS, 40);                        /* a short line at the start, clear lane */
         chk(ndom >= 5, "a line of dominoes is laid at the start");
-        while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
+        while (f < 3000 && state != ST_CHAIN) { step(ndom > 0 && dom[0].state == 0 ? steer_to(dom[0].lat) : 0, 1); f++; }
         chk(state == ST_CHAIN, "after a full lap Dom bumps the first domino and the chain starts");
         p0 = ps16; step(0, 6);
         chk(ps16 == p0, "Dom stands still while the dominoes fall");
@@ -428,7 +434,7 @@ int main(int argc, char **argv) {
         int d_tile = -1;
         for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_DECEL) { d_tile = i; break; }
         ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
-        step(0, 12);
+        for (int f = 0; f < 12 && slow_t == 0; f++) step(steer_to(tiles[d_tile].lat), 1);
         chk(slow_t > 0, "the deceleration tile slows Dom down for a while");
     }
 
@@ -460,8 +466,8 @@ int main(int argc, char **argv) {
     {                                               /* stall tile: stands still for 50 frames, then runs on; the line stays */
         int s_tile = -1, f = 0;
         for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_STALL) { s_tile = i; break; }
-        ps16 = (tiles[s_tile].s - 30) << 4; plat = tiles[s_tile].lat;
-        while (f < 20 && stall_t == 0 && state == ST_RUN) { step(0, 1); f++; }
+        ps16 = (tiles[s_tile].s - 40) << 4; plat = tiles[s_tile].lat;
+        while (f < 30 && stall_t == 0 && state == ST_RUN) { step(steer_to(tiles[s_tile].lat), 1); f++; }
         chk(stall_t > 0, "the stall tile stops Dom");
         { int p0 = ps16; step(0, 20); chk(ps16 == p0, "he stands still while stalled"); }
         step(0, 50);
@@ -883,7 +889,8 @@ int main(int argc, char **argv) {
         step(0, 12); press(PAD_START);
         chk(state == ST_OPTIONS, "START leaves the memory card screen");
         press(PAD_START);
-        chk(state == ST_MENU && menu_count() == 4 && menu_kind(1) == 1, "with a save loaded the menu shows CONTINUE");
+        chk(state == ST_MENU && menu_count() == 5 && menu_kind(1) == 1 && menu_kind(3) == 4,
+            "with a save loaded the menu shows CONTINUE and (all six cleared) LEVEL CREATOR");
         press(PAD_DOWN);
         chk(menu_i == 1 && menu_kind(menu_i) == 1, "DOWN picks CONTINUE");
         press(PAD_START);
@@ -959,6 +966,108 @@ int main(int argc, char **argv) {
         p0 = ps16; step(0, 5);
         chk(ps16 > p0, "then Dom runs on");
         stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
+    }
+
+    /* ---- 25. lane clamp: Dom cannot leave the track floor on any of the six levels ---- */
+    {
+        int ok = 1, ok2 = 1;
+        for (int n = 0; n < NSTAGE; n++) {
+            int lo, hi;
+            load_stage(n); reset_level();
+            for (int s = 0; s < CS->len; s += 160) {
+                lane_at(CS, s, &lo, &hi);
+                if (lo > 0 || hi < 0 || hi - lo < 40) ok = 0;
+            }
+            state = ST_RUN; timer = 0;
+            step(PAD_LEFT, 160);
+            lane_at(CS, wrap_s(PS), &lo, &hi);
+            if (plat != hi) ok2 = 0;                  /* LEFT steers to the positive side of the lane */
+            step(PAD_RIGHT, 240);
+            lane_at(CS, wrap_s(PS), &lo, &hi);
+            if (plat != lo) ok2 = 0;
+        }
+        chk(ok, "every level's lane holds a valid left/right range on the track floor at every course sample");
+        chk(ok2, "holding LEFT or RIGHT stops Dom at the edge of the track floor");
+        load_stage(0); reset_level();
+    }
+
+    /* ---- 26. the LEVEL CREATOR: opens when all six levels are cleared, four tracks, place obstacles, play ---- */
+    {
+        int f;
+        save_data_t sv; uint8_t blk[SAVE_BLOCK_SIZE];
+        chk(cr_open == 1, "clearing the last level opens the LEVEL CREATOR");
+        cr_open = 1; save_fill(&sv); save_pack(&sv, blk);
+        { save_data_t o; cr_open = 0; chk(save_unpack(&o, blk) && o.creator == 1 && save_unpack(&o, blk), "the save block keeps the creator unlock");
+          cr_open = 1; }
+        cr_open = 0;
+        to_title(); press(PAD_START); if (state == ST_INTRO) press(PAD_START);
+        chk(state == ST_MENU && menu_kind(menu_count() - 2) != 4, "no LEVEL CREATOR row on the menu while it is locked");
+        cr_open = 1;
+        press(PAD_TRIANGLE); press(PAD_START); if (state == ST_INTRO) press(PAD_START);
+        chk(state == ST_MENU && menu_kind(menu_count() - 2) == 4, "the menu shows LEVEL CREATOR once all six levels are cleared");
+        for (int i = 0; i < 8 && menu_kind(menu_i) != 4; i++) press(PAD_DOWN);
+        chk(menu_kind(menu_i) == 4, "DOWN picks the LEVEL CREATOR row");
+        press(PAD_START);
+        chk(state == ST_CREATE && cr_home == 0, "START on LEVEL CREATOR opens the creator with four pre-made tracks");
+        {
+            int ok = 1;
+            for (int t = 0; t < CREATOR_TRACKS; t++) if (STAGES[t].ngad < 4 || STAGES[t].gad[0].prop < 0) ok = 0;
+            chk(ok, "each of the four pre-made tracks carries its level's animated objects");
+        }
+        press(PAD_RIGHT);
+        chk(cr_home == 1, "RIGHT picks the next pre-made track");
+        press(PAD_LEFT);
+        chk(cr_home == 0, "LEFT picks the previous one");
+        press(PAD_CROSS);
+        chk(state == ST_CEDIT && cr_track == 0 && cr_n == 0 && cr_lane == 1, "X opens the editor for the picked track");
+        press(PAD_START);
+        chk(state == ST_CEDIT, "START with no obstacle placed stays in the editor");
+        cr_cur = 1200; cr_obj = 0; cr_lane = 1;
+        press(PAD_UP);
+        chk(cr_cur == 1200 + CREATOR_STEP, "UP moves the cursor along the track");
+        press(PAD_RIGHT);
+        chk(cr_obj == 1, "RIGHT picks the next object of the track");
+        press(PAD_SQUARE);
+        chk(cr_lane == 2, "SQUARE changes the lane side");
+        press(PAD_SQUARE); press(PAD_SQUARE);
+        chk(cr_lane == 1, "SQUARE cycles back through the three lanes");
+        cr_cur = 1200; cr_obj = 0; cr_lane = 1;
+        press(PAD_CROSS);
+        chk(cr_n == 1 && cr_obs[0].s == 1200 && cr_obs[0].prop == STAGES[0].gad[0].prop &&
+            strcmp(cr_obs[0].name, STAGES[0].gad[0].name) == 0, "X places the chosen animated object at the cursor");
+        { int lo, hi; lane_at(&STAGES[0], 1200, &lo, &hi);
+          chk(cr_obs[0].lat >= lo && cr_obs[0].lat <= hi, "the placed obstacle sits inside the track lane"); }
+        press(PAD_CROSS);
+        chk(cr_n == 0, "X on the same spot removes the obstacle");
+        cr_cur = 700; press(PAD_CROSS);
+        cr_cur = 900; press(PAD_SQUARE); press(PAD_SQUARE); press(PAD_CROSS);   /* lane LEFT */
+        chk(cr_n == 2 && cr_obs[1].s == 900 && cr_obs[1].lat < cr_obs[0].lat, "two obstacles can be placed at different spots and lanes");
+        chk(cr_obs[1].prop == STAGES[0].gad[0].prop, "each obstacle carries the chosen object");
+        press(PAD_CROSS);
+        chk(cr_n == 1, "a third X on a placed obstacle removes it again");
+        press(PAD_CROSS);
+        chk(cr_n == 2 && cr_obs[1].s == 900, "and places it back");
+        press(PAD_START);
+        chk(state == ST_CARD && creator_play == 1 && CS->ngad == 2 && CS->need == 2 && strcmp(CS->name, "YOUR LEVEL") == 0,
+            "START builds the player's level and opens its stage card");
+        chk(CS->gad[0].s == 700 && CS->gad[1].s == 900 && CS->gad[0].prop == STAGES[0].gad[0].prop &&
+            CS->gad[0].required == 1, "the level uses the placed obstacles as its required switches");
+        chk(strcmp(STAGES[0].name, "QUICK MART") == 0 && STAGES[0].ngad == 5 && STAGES[0].need == 5,
+            "the pre-made stage table itself is not changed by the creator");
+        press(PAD_START); step(0, 190);
+        chk(state == ST_RUN && supply == STAGES[0].supply0, "the creator level runs with the track's own domino supply");
+        lay_mode = 0;                                 /* the BUTTON ASSIGN test above left TRIANGLE as the lay button */
+        f = 0; while (f < 24000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RESULT && req_done == 2 && tricks == 2 && clear_rank == -1,
+            "the bot clears the creator level by firing both placed obstacles, with no rank");
+        chk(creator_play == 1 && stage_best[0] != score, "the creator level writes no best score");
+        step(0, 70); press(PAD_START);
+        chk(state == ST_CEDIT && creator_play == 0 && cr_n == 2, "START on the result returns to the editor with the obstacles kept");
+        step(0, 8); press(PAD_TRIANGLE);
+        chk(state == ST_CREATE, "TRIANGLE in the editor goes back to the track list");
+        press(PAD_TRIANGLE);
+        chk(state == ST_MENU, "TRIANGLE on the track list goes back to the menu");
+        load_stage(0); reset_level();
     }
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);

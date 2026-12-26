@@ -1,3 +1,54 @@
+## 2026-12-26 — Freebuff — Mr. Domino 2: track-floor lane clamp on all six levels + LEVEL CREATOR (seventh private build)
+
+- Request: (1) check all six levels and make sure the player cannot walk outside the area the track is on;
+  (2) after all six levels are cleared, add a LEVEL CREATOR to the start menu: four pre-made tracks with
+  objects from each level that already animate when their switch is hit, placed as obstacles to make a level.
+- Lane clamp: `tools/make_lane.py` (new) measures each stage's walkable lane from its floor mesh
+  (`build_assets_local/floor*.bin`, stage 2 feet from `heights.bin`): it walks sideways from every course
+  sample in 10-unit steps, stopping when the floor drops or steps more than 35; lanes are the intersection
+  of each sample and its neighbours' measured bounds, then pulled in until every sample and halfway point
+  sits on the floor. Result per stage (left..right, units from the centre line): Quick Mart -380..-20 /
+  20..380 (narrow at the floor steps), ICW Arena -380..-50 / 60..380, Mall -380..-120 / 40..110,
+  Farm -380..0 / 10..380, Military Base -380..380, White House -380..0 / 0..380 (narrow at its steps/doors).
+  Written to `stages/stage01..06.json` `"lane"`; `tools/make_track.py` emits `Tn_L`/`Tn_R` in
+  `src/tracks.h`, `tools/stage_data.py` passes `lane_l`/`lane_r` in the STAGES table. `src/main.c`: new
+  `lane_at()` interpolates the lane; `update_run` clamps `plat` to it, so LEFT/RIGHT stop Dom at the floor
+  edge in every level. Floor tiles and switches whose old spots fell outside the lane were moved (Quick
+  Mart stall/recover/accel/decel tiles, Mall right-side tiles, Farm BARN DOOR 200 -> 100, White House
+  recover/decel tiles); stage 1 intruder stays at -230 (test pins it), stage 4 intruder already moved to 100.
+- LEVEL CREATOR: `src/save.h` gains `creator` (byte 49). `cr_open` opens when the last level clears in
+  `chain_end`; the menu (`menu_count`/`menu_kind`) gains row kind 4 `LEVEL CREATOR` (orange) while open.
+  New states `ST_CREATE` (pick 1 of 4 pre-made tracks = stages 0..3, showing that level's switch objects and
+  count) and `ST_CEDIT` (2D map panel of the track polyline, start dot, placed obstacles, blinking cursor;
+  UP/DOWN move the cursor 32 units a frame, LEFT/RIGHT picks the object, SQUARE cycles LEFT/CENTRE/RIGHT
+  lane via `cr_lane_lat`, X places/removes an obstacle at the nearest spot within 32, max 8, START plays,
+  TRIANGLE back). `creator_start()` copies the track row into `work`, builds `cr_gad` from the placed
+  obstacles (each `required`, refund 70), sets name `YOUR LEVEL`, sub = track name, own card text, and runs
+  through the normal flow with `creator_play = 1`: no best score, rank or campaign changes, free retry on
+  GAME OVER, result screen `YOUR LEVEL CLEAR!` / `BACK TO THE LEVEL CREATOR` returns to the editor, pause
+  RETIRE returns to the editor.
+- Host test `ds/tests/domino2_host_dump.c`: new checks for the lane range on all six levels, the LEFT/RIGHT
+  clamp, the locked/unlocked menu row, the saved unlock, track pick, editor cursor/object/lane/place/remove,
+  the created level's switches, the bot clearing it with no rank, return to editor, TRIANGLE back. Tile and
+  bump/stall/decel tests now steer into the tile/domino lane (the clamp can push a hard-set lat off). 359
+  checks pass, 0 fail; `make_track.py --check` and `stage_data.py --check` pass.
+- Booted the rebuilt real-asset ROM (8,006,208 B, md5 96275fe598c29e899954d2246b6702dc) in pcsx_rearmed:
+  title (frame 420), opening (700), menu (880/1050) shows START / RESTART X0 / OPTION with no LEVEL
+  CREATOR row while locked. Temporary start builds with the new clamp holding LEFT or RIGHT on each level
+  (sheets `downloads/private_real_build/shot_lane_*.png`) show Dom staying on the floor edge on all six.
+  Temporary builds drove the creator on screen with the pad: menu row (shot_creator_menu.png), locked menu
+  (shot_menu_locked.png), track pick (shot_creator_tracks*.png), editor with three obstacles in different
+  objects and lanes and a removed/placed obstacle (shot_creator_edit.png), YOUR LEVEL card
+  (shot_creator_card.png), creator level running with a placed obstacle prop and TRICK SET
+  (shot_creator_play.png), and the YOUR LEVEL CLEAR! result screen (shot_creator_clear.png).
+- Private build folder `downloads/private_real_build/` (gitignored): new `mr_domino_2.bin`/`.cue`, new
+  screenshots, README seventh-build note, pack zip rebuilt with the new ROM and README (11,850,482 B, md5
+  51edce98bc8725be6161a123d22c82a2; unzip -tq clean; ROM inside matches md5 96275fe...).
+- NOT VERIFIED: RG DS Plus hardware, real-pad play, sound; the creator result/retry paths were seen only via
+  temporary start builds and the host test (the menu-to-creator path was driven on screen up to track pick
+  and editor). The lane clamp keeps Dom on the floor mesh, so wide floor areas that belong to the level's
+  own ground (Arena ring, Farm yard, Base tarmac, White House rooms) are still walkable.
+
 ## 2026-12-26 — Freebuff — Mr. Domino 2: Back from the Boneyard — six new themed levels and the Oval Office ending (sixth private build)
 
 - Request: the game is now "No One Can Stop Mr. Domino 2: Back from the Boneyard", with six new levels in this

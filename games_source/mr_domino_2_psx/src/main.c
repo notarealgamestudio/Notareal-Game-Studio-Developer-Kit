@@ -217,6 +217,7 @@ typedef struct { short x, y, z, yaw; unsigned char model, variant; } scen_t;
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
     const short *tx, *tz, *ta, *ty;                 /* course arrays; ty != 0: feet height comes from the course */
+    const short *lane_l, *lane_r;                   /* walkable lane range at each course sample (the floor edges) */
     int ns, len;
     const char *floor, *props;                      /* CD files: floor tiles and props (models from the disc) */
     const char *tex[5]; int ntex;                   /* CD files: texture pages at VRAM x = 320 + 128 * i, y = 0 */
@@ -231,6 +232,18 @@ typedef struct {
     const scen_t *scen; int nscen;                  /* static scenery from the stage overlay: prop list with world positions */
 } stage_t;
 #include "stages.h"
+/* the stage being played: normally &CS->, or the level the creator built on a pre-made track */
+static const stage_t *CS;
+static stage_t work;
+/* LEVEL CREATOR (unlocked when all six levels are cleared): four pre-made tracks, each with its level's animated
+ * objects; the player places up to CREATOR_MAX obstacles and START plays the level */
+#define CREATOR_TRACKS 4
+#define CREATOR_MAX 8
+#define CREATOR_STEP 64
+static int cr_open, cr_home, cr_track, cr_cur, cr_obj, cr_lane, cr_n, creator_play, cr_msg_t;
+static struct { int s, lat, prop; const char *name; } cr_obs[CREATOR_MAX];
+static gad_t cr_gad[CREATOR_MAX];
+static char cr_msg[40];
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
  * stumble for a second when he runs into it.  The prop is the stage's own domino prop for now.
  * The patrol is the original's, measured from its RAM (stage 1): it starts idle at the high end, wakes when Dom
@@ -246,7 +259,7 @@ static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newce
 static int stage;                 /* 0 = Quick Mart, 1 = ICW Arena, 2 = the mall, 3 = Moonlight Holler Farm, 4 = the military base, 5 = the White House */
 static int char_tsb = 13;         /* tpage of the character sheet in the loaded stage */
 static void track_at(int s, int *x, int *z, int *a) {
-    const stage_t *st = &STAGES[stage];
+    const stage_t *st = CS;
     while (s < 0) s += st->len; while (s >= st->len) s -= st->len;
     int i = s / TRACK_STEP, f = s % TRACK_STEP;
     *x = st->tx[i] + (st->tx[i + 1] - st->tx[i]) * f / TRACK_STEP;
@@ -266,14 +279,14 @@ static int floor_y(int x, int z) {            /* stage 1: height grid from the f
     int h = HG[gz * HNX + gx]; return h < -1000 ? 0 : h;
 }
 static int track_y(int s) {                   /* stages 2 and 3: the climbing course carries its own feet height */
-    const stage_t *st = &STAGES[stage];
+    const stage_t *st = CS;
     if (!st->ty) return 0;
     while (s < 0) s += st->len; while (s >= st->len) s -= st->len;
     int i = s / TRACK_STEP, f = s % TRACK_STEP, y0 = st->ty[i], y1 = st->ty[i + 1];
     return y0 + (y1 - y0) * f / TRACK_STEP;
 }
 static int ground_y(int s, int lat) {         /* feet height on the course at s, lat in the current stage */
-    const stage_t *st = &STAGES[stage];
+    const stage_t *st = CS;
     if (st->ty) return track_y(s);
     int x, z, a; track_pos(s, lat, &x, &z, &a);
     return floor_y(x, z);
@@ -313,11 +326,21 @@ static int ground_y(int s, int lat) {         /* feet height on the course at s,
 #define DRAG_PCT 30               /* speed left while dragged */
 #define STALL_TIME 50             /* frames a stall tile (original kind 3) stops Dom */
 #define STALL_COOL 40             /* frames before a stall tile can fire again */
+/* the walkable lane [lo, hi] of stage st at course position s: the floor's own edges (stages/stageNN.json "lane") */
+static void lane_at(const stage_t *st, int s, int *lo, int *hi) {
+    if (!st->lane_l || !st->lane_r) { *lo = -LAT_MAX; *hi = LAT_MAX; return; }
+    while (s < 0) s += st->len; while (s >= st->len) s -= st->len;
+    int i = s / TRACK_STEP, f = s % TRACK_STEP;
+    *lo = st->lane_l[i] + (st->lane_l[i + 1] - st->lane_l[i]) * f / TRACK_STEP;
+    *hi = st->lane_r[i] + (st->lane_r[i + 1] - st->lane_r[i]) * f / TRACK_STEP;
+    if (*hi - *lo < 40) { *lo = -20; *hi = 20; }
+}
 typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick; } dom_t;   /* us = absolute distance run when laid; state 0 stand, 1 falling, 2 down */
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_END };
+       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_END,
+       ST_CREATE, ST_CEDIT };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
 #define CONTINUES_NEW 3
@@ -513,9 +536,15 @@ static void mc_do(int kind) {
     mc_refresh();
 }
 
-/* the main menu rows: START / CONTINUE (once a save is loaded) / RESTART Xn / OPTION */
-static int menu_count(void) { return have_save ? 4 : 3; }
-static int menu_kind(int i) { return have_save ? (i == 0 ? 0 : i == 1 ? 1 : i == 2 ? 2 : 3) : (i == 0 ? 0 : i == 1 ? 2 : 3); }
+/* the main menu rows: START / CONTINUE (once a save is loaded) / RESTART Xn / LEVEL CREATOR (once the six levels
+ * are cleared) / OPTION */
+static int menu_count(void) { return 3 + (have_save ? 1 : 0) + (cr_open ? 1 : 0); }
+static int menu_kind(int i) {
+    if (have_save) { if (i == 0) return 0; if (i == 1) return 1; if (i == 2) return 2; i -= 3; }
+    else { if (i == 0) return 0; if (i == 1) return 2; i -= 2; }
+    if (cr_open) { if (i == 0) return 4; i--; }
+    return 3;
+}
 static int menu_dim(int i) { return menu_kind(i) == 2 && continues <= 0; }
 static void menu_next(int dir) {
     int n = menu_count();
@@ -531,11 +560,11 @@ static void char_next(int dir) {
 /* gadgets and floor tiles of the loaded stage (see the stage table above) */
 static gad_t gad[MAXGAD];
 static tile_t tiles[NTILE];
-static int wrap_s(int v) { int L = STAGES[stage].len; v %= L; if (v < 0) v += L; return v; }
-static int sdiff(int a, int b) { int L = STAGES[stage].len, d = a - b; while (d > L / 2) d -= L; while (d < -L / 2) d += L; return d; }
+static int wrap_s(int v) { int L = CS->len; v %= L; if (v < 0) v += L; return v; }
+static int sdiff(int a, int b) { int L = CS->len, d = a - b; while (d > L / 2) d -= L; while (d < -L / 2) d += L; return d; }
 /* the hint tile under a point, or -1: a domino standing on a hint tile links one trick's chain to the next */
 static int hint_at(int s, int lat) {
-    for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_HINT) {
+    for (int i = 0; i < CS->ntile; i++) if (tiles[i].kind == TK_HINT) {
         int ds = sdiff(s, tiles[i].s), dl = lat - tiles[i].lat;
         if (ds > -TILE_LONG && ds < TILE_LONG && dl > -TILE_SIDE && dl < TILE_SIDE) return i;
     }
@@ -606,7 +635,7 @@ static void se_tick(void) {
 static void load_stage(int n) {
     if (n < 0 || n >= NSTAGE) n = 0;
     const stage_t *st = &STAGES[n];
-    stage = n; best = stage_best[n];
+    stage = n; CS = st; best = stage_best[n];
     for (int i = 0; i < st->ntex; i++) if (cd_load(st->tex[i], texbuf)) upload(texbuf, 320 + 128 * i, 0, 128, 256);
     if (cd_load(st->y256, texbuf)) upload(texbuf, st->y256_x, 256, 128, 224);
     if (cd_load(st->pal, texbuf)) upload(texbuf, 64, 480, 704, 32);
@@ -625,22 +654,59 @@ static int req_done;          /* required tricks fired in this run */
 static int stam_acc;          /* stamina drain accumulator (characters drain at different rates) */
 static void reset_level(void) {
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
-    supply = STAGES[stage].supply0;
+    supply = CS->supply0;
     ps16 = 300 << 4; plat = 0; pframe = 0;
     stam = STAM_MAX; stam_acc = 0; fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0;
     score = 0; tricks = 0; req_done = 0; msg_t = 0; fail_reason = 0; pause_i = 0;
     obs_pos14 = OBS[stage].hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
     obs_newcell = 0; obs_active = 0; reel_t = 0;
-    for (int g = 0; g < STAGES[stage].ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
-    for (int i = 0; i < STAGES[stage].ntile; i++) tiles[i] = STAGES[stage].tile[i];
+    for (int g = 0; g < CS->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
+    for (int i = 0; i < CS->ntile; i++) tiles[i] = CS->tile[i];
     int x, z, a; track_pos(PS, 0, &x, &z, &a); py = ground_y(PS, 0); pyaw = (1024 - a) & 4095;
 }
+/* ---------------------------------------------------------------- level creator logic */
+static void cr_set_msg(const char *s) { strncpy(cr_msg, s, 39); cr_msg[39] = 0; cr_msg_t = 90; }
+static void cr_track_pos(int tr, int s, int lat, int *x, int *z) {
+    const stage_t *st = &STAGES[tr];
+    while (s < 0) s += st->len; while (s >= st->len) s -= st->len;
+    int i = s / TRACK_STEP, f = s % TRACK_STEP;
+    int tx = st->tx[i] + (st->tx[i + 1] - st->tx[i]) * f / TRACK_STEP;
+    int tz = st->tz[i] + (st->tz[i + 1] - st->tz[i]) * f / TRACK_STEP;
+    int a0 = st->ta[i], a1 = st->ta[i + 1], da = ((a1 - a0 + 2048) & 4095) - 2048, a = (a0 + da * f / TRACK_STEP) & 4095;
+    *x = tx + ((SIN(a) * lat) >> 12); *z = tz - ((COS(a) * lat) >> 12);
+}
+/* lateral position of lane 0 (left), 1 (centre) or 2 (right) at course position s of pre-made track tr */
+static int cr_lane_lat(int tr, int s, int lane) {
+    int lo, hi; lane_at(&STAGES[tr], s, &lo, &hi);
+    static const int P[3] = {15, 50, 85};
+    return lo + (hi - lo) * P[lane < 0 || lane > 2 ? 1 : lane] / 100;
+}
+/* build the player's level on the chosen track and open its stage card */
+static void creator_start(void) {
+    load_stage(cr_track);                    /* the track's own floor, props, textures and scenery */
+    work = STAGES[cr_track];                 /* copy the table row, then swap in the player's obstacles */
+    for (int i = 0; i < cr_n; i++) {
+        gad_t *g = &cr_gad[i];
+        memset(g, 0, sizeof *g);
+        g->name = cr_obs[i].name; g->s = cr_obs[i].s; g->lat = cr_obs[i].lat; g->prop = cr_obs[i].prop;
+        g->refund = 70; g->required = 1; g->dom_i = -1;
+    }
+    work.gad = cr_gad; work.ngad = cr_n; work.need = cr_n;
+    work.name = "YOUR LEVEL"; work.sub = STAGES[cr_track].name;
+    work.blurb1 = "YOUR OWN OBSTACLES ON THIS TRACK.";
+    work.blurb2 = "HIT EVERY OBSTACLE TO CLEAR YOUR LEVEL.";
+    CS = &work; stage = cr_track;
+    for (int g = 0; g < work.ngad; g++) gad[g] = cr_gad[g];
+    creator_play = 1;
+    reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK);
+}
+
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int x, z, a; track_pos(PS, plat, &x, &z, &a);
     int ps = wrap_s(PS);
     d->us = PS; d->s = (short)ps; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(PS, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1;
-    for (int g = 0; g < STAGES[stage].ngad; g++) if (!gad[g].armed && !gad[g].fired) {
+    for (int g = 0; g < CS->ngad; g++) if (!gad[g].armed && !gad[g].fired) {
         int ds = sdiff(ps, gad[g].s), dl = plat - gad[g].lat;
         if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", gad[g].name); say(b, 70); }
     }
@@ -664,13 +730,17 @@ static void chain_end(void) {
     if (cleared) {                              /* all required tricks are lit: the stage is clear */
         int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
         score += 2000 - behind * 10; if (score < 0) score = 0;      /* clear bonus, less the dominoes left standing */
-        if (score > stage_best[stage]) stage_best[stage] = score;
-        if (stage_best[stage] > best) best = stage_best[stage];
-        clear_rank = rank_for(stage, score);
-        clear_rank_was = best_rank[stage];
-        if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
-        if (stage == NSTAGE - 1) { campaign_done = 1; unlock_check(); }
-        state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120); se_play(SE_CLEAR);
+        if (creator_play) {                     /* a creator level: no records, no campaign progress, no ending */
+            clear_rank = -1; clear_rank_was = -1;
+        } else {
+            if (score > stage_best[stage]) stage_best[stage] = score;
+            if (stage_best[stage] > best) best = stage_best[stage];
+            clear_rank = rank_for(stage, score);
+            clear_rank_was = best_rank[stage];
+            if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
+            if (stage == NSTAGE - 1) { campaign_done = 1; cr_open = 1; unlock_check(); }   /* all six cleared: the creator opens */
+        }
+        state = ST_RESULT; timer = 0; say(creator_play ? "YOUR LEVEL CLEAR!" : "STAGE CLEAR!", 120); se_play(SE_CLEAR);
     } else { state = ST_RUN; timer = 0; }
 }
 static void update_chain(void) {
@@ -691,7 +761,7 @@ static void update_chain(void) {
                 if (g->required) req_done++;
                 score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
                 supply += g->refund;                                  /* each trick gives its own number of dominoes back */
-                if (req_done >= STAGES[stage].need) cleared = 1;
+                if (req_done >= CS->need) cleared = 1;
                 cut_g = d->trick; cut_t = 0; state = ST_CUT; timer = 0;   /* the trick reacts: a little cutscene */
                 se_play(SE_TRICK);
                 return;
@@ -720,7 +790,7 @@ static void update_chain(void) {
     }
 }
 static void update_run(void) {
-    const int L = STAGES[stage].len;
+    const int L = CS->len;
     if (stall_t > 0) { stall_t--; return; }     /* stood still on a stall tile (original kind 3) */
     if (reel_t > 0) { reel_t--; return; }          /* stumbled into the intruder: he reels for a second and lays nothing */
     static const int spd_mul[5] = {100, 100, 108, 85, 120};   /* character speed: Mr/Miss, Bruce +8%, Pierre -15%, D-M-?0 +20% */
@@ -733,7 +803,7 @@ static void update_run(void) {
     ps16 += spd;
     int ps = wrap_s(PS);
     if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
-    if (plat > LAT_MAX) plat = LAT_MAX; if (plat < -LAT_MAX) plat = -LAT_MAX;
+    { int llo, lhi; lane_at(CS, ps, &llo, &lhi); if (plat < llo) plat = llo; if (plat > lhi) plat = lhi; }
     /* the intruder patrols its stretch of lane; running into it makes Dom stumble (no death) */
     {
         const obs_def_t *od = &OBS[stage];
@@ -767,14 +837,14 @@ static void update_run(void) {
     if (++ptick >= 3) { ptick = 0; pframe++; }
     /* floor tiles */
     int on_drag = 0;
-    for (int i = 0; i < STAGES[stage].ntile; i++) {
+    for (int i = 0; i < CS->ntile; i++) {
         int ds = sdiff(ps, tiles[i].s), dl = plat - tiles[i].lat;
         if (ds <= -TILE_LONG || ds >= TILE_LONG || dl <= -TILE_SIDE || dl >= TILE_SIDE) continue;
         switch (tiles[i].kind) {
         case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = STAM_MAX; stam_acc = 0; say("STAMINA FULL!", 60); } break;
         case TK_RESET: if (reset_cool == 0) {
             ndom = 0; chain_len = 0; tricks = 0; req_done = 0; cleared = 0; reset_cool = 90;
-            for (int g = 0; g < STAGES[stage].ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
+            for (int g = 0; g < CS->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
             say("RESET! LINE AND TRICKS CLEARED", 90);
         } break;
         case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; say("SPEED UP!", 40); } break;
@@ -803,7 +873,7 @@ static void update_run(void) {
             say("BUMP! WATCH THE CHAIN...", 120); se_play(SE_BUMP);
         }
     }
-    for (int g = 0; g < STAGES[stage].ngad; g++) if (gad[g].fired) gad[g].t++;
+    for (int g = 0; g < CS->ngad; g++) if (gad[g].fired) gad[g].t++;
     int x, z, a; track_pos(PS, plat, &x, &z, &a);
     int ty = ground_y(PS, plat); py += (ty - py) / 3;
     /* back to the camera, smile forward */
@@ -1159,7 +1229,7 @@ static void save_fill(save_data_t *s) {
     s->stage = (uint8_t)(stage >= 0 && stage < NSTAGE ? stage : 0);
     s->character = (uint8_t)character; s->speed = (uint8_t)speed_sel; s->lay = (uint8_t)lay_mode;
     s->bgm = (uint8_t)sound_bgm; s->se = (uint8_t)sound_se; s->voice = (uint8_t)sound_voice;
-    s->continues = (uint8_t)continues;
+    s->continues = (uint8_t)continues; s->creator = (uint8_t)cr_open;
     for (int i = 0; i < 5; i++) s->unlocked[i] = (uint8_t)unlocked[i];
     for (int i = 0; i < NSTAGE; i++) { s->best_rank[i] = (int8_t)best_rank[i]; s->stage_best[i] = (uint32_t)stage_best[i]; }
 }
@@ -1170,6 +1240,7 @@ static void save_apply(const save_data_t *s) {
     speed_sel = s->speed ? 1 : 0; lay_mode = s->lay <= 4 ? s->lay : 0;
     sound_bgm = s->bgm <= 10 ? s->bgm : 8; sound_se = s->se <= 10 ? s->se : 8; sound_voice = s->voice <= 10 ? s->voice : 8;
     continues = s->continues;
+    cr_open = s->creator ? 1 : 0;
     for (int i = 0; i < NSTAGE; i++) { best_rank[i] = s->best_rank[i]; stage_best[i] = s->stage_best[i]; }
     total = 0;
     load_stage(s->stage < NSTAGE ? s->stage : 0);
@@ -1183,21 +1254,21 @@ static void draw_world(void) {
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
-        set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
-        clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
+        set_object(d->x, d->y + CS->dom_dy, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
+        clut_ov = DOMCLUT; draw_obj(&propO[CS->pdom], 0, 0); clut_ov = -1;
     }
     /* trick pads (flat chevron tile prop) and gadget props */
-    for (int g = 0; g < STAGES[stage].ngad; g++) {
+    for (int g = 0; g < CS->ngad; g++) {
         int x, z, a; track_pos(gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
         int y = ground_y(gad[g].s, gad[g].lat);
-        set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[STAGES[stage].ppad], 0, 4);
+        set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[CS->ppad], 0, 4);
         int hop = 0, spin = 0;
         if (gad[g].fired && gad[g].t < CUT_LEN) {
             int ht = gad[g].t < 60 ? gad[g].t : 120 - gad[g].t; if (ht < 0) ht = 0;
             hop = (SIN(ht * 40) * 230) >> 12; if (hop < 0) hop = -hop;
             spin = gad[g].t * 130;
         }
-        int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+        int glat = gad[g].lat + (gad[g].lat > 0 ? CS->gside : -CS->gside);
         int gx, gz, ga; track_pos(gad[g].s + 40, glat, &gx, &gz, &ga);
         set_object(gx, ground_y(gad[g].s + 40, glat) + 50 + hop, gz, spin, spin / 2); draw_obj(&propO[gad[g].prop], 0, 0);
     }
@@ -1208,12 +1279,12 @@ static void draw_world(void) {
         if (visible(ox, oz, 200)) {
             int hop = (SIN((frame_no & 63) * 64) * 40) >> 12; if (hop < 0) hop = -hop;
             set_object(ox, ground_y(os, od->lat) + 40 + hop, oz, (frame_no * 90) & 4095, (frame_no * 45) & 4095);
-            draw_obj(&propO[STAGES[stage].pdom], 0, 0);
+            draw_obj(&propO[CS->pdom], 0, 0);
         }
     }
     /* stage floor tiles: recover = white, reset = yellow, accel = flashing blue, decel = flashing red, hint = cyan,
      * stall = flashing grey (original kind 3), drag = flashing gold (kind 14), goal = white strip (kind 15) */
-    for (int i = 0; i < STAGES[stage].ntile; i++) {
+    for (int i = 0; i < CS->ntile; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int x, z, a; track_pos(tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
         int r, g, b, on = (frame_no >> 3) & 1;
@@ -1228,12 +1299,63 @@ static void draw_world(void) {
         draw_floor_tile(x, ground_y(tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 90);
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
-    for (int i = 0; i < STAGES[stage].nscen; i++) {
-        const scen_t *sc = &STAGES[stage].scen[i];
+    for (int i = 0; i < CS->nscen; i++) {
+        const scen_t *sc = &CS->scen[i];
         if (sc->model >= nprop || !visible(sc->x, sc->z, 220)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
+}
+
+/* ---------------------------------------------------------------- level creator screens: 2D map of the track */
+static int cr_mx, cr_my, cr_ms, cr_x0, cr_z0;   /* map origin on screen, pixels per 1000 world units, world min x/z */
+static void cr_map_setup(void) {
+    const stage_t *st = &STAGES[cr_track];
+    int x0 = st->tx[0], x1 = x0, z0 = st->tz[0], z1 = z0;
+    for (int i = 1; i < st->ns; i++) {
+        if (st->tx[i] < x0) x0 = st->tx[i]; if (st->tx[i] > x1) x1 = st->tx[i];
+        if (st->tz[i] < z0) z0 = st->tz[i]; if (st->tz[i] > z1) z1 = st->tz[i];
+    }
+    int w = x1 - x0 ? x1 - x0 : 1, h = z1 - z0 ? z1 - z0 : 1;
+    int sx = (272 - 10) * 1000 / w, sy = (112 - 10) * 1000 / h;
+    cr_ms = sx < sy ? sx : sy; cr_x0 = x0; cr_z0 = z0;
+    cr_mx = 20 + (272 - w * cr_ms / 1000) / 2;
+    cr_my = 36 + (112 - h * cr_ms / 1000) / 2;
+}
+static void cr_map_xy(int x, int z, int *px, int *py) {
+    *px = cr_mx + (x - cr_x0) * cr_ms / 1000; *py = cr_my + (z - cr_z0) * cr_ms / 1000;
+}
+static void cr_map_line(int x0, int z0, int x1, int z1, int r, int g, int b) {
+    int px0, py0, px1, py1; cr_map_xy(x0, z0, &px0, &py0); cr_map_xy(x1, z1, &px1, &py1);
+    int dx = px1 - px0, dy = py1 - py0; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy;
+    int n = dx > dy ? dx : dy; if (n < 1) n = 1;
+    int lx = -999, ly = -999;
+    for (int i = 0; i <= n; i += 2) {
+        int px = px0 + (px1 - px0) * i / n, py = py0 + (py1 - py0) * i / n;
+        if (px == lx && py == ly) continue;
+        rect(px - 1, py - 1, 3, 3, r, g, b); lx = px; ly = py;
+    }
+}
+static int cr_sdist(const stage_t *st, int a, int b) { int d = a - b; if (d < 0) d = -d; if (d > st->len / 2) d = st->len - d; return d; }
+static void cr_draw_map(void) {
+    const stage_t *st = &STAGES[cr_track];
+    cr_map_setup();
+    panel(16, 30, 288, 126);
+    for (int i = 0; i < st->ns; i += 2) {
+        int j = i + 2; if (j > st->ns) j = st->ns;
+        cr_map_line(st->tx[i], st->tz[i], st->tx[j], st->tz[j], 205, 208, 222);
+    }
+    { int px, py; cr_map_xy(st->tx[0], st->tz[0], &px, &py); rect(px - 3, py - 3, 7, 7, 70, 230, 110); }   /* start */
+    for (int i = 0; i < cr_n; i++) {
+        int x, z, px, py; cr_track_pos(cr_track, cr_obs[i].s, cr_obs[i].lat, &x, &z); cr_map_xy(x, z, &px, &py);
+        int on = cr_sdist(st, cr_obs[i].s, cr_cur) <= CREATOR_STEP;
+        rect(px - 4, py - 4, 9, 9, 20, 20, 30);
+        rect(px - 3, py - 3, 7, 7, 255, on ? ((frame_no & 8) ? 240 : 150) : 190, on ? 60 : 40);
+    }
+    { int x, z, px, py, lat = cr_lane_lat(cr_track, cr_cur, cr_lane);
+      cr_track_pos(cr_track, cr_cur, lat, &x, &z); cr_map_xy(x, z, &px, &py);
+      rect(px - 4, py - 4, 9, 9, 20, 30, 46);
+      rect(px - 3, py - 3, 7, 7, (frame_no & 16) ? 70 : 230, (frame_no & 16) ? 220 : 240, 250); }
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
@@ -1246,7 +1368,7 @@ static void hud(void) {
         sprintf(b, "DOM %d", supply); big_text(SW - 6 - big_w(b, 1), 6, 1, b, 250, 248, 240);
         if (state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_COUNT || state == ST_PAUSE || state == ST_RESULT) {
             sprintf(b, "STAGE %d", stage + 1); big_text_c(6, 1, b, 200, 210, 230);
-            for (int g = 0; g < STAGES[stage].ngad; g++) {   /* trick lamp: gold = required fired, pale blue = extra fired, amber = armed, dark = open */
+            for (int g = 0; g < CS->ngad; g++) {   /* trick lamp: gold = required fired, pale blue = extra fired, amber = armed, dark = open */
                 int r = 60, gg = 66, b2 = 86;
                 if (gad[g].fired) { if (gad[g].required) { r = 255; gg = 220; b2 = 70; } else { r = 150; gg = 210; b2 = 240; } }
                 else if (gad[g].armed) { r = 230; gg = 140; b2 = 50; }
@@ -1271,9 +1393,10 @@ static void hud(void) {
             int kind = menu_kind(i), on = i == menu_i, dim = menu_dim(i);
             int y = 98 + i * 22; char lb[24];
             if (kind == 0) strcpy(lb, "START"); else if (kind == 1) strcpy(lb, "CONTINUE");
-            else if (kind == 2) sprintf(lb, "RESTART X%d", continues); else strcpy(lb, "OPTION");
+            else if (kind == 2) sprintf(lb, "RESTART X%d", continues);
+            else if (kind == 4) strcpy(lb, "LEVEL CREATOR"); else strcpy(lb, "OPTION");
             int r, g, bb;
-            if (on) { if (kind == 0) { r = 255; g = 96; bb = 96; } else if (kind == 1) { r = 120; g = 230; bb = 160; } else if (kind == 2) { r = 210; g = 210; bb = 220; } else { r = 110; g = 156; bb = 250; } }
+            if (on) { if (kind == 0) { r = 255; g = 96; bb = 96; } else if (kind == 1) { r = 120; g = 230; bb = 160; } else if (kind == 2) { r = 210; g = 210; bb = 220; } else if (kind == 4) { r = 255; g = 170; bb = 60; } else { r = 110; g = 156; bb = 250; } }
             else if (dim) { r = 104; g = 100; bb = 100; }
             else { r = 96; g = 96; bb = 104; }
             int x = (SW - big_w(lb, 2)) / 2;
@@ -1380,7 +1503,7 @@ static void hud(void) {
         break;
     case ST_CUT: {
         char tb[40];
-        sprintf(tb, "%s!", (cut_g >= 0 && cut_g < STAGES[stage].ngad) ? gad[cut_g].name : "");
+        sprintf(tb, "%s!", (cut_g >= 0 && cut_g < CS->ngad) ? gad[cut_g].name : "");
         big_text(12, 30, 2, tb, 255, 226, 90);
         sprintf(tb, "+%d", 500 * chain_tricks);
         big_text(SW - 12 - big_w(tb, 2), 30, 2, tb, 250, 248, 240);
@@ -1449,7 +1572,7 @@ static void hud(void) {
         big_text_c(223, 1, "TRIANGLE BACK", 205, 235, 210);
         break;
     case ST_CARD: {
-        const stage_t *st = &STAGES[stage];
+        const stage_t *st = CS;
         panel(16, 36, 288, 172);
         big_text_c(46, 2, st->name, 255, 216, 80);
         sprintf(b, "STAGE %d - %s", stage + 1, st->sub);
@@ -1483,9 +1606,10 @@ static void hud(void) {
     }
     case ST_RESULT:
         panel(12, 20, 296, 200);
-        big_text_c(30, 2, stage + 1 < NSTAGE ? "STAGE CLEAR!" : "ALL STAGES CLEAR!", 255, 216, 80);
-        sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(54, 1, b, 240, 240, 232);
-        sprintf(b, "TRICKS  %d/%d", req_done, STAGES[stage].need); big_text_c(65, 1, b, 240, 240, 232);
+        big_text_c(30, 2, creator_play ? "YOUR LEVEL CLEAR!" : (stage + 1 < NSTAGE ? "STAGE CLEAR!" : "ALL STAGES CLEAR!"), 255, 216, 80);
+        if (creator_play) big_text_c(54, 1, "MADE IN THE LEVEL CREATOR", 240, 240, 232);
+        else { sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(54, 1, b, 240, 240, 232); }
+        sprintf(b, "TRICKS  %d/%d", req_done, CS->need); big_text_c(65, 1, b, 240, 240, 232);
         { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;     /* laid but not knocked over */
           sprintf(b, "DOMINOES LEFT BEHIND  %d", behind); }
         big_text_c(76, 1, b, 240, 240, 232);
@@ -1499,7 +1623,8 @@ static void hud(void) {
             big_text_c(113, 1, b, 140, 240, 160);
         }
         sprintf(b, "FINAL  %d", score); big_text_c(128, 2, b, 255, 226, 90);
-        if (stage + 1 < NSTAGE) { sprintf(b, "NEXT  STAGE %d", stage + 2); big_text_c(150, 2, b, 236, 236, 226); }
+        if (creator_play) big_text_c(158, 1, "BACK TO THE LEVEL CREATOR", 255, 226, 90);
+        else if (stage + 1 < NSTAGE) { sprintf(b, "NEXT  STAGE %d", stage + 2); big_text_c(150, 2, b, 236, 236, 226); }
         else { sprintf(b, "TOTAL  %d", total + score); big_text_c(146, 2, b, 236, 236, 226);
                big_text_c(166, 1, "THE OVAL OFFICE AWAITS", 255, 226, 90); }
         if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
@@ -1511,6 +1636,38 @@ static void hud(void) {
         big_text_c(198, 1, "BACK FROM THE BONEYARD", 255, 226, 90);
         if (frame_no & 32) big_text_c(216, 1, "PRESS START  THANK YOU FOR PLAYING", 250, 248, 240);
         break;
+    case ST_CREATE:
+        big_text_c(8, 2, "LEVEL CREATOR", 255, 216, 80);
+        big_text_c(34, 1, "MAKE YOUR OWN LEVEL", 236, 236, 226);
+        big_text_c(64, 2, STAGES[cr_home].name, 120, 230, 180);
+        sprintf(b, "TRACK %d OF %d   OBJECTS %d", cr_home + 1, CREATOR_TRACKS, STAGES[cr_home].ngad);
+        big_text_c(92, 1, b, 240, 240, 232);
+        arrow_l(24, 72, 255, 222, 64); arrow_r(292, 72, 255, 222, 64);
+        big_text_c(120, 1, "FOUR PRE-MADE TRACKS. EACH CARRIES ITS", 190, 200, 225);
+        big_text_c(132, 1, "LEVEL'S OBJECTS THAT ANIMATE WHEN HIT.", 190, 200, 225);
+        if (frame_no & 32) big_text_c(160, 2, "X  EDIT THIS TRACK", 255, 222, 80);
+        big_text_c(196, 1, "LEFT/RIGHT PICK TRACK", 250, 248, 240);
+        big_text_c(212, 1, "TRIANGLE  BACK", 170, 180, 205);
+        break;
+    case ST_CEDIT: {
+        const stage_t *st = &STAGES[cr_track];
+        cr_draw_map();
+        big_text(20, 6, 1, "LEVEL CREATOR", 255, 216, 80);
+        sprintf(b, "TRACK %d OF %d", cr_track + 1, CREATOR_TRACKS); big_text(SW - 20 - big_w(b, 1), 6, 1, b, 236, 236, 226);
+        big_text_c(18, 1, st->name, 236, 236, 226);
+        sprintf(b, "OBJ %d OF %d  %s", cr_obj + 1, st->ngad, st->gad[cr_obj].name);
+        big_text(20, 158, 1, b, 255, 226, 90);
+        sprintf(b, "SPOT %d OF %d  LANE %s", cr_cur, st->len, cr_lane == 0 ? "LEFT" : cr_lane == 2 ? "RIGHT" : "CENTRE");
+        big_text(20, 170, 1, b, 236, 236, 226);
+        big_text(20, 182, 1, "X  PLACE OR REMOVE    SQUARE  LANE", 232, 232, 226);
+        big_text(20, 194, 1, "UP/DOWN  MOVE    LEFT/RIGHT  OBJECT", 232, 232, 226);
+        sprintf(b, "OBSTACLES %d OF %d", cr_n, CREATOR_MAX);
+        big_text(20, 206, 1, b, cr_n ? 140 : 220, cr_n ? 240 : 180, cr_n ? 160 : 140);
+        if (cr_msg_t > 0) big_text(SW - 20 - big_w(cr_msg, 1), 206, 1, cr_msg, 255, 226, 90);
+        else if (frame_no & 32) big_text(SW - 20 - big_w("START  PLAY", 1), 206, 1, "START  PLAY", 255, 222, 80);
+        big_text_c(224, 1, "TRIANGLE  BACK", 150, 160, 190);
+        break;
+    }
     case ST_FAIL:
         panel(20, 84, 280, 92);
         big_text_c(92, 2, "GAME OVER", 255, 110, 96);
@@ -1528,7 +1685,7 @@ static void hud(void) {
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; se_tick();
+    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; if (cr_msg_t > 0) cr_msg_t--; se_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
     case ST_TITLE:
@@ -1559,6 +1716,7 @@ static void game_frame(void) {
                 else { mc_sel = 0; mc_confirm = 0; mc_refresh(); state = ST_MEMCARD; timer = 0; }
             }
             else if (kind == 2) { total = 0; load_stage(0); reset_level(); load_character_anim(character); state = ST_SELECT; timer = 0; }
+            else if (kind == 4) { state = ST_CREATE; timer = 0; }
             else { state = ST_OPTIONS; opt_i = 0; timer = 0; }
         }
         break;
@@ -1648,11 +1806,11 @@ static void game_frame(void) {
     case ST_CHAIN:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = 0; se_play(SE_OK); break; }
         update_chain();
-        for (int g = 0; g < STAGES[stage].ngad; g++) if (gad[g].fired) gad[g].t++;
+        for (int g = 0; g < CS->ngad; g++) if (gad[g].fired) gad[g].t++;
         break;
     case ST_CUT:                                          /* the little trick cutscene holds the chain while it plays */
         cut_t++;
-        for (int g = 0; g < STAGES[stage].ngad; g++) if (gad[g].fired) gad[g].t++;
+        for (int g = 0; g < CS->ngad; g++) if (gad[g].fired) gad[g].t++;
         if (cut_t >= CUT_LEN || (cut_t > 10 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)))) { state = ST_CHAIN; timer = 0; }
         break;
     case ST_PAUSE:
@@ -1664,6 +1822,7 @@ static void game_frame(void) {
             se_play(SE_OK);
             if (pause_i == 0) { state = paused_from; timer = 0; }
             else if (pause_i == 1) { reset_level(); state = ST_CARD; timer = 0; }     /* RESTART this stage */
+            else if (creator_play) { creator_play = 0; CS = &STAGES[cr_track]; state = ST_CEDIT; timer = 0; }   /* back to the editor */
             else { reset_level(); state = ST_TITLE; timer = 0; }                     /* RETIRE */
             pause_i = 0;
         }
@@ -1672,11 +1831,49 @@ static void game_frame(void) {
         grand = total + score;                 /* last game's running total, for the ranking screen */
         if (timer > 60 && PRESSED(PAD_START)) {
             se_play(SE_OK);
+            if (creator_play) { creator_play = 0; CS = &STAGES[cr_track]; state = ST_CEDIT; timer = 0; break; }
             total += score;
             if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
             else { grand = total; total = 0; state = ST_END; timer = 0; }                                   /* the White House is done: the ending */
         }
         break;
+    case ST_CREATE:
+        if (PRESSED(PAD_LEFT)) { cr_home = (cr_home + CREATOR_TRACKS - 1) % CREATOR_TRACKS; se_play(SE_MOVE); }
+        if (PRESSED(PAD_RIGHT)) { cr_home = (cr_home + 1) % CREATOR_TRACKS; se_play(SE_MOVE); }
+        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; se_play(SE_BACK); }
+        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START)) {
+            if (cr_home != cr_track) cr_n = 0;    /* a different track: start a fresh level */
+            cr_track = cr_home; cr_cur = 0; cr_obj = 0; cr_lane = 1; cr_msg_t = 0;
+            state = ST_CEDIT; timer = 0; se_play(SE_OK);
+        }
+        break;
+    case ST_CEDIT: {
+        const stage_t *st = &STAGES[cr_track];
+        int L = st->len, ng = st->ngad;
+        if (HELD(PAD_UP)) cr_cur = (cr_cur + CREATOR_STEP / 2) % L;
+        if (HELD(PAD_DOWN)) cr_cur = (cr_cur - CREATOR_STEP / 2 + L) % L;
+        if (PRESSED(PAD_LEFT)) { cr_obj = (cr_obj + ng - 1) % ng; se_play(SE_MOVE); }
+        if (PRESSED(PAD_RIGHT)) { cr_obj = (cr_obj + 1) % ng; se_play(SE_MOVE); }
+        if (PRESSED(PAD_SQUARE)) { cr_lane = (cr_lane + 1) % 3; se_play(SE_MOVE); }
+        if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
+            int hit = -1, lat = cr_lane_lat(cr_track, cr_cur, cr_lane);
+            for (int i = 0; i < cr_n; i++) if (cr_sdist(st, cr_obs[i].s, cr_cur) <= CREATOR_STEP / 2) hit = i;
+            if (hit >= 0) {
+                for (int i = hit; i + 1 < cr_n; i++) cr_obs[i] = cr_obs[i + 1];
+                cr_n--; cr_set_msg("REMOVED ONE OBSTACLE"); se_play(SE_BACK);
+            } else if (cr_n >= CREATOR_MAX) { cr_set_msg("FULL: 8 OBSTACLES"); se_play(SE_FAIL); }
+            else {
+                cr_obs[cr_n].s = cr_cur; cr_obs[cr_n].lat = lat;
+                cr_obs[cr_n].prop = st->gad[cr_obj].prop; cr_obs[cr_n].name = st->gad[cr_obj].name;
+                cr_n++; cr_set_msg("PLACED ONE OBSTACLE"); se_play(SE_ARM);
+            }
+        }
+        if (PRESSED(PAD_START)) {
+            if (cr_n <= 0) { cr_set_msg("PLACE ONE OBSTACLE FIRST"); se_play(SE_FAIL); }
+            else creator_start();
+        } else if (timer > 6 && (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_CREATE; timer = 0; se_play(SE_BACK); }
+        break;
+    }
     case ST_END:
         if (timer > 20 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) {
             reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK);
@@ -1684,14 +1881,20 @@ static void game_frame(void) {
         break;
     case ST_FAIL:
         if (timer > 60 && PRESSED(PAD_START)) {
-            if (continues > 0) { continues--; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }   /* another try: one continue spent */
+            if (creator_play) { reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }                 /* creator level: retry free */
+            else if (continues > 0) { continues--; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }   /* another try: one continue spent */
             else { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                           /* no continues left: back to the title */
-        } else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
+        } else if (timer > 60 && PRESSED(PAD_SELECT)) {
+            if (creator_play) { creator_play = 0; CS = &STAGES[cr_track]; state = ST_CEDIT; timer = 0; }
+            else { reset_level(); state = ST_TITLE; timer = 0; }
+            se_play(SE_BACK);
+        }
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
-        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_END) {
+        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_END
+        || state == ST_CREATE || state == ST_CEDIT) {
         setRGB0(&db[dba].draw, 170, 146, 108);
         if (state == ST_INTRO) intro_render();
         else if (state == ST_END) { end_render(); hud(); }
@@ -1709,8 +1912,8 @@ static void game_frame(void) {
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) fs = dom[chain_i].us;
         if (state == ST_CUT) {
             /* the little trick cutscene: the camera closes in on the switch and its gadget while it reacts */
-            int g = (cut_g < 0 || cut_g >= STAGES[stage].ngad) ? 0 : cut_g;
-            int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+            int g = (cut_g < 0 || cut_g >= CS->ngad) ? 0 : cut_g;
+            int glat = gad[g].lat + (gad[g].lat > 0 ? CS->gside : -CS->gside);
             int cs = gad[g].s + 40 - 480 + cut_t * 2, cl = glat + (cut_t - CUT_LEN / 2) / 8;
             int cx, cz, ca; track_pos(cs, cl, &cx, &cz, &ca);
             set_camera(cx, ground_y(gad[g].s, gad[g].lat) + 500, cz, ca);
@@ -1742,6 +1945,7 @@ static void game_init(void) {
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
     continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
+    cr_open = 0; cr_home = 0; cr_track = 0; cr_cur = 0; cr_obj = 0; cr_lane = 1; cr_n = 0; creator_play = 0; cr_msg_t = 0; cr_msg[0] = 0;
     unlocked[0] = 1; unlocked[1] = 1; unlocked[2] = unlocked[3] = unlocked[4] = 0;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }
     mc_sel = 0; mc_confirm = 0; mc_msg_t = 0;

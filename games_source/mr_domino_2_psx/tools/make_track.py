@@ -12,8 +12,12 @@ with optional "rotate_to": [x, z] (moves the course start to the sample nearest 
            {"mode": "const", "y": v}                        (flat at v)
 "none" writes no Tn_Y array and the stage table passes ty = 0.  tricks, tiles and the intruder must sit on the
 loop (0 <= s < length; the intruder's patrol must fit inside the loop).
+"lane": {"left": [..], "right": [..]}                  (required) the walkable lateral range of the floor at each
+           loop sample, in course units from the centre line: left <= 0, right >= 0.  The engine clamps Dom to
+           [left, right] so he cannot leave the track floor.  tools/make_lane.py measures these from the floor mesh.
 
-Writes TRACK_STEP and per stage Tn_X, Tn_Z, Tn_A, Tn_NS, Tn_LEN (len in units) and Tn_Y when the loop has a height.
+Writes TRACK_STEP and per stage Tn_X, Tn_Z, Tn_A, Tn_NS, Tn_LEN (len in units), Tn_Y when the loop has a height,
+and Tn_L / Tn_R (the lane range at each sample).
 """
 import glob, json, math, os, sys
 
@@ -68,7 +72,7 @@ def height_at(knots, s):
     return knots[-1][1]
 
 
-def emit(name, pts, Y=None):
+def emit(name, pts, Y=None, lane=None):
     n = len(pts); X = [round(p[0]) for p in pts]; Z = [round(p[1]) for p in pts]
     A = [round(math.atan2(Z[(i + 1) % n] - Z[i - 1], X[(i + 1) % n] - X[i - 1]) * 4096 / (2 * math.pi)) & 4095 for i in range(n)]
     X.append(X[0]); Z.append(Z[0]); A.append(A[0])
@@ -78,6 +82,10 @@ def emit(name, pts, Y=None):
     if Y is not None:
         YY = list(Y) + [Y[0]]
         out += 'static const short %s_Y[%d]={%s};\n' % (name, n + 1, ','.join(map(str, YY)))
+    if lane is not None:
+        for suf, vals in (("L", lane[0]), ("R", lane[1])):
+            V = list(vals) + [vals[0]]
+            out += 'static const short %s_%s[%d]={%s};\n' % (name, suf, n + 1, ','.join(map(str, V)))
     return out
 
 
@@ -125,7 +133,17 @@ def build(path, stage):
     ob = stage["intruder"]
     if not (0 <= ob["lo"] < ob["hi"] <= L):
         fail("intruder patrol (lo=%d .. hi=%d) does not fit the %d unit loop" % (ob["lo"], ob["hi"], L))
-    return pts, y
+    ln = stage.get("lane")
+    if not isinstance(ln, dict) or not isinstance(ln.get("left"), list) or not isinstance(ln.get("right"), list):
+        fail("lane must hold left and right lists")
+    if len(ln["left"]) != len(pts) or len(ln["right"]) != len(pts):
+        fail("lane lists must have one value per loop sample (%d)" % len(pts))
+    for k in ("left", "right"):
+        if any(not isinstance(v, int) or isinstance(v, bool) for v in ln[k]):
+            fail("lane.%s must hold integers" % k)
+    if any(v > 0 for v in ln["left"]) or any(v < 0 for v in ln["right"]):
+        fail("lane.left must be <= 0 and lane.right >= 0")
+    return pts, y, (ln["left"], ln["right"])
 
 
 def main():
@@ -136,9 +154,10 @@ def main():
     notes = []
     for path in files:
         stage = json.load(open(path))
-        pts, y = build(path, stage)
-        out += emit(stage["track"], pts, y)
-        notes.append("%s loop %d units, start [%d, %d]" % (os.path.basename(path), len(pts) * STEP, round(pts[0][0]), round(pts[0][1])))
+        pts, y, lane = build(path, stage)
+        out += emit(stage["track"], pts, y, lane)
+        notes.append("%s loop %d units, lane %d..%d, start [%d, %d]" % (os.path.basename(path), len(pts) * STEP,
+                     min(lane[0]), max(lane[1]), round(pts[0][0]), round(pts[0][1])))
     old = open(OUT).read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:
         if old != out:

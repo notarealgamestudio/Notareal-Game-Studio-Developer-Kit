@@ -5,7 +5,7 @@
  *   6 stage  7 character  8 speed  9 lay mode
  *  10 bgm   11 se   12 voice  13 continues
  *  14..18 unlocked[5]      19..24 best_rank[6] (signed, -1 = no rank yet)
- *  25..48 stage_best[6] (u32 each)     49..59 pad
+ *  25..48 stage_best[6] (u32 each)     49 creator open     50..59 pad
  *  60..63 checksum (sum of bytes 0..59, u32)
  * The rest of the 8 KB block is zero (the card layer fills each 128-byte frame's XOR byte). */
 #ifndef NR_SAVE_H
@@ -18,7 +18,7 @@
 
 typedef struct {
     uint8_t stage, character, speed, lay;      /* stage to resume from (the stage card opens there) */
-    uint8_t bgm, se, voice, continues;
+    uint8_t bgm, se, voice, continues, creator;
     uint8_t unlocked[5];
     int8_t best_rank[6];
     uint32_t stage_best[6];
@@ -26,7 +26,7 @@ typedef struct {
 
 static void save_default(save_data_t *s) {
     memset(s, 0, sizeof *s);
-    s->speed = 0; s->lay = 0; s->bgm = 8; s->se = 8; s->voice = 8; s->continues = 0;
+    s->speed = 0; s->lay = 0; s->bgm = 8; s->se = 8; s->voice = 8; s->continues = 0; s->creator = 0;
     s->unlocked[0] = 1; s->unlocked[1] = 1;
     for (int i = 0; i < 6; i++) { s->best_rank[i] = -1; s->stage_best[i] = 0; }
 }
@@ -42,7 +42,7 @@ static void save_pack(const save_data_t *s, uint8_t blk[SAVE_BLOCK_SIZE]) {
     blk[0] = 'D'; blk[1] = 'M'; blk[2] = 'N'; blk[3] = '2';
     blk[4] = 1; blk[5] = 0;
     blk[6] = s->stage; blk[7] = s->character; blk[8] = s->speed; blk[9] = s->lay;
-    blk[10] = s->bgm; blk[11] = s->se; blk[12] = s->voice; blk[13] = s->continues;
+    blk[10] = s->bgm; blk[11] = s->se; blk[12] = s->voice; blk[13] = s->continues; blk[49] = s->creator ? 1 : 0;
     for (int i = 0; i < 5; i++) blk[14 + i] = s->unlocked[i];
     for (int i = 0; i < 6; i++) blk[19 + i] = (uint8_t)s->best_rank[i];
     for (int i = 0; i < 6; i++) {
@@ -66,6 +66,7 @@ static int save_unpack(save_data_t *s, const uint8_t blk[SAVE_BLOCK_SIZE]) {
     s->speed = blk[8] ? 1 : 0; s->lay = blk[9] <= 4 ? blk[9] : 0;
     s->bgm = blk[10] <= 10 ? blk[10] : 8; s->se = blk[11] <= 10 ? blk[11] : 8; s->voice = blk[12] <= 10 ? blk[12] : 8;
     s->continues = blk[13] <= 9 ? blk[13] : 0;
+    s->creator = blk[49] ? 1 : 0;
     for (int i = 0; i < 5; i++) s->unlocked[i] = blk[14 + i] ? 1 : 0;
     for (int i = 0; i < 6; i++) { int r = (signed char)blk[19 + i]; s->best_rank[i] = (int8_t)(r > 7 ? 7 : r); }
     for (int i = 0; i < 6; i++)

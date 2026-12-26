@@ -2,9 +2,9 @@
 
 Engine: `ds/engine/storeds` (BlocksDS). Artifact: `ds/artifacts/convenience_store_ds/Convenience Store DS.nds`
 (646,768 B, md5 `b398680f0f9d61c60c37f1ba1592a493`). WP-7.153, WP-7.167 (DS hardware 3D), WP-7.166 (art polish),
-WP-7.168 (NOTAREAL boot logo + in-game save).
+WP-7.172 (NOTAREAL boot logo + in-game save).
 
-## Boot logo and in-game save (26 December, WP-7.168)
+## Boot logo and in-game save (26 December, WP-7.172)
 - **NOTAREAL boot mark** (`main.c` `boot_logo()`): the shared `data/studio_logop.bin` (49,664 B, the same image as
   Friendship Bracelets and North Memphis) is drawn on the lower-screen bitmap (bottom screen in the 3D build; the 3D top
   screen stays dark) for 30 frames with a fade-in. A, START or touch skips it. Headless DeSmuME: logo at frame 40, title

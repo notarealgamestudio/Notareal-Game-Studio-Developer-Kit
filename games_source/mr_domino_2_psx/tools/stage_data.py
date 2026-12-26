@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""Build src/stages.h for Mr. Domino 2 from stages/stage*.json (S1 stage JSON pipeline).
+"""Validate stages/stage*.json and write src/stages.h (switch tables, floor tiles, scenery, stage table).
 
-    python3 tools/stage_data.py           rewrite src/stages.h
-    python3 tools/stage_data.py --check   exit 1 when src/stages.h is not up to date (used by the host test)
-
-Each stages/stageNN.json holds one stage: card text, loop (read by tools/make_track.py), CD asset file names,
-prop indices, supply, trick switches, floor tiles (1..NTILE, the NTILE cap), the intruder, optional static scenery
-(world x, y, z, model index, angle in degrees, variant) and the 10 rivals + 8 rank thresholds.  The generator validates every field,
-then writes the C tables STAGES[NSTAGE], STn_GAD, STn_TILE, STn_SCEN, OBS, RANK_THR, RIVAL_SCORE, RIVAL_NAME and
-RANKWORD.  Add a stage: copy a stageNN.json, edit it, run make_track.py and stage_data.py, and add its assets to
-export_assets.py / iso.xml.
+A stage is either one course (loop/tricks/tiles/intruder at the top level) or several parts played in order
+(stage 6: "parts": [{loop, tricks, tiles, intruder}, ...]).  Each part has its own course (tracks.h), its own
+switches, floor tiles and intruder; a part may also list "branches": alternate routes that leave the main loop
+at a fork and rejoin it later (see tools/make_track.py).  Switches and floor tiles of a branch sit in the part's
+tables with a route number (0 = main loop, 1.. = branch 1..), and br_t holds the branch track and fork/join.
+The stage table links its parts and keeps part 0 in the old flat fields.
 """
 import glob, json, os, re, sys
 
@@ -17,7 +14,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 STAGES_DIR = os.path.join(ROOT, "stages")
 OUT = os.path.join(ROOT, "src", "stages.h")
+sys.path.insert(0, HERE)
+import make_track
 MAXGAD = 12
+MAXBR = 4
 NTILE = 32
 N_RANKS = 8
 N_RIVALS = 10
@@ -50,11 +50,169 @@ def load(path):
         if not isinstance(s, str) or not ASSET_RE.match(s):
             fail("%s must be an 8.3 uppercase CD file name (optional FOLDER\\ prefix): %r" % (what, s))
 
+    def check_loop(lp, what):
+        if not isinstance(lp, dict) or lp.get("kind") not in ("rounded_rect", "waypoints"):
+            fail("%s loop.kind must be rounded_rect or waypoints" % what)
+        if lp["kind"] == "rounded_rect":
+            r = lp.get("rect")
+            if not (isinstance(r, list) and len(r) == 4 and all(isint(v) for v in r)) or not isint(lp.get("r")) or lp["r"] <= 0:
+                fail("%s rounded_rect loop needs rect [x0, z0, x1, z1] and a positive radius r" % what)
+            if not isint(lp.get("start_x", 0)):
+                fail("%s loop.start_x must be an integer" % what)
+        else:
+            pts = lp.get("points")
+            if not (isinstance(pts, list) and len(pts) >= 3):
+                fail("%s waypoints loop needs at least three [x, z] points" % what)
+            for i, q in enumerate(pts):
+                if not (isinstance(q, list) and len(q) == 2 and all(isint(v) for v in q)):
+                    fail("%s loop point %d must be [x, z] integers" % (what, i + 1))
+            if "fillet" in lp and not (isint(lp["fillet"]) and lp["fillet"] >= 0):
+                fail("%s loop.fillet must be a non-negative integer" % what)
+        if "rotate_to" in lp and not (isinstance(lp["rotate_to"], list) and len(lp["rotate_to"]) == 2 and all(isint(v) for v in lp["rotate_to"])):
+            fail("%s loop.rotate_to must be [x, z] integers" % what)
+        if "lane" in lp and not (isint(lp["lane"]) and 0 < lp["lane"] <= 380):
+            fail("%s loop.lane must be 1..380" % what)
+        h = lp.get("heights", {"mode": "none"})
+        hk = h.get("mode") if isinstance(h, dict) else None
+        if hk == "knots":
+            ks = h.get("knots")
+            if not (isinstance(ks, list) and len(ks) >= 2 and all(isinstance(q, list) and len(q) == 2 and all(isint(v) for v in q) for q in ks)):
+                fail("%s heights.knots must be [[s, y], ...]" % what)
+        elif hk == "list":
+            if not (isinstance(h.get("values"), list) and all(isint(v) for v in h["values"])):
+                fail("%s heights.values must be a list of integers" % what)
+        elif hk == "const":
+            if not isint(h.get("y")):
+                fail("%s heights.y must be an integer" % what)
+        elif hk != "none":
+            fail("%s heights.mode must be none, knots, list or const" % what)
+
+    def check_part(p, tag):
+        def pfail(msg):
+            fail("%s: %s" % (tag, msg) if tag else msg)
+
+        for k in ("loop", "tricks", "tiles", "intruder"):
+            if k not in p:
+                pfail("missing field %r" % k)
+        check_loop(p["loop"], tag)
+        names = set()
+
+        def check_tricks(tr, what, allow_empty):
+            if not isinstance(tr, list) or (not allow_empty and len(tr) < 1) or len(tr) > MAXGAD:
+                pfail("%s must list %s1..%d switches" % (what, "" if not allow_empty else "", MAXGAD))
+            for i, t in enumerate(tr):
+                tg = "%s %d" % (what, i + 1)
+                if not isinstance(t, dict):
+                    pfail("%s is not an object" % tg)
+                text(tg + " name", t.get("name"), 16)
+                if t["name"] in names:
+                    pfail("%s name %r is used twice" % (tg, t["name"]))
+                names.add(t["name"])
+                for k in ("s", "lat", "prop"):
+                    if not isint(t.get(k)):
+                        pfail("%s.%s must be an integer" % (tg, k))
+                if t["prop"] < 0 or t["prop"] > 255:
+                    pfail("%s.prop must be 0..255" % tg)
+                if not isint(t.get("refund")) or not (0 <= t["refund"] <= 255):
+                    pfail("%s.refund must be 0..255 dominoes" % tg)
+                if not isinstance(t.get("required"), bool):
+                    pfail("%s.required must be true or false" % tg)
+            return sum(1 for t in tr if t["required"])
+
+        def check_tiles(tl, what, allow_empty):
+            if not isinstance(tl, list) or (not allow_empty and len(tl) < 1) or len(tl) > NTILE:
+                pfail("%s must list 1..%d floor tiles" % (what, NTILE))
+            for i, t in enumerate(tl):
+                tg = "%s %d" % (what, i + 1)
+                if not isinstance(t, dict) or t.get("kind") not in TILE_KINDS:
+                    pfail("%s.kind must be one of %s" % (tg, ", ".join(TILE_KINDS)))
+                for k in ("s", "lat"):
+                    if not isint(t.get(k)):
+                        pfail("%s.%s must be an integer" % (tg, k))
+            return sum(1 for t in tl if t["kind"] == "hint")
+
+        tr = p["tricks"]; tl = p["tiles"]
+        need = check_tricks(tr, "trick", False)
+        hints = check_tiles(tl, "tile", False)
+        ob = p["intruder"]
+        for k in ("lo", "hi", "lat"):
+            if not isinstance(ob, dict) or not isint(ob.get(k)):
+                pfail("intruder.%s must be an integer" % k)
+        if ob["hi"] <= ob["lo"]:
+            pfail("intruder.hi must be greater than intruder.lo")
+        if (ob["hi"] - ob["lo"]) % 100 != 0:
+            pfail("intruder.hi - intruder.lo must be a multiple of 100 (100-unit waypoints)")
+        brs = p.get("branches", [])
+        if not isinstance(brs, list) or len(brs) > MAXBR:
+            pfail("branches must list 0..%d branches" % MAXBR)
+        # main geometry (also checks trick/tile s and the intruder against the loop length)
+        main_pts, _ = make_track.build(path, p)
+        all_tricks = [dict(t, _route=0) for t in tr]
+        all_tiles = [dict(t, _route=0) for t in tl]
+        br_out = []
+        for k, br in enumerate(brs):
+            btag = "branch %d" % (k + 1)
+            if not isinstance(br, dict):
+                pfail("%s is not an object" % btag)
+            pts = br.get("points")
+            if not (isinstance(pts, list) and len(pts) >= 2):
+                pfail("%s needs points [[x, z], ...] from the fork to the join" % btag)
+            for i, q in enumerate(pts):
+                if not (isinstance(q, list) and len(q) == 2 and all(isint(v) for v in q)):
+                    pfail("%s point %d must be [x, z] integers" % (btag, i + 1))
+            if br.get("side") not in (1, -1):
+                pfail("%s.side must be 1 (left lane) or -1 (right lane)" % btag)
+            if "fillet" in br and not (isint(br["fillet"]) and br["fillet"] >= 0):
+                pfail("%s.fillet must be a non-negative integer" % btag)
+            check_loop_heights_only(br, btag)
+            btr = br.get("tricks", []); btl = br.get("tiles", [])
+            need += check_tricks(btr, btag + " trick", True)
+            hints += check_tiles(btl, btag + " tile", True)
+            if len(all_tricks) + len(btr) > MAXGAD:
+                pfail("the part has more than %d switches (main + branches)" % MAXGAD)
+            if len(all_tiles) + len(btl) > NTILE:
+                pfail("the part has more than %d floor tiles (main + branches)" % NTILE)
+            try:
+                info = make_track.build_branch(main_pts, br, "%s: %s" % (os.path.basename(path), btag))
+            except ValueError as e:
+                fail(str(e))
+            br_out.append({"_fork_s": info["fork_s"], "_join_s": info["join_s"], "_side": br["side"],
+                           "_gad0": len(all_tricks), "_ngad": len(btr),
+                           "_tile0": len(all_tiles), "_ntile": len(btl), "_ty": info["y"] is not None})
+            all_tricks += [dict(t, _route=k + 1) for t in btr]
+            all_tiles += [dict(t, _route=k + 1) for t in btl]
+        if need == 0:
+            pfail("at least one trick must be required to clear the stage")
+        if hints > 1:
+            pfail("at most one hint tile a part")
+        if len(all_tricks) > MAXGAD:
+            pfail("the part has more than %d switches" % MAXGAD)
+        p["_tricks"] = all_tricks
+        p["_tiles"] = all_tiles
+        p["_br"] = br_out
+        p["_need"] = need
+
+    def check_loop_heights_only(br, btag):
+        h = br.get("heights", {"mode": "none"})
+        hk = h.get("mode") if isinstance(h, dict) else None
+        if hk == "knots":
+            ks = h.get("knots")
+            if not (isinstance(ks, list) and len(ks) >= 2 and all(isinstance(q, list) and len(q) == 2 and all(isint(v) for v in q) for q in ks)):
+                fail("%s: heights.knots must be [[s, y], ...]" % btag)
+        elif hk == "list":
+            if not (isinstance(h.get("values"), list) and all(isint(v) for v in h["values"])):
+                fail("%s: heights.values must be a list of integers" % btag)
+        elif hk == "const":
+            if not isint(h.get("y")):
+                fail("%s: heights.y must be an integer" % btag)
+        elif hk != "none":
+            fail("%s: heights.mode must be none, knots, list or const" % btag)
+
     try:
         st = json.load(open(path))
     except Exception as e:
         fail("bad JSON: %s" % e)
-    for k in ("id", "title", "sub", "blurb", "track", "loop", "assets", "props", "supply", "tricks", "tiles", "intruder", "ranks", "rivals"):
+    for k in ("id", "title", "sub", "blurb", "track", "assets", "props", "supply", "ranks", "rivals"):
         if k not in st:
             fail("missing field %r" % k)
     if not isint(st["id"]) or st["id"] < 1:
@@ -67,35 +225,29 @@ def load(path):
         fail("blurb must be two lines")
     for i, line in enumerate(st["blurb"]):
         text("blurb line %d" % (i + 1), line, 50)
-    lp = st["loop"]
-    if not isinstance(lp, dict) or lp.get("kind") not in ("rounded_rect", "waypoints"):
-        fail("loop.kind must be rounded_rect or waypoints")
-    if lp["kind"] == "rounded_rect":
-        r = lp.get("rect")
-        if not (isinstance(r, list) and len(r) == 4 and all(isint(v) for v in r)) or not isint(lp.get("r")) or lp["r"] <= 0:
-            fail("rounded_rect loop needs rect [x0, z0, x1, z1] and a positive radius r")
-        if not isint(lp.get("start_x", 0)):
-            fail("loop.start_x must be an integer")
+    if "parts" in st:
+        for k in ("loop", "tricks", "tiles", "intruder", "branches"):
+            if k in st:
+                fail("%r must live inside parts when the stage has parts" % k)
+        parts = st["parts"]
+        if not (isinstance(parts, list) and 1 <= len(parts) <= 3):
+            fail("parts must list 1..3 parts")
+        for i, p in enumerate(parts):
+            if not isinstance(p, dict):
+                fail("part %d is not an object" % (i + 1))
+            check_part(p, "part %d" % (i + 1))
+        st["_parts"] = parts
+        st["loop"], st["tricks"], st["tiles"], st["intruder"] = (parts[0][k] for k in ("loop", "tricks", "tiles", "intruder"))
     else:
-        pts = lp.get("points")
-        if not (isinstance(pts, list) and len(pts) >= 3 and all(isinstance(p, list) and len(p) == 2 for p in pts)):
-            fail("waypoints loop needs at least 3 [x, z] points")
-    if "rotate_to" in lp and not (isinstance(lp["rotate_to"], list) and len(lp["rotate_to"]) == 2):
-        fail("loop.rotate_to must be [x, z]")
-    if "lane" in lp and not (isint(lp["lane"]) and 0 < lp["lane"] <= 380):
-        fail("loop.lane (the half width Dom can steer to either side of the centre line) must be 1..380")
-    if "fillet" in lp and not (isint(lp["fillet"]) and 0 < lp["fillet"] <= 2000):
-        fail("loop.fillet (corner radius in world units, waypoint loops only) must be 1..2000")
-    h = lp.get("heights", {"mode": "none"})
-    if not isinstance(h, dict) or h.get("mode") not in ("none", "knots", "list", "const"):
-        fail("loop.heights.mode must be none, knots, list or const")
-    if h["mode"] == "knots" and not (isinstance(h.get("knots"), list) and len(h["knots"]) >= 2):
-        fail("heights.knots needs at least two [s, y] entries")
-    if h["mode"] == "list" and not (isinstance(h.get("values"), list) and h["values"]):
-        fail("heights.values must be a non-empty list")
-    if h["mode"] == "const" and not isint(h.get("y")):
-        fail("heights.y must be an integer")
+        for k in ("loop", "tricks", "tiles", "intruder"):
+            if k not in st:
+                fail("missing field %r" % k)
+        check_part(st, "")
+        st["_parts"] = [st]
+    st["_need"] = st["_parts"][0]["_need"]
     a = st["assets"]
+    if not isinstance(a, dict):
+        fail("assets must be an object")
     for k in ("floor", "props", "tex", "y256", "y256_x", "char_x", "char_y", "char_tp", "pal"):
         if k not in a:
             fail("assets.%s is missing" % k)
@@ -115,50 +267,6 @@ def load(path):
         fail("prop indices cannot be negative")
     if not isint(st["supply"]) or not (1 <= st["supply"] <= 255):
         fail("supply must be 1..255 dominoes")
-    tr = st["tricks"]
-    if not (isinstance(tr, list) and 1 <= len(tr) <= MAXGAD):
-        fail("tricks must list 1..%d switches" % MAXGAD)
-    names = set()
-    for i, t in enumerate(tr):
-        tag = "trick %d" % (i + 1)
-        if not isinstance(t, dict):
-            fail("%s is not an object" % tag)
-        text(tag + " name", t.get("name"), 16)
-        if t["name"] in names:
-            fail("%s name %r is used twice" % (tag, t["name"]))
-        names.add(t["name"])
-        for k in ("s", "lat", "prop"):
-            if not isint(t.get(k)):
-                fail("%s.%s must be an integer" % (tag, k))
-        if t["prop"] < 0 or t["prop"] > 255:
-            fail("%s.prop must be 0..255" % tag)
-        if not isint(t.get("refund")) or not (0 <= t["refund"] <= 255):
-            fail("%s.refund must be 0..255 dominoes" % tag)
-        if not isinstance(t.get("required"), bool):
-            fail("%s.required must be true or false" % tag)
-    need = sum(1 for t in tr if t["required"])
-    if need == 0:
-        fail("at least one trick must be required to clear the stage")
-    tl = st["tiles"]
-    if not (isinstance(tl, list) and 1 <= len(tl) <= NTILE):
-        fail("tiles must list 1..%d floor tiles" % NTILE)
-    for i, t in enumerate(tl):
-        tag = "tile %d" % (i + 1)
-        if not isinstance(t, dict) or t.get("kind") not in TILE_KINDS:
-            fail("%s.kind must be one of %s" % (tag, ", ".join(TILE_KINDS)))
-        for k in ("s", "lat"):
-            if not isint(t.get(k)):
-                fail("%s.%s must be an integer" % (tag, k))
-    if sum(1 for t in tl if t["kind"] == "hint") > 1:
-        fail("at most one hint tile a stage")
-    ob = st["intruder"]
-    for k in ("lo", "hi", "lat"):
-        if not isinstance(ob, dict) or not isint(ob.get(k)):
-            fail("intruder.%s must be an integer" % k)
-    if ob["hi"] <= ob["lo"]:
-        fail("intruder.hi must be greater than intruder.lo")
-    if (ob["hi"] - ob["lo"]) % 100 != 0:
-        fail("intruder.hi - intruder.lo must be a multiple of 100 (100-unit waypoints)")
     sc = st.get("scenery", [])
     if not isinstance(sc, list) or len(sc) > 128:
         fail("scenery must be a list of at most 128 static props")
@@ -192,8 +300,15 @@ def load(path):
             fail("rival %d score must be a non-negative integer" % (i + 1))
     if any(rv[i]["score"] < rv[i + 1]["score"] for i in range(N_RIVALS - 1)):
         fail("rival scores must be in descending order")
-    st["_need"] = need
     return st
+
+
+def track_name(st, j):
+    return st["track"] if len(st["_parts"]) == 1 else st["track"] + chr(65 + j)
+
+
+def branch_name(st, j, k):
+    return track_name(st, j) + "B" + str(k)
 
 
 def emit(stages):
@@ -203,6 +318,7 @@ def emit(stages):
     A("#define NR_STAGES_H")
     A("#define NSTAGE %d" % len(stages))
     A("#define MAXGAD %d" % MAXGAD)
+    A("#define MAXBR %d" % MAXBR)
     A("#define NTILE %d" % NTILE)
     A("")
     A("/* the ROM's rank names (0x80073440) and its %d x %d score thresholds (0x800734C4), from the stage JSON */" % (len(stages), N_RANKS))
@@ -220,9 +336,8 @@ def emit(stages):
     for st in stages:
         A("    {%s}," % ", ".join(str(r["score"]) for r in st["rivals"]))
     A("};")
-    A("/* the course intruder (the original's \"jama\" obstacle): one per stage: patrol ends lo..hi on the course")
-    A(" * (100-unit waypoints), lane lat */")
-    A("typedef struct { int lo, hi, lat; } obs_def_t;")
+    A("/* the course intruder (the original's \"jama\" obstacle), part 0 of each stage: patrol ends lo..hi on the")
+    A(" * course (100-unit waypoints), lane lat.  Multi-part stages keep the patrol of every part in part_t.obs. */")
     A("static const obs_def_t OBS[NSTAGE] = {")
     A("    " + ",\n    ".join("{%d, %d, %d}" % (st["intruder"]["lo"], st["intruder"]["hi"], st["intruder"]["lat"]) for st in stages))
     A("};")
@@ -240,21 +355,48 @@ def emit(stages):
             A("static const scen_t ST%d_SCEN[] = {" % n)
             A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
             A("};")
-        rows = ["{%s, %d, %d, %d, %d, %d}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0) for t in st["tricks"]]
-        A("static const gad_t ST%d_GAD[] = {" % n)
-        A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
-        A("};")
-        rows = ["{%d, %d, %s}" % (t["s"], t["lat"], TILE_KINDS[t["kind"]]) for t in st["tiles"]]
-        A("static const tile_t ST%d_TILE[%d] = {" % (n, len(st["tiles"])))
-        A("    " + ",\n    ".join(", ".join(rows[j:j + 3]) for j in range(0, len(rows), 3)))
+        for j, part in enumerate(st["_parts"]):
+            rows = ["{%s, %d, %d, %d, %d, %d, %d}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"]) for t in part["_tricks"]]
+            A("static const gad_t ST%dP%d_GAD[] = {" % (n, j))
+            A("    " + ",\n    ".join(", ".join(rows[k:k + 2]) for k in range(0, len(rows), 2)))
+            A("};")
+            rows = ["{%d, %d, %s, %d}" % (t["s"], t["lat"], TILE_KINDS[t["kind"]], t["_route"]) for t in part["_tiles"]]
+            A("static const tile_t ST%dP%d_TILE[%d] = {" % (n, j, len(part["_tiles"])))
+            A("    " + ",\n    ".join(", ".join(rows[k:k + 3]) for k in range(0, len(rows), 3)))
+            A("};")
+            for k, b in enumerate(part["_br"]):
+                bn = branch_name(st, j, k)
+                ty = bn + "_Y" if b["_ty"] else "0"
+                A("static const br_t ST%dP%d_BR%d[1] = {" % (n, j, k))
+                A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %d, %d, %d, %d, %d, %d, %d }," % (
+                    bn, bn, bn, ty, bn, bn, b["_fork_s"], b["_join_s"], b["_side"],
+                    b["_gad0"], b["_ngad"], b["_tile0"], b["_ntile"]))
+                A("};")
+            if part["_br"]:
+                A("static const br_t ST%dP%d_BR[%d] = {" % (n, j, len(part["_br"])))
+                A("    " + ", ".join("ST%dP%d_BR%d[0]" % (n, j, k) for k in range(len(part["_br"]))))
+                A("};")
+        parts = st["_parts"]
+        A("static const part_t ST%d_PARTS[%d] = {" % (n, len(parts)))
+        for j, part in enumerate(parts):
+            tr = track_name(st, j)
+            ty = "0" if part["loop"].get("heights", {"mode": "none"})["mode"] == "none" else tr + "_Y"
+            lane = part["loop"].get("lane", 380)
+            ob = part["intruder"]
+            brp = ("ST%dP%d_BR" % (n, j)) if part["_br"] else "0"
+            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d }," % (
+                tr, tr, tr, ty, tr, tr, n, j, n, j, len(part["_tricks"]), len(part["_tiles"]), part["_need"], lane,
+                ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"])))
         A("};")
     A("")
-    A("/* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches */")
+    A("/* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches; the first part")
+    A(" * also sits in the flat fields, the parts table holds every part in play order */")
     A("static const stage_t STAGES[NSTAGE] = {")
     for i, st in enumerate(stages):
         n = i + 1
-        a = st["assets"]; p = st["props"]; tr = st["track"]
+        a = st["assets"]; p = st["props"]; tr = track_name(st, 0)
         ty = "0" if st["loop"].get("heights", {"mode": "none"})["mode"] == "none" else tr + "_Y"
+        p0 = st["_parts"][0]
         if "\\" in a["floor"] and i > 0 and "\\" not in stages[i - 1]["assets"]["floor"]:
             A("    /* stages %d-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */" % n)
         A("    { %s, %s," % (cs(st["title"]), cs(st["sub"])))
@@ -263,7 +405,9 @@ def emit(stages):
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
         lane = st["loop"].get("lane", 380)
-        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d }," % (n, n, len(st["tricks"]), len(st["tiles"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc), lane))
+        A("      ST%dP0_GAD, ST%dP0_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, ST%d_PARTS, %d }," % (
+            n, n, len(p0["_tricks"]), len(p0["_tiles"]), p0["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"],
+            ("ST%d_SCEN" % n) if sc else "0", len(sc), lane, n, len(st["_parts"])))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"
@@ -289,12 +433,14 @@ def main():
         if old != out:
             print("src/stages.h is out of date: run python3 tools/stage_data.py")
             sys.exit(1)
-        print("stages.h matches %d stage JSON files (%d switches, %d optional)" % (
-            len(stages), sum(len(s["tricks"]) for s in stages), sum(len(s["tricks"]) - s["_need"] for s in stages)))
+        print("stages.h matches %d stage JSON files (%d parts, %d switches, %d optional)" % (
+            len(stages), sum(len(s["_parts"]) for s in stages), sum(len(s["_parts"][0]["_tricks"]) for s in stages),
+            sum(len(s["_parts"][0]["_tricks"]) - s["_parts"][0]["_need"] for s in stages)))
         return
     open(OUT, "w").write(out)
-    print("wrote src/stages.h: %d stages, switches %s, need %s" % (
-        len(stages), "/".join(str(len(s["tricks"])) for s in stages), "/".join(str(s["_need"]) for s in stages)))
+    print("wrote src/stages.h: %d stages, switches %s, need %s, parts %s" % (
+        len(stages), "/".join(str(len(s["_parts"][0]["_tricks"])) for s in stages), "/".join(str(s["_parts"][0]["_need"]) for s in stages),
+        "/".join(str(len(s["_parts"])) for s in stages)))
 
 
 if __name__ == "__main__":

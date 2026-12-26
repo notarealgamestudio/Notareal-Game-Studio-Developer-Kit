@@ -1,4 +1,4 @@
-// Friendship Bracelets DS visual effects (toon shading, ink outlines, shadow volumes, fog, env mapping,
+// Friendship Bracelets DS visual effects (toon shading, ink outlines, cast shadows, fog, env mapping,
 // 2D/3D sandwiching, HDMA shimmer, capture blur, dual-screen panorama). See fx.c for details.
 #ifndef FB_FX_H
 #define FB_FX_H
@@ -28,8 +28,8 @@ void fx_shimmer(int enable, int frame, int yscroll);  // BG1 glint overlay + per
 void fx_particles(int count, int frame);              // OBJ sparkles / petals drifting over the 3D view
 void fx_edge_colors(int frame);                       // animate the 8 entry edge colour table
 void fx_env_sphere(float x, float y, float z, float rad, int spin);  // chrome sphere (world metres)
-void fx_shadow_person(float x, float z, float hw, float h);          // 1-bit stencil shadow volume (call in shadow pass)
-void fx_shadow_box(float x, float z, float hw, float h, float ex, float ey, float ez);
+void fx_shadow_person(float x, float z, float hw, float h);          // cast shadow on the ground
+void fx_shadow_box(float x, float z, float hw, float h, float ex, float ey, float ez, float gy);
 void fx_beacon(float x, float y, float z, int frame);  // glowing prompt marker (uses FX_ID_PROMPT)
 int fx_capture_active(void);
 void fx_capture_begin(u16 stage_col);

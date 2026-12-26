@@ -1,6 +1,6 @@
 # CONVENIENCE STORE DS - Notareal Game Studio (DS)
 
-Current 26 December build (WP-7.168, NOTAREAL boot logo + in-game save, on top of WP-7.167 hardware 3D and WP-7.166 art polish): 646,768 B, md5 `b398680f0f9d61c60c37f1ba1592a493`.
+Current 26 December build (WP-7.172, NOTAREAL boot logo + in-game save, on top of WP-7.167 hardware 3D and WP-7.166 art polish): 646,768 B, md5 `b398680f0f9d61c60c37f1ba1592a493`.
 Engine `ds/engine/storeds` (BlocksDS, DS 3D hardware top screen + mode-5 256x192 bitmap bottom screen, ARM9 `-marm`, kit ARM7 sound/touch mailbox).
 
 A new Nintendo DS game built from the **Convenience Store 64** engine core and its Lakewood, WA world, driven by the **complete
@@ -47,7 +47,7 @@ engine with libnds GL, the same technique as the ICW open world, at the full nat
   got extra 3D pieces too. The room camera now looks into the open-front room as a cutaway (no opaque ceiling slab), so
   the back wall, windows and all furniture are visible.
 
-## Boot logo and in-game save (26 December, WP-7.168)
+## Boot logo and in-game save (26 December, WP-7.172)
 - **Boot logo.** The ROM opens on the shared NOTAREAL GAME STUDIO mark (`data/studio_logop.bin`, the same 49,664 B
   256x192 image as Friendship Bracelets and North Memphis), drawn on the lower screen with a short fade-in for 30 frames;
   the 3D top screen stays dark. A, START or touch skips it at once. In headless DeSmuME the title's first frame is at

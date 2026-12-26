@@ -3,6 +3,11 @@
 The owner sent the ROM so the wrestling part of our game can copy real numbers from a finished DS wrestling game.
 This note records the harness, the measured numbers, the addresses, and plainly what is not measured yet.
 
+**Second pass, 26 December 2026:** the whole NitroFS (7,709 files), the 17 ARM9 overlays and all 2,074 `.abca` clip
+headers are decoded in `CODE_AND_ANIM.md`. That note also corrects two points in this one: clip length is now known
+(the `J.AC` header, cross-checked against `BCAQ` in every file) and `.mpf` / `.apf` are 3D model and attribute
+packages, not move tables.
+
 **The ROM is copyrighted game data. It stays outside the repository** (this machine: `/tmp/wr/b.bin`). No ROM, no
 extracted asset and no game table goes into a commit.
 

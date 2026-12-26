@@ -169,7 +169,7 @@ typedef struct {
     Motion mo; int mstate;   // motion layer (render-side follow-through)
     float base;        // vertical offset (negative = on the arena floor)
     int run, combo, fin_ready, rake, fin, facedown, wantpin;
-    int cn, mv, fdmg, chit;   // strike-chain step, grapple direction, move damage override, chain hits landed
+    int cn, mv, fdmg, chit, hit_done;   // strike-chain step, grapple direction, move damage override, chain hits landed, blow already landed
     int pairmv;               // the two-man move in progress: 0 slam, 1 DDT, 2 neckbreaker, 3 belly suplex, 4 chokeslam
     int sell;                 // which way the last blow was taken: 0 a shot to the head, 1 to the body, 2 a heavy hit
     int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
@@ -203,7 +203,7 @@ static void turn_to(W *a, float yaw, float rate)
     if (d < -rate) d = -rate;
     a->yaw = wrap180(a->yaw + d);
 }
-static void set_state(W *a, int s, int dur) { a->state = s; a->t = 0; a->dur = dur; }
+static void set_state(W *a, int s, int dur) { a->state = s; a->t = 0; a->dur = dur; a->hit_done = 0; }
 static int standing(const W *a) { return a->state == S_IDLE || a->state == S_STRIKE || a->state == S_TAUNT || a->state == S_HIT || a->state == S_KICK || a->state == S_LARIAT || a->state == S_CHAIN || a->state == S_BLOCK || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
 static int attacking(const W *a) { return a->state == S_STRIKE || a->state == S_CHAIN || a->state == S_KICK || a->state == S_LARIAT || a->state == S_DROP || a->state == S_BOOT || a->state == S_SPEAR || a->state == S_SWING; }
 static int in_dir;   // direction held when a button is pressed: 0 none, 1 up, 2 down, 3 left, 4 right
@@ -218,7 +218,17 @@ static const WrestleMove *wmv(int type, int input)
 }
 static int wdur(const WrestleMove *m) { return m ? m->frames : 20; }
 static int whit(const WrestleMove *m) { return m && m->hit ? m->hit : wdur(m) / 2; }
+/* TNA Impact DS strike hit window (docs/research/tna2010/CODE_AND_ANIM.md): a strike record's fields[15..16] hold the
+ * frames in which the blow can land (AttackJabLeftHigh_03 13..17, AttackSideSnapKick_01 16..21, AttackChop_01 25..31);
+ * the game tests the hit every frame of that window and lands it once. The median width of the 130 strike records is
+ * 8 frames, so a strike now stays live for HIT_WIN frames from its hit frame instead of one frame. */
+#define HIT_WIN 8
+static int in_hitwin(int t, int hit) { return t >= hit && t <= hit + HIT_WIN; }
 static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
+#define PAIR_TAIL 14     // frames the giver of a two-man move stays in it after it lands (SvR 2010: giver clip median 20 frames, taker 121)
+#define DOWN_BASE 130    // taker's floor time after a two-man move (TNA Impact DS: lying idle 75 frames + get-up 55 = 130)
+#define TOPR_DUR 130     // top-rope dive: climb, pose, fly, land at TOPR_HIT, then 70 frames down (TNA AerialCrossBody clip 60 frames)
+#define TOPR_HIT 60      // frame of the dive when it lands on the downed rival
 #define SUB_TAP 150      // frames a hold can be kept before the ref calls for the bell
 #define SUB_ESCAPE 60    // escape meter the defender has to fill by mashing
 #define SUB_MASH 6       // what one press of A or B is worth
@@ -250,9 +260,9 @@ static void place_def(W *a, W *d, float dist, float side, float yaw_off)
 }
 
 // The attacker's pose, the victim's pose, and where the victim stands, for every two-man move.
-static void pair_frame(W *att, W *def)
+static void pair_frame(W *att, W *def, int t)
 {
-    int mv = att->pairmv, t = att->t;
+    int mv = att->pairmv;
     Pose pa = P_KNEEL, pd = P_LYING;
     float dist = 0.55f, side = 0;
     if (mv == 0) {                                       // body slam: lift him across the chest and drop him
@@ -408,7 +418,8 @@ static void pair_frame(W *att, W *def)
     }
     att->pose = pa;
     def->pose = pd;
-    place_def(att, def, dist, side, 180);
+    // once the giver has left the move the taker sells the rest where he is, not carried by the giver's position
+    if (att->state == S_FIN_A || att->state == S_SUPLEX_A) place_def(att, def, dist, side, 180);
 }
 
 // The three submission holds: the man in the hold is put where the hold puts him, and both bodies sell it.
@@ -973,7 +984,7 @@ static void try_taunt(W *a)
         W *o = rival;
         if (o && o->state == S_DOWN && dist(a, o) > 1.8f && dist(a, o) < 5.4f) {
             a->yaw = face_to(a, o);
-            set_state(a, S_TOPR, 170);
+            set_state(a, S_TOPR, TOPR_DUR);
             banner_text("TOP ROPE!", RGB15(31, 31, 31));
             return;
         }
@@ -996,10 +1007,8 @@ static void update_w(W *a, W *d, int idx)
         static const int fr[5] = { 0, 10, 18, 26, 40 };   // stance, cock the arm, land it, hold the extension, recover
         const Pose *ps[5] = { &P_STANCE, &P_WIND, &P_PUNCH, &P_PUNCH, &P_STANCE };
         keys(&a->pose, a->t, 5, fr, ps);
-        if (a->t == 18) {
-            if (a->rake && dist(a, d) < 1.25f && standing(d)) banner(12);
-            land_hit(a, d, a->rake ? 9 : 5 + (rand() & 3), 0, 0);
-        }
+        if (a->t == 18 && a->rake && dist(a, d) < 1.25f && standing(d)) banner(12);
+        if (in_hitwin(a->t, 18) && !a->hit_done && land_hit(a, d, a->rake ? 9 : 5 + (rand() & 3), 0, 0)) a->hit_done = 1;
         if (a->t >= a->dur) { if (a->combo) { set_state(a, S_KICK, 46); a->combo = 0; } else set_state(a, S_IDLE, 0); }
         break;
     }
@@ -1007,7 +1016,7 @@ static void update_w(W *a, W *d, int idx)
         static const int fr[5] = { 0, 12, 18, 28, 46 };   // knee up, foot snaps out, hold, recover
         const Pose *ps[5] = { &P_STANCE, &P_KICKW, &P_KICK, &P_KICK, &P_STANCE };
         keys(&a->pose, a->t, 5, fr, ps);
-        if (a->t == 18) land_hit(a, d, 9, 0, 1);
+        if (in_hitwin(a->t, 18) && !a->hit_done && land_hit(a, d, 9, 0, 1)) a->hit_done = 1;
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -1018,7 +1027,7 @@ static void update_w(W *a, W *d, int idx)
         const Pose *ps[5] = { &P_STANCE, &P_LARIATW, &P_LARIAT, &P_LARIAT, &P_STANCE };
         keys(&a->pose, a->t, 5, fr, ps);
         if (a->t < hit) { float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.04f; a->z += fz * 0.04f; }
-        if (a->t == hit) land_hit(a, d, m->dmg, 1, 2);
+        if (in_hitwin(a->t, hit) && !a->hit_done && land_hit(a, d, m->dmg, 1, 2)) a->hit_done = 1;
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -1026,9 +1035,10 @@ static void update_w(W *a, W *d, int idx)
         static const int fr[4] = { 0, 8, 16, 34 };
         const Pose *ps[4] = { &P_STANCE, &P_SWINGW, &P_SWING, &P_STANCE };
         keys(&a->pose, a->t, 4, fr, ps);
-        if (a->t == 16) {
+        if (in_hitwin(a->t, 16) && !a->hit_done) {
             int kind = a->wep;
             if (land_hit(a, d, 13, 1, 2)) {
+                a->hit_done = 1;
                 motion_hit(&a->mo, 0.8f);
                 d->bleed = 1;                                        // the first blow draws blood
                 if (++a->wep_hits >= WEP_HITS) {
@@ -1047,7 +1057,8 @@ static void update_w(W *a, W *d, int idx)
         const Pose *ps[4] = { &P_STANCE, &P_BOOTW, &P_BOOT, &P_STANCE };
         keys(&a->pose, a->t, 4, fr, ps);
         if (a->t < hit && dist(a, d) > 0.9f) { a->x += sinf(a->yaw / 57.2958f) * 0.04f; a->z += cosf(a->yaw / 57.2958f) * 0.04f; }
-        if (a->t == hit) { land_hit(a, d, m->dmg, 1, 2); motion_hit(&a->mo, 0.5f); }
+        if (a->t == hit) motion_hit(&a->mo, 0.5f);
+        if (in_hitwin(a->t, hit) && !a->hit_done && land_hit(a, d, m->dmg, 1, 2)) a->hit_done = 1;
         if (a->t >= a->dur) set_state(a, S_IDLE, 0);
         break;
     }
@@ -1058,7 +1069,8 @@ static void update_w(W *a, W *d, int idx)
         const Pose *ps[4] = { &P_STANCE, &P_SPEARW, &P_SPEAR, &P_SPEAR };
         keys(&a->pose, a->t, 4, fr, ps);
         if (a->t >= dur * 9 / 100 && a->t < hit) { a->x += sinf(a->yaw / 57.2958f) * 0.12f; a->z += cosf(a->yaw / 57.2958f) * 0.12f; }
-        if (a->t == hit) { a->chit = land_hit(a, d, m->dmg, 1, 2); motion_hit(&a->mo, 0.9f); if (a->chit) banner_text("SPEAR!", RGB15(31, 26, 10)); }
+        if (a->t == hit) motion_hit(&a->mo, 0.9f);
+        if (in_hitwin(a->t, hit) && !a->hit_done) { a->chit = land_hit(a, d, m->dmg, 1, 2); if (a->chit) { a->hit_done = 1; banner_text("SPEAR!", RGB15(31, 26, 10)); } }
         if (a->t >= a->dur) {
             if (a->chit) set_state(a, S_IDLE, 0);
             else { a->pose = P_LYINGFD; a->facedown = 1; set_state(a, S_GETUP, 70); motion_fall(&a->mo, 0.3f, 1.2f); }   // missed: he hits the mat
@@ -1085,12 +1097,12 @@ static void update_w(W *a, W *d, int idx)
             float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f); a->x += fx * 0.045f; a->z += fz * 0.045f;
         }
         if (a->t < hit) a->yaw = wrap180(a->yaw + wrap180(face_to(a, d) - a->yaw) * 0.25f);
-        if (a->t == hit) {
+        if (a->t == hit) motion_hit(&a->mo, 0.2f + 0.1f * c);
+        if (in_hitwin(a->t, hit) && !a->hit_done) {
             if (land_hit(a, d, m->dmg, c == 3, c == 2 ? 1 : c == 3 ? 2 : 0)) {
-                a->chit++;
+                a->hit_done = 1; a->chit++;
                 if (c == 3 && a->chit == 4) { banner_text("4-HIT COMBO!", RGB15(31, 26, 10)); hurt(d, 4); gain(a, 8); }
             }
-            motion_hit(&a->mo, 0.2f + 0.1f * c);
         }
         if (a->t >= a->dur) {
             if (a->combo && c < 3) { a->combo = 0; a->cn = c + 1; set_state(a, S_CHAIN, wdur(wmv(WM_STRIKE, c + 1))); }
@@ -1171,29 +1183,35 @@ static void update_w(W *a, W *d, int idx)
     case S_FIN_A: case S_FIN_D: case S_SUPLEX_A: case S_SUPLEX_D: {
         int att_side = (a->state == S_FIN_A || a->state == S_SUPLEX_A);
         W *att = att_side ? a : d, *def = att_side ? d : a;
-        if (att == def || (!att_side && att->state != S_FIN_A && att->state != S_SUPLEX_A)) {
+        int mv = att->pairmv;
+        int hit = (mv == 0) ? 80 : (mv == 4) ? 88 : 46;      // the frame the man on the move lands it
+        /* SvR 2010 gives a two-man move two clips: the giver's is short (median 20 frames) and the taker's is long
+         * (median 117). So the giver is free a short beat after it lands while the taker sells the rest of the bump
+         * from his own timer. Forehead Tap plays out to the cover instead. */
+        int tail = (a->state == S_FIN_A && a->fin == 3) ? a->dur : hit + PAIR_TAIL;
+        if (att == def || def->pairmv != mv || (!att_side && att->state != S_FIN_A && att->state != S_SUPLEX_A && att->state != S_IDLE && att->state != S_GETUP)) {
             set_state(a, S_GETUP, 70);                  // the other half is gone: stand up
             break;
         }
-        pair_frame(att, def);
+        pair_frame(att, def, a->t);
         if (att_side) {
-            int mv = a->pairmv;
-            int impact = (mv == 0 && a->t == 80) || ((mv == 1 || mv == 2 || mv == 3 || mv == 5) && a->t == 46) || (mv == 4 && a->t == 88);
-            if (impact) {
+            if (a->t == hit) {
                 int dmg = a->fdmg ? a->fdmg : (mv == 5 ? 16 : 28);   // signature finishers keep their own damage
                 hurt(def, dmg);
                 thud(3);
                 motion_fall(&def->mo, 0.35f, 1.2f);
             }
             if (a->t >= a->dur) {
-                if (a->state == S_SUPLEX_A) { set_state(a, S_GETUP, 70); a->pose = P_STANCE; }
-                else if (a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
-                else { set_state(a, S_GETUP, 70); a->pose = P_KNEEL; }
+                if (a->state == S_FIN_A && a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
+                else set_state(a, S_IDLE, 0);
+            } else if (a->t >= tail) {
+                if (mv == 1 || mv == 2) { a->pose = P_LYING; a->facedown = 0; set_state(a, S_GETUP, 70); }   // he went down with him
+                else set_state(a, S_IDLE, 0);           // the giver is up, free to move
             }
         } else if (a->t >= a->dur) {
             a->pose = a->pairmv == 1 ? P_LYINGFD : P_LYING;
             a->facedown = (a->pairmv == 1);
-            set_state(a, S_DOWN, 240 + (100 - a->health));
+            set_state(a, S_DOWN, DOWN_BASE + (100 - a->health));
         }
         break;
     }
@@ -1309,24 +1327,24 @@ static void update_w(W *a, W *d, int idx)
         }
         break;
     }
-    case S_TOPR: {                                        // top-rope dive: climb (TNA: ~60-95 frames), pose, fly, land
+    case S_TOPR: {                                        // top-rope dive: climb 28, pose 12, fly 20, land at TOPR_HIT 60 (TNA AerialCrossBody clip 60 frames)
         const float TOP = 1.55f;
-        if (a->t < 44) {
-            float k = a->t / 44.0f; a->base = TOP * k;
-            Pose p = P_CLIMB; p.sh[(a->t / 11) & 1] += 30; p.hip[(a->t / 11) & 1] += 25;
+        if (a->t < 28) {
+            float k = a->t / 28.0f; a->base = TOP * k;
+            Pose p = P_CLIMB; p.sh[(a->t / 7) & 1] += 30; p.hip[(a->t / 7) & 1] += 25;
             pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-        } else if (a->t < 74) {
+        } else if (a->t < 40) {
             a->base = TOP; a->yaw = face_to(a, d);
             Pose p = P_TAUNT; p.py = 0.0f; pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-            if (a->t == 56) sfx(SFX_CROWD);
+            if (a->t == 32) sfx(SFX_CROWD);
             a->ox = a->x; a->oz = a->z; a->tx = d->x; a->tz = d->z;
-        } else if (a->t < 98) {
-            float k = (a->t - 74) / 24.0f;
+        } else if (a->t < TOPR_HIT) {
+            float k = (a->t - 40) / (float)(TOPR_HIT - 40);
             a->x = a->ox + (a->tx - a->ox) * k; a->z = a->oz + (a->tz - a->oz) * k;
             a->base = TOP * (1 - k * k) * 0.8f + 0.05f;
             a->yaw = face_to(a, d);
             Pose q = P_SPEAR; q.py = 0.1f; pose_lerp(&a->pose, &a->pose, &q, 0.5f);
-        } else if (a->t == 98) {
+        } else if (a->t == TOPR_HIT) {
             a->base = 0;
             if (dist(a, d) < 1.3f && (d->state == S_DOWN || !standing(d) || d->state == S_HIT)) {
                 hurt(d, 20); gain(a, 14); gain(d, 6); thud(3); motion_hit(&d->mo, 1.0f); motion_hit(&a->mo, 0.8f);

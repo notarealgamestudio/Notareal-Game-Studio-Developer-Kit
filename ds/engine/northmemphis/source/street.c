@@ -1030,7 +1030,7 @@ void street_map_draw(u16 *fb, int d)
         if (d == st_district && ms_target(&tx, &tz, &on_exit)) {
             int x = 128 + (int)(tx * 2.6f), y = 96 + (int)(tz * 1.6f);
             if (x < 8) x = 8; if (x > 248) x = 248; if (y < 44) y = 44; if (y > 150) y = 150;
-            u16 col = ((frame >> 4) & 1) ? RGB15(31, 30, 18) : RGB15(31, 18, 4);
+            u16 col = ((frame >> 5) & 1) ? RGB15(31, 30, 18) : RGB15(31, 18, 4);
             fill_rect(fb, x - 3, y - 1, x + 4, y, col); fill_rect(fb, x - 3, y + 1, x + 4, y + 2, col);
             fill_rect(fb, x - 1, y - 3, x, y + 4, col); fill_rect(fb, x + 1, y - 3, x + 2, y + 4, col);
         }

@@ -80,9 +80,13 @@ what is built and what is still open).
   frames), 15 = goal (the original's lap end: stop, fade, restart at the start cell; a marker in our rules),
   all measured from the original's frame trace; the 8 overlay anchors are the camera rail, not tiles.
   `overlay_dis.py` also decodes
-  STAGE02..06.BIN (`--check` OK for all six: switches, floor boards, tile cells, props, actors, start, lane
-  grid); their headers differ (scores only for stages 1, 3, 4; STAGE05 has no header stubs; STAGE06 tile values
-  6/7/8 are not decoded), the board origins are measured for stage 1 only, and the actors are animated prop ids,
+  STAGE02..06.BIN (`--check` OK for all six: switches, floor boards, tile cells, props, actors, starts, lane
+  grids; `--grid` prints lane nodes with `next`/`branch`); their headers differ (scores only for stages 1, 3,
+  4; STAGE05 has no header score stubs; STAGE06 tile values 6/7/8 are not decoded). STAGE06 holds three
+  sub-stages: three start calls (maps 0, 10, 20), three settings blocks and three lane grids (15, 4 and 16
+  nodes; 6, 4 and 7 anchors). Overlay Y is Y-down (world y = -overlay y) for lane nodes, props, anchors and
+  starts. Board origins are measured for stage 1 only (`BOARD_ORIGINS`); another stage derives the origin of
+  each start board from its start cell (`X0 = x - 100*col`, `Z0 = z + 100*row`). The actors are animated prop ids,
   not the obstacle. The obstacle (jama) code in STAGE01 is a task of 4 slots (speed 370, shown position 0x800d61a8);
   measured in the original: it walks 1950..2150 in 100-unit legs of 7 steps (one step every 2 frames, 100 units
   in 14 frames), holds 16 frames at 2050 and at 1950, and moves only while the walker's board cell is within

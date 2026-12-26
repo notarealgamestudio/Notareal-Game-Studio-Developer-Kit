@@ -96,29 +96,57 @@ static void begin(int ch, int spd) {
 /* another stage's data in the same run (stage 2 carries all five tile kinds; stage 1's tiles are its decoded original ones) */
 static void stage_data(int n) { load_stage(n); reset_level(); }
 /* a player for the original's rules: lays a line that ends on the next open trick switch, steers onto the
- * switch's lane to set it, goes for a recover tile when stamina is low, keeps off the reset tiles, and steers
- * into the first standing domino's lane to bump it after a full lap. */
+ * switch's lane to set it, goes for a recover tile when stamina is low, keeps off the reset tiles, steers into a
+ * branch that still holds an open switch, and steers into the first standing domino's lane to bump it after a lap. */
 static unsigned short bot_pad(void) {
-    int ps = wrap_s(PS), tgt = 0, lay = 0, recover = 0, avoid = 0;
     if (state != ST_RUN) return 0;
-    if (stam < 4000) {                               /* recover tile: the next unused one, a little ahead */
+    int r = route, ps = cur_s(PS), tgt = 0, lay = 0, recover = 0, avoid = 0, take = 0;
+    if (stam < 4000) {                               /* recover tile on this route: the next unused one, a little ahead */
         int best = 1800;
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
-            int ds = sdiff(tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
+        for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == r && tiles[i].kind == TK_RECOVER && !tiles[i].used) {
+            int ds = sdiff_r(r, tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
         }
     }
     if (!recover) {                                  /* keep off the reset tiles */
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RESET) {
-            int ds = sdiff(tiles[i].s, ps);
+        for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == r && tiles[i].kind == TK_RESET) {
+            int ds = sdiff_r(r, tiles[i].s, ps);
             if (ds >= 0 && ds < 380 && plat - tiles[i].lat < 110 && tiles[i].lat - plat < 110) { tgt = tiles[i].lat >= 0 ? -150 : 150; avoid = 1; }
         }
     }
-    if (!recover && !avoid) {
-        int best = 950;                              /* lay the last stretch of line before an open switch */
-        for (int g = 0; g < STAGES[stage].ngad; g++) if (!gad[g].armed && !gad[g].fired) {
-            int ds = sdiff(gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; lay = 1; }
+    if (!recover && !avoid && r == 0) {              /* a branch with an open switch: steer to its side before the fork */
+        int lm = cp->lane > 120 ? cp->lane - 40 : cp->lane;
+        for (int k = 0; k < cp->nbr; k++) {
+            const br_t *b = &cp->br[k]; int open = 0;
+            for (int g = b->gad0; g < b->gad0 + b->ngad; g++) if (!gad[g].armed && !gad[g].fired) open = 1;
+            if (!open) continue;
+            int ds = b->fork_s - ps; if (ds < 0) ds += cp->len;
+            if (ds < 900) { tgt = b->side * lm; take = 1; }
         }
-        if (!lay && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
+    }
+    if (!recover && !avoid && !take) {
+        int best = 1500, found = 0;                  /* steer to an open switch on this route, lay the last stretch before it */
+        for (int g = 0; g < cp->ngad; g++) if (gad[g].route == r && !gad[g].armed && !gad[g].fired) {
+            int ds = sdiff_r(r, gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; found = 1; lay = ds < 950; }
+        }
+        if (!lay) {                                  /* a domino may land just past the switch; keep laying for that */
+            for (int g = 0; g < cp->ngad; g++) if (gad[g].route == r && !gad[g].armed && !gad[g].fired) {
+                int ds = sdiff_r(r, gad[g].s, ps); if (ds <= 0 && ds > -70) { lay = 1; tgt = gad[g].lat; found = 1; }
+            }
+        }
+        if (!found && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
+    }
+    if (!recover && !avoid && !take && r == 0) {     /* not this branch: keep the lane off its side at a fork */
+        int lm = cp->lane > 120 ? cp->lane - 40 : cp->lane;
+        for (int k = 0; k < cp->nbr; k++) {
+            const br_t *b = &cp->br[k];
+            int ds = b->fork_s - ps; if (ds < 0) ds += cp->len;
+            if (ds >= 700 || tgt * b->side <= 0) continue;
+            int before = 0;                          /* an open main switch lies before the fork: take it first */
+            for (int g = 0; g < cp->ngad; g++) if (gad[g].route == 0 && !gad[g].armed && !gad[g].fired) {
+                int dg = sdiff_r(0, gad[g].s, ps); if (dg >= 0 && dg < ds) before = 1;
+            }
+            if (!before) tgt = -b->side * (lm / 2);
+        }
     }
     unsigned short held = lay ? PAD_CROSS : 0;
     if (plat < tgt - 6) held |= PAD_LEFT; else if (plat > tgt + 6) held |= PAD_RIGHT;
@@ -571,9 +599,9 @@ int main(int argc, char **argv) {
         step(0, 190);
         chk(state == ST_RUN && supply == 150, "stage 4 reaches the run with 150 dominoes");
         chk(nprop == 165 && STAGES[stage].floor[0] == 'S', "stage 4 loads its floor tiles and props through the disc path");
-        f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        f = 0; while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 3, "firing all the tricks of stage 4 clears the park");
-        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and two optional ones fired, every line down");
+        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and four optional ones fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 4 adds four stages");
         step(0, 70);
@@ -609,15 +637,89 @@ int main(int argc, char **argv) {
         chk(state == ST_COUNT, "the stage 6 card starts the countdown");
         step(0, 190);
         chk(state == ST_RUN && supply == 170, "stage 6 reaches the run with 170 dominoes");
+        f = 0; while (f < 20000 && part == 0 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RUN && part == 1 && STAGES[5].nparts == 3, "clearing the sewer part of stage 6 moves on to the street part");
+        chk(cp == &STAGES[5].parts[1] && cp->ngad == 4 && cp->ntile == 1 && req_done == 0, "the street part loads its own four tricks, one drag tile and a fresh required count");
+        f = 0; while (f < 20000 && part == 1 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RUN && part == 2 && cp == &STAGES[5].parts[2], "clearing the street part of stage 6 moves on to the rooftop part");
+        chk(py > 2700 && cp->ngad == 4 && cp->ntile == 8, "the stage 6 rooftop part runs at the town's roof level (2800) with its eight tiles");
         f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 5, "firing all the tricks of stage 6 gives ALL STAGES CLEAR");
-        chk(req_done == STAGES[5].need && ndom == 0, "stage 6 clears with all four tricks fired and every line down");
-        chk(py > 1000, "the stage 6 runner runs on the town's rooftop level (1185)");
+        chk(req_done == STAGES[5].parts[2].need && tricks == 11 && ndom == 0, "stage 6 clears with all eleven tricks fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 6 adds all six stages");
         step(0, 70);
         press(PAD_START);
         chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total for the ranking and returns to the title");
+    }
+
+    /* ---- 13b. real fork and branch choice: stage 4's two decoded alternate routes and stage 6's sewer tail / rooftop inner route ---- */
+    {
+        int f, bx, bz, ba, mx, mz, ma;
+        const part_t *p4 = &STAGES[3].parts[0], *s6a = &STAGES[5].parts[0], *s6c = &STAGES[5].parts[2];
+        chk(p4->nbr == 2 && s6a->nbr == 1 && STAGES[5].parts[1].nbr == 0 && s6c->nbr == 1,
+            "stage 4 has two branches (park corner cut, raised deck loop) and stage 6 has sewer and rooftop branches");
+        chk(p4->br[0].fork_s == 1056 && p4->br[0].join_s == 2816 && p4->br[0].len == 1760
+            && p4->br[1].fork_s == 10912 && p4->br[1].join_s == 22848 && p4->br[1].len == 7936,
+            "the stage 4 branches leave at decoded nodes 1 and 22 and rejoin at nodes 8 and 40");
+        chk(s6a->br[0].fork_s == 1440 && s6a->br[0].join_s == 3296 && s6a->br[0].len == 8000
+            && s6c->br[0].fork_s == 1792 && s6c->br[0].join_s == 6880 && s6c->br[0].len == 4288,
+            "the stage 6 sewer tail (fork node 2, join node 5) and rooftop inner route (node 10 to node 11) match the decoded lane grids");
+        chk(p4->ngad == 9 && p4->gad[7].route == 1 && !strcmp(p4->gad[7].name, "KITE FLY")
+            && p4->gad[8].route == 2 && !strcmp(p4->gad[8].name, "FIRE HYDRANT")
+            && p4->gad[5].route == 0 && p4->gad[6].route == 0,
+            "stage 4's KITE FLY and FIRE HYDRANT switches sit on the decoded alternate routes; the main switches stay on the main loop");
+        chk(s6c->gad[0].route == 0 && s6c->gad[1].route == 0 && s6c->gad[2].route == 1 && !strcmp(s6c->gad[2].name, "LAUNDRY LINE")
+            && s6c->gad[3].route == 1 && !strcmp(s6c->gad[3].name, "SKYLIGHT") && s6c->ngad == 4 && s6c->need == 4,
+            "stage 6 rooftop keeps two switches on the main ring and two on the elevated inner route");
+        /* stage 4: steering away from the first branch keeps the main loop */
+        stage_data(3); state = ST_RUN; timer = 0;
+        { const br_t *b0 = &p4->br[0];
+          unsigned short away = b0->side > 0 ? PAD_RIGHT : PAD_LEFT, toward = b0->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          f = 0; while (f < 3000 && state == ST_RUN && cur_s(PS) < b0->fork_s + 160) { step(away, 1); f++; }
+          chk(route == 0 && cur_s(PS) > b0->fork_s, "steering off the branch side at a stage 4 fork stays on the main loop");
+          /* ... and steering to the branch side takes it */
+          stage_data(3); state = ST_RUN; timer = 0;
+          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(toward, 1); f++; }
+          chk(route == 1 && cur_s(PS) > 0 && cur_s(PS) < b0->len, "steering to the branch side at the stage 4 fork takes the park corner-cut branch");
+          track_pos_r(1, 400, 0, &bx, &bz, &ba); track_pos_r(0, b0->fork_s + 400, 0, &mx, &mz, &ma);
+          chk((bx - mx) * (bx - mx) + (bz - mz) * (bz - mz) > 100, "the branch course is a real alternate route, apart from the main line");
+          f = 0; while (f < 3000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          chk(route == 0 && sdiff_r(0, cur_s(PS), b0->join_s) >= 0 && sdiff_r(0, cur_s(PS), b0->join_s) < 400,
+              "the park branch rejoins the main loop at its join");
+          /* the second branch (raised deck loop) has its own fork and join */
+          stage_data(3); state = ST_RUN; timer = 0;
+          { const br_t *b1 = &p4->br[1];
+            unsigned short to1 = b1->side > 0 ? PAD_LEFT : PAD_RIGHT;
+            f = 0; while (f < 5000 && state == ST_RUN && route != 2) { step(to1, 1); f++; }
+            chk(route == 2 && cur_s(PS) >= 0 && cur_s(PS) < b1->len, "the stage 4 raised deck loop is taken at its own fork");
+            f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+            chk(route == 0 && sdiff_r(0, cur_s(PS), b1->join_s) >= 0 && sdiff_r(0, cur_s(PS), b1->join_s) < 400,
+                "the raised deck loop rejoins the main loop at its join");
+          }
+        }
+        /* stage 6 sewer: the tail branch at fork 2 */
+        { stage_data(5); state = ST_RUN; timer = 0;
+          const br_t *sb = &s6a->br[0];
+          unsigned short to = sb->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
+          chk(route == 1 && cur_s(PS) > 0, "the stage 6 sewer fork takes the tail branch when Dom steers to its side");
+          f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          chk(route == 0 && sdiff_r(0, cur_s(PS), sb->join_s) >= 0 && sdiff_r(0, cur_s(PS), sb->join_s) < 400,
+              "the sewer tail rejoins the main ring at its join");
+        }
+        /* stage 6 rooftop: the elevated inner route (fork 10, join 11) */
+        { load_stage(5); part = 2; start_part(); state = ST_RUN; timer = 0;
+          const br_t *rb = &s6c->br[0];
+          unsigned short to = rb->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          f = 0; while (f < 3000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
+          chk(route == 1 && cur_s(PS) > 0, "the stage 6 rooftop fork takes the elevated inner route");
+          f = 0; while (f < 3000 && state == ST_RUN && route == 1 && cur_s(PS) < 1800) { step(0, 1); f++; }
+          chk(route == 1 && py > 2950, "the rooftop branch climbs the decoded inner roof deck (above 2950)");
+          f = 0; while (f < 4000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
+          chk(route == 0 && sdiff_r(0, cur_s(PS), rb->join_s) >= 0 && sdiff_r(0, cur_s(PS), rb->join_s) < 400,
+              "the rooftop branch rejoins the main ring at its join");
+        }
     }
 
     /* ---- 14. FAST clears stage 1 in fewer frames than SLOW, and the fast run scores the speed points ---- */
@@ -682,15 +784,19 @@ int main(int argc, char **argv) {
         chk(STAGES[0].ngad == 5 && STAGES[0].need == 5, "stage 1 has the original's five required tricks");
         chk(STAGES[1].ngad == 7 && STAGES[1].need == 7, "stage 2 has seven required tricks");
         chk(STAGES[2].ngad == 5 && STAGES[2].need == 5, "stage 3 has five required tricks");
-        chk(STAGES[3].ngad == 7 && STAGES[3].need == 5, "stage 4 has five required tricks and two optional switches");
+        chk(STAGES[3].ngad == 9 && STAGES[3].need == 5, "stage 4 has five required tricks and four optional switches");
         chk(STAGES[4].ngad == 10 && STAGES[4].need == 8, "stage 5 has eight required tricks and two optional switches");
-        chk(STAGES[5].ngad == 4 && STAGES[5].need == 4, "stage 6 needs its four rooftop tricks");
+        chk(STAGES[5].nparts == 3 && STAGES[5].parts[0].ngad == 3 && STAGES[5].parts[1].ngad == 4 && STAGES[5].parts[2].ngad == 4
+            && STAGES[5].parts[0].need == 3 && STAGES[5].parts[1].need == 4 && STAGES[5].parts[2].need == 4,
+            "stage 6 plays three parts (sewer, street, rooftop) with 3+4+4 tricks");
         chk(strcmp(STAGES[1].name, "SHOP TILL YOU DROP") == 0, "stage 2 carries the original's title");
         chk(strcmp(STAGES[0].gad[1].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
             "every switch has its own name");
         chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1200 && RIVAL_SCORE[4][0] == 18000, "the rival tables hold the ROM's default scores");
         chk(!strcmp(RIVAL_NAME[0][0], "DOMINO") && !strcmp(RIVAL_NAME[3][9], "CHAIN") && !strcmp(RIVAL_NAME[5][9], "CHAIN"), "the rival names come from the stage JSON, one row a stage");
-        chk(!strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") && STAGES[3].gad[1].required == 0 && STAGES[3].gad[2].required == 1, "the generated switch tables keep their names and required flags");
+        chk(!strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") && STAGES[3].gad[2].required == 1 && STAGES[3].gad[6].required == 1 && STAGES[3].gad[4].required == 0
+            && STAGES[3].gad[7].route == 1 && !strcmp(STAGES[3].gad[7].name, "KITE FLY") && STAGES[3].gad[8].route == 2 && !strcmp(STAGES[3].gad[8].name, "FIRE HYDRANT"),
+            "the generated switch tables keep their names, required flags and alternate-route switches");
         chk(rank_for(0, 999) == -1 && rank_for(0, 1000) == 0 && rank_for(0, 1800) == 1, "stage 1 starts at 1000 (TOWN) and 1800 (CITY)");
         { int ok = 1; for (int s = 0; s < NSTAGE; s++) { if (rank_for(s, RANK_THR[s][0] - 1) != -1) ok = 0;
             for (int r = 0; r < 8; r++) if (rank_for(s, RANK_THR[s][r]) != r) ok = 0; if (rank_for(s, 99999) != 7) ok = 0; }
@@ -734,7 +840,7 @@ int main(int argc, char **argv) {
         chk(ndom == 1, "a single domino is laid at the start");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat;
         step(PAD_SQUARE, 1);
-        chk(ndom == 2 && hint_at(dom[1].s, dom[1].lat) == hi, "the second domino stands on the hint tile, far ahead");
+        chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, "the second domino stands on the hint tile, far ahead");
         ps16 = 300 << 4; plat = dom[0].lat;
         while (f < 2500 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");

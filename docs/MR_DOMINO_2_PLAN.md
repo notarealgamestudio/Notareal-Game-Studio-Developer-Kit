@@ -942,3 +942,86 @@ music or movie files):
   `stage_data.py --check` OK.
 - Not verified: the tiles on screen (no PSX build run), the meaning of `0x3ff4`/`0x3ffc` (read as chain points),
   whether 3/14/15 are the manual's Reset/Recover/Hint tiles, STAGE06 tile values 6/7/8.
+
+## 35. 2026-12-26 — Stage 4 and stage 6 overlay re-decode from the owner's disc (deep dive follow-up)
+
+- The owner sent the original US disc (`No One Can Stop Mr. Domino (USA) (Track 1).bin`, 220 MB, from
+  Google Drive) after the stage 4/6 deep dive. `STAGE04.BIN` and `STAGE06.BIN` are re-decoded with
+  `tools/overlay_dis.py` (owner-disc files stay out of git; the dumps are in `build_assets_local/`).
+- `tools/overlay_dis.py`: new `starts()` (all start calls), `grids()` (all settings blocks + lane grids +
+  anchors), `--grid`; `report()` carries `starts` and `grids`; duplicate calls of the same start/settings block
+  (stage 4 calls them twice/three times from re-used init paths) are merged; `check()` checks every grid and
+  every start. Board cell -> world is stage-aware: stage 1 uses the measured `BOARD_ORIGINS`, any other stage
+  derives the origin of each start board from its start cell (`X0 = x - 100*col`, `Z0 = z + 100*row`); the
+  old code applied stage 1 origins to equal map numbers of stages 4/6 (wrong `world` points, now gone).
+  Overlay Y is Y-down for lane nodes, anchors, props and starts (world y = -overlay y).
+- Stage 4 decoded: 81 lane nodes, one main 38-node cycle following `next`, 7 fork nodes (1, 18, 22, 42, 51,
+  62, 69). The big branch at 18 drops to overlay y -450 (world +450, raised deck), runs through 20-22-69-70-75
+  and rejoins at 48, or continues 24..29-30..40-0 (whole south-west outer loop); 42 has a west bypass
+  44-76..80-51; 1 and 62 have equal-length corner variants; 51/69 link to the outer loop. 9 switches with
+  score stubs in table order: (5,1,0) 100, (5,11,1) 110, (8,2,2) 120, (10,12,16) 130, (2,1,2) 150,
+  (11,21,2) 170, (12,2,1) 200, (3,7,1) 250, (14,20,0) 300 (tile 9/10/18/25/0/26/36/35/40). Start
+  (-3150,0,850) map 4 (1,30) gives board 4 origin (-3250, 3850).
+- Stage 6 decoded: 3 sub-stages in play order, each with a start, settings block and lane grid:
+  6-1 sewer start (950,1000,-450) overlay = world (950,-1000,-450) map 0 (2,11), grid 15 nodes / 6 anchors,
+  fork 2 to tail 9..14; 6-2 street start (-850,0,-1350) map 10 (8,2), grid 4 nodes / 4 anchors (square
+  +-1400); 6-3 rooftop start (-50,-2800,-950) overlay = world (-50,2800,-950) map 20 (12,2), grid 16 nodes /
+  7 anchors, forks 3 and 10. 11 switches 3+4+4 by part (maps 1-3, 10-13, 21-23). 11 tile cells: kind 8 x2 on
+  board 4 (sewer tail), kind 14 x1 on board 12 (street), kind 6 x7 on boards 20-23 and kind 7 x1 on board 23
+  (rooftop). (Earlier note "12 cells, 6/7/8 only" was wrong.)
+- `tools/stage_map.py --lanes <overlay_json>` draws the real lane grid over the floor map (white node, orange
+  fork, cyan `next`, magenta `branch`, green start; stage 6 one grid per layer). New maps:
+  `shots/domino_stage4_lane_map.png`, `shots/domino_stage6_lane_{sewer,street,rooftop}.png`.
+- `docs/MR_DOMINO_STAGES_4_6_DEEP_DIVE.md` updated with the re-decoded facts and corrected stage 4 height
+  shares (low channel world y -50..-40 ~13 %, path ~49 %, raised terrace ~15 %, upper deck y 400..450 ~13 %).
+- Checks: `node ds/tests/test_domino2.js` 324 pass 0 fail (runs `overlay_dis.py --selftest`);
+  `overlay_dis.py --selftest` OK; `--check` OK for STAGE01..06.BIN from the disc; `stage_data.py --check`,
+  `make_track.py --check` OK. No engine code changed. Open: which 4 stage 4 switches are optional, board
+  origins for non-start maps, tile kinds 6/7/8 handlers.
+
+## 36. 2026-12-26 — Multi-part stages and the real stage 4 / stage 6 courses in the game
+
+- Correction to section 35: following `next` from stage 4 node 0 is an 11-node lead-in into the 29-node
+  inner cycle 12..67->12 (not a closed 38-node cycle). Fork 18 branch 20 gives the closed outer lap:
+  0..11-12..18-20-21-22-24..40->0 (37 nodes), which is the lap the real start (-3150,850) lies on.
+- Engine: `part_t` + `stage_t.parts/nparts`; `cp` is the part in play; `start_part()` resets the part's line,
+  switches and tiles; `chain_end()` on a cleared part advances to the next part and keeps score, stock and
+  stamina, with the final part showing ST_RESULT. HUD shows `STAGE 6-1` etc. `stage_data.py` / `make_track.py`
+  accept `"parts"` (tracks `T6A/B/C`), legacy flat fields still hold part 0.
+- Stage 4 JSON: outer-lap waypoints with fillet 380 (radius must exceed the 225 lane or inner-lane points
+  fold back), decoded raised-deck height list (0..448), 9 tricks 5 required + 4 optional, 10 tiles.
+- Stage 6 JSON: `parts` sewer (13 nodes, y -1000..-950, 3 switches, 2 recover), street (square, 4 switches,
+  1 drag), rooftop (9-node ring, y 2800, 4 switches, 7 speed tiles + 1 hint); 11 switches 3+4+4 all required.
+- Checks: host test 327 pass 0 fail; tools --check OK. Not verified on PSX/emulator; board origins for
+  non-start maps and tile kinds 6/7/8 handlers still open.
+
+## 37. 2026-12-26 — Real fork and branch choice in the course engine (stage 4 and stage 6 alternate routes)
+
+- Engine: `br_t` branches in `part_t`; route state (`route`, `phase0`, `fork_us`); `cur_s()`, `track_at_r()`,
+  `track_pos_r()`, `track_y_r()`, `ground_y_r()`, `wrap_r()`, `sdiff_r()` make every track lookup route aware.
+  A branch is an open course from `fork_s` to `join_s` on the main loop; the player picks it at the fork by
+  steering to its side (`side` +1 left, -1 right; `FORK_SIDE` 50 units). At the branch end the main phase is
+  set from the join, so the lap continues without a jump. Switches and floor tiles carry a `route` number
+  (0 main, k+1 branch k); dominoes store their route; the intruder and its patrol stay on the main loop; the
+  cutscene camera and painter use each switch/tile's own route.
+- Stage 4 JSON: two decoded branches from the graph: PARK CORNER CUT (fork node 1, branch 5-6-7 -> join node 8,
+  1760 units) with optional KITE FLY (s 900, route 1), and RAISED DECK LOOP (fork node 22, branch
+  23-69-70-75-48-49-50-51-53-54-55 -> join node 40, 7936 units, decoded heights 450/300/0) with optional
+  FIRE HYDRANT (s 3500, route 2). Main loop keeps 7 switches (5 required, 2 optional). Required flags for
+  BENCH SLIDE (optional) and BALLOON POP (required) swapped so a clear needs the last main switch and the
+  bot fires all 9 tricks. Main tiles stay on the main loop.
+- Stage 6 JSON: sewer main loop is now the decoded 9-node ring (7264 units, nodes 0..8) with the south tail
+  as branch SEWER TAIL (fork node 3, branch 9-10-11-12-13-14 -> join node 5, 8000 units, world y -950); its 3
+  switches and 2 recover tiles sit on the main ring outside the skipped stretch; intruder 3600..6000. Street
+  has no fork (4 nodes). Rooftop keeps the outer ring (7776 units) and adds branch ROOFTOP INNER (fork node
+  10/0, branch 3-5-6-7-8-9 -> join node 11, 4288 units, decoded heights 2800..3300); 2 switches stay on the
+  main ring (TV AERIAL, WATER TOWER) and 2 move to the branch (LAUNDRY LINE, SKYLIGHT), still 4 required.
+- Tools: `make_track.py` accepts `"branches"` (open track `TnBk_*`, `FORK_S`, `JOIN_S`, fillet_open,
+  resample_open); `stage_data.py` validates branches (points, side, heights, own tricks/tiles, totals) and
+  emits `br_t` tables and route-tagged switches/tiles; `tracks.h`/`stages.h` regenerated.
+- Tests: host bot tracks the route, keys off branch switches and avoids a fork side it does not want. New
+  host checks: branch counts and fork/join/len values against the decoded lane grids, route tags of the
+  branch switches, steering off the side stays on the main loop, steering to the side enters the stage 4
+  corner cut and raised deck loop, the stage 6 sewer tail and rooftop inner route (climbing above 2950 at
+  the roof deck), alternate course is apart from the main line, and every branch rejoins at its join.
+  `node ds/tests/test_domino2.js` 343 pass 0 fail. Not verified on PSX/emulator; no disc rebuild here.

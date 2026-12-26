@@ -39,17 +39,24 @@ are `j common; addiu s1, zero, K` and K is that switch's score value.
 
 Stages 2-6 decode with the same helpers, but their headers and tables differ:
 
-    stage  header count  handler pointer table      switches (scores)       boards  props  actors  nodes/anchors  tile cells
-    1      5             5 score stubs              5 (100..250)            11      24     4       119 / 8        30 (1,2,3,14,15)
-    2      9             "GOODb" string, 7 pointers  7 (no score constants) 9       31     5       49 / 4         40 (1,2,3,14,15)
-    3      6             6 score stubs              5 (300,100,150,200,250) 11     38     4       22 / 10        6 (1,2)
-    4      7             9 score stubs              9 (100..300)           18      51     8       81 / 24        74 (1,2,3,14,15)
-    5      11            binary data, no stubs      10 (no scores)         20      33     9       104 / 55       0
-    6      12            pointer tables (functions) 11 (no scores)          24      34     11      15 / 6         12 (6,7,8)
+    stage  header count  handler pointer table      switches (scores)       boards  props  actors  starts grids nodes/anchors  tile cells
+    1      5             5 score stubs              5 (100..250)            11      24     4       1      1     119 / 8        30 (1,2,3,14,15)
+    2      9             "GOODb" string, 7 pointers  7 (no score constants) 9       31     5       1      1     49 / 4         40 (1,2,3,14,15)
+    3      6             6 score stubs              5 (300,100,150,200,250) 11     38     4       1      1     22 / 10        6 (1,2)
+    4      7             9 score stubs              9 (100..300)           18      51     8       1      1     81 / 24        74 (1,2,3,14,15)
+    5      11            binary data, 16 pointers 10 (no scores)         20      33     9       1      1     104 / 55       0
+    6      12            pointer tables (functions) 11 (no scores)          24      34     11      3      3     15+4+16 / 6  11 (6,7,14,8)
 
 The header count is not the switch count in stages 2-6.  STAGE05's start holds binary data, not strings and
-pointers.  STAGE06's tile cells hold the values 6, 7 and 8, which are not decoded.  The board cell -> world
-rule (BOARD_ORIGINS) is measured for STAGE01 only, so only stage 1 switches and tile cells get a `world` point.
+pointers.  STAGE06 is three sub-stages in one overlay: three start calls (maps 0, 10, 20), each with its own
+settings block and lane grid (6-1 sewer 15 nodes, 6-2 street 4 nodes, 6-3 rooftop 16 nodes; 6 anchors).  Its
+11 tile cells are kind 8 x2 on map 4 (6-1), kind 14 x1 on map 12 (6-2), kind 6 x7 and kind 7 x1 on maps
+20..23 (6-3).  Kinds 6, 7 and 8 appear in no other stage and their handlers are not decoded.
+
+The board cell -> world rule (world_x = X0 + 100*col, world_z = Z0 - 100*row) uses STAGE01's measured
+BOARD_ORIGINS table.  For any other stage the origin of a start board is derived from its start call
+(X0 = x - 100*col, Z0 = z + 100*row), so only maps that hold a start cell get a `world` point.  Overlay Y
+(lane nodes, props) is Y-down: a prop or lane point at overlay y has world height -y.
 
 Actors are not the obstacle: the 0x80019080 table lists animated prop ids (the render code at 0x8001f568 draws
 an id when byte 0 of its 20-byte entry in the 0x800b06c0 table is 1).  The obstacle ("jama") is a task in the
@@ -69,7 +76,7 @@ and its world point; --switches prints it too when the map is in BOARD_ORIGINS.
 `--check` verifies the decoded stage against itself and exits non-zero on a failure.  No capstone and no
 disc files in the repo are needed.
 """
-import json, os, struct, sys
+import json, os, re, struct, sys
 
 BASE = 0x800C2000
 EXE_HELPERS = {
@@ -99,9 +106,11 @@ BOARD_ORIGINS = {                # STAGE01 map -> (X0, Z0): world x of col 0's c
 }
 
 
-def cell_world(map_no, col, row):
-    """World (x, z) of a floor board cell centre, or None when the map's origin is not measured."""
-    o = BOARD_ORIGINS.get(map_no)
+def cell_world(map_no, col, row, origins=None):
+    """World (x, z) of a floor board cell centre, or None when the map's origin is not known.
+
+    origins maps board index -> (X0, Z0); the default is STAGE01's measured table."""
+    o = (BOARD_ORIGINS if origins is None else origins).get(map_no)
     if o is None:
         return None
     return o[0] + CELL * col, o[1] - CELL * row
@@ -142,9 +151,10 @@ def decode(w):
 
 
 class Overlay:
-    def __init__(self, data, base=BASE):
+    def __init__(self, data, base=BASE, stage=1):
         self.data = data
         self.base = base
+        self.stage = stage
         self.len = len(data)
         self.calls = []
         self._find_calls()
@@ -282,6 +292,19 @@ class Overlay:
     def table(self, va):
         return va - self.base if self.in_file(va) else None
 
+    def origins(self):
+        """Board origins: STAGE01's measured table, or the origin of each stage start board."""
+        if self.stage == 1:
+            return BOARD_ORIGINS
+        out = {}
+        for st in self.starts() or []:
+            if st["col"] is not None and st["row"] is not None and st["map"] is not None:
+                out[st["map"]] = (st["x"] - CELL * st["col"], st["z"] + CELL * st["row"])
+        return out
+
+    def cell_world(self, map_no, col, row):
+        return cell_world(map_no, col, row, self.origins())
+
     # ---- stage tables ----
     def switches(self):
         a = self.call(0x80017424)
@@ -296,7 +319,7 @@ class Overlay:
         for i in range(n):
             m, c, r, p = struct.unpack_from("<4h", self.data, tab + 8 * i)
             t = self.u16(tiles + 2 * i) if tiles is not None and tiles + 2 * i + 2 <= self.len else None
-            w = cell_world(m, c, r) if self.base == BASE else None
+            w = self.cell_world(m, c, r)
             d = {"index": i, "map": m, "col": c, "row": r, "tile": t,
                  "score": self.stub_score(stubs[i]) if i < len(stubs) else None}
             if w is not None:
@@ -339,10 +362,9 @@ class Overlay:
                     continue
                 col, row = k % b["w"], k // b["w"]
                 d = {"kind": kind, "map": b["index"], "col": col, "row": row}
-                if self.base == BASE:
-                    w = cell_world(b["index"], col, row)
-                    if w is not None:
-                        d["world"] = [w[0], w[1]]
+                w = self.cell_world(b["index"], col, row)
+                if w is not None:
+                    d["world"] = [w[0], w[1]]
                 out.append(d)
         return out
 
@@ -377,21 +399,30 @@ class Overlay:
             out.append({"x": x, "y": y, "z": z, "model": self.u16(it + 2 * i) if it is not None else None})
         return out
 
+    def starts(self):
+        """All start calls in call order: (x, y, z, map, col, row).  Stage 6 has one per sub-stage."""
+        out = []
+        for off, tgt, a in self.calls:
+            if tgt != 0x80014ec8:
+                continue
+            o = self.table(a["a0"])
+            if o is not None:
+                x, y, z, p = struct.unpack_from("<4h", self.data, o)
+            else:
+                st = a["stack"]
+                sp = a["a0"][1] if isinstance(a["a0"], tuple) and a["a0"][0] == "sp" else None
+                if sp is None or any(sp + 2 * k not in st for k in range(3)):
+                    continue
+                x, y, z = st[sp], st[sp + 2], st[sp + 4]
+            d = {"x": x, "y": y, "z": z,
+                 "map": a["a1"] if a["a1"] is not None else 0, "col": a["a2"], "row": a["a3"]}
+            if d not in out:                      # a stage re-uses its init path: same start, same call
+                out.append(d)
+        return out or None
+
     def start(self):
-        a = self.call(0x80014ec8)
-        if not a:
-            return None
-        o = self.table(a["a0"])
-        if o is not None:
-            x, y, z, p = struct.unpack_from("<4h", self.data, o)
-        else:
-            st = a["stack"]
-            sp = a["a0"][1] if isinstance(a["a0"], tuple) and a["a0"][0] == "sp" else None
-            if sp is None or any(sp + 2 * k not in st for k in range(3)):
-                return None
-            x, y, z = st[sp], st[sp + 2], st[sp + 4]
-        return {"x": x, "y": y, "z": z,
-                "map": a["a1"] if a["a1"] is not None else 0, "col": a["a2"], "row": a["a3"]}
+        s = self.starts()
+        return s[0] if s else None
 
     def settings(self):
         a = self.call(0x8002cc50)
@@ -404,10 +435,12 @@ class Overlay:
         return {"off": o, "start_node": f[0], "u2": f[1], "u4": f[2], "node_count": f[3], "u8": f[4],
                 "grid_off": o + 0x14}
 
-    def grid(self):
-        st = self.settings()
-        if not st or not st["node_count"] or st["grid_off"] + 24 * st["node_count"] > self.len:
-            return None, None
+    def _grid_one(self, a):
+        st = self.settings_of(a)
+        if st is None:
+            return None
+        if not st["node_count"] or st["grid_off"] + 24 * st["node_count"] > self.len:
+            return {"settings": st, "nodes": None, "anchors": None}
         nodes = []
         for i in range(st["node_count"]):
             f = struct.unpack_from("<12h", self.data, st["grid_off"] + 24 * i)
@@ -417,13 +450,48 @@ class Overlay:
         anchors = []
         for i in range(n_anchor):
             if ao + 24 * (i + 1) > self.len:
-                return nodes, None
+                anchors = None
+                break
             f = struct.unpack_from("<8h2H2h", self.data, ao + 24 * i)
-            a = dict(zip(("x", "y", "z", "w", "dx", "dy", "dz", "w2"), f[:8]))
-            a["k1"] = f[8] | (f[9] << 16)
-            a["scale"] = f[10]
-            anchors.append(a)
-        return nodes, anchors
+            a2 = dict(zip(("x", "y", "z", "w", "dx", "dy", "dz", "w2"), f[:8]))
+            a2["k1"] = f[8] | (f[9] << 16)
+            a2["scale"] = f[10]
+            anchors.append(a2)
+        return {"settings": st, "nodes": nodes, "anchors": anchors}
+
+    def settings_of(self, a):
+        o = self.table(a["a0"])
+        if o is None:
+            return None
+        f = struct.unpack_from("<8h", self.data, o)
+        return {"off": o, "start_node": f[0], "u2": f[1], "u4": f[2], "node_count": f[3], "u8": f[4],
+                "grid_off": o + 0x14}
+
+    def grids(self):
+        """All settings blocks with their lane grid and anchors.  Stage 6 has one per sub-stage."""
+        out = []
+        seen = set()
+        for off, tgt, a in self.calls:
+            if tgt != 0x8002cc50:
+                continue
+            g = self._grid_one(a)
+            if g is None:
+                continue
+            st = g["settings"]
+            key = (st["off"], st["node_count"], st["start_node"], st["u2"], st["u4"])
+            if key in seen:                       # the init path calls the same settings block again
+                continue
+            seen.add(key)
+            g["index"] = len(out)
+            g["call_off"] = off
+            out.append(g)
+        return out or None
+
+    def grid(self):
+        gs = self.grids()
+        if not gs:
+            return None, None
+        return gs[0]["nodes"], gs[0]["anchors"]
 
     def report(self, cells=False):
         h = self.header()
@@ -432,15 +500,22 @@ class Overlay:
         props = self.props()
         actors = self.actors()
         start = self.start()
+        starts = self.starts() or []
         nodes, anchors = self.grid()
+        grids = self.grids() or []
         out = {"base": hex(self.base), "size": self.len, "header": h,
-               "switches": sw, "start": start, "props": props, "actors": actors, "anchors": anchors,
-               "grid": {"count": len(nodes)} if nodes else None}
+               "switches": sw, "start": start, "starts": starts, "props": props, "actors": actors,
+               "anchors": anchors, "grid": {"count": len(nodes)} if nodes else None,
+               "grids": [{"index": g["index"], "call_off": g["call_off"],
+                          "settings": {k: v for k, v in g["settings"].items() if k != "off"},
+                          "count": len(g["nodes"]) if g["nodes"] else 0,
+                          "nodes": g["nodes"], "anchors": g["anchors"]} for g in grids]}
         if boards is not None:
             out["boards"] = [{k: b[k] for k in ("index", "w", "h", "cell_count", "cells_off", "aux")} for b in boards]
             if cells:
                 out["cells"] = [b["cells"] for b in boards]
         out["_nodes"] = nodes
+        out["_grids"] = grids
         out["_boards"] = boards
         return out
 
@@ -466,31 +541,38 @@ class Overlay:
                                 (s["index"] + 1, s["col"], s["row"], s["map"], b["w"], b["h"]))
                 if b["cell_count"] != b["w"] * b["h"]:
                     errs.append("map %d cell array is short: %d of %d" % (s["map"], b["cell_count"], b["w"] * b["h"]))
-        nodes, anchors = self.grid()
-        if nodes:
+        grids = self.grids() or []
+        if not grids:
+            errs.append("lane grid not found")
+        for g in grids:
+            nodes = g["nodes"] or []
+            gi = g["index"] + 1
+            if not nodes:
+                errs.append("grid %d has no nodes" % gi)
+                continue
             for i, nd in enumerate(nodes):
                 if nd["next"] != -1 and not (0 <= nd["next"] < len(nodes)):
-                    errs.append("grid node %d next %d outside 0..%d" % (i, nd["next"], len(nodes) - 1))
+                    errs.append("grid %d node %d next %d outside 0..%d" % (gi, i, nd["next"], len(nodes) - 1))
+                if nd["branch"] != -1 and not (0 <= nd["branch"] < len(nodes)):
+                    errs.append("grid %d node %d branch %d outside 0..%d" % (gi, i, nd["branch"], len(nodes) - 1))
             want = max((nd["anchor"] for nd in nodes), default=-1) + 1
-            if anchors is None or len(anchors) != want:
-                errs.append("anchor table has %s records, grid points at %d" % (
-                    "no" if anchors is None else len(anchors), want))
-            for i, a in enumerate(anchors or []):
+            if g["anchors"] is None or len(g["anchors"]) != want:
+                errs.append("grid %d anchor table has %s records, grid points at %d" % (
+                    gi, "no" if g["anchors"] is None else len(g["anchors"]), want))
+            for i, a in enumerate(g["anchors"] or []):
                 if not (-8000 <= a["x"] <= 8000 and -8000 <= a["z"] <= 8000):
-                    errs.append("anchor %d is outside the stage area: (%d, %d)" % (i + 1, a["x"], a["z"]))
-        else:
-            errs.append("lane grid not found")
-        st = self.start()
-        if st and nodes is not None:
-            boards = self.boards() or []
+                    errs.append("grid %d anchor %d is outside the stage area: (%d, %d)" % (gi, i + 1, a["x"], a["z"]))
+        starts = self.starts() or []
+        if not starts:
+            errs.append("start position not found")
+        boards = self.boards() or []
+        for si, st in enumerate(starts):
             if not (0 <= st["map"] < len(boards)):
-                errs.append("start map %d outside 0..%d" % (st["map"], len(boards) - 1))
+                errs.append("start %d map %d outside 0..%d" % (si + 1, st["map"], len(boards) - 1))
             else:
                 b = boards[st["map"]]
                 if not (0 <= st["col"] < b["w"] and 0 <= st["row"] < b["h"]):
-                    errs.append("start cell (%d,%d) outside map %d (%dx%d)" % (st["col"], st["row"], st["map"], b["w"], b["h"]))
-        else:
-            errs.append("start position not found")
+                    errs.append("start %d cell (%d,%d) outside map %d (%dx%d)" % (si + 1, st["col"], st["row"], st["map"], b["w"], b["h"]))
         return errs
 
 
@@ -524,6 +606,8 @@ def selftest():
     put(0xF14, "<12h", 0, 0, 0, 0, 0, 0, 0, 0, 1, -1, -1, -1)
     put(0xF14 + 24, "<12h", 0, 0, 100, 0, 0, 0, 1, 0, 0, -1, 0, -1)
     put(0xF14 + 48, "<8h2H2h", -50, 0, 80, -32767, 5, 0, 6, 0, 0x2000, 0, 512, 0)
+    put(0xC00, "<8h", 0, 0, 0, 1, 0, 0, 0, 0)                              # second settings: start node 0, 1 node
+    put(0xC14, "<12h", 7, 0, 8, 0, 0, 0, 1, 0, 0, -1, -1, -1)
     # init code at 0x400: the six helper calls with their argument loads
     c = []
     def load(rt, va): c.extend([lui(rt, va), addiu(rt, rt, va & 0xFFFF)])
@@ -543,6 +627,13 @@ def selftest():
     c += [addiu(2, 0, 0), 0xA7A2001A]                                    # sh v0, 0x1a(sp)
     c += [addiu(2, 0, -1750), 0xA7A2001C]                                # sh v0, 0x1c(sp)
     c += [jal(0x80014EC8), 0]                                            # start (built on the stack)
+    c += [addiu(4, 29, 0x18), addiu(5, 0, 1), addiu(6, 0, 1), addiu(7, 0, 0)]
+    c += [addiu(2, 0, 100), 0xA7A20018]                                  # second start, map 1
+    c += [addiu(2, 0, 200), 0xA7A2001A]
+    c += [addiu(2, 0, 300), 0xA7A2001C]
+    c += [jal(0x80014EC8), 0]
+    load(4, BASE + 0xC00)
+    c += [jal(0x8002CC50), 0]                                            # second settings + 1-node grid
     for i, w in enumerate(c):
         put(0x400 + 4 * i, "<I", w)
     ov = Overlay(bytes(buf))
@@ -566,13 +657,21 @@ def selftest():
     assert st == {"x": -1250, "y": 0, "z": -1750, "map": 0, "col": 1, "row": 0}, st
     nodes, anchors = ov.grid()
     assert len(nodes) == 2 and nodes[0]["next"] == 1 and len(anchors) == 1 and anchors[0]["x"] == -50, (nodes, anchors)
+    starts = ov.starts()
+    assert starts == [st, {"x": 100, "y": 200, "z": 300, "map": 1, "col": 1, "row": 0}], starts
+    gs = ov.grids()
+    assert len(gs) == 2 and len(gs[0]["nodes"]) == 2 and len(gs[1]["nodes"]) == 1 and gs[1]["nodes"][0]["x"] == 7, gs
+    assert gs[0]["call_off"] < gs[1]["call_off"] and gs[1]["index"] == 1, gs
+    o6 = Overlay(bytes(buf), stage=6)                                    # other stage: origin from its start cell
+    assert o6.origins() == {0: (-1350, -1750), 1: (0, 300)}, o6.origins()
+    assert o6.switches()[0]["world"] == [-1350, -1750], o6.switches()
     errs = ov.check()
     assert errs == [], errs
     buf2 = bytearray(buf)
     struct.pack_into("<I", buf2, 0, 4)                                 # header count 4, stub table of 2 pointers
     h2 = Overlay(bytes(buf2)).header()
     assert h2["count"] == 4 and len(h2["stubs"]) == 2, h2       # a pointer run of any length is found
-    print("overlay_dis selftest: OK (header, stubs, switches, boards, tile cells, props, actors, start, grid, camera anchors, world, check)")
+    print("overlay_dis selftest: OK (header, stubs, switches, boards, tile cells, props, actors, starts, grids, camera anchors, world, check)")
 
 
 def main():
@@ -586,7 +685,13 @@ def main():
     if "--base" in args:
         base = int(args[args.index("--base") + 1], 0)
     data = open(path, "rb").read()
-    ov = Overlay(data, base)
+    stage = 1
+    m = re.search(r"STAGE(\d+)\.BIN$", os.path.basename(path), re.I)
+    if m:
+        stage = int(m.group(1))
+    if "--stage" in args:
+        stage = int(args[args.index("--stage") + 1])
+    ov = Overlay(data, base, stage)
     if "--check" in args:
         errs = ov.check()
         if errs:
@@ -611,9 +716,18 @@ def main():
                 s["index"] + 1, s["map"], s["col"], s["row"], s["tile"], s["score"],
                 "  world (%d, %d)" % tuple(s["world"]) if "world" in s else ""))
     if "--world" in args:
-        for k in sorted(BOARD_ORIGINS):
-            print("board %2d: X0 %6d  Z0 %6d  (col 0 at x %d, row 0 at z %d, %d units a cell)" % (
-                k, BOARD_ORIGINS[k][0], BOARD_ORIGINS[k][1], BOARD_ORIGINS[k][0], BOARD_ORIGINS[k][1], CELL))
+        org = ov.origins()
+        for k in sorted(org):
+            print("board %2d: X0 %6d  Z0 %6d  (col 0 at x %d, row 0 at z %d, %d units a cell%s)" % (
+                k, org[k][0], org[k][1], org[k][0], org[k][1], CELL,
+                "" if stage == 1 else ", from its start cell"))
+    if "--grid" in args:
+        for g in rep["grids"]:
+            print("grid %d: %d nodes, %d anchors @ file 0x%x (start node %d)" % (
+                g["index"] + 1, g["count"], len(g["anchors"] or []), g["settings"]["grid_off"], g["settings"]["start_node"]))
+            for i, nd in enumerate(g["nodes"] or []):
+                print("  node %2d: (%6d,%6d,%6d) next %2d branch %2d anchor %2d  dir (%d,%d,%d)" % (
+                    i, nd["x"], nd["y"], nd["z"], nd["next"], nd["branch"], nd["anchor"], nd["dx"], nd["dy"], nd["dz"]))
     if "--maps" in args:
         for b in rep.get("boards", []):
             print("map %2d: %2d x %2d = %3d cells @ file 0x%x" % (
@@ -637,7 +751,7 @@ def main():
                 "  world (%d, %d)" % tuple(t["world"]) if "world" in t else ""))
         print("%d tile cells: %s" % (len(tc), ", ".join(
             "%d x %d" % (n, sum(1 for t in tc if t["kind"] == n)) for n in sorted(set(t["kind"] for t in tc)))))
-    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--tiles", "--world", "--json", "--check")):
+    if not any(k in args for k in ("--switches", "--maps", "--props", "--anchors", "--tiles", "--world", "--grid", "--json", "--check")):
         h = rep["header"]
         print("base 0x%08x, %d bytes" % (base, len(data)))
         print("gadget count %d, stubs %s" % (h["count"], " ".join("0x%08x" % p for p in h["stubs"])))
@@ -648,13 +762,12 @@ def main():
                 " world (%d, %d)" % tuple(s["world"]) if "world" in s else ""))
         if rep.get("boards"):
             print("  %d floor boards, %d cells" % (len(rep["boards"]), sum(b["cell_count"] for b in rep["boards"])))
-        if rep["start"]:
-            print("  start (%d,%d,%d) map %s col %s row %s" % (
-                rep["start"]["x"], rep["start"]["y"], rep["start"]["z"], rep["start"]["map"],
-                rep["start"]["col"], rep["start"]["row"]))
-        print("  %d props, %d actors, %d lane nodes, %d camera anchors, %d tile cells" % (
-            len(rep["props"] or []), len(rep["actors"] or []),
-            len(rep["_nodes"] or []), len(rep["anchors"] or []), len(ov.tile_cells() or [])))
+        for si, st in enumerate(rep["starts"]):
+            print("  start %d (%d,%d,%d) map %s col %s row %s" % (
+                si + 1, st["x"], st["y"], st["z"], st["map"], st["col"], st["row"]))
+        print("  %d props, %d actors, %d lane grids (%s nodes), %d camera anchors, %d tile cells" % (
+            len(rep["props"] or []), len(rep["actors"] or []), len(rep["grids"]),
+            "+".join(str(g["count"]) for g in rep["grids"]) or "0", len(rep["anchors"] or []), len(ov.tile_cells() or [])))
 
 
 if __name__ == "__main__":

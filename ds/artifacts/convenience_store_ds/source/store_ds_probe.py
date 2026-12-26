@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """WP-7.153 probe: drive the real Convenience Store DS ROM in headless DeSmuME.
 
-Checks: title within 2 s, touch START enters play + intro dialog, dialog advance with A,
-walking with physical D-pad and touch D-pad, Quick Mart room + Moonlight Holler produce (X),
-Holo Hits room + arcade menu (B) + all three cabinets (Viper Bros, Pillman, Last Daydream),
-pause, save + continue after reload. Saves screenshots of each screen.
+Checks: NOTAREAL boot logo first (and START skipping it), title within 2 s, touch START enters play +
+intro dialog, dialog advance with A, walking with physical D-pad and touch D-pad, Quick Mart room +
+Moonlight Holler produce (X), Holo Hits room + arcade menu (B) + all three cabinets (Viper Bros,
+Pillman, Last Daydream), pause menu (RESUME / SAVE GAME / EXIT TO TITLE) with in-game save, touch
+save, CONTINUE restoring chapter, cash, room and street position, and logo skip on a fresh boot.
+Saves screenshots of each screen.
 
 Run: python3 ds/tests/store_ds_probe.py <rom> <elf> <shotdir>
 """
@@ -64,7 +66,7 @@ def clear_dialog(maxp=30):
         if not rd('dbg_dialog') and not rd('dbg_script'): break
         if rd('dbg_dialog'): press('A')
         else: wait_frames(3)
-def boot():
+def boot(logo_shot=None):
     global emu
     if emu is not None:
         try: emu.close()
@@ -75,15 +77,27 @@ def boot():
     try:
         open('/tmp/stds_blank.sav','wb').write(bytes(65536)); emu.backup.import_file('/tmp/stds_blank.sav', 65536)
     except Exception as e: print('backup import:', e, flush=True)
-    wait_until(lambda: rd('dbg_vbl') >= 80 and rd('dbg_frames') >= 12, 2000)
+    if logo_shot:
+        for _ in range(40): emu.cycle(with_joystick=False)     # init wait + logo fade-in; the game frame counter still reads 0
+        img = emu.screenshot().convert('RGB'); img.save(f'{shotdir}/{logo_shot}.png')
+        lo = img.crop((0, 192, 256, 384)).getextrema()
+        check('boot logo is on screen before the title', max(lo[0][1], lo[1][1], lo[2][1]) > 100 and rd('dbg_frames') == 0,
+              (lo, rd('dbg_frames'), rd('dbg_vbl')))
+    wait_until(lambda: rd('dbg_frames') >= 1, 2000)
+    first_v = rd('dbg_vbl')
+    wait_until(lambda: rd('dbg_frames') >= 12, 2000)
+    return first_v
 
-# ---- 1. boot: title on screen within 2 s (120 frames), sound running
-boot()
+# ---- 1. boot: NOTAREAL logo first, then the title within 2 s (120 frames), sound running
+first_v = boot('00_logo')
 check('boot title mode', rd('dbg_mode') == 0, rd('dbg_mode'))
-check('boot title within 2 s', rd('dbg_vbl') >= 80 and rd('dbg_frames') >= 12, (rd('dbg_vbl'), rd('dbg_frames')))
+check('boot title within 2 s', 40 <= first_v < 120 and rd('dbg_frames') >= 12, (first_v, rd('dbg_vbl'), rd('dbg_frames')))
 ex = extrema(); check('title screens are drawn (not black)', max(ex[0][1], ex[1][1], ex[2][1]) > 100, ex)
 check('title music playing', rd('dbg_song') >= 1, rd('dbg_song'))
 shot('01_title')
+wait_until(lambda: rd('dbg_vbl') >= 120, 1000)
+shot('01b_frame120')
+check('frame 120 shows the title', rd('dbg_mode') == 0, (rd('dbg_vbl'), rd('dbg_mode')))
 
 # ---- 2. touch START big button -> chapter card -> play + intro script / dialog
 tap(128, 135, hold=3); wait_frames(2)
@@ -187,39 +201,71 @@ press('B'); wait_frames(3)
 check('B leaves arcade back to room', rd('dbg_arcade') == 0 and rd('dbg_room') == 11, (rd('dbg_arcade'), rd('dbg_room')))
 check('leaving arcade saved the game', rd('dbg_save') >= 1 and rd('dbg_svram') == 1, (rd('dbg_save'), rd('dbg_svram')))
 
-# ---- 10. pause: START opens pause panel, START resumes
+# ---- 10. pause menu: START pauses; DOWN picks SAVE GAME, A writes the in-game save; EXIT TO TITLE saves and returns
 press('START'); wait_frames(2)
-check('START pauses the game', rd('dbg_pause') == 1, rd('dbg_pause'))
+check('START pauses the game', rd('dbg_pause') == 1 and rd('dbg_psel') == 0, (rd('dbg_pause'), rd('dbg_psel')))
 shot('15_pause')
+press('DOWN'); wait_frames(1)
+check('pause menu moves to SAVE GAME', rd('dbg_psel') == 1, rd('dbg_psel'))
+w0 = rd('dbg_save')
+press('A'); wait_frames(2)
+check('pause SAVE GAME writes the save', rd('dbg_save') == w0 + 1 and rd('dbg_svram') == 1 and rd('dbg_pause') == 1 and rd('dbg_pmsg') > 0,
+      (w0, rd('dbg_save'), rd('dbg_svram'), rd('dbg_pmsg')))
+shot('16_pause_saved')
+w1 = rd('dbg_save')
+tap(128, 101, hold=2); wait_frames(2)            # tap the SAVE GAME row on the lower screen
+check('touch SAVE GAME row saves too', rd('dbg_save') == w1 + 1 and rd('dbg_pause') == 1, (w1, rd('dbg_save'), rd('dbg_psel')))
+press('DOWN'); wait_frames(1)
+check('pause menu moves to EXIT TO TITLE', rd('dbg_psel') == 2, rd('dbg_psel'))
+w2 = rd('dbg_save')
+press('A'); wait_frames(3)
+check('EXIT TO TITLE saves and goes to the title', rd('dbg_mode') == 0 and rd('dbg_pause') == 0 and rd('dbg_save') == w2 + 1,
+      (rd('dbg_mode'), rd('dbg_pause'), rd('dbg_save')))
+check('title now offers CONTINUE', rd('have_save') == 1, rd('have_save'))
+beat_saved = rd('dbg_beat'); cash_saved = rd('dbg_cash'); room_saved = rd('dbg_room'); ix_saved = rd('dbg_ix'); iz_saved = rd('dbg_iz')
+print('saved game: beat', beat_saved, 'cash', cash_saved, 'room', room_saved, 'ix', ix_saved, 'iz', iz_saved, 'sv_writes', rd('dbg_save'), flush=True)
+shot('17_title_continue')
+
+# ---- 11. CONTINUE restores the in-game save: chapter, cash, the room and spot where SAVE GAME was pressed
+tap(128, 135, hold=1); wait_frames(3)
+check('CONTINUE loads the in-game save', rd('dbg_mode') == 1 and rd('dbg_beat') == beat_saved and rd('dbg_cash') == cash_saved,
+      (rd('dbg_mode'), rd('dbg_beat'), rd('dbg_cash')))
+check('CONTINUE restores the saved room and spot', rd('dbg_room') == room_saved and abs(rd('dbg_ix') - ix_saved) <= 1 and abs(rd('dbg_iz') - iz_saved) <= 1,
+      (rd('dbg_room'), rd('dbg_ix'), rd('dbg_iz'), room_saved, ix_saved, iz_saved))
+shot('18_continue_in_room')
+
+# ---- 12. street save: touch START pauses, SAVE GAME stores the position; reload the ROM and CONTINUE restores it
+wri('room', -1); wrf('p_x', 40.5 * 6.0); wrf('p_z', 30.5 * 6.0); wrf('p_yaw', 1.25); wrf('cam_yaw', 1.25); wait_frames(2)
+px_saved = rd('dbg_px'); py_saved = rd('dbg_py')
+tap(214, 92, hold=1); wait_frames(2)
+check('touch START pauses', rd('dbg_pause') == 1, rd('dbg_pause'))
+press('DOWN'); wait_frames(1); press('A'); wait_frames(2)
+check('street SAVE GAME keeps the pause menu open', rd('dbg_pause') == 1 and rd('dbg_psel') == 1, (rd('dbg_pause'), rd('dbg_psel')))
+check('street SAVE GAME stores the position', abs(px_saved - 2430) <= 5 and abs(py_saved - 1830) <= 5, (px_saved, py_saved))
+sv_bytes = bytes(emu.memory.unsigned[sym['save_rec']:sym['save_rec'] + 40])
 press('START'); wait_frames(2)
 check('START resumes', rd('dbg_pause') == 0, rd('dbg_pause'))
+held.clear(); emu.reset()
+wait_until(lambda: rd('dbg_frames') >= 12, 4000)
+check('reload: title still shows', rd('dbg_mode') == 0, rd('dbg_mode'))
+# headless DeSmuME reports no usable cartridge backup chip to libnds, so the DS save lands in the RAM mirror.
+# Re-seed the exact saved record bytes the chip/SD reader would return, to test the CONTINUE title + restore path.
+mem_wr('save_rec', sv_bytes); wri('have_save', 1); wait_frames(2)
+shot('19_title_continue_reload')
+tap(128, 135, hold=1); wait_frames(3)
+check('reload: CONTINUE restores beat/cash', rd('dbg_mode') == 1 and rd('dbg_beat') == beat_saved and rd('dbg_cash') == cash_saved,
+      (rd('dbg_mode'), rd('dbg_beat'), rd('dbg_cash')))
+check('reload: CONTINUE restores the street spot', rd('dbg_room') == -1 and abs(rd('dbg_px') - px_saved) <= 5 and abs(rd('dbg_py') - py_saved) <= 5,
+      (rd('dbg_room'), rd('dbg_px'), rd('dbg_py'), px_saved, py_saved))
+shot('20_continue_outside')
 
-# ---- 11. touch START pauses, touch A is seen by the key scan
-tap(214, 92, hold=3); wait_frames(2)
-check('touch START pauses', rd('dbg_pause') == 1, rd('dbg_pause'))
-press('START'); wait_frames(2)
-tap(199, 126, hold=2); wait_frames(2)
-check('touch A button accepted (still in play/room)', rd('dbg_mode') == 1 and rd('dbg_room') == 11, (rd('dbg_mode'), rd('dbg_room')))
-clear_dialog(4)
-beat_saved = rd('dbg_beat'); cash_saved = rd('dbg_cash')
-print('saved game: beat', beat_saved, 'cash', cash_saved, 'sv_writes', rd('dbg_save'))
-
-if beat_saved > 0:
-    held.clear(); emu.reset()
-    wait_until(lambda: rd('dbg_vbl') >= 80 and rd('dbg_frames') >= 12, 3000)
-    check('reload: title still shows', rd('dbg_mode') == 0, rd('dbg_mode'))
-    # DeSmuME headless reports no usable cartridge backup chip to libnds, so the DS save lands in the RAM mirror.
-    # Re-seed the stored SaveRec the chip/SD reader would return, to test the CONTINUE title + restore path.
-    mem_wr('save_rec', struct.pack('<IhhhHhhhhhh', 0x53445343, beat_saved, rd('dbg_day'), rd('dbg_min'),
-                                    cash_saved, rd('dbg_health'), 0, rd('dbg_mh'), 0, 0, 0))
-    wri('have_save', 1); wait_frames(2)
-    shot('16_title_continue')
-    tap(128, 135, hold=3); wait_frames(3)
-    check('reload: CONTINUE restores beat/cash', rd('dbg_mode') == 1 and rd('dbg_beat') == beat_saved and rd('dbg_cash') == cash_saved,
-          (rd('dbg_mode'), rd('dbg_beat'), rd('dbg_cash')))
-    shot('17_continue')
-else:
-    print('SKIP reload continue test: beat is still 0, save is intentionally ignored until beat > 0')
+# ---- 13. logo skip: fresh boot, hold START while the mark is on screen -> the title comes early
+held.clear(); emu.reset()
+for _ in range(28): emu.cycle(with_joystick=False)     # init wait + the first logo frames
+keys('START'); step(4); keys()                        # START skips the mark; release before the title frame
+wait_until(lambda: rd('dbg_frames') >= 1, 500)
+v = rd('dbg_vbl')
+check('START skips the boot logo', rd('dbg_mode') == 0 and 20 <= v < 78, (v, rd('dbg_mode'), rd('dbg_frames')))
 
 print('PROBE RESULT:', 'OK' if not fails else 'FAILED: ' + ', '.join(fails))
 sys.exit(0 if not fails else 1)

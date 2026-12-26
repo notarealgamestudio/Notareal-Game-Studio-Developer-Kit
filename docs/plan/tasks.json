@@ -4192,7 +4192,7 @@
       "status": "todo",
       "owner": "freebuff",
       "updated": "2026-12-23",
-      "notes": "Owner rule 2026-12-23: 'for future reference every game made is to have the Notareal logo at start.' It replaces the 2026-12-11 no-boot-film rule in AGENTS.md. Legend of Stevie currently goes straight to the painted title (its original logo splash was replaced by the painted title in WP-7.137); audit the other game engines and add the shared NOTAREAL logo splash where it is missing."
+      "notes": "Owner rule 2026-12-23: 'for future reference every game made is to have the Notareal logo at start.' It replaces the 2026-12-11 no-boot-film rule in AGENTS.md. Legend of Stevie currently goes straight to the painted title (its original logo splash was replaced by the painted title in WP-7.137); audit the other game engines and add the shared NOTAREAL logo splash where it is missing. | 2026-12-26: Convenience Store DS got the boot mark (WP-7.168: shared studio_logop image on the lower screen, 30 frames, A/START/touch skips, title first frame at vblank 93, frame 120 is the title); other engines still to audit."
     },
     {
       "id": "FB-13",
@@ -4258,6 +4258,26 @@
       "owner": "freebuff",
       "updated": "2026-12-23",
       "notes": "2026-12-23 done: new source/st_gl.h + source/st_gl_scene.h (libnds GL: ground atlases, storefront/sign/house textures from tools/gen_ds_art.py -> data/*.bin, buildings, houses, props/trees, cuboid actors at camera-relative vertices, hardware fog, day/night tint and lit windows), Makefile BINDIRS := data + -DSTORE_DS_GL, old software draw code kept behind #ifndef STORE_DS_GL. ROM 559,728 B md5 b154fb6103805ef1442ab4ed4effc57f. Probe 38/38 PASS; tour 0.46 frames/vblank (about 2.1 vblanks/frame at the road view, was 6.6 on the first working GL build and about 4 on the old software renderer at 128x96). Speed pass: single frustum-culled ground pass, actor LOD, texture-bind tracking, panel cache + DMA, h_steps cap 2. Not verified: RG DS Plus/DraStic/real hardware, sound, frame rate on hardware, EEPROM/SD save across power cycle. Limits: flat-colour sky (no clouds/Rainier on 3D screen), plain building side walls, interiors still the old flat boxes."
+    },
+    {
+      "id": "WP-7.168",
+      "phase": 7,
+      "title": "Convenience Store DS: NOTAREAL boot logo and in-game save (pause SAVE GAME / EXIT TO TITLE)",
+      "start_from": [
+        "ds/engine/storeds/source/main.c",
+        "ds/engine/storeds/source/store_game.h",
+        "ds/tests/store_ds_probe.py"
+      ],
+      "deliverable": "Show the shared NOTAREAL GAME STUDIO mark at boot (about one second, A/START/touch skips it) before the title, and give the game an in-game save from the pause menu (RESUME / SAVE GAME / EXIT TO TITLE, touch works) that stores chapter, clock, cash, health, position and room; CONTINUE restores them; old 24-byte saves migrate",
+      "done_when": "Early frame shot shows the NOTAREAL mark, the frame 120 shot is the title, START skips the mark; pause SAVE GAME writes the save and CONTINUE restores chapter, cash, room and street position; probe passes; docs, task plan and knowledge updated",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.167"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-26",
+      "notes": "2026-12-26 done (owner asked: make sure it has the not a real game Studio logo like every other game and make sure that it has an in game save state). Boot: shared data/studio_logop.bin (same 49,664 B 256x192 image as friendship/northmemphis) drawn on the lower screen for 30 frames with fade-in; A, START or touch skips; top 3D screen stays dark; title first frame at vblank 93, frame 120 is the title. Save: SV_DATA 32 -> 64; SaveRec grows 24 -> 40 B with px16/pz16/yaw100, room/room_door and ix100/iz100, still inside the 256-byte block; save_probe migrates the old 24-byte record (player at the Quick Mart start); save_game sets have_save even at beat 0; pause menu RESUME / SAVE GAME / EXIT TO TITLE with D-pad, A/START/B and touch row taps (taps in the first 3 frames after opening are ignored: the tail of the touch that paused the game); SAVE GAME shows SAVED TO CART CHIP / SAVED TO SD CARD / SAVED - NO SAVE CHIP from h_save_media(); title A/B starts NEW GAME (B erases an old save), START continues; new_game_start resets run state. ROM 646,768 B md5 b398680f0f9d61c60c37f1ba1592a493. Probe 51/51 PASS (was 38), host.c compiles. Not verified: RG DS Plus / DraStic / real hardware, chip or SD persistence across power-off, touch panel feel."
     }
   ]
 }

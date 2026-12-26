@@ -1,7 +1,21 @@
 # CONVENIENCE STORE DS
 
 Engine: `ds/engine/storeds` (BlocksDS). Artifact: `ds/artifacts/convenience_store_ds/Convenience Store DS.nds`
-(1,993,092 B, md5 `677464ccd3c88df8184293896ca6d3c2`). WP-7.153.
+(646,768 B, md5 `b398680f0f9d61c60c37f1ba1592a493`). WP-7.153, WP-7.167 (DS hardware 3D), WP-7.166 (art polish),
+WP-7.168 (NOTAREAL boot logo + in-game save).
+
+## Boot logo and in-game save (26 December, WP-7.168)
+- **NOTAREAL boot mark** (`main.c` `boot_logo()`): the shared `data/studio_logop.bin` (49,664 B, the same image as
+  Friendship Bracelets and North Memphis) is drawn on the lower-screen bitmap (bottom screen in the 3D build; the 3D top
+  screen stays dark) for 30 frames with a fade-in. A, START or touch skips it. Headless DeSmuME: logo at frame 40, title
+  first frame at vblank 93, frame 120 is the title; START skips to the title at vblank 43.
+- **In-game save** (`store_game.h` pause menu): START pauses to **RESUME / SAVE GAME / EXIT TO TITLE** (D-pad, A, START/B,
+  and touch row taps on the lower screen). SAVE GAME writes the save anywhere and shows `SAVED TO CART CHIP` /
+  `SAVED TO SD CARD` / `SAVED - NO SAVE CHIP` (`h_save_media()` in `main.c`); EXIT TO TITLE saves then goes to the title.
+  A or B on the title is NEW GAME (B erases the old save), START is CONTINUE.
+- **Save record**: `SV_DATA` 32 -> 64; `SaveRec` 24 -> 40 B adds `px16`, `pz16`, `yaw100`, `room`, `room_door`, `ix100`,
+  `iz100`. CONTINUE restores the chapter, clock, cash, health, rep, MH day, arcade highs and the player's position (or the
+  room and interior spot). Old 24-byte records still load (stats kept, player at the Quick Mart start).
 
 ## What it is
 A Nintendo DS port of the **Convenience Store 64** core with the **full Game Boy storyline** and the **64 look**:
@@ -16,7 +30,8 @@ A Nintendo DS port of the **Convenience Store 64** core with the **full Game Boy
 - `music_ds.h`: the 5 N64 songs as DS PSG; `snd.c` from maker2d; ARM7 `ds/arm7/arm7_minimal.elf` mailbox for sound + X/Y/touch.
 - `main.c`: platform layer (both 256x192 screens, panel, touch buttons), bottom panel with big map / clock / cash /
   health / objective / phone and D-pad + L/R/ST/A/B/X/Y touch buttons.
-- Save: cartridge EEPROM type 1/2/3 -> `/convenience_store_ds.sav` -> RAM mirror; `save_game` on beats, arcade exit and pause exit.
+- Save: cartridge EEPROM type 1/2/3 -> `/convenience_store_ds.sav` -> RAM mirror; `save_game` from pause SAVE GAME /
+  EXIT TO TITLE, on beats and on arcade exit.
 
 ## Borrowed extras
 - Moonlight Holler produce: Quick Mart room 1, `ix < 2.0, iz > 7.2`, X -> +$3 once per game day.
@@ -38,10 +53,13 @@ A Nintendo DS port of the **Convenience Store 64** core with the **full Game Boy
    measure on hardware.
 
 ## Verification
-- `ds/tests/store_ds_probe.py <rom> <elf> <shotdir>` (py-desmume, frame-synced input): 38/38 PASS on the shipped ROM.
-  Covers title < 2 s, both screens drawn, music, touch START, chapter card skip, intro dialog/beat 1, physical + touch
-  walking, Quick Mart + MH produce (once per day), Holo Hits + arcade menu + all three games, arcade save, pause,
-  touch pause/A, reload CONTINUE restore (SaveRec re-seeded after reset; see limits).
+- `ds/tests/store_ds_probe.py <rom> <elf> <shotdir>` (py-desmume, frame-synced input): 51/51 PASS on the shipped ROM.
+  Covers boot logo + START skip, title < 2 s, frame 120 title, both screens drawn, music, touch START, chapter card skip,
+  intro dialog/beat 1, physical + touch walking, Quick Mart + MH produce (once per day), Holo Hits + arcade menu + all
+  three games, arcade save, pause menu (SAVE GAME, touch SAVE GAME row, EXIT TO TITLE), CONTINUE restoring room/spot,
+  street save and reload CONTINUE restore (saved record bytes re-seeded after reset; see limits). Screens: `00_logo.png`,
+  `01b_frame120.png`, `15_pause.png`, `16_pause_saved.png`, `17_title_continue.png`, `18_continue_in_room.png`,
+  `19_title_continue_reload.png`, `20_continue_outside.png`.
 - Host bot: `gcc -O2 -w -o /tmp/stdc_host ds/engine/storeds/tools/host.c -lm`; `ST_BOT=1 ST_PICK=0..2` -> all 31 beats
   and GS_END for all three picks.
 - Screenshots in `ds/artifacts/convenience_store_ds/screens/` reviewed: title, dialog, Quick Mart, Holo Hits, arcade

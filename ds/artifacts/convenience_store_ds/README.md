@@ -1,6 +1,6 @@
 # CONVENIENCE STORE DS - Notareal Game Studio (DS)
 
-Current 23 December build (WP-7.166, hardware 3D overhaul + art polish): 593,520 B, md5 `c4fa258bb06b3b25b4dcf0dbc7c43eee`.
+Current 26 December build (WP-7.168, NOTAREAL boot logo + in-game save, on top of WP-7.167 hardware 3D and WP-7.166 art polish): 646,768 B, md5 `b398680f0f9d61c60c37f1ba1592a493`.
 Engine `ds/engine/storeds` (BlocksDS, DS 3D hardware top screen + mode-5 256x192 bitmap bottom screen, ARM9 `-marm`, kit ARM7 sound/touch mailbox).
 
 A new Nintendo DS game built from the **Convenience Store 64** engine core and its Lakewood, WA world, driven by the **complete
@@ -47,6 +47,22 @@ engine with libnds GL, the same technique as the ICW open world, at the full nat
   got extra 3D pieces too. The room camera now looks into the open-front room as a cutaway (no opaque ceiling slab), so
   the back wall, windows and all furniture are visible.
 
+## Boot logo and in-game save (26 December, WP-7.168)
+- **Boot logo.** The ROM opens on the shared NOTAREAL GAME STUDIO mark (`data/studio_logop.bin`, the same 49,664 B
+  256x192 image as Friendship Bracelets and North Memphis), drawn on the lower screen with a short fade-in for 30 frames;
+  the 3D top screen stays dark. A, START or touch skips it at once. In headless DeSmuME the title's first frame is at
+  vblank 93 (under 2 s), the frame 120 shot is the title, and holding START on the mark brings the title at vblank 43.
+- **In-game save (pause menu).** START opens the pause menu: **RESUME / SAVE GAME / EXIT TO TITLE** (D-pad picks, A/START
+  confirms, B backs out; the lower screen shows the same rows and a tap on a row picks and confirms it). SAVE GAME writes
+  the save at any time and says where it went: `SAVED TO CART CHIP`, `SAVED TO SD CARD` or `SAVED - NO SAVE CHIP` (RAM
+  mirror). EXIT TO TITLE saves first, then goes to the title, where the big button reads CONTINUE. A or B on the title is
+  NEW GAME (B erases an old save), START is CONTINUE.
+- **What the save holds.** `SaveRec` grew from 24 to 40 bytes (`SV_DATA` 32 -> 64, still inside the 256-byte record):
+  chapter beat, day, clock, cash, health, shop rep, Moonlight Holler day, the three arcade high scores, and now the
+  player's position (`px16`, `pz16`, `yaw100`) and, when inside a room, the room, its door and the interior spot
+  (`room`, `room_door`, `ix100`, `iz100`). CONTINUE restores all of it. Old 24-byte saves from the 23 December build
+  still load: the chapter and stats are kept and the player starts at the Quick Mart.
+
 ## Borrowed from earlier games (DS convenience extras)
 - **Moonlight Holler**: in **Quick Mart** (room 1), stand at the left produce corner (`ix < 2, iz > 7.2`) and press **X**
   to sell Moonlight Holler produce for **+$3 once per game day** (saved).
@@ -60,23 +76,30 @@ engine with libnds GL, the same technique as the ICW open world, at the full nat
   base-bottom-screen panel and touch layout, EEPROM chip -> SD file -> RAM mirror save pattern, libnds GL setup.
 
 ## Save
-EEPROM type 1/2/3 (probed; same code as the maker/ICW engines), else `/convenience_store_ds.sav` on SD, else RAM mirror.
-Saves are written on leaving the arcade, on story beats and on pause exit; the title shows CONTINUE when a beat > 0 save exists.
+Cartridge EEPROM type 1/2/3 (probed; same code as the maker/ICW engines), else `/convenience_store_ds.sav` on SD, else the
+RAM mirror. The record is written by **SAVE GAME** and **EXIT TO TITLE** in the pause menu, on leaving the arcade and on
+each story beat. The title shows CONTINUE when a valid save exists (beat 0 included); A/B on the title starts NEW GAME
+(B erases the old save).
 
 ## Controls
 Physical: D-pad UP/DOWN walk (forward/back), LEFT/RIGHT turn or steer, hold L run, A talk / door / gas / jump, B
 punch / tackle / brake / arcade menu, X view / MH produce, Y handbrake / run, R enter/leave car, START pause.
 Touch (bottom screen): D-pad, L RUN, R CAR, ST PAUSE, A USE, B HIT, X VIEW, Y RUN?; title big TAP HERE / CONTINUE and B NEW.
 
-## Verified in headless DeSmuME on this ROM (`ds/tests/store_ds_probe.py`, 38/38 PASS)
-Boot title in 81 vblanks / 28 rendered frames (well under 2 s), both screens drawn, title music playing; touch START ->
-chapter card -> A skip -> intro dialog -> done and beat 1; physical UP walks, touch D-pad UP walks; Quick Mart door prompt
-and A entry, interior with dialog cleared, X produce pays +$3 and refuses a second time the same day; Holo Hits door and A
-entry, B opens the cabinet menu; Viper Bros starts/runs/START->menu, Pillman selected/starts/runs/START->menu, Last
-Daydream selected/starts/runs/START->menu, B returns to room 11 and writes the save (RAM mirror); START pauses/resumes;
-touch START pauses; touch A accepted; reload title and CONTINUE restore beat/cash (the probe re-seeds the stored SaveRec
-after reset because headless DeSmuME's ROM reports no usable cartridge chip to libnds; the chip/SD writer is the same code
-as maker2d/ICW and was **not** verified on a real cart or DraStic).
+## Verified in headless DeSmuME on this ROM (`ds/tests/store_ds_probe.py`, 51/51 PASS)
+Boot: the NOTAREAL mark is on the lower screen at frame 40 (game frame counter still 0, top screen dark), the title's first
+frame is at vblank 93 (under 2 s), the frame 120 shot is the title, both screens drawn, title music playing; on a fresh
+boot holding START on the mark brings the title at vblank 43 (skip). Touch START -> chapter card -> A skip -> intro dialog
+-> done and beat 1; physical UP walks, touch D-pad UP walks; Quick Mart door prompt and A entry, interior with dialog
+cleared, X produce pays +$3 and refuses a second time the same day; Holo Hits door and A entry, B opens the cabinet menu;
+Viper Bros starts/runs/START->menu, Pillman selected/starts/runs/START->menu, Last Daydream selected/starts/runs/START->menu,
+B returns to room 11 and writes the save (RAM mirror). Pause menu: START pauses with RESUME selected; DOWN picks SAVE GAME
+and A writes the save with the saved note; a tap on the lower-screen SAVE GAME row saves too; DOWN picks EXIT TO TITLE and
+A saves and returns to the title, which shows CONTINUE. CONTINUE restores beat 1, cash 3 and the saved room 11 spot
+(ix 70, iz 85). Outside: touch START pauses, SAVE GAME keeps the menu open at the street position (243, 183); after a ROM
+reset with the saved record bytes re-seeded into `save_rec` (headless DeSmuME gives this ROM no usable cartridge chip, so
+the save lands in the RAM mirror), CONTINUE restores beat, cash and the street spot (243, 183). The chip/SD writer is the
+same code as maker2d/ICW and was **not** verified on a real cart or DraStic.
 
 Tour script `ds/tests/store_ds_tour.py` (teleports through Lakewood, day and night, prints the timer profile):
 frame rate 0.46 frames/vblank (~2.1 vblanks per frame) on the street and road views; shots `screens/18`..`22` and
@@ -84,8 +107,11 @@ frame rate 0.46 frames/vblank (~2.1 vblanks per frame) on the street and road vi
 Quick Mart and Holo Hits rooms): shots `screens/23`..`30`.
 Host story bot (`tools/host.c`, old software path): builds with host gcc; `ST_BOT=1 ST_PICK=0` started and walked the
 story to beat 4 within a 120 s timeout (the full 31-beat run takes longer and was not repeated this session).
-Shots: `screens/01_title.png` ... `screens/17_continue.png` (probe: 3D Quick Mart title, chapter card, dialog, walk, Quick
-Mart interior, MH produce, Holo Hits, arcade menu, all 3 cabinets, pause, CONTINUE), `screens/18_road_east.png` ...
+Shots: `screens/00_logo.png`, `screens/01_title.png`, `screens/01b_frame120.png`, `screens/02_chapter_card.png` ...
+`screens/17_title_continue.png`, `screens/18_continue_in_room.png`, `screens/19_title_continue_reload.png`,
+`screens/20_continue_outside.png` (probe: boot logo, title, frame 120, chapter card, dialog, walk, Quick Mart interior, MH
+produce, Holo Hits, arcade menu, all 3 cabinets, pause, pause with SAVED note, title with CONTINUE, CONTINUE in the room,
+CONTINUE on the street after reload), `screens/18_road_east.png` ...
 `screens/22_day_meadow.png` (road, houses, lake park, night storefront, noon meadow), `screens/23_sky_rainier.png`,
 `24_sky_dusk.png`, `25_sky_night.png`, `26_sky_town.png` (painted sky, clouds and Mount Rainier), `27_house_siding.png`,
 `28_brick_walls.png` (siding and brick walls), `29_quickmart_room.png`, `30_holohits_room.png` (3D interiors),

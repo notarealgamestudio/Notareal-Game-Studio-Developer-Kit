@@ -67,57 +67,56 @@ lists for the venues (`01Arena`, `02Japan`, `03Mexico`, `04Armory`, `05England`,
 
 ## 3. The move database (`move.dat`, `character.dat`)
 
-`move.dat` is a stream of named records and numeric blocks, with a 4-byte header word (`0x111c`):
+`move.dat` is **395 records of 248 bytes** (395 × 248 = 97,960 B, the whole file, no partial record).
 
-- **Name record** (32 bytes): a 28-byte buffer and a 4-byte id. The id is `-2` (`fe ff ff ff`) or `-1` (`ff ff ff ff`).
-  Bytes after the NUL are left over from the string that was written before it, so a record can look like
-  `"IdleStance_04\0_V_01\0"`; only the part before the first NUL is the name. **Names longer than 27 characters
-  overwrite the id word**: a 28-character name leaves `0xffffff00` and a 30-character name such as
-  `ApronRingAttackHurricanrana_A` leaves `0xffff0041` (`A\0` + `ff ff`), so the id can be used to find names only up
-  to 27 characters and a long name runs up to 31 characters into the id.
-- **Numeric block** (24 bytes), placed after a group of name records. Example block: `66 02 00 00 00 0a 05 08 06 07 00 12
-  05 00 0d 39 39 00 00 00 08 1b 00 00`. A clean walk of the file (2,765 names, 394 groups) finds **394 complete blocks
-  and one 20-byte partial block at the end** (the file is 97,960 B; 4-byte header `0x111c`). Measured layout:
+- **Record** (248 bytes): `[u32 id][7 name slots × 32 B][20 field bytes]`.
+  - `+0` u32 **id**: 395 unique values `0x00df..0xfff7` (record 0 = `0x111c`, record 394 = `0x1017`). This is the "random-looking"
+    word the earlier pass read at block `+20`: it is the **next record's id**, not part of the field block.
+  - `+4..+227` **7 name slots** of 32 bytes: 28-byte NUL-padded name + 4-byte animation value (`0xfffffffe` = −2 =
+    not loaded). A name longer than 27 characters runs into the value word (e.g. `ApronRingAttackHurricanrana_A`). 2,765
+    slots, 514 distinct animation names plus 24 class tags (25 with `None`): `None` 180, `CGStandCounter` 35,
+    `CGrabAerial` 30, `CGrabStand01` 19, `CPunchRightHigh` 18, `CGSuplex` 16, `CGrndMidRight` 14, `CGrndMid` 11,
+    `CKick1` 10, `CGrabStndRvsSplx` 10, `CGrabAerialRt` 8, `CGrabAerialLft` 7, `CGrabStand06` 7, `CGrabStndRvrsP` 6,
+    `CGrndLwLegFlpOvr` 5, `CGrabStand05` 4, `CGrndHigh` 3, `CGrabPEyeRake` 2, `Counter_Kick` 2, `CGrndMidNutPLft` 2,
+    `CGrabKAtmDrp` 2, `CGrndMidChkSlamL` 1, `CGrndLow` 1, `CGrndDblFtKickdn` 1, `CXGrab` 1. All 395 records have
+    exactly 7 slots and 20 field bytes.
+  - `+228..+247` **20 field bytes** (indices 0..19 below).
+- Example record (record 0, fields `66 02 00 00 00 0a 05 08 06 07 00 12 05 00 0d 39 39 00 00 00`):
+  `AerialBackToss_A_01` (attacker clip), `AerialBackToss_V_01` (victim clip), `IdleStance_04` (stance),
+  `IdleGrndFaceup_01` (lying), `GrappleIn_A_01` (entry), `AerialBackToss_A_01` (miss), `CGrabAerial` (class).
 
-| Offset | Size | What it holds |
+**Runtime (headless DeSmuME 0.9.12, py-desmume, match reached through START / A presses).** The file is copied
+verbatim to main RAM `0x022014cc` (97,960 B). The wrestler structs are at `0x021997a4` and `0x021a003c` (stride
+0x898). When a move runs, its 248-byte record is copied to `0x02199a30` (= struct + 0x28c), with the first value word
+zeroed; the fields are read as `[struct + 0x370 + i]`. The move timer is `[struct + 0x140]` in 20.12 fixed point and
+advances by `0x1333` (1.2 × 4096) per frame. Example: A at frame 160 loads record 176 `AttackSideSnapKick_01`
+(`33 03 00 00 00 0a 02 05 03 04 00 00 00 00 1b 10 15 00 00 00`); the timer reaches the window at frames ~190..199.
+
+**What the 20 field bytes do** (indices are record `+228+i`, runtime `struct + 0x370+i`; readers found by register-read
+callbacks and a static scan of `[rX, #0x370..#0x383]`):
+
+| i | Size | What it holds |
 |---|---|---|
-| +0 | u16 | 27 distinct values: `0x266` 142, `0x333` 93, `0x1eb` 33, `0x4cc` 23, `0xc00` 23, `0x400` 19, `0x666` 15, `0x999` 9, `0x800` 9, `0x2b8` 9, `0x599` 2, `0x451` 2, and 15 values seen once (`0x30a`, `0x385`, `0x3ae`, `0x47a`, `0x51e`, `0x547`, `0x63d`, `0x733`, `0x75c`, `0x785`, `0x7ae`, `0x7d7`, `0x8cc`, `0xb0a`, `0xb33`). Read as bytes it is `0x66` + `0x02` and so on; as 2-bit fields the common values look like masks (`0x266` = 2,1,2,1,2,0; `0x333` = 3,0,3,0,3,0; `0x999` = 1,2,1,2,1,2; `0x4cc` = 0,3,0,3,0,3). Not confirmed |
-| +2 | 2 bytes | always `00 00` |
-| +4 | 2 bytes | `0` (387), `5` (6), `2` (1) |
-| +5, +6, +7 | 3 bytes | small numbers 0..30: +5 is 10 (216), 0 (118), 5 (57); +6 is 0 (93), 5 (76), 7 (45), 4 (32), 8 (29); +7 is 10 (143), 8 (67), 15 (57), 0 (55), 7 (25) |
-| +8, +9 | 2 bytes | pairs: (6,7) 150 times, (3,4) 130 times, (29,0) 61 times, then (17,13), (11,53) ... |
-| +11 | 1 byte | 18 (180), 0 (144), 19 (36), 13 (11), 32 (9) ... |
-| +12, +13 | 2 bytes | +12 is 0 (312) or 5 (62); +13 is 0 (390) or 40 (4) |
-| +14, +15, +16 | 3 bytes | +14 is 1..28 (17 ×109, 19 ×100, 27 ×29, 18 ×27, 16 ×24); +15 and +16 are 0 (about 178 each), 100 (14 and 17), or small (15..33) |
-| +17..+19 | 3 bytes | always `00 00 00` |
-| +20, +21 | 2 bytes | look random: 0..255, no value repeats much (u16 range 0x0405..0xe5f3); maybe an id, hash or seed |
-| +22, +23 | 2 bytes | always `00 00` |
+| 0,1 | u16 | **Action flags** (byte 0): 27 distinct words `0x0266`, `0x0333`, `0x0666`, `0x0999`, `0x01eb`, `0x0547` ... (low byte 0x66/0x33/0xeb/0x00/0x1e...; high byte 1..12). The word is copied to a local struct at `0x204f014` and passed to the hit box query `0x2050a60` → `0x200c538`. The bit meaning is not decoded |
+| 2,3 | 2 B | always `00 00` |
+| 4,5 | 2 B | **Second time window** `[4]..[5]` in the same timer units: `0x204e810` returns true when `[4]<<12 <= t <= [5]<<12` (via `0x204e7f0`). `[4]` is 0 (388), 5 (6), 2 (1); `[5]` is 10 (216), 0 (118), 5 (57). Gated by flags of `struct+0xc4` (bit 4 or 0x20). Its purpose is not confirmed |
+| 6 | 1 B | 0..20. Read at `0x204f344` (pushed on the stack in the strike handler) and `0x204f60c` → `0x204ecdc(obj, 2, [6])`; an event/stream parameter (sound or effect), not confirmed |
+| 7 | 1 B | 0..20. Event parameter sent with the struct at `obj+0x6c` (`0x2037a9c`, `0x204f11c`, `0x204f59c`, `0x204f734`, `0x204f9a0`) |
+| 8 | 1 B | **Action handler index** 0..47 into the 48-entry table at `0x020986dc` (stride 0x1c: `fn`, ., ., name ptr, u16 flags, u16, u16 group, u16, u32). 130 strike records use 3 (fn `0x204f2d4`), 151 grapple records use 6 (fn `0x204f568`), 61 use 29 (fn `0x204f980`, non-combat). Table flags are tested at `0x2049ff0` (`ldrh [entry+0x10] & mask`) |
+| 9 | 1 B | **Handler sub-parameter** paired with [8]: (3,4) 130 strikes, (6,7) 151 grapples, (29,0) 61 non-combat. The handler passes it on (e.g. event value, bit test `== 3` at `0x204d978`) |
+| 10 | 1 B | 0..40. Event/message word; `== 9` is a special flag at `0x204f5b0` |
+| 11 | 1 B | **Hit reaction id (stun type)**: applied to the victim by `0x204e5e8(victim, [11], attacker+0x2f0)` at `0x204e5ec`: `[victim+0xec] = [11]` and a 32-byte hit struct is copied to `victim+0xf0`. The victim's reaction state (`0x204f4ec`, table entry 4) then sends the event with `[victim+0xec]`. In the 130 strike records: 0 ×28 (light flinch, no knockdown), **18 ×72 (knockdown)**, 19 ×17, 32 ×9, 10 ×2, 40 ×2. Seen in RAM: a chop with reaction 18 hit AJ at frame 473 → `[AJ+0xec]=18`, AJ on the mat for ~330 frames |
+| 12 | 1 B | 0 (312) or 5 (62). Event value (`0x204d934`, `0x204f114`) |
+| 13 | 1 B | 0 (390) or 40 (4). No reader found |
+| 14 | 1 B | **Contact pose frame** 1..28 (17 ×109, 19 ×100, 27 ×29, 18 ×27, 16 ×24 ...): the hit box is taken from the attacker's body sampled at this frame (`0x204f024`/`0x204f1d4` → `0x2050a60(struct, [14], out)` → `0x200c538(struct, out, [14], [14])`), then tested against the target (`0x204f00c` / `0x204f3b8`) |
+| 15,16 | 2 B | **Hit window start/end in frames**: `0x204f230` is true when `[15]<<12 <= t <= [16]<<12` or `[15] == [16]` (always true; submissions have 100, 100). The strike handler `0x204f2d4` polls it every frame and lands the hit once per target (`[struct+0x11c]` bit per target). Examples: `AttackJabLeftHigh_03` 13..17, `AttackSideSnapKick_01` 16..21, `AttackChop_01` 25..31, `AttackPunchHigh_04` 17..25, `AttackElbowDrop_01` 33..40, `PeleKick` 56..58. Widths over the 130 strike records: median **8** frames, range 2..35 |
+| 17..19 | 3 B | always `00 00 00` |
 
-The meaning of the fields is **still not decoded** (the values above are counts of bytes, not a mapping to hit frame, damage or stun).
-  The code that walks `move.dat` was not found: the move table is loaded through the generic `/world/structor3/` `.dat` + `.tbl`
-  loader (`%s%s.tbl` / `%s%s.dat` strings at `0x02090818`, loader at `0x0201b6e4`), and the table-list constant
-  `0x0207c9c0` holds `animStubs`, `toolStubs`, `move`, `sounds`, `adf`. The TNA ROM now **boots in headless DeSmuME
-  (0.9.12, py-desmume)** to the TITLE / Cross the Line screen, so the runtime `move.dat` structures can be read from RAM
-  at a later time; the tables are not loaded at the title screen (the `0x266 …` block signature is not in main RAM in the
-  first 1,500 frames).
-
-A name-record group is one **move stub**: the attacker clip, the victim clip, the victim's knockdown, the lying
-poses, the entry clip, the miss clip and the move **class**. All **394 groups have exactly 7 names**; 215 end in a
-`C...` class tag and 179 end in the literal `None`. Example group (first records of the file):
-
-```
-AerialBackToss_A_01   AerialBackToss_V_01   IdleStance_04   IdleGrndFaceup_01
-GrappleIn_A_01        AerialBackToss_A_01   CGrabAerial      <24-byte block>
-```
-
-`move.dat` references **567 unique animation names** and these move class tags (count in brackets):
-`CGStandCounter` (35), `CGrabAerial` (30), `CGrabStand01` (19), `CPunchRightHigh` (18), `CGSuplex` (16),
-`CGrndMidRight` (14), `CGrndMid` (11), `CKick1` (10), `CGrabStndRvsSplx` (10) *(reverse suplex)*,
-`CGrabAerialRt` (8), `CGrabAerialLft` (7), `CGrabStand06` (7), `CGrabStndRvrsP` (6), `CGrndLwLegFlpOvr` (5),
-`CGrabStand05` (4), `CGrndHigh` (3), `CGrabPEyeRake` (2), `CGrndMidNutPLft` (2), `CGrabKAtmDrp` (2),
-`CGrndMidChkSlamL` (1), `CGrndLow` (1), `CGrndDblFtKickdn` (1), `CXGrab` (1). Two more examples found in the
-same file: `AerialJawbreaker_A_01/V_01`, `PowerGrabHurricanrana_A_01/V_01`, `sig_styles_vsneckbreaker_A/V`,
-`RopeSlingShotSpear_01`, `ApronRingAttackHurricanrana_A/V`.
+**Not in the record: damage and stun length.** No field matched a damage or stun value: the 20 bytes are the action
+flags, two timing windows, the contact frame, the handler index and parameters, and the reaction id [11]. No main-RAM
+value goes down when a hit lands (a full 4 MiB diff at frames 470/474/500/600/900 after a reaction-18 hit found no
+decreasing word), so the health/damage system is elsewhere and was not found. What is proven is the **hit window**
+([15],[16]) and the **reaction id** ([11]).
 
 `character.dat` is the action / moveset name table: **378 unique tokens** in the same NUL-terminated style, e.g.
 `ClimbRopesFast`, `wBigBoot`, `wKick1`, `wPunchChopStrong`, `PunchBigRight`, `ScoopSlam`, `StandTRack`,
@@ -282,11 +281,21 @@ projects behave the same. Seen in headless DeSmuME (engine MOVE_TEST build, stat
 `95699adb9baf6d80d4dd7b7290fcb5cf`. Not seen: the RG DS Plus, DraStic, sound by ear, real-pad play, the feel in the
 hands, CPU play. The full-game `ds/icw_source` constants `DOWN_BASE` / `TOPR_DUR` / `TOPR_HIT` stay compile-time.
 
+**Hit window in ICW (WP-7.171).** TNA polls a strike's hit test every frame of the `[15]..[16]` window and lands it
+once; the median window of the 130 strike records is 8 frames (jab 13..17, snap kick 16..21, chop 25..31). ICW landed
+every strike on one fixed frame (`t == hit` in `S_CHAIN`, `S_STRIKE`, `S_KICK`, `S_LARIAT`, `S_BOOT`, `S_SPEAR`,
+`S_SWING`). Both the studio engine (`ds/engine/wrestling/source/match.c`) and the full game
+(`ds/icw_source/source/match.c`) now have `#define HIT_WIN 8` and `in_hitwin(t, hit)`: a blow is tested on each frame
+from `hit` to `hit + 8` and lands once (`hit_done`, reset in `set_state`); the attacker's motion swing still plays on
+the hit frame. Seen in headless DeSmuME (engine `MOVE_TEST` build, `nr_wt.nds`, `w` 0x02297c98, stride 0x1f8, state at
++24, health at +36): the 4-blow chain hit once per blow (rival health 100 → 95 → 88 → 78 → 73 → 68) and the chokeslam
+took it 68 → 53; the engine ROM is 1,486,960 B, md5 `2740e3dbcf6f3202ccf6fc01c387ad83`, the full-game ROM 2,270,596 B,
+md5 `cd207327bf067e899c3440577a020cdd`. Not seen: the handheld, DraStic, the studio page in a browser, the feel.
+
 ## 7. Still not decoded, and the next steps
 
-- **The 24-byte numeric blocks in `move.dat`**: layout measured (section 3); the field meanings (hit frame, damage,
-  stun, reversal) are still unknown. Next: read the parsed structures from RAM after the TNA ROM reaches a match (the ROM
-  boots to the title in headless DeSmuME), or disassemble the function that walks the loaded `move` table.
+- **Damage and stun length in `move.dat`**: not in the 20 field bytes (section 3). Next: find the code that reads
+  `[victim+0xec]` / the health HUD and the listener of the event sent by `0x204f4ec`.
 - **`.tbl` hash/bucket tables** in `world/structor3/` (lookup function not found). The u16 stream after an 8-byte header
   (two u32: e.g. `move.tbl` 241 / 248, `character.tbl` 1296 / 1300, `tnaPhysic.tbl` 96 / 100; always +4) contains many
   `0xffff` words and values with the high bit set (`0x8003` ...), so a plain list split on `0xffff` does not fit; treat
@@ -294,9 +303,11 @@ hands, CPU play. The full-game `ds/icw_source` constants `DOWN_BASE` / `TOPR_DUR
 - **`.dsan` track payload** after the frame count (keys, bones, curve format); `.dskn`/`.dsklm` skeleton and `.mod`
   model formats; the text `.dat` encoding (offset table at the head).
 - **`ai.dat`** AI scripts (19,008 B) and `tnaPhysic.dat` (400 B).
-- **In-clip impact frame** (which frame inside `_A`/`_V` the hit lands on) is still a table question, not a clip
-  question.
-- Not booted: everything above is static decode (ndspy on the ROM file). The TNA ROM was not run in an emulator.
+- **`move.dat` field blocks**: 20 bytes, not 24 (section 3); the hit window, contact frame and reaction id are proven,
+  the remaining bytes are event/handler parameters.
+- Run in an emulator: the TNA ROM boots to the title and reaches a match in headless DeSmuME (0.9.12, py-desmume);
+  the move table, the runtime record copy and the field readers were read there. The clip library and `.tbl` files are
+  still static decode only.
 
 ## 8. Commands used (not in the repository)
 
@@ -304,6 +315,9 @@ hands, CPU play. The full-game `ds/icw_source` constants `DOWN_BASE` / `TOPR_DUR
 PYTHONPATH=/tmp/pylibs python3 - < ndspy 4.2: NitroFS walk (2,892 files, 46 folders), extension census,
                                    folder census, ARM9/ARM7 sizes, overlay table, ARM9 string dump
 PYTHONPATH=/tmp/pylibs python3 - < .dsan header scan: u32 0x1d, u32 frame count at +4; dsan_frames.json
-python3 - < move.dat / character.dat record dump, token census, 24-byte block histogram
+python3 - < move.dat / character.dat record dump, token census, 20-byte field histogram
 python3 - < per-base A/V pairing, lockstep count, category medians and ranges
+PYTHONPATH=... LD_LIBRARY_PATH=... python3 - < desmume.emulator: boot rom.bin, START/A keys to a match, savestate,
+                                   memory.register_read/register_write to log field readers, record copies and hits
+python3 - < capstone ARM disassembly of the readers and handlers at 0x204e5e8, 0x204f230, 0x204f2d4, 0x204f4ec
 ```

@@ -162,6 +162,7 @@ extern int fb_face_slots;      // textured faces uploaded since the last distric
 extern u16 ui_back[256 * 192];
 extern u16 *fb_sub;
 void ui_flip(u16 *dst);
+void ui_flip_rows(u16 *dst, int y0, int y1);
 void blit_pal8(u16 *dst, const void *bin);
 void input_scan(void);
 u32 keys_down(void);

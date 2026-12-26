@@ -131,6 +131,7 @@ void build_look(Look *lk);
 // ---- UI text + create-a-wrestler
 extern u16 ui_back[256 * 192];
 void ui_flip(u16 *dst);
+void ui_flip_rows(u16 *dst, int y0, int y1);
 /* a 256x192 screen stored as 256 palette entries plus one index byte per pixel (tools/gen_ui_pal.py) */
 void blit_pal8(u16 *dst, const void *bin);
 void input_scan(void);

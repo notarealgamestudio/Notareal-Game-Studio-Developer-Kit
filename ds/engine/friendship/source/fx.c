@@ -2,7 +2,7 @@
 //
 // Screen layout (main engine, mode 5):
 //   BG2  512x256 8bpp affine bitmap at 0x06000000 : pre-rendered sky panorama (fx_sky.bin), themed per hour/district
-//   BG0  the 3D layer, priority 2                  : toon-shaded world, ink outlines, shadow volumes, fog, env spheres
+//   BG0  the 3D layer, priority 2                  : toon-shaded world, ink outlines, cast shadows, fog, env spheres
 //   BG1  8bpp text overlay, priority 1             : pre-rendered glint tiles (fx_shim.bin) warped per scanline by the HBlank IRQ
 //   OBJ  foreground particles (fx_spr.bin)         : sparkles and petals over everything
 // Note BG1 screen map sits at 0x0600F800, the last 2 KB of the sky bitmap (sky rows 248..255 are unused).
@@ -354,99 +354,81 @@ void fx_env_sphere(float x, float y, float z, float rad, int spin)
     glBindTexture(0, 0);
 }
 
-// ---------------------------------------------------------------------------------------------------- shadow volumes
-void fx_shadow_begin(void)
+// ---------------------------------------------------------------------------------------------------- cast shadows
+// Fast ground-projected shadow: the DS stencil shadow volumes cost 20-25 fps here, so the shadow of the box is
+// projected onto the ground along the light, reduced to its 2D convex hull once per shape and drawn as one
+// alpha-blended fan. It keeps the directional elongated shadow with a fraction of the vertex and fill cost.
+typedef struct { float x, z; } FxP2;
+typedef struct { float hw, h, ex, ey, ez; s16 vx[8], vz[8]; int n; } FxShadow;
+static FxShadow sh_cache[6];
+static int sh_n;
+static float fx_cross(FxP2 a, FxP2 b, FxP2 c)
 {
-    glPolyFmt(POLY_ALPHA(20) | POLY_CULL_NONE | POLY_ID(40));
+    return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 }
-
-void fx_shadow_person(float cx, float cz, float hw, float h)
+static void fx_shadow_build(FxShadow *H)
 {
-    fx_shadow_box(cx, cz, hw, h, 1.25f * h, 1.0f * h, 0.80f * h);
-}
-
-// Convex hull of a box (8 points) and its extruded copy along the light direction (8 more). 1 bit stencil:
-// pass 1 (cull front, ID 0, increment) then pass 2 (no culling, ID != 0, decrement) leave non-zero pixels only
-// where the hull is in front of an opaque surface. glFlush(GL_TRANS_MANUALSORT) draws the two passes in order.
-// The hull faces depend only on the box / extrusion shape, so they are found once per shape (float math is
-// software on the ARM9) and cached as index triples: every frame only transforms 16 points and draws the faces.
-// A triple is dropped when a coplanar earlier point exists: the box has 4 points per face, so the raw triple
-// loop would emit every face four times and break the 1 bit stencil count.
-typedef struct { float hw, h, ex, ey, ez; u8 f[96][3]; int nf; } FxHull;
-static FxHull hull_cache[6];
-static int hull_n;
-
-void fx_shadow_box(float cx, float cz, float hw, float h, float ex, float ey, float ez)
-{
-    float px[16], py[16], pz[16];
+    float ox = H->ex * (H->h / H->ey), oz = H->ez * (H->h / H->ey);
+    FxP2 p[8], h[16];
     int n = 0;
     for (int a = 0; a < 2; a++)
-        for (int b = 0; b < 2; b++)
-            for (int c = 0; c < 2; c++) {
-                px[n] = cx + (a ? hw : -hw); py[n] = b ? h : 0.0f; pz[n] = cz + (c ? hw : -hw); n++;
-            }
-    for (int i = 0; i < 8; i++) { px[8 + i] = px[i] + ex; py[8 + i] = py[i] - ey; pz[8 + i] = pz[i] + ez; }
-    n = 16;
-    int c = -1;
-    for (int i = 0; i < hull_n; i++)
-        if (hull_cache[i].hw == hw && hull_cache[i].h == h && hull_cache[i].ex == ex && hull_cache[i].ey == ey &&
-            hull_cache[i].ez == ez) { c = i; break; }
-    if (c < 0) {
-        if (hull_n >= 6) hull_n = 5;
-        c = hull_n++;
-        FxHull *H = &hull_cache[c];
-        H->hw = hw; H->h = h; H->ex = ex; H->ey = ey; H->ez = ez; H->nf = 0;
-        // local copy of the hull shape at the origin (the cached indices only depend on the shape)
-        float qx[16], qy[16], qz[16];
-        for (int i = 0; i < 8; i++) { qx[i] = px[i] - cx; qy[i] = py[i]; qz[i] = pz[i] - cz; }
-        for (int i = 0; i < 8; i++) { qx[8 + i] = qx[i] + ex; qy[8 + i] = qy[i] - ey; qz[8 + i] = qz[i] + ez; }
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                for (int k = j + 1; k < n; k++) {
-                    float ax = qx[j] - qx[i], ay = qy[j] - qy[i], az = qz[j] - qz[i];
-                    float bx = qx[k] - qx[i], by = qy[k] - qy[i], bz = qz[k] - qz[i];
-                    float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-                    if (nx * nx + ny * ny + nz * nz < 1e-8f) continue;
-                    int pos = 0, neg = 0;
-                    for (int m = 0; m < n; m++) {
-                        if (m == i || m == j || m == k) continue;
-                        float d = (qx[m] - qx[i]) * nx + (qy[m] - qy[i]) * ny + (qz[m] - qz[i]) * nz;
-                        if (d > 1e-4f) pos++;
-                        if (d < -1e-4f) neg++;
-                    }
-                    if (pos && neg) continue;                         // not a supporting plane of the hull
-                    int onplane = 0;
-                    for (int m = 0; m < i; m++) {
-                        float d = (qx[m] - qx[i]) * nx + (qy[m] - qy[i]) * ny + (qz[m] - qz[i]) * nz;
-                        if (d > -1e-3f && d < 1e-3f) { onplane = 1; break; }
-                    }
-                    if (onplane || H->nf >= 96) continue;             // coplanar with an earlier point: already sent
-                    H->f[H->nf][0] = (u8)i;
-                    H->f[H->nf][1] = (u8)(neg ? j : k);               // flipped winding for the DS stencil
-                    H->f[H->nf][2] = (u8)(neg ? k : j);
-                    H->nf++;
-                }
-    }
-    FxHull *H = &hull_cache[c];
-    glColor3b(0, 0, 0);
-    for (int pass = 0; pass < 2; pass++) {
-        if (pass == 0) glPolyFmt(POLY_ALPHA(14) | POLY_CULL_FRONT | POLY_ID(0) | POLY_SHADOW);
-        else glPolyFmt(POLY_ALPHA(14) | POLY_CULL_NONE | POLY_ID(40) | POLY_SHADOW);
-        glBegin(GL_TRIANGLES);
-        for (int k = 0; k < H->nf; k++) {
-            int i = H->f[k][0], a = H->f[k][1], b = H->f[k][2];
-            glVertex3f(px[i] * SC, py[i] * SC, pz[i] * SC);
-            glVertex3f(px[a] * SC, py[a] * SC, pz[a] * SC);
-            glVertex3f(px[b] * SC, py[b] * SC, pz[b] * SC);
+        for (int b = 0; b < 2; b++) {
+            float x = a ? H->hw : -H->hw, z = b ? H->hw : -H->hw;
+            p[n++] = (FxP2){ x, z };
+            p[n++] = (FxP2){ x + ox, z + oz };
         }
-        glEnd();
+    for (int i = 0; i < n - 1; i++)
+        for (int j = i + 1; j < n; j++)
+            if (p[j].x < p[i].x || (p[j].x == p[i].x && p[j].z < p[i].z)) { FxP2 t = p[i]; p[i] = p[j]; p[j] = t; }
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        while (k >= 2 && fx_cross(h[k - 2], h[k - 1], p[i]) <= 0.0f) k--;
+        h[k++] = p[i];
     }
+    for (int i = n - 2, t = k + 1; i >= 0; i--) {
+        while (k >= t && fx_cross(h[k - 2], h[k - 1], p[i]) <= 0.0f) k--;
+        h[k++] = p[i];
+    }
+    if (k > 1) k--;                                      // last point repeats the first
+    if (k > 8) k = 8;
+    H->n = k;
+    for (int i = 0; i < k; i++) {
+        H->vx[i] = floattov16(h[i].x * SC);
+        H->vz[i] = floattov16(h[i].z * SC);
+    }
+}
+void fx_shadow_box(float cx, float cz, float hw, float h, float ex, float ey, float ez, float gy)
+{
+    int c = -1;
+    for (int i = 0; i < sh_n; i++)
+        if (sh_cache[i].hw == hw && sh_cache[i].h == h && sh_cache[i].ex == ex && sh_cache[i].ey == ey &&
+            sh_cache[i].ez == ez) { c = i; break; }
+    if (c < 0) {
+        if (sh_n >= 6) sh_n = 5;
+        c = sh_n++;
+        FxShadow *H = &sh_cache[c];
+        H->hw = hw; H->h = h; H->ex = ex; H->ey = ey; H->ez = ez;
+        fx_shadow_build(H);
+    }
+    FxShadow *H = &sh_cache[c];
+    glBindTexture(0, 0);
+    glColor3b(0, 0, 0);
+    glPolyFmt(POLY_ALPHA(18) | POLY_CULL_NONE | POLY_ID(40));
+    glPushMatrix();
+    glTranslatef(cx * SC, gy * SC, cz * SC);
+    glBegin(GL_TRIANGLE);
+    for (int k = 1; k + 1 < H->n; k++) {
+        glVertex3v16(H->vx[0], 0, H->vz[0]);
+        glVertex3v16(H->vx[k], 0, H->vz[k]);
+        glVertex3v16(H->vx[k + 1], 0, H->vz[k + 1]);
+    }
+    glEnd();
+    glPopMatrix(1);
     glColor3b(255, 255, 255);
 }
-
-void fx_shadow_end(void)
+void fx_shadow_person(float cx, float cz, float hw, float h)
 {
-    glColor3b(255, 255, 255);
+    fx_shadow_box(cx, cz, hw, h, 1.25f * h, 1.0f * h, 0.80f * h, 0.02f);
 }
 
 // ---------------------------------------------------------------------------------------------------- prompt beacon

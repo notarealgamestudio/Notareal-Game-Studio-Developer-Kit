@@ -1025,3 +1025,39 @@ music or movie files):
   corner cut and raised deck loop, the stage 6 sewer tail and rooftop inner route (climbing above 2950 at
   the roof deck), alternate course is apart from the main line, and every branch rejoins at its join.
   `node ds/tests/test_domino2.js` 343 pass 0 fail. Not verified on PSX/emulator; no disc rebuild here.
+
+
+## 38. 2026-12-26 — Stage 6 tile kinds 6, 7 and 8 decoded and placed (jump, drop, drain)
+
+- Decoded handlers in `STAGE06.BIN` (overlay base `0x800c2000`; dispatcher `0x800cb298` reads the cell kind,
+  jump table `0x800c2260`, continuations `0x800c2280`):
+  - **Kind 6 = rooftop jump.** Handler `0x800ccd48` / continuation `0x800cce68`: stalls, event 6, searches the
+    7-entry table `0x800e5cb0` (stride `0x1c`: s16 x0,z0,x1,z1; u16 dest map/col/row; s16 f3; s16 axis), moves
+    linearly along the axis at `100*f3` over `100*f3/30` frames, arcs upward `f3*32*sin(t*2048/dur)/4096`
+    (engine Y-up), then places the walker on the dest cell and resets the camera. 7 cells, all outer/left lane:
+    map20 (3,4) `(-950,-1150)->(-450,-1150)` f3 5 +x; map20 (9,4) `(-350,-1150)->(350,-1150)` f3 7 +x;
+    map20 (17,4) `(450,-1150)->(950,-1150)` f3 5 +x; map21 (4,14) `(1150,-750)->(1150,750)` f3 15 +z;
+    map22 (16,1) `(950,1150)->(450,1150)` f3 5 -x; map22 (2,1) `(-450,1150)->(-950,1150)` f3 5 -x;
+    map23 (1,7) `(-1150,550)->(-1150,-550)` f3 11 -z. Flight 16/23/36/50 frames, arc 160..480.
+  - **Kind 7 = rooftop inner-branch drop.** Handler `0x800cd170` / continuation `0x800cd1b4`: map23 (4,9)
+    `(-850,350)`; stalls, event 6; phase 0 slides z 350->250 over 6 frames, phase 1 waits 8 frames, phase 2
+    lowers world y 3300->2800 over 16 frames (`y = 2800 + 500*cos(k*64)/4096`), then places at map23 (4,10)
+    `(-850,2800,250)`. The elevated inner route keeps height 3300 until s 3008 and drops to 2800 at s 3104.
+  - **Kind 8 = sewer tail drain.** Handler `0x800cda20` / continuation `0x800cda94`: map4 (1,1),(2,1)
+    at x 950/1050, row 1 z 3900 (map4 origin 850,4000 inferred from the floor tail end); stalls and freezes;
+    phase 0 moves x 950 or 1050 -> 1000 over 20 frames, event 6; phase 2 over 60 frames rises 400 units
+    (world -950 -> -550) and fades `255*frame/60`; at 60 frames unfreezes, sets current kind to 0 and sets
+    the part index (`-0xfb8`) to 1 (street).
+- Engine: `tile_t` gains `to_s`/`to_lat`; `TK_JUMP`, `TK_DROP`, `TK_DRAIN`; `start_tile_fx`/`update_tile_fx`
+  stall controls during the move, do the jump arc, the 30-frame slide+wait+cosine drop, and the 20+60-frame
+  drain that advances to the next part. `draw_world` shows green jump, violet drop and steel-blue drain tiles.
+- Tools/data: `stage_data.py` allows an empty main tile list, validates `to_s`/`to_lat`, emits
+  `{%d, %d, %s, %d, %d, %d, 0}` rows; `make_track.py` validates `to_s`; `tracks.h`/`stages.h` regenerated.
+  `stage06.json`: sewer main placeholders gone, SEWER TAIL branch 2 drains at s 2928 lat -100/0 -> -50;
+  street drag at s 5024; rooftop main 7 jumps (`512/150->928/215`, `1184/168->2688/164`,
+  `2944/202->3360/122`, `4256/77->4768/55`, `5376/72->6496/127`, `6976/202->7392/150`,
+  `7488/150->416/150`); ROOFTOP INNER 1 drop at s 3008 -> 3104, lat 0.
+- Tests: host checks for tile counts (2 drain / 7 jump / 1 drop, no placeholders), jump arc and landing,
+  drop timing and height 3300->2800, drain lane pull/rise/part switch; sewer branch bypass holds left to
+  avoid the drain. `node ds/tests/test_domino2.js` 355 pass 0 fail. Not verified on PSX/emulator: no disc
+  rebuilt and no PSX run here.

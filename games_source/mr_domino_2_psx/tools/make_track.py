@@ -227,6 +227,8 @@ def build(path, part):
     for i, t in enumerate(part["tiles"]):
         if not (0 <= t["s"] < L):
             fail("tile %d sits at s=%d, off the %d unit loop" % (i + 1, t["s"], L))
+        if "to_s" in t and not (0 <= t["to_s"] < L):
+            fail("tile %d to_s=%d is off the %d unit loop" % (i + 1, t["to_s"], L))
     ob = part["intruder"]
     if not (0 <= ob["lo"] < ob["hi"] <= L):
         fail("intruder patrol (lo=%d .. hi=%d) does not fit the %d unit loop" % (ob["lo"], ob["hi"], L))
@@ -282,6 +284,8 @@ def build_branch(main_pts, br, tag="branch"):
     for i, t in enumerate(br.get("tiles", [])):
         if not (0 <= t["s"] < L):
             fail("branch tile %d sits at s=%d, off the %d unit branch" % (i + 1, t["s"], L))
+        if "to_s" in t and not (0 <= t["to_s"] < L):
+            fail("branch tile %d to_s=%d is off the %d unit branch" % (i + 1, t["to_s"], L))
     return {"pts": bp, "y": y, "fork_s": k * STEP, "join_s": j * STEP, "len": L, "ns": len(bp)}
 
 

@@ -162,6 +162,48 @@ static int bot_play(int max) {
     while (f < max && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
     return f;
 }
+/* the core loop as the owner describes it: one domino on every flashing trick pad of the main loop, in course
+ * order, then one lap bump - the cutscene reactions must chain every trick in one go. */
+static int lay_main_pads(void) {
+    int n = 0, used[MAXGAD];
+    for (int g = 0; g < cp->ngad; g++) used[g] = gad[g].route != 0;
+    for (;;) {
+        int best = -1;
+        for (int g = 0; g < cp->ngad; g++) if (!used[g] && (best < 0 || gad[g].s < gad[best].s)) best = g;
+        if (best < 0) break;
+        used[best] = 1; n++;
+        for (int k = 0; k < 2 && !gad[best].armed; k++) {
+            reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
+            route = 0; fork_us = 0; plat = gad[best].lat;
+            ps16 = (gad[best].s - 12 - k * 18) << 4;
+            step(PAD_CROSS, 2);
+        }
+    }
+    return n;
+}
+/* run the lap bump in the first domino's lane and hold on until the whole chain (cutscenes and all) is done;
+ * returns the frame count, 0 if the bump did not start a chain */
+static int run_full_chain(int *maxtricks, int *saw_clear, int *req_at_clear) {
+    int f = 0;
+    *maxtricks = 0; *saw_clear = 0; *req_at_clear = 0;
+    stam = STAM_MAX; route = 0; fork_us = 0; plat = dom[0].lat;
+    ps16 = (dom[0].us + cp->len - 60) << 4;
+    while (f < 600 && state == ST_RUN && !chain_on) { step(0, 1); f++; }
+    if (!chain_on) return 0;
+    f = 0;
+    while (f < 12000 && (state == ST_CHAIN || state == ST_CUT)) {
+        step(0, 1); f++;
+        if (chain_tricks > *maxtricks) *maxtricks = chain_tricks;
+        if (cleared) { *saw_clear = 1; *req_at_clear = req_done; }
+    }
+    return f;
+}
+/* trigger a stage directly from the host (no front end) and stand Dom on the course */
+static void warp_stage(int s) {
+    load_stage(s); reset_level(); state = ST_RUN; timer = 0; route = 0; fork_us = 0;
+    reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
+    ps16 = 0; plat = 0; stam = STAM_MAX;
+}
 
 int main(int argc, char **argv) {
     (void)argc; (void)argv;
@@ -502,7 +544,7 @@ int main(int argc, char **argv) {
         step(0, CUT_LEN - 15);
         chk(state == ST_CUT, "the cutscene holds the chain for its full length");
         step(0, 20);
-        chk(state == ST_CHAIN, "the trick cutscene ends by itself and the chain goes on");
+        chk(state == ST_CHAIN || (state == ST_CUT && cut_g != 0), "the trick cutscene ends by itself and the chain goes on");
     }
 
     /* ---- 13. the seven new stages: clear every one in order; the final factory has three parts ---- */
@@ -589,6 +631,75 @@ int main(int argc, char **argv) {
           f = 0; while (f < 5000 && state == ST_RUN && route != 0) { step(0, 1); f++; }
           chk(route == 0 && sdiff_r(0, cur_s(PS), b->join_s) >= 0 && sdiff_r(0, cur_s(PS), b->join_s) < 400,
               "the shelf climb rejoins the shop floor at its join");
+        }
+    }
+
+    /* ---- 13c. the core loop: the trick cutscene reaction knocks the next row down at the next flashing pad,
+     * the combo pays double each trick, and one bump chains every trick of every stage (all three factory parts) ---- */
+    {
+        int f, s, p;
+        /* stage 1: two pads, one cutscene reaction: the first cutscene targets the second pad */
+        begin(0, 0);
+        {
+            int idx[2] = {-1, -1}, g0;
+            for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0) {
+                if (idx[0] < 0 || gad[g0].s < gad[idx[0]].s) { idx[1] = idx[0]; idx[0] = g0; }
+                else if (idx[1] < 0 || gad[g0].s < gad[idx[1]].s) idx[1] = g0;
+            }
+            for (p = 0; p < 2; p++) {
+                reel_t = stall_t = tilefx = 0; plat = gad[idx[p]].lat;
+                ps16 = (gad[idx[p]].s - 12) << 4;
+                step(PAD_CROSS, 2);
+            }
+            chk(gad[idx[0]].armed && gad[idx[1]].armed, "a domino laid on each flashing pad arms its trick");
+            {
+                int s0 = score, mt = 0, sc = 0, rq = 0, f2 = 0;
+                stam = STAM_MAX; route = 0; fork_us = 0; plat = dom[0].lat;
+                ps16 = (dom[0].us + cp->len - 60) << 4;
+                while (f2 < 600 && state == ST_RUN && !chain_on) { step(0, 1); f2++; }
+                chk(chain_on, "the lap bump starts the chain");
+                f2 = 0; while (f2 < 400 && state != ST_CUT) { step(0, 1); f2++; }
+                chk(state == ST_CUT && cut_g == idx[0] && cut_t < 30, "the first falling domino fires its trick and its cutscene starts");
+                chk(cut_link >= 0 && cut_link < ndom && dom[cut_link].trick == idx[1] && dom[cut_link].state == 0,
+                    "the trick cutscene targets the next standing domino on a flashing pad");
+                step(0, CUT_CUT - cut_t - 2);
+                chk(state == ST_CUT && cut_t >= CUT_CUT - 3 && cut_t < CUT_CUT, "the cutscene holds the chain until the cut point");
+                step(0, 6);
+                chk(state == ST_CUT && cut_t >= CUT_CUT && dom[cut_link].state == 0 && cut_row_tilt(cut_link) > 0,
+                    "the cutscene cuts to the next marked spot and its row starts to lean over");
+                f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+                chk(state == ST_CHAIN, "the first cutscene ends by itself and hands the chain on");
+                step(0, 2);
+                chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2,
+                    "the cutscene reaction drops the next row and the next trick fires in the same chain");
+                chk(score - s0 >= 1500, "the combo pays 500 then 1000 for the two tricks in one chain");
+                f2 = 0; while (f2 < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f2++; }
+                chk(state == ST_RUN && ndom == 0, "the chain ends with both trick lines down (the stage needs more, so the run goes on)");
+                (void)mt; (void)sc; (void)rq;
+            }
+        }
+        /* every stage and every part: one domino on each main flashing pad, one bump, every required trick fires */
+        for (s = 0; s < NSTAGE; s++) {
+            warp_stage(s);
+            for (p = 0; p < STAGES[s].nparts; p++) {
+                int n = 0, g0, armed = 0, laid, mt, sc, rq, bonus;
+                char nm[144];
+                for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0) n++;
+                chk(cp == &STAGES[s].parts[p] && state == ST_RUN, "the stage is running its expected part");
+                laid = lay_main_pads();
+                for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0 && gad[g0].armed) armed++;
+                chk(laid == n && armed == n, "one domino on every main flashing pad arms every main trick");
+                bonus = score;
+                f = run_full_chain(&mt, &sc, &rq);
+                bonus = score - bonus;
+                sprintf(nm, "stage %d part %d: one bump and its cutscenes chain all %d main tricks (%d frames)", s + 1, p + 1, n, f);
+                chk(mt == n && rq >= cp->need, nm);
+                sprintf(nm, "stage %d part %d: the full combo pays %d or more (%d)", s + 1, p + 1, 500 * n * (n + 1) / 2, bonus);
+                chk(bonus >= 500 * n * (n + 1) / 2, nm);
+                chk(ndom == 0, "every domino laid for the one-bump chain is down");
+                if (p + 1 < STAGES[s].nparts) chk(state == ST_RUN && part == p + 1, "clearing the part moves on to the next part");
+                else chk(state == ST_RESULT && stage == s, "the last part's one-bump chain clears the stage");
+            }
         }
     }
 

@@ -507,7 +507,8 @@
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "KETTLE WHISTLE",
@@ -515,7 +516,8 @@
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "PANCAKE FLIP",
@@ -523,7 +525,8 @@
       "lat": -90,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "PLATE STACK",
@@ -531,7 +534,8 @@
       "lat": 70,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
     },
     {
       "name": "KETCHUP SQUIRT",
@@ -539,7 +543,8 @@
       "lat": 100,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
     },
     {
       "name": "FRIDGE DOOR",
@@ -547,7 +552,8 @@
       "lat": 0,
       "prop": 15,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "BLENDER SPIN",
@@ -555,7 +561,8 @@
       "lat": -40,
       "prop": 16,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "MOP BUCKET",
@@ -563,7 +570,8 @@
       "lat": -70,
       "prop": 17,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "slide"
     },
     {
       "name": "EGG CRACK",
@@ -571,7 +579,8 @@
       "lat": 40,
       "prop": 18,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "hop"
     }
   ],
   "tiles": [

@@ -339,7 +339,8 @@
       "lat": 0,
       "prop": 9,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "CLAW MACHINE",
@@ -347,7 +348,8 @@
       "lat": 90,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "rise"
     },
     {
       "name": "DANCE PAD",
@@ -355,7 +357,8 @@
       "lat": -90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "AIR HOCKEY",
@@ -363,7 +366,8 @@
       "lat": 70,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "BOWLING ALLEY",
@@ -371,7 +375,8 @@
       "lat": 100,
       "prop": 17,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "WHACK-A-MOLE",
@@ -379,7 +384,8 @@
       "lat": 0,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "HIGH-SCORE BOARD",
@@ -387,7 +393,8 @@
       "lat": -40,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "CHANGE MACHINE",
@@ -395,7 +402,8 @@
       "lat": -70,
       "prop": 15,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "burst"
     },
     {
       "name": "JOYSTICK",
@@ -403,7 +411,8 @@
       "lat": 40,
       "prop": 16,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "swing"
     }
   ],
   "tiles": [

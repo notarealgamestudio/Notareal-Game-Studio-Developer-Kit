@@ -81,10 +81,10 @@ static const scen_t ST1_SCEN[] = {
     {1447, 0, -508, 2036, 5, 0}, {1768, 0, -517, 2036, 9, 0}
 };
 static const gad_t ST1P0_GAD[] = {
-    {"SODA TOWER", 2016, 0, 10, 70, 1, 0}, {"REGISTER JACKPOT", 4064, 90, 11, 70, 1, 0},
-    {"CART RUN", 12192, 40, 12, 70, 1, 0}, {"SLUSHIE GEYSER", 14240, -40, 13, 70, 1, 0},
-    {"FIREWORKS", 10176, -70, 14, 70, 1, 0}, {"ICE CREAM FREEZE", 6080, -90, 15, 70, 0, 0},
-    {"BARCODE SCAN", 8128, 70, 16, 70, 0, 0}
+    {"SODA TOWER", 2016, 0, 10, 70, 1, 0, FX_TOPPLE}, {"REGISTER JACKPOT", 4064, 90, 11, 70, 1, 0, FX_SPIN},
+    {"CART RUN", 12192, 40, 12, 70, 1, 0, FX_SLIDE}, {"SLUSHIE GEYSER", 14240, -40, 13, 70, 1, 0, FX_BURST},
+    {"FIREWORKS", 10176, -70, 14, 70, 1, 0, FX_BURST}, {"ICE CREAM FREEZE", 6080, -90, 15, 70, 0, 0, FX_HOP},
+    {"BARCODE SCAN", 8128, 70, 16, 70, 0, 0, FX_SWING}
 };
 static const tile_t ST1P0_TILE[8] = {
     {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3040, 90, TK_RECOVER, 0, 0, 0, 0}, {5088, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -126,10 +126,10 @@ static const scen_t ST2_SCEN[] = {
     {-1168, 0, 2409, 0, 4, 0}
 };
 static const gad_t ST2P0_GAD[] = {
-    {"JACK IN THE BOX", 2048, 0, 10, 70, 1, 0}, {"WIND-UP ROBOTS", 4128, 90, 11, 70, 1, 0},
-    {"TRAIN SET", 6176, -90, 12, 70, 1, 0}, {"BLOCK TOWER", 8256, 70, 13, 70, 1, 0},
-    {"ROCKING HORSE", 14432, -40, 14, 70, 1, 0}, {"TEDDY TOSS", 12384, 40, 15, 70, 1, 0},
-    {"YO-YO", 10304, -70, 16, 70, 0, 0}, {"SPINNING TOP", 1888, 0, 17, 70, 0, 1}
+    {"JACK IN THE BOX", 2048, 0, 10, 70, 1, 0, FX_HOP}, {"WIND-UP ROBOTS", 4128, 90, 11, 70, 1, 0, FX_SLIDE},
+    {"TRAIN SET", 6176, -90, 12, 70, 1, 0, FX_SLIDE}, {"BLOCK TOWER", 8256, 70, 13, 70, 1, 0, FX_TOPPLE},
+    {"ROCKING HORSE", 14432, -40, 14, 70, 1, 0, FX_SWING}, {"TEDDY TOSS", 12384, 40, 15, 70, 1, 0, FX_BURST},
+    {"YO-YO", 10304, -70, 16, 70, 0, 0, FX_HOP}, {"SPINNING TOP", 1888, 0, 17, 70, 0, 1, FX_SPIN}
 };
 static const tile_t ST2P0_TILE[8] = {
     {1024, 0, TK_RECOVER, 0, 0, 0, 0}, {3072, 90, TK_RECOVER, 0, 0, 0, 0}, {5152, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -177,11 +177,11 @@ static const scen_t ST3_SCEN[] = {
     {-3210, 0, 540, 3072, 8, 0}, {-3215, 0, 1308, 3072, 4, 0}
 };
 static const gad_t ST3P0_GAD[] = {
-    {"TOASTER POP", 1888, 0, 10, 70, 1, 0}, {"KETTLE WHISTLE", 3808, 90, 11, 70, 1, 0},
-    {"PANCAKE FLIP", 5728, -90, 12, 70, 1, 0}, {"PLATE STACK", 7616, 70, 13, 70, 1, 0},
-    {"KETCHUP SQUIRT", 15264, 100, 14, 70, 1, 0}, {"FRIDGE DOOR", 17184, 0, 15, 70, 1, 0},
-    {"BLENDER SPIN", 13344, -40, 16, 70, 1, 0}, {"MOP BUCKET", 9536, -70, 17, 70, 0, 0},
-    {"EGG CRACK", 11456, 40, 18, 70, 0, 0}
+    {"TOASTER POP", 1888, 0, 10, 70, 1, 0, FX_HOP}, {"KETTLE WHISTLE", 3808, 90, 11, 70, 1, 0, FX_HOP},
+    {"PANCAKE FLIP", 5728, -90, 12, 70, 1, 0, FX_SWING}, {"PLATE STACK", 7616, 70, 13, 70, 1, 0, FX_TOPPLE},
+    {"KETCHUP SQUIRT", 15264, 100, 14, 70, 1, 0, FX_BURST}, {"FRIDGE DOOR", 17184, 0, 15, 70, 1, 0, FX_SWING},
+    {"BLENDER SPIN", 13344, -40, 16, 70, 1, 0, FX_SPIN}, {"MOP BUCKET", 9536, -70, 17, 70, 0, 0, FX_SLIDE},
+    {"EGG CRACK", 11456, 40, 18, 70, 0, 0, FX_HOP}
 };
 static const tile_t ST3P0_TILE[8] = {
     {928, 0, TK_RECOVER, 0, 0, 0, 0}, {2848, 90, TK_RECOVER, 0, 0, 0, 0}, {4768, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -209,11 +209,11 @@ static const scen_t ST4_SCEN[] = {
     {-1611, 0, -2357, 2048, 2, 0}, {-2529, 0, -1305, 3072, 3, 0}
 };
 static const gad_t ST4P0_GAD[] = {
-    {"PINBALL FLIPPER", 1824, 0, 9, 70, 1, 0}, {"CLAW MACHINE", 3680, 90, 10, 70, 1, 0},
-    {"DANCE PAD", 5536, -90, 11, 70, 1, 0}, {"AIR HOCKEY", 7392, 70, 12, 70, 1, 0},
-    {"BOWLING ALLEY", 14816, 100, 17, 70, 1, 0}, {"WHACK-A-MOLE", 16672, 0, 13, 70, 1, 0},
-    {"HIGH-SCORE BOARD", 12960, -40, 14, 70, 1, 0}, {"CHANGE MACHINE", 9248, -70, 15, 70, 0, 0},
-    {"JOYSTICK", 11104, 40, 16, 70, 0, 0}
+    {"PINBALL FLIPPER", 1824, 0, 9, 70, 1, 0, FX_SWING}, {"CLAW MACHINE", 3680, 90, 10, 70, 1, 0, FX_RISE},
+    {"DANCE PAD", 5536, -90, 11, 70, 1, 0, FX_SPIN}, {"AIR HOCKEY", 7392, 70, 12, 70, 1, 0, FX_SLIDE},
+    {"BOWLING ALLEY", 14816, 100, 17, 70, 1, 0, FX_SLIDE}, {"WHACK-A-MOLE", 16672, 0, 13, 70, 1, 0, FX_HOP},
+    {"HIGH-SCORE BOARD", 12960, -40, 14, 70, 1, 0, FX_SPIN}, {"CHANGE MACHINE", 9248, -70, 15, 70, 0, 0, FX_BURST},
+    {"JOYSTICK", 11104, 40, 16, 70, 0, 0, FX_SWING}
 };
 static const tile_t ST4P0_TILE[8] = {
     {896, 0, TK_RECOVER, 0, 0, 0, 0}, {2752, 90, TK_RECOVER, 0, 0, 0, 0}, {4608, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -254,11 +254,11 @@ static const scen_t ST5_SCEN[] = {
     {-2703, 0, 1597, 0, 2, 0}
 };
 static const gad_t ST5P0_GAD[] = {
-    {"SANDCASTLE WAVE", 1984, 0, 10, 70, 1, 0}, {"BEACH BALL", 4000, 90, 11, 70, 1, 0},
-    {"ICE CREAM CART", 6016, -90, 12, 70, 1, 0}, {"SURFBOARD SLIDE", 8000, 70, 13, 70, 1, 0},
-    {"DECK CHAIR FOLD", 16032, 100, 14, 70, 1, 0}, {"PIER CRANE", 18048, 0, 15, 70, 1, 0},
-    {"GULL SWARM", 14016, -40, 16, 70, 1, 0}, {"HOT DOG STAND", 10016, -70, 17, 70, 0, 0},
-    {"LIFEGUARD CHAIR", 12032, 40, 18, 70, 0, 0}
+    {"SANDCASTLE WAVE", 1984, 0, 10, 70, 1, 0, FX_TOPPLE}, {"BEACH BALL", 4000, 90, 11, 70, 1, 0, FX_HOP},
+    {"ICE CREAM CART", 6016, -90, 12, 70, 1, 0, FX_SLIDE}, {"SURFBOARD SLIDE", 8000, 70, 13, 70, 1, 0, FX_SLIDE},
+    {"DECK CHAIR FOLD", 16032, 100, 14, 70, 1, 0, FX_TOPPLE}, {"PIER CRANE", 18048, 0, 15, 70, 1, 0, FX_SWING},
+    {"GULL SWARM", 14016, -40, 16, 70, 1, 0, FX_BURST}, {"HOT DOG STAND", 10016, -70, 17, 70, 0, 0, FX_SPIN},
+    {"LIFEGUARD CHAIR", 12032, 40, 18, 70, 0, 0, FX_RISE}
 };
 static const tile_t ST5P0_TILE[8] = {
     {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3008, 90, TK_RECOVER, 0, 0, 0, 0}, {4992, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -306,11 +306,11 @@ static const scen_t ST6_SCEN[] = {
     {-2757, 0, 2948, 4004, 6, 0}, {-1843, 0, 2950, 0, 7, 0}
 };
 static const gad_t ST6P0_GAD[] = {
-    {"TURNSTILE SPIN", 1920, 0, 10, 70, 1, 0}, {"DEPARTURE BOARD", 3872, 90, 11, 70, 1, 0},
-    {"TICKET PUNCH", 5824, -90, 12, 70, 1, 0}, {"LUGGAGE CART", 7776, 70, 13, 70, 1, 0},
-    {"SIGNAL ARM", 9728, -70, 14, 70, 1, 0}, {"PLATFORM CLOCK", 17536, 0, 15, 70, 1, 0},
-    {"MODEL LOCOMOTIVE", 19488, 90, 16, 70, 1, 0}, {"BUFFER STOP", 15584, 100, 17, 70, 1, 0},
-    {"PORTER BELL", 11680, 40, 18, 70, 0, 0}, {"STEAM VENT", 13632, -40, 19, 70, 0, 0}
+    {"TURNSTILE SPIN", 1920, 0, 10, 70, 1, 0, FX_SPIN}, {"DEPARTURE BOARD", 3872, 90, 11, 70, 1, 0, FX_SPIN},
+    {"TICKET PUNCH", 5824, -90, 12, 70, 1, 0, FX_HOP}, {"LUGGAGE CART", 7776, 70, 13, 70, 1, 0, FX_SLIDE},
+    {"SIGNAL ARM", 9728, -70, 14, 70, 1, 0, FX_SWING}, {"PLATFORM CLOCK", 17536, 0, 15, 70, 1, 0, FX_SPIN},
+    {"MODEL LOCOMOTIVE", 19488, 90, 16, 70, 1, 0, FX_SLIDE}, {"BUFFER STOP", 15584, 100, 17, 70, 1, 0, FX_SWING},
+    {"PORTER BELL", 11680, 40, 18, 70, 0, 0, FX_HOP}, {"STEAM VENT", 13632, -40, 19, 70, 0, 0, FX_BURST}
 };
 static const tile_t ST6P0_TILE[9] = {
     {960, 0, TK_RECOVER, 0, 0, 0, 0}, {2912, 90, TK_RECOVER, 0, 0, 0, 0}, {4864, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -339,9 +339,9 @@ static const scen_t ST7_SCEN[] = {
     {332, 0, -273, 2048, 2, 0}, {-516, 0, 270, 0, 3, 0}
 };
 static const gad_t ST7P0_GAD[] = {
-    {"CONVEYOR BELT", 1184, 0, 10, 70, 1, 0}, {"SORTING ARM", 2368, 90, 11, 70, 1, 0},
-    {"PAINT SPRAY", 3552, -90, 12, 70, 1, 0}, {"PACKING CRATE", 4736, 70, 13, 70, 1, 0},
-    {"STACKER", 5920, -70, 14, 70, 1, 0}
+    {"CONVEYOR BELT", 1184, 0, 10, 70, 1, 0, FX_SLIDE}, {"SORTING ARM", 2368, 90, 11, 70, 1, 0, FX_SWING},
+    {"PAINT SPRAY", 3552, -90, 12, 70, 1, 0, FX_BURST}, {"PACKING CRATE", 4736, 70, 13, 70, 1, 0, FX_HOP},
+    {"STACKER", 5920, -70, 14, 70, 1, 0, FX_RISE}
 };
 static const tile_t ST7P0_TILE[8] = {
     {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1568, 90, TK_RECOVER, 0, 0, 0, 0}, {2944, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -349,9 +349,9 @@ static const tile_t ST7P0_TILE[8] = {
     {768, 90, TK_DECEL, 0, 0, 0, 0}, {1952, -90, TK_HINT, 0, 0, 0, 0}
 };
 static const gad_t ST7P1_GAD[] = {
-    {"KILN DOOR", 1184, 0, 15, 70, 1, 0}, {"STEAM VENT", 2400, 90, 16, 70, 1, 0},
-    {"STAMPING PRESS", 3584, -90, 17, 70, 1, 0}, {"QUALITY ARM", 4800, 70, 18, 70, 1, 0},
-    {"PALLET LIFT", 5984, -70, 19, 70, 1, 0}
+    {"KILN DOOR", 1184, 0, 15, 70, 1, 0, FX_SWING}, {"STEAM VENT", 2400, 90, 16, 70, 1, 0, FX_BURST},
+    {"STAMPING PRESS", 3584, -90, 17, 70, 1, 0, FX_HOP}, {"QUALITY ARM", 4800, 70, 18, 70, 1, 0, FX_SWING},
+    {"PALLET LIFT", 5984, -70, 19, 70, 1, 0, FX_RISE}
 };
 static const tile_t ST7P1_TILE[8] = {
     {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1600, 90, TK_RECOVER, 0, 0, 0, 0}, {2976, -90, TK_RECOVER, 0, 0, 0, 0},
@@ -359,8 +359,8 @@ static const tile_t ST7P1_TILE[8] = {
     {800, 90, TK_DECEL, 0, 0, 0, 0}, {1984, -90, TK_HINT, 0, 0, 0, 0}
 };
 static const gad_t ST7P2_GAD[] = {
-    {"GIANT STAMP", 1344, 0, 20, 70, 1, 0}, {"GANTRY CRANE", 2720, 90, 21, 70, 1, 0},
-    {"MASTER SWITCH", 4064, -90, 22, 70, 1, 0}, {"MOTHER DOMINO", 5440, 70, 23, 70, 1, 0}
+    {"GIANT STAMP", 1344, 0, 20, 70, 1, 0, FX_HOP}, {"GANTRY CRANE", 2720, 90, 21, 70, 1, 0, FX_SWING},
+    {"MASTER SWITCH", 4064, -90, 22, 70, 1, 0, FX_TOPPLE}, {"MOTHER DOMINO", 5440, 70, 23, 70, 1, 0, FX_TOPPLE}
 };
 static const tile_t ST7P2_TILE[8] = {
     {448, 0, TK_RECOVER, 0, 0, 0, 0}, {1792, 90, TK_RECOVER, 0, 0, 0, 0}, {3168, -90, TK_RECOVER, 0, 0, 0, 0},

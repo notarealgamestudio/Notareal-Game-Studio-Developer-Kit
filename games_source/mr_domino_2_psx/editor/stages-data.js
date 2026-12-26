@@ -456,7 +456,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "topple"
    },
    {
     "name": "REGISTER JACKPOT",
@@ -464,7 +465,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "CART RUN",
@@ -472,7 +474,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "SLUSHIE GEYSER",
@@ -480,7 +483,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "burst"
    },
    {
     "name": "FIREWORKS",
@@ -488,7 +492,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "burst"
    },
    {
     "name": "ICE CREAM FREEZE",
@@ -496,7 +501,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 15,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "hop"
    },
    {
     "name": "BARCODE SCAN",
@@ -504,7 +510,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 16,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "swing"
    }
   ],
   "tiles": [
@@ -1028,7 +1035,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "WIND-UP ROBOTS",
@@ -1036,7 +1044,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "TRAIN SET",
@@ -1044,7 +1053,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "BLOCK TOWER",
@@ -1052,7 +1062,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "topple"
    },
    {
     "name": "ROCKING HORSE",
@@ -1060,7 +1071,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "TEDDY TOSS",
@@ -1068,7 +1080,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 15,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "burst"
    },
    {
     "name": "YO-YO",
@@ -1076,7 +1089,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 16,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "hop"
    }
   ],
   "tiles": [
@@ -1228,7 +1242,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 0,
       "prop": 17,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "spin"
      }
     ],
     "tiles": [
@@ -1750,7 +1765,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "KETTLE WHISTLE",
@@ -1758,7 +1774,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "PANCAKE FLIP",
@@ -1766,7 +1783,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "PLATE STACK",
@@ -1774,7 +1792,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "topple"
    },
    {
     "name": "KETCHUP SQUIRT",
@@ -1782,7 +1801,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 100,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "burst"
    },
    {
     "name": "FRIDGE DOOR",
@@ -1790,7 +1810,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 15,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "BLENDER SPIN",
@@ -1798,7 +1819,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 16,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "MOP BUCKET",
@@ -1806,7 +1828,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 17,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "slide"
    },
    {
     "name": "EGG CRACK",
@@ -1814,7 +1837,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 18,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "hop"
    }
   ],
   "tiles": [
@@ -2258,7 +2282,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 9,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "CLAW MACHINE",
@@ -2266,7 +2291,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "rise"
    },
    {
     "name": "DANCE PAD",
@@ -2274,7 +2300,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "AIR HOCKEY",
@@ -2282,7 +2309,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "BOWLING ALLEY",
@@ -2290,7 +2318,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 100,
     "prop": 17,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "WHACK-A-MOLE",
@@ -2298,7 +2327,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "HIGH-SCORE BOARD",
@@ -2306,7 +2336,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "CHANGE MACHINE",
@@ -2314,7 +2345,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 15,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "burst"
    },
    {
     "name": "JOYSTICK",
@@ -2322,7 +2354,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 16,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "swing"
    }
   ],
   "tiles": [
@@ -2890,7 +2923,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "topple"
    },
    {
     "name": "BEACH BALL",
@@ -2898,7 +2932,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "ICE CREAM CART",
@@ -2906,7 +2941,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "SURFBOARD SLIDE",
@@ -2914,7 +2950,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "DECK CHAIR FOLD",
@@ -2922,7 +2959,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 100,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "topple"
    },
    {
     "name": "PIER CRANE",
@@ -2930,7 +2968,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 15,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "GULL SWARM",
@@ -2938,7 +2977,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 16,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "burst"
    },
    {
     "name": "HOT DOG STAND",
@@ -2946,7 +2986,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 17,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "spin"
    },
    {
     "name": "LIFEGUARD CHAIR",
@@ -2954,7 +2995,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 18,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "rise"
    }
   ],
   "tiles": [
@@ -3594,7 +3636,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 10,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "DEPARTURE BOARD",
@@ -3602,7 +3645,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 11,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "TICKET PUNCH",
@@ -3610,7 +3654,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -90,
     "prop": 12,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "hop"
    },
    {
     "name": "LUGGAGE CART",
@@ -3618,7 +3663,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 70,
     "prop": 13,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "SIGNAL ARM",
@@ -3626,7 +3672,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -70,
     "prop": 14,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "PLATFORM CLOCK",
@@ -3634,7 +3681,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 0,
     "prop": 15,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "spin"
    },
    {
     "name": "MODEL LOCOMOTIVE",
@@ -3642,7 +3690,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 90,
     "prop": 16,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "slide"
    },
    {
     "name": "BUFFER STOP",
@@ -3650,7 +3699,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 100,
     "prop": 17,
     "refund": 70,
-    "required": true
+    "required": true,
+    "fx": "swing"
    },
    {
     "name": "PORTER BELL",
@@ -3658,7 +3708,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": 40,
     "prop": 18,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "hop"
    },
    {
     "name": "STEAM VENT",
@@ -3666,7 +3717,8 @@ window.DOMINO_EDITOR_STAGES = [
     "lat": -40,
     "prop": 19,
     "refund": 70,
-    "required": false
+    "required": false,
+    "fx": "burst"
    }
   ],
   "tiles": [
@@ -4061,7 +4113,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
      },
      {
       "name": "SORTING ARM",
@@ -4069,7 +4122,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
      },
      {
       "name": "PAINT SPRAY",
@@ -4077,7 +4131,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": -90,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
      },
      {
       "name": "PACKING CRATE",
@@ -4085,7 +4140,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 70,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
      },
      {
       "name": "STACKER",
@@ -4093,7 +4149,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": -70,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "rise"
      }
     ],
     "tiles": [
@@ -4168,7 +4225,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 0,
       "prop": 15,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
      },
      {
       "name": "STEAM VENT",
@@ -4176,7 +4234,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 90,
       "prop": 16,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
      },
      {
       "name": "STAMPING PRESS",
@@ -4184,7 +4243,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": -90,
       "prop": 17,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
      },
      {
       "name": "QUALITY ARM",
@@ -4192,7 +4252,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 70,
       "prop": 18,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
      },
      {
       "name": "PALLET LIFT",
@@ -4200,7 +4261,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": -70,
       "prop": 19,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "rise"
      }
     ],
     "tiles": [
@@ -4275,7 +4337,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 0,
       "prop": 20,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
      },
      {
       "name": "GANTRY CRANE",
@@ -4283,7 +4346,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 90,
       "prop": 21,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
      },
      {
       "name": "MASTER SWITCH",
@@ -4291,7 +4355,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": -90,
       "prop": 22,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
      },
      {
       "name": "MOTHER DOMINO",
@@ -4299,7 +4364,8 @@ window.DOMINO_EDITOR_STAGES = [
       "lat": 70,
       "prop": 23,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
      }
     ],
     "tiles": [

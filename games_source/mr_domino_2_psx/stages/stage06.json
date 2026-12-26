@@ -487,7 +487,8 @@
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "DEPARTURE BOARD",
@@ -495,7 +496,8 @@
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "TICKET PUNCH",
@@ -503,7 +505,8 @@
       "lat": -90,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "LUGGAGE CART",
@@ -511,7 +514,8 @@
       "lat": 70,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "SIGNAL ARM",
@@ -519,7 +523,8 @@
       "lat": -70,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "PLATFORM CLOCK",
@@ -527,7 +532,8 @@
       "lat": 0,
       "prop": 15,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "MODEL LOCOMOTIVE",
@@ -535,7 +541,8 @@
       "lat": 90,
       "prop": 16,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "BUFFER STOP",
@@ -543,7 +550,8 @@
       "lat": 100,
       "prop": 17,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "PORTER BELL",
@@ -551,7 +559,8 @@
       "lat": 40,
       "prop": 18,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "hop"
     },
     {
       "name": "STEAM VENT",
@@ -559,7 +568,8 @@
       "lat": -40,
       "prop": 19,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "burst"
     }
   ],
   "tiles": [

@@ -62,6 +62,7 @@ ok(st.title === 'NEW STAGE' && st.track === 'T8' && M.mainTrack(st).len === 1628
 const p0 = M.makeMultiPart(st)[0];
 ok(M.addTrick(p0, 0, 3008, 0, false) && p0.tricks[p0.tricks.length - 1].required === false, 'optional trick switch can be placed on the main loop');
 ok(M.addTrick(p0, 0, 4016, 0, true) && p0.tricks[p0.tricks.length - 1].required === true, 'required trick switch can be placed on the main loop');
+ok(p0.tricks.every(t => t.fx === 'hop') && M.FX_KINDS.length === 7 && p0.tricks[0].fx !== undefined, 'new trick switches get the hop cutscene reaction, chosen from the seven editor reactions');
 for (const k of ['stall', 'drag', 'goal', 'jump', 'drop', 'drain']) {
     const t = M.addTile(p0, 0, k, 5000 + kinds.indexOf(k) * 96, 0);
     ok(!!t && t.kind === k, 'tile ' + k + ' can be placed');
@@ -99,6 +100,8 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
     ok(M.validate(bad5).some(e => /rounded_rect/.test(e)), 'validation catches an incomplete loop');
     const bad6 = M.defaultStage(9); bad6.tiles.push({ kind: 'jump', s: 2000, lat: 0 });
     ok(M.validate(bad6).some(e => /needs to_s/.test(e)), 'validation requires jump landing fields');
+    const bad7 = M.defaultStage(9); bad7.tricks[0].fx = 'explode';
+    ok(M.validate(bad7).some(e => /\.fx must be one of/.test(e)), 'validation catches an unknown cutscene reaction');
 }
 
 /* ---- 6. editor page references the model, bundle and all core controls ---- */

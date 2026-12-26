@@ -1765,6 +1765,33 @@ def rename_stage1(doc):
         r["name"] = nm
 
 
+# cutscene reaction of each trick switch's gadget (src/main.c FX kinds; also the editor's dropdown).
+# The design plan's routines: a tower tips, a cart or train runs along the track, a spray or firework bursts,
+# a lift or claw rises, a flipper/crane/arm swings, a toaster/jack pops, a register/top spins.
+GAD_FX = {
+    "SODA TOWER": "topple", "REGISTER JACKPOT": "spin", "CART RUN": "slide", "SLUSHIE GEYSER": "burst",
+    "FIREWORKS": "burst", "ICE CREAM FREEZE": "hop", "BARCODE SCAN": "swing",
+    "JACK IN THE BOX": "hop", "WIND-UP ROBOTS": "slide", "TRAIN SET": "slide", "BLOCK TOWER": "topple",
+    "ROCKING HORSE": "swing", "TEDDY TOSS": "burst", "YO-YO": "hop", "SPINNING TOP": "spin",
+    "TOASTER POP": "hop", "KETTLE WHISTLE": "hop", "PANCAKE FLIP": "swing", "PLATE STACK": "topple",
+    "KETCHUP SQUIRT": "burst", "FRIDGE DOOR": "swing", "BLENDER SPIN": "spin", "MOP BUCKET": "slide",
+    "EGG CRACK": "hop",
+    "PINBALL FLIPPER": "swing", "CLAW MACHINE": "rise", "DANCE PAD": "spin", "AIR HOCKEY": "slide",
+    "BOWLING ALLEY": "slide", "WHACK-A-MOLE": "hop", "HIGH-SCORE BOARD": "spin", "CHANGE MACHINE": "burst",
+    "JOYSTICK": "swing",
+    "SANDCASTLE WAVE": "topple", "BEACH BALL": "hop", "ICE CREAM CART": "slide", "SURFBOARD SLIDE": "slide",
+    "DECK CHAIR FOLD": "topple", "PIER CRANE": "swing", "GULL SWARM": "burst", "HOT DOG STAND": "spin",
+    "LIFEGUARD CHAIR": "rise",
+    "TURNSTILE SPIN": "spin", "DEPARTURE BOARD": "spin", "TICKET PUNCH": "hop", "LUGGAGE CART": "slide",
+    "SIGNAL ARM": "swing", "PLATFORM CLOCK": "spin", "MODEL LOCOMOTIVE": "slide", "BUFFER STOP": "swing",
+    "PORTER BELL": "hop", "STEAM VENT": "burst",
+    "CONVEYOR BELT": "slide", "SORTING ARM": "swing", "PAINT SPRAY": "burst", "PACKING CRATE": "hop",
+    "STACKER": "rise", "KILN DOOR": "swing", "STAMPING PRESS": "hop", "QUALITY ARM": "swing",
+    "PALLET LIFT": "rise", "GIANT STAMP": "hop", "GANTRY CRANE": "swing", "MASTER SWITCH": "topple",
+    "MOTHER DOMINO": "topple",
+}
+
+
 def fix_trick_props(doc, gad, names):
     lists = []
     if "parts" in doc:
@@ -1780,6 +1807,7 @@ def fix_trick_props(doc, gad, names):
             if key not in gad:
                 raise SystemExit("no gadget model for trick %r" % t["name"])
             t["prop"] = names[gad[key]]
+            t["fx"] = GAD_FX.get(key, "hop")
 
 
 def preview_map(path, loops, scenery, floor_bounds):

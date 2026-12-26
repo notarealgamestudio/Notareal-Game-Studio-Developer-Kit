@@ -23,8 +23,16 @@
     ];
     const TILE_BY_ID = {}; TILE_KINDS.forEach(t => TILE_BY_ID[t.id] = t);
     const TILE_NEEDS = { jump: ['to_s', 'to_lat'], drop: ['to_s'], drain: ['to_lat'] };
+    /* cutscene reaction of a trick switch's gadget (mirrors FX_KINDS in tools/stage_data.py and src/main.c) */
+    const FX_KINDS = [
+        { id: 'hop', name: 'Hop / pop' }, { id: 'topple', name: 'Topple over' }, { id: 'spin', name: 'Spin fast' },
+        { id: 'slide', name: 'Slide along the course' }, { id: 'burst', name: 'Burst of sparks' },
+        { id: 'rise', name: 'Rise and drop back' }, { id: 'swing', name: 'Swing / wobble' }
+    ];
+    const FX_BY_ID = {}; FX_KINDS.forEach(f => FX_BY_ID[f.id] = f);
     M.STEP = STEP; M.MAXGAD = MAXGAD; M.MAXBR = MAXBR; M.NTILE = NTILE; M.N_RANKS = N_RANKS; M.N_RIVALS = N_RIVALS;
     M.RANKWORD = RANKWORD; M.TILE_KINDS = TILE_KINDS; M.TILE_BY_ID = TILE_BY_ID; M.TILE_NEEDS = TILE_NEEDS; M.TEXT_CHARS = TEXT_CHARS;
+    M.FX_KINDS = FX_KINDS; M.FX_BY_ID = FX_BY_ID;
 
     M.clone = x => JSON.parse(JSON.stringify(x));
     M.isInt = v => typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v;
@@ -194,9 +202,9 @@
             scenery: [],
             supply: 100,
             tricks: [
-                { name: 'FIRST TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true },
-                { name: 'SECOND TRICK', s: 6080, lat: 0, prop: 1, refund: 70, required: true },
-                { name: 'EXTRA TRICK', s: 12192, lat: 0, prop: 2, refund: 70, required: false }
+                { name: 'FIRST TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop' },
+                { name: 'SECOND TRICK', s: 6080, lat: 0, prop: 1, refund: 70, required: true, fx: 'hop' },
+                { name: 'EXTRA TRICK', s: 12192, lat: 0, prop: 2, refund: 70, required: false, fx: 'hop' }
             ],
             tiles: [
                 { kind: 'recover', s: 1000, lat: 0 }, { kind: 'reset', s: 7104, lat: 60 },
@@ -209,7 +217,7 @@
         };
     };
     M.newPart = () => ({
-        loop: M.emptyLoop(), tricks: [{ name: 'FINAL TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true }],
+        loop: M.emptyLoop(), tricks: [{ name: 'FINAL TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop' }],
         tiles: [{ kind: 'recover', s: 1000, lat: 0 }], intruder: { lo: 4000, hi: 5000, lat: 100 }
     });
     M.newBranch = (part, forkS, joinS, side) => {
@@ -230,7 +238,7 @@
         if (!tr) return null;
         const total = (part.tricks || []).length + (part.branches || []).reduce((a, b) => a + (b.tricks || []).length, 0);
         if (total >= MAXGAD || tr.length >= MAXGAD) return null;
-        const t = { name: M.trickName(part, required ? 'TRICK' : 'EXTRA'), s: Math.round(s), lat: Math.round(lat), prop: 0, refund: 70, required: !!required };
+        const t = { name: M.trickName(part, required ? 'TRICK' : 'EXTRA'), s: Math.round(s), lat: Math.round(lat), prop: 0, refund: 70, required: !!required, fx: 'hop' };
         tr.push(t); return t;
     };
     M.addTile = (part, route, kind, s, lat) => {
@@ -305,6 +313,7 @@
                 if (!M.isInt(t.s) || !M.isInt(t.lat) || !M.isInt(t.prop) || !M.isInt(t.refund) || !(t.refund >= 0 && t.refund <= 255)) fail(tg + ' needs integer s, lat, prop, refund 0..255');
                 else if (len && !(t.s >= 0 && t.s < len)) fail(tg + ' sits at s=' + t.s + ', off the ' + len + ' unit loop');
                 if (typeof t.required !== 'boolean') fail(tg + ' required must be true or false');
+                if ('fx' in t && !FX_BY_ID[t.fx]) fail(tg + '.fx must be one of ' + FX_KINDS.map(f => f.id).join(', '));
                 totalG++; if (t.required) need++;
             });
         };

@@ -1,4 +1,15 @@
-# ROM pack (26 December 2026, d): `Notareal_ROMs_all_updated_2026-12-26d.zip`
+# ROM pack (26 December 2026, e): `Notareal_ROMs_all_updated_2026-12-26e.zip`
+
+10,132,039 B, md5 `b4cb465f38cdc3ea1f3dbd6e036db1e0`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26d pack with only the Mr. Domino 2 PSX disc replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt with the original's trick cutscene chain rule. 7,044,240 B, md5 `590e8035f4d2729e2a68992002e1e9f9`. (1) Trick cutscene chain reaction: when a falling domino presses a flashing trick switch, the cutscene shows that gadget reacting in its own way (topple, spin, slide along the course, burst of sparks, rise, swing or hop), then the camera cuts to the next standing domino on the next flashing switch pad (or the next hint tile); that whole row then falls on its own and fires the next trick in the same chain, so the domino placed on the next flashing pad is knocked down by the cutscene, not by the run. (2) Combos: the first trick in a chain pays 500, the second 1000, the third 1500 and so on (500 x the combo count). The cutscene HUD shows COMBO Xn, the bonus, and CHAIN REACTION TO <next trick>! while the next row falls. A gap does not stop the chain while a marked domino (a flashing switch pad or a hint tile) is still standing ahead. (3) One bump clears a part: every stage part has the planned switches (Quick Mart 7 switches / 5 required, Toy Store 8 / 6, Diner Kitchen 9 / 7, Video Arcade 9 / 7, Beach Boardwalk 9 / 7, Train Station 10 / 8, Domino Factory 5 / 5, 5 / 5 and 4 / 4): put one domino on each flashing pad, run one lap and bump the first one, and the cutscenes chain every required trick in one go. (4) Each trick has its own cutscene reaction (new `fx` field in the stage JSON, "Cutscene reaction" in the stage editor): the cutscene shows a flash ring and a fan of sparks on the gadget, a glowing reaction trail along the course to the next marked spot, and a bright ring where the next row falls. START skips a cutscene (a face button does not, so holding a lay button cannot skip one by accident).
+- Every other ROM is the same as in the 26d pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in an emulator here. The disc was built and its files were checked inside the ISO (`dumpsxiso` shows MRDOM2.EXE 538,624 B), and the engine passes the host harness (388 checks) and the stage editor test (80 checks), but this machine has no PlayStation emulator core, so the cutscenes, reactions and combo HUD were not seen on screen.
+
+## Previous pack (26 December 2026, d): `Notareal_ROMs_all_updated_2026-12-26d.zip`
 
 10,127,866 B, md5 `c4961113b17cc765cb2455f86c5e4747`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26c pack with only the Mr. Domino 2 PSX disc replaced.
 

@@ -463,7 +463,8 @@
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
     },
     {
       "name": "BEACH BALL",
@@ -471,7 +472,8 @@
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "ICE CREAM CART",
@@ -479,7 +481,8 @@
       "lat": -90,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "SURFBOARD SLIDE",
@@ -487,7 +490,8 @@
       "lat": 70,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "DECK CHAIR FOLD",
@@ -495,7 +499,8 @@
       "lat": 100,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
     },
     {
       "name": "PIER CRANE",
@@ -503,7 +508,8 @@
       "lat": 0,
       "prop": 15,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "GULL SWARM",
@@ -511,7 +517,8 @@
       "lat": -40,
       "prop": 16,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
     },
     {
       "name": "HOT DOG STAND",
@@ -519,7 +526,8 @@
       "lat": -70,
       "prop": 17,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "spin"
     },
     {
       "name": "LIFEGUARD CHAIR",
@@ -527,7 +535,8 @@
       "lat": 40,
       "prop": 18,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "rise"
     }
   ],
   "tiles": [

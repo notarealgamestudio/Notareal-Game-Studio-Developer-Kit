@@ -479,6 +479,9 @@
                 row(fnum(t, 's', 0, 1000000, 32, 's', live), fnum(t, 'lat', -380, 380, 5, 'lat', live)),
                 row(fnum(t, 'prop', 0, 255, 1, 'Prop model', live), fnum(t, 'refund', 0, 255, 5, 'Refund dominoes', live)),
                 fbool(t, 'required', 'Required to clear the stage', live));
+            if (!t.fx) t.fx = 'hop';
+            wrap.append(fsel(t, 'fx', M.FX_KINDS.map(x => [x.id, x.name]), 'Cutscene reaction', live));
+            wrap.append(h('p', { class: 'hint' }, 'The cutscene reaction plays when the falling row hits this switch; it also knocks down the next row standing on a marked spot (switch or hint tile).'));
             if (p.branches && sel.route > 0) wrap.append(h('p', { class: 'hint' }, 'Branch switch: placed on alternate route ' + sel.route + '.'));
             wrap.append(row(button('🗑 Delete switch', deleteSelected, 'alt'), button('⧉ Duplicate', () => { before(); const c = M.clone(t); c.s = (c.s + 256) % Math.max(1, trackOf(p, sel.route || 0).len); c.name = M.trickName(p, t.required ? 'TRICK' : 'EXTRA'); listOf(p, sel.route || 0, 'trick').push(c); sel.index = listOf(p, sel.route || 0, 'trick').length - 1; refresh(); })));
         } else if (sel.type === 'tile') {

@@ -237,7 +237,8 @@
           "lat": 0,
           "prop": 10,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "slide"
         },
         {
           "name": "SORTING ARM",
@@ -245,7 +246,8 @@
           "lat": 90,
           "prop": 11,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "swing"
         },
         {
           "name": "PAINT SPRAY",
@@ -253,7 +255,8 @@
           "lat": -90,
           "prop": 12,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "burst"
         },
         {
           "name": "PACKING CRATE",
@@ -261,7 +264,8 @@
           "lat": 70,
           "prop": 13,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "hop"
         },
         {
           "name": "STACKER",
@@ -269,7 +273,8 @@
           "lat": -70,
           "prop": 14,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "rise"
         }
       ],
       "tiles": [
@@ -344,7 +349,8 @@
           "lat": 0,
           "prop": 15,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "swing"
         },
         {
           "name": "STEAM VENT",
@@ -352,7 +358,8 @@
           "lat": 90,
           "prop": 16,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "burst"
         },
         {
           "name": "STAMPING PRESS",
@@ -360,7 +367,8 @@
           "lat": -90,
           "prop": 17,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "hop"
         },
         {
           "name": "QUALITY ARM",
@@ -368,7 +376,8 @@
           "lat": 70,
           "prop": 18,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "swing"
         },
         {
           "name": "PALLET LIFT",
@@ -376,7 +385,8 @@
           "lat": -70,
           "prop": 19,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "rise"
         }
       ],
       "tiles": [
@@ -451,7 +461,8 @@
           "lat": 0,
           "prop": 20,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "hop"
         },
         {
           "name": "GANTRY CRANE",
@@ -459,7 +470,8 @@
           "lat": 90,
           "prop": 21,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "swing"
         },
         {
           "name": "MASTER SWITCH",
@@ -467,7 +479,8 @@
           "lat": -90,
           "prop": 22,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "topple"
         },
         {
           "name": "MOTHER DOMINO",
@@ -475,7 +488,8 @@
           "lat": 70,
           "prop": 23,
           "refund": 70,
-          "required": true
+          "required": true,
+          "fx": "topple"
         }
       ],
       "tiles": [

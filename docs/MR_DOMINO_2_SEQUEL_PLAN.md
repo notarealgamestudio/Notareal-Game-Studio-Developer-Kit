@@ -44,6 +44,22 @@ and a bouncing camera-facing diamond (gold = required, cyan = optional, green = 
 harness passes 324 checks and the stage editor data was regenerated. Still open: music, movies, and seeing the
 new art on screen.
 
+### 0.0.3 Trick cutscene chain reaction and combos (26 December 2026)
+
+Owner: the original's cutscene after a domino on a flashing tile is knocked down makes the next row fall at the
+next flashing tile, so a level's tricks chain in one go for combo points. Built: a marked chain spot is a domino
+on a trick switch pad or on a hint tile; when a trick fires, the cutscene (160 frames, camera cut at frame 112)
+first shows the gadget's own reaction beside its pad (new stage JSON `fx`: hop, topple, spin, slide, burst, rise,
+swing - one per trick, `Cutscene reaction` in the editor), with a flash ring, spark fan and a reaction trail along
+the course; from frame 112 it cuts to the next standing marked domino and leans its row over (up to 12 dominoes),
+and at the end (or START skip) the row drops, the dominoes in between are toppled, the chain jumps there and the
+next trick fires in the same chain. A gap links to the next standing marked domino while one is left and stops
+only when none is. HUD: trick name, COMBO Xn, bonus, CHAIN REACTION TO <next trick>! / THE HINT TILE!, next
+trick's value. Every stage part has the planned switch count (7/5, 8/6, 9/7, 9/7, 9/7, 10/8; factory 5/5, 5/5,
+4/4), so one domino per main flashing pad and one bump clears a part in one go (host test 13c proves it for all
+9 parts; the Toy Store's optional branch SPINNING TOP is still chained by the bot run). Disc 7,044,240 B md5
+`590e8035f4d2729e2a68992002e1e9f9`, pack 26e. Not seen on screen: no PSX emulator here.
+
 ### 0. Status (second build, 25 December 2026)
 
 Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts

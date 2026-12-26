@@ -454,7 +454,8 @@
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
     },
     {
       "name": "REGISTER JACKPOT",
@@ -462,7 +463,8 @@
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "spin"
     },
     {
       "name": "CART RUN",
@@ -470,7 +472,8 @@
       "lat": 40,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "SLUSHIE GEYSER",
@@ -478,7 +481,8 @@
       "lat": -40,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
     },
     {
       "name": "FIREWORKS",
@@ -486,7 +490,8 @@
       "lat": -70,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
     },
     {
       "name": "ICE CREAM FREEZE",
@@ -494,7 +499,8 @@
       "lat": -90,
       "prop": 15,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "hop"
     },
     {
       "name": "BARCODE SCAN",
@@ -502,7 +508,8 @@
       "lat": 70,
       "prop": 16,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "swing"
     }
   ],
   "tiles": [

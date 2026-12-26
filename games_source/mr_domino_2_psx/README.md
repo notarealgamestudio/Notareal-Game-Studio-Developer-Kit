@@ -5,7 +5,7 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## What this build is (26 December 2026, third build: own stage art)
+## What this build is (26 December 2026, fourth build: own stage art and trick cutscene chains)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -60,8 +60,16 @@ what is built and what is still open).
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
   10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; +500 x trick number in one chain;
-  the switch's own refund of 70 dominoes) and opens a 110-frame cutscene with the gadget hop. All required tricks
-  fired = STAGE CLEAR.
+  the switch's own refund of 70 dominoes) and opens its 160-frame trick cutscene. All required tricks fired =
+  STAGE CLEAR.
+- Trick cutscene chain rule, as in the original: when a trick fires, the cutscene first shows that gadget reacting
+  (`fx` in the stage JSON: hop, topple, spin, slide, burst, rise or swing) with a flash ring, a fan of sparks and
+  a reaction trail along the course; from frame 112 it cuts to the next standing domino on a marked spot (next
+  flashing switch pad or hint tile) and that whole row leans over. At the end (or START skip) the row drops, the
+  skipped dominoes topple, the chain jumps there and the next trick fires in the same chain. HUD: trick name,
+  COMBO Xn, bonus, CHAIN REACTION TO <next trick>!; combos pay 500, 1000, 1500... So one domino on each main
+  flashing pad and one lap bump clears a part in one go (host test 13c covers all 9 parts; the Toy Store's
+  optional branch SPINNING TOP is still chained on the first lap by the bot run).
 - Scoring and ranks from the ROM: speed points, chain gauge points, trick bonus, clear bonus 2000 less 10 a
   standing domino. Results screen: PLACE (from the stage's ten rival scores), TRICKS n/need, DOMINOES LEFT BEHIND,
   NUMBERS LEFT, `YOU ARE THE BEST IN/ON THE <rank>` from the ROM's 6 x 8 thresholds (`0x800734C4`; TOWN, CITY,

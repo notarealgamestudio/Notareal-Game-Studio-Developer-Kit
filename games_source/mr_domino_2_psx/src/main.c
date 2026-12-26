@@ -207,8 +207,13 @@ static void read_pad(void) {
 #define PRESSED(b) ((btn & (b)) && !(btn_prev & (b)))
 
 /* ---------------------------------------------------------------- course, floor height, stages */
-/* one trick switch: name, course position, gadget prop index, dominoes it gives back, 1 = required to clear the stage */
-typedef struct { const char *name; int s, lat, prop, refund, required, route; int armed, dom_i, fired, t; } gad_t;
+/* how a trick gadget reacts in its cutscene (the stage JSON "fx" field, editor dropdown): a pop/hop, a topple,
+ * a fast spin, a slide along the course, a burst of sparks, a rise and drop back, or a swing/wobble.  The cutscene
+ * also fires the reaction along the course to the next marked spot and knocks that row down. */
+enum { FX_HOP, FX_TOPPLE, FX_SPIN, FX_SLIDE, FX_BURST, FX_RISE, FX_SWING };
+/* one trick switch: name, course position, gadget prop index, dominoes it gives back, 1 = required to clear the
+ * stage, route (0 = main loop) and its cutscene reaction */
+typedef struct { const char *name; int s, lat, prop, refund, required, route, fx; int armed, dom_i, fired, t; } gad_t;
 /* floor tiles of a stage: the original's common kinds, the hint tile that links one trick's chain to the next, the
  * three kinds decoded from the stage 1 board cells (stall = original kind 3, drag = kind 14, goal = kind 15, the
  * original's lap end; our lap rule is the domino bump, so a goal tile is a marker only) and the three stage 6 kinds
@@ -364,7 +369,6 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
 #define TRICK_BONUS 70            /* default dominoes a fired trick gives back (each switch carries its own refund) */
-#define HINT_LINK 9000            /* how far ahead (up to about half a loop) a hint tile links the chain across a gap */
 #define STAM_MAX 4800             /* frames of running before the stamina runs out (80 seconds) */
 #define BUMP_LAT 90               /* how close to the first domino's lane Dom must be to bump it */
 #define TILE_LONG 45              /* half the reach of a floor tile along the course */
@@ -380,7 +384,9 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define DRAIN_MOVE 20             /* stage 6 kind 8: 20 frames to the drain centre, then 60 frames up 400 */
 #define DRAIN_RISE 60
 #define DRAIN_LIFT 400
-typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route; } dom_t;   /* us = absolute distance run when laid; state 0 stand, 1 falling, 2 down */
+/* us = absolute distance run when laid; state 0 stand, 1 falling, 2 down; hit = the chain head has already scored
+ * and checked this domino (a cutscene can knock a row over before the chain head reaches it) */
+typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route, hit; } dom_t;
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
@@ -398,8 +404,9 @@ static int pause_i;          /* pause menu row: 0 RESUME, 1 RESTART, 2 RETIRE */
 static int intro_done;       /* the opening cinematic plays once per boot, after the title */
 static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was replayed from OPTION -> OPENING */
 static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll + stage, SOUND MIXING */
-static int cut_g, cut_t;     /* the little trick cutscene: which switch fired, and its frame */
-#define CUT_LEN 110          /* how long a trick cutscene holds the chain */
+static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, frame, head it fired from, next marked domino */
+#define CUT_LEN 160          /* how long a trick cutscene holds the chain */
+#define CUT_CUT 112          /* frame the camera cuts to the next marked spot and its row starts to fall */
 typedef struct { const char *n; int s, me; } rank_t;
 static int character;        /* 0-4: the five characters of the original's select screen */
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
@@ -719,7 +726,7 @@ static void reset_level(void) {
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int ps = cur_s(PS); int x, z, a; track_pos(ps, plat, &x, &z, &a);
-    d->us = PS; d->s = (short)ps; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(ps, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route;
+    d->us = PS; d->s = (short)ps; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(ps, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
     for (int g = 0; g < cp->ngad; g++) if (!gad[g].armed && !gad[g].fired && gad[g].route == route) {
         int ds = sdiff_r(route, ps, gad[g].s), dl = plat - gad[g].lat;
         if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", gad[g].name); say(b, 70); }
@@ -759,6 +766,55 @@ static void chain_end(void) {
         }
     } else { state = ST_RUN; timer = 0; }
 }
+/* a domino that marks a chain spot: it arms a trick switch (one of the flashing place tiles) or it stands on a
+ * hint tile.  The original's chain runs switch -> hint -> switch; the trick cutscene reaction and a gap link
+ * both carry the chain to the next standing marked domino. */
+static int dom_marked(const dom_t *d) {
+    return d->trick >= 0 || hint_at(d->route, d->s, d->lat) >= 0;
+}
+/* the next standing marked domino after domino `from`, in the order the player laid them.  A cutscene reaction
+ * or a hint tile lands there; -1 when no marked domino is still standing ahead. */
+static int chain_link(int from) {
+    for (int j = from + 1; j < ndom; j++)
+        if (dom[j].state == 0 && dom_marked(&dom[j])) return j;
+    return -1;
+}
+/* the chain reaction topples the standing dominoes it skips over on its way to the next marked spot */
+static void knock_between(int from, int to) {
+    for (int j = from + 1; j < to; j++) if (dom[j].state == 0) {
+        dom[j].state = 1; dom[j].hit = 1; chain_len++;
+        score += 10 + (chain_len > 60 ? 60 : chain_len);
+    }
+}
+/* the next row falling at the marked spot during the cutscene: its lean at cutscene frame cut_t, or -1 */
+static int cut_row_tilt(int i) {
+    if (cut_link < 0 || i < cut_link || i >= ndom) return -1;
+    int k = cut_t - CUT_CUT - (i - cut_link) * 5;
+    if (k <= 0) return -1;
+    int vt = k * 45 + k * k * 2; if (vt > FALL_MAX) vt = FALL_MAX;
+    return vt;
+}
+/* the trick cutscene ends (or is skipped): the gadget reaction knocks the next row down at the next marked spot
+ * (a switch pad or a hint tile) and the chain carries on from there, so one bump can run the whole combo. */
+static void cut_finish(void) {
+    if (cut_link >= 0 && cut_link < ndom && dom[cut_link].state == 0 && !dom[cut_link].hit) {
+        int row = 0;
+        for (int j = cut_link; j < ndom && row < 12; j++, row++) {
+            dom_t *d = &dom[j];
+            if (j > cut_link) {
+                int dx = d->x - dom[j - 1].x, dz = d->z - dom[j - 1].z;
+                if (d->state != 0 || dx * dx + dz * dz > MAXGAP * MAXGAP) break;
+            }
+            d->state = 1; d->hit = 0;                 /* still to be scored and checked as the chain reaches it */
+            int vt = cut_row_tilt(j); if (vt > 0) d->tilt = vt;
+        }
+        knock_between(cut_from, cut_link);
+        chain_i = cut_link;
+        say("CHAIN REACTION! NEXT ROW FALLS", 100);
+    }
+    cut_link = -1;
+    state = ST_CHAIN; timer = 0;
+}
 static void update_chain(void) {
     if (!chain_on) return;
     for (int i = 0; i < ndom; i++) {          /* every domino behind the head keeps falling to flat */
@@ -769,8 +825,9 @@ static void update_chain(void) {
     if (chain_i >= ndom) done = 1;
     else {
         dom_t *d = &dom[chain_i];
-        if (d->state == 0) {
-            d->state = 1; chain_len++; se_play(SE_CHAIN0 + ((chain_len >> 1) > 15 ? 15 : (chain_len >> 1)));   /* the chain climbs the scale */
+        if (d->state == 0 || !d->hit) {                           /* the chain head: score it and press its switch */
+            if (d->state == 0) d->state = 1;
+            d->hit = 1; chain_len++; se_play(SE_CHAIN0 + ((chain_len >> 1) > 15 ? 15 : (chain_len >> 1)));   /* the chain climbs the scale */
             score += 10 + (chain_len > 60 ? 60 : chain_len);          /* domino power gauge: a longer run scores more a piece */
             if (d->trick >= 0) {                                      /* the falling domino presses the trick switch */
                 gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
@@ -778,7 +835,8 @@ static void update_chain(void) {
                 score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
                 supply += g->refund;                                  /* each trick gives its own number of dominoes back */
                 if (req_done >= cp->need) cleared = 1;
-                cut_g = d->trick; cut_t = 0; state = ST_CUT; timer = 0;   /* the trick reacts: a little cutscene */
+                cut_g = d->trick; cut_t = 0; cut_from = chain_i; cut_link = chain_link(chain_i);
+                state = ST_CUT; timer = 0;                            /* the gadget reacts in its own cutscene */
                 se_play(SE_TRICK);
                 return;
             }
@@ -787,15 +845,11 @@ static void update_chain(void) {
             if (chain_i + 1 < ndom) {
                 dom_t *n = &dom[chain_i + 1]; int dx = n->x - d->x, dz = n->z - d->z;
                 if (dx * dx + dz * dz > MAXGAP * MAXGAP) {
-                    /* a gap stops the chain - unless a standing domino on a hint tile lies just ahead: the hint
-                     * tile links the chain across the gap, so the next trick fires in the same chain */
-                    int link = -1;
-                    for (int j = chain_i + 1; j < ndom; j++) if (dom[j].state == 0 && dom[j].route == d->route) {
-                        int hs = sdiff_r(d->route, dom[j].s, d->s);
-                        if (hs > 0 && hs <= HINT_LINK && hint_at(d->route, dom[j].s, dom[j].lat) >= 0) { link = j; break; }
-                    }
-                    if (link >= 0) { chain_i = link; say("HINT! THE CHAIN LINKS ON", 90); }
-                    else { done = 1; say("GAP! THE CHAIN STOPPED", 90); }
+                    /* a gap stops the chain - unless a marked domino (a flashing switch pad or a hint tile) is
+                     * still standing ahead: the reaction carries the chain across to it */
+                    int link = chain_link(chain_i);
+                    if (link >= 0) { knock_between(chain_i, link); chain_i = link; say("HINT! THE CHAIN LINKS ON", 90); }
+                    else { done = 1; say("GAP! THE CHAIN STOPS", 90); }
                 } else chain_i++;
             } else done = 1;
         }
@@ -1396,6 +1450,56 @@ static void save_apply(const save_data_t *s) {
     reset_level();
     have_save = 1;
 }
+/* the trick cutscene's effect shapes: a flash ring and spark fan on the reacting gadget, the reaction running
+ * along the course from the fired pad to the next marked spot (switch pad or hint tile), and in the second shot
+ * a bright ring on that spot as its row falls. */
+static void draw_cut_fx(void) {
+    if (state != ST_CUT || cut_g < 0 || cut_g >= cp->ngad) return;
+    static const uint8_t FXCOL[7][3] = {
+        {250, 214, 64}, {230, 70, 60}, {250, 214, 64}, {236, 60, 180}, {240, 160, 80}, {186, 200, 80}, {250, 200, 40} };
+    int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
+    int r0 = FXCOL[si][0], g0 = FXCOL[si][1], b0 = FXCOL[si][2];
+    int g = cut_g, gr = gad[g].route, t = cut_t < CUT_CUT ? cut_t : CUT_CUT - 1;
+    int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+    int gx, gz, ga; track_pos_r(gr, gad[g].s + 40, glat, &gx, &gz, &ga);
+    int gy = ground_y_r(gr, gad[g].s + 40, glat);
+    if (cut_t < CUT_CUT) {
+        int sz = 260 + (t % 28) * 12, f = 14 - (t % 28) / 4; if (f < 4) f = 4;
+        draw_floor_tile(gx, gy + 6, gz, (1024 - ga) & 4095, (r0 * f) >> 4, (g0 * f) >> 4, (b0 * f) >> 4, sz);
+        for (int k = 0; k < 10; k++) {                     /* fan of sparks: bright core, stage colour rim */
+            int ang = (k * 4096 / 10 + 180) & 4095, v = 180 + (k & 1) * 90;
+            int u = t - 4; if (u < 0) u = 0; if (u > 64) u = 64;
+            int px = gx + ((COS(ang) * v) >> 12) * u / 14, pz = gz + ((SIN(ang) * v) >> 12) * u / 14;
+            int py = gy + 60 + u * 10 - u * u / 9; if (py < gy + 10) py = gy + 10;
+            int hs = 30 - u / 4; if (hs < 6) hs = 6;
+            draw_diamond(px, py, pz, hs, r0, g0, b0);
+            draw_diamond(px, py, pz, hs / 2, 255, 255, 255);
+        }
+    }
+    /* reaction trail along the course from the fired domino to the next marked one (same route only) */
+    if (cut_link >= 0 && cut_link < ndom && cut_from >= 0 && dom[cut_link].route == dom[cut_from].route) {
+        const dom_t *a = &dom[cut_from], *b = &dom[cut_link];
+        int L = route_len(a->route), hs = b->s - a->s; if (hs <= 0) hs += L;
+        int prog = cut_t * 12 / CUT_CUT; if (prog > 12) prog = 12;
+        for (int q = 1; q <= 12; q++) {
+            int s = wrap_r(a->route, a->s + hs * q / 13), lat = a->lat + (b->lat - a->lat) * q / 13;
+            int x, z, aa; track_pos_r(a->route, s, lat, &x, &z, &aa);
+            if (q <= prog) draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, r0, g0, b0, 74);
+            else draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, 70, 62, 54, 46);
+            if (q == prog) {
+                draw_diamond(x, ground_y_r(a->route, s, lat) + 80, z, 34, 255, 244, 180);
+                draw_diamond(x, ground_y_r(a->route, s, lat) + 80, z, 16, 255, 255, 255);
+            }
+        }
+    }
+    /* second shot: a bright ring on the marked spot where the next row is falling */
+    if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
+        dom_t *td = &dom[cut_link]; int on = (frame_no >> 1) & 1;
+        draw_floor_tile(td->x, td->y + 6, td->z, (1024 - td->a) & 4095, on ? 255 : r0, on ? 250 : g0, on ? 220 : b0, 200);
+        draw_diamond(td->x, td->y + 260, td->z, 40, 255, 232, 110);
+        draw_diamond(td->x, td->y + 260, td->z, 20, 255, 255, 255);
+    }
+}
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r)) draw_obj(&floorO[i], 0, 14); }
@@ -1429,7 +1533,16 @@ static void draw_world(void) {
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
-        set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, d->tilt);   /* pips face the way he runs: the player sees their backs */
+        int tilt = d->tilt;                    /* in a trick cutscene the next row leans over before the chain gets there */
+        if (state == ST_CUT && cut_link >= 0 && cut_link < ndom && i >= cut_link && d->state == 0) {
+            int vt = cut_row_tilt(i), ok = vt > 0;
+            for (int j = cut_link; ok && j < i; j++) {
+                int dx = dom[j + 1].x - dom[j].x, dz = dom[j + 1].z - dom[j].z;
+                if (dom[j + 1].state != 0 || dx * dx + dz * dz > MAXGAP * MAXGAP) ok = 0;
+            }
+            if (ok) tilt = vt;
+        }
+        set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }
     /* domino-place pads (flashing marker + chevron tile prop) and the trick gadget beside each one */
@@ -1456,17 +1569,23 @@ static void draw_world(void) {
                 draw_diamond(x, y + 195 + bob, z, 15 + (br >> 1), 255, 255, 255);
             }
         }
-        int hop = 0, spin = 0;
-        if (gad[g].fired && gad[g].t < CUT_LEN) {
-            int ht = gad[g].t < 60 ? gad[g].t : 120 - gad[g].t; if (ht < 0) ht = 0;
-            hop = (SIN(ht * 40) * 230) >> 12; if (hop < 0) hop = -hop;
-            spin = gad[g].t * 130;
+        /* the gadget's cutscene reaction (stage JSON "fx"): its own move instead of the old generic hop */
+        int hop = 0, spin = 0, tilt = 0, adv = 0;
+        if (gad[g].fired && state == ST_CUT && g == cut_g) {
+            int t = cut_t, fx = gad[g].fx;
+            if (fx == FX_TOPPLE) { tilt = t * t * 1150 / (48 * 48); if (tilt > 1150) tilt = 1150; hop = tilt > 500 ? (tilt - 500) / 9 : 0; }
+            else if (fx == FX_SPIN) { spin = (t * t * 6) & 4095; hop = (SIN((t & 31) * 128) * 40) >> 12; if (hop < 0) hop = -hop; }
+            else if (fx == FX_SLIDE) { adv = t * 6; hop = (SIN((t & 15) * 256) * 30) >> 12; if (hop < 0) hop = -hop; tilt = (t * 5) & 255; }
+            else if (fx == FX_BURST) { int u = t < 52 ? t : 52; hop = (SIN(u * 512 / 52) * 360) >> 12; if (hop < 0) hop = 0; spin = (t * 90) & 4095; }
+            else if (fx == FX_RISE) { hop = t < 60 ? t * 5 : (t < 100 ? 300 - (t - 60) * 7 : 20); if (hop < 0) hop = 0; spin = (t * 20) & 4095; }
+            else if (fx == FX_SWING) { tilt = (SIN(t * 64) * 520) >> 12; hop = (SIN(t * 80) * 20) >> 12; if (hop < 0) hop = -hop; }
+            else { int ph = t % 56; hop = (SIN(ph * 512 / 56) * 300) >> 12; if (hop < 0) hop = 0; spin = (t * 40) & 4095; }
         }
         int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
-        int gx, gz, ga; track_pos_r(gr, gad[g].s + 40, glat, &gx, &gz, &ga);
+        int gx, gz, ga; track_pos_r(gr, gad[g].s + 40 + adv, glat, &gx, &gz, &ga);
         const OBJ *gp = &propO[gad[g].prop];
         int glift = 0; for (int k = 0; k < gp->h->nv; k++) if (gp->v[k].vy < glift) glift = gp->v[k].vy;   /* rest the model's base on the floor */
-        set_object(gx, ground_y_r(gr, gad[g].s + 40, glat) - glift + hop, gz, spin, spin / 2); draw_obj(gp, 0, 0);
+        set_object(gx, ground_y_r(gr, gad[g].s + 40 + adv, glat) - glift + hop, gz, spin, tilt); draw_obj(gp, 0, 0);
     }
     /* the stage's intruder (jama): the stage's domino prop, bouncing along its stretch of lane */
     {
@@ -1507,6 +1626,7 @@ static void draw_world(void) {
         if (sc->model >= nprop || !visible(sc->x, sc->z, 220)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
+    draw_cut_fx();
     draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
 }
 
@@ -1654,13 +1774,26 @@ static void hud(void) {
         if (mc_msg_t > 0) big_text_c(170, 1, mc_msg, 255, 226, 90);
         break;
     case ST_CUT: {
-        char tb[40];
-        sprintf(tb, "%s!", (cut_g >= 0 && cut_g < cp->ngad) ? gad[cut_g].name : "");
-        big_text(12, 30, 2, tb, 255, 226, 90);
-        sprintf(tb, "+%d", 500 * chain_tricks);
-        big_text(SW - 12 - big_w(tb, 2), 30, 2, tb, 250, 248, 240);
-        big_text_c(210, 1, "THE FALLING DOMINOES SET OFF THE TRICK!", 250, 248, 240);
-        if (cut_t > 10 && (frame_no & 32)) big_text_c(224, 1, "X OR START  SKIP", 255, 226, 90);
+        char tb[56];
+        int gg = (cut_g >= 0 && cut_g < cp->ngad) ? cut_g : 0;
+        sprintf(tb, "%s!", gad[gg].name);
+        big_text(12, 24, 2, tb, 255, 226, 90);
+        if (chain_tricks > 1) { sprintf(tb, "COMBO X%d", chain_tricks); big_text_c(44, 2, tb, 100, 240, 255); }
+        else big_text_c(48, 1, "TRICK HIT!", 220, 240, 255);
+        sprintf(tb, "BONUS %d", 500 * chain_tricks);
+        big_text_c(64, 2, tb, 250, 248, 240);
+        if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
+            int lg = dom[cut_link].trick;
+            if (lg >= 0) sprintf(tb, "CHAIN REACTION TO %s!", gad[lg].name);
+            else strcpy(tb, "CHAIN REACTION TO THE HINT TILE!");
+            big_text_c(192, 1, tb, 110, 240, 255);
+            big_text_c(206, 1, "THE NEXT ROW FALLS! KEEP THE COMBO GOING", 250, 248, 240);
+            sprintf(tb, "COMBO X%d  NEXT TRICK PAYS %d", chain_tricks + 1, 500 * (chain_tricks + 1));
+            big_text_c(220, 1, tb, 255, 226, 90);
+        } else {
+            big_text_c(206, 1, "THE FALLING DOMINO SETS OFF THE TRICK!", 250, 248, 240);
+        }
+        if (cut_t > 10 && (frame_no & 32)) big_text_c(236, 1, "START  SKIP", 255, 226, 90);
         break;
     }
     case ST_HOWTO: {
@@ -1917,10 +2050,11 @@ static void game_frame(void) {
         update_chain();
         for (int g = 0; g < cp->ngad; g++) if (gad[g].fired) gad[g].t++;
         break;
-    case ST_CUT:                                          /* the little trick cutscene holds the chain while it plays */
+    case ST_CUT:                                          /* the trick cutscene holds the chain while it plays */
         cut_t++;
         for (int g = 0; g < cp->ngad; g++) if (gad[g].fired) gad[g].t++;
-        if (cut_t >= CUT_LEN || (cut_t > 10 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)))) { state = ST_CHAIN; timer = 0; }
+        /* START skips (not a face button: a player may still hold a lay button as the cutscene begins) */
+        if (cut_t >= CUT_LEN || (cut_t > 10 && PRESSED(PAD_START))) cut_finish();
         break;
     case ST_PAUSE:
         if (PRESSED(PAD_UP)) { pause_i = (pause_i + PAUSE_ROWS - 1) % PAUSE_ROWS; se_play(SE_MOVE); }
@@ -1970,13 +2104,21 @@ static void game_frame(void) {
         int fr = route, fs = cur_s(PS);
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) { fs = dom[chain_i].s; fr = dom[chain_i].route; }
         if (state == ST_CUT) {
-            /* the little trick cutscene: the camera closes in on the switch and its gadget while it reacts */
+            /* the trick cutscene: shot one closes in on the switch and its reacting gadget; from CUT_CUT it cuts
+             * to the next marked spot (switch pad or hint tile), where the reaction knocks the next row down */
             int g = (cut_g < 0 || cut_g >= cp->ngad) ? 0 : cut_g;
-            int gr = gad[g].route;
-            int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
-            int cs = gad[g].s + 40 - 480 + cut_t * 2, cl = glat + (cut_t - CUT_LEN / 2) / 8;
-            int cx, cz, ca; track_pos_r(gr, cs, cl, &cx, &cz, &ca);
-            set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 500, cz, ca);
+            if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
+                const dom_t *td = &dom[cut_link];
+                int cs = td->s - 560; if (td->route > 0 && cs < 0) cs = 0;
+                int cx, cz, ca; track_pos_r(td->route, cs, td->lat * 6 / 10, &cx, &cz, &ca);
+                set_camera(cx, ground_y_r(td->route, td->s, td->lat) + 380, cz, ca);
+            } else {
+                int gr = gad[g].route;
+                int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+                int cs = gad[g].s + 40 - 480 + cut_t * 2, cl = glat + (cut_t - CUT_LEN / 2) / 8;
+                int cx, cz, ca; track_pos_r(gr, cs, cl, &cx, &cz, &ca);
+                set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 500, cz, ca);
+            }
         } else {
             /* chase camera: right behind Dom along his own heading, so he stays in the middle of the view and the view turns
              * the moment his course turns (the old one sat 860 units back along the track and lost him at every bend) */

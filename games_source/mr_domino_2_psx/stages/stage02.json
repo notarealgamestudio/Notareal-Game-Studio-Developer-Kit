@@ -383,7 +383,8 @@
       "lat": 0,
       "prop": 10,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "hop"
     },
     {
       "name": "WIND-UP ROBOTS",
@@ -391,7 +392,8 @@
       "lat": 90,
       "prop": 11,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "TRAIN SET",
@@ -399,7 +401,8 @@
       "lat": -90,
       "prop": 12,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "slide"
     },
     {
       "name": "BLOCK TOWER",
@@ -407,7 +410,8 @@
       "lat": 70,
       "prop": 13,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "topple"
     },
     {
       "name": "ROCKING HORSE",
@@ -415,7 +419,8 @@
       "lat": -40,
       "prop": 14,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "swing"
     },
     {
       "name": "TEDDY TOSS",
@@ -423,7 +428,8 @@
       "lat": 40,
       "prop": 15,
       "refund": 70,
-      "required": true
+      "required": true,
+      "fx": "burst"
     },
     {
       "name": "YO-YO",
@@ -431,7 +437,8 @@
       "lat": -70,
       "prop": 16,
       "refund": 70,
-      "required": false
+      "required": false,
+      "fx": "hop"
     }
   ],
   "tiles": [
@@ -583,7 +590,8 @@
           "lat": 0,
           "prop": 17,
           "refund": 70,
-          "required": false
+          "required": false,
+          "fx": "spin"
         }
       ],
       "tiles": [

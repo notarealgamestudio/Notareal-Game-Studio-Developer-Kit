@@ -12,7 +12,7 @@ sheet, sound bank and splash, loaded from the owner's own disc export). Built 20
     cmake --build build        # build/mr_domino_2.bin + .cue
 
 Open the `.cue` from `roms/PSX` with the RetroArch PlayStation core on the RG DS Plus (never a bare PS-EXE).
-`mr_domino_2.bin`: 7,039,536 B, md5 55cee548737c0fe862b1415ace368652.
+`mr_domino_2.bin`: 7,044,240 B, md5 590e8035f4d2729e2a68992002e1e9f9.
 
 This build replaces the 25 December Domino Run build (2,744,784 B, md5 496ff9d0070e79a0f538e3165f6c223f) that the
 26b and 26c packs still shipped. It opens on the NOTAREAL logo and has the original-style front end: title
@@ -37,12 +37,29 @@ Fixes in this build (26 December 2026):
   Arcade, Beach Boardwalk, Train Station and Domino Factory each get their own set too; the factory now has its
   own files in `STG6/`: FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN.
 
-Checks run here: PSX build (0 errors; ISO generated, 7,039,536 B); `dumpsxiso` of the ISO lists the new
-FLR1/PRP1/S10-12/FLR7/PRP7/S70-73/PAL7 files with the generated sizes; `node ds/tests/test_domino2.js`
-324 pass 0 fail (host harness plays the engine, 319 harness checks + generator checks); `node
-ds/tests/test_domino2_editor.js` 78 pass 0 fail; top-down map and texture-sheet previews for all 7 stages were
-rendered by the generator (`--preview`).
+Second pass (26 December 2026) - trick cutscene chain rule and combos:
+
+- **Cutscene reaction knocks the next row down.** A domino standing on a flashing switch pad or on a hint tile is
+  a marked chain spot. When a trick fires, its cutscene (160 frames, camera cut at frame 112) first shows the
+  gadget's own reaction beside its pad (`fx` in the stage JSON: hop, topple, spin, slide along the course, burst,
+  rise, swing - one per trick), then cuts to the next standing marked domino and leans that whole row over (up to
+  12 dominoes). At the end (or START skip) the row drops, the skipped dominoes topple, the chain jumps there and
+  the next trick fires in the same chain. A gap links to the next standing marked domino while one is left and
+  stops only when none is left.
+- **Combo HUD and look.** Flash ring and fan of 10 sparks on the gadget, a 12-square reaction trail along the
+  course with a travelling diamond, a bright ring on the marked spot in the second shot; HUD shows the trick name,
+  COMBO Xn, BONUS n, CHAIN REACTION TO <next trick>! / THE HINT TILE!, THE NEXT ROW FALLS! and the next trick's
+  value. Combo pays 500, 1000, 1500... START skips a cutscene (not a face button, so holding a lay button cannot
+  skip one).
+- **One bump clears a part.** The planned switch counts already match (7/5, 8/6, 9/7, 9/7, 9/7, 10/8; factory
+  5/5, 5/5, 4/4). One domino on each main flashing pad and one bump chains every main trick in one go (host test
+  13c covers all 9 parts and the stage 1 two-pad cutscene link). Stage editor: new `Cutscene reaction` dropdown.
+
+Checks run here: PSX build (0 errors; ISO generated, 7,044,240 B); `dumpsxiso` shows MRDOM2.EXE 538,624 B with
+"START  SKIP" inside the ISO; `node ds/tests/test_domino2.js` 388 pass 0 fail (host harness plays the engine, 383
+harness checks + generator checks); `node ds/tests/test_domino2_editor.js` 80 pass 0 fail.
 
 NOT VERIFIED: the disc was not run. This machine has no PlayStation emulator core, BIOS or libGL, so the
-floor, road strip, flashing markers, scenery and gadget props were not seen on screen or on the RG DS Plus.
-Sound was not heard.
+cutscenes (gadget reactions, spark fan, trail, second shot, cutscene row fall), the combo HUD, the floor, road
+strip, flashing markers, scenery and gadget props were not seen on screen or on the RG DS Plus. No ROM-level
+decode of the original cutscene routine was done; the rule follows the deep dive. Sound was not heard.

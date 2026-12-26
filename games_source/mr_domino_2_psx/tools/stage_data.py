@@ -25,6 +25,10 @@ RANKWORD = ["TOWN", "CITY", "COUNTY", "COUNTRY", "U.S.", "WORLD", "EARTH", "UNIV
 TILE_KINDS = {"recover": "TK_RECOVER", "reset": "TK_RESET", "accel": "TK_ACCEL", "decel": "TK_DECEL", "hint": "TK_HINT",
               "stall": "TK_STALL", "drag": "TK_DRAG", "goal": "TK_GOAL",
               "jump": "TK_JUMP", "drop": "TK_DROP", "drain": "TK_DRAIN"}
+# how a trick switch's gadget reacts in its cutscene (src/main.c): hop, topple, spin, slide along the course,
+# burst of sparks, rise and drop back, or swing/wobble.  The cutscene then knocks the next marked row down.
+FX_KINDS = ["hop", "topple", "spin", "slide", "burst", "rise", "swing"]
+FX_ENUM = {k: "FX_" + k.upper() for k in FX_KINDS}
 ASSET_RE = re.compile(r"^(?:[A-Z0-9]{1,6}\\)?[A-Z0-9]{1,8}\.[A-Z0-9]{1,3}$")
 TEXT_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'!?-:/&+")
 
@@ -118,6 +122,8 @@ def load(path):
                     pfail("%s.refund must be 0..255 dominoes" % tg)
                 if not isinstance(t.get("required"), bool):
                     pfail("%s.required must be true or false" % tg)
+                if "fx" in t and t["fx"] not in FX_KINDS:
+                    pfail("%s.fx must be one of %s" % (tg, ", ".join(FX_KINDS)))
             return sum(1 for t in tr if t["required"])
 
         def check_tiles(tl, what, allow_empty):
@@ -366,7 +372,7 @@ def emit(stages):
             A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
             A("};")
         for j, part in enumerate(st["_parts"]):
-            rows = ["{%s, %d, %d, %d, %d, %d, %d}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"]) for t in part["_tricks"]]
+            rows = ["{%s, %d, %d, %d, %d, %d, %d, %s}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"], FX_ENUM.get(t.get("fx", "hop"), "FX_HOP")) for t in part["_tricks"]]
             A("static const gad_t ST%dP%d_GAD[] = {" % (n, j))
             A("    " + ",\n    ".join(", ".join(rows[k:k + 2]) for k in range(0, len(rows), 2)))
             A("};")

@@ -1,4 +1,16 @@
-# ROM pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
+# ROM pack (26 December 2026, c): `Notareal_ROMs_all_updated_2026-12-26c.zip`
+
+9,533,464 B, md5 `6de16dc4ad1bfed9c9255f8a6335750b`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26b pack with the rebuilt ICW full-game ROM (everything worked on today after 26b: WP-7.170 to WP-7.173 for ICW; WP-9.1 Mr. Domino 2 seven-stage campaign and stage editor are in the repo source, not in the PSX disc).
+
+New in this pack:
+
+- `roms/NDS/ICW Indie Promotion.nds` - **WP-7.173**, 2,271,620 B, md5 `643bcb4971795f4c8099349b79efc492`. Rebuilt here from `ds/icw_source` with a fresh BlocksDS install (0 errors) and copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and `downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds`. The full game now has TNA-style five-phase submissions: each hold (arm bar, leg lock, standing sleeper) plays In (no damage, no escape), Cyc (1 damage per 30 frames, CPU escape roll 4/8/14 % by health), Wrench (1 damage per 15 frames, WRENCHING IT IN! banner), Out (release) and Win (defender slaps the mat, then TAPPED OUT) with TNA clip frame counts; the player can mash to escape or let go. Ground attacks (two stomps, elbow drop, leg drop) and the dropkick keep an 8-frame hit window and land once; the dropkick stops in front of the rival. Also carries WP-7.171 (strike hit window) and WP-7.169 (taker of a two-man move down 130 + (100 - health) frames; top-rope dive lands at frame 60 of 130). The new match code was seen in the headless DeSmuME `MOVE_TEST` builds of WP-7.173; this release ROM was built and header-checked, not run.
+- `roms/PSX/mr_domino_2.bin` + `.cue` - same file as the 26b pack (2,744,784 B, md5 `496ff9d0070e79a0f538e3165f6c223f`). Today's seven new sequel stages (Giant Library, Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station, Domino Factory) and the new no-code stage editor (`games_source/mr_domino_2_psx/editor/index.html`) are in the repo source. The PSX disc was not rebuilt: its build needs the owner's disc folders (`CHARA/DOMINO0k.DMN` and the rest) and they were not on this machine.
+- Every other ROM is the same as in the 26b pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in DraStic here.
+
+## Previous pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
 
 9,498,813 B, md5 `c10926c46ebf725e6664f73bdc1d0bd6`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Refreshed on 26 December 2026 with the updated Convenience Store DS ROM (the first 26b upload, 9,962,066 B md5 `bd5b30ced490c1c3c03036058549b1cd`, still had the old 23 November Convenience Store DS build).
 

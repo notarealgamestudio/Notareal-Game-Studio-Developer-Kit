@@ -5,6 +5,9 @@ a move set or a landing in any of our engines. The three long notes it pulls tog
 
 - `docs/research/sk8land/MOVES_AND_RIG.md` - Tony Hawk's Proving Ground (`YT9E`): 107 tricks, 208 animation clips, the
   ped rig, the measured ollie and landing.
+- `docs/research/svr2010/CODE_AND_ANIM.md` - SmackDown vs. Raw 2010 (`CXUE`), pass 2: NitroFS (7,709 files), the
+  17 ARM9 overlays, the 2,074 clip headers (giver median 20 frames, taker median 121, ratio 6:1) and `.mpf`/`.apf`
+  corrected to 3D model packages. The ICW two-man move timing change comes from this note.
 - `docs/research/svr2010/MOVES_AND_RIG.md` - SmackDown vs. Raw 2010 (`CXUE`): 2,074 move clips, the wrestler model and
   bone names, a measured throw and a knocked-down body.
 - `docs/research/transformers/OPEN_WORLD_DATA.md` - Transformers: Autobots (`AFZE`): how a DS open world moves.

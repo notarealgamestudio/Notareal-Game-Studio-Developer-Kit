@@ -18,6 +18,8 @@ extraction. No ROM, no decompressed game asset and no extracted table is committ
 the rules that stop a body sinking into the floor, for both the skater and the wrestler.
 - `docs/research/sk8land/MOVES_AND_RIG.md` - 107 tricks with their types, 208 animation clips, the ped rig, the measured
   ollie and landing.
+- `docs/research/svr2010/CODE_AND_ANIM.md` - pass 2: the NitroFS (7,709 files), the 17 ARM9 overlays and all 2,074
+  clip headers (giver median 20 frames, taker median 121; `.mpf`/`.apf` are model packages, not move tables).
 - `docs/research/svr2010/MOVES_AND_RIG.md` - 2,074 move clips in pairs, the wrestler model and bone names, a measured
   throw and a body still down 2.2 s later.
 - `docs/research/transformers/OPEN_WORLD_DATA.md` - how the open world moves: 1,528 scene matrices, 30 Hz scene, 1.0-1.3

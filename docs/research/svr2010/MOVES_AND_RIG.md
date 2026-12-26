@@ -71,7 +71,8 @@ from a clip group to a move has to come from the loader, not from a string.
 
 Example, `FG001_0.abca` (12,260 bytes): header size `0x2c`, 4 entries, one `BCA0` section at `+0x2c`, section size
 `0x2ae0` = 10,976 bytes. Example, `TA004_0.abca` (1,752 bytes): header `0x24`, 2 entries, `BCA0` at `+0x30`.
-The frame count inside the `BCA0` header was **not** decoded, so clip length in frames is still unknown.
+The frame count is in the `J.AC` sub-chunk inside `BCA0` (u16 right after `J\0AC`); the `BCAQ` word at `+0xc`
+repeats it. Decoded for all 2,074 files in `CODE_AND_ANIM.md`: giver clips median 20 frames, taker clips median 121.
 
 **How the pair works.** The `_0` / `_1` clips come in pairs and the second clip is consistently much bigger
 (`FG001_0` 12,260 bytes against `FG001_1` 63,756; `AH001_1` 99,480 against 18,204 for a typical `_0`). Two bodies take
@@ -166,14 +167,15 @@ counts but does not time.
 
 ## 5. Not measured, and the next steps
 
-- **No clip length in frames.** The `BCA0` header frame count was not decoded; the loader that opens `ABCA` files is
-  the next target, and it also gives the move → clip mapping (group letters to real moves).
+- ~~No clip length in frames.~~ Decoded in `CODE_AND_ANIM.md` (the `J.AC` header; giver median 20 frames, taker
+  median 121). Still open: the move → clip mapping (group letters to real moves).
 - **No rig hierarchy and no exact joint count.** The names are known; the parent links are not.
 - **No world position for either wrestler**, so no move distance, no walk speed, no body height in units.
 - **No impact frame inside the animation.** The picture change shows when the screen jumps, not when the animation's
   hit frame is.
-- **`Battle/*.mpf` (16 KB each, 20 files) and `*.apf` (0.6-1.5 KB, 19 files)** sit next to each arena's animations and
-  are the most likely move parameter tables (damage, hit frame). Not opened yet.
+- ~~`Battle/*.mpf` and `*.apf` are move parameter tables.~~ Corrected in `CODE_AND_ANIM.md`: the 219 `.mpf` and 88
+  `.apf` files under `3D/BG` are 3D model and attribute packages that sit next to the stage models (`.mpf` holds
+  `BMD0`/`MDL0`); move data is code and tables inside the ARM9 overlays.
 
 ## Commands used
 

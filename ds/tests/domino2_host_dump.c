@@ -904,10 +904,10 @@ int main(int argc, char **argv) {
         int ok = 1;
         for (int n = 0; n < 6; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
         chk(ok, "each stage carries its overlay's scenery props (24, 31, 38, 51, 33, 34)");
-        chk(s[0].x == -1550 && s[0].y == -50 && s[0].z == -450 && s[0].model == 5 && s[0].variant == 5 && s[0].yaw == 0,
-            "the first stage 1 prop is the overlay's prop 1 (x -1550, y -50, z -450, model 5, angle 0)");
-        chk(s[23].x == 1950 && s[23].y == 100 && s[23].z == -1050 && s[23].model == 27 && s[23].variant == 7 && s[23].yaw == 2048,
-            "the last stage 1 prop is the overlay's prop 24 (x 1950, y 100, z -1050, model 27, angle 180)");
+        chk(s[0].x == -1550 && s[0].y == 50 && s[0].z == -450 && s[0].model == 5 && s[0].variant == 5 && s[0].yaw == 0,
+            "the first stage 1 prop is the overlay's prop 1 (x -1550, overlay y -50 = engine y +50, z -450, model 5, angle 0)");
+        chk(s[23].x == 1950 && s[23].y == -100 && s[23].z == -1050 && s[23].model == 27 && s[23].variant == 7 && s[23].yaw == 2048,
+            "the last stage 1 prop is the overlay's prop 24 (x 1950, overlay y 100 = engine y -100, z -1050, model 27, angle 180)");
         {
             const scen_t *s2 = STAGES[1].scen, *s3 = STAGES[2].scen, *s4 = STAGES[3].scen, *s5 = STAGES[4].scen, *s6 = STAGES[5].scen;
             chk(s2[0].x == -2250 && s2[0].z == -1050 && s2[0].model == 2 && s2[0].yaw == 0 && s2[30].model == 51 && s2[30].yaw == 3072,
@@ -916,9 +916,9 @@ int main(int argc, char **argv) {
                 "stage 3's props are its overlay's 38: model 0 at (50, -3650) angle 90, model 19 at the end angle 180");
             chk(s4[0].x == -1750 && s4[0].z == 3250 && s4[0].model == 5 && s4[0].yaw == 0 && s4[50].model == 19 && s4[50].yaw == 2048,
                 "stage 4's props are its overlay's 51: model 5 at (-1750, 3250) angle 0, model 19 at the end angle 180");
-            chk(s5[0].x == -350 && s5[0].y == -450 && s5[0].z == -950 && s5[0].model == 33 && s5[32].model == 17 && s5[32].yaw == 0,
-                "stage 5's props are its overlay's 33: model 33 at (-350, -450, -950), model 17 at the end angle 0");
-            chk(s6[0].x == 850 && s6[0].y == 950 && s6[0].z == 450 && s6[0].model == 0 && s6[0].yaw == 0 && s6[33].yaw == 1024,
+            chk(s5[0].x == -350 && s5[0].y == 450 && s5[0].z == -950 && s5[0].model == 33 && s5[32].model == 17 && s5[32].yaw == 0,
+                "stage 5's props are its overlay's 33: model 33 at (-350, engine y 450 from overlay y -450, z -950), model 17 at the end angle 0");
+            chk(s6[0].x == 850 && s6[0].y == -950 && s6[0].z == 450 && s6[0].model == 0 && s6[0].yaw == 0 && s6[33].yaw == 1024,
                 "stage 6's props are its overlay's 34 (all model 0 with angles 0/90/180/270)");
         }
         for (int n = 0; n < 6; n++) {
@@ -940,7 +940,7 @@ int main(int argc, char **argv) {
         int p0;
         for (int i = 0; i < 5; i++) unlocked[i] = 1;
         load_stage(0); reset_level();
-        chk(OBS[0].lo == 1950 && OBS[0].hi == 2150 && OBS[0].lat == -320, "stage 1 has the original jama patrol stretch");
+        chk(OBS[0].lo == 1950 && OBS[0].hi == 2150 && OBS[0].lat == -120, "stage 1 has the jama patrol stretch in the left lane of the real course");
         chk(obs_pos14 == OBS[0].hi * 14 && !obs_active, "the intruder waits at the high end of its stretch until Dom leaves the start cell");
         begin(0, 0);
         { int s0 = obs_pos14; step(0, 60); chk(ps16 > (200 << 4) && obs_pos14 != s0, "the intruder patrols its stretch of lane once Dom runs on"); }

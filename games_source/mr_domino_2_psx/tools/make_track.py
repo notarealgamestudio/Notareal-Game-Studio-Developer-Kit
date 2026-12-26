@@ -5,7 +5,8 @@ Each stage's "loop" is either
   {"kind": "rounded_rect", "rect": [x0, z0, x1, z1], "r": corner, "start_x": x}
 or
   {"kind": "waypoints", "points": [[x, z], ...]}          (a traced route, resampled every STEP units),
-with optional "rotate_to": [x, z] (moves the course start to the sample nearest that world point) and
+with optional "fillet": radius (rounds the waypoint corners with arcs; stage 1's boards need a smooth ride) and
+optional "rotate_to": [x, z] (moves the course start to the sample nearest that world point) and
 "heights": {"mode": "none"}                                 (stage 1: feet height comes from the floor height grid)
            {"mode": "knots", "knots": [[s, y], ...]}        (linear height profile along the course)
            {"mode": "list", "values": [y, ...]}            (one feet height per sample)
@@ -42,6 +43,34 @@ def rounded_rect(x0, z0, x1, z1, r, start_x):
     pts += line(x0, z0 + r, x0, z1 - r); pts += arc(x0 + r, z1 - r, -math.pi, -3 * math.pi / 2)
     pts += line(x0 + r, z1, start_x, z1)
     return pts
+
+
+def fillet(pts, R):
+    """Round every corner of a closed polyline with an arc of radius R (less when the legs are shorter)."""
+    n = len(pts); out = []
+    for i in range(n):
+        p0 = pts[(i - 1) % n]; p1 = pts[i]; p2 = pts[(i + 1) % n]
+        v1 = (p0[0] - p1[0], p0[1] - p1[1]); v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        l1 = math.hypot(*v1); l2 = math.hypot(*v2)
+        if l1 < 1e-9 or l2 < 1e-9:
+            out.append(p1); continue
+        u1 = (v1[0] / l1, v1[1] / l1); u2 = (v2[0] / l2, v2[1] / l2)
+        ang = math.acos(max(-1.0, min(1.0, u1[0] * u2[0] + u1[1] * u2[1])))
+        if ang < 0.05 or ang > math.pi - 0.05:
+            out.append(p1); continue
+        t = min(R / math.tan(ang / 2), 0.45 * l1, 0.45 * l2)
+        r = t * math.tan(ang / 2)
+        bis = (u1[0] + u2[0], u1[1] + u2[1]); lb = math.hypot(*bis); bis = (bis[0] / lb, bis[1] / lb)
+        dc = t / math.cos(ang / 2)
+        c = (p1[0] + bis[0] * dc, p1[1] + bis[1] * dc)
+        a = (p1[0] + u1[0] * t, p1[1] + u1[1] * t); b = (p1[0] + u2[0] * t, p1[1] + u2[1] * t)
+        a0 = math.atan2(a[1] - c[1], a[0] - c[0]); a1 = math.atan2(b[1] - c[1], b[0] - c[0])
+        da = ((a1 - a0 + math.pi) % (2 * math.pi)) - math.pi
+        k = max(2, int(abs(da) * r / 40))
+        for j in range(k + 1):
+            aa = a0 + da * j / k
+            out.append((c[0] + r * math.cos(aa), c[1] + r * math.sin(aa)))
+    return out
 
 
 def resample(pts):
@@ -92,7 +121,10 @@ def build(path, stage):
             fail("loop rect is too small for its corner radius")
         pts = resample(rounded_rect(x0, z0, x1, z1, r, lp.get("start_x", 0)))
     elif kind == "waypoints":
-        pts = resample([(float(p[0]), float(p[1])) for p in lp["points"]])
+        wpts = [(float(p[0]), float(p[1])) for p in lp["points"]]
+        if lp.get("fillet"):
+            wpts = fillet(wpts, float(lp["fillet"]))
+        pts = resample(wpts)
     else:
         fail("loop kind must be rounded_rect or waypoints")
     if len(pts) < 8:

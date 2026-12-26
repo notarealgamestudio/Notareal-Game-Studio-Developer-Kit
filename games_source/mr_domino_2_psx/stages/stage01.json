@@ -5,14 +5,21 @@
   "blurb": ["LAY A LINE OF DOMINOES ROUND THE FLOOR,", "BUMP THE FIRST DOMINO TO START THE CHAIN."],
   "track": "T1",
   "loop": {
-    "kind": "rounded_rect",
-    "rect": [-1450, -2825, 2100, 2100],
-    "r": 700,
-    "start_x": 0,
+    "kind": "waypoints",
+    "fillet": 240,
+    "points": [
+      [-1300, -1800], [-1300, -900], [-1300, 1450], [-1300, 1550], [-1200, 1650], [-1100, 1750],
+      [-1000, 1850], [-900, 1950], [-800, 2050], [-750, 2150], [-700, 2250], [-600, 2230],
+      [-450, 2140], [0, 2125], [1100, 2110], [1300, 2080], [1420, 1990], [1500, 1900],
+      [1600, 1800], [1700, 1700], [1800, 1600], [1900, 1500], [1980, 1410], [2050, 1320],
+      [2050, 600], [2050, -2100], [1970, -2190], [1870, -2290], [1770, -2390], [1670, -2490],
+      [1570, -2590], [1470, -2690], [1410, -2790], [1360, -2880], [1300, -2930], [1200, -2860],
+      [1100, -2770], [1000, -2750], [-650, -2750], [-730, -2660], [-830, -2560], [-930, -2460],
+      [-1030, -2360], [-1130, -2260], [-1230, -2160], [-1300, -2070], [-1300, -1900]
+    ],
     "rotate_to": [-1250, -1750],
-    "heights": {
-      "mode": "none"
-    }
+    "heights": {"mode": "none"},
+    "lane": 205
   },
   "assets": {
     "floor": "FLR1.BIN",
@@ -28,7 +35,7 @@
   "props": {
     "domino": 11,
     "pad": 5,
-    "side": 220,
+    "side": 120,
     "dom_dy": 0
   },
   "scenery": [
@@ -58,78 +65,49 @@
     {"x": 1950, "y": 100, "z": -1050, "model": 27, "angle": 180, "variant": 7}
   ],
   "supply": 88,
-  "tricks": [{
-    "name": "HIGH ROLLER",
-    "s": 2496,
-    "lat": 100,
-    "prop": 8,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "ROULETTE SPIN",
-    "s": 6272,
-    "lat": 50,
-    "prop": 10,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "DICE ROLL",
-    "s": 8480,
-    "lat": 50,
-    "prop": 6,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "CHIP TOWER",
-    "s": 12800,
-    "lat": 75,
-    "prop": 30,
-    "refund": 70,
-    "required": true
-  }, {
-    "name": "LUCKY DICE",
-    "s": 15200,
-    "lat": 281,
-    "prop": 7,
-    "refund": 70,
-    "required": true
-  }],
+  "tricks": [
+    {"name": "HIGH ROLLER", "s": 2486, "lat": -50, "prop": 8, "refund": 70, "required": true},
+    {"name": "ROULETTE SPIN", "s": 6181, "lat": 35, "prop": 10, "refund": 70, "required": true},
+    {"name": "DICE ROLL", "s": 8155, "lat": 0, "prop": 6, "refund": 70, "required": true},
+    {"name": "CHIP TOWER", "s": 12418, "lat": 0, "prop": 30, "refund": 70, "required": true},
+    {"name": "LUCKY DICE", "s": 14518, "lat": -7, "prop": 7, "refund": 70, "required": true}
+  ],
   "tiles": [
-    {"s": 397, "lat": 0, "kind": "drag"},
-    {"s": 397, "lat": 300, "kind": "decel"},
-    {"s": 1297, "lat": -100, "kind": "accel"},
-    {"s": 1397, "lat": 400, "kind": "decel"},
-    {"s": 2697, "lat": 0, "kind": "accel"},
-    {"s": 2697, "lat": 300, "kind": "accel"},
-    {"s": 2997, "lat": 100, "kind": "decel"},
-    {"s": 2997, "lat": 200, "kind": "decel"},
-    {"s": 3836, "lat": 159, "kind": "drag"},
-    {"s": 4646, "lat": -50, "kind": "decel"},
-    {"s": 4646, "lat": 150, "kind": "decel"},
-    {"s": 5074, "lat": -50, "kind": "accel"},
-    {"s": 5874, "lat": 50, "kind": "decel"},
-    {"s": 7574, "lat": -50, "kind": "accel"},
-    {"s": 7774, "lat": -50, "kind": "drag"},
-    {"s": 7974, "lat": 50, "kind": "stall"},
-    {"s": 7974, "lat": 150, "kind": "goal"},
-    {"s": 8274, "lat": 50, "kind": "drag"},
-    {"s": 9174, "lat": -50, "kind": "drag"},
-    {"s": 9174, "lat": 150, "kind": "drag"},
-    {"s": 9674, "lat": -50, "kind": "decel"},
-    {"s": 9674, "lat": 150, "kind": "accel"},
-    {"s": 9974, "lat": 150, "kind": "decel"},
-    {"s": 10474, "lat": -150, "kind": "accel"},
-    {"s": 11838, "lat": 119, "kind": "decel"},
-    {"s": 12036, "lat": 371, "kind": "accel"},
-    {"s": 13898, "lat": -25, "kind": "goal"},
-    {"s": 13898, "lat": 275, "kind": "stall"},
-    {"s": 15573, "lat": 0, "kind": "accel"},
-    {"s": 15573, "lat": 300, "kind": "decel"}
+    {"s": 386, "lat": -150, "kind": "drag"},
+    {"s": 386, "lat": 150, "kind": "decel"},
+    {"s": 14868, "lat": -150, "kind": "accel"},
+    {"s": 14868, "lat": 150, "kind": "decel"},
+    {"s": 1386, "lat": 250, "kind": "decel"},
+    {"s": 1286, "lat": -250, "kind": "accel"},
+    {"s": 2986, "lat": -50, "kind": "decel"},
+    {"s": 2986, "lat": 50, "kind": "decel"},
+    {"s": 2686, "lat": -150, "kind": "accel"},
+    {"s": 2686, "lat": 150, "kind": "accel"},
+    {"s": 3670, "lat": -35, "kind": "drag"},
+    {"s": 4569, "lat": -13, "kind": "decel"},
+    {"s": 4969, "lat": -26, "kind": "accel"},
+    {"s": 5770, "lat": 63, "kind": "decel"},
+    {"s": 4575, "lat": 187, "kind": "decel"},
+    {"s": 7300, "lat": -114, "kind": "accel"},
+    {"s": 7455, "lat": -100, "kind": "drag"},
+    {"s": 7655, "lat": 100, "kind": "goal"},
+    {"s": 7655, "lat": 0, "kind": "stall"},
+    {"s": 7955, "lat": 0, "kind": "drag"},
+    {"s": 8855, "lat": 100, "kind": "drag"},
+    {"s": 8855, "lat": -100, "kind": "drag"},
+    {"s": 9355, "lat": 100, "kind": "accel"},
+    {"s": 9355, "lat": -100, "kind": "decel"},
+    {"s": 9655, "lat": 100, "kind": "decel"},
+    {"s": 10155, "lat": -200, "kind": "accel"},
+    {"s": 11372, "lat": 184, "kind": "accel"},
+    {"s": 11372, "lat": -99, "kind": "decel"},
+    {"s": 13518, "lat": 200, "kind": "stall"},
+    {"s": 13518, "lat": -100, "kind": "goal"}
   ],
   "intruder": {
     "lo": 1950,
     "hi": 2150,
-    "lat": -320
+    "lat": -120
   },
   "ranks": [1000, 1800, 3000, 5000, 8000, 12000, 15000, 25000],
   "rivals": [

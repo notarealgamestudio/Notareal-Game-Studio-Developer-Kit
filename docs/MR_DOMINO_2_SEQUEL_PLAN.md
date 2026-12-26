@@ -253,6 +253,10 @@ Priority: **P0** = needed for a faithful original; **P1** = needed for the seque
 **P2** = polish. Size: S (one sitting), M (one session), L (several sessions). Every item lands
 with the host harness extended in the same change.
 
+### 0.8 Ninth update (26 December 2026): stage 1 real course, grounded props, chase camera
+
+Owner report on stage 1: Mr. Domino outside the walk line and unable to reach switches; floating objects; off colours; camera too slow and only showing the direction of travel. Fixed: the stage 1 loop is the real ring of the 11 STAGE01.BIN board boards (46 waypoints, fillet 240, lane 205), with the 5 tricks on the real switch cells and the 30 tiles on the real tile cells; overlay scenery Y is negated (it is Y-down); gadget/intruder props rest on the floor; 3D frames no longer keep the tan front-end background; dominoes are spaced in world distance; and the camera is now a chase camera right behind Dom along his own heading, so he stays centred and the view turns when his course turns. Seen in pcsx_rearmed (`shots/domino2_run_fix_roulette.png`, `shots/domino2_run_fix_board.png`). Still open here: runtime CLUT swaps (S7) and the exact board brightness, a full trick fired in the emulator.
+
 ### 3.1 Engine and rules
 
 | ID | Pri | Improvement | Where / how | Size | Acceptance |

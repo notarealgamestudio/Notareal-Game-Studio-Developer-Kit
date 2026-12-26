@@ -82,6 +82,10 @@ def load(path):
             fail("waypoints loop needs at least 3 [x, z] points")
     if "rotate_to" in lp and not (isinstance(lp["rotate_to"], list) and len(lp["rotate_to"]) == 2):
         fail("loop.rotate_to must be [x, z]")
+    if "lane" in lp and not (isint(lp["lane"]) and 0 < lp["lane"] <= 380):
+        fail("loop.lane (the half width Dom can steer to either side of the centre line) must be 1..380")
+    if "fillet" in lp and not (isint(lp["fillet"]) and 0 < lp["fillet"] <= 2000):
+        fail("loop.fillet (corner radius in world units, waypoint loops only) must be 1..2000")
     h = lp.get("heights", {"mode": "none"})
     if not isinstance(h, dict) or h.get("mode") not in ("none", "knots", "list", "const"):
         fail("loop.heights.mode must be none, knots, list or const")
@@ -222,14 +226,17 @@ def emit(stages):
     A("static const obs_def_t OBS[NSTAGE] = {")
     A("    " + ",\n    ".join("{%d, %d, %d}" % (st["intruder"]["lo"], st["intruder"]["hi"], st["intruder"]["lat"]) for st in stages))
     A("};")
-    A("/* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model */")
+    A("/* static stage scenery (scen_t is in main.c): the stage overlay's prop list as world x, y, z, yaw and model.")
+    A(" * The overlay prop list is in the original's Y-down world space (RAISED things are negative there: the stage 1")
+    A(" * chessboard pieces sit at y -50, the right-hand board row is lowered by 100 and its props are at y +100); the")
+    A(" * engine is Y-up, so the emitted y is the negated overlay value. */")
     for i, st in enumerate(stages):
         n = i + 1
         A("")
         A("/* stage %d: %s */" % (n, st["title"]))
         sc = st.get("_scenery") or []
         if sc:
-            rows = ["{%d, %d, %d, %d, %d, %d}" % (p["x"], p["y"], p["z"], (p["angle"] * 4096 // 360) & 4095, p["model"], p.get("variant", 0)) for p in sc]
+            rows = ["{%d, %d, %d, %d, %d, %d}" % (p["x"], -p["y"], p["z"], (p["angle"] * 4096 // 360) & 4095, p["model"], p.get("variant", 0)) for p in sc]
             A("static const scen_t ST%d_SCEN[] = {" % n)
             A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
             A("};")
@@ -255,7 +262,8 @@ def emit(stages):
         A("      %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, cs(a["floor"]), cs(a["props"])))
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
-        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d }," % (n, n, len(st["tricks"]), len(st["tiles"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc)))
+        lane = st["loop"].get("lane", 380)
+        A("      ST%d_GAD, ST%d_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d }," % (n, n, len(st["tricks"]), len(st["tiles"]), st["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"], ("ST%d_SCEN" % n) if sc else "0", len(sc), lane))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"

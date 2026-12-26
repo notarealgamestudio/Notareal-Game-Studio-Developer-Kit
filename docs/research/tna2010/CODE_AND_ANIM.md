@@ -69,16 +69,41 @@ lists for the venues (`01Arena`, `02Japan`, `03Mexico`, `04Armory`, `05England`,
 
 `move.dat` is a stream of named records and numeric blocks, with a 4-byte header word (`0x111c`):
 
-- **Name record** (32 bytes): a NUL-terminated identifier in a 28-byte buffer, then a 4-byte value `-2`
-  (`fe ff ff ff`) or `-1` (`ff ff ff ff`). Bytes after the NUL are left over from the string that was written
-  before it, so a record can look like `"IdleStance_04\0_V_01\0"`; only the part before the first NUL is the name.
-- **Numeric block** (24 bytes), placed after a run of name records. Example block: `66 02 00 00 00 0a 05 08 06 07 00 12
-  05 00 0d 39 39 00 00 00 08 1b 00 00`. The first word takes values like `0x266` (126 times), `0x333` (82), `0x1eb`
-  (29), `0x4cc` (21), `0xc00` (22), `0x400` (13). The block's fields are **not decoded**; they are the likely place
-  for per-move numbers (hit frame, damage, stun, reversal window).
+- **Name record** (32 bytes): a 28-byte buffer and a 4-byte id. The id is `-2` (`fe ff ff ff`) or `-1` (`ff ff ff ff`).
+  Bytes after the NUL are left over from the string that was written before it, so a record can look like
+  `"IdleStance_04\0_V_01\0"`; only the part before the first NUL is the name. **Names longer than 27 characters
+  overwrite the id word**: a 28-character name leaves `0xffffff00` and a 30-character name such as
+  `ApronRingAttackHurricanrana_A` leaves `0xffff0041` (`A\0` + `ff ff`), so the id can be used to find names only up
+  to 27 characters and a long name runs up to 31 characters into the id.
+- **Numeric block** (24 bytes), placed after a group of name records. Example block: `66 02 00 00 00 0a 05 08 06 07 00 12
+  05 00 0d 39 39 00 00 00 08 1b 00 00`. A clean walk of the file (2,765 names, 394 groups) finds **394 complete blocks
+  and one 20-byte partial block at the end** (the file is 97,960 B; 4-byte header `0x111c`). Measured layout:
+
+| Offset | Size | What it holds |
+|---|---|---|
+| +0 | u16 | 27 distinct values: `0x266` 142, `0x333` 93, `0x1eb` 33, `0x4cc` 23, `0xc00` 23, `0x400` 19, `0x666` 15, `0x999` 9, `0x800` 9, `0x2b8` 9, `0x599` 2, `0x451` 2, and 15 values seen once (`0x30a`, `0x385`, `0x3ae`, `0x47a`, `0x51e`, `0x547`, `0x63d`, `0x733`, `0x75c`, `0x785`, `0x7ae`, `0x7d7`, `0x8cc`, `0xb0a`, `0xb33`). Read as bytes it is `0x66` + `0x02` and so on; as 2-bit fields the common values look like masks (`0x266` = 2,1,2,1,2,0; `0x333` = 3,0,3,0,3,0; `0x999` = 1,2,1,2,1,2; `0x4cc` = 0,3,0,3,0,3). Not confirmed |
+| +2 | 2 bytes | always `00 00` |
+| +4 | 2 bytes | `0` (387), `5` (6), `2` (1) |
+| +5, +6, +7 | 3 bytes | small numbers 0..30: +5 is 10 (216), 0 (118), 5 (57); +6 is 0 (93), 5 (76), 7 (45), 4 (32), 8 (29); +7 is 10 (143), 8 (67), 15 (57), 0 (55), 7 (25) |
+| +8, +9 | 2 bytes | pairs: (6,7) 150 times, (3,4) 130 times, (29,0) 61 times, then (17,13), (11,53) ... |
+| +11 | 1 byte | 18 (180), 0 (144), 19 (36), 13 (11), 32 (9) ... |
+| +12, +13 | 2 bytes | +12 is 0 (312) or 5 (62); +13 is 0 (390) or 40 (4) |
+| +14, +15, +16 | 3 bytes | +14 is 1..28 (17 ×109, 19 ×100, 27 ×29, 18 ×27, 16 ×24); +15 and +16 are 0 (about 178 each), 100 (14 and 17), or small (15..33) |
+| +17..+19 | 3 bytes | always `00 00 00` |
+| +20, +21 | 2 bytes | look random: 0..255, no value repeats much (u16 range 0x0405..0xe5f3); maybe an id, hash or seed |
+| +22, +23 | 2 bytes | always `00 00` |
+
+The meaning of the fields is **still not decoded** (the values above are counts of bytes, not a mapping to hit frame, damage or stun).
+  The code that walks `move.dat` was not found: the move table is loaded through the generic `/world/structor3/` `.dat` + `.tbl`
+  loader (`%s%s.tbl` / `%s%s.dat` strings at `0x02090818`, loader at `0x0201b6e4`), and the table-list constant
+  `0x0207c9c0` holds `animStubs`, `toolStubs`, `move`, `sounds`, `adf`. The TNA ROM now **boots in headless DeSmuME
+  (0.9.12, py-desmume)** to the TITLE / Cross the Line screen, so the runtime `move.dat` structures can be read from RAM
+  at a later time; the tables are not loaded at the title screen (the `0x266 …` block signature is not in main RAM in the
+  first 1,500 frames).
 
 A name-record group is one **move stub**: the attacker clip, the victim clip, the victim's knockdown, the lying
-poses, the entry clip, the miss clip and the move **class**. Example group (first records of the file):
+poses, the entry clip, the miss clip and the move **class**. All **394 groups have exactly 7 names**; 215 end in a
+`C...` class tag and 179 end in the literal `None`. Example group (first records of the file):
 
 ```
 AerialBackToss_A_01   AerialBackToss_V_01   IdleStance_04   IdleGrndFaceup_01
@@ -239,12 +264,33 @@ build; the dive code is the permanent one). Shots: `ds/artifacts/icw_wrestling/s
 style and the SvR early release was itself a measured improvement. The submission phases (In/Cyc/Wrench/Out/Win)
 and the finisher pin/win phases were not added to ICW this pass; they are the clearest next feature.
 
+**The same numbers in the studio's exported game (WP-7.170).** The Fight tab's *Export 3D wrestling DS ROM* does not
+export the full-game `ds/icw_source` ROM: it patches the studio roster block into the smaller prebuilt engine
+`ds/engine/wrestling/nr_wrestling.nds` (source `ds/engine/wrestling/source`, 1,320-line `match.c`), which still had
+`S_DOWN 240 + (100 - health)` / `260 + (100 - health)` and a 170-frame top-rope dive with the landing at 98. That engine
+now has `wr_floor = 130`, `wr_topr = 130`, `wr_topr_hit = 60` (climb 28, pose 12, fly 20, land at 60, 70 frames down),
+and reads a new **`WTMG`** section of the data block: three little-endian u16 - floor time, dive length, landing frame -
+written by `NR.buildDSWrestling` (`ds/kit/nrkit.js`) when the project sets `floorFrames` / `topRopeFrames` /
+`topRopeLand` (defaults `NR.WRESTLE_TIMING()` 130 / 130 / 60), clamped to 60..255, 100..250 and 20..(dive - 70).
+The Wrestling tab (`ds/editor/editor_fight.js`) shows the three fields under *Match timing (frames)*, so a non-coder
+can change them without a rebuild. Without the section the engine defaults stand (the same TNA numbers), so older
+projects behave the same. Seen in headless DeSmuME (engine MOVE_TEST build, states from RAM at `w` 0x022979b8, stride
+500 B, state/t/dur/health at +24): default engine - chokeslam taker `DOWN 145` (health 85), neckbreaker `DOWN 162`,
+`DOWN 182`, suplex `DOWN 221`, last pair `DOWN 154`; top rope dur 130, lands at t=60, `GETUP` at t=130, then
+`COVER`/`PINNED`. With a `WTMG` block `[200, 160, 90]` patched into the test ROM - taker `DOWN 213` (health 87),
+`228` (72), `246` (54), `221` (37); top rope dur 160 and `GETUP` at t=159 of 160. Rebuilt engine ROM 1,486,960 B, md5
+`95699adb9baf6d80d4dd7b7290fcb5cf`. Not seen: the RG DS Plus, DraStic, sound by ear, real-pad play, the feel in the
+hands, CPU play. The full-game `ds/icw_source` constants `DOWN_BASE` / `TOPR_DUR` / `TOPR_HIT` stay compile-time.
+
 ## 7. Still not decoded, and the next steps
 
-- **The 24-byte numeric blocks in `move.dat`** (values like `0x266`, `0x333`, `0x1eb`, small byte arrays). Likely the
-  per-move numbers (hit frame, damage, stun, reversal); the fields are not mapped. Read them by disassembling the
-  ARM9 code that walks `move.dat` (the loader strings are in section 2, RAM base `0x02000000`).
-- **`.tbl` hash/bucket tables** in `world/structor3/` (lookup function not found).
+- **The 24-byte numeric blocks in `move.dat`**: layout measured (section 3); the field meanings (hit frame, damage,
+  stun, reversal) are still unknown. Next: read the parsed structures from RAM after the TNA ROM reaches a match (the ROM
+  boots to the title in headless DeSmuME), or disassemble the function that walks the loaded `move` table.
+- **`.tbl` hash/bucket tables** in `world/structor3/` (lookup function not found). The u16 stream after an 8-byte header
+  (two u32: e.g. `move.tbl` 241 / 248, `character.tbl` 1296 / 1300, `tnaPhysic.tbl` 96 / 100; always +4) contains many
+  `0xffff` words and values with the high bit set (`0x8003` ...), so a plain list split on `0xffff` does not fit; treat
+  as undecoded.
 - **`.dsan` track payload** after the frame count (keys, bones, curve format); `.dskn`/`.dsklm` skeleton and `.mod`
   model formats; the text `.dat` encoding (offset table at the head).
 - **`ai.dat`** AI scripts (19,008 B) and `tnaPhysic.dat` (400 B).

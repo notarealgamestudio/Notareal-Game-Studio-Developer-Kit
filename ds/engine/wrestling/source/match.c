@@ -139,6 +139,13 @@ typedef struct {
 static W w[2];          // 0 = Steve (player), 1 = Viper (CPU)
 static W ref;
 int limb_on = 1;        // body-part damage from the WRCF rules byte; 0 = the old limb-free balance
+/* TNA Impact: Cross the Line (DS) timings (docs/research/tna2010/CODE_AND_ANIM.md): a two-man move's victim lies 75 frames
+ * (IdleGrndFaceup_01) and gets up in 55 (IdleGrndFacedownGetup_01) = 130; the top-rope crossbody clip is 60 frames long
+ * (AerialCrossBody_01) with 70 frames down, so the dive lasts 130 and lands at 60. main.c reads the WTMG section of the
+ * studio block; without it these defaults stand. */
+int wr_floor = 130;     // base frames on the mat after a two-man move (+ 100 - health)
+int wr_topr = 130;      // top-rope dive length in frames
+int wr_topr_hit = 60;   // frame of the dive when it lands
 
 static float wrap180(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
 static float dist(const W *a, const W *b) { float dx = a->x - b->x, dz = a->z - b->z; return sqrtf(dx * dx + dz * dz); }
@@ -396,7 +403,7 @@ static void try_taunt(W *a)
         W *o = (a == &w[0]) ? &w[1] : &w[0];
         if (o->state == S_DOWN && dist(a, o) > 1.8f && dist(a, o) < 5.4f) {
             a->yaw = face_to(a, o);
-            set_state(a, S_TOPR, 170);
+            set_state(a, S_TOPR, wr_topr);
             banner_text("TOP ROPE!", RGB15(31, 31, 31));
             return;
         }
@@ -582,7 +589,7 @@ static void update_w(W *a, W *d, int idx)
                 float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
                 a->x += fx * 0.30f; a->z += fz * 0.30f;
                 a->pose = P_LYINGFD; a->facedown = 1;
-                set_state(a, S_DOWN, 260 + (100 - a->health));
+                set_state(a, S_DOWN, wr_floor + (100 - a->health));
             }
             break;
         }
@@ -598,7 +605,7 @@ static void update_w(W *a, W *d, int idx)
                 float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
                 a->x -= fx * 0.08f; a->z -= fz * 0.08f;
                 a->pose = P_LYING; a->facedown = 0;
-                set_state(a, S_DOWN, 260 + (100 - a->health));
+                set_state(a, S_DOWN, wr_floor + (100 - a->health));
             }
             break;
         }
@@ -613,7 +620,7 @@ static void update_w(W *a, W *d, int idx)
                 float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
                 a->x -= fx * 0.10f; a->z -= fz * 0.10f;
                 a->pose = P_LYING; a->facedown = 0;
-                set_state(a, S_DOWN, 240 + (100 - a->health));
+                set_state(a, S_DOWN, wr_floor + (100 - a->health));
             }
             break;
         }
@@ -628,7 +635,7 @@ static void update_w(W *a, W *d, int idx)
             float fx = sinf(a->yaw / 57.2958f), fz = cosf(a->yaw / 57.2958f);
             a->x -= fx * 0.08f; a->z -= fz * 0.08f;
             a->pose = P_LYING;
-            set_state(a, S_DOWN, 260 + (100 - a->health));
+            set_state(a, S_DOWN, wr_floor + (100 - a->health));
         }
         break;
     }
@@ -747,24 +754,27 @@ static void update_w(W *a, W *d, int idx)
         }
         break;
     }
-    case S_TOPR: {                                        // top-rope dive: climb (TNA: ~60-95 frames), pose, fly, land
+    case S_TOPR: {                                        // top-rope dive: climb, pose, fly, land at wr_topr_hit, then 70 frames down
         const float TOP = 1.55f;
-        if (a->t < 44) {
-            float k = a->t / 44.0f; a->base = TOP * k;
-            Pose p = P_CLIMB; p.sh[(a->t / 11) & 1] += 30; p.hip[(a->t / 11) & 1] += 25;
+        int hit = wr_topr_hit, climb = hit * 7 / 15, pose = hit * 2 / 3;   // 28 and 40 of a 60-frame hit (TNA AerialCrossBody clip)
+        if (climb < 4) climb = 4;
+        if (pose <= climb) pose = climb + 1;
+        if (a->t < climb) {
+            float k = a->t / (float)climb; a->base = TOP * k;
+            Pose p = P_CLIMB; p.sh[(a->t / 7) & 1] += 30; p.hip[(a->t / 7) & 1] += 25;
             pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-        } else if (a->t < 74) {
+        } else if (a->t < pose) {
             a->base = TOP; a->yaw = face_to(a, d);
             Pose p = P_TAUNT; p.py = 0.0f; pose_lerp(&a->pose, &a->pose, &p, 0.25f);
-            if (a->t == 56) sfx(SFX_CROWD);
+            if (a->t == pose * 4 / 5) sfx(SFX_CROWD);
             a->ox = a->x; a->oz = a->z; a->tx = d->x; a->tz = d->z;
-        } else if (a->t < 98) {
-            float k = (a->t - 74) / 24.0f;
+        } else if (a->t < hit) {
+            float k = (a->t - pose) / (float)(hit - pose);
             a->x = a->ox + (a->tx - a->ox) * k; a->z = a->oz + (a->tz - a->oz) * k;
             a->base = TOP * (1 - k * k) * 0.8f + 0.05f;
             a->yaw = face_to(a, d);
             Pose q = P_SPEAR; q.py = 0.1f; pose_lerp(&a->pose, &a->pose, &q, 0.5f);
-        } else if (a->t == 98) {
+        } else if (a->t == hit) {
             a->base = 0;
             if (dist(a, d) < 1.3f && (d->state == S_DOWN || !standing(d) || d->state == S_HIT)) {
                 hurt(d, 20); gain(a, 14); gain(d, 6); sfx(SFX_SLAM); sfx(SFX_CROWD); motion_hit(&d->mo, 1.0f); motion_hit(&a->mo, 0.8f);

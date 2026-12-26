@@ -94,6 +94,20 @@ static void camera(int mode)
 static const int SLOT[12] = { C_STEVE, C_AUSTIN, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_MONTE, C_SQUID, C_VANE, C_THIEF, C_ROOKIE };
 static int roster[12], nroster, fixed_type = 5;
 extern int limb_on;   // match.c: body-part damage switch
+extern int wr_floor, wr_topr, wr_topr_hit;   // match.c: TNA Impact DS floor time and top-rope dive frames
+/* WTMG: three u16 (frames): floor time after a two-man move, top-rope dive length, frame the dive lands on. The values are
+ * clamped to what the engine can play; without the section the TNA Impact: Cross the Line timings (130, 130, 60) stand. */
+static void load_timing(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata;
+    if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "WTMG", 4)) {
+        const unsigned char *p = nr_gamedata + H->sec[i].off; unsigned n = H->sec[i].size;
+        if (n >= 2) { int v = p[0] | (p[1] << 8); if (v >= 60 && v <= 255) wr_floor = v; }
+        if (n >= 4) { int v = p[2] | (p[3] << 8); if (v >= 100 && v <= 250) wr_topr = v; }
+        if (n >= 6) { int v = p[4] | (p[5] << 8); if (v >= 20 && v <= wr_topr - 70) wr_topr_hit = v; }
+    }
+}
 // FACE: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 64x64 RGB555 (8192 bytes) - the face wrap that replaces the generated face
 static u16 face_ov[12][64 * 64]; static int face_has[12];
 static void load_faces(void)
@@ -131,6 +145,7 @@ static void load_roster(void)
         for (int k = 0; k < c && 4 + (k + 1) * 40 <= (int)n; k++) { cast_define(SLOT[k], p + 4 + k * 40, face_has[k] ? face_ov[k] : 0); roster[nroster++] = SLOT[k]; }
     }
     if (nroster < 2) { nroster = 0; for (int k = 0; k < 12; k++) { roster[nroster++] = SLOT[k]; if (face_has[k]) cast_set_face(SLOT[k], face_ov[k]); } }   // empty template: the stock cast, with any art-pack face wraps
+    load_timing();
     load_portraits();
 }
 static void start_match(void)

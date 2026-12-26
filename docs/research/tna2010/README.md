@@ -31,7 +31,16 @@ md5 `13a49d0ddc0fddb511a1a249542b20a6`.
 
 ## Tried and not decoded
 
-- The 24-byte numeric blocks in `move.dat` (likely hit frame / damage / stun / reversal). Their fields are unknown.
+- The 24-byte numeric blocks in `move.dat`: layout measured (27 distinct `u16` values at +0, small numbers at +5..+16, a
+  random-looking pair at +20); the field meanings are unknown. 394 complete blocks + one 20-byte partial; 394 name groups
+  of 7 names each.
 - The `.tbl` hash tables, `.dsan` track payload, `.dskn` / `.dsklm` / `.mod` formats, the text `.dat` encoding,
   `ai.dat` and `tnaPhysic.dat`.
-- The TNA ROM was never booted; everything is static decode with ndspy.
+- The TNA ROM boots to the title screen in headless DeSmuME (0.9.12, py-desmume); it was not taken into a match, so the
+  runtime tables were not read from RAM. Everything in the note is static decode with ndspy.
+
+## Where the numbers are used outside the full game
+
+The studio's Wrestling tab exports `ds/engine/wrestling/nr_wrestling.nds` (not the full-game ICW ROM). That engine now
+has the same TNA timings (`wr_floor 130`, `wr_topr 130`, `wr_topr_hit 60`) and reads a `WTMG` section (three u16: floor
+frames, dive length, landing frame) written from the tab's *Match timing (frames)* fields (WP-7.170).

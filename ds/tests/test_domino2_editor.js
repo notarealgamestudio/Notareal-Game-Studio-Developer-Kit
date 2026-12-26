@@ -1,0 +1,117 @@
+/* test_domino2_editor.js - the Mr. Domino 2 stage creator model, bundled campaign data and real validator. */
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const root = path.join(__dirname, '..', '..'), game = path.join(root, 'games_source/mr_domino_2_psx');
+const M = require(path.join(game, 'editor/model.js'));
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL ' + m); } };
+const eq = (a, b, m) => ok(a === b, (m || '') + ' expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a));
+
+function pyStage(st, name) {
+    const file = path.join('/tmp', 'nr_domino_editor_' + name + '.json');
+    fs.writeFileSync(file, M.exportJson(st));
+    const code = "import sys;sys.path.insert(0,'" + path.join(game, 'tools') + "');import stage_data,make_track;st=stage_data.load(sys.argv[1]);ps=st.get('parts') or [st];[make_track.build(sys.argv[1],p) for p in ps];print('OK')";
+    const r = cp.spawnSync('python3', ['-c', code, file], { encoding: 'utf8' });
+    try { fs.unlinkSync(file); } catch (e) { }
+    return { ok: r.status === 0 && /OK/.test(r.stdout), err: (r.stderr || '').trim().split('\n').pop() };
+}
+
+/* ---- 1. campaign data in the editor matches the real stage JSON and generated tracks ---- */
+const stages = JSON.parse(fs.readFileSync(path.join(game, 'editor/stages-data.js'), 'utf8').replace(/^[\s\S]*?window\.DOMINO_EDITOR_STAGES = /, '').replace(/;\s*$/, ''));
+ok(Array.isArray(stages) && stages.length === 7, 'bundled editor data has the seven campaign stages');
+const tracksH = fs.readFileSync(path.join(game, 'src/tracks.h'), 'utf8');
+const lens = {}, forks = {}, joins = {};
+for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_LEN (\d+)/g)) lens[m[1]] = +m[2];
+for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_FORK_S (\d+)/g)) forks[m[1]] = +m[2];
+for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_JOIN_S (\d+)/g)) joins[m[1]] = +m[2];
+for (const st of stages) {
+    const src = JSON.parse(fs.readFileSync(path.join(game, 'stages/stage0' + st.id + '.json'), 'utf8'));
+    ok(JSON.stringify(st) === JSON.stringify(src), 'editor data for stage ' + st.id + ' is identical to stages/stage0' + st.id + '.json');
+    eq(M.validate(st).length, 0, 'campaign stage ' + st.id + ' validates');
+    const parts = M.parts(st);
+    parts.forEach((p, j) => {
+        const name = st.track + (parts.length === 1 ? '' : String.fromCharCode(65 + j));
+        const tr = M.tracksForPart(p);
+        eq(tr.main.len, lens[name], 'loop length ' + name);
+        (p.branches || []).forEach((b, k) => {
+            const bn = name + 'B' + k;
+            eq(tr.branches[k].len, lens[bn], 'branch length ' + bn);
+            eq(tr.branches[k].fork_s, forks[bn], 'branch fork ' + bn);
+            eq(tr.branches[k].join_s, joins[bn], 'branch join ' + bn);
+        });
+    });
+}
+const gen = cp.spawnSync('python3', [path.join(game, 'tools/make_editor_data.py'), '--check'], { encoding: 'utf8' });
+ok(gen.status === 0, 'stages-data.js passes make_editor_data.py --check');
+
+/* ---- 2. marker palette covers every kind used by every level ---- */
+const kinds = M.TILE_KINDS.map(t => t.id).sort();
+eq(kinds.join(','), ['recover', 'reset', 'accel', 'decel', 'hint', 'stall', 'drag', 'goal', 'jump', 'drop', 'drain'].sort().join(','), 'tile palette lists all 11 kinds');
+const campaignKinds = new Set();
+for (const st of stages) for (const p of M.parts(st)) {
+    (p.tiles || []).forEach(t => campaignKinds.add(t.kind));
+    (p.branches || []).forEach(b => (b.tiles || []).forEach(t => campaignKinds.add(t.kind)));
+}
+ok([...campaignKinds].every(k => kinds.includes(k)), 'every tile kind used in the campaign is in the palette');
+
+/* ---- 3. new stage and all placement helpers produce a stage the real Python generators accept ---- */
+const st = M.defaultStage(8);
+eq(M.validate(st).length, 0, 'new blank stage is valid');
+ok(pyStage(st, 'blank').ok, 'new blank stage passes the real stage_data.py and make_track.py');
+ok(st.title === 'NEW STAGE' && st.track === 'T8' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
+
+const p0 = M.makeMultiPart(st)[0];
+ok(M.addTrick(p0, 0, 3008, 0, false) && p0.tricks[p0.tricks.length - 1].required === false, 'optional trick switch can be placed on the main loop');
+ok(M.addTrick(p0, 0, 4016, 0, true) && p0.tricks[p0.tricks.length - 1].required === true, 'required trick switch can be placed on the main loop');
+for (const k of ['stall', 'drag', 'goal', 'jump', 'drop', 'drain']) {
+    const t = M.addTile(p0, 0, k, 5000 + kinds.indexOf(k) * 96, 0);
+    ok(!!t && t.kind === k, 'tile ' + k + ' can be placed');
+}
+const jt = p0.tiles.find(t => t.kind === 'jump'), dt = p0.tiles.find(t => t.kind === 'drop'), dr = p0.tiles.find(t => t.kind === 'drain');
+ok(M.isInt(jt.to_s) && M.isInt(jt.to_lat) && M.isInt(dt.to_s) && M.isInt(dr.to_lat), 'jump/drop/drain tiles get their landing fields');
+const b = M.newBranch(p0, 8000, 3000, -1); b.tricks = []; b.tiles = []; p0.branches = [b];
+ok(b.side === -1 && b.points.length === 3 && M.branchTrack(p0, b).len > 0, 'branch route can be created between a fork and a join');
+p0.tiles = p0.tiles.filter(t => t.kind !== 'hint');   /* one hint a part: move the hint to the branch */
+ok(!!M.addTrick(p0, 1, 400, 0, false), 'branch switch can be placed on the branch');
+ok(!!M.addTile(p0, 1, 'hint', 700, 0), 'branch hint tile can be placed on the branch');
+M.addScenery(st, 1200, -300, 7);
+st.parts.push(M.newPart());
+ok(st.parts.length === 2 && M.validate(st).length === 0, 'multi-part stage with all markers validates in JS');
+const rich = pyStage(st, 'rich');
+ok(rich.ok, 'fully populated multi-part stage passes the real Python generators' + (rich.err ? ' (' + rich.err + ')' : ''));
+
+/* ---- 4. coordinates: pointAt / nearestOnTrack round-trip on loops and branches ---- */
+for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: 'main' }, { s: 700, lat: -40, track: M.branchTrack(st.parts[0], b), closed: false, name: 'branch' }]) {
+    const tr = near.track, pt = M.pointAt(tr, near.s, near.lat), hit = M.nearestOnTrack(tr, pt[0], pt[1]);
+    ok(Math.abs(hit.s - near.s) <= 64 && Math.abs(hit.lat - near.lat) <= 2, 'nearest point recovers s/lat on the ' + near.name);
+}
+
+/* ---- 5. validation catches bad placements before export ---- */
+{
+    const bad = M.defaultStage(9); bad.tricks[1].name = bad.tricks[0].name;
+    ok(M.validate(bad).some(e => /used twice/.test(e)), 'validation catches duplicate switch names');
+    const bad2 = M.defaultStage(9); bad2.tricks = [{ name: 'ONLY', s: 100, lat: 0, prop: 0, refund: 70, required: false }];
+    ok(M.validate(bad2).some(e => /at least one trick must be required/.test(e)), 'validation requires one required switch');
+    const bad3 = M.defaultStage(9); bad3.intruder.hi = bad3.intruder.lo + 150;
+    ok(M.validate(bad3).some(e => /multiple of 100/.test(e)), 'validation requires 100-unit obstacle patrol steps');
+    const bad4 = M.defaultStage(9); bad4.tiles.push({ kind: 'hint', s: 900, lat: 0 });
+    ok(M.validate(bad4).some(e => /at most one hint/.test(e)), 'validation allows at most one hint tile per part');
+    const bad5 = M.defaultStage(9); delete bad5.loop.rect;
+    ok(M.validate(bad5).some(e => /rounded_rect/.test(e)), 'validation catches an incomplete loop');
+    const bad6 = M.defaultStage(9); bad6.tiles.push({ kind: 'jump', s: 2000, lat: 0 });
+    ok(M.validate(bad6).some(e => /needs to_s/.test(e)), 'validation requires jump landing fields');
+}
+
+/* ---- 6. editor page references the model, bundle and all core controls ---- */
+const html = fs.readFileSync(path.join(game, 'editor/index.html'), 'utf8');
+ok(/stages-data\.js/.test(html) && /model\.js/.test(html) && /editor\.js/.test(html), 'editor page loads bundled stages, model and UI');
+const ui = fs.readFileSync(path.join(game, 'editor/editor.js'), 'utf8');
+for (const word of ['trickReq', 'trickOpt', 'TILE_KINDS', 'intruder', 'branch', 'scenery', 'Export stage JSON', 'Load stage JSON', 'Undo', 'Redo', 'Validate'])
+    ok(ui.indexOf(word) >= 0, 'editor has ' + word);
+const syntax = cp.spawnSync(process.execPath, ['--check', path.join(game, 'editor/editor.js')], { encoding: 'utf8' });
+ok(syntax.status === 0, 'editor.js parses without syntax errors');
+const usedConst = [...new Set([...ui.matchAll(/\bM\.([A-Z][A-Z0-9_]+)/g)].map(m => m[1]))];
+const missingConst = usedConst.filter(k => M[k] === undefined);
+ok(missingConst.length === 0, 'editor.js model constants are exported by model.js' + (missingConst.length ? ' (missing: ' + missingConst.join(', ') + ')' : ''));
+
+console.log('\nMr. Domino 2 stage editor: ' + pass + ' pass ' + fail + ' fail');
+process.exit(fail ? 1 : 0);

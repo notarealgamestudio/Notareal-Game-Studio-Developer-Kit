@@ -119,6 +119,29 @@ The real-asset disc is the owner's private copy (it carries the original's model
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds.
 
+## Creating your own stage (no-code editor)
+
+A standalone stage editor lives in `editor/`: open `editor/index.html` through a static HTTP server (for
+example run `python3 -m http.server` in the repo root and browse to
+`games_source/mr_domino_2_psx/editor/index.html`). It starts with the seven current stages loaded. Pick a tool
+on the left, then click the course map to place:
+
+- required and optional trick switches (gold/blue);
+- every floor tile kind: recover, reset, accel, decel, hint, stall, drag, goal, jump, drop and drain;
+- the intruder patrol obstacle (click its start, then its end on the loop);
+- branch routes (click the fork, then the join, then edit waypoints, side, fillet and heights);
+- scenery props (set the prop model number).
+
+The right inspector edits every field of the real `stages/stage*.json` schema: switch names/s/lat/prop/refund/
+required, tile s/lat and jump/drop/drain landing fields, loop shapes and waypoints, lane width, heights,
+multi-part stages of up to three parts, stage card text, supply, needed tricks, ranks, rivals, assets, prop
+and floor files, music and thumbnails. Undo/redo, live validation and Fit view are in the toolbar.
+**Export stage JSON** downloads `stageNN.json` for `stages/`; **Load stage JSON** opens an exported file back
+into the editor; **Copy JSON** copies it to the clipboard. After exporting, put the file in `stages/` and
+regenerate `src/tracks.h` and `src/stages.h` with `python3 tools/make_track.py` and
+`python3 tools/stage_data.py`, then rebuild the disc as below. `python3 tools/make_editor_data.py --check`
+verifies the editor's bundled stage data; `python3 tools/make_editor_data.py` refreshes it after stage edits.
+
 ## Building
 
 Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain and mkpsxiso) plus `cmake`,

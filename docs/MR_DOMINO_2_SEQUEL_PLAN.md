@@ -14,6 +14,19 @@ ranks, save/card UI, multi-part stages). Each new stage reuses a matching origin
 scenery because new themed art, music and movies are not built yet. Save format version 2 stores seven stages.
 `node ds/tests/test_domino2.js` passes 324 checks.
 
+### 0.0.1 Stage editor (26 December 2026)
+
+`games_source/mr_domino_2_psx/editor/index.html` is a standalone no-code stage editor for the real
+`stages/stage*.json` schema (open it through any static HTTP server, for example
+`python3 -m http.server` from the repo root, then browse to the page). It bundles the seven current stages and
+has a palette for required/optional trick switches, all eleven floor tile kinds, the intruder patrol, branch
+routes with fork/join and waypoints, and scenery props, plus full inspectors for loop shapes, heights, stage
+card numbers/ranks/rivals/assets and multi-part stages. It has top-down drag/click placement with the same
+track geometry as `tools/make_track.py`, undo/redo, live validation matching `tools/stage_data.py` and
+`tools/make_track.py`, and JSON export/import/copy. `tools/make_editor_data.py` regenerates its bundled stage
+data (`--check` passes) and `ds/tests/test_domino2_editor.js` passes 78 checks. Export still feeds the
+generators and PSX rebuild by hand; in-studio one-click stage build remains open.
+
 ### 0. Status (second build, 25 December 2026)
 
 Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts
@@ -332,7 +345,7 @@ Owner report on stage 1: Mr. Domino outside the walk line and unable to reach sw
 | T1 | P1 | Asset pipeline automation | `export_assets.py`: per-stage loops over a manifest; decode `STAGEnn.DAT`, extract XA/music streams from `STAGE.STR`/`COMMON.STR`, count SET songs; `CMakeLists.txt` / `iso.xml` generated from the same manifest | M | Re-running export on a clean tree reproduces every file; no hand-edited lists |
 | T2 | P1 | Art and model writers | `ds/tools/psx_rip/png2th4.py` (indexed PNG → TH4 + palette, 16-colour block check), `obj2tmd.py` (OBJ+UV → TMD), round-trip tests on original files; `mid2seq.py` / XA encode wrapper | L | One new prop and one new texture page made entirely with the tools and shown in game |
 | T3 | P1 | Overlay disassembler | `tools/overlay_dis.py`: loads `STAGEnn.BIN` at `0x800C0000`, string/pointer header, capstone listing, finds references to gadget tables/prop indices | M | Produces a readable listing of stage 1's gadget initialisers |
-| T4 | P1 | No-code stage editor | JSON schema + browser editor page (in `ds/editor/` kit): top-down preview of the loop, drag tricks/tiles/obstacles, edit names, numbers, supply, need, ranks, card text, music; presets; undo/redo; export JSON; generator runs `stage_data.py` to C; host preview | XL | A non-coder makes a new stage in the editor, builds the ROM, and clears it on the host |
+| T4 | P1 | No-code stage editor | **Built as a standalone page** `games_source/mr_domino_2_psx/editor/index.html` (bundle, palette for all switches/tiles/intruder/branches/scenery, full inspector, undo/redo, validation, export/import JSON; tests 78 pass). **Still open:** in-studio mount, one-click generator + ROM build and host preview | XL | A non-coder makes a new stage in the editor, builds the ROM, and clears it on the host |
 | T5 | P0 | Host harness growth | Add card/audio/STR stand-ins; new checks for every R/S/F item (target 260+ checks); keep `node ds/tests/test_domino2.js` the gate | L | Green after each milestone |
 | T6 | P1 | Emulator check scripts | `ds/tools/emurun.py` scripts: per-stage clear routes impossible without AI; use temporary stage-start patches (as done for 4–6) for screenshots; audio counter; save persistence; frame-rate sample | M | Documented screenshots and outputs per stage |
 | T7 | P2 | Performance and memory | Keep EXE < 1 MB; pack data (`PKT_LEN` is 120 KB); prop near-culling; LOD; measure pcsx_rearmed frames | M | 30 fps target measured; no stalls in stage loads |

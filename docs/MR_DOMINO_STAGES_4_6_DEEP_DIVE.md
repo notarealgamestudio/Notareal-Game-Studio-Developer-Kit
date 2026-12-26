@@ -508,3 +508,6 @@ Still open:
 - GameFAQs review (stage 6 sewer, sidewalk, rooftop):
   https://gamefaqs.gamespot.com/ps/198207-no-one-can-stop-mr-domino/reviews/40592
 - `docs/MR_DOMINO_2_PLAN.md` §19, §23, §28, §30; `docs/MR_DOMINO_2_SEQUEL_PLAN.md` §0.
+
+
+Correction (engine build 2026-12-26): following `next` from node 0 is an 11-node lead-in into the 29-node inner cycle 12..67->12; the closed outer lap used in `stage04.json` is 0..11-12..18-20-21-22-24..40->0 (37 nodes), fillet 380, lane 225, heights 0..448.

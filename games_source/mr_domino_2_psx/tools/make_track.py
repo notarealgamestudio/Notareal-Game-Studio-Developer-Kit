@@ -110,11 +110,11 @@ def emit(name, pts, Y=None):
     return out
 
 
-def build(path, stage):
+def build(path, part):
     def fail(msg):
         raise ValueError("%s: %s" % (os.path.basename(path), msg))
 
-    lp = stage["loop"]; kind = lp.get("kind")
+    lp = part["loop"]; kind = lp.get("kind")
     if kind == "rounded_rect":
         x0, z0, x1, z1 = lp["rect"]; r = lp["r"]
         if not (x1 - x0 > 2 * r and z1 - z0 > 2 * r and r > 0):
@@ -148,13 +148,13 @@ def build(path, stage):
         y = [int(h["y"])] * len(pts)
     else:
         fail("heights mode must be none, knots, list or const")
-    for i, t in enumerate(stage["tricks"]):
+    for i, t in enumerate(part["tricks"]):
         if not (0 <= t["s"] < L):
             fail("trick %d (%s) sits at s=%d, off the %d unit loop" % (i + 1, t.get("name"), t["s"], L))
-    for i, t in enumerate(stage["tiles"]):
+    for i, t in enumerate(part["tiles"]):
         if not (0 <= t["s"] < L):
             fail("tile %d sits at s=%d, off the %d unit loop" % (i + 1, t["s"], L))
-    ob = stage["intruder"]
+    ob = part["intruder"]
     if not (0 <= ob["lo"] < ob["hi"] <= L):
         fail("intruder patrol (lo=%d .. hi=%d) does not fit the %d unit loop" % (ob["lo"], ob["hi"], L))
     return pts, y
@@ -168,9 +168,12 @@ def main():
     notes = []
     for path in files:
         stage = json.load(open(path))
-        pts, y = build(path, stage)
-        out += emit(stage["track"], pts, y)
-        notes.append("%s loop %d units, start [%d, %d]" % (os.path.basename(path), len(pts) * STEP, round(pts[0][0]), round(pts[0][1])))
+        parts = stage.get("parts") or [stage]
+        for j, part in enumerate(parts):
+            pts, y = build(path, part)
+            name = stage["track"] if len(parts) == 1 else stage["track"] + chr(65 + j)
+            out += emit(name, pts, y)
+            notes.append("%s%s loop %d units, start [%d, %d]" % (os.path.basename(path), "" if len(parts) == 1 else " part %d" % (j + 1), len(pts) * STEP, round(pts[0][0]), round(pts[0][1])))
     old = open(OUT).read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:
         if old != out:

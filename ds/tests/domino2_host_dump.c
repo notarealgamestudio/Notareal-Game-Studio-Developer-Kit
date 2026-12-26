@@ -103,22 +103,27 @@ static unsigned short bot_pad(void) {
     if (state != ST_RUN) return 0;
     if (stam < 4000) {                               /* recover tile: the next unused one, a little ahead */
         int best = 1800;
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
+        for (int i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_RECOVER && !tiles[i].used) {
             int ds = sdiff(tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
         }
     }
     if (!recover) {                                  /* keep off the reset tiles */
-        for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RESET) {
+        for (int i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_RESET) {
             int ds = sdiff(tiles[i].s, ps);
             if (ds >= 0 && ds < 380 && plat - tiles[i].lat < 110 && tiles[i].lat - plat < 110) { tgt = tiles[i].lat >= 0 ? -150 : 150; avoid = 1; }
         }
     }
     if (!recover && !avoid) {
-        int best = 950;                              /* lay the last stretch of line before an open switch */
-        for (int g = 0; g < STAGES[stage].ngad; g++) if (!gad[g].armed && !gad[g].fired) {
-            int ds = sdiff(gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; lay = 1; }
+        int best = 1500, found = 0;                  /* steer to an open switch early, lay the last stretch before it */
+        for (int g = 0; g < cp->ngad; g++) if (!gad[g].armed && !gad[g].fired) {
+            int ds = sdiff(gad[g].s, ps); if (ds >= 0 && ds < best) { best = ds; tgt = gad[g].lat; found = 1; lay = ds < 950; }
         }
-        if (!lay && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
+        if (!lay) {                                  /* a domino may land just past the switch; keep laying for that */
+            for (int g = 0; g < cp->ngad; g++) if (!gad[g].armed && !gad[g].fired) {
+                int ds = sdiff(gad[g].s, ps); if (ds <= 0 && ds > -70) { lay = 1; tgt = gad[g].lat; found = 1; }
+            }
+        }
+        if (!found && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat;   /* come round into the first domino's lane */
     }
     unsigned short held = lay ? PAD_CROSS : 0;
     if (plat < tgt - 6) held |= PAD_LEFT; else if (plat > tgt + 6) held |= PAD_RIGHT;
@@ -571,9 +576,9 @@ int main(int argc, char **argv) {
         step(0, 190);
         chk(state == ST_RUN && supply == 150, "stage 4 reaches the run with 150 dominoes");
         chk(nprop == 165 && STAGES[stage].floor[0] == 'S', "stage 4 loads its floor tiles and props through the disc path");
-        f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        f = 0; while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 3, "firing all the tricks of stage 4 clears the park");
-        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and two optional ones fired, every line down");
+        chk(req_done == STAGES[3].need && tricks == STAGES[3].ngad && ndom == 0, "stage 4 clears with its five required tricks and four optional ones fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 4 adds four stages");
         step(0, 70);
@@ -609,10 +614,15 @@ int main(int argc, char **argv) {
         chk(state == ST_COUNT, "the stage 6 card starts the countdown");
         step(0, 190);
         chk(state == ST_RUN && supply == 170, "stage 6 reaches the run with 170 dominoes");
+        f = 0; while (f < 20000 && part == 0 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RUN && part == 1 && STAGES[5].nparts == 3, "clearing the sewer part of stage 6 moves on to the street part");
+        chk(cp == &STAGES[5].parts[1] && cp->ngad == 4 && cp->ntile == 1 && req_done == 0, "the street part loads its own four tricks, one drag tile and a fresh required count");
+        f = 0; while (f < 20000 && part == 1 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(state == ST_RUN && part == 2 && cp == &STAGES[5].parts[2], "clearing the street part of stage 6 moves on to the rooftop part");
+        chk(py > 2700 && cp->ngad == 4 && cp->ntile == 8, "the stage 6 rooftop part runs at the town's roof level (2800) with its eight tiles");
         f = 0; while (f < 20000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_RESULT && stage == 5, "firing all the tricks of stage 6 gives ALL STAGES CLEAR");
-        chk(req_done == STAGES[5].need && ndom == 0, "stage 6 clears with all four tricks fired and every line down");
-        chk(py > 1000, "the stage 6 runner runs on the town's rooftop level (1185)");
+        chk(req_done == STAGES[5].parts[2].need && tricks == 11 && ndom == 0, "stage 6 clears with all eleven tricks fired, every line down");
         t2 = total + score;
         chk(t2 > t1, "the total after stage 6 adds all six stages");
         step(0, 70);
@@ -682,9 +692,11 @@ int main(int argc, char **argv) {
         chk(STAGES[0].ngad == 5 && STAGES[0].need == 5, "stage 1 has the original's five required tricks");
         chk(STAGES[1].ngad == 7 && STAGES[1].need == 7, "stage 2 has seven required tricks");
         chk(STAGES[2].ngad == 5 && STAGES[2].need == 5, "stage 3 has five required tricks");
-        chk(STAGES[3].ngad == 7 && STAGES[3].need == 5, "stage 4 has five required tricks and two optional switches");
+        chk(STAGES[3].ngad == 9 && STAGES[3].need == 5, "stage 4 has five required tricks and four optional switches");
         chk(STAGES[4].ngad == 10 && STAGES[4].need == 8, "stage 5 has eight required tricks and two optional switches");
-        chk(STAGES[5].ngad == 4 && STAGES[5].need == 4, "stage 6 needs its four rooftop tricks");
+        chk(STAGES[5].nparts == 3 && STAGES[5].parts[0].ngad == 3 && STAGES[5].parts[1].ngad == 4 && STAGES[5].parts[2].ngad == 4
+            && STAGES[5].parts[0].need == 3 && STAGES[5].parts[1].need == 4 && STAGES[5].parts[2].need == 4,
+            "stage 6 plays three parts (sewer, street, rooftop) with 3+4+4 tricks");
         chk(strcmp(STAGES[1].name, "SHOP TILL YOU DROP") == 0, "stage 2 carries the original's title");
         chk(strcmp(STAGES[0].gad[1].name, "ROULETTE SPIN") == 0 && strcmp(STAGES[4].gad[9].name, "ROLLER COASTER") == 0,
             "every switch has its own name");

@@ -1,3 +1,10 @@
+## 2026-12-26 - Freebuff - WP-9.1: multi-part stages and the real stage 4 / stage 6 courses
+
+- **Multi-part stages in the engine.** `part_t` (course arrays, switches, tiles, required count, lane width, intruder) and `stage_t.parts/nparts`; runtime `cp`/`part`; `start_part()` loads a part fresh; `chain_end()` moves to the next part at once and keeps score, domino stock and stamina; HUD shows `STAGE 6-1/6-2/6-3`; stages 1-5 stay one-part stages. `stage_data.py` and `make_track.py` accept `"parts"` (tracks `T6A/B/C`); `stages.h`/`tracks.h` regenerated.
+- **Stage 4:** course is now the decoded outer lap from the owner disc (37 waypoints of nodes 0..40 via 18->20->21->22->24..40, fillet 380, lane 225) with the decoded raised-deck heights (world y 0..448); 9 tricks (5 required + 4 optional: SKATEBOARD, KITE FLY, PICNIC FLIP, FIRE HYDRANT, PARASOL SPIN, TREE TOPPLE, BENCH SLIDE, SWING PUSH, BALLOON POP); 10 tiles and intruder on the new loop.
+- **Stage 6:** three parts in play order: sewer (13-node ring with the south tail, world y -1000..-950, 3 switches, 2 recover tiles), street (four-anchor square, 4 switches, 1 drag tile), rooftop (9-node outer ring at world y 2800, 4 switches, 4 accel + 3 decel + 1 hint); each part has its own intruder; 11 switches total 3+4+4, all required. Tile kinds 6/7 mapped to accel/decel/hint placeholders until their handlers are decoded.
+- **Tests:** host harness bot steers to the next switch earlier and lays just past it; 327 pass 0 fail (`node ds/tests/test_domino2.js`), including the stage 6 part advance sewer -> street -> rooftop and the eleven tricks. No PSX toolchain here: the disc was not rebuilt and the game was not played in an emulator.
+
 ## 2026-12-26 - Freebuff - WP-9.1 follow-up: stage 4 and stage 6 overlay re-decode from the owner's disc
 
 - Owner sent the original US disc (two Google Drive links; the first .cue only pointed at tracks, then Track 1 and Track 2 .bin). Downloaded Track 1 (220 MB), extracted STAGE04/STAGE06 (and 01-03, 05) and re-decoded the overlays.

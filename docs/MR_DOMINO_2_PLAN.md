@@ -978,3 +978,19 @@ music or movie files):
   `overlay_dis.py --selftest` OK; `--check` OK for STAGE01..06.BIN from the disc; `stage_data.py --check`,
   `make_track.py --check` OK. No engine code changed. Open: which 4 stage 4 switches are optional, board
   origins for non-start maps, tile kinds 6/7/8 handlers.
+
+## 36. 2026-12-26 — Multi-part stages and the real stage 4 / stage 6 courses in the game
+
+- Correction to section 35: following `next` from stage 4 node 0 is an 11-node lead-in into the 29-node
+  inner cycle 12..67->12 (not a closed 38-node cycle). Fork 18 branch 20 gives the closed outer lap:
+  0..11-12..18-20-21-22-24..40->0 (37 nodes), which is the lap the real start (-3150,850) lies on.
+- Engine: `part_t` + `stage_t.parts/nparts`; `cp` is the part in play; `start_part()` resets the part's line,
+  switches and tiles; `chain_end()` on a cleared part advances to the next part and keeps score, stock and
+  stamina, with the final part showing ST_RESULT. HUD shows `STAGE 6-1` etc. `stage_data.py` / `make_track.py`
+  accept `"parts"` (tracks `T6A/B/C`), legacy flat fields still hold part 0.
+- Stage 4 JSON: outer-lap waypoints with fillet 380 (radius must exceed the 225 lane or inner-lane points
+  fold back), decoded raised-deck height list (0..448), 9 tricks 5 required + 4 optional, 10 tiles.
+- Stage 6 JSON: `parts` sewer (13 nodes, y -1000..-950, 3 switches, 2 recover), street (square, 4 switches,
+  1 drag), rooftop (9-node ring, y 2800, 4 switches, 7 speed tiles + 1 hint); 11 switches 3+4+4 all required.
+- Checks: host test 327 pass 0 fail; tools --check OK. Not verified on PSX/emulator; board origins for
+  non-start maps and tile kinds 6/7/8 handlers still open.

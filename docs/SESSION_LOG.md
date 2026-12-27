@@ -1,3 +1,14 @@
+## 2026-12-27 - Freebuff - TAS input log + longplay compared: stage 1 is one lap of laying all round the loop and one silent bump
+
+- **Owner:** asked to compare the playthrough with the TAS and the longplay videos, and then rework the sequel rules (switch 1 trigger first).
+- **TASVideos 5731S input log (`/tmp/yt2/tas/out/Input Log.txt`):** stage 1 starts at movie frame 2435; UP held from 3501; a face button held from 3751 to 4501 (63.1-75.8 s): ONE long row laid all round the loop (stock 88 to ~10), with only short LEFT/RIGHT taps inside; from 4690 (78.9 s) to 6444 (108.5 s) NO input at all - the second lap, bump, chain and clear all play by themselves; 6444+ are the menus after the clear.
+- **TAS video 80-83 s:** the row's first domino is the white one at (-1450,750); the walker bumps it at 81.0-81.2 s and it falls +x onto the red pad (-1350,750); the camera pans to the red dice stack, which tips right at 82.0-82.2 s onto the green row beyond the rug's top-right corner; "200" at 82.6 s.
+- **Longplay (archive.org PSX Longplay 232, 1228 s):** stage 1 READY 110 s, laying held 112-140 s (stock 88 to 10), rug trick at 146-148 s (dice across the wavy tile, "200"), chain on through the green board room and pool table ("240x2", "300x3"), CLEAR STAGE!! at 180 s (7047 + 9500, DOMINOES LEFT BEHIND 0; 16547, best in the European Union).
+- **Harness single-domino test:** LEFT 9700-10300 + A 10200-10208 lays one domino at (-1450,750); on lap 2 the walker stops at (-1309,1050), then (-1300,1199); the domino falls -x (rotation words at 0xaecb8+8 go (3895,-1261) to (-4096,0)), stock back to 88, switch work 0, stack standing. The harness bump knocks the domino away from the lane, the opposite of the TAS.
+- **Sequel rework plan (next):** cell-grid board (100-unit cells), lane cells, lay fills the cell beside the lane, row round the loop, bump at the row's start, falling domino over the track cell fires the switch pad, then rebuild tile and level art.
+- **State:** deep dive 4.7 extended; no engine change; scratch/ removed before commit.
+- **NOT VERIFIED:** switch 1 still never fired in the harness; stage 1 not cleared in the harness.
+
 ## 2026-12-27 - Freebuff - original stage 1: the line stands on the floor cells BESIDE the lane; the sequel does not do this yet
 
 - **Owner:** said the built sequel plays nothing like the original apart from the look, and asked for a full understanding of the real game by placing the dominoes where they go (just outside the track), so the sequel can play like the original with its own detailed tile and level art.

@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - cell-rule rework + host bot moved to the cell rule: 379 of 383 checks pass, FAST bot fails; reverted to keep the tree green
+
+- **main.c:** dominoes stand one cell (100) beside the walker's lane, snapped to the 100 grid (RAIL_OFF, CELL); a domino in the pad's cell (PAD_ALONG 150, PAD_SIDE 230) arms the pad and sets d->trick; trick_at(d) fires the pad when the chain head's domino is in the pad cell; BUMP_LAT 90 -> 160.
+- **domino2_host_dump.c:** the bot steers to gad.lat - RAIL_OFF for a pad and to dom[0].lat - RAIL_OFF for the bump; lay_main_pads and the hint test use the lane beside the rail; the check "letting go of the button stops the line" now compares ndom before and after the release; reset-tile avoid window widened.
+- **Result:** 379 pass, 4 fail: "the bot clears stage 1 at FAST too", "running fast scores more than walking", "the bot still clears stage 1 with the sound code running", "the stage clear jingle is playing". Debug print: FAST bot ends ST_FAIL fail=2 (out of dominoes), supply 0, ndom 0, tricks 0 -> at FAST no pad gets armed. SLOW bot clears and the hint/recover checks pass. Widening the reset-tile lookahead to 760 dropped the run to 344 pass, so it was set back to 560.
+- **Decision:** reverted main.c and the test to HEAD so the host test stays green (383 pass). The rework and the bot changes are described here for the next session.
+
 ## 2026-12-27 - Freebuff - engine rework tried and reverted (host tests broke); trigger still not confirmed
 
 - Tried the rework in games_source/mr_domino_2_psx/src/main.c: place_domino puts the domino one cell (100 units) beside the walker's lane, snapped to the cell column; a new trick_at() fires a switch when the chain head's domino is within PAD_ALONG 150 / PAD_SIDE 230 of the pad cell; BUMP_LAT 90 -> 160 (the walker is one cell from the rail).

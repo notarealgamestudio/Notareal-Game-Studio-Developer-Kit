@@ -1,3 +1,8 @@
+## 2026-12-27 - Freebuff - trigger path read from the ROM (0x8001d8d0-0x8001d9c8); not seen live
+
+- **Finding:** cell level rises by the table step each frame only when cursor (0x800a4be4) == gadget count (0x800a4be0) - 1; a timer 0x800b368c (+12/frame, 0x800b2e90 = 0x168 - 0x800b368c) runs while it rises; the threshold check at 0x8001d990 starts the gadget (0x8001dbc8) when level >= threshold. See deep dive 4.7 addendum.
+- **Not done:** live proof in a harness run (no run so far had the walker hit a real pad; the D*/TH* RAM dumps in /tmp/work show 0x800a4be0 = 0, so they do not cover the play segment). The PSX image (/tmp/d2build/mr_domino_2.bin) is built with the pad cell rule, not with a live-proven trigger.
+
 ## 2026-12-27 - Freebuff - confirm checks renamed; PSX image built (not booted); trigger proof still open
 
 - **Renamed checks (section 12b):** all five now start "pad cell rule: ...": a domino before the pad cell does not set the pad; a domino 300 beside the pad cell does not reach the pad; a domino in the pad cell reaches the pad; a domino standing in the pad cell sets the pad; a set pad waits for a falling domino to reach its cell.

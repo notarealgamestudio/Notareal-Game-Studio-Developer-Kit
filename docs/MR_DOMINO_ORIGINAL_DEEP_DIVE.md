@@ -397,6 +397,18 @@ row sweeping those cells. The sequel rework must start from that cell-grid model
 
 ## 5. Save data and rankings (decoded from the ROM)
 
+#### 4.7 addendum - the gadget start path (ROM disassembly, 0x8001d8d0-0x8001d9c8)
+
+- `cnt = lh 0x800a4be0`, `cur = lh 0x800a4be4`.
+- If `cur != cnt-1`: call cell(cur, 0). Result > 0 sets 0x8007138c = 1.
+- If `cur == cnt-1`: the cell level of the current gadget rises every frame.
+  - 0x800b3688 <= 0: call cell(cur, 0), go to the threshold check.
+  - 0x800b368a == 0: call cell(cur, 0), store result in 0x800b368a, go to the threshold check.
+  - else: call cell(cur, 1) (level += table step), 0x800b368c += 12, 0x800b2e90 = 0x168 - 0x800b368c (a timer from 360, 30 frames), then the threshold check.
+- Threshold check at 0x8001d990: `level >= threshold` (and 0x800a4be8 > 0) -> sound + START 0x8001dbc8; `p <= 0` -> FINISH 0x8001dc98.
+- So the only way to the START is: cursor at the last gadget of the row -> level climbs by the table step each frame while the timer runs -> level reaches the threshold -> gadget starts. Code path proven from the ROM; not yet seen live in a harness run (no run so far had the walker hit a real pad).
+
+
 ### 5.1 Card side
 
 - Product/file name string in the EXE: **`bu00:BASLUS-00804DOM`** (`0x80010DA4`); both ports

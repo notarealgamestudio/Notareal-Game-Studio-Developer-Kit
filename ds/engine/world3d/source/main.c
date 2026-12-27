@@ -1095,10 +1095,10 @@ static void veh_step(void)
     if (mode != M_RHOD || state != ST_PLAY || rhod_pause || inv.open || rhod_cut_t > 0) return;
     u32 kh = keysHeld(); int hint;
     { touchPosition ht; touchRead(&ht); hint = ((rhod_kdown & KEY_TOUCH) != 0) && ht.px >= 58 && ht.px <= 198 && ht.py >= 140 && ht.py <= 163; }
-    veh_near = -1;
+    veh_near = -1; float near_d2 = 3.6f * 3.6f;
     if (!veh_in) {
         veh_eye = 0;
-        for (int v = 0; v < veh_n; v++) { float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz < 3.6f * 3.6f) { veh_near = v; break; } }
+        for (int v = 0; v < veh_n; v++) { float dx = vh_x[v] - px, dz = vh_z[v] - pz, d2 = dx * dx + dz * dz; if (d2 < near_d2) { near_d2 = d2; veh_near = v; } }
         if (veh_near >= 0 && (((rhod_kdown & KEY_A) != 0) || hint)) {
             int v = veh_near; veh_in = v + 1; veh_spd = 0; veh_eye = vh_t[v] == 0 ? 0.24f : vh_t[v] == 1 ? -0.07f : vh_t[v] == 3 ? 0.62f : -0.32f;
             px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1; yaw = vh_yaw[v]; say(veh_name[vh_t[v]]); sfx_blip(1200, 1);
@@ -1671,7 +1671,7 @@ static void render(void)
         u16 shc = RGB15(3, 2, 1) | BIT(15);
         for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 80 * 80) continue; float sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f; blob_shadow(n->x, n->y + 0.035f, n->z, 0.52f * sc, shc); }
         for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; blob_shadow(k->x, 0.035f, k->z, 0.34f, shc); }
-        for (int v = 0; v < veh_n; v++) blob_shadow(vh_x[v], vh_y[v] + 0.05f, vh_z[v], vh_t[v] == 0 ? 1.85f : vh_t[v] == 3 ? 1.05f : 1.7f, shc);
+        for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; blob_shadow(vh_x[v], vh_y[v] + 0.05f, vh_z[v], vh_t[v] == 0 ? 1.85f : vh_t[v] == 3 ? 1.05f : 1.7f, shc); }
         for (int r = 0; r < rail_n; r++) if (rl_t[r] >= 2) blob_shadow(rl_x[r], rl_y[r] + 0.05f, rl_z[r], 3.0f, shc);
         glEnd(); glEnable(GL_TEXTURE_2D);
     }

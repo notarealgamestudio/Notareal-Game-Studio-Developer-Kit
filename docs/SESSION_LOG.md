@@ -1,3 +1,12 @@
+## 2026-12-27 - Freebuff - WP-7.188: drivable vehicles (Land Rover, Alouette III, river boat)
+
+The vehicle code (entities 8 Land Rover, 9 Alouette III, 10 river boat) was already in the engine and mission data; this pass checked it in the emulator, fixed two defects and captured screenshots.
+
+- **Checked in headless DeSmuME (test ROMs spawning beside each vehicle):** Land Rover parked, boarded, driven along the track, fired from the driver's seat (muzzle flash, ammo 60 to 59); Alouette III boarded, view from the cockpit, climbed and flown over the camp; river boat boarded and driven on the water in OP AZTEC; firing from the saddle (horse) works (ammo 60 to 59).
+- **Fixes:** the blob shadow of the vehicle being driven was drawn under the camera and covered the bottom of the view - now skipped; the "A: DRIVE" hint picked the first vehicle in range (a horse) instead of the nearest one - now nearest.
+- **Checks:** engine and ROM rebuilt (1,374,832 B, md5 to follow in the commit), both copies equal; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41. Screens 40-44.
+- **NOT VERIFIED:** touch taps (harness stylus does not register); boat in open water away from the bank; handheld, sound. Trains remain non-solid.
+
 ## 2026-12-27 - Freebuff - WP-7.189 and WP-7.190: period-accurate enemy fighters, railways and horses
 
 Owner request: the African fighters must look like the people of Mozambique and Zambia of the period; railways and horses must be in the game because they were a major part of Rhodesian military history.

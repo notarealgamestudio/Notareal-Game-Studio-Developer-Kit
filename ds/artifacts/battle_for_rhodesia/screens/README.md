@@ -40,3 +40,11 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 34_enemy_sprites.png: the four enemy sprites redrawn as 1970s fighters of the period (Mozambique/ZANLA militia and marksman, Zambia/ZIPRA gunner and commander), 3x preview.
 - 35_rail_track.png, 36_rail_bridge_train.png, 37_mine_rail_train.png: rail track, girder bridge and armoured train (OP SHOVEL) and the mine spur with locomotive (OP QUARTZ), from test ROMs.
 - 38_horse_mount.png, 39_horse_ride.png: mounted trooper with the A: MOUNT HORSE hint, and the view from the saddle while riding, from a test ROM.
+
+## Added with WP-7.188 (drivable vehicles)
+
+- 40_land_rover_view.png: driving the Land Rover from the driver's seat along the dirt track (HUD bar "LAND ROVER  B: EXIT"), from a test ROM that placed the player by the vehicle.
+- 41_land_rover_fire.png: firing the AM-180 from the driver's seat (muzzle flash, ammo 60 to 59).
+- 42_alouette_iii_view.png: in the cockpit of the Alouette III beside the mounted patrol at the start of OP NEUTRON.
+- 43_alouette_iii_airborne.png: the Alouette III after climbing and flying over the camp.
+- 44_river_boat.png: the river boat driving on the water in OP AZTEC (test ROM with OP AZTEC moved to first place).

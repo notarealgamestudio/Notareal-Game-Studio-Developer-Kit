@@ -146,6 +146,8 @@ static u16 rhod_best[15]; static u8 rhod_medal[15]; static float rhod_shake; sta
 static char profPath[256];
 static const char *rhod_diff_name[3] = { "RECRUIT", "REGULAR", "VETERAN" }; static const char *rhod_medal_name[4] = { "NONE", "BRONZE", "SILVER", "GOLD" };
 static float rhod_airx, rhod_airz, rhod_boom_t, rhod_bx, rhod_bz, rhod_br;
+static float rhod_hitx[8], rhod_hity[8], rhod_hitz[8]; static u8 rhod_hitk[8], rhod_hitc[8];   // bullet impact puffs: life and kind (0 dust, 1 spark)
+static float trk[4][2]; static int trk_n, trk_cur = -1; static int sc_n, sc_cur = -1; static float sc_x[128], sc_z[128], sc_s[128]; static u8 sc_t[128];   // patrol track and terrain scatter
 static void rhod_call_strike(void); static void rhod_next(void); static void rhod_start(int i); static void rhod_setup(int i); static void rhod_intro_begin(int i); static void rhod_intro_step(void); static void rhod_prof_save(void); static void rhod_prof_load(void); static void rhod_begin_load(int i); static void rhod_load_step(void); static void rhod_pause_step(void); static void rhod_title_load(void); static void rhod_title_step(void); static void rhod_debrief_step(void); static void rhod_update(void); static void rhod_hud(void); static void rhod_banner_set(void);
 static float spd, jt; static int plat, jchain, lj, hitwall;   // 3D platformer movement (header res bit 1): momentum, jump chain, long jump
 static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
@@ -478,6 +480,7 @@ static void fire(void)
         float wt = world_ray(ex, ey, ez, dx, dy, dz, 90), bt = wt; int hit = -1;
         for (int i = 0; i < nen; i++) { if (!en[i].alive) continue; float rx = en[i].x - ex, ry = en[i].y + 1.0f - ey, rz = en[i].z - ez, t = rx * dx + ry * dy + rz * dz; if (t < 0 || t > bt) continue; float qx = ex + dx * t - en[i].x, qy = ey + dy * t - (en[i].y + 1.0f), qz = ez + dz * t - en[i].z; float r = 0.6f * ET[en[i].type].scale / 100.0f; if (qx * qx + qz * qz + qy * qy * 0.5f < r * r) { bt = t; hit = i; } }
         if (hit >= 0) { hurt_enemy(hit, w->dmg); if (mode == M_RHOD) rhod_hits++; sfx_blip(1800, 0); }
+        else if (mode == M_RHOD && wt < 89.0f) { float hx = ex + dx * wt, hy = ey + dy * wt, hz = ez + dz * wt; int s = -1; for (int e = 0; e < 8; e++) if (rhod_hitk[e] == 0) { s = e; break; } if (s < 0) s = (int)(frames & 7); rhod_hitx[s] = hx; rhod_hity[s] = hy; rhod_hitz[s] = hz; rhod_hitk[s] = 9; rhod_hitc[s] = hy > 0.25f ? 1 : 0; }
     }
 }
 static void step_player(void)
@@ -744,6 +747,7 @@ static void rhod_setup(int i)
     }
     inv_reset(); inv.open = 0; rhod_run_medal = 0; rhod_newbest = 0; rhod_gr_cd = 240; rhod_shake = 0;
     for (int g = 0; g < 4; g++) { rhod_gr_live[g] = 0; rhod_gr[g].x = rhod_gr[g].y = rhod_gr[g].z = rhod_gr[g].t = 0; }
+    memset(rhod_hitk, 0, 8); trk_cur = -1; sc_cur = -1;
 }
 static void rhod_start(int i)
 {
@@ -1032,6 +1036,7 @@ static void rhod_hud(void)
             if (un) { sprintf(b, "%02d", i + 1); text(x + 5, y + 2, b, on ? bgrn : gr); }
             else { int lx = x + 5, ly = y + 2; rect(lx + 1, ly, 5, 1, dkred); rect(lx, ly + 1, 2, 3, dkred); rect(lx + 5, ly + 1, 2, 3, dkred); rect(lx, ly + 4, 7, 6, red); rect(lx + 3, ly + 6, 1, 2, lkbg); }
             { const char *cd = m->code; if (cd[0] == 'O' && cd[1] == 'P' && cd[2] == ' ') cd += 3; char nb[9]; int k = 0; for (; k < 7 && cd[k]; k++) nb[k] = cd[k]; nb[k] = 0; text(x + 23, y + 2, nb, on ? bgrn : rhod_medal[i] > 0 ? gold : un ? wh : dim); }
+            if (un && rhod_medal[i] > 0) { int md2 = rhod_medal[i] & 3; u16 mc2 = md2 == 3 ? gold : md2 == 2 ? RGB15(22, 22, 22) | BIT(15) : RGB15(24, 13, 6) | BIT(15); disc(x + 76, y + 6, 3, mc2); px2(x + 76, y + 6, RGB15(5, 7, 5) | BIT(15)); }
         }
         rect(4, 117, 248, 60, head); hframe(4, 117, 248, 60, metal); hframe(6, 119, 244, 56, RGB15(4, 6, 4) | BIT(15));
         const RhM *m = rhod_m(rhod_sel);
@@ -1076,10 +1081,9 @@ static void rhod_hud(void)
         }
         int tx = 130;
         sprintf(b, "LOADING%s", ((frames >> 3) & 7) < 4 ? "..." : ""); text(tx, 34, b, bgrn);
-        if (m) {
-            text(tx, 50, m->date, gr);
-            int nl = rhod_wrapw(m->brief, 15, ls, 8); for (int i = 0; i < nl && 62 + i * 10 < 162; i++) text(tx, 62 + i * 10, ls[i], wh);
-        }
+        if (m) { int nl = rhod_wrapw(m->brief, 15, ls, 3); for (int i = 0; i < nl; i++) text(tx, 54 + i * 10, ls[i], wh); }
+        sfont(tx, 108, "OPERATION BRIEF", gr);
+        { int pw2 = 112 * (140 - rhod_load_t) / 140; if (pw2 > 110) pw2 = 110; if (pw2 < 0) pw2 = 0; rect(tx, 144, 112, 10, RGB15(2, 4, 3) | BIT(15)); hframe(tx, 144, 112, 10, metal); rect(tx + 1, 145, pw2, 8, bgrn); }
         rect(6, 170, 244, 1, metal); text(8, 175, "A/START: SKIP", gr); text(176, 175, "MAP BELOW", dim);
         return;
     }
@@ -1218,9 +1222,35 @@ static void blob_shadow(float x, float y, float z, float r, u16 c)     // flat d
     float ax[9], az[9]; for (int i = 0; i <= 8; i++) { float a = i * 0.785398f; ax[i] = x + cosf(a) * r; az[i] = z + sinf(a) * r; }
     for (int i = 0; i < 8; i++) { glColor(c); glVertex3v16(floattov16(x * SC), floattov16(y * SC), floattov16(z * SC)); glVertex3v16(floattov16(ax[i] * SC), floattov16(y * SC), floattov16(az[i] * SC)); glVertex3v16(floattov16(ax[i + 1] * SC), floattov16(y * SC), floattov16(az[i + 1] * SC)); }
 }
+static void rhod_track_init(void)    // worn dirt track: from the mission start along the objective points
+{
+    if (trk_cur == rhod_cur) return; trk_cur = rhod_cur; trk_n = 0;
+    const RhM *m = rhod_m(rhod_cur); if (!m) return;
+    trk[trk_n][0] = m->sx / 8.0f; trk[trk_n][1] = m->sz / 8.0f; trk_n++;
+    const RhO *oo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+    for (int i = 0; i < m->nobj && trk_n < 4; i++) { trk[trk_n][0] = oo[i].x / 8.0f; trk[trk_n][1] = oo[i].z / 8.0f; trk_n++; }
+}
+static int rhod_on_track(float x, float z)
+{
+    for (int i = 0; i + 1 < trk_n; i++) { float ax = trk[i][0], az = trk[i][1], bx = trk[i + 1][0], bz = trk[i + 1][1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; if (l2 < 0.01f) continue;
+        float t = ((x - ax) * dx + (z - az) * dz) / l2; if (t < 0) t = 0; if (t > 1) t = 1; float qx = ax + dx * t - x, qz = az + dz * t - z; if (qx * qx + qz * qz < 1.2f) return 1; }
+    return 0;
+}
+static void rhod_scatter_init(void)    // grass tufts, stones and bushes, placed once per mission away from buildings and the track
+{
+    if (sc_cur == rhod_cur) return; sc_cur = rhod_cur; sc_n = 0; rhod_track_init();
+    const RhM *m = rhod_m(rhod_cur); if (!m) return; float sx0 = m->sx / 8.0f, sz0 = m->sz / 8.0f;
+    for (int i = 0; i < 120; i++) { unsigned hh = (unsigned)(i * 2654435761u + 12345u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15;
+        float x = ((hh & 1023) / 1023.0f - 0.5f) * 112.0f, z = (((hh >> 10) & 1023) / 1023.0f - 0.5f) * 112.0f; int t = (int)((hh >> 20) & 7); int ty = t < 4 ? 0 : t < 6 ? 1 : 2;
+        float dx = x - sx0, dz = z - sz0; if (dx * dx + dz * dz < 9.0f) continue;
+        int in = 0; for (int b = 0; b < nb; b++) { const Cb *c = &cb[b]; if (c->y1 < 0.6f) continue; if (x > c->x0 - 0.5f && x < c->x1 + 0.5f && z > c->z0 - 0.5f && z < c->z1 + 0.5f) { in = 1; break; } }
+        if (in) continue; if (ty != 1 && rhod_on_track(x, z)) continue;
+        sc_x[sc_n] = x; sc_z[sc_n] = z; sc_t[sc_n] = (u8)ty; sc_s[sc_n] = 0.7f + (((hh >> 24) & 15) / 15.0f) * 0.6f; sc_n++;
+    }
+}
 static void render(void)
 {
-    u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); if (mode == M_RHOD) { for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) rhod_hitk[e]--; if (rhod_cur >= 0) { rhod_track_init(); rhod_scatter_init(); } } glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
     if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70.0f - rhod_ads * 0.22f, 256.0f / 192.0f, 0.01f, 12.0f);
         glEnable(GL_FOG); glFogColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glFogShift(12); glFogOffset(0);
         for (int fi = 0; fi < 32; fi++) { int fd = fi < 9 ? 0 : (fi - 9) * 5; if (fd > 127) fd = 127; glFogDensity(fi, fd); } }
@@ -1283,14 +1313,21 @@ static void render(void)
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
     if (mode == M_RHOD && rTexN > 0) {                          // pre-rendered look: tiled ground + every box with its tileable 64x64 texture
         int gt = ((H->ground >> 5) & 31) > (H->ground & 31) ? 4 : 3; if (gt >= rTexN) gt = 0;
-        glBindTexture(0, rTexT[gt]); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-        glBegin(GL_QUADS); glColor(RGB15(31, 31, 31) | BIT(15)); const float TL = 6.0f; int ix = (int)floorf(px / TL), iz = (int)floorf(pz / TL);
-        for (int j = -7; j <= 7; j++) for (int i = -7; i <= 7; i++) { float x0 = (ix + i) * TL, z0 = (iz + j) * TL, x1 = x0 + TL, z1 = z0 + TL;
-            glTexCoord2t16(inttot16(0), inttot16(0)); glVertex3v16(floattov16(x0 * SC), floattov16(0.02f), floattov16(z0 * SC));
-            glTexCoord2t16(inttot16(0), inttot16(64)); glVertex3v16(floattov16(x0 * SC), floattov16(0.02f), floattov16(z1 * SC));
-            glTexCoord2t16(inttot16(64), inttot16(64)); glVertex3v16(floattov16(x1 * SC), floattov16(0.02f), floattov16(z1 * SC));
-            glTexCoord2t16(inttot16(64), inttot16(0)); glVertex3v16(floattov16(x1 * SC), floattov16(0.02f), floattov16(z0 * SC)); }
-        glEnd();
+        int et = gt == 3 ? 4 : 3; if (et >= rTexN) et = gt; int trk_t = 3 < rTexN ? 3 : 0;   // base ground, patch ground, packed-earth track
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+        const float TL = 6.0f; int ix = (int)floorf(px / TL), iz = (int)floorf(pz / TL);
+        for (int pass = 0; pass < 3; pass++) { glBindTexture(0, rTexT[pass == 0 ? gt : pass == 1 ? et : trk_t]); glBegin(GL_QUADS);
+            for (int j = -7; j <= 7; j++) for (int i = -7; i <= 7; i++) { int tx2 = ix + i, tz2 = iz + j;
+                unsigned hh = (unsigned)(tx2 * 73856093u) ^ (unsigned)(tz2 * 19349663u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15;
+                float x0 = tx2 * TL, z0 = tz2 * TL, x1 = x0 + TL, z1 = z0 + TL;
+                int md = rhod_on_track((x0 + x1) * 0.5f, (z0 + z1) * 0.5f) ? 2 : ((hh & 15) < 4 ? 1 : 0); if (md != pass) continue;
+                glColor(md == 2 ? RGB15(30, 27, 24) | BIT(15) : ((hh >> 5) & 3) == 0 ? RGB15(28, 27, 24) | BIT(15) : RGB15(31, 31, 31) | BIT(15));
+                glTexCoord2t16(inttot16(0), inttot16(0)); glVertex3v16(floattov16(x0 * SC), floattov16(0.02f), floattov16(z0 * SC));
+                glTexCoord2t16(inttot16(0), inttot16(64)); glVertex3v16(floattov16(x0 * SC), floattov16(0.02f), floattov16(z1 * SC));
+                glTexCoord2t16(inttot16(64), inttot16(64)); glVertex3v16(floattov16(x1 * SC), floattov16(0.02f), floattov16(z1 * SC));
+                glTexCoord2t16(inttot16(64), inttot16(0)); glVertex3v16(floattov16(x1 * SC), floattov16(0.02f), floattov16(z0 * SC)); }
+            glEnd(); }
+        glColor(RGB15(31, 31, 31) | BIT(15));
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
         for (int t = 0; t < rTexN && t < 8; t++) { glBindTexture(0, rTexT[t]); glBegin(GL_QUADS); glColor(RGB15(31, 31, 31) | BIT(15));
             for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->tex != t) continue;
@@ -1309,6 +1346,24 @@ static void render(void)
         v16 gy = tLand ? floattov16(-0.012f) : 0; glColor(groundc); glVertex3v16(-g, gy, -g); glVertex3v16(-g, gy, g); glVertex3v16(g, gy, g); glVertex3v16(g, gy, -g);
         for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; float dx = (c->x0 + c->x1) * .5f - px, dz = (c->z0 + c->z1) * .5f - pz; float rr = (c->x1 - c->x0 + c->z1 - c->z0) * .5f; float dd = dx * dx + dz * dz; if (dd > 95 * 95) continue; if (dd > rr * rr && dx * fx + dz * fz < -rr * 0.7f) continue; draw_cb(c, 0); }
         glEnd();
+    }
+    if (mode == M_RHOD) {                                        // far hills, then grass tufts, stones and bushes as camera-facing quads
+        glDisable(GL_TEXTURE_2D); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBegin(GL_QUADS);
+        for (int k = 0; k < 24; k++) { float a0 = k * 0.2617994f, a1 = (k + 1) * 0.2617994f; unsigned hh = (unsigned)(k * 2654435761u); hh ^= hh >> 15; hh *= 0x2c1b3c6du; hh ^= hh >> 12;
+            float h0 = 4.5f + (hh & 7) + ((hh >> 4) & 3) * 1.6f, h1 = 4.5f + ((hh >> 8) & 7) + ((hh >> 12) & 3) * 1.6f, R = 82.0f;
+            glColor(RGB15(8, 11, 7) | BIT(15));
+            glVertex3v16(floattov16((sinf(a0) * R) * SC), floattov16(-2.0f * SC), floattov16((-cosf(a0) * R) * SC));
+            glVertex3v16(floattov16((sinf(a1) * R) * SC), floattov16(-2.0f * SC), floattov16((-cosf(a1) * R) * SC));
+            glVertex3v16(floattov16((sinf(a1) * (R - 5.0f)) * SC), floattov16(h1 * SC), floattov16((-cosf(a1) * (R - 5.0f)) * SC));
+            glVertex3v16(floattov16((sinf(a0) * (R - 5.0f)) * SC), floattov16(h0 * SC), floattov16((-cosf(a0) * (R - 5.0f)) * SC)); }
+        for (int i = 0; i < sc_n; i++) { float ddx = sc_x[i] - px, ddz = sc_z[i] - pz, d2 = ddx * ddx + ddz * ddz; if (d2 > 40.0f * 40.0f) continue; if (ddx * fx + ddz * fz < -6.0f && d2 > 12.0f) continue;
+            float x = sc_x[i], z = sc_z[i], s = sc_s[i], k = 1.0f - sqrtf(d2) / 48.0f; if (k < 0.25f) k = 0.25f;
+            int st = sc_t[i]; float w = st == 1 ? 0.30f * s : 0.26f * s, h = st == 1 ? 0.24f * s : (st == 2 ? 0.88f : 0.44f) * s;
+            glColor(st == 1 ? shade(RGB15(17, 16, 14) | BIT(15), (int)(25 * k)) : shade(st == 2 ? RGB15(10, 13, 7) | BIT(15) : RGB15(18, 16, 6) | BIT(15), (int)(30 * k)));
+            float tw = st == 1 ? w * 0.8f : w * 0.28f, xl = x - cy * w, zl = z - sy * w, xr = x + cy * w, zr = z + sy * w, txl = x - cy * tw, tzl = z - sy * tw, txr = x + cy * tw, tzr = z + sy * tw;
+            glVertex3v16(floattov16(xl * SC), floattov16(0.03f), floattov16(zl * SC)); glVertex3v16(floattov16(xr * SC), floattov16(0.03f), floattov16(zr * SC));
+            glVertex3v16(floattov16(txr * SC), floattov16(h * SC), floattov16(tzr * SC)); glVertex3v16(floattov16(txl * SC), floattov16(h * SC), floattov16(tzl * SC)); }
+        glEnd(); glColor(RGB15(31, 31, 31) | BIT(15)); glEnable(GL_TEXTURE_2D);
     }
     if (useTex) {                                                // shared asset library: tiled land type, skyline ring, building facades
         const u16 W15 = RGB15(31, 31, 31) | BIT(15); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -1349,6 +1404,9 @@ static void render(void)
     for (int i = 0; i < ne0; i++) if (E0[i].type == 8) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
     if (tp) person(px, py, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0);
     if (mode != M_SAND && (H->ex || H->ez)) { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
+    if (mode == M_RHOD) for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) { float k = rhod_hitk[e] / 9.0f, rr = rhod_hitc[e] ? 0.06f + 0.07f * (1 - k) : 0.10f + 0.26f * (1 - k), hh = rhod_hitc[e] ? rr : 0.16f + 0.36f * (1 - k);
+        u16 pc = rhod_hitc[e] ? RGB15(31, 28, 12) | BIT(15) : RGB15(23, 17, 11) | BIT(15); float x = rhod_hitx[e], y = rhod_hity[e] + hh * 0.5f, z = rhod_hitz[e]; float xl = x - cy * rr, zl = z - sy * rr, xr = x + cy * rr, zr = z + sy * rr;
+        glColor(shade(pc, (int)(8 + 24 * k))); glVertex3v16(floattov16(xl * SC), floattov16((y - hh * 0.5f) * SC), floattov16(zl * SC)); glVertex3v16(floattov16(xr * SC), floattov16((y - hh * 0.5f) * SC), floattov16(zr * SC)); glVertex3v16(floattov16(xr * SC), floattov16((y + hh * 0.5f) * SC), floattov16(zr * SC)); glVertex3v16(floattov16(xl * SC), floattov16((y + hh * 0.5f) * SC), floattov16(zl * SC)); }
     if (mode == M_RHOD && rhod_boom_t > 0) { float k = 1.0f - rhod_boom_t / 30.0f; if (k < 0) k = 0; if (k > 1) k = 1; float r = rhod_br * (0.35f + 0.65f * k), h = rhod_br * (1.2f - 0.7f * k); if (h < 0.6f) h = 0.6f; u16 fc = k < 0.4f ? RGB15(31, 26, 10) | BIT(15) : k < 0.7f ? RGB15(31, 14, 5) | BIT(15) : RGB15(14, 14, 14) | BIT(15); qbox(rhod_bx, 0.1f, rhod_bz, r * 0.6f, h, r * 0.6f, frames * 0.05f, fc); qbox(rhod_bx, 0.1f, rhod_bz, r, h * 0.35f, r, -frames * 0.03f, shade(fc, 24)); }
     if (mode == M_RHOD && state == ST_PLAY) for (int g = 0; g < 4; g++) if (rhod_gr_live[g]) { u16 gc2 = ((frames >> 2) & 1) ? RGB15(31, 10, 4) | BIT(15) : RGB15(31, 26, 8) | BIT(15); qbox(rhod_gr[g].x, rhod_gr[g].y - 1.36f, rhod_gr[g].z, 0.17f, 0.17f, 0.17f, frames * 0.25f, gc2); }
     glEnd();
@@ -1397,7 +1455,9 @@ static void render(void)
             glEnd();
         }
     }
-    if (hurtf > 0) { glPolyFmt(POLY_ALPHA(6 + hurtf / 2) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(31, 0, 0) | BIT(15)); glEnd(); }
+    if (hurtf > 0) { glPolyFmt(POLY_ALPHA(6 + hurtf / 2) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); u16 rv = RGB15(31, 0, 0) | BIT(15);
+        if (mode == M_RHOD) { overlay_quad(-0.1f, 0.070f, 0.1f, 0.1f, rv); overlay_quad(-0.1f, -0.1f, 0.1f, -0.070f, rv); overlay_quad(-0.1f, -0.1f, -0.064f, 0.1f, rv); overlay_quad(0.064f, -0.1f, 0.1f, 0.1f, rv); }
+        else overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, rv); glEnd(); }
     if (mode == M_RHOD && rhod_flash > 0) { glPolyFmt(POLY_ALPHA(rhod_flash) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(31, 22, 8) | BIT(15)); glEnd(); }
     if (mode == M_RHOD && state == ST_INTRO) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.097f, 0.052f, 0.097f, 0.073f, RGB15(0, 0, 0) | BIT(15)); overlay_quad(-0.097f, -0.073f, 0.097f, -0.052f, RGB15(0, 0, 0) | BIT(15)); glEnd(); }
     glFlush(0);

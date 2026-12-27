@@ -4622,6 +4622,17 @@
    "status": "done",
    "updated": "2026-12-27",
    "notes": "Done (subagent). 1) Bottom HUD (rhod_hud play block) rebuilt: compact 3x5 font sfont (4 px advance) for labels; icons drawn procedurally (icon_bullet for FIRE, icon_knife, icon_cross for AIM, icon_reload, icon_plane for the airstrike slot, gun_icon silhouettes on the weapon plates); four zones: one-line objective bar with counter (truncated to fit, never wraps), weapon plates + mission code printed once, big FIRE/KNIFE/AIM/RELOAD buttons with pressed glow (rhod_pf/pa/pk/pr set in step_player), centre radar kept, bottom aircraft context bar (greyed / pulsing gold when ready / orange INBOUND), kills and score moved next to it; HP pipe green/amber/red, ammo amber below a quarter and red when empty, pressed glow, disabled reload dimmed; touch hit boxes unchanged. 2) Banded sky gradient in render (8 bands at the far plane, fog disabled for the bands, top deep to horizon = sky colour) in play and ST_INTRO. 3) Muzzle flash at the barrel tip on the viewmodel sprite while cdw > 0 with fade, recoil kick kept, and a short world light flash (rhod_flash = 5) on every shot. 4) Dark blob shadows (blob_shadow, GL_TRIANGLES fan) under every live enemy and pickup. Engine rebuilt: nr_world3d.nds 1,356,400 B. Tests: test_rhodesia 43, test_build_stamp 14 (editor bundle rebuilt because sources had moved), test_kit 50, test_world3d 71 pass. Emulator (/tmp/gr.nds rebuilt from /tmp/build_gr.js): screens 15_play_hud.png, 16_fire_muzzle.png show all four items. NOT VERIFIED: pressed-glow highlight during a touch press (harness stylus does not register), pause/remap/grenade visuals after the HUD change."
+  },
+  {
+   "id": "WP-7.186",
+   "area": "Battle for Rhodesia P2: world dressing (ground patches, dirt track, tufts, hills), bullet impacts, damage vignette, loading and title panels",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "Ground was one repeated tile, mid-ground was empty, skyline flat, bullets left no mark, the damage flash covered the whole screen, the loading card printed the date twice with a long brief, and cleared title plates had no medal mark.",
+   "status": "done",
+   "updated": "2026-12-27",
+   "notes": "Done. main.c: ground drawn in three passes (base tile, patch tile by position hash, packed-earth dirt track from mission start along the objective points with a lighter tint); grass tufts, stones and bushes placed per mission away from buildings and the track and drawn up close as camera-facing quads; 24-segment dark hill ridge at radius 82; 8-slot impact puff system from the fire() ray (dust on ground/walls, spark on metal), 9-frame life; M_RHOD damage flash is now a red edge vignette; loading card: one date line, brief clamped to 3 lines, OPERATION BRIEF label, progress bar; title plates show a gold/silver/bronze medal pip for cleared missions. Engine and ROM rebuilt (1,360,496 B, both copies equal). Emulator (test ROM /tmp/gr.nds, new engine): dirt track, ground patches, hill ridge, tufts/bushes, muzzle flash and enemy tracers seen in play; loading card and title panels seen. NOT VERIFIED: impact dust puff not clearly seen in the shots (small and tan on red ground at 12+ m); red edge vignette not captured (player not hit in the run); title medal pip not shown (no cleared mission in the run, no flashcard profile); dossier art thumbnail not added (layout full)."
   }
  ]
 }

@@ -1,3 +1,14 @@
+## 2026-12-27 - Freebuff - WP-7.186: P2 screen upgrades (world dressing, bullet impacts, panels)
+
+P2 from REFERENCE_DIVE.md section 8. All in `ds/engine/world3d/source/main.c`:
+- **Ground variation and dirt track:** the ground is drawn in three passes: the mission base tile, patch tiles of the other ground tile chosen by a position hash (about a quarter of tiles, with a slight tint change), and a packed-earth track (lighter earth tile) following the mission start and the first objective points.
+- **World dressing:** per mission, up to 120 grass tufts, stones and bushes are scattered deterministically away from buildings, the start and the track; within 40 m they draw as camera-facing quads (stones are low blocks, tufts and bushes taper to the top), shaded by distance. A 24-segment dark-green hill ridge at radius 82 sits under the horizon haze.
+- **Bullet impacts and damage vignette:** fire() spawns a 9-frame puff where the shot meets the world (tan dust low, yellow spark when above 0.25 m); the M_RHOD damage flash is now four red edge bars instead of a full-screen tint.
+- **Panels:** loading card bottom shows the date once, the brief clamped to 3 lines, an OPERATION BRIEF label and a progress bar; cleared title plates show a gold/silver/bronze medal pip.
+- **Checks:** engine rebuilt (BlocksDS, no errors), ROM 1,360,496 B (both copies), tests test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36 pass.
+- **Emulator (test ROM /tmp/gr.nds, new engine):** dirt track and grass/earth patches, dark hill ridge, tufts and bushes, muzzle flash and enemy tracers in play; new loading card and title panels.
+- **NOT VERIFIED:** the dust puff was not clearly identifiable in the captures; the edge vignette was not captured (the player took no hit in the runs); the medal pip was not seen (no cleared mission in the run); the dossier art thumbnail was not added (no room).
+
 ## 2026-12-27 - Freebuff subagent - WP-7.185: P1 screen upgrades
 
 Implemented the P1 items of REFERENCE_DIVE.md section 8 in `ds/engine/world3d/source/main.c`:

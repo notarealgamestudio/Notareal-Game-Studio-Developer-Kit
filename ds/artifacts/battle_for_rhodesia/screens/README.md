@@ -20,3 +20,10 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 
 - 15_play_hud.png: play state from the test ROM (`/tmp/gr.nds`) with the new bottom HUD: one-line small-font objective bar, weapon plates with gun silhouettes, FIRE/KNIFE/AIM/RELOAD buttons with icons, HP and ammo pipes with state colours, radar, state line, aircraft context bar, kills/score; banded sky gradient on the top screen and a dark blob shadow under the enemy.
 - 16_fire_muzzle.png: the same run while firing: small yellow-white muzzle flash at the barrel tip and a short light flash over the world (top screen is brighter for a few frames).
+
+## Added with WP-7.186 (P2)
+
+- 17_fire_play_world.png: play state from the grenade test ROM after the P2 work; muzzle flash at the barrel tip, dirt track ahead, dry-grass field on the left, tufts and bushes, dark hill ridge on the horizon.
+- 18_play_world_track.png: play state, view along the dirt track to the objective with the AM-180 viewmodel and the redesigned bottom HUD.
+- 19_loading_brief.png: loading card bottom screen after the cleanup: one date line, a three-line brief, OPERATION BRIEF label, progress bar, A/START: SKIP.
+- 20_insert_hills_track.png: mid-descent frame of the cinematic insert; ground patches, dirt track and the hill ridge under the banded sky.

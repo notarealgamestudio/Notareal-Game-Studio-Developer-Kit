@@ -102,6 +102,20 @@
     const ent = (type, x, z, flags) => ({ type, x, z, y: 0, flags: flags || 0 });
     const obj = (kind, x, z, radius, text, hold, power) => ({ kind, x, z, radius, text, hold: hold || 0, power: power || 0, flags: 0 });
     const E = (type, x, z, flags) => ent(type, x, z, flags);
+    // drivable vehicles are entities 8, 9, 10; heading in degrees goes in flags (0 = facing -Z, clockwise)
+    const V = (t, x, z, deg) => ent(8 + t, x, z, Math.round(((deg || 0) / 360) * 256) & 255);
+    R.VEHICLES = [{ id: 8, name: 'Land Rover' }, { id: 9, name: 'Alouette III' }, { id: 10, name: 'River boat' }];
+    // railway pieces and horses are plain entities too: 11 horse with mounted trooper, 12 rail track 6 m, 13 girder bridge span 6 m, 14 train wagon, 15 locomotive.
+    // Heading goes in flags (0-255 clockwise from north); an optional y is the base height (metres), e.g. 0.45 for a girder span on a bridge deck.
+    R.RAIL = [{ id: 11, name: 'Horse (mounted trooper)' }, { id: 12, name: 'Railway track 6 m' }, { id: 13, name: 'Railway bridge 6 m' }, { id: 14, name: 'Train wagon' }, { id: 15, name: 'Locomotive' }];
+    const HD = (deg) => Math.round(((deg || 0) / 360) * 256) & 255;
+    // lay a straight line of 6 m rail pieces from (x0,z0) to (x1,z1); kind 12 = ballasted track, 13 = girder bridge span
+    const rail = (ents, x0, z0, x1, z1, kind, y) => {
+        const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz), n = Math.max(1, Math.round(L / 6)), fl = HD(Math.atan2(dx, -dz) * 180 / Math.PI);
+        for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, e = ent(kind, +(x0 + dx * t).toFixed(2), +(z0 + dz * t).toFixed(2), fl); e.y = y || 0; ents.push(e); }
+    };
+    const train = (ents, x, z, deg, loco, y) => { const e = ent(loco ? 15 : 14, x, z, HD(deg)); e.y = y || 0; ents.push(e); };
+    const H = (x, z, deg) => ent(11, x, z, HD(deg));   // horse (mounted trooper)
 
     R.WEAPONS_DEFAULT = () => [
         { name: 'R1 RIFLE', dmg: 28, rate: 9, mag: 20, pellets: 1, reserve: 160, spread: 6, auto: false, reload: 80 },
@@ -135,6 +149,8 @@
         ents.push(E(0, 1, 26), E(0, -3, 10), E(0, 3, -2), E(2, -6, -6));
         ents.push(E(0, -9, -20), E(1, 9, -20), E(0, 2, -30), E(0, -5, -36), E(1, 13, -29), E(2, 13, -17));
         ents.push(ent(5, -4, -6), ent(6, 5, -5), ent(6, -11, -11), ent(5, -12, -8));
+        ents.push(V(0, 2.4, 43.4, 0), V(1, -5.5, 44, 0));          // Land Rover on the track and Alouette III beside the start
+        ents.push(H(5.4, 39.2, 0), H(-6.2, 38.4, 0));               // two troop horses of the mounted patrol beside the track
         objs.push(obj(0, 0, -9, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(2, 0, -24, 5, 'DESIGNATE THE CAMP FOR AIR STRIKE', 30, 26), obj(4, 0, 46, 5, 'EXFIL TO THE LANDING ZONE'));
         return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: true, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 46, yaw: 0 }, ex: { x: 0, z: 46 }, brief: 'A two-man patrol walks deep into Mozambique. Reach the overlook, mark the camp for an air strike and get out unseen.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
     }
@@ -158,6 +174,10 @@
         for (const [x, z, s] of [[-22, 8, 2.0], [23, 4, 2.2], [-31, 14, 1.6], [32, 24, 1.8], [-32, -24, 1.8], [31, -30, 1.6]]) rock(a, x, z, s);
         ents.push(E(0, 0, 30), E(0, -13, 24), E(0, 13, 19), E(1, -7, -8), E(0, 7, -8), E(0, -12, -19), E(1, 9, -20), E(0, 0, -25), E(2, 13, -14));
         ents.push(ent(5, 4, 31), ent(6, -4, 29), ent(6, -10, -11), ent(5, -17, -17), ent(6, 5, -21));
+        rail(ents, 0, 42, 0, 6, 12, 0.07);                         // railway line north of the river, beside the spur road
+        rail(ents, 0, 6, 0, -6, 13, 0.45);                         // girder spans laid on the bridge deck
+        rail(ents, 0, -6, 0, -25, 12, 0.07);                       // line running south towards Moatize, ending short of the camp huts
+        train(ents, 0, -10.4, 0, 0, 0.07); train(ents, 0, -16, 0, 0, 0.07); train(ents, 0, -21.4, 0, 1, 0.07);   // armoured train parked south of the bridge
         objs.push(obj(1, -1.9, 0, 4, 'PLACE CHARGE ON WEST PIER', 20, 9), obj(1, 1.9, 0, 4, 'PLACE CHARGE ON EAST PIER', 20, 9), obj(1, 0, 0, 4, 'CUT THE CENTRE SPAN', 16, 15), obj(4, 0, 44, 5, 'EXFIL TO THE DROP ZONE'));
         return { art: 2, code: 'OP SHOVEL', name: 'THE BRIDGE', place: 'TETE, MOZAMBIQUE', date: 'DECEMBER 1978', type: 1, wp: [0, 1], airstrikes: 1, stealth: false, sky: rgb(128, 150, 178), ground: rgb(142, 124, 88), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A demolition team near Tete must cut the railway bridge. Fight the guards and place three charges on the span.', note: 'Op Shovel, Dec 1978: about 20 SAS paratroopers demolished a Moatize-Beira railway bridge in Mozambique.', boxes: a, ents, objs };
     }
@@ -296,6 +316,12 @@
         for (let i = 0; i < n; i++) ents.push(E(i % 5 === 4 ? 2 : i % 4 === 0 ? 1 : (i % 7 === 3 ? 1 : 0), OP_ENEMY_POS[i][0], OP_ENEMY_POS[i][1]));
         if (c.extraEnts) c.extraEnts(ents);
         ents.push(ent(5, 4, 40), ent(6, -4, 38), ent(5, -21, -11.5), ent(6, 21, -11.5), ent(5, 0, -20), ent(6, 3, 4));
+        ents.push(V(0, c.rail ? 4.6 : 1.6, 45, 0));                 // Land Rover on the road at the start point (beside the rails when there is a rail spur)
+        if (c.water) ents.push(V(2, -14, 20, 270), V(1, -5.5, 45, 0));   // river boat on the water, Alouette III at the start
+        if (c.rail) {                                              // rail spur along the approach road (mine line, depot siding) with a train at the buffer end
+            rail(ents, 0, 48, 0, 4, 12, 0.07); train(ents, 0, 6.6, 0, 1, 0.07); train(ents, 0, 12.8, 0, 0, 0.07); if (c.rail > 1) train(ents, 0, 19, 0, 0, 0.07);
+        }
+        if (c.horses) ents.push(H(-4, 44, 0));                     // troop horse at the start point
         for (const o of c.objs) objs.push(obj(o[0], o[1], o[2], o[3], o[4], o[5] || 0, o[6] || 0));
         return { art: c.art, code: c.code, name: c.name, place: c.place, date: c.date, type: c.type, wp: c.wp, airstrikes: c.airstrikes || 0, stealth: !!c.stealth, sky: c.sky || rgb(128, 152, 184), ground: c.ground || rgb(146, 128, 92), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: c.brief, note: c.note, boxes: a, ents, objs };
     }
@@ -305,10 +331,10 @@
     function mCauldron() { return opCamp({ art: 8, code: 'OP CAULDRON', name: 'THE VILLAGE', place: 'MANICA, MOZAMBIQUE', date: 'APRIL 1978', type: 2, wp: [2, 1], airstrikes: 2, n: 11, sky: rgb(136, 160, 190), ground: rgb(152, 126, 88), extra: (a) => { hut(a, -13, 3, 4.6, 4.6, 2.2, C.mud, C.thatch); hut(a, 13, 0, 4.6, 4.6, 2.2, C.mud, C.thatch); }, brief: 'Clear the village that shelters the group. Fight through the huts, level the store and break for the LZ.', note: 'Fictionalised village raid. ' + FICT, objs: [[0, 0, 8, 5, 'ENTER THE VILLAGE'], [1, 0, -24, 4, 'DEMOLISH THE VILLAGE STORE', 20, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
     function mEland() { return opCamp({ art: 9, code: 'OP ELAND', name: 'THE CONVOY', place: 'TETE ROAD, MOZAMBIQUE', date: 'MAY 1978', type: 1, wp: [3, 1], airstrikes: 1, n: 12, water: true, steel: C.darksteel, extra: (a) => { truck(a, -10, 29, true); truck(a, 10, 22, true); }, brief: 'A convoy is parked by the river crossing. Reach the road, destroy the trucks and hold the junction.', note: 'Fictionalised convoy task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE CONVOY ROAD'], [1, 0, -24, 4, 'DESTROY THE CONVOY', 20, 11], [0, 0, -30, 5, 'SEIZE THE ROAD JUNCTION'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
     function mGriffin() { return opCamp({ art: 10, code: 'OP GRIFFIN', name: 'THE BRIDGEHEAD', place: 'RUYA RIVER, MOZAMBIQUE', date: 'JUNE 1978', type: 1, wp: [1, 2], airstrikes: 1, n: 14, water: true, steel: C.steel, brief: 'A road bridge carries supplies across the Ruya. Place three charges on the span and fight back to the LZ.', note: 'Fictionalised bridge task. ' + FICT, objs: [[1, -1.9, 20, 4, 'PLACE CHARGE ON WEST SPAN', 18, 9], [1, 1.9, 20, 4, 'PLACE CHARGE ON EAST SPAN', 18, 9], [1, 0, 20, 4, 'CUT THE CENTRE SPAN', 16, 15], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mHeavy() { return opCamp({ art: 11, code: 'OP HEAVY', name: 'THE STORE', place: 'CHIMOIO BELT, MOZAMBIQUE', date: 'JULY 1978', type: 2, wp: [0, 1], airstrikes: 2, n: 15, sky: rgb(122, 146, 178), ground: rgb(144, 124, 88), brief: 'Stores and an ammo dump sit inside the belt camp. Blow both, kill the commander, and leave by the south road.', note: 'Fictionalised supply raid. ' + FICT, objs: [[1, 0, -24, 4, 'BLOW THE STORE HUTS', 20, 10], [1, 18, -27, 4, 'DESTROY THE AMMO DUMP', 20, 11], [3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
-    function mQuartz() { return opCamp({ art: 12, code: 'OP QUARTZ', name: 'THE MINE', place: 'MUTARE HIGHLANDS', date: 'AUGUST 1978', type: 1, wp: [3, 0], airstrikes: 1, n: 12, sky: rgb(118, 150, 188), extra: (a) => { rock(a, 0, -24, 1.4); rock(a, 1.6, -25, 1.1); }, brief: 'A mine shaft supplies the border groups. Reach the highlands camp, drop the shaft and withdraw before daybreak.', note: 'Fictionalised mine task. ' + FICT, objs: [[0, 0, 6, 5, 'REACH THE MINE TRACK'], [1, 6, -26, 4, 'DROP THE MINE SHAFT', 20, 12], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mSnoop() { return opCamp({ art: 13, code: 'OP SNOOP', name: 'THE CAMPFIRE', place: 'GORONGOSA, MOZAMBIQUE', date: 'DECEMBER 1978', type: 0, wp: [2, 3], airstrikes: 2, stealth: true, n: 10, sky: rgb(106, 142, 182), brief: 'Find the camp by its fires, mark it for the strike and get clear before the aircraft arrive.', note: 'Fictionalised recon task. ' + FICT, objs: [[0, 0, 8, 5, 'FOLLOW THE CAMP TRACK'], [0, 0, -24, 6, 'SEARCH THE CAMPFIRE SITE'], [2, 0, -30, 4, 'MARK THE CAMPFIRE CAMP', 25, 20], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mUric() { return opCamp({ art: 14, code: 'OP URIC', name: 'THE COLD TRAIL', place: 'LUPANE, RHODESIA', date: 'JANUARY 1979', type: 1, wp: [1, 3], airstrikes: 1, n: 13, sky: rgb(130, 152, 178), ground: rgb(148, 126, 90), extra: (a) => { tent(a, -10, 5, 4.2, 3.6); }, brief: 'Track the group to a bush camp, cut the supply cache and get back to the pickup point.', note: 'Fictionalised cache task. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE BUSH CAMP'], [1, 0, -24, 4, 'CUT THE SUPPLY CACHE', 20, 11], [4, 0, 48, 5, 'EXFIL TO THE LZ']] }); }
+    function mHeavy() { return opCamp({ art: 11, code: 'OP HEAVY', name: 'THE STORE', place: 'CHIMOIO BELT, MOZAMBIQUE', date: 'JULY 1978', type: 2, wp: [0, 1], airstrikes: 2, n: 15, rail: 2, sky: rgb(122, 146, 178), ground: rgb(144, 124, 88), brief: 'Stores and an ammo dump sit inside the belt camp. Blow both, kill the commander, and leave by the south road.', note: 'Fictionalised supply raid. ' + FICT, objs: [[1, 0, -24, 4, 'BLOW THE STORE HUTS', 20, 10], [1, 18, -27, 4, 'DESTROY THE AMMO DUMP', 20, 11], [3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mQuartz() { return opCamp({ art: 12, code: 'OP QUARTZ', name: 'THE MINE', place: 'MUTARE HIGHLANDS', date: 'AUGUST 1978', type: 1, wp: [3, 0], airstrikes: 1, n: 12, rail: true, sky: rgb(118, 150, 188), extra: (a) => { rock(a, 0, -24, 1.4); rock(a, 1.6, -25, 1.1); }, brief: 'A mine shaft supplies the border groups. Reach the highlands camp, drop the shaft and withdraw before daybreak.', note: 'Fictionalised mine task. ' + FICT, objs: [[0, 0, 6, 5, 'REACH THE MINE TRACK'], [1, 6, -26, 4, 'DROP THE MINE SHAFT', 20, 12], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mSnoop() { return opCamp({ art: 13, code: 'OP SNOOP', name: 'THE CAMPFIRE', place: 'GORONGOSA, MOZAMBIQUE', date: 'DECEMBER 1978', type: 0, wp: [2, 3], airstrikes: 2, stealth: true, horses: true, n: 10, sky: rgb(106, 142, 182), brief: 'Find the camp by its fires, mark it for the strike and get clear before the aircraft arrive.', note: 'Fictionalised recon task. ' + FICT, objs: [[0, 0, 8, 5, 'FOLLOW THE CAMP TRACK'], [0, 0, -24, 6, 'SEARCH THE CAMPFIRE SITE'], [2, 0, -30, 4, 'MARK THE CAMPFIRE CAMP', 25, 20], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mUric() { return opCamp({ art: 14, code: 'OP URIC', name: 'THE COLD TRAIL', place: 'LUPANE, RHODESIA', date: 'JANUARY 1979', type: 1, wp: [1, 3], airstrikes: 1, horses: true, n: 13, sky: rgb(130, 152, 178), ground: rgb(148, 126, 90), extra: (a) => { tent(a, -10, 5, 4.2, 3.6); }, brief: 'Track the group to a bush camp, cut the supply cache and get back to the pickup point.', note: 'Fictionalised cache task. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE BUSH CAMP'], [1, 0, -24, 4, 'CUT THE SUPPLY CACHE', 20, 11], [4, 0, 48, 5, 'EXFIL TO THE LZ']] }); }
     function mWinter() { return opCamp({ art: 15, code: 'OP WINTER', name: 'THE LAST ROAD', place: 'LUSAKA OUTSKIRTS, ZAMBIA', date: 'FEBRUARY 1980', type: 2, wp: [3, 2], airstrikes: 2, n: 16, water: true, steel: C.darksteel, brief: 'The last road bridge inside Zambia. Drop the span, clear the road block and make the final pickup.', note: 'Fictionalised; 1980, Zimbabwe independent; unrecognised white-minority state; casualties disputed.', objs: [[1, 0, 20, 4, 'DROP THE LAST BRIDGE', 20, 12], [3, 0, -30, 13, 'CLEAR THE ROAD BLOCK'], [4, 0, 48, 5, 'FINAL PICKUP AT THE LZ']] }); }
 
     R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice(), mAztec(), mBumper(), mCauldron(), mEland(), mGriffin(), mHeavy(), mQuartz(), mSnoop(), mUric(), mWinter()];
@@ -344,7 +370,15 @@
         { id: 'enemy2', name: 'Enemy: marksman', kind: 'enemy', enemy: 2 },
         { id: 'enemy3', name: 'Enemy: commander', kind: 'enemy', enemy: 3 },
         { id: 'health', name: 'Health pack', kind: 'pickup', pickup: 5 },
-        { id: 'ammo', name: 'Ammo box', kind: 'pickup', pickup: 6 }
+        { id: 'ammo', name: 'Ammo box', kind: 'pickup', pickup: 6 },
+        { id: 'rover', name: 'Vehicle: Land Rover', kind: 'vehicle', vehicle: 8 },
+        { id: 'heli', name: 'Vehicle: Alouette III', kind: 'vehicle', vehicle: 9 },
+        { id: 'boat', name: 'Vehicle: River boat', kind: 'vehicle', vehicle: 10 },
+        { id: 'horse', name: 'Horse (mounted trooper)', kind: 'ent', ent: 11 },
+        { id: 'rail', name: 'Railway track 6 m', kind: 'ent', ent: 12 },
+        { id: 'railbridge', name: 'Railway bridge 6 m', kind: 'ent', ent: 13 },
+        { id: 'wagon', name: 'Train wagon', kind: 'ent', ent: 14 },
+        { id: 'loco', name: 'Locomotive', kind: 'ent', ent: 15 }
     ];
 
     /* ------------------------------------------------------------------ validation */
@@ -435,7 +469,7 @@
             if (!(m.wp && m.wp.length === 2 && Number.isInteger(m.wp[0]) && Number.isInteger(m.wp[1]) && m.wp[0] >= 0 && m.wp[1] >= 0 && m.wp[0] < wp.length && m.wp[1] < wp.length)) problems.push(tag + ': starting weapons must be two valid weapon indices');
             if (!(m.spawn && Number.isFinite(+m.spawn.x) && Number.isFinite(+m.spawn.z))) problems.push(tag + ': no spawn point');
             let enemies = 0, heals = 0, ammo = 0;
-            ents.forEach((e, ei) => { if (e.type >= 0 && e.type <= 3) { enemies++; if (!Number.isInteger(e.type) || e.type >= et.length) problems.push(tag + ': enemy ' + (ei + 1) + ' uses a missing enemy type'); } else if (e.type === 5) heals++; else if (e.type === 6) ammo++; else { problems.push(tag + ': entity ' + (ei + 1) + ' has unknown type ' + e.type); } if (!cellFree(boxes, +e.x, +e.z)) warnings.push(tag + ': entity ' + (ei + 1) + ' at ' + e.x + ',' + e.z + ' starts inside or too close to an obstacle'); });
+            ents.forEach((e, ei) => { if (e.type >= 0 && e.type <= 3) { enemies++; if (!Number.isInteger(e.type) || e.type >= et.length) problems.push(tag + ': enemy ' + (ei + 1) + ' uses a missing enemy type'); } else if (e.type === 5) heals++; else if (e.type === 6) ammo++; else if (e.type >= 8 && e.type <= 11) { /* drivable mount: 8 Land Rover, 9 Alouette III, 10 river boat, 11 horse */ } else if (e.type >= 12 && e.type <= 15) { /* static railway: 12 track, 13 bridge span, 14 wagon, 15 locomotive */ } else { problems.push(tag + ': entity ' + (ei + 1) + ' has unknown type ' + e.type); } if (!cellFree(boxes, +e.x, +e.z)) warnings.push(tag + ': entity ' + (ei + 1) + ' at ' + e.x + ',' + e.z + ' starts inside or too close to an obstacle'); });
             if (enemies > 40) problems.push(tag + ': ' + enemies + ' enemies; the DS engine allows 40');
             if (enemies === 0) warnings.push(tag + ': no enemies on the map');
             boxes.forEach((b, bi) => {

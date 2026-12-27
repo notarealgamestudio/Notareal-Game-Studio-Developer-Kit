@@ -1,3 +1,24 @@
+## 2026-12-27 - Freebuff - WP-7.189 and WP-7.190: period-accurate enemy fighters, railways and horses
+
+Owner request: the African fighters must look like the people of Mozambique and Zambia of the period; railways and horses must be in the game because they were a major part of Rhodesian military history.
+
+- **Enemy sprites (WP-7.189):** all four redrawn as period fighters: Mozambique/ZANLA militia rifleman and marksman (olive cotton, bush hat, AK / scoped rifle), Zambia/ZIPRA gunner and commander (khaki, beret or peaked cap with badges removed, ammo belts, drum-fed gun). Pack sizes unchanged; preview `screens/34_enemy_sprites.png`.
+- **Railways (WP-7.190):** new engine entity types (track, bridge span, wagon, locomotive; studio palette, 3D preview and map symbols included). OP SHOVEL: railway line with two girder bridge spans on the Tete bridge and an armoured train south of it. OP QUARTZ: mine rail spur with locomotive and wagon. OP HEAVY: depot spur with locomotive and wagons.
+- **Horses:** troop horses with a mounted trooper (Grey's Scouts) near the start of OP NEUTRON, OP URIC and OP SNOOP. HUD hint "A: MOUNT HORSE"; A mounts, UP rides about 1.8x faster with a gallop, B dismounts.
+- **Checks:** engine and ROM rebuilt (1,374,832 B, md5 0d4b1a565ebf572654f1bfa5c57a4a7d, both copies equal, NRVerify true), editor bundle and launcher rebuilt; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41. Emulator test ROMs showed the track, bridge, trains, horse, mount and ride; shipping ROM boots to the title.
+- **NOT VERIFIED:** firing from the saddle; trains are not solid (the player can walk through them); touch taps in the harness; enemy sprites seen in a play screenshot; handheld and sound.
+
+## 2026-12-27 - Freebuff - WP-7.190: railways and horses
+
+Owner request: railways and horses, a major part of Rhodesian military history.
+
+- **Data (nrrhodesia.js, studio-editable):** new entity types 11 horse with mounted trooper, 12 railway track 6 m, 13 girder bridge span 6 m, 14 train wagon, 15 locomotive. Heading in flags (0-255), optional y = base height. Helper functions rail(), train(), H(); palette entries and editor 3D/minimap symbols added; validator accepts 11-15.
+- **Engine (main.c):** rail_draw draws ballast, sleepers, two rails, girder bridge spans, wagons and locomotives (drawn before the trains so bodies sit over the track); blob shadows under trains. Horses reuse the drivable-mount arrays as type 3: A: MOUNT HORSE, 1.8x speed, opposed leg gallop, rider hidden while mounted, B: DISMOUNT, blocked by water. Thin boxes (< ~0.15 m) vanish in the DS w-buffer; rails and sleepers are built at least 0.2 m thick.
+- **Missions:** OP SHOVEL (headline): railway line north of the river, two girder spans on the Tete bridge, line south, armoured train (2 wagons + loco) south of the bridge; OP QUARTZ: mine rail spur along the approach road with loco + wagon at the buffer end; OP HEAVY: depot spur with loco + two wagons; OP NEUTRON (2), OP URIC and OP SNOOP: troop horse near the start.
+- **Checks:** engine + ROM rebuilt (1,374,832 B, md5 0d4b1a565ebf572654f1bfa5c57a4a7d, both copies equal, NRVerify true); editor bundle and launcher rebuilt; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41 pass.
+- **Emulator (test ROMs, headless DeSmuME):** rail track with sleepers and rails running to the bridge; girder bridge spans with the train beyond; mine rail spur with locomotive and guard; horse with trooper and "A: MOUNT HORSE"; mounted view ("HORSE B: DISMOUNT") moving north. Screens 35-39.
+- **NOT VERIFIED:** horse/rider look at long range (blocky), touch taps, firing from the saddle, trains are not solid (walk-through), handheld.
+
 ## 2026-12-27 - Freebuff - WP-7.187: P3 part 1 - historical archive, comic-panel briefing, quick-time touch moments
 
 - **Comic-panel story briefing (ST_COMIC):** title -> comic -> loading card -> insert -> play. Top screen: black page, three crops of the mission's own art as panels, the active panel bright with a white frame, waiting panels dimmed. Bottom screen: FIELD BRIEFING, PANEL n/3, THE GROUND (place - date), THE ORDER (opening radio line), THE JOB (marker line), code/name, pips, hints, progress bar. A/B/START/tap advances, auto every 90 frames. Captions come from mission data (rhod_cap).

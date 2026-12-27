@@ -34,3 +34,9 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 22_comic_panel_1.png, 23_comic_panel_2.png, 24_comic_panel_3.png: the new comic-panel story briefing before the loading card (shipped ROM). Three crops of the mission picture on the top screen (active panel full brightness with a white frame, waiting panels dimmed). Bottom screen: FIELD BRIEFING, PANEL n/3, THE GROUND (place - date), THE ORDER (opening radio line), THE JOB (marker line), mission code/name, panel pips, NEXT/SKIP hints and a progress bar.
 - 25_archive_op_neutron.png, 26_archive_locked.png: the HISTORICAL ARCHIVE from the title (B or X, or the ARCHIVE button): unlocked mission note with the mission picture behind it; a locked mission shows the lock, "CLEAR EARLIER OPERATIONS TO UNLOCK"; the disclaimer line stays at the bottom. LEFT/RIGHT pages, B or START returns to the title.
 - 27_qte_prompt.png, 28_qte_success.png: quick-time touch moment in play (test ROM /tmp/gr.nds, script cleared): pulsing ring and timer over the radar with "TAP: DIVE!"; after the tap (B in the harness, touch on the ring on hardware) the message reads "DIVE! +25" and SCORE becomes 25. The red edge bars are the hit vignette from enemy fire.
+
+## Added with WP-7.189 and WP-7.190
+
+- 34_enemy_sprites.png: the four enemy sprites redrawn as 1970s fighters of the period (Mozambique/ZANLA militia and marksman, Zambia/ZIPRA gunner and commander), 3x preview.
+- 35_rail_track.png, 36_rail_bridge_train.png, 37_mine_rail_train.png: rail track, girder bridge and armoured train (OP SHOVEL) and the mine spur with locomotive (OP QUARTZ), from test ROMs.
+- 38_horse_mount.png, 39_horse_ride.png: mounted trooper with the A: MOUNT HORSE hint, and the view from the saddle while riding, from a test ROM.

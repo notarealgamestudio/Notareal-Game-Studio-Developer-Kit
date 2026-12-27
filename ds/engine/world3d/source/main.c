@@ -149,6 +149,12 @@ static const char *rhod_diff_name[3] = { "RECRUIT", "REGULAR", "VETERAN" }; stat
 static float rhod_airx, rhod_airz, rhod_boom_t, rhod_bx, rhod_bz, rhod_br;
 static float rhod_hitx[8], rhod_hity[8], rhod_hitz[8]; static u8 rhod_hitk[8], rhod_hitc[8];   // bullet impact puffs: life and kind (0 dust, 1 spark)
 static float trk[4][2]; static int trk_n, trk_cur = -1; static int sc_n, sc_cur = -1; static float sc_x[128], sc_z[128], sc_s[128]; static u8 sc_t[128];   // patrol track and terrain scatter
+// drivable mounts (mission entities 8-11): Land Rover, Alouette III, river boat, horse; static railway pieces (12 track, 13 bridge, 14 wagon, 15 locomotive)
+#define MAXV 6
+static float vh_x[MAXV], vh_y[MAXV], vh_z[MAXV], vh_yaw[MAXV]; static u8 vh_t[MAXV]; static int veh_n, veh_in, veh_near; static float veh_spd, veh_eye;
+static const char *veh_name[4] = { "LAND ROVER", "ALOUETTE III", "RIVER BOAT", "HORSE" };
+#define MAXR 32
+static float rl_x[MAXR], rl_y[MAXR], rl_z[MAXR], rl_yaw[MAXR]; static u8 rl_t[MAXR]; static int rail_n;
 static void rhod_call_strike(void); static void rhod_next(void); static void rhod_start(int i); static void rhod_setup(int i); static void rhod_intro_begin(int i); static void rhod_intro_step(void); static void rhod_prof_save(void); static void rhod_prof_load(void); static void rhod_begin_load(int i); static void rhod_load_step(void); static void rhod_pause_step(void); static void rhod_title_load(void); static void rhod_title_step(void); static void rhod_debrief_step(void); static void rhod_update(void); static void rhod_hud(void); static void rhod_banner_set(void); static void rhod_comic_step(void); static void rhod_arch_step(void); static void rhod_load_start(void); static void rhod_arch_open(int i);
 static float spd, jt; static int plat, jchain, lj, hitwall;   // 3D platformer movement (header res bit 1): momentum, jump chain, long jump
 static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
@@ -498,6 +504,7 @@ static void step_player(void)
         return;
     }
     int td = mode == M_RHOD && state == ST_PLAY && !rhod_pause && rhod_cut_t <= 0;
+    int drv = mode == M_RHOD && veh_in != 0;   // driving: the D-pad steers the vehicle, not the walker
     int btnFire = td && (kh & KEY_TOUCH) && t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 120;
     int btnAim = td && (kh & KEY_TOUCH) && t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 98;
     static int tbKnifePrev, tbReloadPrev;   // latch on the held touch zone, not the pen-down frame (the first pen frame can still carry stale coordinates)
@@ -509,7 +516,7 @@ static void step_player(void)
     int anyBtn = td && (kh & KEY_TOUCH) && ((t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 158) || (t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 158));
     if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { yaw += (t.px - lx) * 0.012f; pit -= (t.py - ly) * 0.010f; } lx = t.px; ly = t.py; } } else lx = ly = -1;
     if (mode == M_RHOD) { rhod_pf = btnFire; rhod_pa = btnAim; rhod_pk = tKnife; rhod_pr = tReload; }
-    if (kh & KEY_LEFT) yaw -= 0.045f; if (kh & KEY_RIGHT) yaw += 0.045f; if (mode != M_RHOD) { if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
+    if (!drv && (kh & KEY_LEFT)) yaw -= 0.045f; if (!drv && (kh & KEY_RIGHT)) yaw += 0.045f; if (mode != M_RHOD) { if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
     if (mode == M_RHOD) { int wa = td && ((kh & rhod_kb[1]) || btnAim) && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
     if (kh & (mode == M_RHOD ? rhod_kb[2] : KEY_X) && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
     if (btnReload) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; sfx_blip(600, 0); } }
@@ -518,7 +525,7 @@ static void step_player(void)
     if (((kd & KEY_SELECT) || (mode == M_RHOD && (kd & rhod_kb[4]))) && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_raise = 12; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
     if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f;
     if (state) { if (kd & KEY_A) new_game(); return; }
-    float f = 0, r = 0; if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; (void)r;
+    float f = 0, r = 0; if (!drv) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; } (void)r;
     float sp = RUN * (mode == M_SAND ? 1.0f : 0.8f), dt = 1.0f / 60.0f; float mx = sinf(yaw) * f * sp * dt, mz = -cosf(yaw) * f * sp * dt;
     if (kh & KEY_UP && kh & KEY_DOWN) mx = mz = 0;
     if (plat) {   // Mario-64 style: speed builds up and bleeds off, less control in the air, back-pedalling is slow
@@ -531,7 +538,7 @@ static void step_player(void)
     float half = H->half / 8.0f; if (half > 8) { if (px > half - 1) px = half - 1; if (px < -half + 1) px = -half + 1; if (pz > half - 1) pz = half - 1; if (pz < -half + 1) pz = -half + 1; }
     float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) py = fl; }
     if (plat && onground) jt += 1;
-    if ((kd & KEY_A) && onground) {
+    if ((kd & KEY_A) && onground && !drv) {
         if (plat) {
             if (jt < 12 && spd > sp * 0.4f) jchain = jchain < 2 ? jchain + 1 : 0; else jchain = 0;
             float k = jchain == 2 ? 1.64f : jchain == 1 ? 1.24f : 1.0f;   // single / double / triple jump heights (Mario 64: 42 / 52 / 69)
@@ -728,7 +735,7 @@ static void rhod_setup(int i)
     memset(rhod_sf, 0, sizeof rhod_sf); rhod_qh = rhod_qt = 0; rhod_rt = 0; rhod_rwho = 0; rhod_cut_t = rhod_cut_dur = rhod_cut_cam = 0; rhod_ext = rhod_contact = 0; rhod_rtext[0] = 0;
     rhod_w0 = m->wp0 < nw ? m->wp0 : 0; rhod_w1 = m->wp1 < nw ? m->wp1 : rhod_w0; wsel = rhod_w0; rhod_banner_set();
     for (int w = 0; w < 4; w++) { mag[w] = w < nw ? W[w].mag : 0; res[w] = w < nw ? W[w].reserve : 0; }
-    nen = npk = kills = score = 0; memset(rhod_tag, 0, sizeof rhod_tag);
+    nen = npk = kills = score = 0; memset(rhod_tag, 0, sizeof rhod_tag); veh_n = 0; veh_in = 0; veh_eye = 0; veh_spd = 0; veh_near = -1; rail_n = 0;
     const Ent *es = (const Ent *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx)); int ne = m->nent > MAXE ? MAXE : m->nent;
     const RhA *as = (const RhA *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS)); int na = m->pad[2], ai = 0;
     for (int k = 0; k < ne; k++) {
@@ -745,6 +752,11 @@ static void rhod_setup(int i)
             rhod_tag[nen] = 0;
             for (int oi = 0; oi < rhod_nobj; oi++) { const RhO *o = rhod_o(oi); if (o->kind == 3) { float ox = o->x / 8.0f - n->x, oz = o->z / 8.0f - n->z, rr = o->radius / 8.0f; if (ox * ox + oz * oz <= rr * rr) rhod_tag[nen] = 1; } }
             nen++;
+        } else if (e->type >= 12 && e->type <= 15 && rail_n < MAXR) {        // static rail piece or train: heading in flags, y = base height
+            int ri = rail_n++; rl_t[ri] = (u8)(e->type - 12); rl_x[ri] = e->x / 8.0f; rl_z[ri] = e->z / 8.0f; rl_yaw[ri] = (e->flags & 255) * 0.0245437f; rl_y[ri] = e->y / 8.0f;
+        } else if (e->type >= 8 && e->type <= 11 && veh_n < MAXV) {          // parked vehicle or horse: heading in flags
+            int vi = veh_n++; vh_t[vi] = (u8)(e->type - 8); vh_x[vi] = e->x / 8.0f; vh_z[vi] = e->z / 8.0f; vh_yaw[vi] = (e->flags & 255) * 0.0245437f;
+            if (vh_t[vi] == 2) vh_y[vi] = 0.14f; else { float fx = vh_x[vi], fz = vh_z[vi]; if (blocked(fx, fz, 0.1f, 1.4f, 1.0f)) rhod_free_spot(&fx, &fz, 0.1f); vh_x[vi] = fx; vh_z[vi] = fz; vh_y[vi] = floor_at(fx, fz, 0.25f, 0.8f); }
         } else if ((e->type == 5 || e->type == 6) && npk < MAXE) { Pk *k2 = &pk[npk++]; k2->x = e->x / 8.0f; k2->y = e->y / 8.0f; k2->z = e->z / 8.0f; k2->type = e->type; k2->taken = 0; }
     }
     inv_reset(); inv.open = 0; rhod_run_medal = 0; rhod_newbest = 0; rhod_gr_cd = 240; rhod_shake = 0; rhod_qte_t = 0; rhod_qte_stage = 0; rhod_qte_next = 0;
@@ -761,7 +773,7 @@ static void rhod_title_load(void)
     if (!RM) return;
     if (rhod_sel < 0) rhod_sel = 0; if (rhod_sel >= rhod_n) rhod_sel = rhod_n - 1;
     rhod_mission(rhod_sel); nen = npk = 0; rhod_obj = 0; rhod_hold = 0; rhod_boom_t = 0; rhod_flash = 0; rhod_air_t = 0;
-    px = chd.sx / 8.0f; pz = chd.sz / 8.0f; yaw = chd.yaw * 0.0174533f; pit = -0.02f; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; tp = 0; rhod_title_t = 0; state = ST_TITLE;
+    px = chd.sx / 8.0f; pz = chd.sz / 8.0f; yaw = chd.yaw * 0.0174533f; pit = -0.02f; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; tp = 0; rhod_title_t = 0; veh_n = 0; veh_in = 0; veh_eye = 0; rail_n = 0; state = ST_TITLE;
     rhod_art_idx = 0; rhod_art_tex(0);
 }
 // C.O.R.E.-style loading/briefing card: the mission's pre-rendered art on the top screen and its map on the HUD screen
@@ -935,8 +947,8 @@ static void rhod_update(void)
     if (rhod_banner > 0) rhod_banner--; if (rhod_raise > 0) rhod_raise--; if (rhod_recoil > 0) rhod_recoil--;
     // quick-time touch moments: two per mission; tap the pulsing ring (or B) before the timer runs out for a bonus
     if (rhod_qte_t == 0) {
-        if (rhod_qte_stage == 0 && rhod_time >= 150) { rhod_qte_t = 150; sfx_blip(1400, 1); }
-        else if (rhod_qte_stage == 1 && rhod_obj >= 1 && rhod_time >= rhod_qte_next) { rhod_qte_t = 150; sfx_blip(1400, 1); }
+        if (!veh_in && rhod_qte_stage == 0 && rhod_time >= 150) { rhod_qte_t = 150; sfx_blip(1400, 1); }
+        else if (!veh_in && rhod_qte_stage == 1 && rhod_obj >= 1 && rhod_time >= rhod_qte_next) { rhod_qte_t = 150; sfx_blip(1400, 1); }
     } else {
         touchPosition qt; touchRead(&qt);
         int qhit = (rhod_kdown & KEY_B) != 0 || ((rhod_kdown & KEY_TOUCH) && ((qt.px - 128) * (qt.px - 128) + (qt.py - 94) * (qt.py - 94) <= 34 * 34));
@@ -968,7 +980,7 @@ static void rhod_update(void)
     else if (o->kind == 1 || o->kind == 2) {
         int need = o->hold > 0 ? o->hold * 6 : 60;
         if (d <= rr) {
-            if ((keysHeld() & rhod_kb[3]) || rhod_touch_use()) {
+            if (!veh_in && ((keysHeld() & rhod_kb[3]) || rhod_touch_use())) {
                 if (rhod_hold == 0) { say(o->kind == 1 ? "PLANTING CHARGE" : "DESIGNATING TARGET"); sfx_blip(700, 0); }
                 rhod_hold++; if ((rhod_hold % 20) == 0) sfx_blip(800 + rhod_hold * 2, 0);
                 if (rhod_hold >= need) {
@@ -989,6 +1001,141 @@ static void rhod_update(void)
             if (rhod_script_trig(4)) { rhod_ext = 1; rhod_radio_pump(); } else rhod_win_now();
         }
     }
+}
+
+// ---------------------------------------------------------------- drivable vehicles: Land Rover (8), Alouette III (9), river boat (10)
+static int veh_on_water(float x, float z)
+{
+    for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->tex != 5 || c->y0 > 0.2f) continue; if (x > c->x0 && x < c->x1 && z > c->z0 && z < c->z1) return 1; }
+    return 0;
+}
+static void veh_body(float vx, float vy, float vz, float vyaw, float lx, float lz, float y0, float hx, float h, float hz, u16 col)   // lx = right, lz = forward
+{
+    float c = cosf(vyaw), s = sinf(vyaw); qbox(vx + lx * c + lz * s, vy + y0, vz - lx * s - lz * c, hx, h, hz, vyaw, col);
+}
+static void veh_draw(int v)
+{
+    float vx = vh_x[v], vy = vh_y[v], vz = vh_z[v], a = vh_yaw[v]; u16 oc = RGB15(11, 16, 8) | BIT(15), dk = RGB15(4, 6, 4) | BIT(15), gl = RGB15(6, 10, 13) | BIT(15);
+    if (vh_t[v] == 0) {                                   // Land Rover: wheels, hull, cab, windscreen, spare wheel
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) veh_body(vx, vy, vz, a, sx * 0.82f, sz * 1.20f, 0.0f, 0.16f, 0.62f, 0.36f, dk);
+        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.84f, 0.52f, 1.92f, oc);
+        veh_body(vx, vy, vz, a, 0, -0.35f, 1.04f, 0.80f, 0.52f, 0.98f, shade(oc, 24));
+        veh_body(vx, vy, vz, a, 0, 1.05f, 1.02f, 0.70f, 0.34f, 0.42f, gl);
+        veh_body(vx, vy, vz, a, 0, -1.98f, 0.70f, 0.14f, 0.62f, 0.34f, dk);
+    } else if (vh_t[v] == 1) {                            // Alouette III: cabin, cockpit glass, tail boom, fin, skids, spinning rotor
+        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.64f, 1.02f, 1.22f, oc);
+        veh_body(vx, vy, vz, a, 0, 1.02f, 0.86f, 0.52f, 0.62f, 0.42f, gl);
+        veh_body(vx, vy, vz, a, 0, -2.55f, 1.10f, 0.12f, 0.18f, 1.95f, oc);
+        veh_body(vx, vy, vz, a, 0, -4.35f, 1.10f, 0.05f, 0.86f, 0.26f, shade(oc, 26));
+        for (int sx = -1; sx <= 1; sx += 2) veh_body(vx, vy, vz, a, sx * 0.66f, 0, 0.0f, 0.05f, 0.50f, 1.10f, dk);
+        qbox(vx, vy + 1.72f, vz, 2.05f, 0.05f, 0.10f, frames * 0.9f, dk); qbox(vx, vy + 1.72f, vz, 0.10f, 0.05f, 2.05f, frames * 0.9f, dk);
+    } else if (vh_t[v] == 3) {                            // horse with a mounted trooper (the rider is left out while the player is in the saddle)
+        u16 hc = RGB15(13, 8, 4) | BIT(15), hd = RGB15(6, 4, 2) | BIT(15), bla = RGB15(11, 12, 6) | BIT(15), kh = RGB15(11, 15, 8) | BIT(15), sk = RGB15(24, 17, 12) | BIT(15);
+        float g = sinf(frames * 0.55f) * (0.08f + 0.20f * fabsf(veh_spd) / 11.2f);
+        veh_body(vx, vy, vz, a, 0, 0.0f, 0.92f, 0.33f, 0.46f, 0.86f, hc);          // barrel
+        veh_body(vx, vy, vz, a, 0, -0.80f, 0.98f, 0.35f, 0.46f, 0.32f, hc);         // rump
+        veh_body(vx, vy, vz, a, 0, 0.78f, 0.98f, 0.32f, 0.50f, 0.34f, hc);          // chest
+        veh_body(vx, vy, vz, a, 0, 0.0f, 1.38f, 0.38f, 0.06f, 0.50f, bla);          // saddle blanket
+        veh_body(vx, vy, vz, a, 0, 1.12f, 1.36f, 0.15f, 0.44f, 0.26f, hc);          // neck
+        veh_body(vx, vy, vz, a, 0, 1.58f, 1.70f, 0.12f, 0.20f, 0.34f, hd);          // head
+        veh_body(vx, vy, vz, a, 0, 1.06f, 1.76f, 0.04f, 0.20f, 0.30f, hd);          // mane
+        veh_body(vx, vy, vz, a, 0, -1.14f, 1.00f, 0.05f, 0.56f, 0.07f, hd);         // tail
+        for (int sx = -1; sx <= 1; sx += 2) {
+            veh_body(vx, vy, vz, a, sx * 0.22f, 0.70f + (sx > 0 ? g : -g), 0.0f, 0.07f, 0.96f, 0.09f, hd);     // front legs swing in opposition
+            veh_body(vx, vy, vz, a, sx * 0.22f, -0.72f + (sx > 0 ? -g : g), 0.0f, 0.075f, 0.98f, 0.10f, hd);  // hind legs
+        }
+        if (veh_in != v + 1) {                                // trooper in the saddle
+            veh_body(vx, vy, vz, a, 0, -0.05f, 1.44f, 0.21f, 0.56f, 0.14f, kh);     // torso
+            veh_body(vx, vy, vz, a, 0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh); veh_body(vx, vy, vz, a, -0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh);
+            veh_body(vx, vy, vz, a, 0, 0.02f, 1.66f, 0.07f, 0.48f, 0.24f, kh);      // thighs
+            veh_body(vx, vy, vz, a, 0, -0.05f, 2.00f, 0.12f, 0.22f, 0.12f, sk);     // head
+            veh_body(vx, vy, vz, a, 0, -0.05f, 2.20f, 0.23f, 0.07f, 0.23f, shade(kh, 22));   // slouch hat
+            veh_body(vx, vy, vz, a, 0.30f, 0.06f, 1.62f, 0.04f, 0.92f, 0.05f, dk);  // rifle
+        }
+    } else {                                              // river boat: hull, bow, gunwale, outboard motor
+        veh_body(vx, vy, vz, a, 0, -0.2f, 0.0f, 0.62f, 0.40f, 1.95f, RGB15(7, 12, 9) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, 1.95f, 0.0f, 0.34f, 0.46f, 0.62f, RGB15(8, 14, 10) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, 0.0f, 0.40f, 0.68f, 0.08f, 2.15f, RGB15(12, 18, 12) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, -2.35f, 0.25f, 0.22f, 0.46f, 0.26f, dk);
+    }
+}
+// static railway pieces: girder bridge span (13) or ballasted track (12) 6 m long; train wagon (14) and locomotive (15) standing on the line
+static void rail_draw(int r)
+{
+    float x = rl_x[r], y = rl_y[r], z = rl_z[r], a = rl_yaw[r]; int t = rl_t[r];
+    u16 bal = RGB15(12, 11, 9) | BIT(15), slp = RGB15(6, 4, 3) | BIT(15), stl = RGB15(17, 18, 19) | BIT(15), grd = RGB15(7, 9, 11) | BIT(15), dks = RGB15(4, 5, 6) | BIT(15);
+    if (t <= 1) {
+        float ry = y;
+        if (t == 1) {                                      // girder bridge span under the rails
+            veh_body(x, y, z, a, 0, 0, 0.0f, 1.85f, 0.34f, 3.0f, grd);
+            for (int sx = -1; sx <= 1; sx += 2) { veh_body(x, y, z, a, sx * 1.76f, 0, 0.34f, 0.09f, 1.15f, 3.0f, dks); veh_body(x, y, z, a, sx * 1.76f, 0, 1.49f, 0.15f, 0.10f, 3.0f, grd); }
+            ry = y + 0.34f;
+        } else veh_body(x, y, z, a, 0, 0, 0.0f, 1.30f, 0.20f, 3.0f, bal);
+        for (int i = 0; i < 7; i++) veh_body(x, ry, z, a, 0, -2.5f + i * 0.8333f, 0.06f, 0.95f, 0.22f, 0.17f, slp);       // sleepers (chunky: the DS w-buffer drops very thin boxes)
+        for (int sx = -1; sx <= 1; sx += 2) veh_body(x, ry, z, a, sx * 0.56f, 0, 0.10f, 0.075f, 0.34f, 3.0f, stl);   // rails
+    } else if (t == 2) {                                   // wagon: frame, body, roof, bogies, buffers
+        veh_body(x, y, z, a, 0, 0, 0.10f, 1.15f, 0.18f, 2.70f, dks);
+        veh_body(x, y, z, a, 0, 0, 0.28f, 1.18f, 1.32f, 2.60f, RGB15(8, 10, 8) | BIT(15));
+        veh_body(x, y, z, a, 0, 0, 1.60f, 1.22f, 0.12f, 2.64f, RGB15(6, 8, 7) | BIT(15));
+        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.85f, 0.0f, 0.14f, 0.36f, 0.34f, dks);
+        veh_body(x, y, z, a, 0, -2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks); veh_body(x, y, z, a, 0, 2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks);
+    } else {                                               // locomotive: frame, hood, cab, roof, funnel, buffer beam, bogies
+        veh_body(x, y, z, a, 0, 0, 0.10f, 1.18f, 0.20f, 2.85f, dks);
+        veh_body(x, y, z, a, 0, 0.75f, 0.30f, 1.10f, 1.15f, 1.75f, RGB15(6, 8, 8) | BIT(15));
+        veh_body(x, y, z, a, 0, -1.70f, 0.30f, 1.14f, 1.95f, 0.95f, RGB15(8, 10, 10) | BIT(15));
+        veh_body(x, y, z, a, 0, -1.70f, 2.25f, 1.20f, 0.10f, 1.05f, RGB15(4, 5, 5) | BIT(15));
+        veh_body(x, y, z, a, 0, 0.55f, 1.45f, 0.16f, 0.42f, 0.16f, dks);
+        veh_body(x, y, z, a, 0, 2.90f, 0.52f, 0.32f, 0.34f, 0.08f, stl);
+        veh_body(x, y, z, a, 0, 2.86f, 0.26f, 0.98f, 0.26f, 0.06f, dks);
+        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.95f, 0.0f, 14 * 0.01f, 0.34f, 0.36f, dks);
+    }
+}
+static void veh_step(void)
+{
+    if (mode != M_RHOD || state != ST_PLAY || rhod_pause || inv.open || rhod_cut_t > 0) return;
+    u32 kh = keysHeld(); int hint;
+    { touchPosition ht; touchRead(&ht); hint = ((rhod_kdown & KEY_TOUCH) != 0) && ht.px >= 58 && ht.px <= 198 && ht.py >= 140 && ht.py <= 163; }
+    veh_near = -1;
+    if (!veh_in) {
+        veh_eye = 0;
+        for (int v = 0; v < veh_n; v++) { float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz < 3.6f * 3.6f) { veh_near = v; break; } }
+        if (veh_near >= 0 && (((rhod_kdown & KEY_A) != 0) || hint)) {
+            int v = veh_near; veh_in = v + 1; veh_spd = 0; veh_eye = vh_t[v] == 0 ? 0.24f : vh_t[v] == 1 ? -0.07f : vh_t[v] == 3 ? 0.62f : -0.32f;
+            px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1; yaw = vh_yaw[v]; say(veh_name[vh_t[v]]); sfx_blip(1200, 1);
+        }
+        return;
+    }
+    int v = veh_in - 1; if (v < 0 || v >= veh_n) { veh_in = 0; veh_eye = 0; return; }
+    int ty = vh_t[v]; float dt = 1.0f / 60.0f, half = H->half / 8.0f;
+    veh_eye = ty == 0 ? 0.24f : ty == 1 ? -0.07f : ty == 3 ? 0.62f : -0.32f;
+    if (((rhod_kdown & KEY_B) != 0) || hint) {            // get out at a free spot beside the vehicle
+        float fx = vh_x[v] + cosf(yaw) * 1.9f, fz = vh_z[v] + sinf(yaw) * 1.9f; rhod_free_spot(&fx, &fz, 0.2f);
+        if (ty == 1) vh_y[v] = floor_at(vh_x[v], vh_z[v], 0.3f, 1.0f);
+        veh_in = 0; veh_eye = 0; veh_spd = 0; px = fx; pz = fz; py = floor_at(fx, fz, 50.0f, 0.4f); vy = 0; onground = 1; say("ON FOOT"); sfx_blip(800, 0); return;
+    }
+    float steer = ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f);
+    if (ty == 0 || ty == 2 || ty == 3) {                   // wheels, hull or hooves: accelerate, reverse, steer; the boat needs water, the horse avoids it
+        int wet = ty == 2 ? veh_on_water(vh_x[v], vh_z[v]) : ty == 3 ? !veh_on_water(vh_x[v], vh_z[v]) : 1;
+        float mx = ty == 0 ? 6.4f : ty == 2 ? 4.6f : 11.2f, acc = ty == 0 ? 0.11f : ty == 2 ? 0.08f : 0.22f;
+        if (wet && (kh & KEY_UP)) veh_spd += acc; else if (wet && (kh & KEY_DOWN)) veh_spd -= acc * (veh_spd > 0 ? 1.6f : 0.7f);
+        else veh_spd *= wet ? 0.95f : 0.86f;
+        if (veh_spd > mx) veh_spd = mx; if (veh_spd < -(mx * 0.4f)) veh_spd = -(mx * 0.4f);
+        yaw += steer * (ty == 3 ? 0.034f : 0.026f) * (veh_spd < 0 ? -1.0f : 1.0f) * (0.35f + 0.65f * fabsf(veh_spd) / mx);
+        float nx = vh_x[v] + sinf(yaw) * veh_spd * dt, nz = vh_z[v] - cosf(yaw) * veh_spd * dt;
+        if (nx > half - 2) nx = half - 2; if (nx < -half + 2) nx = -half + 2; if (nz > half - 2) nz = half - 2; if (nz < -half + 2) nz = -half + 2;
+        if (!blocked(nx, nz, vh_y[v] + 0.45f, 1.3f, ty == 0 ? 1.0f : ty == 3 ? 0.7f : 0.95f)) { vh_x[v] = nx; vh_z[v] = nz; } else veh_spd = -veh_spd * 0.25f;
+        if (ty == 0 || ty == 3) vh_y[v] = floor_at(vh_x[v], vh_z[v], vh_y[v] + 0.45f, 0.7f); else vh_y[v] = 0.14f;
+    } else {                                               // Alouette: hover forward, UP/DOWN for altitude
+        float g0 = floor_at(vh_x[v], vh_z[v], 0.30f, 0.9f), alt = vh_y[v] - g0;
+        yaw += steer * 0.024f;
+        if ((kh & KEY_UP) && alt < 11.5f) alt += 0.09f; if ((kh & KEY_DOWN) && alt > 0.9f) alt -= 0.09f;
+        if (alt > 0.95f) veh_spd += 0.06f; else veh_spd = 0; if (veh_spd > 3.4f) veh_spd = 3.4f;
+        float nx = vh_x[v] + sinf(yaw) * veh_spd * dt, nz = vh_z[v] - cosf(yaw) * veh_spd * dt;
+        if (nx > half - 2) nx = half - 2; if (nx < -half + 2) nx = -half + 2; if (nz > half - 2) nz = half - 2; if (nz < -half + 2) nz = -half + 2;
+        float ng = floor_at(nx, nz, 0.30f, 0.9f), na = alt < 0.9f ? 0.9f : alt;
+        if (na > 4.8f || !blocked(nx, nz, ng + na, 1.4f, 1.3f)) { vh_x[v] = nx; vh_z[v] = nz; vh_y[v] = ng + na; } else veh_spd = 0;
+    }
+    vh_yaw[v] = yaw; px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1;
 }
 static int rhod_wrapw(const char *s, int cols, char out[][31], int maxl)
 {
@@ -1262,12 +1409,15 @@ static void rhod_hud(void)
         for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->y1 <= 0.3f) continue; float bx0 = (c->x0 - px) * k, bx1 = (c->x1 - px) * k, bz0 = (c->z0 - pz) * k, bz1 = (c->z1 - pz) * k; if (bx1 < -rr || bx0 > rr || bz1 < -rr || bz0 > rr) continue; mapclip(cx, cy, rr - 1, cx + (int)bx0, cy + (int)bz0, cx + (int)bx1, cy + (int)bz1, c->y1 > 2.0f ? RGB15(6, 13, 7) | BIT(15) : RGB15(9, 17, 9) | BIT(15)); }
         for (int i = 0; i < rhod_nobj; i++) { const RhO *oo = rhod_o(i); if (!oo) continue; float dx = oo->x / 8.0f - px, dz = oo->z / 8.0f - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ox = cx + (int)(dx * k), oz = cy + (int)(dz * k); u16 c = i < rhod_obj ? gr : i == rhod_obj ? (((frames >> 4) & 1) ? gold : wh) : dim; rect(ox - 1, oz - 1, 3, 3, c); }
         for (int i = 0; i < npk; i++) if (!pk[i].taken) { float dx = pk[i].x - px, dz = pk[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; rect(cx + (int)(dx * k), cy + (int)(dz * k), 2, 2, pk[i].type == 5 ? bgrn : RGB15(8, 18, 30) | BIT(15)); }
+        for (int v = 0; v < veh_n; v++) if (veh_in != v + 1) { float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ox = cx + (int)(dx * k), oz = cy + (int)(dz * k); hframe(ox - 2, oz - 2, 5, 5, RGB15(12, 28, 30) | BIT(15)); }
         for (int i = 0; i < nen; i++) if (en[i].alive) { float dx = en[i].x - px, dz = en[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ex = cx + (int)(dx * k), ez = cy + (int)(dz * k); rect(ex - 1, ez - 1, en[i].st ? 3 : 2, en[i].st ? 3 : 2, en[i].st ? RGB15(31, 7, 7) | BIT(15) : RGB15(18, 6, 6) | BIT(15)); }
         rect(cx - 1, cy - 1, 3, 3, wh); for (int i = 1; i < 6; i++) px2(cx + (int)(sinf(yaw) * i), cy - (int)(cosf(yaw) * i), i > 3 ? RGB15(18, 18, 16) | BIT(15) : wh); }
       // under the radar: state, score, the objective action or the last message
       { const char *st = rhod_stealth ? (alertN ? "ALERT" : "STEALTH") : (alertN ? "CONTACT" : "CLEAR"); u16 sc2 = alertN ? red : (rhod_stealth ? grn : gr);
         rect(94, 132, 4, 5, sc2); sfont(101, 132, st, sc2); }
-      if (o && (o->kind == 1 || o->kind == 2)) { int need = o->hold > 0 ? o->hold * 6 : 60; float rr = o->radius / 8.0f + 0.5f; float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; int near = dx * dx + dz * dz <= rr * rr;
+      if (state == ST_PLAY && veh_in) { int vt = vh_t[veh_in - 1]; rect(62, 142, 132, 18, RGB15(4, 7, 4) | BIT(15)); hframe(62, 142, 132, 18, ((frames >> 4) & 1) ? gold : bgrn); sprintf(b, "%s  B: %s", veh_name[vt], vt == 3 ? "DISMOUNT" : "EXIT"); sfont(62 + (132 - swidth(b)) / 2, 148, b, gold); }
+      else if (state == ST_PLAY && veh_near >= 0) { int vt = vh_t[veh_near]; rect(62, 142, 132, 18, RGB15(4, 7, 4) | BIT(15)); hframe(62, 142, 132, 18, ((frames >> 4) & 1) ? gold : bgrn); sprintf(b, vt == 3 ? "A: MOUNT  HORSE" : "A: DRIVE  %s", veh_name[vt]); sfont(62 + (132 - swidth(b)) / 2, 148, b, bgrn); }
+      else if (o && (o->kind == 1 || o->kind == 2)) { int need = o->hold > 0 ? o->hold * 6 : 60; float rr = o->radius / 8.0f + 0.5f; float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; int near = dx * dx + dz * dz <= rr * rr;
         sfont(66, 144, near ? (o->kind == 1 ? "HOLD B: PLANT" : "HOLD B: MARK") : "MOVE TO MARKER", near && rhod_hold ? gold : gr); bar(66, 154, 60, rhod_hold, need, gold); }
       else if (msgt > 0) { char mb[40]; int k = 0; for (; k < 40 && msg[k]; k++) mb[k] = msg[k]; while (k > 0 && mb[k - 1] == ' ') k--; mb[k] = 0; sfont(66, 146, mb, gold); }
       // zone 4: context bar with an aircraft icon; greyed with no strikes, lit and pulsing when ready, orange when inbound
@@ -1404,7 +1554,7 @@ static void render(void)
         glEnd(); glEnable(GL_FOG);
     }
     int hide = (mode == M_RHOD && state != ST_PLAY) || (mode == M_RHOD && rhod_cut_t > 0);
-    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE, ez = pz;
+    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE + (mode == M_RHOD ? veh_eye : 0.0f), ez = pz;
     float fx = sy * cp, fy = sp, fz = -cy * cp;
     if (tp) { ex -= fx * 4.2f; ey -= fy * 4.2f - 0.6f; ez -= fz * 4.2f; ex += cy * 0.7f; ez += sy * 0.7f; if (ey < 0.3f) ey = 0.3f; }   // over the shoulder
     if (mode == M_RHOD && rhod_cut_t > 0) {                      // scripted camera: sweep around the beat point or pull up from the LZ
@@ -1521,6 +1671,8 @@ static void render(void)
         u16 shc = RGB15(3, 2, 1) | BIT(15);
         for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 80 * 80) continue; float sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f; blob_shadow(n->x, n->y + 0.035f, n->z, 0.52f * sc, shc); }
         for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; blob_shadow(k->x, 0.035f, k->z, 0.34f, shc); }
+        for (int v = 0; v < veh_n; v++) blob_shadow(vh_x[v], vh_y[v] + 0.05f, vh_z[v], vh_t[v] == 0 ? 1.85f : vh_t[v] == 3 ? 1.05f : 1.7f, shc);
+        for (int r = 0; r < rail_n; r++) if (rl_t[r] >= 2) blob_shadow(rl_x[r], rl_y[r] + 0.05f, rl_z[r], 3.0f, shc);
         glEnd(); glEnable(GL_TEXTURE_2D);
     }
     glBegin(GL_QUADS);
@@ -1528,6 +1680,7 @@ static void render(void)
     for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
     for (int i = 0; i < ne0; i++) if (E0[i].type == 8) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
     if (tp) person(px, py, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0);
+    if (mode == M_RHOD) { for (int r = 0; r < rail_n; r++) { float dx = rl_x[r] - px, dz = rl_z[r] - pz; if (dx * dx + dz * dz > 95 * 95) continue; rail_draw(r); } for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 80 * 80) continue; veh_draw(v); } }
     if (mode != M_SAND && (H->ex || H->ez)) { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
     if (mode == M_RHOD) for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) { float k = rhod_hitk[e] / 9.0f, rr = rhod_hitc[e] ? 0.06f + 0.07f * (1 - k) : 0.10f + 0.26f * (1 - k), hh = rhod_hitc[e] ? rr : 0.16f + 0.36f * (1 - k);
         u16 pc = rhod_hitc[e] ? RGB15(31, 28, 12) | BIT(15) : RGB15(23, 17, 11) | BIT(15); float x = rhod_hitx[e], y = rhod_hity[e] + hh * 0.5f, z = rhod_hitz[e]; float xl = x - cy * rr, zl = z - sy * rr, xr = x + cy * rr, zr = z + sy * rr;
@@ -1624,7 +1777,7 @@ int main(int argc, char **argv)
             else {
                 if (rhod_kdown & KEY_START) { rhod_pause = !rhod_pause; rhod_pause_sel = 0; rhod_remap = 0; sfx_blip(rhod_pause ? 800 : 900, 0); }
                 else if (rhod_pause) rhod_pause_step();
-                else { step_player(); if (!state && !inv.open) { if (!(mode == M_RHOD && rhod_cut_t > 0)) step_enemies(); rhod_update(); } }
+                else { step_player(); if (!state && !inv.open) { if (mode == M_RHOD) veh_step(); if (!(mode == M_RHOD && rhod_cut_t > 0)) step_enemies(); rhod_update(); } }
             }
             rhod_hud();
         } else { step_player(); if (!state && !inv.open) step_enemies(); hud_bottom(); }   // the bag pauses the fight, not just the player

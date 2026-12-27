@@ -64,6 +64,12 @@
             if (e.type >= 0 && e.type <= 3) { const c = (enemies[e.type] && enemies[e.type].col) || [104, 112, 74]; addBox(x - 0.26, y, z - 0.26, x + 0.26, y + 1.72, z + 0.26, c, [196, 166, 132]); addBox(x - 0.15, y + 1.72, z - 0.15, x + 0.15, y + 2.0, z + 0.15, [196, 166, 132], [210, 180, 146]); }
             else if (e.type === 5) addBox(x - 0.28, y + 0.25, z - 0.28, x + 0.28, y + 0.85, z + 0.28, [56, 196, 86], [120, 240, 140]);
             else if (e.type === 6) addBox(x - 0.3, y + 0.2, z - 0.3, x + 0.3, y + 0.8, z + 0.3, [66, 126, 216], [130, 184, 250]);
+            else if (e.type === 8) { addBox(x - 0.9, y + 0.5, z - 1.9, x + 0.9, y + 1.1, z + 1.9, [86, 104, 58], [104, 124, 70]); addBox(x - 0.8, y + 1.1, z - 1.3, x + 0.8, y + 1.6, z + 0.6, [78, 96, 52], [104, 124, 70]); }
+            else if (e.type === 9) { addBox(x - 0.65, y + 0.5, z - 1.2, x + 0.65, y + 1.6, z + 1.4, [86, 104, 58], [104, 124, 70]); addBox(x - 0.12, y + 1.1, z - 4.5, x + 0.12, y + 1.3, z - 1.2, [78, 96, 52], [104, 124, 70]); addBox(x - 2.0, y + 1.72, z - 0.1, x + 2.0, y + 1.78, z + 0.1, [40, 44, 36], [40, 44, 36]); }
+            else if (e.type === 10) addBox(x - 0.65, y + 0.05, z - 2.2, x + 0.65, y + 0.5, z + 2.4, [54, 78, 96], [70, 98, 118]);
+            else if (e.type === 11) { addBox(x - 0.3, y + 0.9, z - 0.9, x + 0.3, y + 1.4, z + 0.9, [124, 78, 44], [140, 96, 60]); addBox(x - 0.2, y + 1.44, z - 0.2, x + 0.2, y + 2.24, z + 0.2, [96, 116, 64], [196, 166, 132]); }
+            else if (e.type === 12 || e.type === 13) addBox(x - 1.2, y, z - 3, x + 1.2, y + (e.type === 13 ? 0.4 : 0.12), z + 3, [92, 86, 78], [120, 124, 128]);
+            else if (e.type === 14 || e.type === 15) addBox(x - 1.2, y + 0.1, z - 2.7, x + 1.2, y + (e.type === 15 ? 2.2 : 1.6), z + 2.7, e.type === 15 ? [48, 56, 58] : [64, 74, 62], [72, 82, 70]);
         }
         const curO = cam.obj != null ? cam.obj : 0;
         (m.objs || []).forEach((o, i) => {
@@ -214,7 +220,7 @@
         function paintTools() {
             tools.innerHTML = ''; pal.innerHTML = '';
             tools.append(el('button', { class: 'mini' + (!RV.tool ? ' on' : ''), onclick: () => { RV.tool = ''; paintTools(); } }, '🔍 Select / drag'), el('button', { class: 'mini' + (RV.tool === 'erase' ? ' on' : ''), onclick: () => { RV.tool = 'erase'; paintTools(); } }, '🧹 Erase'));
-            r.PALETTE.forEach(p => { const kindCol = p.kind === 'enemy' ? '🔴 ' : p.kind === 'pickup' ? '🟢 ' : p.kind === 'terrain' ? '🟦 ' : '🟫 '; pal.append(el('button', { class: 'mini' + (RV.tool === p.id ? ' on' : ''), title: 'Click the map to place: ' + p.name, onclick: () => { RV.tool = p.id; paintTools(); } }, kindCol + p.name)); });
+            r.PALETTE.forEach(p => { const kindCol = p.kind === 'enemy' ? '🔴 ' : p.kind === 'pickup' ? '🟢 ' : p.kind === 'vehicle' ? '🟨 ' : p.kind === 'terrain' ? '🟦 ' : '🟫 '; pal.append(el('button', { class: 'mini' + (RV.tool === p.id ? ' on' : ''), title: 'Click the map to place: ' + p.name, onclick: () => { RV.tool = p.id; paintTools(); } }, kindCol + p.name)); });
             pal.append(el('span', { class: 'hint' }, 'Selected tool is reused for each click; right-click erases.'));
         }
         paintTools();
@@ -248,6 +254,8 @@
                 const x = MX(e.x), z = MZ(e.z), sel = RV.sel && RV.sel.kind === 'ent' && RV.sel.i === i;
                 if (e.type >= 0 && e.type <= 3) { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(x, z, 3.4, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.font = '8px monospace'; g.fillText(String(e.type + 1), x - 2.5, z - 4); }
                 else if (e.type === 5) { g.fillStyle = '#22c55e'; g.fillRect(x - 3, z - 3, 6, 6); }
+                else if (e.type >= 8 && e.type <= 11) { g.fillStyle = '#eab308'; g.fillRect(x - 4, z - 4, 8, 8); g.fillStyle = '#111'; g.font = '7px monospace'; g.fillText(e.type === 8 ? 'R' : e.type === 9 ? 'A' : e.type === 10 ? 'B' : 'H', x - 2.5, z + 2.5); }
+                else if (e.type >= 12 && e.type <= 15) { g.fillStyle = e.type <= 13 ? '#cbd5e1' : '#94a3b8'; g.fillRect(x - 2, z - 2, 4, 4); }
                 else { g.fillStyle = '#3b82f6'; g.fillRect(x - 3, z - 3, 6, 6); }
                 if (sel) { g.strokeStyle = '#ffd34d'; g.lineWidth = 2; g.beginPath(); g.arc(x, z, 7, 0, Math.PI * 2); g.stroke(); }
             });
@@ -279,7 +287,7 @@
                 if (clamp(wx, -60, 60) !== wx || clamp(wz, -60, 60) !== wz) return notify('Place inside the 60 m map.');
                 pushUndo();
                 if (item.enemy != null) { m.ents.push({ type: item.enemy, x: wx, z: wz, y: 0, flags: 0 }); RV.sel = { kind: 'ent', i: m.ents.length - 1, mi: RV.mi }; }
-                else if (item.pickup != null) { m.ents.push({ type: item.pickup, x: wx, z: wz, y: 0, flags: 0 }); RV.sel = { kind: 'ent', i: m.ents.length - 1, mi: RV.mi }; }
+                else if (item.pickup != null || item.vehicle != null || item.ent != null) { m.ents.push({ type: item.ent != null ? item.ent : item.vehicle != null ? item.vehicle : item.pickup, x: wx, z: wz, y: 0, flags: 0 }); RV.sel = { kind: 'ent', i: m.ents.length - 1, mi: RV.mi }; }
                 else { const made = item.make(wx, wz) || []; made.forEach(b => m.boxes.push({ x0: b.x0, y0: b.y0, z0: b.z0, x1: b.x1, y1: b.y1, z1: b.z1, col: (b.col || [150, 120, 90]).slice(), top: (b.top || b.col || [150, 120, 90]).slice() })); RV.sel = { kind: 'box', i: m.boxes.length - 1, mi: RV.mi }; }
                 commit(); refresh(); drawSel(); return;
             }
@@ -318,10 +326,10 @@
             }
             if (s.kind === 'ent') {
                 const e = m.ents[s.i]; if (!e) { RV.sel = null; return drawSel(); }
-                const opts = D.enemies.map((en, i) => [i, 'Enemy: ' + en.name]).concat([[5, 'Health pack'], [6, 'Ammo box']]);
+                const opts = D.enemies.map((en, i) => [i, 'Enemy: ' + en.name]).concat([[5, 'Health pack'], [6, 'Ammo box'], [8, 'Vehicle: Land Rover'], [9, 'Vehicle: Alouette III'], [10, 'Vehicle: River boat'], [11, 'Horse (mounted trooper)'], [12, 'Railway track 6 m'], [13, 'Railway bridge 6 m'], [14, 'Train wagon'], [15, 'Locomotive']]);
                 selBox.append(el('div', { class: 'row' }, el('b', {}, 'Entity ' + (s.i + 1) + ' of ' + m.ents.length)),
                     dd('Type', el('select', { onchange: ev => { e.type = +ev.target.value; commit(); refresh(); drawSel(); } }, ...opts.map(([v, n]) => el('option', Object.assign({ value: v }, e.type === v ? { selected: '' } : {}), n)))),
-                    dd('X', nf(e, 'x', -61, 61)), dd('Z', nf(e, 'z', -61, 61)), dd('Y', nf(e, 'y', 0, 6, 0.1)), dd('Flags', el('input', { type: 'number', value: e.flags || 0, min: 0, max: 255, style: 'width:56px', title: 'bit 1: starts alert', oninput: ev => { e.flags = clamp(+ev.target.value || 0, 0, 255); commit(); refresh(); } })), delB);
+                    dd('X', nf(e, 'x', -61, 61)), dd('Z', nf(e, 'z', -61, 61)), dd('Y', nf(e, 'y', 0, 6, 0.1)), dd('Flags', el('input', { type: 'number', value: e.flags || 0, min: 0, max: 255, style: 'width:56px', title: 'enemy: bit 1 starts alert; vehicle, horse, rail, train: heading 0-255 (0 = north, clockwise)', oninput: ev => { e.flags = clamp(+ev.target.value || 0, 0, 255); commit(); refresh(); } })), delB);
                 if (e.type >= 0 && e.type <= 3) {
                     const ni = (key, min, max, title) => dd(title || key.toUpperCase(), el('input', { type: 'number', value: e[key] == null ? 0 : e[key], min, max, step: 0.5, style: 'width:62px', oninput: ev => { const v = +ev.target.value; if (Number.isFinite(v)) { e[key] = clamp(v, min, max); commit(); refresh(); } } }));
                     e.role = [0, 1, 2].includes(e.role) ? e.role : 0; e.squad = Number.isInteger(e.squad) ? clamp(e.squad, 0, 3) : 0;

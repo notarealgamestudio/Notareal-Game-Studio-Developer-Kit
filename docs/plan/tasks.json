@@ -4578,6 +4578,17 @@
    "status": "done",
    "updated": "2026-12-27",
    "notes": "Done (m13 pending). Title and mission art edited so Rhodesian troops are white soldiers (15 of 16 pictures; OP SNOOP card m13 stayed old after repeated image-service busy errors). build_rhodesia_symbols.py computes the visible 4:3 frame (visible_box) and places flag/badge/strip/ribbon inside it; mission ribbon 108x54. ST_TITLE bottom HUD rebuilt: banner with flag/title/shield, 3 x 5 operation plate grid with padlock glyphs, mini-map dossier, DEPLOY button; rhod_title_step touch mapping updated. Engine ROM rebuilt, campaign ROM 1,345,136 B md5 7b9f50848607e56807070294a05a707f, block 928,704 B; editor bundle + launcher rebuilt; test_build_stamp 14/14, test_rhodesia 43/43, test_kit 50/50. Emulator: new title art + panel, OP NEUTRON loading card. NOT VERIFIED: other 14 cards on emulator (contact sheet viewed), touch on new grid, handheld, sound."
+  },
+  {
+   "id": "WP-7.182",
+   "area": "Battle for Rhodesia: cinematic mission insert, medals/difficulty/records, grenades and combat feedback",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "Missions started straight from the loading card with no cinematic; debrief had no rating; progress, difficulty and best scores were not saved; no grenades, screen shake or switch delay in combat.",
+   "status": "done",
+   "updated": "2026-12-27",
+   "notes": "Done. ST_INTRO cinematic insert after the loading card: mission loaded via rhod_setup, high wide camera glides down to the player eyes over the real map, letterbox bars, bottom title card with typed COMMAND // RADIO opening line, objectives/hostiles, difficulty, hints, skip, progress bar; A/B/START/touch skips. Fixed red HP pips drawn in non-play states (else if (!hide)). Debrief: BRONZE/SILVER/GOLD medal from par time (objectives x50 + 40 s) and accuracy >= 50%, medal disc, NEW BEST!/BEST, clipped footer lines shortened. Profile <rom>.prof (RPF1, 53 B) stores difficulty, unlocked count, best score and medal per mission; title shows cleared missions in gold, BEST line, DIFF label with SELECT/tap cycling RECRUIT/REGULAR/VETERAN; difficulty scales damage, enemy accuracy and score. Grenades: enemies throw up to 4 (fuse 95, slide toward player, blinking box, GRENADE! HUD flash, player blast damage, cooldown 150-420); screen shake on fire/damage/blasts; 12-frame weapon raise delay. Engine + campaign rebuilt (1,350,256 B, md5 e9ff35cab399b743d3268b737441bd17, block 928,704 B); editor + launcher rebuilt; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_scope 1832, test_tasks 36, test_knowledge 41. Emulator: insert start/end, play, test-ROM debrief with MEDAL SILVER. NOT VERIFIED: grenade throw/explosion capture, profile save on flashcard, difficulty cycling visually, m13 card still old, handheld, sound."
   }
  ]
 }

@@ -5,3 +5,9 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 01-04 are the shipped campaign: title, OP NEUTRON loading card, play. For 03 and 04 a test ROM moved the OP NEUTRON spawn 2.5 m from an enemy and made the R1 rifle the first weapon, so the enemy sprite and R1 viewmodel show clearly (the shipped mission starts with the AM-180 in slot 1 at the normal spawn).
 - 05-08 come from a test ROM that reordered the campaign so OP GRIFFIN is mission 1 (missions unlock in order), showing its loading card, the MAG viewmodel in play, aim and firing.
 - 09-10 are the shipped pause menu and the CONTROLS remap screen from the shipped ROM.
+
+## Added with WP-7.182
+
+- 11_intro_op_neutron.png: the new cinematic insert after the loading card (3D flyover of the real mission map with letterbox bars; bottom screen shows the mission title, the commando radio line typed out, difficulty, controls, skip and progress).
+- 12_intro_descent.png: the same insert near its end, after the camera has glided down to eye level.
+- 13_debrief_medal.png: the new debrief from a test ROM whose only objective completed at the spawn, showing MEDAL SILVER, NEW BEST! and the medal disc (test ROM data; not the shipping mission flow).

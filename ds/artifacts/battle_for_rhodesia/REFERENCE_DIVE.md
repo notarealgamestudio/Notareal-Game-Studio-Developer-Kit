@@ -135,3 +135,31 @@ Accuracy limits to state plainly: the pictures are stylised illustrations, not p
 Figure-held weapons and the Ruya helicopter are approximate; some figures carry small
 shoulder patches the prompts did not ask for. The flag, badge and unit strip are original
 vector-style drawings from the descriptions in section 3, and the framing note still stands.
+
+## 7. Adopted from the dive: cinematic flow and replay value (2026-12-27, WP-7.182)
+
+Call of Duty: MW3 Defiance DS tells its story with pre-rendered briefing/loading art, radio
+dialogue and scripted camera moments between fights; C.O.R.E. is an intense corridor FPS with
+touch controls. Built into the world3d campaign engine from that study:
+
+- **ST_INTRO cinematic insert:** after the loading card the engine loads the mission, shows a
+  wide high camera over the real map (enemies, huts and pickups included), glides it down into
+  the player's eyes with smoothstep easing (~3.5 s), draws black letterbox bars with camera-space
+  overlay quads, and runs a bottom-screen title card: operation code and name, place and date,
+  "COMMAND // RADIO" with the opening script beat typed out, objective and hostile counts,
+  difficulty, control hints, "A/START: SKIP" and a progress bar. A, B, START or touch skips.
+- **Debrief medals and records:** wins are rated BRONZE/SILVER/GOLD (par time = objectives x 50 s
+  + 40 s; GOLD = par time and >= 50% accuracy, SILVER = one, BRONZE = neither), drawn with a
+  medal disc; the debrief shows NEW BEST! or the stored best. A 53-byte profile file
+  `<rom>.prof` (magic RPF1) stores difficulty, unlocked mission count and per-mission best score
+  and medal; the title grid shows cleared missions in gold and "BEST <score> <medal>" for the
+  selected mission.
+- **Difficulty:** RECRUIT / REGULAR / VETERAN chosen with SELECT or by tapping the DIFF label
+  on the title; scales damage taken (x0.6 / x1.0 / x1.5), enemy hit chance (-0.10 / 0 / +0.09)
+  and the final score (x0.8 / x1.0 / x1.25).
+- **Combat feedback (C.O.R.E.-style intensity):** alerted enemies throw grenades (max 4 live,
+  fuse 95 frames, slides toward the player, blinking charge box, "GRENADE!" HUD flash, radius
+  damage to the player, cooldown 150-420 frames by difficulty), screen shake on firing, damage
+  and blasts, and a weapon-switch raise delay (12 frames).
+- **Not built yet:** quick-time touch moments in the insert, more than one briefing picture per
+  mission, a comic-panel story screen, drivable vehicles and the unlockable archive.

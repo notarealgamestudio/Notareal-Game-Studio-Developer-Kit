@@ -4523,6 +4523,27 @@
    "owner": "freebuff",
    "updated": "2026-12-27",
    "notes": "2026-12-27 done. nrrhodesia.js: R.ROLES, R.autoAIEnt (nearest low box as cover, patrol line around post, leader every 4th, marksman every 5th, squads of two), R.applyDefaultAI in defaults and packer; validator for role/squad/coords; pack hdr[7]=enemy count + 16-byte RhA after scripts. main.c: En extended with patrol/cover/role/squad state; step_enemies rewritten: squad wake within 26 m, patrol route spawn->P1->P2 with 80-frame pauses, alerted cover movement / leader flank / marksman hold, accuracy tweaks for marksman and cover; rhod_free_spot snaps points out of boxes; first-contact beat wakes enemies within 28 m; RhA stride in rhod_m. editor_rhodesia.js: Enemy AI row (Role, Squad, Cover X/Z, Patrol 1/2 X/Z) and Auto buttons. Tests: test_rhodesia 33/33. Emulator run24: campaign boots, gameplay runs with AI data, R fire 60->58, radio box and radar dots visible. NOT VERIFIED: patrol motion, cover runs, flanking and squad wake were not observed over time or driven to first contact in the emulator; studio rows not clicked in a browser."
+  },
+  {
+   "id": "WP-7.179",
+   "phase": 7,
+   "title": "Battle for Rhodesia: 15-mission campaign, expanded mission script system, deeper enemy AI and squads, control remap menu with touch verification",
+   "start_from": [
+    "ds/engine/world3d/source/main.c",
+    "ds/kit/nrrhodesia.js",
+    "ds/editor/editor_rhodesia.js",
+    "ds/tests/test_rhodesia.js"
+   ],
+   "deliverable": "15 missions (10 new op maps), mission cap 15 in engine/kit/title list, script triggers timer/kills/all-objectives and actions alert/airstrike/resupply plus close camera, better AI (last-known-position search, hurt wakes squad, leader promotion, marksman fallback, alternating flank, patrol scan), pause Controls remap screen saving to remap file, studio remap selects, touch USE hold, tests and emulator checks",
+   "done_when": "ROM builds and boots; tests pass; editor bundle rebuilt; touch and actions checked in emulator; docs updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.178"
+   ],
+   "status": "in_progress",
+   "owner": "freebuff",
+   "updated": "2026-12-27",
+   "notes": "In progress."
   }
  ]
 }

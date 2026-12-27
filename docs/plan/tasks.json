@@ -4544,6 +4544,29 @@
    "owner": "freebuff",
    "updated": "2026-12-27",
    "notes": "Done. 15 missions (10 new op maps from opCamp helper, unique names/places, mission cap 15 in kit/engine/title 2-column list); script system 0-7 triggers (start, objective, reach, contact, extraction, timer, kills, all objectives) and 0-5 actions (radio, blast, end, alert all, air strike, resupply), cameras 0-3, default beats per mission; AI last-known-position search, squad wake on hurt, leader promotion, marksman fallback, alternating flank, patrol scan; controls remap menu (pause > Controls, swap on button reuse, X reset, .remap file, studio selects); single scanKeys per frame plus own edge sample fixed lost key-downs; touch reload/knife latched on held zone. Verified: test_rhodesia 41/41, ROM boots, title 15-mission list, touch FIRE, R fire, A reload refill 57->60, pause/remap swap and remapped fire (A and X), weapon switch via remapped key, touch KNIFE swing, first-contact script beat radio. NOT VERIFIED: default X weapon switch and right-column touch AIM/RELOAD in DeSmuME (emulator key/touch quirks; same code paths work through remapped key B and left column), timer/kills/all-done triggers, alert/airstrike/resupply actions, AI behaviours over time, remap file persistence across reboot, studio remap/script rows clicked in browser."
+  },
+  {
+   "id": "WP-7.180",
+   "phase": 7,
+   "title": "Battle for Rhodesia: pre-rendered art pack (16 DS-era screens, historically accurate Rhodesian forces, per-weapon viewmodels, enemy sprites, textures)",
+   "start_from": [
+    "ds/artifacts/battle_for_rhodesia/source_art",
+    "ds/tools/build_rhodesia_art.py",
+    "ds/tools/build_rhodesia_symbols.py",
+    "ds/engine/world3d/source/main.c",
+    "ds/kit/nrrhodesia.js",
+    "ds/editor/editor_rhodesia.js"
+   ],
+   "deliverable": "New pre-rendered art: title + 15 mission loading screens (256x192 8bpp), 4 enemy billboard sprites, 4 first-person weapon viewmodels (R1, MAG, AK-47, AM-180), 7 tileable textures; engine holds 16 art screens and 8 sprites and picks the weapon viewmodel by selected weapon; 1 MB NRG data window; kit defaults give each mission its own art screen; studio loading-art picker with live preview; docs, tests, ROM rebuild",
+   "done_when": "ROM builds and boots; test_rhodesia passes; editor bundle rebuilt; emulator shows title and mission art screens; docs updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.179"
+   ],
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-27",
+   "notes": ""
   }
  ]
 }

@@ -1,3 +1,11 @@
+## 2026-12-27 - Freebuff - lay-time arming dropped; pads set from standing dominoes; host test green; PSX image not built
+
+- **main.c:** place_domino no longer sets gad[].armed / dom_i / d->trick. New pad_has_domino() and update_pads() run every frame in update_run: gad[g].armed = a standing domino is in the pad cell (PAD_ALONG 150, PAD_SIDE 230). Firing stays in update_chain via trick_at(d). SE_LAY only.
+- **domino2_host_dump.c:** the cutscene-target check uses trick_at(&dom[cut_link]) == idx[1] instead of dom[cut_link].trick.
+- **Check:** node ds/tests/test_domino2.js -> 388 pass, 0 fail.
+- **PSX image:** could not build. The VM has no PSn00bSDK (it carries the mipsel toolchain and mkpsxiso); the GitHub release list came back empty from this VM. cmake 4.5.2 and ninja were installed in /tmp/venv. Build assets are present in games_source/mr_domino_2_psx/build_assets_local (65 files).
+- **Original trigger:** still not confirmed. NOT VERIFIED.
+
 ## 2026-12-27 - Freebuff - cell-rule rework done; FAST bot bug found and fixed; host test fully green (388 pass, 0 fail)
 
 - **FAST bot bug (found with a frame trace on Quick Mart):** the SPACING check in update_run compared the walker's point on his lane (plat) with the last domino's point on the rail (plat + 100). The 100-unit side gap alone is more than SPACING 60, so at FAST the bot laid a domino EVERY frame: 90 dominoes by frame 200, supply 0, only one pad armed. At SLOW the same bug laid fewer per frame, so the bot just got round.

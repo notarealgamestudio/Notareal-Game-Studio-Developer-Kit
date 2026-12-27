@@ -742,11 +742,8 @@ static void place_domino(void) {
     int rl = rail_lat(plat);
     track_pos(ps, rl, &x, &z, &a);
     d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
-    for (int g = 0; g < cp->ngad; g++) if (!gad[g].armed && !gad[g].fired && gad[g].route == route) {
-        int ds = sdiff_r(route, ps, gad[g].s), dl = rl - gad[g].lat;
-        if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", gad[g].name); say(b, 70); }
-    }
-    ndom++; supply--; se_play(d->trick >= 0 ? SE_ARM : SE_LAY);
+    /* no arming at lay time: a pad is "set" only while a standing domino is in its cell (see update_pads) */
+    ndom++; supply--; se_play(SE_LAY);
 }
 /* the pad under a domino: the pad cell is the pad's own cell, and the domino on the rail one column beside the
  * lane is within one cell along the course and about one cell beside the rail. */
@@ -756,6 +753,20 @@ static int trick_at(const dom_t *d) {
         if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) return g;
     }
     return -1;
+}
+/* a standing domino in the pad's cell: the pad shows as set.  It is not a lay-time flag: it is read from the
+ * standing dominoes every frame, so a pad whose domino is gone is open again. */
+static int pad_has_domino(const gad_t *g) {
+    for (int i = 0; i < ndom; i++) {
+        const dom_t *d = &dom[i];
+        if (d->state != 0 || d->route != g->route) continue;
+        int ds = sdiff_r(g->route, d->s, g->s), dl = d->lat - g->lat;
+        if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) return 1;
+    }
+    return 0;
+}
+static void update_pads(void) {
+    for (int g = 0; g < cp->ngad; g++) gad[g].armed = gad[g].fired ? 0 : pad_has_domino(&gad[g]);
 }
 /* character unlocks, as in the original: Bruce for beating the game, Pierre for County on every stage + beating it,
  * D-M-?0 for U.S. on every stage + beating it (deep dive §3). */
@@ -1060,6 +1071,7 @@ static void update_run(void) {
     }
     if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; say("GAME OVER", 120); se_play(SE_FAIL); return; }
     if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
+    update_pads();
     /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
     if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + L) {
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;

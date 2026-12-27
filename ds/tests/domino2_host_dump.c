@@ -660,7 +660,7 @@ int main(int argc, char **argv) {
                 chk(chain_on, "the lap bump starts the chain");
                 f2 = 0; while (f2 < 400 && state != ST_CUT) { step(0, 1); f2++; }
                 chk(state == ST_CUT && cut_g == idx[0] && cut_t < 30, "the first falling domino fires its trick and its cutscene starts");
-                chk(cut_link >= 0 && cut_link < ndom && dom[cut_link].trick == idx[1] && dom[cut_link].state == 0,
+                chk(cut_link >= 0 && cut_link < ndom && trick_at(&dom[cut_link]) == idx[1] && dom[cut_link].state == 0,
                     "the trick cutscene targets the next standing domino on a flashing pad");
                 step(0, CUT_CUT - cut_t - 2);
                 chk(state == ST_CUT && cut_t >= CUT_CUT - 3 && cut_t < CUT_CUT, "the cutscene holds the chain until the cut point");

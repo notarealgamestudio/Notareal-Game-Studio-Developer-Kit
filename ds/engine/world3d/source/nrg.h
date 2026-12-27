@@ -4,7 +4,7 @@
 #pragma once
 #include <stdint.h>
 
-#define NRG_CAPACITY (64 * 1024)
+#define NRG_CAPACITY (512 * 1024)   // 512 KB: covers the C Squadron campaign with its pre-rendered art pack
 
 typedef struct { char id[4]; uint32_t off, size; } NrgSection;
 typedef struct {

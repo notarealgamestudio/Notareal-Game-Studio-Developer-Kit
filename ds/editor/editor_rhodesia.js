@@ -162,6 +162,7 @@
             el('div', { class: 'row' }, lab('Place', txtIn(m, 'place', 23, 180))),
             el('div', { class: 'row' }, lab('Date', txtIn(m, 'date', 15, 130)), lab('Stealth', el('input', { type: 'checkbox', checked: !!m.stealth, onchange: e => { m.stealth = e.target.checked; commit(); refresh(); } }))),
             el('div', { class: 'row' }, lab('Weapon 1', selIn(m.wp, 0, D.weapons.map((w, i) => [i, w.name]), v => +v)), lab('Weapon 2', selIn(m.wp, 1, D.weapons.map((w, i) => [i, w.name]), v => +v))),
+            el('div', { class: 'row' }, lab('Loading art', selIn(Object.assign(m, { art: m.art || 1 }), 'art', r.ART_NAMES.map((n, i) => [i, n]).slice(1), v => +v)), el('span', { class: 'hint' }, 'Pre-rendered picture shown on the top screen while this mission loads; 0 is the title picture.')),
             el('div', { class: 'row' }, lab('Airstrikes', numIn(m, 'airstrikes', 0, 9)), lab('Sky', colorIn(() => m.sky || [118, 154, 190], c => { m.sky = c; })), lab('Ground', colorIn(() => m.ground || [148, 126, 90], c => { m.ground = c; }))),
             el('div', { class: 'row' }, lab('Spawn X', numIn(m.spawn, 'x', -61, 61, 0.5)), lab('Z', numIn(m.spawn, 'z', -61, 61, 0.5)), lab('Yaw', numIn(m.spawn, 'yaw', -180, 180))),
             el('div', { class: 'row' }, lab('Exfil X', numIn(m.ex, 'x', -61, 61, 0.5)), lab('Z', numIn(m.ex, 'z', -61, 61, 0.5))),
@@ -279,7 +280,7 @@
             if (s.kind === 'box') {
                 const b = m.boxes[s.i]; if (!b) { RV.sel = null; return drawSel(); }
                 selBox.append(el('div', { class: 'row' }, el('b', {}, 'Box ' + (s.i + 1) + ' of ' + m.boxes.length)), dd('x0', nf(b, 'x0', -62, 62)), dd('y0', nf(b, 'y0', 0, 8, 0.1)), dd('z0', nf(b, 'z0', -62, 62)), dd('x1', nf(b, 'x1', -62, 62)), dd('y1', nf(b, 'y1', 0.05, 10, 0.1)), dd('z1', nf(b, 'z1', -62, 62)),
-                    dd('Colour', colorIn(() => b.col || [150, 120, 90], c => { b.col = c; })), dd('Top', colorIn(() => b.top || b.col || [150, 120, 90], c => { b.top = c; })), delB,
+                    dd('Texture', selIn(Object.assign(b, { tex: b.tex || 0 }), 'tex', r.TEX_NAMES.map((n, i) => [i, n]), v => +v)), dd('Colour', colorIn(() => b.col || [150, 120, 90], c => { b.col = c; })), dd('Top', colorIn(() => b.top || b.col || [150, 120, 90], c => { b.top = c; })), delB,
                     el('button', { class: 'mini alt', onclick: () => { pushUndo(); const nb = Object.assign({}, b, { col: (b.col || [150, 120, 90]).slice(), top: (b.top || b.col || [150, 120, 90]).slice() }); nb.x0 += 2; nb.x1 += 2; m.boxes.push(nb); RV.sel = { kind: 'box', i: m.boxes.length - 1, mi: RV.mi }; commit(); renderAll(); } }, '⧉ Duplicate +2m X'));
                 return;
             }

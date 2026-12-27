@@ -14,12 +14,17 @@
     const rgb15 = c => (((c[0] | 0) >> 3) | (((c[1] | 0) >> 3) << 5) | (((c[2] | 0) >> 3) << 10) | 0x8000) & 0xffff;
     const rgb = (r, g, b) => [r, g, b];
     const copy = o => JSON.parse(JSON.stringify(o));
+    const ART = node ? require('./nrrhodesia_art.js') : (root.NRRhodesiaArt || null);
+    const TEX = { stone: 0, thatch: 1, wood: 2, earth: 3, grass: 4, water: 5, metal: 6 };
+    R.TEX = TEX;
+    R.TEX_NAMES = ART ? ART.texNames.slice() : ['Stone wall', 'Thatch roof', 'Wood planks', 'Earth ground', 'Grass ground', 'Water', 'Metal'];
+    R.ART_NAMES = ART ? ART.artNames.slice() : [];
 
     R.TYPES = ['Reconnaissance', 'Sabotage', 'Raid'];
     R.KINDS = ['Reach point', 'Plant charge (hold A)', 'Designate target (hold A)', 'Eliminate hostiles', 'Extraction'];
     R.NOTES = {
         history: 'Rhodesia was an unrecognised white-minority state. This game is a fictionalised combat replay of real C Squadron SAS operations and does not endorse that state. Zimbabwe became independent in 1980. Casualty figures for these operations are disputed.',
-        controls: 'D-pad move  L/R turn  Stylus look  B fire  X reload  SELECT weapon  A use/plant/designate  Y view  START bag',
+        controls: 'D-pad move  L/R turn  Stylus look  B fire  X reload  SELECT weapon  A use/plant/designate  START pause',
         ds: 'Copy Battle for Rhodesia - C Squadron.nds to roms/NDS on the RG DS Plus and open it with DraStic.'
     };
 
@@ -31,37 +36,39 @@
         cliff: rgb(104, 94, 82), red: rgb(156, 68, 52), white: rgb(216, 212, 196), smoke: rgb(90, 90, 88)
     };
 
-    const box = (x0, y0, z0, x1, y1, z1, col, top) => ({ x0, y0, z0, x1, y1, z1, col: (col || C.earth).slice(), top: (top || col || C.earth).slice() });
-    const cbox = (x, z, w, d, y0, y1, col, top) => box(x - w / 2, y0, z - d / 2, x + w / 2, y1, z + d / 2, col, top);
-    const ground = (a, x0, z0, x1, z1, col, h) => a.push(box(x0, 0, z0, x1, h == null ? 0.06 : h, z1, col, col));
-    const hut = (a, x, z, w, d, h, wall, roof) => { w = w || 5; d = d || 5; h = h || 2.3; a.push(cbox(x, z, w, d, 0, h, wall || C.mud)); a.push(cbox(x, z, w + 1.0, d + 1.0, h, h + 0.7, roof || C.thatch, (roof || C.thatch2))); };
-    const tent = (a, x, z, w, d) => { w = w || 5; d = d || 4; a.push(cbox(x, z, w, d, 0, 1.3, C.canvas)); a.push(cbox(x, z, w * 0.72, d * 0.85, 1.3, 2.2, C.canvas, C.thatch)); a.push(cbox(x, z, w * 0.4, d * 0.5, 2.2, 2.6, C.thatch, C.thatch2)); };
-    const tree = (a, x, z, s) => { s = s || 1; a.push(cbox(x, z, 0.5 * s, 0.5 * s, 0, 2.3 * s, C.trunk)); a.push(cbox(x, z, 2.6 * s, 2.6 * s, 2.0 * s, 3.4 * s, C.bush)); a.push(cbox(x, z, 1.8 * s, 1.8 * s, 3.2 * s, 4.2 * s, C.grass2)); };
-    const bush = (a, x, z) => { a.push(cbox(x, z, 1.6, 1.6, 0, 0.5, C.bush)); };
-    const rock = (a, x, z, s) => { s = s || 1.2; a.push(cbox(x, z, s * 1.5, s * 1.2, 0, s, C.rock)); a.push(cbox(x + 0.3, z - 0.2, s * 1.1, s * 0.9, s, s + 0.6, C.cliff)); };
+    const texFor = col => col === C.water ? TEX.water : (col === C.road || col === C.sand || col === C.earth || col === C.earth2 || col === C.mud) ? TEX.earth : (col === C.grass || col === C.grass2 || col === C.bush || col === C.pine) ? TEX.grass : (col === C.thatch || col === C.thatch2 || col === C.canvas) ? TEX.thatch : (col === C.wood || col === C.trunk || col === C.crate) ? TEX.wood : (col === C.steel || col === C.darksteel) ? TEX.metal : TEX.stone;
+    R.texFor = texFor;
+    const box = (x0, y0, z0, x1, y1, z1, col, top, tex) => ({ x0, y0, z0, x1, y1, z1, col: (col || C.earth).slice(), top: (top || col || C.earth).slice(), tex: tex == null ? texFor(col || C.earth) : tex });
+    const cbox = (x, z, w, d, y0, y1, col, top, tex) => box(x - w / 2, y0, z - d / 2, x + w / 2, y1, z + d / 2, col, top, tex);
+    const ground = (a, x0, z0, x1, z1, col, h, tex) => a.push(box(x0, 0, z0, x1, h == null ? 0.06 : h, z1, col, col, tex == null ? texFor(col) : tex));
+    const hut = (a, x, z, w, d, h, wall, roof) => { w = w || 5; d = d || 5; h = h || 2.3; a.push(cbox(x, z, w, d, 0, h, wall || C.mud, null, texFor(wall || C.mud))); a.push(cbox(x, z, w + 1.0, d + 1.0, h, h + 0.7, roof || C.thatch, (roof || C.thatch2), TEX.thatch)); };
+    const tent = (a, x, z, w, d) => { w = w || 5; d = d || 4; a.push(cbox(x, z, w, d, 0, 1.3, C.canvas, null, TEX.thatch)); a.push(cbox(x, z, w * 0.72, d * 0.85, 1.3, 2.2, C.canvas, C.thatch, TEX.thatch)); a.push(cbox(x, z, w * 0.4, d * 0.5, 2.2, 2.6, C.thatch, C.thatch2, TEX.thatch)); };
+    const tree = (a, x, z, s) => { s = s || 1; a.push(cbox(x, z, 0.5 * s, 0.5 * s, 0, 2.3 * s, C.trunk, null, TEX.wood)); a.push(cbox(x, z, 2.6 * s, 2.6 * s, 2.0 * s, 3.4 * s, C.bush, null, TEX.grass)); a.push(cbox(x, z, 1.8 * s, 1.8 * s, 3.2 * s, 4.2 * s, C.grass2, null, TEX.grass)); };
+    const bush = (a, x, z) => { a.push(cbox(x, z, 1.6, 1.6, 0, 0.5, C.bush, null, TEX.grass)); };
+    const rock = (a, x, z, s) => { s = s || 1.2; a.push(cbox(x, z, s * 1.5, s * 1.2, 0, s, C.rock, null, TEX.stone)); a.push(cbox(x + 0.3, z - 0.2, s * 1.1, s * 0.9, s, s + 0.6, C.cliff, null, TEX.stone)); };
     const watchtower = (a, x, z) => {
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 0.9, z + sz * 0.9, 0.32, 0.32, 0, 3.2, C.wood));
-        a.push(cbox(x, z, 2.8, 2.8, 3.2, 3.5, C.wood));
-        a.push(cbox(x, z, 1.2, 1.2, 3.5, 3.9, C.sand));
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 1.25, z + sz * 1.25, 0.25, 0.25, 3.5, 5.0, C.wood));
-        a.push(cbox(x, z, 3.2, 3.2, 5.0, 5.35, C.thatch, C.thatch2));
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 0.9, z + sz * 0.9, 0.32, 0.32, 0, 3.2, C.wood, null, TEX.wood));
+        a.push(cbox(x, z, 2.8, 2.8, 3.2, 3.5, C.wood, null, TEX.wood));
+        a.push(cbox(x, z, 1.2, 1.2, 3.5, 3.9, C.sand, null, TEX.earth));
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 1.25, z + sz * 1.25, 0.25, 0.25, 3.5, 5.0, C.wood, null, TEX.wood));
+        a.push(cbox(x, z, 3.2, 3.2, 5.0, 5.35, C.thatch, C.thatch2, TEX.thatch));
     };
     const truck = (a, x, z, alongZ) => {
-        if (alongZ === false) { a.push(cbox(x, z, 5.0, 2.4, 0.35, 1.9, C.olive || rgb(96, 104, 78))); a.push(cbox(x + (x > 0 ? -2.2 : 2.2), z, 1.6, 2.2, 0.35, 2.0, C.darksteel)); }
-        else { a.push(cbox(x, z, 2.4, 5.0, 0.35, 1.9, rgb(96, 104, 78))); a.push(cbox(x, z + 2.2, 2.2, 1.6, 0.35, 2.0, C.darksteel)); }
-        a.push(cbox(x, z, 1.2, 1.2, 0, 0.4, C.smoke));
+        if (alongZ === false) { a.push(cbox(x, z, 5.0, 2.4, 0.35, 1.9, C.olive || rgb(96, 104, 78), null, TEX.metal)); a.push(cbox(x + (x > 0 ? -2.2 : 2.2), z, 1.6, 2.2, 0.35, 2.0, C.darksteel, null, TEX.metal)); }
+        else { a.push(cbox(x, z, 2.4, 5.0, 0.35, 1.9, rgb(96, 104, 78), null, TEX.metal)); a.push(cbox(x, z + 2.2, 2.2, 1.6, 0.35, 2.0, C.darksteel, null, TEX.metal)); }
+        a.push(cbox(x, z, 1.2, 1.2, 0, 0.4, C.smoke, null, TEX.metal));
     };
-    const wall = (a, x0, z0, x1, z1, h, col) => a.push(box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), h || 2.2, Math.max(z0, z1), col || C.wood));
+    const wall = (a, x0, z0, x1, z1, h, col) => a.push(box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), h || 2.2, Math.max(z0, z1), col || C.wood, null, texFor(col || C.wood)));
     const bridge = (a, x0, z0, x1, z1, axis, deckCol) => {
         const dc = deckCol || C.steel, rc = C.darksteel;
-        a.push(box(x0, 0, z0, x1, 0.45, z1, dc));
-        if (axis === 'z') { a.push(box(x0 - 0.35, 0.45, z0, x0, 1.35, z1, rc)); a.push(box(x1, 0.45, z0, x1 + 0.35, 1.35, z1, rc)); }
-        else { a.push(box(x0, 0.45, z0 - 0.35, x1, 1.35, z0, rc)); a.push(box(x0, 0.45, z1, x1, 1.35, z1 + 0.35, rc)); }
+        a.push(box(x0, 0, z0, x1, 0.45, z1, dc, null, TEX.metal));
+        if (axis === 'z') { a.push(box(x0 - 0.35, 0.45, z0, x0, 1.35, z1, rc, null, TEX.metal)); a.push(box(x1, 0.45, z0, x1 + 0.35, 1.35, z1, rc, null, TEX.metal)); }
+        else { a.push(box(x0, 0.45, z0 - 0.35, x1, 1.35, z0, rc, null, TEX.metal)); a.push(box(x0, 0.45, z1, x1, 1.35, z1 + 0.35, rc, null, TEX.metal)); }
     };
     const cliffs = (a, h) => {
         h = h == null ? 5 : h;
-        a.push(box(-56, 0, -56, 56, h, -52, C.cliff)); a.push(box(-56, 0, 52, 56, h, 56, C.cliff));
-        a.push(box(-56, 0, -52, -52, h, 52, C.cliff)); a.push(box(52, 0, -52, 56, h, 52, C.cliff));
+        a.push(box(-56, 0, -56, 56, h, -52, C.cliff, null, TEX.stone)); a.push(box(-56, 0, 52, 56, h, 56, C.cliff, null, TEX.stone));
+        a.push(box(-56, 0, -52, -52, h, 52, C.cliff, null, TEX.stone)); a.push(box(52, 0, -52, 56, h, 52, C.cliff, null, TEX.stone));
     };
     const ent = (type, x, z, flags) => ({ type, x, z, y: 0, flags: flags || 0 });
     const obj = (kind, x, z, radius, text, hold, power) => ({ kind, x, z, radius, text, hold: hold || 0, power: power || 0, flags: 0 });
@@ -100,7 +107,7 @@
         ents.push(E(0, -9, -20), E(1, 9, -20), E(0, 2, -30), E(0, -5, -36), E(1, 13, -29), E(2, 13, -17));
         ents.push(ent(5, -4, -6), ent(6, 5, -5), ent(6, -11, -11), ent(5, -12, -8));
         objs.push(obj(0, 0, -9, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(2, 0, -24, 5, 'DESIGNATE THE CAMP FOR AIR STRIKE', 30, 26), obj(4, 0, 46, 5, 'EXFIL TO THE LANDING ZONE'));
-        return { code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: true, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 46, yaw: 0 }, ex: { x: 0, z: 46 }, brief: 'A two-man patrol walks deep into Mozambique. Reach the overlook, mark the camp for an air strike and get out unseen.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
+        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: true, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 46, yaw: 0 }, ex: { x: 0, z: 46 }, brief: 'A two-man patrol walks deep into Mozambique. Reach the overlook, mark the camp for an air strike and get out unseen.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
     }
 
     function mShovel() {
@@ -123,7 +130,7 @@
         ents.push(E(0, 0, 30), E(0, -13, 24), E(0, 13, 19), E(1, -7, -8), E(0, 7, -8), E(0, -12, -19), E(1, 9, -20), E(0, 0, -25), E(2, 13, -14));
         ents.push(ent(5, 4, 31), ent(6, -4, 29), ent(6, -10, -11), ent(5, -17, -17), ent(6, 5, -21));
         objs.push(obj(1, -1.9, 0, 4, 'PLACE CHARGE ON WEST PIER', 20, 9), obj(1, 1.9, 0, 4, 'PLACE CHARGE ON EAST PIER', 20, 9), obj(1, 0, 0, 4, 'CUT THE CENTRE SPAN', 16, 15), obj(4, 0, 44, 5, 'EXFIL TO THE DROP ZONE'));
-        return { code: 'OP SHOVEL', name: 'THE BRIDGE', place: 'TETE, MOZAMBIQUE', date: 'DECEMBER 1978', type: 1, wp: [0, 1], airstrikes: 1, stealth: false, sky: rgb(128, 150, 178), ground: rgb(142, 124, 88), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A demolition team near Tete must cut the railway bridge. Fight the guards and place three charges on the span.', note: 'Op Shovel, Dec 1978: about 20 SAS paratroopers demolished a Moatize-Beira railway bridge in Mozambique.', boxes: a, ents, objs };
+        return { art: 2, code: 'OP SHOVEL', name: 'THE BRIDGE', place: 'TETE, MOZAMBIQUE', date: 'DECEMBER 1978', type: 1, wp: [0, 1], airstrikes: 1, stealth: false, sky: rgb(128, 150, 178), ground: rgb(142, 124, 88), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A demolition team near Tete must cut the railway bridge. Fight the guards and place three charges on the span.', note: 'Op Shovel, Dec 1978: about 20 SAS paratroopers demolished a Moatize-Beira railway bridge in Mozambique.', boxes: a, ents, objs };
     }
 
     function mDingo() {
@@ -152,7 +159,7 @@
         ents.push(E(0, -4, -27), E(1, 4, -27), E(0, -8, -32), E(0, 8, -32), E(3, 0, -25), E(1, -16, -38), E(0, 16, -39), E(2, -34, -38), E(2, 34, -38));
         ents.push(ent(5, 3, 36), ent(6, -4, 34), ent(6, -22, -8), ent(5, -30, -10), ent(5, 22, -10), ent(6, 30, -34), ent(5, 0, 8));
         objs.push(obj(1, -14, -13.6, 4, 'DEMOLISH THE STORE HUTS', 20, 10), obj(1, 13, -17, 4, 'DESTROY THE AMMO DUMP', 20, 11), obj(3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'), obj(4, 0, 48, 5, 'WITHDRAW TO THE LZ'));
-        return { code: 'OP DINGO', name: 'THE CAMP', place: 'CHIMOIO, MOZAMBIQUE', date: 'NOVEMBER 1977', type: 2, wp: [0, 1], airstrikes: 2, stealth: false, sky: rgb(134, 158, 190), ground: rgb(150, 128, 90), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: 'Cross into Mozambique and hit the ZANLA camp. Level the store huts and ammo dump, kill the commander, break for the LZ.', note: 'Op Dingo, Nov 1977: a large SAS-led raid on ZANLA bases at Chimoio and Tembue, then the war\'s biggest external battle.', boxes: a, ents, objs };
+        return { art: 3, code: 'OP DINGO', name: 'THE CAMP', place: 'CHIMOIO, MOZAMBIQUE', date: 'NOVEMBER 1977', type: 2, wp: [0, 1], airstrikes: 2, stealth: false, sky: rgb(134, 158, 190), ground: rgb(150, 128, 90), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: 'Cross into Mozambique and hit the ZANLA camp. Level the store huts and ammo dump, kill the commander, break for the LZ.', note: 'Op Dingo, Nov 1977: a large SAS-led raid on ZANLA bases at Chimoio and Tembue, then the war\'s biggest external battle.', boxes: a, ents, objs };
     }
 
     function mGatling() {
@@ -180,7 +187,7 @@
         ents.push(E(2, -14, -6.5), E(2, 14, -6.5), E(1, -32, -38), E(0, 32, -38), E(0, 0, -18), E(0, -8, -22), E(0, 8, -22));
         ents.push(ent(5, 3, 38), ent(6, -4, 35), ent(5, -6, 2), ent(6, 22, -8), ent(5, -20.5, -4.8), ent(6, 10, -30), ent(5, 0, 14), ent(6, -6, -34));
         objs.push(obj(1, -22, -7.6, 4, 'SILENCE THE MORTAR PIT', 18, 10), obj(1, 18, -17.4, 4, 'BLOW THE AMMO DUMP', 20, 11), obj(3, 0, -32, 15, 'CLEAR THE MKUSHI HQ'), obj(4, 0, 50, 5, 'REACH THE EXTRACTION LZ'));
-        return { code: 'OP GATLING', name: 'MKUSHI', place: 'MKUSHI, ZAMBIA', date: 'OCTOBER 1978', type: 2, wp: [2, 1], airstrikes: 2, stealth: false, sky: rgb(120, 148, 184), ground: rgb(146, 128, 94), spawn: { x: 0, z: 50, yaw: 0 }, ex: { x: 0, z: 50 }, brief: 'SAS spearheads the raid into Zambia. Silence the mortar pit, blow the ammo dump, clear the HQ, fight back to the LZ.', note: 'Op Gatling, Oct 1978: SAS led the raid on ZIPRA bases in Zambia, including Mkushi. Supply dumps were destroyed.', boxes: a, ents, objs };
+        return { art: 4, code: 'OP GATLING', name: 'MKUSHI', place: 'MKUSHI, ZAMBIA', date: 'OCTOBER 1978', type: 2, wp: [2, 1], airstrikes: 2, stealth: false, sky: rgb(120, 148, 184), ground: rgb(146, 128, 94), spawn: { x: 0, z: 50, yaw: 0 }, ex: { x: 0, z: 50 }, brief: 'SAS spearheads the raid into Zambia. Silence the mortar pit, blow the ammo dump, clear the HQ, fight back to the LZ.', note: 'Op Gatling, Oct 1978: SAS led the raid on ZIPRA bases in Zambia, including Mkushi. Supply dumps were destroyed.', boxes: a, ents, objs };
     }
 
     function mDice() {
@@ -214,16 +221,17 @@
         ents.push(E(0, 34, -6), E(0, 34, 22), E(1, 34, 32), E(2, 42, 30), E(0, 39, 40), E(0, 45, 37), E(2, -38, 31), E(0, -22, -32), E(0, 20, 28));
         ents.push(ent(5, -36, 44), ent(6, -33, 43), ent(6, -27, -16), ent(5, -27, -19), ent(5, 35, 3), ent(6, 35, 0), ent(6, 19, 25), ent(5, 41, 41));
         objs.push(obj(1, -28, 21, 4, 'DROP THE SOUTH BRIDGE', 20, 10), obj(1, 11, -26, 4, 'DROP THE RIVER CROSSING', 20, 10), obj(1, 34, 12, 4, 'DROP THE NORTH CULVERT', 18, 10), obj(4, 43, 42, 5, 'REACH THE PICKUP LZ'));
-        return { code: 'OP DICE', name: 'THE ROAD TO LUSAKA', place: 'LUSAKA ROAD, ZAMBIA', date: 'NOVEMBER 1979', type: 1, wp: [3, 2], airstrikes: 1, stealth: true, sky: rgb(88, 112, 148), ground: rgb(128, 118, 92), spawn: { x: -38, z: 46, yaw: 25 }, ex: { x: 43, z: 42 }, brief: 'A night patrol inside Zambia. Move by road and river, drop three bridges around Lusaka and slip away to the pickup LZ.', note: 'Op Dice, Nov 1979: SAS teams destroyed road bridges around Lusaka, including the Zambia-Tanzania route, then flew out.', boxes: a, ents, objs };
+        return { art: 5, code: 'OP DICE', name: 'THE ROAD TO LUSAKA', place: 'LUSAKA ROAD, ZAMBIA', date: 'NOVEMBER 1979', type: 1, wp: [3, 2], airstrikes: 1, stealth: true, sky: rgb(88, 112, 148), ground: rgb(128, 118, 92), spawn: { x: -38, z: 46, yaw: 25 }, ex: { x: 43, z: 42 }, brief: 'A night patrol inside Zambia. Move by road and river, drop three bridges around Lusaka and slip away to the pickup LZ.', note: 'Op Dice, Nov 1979: SAS teams destroyed road bridges around Lusaka, including the Zambia-Tanzania route, then flew out.', boxes: a, ents, objs };
     }
 
     R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice()];
-    R.defaults = () => ({
-        version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100,
-        weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: R.MISSIONS_DEFAULT(), note: R.NOTES.history
-    });
+    const artMax = () => Math.max(0, (ART ? ART.art.length : 6) - 1);
+    R.defaults = () => {
+        const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); });
+        return { version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100, weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: ms, note: R.NOTES.history };
+    };
     R.freshMission = (i) => {
-        const m = { code: 'OP NEW', name: 'NEW PATROL', place: 'ZAMBEZI VALLEY', date: '1978', type: 0, wp: [0, 1], airstrikes: 0, stealth: false, sky: rgb(118, 154, 190), ground: rgb(148, 126, 90), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A new mission. Edit the brief, place objectives and build the map.', note: 'Add a short historical note for this mission.', boxes: [], ents: [], objs: [] };
+        const m = { art: Math.min(1 + ((i || 0) % Math.max(1, artMax())), artMax()), code: 'OP NEW', name: 'NEW PATROL', place: 'ZAMBEZI VALLEY', date: '1978', type: 0, wp: [0, 1], airstrikes: 0, stealth: false, sky: rgb(118, 154, 190), ground: rgb(148, 126, 90), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A new mission. Edit the brief, place objectives and build the map.', note: 'Add a short historical note for this mission.', boxes: [], ents: [], objs: [] };
         const a = m.boxes; cliffs(a, 4.5); ground(a, -2.4, -4, 2.4, 44, C.road, 0.06);
         hut(a, -10, -16, 5, 5, 2.3, C.mud, C.thatch); tree(a, 9, 30, 1.1); tree(a, -10, 22, 1.1); rock(a, 8, 8, 1.4);
         m.ents.push(ent(0, -2, -12), ent(0, 4, -10), ent(5, 4, 40), ent(6, -4, 38));
@@ -240,9 +248,10 @@
         { id: 'wall', name: 'Wall 8m', kind: 'cover', make: (x, z) => { const b = []; wall(b, x - 4, z - 0.3, x + 4, z + 0.3, 2.2, C.wood); return b; } },
         { id: 'sandbag', name: 'Sandbags 4m', kind: 'cover', make: (x, z) => { const b = []; wall(b, x - 2, z - 0.4, x + 2, z + 0.4, 1.0, C.sand); return b; } },
         { id: 'truck', name: 'Truck', kind: 'compound', make: (x, z) => { const b = []; truck(b, x, z, true); return b; } },
-        { id: 'water', name: 'Water 12x8', kind: 'terrain', make: (x, z) => [box(x - 6, 0, z - 4, x + 6, 0.12, z + 4, C.water)] },
-        { id: 'road', name: 'Road 4x12', kind: 'terrain', make: (x, z) => [box(x - 2, 0, z - 6, x + 2, 0.06, z + 6, C.road)] },
-        { id: 'crate', name: 'Crates', kind: 'cover', make: (x, z) => [cbox(x, z, 2.0, 2.0, 0, 1.0, C.crate), cbox(x + 1.4, z + 0.2, 1.3, 1.3, 0, 0.8, C.crate)] },
+        { id: 'water', name: 'Water 12x8', kind: 'terrain', make: (x, z) => [box(x - 6, 0, z - 4, x + 6, 0.12, z + 4, C.water, null, TEX.water)] },
+        { id: 'road', name: 'Road 4x12', kind: 'terrain', make: (x, z) => [box(x - 2, 0, z - 6, x + 2, 0.06, z + 6, C.road, null, TEX.earth)] },
+        { id: 'crate', name: 'Crates', kind: 'cover', make: (x, z) => [cbox(x, z, 2.0, 2.0, 0, 1.0, C.crate, null, TEX.wood), cbox(x + 1.4, z + 0.2, 1.3, 1.3, 0, 0.8, C.crate, null, TEX.wood)] },
+        { id: 'stonewall', name: 'Stone wall 8m', kind: 'cover', make: (x, z) => [box(x - 4, 0, z - 0.4, x + 4, 2.6, z + 0.4, C.rock, C.rock, TEX.stone)] },
         { id: 'enemy', name: 'Enemy: militia', kind: 'enemy', enemy: 0 },
         { id: 'enemy1', name: 'Enemy: gunner', kind: 'enemy', enemy: 1 },
         { id: 'enemy2', name: 'Enemy: marksman', kind: 'enemy', enemy: 2 },
@@ -321,6 +330,7 @@
             if (objs.length > 12) problems.push(tag + ': more than 12 objectives');
             if (boxes.length > 280) problems.push(tag + ': ' + boxes.length + ' boxes; the DS engine allows 280');
             if (ents.length > 60) problems.push(tag + ': ' + ents.length + ' entities; the DS engine allows 60');
+            if (m.art != null && !(Number.isInteger(m.art) && m.art >= 0 && m.art < (ART ? ART.art.length : 1))) problems.push(tag + ': loading art must be 0-' + ((ART ? ART.art.length : 1) - 1));
             if (![0, 1, 2].includes(m.type)) problems.push(tag + ': unknown mission type');
             if (!(m.wp && m.wp.length === 2 && Number.isInteger(m.wp[0]) && Number.isInteger(m.wp[1]) && m.wp[0] >= 0 && m.wp[1] >= 0 && m.wp[0] < wp.length && m.wp[1] < wp.length)) problems.push(tag + ': starting weapons must be two valid weapon indices');
             if (!(m.spawn && Number.isFinite(+m.spawn.x) && Number.isFinite(+m.spawn.z))) problems.push(tag + ': no spawn point');
@@ -332,6 +342,7 @@
                 if (![b.x0, b.y0, b.z0, b.x1, b.y1, b.z1].every(Number.isFinite) || !(b.x1 > b.x0 && b.y1 > b.y0 && b.z1 > b.z0)) { problems.push(tag + ': box ' + (bi + 1) + ' is empty or invalid'); return; }
                 if (Math.min(b.x0, b.z0) < -70 || Math.max(b.x1, b.z1) > 70) warnings.push(tag + ': box ' + (bi + 1) + ' lies outside the map edge');
                 if (!Array.isArray(b.col) || b.col.length < 3) problems.push(tag + ': box ' + (bi + 1) + ' has no colour');
+                if (b.tex != null && !(Number.isInteger(b.tex) && b.tex >= 0 && b.tex < 7)) problems.push(tag + ': box ' + (bi + 1) + ' has an unknown texture (0-6)');
             });
             if (!cellFree(boxes, +m.spawn.x, +m.spawn.z)) problems.push(tag + ': the spawn at ' + m.spawn.x + ',' + m.spawn.z + ' is inside an obstacle');
             const A = R.analyze(m);
@@ -387,10 +398,12 @@
     function packRHOD(D) {
         const ms = D.missions.slice(0, 10), parts = [];
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; head[2] = u8(D.enemyPct || 100); parts.push(head);
-        for (const m of ms) {
+        for (let mi = 0; mi < ms.length; mi++) {
+            const m = ms[mi];
             const boxes = (m.boxes || []).slice(0, 280), ents = (m.ents || []).slice(0, 60), objs = (m.objs || []).slice(0, 12);
             const hdr = new Uint8Array(352), v = new DataView(hdr.buffer);
             hdr[0] = m.type & 3; hdr[1] = (m.wp && m.wp[0]) | 0; hdr[2] = (m.wp && m.wp[1]) | 0; hdr[3] = m.stealth ? 1 : 0; hdr[4] = u8(m.airstrikes || 0);
+            hdr[5] = u8(ART && Number.isInteger(m.art) && m.art >= 0 && m.art < ART.art.length ? m.art : Math.min(1 + (mi % Math.max(1, artMax())), artMax()));
             v.setInt16(8, s16((m.spawn ? m.spawn.x : 0) * 8), true); v.setInt16(10, s16((m.spawn ? m.spawn.z : 0) * 8), true); v.setInt16(12, s16(m.spawn ? m.spawn.yaw || 0 : 0), true);
             v.setUint16(14, boxes.length, true); v.setUint16(16, ents.length, true); v.setUint16(18, objs.length, true);
             v.setUint16(20, rgb15(m.sky || [118, 154, 190]), true); v.setUint16(22, rgb15(m.ground || [148, 126, 90]), true); v.setUint16(24, 0, true); v.setUint16(26, 0, true);
@@ -400,7 +413,7 @@
             for (const b of boxes) {
                 const x = new Uint8Array(24), dv = new DataView(x.buffer);
                 dv.setInt16(0, s16(b.x0 * 8), true); dv.setInt16(2, s16(b.y0 * 8), true); dv.setInt16(4, s16(b.z0 * 8), true); dv.setInt16(6, s16(b.x1 * 8), true); dv.setInt16(8, s16(b.y1 * 8), true); dv.setInt16(10, s16(b.z1 * 8), true);
-                dv.setUint16(12, rgb15(b.col || [150, 120, 90]), true); dv.setUint16(14, rgb15(b.top || b.col || [150, 120, 90]), true); x[16] = 0; x[17] = 0; dv.setInt16(18, 0, true); dv.setInt16(20, 0, true); dv.setInt16(22, 0, true); parts.push(x);
+                dv.setUint16(12, rgb15(b.col || [150, 120, 90]), true); dv.setUint16(14, rgb15(b.top || b.col || [150, 120, 90]), true); x[16] = 0; x[17] = 0; dv.setInt16(18, 0, true); dv.setInt16(20, 0, true); dv.setInt16(22, b.tex == null ? 0 : s16(b.tex), true); parts.push(x);
             }
             for (const e of ents) {
                 const x = new Uint8Array(8), dv = new DataView(x.buffer);
@@ -417,15 +430,34 @@
     }
     R.packW3DW = packW3DW; R.packRHOD = packRHOD;
 
+    /* pre-rendered art pack: each section is [1, count, 0..0] then u16 length + PT texture per entry */
+    const b64dec = s => { if (node) return new Uint8Array(Buffer.from(s, 'base64')); const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+    function packSeq(list) {
+        const ps = list.map(x => b64dec(typeof x === 'string' ? x : x.data)), n = ps.reduce((a, p) => a + p.length, 0);
+        const out = new Uint8Array(8 + ps.length * 2 + n), dv = new DataView(out.buffer); out[0] = 1; out[1] = ps.length; let o = 8;
+        for (const p of ps) { dv.setUint16(o, p.length, true); o += 2; out.set(p, o); o += p.length; }
+        return out;
+    }
+    R.packRART = () => ART ? packSeq(ART.art) : new Uint8Array(0);
+    R.packRSPR = () => ART ? packSeq(ART.sprites.concat([ART.weapon])) : new Uint8Array(0);
+    R.packRTEX = () => ART ? packSeq(ART.tex) : new Uint8Array(0);
+    R.artCount = () => (ART ? ART.art.length : 0);
+    R.artPreview = idx => (ART && ART.art[idx]) ? b64dec(ART.art[idx].data) : null;
+    R.decodeTex = b64 => b64dec(b64);
+
     R.build = (P) => {
         const D = P && P.rhodesia; const chk = R.validate(P);
         if (!chk.ok) throw new Error('C Squadron campaign has problems: ' + chk.problems.join('; '));
-        const w3 = packW3DW(D), rh = packRHOD(D), secs = [['W3DW', w3], ['RHOD', rh]], hdr = 20 + secs.length * 12;
+        const w3 = packW3DW(D), rh = packRHOD(D), secs = [['W3DW', w3], ['RHOD', rh]]; const artBytes = [0, 0, 0];
+        if (ART) { const ra = packSeq(ART.art), rs = packSeq(ART.sprites.concat([ART.weapon])), rt = packSeq(ART.tex); artBytes[0] = ra.length; artBytes[1] = rs.length; artBytes[2] = rt.length; secs.push(['RART', ra], ['RSPR', rs], ['RTEX', rt]); }
+        else chk.warnings.push('the pre-rendered art pack is not loaded: this ROM uses flat colours only');
+        const hdr = 20 + secs.length * 12;
         let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;
+        if (total > 512 * 1024) throw new Error('campaign data is ' + total + ' bytes; the DS data window holds 512 KB');
         const blk = new Uint8Array(total), v = new DataView(blk.buffer);
         blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, total, true); v.setUint32(16, secs.length, true);
         secs.forEach((x, i) => { blk.set([...x[0]].map(c => c.charCodeAt(0)), 20 + i * 12); v.setUint32(24 + i * 12, off, true); v.setUint32(28 + i * 12, x[1].length, true); blk.set(x[1], off); off += (x[1].length + 15) & ~15; });
-        return { block: blk, warnings: chk.warnings, stats: Object.assign({}, chk.stats, { bytes: total, w3dwBytes: w3.length, rhodBytes: rh.length }) };
+        return { block: blk, warnings: chk.warnings, stats: Object.assign({}, chk.stats, { bytes: total, w3dwBytes: w3.length, rhodBytes: rh.length, art: artBytes[0], sprites: artBytes[1], textures: artBytes[2] }) };
     };
     if (node) module.exports = R; else root.NRRhodesia = R;
 })(typeof window !== 'undefined' ? window : globalThis);

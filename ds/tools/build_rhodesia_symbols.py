@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Historical symbols for Battle for Rhodesia: C Squadron (original artwork, drawn here).
+
+Draws, from period descriptions, the Rhodesian flag of 1968-1979 and the Rhodesian SAS
+(C Squadron) winged dagger badge, then composites them into the source art:
+  source_art/flag.png       Rhodesian flag 1968-1979: 1:2, vertical green-white-green
+                            triband, coat of arms in the centre of the white band,
+                            arms height = 3/5 of the flag height (Flag of Rhodesia Act 1968)
+  source_art/badge_csq.png  SAS winged dagger: sword, wings, scroll "WHO DARES WINS"
+  source_art/title.jpg      base + flag (top left) + badge (top right)
+  source_art/m1..m5.jpg     base + small flag ribbon (bottom left)
+Originals of the composited files are kept in source_art/base/.
+The heraldry is a stylised original drawing: green shield with gold pick, white chief with a
+red lion between two thistles, two sable antelope supporters, a gold Zimbabwe Bird crest and
+the motto "SIT NOMINE DIGNA".
+Sources: crwflags.com/fotw/flags/zw-rhod.html, flaginstitute.org (Berry, ICV27),
+iwm.org.uk collection 30146863 and 30091105.
+"""
+import os
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'artifacts', 'battle_for_rhodesia', 'source_art')
+BASE = os.path.join(SRC, 'base')
+
+
+def font(sz):
+    try:
+        return ImageFont.load_default(size=sz)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def draw_flag(w=512, h=256):
+    im = Image.new('RGBA', (w, h), (242, 242, 236, 255))
+    d = ImageDraw.Draw(im)
+    grn = (0, 100, 50, 255)
+    bw = w // 3
+    d.rectangle([0, 0, bw - 1, h - 1], fill=grn)
+    d.rectangle([w - bw, 0, w - 1, h - 1], fill=grn)
+    ah = int(h * 3 / 5)
+    cx, top = w // 2, (h - ah) // 2
+    s = ah / 150.0
+    P = lambda x, y: (cx + x * s, top + y * s)
+    dark = (28, 24, 18, 255)
+    sable = (52, 38, 26, 255)
+    def E(x0, y0, x1, y1, **kw):
+        a, b = P(x0, y0), P(x1, y1)
+        d.ellipse([min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])], **kw)
+    gold = (206, 166, 40, 255)
+    for side in (-1, 1):          # supporters: sable antelopes, rampant
+        E(side * 42 - 14, 64, side * 42 + 6, 96, fill=sable, outline=dark)
+        for ax, ay, bx, by in [(side * 34, 92, side * 30, 112), (side * 38, 94, side * 40, 113), (side * 50, 92, side * 50, 113)]:
+            d.line([P(ax, ay), P(bx, by)], fill=sable, width=max(2, int(3 * s)))
+        d.line([P(side * 42, 70), P(side * 30, 46)], fill=sable, width=max(3, int(6 * s)))
+        E(side * 36, 34, side * 23, 48, fill=sable, outline=dark)
+        for k in range(2):
+            d.line([P(side * (27 + k * 2), 38), P(side * (33 + k * 2), 24), P(side * (46 + k * 3), 16), P(side * (58 + k * 3), 22)], fill=dark, width=max(1, int(2 * s)))
+    sh = [P(-22, 44), P(22, 44), P(22, 84), P(12, 98), P(0, 104), P(-12, 98), P(-22, 84)]
+    d.polygon(sh, fill=(12, 96, 48, 255), outline=dark)
+    d.line(sh + [sh[0]], fill=gold, width=max(2, int(2 * s)))
+    d.polygon([P(-21, 45), P(21, 45), P(21, 60), P(-21, 60)], fill=(242, 242, 236, 255))
+    d.line([P(-21, 60), P(21, 60)], fill=dark, width=max(1, int(s)))
+    red = (170, 24, 24, 255)
+    d.rectangle([P(-6, 48), P(6, 57)], fill=red)
+    E(-8, 47, -3, 52, fill=red)
+    for sx in (-15, 15):
+        E(sx - 3, 49, sx + 3, 56, fill=(120, 40, 100, 255))
+        d.line([P(sx, 56), P(sx, 59)], fill=(40, 90, 40, 255), width=max(1, int(s)))
+    d.line([P(-13, 92), P(13, 64)], fill=gold, width=max(2, int(4 * s)))
+    d.line([P(6, 62), P(18, 70)], fill=gold, width=max(2, int(4 * s)))
+    E(-12, 30, 12, 40, fill=(40, 96, 48, 255), outline=gold)
+    d.polygon([P(-9, 32), P(-6, 14), P(2, 10), P(9, 16), P(6, 32)], fill=gold, outline=dark)
+    E(2, 6, 11, 15, fill=gold, outline=dark)
+    d.polygon([P(9, 9), P(16, 12), P(9, 13)], fill=gold)
+    d.polygon([P(-8, 22), P(-18, 18), P(-8, 28)], fill=gold)
+    d.rectangle([P(-46, 120), P(46, 142)], fill=(232, 220, 178, 255), outline=dark)
+    d.polygon([P(-52, 120), P(-46, 131), P(-52, 142)], fill=(214, 198, 150, 255), outline=dark)
+    d.polygon([P(52, 120), P(46, 131), P(52, 142)], fill=(214, 198, 150, 255), outline=dark)
+    d.text(P(0, 131), 'SIT NOMINE DIGNA', font=font(max(7, int(9 * s))), fill=dark, anchor='mm')
+    return im
+
+
+def draw_badge(w=256, h=256):
+    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    gold, lgold, dgold = (196, 158, 52, 255), (232, 200, 96, 255), (128, 98, 28, 255)
+    steel = (212, 214, 220, 255)
+    sh = [(128, 6), (240, 30), (240, 146), (128, 250), (16, 146), (16, 30)]
+    d.polygon(sh, fill=(18, 18, 20, 255))
+    d.line(sh + [sh[0]], fill=gold, width=6)
+    for side in (-1, 1):          # wings: three tiers of feathers each side
+        for tier, (y0, y1, ln) in enumerate([(82, 100, 98), (104, 122, 88), (126, 144, 70)]):
+            x_in, x_out = 128 + side * 10, 128 + side * (10 + ln)
+            tipy = y0 - 6 + tier * 4
+            poly = [(x_in, y0), (x_out, tipy), (x_out - side * 4, tipy + 12), (x_out - side * 22, y1), (x_in, y1)]
+            d.polygon(poly, fill=gold if tier != 1 else lgold, outline=dgold)
+            for k in range(1, 5):
+                fx = x_in + side * (ln * k // 5)
+                d.line([(fx, y0 + 2), (fx - side * 8, y1 - 2)], fill=dgold, width=1)
+    d.ellipse([118, 22, 138, 40], fill=gold, outline=dgold)
+    d.rectangle([121, 38, 135, 66], fill=lgold, outline=dgold)
+    for yy in range(42, 64, 6):
+        d.line([(122, yy), (134, yy + 4)], fill=dgold, width=2)
+    d.rectangle([94, 64, 162, 74], fill=gold, outline=dgold)
+    d.polygon([(112, 74), (144, 74), (144, 160), (128, 190), (112, 160)], fill=steel, outline=(70, 72, 80, 255))
+    d.line([(128, 78), (128, 184)], fill=(150, 152, 160, 255), width=2)
+    d.rectangle([38, 196, 218, 226], fill=(206, 168, 58, 255), outline=dgold, width=2)
+    d.rectangle([38, 204, 50, 218], fill=(170, 134, 40, 255))
+    d.rectangle([206, 204, 218, 218], fill=(170, 134, 40, 255))
+    d.text((128, 211), 'WHO DARES WINS', font=font(15), fill=(22, 18, 10, 255), anchor='mm')
+    return im
+
+
+def main():
+    os.makedirs(BASE, exist_ok=True)
+    for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 6)]:
+        p, b = os.path.join(SRC, n), os.path.join(BASE, n)
+        if not os.path.exists(b):
+            Image.open(p).convert('RGB').save(b, quality=94)
+    flag, badge = draw_flag(), draw_badge()
+    flag.save(os.path.join(SRC, 'flag.png'))
+    badge.save(os.path.join(SRC, 'badge_csq.png'))
+
+    def bordered(img, w, h, border=2):
+        s = img.resize((w, h), Image.LANCZOS)
+        out = Image.new('RGBA', (w + border * 2, h + border * 2), (18, 16, 12, 255))
+        out.paste(s, (border, border), s)
+        return out
+
+    t = Image.open(os.path.join(BASE, 'title.jpg')).convert('RGBA')
+    t.alpha_composite(bordered(flag, 132, 66), (12, 12))
+    t.alpha_composite(bordered(badge, 104, 104), (512 - 104 - 18, 10))
+    t.convert('RGB').save(os.path.join(SRC, 'title.jpg'), quality=94)
+    for i in range(1, 6):
+        m = Image.open(os.path.join(BASE, 'm%d.jpg' % i)).convert('RGBA')
+        m.alpha_composite(bordered(flag, 72, 36), (12, 381 - 36 - 14))
+        m.convert('RGB').save(os.path.join(SRC, 'm%d.jpg' % i), quality=94)
+    print('symbols written: flag.png, badge_csq.png, title.jpg, m1..m5.jpg')
+
+
+if __name__ == '__main__':
+    main()

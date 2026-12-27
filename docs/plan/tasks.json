@@ -4439,6 +4439,29 @@
    "owner": "freebuff",
    "updated": "2026-12-26",
    "notes": "2026-12-26 done (owner asked for a Call of Duty style DS game on the 3D world base about Rhodesian SAS C Squadron: deep-penetration reconnaissance, sabotage and cross-border raids). New mode 6 'rhodesia' in ds/engine/world3d: RHOD section (5 missions, 747 boxes, 120 entities, 88 enemies, 19 objectives) loaded into the existing world arrays; title/mission-select with 3D backdrop and lock progression, 5 historical missions (Op Neutron, Shovel, Dingo, Gatling, Dice), sequential objectives (reach, hold-A plant, hold-A designate, eliminate tagged hostiles, exfil), blasts, tap-to-call airstrike, stealth detection ranges, per-mission weapon pair, debrief with time/accuracy/bonus and historical note, 75-frame NOTAREAL splash with skip. New kit/nrrhodesia.js (data, validator, W3DW+RHOD packer) and ds/editor/editor_rhodesia.js (C Squadron tab: mission map editor with palette, drag, erase, undo/redo, selected-item fields, global weapons/enemies, live software-3D preview and walk preview). Template battle_for_rhodesia; world3d ROM rebuilt 337,520 B; campaign ROM 337,520 B, data 21,904 / 65,536 B, NRVerify ok. Tests: test_rhodesia 17/17, test_world3d 71/71, test_templates 348/348, test_scope 1832/1832, test_kit 50/50, test_cover 59/59, test_project_schema 311/311, test_capabilities 27/27, test_build_stamp 14/14. Historical framing note in data and UI: Rhodesia was an unrecognised white-minority state and the game does not endorse it. NOT VERIFIED: no DS emulator or handheld run (py-desmume unavailable); studio page UI not viewed in a browser (no browser available in the VM; built page scripts parse and template/scope tests pass)."
+  },
+  {
+   "id": "WP-7.175",
+   "phase": 7,
+   "title": "Battle for Rhodesia: historical symbols, reference dive, CoD-style gun handling and HUD",
+   "start_from": [
+    "ds/engine/world3d/source/main.c",
+    "ds/tools/build_rhodesia_symbols.py",
+    "ds/tools/build_rhodesia_art.py",
+    "ds/kit/nrrhodesia_art.js",
+    "ds/editor/editor_rhodesia.js",
+    "ds/artifacts/battle_for_rhodesia/REFERENCE_DIVE.md"
+   ],
+   "deliverable": "Original historically described Rhodesian flag (1968-1979) and C Squadron winged dagger art on title/briefing screens plus a HUD mini flag; first-person gun state machine (raise, ADS with FOV zoom and tighter spread, recoil, reload dip, knife melee with hit, weapon switch banner); Defiance-layout bottom touch buttons (fire, knife, aim, reload, airstrike bar); sprite textures keyed with colour 0 transparency; HUD overlap fixes; editor controls for box texture and mission loading art; deep-dive notes on the CORE and CoD MW3 Defiance DS ROMs and historical symbol sources",
+   "done_when": "ROM builds with BlocksDS and boots in headless DeSmuME showing the flag/badge title art, transparent weapon viewmodel, ADS zoom and clean HUD; node tests pass; editor bundle and launcher rebuilt; session log, knowledge and docs updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.174"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-27",
+   "notes": "2026-12-27 done. Symbols drawn by ds/tools/build_rhodesia_symbols.py (flag 1:2 green-white-green with coat of arms at 3/5 height; SAS winged dagger scroll WHO DARES WINS); composited on source_art title and m1..m5 (bases kept in source_art/base). Engine: up_pt key flag adds GL_TEXTURE_COLOR0_TRANSPARENT for sprites; R/right-top AIM hold zooms FOV 70->48 and tightens spread, recoil/spread, Y/left-bottom KNIFE melee (hit within 2.6 m), X/right-bottom RELOAD with gun dip, SELECT switches with raise and name banner, B/L/left FIRE button, airstrike bar x64..192 y168..188; new HUD layout with mini flag, tubes, radar r=36 and title/loading/pause text fixes. Editor: Loading art picker per mission and Texture picker per box. Docs: REFERENCE_DIVE.md (CORE level/texture/text formats; CoD Defiance nsbca fire/ads/reload/knife model evidence and HUD; symbol sources). Emulator (headless DeSmuME): run19 title/loading/gameplay/ADS shots, run20 clean HUD shot. Tests: test_rhodesia 22/22, test_kit 50/50. NOT VERIFIED: knife, reload, weapon switch, touch buttons not exercised by input in emulator; studio UI not viewed; handheld not tested."
   }
  ]
 }

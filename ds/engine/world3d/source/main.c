@@ -38,6 +38,8 @@ typedef char rhm_size_check[(sizeof(RhM) == 352) ? 1 : -1];
 typedef char rho_size_check[(sizeof(RhO) == 50) ? 1 : -1];
 typedef struct { u8 trig, who, cam, act, dur, pad[3]; s16 x, z; u16 r, pad2; char text[40]; } RhS;   // 56 bytes, cutscene / radio beat
 typedef char rhs_size_check[(sizeof(RhS) == 56) ? 1 : -1];
+typedef struct { s16 p1x, p1z, p2x, p2z, cx, cz; u8 role, squad, pad[2]; } RhA;   // 16 bytes, enemy AI: patrol P1/P2, cover point, role, squad
+typedef char rha_size_check[(sizeof(RhA) == 16) ? 1 : -1];
 
 // ---------------------------------------------------------------- world
 #define SC (1.0f / 16.0f)
@@ -46,7 +48,7 @@ typedef char rhs_size_check[(sizeof(RhS) == 56) ? 1 : -1];
 static const Hd *H; static const Bx *B; static const Ent *E0; static const Wp *W; static const Et *ET; static int nb, ne0, nw, nety;
 typedef struct { v16 X[2], Y[2], Z[2]; u16 c[6]; float x0, y0, z0, x1, y1, z1, h0, h1; u8 ramp, axis, tall, tex; } Cb;
 static Cb cb[MAXB];
-typedef struct { float x, y, z, yaw, anim, hurt; int type, hp, sh, st, cd, burst, losc, los, alive; } En;
+typedef struct { float x, y, z, yaw, anim, hurt; int type, hp, sh, st, cd, burst, losc, los, alive; float hx, hz, p1x, p1z, p2x, p2z, cx, cz; int wpn, wt, role, squad, atcover, share; } En;
 static En en[MAXE]; static int nen;
 typedef struct { float x, y, z; int type, taken; } Pk;
 static Pk pk[MAXE]; static int npk;
@@ -471,16 +473,42 @@ static void step_enemies(void)
     {   En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = px - n->x, dz = pz - n->z, d = sqrtf(dx * dx + dz * dz); float wy = atan2f(dx, -dz); if (n->hurt > 0) n->hurt--;
         if (((frames + i * 3) & 7) == 0 && d < 60) n->los = has_los(n->x, n->y + 1.5f, n->z, px, py + 1.4f, pz);
         if (d > 60) { n->los = 0; }
+        if (mode == M_RHOD && n->st && !n->share) { n->share = 1;      // squad behaviour: alerted member wakes squad mates within 26 m
+            for (int j = 0; j < nen; j++) { En *m2 = &en[j]; if (j == i || !m2->alive || m2->st || m2->squad != n->squad) continue; float sx = m2->x - n->x, sz = m2->z - n->z; if (sx * sx + sz * sz < 26 * 26) { m2->st = 1; m2->share = 1; } } }
         if (n->st == 0 && n->los) { float det = 32.0f; if (mode == M_RHOD) det = rhod_stealth ? 13.0f : 21.0f; if (d < det) n->st = 1; }
-        if (n->st == 0) { n->anim += 0.02f; continue; }
+        if (n->st == 0) {
+            if (mode == M_RHOD && (n->p1x != 0 || n->p1z != 0)) {          // patrol route: spawn -> P1 -> P2 -> P1 ...
+                float tx = n->wpn == 0 ? n->p1x : n->wpn == 1 ? n->p2x : n->hx, tz = n->wpn == 0 ? n->p1z : n->wpn == 1 ? n->p2z : n->hz;
+                if (n->wpn == 1 && n->p2x == 0 && n->p2z == 0) { tx = n->hx; tz = n->hz; }
+                float vx = tx - n->x, vz = tz - n->z, vd = sqrtf(vx * vx + vz * vz);
+                if (vd < 0.55f) { if (n->wt > 0) n->wt--; else { n->wt = 80; n->wpn = n->wpn == 0 ? ((n->p2x != 0 || n->p2z != 0) ? 1 : 2) : n->wpn == 1 ? 0 : 0; } n->anim += 0.02f; }
+                else { float sp2 = t->spd / 10.0f / 60.0f * 0.45f, mx2 = vx / vd * sp2, mz2 = vz / vd * sp2;
+                    if (!blocked(n->x + mx2, n->z, n->y, 1.7f, 0.45f)) n->x += mx2; if (!blocked(n->x, n->z + mz2, n->y, 1.7f, 0.45f)) n->z += mz2;
+                    n->yaw += (atan2f(vx, -vz) - n->yaw) * 0.15f; n->y = floor_at(n->x, n->z, n->y + 1, 0.4f); n->anim += 0.18f; }
+            } else n->anim += 0.02f;
+            continue;
+        }
         if (n->st == 2 && d > 70) n->st = 1;
         float want = t->range > 3 ? t->range * 0.6f : 1.2f; n->yaw += (wy - n->yaw) * 0.18f; if (n->yaw - wy > 3.14f) n->yaw -= 6.28f; if (n->yaw - wy < -3.14f) n->yaw += 6.28f;
         float sp = t->spd / 10.0f / 60.0f; int mv = 0;
-        if (d > want || !n->los) { float mx = sinf(n->yaw) * sp, mz = -cosf(n->yaw) * sp; if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } else if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
+        if (mode == M_RHOD) {                                              // alerted: riflemen and marksmen go to cover, leaders flank
+            float tx = n->x, tz = n->z; int has = 0;
+            if (n->role == 1) { float fwx = sinf(yaw), fwz = -cosf(yaw); tx = px + fwz * 4.0f + fwx * 2.5f; tz = pz - fwx * 4.0f + fwz * 2.5f; has = 1; }
+            else if (n->cx != 0 || n->cz != 0) { tx = n->cx; tz = n->cz; has = 1; }
+            if (has) {
+                float cdx = tx - n->x, cdz = tz - n->z, cdl = sqrtf(cdx * cdx + cdz * cdz);
+                int moveit = n->role == 1 ? (d > want * 0.85f && cdl > 0.6f) : (!n->atcover && cdl > 0.45f);
+                if (n->role == 2 && n->atcover) moveit = 0;
+                if (moveit) { float sp2 = sp * (n->role == 1 ? 0.85f : 1.2f), il = cdl > 0.01f ? cdl : 1.0f, mx = cdx / il * sp2, mz = cdz / il * sp2;
+                    if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
+                    if (!mv) { float s2 = sinf(n->yaw + 1.5f) * sp2, c2 = -cosf(n->yaw + 1.5f) * sp2; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; mv = 1; } }
+                } else if (n->role != 1) n->atcover = 1;
+            }
+        } else if (d > want || !n->los) { float mx = sinf(n->yaw) * sp, mz = -cosf(n->yaw) * sp; if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } else if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
             if (!mv) { float s2 = sinf(n->yaw + 1.5f) * sp, c2 = -cosf(n->yaw + 1.5f) * sp; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; } } }
         else if (t->range > 3) { float s2 = sinf(n->yaw + 1.57f) * sp * 0.6f, c2 = -cosf(n->yaw + 1.57f) * sp * 0.6f; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; mv = 1; } }
         n->y = floor_at(n->x, n->z, n->y + 1, 0.4f); if (mv) n->anim += 0.25f;
-        if (n->cd > 0) n->cd--; if (n->burst > 0 && (frames & 3) == 0 && n->los) { n->burst--; sfx_shot(0); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
+        if (n->cd > 0) n->cd--; if (n->burst > 0 && (frames & 3) == 0 && n->los) { n->burst--; sfx_shot(0); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (n->role == 2) ch += 0.08f; if (n->atcover) ch -= 0.06f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
         else if (n->cd == 0 && n->los && d < (t->range > 3 ? t->range : 1.8f) + 8) { if (t->range > 3) { n->burst = t->burst; n->cd = t->cd; } else if (d < 1.8f) { damage_player(t->dmg); n->cd = t->cd; } }
     }
 }
@@ -493,7 +521,7 @@ static const RhM *rhod_m(int i)
 {
     if (!RM || i < 0 || i >= rhod_n) return 0;
     const u8 *p = (const u8 *)RM;
-    for (int k = 0; k < i; k++) { const RhM *m = (const RhM *)p; p += sizeof(RhM) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS); }
+    for (int k = 0; k < i; k++) { const RhM *m = (const RhM *)p; p += sizeof(RhM) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS) + (unsigned)m->pad[2] * sizeof(RhA); }
     return (const RhM *)p;
 }
 static const RhO *rhod_o(int i)
@@ -576,6 +604,12 @@ static void rhod_call_strike(void)
     if (o) { tx = o->x / 8.0f; tz = o->z / 8.0f; }
     rhod_airx = tx; rhod_airz = tz; rhod_air_t = 75; rhod_strikes--; say("AIR STRIKE CALLED"); sfx_blip(1500, 1);
 }
+static void rhod_free_spot(float *fx, float *fz, float fy)
+{
+    if (!blocked(*fx, *fz, fy, 1.7f, 0.45f)) return;
+    for (int r = 1; r <= 3; r++) for (int k = 0; k < 8; k++) { float a = k * 0.785398f, nx = *fx + cosf(a) * 0.8f * r, nz = *fz + sinf(a) * 0.8f * r; if (!blocked(nx, nz, fy, 1.7f, 0.45f)) { *fx = nx; *fz = nz; return; } }
+    *fx = *fz = 0;
+}
 static void rhod_start(int i)
 {
     const RhM *m = rhod_m(i); if (!m) return;
@@ -591,12 +625,18 @@ static void rhod_start(int i)
     for (int w = 0; w < 4; w++) { mag[w] = w < nw ? W[w].mag : 0; res[w] = w < nw ? W[w].reserve : 0; }
     nen = npk = kills = score = 0; memset(rhod_tag, 0, sizeof rhod_tag);
     const Ent *es = (const Ent *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx)); int ne = m->nent > MAXE ? MAXE : m->nent;
+    const RhA *as = (const RhA *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS)); int na = m->pad[2], ai = 0;
     for (int k = 0; k < ne; k++) {
         const Ent *e = &es[k];
         if (e->type <= 3 && nen < MAXE) {
             En *n = &en[nen]; memset(n, 0, sizeof *n);
             n->x = e->x / 8.0f; n->z = e->z / 8.0f; n->y = floor_at(n->x, n->z, e->y / 8.0f + 1, 0.4f);
             n->type = e->type < nety ? e->type : 0; n->hp = ET[n->type].hp * rhod_enemyPct / 100; if (n->hp < 1) n->hp = 1; n->alive = 1; n->yaw = frand() * 6.28f; n->cd = 30 + rnd() % 60; n->st = (e->flags & 1) ? 1 : 0;
+            n->hx = n->x; n->hz = n->z;
+            if (ai < na) { const RhA *a = &as[ai]; n->p1x = a->p1x; n->p1z = a->p1z; n->p2x = a->p2x; n->p2z = a->p2z; n->cx = a->cx; n->cz = a->cz; n->role = a->role; n->squad = a->squad;
+                if (n->p1x != 0 || n->p1z != 0) rhod_free_spot(&n->p1x, &n->p1z, n->y); if (n->p2x != 0 || n->p2z != 0) rhod_free_spot(&n->p2x, &n->p2z, n->y);
+                if (n->cx != 0 || n->cz != 0) rhod_free_spot(&n->cx, &n->cz, n->y); }
+            ai++;
             rhod_tag[nen] = 0;
             for (int oi = 0; oi < rhod_nobj; oi++) { const RhO *o = rhod_o(oi); if (o->kind == 3) { float ox = o->x / 8.0f - n->x, oz = o->z / 8.0f - n->z, rr = o->radius / 8.0f; if (ox * ox + oz * oz <= rr * rr) rhod_tag[nen] = 1; } }
             nen++;
@@ -679,7 +719,7 @@ static void rhod_update(void)
     if (rhod_air_t > 0 && --rhod_air_t == 0) { rhod_blast(rhod_airx, rhod_airz, 12.0f, 55); say("AIR STRIKE"); rhod_next(); }
     if (rhod_obj != rhod_obj_prev) { rhod_obj_prev = rhod_obj; rhod_script_trig(1); }
     if (rhod_nobj > 0) rhod_script_trig(2);
-    if (!rhod_contact) { for (int ci = 0; ci < nen; ci++) if (en[ci].alive && en[ci].st) { rhod_contact = 1; rhod_script_trig(3); break; } }
+    if (!rhod_contact) { for (int ci = 0; ci < nen; ci++) if (en[ci].alive && en[ci].st) { rhod_contact = 1; rhod_script_trig(3); for (int wj = 0; wj < nen; wj++) { En *e2 = &en[wj]; if (!e2->alive || e2->st) continue; float ax = e2->x - px, az = e2->z - pz; if (ax * ax + az * az < 28 * 28) e2->st = 1; } break; } }
     if (rhod_obj >= rhod_nobj) return;
     const RhO *o = rhod_o(rhod_obj); if (!o) return;
     float ox = o->x / 8.0f, oz = o->z / 8.0f, dx = px - ox, dz = pz - oz, d = sqrtf(dx * dx + dz * dz), rr = o->radius / 8.0f + 0.5f;

@@ -186,7 +186,7 @@
           });
           left.append(el('h3', {}, 'Cutscene & radio script (up to 12 beats)'),
             el('p', { class: 'hint' }, 'Each beat fires once. Trigger starts it (mission start = opening radio; extraction start = the last objective). Speaker sets the radio tag. Camera 0 keeps the player view, 1 sweeps around the beat point, 2 pulls up from the LZ. Action 1 blasts the point, 2 ends the mission when the beat finishes. Frames = radio and camera time (0 uses 150).'),
-            el('div', { class: 'row' }, el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); m.script.push({ trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: 'RADIO CHECK. SUNRAY, COME IN.' }); commit(); renderAll(); } }, '+ Radio beat'),
+            el('div', { class: 'row' }, el('button', { class: 'mini alt', title: 'Give every enemy a patrol line, a cover point, a role and a squad', onclick: () => { pushUndo(); (m.ents || []).forEach(e => { if (e && e.type <= 3) { delete e.cx; delete e.p1x; delete e.role; delete e.squad; } }); r.applyDefaultAI(m); commit(); renderAll(); } }, 'Auto AI for all enemies'), el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); m.script.push({ trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: 'RADIO CHECK. SUNRAY, COME IN.' }); commit(); renderAll(); } }, '+ Radio beat'),
               el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); m.script.push({ trig: 4, who: 3, cam: 2, act: 2, dur: 150, x: (m.ex && m.ex.x) || 0, z: (m.ex && m.ex.z) || 0, r: 6, text: 'DUSTOFF INBOUND. HOLD THE LZ.' }); commit(); renderAll(); } }, '+ Extraction sequence'),
               el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); const o = (m.objs && m.objs[0]) || { x: 0, z: 0 }; m.script.push({ trig: 3, who: 1, cam: 0, act: 0, dur: 130, x: o.x || 0, z: o.z || 0, r: 6, text: 'CONTACT! THEY HAVE SEEN US.' }); commit(); renderAll(); } }, '+ Squad line')),
             scrRows); }
@@ -310,6 +310,15 @@
                 selBox.append(el('div', { class: 'row' }, el('b', {}, 'Entity ' + (s.i + 1) + ' of ' + m.ents.length)),
                     dd('Type', el('select', { onchange: ev => { e.type = +ev.target.value; commit(); refresh(); drawSel(); } }, ...opts.map(([v, n]) => el('option', Object.assign({ value: v }, e.type === v ? { selected: '' } : {}), n)))),
                     dd('X', nf(e, 'x', -61, 61)), dd('Z', nf(e, 'z', -61, 61)), dd('Y', nf(e, 'y', 0, 6, 0.1)), dd('Flags', el('input', { type: 'number', value: e.flags || 0, min: 0, max: 255, style: 'width:56px', title: 'bit 1: starts alert', oninput: ev => { e.flags = clamp(+ev.target.value || 0, 0, 255); commit(); refresh(); } })), delB);
+                if (e.type >= 0 && e.type <= 3) {
+                    const ni = (key, min, max, title) => dd(title || key.toUpperCase(), el('input', { type: 'number', value: e[key] == null ? 0 : e[key], min, max, step: 0.5, style: 'width:62px', oninput: ev => { const v = +ev.target.value; if (Number.isFinite(v)) { e[key] = clamp(v, min, max); commit(); refresh(); } } }));
+                    e.role = [0, 1, 2].includes(e.role) ? e.role : 0; e.squad = Number.isInteger(e.squad) ? clamp(e.squad, 0, 3) : 0;
+                    selBox.append(el('div', { class: 'row', style: 'flex-wrap:wrap' }, el('b', {}, 'Enemy AI'),
+                        dd('Role', el('select', { onchange: ev => { e.role = +ev.target.value; commit(); refresh(); } }, ...r.ROLES.map((n, i) => el('option', Object.assign({ value: i }, e.role === i ? { selected: '' } : {}), n)))),
+                        dd('Squad', el('input', { type: 'number', value: e.squad, min: 0, max: 3, style: 'width:52px', title: 'Squad id 0-3: squad mates wake up together', oninput: ev => { e.squad = clamp(+ev.target.value || 0, 0, 3); commit(); refresh(); } })),
+                        ni('cx', -62, 62, 'COVER X'), ni('cz', -62, 62, 'COVER Z'), ni('p1x', -62, 62, 'PATROL 1 X'), ni('p1z', -62, 62, 'PATROL 1 Z'), ni('p2x', -62, 62, 'PATROL 2 X'), ni('p2z', -62, 62, 'PATROL 2 Z'),
+                        el('button', { class: 'mini alt', title: 'Pick the nearest wall or hut as cover and a patrol line around this post', onclick: () => { pushUndo(); let idx = 0; for (let k = 0; k < s.i; k++) if (m.ents[k] && m.ents[k].type <= 3) idx++; r.autoAIEnt(m, e, idx); commit(); refresh(); drawSel(); } }, 'Auto cover & patrol')));
+                }
                 return;
             }
             if (s.kind === 'obj') {

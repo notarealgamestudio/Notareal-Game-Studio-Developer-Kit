@@ -4502,6 +4502,27 @@
    "owner": "freebuff",
    "updated": "2026-12-27",
    "notes": "2026-12-27 done. nrrhodesia.js: R.TRIGGERS/WHOS/CAMS/ACTS, R.defaultScript (5 beats per mission: opening command net, squad line on objective complete, reach-area line, first-contact call, dustoff extraction with cam 2 / act 2), validator for beats, pack hdr[6]=count + 56-byte RhS after objectives, freshMission script []. main.c: RhS struct + size check, rhod_s helper, rhod_m stride includes scripts, rhod_script_trig/rhod_radio_pump/rhod_win_now, radio HUD box, cutscene camera (sweep/pull-up) with gameplay frozen, extraction objective plays script then wins. editor_rhodesia.js: 'Cutscene & radio script' section with per-beat trigger/speaker/camera/action/x/z/radius/frames/text controls, + Radio beat, + Extraction sequence, + Squad line, delete beat. Tests: test_rhodesia 28/28. Emulator run23 frames 290/360/425 show the COMMAND opening radio box. NOT VERIFIED: sweep/pull-up cutscene camera and extraction beat were not triggered by completing a mission in the emulator; studio UI not viewed."
+  },
+  {
+   "id": "WP-7.178",
+   "phase": 7,
+   "title": "Battle for Rhodesia: enemy patrol routes, cover points and squad behaviour fed by first-contact script beats",
+   "start_from": [
+    "ds/engine/world3d/source/main.c",
+    "ds/kit/nrrhodesia.js",
+    "ds/editor/editor_rhodesia.js",
+    "ds/tests/test_rhodesia.js"
+   ],
+   "deliverable": "Per-enemy AI record (RhA, 16 bytes, packed after scripts, count in RhM.pad[2]): patrol waypoints P1/P2, cover point X/Z, role (rifleman, squad leader, marksman), squad id 0-3. Engine: unalerted enemies walk their patrol route with pauses; alerted riflemen and marksmen run to cover and fight from it; leaders flank toward the player; squad mates within 26 m wake together; first contact fires the script beat and wakes every enemy within 28 m so the beat starts a real fight; cover/patrol points snap out of walls. Studio: enemy AI fields on every enemy entity plus Auto cover & patrol and Auto AI for all enemies buttons; defaults fill every mission; validator and tests",
+   "done_when": "ROM builds and boots; tests cover defaults, packing offsets and validation; editor bundle rebuilt; docs updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.177"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-27",
+   "notes": "2026-12-27 done. nrrhodesia.js: R.ROLES, R.autoAIEnt (nearest low box as cover, patrol line around post, leader every 4th, marksman every 5th, squads of two), R.applyDefaultAI in defaults and packer; validator for role/squad/coords; pack hdr[7]=enemy count + 16-byte RhA after scripts. main.c: En extended with patrol/cover/role/squad state; step_enemies rewritten: squad wake within 26 m, patrol route spawn->P1->P2 with 80-frame pauses, alerted cover movement / leader flank / marksman hold, accuracy tweaks for marksman and cover; rhod_free_spot snaps points out of boxes; first-contact beat wakes enemies within 28 m; RhA stride in rhod_m. editor_rhodesia.js: Enemy AI row (Role, Squad, Cover X/Z, Patrol 1/2 X/Z) and Auto buttons. Tests: test_rhodesia 33/33. Emulator run24: campaign boots, gameplay runs with AI data, R fire 60->58, radio box and radar dots visible. NOT VERIFIED: patrol motion, cover runs, flanking and squad wake were not observed over time or driven to first contact in the emulator; studio rows not clicked in a browser."
   }
  ]
 }

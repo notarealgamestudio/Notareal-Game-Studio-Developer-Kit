@@ -249,10 +249,28 @@
         return { art: 5, code: 'OP DICE', name: 'THE ROAD TO LUSAKA', place: 'LUSAKA ROAD, ZAMBIA', date: 'NOVEMBER 1979', type: 1, wp: [3, 2], airstrikes: 1, stealth: true, sky: rgb(88, 112, 148), ground: rgb(128, 118, 92), spawn: { x: -38, z: 46, yaw: 25 }, ex: { x: 43, z: 42 }, brief: 'A night patrol inside Zambia. Move by road and river, drop three bridges around Lusaka and slip away to the pickup LZ.', note: 'Op Dice, Nov 1979: SAS teams destroyed road bridges around Lusaka, including the Zambia-Tanzania route, then flew out.', boxes: a, ents, objs };
     }
 
+    // Enemy AI defaults: each enemy gets a patrol line (spawn -> P1 -> P2 -> P1 ...), a cover point beside the nearest
+    // low wall/hut/sandbag near its post, a role (0 rifleman, 1 squad leader, 2 marksman) and a squad id (0-3).
+    R.ROLES = ['Rifleman', 'Squad leader', 'Marksman'];
+    R.autoAIEnt = (m, e, idx) => {
+        const boxes = m.boxes || []; let bx = 0, bz = 0, best = 1e9;
+        for (const b of boxes) { const bh = (b.y1 == null ? 2 : b.y1) - (b.y0 || 0); if (bh < 0.4) continue;
+            const hx = (b.x0 + b.x1) / 2, hz = (b.z0 + b.z1) / 2, ddx = e.x - hx, ddz = e.z - hz, d2 = ddx * ddx + ddz * ddz;
+            if (d2 > 14 * 14 || d2 >= best) continue; best = d2;
+            if (e.x >= b.x0 && e.x <= b.x1 && e.z >= b.z0 && e.z <= b.z1) { bx = b.x1 + 0.9; bz = e.z; }
+            else { const qx = Math.max(b.x0, Math.min(b.x1, e.x)), qz = Math.max(b.z0, Math.min(b.z1, e.z)); let vx = e.x - qx, vz = e.z - qz; const vl = Math.hypot(vx, vz) || 1; bx = qx + vx / vl * 0.9; bz = qz + vz / vl * 0.9; }
+            bx = Math.round(bx * 2) / 2; bz = Math.round(bz * 2) / 2;
+        }
+        e.cx = bx; e.cz = bz;
+        const cl = (v) => Math.max(-58, Math.min(58, Math.round(v * 2) / 2)), off = (idx % 2 ? 1 : -1) * (3.5 + (idx % 3));
+        e.p1x = cl(e.x + off); e.p1z = cl(e.z - off * 0.5); e.p2x = cl(e.x - off); e.p2z = cl(e.z + off * 0.5);
+        e.role = (idx % 4 === 0) ? 1 : (idx % 5 === 4 ? 2 : 0); e.squad = Math.floor(idx / 2) % 4;
+    };
+    R.applyDefaultAI = (m) => { let i = 0; (m.ents || []).forEach(e => { if (!e || e.type > 3 || e.type < 0) return; if (e.cx == null || e.p1x == null || e.role == null || e.squad == null) R.autoAIEnt(m, e, i); i++; }); };
     R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice()];
     const artMax = () => Math.max(0, (ART ? ART.art.length : 6) - 1);
     R.defaults = () => {
-        const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); if (!Array.isArray(m.script)) m.script = R.defaultScript(m, i); });
+        const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); if (!Array.isArray(m.script)) m.script = R.defaultScript(m, i); R.applyDefaultAI(m); });
         return { version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100, weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: ms, note: R.NOTES.history };
     };
     R.freshMission = (i) => {
@@ -355,6 +373,9 @@
             if (objs.length > 12) problems.push(tag + ': more than 12 objectives');
             if (boxes.length > 280) problems.push(tag + ': ' + boxes.length + ' boxes; the DS engine allows 280');
             if (ents.length > 60) problems.push(tag + ': ' + ents.length + ' entities; the DS engine allows 60');
+            { let ai = 0; (m.ents || []).forEach((e, ei) => { if (!e || e.type > 3 || e.type < 0) return; ai++; const b = tag + ': enemy ' + ai;
+                if (e.role != null && ![0, 1, 2].includes(e.role)) problems.push(b + ' has an unknown role'); if (e.squad != null && !(Number.isInteger(e.squad) && e.squad >= 0 && e.squad <= 3)) problems.push(b + ' squad must be 0-3');
+                for (const k of ['cx', 'cz', 'p1x', 'p1z', 'p2x', 'p2z']) if (e[k] != null && !(Number.isFinite(+e[k]) && +e[k] >= -62 && +e[k] <= 62)) problems.push(b + ' field ' + k + ' must be inside the map'); }); }
             { const scr = Array.isArray(m.script) ? m.script : [];
               if (scr.length > 12) problems.push(tag + ': more than 12 script beats');
               scr.forEach((sc, si) => { const b = tag + ': script beat ' + (si + 1);
@@ -433,10 +454,12 @@
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; head[2] = u8(D.enemyPct || 100); parts.push(head);
         for (let mi = 0; mi < ms.length; mi++) {
             const m = ms[mi];
+            R.applyDefaultAI(m);
             const boxes = (m.boxes || []).slice(0, 280), ents = (m.ents || []).slice(0, 60), objs = (m.objs || []).slice(0, 12), scr = (Array.isArray(m.script) ? m.script : []).slice(0, 12);
+            const aiE = ents.filter(e => e.type <= 3);
             const hdr = new Uint8Array(352), v = new DataView(hdr.buffer);
             hdr[0] = m.type & 3; hdr[1] = (m.wp && m.wp[0]) | 0; hdr[2] = (m.wp && m.wp[1]) | 0; hdr[3] = m.stealth ? 1 : 0; hdr[4] = u8(m.airstrikes || 0);
-            hdr[6] = u8(scr.length);
+            hdr[6] = u8(scr.length); hdr[7] = u8(aiE.length);
             hdr[5] = u8(ART && Number.isInteger(m.art) && m.art >= 0 && m.art < ART.art.length ? m.art : Math.min(1 + (mi % Math.max(1, artMax())), artMax()));
             v.setInt16(8, s16((m.spawn ? m.spawn.x : 0) * 8), true); v.setInt16(10, s16((m.spawn ? m.spawn.z : 0) * 8), true); v.setInt16(12, s16(m.spawn ? m.spawn.yaw || 0 : 0), true);
             v.setUint16(14, boxes.length, true); v.setUint16(16, ents.length, true); v.setUint16(18, objs.length, true);
@@ -461,6 +484,11 @@
                 const x = new Uint8Array(56), dv = new DataView(x.buffer);
                 x[0] = sc.trig & 255; x[1] = (sc.who || 0) & 255; x[2] = (sc.cam || 0) & 255; x[3] = (sc.act || 0) & 255; x[4] = u8(sc.dur == null ? 150 : sc.dur);
                 dv.setInt16(8, s16(+sc.x || 0), true); dv.setInt16(10, s16(+sc.z || 0), true); dv.setUint16(12, u16(Math.max(0, +sc.r || 0)), true); putStr(x, 16, 40, sc.text || ''); parts.push(x);
+            }
+            for (const e of aiE) {
+                const x = new Uint8Array(16), dv = new DataView(x.buffer);
+                dv.setInt16(0, s16(+e.p1x || 0), true); dv.setInt16(2, s16(+e.p1z || 0), true); dv.setInt16(4, s16(+e.p2x || 0), true); dv.setInt16(6, s16(+e.p2z || 0), true);
+                dv.setInt16(8, s16(+e.cx || 0), true); dv.setInt16(10, s16(+e.cz || 0), true); x[12] = (e.role || 0) & 255; x[13] = (e.squad || 0) & 255; parts.push(x);
             }
         }
         let n = 0; for (const p of parts) n += p.length;

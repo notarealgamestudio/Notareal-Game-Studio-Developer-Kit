@@ -4540,10 +4540,10 @@
    "depends": [
     "WP-7.178"
    ],
-   "status": "in_progress",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-27",
-   "notes": "In progress."
+   "notes": "Done. 15 missions (10 new op maps from opCamp helper, unique names/places, mission cap 15 in kit/engine/title 2-column list); script system 0-7 triggers (start, objective, reach, contact, extraction, timer, kills, all objectives) and 0-5 actions (radio, blast, end, alert all, air strike, resupply), cameras 0-3, default beats per mission; AI last-known-position search, squad wake on hurt, leader promotion, marksman fallback, alternating flank, patrol scan; controls remap menu (pause > Controls, swap on button reuse, X reset, .remap file, studio selects); single scanKeys per frame plus own edge sample fixed lost key-downs; touch reload/knife latched on held zone. Verified: test_rhodesia 41/41, ROM boots, title 15-mission list, touch FIRE, R fire, A reload refill 57->60, pause/remap swap and remapped fire (A and X), weapon switch via remapped key, touch KNIFE swing, first-contact script beat radio. NOT VERIFIED: default X weapon switch and right-column touch AIM/RELOAD in DeSmuME (emulator key/touch quirks; same code paths work through remapped key B and left column), timer/kills/all-done triggers, alert/airstrike/resupply actions, AI behaviours over time, remap file persistence across reboot, studio remap/script rows clicked in browser."
   }
  ]
 }

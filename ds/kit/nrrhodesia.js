@@ -22,25 +22,28 @@
 
     R.TYPES = ['Reconnaissance', 'Sabotage', 'Raid'];
     R.KINDS = ['Reach point', 'Plant charge (hold B)', 'Designate target (hold B)', 'Eliminate hostiles', 'Extraction'];
-    R.TRIGGERS = ['Mission start (opening radio)', 'Objective complete', 'Reach area', 'First contact', 'Extraction start'];
+    R.TRIGGERS = ['Mission start (opening radio)', 'Objective complete', 'Reach area', 'First contact', 'Extraction start', 'Timer (X seconds)', 'Kills reach X', 'All objectives done'];
     R.WHOS = ['Squad', 'C Squadron', 'Command', 'Exfil'];
-    R.CAMS = ['Player view', 'Sweep camera', 'Extraction pull-up'];
-    R.ACTS = ['Radio line only', 'Explosion at point', 'End mission after beat'];
+    R.CAMS = ['Player view', 'Sweep camera', 'Extraction pull-up', 'Close camera at point'];
+    R.ACTS = ['Radio line only', 'Explosion at point', 'End mission after beat', 'Alert all enemies', 'Air strike at point', 'Resupply ammo & health'];
+    R.BTNS = ['A', 'B', 'X', 'Y', 'L', 'R'];
+    R.ACTIONS = ['Fire', 'Aim', 'Reload', 'Interact', 'Weapon', 'Knife'];
+    R.KEYS_DEFAULT = () => [5, 4, 0, 1, 2, 3];   // button index per action: R fire, L aim, A reload, B use, X weapon, Y knife
     // Default cutscene/radio script beats: opening radio call, squad line after the first objective, a reach-area line,
     // first-contact shout and a scripted extraction sequence (camera pull-up, end mission when the beat finishes).
     R.defaultScript = (m, i) => {
         const OPEN = [
-            ['COMMAND', 'SUNRAY, MARK THE CAMP AND REPORT.'],
-            ['COMMAND', 'SUNRAY, DROP THE BRIDGES BEFORE DAWN.'],
-            ['COMMAND', 'SUNRAY, HIT THE STORE HUTS AND AMMO.'],
-            ['COMMAND', 'SUNRAY, SILENCE THE MORTARS AND HQ.'],
-            ['COMMAND', 'SUNRAY, DROP THE CULVERTS THEN EXFIL.']
-        ][Math.max(0, Math.min(4, i || 0))];
-        const SQUAD = ['GOOD WORK. PUSH ON TO THE NEXT MARKER.', 'THAT IS ONE FOR THE TALLY. KEEP MOVING.', 'TARGET DOWN. STAY SHARP.', 'NICE SHOOTING. NEXT ONE.', 'CLEAR. ON TO THE NEXT JOB.'][Math.max(0, Math.min(4, i || 0))];
-        const CONTACT = ['CONTACT! THEY SEE US. RETURN FIRE.', 'MOVEMENT IN THE BUSH. WATCH YOUR FRONT.', 'THEY ARE ALERTED. WATCH THE FLANKS.'][Math.max(0, Math.min(2, i || 0))];
+            'SUNRAY, MARK THE CAMP AND REPORT.', 'SUNRAY, DROP THE BRIDGES BEFORE DAWN.', 'SUNRAY, HIT THE STORE HUTS AND AMMO.',
+            'SUNRAY, SILENCE THE MORTARS AND HQ.', 'SUNRAY, DROP THE CULVERTS THEN EXFIL.', 'SUNRAY, CROSS THE RIVER AND MARK IT.',
+            'SUNRAY, THE DEPOT IS YOURS TO BURN.', 'SUNRAY, CLEAR THE VILLAGE STORE.', 'SUNRAY, STOP THE CONVOY ON THE ROAD.',
+            'SUNRAY, CUT THE RIVER SPAN AT DAWN.', 'SUNRAY, BLOW THE STORES AND THE DUMP.', 'SUNRAY, DROP THE MINE SHAFT AND LEAVE.',
+            'SUNRAY, FIND THE CAMP AND MARK IT.', 'SUNRAY, FOLLOW THE COLD TRAIL NORTH.', 'SUNRAY, DROP THE LAST BRIDGE AND GO.'
+        ][Math.max(0, Math.min(14, i || 0))];
+        const SQUAD = ['GOOD WORK. PUSH ON TO THE NEXT MARKER.', 'THAT IS ONE FOR THE TALLY. KEEP MOVING.', 'TARGET DOWN. STAY SHARP.', 'NICE SHOOTING. NEXT ONE.', 'CLEAR. ON TO THE NEXT JOB.', 'GOOD. KEEP LOW AND PUSH ON.', 'THAT IS THE JOB HALF DONE. MOVE.', 'WELL DONE. NEXT MARKER.', 'THAT WILL HOLD THEM. PUSH ON.', 'GOOD SHOOTING. STAY SHARP.', 'ONE LESS PROBLEM. KEEP MOVING.', 'NICE WORK. ON TO THE NEXT ONE.', 'CLEAR. WATCH THE FLANKS.', 'THAT IS IT. NEXT JOB.', 'LAST LEG. KEEP MOVING.'][Math.max(0, Math.min(14, i || 0))];
+        const CONTACT = ['CONTACT! THEY SEE US. RETURN FIRE.', 'MOVEMENT IN THE BUSH. WATCH YOUR FRONT.', 'THEY ARE ALERTED. WATCH THE FLANKS.', 'CONTACT! TAKE COVER AND RETURN FIRE.'][Math.max(0, Math.min(3, i || 0))];
         const o0 = (m.objs && m.objs[0]) || { x: 0, z: 0 };
        	return [
-            { trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: OPEN[1] },
+            { trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: OPEN },
             { trig: 1, who: 0, cam: 0, act: 0, dur: 140, x: 0, z: 0, r: 0, text: SQUAD },
             { trig: 2, who: 0, cam: 0, act: 0, dur: 140, x: o0.x || 0, z: o0.z || 0, r: 9, text: 'EYES ON THE MARKER. MOVE IN AND WORK.' },
             { trig: 3, who: 1, cam: 0, act: 0, dur: 130, x: 0, z: 0, r: 0, text: CONTACT },
@@ -184,7 +187,7 @@
         ents.push(E(0, -4, -27), E(1, 4, -27), E(0, -8, -32), E(0, 8, -32), E(3, 0, -25), E(1, -16, -38), E(0, 16, -39), E(2, -34, -38), E(2, 34, -38));
         ents.push(ent(5, 3, 36), ent(6, -4, 34), ent(6, -22, -8), ent(5, -30, -10), ent(5, 22, -10), ent(6, 30, -34), ent(5, 0, 8));
         objs.push(obj(1, -14, -13.6, 4, 'DEMOLISH THE STORE HUTS', 20, 10), obj(1, 13, -17, 4, 'DESTROY THE AMMO DUMP', 20, 11), obj(3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'), obj(4, 0, 48, 5, 'WITHDRAW TO THE LZ'));
-        return { art: 3, code: 'OP DINGO', name: 'THE CAMP', place: 'CHIMOIO, MOZAMBIQUE', date: 'NOVEMBER 1977', type: 2, wp: [0, 1], airstrikes: 2, stealth: false, sky: rgb(134, 158, 190), ground: rgb(150, 128, 90), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: 'Cross into Mozambique and hit the ZANLA camp. Level the store huts and ammo dump, kill the commander, break for the LZ.', note: 'Op Dingo, Nov 1977: a large SAS-led raid on ZANLA bases at Chimoio and Tembue, then the war\'s biggest external battle.', boxes: a, ents, objs };
+        return { art: 3, code: 'OP DINGO', name: 'THE CAMP', place: 'CHIMOIO CAMP, MOZAMBIQUE', date: 'NOVEMBER 1977', type: 2, wp: [0, 1], airstrikes: 2, stealth: false, sky: rgb(134, 158, 190), ground: rgb(150, 128, 90), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: 'Cross into Mozambique and hit the ZANLA camp. Level the store huts and ammo dump, kill the commander, break for the LZ.', note: 'Op Dingo, Nov 1977: a large SAS-led raid on ZANLA bases at Chimoio and Tembue, then the war\'s biggest external battle.', boxes: a, ents, objs };
     }
 
     function mGatling() {
@@ -267,11 +270,51 @@
         e.role = (idx % 4 === 0) ? 1 : (idx % 5 === 4 ? 2 : 0); e.squad = Math.floor(idx / 2) % 4;
     };
     R.applyDefaultAI = (m) => { let i = 0; (m.ents || []).forEach(e => { if (!e || e.type > 3 || e.type < 0) return; if (e.cx == null || e.p1x == null || e.role == null || e.squad == null) R.autoAIEnt(m, e, i); i++; }); };
-    R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice()];
+
+    // Ten more operations, built from one shared camp layout (perimeter wall with a gate, HQ, store huts, tents and
+    // two watchtowers) with a variant switch for river crossings and extra props. Every map is editable in the studio.
+    const OP_ENEMY_POS = [[0, 24], [-7, 12], [8, 10], [0, -2], [-12, -12], [12, -12], [-7, -20], [7, -20], [0, -26], [-18, -27], [18, -27], [-6, -31], [5, -31], [0, -30], [-22, -12], [22, -12], [-28, -30], [28, -30], [-8, -40], [8, -40]];
+    function opCamp(c) {
+        const a = [], ents = [], objs = [];
+        cliffs(a, 4.5);
+        ground(a, -2.8, -4, 2.8, 50, C.road, 0.06);
+        if (c.water) { ground(a, -50, 14, 50, 26, C.water, 0.12); ground(a, -50, 12.5, 50, 14, C.sand, 0.08); ground(a, -50, 26, 50, 27.5, C.sand, 0.08); bridge(a, -2.8, 13.5, 2.8, 26.5, 'z', c.steel || C.steel); }
+        wall(a, -36, -44, 36, -42, 2.4, C.wood); wall(a, -38, -42, -36, -8, 2.4, C.wood); wall(a, 36, -42, 38, -8, 2.4, C.wood);
+        wall(a, -38, -10, -5, -8, 2.4, C.wood); wall(a, 5, -10, 38, -8, 2.4, C.wood);
+        for (const sx of [-1, 1]) { a.push(cbox(sx * 5.6, -9, 1.0, 1.0, 0, 3.0, C.wood)); a.push(cbox(sx * 5.6, -9, 1.4, 1.4, 3.0, 3.3, C.thatch, C.thatch2)); }
+        hut(a, 0, -36, 9.2, 7.2, 3.1, C.mud, C.thatch);
+        for (const [hx, hz] of [[-17, -15], [-12, -22], [-24, -24], [-26, -36], [17, -15], [12, -22], [24, -24], [26, -36]]) hut(a, hx, hz, 5, 5, 2.3, C.mud, C.thatch);
+        tent(a, -20, -31, 4.6, 4); tent(a, 20, -31, 4.6, 4);
+        watchtower(a, -8, -11); watchtower(a, 8, -11);
+        for (const [x, z] of [[7, -29], [9, -28.4], [7.2, -30.6]]) a.push(cbox(x, z, 1.5, 1.5, 0, 0.9, C.crate, null, TEX.wood));
+        for (const [x, z, sc] of [[-10, 41, 1.2], [11, 39, 1.1], [-16, 33, 1.2], [17, 30, 1.2], [-9, 28, 1], [-6, 11, 1.0], [7, 5, 1.0], [-19, 4, 1.2], [19, 2, 1.2], [-26, 38, 1.3], [27, 35, 1.3], [-28, 29, 1.2], [29, 30, 1.2], [-44, 4, 1.3], [44, 2, 1.3], [-44, -24, 1.3], [44, -26, 1.3]]) tree(a, x, z, sc);
+        for (const [x, z] of [[6, 43], [-7, 36], [14, 31], [-13, 30], [-16, 5], [16, 3], [-44, 8], [45, 6], [-44, -12], [45, -14]]) bush(a, x, z);
+        for (const [x, z, sc] of [[-20, 45, 1.8], [21, 44, 1.8], [-44, 36, 2.2], [44, 34, 2.2], [-46, 10, 2.0], [46, 8, 2.0]]) rock(a, x, z, sc);
+        if (c.extra) c.extra(a, ents);
+        const n = Math.min(c.n || 8, OP_ENEMY_POS.length);
+        for (let i = 0; i < n; i++) ents.push(E(i % 5 === 4 ? 2 : i % 4 === 0 ? 1 : (i % 7 === 3 ? 1 : 0), OP_ENEMY_POS[i][0], OP_ENEMY_POS[i][1]));
+        if (c.extraEnts) c.extraEnts(ents);
+        ents.push(ent(5, 4, 40), ent(6, -4, 38), ent(5, -21, -11.5), ent(6, 21, -11.5), ent(5, 0, -20), ent(6, 3, 4));
+        for (const o of c.objs) objs.push(obj(o[0], o[1], o[2], o[3], o[4], o[5] || 0, o[6] || 0));
+        return { art: c.art, code: c.code, name: c.name, place: c.place, date: c.date, type: c.type, wp: c.wp, airstrikes: c.airstrikes || 0, stealth: !!c.stealth, sky: c.sky || rgb(128, 152, 184), ground: c.ground || rgb(146, 128, 92), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: c.brief, note: c.note, boxes: a, ents, objs };
+    }
+    const FICT = 'Fictionalised; Rhodesia was an unrecognised white-minority state; casualties disputed.';
+    function mAztec() { return opCamp({ art: 1, code: 'OP AZTEC', name: 'THE CROSSING', place: 'ZAMBEZI ESCARPMENT', date: 'JANUARY 1978', type: 0, wp: [0, 3], airstrikes: 1, stealth: true, water: true, n: 8, sky: rgb(112, 156, 196), brief: 'Walk the river line, cross the pontoon and cut it behind you, then slip back to the DZ before first light.', note: 'Recon and demolition task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE PONTOON CROSSING'], [1, 0, -24, 4, 'CUT THE PONTOON BRIDGE', 20, 10], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mBumper() { return opCamp({ art: 2, code: 'OP BUMPER', name: 'THE DEPOT', place: 'INYANGA, RHODESIA', date: 'FEBRUARY 1978', type: 1, wp: [1, 0], airstrikes: 1, n: 12, sky: rgb(126, 150, 178), brief: 'A supply depot feeds the border groups. Reach the gate, blow the ammo store and the fuel dump, and pull out.', note: 'Fictionalised depot raid. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE DEPOT GATE'], [1, 0, -24, 4, 'BLOW THE AMMO STORE', 20, 11], [1, 18, -27, 4, 'BURN THE FUEL DUMP', 18, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mCauldron() { return opCamp({ art: 3, code: 'OP CAULDRON', name: 'THE VILLAGE', place: 'MANICA, MOZAMBIQUE', date: 'APRIL 1978', type: 2, wp: [2, 1], airstrikes: 2, n: 11, sky: rgb(136, 160, 190), ground: rgb(152, 126, 88), extra: (a) => { hut(a, -13, 3, 4.6, 4.6, 2.2, C.mud, C.thatch); hut(a, 13, 0, 4.6, 4.6, 2.2, C.mud, C.thatch); }, brief: 'Clear the village that shelters the group. Fight through the huts, level the store and break for the LZ.', note: 'Fictionalised village raid. ' + FICT, objs: [[0, 0, 8, 5, 'ENTER THE VILLAGE'], [1, 0, -24, 4, 'DEMOLISH THE VILLAGE STORE', 20, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mEland() { return opCamp({ art: 4, code: 'OP ELAND', name: 'THE CONVOY', place: 'TETE ROAD, MOZAMBIQUE', date: 'MAY 1978', type: 1, wp: [3, 1], airstrikes: 1, n: 12, water: true, steel: C.darksteel, extra: (a) => { truck(a, -10, 29, true); truck(a, 10, 22, true); }, brief: 'A convoy is parked by the river crossing. Reach the road, destroy the trucks and hold the junction.', note: 'Fictionalised convoy task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE CONVOY ROAD'], [1, 0, -24, 4, 'DESTROY THE CONVOY', 20, 11], [0, 0, -30, 5, 'SEIZE THE ROAD JUNCTION'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mGriffin() { return opCamp({ art: 5, code: 'OP GRIFFIN', name: 'THE BRIDGEHEAD', place: 'RUYA RIVER, MOZAMBIQUE', date: 'JUNE 1978', type: 1, wp: [1, 2], airstrikes: 1, n: 14, water: true, steel: C.steel, brief: 'A road bridge carries supplies across the Ruya. Place three charges on the span and fight back to the LZ.', note: 'Fictionalised bridge task. ' + FICT, objs: [[1, -1.9, 20, 4, 'PLACE CHARGE ON WEST SPAN', 18, 9], [1, 1.9, 20, 4, 'PLACE CHARGE ON EAST SPAN', 18, 9], [1, 0, 20, 4, 'CUT THE CENTRE SPAN', 16, 15], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mHeavy() { return opCamp({ art: 1, code: 'OP HEAVY', name: 'THE STORE', place: 'CHIMOIO BELT, MOZAMBIQUE', date: 'JULY 1978', type: 2, wp: [0, 1], airstrikes: 2, n: 15, sky: rgb(122, 146, 178), ground: rgb(144, 124, 88), brief: 'Stores and an ammo dump sit inside the belt camp. Blow both, kill the commander, and leave by the south road.', note: 'Fictionalised supply raid. ' + FICT, objs: [[1, 0, -24, 4, 'BLOW THE STORE HUTS', 20, 10], [1, 18, -27, 4, 'DESTROY THE AMMO DUMP', 20, 11], [3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mQuartz() { return opCamp({ art: 2, code: 'OP QUARTZ', name: 'THE MINE', place: 'MUTARE HIGHLANDS', date: 'AUGUST 1978', type: 1, wp: [3, 0], airstrikes: 1, n: 12, sky: rgb(118, 150, 188), extra: (a) => { rock(a, 0, -24, 1.4); rock(a, 1.6, -25, 1.1); }, brief: 'A mine shaft supplies the border groups. Reach the highlands camp, drop the shaft and withdraw before daybreak.', note: 'Fictionalised mine task. ' + FICT, objs: [[0, 0, 6, 5, 'REACH THE MINE TRACK'], [1, 6, -26, 4, 'DROP THE MINE SHAFT', 20, 12], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mSnoop() { return opCamp({ art: 3, code: 'OP SNOOP', name: 'THE CAMPFIRE', place: 'GORONGOSA, MOZAMBIQUE', date: 'DECEMBER 1978', type: 0, wp: [2, 3], airstrikes: 2, stealth: true, n: 10, sky: rgb(106, 142, 182), brief: 'Find the camp by its fires, mark it for the strike and get clear before the aircraft arrive.', note: 'Fictionalised recon task. ' + FICT, objs: [[0, 0, 8, 5, 'FOLLOW THE CAMP TRACK'], [0, 0, -24, 6, 'SEARCH THE CAMPFIRE SITE'], [2, 0, -30, 4, 'MARK THE CAMPFIRE CAMP', 25, 20], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mUric() { return opCamp({ art: 4, code: 'OP URIC', name: 'THE COLD TRAIL', place: 'LUPANE, RHODESIA', date: 'JANUARY 1979', type: 1, wp: [1, 3], airstrikes: 1, n: 13, sky: rgb(130, 152, 178), ground: rgb(148, 126, 90), extra: (a) => { tent(a, -10, 5, 4.2, 3.6); }, brief: 'Track the group to a bush camp, cut the supply cache and get back to the pickup point.', note: 'Fictionalised cache task. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE BUSH CAMP'], [1, 0, -24, 4, 'CUT THE SUPPLY CACHE', 20, 11], [4, 0, 48, 5, 'EXFIL TO THE LZ']] }); }
+    function mWinter() { return opCamp({ art: 5, code: 'OP WINTER', name: 'THE LAST ROAD', place: 'LUSAKA OUTSKIRTS, ZAMBIA', date: 'FEBRUARY 1980', type: 2, wp: [3, 2], airstrikes: 2, n: 16, water: true, steel: C.darksteel, brief: 'The last road bridge inside Zambia. Drop the span, clear the road block and make the final pickup.', note: 'Fictionalised; 1980, Zimbabwe independent; unrecognised white-minority state; casualties disputed.', objs: [[1, 0, 20, 4, 'DROP THE LAST BRIDGE', 20, 12], [3, 0, -30, 13, 'CLEAR THE ROAD BLOCK'], [4, 0, 48, 5, 'FINAL PICKUP AT THE LZ']] }); }
+
+    R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice(), mAztec(), mBumper(), mCauldron(), mEland(), mGriffin(), mHeavy(), mQuartz(), mSnoop(), mUric(), mWinter()];
     const artMax = () => Math.max(0, (ART ? ART.art.length : 6) - 1);
     R.defaults = () => {
         const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); if (!Array.isArray(m.script)) m.script = R.defaultScript(m, i); R.applyDefaultAI(m); });
-        return { version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100, weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: ms, note: R.NOTES.history };
+        return { version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100, keys: R.KEYS_DEFAULT(), weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: ms, note: R.NOTES.history };
     };
     R.freshMission = (i) => {
         const m = { script: [], art: Math.min(1 + ((i || 0) % Math.max(1, artMax())), artMax()), code: 'OP NEW', name: 'NEW PATROL', place: 'ZAMBEZI VALLEY', date: '1978', type: 0, wp: [0, 1], airstrikes: 0, stealth: false, sky: rgb(118, 154, 190), ground: rgb(148, 126, 90), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A new mission. Edit the brief, place objectives and build the map.', note: 'Add a short historical note for this mission.', boxes: [], ents: [], objs: [] };
@@ -354,7 +397,7 @@
         if (!title) problems.push('the game title is empty');
         const ms = Array.isArray(D.missions) ? D.missions : [];
         if (ms.length < 1) problems.push('the campaign needs at least one mission');
-        if (ms.length > 10) problems.push('the DS campaign holds at most 10 missions');
+        if (ms.length > 15) problems.push('the DS campaign holds at most 15 missions');
         if (!Array.isArray(D.weapons) || D.weapons.length < 2) problems.push('the game needs at least two weapons');
         if (!Array.isArray(D.enemies) || D.enemies.length < 1) problems.push('the game needs at least one enemy type');
         const wp = D.weapons || [], et = D.enemies || [];
@@ -363,6 +406,7 @@
         wp.forEach((w, i) => { if (!R.escape(w.name)) problems.push('weapon ' + (i + 1) + ' has no name'); if (!(w.dmg > 0 && w.rate > 0 && w.mag > 0)) problems.push('weapon ' + (i + 1) + ' needs damage, rate and magazine above zero'); });
         et.forEach((e, i) => { if (!R.escape(e.name)) problems.push('enemy ' + (i + 1) + ' has no name'); if (!(e.hp > 0 && e.spd > 0 && e.dmg > 0)) problems.push('enemy ' + (i + 1) + ' needs health, speed and damage above zero'); });
         if (!(D.enemyPct >= 50 && D.enemyPct <= 200)) problems.push('enemy toughness must be 50-200%');
+        { const ky = Array.isArray(D.keys) ? D.keys : [5, 4, 0, 1, 2, 3]; if (ky.length !== 6 || ky.some(v => !(Number.isInteger(v) && v >= 0 && v < 6))) problems.push('control bindings must be six button codes 0-5'); }
         let totalBoxes = 0, totalEnts = 0, totalObjs = 0, totalEnemies = 0;
         ms.forEach((m, mi) => {
             const tag = 'mission ' + (mi + 1) + ' (' + (R.escape(m.code) || '?') + ')';
@@ -379,8 +423,9 @@
             { const scr = Array.isArray(m.script) ? m.script : [];
               if (scr.length > 12) problems.push(tag + ': more than 12 script beats');
               scr.forEach((sc, si) => { const b = tag + ': script beat ' + (si + 1);
-                if (![0, 1, 2, 3, 4].includes(sc.trig)) problems.push(b + ' has an unknown trigger'); if (![0, 1, 2, 3].includes(sc.who)) problems.push(b + ' has an unknown speaker');
-                if (![0, 1, 2].includes(sc.cam)) problems.push(b + ' has an unknown camera'); if (![0, 1, 2].includes(sc.act)) problems.push(b + ' has an unknown action');
+                if (![0, 1, 2, 3, 4, 5, 6, 7].includes(sc.trig)) problems.push(b + ' has an unknown trigger'); if (![0, 1, 2, 3].includes(sc.who)) problems.push(b + ' has an unknown speaker');
+                if (![0, 1, 2, 3].includes(sc.cam)) problems.push(b + ' has an unknown camera'); if (![0, 1, 2, 3, 4, 5].includes(sc.act)) problems.push(b + ' has an unknown action');
+                if ((sc.trig === 5 || sc.trig === 6) && !(+sc.x >= 1)) problems.push(b + ' needs X at least 1 (seconds or kills)');
                 if (!(Number.isFinite(+sc.dur) && +sc.dur >= 0 && +sc.dur <= 255)) problems.push(b + ' duration must be 0-255 frames');
                 const tx = R.escape(sc.text || ''); if (!tx) problems.push(b + ' has no radio text'); if (tx.length > 39) problems.push(b + ' radio text is over 39 characters');
                 if (!Number.isFinite(+sc.x) || !Number.isFinite(+sc.z) || !(+sc.r >= 0)) problems.push(b + ' needs numeric x, z and radius'); }); }
@@ -450,7 +495,7 @@
         return b;
     }
     function packRHOD(D) {
-        const ms = D.missions.slice(0, 10), parts = [];
+        const ms = D.missions.slice(0, 15), parts = [];
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; head[2] = u8(D.enemyPct || 100); parts.push(head);
         for (let mi = 0; mi < ms.length; mi++) {
             const m = ms[mi];
@@ -463,7 +508,8 @@
             hdr[5] = u8(ART && Number.isInteger(m.art) && m.art >= 0 && m.art < ART.art.length ? m.art : Math.min(1 + (mi % Math.max(1, artMax())), artMax()));
             v.setInt16(8, s16((m.spawn ? m.spawn.x : 0) * 8), true); v.setInt16(10, s16((m.spawn ? m.spawn.z : 0) * 8), true); v.setInt16(12, s16(m.spawn ? m.spawn.yaw || 0 : 0), true);
             v.setUint16(14, boxes.length, true); v.setUint16(16, ents.length, true); v.setUint16(18, objs.length, true);
-            v.setUint16(20, rgb15(m.sky || [118, 154, 190]), true); v.setUint16(22, rgb15(m.ground || [148, 126, 90]), true); v.setUint16(24, 0, true); v.setUint16(26, 0, true);
+            v.setUint16(20, rgb15(m.sky || [118, 154, 190]), true); v.setUint16(22, rgb15(m.ground || [148, 126, 90]), true);
+            { const ky = Array.isArray(D.keys) && D.keys.length === 6 ? D.keys : R.KEYS_DEFAULT(); let bm = 0; for (let i = 0; i < 6; i++) bm |= (Math.max(0, Math.min(5, ky[i] | 0)) << (i * 3)); v.setUint16(24, bm & 0xffff, true); v.setUint16(26, (bm >> 16) & 0xff, true); }
             v.setInt16(28, s16((m.ex ? m.ex.x : 0) * 8), true); v.setInt16(30, s16((m.ex ? m.ex.z : 0) * 8), true);
             putStr(hdr, 32, 16, m.code || ''); putStr(hdr, 48, 24, m.name || ''); putStr(hdr, 72, 24, m.place || ''); putStr(hdr, 96, 16, m.date || ''); putStr(hdr, 112, 120, m.brief || ''); putStr(hdr, 232, 120, m.note || '');
             parts.push(hdr);

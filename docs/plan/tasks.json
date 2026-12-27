@@ -4611,6 +4611,17 @@
    "status": "done",
    "updated": "2026-12-27",
    "notes": "Done. REFERENCE_DIVE.md section 8: top screen gaps (flat sky, repeated ground tile, sparse mid-ground, soft static gun sprite, small identical enemy sprites, no impact effects) and bottom screen defects (single big font, clipped and doubled objective text, text-only buttons, no state colours), with a redesign plan and P1/P2/P3 order. Docs only; no code change."
+  },
+  {
+   "id": "WP-7.185",
+   "area": "Battle for Rhodesia: P1 screen upgrades (bottom HUD redesign, sky gradient, crisp viewmodel with muzzle flash, enemy blob shadows)",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "Play HUD is one big font with clipped and doubled text and text-only buttons; flat sky; static gun sprite with no muzzle flash; enemies float without shadow.",
+   "status": "done",
+   "updated": "2026-12-27",
+   "notes": "Done (subagent). 1) Bottom HUD (rhod_hud play block) rebuilt: compact 3x5 font sfont (4 px advance) for labels; icons drawn procedurally (icon_bullet for FIRE, icon_knife, icon_cross for AIM, icon_reload, icon_plane for the airstrike slot, gun_icon silhouettes on the weapon plates); four zones: one-line objective bar with counter (truncated to fit, never wraps), weapon plates + mission code printed once, big FIRE/KNIFE/AIM/RELOAD buttons with pressed glow (rhod_pf/pa/pk/pr set in step_player), centre radar kept, bottom aircraft context bar (greyed / pulsing gold when ready / orange INBOUND), kills and score moved next to it; HP pipe green/amber/red, ammo amber below a quarter and red when empty, pressed glow, disabled reload dimmed; touch hit boxes unchanged. 2) Banded sky gradient in render (8 bands at the far plane, fog disabled for the bands, top deep to horizon = sky colour) in play and ST_INTRO. 3) Muzzle flash at the barrel tip on the viewmodel sprite while cdw > 0 with fade, recoil kick kept, and a short world light flash (rhod_flash = 5) on every shot. 4) Dark blob shadows (blob_shadow, GL_TRIANGLES fan) under every live enemy and pickup. Engine rebuilt: nr_world3d.nds 1,356,400 B. Tests: test_rhodesia 43, test_build_stamp 14 (editor bundle rebuilt because sources had moved), test_kit 50, test_world3d 71 pass. Emulator (/tmp/gr.nds rebuilt from /tmp/build_gr.js): screens 15_play_hud.png, 16_fire_muzzle.png show all four items. NOT VERIFIED: pressed-glow highlight during a touch press (harness stylus does not register), pause/remap/grenade visuals after the HUD change."
   }
  ]
 }

@@ -1,3 +1,12 @@
+## 2026-12-27 - Freebuff subagent - WP-7.185: P1 screen upgrades
+
+Implemented the P1 items of REFERENCE_DIVE.md section 8 in `ds/engine/world3d/source/main.c`:
+- Bottom play HUD rebuilt: compact 3x5 font (`sfont`) for labels and the objective, pixel icons (cartridge, knife, crosshair, reload arrows, aircraft, weapon silhouettes), one-line objective bar, mission code once, pressed glow on the touch buttons, HP green/amber/red, ammo amber below a quarter and red when empty, airstrike slot greyed/pulsing/inbound, kills and score beside it; same touch hit boxes.
+- Banded sky gradient on the top screen (play and insert); muzzle flash at the barrel tip plus a short light flash on the world for every shot; dark blob shadows under enemies and pickups.
+- Engine rebuilt (`nr_world3d.nds` 1,356,400 B); editor bundle and launcher rebuilt; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71 pass.
+- Emulator (`/tmp/gr.nds`): screens `15_play_hud.png` and `16_fire_muzzle.png`. NOT VERIFIED: pressed-glow during a touch press (harness stylus input does not register); the shipping ROM was not rebuilt by this subagent (parent does that).
+- Left for P2/P3: ground variety and props, distant hills, impact puffs, damage vignette; comic briefing, extra pictures, QTE moments, vehicles, archive.
+
 ## 2026-12-27 - Freebuff - WP-7.184: screen comparison with the inspiration ROMs, improvement plan
 
 Compared our shipped screens (title, loading card, play, pause, insert, debrief) with the dive notes on C.O.R.E. and CoD MW3: Defiance DS; plan written to `REFERENCE_DIVE.md` section 8. Docs only, no code change. Top screen: the flat look comes from a flat sky, one repeated ground tile, few props, a soft static gun sprite and small identical enemies; the engine already has shading, fog and textures. Bottom screen: one big font, objective text clipped and doubled, text-only buttons, no state colours. Priority P1: bottom HUD redesign, sky gradient, per-state viewmodels with muzzle flash, enemy blob shadows. P2: ground variation, props, impact puffs, damage vignette. P3: comic briefing, extra pictures, QTE moments, vehicles, archive. The inspiration ROMs were not in the workspace, so their side comes from the earlier dive notes, not new captures.

@@ -196,8 +196,10 @@ the start lays a continuous line: SODA TOWER, CART RUN (COMBO X3, BONUS 1500) cu
 (PLACE 1ST, TRICKS 5/5, DOMINOES LEFT BEHIND 0, NUMBERS LEFT 280, FINAL 25144, NEXT STAGE 2, PRESS START).
 Running the day out: blue `HURRY UP` flash, then `GAME OVER!! OUT OF STAMINA! HE BECAME A DOMINO`, `CONTINUE?`
 YES/NO, YES with a face button spends one restart (RESTART X4) and goes to the stage card. RETIRE from the pause
-screen goes back to the title. Not seen on this build in the emulator: stages 2-6, the memory card, sound by ear,
-the six-stage clear (host test only), the RG DS Plus.
+screen goes back to the title. START on the STAGE CLEAR screen gives the TOY STORE card (STAGE 2 - TOY BOX TUMBLE),
+START again the Stage 2 run (STAGE 2 HUD, laying, `OUT OF DOMINOES!` when the supply ran out). Not seen on this
+build in the emulator: stages 3-6, the memory card, sound by ear, the six-stage clear (host test only), the RG DS
+Plus.
 
 Fourth build (27 December 2026, pad cell rule in `src/main.c`): built with PSn00bSDK 0.24 (Linux zip from
 github.com/Lameguy64/PSn00bSDK; the ps1dev path gives 404), cmake/ninja from pip, output copied to

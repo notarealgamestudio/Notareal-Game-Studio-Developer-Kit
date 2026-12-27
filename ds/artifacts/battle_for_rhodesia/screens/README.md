@@ -55,3 +55,10 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 46_play_3d_trees_gun.png: OP NEUTRON start after the rework: 3D scatter trees and rocks, darker ground tint, larger weapon sprite (test ROM, mission 1 script cleared).
 - 47_strafe_left.png: after holding LEFT for 2.5 s: the player moved sideways past the grey box while the view direction stayed the same (D-pad strafes now, no tank turn).
 - 48_aim_dpad_ads.png: after holding AIM (L) + LEFT: the view turned and the gun moved to the centre (ADS zoom) with the player standing still.
+
+## Added with WP-7.192 (mission 1 rebuilt as a 3D place)
+
+- 49_intro_over_camp.png: the insert camera fly-in over the new OP NEUTRON compound (walled camp, gate posts, watchtower, tents, crates, textured ground), test ROM with mission 1 script cleared.
+- 50_camp_gate_soldier_gun.png: first-person view at the camp gate: textured wall and gate posts, watchtower, a 3D soldier in olive in front, the 3D box rifle in both hands at lower right.
+- 51_firing_muzzle_flash.png: firing at the guard: muzzle flash at the barrel tip, ammo count drops, the soldier is hit.
+- 52_enemy_fire_hit_vignette.png: after walking into the camp, the guard fires back: red hit vignette at the screen edges, HP down to 94.

@@ -4677,6 +4677,17 @@
    "status": "done",
    "updated": "2026-12-27",
    "notes": "Done. Sound: the ARM7 PSG/noise channels ring until stopped and nothing stopped them; new one-shot SFX lifetime manager (sfx_life/sfx_tick cuts ch 12-15 after a few frames), PSG volume 30, player shot noise 58 for 4-6 frames (ch 14), enemy shot 16 on ch 15, master 84. Controls: D-pad LEFT/RIGHT strafes (no tank turn); hold AIM (rhod_kb[1], L by default) + D-pad looks (yaw/pitch, clamped); stylus drag looks with ADS sensitivity; aim-assist removed; spread 1.5x hip / 0.6x ADS; recoil smaller and settles back (rhod_kick); FOV 64 (44 ADS); larger weapon sprite with walk bob and ADS shift; intro hints in the small font. Frame rate (not measured): 8 m uniform grid (gbits, grid_build) for floor_at/blocked; ground tiles 13x13 with behind-camera cull; rect() row fill; ringc() precomputed trig table. Look: scatter stones/bushes are 3D blocks (acacia-like trees and granite rocks) instead of flat quads; sloped two-band ridge (R 86-73-63 m) instead of a flat hill wall; darker ground tints. Engine rebuilt (arm7_minimal.elf rebuilt), campaign ROM 1,371,760 B, md5 c2a59c57d383fd166ed65dd994de4c83, both copies equal, NRVerify true; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41. Emulator test ROM: LEFT strafes with view direction unchanged (screen 47), AIM+LEFT turns and zooms while standing (screen 48), UP walks forward; shipping ROM boots to the title. Screens 46-48. NOT VERIFIED: sound heard (harness mute), frame rate measured, touch look/touch buttons (harness stylus does not register), recoil feel, handheld."
+  },
+  {
+   "id": "WP-7.192",
+   "area": "Battle for Rhodesia: reference play test, mission 1 rebuilt as a real 3D place, 3D soldiers and 3D gun",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "Owner: the game was unplayable, not really 3D, characters did not move, nothing like C.O.R.E. or CoD MW3 Defiance DS. Rebuild one mission properly and drop the side features.",
+   "status": "done",
+   "updated": "2026-12-27",
+   "notes": "Done. Reference play test written in REFERENCE_DIVE.md section 9 (CoD Defiance DS menus, Stylus Controls screen, 3D snowy cutscene, in-game layout; C.O.R.E. reached language screen only - harness stylus does not register, stated plainly). Engine main.c: enemy sprite billboards and sprite viewmodel removed; person() is an animated 3D soldier (stride, torso, webbing, pack, head, bush hat, rifle, muzzle flash, hit flash); corpse() fallen body + dropped rifle; draw_gun() 3D rifle with both hands, bob, ADS, recoil, raise, reload dip, knife swing, muzzle flash; insert pitch bug fixed (play started looking at the ground); comic briefing, archive, quick-time prompts and airstrike call off; master 70, blips quieter. nrrhodesia.js mission 1 OP NEUTRON rebuilt as a walled camp with gate, walk-in store hut, huts, tents, towers, truck, crates, sandbags, 16 enemies, 4 objectives. Campaign ROM 1,373,808 B md5 23c038c8022e99f1256fe3b13e30a8c8, both copies equal, NRVerify true; editor bundle rebuilt. Screens 49-52. Tests: test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41. NOT VERIFIED: frame rate, sound heard, touch, CORE gameplay this session, other 14 missions (unchanged, old sprites/maps)."
   }
  ]
 }

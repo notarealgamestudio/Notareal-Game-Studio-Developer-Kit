@@ -131,28 +131,46 @@
     ];
 
     /* ------------------------------------------------------------------ mission maps */
+    // OP NEUTRON rebuilt as one real 3D place: a track from the landing zone to a walled ZANLA camp with a gate,
+    // a store hut you can walk into (thick walls, door gap, roof, crates), living huts, tents, two watchtowers,
+    // a truck, a yard of crates and sandbags, and scrub, trees and granite around it.
     function mNeutron() {
         const a = [], ents = [], objs = [];
-        cliffs(a, 4.5);
-        ground(a, -50, 12, 50, 18, C.sand, 0.05);                 // dry riverbed
-        ground(a, -2.4, -9, 2.4, 46, C.road, 0.06);               // track to the overlook
-        for (const [x, z, s] of [[-9, 40, 1.1], [9, 37, 1], [-15, 33, 1.2], [13, 29, 1], [-8, 24, 1], [11, 15, 1.1], [-17, 12, 1.2], [16, 4, 1.1], [-11, 0, 1], [7, -1, 0.9], [-24, 34, 1.3], [25, 26, 1.2], [-27, 6, 1.2], [28, -2, 1.2], [-22, -16, 1.1], [24, -15, 1.2], [-30, -34, 1.3], [31, -36, 1.2], [-18, -44, 1.2], [18, -45, 1.1]]) tree(a, x, z, s);
-        for (const [x, z] of [[6, 42], [-6, 35], [14, 20], [-13, 17], [9, 5], [-8, 4], [4, -5], [-4, -6], [18, -20], [-21, -22], [26, -26], [-26, -27]]) bush(a, x, z);
-        for (const [x, z, s] of [[-7, -11, 2.2], [7, -11, 2.4], [-17, -4, 1.6], [19, -6, 1.8], [24, 14, 1.8], [-27, 22, 1.6]]) rock(a, x, z, s);
-        hut(a, -10, -24, 5, 5, 2.3, C.mud, C.thatch); hut(a, 10, -24, 5, 5, 2.3, C.mud, C.thatch);
-        hut(a, -8, -33, 5, 5, 2.3, C.mud, C.thatch); hut(a, 2, -35, 5.4, 5, 2.5, C.mud, C.thatch); hut(a, 12, -33, 5, 5, 2.3, C.mud, C.thatch);
-        tent(a, -15, -30, 4.6, 4); tent(a, 16, -20, 4.6, 4);
-        watchtower(a, 15, -19); truck(a, -14, -19, true);
-        a.push(cbox(7, -30, 2.2, 2.2, 0, 1.0, C.crate)); a.push(cbox(9.2, -29.4, 1.4, 1.4, 0, 0.8, C.crate));
-        // a low stone wall beside the overlook
-        wall(a, -10, -13, -5, -12.5, 1.0, C.rock); wall(a, 5, -12.5, 10, -13, 1.0, C.rock);
-        ents.push(E(0, 1, 26), E(0, -3, 10), E(0, 3, -2), E(2, -6, -6));
-        ents.push(E(0, -9, -20), E(1, 9, -20), E(0, 2, -30), E(0, -5, -36), E(1, 13, -29), E(2, 13, -17));
-        ents.push(ent(5, -4, -6), ent(6, 5, -5), ent(6, -11, -11), ent(5, -12, -8));
-        ents.push(V(0, 2.4, 43.4, 0), V(1, -5.5, 44, 0));          // Land Rover on the track and Alouette III beside the start
-        ents.push(H(5.4, 39.2, 0), H(-6.2, 38.4, 0));               // two troop horses of the mounted patrol beside the track
-        objs.push(obj(0, 0, -9, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(2, 0, -24, 5, 'DESIGNATE THE CAMP FOR AIR STRIKE', 30, 26), obj(4, 0, 46, 5, 'EXFIL TO THE LANDING ZONE'));
-        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: true, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 46, yaw: 0 }, ex: { x: 0, z: 46 }, brief: 'A two-man patrol walks deep into Mozambique. Reach the overlook, mark the camp for an air strike and get out unseen.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
+        cliffs(a, 5.0);
+        ground(a, -50, 14, 50, 21, C.sand, 0.05);                 // dry riverbed
+        ground(a, -2.6, -6, 2.6, 42, C.road, 0.06);               // track from the LZ to the camp gate
+        ground(a, -32, -32, 32, 6, C.earth2, 0.04);               // packed camp ground
+        // perimeter wall (mud, 2.6 m) with a 4 m gate where the track enters, on the south side
+        wall(a, -32, 5.6, -2, 6.2, 2.6, C.mud); wall(a, 2, 5.6, 32, 6.2, 2.6, C.mud);
+        wall(a, -32.4, -32, -31.8, 6, 2.6, C.mud); wall(a, 31.8, -32, 32.4, 6, 2.6, C.mud);
+        wall(a, -32, -32.4, 32, -31.8, 2.6, C.mud);
+        for (const sx of [-1, 1]) { a.push(cbox(sx * 2.6, 6.0, 1.1, 1.1, 0, 3.4, C.wood)); a.push(cbox(sx * 2.6, 6.0, 1.5, 1.5, 3.4, 3.8, C.thatch, C.thatch2)); }
+        // store hut: 10 x 7 m, 3 m walls with a 2.6 m door on the south side, thatch roof, crates inside
+        a.push(box(-15.2, 0, -21.7, -14.8, 3.0, -14.3, C.mud, C.mud, TEX.earth)); a.push(box(-5.2, 0, -21.7, -4.8, 3.0, -14.3, C.mud, C.mud, TEX.earth));
+        a.push(box(-15.2, 0, -22.2, -4.8, 3.0, -21.7, C.mud, C.mud, TEX.earth));
+        a.push(box(-15.2, 0, -14.4, -11.4, 3.0, -13.9, C.mud, C.mud, TEX.earth)); a.push(box(-8.6, 0, -14.4, -4.8, 3.0, -13.9, C.mud, C.mud, TEX.earth));
+        a.push(box(-15.8, 3.0, -22.4, -4.2, 3.8, -13.6, C.thatch, C.thatch2, TEX.thatch));
+        a.push(cbox(-13.4, -19.4, 1.7, 1.7, 0, 1.2, C.crate)); a.push(cbox(-12.8, -17.6, 1.2, 1.2, 0, 0.7, C.crate)); a.push(cbox(-6.8, -20.2, 1.5, 1.5, 0, 1.0, C.crate));
+        // living huts, tents, watchtowers, truck, yard
+        hut(a, -22, -4, 5, 5, 2.3, C.mud, C.thatch); hut(a, 20, -4, 5, 5, 2.3, C.mud, C.thatch);
+        hut(a, 13, -22, 5.4, 5, 2.4, C.mud, C.thatch); hut(a, -24, -22, 5, 5, 2.3, C.mud, C.thatch);
+        tent(a, -8, -5, 4.6, 4); tent(a, 8, -11, 4.6, 4); tent(a, 22, -17, 4.6, 4);
+        watchtower(a, 14, 3); watchtower(a, -27, 2);
+        truck(a, 24, -11, true);
+        for (const [x, z, h] of [[6.2, 1.6, 1.0], [7.8, 1.2, 0.7], [6.6, 0.0, 0.8], [-5.4, -9.2, 1.1], [-4.0, -9.6, 0.8], [18.4, -14.6, 0.9]]) a.push(cbox(x, z, 1.5, 1.5, 0, h, C.crate));
+        wall(a, -8.5, 3.4, -4.0, 3.8, 1.1, C.sand); wall(a, 4.0, 3.8, 8.5, 3.4, 1.1, C.sand);   // sandbag posts inside the gate
+        wall(a, -7.5, 8.6, -3.0, 9.0, 1.0, C.rock); wall(a, 3.0, 9.0, 7.5, 8.6, 1.0, C.rock);     // low stone wall at the overlook
+        // scrub, trees, granite outside the walls
+        // scrub and granite outside the walls (the 3D acacia-style trees come from the engine scatter)
+        for (const [x, z] of [[6, 36], [-6, 30], [14, 20], [-13, 18], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
+        for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8]]) rock(a, x, z, s);
+        // outside sentries, then the camp guard: gate pair, yard patrols, store door, tower marksman, commander in the store
+        ents.push(E(0, 0, 24), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));
+        ents.push(E(0, 9, -7), E(0, -16, -8), E(1, 18, -8), E(0, 0, -12.6), E(0, 15, 1), E(2, 13, 0));
+        ents.push(E(0, -10, -16), E(0, 21, -23), E(1, -20, -27), E(3, -9.5, -16.6));
+        ents.push(ent(5, 4, 20), ent(6, -4, 17), ent(5, 11.6, -9.8), ent(6, -20, -17));
+        objs.push(obj(0, 0, 9.5, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(1, -10, -15.6, 4, 'PLANT CHARGE ON THE STORE HUT', 25, 22), obj(3, 0, -13, 26, 'ELIMINATE THE CAMP GUARDS'), obj(4, 0, 40, 5, 'EXFIL TO THE LANDING ZONE'));
+        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: false, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 40, yaw: 0 }, ex: { x: 0, z: 40 }, brief: 'Walk deep into Mozambique. Reach the overlook, blow the camp store hut, clear the guards and get back to the LZ.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
     }
 
     function mShovel() {

@@ -212,3 +212,31 @@ Plan:
 - **P1, biggest gain per effort:** bottom HUD redesign; sky gradient; crisp viewmodels with fire/aim/muzzle flash; enemy blob shadows.
 - **P2:** ground tile variation and dirt tracks, grass and prop billboards, distant hills, impact puffs and damage vignette.
 - **P3:** comic-panel briefing, extra pictures per mission, quick-time touch moments, drivable vehicles, historical archive.
+
+## 9. Fresh play test of both linked ROMs (2026-12-27, WP-7.192)
+
+Both linked ROMs were downloaded again (C.O.R.E. "CREEHG", 64 MiB; Call of Duty: MW3 Defiance DS "CALLOFDUTY8", 64 MiB) and run in the headless DeSmuME harness (`ds/tools/dsrun.py`). The notes below are what the captures showed this session. No ROM data or artwork is copied into this project.
+
+### Call of Duty: MW3: Defiance (DS)
+
+- Boot: publisher/developer logos, then a menu sequence. The main menu lists SINGLE PLAYER first (then Options, Statistics, Leaderboards).
+- Choosing Single Player first opens a control-scheme screen. **Stylus Controls** is the default: D-pad moves, L aims down sights, R fires, and the stylus aims and presses actions on the touch screen. **Button Controls** replaces stylus aiming with tilting the DS to turn the camera.
+- The story opens with a real-time 3D cutscene on the top screen: snowy hills, pines, wooden houses, a truck, a helicopter and paratroopers dropping in; the bottom screen carries text, and the game waits for "Touch the Touch Screen to Continue".
+- In-game captures from the earlier dive (`ds/.core_ref/cod2/j_02000.png`, `s_02150.png`): the top screen is a full 3D landscape with a hillside horizon, snow-covered ground, wooden walls and crates, tank traps, trees, soldiers and a first-person rifle model. The bottom screen has large touch button panels down the left and right edges (icon and label), a tactical map at top centre, ammo top-right and one action icon bottom-centre.
+- Guns are 3D first-person models with separate fire, ADS and reload poses; each shot has recoil and a muzzle flash.
+
+### C.O.R.E. (DS)
+
+- Boot logos (Guilty, NoWay) -> title -> language select (English, Deutsch, ...) with an on-screen OK button.
+- The harness stylus does not register (the same limit already recorded for our own game), so the OK button on the language screen could not be pressed in the emulator this session and play was not reached. The C.O.R.E. play notes therefore stay as recorded in sections 1 and 7: corridor/lab first-person shooter, large touch zones, 3D gun and textured rooms.
+- Plainly: C.O.R.E. gameplay was not watched this session; the CoD Defiance DS notes above come from fresh captures plus the earlier in-game captures.
+
+### What changed in our game because of this (WP-7.192)
+
+- **OP NEUTRON is now one real 3D place:** a track from the landing zone to a walled camp with a gate, a store hut you can walk into (thick walls, door gap, roof, crates), living huts, tents, two watchtowers, a truck, a yard of crates and sandbags, plus scrub and granite. Walls and ground keep their textures.
+- **Enemies are 3D soldiers, not pictures:** striding legs and boots, torso with webbing and pack, head with a bush hat, arms and rifle, muzzle flash when firing, white hit flash, and a fallen body with a dropped rifle when killed.
+- **The gun is a 3D first-person rifle:** stock, receiver, grip, magazine, handguard, barrel, front sight, carry handle, both hands and sleeves, drawn in camera space with walk bob, ADS shift, recoil, raise, reload dip, knife swing and muzzle flash at the barrel tip.
+- **Bug fixed:** the insert camera wrote its downward pitch into the player's `pit`, so play always started looking at the ground. `pit` is reset to 0 when the insert ends.
+- **Side features are off for now:** the comic briefing is skipped, the archive button and X/B archive open are removed, quick-time prompts and air-strike calling are disabled, and mission 1 has no vehicles or rail.
+- **Sound:** master volume 70, blips quieter, no hit blip.
+- Not verified: frame rate on hardware, sound heard, C.O.R.E. gameplay this session, touch buttons in the harness.

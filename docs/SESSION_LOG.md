@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - PSX build booted and played in pcsx_rearmed (HLE BIOS); trigger START branch still not seen
+
+- **Built + copied:** PSn00bSDK 0.24 (github.com/Lameguy64/PSn00bSDK) at /tmp/sdk, cmake -S . -B /tmp/d2build -G Ninja -DCMAKE_TOOLCHAIN_FILE=/tmp/sdk/PSn00bSDK-0.24-Linux/lib/libpsn00b/cmake/sdk.cmake -DPSN00BSDK_TC=/tmp/sdk/PSn00bSDK-0.24-Linux -DCMAKE_BUILD_TYPE=Release, cmake --build /tmp/d2build -> mr_domino_2.bin 7,046,592 B + .cue ("ISO image generated successfully"), copied to downloads/private_real_build/ (gitignored).
+- **Seen in pcsx_rearmed via ds/.emu-libs/bin/emu_fe on downloads/private_real_build/mr_domino_2.cue (shots in /tmp/d2a../tmp/d2h):** title ~290, opening after START, menu ~900 (START/RESTART X0/OPTION), SELECT CHARACTER ~4500, SELECT NUMBER ~5000, SELECT SPEED ~5400, stage card QUICK MART ~5800, Stage 1 with HUD PTS 0 STAGE 1 DOM 90 ~6500, "HOLD ANY FACE BUTTON TO LAY" ~8200, holding X 8400-9400 lays dominoes beside the lane (DOM down, PTS 18 at 9300), DOM 0 at 11000. NOTAREAL logo not caught in shots (dark 70-260).
+- **Original trigger in play:** D-series dumps show levels climb to 75 (threshold), cur steps 3->6->8->11->12, FINISH branch at 12460-12480. START still needs p (0x800a4be8) > 0. Stage 1 map (0x800b2e10 widths, 0x800b33f0 pointers, 101 tiles) has exactly ONE tile with a gadget id: row 7 col 7, word 0x8300, gadget 3. Cells 0..12 records: 0..11 are 0x12c08 (level 75 of 75), cell 12 is 0xfc00 (level 63 -> 26 of 90). No run yet ended the chain on that tile, so the live START was not observed.
+- **Not done:** live START proof in the original; on the PSX build: pad set/fire, bump, day end, pause, clear not exercised.
+
 ## 2026-12-27 - Freebuff - trigger seen in play up to the threshold; START branch still not seen (p = 0 in all dumps)
 
 - **Seen in play (D12320..D12500 dumps, TAS replay):** cell levels climb to threshold 75 and clamp; cursor 0x800a4be4 steps 3 -> 6 -> 8 -> 11 -> 12 = cnt-1; at 12460 cur == cnt-1, level 75 = threshold, p = 0 -> FINISH branch (0x8001dc98), and by 12480 cnt = 0 and all levels = 0. Level word = w >> 10 at 0x800b2edc + cell*8.

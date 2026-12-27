@@ -181,6 +181,16 @@ The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core 
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
 
+Fourth build (27 December 2026, pad cell rule in `src/main.c`): built with PSn00bSDK 0.24 (Linux zip from
+github.com/Lameguy64/PSn00bSDK; the ps1dev path gives 404), cmake/ninja from pip, output copied to
+`downloads/private_real_build/mr_domino_2.bin` + `.cue`. Booted in pcsx_rearmed (HLE BIOS) from that `.cue`: title at
+frame ~290, opening cinema after START, menu at ~900, SELECT CHARACTER ~4500, SELECT NUMBER ~5000, SELECT SPEED ~5400,
+stage card "QUICK MART / PRESS START" ~5800, then Stage 1 on the floor with HUD (PTS 0, STAGE 1, DOM 90),
+"STAMINA FULL!", "HOLD ANY FACE BUTTON TO LAY" ~8200; holding X 8400-9400 laid a line of dominoes beside the lane
+(DOM counted down, PTS 18 at frame 9300) and by 11000 DOM was 0. Not seen on this build: a pad set or fired, a bump,
+the day end, HURRY UP, pause, clear. The NOTAREAL logo was not caught in the shots taken (frames 70-110 and 140-260
+are dark, title at 290).
+
 What was checked in pcsx_rearmed (HLE BIOS) on 25 December 2026, second build: boot, splash, title, the opening
 cinema, menu (START / RESTART X0 / OPTION), OPTION, SCORE RANKING on Stage 1 and Stage 2 with LEFT/RIGHT, BUTTON
 ASSIGN, MEMORY CARD on the emulator's card (CARD 1, FORMAT confirmation, SAVE -> DATA EXISTS ON MEMORY CARD with

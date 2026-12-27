@@ -1,3 +1,11 @@
+## 2026-12-27 - Freebuff - TAS-shaped row tested; tile notes from TAS and longplay frames
+
+- **Shifted TAS replay:** TAS log shifted +6100 lays the TAS's rug row: (-1450,750), (-1350,850), (-1250,950), (-1250,1050..1450), (-1150,1550), (-1050,1650), (-850,1850) (11 dominoes by frame 10200). It drifts at the bottom-left obstacle (reset at ~11600). Adding UP 11200-11700 + RIGHT 11340-11440 gets past the obstacle; on lap 2 the walker passes the rug on the default lane with the 11 dominoes still standing (no bump).
+- **TAS frame 80.6:** the walker is on the wood strip below the rug's near-left corner, the white pillar at (-1450,750) directly in front of him. This is the left lane. So the TAS bump of the pillar is a left-lane bump.
+- **Tile notes (videos):** blue chevron = speed up; orange zig-zag = slow; green ring with button = switch pad; rug trick "200" (red stack topples, dice roll over wavy tiles); roulette table fall "343"; pool table room with a black pocket (reset marker); HUD: five gadget icons top-left, vertical gauge at far left, score top-right, stock bottom-right.
+- **Docs:** deep dive 4.7 tile notes; scratch/ removed before commit.
+- **NOT VERIFIED:** switch work 0x800d2d10[0] still 0 in every run; stage 1 not cleared.
+
 ## 2026-12-27 - Freebuff - chain-fall poses in RAM; shifted TAS replay gives the TAS's rug row start (-1450,750)
 
 - **Fall poses:** standing (4096,0|0,0|-4096,0); chain-fallen (1056,-3956|0,-3956|-1056,0) (75 deg about Z); last domino of a row (0,-4096|0,-4096|0,0) (flat); single bumped domino at (-1450,750) ends (-4096,0|-4096,0|0,0). Same on both rails; x/z cells never change.

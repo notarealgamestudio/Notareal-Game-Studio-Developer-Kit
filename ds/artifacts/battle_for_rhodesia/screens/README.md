@@ -27,3 +27,10 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 18_play_world_track.png: play state, view along the dirt track to the objective with the AM-180 viewmodel and the redesigned bottom HUD.
 - 19_loading_brief.png: loading card bottom screen after the cleanup: one date line, a three-line brief, OPERATION BRIEF label, progress bar, A/START: SKIP.
 - 20_insert_hills_track.png: mid-descent frame of the cinematic insert; ground patches, dirt track and the hill ridge under the banded sky.
+
+## Added with WP-7.187 (P3 part 1)
+
+- 21_title_archive_button.png: shipped ROM title bottom screen with the new X/B ARCHIVE button in the footer.
+- 22_comic_panel_1.png, 23_comic_panel_2.png, 24_comic_panel_3.png: the new comic-panel story briefing before the loading card (shipped ROM). Three crops of the mission picture on the top screen (active panel full brightness with a white frame, waiting panels dimmed). Bottom screen: FIELD BRIEFING, PANEL n/3, THE GROUND (place - date), THE ORDER (opening radio line), THE JOB (marker line), mission code/name, panel pips, NEXT/SKIP hints and a progress bar.
+- 25_archive_op_neutron.png, 26_archive_locked.png: the HISTORICAL ARCHIVE from the title (B or X, or the ARCHIVE button): unlocked mission note with the mission picture behind it; a locked mission shows the lock, "CLEAR EARLIER OPERATIONS TO UNLOCK"; the disclaimer line stays at the bottom. LEFT/RIGHT pages, B or START returns to the title.
+- 27_qte_prompt.png, 28_qte_success.png: quick-time touch moment in play (test ROM /tmp/gr.nds, script cleared): pulsing ring and timer over the radar with "TAP: DIVE!"; after the tap (B in the harness, touch on the ring on hardware) the message reads "DIVE! +25" and SCORE becomes 25. The red edge bars are the hit vignette from enemy fire.

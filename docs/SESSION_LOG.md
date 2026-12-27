@@ -1,3 +1,9 @@
+## 2026-12-27 - Freebuff - engine rework tried and reverted (host tests broke); trigger still not confirmed
+
+- Tried the rework in games_source/mr_domino_2_psx/src/main.c: place_domino puts the domino one cell (100 units) beside the walker's lane, snapped to the cell column; a new trick_at() fires a switch when the chain head's domino is within PAD_ALONG 150 / PAD_SIDE 230 of the pad cell; BUMP_LAT 90 -> 160 (the walker is one cell from the rail).
+- Result: host harness 298 pass / ~85 fail (was 383 / 0). The bot and the checks in ds/tests/domino2_host_dump.c steer by gad[g].armed, which the new rule never sets, so the bot cannot plan and the stage-clear checks fail. Reverted main.c; host test green again.
+- **NOT VERIFIED:** switch trigger still not confirmed; the rework needs the host bot and checks moved to the cell rule first.
+
 ## 2026-12-27 - Freebuff - gadget check read; left-lane bump attempts on the shifted TAS replay
 
 - **Gadget check 0x8001d990 (mnemonics read):** idx = lh 0x800a4be0; cell = byte[0x800a57b7+idx] (idx 1..10 -> cell idx-1; idx 0 -> none); w = word[0x800b2edc+cell*8]; level = w>>10; threshold = byte[0x8006ec38 + 5*((w>>3)&7) + (w&7)]; level >= threshold and 0x800a4be8 > 0 -> sound + START 0x8001dbc8(p-1, threshold-level); p <= 0 -> FINISH 0x8001dc98(p-1). Measured: levels climb to 75,75,75,75,75,75,57,27 for cells 0..7 at TH 12400 then reset to 0 by 12500; idx = 10 only once.

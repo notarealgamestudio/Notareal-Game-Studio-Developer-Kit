@@ -4600,6 +4600,17 @@
    "status": "done",
    "updated": "2026-12-27",
    "notes": "Done. OP SNOOP (m13) repainted locally (fair skin on the face, neck and hands, warm-pixel ramp; image service busy again); symbols, art pack, campaign ROM, editor bundle and launcher rebuilt; ROM 1,350,256 B md5 a389e8f2a302807e6294993138517397, both copies equal, NRVerify true; test_rhodesia 43, test_build_stamp 14, test_kit 50, test_knowledge 41. Emulator: test ROM captured the GRENADE! HUD flash, enemy alert and blast damage (HP 100 to 76). Audit checklist in ds/artifacts/battle_for_rhodesia/AUDIT.md lists every request: all built except spec items (vehicles, crouch/climb/swim, archive, character animation in events, audio/music, baked lighting) and dive items (QTE moments, comic briefing, extra cutscene pictures). NOT VERIFIED: touch taps in the headless harness did nothing, profile on flashcard, difficulty cycling on screen, handheld, sound."
+  },
+  {
+   "id": "WP-7.184",
+   "area": "Battle for Rhodesia: top/bottom screen comparison with the inspiration ROMs and improvement plan",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "No written comparison of our top and bottom screens with C.O.R.E. and CoD MW3: Defiance DS, and no ordered plan to make the game look like a real DS title.",
+   "status": "done",
+   "updated": "2026-12-27",
+   "notes": "Done. REFERENCE_DIVE.md section 8: top screen gaps (flat sky, repeated ground tile, sparse mid-ground, soft static gun sprite, small identical enemy sprites, no impact effects) and bottom screen defects (single big font, clipped and doubled objective text, text-only buttons, no state colours), with a redesign plan and P1/P2/P3 order. Docs only; no code change."
   }
  ]
 }

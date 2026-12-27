@@ -1,3 +1,7 @@
+## 2026-12-27 - Freebuff - WP-7.184: screen comparison with the inspiration ROMs, improvement plan
+
+Compared our shipped screens (title, loading card, play, pause, insert, debrief) with the dive notes on C.O.R.E. and CoD MW3: Defiance DS; plan written to `REFERENCE_DIVE.md` section 8. Docs only, no code change. Top screen: the flat look comes from a flat sky, one repeated ground tile, few props, a soft static gun sprite and small identical enemies; the engine already has shading, fog and textures. Bottom screen: one big font, objective text clipped and doubled, text-only buttons, no state colours. Priority P1: bottom HUD redesign, sky gradient, per-state viewmodels with muzzle flash, enemy blob shadows. P2: ground variation, props, impact puffs, damage vignette. P3: comic briefing, extra pictures, QTE moments, vehicles, archive. The inspiration ROMs were not in the workspace, so their side comes from the earlier dive notes, not new captures.
+
 ## 2026-12-27 - Freebuff - WP-7.183: request audit, OP SNOOP card repaint, grenade check
 
 Went over every request about Battle for Rhodesia: C Squadron and checked it against the code, art and ROM. Checklist: `ds/artifacts/battle_for_rhodesia/AUDIT.md`.

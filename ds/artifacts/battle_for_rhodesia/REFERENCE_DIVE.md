@@ -163,3 +163,52 @@ touch controls. Built into the world3d campaign engine from that study:
   and blasts, and a weapon-switch raise delay (12 frames).
 - **Not built yet:** quick-time touch moments in the insert, more than one briefing picture per
   mission, a comic-panel story screen, drivable vehicles and the unlockable archive.
+
+## 8. Screen comparison with the inspiration ROMs and improvement plan (2026-12-27)
+
+Compared our shipped screens (`screens/01..14`: title, loading card, play, pause, insert, debrief) with what the dive recorded for C.O.R.E. and CoD MW3: Defiance DS (sections 1, 2). The inspiration ROMs are not in this workspace, so the right-hand side comes from those notes, not from fresh captures.
+
+### Top screen (the 3D view)
+
+Play view today (`03_play`, `04_fire`): one red-earth tile repeated to the horizon, a low ring of grey blocks as the edge of the world, a few blob trees, a single flat blue sky and a soft orange-brown gun sprite. The engine already has face shading, depth fog, textured ground and walls, and an explosion effect. The flat look comes from repetition and from missing layers, not from a missing renderer.
+
+| Gap seen in the screenshot | Change |
+| --- | --- |
+| Flat single-colour sky | Sky gradient in bands (deep blue to pale horizon), horizon set to the fog colour so land melts into sky |
+| One ground tile everywhere | 2-3 earth/grass tiles picked by position, worn dirt tracks, small grass-tuft and stone billboards |
+| Empty mid-ground | Set dressing in the mission data: round thatched huts, kraal fences, poles, wrecks, trees with a trunk and a wider canopy, a distant hill silhouette layer |
+| Gun sprite looks soft and static | Per-weapon frames for idle, fire, aim and reload, muzzle flash sprite plus a short light flash on the world, recoil kick, tracer streaks |
+| Enemy sprites are small and identical | Larger drawing, stand and fire poses, white hit flash, falling death frame, dark blob shadow under each enemy and pickup |
+| Bullets hit nothing visible | Dust puff on ground, spark on walls, red edge vignette on the top screen when the player is hit |
+| Top-screen HUD | Keep it to crosshair, hit marker and the damage vignette (already close) |
+
+### Bottom screen (the touch panel)
+
+CoD Defiance DS layout from the dive: objective strip top-left, ammo box top-right, tactical map centre, big FIRE left, knife bottom-left, AIM and RELOAD right, action bar bottom-centre, weapon name banner. C.O.R.E. uses large thumb zones.
+
+Our panel today (`03_play`): one dark-green slab in one big pixel font, all text the same weight and colour. Visible defects:
+
+- The objective sentence spans the whole width under the weapon tabs and wraps into a stray "CAMP" that crashes into the next row.
+- "OP NEUTRON" is printed twice (objective strip and under the radar).
+- Every touch control is a box with a word: FIRE, KNIFE, AIM, RELOAD, X/TAP; no icons. "NO AIR SUPPORT" is a long text bar.
+- No state colours: low ammo, low health and a ready airstrike all look like everything else.
+
+Plan:
+
+1. **Two font sizes and real icons.** Small face for labels and the objective, icons inside the touch buttons (bullet, crosshair, knife, reload arrows, radio mast). Big digits only for ammo and HP.
+2. **Four clear zones.** Slim objective bar with a single short line; weapon plate with the gun silhouette and ammo count; large left/right touch buttons with a pressed glow; centre radar kept; bottom context bar where the airstrike slot shows an aircraft icon and lights only when strikes remain.
+3. **State colours.** HP bar green, amber, red; ammo turns amber below a quarter; airstrike button pulses when ready; disabled controls dimmed.
+4. **No clipped or doubled text.** Short objective text for the bar, clamped lines, mission code shown once.
+5. **Weapon tabs as silhouettes** taken from the four viewmodel sprites.
+
+### Other panels
+
+- Loading card bottom (`02_loading`): the date is printed twice (header and list) and the brief runs to five lines. Use one date line, a three-line brief, a progress bar and "A: SKIP".
+- Intro card (`11_intro`): reads well; keep.
+- Title bottom (`01_title`): already a designed panel; add the mission art thumbnail in the dossier and small medal pips on cleared plates.
+
+### Priority
+
+- **P1, biggest gain per effort:** bottom HUD redesign; sky gradient; crisp viewmodels with fire/aim/muzzle flash; enemy blob shadows.
+- **P2:** ground tile variation and dirt tracks, grass and prop billboards, distant hills, impact puffs and damage vignette.
+- **P3:** comic-panel briefing, extra pictures per mission, quick-time touch moments, drivable vehicles, historical archive.

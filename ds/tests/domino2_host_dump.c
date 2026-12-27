@@ -1115,6 +1115,24 @@ int main(int argc, char **argv) {
         to_title();
     }
 
+    /* ---- 27. title attract demo ---- */
+    {
+        to_title();
+        step(0, ATTRACT_IDLE - 5);
+        chk(!attract && state == ST_TITLE, "the title stays on the title until its idle time is up");
+        step(0, 12);
+        chk(attract && state == ST_COUNT && stage == 0, "an untouched title starts the attract demo on the Quick Mart after its idle time");
+        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "the attract demo plays the stage 1 music (STAGE channel 0)");
+        step(0, 180 + 300);
+        chk(attract && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && ndom > 1, "the demo plays a real run and lays dominoes by itself");
+        press(PAD_START);
+        chk(!attract && state == ST_TITLE, "any pad button leaves the attract demo and returns to the title");
+        chk(bgm_cur == BGM_TITLE && host_cd_chan == 0, "the title music comes back after the demo");
+        attract = 1; attract_t = ATTRACT_LEN + 1; state = ST_RUN; timer = 0; step(0, 1);
+        chk(!attract && state == ST_TITLE, "the attract demo returns to the title when its time is up");
+        to_title();
+    }
+
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

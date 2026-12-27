@@ -205,10 +205,11 @@ static void load_vram(void) {
 }
 
 /* ---------------------------------------------------------------- pad */
-static uint8_t pad_buff[2][34]; static uint16_t btn, btn_prev;
+static uint8_t pad_buff[2][34]; static uint16_t btn, btn_prev, pad_real;
 static void read_pad(void) {
     PADTYPE *p = (PADTYPE *)pad_buff[0]; btn_prev = btn; btn = 0;
     if (p->stat == 0 && (p->type == 4 || p->type == 5 || p->type == 7)) btn = ~p->btn;
+    pad_real = btn;               /* the real pad; the attract demo overwrites btn with its own script */
 }
 #define HELD(b) (btn & (b))
 #define PRESSED(b) ((btn & (b)) && !(btn_prev & (b)))
@@ -415,6 +416,7 @@ static int pause_i;          /* pause menu row as on the original's PAUSE screen
 static int fail_sel;         /* GAME OVER CONTINUE? row: 0 YES, 1 NO */
 #define PAUSE_ROWS 3
 static int intro_done;       /* the opening cinematic plays once per boot, after the title */
+static int attract, attract_t;   /* title attract demo: on while the demo run plays, and its frame count */
 static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was replayed from OPTION -> OPENING */
 static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll + stage, SOUND MIXING */
 static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, frame, head it fired from, next marked domino */
@@ -864,12 +866,14 @@ static void chain_end(void) {
             start_part();
             state = ST_RUN; timer = 0; say("PART CLEAR! ON TO THE NEXT ONE", 120); se_play(SE_CLEAR);
         } else {
-            if (score > stage_best[stage]) stage_best[stage] = score;
-            if (stage_best[stage] > best) best = stage_best[stage];
-            clear_rank = rank_for(stage, score);
-            clear_rank_was = best_rank[stage];
-            if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
-            if (stage == NSTAGE - 1) { campaign_done = 1; unlock_check(); }
+            if (!attract) {                     /* the attract demo does not touch best scores, ranks or unlocks */
+                if (score > stage_best[stage]) stage_best[stage] = score;
+                if (stage_best[stage] > best) best = stage_best[stage];
+                clear_rank = rank_for(stage, score);
+                clear_rank_was = best_rank[stage];
+                if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
+                if (stage == NSTAGE - 1) { campaign_done = 1; unlock_check(); }
+            }
             state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120); se_play(SE_CLEAR);
         }
     } else { state = ST_RUN; timer = 0; }
@@ -2129,9 +2133,34 @@ static void hud(void) {
     if (state == ST_RUN && !ndom && (frame_no & 16)) big_text_c(206, 1, "HOLD ANY FACE BUTTON TO LAY", 250, 248, 240);
 }
 
+/* ---------------------------------------------------------------- title attract demo */
+/* The original's title plays demo runs after a while without input.  Here the demo is a real Quick Mart run played
+ * by itself: the lay button is held from the GO, so the line lays along the lane, the trick gadgets fire and their
+ * chain runs, and STAGE CLEAR ends it.  Any pad button returns to the title at once (that press does not count as
+ * a press on the title).  It starts after ATTRACT_IDLE frames of an untouched title and stops at ATTRACT_LEN. */
+#define ATTRACT_IDLE 600
+#define ATTRACT_LEN 5400
+static void attract_start(void) {
+    load_stage(0); reset_level(); load_character_anim(character);
+    state = ST_COUNT; timer = 0; attract = 1; attract_t = 0;
+}
+static void attract_stop(void) { attract = 0; reset_level(); state = ST_TITLE; timer = 0; }
+static void attract_tick(void) {
+    if (!attract) return;
+    if (pad_real) {
+        attract = 0; reset_level(); state = ST_TITLE; timer = 0;
+        btn = pad_real; btn_prev = pad_real; se_play(SE_BACK);
+        return;
+    }
+    attract_t++;
+    if (state == ST_RESULT || state == ST_FAIL || state == ST_PAUSE || attract_t > ATTRACT_LEN) { attract_stop(); return; }
+    btn = (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) ? (lay_mode == 2 ? PAD_CIRCLE : lay_mode == 3 ? PAD_SQUARE : lay_mode == 4 ? PAD_TRIANGLE : PAD_CROSS) : 0;
+    btn_prev = btn;
+}
+
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; se_tick();
     bgm_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
@@ -2140,7 +2169,7 @@ static void game_frame(void) {
             if (!intro_done) { intro_done = 1; state = ST_INTRO; timer = 0; }     /* the opening cinematic, once a boot */
             else { state = ST_MENU; menu_i = 0; timer = 0; }
             se_play(SE_OK);
-        }
+        } else if (timer >= ATTRACT_IDLE) attract_start();     /* idle title: the attract demo plays */
         break;
     case ST_INTRO:
         if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
@@ -2365,7 +2394,8 @@ static void game_init(void) {
     /* stage 1 is read from the disc when the player starts from the menu, not here: the title (pure 2D) must come
      * up right after the logo, and a 2-3 s disc read here left a dark screen between the two */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
-    continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
+    continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
+    attract = 0; attract_t = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
     unlocked[0] = 1; unlocked[1] = 1; unlocked[2] = unlocked[3] = unlocked[4] = 0;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }

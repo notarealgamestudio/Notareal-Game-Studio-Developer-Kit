@@ -1,3 +1,11 @@
+## 2026-12-27 - Freebuff - WP-7.188 follow-up: trains are solid
+
+Owner request: make the trains solid.
+
+- **Change:** in `blocked()` (ds/engine/world3d/source/main.c), each rail piece of type 14 (wagon) or 15 (locomotive) is now a solid box turned to its heading: half-length 2.8 m, half-width 0.62 m, top 1.72 m (wagon) or 2.38 m (locomotive) above its base height. The player, soldiers, horses, Land Rover and boat cannot pass through a train; the Alouette III still flies over it above that height.
+- **Verified:** test ROM with a locomotive at (0, 32) and a wagon at (0, 26) ahead of the start: after holding UP for 380 frames the view is stopped against the front of the locomotive (screen 45_train_solid.png), not through it.
+- **Checks:** engine and ROM rebuilt (1,374,832 B), both copies equal.
+
 ## 2026-12-27 - Freebuff - WP-7.188: drivable vehicles (Land Rover, Alouette III, river boat)
 
 The vehicle code (entities 8 Land Rover, 9 Alouette III, 10 river boat) was already in the engine and mission data; this pass checked it in the emulator, fixed two defects and captured screenshots.

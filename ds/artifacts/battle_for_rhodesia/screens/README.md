@@ -48,3 +48,4 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 42_alouette_iii_view.png: in the cockpit of the Alouette III beside the mounted patrol at the start of OP NEUTRON.
 - 43_alouette_iii_airborne.png: the Alouette III after climbing and flying over the camp.
 - 44_river_boat.png: the river boat driving on the water in OP AZTEC (test ROM with OP AZTEC moved to first place).
+- 45_train_solid.png: after holding UP for 6 seconds toward a parked locomotive (test ROM, locomotive and wagon placed on the track ahead of the start): the player stops at the front of the locomotive and cannot walk through it.

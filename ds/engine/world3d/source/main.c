@@ -201,6 +201,12 @@ static int blocked(float x, float z, float y, float h, float r)
     {   const Cb *c = &cb[i]; if (c->ramp) continue; if (x < c->x0 - r || x > c->x1 + r || z < c->z0 - r || z > c->z1 + r) continue;
         if (c->y1 > y + 0.6f && c->y0 < y + h) return 1;
     }
+    for (int r = 0; r < rail_n; r++)                                  // train wagons and locomotives stand solid on the rails
+    {   int t = rl_t[r]; if (t < 2) continue; float base = rl_y[r], top = base + (t == 2 ? 1.72f : 2.38f); if (top <= y + 0.6f || base >= y + h) continue;
+        float dx = x - rl_x[r], dz = z - rl_z[r], a = rl_yaw[r], c = cosf(a), s = sinf(a);
+        float along = dx * s - dz * c, lat = dx * c + dz * s;
+        if (fabsf(along) < 2.80f + r && fabsf(lat) < 0.62f + r) return 1;
+    }
     return 0;
 }
 static int seg_hits_box(const Cb *c, float ox, float oy, float oz, float dx, float dy, float dz, float *tout)

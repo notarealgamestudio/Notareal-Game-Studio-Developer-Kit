@@ -614,7 +614,10 @@ int main(int argc, char **argv) {
                 t2 = total + score;
                 chk(t2 > t1, "the total after the factory adds all seven stages");
                 step(0, 70); press(PAD_START);
-                chk(state == ST_TITLE && grand == t2 && total == 0, "START on the final results keeps the total and returns to the title");
+                chk(state == ST_ENDING && grand == t2, "START on the final results keeps the total and opens the ending");
+                step(0, 40); press(PAD_START);
+                press(PAD_START);
+                chk(state == ST_TITLE && grand == t2 && total == 0, "skipping the ending and the staff roll goes back to the title with the total kept");
             }
         }
     }
@@ -1086,6 +1089,30 @@ int main(int argc, char **argv) {
         sound_bgm = 8;
         to_title();
         chk(host_spu_cd_l == 8 * 0x3FFF / 10, "the BGM volume follows the bar back up");
+    }
+
+    /* ---- 26. ending and staff roll after the last stage ---- */
+    {
+        to_title();
+        load_stage(NSTAGE - 1); reset_level(); state = ST_RESULT; timer = 0; score = 1234; total = 5000; step(0, 62);
+        chk(state == ST_RESULT, "the last stage's STAGE CLEAR screen waits for START");
+        press(PAD_START);
+        chk(state == ST_ENDING && timer < END_TAG, "START on the last stage's clear screen opens the ending");
+        chk(grand == 6234, "the ending keeps the last running total (5000 + 1234) as the final score");
+        chk(bgm_cur == BGM_TITLE && host_cd_chan == 0, "the ending plays the title stream (COMMON channel 0)");
+        step(0, 200);
+        chk(state == ST_ENDING && timer >= 200, "the ending plays on its own (falling domino shot, then the character tag)");
+        press(PAD_START);
+        chk(state == ST_ENDING && timer >= END_TAG, "START skips the ending to the staff roll");
+        step(0, 300);
+        chk(state == ST_ENDING, "the staff roll keeps rolling on its own");
+        press(PAD_START);
+        chk(state == ST_TITLE && total == 0, "START on the staff roll returns to the title with the running total cleared");
+        state = ST_ENDING; timer = END_TAG + STAFF_SPAN - 3; step(0, 10);
+        chk(state == ST_TITLE, "the staff roll ends by itself at the title");
+        for (int w = 0; w < 5; w++) { character = w; state = ST_ENDING; timer = 200; step(0, 3); chk(state == ST_ENDING, "the ending tag draws for each of the five characters"); }
+        character = 0;
+        to_title();
     }
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);

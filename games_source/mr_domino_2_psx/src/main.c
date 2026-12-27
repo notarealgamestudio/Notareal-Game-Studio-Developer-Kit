@@ -402,7 +402,7 @@ typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route, hi
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD };
+       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
 #define CONTINUES_NEW 5          /* the original's PAUSE screen shows RESTART X5 */
@@ -680,7 +680,7 @@ static void bgm_hold(void) { if (bgm_cur != BGM_NONE) { if (!bgm_held) { CdContr
 static void bgm_resume(void) { bgm_held = 0; }
 static int bgm_want(void) {
     switch (state) {
-    case ST_TITLE: case ST_INTRO: return BGM_TITLE;
+    case ST_TITLE: case ST_INTRO: case ST_ENDING: return BGM_TITLE;
     case ST_RESULT: return BGM_RESULT;
     case ST_FAIL: return BGM_NONE;                  /* the music stops when GAME OVER comes up */
     case ST_CARD: case ST_COUNT: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
@@ -1535,6 +1535,89 @@ static void intro_render(void) {
     if ((t >> 4) & 1) big_text_c(160, 2, "GET READY!", 255, 222, 80);
     else big_text_c(160, 2, "GET READY!", 255, 120, 96);
 }
+/* ---------------------------------------------------------------- the ending and the staff roll (after stage 7) */
+/* The original closes the game with one ending film per character (the rooftop finale and the character's tag) and a
+ * STAFF roll.  This engine has no movie decoder, so the finale plays in-engine: the mother domino falls, the chain
+ * runs through all seven stages, the played character gets his or her tag over their own colour, then a credit crawl
+ * rolls up under the stars.  START skips: once to the staff roll, once more to the title. */
+#define END_TAG 420           /* frames of the ending before the staff roll */
+#define STAFF_GAP 22          /* pixels between two credit lines */
+static const char *const STAFF[] = {   /* a leading '*' makes the line gold; "" is a blank line */
+    "*NO ONE CAN STOP MR. DOMINO 2", "A FAN SEQUEL TO THE 1998 CLASSIC", "",
+    "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
+    "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
+    "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "",
+    "*MUSIC", "THE ORIGINAL GAME'S OWN XA STREAMS", "",
+    "*STAGE ART", "THE SEVEN NEW STAGES", "",
+    "*SOUND EFFECTS", "THE ORIGINAL GAME'S SE BANK", "",
+    "*THANK YOU FOR PLAYING!", "ALL SEVEN STAGES ARE CLEAR.", "SEE YOU IN THE NEXT CHAIN!", "",
+};
+#define STAFF_N ((int)(sizeof(STAFF) / sizeof(STAFF[0])))
+#define STAFF_SPAN (SH + 36 + (STAFF_N - 1) * STAFF_GAP)   /* frames from the first line to the last line off the top */
+static void ending_render(void) {
+    int t = timer < 0 ? 0 : timer;
+    if (t < 170) {
+        /* the mother domino falls in the dark factory and the hero walks out */
+        int u = t;
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, 10 + k * 44 / 255, 12 + k * 34 / 255, 34 + k * 70 / 255);
+        }
+        bg_tile(0, 180, SW, 60, 30, 26, 36);
+        for (int i = 0; i < 20; i++) bg_tile(i * 16, 178, 8, 6, 224, 182, 44);
+        bg_flush();
+        set_camera(0, 250, -360, 1024);
+        draw_hero(character, 0, 0, 260 - u * 300 / 170, 1024 + 40, 0, 0);
+        if (t >= 8) big_text_c(16, 2, "THE MOTHER DOMINO FALLS!", 250, 248, 240);
+        if (t >= 44) big_text_c(48, 1, "THE CHAIN RUNS THROUGH", 255, 222, 80);
+        if (t >= 60) big_text_c(62, 1, "ALL SEVEN STAGES!", 255, 222, 80);
+        if (t >= 96) big_text_c(96, 1, "THE CITY IS SAFE...", 250, 248, 240);
+        if (t >= 126) big_text_c(112, 1, "FOR NOW!", 250, 248, 240);
+        if (frame_no & 32) big_text_c(224, 1, "START  SKIP", 255, 226, 90);
+        return;
+    }
+    if (t < END_TAG) {
+        /* the character's own tag over his or her colour */
+        int u = t - 170, w = character < 0 || character > 4 ? 0 : character;
+        static const int EC[5][3] = {{140, 44, 36}, {20, 90, 104}, {70, 40, 116}, {126, 66, 28}, {28, 58, 40}};
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, EC[w][0] + k * 40 / 255, EC[w][1] + k * 40 / 255, EC[w][2] + k * 46 / 255);
+        }
+        bg_tile(0, 190, SW, 50, 16, 18, 34);
+        bg_flush();
+        set_camera(0, 258, -380, 1024);
+        draw_hero(w, 0, 0, 0, 1024 + 330 + u / 2, 0, 0);
+        big_text_c(10, 1, "CONGRATULATIONS!", 255, 222, 80);
+        if (u > 150 && (frame_no & 16)) big_text_c(30, 2, "THE END", 250, 248, 240);
+        big_text_c(196, 2, CNAME[w], 250, 248, 240);
+        big_text_c(222, 1, CTAG[w], 250, 248, 240);
+        return;
+    }
+    {
+        /* the staff roll: a credit crawl under the stars */
+        int u = t - END_TAG;
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, 6 + k * 14 / 255, 8 + k * 18 / 255, 26 + k * 36 / 255);
+        }
+        for (int i = 0; i < 26; i++) {
+            int sx = (i * 53 + 17) % (SW - 2), sy = (i * 37 + 11) % (SH - 36);
+            if ((((frame_no >> 3) + i * 5) & 7) < 5) bg_tile(sx, sy, 2, 2, 170 + (i & 1) * 60, 180, 235);
+        }
+        bg_flush();
+        for (int i = 0; i < STAFF_N; i++) {
+            const char *s = STAFF[i]; int gold = 0, y;
+            if (!s[0]) continue;
+            if (s[0] == '*') { gold = 1; s++; }
+            y = SH + 24 + i * STAFF_GAP - u;
+            if (y <= -8 || y >= SH) continue;
+            big_text((SW - big_w(s, 1)) / 2, y, 1, s, gold ? 255 : 250, gold ? 222 : 248, gold ? 80 : 240);
+        }
+        rect(0, 222, SW, 18, 8, 8, 20);
+        if (frame_no & 32) big_text_c(226, 1, "START  SKIP", 255, 226, 90);
+    }
+}
 /* fill the save block from the live game state, and restore the game state from a loaded save */
 static void save_fill(save_data_t *s) {
     save_default(s);
@@ -2066,6 +2149,13 @@ static void game_frame(void) {
             state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
         }
         break;
+    case ST_ENDING:
+        if (timer > 30 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
+            se_play(SE_OK);
+            if (timer < END_TAG) timer = END_TAG;                       /* first press: on to the staff roll */
+            else { total = 0; reset_level(); state = ST_TITLE; timer = 0; }   /* second press (or the end): back to the title */
+        } else if (timer >= END_TAG + STAFF_SPAN) { total = 0; reset_level(); state = ST_TITLE; timer = 0; }
+        break;
     case ST_MENU:
         if (PRESSED(PAD_UP)) { menu_next(-1); se_play(SE_MOVE); }
         if (PRESSED(PAD_DOWN)) { menu_next(1); se_play(SE_MOVE); }
@@ -2196,7 +2286,7 @@ static void game_frame(void) {
             se_play(SE_OK);
             total += score;
             if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
-            else { grand = total; total = 0; reset_level(); state = ST_TITLE; timer = 0; }
+            else { reset_level(); state = ST_ENDING; timer = 0; }         /* the last stage: ending + staff roll, then the title */
         }
         break;
     case ST_FAIL:
@@ -2211,9 +2301,10 @@ static void game_frame(void) {
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
-        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD) {
+        || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_ENDING) {
         setRGB0(&db[dba].draw, 170, 146, 108);
         if (state == ST_INTRO) intro_render();
+        else if (state == ST_ENDING) ending_render();
         else {
             mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
             if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);

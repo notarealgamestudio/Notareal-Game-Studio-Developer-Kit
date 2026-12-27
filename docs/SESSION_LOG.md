@@ -1,3 +1,17 @@
+## 2026-12-27 - Freebuff - original stage 1: full lap works with two dodges; the trick needs the red dice stack, not the pad centre
+
+- **Goal:** play the original ROM through stage 1 (Phat Tony's Casino), one domino in front of each trick tile, second lap to knock them down; watch the cutscenes.
+- **Disc:** /tmp was wiped again; the replacement disc was downloaded from archive.org item `psx_mrdomino` (`playstationdisc.chd`) to `/tmp/nodisc2/psx.chd` and boots in `ds/.emu-libs` pcsx_rearmed. The TAS movie inputs (TASVideos 5731S) were re-fetched.
+- **New measured facts (scratch/ harness, RAM dumps in /tmp/work):**
+  - Tile kind 14 is the RESET tile. On the right-side lane the walker stops on cell (6,1,6) at (2061,646): pink ring RESET!!, white flash, the laid line is cleared (stock back to 88), restart at the start line. Holding LEFT 10600-10720 passes it.
+  - On the diagonal lane (-550,-2750)->(-850,-2500) the walker stops at (-655,-2696) for ~120 frames, the line is cleared and he is put back at (-1300,-1148) then the start line. Holding RIGHT 11540-11640 passes it.
+  - With those two dodges the lap completes: GO 9670, carpet 10040-10130, right side 10560-11200, bottom 11400-11640, start line 12000-12120, carpet again 12200-12300, bump at ~12300.
+  - A held lays every 8 frames from press+6 at the walker position (10010-10080: 7 dominoes, z 640 to 1030; 10010-10170: 17 dominoes up the rug). Dominoes on the rug show a green back.
+  - The lap-2 bump knocks the whole row (stock back to 88 at ~12550) and the rug dominoes fall up the lane, but switch work stays 0 and the score does not pop.
+- **Why (from the TAS video, 80.2-83 s):** the TAS row ends at the rug's left corner and the last falling domino tips the RED DICE STACK at the rug's far-left corner (about x -1450, z 1400), not the pad cell centre (-1350, 750). Then the stack falls, the rug's green dominoes fall, 200 points pop and the trick cutscene starts.
+- **Open:** the walker's lane on the carpet stayed at x -1300 to -1309 in every LEFT test, so the row never reaches the stack column. Next: find how to lay dominoes at x about -1420 to -1450 (steering that holds the lateral offset on the carpet), then repeat for the five switches and capture CLEAR STAGE!!.
+- **State:** nothing in the engine changed this turn; scratch/ scripts are untracked and must be removed before the commit. Knowledge entry `domino2-stage1-lap-dodge-and-pad-knock` added.
+
 ## 2026-12-27 - Freebuff - WP-9.1: the original disc WAS on the machine and was played; pack 26f matches its pause, day clock, HURRY UP and GAME OVER CONTINUE
 
 - **Owner:** said the sequel must have the same controls and game functions as the original, and that the disc he gave in this chat should be reachable.

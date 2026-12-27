@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - chain-fall poses in RAM; shifted TAS replay gives the TAS's rug row start (-1450,750)
+
+- **Fall poses:** standing (4096,0|0,0|-4096,0); chain-fallen (1056,-3956|0,-3956|-1056,0) (75 deg about Z); last domino of a row (0,-4096|0,-4096|0,0) (flat); single bumped domino at (-1450,750) ends (-4096,0|-4096,0|0,0). Same on both rails; x/z cells never change.
+- **TAS replay:** TASVideos input log shifted +6100 in our emulator lays the TAS's first rug domino (-1450,750) then (-1350,850), (-1250,950), (-1250,1050..1450), (-1150,1550), (-1050,1650), (-850,1850); shifts +6175/+6200 give the default rail (-1150). Full replay drifts at the bottom-left obstacle (reset at ~11600, stock 88, score 0).
+- **Docs:** deep dive 4.7 addendum; no engine change; scratch/ removed before commit.
+- **NOT VERIFIED:** switch 1 trigger still not found; stage 1 not cleared in the harness.
+
 ## 2026-12-27 - Freebuff - single-domino bump on both rails measured; switch handler tables located
 
 - **Runs:** one domino on the left rail at (-1450,750) bumps to -x (rotation (3895,-1261) -> (-4096,0)); one on the default rail at (-1150,550/650) bumps along the rail ((4096,0) -> (0,-4096)); neither fires a switch (switch work 0x800d2d10 stays 0, score only speed points).

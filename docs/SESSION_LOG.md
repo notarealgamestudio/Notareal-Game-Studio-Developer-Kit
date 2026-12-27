@@ -1,3 +1,12 @@
+## 2026-12-27 - Freebuff - WP-7.183: request audit, OP SNOOP card repaint, grenade check
+
+Went over every request about Battle for Rhodesia: C Squadron and checked it against the code, art and ROM. Checklist: `ds/artifacts/battle_for_rhodesia/AUDIT.md`.
+
+- **OP SNOOP card (the last dark-skin picture):** image generation was busy again, so `m13` was repainted locally: a colour ramp on the face, neck and hands of the soldier by the campfire (and the tiny distant figures), keeping cold dark objects and the rest of the picture unchanged. Symbols, art pack, ROM, editor bundle and launcher rebuilt; new ROM md5 a389e8f2a302807e6294993138517397, both copies equal, NRVerify true; tests pass (test_rhodesia 43, test_build_stamp 14, test_kit 50, test_knowledge 41).
+- **Grenade check:** a longer emulator run of the grenade test ROM captured the "GRENADE!" HUD flash, the ALERT status and blast damage (HP 100 to 76). Enemy grenades are confirmed working.
+- **Touch check:** taps through the headless harness (DIFF label, grid plate, DEPLOY) had no effect; the harness stylus input does not reach the game. The title touch code uses the same registers as the in-game touch buttons, which were not re-checked either. Still unverified.
+- **Audit result:** built: engine and 15 missions, flag/seals, script and radio system, art pack, white troops in all 16 screens, designed title panel, cinematic insert, medals/difficulty/profile, grenades/shake/raise. NOT built from the specification: drivable vehicles, crouch/climb/swim, unlockable historical archive, character animation inside cutscene events, audio manager/music, baked lighting. NOT built from the dive list: QTE touch moments, comic-panel briefing, extra cutscene pictures per mission.
+
 ## 2026-12-27 - Freebuff - WP-7.182: cinematic mission insert, medals/difficulty/records, grenades and combat feedback
 
 Studied the inspiration dive (`REFERENCE_DIVE.md` section 7): CoD MW3: Defiance DS presents its story with pre-rendered briefing art, radio dialogue and scripted camera moments; C.O.R.E. is an intense touch-screen FPS.

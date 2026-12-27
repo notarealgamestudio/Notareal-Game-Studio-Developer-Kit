@@ -11,3 +11,7 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 11_intro_op_neutron.png: the new cinematic insert after the loading card (3D flyover of the real mission map with letterbox bars; bottom screen shows the mission title, the commando radio line typed out, difficulty, controls, skip and progress).
 - 12_intro_descent.png: the same insert near its end, after the camera has glided down to eye level.
 - 13_debrief_medal.png: the new debrief from a test ROM whose only objective completed at the spawn, showing MEDAL SILVER, NEW BEST! and the medal disc (test ROM data; not the shipping mission flow).
+
+## Added with WP-7.183
+
+- 14_card_op_snoop.png: the OP SNOOP loading card as stored in the art pack (256x192), after the soldier by the campfire was repainted to fair skin (image service stayed busy, so this card was edited locally).

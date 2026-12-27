@@ -200,6 +200,56 @@ not selected.
 - One-push full combos are worth more than the same tricks in separate passes. Stage-design
   thresholds for the top rank are in §2.1.
 
+### 4.5 A played run: stage 1 (Quick Mart) in the built sequel, pcsx_rearmed, 2026-12-27
+
+The sequel disc (pack 26e, `mr_domino_2.cue`) was played start to finish on stage 1 with scripted
+pad input in the pcsx_rearmed harness (`ds/.emu-libs`, HLE BIOS) and the engine's own variables
+read from the RAM dump at each checkpoint. This is what the game did, screen by screen.
+
+- **Front end:** title ("PRESS ANY BUTTON!") -> START -> opening cinema (START skips) -> menu
+  (START / RESTART X0 / OPTION) -> START -> SELECT CHARACTER (Mr. Domino, the default) -> START ->
+  SELECT NUMBER (2 and 5) -> START -> SELECT SPEED (SLOW) -> START -> stage card "QUICK MART / STAGE
+  1 - OPEN ALL NIGHT" -> START -> 3-2-1 countdown -> run.
+- **Run, lap 1 (90 dominoes, SLOW = 12.5 units a frame, course 16288 units):** holding a face
+  button lays one domino every 60 world units behind Dom; a flashing light pad shows where a switch
+  is. A pad is armed only when a domino is laid within 70 units along the course and 130 to the
+  side of the switch: "TRICK SET: SODA TOWER" (s 2016, lane 0), REGISTER JACKPOT (4064, 90), ICE
+  CREAM FREEZE (6080, -90), FIREWORKS (10176, -70), CART RUN (12192, 40). The BARCODE SCAN line
+  started 84 units past its pad, so it never armed. Recover tiles print "STAMINA FULL!". Two reset
+  tiles (7104 at lane 60, 9152 at -60) are missed at lane 0 (their reach is 55); the accel tile at
+  11168 must be crossed away from lane 0 or the speed jumps; the intruder patrols s 5700-7700 at
+  lane 100 and is kept 60+ away.
+- **Bump and one-bump combo:** when Dom returns to the first standing domino in its lane (90 either
+  side) the game prints "BUMP! WATCH THE CHAIN..." and the run freezes while the row falls. The
+  chain fell thirteen dominoes, pressed SODA TOWER, cut to the gadget, the cutscene knocked the
+  next marked row down ("CHAIN REACTION! THE NEXT ROW FALLS" / "THE FALLING DOMINO SETS OFF THE
+  TRICK"), then REGISTER JACKPOT, ICE CREAM FREEZE, FIREWORKS and CART RUN in the same pass. Points
+  seen: dominoes 10 + chain length each; the first trick in a chain 500, then 1000, 1500, 2000,
+  2500; every trick gives dominoes back (70 each here). The chain stopped at the gap after CART
+  RUN ("GAP! THE CHAIN STOPS") because SLUSHIE GEYSER was not armed: the 5 last dominoes stayed
+  standing and supply was back to 350 (0 + 5 x 70). 90 dominoes cannot arm all seven pads on one
+  lap (about 16 per line, 7 lines = 112), so the stock runs out at the sixth line.
+- **Lap 2 and clear:** Dom passes the first standing domino 100+ units to the side of its lane so
+  it is not bumped, lays a new line starting 60 units past the last standing domino and one lane
+  70 to the side (within the pad's 130 reach and within the 150 gap), then steers into the lane.
+  The bump chain runs through the 5 old dominoes and the new ones, presses SLUSHIE GEYSER (combo
+  500), and with 5 of 5 required tricks `cleared` is set: after the cutscene the tail falls, the
+  result screen opens with "STAGE CLEAR!", PLACE 1ST, TRICKS 5/5, DOMINOES LEFT BEHIND 0, NUMBERS
+  LEFT 415, FINAL 12852 (clear bonus 2000, no standing dominoes), and NEXT STAGE 2. START shows the
+  TOY STORE card (supply 100).
+- **Numbers worth knowing while playing:** at SLOW speed the score drops 1 every 16 frames and at
+  FAST it gains 1 every 4 frames, so points bleed while you wait; a trick refunds its own number
+  of dominoes; the clear bonus is 2000 minus 10 for each domino left standing; supply 0 with no
+  domino standing and the stage not clear is a GAME OVER, as is stamina 0 (4800 on stage 1, about
+  2.2 laps at base drain).
+- **The original itself was not played here.** The build machine holds only a partial extract of
+  the owner's disc (8.7 MB of ~193 MB: SLUS_008.04, stage overlays and textures, no STR movies,
+  CHARA DMN, front-end TIMs or sound banks). A stand-in disc built from those files boots the
+  original EXE in pcsx_rearmed (HLE BIOS) and loads STAGE14.BIN, STAGE13.VB, B1300.TH4 and
+  ADLOGO.STR, but its movie player loops over the stand-in stream and the front end never draws.
+  The rules in §4.1-§4.4 remain the manual and code study of the original; the run above is the
+  sequel engine (same rules, its own stages).
+
 ---
 
 ## 5. Save data and rankings (decoded from the ROM)

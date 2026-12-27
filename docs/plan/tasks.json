@@ -4435,10 +4435,10 @@
    "done_when": "ROM builds with BlocksDS and passes NRVerify; node tests cover pack, data, rules, template and editor; studio page opens the template and edits/exports the game; session log and knowledge updated",
    "suggest": "freebuff",
    "depends": [],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-26",
-   "notes": "Claimed by Freebuff for the owner request: a Call of Duty style DS game on the 3D world base about C Squadron SAS with deep-penetration reconnaissance, sabotage and cross-border raids."
+   "notes": "2026-12-26 done (owner asked for a Call of Duty style DS game on the 3D world base about Rhodesian SAS C Squadron: deep-penetration reconnaissance, sabotage and cross-border raids). New mode 6 'rhodesia' in ds/engine/world3d: RHOD section (5 missions, 747 boxes, 120 entities, 88 enemies, 19 objectives) loaded into the existing world arrays; title/mission-select with 3D backdrop and lock progression, 5 historical missions (Op Neutron, Shovel, Dingo, Gatling, Dice), sequential objectives (reach, hold-A plant, hold-A designate, eliminate tagged hostiles, exfil), blasts, tap-to-call airstrike, stealth detection ranges, per-mission weapon pair, debrief with time/accuracy/bonus and historical note, 75-frame NOTAREAL splash with skip. New kit/nrrhodesia.js (data, validator, W3DW+RHOD packer) and ds/editor/editor_rhodesia.js (C Squadron tab: mission map editor with palette, drag, erase, undo/redo, selected-item fields, global weapons/enemies, live software-3D preview and walk preview). Template battle_for_rhodesia; world3d ROM rebuilt 337,520 B; campaign ROM 337,520 B, data 21,904 / 65,536 B, NRVerify ok. Tests: test_rhodesia 17/17, test_world3d 71/71, test_templates 348/348, test_scope 1832/1832, test_kit 50/50, test_cover 59/59, test_project_schema 311/311, test_capabilities 27/27, test_build_stamp 14/14. Historical framing note in data and UI: Rhodesia was an unrecognised white-minority state and the game does not endorse it. NOT VERIFIED: no DS emulator or handheld run (py-desmume unavailable); studio page UI not viewed in a browser (no browser available in the VM; built page scripts parse and template/scope tests pass)."
   }
  ]
 }

@@ -4,7 +4,7 @@
 (function (root) {
     'use strict'; const node = typeof module !== 'undefined', W3 = {}, req = n => node ? require('./' + n) : root[{ 'nr3d_sandbox.js': 'NRSandbox', 'nr3d_war.js': 'NRWar', 'nr3d_rpg.js': 'NRRpg', 'nr3d_store.js': 'NRStore', 'nr3d_frontier.js': 'NRFrontier' }[n]];
     const rgb15 = c => (c[0] >> 3 | (c[1] >> 3) << 5 | (c[2] >> 3) << 10 | 0x8000), s16 = v => Math.max(-32768, Math.min(32767, Math.round(v))), clampu = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0)));
-    W3.MODES = { sandbox3d: 0, warfare3d: 1, rpg3d: 2 };
+    W3.MODES = { sandbox3d: 0, warfare3d: 1, rpg3d: 2, rhodesia: 6 };   // rhodesia: the Battle for Rhodesia: C Squadron campaign (kit/nrrhodesia.js)
     W3.SOFT = { store3d: 3, frontier3d: 4, combat: 5 };   // N64 / PlayStation only (engine/w3soft store mode); the DS engine has no store game
     W3.idx = m => m in W3.MODES ? W3.MODES[m] : W3.SOFT[m];
     /* starting inventory for the DS rpg3d game type: the same items the PC kit uses (ds/engine/world3d/source/inv.c reads these).
@@ -195,7 +195,8 @@
         });
     };
     W3.build = P => {
-        const A = P.arcade; if (!A || W3.idx(A.mode) === undefined) throw new Error('No 3D game (sandbox3d / warfare3d / rpg3d / store3d / frontier3d) set up yet'); const cfg = A.cfg || {}, warn = [];
+        const A = P.arcade; if (!A || W3.idx(A.mode) === undefined) throw new Error('No 3D game (sandbox3d / warfare3d / rpg3d / store3d / frontier3d / rhodesia) set up yet'); const cfg = A.cfg || {}, warn = [];
+        if (A.mode === 'rhodesia') { const R = node ? require('./nrrhodesia.js') : root.NRRhodesia; return R.build(P); }
         if (A.mode === 'combat') { const b = W3.combatBlock(cfg), hdr = 32, blk = new Uint8Array(hdr + b.length + 16), v = new DataView(blk.buffer); blk.set([...'NRGDATA1'].map(c => c.charCodeAt(0)), 0); v.setUint32(12, blk.length, true); v.setUint32(16, 1, true); blk.set([...'W3DW'].map(c => c.charCodeAt(0)), 20); v.setUint32(24, hdr, true); v.setUint32(28, b.length, true); blk.set(b, hdr); return { block: blk, warnings: warn, stats: { mode: 'combat', boxes: 0, entities: 0, weapons: 3, enemyTypes: 1, bytes: b.length } }; }
         let g = A.mode === 'frontier3d' ? frontier(cfg) : A.mode === 'store3d' ? store(cfg) : A.mode === 'sandbox3d' ? sandbox(cfg) : A.mode === 'warfare3d' ? warfare(cfg) : rpg(cfg);
         const packedLevel = A.mode === 'sandbox3d' || A.mode === 'warfare3d' || A.mode === 'rpg3d';

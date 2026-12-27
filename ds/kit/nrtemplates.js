@@ -68,6 +68,14 @@
         runs: ['Studio / desktop window (plays now)', 'PC / Xbox package (same page)', 'DS ROM (needs the open-world engine ported - not built on this computer)'],
         tab: 'getaway', steps: STEPS.getaway, learnsFrom: ['open city streets', 'getaway driving', 'wrestling moves', 'skate trick scoring', 'job shifts', 'third-person shooting', 'farm crops'],
         controls: 'Up/Down walk or drive, Left/Right turn, C sprint or handbrake, Z act (talk, enter car, clock in, fight, plant, fish, puzzle, ollie), X wrestle slam / skate flip / shrine / race at the garage, V board or get out, Space jump, R radio in the car'
+    }, {
+        id: 'battle_for_rhodesia', name: 'Battle for Rhodesia: C Squadron', family: 'Shooter', engine: 'arcade', kind: 'rhodesia',
+        about: 'A Call of Duty-style first-person campaign about the Rhodesian SAS C Squadron in the Rhodesian Bush War, based on real special operations. Five missions run from March 1977 to November 1979: deep-penetration reconnaissance at Chimoio, bridge sabotage at Tete, a raid on the Chimoio camp, the Mkushi raid in Zambia and a night demolition run on the road to Lusaka. Each mission has its own 3D map, enemy patrols, two issued weapons, objectives (reach, plant a charge, designate a target, eliminate hostiles, extract) and an optional call-in airstrike.',
+        note: 'A fictionalised historical treatment. Rhodesia was an unrecognised white-minority state; the game does not endorse it, and Zimbabwe became independent in 1980. Casualty claims for these operations are disputed. Play and edit it in the C Squadron tab: missions, maps, entities, objectives, weapons, enemies, briefs and historical notes are all editable, with a live 3D view. Exports a real Nintendo DS ROM (world3d engine, RHOD campaign mode).',
+        runs: ['DS ROM (real .nds, RHOD campaign)', 'Studio live preview (C Squadron tab)'], tab: 'rhodesia',
+        steps: ['Press ▶ Play in the C Squadron tab to walk the selected mission map in 3D.', 'Pick a mission, then place boxes, enemies, pickups and objectives on the map or drag them.', 'Edit the mission brief, historical note, weapons and enemy table on the right.', 'Export the DS ROM and play it with DraStic or an emulator on roms/NDS.'],
+        learnsFrom: ['deep reconnaissance', 'bridge demolition', 'cross-border raids', 'hold-to-plant objectives', 'call-in airstrikes'],
+        controls: 'DS: D-pad move, L/R turn, stylus look, B fire, X reload, SELECT weapon, A use/plant/designate, Y view, START bag. Preview: W/S move, A/D turn, mouse drag look, N/P mission.'
     }];
     T.all = () => EXTRA.concat(catalog().map(g => { const m = MAP[g.id] || ['arcade', 'shmup']; return { id: g.id, name: g.name, family: g.family, about: g.about, engine: m[0], kind: m[1], note: m[2] || '', runs: m[1] === 'combat' ? ['DS ROM (3D road)', 'Nintendo 64 (3D road)', 'PlayStation (3D road)', 'PC / Xbox package', 'Desktop window'] : m[1] === 'basketball' ? ['PC / Xbox package', 'Desktop window', 'Super Nintendo (SNES ROM)', 'Nintendo DS (Street Hoops ROM)'] : m[1] === 'baseball' ? ['PC / Xbox package', 'Desktop window', 'Nintendo DS (Sandlot Sluggers ROM)'] : m[1] === 'store3d' ? ['PC / Xbox package (3D)', 'Desktop window', 'Nintendo 64 (3D)', 'PlayStation (3D)', 'Nintendo DS (Odd Jobs ROM)'] : RUNS[m[0]], tab: TABS[m[0]], steps: STEPS[m[0]], learnsFrom: (g.systems || []).slice(0, 6), controls: g.controls || '' }; }));
     T.ids = () => catalog().map(g => g.id); T.get = id => T.all().find(t => t.id === id) || T.all()[0];
@@ -75,7 +83,15 @@
     const ARC3D = { sidescroller_3d: 'side3d', platformer_3d: 'sandbox3d', open_world_3d: 'sandbox3d', military_shooter: 'warfare3d', shooter_tps: 'warfare3d', crafting_sim: 'life3d', survival_rpg: 'rpg3d', job_sim: 'store3d' };
     T.apply = (id, base, o = {}) => {
         const t0 = T.get(id), t = (id === 'crafting_sim' && !(o.console === 'pc' || o.console === 'xbox')) ? Object.assign({}, t0, { kind: 'craft' }) : (id === 'coloring_book') ? Object.assign({}, t0, { kind: 'coloring', note: o.console === 'ds' ? 'Coloring book: 40+ hand-built pages plus your own (Coloring tab), tap any shape on the bottom screen to fill it, 24 colours, magic-hint stars, page buttons. The DS version has fill only; brush, stamps and glitter are PC/Xbox.' : 'Full coloring book: 40+ hand-built pages plus endless mandalas and stained glass, fill / brush / stamps / glitter, 24 colours, 5 fill styles, undo, mouse and touch.' }) : t0, theme = Builder.pickTheme(o.theme), title = String(o.title || ((id === 'shmup' || id === 'nova_run') ? 'Nova Run' : t.name)).slice(0, 30), col = THEME_COL[theme];
-                if (id === 'shmup' || id === 'nova_run') {
+                if (id === 'battle_for_rhodesia') {
+            const Pb = cl(base), RH = node ? require('./nrrhodesia.js') : root.NRRhodesia, TL = node ? require('./nrtimeline.js') : root.NRTimeline, gameTitle = 'BATTLE FOR RHODESIA: C SQUADRON';
+            Pb.meta = Pb.meta || {}; Pb.meta.title = gameTitle; Pb.meta.tagline = 'Five missions of the Rhodesian SAS C Squadron, 1977-1979.'; Pb.genre = 'military_shooter'; Pb.theme = theme || 'desert'; Pb.console = 'ds'; Pb.levels = [];
+            Pb.rhodesia = RH.defaults(); Pb.arcade = { mode: 'rhodesia', cfg: { title: gameTitle, health: 100, shield: 0 } };
+            Pb.menu = { title: gameTitle, items: [{ label: 'Start', action: 'play' }, { label: 'How to play', action: 'help' }, { label: 'Credits', action: 'credits' }], about: 'Five missions of the Rhodesian SAS C Squadron: reconnaissance, bridge sabotage and cross-border raids. A fictionalised historical campaign.' };
+            if (TL) Pb.timeline = [TL.step('title', { title: 'Title screen', text: gameTitle }), TL.step('arcade', { title: gameTitle, mode: 'rhodesia', cfg: Pb.arcade.cfg }), TL.step('credits', { title: 'Credits', text: gameTitle + '\nA fictionalised historical campaign.\nMade with Notareal Game Studio' })];
+            return { engine: 'arcade', tab: 'rhodesia', template: t, project: Pb, note: 'Battle for Rhodesia: C Squadron. The C Squadron tab edits all five missions, their maps, objectives, weapons, enemies and notes; ▶ Play walks the map in 3D; Export ROM builds the DS cartridge on the world3d engine.' };
+        }
+        if (id === 'shmup' || id === 'nova_run') {
             const Pb = cl(base), TL = node ? require('./nrtimeline.js') : root.NRTimeline, gameTitle = 'Nova Run', cfg = Object.assign({}, Arcade.DEFAULTS.gradius, { title: gameTitle, color: col[0], color2: col[1], campaign: 'gradius' });
             Pb.meta = Pb.meta || {}; Pb.meta.title = gameTitle; Pb.genre = 'shmup'; Pb.arcade = { mode: 'gradius', cfg: cfg };
             Pb.menu = { title: gameTitle, items: [{ label: 'Start', action: 'play' }, { label: 'How to play', action: 'help' }, { label: 'High scores', action: 'scores' }, { label: 'Options', action: 'options' }, { label: 'Credits', action: 'credits' }], about: 'Four stages of Nova Run. Keep the carrier power-ups, learn each boss and clear the campaign.' };
@@ -175,12 +191,12 @@
     /* A template starts from the current project so it keeps its art and music, but it must not keep the previous
      * project's engine data. Otherwise a fighting or puzzle game applied over a platformer still has levels and Play
      * falls back to the 2D engine. Keep only the fields the new engine actually owns. */
-    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'maker', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway'];
+    const ENGINE_FIELDS = ['levels', 'kit', 'miniMode', 'arcade', 'world', 'worldTilesets', 'fight', 'wrestle', 'puzzle', 'race', 'sigil', 'bracelet', 'godsim', 'moonlight', 'dsgame', 'maker', 'coloring', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'rpg', 'getaway', 'rhodesia'];
     const KEEP = {
         side2d: ['levels', 'kit'], race: ['levels', 'race', 'arcade', 'miniMode'], fps: ['arcade', 'miniMode'], fps3d: ['levels', 'miniMode'],
         rpgmini: ['levels', 'world', 'worldTilesets', 'miniMode', 'rpg'], world: ['world', 'worldTilesets'],
         fight: ['fight', 'wrestle'], puzzle: ['puzzle'],
-        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet', 'getaway'],
+        arcade: ['arcade', 'level3d', 'cast', 'berea', 'money', 'pzStaple', 'bracelet', 'getaway', 'rhodesia'],
         skate: ['arcade'], music: ['sigil', 'level3d', 'arcade'], bracelet: ['bracelet', 'level3d', 'arcade'],
         godsim: ['godsim', 'level3d', 'arcade'], moonlight: ['moonlight'], dsgame: ['dsgame'], maker: ['maker'], cruise64: ['race'], coloring: ['coloring', 'arcade']
     };

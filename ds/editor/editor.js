@@ -102,10 +102,10 @@ function setProject(p) {
 /* ------------------------------------------------------------------ shell */
 /* ---- grouped navigation (Master Plan panels): Project / World / Assets / Studio (only the tools of this game type) / Test / Research */
 const NAV_GROUPS = [['Game', ['templates', 'builder', 'kit', 'identity', 'settings', 'recipes', 'presets', 'fit', 'build', 'engines']], ['Timeline', ['timeline', 'scenes', 'story', 'touch', 'logic']],
-    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'bmac', 'richmond', 'moonlight', 'getaway', 'dsgame', 'maker', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
+    ['Game types', ['level', 'world', 'fight', 'wrestling', 'cruise', 'bmac', 'richmond', 'moonlight', 'getaway', 'rhodesia', 'dsgame', 'maker', 'arcade', 'color', 'puzzle', 'bracelet', 'sigil', 'godsim', 'evolution', 'frontier', 'berea', 'mhgb']], ['Assets', ['assets', 'paint', 'sprite3d', 'level3d', 'chars', 'art', 'gfx', 'music', 'sound']], ['Test', ['emu', 'fix']], ['Research', ['tech', 'lab']], ['Advanced', ['advanced']], ['About', ['about']]];
 /* the names players use, not the names of the games we built them for */
 const NAV_LABELS = { logic: '🧩 Logic', identity: '🪪 Identity', color: '🖍 Coloring book', recipes: '🧪 Recipes', presets: '🎨 Style lab', about: 'ℹ About', advanced: '🛠 Advanced', templates: '📦 Templates', builder: '✨ Make me a game', settings: '⚙ Game settings', fit: '🎯 Console fit', build: '🔨 Build & export', engines: '⚙ Engines', kit: '🧰 Engine kits', timeline: '🧭 Timeline', scenes: '🎬 Cutscene builder', story: '🎬 Cutscenes & banner', touch: '📱 DS bottom screen',
-    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', bmac: '🪖 Bmac (3D shooter)', richmond: '🚗 Richmond 64 (3D getaway)',     moonlight: '🌙 Moonlight Holler DS (3D farm)', getaway: '🌆 Getaway Valley (open world)', dsgame: '🎮 DS game settings', maker: '🧱 Maker levels', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
+    level: '🏃 Platformer', world: '🌍 RPG & open world', fight: '👊 Fighting (2D)', wrestling: '🤼 Wrestling (3D)', cruise: '🏎 Cruise 64 (3D racer)', bmac: '🪖 Bmac (3D shooter)', richmond: '🚗 Richmond 64 (3D getaway)',     moonlight: '🌙 Moonlight Holler DS (3D farm)', getaway: '🌆 Getaway Valley (open world)', rhodesia: '🎖 C Squadron', dsgame: '🎮 DS game settings', maker: '🧱 Maker levels', arcade: '🕹 Minigames (shooters, racing, sports & sims)', puzzle: '🧩 Puzzle & match-3', bracelet: '📿 Arrange (bracelets)', sigil: '🎚 Rhythm & music maker', godsim: '🌌 God sim', evolution: '🧬 Evolution stages', mhgb: '🌙 Farm & life sim (GBC)', berea: '☢ Wasteland RPG tools', frontier: '🤠 Western shooter',
     assets: '🧰 Asset library', paint: '🖌 Paint studio', sprite3d: '🧱 3D sprite builder', level3d: '🏙 Level / content builder', chars: '🧍 Characters', art: '🎨 Art', gfx: '🖼 Graphics', music: '🎵 Music', sound: '🔊 Sounds', fix: '🩺 Fix it', emu: '🕹 Console bench', tech: '📚 Technique library', lab: '🔬 Research lab' };
 function studioTabs() {
     if (!P) return ['arcade', 'puzzle', 'fight', 'sigil']; const g = String(P.genre || ''), out = [];
@@ -114,6 +114,7 @@ function studioTabs() {
     if (P.wrestle || /wrestling/.test(g)) out.push('wrestling');
     if (P.moonlight) out.push('moonlight');
     if (P.getaway) out.push('getaway');
+    if (P.rhodesia) out.push('rhodesia');
     if (P.dsgame) out.push('dsgame');
     if (P.race && P.race.n64) out.push('cruise');
     if (P.bmac) out.push('bmac');
@@ -144,7 +145,7 @@ let navGrp = 'Game', navLock = false;
 const GENRE3D = /platformer_3d|open_world|sidescroller_3d|sandbox|shooter_tps|military|warfare|crafting|life3d|survival_rpg/;
 /* the browser 3D engines that wear a built character model (a level world, the war game, the wasteland RPG and the
    store sim) each get the 3D sprite builder, the Built model tool and the level builder in their navigation */
-const MODE3D = /^(sandbox3d|side3d|warfare3d|rpg3d|store3d)$/;
+const MODE3D = /^(sandbox3d|side3d|warfare3d|rpg3d|store3d|rhodesia)$/;
 /* a project's own game type is named for what it is (a 3D platformer is "3D Platformer", not "Minigames"), and a 3D project never opens the 2D tile editor */
 function projectIs3D() { return !!(P && (P.level3d || GENRE3D.test(String(P.genre || '')) || MODE3D.test(String((P.arcade && P.arcade.mode) || ''))) && !(P.levels && P.levels.length && !P.level3d)); }
 function tabLabel(t, base) {
@@ -159,9 +160,9 @@ function tabLabel(t, base) {
     return base; }
 const MAKER_HIDE = ['recipes', 'presets', 'fit', 'engines', 'kit', 'emu', 'gfx', 'art', 'scenes'];   /* WP-2.2: Maker mode keeps the make-a-game path; Advanced studio shows everything the engine has */
 function navTabs(tabs) { return tabs.filter(t => (advOn() || t === tab || !MAKER_HIDE.includes(t)) && (t !== 'touch' || !P || P.console === 'ds') && !(t === 'level' && projectIs3D() && tab !== 'level') && (t !== 'logic' || !P || P.logic || advOn()) && (t === tab || advOn() || !P || NRScope.show(P, t))).concat(projectIs3D() && tabs.includes('arcade') && !tabs.includes('level3d') ? ['level3d', 'chars', 'sprite3d'].filter(x => !tabs.includes(x) && (!P || NRScope.show(P, x) || advOn())) : []); }   /* the bottom-screen editor only exists for Nintendo DS games */
-window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','bmac','richmond','moonlight','getaway','dsgame','maker','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','logic','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
+window.NR_TABS_OK = id => ['kit','identity','assets','paint','sprite3d','level3d','level','chars','art','music','sigil','bracelet','godsim','evolution','berea','frontier','build','engines','mon','mhgb','sound','touch','world','gfx','fight','wrestling','cruise','bmac','richmond','moonlight','getaway','rhodesia','dsgame','maker','puzzle','arcade','templates','builder','fit','story','scenes','emu','timeline','logic','color','recipes','presets','about','advanced','settings','tech','fix','lab'].indexOf(id) >= 0;
 /* tabs that are lists, research or tools rather than a game with options: no live example on those */
-const PV_NO_PREVIEW = { richmond: 1, moonlight: 1, dsgame: 1, maker: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1 };
+const PV_NO_PREVIEW = { richmond: 1, moonlight: 1, dsgame: 1, maker: 1, about: 1, tech: 1, lab: 1, advanced: 1, templates: 1, builder: 1, fix: 1, recipes: 1, build: 1, engines: 1, kit: 1, fit: 1, sprite3d: 1, evolution: 1, rhodesia: 1 };
 function renderAll() {
     if (P && tab === 'level' && projectIs3D()) tab = 'arcade';   /* a 3D project has no 2D tile level: open its own 3D game tab */
     navGroups();
@@ -170,7 +171,7 @@ function renderAll() {
     const main = $('#main'); main.innerHTML = '';
     try { if (typeof checklistRender === 'function') checklistRender(); } catch (e) { }
     if (!P) { main.append(welcome()); return; }
-    const TABS = { logic: logicTab, kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, bmac: bmacTab, richmond: richmondTab, moonlight: moonlightTab, getaway: getawayTab, dsgame: dsgameTab, maker: makerTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
+    const TABS = { logic: logicTab, kit: kitTab, mon: monTab, identity: identityTab, mhgb: mhgbTab, assets: assetsTab, paint: paintTab, sprite3d: sprite3dTab, level3d: level3dTab, level: levelTab, chars: charsTab, art: artTab, music: musicTab, sigil: sigilTab, bracelet: braceletTab, godsim: godsimTab, evolution: evolutionTab, berea: bereaTab, frontier: frontierTab, build: buildPanel, engines: enginesTab, sound: soundTab, touch: touchTab, world: worldTab, gfx: gfxTab, fight: fightTab, wrestling: wrestlingTab, cruise: cruiseTab, bmac: bmacTab, richmond: richmondTab, moonlight: moonlightTab, getaway: getawayTab, rhodesia: rhodesiaTab, dsgame: dsgameTab, maker: makerTab, puzzle: puzzleTab, arcade: arcadeTab, presets: presetsTab, templates: templatesTab, builder: builderTab, fit: fitTab, story: storyTab, scenes: scenesTab, emu: emuTab, timeline: timelineTab, color: colorTab, recipes: recipesTab, about: aboutTab, advanced: advancedTab, settings: settingsTab, tech: techTab, fix: fixTab, lab: labTab };
     if (typeof TABS[tab] !== 'function') tab = 'level3d';
     TABS[tab](main);
     /* every customisation tab opens with a live example of the game, so a setting is seen instead of guessed */
@@ -982,6 +983,7 @@ async function testPlay() {
         if (!P.arcade || !P.arcade.mode) P.arcade = { mode: 'godsim', cfg: Object.assign({}, NRArcade.DEFAULTS.godsim, P.godsim.cfg || {}) };
         return playArcadeGame(P.arcade.mode);
     }
+    if (P.rhodesia && typeof playRhodesia === 'function') return playRhodesia();
     if (P.arcade && P.arcade.mode && typeof playArcadeGame === 'function') return playArcadeGame(P.arcade.mode);
     if (P.miniMode === 'fps') return notify('This first-person game builds a raycast ROM for ' + (((typeof NRFit !== 'undefined' && NRFit.CONSOLES[P.console]) || {}).name || P.console) + '. Press Export ROM to build it; the 2D preview is not this game.');
     if (!P.levels || !P.levels.length || (P.kit && P.kit.engine !== 'side2d')) {

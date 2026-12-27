@@ -39,16 +39,20 @@ extern const uint8_t se_bank_bin[];
 /* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
  * stages the EXE would pass the console's 2 MB of RAM.  Each kind has one buffer that every stage reuses. */
 static uint8_t floorbuf[288 * 1024], propsbuf[200 * 1024], texbuf[64 * 1024];   /* stage 4's C04.TMD is 283 KB, stage 6's C06.TMD 232 KB */
+static void bgm_hold(void), bgm_resume(void);   /* music: pause the XA stream around a disc data read (defined below) */
 static int cd_load(const char *name, void *dst) {
     char p[24]; int i = 0;
     p[i++] = '\\';
     for (int k = 0; name[k] && i < 20; k++) p[i++] = name[k];
     p[i] = 0;
-    CdlFILE f;
-    if (!CdSearchFile(&f, p)) return 0;
-    CdControl(CdlSetloc, &f.pos, 0);
-    if (!CdRead((f.size + 2047) >> 11, (uint32_t *)dst, CdlModeSpeed)) return 0;
-    return CdReadSync(0, 0) == 0;
+    CdlFILE f; int r = 0;
+    bgm_hold();                                    /* the drive can not stream XA and read data at once */
+    if (CdSearchFile(&f, p)) {
+        CdControl(CdlSetloc, &f.pos, 0);
+        if (CdRead((f.size + 2047) >> 11, (uint32_t *)dst, CdlModeSpeed)) r = CdReadSync(0, 0) == 0;
+    }
+    bgm_resume();                                  /* the next frame's bgm_tick() starts the track for the new state */
+    return r;
 }
 
 typedef struct { uint16_t nv, np; int16_t cx, cy, cz, r; } OHDR;
@@ -637,6 +641,72 @@ static int lay_held(void) {
     }
 }
 
+
+/* ---------------------------------------------------------------- music (CD-XA) */
+/* The original's music on our disc: STR/COMMON.STR (title, menu, results) and STR/STAGE.STR (one theme per
+ * stage).  Each holds 8 interleaved XA-ADPCM streams (file 1, channels 0-7) that the drive sends straight to
+ * the SPU: CdlModeSpeed|CdlModeRT|CdlModeSF, a CdlSetfilter for the channel, then CdlReadS from the file start.
+ * Every stream ends on a sector with the XA end-of-file bit, where the drive stops by itself; bgm_tick() starts
+ * the stream again when its length has run out (loop).  The BGM bar of SOUND MIXING sets the SPU CD volume.  Our track pick (the
+ * original's own map was not recovered): title = COMMON ch 0, menus = COMMON ch 1, results = COMMON ch 2,
+ * stage n (0-6) = STAGE ch 0, 2, 3, 4, 5, 6, 7 (STAGE ch 1 is a copy of ch 0).  sec = audio sectors of the channel. */
+typedef struct { const char *name; unsigned char file, chan; unsigned short sec; } bgm_t;
+#define BGM_NONE (-1)
+enum { BGM_TITLE, BGM_MENU, BGM_RESULT, BGM_ST0, BGM_ST1, BGM_ST2, BGM_ST3, BGM_ST4, BGM_ST5, BGM_ST6, BGM_N };
+static const bgm_t BGM_TAB[BGM_N] = {
+    { "\\STR\\COMMON.STR", 0, 0, 1250 }, { "\\STR\\COMMON.STR", 0, 1, 2363 }, { "\\STR\\COMMON.STR", 0, 2, 1101 },
+    { "\\STR\\STAGE.STR", 1, 0, 1671 }, { "\\STR\\STAGE.STR", 1, 2, 2299 }, { "\\STR\\STAGE.STR", 1, 3, 1925 },
+    { "\\STR\\STAGE.STR", 1, 4, 1602 }, { "\\STR\\STAGE.STR", 1, 5, 1325 }, { "\\STR\\STAGE.STR", 1, 6, 1640 }, { "\\STR\\STAGE.STR", 1, 7, 2082 },
+};
+static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_wait, bgm_vol = -1, bgm_held, bgm_file_ok[2];
+static CdlLOC bgm_file_loc[2], bgm_pos;
+static void bgm_init(void) {
+    CdlFILE f;
+    for (int i = 0; i < 2; i++) { bgm_file_ok[i] = CdSearchFile(&f, BGM_TAB[i == 0 ? BGM_TITLE : BGM_ST0].name) != 0; if (bgm_file_ok[i]) bgm_file_loc[i] = f.pos; }
+    bgm_ready = bgm_file_ok[0] || bgm_file_ok[1];
+}
+static void bgm_start(int id) {
+    int mode = CdlModeSpeed | CdlModeRT | CdlModeSF; CdlFILTER fl;
+    if (!bgm_ready) return;
+    if (id < 0 || id >= BGM_N || !bgm_file_ok[BGM_TAB[id].file]) { CdControl(CdlPause, 0, 0); bgm_cur = BGM_NONE; return; }
+    fl.file = 1; fl.chan = BGM_TAB[id].chan; fl.pad = 0;
+    CdControl(CdlSetmode, &mode, 0);
+    CdControl(CdlSetfilter, &fl, 0);
+    bgm_pos = bgm_file_loc[BGM_TAB[id].file];
+    CdControl(CdlReadS, &bgm_pos, 0);
+    bgm_cur = id; bgm_t0 = frame_no; bgm_wait = 60; bgm_held = 0;
+}
+static void bgm_hold(void) { if (bgm_cur != BGM_NONE) { if (!bgm_held) { CdControlB(CdlPause, 0, 0); bgm_held = 1; } bgm_cur = BGM_NONE; } }
+static void bgm_resume(void) { bgm_held = 0; }
+static int bgm_want(void) {
+    switch (state) {
+    case ST_TITLE: case ST_INTRO: return BGM_TITLE;
+    case ST_RESULT: return BGM_RESULT;
+    case ST_FAIL: return BGM_NONE;                  /* the music stops when GAME OVER comes up */
+    case ST_CARD: case ST_COUNT: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
+    default: return BGM_MENU;                       /* menu, OPTION, ranking, how to play, select screens, card, memory card, sound */
+    }
+}
+static void bgm_tick(void) {
+    int want;
+    if (!bgm_ready) {
+        /* the disc search waits until the title has been drawn (a read at boot would leave the logo up too long) */
+        if (frame_no < 4 || bgm_init_tries) return;
+        bgm_init_tries = 1; bgm_init();
+        if (!bgm_ready) return;
+    }
+    if (bgm_vol != sound_bgm) { bgm_vol = sound_bgm; int v = bgm_vol * 0x3FFF / 10; SpuSetCommonCDVolume(v, v); }
+    want = bgm_want();
+    if (want != bgm_cur) { bgm_start(want); return; }
+    if (bgm_cur == BGM_NONE) return;
+    if (bgm_wait > 0) { bgm_wait--; return; }
+    {
+        int dur = BGM_TAB[bgm_cur].sec * 16 / 5;              /* stream length in frames: a channel sector is 8/150 s */
+        /* the stream ends on its end-of-file sector (the drive pauses there); start it again from the top.
+         * The drive's play status does not tell XA playback reliably, so the loop runs on the known length. */
+        if (frame_no - bgm_t0 >= dur + 20) bgm_start(bgm_cur);
+    }
+}
 
 /* ---------------------------------------------------------------- sound effects */
 /* The original's own stage sound effects: STAGE04's VAB bank (programs 3..16 are the common SE instruments that
@@ -1979,6 +2049,7 @@ static void hud(void) {
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
     frame_no++; read_pad(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; se_tick();
+    bgm_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
     case ST_TITLE:

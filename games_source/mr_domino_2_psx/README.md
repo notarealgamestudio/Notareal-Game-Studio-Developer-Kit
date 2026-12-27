@@ -21,7 +21,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music and movies for the seven stages are still not built.
+Music is in the build (the original's CD-XA streams: title, menus, results and one theme per stage). Movies are still not built.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -37,7 +37,8 @@ what is built and what is still open).
   OPTION, with diamonds on both sides and the original's red / white / blue colours (CONTINUE is green).
 - OPTION: SCORE RANKING (all six stages with LEFT/RIGHT; each stage shows its 10 default rivals from the ROM's
   tables at `0x80072598` plus YOU, 3 rows at a time, UP/DOWN scroll; rival names for stages 2-6 are placeholders) /
-  SOUND MIXING (BGM, SE, VOICE bars; the SE bar is live, BGM and VOICE are stored only) / BUTTON ASSIGN (page 1:
+  SOUND MIXING (BGM, SE, VOICE bars; the SE bar and the BGM bar are live - BGM sets the SPU CD volume - and
+  VOICE is stored only) / BUTTON ASSIGN (page 1:
   LEFT/RIGHT picks the lay button ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE; page 2: HOW TO PLAY) / OPENING
   (replays the opening cinema; returns to OPTION) / MEMORY CARD
   (CARD 1: SAVE, LOAD, OVER WRITE, FORMAT with an ARE YOU SURE prompt, and the original's messages; "NO MEMORY CARD
@@ -131,9 +132,20 @@ what is built and what is still open).
 - Stage data, asset loading (textures, palette, floor `FLRn.BIN`, props `PRPn.BIN`, height grid / `T2_Y`..`T6_Y`
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
-  bar: menu, countdown, lay, arm, bump, chain scale, trick, STAGE CLEAR, GAME OVER. Music (the original's XA
-  streams) is not in the build yet; mkpsxiso 2.03 CAN carry XA/STR (`<file type="mixed">`) and PSn00bSDK has the
-  `cdrom/cdxa` and `mdec/strvideo` examples, so music and movies are planned (sequel plan §6).
+  bar: menu, countdown, lay, arm, bump, chain scale, trick, STAGE CLEAR, GAME OVER.
+- Music (`src/main.c`, CD-XA): the original disc's `STR/COMMON.STR` (8 XA streams: title, menu, results, ...) and
+  `STR/STAGE.STR` (8 streams: the stage themes) are copied into `build_assets_local/` by `tools/export_assets.py`
+  and packed on our disc as mixed-mode files (`iso.xml`, `<dir name="STR">`, `type="mixed"`, 2336 bytes a
+  sector). `bgm_tick()` picks a track per screen, sets `CdlModeSpeed|CdlModeRT|CdlModeSF`, a `CdlSetfilter`
+  (file 1, channel) and `CdlReadS`; each stream ends on an XA end-of-file sector and the track starts again when
+  its length has run out (a channel sector is 8/150 s; the sector counts are in `BGM_TAB`). Our track pick (the
+  original's own map was not recovered): title and opening = COMMON ch 0, menus / OPTION / select screens /
+  ranking / how to play / memory card = COMMON ch 1, results = COMMON ch 2, stage n (1-7) = STAGE ch 0, 2, 3, 4,
+  5, 6, 7 (STAGE ch 1 is a copy of ch 0), GAME OVER = silence; the stage theme starts at the stage card and plays
+  through pause. The SOUND MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()`
+  pauses XA around a disc data read (the drive can not stream and read at once); the disc search for the two
+  files waits until frame 4 so the logo and title timing stay as before. Movies are still not built (PSn00bSDK
+  `mdec/strvideo`; sequel plan §6).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
@@ -180,6 +192,8 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
+
+Sixth build (27 December 2026, music): the original disc's XA music is on our disc and plays per screen. `tools/export_assets.py` copies `STR/COMMON.STR` and `STR/STAGE.STR` from the owner's disc to `build_assets_local/`; `iso.xml` adds them as `STR/COMMON.STR` + `STR/STAGE.STR` (`type="mixed"`); `CMakeLists.txt` checks for them. `src/main.c` gains the CD-XA block (`bgm_init`, `bgm_start`, `bgm_want`, `bgm_tick`, `bgm_hold`, `bgm_resume`), called from `game_frame()`; `cd_load()` pauses XA around every data read. Host stand-ins gained `CdlFILTER`, `CdlSetfilter`, `CdlSetmode`, `CdlReadS`, `CdlPause`, `CdControlB/F`, `CdStatus`, `SpuSetCommonCDVolume`; `ds/tests/test_domino2.js` -> 404 pass, 0 fail (11 new music checks: title/menu/results/stage track per screen, channel, drive mode, loop, BGM volume). Image: `downloads/private_real_build/mr_domino_2.bin` + `.cue`, 94,771,488 B (40,294 sectors; 87 MB of it the two XA files), gitignored. Seen in pcsx_rearmed (HLE BIOS): no keys, logo frames 45-100, title at frame 115-120 (frame 120 shot is the title), `bgm_cur` = title track from game frame 4 and looping at frames 4024 (title, 67 s), a run in Quick Mart shows `bgm_cur` = stage 1 track with the stage card, countdown and run and the game plays on (score 25 at harness frame 12500). Not verified: sound by ear (the harness has no audio out), the other stage themes in the emulator, the original hardware, the RG DS Plus; the original's own track-to-screen map was not recovered, so the pick is ours.
 
 Fifth build (27 December 2026, boot order and splash fix): `build_assets_local/splash.bin` was all zeros (the
 splash tool ran without Pillow), so the logo was a black screen; made again with Pillow 13 and rebuilt. In

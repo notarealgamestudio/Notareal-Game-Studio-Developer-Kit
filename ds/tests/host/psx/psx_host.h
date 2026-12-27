@@ -139,7 +139,10 @@ static void ChangeClearPAD(int v) { (void)v; }
 #define SPU_CH_VOL_R(ch) host_spu_vol_r[(ch) & 31]
 #define SPU_CH_ADSR1(ch) host_spu_adsr1[(ch) & 31]
 #define SPU_CH_ADSR2(ch) host_spu_adsr2[(ch) & 31]
-static unsigned short host_spu_master_l, host_spu_master_r, host_spu_freq[32], host_spu_addr[32], host_spu_vol_l[32], host_spu_vol_r[32], host_spu_adsr1[32], host_spu_adsr2[32];
+static unsigned short host_spu_cd_l, host_spu_cd_r, host_spu_master_l, host_spu_master_r, host_spu_freq[32], host_spu_addr[32], host_spu_vol_l[32], host_spu_vol_r[32], host_spu_adsr1[32], host_spu_adsr2[32];
+#define SPU_CD_VOL_L host_spu_cd_l
+#define SPU_CD_VOL_R host_spu_cd_r
+#define SpuSetCommonCDVolume(left, right) (SPU_CD_VOL_L = (left), SPU_CD_VOL_R = (right))
 static void SpuInit(void) { }
 static void SpuSetTransferMode(int m) { (void)m; }
 static void SpuSetTransferStartAddr(int a) { (void)a; }
@@ -152,11 +155,32 @@ static int getSPUAddr(int a) { return a; }
 static int getSPUSampleRate(int r) { return r; }
 
 /* ---- CD-ROM: the test's host_cd_file(name, &size) gives the stand-in blob for a disc file ---- */
-typedef struct { int pos; char name[16]; int size; } CdlFILE;
+typedef struct { unsigned char minute, second, sector, track; } CdlLOC;
+typedef struct { CdlLOC pos; char name[16]; int size; } CdlFILE;
+typedef struct { unsigned char file, chan; unsigned short pad; } CdlFILTER;
 typedef int CdlCommand;
 #define CdlSetloc 0x02
+#define CdlPause 0x09
+#define CdlSetfilter 0x0d
+#define CdlSetmode 0x0e
+#define CdlReadS 0x1b
+#define CdlModeSF 0x08
+#define CdlModeRT 0x40
 #define CdlModeSpeed 0x80
-static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) { (void)cmd; (void)param; (void)res; return 1; }
+#define CdlStatPlay 0x80
+/* what the engine asked the drive: last command, filter channel, mode, stream starts, play state */
+static int host_cd_cmd, host_cd_chan = -1, host_cd_mode, host_cd_reads, host_cd_play;
+static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) {
+    (void)res; host_cd_cmd = cmd;
+    if (cmd == CdlSetmode && param) host_cd_mode = *(const unsigned char *)param;
+    if (cmd == CdlSetfilter && param) host_cd_chan = ((const CdlFILTER *)param)->chan;
+    if (cmd == CdlReadS) { host_cd_reads++; host_cd_play = 1; }
+    if (cmd == CdlPause) host_cd_play = 0;
+    return 1;
+}
+static int CdControlB(CdlCommand cmd, const void *param, unsigned char *res) { return CdControl(cmd, param, res); }
+static int CdControlF(CdlCommand cmd, const void *param) { return CdControl(cmd, param, 0); }
+static int CdStatus(void) { return host_cd_play ? CdlStatPlay : 0; }
 static void *(*host_cd_file)(const char *name, int *size);
 static const void *host_cd_data; static int host_cd_left;
 static int CdInit(void) { return 1; }

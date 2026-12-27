@@ -33,6 +33,7 @@ extern const unsigned char s5_0_bin[4], s5_1_bin[4], s5_2_bin[4], s5_3_bin[4], s
 extern const unsigned char s6_0_bin[4], s6_1_bin[4], s6_2_bin[4], s6_3_bin[4], s6_y256_bin[4], pal6_bin[4];
 extern const unsigned char floor7_bin[16], props7_bin[16384];
 extern const unsigned char s7_0_bin[4], s7_1_bin[4], s7_2_bin[4], s7_3_bin[4], s7_y256_bin[4], pal7_bin[4];
+static const unsigned char xa_stub[16];   /* the music files' places on the host disc (the host drive never decodes them) */
 static void *host_cd_asset(const char *name, int *size) {
     static const struct { const char *n; const void *p; int sz; } T[] = {
         {"FLR1.BIN", floor_bin, sizeof floor_bin}, {"PRP1.BIN", props_bin, sizeof props_bin},
@@ -60,6 +61,7 @@ static void *host_cd_asset(const char *name, int *size) {
         {"STG6\\FLR7.BIN", floor7_bin, sizeof floor7_bin}, {"STG6\\PRP7.BIN", props7_bin, sizeof props7_bin},
         {"STG6\\S70.BIN", s7_0_bin, sizeof s7_0_bin}, {"STG6\\S71.BIN", s7_1_bin, sizeof s7_1_bin}, {"STG6\\S72.BIN", s7_2_bin, sizeof s7_2_bin},
         {"STG6\\S73.BIN", s7_3_bin, sizeof s7_3_bin}, {"STG6\\S7Y.BIN", s7_y256_bin, sizeof s7_y256_bin}, {"STG6\\PAL7.BIN", pal7_bin, sizeof pal7_bin},
+        {"STR\\COMMON.STR", &xa_stub, sizeof xa_stub}, {"STR\\STAGE.STR", &xa_stub, sizeof xa_stub},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
         if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
@@ -1055,6 +1057,35 @@ int main(int argc, char **argv) {
         p0 = ps16; step(0, 5);
         chk(ps16 > p0, "then Dom runs on");
         stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
+    }
+
+    /* ---- 25. music: the CD-XA stream per screen, its loop and the SOUND MIXING BGM volume ---- */
+    {
+        int r0;
+        to_title();
+        chk(bgm_ready && bgm_cur == BGM_TITLE && host_cd_chan == 0 && host_cd_reads > 0, "the title screen starts the title music (COMMON channel 0)");
+        chk((host_cd_mode & (CdlModeSpeed | CdlModeRT | CdlModeSF)) == (CdlModeSpeed | CdlModeRT | CdlModeSF), "the drive is set to 2x XA streaming with the real-time and filter bits");
+        to_menu();
+        chk(bgm_cur == BGM_MENU && host_cd_chan == 1, "the menu switches to the menu stream (COMMON channel 1)");
+        step(0, 62);
+        { int dur = BGM_TAB[bgm_cur].sec * 16 / 5; bgm_t0 = frame_no - dur + 10; }
+        r0 = host_cd_reads; step(0, 1);
+        chk(host_cd_reads == r0 && bgm_cur == BGM_MENU, "the menu stream keeps playing while its length has not run out");
+        bgm_t0 -= 40; step(0, 1);
+        chk(host_cd_reads == r0 + 1 && bgm_cur == BGM_MENU && host_cd_chan == 1, "when the stream length has run out the track starts again from the top (loop)");
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
+        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "a run in the Quick Mart plays the stage 1 theme (STAGE channel 0)");
+        load_stage(6); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
+        chk(bgm_cur == BGM_ST6 && host_cd_chan == 7, "a run in the Domino Factory plays the stage 7 theme (STAGE channel 7)");
+        state = ST_RESULT; step(0, 2);
+        chk(bgm_cur == BGM_RESULT && host_cd_chan == 2, "the results screen plays the results stream (COMMON channel 2)");
+        state = ST_FAIL; step(0, 2);
+        chk(bgm_cur == BGM_NONE && !host_cd_play, "GAME OVER stops the music");
+        state = ST_TITLE; sound_bgm = 5; step(0, 2);
+        chk(host_spu_cd_l == 5 * 0x3FFF / 10 && host_spu_cd_r == host_spu_cd_l, "the SOUND MIXING BGM bar sets the SPU CD volume");
+        sound_bgm = 8;
+        to_title();
+        chk(host_spu_cd_l == 8 * 0x3FFF / 10, "the BGM volume follows the bar back up");
     }
 
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);

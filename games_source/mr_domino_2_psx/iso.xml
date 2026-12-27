@@ -125,6 +125,11 @@
 				<file name="S7Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_y256.bin" />
 				<file name="PAL7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal7.bin" />
 			</dir>
+			<!-- the original's music: plain XA-ADPCM streams (2336 bytes a sector) played straight to the SPU by src/main.c -->
+			<dir name="STR">
+				<file name="COMMON.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/COMMON.STR" />
+				<file name="STAGE.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/STAGE.STR" />
+			</dir>
 			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's

@@ -181,6 +181,24 @@ The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core 
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
 
+Fifth build (27 December 2026, boot order and splash fix): `build_assets_local/splash.bin` was all zeros (the
+splash tool ran without Pillow), so the logo was a black screen; made again with Pillow 13 and rebuilt. In
+`src/main.c` `init_display()` now runs before `notareal_psx_splash()` and the title no longer waits for stage 1:
+`load_stage(0)` moved from `game_init()` to the menu START (it was a 3 s disc read that cleared the screen dark
+between the logo and the title), and `load_vram()` uploads the character sheet at its fixed VRAM spot (832,0,
+tpage 13) so the opening cinema still draws the heroes before any stage is loaded. Host test: 393 pass, 0 fail.
+Seen in pcsx_rearmed (HLE BIOS) from `downloads/private_real_build/mr_domino_2.cue` with no keys: NOTAREAL logo in
+frames 15-110, title at frame 115-120 (frame 120 shot is the title). With scripted input: title -> opening
+(START skips it; a full run without skipping showed the ring card, MISS DOMINO drawn with her texture, then the
+menu) -> menu -> SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> QUICK MART card -> countdown -> Stage 1 run.
+Pause (START): `PAUSE!` with `RESTART X5` / `RETIRE` / `EXIT`, UP/DOWN marks RETIRE, START resumes. Holding X from
+the start lays a continuous line: SODA TOWER, CART RUN (COMBO X3, BONUS 1500) cutscenes, then `STAGE CLEAR!`
+(PLACE 1ST, TRICKS 5/5, DOMINOES LEFT BEHIND 0, NUMBERS LEFT 280, FINAL 25144, NEXT STAGE 2, PRESS START).
+Running the day out: blue `HURRY UP` flash, then `GAME OVER!! OUT OF STAMINA! HE BECAME A DOMINO`, `CONTINUE?`
+YES/NO, YES with a face button spends one restart (RESTART X4) and goes to the stage card. RETIRE from the pause
+screen goes back to the title. Not seen on this build in the emulator: stages 2-6, the memory card, sound by ear,
+the six-stage clear (host test only), the RG DS Plus.
+
 Fourth build (27 December 2026, pad cell rule in `src/main.c`): built with PSn00bSDK 0.24 (Linux zip from
 github.com/Lameguy64/PSn00bSDK; the ps1dev path gives 404), cmake/ninja from pip, output copied to
 `downloads/private_real_build/mr_domino_2.bin` + `.cue`. Booted in pcsx_rearmed (HLE BIOS) from that `.cue`: title at

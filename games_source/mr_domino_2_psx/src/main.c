@@ -195,6 +195,9 @@ static void load_vram(void) {
     static uint16_t dpal[16];
     for (int i = 0; i < 16; i++) { int g = (i == 9 || i >= 10) ? 30 : (i * 3); dpal[i] = (g << 10) | (g << 5) | g; } dpal[0] = 0x0421;
     upload(dpal, CHAR_CLUT_X, 481, 16, 1);
+    /* the character sheet at its fixed VRAM spot (832,0), tpage 13 in every stage: the opening cinema draws the
+     * heroes with it before any stage is read from the disc */
+    upload(char_tex_bin, 832, 0, 128, 224);
 }
 
 /* ---------------------------------------------------------------- pad */
@@ -2187,17 +2190,18 @@ static void game_frame(void) {
 static void game_init(void) {
     ResetGraph(0);
     CdInit();                                              /* stage assets are read from the disc at stage load */
+    init_display();                                        /* buffers first: the logo stays up while the rest loads */
     notareal_psx_splash((const uint32_t *)splash_bin);     /* the studio rule: every game opens on the NOTAREAL logo */
-    init_display();
     InitGeom();
     gte_SetGeomOffset(SW / 2, SH / 2);
     gte_SetGeomScreen(300);
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
-    load_vram();                                   /* character and domino palettes, shared by every stage */
+    load_vram();                                   /* character and domino palettes and the character sheet, shared by every stage */
     se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
     load_model(chars_bin, charO, &nchar);
     load_character_anim(0);
-    load_stage(0);                                 /* the Quick Mart first */
+    /* stage 1 is read from the disc when the player starts from the menu, not here: the title (pure 2D) must come
+     * up right after the logo, and a 2-3 s disc read here left a dark screen between the two */
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
     continues = 0; intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;

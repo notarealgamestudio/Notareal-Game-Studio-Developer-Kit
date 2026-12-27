@@ -74,7 +74,7 @@ static int up_tex(const u8 *b, int w, int h)
 }
 // ---- C Squadron pre-rendered art: RART screens (256x192 8bpp), RSPR sprites (64x128 4bpp, colour 0 clear), RTEX tiles (64x64 4bpp)
 static const u8 *rArtP, *rSprP, *rTexP; static unsigned rArtS, rSprS, rTexS; static int rArtN, rSprN, rTexN;
-static int tArt, rTexT[8], rSprT[6], rhod_art_loaded = -1;
+static int tArt, rTexT[8], rSprT[8], rhod_art_loaded = -1;
 static const u8 *seq_blob(const u8 *base, int idx)
 {
     if (!base || base[0] != 1 || idx < 0 || idx >= base[1]) return 0;
@@ -307,8 +307,8 @@ static void load_world(void)
     if (h->used && h->count < 32 && H->mode == 6) for (unsigned i = 0; i < h->count; i++) {
         const u8 *sp = nr_gamedata + h->sec[i].off; unsigned ss = h->sec[i].size;
         if (!memcmp(h->sec[i].id, "RHOD", 4)) { if (ss >= 8 && sp[0] == 1 && sp[1] > 0) { RM = (const RhM *)(sp + 8); rhod_n = sp[1] > 15 ? 15 : sp[1]; rhod_enemyPct = sp[2] ? sp[2] : 100; { const RhM *m0 = (const RhM *)RM; unsigned bm = (unsigned)m0->time | (((unsigned)m0->pad2 & 0xff) << 16); for (int k = 0; k < 6; k++) { unsigned c = (bm >> (k * 3)) & 7; rhod_kc[k] = (u8)(c < 6 ? c : 0); rhod_kb[k] = rhod_btn_mask[rhod_kc[k]]; } } } }
-        else if (!memcmp(h->sec[i].id, "RART", 4) && ss >= 8 && sp[0] == 1) { rArtP = sp; rArtS = ss; rArtN = sp[1] > 10 ? 10 : sp[1]; }
-        else if (!memcmp(h->sec[i].id, "RSPR", 4) && ss >= 8 && sp[0] == 1) { rSprP = sp; rSprS = ss; rSprN = sp[1] > 6 ? 6 : sp[1]; }
+        else if (!memcmp(h->sec[i].id, "RART", 4) && ss >= 8 && sp[0] == 1) { rArtP = sp; rArtS = ss; rArtN = sp[1] > 16 ? 16 : sp[1]; }
+        else if (!memcmp(h->sec[i].id, "RSPR", 4) && ss >= 8 && sp[0] == 1) { rSprP = sp; rSprS = ss; rSprN = sp[1] > 8 ? 8 : sp[1]; }
         else if (!memcmp(h->sec[i].id, "RTEX", 4) && ss >= 8 && sp[0] == 1) { rTexP = sp; rTexS = ss; rTexN = sp[1] > 8 ? 8 : sp[1]; }
     }
     mode = (H->mode == 6 && RM) ? M_RHOD : (H->mode > 2 ? 0 : H->mode); if (mode == M_RHOD) useTex = 0; tp = H->res & 1; plat = (H->res & 2) != 0 && mode == 0; sky0 = H->sky0 | BIT(15); sky1 = H->sky1 | BIT(15); groundc = H->ground | BIT(15); RUN = H->run / 10.0f; JUMP = H->jump / 10.0f; GRAV = H->grav / 10.0f; if (RUN < 2) RUN = 7; if (JUMP < 2) JUMP = 9; if (GRAV < 5) GRAV = 24;
@@ -1088,7 +1088,7 @@ static void render(void)
     else for (int i = 0; i < hp; i++) overlay_quad(-0.088f + i * 0.011f, -0.066f, -0.080f + i * 0.011f, -0.058f, RGB15(28, 6, 6) | BIT(15));
     glEnd();
     if (mode == M_RHOD && rSprN >= 5 && !tp && rhod_cut_t == 0) {                // pre-rendered first-person weapon sprite
-        glEnable(GL_TEXTURE_2D); glBindTexture(0, rSprT[4]); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glColor(RGB15(31, 31, 31) | BIT(15));
+        glEnable(GL_TEXTURE_2D); glBindTexture(0, rSprT[4 + (wsel >= 0 && wsel < rSprN - 4 ? wsel : 0)]); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glColor(RGB15(31, 31, 31) | BIT(15));
         float ads = rhod_ads / 100.0f, rc = cdw > 0 ? 0.0035f : 0;
         float rup = rhod_raise > 0 ? (rhod_raise / 20.0f) * 0.060f : 0;
         float mel = rhod_melee > 0 ? sinf((18 - rhod_melee) / 18.0f * 3.14159f) : 0;
@@ -1125,7 +1125,7 @@ int main(int argc, char **argv)
     if (mode == M_RHOD) {                                      // C Squadron: upload the pre-rendered art tiles and sprites once
         glEnable(GL_TEXTURE_2D);
         for (int i = 0; i < rTexN && i < 8; i++) { const u8 *pt = seq_blob(rTexP, i); if (pt) rTexT[i] = up_pt(pt, 64, 64, 0); }
-        for (int i = 0; i < rSprN && i < 6; i++) { const u8 *pt = seq_blob(rSprP, i); if (pt) rSprT[i] = up_pt(pt, i < 4 ? 64 : 128, i < 4 ? 128 : 128, 1); }
+        for (int i = 0; i < rSprN && i < 8; i++) { const u8 *pt = seq_blob(rSprP, i); if (pt) rSprT[i] = up_pt(pt, i < 4 ? 64 : 128, i < 4 ? 128 : 128, 1); }
         glBindTexture(0, 0); tArt = 0; rhod_art_loaded = -1;
     }
     if (mode == M_RHOD) rhod_title_load(); else new_game(); snd_master(110);

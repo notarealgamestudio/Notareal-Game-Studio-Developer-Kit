@@ -156,13 +156,23 @@
         const lab = (t, n) => el('label', {}, t, n);
         const selIn = (obj, key, opts, fn) => el('select', { onchange: e => { obj[key] = fn ? fn(e.target.value) : e.target.value; commit(); if (fn) refresh(); else refresh(); } }, ...opts.map(([v, n]) => el('option', Object.assign({ value: v }, String(obj[key]) === String(v) ? { selected: '' } : {}), n)));
         const colorIn = (get, set) => el('input', { type: 'color', value: hexOf(get()), style: 'width:36px;height:22px;padding:0', oninput: e => { set(rgbOf(e.target.value)); commit(); refresh(); } });
+        const artCv = el('canvas', { width: 256, height: 192, title: 'Pre-rendered loading screen for this mission', style: 'width:180px;border-radius:6px;display:block;background:#111' });
+        function drawArtPreview() {
+            const g = artCv.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 256, 192);
+            const n = r.artCount(), idx = clamp(m.art || 0, 0, Math.max(0, n - 1)), pt = r.artPreview(idx);
+            if (!pt || pt[0] !== 80 || pt[1] !== 84 || pt.length < 4 + 512 + 256 * 192) { g.fillStyle = '#888'; g.font = '13px sans-serif'; g.fillText(n ? 'No pre-rendered art' : 'Art pack not loaded', 12, 28); return; }
+            const img = g.createImageData(256, 192);
+            for (let i = 0; i < 256 * 192; i++) { const k = 4 + pt[516 + i] * 2, c = pt[k] | (pt[k + 1] << 8); img.data[i * 4] = (c & 31) * 255 / 31; img.data[i * 4 + 1] = ((c >> 5) & 31) * 255 / 31; img.data[i * 4 + 2] = ((c >> 10) & 31) * 255 / 31; img.data[i * 4 + 3] = 255; }
+            g.putImageData(img, 0, 0);
+        }
         left.append(
             el('div', { class: 'row' }, lab('Code', txtIn(m, 'code', 15, 130)), lab('Type', selIn(m, 'type', r.TYPES.map((n, i) => [i, n]), v => +v))),
             el('div', { class: 'row' }, lab('Name', txtIn(m, 'name', 23, 180))),
             el('div', { class: 'row' }, lab('Place', txtIn(m, 'place', 23, 180))),
             el('div', { class: 'row' }, lab('Date', txtIn(m, 'date', 15, 130)), lab('Stealth', el('input', { type: 'checkbox', checked: !!m.stealth, onchange: e => { m.stealth = e.target.checked; commit(); refresh(); } }))),
             el('div', { class: 'row' }, lab('Weapon 1', selIn(m.wp, 0, D.weapons.map((w, i) => [i, w.name]), v => +v)), lab('Weapon 2', selIn(m.wp, 1, D.weapons.map((w, i) => [i, w.name]), v => +v))),
-            el('div', { class: 'row' }, lab('Loading art', selIn(Object.assign(m, { art: m.art || 1 }), 'art', r.ART_NAMES.map((n, i) => [i, n]).slice(1), v => +v)), el('span', { class: 'hint' }, 'Pre-rendered picture shown on the top screen while this mission loads; 0 is the title picture.')),
+            el('div', { class: 'row' }, lab('Loading art', selIn(Object.assign(m, { art: m.art || 1 }), 'art', r.ART_NAMES.map((n, i) => [i, n]).slice(1), v => +v)), el('span', { class: 'hint' }, 'Pre-rendered 256x192 screen shown on the top screen while this mission loads. The pack has the title plus one screen per mission.')),
+            el('div', { class: 'row' }, artCv, el('span', { class: 'hint' }, 'Preview of this mission\'s loading screen (DS palette).')),
             el('div', { class: 'row' }, lab('Airstrikes', numIn(m, 'airstrikes', 0, 9)), lab('Sky', colorIn(() => m.sky || [118, 154, 190], c => { m.sky = c; })), lab('Ground', colorIn(() => m.ground || [148, 126, 90], c => { m.ground = c; }))),
             el('div', { class: 'row' }, lab('Spawn X', numIn(m.spawn, 'x', -61, 61, 0.5)), lab('Z', numIn(m.spawn, 'z', -61, 61, 0.5)), lab('Yaw', numIn(m.spawn, 'yaw', -180, 180))),
             el('div', { class: 'row' }, lab('Exfil X', numIn(m.ex, 'x', -61, 61, 0.5)), lab('Z', numIn(m.ex, 'z', -61, 61, 0.5))),
@@ -372,7 +382,7 @@
             const v = r.validate(P);
             statusEl.style.color = v.ok ? '' : '#fca5a5';
             statusEl.textContent = (v.ok ? '✅ Campaign is valid. ' : '❌ ' + v.problems.length + ' problem(s): ' + v.problems.slice(0, 2).join('; ')) + ' ' + v.stats.missions + ' missions, ' + v.stats.boxes + ' boxes, ' + v.stats.enemies + ' enemies, ' + v.stats.objectives + ' objectives.' + (v.warnings.length ? ' ⚠️ ' + v.warnings.length + ' warning(s): ' + v.warnings.slice(0, 2).join('; ') : '');
-            drawMap(); drawSel();
+            drawMap(); drawSel(); drawArtPreview();
         }
         function draw3d(now) {
             const t = (now || 0) / 1000;

@@ -92,7 +92,38 @@ touch airstrike, synchronized bottom tactical map, mission briefings and debrief
 unlocked missions on the flashcard next to the ROM, campaign data fully editable in the
 C Squadron studio tab.
 
-Not yet built (open work packages): the 15-mission campaign and its scripts, cinematic
-sequences/cutscene system, enemy patrol/cover/squad AI, crouch/climb/swim, vehicles
-(Alouette III, Land Rover, boats), configurable control remap, unlockable historical archive,
-fog and baked lighting passes, audio manager with music.
+Built since (2026-12-27): the 15-mission campaign and scripts, cutscene/radio beats and
+cameras, enemy patrol/cover/squad AI, configurable control remap with a pause-menu screen.
+Not yet built: crouch/climb/swim, drivable vehicles (Alouette III, Land Rover, boats),
+unlockable historical archive, baked lighting passes, audio manager with music.
+
+## 6. Pre-rendered art pack (2026-12-27)
+
+The inspiration ROMs both carry pre-rendered presentation art: C.O.R.E. has 78 full-screen
+`.chbg` GUI pictures and Call of Duty: MW3 Defiance uses pre-rendered briefing/loading art
+and per-gun first-person meshes. Our equivalent is the RART/RSPR/RTEX pack, rebuilt as an
+original DS-era set with period-accurate Rhodesian Bush War subjects:
+
+- **16 screens (256x192, 8bpp, 256 colours):** a title picture plus one loading card per
+  mission, each showing that mission's place and task (overlook, railway bridge, parachute
+  raid, mortar pit, night road bridge, pontoon, depot, village, convoy, river bridgehead,
+  store camp, mine track, campfire, trail, last bridge in Lusaka). The title carries the
+  flag, C Squadron badge and RLI/RAR/Selous Scouts strip; every mission card carries a flag
+  ribbon. Source pictures in `source_art/base/`; symbols composited by
+  `build_rhodesia_symbols.py`, packed by `build_rhodesia_art.py`.
+- **4 enemy sprites (64x128, 4bpp):** militia, gunner, marksman and commander drawn as
+  1970s guerrilla fighters (olive or khaki cotton, bush hats or caps, AK-pattern and
+  drum-fed machine guns) instead of generic modern soldiers.
+- **4 weapon viewmodels (128x128, 4bpp):** R1 (FN FAL-pattern) rifle, FN MAG, AK-47 and
+  AM-180; the engine picks the viewmodel for the selected weapon instead of showing one
+  AK-pattern gun for all four.
+- **7 textures (64x64, 4bpp):** granite, thatch, wood, earth, dry grass, river water,
+  riveted olive metal plate.
+- **Data window:** raised from 512 KB to 1 MB (`NRG_CAPACITY`) because 16 screens at
+  49,668 bytes each plus sprites, viewmodels, textures and the campaign block come to about
+  929 KB. RART clamp 16, RSPR clamp 8 (sprites 0-3 are 64x128, 4-7 are 128x128).
+
+Accuracy limits to state plainly: the pictures are stylised illustrations, not photographs.
+Figure-held weapons and the Ruya helicopter are approximate; some figures carry small
+shoulder patches the prompts did not ask for. The flag, badge and unit strip are original
+vector-style drawings from the descriptions in section 3, and the framing note still stands.

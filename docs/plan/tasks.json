@@ -4563,10 +4563,10 @@
    "depends": [
     "WP-7.179"
    ],
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-27",
-   "notes": ""
+   "notes": "Done. Original pre-rendered art pack: 16 screens (title + one 256x192 8bpp loading card per mission), 4 enemy sprites (64x128 4bpp, 1970s guerrilla kit), 4 weapon viewmodels (128x128 4bpp; R1/FN FAL-like, MAG, AK-47, AM-180), 7 tileable textures; symbols script covers m1..m15; art script crops the bottom 6% (service corner marks) and emits weapons[]. Engine: NRG_CAPACITY 1 MB, RART clamp 16, RSPR clamp 8 with 64x128 sprites 0-3 and 128x128 sprites 4-7, viewmodel rSprT[4+wsel]; base ROM rebuilt 1,342,064 B. Kit: missions default to art i+1, packRSPR packs 4 enemies + 4 weapons, 1 MB limit. Studio: loading-art preview canvas. ROM block 928,704 B, both ROM copies updated, test_rhodesia 43/43. Emulator: new title screen, OP NEUTRON loading card and AM-180 viewmodel; test ROM shows OP WINTER card (art 15) and R1 viewmodel in play. NOT VERIFIED: 13 other cards on the emulator screen (all 16 decoded and viewed as a contact sheet), enemy sprites and textures in play, studio canvas in a browser, handheld and sound; several figure-held weapons, the Ruya aircraft and small shoulder patches are approximate."
   }
  ]
 }

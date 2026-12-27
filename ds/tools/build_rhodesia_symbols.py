@@ -7,8 +7,8 @@ Draws, from period descriptions, the Rhodesian flag of 1968-1979 and the Rhodesi
                             triband, coat of arms in the centre of the white band,
                             arms height = 3/5 of the flag height (Flag of Rhodesia Act 1968)
   source_art/badge_csq.png  SAS winged dagger: sword, wings, scroll "WHO DARES WINS"
-  source_art/title.jpg      base + flag (top left) + badge (top right)
-  source_art/m1..m5.jpg     base + small flag ribbon (bottom left)
+  source_art/title.jpg      base + flag (top left) + badge (top right) + unit badge strip (bottom left)
+  source_art/m1..m15.jpg    base + small flag ribbon (bottom left), one screen per mission
 Originals of the composited files are kept in source_art/base/.
 The heraldry is a stylised original drawing: green shield with gold pick, white chief with a
 red lion between two thistles, two sable antelope supporters, a gold Zimbabwe Bird crest and
@@ -159,7 +159,7 @@ def badge_selous(w=256):
 
 def main():
     os.makedirs(BASE, exist_ok=True)
-    for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 6)]:
+    for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 16)]:
         p, b = os.path.join(SRC, n), os.path.join(BASE, n)
         if not os.path.exists(b):
             Image.open(p).convert('RGB').save(b, quality=94)
@@ -183,11 +183,11 @@ def main():
         strip.alpha_composite(tile, (i * 64, 0))
     t.alpha_composite(strip, (12, 381 - 60 - 8))
     t.convert('RGB').save(os.path.join(SRC, 'title.jpg'), quality=94)
-    for i in range(1, 6):
+    for i in range(1, 16):
         m = Image.open(os.path.join(BASE, 'm%d.jpg' % i)).convert('RGBA')
         m.alpha_composite(bordered(flag, 72, 36), (12, 381 - 36 - 14))
         m.convert('RGB').save(os.path.join(SRC, 'm%d.jpg' % i), quality=94)
-    print('symbols written: flag.png, badge_csq.png, title.jpg, m1..m5.jpg')
+    print('symbols written: flag.png, badge_csq.png, title.jpg, m1..m15.jpg')
 
 
 if __name__ == '__main__':

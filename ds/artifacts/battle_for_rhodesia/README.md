@@ -1,14 +1,27 @@
 # Battle for Rhodesia: C Squadron (Nintendo DS)
 
-Copy `battle_for_rhodesia.nds` to `roms/NDS` on an R4 / RG DS Plus and open it in DraStic or melonDS. Open it in Notareal Game Studio (Templates → Battle for Rhodesia: C Squadron) to edit every mission, map, entity, weapon, enemy and note in the 🎖 C Squadron tab and export your own ROM.
+Copy `battle_for_rhodesia.nds` to `roms/NDS` on an R4 / RG DS Plus and open it in DraStic or melonDS. Open it in Notareal Game Studio (Templates → Battle for Rhodesia: C Squadron) to edit every mission, map, entity, weapon, enemy, script beat and loading-art choice in the 🎖 C Squadron tab and export your own ROM.
 
 Fifteen missions: reconnaissance at Chimoio (OP NEUTRON), bridge demolition at Tete (OP SHOVEL), the Chimoio camp raid (OP DINGO), Mkushi in Zambia (OP GATLING), the road to Lusaka (OP DICE), then OP AZTEC, BUMPER, CAULDRON, ELAND, GRIFFIN, HEAVY, QUARTZ, SNOOP, URIC and WINTER across ten fictionalised camps. The title screen lists all 15 in two columns; missions unlock in order.
 
 Rhodesia was an unrecognised white-minority state; this game is a fictionalised historical treatment and does not endorse it. Zimbabwe became independent in 1980. Casualty claims are disputed.
 
+## Pre-rendered art pack
+
+`ds/kit/nrrhodesia_art.js` holds an original pre-rendered art pack in DS `PT` texture format, built by `ds/tools/build_rhodesia_art.py` from the source pictures in `source_art/`:
+
+- **16 full-screen 256x192 8bpp pictures (256 colours):** the title screen and one loading/briefing card per mission (`m1.jpg` .. `m15.jpg`). Each missions card matches its place and task: the Chimoio overlook at dusk, the Tete railway bridge, the Chimoio parachute raid, the Mkushi mortar pit, the Lusaka road bridge at night, the Zambezi pontoon, the Inyanga depot, the Manica village, the Tete convoy, the Ruya bridgehead, the Chimoio belt stores, the Mutare mine track, the Gorongosa campfire, the Lupane trail and the last bridge outside Lusaka in 1980. The top screen shows the card while the mission loads; the bottom screen shows the mission map and brief.
+- **4 enemy billboard sprites (64x128, 4bpp, 15 colours + transparent):** ZANLA/ZIPRA-style militia (olive shirt and bush hat with AK-47), gunner (dark olive uniform and cap with a drum-fed light machine gun), marksman (khaki shirt and bush hat with a scoped rifle) and commander (brown khaki jacket and officer cap).
+- **4 first-person weapon viewmodels (128x128, 4bpp):** the Rhodesian R1 (FN FAL-pattern) 7.62 mm rifle, FN MAG general-purpose machine gun, captured AK-47 and AM-180 with pan drum. The engine draws the viewmodel that matches the selected weapon (`rSprT[4 + wsel]`).
+- **7 tileable 64x64 4bpp textures (16 colours):** granite wall, thatch roof, wood planks, earth ground, dry grass ground, river water and painted olive metal plate with rivets.
+
+The pictures are stylised pre-rendered 3D-style illustrations made for this game, not photographs or reenactments. Kit follows the period where it can: olive "jungle green" fatigues and floppy bush hats for SAS patrols, brush-stroke camouflage and parachute canopies for the RLI/SAS raid card, R1/FN FAL-family rifles, FN MAG, Bedford RL and Land Rover trucks, a Dakota and an Alouette-style gunship. Some generated details are approximate (weapons held by figures, aircraft type on the Ruya card, small shoulder patches) and should not be read as a uniform or equipment reference. All artwork is original; no graphics from C.O.R.E. or Call of Duty were copied.
+
+The data window in the world3d DS engine is now 1 MB (`NRG_CAPACITY`), which holds the 16 screens (49,668 bytes each), the 8 sprites/viewmodels, the 7 textures and the 15-mission campaign in about 929 KB. The studio's Mission settings has a **Loading art** picker for each mission with a live DS-palette preview of the chosen screen.
+
 ## Historical symbols
 
-Original art drawn by `ds/tools/build_rhodesia_symbols.py` from period descriptions: the Rhodesian flag of 1968-1979 (green-white-green vertical triband, coat of arms at 3/5 height) and the C Squadron SAS winged dagger badge (scroll WHO DARES WINS). The flag and badge sit on the title art, a flag ribbon sits on each mission briefing art, the title art carries a strip of RLI, RAR and Selous Scouts badges, and the HUD shows a small flag. Sources and the full reference dive are in `REFERENCE_DIVE.md`. The framing note stands: Rhodesia was an unrecognised white-minority state and this game does not endorse it.
+Original art drawn by `ds/tools/build_rhodesia_symbols.py` from period descriptions: the Rhodesian flag of 1968-1979 (green-white-green vertical triband, coat of arms at 3/5 height) and the C Squadron SAS winged dagger badge (scroll WHO DARES WINS). The flag and badge sit on the title art, a flag ribbon sits on each mission briefing art, the title art carries a strip of RLI, RAR and Selous Scouts badges, and the HUD shows a small flag. The mission pictures are composited from the unmarked base pictures in `source_art/base/`. Sources and the full reference dive are in `REFERENCE_DIVE.md`. The framing note stands: Rhodesia was an unrecognised white-minority state and this game does not endorse it.
 
 ## Cutscene and radio script
 
@@ -18,7 +31,6 @@ Each mission has up to 12 script beats, edited in the C Squadron studio tab unde
 
 Each enemy has a patrol line (spawn to P1 to P2 and back), a cover point, a role (rifleman, squad leader, marksman) and a squad id. Unalerted enemies walk their patrol; when alerted, riflemen and marksmen run to cover, leaders flank, and squad mates within 26 m wake together. First contact plays the script beat and wakes enemies within 28 m so the beat starts a fight. Edit these on any enemy in the C Squadron studio entity panel, or use 'Auto cover & patrol' / 'Auto AI for all enemies'.
 
-
 ## Controls and remap
 
 Default RHOD controls: R or left FIRE touch = fire, L or right AIM touch = aim, A or right RELOAD touch = reload, B or hold USE strip = interact (plant/designate), X = weapon switch, Y or left KNIFE touch = knife, START = pause. Pause menu: RESUME, CONTROLS, RESTART MISSION, MISSION SELECT. In CONTROLS pick an action with UP/DOWN, change its button with LEFT/RIGHT/A (a button already in use swaps with the other action), X resets defaults, B leaves. Bindings are saved to a `.remap` file beside the ROM and can also be set per mission in the studio's 'Controls (DS buttons)' selects.
@@ -26,3 +38,9 @@ Default RHOD controls: R or left FIRE touch = fire, L or right AIM touch = aim, 
 ## Enemy AI and squads (updated)
 
 Riflemen search the player's last known position after losing sight, hurt enemies wake nearby squad mates, a dead squad leader promotes a mate, marksmen fall back when the player closes in, leaders flank on alternating sides, and patrolling enemies scan around at pauses.
+
+## Build
+
+- Art: `/tmp/venv/bin/python ds/tools/build_rhodesia_symbols.py` (flag, badge and unit badge overlays on the title and mission pictures) then `ds/tools/build_rhodesia_art.py` (writes `ds/kit/nrrhodesia_art.js`).
+- Engine: BlocksDS `make` in `ds/engine/world3d` (rebuilds `nr_world3d.nds`, 1 MB data window, RART up to 16 screens, RSPR up to 8 sprites, per-weapon viewmodel).
+- Campaign: the RHOD + W3DW + RART + RSPR + RTEX block is packed by `ds/kit/nrrhodesia.js` and patched into the engine ROM (928,704-byte block, 1,342,064-byte ROM, NRVerify ok).

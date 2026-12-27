@@ -8,6 +8,14 @@
 - **Delivery:** `ds/artifacts/mr_domino_2/`, `downloads/ROMs_2026-12-12/roms/PSX/`, new pack `downloads/Notareal_ROMs_all_updated_2026-12-26f.zip` (10,132,704 B, md5 `7d8d5c3c4ba2ee3949bcfd06378d3992`, 43 files, `unzip -tq` OK; only `mr_domino_2.bin` and README.txt differ from 26e), `downloads/README.md`, `ds/artifacts/mr_domino_2/SOURCE.md`, `games_source/mr_domino_2_psx/README.md`, deep dive §4.5 correction + §4.6, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`.
 - **NOT VERIFIED:** clearing original stage 1 and its clear screen; the original's RETIRE row and CONTINUE? NO; the original's exact point rules; the RG DS Plus; sound. No disc data is committed.
 
+## 2026-12-27 - Freebuff - Mr. Domino original playthrough videos studied (stage 1 still not cleared in the emulator)
+
+- **Owner:** "look at a YouTube videos of the playthrough of the game so you understand how it works if you do complete each stage".
+- **Done:** YouTube blocks this machine (bot check), so the same videos were taken from archive.org: PSX Longplay [232] (full 20 min run, all 6 stages and the ending) and Spikestuff's TAS 11:35.7 (TASVideos 5731S). Frames were cut with ffmpeg and read. Also read the manual PDF, the GameFAQs FAQ, Hardcore Gaming 101, the Super Adventures guest post and the official guidebook OCR.
+- **What the videos show:** the clear order (CLEAR STAGE!! SCORE n +bonus, "YOU ARE THE BEST IN EUROPE", NAME ENTRY! RANK IN!!, NOW LOADING!!, next stage card); the five-trick chain of stage 1 (white row, red die switch, dice stack, fixed green row, white switch, castle, 1-ball, spade tile, cards, round switch, ball bearing, spiral slide); the TAS lays 78 dominoes with a single domino at the carpet entry for the first trick; after stage 6 a girl picks up the domino and the credits roll.
+- **NOT DONE:** stage 1 still not completed in pcsx_rearmed. Singles at 9980..10156 and rows of 1..31 all fell without firing switch 1. No engine change.
+- **Knowledge:** `domino2-original-playthrough-videos` in ds/kit/nrknowledge.js.
+
 ## 2026-12-27 - Freebuff - Mr. Domino original stage 1: five-chain route and buttons (stage NOT completed)
 
 - **Owner:** "I want you to play through stage one ... see the function of all the buttons all the options ... complete stage one so you can see the cutscenes in the game".

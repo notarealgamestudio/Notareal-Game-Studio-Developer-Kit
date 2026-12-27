@@ -1,3 +1,16 @@
+## 2026-12-27 - Freebuff - original stage 1: the line stands on the floor cells BESIDE the lane; the sequel does not do this yet
+
+- **Owner:** said the built sequel plays nothing like the original apart from the look, and asked for a full understanding of the real game by placing the dominoes where they go (just outside the track), so the sequel can play like the original with its own detailed tile and level art.
+- **Measured on the original disc (pcsx_rearmed, RAM dumps in /tmp/work):**
+  - The placed dominoes are a list of 100-unit cells at 0x800aecb8 (40-byte records: x s16 +0x20, z u16 +0x24, ends at the first zero word; the record stays after the row falls).
+  - Dominoes are laid one column BESIDE the walker's lane: default lane on the red-dice rug (x about -1300) lays at x -1150 (10010-10140 = 13 cells z 250..1450); holding LEFT 9700-10300 swings the lane left and lays at x -1450 (10140-10280 = 350..1550 then (-1350,1650); 9980-10300 = 22 cells (-1450,-250..1550) then (-1350,1650), (-1250,1750), (-1150,1850)). One domino per 8 frames.
+  - Rows ending exactly at (-1450,1150) or (-1450,1250) come from A windows 10140-10250, 10160-10258, 10200-10256 and 10200-10258.
+  - Lap-2 bump of rows at x -1450 ending at 1150, 1250, 1350 or 1550: the row falls (stock back to 88) but switch work 0x800d2d10 stays 0 and the red dice stack at (-1450,1250) stays standing. Short rows leave the walker free over the rug top (+21..+30 score ticks a second, no trick); longer rows put him back at (-1300,~1150).
+- **Correction written:** deep dive section 4.7 (new) and the knowledge entry domino2-stage1-switch-route now say the original never lays dominoes on the track or on the pads; they stand in the cells beside the lane and the falling row sweeps the track cells.
+- **Sequel gap named:** src/main.c place_domino() lays ON the track at the walker's lateral position on a spline and arms a pad within PICK_ALONG 70 / PICK_SIDE 130. The rework must start from the original's 100-unit cell grid, lane cells, beside-the-lane domino cells, pads and props on the track.
+- **Checks:** node --check ds/kit/nrknowledge.js.
+- **NOT VERIFIED:** stage 1 is still not cleared in the emulator; the switch 1 trigger is still unknown; the cutscenes come only from the TAS video and screenshots. No engine change this turn.
+
 ## 2026-12-27 - Freebuff - original stage 1: full lap works with two dodges; the trick needs the red dice stack, not the pad centre
 
 - **Goal:** play the original ROM through stage 1 (Phat Tony's Casino), one domino in front of each trick tile, second lap to knock them down; watch the cutscenes.

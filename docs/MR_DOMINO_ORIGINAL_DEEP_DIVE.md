@@ -320,6 +320,47 @@ answer NO to CONTINUE?, the exact scoring rule behind "point", and what the gree
 7. *Stage 1.* The original's stage 1 is Phat Tony's Casino (5 tricks, 88 dominoes); the sequel's is
    Quick Mart (5 of 7 tricks required, 90 dominoes). The stage names and layouts are the sequel's own.
 
+### 4.7 How the domino line is really placed (measured on the original disc, pcsx_rearmed, 27 Dec 2026)
+
+This corrects the "a domino laid on the switch tile is armed" wording in §4.2: on the original stage 1
+the dominoes are never laid on the track or on the trick pads. They stand on the floor cells just
+**outside** the walker's lane.
+
+- **Floor grid.** The stage floor is a grid of 100-unit cells; centres are x = -1450, -1350, -1250,
+  -1150 ... and z ends in 50. The placed dominoes are a list of cells in RAM at 0x800aecb8 (40-byte
+  records: x s16 at +0x20, z u16 at +0x24; the list ends at the first zero word) and each record is one
+  cell centre. The record stays in the list after the row falls.
+- **One domino per cell beside the lane.** A face button held lays one domino every 8 frames and the
+  domino goes into the cell one column to the side of the lane the walker is on, quantised to the grid:
+  - default path on the red-dice rug (lane x about -1300): row at **x = -1150**, e.g. a lay of
+    10010-10140 gives 13 dominoes at (-1150, 250..1450); 10010-10300 gives 19 and then turns
+    (-1050,1650), (-950,1750), (-850,1850).
+  - LEFT held at the start junction (9700-10300): the lane swings left and the row is laid at
+    **x = -1450** (the rug's left column, where the red dice stack stands): 10140-10280 gives
+    (-1450, 350..1550) then (-1350,1650); 9980-10300 gives 22 cells (-1450, -250..1550) then
+    (-1350,1650), (-1250,1750), (-1150,1850). Rows ending exactly at (-1450,1150) or (-1450,1250) come
+    from windows such as A 10140-10250, 10160-10258, 10200-10256 and 10200-10258.
+- **Track layout on the rug (map 2).** Switch pad 1 (the red switch tile) is at (-1350,750), i.e. on
+  the track between the lane (x -1300) and the left rail. The blue acceleration tiles are at
+  (-1450,950) and (-1150,950), the orange deceleration tiles at (-1350,1250) and (-1250,1250), the
+  hint ring near the rug's top edge. The red dice stack (the trick's prop) stands at (-1450,1250), in
+  the left rail column. The TAS video shows the trick: the row's last falling domino tips the stack,
+  the stack falls right across the wavy tiles onto a standing green row beyond the rug's top-right
+  corner, 200 points pop and trick 1 fires.
+- **Still open.** On lap 2 the walker passing the rug lane (x about -1300) knocks the rail row down
+  (stock returns to 88) for every row tried at x = -1450 - ends 1150, 1250, 1350, 1550 - yet switch
+  work 0x800d2d10 stays 0 and the stack stays standing. Short rows (ending at or before z 1250) leave
+  the walker free to run on over the rug top; longer rows put him back near the rug's top edge. The
+  exact moment switch 1 fires (a falling domino lying on the pad cell (-1350,750), the row reaching
+  the stack, or the stack reaching the wavy tile) is not reproduced yet, so stage 1 is not cleared.
+
+**What this means for the sequel rules.** The built sequel places dominoes ON the track at the
+walker's lateral position on a spline (`place_domino`, `track_pos(ps, plat)`) and arms a switch when
+one is laid within PICK_ALONG 70 / PICK_SIDE 130 of it. That is not the original's model. The
+original model is: a 100-unit cell grid, the walker on a lane of cells, the lay button filling the
+cell one column beside the lane, the trick pads and props standing in track cells, and the falling
+row sweeping those cells. The sequel rework must start from that cell-grid model.
+
 ---
 
 ## 5. Save data and rankings (decoded from the ROM)

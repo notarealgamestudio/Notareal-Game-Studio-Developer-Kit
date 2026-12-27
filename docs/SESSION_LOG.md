@@ -1,3 +1,12 @@
+## 2026-12-27 - Freebuff - cell-rule rework done; FAST bot bug found and fixed; host test fully green (388 pass, 0 fail)
+
+- **FAST bot bug (found with a frame trace on Quick Mart):** the SPACING check in update_run compared the walker's point on his lane (plat) with the last domino's point on the rail (plat + 100). The 100-unit side gap alone is more than SPACING 60, so at FAST the bot laid a domino EVERY frame: 90 dominoes by frame 200, supply 0, only one pad armed. At SLOW the same bug laid fewer per frame, so the bot just got round.
+- **Fix:** new rail_lat(plat) helper (lane + RAIL_OFF 100, clamped, snapped to the 100 cell column) used by place_domino AND by the SPACING check in update_run. Laid spacing is again about 60-70 units along the course at both speeds.
+- **main.c rework (applied again):** dominoes stand one cell beside the lane on the 100 cell grid; a domino in the pad cell (PAD_ALONG 150, PAD_SIDE 230) arms the pad and sets d->trick; trick_at(d) fires the pad when the chain head's domino is in the pad cell; BUMP_LAT 90 -> 160; dom_marked also true for trick_at.
+- **domino2_host_dump.c:** bot steers to gad.lat - RAIL_OFF for pads, dom[0].lat - RAIL_OFF for the bump; lay_main_pads, the cutscene pad lays and the hint-tile lay use the lane beside the rail; "letting go of the button stops the line" compares ndom before and after the release (the old bound of 5 no longer fits the new spacing); reset-tile avoid window 380/110 -> 560/130.
+- **Check:** node ds/tests/test_domino2.js -> 388 pass, 0 fail.
+- **NOT VERIFIED:** PSX build not made (host harness only); original switch trigger still not confirmed.
+
 ## 2026-12-27 - Freebuff - cell-rule rework + host bot moved to the cell rule: 379 of 383 checks pass, FAST bot fails; reverted to keep the tree green
 
 - **main.c:** dominoes stand one cell (100) beside the walker's lane, snapped to the 100 grid (RAIL_OFF, CELL); a domino in the pad's cell (PAD_ALONG 150, PAD_SIDE 230) arms the pad and sets d->trick; trick_at(d) fires the pad when the chain head's domino is in the pad cell; BUMP_LAT 90 -> 160.

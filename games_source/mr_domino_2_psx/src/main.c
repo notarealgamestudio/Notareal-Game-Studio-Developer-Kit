@@ -366,12 +366,16 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define LAT_MAX 380
 #define PICK_ALONG 70             /* how close (along the course) a domino must be laid to a trick switch */
 #define PICK_SIDE 130             /* how far to the side of the switch it can still be */
+#define CELL 100                  /* the original's cell grid: dominoes stand on 100-unit cells */
+#define RAIL_OFF 100              /* a domino stands one cell beside the walker's lane (as in the original) */
+#define PAD_ALONG 150             /* a domino in the pad's cell is within one cell along the course of the pad */
+#define PAD_SIDE 230              /* the pad sits one column off the rail, so the reach is about two cells */
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
 #define TRICK_BONUS 70            /* default dominoes a fired trick gives back (each switch carries its own refund) */
 #define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, as on the original's stage 1) */
 #define HURRY_UP 1500             /* frames left when the original's HURRY UP warning starts to flash */
-#define BUMP_LAT 90               /* how close to the first domino's lane Dom must be to bump it */
+#define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
 #define TILE_LONG 45              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 55              /* half its reach to the side */
 #define TILE_TIME 150             /* frames an accel or decel tile works */
@@ -725,15 +729,33 @@ static void reset_level(void) {
     score = 0; tricks = 0; msg_t = 0; fail_reason = 0; pause_i = 0;
     start_part();
 }
+/* the rail a domino stands on: one cell beside the walker's lane, snapped to the 100-unit cell column */
+static int rail_lat(int lat) {
+    int rl = lat + RAIL_OFF; if (rl > LAT_MAX) rl = LAT_MAX; if (rl < -LAT_MAX) rl = -LAT_MAX;
+    return (rl >= 0 ? ((rl + CELL / 2) / CELL) : -((-rl + CELL / 2) / CELL)) * CELL;
+}
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int ps = cur_s(PS); int x, z, a; track_pos(ps, plat, &x, &z, &a);
-    d->us = PS; d->s = (short)ps; d->lat = plat; d->x = x; d->z = z; d->y = ground_y(ps, plat); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
+    /* the original's rule: dominoes stand on the cell grid one column BESIDE the walker's lane, never on it.
+     * A domino that lands in a switch pad's cell arms that pad; the pad fires when the falling row reaches it. */
+    int rl = rail_lat(plat);
+    track_pos(ps, rl, &x, &z, &a);
+    d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
     for (int g = 0; g < cp->ngad; g++) if (!gad[g].armed && !gad[g].fired && gad[g].route == route) {
-        int ds = sdiff_r(route, ps, gad[g].s), dl = plat - gad[g].lat;
-        if (ds > -PICK_ALONG && ds < PICK_ALONG && dl > -PICK_SIDE && dl < PICK_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", gad[g].name); say(b, 70); }
+        int ds = sdiff_r(route, ps, gad[g].s), dl = rl - gad[g].lat;
+        if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) { gad[g].armed = 1; gad[g].dom_i = ndom; d->trick = g; char b[40]; sprintf(b, "TRICK SET: %s", gad[g].name); say(b, 70); }
     }
     ndom++; supply--; se_play(d->trick >= 0 ? SE_ARM : SE_LAY);
+}
+/* the pad under a domino: the pad cell is the pad's own cell, and the domino on the rail one column beside the
+ * lane is within one cell along the course and about one cell beside the rail. */
+static int trick_at(const dom_t *d) {
+    for (int g = 0; g < cp->ngad; g++) if (!gad[g].fired && gad[g].route == d->route) {
+        int ds = sdiff_r(d->route, d->s, gad[g].s), dl = d->lat - gad[g].lat;
+        if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) return g;
+    }
+    return -1;
 }
 /* character unlocks, as in the original: Bruce for beating the game, Pierre for County on every stage + beating it,
  * D-M-?0 for U.S. on every stage + beating it (deep dive §3). */
@@ -772,7 +794,7 @@ static void chain_end(void) {
  * hint tile.  The original's chain runs switch -> hint -> switch; the trick cutscene reaction and a gap link
  * both carry the chain to the next standing marked domino. */
 static int dom_marked(const dom_t *d) {
-    return d->trick >= 0 || hint_at(d->route, d->s, d->lat) >= 0;
+    return d->trick >= 0 || trick_at(d) >= 0 || hint_at(d->route, d->s, d->lat) >= 0;
 }
 /* the next standing marked domino after domino `from`, in the order the player laid them.  A cutscene reaction
  * or a hint tile lands there; -1 when no marked domino is still standing ahead. */
@@ -831,17 +853,17 @@ static void update_chain(void) {
             if (d->state == 0) d->state = 1;
             d->hit = 1; chain_len++; se_play(SE_CHAIN0 + ((chain_len >> 1) > 15 ? 15 : (chain_len >> 1)));   /* the chain climbs the scale */
             score += 10 + (chain_len > 60 ? 60 : chain_len);          /* domino power gauge: a longer run scores more a piece */
-            if (d->trick >= 0) {                                      /* the falling domino presses the trick switch */
-                gad_t *g = &gad[d->trick]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
+            { int gi = d->trick >= 0 ? d->trick : trick_at(d); if (gi >= 0) {      /* the falling domino reaches the pad cell */
+                gad_t *g = &gad[gi]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
                 if (g->required) req_done++;
                 score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
                 supply += g->refund;                                  /* each trick gives its own number of dominoes back */
                 if (req_done >= cp->need) cleared = 1;
-                cut_g = d->trick; cut_t = 0; cut_from = chain_i; cut_link = chain_link(chain_i);
+                cut_g = gi; cut_t = 0; cut_from = chain_i; cut_link = chain_link(chain_i);
                 state = ST_CUT; timer = 0;                            /* the gadget reacts in its own cutscene */
                 se_play(SE_TRICK);
                 return;
-            }
+            } }
         }
         if (d->tilt >= FALL_NEXT) {
             if (chain_i + 1 < ndom) {
@@ -998,7 +1020,7 @@ static void update_run(void) {
         /* dominoes stand SPACING world units apart behind him (world distance, not course distance: at the edge of a
          * turn the outside of the lane is longer than the centre line, and a course-distance gap would break the line) */
         int lx, lz, la, place = 1;
-        if (ndom) { track_pos(ps, plat, &lx, &lz, &la); int dx = lx - dom[ndom - 1].x, dz = lz - dom[ndom - 1].z;
+        if (ndom) { track_pos(ps, rail_lat(plat), &lx, &lz, &la); int dx = lx - dom[ndom - 1].x, dz = lz - dom[ndom - 1].z;
                     place = dx * dx + dz * dz >= SPACING * SPACING && PS > dom[ndom - 1].us; }
         if (place) place_domino();
         if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES!", 40);

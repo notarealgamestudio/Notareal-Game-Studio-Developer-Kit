@@ -397,6 +397,26 @@ row sweeping those cells. The sequel rework must start from that cell-grid model
 
 ## 5. Save data and rankings (decoded from the ROM)
 
+#### 4.7 addendum 2 - the trigger seen in play (RAM dumps, TAS replay, frames 12320-12500)
+
+Dumps D12320.ram .. D12500.ram in /tmp/work (2 MB RAM base 0x80000000). Level = w >> 10 of the word at 0x800b2edc + cell*8; threshold = byte[0x8006ec38 + 5*((w>>3)&7) + (w&7)].
+
+| frame | cnt 4be0 | cur 4be4 | p 4be8 | levels of cells 0..7 | walker x,z |
+|---|---|---|---|---|---|
+| 12320 | 13 | 3 | 0 | 75,75,57,27,0,... | -1291,707 |
+| 12340 | 13 | 6 | 0 | 75,75,75,75,75,39,9,0 | -1297,944 |
+| 12360 | 13 | 8 | 0 | ...,57,0 | -1299,1123 |
+| 12380 | 13 | 11 | 0 | 75 x 8 | -1283,1407 |
+| 12400 | 13 | 12 | 0 | 75 x 8 | -1256,1500 |
+| 12460 | 13 | 12 | 0 | 75 x 8 | -1168,1723 |
+| 12480 | 0 | 12 | 0 | 0 x 8 | -1300,667 |
+
+- In play the cell of the current cursor climbs to its threshold 75 and stops there; the cursor steps 3 -> 6 -> 8 -> 11 -> 12 while the walker walks along the row. cnt - 1 = 12 here.
+- The second half of the gadget update (0x8001d7b4-0x8001d830): when 0x8007138c == 1 (cell check returns > 0), a sound plays and `cur` (0x800a4be4) += 1.
+- 0x8001d9e0-0x8001da88 decides at `cur == cnt-1`: `level < threshold` -> keep waiting; `level >= threshold` and `p > 0` -> START 0x8001dbc8(p-1, threshold-level); `level >= threshold` and `p <= 0` -> FINISH 0x8001dc98(p-1). FINISH is what happened at frame 12480 (cnt and all levels went to 0).
+- p (0x800a4be8) is written in one place only: 0x8001ea04 `sw v0, -8(s2)` (s2 = 0x800a4bf0), v0 = 0x80016308(a0,a1,a2) = (map word >> 8) & 0xf, the gadget id of the map tile the chain head is on. It is zeroed at 0x80015ef8 and 0x8001d654 (cell list init).
+- Every dump so far (1071 files) has p = 0, so no run has yet had the chain end on a tile with a gadget id. The START branch has therefore not been seen live yet; the level -> threshold -> FINISH branch has.
+
 #### 4.7 addendum - the gadget start path (ROM disassembly, 0x8001d8d0-0x8001d9c8)
 
 - `cnt = lh 0x800a4be0`, `cur = lh 0x800a4be4`.

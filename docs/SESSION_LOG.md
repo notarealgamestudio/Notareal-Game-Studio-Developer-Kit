@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - trigger seen in play up to the threshold; START branch still not seen (p = 0 in all dumps)
+
+- **Seen in play (D12320..D12500 dumps, TAS replay):** cell levels climb to threshold 75 and clamp; cursor 0x800a4be4 steps 3 -> 6 -> 8 -> 11 -> 12 = cnt-1; at 12460 cur == cnt-1, level 75 = threshold, p = 0 -> FINISH branch (0x8001dc98), and by 12480 cnt = 0 and all levels = 0. Level word = w >> 10 at 0x800b2edc + cell*8.
+- **Code:** cur += 1 when 0x8007138c == 1 (0x8001d7b4-0x8001d830); at 0x8001d9e0-0x8001da88 level >= threshold and p > 0 -> START 0x8001dbc8(p-1, threshold-level), p <= 0 -> FINISH. p (0x800a4be8) is written only at 0x8001ea04: p = 0x80016308(a0,a1,a2) = (map word >> 8) & 0xf, the gadget id of the tile the chain head is on; zeroed at 0x80015ef8, 0x8001d654.
+- **Not seen:** p > 0 in any of the 1071 RAM dumps, so the START call has not been observed live. Redo of the level decode: earlier scans read the wrong word (+4); the level is in the first word.
+- **Next:** find a route that ends the chain on a tile with a gadget id (p > 0); the shifted TAS replay ends on a plain tile, so it takes FINISH.
+
 ## 2026-12-27 - Freebuff - trigger path read from the ROM (0x8001d8d0-0x8001d9c8); not seen live
 
 - **Finding:** cell level rises by the table step each frame only when cursor (0x800a4be4) == gadget count (0x800a4be0) - 1; a timer 0x800b368c (+12/frame, 0x800b2e90 = 0x168 - 0x800b368c) runs while it rises; the threshold check at 0x8001d990 starts the gadget (0x8001dbc8) when level >= threshold. See deep dive 4.7 addendum.

@@ -187,8 +187,10 @@ github.com/Lameguy64/PSn00bSDK; the ps1dev path gives 404), cmake/ninja from pip
 frame ~290, opening cinema after START, menu at ~900, SELECT CHARACTER ~4500, SELECT NUMBER ~5000, SELECT SPEED ~5400,
 stage card "QUICK MART / PRESS START" ~5800, then Stage 1 on the floor with HUD (PTS 0, STAGE 1, DOM 90),
 "STAMINA FULL!", "HOLD ANY FACE BUTTON TO LAY" ~8200; holding X 8400-9400 laid a line of dominoes beside the lane
-(DOM counted down, PTS 18 at frame 9300) and by 11000 DOM was 0. Not seen on this build: a pad set or fired, a bump,
-the day end, HURRY UP, pause, clear. The NOTAREAL logo was not caught in the shots taken (frames 70-110 and 140-260
+(DOM counted down, PTS 18 at frame 9300) and by 11000 DOM was 0. Holding X 8400-9000 then walking on: the
+line was bumped and fell, "CART RUN!! TRICK HIT! BONUS 500 / CHAIN REACTION TO THE HINT TILE / COMBO X2 NEXT TRICK
+PAYS 1000" at frame 11500 (PTS 529), PTS 4025 at 13000, no crash. Not seen on this build: the day end, HURRY UP, pause,
+clear. The NOTAREAL logo was not caught in the shots taken (frames 70-110 and 140-260
 are dark, title at 290).
 
 What was checked in pcsx_rearmed (HLE BIOS) on 25 December 2026, second build: boot, splash, title, the opening

@@ -1,3 +1,9 @@
+## 2026-12-27 - Freebuff - PSX build: trick fired on the floor (CART RUN, BONUS 500, combo X2)
+
+- **Seen in pcsx_rearmed on downloads/private_real_build/mr_domino_2.cue (shots /tmp/d2i):** inputs START at 300, 800, 950, 4600, 5200, 5600, 5900 (title, opening, menu, character, number, speed, stage card), hold X 8400-9000, then no input. Frame 10000: laying line visible, DOM 23. Frame 11500: "CART RUN!! TRICK HIT! BONUS 500", "CHAIN REACTION TO THE HINT TILE! THE NEXT ROW FALLS! KEEP THE COMBO GOING", "COMBO X2 NEXT TRICK PAYS 1000", PTS 529, DOM 93. Frame 13000: PTS 4025, DOM 169, stage still running. So the pad cell rule in the PSX image sets a pad from a standing domino and fires it when the falling chain reaches it.
+- **Not seen on the PSX build yet:** day end, HURRY UP, pause, stage clear, RETIRE.
+- **Original trigger:** live START still not seen (p = 0 in all dumps; stage 1 has one gadget tile, row 7 col 7, gadget 3).
+
 ## 2026-12-27 - Freebuff - PSX build booted and played in pcsx_rearmed (HLE BIOS); trigger START branch still not seen
 
 - **Built + copied:** PSn00bSDK 0.24 (github.com/Lameguy64/PSn00bSDK) at /tmp/sdk, cmake -S . -B /tmp/d2build -G Ninja -DCMAKE_TOOLCHAIN_FILE=/tmp/sdk/PSn00bSDK-0.24-Linux/lib/libpsn00b/cmake/sdk.cmake -DPSN00BSDK_TC=/tmp/sdk/PSn00bSDK-0.24-Linux -DCMAKE_BUILD_TYPE=Release, cmake --build /tmp/d2build -> mr_domino_2.bin 7,046,592 B + .cue ("ISO image generated successfully"), copied to downloads/private_real_build/ (gitignored).

@@ -49,3 +49,9 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 43_alouette_iii_airborne.png: the Alouette III after climbing and flying over the camp.
 - 44_river_boat.png: the river boat driving on the water in OP AZTEC (test ROM with OP AZTEC moved to first place).
 - 45_train_solid.png: after holding UP for 6 seconds toward a parked locomotive (test ROM, locomotive and wagon placed on the track ahead of the start): the player stops at the front of the locomotive and cannot walk through it.
+
+## Added with WP-7.191 (FPS feel rework)
+
+- 46_play_3d_trees_gun.png: OP NEUTRON start after the rework: 3D scatter trees and rocks, darker ground tint, larger weapon sprite (test ROM, mission 1 script cleared).
+- 47_strafe_left.png: after holding LEFT for 2.5 s: the player moved sideways past the grey box while the view direction stayed the same (D-pad strafes now, no tank turn).
+- 48_aim_dpad_ads.png: after holding AIM (L) + LEFT: the view turned and the gun moved to the centre (ADS zoom) with the player standing still.

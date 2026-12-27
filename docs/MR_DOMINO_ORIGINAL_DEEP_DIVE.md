@@ -378,6 +378,14 @@ Replaying the TASVideos input log in our emulator with a frame shift of +6100 re
 - Left lane vs default lane bump rule (from our runs, unverified in the TAS). A domino on the left rail (-1450) is bumped only while the walker rides the left lane (LEFT held as he reaches the rug). In the shifted TAS replay (TG1) the walker passed the rug on the default lane (x = -1288) with 11 left-rail dominoes standing and bumped none of them; the same row is bumped at (-1300, 700) when LEFT is held (Z2 run).
 - TAS-modified replay. TAS log + shift 6100 + RIGHT 11340-11440 + UP 11200-11700 gets the walker past the bottom-left obstacle on lap 1 (no reset). The same run with RIGHT 11380-11480 is slower and reaches the roulette table on lap 2 with all 11 dominoes still standing.
 
+**Gadget check 0x8001d990, decoded with mnemonics (27 Dec 2026).**
+- `idx = lh 0x800a4be0`; `cell = byte[0x800a57b7 + idx]`. The table reads 255,0,1,2,3,4,5,6,7,8,9,255... so for idx 1..10 the cell is idx-1; idx 0 means no cell. Our RAM: idx = 0 in normal play, idx = 10 once (TH frame 12400).
+- `w = lw [0x800b2edc + cell*8]` (the shared cell record array, 8 bytes per cell, 12 cells used: low word and a high word, e.g. 0x00181021).
+- `level = w >> 10`; `row = (w >> 3) & 7`; `col = w & 7`; `threshold = byte[0x8006ec38 + 5*row + col]` (thresh table = 8 rows of 5 bytes: row 0 = 90,68,68,125,120; row 1 = 75,68,68,90,90; ...).
+- If `level < threshold`: nothing. If `level >= threshold` and `0x800a4be8 > 0`: sound 0x80044560(a0=0x21,a1=0x73,a2=0x73) once, then call 0x8001dbc8(p-1, threshold-level) = START gadget with n = threshold - level. If p <= 0: call 0x8001dc98(p-1) = FINISH.
+- Measured levels (low word >> 10) in the shift-6100 TAS replay at frame 12400: cells 0..5 = 75 (low 0x12c08), cell 6 = 57 (0xe408), cell 7 = 27 (0x6c08), cell 8 = 0 (low 8); at 12500 all = 0 (low 8); in early play all 0. At 12400 idx = 10 gives cell 9 (level 0, threshold 90) so the check does not fire.
+- Gadget work after a start (TH 12400): 0x800b83cc+0..2 = 0x1000 each, 0x800b7e94+0..4 = 16, busy 0x800b7e8c = 0.
+
 **What this means for the sequel rules.** The built sequel places dominoes ON the track at the
 walker's lateral position on a spline (`place_domino`, `track_pos(ps, plat)`) and arms a switch when
 one is laid within PICK_ALONG 70 / PICK_SIDE 130 of it. That is not the original's model. The

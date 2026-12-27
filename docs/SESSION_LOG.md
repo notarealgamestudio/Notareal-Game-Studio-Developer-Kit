@@ -1,3 +1,9 @@
+## 2026-12-27 - Freebuff - gadget check read; left-lane bump attempts on the shifted TAS replay
+
+- **Gadget check 0x8001d990 (mnemonics read):** idx = lh 0x800a4be0; cell = byte[0x800a57b7+idx] (idx 1..10 -> cell idx-1; idx 0 -> none); w = word[0x800b2edc+cell*8]; level = w>>10; threshold = byte[0x8006ec38 + 5*((w>>3)&7) + (w&7)]; level >= threshold and 0x800a4be8 > 0 -> sound + START 0x8001dbc8(p-1, threshold-level); p <= 0 -> FINISH 0x8001dc98(p-1). Measured: levels climb to 75,75,75,75,75,75,57,27 for cells 0..7 at TH 12400 then reset to 0 by 12500; idx = 10 only once.
+- **Left-lane bump on the shifted replay (all with TAS shift 6100 + UP 11200-11700 + RIGHT 11340-11440):** LEFT 12200-12700 (TI), 11950-12150 (J1), 11900-12150 (J2), 12000-12250 (J3), 11850-12050 (K1), 11880-12150 (K2) -> walker stays on x = -1300 at the rug; 11 dominoes stand, no bump, sw 0. LEFT from 11550/11650/11700 (M1/M2/M3) -> walker takes the left lane (x = -1550, waits at the left start line (-1550,49) or (-1450,107)), then returns to x = -1309 by the rug corner (TN 12225) and still no bump. One run (TN) lost all 11 domino records between frames 12500 and 12600 while the walker went from (-1105,1818) to (272,2141): score 275 -> 350 -> 479, stock 54 -> 64; sw stayed 0. Cause not identified.
+- **NOT VERIFIED:** switch work 0x800d2d10[0] still 0 in every run; stage 1 not cleared.
+
 ## 2026-12-27 - Freebuff - TAS-shaped row tested; tile notes from TAS and longplay frames
 
 - **Shifted TAS replay:** TAS log shifted +6100 lays the TAS's rug row: (-1450,750), (-1350,850), (-1250,950), (-1250,1050..1450), (-1150,1550), (-1050,1650), (-850,1850) (11 dominoes by frame 10200). It drifts at the bottom-left obstacle (reset at ~11600). Adding UP 11200-11700 + RIGHT 11340-11440 gets past the obstacle; on lap 2 the walker passes the rug on the default lane with the 11 dominoes still standing (no bump).

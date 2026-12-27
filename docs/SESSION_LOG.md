@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - single-domino bump on both rails measured; switch handler tables located
+
+- **Runs:** one domino on the left rail at (-1450,750) bumps to -x (rotation (3895,-1261) -> (-4096,0)); one on the default rail at (-1150,550/650) bumps along the rail ((4096,0) -> (0,-4096)); neither fires a switch (switch work 0x800d2d10 stays 0, score only speed points).
+- **Code:** switch handler table 0x800c2034 (5 stubs 0x800c2898+8i, K = 100/120/150/200/250); overlay init 0x800c2c90 -> EXE 0x80017424(work 0x800d2d10, 0x800cba50, 0x800cba78, 5) stores 0x800b8478/0x800b847c/0x800b7e90/0x800b7e88; tile numbers at 0x800cba78 start 20, 32, 36; per-frame readers 0x800c4bc4/0x800c4c58/0x800c4dd4 and 0x800c8c0c (pad x 0x800d3950).
+- **Docs:** deep dive 4.7 addendum; no engine change; scratch/ removed before commit.
+- **NOT VERIFIED:** switch 1 trigger still not found; stage 1 not cleared in the harness.
+
 ## 2026-12-27 - Freebuff - TAS input log + longplay compared: stage 1 is one lap of laying all round the loop and one silent bump
 
 - **Owner:** asked to compare the playthrough with the TAS and the longplay videos, and then rework the sequel rules (switch 1 trigger first).

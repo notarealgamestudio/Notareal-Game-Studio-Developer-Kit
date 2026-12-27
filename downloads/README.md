@@ -1,3 +1,16 @@
+# ROM pack (27 December 2026, f): `Notareal_ROMs_all_updated_2026-12-26f.zip`
+
+10,132,704 B, md5 `7d8d5c3c4ba2ee3949bcfd06378d3992`, same `roms/<console>` layout (32 ROM files, 43 entries), fresh `README.txt`. `unzip -tq` OK. Built 27 December 2026 from the 26e pack with only the Mr. Domino 2 PSX disc and the README replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt to match the original's controls and functions after the original disc was booted and played in pcsx_rearmed (HLE BIOS). 7,044,240 B, md5 `61d7399198edcd40473dc3331e14db55`. (1) PAUSE screen as on the original: `PAUSE!` with `RESTART X5` / `RETIRE` / `EXIT`; START or EXIT goes back to the run, RETIRE returns to the title, RESTART opens this stage's card again. (2) Five restarts per new game (was three). (3) The day is 100 seconds (was 80), as on the original's stage 1 (`STAM_MAX 6000`), and the blue `HURRY UP` warning flashes when 25 seconds are left. (4) `GAME OVER!!` now asks `CONTINUE? YES / NO` (LEFT / RIGHT picks, X or START confirms); YES spends one restart and opens the stage card again, NO returns to the title. Controls are unchanged and already matched the original: any face button lays while held, LEFT / RIGHT lane, UP / DOWN speed and score, START pause.
+- Every other ROM is the same as in the 26e pack, byte for byte.
+
+Seen in pcsx_rearmed (HLE BIOS): boot, title, the run, the PAUSE screen (RESTART X5 / RETIRE / EXIT), START and EXIT resuming, the HURRY UP flash and GAME OVER!! CONTINUE? YES -> QUICK MART stage card. The engine passes the host harness (388 checks). Not tried on the RG DS Plus or on real hardware; sound was not heard.
+
+## Previous pack (26 December 2026, e): `Notareal_ROMs_all_updated_2026-12-26e.zip`
+
 # ROM pack (26 December 2026, e): `Notareal_ROMs_all_updated_2026-12-26e.zip`
 
 10,132,039 B, md5 `b4cb465f38cdc3ea1f3dbd6e036db1e0`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26d pack with only the Mr. Domino 2 PSX disc replaced.

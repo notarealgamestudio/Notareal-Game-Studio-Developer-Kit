@@ -369,7 +369,8 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
 #define TRICK_BONUS 70            /* default dominoes a fired trick gives back (each switch carries its own refund) */
-#define STAM_MAX 4800             /* frames of running before the stamina runs out (80 seconds) */
+#define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, as on the original's stage 1) */
+#define HURRY_UP 1500             /* frames left when the original's HURRY UP warning starts to flash */
 #define BUMP_LAT 90               /* how close to the first domino's lane Dom must be to bump it */
 #define TILE_LONG 45              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 55              /* half its reach to the side */
@@ -393,13 +394,14 @@ enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER
        ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
-#define CONTINUES_NEW 3
+#define CONTINUES_NEW 5          /* the original's PAUSE screen shows RESTART X5 */
 static int stage_best[NSTAGE], best_rank[NSTAGE];   /* per-stage best score and best rank index (-1 = none yet) */
 static int clear_rank, clear_rank_was;              /* rank reached by the last clear, and the old best before it */
 static int unlocked[5], campaign_done;              /* character unlock flags; set when the last stage is cleared */
 static int lay_mode;         /* BUTTON ASSIGN: 0 = any face button, 1..4 = CROSS, CIRCLE, SQUARE, TRIANGLE */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
-static int pause_i;          /* pause menu row: 0 RESUME, 1 RESTART, 2 RETIRE */
+static int pause_i;          /* pause menu row as on the original's PAUSE screen: 0 RESTART Xn, 1 RETIRE, 2 EXIT (resume) */
+static int fail_sel;         /* GAME OVER CONTINUE? row: 0 YES, 1 NO */
 #define PAUSE_ROWS 3
 static int intro_done;       /* the opening cinematic plays once per boot, after the title */
 static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was replayed from OPTION -> OPENING */
@@ -1034,8 +1036,8 @@ static void update_run(void) {
         stam_acc += stam_mul[character >= 0 && character < 5 ? character : 0];
         while (stam_acc >= 100) { stam_acc -= 100; if (stam > 0) stam--; }
     }
-    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; say("GAME OVER", 120); se_play(SE_FAIL); return; }
-    if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; se_play(SE_FAIL); return; }
+    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; say("GAME OVER", 120); se_play(SE_FAIL); return; }
+    if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
     if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + L) {
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
@@ -1871,14 +1873,16 @@ static void hud(void) {
         break;
     }
     case ST_PAUSE: {
-        static const char *const PT[PAUSE_ROWS] = {"RESUME", "RESTART", "RETIRE"};
-        panel(50, 78, 220, 98);
-        big_text_c(86, 2, "PAUSED", 255, 222, 80);
+        char pb[20];
+        panel(50, 72, 220, 108);
+        big_text_c(80, 2, "PAUSE!", 255, 222, 80);
         for (int i = 0; i < PAUSE_ROWS; i++) {
-            int y = 112 + i * 14, on = i == pause_i;
-            int x = (SW - big_w(PT[i], 1)) / 2;
-            big_text(x, y, 1, PT[i], on ? 255 : 150, on ? 226 : 160, on ? 90 : 190);
-            if (on) { diamond(x - 12, y + 4, 255, 222, 80); diamond(x + big_w(PT[i], 1) + 12, y + 4, 255, 222, 80); }
+            if (i == 0) sprintf(pb, "RESTART X%d", continues);
+            const char *lb = i == 0 ? pb : (i == 1 ? "RETIRE" : "EXIT");
+            int y = 106 + i * 14, on = i == pause_i;
+            int x = (SW - big_w(lb, 1)) / 2;
+            big_text(x, y, 1, lb, on ? 255 : 150, on ? 226 : 160, on ? 90 : 190);
+            if (on) { diamond(x - 12, y + 4, 255, 222, 80); diamond(x + big_w(lb, 1) + 12, y + 4, 255, 222, 80); }
         }
         big_text_c(160, 1, "UP/DOWN PICK   X  OK   START  RESUME", 240, 240, 235);
         break;
@@ -1912,13 +1916,22 @@ static void hud(void) {
         if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
         break;
     case ST_FAIL:
-        panel(20, 84, 280, 92);
-        big_text_c(92, 2, "GAME OVER", 255, 110, 96);
-        big_text_c(120, 1, fail_reason == 1 ? "OUT OF STAMINA! HE BECAME A DOMINO" : "OUT OF DOMINOES!", 240, 240, 235);
-        if (timer > 60 && (frame_no & 32)) big_text_c(144, 2, "PRESS START", 250, 248, 240);
-        sprintf(b, "RESTART X%d   START RETRY   SELECT TITLE", continues); big_text_c(166, 1, b, 170, 180, 205);
+        panel(20, 66, 280, 124);
+        big_text_c(74, 2, "GAME OVER!!", 255, 110, 96);
+        big_text_c(98, 1, fail_reason == 1 ? "OUT OF STAMINA! HE BECAME A DOMINO" : "OUT OF DOMINOES!", 240, 240, 235);
+        big_text_c(110, 2, "CONTINUE?", 236, 236, 226);
+        {
+            int ys = fail_sel ? 160 : 255, gs = fail_sel ? 160 : 226, bs = fail_sel ? 170 : 90;
+            int yn = fail_sel ? 255 : 160, gn = fail_sel ? 226 : 160, bn = fail_sel ? 90 : 170;
+            big_text(112, 136, 2, "YES", ys, gs, bs); big_text(186, 136, 2, "NO", yn, gn, bn);
+            if (!fail_sel) diamond(98, 144, 255, 222, 80); else diamond(222, 144, 255, 222, 80);
+        }
+        big_text_c(164, 1, "X/O OK   SELECT TITLE", 240, 240, 235);
+        sprintf(b, "RESTART X%d", continues); big_text_c(178, 1, b, 170, 180, 205);
         break;
     }
+    if (playing && state != ST_PAUSE && stam <= HURRY_UP && (frame_no & 16) && state != ST_FAIL && state != ST_RESULT)
+        big_text_c(66, 2, "HURRY UP", 110, 170, 255);
     if (msg_t > 0 && playing && state != ST_PAUSE) {
         int sc = (int)strlen(msg) > 24 ? 1 : 2;
         big_text_c(42, sc, msg, 255, 226, 90);
@@ -2063,9 +2076,9 @@ static void game_frame(void) {
         else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
             se_play(SE_OK);
-            if (pause_i == 0) { state = paused_from; timer = 0; }
-            else if (pause_i == 1) { reset_level(); state = ST_CARD; timer = 0; }     /* RESTART this stage */
-            else { reset_level(); state = ST_TITLE; timer = 0; }                     /* RETIRE */
+            if (pause_i == 0) { reset_level(); state = ST_CARD; timer = 0; }     /* RESTART this stage */
+            else if (pause_i == 1) { reset_level(); state = ST_TITLE; timer = 0; }   /* RETIRE */
+            else { state = paused_from; timer = 0; }                                 /* EXIT back to the run */
             pause_i = 0;
         }
         break;
@@ -2079,10 +2092,13 @@ static void game_frame(void) {
         }
         break;
     case ST_FAIL:
-        if (timer > 60 && PRESSED(PAD_START)) {
-            if (continues > 0) { continues--; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }   /* another try: one continue spent */
-            else { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                           /* no continues left: back to the title */
-        } else if (timer > 60 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
+        if (continues <= 0) fail_sel = 1;                                   /* no restarts left: only NO */
+        if (timer > 40 && PRESSED(PAD_LEFT)) { fail_sel = 0; se_play(SE_MOVE); }
+        if (timer > 40 && PRESSED(PAD_RIGHT)) { fail_sel = 1; se_play(SE_MOVE); }
+        if (timer > 40 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_START))) {
+            if (fail_sel == 0 && continues > 0) { continues--; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }   /* YES: another try, one restart spent */
+            else { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                                          /* NO: back to the title */
+        } else if (timer > 40 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO

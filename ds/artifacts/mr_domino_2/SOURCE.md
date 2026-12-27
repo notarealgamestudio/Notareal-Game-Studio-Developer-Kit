@@ -1,7 +1,7 @@
 # Source
 
 Built from `games_source/mr_domino_2_psx` (the real-asset engine: original models, animation clips, character
-sheet, sound bank and splash, loaded from the owner's own disc export). Built 2026-12-26 with PSn00bSDK 0.24
+sheet, sound bank and splash, loaded from the owner's own disc export). Built 2026-12-27 with PSn00bSDK 0.24
 (the Linux release zip, its bundled mipsel toolchain, CMake and Ninja) and Python 3 with Pillow:
 
     cd games_source/mr_domino_2_psx
@@ -12,13 +12,20 @@ sheet, sound bank and splash, loaded from the owner's own disc export). Built 20
     cmake --build build        # build/mr_domino_2.bin + .cue
 
 Open the `.cue` from `roms/PSX` with the RetroArch PlayStation core on the RG DS Plus (never a bare PS-EXE).
-`mr_domino_2.bin`: 7,044,240 B, md5 590e8035f4d2729e2a68992002e1e9f9.
+`mr_domino_2.bin`: 7,044,240 B, md5 61d7399198edcd40473dc3331e14db55.
 
 This build replaces the 25 December Domino Run build (2,744,784 B, md5 496ff9d0070e79a0f538e3165f6c223f) that the
 26b and 26c packs still shipped. It opens on the NOTAREAL logo and has the original-style front end: title
 `PRESS ANY BUTTON!`, menu `START / RESTART X0 / OPTION`, the intro, `SELECT CHARACTER` (5 real characters),
 `SELECT NUMBER`, `SELECT SPEED`, stage card, run, pause, results; OPTION has MEMORY CARD, SCORE RANKING, SOUND
 MIXING, BUTTON ASSIGN, OPENING.
+
+Changes in the 27 December 2026 rebuild (pack 26f), after the original disc was played in pcsx_rearmed:
+
+- **PAUSE screen matches the original:** `PAUSE!` with rows `RESTART X5` / `RETIRE` / `EXIT` (START or EXIT resumes the run, RETIRE returns to the title, RESTART opens the stage card again).
+- **Five restarts per new game** (`CONTINUES_NEW 5`), as the original's `RESTART X5`.
+- **100-second day** (`STAM_MAX 6000`, was 4800), as on the original's stage 1, and a flashing blue `HURRY UP` warning in the last 25 seconds (`HURRY_UP 1500`).
+- **GAME OVER!! with `CONTINUE? YES / NO`**: LEFT / RIGHT picks, X or START confirms; YES spends one restart and opens the stage card, NO returns to the title.
 
 Fixes in this build (26 December 2026):
 

@@ -455,7 +455,7 @@ int main(int argc, char **argv) {
     step(0, 70);
     press(PAD_START);
     chk(state == ST_CARD && stage == 0, "START on GAME OVER opens the stage card for another try");
-    chk(continues == 2, "the retry spends one of the three continues");
+    chk(continues == 4, "the retry spends one of the five continues");
     press(PAD_START);
     step(0, 190);
     chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
@@ -467,7 +467,7 @@ int main(int argc, char **argv) {
     press(PAD_DOWN);
     chk(menu_i == 1, "with continues left the RESTART row is selectable");
     press(PAD_START);
-    chk(state == ST_SELECT && continues == 2, "START on RESTART opens SELECT CHARACTER and keeps the continues");
+    chk(state == ST_SELECT && continues == 4, "START on RESTART opens SELECT CHARACTER and keeps the continues");
     press(PAD_TRIANGLE);
     chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
 
@@ -839,7 +839,7 @@ int main(int argc, char **argv) {
     /* ---- 20. continues: three per new game, a retry spends one, none left goes to the title ---- */
     {
         begin(0, 0);
-        chk(continues == CONTINUES_NEW, "a new game starts with three continues");
+        chk(continues == CONTINUES_NEW && CONTINUES_NEW == 5, "a new game starts with five continues");
         continues = 0;
         stam = 2; step(0, 6);
         chk(state == ST_FAIL, "zero stamina is GAME OVER with no continues left");

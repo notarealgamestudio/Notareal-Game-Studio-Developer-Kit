@@ -242,13 +242,83 @@ read from the RAM dump at each checkpoint. This is what the game did, screen by 
   of dominoes; the clear bonus is 2000 minus 10 for each domino left standing; supply 0 with no
   domino standing and the stage not clear is a GAME OVER, as is stamina 0 (4800 on stage 1, about
   2.2 laps at base drain).
-- **The original itself was not played here.** The build machine holds only a partial extract of
-  the owner's disc (8.7 MB of ~193 MB: SLUS_008.04, stage overlays and textures, no STR movies,
-  CHARA DMN, front-end TIMs or sound banks). A stand-in disc built from those files boots the
-  original EXE in pcsx_rearmed (HLE BIOS) and loads STAGE14.BIN, STAGE13.VB, B1300.TH4 and
-  ADLOGO.STR, but its movie player loops over the stand-in stream and the front end never draws.
-  The rules in §4.1-§4.4 remain the manual and code study of the original; the run above is the
-  sequel engine (same rules, its own stages).
+- **Correction (2026-12-27):** the sentence that used to sit here ("the original itself was not played
+  here; only a partial extract exists") was wrong. The full disc image was on the build machine all
+  along (`/tmp/nodisc/track1.bin`). See §4.6 for the original played in the same harness and for the
+  differences that playing it showed.
+
+### 4.6 The original played: front end, stage 1 and its controls, pcsx_rearmed, 2026-12-27
+
+**Disc.** `/tmp/nodisc/track1.bin`: 230,959,344 B, volume `NO_ONE_CAN_STOP_MR_DOMINO`, 114,030
+sectors, MODE2/2352, every file of the disc (CHARA DMN, STAGE01-06, STAGE13, STAGE14.BIN, STR movies,
+SLUS_008.04). It was downloaded on 26 December by an earlier session of this chat. `/tmp/nodisc/nod.cue`
+names a Track 2 that is not in the folder; a cue with a single `TRACK 01 MODE2/2352` entry
+(`/tmp/orig_full/orig.cue`) boots the disc in the harness (`ds/.emu-libs/bin/emu_fe` +
+`pcsx_rearmed_libretro.so`, HLE BIOS) with no keys and no extra files.
+
+**Front end (no keys, emulator frames):** Acclaim notice ~200-700, Acclaim logo ~800-1100, ARTDINK
+logo ~1400-1700, memory-card notice, title "NO ONE CAN STOP Mr. DOMINO / PRESS ANY BUTTON!" ~6500, then
+attract demos (a long chain, "300", "673 point"). Keys that work: START at the title -> menu
+`START / RESTART X0 / OPTION`; START -> `SELECT CHARACTER` (Mr. DOMINO); CIRCLE -> `SELECT NUMBER`
+(domino pips); CIRCLE -> `SELECT SPEED` (`SLOW` / `FAST`); CIRCLE -> NOW LOADING -> stage card
+"Phat Tony's Casino" -> READY -> GO!! -> run. (X = CROSS, O = CIRCLE: in this front end CIRCLE is the
+OK button on the select screens and CROSS is exit.)
+
+**Stage 1: Phat Tony's Casino, 5 tricks, 88 dominoes.**
+- Dom runs the loop by himself through rooms (chessboard -> red dice carpet -> green board game ->
+  pool table / bar -> roulette -> billiards room -> toy train room -> ...). The view changes with
+  each room and a white flash marks the room change.
+- **All four face buttons lay** while held (CROSS, CIRCLE, SQUARE and TRIANGLE each dropped the stock
+  from 88 to 72 the same way). The stock counter sits bottom-right with a domino icon.
+- **LEFT / RIGHT shift the lane**: steering right across the dice carpet and left again moved the
+  line onto another part of the board and the chain crossed other tiles.
+- **UP** prints "1 point" and speeds Dom up; **DOWN** slows him down and pays nothing.
+- **START** -> `PAUSE!` screen: `RESTART X5` (first row, selected with diamonds), `RETIRE`, `EXIT`,
+  with "(X) OK  (X) EXIT" hints. START again resumes the run; EXIT resumes too; the rows wrap with
+  UP / DOWN.
+- **HUD:** top-left a vertical gauge with a green gem, beside it 5 diamonds (the pips of the number
+  picked in SELECT NUMBER); top-right "N point" (68, 132, 142, 148, 166 seen); bottom-right domino
+  icon and stock.
+- **Falling chain:** when Dom comes round to the first standing domino the row falls (falling
+  dominoes glow) and the point counter climbs as it goes.
+- **Gadget:** the chain reaching a gadget (a white die on the floor near the red carpet, another at
+  the chessboard) shows a ring of red neon letters `GADGET!!` round it, then a full white flash:
+  the stock jumps back up (20 -> 80 at the first one) and the score display drops back (it read 0
+  after the flash). First gadget ~10760-10790 emu frames with laying held from READY.
+- **Day end:** with no keys and with laying held alike, blue `HURRY UP` flashes ~14140-14500, then
+  `GAME OVER!!` with `CONTINUE?  YES / NO` ("(X)O OK  (O) EXIT") ~15580-15740: about 6000 emu frames
+  (100 s) after READY. So the game ends by the clock, not by laying.
+- **CONTINUE? YES** (CIRCLE at 15800): the stage restarts at once: "Phat Tony's Casino" card ->
+  GO!! -> run with 88 dominoes and 0 point.
+
+**Not done on the original yet:** firing 5 tricks in one day to see the clear screen, RETIRE, the
+answer NO to CONTINUE?, the exact scoring rule behind "point", and what the green-gem gauge measures.
+
+**Differences that playing the original showed, and what pack 26f of the sequel does:**
+1. *Pause.* Original: `PAUSE!`, rows `RESTART X5` / `RETIRE` / `EXIT`, START or EXIT resumes. Sequel
+   was `PAUSED` with `RESUME` / `RESTART` / `RETIRE` and 3 restarts; pack 26f: `PAUSE!` with
+   `RESTART Xn` / `RETIRE` / `EXIT` (START or EXIT resumes, RETIRE returns to the title, RESTART
+   opens the stage card again) and 5 restarts per new game (`CONTINUES_NEW 5`).
+2. *Day length.* Original: ~6000 frames (100 s) from READY to GAME OVER on stage 1. Sequel was 4800
+   frames (80 s) at base drain; pack 26f: `STAM_MAX 6000`.
+3. *HURRY UP.* Original flashes blue `HURRY UP` late in the day. Sequel had no warning; pack 26f
+   flashes it when 1500 frames (25 s at base drain) are left (`HURRY_UP`).
+4. *GAME OVER.* Original: `GAME OVER!!` then `CONTINUE? YES / NO` (YES picked first), and YES
+   restarts the stage through the stage card. Sequel was `GAME OVER` + "PRESS START"; pack 26f:
+   `GAME OVER!!`, `CONTINUE?`, `YES` / `NO` (LEFT / RIGHT picks, X or START confirms), YES spends
+   one restart and opens the stage card, NO returns to the title.
+5. *Controls.* The same in both: any face button lays while held, LEFT / RIGHT lane, UP / DOWN
+   speed and score, START pause. The original's SELECT NUMBER picks the pips shown top-left (the
+   sequel's 2 and 5), SELECT SPEED picks SLOW / FAST. The original's front end has no opening
+   cinema; the sequel plays its opening on the first START.
+6. *Tricks.* Original: the trick fires when the falling chain reaches the gadget on the floor; the
+   screen shows the `GADGET!!` ring and a white flash, and the stock jumps up. The sequel marks a
+   switch when a domino is laid within reach of it ("TRICK SET: name"), fires it when the chain
+   arrives, plays a 160-frame cutscene and refunds the switch's own number of dominoes. Still
+   unproven: whether the original needs the domino laid on that tile or only the falling chain over
+   it.
+7. *Stage 1.* The original's stage 1 is Phat Tony's Casino (5 tricks, 88 dominoes); the sequel's is
+   Quick Mart (5 of 7 tricks required, 90 dominoes). The stage names and layouts are the sequel's own.
 
 ---
 

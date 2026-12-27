@@ -547,6 +547,27 @@ int main(int argc, char **argv) {
         chk(state == ST_CHAIN || (state == ST_CUT && cut_g != 0), "the trick cutscene ends by itself and the chain goes on");
     }
 
+    /* ---- 12b. cell rule: a pad is set only while a standing domino is in its cell ---- */
+    begin(0, 0);
+    {
+        int g = 0;
+        for (int k = 0; k < cp->ngad; k++) if (gad[k].route == 0) { g = k; break; }
+        reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0; route = 0; fork_us = 0;
+        plat = gad[g].lat - RAIL_OFF;
+        ps16 = (gad[g].s - 300) << 4;
+        step(PAD_CROSS, 1); step(0, 2);
+        chk(ndom == 1 && !gad[g].armed, "a domino laid before the pad cell does not set the pad");
+        { dom_t t; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
+          t.lat = gad[g].lat + 300; t.state = 0;
+          chk(trick_at(&t) < 0, "a domino well beside the pad cell does not reach the pad (trick_at)");
+          t.lat = gad[g].lat; chk(trick_at(&t) == g, "a domino in the pad cell reaches the pad (trick_at)"); }
+        plat = gad[g].lat - RAIL_OFF;
+        ps16 = (gad[g].s - 12) << 4;
+        step(PAD_CROSS, 1); step(0, 2);
+        chk(ndom == 2 && gad[g].armed, "a domino standing in the pad cell sets the pad (cell rule)");
+        chk(gad[g].fired == 0 && tricks == 0, "a set pad does not fire until a falling domino reaches its cell");
+    }
+
     /* ---- 13. the seven new stages: clear every one in order; the final factory has three parts ---- */
     {
         int t1 = 0, t2 = 0, f, s;

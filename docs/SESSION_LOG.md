@@ -1,3 +1,10 @@
+## 2026-12-27 - Freebuff - original trigger: level-up routine read; confirm checks added to the host test
+
+- **Original trigger (code read, not yet confirmed in play):** 0x8001de10(idx, 0/1) is the per-frame cell routine, called from the gadget update (0x8001d8ec, d93c: a1=0; d954, d988: a1=1). With a1=1 it adds a delta to the cell's level (word at 0x800b2edc + cell*8, level = w>>10) and clamps it at the threshold byte[0x8006ec38 + 5*((w>>3)&7) + (w&7)]. The delta table is picked by (w>>6)&7 and by (0x800a4be4 - 0x800b4ace) (clamped at 4): words at 0x8006ebf0 and 0x8006ec18. Cell index = byte[0x800a57b8 + idx] (idx = 0x800a4be4). 0x800a4be0 is set to the count of gadgets returned by 0x8001e3ac (0x8001d664, 0x80015f24). In the TAS replay (TH 12400) 0x800a4be0 = 10 and cells 0..5 stood at level 75 = their threshold (low word 0x12c08). In the left-rail run the cursor 0x800a4be4 went 0 -> 4 at frame 12460 after the row fell, with all levels still 0. So the trigger looks like: the gadget cursor advances, each cell's level climbs by the table delta to its threshold, and at the threshold the gadget starts. Not yet proven in play.
+- **Confirm checks added (section 12b of ds/tests/domino2_host_dump.c):** a domino laid before the pad cell does not set the pad; trick_at is true for a domino in the pad cell and false 300 beside it; a domino standing in the pad cell sets the pad (cell rule); a set pad does not fire until a falling domino reaches its cell.
+- **Check:** node ds/tests/test_domino2.js -> 392 pass, 0 fail.
+- **NOT VERIFIED:** the trigger in play; PSX image not built.
+
 ## 2026-12-27 - Freebuff - lay-time arming dropped; pads set from standing dominoes; host test green; PSX image not built
 
 - **main.c:** place_domino no longer sets gad[].armed / dom_i / d->trick. New pad_has_domino() and update_pads() run every frame in update_run: gad[g].armed = a standing domino is in the pad cell (PAD_ALONG 150, PAD_SIDE 230). Firing stays in update_chain via trick_at(d). SE_LAY only.

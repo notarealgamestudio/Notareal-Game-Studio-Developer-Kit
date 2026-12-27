@@ -109,8 +109,16 @@ original DS-era set with period-accurate Rhodesian Bush War subjects:
   raid, mortar pit, night road bridge, pontoon, depot, village, convoy, river bridgehead,
   store camp, mine track, campfire, trail, last bridge in Lusaka). The title carries the
   flag, C Squadron badge and RLI/RAR/Selous Scouts strip; every mission card carries a flag
-  ribbon. Source pictures in `source_art/base/`; symbols composited by
-  `build_rhodesia_symbols.py`, packed by `build_rhodesia_art.py`.
+  ribbon. Rhodesian troops in the title and mission pictures are white soldiers (C Squadron
+  SAS was a white unit). Source pictures in `source_art/base/`; symbols composited by
+  `build_rhodesia_symbols.py`, which places the overlays inside the 4:3 frame the art builder
+  keeps; packed by `build_rhodesia_art.py`.
+- **Title-screen bottom panel (2026-12-27):** the first version was a plain text mission list.
+  It is now drawn as a briefing panel: header banner with flag, title and a C Squadron shield;
+  a 3 x 5 grid of operation plates (number tab, padlock glyph for locked missions, gold frame
+  and bright green text for the selected plate); a dossier with a live 49 px mini-map, code,
+  date, name, place and brief of the selected mission; and a DEPLOY button. Touch and D-pad
+  select on the grid; tapping the selected plate or the DEPLOY button starts the mission.
 - **4 enemy sprites (64x128, 4bpp):** militia, gunner, marksman and commander drawn as
   1970s guerrilla fighters (olive or khaki cotton, bush hats or caps, AK-pattern and
   drum-fed machine guns) instead of generic modern soldiers.

@@ -730,8 +730,9 @@ static void rhod_title_step(void)
     if (kd & (KEY_UP | KEY_L)) { rhod_sel = (rhod_sel + rhod_n - 1) % rhod_n; sfx_blip(700, 0); rhod_title_load(); }
     if (kd & (KEY_DOWN | KEY_R)) { rhod_sel = (rhod_sel + 1) % rhod_n; sfx_blip(700, 0); rhod_title_load(); }
     if (kd & KEY_TOUCH) {
-        if (rhod_n && t.py >= 28 && t.py < 28 + 8 * 15) {
-            int row = (t.py - 28) / 15, col = t.px >= 128 ? 1 : 0, idx = col * 8 + row;
+        if (t.py >= 179 && t.py < 191 && t.px >= 168 && t.px < 250) { if (rhod_sel < rhod_unlocked) { rhod_begin_load(rhod_sel); return; } }
+        if (rhod_n && t.py >= 47 && t.py < 47 + 5 * 14) {
+            int row = (t.py - 47) / 14, col = t.px >= 169 ? 2 : t.px >= 87 ? 1 : 0, idx = row * 3 + col;
             if (idx < rhod_n) { if (idx == rhod_sel && idx < rhod_unlocked) { rhod_begin_load(rhod_sel); return; } rhod_sel = idx; sfx_blip(700, 0); rhod_title_load(); }
         }
     }
@@ -833,24 +834,55 @@ static void rhod_hud(void)
     fbp = botb; char b[64], ls[9][31];
     const u16 gold = RGB15(26, 22, 8) | BIT(15), wh = RGB15(30, 30, 28) | BIT(15), gr = RGB15(17, 17, 15) | BIT(15), dim = RGB15(21, 21, 18) | BIT(15), red = RGB15(29, 6, 6) | BIT(15), grn = RGB15(12, 26, 10) | BIT(15), bgrn = RGB15(18, 31, 14) | BIT(15), org = RGB15(31, 17, 4) | BIT(15), metal = RGB15(17, 18, 13) | BIT(15), dmetal = RGB15(9, 10, 8) | BIT(15), panel = RGB15(4, 5, 4) | BIT(15), gridc = RGB15(3, 5, 3) | BIT(15);
     if (state == ST_TITLE) {
-        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
-        text(8, 7, "BATTLE FOR RHODESIA", gold); text(8, 17, "C SQUADRON", bgrn);
-        text(180, 7, "1972-1980", dim); text(108, 17, "RHODESIAN BUSH WAR", dim);
-        rect(6, 28, 244, 1, metal);
-        for (int i = 0; i < rhod_n; i++) {
-            const RhM *m = rhod_m(i); if (!m) continue; int col = i / 8, row = i % 8, x = col ? 128 : 8, y = 30 + row * 15, un = i < rhod_unlocked;
-            if (i == rhod_sel) { rect(x - 2, y - 2, 122, 13, RGB15(10, 13, 8) | BIT(15)); rect(x - 2, y - 2, 3, 13, bgrn); }
-            sprintf(b, "%s%.10s", i == rhod_sel ? ">" : " ", m->code); text(x + 4, y, b, i == rhod_sel ? bgrn : (un ? wh : dim));
-            if (!un) text(x + 96, y, "LOCK", red);
+        // Designed mission-select panel: banner with flag and C Squadron shield, a 3 x 5 grid of operation plates
+        // (number tab, padlock glyph for locked missions, highlight and arrow for the selected plate), a dossier
+        // with a live mini-map of the selected mission and a DEPLOY button.
+        const u16 plate = RGB15(7, 9, 7) | BIT(15), selbg = RGB15(12, 19, 11) | BIT(15), lkbg = RGB15(4, 5, 4) | BIT(15);
+        const u16 steel = RGB15(13, 14, 11) | BIT(15), lkline = RGB15(9, 10, 8) | BIT(15), dkred = RGB15(13, 4, 4) | BIT(15);
+        const u16 head = RGB15(6, 8, 6) | BIT(15), dhead = RGB15(3, 5, 4) | BIT(15), dgrid = RGB15(5, 10, 6) | BIT(15);
+        rect(0, 0, 256, 192, panel);
+        for (int d = -192; d < 256; d += 16) for (int y2 = 0; y2 < 192; y2++) { int x2 = d + y2; if ((unsigned)x2 < 256) px2(x2, y2, RGB15(5, 7, 5) | BIT(15)); }
+        rect(0, 0, 256, 36, head); rect(0, 0, 256, 1, metal); rect(0, 35, 256, 1, metal); rect(0, 34, 256, 1, RGB15(3, 4, 3) | BIT(15));
+        rect(40, 4, 162, 28, dhead); rect(40, 4, 162, 1, RGB15(9, 12, 9) | BIT(15)); rect(40, 31, 162, 1, RGB15(9, 12, 9) | BIT(15));
+        hflag(6, 5, 28); rect(6, 21, 28, 1, metal); rect(6, 23, 9, 2, RGB15(2, 17, 8) | BIT(15)); rect(17, 23, 6, 2, wh); rect(25, 23, 9, 2, RGB15(2, 17, 8) | BIT(15));
+        { int bx = 226, by = 5, bw = 24; rect(bx, by, bw, 20, RGB15(4, 10, 6) | BIT(15)); rect(bx, by, bw, 1, gold); rect(bx, by, 1, 20, gold); rect(bx + bw - 1, by, 1, 20, gold);
+          for (int i = 0; i < 7; i++) { int w = bw - 2 - i * 3; if (w < 2) w = 2; rect(bx + (bw - w) / 2, by + 20 + i, w, 1, gold); }
+          text(bx + 8, by + 4, "C", gold); rect(bx + 5, by + 14, 14, 1, bgrn); rect(bx + 8, by + 16, 8, 1, grn); }
+        text(44, 6, "BATTLE FOR RHODESIA", gold);
+        text(44, 17, "C SQUADRON", bgrn); text(128, 17, "1972-1980", dim);
+        text(44, 26, "RHODESIAN BUSH WAR", gr);
+        text(6, 38, "OPERATIONS", gr); text(164, 38, "PICK A TASK", dim); rect(6, 46, 244, 1, metal);
+        for (int i = 0; i < rhod_n && i < 15; i++) {
+            const RhM *m = rhod_m(i); if (!m) continue;
+            int col = i % 3, row = i / 3, x = 5 + col * 82, y = 47 + row * 14, un = i < rhod_unlocked, on = i == rhod_sel;
+            rect(x, y, 82, 13, on ? selbg : un ? plate : lkbg); hframe(x, y, 82, 13, on ? gold : un ? steel : lkline);
+            rect(x + 2, y + 2, 2, 9, on ? bgrn : un ? grn : dkred);
+            if (un) { sprintf(b, "%02d", i + 1); text(x + 5, y + 2, b, on ? bgrn : gr); }
+            else { int lx = x + 5, ly = y + 2; rect(lx + 1, ly, 5, 1, dkred); rect(lx, ly + 1, 2, 3, dkred); rect(lx + 5, ly + 1, 2, 3, dkred); rect(lx, ly + 4, 7, 6, red); rect(lx + 3, ly + 6, 1, 2, lkbg); }
+            { const char *cd = m->code; if (cd[0] == 'O' && cd[1] == 'P' && cd[2] == ' ') cd += 3; char nb[9]; int k = 0; for (; k < 7 && cd[k]; k++) nb[k] = cd[k]; nb[k] = 0; text(x + 23, y + 2, nb, on ? bgrn : un ? wh : dim); }
         }
+        rect(4, 117, 248, 60, head); hframe(4, 117, 248, 60, metal); hframe(6, 119, 244, 56, RGB15(4, 6, 4) | BIT(15));
         const RhM *m = rhod_m(rhod_sel);
         if (m) {
-            char pl[20]; int pk = 0; for (; pk < 18 && m->place[pk]; pk++) pl[pk] = m->place[pk]; pl[pk] = 0;
-            text(8, 152, pl, gold); text(252 - (int)strlen(m->date) * 8, 152, m->date, gr);
-            int nl = rhod_wrap(m->brief, ls, 2); for (int i = 0; i < nl && 162 + i * 9 < 177; i++) text(8, 162 + i * 9, ls[i], wh);
+            int mx = 9, my = 121, ms = 49; rect(mx, my, ms, ms, RGB15(2, 5, 3) | BIT(15)); hframe(mx, my, ms, ms, metal);
+            float k = ms / 124.0f, half = 62.0f;
+            for (int v = -60; v <= 60; v += 20) { rect(mx + 1 + (int)((v + half) * k), my + 1, 1, ms - 2, dgrid); rect(mx + 1, my + 1 + (int)((v + half) * k), ms - 2, 1, dgrid); }
+            const Bx *mbx = (const Bx *)(m + 1);
+            for (int i = 0; i < m->nbox && i < MAXB; i++) { if (mbx[i].y1 <= 24) continue; int x0 = mx + (int)((mbx[i].x0 / 8.0f + half) * k), z0 = my + (int)((mbx[i].z0 / 8.0f + half) * k), w = (int)(((mbx[i].x1 - mbx[i].x0) / 8.0f) * k) + 1, d = (int)(((mbx[i].z1 - mbx[i].z0) / 8.0f) * k) + 1; if (x0 < mx + 1) { w -= mx + 1 - x0; x0 = mx + 1; } if (z0 < my + 1) { d -= my + 1 - z0; z0 = my + 1; } if (x0 + w > mx + ms - 1) w = mx + ms - 1 - x0; if (z0 + d > my + ms - 1) d = my + ms - 1 - z0; if (w > 0 && d > 0) rect(x0, z0, w, d, mbx[i].y1 > 160 ? RGB15(8, 16, 9) | BIT(15) : mbx[i].y1 > 24 ? RGB15(11, 20, 10) | BIT(15) : RGB15(6, 11, 7) | BIT(15)); }
+            const Ent *mep = (const Ent *)(mbx + m->nbox);
+            for (int i = 0; i < m->nent; i++) if (mep[i].type <= 3) { int ex2 = mx + (int)((mep[i].x / 8.0f + half) * k), ez2 = my + (int)((mep[i].z / 8.0f + half) * k); if (ex2 > mx && ex2 < mx + ms - 2 && ez2 > my && ez2 < my + ms - 2) rect(ex2, ez2, 2, 2, RGB15(24, 6, 6) | BIT(15)); }
+            const RhO *moo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+            for (int i = 0; i < m->nobj; i++) { int ox = mx + (int)((moo[i].x / 8.0f + half) * k), oz = my + (int)((moo[i].z / 8.0f + half) * k); if (ox < mx + 1) ox = mx + 1; if (ox > mx + ms - 3) ox = mx + ms - 3; if (oz < my + 1) oz = my + 1; if (oz > my + ms - 3) oz = my + ms - 3; rect(ox - 1, oz - 1, 3, 3, i == 0 ? (((frames >> 4) & 1) ? gold : wh) : (moo[i].kind == 4 ? bgrn : gr)); }
+            { int sx2 = mx + (int)((m->sx / 8.0f + half) * k), sz2 = my + (int)((m->sz / 8.0f + half) * k); if (sx2 > mx && sx2 < mx + ms - 2 && sz2 > my && sz2 < my + ms - 2) rect(sx2, sz2, 2, 2, wh); }
+            int tx = 64;
+            text(tx, 120, m->code, gold); text(248 - (int)strlen(m->date) * 8, 120, m->date, gr);
+            text(tx, 130, m->name, wh); text(tx, 140, m->place, gr);
+            int nl = rhod_wrapw(m->brief, 23, ls, 2); for (int i = 0; i < nl; i++) text(tx, 150 + i * 9, ls[i], wh);
         }
-        rect(6, 178, 244, 1, metal);
-        text(8, 182, rhod_sel < rhod_unlocked ? "D-PAD/TAP PICK  A DEPLOY" : "LOCKED - CLEAR EARLIER MISSIONS", rhod_sel < rhod_unlocked ? bgrn : red);
+        rect(0, 177, 256, 1, metal); rect(0, 178, 256, 14, head);
+        text(6, 181, "D-PAD/TAP: PICK", gr);
+        if (rhod_sel < rhod_unlocked) { rect(168, 179, 82, 12, RGB15(8, 16, 9) | BIT(15)); rect(168, 179, 82, 1, bgrn); rect(168, 179, 1, 12, bgrn); rect(249, 179, 1, 12, bgrn); rect(168, 190, 82, 1, bgrn); rect(168, 179, 3, 12, bgrn); text(177, 181, "A: DEPLOY", wh); }
+        else { rect(182, 179, 68, 12, RGB15(12, 4, 4) | BIT(15)); hframe(182, 179, 68, 12, red); text(190, 181, "LOCKED", red); }
         return;
     }
     if (state == ST_LOAD) {

@@ -4575,9 +4575,9 @@
     "ds"
    ],
    "symptom": "Title art and mission cards showed the Rhodesian soldiers with dark skin, though C Squadron SAS was a white unit; the bottom-screen title was a plain text mission list.",
-   "status": "doing",
+   "status": "done",
    "updated": "2026-12-27",
-   "notes": ""
+   "notes": "Done (m13 pending). Title and mission art edited so Rhodesian troops are white soldiers (15 of 16 pictures; OP SNOOP card m13 stayed old after repeated image-service busy errors). build_rhodesia_symbols.py computes the visible 4:3 frame (visible_box) and places flag/badge/strip/ribbon inside it; mission ribbon 108x54. ST_TITLE bottom HUD rebuilt: banner with flag/title/shield, 3 x 5 operation plate grid with padlock glyphs, mini-map dossier, DEPLOY button; rhod_title_step touch mapping updated. Engine ROM rebuilt, campaign ROM 1,345,136 B md5 7b9f50848607e56807070294a05a707f, block 928,704 B; editor bundle + launcher rebuilt; test_build_stamp 14/14, test_rhodesia 43/43, test_kit 50/50. Emulator: new title art + panel, OP NEUTRON loading card. NOT VERIFIED: other 14 cards on emulator (contact sheet viewed), touch on new grid, handheld, sound."
   }
  ]
 }

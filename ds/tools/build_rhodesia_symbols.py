@@ -157,6 +157,17 @@ def badge_selous(w=256):
     return im
 
 
+def visible_box(iw, ih, w=256, h=192, trim_bottom=0.06):
+    """Source-pixel box that build_rhodesia_art.fit_cover keeps: bottom trim, then cover-scale and centre crop."""
+    cut = int(ih * trim_bottom)
+    if 0 < cut < ih - 32:
+        ih -= cut
+    s = max(w / iw, h / ih)
+    vw, vh = w / s, h / s
+    x0, y0 = (iw - vw) / 2, 0
+    return int(x0), int(y0), int(x0 + vw), int(ih)
+
+
 def main():
     os.makedirs(BASE, exist_ok=True)
     for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 16)]:
@@ -174,18 +185,20 @@ def main():
         return out
 
     t = Image.open(os.path.join(BASE, 'title.jpg')).convert('RGBA')
-    t.alpha_composite(bordered(flag, 132, 66), (12, 12))
-    t.alpha_composite(bordered(badge, 104, 104), (512 - 104 - 18, 10))
+    vx0, vy0, vx1, vy1 = visible_box(*t.size)   # the 4:3 frame the art builder keeps (sides of a wide picture are cropped)
+    t.alpha_composite(bordered(flag, 132, 66), (vx0 + 12, vy0 + 12))
+    t.alpha_composite(bordered(badge, 104, 104), (vx1 - 104 - 12, vy0 + 10))
     strip = Image.new('RGBA', (60 * 3 + 8, 60), (0, 0, 0, 0))
     for i, im in enumerate([badge_rli(), badge_rar(), badge_selous()]):
         b = im.resize((56, 56), Image.LANCZOS)
         tile = Image.new('RGBA', (60, 60), (18, 16, 12, 235)); tile.paste(b, (2, 2), b)
         strip.alpha_composite(tile, (i * 64, 0))
-    t.alpha_composite(strip, (12, 381 - 60 - 8))
+    t.alpha_composite(strip, (vx0 + 12, vy1 - 60 - 8))
     t.convert('RGB').save(os.path.join(SRC, 'title.jpg'), quality=94)
     for i in range(1, 16):
         m = Image.open(os.path.join(BASE, 'm%d.jpg' % i)).convert('RGBA')
-        m.alpha_composite(bordered(flag, 72, 36), (12, 381 - 36 - 14))
+        mx0, my0, mx1, my1 = visible_box(*m.size)
+        m.alpha_composite(bordered(flag, 108, 54), (mx0 + 12, my1 - 54 - 14))
         m.convert('RGB').save(os.path.join(SRC, 'm%d.jpg' % i), quality=94)
     print('symbols written: flag.png, badge_csq.png, title.jpg, m1..m15.jpg')
 

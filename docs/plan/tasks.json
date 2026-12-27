@@ -4481,6 +4481,27 @@
    "owner": "freebuff",
    "updated": "2026-12-27",
    "notes": "2026-12-27 done. main.c: L/right-top AIM, R/left FIRE button, A/right-bottom RELOAD, B/left KNIFE button plus Y knife, X or SELECT switch, hold B plant/mark (prompts HOLD B), START pause; glEnable(GL_FOG) glFogShift(12) sky tint in RHOD render; title art badge strip RLI/RAR/Selous. Emulator run21: ammo 60->59 on R, L zoom and red hit cross seen. run22: title strip seen. Open from spec: 15-mission campaign, cutscene/event system, radio lines, enemy patrol/cover/squad AI, crouch/climb/swim, vehicles, control remap screen, unlockable archive, per-gun models, audio manager, more environment packs."
+  },
+  {
+   "id": "WP-7.177",
+   "phase": 7,
+   "title": "Battle for Rhodesia: cutscene and radio script system (opening radio, squad dialogue, scripted events, extraction sequence) with studio editor",
+   "start_from": [
+    "ds/engine/world3d/source/main.c",
+    "ds/kit/nrrhodesia.js",
+    "ds/editor/editor_rhodesia.js",
+    "ds/tests/test_rhodesia.js"
+   ],
+   "deliverable": "Per-mission script beats (RhS, 56 bytes, up to 12, packed after objectives, count in RhM.pad[1]): trigger (mission start, objective complete, reach area, first contact, extraction start), speaker (squad, C Squadron, command, exfil), camera (player, sweep, extraction pull-up), action (radio line, explosion at point, end mission after beat), radius, duration and 39-char radio text. Engine fires each beat once, queues radio lines in a gold HUD box, blasts scripted points, freezes play for sweep/pull-up cutscene cameras and ends extraction missions when the beat finishes. Default script on all 5 missions; studio editor with beat rows, presets and delete; validator and tests",
+   "done_when": "ROM builds and boots showing the opening radio box; script beats pack and validate; studio bundle rebuilt; tests pass; docs updated",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.176"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-27",
+   "notes": "2026-12-27 done. nrrhodesia.js: R.TRIGGERS/WHOS/CAMS/ACTS, R.defaultScript (5 beats per mission: opening command net, squad line on objective complete, reach-area line, first-contact call, dustoff extraction with cam 2 / act 2), validator for beats, pack hdr[6]=count + 56-byte RhS after objectives, freshMission script []. main.c: RhS struct + size check, rhod_s helper, rhod_m stride includes scripts, rhod_script_trig/rhod_radio_pump/rhod_win_now, radio HUD box, cutscene camera (sweep/pull-up) with gameplay frozen, extraction objective plays script then wins. editor_rhodesia.js: 'Cutscene & radio script' section with per-beat trigger/speaker/camera/action/x/z/radius/frames/text controls, + Radio beat, + Extraction sequence, + Squad line, delete beat. Tests: test_rhodesia 28/28. Emulator run23 frames 290/360/425 show the COMMAND opening radio box. NOT VERIFIED: sweep/pull-up cutscene camera and extraction beat were not triggered by completing a mission in the emulator; studio UI not viewed."
   }
  ]
 }

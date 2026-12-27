@@ -170,6 +170,26 @@
             el('label', { style: 'display:block' }, 'Brief (shown on the DS title screen, max 119 chars)'), el('textarea', { rows: 3, maxlength: 119, oninput: e => { m.brief = e.target.value; commit(); } }, m.brief || ''),
             el('label', { style: 'display:block' }, 'Historical note (shown on the DS debrief screen, max 119 chars)'), el('textarea', { rows: 3, maxlength: 119, oninput: e => { m.note = e.target.value; commit(); } }, m.note || '')
         );
+        /* ---- cutscene & radio script beats (editable per mission) */
+        if (!Array.isArray(m.script)) m.script = [];
+        { const scrRows = el('div', {});
+          m.script.forEach((sc, si) => { sc.trig = +sc.trig || 0; sc.who = +sc.who || 0; sc.cam = +sc.cam || 0; sc.act = +sc.act || 0; if (sc.x == null) sc.x = 0; if (sc.z == null) sc.z = 0; if (sc.r == null) sc.r = 6; if (sc.dur == null) sc.dur = 150;
+            scrRows.append(el('div', { class: 'row', style: 'border-top:1px solid #333;padding:4px 0;flex-wrap:wrap;width:100%' },
+              el('b', {}, 'Beat ' + (si + 1)),
+              lab('Trigger', selIn(sc, 'trig', r.TRIGGERS.map((n, i) => [i, n]), v => +v)),
+              lab('Speaker', selIn(sc, 'who', r.WHOS.map((n, i) => [i, n]), v => +v)),
+              lab('Camera', selIn(sc, 'cam', r.CAMS.map((n, i) => [i, n]), v => +v)),
+              lab('Action', selIn(sc, 'act', r.ACTS.map((n, i) => [i, n]), v => +v)),
+              lab('X', numIn(sc, 'x', -61, 61)), lab('Z', numIn(sc, 'z', -61, 61)), lab('Radius m', numIn(sc, 'r', 0, 80)), lab('Frames', numIn(sc, 'dur', 0, 255)),
+              el('button', { class: 'mini alt', onclick: () => { pushUndo(); m.script.splice(si, 1); commit(); renderAll(); } }, '✕ Delete beat'),
+              el('div', { style: 'width:100%' }, el('input', { value: sc.text || '', maxlength: 39, style: 'width:100%', placeholder: 'Radio line (max 39 characters)', oninput: e => { sc.text = e.target.value; commit(); refresh(); } }))));
+          });
+          left.append(el('h3', {}, 'Cutscene & radio script (up to 12 beats)'),
+            el('p', { class: 'hint' }, 'Each beat fires once. Trigger starts it (mission start = opening radio; extraction start = the last objective). Speaker sets the radio tag. Camera 0 keeps the player view, 1 sweeps around the beat point, 2 pulls up from the LZ. Action 1 blasts the point, 2 ends the mission when the beat finishes. Frames = radio and camera time (0 uses 150).'),
+            el('div', { class: 'row' }, el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); m.script.push({ trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: 'RADIO CHECK. SUNRAY, COME IN.' }); commit(); renderAll(); } }, '+ Radio beat'),
+              el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); m.script.push({ trig: 4, who: 3, cam: 2, act: 2, dur: 150, x: (m.ex && m.ex.x) || 0, z: (m.ex && m.ex.z) || 0, r: 6, text: 'DUSTOFF INBOUND. HOLD THE LZ.' }); commit(); renderAll(); } }, '+ Extraction sequence'),
+              el('button', { class: 'mini alt', onclick: () => { if (m.script.length >= 12) return notify('Up to 12 beats.'); pushUndo(); const o = (m.objs && m.objs[0]) || { x: 0, z: 0 }; m.script.push({ trig: 3, who: 1, cam: 0, act: 0, dur: 130, x: o.x || 0, z: o.z || 0, r: 6, text: 'CONTACT! THEY HAVE SEEN US.' }); commit(); renderAll(); } }, '+ Squad line')),
+            scrRows); }
 
         /* ---- centre: 3D view, tool palette, map, selected item */
         const cv3 = el('canvas', { width: 384, height: 288, class: 'pix', style: 'width:100%;max-width:440px;border-radius:8px;display:block;cursor:grab;background:#000' });

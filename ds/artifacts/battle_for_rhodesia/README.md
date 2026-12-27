@@ -9,3 +9,7 @@ Rhodesia was an unrecognised white-minority state; this game is a fictionalised 
 ## Historical symbols
 
 Original art drawn by `ds/tools/build_rhodesia_symbols.py` from period descriptions: the Rhodesian flag of 1968-1979 (green-white-green vertical triband, coat of arms at 3/5 height) and the C Squadron SAS winged dagger badge (scroll WHO DARES WINS). The flag and badge sit on the title art, a flag ribbon sits on each mission briefing art, the title art carries a strip of RLI, RAR and Selous Scouts badges, and the HUD shows a small flag. Sources and the full reference dive are in `REFERENCE_DIVE.md`. The framing note stands: Rhodesia was an unrecognised white-minority state and this game does not endorse it.
+
+## Cutscene and radio script
+
+Each mission has up to 12 script beats, edited in the C Squadron studio tab under 'Cutscene & radio script'. A beat has a trigger (mission start, objective complete, reach area, first contact, extraction start), a speaker (squad, C Squadron, command, exfil), a camera (player view, sweep, extraction pull-up), an action (radio line, explosion at the point, end mission after the beat), a point and radius, a duration in frames and a 39-character radio line. The five default missions each ship with an opening command radio call, a squad line, a reach-area line, a first-contact call and a dustoff extraction sequence.

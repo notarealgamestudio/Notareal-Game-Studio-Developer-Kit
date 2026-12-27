@@ -21,10 +21,35 @@
     R.ART_NAMES = ART ? ART.artNames.slice() : [];
 
     R.TYPES = ['Reconnaissance', 'Sabotage', 'Raid'];
-    R.KINDS = ['Reach point', 'Plant charge (hold A)', 'Designate target (hold A)', 'Eliminate hostiles', 'Extraction'];
+    R.KINDS = ['Reach point', 'Plant charge (hold B)', 'Designate target (hold B)', 'Eliminate hostiles', 'Extraction'];
+    R.TRIGGERS = ['Mission start (opening radio)', 'Objective complete', 'Reach area', 'First contact', 'Extraction start'];
+    R.WHOS = ['Squad', 'C Squadron', 'Command', 'Exfil'];
+    R.CAMS = ['Player view', 'Sweep camera', 'Extraction pull-up'];
+    R.ACTS = ['Radio line only', 'Explosion at point', 'End mission after beat'];
+    // Default cutscene/radio script beats: opening radio call, squad line after the first objective, a reach-area line,
+    // first-contact shout and a scripted extraction sequence (camera pull-up, end mission when the beat finishes).
+    R.defaultScript = (m, i) => {
+        const OPEN = [
+            ['COMMAND', 'SUNRAY, MARK THE CAMP AND REPORT.'],
+            ['COMMAND', 'SUNRAY, DROP THE BRIDGES BEFORE DAWN.'],
+            ['COMMAND', 'SUNRAY, HIT THE STORE HUTS AND AMMO.'],
+            ['COMMAND', 'SUNRAY, SILENCE THE MORTARS AND HQ.'],
+            ['COMMAND', 'SUNRAY, DROP THE CULVERTS THEN EXFIL.']
+        ][Math.max(0, Math.min(4, i || 0))];
+        const SQUAD = ['GOOD WORK. PUSH ON TO THE NEXT MARKER.', 'THAT IS ONE FOR THE TALLY. KEEP MOVING.', 'TARGET DOWN. STAY SHARP.', 'NICE SHOOTING. NEXT ONE.', 'CLEAR. ON TO THE NEXT JOB.'][Math.max(0, Math.min(4, i || 0))];
+        const CONTACT = ['CONTACT! THEY SEE US. RETURN FIRE.', 'MOVEMENT IN THE BUSH. WATCH YOUR FRONT.', 'THEY ARE ALERTED. WATCH THE FLANKS.'][Math.max(0, Math.min(2, i || 0))];
+        const o0 = (m.objs && m.objs[0]) || { x: 0, z: 0 };
+       	return [
+            { trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: OPEN[1] },
+            { trig: 1, who: 0, cam: 0, act: 0, dur: 140, x: 0, z: 0, r: 0, text: SQUAD },
+            { trig: 2, who: 0, cam: 0, act: 0, dur: 140, x: o0.x || 0, z: o0.z || 0, r: 9, text: 'EYES ON THE MARKER. MOVE IN AND WORK.' },
+            { trig: 3, who: 1, cam: 0, act: 0, dur: 130, x: 0, z: 0, r: 0, text: CONTACT },
+            { trig: 4, who: 3, cam: 2, act: 2, dur: 150, x: (m.ex && m.ex.x) || 0, z: (m.ex && m.ex.z) || 0, r: 6, text: 'DUSTOFF INBOUND. HOLD THE LZ.' }
+        ];
+    };
     R.NOTES = {
         history: 'Rhodesia was an unrecognised white-minority state. This game is a fictionalised combat replay of real C Squadron SAS operations and does not endorse that state. Zimbabwe became independent in 1980. Casualty figures for these operations are disputed.',
-        controls: 'D-pad move  L/R turn  Stylus look  B fire  X reload  SELECT weapon  A use/plant/designate  START pause',
+        controls: 'D-pad move  Stylus aim  L aim  R fire  A reload  B interact  X weapon  Y knife  START pause',
         ds: 'Copy Battle for Rhodesia - C Squadron.nds to roms/NDS on the RG DS Plus and open it with DraStic.'
     };
 
@@ -227,11 +252,11 @@
     R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice()];
     const artMax = () => Math.max(0, (ART ? ART.art.length : 6) - 1);
     R.defaults = () => {
-        const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); });
+        const ms = R.MISSIONS_DEFAULT(); ms.forEach((m, i) => { if (m.art == null) m.art = Math.min(i + 1, artMax()); if (!Array.isArray(m.script)) m.script = R.defaultScript(m, i); });
         return { version: 1, title: 'BATTLE FOR RHODESIA: C SQUADRON', health: 100, enemyPct: 100, weapons: R.WEAPONS_DEFAULT(), enemies: R.ENEMIES_DEFAULT(), missions: ms, note: R.NOTES.history };
     };
     R.freshMission = (i) => {
-        const m = { art: Math.min(1 + ((i || 0) % Math.max(1, artMax())), artMax()), code: 'OP NEW', name: 'NEW PATROL', place: 'ZAMBEZI VALLEY', date: '1978', type: 0, wp: [0, 1], airstrikes: 0, stealth: false, sky: rgb(118, 154, 190), ground: rgb(148, 126, 90), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A new mission. Edit the brief, place objectives and build the map.', note: 'Add a short historical note for this mission.', boxes: [], ents: [], objs: [] };
+        const m = { script: [], art: Math.min(1 + ((i || 0) % Math.max(1, artMax())), artMax()), code: 'OP NEW', name: 'NEW PATROL', place: 'ZAMBEZI VALLEY', date: '1978', type: 0, wp: [0, 1], airstrikes: 0, stealth: false, sky: rgb(118, 154, 190), ground: rgb(148, 126, 90), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A new mission. Edit the brief, place objectives and build the map.', note: 'Add a short historical note for this mission.', boxes: [], ents: [], objs: [] };
         const a = m.boxes; cliffs(a, 4.5); ground(a, -2.4, -4, 2.4, 44, C.road, 0.06);
         hut(a, -10, -16, 5, 5, 2.3, C.mud, C.thatch); tree(a, 9, 30, 1.1); tree(a, -10, 22, 1.1); rock(a, 8, 8, 1.4);
         m.ents.push(ent(0, -2, -12), ent(0, 4, -10), ent(5, 4, 40), ent(6, -4, 38));
@@ -330,6 +355,14 @@
             if (objs.length > 12) problems.push(tag + ': more than 12 objectives');
             if (boxes.length > 280) problems.push(tag + ': ' + boxes.length + ' boxes; the DS engine allows 280');
             if (ents.length > 60) problems.push(tag + ': ' + ents.length + ' entities; the DS engine allows 60');
+            { const scr = Array.isArray(m.script) ? m.script : [];
+              if (scr.length > 12) problems.push(tag + ': more than 12 script beats');
+              scr.forEach((sc, si) => { const b = tag + ': script beat ' + (si + 1);
+                if (![0, 1, 2, 3, 4].includes(sc.trig)) problems.push(b + ' has an unknown trigger'); if (![0, 1, 2, 3].includes(sc.who)) problems.push(b + ' has an unknown speaker');
+                if (![0, 1, 2].includes(sc.cam)) problems.push(b + ' has an unknown camera'); if (![0, 1, 2].includes(sc.act)) problems.push(b + ' has an unknown action');
+                if (!(Number.isFinite(+sc.dur) && +sc.dur >= 0 && +sc.dur <= 255)) problems.push(b + ' duration must be 0-255 frames');
+                const tx = R.escape(sc.text || ''); if (!tx) problems.push(b + ' has no radio text'); if (tx.length > 39) problems.push(b + ' radio text is over 39 characters');
+                if (!Number.isFinite(+sc.x) || !Number.isFinite(+sc.z) || !(+sc.r >= 0)) problems.push(b + ' needs numeric x, z and radius'); }); }
             if (m.art != null && !(Number.isInteger(m.art) && m.art >= 0 && m.art < (ART ? ART.art.length : 1))) problems.push(tag + ': loading art must be 0-' + ((ART ? ART.art.length : 1) - 1));
             if (![0, 1, 2].includes(m.type)) problems.push(tag + ': unknown mission type');
             if (!(m.wp && m.wp.length === 2 && Number.isInteger(m.wp[0]) && Number.isInteger(m.wp[1]) && m.wp[0] >= 0 && m.wp[1] >= 0 && m.wp[0] < wp.length && m.wp[1] < wp.length)) problems.push(tag + ': starting weapons must be two valid weapon indices');
@@ -400,9 +433,10 @@
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; head[2] = u8(D.enemyPct || 100); parts.push(head);
         for (let mi = 0; mi < ms.length; mi++) {
             const m = ms[mi];
-            const boxes = (m.boxes || []).slice(0, 280), ents = (m.ents || []).slice(0, 60), objs = (m.objs || []).slice(0, 12);
+            const boxes = (m.boxes || []).slice(0, 280), ents = (m.ents || []).slice(0, 60), objs = (m.objs || []).slice(0, 12), scr = (Array.isArray(m.script) ? m.script : []).slice(0, 12);
             const hdr = new Uint8Array(352), v = new DataView(hdr.buffer);
             hdr[0] = m.type & 3; hdr[1] = (m.wp && m.wp[0]) | 0; hdr[2] = (m.wp && m.wp[1]) | 0; hdr[3] = m.stealth ? 1 : 0; hdr[4] = u8(m.airstrikes || 0);
+            hdr[6] = u8(scr.length);
             hdr[5] = u8(ART && Number.isInteger(m.art) && m.art >= 0 && m.art < ART.art.length ? m.art : Math.min(1 + (mi % Math.max(1, artMax())), artMax()));
             v.setInt16(8, s16((m.spawn ? m.spawn.x : 0) * 8), true); v.setInt16(10, s16((m.spawn ? m.spawn.z : 0) * 8), true); v.setInt16(12, s16(m.spawn ? m.spawn.yaw || 0 : 0), true);
             v.setUint16(14, boxes.length, true); v.setUint16(16, ents.length, true); v.setUint16(18, objs.length, true);
@@ -422,6 +456,11 @@
             for (const o of objs) {
                 const x = new Uint8Array(50), dv = new DataView(x.buffer);
                 x[0] = o.kind & 255; x[1] = u8(o.hold || 0); x[2] = (o.flags || 0) & 255; x[3] = u8(o.power || 0); dv.setInt16(4, s16(o.x * 8), true); dv.setInt16(6, s16(o.z * 8), true); dv.setUint16(8, u16((o.radius || 4) * 8), true); putStr(x, 10, 40, o.text || ''); parts.push(x);
+            }
+            for (const sc of scr) {
+                const x = new Uint8Array(56), dv = new DataView(x.buffer);
+                x[0] = sc.trig & 255; x[1] = (sc.who || 0) & 255; x[2] = (sc.cam || 0) & 255; x[3] = (sc.act || 0) & 255; x[4] = u8(sc.dur == null ? 150 : sc.dur);
+                dv.setInt16(8, s16(+sc.x || 0), true); dv.setInt16(10, s16(+sc.z || 0), true); dv.setUint16(12, u16(Math.max(0, +sc.r || 0)), true); putStr(x, 16, 40, sc.text || ''); parts.push(x);
             }
         }
         let n = 0; for (const p of parts) n += p.length;

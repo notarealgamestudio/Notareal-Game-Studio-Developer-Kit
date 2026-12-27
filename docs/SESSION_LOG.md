@@ -8,6 +8,13 @@
 - **Delivery:** `ds/artifacts/mr_domino_2/`, `downloads/ROMs_2026-12-12/roms/PSX/`, new pack `downloads/Notareal_ROMs_all_updated_2026-12-26f.zip` (10,132,704 B, md5 `7d8d5c3c4ba2ee3949bcfd06378d3992`, 43 files, `unzip -tq` OK; only `mr_domino_2.bin` and README.txt differ from 26e), `downloads/README.md`, `ds/artifacts/mr_domino_2/SOURCE.md`, `games_source/mr_domino_2_psx/README.md`, deep dive §4.5 correction + §4.6, `ds/kit/nrknowledge.js`, `docs/plan/tasks.json`, `docs/TASKBOARD.md`.
 - **NOT VERIFIED:** clearing original stage 1 and its clear screen; the original's RETIRE row and CONTINUE? NO; the original's exact point rules; the RG DS Plus; sound. No disc data is committed.
 
+## 2026-12-27 - Freebuff - Mr. Domino original stage 1: five-chain route and buttons (stage NOT completed)
+
+- **Owner:** "I want you to play through stage one ... see the function of all the buttons all the options ... complete stage one so you can see the cutscenes in the game".
+- **Done:** swept the Artdink stage 1 guide and its 16-panel map (legend: red switch pad, yellow chain hint tile, blue accel, yellow-green trip, red-X recover, pink reset), saved to `/tmp/artdink` (not in repo). Measured the buttons on the full owner disc in pcsx_rearmed: UP faster (z 585->1495 over 200 frames vs 1193 normal), DOWN slower (1263), both still lay; LEFT/RIGHT steer only at start-grid junctions; A lays; START = PAUSE! (RESTART X5 / RETIRE / EXIT). Confirmed switch pad sprites in RAM (0x800d3938..0x800d3a90) at (-1350,750), (1250,2050), (2050,450), (750,-2750), (-1150,-2250).
+- **NOT DONE:** stage 1 was not completed and the CLEAR STAGE!! cutscene was not reached. Rows of 1..31 dominoes at x -1350..-1309 ending at z 590..1150, bumped by the walker on lap 2, never fired switch 1 (no lamp, no +100, no cutscene). RETIRE and CONTINUE? NO were not exercised. No engine change was made.
+- **Knowledge:** `domino2-stage1-switch-route` in ds/kit/nrknowledge.js.
+
 ## 2026-12-27 - Freebuff - WP-9.1: played Mr. Domino 2 stage 1 through in pcsx_rearmed; original disc could not be played (partial extract only)
 
 - **Owner:** asked me to play through No One Can Stop Mr. Domino so I really understand how it is played and what its functions do.

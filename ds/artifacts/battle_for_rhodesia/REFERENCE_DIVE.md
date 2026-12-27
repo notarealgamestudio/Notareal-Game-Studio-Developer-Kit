@@ -73,8 +73,16 @@ buttons laid out like Defiance; mission scripts with radio lines and briefing sc
   next to the mission code.
 - Historical framing stays: Rhodesia was an unrecognised white-minority state; the game does
   not endorse it. Captions and notes keep that line.
+- Unit insignia strip on the title art: RLI (bugle, lion, scroll RHODESIAN LIGHT INFANTRY),
+  RAR (shield, crossed spears, scroll RHODESIAN AFRICAN RIFLES) and Selous Scouts (osprey,
+  scroll SELOUS SCOUTS, motto PAMWE CHETE), all original drawings from the IWM descriptions.
+- Owner specification controls (section 4) now in the engine: L aim, R fire, A reload,
+  B interact/hold to plant or mark, X weapon switch, Y contextual knife, START pause,
+  D-pad move, stylus aim, bottom-screen FIRE/KNIFE/AIM/RELOAD buttons and airstrike bar.
+- Distance fog (section 5): DS hardware fog blends far scenery into the mission sky colour.
 - Still to adopt from the dive (next steps): per-gun ADS/reload/melee animation poses,
-  weapon banner, recoil, Defiance-style bottom button zones, scripted radio/cutscene lines.
+  scripted radio/cutscene lines, control remap screen, 15-mission campaign, vehicles, AI
+  patrol/cover/squad behaviour, unlockable historical archive, audio manager.
 
 ## 5. Campaign specification alignment (owner document, 2026-12-27)
 

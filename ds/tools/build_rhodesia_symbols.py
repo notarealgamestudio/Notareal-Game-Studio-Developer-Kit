@@ -112,6 +112,51 @@ def draw_badge(w=256, h=256):
     return im
 
 
+def badge_rli(w=256):
+    im = Image.new('RGBA', (w, w), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    wm, dk = (222, 222, 216, 255), (40, 40, 40, 255)
+    d.arc([56, 86, 200, 190], 200, 340, fill=wm, width=14)            # bugle horn
+    d.polygon([(60, 110), (30, 86), (48, 128)], fill=wm, outline=dk)  # bell
+    d.rectangle([56, 118, 196, 130], fill=wm, outline=dk)
+    d.ellipse([96, 46, 160, 96], fill=wm, outline=dk)                # lion
+    d.ellipse([130, 34, 166, 68], fill=wm, outline=dk)
+    d.polygon([(160, 50), (188, 60), (160, 66)], fill=wm)
+    for x in (108, 130, 148): d.line([(x, 92), (x, 112)], fill=dk, width=5)
+    d.rectangle([26, 198, 230, 226], fill=wm, outline=dk, width=3)
+    d.text((128, 212), 'RHODESIAN LIGHT INFANTRY', font=font(12), fill=dk, anchor='mm')
+    return im
+
+
+def badge_rar(w=170):
+    im = Image.new('RGBA', (w, w), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    wm, dk = (222, 222, 216, 255), (40, 40, 40, 255)
+    sh = [(85, 22), (146, 40), (140, 112), (85, 156), (30, 112), (24, 40)]
+    d.polygon(sh, fill=(232, 228, 214, 255), outline=dk); d.line(sh + [sh[0]], fill=dk, width=5)
+    d.line([(38, 50), (132, 130)], fill=dk, width=6); d.line([(132, 50), (38, 130)], fill=dk, width=6)
+    d.polygon([(126, 124), (140, 138), (130, 134)], fill=wm, outline=dk)   # spear tips
+    d.polygon([(44, 124), (30, 138), (40, 134)], fill=wm, outline=dk)
+    d.rectangle([85, 46, 89, 140], fill=dk)                                # knobkierie
+    d.rectangle([18, 162, 152, 168], fill=(170, 170, 164, 255), outline=dk)
+    d.text((85, 150), 'RHODESIAN AFRICAN RIFLES', font=font(9), fill=dk, anchor='mm')
+    return im
+
+
+def badge_selous(w=256):
+    im = Image.new('RGBA', (w, w), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    wm, dk = (226, 226, 220, 255), (40, 40, 40, 255)
+    for side in (-1, 1):                                               # osprey wings raised
+        for k, (dy, ln) in enumerate([(0, 96), (16, 86), (32, 70)]):
+            x0, x1 = 128 + side * 10, 128 + side * ln
+            d.polygon([(x0, 112 + dy), (x1, 70 + dy), (x1 - side * 8, 92 + dy), (x0, 132 + dy)], fill=wm, outline=dk)
+    d.ellipse([108, 62, 148, 136], fill=wm, outline=dk)                # body
+    d.ellipse([114, 34, 150, 70], fill=wm, outline=dk)                 # head
+    d.polygon([(146, 50), (176, 58), (146, 64)], fill=(200, 160, 60, 255), outline=dk)
+    d.rectangle([28, 176, 228, 204], fill=wm, outline=dk, width=3)
+    d.text((128, 190), 'SELOUS SCOUTS', font=font(15), fill=dk, anchor='mm')
+    d.text((128, 220), 'PAMWE CHETE', font=font(12), fill=wm, anchor='mm', stroke_width=2, stroke_fill=dk)
+    return im
+
+
 def main():
     os.makedirs(BASE, exist_ok=True)
     for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 6)]:
@@ -131,6 +176,12 @@ def main():
     t = Image.open(os.path.join(BASE, 'title.jpg')).convert('RGBA')
     t.alpha_composite(bordered(flag, 132, 66), (12, 12))
     t.alpha_composite(bordered(badge, 104, 104), (512 - 104 - 18, 10))
+    strip = Image.new('RGBA', (60 * 3 + 8, 60), (0, 0, 0, 0))
+    for i, im in enumerate([badge_rli(), badge_rar(), badge_selous()]):
+        b = im.resize((56, 56), Image.LANCZOS)
+        tile = Image.new('RGBA', (60, 60), (18, 16, 12, 235)); tile.paste(b, (2, 2), b)
+        strip.alpha_composite(tile, (i * 64, 0))
+    t.alpha_composite(strip, (12, 381 - 60 - 8))
     t.convert('RGB').save(os.path.join(SRC, 'title.jpg'), quality=94)
     for i in range(1, 6):
         m = Image.open(os.path.join(BASE, 'm%d.jpg' % i)).convert('RGBA')

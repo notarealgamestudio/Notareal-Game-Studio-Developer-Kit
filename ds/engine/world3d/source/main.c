@@ -416,12 +416,12 @@ static void step_player(void)
     int anyBtn = td && (kh & KEY_TOUCH) && ((t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 158) || (t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 158));
     if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { yaw += (t.px - lx) * 0.012f; pit -= (t.py - ly) * 0.010f; } lx = t.px; ly = t.py; } } else lx = ly = -1;
     if (kh & KEY_LEFT) yaw -= 0.045f; if (kh & KEY_RIGHT) yaw += 0.045f; if (mode != M_RHOD) { if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
-    if (mode == M_RHOD) { int wa = td && ((kh & KEY_R) || btnAim) && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
-    if (kh & KEY_X && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
+    if (mode == M_RHOD) { int wa = td && ((kh & KEY_L) || btnAim) && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
+    if (kh & (mode == M_RHOD ? KEY_A : KEY_X) && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
     if (btnReload) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; sfx_blip(600, 0); } }
     if (td && (btnKnife || (kd & KEY_Y)) && rhod_melee == 0) { rhod_melee = 18; rhod_ads = 0; sfx_blip(900, 1); }
     if (mode != M_RHOD && (kd & KEY_Y)) tp ^= 1;
-    if (kd & KEY_SELECT && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
+    if (kd & (KEY_SELECT | (mode == M_RHOD ? KEY_X : 0)) && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
     if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f;
     if (state) { if (kd & KEY_A) new_game(); return; }
     float f = 0, r = 0; if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; (void)r;
@@ -452,7 +452,7 @@ static void step_player(void)
     if (py < -30) { damage_player(40); px = H->sx / 8.0f; pz = H->sz / 8.0f; py = floor_at(px, pz, 50, RAD); vy = 0; }
     if (f && onground) bob += 0.2f;
     if (cdw > 0) cdw--; if (reload > 0 && --reload == 0) { int n = W[wsel].mag - mag[wsel]; if (n > res[wsel]) n = res[wsel]; mag[wsel] += n; res[wsel] -= n; sfx_blip(500, 0); }
-    if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { int fh = (kh & (KEY_B | KEY_L)) || btnFire, fe = (kd & (KEY_B | KEY_L)) || (btnFire && (kd & KEY_TOUCH)); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
+    if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { int fh = (kh & KEY_R) || btnFire, fe = (kd & KEY_R) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
     else if (kd & KEY_B) { /* sandbox: ground pound feel */ if (!onground) vy = plat ? -24 : -14; }
     for (int i = 0; i < npk; i++) { Pk *k = &pk[i]; if (k->taken) continue; float dx = k->x - px, dz = k->z - pz, dy = k->y - (py + 0.9f); if (dx * dx + dz * dz + dy * dy < 1.6f * 1.6f)
         { k->taken = 1; if (k->type == 4) { stars++; score += 500; say("STAR!"); sfx_blip(1500, 0); } else if (k->type == 5) { hp += 25; if (hp > maxhp) hp = maxhp; say("HEALTH"); sfx_blip(1100, 1); } else if (k->type == 6) { for (int q = 0; q < nw; q++) res[q] += W[q].mag; say("AMMO"); sfx_blip(1200, 1); } else if (k->type == 7) { score += 100; if (frand() < .5f) hp = hp + 10 > maxhp ? maxhp : hp + 10; say("LOOT"); sfx_blip(1300, 0); } } }
@@ -635,7 +635,7 @@ static void rhod_update(void)
     else if (o->kind == 1 || o->kind == 2) {
         int need = o->hold > 0 ? o->hold * 6 : 60;
         if (d <= rr) {
-            if (keysHeld() & KEY_A) {
+            if (keysHeld() & KEY_B) {
                 if (rhod_hold == 0) { say(o->kind == 1 ? "PLANTING CHARGE" : "DESIGNATING TARGET"); sfx_blip(700, 0); }
                 rhod_hold++; if ((rhod_hold % 20) == 0) sfx_blip(800 + rhod_hold * 2, 0);
                 if (rhod_hold >= need) {
@@ -785,7 +785,7 @@ static void rhod_hud(void)
     { float dist = 0; if (o) { float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; dist = sqrtf(dx * dx + dz * dz); }
       int alert = 0; for (int i = 0; i < nen; i++) if (en[i].alive && en[i].st) alert++;
       sprintf(b, "OBJ %d/%d  %dM", rhod_obj + 1, rhod_nobj, (int)(dist + 0.5f)); text(64, 142, b, wh);
-      if (o && (o->kind == 1 || o->kind == 2)) { int need = o->hold > 0 ? o->hold * 6 : 60; float rr = o->radius / 8.0f + 0.5f; float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; int near = dx * dx + dz * dz <= rr * rr; text(64, 152, near ? (o->kind == 1 ? "HOLD A: PLANT" : "HOLD A: MARK") : "MOVE TO MARKER", near && rhod_hold ? gold : gr); bar(176, 154, 16, rhod_hold, need, gold); }
+      if (o && (o->kind == 1 || o->kind == 2)) { int need = o->hold > 0 ? o->hold * 6 : 60; float rr = o->radius / 8.0f + 0.5f; float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; int near = dx * dx + dz * dz <= rr * rr; text(64, 152, near ? (o->kind == 1 ? "HOLD B: PLANT" : "HOLD B: MARK") : "MOVE TO MARKER", near && rhod_hold ? gold : gr); bar(176, 154, 16, rhod_hold, need, gold); }
       else if (msgt > 0) { if (strlen(msg) > 13) msg[13] = 0; text(64, 152, msg, gold); }
       else text(64, 152, rhod_stealth ? (alert ? "ALERT" : "STEALTH") : (alert ? "CONTACT" : "CLEAR"), alert ? red : (rhod_stealth ? grn : gr)); }
     if (rhod_kills || score) { sprintf(b, "K %d S %d", rhod_kills, score); text(198, 162, b, dim); }
@@ -799,7 +799,7 @@ static void rhod_hud(void)
         text(110, 52, "PAUSED", bgrn);
         const char *rows[3] = { "RESUME", "RESTART MISSION", "MISSION SELECT" };
         for (int i = 0; i < 3; i++) { int y = 70 + i * 20; if (i == rhod_pause_sel) { rect(40, y - 3, 176, 14, RGB15(10, 14, 9) | BIT(15)); rect(40, y - 3, 3, 14, bgrn); } text(54, y, rows[i], i == rhod_pause_sel ? bgrn : wh); }
-        text(44, 132, "R AIM Y KNIFE X RELOAD SEL GUN", dim); text(48, 146, "A SELECT  B RESUME  TAP ROW", gr);
+        text(40, 128, "L AIM R FIRE  A RELOAD", dim); text(40, 136, "X GUN  B USE  Y KNIFE", dim); text(48, 146, "A SELECT  B RESUME  TAP ROW", gr);
     }
 }
 
@@ -817,7 +817,9 @@ static u16 sky_now(void)                                    // a day cycle only 
 static void render(void)
 {
     u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70.0f - rhod_ads * 0.22f, 256.0f / 192.0f, 0.01f, 12.0f); }
+    if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70.0f - rhod_ads * 0.22f, 256.0f / 192.0f, 0.01f, 12.0f);
+        glEnable(GL_FOG); glFogColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glFogShift(12); glFogOffset(0);
+        for (int fi = 0; fi < 32; fi++) { int fd = fi < 9 ? 0 : (fi - 9) * 5; if (fd > 127) fd = 127; glFogDensity(fi, fd); } }
     if (mode == M_RHOD) glEnable(GL_TEXTURE_2D);
     if (mode == M_RHOD && state != ST_PLAY) {                 // pre-rendered art screen: title, loading card and debrief show the 2D artwork full screen
         rhod_art_tex(rhod_art_idx);

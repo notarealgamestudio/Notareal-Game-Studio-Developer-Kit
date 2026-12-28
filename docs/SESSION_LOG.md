@@ -1,3 +1,16 @@
+## 2026-12-28 - Freebuff - MS-10 follow-up: FRAYSER, RALEIGH and HYDE PARK tracks played in their districts in headless DeSmuME
+
+Owner: "Play tracks 2-4 (FRAYSER, RALEIGH, HYDE PARK) in their districts in headless DeSmuME and confirm each song fires in its district."
+
+- **New probe `ds/tests/north_phonk_districts.py`** (addresses from the same ELF; one DeSmuME instance per process, `east` and `west` routes, `both` runs them as subprocesses): boots the artifact `ds/artifacts/memphis_sigil/north_memphis.nds` fresh in SMOKEY CITY, dismisses the opening story cards with A, then walks the real exits at running speed with closed-loop steering (the game loop skips a cycle now and then, so fixed key-frame counts drift) and takes each exit with A. It reads the world district `cur` (`0x020cd500`), `dd` name, `st_district`, the phonk `cur`/`on`/`step`, the song name in `PH_SONGS`, and the ARM7 mailbox sample stream.
+- **Seen in headless DeSmuME** (emulator volume 0; both routes exit 0):
+  - Start: district 0 SMOKEY CITY, `on=1 track=1 song='SMOKEY CITY'`, `pos=(0,18)`.
+  - East route: walked north to `(0.00,-2.8)` and east to the FRAYSER exit `(34.34,-5.99)` (arm 0), pressed A -> district 1, `st_district=1`, `name='FRAYSER'`, `on=1 track=2 song='FRAYSER'`, `pos=(0,24)`, `want=2`; 900-frame window: blocks `[0,1,2,3,4]`, kick 29, snare 14 at **20790 Hz** (snr -1), clap 7, hats 155, stab 14, rim 16, 808 bass 36 at 19645/23338/26183/29347 Hz, keys hook 49 (all looped, pitches 22313..), cowbell 36 (32986..65972 Hz), echo 69, 90 ch 7 slide timers, track kept.
+  - Then walked south to the FRAYSER bus stop `(0.05,34.32)` (exit 1), pressed A -> district 2, `name='RALEIGH'`, `on=1 track=3 song='RALEIGH'`, `pos=(0,30)`, `want=3`; 900-frame window: blocks `[0,1,2,3,4]`, kick 31, snare 15 at **17492 Hz** (snr -4), clap 8, hats 165, stab 15, rim 16, 808 bass 60 at 29347/34983/39244/44097 Hz, keys hook 62 (looped, 33514..), cowbell 59 (49431..117182 Hz), echo 105, 135 slide timers, track kept.
+  - West route (fresh boot): walked north to `(0.00,-2.8)` and west to the HYDE PARK exit `(-34.32,-6.00)` (arm 1), pressed A -> district 3, `name='HYDE PARK'`, `on=1 track=4 song='HYDE PARK'`, `pos=(0,-24)`, `want=4`; 900-frame window: blocks `[0,1,2,3,4]`, kick 27, snare 12 at **19645 Hz** (snr -2), clap 6, hats 148, stab 13, rim 14, 808 bass 34 at 17492/20790/23338/26183 Hz, keys hook 39 (looped, 19878..), cowbell 29 (29347..69821 Hz), echo 58, 85 slide timers, track kept.
+  - Each district's snare pitch, bass set, keys hook pitches and cowbell pitches are different, matching the per-song `snr`/key/transpose values in `phonk_bank.h`.
+- **Docs:** `docs/SIGIL_STUDIO.md` MS-10 section updated; `tasks.json` MS-10 notes updated; `nrknowledge.js` MS-10 entry extended; `docs/TASKBOARD.md` regenerated.
+- **Not verified:** sound by ear (emulator volume 0; MP3 previews remain for the owner), real RG DS Plus / DraStic hardware; radio auto-on after the Crypt Studio door was not re-run this pass.
 ## 2026-12-28 - Freebuff - MS-10: North Memphis 3D world phonk pass - dark piano/bell hooks, district riffs, 32-bar tracks, pitched snare and a balanced DS mix
 
 Owner: "the background music in the 3D world also needs an authentic Memphis phonk soundtrack".

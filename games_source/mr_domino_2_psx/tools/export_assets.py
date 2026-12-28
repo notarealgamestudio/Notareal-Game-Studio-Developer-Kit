@@ -155,15 +155,9 @@ try:
 except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
 
-# the original's music: STR/COMMON.STR and STR/STAGE.STR are plain XA-ADPCM stream files (2336 bytes a sector);
-# they go on our disc unchanged as mixed-mode files (iso.xml) and the game plays them through the CD drive
-import shutil
-for _f in ('COMMON.STR', 'STAGE.STR'):
-    _src = os.path.join(disc, 'STR', _f)
-    if os.path.exists(_src):
-        shutil.copyfile(_src, os.path.join(out, _f)); print('music ok', _f, os.path.getsize(_src))
-    else:
-        print('music MISSING (needed for the CD image):', _src)
+# the owner's music: the seven MP3s in the repo root become CD-DA WAVs in build_assets_local/music/ and
+# src/bgm.h (CD track numbers and lengths); iso.xml puts the WAVs on the disc as audio tracks 2..8
+subprocess.run([sys.executable, os.path.join(HERE, 'make_music.py')], check=True)
 
 # the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
 subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)

@@ -136,12 +136,7 @@
 				<file name="S8Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_y256.bin" />
 				<file name="PAL8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal8.bin" />
 			</dir>
-			<!-- the original's music: plain XA-ADPCM streams (2336 bytes a sector) played straight to the SPU by src/main.c -->
-			<dir name="STR">
-				<file name="COMMON.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/COMMON.STR" />
-				<file name="STAGE.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/STAGE.STR" />
-			</dir>
-			<!--
+			<!-- the owner's music: CD-DA audio tracks 2..8, listed at the end of this file -->			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's
 				symbol map and can be used to obtain the address of a function
@@ -154,10 +149,15 @@
 	</track>
 
 	<!--
-		CD-DA tracks can be added to the CD image by using one or more <track>
-		tags. The source attribute must be a path to an audio file in WAV, FLAC
-		or MP3 format (using WAV or FLAC is highly recommended to preserve
-		audio quality if you have a lossless copy of the source track).
+		CD-DA music: the owner's seven songs (tools/make_music.py makes these WAVs from the MP3s in the repo root).
+		Track 2..7 = the songs of stages 1..6, track 8 = "12 - C4" (stage 7 DOMINO FACTORY, intro, title screen,
+		menu, ending and the hidden BATTLEFIELD stage 8).  src/bgm.h has the track numbers; src/main.c plays them.
 	-->
-	<!--<track type="audio" source="${PROJECT_SOURCE_DIR}/track2.wav" />-->
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t2_stage1.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t3_stage2.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t4_stage3.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t5_stage4.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t6_stage5.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t7_stage6.wav" />
+	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t8_c4.wav" />
 </iso_project>

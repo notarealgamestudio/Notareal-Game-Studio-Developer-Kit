@@ -159,23 +159,30 @@ typedef struct { unsigned char minute, second, sector, track; } CdlLOC;
 typedef struct { CdlLOC pos; char name[16]; int size; } CdlFILE;
 typedef struct { unsigned char file, chan; unsigned short pad; } CdlFILTER;
 typedef int CdlCommand;
+#define CdlNop 0x01
 #define CdlSetloc 0x02
+#define CdlPlay 0x03
 #define CdlPause 0x09
 #define CdlSetfilter 0x0d
 #define CdlSetmode 0x0e
 #define CdlReadS 0x1b
+#define CdlModeDA 0x01
+#define CdlModeAP 0x02
 #define CdlModeSF 0x08
 #define CdlModeRT 0x40
 #define CdlModeSpeed 0x80
 #define CdlStatPlay 0x80
-/* what the engine asked the drive: last command, filter channel, mode, stream starts, play state */
-static int host_cd_cmd, host_cd_chan = -1, host_cd_mode, host_cd_reads, host_cd_play;
+/* what the engine asked the drive: last command, filter channel, mode, stream starts, play state, CD-DA track */
+static int host_cd_cmd, host_cd_chan = -1, host_cd_mode, host_cd_reads, host_cd_play, host_cd_track, host_cd_plays, host_cd_nops;
+static int host_cd_noplay;   /* 1: the drive never reports the play bit (like some emulators) */
 static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) {
-    (void)res; host_cd_cmd = cmd;
+    host_cd_cmd = cmd;
     if (cmd == CdlSetmode && param) host_cd_mode = *(const unsigned char *)param;
     if (cmd == CdlSetfilter && param) host_cd_chan = ((const CdlFILTER *)param)->chan;
+    if (cmd == CdlPlay && param) { host_cd_plays++; host_cd_track = *(const unsigned char *)param; host_cd_play = 1; }
     if (cmd == CdlReadS) { host_cd_reads++; host_cd_play = 1; }
     if (cmd == CdlPause) host_cd_play = 0;
+    if (cmd == CdlNop) { host_cd_nops++; if (res) res[0] = (unsigned char)(0x02 | ((host_cd_play && !host_cd_noplay) ? CdlStatPlay : 0)); }
     return 1;
 }
 static int CdControlB(CdlCommand cmd, const void *param, unsigned char *res) { return CdControl(cmd, param, res); }

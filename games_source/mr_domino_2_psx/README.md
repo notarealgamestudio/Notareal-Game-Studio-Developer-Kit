@@ -21,7 +21,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music is in the build (the original's CD-XA streams: title, menus, results and one theme per stage). Movies are still not built: the opening, the ending and the staff roll play in-engine.
+Music is in the build: the owner's seven songs as CD-DA audio tracks (one song per stage for stages 1-6, and "12 - C4" for the last stage, the opening, title, menu, ending and the hidden BATTLEFIELD). Movies are still not built: the opening, the ending and the staff roll play in-engine.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -33,7 +33,7 @@ what is built and what is still open).
   by default) is held from the GO, so the line lays along the lane, the trick gadgets fire (BARCODE SCAN, CART RUN,
   ... combo chain) and `STAGE CLEAR!` ends it; the game then goes back to the title (stage best, ranks and unlocks
   are not touched by the demo). Any pad button returns to the title at once and does not count as a title press;
-  the demo stops at 5400 frames if it has not ended. Stage 1 music plays during the demo.
+  the demo stops at 5400 frames if it has not ended. Stage 1's song plays during the demo.
 - Splash: NOTAREAL logo, about 100 frames, skippable with START / CROSS / SELECT.
 - Title `PRESS ANY BUTTON!`, then the opening cinema once a boot (in-engine, skippable with any pad button),
   the original's beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card, rings of light, white flash,
@@ -100,7 +100,7 @@ what is built and what is still open).
   frames, `THE MOTHER DOMINO FALLS! / THE CHAIN RUNS THROUGH ALL SEVEN STAGES!`), then the played character's own
   tag over his or her colour with `CONGRATULATIONS!` / `THE END` and name / tagline (250 frames), then a credit
   crawl under the stars (`STAFF[]`, 27 lines, 848 frames). START skips (once to the staff roll, once more to the
-  title); the title stream (COMMON ch 0) plays throughout; the title comes back at the end.
+  title); the last stage's song ("12 - C4") plays throughout; the title comes back at the end.
 - Stamina drains while Dom runs and his body darkens; zero = GAME OVER. START spends one of the three continues
   and retries from the stage card; with none left it returns to the title. Up to 32 (NTILE) floor tiles a stage:
   the 1998 original's own tile sprites for every kind the original has, drawn with the original's gradient CLUTs:
@@ -138,7 +138,7 @@ what is built and what is still open).
   `theme_battlefield()` in `tools/gen_stage_art.py`: checkered bushveld floor, sandbag walls, a watchtower, tents,
   a convoy truck, a gold mine headframe, village huts, an aloe, tall grass, a radio mast, an ammo dump and a
   `BATTLEFIELD` sign. The stage card reads `BATTLEFIELD - STAGE 8 - THE BUSHVELD BONUS RUN / HIDDEN STAGE: UNLOCKED
-  BY THE FOUR HEROES / RUN THE FIREBASE RING PAST THE OLD GOLD MINE.`; its music is `BGM_ST7` (STAGE.STR channel 1).
+  BY THE FOUR HEROES / RUN THE FIREBASE RING PAST THE OLD GOLD MINE.`; its music is `BGM_ST7` (CD track 8, "12 - C4", the same as the last stage).
   With the bonus open, START on the factory's STAGE CLEAR screen opens the BATTLEFIELD card first and the
   BATTLEFIELD's clear screen opens the ending; with it closed the factory goes straight to the ending.
 - Save: one 8 KB block file `BASLUS-DOMINO2` on the memory card in slot 1 (`src/save.h`: magic DMN2, version 3
@@ -192,18 +192,23 @@ what is built and what is still open).
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
   bar: menu, countdown, lay, arm, bump, chain scale, trick, STAGE CLEAR, GAME OVER.
-- Music (`src/main.c`, CD-XA): the original disc's `STR/COMMON.STR` (8 XA streams: title, menu, results, ...) and
-  `STR/STAGE.STR` (8 streams: the stage themes) are copied into `build_assets_local/` by `tools/export_assets.py`
-  and packed on our disc as mixed-mode files (`iso.xml`, `<dir name="STR">`, `type="mixed"`, 2336 bytes a
-  sector). `bgm_tick()` picks a track per screen, sets `CdlModeSpeed|CdlModeRT|CdlModeSF`, a `CdlSetfilter`
-  (file 1, channel) and `CdlReadS`; each stream ends on an XA end-of-file sector and the track starts again when
-  its length has run out (a channel sector is 8/150 s; the sector counts are in `BGM_TAB`). Our track pick (the
-  original's own map was not recovered): title and opening = COMMON ch 0, menus / OPTION / select screens /
-  ranking / how to play / memory card = COMMON ch 1, results = COMMON ch 2, stage n (1-7) = STAGE ch 0, 2, 3, 4,
-  5, 6, 7 (STAGE ch 1 is a copy of ch 0), GAME OVER = silence; the stage theme starts at the stage card and plays
-  through pause. The SOUND MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()`
-  pauses XA around a disc data read (the drive can not stream and read at once); the disc search for the two
-  files waits until frame 4 so the logo and title timing stay as before. Movies are still not built (PSn00bSDK
+- Music (`src/main.c`, CD-DA): the owner's seven MP3 songs (in the repo root) are the game's music.
+  `tools/make_music.py` converts each MP3 to a 44.1 kHz stereo 16-bit WAV in `build_assets_local/music/` and
+  writes `src/bgm.h` (CD track number and length in seconds per BGM id, numbers only); `iso.xml` puts the WAVs on
+  the disc as CD-DA audio tracks 2..8 after the data track (track 2 = stage 1 ... track 7 = stage 6, track 8 =
+  "12 - C4"). Mapping: stage 1 QUICK MART = `05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, stage 2 =
+  `06ImEvilPK (Cover)`, stage 3 = `Chainsawz`, stage 4 = `Dreamin`, stage 5 = `Sativa inhale`, stage 6 = `Sativa
+  rollercoaster-rebalanced-`, stage 7 DOMINO FACTORY (last stage) = `12 - C4`; `12 - C4` also plays on the
+  opening, title screen, menu / OPTION / select screens / ranking / how to play / memory card, the ending and the
+  hidden BATTLEFIELD (stage 8). The results screen keeps the song of the stage that just ended (same BGM id, so
+  the track plays on); GAME OVER stops the music. `bgm_start()` sets `CdlModeDA|CdlModeAP` and calls
+  `CdlPlay(track)`; the drive pauses itself at the end of the track (auto pause) and `bgm_tick()` asks the drive
+  (`CdlNop`) every 15 frames: when the play bit is gone the song starts again from the top (a fallback loop on
+  the length in `src/bgm.h` covers drives that never report the play bit). Each CD track starts at the 2 s silent
+  pregap mkpsxiso writes (INDEX 00), so there is a short silence before each song and each repeat. The SOUND
+  MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc
+  data read (the drive can not play CD-DA and read data at once) and the song restarts after the load. The old
+  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. Movies are still not built (PSn00bSDK
   `mdec/strvideo`; sequel plan §6).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
@@ -255,6 +260,7 @@ The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core 
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
 
+Tenth build (28 December 2026, the owner's seven songs): `tools/make_music.py` (new) converts the seven MP3s in the repo root to 44.1 kHz stereo 16-bit WAVs in `build_assets_local/music/` (t2_stage1 .. t7_stage6, t8_c4) and writes `src/bgm.h` (`BGM_N` 10, `BGM_TRACK`, `BGM_SEC`); `iso.xml` drops the `STR` folder and adds seven `<track type="audio">` CD-DA tracks (tracks 2..8); `CMakeLists.txt` checks for the WAVs and lists them as image dependencies instead of the two STR files; `tools/export_assets.py` runs `make_music.py` instead of copying `STR/COMMON.STR` / `STR/STAGE.STR`; `src/main.c`'s music block is now CD-DA (`BGM_TITLE, BGM_MENU, BGM_ST0..BGM_ST7`, no `BGM_RESULT`: the results screen plays the cleared stage's song; `CdlModeDA|CdlModeAP` + `CdlPlay(track)`; loop by polling `CdlNop` every 15 frames for the play bit, with a length loop fallback; `cd_load()` holds/resumes the song around data reads). Host stand-ins: `CdlNop`, `CdlPlay`, `CdlModeDA`, `CdlModeAP`, `host_cd_track`, `host_cd_plays`, `host_cd_nops`, `host_cd_noplay`; host test 453 pass, 0 fail (section 25 rewritten: title = CD track 8, CD-DA + auto-pause mode, menu = track 8, loop when the drive stops, length fallback loop, stages 1/2/6 = tracks 2/3/7, factory = track 8, BATTLEFIELD = track 8, results keep the stage song, GAME OVER stops; section 26: ending = track 8; section 27: attract demo = track 2). Disc `build/mr_domino_2.bin` 210,329,952 B (89,426 sectors: 8 MB data track + 7 CD-DA tracks, 18 min 53 s of audio). Seen in pcsx_rearmed (HLE BIOS) on the shipped image: frame 60 NOTAREAL logo, frame 150 title (`bgm_cur` 0, `CdlNop` 0x82 = drive playing), START on title then START in the opening reaches the menu (shot frame 470) with `bgm_cur` 1 (track 8) and the drive playing; after the 163 s of track 8 the drive stopped and the song restarted from the top (`bgm_t0` 146 -> 9867 at harness frame 11500, so the status loop works in the emulator); the menu key script reached a Quick Mart run (`bgm_cur` 2 = track 2, drive playing, shot frame 1300); the attract demo also plays track 2. Not verified: sound by ear (the harness has no audio out), the songs of stages 2-7 in the emulator, a real CD player / console, the RG DS Plus.
 Ninth build (28 December 2026, AIDOM and the hidden BATTLEFIELD): `tools/make_aidom.py` builds AIDOM's mesh, his own 256x224 4bpp chrome sheet and `anim_6.bin` (`build_assets_local`, exported by `tools/export_assets.py`, stand-ins in `tools/stub_assets.py`); `src/main.c` gains `NCHAR 6`, `charO[5]` loaded from `aidom_bin`, the chrome CLUT at VRAM (768,480) and sheet at (832,256) tpage 29 in `load_vram`, `anim_6_bin` in `load_character_anim`, AIDOM's speed/breath multipliers and select colours, `unlock_check()` (the rank loop now covers only the 7 campaign stages; `unlocked[5] = unlocked[3] && unlocked[4]`), `bonus_open()`, `next_stage_after()` (factory -> BATTLEFIELD card when the bonus is open, else the ending; BATTLEFIELD -> ending), `campaign_done` at the factory, `BGM_ST7` (STAGE channel 1), 6-character ending/staff text; `src/save.h` version 3 (6 unlocked flags, 8 ranks, 8 best scores, checksum at 60) with version 2 load fallback; `stages/stage08.json` + `theme_battlefield()` in `tools/gen_stage_art.py` (35 props, 8 gadget switches + 8 icons, 19-model prop file), `STG8` folder in `iso.xml`, CMakeLists asset lists, regenerated `src/stages.h`, `src/tracks.h`, `editor/stages-data.js`. Host test now 449 pass, 0 fail (section 3: AIDOM stays locked with only the five heroes, wraps in once unlocked; section 13: with the bonus open the factory's clear screen -> BATTLEFIELD card -> bot clears stage 8 (8/8 switches) -> ending; section 17: stage 8 counts/rivals; section 21: AIDOM faster and longer-breathed, new unlock chain; section 23: version 3 round trip incl. unlock[5] and stage 8 rank/best, a version 2 block loads with AIDOM/BATTLEFIELD locked, `save_apply` falls back to stage 1 / Mr. Domino for an illegal save; section 23b: 35 scenery props, all 8 stages' run draws; section 25: BGM_ST7; section 26: bonus closed -> ending from the factory, bonus open -> card then BATTLEFIELD result -> ending, ending tag for 6 characters); editor test 83 pass (`test_domino2_editor.js`: 8 bundled stages, new stage takes T9); `test_domino2.js` 454 pass. Seen in pcsx_rearmed on a TEMPORARY build with everything unlocked and the menu jumping to stage 8 (shipped image is clean: frame 60 NOTAREAL logo, frame 150 title, SELECT CHARACTER shows Miss Domino after LEFT, so AIDOM is locked on a fresh boot): SELECT CHARACTER / NUMBER (back with the 1 pip) / SPEED of AIDOM in chrome, the BATTLEFIELD stage card (`CHARACTER AIDOM`, `NUMBER 1 AND 0`), and Aidom running the bushveld ring (checkered floor, huts, convoy truck, tents, watchtower, 200 dominoes, trick pads, recovery tile). Two rendering bugs were found and fixed on the way: the sheet was packed with its 4bpp nibbles swapped (even/odd texels in each byte) and the quads were mis-mapped on the PSX quad primitive, so the mesh is now emitted as triangles only and the sheet is packed even-texel-low. Not done: the full four-hero unlock -> BATTLEFIELD -> ending flow was not played in the emulator (host harness only); the new music the owner will supply is not in; the RG DS Plus was not tried. `generate_image` was unavailable (tool busy), so AIDOM's art is the procedural sheet from `tools/make_aidom.py` (preview PNGs with `--preview DIR`).
 
 Eighth build (27 December 2026, title attract demo): `src/main.c` gains `attract_tick()` (`attract`, `attract_t`, `ATTRACT_IDLE` 600, `ATTRACT_LEN` 5400) called from `game_frame()` after `read_pad()` (which now stores `pad_real`); the demo overwrites the pad with the lay button while a run plays, ends on ST_RESULT / ST_FAIL / ST_PAUSE / the time limit, and any real pad button goes straight back to the title. `chain_end()` skips the best score, rank and unlock updates while `attract` is on. Host test: 426 pass, 0 fail (section 27: idle title stays put, demo starts on the Quick Mart after 10 s with the stage 1 music, lays dominoes by itself, a button returns to the title with the title music, the time limit returns to the title). Seen in pcsx_rearmed (HLE BIOS), no keys at all: attract starts at game frame 601 (`ST_COUNT`, `bgm_cur` 3), countdown then `ST_RUN` at frame 781; the demo lays a long line (shot at harness 11490: PTS 11914, STAGE 1, dominoes on the Quick Mart floor with chain), fires `BARCODE SCAN!! TRICK HIT! BONUS 500` (12190) and `CART RUN!! CHAIN REACTION! NEXT ROW FALLS COMBO X2 BONUS 1500` (12990), reaches STAGE CLEAR and is back at the title at frame 5912 (`state` 0, `attract` 0, `attract_t` 5096, `bgm_cur` 0, `stage_best[0]` 0, so no `BEST` line from the demo). Not verified: pressing a button during the demo in the emulator (host test only), the RG DS Plus.

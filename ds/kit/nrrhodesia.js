@@ -176,26 +176,46 @@
     function mShovel() {
         const a = [], ents = [], objs = [];
         cliffs(a, 4.5);
-        ground(a, -50, -4.5, 50, 5.5, C.water, 0.12);              // river
-        ground(a, -50, -6.5, 50, -4.5, C.sand, 0.08); ground(a, -50, 5.5, 50, 7.5, C.sand, 0.08);
-        ground(a, -2.6, 7.5, 2.6, 44, C.road, 0.06); ground(a, -2.6, -34, 2.6, -6.5, C.road, 0.06);
-        bridge(a, -2.6, -7, 2.6, 7, 'z', C.steel);
+        // Zambezi river, wide, running east-west across the map
+        ground(a, -56, -6, 56, 6, C.water, 0.12);
+        ground(a, -56, -8, 56, -6, C.sand, 0.08); ground(a, -56, 6, 56, 8, C.sand, 0.08);
+        // north and south approach roads
+        ground(a, -2.6, 8, 2.6, 46, C.road, 0.06); ground(a, -2.6, -46, 2.6, -8, C.road, 0.06);
+        // Tete bridge: stone abutments, steel deck, girder sides, rail track on top
+        bridge(a, -2.6, -8, 2.6, 8, 'z', C.steel);
         a.push(cbox(-3.8, 0, 1.4, 3.0, 0, 3.2, C.darksteel)); a.push(cbox(3.8, 0, 1.4, 3.0, 0, 3.2, C.darksteel));
         a.push(cbox(-3.8, 0, 1.2, 3.0, 3.2, 4.6, C.cliff, C.cliff)); a.push(cbox(3.8, 0, 1.2, 3.0, 3.2, 4.6, C.cliff, C.cliff));
-        hut(a, -12, -15, 5, 5, 2.3, C.mud, C.thatch); hut(a, 10, -17, 5, 5, 2.3, C.mud, C.thatch);
-        hut(a, 0, -29, 6.2, 5.4, 2.6, C.mud, C.thatch); tent(a, -18, -25, 4.6, 4); tent(a, 17, -26, 4.6, 4);
-        watchtower(a, -8, -8); truck(a, 9, -9, true);
-        a.push(cbox(5, -13, 2.4, 2.2, 0, 1.1, C.crate)); a.push(cbox(7.2, -13, 1.6, 1.6, 0, 0.8, C.crate));
-        wall(a, -9, -10, -5, -9.5, 1.1, C.sand); wall(a, 5, -9.5, 12, -10, 1.1, C.sand);
-        for (const [x, z, s] of [[-10, 39, 1.1], [10, 37, 1.1], [-16, 31, 1.2], [16, 28, 1.2], [-9, 23, 1], [12, 17, 1.1], [-18, 13, 1.2], [19, 9, 1.2], [-24, 36, 1.3], [25, 34, 1.3], [-27, 22, 1.2], [28, 18, 1.2], [-26, -14, 1.2], [27, -15, 1.2], [-21, -35, 1.3], [21, -36, 1.3], [-34, -6, 1.2], [35, -7, 1.2]]) tree(a, x, z, s);
-        for (const [x, z] of [[6, 40], [-7, 34], [13, 22], [-12, 16], [-14, 3], [14, 1], [-22, -8], [24, -19], [-6, -24], [8, -30], [-15, -30], [18, -13]]) bush(a, x, z);
-        for (const [x, z, s] of [[-22, 8, 2.0], [23, 4, 2.2], [-31, 14, 1.6], [32, 24, 1.8], [-32, -24, 1.8], [31, -30, 1.6]]) rock(a, x, z, s);
-        ents.push(E(0, 0, 30), E(0, -13, 24), E(0, 13, 19), E(1, -7, -8), E(0, 7, -8), E(0, -12, -19), E(1, 9, -20), E(0, 0, -25), E(2, 13, -14));
-        ents.push(ent(5, 4, 31), ent(6, -4, 29), ent(6, -10, -11), ent(5, -17, -17), ent(6, 5, -21));
-        rail(ents, 0, 42, 0, 6, 12, 0.07);                         // railway line north of the river, beside the spur road
-        rail(ents, 0, 6, 0, -6, 13, 0.45);                         // girder spans laid on the bridge deck
-        rail(ents, 0, -6, 0, -25, 12, 0.07);                       // line running south towards Moatize, ending short of the camp huts
-        train(ents, 0, -10.4, 0, 0, 0.07); train(ents, 0, -16, 0, 0, 0.07); train(ents, 0, -21.4, 0, 1, 0.07);   // armoured train parked south of the bridge
+        // stone piers in the river
+        a.push(cbox(-3.6, -3.0, 1.6, 1.6, 0, 4.0, C.cliff, C.cliff)); a.push(cbox(3.6, -3.0, 1.6, 1.6, 0, 4.0, C.cliff, C.cliff));
+        a.push(cbox(-3.6, 3.0, 1.6, 1.6, 0, 4.0, C.cliff, C.cliff)); a.push(cbox(3.6, 3.0, 1.6, 1.6, 0, 4.0, C.cliff, C.cliff));
+        // south bank: fenced camp with HQ hut, store huts, tents, watchtower, truck and crate yard
+        wall(a, -34, -46, 34, -44, 2.4, C.wood); wall(a, -36, -44, -34, -10, 2.4, C.wood); wall(a, 34, -44, 36, -10, 2.4, C.wood);
+        wall(a, -36, -12, -5, -10, 2.4, C.wood); wall(a, 5, -12, 36, -10, 2.4, C.wood);
+        for (const sx of [-1, 1]) { a.push(cbox(sx * 5.6, -11, 1.0, 1.0, 0, 3.0, C.wood)); a.push(cbox(sx * 5.6, -11, 1.4, 1.4, 3.0, 3.3, C.thatch, C.thatch2)); }
+        hut(a, 0, -30, 7.2, 6.0, 2.8, C.mud, C.thatch);
+        hut(a, -14, -16, 5, 5, 2.3, C.mud, C.thatch); hut(a, 12, -18, 5, 5, 2.3, C.mud, C.thatch);
+        hut(a, -22, -28, 5, 5, 2.3, C.mud, C.thatch); hut(a, 20, -30, 5, 5, 2.3, C.mud, C.thatch);
+        hut(a, -10, -38, 4.6, 4.4, 2.2, C.wood, C.thatch); hut(a, 10, -38, 4.6, 4.4, 2.2, C.wood, C.thatch);
+        tent(a, -24, -22, 4.6, 4); tent(a, 24, -24, 4.6, 4); tent(a, -28, -34, 4.6, 4); tent(a, 28, -34, 4.6, 4);
+        watchtower(a, -10, -10); watchtower(a, 10, -10); watchtower(a, -30, -42); watchtower(a, 30, -42);
+        truck(a, -28, -38, true); truck(a, 26, -12, true);
+        for (const [x, z] of [[6, -16], [8.2, -15.4], [6.4, -17.6], [10.4, -16.6], [-6, -22], [-4, -21.4]]) a.push(cbox(x, z, 1.6, 1.6, 0, 0.9 + (x === 8.2 ? 0.5 : 0), C.crate));
+        wall(a, -11, -13, -6, -12.5, 1.1, C.sand); wall(a, 6, -12.5, 13, -13, 1.1, C.sand);
+        // north bank: light scrub and a small watch post
+        hut(a, -16, 16, 4.6, 4.6, 2.2, C.mud, C.thatch); tent(a, 18, 20, 4.4, 4);
+        watchtower(a, -8, 18); truck(a, 9, 22, true);
+        // armoured train parked on the south approach road
+        rail(ents, 0, 44, 0, 8, 12, 0.07);
+        rail(ents, 0, 8, 0, -8, 13, 0.45);
+        rail(ents, 0, -8, 0, -25, 12, 0.07);
+        train(ents, 0, -14, 0, 0, 0.07); train(ents, 0, -20, 0, 0, 0.07); train(ents, 0, -26, 0, 1, 0.07);
+        // vegetation and rocks on both banks
+        for (const [x, z, s] of [[-12, 40, 1.1], [12, 38, 1.1], [-18, 32, 1.2], [18, 29, 1.2], [-9, 24, 1], [12, 18, 1.1], [-20, 14, 1.2], [20, 10, 1.2], [-26, 37, 1.3], [27, 35, 1.3], [-28, 23, 1.2], [29, 19, 1.2], [-26, -16, 1.2], [27, -17, 1.2], [-22, -36, 1.3], [22, -37, 1.3], [-34, -8, 1.2], [35, -9, 1.2], [-38, 20, 1.2], [38, 18, 1.2]]) tree(a, x, z, s);
+        for (const [x, z] of [[6, 41], [-7, 35], [13, 23], [-12, 17], [-14, 4], [14, 2], [-22, -9], [24, -20], [-6, -25], [8, -31], [-15, -31], [18, -14], [6, 12], [-7, 8]]) bush(a, x, z);
+        for (const [x, z, s] of [[-22, 9, 2.0], [23, 5, 2.2], [-31, 15, 1.6], [32, 25, 1.8], [-32, -25, 1.8], [31, -31, 1.6], [-38, 12, 1.8], [38, 10, 1.8]]) rock(a, x, z, s);
+        ents.push(E(0, 0, 32), E(0, -13, 26), E(0, 13, 21), E(1, -6, -6), E(0, 6, -6), E(0, -12, -19), E(1, 9, -20), E(0, -4, -24), E(2, 13, -14));
+        ents.push(E(0, -24, -34), E(0, 24, -34), E(1, -30, -42), E(0, 30, -42), E(0, -20, 12), E(2, 20, 12));
+        ents.push(ent(5, 4, 33), ent(6, -4, 31), ent(6, -14, -13), ent(5, -17, -17), ent(6, 5, -21), ent(5, -20, 10), ent(6, 12, 16));
         objs.push(obj(1, -1.9, 0, 4, 'PLACE CHARGE ON WEST PIER', 20, 9), obj(1, 1.9, 0, 4, 'PLACE CHARGE ON EAST PIER', 20, 9), obj(1, 0, 0, 4, 'CUT THE CENTRE SPAN', 16, 15), obj(4, 0, 44, 5, 'EXFIL TO THE DROP ZONE'));
         return { art: 2, code: 'OP SHOVEL', name: 'THE BRIDGE', place: 'TETE, MOZAMBIQUE', date: 'DECEMBER 1978', type: 1, wp: [0, 1], airstrikes: 1, stealth: false, sky: rgb(128, 150, 178), ground: rgb(142, 124, 88), spawn: { x: 0, z: 44, yaw: 0 }, ex: { x: 0, z: 44 }, brief: 'A demolition team near Tete must cut the railway bridge. Fight the guards and place three charges on the span.', note: 'Op Shovel, Dec 1978: about 20 SAS paratroopers demolished a Moatize-Beira railway bridge in Mozambique.', boxes: a, ents, objs };
     }

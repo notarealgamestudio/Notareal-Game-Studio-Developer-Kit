@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - WP-7.199: OP SHOVEL rebuilt as a bespoke 3D place (Tete bridge)
+
+Owner: continue working on the other missions after mission 1 was approved.
+
+- **Data `ds/kit/nrrhodesia.js` (`mShovel`):** rewrote OP SHOVEL from the shared generic `opCamp` layout into a bespoke map for the Tete bridge raid: wide Zambezi river, stone abutments and piers, steel girder bridge with rail on top, fenced south-bank camp (HQ hut, store huts, tents, two watchtowers, truck, crate yard, sandbag wall), north-bank watch post, armoured train on the south approach, vegetation and rocks on both banks. Enemies and pickups moved into open ground and the south rail shortened so it stops short of the camp; validation now reports zero warnings.
+- **ROM rebuilt:** campaign ROM 1,408,624 B, md5 `7aa73c900e822d093c4571bc8e61566a`, both copies equal, NRVerify true; user zip refreshed (860,945 B).
+- **Checks:** test_rhodesia 43, test_build_stamp 14, test_kit 50, test_world3d 71, test_tasks 36, test_knowledge 41 (0 failed). Emulator (DeSmuME): shipping ROM boots and runs (frames 70/400 captured).
+- **NOT VERIFIED:** real RG DS Plus hardware, full playthrough, the OP SHOVEL map in play (only the boot/title frames were captured this pass). The other 13 missions (OP DINGO through OP WINTER) still use the shared `opCamp` layout and are not yet bespoke.
+
 ## 2026-12-28 - Freebuff - WP-7.198: boot cinematic intro leading to a title screen that shows the title
 
 Owner request: make sure there is a cinematic cutscene intro that leads to the title screen, with the title actually on the screen rather than just a random picture of two soldiers; keep historical accuracy (soldiers, flags, patches) and a look/layout like the inspiration ROMs.

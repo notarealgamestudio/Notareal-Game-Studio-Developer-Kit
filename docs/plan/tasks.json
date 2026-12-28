@@ -4750,6 +4750,18 @@
       "notes": "Done. main.c: 5 soldier palettes: 0 ZANLA militia (Mozambique, olive-green cotton, bush hat), 1 ZANLA gunner (brown-khaki cotton, soft cap with peak), 2 ZIPRA marksman (Zambia, light khaki, bush hat), 3 ZIPRA commander (brown-khaki, cap, cross strap), 4 C Squadron SAS (white/fair skin RGB15(30,23,19), olive-green jungle fatigues, khaki/olive bush hat, webbing, boots). Two 64x64 face wraps: faceTex fair white SAS, faceTexAf dark African fighter (base RGB15(14,9,6)); sm_head(y0, tex); SPal cap/afr; sdl[5][2][SMP_N]; cap geometry with peak; enemies pick type 0..3 (fallback 2), friendly sentries draw sdl[4]. Emulator screenshots: 70/72 close LZ sentry (white face, olive kit, bush hat, webbing, boots), 71/73 four enemy types at LZ (dark skin; ZANLA olive/bush hat and brown-khaki/cap; ZIPRA light khaki/bush hat and brown-khaki/cap), 74 shipping LZ sentry. Screens 70-74. Campaign ROM 1,407,600 B md5 209d8c1289454a8083547bee44645416, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Limits: shared low-poly mesh; only palette, headgear, face wrap differ; no shoulder insignia on 3D grunts; shared box rifle; 2D enemy billboards unused in 3D play. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions untouched."
     },
     {
+      "id": "WP-7.199",
+      "area": "Battle for Rhodesia: OP SHOVEL rebuilt as a bespoke 3D place (Tete bridge, river, armoured train, fenced south-bank camp)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "OP SHOVEL used the shared generic opCamp layout and did not read as the Tete bridge raid it is named for.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. nrrhodesia.js mShovel() rewritten as a bespoke map: wide Zambezi river, stone abutments and piers, steel girder bridge with rail on top, fenced south-bank camp (HQ hut, store huts, tents, two watchtowers, truck, crate yard, sandbag wall), north-bank watch post, armoured train on the south approach, vegetation and rocks on both banks, enemies and pickups placed in open ground. Validation warnings cleared (0). ROM rebuilt 1,408,624 B, verify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real hardware, full playthrough, other 13 missions still use the shared opCamp layout."
+    },
+    {
       "id": "WP-7.198",
       "area": "Battle for Rhodesia: boot cinematic intro leading to a title screen that shows the title",
       "consoles": [

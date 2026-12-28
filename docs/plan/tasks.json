@@ -4796,6 +4796,26 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. Kit (nrrhodesia.js): new solid() collision-only box, PT prop types (0 tree, 1 hut, 2 tent, 3 rock, 4 tower, 5 truck, 6 bush), prop()/pyaw(); hut/tent/tree/bush/rock/watchtower/truck emit collision boxes plus props; new RPRP pack (per mission u16 count + 8-byte records t/yaw/x/z/s); build adds the RPRP section and validates at most 170 props per mission; OP NEUTRON gains bushes and 4 framing trees. Art (build_rhodesia_art.py): the 7 tileable textures are now 128x128 8bpp 256-colour. Engine (main.c): parses RPRP, builds 7 model display lists once at boot (acacia tree, round thatch hut, A-frame tent, boulder, watchtower, truck, bush) and draws props with per-instance transform and culling; billboard trees removed; ground and box UVs doubled; ridge colours lightened and fog offset raised to 72 to fix the black horizon sails; rock colours darkened. Bottom screen: new 5x7 pixel font f5/fw5/f5c (6 px advance, 1 px shadow) replaces the 3x5 sfont across the campaign UI; ST_INTRO is now a briefing panel with header, live tactical map, typed radio call with signal meter, targets/hostiles/difficulty stat tiles, blinking DEPLOY button with fill bar and footer; title brief wraps to 3 lines; archive disclaimer re-wrapped; play HUD labels and numbers fit their panels. Emulator (DeSmuME): title, load, briefing, end card, play HUD checked at frames 900/1080/1230/1300/1400/1500/2300/2400/3000; trees, huts, termite mounds and red earth visible in play; horizon clean. Campaign ROM 1,420,912 B, block 1,011,840 of 1,048,576 B used, NRVerify true. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions played, menu audio."
+    },
+    {
+      "id": "MS-9",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis phonk sound pass - 808 cowbell hooks, hat rolls, 808 slides, tape grit, 16-bar tracks and a phonk starter project in the Crypt Studio",
+      "start_from": [
+        "ds/engine/northmemphis/source/phonk.c",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/engine/northmemphis/source/icw.h"
+      ],
+      "deliverable": "North Memphis ROM with a rewritten phonk soundtrack (pitched 808 cowbell hooks, 32nd/triplet hat rolls, 808 bass slides, tape-coloured drums, 16-bar drop/break arrangement per district) and a phonk starter project in the Crypt Studio; verified in headless DeSmuME; docs/tasks/knowledge updated",
+      "done_when": "each district and the title play an original phonk track with a pitched 808 cowbell hook, hat rolls, 808 slides and tape grit in a 16-bar arrangement; the Crypt Studio starter project plays phonk; the ROM is rebuilt and seen running in headless DeSmuME; tests pass; docs updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-7"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Owner: \"continue on development and we are going to have to do better than that music wise to stay true to the Memphis phonk sound\". Working: rewrite phonk.c around a 16-bar arrangement with pitched 808 cowbell melodies, 32nd/triplet hi-hat rolls, 808 bass slides (pitch glide), tape-coloured drum copies and drop/break sections; make the Crypt Studio starter project a phonk track (cowbell melody, rolls, 808 slides, tape colour) that also feeds the street radio."
     }
   ]
 }

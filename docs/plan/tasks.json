@@ -4696,10 +4696,10 @@
         "ds"
       ],
       "symptom": "Owner handheld test of WP-7.192: frame rate is terrible and unplayable; soldiers, trees and gun look like Minecraft boxes, while existing engines (stevie3d and others) already look far better and run better.",
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
-      "updated": "2026-12-27",
-      "notes": "Claimed. Plan: cut the DS vertex and polygon count under the 60 fps budget (visible-face box drawing, shorter draw distance with hardware fog, forward-shifted single-pass ground, LOD soldiers, fewer/fogged props); stop redrawing the whole bottom screen every frame; replace the box gun with the pre-rendered viewmodel already in RSPR; port stevie3d low-poly cel-shaded characters (hardware lights, toon table, face card, fixed-point prebuilt meshes); alpha-billboard acacia trees. Measure console frame pacing in the emulator with a vblank counter."
+      "updated": "2026-12-28",
+      "notes": "Done. Owner rejected the stevie3d look and pointed at ICW (ds/engine/northmemphis) and Tony Soprano Pro Skater (ds/engine/skate3d); REFERENCE_DIVE.md section 10 records that dive. Engine main.c now uses the ICW/skate3d method: packed display-list recorder with pools and glCallList replay, hardware transforms (glPushMatrix/glTranslatef/glRotate/glScale/gluLookAt, FOV 48), hardware lighting (2 lights, glMaterialf spec/emission, per-vertex DIFAMB with 0x80008000 fix, packed normals), GL_OUTLINE pass, lathed smooth-shaded soldiers with 64x64 face wrap and bush hat (2 LODs, culled), world in chunks (far skirt, 16 ground chunks, 64 building cells, ridge, rocks) culled per frame, HUD fast paths and trig removal, HUD DMA only when changed. vramSetBankB(VRAM_B_TEXTURE) fixes white art screens (VRAM_A overflow). Emulator: FPS readout 53-56 in mission 1 combat (was about 28), body fits one vblank, HUD redraw every 12 frames (~8k ticks) causes the remaining dips. Screens 53-55. Campaign ROM 1,397,360 B md5 b931ddfae0277c6e9d1da6ac67faaadb, both copies equal, NRVerify true. NOT VERIFIED: real hardware FPS/feel, sound, touch, other 14 missions untouched."
     }
   ]
 }

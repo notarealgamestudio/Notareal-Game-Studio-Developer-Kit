@@ -1,3 +1,16 @@
+## 2026-12-28 - Freebuff - WP-7.193: ICW / Tony Soprano Pro Skater renderer for C Squadron mission 1
+
+Owner: the stevie3d-style build still looked bad and barely ran; the inspiration ROMs are ICW (northmemphis) and Tony Soprano Pro Skater (skate3d). Re-read both engines' render code and captures (REFERENCE_DIVE.md section 10) and rebuilt the C Squadron renderer on their method instead of stevie3d.
+
+- **Display lists:** added a packed GPU command recorder (`rec_begin/rec_end`, `RV/RT/RC/RN/RDifAmb/RB`, pools) like ICW's `g_rec`; world and soldiers are recorded once per mission and replayed with `glCallList`. `DIFAMB` must be `0x80008000 | dif | (amb << 16)` on DS; ICW's bare macro value segfaulted DeSmuME's lighting stage.
+- **Soldiers:** ICW-style lathed smooth-shaded parts with hardware normals and lighting (two lights copied from ICW `lights_on()`, specular/emission), 64x64 face wrap, bush hat, gear palettes, near/far LOD, frustum and 34 m culling, dark `GL_OUTLINE` silhouette pass.
+- **World:** far skirt, 16 ground chunks, 64 building cells, ridge and rocks in display lists, only chunks within 56 m and cells within 38 m called each frame; camera `gluLookAt`, FOV 48.
+- **HUD:** fast-path glyph writes, precomputed circle table for mapclip/disc, trig removed from radar sweep/arrow/reload arc, HUD DMA only when dirty.
+- **Art screens fixed:** title/loading/debrief were white because the 64 KB 256x192 art texture overflowed VRAM_A alongside shot/ground textures; `vramSetBankB(VRAM_B_TEXTURE)` fixed it (screen 53).
+- **Verified in the emulator only:** campaign ROM runs; loading card with art, intro, play, firing, enemy soldier (lit/outlined), kill, HUD and FPS readout all show (screens 53-55). Holding SELECT in mission 1 combat shows 53-56 FPS (was about 28); body fits one vblank, the 12-frame HUD redraw (~8 k ticks) causes the remaining dips.
+- **NOT VERIFIED:** real DS hardware FPS/feel, sound, touch, other 14 missions (untouched).
+- **Checks:** campaign ROM 1,397,360 B md5 b931ddfae0277c6e9d1da6ac67faaadb, both copies equal, NRVerify true; tests test_rhodesia, test_build_stamp, test_kit, test_world3d, test_tasks, test_knowledge.
+
 ## 2026-12-27 - Freebuff - WP-7.192: reference play test, one mission rebuilt as a real 3D place, 3D soldiers and 3D gun
 
 Owner: the first build was unplayable, not really 3D, characters did not move, looked nothing like C.O.R.E. and CoD MW3: Defiance DS. Instruction: play both linked ROMs and write down how they play, look and control; rebuild ONE mission properly (real 3D places, animated 3D soldiers, a proper gun, the same controls) and show it before touching the rest; drop the side features for now.

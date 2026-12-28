@@ -240,3 +240,32 @@ Both linked ROMs were downloaded again (C.O.R.E. "CREEHG", 64 MiB; Call of Duty:
 - **Side features are off for now:** the comic briefing is skipped, the archive button and X/B archive open are removed, quick-time prompts and air-strike calling are disabled, and mission 1 has no vehicles or rail.
 - **Sound:** master volume 70, blips quieter, no hit blip.
 - Not verified: frame rate on hardware, sound heard, C.O.R.E. gameplay this session, touch buttons in the harness.
+
+## 10. ICW and Tony Soprano Pro Skater renderer dive (WP-7.193)
+
+Owner direction after WP-7.192: the look and feel must come from the two good DS 3D engines in the repo, **ICW** (`ds/engine/northmemphis`) and **Tony Soprano Pro Skater** (`ds/engine/skate3d`), not from stevie3d. Their source and captures were read again (`ds/artifacts/icw_wrestling/screens/04_in_ring.png`, `docs/games/img/tony_soprano_pro_skater_glorified_crew_900.png`).
+
+### What ICW and Tony Soprano Pro Skater actually do
+
+- **Display-list recorder:** geometry is recorded once into a packed GPU command list (command + data words in a RAM pool, `g_rec[0] = length - 1`, then commands) and replayed every frame with `glCallList`. The ARM9 only pushes matrices and calls a handful of lists; the DS geometry engine does transforms and lighting.
+- **Command opcodes used (ICW `icw.h`):** `0x20` vertex colour, `0x21` normal, `0x22` texcoord, `0x23` vertex, `0x29` poly format, `0x2A` tex param, `0x2B` palette base, `0x30` diffuse/ambient, `0x40`/`0x41` begin/end primitive.
+- **Hardware transforms:** `glPushMatrix` / `glTranslatef` / `glRotateY` / `glRotateX` / `glScalef` for the model, `gluLookAt` for the camera, FOV about 48.
+- **Hardware lighting:** two lights enabled with `glLight` (`lights_on()` values copied from ICW), `glMaterialf` specular/emission, per-vertex `DIFAMB` (packed diffuse + ambient) and packed normals (`NORMAL_PACK`). Lathed smooth-shaded body parts (legs, torso, arms, head) with a 64x64 face-wrap texture; bush hat as a lathed brim and crown.
+- **Outline:** `GL_OUTLINE` dark silhouette edges around the lit soldier lists (outline colours set with `glSetOutlineColor`), enabled only for the soldier pass while the world, gun and HUD are drawn with calculated colours.
+- **World:** static world split into display-list chunks (ground chunks, building cells, ridge, rocks) and culled per frame so the GPU only gets nearby lists.
+
+### What was changed in our engine (`ds/engine/world3d/source/main.c`)
+
+- Added a display-list recorder (`rec_begin/rec_end`, `RV/RT/RC/RN/RFmt/RDifAmb/RB/RBegin/REnd`), pools (`rhod_pool`, `sd_pool`), `lights_on()`, `gluLookAt` camera, FOV 48 (minus 8 when aiming down sights).
+- `DIFAMB` on DS needs `0x80008000 | dif | (amb << 16)` (bit 15 set diffuse, bit 31 set ambient). The literal ICW `dif | (amb << 16)` value made DeSmuME segfault in the lighting stage.
+- Soldiers rebuilt ICW-style: lathed smooth-shaded parts with hardware normals, 64x64 face wrap, bush hat, two LODs (near SEG 8 / far SEG 4), per-type gear palettes, recorded into display lists, hardware lit and outlined; frustum and 34 m distance culling; hip swing and muzzle flash billboards kept.
+- World recorded into chunks once per mission: far skirt, 16 ground chunks (5x5 tiles), 64 building cells (16 m), ridge, rocks; per frame only ground chunks within 56 m (not far behind) and building cells within 38 m are called.
+- HUD: fast-path pointer writes in `text()`/`sfont()`, precomputed circle clip table for `mapclip`/`disc`, trig calls removed from the radar sweep, player arrow and reload icon (table lookup), bottom-screen DMA only when the HUD changed.
+- Fixed white title/loading/debrief top screen: the 256x192 8bpp art texture (64 KB) plus the shot and ground textures filled the 128 KB VRAM_A texture bank. `vramSetBankB(VRAM_B_TEXTURE)` gives the art a second texture bank; art screens now show (screen 53).
+- FPS readout kept in the engine for diagnostics: hold SELECT in play to see `FPS nn` bottom-left.
+
+### Emulator measurements (DeSmuME harness, not hardware)
+
+- 900-frame mission-1 combat run with SELECT held: frames per second readout 53-56 (earlier stevie3d-era build read about 28).
+- Timer-tick split per frame (523657 Hz timer, 8738 ticks = one vblank): logic about 3.4-4.0 k ticks, render about 3.3-4.1 k ticks (body about 7.4 k, fits one vblank), HUD software redraw about 8 k ticks every 12 frames, which makes every 12th frame take two vblanks.
+- World, soldiers, gun sprite viewmodel, HUD and menu art all render; screens 53-55 added.

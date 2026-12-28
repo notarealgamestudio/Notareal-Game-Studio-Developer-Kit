@@ -62,3 +62,10 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 50_camp_gate_soldier_gun.png: first-person view at the camp gate: textured wall and gate posts, watchtower, a 3D soldier in olive in front, the 3D box rifle in both hands at lower right.
 - 51_firing_muzzle_flash.png: firing at the guard: muzzle flash at the barrel tip, ammo count drops, the soldier is hit.
 - 52_enemy_fire_hit_vignette.png: after walking into the camp, the guard fires back: red hit vignette at the screen edges, HP down to 94.
+
+## Added with WP-7.193 (ICW / Tony Soprano Pro Skater look and frame rate)
+
+- 53_loading_op_neutron_art.png: campaign loading card with the pre-rendered OP NEUTRON art on the top screen (white top screen fixed by giving textures a second VRAM bank).
+- 54_play_icw_soldier_enemy.png: play state with the new hardware-lit, outlined lathed soldier (bush hat, olive tunic, rifle) standing by the perimeter wall, textured display-list ground and buildings, RSPR rifle viewmodel.
+- 55_play_icw_fps56.png: play state after a kill, SELECT held: the engine FPS readout shows 56 bottom-left in the emulator.
+

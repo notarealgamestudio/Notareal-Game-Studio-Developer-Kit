@@ -367,7 +367,7 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, cell=200, chunk=8):
             for iz in range(bz, min(bz + chunk, nz)):
                 for ix in range(bx, min(bx + chunk, nx)):
                     X = x0 + ix * cell; Z = z0 + iz * cell
-                    s = accent if ((ix * 3 + iz * 5) % 13 == 0) else tile
+                    s = tile
                     m.face([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], s)
             models.append(m)
     # kerb walls: 400-unit tiled faces, 140 high, 50 thick

@@ -83,7 +83,7 @@ static void step(unsigned short held, int n) { pad_hold(held); while (n-- > 0) g
 static void press(unsigned short b) { step(b, 2); step(0, 2); }
 
 /* back to a fresh title screen, then walk the front end the way a player does: title -> menu -> START ->
- * SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> stage card -> 3-2-1. */
+ * SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> stage card -> run. */
 static void to_title(void) { reset_level(); state = ST_TITLE; timer = 0; step(0, 2); }
 static void to_menu(void) { to_title(); press(PAD_START); if (state == ST_INTRO) press(PAD_START); }
 static void to_select(void) { to_menu(); press(PAD_START); }
@@ -97,8 +97,7 @@ static void begin(int ch, int spd) {
     press(PAD_START);                                  /* number -> speed */
     if (speed_sel != spd) press(PAD_RIGHT);
     press(PAD_START);                                  /* speed -> stage card */
-    press(PAD_START);                                  /* stage card -> countdown */
-    step(0, 190);
+    press(PAD_START);                                  /* stage card -> run at once */
 }
 /* another stage's data in the same run (stage 2 carries all five tile kinds; stage 1's tiles are its decoded original ones) */
 static void stage_data(int n) { load_stage(n); reset_level(); }
@@ -367,7 +366,7 @@ int main(int argc, char **argv) {
 
     /* ---- 5. SELECT SPEED and the stage card ---- */
     begin(0, 0);
-    chk(state == ST_RUN && speed_sel == 0, "the SLOW selection reaches the run through the stage card and 3-2-1");
+    chk(state == ST_RUN && speed_sel == 0, "the SLOW selection reaches the run through the stage card at once");
     chk(supply == 90, "stage 1 starts with the library's planned 90 dominoes");
     chk(ndom == 0 && chain_on == 0 && cleared == 0, "a fresh run has no dominoes laid and the chain idle");
     chk(stam >= STAM_MAX - 30, "stamina starts full and starts draining as Dom runs");
@@ -459,7 +458,6 @@ int main(int argc, char **argv) {
     chk(state == ST_CARD && stage == 0, "START on GAME OVER opens the stage card for another try");
     chk(continues == 4, "the retry spends one of the five continues");
     press(PAD_START);
-    step(0, 190);
     chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
     press(PAD_START);
     press(PAD_SELECT);
@@ -584,9 +582,8 @@ int main(int argc, char **argv) {
                 chk(total == t2, "the stage score is kept in the running total");
                 chk(strcmp(STAGES[stage].name, TITLE[s]) == 0, "the stage card shows the next new stage's title");
                 press(PAD_START);
-                chk(state == ST_COUNT, "the stage card starts the countdown");
-                step(0, 190);
-                chk(state == ST_RUN && supply == SUP[s], "the stage starts its run with the planned supply");
+                chk(state == ST_RUN, "the stage card starts the run at once, with no countdown");
+                chk(supply == SUP[s], "the stage starts its run with the planned supply");
             }
             if (s < 6) {
                 f = 0;
@@ -782,8 +779,7 @@ int main(int argc, char **argv) {
         chk(se_song == SE_CLEAR, "the stage clear jingle is playing on the results screen");
         k0 = host_spu_keyon_n;
         begin(0, 0);
-        step(0, 120);
-        chk(host_spu_keyon_n > k0, "the 3-2-1 countdown ticks and the go sound key voices");
+        chk(host_spu_keyon_n > k0 && se_song == SE_GO, "the stage card's go sound keys a voice");
     }
 
     /* ---- 17. new stage trick counts, names and the planned rank ladder ---- */
@@ -1121,9 +1117,9 @@ int main(int argc, char **argv) {
         step(0, ATTRACT_IDLE - 5);
         chk(!attract && state == ST_TITLE, "the title stays on the title until its idle time is up");
         step(0, 12);
-        chk(attract && state == ST_COUNT && stage == 0, "an untouched title starts the attract demo on the Quick Mart after its idle time");
+        chk(attract && state == ST_RUN && stage == 0, "an untouched title starts the attract demo on the Quick Mart after its idle time");
         chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "the attract demo plays the stage 1 music (STAGE channel 0)");
-        step(0, 180 + 300);
+        step(0, 300);
         chk(attract && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && ndom > 1, "the demo plays a real run and lays dominoes by itself");
         press(PAD_START);
         chk(!attract && state == ST_TITLE, "any pad button leaves the attract demo and returns to the title");

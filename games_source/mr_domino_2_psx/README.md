@@ -52,7 +52,7 @@ what is built and what is still open).
 - SELECT CHARACTER: the five real 3D characters (own meshes and DMN animation files), front view on the mat.
   Only Mr. and Miss Domino start unlocked; LEFT/RIGHT skip the locked three.
 - SELECT NUMBER (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9), SELECT SPEED (SLOW / FAST), stage card,
-  3-2-1, run.
+  then the run starts at once with the original's READY cue (no 3-2-1 countdown).
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN speed; a face
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
@@ -73,8 +73,8 @@ what is built and what is still open).
   (`fx` in the stage JSON: hop, topple, spin, slide, burst, rise or swing) with a flash ring, a fan of sparks and
   a reaction trail along the course; from frame 112 it cuts to the next standing domino on a marked spot (next
   flashing switch pad or hint tile) and that whole row leans over. At the end (or START skip) the row drops, the
-  skipped dominoes topple, the chain jumps there and the next trick fires in the same chain. HUD: trick name,
-  COMBO Xn, bonus, CHAIN REACTION TO <next trick>!; combos pay 500, 1000, 1500... So one domino on each main
+  skipped dominoes topple, the chain jumps there and the next trick fires in the same chain (combos pay 500,
+  1000, 1500...). The cutscene shows the stage only, with no text banners, as in the original. So one domino on each main
   flashing pad and one lap bump clears a part in one go (host test 13c covers all 9 parts; the Toy Store's
   optional branch SPINNING TOP is still chained on the first lap by the bot run).
 - Scoring and ranks from the ROM: speed points, chain gauge points, trick bonus, clear bonus 2000 less 10 a
@@ -95,7 +95,12 @@ what is built and what is still open).
   the domino bump), plus the decoded JUMP, DROP and DRAIN tile kinds. Each new stage carries 8 planned tiles
   (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
-  title). HUD: PTS, DOM, STAGE, trick lamps, domino power gauge.
+  title). HUD, as in the original, icons and numbers only: round trick lamps top left (one per switch; gold =
+  required fired, green = optional fired, orange = a domino arms it, grey = open) with the domino power gauge pole
+  under the first lamp (fills and changes colour as the dominoes fall in one run); the pink score with the small
+  word `points` top right; the domino piece counter (domino tile, triangle, pieces left) bottom right. `READY`
+  flashes at the start of a run and `HURRY UP` when stamina is low. No message banners in play, in trick cutscenes
+  or on tiles.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
   D-M-?0 +20% speed and slower breath drain. Unlocks as in the original: Bruce for beating the game, Pierre for
   County on all seven stages + beating it, D-M-?0 for U.S. on all seven + beating it.

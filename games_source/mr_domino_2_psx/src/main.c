@@ -417,7 +417,7 @@ typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route, hi
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_COUNT, ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING };
+       ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
 #define CONTINUES_NEW 5          /* the original's PAUSE screen shows RESTART X5 */
@@ -463,8 +463,6 @@ static int placing(int s) {
 }
 static int ps16, plat, py, pyaw, pframe, ptick;
 #define PS (ps16 >> 4)
-static char msg[40]; static int msg_t;
-static void say(const char *s, int t) { strncpy(msg, s, 39); msg[39] = 0; msg_t = t; }
 
 /* ---------------------------------------------------------------- memory card (one 8 KB block file) and the menu rows
  * The card is read and written through its own 128-byte sectors so the same code runs on the console's BIOS card
@@ -699,7 +697,7 @@ static int bgm_want(void) {
     case ST_TITLE: case ST_INTRO: case ST_ENDING: return BGM_TITLE;
     case ST_RESULT: return BGM_RESULT;
     case ST_FAIL: return BGM_NONE;                  /* the music stops when GAME OVER comes up */
-    case ST_CARD: case ST_COUNT: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
+    case ST_CARD: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
     default: return BGM_MENU;                       /* menu, OPTION, ranking, how to play, select screens, card, memory card, sound */
     }
 }
@@ -815,7 +813,7 @@ static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
     stam = STAM_MAX; stam_acc = 0;
-    score = 0; tricks = 0; msg_t = 0; fail_reason = 0; pause_i = 0;
+    score = 0; tricks = 0; fail_reason = 0; pause_i = 0;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
@@ -879,7 +877,7 @@ static void chain_end(void) {
         if (part + 1 < STAGES[stage].nparts) {  /* a multi-part stage goes on to its next part at once */
             part++;
             start_part();
-            state = ST_RUN; timer = 0; say("PART CLEAR! ON TO THE NEXT ONE", 120); se_play(SE_CLEAR);
+            state = ST_RUN; timer = 0; se_play(SE_CLEAR);
         } else {
             if (!attract) {                     /* the attract demo does not touch best scores, ranks or unlocks */
                 if (score > stage_best[stage]) stage_best[stage] = score;
@@ -889,7 +887,7 @@ static void chain_end(void) {
                 if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
                 if (stage == NSTAGE - 1) { campaign_done = 1; unlock_check(); }
             }
-            state = ST_RESULT; timer = 0; say("STAGE CLEAR!", 120); se_play(SE_CLEAR);
+            state = ST_RESULT; timer = 0; se_play(SE_CLEAR);
         }
     } else { state = ST_RUN; timer = 0; }
 }
@@ -937,7 +935,6 @@ static void cut_finish(void) {
         }
         knock_between(cut_from, cut_link);
         chain_i = cut_link;
-        say("CHAIN REACTION! NEXT ROW FALLS", 100);
     }
     cut_link = -1;
     state = ST_CHAIN; timer = 0;
@@ -975,8 +972,8 @@ static void update_chain(void) {
                     /* a gap stops the chain - unless a marked domino (a flashing switch pad or a hint tile) is
                      * still standing ahead: the reaction carries the chain across to it */
                     int link = chain_link(chain_i);
-                    if (link >= 0) { knock_between(chain_i, link); chain_i = link; say("HINT! THE CHAIN LINKS ON", 90); }
-                    else { done = 1; say("GAP! THE CHAIN STOPS", 90); }
+                    if (link >= 0) { knock_between(chain_i, link); chain_i = link; }
+                    else done = 1;
                 } else chain_i++;
             } else done = 1;
         }
@@ -1011,7 +1008,6 @@ static void start_tile_fx(int i, int ps, int lat0) {
     } else {                                    /* kind 8: 20 frames to the centre, then 60 frames climb 400 */
         fx_l0 = lat0; fx_l1 = t->to_lat; fx_y0 = py;
         fx_t = 0; tilefx = 3;
-        say("SEWER EXIT!", 60);
     }
 }
 static void update_tile_fx(void) {
@@ -1049,7 +1045,7 @@ static void update_tile_fx(void) {
         } else {
             tilefx = 0; plat = fx_l1; py = fx_y0 + DRAIN_LIFT;
             if (part + 1 < STAGES[stage].nparts) {
-                part++; start_part(); state = ST_RUN; timer = 0; say("UP TO THE STREET!", 120); se_play(SE_CLEAR);
+                part++; start_part(); state = ST_RUN; timer = 0; se_play(SE_CLEAR);
             }
         }
     }
@@ -1077,7 +1073,6 @@ static void update_run(void) {
             if (df <= adv) {
                 int over = adv - df; if (over > b->len) over = b->len;
                 route = k + 1; fork_us = PS - over;
-                say("ALTERNATE ROUTE!", 60);
                 break;
             }
         }
@@ -1112,7 +1107,7 @@ static void update_run(void) {
         }
         { int os = wrap_r(0, (obs_pos14 + 7) / 14), dl = plat - od->lat, ds = sdiff_r(0, ps, os);
           if (ds > -OBS_HIT && ds < OBS_HIT && dl > -OBS_HIT && dl < OBS_HIT) {
-              reel_t = REEL_LEN; say("INTRUDER! DOM STUMBLED", 60); se_play(SE_BUMP);
+              reel_t = REEL_LEN; se_play(SE_BUMP);
           } }
     }
     /* running fast earns points, slowing down loses them */
@@ -1126,7 +1121,6 @@ static void update_run(void) {
         if (ndom) { track_pos(ps, rail_lat(plat), &lx, &lz, &la); int dx = lx - dom[ndom - 1].x, dz = lz - dom[ndom - 1].z;
                     place = dx * dx + dz * dz >= SPACING * SPACING && PS > dom[ndom - 1].us; }
         if (place) place_domino();
-        if (supply <= 0 && (frame_no & 31) == 0) say("OUT OF DOMINOES!", 40);
     }
     if (++ptick >= 3) { ptick = 0; pframe++; }
     /* floor tiles */
@@ -1136,16 +1130,15 @@ static void update_run(void) {
         int ds = sdiff_r(route, ps, tiles[i].s), dl = plat - tiles[i].lat;
         if (ds <= -TILE_LONG || ds >= TILE_LONG || dl <= -TILE_SIDE || dl >= TILE_SIDE) continue;
         switch (tiles[i].kind) {
-        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = STAM_MAX; stam_acc = 0; say("STAMINA FULL!", 60); } break;
+        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = STAM_MAX; stam_acc = 0; } break;
         case TK_RESET: if (reset_cool == 0) {
             ndom = 0; chain_len = 0; tricks = 0; req_done = 0; cleared = 0; reset_cool = 90;
             for (int g = 0; g < cp->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
-            say("RESET! LINE AND TRICKS CLEARED", 90);
         } break;
-        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; say("SPEED UP!", 40); } break;
-        case TK_DECEL: if (slow_t == 0 && fast_t == 0) { slow_t = TILE_TIME; say("SLOW DOWN!", 40); } break;
-        case TK_DRAG: on_drag = 1; if (!drag_hold) { drag_t = DRAG_TIME; say("DRAGGED!", 40); } break;
-        case TK_STALL: if (stall_cool == 0) { stall_t = STALL_TIME; stall_cool = STALL_TIME + STALL_COOL; say("STOPPED!", 40); } break;
+        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) fast_t = TILE_TIME; break;
+        case TK_DECEL: if (slow_t == 0 && fast_t == 0) slow_t = TILE_TIME; break;
+        case TK_DRAG: on_drag = 1; if (!drag_hold) drag_t = DRAG_TIME; break;
+        case TK_STALL: if (stall_cool == 0) { stall_t = STALL_TIME; stall_cool = STALL_TIME + STALL_COOL; } break;
         case TK_GOAL: break;                     /* the original's lap end: a marker, our lap end is the domino bump */
         case TK_JUMP: if (!tilefx) start_tile_fx(i, ps, plat); break;
         case TK_DROP: if (!tilefx) start_tile_fx(i, ps, plat); break;
@@ -1161,7 +1154,7 @@ static void update_run(void) {
         stam_acc += stam_mul[character >= 0 && character < 5 ? character : 0];
         while (stam_acc >= 100) { stam_acc -= 100; if (stam > 0) stam--; }
     }
-    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; say("GAME OVER", 120); se_play(SE_FAIL); return; }
+    if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     update_pads();
     /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
@@ -1169,7 +1162,7 @@ static void update_run(void) {
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
         if (dl <= BUMP_LAT) {
             chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
-            say("BUMP! WATCH THE CHAIN...", 120); se_play(SE_BUMP);
+            se_play(SE_BUMP);
         }
     }
     for (int g = 0; g < cp->ngad; g++) if (gad[g].fired) gad[g].t++;
@@ -1872,34 +1865,63 @@ static void draw_world(void) {
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
-    draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), (state == ST_RUN || state == ST_COUNT) ? pframe : 0, 0);
+    draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
+/* a filled disc of 1-pixel-high tiles, for the round trick lamps */
+static void ui_disc(int cx, int cy, int r, int cr, int cg, int cb) {
+    for (int dy = -r; dy <= r; dy++) {
+        int v = r * r - dy * dy, hw = r; while (hw * hw > v) hw--;
+        rect(cx - hw, cy + dy, hw * 2 + 1, 1, cr, cg, cb);
+    }
+}
+/* the original's HUD in play, icons and numbers only: trick lamp row and domino power gauge top left, pink
+ * score with the small word "points" top right, domino tile + triangle + pieces left bottom right */
+static void hud_play(void) {
+    char b[24];
+    for (int g = 0; g < cp->ngad && g < 10; g++) {        /* trick lamps, one ball per switch, lit when it fires */
+        int cx = 12 + g * 20, cy = 12, r, gg, bb, lit = 1;
+        if (gad[g].fired) { if (gad[g].required) { r = 255; gg = 220; bb = 70; } else { r = 110; gg = 240; bb = 140; } }
+        else if (gad[g].armed) { r = 240; gg = 150; bb = 50; }
+        else { r = 110; gg = 114; bb = 128; lit = 0; }
+        ui_disc(cx, cy, 6, 20, 22, 34);
+        ui_disc(cx, cy, 5, r, gg, bb);
+        if (lit) { rect(cx - 3, cy - 3, 2, 2, 255, 255, 255); ui_disc(cx, cy, 2, r + (255 - r) / 3, gg + (255 - gg) / 3, bb + (255 - bb) / 3); }
+        else rect(cx - 3, cy - 2, 2, 2, 168, 172, 188);
+    }
+    rect(9, 23, 7, 82, 20, 22, 34);                      /* power gauge pole under the first lamp */
+    rect(11, 25, 3, 78, 64, 68, 86);
+    if (chain_len > 0) {
+        int h = chain_len > 60 ? 60 : chain_len, fh = h * 78 / 60;
+        int r = 255, gg = 230, bb = 90;
+        if (h > 40) { r = 255; gg = 110; bb = 70; } else if (h > 20) { r = 255; gg = 180; bb = 70; }
+        rect(11, 25 + 78 - fh, 3, fh, r, gg, bb);
+    }
+    sprintf(b, "%d", score);                             /* score, top right */
+    { int sw = big_w(b, 2), pw = big_w("points", 1);
+      big_text(SW - 8 - pw - 2 - sw, 4, 2, b, 250, 128, 150);
+      big_text(SW - 8 - pw, 12, 1, "points", 246, 246, 244); }
+    sprintf(b, "%d", supply);                            /* domino piece counter, bottom right */
+    { int dw = big_w(b, 2), x = SW - 8 - dw, cy = SH - 15;
+      big_text(x, SH - 24, 2, b, 250, 248, 240);
+      rect(x - 10, cy - 1, 2, 2, 240, 220, 80); rect(x - 8, cy - 3, 2, 6, 240, 220, 80); rect(x - 6, cy - 5, 2, 10, 240, 220, 80);
+      int ix = x - 14 - 12;
+      rect(ix - 1, SH - 27, 14, 20, 16, 14, 24);
+      rect(ix, SH - 26, 12, 18, 244, 240, 230);
+      rect(ix + 2, SH - 18, 8, 2, 30, 28, 36);
+      rect(ix + 3, SH - 23, 2, 2, 30, 28, 36); rect(ix + 7, SH - 23, 2, 2, 30, 28, 36);
+      rect(ix + 2, SH - 15, 2, 2, 30, 28, 36); rect(ix + 5, SH - 15, 2, 2, 30, 28, 36); rect(ix + 8, SH - 15, 2, 2, 30, 28, 36);
+    }
+}
 static void hud(void) {
     char b[64];
     if (state == ST_RESULT) {
         int v = 180 - timer * 3; if (v < 0) v = 0; if (v > 180) v = 180;
         rect(0, 0, SW, SH, v, v, v);
     }
-    int playing = state == ST_COUNT || state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE
-               || state == ST_RESULT || state == ST_FAIL;
-    if (playing) {
-        sprintf(b, "PTS %d", score); big_text(6, 6, 1, b, 250, 248, 240);
-        sprintf(b, "DOM %d", supply); big_text(SW - 6 - big_w(b, 1), 6, 1, b, 250, 248, 240);
-        if (state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_COUNT || state == ST_PAUSE || state == ST_RESULT) {
-            if (STAGES[stage].nparts > 1) sprintf(b, "STAGE %d-%d", stage + 1, part + 1); else sprintf(b, "STAGE %d", stage + 1);
-            big_text_c(6, 1, b, 200, 210, 230);
-            for (int g = 0; g < cp->ngad; g++) {   /* trick lamp: gold = required fired, pale blue = extra fired, amber = armed, dark = open */
-                int r = 60, gg = 66, b2 = 86;
-                if (gad[g].fired) { if (gad[g].required) { r = 255; gg = 220; b2 = 70; } else { r = 150; gg = 210; b2 = 240; } }
-                else if (gad[g].armed) { r = 230; gg = 140; b2 = 50; }
-                rect(6 + g * 14, 20, 10, 8, 20, 22, 34); rect(7 + g * 14, 21, 8, 6, r, gg, b2);
-            }
-            rect(6, 32, 62, 6, 20, 22, 34);            /* domino power gauge: the dominoes that fell in one run */
-            if (chain_len > 0) { int w = chain_len > 60 ? 60 : chain_len; rect(7, 33, w, 4, 255, 200, 60); }
-        }
-    }
+    int playing = state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE;
+    if (playing) hud_play();
     switch (state) {
     case ST_TITLE: {
         /* the original's title screen: the torn green mat (drawn by mat_bg), the big outlined logo, the mascot
@@ -2028,29 +2050,7 @@ static void hud(void) {
         }
         if (mc_msg_t > 0) big_text_c(170, 1, mc_msg, 255, 226, 90);
         break;
-    case ST_CUT: {
-        char tb[56];
-        int gg = (cut_g >= 0 && cut_g < cp->ngad) ? cut_g : 0;
-        sprintf(tb, "%s!", gad[gg].name);
-        big_text_c(32, 2, tb, 255, 226, 90);
-        if (chain_tricks > 1) { sprintf(tb, "COMBO X%d", chain_tricks); big_text_c(50, 1, tb, 100, 240, 255); }
-        else big_text_c(50, 1, "TRICK HIT!", 220, 240, 255);
-        sprintf(tb, "BONUS %d", 500 * chain_tricks);
-        big_text_c(60, 2, tb, 250, 248, 240);
-        if (cut_t > 10 && (frame_no & 32)) big_text_c(80, 1, "START  SKIP", 255, 226, 90);
-        if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
-            int lg = dom[cut_link].trick;
-            if (lg >= 0) sprintf(tb, "CHAIN REACTION TO %s!", gad[lg].name);
-            else strcpy(tb, "CHAIN REACTION TO THE HINT TILE!");
-            big_text_c(196, 1, tb, 110, 240, 255);
-            sprintf(tb, "COMBO X%d  NEXT TRICK PAYS %d", chain_tricks + 1, 500 * (chain_tricks + 1));
-            big_text_c(210, 1, tb, 255, 226, 90);
-            big_text_c(224, 1, "THE NEXT ROW FALLS! KEEP THE COMBO GOING", 250, 248, 240);
-        } else {
-            big_text_c(224, 1, "THE FALLING DOMINO SETS OFF THE TRICK!", 250, 248, 240);
-        }
-        break;
-    }
+    case ST_CUT: break;                                  /* the cutscene shows the stage only: no banners, as in the original */
     case ST_HOWTO: {
         static const char *const L[5] = {
             "HOLD A FACE BUTTON TO LAY DOMINOES",
@@ -2140,15 +2140,9 @@ static void hud(void) {
         big_text_c(160, 1, "UP/DOWN PICK   X  OK   START  RESUME", 240, 240, 235);
         break;
     }
-    case ST_COUNT: {
-        int n = 3 - timer / 60; if (n < 1) n = 1;
-        sprintf(b, "%d", n);
-        big_text_c(86, 5, b, 255, 226, 90);
-        break;
-    }
     case ST_RESULT:
         panel(12, 20, 296, 200);
-        big_text_c(30, 2, stage + 1 < NSTAGE ? "STAGE CLEAR!" : "ALL STAGES CLEAR!", 255, 216, 80);
+        big_text_c(30, 2, stage + 1 < NSTAGE ? "CLEAR STAGE!!" : "ALL STAGES CLEAR!!", 255, 216, 80);
         sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(54, 1, b, 240, 240, 232);
         sprintf(b, "TRICKS  %d/%d", req_done, cp->need); big_text_c(65, 1, b, 240, 240, 232);
         { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;     /* laid but not knocked over */
@@ -2183,13 +2177,9 @@ static void hud(void) {
         sprintf(b, "RESTART X%d", continues); big_text_c(178, 1, b, 170, 180, 205);
         break;
     }
-    if (playing && state != ST_PAUSE && stam <= HURRY_UP && (frame_no & 16) && state != ST_FAIL && state != ST_RESULT)
+    if (state == ST_RUN && timer < 50) big_text(64, 52, 3, "READY", 255, 226, 90);   /* the original's go cue at the start of a run */
+    if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))   /* the original's low-stamina warning */
         big_text_c(66, 2, "HURRY UP", 110, 170, 255);
-    if (msg_t > 0 && playing && state != ST_PAUSE && state != ST_CUT) {   /* the cutscene has its own banner */
-        int sc = (int)strlen(msg) > 24 ? 1 : 2;
-        big_text_c(42, sc, msg, 255, 226, 90);
-    }
-    if (state == ST_RUN && !ndom && (frame_no & 16)) big_text_c(206, 1, "HOLD ANY FACE BUTTON TO LAY", 250, 248, 240);
 }
 
 /* ---------------------------------------------------------------- title attract demo */
@@ -2201,7 +2191,7 @@ static void hud(void) {
 #define ATTRACT_LEN 5400
 static void attract_start(void) {
     load_stage(0); reset_level(); load_character_anim(character);
-    state = ST_COUNT; timer = 0; attract = 1; attract_t = 0;
+    state = ST_RUN; timer = 0; attract = 1; attract_t = 0;
 }
 static void attract_stop(void) { attract = 0; reset_level(); state = ST_TITLE; timer = 0; }
 static void attract_tick(void) {
@@ -2219,7 +2209,7 @@ static void attract_tick(void) {
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); attract_tick(); timer++; if (msg_t > 0) msg_t--; if (mc_msg_t > 0) mc_msg_t--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; se_tick();
     bgm_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
@@ -2334,11 +2324,7 @@ static void game_frame(void) {
         break;
     case ST_CARD:
         if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SPEED; timer = 0; se_play(SE_BACK); }
-        else if (confirm) { se_play(SE_OK); reset_level(); state = ST_COUNT; timer = 0; }
-        break;
-    case ST_COUNT:
-        if (timer == 1 || timer == 61 || timer == 121) se_play(SE_COUNT);
-        if (timer >= 180) { state = ST_RUN; timer = 0; se_play(SE_GO); }
+        else if (confirm) { se_play(SE_GO); reset_level(); state = ST_RUN; timer = 0; }   /* the run starts at once, as in the original */
         break;
     case ST_RUN:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; se_play(SE_OK); break; }

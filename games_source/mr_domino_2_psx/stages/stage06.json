@@ -488,7 +488,15 @@
       "prop": 10,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        4,
+        144,
+        35,
+        175
+      ]
     },
     {
       "name": "DEPARTURE BOARD",
@@ -497,7 +505,15 @@
       "prop": 11,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        40,
+        144,
+        71,
+        175
+      ]
     },
     {
       "name": "TICKET PUNCH",
@@ -506,7 +522,15 @@
       "prop": 12,
       "refund": 70,
       "required": true,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        76,
+        144,
+        107,
+        175
+      ]
     },
     {
       "name": "LUGGAGE CART",
@@ -515,7 +539,15 @@
       "prop": 13,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        112,
+        144,
+        143,
+        175
+      ]
     },
     {
       "name": "SIGNAL ARM",
@@ -524,7 +556,15 @@
       "prop": 14,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        148,
+        144,
+        179,
+        175
+      ]
     },
     {
       "name": "PLATFORM CLOCK",
@@ -533,7 +573,15 @@
       "prop": 15,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        184,
+        144,
+        215,
+        175
+      ]
     },
     {
       "name": "MODEL LOCOMOTIVE",
@@ -542,7 +590,15 @@
       "prop": 16,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        220,
+        144,
+        251,
+        175
+      ]
     },
     {
       "name": "BUFFER STOP",
@@ -551,7 +607,15 @@
       "prop": 17,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        4,
+        180,
+        35,
+        211
+      ]
     },
     {
       "name": "PORTER BELL",
@@ -560,7 +624,15 @@
       "prop": 18,
       "refund": 70,
       "required": false,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        40,
+        180,
+        71,
+        211
+      ]
     },
     {
       "name": "STEAM VENT",
@@ -569,7 +641,15 @@
       "prop": 19,
       "refund": 70,
       "required": false,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        8,
+        30724,
+        76,
+        180,
+        107,
+        211
+      ]
     }
   ],
   "tiles": [

@@ -340,7 +340,15 @@
       "prop": 9,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        10,
+        30724,
+        216,
+        40,
+        247,
+        71
+      ]
     },
     {
       "name": "CLAW MACHINE",
@@ -349,7 +357,15 @@
       "prop": 10,
       "refund": 70,
       "required": true,
-      "fx": "rise"
+      "fx": "rise",
+      "icon": [
+        10,
+        30724,
+        4,
+        76,
+        35,
+        107
+      ]
     },
     {
       "name": "DANCE PAD",
@@ -358,7 +374,15 @@
       "prop": 11,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        10,
+        30724,
+        40,
+        76,
+        71,
+        107
+      ]
     },
     {
       "name": "AIR HOCKEY",
@@ -367,7 +391,15 @@
       "prop": 12,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        10,
+        30724,
+        76,
+        76,
+        107,
+        107
+      ]
     },
     {
       "name": "BOWLING ALLEY",
@@ -376,7 +408,15 @@
       "prop": 17,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        10,
+        30724,
+        112,
+        76,
+        143,
+        107
+      ]
     },
     {
       "name": "WHACK-A-MOLE",
@@ -385,7 +425,15 @@
       "prop": 13,
       "refund": 70,
       "required": true,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        10,
+        30724,
+        148,
+        76,
+        179,
+        107
+      ]
     },
     {
       "name": "HIGH-SCORE BOARD",
@@ -394,7 +442,15 @@
       "prop": 14,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        10,
+        30724,
+        184,
+        76,
+        215,
+        107
+      ]
     },
     {
       "name": "CHANGE MACHINE",
@@ -403,7 +459,15 @@
       "prop": 15,
       "refund": 70,
       "required": false,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        10,
+        30724,
+        220,
+        76,
+        251,
+        107
+      ]
     },
     {
       "name": "JOYSTICK",
@@ -412,7 +476,15 @@
       "prop": 16,
       "refund": 70,
       "required": false,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        10,
+        30724,
+        4,
+        112,
+        35,
+        143
+      ]
     }
   ],
   "tiles": [

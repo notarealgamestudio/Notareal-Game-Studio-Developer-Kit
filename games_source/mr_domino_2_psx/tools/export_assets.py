@@ -80,6 +80,13 @@ for k in range(1,6):
 # textures: stage 1 pages (3 x 64KB) + casino y256 page, palette rect, character page
 for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1305.TH4')):
     open(os.path.join(out,name+'.bin'),'wb').write(rd(src))
+# the original's floor-tile palettes: gradient ramps in row 25 of the palette rect (VRAM y 505), the same row in
+# all six stage palettes.  The tile sprites are in STAGE13/B1305.TH4 (shipped as char_tex.bin, right half = tpage
+# 14); their CLUTs are cols 8 (recover, mint + red cross), 15 (reset, pink R diamond), 6 (accel, blue chevrons),
+# 7 (decel, orange zigzag) and 24 (hint, red target).  tiles.bin = those 5 x 16 halfwords.
+_p1 = rd('STAGE01/PALET01.BIN')
+open(os.path.join(out, 'tiles.bin'), 'wb').write(b''.join(
+    _p1[2 * (25 * 704 + c * 16):2 * (25 * 704 + c * 16 + 16)] for c in (8, 15, 6, 7, 24)))
 print('ok',os.listdir(out))
 
 # stage 2 (the snack and candy shop): floor tiles, props, 5 texture pages + the y256 page, palette

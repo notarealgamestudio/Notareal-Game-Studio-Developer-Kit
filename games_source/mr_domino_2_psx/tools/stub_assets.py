@@ -101,6 +101,13 @@ def main():
     write("s1_y256", texture(512, 224))       # B0109.TH4 is 224 rows
     write("pal", palette())                   # PALET01.BIN, 704x32 halfwords
     write("char_tex", texture(512, 224))      # STAGE13/B1305.TH4
+    # tiles.bin: the 5 gradient palettes of the original tile sprites (recover, reset, accel, decel, hint)
+    tb = bytearray()
+    for k in range(5):
+        for i in range(16):
+            g = (i * 2 + k * 3) & 31
+            tb += struct.pack("<H", (g << 10) | (g << 5) | (i * 2))
+    write("tiles", bytes(tb))
     print("stub assets in", os.path.abspath(OUT), sorted(os.listdir(OUT)))
 
 

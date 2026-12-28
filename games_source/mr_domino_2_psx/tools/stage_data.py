@@ -124,6 +124,12 @@ def load(path):
                     pfail("%s.required must be true or false" % tg)
                 if "fx" in t and t["fx"] not in FX_KINDS:
                     pfail("%s.fx must be one of %s" % (tg, ", ".join(FX_KINDS)))
+                if "icon" in t:
+                    ic = t["icon"]
+                    if not (isinstance(ic, list) and len(ic) == 6 and all(isint(v) for v in ic)):
+                        pfail("%s.icon must be 6 integers [tsb, clut, u0, v0, u1, v1]" % tg)
+                    if not (0 <= ic[0] <= 31 and 0 <= ic[1] <= 65535 and all(0 <= v <= 255 for v in ic[2:])):
+                        pfail("%s.icon values out of range" % tg)
             return sum(1 for t in tr if t["required"])
 
         def check_tiles(tl, what, allow_empty):
@@ -372,7 +378,7 @@ def emit(stages):
             A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
             A("};")
         for j, part in enumerate(st["_parts"]):
-            rows = ["{%s, %d, %d, %d, %d, %d, %d, %s}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"], FX_ENUM.get(t.get("fx", "hop"), "FX_HOP")) for t in part["_tricks"]]
+            rows = ["{%s, %d, %d, %d, %d, %d, %d, %s, %s}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"], FX_ENUM.get(t.get("fx", "hop"), "FX_HOP"), ", ".join(str(v) for v in t.get("icon", [0, 0, 0, 0, 0, 0]))) for t in part["_tricks"]]
             A("static const gad_t ST%dP%d_GAD[] = {" % (n, j))
             A("    " + ",\n    ".join(", ".join(rows[k:k + 2]) for k in range(0, len(rows), 2)))
             A("};")

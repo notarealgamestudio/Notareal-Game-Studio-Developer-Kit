@@ -238,7 +238,15 @@
           "prop": 10,
           "refund": 70,
           "required": true,
-          "fx": "slide"
+          "fx": "slide",
+          "icon": [
+            10,
+            30724,
+            204,
+            4,
+            235,
+            35
+          ]
         },
         {
           "name": "SORTING ARM",
@@ -247,7 +255,15 @@
           "prop": 11,
           "refund": 70,
           "required": true,
-          "fx": "swing"
+          "fx": "swing",
+          "icon": [
+            10,
+            30724,
+            4,
+            104,
+            35,
+            135
+          ]
         },
         {
           "name": "PAINT SPRAY",
@@ -256,7 +272,15 @@
           "prop": 12,
           "refund": 70,
           "required": true,
-          "fx": "burst"
+          "fx": "burst",
+          "icon": [
+            10,
+            30724,
+            40,
+            104,
+            71,
+            135
+          ]
         },
         {
           "name": "PACKING CRATE",
@@ -265,7 +289,15 @@
           "prop": 13,
           "refund": 70,
           "required": true,
-          "fx": "hop"
+          "fx": "hop",
+          "icon": [
+            10,
+            30724,
+            76,
+            104,
+            107,
+            135
+          ]
         },
         {
           "name": "STACKER",
@@ -274,7 +306,15 @@
           "prop": 14,
           "refund": 70,
           "required": true,
-          "fx": "rise"
+          "fx": "rise",
+          "icon": [
+            10,
+            30724,
+            112,
+            104,
+            143,
+            135
+          ]
         }
       ],
       "tiles": [
@@ -350,7 +390,15 @@
           "prop": 15,
           "refund": 70,
           "required": true,
-          "fx": "swing"
+          "fx": "swing",
+          "icon": [
+            10,
+            30724,
+            148,
+            104,
+            179,
+            135
+          ]
         },
         {
           "name": "STEAM VENT",
@@ -359,7 +407,15 @@
           "prop": 16,
           "refund": 70,
           "required": true,
-          "fx": "burst"
+          "fx": "burst",
+          "icon": [
+            10,
+            30724,
+            184,
+            104,
+            215,
+            135
+          ]
         },
         {
           "name": "STAMPING PRESS",
@@ -368,7 +424,15 @@
           "prop": 17,
           "refund": 70,
           "required": true,
-          "fx": "hop"
+          "fx": "hop",
+          "icon": [
+            10,
+            30724,
+            220,
+            104,
+            251,
+            135
+          ]
         },
         {
           "name": "QUALITY ARM",
@@ -377,7 +441,15 @@
           "prop": 18,
           "refund": 70,
           "required": true,
-          "fx": "swing"
+          "fx": "swing",
+          "icon": [
+            10,
+            30724,
+            4,
+            140,
+            35,
+            171
+          ]
         },
         {
           "name": "PALLET LIFT",
@@ -386,7 +458,15 @@
           "prop": 19,
           "refund": 70,
           "required": true,
-          "fx": "rise"
+          "fx": "rise",
+          "icon": [
+            10,
+            30724,
+            40,
+            140,
+            71,
+            171
+          ]
         }
       ],
       "tiles": [
@@ -462,7 +542,15 @@
           "prop": 20,
           "refund": 70,
           "required": true,
-          "fx": "hop"
+          "fx": "hop",
+          "icon": [
+            10,
+            30724,
+            76,
+            140,
+            107,
+            171
+          ]
         },
         {
           "name": "GANTRY CRANE",
@@ -471,7 +559,15 @@
           "prop": 21,
           "refund": 70,
           "required": true,
-          "fx": "swing"
+          "fx": "swing",
+          "icon": [
+            10,
+            30724,
+            112,
+            140,
+            143,
+            171
+          ]
         },
         {
           "name": "MASTER SWITCH",
@@ -480,7 +576,15 @@
           "prop": 22,
           "refund": 70,
           "required": true,
-          "fx": "topple"
+          "fx": "topple",
+          "icon": [
+            10,
+            30724,
+            148,
+            140,
+            179,
+            171
+          ]
         },
         {
           "name": "MOTHER DOMINO",
@@ -489,7 +593,15 @@
           "prop": 23,
           "refund": 70,
           "required": true,
-          "fx": "topple"
+          "fx": "topple",
+          "icon": [
+            10,
+            30724,
+            184,
+            140,
+            215,
+            171
+          ]
         }
       ],
       "tiles": [

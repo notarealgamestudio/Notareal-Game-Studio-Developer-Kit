@@ -31,6 +31,7 @@ const unsigned char anim_5_bin[8192] BLOB = {0};
 const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
+const unsigned char tiles_bin[160] BLOB = {0};   /* the original tile sprites' 5 CLUTs (tiles.bin) */
 const unsigned char splash_bin[4] BLOB = {0};
 const unsigned char se_bank_bin[SE_BANK_LEN] BLOB = {0};   /* the engine only uploads it to the SPU on the console */
 const unsigned char floor2_bin[16] BLOB = {0};

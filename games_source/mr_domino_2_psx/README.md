@@ -56,14 +56,18 @@ what is built and what is still open).
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN speed; a face
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
-  over); standing dominoes stay for the next lap. A **hint tile** (cyan) links the chain across a gap to a standing
-  domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane: running into it makes Dom
+  over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
+  standing domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane: running into it makes Dom
   stumble for a second, no death.
-- Track and domino-place lights (`src/main.c`): each pad flashes like the original's lights: a pulsing square on
-  the floor (178..216 units, brightness 3/16..16/16) inside a dim base square and a bouncing camera-facing
-  diamond above it (`draw_diamond`, `draw_world_quad`); gold = required switch, cyan = optional switch, green =
-  armed, dim grey = fired. A flat road strip with two coloured rails runs along every route of the loaded part
-  (main loop and branches, 96-unit segments, half width 306 with rails to 396) at ground + 3 in the stage's colours.
+- Trick trigger tiles (`src/main.c`, `draw_world`): a low light pad with the picture of the gadget it triggers on
+  top (as in the original, where a trigger tile shows what it affects): a dark rim, a state-coloured edge, a light
+  pad top (236,234,228) and the gadget's own 32x32 picture (icon slot = a front view of the gadget model, rendered
+  from its own artwork by `gen_stage_art.py` `icon_paint()` into the stage's texture atlas; the trick JSON
+  `icon` field carries `[tsb, clut, u0, v0, u1, v1]`, `gad_t` holds it, `prop_face()` is the fallback for stages
+  without one). A bouncing camera-facing diamond above it (`draw_diamond`) shows the state: red = required, cyan =
+  optional, green = armed, dim = fired. A flat road strip with two coloured rails runs along every route of the
+  loaded part (main loop and branches, 96-unit segments, half width 306 with rails to 396) at ground + 3 in the
+  stage's colours.
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
   10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; +500 x trick number in one chain;
@@ -90,10 +94,14 @@ what is built and what is still open).
   title); the title stream (COMMON ch 0) plays throughout; the title comes back at the end.
 - Stamina drains while Dom runs and his body darkens; zero = GAME OVER. START spends one of the three continues
   and retries from the stage card; with none left it returns to the title. Up to 32 (NTILE) floor tiles a stage:
-  white RECOVER, yellow RESET (wipes line and tricks, keeps score), flickering blue ACCEL / red DECEL, cyan HINT,
-  grey STALL (stands still 50 frames), gold DRAG (30% speed for 45 frames), white GOAL (marker; the lap rule is
-  the domino bump), plus the decoded JUMP, DROP and DRAIN tile kinds. Each new stage carries 8 planned tiles
-  (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
+  the 1998 original's own tile sprites for every kind the original has, drawn with the original's gradient CLUTs:
+  mint-green cross RECOVER (vanishes when used), pink diamond R RESET (wipes line and tricks, keeps score), blue
+  chevrons ACCEL (flashing), orange zigzag DECEL (flashing), red target HINT (flashing). The sprites live in the
+  original character sheet (`STAGE13/B1305.TH4`, right half = tpage 14, uploaded as `char_tex.bin` at VRAM
+  832,0); their 5 CLUTs are row 25 of the original stage palette (`STAGE01/PALET01.BIN`, cols 8, 15, 6, 7, 24;
+  exported as `tiles.bin` at VRAM 864,480). The other decoded kinds (STALL, DRAG, GOAL, JUMP, DROP, DRAIN) have
+  no original sprite and keep a plain colour pad; no shipped stage uses them. Each new stage carries 8 planned
+  tiles (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
   title). HUD, as in the original, icons and numbers only: round trick lamps top left (one per switch; gold =
   required fired, green = optional fired, orange = a domino arms it, grey = open) with the domino power gauge pole

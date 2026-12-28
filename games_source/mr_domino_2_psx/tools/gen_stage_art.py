@@ -1827,7 +1827,78 @@ GAD_FX = {
 }
 
 
-def fix_trick_props(doc, gad, names):
+# ---------------------------------------------------------------- gadget picture for the trick tile
+def icon_paint(k, model, size=32):
+    """Paint a front-view picture of a gadget model into a size x size slot: the trick tile prints this picture, so a
+    trigger tile shows the gadget it affects (the original's trick tiles show a picture of the affected thing).
+    Every face is sampled from its own atlas texture and flat faces take their colour; far faces go first."""
+    def paint(im):
+        W, H = im.size
+        for yy in range(H):
+            for xx in range(W):
+                im.putpixel((xx, yy), (18, 22, 40))
+        slots = list(k.a.slots)          # a face's slot is the one whose rect holds its first uv corner
+        vs = model.v
+        xs = [v[0] for v in vs]; ys = [v[1] for v in vs]
+        sc = min((W - 2) / max(max(xs) - min(xs), 1), (H - 2) / max(max(ys) - min(ys), 1))
+        ox = W / 2 - (min(xs) + max(xs)) / 2 * sc; oy = H / 2 + (min(ys) + max(ys)) / 2 * sc
+
+        def P(i):
+            v = vs[i]
+            return (ox + v[0] * sc, oy - v[1] * sc, v[2])
+        L = (-0.35, 0.55, -0.76); ll = math.sqrt(sum(c * c for c in L))
+        faces = []
+        for (quad, tex, idx, uv, tsb, clut, rgb) in model.p:
+            n = 4 if quad else 3
+            pts = [P(idx[q]) for q in range(n)]
+            e1 = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2])
+            e2 = (pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2])
+            nx = e1[1] * e2[2] - e1[2] * e2[1]; ny = e1[2] * e2[0] - e1[0] * e2[2]; nz = e1[0] * e2[1] - e1[1] * e2[0]
+            ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+            d = (nx * L[0] + ny * L[1] + nz * L[2]) / (ln * ll)
+            sh = 0.62 + 0.38 * (d if d > 0 else -0.5 * d)      # a little light from the upper left front
+            slot = None
+            if tex:
+                u_ = uv[0]; v_ = uv[1]
+                for s in slots:
+                    if 5 + s.page == (tsb & 31) and (((480 + s.pal) << 6) | 4) == (clut & 0xffff) and \
+                       s.x <= u_ <= s.x + s.w and s.y <= v_ <= s.y + s.h:
+                        slot = s; break
+            faces.append((sum(p[2] for p in pts) / n, pts, uv, slot, rgb, sh))
+        faces.sort(key=lambda f: -f[0])
+        for _, pts, uv, slot, rgb, sh in faces:
+            tris = [(0, 1, 2)] if len(pts) == 3 else [(0, 1, 2), (0, 2, 3)]
+            for (a, b, c) in tris:
+                A, B, C = pts[a], pts[b], pts[c]
+                den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1])
+                if abs(den) < 1e-6:
+                    continue
+                x0 = max(0, int(min(A[0], B[0], C[0]))); x1 = min(W - 1, int(max(A[0], B[0], C[0])) + 1)
+                y0 = max(0, int(min(A[1], B[1], C[1]))); y1 = min(H - 1, int(max(A[1], B[1], C[1])) + 1)
+                ua = (uv[a * 2], uv[a * 2 + 1]); ub = (uv[b * 2], uv[b * 2 + 1]); uc = (uv[c * 2], uv[c * 2 + 1])
+                for yy in range(y0, y1 + 1):
+                    for xx in range(x0, x1 + 1):
+                        fx = xx + 0.5; fy = yy + 0.5
+                        w0 = ((B[1] - C[1]) * (fx - C[0]) + (C[0] - B[0]) * (fy - C[1])) / den
+                        w1 = ((C[1] - A[1]) * (fx - C[0]) + (A[0] - C[0]) * (fy - C[1])) / den
+                        w2 = 1.0 - w0 - w1
+                        if w0 < -0.001 or w1 < -0.001 or w2 < -0.001:
+                            continue
+                        if slot is not None:
+                            u = w0 * ua[0] + w1 * ub[0] + w2 * uc[0]; v = w0 * ua[1] + w1 * ub[1] + w2 * uc[1]
+                            sx = min(slot.w - 1, max(0, int(u - slot.x))); sy = min(slot.h - 1, max(0, int(v - slot.y)))
+                            col = slot.im.getpixel((sx, sy))
+                            if isinstance(col, int):
+                                col = (col, col, col)
+                            r, g, bl = col
+                        else:
+                            r, g, bl = rgb
+                        im.putpixel((xx, yy), (min(255, int(r * sh)), min(255, int(g * sh)), min(255, int(bl * sh))))
+    return paint
+
+
+def fix_trick_props(doc, gad, names, icons=None):
+    icons = icons or {}
     lists = []
     if "parts" in doc:
         for p in doc["parts"]:
@@ -1843,6 +1914,10 @@ def fix_trick_props(doc, gad, names):
                 raise SystemExit("no gadget model for trick %r" % t["name"])
             t["prop"] = names[gad[key]]
             t["fx"] = GAD_FX.get(key, "hop")
+            sl = icons.get(gad[key])
+            if sl is not None:
+                # the gadget's picture for the trick tile: [tpage word, clut, u0, v0, u1, v1] in texture-page pixels
+                t["icon"] = [5 + sl.page, ((480 + sl.pal) << 6) | 4, sl.x, sl.y, sl.x + sl.w - 1, sl.y + sl.h - 1]
 
 
 def preview_map(path, loops, scenery, floor_bounds):
@@ -1892,6 +1967,10 @@ def build_stage(n, preview=None, update=True):
     for tn, mn in th["gad"].items():
         if mn not in names:
             raise SystemExit("stage %d: gadget %r model %r was not built" % (n, tn, mn))
+    icons = {}
+    for mn in th["gad"].values():
+        if mn not in icons:
+            icons[mn] = k.a.add(32, 32, 0, icon_paint(k, k.props[names[mn]]))
     bounds = bounds_of(loops)
     fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops)
     ribs = build_ribbons(loops, th["floor"][0], th["floor"][1])
@@ -1920,7 +1999,7 @@ def build_stage(n, preview=None, update=True):
                          "pal": jsub + pal_n}
         doc["props"] = {"domino": 0, "pad": 1, "side": 470, "dom_dy": 0}
         doc["scenery"] = scenery
-        fix_trick_props(doc, th["gad"], names)
+        fix_trick_props(doc, th["gad"], names, icons)
         with open(path, "w") as f:
             json.dump(doc, f, indent=2)
             f.write("\n")

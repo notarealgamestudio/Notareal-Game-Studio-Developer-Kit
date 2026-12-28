@@ -455,7 +455,15 @@
       "prop": 10,
       "refund": 70,
       "required": true,
-      "fx": "topple"
+      "fx": "topple",
+      "icon": [
+        8,
+        30724,
+        104,
+        56,
+        135,
+        87
+      ]
     },
     {
       "name": "REGISTER JACKPOT",
@@ -464,7 +472,15 @@
       "prop": 11,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        140,
+        56,
+        171,
+        87
+      ]
     },
     {
       "name": "CART RUN",
@@ -473,7 +489,15 @@
       "prop": 12,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        176,
+        56,
+        207,
+        87
+      ]
     },
     {
       "name": "SLUSHIE GEYSER",
@@ -482,7 +506,15 @@
       "prop": 13,
       "refund": 70,
       "required": true,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        8,
+        30724,
+        212,
+        56,
+        243,
+        87
+      ]
     },
     {
       "name": "FIREWORKS",
@@ -491,7 +523,15 @@
       "prop": 14,
       "refund": 70,
       "required": true,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        8,
+        30724,
+        4,
+        92,
+        35,
+        123
+      ]
     },
     {
       "name": "ICE CREAM FREEZE",
@@ -500,7 +540,15 @@
       "prop": 15,
       "refund": 70,
       "required": false,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        40,
+        92,
+        71,
+        123
+      ]
     },
     {
       "name": "BARCODE SCAN",
@@ -509,7 +557,15 @@
       "prop": 16,
       "refund": 70,
       "required": false,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        76,
+        92,
+        107,
+        123
+      ]
     }
   ],
   "tiles": [

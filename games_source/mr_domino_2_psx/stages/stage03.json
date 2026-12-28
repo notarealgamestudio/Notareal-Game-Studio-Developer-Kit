@@ -508,7 +508,15 @@
       "prop": 10,
       "refund": 70,
       "required": true,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        120,
+        4,
+        151,
+        35
+      ]
     },
     {
       "name": "KETTLE WHISTLE",
@@ -517,7 +525,15 @@
       "prop": 11,
       "refund": 70,
       "required": true,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        156,
+        4,
+        187,
+        35
+      ]
     },
     {
       "name": "PANCAKE FLIP",
@@ -526,7 +542,15 @@
       "prop": 12,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        192,
+        4,
+        223,
+        35
+      ]
     },
     {
       "name": "PLATE STACK",
@@ -535,7 +559,15 @@
       "prop": 13,
       "refund": 70,
       "required": true,
-      "fx": "topple"
+      "fx": "topple",
+      "icon": [
+        8,
+        30724,
+        4,
+        40,
+        35,
+        71
+      ]
     },
     {
       "name": "KETCHUP SQUIRT",
@@ -544,7 +576,15 @@
       "prop": 14,
       "refund": 70,
       "required": true,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        8,
+        30724,
+        40,
+        40,
+        71,
+        71
+      ]
     },
     {
       "name": "FRIDGE DOOR",
@@ -553,7 +593,15 @@
       "prop": 15,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        76,
+        40,
+        107,
+        71
+      ]
     },
     {
       "name": "BLENDER SPIN",
@@ -562,7 +610,15 @@
       "prop": 16,
       "refund": 70,
       "required": true,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        112,
+        40,
+        143,
+        71
+      ]
     },
     {
       "name": "MOP BUCKET",
@@ -571,7 +627,15 @@
       "prop": 17,
       "refund": 70,
       "required": false,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        148,
+        40,
+        179,
+        71
+      ]
     },
     {
       "name": "EGG CRACK",
@@ -580,7 +644,15 @@
       "prop": 18,
       "refund": 70,
       "required": false,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        184,
+        40,
+        215,
+        71
+      ]
     }
   ],
   "tiles": [

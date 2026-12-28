@@ -464,7 +464,15 @@
       "prop": 10,
       "refund": 70,
       "required": true,
-      "fx": "topple"
+      "fx": "topple",
+      "icon": [
+        8,
+        30724,
+        140,
+        4,
+        171,
+        35
+      ]
     },
     {
       "name": "BEACH BALL",
@@ -473,7 +481,15 @@
       "prop": 11,
       "refund": 70,
       "required": true,
-      "fx": "hop"
+      "fx": "hop",
+      "icon": [
+        8,
+        30724,
+        176,
+        4,
+        207,
+        35
+      ]
     },
     {
       "name": "ICE CREAM CART",
@@ -482,7 +498,15 @@
       "prop": 12,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        212,
+        4,
+        243,
+        35
+      ]
     },
     {
       "name": "SURFBOARD SLIDE",
@@ -491,7 +515,15 @@
       "prop": 13,
       "refund": 70,
       "required": true,
-      "fx": "slide"
+      "fx": "slide",
+      "icon": [
+        8,
+        30724,
+        4,
+        72,
+        35,
+        103
+      ]
     },
     {
       "name": "DECK CHAIR FOLD",
@@ -500,7 +532,15 @@
       "prop": 14,
       "refund": 70,
       "required": true,
-      "fx": "topple"
+      "fx": "topple",
+      "icon": [
+        8,
+        30724,
+        40,
+        72,
+        71,
+        103
+      ]
     },
     {
       "name": "PIER CRANE",
@@ -509,7 +549,15 @@
       "prop": 15,
       "refund": 70,
       "required": true,
-      "fx": "swing"
+      "fx": "swing",
+      "icon": [
+        8,
+        30724,
+        76,
+        72,
+        107,
+        103
+      ]
     },
     {
       "name": "GULL SWARM",
@@ -518,7 +566,15 @@
       "prop": 16,
       "refund": 70,
       "required": true,
-      "fx": "burst"
+      "fx": "burst",
+      "icon": [
+        8,
+        30724,
+        112,
+        72,
+        143,
+        103
+      ]
     },
     {
       "name": "HOT DOG STAND",
@@ -527,7 +583,15 @@
       "prop": 17,
       "refund": 70,
       "required": false,
-      "fx": "spin"
+      "fx": "spin",
+      "icon": [
+        8,
+        30724,
+        148,
+        72,
+        179,
+        103
+      ]
     },
     {
       "name": "LIFEGUARD CHAIR",
@@ -536,7 +600,15 @@
       "prop": 18,
       "refund": 70,
       "required": false,
-      "fx": "rise"
+      "fx": "rise",
+      "icon": [
+        8,
+        30724,
+        184,
+        72,
+        215,
+        103
+      ]
     }
   ],
   "tiles": [

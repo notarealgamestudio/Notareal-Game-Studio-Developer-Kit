@@ -43,6 +43,7 @@ extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
 extern const uint8_t splash_bin[];
 extern const uint8_t char_tex_bin[];
+extern const uint8_t tiles_bin[];      /* the original floor-tile CLUTs (STAGE01 palette row 25, tiles.bin) */
 extern const uint8_t se_bank_bin[];
 
 /* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
@@ -205,6 +206,10 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
 /* ---------------------------------------------------------------- VRAM */
 static void upload(const void *d, int x, int y, int w, int h) { RECT r = {x, y, w, h}; LoadImage(&r, (uint32_t *)d); DrawSync(0); }
 #define CHAR_CLUT_X 832           /* the character's grey ramp and the domino body palette live at (832,480/481) in every stage */
+#define TILES_CLUT_X 864          /* the original tile sprites' 5 gradient CLUTs (tiles.bin) live at (864,480): recover,
+                                   * reset, accel, decel, hint */
+#define TILES_CLUT(i) ((480 << 6) | ((TILES_CLUT_X / 16) + (i)))
+#define TILES_TPAGE 14            /* tile sprites = right half of the character sheet page (STAGE13/B1305) */
 static void load_vram(void) {
     static uint16_t ramp[16];
     for (int i = 0; i < 16; i++) { int g = i * 31 / 15; ramp[i] = (g << 10) | (g << 5) | g; if (i == 0) ramp[i] = 0x0421; }
@@ -216,6 +221,7 @@ static void load_vram(void) {
     /* the character sheet at its fixed VRAM spot (832,0), tpage 13 in every stage: the opening cinema draws the
      * heroes with it before any stage is read from the disc */
     upload(char_tex_bin, 832, 0, 128, 224);
+    upload(tiles_bin, TILES_CLUT_X, 480, 80, 1);     /* the original tile sprites' palettes (5 x 16 colours) */
 }
 
 /* ---------------------------------------------------------------- pad */
@@ -235,7 +241,8 @@ static void read_pad(void) {
 enum { FX_HOP, FX_TOPPLE, FX_SPIN, FX_SLIDE, FX_BURST, FX_RISE, FX_SWING };
 /* one trick switch: name, course position, gadget prop index, dominoes it gives back, 1 = required to clear the
  * stage, route (0 = main loop) and its cutscene reaction */
-typedef struct { const char *name; int s, lat, prop, refund, required, route, fx; int armed, dom_i, fired, t; } gad_t;
+typedef struct { const char *name; int s, lat, prop, refund, required, route, fx; int itsb, iclut, iu0, iv0, iu1, iv1;
+                 int armed, dom_i, fired, t; } gad_t;   /* "icon": the gadget's picture printed on its trick tile */
 /* floor tiles of a stage: the original's common kinds, the hint tile that links one trick's chain to the next, the
  * three kinds decoded from the stage 1 board cells (stall = original kind 3, drag = kind 14, goal = kind 15, the
  * original's lap end; our lap rule is the domino bump, so a goal tile is a marker only) and the three stage 6 kinds
@@ -1452,6 +1459,61 @@ static void draw_diamond(int x, int y, int z, int hs, int r, int g, int b) {
     t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
     addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
 }
+/* the biggest textured face of a prop: its uv rect, tpage and clut.  Used to print the picture of the gadget on
+ * the trick tile that triggers it (the original's trick tiles show what they affect). */
+static int prop_face(const OBJ *o, int *u0, int *v0, int *u1, int *v1, int *tsb, int *clut) {
+    const PRIM *bp = 0; int best = -1, a0 = 0, b0 = 0, a1 = 0, b1 = 0;
+    for (int i = 0; i < o->h->np; i++) {
+        const PRIM *pr = &o->p[i];
+        if (!pr->tex) continue;
+        int mn0 = 255, mx0 = 0, mn1 = 255, mx1 = 0, n = pr->quad ? 4 : 3;
+        for (int k = 0; k < n; k++) {
+            int u = pr->uv[k * 2], v = pr->uv[k * 2 + 1];
+            if (u < mn0) mn0 = u; if (u > mx0) mx0 = u; if (v < mn1) mn1 = v; if (v > mx1) mx1 = v;
+        }
+        int area = (mx0 - mn0) * (mx1 - mn1);
+        if (area > best) { best = area; bp = pr; a0 = mn0; a1 = mx0; b0 = mn1; b1 = mx1; }
+    }
+    if (best <= 0 || !bp) return 0;
+    *u0 = a0; *v0 = b0; *u1 = a1; *v1 = b1; *tsb = bp->tsb; *clut = bp->clut;
+    return 1;
+}
+/* a textured flat quad on the floor (two triangles, same reason as draw_floor_quad): half extents hx across and hz
+ * along the tile, uv rect (u0,v0)-(u1,v1) from page tsb with clut; bright 128 = the texture's own colours */
+static void draw_floor_tex(int x, int y, int z, int yaw, int u0, int v0, int u1, int v1, int hx, int hz,
+                           int tsb, int clut, int bright, int zbias) {
+    if (nextpri + 128 >= pktend) return;
+    SVECTOR v[4];
+    v[0].vx = -hx; v[0].vy = 0; v[0].vz = -hz;
+    v[1].vx = hx;  v[1].vy = 0; v[1].vz = -hz;
+    v[2].vx = hx;  v[2].vy = 0; v[2].vz = hz;
+    v[3].vx = -hx; v[3].vy = 0; v[3].vz = hz;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    set_object(x, y, z, yaw, 0);
+    int z0, z1, z2, z3;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
+    if (z0 < 30 || z1 < 30 || z2 < 30) return;
+    struct { short x, y; } sxy[4];
+    BARRIER();
+    gte_stsxy3(&sxy[0], &sxy[1], &sxy[2]);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
+    if (z3 < 30) return;
+    gte_stsxy(&sxy[3]);
+    int za = (z0 + z1 + z2 + z3) >> 2;
+    int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
+    POLY_FT3 *t1 = (POLY_FT3 *)nextpri; setPolyFT3(t1);
+    t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
+    setUV3(t1, u0, v0, u1, v0, u1, v1);
+    t1->tpage = tsb; t1->clut = clut; setRGB0(t1, bright, bright, bright);
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_FT3);
+    if (nextpri + 128 >= pktend) return;
+    POLY_FT3 *t2 = (POLY_FT3 *)nextpri; setPolyFT3(t2);
+    t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
+    setUV3(t2, u0, v0, u1, v1, u0, v1);
+    t2->tpage = tsb; t2->clut = clut; setRGB0(t2, bright, bright, bright);
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_FT3);
+}
 /* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
  * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
  * screen y ~176 and the head at ~64 (camera distance 440, height 295 above the floor). */
@@ -1762,25 +1824,36 @@ static void draw_world(void) {
         int gr = gad[g].route;
         int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
         int y = ground_y_r(gr, gad[g].s, gad[g].lat);
-        /* the trick switch pad flashes like the original's lights: a bright square on the floor (dark rim, flashing
-         * colour plate, white diamond mark) and a bouncing diamond above it, drawn above the road strip.  red =
-         * required switch, cyan = optional switch, green = a domino is on it (armed), grey = fired. */
+        /* the original's trick tile: a low light pad with the picture of the gadget it triggers on top (the
+         * gadget prop's own largest textured face, so each pad shows what its trigger affects).  The rim and the
+         * bobbing diamond show the state: red = required, cyan = optional, green = armed, grey = fired. */
         {
             int ph = (frame_no >> 2) & 15, br = ph < 8 ? ph : 15 - ph;      /* 0..8..0, 4 frames a step */
-            int cr, cg, cb, f;
-            if (gad[g].fired) { cr = 110; cg = 116; cb = 140; f = 12; }
-            else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; f = 9 + br; }
-            else if (gad[g].required) { cr = 255; cg = 64; cb = 48; f = 5 + br * 11 / 8; }
-            else { cr = 70; cg = 210; cb = 255; f = 5 + br * 11 / 8; }
-            int sz = 250 + br * 6, yw = (1024 - a) & 4095, pr = (cr * f) >> 4, pg = (cg * f) >> 4, pb = (cb * f) >> 4;
-            draw_floor_tile(x, y + 4, z, yw, 14, 14, 20, sz + 56, -8);                 /* dark rim */
-            draw_floor_tile(x, y + 5, z, yw, pr, pg, pb, sz, -9);                       /* flashing plate */
-            draw_floor_tile(x, y + 6, z, (yw + 512) & 4095, 250, 248, 240, sz * 3 / 5, -10);   /* white diamond mark */
-            draw_floor_tile(x, y + 7, z, (yw + 512) & 4095, pr, pg, pb, sz / 3, -11);
+            int cr, cg, cb;
+            if (gad[g].fired) { cr = 110; cg = 116; cb = 140; }
+            else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; }
+            else if (gad[g].required) { cr = 255; cg = 64; cb = 48; }
+            else { cr = 70; cg = 210; cb = 255; }
+            int yw = (1024 - a) & 4095, lit = gad[g].fired ? 10 : 8 + br / 2;
+            draw_floor_tile(x, y + 4, z, yw, 16, 16, 24, 196, -8);                         /* dark rim */
+            draw_floor_tile(x, y + 5, z, yw, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, 174, -9);   /* state-coloured edge */
+            draw_floor_tile(x, y + 6, z, yw, 236, 234, 228, 154, -10);                      /* light pad top */
+            {
+                int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 104 : 128;
+                if (gad[g].itsb) {                       /* the gadget's own picture (generated with the stage art) */
+                    draw_floor_tex(x, y + 7, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 56, 56,
+                                   gad[g].itsb, gad[g].iclut, dim, -11);
+                } else if (prop_face(&propO[gad[g].prop], &u0, &v0, &u1, &v1, &ptsb, &pclut)) {
+                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 106, h = 106;
+                    if (du > 0 && dv > 0) { h = 106 * dv / du; if (h > 106) { h = 106; w = 106 * du / dv; } }
+                    if (w < 32) w = 32; if (h < 32) h = 32;
+                    draw_floor_tex(x, y + 7, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
+                }
+            }
             if (!gad[g].fired || gad[g].t < CUT_LEN) {
                 int bob = (SIN((frame_no & 31) * 128) * 14) >> 12;
-                draw_diamond(x, y + 195 + bob, z, 30 + br, pr, pg, pb);
-                draw_diamond(x, y + 195 + bob, z, 15 + (br >> 1), 255, 255, 255);
+                draw_diamond(x, y + 185 + bob, z, 26 + (br >> 1), (cr * 3) >> 2, (cg * 3) >> 2, (cb * 3) >> 2);
+                draw_diamond(x, y + 185 + bob, z, 13 + (br >> 2), 255, 255, 255);
             }
         }
         /* the gadget's cutscene reaction (stage JSON "fx"): its own move instead of the old generic hop */
@@ -1813,49 +1886,33 @@ static void draw_world(void) {
             draw_obj(op, 0, 0);
         }
     }
-    /* stage floor tiles: recover = white, reset = yellow, accel = flashing blue, decel = flashing red, hint = cyan,
-     * stall = flashing grey (kind 3), drag = flashing gold (kind 14), goal = white strip (kind 15), stage 6 jump =
-     * flashing green (kind 6), drop = flashing violet (kind 7), drain = flashing steel blue (kind 8) */
+    /* stage floor tiles: the original's sprites (sheet = char_tex right half, tpage 14, with the original's own
+     * gradient CLUTs from tiles.bin) for every kind the original has: mint cross = RECOVER (vanishes when used),
+     * pink diamond R = RESET, blue chevrons = ACCEL, orange zigzag = DECEL, red target = HINT.  The other decoded
+     * kinds have no original sprite and keep a plain colour pad. */
     for (int i = 0; i < cp->ntile; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int tr = tiles[i].route;
         int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
-        int r, g, b, on = (frame_no >> 3) & 1;
-        if (tiles[i].kind == TK_RECOVER) { r = 80; g = 250; b = 120; }
-        else if (tiles[i].kind == TK_RESET) { r = 255; g = 120; b = 40; }
-        else if (tiles[i].kind == TK_ACCEL) { r = on ? 70 : 36; g = on ? 130 : 70; b = on ? 250 : 140; }
-        else if (tiles[i].kind == TK_HINT) { r = on ? 90 : 50; g = on ? 220 : 180; b = 230; }
-        else if (tiles[i].kind == TK_STALL) { r = on ? 200 : 120; g = on ? 200 : 120; b = on ? 200 : 120; }
-        else if (tiles[i].kind == TK_DRAG) { r = on ? 250 : 150; g = on ? 225 : 120; b = on ? 70 : 20; }
-        else if (tiles[i].kind == TK_GOAL) { r = on ? 250 : 190; g = on ? 250 : 190; b = on ? 250 : 190; }
-        else if (tiles[i].kind == TK_JUMP) { r = on ? 120 : 60; g = on ? 250 : 150; b = on ? 130 : 70; }
-        else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
-        else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
-        else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
-        /* a clearly marked pad above the road strip: dark rim, white edge, bright colour plate and a white icon
-         * (plus = recover, ring = reset, bar = decel, diamond = accel/hint, square = the rest) */
-        {
-            int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
-            int ir = 250, ig = 250, ib = 245;
-            if (tiles[i].kind == TK_GOAL) { ir = 40; ig = 44; ib = 60; }
-            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 196, -8);
-            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 172, -9);
-            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 148, -10);
-            if (tiles[i].kind == TK_RECOVER) {
-                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 52, 14, ir, ig, ib, -11);
-                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 14, 52, ir, ig, ib, -11);
-            } else if (tiles[i].kind == TK_RESET) {
-                draw_floor_quad(x, ty + 6, z, yw, 0, 50, 46, 11, ir, ig, ib, -11);
-                draw_floor_quad(x, ty + 6, z, yw, 0, -50, 46, 11, ir, ig, ib, -11);
-                draw_floor_quad(x, ty + 6, z, yw, 50, 0, 11, 50, ir, ig, ib, -11);
-                draw_floor_quad(x, ty + 6, z, yw, -50, 0, 11, 50, ir, ig, ib, -11);
-            } else if (tiles[i].kind == TK_DECEL) {
-                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 52, 14, ir, ig, ib, -11);
-            } else if (tiles[i].kind == TK_ACCEL || tiles[i].kind == TK_HINT) {
-                draw_floor_tile(x, ty + 6, z, (yw + 512) & 4095, ir, ig, ib, 64, -11);
-            } else {
-                draw_floor_tile(x, ty + 6, z, yw, ir, ig, ib, 44, -11);
-            }
+        int kind = tiles[i].kind, on = (frame_no >> 3) & 1;
+        int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
+        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 5, z, yw, 128, 32, 159, 63, 68, 68, TILES_TPAGE, TILES_CLUT(0), 128, -10);
+        else if (kind == TK_RESET) draw_floor_tex(x, ty + 5, z, yw, 32, 0, 63, 31, 68, 68, TILES_TPAGE, TILES_CLUT(1), 128, -10);
+        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 5, z, yw, 0, 32, 31, 63, 68, 68, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
+        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 5, z, yw, 96, 32, 127, 63, 68, 68, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
+        else if (kind == TK_HINT) draw_floor_tex(x, ty + 5, z, yw, 224, 64, 255, 95, 68, 68, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
+        else {
+            int r = 180, g = 180, b = 180;
+            if (kind == TK_STALL) { r = 170; g = 170; b = 180; }
+            else if (kind == TK_DRAG) { r = 250; g = 190; b = 60; }
+            else if (kind == TK_GOAL) { r = 240; g = 240; b = 240; }
+            else if (kind == TK_JUMP) { r = 90; g = 220; b = 110; }
+            else if (kind == TK_DROP) { r = 180; g = 90; b = 240; }
+            else if (kind == TK_DRAIN) { r = 100; g = 190; b = 240; }
+            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 180, -8);
+            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 156, -9);
+            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 132, -10);
+            draw_floor_tile(x, ty + 6, z, (yw + 512) & 4095, 250, 250, 245, 52, -11);
         }
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */

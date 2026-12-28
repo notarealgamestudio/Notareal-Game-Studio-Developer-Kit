@@ -1884,13 +1884,17 @@ static void hud(void) {
     }
     switch (state) {
     case ST_TITLE: {
-        /* textured tan-and-green landscape background, like the original title screen */
-        for (int y = 0; y < SH; y += 8) {
-            int k = y * 255 / SH;
-            bg_tile(0, y, SW, 8, 160 + k * 30 / 255, 150 + k * 40 / 255, 100 + k * 20 / 255);
+        /* textured blue-sky and green-hills background, like the original title screen */
+        for (int y = 0; y < 120; y += 8) {
+            int k = y * 255 / 120;
+            bg_tile(0, y, SW, 8, 110 + k * 40 / 255, 150 + k * 60 / 255, 220 + k * 20 / 255);
         }
-        for (int i = 0; i < 40; i++) bg_tile(i * 8, 130 + ((i & 1) ? 4 : -4), 8, 4, 90, 110, 60);
-        for (int i = 0; i < 40; i++) bg_tile(i * 8, 180 + ((i & 1) ? 3 : -3), 8, 3, 70, 90, 50);
+        for (int y = 120; y < SH; y += 8) {
+            int k = (y - 120) * 255 / (SH - 120);
+            bg_tile(0, y, SW, 8, 150 + k * 20 / 255, 140 + k * 30 / 255, 90 + k * 20 / 255);
+        }
+        for (int i = 0; i < 40; i++) bg_tile(i * 8, 118 + ((i & 1) ? 4 : -4), 8, 6, 60, 100, 50);
+        for (int i = 0; i < 40; i++) bg_tile(i * 8, 170 + ((i & 1) ? 4 : -4), 8, 4, 50, 80, 40);
         bg_flush();
         front_logo();
         title_cartoon(150, 150);

@@ -4858,6 +4858,18 @@
       "status": "doing",
       "owner": "freebuff",
       "updated": "2026-12-28"
+    },
+    {
+    "id": "WP-7.204",
+    "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
+    "consoles": [
+      "ds"
+    ],
+    "symptom": "The 3D ground read as one flat tiled plane with a thin dark band at the edge, so the battlefield did not look like real terrain next to the 3D scenery, soldiers and vehicles.",
+    "status": "done",
+    "owner": "freebuff",
+    "updated": "2026-12-28",
+    "notes": "Done. main.c render: ground tile plane lowered from y=82 (0.32 m, which buried feet, shadows and the authored ground slabs) to y=2 so road, river bed, sand and packed camp slabs show and models stand on the ground. New outer terrain ring (dl_terr, 48 segments x 5 bands, radii 56..110 m, ter_h rolling heights up to ~7 m, grass texture) drawn from the far list pass. Ridge ring rebuilt with 4 rings (base 92 m to crest 61 m), smooth 3-sine height profile 3.5..20.5 m and 3 shaded bands; new far mountain ring (mtn_v, radii 105..124 m, heights 8.5..38 m, blue-grey haze colours) drawn as dl_mtn. Sky block moved after the final camera basis (intro, cutscene and over-shoulder cameras included) and fixed: plane z=-11.8 overflowed the DS 16-bit vertex range so sky, clouds and sun were never drawn; now at z=-7.0 with 7 bands, world-anchored sun (warm disc + pale ring) and 8 three-lump clouds that parallax and set with the view, occluded by hills. Scatter reworked: deterministic 3 m grid hash inside 48 m places grass tufts (4-blade fans), low 6-sided scrub shrubs with domed tops, and rocks, skipping the track, buildings and water; RHOD_POOL_W 56000 -> 80000. Emulator (DeSmuME): OP NEUTRON play and intro show the layered hills, far blue range, sky gradient, sun, clouds, the dry riverbed sand strip and camp ground, grass tufts and shrubs on the ground, soldiers standing on the ground. Docs and tests updated; checks listed in docs/SESSION_LOG.md."
     }
   ]
 }

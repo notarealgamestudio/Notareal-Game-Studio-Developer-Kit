@@ -137,7 +137,7 @@ static void rhod_art_tex(int idx)
 // once into packed GPU commands and replayed with glCallList, so the GPU transforms and lights it and the ARM9
 // only pushes a short command stream.
 static u32 *g_rec; static u32 g_reclen, g_room; static u8 g_trunc;
-#define RHOD_POOL_W 56000
+#define RHOD_POOL_W 80000
 #define SD_POOL_W   44000
 #define MDL_POOL_W  52000
 static u32 rhod_pool[RHOD_POOL_W], sd_pool[SD_POOL_W], mdl_pool[MDL_POOL_W], rhod_pool_used, sd_pool_used, mdl_pool_used;
@@ -241,7 +241,7 @@ static char profPath[256];
 static const char *rhod_diff_name[3] = { "RECRUIT", "REGULAR", "VETERAN" }; static const char *rhod_medal_name[4] = { "NONE", "BRONZE", "SILVER", "GOLD" };
 static float rhod_airx, rhod_airz, rhod_boom_t, rhod_bx, rhod_bz, rhod_br;
 static float rhod_hitx[8], rhod_hity[8], rhod_hitz[8]; static u8 rhod_hitk[8], rhod_hitc[8];   // bullet impact puffs: life and kind (0 dust, 1 spark)
-static float trk[4][2]; static int trk_n, trk_cur = -1; static int sc_n, sc_cur = -1; static int dl_cur = -99; static float sc_x[128], sc_z[128], sc_s[128]; static u8 sc_t[128];   // patrol track and terrain scatter
+static float trk[4][2]; static int trk_n, trk_cur = -1; static int sc_n, sc_cur = -1; static int dl_cur = -99; static float sc_x[320], sc_z[320], sc_s[320]; static u8 sc_t[320];   // patrol track and terrain scatter (0 grass tuft, 1 shrub, 2 stone)
 // drivable mounts (mission entities 8-11): Land Rover, Alouette III, river boat, horse; static railway pieces (12 track, 13 bridge, 14 wagon, 15 locomotive)
 #define MAXV 6
 static float vh_x[MAXV], vh_y[MAXV], vh_z[MAXV], vh_yaw[MAXV]; static u8 vh_t[MAXV]; static int veh_n, veh_in, veh_near; static float veh_spd, veh_eye;
@@ -1794,7 +1794,7 @@ static void rhod_hud(void)
 // limbs (no per-vertex trig at run time). The whole soldier is one fixed-point mesh per distance level; a frame only
 // rotates and adds its vertices with integer math. Faces are 16-bit RGBA pixel art; trees are alpha billboards.
 static int faceTex, faceTexAf, aTreeTex, tTopFont; static u8 topfont_buf[4 + 32 + 256 * 64 / 2];
-static s16 ridge_v[24][18];   // ridge hills prebuilt once: 8 vertices per segment
+static s16 ridge_v[24][24], mtn_v[24][18];   // hill and far mountain rings prebuilt once per segment
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
 static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour 0 clear (cheap hardware colour-key cut-out, no alpha blending)
 {
@@ -2456,15 +2456,27 @@ static void build_soldiers(void)
             m_tube(0.17f, 1.05f, 0.12f, 0.15f, 1.10f, 0.88f, 0.03f, 0.02f, 3, SW_STEEL);
         }
     }
-    for (int k = 0; k < 24; k++) { float a0 = k * 0.2617994f, a1 = (k + 1) * 0.2617994f; unsigned hh = (unsigned)(k * 2654435761u); hh ^= hh >> 15; hh *= 0x2c1b3c6du; hh ^= hh >> 12;
-        float h0 = 6.0f + (hh & 7) + ((hh >> 4) & 3) * 1.8f, h1 = 6.0f + ((hh >> 8) & 7) + ((hh >> 12) & 3) * 1.8f;
-        float s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1); const float R0 = 86.0f, R1 = 74.0f, R2 = 63.0f; s16 *rv = ridge_v[k];
-        rv[0] = floattov16((s0 * R0) * SC); rv[1] = floattov16(-2.0f * SC); rv[2] = floattov16((-c0 * R0) * SC);
-        rv[3] = floattov16((s1 * R0) * SC); rv[4] = floattov16(-2.0f * SC); rv[5] = floattov16((-c1 * R0) * SC);
-        rv[6] = floattov16((s1 * R1) * SC); rv[7] = floattov16(h1 * 0.55f * SC); rv[8] = floattov16((-c1 * R1) * SC);
-        rv[9] = floattov16((s0 * R1) * SC); rv[10] = floattov16(h0 * 0.55f * SC); rv[11] = floattov16((-c0 * R1) * SC);
-        rv[12] = floattov16((s1 * R2) * SC); rv[13] = floattov16(h1 * SC); rv[14] = floattov16((-c1 * R2) * SC);
-        rv[15] = floattov16((s0 * R2) * SC); rv[16] = floattov16(h0 * SC); rv[17] = floattov16((-c0 * R2) * SC); }
+    for (int k = 0; k < 24; k++) { float a0 = k * 0.2617994f, a1 = (k + 1) * 0.2617994f;      // smooth profiles so neighbouring segments meet
+        float h0 = 12.0f + 4.5f * sinf(a0 * 3.0f + 0.6f) + 2.5f * sinf(a0 * 7.0f + 1.9f) + 1.5f * sinf(a0 * 13.0f + 0.3f);
+        float h1 = 12.0f + 4.5f * sinf(a1 * 3.0f + 0.6f) + 2.5f * sinf(a1 * 7.0f + 1.9f) + 1.5f * sinf(a1 * 13.0f + 0.3f);
+        float s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1); const float R0 = 92.0f, R1 = 82.0f, R2 = 72.0f, R3 = 61.0f; s16 *rv = ridge_v[k];
+        rv[0] = floattov16((s0 * R0) * SC); rv[1] = floattov16(-3.0f * SC); rv[2] = floattov16((-c0 * R0) * SC);
+        rv[3] = floattov16((s1 * R0) * SC); rv[4] = floattov16(-3.0f * SC); rv[5] = floattov16((-c1 * R0) * SC);
+        rv[6] = floattov16((s1 * R1) * SC); rv[7] = floattov16(h1 * 0.32f * SC); rv[8] = floattov16((-c1 * R1) * SC);
+        rv[9] = floattov16((s0 * R1) * SC); rv[10] = floattov16(h0 * 0.32f * SC); rv[11] = floattov16((-c0 * R1) * SC);
+        rv[12] = floattov16((s1 * R2) * SC); rv[13] = floattov16(h1 * 0.68f * SC); rv[14] = floattov16((-c1 * R2) * SC);
+        rv[15] = floattov16((s0 * R2) * SC); rv[16] = floattov16(h0 * 0.68f * SC); rv[17] = floattov16((-c0 * R2) * SC);
+        rv[18] = floattov16((s1 * R3) * SC); rv[19] = floattov16(h1 * SC); rv[20] = floattov16((-c1 * R3) * SC);
+        rv[21] = floattov16((s0 * R3) * SC); rv[22] = floattov16(h0 * SC); rv[23] = floattov16((-c0 * R3) * SC);
+        float m0 = 24.0f + 7.5f * sinf(a0 * 2.0f + 1.3f) + 4.0f * sinf(a0 * 5.0f + 0.2f) + 2.5f * sinf(a0 * 9.0f + 2.0f);     // far range behind the hills
+        float m1 = 24.0f + 7.5f * sinf(a1 * 2.0f + 1.3f) + 4.0f * sinf(a1 * 5.0f + 0.2f) + 2.5f * sinf(a1 * 9.0f + 2.0f);
+        s16 *mv = mtn_v[k]; const float M0 = 124.0f, M1 = 115.0f, M2 = 105.0f;
+        mv[0] = floattov16((s0 * M0) * SC); mv[1] = floattov16(-4.0f * SC); mv[2] = floattov16((-c0 * M0) * SC);
+        mv[3] = floattov16((s1 * M0) * SC); mv[4] = floattov16(-4.0f * SC); mv[5] = floattov16((-c1 * M0) * SC);
+        mv[6] = floattov16((s1 * M1) * SC); mv[7] = floattov16(m1 * 0.55f * SC); mv[8] = floattov16((-c1 * M1) * SC);
+        mv[9] = floattov16((s0 * M1) * SC); mv[10] = floattov16(m0 * 0.55f * SC); mv[11] = floattov16((-c0 * M1) * SC);
+        mv[12] = floattov16((s1 * M2) * SC); mv[13] = floattov16(m1 * SC); mv[14] = floattov16((-c1 * M2) * SC);
+        mv[15] = floattov16((s0 * M2) * SC); mv[16] = floattov16(m0 * SC); mv[17] = floattov16((-c0 * M2) * SC); }
 }
 static int sd_prep(const En *n, float cfx, float cfz, int *ox, int *oy, int *oz, int *cy, int *sy, int *scl, int *stride, int *lod)
 {
@@ -2621,24 +2633,66 @@ static void ground_tiles_init(void)    // classify the 6 m ground tiles once per
         }
     }
 }
-static void rhod_scatter_init(void)    // grass tufts, stones and bushes, placed once per mission away from buildings and the track
+static float ter_h(float r, float a)    // rolling relief in the outer band beyond the cliffs: zero at 56 m and at 110 m
+{
+    float t = (r - 56.0f) * (1.0f / 54.0f); if (t < 0) t = 0; if (t > 1) t = 1;
+    float env = sinf(t * 3.14159265f); env *= env;
+    float h = 3.2f + 1.9f * sinf(a * 2.0f + 0.5f) + 1.2f * sinf(a * 5.0f + 1.7f) + 0.7f * sinf(r * 0.23f + a * 9.0f);
+    if (h < 0.2f) h = 0.2f;
+    return h * env;
+}
+static void rhod_scatter_init(void)    // grass tufts, low shrubs and stones, placed once per mission away from buildings, water and the track
 {
     if (sc_cur == rhod_cur) return; sc_cur = rhod_cur; sc_n = 0; rhod_track_init(); ground_tiles_init();
     const RhM *m = rhod_m(rhod_cur); if (!m) return; float sx0 = m->sx / 8.0f, sz0 = m->sz / 8.0f;
-    for (int i = 0; i < 64; i++) { unsigned hh = (unsigned)(i * 2654435761u + 12345u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15;
-        float x = ((hh & 1023) / 1023.0f - 0.5f) * 112.0f, z = (((hh >> 10) & 1023) / 1023.0f - 0.5f) * 112.0f; int t = (int)((hh >> 20) & 7); int ty = t < 2 ? 1 : 0;
-        if (ty == 0) continue;
-        float dx = x - sx0, dz = z - sz0; if (dx * dx + dz * dz < 9.0f) continue;
-        int in = 0; for (int b = 0; b < nb; b++) { const Cb *c = &cb[b]; if (c->y1 < 0.6f) continue; if (x > c->x0 - 0.5f && x < c->x1 + 0.5f && z > c->z0 - 0.5f && z < c->z1 + 0.5f) { in = 1; break; } }
-        if (in) continue; if (ty != 1 && rhod_on_track(x, z)) continue;
-        sc_x[sc_n] = x; sc_z[sc_n] = z; sc_t[sc_n] = (u8)ty; sc_s[sc_n] = 0.7f + (((hh >> 24) & 15) / 15.0f) * 0.6f; sc_n++;
+    for (int gz = -16; gz < 16; gz++) for (int gx = -16; gx < 16; gx++) {
+        unsigned hh = (unsigned)(gx * 73856093u) ^ (unsigned)(gz * 19349663u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15; hh *= 2654435761u; hh ^= hh >> 16;
+        int pick = (hh >> 16) & 255, ty = pick < 40 ? 0 : pick < 52 ? 1 : pick < 58 ? 2 : -1; if (ty < 0) continue;
+        float x = (gx + ((hh & 255) / 255.0f)) * 3.0f, z = (gz + (((hh >> 8) & 255) / 255.0f)) * 3.0f;
+        float dx = x - sx0, dz = z - sz0; if (dx * dx + dz * dz < 6.25f) continue;
+        if (rhod_on_track(x, z) && ty != 1) continue;
+        int in = 0;
+        for (int b = 0; b < nb; b++) { const Cb *c = &cb[b]; if (x < c->x0 - 0.2f || x > c->x1 + 0.2f || z < c->z0 - 0.2f || z > c->z1 + 0.2f) continue;
+            if (c->y1 > 0.3f) { in = 1; break; }
+            u16 cc = c->c[0]; if (((cc >> 10) & 31) > (cc & 31) + 2) { in = 1; break; } }
+        if (in || sc_n >= 310) continue;
+        sc_x[sc_n] = x; sc_z[sc_n] = z; sc_t[sc_n] = (u8)ty; sc_s[sc_n] = 0.75f + (((hh >> 24) & 15) / 15.0f) * 0.6f; sc_n++;
     }
 }
 // ---- static C Squadron world, recorded once per mission (ICW / Tony Soprano method): ground chunks, building
 // cells (8x8 cells of 16 m), ridge hills and rocks live in display lists, so a frame only calls the lists near
 // the player and the GPU does every transform and texture lookup.
 #define BCS 8
-static const u32 *dl_far, *dl_ridge, *dl_rocks, *dl_rchunk[16], *dl_gchunk[16], *dl_cell[BCS * BCS];
+static const u32 *dl_far, *dl_terr, *dl_ridge, *dl_mtn, *dl_rocks, *dl_rchunk[16], *dl_gchunk[16], *dl_cell[BCS * BCS];
+static void rec_tuft(float x, float z, float s, int i)    // dry grass tuft: four thin blades fanning out, crossed directions
+{
+    for (int k = 0; k < 4; k++) { float a = k * 0.785398f + (i & 7) * 0.13f, ca = cosf(a), sa = sinf(a), w = 0.075f * s, h = (0.26f + 0.07f * ((i + k) & 3)) * s, lx = sa * 0.11f * s, lz = ca * 0.11f * s;
+        RC((k & 1) ? RGB15(22, 21, 12) | BIT(15) : RGB15(16, 19, 11) | BIT(15));
+        RV(floattov16((x - ca * w) * SC), 2, floattov16((z - sa * w) * SC));
+        RV(floattov16((x + ca * w) * SC), 2, floattov16((z + sa * w) * SC));
+        RV(floattov16((x + lx) * SC), floattov16(h * SC), floattov16((z + lz) * SC)); }
+}
+static void rec_shrub(float x, float z, float s, int i)    // low scrub bush: six flat sides from a wide skirt up to a narrower waist
+{
+    const int NS = 6; float a0 = (i & 7) * 0.4f;
+    for (int f = 0; f < NS; f++) { float b0 = a0 + f * 6.2831853f / NS, b1 = a0 + (f + 1) * 6.2831853f / NS;
+        float s0 = sinf(b0), c0 = cosf(b0), s1 = sinf(b1), c1 = cosf(b1);
+        RC((f & 1) ? RGB15(13, 18, 10) | BIT(15) : RGB15(10, 15, 9) | BIT(15));
+        RV(floattov16((x + s0 * 0.50f * s) * SC), 2, floattov16((z + c0 * 0.50f * s) * SC));
+        RV(floattov16((x + s1 * 0.50f * s) * SC), 2, floattov16((z + c1 * 0.50f * s) * SC));
+        RV(floattov16((x + s1 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c1 * 0.40f * s) * SC));
+        RV(floattov16((x + s0 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c0 * 0.40f * s) * SC)); }
+}
+static void rec_shrub_top(float x, float z, float s, int i)    // the domed top of the scrub bush
+{
+    const int NS = 6; float a0 = (i & 7) * 0.4f;
+    for (int f = 0; f < NS; f++) { float b0 = a0 + f * 6.2831853f / NS, b1 = a0 + (f + 1) * 6.2831853f / NS;
+        float s0 = sinf(b0), c0 = cosf(b0), s1 = sinf(b1), c1 = cosf(b1);
+        RC((f & 1) ? RGB15(15, 20, 11) | BIT(15) : RGB15(12, 17, 10) | BIT(15));
+        RV(floattov16((x + s0 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c0 * 0.40f * s) * SC));
+        RV(floattov16((x + s1 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c1 * 0.40f * s) * SC));
+        RV(floattov16((x + 0.04f * s) * SC), floattov16(0.80f * s * SC), floattov16((z - 0.03f * s) * SC)); }
+}
 static float dl_rx[16], dl_rz[16];
 static float dl_gx[16], dl_gz[16], dl_cx0[BCS * BCS], dl_cx1[BCS * BCS], dl_cz0[BCS * BCS], dl_cz1[BCS * BCS];
 static int dl_built;
@@ -2649,8 +2703,22 @@ static void rhod_world_lists(void)
     int gt = ((H->ground >> 5) & 31) > (H->ground & 31) ? 4 : 3; if (gt >= rTexN) gt = 0;
     int et = gt == 3 ? 4 : 3; if (et >= rTexN) et = gt;
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
-    { v16 g = floattov16(7.4f), gy = floattov16(-0.03f); RC(g_pal[2] | BIT(15)); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
+    { v16 g = floattov16(7.4f), gy = floattov16(-0.004f); RC(g_pal[2] | BIT(15)); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
     REnd(); dl_far = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RB(rTexN > 0 ? rTexT[et] : 0); RBegin(GL_QUADS);
+    { static const float TR[6] = { 56.0f, 65.0f, 75.0f, 86.0f, 97.0f, 110.0f }; const int NSEG = 48;      // rolling foothills from the cliffs out to the far plain
+      for (int bnd = 0; bnd < 5; bnd++) {
+          RC(rTexN > 0 ? (g_pal[bnd & 1] | BIT(15)) : (bnd & 1 ? RGB15(20, 22, 15) | BIT(15) : RGB15(22, 24, 17) | BIT(15)));
+          for (int k = 0; k < NSEG; k++) { float a0 = k * 6.2831853f / NSEG, a1 = (k + 1) * 6.2831853f / NSEG;
+              float r0 = TR[bnd], r1 = TR[bnd + 1], s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1);
+              float y00 = ter_h(r0, a0), y10 = ter_h(r1, a0), y11 = ter_h(r1, a1), y01 = ter_h(r0, a1);
+              int rep0 = (int)(r0 * 0.7854f + 0.5f), rep1 = (int)(r1 * 0.7854f + 0.5f); if (rep0 < 1) rep0 = 1; if (rep1 < 1) rep1 = 1;      // whole repeats around the ring
+              RT((int)(a0 * rep0 * 325.9493f), (int)(r0 * 256.0f)); RV(floattov16(s0 * r0 * SC), floattov16(y00 * SC), floattov16(-c0 * r0 * SC));
+              RT((int)(a0 * rep1 * 325.9493f), (int)(r1 * 256.0f)); RV(floattov16(s0 * r1 * SC), floattov16(y10 * SC), floattov16(-c0 * r1 * SC));
+              RT((int)(a1 * rep1 * 325.9493f), (int)(r1 * 256.0f)); RV(floattov16(s1 * r1 * SC), floattov16(y11 * SC), floattov16(-c1 * r1 * SC));
+              RT((int)(a1 * rep0 * 325.9493f), (int)(r0 * 256.0f)); RV(floattov16(s1 * r0 * SC), floattov16(y01 * SC), floattov16(-c1 * r0 * SC)); }
+      } }
+    REnd(); dl_terr = rec_end();
     for (int cj = 0; cj < 4; cj++) for (int ci = 0; ci < 4; ci++) {
         int ci2 = cj * 4 + ci; rec_begin();
         if (rTexN > 0) {
@@ -2658,12 +2726,12 @@ static void rhod_world_lists(void)
                 RB(pass == 0 ? rTexT[gt] : rTexT[et]); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
                 for (int j = cj * 5; j < cj * 5 + 5; j++) for (int i = ci * 5; i < ci * 5 + 5; i++) { if (g_md[j][i] != pass) continue;
                     RC(g_pal[g_col[j][i]] | BIT(15));
-                    RT(0, 0); RV(g_x0[i], 82, g_z0[j]); RT(0, 2048); RV(g_x0[i], 82, g_z1[j]); RT(2048, 2048); RV(g_x1[i], 82, g_z1[j]); RT(2048, 0); RV(g_x1[i], 82, g_z0[j]); }
+                    RT(0, 0); RV(g_x0[i], 2, g_z0[j]); RT(0, 2048); RV(g_x0[i], 2, g_z1[j]); RT(2048, 2048); RV(g_x1[i], 2, g_z1[j]); RT(2048, 0); RV(g_x1[i], 2, g_z0[j]); }
                 REnd();
             }
         } else { RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS); RC(groundc);
             v16 gx0 = floattov16(((ci * 5 - 10) * 8) * SC), gx1 = floattov16(((ci * 5 - 5) * 8) * SC), gz0 = floattov16(((cj * 5 - 10) * 8) * SC), gz1 = floattov16(((cj * 5 - 5) * 8) * SC);
-            RV(gx0, 82, gz0); RV(gx0, 82, gz1); RV(gx1, 82, gz1); RV(gx1, 82, gz0); REnd(); }
+            RV(gx0, 2, gz0); RV(gx0, 2, gz1); RV(gx1, 2, gz1); RV(gx1, 2, gz0); REnd(); }
         dl_gchunk[ci2] = rec_end();
         dl_gx[ci2] = ((ci * 5 + 2.5f) - 10.0f) * 8.0f; dl_gz[ci2] = ((cj * 5 + 2.5f) - 10.0f) * 8.0f;
     }
@@ -2695,19 +2763,33 @@ static void rhod_world_lists(void)
         }
         dl_cell[cell] = rec_end(); dl_cx0[cell] = x0; dl_cx1[cell] = x1; dl_cz0[cell] = z0; dl_cz1[cell] = z1;
     }
-    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
-    for (int k = 0; k < 24; k++) { const s16 *rv = ridge_v[k];      // hazy distant hills behind the map edge
-        RC(RGB15(17, 21, 19) | BIT(15));
-        RV(rv[0], rv[1], rv[2]); RV(rv[3], rv[4], rv[5]); RV(rv[6], rv[7], rv[8]); RV(rv[9], rv[10], rv[11]);
-        RC(k & 1 ? RGB15(21, 24, 21) | BIT(15) : RGB15(19, 22, 20) | BIT(15));
-        RV(rv[9], rv[10], rv[11]); RV(rv[6], rv[7], rv[8]); RV(rv[12], rv[13], rv[14]); RV(rv[15], rv[16], rv[17]); }
+        rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+    for (int k = 0; k < 24; k++) { const s16 *rv = ridge_v[k];      // rolling hills close to the map edge, lit on the crest and shaded down the far slope
+        RC(k & 1 ? RGB15(30, 31, 24) | BIT(15) : RGB15(27, 30, 22) | BIT(15));
+        RV(rv[21], rv[22], rv[23]); RV(rv[18], rv[19], rv[20]); RV(rv[12], rv[13], rv[14]); RV(rv[15], rv[16], rv[17]);
+        RC(k & 1 ? RGB15(24, 28, 21) | BIT(15) : RGB15(22, 26, 20) | BIT(15));
+        RV(rv[15], rv[16], rv[17]); RV(rv[12], rv[13], rv[14]); RV(rv[6], rv[7], rv[8]); RV(rv[9], rv[10], rv[11]);
+        RC(RGB15(18, 22, 19) | BIT(15));
+        RV(rv[9], rv[10], rv[11]); RV(rv[6], rv[7], rv[8]); RV(rv[3], rv[4], rv[5]); RV(rv[0], rv[1], rv[2]);
+    }
     REnd(); dl_ridge = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+    for (int k = 0; k < 24; k++) { const s16 *mv = mtn_v[k];      // far blue range in the haze behind the hills
+        RC(k & 1 ? RGB15(27, 30, 31) | BIT(15) : RGB15(24, 27, 30) | BIT(15));
+        RV(mv[15], mv[16], mv[17]); RV(mv[12], mv[13], mv[14]); RV(mv[6], mv[7], mv[8]); RV(mv[9], mv[10], mv[11]);
+        RC(RGB15(20, 23, 28) | BIT(15));
+        RV(mv[9], mv[10], mv[11]); RV(mv[6], mv[7], mv[8]); RV(mv[3], mv[4], mv[5]); RV(mv[0], mv[1], mv[2]);
+    }
+    REnd(); dl_mtn = rec_end();
     for (int c = 0; c < 16; c++) { int ci = c & 3, cj = c >> 2; float rx0 = -64.0f + ci * 32.0f, rz0 = -64.0f + cj * 32.0f;
         rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
-        for (int i = 0; i < sc_n; i++) { if (sc_t[i] != 1) continue; if (sc_x[i] < rx0 || sc_x[i] >= rx0 + 32.0f || sc_z[i] < rz0 || sc_z[i] >= rz0 + 32.0f) continue;
-            float x = sc_x[i], z = sc_z[i], s = sc_s[i];
-            qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, RGB15(15, 14, 13) | BIT(15));
-            qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, RGB15(19, 18, 16) | BIT(15)); }
+        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue; float s = sc_s[i];
+            if (sc_t[i] == 2) { qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, RGB15(15, 14, 13) | BIT(15));
+                qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, RGB15(19, 18, 16) | BIT(15)); }
+            else if (sc_t[i] == 1) rec_shrub(x, z, s, i); }
+        REnd(); RBegin(GL_TRIANGLES);
+        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue;
+            if (sc_t[i] == 0) rec_tuft(x, z, sc_s[i], i); else if (sc_t[i] == 1) rec_shrub_top(x, z, sc_s[i], i); }
         REnd(); dl_rchunk[c] = rec_end(); dl_rx[c] = rx0 + 16.0f; dl_rz[c] = rz0 + 16.0f; }
     dl_rocks = 0;
     glBindTexture(0, 0); dl_built = 1;
@@ -2854,18 +2936,6 @@ static void render(void)
         }
         glFlush(0); return;
     }
-    if (mode == M_RHOD) {                                        // banded sky: fog colour at the horizon, deep blue at the top; drawn first, far plane
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-        int sr = skyc & 31, sg = (skyc >> 5) & 31, sb = (skyc >> 10) & 31; const float SZ = -11.8f; const int NB = 5;
-        glBegin(GL_QUADS);
-        for (int b = 0; b < NB; b++) { float t0 = -1.0f + 2.0f * b / NB, t1 = -1.0f + 2.0f * (b + 1) / NB, k = (float)b / (NB - 1);
-            float rr = sr * (1.0f - 0.45f * k), gg = sg * (1.0f - 0.22f * k) + 2.0f * k, bb = sb + (31.0f - sb) * 0.22f * k;
-            if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31;
-            glColor(RGB15((int)rr, (int)gg, (int)bb) | BIT(15));
-            glVertex3v16(floattov16(-9.5f), floattov16(t0 * 8.5f), floattov16(SZ)); glVertex3v16(floattov16(9.5f), floattov16(t0 * 8.5f), floattov16(SZ));
-            glVertex3v16(floattov16(9.5f), floattov16(t1 * 8.5f), floattov16(SZ)); glVertex3v16(floattov16(-9.5f), floattov16(t1 * 8.5f), floattov16(SZ)); }
-        glEnd(); glEnable(GL_FOG);
-    }
     int hide = (mode == M_RHOD && state != ST_PLAY) || (mode == M_RHOD && rhod_cut_t > 0);
     float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE + (mode == M_RHOD ? veh_eye : 0.0f), ez = pz;
     float fx = sy * cp, fy = sp, fz = -cy * cp;
@@ -2897,6 +2967,45 @@ static void render(void)
     }
     if (mode == M_RHOD && rhod_shake > 0.001f) { ex += sinf(frames * 2.3f) * rhod_shake; ey += cosf(frames * 3.1f) * rhod_shake * 0.7f; }
     float rx = cy, rz = sy, ux = -sy * sp, uy = cp, uz = cy * sp;      // right, up
+    if (mode == M_RHOD) {                                        // banded sky, sun and clouds: camera-space backdrop at the far plane
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+        int sr = skyc & 31, sg = (skyc >> 5) & 31, sb = (skyc >> 10) & 31; const float SZ = -7.0f; const int NB = 7;
+        glBegin(GL_QUADS);
+        for (int b = 0; b < NB; b++) { float t0 = -1.0f + 2.0f * b / NB, t1 = -1.0f + 2.0f * (b + 1) / NB, k = (float)b / (NB - 1);
+            float rr = sr * (1.0f - 0.45f * k), gg = sg * (1.0f - 0.22f * k) + 2.0f * k, bb = sb + (31.0f - sb) * 0.22f * k;
+            if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31;
+            glColor(RGB15((int)rr, (int)gg, (int)bb) | BIT(15));
+            glVertex3v16(floattov16(-5.4f), floattov16(t0 * 7.0f), floattov16(SZ)); glVertex3v16(floattov16(5.4f), floattov16(t0 * 7.0f), floattov16(SZ));
+            glVertex3v16(floattov16(5.4f), floattov16(t1 * 7.0f), floattov16(SZ)); glVertex3v16(floattov16(-5.4f), floattov16(t1 * 7.0f), floattov16(SZ)); }
+        glEnd();
+        { static const s16 cl[8][3] = { { 30, 10, 110 }, { 75, 12, 95 }, { 120, 8, 115 }, { 165, 11, 100 }, { 210, 9, 110 }, { 250, 12, 92 }, { 300, 8, 115 }, { 345, 10, 100 } };      // bearing, elevation (deg), width
+          for (int i = 0; i < 8; i++) { float b = cl[i][0] * 0.0174533f, e = cl[i][1] * 0.0174533f, ce = cosf(e);
+              float dx = sinf(b) * ce, dy = sinf(e), dz = -cosf(b) * ce, dep = dx * fx + dy * fy + dz * fz; if (dep < 0.2f) continue;
+              float cxp = -SZ * (dx * rx + dz * rz) / dep, cyp = -SZ * (dx * ux + dy * uy + dz * uz) / dep;
+              if (cxp < -4.6f || cxp > 4.6f || cyp < -3.8f || cyp > 4.6f) continue;
+              float w = cl[i][2] * 0.0065f / dep, h = w * 0.34f; if (w > 1.7f) w = 1.7f;
+              for (int lump = 0; lump < 3; lump++) { float lx = cxp + (lump - 1) * w * 0.62f, ly = cyp + (lump == 1 ? h * 0.28f : 0.0f), lr = lump == 1 ? w : w * 0.72f, lh = lump == 1 ? h : h * 0.72f;
+                  glColor(lump == 1 ? RGB15(28, 29, 30) | BIT(15) : RGB15(23, 25, 28) | BIT(15));
+                  glBegin(GL_TRIANGLES);
+                  for (int q = 0; q < 8; q++) { float a0 = q * 0.785398f, a1 = (q + 1) * 0.785398f;
+                      float x0 = lx + cosf(a0) * lr, y0 = ly + sinf(a0) * lh, x1 = lx + cosf(a1) * lr, y1 = ly + sinf(a1) * lh;
+                      glVertex3v16(floattov16(lx), floattov16(ly), floattov16(SZ + 0.05f));
+                      glVertex3v16(floattov16(x0), floattov16(y0), floattov16(SZ + 0.05f));
+                      glVertex3v16(floattov16(x1), floattov16(y1), floattov16(SZ + 0.05f)); }
+                  glEnd(); } } }
+        { float sxd = 0.337f, syd = 0.165f, szd = -0.926f, dep = sxd * fx + syd * fy + szd * fz;      // sun: warm disc with a pale ring
+          if (dep > 0.25f) { float sxp = -SZ * (sxd * rx + szd * rz) / dep, syp = -SZ * (sxd * ux + syd * uy + szd * uz) / dep;
+              if (sxp > -5.0f && sxp < 5.0f && syp > -4.0f && syp < 4.2f)
+                  for (int pass = 0; pass < 2; pass++) { float rad = pass ? 0.30f : 0.66f;
+                      glColor(pass ? RGB15(31, 29, 21) | BIT(15) : RGB15(25, 28, 29) | BIT(15));
+                      glBegin(GL_TRIANGLES);
+                      for (int q = 0; q < 10; q++) { float a0 = q * 0.6283185f, a1 = (q + 1) * 0.6283185f;
+                          glVertex3v16(floattov16(sxp), floattov16(syp), floattov16(SZ + 0.06f));
+                          glVertex3v16(floattov16(sxp + cosf(a0) * rad), floattov16(syp + sinf(a0) * rad), floattov16(SZ + 0.06f));
+                          glVertex3v16(floattov16(sxp + cosf(a1) * rad), floattov16(syp + sinf(a1) * rad), floattov16(SZ + 0.06f)); }
+                      glEnd(); } } }
+        glEnable(GL_FOG);
+    }
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(ex * SC, ey * SC, ez * SC, (ex + fx) * SC, (ey + fy) * SC, (ez + fz) * SC, 0.0f, 1.0f, 0.0f);
     glDisable(GL_OUTLINE);
@@ -2904,7 +3013,7 @@ static void render(void)
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
     if (mode == M_RHOD) {                                       // static world: GPU display lists (ICW / Tony Soprano method), only near chunks and cells
         rhod_world_lists();
-        glCallList(dl_far);
+        glCallList(dl_far); glCallList(dl_terr);
         for (int c = 0; c < 16; c++) {
             float dx = dl_gx[c] - px, dz = dl_gz[c] - pz;
             if (dx * dx + dz * dz > 56.0f * 56.0f) continue;
@@ -2927,8 +3036,8 @@ static void render(void)
         for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; float dx = (c->x0 + c->x1) * .5f - px, dz = (c->z0 + c->z1) * .5f - pz; float rr = (c->x1 - c->x0 + c->z1 - c->z0) * .5f; float dd = dx * dx + dz * dz; if (dd > 95 * 95) continue; if (dd > rr * rr && dx * fx + dz * fz < -rr * 0.7f) continue; draw_cb(c, 0); }
         glEnd();
     }
-    if (mode == M_RHOD) {                                        // ridge hills, real 3D scenery props (acacias, huts, tents, rocks, towers, trucks) and scatter stones
-        glCallList(dl_ridge);
+    if (mode == M_RHOD) {                                        // hill rings, far mountains, real 3D scenery props (acacias, huts, tents, rocks, towers, trucks) and ground scatter
+        glCallList(dl_ridge); glCallList(dl_mtn);
         { int pn = 0; const u8 *pp = rhod_props(rhod_cur, &pn);
           for (int i = 0; i < pn; i++) {
               int t = pp[i * 8]; if (t < 0 || t > 6 || !mdl_dl[t]) continue;

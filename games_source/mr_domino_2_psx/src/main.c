@@ -1853,12 +1853,22 @@ static void hud(void) {
         }
     }
     switch (state) {
-    case ST_TITLE:
+    case ST_TITLE: {
+        /* textured tan-and-green landscape background, like the original title screen */
+        for (int y = 0; y < SH; y += 8) {
+            int k = y * 255 / SH;
+            bg_tile(0, y, SW, 8, 160 + k * 30 / 255, 150 + k * 40 / 255, 100 + k * 20 / 255);
+        }
+        for (int i = 0; i < 40; i++) bg_tile(i * 8, 130 + ((i & 1) ? 4 : -4), 8, 4, 90, 110, 60);
+        for (int i = 0; i < 40; i++) bg_tile(i * 8, 180 + ((i & 1) ? 3 : -3), 8, 3, 70, 90, 50);
+        bg_flush();
         front_logo();
-        if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!", 255, 222, 80);
+        if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!!", 255, 80, 60);
         big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
+        big_text_c(218, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 200, 200, 190);
         if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
         break;
+    }
     case ST_MENU: {
         front_logo();
         int n = menu_count();

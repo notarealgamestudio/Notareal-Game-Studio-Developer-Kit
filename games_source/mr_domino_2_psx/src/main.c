@@ -1705,7 +1705,7 @@ static void draw_world(void) {
         static const uint8_t ROAD[7][3] = {
             {238, 232, 214}, {240, 224, 190}, {248, 236, 218}, {72, 62, 138}, {240, 222, 172}, {212, 202, 186}, {158, 164, 176} };
         static const uint8_t RAIL[7][3] = {
-            {36, 150, 142}, {214, 64, 64}, {200, 52, 52}, {236, 60, 180}, {230, 70, 60}, {186, 58, 44}, {250, 200, 40} };
+            {36, 150, 142}, {214, 64, 64}, {200, 52, 52}, {236, 60, 180}, {230, 70, 60}, {186, 58, 44}, {180, 180, 190} };
         int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
         for (int r = 0; r <= cp->nbr; r++) {
             int L = route_len(r), step = 48, seg = 0;
@@ -1754,11 +1754,11 @@ static void draw_world(void) {
             int cr, cg, cb, dr, dg, db2, f;
             if (gad[g].fired) { cr = 70; cg = 74; cb = 88; dr = 44; dg = 46; db2 = 58; f = 6; }
             else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; dr = 26; dg = 120; db2 = 50; f = 8 + br; }
-            else if (gad[g].required) { cr = 255; cg = 214; cb = 50; dr = 150; dg = 100; db2 = 20; f = 3 + br * 13 / 8; }
+            else if (gad[g].required) { cr = 255; cg = 70; cb = 50; dr = 150; dg = 40; db2 = 20; f = 3 + br * 13 / 8; }
             else { cr = 90; cg = 214; cb = 255; dr = 40; dg = 100; db2 = 140; f = 3 + br * 13 / 8; }
-            int sz = 178 + br * 5;
+            int sz = 240 + br * 6;
             draw_floor_tile(x, y + 4, z, (1024 - a) & 4095, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4, sz);
-            draw_floor_tile(x, y + 5, z, (1024 - a) & 4095, (dr * 3) >> 4, (dg * 3) >> 4, (db2 * 3) >> 4, sz - 58);
+            draw_floor_tile(x, y + 5, z, (1024 - a) & 4095, (dr * 3) >> 4, (dg * 3) >> 4, (db2 * 3) >> 4, sz - 80);
             if (!gad[g].fired || gad[g].t < CUT_LEN) {
                 int bob = (SIN((frame_no & 31) * 128) * 14) >> 12;
                 draw_diamond(x, y + 195 + bob, z, 30 + br, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4);
@@ -1803,8 +1803,8 @@ static void draw_world(void) {
         int tr = tiles[i].route;
         int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
         int r, g, b, on = (frame_no >> 3) & 1;
-        if (tiles[i].kind == TK_RECOVER) { r = 246; g = 242; b = 232; }
-        else if (tiles[i].kind == TK_RESET) { r = 250; g = 205; b = 60; }
+        if (tiles[i].kind == TK_RECOVER) { r = 80; g = 250; b = 120; }
+        else if (tiles[i].kind == TK_RESET) { r = 255; g = 120; b = 40; }
         else if (tiles[i].kind == TK_ACCEL) { r = on ? 70 : 36; g = on ? 130 : 70; b = on ? 250 : 140; }
         else if (tiles[i].kind == TK_HINT) { r = on ? 90 : 50; g = on ? 220 : 180; b = 230; }
         else if (tiles[i].kind == TK_STALL) { r = on ? 200 : 120; g = on ? 200 : 120; b = on ? 200 : 120; }
@@ -1814,8 +1814,8 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
         else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 2, z, (1024 - a) & 4095, 20, 20, 24, 102);
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 84);
+        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 2, z, (1024 - a) & 4095, 20, 20, 24, 140);
+        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 120);
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {

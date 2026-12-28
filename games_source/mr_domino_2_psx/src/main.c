@@ -1277,35 +1277,44 @@ static void front_logo(void) {
     logo_tile(246, 18, 56, 66, 0);
     rect(246, 90, 56, 3, 16, 12, 30);
 }
-/* a simple blue-and-white cartoon figure of Mr. Domino for the title screen, drawn with rects */
+/* blue-and-white cartoon figure of Mr. Domino for the title screen: a domino body with a blue head */
 static void title_cartoon(int cx, int cy) {
-    /* head: blue circle (approximated with rects) */
-    rect(cx - 18, cy - 46, 36, 30, 60, 120, 220);
-    rect(cx - 22, cy - 40, 44, 20, 60, 120, 220);
-    rect(cx - 24, cy - 34, 48, 14, 60, 120, 220);
-    /* eyes: white */
-    rect(cx - 14, cy - 38, 10, 10, 250, 248, 240);
-    rect(cx + 4, cy - 38, 10, 10, 250, 248, 240);
-    /* pupils: black */
-    rect(cx - 11, cy - 36, 4, 6, 20, 20, 30);
-    rect(cx + 7, cy - 36, 4, 6, 20, 20, 30);
+    /* head: blue rounded (approximated with rects) */
+    rect(cx - 22, cy - 58, 44, 16, 60, 120, 220);
+    rect(cx - 26, cy - 50, 52, 18, 60, 120, 220);
+    rect(cx - 28, cy - 38, 56, 16, 60, 120, 220);
+    /* eyes: white with black pupils */
+    rect(cx - 16, cy - 46, 12, 12, 250, 248, 240);
+    rect(cx + 4, cy - 46, 12, 12, 250, 248, 240);
+    rect(cx - 13, cy - 43, 5, 7, 20, 20, 30);
+    rect(cx + 7, cy - 43, 5, 7, 20, 20, 30);
     /* mouth: smile */
-    rect(cx - 8, cy - 24, 16, 3, 250, 248, 240);
-    /* body: white suit */
-    rect(cx - 16, cy - 14, 32, 40, 246, 244, 236);
-    rect(cx - 20, cy - 6, 40, 28, 246, 244, 236);
+    rect(cx - 10, cy - 28, 20, 3, 250, 248, 240);
+    /* neck */
+    rect(cx - 6, cy - 22, 12, 6, 60, 120, 220);
+    /* body: white domino shape with black pips */
+    rect(cx - 24, cy - 16, 48, 72, 246, 244, 236);
+    rect(cx - 28, cy - 10, 56, 60, 246, 244, 236);
+    /* domino divider line */
+    rect(cx - 26, cy + 18, 52, 2, 30, 30, 38);
+    /* pips on body: top half 2, bottom half 3 */
+    rect(cx - 14, cy - 8, 6, 6, 30, 30, 38);
+    rect(cx + 8, cy - 8, 6, 6, 30, 30, 38);
+    rect(cx - 14, cy + 26, 6, 6, 30, 30, 38);
+    rect(cx, cy + 32, 6, 6, 30, 30, 38);
+    rect(cx + 14, cy + 26, 6, 6, 30, 30, 38);
     /* arms: blue */
-    rect(cx - 34, cy - 10, 18, 8, 60, 120, 220);
-    rect(cx + 16, cy - 10, 18, 8, 60, 120, 220);
+    rect(cx - 42, cy - 4, 18, 8, 60, 120, 220);
+    rect(cx + 24, cy - 4, 18, 8, 60, 120, 220);
+    /* hands: white */
+    rect(cx - 46, cy - 6, 8, 12, 246, 244, 236);
+    rect(cx + 38, cy - 6, 8, 12, 246, 244, 236);
     /* legs: blue */
-    rect(cx - 14, cy + 26, 10, 24, 60, 120, 220);
-    rect(cx + 4, cy + 26, 10, 24, 60, 120, 220);
+    rect(cx - 14, cy + 56, 12, 20, 60, 120, 220);
+    rect(cx + 2, cy + 56, 12, 20, 60, 120, 220);
     /* feet: white */
-    rect(cx - 18, cy + 48, 16, 6, 246, 244, 236);
-    rect(cx + 2, cy + 48, 16, 6, 246, 244, 236);
-    /* domino badge on chest */
-    rect(cx - 8, cy - 4, 16, 20, 20, 16, 40);
-    rect(cx - 6, cy - 2, 12, 16, 246, 244, 236);
+    rect(cx - 18, cy + 74, 18, 6, 246, 244, 236);
+    rect(cx + 0, cy + 74, 18, 6, 246, 244, 236);
 }
 /* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
 static void logo_tile(int x, int y, int w, int h, int kind) {
@@ -1787,6 +1796,9 @@ static void draw_world(void) {
             else if (gad[g].required) { cr = 255; cg = 70; cb = 50; dr = 150; dg = 40; db2 = 20; f = 3 + br * 13 / 8; }
             else { cr = 90; cg = 214; cb = 255; dr = 40; dg = 100; db2 = 140; f = 3 + br * 13 / 8; }
             int sz = 240 + br * 6;
+            /* raised base platform: makes the switch read as a 3D trick pad, not a flat line */
+            draw_floor_tile(x, y + 2, z, (1024 - a) & 4095, 40, 42, 52, sz + 60);
+            draw_floor_tile(x, y + 3, z, (1024 - a) & 4095, 55, 58, 70, sz + 20);
             draw_floor_tile(x, y + 4, z, (1024 - a) & 4095, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4, sz);
             draw_floor_tile(x, y + 5, z, (1024 - a) & 4095, (dr * 3) >> 4, (dg * 3) >> 4, (db2 * 3) >> 4, sz - 80);
             if (!gad[g].fired || gad[g].t < CUT_LEN) {
@@ -1844,6 +1856,8 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
         else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
+        /* dark outline base so the tile reads as a clearly marked spot, not a flat colour */
+        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 1, z, (1024 - a) & 4095, 14, 14, 18, 150);
         draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 2, z, (1024 - a) & 4095, 20, 20, 24, 140);
         draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 120);
     }
@@ -1889,15 +1903,25 @@ static void hud(void) {
             int k = y * 255 / 120;
             bg_tile(0, y, SW, 8, 110 + k * 40 / 255, 150 + k * 60 / 255, 220 + k * 20 / 255);
         }
+        /* clouds in the sky */
+        for (int c = 0; c < 5; c++) {
+            int cx = 20 + c * 62 + ((frame_no >> 4) + c * 7) % 18;
+            int cy = 24 + (c % 3) * 18;
+            bg_tile(cx, cy, 48, 6, 244, 248, 252);
+            bg_tile(cx + 6, cy - 4, 36, 6, 248, 250, 255);
+            bg_tile(cx + 12, cy + 4, 30, 4, 240, 244, 250);
+        }
         for (int y = 120; y < SH; y += 8) {
             int k = (y - 120) * 255 / (SH - 120);
             bg_tile(0, y, SW, 8, 150 + k * 20 / 255, 140 + k * 30 / 255, 90 + k * 20 / 255);
         }
         for (int i = 0; i < 40; i++) bg_tile(i * 8, 118 + ((i & 1) ? 4 : -4), 8, 6, 60, 100, 50);
         for (int i = 0; i < 40; i++) bg_tile(i * 8, 170 + ((i & 1) ? 4 : -4), 8, 4, 50, 80, 40);
+        /* foreground hill silhouette */
+        for (int i = 0; i < 20; i++) bg_tile(i * 16, 200 + ((i & 1) ? 6 : -2), 16, 10, 40, 70, 30);
         bg_flush();
         front_logo();
-        title_cartoon(150, 150);
+        title_cartoon(150, 160);
         if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!!", 255, 80, 60);
         big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
         big_text_c(218, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 200, 200, 190);

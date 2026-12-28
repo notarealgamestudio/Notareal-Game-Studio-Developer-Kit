@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - title screen and in-game visual polish toward original style
+
+- **What was done:** improved the title screen cartoon figure to look more like Mr. Domino (domino-shaped body with pips, blue head, white suit, blue shoes). Added clouds to the sky background and a foreground hill silhouette. Improved trick switch pads to read as raised 3D platforms (added base platform layers). Added dark outline bases to floor tiles so they read as clearly marked spots rather than flat colour squares. Rebuilt the PSX disc image and zip.
+- **Files changed:** games_source/mr_domino_2_psx/src/main.c, downloads/private_real_build/mr_domino_2.zip.
+- **Done:** host test 426 pass, 0 fail; PSX disc rebuilt 94,790,304 bytes; zip 32 MB.
+- **Not finished:** deeper art changes (store-like floor textures, full 3D trick switches, completion action beyond the flash) still need work; not verified on real hardware.
+- **Commands and results:** node ds/tests/test_domino2.js -> 426 pass, 0 fail; cmake build -> ISO 94790304 bytes.
+- **Verified on:** host test only; PSX build not run in emulator here.
+
 ## 2026-12-28 - Freebuff - title screen cartoon figure and code cleanup
 
 - **What was done:** added a blue-and-white cartoon figure of Mr. Domino to the title screen (drawn with rects as a simple sprite), drawn to the right side of the logo. Removed the remaining "fan sequel" wording from the source comment. Rebuilt the PSX disc image and zip.

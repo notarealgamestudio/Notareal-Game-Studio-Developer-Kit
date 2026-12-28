@@ -36,9 +36,9 @@ static int8_t pkey[20][128] __attribute__((aligned(32)));    // tape-coloured Cr
 static int pwoff[SY_N];
 static const uint8_t ROW_SND[8] = { S_KICK808, S_SNARE, S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_RIM, S_BASS808 };
 static const uint8_t ROWPAN[8] = { 64, 64, 78, 42, 88, 100, 30, 64 };
-static const uint8_t ROWMUL[8] = { 55, 58, 52, 48, 50, 54, 52, 0 };   // per-row level trim out of 100 (kick/bass share the low end)
-#define BASSMUL 58
-#define COWVOL 64
+static const uint8_t ROWMUL[8] = { 44, 66, 56, 36, 42, 38, 36, 0 };   // per-row level trim out of 100 (snare/clap punch through)
+#define BASSMUL 46
+#define COWVOL 78                 // the pitched 808 cowbell is the lead voice
 #define ECHOVOL1 28
 #define ECHOVOL2 18
 #define HISSVOL 22
@@ -52,7 +52,7 @@ static int on, want = -1, radio;      // want: the track the place asked for; ra
 static int step, acc;
 static int bass_idle = 1000, bass_prev_hz;
 static int slide_from, slide_to, slide_n;
-static int khold_left;
+static int khold_left, kwob_t, kwob_base;      // keys note hold and the tape-wobble pitch LFO
 static int roll_left, roll_acc, roll_gap, roll_vel;
 static int ech_t[2], ech_hz[2];
 
@@ -133,7 +133,7 @@ static void drum_fire(int row, int vel)
 
 static void song_stop(void)
 {
-    on = 0; cur = 0; slide_n = 0; khold_left = 0; roll_left = 0;
+    on = 0; cur = 0; slide_n = 0; khold_left = 0; kwob_t = 0; roll_left = 0;
     bass_idle = 1000; bass_prev_hz = 0; ech_t[0] = ech_t[1] = 0;
     for (int c = 0; c < 16; c++) snd_stop(c);
 }
@@ -170,8 +170,8 @@ static void song_step(int need)
     }
     if (b->cow != PH_REST) {
         int n = BK.cnote[b->cow][i];
-        if (n != PH_REST) {                             // pitched 808 cowbell hook with a tape slapback on ch 10
-            int hz = sy_rate(n + cur->trans);
+        if (n != PH_REST) {                             // pitched 808 cowbell hook, one octave down (the fat 808 register) with a tape slapback on ch 10
+            int hz = sy_rate(n - 12 + cur->trans);
             if (hz < 220) hz = 220;
             snd_sample_ch(9, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, COWVOL, 74, 0);
             ech_hz[0] = ech_hz[1] = hz; ech_t[0] = 4; ech_t[1] = 8;
@@ -179,9 +179,10 @@ static void song_step(int need)
     }
     if (b->key != PH_REST) {
         int n = BK.knote[b->key][i];
-        if (n != PH_REST) {                             // dark Crypt Keys hook on channel 8, stopped after its hold
+        if (n != PH_REST) {                             // dark Crypt Keys hook on channel 8, held with a tape wobble
             int midi = 48 + n + cur->trans;
-            snd_sample_ch(8, pkey[BK.kvoice[b->key]], 128, 0, studio_note_hz(midi), BK.kvol[b->key], 64, 1);
+            kwob_base = studio_note_hz(midi); kwob_t = 0;
+            snd_sample_ch(8, pkey[BK.kvoice[b->key]], 128, 0, kwob_base, BK.kvol[b->key], 64, 1);
             khold_left = BK.khold[b->key];
         }
     }
@@ -195,7 +196,14 @@ static void song_tick(void)
         int hz = slide_from + (slide_to - slide_from) * (5 - slide_n) / 5;
         snd_pitch(7, hz);
     }
-    if (khold_left > 0 && --khold_left == 0) snd_stop(8);
+    if (khold_left > 0) {
+        if (--khold_left == 0) snd_stop(8);
+        else if ((khold_left & 1) == 0) {               // worn-tape wobble: triangle pitch LFO about +-1.5%
+            kwob_t += 2;
+            int wob = (kwob_t & 31) - 16;
+            snd_pitch(8, kwob_base + kwob_base * wob / 1050);
+        }
+    }
     for (int e = 0; e < 2; e++)
         if (ech_t[e] > 0 && --ech_t[e] == 0)
             snd_sample_ch(10, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, ech_hz[e], e ? ECHOVOL2 : ECHOVOL1, e ? 92 : 46, 0);

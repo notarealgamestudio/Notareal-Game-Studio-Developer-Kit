@@ -63,7 +63,7 @@ static const uint8_t PH_DC_HOOK[][2]  = { {8,96},{24,100} };
 static const uint8_t PH_DO_HOOK[][2]  = { {14,84},{30,88} };
 static const uint8_t PH_DB_HOOK[][2]  = { {4,86},{12,88},{20,86},{28,96} };
 static const uint8_t PH_DR_HOOK[][2]  = { {11,70},{15,58},{27,70},{31,62} };
-static const uint8_t PH_DL_HOOK[][2]  = { {30,3} };
+static const uint8_t PH_DL_HOOK[][2]  = { {7,1},{15,1},{23,2},{30,3} };
 
 static const uint8_t PH_DK_HOOK2[][2] = { {0,120},{3,88},{6,104},{11,96},{14,76},{16,120},{19,88},{22,104},{26,96},{30,112} };
 static const uint8_t PH_DS_HOOK2[][2] = { {8,116},{15,46},{24,116},{31,62} };
@@ -71,7 +71,7 @@ static const uint8_t PH_DC_HOOK2[][2] = { {8,96},{24,100} };
 static const uint8_t PH_DO_HOOK2[][2] = { {6,78},{14,86},{22,78},{30,88} };
 static const uint8_t PH_DB_HOOK2[][2] = { {2,72},{6,94},{10,72},{14,86},{18,72},{22,94},{26,72},{30,86} };
 static const uint8_t PH_DR_HOOK2[][2] = { {11,66},{15,58},{27,66},{31,60} };
-static const uint8_t PH_DL_HOOK2[][2] = { {7,2},{15,1},{23,2},{31,3} };
+static const uint8_t PH_DL_HOOK2[][2] = { {7,2},{15,1},{23,3},{31,3} };
 
 static const uint8_t PH_DK_VERSE[][2] = { {0,120},{8,92},{11,84},{16,120},{24,92},{27,84} };
 static const uint8_t PH_DS_VERSE[][2] = { {7,40},{8,112},{23,42},{24,112} };
@@ -253,14 +253,14 @@ static void phonk_bank_build(PhBank *B)
     ph_notes(B->cnote[PH_CN_RALEIGH], PH_ST(PH_CW_RALEIGH));
     ph_notes(B->cnote[PH_CN_HYDE],    PH_ST(PH_CW_HYDE));
 
-    PH_KEYS(PH_K_PAD,     10, 31, 48, PH_KN_PAD);        // FOG PAD, long notes
-    PH_KEYS(PH_K_PIANO_A,  0, 44, 11, PH_KN_PIANO_A);    // MINOR PIANO hooks
-    PH_KEYS(PH_K_PIANO_B,  0, 41, 11, PH_KN_PIANO_B);
-    PH_KEYS(PH_K_BELLS_A,  4, 40, 16, PH_KN_BELLS_A);    // DETUNED BELLS
-    PH_KEYS(PH_K_BELLS_B,  4, 40, 14, PH_KN_BELLS_B);
-    PH_KEYS(PH_K_ORGAN,    1, 35, 20, PH_KN_ORGAN);      // HAUNTED ORGAN
-    PH_KEYS(PH_K_VINYL,    9, 41, 12, PH_KN_VINYL);      // VINYL KEYS
-    PH_KEYS(PH_K_CHOIR,    6, 31, 44, PH_KN_CHOIR);      // CHAPEL CHOIR pad
+    PH_KEYS(PH_K_PAD,     10, 38, 48, PH_KN_PAD);        // FOG PAD, long notes
+    PH_KEYS(PH_K_PIANO_A,  0, 58, 18, PH_KN_PIANO_A);    // MINOR PIANO hooks (the dark lead loop)
+    PH_KEYS(PH_K_PIANO_B,  0, 52, 17, PH_KN_PIANO_B);
+    PH_KEYS(PH_K_BELLS_A,  4, 52, 22, PH_KN_BELLS_A);    // DETUNED BELLS
+    PH_KEYS(PH_K_BELLS_B,  4, 52, 20, PH_KN_BELLS_B);
+    PH_KEYS(PH_K_ORGAN,    1, 46, 28, PH_KN_ORGAN);      // HAUNTED ORGAN
+    PH_KEYS(PH_K_VINYL,    9, 54, 20, PH_KN_VINYL);      // VINYL KEYS
+    PH_KEYS(PH_K_CHOIR,    6, 38, 44, PH_KN_CHOIR);      // CHAPEL CHOIR pad
 }
 
 #define PH_BLK(d, b, c, k) { (uint8_t)(d), (uint8_t)(b), (uint8_t)(c), (uint8_t)(k) }
@@ -269,7 +269,7 @@ static void phonk_bank_build(PhBank *B)
 // 0 title/fallback, 1 Smokey City, 2 Frayser, 3 Raleigh, 4 Hyde Park. 16 blocks of 2 bars (32 bars) each,
 // half-time at 138-156 BPM, a different minor key, snare pitch, cowbell riff and Crypt Keys riff per district.
 static const PhSong PH_SONGS[PH_NSONG] = {
-    { "NORTH MEMPHIS", 148, 2, 0, -2, {
+    { "NORTH MEMPHIS", 144, 2, 0, -2, {
         PH_BLK(PH_D_INTRO,  PH_BA_BREAK, PH_REST,       PH_K_PAD),
         PH_BLK(PH_D_HOOK,   PH_BA_HOOK,  PH_CN_HOOK,    PH_K_PIANO_A),
         PH_BLK(PH_D_HOOK,   PH_BA_HOOK,  PH_CN_HOOK,    PH_K_PIANO_A),
@@ -286,7 +286,7 @@ static const PhSong PH_SONGS[PH_NSONG] = {
         PH_BLK(PH_D_HOOK,   PH_BA_HOOK2, PH_CN_HOOK,    PH_K_VINYL),
         PH_BLK(PH_D_HOOK2,  PH_BA_HOOK2, PH_CN_BELLS,   PH_K_BELLS_A),
         PH_BLK(PH_D_FILL,   PH_BA_DRIVE, PH_CN_HOOK2,   PH_K_PIANO_A) } },
-    { "SMOKEY CITY", 150, 2, 3, -3, {
+    { "SMOKEY CITY", 146, 2, 3, -3, {
         PH_BLK(PH_D_INTRO,  PH_BA_BREAK, PH_REST,       PH_K_CHOIR),
         PH_BLK(PH_D_HOOK,   PH_BA_HOOK,  PH_CN_HOOK2,   PH_K_BELLS_A),
         PH_BLK(PH_D_HOOK2,  PH_BA_HOOK2, PH_CN_HOOK2,   PH_K_PIANO_A),
@@ -303,7 +303,7 @@ static const PhSong PH_SONGS[PH_NSONG] = {
         PH_BLK(PH_D_VERSE,  PH_BA_STOMP, PH_CN_SMOKE,   PH_K_PAD),
         PH_BLK(PH_D_HOOK2,  PH_BA_HOOK2, PH_CN_BELLS,   PH_K_PIANO_A),
         PH_BLK(PH_D_FILL,   PH_BA_DRIVE, PH_CN_HOOK,    PH_K_BELLS_A) } },
-    { "FRAYSER", 146, 3, -2, -1, {
+    { "FRAYSER", 140, 3, -2, -1, {
         PH_BLK(PH_D_INTRO,  PH_BA_BREAK, PH_REST,       PH_K_PAD),
         PH_BLK(PH_D_HOOK,   PH_BA_STOMP, PH_CN_SMOKE,   PH_K_PIANO_B),
         PH_BLK(PH_D_HOOK2,  PH_BA_SLIDE, PH_CN_FRAY,    PH_K_BELLS_A),
@@ -320,7 +320,7 @@ static const PhSong PH_SONGS[PH_NSONG] = {
         PH_BLK(PH_D_HOOK2,  PH_BA_SLIDE, PH_CN_BELLS,   PH_K_BELLS_B),
         PH_BLK(PH_D_HOOK,   PH_BA_HOOK2, PH_CN_HOOK,    PH_K_PIANO_A),
         PH_BLK(PH_D_FILL,   PH_BA_DRIVE, PH_CN_FRAY,    PH_K_PIANO_A) } },
-    { "RALEIGH", 156, 1, 5, -4, {
+    { "RALEIGH", 150, 1, 5, -4, {
         PH_BLK(PH_D_INTRO,  PH_BA_DRIVE, PH_REST,       PH_K_ORGAN),
         PH_BLK(PH_D_HOOK,   PH_BA_DRIVE, PH_CN_RALEIGH, PH_K_PIANO_A),
         PH_BLK(PH_D_HOOK2,  PH_BA_DRIVE, PH_CN_RALEIGH, PH_K_BELLS_A),

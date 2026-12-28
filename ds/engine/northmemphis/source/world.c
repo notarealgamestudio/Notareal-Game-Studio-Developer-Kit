@@ -46,7 +46,7 @@ static Look player_body; static int player_body_ok;
 const Look *player_look(void)
 {
     if (!player_body_ok) {
-        npc_look(&player_body, 0, 3, HAIR_SHORT, 1, 1, 0, 2, 1, 0, 1.0f, 1.0f);
+        npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
         player_body_ok = 1;
     }
     return &player_body;
@@ -80,6 +80,7 @@ typedef struct {
     u8 fem;                  // 1: a woman. A romance needs the other half.
     u8 looki;                // 0: the town look that goes with the id, else 1 + the look number
     u8 pers;                 // P_* personality archetype (world.c): voice, reactions and second topic
+    u8 act;                  // idle activity: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning
 } NpcDef;
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
@@ -270,6 +271,8 @@ static void build_district(void)
             for (int i = 0; i < 9; i++) gbox(-1.8f + i * 0.45f, 0.3f, 30.5f, -1.65f + i * 0.45f, 2.2f, 30.7f, 38, 38, 46);               // chained shut
             gbox(20, 0, -6, 22, 0.9f, -4.8f, 24, 24, 30); gbox(20.2f, 0.9f, -5.8f, 21.8f, 1.15f, -5.0f, 18, 18, 24);                   // cracked payphone
             gbox(-33, 0, 5.6f, -32.2f, 0.9f, 6.2f, 28, 38, 30);                                                                         // trash bags
+            gbox(10.4f, 0, -6.2f, 11.0f, 0.50f, -5.6f, 96, 74, 48); gbox(10.46f, 0.50f, -6.14f, 10.94f, 0.55f, -5.66f, 40, 34, 28);   // milk crate, the dice table
+            gbox(11.6f, 0, -6.3f, 12.6f, 0.40f, -5.8f, 30, 30, 36); gbox(11.9f, 0.40f, -6.32f, 12.5f, 0.60f, -6.06f, 176, 44, 44);     // boombox on the kerb
         } else if (g == 1) {
             BIND(tWalk); BEGIN(GL_QUADS); C(255, 255, 255); gquad(-40, -12, 40, -9, 0, 12); END();
             BIND(tRoadEW); BEGIN(GL_QUADS); gquad(-40, 14, 40, 22, 0, 8); END();
@@ -600,7 +603,10 @@ static int card_opponent(void)
 /* The show night: what the last match paid, and the World Title once three shows are won. The purse and the
  * title both go into the save with the rest of the money. */
 static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
-/* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
+/* an MPD patrol car (white, blue and gold stripe) that drifts down the road now and then: block life, not a threat */
+static int cop_on, cop_t = 2400, cop_dir;
+static float cop_pos;
+/* the Regal: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
 static int in_car, near_car, road_moved;
@@ -1625,7 +1631,7 @@ static void phone_draw(float px, float pz, float pyaw)
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text(fb, font_ui_bin, 6, 181, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
-    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL   B: WALK ON", RGB15(31, 26, 8));
     else draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
@@ -1654,7 +1660,7 @@ static int blocked(float x, float z)
     return 0;
 }
 
-// ---------------------------------------------------------------- the pickup (the Convenience Store 64 car, in these units)
+// ---------------------------------------------------------------- the Regal (the block's own 80s land yacht, in these units)
 // The car is 4.2 long and 1.9 wide; car_free tests its four corners, so a wall stops the body, not a point in the middle.
 static int car_free(float x, float z, float a)
 {
@@ -1736,29 +1742,98 @@ static int in_view(float dx, float dz, float fx, float fz, float rad)
     float lat = dz * fx - dx * fz; if (lat < 0) lat = -lat;
     return lat <= (fwd > 0 ? fwd * 0.65f : 0.0f) + rad + 1.0f;
 }
+/* The block's car: a boxy 80s American coupe (a Regal-style land yacht), NOT the wrestling game's red pickup.
+ * Black-cherry paint, a tan landau vinyl roof, chrome bumpers and grille, gold pinstripe and wire hubcaps,
+ * tinted glass, wide whitewall tyres. Front is +z. Same 4.2 x 1.9 m footprint, so the collision is unchanged. */
 static void car_draw(void)
 {
+    const int BODY_R = 92, BODY_G = 12, BODY_B = 20;          // black cherry
+    const int TAN_R = 176, TAN_G = 150, TAN_B = 112;          // landau roof
+    const int CHR_R = 196, CHR_G = 200, CHR_B = 208;          // chrome
+    const int GLD_R = 214, GLD_G = 170, GLD_B = 60;           // gold trim
+    const int GLS_R = 28, GLS_G = 46, GLS_B = 58;             // tinted glass
     glPushMatrix();
     glTranslatef(car.x * SC, 0, car.z * SC);
     glRotateY(car.a);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     glBindTexture(0, 0);
-    box(-0.95f, 0.30f, -2.10f, 0.95f, 0.98f, 2.10f, 152, 36, 34);              // body
-    box(-0.86f, 0.98f, 0.10f, 0.86f, 1.72f, 1.55f, 146, 32, 30);              // cab
-    box(-0.78f, 1.12f, 1.50f, 0.78f, 1.66f, 1.58f, 96, 150, 186);             // windscreen
-    box(-0.80f, 1.12f, 0.14f, 0.80f, 1.62f, 0.20f, 96, 150, 186);             // rear window
-    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.22f, 0.05f, 128, 30, 28);             // bed sides
-    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.06f, 0.05f, 110, 26, 24);             // bed floor
+    /* lower body, rocker and long hood / short deck */
+    box(-0.92f, 0.24f, -2.06f, 0.92f, 0.36f, 2.06f, 34, 10, 14);              // dark rocker
+    box(-0.92f, 0.34f, -2.10f, 0.92f, 0.84f, 2.10f, BODY_R, BODY_G, BODY_B);   // main body
+    box(-0.88f, 0.84f, 0.64f, 0.88f, 0.92f, 2.06f, BODY_R, BODY_G, BODY_B);    // hood
+    box(-0.88f, 0.84f, -2.08f, 0.88f, 0.96f, -1.12f, BODY_R, BODY_G, BODY_B);  // trunk lid
+    /* chrome bumpers front and rear */
+    box(-0.98f, 0.38f, 2.08f, 0.98f, 0.58f, 2.24f, CHR_R, CHR_G, CHR_B);
+    box(-0.98f, 0.38f, -2.24f, 0.98f, 0.58f, -2.08f, CHR_R, CHR_G, CHR_B);
+    /* grille: chrome frame with dark slots, rectangular headlights and amber corners */
+    box(-0.58f, 0.60f, 2.06f, 0.58f, 0.86f, 2.12f, CHR_R, CHR_G, CHR_B);
+    box(-0.50f, 0.64f, 2.12f, 0.50f, 0.82f, 2.14f, 26, 24, 28);
+    for (int i = -2; i <= 2; i++) { float x = i * 0.17f; box(x - 0.02f, 0.65f, 2.14f, x + 0.02f, 0.81f, 2.15f, CHR_R, CHR_G, CHR_B); }
+    box(-0.90f, 0.64f, 2.06f, -0.60f, 0.82f, 2.13f, 250, 240, 190);            // headlights
+    box(0.60f, 0.64f, 2.06f, 0.90f, 0.82f, 2.13f, 250, 240, 190);
+    box(-0.94f, 0.46f, 2.05f, -0.84f, 0.62f, 2.12f, 232, 140, 44);             // amber corner lamps
+    box(0.84f, 0.46f, 2.05f, 0.94f, 0.62f, 2.12f, 232, 140, 44);
+    /* rear: full-width red tail lamps, chrome strip, plate */
+    box(-0.88f, 0.62f, -2.14f, -0.30f, 0.84f, -2.08f, 200, 22, 24);
+    box(0.30f, 0.62f, -2.14f, 0.88f, 0.84f, -2.08f, 200, 22, 24);
+    box(-0.30f, 0.68f, -2.13f, 0.30f, 0.78f, -2.09f, CHR_R, CHR_G, CHR_B);
+    box(-0.22f, 0.42f, -2.26f, 0.22f, 0.56f, -2.24f, 232, 224, 180);           // plate
+    /* cabin, tan landau roof, tinted glass and pillars */
+    box(-0.84f, 0.92f, -1.26f, 0.84f, 1.60f, 0.80f, BODY_R, BODY_G, BODY_B);
+    box(-0.80f, 1.60f, -1.20f, 0.80f, 1.72f, 0.62f, TAN_R, TAN_G, TAN_B);      // vinyl roof
+    box(-0.82f, 1.48f, -1.24f, 0.82f, 1.60f, 0.66f, TAN_R, TAN_G, TAN_B);
+    box(-0.74f, 0.98f, 0.72f, 0.74f, 1.56f, 0.84f, GLS_R, GLS_G, GLS_B);       // windscreen
+    box(-0.72f, 1.00f, -1.32f, 0.72f, 1.54f, -1.20f, GLS_R, GLS_G, GLS_B);     // rear glass
+    box(-0.88f, 1.00f, -1.10f, -0.84f, 1.52f, 0.58f, GLS_R, GLS_G, GLS_B);     // side glass
+    box(0.84f, 1.00f, -1.10f, 0.88f, 1.52f, 0.58f, GLS_R, GLS_G, GLS_B);
+    box(-0.89f, 0.96f, -0.30f, -0.83f, 1.60f, -0.16f, BODY_R, BODY_G, BODY_B);// B pillars
+    box(0.83f, 0.96f, -0.30f, 0.89f, 1.60f, -0.16f, BODY_R, BODY_G, BODY_B);
+    /* gold pinstripe and door handles */
+    box(-0.935f, 0.78f, -2.00f, -0.915f, 0.82f, 2.00f, GLD_R, GLD_G, GLD_B);
+    box(0.915f, 0.78f, -2.00f, 0.935f, 0.82f, 2.00f, GLD_R, GLD_G, GLD_B);
+    box(-0.94f, 0.88f, -0.08f, -0.86f, 0.92f, 0.08f, CHR_R, CHR_G, CHR_B);
+    box(0.86f, 0.88f, -0.08f, 0.94f, 0.92f, 0.08f, CHR_R, CHR_G, CHR_B);
+    box(-0.05f, 0.92f, 2.00f, 0.05f, 0.96f, 2.08f, GLD_R, GLD_G, GLD_B);       // hood ornament
+    /* tyres with gold wire hubcaps */
     for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
-        float wx0 = i > 0 ? 0.75f : -1.05f, wz0 = j > 0 ? 1.05f : -1.65f;
-        box(wx0, 0, wz0, wx0 + 0.30f, 0.56f, wz0 + 0.60f, 42, 42, 46);
+        float wx0 = i > 0 ? 0.70f : -1.00f, wz0 = j > 0 ? 1.18f : -1.78f;
+        box(wx0, 0, wz0, wx0 + 0.30f, 0.50f, wz0 + 0.60f, 24, 24, 26);
+        float hx0 = i > 0 ? 0.99f : -1.04f;
+        box(hx0, 0.13f, wz0 + 0.12f, hx0 + 0.05f, 0.38f, wz0 + 0.48f, GLD_R, GLD_G, GLD_B);
     }
-    box(-0.80f, 0.55f, 2.08f, -0.45f, 0.82f, 2.14f, 250, 240, 190);          // headlights
-    box(0.45f, 0.55f, 2.08f, 0.80f, 0.82f, 2.14f, 250, 240, 190);
-    box(-0.80f, 0.55f, -2.12f, -0.45f, 0.82f, -2.06f, 220, 60, 50);           // tail lights
-    box(0.45f, 0.55f, -2.12f, 0.80f, 0.82f, -2.06f, 220, 60, 50);
     glPopMatrix(1);
 }
+static void cop_draw(void)
+{
+    if (!cop_on) return;
+    float x, z, a;
+    if (dd->ground == 1) { x = cop_pos; z = 18.0f; a = cop_dir ? 270 : 90; }
+    else { x = cop_dir ? 1.9f : -1.9f; z = cop_pos; a = cop_dir ? 0 : 180; }
+    glPushMatrix();
+    glTranslatef(x * SC, 0, z * SC);
+    glRotateY(a);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(25));
+    glBindTexture(0, 0);
+    box(-0.92f, 0.30f, -2.05f, 0.92f, 0.86f, 2.05f, 226, 226, 220);        // white squad car
+    box(-0.98f, 0.40f, 2.05f, 0.98f, 0.58f, 2.18f, 40, 40, 46);
+    box(-0.98f, 0.40f, -2.18f, 0.98f, 0.58f, -2.05f, 40, 40, 46);
+    box(-0.935f, 0.62f, -2.06f, 0.935f, 0.80f, 2.06f, 36, 74, 150);         // blue stripe
+    box(-0.94f, 0.52f, -2.06f, 0.94f, 0.60f, 2.06f, 214, 176, 60);          // gold stripe
+    box(-0.84f, 0.86f, -1.25f, 0.84f, 1.56f, 0.72f, 226, 226, 220);
+    box(-0.74f, 1.00f, 0.68f, 0.74f, 1.50f, 0.78f, 34, 52, 64);
+    box(-0.72f, 1.02f, -1.30f, 0.72f, 1.48f, -1.22f, 34, 52, 64);
+    box(-0.86f, 1.02f, -1.08f, -0.82f, 1.46f, 0.55f, 34, 52, 64);
+    box(0.82f, 1.02f, -1.08f, 0.86f, 1.46f, 0.55f, 34, 52, 64);
+    { int fl = (frame >> 3) & 1;                                           // light bar
+      box(-0.72f, 1.56f, -0.12f, -0.06f, 1.68f, 0.12f, fl ? 250 : 110, 30, 34);
+      box(0.06f, 1.56f, -0.12f, 0.72f, 1.68f, 0.12f, 30, 60, fl ? 110 : 250); }
+    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+        float wx0 = i > 0 ? 0.70f : -1.00f, wz0 = j > 0 ? 1.12f : -1.72f;
+        box(wx0, 0, wz0, wx0 + 0.30f, 0.50f, wz0 + 0.60f, 24, 24, 26);
+    }
+    glPopMatrix(1);
+}
+
 /* Driving to any end of this place's road loads whatever that direction leads to, and puts the car at the
  * opposite end of the new road, facing in. Each direction has its own place (ROAD.to), so north and south of
  * the same road are two different towns. */
@@ -1814,6 +1889,7 @@ static void npc_update(Npc *n, int i, float px, float pz)
     if (n->down) { n->down--; n->speed = 0; return; }    /* on the ground after the car hit them */
     if (i == talk_npc) { n->speed = 0; n->yaw = atan2f(px - n->x, pz - n->z) * 57.3f; return; }
     const NpcDef *d = n->d;
+    if (d->act) { n->speed = 0; return; }                /* dancers, dice players and leaners hold their spot */
     int h = clock_min / 60, bi = -1;
     if (d->sched) {
         if (d->work >= 0 && h >= d->w0 && h < d->w1) bi = d->work;      /* the shift comes first: night work exists */
@@ -1986,8 +2062,8 @@ static int pause_menu(int player)
 static int npc_out(const NpcDef *d)
 {
     if (life_locked() && d->fs && d->fs == (u8)movein) return 0;   /* locked in the house, unseen by the town */
-    int h = clock_min / 60;
-    return !(d->cast >= 100 && !d->sched && (h >= 23 || h < 6));
+    (void)d;
+    return 1;   /* North Memphis stays outside after dark: the dice game, the dancers and the cruise go on at night */
 }
 static int rain_now(void)
 {
@@ -2151,6 +2227,7 @@ void world_run(u16 *subfb, int player)
 #endif
     if (talk_npc >= 0) talk_begin(N[talk_npc].d);  // roll the offer or Hemavati flirt for this conversation
     int quit = 0;
+    int event_t = 1200 + (rand() & 511);           // frames until a crew rolls up on the player (once a chapter is on)
 
     while (!quit) {
         frame++;
@@ -2237,7 +2314,7 @@ void world_run(u16 *subfb, int player)
             } else if (kd & KEY_A) { sfx(SFX_BELL); prompt_exit = -1; }
             speed = 0; redraw = 1;
         } else if (in_car) {
-            /* driving: the pad drives the pickup, the camera sits behind the car, the player is in the seat */
+            /* driving: the pad drives the Regal, the camera sits behind the car, the player is in the seat */
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
             if (kd & KEY_A) {                                   /* step out on the driver's side */
                 in_car = 0; car.speed = 0;
@@ -2302,6 +2379,20 @@ void world_run(u16 *subfb, int player)
         }
         for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
 
+        /* Street events: once a chapter is under way the block's crew comes looking for you now and then. */
+        if (street_can && !in_car && street_mission_active()) {
+            if (--event_t <= 0) {
+                event_t = 1500 + (rand() & 1023);
+                if (street_ambush(px, pz, cur) > 0) { life_say("A CREW ROLLED UP ON YOU. Y: SHOOT  R: RUN."); sfx(SFX_BELL); }
+            }
+        } else if (event_t < 600) event_t = 600;
+        /* the MPD patrol car drifts down the road now and then */
+        if (--cop_t <= 0 && !cop_on) { cop_on = 1; cop_dir = rand() & 1; cop_pos = cop_dir ? -36.0f : 36.0f; cop_t = 3000 + (rand() & 2047); }
+        if (cop_on) {
+            cop_pos += cop_dir ? 0.30f : -0.30f;
+            if (cop_pos > 36.0f || cop_pos < -36.0f) cop_on = 0;
+        }
+
         /* Walking keeps the camera heading the town was entered with. It used to swing round behind the walker, so
          * every press turned the whole world until the walker was going up the screen again: LEFT and RIGHT then
          * moved him the opposite way on screen, and the pad never matched what you saw. With the heading held still,
@@ -2344,6 +2435,7 @@ void world_run(u16 *subfb, int player)
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
+        cop_draw();
         if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
         {
             /* People stay drawn out to 20 m (the old range) in front of the camera. Beyond 7 m they use the
@@ -2369,6 +2461,26 @@ void world_run(u16 *subfb, int player)
                     np.py = -MAT_Y - 0.72f;
                     np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
                     np.kn[0] = np.kn[1] = 4; np.head = 12;
+                } else if (N[i].speed < 0.002f && N[i].d->act) {
+                    /* idle activity poses: the block does something besides stand still */
+                    memset(&np, 0, sizeof np);
+                    float ph = frame * 0.17f + i * 1.9f;
+                    if (N[i].d->act == 1) {                 /* buck jump / gangsta walk bounce */
+                        float b = sinf(ph), b2 = sinf(ph * 2.0f);
+                        np.sh[0] = 46 + 44 * b; np.sh[1] = 46 - 44 * b; np.roll[0] = np.roll[1] = 30 + 18 * b2;
+                        np.el[0] = np.el[1] = 74 + 26 * b; np.hip[0] = 20 + 18 * b; np.hip[1] = 20 - 18 * b;
+                        np.kn[0] = np.kn[1] = 26 + 22 * fabsf(b); np.torso = 8 + 10 * b; np.head = -6 - 4 * b2;
+                        np.hroll[0] = np.hroll[1] = 8; np.py = -MAT_Y - 0.04f - 0.05f * fabsf(b);
+                    } else if (N[i].d->act == 2) {          /* crouched over the dice crate, shaking the dice */
+                        float sh = sinf(frame * 0.42f + i) * 9;
+                        np.py = -MAT_Y - 0.52f; np.torso = 30; np.head = -18;
+                        np.hip[0] = np.hip[1] = 74; np.kn[0] = np.kn[1] = 108;
+                        np.sh[0] = 54 + sh; np.sh[1] = 50 - sh; np.roll[0] = np.roll[1] = 34; np.el[0] = np.el[1] = 38;
+                    } else {                                /* leaning on the wall, arms folded, watching the block */
+                        np.torso = 6 + sinf(frame * 0.05f + i) * 1.5f; np.head = -4 + sinf(frame * 0.04f + i * 2) * 6;
+                        np.sh[0] = np.sh[1] = 34; np.el[0] = np.el[1] = 112; np.roll[0] = np.roll[1] = 46;
+                        np.hip[0] = 5; np.hip[1] = -5; np.kn[0] = np.kn[1] = 9; np.py = -MAT_Y;
+                    }
                 } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
                 wr_lod = vd[a] > 49.0f ? 2 : 1;
                 draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
@@ -2387,4 +2499,145 @@ void world_run(u16 *subfb, int player)
     bgm_stop();
     world_tex_free(-1);
     glClearColor(4, 4, 8, 31);
+}
+
+// ---------------------------------------------------------------- title screen and opening cutscene (front.c)
+// Every North Memphis boot goes: NOTAREAL mark (main.c), the title screen, a short film of the four districts,
+// then the block. The title screen runs a slow camera over the Smokey City crossroads with the title track
+// (PH_SONGS[0]) and a cassette spinner on the bottom screen; A, START or a tap starts the film. The film is
+// four shots (one per district, each with its own track) with caption cards, and A/START/B/touch skips it.
+static void north_title_ui(u16 *fb, int t)
+{
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 128, 5 + y / 28));
+    fill_rect(fb, 0, 20, 256, 74, RGB15(11, 2, 5));
+    fill_rect(fb, 0, 20, 256, 21, RGB15(31, 24, 8));
+    fill_rect(fb, 0, 73, 256, 74, RGB15(31, 24, 8));
+    draw_text_c(fb, font_big_bin, 128, 24, "MEMPHIS", RGB15(31, 26, 10));
+    draw_text_c(fb, font_big_bin, 128, 47, "SIGIL", RGB15(30, 4, 6));
+    draw_text_c(fb, font_ui_bin, 128, 80, "NORTH MEMPHIS", RGB15(30, 30, 30));
+    draw_text_c(fb, font_ui_bin, 128, 93, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
+    /* a cassette with two turning reels */
+    fill_rect(fb, 74, 106, 182, 150, RGB15(16, 14, 18));
+    fill_rect(fb, 74, 106, 182, 108, RGB15(31, 24, 8));
+    fill_rect(fb, 74, 148, 182, 150, RGB15(31, 24, 8));
+    fill_rect(fb, 74, 106, 76, 150, RGB15(31, 24, 8));
+    fill_rect(fb, 180, 106, 182, 150, RGB15(31, 24, 8));
+    fill_rect(fb, 88, 113, 168, 128, RGB15(196, 176, 132));
+    draw_text(fb, font_ui_bin, 92, 115, "SIDE A", RGB15(48, 22, 16));
+    for (int r = 0; r < 2; r++) {
+        int cx = r ? 146 : 110, cy = 136;
+        fill_rect(fb, cx - 8, cy - 8, cx + 8, cy + 8, RGB15(30, 28, 32));
+        fill_rect(fb, cx - 5, cy - 5, cx + 5, cy + 5, RGB15(230, 224, 210));
+        float a = (float)t * (r ? -4.0f : 4.0f);
+        for (int k = 0; k < 3; k++) {
+            float an = (a + k * 120.0f) * 0.01745f;
+            int px2 = cx + (int)(cosf(an) * 4.0f), py2 = cy + (int)(sinf(an) * 4.0f);
+            fill_rect(fb, px2, py2, px2 + 2, py2 + 2, RGB15(24, 22, 26));
+        }
+    }
+    if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 158, "PRESS START OR A", RGB15(31, 26, 8));
+    draw_text_c(fb, font_ui_bin, 128, 176, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
+}
+
+static void north_intro_card(u16 *fb, int shot, float k, int t)
+{
+    static const char *const TITLES[4] = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
+    static const char *const L1[4] = { "NORTH MEMPHIS, 1994.", "FRAYSER BOULEVARD, AFTER THE GAME.", "RALEIGH, OUT ON AUSTIN PEAY.", "HYDE PARK, BY THE WOLF RIVER." };
+    static const char *const L2[4] = { "FOUR BLOCKS. ONE TAPE.", "ONE 4-TRACK, ONE 808, A BACKPACK OF DUBS.", "THE RADIO WOULD NOT PLAY THE BLOCK.", "SO THE BLOCK MADE ITS OWN." };
+    static const char *const L3[4] = { "THE MUSIC CAME UP OUT OF THESE STREETS.", "A $300 CAR AND A $1,500 SYSTEM.", "NOW SOMETHING DOWN HERE IS STILL MIXING.", "THE RIVER CARRIES SOUND A LONG WAY." };
+    int v = t < 16 ? t * 31 / 16 : (k > 0.90f ? (int)((1.0f - k) * 10.0f * 31.0f) : 31);
+    if (v < 0) v = 0; else if (v > 31) v = 31;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 64) * v / 31, (1 + y / 96) * v / 31, (5 + y / 32) * v / 31));
+    if (v <= 0) return;
+    draw_text_c(fb, font_big_bin, 128, 38, TITLES[shot], RGB15(v, v * 26 / 31, v * 8 / 31));
+    fill_rect(fb, 52, 62, 204, 64, RGB15(v, v * 22 / 31, v * 7 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 82, L1[shot], RGB15(v * 28 / 31, v * 28 / 31, v * 28 / 31));
+    draw_text_c(fb, font_ui_bin, 128, 102, L2[shot], RGB15(v * 24 / 31, v * 24 / 31, v));
+    draw_text_c(fb, font_ui_bin, 128, 122, L3[shot], RGB15(v * 18 / 31, v * 18 / 31, v * 22 / 31));
+    for (int i = 0; i < 4; i++) fill_rect(fb, 112 + i * 9, 150, 119 + i * 9, 153, i == shot ? RGB15(31, 24, 8) : RGB15(9, 8, 12));
+    draw_text_c(fb, font_ui_bin, 128, 174, "START: SKIP", RGB15(13, 13, 15));
+}
+
+/* the shared 3D shot: camera at (camx, camy, camz) looking at (tx, ty, tz); the district, its people and the car */
+static void north_shot_draw(float camx, float camy, float camz, float tx, float ty, float tz, float px, float pz, int walking, int t)
+{
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, camy * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        float dx = bx - camx, dz = bz - camz;
+        if (dx * dx + dz * dz > 1900.0f) continue;
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+    }
+    lights_on();
+    { const Look *me = player_look(); Pose pp; walk_pose_simple(&pp, walking ? t * 0.2f : 0.0f, walking ? 0.05f : 0.0f, 0);
+      wr_lod = 1; draw_wrestler(me, px, pz, 180, &pp, 2); }
+    for (int i = 0; i < nn; i++) {
+        if (!npc_out(N[i].d)) continue;
+        float ex = N[i].x - camx, ez = N[i].z - camz;
+        if (ex * ex + ez * ez > 576.0f) continue;
+        Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+        wr_lod = 2; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + (i & 7));
+    }
+    wr_lod = 0;
+    car_draw();
+    sky_now();
+    glFlush(0);
+}
+
+void north_intro_play(u16 *subfb)
+{
+    const int SHOT = 250;
+    int skip = 0;
+    for (int d = 0; d < 4 && !skip; d++) {
+        cur = d; dd = &DIST[d];
+        build_district();
+        bgm_start(dd->bgm);
+        car_park();
+        for (int t = 0; t < SHOT && !skip; t++) {
+            frame++; input_scan();
+            if (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH)) { skip = 1; break; }
+            float k = (float)t / (float)(SHOT - 1);
+            for (int i = 0; i < nn; i++) npc_update(&N[i], i, -100.0f, -100.0f);
+            float an = 0.55f + k * 0.95f;
+            float rad = 14.0f - k * 2.5f;
+            north_shot_draw(sinf(an) * rad, 4.4f + k * 1.8f, cosf(an) * rad, 0.0f, 1.8f, 0.0f, 0.8f, 5.5f, 0, t);
+            north_intro_card(ui_back, d, k, t);
+            ui_flip(subfb);
+            swiWaitForVBlank();
+        }
+    }
+    for (int y = 0; y < 192; y++) fill_rect(ui_back, 0, y, 256, y + 1, 0);
+}
+
+/* The boot front end: title screen until START/A/touch, then the opening film. Returns when the block should load. */
+int north_front_run(u16 *subfb)
+{
+    who_player = C_JOE;
+    cur = 0; dd = &DIST[0];
+    clock_min = 22 * 60 + 40;
+    studio_boot();
+    build_district();
+    bgm_start(0);
+    car_park();
+    float t = 0;
+    for (;;) {
+        frame++; input_scan();
+        for (int i = 0; i < nn; i++) npc_update(&N[i], i, 0, 18);
+        float an = 0.55f + sinf(t * 0.006f) * 0.42f;
+        float rad = 15.0f - sinf(t * 0.004f) * 2.6f;
+        north_shot_draw(sinf(an) * rad, 5.4f + sinf(t * 0.005f) * 0.8f, cosf(an) * rad, 0.0f, 1.9f, 0.0f, 0.8f, 5.5f, 0, 0);
+        north_title_ui(ui_back, frame);
+        ui_flip(subfb);
+        swiWaitForVBlank();
+        t += 1.0f;
+        if (keys_down() & (KEY_START | KEY_A | KEY_TOUCH)) { sfx(SFX_OK); break; }
+    }
+    north_intro_play(subfb);
+    bgm_stop();
+    world_tex_free(-1);
+    glClearColor(4, 4, 8, 31);
+    return 0;
 }

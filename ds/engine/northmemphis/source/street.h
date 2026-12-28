@@ -31,4 +31,6 @@ void street_block_info(const u8 in[STREET_SAVE_BYTES], int *chapter, int *done, 
 int street_resume_district(void);                         /* saved district, or -1 for a fresh game */
 int street_resume_place(float *px, float *pz, float *pyaw);
 void street_place(float x, float z);                     /* keep the saved spot true after an exit or road trip */
+int street_mission_active(void);                          /* 1 once a chapter is under way (crews hunt, events roll) */
+int street_ambush(float px, float pz, int district);       /* move up to 3 of the crew onto the road around the player */
 #endif

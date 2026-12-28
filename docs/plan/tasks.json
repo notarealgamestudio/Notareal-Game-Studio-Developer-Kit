@@ -4836,10 +4836,28 @@
       "depends": [
         "MS-7"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-28",
-      "notes": "Owner: \"continue on development and we are going to have to do better than that music wise to stay true to the Memphis phonk sound\". Working: rewrite phonk.c around a 16-bar arrangement with pitched 808 cowbell melodies, 32nd/triplet hi-hat rolls, 808 bass slides (pitch glide), tape-coloured drum copies and drop/break sections; make the Crypt Studio starter project a phonk track (cowbell melody, rolls, 808 slides, tape colour) that also feeds the street radio."
+      "notes": "Owner: \"continue on development and we're going to have to do better than that music wise to stay true to the Memphis phonk sound\". Done: new phonk_bank.h (6 drum patterns with half-time snare+clap on step 8 and hat roll flags, 5 808 bass lines with slide flags, 4 pitched 808 cowbell hooks, 4 Crypt Keys pad lines, 5 songs of 8 two-bar blocks at 138-156 BPM with per-song transpose); phonk.c rewritten: own tape-coloured 808 bank (pwav), 16-bar arrangement (intro/hook/hook2/verse/hook/hook2/break/fill), cowbell hook on ch 9 with slapback echoes on ch 10, 808 bass slides via snd_pitch(7) MB_TIMER, 1/2/3/5 extra-hit hat rolls, pad on ch 8, hiss on ch 15; studio.c: 808 slide for sample bass (bass_idle/bass_last_hz/bass_slide_n, 5-frame glide), default_project is now the MEMPHIS PHONK starter (150 BPM, WORN tape, mel_cb 1, cowbell hook, half-time snare+clap, slide bass); new host test ds/tests/test_phonk_c.c passes; new emulator probes ds/tests/north_phonk_probe.py, north_radio_probe.py, north_radio_toggle.py. Seen in headless DeSmuME: track 1 SMOKEY CITY with all 8 blocks, 16-bar cycle drum/bass/cowbell/pad/echo/hiss counts, 38 slide runs of 5 timer steps, radio ON playing the studio MEMPHIS PHONK project (84 slide timer commands) and OFF returning to the block track. ROM 492,144 B md5 35cf82e85c4715f2d3948acedb986b47. Not verified: sound by ear, tracks 2..4 in their districts, radio auto-on after the studio door, real hardware. Docs, knowledge and session log updated."
+    },
+    {
+      "id": "MS-10",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis 3D world soundtrack pass - dark piano and bell hooks, district riffs, longer arrangements and a balanced mix",
+      "start_from": [
+        "ds/engine/northmemphis/source/phonk.c",
+        "ds/engine/northmemphis/source/phonk_bank.h"
+      ],
+      "deliverable": "North Memphis ROM whose 3D world districts play a fuller Memphis phonk soundtrack (dark Crypt Keys piano/bell minor hook, cowbell hook, 808 slides, hat rolls, tape hiss, 24/32-bar arrangement per district, distinct riffs per district and a mix that does not clip) plus a host-rendered audio preview; verified in headless DeSmuME; docs/tasks/knowledge updated",
+      "done_when": "the 3D world plays the upgraded phonk soundtrack with the new melodic layer and longer arrangements in headless DeSmuME, the host bank test and a host render check pass, the ROM is rebuilt, an audio preview exists for the owner, and docs/tasks/knowledge are updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-9"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-28"
     }
   ]
 }

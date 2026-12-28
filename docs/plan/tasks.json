@@ -4784,6 +4784,18 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. main.c: added rhod_boot_intro_begin() (loads mission 0 and runs the 300-frame cinematic camera orbit/push with letterbox bars and mission caption, no title card/deploy prompt), called instead of rhod_title_load() at boot; rhod_intro_step now branches to rhod_title_load() when rhod_boot_intro is set. Title screen top art now overlays the BATTLE FOR RHODESIA / C SQUADRON title band (same overlay as the mission intro end card) so the title is on screen. Emulator: frames 70/120/200 show the cinematic orbit/push over the camp; frame 320 shows the intro still pushing; frame 400 shows the title screen with the title band over the title art. Campaign ROM 1,408,624 B, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions untouched."
+    },
+    {
+      "id": "WP-7.201",
+      "area": "Battle for Rhodesia: real 3D scenery props, 128x128 textures and a designed bottom-screen HUD",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "The 3D world looked like flat boxes and billboards and the bottom screen was plain 3x5 pixel text, so the game read as a placeholder.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. Kit (nrrhodesia.js): new solid() collision-only box, PT prop types (0 tree, 1 hut, 2 tent, 3 rock, 4 tower, 5 truck, 6 bush), prop()/pyaw(); hut/tent/tree/bush/rock/watchtower/truck emit collision boxes plus props; new RPRP pack (per mission u16 count + 8-byte records t/yaw/x/z/s); build adds the RPRP section and validates at most 170 props per mission; OP NEUTRON gains bushes and 4 framing trees. Art (build_rhodesia_art.py): the 7 tileable textures are now 128x128 8bpp 256-colour. Engine (main.c): parses RPRP, builds 7 model display lists once at boot (acacia tree, round thatch hut, A-frame tent, boulder, watchtower, truck, bush) and draws props with per-instance transform and culling; billboard trees removed; ground and box UVs doubled; ridge colours lightened and fog offset raised to 72 to fix the black horizon sails; rock colours darkened. Bottom screen: new 5x7 pixel font f5/fw5/f5c (6 px advance, 1 px shadow) replaces the 3x5 sfont across the campaign UI; ST_INTRO is now a briefing panel with header, live tactical map, typed radio call with signal meter, targets/hostiles/difficulty stat tiles, blinking DEPLOY button with fill bar and footer; title brief wraps to 3 lines; archive disclaimer re-wrapped; play HUD labels and numbers fit their panels. Emulator (DeSmuME): title, load, briefing, end card, play HUD checked at frames 900/1080/1230/1300/1400/1500/2300/2400/3000; trees, huts, termite mounds and red earth visible in play; horizon clean. Campaign ROM 1,420,912 B, block 1,011,840 of 1,048,576 B used, NRVerify true. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions played, menu audio."
     }
   ]
 }

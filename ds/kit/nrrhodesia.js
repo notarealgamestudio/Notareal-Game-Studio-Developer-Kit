@@ -67,26 +67,22 @@
 
     const texFor = col => col === C.water ? TEX.water : (col === C.road || col === C.sand || col === C.earth || col === C.earth2 || col === C.mud) ? TEX.earth : (col === C.grass || col === C.grass2 || col === C.bush || col === C.pine) ? TEX.grass : (col === C.thatch || col === C.thatch2 || col === C.canvas) ? TEX.thatch : (col === C.wood || col === C.trunk || col === C.crate) ? TEX.wood : (col === C.steel || col === C.darksteel) ? TEX.metal : TEX.stone;
     R.texFor = texFor;
-    const box = (x0, y0, z0, x1, y1, z1, col, top, tex) => ({ x0, y0, z0, x1, y1, z1, col: (col || C.earth).slice(), top: (top || col || C.earth).slice(), tex: tex == null ? texFor(col || C.earth) : tex });
+    const box = (x0, y0, z0, x1, y1, z1, col, top, tex) => ({ x0, y0, z0, x1, y1, z1, col: (col || C.earth).slice(), top: (top || col || C.earth).slice(), tex: tex == null ? texFor(col || C.earth) : tex, kind: 0 });
     const cbox = (x, z, w, d, y0, y1, col, top, tex) => box(x - w / 2, y0, z - d / 2, x + w / 2, y1, z + d / 2, col, top, tex);
+    // collision-only box (kind 3): solid for the walker, enemies and line of sight, but the engine draws a scored 3D mesh prop in its place
+    const solid = (x, z, w, d, y0, y1) => { const b = cbox(x, z, w, d, y0, y1, C.mud, null, TEX.earth); b.kind = 3; return b; };
+    // scenery mesh props: 0 acacia, 1 round hut, 2 A-frame tent, 3 kopje rock, 4 watchtower, 5 truck, 6 bush
+    const PT = { tree: 0, hut: 1, tent: 2, rock: 3, tower: 4, truck: 5, bush: 6 };
+    const prop = (a, t, x, z, yaw, s) => { const p = a.props || (a.props = []); if (p.length >= 170) return; p.push({ t, x: +(+x).toFixed(2), z: +(+z).toFixed(2), yaw: Math.round((((yaw || 0) % 360 + 360) % 360) / 360 * 255) & 255, s: +(+(s || 1)).toFixed(2) }); };
+    const pyaw = (x, z) => (Math.abs(Math.round((x * 73 + z * 31) * 7)) % 360);
     const ground = (a, x0, z0, x1, z1, col, h, tex) => a.push(box(x0, 0, z0, x1, h == null ? 0.06 : h, z1, col, col, tex == null ? texFor(col) : tex));
-    const hut = (a, x, z, w, d, h, wall, roof) => { w = w || 5; d = d || 5; h = h || 2.3; a.push(cbox(x, z, w, d, 0, h, wall || C.mud, null, texFor(wall || C.mud))); a.push(cbox(x, z, w + 1.0, d + 1.0, h, h + 0.7, roof || C.thatch, (roof || C.thatch2), TEX.thatch)); };
-    const tent = (a, x, z, w, d) => { w = w || 5; d = d || 4; a.push(cbox(x, z, w, d, 0, 1.3, C.canvas, null, TEX.thatch)); a.push(cbox(x, z, w * 0.72, d * 0.85, 1.3, 2.2, C.canvas, C.thatch, TEX.thatch)); a.push(cbox(x, z, w * 0.4, d * 0.5, 2.2, 2.6, C.thatch, C.thatch2, TEX.thatch)); };
-    const tree = (a, x, z, s) => { s = s || 1; a.push(cbox(x, z, 0.5 * s, 0.5 * s, 0, 2.3 * s, C.trunk, null, TEX.wood)); a.push(cbox(x, z, 2.6 * s, 2.6 * s, 2.0 * s, 3.4 * s, C.bush, null, TEX.grass)); a.push(cbox(x, z, 1.8 * s, 1.8 * s, 3.2 * s, 4.2 * s, C.grass2, null, TEX.grass)); };
-    const bush = (a, x, z) => { a.push(cbox(x, z, 1.6, 1.6, 0, 0.5, C.bush, null, TEX.grass)); };
-    const rock = (a, x, z, s) => { s = s || 1.2; a.push(cbox(x, z, s * 1.5, s * 1.2, 0, s, C.rock, null, TEX.stone)); a.push(cbox(x + 0.3, z - 0.2, s * 1.1, s * 0.9, s, s + 0.6, C.cliff, null, TEX.stone)); };
-    const watchtower = (a, x, z) => {
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 0.9, z + sz * 0.9, 0.32, 0.32, 0, 3.2, C.wood, null, TEX.wood));
-        a.push(cbox(x, z, 2.8, 2.8, 3.2, 3.5, C.wood, null, TEX.wood));
-        a.push(cbox(x, z, 1.2, 1.2, 3.5, 3.9, C.sand, null, TEX.earth));
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(cbox(x + sx * 1.25, z + sz * 1.25, 0.25, 0.25, 3.5, 5.0, C.wood, null, TEX.wood));
-        a.push(cbox(x, z, 3.2, 3.2, 5.0, 5.35, C.thatch, C.thatch2, TEX.thatch));
-    };
-    const truck = (a, x, z, alongZ) => {
-        if (alongZ === false) { a.push(cbox(x, z, 5.0, 2.4, 0.35, 1.9, C.olive || rgb(96, 104, 78), null, TEX.metal)); a.push(cbox(x + (x > 0 ? -2.2 : 2.2), z, 1.6, 2.2, 0.35, 2.0, C.darksteel, null, TEX.metal)); }
-        else { a.push(cbox(x, z, 2.4, 5.0, 0.35, 1.9, rgb(96, 104, 78), null, TEX.metal)); a.push(cbox(x, z + 2.2, 2.2, 1.6, 0.35, 2.0, C.darksteel, null, TEX.metal)); }
-        a.push(cbox(x, z, 1.2, 1.2, 0, 0.4, C.smoke, null, TEX.metal));
-    };
+    const hut = (a, x, z, w, d, h, wall, roof) => { w = w || 5; d = d || 5; h = h || 2.3; a.push(solid(x, z, w * 0.92, d * 0.92, 0, h)); prop(a, PT.hut, x, z, pyaw(x, z), (w + d) / 10); };
+    const tent = (a, x, z, w, d) => { w = w || 5; d = d || 4; a.push(solid(x, z, w * 0.86, d * 0.86, 0, 1.9)); prop(a, PT.tent, x, z, pyaw(x, z), w / 5); };
+    const tree = (a, x, z, s) => { s = s || 1; a.push(solid(x, z, 0.9, 0.9, 0, 3.0 * s)); prop(a, PT.tree, x, z, pyaw(x, z), s); };
+    const bush = (a, x, z) => { prop(a, PT.bush, x, z, pyaw(x, z), 1); };
+    const rock = (a, x, z, s) => { s = s || 1.2; a.push(solid(x, z, s * 1.5, s * 1.2, 0, s)); prop(a, PT.rock, x, z, pyaw(x, z), s); };
+    const watchtower = (a, x, z) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(solid(x + sx * 0.95, z + sz * 0.95, 0.4, 0.4, 0, 3.2)); prop(a, PT.tower, x, z, pyaw(x, z), 1); };
+    const truck = (a, x, z, alongZ) => { const az = alongZ !== false; a.push(solid(x, z, az ? 2.4 : 5.0, az ? 5.0 : 2.4, 0, 2.2)); prop(a, PT.truck, x, z, az ? 0 : 90, 1); };
     const wall = (a, x0, z0, x1, z1, h, col) => a.push(box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), h || 2.2, Math.max(z0, z1), col || C.wood, null, texFor(col || C.wood)));
     const bridge = (a, x0, z0, x1, z1, axis, deckCol) => {
         const dc = deckCol || C.steel, rc = C.darksteel;
@@ -160,10 +156,10 @@
         for (const [x, z, h] of [[6.2, 1.6, 1.0], [7.8, 1.2, 0.7], [6.6, 0.0, 0.8], [-5.4, -9.2, 1.1], [-4.0, -9.6, 0.8], [18.4, -14.6, 0.9]]) a.push(cbox(x, z, 1.5, 1.5, 0, h, C.crate));
         wall(a, -8.5, 3.4, -4.0, 3.8, 1.1, C.sand); wall(a, 4.0, 3.8, 8.5, 3.4, 1.1, C.sand);   // sandbag posts inside the gate
         wall(a, -7.5, 8.6, -3.0, 9.0, 1.0, C.rock); wall(a, 3.0, 9.0, 7.5, 8.6, 1.0, C.rock);     // low stone wall at the overlook
-        // scrub, trees, granite outside the walls
-        // scrub and granite outside the walls (the 3D acacia-style trees come from the engine scatter)
-        for (const [x, z] of [[6, 36], [-6, 30], [14, 20], [-13, 18], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
+        // scrub, acacia trees and granite outside the walls
+        for (const [x, z] of [[6, 36], [-6, 30], [14, 24], [-13, 19], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
         for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8]]) rock(a, x, z, s);
+        for (const [x, z, s] of [[-10, 34, 1.15], [11, 31, 1.05], [17, 20, 1.2], [-19, 26, 1.1], [-29, 34, 1.3], [29, 29, 1.2], [36, 17, 1.15], [-35, 19, 1.25], [39, -2, 1.2], [-39, -3, 1.2], [26, 37, 1.1], [-22, 38, 1.1], [-41, 30, 1.25], [41, 26, 1.2], [-6.5, 27, 1.12], [7.2, 23, 1.06], [-13, 20, 1.2], [13.5, 15, 1.12]]) tree(a, x, z, s);
         // outside sentries, then the camp guard: gate pair, yard patrols, store door, tower marksman, commander in the store
         ents.push(E(0, 0, 15), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));   // sentries start outside the 21 m sight range of the LZ spawn
         ents.push(E(0, 9, -7), E(0, -16, -8), E(1, 18, -8), E(0, 0, -12.6), E(0, 15, 1), E(2, 13, 0));
@@ -489,6 +485,7 @@
             if (!objs.length) problems.push(tag + ': no objectives');
             if (objs.length > 12) problems.push(tag + ': more than 12 objectives');
             if (boxes.length > 280) problems.push(tag + ': ' + boxes.length + ' boxes; the DS engine allows 280');
+            { const npr = ((boxes.props) || []).length; if (npr > 170) problems.push(tag + ': ' + npr + ' scenery props; the DS engine allows 170'); }
             if (ents.length > 60) problems.push(tag + ': ' + ents.length + ' entities; the DS engine allows 60');
             { let ai = 0; (m.ents || []).forEach((e, ei) => { if (!e || e.type > 3 || e.type < 0) return; ai++; const b = tag + ': enemy ' + ai;
                 if (e.role != null && ![0, 1, 2].includes(e.role)) problems.push(b + ' has an unknown role'); if (e.squad != null && !(Number.isInteger(e.squad) && e.squad >= 0 && e.squad <= 3)) problems.push(b + ' squad must be 0-3');
@@ -589,7 +586,7 @@
             for (const b of boxes) {
                 const x = new Uint8Array(24), dv = new DataView(x.buffer);
                 dv.setInt16(0, s16(b.x0 * 8), true); dv.setInt16(2, s16(b.y0 * 8), true); dv.setInt16(4, s16(b.z0 * 8), true); dv.setInt16(6, s16(b.x1 * 8), true); dv.setInt16(8, s16(b.y1 * 8), true); dv.setInt16(10, s16(b.z1 * 8), true);
-                dv.setUint16(12, rgb15(b.col || [150, 120, 90]), true); dv.setUint16(14, rgb15(b.top || b.col || [150, 120, 90]), true); x[16] = 0; x[17] = 0; dv.setInt16(18, 0, true); dv.setInt16(20, 0, true); dv.setInt16(22, b.tex == null ? 0 : s16(b.tex), true); parts.push(x);
+                dv.setUint16(12, rgb15(b.col || [150, 120, 90]), true); dv.setUint16(14, rgb15(b.top || b.col || [150, 120, 90]), true); x[16] = (b.kind || 0) & 255; x[17] = (b.axis || 0) & 255; dv.setInt16(18, s16((b.h0 || 0) * 8), true); dv.setInt16(20, s16((b.h1 || 0) * 8), true); dv.setInt16(22, b.tex == null ? 0 : s16(b.tex), true); parts.push(x);
             }
             for (const e of ents) {
                 const x = new Uint8Array(8), dv = new DataView(x.buffer);
@@ -614,6 +611,21 @@
         const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
         return out;
     }
+    // scenery mesh props (RPRP): per mission u16 count then 8-byte records [type, yaw, x*8, z*8, scale*256]
+    R.packRPRP = function (D) {
+        const ms = (D.missions || []).slice(0, 15), parts = [];
+        const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; parts.push(head);
+        for (const m of ms) {
+            const ps = ((m.boxes && m.boxes.props) || []).filter(p => p && p.t >= 0 && p.t <= 6).slice(0, 170);
+            const b = new Uint8Array(2 + ps.length * 8), dv = new DataView(b.buffer);
+            dv.setUint16(0, ps.length, true);
+            ps.forEach((p, i) => { const o = 2 + i * 8; b[o] = p.t & 255; b[o + 1] = (p.yaw || 0) & 255; dv.setInt16(o + 2, s16((+p.x || 0) * 8), true); dv.setInt16(o + 4, s16((+p.z || 0) * 8), true); dv.setUint16(o + 6, u16((+p.s || 1) * 256), true); });
+            parts.push(b);
+        }
+        let n = 0; for (const p of parts) n += p.length;
+        const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+        return out;
+    };
     R.packW3DW = packW3DW; R.packRHOD = packRHOD;
 
     /* pre-rendered art pack: each section is [1, count, 0..0] then u16 length + PT texture per entry */
@@ -634,7 +646,7 @@
     R.build = (P) => {
         const D = P && P.rhodesia; const chk = R.validate(P);
         if (!chk.ok) throw new Error('C Squadron campaign has problems: ' + chk.problems.join('; '));
-        const w3 = packW3DW(D), rh = packRHOD(D), secs = [['W3DW', w3], ['RHOD', rh]]; const artBytes = [0, 0, 0];
+        const w3 = packW3DW(D), rh = packRHOD(D), pr = R.packRPRP(D), secs = [['W3DW', w3], ['RHOD', rh], ['RPRP', pr]]; const artBytes = [0, 0, 0];
         if (ART) { const ra = packSeq(ART.art), rs = packSeq(ART.sprites.concat(ART.weapons || [ART.weapon])), rt = packSeq(ART.tex); artBytes[0] = ra.length; artBytes[1] = rs.length; artBytes[2] = rt.length; secs.push(['RART', ra], ['RSPR', rs], ['RTEX', rt]); }
         else chk.warnings.push('the pre-rendered art pack is not loaded: this ROM uses flat colours only');
         const hdr = 20 + secs.length * 12;

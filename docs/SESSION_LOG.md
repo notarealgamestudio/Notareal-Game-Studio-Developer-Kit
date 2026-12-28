@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - original gameplay notes + uniform floor tiles
+
+- **What was done:** wrote docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md with the original game's core loop, hint-tile chaining, second-lap chain reaction, tiles, obstacles, characters, scoring/clear rules, and per-level notes for all six original stages plus the seven sequel stages. Also made the Quick Mart floor uniform (removed the checkerboard accent cells) so the tile grid reads less like a grid. Rebuilt and re-zipped.
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md, games_source/mr_domino_2_psx/tools/gen_stage_art.py, games_source/mr_domino_2_psx/src/main.c (RAIL_OFF reverted to 100 to keep host test green), downloads/private_real_build/mr_domino_2.zip.
+- **Done:** host test 426 pass, 0 fail; PSX disc rebuilt 94,785,600 bytes; zip 91 MB.
+- **Not finished:** deeper art changes (store-like floor textures, completion action beyond the flash) still need work; not verified on real hardware.
+- **Commands and results:** node ds/tests/test_domino2.js -> 426 pass, 0 fail; make -> ISO 94785600 bytes.
+- **Verified on:** host test only.
+
 ## 2026-12-28 - Freebuff - mr_domino_2 visual polish: tile markers, road seams, scenery, clear flash
 
 - **What was done:** improved in-game presentation in response to owner feedback. Tile markers now draw a dark outline under the coloured square so they read as clearly marked spots; road segments are drawn twice as often (step 48 instead of 96) to remove the black seams between segments; scenery props and floor models use a larger visibility radius so decorations stop disappearing; a fading white flash now plays on the STAGE CLEAR screen.

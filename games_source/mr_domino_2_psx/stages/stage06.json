@@ -42,7 +42,7 @@
   "props": {
     "domino": 0,
     "pad": 1,
-    "side": 120,
+    "side": 470,
     "dom_dy": 0
   },
   "scenery": [
@@ -580,22 +580,22 @@
     },
     {
       "s": 2912,
-      "lat": 90,
+      "lat": 150,
       "kind": "recover"
     },
     {
       "s": 4864,
-      "lat": -90,
+      "lat": -150,
       "kind": "recover"
     },
     {
       "s": 6816,
-      "lat": 60,
+      "lat": 150,
       "kind": "recover"
     },
     {
       "s": 8768,
-      "lat": -60,
+      "lat": -150,
       "kind": "reset"
     },
     {
@@ -605,17 +605,17 @@
     },
     {
       "s": 12640,
-      "lat": 90,
+      "lat": 150,
       "kind": "accel"
     },
     {
       "s": 14592,
-      "lat": -90,
+      "lat": -150,
       "kind": "decel"
     },
     {
       "s": 16544,
-      "lat": 60,
+      "lat": 150,
       "kind": "hint"
     }
   ],

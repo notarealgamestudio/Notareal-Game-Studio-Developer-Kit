@@ -29,6 +29,15 @@
 #define BARRIER() __asm__ volatile("" ::: "memory")
 static inline int SIN(int a) { return SINTAB[a & 4095]; }
 static inline int COS(int a) { return SINTAB[(a + 1024) & 4095]; }
+/* heading (same 0..4095 scale as the track yaw: +X = 0, +Z = 1024) of the vector (dx, dz) */
+static int ang_to(int dx, int dz) {
+    int ax = dx < 0 ? -dx : dx, ay = dz < 0 ? -dz : dz, t;
+    if (ax == 0 && ay == 0) return 0;
+    if (ax >= ay) t = (ay * 1024) / ax; else t = 2048 - (ax * 1024) / ay;
+    if (dx < 0) t = 2048 - t;
+    if (dz < 0) t = -t;
+    return t & 4095;
+}
 
 extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
@@ -160,12 +169,17 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
                 p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT4);
-            } else { POLY_F4 *f = (POLY_F4 *)p; /* same x/y fields; recopy */
+            } else { /* flat colour quad: two triangles (the GPU's flat quad primitive draws as a parallelogram on a
+                 * screen-space quad, so a 4-point quad leaves a sawtooth gap; triangles never do) */
                 short x0 = p->x0, y0 = p->y0, x1 = p->x1, y1 = p->y1, x2 = p->x2, y2 = p->y2, x3 = p->x3, y3 = p->y3;
-                setPolyF4(f); f->x0 = x0; f->y0 = y0; f->x1 = x1; f->y1 = y1; f->x2 = x2; f->y2 = y2; f->x3 = x3; f->y3 = y3;
-                setRGB0(f, pr->rgb[0], pr->rgb[1], pr->rgb[2]);
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
-                addPrim(db[dba].ot + ot, f); nextpri += sizeof(POLY_F4); }
+                POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, pr->rgb[0], pr->rgb[1], pr->rgb[2]);
+                t1->x0 = x0; t1->y0 = y0; t1->x1 = x1; t1->y1 = y1; t1->x2 = x2; t1->y2 = y2;
+                addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+                if (nextpri + 64 >= pktend) return;
+                POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, pr->rgb[0], pr->rgb[1], pr->rgb[2]);
+                t2->x0 = x0; t2->y0 = y0; t2->x1 = x2; t2->y1 = y2; t2->x2 = x3; t2->y2 = y3;
+                addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3); }
         } else {
             POLY_FT3 *p = (POLY_FT3 *)nextpri;
             gte_stsxy3(&p->x0, &p->x1, &p->x2);
@@ -375,7 +389,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define PICK_ALONG 70             /* how close (along the course) a domino must be laid to a trick switch */
 #define PICK_SIDE 130             /* how far to the side of the switch it can still be */
 #define CELL 100                  /* the original's cell grid: dominoes stand on 100-unit cells */
-#define RAIL_OFF 100              /* a domino stands one cell beside the walker's lane (as in the original) */
+#define RAIL_OFF 0                /* a domino stands in the walker's own cell column (behind him, never beside him) */
 #define PAD_ALONG 150             /* a domino in the pad's cell is within one cell along the course of the pad */
 #define PAD_SIDE 230              /* the pad sits one column off the rail, so the reach is about two cells */
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
@@ -384,8 +398,8 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, as on the original's stage 1) */
 #define HURRY_UP 1500             /* frames left when the original's HURRY UP warning starts to flash */
 #define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
-#define TILE_LONG 45              /* half the reach of a floor tile along the course */
-#define TILE_SIDE 55              /* half its reach to the side */
+#define TILE_LONG 70              /* half the reach of a floor tile along the course */
+#define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-150, so you must steer onto them */
 #define TILE_TIME 150             /* frames an accel or decel tile works */
 #define DRAG_TIME 45              /* frames a drag tile (original kind 14) holds: 30% speed */
 #define DRAG_PCT 30               /* speed left while dragged */
@@ -804,7 +818,8 @@ static void reset_level(void) {
     score = 0; tricks = 0; msg_t = 0; fail_reason = 0; pause_i = 0;
     start_part();
 }
-/* the rail a domino stands on: one cell beside the walker's lane, snapped to the 100-unit cell column */
+/* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
+ * original's grid).  The line is laid right behind him on the path he steers, not off to one side. */
 static int rail_lat(int lat) {
     int rl = lat + RAIL_OFF; if (rl > LAT_MAX) rl = LAT_MAX; if (rl < -LAT_MAX) rl = -LAT_MAX;
     return (rl >= 0 ? ((rl + CELL / 2) / CELL) : -((-rl + CELL / 2) / CELL)) * CELL;
@@ -812,8 +827,8 @@ static int rail_lat(int lat) {
 static void place_domino(void) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int ps = cur_s(PS); int x, z, a; track_pos(ps, plat, &x, &z, &a);
-    /* the original's rule: dominoes stand on the cell grid one column BESIDE the walker's lane, never on it.
-     * A domino that lands in a switch pad's cell arms that pad; the pad fires when the falling row reaches it. */
+    /* dominoes stand on the cell grid in the walker's own lane, right behind him.  A domino near a switch pad
+     * arms that pad; the pad fires when the falling row reaches it. */
     int rl = rail_lat(plat);
     track_pos(ps, rl, &x, &z, &a);
     d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
@@ -1264,57 +1279,59 @@ static void mat_bg(int mode) {
     }
     bg_flush();
 }
-/* the title logo: NO ONE CAN STOP / MR. DOMINO with the domino badge at the top right, as in the original */
-static void logo_tile(int x, int y, int w, int h, int kind);
-static void front_logo(void) {
-    big_text(12, 10, 2, "NO ONE CAN STOP", 250, 248, 240);
-    big_text(12, 34, 2, "MR.", 250, 248, 240);
-    big_text(48, 28, 4, "DOMINO", 250, 248, 240);
-    big_text(196, 28, 4, "2", 255, 206, 64);
-    rect(232, 6, 84, 90, 16, 12, 30);
-    rect(235, 9, 78, 84, 24, 110, 200);
-    rect(238, 12, 72, 78, 246, 244, 236);
-    logo_tile(246, 18, 56, 66, 0);
-    rect(246, 90, 56, 3, 16, 12, 30);
+/* condensed bold outlined lettering for the title logo: scx = letter width, scy = letter height, ol = outline
+ * thickness.  Two passes per glyph row: a dark outline-and-shadow behind, then the fill. */
+static void big_glyph2(int x, int y, int scx, int scy, int gi, int pass, int ol, int r, int g, int b) {
+    for (int ry = 0; ry < 7; ry++) {
+        int rx = 0;
+        while (rx < 5) {
+            while (rx < 5 && !(GFONT[gi][ry] & (16 >> rx))) rx++;
+            int st = rx; while (rx < 5 && (GFONT[gi][ry] & (16 >> rx))) rx++;
+            if (rx > st) {
+                int px = x + st * scx, py = y + ry * scy, w = (rx - st) * scx;
+                if (pass == 0) rect(px - ol + 1, py - ol + 2, w + 2 * ol, scy + 2 * ol, 14, 12, 20);
+                else rect(px, py, w, scy, r, g, b);
+            }
+        }
+    }
 }
-/* blue-and-white cartoon figure of Mr. Domino for the title screen: a domino body with a blue head */
-static void title_cartoon(int cx, int cy) {
-    /* head: blue rounded (approximated with rects) */
-    rect(cx - 22, cy - 58, 44, 16, 60, 120, 220);
-    rect(cx - 26, cy - 50, 52, 18, 60, 120, 220);
-    rect(cx - 28, cy - 38, 56, 16, 60, 120, 220);
-    /* eyes: white with black pupils */
-    rect(cx - 16, cy - 46, 12, 12, 250, 248, 240);
-    rect(cx + 4, cy - 46, 12, 12, 250, 248, 240);
-    rect(cx - 13, cy - 43, 5, 7, 20, 20, 30);
-    rect(cx + 7, cy - 43, 5, 7, 20, 20, 30);
-    /* mouth: smile */
-    rect(cx - 10, cy - 28, 20, 3, 250, 248, 240);
-    /* neck */
-    rect(cx - 6, cy - 22, 12, 6, 60, 120, 220);
-    /* body: white domino shape with black pips */
-    rect(cx - 24, cy - 16, 48, 72, 246, 244, 236);
-    rect(cx - 28, cy - 10, 56, 60, 246, 244, 236);
-    /* domino divider line */
-    rect(cx - 26, cy + 18, 52, 2, 30, 30, 38);
-    /* pips on body: top half 2, bottom half 3 */
-    rect(cx - 14, cy - 8, 6, 6, 30, 30, 38);
-    rect(cx + 8, cy - 8, 6, 6, 30, 30, 38);
-    rect(cx - 14, cy + 26, 6, 6, 30, 30, 38);
-    rect(cx, cy + 32, 6, 6, 30, 30, 38);
-    rect(cx + 14, cy + 26, 6, 6, 30, 30, 38);
-    /* arms: blue */
-    rect(cx - 42, cy - 4, 18, 8, 60, 120, 220);
-    rect(cx + 24, cy - 4, 18, 8, 60, 120, 220);
-    /* hands: white */
-    rect(cx - 46, cy - 6, 8, 12, 246, 244, 236);
-    rect(cx + 38, cy - 6, 8, 12, 246, 244, 236);
-    /* legs: blue */
-    rect(cx - 14, cy + 56, 12, 20, 60, 120, 220);
-    rect(cx + 2, cy + 56, 12, 20, 60, 120, 220);
-    /* feet: white */
-    rect(cx - 18, cy + 74, 18, 6, 246, 244, 236);
-    rect(cx + 0, cy + 74, 18, 6, 246, 244, 236);
+static int big_text2(int x, int y, int scx, int scy, int ol, const char *s, int r, int g, int b) {
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0, cx = x; s[i]; i++, cx += 6 * scx) {
+            int gi = glyph_index(s[i]); if (gi >= 0) big_glyph2(cx, y, scx, scy, gi, pass, ol, r, g, b);
+        }
+    return x + (int)strlen(s) * 6 * scx - scx;
+}
+static int big_w2(const char *s, int scx) { return (int)strlen(s) * 6 * scx - scx; }
+/* a rounded rectangle of tiles (used by the title's die-cut sticker) */
+static void round_rect(int x, int y, int w, int h, int r, int g, int b) {
+    int rad = w / 6;
+    rect(x + rad, y, w - 2 * rad, h, r, g, b);
+    rect(x, y + rad, w, h - 2 * rad, r, g, b);
+}
+/* the title logo: NO ONE CAN STOP / MR. DOMINO in heavy white letters with a dark outline, as in the original;
+ * the domino badge at the right is shown on the menu only (the title puts its mascot sticker there) */
+static void logo_tile(int x, int y, int w, int h, int kind);
+static void front_logo(int badge) {
+    big_text2(16, 22, 2, 3, 2, "NO ONE CAN STOP", 250, 248, 240);
+    big_text2(198, 22, 2, 3, 2, "2", 255, 206, 64);
+    big_text2(16, 54, 2, 4, 2, "MR.", 250, 248, 240);
+    big_text2(56, 50, 4, 5, 3, "DOMINO", 250, 248, 240);
+    if (badge) {
+        rect(238, 10, 76, 82, 16, 12, 30);
+        rect(241, 13, 70, 76, 24, 110, 200);
+        rect(244, 16, 64, 70, 246, 244, 236);
+        logo_tile(250, 22, 52, 58, 0);
+    }
+}
+/* the die-cut mascot sticker at the title's top right: a white rounded shape with a blue edge and a dark drop
+ * shadow, the "NO ONE / CAN STOP / MR DOMINO / !!!!!!" text printed on it */
+static void title_sticker(int x, int y) {
+    static const char *const TL[4] = {"NO ONE", "CAN STOP", "MR DOMINO", "!!!!!!"};
+    round_rect(x + 5, y + 5, 64, 86, 22, 18, 24);
+    round_rect(x, y, 64, 86, 30, 120, 220);
+    round_rect(x + 4, y + 4, 56, 78, 248, 246, 240);
+    for (int k = 0; k < 4; k++) big_text(x + 4 + (56 - big_w(TL[k], 1)) / 2, y + 14 + k * 14, 1, TL[k], 20, 18, 26);
 }
 /* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
 static void logo_tile(int x, int y, int w, int h, int kind) {
@@ -1376,52 +1393,40 @@ static void draw_character(int clip, int frame, int yaw_add) {
     draw_obj(ch, pose, -30);
     tsb_ov = -1; clut_ov = -1; rgb_ov = -1;
 }
-/* a flat coloured square on the floor for a stage tile (the disc's floor tiles carry no usable positions for these) */
-static void draw_floor_tile(int x, int y, int z, int yaw, int r, int g, int b, int size) {
+/* a flat coloured rectangle on the floor: local offsets (dx, dz) from the centre and half extents (hx, hz), in the
+ * frame of the track at (x, z).  The ordering table draws the HIGH buckets first, so a floor marker that must sit on
+ * top of the floor slab (drawn at bias 14) needs a NEGATIVE zbias (about -8 .. -12). */
+static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx, int hz, int r, int g, int b, int zbias) {
     if (nextpri + 64 >= pktend) return;
-    SVECTOR v[4]; int hs = size / 2;
-    v[0].vx = -hs; v[0].vy = 0; v[0].vz = -hs; v[1].vx = hs; v[1].vy = 0; v[1].vz = -hs;
-    v[2].vx = hs; v[2].vy = 0; v[2].vz = hs; v[3].vx = -hs; v[3].vy = 0; v[3].vz = hs;
+    SVECTOR v[4];
+    v[0].vx = dx - hx; v[0].vy = 0; v[0].vz = dz - hz; v[1].vx = dx + hx; v[1].vy = 0; v[1].vz = dz - hz;
+    v[2].vx = dx + hx; v[2].vy = 0; v[2].vz = dz + hz; v[3].vx = dx - hx; v[3].vy = 0; v[3].vz = dz + hz;
     for (int i = 0; i < 4; i++) v[i].pad = 0;
     set_object(x, y, z, yaw, 0);
     int z0, z1, z2, z3;
     BARRIER();
     gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
     if (z0 < 30 || z1 < 30 || z2 < 30) return;
-    POLY_F4 *p = (POLY_F4 *)nextpri;
-    setPolyF4(p);
-    gte_stsxy3(&p->x0, &p->x1, &p->x2);
+    /* each SXY register is one 32-bit word (x in the low half, y in the high half), so store them in pairs */
+    struct { short x, y; } sxy[4];
+    BARRIER();
+    gte_stsxy3(&sxy[0], &sxy[1], &sxy[2]);
     gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
     if (z3 < 30) return;
-    gte_stsxy(&p->x3);
-    setRGB0(p, r, g, b);
+    gte_stsxy(&sxy[3]);
     int za = (z0 + z1 + z2 + z3) >> 2;
-    int ot = (za >> 2) + 3; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
-    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
-}
-/* a flat coloured quad from four world-space corners (the track road strip); heights are per corner */
-static void draw_world_quad(int x0, int y0, int z0, int x1, int y1, int z1, int x2, int y2, int z2, int x3, int y3, int z3,
-                            int r, int g, int b, int zbias) {
-    if (nextpri + 64 >= pktend) return;
-    SVECTOR v[4];
-    v[0].vx = x0; v[0].vy = y0; v[0].vz = z0; v[1].vx = x1; v[1].vy = y1; v[1].vz = z1;
-    v[2].vx = x2; v[2].vy = y2; v[2].vz = z2; v[3].vx = x3; v[3].vy = y3; v[3].vz = z3;
-    for (int i = 0; i < 4; i++) v[i].pad = 0;
-    set_object(0, 0, 0, 0, 0);                     /* corners are already in world space */
-    int z0_, z1_, z2_, z3_;
-    BARRIER();
-    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0_, &z1_, &z2_);
-    if (z0_ < 30 || z1_ < 30 || z2_ < 30) return;
-    POLY_F4 *p = (POLY_F4 *)nextpri;
-    setPolyF4(p);
-    gte_stsxy3(&p->x0, &p->x1, &p->x2);
-    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3_);
-    if (z3_ < 30) return;
-    gte_stsxy(&p->x3);
-    setRGB0(p, r, g, b);
-    int za = (z0_ + z1_ + z2_ + z3_) >> 2;
     int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
-    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
+    /* two triangles: a flat quad primitive would draw as a parallelogram and leave gaps */
+    POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
+    t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, r, g, b);
+    t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
+}
+static void draw_floor_tile(int x, int y, int z, int yaw, int r, int g, int b, int size, int zbias) {
+    draw_floor_quad(x, y, z, yaw, 0, 0, size / 2, size / 2, r, g, b, zbias);
 }
 /* a camera-facing diamond (flat quad in the view plane) over a domino-place spot */
 static void draw_diamond(int x, int y, int z, int hs, int r, int g, int b) {
@@ -1437,16 +1442,22 @@ static void draw_diamond(int x, int y, int z, int hs, int r, int g, int b) {
     BARRIER();
     gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
     if (z0 < 30 || z1 < 30 || z2 < 30) return;
-    POLY_F4 *p = (POLY_F4 *)nextpri;
-    setPolyF4(p);
-    gte_stsxy3(&p->x0, &p->x1, &p->x2);
+    struct { short x, y; } sxy[4];
+    BARRIER();
+    gte_stsxy3(&sxy[0], &sxy[1], &sxy[2]);
     gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
     if (z3 < 30) return;
-    gte_stsxy(&p->x3);
-    setRGB0(p, r, g, b);
+    gte_stsxy(&sxy[3]);
     int za = (z0 + z1 + z2 + z3) >> 2;
     int ot = (za >> 2) - 20; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
-    addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_F4);
+    /* two triangles: a flat quad primitive would draw as a parallelogram and skew the diamond */
+    POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
+    t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, r, g, b);
+    t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
 }
 /* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
  * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
@@ -1574,7 +1585,7 @@ static void intro_render(void) {
     }
     /* the logo card */
     mat_bg(0);
-    front_logo();
+    front_logo(1);
     if ((t >> 4) & 1) big_text_c(160, 2, "GET READY!", 255, 222, 80);
     else big_text_c(160, 2, "GET READY!", 255, 120, 96);
 }
@@ -1700,7 +1711,7 @@ static void draw_cut_fx(void) {
     int gy = ground_y_r(gr, gad[g].s + 40, glat);
     if (cut_t < CUT_CUT) {
         int sz = 260 + (t % 28) * 12, f = 14 - (t % 28) / 4; if (f < 4) f = 4;
-        draw_floor_tile(gx, gy + 6, gz, (1024 - ga) & 4095, (r0 * f) >> 4, (g0 * f) >> 4, (b0 * f) >> 4, sz);
+        draw_floor_tile(gx, gy + 6, gz, (1024 - ga) & 4095, (r0 * f) >> 4, (g0 * f) >> 4, (b0 * f) >> 4, sz, -8);
         for (int k = 0; k < 10; k++) {                     /* fan of sparks: bright core, stage colour rim */
             int ang = (k * 4096 / 10 + 180) & 4095, v = 180 + (k & 1) * 90;
             int u = t - 4; if (u < 0) u = 0; if (u > 64) u = 64;
@@ -1719,8 +1730,8 @@ static void draw_cut_fx(void) {
         for (int q = 1; q <= 12; q++) {
             int s = wrap_r(a->route, a->s + hs * q / 13), lat = a->lat + (b->lat - a->lat) * q / 13;
             int x, z, aa; track_pos_r(a->route, s, lat, &x, &z, &aa);
-            if (q <= prog) draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, r0, g0, b0, 74);
-            else draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, 70, 62, 54, 46);
+            if (q <= prog) draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, r0, g0, b0, 74, -10);
+            else draw_floor_tile(x, ground_y_r(a->route, s, lat) + 5, z, (1024 - aa) & 4095, 70, 62, 54, 46, -10);
             if (q == prog) {
                 draw_diamond(x, ground_y_r(a->route, s, lat) + 80, z, 34, 255, 244, 180);
                 draw_diamond(x, ground_y_r(a->route, s, lat) + 80, z, 16, 255, 255, 255);
@@ -1730,7 +1741,7 @@ static void draw_cut_fx(void) {
     /* second shot: a bright ring on the marked spot where the next row is falling */
     if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
         dom_t *td = &dom[cut_link]; int on = (frame_no >> 1) & 1;
-        draw_floor_tile(td->x, td->y + 6, td->z, (1024 - td->a) & 4095, on ? 255 : r0, on ? 250 : g0, on ? 220 : b0, 200);
+        draw_floor_tile(td->x, td->y + 6, td->z, (1024 - td->a) & 4095, on ? 255 : r0, on ? 250 : g0, on ? 220 : b0, 200, -9);
         draw_diamond(td->x, td->y + 260, td->z, 40, 255, 232, 110);
         draw_diamond(td->x, td->y + 260, td->z, 20, 255, 255, 255);
     }
@@ -1738,33 +1749,6 @@ static void draw_cut_fx(void) {
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
             for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, 14); }
-    /* the course road: a flat strip along every route (main loop and branches) so the player always sees where
-     * the track is.  Light road with two coloured rails in the stage's own colours. */
-    {
-        static const uint8_t ROAD[7][3] = {
-            {238, 232, 214}, {240, 224, 190}, {248, 236, 218}, {72, 62, 138}, {240, 222, 172}, {212, 202, 186}, {158, 164, 176} };
-        static const uint8_t RAIL[7][3] = {
-            {36, 150, 142}, {214, 64, 64}, {200, 52, 52}, {236, 60, 180}, {230, 70, 60}, {186, 58, 44}, {180, 180, 190} };
-        int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
-        for (int r = 0; r <= cp->nbr; r++) {
-            int L = route_len(r), step = 48, seg = 0;
-            for (int s = 0; s < L; s += step, seg++) {
-                int s1 = s + step; if (r > 0) { if (s1 > L - 1) s1 = L - 1; } else s1 %= L;
-                int ax, az, a0, bx, bz, a1;
-                track_pos_r(r, s, 0, &ax, &az, &a0); track_pos_r(r, s1, 0, &bx, &bz, &a1);
-                if (!visible((ax + bx) >> 1, (az + bz) >> 1, 420)) continue;
-                int ya = ground_y_r(r, s, 0) + 3, yb = ground_y_r(r, s1, 0) + 3;
-                int lx0 = (SIN(a0) * 396) >> 12, lz0 = -((COS(a0) * 396) >> 12), lx1 = (SIN(a1) * 396) >> 12, lz1 = -((COS(a1) * 396) >> 12);
-                int ix0 = (SIN(a0) * 306) >> 12, iz0 = -((COS(a0) * 306) >> 12), ix1 = (SIN(a1) * 306) >> 12, iz1 = -((COS(a1) * 306) >> 12);
-                int sh = (seg & 1) ? -14 : 0;
-                int rr = ROAD[si][0] + sh, rg = ROAD[si][1] + sh, rb = ROAD[si][2] + sh;
-                if (rr < 0) rr = 0; if (rg < 0) rg = 0; if (rb < 0) rb = 0;
-                draw_world_quad(ax + ix0, ya, az + iz0, bx + ix1, yb, bz + iz1, bx - ix1, yb, bz - iz1, ax - ix0, ya, az - iz0, rr, rg, rb, 11);
-                draw_world_quad(ax + lx0, ya, az + lz0, bx + lx1, yb, bz + lz1, bx + ix1, yb, bz + iz1, ax + ix0, ya, az + iz0, RAIL[si][0], RAIL[si][1], RAIL[si][2], 11);
-                draw_world_quad(ax - ix0, ya, az - iz0, bx - ix1, yb, bz - iz1, bx - lx1, yb, bz - lz1, ax - lx0, ya, az - lz0, RAIL[si][0], RAIL[si][1], RAIL[si][2], 11);
-            }
-        }
-    }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
@@ -1785,25 +1769,24 @@ static void draw_world(void) {
         int gr = gad[g].route;
         int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
         int y = ground_y_r(gr, gad[g].s, gad[g].lat);
-        set_object(x, y + 2, z, (1024 - a) & 4095, 0); draw_obj(&propO[STAGES[stage].ppad], 0, 4);
-        /* the domino-place spot flashes like the original's lights: a pulsing square on the floor and a
-         * bouncing diamond above it.  gold = required switch, cyan = optional switch, green = domino placed. */
+        /* the trick switch pad flashes like the original's lights: a bright square on the floor (dark rim, flashing
+         * colour plate, white diamond mark) and a bouncing diamond above it, drawn above the road strip.  red =
+         * required switch, cyan = optional switch, green = a domino is on it (armed), grey = fired. */
         {
             int ph = (frame_no >> 2) & 15, br = ph < 8 ? ph : 15 - ph;      /* 0..8..0, 4 frames a step */
-            int cr, cg, cb, dr, dg, db2, f;
-            if (gad[g].fired) { cr = 70; cg = 74; cb = 88; dr = 44; dg = 46; db2 = 58; f = 6; }
-            else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; dr = 26; dg = 120; db2 = 50; f = 8 + br; }
-            else if (gad[g].required) { cr = 255; cg = 70; cb = 50; dr = 150; dg = 40; db2 = 20; f = 3 + br * 13 / 8; }
-            else { cr = 90; cg = 214; cb = 255; dr = 40; dg = 100; db2 = 140; f = 3 + br * 13 / 8; }
-            int sz = 240 + br * 6;
-            /* raised base platform: makes the switch read as a 3D trick pad, not a flat line */
-            draw_floor_tile(x, y + 2, z, (1024 - a) & 4095, 40, 42, 52, sz + 60);
-            draw_floor_tile(x, y + 3, z, (1024 - a) & 4095, 55, 58, 70, sz + 20);
-            draw_floor_tile(x, y + 4, z, (1024 - a) & 4095, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4, sz);
-            draw_floor_tile(x, y + 5, z, (1024 - a) & 4095, (dr * 3) >> 4, (dg * 3) >> 4, (db2 * 3) >> 4, sz - 80);
+            int cr, cg, cb, f;
+            if (gad[g].fired) { cr = 110; cg = 116; cb = 140; f = 12; }
+            else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; f = 9 + br; }
+            else if (gad[g].required) { cr = 255; cg = 64; cb = 48; f = 5 + br * 11 / 8; }
+            else { cr = 70; cg = 210; cb = 255; f = 5 + br * 11 / 8; }
+            int sz = 250 + br * 6, yw = (1024 - a) & 4095, pr = (cr * f) >> 4, pg = (cg * f) >> 4, pb = (cb * f) >> 4;
+            draw_floor_tile(x, y + 4, z, yw, 14, 14, 20, sz + 56, -8);                 /* dark rim */
+            draw_floor_tile(x, y + 5, z, yw, pr, pg, pb, sz, -9);                       /* flashing plate */
+            draw_floor_tile(x, y + 6, z, (yw + 512) & 4095, 250, 248, 240, sz * 3 / 5, -10);   /* white diamond mark */
+            draw_floor_tile(x, y + 7, z, (yw + 512) & 4095, pr, pg, pb, sz / 3, -11);
             if (!gad[g].fired || gad[g].t < CUT_LEN) {
                 int bob = (SIN((frame_no & 31) * 128) * 14) >> 12;
-                draw_diamond(x, y + 195 + bob, z, 30 + br, (cr * f) >> 4, (cg * f) >> 4, (cb * f) >> 4);
+                draw_diamond(x, y + 195 + bob, z, 30 + br, pr, pg, pb);
                 draw_diamond(x, y + 195 + bob, z, 15 + (br >> 1), 255, 255, 255);
             }
         }
@@ -1856,10 +1839,31 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
         else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
-        /* dark outline base so the tile reads as a clearly marked spot, not a flat colour */
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 1, z, (1024 - a) & 4095, 14, 14, 18, 150);
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 2, z, (1024 - a) & 4095, 20, 20, 24, 140);
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 120);
+        /* a clearly marked pad above the road strip: dark rim, white edge, bright colour plate and a white icon
+         * (plus = recover, ring = reset, bar = decel, diamond = accel/hint, square = the rest) */
+        {
+            int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
+            int ir = 250, ig = 250, ib = 245;
+            if (tiles[i].kind == TK_GOAL) { ir = 40; ig = 44; ib = 60; }
+            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 196, -8);
+            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 172, -9);
+            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 148, -10);
+            if (tiles[i].kind == TK_RECOVER) {
+                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 52, 14, ir, ig, ib, -11);
+                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 14, 52, ir, ig, ib, -11);
+            } else if (tiles[i].kind == TK_RESET) {
+                draw_floor_quad(x, ty + 6, z, yw, 0, 50, 46, 11, ir, ig, ib, -11);
+                draw_floor_quad(x, ty + 6, z, yw, 0, -50, 46, 11, ir, ig, ib, -11);
+                draw_floor_quad(x, ty + 6, z, yw, 50, 0, 11, 50, ir, ig, ib, -11);
+                draw_floor_quad(x, ty + 6, z, yw, -50, 0, 11, 50, ir, ig, ib, -11);
+            } else if (tiles[i].kind == TK_DECEL) {
+                draw_floor_quad(x, ty + 6, z, yw, 0, 0, 52, 14, ir, ig, ib, -11);
+            } else if (tiles[i].kind == TK_ACCEL || tiles[i].kind == TK_HINT) {
+                draw_floor_tile(x, ty + 6, z, (yw + 512) & 4095, ir, ig, ib, 64, -11);
+            } else {
+                draw_floor_tile(x, ty + 6, z, yw, ir, ig, ib, 44, -11);
+            }
+        }
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {
@@ -1898,38 +1902,20 @@ static void hud(void) {
     }
     switch (state) {
     case ST_TITLE: {
-        /* textured blue-sky and green-hills background, like the original title screen */
-        for (int y = 0; y < 120; y += 8) {
-            int k = y * 255 / 120;
-            bg_tile(0, y, SW, 8, 110 + k * 40 / 255, 150 + k * 60 / 255, 220 + k * 20 / 255);
-        }
-        /* clouds in the sky */
-        for (int c = 0; c < 5; c++) {
-            int cx = 20 + c * 62 + ((frame_no >> 4) + c * 7) % 18;
-            int cy = 24 + (c % 3) * 18;
-            bg_tile(cx, cy, 48, 6, 244, 248, 252);
-            bg_tile(cx + 6, cy - 4, 36, 6, 248, 250, 255);
-            bg_tile(cx + 12, cy + 4, 30, 4, 240, 244, 250);
-        }
-        for (int y = 120; y < SH; y += 8) {
-            int k = (y - 120) * 255 / (SH - 120);
-            bg_tile(0, y, SW, 8, 150 + k * 20 / 255, 140 + k * 30 / 255, 90 + k * 20 / 255);
-        }
-        for (int i = 0; i < 40; i++) bg_tile(i * 8, 118 + ((i & 1) ? 4 : -4), 8, 6, 60, 100, 50);
-        for (int i = 0; i < 40; i++) bg_tile(i * 8, 170 + ((i & 1) ? 4 : -4), 8, 4, 50, 80, 40);
-        /* foreground hill silhouette */
-        for (int i = 0; i < 20; i++) bg_tile(i * 16, 200 + ((i & 1) ? 6 : -2), 16, 10, 40, 70, 30);
-        bg_flush();
-        front_logo();
-        title_cartoon(150, 160);
-        if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!!", 255, 80, 60);
-        big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
-        big_text_c(218, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 200, 200, 190);
-        if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
+        /* the original's title screen: the torn green mat (drawn by mat_bg), the big outlined logo, the mascot
+         * sticker top right, the real 3D Mr. Domino standing bottom right, the red prompt and the copyrights */
+        front_logo(0);
+        title_sticker(246, 8);
+        set_camera(-212, 400, -480, 1024);
+        draw_hero(0, 0, 0, 0, 2348, 0, 0);
+        big_text_c(180, 2, "PRESS ANY BUTTON!!", 236, 44, 44);
+        big_text_c(208, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 244, 248, 236);
+        big_text_c(222, 1, "CHARACTER DESIGN FROM THE 1998 ORIGINAL", 244, 248, 236);
+        if (best) { sprintf(b, "BEST %d", best); big_text_c(164, 1, b, 255, 226, 90); }
         break;
     }
     case ST_MENU: {
-        front_logo();
+        front_logo(1);
         int n = menu_count();
         for (int i = 0; i < n; i++) {
             int kind = menu_kind(i), on = i == menu_i, dim = menu_dim(i);
@@ -2046,23 +2032,23 @@ static void hud(void) {
         char tb[56];
         int gg = (cut_g >= 0 && cut_g < cp->ngad) ? cut_g : 0;
         sprintf(tb, "%s!", gad[gg].name);
-        big_text(12, 24, 2, tb, 255, 226, 90);
-        if (chain_tricks > 1) { sprintf(tb, "COMBO X%d", chain_tricks); big_text_c(44, 2, tb, 100, 240, 255); }
-        else big_text_c(48, 1, "TRICK HIT!", 220, 240, 255);
+        big_text_c(32, 2, tb, 255, 226, 90);
+        if (chain_tricks > 1) { sprintf(tb, "COMBO X%d", chain_tricks); big_text_c(50, 1, tb, 100, 240, 255); }
+        else big_text_c(50, 1, "TRICK HIT!", 220, 240, 255);
         sprintf(tb, "BONUS %d", 500 * chain_tricks);
-        big_text_c(64, 2, tb, 250, 248, 240);
+        big_text_c(60, 2, tb, 250, 248, 240);
+        if (cut_t > 10 && (frame_no & 32)) big_text_c(80, 1, "START  SKIP", 255, 226, 90);
         if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
             int lg = dom[cut_link].trick;
             if (lg >= 0) sprintf(tb, "CHAIN REACTION TO %s!", gad[lg].name);
             else strcpy(tb, "CHAIN REACTION TO THE HINT TILE!");
-            big_text_c(192, 1, tb, 110, 240, 255);
-            big_text_c(206, 1, "THE NEXT ROW FALLS! KEEP THE COMBO GOING", 250, 248, 240);
+            big_text_c(196, 1, tb, 110, 240, 255);
             sprintf(tb, "COMBO X%d  NEXT TRICK PAYS %d", chain_tricks + 1, 500 * (chain_tricks + 1));
-            big_text_c(220, 1, tb, 255, 226, 90);
+            big_text_c(210, 1, tb, 255, 226, 90);
+            big_text_c(224, 1, "THE NEXT ROW FALLS! KEEP THE COMBO GOING", 250, 248, 240);
         } else {
-            big_text_c(206, 1, "THE FALLING DOMINO SETS OFF THE TRICK!", 250, 248, 240);
+            big_text_c(224, 1, "THE FALLING DOMINO SETS OFF THE TRICK!", 250, 248, 240);
         }
-        if (cut_t > 10 && (frame_no & 32)) big_text_c(236, 1, "START  SKIP", 255, 226, 90);
         break;
     }
     case ST_HOWTO: {
@@ -2199,7 +2185,7 @@ static void hud(void) {
     }
     if (playing && state != ST_PAUSE && stam <= HURRY_UP && (frame_no & 16) && state != ST_FAIL && state != ST_RESULT)
         big_text_c(66, 2, "HURRY UP", 110, 170, 255);
-    if (msg_t > 0 && playing && state != ST_PAUSE) {
+    if (msg_t > 0 && playing && state != ST_PAUSE && state != ST_CUT) {   /* the cutscene has its own banner */
         int sc = (int)strlen(msg) > 24 ? 1 : 2;
         big_text_c(42, sc, msg, 255, 226, 90);
     }
@@ -2430,11 +2416,14 @@ static void game_frame(void) {
                 int cx, cz, ca; track_pos_r(td->route, cs, td->lat * 6 / 10, &cx, &cz, &ca);
                 set_camera(cx, ground_y_r(td->route, td->s, td->lat) + 380, cz, ca);
             } else {
-                int gr = gad[g].route;
-                int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
-                int cs = gad[g].s + 40 - 480 + cut_t * 2, cl = glat + (cut_t - CUT_LEN / 2) / 8;
+                /* camera across the lane from the gadget, half a beat behind it, looking diagonally at the gadget:
+                 * the falling row on the lane and the gadget (at lat +-gside) are both in frame */
+                int gr = gad[g].route, gsign = gad[g].lat >= 0 ? 1 : -1;
+                int glat = gad[g].lat + gsign * STAGES[stage].gside;
+                int cs = gad[g].s + 40 - 560 - cut_t / 2, cl = gad[g].lat - gsign * 520;
                 int cx, cz, ca; track_pos_r(gr, cs, cl, &cx, &cz, &ca);
-                set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 500, cz, ca);
+                int px, pz, pa; track_pos_r(gr, gad[g].s + 40, glat, &px, &pz, &pa);
+                set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 560, cz, ang_to(px - cx, pz - cz));
             }
         } else {
             /* chase camera: right behind Dom along his own heading, so he stays in the middle of the view and the view turns

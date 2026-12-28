@@ -353,8 +353,34 @@ def pack_models(models):
 
 
 # ---------------------------------------------------------------- floor slab + kerb walls
-def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, cell=200, chunk=8):
-    """A continuous floor of 200-unit quads under the whole course, plus low kerb walls round the edge."""
+def floor_colours(tile):
+    """The two main flat tones of a theme's floor slot (sampled from its picture, so any pattern works)."""
+    im = tile.im
+    counts = {}
+    for j in range(8):
+        for i in range(8):
+            c = im.getpixel((min(tile.w - 1, i * tile.w // 8 + tile.w // 16), min(tile.h - 1, j * tile.h // 8 + tile.h // 16)))
+            counts[c] = counts.get(c, 0) + 1
+    top = sorted(counts.items(), key=lambda kv: -kv[1])
+    ca = top[0][0]
+    cb = top[1][0] if len(top) > 1 else shade(ca, 0.9)
+    return ca, cb
+
+
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=8):
+    """A continuous checkerboard floor under the whole course, plus low kerb walls round the edge.  The floor
+    quads are flat colours: no texture coordinates, so no affine warping and no atlas bleed.  Floor cells under
+    the course are the lighter road tone, and the cells just outside them take the theme's accent colour (the
+    track edge), so the lane reads at a glance without a separate road strip drawn over the floor."""
+    ca, cb = floor_colours(tile)
+    acc = accent.im.getpixel((0, 0))
+    road_a = tuple(min(255, int(v + (255 - v) * 0.45)) for v in ca)
+    road_b = tuple(int(v * 0.94) for v in road_a)
+    pts_all = []
+    for lp in loops or []:
+        pts_all += lp["pts"]
+        for b in lp["br"]:
+            pts_all += b["pts"]
     mx = 1400
     bounds = [int(round(v)) for v in bounds]
     x0 = ((bounds[0] - mx) // cell) * cell; z0 = ((bounds[1] - mx) // cell) * cell
@@ -367,8 +393,15 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, cell=200, chunk=8):
             for iz in range(bz, min(bz + chunk, nz)):
                 for ix in range(bx, min(bx + chunk, nx)):
                     X = x0 + ix * cell; Z = z0 + iz * cell
-                    s = tile
-                    m.face([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], s)
+                    col = ca if ((ix + iz) & 1) else cb
+                    if pts_all:
+                        ccx = X + cell // 2; ccz = Z + cell // 2
+                        d2 = min((px - ccx) ** 2 + (pz - ccz) ** 2 for (px, pz) in pts_all)
+                        if d2 <= 310 * 310:
+                            col = road_a if ((ix + iz) & 1) else road_b
+                        elif d2 <= 440 * 440:
+                            col = acc
+                    m.face([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], col)
             models.append(m)
     # kerb walls: 400-unit tiled faces, 140 high, 50 thick
     h = 140; th = 50; seg = 400
@@ -621,7 +654,7 @@ def theme_quickmart(k):
         d = ImageDraw.Draw(im); fill(im, teal)
         d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
         rect(d, 13, 13, 6, 6, red)
-    tile = a.add(32, 32, 0, pchecker(cream, C(224,226,210), 4))
+    tile = a.add(32, 32, 0, pchecker(cream, C(200, 208, 190), 4))
     accent = a.add(32, 32, 0, acc)
     kerb = a.add(32, 32, 0, pstripes(teal, white, 4, True))
     kerb_top = k.solid(0, dteal)
@@ -1678,7 +1711,9 @@ def place_scenery(loops, index, cfg, floor_bounds):
 
 
 def build_ribbons(loops, tile, accent, half=430):
-    """Floor strips along raised routes (branches that climb off y = 0)."""
+    """Floor strips along raised routes (branches that climb off y = 0).  Flat colours, like the floor slab."""
+    ca, cb = floor_colours(tile)
+    acc = accent.im.getpixel((0, 0))
     models = []
     for lp in loops:
         for pts, y in [(lp["pts"], lp["y"])] + [(b["pts"], b["y"]) for b in lp["br"]]:
@@ -1692,7 +1727,7 @@ def build_ribbons(loops, tile, accent, half=430):
                 dx, dz = bx - ax, bz - az
                 L = math.hypot(dx, dz) or 1.0
                 lx, lz = dz / L, -dx / L
-                s = accent if ((i // 2) % 5 == 0) else tile
+                s = acc if ((i // 2) % 5 == 0) else (ca if ((i // 4) & 1) else cb)
                 if m is None or cnt >= 16:
                     m = Model(); models.append(m); cnt = 0
                 m.face([(ax + lx * half, ya, az + lz * half), (bx + lx * half, yb, bz + lz * half),
@@ -1858,7 +1893,7 @@ def build_stage(n, preview=None, update=True):
         if mn not in names:
             raise SystemExit("stage %d: gadget %r model %r was not built" % (n, tn, mn))
     bounds = bounds_of(loops)
-    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"])
+    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops)
     ribs = build_ribbons(loops, th["floor"][0], th["floor"][1])
     floor_models = fl_models + ribs
     scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds)
@@ -1883,7 +1918,7 @@ def build_stage(n, preview=None, update=True):
                          "tex": [jsub + (texpat % i) for i in range(ntex)],
                          "y256": jsub + y_n, "y256_x": 320, "char_x": 832, "char_y": 0, "char_tp": 13,
                          "pal": jsub + pal_n}
-        doc["props"] = {"domino": 0, "pad": 1, "side": 120, "dom_dy": 0}
+        doc["props"] = {"domino": 0, "pad": 1, "side": 470, "dom_dy": 0}
         doc["scenery"] = scenery
         fix_trick_props(doc, th["gad"], names)
         with open(path, "w") as f:

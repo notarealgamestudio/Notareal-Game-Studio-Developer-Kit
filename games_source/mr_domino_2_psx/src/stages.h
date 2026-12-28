@@ -87,9 +87,9 @@ static const gad_t ST1P0_GAD[] = {
     {"BARCODE SCAN", 8128, 70, 16, 70, 0, 0, FX_SWING}
 };
 static const tile_t ST1P0_TILE[8] = {
-    {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3040, 90, TK_RECOVER, 0, 0, 0, 0}, {5088, -90, TK_RECOVER, 0, 0, 0, 0},
-    {7104, 60, TK_RESET, 0, 0, 0, 0}, {9152, -60, TK_RESET, 0, 0, 0, 0}, {11168, 0, TK_ACCEL, 0, 0, 0, 0},
-    {13216, 90, TK_DECEL, 0, 0, 0, 0}, {2496, 0, TK_HINT, 1, 0, 0, 0}
+    {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3040, 150, TK_RECOVER, 0, 0, 0, 0}, {5088, -150, TK_RECOVER, 0, 0, 0, 0},
+    {7104, 150, TK_RESET, 0, 0, 0, 0}, {9152, -150, TK_RESET, 0, 0, 0, 0}, {11168, 0, TK_ACCEL, 0, 0, 0, 0},
+    {13216, 150, TK_DECEL, 0, 0, 0, 0}, {2496, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST1P0_BR0[1] = {
     { T1B0_X, T1B0_Z, T1B0_A, T1B0_Y, T1B0_NS, T1B0_LEN, 13216, 5056, 1, 7, 0, 7, 1 },
@@ -132,9 +132,9 @@ static const gad_t ST2P0_GAD[] = {
     {"YO-YO", 10304, -70, 16, 70, 0, 0, FX_HOP}, {"SPINNING TOP", 1888, 0, 17, 70, 0, 1, FX_SPIN}
 };
 static const tile_t ST2P0_TILE[8] = {
-    {1024, 0, TK_RECOVER, 0, 0, 0, 0}, {3072, 90, TK_RECOVER, 0, 0, 0, 0}, {5152, -90, TK_RECOVER, 0, 0, 0, 0},
-    {7200, 60, TK_RESET, 0, 0, 0, 0}, {9280, -60, TK_RESET, 0, 0, 0, 0}, {11328, 0, TK_ACCEL, 0, 0, 0, 0},
-    {13408, 90, TK_DECEL, 0, 0, 0, 0}, {928, 0, TK_HINT, 1, 0, 0, 0}
+    {1024, 0, TK_RECOVER, 0, 0, 0, 0}, {3072, 150, TK_RECOVER, 0, 0, 0, 0}, {5152, -150, TK_RECOVER, 0, 0, 0, 0},
+    {7200, 150, TK_RESET, 0, 0, 0, 0}, {9280, -150, TK_RESET, 0, 0, 0, 0}, {11328, 0, TK_ACCEL, 0, 0, 0, 0},
+    {13408, 150, TK_DECEL, 0, 0, 0, 0}, {928, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST2P0_BR0[1] = {
     { T2B0_X, T2B0_Z, T2B0_A, T2B0_Y, T2B0_NS, T2B0_LEN, 10432, 8256, 1, 7, 1, 7, 1 },
@@ -184,9 +184,9 @@ static const gad_t ST3P0_GAD[] = {
     {"EGG CRACK", 11456, 40, 18, 70, 0, 0, FX_HOP}
 };
 static const tile_t ST3P0_TILE[8] = {
-    {928, 0, TK_RECOVER, 0, 0, 0, 0}, {2848, 90, TK_RECOVER, 0, 0, 0, 0}, {4768, -90, TK_RECOVER, 0, 0, 0, 0},
-    {6656, 60, TK_RESET, 0, 0, 0, 0}, {8576, -60, TK_RESET, 0, 0, 0, 0}, {10496, 0, TK_ACCEL, 0, 0, 0, 0},
-    {12416, 90, TK_DECEL, 0, 0, 0, 0}, {14304, -90, TK_HINT, 0, 0, 0, 0}
+    {928, 0, TK_RECOVER, 0, 0, 0, 0}, {2848, 150, TK_RECOVER, 0, 0, 0, 0}, {4768, -150, TK_RECOVER, 0, 0, 0, 0},
+    {6656, 150, TK_RESET, 0, 0, 0, 0}, {8576, -150, TK_RESET, 0, 0, 0, 0}, {10496, 0, TK_ACCEL, 0, 0, 0, 0},
+    {12416, 150, TK_DECEL, 0, 0, 0, 0}, {14304, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const part_t ST3_PARTS[1] = {
     { T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, ST3P0_GAD, ST3P0_TILE, 9, 8, 7, 220, {6600, 8600, 100}, 0, 0 },
@@ -216,9 +216,9 @@ static const gad_t ST4P0_GAD[] = {
     {"JOYSTICK", 11104, 40, 16, 70, 0, 0, FX_SWING}
 };
 static const tile_t ST4P0_TILE[8] = {
-    {896, 0, TK_RECOVER, 0, 0, 0, 0}, {2752, 90, TK_RECOVER, 0, 0, 0, 0}, {4608, -90, TK_RECOVER, 0, 0, 0, 0},
-    {6464, 60, TK_RESET, 0, 0, 0, 0}, {8320, -60, TK_RESET, 0, 0, 0, 0}, {10176, 0, TK_ACCEL, 0, 0, 0, 0},
-    {12032, 90, TK_DECEL, 0, 0, 0, 0}, {13888, -90, TK_HINT, 0, 0, 0, 0}
+    {896, 0, TK_RECOVER, 0, 0, 0, 0}, {2752, 150, TK_RECOVER, 0, 0, 0, 0}, {4608, -150, TK_RECOVER, 0, 0, 0, 0},
+    {6464, 150, TK_RESET, 0, 0, 0, 0}, {8320, -150, TK_RESET, 0, 0, 0, 0}, {10176, 0, TK_ACCEL, 0, 0, 0, 0},
+    {12032, 150, TK_DECEL, 0, 0, 0, 0}, {13888, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const part_t ST4_PARTS[1] = {
     { T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, ST4P0_GAD, ST4P0_TILE, 9, 8, 7, 220, {6400, 8400, 100}, 0, 0 },
@@ -261,9 +261,9 @@ static const gad_t ST5P0_GAD[] = {
     {"LIFEGUARD CHAIR", 12032, 40, 18, 70, 0, 0, FX_RISE}
 };
 static const tile_t ST5P0_TILE[8] = {
-    {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3008, 90, TK_RECOVER, 0, 0, 0, 0}, {4992, -90, TK_RECOVER, 0, 0, 0, 0},
-    {7008, 60, TK_RESET, 0, 0, 0, 0}, {9024, -60, TK_RESET, 0, 0, 0, 0}, {11008, 0, TK_ACCEL, 0, 0, 0, 0},
-    {13024, 90, TK_DECEL, 0, 0, 0, 0}, {15040, -90, TK_HINT, 0, 0, 0, 0}
+    {992, 0, TK_RECOVER, 0, 0, 0, 0}, {3008, 150, TK_RECOVER, 0, 0, 0, 0}, {4992, -150, TK_RECOVER, 0, 0, 0, 0},
+    {7008, 150, TK_RESET, 0, 0, 0, 0}, {9024, -150, TK_RESET, 0, 0, 0, 0}, {11008, 0, TK_ACCEL, 0, 0, 0, 0},
+    {13024, 150, TK_DECEL, 0, 0, 0, 0}, {15040, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST5P0_BR0[1] = {
     { T5B0_X, T5B0_Z, T5B0_A, T5B0_Y, T5B0_NS, T5B0_LEN, 0, 4384, 1, 9, 0, 8, 0 },
@@ -313,9 +313,9 @@ static const gad_t ST6P0_GAD[] = {
     {"PORTER BELL", 11680, 40, 18, 70, 0, 0, FX_HOP}, {"STEAM VENT", 13632, -40, 19, 70, 0, 0, FX_BURST}
 };
 static const tile_t ST6P0_TILE[9] = {
-    {960, 0, TK_RECOVER, 0, 0, 0, 0}, {2912, 90, TK_RECOVER, 0, 0, 0, 0}, {4864, -90, TK_RECOVER, 0, 0, 0, 0},
-    {6816, 60, TK_RECOVER, 0, 0, 0, 0}, {8768, -60, TK_RESET, 0, 0, 0, 0}, {10720, 0, TK_RESET, 0, 0, 0, 0},
-    {12640, 90, TK_ACCEL, 0, 0, 0, 0}, {14592, -90, TK_DECEL, 0, 0, 0, 0}, {16544, 60, TK_HINT, 0, 0, 0, 0}
+    {960, 0, TK_RECOVER, 0, 0, 0, 0}, {2912, 150, TK_RECOVER, 0, 0, 0, 0}, {4864, -150, TK_RECOVER, 0, 0, 0, 0},
+    {6816, 150, TK_RECOVER, 0, 0, 0, 0}, {8768, -150, TK_RESET, 0, 0, 0, 0}, {10720, 0, TK_RESET, 0, 0, 0, 0},
+    {12640, 150, TK_ACCEL, 0, 0, 0, 0}, {14592, -150, TK_DECEL, 0, 0, 0, 0}, {16544, 150, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST6P0_BR0[1] = {
     { T6B0_X, T6B0_Z, T6B0_A, T6B0_Y, T6B0_NS, T6B0_LEN, 13920, 10720, 1, 10, 0, 9, 0 },
@@ -344,9 +344,9 @@ static const gad_t ST7P0_GAD[] = {
     {"STACKER", 5920, -70, 14, 70, 1, 0, FX_RISE}
 };
 static const tile_t ST7P0_TILE[8] = {
-    {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1568, 90, TK_RECOVER, 0, 0, 0, 0}, {2944, -90, TK_RECOVER, 0, 0, 0, 0},
-    {4128, 60, TK_RESET, 0, 0, 0, 0}, {5312, -60, TK_RESET, 0, 0, 0, 0}, {6496, 0, TK_ACCEL, 0, 0, 0, 0},
-    {768, 90, TK_DECEL, 0, 0, 0, 0}, {1952, -90, TK_HINT, 0, 0, 0, 0}
+    {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1568, 150, TK_RECOVER, 0, 0, 0, 0}, {2944, -150, TK_RECOVER, 0, 0, 0, 0},
+    {4128, 150, TK_RESET, 0, 0, 0, 0}, {5312, -150, TK_RESET, 0, 0, 0, 0}, {6496, 0, TK_ACCEL, 0, 0, 0, 0},
+    {768, 150, TK_DECEL, 0, 0, 0, 0}, {1952, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const gad_t ST7P1_GAD[] = {
     {"KILN DOOR", 1184, 0, 15, 70, 1, 0, FX_SWING}, {"STEAM VENT", 2400, 90, 16, 70, 1, 0, FX_BURST},
@@ -354,18 +354,18 @@ static const gad_t ST7P1_GAD[] = {
     {"PALLET LIFT", 5984, -70, 19, 70, 1, 0, FX_RISE}
 };
 static const tile_t ST7P1_TILE[8] = {
-    {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1600, 90, TK_RECOVER, 0, 0, 0, 0}, {2976, -90, TK_RECOVER, 0, 0, 0, 0},
-    {4192, 60, TK_RESET, 0, 0, 0, 0}, {5376, -60, TK_RESET, 0, 0, 0, 0}, {6592, 0, TK_ACCEL, 0, 0, 0, 0},
-    {800, 90, TK_DECEL, 0, 0, 0, 0}, {1984, -90, TK_HINT, 0, 0, 0, 0}
+    {384, 0, TK_RECOVER, 0, 0, 0, 0}, {1600, 150, TK_RECOVER, 0, 0, 0, 0}, {2976, -150, TK_RECOVER, 0, 0, 0, 0},
+    {4192, 150, TK_RESET, 0, 0, 0, 0}, {5376, -150, TK_RESET, 0, 0, 0, 0}, {6592, 0, TK_ACCEL, 0, 0, 0, 0},
+    {800, 150, TK_DECEL, 0, 0, 0, 0}, {1984, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const gad_t ST7P2_GAD[] = {
     {"GIANT STAMP", 1344, 0, 20, 70, 1, 0, FX_HOP}, {"GANTRY CRANE", 2720, 90, 21, 70, 1, 0, FX_SWING},
     {"MASTER SWITCH", 4064, -90, 22, 70, 1, 0, FX_TOPPLE}, {"MOTHER DOMINO", 5440, 70, 23, 70, 1, 0, FX_TOPPLE}
 };
 static const tile_t ST7P2_TILE[8] = {
-    {448, 0, TK_RECOVER, 0, 0, 0, 0}, {1792, 90, TK_RECOVER, 0, 0, 0, 0}, {3168, -90, TK_RECOVER, 0, 0, 0, 0},
-    {4768, 60, TK_RESET, 0, 0, 0, 0}, {6112, -60, TK_RESET, 0, 0, 0, 0}, {896, 0, TK_ACCEL, 0, 0, 0, 0},
-    {2240, 90, TK_DECEL, 0, 0, 0, 0}, {3616, -90, TK_HINT, 0, 0, 0, 0}
+    {448, 0, TK_RECOVER, 0, 0, 0, 0}, {1792, 150, TK_RECOVER, 0, 0, 0, 0}, {3168, -150, TK_RECOVER, 0, 0, 0, 0},
+    {4768, 150, TK_RESET, 0, 0, 0, 0}, {6112, -150, TK_RESET, 0, 0, 0, 0}, {896, 0, TK_ACCEL, 0, 0, 0, 0},
+    {2240, 150, TK_DECEL, 0, 0, 0, 0}, {3616, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const part_t ST7_PARTS[3] = {
     { T7A_X, T7A_Z, T7A_A, T7A_Y, T7A_NS, T7A_LEN, ST7P0_GAD, ST7P0_TILE, 5, 8, 5, 220, {2400, 4400, 100}, 0, 0 },
@@ -380,37 +380,37 @@ static const stage_t STAGES[NSTAGE] = {
       "RUN THE AISLES OF THE GIANT QUICK MART.", "LAY A LINE PAST THE SHELVES AND THE TILL.",
       T1_X, T1_Z, T1_A, T1_Y, T1_NS, T1_LEN, "FLR1.BIN", "PRP1.BIN",
       { "S10.BIN", "S11.BIN", "S12.BIN" }, 3, "S1Y.BIN", 320, 832, 0, 13, "PAL1.BIN",
-      ST1P0_GAD, ST1P0_TILE, 7, 8, 5, 0, 1, 120, 90, 0, ST1_SCEN, 50, 220, ST1_PARTS, 1 },
+      ST1P0_GAD, ST1P0_TILE, 7, 8, 5, 0, 1, 470, 90, 0, ST1_SCEN, 50, 220, ST1_PARTS, 1 },
     { "TOY STORE", "TOY BOX TUMBLE",
       "GIANT SHELVES AND A TALL BLOCK TOWER.", "TAKE THE HIGH SHELF OR STAY ON THE FLOOR.",
       T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, "FLR2.BIN", "PRP2.BIN",
       { "S20.BIN", "S21.BIN", "S22.BIN", "S23.BIN" }, 4, "S2Y.BIN", 320, 832, 0, 13, "PAL2.BIN",
-      ST2P0_GAD, ST2P0_TILE, 8, 8, 6, 0, 1, 120, 100, 0, ST2_SCEN, 41, 220, ST2_PARTS, 1 },
+      ST2P0_GAD, ST2P0_TILE, 8, 8, 6, 0, 1, 470, 100, 0, ST2_SCEN, 41, 220, ST2_PARTS, 1 },
     { "DINER KITCHEN", "ORDER UP!",
       "THE COUNTER IS A ROAD AND THE PLATES ARE HUGE.", "COOK UP A LINE OF DOMINOES ROUND THE KITCHEN.",
       T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, "FLR3.BIN", "PRP3.BIN",
       { "S30.BIN", "S31.BIN", "S32.BIN", "S33.BIN" }, 4, "S3Y.BIN", 320, 832, 0, 13, "PAL3.BIN",
-      ST3P0_GAD, ST3P0_TILE, 9, 8, 7, 0, 1, 120, 120, 0, ST3_SCEN, 54, 220, ST3_PARTS, 1 },
+      ST3P0_GAD, ST3P0_TILE, 9, 8, 7, 0, 1, 470, 120, 0, ST3_SCEN, 54, 220, ST3_PARTS, 1 },
     /* stages 4-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */
     { "VIDEO ARCADE", "INSERT COIN",
       "ROWS OF CABINETS AND A NEON FLOOR AHEAD.", "KEEP THE LINE LIT AND REACH THE HIGH SCORE.",
       T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, "STG4\\FLR4.BIN", "STG4\\PRP4.BIN",
       { "STG4\\S40.BIN", "STG4\\S41.BIN", "STG4\\S42.BIN", "STG4\\S43.BIN" }, 4, "STG4\\S4Y.BIN", 320, 832, 0, 13, "STG4\\PAL4.BIN",
-      ST4P0_GAD, ST4P0_TILE, 9, 8, 7, 0, 1, 120, 130, 0, ST4_SCEN, 26, 220, ST4_PARTS, 1 },
+      ST4P0_GAD, ST4P0_TILE, 9, 8, 7, 0, 1, 470, 130, 0, ST4_SCEN, 26, 220, ST4_PARTS, 1 },
     { "BEACH BOARDWALK", "HIGH TIDE",
       "WAVES, GULLS AND A LONG PIER OF WOODEN PLANKS.", "RUN THE BOARDWALK BEFORE THE TIDE COMES IN.",
       T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, "STG5\\FLR5.BIN", "STG5\\PRP5.BIN",
       { "STG5\\S50.BIN", "STG5\\S51.BIN", "STG5\\S52.BIN", "STG5\\S53.BIN" }, 4, "STG5\\S5Y.BIN", 320, 832, 0, 13, "STG5\\PAL5.BIN",
-      ST5P0_GAD, ST5P0_TILE, 9, 8, 7, 0, 1, 120, 140, 0, ST5_SCEN, 51, 220, ST5_PARTS, 1 },
+      ST5P0_GAD, ST5P0_TILE, 9, 8, 7, 0, 1, 470, 140, 0, ST5_SCEN, 51, 220, ST5_PARTS, 1 },
     { "TRAIN STATION", "ALL ABOARD!",
       "TWO PLATFORMS, ONE FOOTBRIDGE AND A GIANT CLOCK.", "LAY THE LINE BEFORE THE LAST TRAIN LEAVES.",
       T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, "STG6\\FLR6.BIN", "STG6\\PRP6.BIN",
       { "STG6\\S60.BIN", "STG6\\S61.BIN", "STG6\\S62.BIN", "STG6\\S63.BIN" }, 4, "STG6\\S6Y.BIN", 320, 832, 0, 13, "STG6\\PAL6.BIN",
-      ST6P0_GAD, ST6P0_TILE, 10, 9, 8, 0, 1, 120, 150, 0, ST6_SCEN, 54, 220, ST6_PARTS, 1 },
+      ST6P0_GAD, ST6P0_TILE, 10, 9, 8, 0, 1, 470, 150, 0, ST6_SCEN, 54, 220, ST6_PARTS, 1 },
     { "DOMINO FACTORY", "WHERE EVERY DOMINO IS BORN",
       "THE PLACE WHERE EVERY DOMINO IS BORN.", "RUN THE BELTS, THE PRESS AND THE MOTHER DOMINO.",
       T7A_X, T7A_Z, T7A_A, T7A_Y, T7A_NS, T7A_LEN, "STG6\\FLR7.BIN", "STG6\\PRP7.BIN",
       { "STG6\\S70.BIN", "STG6\\S71.BIN", "STG6\\S72.BIN", "STG6\\S73.BIN" }, 4, "STG6\\S7Y.BIN", 320, 832, 0, 13, "STG6\\PAL7.BIN",
-      ST7P0_GAD, ST7P0_TILE, 5, 8, 5, 0, 1, 120, 170, 0, ST7_SCEN, 16, 220, ST7_PARTS, 3 },
+      ST7P0_GAD, ST7P0_TILE, 5, 8, 5, 0, 1, 470, 170, 0, ST7_SCEN, 16, 220, ST7_PARTS, 3 },
 };
 #endif

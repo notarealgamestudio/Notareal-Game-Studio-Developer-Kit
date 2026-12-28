@@ -26,7 +26,7 @@
   "props": {
     "domino": 0,
     "pad": 1,
-    "side": 120,
+    "side": 470,
     "dom_dy": 0
   },
   "scenery": [
@@ -285,22 +285,22 @@
         },
         {
           "s": 1568,
-          "lat": 90,
+          "lat": 150,
           "kind": "recover"
         },
         {
           "s": 2944,
-          "lat": -90,
+          "lat": -150,
           "kind": "recover"
         },
         {
           "s": 4128,
-          "lat": 60,
+          "lat": 150,
           "kind": "reset"
         },
         {
           "s": 5312,
-          "lat": -60,
+          "lat": -150,
           "kind": "reset"
         },
         {
@@ -310,12 +310,12 @@
         },
         {
           "s": 768,
-          "lat": 90,
+          "lat": 150,
           "kind": "decel"
         },
         {
           "s": 1952,
-          "lat": -90,
+          "lat": -150,
           "kind": "hint"
         }
       ],
@@ -397,22 +397,22 @@
         },
         {
           "s": 1600,
-          "lat": 90,
+          "lat": 150,
           "kind": "recover"
         },
         {
           "s": 2976,
-          "lat": -90,
+          "lat": -150,
           "kind": "recover"
         },
         {
           "s": 4192,
-          "lat": 60,
+          "lat": 150,
           "kind": "reset"
         },
         {
           "s": 5376,
-          "lat": -60,
+          "lat": -150,
           "kind": "reset"
         },
         {
@@ -422,12 +422,12 @@
         },
         {
           "s": 800,
-          "lat": 90,
+          "lat": 150,
           "kind": "decel"
         },
         {
           "s": 1984,
-          "lat": -90,
+          "lat": -150,
           "kind": "hint"
         }
       ],
@@ -500,22 +500,22 @@
         },
         {
           "s": 1792,
-          "lat": 90,
+          "lat": 150,
           "kind": "recover"
         },
         {
           "s": 3168,
-          "lat": -90,
+          "lat": -150,
           "kind": "recover"
         },
         {
           "s": 4768,
-          "lat": 60,
+          "lat": 150,
           "kind": "reset"
         },
         {
           "s": 6112,
-          "lat": -60,
+          "lat": -150,
           "kind": "reset"
         },
         {
@@ -525,12 +525,12 @@
         },
         {
           "s": 2240,
-          "lat": 90,
+          "lat": 150,
           "kind": "decel"
         },
         {
           "s": 3616,
-          "lat": -90,
+          "lat": -150,
           "kind": "hint"
         }
       ],

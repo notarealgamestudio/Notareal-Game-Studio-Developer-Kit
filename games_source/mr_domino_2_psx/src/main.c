@@ -145,11 +145,17 @@ static inline int view_depth(int x, int z) {
 
 /* draw every prim of an object with the current GTE matrices.  vtx overrides o->v (animation). */
 static int tsb_ov = -1, clut_ov = -1, rgb_ov = -1;   /* texture and colour override for characters (rgb_ov: stamina darkening) */
+static int char_back_clean;   /* remap the characters' baked back pip tiles to plain white (draw_back_pips draws the number) */
 static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
     const PRIM *pr = o->p; const SVECTOR *v = vtx ? vtx : o->v;
     for (int i = 0; i < o->h->np; i++, pr++) {
         if (nextpri + 64 >= pktend) return;
         int z0, z1, z2, z3 = 0, za;
+        /* the characters' baked back tiles (the 1, the 9 and their divider: u >= 128) are remapped to the plain
+         * white texel at (160, 2) while char_back_clean is set, so the back is clean for draw_back_pips() */
+        int uv[8];
+        { int n = pr->quad ? 4 : 3; for (int k = 0; k < n * 2; k++) uv[k] = pr->uv[k];
+          if (char_back_clean) for (int k = 0; k < n * 2; k += 2) if (uv[k] >= 128) { uv[k] = 160; uv[k + 1] = 2; } }
         BARRIER();
         gte_ldv3(&v[pr->idx[0]], &v[pr->idx[1]], &v[pr->idx[2]]);
         gte_rtpt();
@@ -166,7 +172,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             for (int k = 0; k < 3; k++) { if (xs[k] < mnx) mnx = xs[k]; if (xs[k] > mxx) mxx = xs[k]; if (ys[k] < mny) mny = ys[k]; if (ys[k] > mxy) mxy = ys[k]; }
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2 + z3) >> 2;
-            if (pr->tex) { setPolyFT4(p); setUV4(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5], pr->uv[6], pr->uv[7]);
+            if (pr->tex) { setPolyFT4(p); setUV4(p, uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]);
                 p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT4);
@@ -189,7 +195,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             for (int k = 0; k < 2; k++) { if (xs[k] < mnx) mnx = xs[k]; if (xs[k] > mxx) mxx = xs[k]; if (ys[k] < mny) mny = ys[k]; if (ys[k] > mxy) mxy = ys[k]; }
             if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
             za = (z0 + z1 + z2) / 3;
-            if (pr->tex) { setPolyFT3(p); setUV3(p, pr->uv[0], pr->uv[1], pr->uv[2], pr->uv[3], pr->uv[4], pr->uv[5]);
+            if (pr->tex) { setPolyFT3(p); setUV3(p, uv[0], uv[1], uv[2], uv[3], uv[4], uv[5]);
                 p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
                 int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
                 addPrim(db[dba].ot + ot, p); nextpri += sizeof(POLY_FT3);
@@ -448,10 +454,12 @@ static int character;        /* 0-4: the five characters of the original's selec
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
 static int paused_from;      /* the state START paused out of */
 static int dot_top, dot_bot, dot_sel;   /* SELECT NUMBER: the two halves of the domino and the picked half */
-static const int CDEF[5][2] = {{2, 5}, {5, 2}, {6, 6}, {1, 1}, {9, 9}};
+static const int CDEF[5][2] = {{2, 5}, {3, 4}, {6, 6}, {1, 1}, {9, 9}};   /* the original's defaults: Mr. 2/5, Miss 3/4 */
 static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?0"};
 static const char *const CTAG[5] = {"THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
                                     "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS"};
+/* each character's own arrow colour on the select screens, as the original (Mr. green, Miss pink) */
+static const int CTHM[5][3] = {{123, 170, 139}, {205, 137, 139}, {176, 134, 226}, {226, 162, 92}, {238, 212, 96}};
 static const char *const CORD[10] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"};
 /* the original's rank ladder (deep dive §2.1): RANKWORD and RANK_THR (6 x 8, decoded from the ROM at 0x800734C4)
  * come from stages.h (generated from the stage JSON).  rank_for() returns 0 (TOWN) .. 7 (UNIVERSE) or -1. */
@@ -1348,14 +1356,80 @@ static void logo_tile(int x, int y, int w, int h, int kind) {
         rect(x1 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36); rect(x2 - ps / 2, y2 - ps / 2, ps, ps, 28, 28, 36);
     }
 }
-/* a die face (0-9 pips) in a 3x3 grid for the SELECT NUMBER overlay on the character's back */
-static void pip_dot(int x, int y) {
-    rect(x - 4, y - 2, 9, 5, 28, 26, 32); rect(x - 3, y - 3, 7, 7, 28, 26, 32); rect(x - 2, y - 4, 5, 9, 28, 26, 32);
+/* The chosen number lives on the character's back, as in the original.  The model's baked back tiles (one pip,
+ * the divider and nine pips) are remapped to plain white in draw_obj; here the pips are drawn on the back plane
+ * of the model (z = -15; the characters are flat dominoes, back face at z = -14) in the object's current GTE
+ * matrix, so they show from behind in SELECT NUMBER, in the run, in the intro and in the ending.
+ * PIPM = the original's die faces 0-9, read off the original's own SELECT NUMBER screen with every digit
+ * (bit 3*row+col, row 0 = top): 2 top-right + bottom-left, 3 main diagonal, 4 corners, 5 corners + centre,
+ * 6 two columns, 7 two columns + centre, 8 ring, 9 all nine.  The grid is in model units, measured so the back
+ * camera in draw_select_scene puts the pips on the original's screen grid (columns 143/160/176, top rows
+ * 85/98/112, divider 130, bottom rows 148/164/179). */
+static const uint16_t PIPM[10] = {0x000, 0x010, 0x044, 0x111, 0x145, 0x155, 0x16d, 0x17d, 0x1ef, 0x1ff};
+static const int PIPX[3] = {-18, 0, 18};
+static const int PIPYT[3] = {173, 159, 144}, PIPYB[3] = {102, 82, 62};
+#define PIP_Z (-15)
+/* project a point of the character's back plane with the current object matrix; 0 when behind the near clip.
+ * The model's local +z faces the FRONT camera, so the back face is at z = -14 and the pip plane is z = -15
+ * (1 unit behind the back, toward the camera that sees the back: SELECT NUMBER, and the run from behind). */
+static int back_proj(int x, int y, short *sx, short *sy) {
+    SVECTOR v; int z = 0; struct { short x, y; } s;
+    v.vx = (short)x; v.vy = (short)y; v.vz = PIP_Z; v.pad = 0;
+    BARRIER(); gte_ldv0(&v); gte_rtps(); gte_stsz(&z);
+    if (z < 30) return 0;
+    gte_stsxy(&s); *sx = s.x; *sy = s.y;
+    return z;
 }
-static void draw_pips(int cx, int cy, int n) {
-    static const uint16_t M[10] = {0, 0x010, 0x044, 0x054, 0x155, 0x157, 0x16d, 0x15d, 0x1ef, 0x1ff};
-    uint16_t m = M[n < 0 || n > 9 ? 0 : n];
-    for (int i = 0; i < 9; i++) if (m & (1 << i)) pip_dot(cx + ((i % 3) - 1) * 12, cy + ((i / 3) - 1) * 10);
+/* a flat filled disc on the back plane: a 12-gon fan of triangles.  zbias moves it nearer (negative) or further
+ * (positive) in the ordering table; the pip's dark core uses -2 so it always draws over the grey ball. */
+static void back_disc(int cx, int cy, int rx, int ry, int zbias, int r, int g, int b) {
+    short x0, y0, px, py;
+    int zc = back_proj(cx, cy, &x0, &y0); if (!zc) return;
+    if (!back_proj(cx + rx, cy, &px, &py)) return;
+    int ot = (zc >> 2) - 33 + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 4) ot = OT_LEN - 4;
+    for (int k = 0; k < 12; k++) {
+        short x1, y1;
+        if (!back_proj(cx + ((rx * COS((k + 1) * 341)) >> 12), cy + ((ry * SIN((k + 1) * 341)) >> 12), &x1, &y1)) continue;
+        if (nextpri + 64 >= pktend) return;
+        POLY_F3 *t = (POLY_F3 *)nextpri; setPolyF3(t); setRGB0(t, r, g, b);
+        t->x0 = x0; t->y0 = y0; t->x1 = px; t->y1 = py; t->x2 = x1; t->y2 = y1;
+        addPrim(db[dba].ot + ot, t); nextpri += sizeof(POLY_F3);
+        px = x1; py = y1;
+    }
+}
+/* a flat bar on the back plane (the divider): two triangles */
+static void back_bar(int xa, int xb, int ya, int yb, int r, int g, int b) {
+    short ax, ay, bx, by, cx, cy, dx, dy;
+    int z = back_proj(xa, ya, &ax, &ay);
+    if (!z || !back_proj(xb, ya, &bx, &by) || !back_proj(xb, yb, &cx, &cy) || !back_proj(xa, yb, &dx, &dy)) return;
+    int ot = (z >> 2) - 33; if (ot < 1) ot = 1; if (ot >= OT_LEN - 4) ot = OT_LEN - 4;
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
+    t1->x0 = ax; t1->y0 = ay; t1->x1 = bx; t1->y1 = by; t1->x2 = cx; t1->y2 = cy;
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, r, g, b);
+    t2->x0 = ax; t2->y0 = ay; t2->x1 = cx; t2->y1 = cy; t2->x2 = dx; t2->y2 = dy;
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
+}
+/* the two halves' numbers on the back plane, and the divider bar between them.  The original's pips are shaded
+ * balls, ~14 x 12 px: a mid-grey ball with a near-black core pushed up and to the right (read off the original's
+ * SELECT NUMBER screen: grey ~120, core ~20).  bright = 128 is the normal shade; the run lowers it with stamina,
+ * as for the body. */
+static void draw_back_pips(int top, int bot, int bright) {
+    if (bright < 0) bright = 0; if (bright > 128) bright = 128;
+    int sr = 118 * bright / 128 + 12, sg = 116 * bright / 128 + 12, sb = 118 * bright / 128 + 12;   /* grey ball */
+    int dr = 14 * bright / 128 + 4, dg = 12 * bright / 128 + 4, db = 14 * bright / 128 + 4;         /* dark core */
+    for (int hf = 0; hf < 2; hf++) {
+        int n = hf ? bot : top; if (n < 0 || n > 9) n = 0;
+        const int *rows = hf ? PIPYB : PIPYT;
+        for (int i = 0; i < 9; i++) if (PIPM[n] & (1 << i)) {
+            int cx = PIPX[i % 3], cy = rows[i / 3];
+            back_disc(cx, cy, 7, 6, 0, sr, sg, sb);
+            back_disc(cx + 2, cy - 1, 5, 5, -2, dr, dg, db);
+        }
+    }
+    back_bar(-28, 28, 121, 124, dr, dg, db);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -1375,7 +1449,7 @@ static void draw_character(int clip, int frame, int yaw_add) {
     if (nclip > 0) {
         int c = clip; if (c < 0 || c >= nclip) c = 0;
         int n = clipn[c], nv = clipnv[c];
-        if (n > 0) {
+        if (n > 0 && nv == nvm) {     /* a clip of another width would tear the mesh: skip it */
             int f = frame % n; if (f < 0) f = 0;
             const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
             for (int i = 0; i < nvm && i < 128 && i < nv; i++) {
@@ -1390,7 +1464,10 @@ static void draw_character(int clip, int frame, int yaw_add) {
         int t = 40 + 88 * stam / STAM_MAX; if (t < 128) rgb_ov = t;       /* his body darkens as stamina drains */
     }
     tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
+    char_back_clean = 1;
     draw_obj(ch, pose, -30);
+    char_back_clean = 0;
+    draw_back_pips(dot_top, dot_bot, rgb_ov);
     tsb_ov = -1; clut_ov = -1; rgb_ov = -1;
 }
 /* a flat coloured rectangle on the floor: local offsets (dx, dz) from the centre and half extents (hx, hz), in the
@@ -1514,17 +1591,25 @@ static void draw_floor_tex(int x, int y, int z, int yaw, int u0, int v0, int u1,
     t2->tpage = tsb; t2->clut = clut; setRGB0(t2, bright, bright, bright);
     addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_FT3);
 }
-/* the select screens show the real 3D character alone on the mat: front view for SELECT CHARACTER, back view for
- * SELECT NUMBER and SELECT SPEED.  The camera pitches down 25 degrees, so its height is set to put the feet at
- * screen y ~176 and the head at ~64 (camera distance 440, height 295 above the floor). */
-#define SEL_D 440
-#define SEL_H 295
-static void draw_select_scene(int back) {
+/* the select screens show the real 3D character alone on the mat, framed as the original frames them (the camera
+ * pitches down 25 degrees; distance and height are set from the original's screenshots):
+ *   mode 0  SELECT CHARACTER, front view: feet y ~200, head ~77 (the original's figure)
+ *   mode 1  SELECT NUMBER, back view: closer, figure y 59..213, so the back pips land on the original's grid
+ *   mode 2  SELECT SPEED, front view like the original, small above SLOW / FAST: figure y 85..166 */
+#define SEL_D 365
+#define SEL_H 305
+#define SELB_D 292
+#define SELB_H 265
+#define SELS_D 578
+#define SELS_H 386
+static void draw_select_scene(int mode) {
+    int D = mode == 1 ? SELB_D : (mode == 2 ? SELS_D : SEL_D);
+    int H = mode == 1 ? SELB_H : (mode == 2 ? SELS_H : SEL_H);
     int x, z, a; track_pos(cur_s(PS), plat, &x, &z, &a);
     int fwdx = COS(a), fwdz = SIN(a), cx, cz, cyaw;
-    if (!back) { cx = x + ((fwdx * SEL_D) >> 12); cz = z + ((fwdz * SEL_D) >> 12); cyaw = (a + 2048) & 4095; }
-    else { cx = x - ((fwdx * SEL_D) >> 12); cz = z - ((fwdz * SEL_D) >> 12); cyaw = a; }
-    set_camera(cx, py + SEL_H, cz, cyaw);
+    if (mode != 1) { cx = x + ((fwdx * D) >> 12); cz = z + ((fwdz * D) >> 12); cyaw = (a + 2048) & 4095; }
+    else { cx = x - ((fwdx * D) >> 12); cz = z - ((fwdz * D) >> 12); cyaw = a; }
+    set_camera(cx, py + H, cz, cyaw);
     draw_character(0, 0, 0);
 }
 /* ---------------------------------------------------------------- the opening cinematic (after the title, as in the original)
@@ -1550,7 +1635,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     if (nclip > 0) {
         int c = clip; if (c < 0 || c >= nclip) c = 0;
         int n = clipn[c], nv = clipnv[c];
-        if (n > 0) {
+        if (n > 0 && nv == nvm) {     /* a clip of another width would tear the mesh: skip it */
             int f = frame % n; if (f < 0) f = 0;
             const int16_t *d = (const int16_t *)(clipf[c] + f * nv * 6);
             for (int i = 0; i < nvm && i < 128 && i < nv; i++) {
@@ -1561,7 +1646,10 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     load_character_anim(prev);
     set_object(x, y, z, yaw & 4095, 0);
     tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
+    char_back_clean = 1;
     draw_obj(ch, pose, 0);
+    char_back_clean = 0;
+    draw_back_pips(idx == character ? dot_top : CDEF[idx][0], idx == character ? dot_bot : CDEF[idx][1], 128);
     tsb_ov = -1; clut_ov = -1;
 }
 #define INTRO_LEN 910
@@ -1922,7 +2010,7 @@ static void draw_world(void) {
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
-    draw_character(state == ST_RESULT ? 6 : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
+    draw_character(state == ST_RESULT ? (nclip > 0 ? nclip - 1 : 0) : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
@@ -2141,24 +2229,17 @@ static void hud(void) {
     }
     case ST_SELECT:
         big_text_c(8, 2, "SELECT CHARACTER", 255, 200, 62);
-        arrow_l(76, 120, 255, 222, 64); arrow_r(244, 120, 255, 222, 64);
+        arrow_l(76, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]); arrow_r(244, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]);
         big_text_c(188, 2, CNAME[character], 22, 44, 116);
         big_text_c(208, 1, CTAG[character], 244, 248, 235);
         big_text_c(224, 1, "LEFT/RIGHT PICK   X OR START OK", 205, 235, 210);
         break;
     case ST_NUMBER:
         big_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
-        /* the pips are painted over the back of the real model: a white patch from the top of the head to the
-         * legs hides every pip the texture already has (including the one on his head), then the divider and the
-         * chosen number's pips sit where the original puts them (pips top 75/85/95, divider 107, bottom 120/130/140,
-         * columns 148/160/172 at this camera) */
-        rect(138, 70, 44, 89, 242, 242, 236);
-        draw_pips(160, 85, dot_top); draw_pips(160, 130, dot_bot);
-        rect(160 - 18, 107, 36, 2, 34, 30, 36);
-        arrow_l(62, 85, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
-        arrow_r(258, 85, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
-        arrow_l(62, 130, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
-        arrow_r(258, 130, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
+        /* the numbers are cut into the real model by draw_back_pips (no 2D patch).  As in the original, only the
+         * picked half has arrows, beside its pips, in the character's own colour */
+        { int ar = CTHM[character][0], ag = CTHM[character][1], ab = CTHM[character][2], ay = dot_sel ? 150 : 100;
+          arrow_l(82, ay, ar, ag, ab); arrow_r(238, ay, ar, ag, ab); }
         big_text_c(207, 1, "UP/DOWN PICK HALF   LEFT/RIGHT PICK DOTS", 244, 248, 235);
         big_text_c(222, 1, "X OR START OK    TRIANGLE BACK", 205, 235, 210);
         break;
@@ -2440,7 +2521,7 @@ static void game_frame(void) {
         else if (state == ST_ENDING) ending_render();
         else {
             mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
-            if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state != ST_SELECT);
+            if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state == ST_NUMBER ? 1 : (state == ST_SPEED ? 2 : 0));
             hud();
         }
         ui_flush();
@@ -2500,7 +2581,7 @@ static void game_init(void) {
     load_character_anim(0);
     /* stage 1 is read from the disc when the player starts from the menu, not here: the title (pure 2D) must come
      * up right after the logo, and a 2-3 s disc read here left a dark screen between the two */
-    character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0;
+    character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0; dot_top = 2; dot_bot = 5;
     continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     attract = 0; attract_t = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;

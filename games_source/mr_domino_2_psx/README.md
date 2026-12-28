@@ -51,11 +51,17 @@ what is built and what is still open).
   EXISTS IN MEMORY CARD SLOT 1" without a card). X or START picks, TRIANGLE goes back.
 - SELECT CHARACTER: the five real 3D characters (own meshes and DMN animation files), front view on the mat.
   Only Mr. and Miss Domino start unlocked; LEFT/RIGHT skip the locked three.
-- SELECT NUMBER (0-9 per half; CDEF defaults 2/5, 5/2, 6/6, 1/1, 9/9): the 3D character seen from behind as in
-  the original; a white patch covers his whole back (it hides every pip the model's texture has, including the one on
-  his head) and the chosen number's pips are drawn on top in the original's layout (top half rows 75/85/95, divider
-  107, bottom half rows 120/130/140, columns 148/160/172, 9-pixel round pips; arrows mark the picked half). SELECT
-  SPEED (SLOW / FAST), stage card, then the run starts at once with the original's READY cue (no 3-2-1 countdown).
+- SELECT NUMBER (0-9 per half; CDEF defaults 2/5, 3/4, 6/6, 1/1, 9/9, read from the original: Mr. 2/5, Miss 3/4):
+  the 3D character seen from behind, closer, as in the original.  The model's baked back tiles (one pip, nine pips
+  and the divider; u >= 128) are remapped to the plain white texel (160, 2) while a character is drawn, and the
+  chosen number's pips are drawn in 3D on the model's back plane (z = -15, one unit behind the back face; the
+  model's local +z faces the front camera) in the object's own GTE matrix: a grey ball with a dark core pushed up
+  and to the right, 14 x 12 px, on the original's grid (columns 143/160/176, top rows 85/98/112, divider 130,
+  bottom rows 148/164/179) - so the number also shows on the back in the run, the intro and the ending.  LEFT/RIGHT
+  changes the number of the picked half (9 -> 0), UP/DOWN picks the half; the arrows are only on the picked half and
+  use the character's own colour (Mr. green, Miss pink).  SELECT SPEED (SLOW / FAST) shows the front view small
+  above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
+  (no 3-2-1 countdown).
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN speed; a face
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game

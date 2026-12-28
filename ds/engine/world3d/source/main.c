@@ -232,7 +232,7 @@ static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this fram
 static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
 // Controls: D-pad always moves/strafes; the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
 #define RHOD_INTRO_CARD 300
-static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 480, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
+static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 480, rhod_boot_intro = 0, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
 static int rhod_cm_t, rhod_cm_panel, rhod_arch_i, rhod_qte_t, rhod_qte_stage, rhod_qte_next, rhod_title_t;   // comic-panel briefing, historical archive, quick-time touch moments, frames on the title
 static u16 rhod_best[15]; static u8 rhod_medal[15]; static float rhod_shake, rhod_kick; static struct { float x, y, z, t; } rhod_gr[4]; static int rhod_gr_live[4];
 static char profPath[256];
@@ -246,7 +246,7 @@ static float vh_x[MAXV], vh_y[MAXV], vh_z[MAXV], vh_yaw[MAXV]; static u8 vh_t[MA
 static const char *veh_name[4] = { "LAND ROVER", "ALOUETTE III", "RIVER BOAT", "HORSE" };
 #define MAXR 32
 static float rl_x[MAXR], rl_y[MAXR], rl_z[MAXR], rl_yaw[MAXR]; static u8 rl_t[MAXR]; static int rail_n;
-static void rhod_call_strike(void); static void rhod_next(void); static void rhod_start(int i); static void rhod_setup(int i); static void rhod_intro_begin(int i); static void rhod_intro_step(void); static void rhod_prof_save(void); static void rhod_prof_load(void); static void rhod_begin_load(int i); static void rhod_load_step(void); static void rhod_pause_step(void); static void rhod_title_load(void); static void rhod_title_step(void); static void rhod_debrief_step(void); static void rhod_update(void); static void rhod_hud(void); static void rhod_banner_set(void); static void rhod_comic_step(void); static void rhod_arch_step(void); static void rhod_load_start(void); static void rhod_arch_open(int i);
+static void rhod_call_strike(void); static void rhod_next(void); static void rhod_start(int i); static void rhod_setup(int i); static void rhod_intro_begin(int i); static void rhod_boot_intro_begin(void); static void rhod_intro_step(void); static void rhod_prof_save(void); static void rhod_prof_load(void); static void rhod_begin_load(int i); static void rhod_load_step(void); static void rhod_pause_step(void); static void rhod_title_load(void); static void rhod_title_step(void); static void rhod_debrief_step(void); static void rhod_update(void); static void rhod_hud(void); static void rhod_banner_set(void); static void rhod_comic_step(void); static void rhod_arch_step(void); static void rhod_load_start(void); static void rhod_arch_open(int i);
 static float spd, jt; static int plat, jchain, lj, hitwall;   // 3D platformer movement (header res bit 1): momentum, jump chain, long jump
 static int perf_fps, perf_show; static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
 static int mag[4], res[4]; static char msg[40];
@@ -1025,12 +1025,18 @@ static void rhod_intro_begin(int i)
     rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0;
     sfx_blip(1100, 0);
 }
+static void rhod_boot_intro_begin(void)
+{
+    rhod_intro_begin(0);
+    rhod_intro_dur = 300; rhod_intro_t = 300; rhod_boot_intro = 1; rhod_cur = 0;
+}
 static void rhod_intro_step(void)
 {
     u32 kd = rhod_kdown;
     if (rhod_intro_t > 0) rhod_intro_t--;
     int skip = rhod_intro_t < rhod_intro_dur - 12 && (kd & (KEY_A | KEY_B | KEY_START | KEY_TOUCH));
     if (rhod_intro_t <= 0 || skip) {
+        if (rhod_boot_intro) { rhod_boot_intro = 0; pit = 0; rhod_title_load(); sfx_blip(1400, 0); return; }
         const RhM *m = rhod_m(rhod_intro_i);
         pit = 0;   // the insert camera looks down; the player must start at eye level
         state = ST_PLAY; rhod_next(); say(m ? m->code : ""); rhod_obj_prev = rhod_obj; rhod_script_trig(0); sfx_blip(1400, 0);
@@ -2344,6 +2350,19 @@ static void render(void)
             { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
             glBindTexture(0, 0); glEnable(GL_FOG);
         }
+        if (state == ST_TITLE) {
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+            glBegin(GL_QUADS);
+            overlay_qz(-0.060f, -0.0445f, 0.060f, -0.0195f, RGB15(2, 2, 2) | BIT(15), -0.0995f);
+            overlay_qz(-0.060f, -0.0195f, 0.060f, -0.0181f, RGB15(26, 22, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0181f, 0.060f, -0.0173f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBindTexture(0, 0); glEnable(GL_FOG);
+        }
         glFlush(0); return;
     }
     if (mode == M_RHOD) {                                        // banded sky: fog colour at the horizon, deep blue at the top; drawn first, far plane
@@ -2560,7 +2579,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < rSprN && i < 8; i++) { const u8 *pt = seq_blob(rSprP, i); if (pt) rSprT[i] = up_pt(pt, i < 4 ? 64 : 128, i < 4 ? 128 : 128, 1); }
         glBindTexture(0, 0); setup_look_tex(); build_soldiers(); build_soldier_dl(); build_topfont(); tArt = 0; rhod_art_loaded = -1;
     }
-    if (mode == M_RHOD) rhod_title_load(); else new_game(); snd_master(70);
+    if (mode == M_RHOD) rhod_boot_intro_begin(); else new_game(); snd_master(70);
     TIMER_DATA(0) = 0; TIMER_CR(0) = TIMER_ENABLE | ClockDivider_64;   // 523657 Hz frame timer for the FPS readout
     u16 tprev = TIMER_DATA(0); int perf_sum = 0, perf_n = 0;
     for (;;)

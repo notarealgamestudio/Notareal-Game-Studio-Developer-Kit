@@ -1,3 +1,13 @@
+## 2026-12-28 - Freebuff - WP-7.198: boot cinematic intro leading to a title screen that shows the title
+
+Owner request: make sure there is a cinematic cutscene intro that leads to the title screen, with the title actually on the screen rather than just a random picture of two soldiers; keep historical accuracy (soldiers, flags, patches) and a look/layout like the inspiration ROMs.
+
+- **Engine `ds/engine/world3d/source/main.c`:** added `rhod_boot_intro_begin()` which loads mission 0 (OP NEUTRON) and runs the existing 300-frame cinematic camera (150-frame wide orbit over the camp approach, then 150-frame low push to the LZ) with the letterbox bars and the mission caption, but no title-card/deploy prompt. It is called at boot instead of `rhod_title_load()`. `rhod_intro_step()` now branches to `rhod_title_load()` when `rhod_boot_intro` is set, so the intro ends on the title screen instead of dropping into play. Added the `rhod_boot_intro` flag and a forward declaration.
+- **Title on screen:** the title screen top art now overlays the same `BATTLE FOR RHODESIA` / `C SQUADRON` title band used by the mission intro end card (dark letterbox band at the bottom of the art), so the title is visible on the title screen instead of only the title art of two soldiers.
+- **Emulator (DeSmuME, shipping ROM):** frame 70/120/200 show the cinematic orbit and push over the camp with the mission caption and letterbox bars; frame 320 still pushing; frame 400 shows the title screen with the title band over the title art and the operations grid below.
+- **NOT VERIFIED:** real RG DS Plus hardware, full playthrough, sound, touch, other 14 missions (untouched). The title art itself is still the pre-rendered picture of two soldiers; only the title text overlay is new.
+- **Checks:** campaign ROM 1,408,624 B, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41.
+
 ## 2026-12-28 - Freebuff - WP-7.197: historical 3D uniforms (all-white C Squadron SAS, ZANLA and ZIPRA fighters)
 
 Owner reminder: keep the history accurate; C Squadron SAS was an all-white squadron; the Mozambique and Zambian fighters must look as period-correct as possible; do not stray from the agreed details.

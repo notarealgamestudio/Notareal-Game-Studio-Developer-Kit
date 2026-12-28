@@ -21,6 +21,8 @@ The pictures are stylised pre-rendered 3D-style illustrations made for this game
 
 **Scenery props** are triangle meshes built once at boot in `ds/engine/world3d/source/main.c`: acacia trees, round thatch huts, A-frame tents, watchtowers, trucks, bushes and rock mounds, textured with the 128x128 tiles. Missions place them through the kit helpers (`hut`, `tent`, `tree`, `bush`, `rock`, `watchtower`, `truck`) in `ds/kit/nrrhodesia.js`; the engine packs the placement into an `RPRP` section and keeps a separate collision box for each prop.
 
+**Top screen:** the 3D view is overlaid with crisp cards drawn from the 5x7 font at double size: a FIELD NOTE card for the mission-1 tutorial with a two-step pip row (it clears when the player walks, aims or fires, or after 30 s), then a smoked-glass OBJECTIVE card with the full objective line and one progress pip per objective. The mission-intro letterbox captions and the title plate use the same font.
+
 **Bottom screen:** the campaign UI uses a 5x7 pixel font with panel tiles, bars and icons instead of raw 3x5 text. The mission briefing screen shows the mission header, a live tactical map, the command radio call typed out over a signal meter, targets/hostiles/difficulty stat tiles, a blinking DEPLOY button with a fill bar and a footer strip. The play HUD keeps the touch buttons, HP and ammo pipes, compass, radar, air-strike bar and scores in the same framed panels.
 
 The data window in the world3d DS engine is now 1 MB (`NRG_CAPACITY`), which holds the 16 screens (49,668 bytes each), the 8 sprites/viewmodels, the 7 textures and the 15-mission campaign in about 929 KB. The studio's Mission settings has a **Loading art** picker for each mission with a live DS-palette preview of the chosen screen.

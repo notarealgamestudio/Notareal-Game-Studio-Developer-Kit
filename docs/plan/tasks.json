@@ -4796,6 +4796,18 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. Kit (nrrhodesia.js): new solid() collision-only box, PT prop types (0 tree, 1 hut, 2 tent, 3 rock, 4 tower, 5 truck, 6 bush), prop()/pyaw(); hut/tent/tree/bush/rock/watchtower/truck emit collision boxes plus props; new RPRP pack (per mission u16 count + 8-byte records t/yaw/x/z/s); build adds the RPRP section and validates at most 170 props per mission; OP NEUTRON gains bushes and 4 framing trees. Art (build_rhodesia_art.py): the 7 tileable textures are now 128x128 8bpp 256-colour. Engine (main.c): parses RPRP, builds 7 model display lists once at boot (acacia tree, round thatch hut, A-frame tent, boulder, watchtower, truck, bush) and draws props with per-instance transform and culling; billboard trees removed; ground and box UVs doubled; ridge colours lightened and fog offset raised to 72 to fix the black horizon sails; rock colours darkened. Bottom screen: new 5x7 pixel font f5/fw5/f5c (6 px advance, 1 px shadow) replaces the 3x5 sfont across the campaign UI; ST_INTRO is now a briefing panel with header, live tactical map, typed radio call with signal meter, targets/hostiles/difficulty stat tiles, blinking DEPLOY button with fill bar and footer; title brief wraps to 3 lines; archive disclaimer re-wrapped; play HUD labels and numbers fit their panels. Emulator (DeSmuME): title, load, briefing, end card, play HUD checked at frames 900/1080/1230/1300/1400/1500/2300/2400/3000; trees, huts, termite mounds and red earth visible in play; horizon clean. Campaign ROM 1,420,912 B, block 1,011,840 of 1,048,576 B used, NRVerify true. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions played, menu audio."
+    },
+    {
+      "id": "WP-7.202",
+      "area": "Battle for Rhodesia: crisp top-screen cards, tutorial that clears on play, objective bar that fits",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "A gameplay clip from the RG DS Plus showed the mission-1 hint box stuck over the top screen for the whole mission, blocky 8x8 top-screen text, and the objective text cut off at \"THE CA\" on the bottom bar.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c: new 256x64 4bpp top-screen font atlas built from the 5x7 HUD font at 2x (10x14 glyphs, 16 px cells), top_text now takes top-left screen pixels with top_w/top_fit/top_text_c/top_px; new translucent top_card plus top_tutorial (FIELD NOTE 1/2 tag, step pips, headline, hint line) and top_objective (OBJECTIVE tag, one progress pip per objective, fitted single line up to 226 px); title plate and ST_INTRO letterbox captions use the same fitted 2x font. Mission-1 tutorial advances on walking or strafing (step 1 -> 2), on aiming/firing/touch (done), and hides after 1800 play frames. Bottom objective bar: text at x=10, counter ends at x=250 so 33 chars fit (full OP NEUTRON objective shown), longer custom text drops the range instead of clipping, lowercase is upper-cased. Emulator (DeSmuME): frames 900 title plate, 1230 letterbox caption, 1500 end card, 2320 FIELD NOTE 1/2, 2420 FIELD NOTE 2/2 after walking, 2950 OBJECTIVE card after firing; full objective on both screens. Campaign ROM 1,422,960 B, md5 03d4964e2e221365d52cc9b1ecd8e019, both copies equal, block 1,011,840 of 1,048,576 B, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions, touch on hardware, sound. Still open: enemy and vehicle models, terrain detail."
     }
   ]
 }

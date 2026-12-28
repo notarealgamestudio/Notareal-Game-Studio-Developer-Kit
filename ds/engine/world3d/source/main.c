@@ -230,7 +230,7 @@ static int rhod_sf[12], rhod_q[16], rhod_qh, rhod_qt, rhod_rt, rhod_rwho, rhod_c
 static float rhod_cut_x, rhod_cut_z; static char rhod_rtext[44];
 static int rhod_ads, rhod_melee, rhod_raise, rhod_banner, rhod_recoil, rhod_reload_t; static char rhod_banner_s[16];
 static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this frame (pressed glow in the HUD)
-static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
+static int rhod_objnew, rhod_tut, rhod_tutf;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done) and its play-frame timer
 // Controls: D-pad moves/strafes (or turns when the D-pad sides option is TURN); the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
 static float pvx, pvz, rhod_turnv, lookvx, lookvy; static int rhod_turns;   // walker velocity, eased look/turn, D-pad sides mode (0 strafe, 1 turn)
 #define RHOD_INTRO_CARD 300
@@ -782,6 +782,10 @@ static void step_player(void)
     if (cdw > 0) cdw--; if (reload > 0 && --reload == 0) { int n = W[wsel].mag - mag[wsel]; if (n > res[wsel]) n = res[wsel]; mag[wsel] += n; res[wsel] -= n; sfx_blip(500, 0); }
     if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { u32 fb = rhod_kb[0] | KEY_L | KEY_R; int fh = (kh & fb) || btnFire, fe = (kd & fb) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
     else if (kd & KEY_B) { /* sandbox: ground pound feel */ if (!onground) vy = plat ? -24 : -14; }
+    if (mode == M_RHOD && rhod_cur == 0 && rhod_cut_t <= 0 && rhod_tut < 2) {   // mission-1 field notes clear on the real action, not only on a touch
+        if (rhod_tut == 0 && (f > 0 || r != 0)) { rhod_tut = 1; sfx_blip(1000, 0); }
+        else if (rhod_tut == 1 && (rhod_ads > 20 || ((kh | kd) & (rhod_kb[0] | KEY_L | KEY_R)))) { rhod_tut = 2; sfx_blip(1100, 0); }
+    }
     for (int i = 0; i < npk; i++) { Pk *k = &pk[i]; if (k->taken) continue; float dx = k->x - px, dz = k->z - pz, dy = k->y - (py + 0.9f); if (dx * dx + dz * dz + dy * dy < 1.6f * 1.6f)
         { k->taken = 1; if (k->type == 4) { stars++; score += 500; say("STAR!"); sfx_blip(1500, 0); } else if (k->type == 5) { hp += 25; if (hp > maxhp) hp = maxhp; say("HEALTH"); sfx_blip(1100, 1); } else if (k->type == 6) { for (int q = 0; q < nw; q++) res[q] += W[q].mag; say("AMMO"); sfx_blip(1200, 1); } else if (k->type == 7) { score += 100; if (frand() < .5f) hp = hp + 10 > maxhp ? maxhp : hp + 10; say("LOOT"); sfx_blip(1300, 0); } } }
     if (mode != M_RHOD && (mode == M_SAND ? stars >= goal : killsNeeded > 0 ? kills >= killsNeeded && (!(H->ex || H->ez) || ((px - H->ex / 8.0f) * (px - H->ex / 8.0f) + (pz - H->ez / 8.0f) * (pz - H->ez / 8.0f) < 25)) : 0)) { state = 1; say("COMPLETE"); sfx_blip(2000, 0); }
@@ -977,7 +981,7 @@ static void rhod_setup(int i)
     const RhM *m = rhod_m(i); if (!m) return;
     rhod_cur = i; rhod_obj = 0; rhod_hold = 0; rhod_time = 0; rhod_shots = rhod_hits = rhod_kills = 0; rhod_bonus = 0; rhod_remap = 0;
     rhod_strikes = m->airstrikes; rhod_stealth = (m->flags & 1) != 0; rhod_air_t = 0; rhod_flash = 0; rhod_boom_t = 0; rhod_pause = 0; rhod_pause_sel = 0; rhod_ads = 0; rhod_melee = 0; rhod_recoil = 0; rhod_raise = 20; rhod_banner = 90; rhod_reload_t = 0;
-    rhod_objnew = 0; rhod_tut = i == 0 ? 0 : 2;
+    rhod_objnew = 0; rhod_tut = i == 0 ? 0 : 2; rhod_tutf = 0;
     rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0; rhod_art_tex(rhod_art_idx);
     rhod_mission(i);
     px = m->sx / 8.0f; pz = m->sz / 8.0f; yaw = m->syaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; bob = 0; tp = 0; spd = 0; jt = lj = jchain = 0; pvx = pvz = 0; rhod_turnv = 0; lookvx = lookvy = 0;
@@ -1203,6 +1207,7 @@ static void rhod_update(void)
     if (rhod_cut_t > 0) { rhod_cut_t--; rhod_radio_pump(); return; }
     rhod_radio_pump(); if (state != ST_PLAY) return;
     if (rhod_banner > 0) rhod_banner--; if (rhod_raise > 0) rhod_raise--; if (rhod_recoil > 0) rhod_recoil--; if (rhod_objnew > 0 && rhod_rt == 0) rhod_objnew--;
+    if (rhod_cur == 0 && rhod_tut < 2 && ++rhod_tutf > 1800) rhod_tut = 2;   // the mission-1 field note never blocks the view for long
     rhod_qte_t = 0;   // quick-time touch prompts are off for now
     if (reload > rhod_reload_t) rhod_reload_t = reload;
     if (rhod_melee > 0) { if (rhod_melee == 12) { float fxx = sinf(yaw), fzz = -cosf(yaw); int any = 0; for (int i = 0; i < nen; i++) { En *nn = &en[i]; if (!nn->alive) continue; float dx2 = nn->x - px, dz2 = nn->z - pz, d2 = sqrtf(dx2 * dx2 + dz2 * dz2); if (d2 < 2.6f && (dx2 * fxx + dz2 * fzz) / (d2 > 0.01f ? d2 : 1.0f) > 0.25f) { nn->st = 2; if (nn->cd < 20) nn->cd = 20; hurt_enemy(i, 60 + (int)(frand() * 30.0f)); any = 1; } } say(any ? "KNIFE KILL" : "KNIFE"); sfx_blip(1400, 1); } rhod_melee--; }
@@ -1701,10 +1706,12 @@ static void rhod_hud(void)
       if (hud_slice >= 0) hud_band(0, 0, 255, 18, panel, gridc, metal);
       float dist = 0; if (o) { float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; dist = sqrtf(dx * dx + dz * dz); }
       char cntb[20]; { char *cp = cntb; cp = unum(cp, rhod_obj + 1); *cp++ = '/'; cp = unum(cp, rhod_nobj); *cp++ = ' '; cp = unum(cp, (int)(dist + 0.5f)); *cp++ = 'M'; *cp = 0; } int cw = fw5(cntb);
-      // zone 1: slim objective bar, one small-font line, never clipped or wrapped; amber strip while a new objective is announced
+      // zone 1: slim objective bar, one small-font line; the full text fits with the "progress range" counter, long custom text drops the range instead of being clipped
       int isnew = rhod_objnew > 0;
       rect(4, 2, 248, 14, isnew ? RGB15(20, 14, 4) | BIT(15) : RGB15(2, 5, 3) | BIT(15)); hframe(4, 2, 248, 14, isnew ? gold : metal); rect(4, 2, 3, 14, isnew ? wh : gold);
-      { const char *ot = o ? o->text : ""; int mx = (240 - cw - 8) / 6, L = (int)strlen(ot); if (L > mx) L = mx; char ob[64]; int k = 0; for (; k < L && k < 60; k++) ob[k] = ot[k]; while (k > 0 && ob[k - 1] == ' ') k--; ob[k] = 0; f5(11, 6, ob, isnew ? gold : wh); }
+      { const char *ot = o ? o->text : ""; int L = (int)strlen(ot), cx = 250 - cw, mx = (cx - 12) / 6 + 1;
+        if (L > mx && L > 0) { char *cp = cntb; cp = unum(cp, rhod_obj + 1); *cp++ = '/'; cp = unum(cp, rhod_nobj); *cp = 0; cw = fw5(cntb); cx = 250 - cw; mx = (cx - 12) / 6 + 1; }
+        if (L > mx) L = mx; if (L > 60) L = 60; char ob[64]; int k = 0; for (; k < L; k++) { char ch = ot[k]; if (ch >= 'a' && ch <= 'z') ch -= 32; ob[k] = ch; } while (k > 0 && ob[k - 1] == ' ') k--; ob[k] = 0; f5(10, 6, ob, isnew ? gold : wh); }
       f5(250 - cw, 6, cntb, isnew ? wh : gold);
     }
     if (hud_slice < 0 || hud_slice == 1) {
@@ -1819,7 +1826,7 @@ static void rhod_hud(void)
 // The Stevie3D engine way: small generated RGBA textures, and characters built once at boot from tapered prisms and
 // limbs (no per-vertex trig at run time). The whole soldier is one fixed-point mesh per distance level; a frame only
 // rotates and adds its vertices with integer math. Faces are 16-bit RGBA pixel art; trees are alpha billboards.
-static int faceTex, faceTexAf, aTreeTex, tTopFont; static u8 topfont_buf[4 + 512 + 128 * 32];
+static int faceTex, faceTexAf, aTreeTex, tTopFont; static u8 topfont_buf[4 + 32 + 256 * 64 / 2];
 static s16 ridge_v[24][18];   // ridge hills prebuilt once: 8 vertices per segment
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
 static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour 0 clear (cheap hardware colour-key cut-out, no alpha blending)
@@ -2544,28 +2551,75 @@ static void rhod_world_lists(void)
     dl_rocks = 0;
     glBindTexture(0, 0); dl_built = 1;
 }
-static void build_topfont(void)    // 128x32 8bpp atlas of the 8x8 font (chars 32-95) for top-screen objective and tutorial text
+static void build_topfont(void)    // 256x64 4bpp atlas: the 5x7 HUD font at 2x (10x14 glyphs in 16x16 cells, 16 per row) for crisp top-screen text
 {
-    memset(topfont_buf, 0, sizeof topfont_buf); topfont_buf[0] = 'P'; topfont_buf[1] = 'T'; topfont_buf[2] = 8; topfont_buf[3] = 0;
+    memset(topfont_buf, 0, sizeof topfont_buf); topfont_buf[0] = 'P'; topfont_buf[1] = 'T'; topfont_buf[2] = 4; topfont_buf[3] = 0;
     u16 *pal = (u16 *)(topfont_buf + 4); pal[0] = 0; pal[1] = RGB15(31, 31, 31) | BIT(15);
-    u8 *px = topfont_buf + 4 + 512;
-    for (int c = 0; c < 64; c++) { int col = c & 15, row = c >> 4; const u8 *g = font_bin + c * 64;
-        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (g[y * 8 + x]) px[(row * 8 + y) * 128 + col * 8 + x] = 1; }
+    u8 *px = topfont_buf + 4 + 32;
+    for (int c = 0; c < 64; c++) { const u8 *g = F5[F5MAP[c]]; int ox = (c & 15) * 16, oy = (c >> 4) * 16;
+        for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++) if (g[j] & (16 >> i)) for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++) {
+            int x = ox + i * 2 + dx, y = oy + j * 2 + dy; px[(y * 256 + x) >> 1] |= (u8)(1 << ((x & 1) * 4)); } }
     DC_FlushRange(topfont_buf, sizeof topfont_buf);
-    tTopFont = up_pt(topfont_buf, 128, 32, 1);
+    tTopFont = up_pt(topfont_buf, 256, 64, 1);
 }
-static void top_text(float x, float y, const char *s, float sc, u16 col)
+// ---- top-screen pixel layout: 1 px = 0.0445/96 world units at the HUD depth. top_text(x, y, s, sc, col) draws from a
+// top-left pixel on the 256x192 top screen; sc 1.0 = 10x14 glyphs, 0.55 = the 5x7 HUD size, 11 px advance per char.
+#define TOPPX (0.0445f / 96.0f)
+static void top_px(float x, float y, float w, float h, u16 c, float z) { overlay_qz((x - 128.0f) * TOPPX, (96.0f - y - h) * TOPPX, (x + w - 128.0f) * TOPPX, (96.0f - y) * TOPPX, c, z); }
+static int top_w(const char *s, float sc) { int n = (int)strlen(s); return n > 0 ? (int)((n * 11.0f - 1.0f) * sc + 0.5f) : 0; }
+static float top_fit(const char *s, float maxw, float maxsc) { int w = top_w(s, maxsc); return w > (int)maxw && w > 0 ? maxsc * maxw / (float)w : maxsc; }
+static void top_text(float sx, float sy, const char *s, float sc, u16 col)
 {
     glBindTexture(0, tTopFont); glColor(col); glBegin(GL_QUADS);
-    for (; *s; s++, x += 0.00285f * sc) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch < 32 || ch > 95) continue;
-        int idx = ch - 32, cx = idx & 15, cy = idx >> 4, u0 = cx * 128, v0 = cy * 128;
-        float x1 = x + 0.00285f * sc, yt = y + 0.00395f * sc;
-        glTexCoord2t16(u0, v0); glVertex3v16(floattov16(x), floattov16(yt), floattov16(-0.099f));
-        glTexCoord2t16(u0 + 128, v0); glVertex3v16(floattov16(x1), floattov16(yt), floattov16(-0.099f));
-        glTexCoord2t16(u0 + 128, v0 + 128); glVertex3v16(floattov16(x1), floattov16(y), floattov16(-0.099f));
-        glTexCoord2t16(u0, v0 + 128); glVertex3v16(floattov16(x), floattov16(y), floattov16(-0.099f));
+    for (; *s; s++, sx += 11.0f * sc) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch < 32 || ch > 95) continue; int ci = ch - 32; if (!F5MAP[ci]) continue;
+        int cx = ci & 15, cy = ci >> 4, u0 = (cx * 16) << 4, v0 = (cy * 16) << 4, u1 = u0 + (10 << 4), v1 = v0 + (14 << 4);
+        float x0 = (sx - 128.0f) * TOPPX, x1 = x0 + 10.0f * sc * TOPPX, y1 = (96.0f - sy) * TOPPX, y0 = y1 - 14.0f * sc * TOPPX;
+        glTexCoord2t16(u0, v0); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(-0.099f));
+        glTexCoord2t16(u1, v0); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(-0.099f));
+        glTexCoord2t16(u1, v1); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.099f));
+        glTexCoord2t16(u0, v1); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.099f));
     }
     glEnd();
+}
+static void top_text_c(float cx, float sy, const char *s, float sc, u16 col) { top_text(cx - top_w(s, sc) * 0.5f, sy, s, sc, col); }
+static void top_card(float x, float y, float w, float h, u16 accent)    // smoked-glass card: translucent body, olive frame, accent bar
+{
+    u16 edge = RGB15(17, 21, 16) | BIT(15), body = RGB15(4, 7, 5) | BIT(15);
+    glPolyFmt(POLY_ALPHA(22) | POLY_CULL_NONE | POLY_ID(2)); glBegin(GL_QUADS); top_px(x, y, w, h, body, -0.0993f); glEnd();
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBegin(GL_QUADS);
+    top_px(x - 1, y - 1, w + 2, 1, edge, -0.0994f); top_px(x - 1, y + h, w + 2, 1, edge, -0.0994f);
+    top_px(x - 1, y, 1, h, edge, -0.0994f); top_px(x + w, y, 1, h, edge, -0.0994f);
+    top_px(x, y, 3, h, accent, -0.0992f); top_px(x + 3, y, w - 3, 1, shade(accent, 22), -0.0992f);
+    top_px(x + w - 6, y + h - 3, 6, 3, shade(accent, 18), -0.0992f);
+    glEnd();
+}
+static void top_tutorial(const char *l1, const char *l2, int step)    // mission-1 field note card with a two-step progress pip row
+{
+    u16 gold = RGB15(28, 23, 8) | BIT(15), wh = RGB15(31, 30, 28) | BIT(15), grn = RGB15(18, 31, 14) | BIT(15), dim = RGB15(9, 12, 9) | BIT(15);
+    char tag[24]; int n = 0; const char *t = "FIELD NOTE "; for (; *t; t++) tag[n++] = *t; tag[n++] = (char)('1' + step); tag[n++] = '/'; tag[n++] = '2'; tag[n] = 0;
+    float ms = top_fit(l1, 200.0f, 1.0f); int mw = top_w(l1, ms), sw = l2 ? top_w(l2, 0.55f) : 0, cw = mw > sw ? mw : sw;
+    float x = 6.0f, y = 6.0f, w = (float)cw + 17.0f, h = l2 ? 47.0f : 35.0f;
+    top_card(x, y, w, h, gold);
+    glBegin(GL_QUADS);
+    top_px(x + 8, y + 14, w - 13, 1, RGB15(11, 15, 11) | BIT(15), -0.0992f);
+    for (int i = 0; i < 2; i++) top_px(x + w - 20 + i * 7, y + 5, 5, 6, i < step ? grn : i == step ? (((frames >> 4) & 1) ? gold : wh) : dim, -0.0992f);
+    glEnd();
+    top_text(x + 8, y + 4, tag, 0.55f, gold);
+    top_text(x + 8, y + 17, l1, ms, wh);
+    if (l2) top_text(x + 8, y + 36, l2, 0.55f, gold);
+}
+static void top_objective(const char *txt)    // live objective card: tag row with progress pips, one fitted text line
+{
+    u16 gold = RGB15(28, 23, 8) | BIT(15), wh = RGB15(31, 30, 28) | BIT(15), grn = RGB15(18, 31, 14) | BIT(15), dim = RGB15(10, 13, 10) | BIT(15);
+    int np = rhod_nobj > 12 ? 12 : rhod_nobj; if (np < 1) np = 1;
+    float ms = top_fit(txt, 226.0f, 1.0f); int mw = top_w(txt, ms), tw = top_w("OBJECTIVE", 0.55f), row = tw + 10 + np * 7, cw = mw > row ? mw : row;
+    float x = 6.0f, y = 6.0f, w = (float)cw + 17.0f, h = 35.0f;
+    top_card(x, y, w, h, gold);
+    glBegin(GL_QUADS);
+    for (int i = 0; i < np; i++) { u16 pc = i < rhod_obj ? grn : i == rhod_obj ? (((frames >> 4) & 1) ? gold : wh) : dim; top_px(x + w - 14 - (np - 1 - i) * 7, y + 5, 5, 5, pc, -0.0992f); }
+    glEnd();
+    top_text(x + 8, y + 4, "OBJECTIVE", 0.55f, gold);
+    top_text(x + 8, y + 17, txt, ms, wh);
 }
 static void render(void)
 {
@@ -2618,8 +2672,9 @@ static void render(void)
             overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
             overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
             glEnd();
-            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
-            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBegin(GL_QUADS); top_px(38, 166, 180, 1, RGB15(20, 17, 7) | BIT(15), -0.0994f); glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = top_fit(tt, 224.0f, 1.12f); top_text_c(128.0f, 150.0f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            top_text_c(128.0f, 171.0f, "C SQUADRON", 0.58f, RGB15(22, 31, 16) | BIT(15));
             glBindTexture(0, 0); glEnable(GL_FOG);
         }
         if (state == ST_TITLE) {
@@ -2631,8 +2686,9 @@ static void render(void)
             overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
             overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
             glEnd();
-            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
-            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBegin(GL_QUADS); top_px(38, 166, 180, 1, RGB15(20, 17, 7) | BIT(15), -0.0994f); glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = top_fit(tt, 224.0f, 1.12f); top_text_c(128.0f, 150.0f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            top_text_c(128.0f, 171.0f, "C SQUADRON", 0.58f, RGB15(22, 31, 16) | BIT(15));
             glBindTexture(0, 0); glEnable(GL_FOG);
         }
         glFlush(0); return;
@@ -2786,33 +2842,22 @@ static void render(void)
     }
     if (mode == M_RHOD && state == ST_INTRO && (rhod_intro_dur - rhod_intro_t) < RHOD_INTRO_CARD) {   // mission caption in the letterbox bars
         glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBindTexture(0, 0);
-        const RhM *m = rhod_m(rhod_intro_i); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15);
+        const RhM *m = rhod_m(rhod_intro_i); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(28, 23, 9) | BIT(15);
         if (m) { char cap[64]; int n = 0; const char *a = m->code, *b = m->name;
             for (; *a && n < 25; a++) cap[n++] = *a; if (n < 25) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
-            { float sc = 0.85f, w = n * 0.00285f * sc; if (w > 0.105f) { sc = 0.105f / (n * 0.00285f); w = 0.105f; } top_text(-w * 0.5f, 0.0378f, cap, sc, tgold); }
+            { float sc = top_fit(cap, 236.0f, 1.0f); top_text_c(128.0f, (22.0f - 14.0f * sc) * 0.5f, cap, sc, tgold); }
             n = 0; a = m->place; b = m->date;
             for (; *a && n < 34; a++) cap[n++] = *a; if (n < 34) cap[n++] = ' '; if (n < 34) cap[n++] = '-'; if (n < 34) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
-            { float sc = 0.80f, w = n * 0.00285f * sc; if (w > 0.11f) { sc = 0.11f / (n * 0.00285f); w = 0.11f; } top_text(-w * 0.5f, -0.0428f, cap, sc, twh); }
+            { float sc = top_fit(cap, 236.0f, 0.74f); top_text_c(128.0f, 170.0f + (22.0f - 14.0f * sc) * 0.5f, cap, sc, twh); }
         }
         glBindTexture(0, 0); glEnable(GL_FOG);
     }
-    if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t == 0) {   // top-screen text (Defiance style): tutorial first, then the objective
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
-        const char *l1 = 0, *l2 = 0; const RhO *to = rhod_o(rhod_obj); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15), tgrn = RGB15(18, 31, 14) | BIT(15);
-        if (rhod_tut == 0) { l1 = "HOLD UP ON THE +CONTROL PAD TO WALK."; l2 = "TOUCH THE TOUCH SCREEN TO CONTINUE"; }
-        else if (rhod_tut == 1) { l1 = "LOOK: STYLUS OR RIGHT STICK."; l2 = "FIRE: L / R BUTTONS. TAP TO GO ON."; }
-        else if (to) { l1 = to->text; }
-        if (l1) {
-            int n1 = (int)strlen(l1), n2 = l2 ? (int)strlen(l2) : 0, nx = n1 > n2 ? n1 : n2; float bw = nx * 0.00285f + 0.004f, x0 = -0.057f, y0 = l2 ? 0.0265f : 0.0355f, y1 = 0.0430f;
-            glBegin(GL_QUADS);
-            overlay_quad(x0, y0, x0 + bw, y1, RGB15(3, 5, 3) | BIT(15));
-            overlay_qz(x0, y1 - 0.0012f, x0 + bw, y1, rhod_tut < 2 ? tgold : RGB15(18, 16, 8) | BIT(15), -0.0995f);
-            overlay_qz(x0, y0, x0 + 0.0018f, y1, rhod_tut < 2 ? tgrn : tgold, -0.0995f);
-            glEnd();
-            if (rhod_tut < 2) { top_text(x0 + 0.003f, 0.0358f, l1, 1.0f, twh); if (l2) top_text(x0 + 0.003f, 0.0288f, l2, 1.0f, tgold); }
-            else top_text(x0 + 0.003f, 0.0374f, l1, 1.0f, twh);
-        }
-        glBindTexture(0, 0); glEnable(GL_FOG);
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t == 0) {   // top-screen cards: a mission-1 field note first, then the live objective
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glBindTexture(0, 0);
+        if (rhod_tut == 0) top_tutorial("HOLD + UP TO WALK", "OR TAP THE SCREEN TO GO ON", 0);
+        else if (rhod_tut == 1) top_tutorial("LOOK: STYLUS OR R STICK", "FIRE: L / R. TAP TO GO ON.", 1);
+        else { const RhO *to = rhod_o(rhod_obj); if (to) top_objective(to->text); }
+        glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glEnable(GL_FOG);
     }
     // viewmodel + HUD in camera space
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBegin(GL_QUADS);

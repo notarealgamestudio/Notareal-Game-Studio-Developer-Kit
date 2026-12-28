@@ -46,6 +46,7 @@ static int ang_to(int dx, int dz) {
 extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[], anim_6_bin[];
 extern const uint8_t splash_bin[];
+extern const uint8_t titlebg_bin[];   /* our own 320x240 title picture (tools/make_title.py), shown like the splash */
 extern const uint8_t char_tex_bin[];
 extern const uint8_t aidom_bin[], aidom_tex_bin[];   /* AIDOM's mesh and his own 256x224 4bpp sheet (tools/make_aidom.py) */
 extern const uint8_t tiles_bin[];      /* the original floor-tile CLUTs (STAGE01 palette row 25, tiles.bin) */
@@ -108,6 +109,7 @@ static void load_character_anim(int c) {
 /* ---------------------------------------------------------------- display */
 typedef struct { DISPENV disp; DRAWENV draw; uint32_t ot[OT_LEN]; uint8_t p[PKT_LEN]; } DB;
 static DB db[2]; static int dba; static uint8_t *nextpri, *pktend;
+static int title_bg_on;        /* 1 while the title picture is loaded in both framebuffers (no background clear) */
 static void init_display(void) {
     /* Each buffer draws into and displays the same VRAM area, as PSn00bSDK's own example does. */
     SetDefDispEnv(&db[0].disp, 0, 0, SW, SH); SetDefDrawEnv(&db[0].draw, 0, 0, SW, SH);
@@ -443,7 +445,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define HURRY_UP 1500             /* frames left when the original's HURRY UP warning starts to flash */
 #define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
-#define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-150, so you must steer onto them */
+#define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-200, so you must steer onto them */
 #define TILE_TIME 150             /* frames an accel or decel tile works */
 #define DRAG_TIME 45              /* frames a drag tile (original kind 14) holds: 30% speed */
 #define DRAG_PCT 30               /* speed left while dragged */
@@ -818,6 +820,20 @@ static void se_tick(void) {
     if (se_pos >= se_n) se_song = -1;
 }
 
+/* the original's cell grid: every switch pad and special floor tile is snapped to whole 100-unit cells so each
+ * one covers exactly one floor cell, lined up with the lanes the dominoes stand on */
+static int cell_s(int s) { return ((s + CELL / 2) / CELL) * CELL; }
+static int cell_lat(int lat) {
+    if (lat > LAT_MAX) lat = LAT_MAX; if (lat < -LAT_MAX) lat = -LAT_MAX;
+    return (lat >= 0 ? ((lat + CELL / 2) / CELL) : -((-lat + CELL / 2) / CELL)) * CELL;
+}
+static void snap_part(void) {
+    for (int g = 0; g < cp->ngad && g < MAXGAD; g++) { gad[g].s = cell_s(gad[g].s); gad[g].lat = cell_lat(gad[g].lat); }
+    for (int i = 0; i < cp->ntile; i++) {
+        tiles[i].s = cell_s(tiles[i].s); tiles[i].lat = cell_lat(tiles[i].lat);
+        if (tiles[i].to_s || tiles[i].to_lat) { tiles[i].to_s = cell_s(tiles[i].to_s); tiles[i].to_lat = cell_lat(tiles[i].to_lat); }
+    }
+}
 /* load one stage: its texture pages, palette, floor tiles, props, course heights, trick pads and floor tiles */
 static void load_stage(int n) {
     if (n < 0 || n >= NSTAGE) n = 0;
@@ -836,6 +852,7 @@ static void load_stage(int n) {
     if (!st->ty) { const int16_t *h = (const int16_t *)heights_bin; HX0 = h[0]; HZ0 = h[1]; HC = h[2]; HNX = h[3]; HNZ = h[4]; HG = h + 5; }
     for (int g = 0; g < cp->ngad && g < MAXGAD; g++) gad[g] = cp->gad[g];
     for (int i = 0; i < cp->ntile; i++) tiles[i] = cp->tile[i];
+    snap_part();
 }
 
 static int req_done;          /* required tricks fired in this part */
@@ -854,6 +871,7 @@ static void start_part(void) {
     obs_newcell = 0; obs_active = 0; reel_t = 0;
     for (int g = 0; g < cp->ngad; g++) { gad[g] = cp->gad[g]; gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
     for (int i = 0; i < cp->ntile; i++) tiles[i] = cp->tile[i];
+    snap_part();
     int ps = cur_s(PS); int x, z, a; track_pos(ps, 0, &x, &z, &a); py = ground_y(ps, 0); pyaw = (1024 - a) & 4095;
 }
 static void reset_level(void) {
@@ -1165,7 +1183,7 @@ static void update_run(void) {
         }
     }
     int ps = cur_s(PS);
-    if (HELD(PAD_LEFT)) plat += 7; if (HELD(PAD_RIGHT)) plat -= 7;
+    if (HELD(PAD_LEFT)) plat -= 7; if (HELD(PAD_RIGHT)) plat += 7;   /* +lat is screen RIGHT: LEFT takes Dom left */
     { int lm = cp->lane > 0 && cp->lane < LAT_MAX ? cp->lane : LAT_MAX;
       if (plat > lm) plat = lm; if (plat < -lm) plat = -lm; }
     /* the intruder patrols its stretch of main lane; running into it makes Dom stumble (no death) */
@@ -1395,15 +1413,6 @@ static void front_logo(int badge) {
         rect(244, 16, 64, 70, 246, 244, 236);
         logo_tile(250, 22, 52, 58, 0);
     }
-}
-/* the die-cut mascot sticker at the title's top right: a white rounded shape with a blue edge and a dark drop
- * shadow, the "NO ONE / CAN STOP / MR DOMINO / !!!!!!" text printed on it */
-static void title_sticker(int x, int y) {
-    static const char *const TL[4] = {"NO ONE", "CAN STOP", "MR DOMINO", "!!!!!!"};
-    round_rect(x + 5, y + 5, 64, 86, 22, 18, 24);
-    round_rect(x, y, 64, 86, 30, 120, 220);
-    round_rect(x + 4, y + 4, 56, 78, 248, 246, 240);
-    for (int k = 0; k < 4; k++) big_text(x + 4 + (56 - big_w(TL[k], 1)) / 2, y + 14 + k * 14, 1, TL[k], 20, 18, 26);
 }
 /* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
 static void logo_tile(int x, int y, int w, int h, int kind) {
@@ -1996,25 +2005,20 @@ static void draw_world(void) {
             else if (gad[g].required) { cr = 255; cg = 64; cb = 48; }
             else { cr = 70; cg = 210; cb = 255; }
             int yw = (1024 - a) & 4095, lit = gad[g].fired ? 10 : 8 + br / 2;
-            draw_floor_tile(x, y + 4, z, yw, 16, 16, 24, 196, -8);                         /* dark rim */
-            draw_floor_tile(x, y + 5, z, yw, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, 174, -9);   /* state-coloured edge */
-            draw_floor_tile(x, y + 6, z, yw, 236, 234, 228, 154, -10);                      /* light pad top */
+            draw_floor_tile(x, y + 4, z, yw, 16, 16, 24, 50, -8);                           /* dark rim: one floor cell */
+            draw_floor_tile(x, y + 5, z, yw, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, 46, -9);   /* state-coloured edge */
+            draw_floor_tile(x, y + 6, z, yw, 236, 234, 228, 41, -10);                       /* light pad top */
             {
                 int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 104 : 128;
                 if (gad[g].itsb) {                       /* the gadget's own picture (generated with the stage art) */
-                    draw_floor_tex(x, y + 7, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 56, 56,
+                    draw_floor_tex(x, y + 7, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 32, 32,
                                    gad[g].itsb, gad[g].iclut, dim, -11);
                 } else if (prop_face(&propO[gad[g].prop], &u0, &v0, &u1, &v1, &ptsb, &pclut)) {
-                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 106, h = 106;
-                    if (du > 0 && dv > 0) { h = 106 * dv / du; if (h > 106) { h = 106; w = 106 * du / dv; } }
+                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 116, h = 116;
+                    if (du > 0 && dv > 0) { h = 116 * dv / du; if (h > 116) { h = 116; w = 116 * du / dv; } }
                     if (w < 32) w = 32; if (h < 32) h = 32;
                     draw_floor_tex(x, y + 7, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
                 }
-            }
-            if (!gad[g].fired || gad[g].t < CUT_LEN) {
-                int bob = (SIN((frame_no & 31) * 128) * 14) >> 12;
-                draw_diamond(x, y + 185 + bob, z, 26 + (br >> 1), (cr * 3) >> 2, (cg * 3) >> 2, (cb * 3) >> 2);
-                draw_diamond(x, y + 185 + bob, z, 13 + (br >> 2), 255, 255, 255);
             }
         }
         /* the gadget's cutscene reaction (stage JSON "fx"): its own move instead of the old generic hop */
@@ -2057,11 +2061,11 @@ static void draw_world(void) {
         int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
         int kind = tiles[i].kind, on = (frame_no >> 3) & 1;
         int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
-        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 5, z, yw, 128, 32, 159, 63, 68, 68, TILES_TPAGE, TILES_CLUT(0), 128, -10);
-        else if (kind == TK_RESET) draw_floor_tex(x, ty + 5, z, yw, 32, 0, 63, 31, 68, 68, TILES_TPAGE, TILES_CLUT(1), 128, -10);
-        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 5, z, yw, 0, 32, 31, 63, 68, 68, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
-        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 5, z, yw, 96, 32, 127, 63, 68, 68, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
-        else if (kind == TK_HINT) draw_floor_tex(x, ty + 5, z, yw, 224, 64, 255, 95, 68, 68, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
+        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 5, z, yw, 128, 32, 159, 63, 50, 50, TILES_TPAGE, TILES_CLUT(0), 128, -10);
+        else if (kind == TK_RESET) draw_floor_tex(x, ty + 5, z, yw, 32, 0, 63, 31, 50, 50, TILES_TPAGE, TILES_CLUT(1), 128, -10);
+        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 5, z, yw, 0, 32, 31, 63, 50, 50, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
+        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 5, z, yw, 96, 32, 127, 63, 50, 50, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
+        else if (kind == TK_HINT) draw_floor_tex(x, ty + 5, z, yw, 224, 64, 255, 95, 50, 50, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
         else {
             int r = 180, g = 180, b = 180;
             if (kind == TK_STALL) { r = 170; g = 170; b = 180; }
@@ -2070,9 +2074,9 @@ static void draw_world(void) {
             else if (kind == TK_JUMP) { r = 90; g = 220; b = 110; }
             else if (kind == TK_DROP) { r = 180; g = 90; b = 240; }
             else if (kind == TK_DRAIN) { r = 100; g = 190; b = 240; }
-            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 180, -8);
-            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 156, -9);
-            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 132, -10);
+            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 50, -8);
+            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 46, -9);
+            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 40, -10);
             draw_floor_tile(x, ty + 6, z, (yw + 512) & 4095, 250, 250, 245, 52, -11);
         }
     }
@@ -2159,15 +2163,10 @@ static void hud(void) {
     if (playing) hud_play();
     switch (state) {
     case ST_TITLE: {
-        /* the original's title screen: the torn green mat (drawn by mat_bg), the big outlined logo, the mascot
-         * sticker top right, the real 3D Mr. Domino standing bottom right, the red prompt and the copyrights */
-        front_logo(0);
-        title_sticker(246, 8);
-        set_camera(-212, 400, -480, 1024);
-        draw_hero(0, 0, 0, 0, 2348, 0, 0);
-        big_text_c(180, 2, "PRESS ANY BUTTON!!", 236, 44, 44);
-        big_text_c(208, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 244, 248, 236);
-        big_text_c(222, 1, "CHARACTER DESIGN FROM THE 1998 ORIGINAL", 244, 248, 236);
+        /* The title is our own drawn 320x240 picture (tools/make_title.py): tan mat, torn green band, the big white
+         * logo with BACK FROM THE BONEYARD, the paper cut-out sticker, the domino mascot, the red prompt and the
+         * copyrights, all shown like the splash (see the 2D branch of game_draw).  Only the changed BEST line is
+         * drawn on top of it. */
         if (best) { sprintf(b, "BEST %d", best); big_text_c(164, 1, b, 255, 226, 90); }
         break;
     }
@@ -2690,11 +2689,23 @@ static void game_frame(void) {
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
         || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_ENDING) {
+        if (state == ST_TITLE) {
+            if (!title_bg_on) {                       /* the title picture goes into both framebuffers once */
+                RECT tr = {0, 0, SW, SH};
+                DrawSync(0);
+                LoadImage(&tr, (const uint32_t *)titlebg_bin); tr.y = 240; LoadImage(&tr, (const uint32_t *)titlebg_bin);
+                DrawSync(0);
+                title_bg_on = 1;
+            }
+        } else title_bg_on = 0;
         setRGB0(&db[dba].draw, 170, 146, 108);
-        if (state == ST_INTRO) intro_render();
+        db[0].draw.isbg = db[1].draw.isbg = !title_bg_on;   /* keep the title picture: the GPU must not clear it */
+        if (title_bg_on) {
+            hud();
+        } else if (state == ST_INTRO) intro_render();
         else if (state == ST_ENDING) ending_render();
         else {
-            mat_bg(state == ST_TITLE || state == ST_MENU ? 0 : 1);
+            mat_bg(state == ST_MENU ? 0 : 1);
             if (state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED) draw_select_scene(state == ST_NUMBER ? 1 : (state == ST_SPEED ? 2 : 0));
             hud();
         }

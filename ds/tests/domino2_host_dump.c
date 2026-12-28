@@ -139,7 +139,7 @@ static unsigned short bot_pad(void) {
     if (!recover) {                                  /* keep off the reset tiles */
         for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == r && tiles[i].kind == TK_RESET) {
             int ds = sdiff_r(r, tiles[i].s, ps);
-            if (ds >= 0 && ds < 560 && plat - tiles[i].lat < 130 && tiles[i].lat - plat < 130) { tgt = tiles[i].lat >= 0 ? -150 : 150; avoid = 1; }
+            if (ds >= 0 && ds < 560 && plat - tiles[i].lat < 130 && tiles[i].lat - plat < 130) { tgt = tiles[i].lat >= 0 ? -100 : 100; avoid = 1; }
         }
     }
     if (!recover && !avoid && r == 0) {              /* a branch with an open switch: steer to its side before the fork */
@@ -178,7 +178,7 @@ static unsigned short bot_pad(void) {
         }
     }
     unsigned short held = lay ? PAD_CROSS : 0;
-    if (plat < tgt - 6) held |= PAD_LEFT; else if (plat > tgt + 6) held |= PAD_RIGHT;
+    if (plat < tgt - 6) held |= PAD_RIGHT; else if (plat > tgt + 6) held |= PAD_LEFT;   /* +lat is screen right */
     return held;
 }
 static int bot_play(int max) {
@@ -241,12 +241,12 @@ int main(int argc, char **argv) {
     chk(nchar == 5, "all five characters load from the character file");
     chk(NCHAR == 6 && charO[5].h && charO[5].h->nv == CH_NV[5], "AIDOM, the sixth character, loads his own 92-vertex mesh (built-in aidom.bin)");
     chk(!strcmp(CNAME[5], "AIDOM") && CDEF[5][0] == 1 && CDEF[5][1] == 0 && CTHM[5][2] > CTHM[5][0], "AIDOM is in the select tables: his name, the 1-0 number and his chrome-cyan theme colour");
-    chk(host_ot_prims > 0, "the renderer emits primitives on the host");
     chk(frame_no > 0 && nui == 0, "the 2D tile queue is emptied every frame");
 
     /* ---- the opening cinematic, once a boot, after the title (the original plays its opening before the menu) ---- */
     step(0, 40);
     press(PAD_START);
+    chk(host_ot_prims > 0, "the renderer emits primitives on the host");
     chk(state == ST_INTRO && intro_done, "any button on the title opens the opening cinematic");
     {
         int t0 = timer, f = 0;
@@ -413,13 +413,14 @@ int main(int argc, char **argv) {
 
     /* ---- 6. the original's run: Dom runs by himself, steers, speeds up, slows down and lays while a face button is held ---- */
     begin(0, 0);
-    plat = -300; step(0, 50);                       /* the real stage 1 has a drag tile on the centre lane just past the start: run off it */
+    plat = -100; step(0, 12);                       /* a clear lane: off the centre drag tile and off the side reset tiles */
     {
         int p0;
         p0 = ps16; step(0, 10);
         chk(ps16 > p0 && state == ST_RUN, "Dom runs on his own - no button is needed to keep going");
-        p0 = plat; step(PAD_LEFT, 4); chk(plat > p0, "LEFT moves Dom across the course");
-        p0 = plat; step(PAD_RIGHT, 8); chk(plat < p0, "RIGHT moves him back the other way");
+        chk(plat == -100, "Dom keeps his lane when no direction is held");
+        p0 = plat; step(PAD_LEFT, 4); chk(plat < p0, "LEFT moves Dom left across the course");
+        p0 = plat; step(PAD_RIGHT, 8); chk(plat > p0, "RIGHT moves him back the other way");
         { int a0 = ps16; step(PAD_UP, 5); int fast = ps16 - a0; step(0, 10); a0 = ps16; step(PAD_DOWN, 5); int slow = ps16 - a0;
           chk(fast > slow, "UP speeds Dom up and DOWN slows him down"); }
     }
@@ -436,7 +437,7 @@ int main(int argc, char **argv) {
 
     /* ---- 7. a full lap, then bumping the first domino starts the chain; Dom stands still while it falls ---- */
     begin(0, 0);
-    plat = -300; step(0, 50);
+    plat = -100; step(0, 12);
     {
         int f = 0, p0;
         step(PAD_CROSS, 40);                        /* a short line at the start, clear lane */
@@ -672,7 +673,7 @@ int main(int argc, char **argv) {
         /* library detour: steering away keeps the main ring, steering to its side takes the branch */
         load_stage(0); reset_level(); state = ST_RUN; timer = 0;
         { const br_t *b = &p1->br[0]; int start = b->fork_s > 800 ? b->fork_s - 800 : 0;
-          unsigned short away = b->side > 0 ? PAD_RIGHT : PAD_LEFT, toward = b->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          unsigned short away = b->side > 0 ? PAD_LEFT : PAD_RIGHT, toward = b->side > 0 ? PAD_RIGHT : PAD_LEFT;
           ps16 = start << 4; plat = 0; route = 0;
           f = 0; while (f < 1500 && state == ST_RUN && cur_s(PS) < b->fork_s + 160) { step(away, 1); f++; }
           chk(route == 0 && cur_s(PS) > b->fork_s, "steering off the branch side keeps Dom on the main library ring");
@@ -686,7 +687,7 @@ int main(int argc, char **argv) {
         /* toy store shelf climb: the optional high road rises to 600 */
         load_stage(1); reset_level(); state = ST_RUN; timer = 0;
         { const br_t *b = &p2->br[0]; int start = b->fork_s > 700 ? b->fork_s - 700 : 0;
-          unsigned short to = b->side > 0 ? PAD_LEFT : PAD_RIGHT;
+          unsigned short to = b->side > 0 ? PAD_RIGHT : PAD_LEFT;
           ps16 = start << 4; plat = 0; route = 0;
           f = 0; while (f < 2000 && state == ST_RUN && route == 0) { step(to, 1); f++; }
           f = 0; while (f < 3000 && state == ST_RUN && route == 1 && cur_s(PS) < b->len / 2) { step(0, 1); f++; }

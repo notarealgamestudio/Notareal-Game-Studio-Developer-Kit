@@ -151,9 +151,12 @@ try:
     subprocess.run([sys.executable, os.path.join(HERE, '..', '..', 'domino_run_psx', 'tools', 'make_assets.py'), out], check=True)
     import shutil
     shutil.move(os.path.join(out, 'splash.raw'), os.path.join(out, 'splash.bin'))   # CMakeLists wants <name>.bin
-    print('splash ok', os.path.exists(os.path.join(out, 'splash.bin')))
+    print('splash ok', os.path.exists(os.path.join(out,'splash.bin')))
 except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
+
+# the title screen: our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py
+subprocess.run([sys.executable, os.path.join(HERE, 'make_title.py'), out], check=True)
 
 # the owner's music: the seven MP3s in the repo root become CD-DA WAVs in build_assets_local/music/ and
 # src/bgm.h (CD track numbers and lengths); iso.xml puts the WAVs on the disc as audio tracks 2..8

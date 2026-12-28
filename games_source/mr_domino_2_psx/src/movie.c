@@ -80,16 +80,55 @@ static void mv_sector_handler(void) {
     CdGetSector(&(mv->frames[mv->cur_frame].bs_data[2016 / 4 * mv->sector_header.sector_id]), 2016 / 4);
 }
 
-/* MDEC output slice is ready: copy it to VRAM and start the next slice. */
-static void mv_mdec_dma_handler(void) {
-    if (!mv) return;
-    if (mv->sector_pending && !mv->stop) { mv_sector_handler(); mv->sector_pending = 0; }
-    if (mv->stop) return;
-    LoadImage(&mv->slice_pos, mv->slices[mv->cur_slice]);
-    mv->cur_slice ^= 1;
-    mv->slice_pos.x += BLOCK_SIZE;
-    if (mv->slice_pos.x < mv->frame_width)
-        DecDCTout(mv->slices[mv->cur_slice], BLOCK_SIZE * mv->slice_pos.h / 2);
+/* The MDEC's two tables, exactly as PSn00bSDK's DecDCTReset(0) would upload them (default quantisation tables and
+ * the IDCT matrix).  They are uploaded here by hand because DecDCTReset(0)'s own upload silently does nothing on
+ * pcsx_rearmed (the core never raises the MDEC busy flag for the table commands, so the second DMA write is
+ * dropped): without the quantisation table every block then decodes to flat grey.  Each upload is followed by a
+ * wait for the DMA channel to finish, so the two commands cannot run into each other on any emulator. */
+#define MV_S0 0x5a82
+#define MV_S1 0x7d8a
+#define MV_S2 0x7641
+#define MV_S3 0x6a6d
+#define MV_S4 0x5a82
+#define MV_S5 0x471c
+#define MV_S6 0x30fb
+#define MV_S7 0x18f8
+static const DECDCTENV mv_mdec_env = {
+    .iq_y = {
+         2, 16, 16, 19, 16, 19, 22, 22, 22, 22, 22, 22, 26, 24, 26, 27,
+        27, 27, 26, 26, 26, 26, 27, 27, 27, 29, 29, 29, 34, 34, 34, 29,
+        29, 29, 27, 27, 29, 29, 32, 32, 34, 34, 37, 38, 37, 35, 35, 34,
+        35, 38, 38, 40, 40, 40, 48, 48, 46, 46, 56, 56, 58, 69, 69, 83
+    },
+    .iq_c = {
+         2, 16, 16, 19, 16, 19, 22, 22, 22, 22, 22, 22, 26, 24, 26, 27,
+        27, 27, 26, 26, 26, 26, 27, 27, 27, 29, 29, 29, 34, 34, 34, 29,
+        29, 29, 27, 27, 29, 29, 32, 32, 34, 34, 37, 38, 37, 35, 35, 34,
+        35, 38, 38, 40, 40, 40, 48, 48, 46, 46, 56, 56, 58, 69, 69, 83
+    },
+    .dct = {
+        MV_S0,  MV_S0,  MV_S0,  MV_S0,  MV_S0,  MV_S0,  MV_S0,  MV_S0,
+        MV_S1,  MV_S3,  MV_S5,  MV_S7, -MV_S7, -MV_S5, -MV_S3, -MV_S1,
+        MV_S2,  MV_S6, -MV_S6, -MV_S2, -MV_S2, -MV_S6,  MV_S6,  MV_S2,
+        MV_S3, -MV_S7, -MV_S1, -MV_S5,  MV_S5,  MV_S1,  MV_S7, -MV_S3,
+        MV_S4, -MV_S4, -MV_S4,  MV_S4,  MV_S4, -MV_S4, -MV_S4,  MV_S4,
+        MV_S5, -MV_S1,  MV_S7,  MV_S3, -MV_S3, -MV_S7,  MV_S1, -MV_S5,
+        MV_S6, -MV_S2,  MV_S2, -MV_S6, -MV_S6,  MV_S2, -MV_S2,  MV_S6,
+        MV_S7, -MV_S5,  MV_S3, -MV_S1,  MV_S1, -MV_S3,  MV_S5, -MV_S7
+    }
+};
+static void mv_dma0_wait(void) {
+    for (int i = 0; i < 0x100000; i++) if (!(DMA_CHCR(0) & 0x01000000)) break;
+}
+static void mv_mdec_setup(void) {
+    DecDCTReset(1);
+    mv_dma0_wait(); DecDCTinSync(0);
+    MDEC0 = 0x60000000;                                  /* upload the IDCT matrix */
+    DecDCTinRaw((const uint32_t *)mv_mdec_env.dct, 32);
+    mv_dma0_wait(); DecDCTinSync(0);
+    MDEC0 = 0x40000001;                                  /* upload the quantisation tables */
+    DecDCTinRaw((const uint32_t *)mv_mdec_env.iq_y, 32);
+    mv_dma0_wait(); DecDCTinSync(0);
 }
 
 static void mv_cd_event_handler(CdlIntrResult event, uint8_t *payload) {
@@ -139,11 +178,10 @@ int movie_play(const char *file, int (*skip_cb)(void), void *work, int work_len)
     SetDefDispEnv(&mv->disp[1], 0, MV_H, MV_W, MV_H);
 
     EnterCriticalSection();
-    DMACallback(1, &mv_mdec_dma_handler);
     CdReadyCallback(&mv_cd_event_handler);
     ExitCriticalSection();
 
-    DecDCTReset(0);
+    mv_mdec_setup();
     DecDCTvlcCopyTableV3((VLC_TableV3 *)0x1f800000);      /* faster decompressor (scratchpad) */
 
     mv->frame_id = -1;
@@ -185,7 +223,16 @@ int movie_play(const char *file, int (*skip_cb)(void), void *work, int work_len)
         mv->slice_pos.w = BLOCK_SIZE;
         mv->slice_pos.h = (short)frame->height;
         mv->frame_width = frame->width;
-        DecDCTout(mv->slices[mv->cur_slice], BLOCK_SIZE * mv->slice_pos.h / 2);
+        /* decode one 16-pixel slice at a time: wait for it, copy it into the framebuffer, start the next */
+        for (int sx = 0; sx < mv->frame_width; sx += BLOCK_SIZE) {
+            if (mv->sector_pending) { mv_sector_handler(); mv->sector_pending = 0; }
+            DecDCTout(mv->slices[mv->cur_slice], BLOCK_SIZE * mv->slice_pos.h / 2);
+            DecDCToutSync(0);
+            LoadImage(&mv->slice_pos, (uint32_t *)mv->slices[mv->cur_slice]);
+            mv->cur_slice ^= 1;
+            mv->slice_pos.x += BLOCK_SIZE;
+        }
+        DrawSync(0);
     }
 
 done:
@@ -196,9 +243,6 @@ done:
     CdControlB(CdlPause, 0, 0);
     DecDCTinSync(0);
     DecDCToutSync(0);
-    EnterCriticalSection();
-    DMACallback(1, 0);
-    ExitCriticalSection();
     DrawSync(0);
     VSync(0);
 

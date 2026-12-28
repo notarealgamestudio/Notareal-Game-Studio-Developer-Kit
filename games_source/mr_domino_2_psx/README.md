@@ -35,9 +35,22 @@ what is built and what is still open).
   are not touched by the demo). Any pad button returns to the title at once and does not count as a title press;
   the demo stops at 5400 frames if it has not ended. Stage 1's song plays during the demo.
 - Splash: NOTAREAL logo, about 100 frames, skippable with START / CROSS / SELECT.
-- Title `PRESS ANY BUTTON!`, then the opening film `MOV/OPENING.STR` once a boot (390 frames, 26 s, MDEC video
+- Title screen: our own drawn 320x240 15-bit picture (`tools/make_title.py` -> `build_assets_local/titlebg.bin`,
+  font `tools/fonts/Fredoka.ttf`, SIL Open Font License; `EXE_ASSETS titlebg`).  `ST_TITLE` loads it into both
+  framebuffers once with `LoadImage` (like the NOTAREAL splash) and turns the background clear off while it shows,
+  so the title is exactly the drawn picture on every emulator and on the handheld.  The picture follows the 1998
+  original's layout: tan paper mat, torn green paper band, the white rounded logo `NO ONE CAN STOP Mr. DOMINO 2`,
+  the yellow subtitle `BACK FROM THE BONEYARD`, the red `PRESS ANY BUTTON!!`, a torn paper cut-out top right with
+  `NO ONE CAN STOP / MR. DOMINO / !!!!!!`, the 2D white Mr. Domino mascot bottom right (eyes, smile, divider,
+  2-3 pips, arms and legs) and the two copyright lines.  The game only draws the changed `BEST n` line on top.
+- Title `PRESS ANY BUTTON!!`, then the opening film `MOV/OPENING.STR` once a boot (390 frames, 26 s, MDEC video
   + XA audio cut from "12 - C4", skippable with START or any face button; if the film is missing or fails to
-  start the in-engine opening below plays instead), the original's beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card, rings of light, white flash,
+  start the in-engine opening below plays instead).  `src/movie.c` uploads the MDEC's two tables itself
+  (`mv_mdec_setup`: the IDCT matrix, then the quantisation tables, each with a DMA wait between the two commands)
+  instead of `DecDCTReset(0)`: on pcsx_rearmed the core never raises the MDEC busy flag for the table commands, so
+  `DecDCTReset(0)` dropped the quantisation table and every film decoded to flat grey.  The decode loop writes one
+  16-pixel MDEC slice at a time (`DecDCTout` -> `DecDCToutSync` -> `LoadImage`) while sectors are pumped in
+  between slices., the original's beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card, rings of light, white flash,
   Mr. Domino rising out of the mist, Mr. Domino on the hills at dusk, the four heroes on their colour bands,
   logo card `GET READY!` (910 frames, `intro_render`).
 - Menu: START / CONTINUE (only when a card save has been loaded) / RESTART Xn (dim, cursor skips it while X0) /
@@ -64,7 +77,7 @@ what is built and what is still open).
   use the character's own colour (Mr. green, Miss pink).  SELECT SPEED (SLOW / FAST) shows the front view small
   above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
   (no 3-2-1 countdown).
-- Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers, UP/DOWN speed; a face
+- Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers (LEFT moves Dom to the left of the screen, RIGHT to the right: +lat is screen RIGHT under the chase camera), UP/DOWN speed; a face
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
@@ -73,14 +86,13 @@ what is built and what is still open).
   run clip (no number pips): with only Mr. and Miss Domino open, they are each other's intruder; with more heroes open
   the pick rotates with the stage (`intruder_who()`).
 - Trick trigger tiles (`src/main.c`, `draw_world`): a low light pad with the picture of the gadget it triggers on
-  top (as in the original, where a trigger tile shows what it affects): a dark rim, a state-coloured edge, a light
-  pad top (236,234,228) and the gadget's own 32x32 picture (icon slot = a front view of the gadget model, rendered
-  from its own artwork by `gen_stage_art.py` `icon_paint()` into the stage's texture atlas; the trick JSON
-  `icon` field carries `[tsb, clut, u0, v0, u1, v1]`, `gad_t` holds it, `prop_face()` is the fallback for stages
-  without one). A bouncing camera-facing diamond above it (`draw_diamond`) shows the state: red = required, cyan =
-  optional, green = armed, dim = fired. A flat road strip with two coloured rails runs along every route of the
-  loaded part (main loop and branches, 96-unit segments, half width 306 with rails to 396) at ground + 3 in the
-  stage's colours.
+  top (as in the original, where a trigger tile shows what it affects): one whole floor cell (100x100, snapped to
+  the 100-unit cell grid by `snap_part`), a dark rim, a state-coloured edge, a light pad top (236,234,228) and the
+  gadget's own 32x32 picture (icon slot = a front view of the gadget model, rendered from its own artwork by
+  `gen_stage_art.py` `icon_paint()` into the stage's texture atlas; the trick JSON `icon` field carries
+  `[tsb, clut, u0, v0, u1, v1]`, `gad_t` holds it, `prop_face()` is the fallback for stages without one). The pad
+  edge shows the state: red = required, cyan = optional, green = armed, dim grey = fired. There is no floating
+  diamond marker and no road strip or rails any more.
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
   10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; +500 x trick number in one chain;
@@ -125,6 +137,10 @@ what is built and what is still open).
   exported as `tiles.bin` at VRAM 864,480). The other decoded kinds (STALL, DRAG, GOAL, JUMP, DROP, DRAIN) have
   no original sprite and keep a plain colour pad; no shipped stage uses them. Each new stage carries 8 planned
   tiles (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
+  Every switch pad and every floor tile is snapped to the same 100-unit cell grid the dominoes stand on
+  (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100,
+  sprites 50-unit half size), so each one covers exactly one floor cell in a lane column; side tiles sit at
+  lat +-200.
 - START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
   title). HUD, as in the original, icons and numbers only: round trick lamps top left (one per switch; gold =
   required fired, green = optional fired, orange = a domino arms it, grey = open) with the domino power gauge pole
@@ -230,9 +246,9 @@ what is built and what is still open).
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
-rebuilt on 28 December 2026 from the eight stages and the nine films (`build/mr_domino_2.bin` 243,384,960 B,
-103,480 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs, md5
-`e5b73c5096a8570b260a6d8a95f6f958`) with PSn00bSDK 0.24; it has no debug keys and boots in pcsx_rearmed to the
+rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
+243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs, md5
+`44490cef05be4f7c78852ae56ecf5524`) with PSn00bSDK 0.24; it has no debug keys and boots in pcsx_rearmed to the
 NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)

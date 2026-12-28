@@ -168,6 +168,45 @@ def visible_box(iw, ih, w=256, h=192, trim_bottom=0.06):
     return int(x0), int(y0), int(x0 + vw), int(ih)
 
 
+def compose_title(base, badge):
+    """Title screen: the bush-camp picture with a dark lower scrim, typeset title and the C Squadron badge baked in."""
+    W, H = 768, 576
+    iw, ih = base.size
+    s = max(W / iw, H / ih)
+    nw, nh = int(round(iw * s)), int(round(ih * s))
+    im = base.resize((nw, nh), Image.LANCZOS)
+    x0, y0 = (nw - W) // 2, (nh - H) // 2
+    im = im.crop((x0, y0, x0 + W, y0 + H)).convert('RGBA')
+    scrim = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    top = 290
+    for y in range(top, H):
+        t = (y - top) / float(H - top)
+        sd.line([(0, y), (W, y)], fill=(6, 8, 6, int(246 * (t ** 1.10))))
+    im = Image.alpha_composite(im, scrim)
+    d = ImageDraw.Draw(im)
+    cream, gold, grn = (242, 234, 210, 255), (214, 180, 96, 255), (150, 198, 120, 255)
+
+    def tracked(x, y, text, sz, fill, track=0, stroke=0):
+        f = font(sz)
+        sx = x
+        for ch in text:
+            d.text((sx + 2, y + 3), ch, font=f, fill=(8, 8, 6, 180))
+            sx += (f.getbbox(ch)[2] - f.getbbox(ch)[0]) + track
+        for ch in text:
+            d.text((x, y), ch, font=f, fill=fill, stroke_width=stroke, stroke_fill=fill)
+            bb = f.getbbox(ch)
+            x += (bb[2] - bb[0]) + track
+
+    d.rectangle([44, 352, 150, 355], fill=gold)
+    tracked(44, 364, 'THE RHODESIAN BUSH WAR  1972 - 1980', 19, gold, 2)
+    tracked(42, 386, 'BATTLE FOR', 58, cream, 1, 2)
+    tracked(40, 438, 'RHODESIA', 88, cream, 2, 3)
+    tracked(46, 536, 'C SQUADRON  //  SPECIAL AIR SERVICE', 21, grn, 2)
+    im.alpha_composite(badge.resize((104, 104), Image.LANCZOS), (632, 452))
+    return im.convert('RGB').resize((256, 192), Image.LANCZOS)
+
+
 def main():
     os.makedirs(BASE, exist_ok=True)
     for n in ['title.jpg'] + ['m%d.jpg' % i for i in range(1, 16)]:
@@ -184,17 +223,7 @@ def main():
         out.paste(s, (border, border), s)
         return out
 
-    t = Image.open(os.path.join(BASE, 'title.jpg')).convert('RGBA')
-    vx0, vy0, vx1, vy1 = visible_box(*t.size)   # the 4:3 frame the art builder keeps (sides of a wide picture are cropped)
-    t.alpha_composite(bordered(flag, 132, 66), (vx0 + 12, vy0 + 12))
-    t.alpha_composite(bordered(badge, 104, 104), (vx1 - 104 - 12, vy0 + 10))
-    strip = Image.new('RGBA', (60 * 3 + 8, 60), (0, 0, 0, 0))
-    for i, im in enumerate([badge_rli(), badge_rar(), badge_selous()]):
-        b = im.resize((56, 56), Image.LANCZOS)
-        tile = Image.new('RGBA', (60, 60), (18, 16, 12, 235)); tile.paste(b, (2, 2), b)
-        strip.alpha_composite(tile, (i * 64, 0))
-    t.alpha_composite(strip, (vx0 + 12, vy1 - 60 - 8))
-    t.convert('RGB').save(os.path.join(SRC, 'title.jpg'), quality=94)
+    compose_title(Image.open(os.path.join(BASE, 'title.jpg')).convert('RGB'), badge).save(os.path.join(SRC, 'title.jpg'), quality=95)
     for i in range(1, 16):
         m = Image.open(os.path.join(BASE, 'm%d.jpg' % i)).convert('RGBA')
         mx0, my0, mx1, my1 = visible_box(*m.size)

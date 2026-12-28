@@ -1350,12 +1350,12 @@ static void logo_tile(int x, int y, int w, int h, int kind) {
 }
 /* a die face (0-9 pips) in a 3x3 grid for the SELECT NUMBER overlay on the character's back */
 static void pip_dot(int x, int y) {
-    rect(x - 2, y - 2, 4, 4, 28, 26, 32); rect(x - 1, y - 3, 2, 6, 28, 26, 32); rect(x - 3, y - 1, 6, 2, 28, 26, 32);
+    rect(x - 4, y - 2, 9, 5, 28, 26, 32); rect(x - 3, y - 3, 7, 7, 28, 26, 32); rect(x - 2, y - 4, 5, 9, 28, 26, 32);
 }
 static void draw_pips(int cx, int cy, int n) {
     static const uint16_t M[10] = {0, 0x010, 0x044, 0x054, 0x155, 0x157, 0x16d, 0x15d, 0x1ef, 0x1ff};
     uint16_t m = M[n < 0 || n > 9 ? 0 : n];
-    for (int i = 0; i < 9; i++) if (m & (1 << i)) pip_dot(cx + ((i % 3) - 1) * 11, cy + ((i / 3) - 1) * 8);
+    for (int i = 0; i < 9; i++) if (m & (1 << i)) pip_dot(cx + ((i % 3) - 1) * 12, cy + ((i / 3) - 1) * 10);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -2148,15 +2148,17 @@ static void hud(void) {
         break;
     case ST_NUMBER:
         big_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
-        /* the pips are painted over the body of the real model: first a white patch that hides the pips the
-         * texture already has on his back, then the divider and the chosen number's pips */
-        rect(139, 113, 42, 46, 242, 242, 236);
-        draw_pips(160, 123, dot_top); draw_pips(160, 150, dot_bot);
-        rect(160 - 17, 136, 34, 2, 34, 30, 36);
-        arrow_l(62, 123, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
-        arrow_r(258, 123, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
-        arrow_l(62, 150, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
-        arrow_r(258, 150, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
+        /* the pips are painted over the back of the real model: a white patch from the top of the head to the
+         * legs hides every pip the texture already has (including the one on his head), then the divider and the
+         * chosen number's pips sit where the original puts them (pips top 75/85/95, divider 107, bottom 120/130/140,
+         * columns 148/160/172 at this camera) */
+        rect(138, 70, 44, 89, 242, 242, 236);
+        draw_pips(160, 85, dot_top); draw_pips(160, 130, dot_bot);
+        rect(160 - 18, 107, 36, 2, 34, 30, 36);
+        arrow_l(62, 85, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
+        arrow_r(258, 85, dot_sel == 0 ? 255 : 110, dot_sel == 0 ? 222 : 120, dot_sel == 0 ? 64 : 100);
+        arrow_l(62, 130, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
+        arrow_r(258, 130, dot_sel == 1 ? 255 : 110, dot_sel == 1 ? 222 : 120, dot_sel == 1 ? 64 : 100);
         big_text_c(207, 1, "UP/DOWN PICK HALF   LEFT/RIGHT PICK DOTS", 244, 248, 235);
         big_text_c(222, 1, "X OR START OK    TRIANGLE BACK", 205, 235, 210);
         break;

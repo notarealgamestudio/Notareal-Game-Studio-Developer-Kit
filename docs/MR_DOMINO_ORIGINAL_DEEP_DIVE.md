@@ -773,6 +773,33 @@ owner-disc material and stays local, like the models. Details: `docs/MR_DOMINO_2
    retry) — allowed or keep the original's quirks?
 7. Save: original-compatible layout or a clean sequel layout (§9.3)?
 
+## 10.5 Trick 1 firing as captured in /tmp/work (player mode, 13 dominoes)
+
+This is the one successful player-mode run that laid dominoes in front of a gadget and
+showed the second-lap knockover. It was captured as `/tmp/work/D12320.ram` ..
+`D12500.ram` with frames in `/tmp/work/shots_bump2/`.
+
+- **Row laid.** 13 dominoes at x=-1150, z=250,350,...,1450 (one cell east of the gadget).
+  The gadget (switch) for trick 1 sits at (-1350,750), one cell west of the row's
+  middle domino (z=750).
+- **Lay phase (frames ~12320-12400).** cnt climbs 0 -> 3 -> 13. cur climbs 3 -> 6 -> 8 ->
+  11 -> 12 as the player passes the gadget cells. The gadget cursor p stays 0 while laying.
+- **Second lap (12420).** Walker turns back toward the start; target becomes (-1300,650).
+  cnt still 13, cur=12. The row is standing, waiting to be knocked over.
+- **Fall (12460 -> 12480).** cnt drops 13 -> 0. cur stays 12. The standing row falls onto
+  the gadget at (-1350,750) and triggers trick 1.
+- **After the fall (12480+).** Walker moves toward (885,...); cnt=0 (dominoes spent);
+  cur=12 (trick fired and recorded).
+- **Score.** The on-screen score reads `126 points!` across frames 12460-12495; the trick's
+  score value is not separately visible in these frames.
+- **Visual evidence.** `/tmp/work/shots_bump2/shot_12460.png` .. `shot_12495.png` show the
+  rug, the row's location and the walker during the fall. The laid dominoes are a thin
+  vertical line at x=-1150 that the screenshot capture does not resolve sharply.
+- **Limit.** Only trick 1's gadget was captured in a successful run. The other four
+  gadgets (1250,2050), (2050,450), (750,-2750), (-1150,-2250) were not laid in front of
+  in any run I can reproduce, because player mode with the overlay loaded is not
+  reachable from attract mode by button injection in the current harness.
+
 ## 11. Unknowns / limits of this study
 
 - Trick names as printed on the original's cards are not in the US EXE as plain ASCII (they may be

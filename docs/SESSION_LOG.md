@@ -1,3 +1,14 @@
+## 2026-12-28 - Freebuff - original stage 1 research: trick 1 fall captured from /tmp/work run (no engine change)
+
+- **What was done:** re-examined the only successful player-mode run in /tmp/work (D12320.ram .. D12500.ram, shots_bump2). It laid 13 dominoes at x=-1150, z=250..1450 (one cell east of gadget 1 at (-1350,750)), then on the second lap the row fell (cnt 13 -> 0 between frames 12460 and 12480) and triggered trick 1 (cur 3 -> 12). Documented the full timeline, gadget cell, and screenshot references in docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md section 10.5. Also added save-state support (SAVEFILE/SAVEAT/LOADFILE/STARTFRAME) and RAM patch hooks (PATCHMODE/PATCHCNT/PATCHCUR) to /tmp/origbot/fe.c and tested them; patching the attract state's mode byte to 1 did not engage player-mode logic, so the bridge remains unachievable by input or memory patching.
+- **Files inspected:** /tmp/work/D12320.ram..D12500.ram, /tmp/work/shots_bump2/shot_12460.png..shot_12495.png.
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (section 10.5), docs/SESSION_LOG.md.
+- **Done:** trick 1 firing documented with RAM timeline + visual evidence for the one gadget that was captured. fe.c save-state and patch hooks verified to build and run.
+- **Not finished:** laying dominoes in front of the other four gadgets (1250,2050), (2050,450), (750,-2750), (-1150,-2250) and capturing their second-lap knockovers; CLEAR STAGE!! screen not captured. Player mode with the overlay loaded is not reachable from attract mode.
+- **Commands and results:** no engine change; node ds/tests/test_domino2.js not re-run.
+- **Verified on:** not run (docs + harness only).
+- **Limits, risks, assumptions:** research only; /tmp scratch not committed; only trick 1 of five gadgets captured.
+
 ## 2026-12-28 - Freebuff - original stage 1 research: single-button sweep + RUNSTART attempts; bridge still blocked (no engine change)
 
 - **What was done:** ran a single-button injection sweep during attract play (START/A/B/X/Y/SELECT at frames 9269, 9300, 9400, 9500, 9600, 9700, 9800) and a RUNSTART=9300 attempt. Findings: (1) any single button pressed at 9300-9700 (while the walker is on the rug, cnt 3-30) makes the run abort to mode 0 (game-over/title state) at 9900, not transition to player mode; (2) at 9800 (after the walker leaves the rug) the button is ignored and attract keeps running (mode 14, cnt 30); (3) RUNSTART=9300 switches to TAS input at 9300 but the lap reset at 9900 clears cnt before player control matters, and the run ends in mode 1 with cnt 0. None of these produced mode 1 with cnt > 0. The /tmp/work D*.ram result (mode 1, cnt 13) came from an earlier harness that predates fe.c (D*.ram timestamp 15:11 vs fe.c 21:37 on 27 Dec), so it cannot be reproduced with the current fe.c harness.

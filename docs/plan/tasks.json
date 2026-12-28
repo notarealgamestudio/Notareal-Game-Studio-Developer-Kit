@@ -4762,6 +4762,18 @@
       "notes": "Done. nrrhodesia.js mShovel() rewritten as a bespoke map: wide Zambezi river, stone abutments and piers, steel girder bridge with rail on top, fenced south-bank camp (HQ hut, store huts, tents, two watchtowers, truck, crate yard, sandbag wall), north-bank watch post, armoured train on the south approach, vegetation and rocks on both banks, enemies and pickups placed in open ground. Validation warnings cleared (0). ROM rebuilt 1,408,624 B, verify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real hardware, full playthrough, other 13 missions still use the shared opCamp layout."
     },
     {
+      "id": "WP-7.200",
+      "area": "Battle for Rhodesia: movement and controls (smooth walk, D-pad sides TURN option, eased look, round-body collision, alerted-only enemy fire, safe mission 1 spawn)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Movement was awkward (instant full speed, no button turn, jumpy look, corner snags) and the player was shot at the mission 1 spawn while the status still showed CLEAR.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c: walker velocity pvx/pvz with acceleration (30 m/s^2 on ground, 44 stopping, 0.45 air control), RHOD base speed 0.9*RUN, 0.55 slow while aiming, 0.82 strafe and 0.68 back-pedal; round body circ_hits/blockedc with two sub-steps for corner sliding; smooth step-up; touch look eases each drag (0.55) and caps one-frame deltas at 32 px with the same total angle; smooth D-pad TURN mode (0.042 rad/frame, eased) selectable in pause CONTROLS row 7 D-PAD SIDES (STRAFE default, saved in .remap byte 6, included in HUD redraw key); enemies only start/continue bursts and melee when alerted (n->st); mission 1 first sentry moved from z=24 to z=15 (nrrhodesia.js), NOTES.controls updated. Engine rebuilt with BlocksDS 2.1.0; campaign ROM 1,410,672 B md5 039a9835c527a0990bba62c7c2c7201c, both copies equal, NRVerify true. Emulator (DeSmuME, shipping ROM): OP NEUTRON play at 2300/2650 shows CLEAR and HP 100 standing at spawn; holding UP 2650-2900 walked to 12 m from the overlook; CONTROLS screen shows 7 rows, RIGHT on D-PAD SIDES shows TURN, holding LEFT in TURN mode rotated the view with no movement. NOT VERIFIED: real RG DS Plus hardware feel, stylus/right-stick look on device, sound, full playthrough, other 14 missions untouched. Next: scenery meshes and 128x128 8bpp textures."
+    },
+    {
       "id": "WP-7.198",
       "area": "Battle for Rhodesia: boot cinematic intro leading to a title screen that shows the title",
       "consoles": [

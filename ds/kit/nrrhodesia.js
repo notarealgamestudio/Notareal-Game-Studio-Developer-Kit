@@ -53,7 +53,7 @@
     };
     R.NOTES = {
         history: 'Rhodesia was an unrecognised white-minority state. This game is a fictionalised combat replay of real C Squadron SAS operations and does not endorse that state. Zimbabwe became independent in 1980. Casualty figures for these operations are disputed.',
-        controls: 'D-pad move  Stylus / right stick look  L / R fire  Touch AIM aims  A reload  B interact  X weapon  Y knife  START pause',
+        controls: 'D-pad move and strafe (CONTROLS: D-pad sides -> Turn)  Stylus / right stick look  L / R fire  Touch AIM aims  A reload  B interact  X weapon  Y knife  START pause',
         ds: 'Copy Battle for Rhodesia - C Squadron.nds to roms/NDS on the RG DS Plus and open it with DraStic.'
     };
 
@@ -165,7 +165,7 @@
         for (const [x, z] of [[6, 36], [-6, 30], [14, 20], [-13, 18], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
         for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8]]) rock(a, x, z, s);
         // outside sentries, then the camp guard: gate pair, yard patrols, store door, tower marksman, commander in the store
-        ents.push(E(0, 0, 24), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));
+        ents.push(E(0, 0, 15), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));   // sentries start outside the 21 m sight range of the LZ spawn
         ents.push(E(0, 9, -7), E(0, -16, -8), E(1, 18, -8), E(0, 0, -12.6), E(0, 15, 1), E(2, 13, 0));
         ents.push(E(0, -10, -16), E(0, 21, -23), E(1, -20, -27), E(3, -9.5, -16.6));
         ents.push(ent(5, 4, 20), ent(6, -4, 17), ent(5, 11.6, -9.8), ent(6, -20, -17));

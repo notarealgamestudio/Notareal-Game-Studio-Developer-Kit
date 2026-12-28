@@ -230,7 +230,8 @@ static float rhod_cut_x, rhod_cut_z; static char rhod_rtext[44];
 static int rhod_ads, rhod_melee, rhod_raise, rhod_banner, rhod_recoil, rhod_reload_t; static char rhod_banner_s[16];
 static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this frame (pressed glow in the HUD)
 static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
-// Controls: D-pad always moves/strafes; the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
+// Controls: D-pad moves/strafes (or turns when the D-pad sides option is TURN); the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
+static float pvx, pvz, rhod_turnv, lookvx, lookvy; static int rhod_turns;   // walker velocity, eased look/turn, D-pad sides mode (0 strafe, 1 turn)
 #define RHOD_INTRO_CARD 300
 static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 480, rhod_boot_intro = 0, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
 static int rhod_cm_t, rhod_cm_panel, rhod_arch_i, rhod_qte_t, rhod_qte_stage, rhod_qte_next, rhod_title_t;   // comic-panel briefing, historical archive, quick-time touch moments, frames on the title
@@ -334,6 +335,31 @@ static int blocked(float x, float z, float y, float h, float r)
             if (c->y1 > y + 0.6f && c->y0 < y + h) return 1; } }
     }
     for (int rr = 0; rr < rail_n; rr++)                              // train wagons and locomotives stand solid on the rails
+    {   int t = rl_t[rr]; if (t < 2) continue; float base = rl_y[rr], top = base + (t == 2 ? 1.72f : 2.38f); if (top <= y + 0.6f || base >= y + h) continue;
+        float dx = x - rl_x[rr], dz = z - rl_z[rr], a = rl_yaw[rr], c = cosf(a), s = sinf(a);
+        float along = dx * s - dz * c, lat = dx * c + dz * s;
+        if (fabsf(along) < 2.80f + r && fabsf(lat) < 0.62f + r) return 1;
+    }
+    return 0;
+}
+// round body against boxes: the player is a circle, so corners slide instead of snagging on the square test
+static int circ_hits(const Cb *c, float x, float z, float y, float h, float r)
+{
+    if (c->ramp) return 0; if (c->y1 <= y + 0.6f || c->y0 >= y + h) return 0;
+    float dx = x < c->x0 ? c->x0 - x : x > c->x1 ? x - c->x1 : 0, dz = z < c->z0 ? c->z0 - z : z > c->z1 ? z - c->z1 : 0;
+    return dx * dx + dz * dz < r * r;
+}
+static int blockedc(float x, float z, float y, float h, float r)
+{
+    int cx = (int)floorf((x + 64.0f) * (1.0f / GCELL)), cz = (int)floorf((z + 64.0f) * (1.0f / GCELL));
+    for (int oz = -1; oz <= 1; oz++) for (int ox = -1; ox <= 1; ox++) {
+        int gx = cx + ox, gz = cz + oz; if ((unsigned)gx >= GN || (unsigned)gz >= GN) continue;
+        int cell = gz * GN + gx; u16 cn = gcnt[cell]; if (cn == 0) continue;
+        if (cn != 0xffff) { for (int k = 0; k < cn; k++) if (circ_hits(&cb[glist[cell][k]], x, z, y, h, r)) return 1; continue; }
+        const u32 *bm = gbits[cell];
+        for (int w = 0; w < (MAXB + 31) / 32; w++) { u32 bits = bm[w]; while (bits) { int b = __builtin_ctz(bits); bits &= bits - 1; int i = w * 32 + b; if (i >= nb) continue; if (circ_hits(&cb[i], x, z, y, h, r)) return 1; } }
+    }
+    for (int rr = 0; rr < rail_n; rr++)
     {   int t = rl_t[rr]; if (t < 2) continue; float base = rl_y[rr], top = base + (t == 2 ? 1.72f : 2.38f); if (top <= y + 0.6f || base >= y + h) continue;
         float dx = x - rl_x[rr], dz = z - rl_z[rr], a = rl_yaw[rr], c = cosf(a), s = sinf(a);
         float along = dx * s - dz * c, lat = dx * c + dz * s;
@@ -664,7 +690,11 @@ static void step_player(void)
     int btnReload = tReload && !tbReloadPrev; tbReloadPrev = tReload;
     int airTap = td && rhod_strikes > 0 && (kh & KEY_TOUCH) && t.px >= 64 && t.px <= 192 && t.py >= 168 && t.py <= 188;
     int anyBtn = td && (kh & KEY_TOUCH) && ((t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 158) || (t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 158));
-    if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { float lk = 1.0f - rhod_ads * 0.0035f; yaw += (t.px - lx) * 0.012f * lk; pit -= (t.py - ly) * 0.010f * lk; } lx = t.px; ly = t.py; } } else lx = ly = -1;
+    if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { float lk = 1.0f - rhod_ads * 0.0035f; int ddx = t.px - lx, ddy = t.py - ly; if (ddx > 32) ddx = 32; if (ddx < -32) ddx = -32; if (ddy > 32) ddy = 32; if (ddy < -32) ddy = -32;   // cap one-frame jumps; the ease keeps the same total angle
+                    lookvx += (ddx * 0.011f * lk - lookvx) * 0.55f; lookvy += (ddy * 0.0085f * lk - lookvy) * 0.55f; } lx = t.px; ly = t.py; } } else lx = ly = -1;
+    if (lookvx > -0.0004f && lookvx < 0.0004f) lookvx = 0; if (lookvy > -0.0004f && lookvy < 0.0004f) lookvy = 0;
+    if (mode != M_RHOD || (state == ST_PLAY && !rhod_pause)) { yaw += lookvx; pit -= lookvy; lookvx *= 0.55f; lookvy *= 0.55f; } else lookvx = lookvy = 0;
+    if (mode == M_RHOD) { float tt = (!drv && rhod_turns) ? ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f) : 0.0f; float tv = tt * 0.042f * (1.0f - rhod_ads * 0.004f); rhod_turnv += (tv - rhod_turnv) * 0.22f; if (rhod_turnv > -0.0006f && rhod_turnv < 0.0006f) rhod_turnv = 0; if (!drv) yaw += rhod_turnv; }
     if (mode == M_RHOD) { rhod_pf = btnFire; rhod_pa = btnAim; rhod_pk = tKnife; rhod_pr = tReload; }
     { static int tutTouchPrev; if (td) { int tt = ((kh & KEY_TOUCH) && t.px > 2 && t.px < 253 && t.py > 2 && t.py < 189) != 0; if (tt && !tutTouchPrev && rhod_cur == 0 && rhod_tut < 2) { rhod_tut++; sfx_blip(1000, 0); } tutTouchPrev = tt; } else tutTouchPrev = 0; }
     if (mode != M_RHOD) { if (!drv && (kh & KEY_LEFT)) yaw -= 0.045f; if (!drv && (kh & KEY_RIGHT)) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
@@ -676,20 +706,37 @@ static void step_player(void)
     if (((kd & KEY_SELECT) || (mode == M_RHOD && (kd & rhod_kb[4]))) && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_raise = 12; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
     if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f;
     if (state) { if (kd & KEY_A) new_game(); return; }
-    float f = 0, r = 0; if (!drv) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; if (mode == M_RHOD) { if (kh & KEY_RIGHT) r += 1; if (kh & KEY_LEFT) r -= 1; } }   // D-pad always moves/strafes; never changes look
+    float f = 0, r = 0; if (!drv) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; if (mode == M_RHOD && !rhod_turns) { if (kh & KEY_RIGHT) r += 1; if (kh & KEY_LEFT) r -= 1; } }   // D-pad moves and strafes (or turns in TURN mode); it never changes look
     float sp = RUN * (mode == M_SAND ? 1.0f : 0.8f), dt = 1.0f / 60.0f; float mx = sinf(yaw) * f * sp * dt, mz = -cosf(yaw) * f * sp * dt;
     if (mode == M_RHOD && r != 0) { mx += cosf(yaw) * r * sp * dt; mz += sinf(yaw) * r * sp * dt; }
     if (f != 0 && r != 0) { mx *= 0.7071f; mz *= 0.7071f; }
     if ((kh & KEY_UP) && (kh & KEY_DOWN)) { mx = 0; mz = 0; }
-    if (plat) {   // Mario-64 style: speed builds up and bleeds off, less control in the air, back-pedalling is slow
+    if (mode == M_RHOD) {   // walker: speed builds up and bleeds off, aiming slows the walk, strafe and back-pedal are slower
+        float maxsp = sp * 0.9f * (rhod_ads > 30 ? 0.55f : 1.0f);
+        float tf = f > 0 ? 1.0f : f < 0 ? -0.68f : 0.0f, tr = r * 0.82f; if (tf != 0 && tr != 0) { tf *= 0.7071f; tr *= 0.7071f; }
+        float tvx = (sinf(yaw) * tf + cosf(yaw) * tr) * maxsp, tvz = (-cosf(yaw) * tf + sinf(yaw) * tr) * maxsp;
+        int mv_in = (f != 0 || r != 0);
+        float acc = (mv_in ? 30.0f : 44.0f) * (onground ? 1.0f : 0.45f) * dt, dvx = tvx - pvx, dvz = tvz - pvz, dl = sqrtf(dvx * dvx + dvz * dvz);
+        if (dl > acc) { dvx = dvx / dl * acc; dvz = dvz / dl * acc; }
+        pvx += dvx; pvz += dvz;
+        if (!mv_in && pvx * pvx + pvz * pvz < 0.004f) pvx = pvz = 0;
+        mx = pvx * dt; mz = pvz * dt; spd = sqrtf(pvx * pvx + pvz * pvz);
+    } else if (plat) {   // Mario-64 style: speed builds up and bleeds off, less control in the air, back-pedalling is slow
         float target = f > 0 ? sp : f < 0 ? -sp * 0.5f : 0, acc = (f ? sp * 0.06f : sp * 0.10f) * (onground ? 1.0f : 0.35f);
         if (!onground && lj) acc = 0;
         float dv = target - spd; spd += dv > acc ? acc : dv < -acc ? -acc : dv;
         mx = sinf(yaw) * spd * dt; mz = -cosf(yaw) * spd * dt;
     }
-    float ny = py; hitwall = 0; if (!blocked(px + mx, pz, ny, 1.7f, RAD)) px += mx; else hitwall = 1; if (!blocked(px, pz + mz, ny, 1.7f, RAD)) pz += mz; else hitwall = 1;
+    float ny = py; hitwall = 0;
+    if (mode == M_RHOD) {                               // two sub-steps with a round body: walls slide, corners do not snag
+        float sx2 = mx * 0.5f, sz2 = mz * 0.5f;
+        for (int s = 0; s < 2; s++) {
+            if (!blockedc(px + sx2, pz, ny, 1.7f, RAD)) px += sx2; else { hitwall = 1; pvx = 0; }
+            if (!blockedc(px, pz + sz2, ny, 1.7f, RAD)) pz += sz2; else { hitwall = 1; pvz = 0; }
+        }
+    } else { if (!blocked(px + mx, pz, ny, 1.7f, RAD)) px += mx; else hitwall = 1; if (!blocked(px, pz + mz, ny, 1.7f, RAD)) pz += mz; else hitwall = 1; }
     float half = H->half / 8.0f; if (half > 8) { if (px > half - 1) px = half - 1; if (px < -half + 1) px = -half + 1; if (pz > half - 1) pz = half - 1; if (pz < -half + 1) pz = -half + 1; }
-    float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) py = fl; }
+    float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) { py += (fl - py) * (mode == M_RHOD ? 0.4f : 1.0f); if (fl - py < 0.03f) py = fl; } }
     if (plat && onground) jt += 1;
     if ((kd & KEY_A) && onground && !drv) {
         if (plat) {
@@ -704,7 +751,7 @@ static void step_player(void)
     if (py <= fl) { if (!onground) { jt = 0; lj = 0; } py = fl; vy = 0; onground = 1; } else if (py > fl + 0.05f) onground = 0; else onground = 1;
     for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->ramp) continue; if (vy > 0 && px > c->x0 - RAD && px < c->x1 + RAD && pz > c->z0 - RAD && pz < c->z1 + RAD && py + 1.75f > c->y0 && py + 1.6f < c->y0 + 0.4f) vy = 0; }
     if (py < -30) { damage_player(40); px = H->sx / 8.0f; pz = H->sz / 8.0f; py = floor_at(px, pz, 50, RAD); vy = 0; }
-    if ((f || r) && onground) bob += 0.2f;
+    if (mode == M_RHOD) { if (onground && spd > 0.6f) bob += 0.12f + 0.10f * spd / sp; } else if ((f || r) && onground) bob += 0.2f;
     if (cdw > 0) cdw--; if (reload > 0 && --reload == 0) { int n = W[wsel].mag - mag[wsel]; if (n > res[wsel]) n = res[wsel]; mag[wsel] += n; res[wsel] -= n; sfx_blip(500, 0); }
     if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { u32 fb = rhod_kb[0] | KEY_L | KEY_R; int fh = (kh & fb) || btnFire, fe = (kd & fb) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
     else if (kd & KEY_B) { /* sandbox: ground pound feel */ if (!onground) vy = plat ? -24 : -14; }
@@ -773,8 +820,8 @@ static void step_enemies(void)
             }
         }
         float d = ea_d[i];
-        if (n->burst > 0 && (frames & 3) == 0 && n->los) { n->burst--; sfx_eshot(); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (n->role == 2) ch += 0.08f; if (n->atcover) ch -= 0.06f; if (mode == M_RHOD) ch += rhod_diff == 0 ? -0.10f : rhod_diff == 2 ? 0.09f : 0.0f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
-        else if (n->cd == 0 && n->los && d < (t->range > 3 ? t->range : 1.8f) + 8) { if (t->range > 3) { n->burst = t->burst; n->cd = t->cd; } else if (d < 1.8f) { damage_player(t->dmg); n->cd = t->cd; } }
+        if (n->burst > 0 && (frames & 3) == 0 && n->los && n->st) { n->burst--; sfx_eshot(); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (n->role == 2) ch += 0.08f; if (n->atcover) ch -= 0.06f; if (mode == M_RHOD) ch += rhod_diff == 0 ? -0.10f : rhod_diff == 2 ? 0.09f : 0.0f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
+        else if (n->st && n->cd == 0 && n->los && d < (t->range > 3 ? t->range : 1.8f) + 8) { if (t->range > 3) { n->burst = t->burst; n->cd = t->cd; } else if (d < 1.8f) { damage_player(t->dmg); n->cd = t->cd; } }   // only alerted enemies open fire
         if (mode == M_RHOD && n->st && n->los && n->role != 2 && d > 7.0f && d < 28.0f && rhod_gr_cd <= 0) { for (int g = 0; g < 4; g++) if (!rhod_gr_live[g]) { rhod_gr_live[g] = 1; rhod_gr[g].x = n->x; rhod_gr[g].y = n->y + 1.4f; rhod_gr[g].z = n->z; rhod_gr[g].t = 95.0f; rhod_gr_cd = rhod_diff == 2 ? 150 : rhod_diff == 0 ? 420 : 280; sfx_blip(600, 1); break; } }
     }
 }
@@ -898,7 +945,7 @@ static void rhod_setup(int i)
     rhod_objnew = 0; rhod_tut = i == 0 ? 0 : 2;
     rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0; rhod_art_tex(rhod_art_idx);
     rhod_mission(i);
-    px = m->sx / 8.0f; pz = m->sz / 8.0f; yaw = m->syaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; bob = 0; tp = 0; spd = 0; jt = lj = jchain = 0;
+    px = m->sx / 8.0f; pz = m->sz / 8.0f; yaw = m->syaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; bob = 0; tp = 0; spd = 0; jt = lj = jchain = 0; pvx = pvz = 0; rhod_turnv = 0; lookvx = lookvy = 0;
     maxhp = H->hp; hp = maxhp; sh = 0; maxsh = 0; hurtf = msgt = hitm = cdw = reload = 0;
     rhod_nobj = m->nobj > 12 ? 12 : m->nobj;
     memset(rhod_sf, 0, sizeof rhod_sf); rhod_qh = rhod_qt = 0; rhod_rt = 0; rhod_rwho = 0; rhod_cut_t = rhod_cut_dur = rhod_cut_cam = 0; rhod_ext = rhod_contact = 0; rhod_rtext[0] = 0;
@@ -1042,28 +1089,30 @@ static void rhod_intro_step(void)
         state = ST_PLAY; rhod_next(); say(m ? m->code : ""); rhod_obj_prev = rhod_obj; rhod_script_trig(0); sfx_blip(1400, 0);
     }
 }
-static void rhod_bind_default(void) { static const u8 dk[6] = { 5, 4, 0, 1, 2, 3 }; for (int i = 0; i < 6; i++) { rhod_kc[i] = dk[i]; rhod_kb[i] = rhod_btn_mask[dk[i]]; } }
+static void rhod_bind_default(void) { static const u8 dk[6] = { 5, 4, 0, 1, 2, 3 }; for (int i = 0; i < 6; i++) { rhod_kc[i] = dk[i]; rhod_kb[i] = rhod_btn_mask[dk[i]]; } rhod_turns = 0; }
 static void rhod_bind_save(void)
 {
-    if (!saveOk || !remapPath[0]) return; FILE *f = fopen(remapPath, "wb"); if (!f) return; fwrite(rhod_kc, 1, 6, f); fclose(f);
+    if (!saveOk || !remapPath[0]) return; FILE *f = fopen(remapPath, "wb"); if (!f) return; u8 b[7]; for (int i = 0; i < 6; i++) b[i] = rhod_kc[i]; b[6] = (u8)(rhod_turns & 1); fwrite(b, 1, 7, f); fclose(f);
 }
 static void rhod_bind_load(void)
 {
-    if (!remapPath[0]) return; FILE *f = fopen(remapPath, "rb"); if (!f) return; u8 b[6];
-    if (fread(b, 1, 6, f) == 6) { int ok = 1; for (int i = 0; i < 6; i++) if (b[i] > 5) ok = 0; if (ok) for (int i = 0; i < 6; i++) { rhod_kc[i] = b[i]; rhod_kb[i] = rhod_btn_mask[b[i]]; } }
+    if (!remapPath[0]) return; FILE *f = fopen(remapPath, "rb"); if (!f) return; u8 b[7];
+    int got = (int)fread(b, 1, 7, f);
+    if (got >= 6) { int ok = 1; for (int i = 0; i < 6; i++) if (b[i] > 5) ok = 0; if (ok) { for (int i = 0; i < 6; i++) { rhod_kc[i] = b[i]; rhod_kb[i] = rhod_btn_mask[b[i]]; } rhod_turns = got >= 7 ? (b[6] & 1) : 0; } }
     fclose(f);
 }
 static void rhod_pause_step(void)
 {
     u32 kd = rhod_kdown; touchPosition t; touchRead(&t);   // main already scanned keys this frame; scanning again would clear keysDown()
     if (rhod_remap) {
-        if (kd & KEY_UP) { rhod_remap_sel = (rhod_remap_sel + 5) % 6; sfx_blip(700, 0); }
-        if (kd & KEY_DOWN) { rhod_remap_sel = (rhod_remap_sel + 1) % 6; sfx_blip(700, 0); }
+        if (kd & KEY_UP) { rhod_remap_sel = (rhod_remap_sel + 6) % 7; sfx_blip(700, 0); }
+        if (kd & KEY_DOWN) { rhod_remap_sel = (rhod_remap_sel + 1) % 7; sfx_blip(700, 0); }
         int cyc = 0;
         if (kd & KEY_LEFT) cyc = -1; if (kd & KEY_RIGHT) cyc = 1; if (kd & KEY_A) cyc = 1;
         if (kd & KEY_X) { rhod_bind_default(); rhod_bind_save(); sfx_blip(900, 0); }
-        if ((kd & KEY_TOUCH) && t.py >= 54 && t.py < 54 + 6 * 15) { int row = (t.py - 54) / 15; if (row >= 0 && row < 6) { rhod_remap_sel = row; cyc = 1; } }
-        if (cyc) { int cur = rhod_kc[rhod_remap_sel], c = (cur + cyc + 6) % 6;
+        if ((kd & KEY_TOUCH) && t.py >= 50 && t.py < 50 + 7 * 13) { int row = (t.py - 50) / 13; if (row >= 0 && row < 7) { rhod_remap_sel = row; cyc = 1; } }
+        if (cyc && rhod_remap_sel == 6) { rhod_turns ^= 1; rhod_bind_save(); sfx_blip(900, 0); }   // D-pad sides: strafe or turn
+        else if (cyc) { int cur = rhod_kc[rhod_remap_sel], c = (cur + cyc + 6) % 6;
             for (int i = 0; i < 6; i++) if (i != rhod_remap_sel && rhod_kc[i] == c) { rhod_kc[i] = (u8)cur; rhod_kb[i] = rhod_btn_mask[cur]; }   // swap with the action that had this button
             rhod_kc[rhod_remap_sel] = (u8)c; rhod_kb[rhod_remap_sel] = rhod_btn_mask[c]; rhod_bind_save(); sfx_blip(900, 0); }
         if (kd & KEY_B) { rhod_remap = 0; sfx_blip(900, 0); }
@@ -1265,7 +1314,7 @@ static void veh_step(void)
         veh_eye = 0;
         for (int v = 0; v < veh_n; v++) { float dx = vh_x[v] - px, dz = vh_z[v] - pz, d2 = dx * dx + dz * dz; if (d2 < near_d2) { near_d2 = d2; veh_near = v; } }
         if (veh_near >= 0 && (((rhod_kdown & KEY_A) != 0) || hint)) {
-            int v = veh_near; veh_in = v + 1; veh_spd = 0; veh_eye = vh_t[v] == 0 ? 0.24f : vh_t[v] == 1 ? -0.07f : vh_t[v] == 3 ? 0.62f : -0.32f;
+            int v = veh_near; veh_in = v + 1; veh_spd = 0; pvx = pvz = 0; veh_eye = vh_t[v] == 0 ? 0.24f : vh_t[v] == 1 ? -0.07f : vh_t[v] == 3 ? 0.62f : -0.32f;
             px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1; yaw = vh_yaw[v]; say(veh_name[vh_t[v]]); sfx_blip(1200, 1);
         }
         return;
@@ -1276,7 +1325,7 @@ static void veh_step(void)
     if (((rhod_kdown & KEY_B) != 0) || hint) {            // get out at a free spot beside the vehicle
         float fx = vh_x[v] + cosf(yaw) * 1.9f, fz = vh_z[v] + sinf(yaw) * 1.9f; rhod_free_spot(&fx, &fz, 0.2f);
         if (ty == 1) vh_y[v] = floor_at(vh_x[v], vh_z[v], 0.3f, 1.0f);
-        veh_in = 0; veh_eye = 0; veh_spd = 0; px = fx; pz = fz; py = floor_at(fx, fz, 50.0f, 0.4f); vy = 0; onground = 1; say("ON FOOT"); sfx_blip(800, 0); return;
+        veh_in = 0; veh_eye = 0; veh_spd = 0; pvx = pvz = 0; px = fx; pz = fz; py = floor_at(fx, fz, 50.0f, 0.4f); vy = 0; onground = 1; say("ON FOOT"); sfx_blip(800, 0); return;
     }
     float steer = ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f);
     if (ty == 0 || ty == 2 || ty == 3) {                   // wheels, hull or hooves: accelerate, reverse, steer; the boat needs water, the horse avoids it
@@ -1687,10 +1736,12 @@ static void rhod_hud(void)
         rect(24, 32, 208, 142, RGB15(3, 5, 3) | BIT(15)); hframe(24, 32, 208, 142, bgrn); hframe(26, 34, 204, 138, metal);
         if (rhod_remap) {
             text(100, 40, "CONTROLS", bgrn);
-            for (int i = 0; i < 6; i++) { int y = 56 + i * 15; if (i == rhod_remap_sel) { rect(36, y - 2, 184, 12, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 12, bgrn); }
+            for (int i = 0; i < 6; i++) { int y = 52 + i * 13; if (i == rhod_remap_sel) { rect(36, y - 2, 184, 11, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 11, bgrn); }
                 sprintf(b, "%s  < %s >", rhod_act_name[i], rhod_btn_name[rhod_kc[i]]); text(48, y, b, i == rhod_remap_sel ? bgrn : wh); }
-            sfont(94, 143, "L / R ALWAYS FIRE", gold);
-            text(34, 152, "UP/DOWN ACTION  L/R CHANGE", gr); text(34, 161, "A CHANGE  B DONE  X DEFAULTS", gr);
+            { int y = 52 + 6 * 13; if (rhod_remap_sel == 6) { rect(36, y - 2, 184, 11, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 11, bgrn); }
+                sprintf(b, "D-PAD SIDES  < %s >", rhod_turns ? "TURN" : "STRAFE"); text(48, y, b, rhod_remap_sel == 6 ? bgrn : wh); }
+            sfont(94, 140, "L / R ALWAYS FIRE", gold);
+            text(34, 149, "UP/DOWN ACTION  L/R CHANGE", gr); text(34, 158, "A CHANGE  B DONE  X DEFAULTS", gr);
         } else {
             text(110, 40, "PAUSED", bgrn);
             const char *rows[4] = { "RESUME", "CONTROLS", "RESTART MISSION", "MISSION SELECT" };
@@ -2601,7 +2652,7 @@ int main(int argc, char **argv)
             { static int hud_state = -1, hud_sl, hud_ovk = 0; int per = state == ST_PLAY ? 12 : state == ST_TITLE ? 8 : 20;
               int ovk = 0;
               if (state == ST_PLAY) {
-                  if (rhod_pause) ovk = 1 + rhod_pause_sel * 8 + rhod_remap * 1000 + rhod_remap_sel * 64;
+                  if (rhod_pause) ovk = 1 + rhod_pause_sel * 8 + rhod_remap * 1000 + rhod_remap_sel * 64 + rhod_turns * 16;
                   else if (rhod_qte_t > 0) ovk = 2 + ((frames >> 2) & 7) * 16 + rhod_qte_stage * 128 + (rhod_qte_t / 8) * 1000;
                   else if (rhod_rt > 0) { int hb = 0; for (int k = 0; rhod_rtext[k] && k < 24; k++) hb = hb * 31 + rhod_rtext[k]; ovk = 4 + rhod_rwho * 16 + (hb & 1023) * 64 + (rhod_rt == 1 ? 32 : 0); }
                   else if (rhod_banner > 0) { int hb = 0; for (int k = 0; rhod_banner_s[k] && k < 24; k++) hb = hb * 31 + rhod_banner_s[k]; ovk = 5 + (hb & 1023) * 64 + (rhod_banner == 1 ? 32 : 0); }

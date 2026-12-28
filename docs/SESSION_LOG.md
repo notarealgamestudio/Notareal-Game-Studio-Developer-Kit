@@ -1,3 +1,14 @@
+## 2026-12-28 - Freebuff - WP-7.200: smoother movement, button turn option, eased look, no firing before alert
+
+Owner: movement is awkward and the graphics still look like blocks; next step chosen: movement first, then scenery meshes.
+
+- **Engine `ds/engine/world3d/source/main.c`:** RHOD walker now has velocity (`pvx`/`pvz`) with acceleration (30 m/s^2 on ground, 44 m/s^2 braking, 0.45 air control), base speed 0.9*RUN, 0.55 slow walk while aiming, 0.82 strafe and 0.68 back-pedal, so starts and stops are smooth. New round-body collision `circ_hits`/`blockedc` with two sub-steps replaces the per-axis square test for the player, so walls slide and box corners no longer snag; stepping up is eased. Touch look eases each drag (0.55) and caps one-frame jumps at 32 px with the same total angle. Pause CONTROLS gains row 7 **D-PAD SIDES** (STRAFE default, TURN rotates the view with an eased 0.042 rad/frame), saved in `.remap` byte 6 and included in the HUD redraw key. Enemies only start or continue bursts and melee after they are alerted (`n->st`); before, marksmen fired at an unalerted player while the HUD showed CLEAR.
+- **Data `ds/kit/nrrhodesia.js`:** first OP NEUTRON sentry moved from z=24 to z=15 so the LZ spawn at z=40 starts outside the 21 m sight range; `NOTES.controls` updated. Validation warnings 0.
+- **Docs:** README controls, SOURCE controls, `nrknowledge.js` entry, this log, `tasks.json` WP-7.200.
+- **Emulator (DeSmuME, shipping ROM, fresh harness install):** OP NEUTRON play at frames 2300/2650 shows CLEAR status and HP 100 standing at the spawn; holding UP from 2650 to 2900 walked to 12 m from the overlook (31 m -> 12 m); the CONTROLS screen shows all 7 rows, RIGHT on D-PAD SIDES shows TURN, and holding LEFT in TURN mode rotated the view while the position stayed at the spawn. Screens `/tmp/st_*`, `/tmp/t2_*`.
+- **Checks:** engine rebuilt (BlocksDS 2.1.0); campaign ROM 1,410,672 B, md5 `039a9835c527a0990bba62c7c2c7201c`, both copies equal, NRVerify true; editor bundle and launcher rebuilt; user zip refreshed. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41.
+- **NOT VERIFIED:** real RG DS Plus hardware feel, stylus/right-stick look on the device, sound, full playthrough, corner sliding in play (only the code path was checked by walking straight), other 14 missions untouched. **Still open from the complaint:** the graphics are still boxes; scenery meshes and 128x128 8bpp textures are the next step.
+
 ## 2026-12-28 - Freebuff - WP-7.199: OP SHOVEL rebuilt as a bespoke 3D place (Tete bridge)
 
 Owner: continue working on the other missions after mission 1 was approved.

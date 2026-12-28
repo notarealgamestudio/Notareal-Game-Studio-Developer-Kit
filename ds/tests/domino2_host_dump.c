@@ -17,7 +17,7 @@
 /* ds/tests/domino2_host_assets.c defines them in the exporter's formats and fills them; it is a separate
  * translation unit so the compiler cannot fold the engine's const reads back to the initial zeros. */
 void domino2_build_assets(void);
-static const int CH_NV[5] = {90, 120, 98, 88, 120};   /* the disc's vertex counts, C13.TMD entries 0-4 */
+static const int CH_NV[6] = {90, 120, 98, 88, 120, 92};   /* the disc's vertex counts (C13.TMD entries 0-4) and AIDOM's own mesh */
 
 /* ---------------------------------------------------------------- CD stand-in ---- */
 /* On a PlayStation the stage assets are files on the disc, read by cd_load(); here the same disc names map to the
@@ -33,6 +33,9 @@ extern const unsigned char s5_0_bin[4], s5_1_bin[4], s5_2_bin[4], s5_3_bin[4], s
 extern const unsigned char s6_0_bin[4], s6_1_bin[4], s6_2_bin[4], s6_3_bin[4], s6_y256_bin[4], pal6_bin[4];
 extern const unsigned char floor7_bin[16], props7_bin[16384];
 extern const unsigned char s7_0_bin[4], s7_1_bin[4], s7_2_bin[4], s7_3_bin[4], s7_y256_bin[4], pal7_bin[4];
+extern const unsigned char aidom_bin[8192], aidom_tex_bin[32768], anim_6_bin[8192];
+extern const unsigned char floor8_bin[16], props8_bin[16384];
+extern const unsigned char s8_0_bin[4], s8_1_bin[4], s8_2_bin[4], s8_3_bin[4], s8_y256_bin[4], pal8_bin[4];
 static const unsigned char xa_stub[16];   /* the music files' places on the host disc (the host drive never decodes them) */
 static void *host_cd_asset(const char *name, int *size) {
     static const struct { const char *n; const void *p; int sz; } T[] = {
@@ -61,6 +64,9 @@ static void *host_cd_asset(const char *name, int *size) {
         {"STG6\\FLR7.BIN", floor7_bin, sizeof floor7_bin}, {"STG6\\PRP7.BIN", props7_bin, sizeof props7_bin},
         {"STG6\\S70.BIN", s7_0_bin, sizeof s7_0_bin}, {"STG6\\S71.BIN", s7_1_bin, sizeof s7_1_bin}, {"STG6\\S72.BIN", s7_2_bin, sizeof s7_2_bin},
         {"STG6\\S73.BIN", s7_3_bin, sizeof s7_3_bin}, {"STG6\\S7Y.BIN", s7_y256_bin, sizeof s7_y256_bin}, {"STG6\\PAL7.BIN", pal7_bin, sizeof pal7_bin},
+        {"STG8\\FLR8.BIN", floor8_bin, sizeof floor8_bin}, {"STG8\\PRP8.BIN", props8_bin, sizeof props8_bin},
+        {"STG8\\S80.BIN", s8_0_bin, sizeof s8_0_bin}, {"STG8\\S81.BIN", s8_1_bin, sizeof s8_1_bin}, {"STG8\\S82.BIN", s8_2_bin, sizeof s8_2_bin},
+        {"STG8\\S83.BIN", s8_3_bin, sizeof s8_3_bin}, {"STG8\\S8Y.BIN", s8_y256_bin, sizeof s8_y256_bin}, {"STG8\\PAL8.BIN", pal8_bin, sizeof pal8_bin},
         {"STR\\COMMON.STR", &xa_stub, sizeof xa_stub}, {"STR\\STAGE.STR", &xa_stub, sizeof xa_stub},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
@@ -216,6 +222,8 @@ int main(int argc, char **argv) {
     step(0, 10);
     chk(state == ST_TITLE, "the game boots to the title screen");
     chk(nchar == 5, "all five characters load from the character file");
+    chk(NCHAR == 6 && charO[5].h && charO[5].h->nv == CH_NV[5], "AIDOM, the sixth character, loads his own 92-vertex mesh (built-in aidom.bin)");
+    chk(!strcmp(CNAME[5], "AIDOM") && CDEF[5][0] == 1 && CDEF[5][1] == 0 && CTHM[5][2] > CTHM[5][0], "AIDOM is in the select tables: his name, the 1-0 number and his chrome-cyan theme colour");
     chk(host_ot_prims > 0, "the renderer emits primitives on the host");
     chk(frame_no > 0 && nui == 0, "the 2D tile queue is emptied every frame");
 
@@ -305,7 +313,7 @@ int main(int argc, char **argv) {
     to_select();
     chk(state == ST_SELECT, "START on the menu opens SELECT CHARACTER");
     chk(camy == py + SEL_H, "the select screen frames the real 3D character on the mat");
-    chk(unlocked[0] && unlocked[1] && !unlocked[2] && !unlocked[3] && !unlocked[4], "only Mr. and Miss Domino start unlocked");
+    chk(unlocked[0] && unlocked[1] && !unlocked[2] && !unlocked[3] && !unlocked[4] && !unlocked[5], "only Mr. and Miss Domino start unlocked (AIDOM too: he stays locked)");
     press(PAD_RIGHT);
     chk(character == 1, "right picks the next unlocked character");
     press(PAD_RIGHT);
@@ -314,9 +322,9 @@ int main(int argc, char **argv) {
     chk(character == 1, "left from Mr. Domino picks Miss Domino");
     press(PAD_LEFT);
     chk(character == 0, "left skips the locked characters back to Mr. Domino");
-    unlocked[2] = unlocked[3] = unlocked[4] = 1;       /* unlock the other three for the mesh and play tests */
+    unlocked[2] = unlocked[3] = unlocked[4] = 1;       /* unlock the other three heroes for the mesh and play tests */
     press(PAD_RIGHT);
-    chk(character == 1, "with all five unlocked right picks the next character");
+    chk(character == 1, "with the five heroes unlocked right picks the next character");
     press(PAD_RIGHT);
     chk(character == 2, "and the next one is Bruce");
     press(PAD_LEFT);
@@ -324,12 +332,17 @@ int main(int argc, char **argv) {
     press(PAD_LEFT);
     chk(character == 0, "back on Mr. Domino");
     press(PAD_LEFT);
-    chk(character == 4, "left from the first character wraps to the fifth now that it is unlocked");
+    chk(character == 4, "with AIDOM locked left from Mr. Domino skips him and picks D-M-?0, the fifth character");
     press(PAD_RIGHT);
-    chk(character == 0, "right from the fifth wraps back to the first");
+    chk(character == 0, "right from D-M-?0 skips the locked AIDOM and wraps to Mr. Domino");
+    unlocked[5] = 1;                                   /* the four heroes are in: AIDOM joins the select screen */
+    press(PAD_LEFT);
+    chk(character == 5, "left from Mr. Domino wraps to AIDOM now that he is unlocked");
+    press(PAD_RIGHT);
+    chk(character == 0, "right from AIDOM wraps back to Mr. Domino");
     {
         int meshes = 1, anims = 1, names = 1;
-        for (int c = 0; c < 5; c++) {
+        for (int c = 0; c < NCHAR; c++) {
             for (int i = 0; i < 6 && character != c; i++) press(PAD_RIGHT);
             step(0, 2);
             if (charO[c].h->nv != CH_NV[c]) meshes = 0;
@@ -571,8 +584,8 @@ int main(int argc, char **argv) {
     /* ---- 13. the seven new stages: clear every one in order; the final factory has three parts ---- */
     {
         int t1 = 0, t2 = 0, f, s;
-        static const char *const TITLE[7] = {"QUICK MART", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY"};
-        static const int SUP[7] = {90, 100, 120, 130, 140, 150, 170};
+        static const char *const TITLE[8] = {"QUICK MART", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY", "BATTLEFIELD"};
+        static const int SUP[8] = {90, 100, 120, 130, 140, 150, 170, 200};
         begin(0, 0);
         chk(strcmp(STAGES[0].name, TITLE[0]) == 0 && supply == SUP[0], "the new campaign starts at the Quick Mart with its planned supply");
         chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Quick Mart has five required tricks and two optional switches");
@@ -611,7 +624,17 @@ int main(int argc, char **argv) {
                 t2 = total + score;
                 chk(t2 > t1, "the total after the factory adds all seven stages");
                 step(0, 70); press(PAD_START);
-                chk(state == ST_ENDING && grand == t2, "START on the final results keeps the total and opens the ending");
+                chk(state == ST_CARD && stage == 7 && strcmp(STAGES[7].name, TITLE[7]) == 0,
+                    "with Pierre and D-M-?0 unlocked the factory's results open the hidden stage 8 card: BATTLEFIELD");
+                press(PAD_START);
+                chk(state == ST_RUN && stage == 7 && supply == SUP[7], "the BATTLEFIELD card starts the bonus run at once with its 200 dominoes");
+                f = 0; while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+                chk(state == ST_RESULT && stage == 7 && req_done == STAGES[7].parts[0].need && ndom == 0 && tricks == STAGES[7].ngad,
+                    "the bot clears the BATTLEFIELD: all six required tricks and both optional ones fire and every line is down");
+                t2 = total + score;
+                chk(t2 > t1, "the bonus stage adds to the running total");
+                step(0, 70); press(PAD_START);
+                chk(state == ST_ENDING && grand == t2, "START on the BATTLEFIELD results keeps the total and opens the ending");
                 step(0, 40); press(PAD_START);
                 press(PAD_START);
                 chk(state == ST_TITLE && grand == t2 && total == 0, "skipping the ending and the staff roll goes back to the title with the total kept");
@@ -800,6 +823,10 @@ int main(int argc, char **argv) {
             && strcmp(STAGES[6].parts[2].gad[3].name, "MOTHER DOMINO") == 0,
             "every switch has its own new trick name");
         chk(RIVAL_SCORE[0][0] == 5000 && RIVAL_SCORE[0][9] == 1100 && RIVAL_SCORE[6][0] == 5000, "each new stage has its ten rival scores");
+        chk(STAGES[7].ngad == 8 && STAGES[7].need == 6 && STAGES[7].nparts == 1 && STAGES[7].supply0 == 200,
+            "the hidden BATTLEFIELD is one loop with eight switches (six required) and 200 dominoes");
+        chk(strcmp(STAGES[7].name, "BATTLEFIELD") == 0 && !strcmp(RIVAL_NAME[7][0], "SABLE") && RIVAL_SCORE[7][0] == 6000 && RIVAL_SCORE[7][9] == 1600,
+            "the hidden stage card reads BATTLEFIELD, with its ten bushveld rivals and scores");
         chk(!strcmp(RIVAL_NAME[0][0], "SODA") && !strcmp(RIVAL_NAME[3][0], "PIXEL") && !strcmp(RIVAL_NAME[6][9], "MOLD"),
             "the rival names come from the new stage JSON, one row a stage");
         chk(STAGES[0].gad[5].required == 0 && STAGES[0].gad[6].required == 0 && STAGES[1].parts[0].gad[0].required == 1
@@ -872,7 +899,7 @@ int main(int argc, char **argv) {
     /* ---- 21. character traits and unlocks ---- */
     {
         int a, b;
-        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
         begin(0, 0);
         a = ps16; step(0, 20); a = ps16 - a;        /* Mr. Domino: 100% speed */
         begin(2, 0);                                 /* Bruce: +8% */
@@ -886,17 +913,27 @@ int main(int argc, char **argv) {
         begin(3, 0);
         { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); b = s0 - stam; }
         chk(b > a && a > 0, "Pierre's breath runs out faster than Mr. Domino's");
-        campaign_done = 0; unlocked[2] = unlocked[3] = unlocked[4] = 0;
+        begin(5, 0);                                 /* AIDOM: the fastest hero, with the longest breath */
+        b = ps16; step(0, 20); b = ps16 - b;
+        chk(b > a * 125 / 100 - 1, "AIDOM is the fastest character: +25% on Mr. Domino's speed");
+        begin(0, 0);
+        { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); a = s0 - stam; }
+        begin(5, 0);
+        { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); b = s0 - stam; }
+        chk(b < a && b > 0, "AIDOM's breath lasts longer than Mr. Domino's (the machine does not tire)");
+        campaign_done = 0; for (int i = 0; i < NCHAR; i++) unlocked[i] = 0;
         for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4;
         unlock_check();
-        chk(!unlocked[2] && !unlocked[3] && !unlocked[4], "no unlocks before the game is beaten");
+        chk(!unlocked[2] && !unlocked[3] && !unlocked[4] && !unlocked[5] && !bonus_open(), "no unlocks before the game is beaten (AIDOM and the BATTLEFIELD closed too)");
         campaign_done = 1; best_rank[0] = 0; unlock_check();
-        chk(unlocked[2] && !unlocked[3] && !unlocked[4], "beating the game unlocks Bruce; Pierre and D-M-?0 still need their ranks");
+        chk(unlocked[2] && !unlocked[3] && !unlocked[4] && !unlocked[5] && !bonus_open(), "beating the game unlocks Bruce; Pierre, D-M-?0, AIDOM and the BATTLEFIELD still wait");
         for (int i = 0; i < NSTAGE; i++) best_rank[i] = 2; unlock_check();
-        chk(unlocked[3] && !unlocked[4], "County on every stage unlocks Pierre");
-        for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4; unlock_check();
-        chk(unlocked[4], "U.S. on every stage unlocks D-M-?0");
-        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        chk(unlocked[3] && !unlocked[4] && !unlocked[5] && !bonus_open(), "County on every stage unlocks Pierre; D-M-?0, AIDOM and the BATTLEFIELD stay locked");
+        for (int i = 0; i < NSTAGE; i++) best_rank[i] = 4; best_rank[7] = -1; unlock_check();
+        chk(unlocked[4] && unlocked[5] && bonus_open(), "U.S. on the campaign stages unlocks D-M-?0, and with Pierre and D-M-?0 unlocked AIDOM and the BATTLEFIELD open (stage 8 needs no rank of its own)");
+        campaign_done = 0; unlock_check();
+        chk(unlocked[5] && bonus_open(), "AIDOM and the BATTLEFIELD stay open once unlocked");
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
     }
 
     /* ---- 22. BUTTON ASSIGN: the lay button can be remapped and the game uses it ---- */
@@ -928,15 +965,38 @@ int main(int argc, char **argv) {
     {
         save_data_t sv, out; uint8_t blk[SAVE_BLOCK_SIZE];
         memset(&sv, 0, sizeof sv); sv.stage = 3; sv.character = 2; sv.speed = 1; sv.lay = 4; sv.bgm = 6; sv.se = 7; sv.voice = 5;
-        sv.continues = 2; sv.unlocked[2] = 1; sv.best_rank[0] = 4; sv.best_rank[6] = -1; sv.stage_best[0] = 12345; sv.stage_best[4] = 28000; sv.stage_best[6] = 33333;
+        sv.continues = 2; sv.unlocked[2] = 1; sv.unlocked[5] = 1; sv.best_rank[0] = 4; sv.best_rank[6] = -1; sv.best_rank[7] = 5;
+        sv.stage_best[0] = 12345; sv.stage_best[4] = 28000; sv.stage_best[6] = 33333; sv.stage_best[7] = 44444;
         save_pack(&sv, blk);
-        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2' && blk[4] == 2, "the save block carries the DMN2 header and version 2");
+        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2' && blk[4] == 3, "the save block carries the DMN2 header and version 3");
         chk(save_unpack(&out, blk) && out.stage == 3 && out.character == 2 && out.speed == 1 && out.lay == 4 &&
-            out.bgm == 6 && out.se == 7 && out.voice == 5 && out.continues == 2 && out.unlocked[2] == 1 &&
-            out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.stage_best[0] == 12345 && out.stage_best[4] == 28000 && out.stage_best[6] == 33333,
-            "the save block round-trips every field");
+            out.bgm == 6 && out.se == 7 && out.voice == 5 && out.continues == 2 && out.unlocked[2] == 1 && out.unlocked[5] == 1 &&
+            out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.best_rank[7] == 5 && out.stage_best[0] == 12345 &&
+            out.stage_best[4] == 28000 && out.stage_best[6] == 33333 && out.stage_best[7] == 44444,
+            "the save block round-trips every field (including AIDOM's unlock, stage 8's rank and best score)");
         blk[25] ^= 1;
         chk(!save_unpack(&out, blk), "a changed byte fails the save checksum");
+        {   /* an old version 2 block (five characters, seven stages) still loads */
+            save_data_t o3; uint8_t v2[SAVE_BLOCK_SIZE]; memset(v2, 0, sizeof v2);
+            v2[0] = 'D'; v2[1] = 'M'; v2[2] = 'N'; v2[3] = '2'; v2[4] = 2; v2[6] = 3; v2[7] = 2; v2[8] = 1; v2[10] = 8; v2[11] = 8; v2[12] = 8;
+            v2[14 + 2] = 1; v2[14 + 3] = 1; v2[14 + 4] = 1; v2[19 + 0] = 4; v2[19 + 6] = (uint8_t)-1;
+            v2[26 + 0] = 0x39; v2[27 + 0] = 0x30;         /* stage 1 best 12345 */
+            uint32_t sum = 0; for (int i = 0; i < 60; i++) sum += v2[i];
+            v2[60] = sum & 255; v2[61] = (sum >> 8) & 255; v2[62] = (sum >> 16) & 255; v2[63] = (sum >> 24) & 255;
+            chk(save_unpack(&o3, v2) && o3.stage == 3 && o3.character == 2 && o3.unlocked[4] == 1 && o3.unlocked[5] == 0 &&
+                o3.best_rank[0] == 4 && o3.best_rank[6] == -1 && o3.best_rank[7] == -1 && o3.stage_best[0] == 12345 && o3.stage_best[7] == 0 && o3.speed == 1,
+                "an old version 2 save still loads: five characters, seven stages, AIDOM and the BATTLEFIELD locked");
+        }
+        {   /* a save that names the bonus stage or AIDOM without the unlock is brought back to a legal state */
+            save_data_t s5; memset(&s5, 0, sizeof s5); save_default(&s5); s5.stage = 7; s5.character = 5; s5.unlocked[5] = 1;
+            save_apply(&s5);
+            chk(stage == 0 && character == 0 && !unlocked[5] && !bonus_open(), "a save on the BATTLEFIELD with AIDOM, without the four heroes, falls back to stage 1 and Mr. Domino");
+            save_default(&s5); s5.stage = 7; s5.character = 5; for (int i = 0; i < NCHAR; i++) s5.unlocked[i] = 1; s5.best_rank[7] = 3; s5.stage_best[7] = 5150;
+            save_apply(&s5);
+            chk(stage == 7 && character == 5 && bonus_open() && charO[5].h->nv == CH_NV[5] && clipnv[0] == CH_NV[5] && best_rank[7] == 3 && stage_best[7] == 5150,
+                "a save with everything unlocked resumes on the BATTLEFIELD with AIDOM selected and his own clips loaded");
+            have_save = 0; character = 0; load_stage(0); reset_level(); load_character_anim(0);
+        }
         memset(host_card, 0, sizeof host_card);           /* a blank, unformatted card */
         host_card_exists = 1; host_card_reads = host_card_writes = 0;
         chk(mc_present() && !mc_is_formatted() && mc_load_data(blk) == -4, "a blank card reads as unformatted");
@@ -1014,15 +1074,15 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[7] = {50, 41, 54, 26, 51, 54, 16};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage */
+        static const int NSC[8] = {50, 41, 54, 26, 51, 54, 16, 35};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage */
         int ok = 1;
-        for (int n = 0; n < 7; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own scenery props (50, 41, 54, 26, 51, 54, 16)");
+        for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
+        chk(ok, "each new stage carries its own scenery props (50, 41, 54, 26, 51, 54, 16, and the BATTLEFIELD's 35)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
             "the train station and factory place their own scenery models on the flat floor");
-        for (int n = 0; n < 7; n++) {
+        for (int n = 0; n < NSTAGE; n++) {
             load_stage(n); reset_level();
             { const scen_t *sc = STAGES[n].scen; int all = 1;
               for (int i = 0; i < STAGES[n].nscen; i++) if (sc[i].model >= nprop || sc[i].yaw >= 4096) all = 0;
@@ -1038,7 +1098,7 @@ int main(int argc, char **argv) {
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
     {
         int p0;
-        for (int i = 0; i < 5; i++) unlocked[i] = 1;
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
         load_stage(0); reset_level();
         chk(OBS[0].lo == 5700 && OBS[0].hi == 7700 && OBS[0].lat == 100, "the library has its intruder patrol on the middle stretch of the main ring");
         chk(obs_pos14 == OBS[0].hi * 14 && !obs_active, "the intruder waits at the high end of its stretch until Dom leaves the start cell");
@@ -1076,6 +1136,8 @@ int main(int argc, char **argv) {
         chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "a run in the Quick Mart plays the stage 1 theme (STAGE channel 0)");
         load_stage(6); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
         chk(bgm_cur == BGM_ST6 && host_cd_chan == 7, "a run in the Domino Factory plays the stage 7 theme (STAGE channel 7)");
+        load_stage(7); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
+        chk(bgm_cur == BGM_ST7 && host_cd_chan == 1, "a run in the hidden BATTLEFIELD plays its theme (STAGE channel 1)");
         state = ST_RESULT; step(0, 2);
         chk(bgm_cur == BGM_RESULT && host_cd_chan == 2, "the results screen plays the results stream (COMMON channel 2)");
         state = ST_FAIL; step(0, 2);
@@ -1089,11 +1151,13 @@ int main(int argc, char **argv) {
 
     /* ---- 26. ending and staff roll after the last stage ---- */
     {
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
+        unlocked[5] = 0;                               /* bonus closed: the factory is the last stage */
         to_title();
-        load_stage(NSTAGE - 1); reset_level(); state = ST_RESULT; timer = 0; score = 1234; total = 5000; step(0, 62);
+        load_stage(NSTAGE - 2); reset_level(); state = ST_RESULT; timer = 0; score = 1234; total = 5000; step(0, 62);
         chk(state == ST_RESULT, "the last stage's STAGE CLEAR screen waits for START");
         press(PAD_START);
-        chk(state == ST_ENDING && timer < END_TAG, "START on the last stage's clear screen opens the ending");
+        chk(state == ST_ENDING && timer < END_TAG, "with the bonus stage closed START on the factory's clear screen opens the ending");
         chk(grand == 6234, "the ending keeps the last running total (5000 + 1234) as the final score");
         chk(bgm_cur == BGM_TITLE && host_cd_chan == 0, "the ending plays the title stream (COMMON channel 0)");
         step(0, 200);
@@ -1106,8 +1170,15 @@ int main(int argc, char **argv) {
         chk(state == ST_TITLE && total == 0, "START on the staff roll returns to the title with the running total cleared");
         state = ST_ENDING; timer = END_TAG + STAFF_SPAN - 3; step(0, 10);
         chk(state == ST_TITLE, "the staff roll ends by itself at the title");
-        for (int w = 0; w < 5; w++) { character = w; state = ST_ENDING; timer = 200; step(0, 3); chk(state == ST_ENDING, "the ending tag draws for each of the five characters"); }
+        for (int w = 0; w < NCHAR; w++) { character = w; state = ST_ENDING; timer = 200; step(0, 3); chk(state == ST_ENDING, "the ending tag draws for each of the six characters, AIDOM included"); }
         character = 0;
+        /* bonus open: the factory's clear screen opens the BATTLEFIELD card first, and the BATTLEFIELD's clear screen the ending */
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
+        to_title();
+        load_stage(NSTAGE - 2); reset_level(); state = ST_RESULT; timer = 0; score = 100; total = 5000; step(0, 62); press(PAD_START);
+        chk(state == ST_CARD && stage == 7 && !strcmp(STAGES[7].name, "BATTLEFIELD"), "with the bonus open START on the factory's clear screen opens the BATTLEFIELD card first");
+        state = ST_RESULT; timer = 0; load_stage(NSTAGE - 1); reset_level(); score = 1234; total = 5000; step(0, 62); press(PAD_START);
+        chk(state == ST_ENDING && grand == 6234, "START on the BATTLEFIELD's clear screen opens the ending with the running total kept");
         to_title();
     }
 

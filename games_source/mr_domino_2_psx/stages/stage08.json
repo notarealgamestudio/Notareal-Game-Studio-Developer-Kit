@@ -1,0 +1,572 @@
+{
+  "id": 8,
+  "title": "BATTLEFIELD",
+  "sub": "THE BUSHVELD BONUS RUN",
+  "blurb": [
+    "HIDDEN STAGE: UNLOCKED BY THE FOUR HEROES.",
+    "RUN THE FIREBASE RING PAST THE OLD GOLD MINE."
+  ],
+  "track": "T8",
+  "assets": {
+    "floor": "STG8\\FLR8.BIN",
+    "props": "STG8\\PRP8.BIN",
+    "tex": [
+      "STG8\\S80.BIN",
+      "STG8\\S81.BIN",
+      "STG8\\S82.BIN",
+      "STG8\\S83.BIN"
+    ],
+    "y256": "STG8\\S8Y.BIN",
+    "y256_x": 320,
+    "char_x": 832,
+    "char_y": 0,
+    "char_tp": 13,
+    "pal": "STG8\\PAL8.BIN"
+  },
+  "props": {
+    "domino": 0,
+    "pad": 1,
+    "side": 470,
+    "dom_dy": 0
+  },
+  "scenery": [
+    {
+      "x": -340,
+      "y": 0,
+      "z": 262,
+      "model": 3,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 108,
+      "y": 0,
+      "z": 294,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 556,
+      "y": 0,
+      "z": 327,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 670,
+      "y": 0,
+      "z": 169,
+      "model": 5,
+      "angle": 205,
+      "variant": 0
+    },
+    {
+      "x": 483,
+      "y": 0,
+      "z": 63,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 515,
+      "y": 0,
+      "z": -385,
+      "model": 8,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 670,
+      "y": 0,
+      "z": -321,
+      "model": 10,
+      "angle": 318,
+      "variant": 0
+    },
+    {
+      "x": 233,
+      "y": 0,
+      "z": -312,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -215,
+      "y": 0,
+      "z": -104,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -663,
+      "y": 0,
+      "z": -136,
+      "model": 4,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -581,
+      "y": 0,
+      "z": -295,
+      "model": 5,
+      "angle": 44,
+      "variant": 0
+    },
+    {
+      "x": -532,
+      "y": 0,
+      "z": 44,
+      "model": 7,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -575,
+      "y": 0,
+      "z": 329,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -404,
+      "y": 0,
+      "z": 1474,
+      "model": 8,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -52,
+      "y": 0,
+      "z": 1492,
+      "model": 9,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 300,
+      "y": 0,
+      "z": 1509,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 652,
+      "y": 0,
+      "z": 1527,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 1274,
+      "y": 0,
+      "z": 1460,
+      "model": 9,
+      "angle": 25,
+      "variant": 0
+    },
+    {
+      "x": 1860,
+      "y": 0,
+      "z": 630,
+      "model": 4,
+      "angle": 88,
+      "variant": 0
+    },
+    {
+      "x": 1879,
+      "y": 0,
+      "z": 255,
+      "model": 8,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 1896,
+      "y": 0,
+      "z": -97,
+      "model": 9,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 1754,
+      "y": 0,
+      "z": -449,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 1548,
+      "y": 0,
+      "z": -1170,
+      "model": 7,
+      "angle": 132,
+      "variant": 0
+    },
+    {
+      "x": 809,
+      "y": 0,
+      "z": -1489,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 457,
+      "y": 0,
+      "z": -1506,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 105,
+      "y": 0,
+      "z": -1524,
+      "model": 8,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -247,
+      "y": 0,
+      "z": -1541,
+      "model": 9,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -599,
+      "y": 0,
+      "z": -1559,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1131,
+      "y": 0,
+      "z": -1544,
+      "model": 7,
+      "angle": 196,
+      "variant": 0
+    },
+    {
+      "x": -1870,
+      "y": 0,
+      "z": -797,
+      "model": 9,
+      "angle": 259,
+      "variant": 0
+    },
+    {
+      "x": -1751,
+      "y": 0,
+      "z": -308,
+      "model": 4,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -1768,
+      "y": 0,
+      "z": 44,
+      "model": 8,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -1786,
+      "y": 0,
+      "z": 396,
+      "model": 9,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -1663,
+      "y": 0,
+      "z": 1069,
+      "model": 2,
+      "angle": 303,
+      "variant": 0
+    },
+    {
+      "x": -863,
+      "y": 0,
+      "z": 1521,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    }
+  ],
+  "supply": 200,
+  "ranks": [
+    3000,
+    7000,
+    12000,
+    18000,
+    26000,
+    36000,
+    48000,
+    64000
+  ],
+  "rivals": [
+    {
+      "name": "SABLE",
+      "score": 6000
+    },
+    {
+      "name": "ACACIA",
+      "score": 5000
+    },
+    {
+      "name": "KOPJE",
+      "score": 4400
+    },
+    {
+      "name": "BAOBAB",
+      "score": 3800
+    },
+    {
+      "name": "MOPANE",
+      "score": 3300
+    },
+    {
+      "name": "VELD",
+      "score": 2900
+    },
+    {
+      "name": "KARROO",
+      "score": 2500
+    },
+    {
+      "name": "ZAMBEZI",
+      "score": 2200
+    },
+    {
+      "name": "LIMPOPO",
+      "score": 1900
+    },
+    {
+      "name": "BUSH",
+      "score": 1600
+    }
+  ],
+  "parts": [
+    {
+      "loop": {
+        "kind": "rounded_rect",
+        "rect": [
+          -1200,
+          -900,
+          1200,
+          900
+        ],
+        "r": 320,
+        "start_x": -500,
+        "lane": 240,
+        "heights": {
+          "mode": "const",
+          "y": 0
+        }
+      },
+      "tricks": [
+        {
+          "name": "SANDBAG WALL",
+          "s": 700,
+          "lat": 0,
+          "prop": 11,
+          "refund": 70,
+          "required": true,
+          "fx": "topple",
+          "icon": [
+            6,
+            30724,
+            140,
+            216,
+            171,
+            247
+          ]
+        },
+        {
+          "name": "WATCHTOWER",
+          "s": 1650,
+          "lat": 90,
+          "prop": 12,
+          "refund": 70,
+          "required": true,
+          "fx": "topple",
+          "icon": [
+            6,
+            30724,
+            176,
+            216,
+            207,
+            247
+          ]
+        },
+        {
+          "name": "CONVOY TRUCK",
+          "s": 2600,
+          "lat": -90,
+          "prop": 13,
+          "refund": 70,
+          "required": true,
+          "fx": "slide",
+          "icon": [
+            6,
+            30724,
+            212,
+            216,
+            243,
+            247
+          ]
+        },
+        {
+          "name": "GOLD MINE",
+          "s": 3550,
+          "lat": 0,
+          "prop": 14,
+          "refund": 70,
+          "required": true,
+          "fx": "burst",
+          "icon": [
+            7,
+            30724,
+            4,
+            4,
+            35,
+            35
+          ]
+        },
+        {
+          "name": "VILLAGE HUT",
+          "s": 4500,
+          "lat": 90,
+          "prop": 15,
+          "refund": 70,
+          "required": true,
+          "fx": "swing",
+          "icon": [
+            7,
+            30724,
+            40,
+            4,
+            71,
+            35
+          ]
+        },
+        {
+          "name": "RADIO MAST",
+          "s": 5450,
+          "lat": -90,
+          "prop": 16,
+          "refund": 70,
+          "required": true,
+          "fx": "spin",
+          "icon": [
+            7,
+            30724,
+            76,
+            4,
+            107,
+            35
+          ]
+        },
+        {
+          "name": "TENT PITCH",
+          "s": 6400,
+          "lat": 0,
+          "prop": 17,
+          "refund": 70,
+          "required": false,
+          "fx": "hop",
+          "icon": [
+            7,
+            30724,
+            112,
+            4,
+            143,
+            35
+          ]
+        },
+        {
+          "name": "AMMO DUMP",
+          "s": 7250,
+          "lat": 90,
+          "prop": 18,
+          "refund": 70,
+          "required": false,
+          "fx": "burst",
+          "icon": [
+            7,
+            30724,
+            148,
+            4,
+            179,
+            35
+          ]
+        }
+      ],
+      "tiles": [
+        {
+          "s": 250,
+          "lat": 0,
+          "kind": "recover"
+        },
+        {
+          "s": 1200,
+          "lat": 150,
+          "kind": "recover"
+        },
+        {
+          "s": 4000,
+          "lat": -150,
+          "kind": "recover"
+        },
+        {
+          "s": 2300,
+          "lat": 150,
+          "kind": "reset"
+        },
+        {
+          "s": 5900,
+          "lat": -150,
+          "kind": "reset"
+        },
+        {
+          "s": 6850,
+          "lat": 0,
+          "kind": "accel"
+        },
+        {
+          "s": 1000,
+          "lat": 150,
+          "kind": "decel"
+        },
+        {
+          "s": 2050,
+          "lat": -150,
+          "kind": "hint"
+        }
+      ],
+      "intruder": {
+        "lo": 2900,
+        "hi": 5200,
+        "lat": 110
+      }
+    }
+  ]
+}

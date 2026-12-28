@@ -125,6 +125,17 @@
 				<file name="S7Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_y256.bin" />
 				<file name="PAL7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal7.bin" />
 			</dir>
+			<!-- stage 8 (the hidden BATTLEFIELD bonus stage) has its own folder -->
+			<dir name="STG8">
+				<file name="FLR8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor8.bin" />
+				<file name="PRP8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props8.bin" />
+				<file name="S80.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_0.bin" />
+				<file name="S81.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_1.bin" />
+				<file name="S82.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_2.bin" />
+				<file name="S83.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_3.bin" />
+				<file name="S8Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_y256.bin" />
+				<file name="PAL8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal8.bin" />
+			</dir>
 			<!-- the original's music: plain XA-ADPCM streams (2336 bytes a sector) played straight to the SPU by src/main.c -->
 			<dir name="STR">
 				<file name="COMMON.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/COMMON.STR" />

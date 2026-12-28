@@ -3,7 +3,9 @@
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
  * Y up, 4096 = 1.0 / 360 deg.  Every stage has its own floor slab with kerbs, scenery, trick gadgets,
  * textures and palette (tools/gen_stage_art.py makes them; stage 1 is the QUICK MART).  The five real
- * characters with their own meshes and animations, real dominoes, and an original-style front end: NOTAREAL splash,
+ * characters with their own meshes and animations plus AIDOM, the chrome domino made by AI (tools/make_aidom.py;
+ * unlocked together with the hidden stage 8 BATTLEFIELD when Pierre and D-M-?0 are unlocked), real dominoes, and
+ * an original-style front end: NOTAREAL splash,
  * title, START / RESTART X0 / OPTION menu, OPTION, SELECT CHARACTER, SELECT NUMBER, SELECT SPEED. */
 #include <stdint.h>
 #include <stdio.h>
@@ -25,6 +27,7 @@
 #define SW 320
 #define SH 240
 #define OT_LEN 1024
+#define NCHAR 6
 #define PKT_LEN (120 * 1024)
 #define BARRIER() __asm__ volatile("" ::: "memory")
 static inline int SIN(int a) { return SINTAB[a & 4095]; }
@@ -40,9 +43,10 @@ static int ang_to(int dx, int dz) {
 }
 
 extern const uint8_t chars_bin[], heights_bin[];
-extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[];
+extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[], anim_6_bin[];
 extern const uint8_t splash_bin[];
 extern const uint8_t char_tex_bin[];
+extern const uint8_t aidom_bin[], aidom_tex_bin[];   /* AIDOM's mesh and his own 256x224 4bpp sheet (tools/make_aidom.py) */
 extern const uint8_t tiles_bin[];      /* the original floor-tile CLUTs (STAGE01 palette row 25, tiles.bin) */
 extern const uint8_t se_bank_bin[];
 
@@ -90,8 +94,8 @@ static void load_anim(const uint8_t *d) {
 }
 /* each of the original's five characters has its own mesh and its own animation file (CHARA/DOMINO0n.DMN) */
 static void load_character_anim(int c) {
-    static const uint8_t *const ANIM[5] = {anim_1_bin, anim_2_bin, anim_3_bin, anim_4_bin, anim_5_bin};
-    anim_cur = c >= 0 && c < 5 ? c : 0;
+    static const uint8_t *const ANIM[NCHAR] = {anim_1_bin, anim_2_bin, anim_3_bin, anim_4_bin, anim_5_bin, anim_6_bin};
+    anim_cur = c >= 0 && c < NCHAR ? c : 0;
     load_anim(ANIM[anim_cur]);
 }
 
@@ -216,6 +220,9 @@ static void upload(const void *d, int x, int y, int w, int h) { RECT r = {x, y, 
                                    * reset, accel, decel, hint */
 #define TILES_CLUT(i) ((480 << 6) | ((TILES_CLUT_X / 16) + (i)))
 #define TILES_TPAGE 14            /* tile sprites = right half of the character sheet page (STAGE13/B1305) */
+#define AIDOM_CLUT_X 768          /* AIDOM's chrome CLUT at (768, 480): the free column right after the stage palette */
+#define AIDOM_TPAGE 29            /* AIDOM's own sheet at (832, 256) = tpage 13 | (1 << 4): the free half under the heroes' sheet */
+#define AIDOM_CLUT ((480 << 6) | (AIDOM_CLUT_X / 16))
 static void load_vram(void) {
     static uint16_t ramp[16];
     for (int i = 0; i < 16; i++) { int g = i * 31 / 15; ramp[i] = (g << 10) | (g << 5) | g; if (i == 0) ramp[i] = 0x0421; }
@@ -228,6 +235,19 @@ static void load_vram(void) {
      * heroes with it before any stage is read from the disc */
     upload(char_tex_bin, 832, 0, 128, 224);
     upload(tiles_bin, TILES_CLUT_X, 480, 80, 1);     /* the original tile sprites' palettes (5 x 16 colours) */
+    /* AIDOM (tools/make_aidom.py): his 16-colour chrome CLUT at (768, 480) and his own sheet at (832, 256).  The
+     * chrome ramp must match CHROME in tools/make_aidom.py. */
+    {
+        static const uint8_t chrome[16][3] = {
+            {0, 0, 0}, {22, 26, 36}, {42, 50, 68}, {64, 76, 102}, {88, 104, 136}, {114, 134, 170}, {142, 164, 200},
+            {172, 194, 228}, {204, 222, 248}, {250, 252, 255}, {10, 12, 18}, {90, 220, 255}, {30, 130, 210},
+            {255, 196, 64}, {236, 244, 252}, {255, 255, 255} };
+        static uint16_t ap[16];
+        for (int i = 0; i < 16; i++)
+            ap[i] = (uint16_t)(((chrome[i][0] >> 3) << 10) | ((chrome[i][1] >> 3) << 5) | (chrome[i][2] >> 3));
+        upload(ap, AIDOM_CLUT_X, 480, 16, 1);
+        upload(aidom_tex_bin, 832, 256, 64, 224);          /* 256 px wide 4bpp = 64 halfwords a row */
+    }
 }
 
 /* ---------------------------------------------------------------- pad */
@@ -311,7 +331,7 @@ typedef struct {
 #define OBS_LEG14 1400
 #define OBS_STEP14 200
 static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t;
-static int stage;                 /* 0 = Quick Mart, 1 = Toy Store, 2 = Diner Kitchen, 3 = Video Arcade, 4 = Beach Boardwalk, 5 = Train Station, 6 = Domino Factory */
+static int stage;                 /* 0 = Quick Mart, 1 = Toy Store, 2 = Diner Kitchen, 3 = Video Arcade, 4 = Beach Boardwalk, 5 = Train Station, 6 = Domino Factory, 7 = BATTLEFIELD (bonus) */
 static int part;                  /* part of the loaded stage in play (0 for stages 1-6; 0..2 for stage 7) */
 static const part_t *cp;          /* the part in play: course, switches, floor tiles, lane, intruder */
 static int route;                 /* 0 = the part's main loop, k+1 = branch k of the part (a fork choice) */
@@ -436,7 +456,7 @@ static int continues;        /* continues left; the menu shows them as RESTART X
 #define CONTINUES_NEW 5          /* the original's PAUSE screen shows RESTART X5 */
 static int stage_best[NSTAGE], best_rank[NSTAGE];   /* per-stage best score and best rank index (-1 = none yet) */
 static int clear_rank, clear_rank_was;              /* rank reached by the last clear, and the old best before it */
-static int unlocked[5], campaign_done;              /* character unlock flags; set when the last stage is cleared */
+static int unlocked[NCHAR], campaign_done;          /* character unlock flags; campaign_done = the Domino Factory is down */
 static int lay_mode;         /* BUTTON ASSIGN: 0 = any face button, 1..4 = CROSS, CIRCLE, SQUARE, TRIANGLE */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
 static int pause_i;          /* pause menu row as on the original's PAUSE screen: 0 RESTART Xn, 1 RETIRE, 2 EXIT (resume) */
@@ -450,16 +470,16 @@ static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, 
 #define CUT_LEN 160          /* how long a trick cutscene holds the chain */
 #define CUT_CUT 112          /* frame the camera cuts to the next marked spot and its row starts to fall */
 typedef struct { const char *n; int s, me; } rank_t;
-static int character;        /* 0-4: the five characters of the original's select screen */
+static int character;        /* 0-5: the five original heroes and AIDOM (5) */
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
 static int paused_from;      /* the state START paused out of */
 static int dot_top, dot_bot, dot_sel;   /* SELECT NUMBER: the two halves of the domino and the picked half */
-static const int CDEF[5][2] = {{2, 5}, {3, 4}, {6, 6}, {1, 1}, {9, 9}};   /* the original's defaults: Mr. 2/5, Miss 3/4 */
-static const char *const CNAME[5] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?0"};
-static const char *const CTAG[5] = {"THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
-                                    "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS"};
-/* each character's own arrow colour on the select screens, as the original (Mr. green, Miss pink) */
-static const int CTHM[5][3] = {{123, 170, 139}, {205, 137, 139}, {176, 134, 226}, {226, 162, 92}, {238, 212, 96}};
+static const int CDEF[NCHAR][2] = {{2, 5}, {3, 4}, {6, 6}, {1, 1}, {9, 9}, {1, 0}};   /* defaults: Mr. 2/5, Miss 3/4; AIDOM reads 1 and 0 */
+static const char *const CNAME[NCHAR] = {"MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "DAM?0", "AIDOM"};
+static const char *const CTAG[NCHAR] = {"THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
+                                        "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS", "THE MACHINE - BUILT TO RUN"};
+/* each character's own arrow colour on the select screens, as the original (Mr. green, Miss pink); AIDOM: chrome cyan */
+static const int CTHM[NCHAR][3] = {{123, 170, 139}, {205, 137, 139}, {176, 134, 226}, {226, 162, 92}, {238, 212, 96}, {120, 200, 235}};
 static const char *const CORD[10] = {"1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"};
 /* the original's rank ladder (deep dive §2.1): RANKWORD and RANK_THR (6 x 8, decoded from the ROM at 0x800734C4)
  * come from stages.h (generated from the stage JSON).  rank_for() returns 0 (TOWN) .. 7 (UNIVERSE) or -1. */
@@ -638,9 +658,9 @@ static void menu_next(int dir) {
     for (int k = 0; k < n; k++) { menu_i = (menu_i + dir + n) % n; if (!menu_dim(menu_i)) break; }
 }
 static const char *const LAYNAME[5] = {"ANY FACE", "CROSS", "CIRCLE", "SQUARE", "TRIANGLE"};
-/* SELECT CHARACTER: LEFT/RIGHT skip the locked characters (Bruce, Pierre, D-M-?0 until they are unlocked) */
+/* SELECT CHARACTER: LEFT/RIGHT skip the locked characters (Bruce, Pierre, D-M-?0 and AIDOM until they are unlocked) */
 static void char_next(int dir) {
-    for (int k = 0; k < 5; k++) { character = (character + dir + 5) % 5; if (unlocked[character]) break; }
+    for (int k = 0; k < NCHAR; k++) { character = (character + dir + NCHAR) % NCHAR; if (unlocked[character]) break; }
     load_character_anim(character);
 }
 
@@ -681,11 +701,12 @@ static int lay_held(void) {
  * stage n (0-6) = STAGE ch 0, 2, 3, 4, 5, 6, 7 (STAGE ch 1 is a copy of ch 0).  sec = audio sectors of the channel. */
 typedef struct { const char *name; unsigned char file, chan; unsigned short sec; } bgm_t;
 #define BGM_NONE (-1)
-enum { BGM_TITLE, BGM_MENU, BGM_RESULT, BGM_ST0, BGM_ST1, BGM_ST2, BGM_ST3, BGM_ST4, BGM_ST5, BGM_ST6, BGM_N };
+enum { BGM_TITLE, BGM_MENU, BGM_RESULT, BGM_ST0, BGM_ST1, BGM_ST2, BGM_ST3, BGM_ST4, BGM_ST5, BGM_ST6, BGM_ST7, BGM_N };
 static const bgm_t BGM_TAB[BGM_N] = {
     { "\\STR\\COMMON.STR", 0, 0, 1250 }, { "\\STR\\COMMON.STR", 0, 1, 2363 }, { "\\STR\\COMMON.STR", 0, 2, 1101 },
     { "\\STR\\STAGE.STR", 1, 0, 1671 }, { "\\STR\\STAGE.STR", 1, 2, 2299 }, { "\\STR\\STAGE.STR", 1, 3, 1925 },
     { "\\STR\\STAGE.STR", 1, 4, 1602 }, { "\\STR\\STAGE.STR", 1, 5, 1325 }, { "\\STR\\STAGE.STR", 1, 6, 1640 }, { "\\STR\\STAGE.STR", 1, 7, 2082 },
+    { "\\STR\\STAGE.STR", 1, 1, 1671 },   /* stage 8 (the hidden BATTLEFIELD) reuses STAGE channel 1 (the copy of channel 0) */
 };
 static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_wait, bgm_vol = -1, bgm_held, bgm_file_ok[2];
 static CdlLOC bgm_file_loc[2], bgm_pos;
@@ -872,14 +893,27 @@ static void update_pads(void) {
     for (int g = 0; g < cp->ngad; g++) gad[g].armed = gad[g].fired ? 0 : pad_has_domino(&gad[g]);
 }
 /* character unlocks, as in the original: Bruce for beating the game, Pierre for County on every stage + beating it,
- * D-M-?0 for U.S. on every stage + beating it (deep dive §3). */
+ * D-M-?0 for U.S. on every stage + beating it (deep dive §3).  The sequel's own rule: with Pierre and D-M-?0
+ * unlocked (so all four of Mr. Domino, Miss Domino, Pierre and D-M-?0 are there) the chrome domino AIDOM and the
+ * hidden stage 8 BATTLEFIELD open.  The rank checks look only at the seven campaign stages. */
+#define CAMPAIGN_STAGES 7         /* stages 1-7; stage 8 (index 7) is the bonus BATTLEFIELD and needs no rank */
+static int bonus_open(void) { return unlocked[3] && unlocked[4] && unlocked[5]; }
 static void unlock_check(void) {
     if (!campaign_done) return;
     unlocked[2] = 1;
     int cty = 1, us = 1;
-    for (int i = 0; i < NSTAGE; i++) { if (best_rank[i] < 2) cty = 0; if (best_rank[i] < 4) us = 0; }
+    for (int i = 0; i < CAMPAIGN_STAGES && i < NSTAGE; i++) { if (best_rank[i] < 2) cty = 0; if (best_rank[i] < 4) us = 0; }
     if (cty) unlocked[3] = 1;
     if (us) unlocked[4] = 1;
+    if (unlocked[3] && unlocked[4]) unlocked[5] = 1;
+}
+/* the stage after s, or -1 for the ending: the campaign runs stages 1..6, then the Domino Factory (index 6); after
+ * the factory the bonus BATTLEFIELD (index NSTAGE - 1) comes next when it is open, otherwise the ending; after the
+ * BATTLEFIELD the ending comes. */
+static int next_stage_after(int s) {
+    if (s + 1 < NSTAGE - 1) return s + 1;
+    if (s == NSTAGE - 2) return bonus_open() ? NSTAGE - 1 : -1;
+    return -1;
 }
 /* the chain has ended: fallen dominoes are gone, standing ones (beyond a gap) stay for the next lap */
 static void chain_end(void) {
@@ -900,7 +934,7 @@ static void chain_end(void) {
                 clear_rank = rank_for(stage, score);
                 clear_rank_was = best_rank[stage];
                 if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
-                if (stage == NSTAGE - 1) { campaign_done = 1; unlock_check(); }
+                if (stage == NSTAGE - 2) { campaign_done = 1; unlock_check(); }   /* the factory is down: the campaign is beaten */
             }
             state = ST_RESULT; timer = 0; se_play(SE_CLEAR);
         }
@@ -1070,10 +1104,10 @@ static void update_run(void) {
     if (tilefx) { update_tile_fx(); return; }
     if (stall_t > 0) { stall_t--; return; }     /* stood still on a stall tile (original kind 3) */
     if (reel_t > 0) { reel_t--; return; }          /* stumbled into the intruder: he reels for a second and lays nothing */
-    static const int spd_mul[5] = {100, 100, 108, 85, 120};   /* character speed: Mr/Miss, Bruce +8%, Pierre -15%, D-M-?0 +20% */
+    static const int spd_mul[NCHAR] = {100, 100, 108, 85, 120, 125};   /* character speed: Mr/Miss, Bruce +8%, Pierre -15%, D-M-?0 +20%, AIDOM +25% */
     int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
     if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
-    spd = spd * spd_mul[character >= 0 && character < 5 ? character : 0] / 100;
+    spd = spd * spd_mul[character >= 0 && character < NCHAR ? character : 0] / 100;
     if (slow_t > 0) { slow_t--; if (!HELD(PAD_UP)) spd = SPD_SLOW; }
     else if (fast_t > 0) { fast_t--; if (!HELD(PAD_DOWN)) spd = SPD_FAST; }
     if (drag_t > 0) { drag_t--; spd = spd * DRAG_PCT / 100; }   /* drag tile: 30% of the speed for a moment */
@@ -1165,8 +1199,8 @@ static void update_run(void) {
     if (stall_cool > 0) stall_cool--;
     /* stamina drains while he runs; zero is GAME OVER.  Each character has his or her own breath (per 100 frames). */
     {
-        static const int stam_mul[5] = {100, 105, 95, 150, 90};
-        stam_acc += stam_mul[character >= 0 && character < 5 ? character : 0];
+        static const int stam_mul[NCHAR] = {100, 105, 95, 150, 90, 80};   /* AIDOM's breath lasts best: a machine does not tire */
+        stam_acc += stam_mul[character >= 0 && character < NCHAR ? character : 0];
         while (stam_acc >= 100) { stam_acc -= 100; if (stam > 0) stam--; }
     }
     if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
@@ -1443,7 +1477,8 @@ static int visible(int x, int z, int r) {
 }
 /* the chosen character, with the original's own mesh and his own animation clip */
 static void draw_character(int clip, int frame, int yaw_add) {
-    const OBJ *ch = &charO[character < nchar ? character : 0];
+    const OBJ *ch = &charO[character >= 0 && character < NCHAR ? character : 0];
+    int aid = character == NCHAR - 1;                /* AIDOM: his own sheet (tpage 29) and his chrome CLUT */
     int nvm = ch->h->nv;
     for (int i = 0; i < nvm && i < 128; i++) pose[i] = ch->v[i];
     if (nclip > 0) {
@@ -1463,7 +1498,8 @@ static void draw_character(int clip, int frame, int yaw_add) {
     if ((state == ST_RUN || state == ST_CHAIN || state == ST_FAIL) && stam < STAM_MAX) {
         int t = 40 + 88 * stam / STAM_MAX; if (t < 128) rgb_ov = t;       /* his body darkens as stamina drains */
     }
-    tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
+    if (aid) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }
+    else { tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16); }
     char_back_clean = 1;
     draw_obj(ch, pose, -30);
     char_back_clean = 0;
@@ -1626,7 +1662,7 @@ static void intro_ring(int cx, int cy, int r, int th, int cr, int cg, int cb) {
  * own animation file: the clips morph the character's own vertex count (90 Mr, 120 Miss/DAM, 98 Bruce, 88 Pierre),
  * so Mr. Domino's 90-vertex clip on another mesh would tear it apart. */
 static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame) {
-    int idx = who < 0 || who >= nchar ? 0 : who;
+    int idx = who < 0 || who >= NCHAR ? 0 : who;
     const OBJ *ch = &charO[idx];
     int nvm = ch->h->nv;
     for (int i = 0; i < nvm && i < 128; i++) pose[i] = ch->v[i];
@@ -1645,7 +1681,8 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     }
     load_character_anim(prev);
     set_object(x, y, z, yaw & 4095, 0);
-    tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16);
+    if (idx == NCHAR - 1) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }
+    else { tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16); }
     char_back_clean = 1;
     draw_obj(ch, pose, 0);
     char_back_clean = 0;
@@ -1743,11 +1780,11 @@ static const char *const STAFF[] = {   /* a leading '*' makes the line gold; "" 
     "*NO ONE CAN STOP MR. DOMINO 2", "",
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
     "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
-    "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "",
+    "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "AIDOM   THE CHROME ONE", "",
     "*MUSIC", "THE ORIGINAL GAME'S OWN XA STREAMS", "",
-    "*STAGE ART", "THE SEVEN NEW STAGES", "",
+    "*STAGE ART", "THE SEVEN NEW STAGES", "AND THE HIDDEN BATTLEFIELD", "",
     "*SOUND EFFECTS", "THE ORIGINAL GAME'S SE BANK", "",
-    "*THANK YOU FOR PLAYING!", "ALL SEVEN STAGES ARE CLEAR.", "SEE YOU IN THE NEXT CHAIN!", "",
+    "*THANK YOU FOR PLAYING!", "ALL SEVEN STAGES ARE CLEAR.", "AND AIDOM, THE CHROME ONE, IS YOURS.", "SEE YOU IN THE NEXT CHAIN!", "",
 };
 #define STAFF_N ((int)(sizeof(STAFF) / sizeof(STAFF[0])))
 #define STAFF_SPAN (SH + 36 + (STAFF_N - 1) * STAFF_GAP)   /* frames from the first line to the last line off the top */
@@ -1775,8 +1812,8 @@ static void ending_render(void) {
     }
     if (t < END_TAG) {
         /* the character's own tag over his or her colour */
-        int u = t - 170, w = character < 0 || character > 4 ? 0 : character;
-        static const int EC[5][3] = {{140, 44, 36}, {20, 90, 104}, {70, 40, 116}, {126, 66, 28}, {28, 58, 40}};
+        int u = t - 170, w = character < 0 || character >= NCHAR ? 0 : character;
+        static const int EC[NCHAR][3] = {{140, 44, 36}, {20, 90, 104}, {70, 40, 116}, {126, 66, 28}, {28, 58, 40}, {24, 48, 78}};
         for (int y = 0; y < SH; y += 8) {
             int k = y * 255 / SH;
             bg_tile(0, y, SW, 8, EC[w][0] + k * 40 / 255, EC[w][1] + k * 40 / 255, EC[w][2] + k * 46 / 255);
@@ -1822,19 +1859,21 @@ static void save_fill(save_data_t *s) {
     s->character = (uint8_t)character; s->speed = (uint8_t)speed_sel; s->lay = (uint8_t)lay_mode;
     s->bgm = (uint8_t)sound_bgm; s->se = (uint8_t)sound_se; s->voice = (uint8_t)sound_voice;
     s->continues = (uint8_t)continues;
-    for (int i = 0; i < 5; i++) s->unlocked[i] = (uint8_t)unlocked[i];
+    for (int i = 0; i < NCHAR; i++) s->unlocked[i] = (uint8_t)unlocked[i];
     for (int i = 0; i < NSTAGE; i++) { s->best_rank[i] = (int8_t)best_rank[i]; s->stage_best[i] = (uint32_t)stage_best[i]; }
 }
 static void save_apply(const save_data_t *s) {
-    for (int i = 0; i < 5; i++) unlocked[i] = s->unlocked[i] ? 1 : 0;
+    for (int i = 0; i < NCHAR; i++) unlocked[i] = s->unlocked[i] ? 1 : 0;
     unlocked[0] = 1; unlocked[1] = 1;        /* Mr. and Miss Domino are always there */
-    character = (s->character < 5 && unlocked[s->character]) ? s->character : 0;
+    if (unlocked[3] && unlocked[4]) unlocked[5] = 1;   /* Pierre and D-M-?0 there: AIDOM and the BATTLEFIELD are open */
+    if (!bonus_open()) unlocked[5] = 0;
+    character = (s->character < NCHAR && unlocked[s->character]) ? s->character : 0;
     speed_sel = s->speed ? 1 : 0; lay_mode = s->lay <= 4 ? s->lay : 0;
     sound_bgm = s->bgm <= 10 ? s->bgm : 8; sound_se = s->se <= 10 ? s->se : 8; sound_voice = s->voice <= 10 ? s->voice : 8;
     continues = s->continues;
     for (int i = 0; i < NSTAGE; i++) { best_rank[i] = s->best_rank[i]; stage_best[i] = s->stage_best[i]; }
     total = 0;
-    load_stage(s->stage < NSTAGE ? s->stage : 0);
+    { int st = s->stage < NSTAGE ? s->stage : 0; if (st == NSTAGE - 1 && !bonus_open()) st = 0; load_stage(st); }
     load_character_anim(character);
     reset_level();
     have_save = 1;
@@ -1844,9 +1883,10 @@ static void save_apply(const save_data_t *s) {
  * a bright ring on that spot as its row falls. */
 static void draw_cut_fx(void) {
     if (state != ST_CUT || cut_g < 0 || cut_g >= cp->ngad) return;
-    static const uint8_t FXCOL[7][3] = {
-        {250, 214, 64}, {230, 70, 60}, {250, 214, 64}, {236, 60, 180}, {240, 160, 80}, {186, 200, 80}, {250, 200, 40} };
-    int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
+    static const uint8_t FXCOL[NSTAGE][3] = {
+        {250, 214, 64}, {230, 70, 60}, {250, 214, 64}, {236, 60, 180}, {240, 160, 80}, {186, 200, 80}, {250, 200, 40},
+        {210, 196, 104} };
+    int si = stage < 0 ? 0 : (stage >= NSTAGE ? NSTAGE - 1 : stage);
     int r0 = FXCOL[si][0], g0 = FXCOL[si][1], b0 = FXCOL[si][2];
     int g = cut_g, gr = gad[g].route, t = cut_t < CUT_CUT ? cut_t : CUT_CUT - 1;
     int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
@@ -2280,9 +2320,10 @@ static void hud(void) {
         big_text_c(160, 1, "UP/DOWN PICK   X  OK   START  RESUME", 240, 240, 235);
         break;
     }
-    case ST_RESULT:
+    case ST_RESULT: {
+        int nxt = next_stage_after(stage);
         panel(12, 20, 296, 200);
-        big_text_c(30, 2, stage + 1 < NSTAGE ? "CLEAR STAGE!!" : "ALL STAGES CLEAR!!", 255, 216, 80);
+        big_text_c(30, 2, nxt >= 0 ? "CLEAR STAGE!!" : "ALL STAGES CLEAR!!", 255, 216, 80);
         sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(54, 1, b, 240, 240, 232);
         sprintf(b, "TRICKS  %d/%d", req_done, cp->need); big_text_c(65, 1, b, 240, 240, 232);
         { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;     /* laid but not knocked over */
@@ -2298,10 +2339,11 @@ static void hud(void) {
             big_text_c(113, 1, b, 140, 240, 160);
         }
         sprintf(b, "FINAL  %d", score); big_text_c(128, 2, b, 255, 226, 90);
-        if (stage + 1 < NSTAGE) { sprintf(b, "NEXT  STAGE %d", stage + 2); big_text_c(150, 2, b, 236, 236, 226); }
+        if (nxt >= 0) { sprintf(b, "NEXT  STAGE %d", nxt + 1); big_text_c(150, 2, b, 236, 236, 226); }
         else { sprintf(b, "TOTAL  %d", total + score); big_text_c(150, 2, b, 236, 236, 226); }
         if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
         break;
+    }
     case ST_FAIL:
         panel(20, 66, 280, 124);
         big_text_c(74, 2, "GAME OVER!!", 255, 110, 96);
@@ -2499,8 +2541,9 @@ static void game_frame(void) {
         if (timer > 60 && PRESSED(PAD_START)) {
             se_play(SE_OK);
             total += score;
-            if (stage + 1 < NSTAGE) { load_stage(stage + 1); reset_level(); state = ST_CARD; timer = 0; }   /* on to the next stage */
-            else { reset_level(); state = ST_ENDING; timer = 0; }         /* the last stage: ending + staff roll, then the title */
+            { int nxt = next_stage_after(stage);   /* next stage, the bonus BATTLEFIELD when it is open, or -1 for the ending */
+              if (nxt >= 0) { load_stage(nxt); reset_level(); state = ST_CARD; timer = 0; }
+              else { reset_level(); state = ST_ENDING; timer = 0; } }       /* the last stage: ending + staff roll, then the title */
         }
         break;
     case ST_FAIL:
@@ -2578,6 +2621,7 @@ static void game_init(void) {
     load_vram();                                   /* character and domino palettes and the character sheet, shared by every stage */
     se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
     load_model(chars_bin, charO, &nchar);
+    { int na = 0; load_model(aidom_bin, &charO[NCHAR - 1], &na); }   /* AIDOM's own mesh (tools/make_aidom.py) in charO[5] */
     load_character_anim(0);
     /* stage 1 is read from the disc when the player starts from the menu, not here: the title (pure 2D) must come
      * up right after the logo, and a 2-3 s disc read here left a dark screen between the two */
@@ -2585,7 +2629,7 @@ static void game_init(void) {
     continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     attract = 0; attract_t = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
-    unlocked[0] = 1; unlocked[1] = 1; unlocked[2] = unlocked[3] = unlocked[4] = 0;
+    for (int i = 0; i < NCHAR; i++) unlocked[i] = 0; unlocked[0] = 1; unlocked[1] = 1;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }
     mc_sel = 0; mc_confirm = 0; mc_msg_t = 0;
     reset_level(); state = ST_TITLE; timer = 0;

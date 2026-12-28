@@ -120,18 +120,43 @@ what is built and what is still open).
   or on tiles.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
   D-M-?0 +20% speed and slower breath drain. Unlocks as in the original: Bruce for beating the game, Pierre for
-  County on all seven stages + beating it, D-M-?0 for U.S. on all seven + beating it.
-- Save: one 8 KB block file `BASLUS-DOMINO2` on the memory card in slot 1 (`src/save.h`: magic DMN2, version 2
-  for seven stages, stage, character, speed, lay mode, volumes, continues, unlock flags, per-stage best rank and
-  best score for 7 stages, sum checksum) written through the card's own 128-byte sectors (directory frame state 0x51, name at +10, XOR
+  County on all seven campaign stages + beating it, D-M-?0 for U.S. on all seven + beating it.
+- AIDOM, the sixth character (character index 5, `tools/make_aidom.py`): the chrome domino made by AI as a tribute
+  to this sequel being built with AI (`AI` + `DOM(INO)`), and the extra hero that makes this sequel bigger than
+  the 1998 original. He is Mr. Domino's shape (same 2x5 domino build, 182-unit slab with a raised front plate,
+  antenna mast with a glowing orb, robot arms and legs) in a polished metal chrome ramp (16-colour CLUT at VRAM
+  768,480; his own 256x224 4bpp sheet at 832,256 = tpage 29): dark visor with two LED eyes and amber brow slots,
+  grille smile, `AI` forehead chip, cyan divider bar, 5 LED pips, cyan hinge rivets. 92 vertices, 134 textured
+  triangles (the mesh goes out as triangles only), 6 clips: stand 7, run 8, cheer 4, jump 7, stumble 8, result 1
+  (`anim_6.bin`). Stats: +25% speed (fastest), breath drain x0.80 (longest). Select tables: number 1 and 0, theme
+  colour (120, 200, 235), tag `THE MACHINE - BUILT TO RUN`. **Unlock:** Pierre and D-M-?0 both unlocked (so Mr.
+  Domino, Miss Domino, Pierre and D-M-?0 are all in) opens AIDOM and the hidden stage 8 at once; nothing else is
+  needed and the bonus stage has no rank.
+- Hidden stage 8, BATTLEFIELD (`stages/stage08.json`, `STG8/FLR8.BIN, PRP8.BIN, S80-83.BIN, S8Y.BIN, PAL8.BIN`,
+  loop 7872 units, 200 dominoes, eight switches: six required + two optional, 35 scenery props, ten rivals
+  SABLE..BUSH): the bushveld bonus run that follows the Domino Factory once AIDOM is open. `STG8` art comes from
+  `theme_battlefield()` in `tools/gen_stage_art.py`: checkered bushveld floor, sandbag walls, a watchtower, tents,
+  a convoy truck, a gold mine headframe, village huts, an aloe, tall grass, a radio mast, an ammo dump and a
+  `BATTLEFIELD` sign. The stage card reads `BATTLEFIELD - STAGE 8 - THE BUSHVELD BONUS RUN / HIDDEN STAGE: UNLOCKED
+  BY THE FOUR HEROES / RUN THE FIREBASE RING PAST THE OLD GOLD MINE.`; its music is `BGM_ST7` (STAGE.STR channel 1).
+  With the bonus open, START on the factory's STAGE CLEAR screen opens the BATTLEFIELD card first and the
+  BATTLEFIELD's clear screen opens the ending; with it closed the factory goes straight to the ending.
+- Save: one 8 KB block file `BASLUS-DOMINO2` on the memory card in slot 1 (`src/save.h`: magic DMN2, version 3
+  for six characters and eight stages, stage, character, speed, lay mode, volumes, continues, unlock flags (6),
+  per-stage best rank and best score for 8 stages, sum checksum; version 2 blocks (5 characters, 7 stages) still
+  load and leave AIDOM and the BATTLEFIELD locked) written through the card's own 128-byte sectors (directory frame state 0x51, name at +10, XOR
   checksums; 64 data sectors at block*64). On the console it uses the BIOS card calls (`InitCARD`, `StartCARD`,
   `_bu_init`, `_card_read`, `_card_write`, `_card_info`); the host harness uses an in-memory card.
 - The stages in this mirror now carry their own generated art sets (`tools/gen_stage_art.py`): stage 1
   FLR1/PRP1/S10-12/PAL1, stages 2-3 the same names with their number, stages 4-5 `STG4`/`STG5`, stage 6
-  `STG6/FLR6,PRP6,S60-63,...`, stage 7 `STG6/FLR7,PRP7,S70-73,S7Y,PAL7`. New loops: Quick Mart 16288 + Stockroom
+  `STG6/FLR6,PRP6,S60-63,...`, stage 7 `STG6/FLR7,PRP7,S70-73,S7Y,PAL7`, stage 8 `STG8/FLR8,PRP8,S80-83,S8Y,PAL8`.
+  New loops: Quick Mart 16288 + Stockroom
   Detour 4992; Toy Store 16512 + Shelf Climb 3776; Diner Kitchen 19104; Video Arcade 18528; Beach Boardwalk 20064
-  + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino Factory parts 7104, 7200, 6816. Scenery is
-  placed beside each loop at least 450 units from every route on flat y=0 (50, 41, 54, 26, 51, 54, 16 props). The old six-stage overlay text below describes the original-asset source
+  + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino Factory parts 7104, 7200, 6816; BATTLEFIELD
+  7872. Scenery is placed beside each loop at least 450 units from every route on flat y=0 (50, 41, 54, 26, 51,
+  54, 16, 35 props). Stage 8 is the owner's hidden bonus level after his "Battle for Rhodesia" RTS idea (bushveld
+  firebase ring, gold mine, huts, convoy truck); the Rhodesia project itself is not in this repository, so the
+  battle art is a new bushveld theme here. The old six-stage overlay text below describes the original-asset source
   data kept in the tools and history. Courses, switch positions and intruder positions are still ours, apart from
   stage 1: `tools/overlay_dis.py` decodes the stage overlay `STAGEnn.BIN` (header, switch cells, floor boards,
   tile cells, props, actors, start, lane grid, camera-rail anchors; `--check`, `--json`, `--world`, `--tiles`,
@@ -217,7 +242,7 @@ Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain a
 ```
 python3 tools/export_assets.py <extracted disc dir>   # real assets from the owner's disc (never committed); also
                                                       # writes se.h + se_bank.bin (tools/make_se.py), splash.bin,
-                                                      # and runs tools/gen_stage_art.py (own art for all 7 stages)
+                                                      # and runs tools/make_aidom.py (AIDOM) and tools/gen_stage_art.py (own art for all 8 stages)
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=<sdk>/lib/libpsn00b/cmake/sdk.cmake \
       -DPSN00BSDK_TC=<sdk> -DCMAKE_BUILD_TYPE=Release
 cmake --build build                                   # build/mr_domino_2.bin + .cue
@@ -226,6 +251,8 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
+
+Ninth build (28 December 2026, AIDOM and the hidden BATTLEFIELD): `tools/make_aidom.py` builds AIDOM's mesh, his own 256x224 4bpp chrome sheet and `anim_6.bin` (`build_assets_local`, exported by `tools/export_assets.py`, stand-ins in `tools/stub_assets.py`); `src/main.c` gains `NCHAR 6`, `charO[5]` loaded from `aidom_bin`, the chrome CLUT at VRAM (768,480) and sheet at (832,256) tpage 29 in `load_vram`, `anim_6_bin` in `load_character_anim`, AIDOM's speed/breath multipliers and select colours, `unlock_check()` (the rank loop now covers only the 7 campaign stages; `unlocked[5] = unlocked[3] && unlocked[4]`), `bonus_open()`, `next_stage_after()` (factory -> BATTLEFIELD card when the bonus is open, else the ending; BATTLEFIELD -> ending), `campaign_done` at the factory, `BGM_ST7` (STAGE channel 1), 6-character ending/staff text; `src/save.h` version 3 (6 unlocked flags, 8 ranks, 8 best scores, checksum at 60) with version 2 load fallback; `stages/stage08.json` + `theme_battlefield()` in `tools/gen_stage_art.py` (35 props, 8 gadget switches + 8 icons, 19-model prop file), `STG8` folder in `iso.xml`, CMakeLists asset lists, regenerated `src/stages.h`, `src/tracks.h`, `editor/stages-data.js`. Host test now 449 pass, 0 fail (section 3: AIDOM stays locked with only the five heroes, wraps in once unlocked; section 13: with the bonus open the factory's clear screen -> BATTLEFIELD card -> bot clears stage 8 (8/8 switches) -> ending; section 17: stage 8 counts/rivals; section 21: AIDOM faster and longer-breathed, new unlock chain; section 23: version 3 round trip incl. unlock[5] and stage 8 rank/best, a version 2 block loads with AIDOM/BATTLEFIELD locked, `save_apply` falls back to stage 1 / Mr. Domino for an illegal save; section 23b: 35 scenery props, all 8 stages' run draws; section 25: BGM_ST7; section 26: bonus closed -> ending from the factory, bonus open -> card then BATTLEFIELD result -> ending, ending tag for 6 characters); editor test 83 pass (`test_domino2_editor.js`: 8 bundled stages, new stage takes T9); `test_domino2.js` 454 pass. Seen in pcsx_rearmed on a TEMPORARY build with everything unlocked and the menu jumping to stage 8 (shipped image is clean: frame 60 NOTAREAL logo, frame 150 title, SELECT CHARACTER shows Miss Domino after LEFT, so AIDOM is locked on a fresh boot): SELECT CHARACTER / NUMBER (back with the 1 pip) / SPEED of AIDOM in chrome, the BATTLEFIELD stage card (`CHARACTER AIDOM`, `NUMBER 1 AND 0`), and Aidom running the bushveld ring (checkered floor, huts, convoy truck, tents, watchtower, 200 dominoes, trick pads, recovery tile). Two rendering bugs were found and fixed on the way: the sheet was packed with its 4bpp nibbles swapped (even/odd texels in each byte) and the quads were mis-mapped on the PSX quad primitive, so the mesh is now emitted as triangles only and the sheet is packed even-texel-low. Not done: the full four-hero unlock -> BATTLEFIELD -> ending flow was not played in the emulator (host harness only); the new music the owner will supply is not in; the RG DS Plus was not tried. `generate_image` was unavailable (tool busy), so AIDOM's art is the procedural sheet from `tools/make_aidom.py` (preview PNGs with `--preview DIR`).
 
 Eighth build (27 December 2026, title attract demo): `src/main.c` gains `attract_tick()` (`attract`, `attract_t`, `ATTRACT_IDLE` 600, `ATTRACT_LEN` 5400) called from `game_frame()` after `read_pad()` (which now stores `pad_real`); the demo overwrites the pad with the lay button while a run plays, ends on ST_RESULT / ST_FAIL / ST_PAUSE / the time limit, and any real pad button goes straight back to the title. `chain_end()` skips the best score, rank and unlock updates while `attract` is on. Host test: 426 pass, 0 fail (section 27: idle title stays put, demo starts on the Quick Mart after 10 s with the stage 1 music, lays dominoes by itself, a button returns to the title with the title music, the time limit returns to the title). Seen in pcsx_rearmed (HLE BIOS), no keys at all: attract starts at game frame 601 (`ST_COUNT`, `bgm_cur` 3), countdown then `ST_RUN` at frame 781; the demo lays a long line (shot at harness 11490: PTS 11914, STAGE 1, dominoes on the Quick Mart floor with chain), fires `BARCODE SCAN!! TRICK HIT! BONUS 500` (12190) and `CART RUN!! CHAIN REACTION! NEXT ROW FALLS COMBO X2 BONUS 1500` (12990), reaches STAGE CLEAR and is back at the title at frame 5912 (`state` 0, `attract` 0, `attract_t` 5096, `bgm_cur` 0, `stage_best[0]` 0, so no `BEST` line from the demo). Not verified: pressing a button during the demo in the emulator (host test only), the RG DS Plus.
 

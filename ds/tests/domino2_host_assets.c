@@ -14,6 +14,8 @@
 #define NPROP4 165            /* STAGE04/O04.TMD */
 #define NPROP5 177            /* STAGE05/O05.TMD */
 #define NPROP6 159            /* STAGE06/O06.TMD */
+#define NPROP8 19             /* stage 8 (BATTLEFIELD) prop file: 19 objects */
+#define AIDOM_NV 92           /* AIDOM's mesh, tools/make_aidom.py */
 #define SE_LEN_ONLY
 #include "../../games_source/mr_domino_2_psx/src/se.h"
 #undef SE_LEN_ONLY
@@ -58,9 +60,17 @@ const unsigned char floor7_bin[16] BLOB = {0};
 const unsigned char props7_bin[16384] BLOB = {0};
 const unsigned char s7_0_bin[4] BLOB = {0}, s7_1_bin[4] BLOB = {0}, s7_2_bin[4] BLOB = {0}, s7_3_bin[4] BLOB = {0},
                     s7_y256_bin[4] BLOB = {0}, pal7_bin[4] BLOB = {0};
+const unsigned char aidom_bin[8192] BLOB = {0};
+const unsigned char aidom_tex_bin[32768] BLOB = {0};
+const unsigned char anim_6_bin[8192] BLOB = {0};
+const unsigned char floor8_bin[16] BLOB = {0};
+const unsigned char props8_bin[16384] BLOB = {0};
+const unsigned char s8_0_bin[4] BLOB = {0}, s8_1_bin[4] BLOB = {0}, s8_2_bin[4] BLOB = {0}, s8_3_bin[4] BLOB = {0},
+                    s8_y256_bin[4] BLOB = {0}, pal8_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
+static const int aidom_nv[1] = {AIDOM_NV};
 static const int prop_nv[NPROP] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
@@ -160,6 +170,12 @@ void domino2_build_assets(void) {
         n = build_anim(scratch, ch_nv[i]);
         fill(dst, scratch, n);
     }
+    n = build_models(scratch, aidom_nv, 1);               /* AIDOM's own mesh (92 vertices) */
+    fill(aidom_bin, scratch, n);
+    n = build_anim(scratch, AIDOM_NV);                    /* AIDOM's own clips, built for his mesh */
+    fill(anim_6_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP8);                 /* stage 8 (BATTLEFIELD) prop file: 19 objects */
+    fill(props8_bin, scratch, n);
     /* heights.bin: s16 X0, Z0, cell, NX, NZ then the grid.  A flat floor at 0 keeps the test about the rules. */
     short h[5] = {-3000, -3000, 100, 60, 60};
     memset(scratch, 0, sizeof h + 60 * 60 * 2);

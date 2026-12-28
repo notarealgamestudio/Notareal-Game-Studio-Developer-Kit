@@ -17,7 +17,7 @@ function pyStage(st, name) {
 
 /* ---- 1. campaign data in the editor matches the real stage JSON and generated tracks ---- */
 const stages = JSON.parse(fs.readFileSync(path.join(game, 'editor/stages-data.js'), 'utf8').replace(/^[\s\S]*?window\.DOMINO_EDITOR_STAGES = /, '').replace(/;\s*$/, ''));
-ok(Array.isArray(stages) && stages.length === 7, 'bundled editor data has the seven campaign stages');
+ok(Array.isArray(stages) && stages.length === 8, 'bundled editor data has the eight stages: the seven campaign stages and the hidden BATTLEFIELD');
 const tracksH = fs.readFileSync(path.join(game, 'src/tracks.h'), 'utf8');
 const lens = {}, forks = {}, joins = {};
 for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_LEN (\d+)/g)) lens[m[1]] = +m[2];
@@ -54,10 +54,10 @@ for (const st of stages) for (const p of M.parts(st)) {
 ok([...campaignKinds].every(k => kinds.includes(k)), 'every tile kind used in the campaign is in the palette');
 
 /* ---- 3. new stage and all placement helpers produce a stage the real Python generators accept ---- */
-const st = M.defaultStage(8);
+const st = M.defaultStage(9);
 eq(M.validate(st).length, 0, 'new blank stage is valid');
 ok(pyStage(st, 'blank').ok, 'new blank stage passes the real stage_data.py and make_track.py');
-ok(st.title === 'NEW STAGE' && st.track === 'T8' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
+ok(st.title === 'NEW STAGE' && st.track === 'T9' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
 
 const p0 = M.makeMultiPart(st)[0];
 ok(M.addTrick(p0, 0, 3008, 0, false) && p0.tricks[p0.tricks.length - 1].required === false, 'optional trick switch can be placed on the main loop');

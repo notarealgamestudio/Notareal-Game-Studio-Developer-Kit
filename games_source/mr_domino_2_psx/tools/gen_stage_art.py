@@ -1680,6 +1680,206 @@ def theme_factory(k):
     }
 
 
+
+# ---------------------------------------------------------------- Stage 8: BATTLEFIELD (the hidden bonus stage)
+# A bushveld war base in the spirit of the owner's "Battle for Rhodesia" game: tall grass and red-earth tracks under
+# foot, a firebase of sandbags, a watchtower, army tents, a convoy truck, a gold mine headframe, thatched village
+# huts and a radio mast round the loop.
+PALS_BF = [
+    [C(24,22,18),C(250,246,230),C(196,172,104),C(150,92,58),C(104,120,58),C(132,148,68),C(64,84,44),C(64,40,24),
+     C(226,204,140),C(196,64,44),C(70,74,76),C(250,200,48),C(180,132,28),C(212,196,150),C(160,140,100),C(120,124,124)],
+    [C(24,22,18),C(250,246,230),C(150,92,58),C(212,196,150),C(160,140,100),C(196,172,104),C(104,120,58),C(132,148,68),
+     C(64,84,44),C(226,204,140),C(132,88,48),C(120,124,124),C(70,74,76),C(250,200,48),C(196,64,44),C(250,246,230)],
+    [C(24,22,18),C(250,246,230),C(250,200,48),C(196,64,44),C(104,120,58),C(132,148,68),C(196,172,104),C(150,92,58),
+     C(226,204,140),C(212,196,150),C(160,140,100),C(120,124,124),C(70,74,76),C(132,88,48),C(64,40,24),C(180,132,28)],
+    [C(24,22,18),C(250,246,230),C(150,92,58),C(104,62,38),C(196,172,104),C(104,120,58),C(132,148,68),C(64,84,44),
+     C(226,204,140),C(228,230,236),C(60,64,60),C(120,124,124),C(250,200,48),C(212,196,150),C(160,140,100),C(196,64,44)],
+]
+
+
+def theme_battlefield(k):
+    a = k.a
+    earth = C(150, 92, 58); dearth = C(104, 62, 38); khaki = C(196, 172, 104); sand = C(226, 204, 140)
+    olive = C(104, 120, 58); grass = C(132, 148, 68); dgreen = C(64, 84, 44)
+    canvas = C(212, 196, 150); dcanvas = C(160, 140, 100); wood = C(132, 88, 48); dwood = C(64, 40, 24)
+    steel = C(120, 124, 124); dsteel = C(70, 74, 76); gold = C(250, 200, 48); dgold = C(180, 132, 28)
+    red = C(196, 64, 44); ink = C(24, 22, 18); white = C(250, 246, 230)
+
+    def grass_tile(im):
+        d = ImageDraw.Draw(im); fill(im, grass)
+        for i in range(0, 32, 8):
+            rect(d, i + 1, 0, 3, 32, khaki)
+            rect(d, i + 5, 0, 2, 32, olive)
+        for i in range(0, 32, 5):
+            rect(d, i, 6 + (i * 7) % 10, 1, 9, dgreen)
+            rect(d, i + 2, 14 + (i * 5) % 8, 1, 7, khaki)
+    tile = a.add(32, 32, 0, grass_tile)
+
+    def road_tile(im):
+        d = ImageDraw.Draw(im); fill(im, earth)
+        rect(d, 0, 4, 32, 3, dearth); rect(d, 0, 24, 32, 3, dearth)
+        for i in range(0, 32, 7):
+            rect(d, i + 2, 12, 3, 2, sand); rect(d, i + 2, 19, 2, 2, sand)
+    accent = a.add(32, 32, 0, road_tile)
+    kerb = a.add(32, 32, 0, pstripes(sand, dcanvas, 4, True)); kerb_top = k.solid(0, dgreen)
+
+    # FIREBASE SANDBAGS
+    m = k.model("sandbag")
+    m_box(m, -130, 130, -40, 40, 0, 44, k.solid(1, khaki), k.solid(1, sand))
+    m_box(m, -120, -10, -34, 34, 44, 86, k.solid(1, khaki), k.solid(1, sand))
+    m_box(m, 10, 120, -34, 34, 44, 86, k.solid(1, khaki), k.solid(1, sand))
+    m_box(m, -52, 52, -34, 34, 86, 126, k.solid(1, canvas), k.solid(1, sand))
+
+    # WATCHTOWER
+    m = k.model("watchtower")
+    for (px, pz) in ((-110, -100), (110, -100), (-110, 100), (110, 100)):
+        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 0, 300, k.solid(1, wood), k.solid(1, dcanvas))
+    for yy in (90, 200):
+        m_box(m, -110, 110, -100, -88, yy, yy + 14, k.solid(1, dwood), k.solid(1, wood))
+        m_box(m, -110, 110, 88, 100, yy, yy + 14, k.solid(1, dwood), k.solid(1, wood))
+    m_box(m, -140, 140, -130, 130, 300, 326, k.solid(1, dwood), k.solid(1, wood))
+    m_box(m, -100, 100, -90, 90, 326, 440, k.solid(1, khaki), k.solid(1, dgreen),
+          k.label(64, 64, 1, khaki, ink, ["POST", "3"], red, 2))
+    m_box(m, -130, 130, -120, 120, 440, 478, k.solid(1, earth), k.solid(1, red))
+    m_cyl(m, 0, 0, 22, 478, 500, k.solid(1, dsteel), k.solid(1, gold), 6)
+
+    # ARMY TENT
+    def tent_model(m, front=None):
+        sc = k.solid(1, canvas); sd = k.solid(1, dcanvas)
+        m_box(m, -115, 115, -95, 95, 0, 95, sc, None, front or k.label(64, 32, 1, canvas, ink, "TENT", dcanvas, 1), sd)
+        m.face([(-115, 95, -95), (0, 165, -95), (0, 165, 95), (-115, 95, 95)], sd)
+        m.face([(0, 165, -95), (115, 95, -95), (115, 95, 95), (0, 165, 95)], sc)
+        m.tri([(-115, 95, -95), (115, 95, -95), (0, 165, -95)], sd, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
+        m.tri([(115, 95, 95), (-115, 95, 95), (0, 165, 95)], sd, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
+    m = k.model("tent"); tent_model(m)
+
+    # CONVOY TRUCK
+    def truck_model(m):
+        wheel = k.solid(1, ink)
+        m_box(m, -190, 190, -80, 80, 36, 70, k.solid(1, dsteel), k.solid(1, dsteel))
+        for (px, pz) in ((-120, -84), (-120, 84), (110, -84), (110, 84)):
+            m_cyl(m, px, pz, 34, 0, 40, wheel, k.solid(1, dsteel), 6)
+        m_box(m, -190, -70, -76, 76, 70, 160, k.solid(1, olive), k.solid(1, khaki),
+              k.label(64, 32, 1, olive, white, "CONVOY", khaki, 1), None)
+        m_box(m, -64, 190, -80, 80, 70, 128, k.solid(1, khaki), k.solid(1, sand),
+              k.label(64, 32, 1, khaki, ink, "LOAD", None, 1), None)
+        m_box(m, -60, 184, -72, 72, 128, 200, k.solid(1, canvas), k.solid(1, dcanvas))
+        m_box(m, -192, -184, -60, 60, 92, 114, k.solid(1, gold), k.solid(1, gold))
+    m = k.model("truck"); truck_model(m)
+
+    # GOLD MINE HEADFRAME
+    m = k.model("goldmine")
+    m_box(m, -170, 170, -120, 120, 0, 26, k.solid(1, dwood), k.solid(1, earth))
+    for (px, pz) in ((-120, -90), (120, -90), (-120, 90), (120, 90)):
+        m_box(m, px - 15, px + 15, pz - 15, pz + 15, 26, 330, k.solid(1, wood), k.solid(1, dwood))
+    m_box(m, -120, 120, -90, -78, 150, 166, k.solid(1, dwood), k.solid(1, wood))
+    m_box(m, -120, 120, 78, 90, 150, 166, k.solid(1, dwood), k.solid(1, wood))
+    m_box(m, -140, 140, -100, 100, 330, 362, k.solid(1, dwood), k.solid(1, wood),
+          k.label(64, 32, 1, dwood, gold, "GOLD", None, 1), None)
+    m_cyl(m, 0, 0, 62, 362, 388, k.solid(1, dgold), k.solid(1, gold), 8)
+    m_box(m, -70, 70, -50, 50, 26, 96, k.solid(1, dsteel), k.solid(1, dsteel))
+    m_box(m, -58, 58, -40, 40, 96, 112, k.solid(1, gold), k.solid(1, gold))
+
+    # VILLAGE HUT (rondavel with a thatched roof)
+    m = k.model("hut")
+    m_cyl(m, 0, 0, 92, 0, 110, k.wrap_slot(1, earth, sand, None, sand, 64, 32), k.solid(1, dearth), 8)
+    m_cyl(m, 0, 0, 125, 110, 160, k.solid(1, canvas), k.solid(1, dcanvas), 8)
+    m_cyl(m, 0, 0, 70, 160, 215, k.solid(1, dcanvas), k.solid(1, khaki), 8)
+    m_box(m, -22, 22, -98, -88, 0, 70, k.solid(1, dwood), k.solid(1, dwood))
+
+    # BUSHVELD TREE (msasa / aloe shape)
+    m = k.model("aloe")
+    m_cyl(m, 0, 0, 16, 0, 70, k.solid(1, dwood), k.solid(1, wood), 6)
+    m_cyl(m, 0, 0, 86, 70, 118, k.solid(1, dgreen), k.solid(1, olive), 8)
+    m_cyl(m, 0, 0, 56, 118, 160, k.solid(1, olive), k.solid(1, grass), 8)
+    m_cyl(m, 0, 0, 26, 160, 196, k.solid(1, grass), k.solid(1, khaki), 8)
+
+    # TALL GRASS CLUMP
+    def blades(im):
+        d = ImageDraw.Draw(im); fill(im, grass)
+        for i in range(0, 64, 3):
+            h = 40 + (i * 13) % 24
+            rect(d, i, 64 - h, 1, h, dgreen if (i // 3) % 2 else khaki)
+    bs = k.slot(64, 64, 1, blades)
+    m = k.model("grass")
+    m.face([(-50, 110, 0), (50, 110, 0), (50, 0, 0), (-50, 0, 0)], bs)
+    m.face([(0, 110, -50), (0, 110, 50), (0, 0, 50), (0, 0, -50)], bs)
+
+    prop_sign(k, "sign", "BATTLEFIELD", 1, earth, white, dwood, 400, 88, 190, dwood)
+
+    # SANDBAG WALL
+    m = k.model("g_wall")
+    for (y0, x0, x1) in ((0, -150, 150), (44, -120, 150), (88, -90, 60)):
+        n = (x1 - x0) // 75
+        for i in range(n):
+            bx = x0 + i * 75
+            m_box(m, bx + 2, bx + 73, -34, 34, y0, y0 + 42, k.solid(2, khaki), k.solid(2, sand))
+    m_box(m, 130, 138, -6, 6, 0, 290, k.solid(2, dwood), k.solid(2, dwood))
+    m_box(m, 138, 232, -4, 4, 236, 288, k.solid(2, red), k.solid(2, red))
+
+    # WATCHTOWER
+    m = k.model("g_tower")
+    m_box(m, -150, 150, -110, 110, 0, 40, k.solid(2, dwood), k.solid(2, earth))
+    for (px, pz) in ((-110, -80), (110, -80), (-110, 80), (110, 80)):
+        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 40, 300, k.solid(2, wood), k.solid(2, dwood))
+    m_box(m, -130, 130, -100, 100, 300, 330, k.solid(2, dwood), k.solid(2, wood))
+    m_box(m, -95, 95, -85, 85, 330, 430, k.solid(2, khaki), k.solid(2, dgreen),
+          k.label(64, 64, 2, khaki, ink, ["TOWER", "3"], red, 2))
+    m_box(m, -125, 125, -115, 115, 430, 460, k.solid(2, earth), k.solid(2, red))
+    m_cyl(m, 60, -40, 30, 460, 486, k.solid(2, dsteel), k.solid(2, gold), 6)
+
+    # CONVOY TRUCK
+    m = k.model("g_truck"); truck_model(m)
+
+    # GOLD MINE (headframe with the hoist cage and gold bars)
+    m = k.model("g_mine")
+    m_box(m, -150, 150, -100, 100, 0, 30, k.solid(2, dwood), k.solid(2, earth))
+    for (px, pz) in ((-100, -70), (100, -70), (-100, 70), (100, 70)):
+        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 30, 290, k.solid(2, wood), k.solid(2, dwood))
+    m_box(m, -120, 120, -80, 80, 290, 322, k.solid(2, dwood), k.solid(2, wood),
+          k.label(64, 32, 2, dwood, gold, "MINE", None, 1), None)
+    m_cyl(m, 0, 0, 54, 322, 350, k.solid(2, dgold), k.solid(2, gold), 8)
+    m_box(m, -80, 80, -55, 55, 30, 130, k.solid(2, dsteel), k.solid(2, dsteel),
+          k.label(64, 32, 2, dsteel, gold, "ORE", None, 1), None)
+    m_box(m, -66, 66, -44, 44, 130, 150, k.solid(2, gold), k.solid(2, gold))
+
+    # VILLAGE HUT
+    m = k.model("g_hut")
+    m_cyl(m, 0, 0, 100, 0, 120, k.wrap_slot(2, earth, sand, "HUT", sand, 64, 32), k.solid(2, dearth), 8)
+    m_cyl(m, 0, 0, 140, 120, 180, k.solid(2, canvas), k.solid(2, dcanvas), 8)
+    m_cyl(m, 0, 0, 80, 180, 240, k.solid(2, dcanvas), k.solid(2, khaki), 8)
+    m_cyl(m, 0, 0, 16, 240, 280, k.solid(2, dwood), k.solid(2, gold), 6)
+
+    # RADIO MAST
+    m = k.model("g_mast")
+    m_box(m, -120, 120, -100, 100, 0, 50, k.solid(2, dsteel), k.solid(2, steel),
+          k.label(64, 32, 2, dsteel, gold, "RADIO", None, 1), None)
+    for (px, pz) in ((-60, -50), (60, -50), (-60, 50), (60, 50)):
+        m_box(m, px - 10, px + 10, pz - 10, pz + 10, 50, 380, k.solid(2, red), k.solid(2, white))
+    for yy in (120, 200, 280):
+        m_box(m, -66, 66, -56, 56, yy, yy + 12, k.solid(2, red), k.solid(2, white))
+    m_box(m, -80, 80, -30, 30, 380, 440, k.solid(2, dsteel), k.solid(2, steel))
+    m_cyl(m, 0, 0, 46, 440, 500, k.solid(2, steel), k.solid(2, white), 8)
+    m_cyl(m, 0, 0, 12, 500, 540, k.solid(2, dsteel), k.solid(2, red), 6)
+
+    # TENT PITCH
+    m = k.model("g_tent"); tent_model(m, front=k.label(64, 32, 1, canvas, ink, "PITCH", dcanvas, 1))
+
+    # AMMO DUMP
+    m = k.model("g_ammo")
+    for (bx, by) in ((-100, 0), (4, 0), (-52, 84)):
+        m_box(m, bx, bx + 96, -60, 60, by, by + 80, k.solid(2, olive), k.solid(2, khaki),
+              k.label(64, 32, 2, olive, sand, "AMMO", None, 2), k.label(64, 32, 2, olive, sand, "AMMO", None, 2))
+    m_box(m, -120, 120, -70, 70, 164, 182, k.solid(2, canvas), k.solid(2, dcanvas))
+
+    return {
+        "floor": (tile, accent, kerb, kerb_top),
+        "scenery": ["sandbag", "watchtower", "tent", "truck", "goldmine", "hut", "aloe", "grass", "sign"],
+        "gad": {"SANDBAG WALL": "g_wall", "WATCHTOWER": "g_tower", "CONVOY TRUCK": "g_truck", "GOLD MINE": "g_mine",
+                "VILLAGE HUT": "g_hut", "RADIO MAST": "g_mast", "TENT PITCH": "g_tent", "AMMO DUMP": "g_ammo"},
+    }
+
+
 # ---------------------------------------------------------------- stage driver
 def clear_of_all(x, z, loops, r=470):
     r2 = r * r
@@ -1739,7 +1939,7 @@ def build_ribbons(loops, tile, accent, half=430):
 THEMES = {
     1: (PALS_QM, theme_quickmart), 2: (PALS_TOY, theme_toystore), 3: (PALS_DINE, theme_diner),
     4: (PALS_ARC, theme_arcade), 5: (PALS_BEACH, theme_beach), 6: (PALS_TRAIN, theme_train),
-    7: (PALS_FACT, theme_factory),
+    7: (PALS_FACT, theme_factory), 8: (PALS_BF, theme_battlefield),
 }
 
 # sub-folder on the disc, number of S files, floor name, props name, pal name, tex pattern, y256 name
@@ -1751,6 +1951,7 @@ STAGE_FILES = {
     5: ("STG5", 4, "FLR5.BIN", "PRP5.BIN", "PAL5.BIN", "S5%d.BIN", "S5Y.BIN"),
     6: ("STG6", 4, "FLR6.BIN", "PRP6.BIN", "PAL6.BIN", "S6%d.BIN", "S6Y.BIN"),
     7: ("STG6", 4, "FLR7.BIN", "PRP7.BIN", "PAL7.BIN", "S7%d.BIN", "S7Y.BIN"),
+    8: ("STG8", 4, "FLR8.BIN", "PRP8.BIN", "PAL8.BIN", "S8%d.BIN", "S8Y.BIN"),
 }
 
 # (loop index, branch index or None, model names, side (+1 left/outside, -1 right/inside), every, start,
@@ -1775,6 +1976,8 @@ SCEN_CFG = {
     7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 8, 4, 600, 640, 1),
         (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 8, 7, 860, 900, 2),
         (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 8, 10, 1120, 1160, 3)],
+    8: [(0, None, ["watchtower", "sandbag", "tent", "truck", "goldmine", "hut", "aloe", "sign", "grass"], 1, 14, 5, 560, 800, 1),
+        (0, None, ["aloe", "grass", "sandbag", "hut", "grass", "tent"], -1, 11, 3, 540, 700, 2)],
 }
 
 # Stage 1 was the library asset set; it is now the QUICK MART, with its own words.
@@ -1824,6 +2027,8 @@ GAD_FX = {
     "STACKER": "rise", "KILN DOOR": "swing", "STAMPING PRESS": "hop", "QUALITY ARM": "swing",
     "PALLET LIFT": "rise", "GIANT STAMP": "hop", "GANTRY CRANE": "swing", "MASTER SWITCH": "topple",
     "MOTHER DOMINO": "topple",
+    "SANDBAG WALL": "topple", "WATCHTOWER": "topple", "CONVOY TRUCK": "slide", "GOLD MINE": "burst",
+    "VILLAGE HUT": "swing", "RADIO MAST": "spin", "TENT PITCH": "hop", "AMMO DUMP": "burst",
 }
 
 
@@ -2042,7 +2247,7 @@ def main():
         else:
             raise SystemExit("unknown argument: " + args[i])
     os.makedirs(OUT, exist_ok=True)
-    for n in ([only] if only else [1, 2, 3, 4, 5, 6, 7]):
+    for n in ([only] if only else [1, 2, 3, 4, 5, 6, 7, 8]):
         print("stage %d: %s" % (n, build_stage(n, preview, update)))
 
 

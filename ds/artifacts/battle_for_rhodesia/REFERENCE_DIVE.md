@@ -321,3 +321,25 @@ Owner feedback after playing the WP-7.195 ROM: pressing L1/L2 pointed the view a
 - **Emulator checks (DeSmuME, shipping ROM):** title screen and OP NEUTRON loading card show the full art with the flag; intro frames show the orbit, low push, captions and title card; tutorial shows the new text; holding L + UP moved forward with a level view and ammo 60 -> 53 (then 51 after release); holding R fired (ammo 45, TARGET DOWN); stylus drag changed the vertical view. Campaign ROM 1,407,600 B, md5 ae0e00129ada00859d31368f3b85b8aa, both copies equal, NRVerify true. Screens 62-69.
 - **Not verified:** real RG DS Plus hardware (button mapping, right-stick-as-stylus setting, touch, sound, FPS), a full playthrough, and the other 14 missions (untouched).
 
+## 13. Historical 3D uniforms: C Squadron SAS, ZANLA and ZIPRA (2026-12-28, WP-7.197)
+
+Owner reminder: C Squadron SAS was an all-white squadron; the Mozambique (ZANLA) and Zambian (ZIPRA) fighters must look as historically accurate as possible; do not stray from the agreed details. The title and loading art already showed white Rhodesian troops, but the in-engine 3D soldiers did not match: the two C Squadron sentries at the LZ drew palette 0 with dark African skin, all three enemy palettes shared the same dark face wrap, and there was no bush-hat versus soft-cap difference by type.
+
+### What the 3D soldiers now show (`ds/engine/world3d/source/main.c`)
+
+- **C Squadron SAS (palette 4, `sdl[4]` for friendly sentries):** white/fair skin (`RGB15(30,23,19)`) with the fair face wrap `faceTex`; olive-green jungle fatigues (tunic, trousers and sleeves); khaki/olive floppy bush hat (wide brim and crown); khaki webbing and belt; dark boots; rifle. This matches the period field dress for SAS bush patrols and the white troops in the pre-rendered title and mission art.
+- **ZANLA militia, Mozambique (palette 0):** dark African skin with the dark face wrap `faceTexAf` (base `RGB15(14,9,6)`); olive-green cotton tunic and trousers; floppy bush hat; boots.
+- **ZANLA gunner, Mozambique (palette 1):** dark African skin; brown-khaki cotton uniform; soft cap with a small peak; dark boots.
+- **ZIPRA marksman, Zambia (palette 2):** dark African skin; light khaki cotton uniform; floppy bush hat; boots.
+- **ZIPRA commander, Zambia (palette 3):** dark African skin; brown-khaki uniform; soft cap; cross strap over the tunic; boots.
+- **Enemy type mapping:** enemy `type` 0..3 picks palettes 0..3; any type above 3 falls back to palette 2. The pre-rendered 2D enemy billboards (olive/khaki cotton, bush hats or caps, AK-pattern and drum-fed guns) are unchanged and still unused in the 3D play view.
+
+### Emulator evidence (DeSmuME, not hardware)
+
+- **Close SAS check (temporary test ROM, spawn beside the LZ sentry, enemies removed):** the sentry at about 3.4 m shows a fair white face, olive-green fatigues, bush hat, webbing, boots and rifle; screens `70_sas_white_olive_sentry_test.png` and `72_sas_white_sentry_zoom.png`.
+- **Enemy line-up (temporary test ROM, one of each enemy type at the LZ):** four dark-skinned fighters with the period headgear and uniform colours listed above, in clear contrast to the white SAS sentry; screens `71_zanla_zipra_fighters_test.png` and `73_zanla_zipra_fighters_zoom.png`.
+- **Shipping ROM:** the LZ sentry in olive with a pale face is visible from the player start; screen `74_shipping_lz_sentry.png` (captured before the final darkening of the enemy face wrap; the SAS palette did not change).
+- **Limits stated plainly:** the 3D soldiers are a low-poly shared mesh; only palette, headgear and face wrap differ. There are no shoulder patches or unit insignia on the 3D figures, all carry the same box rifle, and this is a stylised game, not a uniform reenactment. The historical framing note stands: Rhodesia was an unrecognised white-minority state; this game does not endorse it; Zimbabwe became independent in 1980; casualty claims are disputed.
+- **ROM and tests:** campaign ROM 1,407,600 B, md5 `209d8c1289454a8083547bee44645416`, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Screens 70-74.
+- **Not verified:** real RG DS Plus hardware, a full playthrough, and the other 14 missions (untouched).
+

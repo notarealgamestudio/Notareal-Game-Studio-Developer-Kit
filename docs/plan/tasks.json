@@ -4736,6 +4736,18 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. main.c: removed lookmode (D-pad always moves/strafes, never changes view); L and R shoulders always fire (fb = rhod_kb[0] | KEY_L | KEY_R); ADS from right touch AIM or remapped non-shoulder AIM; tutorial, intro hints, pause remap note, nrrhodesia.js NOTES, README, SOURCE updated. Intro extended 480 frames: 150 orbit over camp approach, 150 low push to LZ ending at eye level, 180 title card; letterbox bars with top caption (code + name) and bottom caption (place + date); end card uses full title art 0 with flag and badge plus top-screen BATTLE FOR RHODESIA / C SQUADRON, bottom card with large flag, title, mission number, details and TOUCH TO DEPLOY. Fixed RART art crop: quads now at +/-0.0594 x +/-0.0445 (visible frustum at z=-0.1) so full 256x192 title/loading/debrief art and flag show. Emulator: full title/loading art with flag, intro orbit/push/captions/title card, new tutorial text, L + UP moves with level view (ammo 60 -> 53 then 51), R fires (ammo 45, TARGET DOWN), stylus drag changes vertical view. Screens 62-69. Campaign ROM 1,407,600 B md5 ae0e00129ada00859d31368f3b85b8aa, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware button mapping, right-stick-as-stylus setting, touch, sound, FPS; full playthrough; other 14 missions untouched."
+    },
+    {
+      "id": "WP-7.197",
+      "area": "Battle for Rhodesia: historical 3D uniforms (all-white C Squadron SAS, ZANLA Mozambique and ZIPRA Zambia fighters)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "In 3D play the C Squadron sentries used a dark-skinned palette and all enemy types shared one dark face wrap, with no bush-hat/soft-cap split, despite the owner's historical requirements and the white troops in the title art.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c: 5 soldier palettes: 0 ZANLA militia (Mozambique, olive-green cotton, bush hat), 1 ZANLA gunner (brown-khaki cotton, soft cap with peak), 2 ZIPRA marksman (Zambia, light khaki, bush hat), 3 ZIPRA commander (brown-khaki, cap, cross strap), 4 C Squadron SAS (white/fair skin RGB15(30,23,19), olive-green jungle fatigues, khaki/olive bush hat, webbing, boots). Two 64x64 face wraps: faceTex fair white SAS, faceTexAf dark African fighter (base RGB15(14,9,6)); sm_head(y0, tex); SPal cap/afr; sdl[5][2][SMP_N]; cap geometry with peak; enemies pick type 0..3 (fallback 2), friendly sentries draw sdl[4]. Emulator screenshots: 70/72 close LZ sentry (white face, olive kit, bush hat, webbing, boots), 71/73 four enemy types at LZ (dark skin; ZANLA olive/bush hat and brown-khaki/cap; ZIPRA light khaki/bush hat and brown-khaki/cap), 74 shipping LZ sentry. Screens 70-74. Campaign ROM 1,407,600 B md5 209d8c1289454a8083547bee44645416, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Limits: shared low-poly mesh; only palette, headgear, face wrap differ; no shoulder insignia on 3D grunts; shared box rifle; 2D enemy billboards unused in 3D play. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions untouched."
     }
   ]
 }

@@ -1700,7 +1700,7 @@ static void rhod_hud(void)
 // The Stevie3D engine way: small generated RGBA textures, and characters built once at boot from tapered prisms and
 // limbs (no per-vertex trig at run time). The whole soldier is one fixed-point mesh per distance level; a frame only
 // rotates and adds its vertices with integer math. Faces are 16-bit RGBA pixel art; trees are alpha billboards.
-static int faceTex, aTreeTex, tTopFont; static u8 topfont_buf[4 + 512 + 128 * 32];
+static int faceTex, faceTexAf, aTreeTex, tTopFont; static u8 topfont_buf[4 + 512 + 128 * 32];
 static s16 ridge_v[24][18];   // ridge hills prebuilt once: 8 vertices per segment
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
 static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour 0 clear (cheap hardware colour-key cut-out, no alpha blending)
@@ -1717,29 +1717,34 @@ static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour
     DC_FlushRange(buf, (unsigned)(36 + w * h / 2));
     return up_pt(buf, w, h, 1);
 }
-static void setup_look_tex(void)
+static int make_face_wrap(int dark)    // 64x64 head wrap: 0 = white C Squadron SAS soldier, 1 = African ZANLA/ZIPRA fighter
 {
-    // 64x64 head wrap: skin all round, short dark hair at the sides and back, face features centred on the front (u = 32)
     static u16 fb[64 * 64] ALIGN(4);
+    int br = dark ? 14 : 30, bg = dark ? 9 : 23, bb = dark ? 6 : 19;    // base skin (dark African fighter / white SAS)
+    int hr = dark ? 4 : 11, hg = dark ? 3 : 8, hb = dark ? 3 : 6;       // short hair / brows
     for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
-        int r = 23, g = 15, b = 10;
-        if (y < 13) { r = 6; g = 5; b = 4; }                                          // hair on top
-        if (y < 30 && (x < 13 || x > 50)) { r = 7; g = 6; b = 5; }                    // hair at the sides and back
-        if (x < 6 || x > 57) { r = 15; g = 12; b = 9; }                               // back of the head, in shadow
-        if (y >= 13 && y < 18 && x >= 18 && x <= 45) { r = 21; g = 14; b = 9; }       // forehead shade
-        if ((y == 20 || y == 21) && ((x >= 23 && x <= 29) || (x >= 34 && x <= 40))) { r = 7; g = 5; b = 4; }    // brows
+        int r = br, g = bg, b = bb;
+        if (y < 13) { r = hr; g = hg; b = hb; }                                          // hair on top
+        if (y < 30 && (x < 13 || x > 50)) { r = hr + 1; g = hg + 1; b = hb + 1; }       // hair at the sides and back
+        if (x < 6 || x > 57) { r = dark ? 8 : 21; g = dark ? 5 : 15; b = dark ? 4 : 12; } // back of the head, in shadow
+        if (y >= 13 && y < 18 && x >= 18 && x <= 45) { r = dark ? 12 : 27; g = dark ? 8 : 20; b = dark ? 5 : 16; } // forehead shade
+        if ((y == 20 || y == 21) && ((x >= 23 && x <= 29) || (x >= 34 && x <= 40))) { r = hr; g = hg; b = hb; }    // brows
         if ((y == 23 || y == 24) && ((x >= 24 && x <= 28) || (x >= 35 && x <= 39))) { r = 28; g = 26; b = 22; } // eye whites
         if (y == 23 && (x == 26 || x == 37)) { r = 4; g = 4; b = 4; }                 // pupils
-        if (y == 24 && (x == 25 || x == 26 || x == 37 || x == 38)) { r = 9; g = 6; b = 5; }
-        if ((x == 31 || x == 32) && y >= 22 && y <= 33) { r = 19; g = 12; b = 8; }    // nose ridge
-        if (y == 32 && (x == 30 || x == 33)) { r = 12; g = 8; b = 6; }                // nostrils
-        if ((y == 38 || y == 39) && x >= 27 && x <= 36) { r = 12; g = 5; b = 5; }     // mouth
-        if (y == 40 && x >= 28 && x <= 35) { r = 19; g = 10; b = 8; }                 // lower lip
-        if (y >= 43 && y <= 55 && x >= 20 && x <= 43 && ((x * 7 + y * 13) % 5) == 0) { r = 15; g = 11; b = 8; } // stubble
-        if ((y == 27 || y == 28) && ((x >= 18 && x <= 22) || (x >= 41 && x <= 45))) { r = 25; g = 17; b = 11; } // cheeks
+        if (y == 24 && (x == 25 || x == 26 || x == 37 || x == 38)) { r = dark ? 6 : 10; g = dark ? 4 : 8; b = dark ? 4 : 7; }
+        if ((x == 31 || x == 32) && y >= 22 && y <= 33) { r = dark ? 11 : 25; g = dark ? 7 : 18; b = dark ? 5 : 14; } // nose ridge
+        if (y == 32 && (x == 30 || x == 33)) { r = dark ? 6 : 18; g = dark ? 4 : 12; b = dark ? 3 : 10; }             // nostrils
+        if ((y == 38 || y == 39) && x >= 27 && x <= 36) { r = dark ? 7 : 17; g = dark ? 3 : 7; b = dark ? 3 : 7; }     // mouth
+        if (y == 40 && x >= 28 && x <= 35) { r = dark ? 11 : 24; g = dark ? 6 : 13; b = dark ? 5 : 11; }              // lower lip
+        if (y >= 43 && y <= 55 && x >= 20 && x <= 43 && ((x * 7 + y * 13) % 5) == 0) { r = dark ? 9 : 22; g = dark ? 6 : 17; b = dark ? 4 : 14; } // stubble
+        if ((y == 27 || y == 28) && ((x >= 18 && x <= 22) || (x >= 41 && x <= 45))) { r = dark ? 16 : 31; g = dark ? 10 : 20; b = dark ? 7 : 17; } // cheeks
         fb[y * 64 + x] = RGB15(r, g, b) | BIT(15);
     }
-    faceTex = make_pt4(fb, 64, 64);
+    return make_pt4(fb, 64, 64);
+}
+static void setup_look_tex(void)
+{
+    faceTex = make_face_wrap(0); faceTexAf = make_face_wrap(1);
     static u16 tb[64 * 64] ALIGN(4);
     memset(tb, 0, sizeof tb);
     for (int y = 22; y < 64; y++) { int hw = 1 + (y > 46 ? (y - 46) / 5 : 0); for (int x = 31 - hw; x <= 32 + hw; x++) tb[y * 64 + x] = RGB15(x < 32 ? 16 : 10, x < 32 ? 11 : 7, 5) | BIT(15); }
@@ -1788,11 +1793,11 @@ static void sm_lbox(float x0, float y0, float z0, float x1, float y1, float z1, 
     RNM(0.99f, 0, 0); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
     REnd();
 }
-static void sm_head(float y0)
+static void sm_head(float y0, int tex)
 {
     const int SEG = sm_lod ? 4 : 9, RING = sm_lod ? 2 : 5;
     const float H = 0.27f, RX = 0.098f, RZ = 0.108f;
-    RB(faceTex);
+    RB(tex);
     mat_col(RGB15(31, 31, 31));
     RBegin(GL_QUADS);
     for (int r = 0; r < RING; r++) {
@@ -1812,18 +1817,25 @@ static void sm_head(float y0)
     }
     REnd(); RB(0);
 }
-typedef struct { u16 tunic, trou, hat, skin, web, pack, boot, steel, wood; } SPal;
-static const SPal spal[3] = {
-    { RGB15(15, 14, 8), RGB15(12, 11, 7), RGB15(19, 17, 10), RGB15(22, 14, 9), RGB15(9, 8, 5), RGB15(13, 11, 7), RGB15(6, 5, 4), RGB15(8, 9, 10), RGB15(12, 7, 4) },
-    { RGB15(17, 17, 14), RGB15(13, 13, 10), RGB15(15, 15, 11), RGB15(20, 13, 9), RGB15(10, 10, 8), RGB15(12, 12, 10), RGB15(7, 6, 5), RGB15(9, 10, 11), RGB15(11, 8, 5) },
-    { RGB15(11, 12, 9), RGB15(10, 10, 8), RGB15(12, 13, 10), RGB15(17, 11, 8), RGB15(7, 7, 5), RGB15(9, 8, 6), RGB15(5, 4, 3), RGB15(8, 8, 9), RGB15(10, 6, 4) },
+typedef struct { u16 tunic, trou, hat, skin, web, pack, boot, steel, wood; u8 cap, afr; } SPal;   // cap 1 = soft cap with peak, afr 1 = African fighter face wrap
+static const SPal spal[5] = {
+    // 0 ZANLA militia (Mozambique): faded olive-green cotton, bush hat, dark African skin
+    { RGB15(15, 16, 10), RGB15(13, 13, 8), RGB15(18, 17, 10), RGB15(14, 9, 6), RGB15(9, 8, 5), RGB15(12, 10, 6), RGB15(7, 6, 4), RGB15(8, 9, 10), RGB15(12, 7, 4), 0, 1 },
+    // 1 ZANLA gunner (Mozambique): brown-khaki cotton, soft cap, drum-fed gun
+    { RGB15(18, 14, 9), RGB15(13, 10, 6), RGB15(14, 12, 7), RGB15(14, 9, 6), RGB15(10, 8, 5), RGB15(14, 11, 7), RGB15(6, 5, 4), RGB15(9, 9, 10), RGB15(11, 7, 4), 1, 1 },
+    // 2 ZIPRA marksman (Zambia): light khaki uniform, bush hat, dark African skin
+    { RGB15(21, 19, 13), RGB15(14, 12, 8), RGB15(21, 19, 13), RGB15(14, 9, 6), RGB15(11, 10, 7), RGB15(15, 13, 9), RGB15(7, 6, 4), RGB15(8, 9, 10), RGB15(13, 8, 5), 0, 1 },
+    // 3 ZIPRA commander (Zambia): brown-khaki tunic, cap, cross strap
+    { RGB15(20, 16, 10), RGB15(14, 11, 7), RGB15(16, 13, 8), RGB15(13, 8, 6), RGB15(9, 8, 5), RGB15(10, 9, 6), RGB15(6, 5, 4), RGB15(10, 10, 9), RGB15(12, 8, 5), 1, 1 },
+    // 4 C Squadron SAS (Rhodesia): white soldiers, olive-green jungle fatigues, bush hat, webbing and boots
+    { RGB15(11, 14, 8), RGB15(10, 12, 7), RGB15(17, 16, 10), RGB15(30, 23, 19), RGB15(8, 9, 6), RGB15(10, 11, 7), RGB15(5, 5, 4), RGB15(8, 9, 10), RGB15(12, 7, 4), 0, 0 },
 };
 enum { SMP_LEG, SMP_TORSO, SMP_HEAD, SMP_N };
-static const u32 *sdl[3][2][SMP_N];
+static const u32 *sdl[5][2][SMP_N];
 static void build_soldier_dl(void)
 {
     rec_pool(sd_pool, SD_POOL_W); sd_pool_used = 0;
-    for (int ty = 0; ty < 3; ty++) for (sm_lod = 0; sm_lod < 2; sm_lod++) {
+    for (int ty = 0; ty < 5; ty++) for (sm_lod = 0; sm_lod < 2; sm_lod++) {
         const SPal *p = &spal[ty];
         rec_begin();
         { static const Ring R[5] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.84f, 0.108f, 0.114f, 0.0f }, { 0.50f, 0.098f, 0.104f, 0.005f }, { 0.44f, 0.086f, 0.092f, 0.005f }, { 0.12f, 0.076f, 0.084f, 0.0f } };
@@ -1859,12 +1871,15 @@ static void build_soldier_dl(void)
         rec_begin();
         if (!sm_lod) { static const Ring NK[2] = { { 1.42f, 0.060f, 0.058f, 0.01f }, { 1.52f, 0.055f, 0.054f, 0.012f } };
           sm_lathe(NK, 2, p->skin); }
-        sm_head(1.50f);
+        sm_head(1.50f, p->afr ? faceTexAf : faceTex);
         { static const Ring BR[4] = { { 1.735f, 0.112f, 0.114f, 0.006f }, { 1.715f, 0.235f, 0.250f, 0.018f }, { 1.700f, 0.300f, 0.315f, 0.024f }, { 1.718f, 0.130f, 0.132f, 0.008f } };
           static const Ring CR[3] = { { 1.715f, 0.132f, 0.134f, 0.008f }, { 1.800f, 0.124f, 0.126f, 0.002f }, { 1.840f, 0.060f, 0.062f, -0.005f } };
           static const Ring BR2[2] = { { 1.735f, 0.112f, 0.114f, 0.006f }, { 1.700f, 0.300f, 0.315f, 0.024f } };
           static const Ring CR2[2] = { { 1.715f, 0.132f, 0.134f, 0.008f }, { 1.830f, 0.070f, 0.072f, -0.005f } };
-          if (sm_lod) { sm_lathe(BR2, 2, p->hat); sm_lathe(CR2, 2, p->hat); } else { sm_lathe(BR, 4, p->hat); sm_lathe(CR, 3, p->hat); } }
+          static const Ring CP[3] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.765f, 0.150f, 0.155f, 0.006f }, { 1.835f, 0.105f, 0.110f, 0.0f } };
+          static const Ring CP2[2] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.830f, 0.115f, 0.120f, 0.0f } };
+          if (p->cap) { if (sm_lod) sm_lathe(CP2, 2, p->hat); else { sm_lathe(CP, 3, p->hat); sm_lbox(-0.095f, 1.700f, 0.105f, 0.095f, 1.725f, 0.235f, p->hat); } }
+          else if (sm_lod) { sm_lathe(BR2, 2, p->hat); sm_lathe(CR2, 2, p->hat); } else { sm_lathe(BR, 4, p->hat); sm_lathe(CR, 3, p->hat); } }
         sdl[ty][sm_lod][SMP_HEAD] = rec_end();
     }
     rec_pool(rhod_pool, RHOD_POOL_W);
@@ -1876,7 +1891,7 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
         const En *n = &en[i]; if (!n->alive) continue;
         float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
         if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
-        const Et *t = &ET[n->type]; int ty = n->type < 3 ? n->type : 2;
+        const Et *t = &ET[n->type]; int ty = n->type < 4 ? n->type : 2;
         float sc = t->scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
         int lod = d2 < 3.5f * 3.5f ? 0 : 1;
         float yawd = n->yaw * 57.29578f, sw = fast_sinf(n->anim) * 24.0f;
@@ -1897,9 +1912,9 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
             float y = floor_at(x, z, py + 2.0f, 0.4f); if (y < py - 3.0f || y > py + 3.0f) y = py;
             int lod = d2 < 3.5f * 3.5f ? 0 : 1;
             glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - fgy[k] * 57.29578f);
-            glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[0][lod][SMP_LEG]); glPopMatrix(1);
-            glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[0][lod][SMP_LEG]); glPopMatrix(1);
-            glCallList(sdl[0][lod][SMP_TORSO]); glCallList(sdl[0][lod][SMP_HEAD]);
+            glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
+            glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
+            glCallList(sdl[4][lod][SMP_TORSO]); glCallList(sdl[4][lod][SMP_HEAD]);
             glPopMatrix(1); }
     }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));

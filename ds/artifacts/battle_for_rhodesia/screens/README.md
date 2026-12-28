@@ -92,3 +92,11 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 67_controls_R_fire.png: holding R fires (ammo 45, TARGET DOWN, view level).
 - 68_stylus_look.png: stylus drag on the bottom screen changes the vertical view (more sky and higher gun position shown); the right stick maps to this stylus on the handheld.
 - 69_controls_new_tutorial.png: tutorial step 2 with the new instructions "LOOK: STYLUS OR RIGHT STICK. / FIRE: L / R BUTTONS. TAP TO GO ON."
+
+## Added with WP-7.197 (historical 3D uniforms: white C Squadron SAS, ZANLA and ZIPRA fighters)
+
+- 70_sas_white_olive_sentry_test.png: close-up of a C Squadron SAS sentry at the landing zone (temporary test ROM: spawn moved beside the sentry, enemies removed): fair white face, olive-green jungle fatigues, bush hat, webbing and boots.
+- 71_zanla_zipra_fighters_test.png: line-up of the four enemy types at the landing zone (temporary test ROM): dark-skinned fighters, ZANLA militia in olive with bush hat, ZANLA gunner in brown-khaki with soft cap, ZIPRA marksman in light khaki with bush hat, ZIPRA commander in brown-khaki with cap.
+- 72_sas_white_sentry_zoom.png: 5x zoom crop of screen 70 to read the white face, bush hat, olive tunic and webbing.
+- 73_zanla_zipra_fighters_zoom.png: 3x zoom crop of screen 71 to read the dark faces, bush hats/caps and olive/light-khaki/brown-khaki uniforms.
+- 74_shipping_lz_sentry.png: shipping ROM at the landing zone: C Squadron sentry in olive kit with pale face and the HUD/objective, captured before the final darkening of the enemy face wrap (SAS palette unchanged).

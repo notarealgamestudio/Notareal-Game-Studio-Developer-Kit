@@ -87,6 +87,8 @@ static void pad_hold(unsigned short held) {
 }
 static void step(unsigned short held, int n) { pad_hold(held); while (n-- > 0) game_frame(); }
 static void press(unsigned short b) { step(b, 2); step(0, 2); }
+/* press START on the results screen and confirm NAME ENTRY! (a new best score asks for the name first) */
+static void leave_results(void) { step(0, 70); press(PAD_START); if (state == ST_NAME) press(PAD_START); }
 
 /* back to a fresh title screen, then walk the front end the way a player does: title -> menu -> START ->
  * SELECT CHARACTER -> SELECT NUMBER -> SELECT SPEED -> stage card -> run. */
@@ -545,6 +547,7 @@ int main(int argc, char **argv) {
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
         chk(score >= 500, "the trick scores its bonus");
+        chk(pop_t > 0 && pop_bonus == 500 && pop_mul == 1, "the trick's 500 points pop up over the falling row");
         chk(supply == sup0 - ndom + gad[0].refund, "the fired trick gives its 70 dominoes back");
         { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(f2 < 30 ? PAD_START : 0, 1); f2++; }
           chk(state == ST_CHAIN, "START skips the trick cutscene and the chain goes on"); }
@@ -607,8 +610,7 @@ int main(int argc, char **argv) {
                 if (s == 0) { t1 = score; chk(score > 0 && best >= score, "the stage scores points and the best score follows"); }
                 t2 = total + score;
                 if (s > 0) chk(t2 > t1, "the running total grows with the stage");
-                step(0, 70);
-                press(PAD_START);
+                leave_results();
             } else {
                 chk(STAGES[6].nparts == 3, "the Domino Factory is a three-part final stage");
                 chk(cp == &STAGES[6].parts[0] && cp->ngad == 5 && cp->need == 5, "the conveyor hall has five required tricks");
@@ -623,7 +625,7 @@ int main(int argc, char **argv) {
                 chk(tricks == 14 && req_done == STAGES[6].parts[2].need && ndom == 0, "the final stage clears with all fourteen tricks fired");
                 t2 = total + score;
                 chk(t2 > t1, "the total after the factory adds all seven stages");
-                step(0, 70); press(PAD_START);
+                leave_results();
                 chk(state == ST_CARD && stage == 7 && strcmp(STAGES[7].name, TITLE[7]) == 0,
                     "with Pierre and D-M-?0 unlocked the factory's results open the hidden stage 8 card: BATTLEFIELD");
                 press(PAD_START);
@@ -633,7 +635,7 @@ int main(int argc, char **argv) {
                     "the bot clears the BATTLEFIELD: all six required tricks and both optional ones fire and every line is down");
                 t2 = total + score;
                 chk(t2 > t1, "the bonus stage adds to the running total");
-                step(0, 70); press(PAD_START);
+                leave_results();
                 chk(state == ST_ENDING && grand == t2, "START on the BATTLEFIELD results keeps the total and opens the ending");
                 step(0, 40); press(PAD_START);
                 press(PAD_START);
@@ -719,6 +721,7 @@ int main(int argc, char **argv) {
                 chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2,
                     "the cutscene reaction drops the next row and the next trick fires in the same chain");
                 chk(score - s0 >= 1500, "the combo pays 500 then 1000 for the two tricks in one chain");
+                chk(pop_t > 0 && pop_bonus == 1000 && pop_mul == 2, "the second trick of the combo pops its doubled 1000 points (1000X2)");
                 f2 = 0; while (f2 < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f2++; }
                 chk(state == ST_RUN && ndom == 0, "the chain ends with both trick lines down (the stage needs more, so the run goes on)");
                 (void)mt; (void)sc; (void)rq;
@@ -860,7 +863,8 @@ int main(int argc, char **argv) {
         chk(clear_rank_was == -1 && clear_rank > clear_rank_was, "the first rank on a stage is a new best (RANK IN)");
         chk(supply > 0, "NUMBERS LEFT is the dominoes left in stock");
         chk(score == (int)stage_best[0] && score > 0, "the stage's best score is kept per stage");
-        step(0, 70); press(PAD_START);
+        chk(name_new, "a new best score offers NAME ENTRY! on the results screen");
+        leave_results();
         chk(state == ST_CARD && stage == 1, "START moves on to the stage 2 card after the rank clear");
     }
 
@@ -968,12 +972,16 @@ int main(int argc, char **argv) {
         sv.continues = 2; sv.unlocked[2] = 1; sv.unlocked[5] = 1; sv.best_rank[0] = 4; sv.best_rank[6] = -1; sv.best_rank[7] = 5;
         sv.stage_best[0] = 12345; sv.stage_best[4] = 28000; sv.stage_best[6] = 33333; sv.stage_best[7] = 44444;
         save_pack(&sv, blk);
-        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2' && blk[4] == 3, "the save block carries the DMN2 header and version 3");
+        sv.name[0] = 'A'; sv.name[1] = 'C'; sv.name[2] = 'E';
+        save_pack(&sv, blk);
+        chk(blk[0] == 'D' && blk[1] == 'M' && blk[2] == 'N' && blk[3] == '2' && blk[4] == 4, "the save block carries the DMN2 header and version 4");
+        chk(blk[60] == 'A' && blk[61] == 'C' && blk[62] == 'E', "the save block carries the 3-glyph high-score name");
         chk(save_unpack(&out, blk) && out.stage == 3 && out.character == 2 && out.speed == 1 && out.lay == 4 &&
             out.bgm == 6 && out.se == 7 && out.voice == 5 && out.continues == 2 && out.unlocked[2] == 1 && out.unlocked[5] == 1 &&
             out.best_rank[0] == 4 && out.best_rank[3] == 0 && out.best_rank[7] == 5 && out.stage_best[0] == 12345 &&
-            out.stage_best[4] == 28000 && out.stage_best[6] == 33333 && out.stage_best[7] == 44444,
-            "the save block round-trips every field (including AIDOM's unlock, stage 8's rank and best score)");
+            out.stage_best[4] == 28000 && out.stage_best[6] == 33333 && out.stage_best[7] == 44444 &&
+            out.name[0] == 'A' && out.name[1] == 'C' && out.name[2] == 'E',
+            "the save block round-trips every field (including AIDOM's unlock, stage 8's rank and best score, the name)");
         blk[25] ^= 1;
         chk(!save_unpack(&out, blk), "a changed byte fails the save checksum");
         {   /* an old version 2 block (five characters, seven stages) still loads */
@@ -1115,6 +1123,18 @@ int main(int argc, char **argv) {
         chk(reel_t == 0, "the stumble wears off after a second");
         p0 = ps16; step(0, 5);
         chk(ps16 > p0, "then Dom runs on");
+        /* the intruder is one of the other heroes, as the original's unselected-character jama */
+        stage = 0; character = 0; load_character_anim(0);
+        chk(intruder_who() == 1, "with Mr. Domino in play the Quick Mart intruder is Miss Domino");
+        { int ok = 1; for (int s = 0; s < NSTAGE; s++) for (int c = 0; c < NCHAR; c++) {
+              stage = s; character = c; int w = intruder_who();
+              if (w == c || w < 0 || w >= NCHAR || !unlocked[w]) ok = 0; }
+          chk(ok, "the intruder is always another unlocked hero, never the one in play"); }
+        stage = 0; character = 0; load_character_anim(0);
+        hero_pips = 0;
+        { int f = 0; begin(0, 0); while (f < 200 && state != ST_FAIL) { step(bot_pad(), 1); f++; } }
+        chk(state == ST_RUN || state == ST_CHAIN || state == ST_CUT, "the run draws the intruder hero with the stage's scenery");
+        hero_pips = 1;
         stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
     }
 
@@ -1207,6 +1227,76 @@ int main(int argc, char **argv) {
         chk(bgm_cur == BGM_TITLE && host_cd_track == 8, "the title song comes back after the demo");
         attract = 1; attract_t = ATTRACT_LEN + 1; state = ST_RUN; timer = 0; step(0, 1);
         chk(!attract && state == ST_TITLE, "the attract demo returns to the title when its time is up");
+        to_title();
+    }
+
+    /* ---- 28. NAME ENTRY! on a new best: 3 glyphs, the ranking shows the name, the save keeps it ---- */
+    {
+        save_data_t sv, out; uint8_t blk[SAVE_BLOCK_SIZE];
+        char nb[4];
+        lay_mode = 0; character = 0;                /* the save test above left the TRIANGLE lay button loaded */
+        begin(0, 0);
+        chk(!name_new, "a run in progress has no NAME ENTRY pending");
+        stage_best[0] = 0; best_rank[0] = -1; clear_rank = -1; clear_rank_was = -1;
+        bot_play(20000);
+        chk(state == ST_RESULT && name_new, "a new best score arms NAME ENTRY! on the results");
+        step(0, 70); press(PAD_START);
+        chk(state == ST_NAME && name_i == 0, "START on a new best opens NAME ENTRY with the first slot picked");
+        chk(player_name[0] == 'Y' && player_name[1] == 'O' && player_name[2] == 'U', "the name starts on the default YOU");
+        press(PAD_RIGHT);
+        chk(player_name[0] == 'Z', "RIGHT goes to the next glyph");
+        for (int i = 0; i < 26; i++) press(PAD_LEFT);
+        chk(player_name[0] == ' ', "LEFT steps back down the alphabet to the space before A");
+        press(PAD_LEFT);
+        chk(player_name[0] == '\'', "the picker wraps to its last symbol");
+        press(PAD_RIGHT); press(PAD_RIGHT);
+        chk(player_name[0] == 'A', "from the last symbol RIGHT comes round to the space, then A");
+        press(PAD_DOWN);
+        chk(name_i == 1, "DOWN moves the cursor to the second slot");
+        press(PAD_DOWN); press(PAD_DOWN);
+        chk(name_i == 0, "DOWN from the third slot wraps to the first");
+        press(PAD_UP);
+        chk(name_i == 2, "UP from the first slot wraps to the third");
+        { int k = 0, n = (int)strlen(NAME_SET), ok = 1;
+          for (k = 0; k < n; k++) if (glyph_index(NAME_SET[k]) < 0 && NAME_SET[k] != ' ') ok = 0;
+          chk(ok && n == 43, "the picker offers the space and all 42 glyphs the font draws"); }
+        player_name[0] = 'A'; player_name[1] = 'C'; player_name[2] = 'E';
+        press(PAD_START);
+        chk(state == ST_CARD && stage == 1, "X or START confirms the name and moves on to the next stage card");
+        chk(grand == (int)stage_best[0], "the confirmed name keeps the running total for the ranking");
+        chk(!strcmp(name_str(), "ACE"), "the ranking's YOU row shows the entered name");
+        nb[0] = name_str()[0]; nb[1] = name_str()[1]; nb[2] = name_str()[2]; nb[3] = 0;
+        chk(!strcmp(nb, "ACE"), "the recorded high-score name reads back ACE");
+        save_default(&sv); sv.stage = 1; sv.character = 0; sv.name[0] = 'A'; sv.name[1] = 'C'; sv.name[2] = 'E';
+        save_pack(&sv, blk);
+        chk(save_unpack(&out, blk) && out.name[0] == 'A' && out.name[1] == 'C' && out.name[2] == 'E', "the name round-trips in the save block");
+        blk[61] ^= 1;
+        chk(!save_unpack(&out, blk), "a changed name byte fails the save checksum");
+        {   /* an old version 3 block still loads: its name is the default YOU */
+            save_data_t o3; uint8_t v3[SAVE_BLOCK_SIZE]; memset(v3, 0, sizeof v3);
+            v3[0] = 'D'; v3[1] = 'M'; v3[2] = 'N'; v3[3] = '2'; v3[4] = 3; v3[6] = 3; v3[7] = 2; v3[8] = 1; v3[10] = 8; v3[11] = 8; v3[12] = 8;
+            v3[14] = 1; v3[15] = 1; v3[20 + 0] = 4; for (int i = 1; i < 8; i++) v3[20 + i] = (uint8_t)-1;
+            v3[28] = 0x39; v3[29] = 0x30;
+            uint32_t sum = 0; for (int i = 0; i < 60; i++) sum += v3[i];
+            v3[60] = sum & 255; v3[61] = (sum >> 8) & 255; v3[62] = (sum >> 16) & 255; v3[63] = (sum >> 24) & 255;
+            chk(save_unpack(&o3, v3) && o3.stage == 3 && o3.best_rank[0] == 4 && o3.stage_best[0] == 12345 &&
+                o3.name[0] == 'Y' && o3.name[1] == 'O' && o3.name[2] == 'U', "an old version 3 save still loads: its checksum is at 60 and the name is the default YOU");
+        }
+        save_default(&sv); sv.name[0] = 'Z'; sv.name[1] = 'E'; sv.name[2] = 'D';
+        save_apply(&sv);
+        chk(player_name[0] == 'Z' && player_name[1] == 'E' && player_name[2] == 'D' && !strcmp(name_str(), "ZED"), "loading a save brings the high-score name back");
+        player_name[0] = 'Y'; player_name[1] = 'O'; player_name[2] = 'U'; character = 0; load_stage(0); reset_level(); load_character_anim(0);
+    }
+
+    /* ---- 29. camera pull-in near scenery props ---- */
+    {
+        int sx = 0, sy = 0;
+        load_stage(0); reset_level();
+        chk(STAGES[0].nscen > 0, "stage 1 carries its scenery props");
+        chk(chase_back(STAGES[0].scen[0].x + 680, STAGES[0].scen[0].z, 0) < 680, "a prop near the chase camera pulls the camera in toward Dom");
+        chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
+        state = ST_RUN; timer = 0; step(0, 2);
+        chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();
     }
 

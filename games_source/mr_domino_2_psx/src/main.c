@@ -450,12 +450,17 @@ typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route, hi
 static dom_t dom[MAXD];
 static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
-       ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING };
+       ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING, ST_NAME };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
 static int continues;        /* continues left; the menu shows them as RESTART Xn and GAME OVER spends one */
 #define CONTINUES_NEW 5          /* the original's PAUSE screen shows RESTART X5 */
 static int stage_best[NSTAGE], best_rank[NSTAGE];   /* per-stage best score and best rank index (-1 = none yet) */
 static int clear_rank, clear_rank_was;              /* rank reached by the last clear, and the old best before it */
+static int name_new;                                 /* the clear beat the stage's old best: the results offer NAME ENTRY! */
+static unsigned char player_name[3] = {'Y', 'O', 'U'};   /* the high-score name (3 glyphs), saved; the ranking's YOU row shows it */
+static int name_i;                                   /* NAME ENTRY: the slot being edited */
+#define NAME_SET " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'"   /* every glyph the block font has, plus space */
+static int pop_t, pop_x, pop_y, pop_z, pop_bonus, pop_mul;   /* the floating trick score ("500", "1000X2") over the falling row */
 static int unlocked[NCHAR], campaign_done;          /* character unlock flags; campaign_done = the Domino Factory is down */
 static int lay_mode;         /* BUTTON ASSIGN: 0 = any face button, 1..4 = CROSS, CIRCLE, SQUARE, TRIANGLE */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
@@ -720,7 +725,7 @@ static int bgm_want(void) {
     switch (state) {
     case ST_TITLE: case ST_INTRO: case ST_ENDING: return BGM_TITLE;   /* "12 - C4" */
     case ST_FAIL: return BGM_NONE;                  /* the music stops when GAME OVER comes up */
-    case ST_RESULT: case ST_CARD: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
+    case ST_RESULT: case ST_NAME: case ST_CARD: case ST_RUN: case ST_CHAIN: case ST_CUT: case ST_PAUSE: return BGM_ST0 + (stage >= 0 && stage < NSTAGE ? stage : 0);
     default: return BGM_MENU;                       /* menu, OPTION, ranking, how to play, select screens, card, memory card, sound */
     }
 }
@@ -844,7 +849,7 @@ static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
     stam = STAM_MAX; stam_acc = 0;
-    score = 0; tricks = 0; fail_reason = 0; pause_i = 0;
+    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; name_new = 0; pop_t = 0;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
@@ -910,6 +915,22 @@ static int next_stage_after(int s) {
     if (s == NSTAGE - 2) return bonus_open() ? NSTAGE - 1 : -1;
     return -1;
 }
+/* leave the results screen: on to the next stage card, or the ending after the last stage (the bonus BATTLEFIELD
+ * comes before the ending when it is open); the stage score joins the running total */
+static void result_advance(void) {
+    total += score;
+    { int nxt = next_stage_after(stage);
+      if (nxt >= 0) { load_stage(nxt); reset_level(); state = ST_CARD; timer = 0; }
+      else { reset_level(); state = ST_ENDING; timer = 0; } }
+}
+/* the stage's intruder (jama) is one of the other heroes: an unlocked character that is not the one in play,
+ * picked by stage number (with Mr. and Miss Domino unlocked the Quick Mart's intruder is Miss Domino) */
+static int intruder_who(void) {
+    int list[NCHAR], n = 0;
+    for (int c = 0; c < NCHAR; c++) if (c != character && unlocked[c]) list[n++] = c;
+    if (n == 0) return character == 0 ? 1 : 0;
+    return list[(stage < 0 ? 0 : stage) % n];
+}
 /* the chain has ended: fallen dominoes are gone, standing ones (beyond a gap) stay for the next lap */
 static void chain_end(void) {
     int w = 0;
@@ -924,7 +945,7 @@ static void chain_end(void) {
             state = ST_RUN; timer = 0; se_play(SE_CLEAR);
         } else {
             if (!attract) {                     /* the attract demo does not touch best scores, ranks or unlocks */
-                if (score > stage_best[stage]) stage_best[stage] = score;
+                if (score > stage_best[stage]) { stage_best[stage] = score; name_new = 1; }
                 if (stage_best[stage] > best) best = stage_best[stage];
                 clear_rank = rank_for(stage, score);
                 clear_rank_was = best_rank[stage];
@@ -1001,6 +1022,9 @@ static void update_chain(void) {
                 gad_t *g = &gad[gi]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
                 if (g->required) req_done++;
                 score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
+                pop_t = 48; pop_bonus = 500 * chain_tricks; pop_mul = chain_tricks;   /* the score pops up over the row */
+                { int ppx, ppz, ppa; track_pos_r(g->route, g->s, g->lat, &ppx, &ppz, &ppa);
+                  pop_x = ppx; pop_y = ground_y_r(g->route, g->s, g->lat) + 210; pop_z = ppz; }
                 supply += g->refund;                                  /* each trick gives its own number of dominoes back */
                 if (req_done >= cp->need) cleared = 1;
                 cut_g = gi; cut_t = 0; cut_from = chain_i; cut_link = chain_link(chain_i);
@@ -1653,6 +1677,7 @@ static void intro_ring(int cx, int cy, int r, int th, int cr, int cg, int cb) {
     bg_tile(cx - r, cy - r, 2 * r, th, cr, cg, cb); bg_tile(cx - r, cy + r - th, 2 * r, th, cr, cg, cb);
     bg_tile(cx - r, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb); bg_tile(cx + r - th, cy - r + th, th, 2 * r - 2 * th, cr, cg, cb);
 }
+static int hero_pips = 1;   /* 0 while the intruder hero is drawn: only the player's character shows the number pips */
 /* one of the five real characters standing alone in front of the cinematic backdrop.  Each hero uses his or her
  * own animation file: the clips morph the character's own vertex count (90 Mr, 120 Miss/DAM, 98 Bruce, 88 Pierre),
  * so Mr. Domino's 90-vertex clip on another mesh would tear it apart. */
@@ -1681,7 +1706,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     char_back_clean = 1;
     draw_obj(ch, pose, 0);
     char_back_clean = 0;
-    draw_back_pips(idx == character ? dot_top : CDEF[idx][0], idx == character ? dot_bot : CDEF[idx][1], 128);
+    if (hero_pips) draw_back_pips(idx == character ? dot_top : CDEF[idx][0], idx == character ? dot_bot : CDEF[idx][1], 128);
     tsb_ov = -1; clut_ov = -1;
 }
 #define INTRO_LEN 910
@@ -1856,6 +1881,7 @@ static void save_fill(save_data_t *s) {
     s->continues = (uint8_t)continues;
     for (int i = 0; i < NCHAR; i++) s->unlocked[i] = (uint8_t)unlocked[i];
     for (int i = 0; i < NSTAGE; i++) { s->best_rank[i] = (int8_t)best_rank[i]; s->stage_best[i] = (uint32_t)stage_best[i]; }
+    for (int i = 0; i < 3; i++) s->name[i] = player_name[i];
 }
 static void save_apply(const save_data_t *s) {
     for (int i = 0; i < NCHAR; i++) unlocked[i] = s->unlocked[i] ? 1 : 0;
@@ -1867,6 +1893,7 @@ static void save_apply(const save_data_t *s) {
     sound_bgm = s->bgm <= 10 ? s->bgm : 8; sound_se = s->se <= 10 ? s->se : 8; sound_voice = s->voice <= 10 ? s->voice : 8;
     continues = s->continues;
     for (int i = 0; i < NSTAGE; i++) { best_rank[i] = s->best_rank[i]; stage_best[i] = s->stage_best[i]; }
+    for (int i = 0; i < 3; i++) player_name[i] = s->name[i] ? s->name[i] : ' ';
     total = 0;
     { int st = s->stage < NSTAGE ? s->stage : 0; if (st == NSTAGE - 1 && !bonus_open()) st = 0; load_stage(st); }
     load_character_anim(character);
@@ -1997,16 +2024,16 @@ static void draw_world(void) {
         int glift = 0; for (int k = 0; k < gp->h->nv; k++) if (gp->v[k].vy < glift) glift = gp->v[k].vy;   /* rest the model's base on the floor */
         set_object(gx, ground_y_r(gr, gad[g].s + 40 + adv, glat) - glift + hop, gz, spin, tilt); draw_obj(gp, 0, 0);
     }
-    /* the stage's intruder (jama): the stage's domino prop, bouncing along its stretch of lane */
+    /* the stage's intruder (jama): one of the other heroes (an unlocked character not in play), running along its
+     * stretch of lane with that hero's own mesh, texture and run clip, as the original's unselected-character jama */
     {
         const obs_def_t *od = &cp->obs; int os = wrap_r(0, (obs_pos14 + 7) / 14), ox, oz, oa;
         track_pos_r(0, os, od->lat, &ox, &oz, &oa);
         if (visible(ox, oz, 200)) {
-            int hop = (SIN((frame_no & 63) * 64) * 40) >> 12; if (hop < 0) hop = -hop;
-            const OBJ *op = &propO[STAGES[stage].pdom]; int olift = 0;
-            for (int k = 0; k < op->h->nv; k++) if (op->v[k].vy < olift) olift = op->v[k].vy;
-            set_object(ox, ground_y_r(0, os, od->lat) - olift + hop, oz, (frame_no * 90) & 4095, (frame_no * 45) & 4095);
-            draw_obj(op, 0, 0);
+            int yaw = (((1024 - oa) & 4095) + (obs_dir < 0 ? 2048 : 0)) & 4095;
+            hero_pips = 0;
+            draw_hero(intruder_who(), ox, ground_y_r(0, os, od->lat), oz, yaw, 1, frame_no >> 2);
+            hero_pips = 1;
         }
     }
     /* stage floor tiles: the original's sprites (sheet = char_tex right half, tpage 14, with the original's own
@@ -2045,7 +2072,7 @@ static void draw_world(void) {
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
-    draw_character(state == ST_RESULT ? (nclip > 0 ? nclip - 1 : 0) : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
+    draw_character((state == ST_RESULT || state == ST_NAME) ? (nclip > 0 ? nclip - 1 : 0) : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
@@ -2055,6 +2082,23 @@ static void ui_disc(int cx, int cy, int r, int cr, int cg, int cb) {
         int v = r * r - dy * dy, hw = r; while (hw * hw > v) hw--;
         rect(cx - hw, cy + dy, hw * 2 + 1, 1, cr, cg, cb);
     }
+}
+/* project a world point to the screen with the camera that is set (0 when it is behind the camera or too close) */
+static int world_to_screen(int x, int y, int z, int *sx, int *sy) {
+    SVECTOR v; struct { short x, y; } s; int sz;
+    v.vx = (short)x; v.vy = (short)y; v.vz = (short)z; v.pad = 0;
+    set_object(0, 0, 0, 0, 0);
+    BARRIER(); gte_ldv0(&v); gte_rtps(); gte_stsz(&sz);
+    if (sz < 30) return 0;
+    gte_stsxy(&s);
+    *sx = s.x; *sy = s.y;
+    return 1;
+}
+/* the player's 3-glyph high-score name (NAME ENTRY!), shown on the ranking's YOU row and saved */
+static const char *name_str(void) {
+    static char nb[4];
+    nb[0] = (char)player_name[0]; nb[1] = (char)player_name[1]; nb[2] = (char)player_name[2]; nb[3] = 0;
+    return nb;
 }
 /* the original's HUD in play, icons and numbers only: trick lamp row and domino power gauge top left, pink
  * score with the small word "points" top right, domino tile + triangle + pieces left bottom right */
@@ -2154,7 +2198,7 @@ static void hud(void) {
         /* the original's stage ranking screen: the stage's 10 default rivals plus YOU, three rows shown and scrolled */
         rank_t re[11];
         for (int i = 0; i < 10; i++) { re[i].n = RIVAL_NAME[rank_stage][i]; re[i].s = RIVAL_SCORE[rank_stage][i]; re[i].me = 0; }
-        re[10].n = "YOU"; re[10].s = stage_best[rank_stage]; re[10].me = 1;
+        re[10].n = name_str(); re[10].s = stage_best[rank_stage]; re[10].me = 1;
         for (int i = 1; i < 11; i++) { int j = i; while (j > 0 && re[j].s > re[j - 1].s) { rank_t t2 = re[j]; re[j] = re[j - 1]; re[j - 1] = t2; j--; } }
         sprintf(b, "STAGE %d RANKING", rank_stage + 1); big_text_c(10, 2, b, 150, 220, 120);
         for (int k = 0; k < 3; k++) {
@@ -2336,7 +2380,23 @@ static void hud(void) {
         sprintf(b, "FINAL  %d", score); big_text_c(128, 2, b, 255, 226, 90);
         if (nxt >= 0) { sprintf(b, "NEXT  STAGE %d", nxt + 1); big_text_c(150, 2, b, 236, 236, 226); }
         else { sprintf(b, "TOTAL  %d", total + score); big_text_c(150, 2, b, 236, 236, 226); }
+        if (name_new && (frame_no & 32)) big_text_c(170, 1, "NAME ENTRY!", 140, 240, 160);   /* a new best asks for the name */
         if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
+        break;
+    }
+    case ST_NAME: {
+        /* the original's NAME ENTRY! on a new best: 3 glyphs from the block font's letters, digits and symbols */
+        panel(40, 48, 240, 144);
+        big_text_c(60, 2, "NAME ENTRY!", 140, 240, 160);
+        for (int i = 0; i < 3; i++) {
+            int bx = 90 + i * 46, by = 96, on = i == name_i;
+            rect(bx - 2, by - 2, 36, 50, on ? 255 : 96, on ? 222 : 104, on ? 96 : 130);
+            rect(bx, by, 32, 46, 18, 20, 38);
+            { char cb[2]; cb[0] = (char)player_name[i]; cb[1] = 0; big_text(bx + 8, by + 10, 3, cb, 250, 248, 240); }
+            if (on) { diamond(bx + 15, by - 12, 255, 222, 96); arrow_l(bx - 16, by + 17, 255, 222, 96); arrow_r(bx + 40, by + 17, 255, 222, 96); }
+        }
+        big_text_c(160, 1, "LEFT/RIGHT LETTER   UP/DOWN SLOT", 240, 240, 235);
+        big_text_c(174, 1, "X OR START  OK", 205, 235, 210);
         break;
     }
     case ST_FAIL:
@@ -2357,6 +2417,19 @@ static void hud(void) {
     if (state == ST_RUN && timer < 50) big_text(64, 52, 3, "READY", 255, 226, 90);   /* the original's go cue at the start of a run */
     if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))   /* the original's low-stamina warning */
         big_text_c(66, 2, "HURRY UP", 110, 170, 255);
+    /* the original's floating score over the falling row ("500", "1000X2"): the trick bonus times the combo, rising */
+    if (pop_t > 0) {
+        int sx, sy;
+        if (world_to_screen(pop_x, pop_y + (48 - pop_t) / 2, pop_z, &sx, &sy) && (pop_t > 10 || (frame_no & 2))) {
+            char pb[16]; int w;
+            if (pop_mul > 1) sprintf(pb, "%dX%d", pop_bonus, pop_mul); else sprintf(pb, "%d", pop_bonus);
+            w = big_w(pb, 2);
+            sx -= w / 2;                              /* keep the whole number on screen (a cutscene may look elsewhere) */
+            if (sx < 8) sx = 8; if (sx > SW - 8 - w) sx = SW - 8 - w;
+            if (sy < 16) sy = 16; if (sy > SH - 34) sy = SH - 34;
+            big_text(sx, sy - 8, 2, pb, 255, 232, 110);
+        }
+    }
 }
 
 /* ---------------------------------------------------------------- title attract demo */
@@ -2384,9 +2457,25 @@ static void attract_tick(void) {
     btn_prev = btn;
 }
 
+/* chase camera distance behind the walker: 680 normally, pulled in when a scenery prop sits near the camera, so
+ * no prop blocks the view (a prop within 300 units of the camera position pulls it 120 units closer, down to 320) */
+static int chase_back(int cx, int cz, int wa) {
+    int back = 680;
+    for (; back > 320; back -= 120) {
+        int tx = cx - ((COS(wa) * back) >> 12), tz = cz - ((SIN(wa) * back) >> 12), hit = 0;
+        for (int i = 0; i < STAGES[stage].nscen; i++) {
+            const scen_t *sc = &STAGES[stage].scen[i];
+            int dx = sc->x - tx, dz = sc->z - tz;
+            if (dx * dx + dz * dz < 300 * 300) { hit = 1; break; }
+        }
+        if (!hit) break;
+    }
+    return back;
+}
+
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; se_tick();
     bgm_tick();
     int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
     switch (state) {
@@ -2535,11 +2624,21 @@ static void game_frame(void) {
         grand = total + score;                 /* last game's running total, for the ranking screen */
         if (timer > 60 && PRESSED(PAD_START)) {
             se_play(SE_OK);
-            total += score;
-            { int nxt = next_stage_after(stage);   /* next stage, the bonus BATTLEFIELD when it is open, or -1 for the ending */
-              if (nxt >= 0) { load_stage(nxt); reset_level(); state = ST_CARD; timer = 0; }
-              else { reset_level(); state = ST_ENDING; timer = 0; } }       /* the last stage: ending + staff roll, then the title */
+            if (name_new) { name_new = 0; name_i = 0; state = ST_NAME; timer = 0; break; }   /* new best: NAME ENTRY! first */
+            result_advance();                  /* next stage card, or the ending after the last stage (bonus first if open) */
         }
+        break;
+    case ST_NAME:
+        grand = total + score;
+        if (PRESSED(PAD_UP)) { name_i = (name_i + 2) % 3; se_play(SE_MOVE); }
+        if (PRESSED(PAD_DOWN)) { name_i = (name_i + 1) % 3; se_play(SE_MOVE); }
+        if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) {
+            const char *p = strchr(NAME_SET, (char)player_name[name_i]);
+            int k = p ? (int)(p - NAME_SET) : 0, n = (int)strlen(NAME_SET);
+            k = PRESSED(PAD_RIGHT) ? (k + 1) % n : (k + n - 1) % n;
+            player_name[name_i] = (unsigned char)NAME_SET[k]; se_play(SE_MOVE);
+        }
+        if (confirm) { se_play(SE_OK); result_advance(); }
         break;
     case ST_FAIL:
         if (continues <= 0) fail_sel = 1;                                   /* no restarts left: only NO */
@@ -2595,7 +2694,8 @@ static void game_frame(void) {
             int wx, wz, wa; track_pos_r(fr, fs, plat, &wx, &wz, &wa);
             int cx, cz, ca; track_pos_r(fr, fs, plat * 6 / 10, &cx, &cz, &ca);
             (void)wx; (void)wz;
-            set_camera(cx - ((COS(wa) * 680) >> 12), py + 520, cz - ((SIN(wa) * 680) >> 12), wa);
+            { int back = chase_back(cx, cz, wa);
+              set_camera(cx - ((COS(wa) * back) >> 12), py + 520, cz - ((SIN(wa) * back) >> 12), wa); }
         }
     }
     draw_world();
@@ -2624,6 +2724,7 @@ static void game_init(void) {
     continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     attract = 0; attract_t = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
+    name_new = 0; name_i = 0; pop_t = 0; player_name[0] = 'Y'; player_name[1] = 'O'; player_name[2] = 'U';
     for (int i = 0; i < NCHAR; i++) unlocked[i] = 0; unlocked[0] = 1; unlocked[1] = 1;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }
     mc_sel = 0; mc_confirm = 0; mc_msg_t = 0;

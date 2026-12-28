@@ -439,6 +439,16 @@ Further harness runs on stage 1 (research rig `/tmp/origbot/fe`, logs in `/tmp/o
 - **SHIFT sweep (6000-6250, step 50, TASLOG driven, no menu script).** All runs laid the same 39-domino row starting at (-1350,1150) on the default lane; none reached (-1450,750).
 - **Conclusion.** The left-lane bump of the rug row (TAS: white domino at (-1450,750) falls +x onto the pad (-1350,750)) is still not reproduced in the harness; stage 1 is not cleared in the harness. The blocker is reproducing the left-lane steering through the stage opening, not a missing RAM address.
 
+#### 4.7 addendum 4 - player control vs. overlay load (28 Dec 2026)
+
+Further runs (`/tmp/origbot/rugrow`, `/tmp/origbot/att0`, `/tmp/origbot/dseries`, `/tmp/origbot/att_inj`, `/tmp/origbot/ms_*`).
+
+- **Left-lane lay reproduced.** Menu-script run with LEFT 8000-8100 + UP 7925-12000 + lay 8400-8700 lays 40 dominoes starting at (-1450,-250) and includes a domino at (-1450,750) at frame 8493. So the left-lane steering tap (LEFT 8000-8100) is sufficient to put a domino on the rug's pad cell.
+- **Gadget init needs the overlay.** In menu-script runs (real player entry) cnt (0xa4be0) stays 0 and the switch work table (0xd2d10) reads as uninitialised, so no trick can fire and there is no CLEAR. The stage overlay (STAGE01.BIN) is not loaded on this path. In attract-mode runs the overlay loads and cnt reaches 3-30, p becomes a gadget id (3, 4) and sw0 fires (1650).
+- **Attract mode fires 2 tricks, not 5.** Attract-mode runs (no keys or injected keys) fire gadget ids 3 and 4 (p transitions 0->3->4->3->4) with sw0=1650 in two ranges. The attract AI's row starts at (850,-2750) and lays the rug left column from z=1150, skipping z=750, so the rug trick (gadget 1) never fires and the stage is not cleared. Injected keys on the attract path (LEFT at 8000-8100 or 9000-9100) do not shift the AI's row to include (-1450,750).
+- **Conclusion.** Capturing trick 1 firing and CLEAR STAGE!! needs a player-controlled run with the overlay loaded. The menu-script path lacks the overlay; the attract path lacks player control over the rug row. Bridging the two (overlay load + player steering) is the remaining blocker; it likely requires a save-state or a mid-run input switch, which the current harness (fe.c) does not support.
+
+
 ### 5.1 Card side
 
 - Product/file name string in the EXE: **`bu00:BASLUS-00804DOM`** (`0x80010DA4`); both ports

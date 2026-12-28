@@ -1,3 +1,15 @@
+## 2026-12-28 - Freebuff - original stage 1 research: left-lane lay reproduced; overlay-load blocker documented (no engine change)
+
+- **What was done:** reproduced the left-lane lay at (-1450,750) with a menu-script run (LEFT 8000-8100, UP, lay 8400-8700): 40 dominoes from (-1450,-250) including (-1450,750) at frame 8493. Found that menu-script runs never load the stage overlay (cnt stays 0, switch table uninitialised), so no trick fires and there is no CLEAR on that path. Attract-mode runs load the overlay and fire gadgets 3 and 4 (p transitions, sw0=1650) but the attract AI's row skips z=750, so the rug trick (1) never fires. Documented as addendum 4.
+- **Files inspected:** /tmp/origbot/rugrow/log.csv, /tmp/origbot/att0/log.csv, /tmp/origbot/dseries/log.csv, /tmp/origbot/att_inj/log.csv, /tmp/origbot/ms_*/log.csv.
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (4.7 addendum 4), docs/SESSION_LOG.md.
+- **Done:** left-lane lay reproduced; blocker (overlay load vs. player control) documented.
+- **Not finished:** capturing trick 1 firing and CLEAR STAGE!! (needs player control + overlay load; harness has no save state / mid-run input switch).
+- **Commands and results:** analysis only; no build, no test run.
+- **Verified on:** not run (docs only).
+- **Limits, risks, assumptions:** research only; no engine or ROM change; /tmp scratch not committed.
+- **Next task:** add save-state or mid-run input switching to fe.c, or find a menu-script timing that loads the overlay, then re-run the left-lane lay and capture trick 1 + CLEAR.
+
 ## 2026-12-28 - Freebuff - original stage 1 research: dodge windows and RUNF0/SHIFT sweeps (no engine change)
 
 - **What was done:** continued the original-disc research loop. Re-ran the tF dodge run analysis (reset jumps at emu 9829, 11673, 12749), found that the right-side reset tile (2061,646) is reached at ~emu 9000 so LEFT must be held 8800-9200 (not the documented 9700-10300) to pass it; with that the walker reaches the bottom-left obstacle. Ran a RUNF0 sweep 2200-4000 and a SHIFT sweep 6000-6250; no run laid a domino at (-1450,750) (rows start at x -1150/-1250/-1350), confirming the left lane needs steering taps at the junctions that RUNF0/SHIFT alignment alone does not reproduce.

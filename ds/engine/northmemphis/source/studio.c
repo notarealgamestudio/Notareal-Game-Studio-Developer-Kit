@@ -62,6 +62,7 @@ static int chainpos, vstep = -1, vpat;
 static int bass_decay = 2, mel_cb, melpage;                 // 808 decay (0 SHRT, 1 MID, 2 LONG); cowbell lock (0 off, 1 minor, 2 phrygian)
 static int row_mute, row_solo;                              // MIX mute / solo bit masks (live switches, not stored in v4)
 static int roll_on, roll_left, roll_vel, roll_acc;
+static int bass_idle = 1000, bass_last_hz, bass_slide_n, bass_slide_from, bass_slide_to;   // 808 slide (sample bass, row 7)
 static char msg[48];
 static u16 *fb, *subfb;
 static int tSign, inited, leave_now;
@@ -345,7 +346,14 @@ static void fire(int row, int vel, int semis)
     if (row == 7 && P.bassv < 8) { bass_fire(semis, v); flash[row] = 10; return; }
     if (row == 3) snd_stop(4);                                   // closed hat chokes the open hat
     snd_sample_ch(row, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, v, ROWPAN[row], 0);
-    if (row == 7) bass_stop = P.bassv < 8 ? 0 : bass_decay == 0 ? 10 : bass_decay == 1 ? 22 : 0;   // 808 decay
+    if (row == 7) {
+        bass_stop = P.bassv < 8 ? 0 : bass_decay == 0 ? 10 : bass_decay == 1 ? 22 : 0;   // 808 decay
+        if (P.bassv >= 8) {                                   // 808 slide: a new note close to the last one glides in
+            bass_slide_n = 0;
+            if (bass_last_hz && bass_idle < 44 && hz != bass_last_hz) { bass_slide_from = bass_last_hz; bass_slide_to = hz; bass_slide_n = 5; snd_pitch(7, bass_slide_from); }
+            bass_last_hz = hz; bass_idle = 0;
+        }
+    }
     int d = gear_send_dirt(P.row_fx_send[row]), e = gear_send_echo(P.row_fx_send[row]);
     if (d) dirt_send(row, s, hz, (v * d + 9) / 18);
     if (e) { echo_add(row, (v * e + 9) / 18, semis, 19); echo_add(row, (v * e + 18) / 36, semis, 37); }   // slapback: two repeats
@@ -358,12 +366,14 @@ static void trig_step(int pp, int st)
 }
 static void transport(int on)
 {
-    if (on) { step = gear_steps(P.grid_mode) - 1; acc = 0; chainpos = 0; first_wrap = 1; roll_left = 0; necho = 0; vstep = -1; playing = 1; }
-    else { playing = 0; for (int c = 0; c < 15; c++) snd_stop(c); keyhold = -1; kenv_on = 0; kenv_rel = 0; roll_left = 0; necho = 0; vstep = -1; voc_play = 0; bass_stop = 0; mel_stop = 0; }
+    if (on) { step = gear_steps(P.grid_mode) - 1; acc = 0; chainpos = 0; first_wrap = 1; roll_left = 0; necho = 0; vstep = -1; playing = 1; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; }
+    else { playing = 0; for (int c = 0; c < 15; c++) snd_stop(c); keyhold = -1; kenv_on = 0; kenv_rel = 0; roll_left = 0; necho = 0; vstep = -1; voc_play = 0; bass_stop = 0; mel_stop = 0; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; }
 }
 // one call per frame: tempo is 900/bpm frames a 16th (same 96 PPQ as the music ROM), 1200/bpm in the 12-step triplet grid
 static void seq_frame(void)
 {
+    if (bass_idle < 1000) bass_idle++;
+    if (bass_slide_n > 0) { bass_slide_n--; snd_pitch(7, bass_slide_from + (bass_slide_to - bass_slide_from) * (5 - bass_slide_n) / 5); }   // 808 pitch glide
     for (int i = 0; i < necho; ) { if (--echoes[i].frames == 0) { echo_play(echoes[i].row, echoes[i].vel, echoes[i].semis); echoes[i] = echoes[--necho]; } else i++; }
     if (roll_left > 0) { roll_acc += P.bpm; int gap = P.grid_mode ? 600 : 450; while (roll_left > 0 && roll_acc >= gap) { roll_acc -= gap; fire(3, roll_vel * 3 / 4, 0); roll_left--; } }
     if (!playing) return;
@@ -385,37 +395,43 @@ static void seq_frame(void)
 static void kit_apply(int k) { if (k < 0 || k >= MS_KITS) k = 0; P.kit = (uint8_t)k; for (int r = 0; r < 8; r++) P.snd[r] = KIT_SND[k][r]; }
 static void set_bpm(int b) { if (b < 40) b = 40; if (b > 240) b = 240; P.bpm = (uint16_t)b; }
 
-// The first two patterns are the 808 / snare / clap backbeat with a minor Crypt Keys melody; patterns C-E start as M01 grooves.
+// The default project is a Memphis phonk starter (150 BPM, half-time backbeat on step 8, worn tape, pitched 808
+// cowbell hook on the melody layer, 808 sample bass with slides). It is the track the street radio plays first,
+// so the block sounds like phonk before the player touches a pad. Patterns C-E start as M01 grooves.
 static void default_project(void)
 {
     memset(&P, 0, sizeof P);
-    strcpy(P.name, "CRYPT SESSION");
-    P.bpm = 92; P.swing = 3; P.master = 110; P.npat = MS_PATS; P.chainlen = 4; P.chain[0] = 0; P.chain[1] = 0; P.chain[2] = 1; P.chain[3] = 0; P.songmode = 0;
-    P.bassnote = 33; P.bassv = 0xFF; P.tape = 0; P.kit = 0; P.melv = 0; P.meloct = 4;
+    strcpy(P.name, "MEMPHIS PHONK");
+    P.bpm = 150; P.swing = 2; P.master = 112; P.npat = MS_PATS; P.chainlen = 4; P.chain[0] = 0; P.chain[1] = 1; P.chain[2] = 0; P.chain[3] = 1; P.songmode = 0;
+    P.bassnote = 33; P.bassv = 0xFF; P.tape = 2; P.kit = 0; P.melv = 0; P.meloct = 4;
     memset(P.mel, MS_MEL_REST, sizeof P.mel);
     P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0;
-    P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send);
-    bass_decay = 2; mel_cb = 0; roll_on = 0; row_mute = 0; row_solo = 0; melpage = 0;
+    P.grid_mode = 0; P.grit_mode = 1; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send);
+    bass_decay = 2; mel_cb = 1; roll_on = 0; row_mute = 0; row_solo = 0; melpage = 0;
     kit_apply(0);
     for (int r = 0; r < 8; r++) { P.vol[r] = 100; P.pitch[r] = 0; }
-    P.vol[0] = 118; P.vol[3] = 80; P.vol[5] = 70; P.vol[7] = 115;
-    {   static const uint8_t mel0[16] = { 12, 255, 255, 15, 255, 19, 255, 255, 17, 255, 255, 12, 255, 255, 255, 255 };
-        for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) P.mel[p][s] = mel0[s]; }
-    static const uint8_t kA[16] = { 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0 }, kB[16] = { 1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,1 };
+    P.vol[0] = 118; P.vol[3] = 82; P.vol[5] = 70; P.vol[7] = 115;
+    {   // pitched 808 cowbell hook, A bar and B answer (semitones above C4, 255 = rest)
+        static const uint8_t melA[16] = { 12,255,255,19, 255,255,17,255, 16,255,255,12, 255,255,14,255 };
+        static const uint8_t melB[16] = { 12,255,255,19, 255,255,21,255, 19,255,17,16, 255,255,12,255 };
+        for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) P.mel[p][s] = p ? melB[s] : melA[s]; }
+    static const uint8_t kA[16] = { 1,0,0,0, 0,0,1,0, 0,0,0,1, 0,0,1,0 }, kB[16] = { 1,0,0,1, 0,0,1,0, 0,0,0,1, 0,0,1,0 };
+    static const uint8_t hat16[16] = { 88,32,54,32, 78,32,54,32, 84,32,54,32, 78,32,56,0 };
     for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) {
-        const uint8_t *k = p ? kB : kA; if (k[s]) P.pat[p][0][s] = s == 0 ? 127 : 100;
-        if (s == 4 || s == 12) { P.pat[p][1][s] = 118; P.pat[p][2][s] = 80; }
-        if (!(s & 1)) P.pat[p][3][s] = (s & 3) ? 64 : 90; else if (p) P.pat[p][3][s] = 40;
-        if (s == 14) P.pat[p][4][s] = 90;
-        if (p && s == 7) P.pat[p][5][s] = 90;
-        if (s == 10 && p) P.pat[p][6][s] = 90;
+        const uint8_t *k = p ? kB : kA; if (k[s]) P.pat[p][0][s] = s == 0 ? 127 : s == 6 ? 100 : 86;
+        if (s == 8) { P.pat[p][1][s] = 118; P.pat[p][2][s] = 92; }        // half-time snare + clap
+        P.pat[p][3][s] = hat16[s];
+        if (s == 14) P.pat[p][4][s] = 86;
+        if (s == 11) P.pat[p][6][s] = p ? 66 : 70;
+        if (s == 15 && p) P.pat[p][6][s] = 58;
     }
-    static const uint8_t bs[16] = { 1,0,0,0, 0,0,0,1, 0,0,1,0, 0,0,0,0 }; static const int8_t bn[16] = { 0,0,0,0, 0,0,0,7, 0,0,3,0, 0,0,0,0 };
-    for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) if (bs[s]) { P.pat[p][7][s] = 105; P.note[p][s] = (uint8_t)(bn[s] + (p && s == 10 ? 2 : 0)); }
+    static const uint8_t bsA[16] = { 1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,1,0 }, bsB[16] = { 1,0,0,0, 1,0,0,1, 0,0,1,0, 1,0,1,0 };
+    static const int8_t bnA[16] = { 0,0,0,0, 0,0,0,0, 0,0,3,0, 0,0,0,0 }, bnB[16] = { 0,0,0,0, 0,0,0,3, 0,0,5,0, 3,0,0,0 };
+    for (int p = 0; p < 2; p++) for (int s = 0; s < 16; s++) if ((p ? bsB : bsA)[s]) { P.pat[p][7][s] = s == 0 ? 118 : 104; P.note[p][s] = (uint8_t)((p ? bnB : bnA)[s]); }
     for (int p = 2; p < MS_PATS; p++) for (int r = 0; r < 8; r++) for (int s = 0; s < 16; s++) P.pat[p][r][s] = GRV[(p * 7 + 1) % GRV_N][r][s];
     for (int s = 0; s < 16; s++) P.pat[2][7][s] = 0;
     for (int p = 3; p < MS_PATS; p++) for (int s = 0; s < 16; s++) P.pat[p][7][s] = 0;
-    tape_apply(0);
+    tape_apply(2);
 }
 static void load_groove(void)
 {

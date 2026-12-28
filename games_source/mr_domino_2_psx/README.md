@@ -21,7 +21,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music is in the build: the owner's seven songs as CD-DA audio tracks (one song per stage for stages 1-6, and "12 - C4" for the last stage, the opening, title, menu, ending and the hidden BATTLEFIELD). Movies are still not built: the opening, the ending and the staff roll play in-engine.
+Music is in the build: the owner's seven songs as CD-DA audio tracks (one song per stage for stages 1-6, and "12 - C4" for the last stage, the opening, title, menu, ending and the hidden BATTLEFIELD). The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` for the opening, `ENDING.STR` for the ending, one tag film per character (`TAG0..TAG5.STR`) and `STAFF.STR` for the staff roll; the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -35,8 +35,9 @@ what is built and what is still open).
   are not touched by the demo). Any pad button returns to the title at once and does not count as a title press;
   the demo stops at 5400 frames if it has not ended. Stage 1's song plays during the demo.
 - Splash: NOTAREAL logo, about 100 frames, skippable with START / CROSS / SELECT.
-- Title `PRESS ANY BUTTON!`, then the opening cinema once a boot (in-engine, skippable with any pad button),
-  the original's beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card, rings of light, white flash,
+- Title `PRESS ANY BUTTON!`, then the opening film `MOV/OPENING.STR` once a boot (390 frames, 26 s, MDEC video
+  + XA audio cut from "12 - C4", skippable with START or any face button; if the film is missing or fails to
+  start the in-engine opening below plays instead), the original's beige `NO ONE CAN STOP Mr. DOMINO 2!!` / `NOW LOADING!!` card, rings of light, white flash,
   Mr. Domino rising out of the mist, Mr. Domino on the hills at dusk, the four heroes on their colour bands,
   logo card `GET READY!` (910 frames, `intro_render`).
 - Menu: START / CONTINUE (only when a card save has been loaded) / RESTART Xn (dim, cursor skips it while X0) /
@@ -104,8 +105,12 @@ what is built and what is still open).
   multiplier) floats up over the trick pad and fades (`pop_t`, `pop_bonus`, `pop_mul`, drawn in `hud()` through
   `world_to_screen()` and clamped to the screen) instead of a text banner. The chase camera pulls in from 680 to 320
   units when a scenery prop is within 300 units of the player (`chase_back()`), so props do not block the view of Dom.
-- Ending and staff roll (`ending_render`, `ST_ENDING`): START on the last stage's STAGE CLEAR screen plays the
-  finale in-engine (no movie decoder): the mother domino falls in the dark factory and the hero walks out (170
+- Ending and staff roll (`src/movie.c`, `ST_ENDING`): START on the last stage's STAGE CLEAR screen plays
+  `MOV/ENDING.STR` (240 frames, 16 s), then the played character's own tag film `MOV/TAGn.STR` (60 frames, 4 s;
+  TAG0..TAG5 = Mr., Miss, Bruce, Pierre, D-M-?0, AIDOM), then `MOV/STAFF.STR` (430 frames, 28.7 s), then back to
+  the title; all three have XA audio cut from "12 - C4". START or a face button skips a film (after a 20-frame
+  guard): skipping ENDING skips the tag and goes straight to STAFF, skipping STAFF goes to the title. The
+  in-engine finale (`ending_render`) stays as the fallback when ENDING or STAFF is missing: the mother domino falls in the dark factory and the hero walks out (170
   frames, `THE MOTHER DOMINO FALLS! / THE CHAIN RUNS THROUGH ALL SEVEN STAGES!`), then the played character's own
   tag over his or her colour with `CONGRATULATIONS!` / `THE END` and name / tagline (250 frames), then a credit
   crawl under the stars (`STAFF[]`, 27 lines, 848 frames). START skips (once to the staff roll, once more to the
@@ -218,16 +223,17 @@ what is built and what is still open).
   INDEX 00 line, so each song starts on its first sample with no silence, and repeats with no gap. The SOUND
   MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc
   data read (the drive can not play CD-DA and read data at once) and the song restarts after the load. The old
-  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. Movies are still not built (PSn00bSDK
-  `mdec/strvideo`; sequel plan §6).
+  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. The nine films are in `MOV/` on the
+  disc (see the opening and ending bullets above).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
-rebuilt on 28 December 2026 from the eight stages (`build/mr_domino_2.bin` 210,329,952 B, 89,426 sectors: the 8 MB
-data track + the seven CD-DA songs, md5 `d35edad2bc1ddb22ec273f261ab779cd`) with PSn00bSDK 0.24; it has no debug
-keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
+rebuilt on 28 December 2026 from the eight stages and the nine films (`build/mr_domino_2.bin` 243,384,960 B,
+103,480 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs, md5
+`e5b73c5096a8570b260a6d8a95f6f958`) with PSn00bSDK 0.24; it has no debug keys and boots in pcsx_rearmed to the
+NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
 
@@ -255,7 +261,10 @@ verifies the editor's bundled stage data; `python3 tools/make_editor_data.py` re
 ## Building
 
 Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain and mkpsxiso) plus `cmake`,
-`ninja`, Python 3 with Pillow (for the splash) and the original disc extracted to a folder.
+`ninja`, Python 3 with Pillow (for the splash) and the original disc extracted to a folder. The nine films are
+made by `tools/make_movies.py` into `build_assets_local/mov/` (needs Pillow, `ffmpeg` and `psxavenc`:
+`PSXAVENC=/path/to/psxavenc PSXAVENC_LIB=/path/to/ffmpeg/lib python3 tools/make_movies.py`); the CMake configure
+stops with an error if any of the nine `.STR` files is missing.
 
 ```
 python3 tools/export_assets.py <extracted disc dir>   # real assets from the owner's disc (never committed); also
@@ -269,6 +278,8 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
+
+Twelfth build (28 December 2026, the movies): `src/movie.c` + `src/movie.h` (new) are a PSX `.STR` player built on PSn00bSDK's `mdec/strvideo` pattern (CD streaming with `CdlModeRT|CdlModeSpeed` and `CdReadyCallback`; MDEC VLC decode with `DecDCTvlcCopyTableV3`/`DecDCTvlcStart`; `DecDCTin(..., DECDCT_MODE_16BPP)`; slices through `DecDCTout` + `LoadImage` from the DMA1 callback; the game's two framebuffers at VRAM (0,0) and (0,240)); `movie_has()` (`CdSearchFile` on `\\MOV\\<name>`) and `movie_play()` (returns 0 ended / 1 skipped / -1 failed; skip with START or any face button after 20 frames); the work pool shares `stagebuf` (dead during films; `floorbuf`/`propsbuf`/`texbuf` became pointers into one `stagebuf` array). `src/main.c`: ST_INTRO at timer 1 plays `OPENING.STR` then goes to the menu (or back to OPTION for the OPTION > OPENING replay); ST_ENDING plays `ENDING.STR` -> `TAG<n>.STR` (played character, 0..5 = Mr., Miss, Bruce, Pierre, D-M-?0, AIDOM) -> `STAFF.STR` -> title; skipping ENDING skips the tag; the existing in-engine `intro_render()`/`ending_render()` stay as the fallback when a file is missing or fails to start (`timer = 2`). `tools/make_movies.py` (new): draws the nine films with Pillow (5x7 pixel font, domino sprites, stage cards, credits crawl; 320x240, 15 fps), cuts the audio from `12 - C4.mp3` (ffmpeg), muxes PNG frames + WAV into an MJPEG AVI and encodes with psxavenc (`-t str -v v2 -f 37800 -b 4 -c 2 -s 320x240 -r 15 -x 2`) into `build_assets_local/mov/` (not committed): OPENING.STR (390 frames), ENDING.STR (240), TAG0..TAG5.STR (60 each), STAFF.STR (430) - 32 MB total. `CMakeLists.txt` checks for the nine files at configure time and adds `src/movie.c`; `iso.xml` adds the folder `MOV` (`type="mixed"`). Host stand-ins `movie_has`/`movie_play` and host test section 30 (15 checks: OPENING then menu, music resumes, skip, OPTION OPENING, ending -> tag -> staff, skip ending -> staff, per-character tags, in-engine fallbacks). Build: `build/mr_domino_2.bin` 243,384,960 B (103,480 sectors), md5 `e5b73c5096a8570b260a6d8a95f6f958`. Seen in swanstation (DuckStation libretro core with its built-in OpenBIOS, `swanstation_BIOS_PatchFastBoot=true`, through `ds/.emu-libs/bin/emu_fe` with `LD_PRELOAD` libm; pcsx_rearmed x86_64 shows a grey picture for MDEC even on the SDK's own `mdec/strvideo` example, so it could not be used for the films): on the shipped image, START on the title plays the whole opening film (beige `NO ONE CAN STOP Mr. DOMINO 2!!` card word by word, `NOW LOADING!!`, rings of light and flash, DOMINO FACTORY domino chain and `STAMP!`, stage cards QUICK MART, DINER KITCHEN, TRAIN STATION, `HERO 1 OF 6`, the logo card, then the menu) and the menu's `bgm` state returns to track 8; on a TEMPORARY debug build (SELECT on the title jumps to the ending; removed, clean source restored and rebuilt) the ending film (`THE MOTHER DOMINO FALLS!`, `THE CHAIN RUNS THROUGH ALL SEVEN STAGES!`, `THE CITY IS SAFE... FOR NOW!`, `CONGRATULATIONS! THE END`), the Mr. Domino tag film and the staff roll play in turn and the title comes back; a face button during ENDING skips to the staff roll (tag skipped), and another during STAFF returns to the title. Not verified: the films on pcsx_rearmed or on the RG DS Plus (owner playtest asked), the tag films for the other five characters in the emulator (host test only), sound by ear.
 
 Eleventh build (28 December 2026, NAME ENTRY, hero intruder, score popup, close camera): `src/save.h` version 4 adds the 3-glyph name (`uint8_t name[3]`, default `YOU`, bytes 61..63, checksum moved to bytes 64..67 over bytes 0..63; version 3 and 2 blocks still load with `YOU`). `src/main.c` gains `ST_NAME` (NAME ENTRY, state 19) with `name_new`, `player_name[3]`, `name_i`, `NAME_SET` (`" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'"`), `name_str()`, `result_advance()` (next stage card, or the ending after the last stage/BATTLEFIELD); a new best score on a stage sets `name_new`, shows the blinking `NAME ENTRY!` on the results screen and START opens `ST_NAME` before `result_advance()`; the ranking's YOU row draws `name_str()`; the save stores and restores the name. The stage intruder is drawn as another unlocked hero (`intruder_who()` = an unlocked character other than the picked one, `list[stage % n]`, `draw_hero()` run clip, `hero_pips = 0` hides the back pips). Trick fire shows a floating popup (`pop_t` 48, `pop_bonus = 500 x chain_tricks`, `pop_mul = chain_tricks`) anchored over the trick pad (`ground_y_r(...) + 210`), projected by `world_to_screen()` and clamped to the screen, drawn in `hud()`. The chase camera pulls in from 680 to 320 units in 120 steps when a scenery prop is within 300 units (`chase_back()`). Difficulty/unlock tuning was reviewed and left unchanged: the bot's one-bump combo scores (16098 stage 1, 29655 stage 6, 30000+ on BATTLEFIELD) clear the U.S. thresholds (9000/12000/13000/15000/18000/24000/20000). Host test 484 pass, 0 fail (sections 12, 13c, 18, 23, 24, 28, 29: name_new on a new best, NAME ENTRY flow and glyph/slot keys, version 4 round trip + name, version 3/2 load with `YOU`, intruder hero, popup values and screen projection, chase camera distance); `node ds/tests/test_domino2.js` 489 pass, 0 fail; editor test 83 pass. Seen in pcsx_rearmed on the shipped image (no debug keys): the attract demo fires the Quick Mart tricks and shows the floating `500` over the yellow pad and `1000X2` over the magenta pad with the closer camera near props. Seen on a TEMPORARY debug build (unlock-all, SELECT steps stage cards, R1 fakes a clear of the card's stage; removed again): all 8 stage cards and all 8 runs with the right stage and CD track (`bgm_cur` 2..9), ranking `1 ZOU 15000 PTS` after entering `ZOU` at NAME ENTRY, Quick Mart clear (new best) -> NAME ENTRY -> Toy Store card, Domino Factory clear -> NAME ENTRY -> BATTLEFIELD card, BATTLEFIELD clear (`ALL STAGES CLEAR!! 32500`) -> NAME ENTRY -> ending shot (`THE MOTHER DOMINO FALLS!`) -> staff roll -> title. Not verified: a natural full seven-stage playthrough into the ending in the emulator (the unlock -> BATTLEFIELD -> ending sweep used the debug keys), save persistence across an emulator reboot (the HLE memory card lives in memory; covered by the host test), sound by ear, the RG DS Plus. Movies (item 4 of the follow-up list: MDEC/STR cutscenes) are not built.
 

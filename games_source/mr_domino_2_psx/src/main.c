@@ -22,6 +22,7 @@
 #include "tracks.h"
 #include "se.h"
 #include "save.h"
+#include "movie.h"
 #include "notareal_psx.h"
 
 #define SW 320
@@ -52,7 +53,12 @@ extern const uint8_t se_bank_bin[];
 
 /* Stage assets (floor tiles, props, texture pages, palettes) are files on the disc, not in the EXE: with three
  * stages the EXE would pass the console's 2 MB of RAM.  Each kind has one buffer that every stage reuses. */
-static uint8_t floorbuf[288 * 1024], propsbuf[200 * 1024], texbuf[64 * 1024];   /* stage 4's C04.TMD is 283 KB, stage 6's C06.TMD 232 KB */
+/* One pool for the stage files (stage 4's C05.TMD is 283 KB, stage 6's C06.TMD 232 KB) and, while a
+ * pre-rendered movie plays, for the movie player's frame buffers (movie.c): no stage is loaded then. */
+static uint8_t stagebuf[288 * 1024 + 200 * 1024 + 64 * 1024];
+#define floorbuf (stagebuf)
+#define propsbuf (stagebuf + 288 * 1024)
+#define texbuf   (stagebuf + (288 + 200) * 1024)
 static void bgm_hold(void), bgm_resume(void);   /* music: pause the CD-DA song around a disc data read (defined below) */
 static int cd_load(const char *name, void *dst) {
     char p[24]; int i = 0;
@@ -259,6 +265,11 @@ static void read_pad(void) {
 }
 #define HELD(b) (btn & (b))
 #define PRESSED(b) ((btn & (b)) && !(btn_prev & (b)))
+/* a movie is skipped by START or any face button (asked once per film frame by movie_play) */
+static int movie_skip_now(void) {
+    read_pad();
+    return PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE);
+}
 
 /* ---------------------------------------------------------------- course, floor height, stages */
 /* how a trick gadget reacts in its cutscene (the stage JSON "fx" field, editor dropdown): a pop/hop, a topple,
@@ -2487,6 +2498,16 @@ static void game_frame(void) {
         } else if (timer >= ATTRACT_IDLE) attract_start();     /* idle title: the attract demo plays */
         break;
     case ST_INTRO:
+        /* the pre-rendered opening film (OPENING.STR, MDEC + XA) plays once; if the disc has none, the
+         * in-engine opening cinema below plays instead */
+        if (timer == 1 && movie_has("OPENING.STR")) {
+            bgm_hold();                                    /* the film has its own XA audio, no CD-DA at the same time */
+            if (movie_play("OPENING.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf) >= 0) {
+                state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
+                break;
+            }
+            timer = 2;                                     /* film failed to start: play the in-engine opening */
+        }
         if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
             state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
         } else if (timer >= INTRO_LEN) {
@@ -2494,6 +2515,22 @@ static void game_frame(void) {
         }
         break;
     case ST_ENDING:
+        /* the films ENDING.STR -> TAGn.STR (the played character's tag) -> STAFF.STR; skipping the ending
+         * film goes straight to the staff roll.  If ENDING.STR or STAFF.STR is not on the disc, the
+         * in-engine ending and staff roll below play instead. */
+        if (timer == 1 && movie_has("ENDING.STR") && movie_has("STAFF.STR")) {
+            static const char *const TAGF[NCHAR] = {"TAG0.STR", "TAG1.STR", "TAG2.STR", "TAG3.STR", "TAG4.STR", "TAG5.STR"};
+            int w = (character >= 0 && character < NCHAR) ? character : 0, r;
+            bgm_hold();
+            r = movie_play("ENDING.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf);
+            if (r == 0) movie_play(TAGF[w], movie_skip_now, stagebuf, (int)sizeof stagebuf);
+            if (r >= 0) {
+                movie_play("STAFF.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf);
+                total = 0; reset_level(); state = ST_TITLE; timer = 0;
+                break;
+            }
+            timer = 2;                                     /* film failed to start: play the in-engine ending */
+        }
         if (timer > 30 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
             se_play(SE_OK);
             if (timer < END_TAG) timer = END_TAG;                       /* first press: on to the staff roll */

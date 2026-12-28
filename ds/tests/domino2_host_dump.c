@@ -13,6 +13,21 @@
 #include "../../games_source/mr_domino_2_psx/src/main.c"
 #undef main
 
+/* ---------------------------------------------------------------- movie stand-in ---- */
+/* The host has no CD video or MDEC.  By default there are no films on the host disc (movie_has = 0), so the engine
+ * keeps its in-engine opening, ending and staff roll.  The movie checks set host_movie_has = 1 and record the
+ * files movie_play() was asked for; host_movie_ret is 0 for a film that played to its end and 1 for one skipped. */
+static int host_movie_has, host_movie_ret;
+static char host_movie_log[512];
+static void host_movie_reset(int has, int ret) { host_movie_has = has; host_movie_ret = ret; host_movie_log[0] = 0; }
+int movie_has(const char *file) { (void)file; return host_movie_has; }
+int movie_play(const char *file, int (*skip_cb)(void), void *work, int work_len) {
+    int n = (int)strlen(host_movie_log);
+    (void)skip_cb; (void)work; (void)work_len;
+    if (n + (int)strlen(file) + 2 < (int)sizeof host_movie_log) { strcat(host_movie_log, file); strcat(host_movie_log, ";"); }
+    return host_movie_ret;
+}
+
 /* ---------------------------------------------------------------- stand-in assets ---- */
 /* ds/tests/domino2_host_assets.c defines them in the exporter's formats and fills them; it is a separate
  * translation unit so the compiler cannot fold the engine's const reads back to the initial zeros. */
@@ -1297,6 +1312,47 @@ int main(int argc, char **argv) {
         chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
         state = ST_RUN; timer = 0; step(0, 2);
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
+        to_title();
+    }
+
+    /* ---- 30. pre-rendered movies: OPENING.STR, ENDING.STR -> TAGn.STR -> STAFF.STR, and the in-engine fallback ---- */
+    {
+        for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
+        host_movie_reset(1, 0);                        /* films present, play to their end */
+        to_title(); intro_done = 0;
+        press(PAD_START);
+        chk(state == ST_MENU && !strcmp(host_movie_log, "OPENING.STR;"), "START on the title plays OPENING.STR and goes on to the menu");
+        chk(bgm_cur == BGM_MENU, "the menu music starts after the film (the film's own XA audio stops)");
+
+        to_title(); intro_done = 0; host_movie_reset(1, 1);      /* skipped */
+        press(PAD_START);
+        chk(state == ST_MENU && !strcmp(host_movie_log, "OPENING.STR;"), "a skipped opening film also goes on to the menu");
+
+        to_title(); intro_done = 1; to_options(); opt_i = 4; host_movie_reset(1, 0);
+        press(PAD_CROSS);
+        chk(state == ST_OPTIONS && !strcmp(host_movie_log, "OPENING.STR;"), "OPTION OPENING replays the film and returns to OPTION");
+
+        host_movie_reset(1, 0); character = 3;
+        load_stage(NSTAGE - 2); reset_level(); state = ST_ENDING; timer = 0; total = 5000; score = 1234; step(0, 1);
+        chk(state == ST_TITLE && total == 0 && !strcmp(host_movie_log, "ENDING.STR;TAG3.STR;STAFF.STR;"),
+            "the ending plays ENDING.STR, the played character's tag (TAG3 for Pierre) and STAFF.STR, then returns to the title");
+
+        host_movie_reset(1, 1);                        /* skipped ending film: straight to the staff roll */
+        state = ST_ENDING; timer = 0; step(0, 1);
+        chk(state == ST_TITLE && !strcmp(host_movie_log, "ENDING.STR;STAFF.STR;"), "skipping the ending film goes straight to the staff roll film");
+
+        for (int w = 0; w < NCHAR; w++) {
+            char want[64]; host_movie_reset(1, 0); character = w; state = ST_ENDING; timer = 0; step(0, 1);
+            sprintf(want, "ENDING.STR;TAG%d.STR;STAFF.STR;", w);
+            chk(state == ST_TITLE && !strcmp(host_movie_log, want), "each of the six characters gets his or her own tag film");
+        }
+
+        host_movie_reset(0, 0); character = 0; state = ST_ENDING; timer = 0; step(0, 5);
+        chk(state == ST_ENDING && timer >= 5 && host_movie_log[0] == 0, "without the films on the disc the in-engine ending plays (fallback)");
+        host_movie_reset(0, 0); to_title(); intro_done = 0;
+        press(PAD_START);
+        chk(state == ST_INTRO && host_movie_log[0] == 0, "without OPENING.STR on the disc the in-engine opening plays (fallback)");
+        host_movie_reset(0, 0);
         to_title();
     }
 

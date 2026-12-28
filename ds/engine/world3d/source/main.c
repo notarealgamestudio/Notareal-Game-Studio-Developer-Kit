@@ -138,8 +138,8 @@ static void rhod_art_tex(int idx)
 // only pushes a short command stream.
 static u32 *g_rec; static u32 g_reclen, g_room; static u8 g_trunc;
 #define RHOD_POOL_W 56000
-#define SD_POOL_W   36000
-#define MDL_POOL_W  30000
+#define SD_POOL_W   44000
+#define MDL_POOL_W  52000
 static u32 rhod_pool[RHOD_POOL_W], sd_pool[SD_POOL_W], mdl_pool[MDL_POOL_W], rhod_pool_used, sd_pool_used, mdl_pool_used;
 static u32 *cur_pool = rhod_pool, *cur_used = &rhod_pool_used, cur_cap = RHOD_POOL_W;
 static void rec_pool(u32 *buf, u32 words) { cur_pool = buf; cur_cap = words; cur_used = buf == rhod_pool ? &rhod_pool_used : buf == sd_pool ? &sd_pool_used : &mdl_pool_used; }
@@ -1267,82 +1267,49 @@ static void veh_body(float vx, float vy, float vz, float vyaw, float lx, float l
 {
     float c = cosf(vyaw), s = sinf(vyaw); qbox(vx + lx * c + lz * s, vy + y0, vz - lx * s - lz * c, hx, h, hz, vyaw, col);
 }
-static void veh_draw(int v)
+enum { SMP_LEG, SMP_TORSO, SMP_HEAD, SMP_N };
+static const u32 *sdl[5][3][SMP_N];
+static const u32 *mdl_dl[16];   // scenery (0..6) and vehicle / railway (7..15) display lists
+enum { VM_ROVER = 7, VM_HELI, VM_ROTOR, VM_BOAT, VM_HORSE, VM_LEG, VM_WAGON, VM_LOCO, VM_BRIDGE };
+static void veh_draw(int v)    // Land Rover, Alouette III, river boat and horse drawn as lit mesh display lists
 {
-    float vx = vh_x[v], vy = vh_y[v], vz = vh_z[v], a = vh_yaw[v]; u16 oc = RGB15(11, 16, 8) | BIT(15), dk = RGB15(4, 6, 4) | BIT(15), gl = RGB15(6, 10, 13) | BIT(15);
-    if (vh_t[v] == 0) {                                   // Land Rover: wheels, hull, cab, windscreen, spare wheel
-        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) veh_body(vx, vy, vz, a, sx * 0.82f, sz * 1.20f, 0.0f, 0.16f, 0.62f, 0.36f, dk);
-        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.84f, 0.52f, 1.92f, oc);
-        veh_body(vx, vy, vz, a, 0, -0.35f, 1.04f, 0.80f, 0.52f, 0.98f, shade(oc, 24));
-        veh_body(vx, vy, vz, a, 0, 1.05f, 1.02f, 0.70f, 0.34f, 0.42f, gl);
-        veh_body(vx, vy, vz, a, 0, -1.98f, 0.70f, 0.14f, 0.62f, 0.34f, dk);
-    } else if (vh_t[v] == 1) {                            // Alouette III: cabin, cockpit glass, tail boom, fin, skids, spinning rotor
-        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.64f, 1.02f, 1.22f, oc);
-        veh_body(vx, vy, vz, a, 0, 1.02f, 0.86f, 0.52f, 0.62f, 0.42f, gl);
-        veh_body(vx, vy, vz, a, 0, -2.55f, 1.10f, 0.12f, 0.18f, 1.95f, oc);
-        veh_body(vx, vy, vz, a, 0, -4.35f, 1.10f, 0.05f, 0.86f, 0.26f, shade(oc, 26));
-        for (int sx = -1; sx <= 1; sx += 2) veh_body(vx, vy, vz, a, sx * 0.66f, 0, 0.0f, 0.05f, 0.50f, 1.10f, dk);
-        qbox(vx, vy + 1.72f, vz, 2.05f, 0.05f, 0.10f, frames * 0.9f, dk); qbox(vx, vy + 1.72f, vz, 0.10f, 0.05f, 2.05f, frames * 0.9f, dk);
-    } else if (vh_t[v] == 3) {                            // horse with a mounted trooper (the rider is left out while the player is in the saddle)
-        u16 hc = RGB15(13, 8, 4) | BIT(15), hd = RGB15(6, 4, 2) | BIT(15), bla = RGB15(11, 12, 6) | BIT(15), kh = RGB15(11, 15, 8) | BIT(15), sk = RGB15(24, 17, 12) | BIT(15);
-        float g = sinf(frames * 0.55f) * (0.08f + 0.20f * fabsf(veh_spd) / 11.2f);
-        veh_body(vx, vy, vz, a, 0, 0.0f, 0.92f, 0.33f, 0.46f, 0.86f, hc);          // barrel
-        veh_body(vx, vy, vz, a, 0, -0.80f, 0.98f, 0.35f, 0.46f, 0.32f, hc);         // rump
-        veh_body(vx, vy, vz, a, 0, 0.78f, 0.98f, 0.32f, 0.50f, 0.34f, hc);          // chest
-        veh_body(vx, vy, vz, a, 0, 0.0f, 1.38f, 0.38f, 0.06f, 0.50f, bla);          // saddle blanket
-        veh_body(vx, vy, vz, a, 0, 1.12f, 1.36f, 0.15f, 0.44f, 0.26f, hc);          // neck
-        veh_body(vx, vy, vz, a, 0, 1.58f, 1.70f, 0.12f, 0.20f, 0.34f, hd);          // head
-        veh_body(vx, vy, vz, a, 0, 1.06f, 1.76f, 0.04f, 0.20f, 0.30f, hd);          // mane
-        veh_body(vx, vy, vz, a, 0, -1.14f, 1.00f, 0.05f, 0.56f, 0.07f, hd);         // tail
-        for (int sx = -1; sx <= 1; sx += 2) {
-            veh_body(vx, vy, vz, a, sx * 0.22f, 0.70f + (sx > 0 ? g : -g), 0.0f, 0.07f, 0.96f, 0.09f, hd);     // front legs swing in opposition
-            veh_body(vx, vy, vz, a, sx * 0.22f, -0.72f + (sx > 0 ? -g : g), 0.0f, 0.075f, 0.98f, 0.10f, hd);  // hind legs
-        }
-        if (veh_in != v + 1) {                                // trooper in the saddle
-            veh_body(vx, vy, vz, a, 0, -0.05f, 1.44f, 0.21f, 0.56f, 0.14f, kh);     // torso
-            veh_body(vx, vy, vz, a, 0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh); veh_body(vx, vy, vz, a, -0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh);
-            veh_body(vx, vy, vz, a, 0, 0.02f, 1.66f, 0.07f, 0.48f, 0.24f, kh);      // thighs
-            veh_body(vx, vy, vz, a, 0, -0.05f, 2.00f, 0.12f, 0.22f, 0.12f, sk);     // head
-            veh_body(vx, vy, vz, a, 0, -0.05f, 2.20f, 0.23f, 0.07f, 0.23f, shade(kh, 22));   // slouch hat
-            veh_body(vx, vy, vz, a, 0.30f, 0.06f, 1.62f, 0.04f, 0.92f, 0.05f, dk);  // rifle
-        }
-    } else {                                              // river boat: hull, bow, gunwale, outboard motor
-        veh_body(vx, vy, vz, a, 0, -0.2f, 0.0f, 0.62f, 0.40f, 1.95f, RGB15(7, 12, 9) | BIT(15));
-        veh_body(vx, vy, vz, a, 0, 1.95f, 0.0f, 0.34f, 0.46f, 0.62f, RGB15(8, 14, 10) | BIT(15));
-        veh_body(vx, vy, vz, a, 0, 0.0f, 0.40f, 0.68f, 0.08f, 2.15f, RGB15(12, 18, 12) | BIT(15));
-        veh_body(vx, vy, vz, a, 0, -2.35f, 0.25f, 0.22f, 0.46f, 0.26f, dk);
-    }
+    float vx = vh_x[v], vy = vh_y[v], vz = vh_z[v], a = vh_yaw[v] * 57.29578f;
+    glPushMatrix(); glTranslatef(vx * SC, vy * SC, vz * SC); glRotateY(180.0f - a);
+    if (vh_t[v] == 0) glCallList(mdl_dl[VM_ROVER]);
+    else if (vh_t[v] == 1) {                              // Alouette III: body list plus a spinning three-blade rotor
+        glCallList(mdl_dl[VM_HELI]);
+        glPushMatrix(); glTranslatef(0.0f, 2.16f * SC, 0.05f * SC); glRotateY((float)((frames * 28 + v * 120) & 1023) * 0.3515625f); glCallList(mdl_dl[VM_ROTOR]); glPopMatrix(1);
+    } else if (vh_t[v] == 3) {                            // horse: body list, four swinging leg lists and the mounted trooper
+        glCallList(mdl_dl[VM_HORSE]);
+        float g = fast_sinf(frames * 0.55f) * (0.05f + 0.20f * fabsf(veh_spd) / 11.2f) * 57.29578f;
+        static const float lxz[4][2] = { { -0.22f, 0.72f }, { 0.22f, 0.72f }, { -0.22f, -0.70f }, { 0.22f, -0.70f } };
+        static const float sg[4] = { 1.0f, -1.0f, -1.0f, 1.0f };
+        for (int k = 0; k < 4; k++) { glPushMatrix(); glTranslatef(lxz[k][0] * SC, 1.06f * SC, lxz[k][1] * SC); glRotateX(g * sg[k]); glCallList(mdl_dl[VM_LEG]); glPopMatrix(1); }
+        if (veh_in != v + 1) { glPushMatrix(); glTranslatef(0.0f, 0.70f * SC, 0.0f); glCallList(sdl[4][0][SMP_TORSO]); glCallList(sdl[4][0][SMP_HEAD]); glPopMatrix(1); }
+    } else glCallList(mdl_dl[VM_BOAT]);
+    glPopMatrix(1);
 }
 // static railway pieces: girder bridge span (13) or ballasted track (12) 6 m long; train wagon (14) and locomotive (15) standing on the line
 static void rail_draw(int r)
 {
     float x = rl_x[r], y = rl_y[r], z = rl_z[r], a = rl_yaw[r]; int t = rl_t[r];
-    u16 bal = RGB15(12, 11, 9) | BIT(15), slp = RGB15(6, 4, 3) | BIT(15), stl = RGB15(17, 18, 19) | BIT(15), grd = RGB15(7, 9, 11) | BIT(15), dks = RGB15(4, 5, 6) | BIT(15);
-    if (t <= 1) {
-        float ry = y;
-        if (t == 1) {                                      // girder bridge span under the rails
-            veh_body(x, y, z, a, 0, 0, 0.0f, 1.85f, 0.34f, 3.0f, grd);
-            for (int sx = -1; sx <= 1; sx += 2) { veh_body(x, y, z, a, sx * 1.76f, 0, 0.34f, 0.09f, 1.15f, 3.0f, dks); veh_body(x, y, z, a, sx * 1.76f, 0, 1.49f, 0.15f, 0.10f, 3.0f, grd); }
-            ry = y + 0.34f;
-        } else veh_body(x, y, z, a, 0, 0, 0.0f, 1.30f, 0.20f, 3.0f, bal);
-        for (int i = 0; i < 7; i++) veh_body(x, ry, z, a, 0, -2.5f + i * 0.8333f, 0.06f, 0.95f, 0.22f, 0.17f, slp);       // sleepers (chunky: the DS w-buffer drops very thin boxes)
-        for (int sx = -1; sx <= 1; sx += 2) veh_body(x, ry, z, a, sx * 0.56f, 0, 0.10f, 0.075f, 0.34f, 3.0f, stl);   // rails
-    } else if (t == 2) {                                   // wagon: frame, body, roof, bogies, buffers
-        veh_body(x, y, z, a, 0, 0, 0.10f, 1.15f, 0.18f, 2.70f, dks);
-        veh_body(x, y, z, a, 0, 0, 0.28f, 1.18f, 1.32f, 2.60f, RGB15(8, 10, 8) | BIT(15));
-        veh_body(x, y, z, a, 0, 0, 1.60f, 1.22f, 0.12f, 2.64f, RGB15(6, 8, 7) | BIT(15));
-        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.85f, 0.0f, 0.14f, 0.36f, 0.34f, dks);
-        veh_body(x, y, z, a, 0, -2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks); veh_body(x, y, z, a, 0, 2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks);
-    } else {                                               // locomotive: frame, hood, cab, roof, funnel, buffer beam, bogies
-        veh_body(x, y, z, a, 0, 0, 0.10f, 1.18f, 0.20f, 2.85f, dks);
-        veh_body(x, y, z, a, 0, 0.75f, 0.30f, 1.10f, 1.15f, 1.75f, RGB15(6, 8, 8) | BIT(15));
-        veh_body(x, y, z, a, 0, -1.70f, 0.30f, 1.14f, 1.95f, 0.95f, RGB15(8, 10, 10) | BIT(15));
-        veh_body(x, y, z, a, 0, -1.70f, 2.25f, 1.20f, 0.10f, 1.05f, RGB15(4, 5, 5) | BIT(15));
-        veh_body(x, y, z, a, 0, 0.55f, 1.45f, 0.16f, 0.42f, 0.16f, dks);
-        veh_body(x, y, z, a, 0, 2.90f, 0.52f, 0.32f, 0.34f, 0.08f, stl);
-        veh_body(x, y, z, a, 0, 2.86f, 0.26f, 0.98f, 0.26f, 0.06f, dks);
-        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.95f, 0.0f, 14 * 0.01f, 0.34f, 0.36f, dks);
+    if (t >= 2) {                                         // wagon and locomotive: lit mesh models standing on the rails
+        glPushMatrix(); glTranslatef(x * SC, (y + 0.30f) * SC, z * SC); glRotateY(180.0f - a * 57.29578f);
+        glCallList(mdl_dl[t == 2 ? VM_WAGON : VM_LOCO]); glPopMatrix(1);
+        return;
     }
+    if (t == 1) {                                         // bridge span: steel through-truss model, rails on top
+        glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - a * 57.29578f);
+        glCallList(mdl_dl[VM_BRIDGE]); glPopMatrix(1);
+    }
+    u16 bal = RGB15(12, 11, 9) | BIT(15), slp = RGB15(6, 4, 3) | BIT(15), stl = RGB15(17, 18, 19) | BIT(15);
+    float ry = t == 1 ? y + 0.34f : y;
+    glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBegin(GL_QUADS);
+    if (t == 0) veh_body(x, y, z, a, 0, 0, 0.0f, 1.30f, 0.20f, 3.0f, bal);
+    for (int i = 0; i < 7; i++) veh_body(x, ry, z, a, 0, -2.5f + i * 0.8333f, 0.06f, 0.95f, 0.22f, 0.17f, slp);
+    for (int sx = -1; sx <= 1; sx += 2) veh_body(x, ry, z, a, sx * 0.56f, 0, 0.10f, 0.075f, 0.34f, 3.0f, stl);
+    glEnd();
 }
 static void veh_step(void)
 {
@@ -1894,7 +1861,7 @@ typedef struct { float y, rx, rz, oz; } Ring;
 static int sm_lod;
 static void sm_lathe_at(const Ring *r, int n, u16 col, float cx, float cz)
 {
-    int SEG = sm_lod ? 3 : 8;
+    int SEG = sm_lod == 0 ? 8 : sm_lod == 1 ? 6 : 3;
     mat_col(col);
     RBegin(GL_QUADS);
     for (int i = 0; i < n - 1; i++)
@@ -1921,7 +1888,7 @@ static void sm_lbox(float x0, float y0, float z0, float x1, float y1, float z1, 
 }
 static void sm_head(float y0, int tex)
 {
-    const int SEG = sm_lod ? 4 : 9, RING = sm_lod ? 2 : 5;
+    const int SEG = sm_lod == 0 ? 9 : sm_lod == 1 ? 6 : 4, RING = sm_lod == 0 ? 5 : sm_lod == 1 ? 3 : 2;
     const float H = 0.27f, RX = 0.098f, RZ = 0.108f;
     RB(tex);
     mat_col(RGB15(31, 31, 31));
@@ -1956,35 +1923,35 @@ static const SPal spal[5] = {
     // 4 C Squadron SAS (Rhodesia): white soldiers, olive-green jungle fatigues, bush hat, webbing and boots
     { RGB15(11, 14, 8), RGB15(10, 12, 7), RGB15(17, 16, 10), RGB15(30, 23, 19), RGB15(8, 9, 6), RGB15(10, 11, 7), RGB15(5, 5, 4), RGB15(8, 9, 10), RGB15(12, 7, 4), 0, 0 },
 };
-enum { SMP_LEG, SMP_TORSO, SMP_HEAD, SMP_N };
-static const u32 *sdl[5][2][SMP_N];
 static void build_soldier_dl(void)
 {
     rec_pool(sd_pool, SD_POOL_W); sd_pool_used = 0;
-    for (int ty = 0; ty < 5; ty++) for (sm_lod = 0; sm_lod < 2; sm_lod++) {
+    for (int ty = 0; ty < 5; ty++) for (sm_lod = 0; sm_lod < 3; sm_lod++) {
         const SPal *p = &spal[ty];
         rec_begin();
         { static const Ring R[5] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.84f, 0.108f, 0.114f, 0.0f }, { 0.50f, 0.098f, 0.104f, 0.005f }, { 0.44f, 0.086f, 0.092f, 0.005f }, { 0.12f, 0.076f, 0.084f, 0.0f } };
+          static const Ring R4[4] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.84f, 0.108f, 0.114f, 0.0f }, { 0.46f, 0.094f, 0.100f, 0.004f }, { 0.10f, 0.078f, 0.086f, 0.0f } };
           static const Ring F[3] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.46f, 0.092f, 0.098f, 0.004f }, { 0.10f, 0.078f, 0.086f, 0.0f } };
-          if (sm_lod) sm_lathe(F, 3, p->trou); else sm_lathe(R, 5, p->trou); }
+          if (sm_lod == 0) sm_lathe(R, 5, p->trou); else if (sm_lod == 1) sm_lathe(R4, 4, p->trou); else sm_lathe(F, 3, p->trou); }
         sm_lbox(-0.085f, 0.0f, -0.065f, 0.085f, 0.11f, 0.13f, p->boot);
-        if (!sm_lod) sm_lbox(-0.10f, 0.0f, 0.05f, 0.10f, 0.09f, 0.25f, p->boot);
+        if (sm_lod == 0) sm_lbox(-0.10f, 0.0f, 0.05f, 0.10f, 0.09f, 0.25f, p->boot);
         sdl[ty][sm_lod][SMP_LEG] = rec_end();
         rec_begin();
         { static const Ring T[6] = { { 0.86f, 0.175f, 0.112f, 0.0f }, { 0.94f, 0.190f, 0.122f, 0.004f }, { 1.08f, 0.205f, 0.130f, 0.008f }, { 1.26f, 0.238f, 0.140f, 0.006f }, { 1.40f, 0.246f, 0.132f, 0.0f }, { 1.46f, 0.135f, 0.095f, 0.0f } };
           static const Ring T2[4] = { { 0.86f, 0.175f, 0.112f, 0.0f }, { 1.02f, 0.205f, 0.130f, 0.008f }, { 1.26f, 0.236f, 0.140f, 0.006f }, { 1.44f, 0.150f, 0.100f, 0.0f } };
-          if (sm_lod) sm_lathe(T2, 4, p->tunic); else sm_lathe(T, 6, p->tunic);
+          static const Ring T3[3] = { { 0.86f, 0.175f, 0.112f, 0.0f }, { 1.04f, 0.205f, 0.130f, 0.008f }, { 1.44f, 0.150f, 0.100f, 0.0f } };
+          if (sm_lod == 0) sm_lathe(T, 6, p->tunic); else if (sm_lod == 1) sm_lathe(T2, 4, p->tunic); else sm_lathe(T3, 3, p->tunic);
           static const Ring B[2] = { { 0.90f, 0.196f, 0.128f, 0.002f }, { 0.97f, 0.196f, 0.128f, 0.002f } };
-          if (!sm_lod) sm_lathe(B, 2, p->web); }
+          if (sm_lod == 0) sm_lathe(B, 2, p->web); }
         { static const Ring RUA[3] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.24f, 0.070f, 0.074f, 0.0f }, { 1.06f, 0.060f, 0.064f, 0.0f } };
           static const Ring RUA2[2] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.06f, 0.060f, 0.064f, 0.0f } };
-          if (sm_lod) sm_lathe_at(RUA2, 2, p->tunic, 0.255f, 0.0f); else sm_lathe_at(RUA, 3, p->tunic, 0.255f, 0.0f); }
+          if (sm_lod == 0) sm_lathe_at(RUA, 3, p->tunic, 0.255f, 0.0f); else sm_lathe_at(RUA2, 2, p->tunic, 0.255f, 0.0f); }
         { static const Ring LUA[3] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.24f, 0.070f, 0.074f, 0.0f }, { 1.10f, 0.060f, 0.064f, 0.0f } };
           static const Ring LUA2[2] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.10f, 0.060f, 0.064f, 0.0f } };
-          if (sm_lod) sm_lathe_at(LUA2, 2, p->tunic, -0.255f, 0.0f); else sm_lathe_at(LUA, 3, p->tunic, -0.255f, 0.0f); }
+          if (sm_lod == 0) sm_lathe_at(LUA, 3, p->tunic, -0.255f, 0.0f); else sm_lathe_at(LUA2, 2, p->tunic, -0.255f, 0.0f); }
         sm_lbox(-0.030f, 1.075f, 0.10f, 0.030f, 1.145f, 0.94f, p->steel);
         sm_lbox(-0.040f, 1.045f, -0.10f, 0.040f, 1.150f, 0.30f, p->wood);
-        if (!sm_lod) {
+        if (sm_lod == 0) {
             sm_lbox(-0.17f, 1.02f, 0.125f, -0.03f, 1.17f, 0.185f, p->web);
             sm_lbox(0.03f, 1.02f, 0.125f, 0.17f, 1.17f, 0.185f, p->web);
             sm_lbox(-0.17f, 1.04f, -0.23f, 0.17f, 1.31f, -0.115f, p->pack);
@@ -1992,10 +1959,14 @@ static void build_soldier_dl(void)
             sm_lbox(-0.025f, 1.160f, 0.30f, 0.025f, 1.215f, 0.62f, p->steel);
             sm_lbox(0.015f, 1.035f, 0.18f, 0.085f, 1.140f, 0.28f, p->skin);
             sm_lbox(-0.085f, 1.045f, 0.42f, -0.010f, 1.130f, 0.54f, p->skin);
+        } else if (sm_lod == 1) {                              // mid LOD keeps pack, fore-end hand and forward hand for a full silhouette
+            sm_lbox(-0.17f, 1.04f, -0.23f, 0.17f, 1.31f, -0.115f, p->pack);
+            sm_lbox(-0.085f, 1.045f, 0.42f, -0.010f, 1.130f, 0.54f, p->skin);
+            sm_lbox(0.015f, 1.035f, 0.18f, 0.085f, 1.140f, 0.28f, p->skin);
         }
         sdl[ty][sm_lod][SMP_TORSO] = rec_end();
         rec_begin();
-        if (!sm_lod) { static const Ring NK[2] = { { 1.42f, 0.060f, 0.058f, 0.01f }, { 1.52f, 0.055f, 0.054f, 0.012f } };
+        if (sm_lod == 0) { static const Ring NK[2] = { { 1.42f, 0.060f, 0.058f, 0.01f }, { 1.52f, 0.055f, 0.054f, 0.012f } };
           sm_lathe(NK, 2, p->skin); }
         sm_head(1.50f, p->afr ? faceTexAf : faceTex);
         { static const Ring BR[4] = { { 1.735f, 0.112f, 0.114f, 0.006f }, { 1.715f, 0.235f, 0.250f, 0.018f }, { 1.700f, 0.300f, 0.315f, 0.024f }, { 1.718f, 0.130f, 0.132f, 0.008f } };
@@ -2004,15 +1975,14 @@ static void build_soldier_dl(void)
           static const Ring CR2[2] = { { 1.715f, 0.132f, 0.134f, 0.008f }, { 1.830f, 0.070f, 0.072f, -0.005f } };
           static const Ring CP[3] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.765f, 0.150f, 0.155f, 0.006f }, { 1.835f, 0.105f, 0.110f, 0.0f } };
           static const Ring CP2[2] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.830f, 0.115f, 0.120f, 0.0f } };
-          if (p->cap) { if (sm_lod) sm_lathe(CP2, 2, p->hat); else { sm_lathe(CP, 3, p->hat); sm_lbox(-0.095f, 1.700f, 0.105f, 0.095f, 1.725f, 0.235f, p->hat); } }
-          else if (sm_lod) { sm_lathe(BR2, 2, p->hat); sm_lathe(CR2, 2, p->hat); } else { sm_lathe(BR, 4, p->hat); sm_lathe(CR, 3, p->hat); } }
+          if (p->cap) { if (sm_lod == 0) { sm_lathe(CP, 3, p->hat); sm_lbox(-0.095f, 1.700f, 0.105f, 0.095f, 1.725f, 0.235f, p->hat); } else sm_lathe(CP2, 2, p->hat); }
+          else if (sm_lod == 0) { sm_lathe(BR, 4, p->hat); sm_lathe(CR, 3, p->hat); } else { sm_lathe(BR2, 2, p->hat); sm_lathe(CR2, 2, p->hat); } }
         sdl[ty][sm_lod][SMP_HEAD] = rec_end();
     }
     rec_pool(rhod_pool, RHOD_POOL_W);
 }
 // ---- low-poly scenery models (acacia, round hut, tent, kopje rock, watchtower, truck, bush). Built once at boot as GPU
 // display lists with hardware normals, the two lights and 128x128 tile textures; a frame only places each instance.
-static const u32 *mdl_dl[7];
 static void rv3(float x, float y, float z) { RV(floattov16(x * SC), floattov16(y * SC), floattov16(z * SC)); }
 static void rn3(float x, float y, float z) { RNM(x, y, z); }
 static void mdl_mat(u16 c) { mat_col(shade(c | BIT(15), 18)); }
@@ -2078,6 +2048,176 @@ static void mdl_box(float x0, float y0, float z0, float x1, float y1, float z1, 
     mdl_quad(x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1, col, -1, 0, 0);
     mdl_quad(x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0, col, 1, 0, 0);
     mdl_quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, col, 0, -1, 0);
+}
+static void mdl_boxm(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)   // box with any corner order
+{
+    float t; if (x0 > x1) { t = x0; x0 = x1; x1 = t; } if (y0 > y1) { t = y0; y0 = y1; y1 = t; } if (z0 > z1) { t = z0; z0 = z1; z1 = t; }
+    mdl_box(x0, y0, z0, x1, y1, z1, col);
+}
+static void mdl_wheel(float x, float y, float z, float sx, float r, float w, u16 ty, u16 hub)
+{
+    mdl_tube(x - sx * w * 0.5f, y, z, x + sx * w * 0.5f, y, z, r, r, 9, ty);
+    mdl_tube(x + sx * w * 0.5f, y, z, x + sx * (w * 0.5f + 0.05f), y, z, r * 0.44f, r * 0.38f, 7, hub);
+}
+// 7 Land Rover (forward +z): chassis, bonnet with grille and lights, wings, cab with glass, canvas tilt, spare wheel, 4 wheels, bumper, whip aerial
+static void mdl_rover(void)
+{
+    u16 ol = RGB15(13, 17, 10), ol2 = RGB15(8, 11, 7), cnv = RGB15(20, 19, 14), gl = RGB15(4, 7, 10), ty = RGB15(5, 5, 5), st = RGB15(15, 16, 17), lt = RGB15(31, 29, 21), rd = RGB15(24, 6, 4);
+    mdl_boxm(-0.80f, 0.46f, -2.05f, 0.80f, 0.78f, 2.10f, ol2);
+    mdl_boxm(-0.76f, 0.78f, 1.15f, 0.76f, 1.10f, 2.18f, ol);
+    mdl_boxm(-0.70f, 1.10f, 1.50f, 0.70f, 1.14f, 2.14f, ol2);
+    mdl_quad(-0.52f, 0.82f, 2.185f, 0.52f, 0.82f, 2.185f, 0.52f, 1.07f, 2.185f, -0.52f, 1.07f, 2.185f, ty, 0, 0, 1);
+    for (int s = -1; s <= 1; s += 2) {
+        mdl_tube(s * 0.58f, 0.97f, 2.16f, s * 0.58f, 0.97f, 2.23f, 0.115f, 0.115f, 8, lt);
+        mdl_tube(s * 0.58f, 0.97f, 2.22f, s * 0.58f, 0.97f, 2.25f, 0.06f, 0.055f, 7, RGB15(31, 31, 31));
+        mdl_boxm(s * 0.74f, 0.94f, 1.00f, s * 0.98f, 1.12f, 2.08f, ol);
+        mdl_boxm(s * 0.64f, 0.92f, -2.16f, s * 0.80f, 1.04f, -2.08f, rd);
+    }
+    mdl_boxm(-0.93f, 0.58f, 2.18f, 0.93f, 0.72f, 2.30f, st);
+    mdl_boxm(-0.80f, 0.78f, 0.22f, 0.80f, 1.58f, 1.15f, ol);
+    mdl_quad(-0.72f, 1.14f, 1.155f, 0.72f, 1.14f, 1.155f, 0.72f, 1.54f, 1.155f, -0.72f, 1.54f, 1.155f, gl, 0, 0, 1);
+    for (int s = -1; s <= 1; s += 2) mdl_quad(s * 0.806f, 1.14f, 0.98f, s * 0.806f, 1.14f, 0.32f, s * 0.806f, 1.52f, 0.32f, s * 0.806f, 1.52f, 0.98f, gl, s, 0, 0);
+    mdl_boxm(-0.82f, 1.56f, -2.00f, 0.82f, 1.88f, 0.30f, cnv);
+    for (int k = 0; k < 4; k++) { float hz = -1.8f + k * 0.7f; mdl_tube(-0.84f, 1.87f, hz, 0.84f, 1.87f, hz, 0.05f, 0.05f, 5, shade(cnv, 24)); }
+    mdl_boxm(-0.82f, 0.78f, -2.12f, 0.82f, 1.56f, -2.00f, ol);
+    mdl_tube(-0.05f, 1.16f, -2.10f, -0.05f, 1.16f, -2.27f, 0.34f, 0.34f, 9, ty);
+    mdl_tube(-0.05f, 1.16f, -2.26f, -0.05f, 1.16f, -2.31f, 0.15f, 0.14f, 7, st);
+    mdl_boxm(-0.90f, 0.54f, -2.26f, 0.90f, 0.68f, -2.12f, st);
+    for (int sz = -1; sz <= 1; sz += 2) for (int s = -1; s <= 1; s += 2) {
+        float wz = sz * 1.42f; mdl_wheel(s * 0.78f, 0.38f, wz, s, 0.38f, 0.26f, ty, st);
+        mdl_boxm(s * 0.72f, 0.72f, wz - 0.52f, s * 1.03f, 0.94f, wz + 0.52f, ol2);
+    }
+    mdl_tube(-0.78f, 1.10f, 1.20f, -0.88f, 2.55f, 0.75f, 0.018f, 0.012f, 4, ty);
+}
+// 8 Alouette III (forward +z): skids, lathed fuselage, glazed canopy and nose, engine cowling, tail boom, fin, stabiliser, mast
+static void mdl_heli(void)
+{
+    u16 ol = RGB15(13, 17, 10), ol2 = RGB15(8, 11, 7), gl = RGB15(4, 9, 14), dk = RGB15(5, 6, 5), st = RGB15(14, 15, 16);
+    for (int s = -1; s <= 1; s += 2) { float x = s * 0.68f;
+        mdl_tube(x, 0.08f, -1.25f, x, 0.08f, 1.05f, 0.065f, 0.065f, 6, dk);
+        mdl_tube(x, 0.08f, 1.05f, x, 0.32f, 1.70f, 0.065f, 0.05f, 6, dk);
+        mdl_tube(x, 0.08f, -0.55f, s * 0.40f, 0.72f, -0.55f, 0.045f, 0.045f, 5, dk);
+        mdl_tube(x, 0.08f, 0.55f, s * 0.40f, 0.72f, 0.55f, 0.045f, 0.045f, 5, dk);
+    }
+    mdl_tube(0, 1.22f, -1.35f, 0, 1.25f, -0.35f, 0.32f, 0.62f, 10, ol2);
+    mdl_tube(0, 1.25f, -0.35f, 0, 1.22f, 0.92f, 0.62f, 0.66f, 10, ol);
+    mdl_tube(0, 1.56f, 0.05f, 0, 1.45f, 1.15f, 0.42f, 0.46f, 8, gl);
+    mdl_tube(0, 1.20f, 0.92f, 0, 1.04f, 1.92f, 0.62f, 0.22f, 10, gl);
+    mdl_tube(0, 1.04f, 1.92f, 0, 1.02f, 2.03f, 0.14f, 0.06f, 6, ol2);
+    mdl_tube(0, 1.86f, -1.15f, 0, 1.86f, 0.15f, 0.30f, 0.34f, 8, ol2);
+    mdl_tube(0, 1.30f, -1.35f, 0, 1.44f, -4.55f, 0.26f, 0.09f, 7, ol);
+    mdl_boxm(-0.045f, 1.32f, -4.92f, 0.045f, 1.98f, -4.20f, ol2);
+    mdl_boxm(-0.62f, 1.52f, -4.64f, 0.62f, 1.58f, -4.40f, ol2);
+    mdl_tube(0, 1.95f, 0.05f, 0, 2.14f, 0.05f, 0.10f, 0.07f, 6, st);
+    mdl_tube(0, 2.00f, 0.05f, 0, 2.12f, 0.05f, 0.17f, 0.17f, 8, dk);
+}
+// 9 rotor: three blades centred on the hub (spun by the matrix at draw time)
+static void mdl_rotor(void)
+{
+    u16 dk = RGB15(6, 7, 6), tip = RGB15(25, 22, 9);
+    for (int k = 0; k < 3; k++) { float a = k * 2.094395f, ca = cosf(a), sa = sinf(a), qx = -sa, qz = ca;
+        float ax = ca * 0.32f, az = sa * 0.32f, bx = ca * 5.15f, bz = sa * 5.15f, cx = ca * 5.45f, cz = sa * 5.45f, w = 0.10f;
+        mdl_quad(ax - qx * w, 0.0f, az - qz * w, ax + qx * w, 0.0f, az + qz * w, bx + qx * w, 0.0f, bz + qz * w, bx - qx * w, 0.0f, bz - qz * w, dk, 0, 1, 0);
+        mdl_quad(bx - qx * w, 0.0f, bz - qz * w, bx + qx * w, 0.0f, bz + qz * w, cx + qx * w, 0.0f, cz + qz * w, cx - qx * w, 0.0f, cz - qz * w, tip, 0, 1, 0);
+    }
+}
+// 10 river boat (forward +z): planked V hull with flared bow and gunwale rails, thwarts, cargo, outboard motor
+static void mdl_boat(void)
+{
+    u16 hd = RGB15(8, 13, 10), hd2 = RGB15(12, 18, 13), rl = RGB15(13, 16, 12), dk = RGB15(4, 5, 5), st = RGB15(14, 15, 16);
+    for (int s = -1; s <= 1; s += 2) {
+        mdl_quad(s * 0.46f, 0.06f, -1.95f, s * 0.46f, 0.06f, 1.50f, s * 0.76f, 0.58f, 1.50f, s * 0.76f, 0.58f, -1.95f, hd, s * 0.9f, 0.4f, 0);
+        mdl_tri(s * 0.46f, 0.06f, 1.50f, 0, 0.36f, 2.62f, s * 0.76f, 0.58f, 1.50f, hd, s * 0.55f, 0.3f, 0.75f);
+        mdl_tube(s * 0.76f, 0.60f, -1.95f, s * 0.76f, 0.60f, 1.50f, 0.062f, 0.062f, 5, hd2);
+        mdl_tube(s * 0.76f, 0.60f, 1.50f, 0, 0.58f, 2.55f, 0.062f, 0.045f, 5, hd2);
+        mdl_tube(s * 0.79f, 0.57f, -1.90f, s * 0.79f, 0.57f, 1.45f, 0.035f, 0.035f, 4, shade(hd2, 26));
+    }
+    mdl_quad(-0.46f, 0.05f, -1.95f, 0.46f, 0.05f, -1.95f, 0.46f, 0.05f, 1.50f, -0.46f, 0.05f, 1.50f, hd2, 0, -1, 0);
+    mdl_tri(-0.46f, 0.05f, 1.50f, 0.46f, 0.05f, 1.50f, 0, 0.35f, 2.62f, hd2, 0, -0.5f, 0.86f);
+    mdl_tri(-0.46f, 0.06f, -1.95f, 0, 0.05f, -2.05f, 0.46f, 0.06f, -1.95f, hd, 0, 0, -1);
+    mdl_boxm(-0.76f, 0.06f, -2.10f, 0.76f, 0.58f, -1.95f, hd);
+    for (int k = 0; k < 3; k++) mdl_boxm(-0.68f, 0.38f, -1.45f + k * 1.05f, 0.68f, 0.43f, -1.12f + k * 1.05f, rl);
+    mdl_tube(0.24f, 0.42f, 0.42f, 0.24f, 0.86f, 0.42f, 0.21f, 0.21f, 8, RGB15(8, 16, 27));
+    mdl_boxm(-0.56f, 0.42f, 0.62f, -0.16f, 0.70f, 1.10f, RGB15(14, 12, 7));
+    mdl_boxm(-0.16f, 0.54f, -2.44f, 0.16f, 1.00f, -2.06f, dk);
+    mdl_tube(0, 0.58f, -2.30f, 0, 0.02f, -2.36f, 0.045f, 0.04f, 5, st);
+    mdl_tube(0, 0.10f, -2.42f, 0, 0.10f, -2.50f, 0.14f, 0.05f, 6, st);
+    mdl_tube(-0.58f, 0.42f, -1.75f, 0.58f, 0.42f, -1.75f, 0.02f, 0.02f, 4, rl);
+}
+// 11 horse body with saddle and kit, 12 one leg pivoting at the shoulder for a four-leg gallop cycle
+static void mdl_horse(void)
+{
+    u16 hc = RGB15(14, 9, 5), hd = RGB15(6, 4, 2), bla = RGB15(13, 12, 7), sad = RGB15(17, 11, 6);
+    mdl_tube(0, 1.16f, -0.80f, 0, 1.18f, -0.55f, 0.34f, 0.36f, 8, hc);
+    mdl_tube(0, 1.18f, -0.55f, 0, 1.17f, 0.62f, 0.36f, 0.34f, 8, hc);
+    mdl_tube(0, 1.15f, 0.62f, 0, 1.22f, 0.98f, 0.34f, 0.25f, 8, hc);
+    mdl_tube(0, 1.30f, 0.88f, 0, 1.74f, 1.40f, 0.21f, 0.13f, 7, hc);
+    mdl_tube(0, 1.74f, 1.40f, 0, 1.62f, 1.92f, 0.14f, 0.075f, 7, hd);
+    mdl_tube(0, 1.62f, 1.92f, 0, 1.58f, 2.02f, 0.075f, 0.06f, 6, RGB15(4, 3, 2));
+    for (int s = -1; s <= 1; s += 2) mdl_tube(s * 0.07f, 1.82f, 1.38f, s * 0.10f, 1.97f, 1.33f, 0.03f, 0.012f, 4, hd);
+    mdl_tube(0, 1.84f, 1.06f, 0, 1.90f, 1.44f, 0.055f, 0.04f, 5, hd);
+    mdl_tube(0, 1.36f, -0.86f, 0, 0.60f, -1.12f, 0.06f, 0.03f, 5, hd);
+    mdl_boxm(-0.36f, 1.38f, -0.38f, 0.36f, 1.47f, 0.36f, bla);
+    mdl_boxm(-0.25f, 1.47f, -0.14f, 0.25f, 1.57f, 0.22f, sad);
+    for (int s = -1; s <= 1; s += 2) mdl_tube(s * 0.37f, 1.42f, 0.02f, s * 0.43f, 1.04f, 0.02f, 0.025f, 0.025f, 4, sad);
+    mdl_boxm(-0.30f, 1.32f, -0.72f, 0.30f, 1.55f, -0.42f, RGB15(12, 11, 7));
+}
+static void mdl_leg(void)
+{
+    mdl_tube(0, 0, 0, 0, -0.50f, 0, 0.105f, 0.070f, 6, RGB15(13, 8, 4));
+    mdl_tube(0, -0.50f, 0, 0, -0.96f, 0, 0.070f, 0.050f, 6, RGB15(6, 4, 2));
+    mdl_tube(0, -0.96f, 0, 0, -1.05f, 0, 0.075f, 0.072f, 6, RGB15(5, 4, 3));
+}
+// 13 wagon: frame, planked body with ribs, curved canvas roof, bogies, buffers
+static void mdl_wagon(void)
+{
+    u16 fr = RGB15(6, 7, 7), bd = RGB15(10, 12, 9), rf = RGB15(7, 9, 8), dk = RGB15(4, 5, 5), st = RGB15(12, 13, 14);
+    mdl_boxm(-1.15f, 0.12f, -2.70f, 1.15f, 0.34f, 2.70f, fr);
+    mdl_boxm(-1.12f, 0.34f, -2.55f, 1.12f, 1.70f, 2.55f, bd);
+    for (int k = 0; k < 6; k++) { float z = -2.25f + k * 0.9f; mdl_boxm(-1.16f, 0.36f, z - 0.06f, 1.16f, 1.68f, z + 0.06f, shade(bd, 24)); }
+    mdl_tube(0, 1.78f, -2.58f, 0, 1.78f, 2.58f, 0.74f, 0.74f, 10, rf);
+    for (int k = 0; k < 4; k++) { float z = -1.95f + k * 1.3f; mdl_tube(0, 1.78f, z - 0.04f, 0, 1.78f, z + 0.04f, 0.77f, 0.77f, 10, shade(rf, 24)); }
+    mdl_boxm(-1.14f, 0.40f, -2.60f, -1.09f, 1.66f, -0.10f, shade(bd, 26));
+    mdl_boxm(1.09f, 0.40f, 0.10f, 1.14f, 1.66f, 2.60f, shade(bd, 26));
+    for (int b = -1; b <= 1; b += 2) for (int s = -1; s <= 1; s += 2) for (int w = -1; w <= 1; w += 2) mdl_wheel(s * 0.86f, 0.36f, b * 1.78f + w * 0.42f, s, 0.36f, 0.16f, dk, st);
+    for (int s = -1; s <= 1; s += 2) { mdl_tube(s * 0.72f, 0.62f, 2.68f, s * 0.72f, 0.62f, 2.88f, 0.16f, 0.16f, 8, dk); mdl_tube(s * 0.72f, 0.62f, -2.88f, s * 0.72f, 0.62f, -2.68f, 0.16f, 0.16f, 8, dk); }
+}
+// 14 locomotive (forward +z): frame, lathed boiler with bands, smokebox, chimney, dome, cab with glass, buffer beam, wheels and coupling rods, coal bunker
+static void mdl_loco(void)
+{
+    u16 bk = RGB15(6, 9, 9), bk2 = RGB15(9, 12, 12), dk = RGB15(4, 5, 5), st = RGB15(13, 14, 15), rd = RGB15(22, 7, 4), gl = RGB15(4, 7, 10);
+    mdl_boxm(-1.12f, 0.14f, -2.85f, 1.12f, 0.42f, 2.85f, dk);
+    mdl_tube(0, 1.18f, -0.35f, 0, 1.18f, 2.42f, 0.86f, 0.86f, 12, bk);
+    mdl_tube(0, 1.18f, 2.42f, 0, 1.18f, 2.58f, 0.86f, 0.80f, 12, bk2);
+    mdl_tube(0, 1.18f, 2.56f, 0, 1.18f, 2.66f, 0.34f, 0.30f, 8, dk);
+    for (int k = 0; k < 4; k++) mdl_tube(0, 1.18f, -0.20f + k * 0.68f, 0, 1.18f, -0.04f + k * 0.68f, 0.885f, 0.885f, 12, shade(bk, 24));
+    mdl_tube(0, 1.94f, 1.86f, 0, 2.56f, 1.86f, 0.20f, 0.17f, 8, dk);
+    mdl_tube(0, 2.50f, 1.86f, 0, 2.63f, 1.86f, 0.25f, 0.23f, 8, dk);
+    mdl_tube(0, 1.90f, 0.70f, 0, 2.24f, 0.70f, 0.30f, 0.22f, 8, bk2);
+    mdl_tube(0, 1.95f, 1.25f, 0, 2.15f, 1.25f, 0.09f, 0.07f, 6, st);
+    mdl_boxm(-1.16f, 0.42f, -1.95f, 1.16f, 2.20f, -0.25f, bk2);
+    mdl_boxm(-1.25f, 2.20f, -2.06f, 1.25f, 2.35f, -0.18f, dk);
+    for (int s = -1; s <= 1; s += 2) mdl_quad(s * 1.166f, 1.45f, -1.70f, s * 1.166f, 1.45f, -0.55f, s * 1.166f, 1.98f, -0.55f, s * 1.166f, 1.98f, -1.70f, gl, s, 0, 0);
+    mdl_quad(-0.85f, 1.45f, -0.245f, 0.85f, 1.45f, -0.245f, 0.85f, 1.98f, -0.245f, -0.85f, 1.98f, -0.245f, gl, 0, 0, 1);
+    mdl_boxm(-1.05f, 0.42f, 2.62f, 1.05f, 0.86f, 2.76f, rd);
+    for (int s = -1; s <= 1; s += 2) mdl_tube(s * 0.72f, 0.60f, 2.74f, s * 0.72f, 0.60f, 2.95f, 0.17f, 0.17f, 8, dk);
+    for (int w = 0; w < 3; w++) for (int s = -1; s <= 1; s += 2) mdl_wheel(s * 0.88f, 0.46f, 0.35f + w * 0.82f, s, 0.46f, 0.18f, dk, st);
+    for (int s = -1; s <= 1; s += 2) mdl_tube(s * 1.06f, 0.38f, 0.16f, s * 1.06f, 0.38f, 2.02f, 0.045f, 0.045f, 5, st);
+    mdl_boxm(-1.10f, 0.42f, -2.80f, 1.10f, 1.45f, -1.95f, bk);
+    mdl_boxm(-0.95f, 1.45f, -2.70f, 0.95f, 1.64f, -2.00f, RGB15(3, 3, 3));
+}
+// 15 bridge span: deck slab and a steel through-truss on both sides (chords, verticals, zig-zag diagonals, top cross-bracing)
+static void mdl_bridge(void)
+{
+    u16 grd = RGB15(8, 10, 12), grd2 = RGB15(12, 15, 17), dk = RGB15(4, 5, 6);
+    mdl_boxm(-1.85f, 0.0f, -3.0f, 1.85f, 0.30f, 3.0f, grd);
+    for (int s = -1; s <= 1; s += 2) { float x = s * 1.78f;
+        mdl_tube(x, 1.62f, -3.02f, x, 1.62f, 3.02f, 0.11f, 0.11f, 5, grd2);
+        mdl_tube(x, 0.30f, -3.02f, x, 0.30f, 3.02f, 0.12f, 0.12f, 5, grd2);
+        for (int k = -3; k <= 3; k++) mdl_tube(x, 0.30f, k * 1.0f, x, 1.62f, k * 1.0f, 0.075f, 0.075f, 4, grd2);
+        for (int k = -3; k < 3; k++) { float ya = (k & 1) ? 1.62f : 0.30f, yb = (k & 1) ? 0.30f : 1.62f; mdl_tube(x, ya, k * 1.0f, x, yb, (k + 1) * 1.0f, 0.055f, 0.055f, 4, dk); }
+    }
+    for (int k = -3; k <= 3; k += 2) mdl_tube(-1.78f, 1.62f, k * 1.0f, 1.78f, 1.62f, k * 1.0f, 0.07f, 0.07f, 4, grd2);
 }
 static void mdl_leaf(float cx, float cz, float y, float r, float h, int seed)
 {
@@ -2167,18 +2307,39 @@ static void build_models(void)
     mdl_band(0.72f, 0.35f, 0.30f, 0.55f, 0.62f, 0.05f, 6, RGB15(12, 18, 8), -1, 0, 0, 0, 0.1f, 9);
     mdl_band(-0.55f, -0.42f, 0.0f, 0.60f, 0.52f, 0.05f, 6, RGB15(11, 16, 7), -1, 0, 0, 0, 0.15f, 12);
     mdl_dl[6] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_rover(); mdl_dl[VM_ROVER] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_heli(); mdl_dl[VM_HELI] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_rotor(); mdl_dl[VM_ROTOR] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_boat(); mdl_dl[VM_BOAT] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_horse(); mdl_dl[VM_HORSE] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_leg(); mdl_dl[VM_LEG] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_wagon(); mdl_dl[VM_WAGON] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_loco(); mdl_dl[VM_LOCO] = rec_end();
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1); mdl_bridge(); mdl_dl[VM_BRIDGE] = rec_end();
     rec_pool(rhod_pool, RHOD_POOL_W); glBindTexture(0, 0);
 }
 static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
 {
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_ID(1));
+    for (int i = 0; i < nen; i++) {                       // fallen soldiers: the real lit soldier model lying on the ground
+        const En *n = &en[i]; if (n->alive || !n->dt) continue;
+        float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
+        if (d2 > 44.0f * 44.0f) continue; if (d2 > 4.0f && dx * ffx + dz * ffz < -1.2f) continue;
+        int ty = n->type < 4 ? n->type : 2; float sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
+        int lod = d2 < 6.0f * 6.0f ? 0 : 1;
+        glPushMatrix(); glTranslatef(n->x * SC, (n->y + 0.24f) * SC, n->z * SC); glRotateY(180.0f - n->yaw * 57.29578f); glRotateX(-90.0f); glScalef(sc, sc, sc);
+        glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glRotateX(14.0f); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[ty][lod][SMP_LEG]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glRotateX(-10.0f); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[ty][lod][SMP_LEG]); glPopMatrix(1);
+        glCallList(sdl[ty][lod][SMP_TORSO]); glCallList(sdl[ty][lod][SMP_HEAD]);
+        glPopMatrix(1);
+    }
     for (int i = 0; i < nen; i++) {
         const En *n = &en[i]; if (!n->alive) continue;
         float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
-        if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
+        if (d2 > 44.0f * 44.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
         const Et *t = &ET[n->type]; int ty = n->type < 4 ? n->type : 2;
         float sc = t->scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
-        int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+        int lod = d2 < 3.5f * 3.5f ? 0 : d2 < 13.0f * 13.0f ? 1 : 2;
         float yawd = n->yaw * 57.29578f, sw = fast_sinf(n->anim) * 24.0f;
         glPushMatrix();
         glTranslatef(n->x * SC, n->y * SC, n->z * SC);
@@ -2193,9 +2354,9 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
     if (mode == M_RHOD && state == ST_PLAY && rhod_cur == 0) {   // two C Squadron sentries at the landing zone (squad presence like Defiance/CORE openings)
         static const float fgx[2] = { -2.9f, 3.1f }, fgz[2] = { 35.2f, 33.4f }, fgy[2] = { 3.05f, -3.05f };
         for (int k = 0; k < 2; k++) { float x = fgx[k], z = fgz[k], dx = x - px, dz = z - pz, d2 = dx * dx + dz * dz;
-            if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
+            if (d2 > 44.0f * 44.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
             float y = floor_at(x, z, py + 2.0f, 0.4f); if (y < py - 3.0f || y > py + 3.0f) y = py;
-            int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+            int lod = d2 < 3.5f * 3.5f ? 0 : d2 < 13.0f * 13.0f ? 1 : 2;
             glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - fgy[k] * 57.29578f);
             glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
             glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
@@ -2779,6 +2940,8 @@ static void render(void)
               glPushMatrix(); glTranslatef(x * SC, 0.0f, z * SC); glRotateY(pp[i * 8 + 1] * 360.0f / 256.0f); glScalef(s, s, s);
               glCallList(mdl_dl[t]); glPopMatrix(1);
           } }
+        for (int r = 0; r < rail_n; r++) { float dx = rl_x[r] - px, dz = rl_z[r] - pz; if (dx * dx + dz * dz > 95 * 95) continue; rail_draw(r); }
+        for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 80 * 80) continue; veh_draw(v); }
         glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glColor(RGB15(31, 31, 31) | BIT(15));
         for (int c = 0; c < 16; c++) { if (!dl_rchunk[c]) continue; float dx = dl_rx[c] - px, dz = dl_rz[c] - pz; if (dx * dx + dz * dz > 48.0f * 48.0f) continue; glCallList(dl_rchunk[c]); }
     }
@@ -2819,12 +2982,10 @@ static void render(void)
     }
     glBindTexture(0, 0);   // untextured figures, gun and HUD quads (disable would drop the world textures on this driver)
     glBegin(GL_QUADS);
-    if (mode == M_RHOD) for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (n->alive || !n->dt) continue; float ddx = n->x - px, ddz = n->z - pz; if (ddx * ddx + ddz * ddz > 60 * 60) continue; corpse(n); }
     if (mode != M_RHOD) for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 65 * 65) continue; if (dx * fx + dz * fz < -3) continue; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : n->st ? 0.9f : 0.0f); }
     for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float ddx = k->x - px, ddz = k->z - pz; if (ddx * ddx + ddz * ddz > 28.0f * 28.0f || ddx * fx + ddz * fz < -1.5f) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
     for (int i = 0; i < ne0; i++) if (E0[i].type == 8) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
     if (tp) person(px, py, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0);
-    if (mode == M_RHOD) { for (int r = 0; r < rail_n; r++) { float dx = rl_x[r] - px, dz = rl_z[r] - pz; if (dx * dx + dz * dz > 95 * 95) continue; rail_draw(r); } for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 80 * 80) continue; veh_draw(v); } }
     if (mode != M_SAND && (H->ex || H->ez)) { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
     if (mode == M_RHOD) for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) { float k = rhod_hitk[e] / 9.0f, rr = rhod_hitc[e] ? 0.06f + 0.07f * (1 - k) : 0.10f + 0.26f * (1 - k), hh = rhod_hitc[e] ? rr : 0.16f + 0.36f * (1 - k);
         u16 pc = rhod_hitc[e] ? RGB15(31, 28, 12) | BIT(15) : RGB15(23, 17, 11) | BIT(15); float x = rhod_hitx[e], y = rhod_hity[e] + hh * 0.5f, z = rhod_hitz[e]; float xl = x - cy * rr, zl = z - sy * rr, xr = x + cy * rr, zr = z + sy * rr;

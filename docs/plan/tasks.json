@@ -4810,6 +4810,18 @@
       "notes": "Done. main.c: new 256x64 4bpp top-screen font atlas built from the 5x7 HUD font at 2x (10x14 glyphs, 16 px cells), top_text now takes top-left screen pixels with top_w/top_fit/top_text_c/top_px; new translucent top_card plus top_tutorial (FIELD NOTE 1/2 tag, step pips, headline, hint line) and top_objective (OBJECTIVE tag, one progress pip per objective, fitted single line up to 226 px); title plate and ST_INTRO letterbox captions use the same fitted 2x font. Mission-1 tutorial advances on walking or strafing (step 1 -> 2), on aiming/firing/touch (done), and hides after 1800 play frames. Bottom objective bar: text at x=10, counter ends at x=250 so 33 chars fit (full OP NEUTRON objective shown), longer custom text drops the range instead of clipping, lowercase is upper-cased. Emulator (DeSmuME): frames 900 title plate, 1230 letterbox caption, 1500 end card, 2320 FIELD NOTE 1/2, 2420 FIELD NOTE 2/2 after walking, 2950 OBJECTIVE card after firing; full objective on both screens. Campaign ROM 1,422,960 B, md5 03d4964e2e221365d52cc9b1ecd8e019, both copies equal, block 1,011,840 of 1,048,576 B, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware, full playthrough, other 14 missions, touch on hardware, sound. Still open: enemy and vehicle models, terrain detail."
     },
     {
+      "id": "WP-7.203",
+      "area": "Battle for Rhodesia: enemy soldiers and vehicles read as lit mesh models at distance",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Enemy soldiers far away and vehicles or railway stock looked like boxes or flat billboards next to the 3D scenery props.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c: soldier lists now 3 LODs per type (sdl[5][3][SMP_N]): near 8-sided lathe/9-sided head, mid 6-sided with 4 torso rings, 3 head rings, pack and hands, far 3-sided lathe/4-sided head; enemy and sentry draw range 26 m -> 44 m. Fallen soldiers drawn from the lit soldier lists on the ground (lod 0 within 6 m); corpse box call removed. Vehicles and railway stock: mdl_dl[16], slots 7..15 (rover, heli, rotor, boat, horse, leg, wagon, loco, bridge) recorded at boot in build_models; veh_draw and rail_draw draw the display lists (Land Rover, Alouette III with spinning rotor, river boat, horse with swinging legs and mounted trooper, wagon, locomotive, truss bridge); track sleepers and rails stay quads; called from the lit props block. Pools SD_POOL_W 44000, MDL_POOL_W 52000. Emulator: OP URIC spawn Land Rover and turned view of mounted horse; OP NEUTRON distant enemies as full figures and lit SAS sentries; OP HEAVY loco and wagons on the track; OP SHOVEL truss bridge; forced-corpse test ROM shows lying bodies. Campaign ROM 1,427,056 B, md5 9f556720eebf9cb98a5c2c77b034b440, block 1,011,840 of 1,048,576 B, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware, full playthrough, all 15 missions, touch on hardware, sound. Still open: terrain and horizon detail; enemy types share one silhouette family."
+    },
+    {
       "id": "MS-9",
       "phase": 8,
       "title": "Memphis Sigil: North Memphis phonk sound pass - 808 cowbell hooks, hat rolls, 808 slides, tape grit, 16-bar tracks and a phonk starter project in the Crypt Studio",

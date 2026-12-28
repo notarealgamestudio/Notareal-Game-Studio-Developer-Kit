@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - title screen cartoon figure and code cleanup
+
+- **What was done:** added a blue-and-white cartoon figure of Mr. Domino to the title screen (drawn with rects as a simple sprite), drawn to the right side of the logo. Removed the remaining "fan sequel" wording from the source comment. Rebuilt the PSX disc image and zip.
+- **Files changed:** games_source/mr_domino_2_psx/src/main.c, downloads/private_real_build/mr_domino_2.zip.
+- **Done:** host test 426 pass, 0 fail; PSX disc rebuilt 94,780,896 bytes; zip 32 MB.
+- **Not finished:** deeper art changes (store-like floor textures, 3D trick switches, completion action beyond the flash) still need work; not verified on real hardware.
+- **Commands and results:** node ds/tests/test_domino2.js -> 426 pass, 0 fail; cmake build -> ISO 94780896 bytes.
+- **Verified on:** host test only; PSX build not run in emulator here.
+
 ## 2026-12-28 - Freebuff - detailed per-level notes for all 6 original stages
 
 - **What was done:** expanded docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md with detailed per-level notes for all 6 original stages (Phat Tony's Casino, Shop 'til You Drop, Grandpa's In The House, Tripping in the Park, Fun Park Massive, No One Can Stop Mr. Domino). Each level now has trick counts, chain sequences, trick effects, obstacles, intruders, domino counts, and scoring routes from the Artdink walkthrough, speedrun.com route guide, TV Tropes, Super Adventures, and long play references.

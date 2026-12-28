@@ -1,4 +1,4 @@
-/* NO ONE CAN STOP MR. DOMINO 2 - fan sequel (owner's personal project, NOTAREAL Game Studio).
+/* NO ONE CAN STOP MR. DOMINO 2 - (owner's personal project, NOTAREAL Game Studio).
  * PlayStation (PSn00bSDK).  Uses the original game's models/animation/textures ripped from the
  * owner's own disc by tools/export_assets.py (never committed).  World: 1 unit ~ 1 original unit,
  * Y up, 4096 = 1.0 / 360 deg.  Every stage has its own floor slab with kerbs, scenery, trick gadgets,
@@ -1277,6 +1277,36 @@ static void front_logo(void) {
     logo_tile(246, 18, 56, 66, 0);
     rect(246, 90, 56, 3, 16, 12, 30);
 }
+/* a simple blue-and-white cartoon figure of Mr. Domino for the title screen, drawn with rects */
+static void title_cartoon(int cx, int cy) {
+    /* head: blue circle (approximated with rects) */
+    rect(cx - 18, cy - 46, 36, 30, 60, 120, 220);
+    rect(cx - 22, cy - 40, 44, 20, 60, 120, 220);
+    rect(cx - 24, cy - 34, 48, 14, 60, 120, 220);
+    /* eyes: white */
+    rect(cx - 14, cy - 38, 10, 10, 250, 248, 240);
+    rect(cx + 4, cy - 38, 10, 10, 250, 248, 240);
+    /* pupils: black */
+    rect(cx - 11, cy - 36, 4, 6, 20, 20, 30);
+    rect(cx + 7, cy - 36, 4, 6, 20, 20, 30);
+    /* mouth: smile */
+    rect(cx - 8, cy - 24, 16, 3, 250, 248, 240);
+    /* body: white suit */
+    rect(cx - 16, cy - 14, 32, 40, 246, 244, 236);
+    rect(cx - 20, cy - 6, 40, 28, 246, 244, 236);
+    /* arms: blue */
+    rect(cx - 34, cy - 10, 18, 8, 60, 120, 220);
+    rect(cx + 16, cy - 10, 18, 8, 60, 120, 220);
+    /* legs: blue */
+    rect(cx - 14, cy + 26, 10, 24, 60, 120, 220);
+    rect(cx + 4, cy + 26, 10, 24, 60, 120, 220);
+    /* feet: white */
+    rect(cx - 18, cy + 48, 16, 6, 246, 244, 236);
+    rect(cx + 2, cy + 48, 16, 6, 246, 244, 236);
+    /* domino badge on chest */
+    rect(cx - 8, cy - 4, 16, 20, 20, 16, 40);
+    rect(cx - 6, cy - 2, 12, 16, 246, 244, 236);
+}
 /* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
 static void logo_tile(int x, int y, int w, int h, int kind) {
     rect(x - 3, y - 3, w + 6, h + 6, 16, 12, 30);
@@ -1863,6 +1893,7 @@ static void hud(void) {
         for (int i = 0; i < 40; i++) bg_tile(i * 8, 180 + ((i & 1) ? 3 : -3), 8, 3, 70, 90, 50);
         bg_flush();
         front_logo();
+        title_cartoon(150, 150);
         if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!!", 255, 80, 60);
         big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
         big_text_c(218, 1, "COPYRIGHT 2026 NOTAREAL GAME STUDIO", 200, 200, 190);

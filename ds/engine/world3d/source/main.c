@@ -229,6 +229,7 @@ static int rhod_sf[12], rhod_q[16], rhod_qh, rhod_qt, rhod_rt, rhod_rwho, rhod_c
 static float rhod_cut_x, rhod_cut_z; static char rhod_rtext[44];
 static int rhod_ads, rhod_melee, rhod_raise, rhod_banner, rhod_recoil, rhod_reload_t; static char rhod_banner_s[16];
 static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this frame (pressed glow in the HUD)
+static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
 // (look mode shares the AIM button: hold it and the D-pad aims, release it and the D-pad moves and strafes)
 static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 200, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
 static int rhod_cm_t, rhod_cm_panel, rhod_arch_i, rhod_qte_t, rhod_qte_stage, rhod_qte_next, rhod_title_t;   // comic-panel briefing, historical archive, quick-time touch moments, frames on the title
@@ -665,6 +666,7 @@ static void step_player(void)
     int anyBtn = td && (kh & KEY_TOUCH) && ((t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 158) || (t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 158));
     if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { float lk = 1.0f - rhod_ads * 0.0035f; yaw += (t.px - lx) * 0.012f * lk; pit -= (t.py - ly) * 0.010f * lk; } lx = t.px; ly = t.py; } } else lx = ly = -1;
     if (mode == M_RHOD) { rhod_pf = btnFire; rhod_pa = btnAim; rhod_pk = tKnife; rhod_pr = tReload; }
+    { static int tutTouchPrev; if (td) { int tt = ((kh & KEY_TOUCH) && t.px > 2 && t.px < 253 && t.py > 2 && t.py < 189) != 0; if (tt && !tutTouchPrev && rhod_cur == 0 && rhod_tut < 2) { rhod_tut++; sfx_blip(1000, 0); } tutTouchPrev = tt; } else tutTouchPrev = 0; }
     if (mode != M_RHOD) { if (!drv && (kh & KEY_LEFT)) yaw -= 0.045f; if (!drv && (kh & KEY_RIGHT)) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
     if (mode == M_RHOD) { int wa = td && ((kh & rhod_kb[1]) || btnAim) && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
     if (kh & (mode == M_RHOD ? rhod_kb[2] : KEY_X) && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
@@ -895,6 +897,7 @@ static void rhod_setup(int i)
     const RhM *m = rhod_m(i); if (!m) return;
     rhod_cur = i; rhod_obj = 0; rhod_hold = 0; rhod_time = 0; rhod_shots = rhod_hits = rhod_kills = 0; rhod_bonus = 0; rhod_remap = 0;
     rhod_strikes = m->airstrikes; rhod_stealth = (m->flags & 1) != 0; rhod_air_t = 0; rhod_flash = 0; rhod_boom_t = 0; rhod_pause = 0; rhod_pause_sel = 0; rhod_ads = 0; rhod_melee = 0; rhod_recoil = 0; rhod_raise = 20; rhod_banner = 90; rhod_reload_t = 0;
+    rhod_objnew = 0; rhod_tut = i == 0 ? 0 : 2;
     rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0; rhod_art_tex(rhod_art_idx);
     rhod_mission(i);
     px = m->sx / 8.0f; pz = m->sz / 8.0f; yaw = m->syaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; bob = 0; tp = 0; spd = 0; jt = lj = jchain = 0;
@@ -1111,7 +1114,7 @@ static void rhod_update(void)
     if (mode != M_RHOD || state != ST_PLAY) return;
     if (rhod_cut_t > 0) { rhod_cut_t--; rhod_radio_pump(); return; }
     rhod_radio_pump(); if (state != ST_PLAY) return;
-    if (rhod_banner > 0) rhod_banner--; if (rhod_raise > 0) rhod_raise--; if (rhod_recoil > 0) rhod_recoil--;
+    if (rhod_banner > 0) rhod_banner--; if (rhod_raise > 0) rhod_raise--; if (rhod_recoil > 0) rhod_recoil--; if (rhod_objnew > 0 && rhod_rt == 0) rhod_objnew--;
     rhod_qte_t = 0;   // quick-time touch prompts are off for now
     if (reload > rhod_reload_t) rhod_reload_t = reload;
     if (rhod_melee > 0) { if (rhod_melee == 12) { float fxx = sinf(yaw), fzz = -cosf(yaw); int any = 0; for (int i = 0; i < nen; i++) { En *nn = &en[i]; if (!nn->alive) continue; float dx2 = nn->x - px, dz2 = nn->z - pz, d2 = sqrtf(dx2 * dx2 + dz2 * dz2); if (d2 < 2.6f && (dx2 * fxx + dz2 * fzz) / (d2 > 0.01f ? d2 : 1.0f) > 0.25f) { nn->st = 2; if (nn->cd < 20) nn->cd = 20; hurt_enemy(i, 60 + (int)(frand() * 30.0f)); any = 1; } } say(any ? "KNIFE KILL" : "KNIFE"); sfx_blip(1400, 1); } rhod_melee--; }
@@ -1127,7 +1130,7 @@ static void rhod_update(void)
             float pd = sqrtf((px - gx) * (px - gx) + (pz - gz) * (pz - gz)); rhod_blast(gx, gz, 4.0f, 45);
             if (pd < 5.5f) damage_player(pd < 2.0f ? 16 : pd < 3.6f ? 10 : 5); if (rhod_shake < 0.09f) rhod_shake = 0.09f; } }
     if (rhod_air_t > 0 && --rhod_air_t == 0) { rhod_blast(rhod_airx, rhod_airz, 12.0f, 55); say("AIR STRIKE"); rhod_next(); }
-    if (rhod_obj != rhod_obj_prev) { rhod_obj_prev = rhod_obj; rhod_script_trig(1); }
+    if (rhod_obj != rhod_obj_prev) { rhod_obj_prev = rhod_obj; if (rhod_cur == 0) rhod_objnew = 150; rhod_script_trig(1); }
     if (rhod_nobj > 0) rhod_script_trig(2);
     rhod_script_trig(5); if (rhod_kills > 0) rhod_script_trig(6); if (rhod_obj >= rhod_nobj) rhod_script_trig(7);
     if (!rhod_contact) { for (int ci = 0; ci < nen; ci++) if (en[ci].alive && en[ci].st) { rhod_contact = 1; rhod_script_trig(3); for (int wj = 0; wj < nen; wj++) { En *e2 = &en[wj]; if (!e2->alive || e2->st) continue; float ax = e2->x - px, az = e2->z - pz; if (ax * ax + az * az < 28 * 28) e2->st = 1; } break; } }
@@ -1401,6 +1404,7 @@ static void hud_flush_slice(int sl)
     case 6: hud_dma_rows(61, 142, 194, 166); hud_dma_rows(61, 167, 196, 189); hud_dma_rows(197, 167, 255, 192); break;
     }
 }
+static void hbevel(int x, int y, int w, int h, u16 hi, u16 lo) { rect(x + 1, y + 1, w - 2, 1, hi); rect(x + 1, y + 1, 1, h - 2, hi); rect(x + 1, y + h - 2, w - 2, 1, lo); rect(x + w - 2, y + 1, 1, h - 2, lo); }
 static void rhod_hud(void)
 {
     fbp = botb; char b[64], ls[9][31];
@@ -1567,41 +1571,43 @@ static void rhod_hud(void)
       if (hud_slice >= 0) hud_band(0, 0, 255, 18, panel, gridc, metal);
       float dist = 0; if (o) { float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; dist = sqrtf(dx * dx + dz * dz); }
       char cntb[20]; { char *cp = cntb; cp = unum(cp, rhod_obj + 1); *cp++ = '/'; cp = unum(cp, rhod_nobj); *cp++ = ' '; cp = unum(cp, (int)(dist + 0.5f)); *cp++ = 'M'; *cp = 0; } int cw = swidth(cntb);
-      // zone 1: slim objective bar, one small-font line, never clipped or wrapped
-      rect(4, 2, 248, 14, RGB15(2, 5, 3) | BIT(15)); hframe(4, 2, 248, 14, metal); rect(4, 2, 3, 14, gold);
-      { const char *ot = o ? o->text : ""; int mx = (244 - cw - 10) / 4, L = (int)strlen(ot); if (L > mx) L = mx; char ob[64]; int k = 0; for (; k < L && k < 60; k++) ob[k] = ot[k]; while (k > 0 && ob[k - 1] == ' ') k--; ob[k] = 0; sfont(11, 6, ob, wh); }
-      sfont(250 - cw, 6, cntb, gold);
+      // zone 1: slim objective bar, one small-font line, never clipped or wrapped; amber strip while a new objective is announced
+      int isnew = rhod_objnew > 0;
+      rect(4, 2, 248, 14, isnew ? RGB15(20, 14, 4) | BIT(15) : RGB15(2, 5, 3) | BIT(15)); hframe(4, 2, 248, 14, isnew ? gold : metal); rect(4, 2, 3, 14, isnew ? wh : gold);
+      { const char *ot = o ? o->text : ""; int mx = (244 - cw - 10) / 4, L = (int)strlen(ot); if (L > mx) L = mx; char ob[64]; int k = 0; for (; k < L && k < 60; k++) ob[k] = ot[k]; while (k > 0 && ob[k - 1] == ' ') k--; ob[k] = 0; sfont(11, 6, ob, isnew ? gold : wh); }
+      sfont(250 - cw, 6, cntb, isnew ? wh : gold);
     }
     if (hud_slice < 0 || hud_slice == 1) {
       if (hud_slice >= 0) hud_band(0, 19, 255, 36, panel, gridc, metal);
       // zone 2: weapon plates with gun silhouettes; the mission code is printed once, top right
       { int sl[2] = { rhod_w0, rhod_w1 }, ns = rhod_w1 == rhod_w0 ? 1 : 2;
-        for (int s = 0; s < ns; s++) { int w = 78, x = 4 + s * 82, y = 19, on = wsel == sl[s]; rect(x, y, w, 14, on ? RGB15(8, 13, 8) | BIT(15) : dmetal); hframe(x, y, w, 14, on ? bgrn : metal); if (on) rect(x, y, 3, 14, bgrn);
-          gun_icon(x + 7, y + 3, sl[s], on ? bgrn : gr); if (sl[s] < nw) sfont(x + 36, y + 5, W[sl[s]].name, on ? bgrn : gr); } }
+        for (int s = 0; s < ns; s++) { int w = 78, x = 4 + s * 82, y = 19, on = wsel == sl[s]; rect(x, y, w, 14, on ? RGB15(8, 13, 8) | BIT(15) : dmetal); hframe(x, y, w, 14, on ? bgrn : metal); hbevel(x, y, w, 14, on ? RGB15(22, 31, 18) | BIT(15) : RGB15(9, 11, 9) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (on) rect(x, y, 3, 14, bgrn);
+          gun_icon(x + 7, y + 3, sl[s], on ? bgrn : gr); if (sl[s] < nw) sfont(x + 36, y + 5, W[sl[s]].name, on ? bgrn : gr); }
+        for (int s = 0; s < 5; s++) { int sx = 166 + s * 8, on2 = s < ns; rect(sx, 20, 6, 10, on2 ? RGB15(8, 14, 8) | BIT(15) : RGB15(3, 5, 3) | BIT(15)); hframe(sx, 20, 6, 10, on2 ? bgrn : metal); if (on2) { int sel = wsel == sl[s]; rect(sx + 2, 22, 1, 4, sel ? gold : grn); rect(sx + 3, 22, 1, 4, sel ? gold : grn); if (sel) rect(sx + 1, 28, 4, 1, gold); } } }
       if (m) sfont(252 - (int)strlen(m->code) * 4, 24, m->code, gold);
     }
     if (hud_slice < 0 || hud_slice == 2) {
       if (hud_slice >= 0) hud_band(0, 41, 60, 192, panel, gridc, metal);
       // zone 3: big touch buttons with icons and a pressed glow
-      { u16 fb = rhod_pf ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 42, 56, 78, fb); hframe(4, 42, 56, 78, rhod_pf ? bgrn : metal); if (rhod_pf) hframe(5, 43, 54, 76, grn);
+      { u16 fb = rhod_pf ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 42, 56, 78, fb); hframe(4, 42, 56, 78, rhod_pf ? bgrn : metal); hbevel(4, 42, 56, 78, rhod_pf ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (rhod_pf) hframe(5, 43, 54, 76, grn);
         disc(32, 70, 18, rhod_pf ? RGB15(18, 30, 14) | BIT(15) : RGB15(6, 10, 6) | BIT(15)); ringc(32, 70, 18, rhod_pf ? bgrn : grn);
         icon_bullet(32, 66, rhod_pf ? wh : bgrn, rhod_pf ? gold : grn); sfont(24, 104, "FIRE", rhod_pf ? wh : bgrn); }
-      { u16 kb = rhod_pk ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 124, 56, 34, kb); hframe(4, 124, 56, 34, rhod_pk ? bgrn : metal);
+      { u16 kb = rhod_pk ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 124, 56, 34, kb); hframe(4, 124, 56, 34, rhod_pk ? bgrn : metal); hbevel(4, 124, 56, 34, rhod_pk ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
         icon_knife(31, 136, rhod_pk ? wh : wh, rhod_pk ? gold : gr); sfont(20, 149, "KNIFE", rhod_pk ? gold : wh); }
     }
     if (perf_show && state == ST_PLAY) { char pb[40]; sprintf(pb, "FPS %d", perf_fps); sfont(4, 181, pb, gold); }
     if (hud_slice < 0 || hud_slice == 3) {
       if (hud_slice >= 0) hud_band(195, 41, 255, 166, panel, gridc, metal);
-      { u16 ab = rhod_pa ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(196, 42, 56, 56, ab); hframe(196, 42, 56, 56, rhod_pa ? bgrn : metal);
+      { u16 ab = rhod_pa ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(196, 42, 56, 56, ab); hframe(196, 42, 56, 56, rhod_pa ? bgrn : metal); hbevel(196, 42, 56, 56, rhod_pa ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
         icon_cross(224, 62, 11, rhod_pa ? wh : bgrn); sfont(218, 84, "AIM", rhod_pa ? gold : bgrn); }
-      { u16 rb = rhod_pr ? RGB15(14, 25, 11) | BIT(15) : reload > 0 ? RGB15(10, 18, 9) | BIT(15) : dmetal; rect(196, 102, 56, 56, rb); hframe(196, 102, 56, 56, rhod_pr || reload > 0 ? bgrn : metal);
+      { u16 rb = rhod_pr ? RGB15(14, 25, 11) | BIT(15) : reload > 0 ? RGB15(10, 18, 9) | BIT(15) : dmetal; rect(196, 102, 56, 56, rb); hframe(196, 102, 56, 56, rhod_pr || reload > 0 ? bgrn : metal); hbevel(196, 102, 56, 56, rhod_pr || reload > 0 ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
         icon_reload(224, 122, reload > 0 ? bgrn : gr); sfont(210, 140, "RELOAD", reload > 0 ? bgrn : gr); sfont(214, 148, "X/TAP", dim); }
     }
     if (hud_slice < 0 || hud_slice == 4) {
       if (hud_slice >= 0) { hud_band(61, 41, 80, 141, panel, gridc, metal); hud_band(169, 41, 194, 141, panel, gridc, metal); }
       // pipes: HP green / amber / red; ammo amber below a quarter, red when empty
-      { int hr = maxhp ? hp * 100 / maxhp : 0; u16 hc = hr > 50 ? RGB15(10, 28, 8) | BIT(15) : hr > 25 ? gold : red;
-        rect(62, 42, 16, 98, dmetal); hframe(62, 42, 16, 98, metal); sfont(65, 45, "HP", hr > 25 ? grn : red);
+      { int hr = maxhp ? hp * 100 / maxhp : 0; u16 hc = hr > 25 ? RGB15(25, 5, 5) | BIT(15) : RGB15(31, 8, 8) | BIT(15);
+        rect(62, 42, 16, 98, dmetal); hframe(62, 42, 16, 98, metal); hbevel(62, 42, 16, 98, RGB15(10, 12, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); sfont(65, 45, "HP", wh);
         vtube(65, 56, 10, 64, hp, maxhp ? maxhp : 1, hc); *unum(b, hp < 0 ? 0 : hp) = 0; text(63, 124, b, hr > 25 ? wh : red); }
       { int mm = W[wsel].mag ? W[wsel].mag : 1, low = mag[wsel] * 4 < mm, empt = mag[wsel] <= 0; u16 ac = empt ? red : low ? gold : org;
         rect(170, 42, 24, 98, dmetal); hframe(170, 42, 24, 98, metal); sfont(175, 45, "AMMO", low ? gold : org);
@@ -1611,8 +1617,14 @@ static void rhod_hud(void)
     if (hud_slice < 0 || hud_slice == 5) {
       if (hud_slice >= 0) hud_band(81, 41, 168, 141, panel, gridc, metal);
       int alertN = 0; for (int i = 0; i < nen; i++) if (en[i].alive && en[i].st) alertN++;
-      // centre radar (kept)
-      { int cx = 128, cy = 92, rr = 36; float k = rr / 40.0f;
+      // compass strip (Defiance): sliding N/NE/E labels and ticks under a centre marker plus the numeric heading; then the CORE-style green round radar
+      { int hd = ((int)(yaw * 57.29578f) % 360 + 360) % 360; static const char *const cd[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        rect(83, 42, 84, 13, RGB15(3, 5, 3) | BIT(15)); hframe(83, 42, 84, 13, metal); hbevel(83, 42, 84, 13, RGB15(10, 12, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); rect(83, 42, 3, 13, gold);
+        for (int deg = 0; deg < 360; deg += 15) { int dd = deg - hd; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; if (dd < -36 || dd > 36) continue; int tx = 116 + dd * 80 / 100; if (tx < 88 || tx > 146) continue; int major = (deg % 45) == 0; rect(tx, major ? 49 : 50, 1, major ? 4 : 2, major ? bgrn : gr); }
+        for (int k = 0; k < 8; k++) { int dd = k * 45 - hd; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; if (dd < -34 || dd > 34) continue; int tx = 116 + dd * 80 / 100; if (tx < 88 || tx > 146) continue; sfont(tx - ((k & 1) ? 4 : 2), 44, cd[k], k == 0 ? wh : bgrn); }
+        rect(115, 42, 1, 5, gold); rect(114, 42, 3, 1, gold); sprintf(b, "%03d", hd); sfont(148, 46, b, gold);
+      }
+      { int cx = 125, cy = 98, rr = 32; float k = rr / 40.0f;
         disc(cx, cy, rr, RGB15(2, 5, 2) | BIT(15)); ringc(cx, cy, rr, grn); ringc(cx, cy, rr / 2, RGB15(6, 12, 7) | BIT(15));
         rect(cx - rr, cy, rr * 2 + 1, 1, RGB15(5, 10, 6) | BIT(15)); rect(cx, cy - rr, 1, rr * 2 + 1, RGB15(5, 10, 6) | BIT(15));
         float sw = rhod_time * 0.05f; int csi = (int)(cosf(sw) * 4096.0f), sni = (int)(sinf(sw) * 4096.0f); for (int i = 3; i < rr; i += 2) px2(cx + ((csi * i) >> 12), cy + ((sni * i) >> 12), RGB15(10, 22, 10) | BIT(15));
@@ -1621,7 +1633,7 @@ static void rhod_hud(void)
         for (int i = 0; i < npk; i++) if (!pk[i].taken) { float dx = pk[i].x - px, dz = pk[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; rect(cx + (int)(dx * k), cy + (int)(dz * k), 2, 2, pk[i].type == 5 ? bgrn : RGB15(8, 18, 30) | BIT(15)); }
         for (int v = 0; v < veh_n; v++) if (veh_in != v + 1) { float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ox = cx + (int)(dx * k), oz = cy + (int)(dz * k); hframe(ox - 2, oz - 2, 5, 5, RGB15(12, 28, 30) | BIT(15)); }
         for (int i = 0; i < nen; i++) if (en[i].alive) { float dx = en[i].x - px, dz = en[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ex = cx + (int)(dx * k), ez = cy + (int)(dz * k); rect(ex - 1, ez - 1, en[i].st ? 3 : 2, en[i].st ? 3 : 2, en[i].st ? RGB15(31, 7, 7) | BIT(15) : RGB15(18, 6, 6) | BIT(15)); }
-        rect(cx - 1, cy - 1, 3, 3, wh); { int ysi = (int)(sinf(yaw) * 4096.0f), yci = (int)(cosf(yaw) * 4096.0f); for (int i = 1; i < 6; i++) px2(cx + ((ysi * i) >> 12), cy - ((yci * i) >> 12), i > 3 ? RGB15(18, 18, 16) | BIT(15) : wh); } }
+        rect(cx - 2, cy + 1, 5, 1, wh); rect(cx - 1, cy, 3, 1, wh); px2(cx, cy - 1, wh); px2(cx, cy, wh); }
       // under the radar: state indicator (same slice as the radar so the row never flickers) and grenade warning
       { const char *st = rhod_stealth ? (alertN ? "ALERT" : "STEALTH") : (alertN ? "CONTACT" : "CLEAR"); u16 sc2 = alertN ? red : (rhod_stealth ? grn : gr);
         rect(94, 132, 4, 5, sc2); sfont(101, 132, st, sc2); }
@@ -1650,7 +1662,7 @@ static void rhod_hud(void)
         rect(cx - 30, cy + 50, 60, 4, RGB15(6, 8, 6) | BIT(15)); rect(cx - 30, cy + 50, 60 * (rhod_qte_t > 150 ? 150 : rhod_qte_t) / 150, 4, rhod_qte_t > 45 ? gold : red);
     }
     if (rhod_rt > 0) { int nl = rhod_wrapw(rhod_rtext, 28, ls, 2); rect(4, 138, 248, 30, panel); hframe(4, 138, 248, 30, gold); text(8, 141, rhod_who_name[rhod_rwho & 3], gold); for (int i = 0; i < nl; i++) text(12, 150 + i * 9, ls[i], wh); }
-    if (rhod_pause == 0 && rhod_banner > 0 && rhod_banner_s[0]) { int L = (int)strlen(rhod_banner_s), bx = 128 - L * 4 - 6; rect(bx, 38, L * 8 + 12, 14, RGB15(3, 5, 3) | BIT(15)); hframe(bx, 38, L * 8 + 12, 14, gold); text(bx + 6, 41, rhod_banner_s, gold); }
+    if (rhod_pause == 0 && rhod_banner > 0 && rhod_banner_s[0]) { int L = (int)strlen(rhod_banner_s), bx = 128 - L * 4 - 6; rect(bx, 57, L * 8 + 12, 14, RGB15(3, 5, 3) | BIT(15)); hframe(bx, 57, L * 8 + 12, 14, gold); text(bx + 6, 60, rhod_banner_s, gold); }
     }
     if (rhod_pause) {
         rect(24, 32, 208, 142, RGB15(3, 5, 3) | BIT(15)); hframe(24, 32, 208, 142, bgrn); hframe(26, 34, 204, 138, metal);
@@ -1674,7 +1686,7 @@ static void rhod_hud(void)
 // The Stevie3D engine way: small generated RGBA textures, and characters built once at boot from tapered prisms and
 // limbs (no per-vertex trig at run time). The whole soldier is one fixed-point mesh per distance level; a frame only
 // rotates and adds its vertices with integer math. Faces are 16-bit RGBA pixel art; trees are alpha billboards.
-static int faceTex, aTreeTex;
+static int faceTex, aTreeTex, tTopFont; static u8 topfont_buf[4 + 512 + 128 * 32];
 static s16 ridge_v[24][18];   // ridge hills prebuilt once: 8 vertices per segment
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
 static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour 0 clear (cheap hardware colour-key cut-out, no alpha blending)
@@ -1864,6 +1876,18 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
         glCallList(sdl[ty][lod][SMP_HEAD]);
         glPopMatrix(1);
     }
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cur == 0) {   // two C Squadron sentries at the landing zone (squad presence like Defiance/CORE openings)
+        static const float fgx[2] = { -2.9f, 3.1f }, fgz[2] = { 35.2f, 33.4f }, fgy[2] = { 3.05f, -3.05f };
+        for (int k = 0; k < 2; k++) { float x = fgx[k], z = fgz[k], dx = x - px, dz = z - pz, d2 = dx * dx + dz * dz;
+            if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
+            float y = floor_at(x, z, py + 2.0f, 0.4f); if (y < py - 3.0f || y > py + 3.0f) y = py;
+            int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+            glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - fgy[k] * 57.29578f);
+            glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[0][lod][SMP_LEG]); glPopMatrix(1);
+            glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[0][lod][SMP_LEG]); glPopMatrix(1);
+            glCallList(sdl[0][lod][SMP_TORSO]); glCallList(sdl[0][lod][SMP_HEAD]);
+            glPopMatrix(1); }
+    }
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
     glBindTexture(0, 0);
     glBegin(GL_QUADS);
@@ -2027,6 +2051,7 @@ static void draw_soldiers(float cfx, float cfz, float crx, float crz)
 }
 // ---------------------------------------------------------------- first-person rifle viewmodel (pre-rendered 128x128 RSPR weapon art)
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
+static void overlay_qz(float x0, float y0, float x1, float y1, u16 c, float z);
 static void draw_gun(void)
 {
     int wi = wsel >= 0 && wsel < 4 ? wsel : 0; if (!rSprT[4 + wi]) return;
@@ -2071,6 +2096,10 @@ static void corpse(const En *n)    // a fallen soldier lying on the ground besid
 static void overlay_quad(float x0, float y0, float x1, float y1, u16 c)    // camera-space HUD quad at z = -0.1 (GL units)
 {
     glColor(c); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(-0.1f)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(-0.1f));
+}
+static void overlay_qz(float x0, float y0, float x1, float y1, u16 c, float z)    // same quad at an explicit depth (closer overlays pass the depth test)
+{
+    glColor(c); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(z)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(z)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(z)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(z));
 }
 static u16 sky_now(void)                                    // a day cycle only when the rules ask for one
 {
@@ -2207,6 +2236,29 @@ static void rhod_world_lists(void)
         REnd(); dl_rchunk[c] = rec_end(); dl_rx[c] = rx0 + 16.0f; dl_rz[c] = rz0 + 16.0f; }
     dl_rocks = 0;
     glBindTexture(0, 0); dl_built = 1;
+}
+static void build_topfont(void)    // 128x32 8bpp atlas of the 8x8 font (chars 32-95) for top-screen objective and tutorial text
+{
+    memset(topfont_buf, 0, sizeof topfont_buf); topfont_buf[0] = 'P'; topfont_buf[1] = 'T'; topfont_buf[2] = 8; topfont_buf[3] = 0;
+    u16 *pal = (u16 *)(topfont_buf + 4); pal[0] = 0; pal[1] = RGB15(31, 31, 31) | BIT(15);
+    u8 *px = topfont_buf + 4 + 512;
+    for (int c = 0; c < 64; c++) { int col = c & 15, row = c >> 4; const u8 *g = font_bin + c * 64;
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (g[y * 8 + x]) px[(row * 8 + y) * 128 + col * 8 + x] = 1; }
+    DC_FlushRange(topfont_buf, sizeof topfont_buf);
+    tTopFont = up_pt(topfont_buf, 128, 32, 1);
+}
+static void top_text(float x, float y, const char *s, float sc, u16 col)
+{
+    glBindTexture(0, tTopFont); glColor(col); glBegin(GL_QUADS);
+    for (; *s; s++, x += 0.00285f * sc) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch < 32 || ch > 95) continue;
+        int idx = ch - 32, cx = idx & 15, cy = idx >> 4, u0 = cx * 128, v0 = cy * 128;
+        float x1 = x + 0.00285f * sc, yt = y + 0.00395f * sc;
+        glTexCoord2t16(u0, v0); glVertex3v16(floattov16(x), floattov16(yt), floattov16(-0.099f));
+        glTexCoord2t16(u0 + 128, v0); glVertex3v16(floattov16(x1), floattov16(yt), floattov16(-0.099f));
+        glTexCoord2t16(u0 + 128, v0 + 128); glVertex3v16(floattov16(x1), floattov16(y), floattov16(-0.099f));
+        glTexCoord2t16(u0, v0 + 128); glVertex3v16(floattov16(x), floattov16(y), floattov16(-0.099f));
+    }
+    glEnd();
 }
 static void render(void)
 {
@@ -2390,6 +2442,24 @@ static void render(void)
         glDisable(GL_OUTLINE);
         glBindTexture(0, 0);
     }
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t == 0) {   // top-screen text (Defiance style): tutorial first, then the objective
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+        const char *l1 = 0, *l2 = 0; const RhO *to = rhod_o(rhod_obj); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15), tgrn = RGB15(18, 31, 14) | BIT(15);
+        if (rhod_tut == 0) { l1 = "HOLD UP ON THE +CONTROL PAD TO WALK."; l2 = "TOUCH THE TOUCH SCREEN TO CONTINUE"; }
+        else if (rhod_tut == 1) { l1 = "LOOK: STYLUS OR HOLD L + D-PAD"; l2 = "FIRE: R / FIRE BUTTON. TAP TO GO ON."; }
+        else if (to) { l1 = to->text; }
+        if (l1) {
+            int n1 = (int)strlen(l1), n2 = l2 ? (int)strlen(l2) : 0, nx = n1 > n2 ? n1 : n2; float bw = nx * 0.00285f + 0.004f, x0 = -0.057f, y0 = l2 ? 0.0265f : 0.0355f, y1 = 0.0430f;
+            glBegin(GL_QUADS);
+            overlay_quad(x0, y0, x0 + bw, y1, RGB15(3, 5, 3) | BIT(15));
+            overlay_qz(x0, y1 - 0.0012f, x0 + bw, y1, rhod_tut < 2 ? tgold : RGB15(18, 16, 8) | BIT(15), -0.0995f);
+            overlay_qz(x0, y0, x0 + 0.0018f, y1, rhod_tut < 2 ? tgrn : tgold, -0.0995f);
+            glEnd();
+            if (rhod_tut < 2) { top_text(x0 + 0.003f, 0.0358f, l1, 1.0f, twh); if (l2) top_text(x0 + 0.003f, 0.0288f, l2, 1.0f, tgold); }
+            else top_text(x0 + 0.003f, 0.0374f, l1, 1.0f, twh);
+        }
+        glBindTexture(0, 0); glEnable(GL_FOG);
+    }
     // viewmodel + HUD in camera space
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBegin(GL_QUADS);
     if (!tp && mode != M_SAND && nw && !hide && mode != M_RHOD) { float rc = cdw > 0 ? 0.004f : 0; float gx = 0.036f, gy = -0.04f, gz = -0.12f + rc; u16 gc = RGB15(6, 6, 7) | BIT(15); overlay_quad(gx - .004f, gy, gx + .004f, gy + .026f, gc); glColor(shade(gc, 28)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz - .05f)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz - .05f)); }
@@ -2426,7 +2496,7 @@ int main(int argc, char **argv)
         glEnable(GL_TEXTURE_2D);
         for (int i = 0; i < rTexN && i < 8; i++) { const u8 *pt = seq_blob(rTexP, i); if (pt) rTexT[i] = up_pt(pt, 64, 64, 0); }
         for (int i = 0; i < rSprN && i < 8; i++) { const u8 *pt = seq_blob(rSprP, i); if (pt) rSprT[i] = up_pt(pt, i < 4 ? 64 : 128, i < 4 ? 128 : 128, 1); }
-        glBindTexture(0, 0); setup_look_tex(); build_soldiers(); build_soldier_dl(); tArt = 0; rhod_art_loaded = -1;
+        glBindTexture(0, 0); setup_look_tex(); build_soldiers(); build_soldier_dl(); build_topfont(); tArt = 0; rhod_art_loaded = -1;
     }
     if (mode == M_RHOD) rhod_title_load(); else new_game(); snd_master(70);
     TIMER_DATA(0) = 0; TIMER_CR(0) = TIMER_ENABLE | ClockDivider_64;   // 523657 Hz frame timer for the FPS readout

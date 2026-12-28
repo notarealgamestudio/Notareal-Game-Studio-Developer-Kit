@@ -277,3 +277,35 @@ Owner direction after WP-7.192: the look and feel must come from the two good DS
 - **World/AI:** `blocked()`/`floor_at()` use a compact per-cell box list (`glist`, 48-box cap, bitset fallback); fast math helpers (`fast_sqrtf`, `fast_atan2f`, `fast_sinf`, `fast_cosf`); `has_los` bbox reject; heavy enemy AI every 4th frame with step scaling; far soldier LOD 3 sides; culls 26 m for soldiers and trees.
 - **Emulator readout (DeSmuME, timer 523657 Hz):** SELECT-held mission-1 test ROM shows `FPS 59` (true 60; the integer readout truncates 59.99) in idle, movement, reload, combat and grenade-warning windows; one 56 window at the first transition. Screens 56-57.
 - **Not verified:** real DS hardware FPS/feel, sound, touch, other 14 missions.
+
+## 11. Long-play search + in-emulator deep dive (2026-12-28, WP-7.195)
+
+### Long-play and video search
+
+- **Call of Duty: MW3 - Defiance full long-plays found:** LongplayArchive `https://www.youtube.com/watch?v=X6QKtMFIJrY` (2 h 08 m 44 s); also `WluY0DA7p6A` (4K full game, 2 h 04 m), `Jy78KuslpnI`, the 27-part playlist `PL5D2772577F8172EA`, and `2h1-J09rQfk` (one-sitting run).
+- **C.O.R.E. DS:** no full long-play found. Gameplay recordings found: `eWYl3_1DTlw` (John GodGames, 22 m 38 s), `hNfhx6lms1E` (8 m 19 s), `8FDBi-aRSmc` (11 m 15 s), review `hfusw3uP01k`; GameSpot clips "Storming the Halls With a Shotgun", "Going Door to Door", "Bad Guys in the Subway".
+- **Limits:** direct YouTube download from this VM is blocked by the "Sign in to confirm you're not a bot" check (web/Safari/mobile/tv/iOS/creator clients, Invidious, Piped and cobalt all failed). So the notes below come from playing both ROMs in the emulator, OCR and screenshot review, and written control guides/walkthroughs; the long-play streams themselves were not watched here.
+
+### C.O.R.E. (ROM `/tmp/ref_core.bin`, 64 MiB, code CREE)
+
+- Route: boot -> language (English, OK) -> CHOOSE YOUR DS -> main menu -> Singleplayer -> New Game -> difficulty -> loading -> first mission with squad in a corridor.
+- Bottom HUD: silver/grey arched metal frame, five weapon slots across the top (three bullets lit for the rifle, two empty), red vertical health pipe at left with 100, round green scanline grid radar in the centre with white objective text above it, "AMMO 150" and an orange vertical ammo pipe at right. White objective text sits top-left on the 3D screen.
+- Controls: D-pad move, stylus look, L/R fire, A/B jump, X/Y crouch; pause menu OPTIONS / EXIT TO MENU / RESUME. There is no separate FIRE button; the bottom screen is the aim/action surface.
+- Holding L for 80 frames dropped ammo 150 -> 137 and left a bullet-hole decal on the corridor wall. Squadmates ran forward down the corridor; the gun model with hands sits bottom-right.
+
+### Call of Duty: MW3 - Defiance (ROM `/tmp/ref_cod.bin`, 64 MiB, code B5BE)
+
+- Route: boot -> main menu -> Campaign -> Control scheme (Button Controls) -> Continue -> Recruit -> mission 1 "Wild" (Alaska, 0700 Hrs). D-pad moves, A/B/X/Y turn/look, L aims, R fires, touch action buttons.
+- Opening is a tutorial: top screen "Walk forward by holding Up on the +Control Pad." + "Touch the Touch Screen to Continue". Tapping the touch screen dismisses it; the player has no weapon yet; a 3D squadmate runs past; the heading changes with A/Y look.
+- Bottom HUD: compass strip N/NE/E with a centre marker and the numeric heading top-right (seen: 22, 51), round compass rose, red-grid square radar with a white player triangle, yellow pulsing objective marker and a green friendly marker, ammo count top-right (25), big left/right touch buttons with a circle-slash icon when an action is not available, knife bottom-left, reload arrow bottom-centre. Top-left chapter box (Sgt. Wilson / Alaska / 0700 Hrs) and a yellow "New Objective Added" strip on the top screen.
+- Pause menu: Resume / Exit / Options.
+
+### What changed in mission 1 (WP-7.195)
+
+- **Top-screen text layer** built from an 8x8 font atlas texture (`build_topfont`, `top_text`, `overlay_qz`): a Defiance-style two-step tutorial at mission 1 start ("HOLD UP ON THE +CONTROL PAD TO WALK." / "TOUCH THE TOUCH SCREEN TO CONTINUE", then "LOOK: STYLUS OR HOLD L + D-PAD" / "FIRE: R / FIRE BUTTON. TAP TO GO ON.") that advances on a real touch; after it the live objective shows top-left on the top screen.
+- **Compass strip** above the radar (sliding N/NE/E labels every 45 degrees, ticks every 15 degrees, centre marker, 3-digit heading) as in Defiance; the radar keeps CORE's green round scanline look but now uses a white triangle player marker. The radar area is rearranged to fit both.
+- **CORE-style 5-slot weapon strip** beside the two weapon plates (filled slots lit, current slot in gold), CORE red health pipe (amber/red warning at low HP), beveled touch buttons and plates, and an amber new-objective strip in the objective bar for 2.5 s after an objective changes (it waits for any active radio line, because the sliced HUD is paused during radio overlays).
+- **Two C Squadron sentries** (same lit 3D lathe soldier model) stand at the landing zone as squad presence in mission 1.
+- **Clipping fix:** camera-space overlays live in x +/-0.059, y +/-0.044 at z = -0.1 with the 48 degree FOV; the older +/-0.07 overlay coordinates were outside the frustum. Top text and HUD pieces now stay inside it.
+- **Emulator checks:** tutorial steps 0 -> 1 -> 2 seen at frames 480 / 560 / 660; amber objective-change strip seen at frame 960 in a temporary 5000-HP test build (not shipped; shipping HP restored to 100); SELECT-held frame shows `FPS 59` (true 60) at frame 744. Campaign ROM 1,405,552 B, md5 36844eff9042b27903d0cb0c031f52e1, both copies equal, NRVerify true. Screens 58-61.
+- **Not verified:** the video streams themselves (download blocked), a full playthrough of either reference game, real DS hardware FPS/feel/sound/touch, other 14 missions (untouched).

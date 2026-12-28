@@ -74,3 +74,10 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 
 - 56_play_60fps_combat.png: mission-1 combat with the sliced HUD and band DMA, SELECT held: `FPS 59` (true 60) bottom-left, complete HUD and the GRENADE warning inside the radar slice.
 - 57_campaign_title_art.png: campaign title screen with the original OP NEUTRON art (top screen intact after the VRAM bank fix).
+
+## Added with WP-7.195 (reference deep dive: tutorial, compass, CORE/MW3 HUD look)
+
+- 58_tutorial_walk.png: shipped ROM, mission-1 start: top-screen tutorial "HOLD UP ON THE +CONTROL PAD TO WALK. / TOUCH THE TOUCH SCREEN TO CONTINUE", two C Squadron sentries at the landing zone, compass strip above the radar, red HP pipe, 5-slot weapon strip and beveled touch buttons.
+- 59_tutorial_look_fire.png: shipped ROM, after the first touch: second tutorial step "LOOK: STYLUS OR HOLD L + D-PAD / FIRE: R / FIRE BUTTON. TAP TO GO ON.", weapon banner moved down over the radar top so the compass stays visible.
+- 60_objective_top_hud.png: shipped ROM, after the second touch: the live objective now sits top-left on the 3D screen, compass heading strip and HUD visible, squadmate ahead.
+- 61_new_objective_amber_test.png: test build with 5000 HP (not shipped values) so the player reaches the overlook: objective changes to PLANT CHARGE ON THE STORE HUT and the HUD objective bar turns amber for the new-objective strip, top-screen objective updated too.

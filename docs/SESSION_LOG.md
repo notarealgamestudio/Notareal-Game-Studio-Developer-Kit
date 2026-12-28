@@ -8,7 +8,7 @@
 - **Commands and results:** sweep of 44/48 runs; no transition to mode 1 with cnt > 0. node ds/tests/test_domino2.js not re-run (no engine change).
 - **Verified on:** not run (docs only).
 - **Limits, risks, assumptions:** research only; no engine or ROM change; /tmp scratch not committed; the D*.ram bridge result is not reproducible in the current harness.
-- **Next task:** either restore/rebuild the earlier harness that produced D*.ram, or add save-state (retro_serialize) to fe.c, then re-run the left-lane lay with overlay loaded and capture trick 1 + CLEAR.
+- **Next task:** save-state support is now in fe.c (SAVEFILE/SAVEAT/LOADFILE/STARTFRAME). Even with it, no input during attract play transitions to player mode (input freezes then aborts to mode 0), so the bridge is not achievable by input injection. Remaining options: (a) recover/rebuild the earlier harness that produced /tmp/work D*.ram, or (b) accept the indirect evidence (TAS video + D*.ram levels/cur) and implement trick 1 in the sequel as "fire when the falling chain reaches gadget cell (-1350,750)".
 
 
 ## 2026-12-28 - Freebuff - original stage 1 research: dodge windows and RUNF0/SHIFT sweeps (no engine change)

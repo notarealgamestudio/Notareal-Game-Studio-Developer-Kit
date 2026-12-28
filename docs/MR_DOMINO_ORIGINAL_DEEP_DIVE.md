@@ -429,6 +429,16 @@ Dumps D12320.ram .. D12500.ram in /tmp/work (2 MB RAM base 0x80000000). Level = 
 - So the only way to the START is: cursor at the last gadget of the row -> level climbs by the table step each frame while the timer runs -> level reaches the threshold -> gadget starts. Code path proven from the ROM; not yet seen live in a harness run (no run so far had the walker hit a real pad).
 
 
+#### 4.7 addendum 3 - dodge windows and RUNF0/SHIFT sweeps (28 Dec 2026)
+
+Further harness runs on stage 1 (research rig `/tmp/origbot/fe`, logs in `/tmp/origbot/tF`, `/tmp/origbot/sw_*`, `/tmp/origbot/sh_*`). None of these changed the engine or the disc.
+
+- **Right-side reset tile (2061,646), tile kind 14.** It is reached at about emu frame 9000, so LEFT must be held *before* 9000 to pass it. Holding LEFT 8800-9200 clears it (walker reaches z -2746 with no position jump); the documented 9700-10300 window is too late and the walker resets at 9000-9100. With LEFT 8800-9200 the walker then reaches the bottom-left obstacle and turns up the left side.
+- **tF dodge run (LEFT 9800-10151 + RIGHT 11800-12301 + LEFT 14000-14501, UP throughout).** Position jumps (resets) still occurred at emu 9829, 11673 and 12749, so those windows did not fully dodge both reset tiles. The diagonal reset at (-655,-2696) needs RIGHT 11540-11640 (documented) applied before the walker arrives; the tF windows missed it.
+- **RUNF0 sweep (2200-4000, step 50/100, run length 10500).** No run laid a domino at (-1450,750). Laid rows started at x = -1150 / -1250 / -1350. The walker never reached the left lane during laying, because RUNF0 alignment does not reproduce the TAS steering taps at the junctions.
+- **SHIFT sweep (6000-6250, step 50, TASLOG driven, no menu script).** All runs laid the same 39-domino row starting at (-1350,1150) on the default lane; none reached (-1450,750).
+- **Conclusion.** The left-lane bump of the rug row (TAS: white domino at (-1450,750) falls +x onto the pad (-1350,750)) is still not reproduced in the harness; stage 1 is not cleared in the harness. The blocker is reproducing the left-lane steering through the stage opening, not a missing RAM address.
+
 ### 5.1 Card side
 
 - Product/file name string in the EXE: **`bu00:BASLUS-00804DOM`** (`0x80010DA4`); both ports

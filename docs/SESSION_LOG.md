@@ -1,3 +1,15 @@
+## 2026-12-28 - Freebuff - original stage 1 research: dodge windows and RUNF0/SHIFT sweeps (no engine change)
+
+- **What was done:** continued the original-disc research loop. Re-ran the tF dodge run analysis (reset jumps at emu 9829, 11673, 12749), found that the right-side reset tile (2061,646) is reached at ~emu 9000 so LEFT must be held 8800-9200 (not the documented 9700-10300) to pass it; with that the walker reaches the bottom-left obstacle. Ran a RUNF0 sweep 2200-4000 and a SHIFT sweep 6000-6250; no run laid a domino at (-1450,750) (rows start at x -1150/-1250/-1350), confirming the left lane needs steering taps at the junctions that RUNF0/SHIFT alignment alone does not reproduce.
+- **Files inspected:** /tmp/origbot/tF/log.csv, /tmp/origbot/sw_*/log.csv, /tmp/origbot/sh_*/log.csv, docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (4.7).
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (4.7 addendum 3), docs/SESSION_LOG.md.
+- **Done:** documented the dodge-window correction and sweep results; host test untouched.
+- **Not finished:** left-lane bump of the rug row and stage 1 clear still not reproduced in the harness (blocker: steering through the stage opening).
+- **Commands and results:** node ds/tests/test_domino2.js not re-run (no engine change); docs edited only.
+- **Verified on:** not run (docs only).
+- **Limits, risks, assumptions:** research only; no build, no ROM change. /tmp scratch not committed.
+- **Next task:** reproduce left-lane steering (LEFT taps at the start junctions as in the TAS) and complete a full lap + bump + trick 1; then capture CLEAR STAGE!!.
+
 ## 2026-12-27 - Freebuff - PSX build: title attract demo (auto Quick Mart run after 10 s idle)
 
 - **What was added:** `games_source/mr_domino_2_psx/src/main.c`: `read_pad()` stores `pad_real`; `attract`, `attract_t`, `ATTRACT_IDLE` (600), `ATTRACT_LEN` (5400); `attract_start()` (load_stage(0), reset_level, ST_COUNT, attract = 1), `attract_stop()` (title), `attract_tick()` called from `game_frame()` right after `read_pad()`: any real pad button ends the demo and returns to the title (that press does not count on the title), ST_RESULT / ST_FAIL / ST_PAUSE / the time limit end it, otherwise the pad is replaced by the lay button (the BUTTON ASSIGN choice, CROSS by default) while ST_RUN / ST_CHAIN / ST_CUT. `chain_end()` does not update best score / rank / unlocks while `attract` is on. ST_TITLE starts the demo when `timer >= ATTRACT_IDLE` with no press. `game_init()` clears `attract` / `attract_t`.

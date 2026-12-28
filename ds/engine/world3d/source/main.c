@@ -230,8 +230,9 @@ static float rhod_cut_x, rhod_cut_z; static char rhod_rtext[44];
 static int rhod_ads, rhod_melee, rhod_raise, rhod_banner, rhod_recoil, rhod_reload_t; static char rhod_banner_s[16];
 static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this frame (pressed glow in the HUD)
 static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
-// (look mode shares the AIM button: hold it and the D-pad aims, release it and the D-pad moves and strafes)
-static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 200, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
+// Controls: D-pad always moves/strafes; the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
+#define RHOD_INTRO_CARD 300
+static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 480, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
 static int rhod_cm_t, rhod_cm_panel, rhod_arch_i, rhod_qte_t, rhod_qte_stage, rhod_qte_next, rhod_title_t;   // comic-panel briefing, historical archive, quick-time touch moments, frames on the title
 static u16 rhod_best[15]; static u8 rhod_medal[15]; static float rhod_shake, rhod_kick; static struct { float x, y, z, t; } rhod_gr[4]; static int rhod_gr_live[4];
 static char profPath[256];
@@ -656,7 +657,6 @@ static void step_player(void)
     int drv = mode == M_RHOD && veh_in != 0;   // driving: the D-pad steers the vehicle, not the walker
     int btnFire = td && (kh & KEY_TOUCH) && t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 120;
     int btnAim = td && (kh & KEY_TOUCH) && t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 98;
-    int lookmode = td && !drv && mode == M_RHOD && ((kh & rhod_kb[1]) || btnAim);   // hold AIM: D-pad looks instead of moving
     static int tbKnifePrev, tbReloadPrev;   // latch on the held touch zone, not the pen-down frame (the first pen frame can still carry stale coordinates)
     int tKnife = td && ((kh | kd) & KEY_TOUCH) && t.px >= 4 && t.px <= 60 && t.py >= 124 && t.py <= 158;
     int tReload = td && ((kh | kd) & KEY_TOUCH) && t.px >= 196 && t.px <= 252 && t.py >= 102 && t.py <= 158;
@@ -668,7 +668,7 @@ static void step_player(void)
     if (mode == M_RHOD) { rhod_pf = btnFire; rhod_pa = btnAim; rhod_pk = tKnife; rhod_pr = tReload; }
     { static int tutTouchPrev; if (td) { int tt = ((kh & KEY_TOUCH) && t.px > 2 && t.px < 253 && t.py > 2 && t.py < 189) != 0; if (tt && !tutTouchPrev && rhod_cur == 0 && rhod_tut < 2) { rhod_tut++; sfx_blip(1000, 0); } tutTouchPrev = tt; } else tutTouchPrev = 0; }
     if (mode != M_RHOD) { if (!drv && (kh & KEY_LEFT)) yaw -= 0.045f; if (!drv && (kh & KEY_RIGHT)) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
-    if (mode == M_RHOD) { int wa = td && ((kh & rhod_kb[1]) || btnAim) && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
+    if (mode == M_RHOD) { int aimBtn = ((kh & rhod_kb[1]) && rhod_kb[1] != KEY_L && rhod_kb[1] != KEY_R) || btnAim; int wa = td && aimBtn && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
     if (kh & (mode == M_RHOD ? rhod_kb[2] : KEY_X) && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
     if (btnReload) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; sfx_blip(600, 0); } }
     if (td && (btnKnife || (kd & (mode == M_RHOD ? rhod_kb[5] : KEY_Y))) && rhod_melee == 0) { rhod_melee = 18; rhod_ads = 0; sfx_blip(900, 1); }
@@ -676,9 +676,7 @@ static void step_player(void)
     if (((kd & KEY_SELECT) || (mode == M_RHOD && (kd & rhod_kb[4]))) && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_raise = 12; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
     if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f;
     if (state) { if (kd & KEY_A) new_game(); return; }
-    if (lookmode) { if (kh & KEY_LEFT) yaw -= 0.038f; if (kh & KEY_RIGHT) yaw += 0.038f; if (kh & KEY_UP) pit += 0.022f; if (kh & KEY_DOWN) pit -= 0.022f;
-        if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f; }
-    float f = 0, r = 0; if (!drv && !lookmode) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; if (mode == M_RHOD) { if (kh & KEY_RIGHT) r += 1; if (kh & KEY_LEFT) r -= 1; } }
+    float f = 0, r = 0; if (!drv) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; if (mode == M_RHOD) { if (kh & KEY_RIGHT) r += 1; if (kh & KEY_LEFT) r -= 1; } }   // D-pad always moves/strafes; never changes look
     float sp = RUN * (mode == M_SAND ? 1.0f : 0.8f), dt = 1.0f / 60.0f; float mx = sinf(yaw) * f * sp * dt, mz = -cosf(yaw) * f * sp * dt;
     if (mode == M_RHOD && r != 0) { mx += cosf(yaw) * r * sp * dt; mz += sinf(yaw) * r * sp * dt; }
     if (f != 0 && r != 0) { mx *= 0.7071f; mz *= 0.7071f; }
@@ -708,7 +706,7 @@ static void step_player(void)
     if (py < -30) { damage_player(40); px = H->sx / 8.0f; pz = H->sz / 8.0f; py = floor_at(px, pz, 50, RAD); vy = 0; }
     if ((f || r) && onground) bob += 0.2f;
     if (cdw > 0) cdw--; if (reload > 0 && --reload == 0) { int n = W[wsel].mag - mag[wsel]; if (n > res[wsel]) n = res[wsel]; mag[wsel] += n; res[wsel] -= n; sfx_blip(500, 0); }
-    if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { int fh = (kh & rhod_kb[0]) || btnFire, fe = (kd & rhod_kb[0]) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
+    if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { u32 fb = rhod_kb[0] | KEY_L | KEY_R; int fh = (kh & fb) || btnFire, fe = (kd & fb) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
     else if (kd & KEY_B) { /* sandbox: ground pound feel */ if (!onground) vy = plat ? -24 : -14; }
     for (int i = 0; i < npk; i++) { Pk *k = &pk[i]; if (k->taken) continue; float dx = k->x - px, dz = k->z - pz, dy = k->y - (py + 0.9f); if (dx * dx + dz * dz + dy * dy < 1.6f * 1.6f)
         { k->taken = 1; if (k->type == 4) { stars++; score += 500; say("STAR!"); sfx_blip(1500, 0); } else if (k->type == 5) { hp += 25; if (hp > maxhp) hp = maxhp; say("HEALTH"); sfx_blip(1100, 1); } else if (k->type == 6) { for (int q = 0; q < nw; q++) res[q] += W[q].mag; say("AMMO"); sfx_blip(1200, 1); } else if (k->type == 7) { score += 100; if (frand() < .5f) hp = hp + 10 > maxhp ? maxhp : hp + 10; say("LOOT"); sfx_blip(1300, 0); } } }
@@ -1023,7 +1021,7 @@ static void rhod_load_step(void)
 static void rhod_intro_begin(int i)
 {
     const RhM *m = rhod_m(i); if (!m) return;
-    rhod_intro_i = i; rhod_intro_t = 200; rhod_intro_dur = 200; rhod_setup(i); state = ST_INTRO; rhod_cur = i;
+    rhod_intro_i = i; rhod_intro_t = 480; rhod_intro_dur = 480; rhod_setup(i); state = ST_INTRO; rhod_cur = i;
     rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0;
     sfx_blip(1100, 0);
 }
@@ -1547,6 +1545,19 @@ static void rhod_hud(void)
     }
     if (state == ST_INTRO) {
         const RhM *m = rhod_m(rhod_intro_i);
+        if ((rhod_intro_dur - rhod_intro_t) >= RHOD_INTRO_CARD) {   // end card: flag, game title, mission and deploy prompt
+            hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+            hflag(106, 24, 44);
+            text(52, 56, "BATTLE FOR RHODESIA", gold);
+            text(88, 68, "C SQUADRON", bgrn);
+            rect(28, 82, 200, 1, metal);
+            if (m) { text(8, 90, m->code, gold); text(8 + (int)strlen(m->code) * 8 + 8, 90, m->name, wh); sfont(8, 104, m->place, gr); sfont(248 - (int)strlen(m->date) * 4, 104, m->date, gr); }
+            sprintf(b, "MISSION %02d OF %02d", rhod_intro_i + 1, rhod_n); sfont(128 - swidth(b) / 2, 120, b, gr);
+            text(68, 138, "TOUCH TO DEPLOY", ((frames >> 4) & 1) ? wh : gold);
+            rect(6, 170, 244, 1, metal); text(8, 175, "A/START: SKIP", gr); text(176, 175, "DEPLOYING...", bgrn);
+            { int pw = 200 * (rhod_intro_dur - rhod_intro_t) / (rhod_intro_dur ? rhod_intro_dur : 1); rect(28, 186, 200, 2, RGB15(9, 10, 8) | BIT(15)); rect(28, 186, pw, 2, bgrn); }
+            return;
+        }
         hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
         rect(6, 6, 244, 16, RGB15(8, 12, 7) | BIT(15)); hframe(6, 6, 244, 16, gold);
         if (m) { text(12, 10, m->code, gold); text(12 + (int)strlen(m->code) * 8 + 12, 10, m->name, wh); text(8, 30, m->place, gr); text(252 - (int)strlen(m->date) * 8, 30, m->date, gr); }
@@ -1559,7 +1570,9 @@ static void rhod_hud(void)
           for (int i = 0; i < nl; i++) { char tmp[31]; int L = (int)strlen(ls[i]); for (int k = 0; k < L && k < 30; k++) tmp[k] = (cnt + k < show) ? ls[i][k] : ' '; tmp[L] = 0; text(12, 64 + i * 11, tmp, wh); cnt += L; }
           sprintf(b, "OBJECTIVES %d", m ? m->nobj : 0); text(8, 112, b, gr); sprintf(b, "HOSTILES %d", foes); text(120, 112, b, gr);
           text(8, 128, "DIFFICULTY", gr); text(108, 128, rhod_diff_name[rhod_diff % 3], rhod_diff == 2 ? red : rhod_diff == 0 ? grn : gold);
-          sfont(8, 146, "STYLUS OR HOLD AIM + D-PAD: LOOK   R: FIRE", dim); sfont(8, 156, "A: RELOAD  B: USE  Y: KNIFE  X: SWITCH GUN  START: PAUSE", dim);
+          sfont(8, 142, "LOOK: STYLUS / RIGHT STICK   FIRE: L / R", dim);
+          sfont(8, 151, "MOVE: D-PAD  A: RELOAD  B: USE  Y: KNIFE", dim);
+          sfont(8, 160, "X: SWITCH GUN  START: PAUSE", dim);
         }
         rect(6, 170, 244, 1, metal); text(8, 175, "A/START: SKIP", gr); text(168, 175, "INSERTING...", ((frames >> 4) & 1) ? bgrn : gr);
         { int pw = 200 * (rhod_intro_dur - rhod_intro_t) / (rhod_intro_dur ? rhod_intro_dur : 1); rect(28, 186, 200, 2, RGB15(9, 10, 8) | BIT(15)); rect(28, 186, pw, 2, bgrn); }
@@ -1670,12 +1683,13 @@ static void rhod_hud(void)
             text(100, 40, "CONTROLS", bgrn);
             for (int i = 0; i < 6; i++) { int y = 56 + i * 15; if (i == rhod_remap_sel) { rect(36, y - 2, 184, 12, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 12, bgrn); }
                 sprintf(b, "%s  < %s >", rhod_act_name[i], rhod_btn_name[rhod_kc[i]]); text(48, y, b, i == rhod_remap_sel ? bgrn : wh); }
+            sfont(94, 143, "L / R ALWAYS FIRE", gold);
             text(34, 152, "UP/DOWN ACTION  L/R CHANGE", gr); text(34, 161, "A CHANGE  B DONE  X DEFAULTS", gr);
         } else {
             text(110, 40, "PAUSED", bgrn);
             const char *rows[4] = { "RESUME", "CONTROLS", "RESTART MISSION", "MISSION SELECT" };
             for (int i = 0; i < 4; i++) { int y = 56 + i * 15; if (i == rhod_pause_sel) { rect(38, y - 2, 180, 12, RGB15(10, 14, 9) | BIT(15)); rect(38, y - 2, 3, 12, bgrn); } text(50, y, rows[i], i == rhod_pause_sel ? bgrn : wh); }
-            sprintf(b, "%s AIM  %s FIRE  %s LOAD", rhod_btn_name[rhod_kc[1]], rhod_btn_name[rhod_kc[0]], rhod_btn_name[rhod_kc[2]]); text(38, 124, b, dim);
+            sprintf(b, "L / R FIRE  TOUCH AIM  %s LOAD", rhod_btn_name[rhod_kc[2]]); text(18, 124, b, dim);
             sprintf(b, "%s GUN  %s USE  %s KNIFE", rhod_btn_name[rhod_kc[4]], rhod_btn_name[rhod_kc[3]], rhod_btn_name[rhod_kc[5]]); text(38, 132, b, dim);
             text(44, 144, "A SELECT  B RESUME  TAP ROW", gr);
         }
@@ -2292,16 +2306,30 @@ static void render(void)
         }
         glEnd(); glBindTexture(0, 0); glFlush(0); return;
     }
-    if (mode == M_RHOD && state != ST_PLAY && state != ST_INTRO) {   // pre-rendered art screen: title, loading card and debrief show the 2D artwork full screen
-        rhod_art_tex(rhod_art_idx);
+    if (mode == M_RHOD && ((state != ST_PLAY && state != ST_INTRO) || (state == ST_INTRO && (rhod_intro_dur - rhod_intro_t) >= RHOD_INTRO_CARD))) {   // art screen or intro end card
+        rhod_art_tex(state == ST_INTRO ? 0 : rhod_art_idx);
         glMatrixMode(GL_MODELVIEW); glLoadIdentity();
         glEnable(GL_TEXTURE_2D); glBindTexture(0, tArt); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
         glBegin(GL_QUADS); glColor(RGB15(31, 31, 31) | BIT(15));
-        glTexCoord2t16(inttot16(0), inttot16(0)); glVertex3v16(floattov16(-0.0945f), floattov16(0.0708f), floattov16(-0.1f));
-        glTexCoord2t16(inttot16(256), inttot16(0)); glVertex3v16(floattov16(0.0945f), floattov16(0.0708f), floattov16(-0.1f));
-        glTexCoord2t16(inttot16(256), inttot16(192)); glVertex3v16(floattov16(0.0945f), floattov16(-0.0708f), floattov16(-0.1f));
-        glTexCoord2t16(inttot16(0), inttot16(192)); glVertex3v16(floattov16(-0.0945f), floattov16(-0.0708f), floattov16(-0.1f));
-        glEnd(); glBindTexture(0, 0); glFlush(0); return;
+        glTexCoord2t16(inttot16(0), inttot16(0)); glVertex3v16(floattov16(-0.0594f), floattov16(0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(256), inttot16(0)); glVertex3v16(floattov16(0.0594f), floattov16(0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(256), inttot16(192)); glVertex3v16(floattov16(0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(0), inttot16(192)); glVertex3v16(floattov16(-0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
+        glEnd(); glBindTexture(0, 0);
+        if (state == ST_INTRO) {
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+            glBegin(GL_QUADS);
+            overlay_qz(-0.060f, -0.0445f, 0.060f, -0.0195f, RGB15(2, 2, 2) | BIT(15), -0.0995f);
+            overlay_qz(-0.060f, -0.0195f, 0.060f, -0.0181f, RGB15(26, 22, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0181f, 0.060f, -0.0173f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBindTexture(0, 0); glEnable(GL_FOG);
+        }
+        glFlush(0); return;
     }
     if (mode == M_RHOD) {                                        // banded sky: fog colour at the horizon, deep blue at the top; drawn first, far plane
         glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -2330,12 +2358,19 @@ static void render(void)
         yaw = ay; pit = rhod_cut_cam == 3 ? -0.06f : -0.32f - (rhod_cut_cam == 2 ? pr * 0.25f : 0.0f);
         cy = cosf(yaw); sy = sinf(yaw); cp = cosf(pit); sp = sinf(pit); fx = sy * cp; fy = sp; fz = -cy * cp;
     }
-    if (mode == M_RHOD && state == ST_INTRO) {                   // cinematic insert: wide high shot glides down into the first-person view
-        float pr = 1.0f - (float)rhod_intro_t / (float)(rhod_intro_dur ? rhod_intro_dur : 1); if (pr < 0) pr = 0; if (pr > 1) pr = 1;
-        float sm = pr * pr * (3.0f - 2.0f * pr), sf = 1.0f - sm;
-        ex = px + cosf(yaw) * 7.0f * sf - sinf(yaw) * 16.0f * sf; ez = pz + sinf(yaw) * 7.0f * sf + cosf(yaw) * 16.0f * sf;
-        ey = py + EYE + 12.5f * sf; float yw0 = yaw + 0.5f * sf; pit = -0.62f * sf;
-        cy = cosf(yw0); sy = sinf(yw0); cp = cosf(pit); sp = sinf(pit); fx = sy * cp; fy = sp; fz = -cy * cp;
+    if (mode == M_RHOD && state == ST_INTRO) {                   // cinematic opening: wide orbit over the approach to the camp, then a low push in (title card follows)
+        float ie = (float)(rhod_intro_dur - rhod_intro_t); if (ie < 0) ie = 0; float iyaw, ipit;
+        const RhO *o0 = rhod_o(0); float tx = (o0 && (o0->x || o0->z)) ? o0->x / 8.0f : px - sinf(yaw) * 12.0f, tz = (o0 && (o0->x || o0->z)) ? o0->z / 8.0f : pz + cosf(yaw) * 12.0f;
+        if (ie < 150.0f) {
+            float pr = ie / 150.0f, a = yaw + 0.35f - pr * 0.70f, rad = 12.5f - pr * 1.5f;
+            ex = px + sinf(a) * rad; ez = pz - cosf(a) * rad; ey = py + 8.0f - pr * 1.0f;
+            iyaw = atan2f(tx - ex, -(tz - ez)); ipit = -0.20f;
+        } else {
+            float pr = (ie - 150.0f) / 150.0f; if (pr > 1) pr = 1; float a = yaw + 0.18f - pr * 0.18f, rad = 7.5f - pr * 7.5f;
+            ex = px + sinf(a) * rad; ez = pz - cosf(a) * rad; ey = py + 3.2f - pr * 1.5f;
+            iyaw = atan2f(tx - ex, -(tz - ez)); ipit = -0.16f + pr * 0.16f;
+        }
+        cy = cosf(iyaw); sy = sinf(iyaw); cp = cosf(ipit); sp = sinf(ipit); fx = sy * cp; fy = sp; fz = -cy * cp;
     }
     if (mode == M_RHOD && rhod_shake > 0.001f) { ex += sinf(frames * 2.3f) * rhod_shake; ey += cosf(frames * 3.1f) * rhod_shake * 0.7f; }
     float rx = cy, rz = sy, ux = -sy * sp, uy = cp, uz = cy * sp;      // right, up
@@ -2442,11 +2477,23 @@ static void render(void)
         glDisable(GL_OUTLINE);
         glBindTexture(0, 0);
     }
+    if (mode == M_RHOD && state == ST_INTRO && (rhod_intro_dur - rhod_intro_t) < RHOD_INTRO_CARD) {   // mission caption in the letterbox bars
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBindTexture(0, 0);
+        const RhM *m = rhod_m(rhod_intro_i); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15);
+        if (m) { char cap[64]; int n = 0; const char *a = m->code, *b = m->name;
+            for (; *a && n < 25; a++) cap[n++] = *a; if (n < 25) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
+            { float sc = 0.85f, w = n * 0.00285f * sc; if (w > 0.105f) { sc = 0.105f / (n * 0.00285f); w = 0.105f; } top_text(-w * 0.5f, 0.0378f, cap, sc, tgold); }
+            n = 0; a = m->place; b = m->date;
+            for (; *a && n < 34; a++) cap[n++] = *a; if (n < 34) cap[n++] = ' '; if (n < 34) cap[n++] = '-'; if (n < 34) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
+            { float sc = 0.80f, w = n * 0.00285f * sc; if (w > 0.11f) { sc = 0.11f / (n * 0.00285f); w = 0.11f; } top_text(-w * 0.5f, -0.0428f, cap, sc, twh); }
+        }
+        glBindTexture(0, 0); glEnable(GL_FOG);
+    }
     if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t == 0) {   // top-screen text (Defiance style): tutorial first, then the objective
         glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
         const char *l1 = 0, *l2 = 0; const RhO *to = rhod_o(rhod_obj); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15), tgrn = RGB15(18, 31, 14) | BIT(15);
         if (rhod_tut == 0) { l1 = "HOLD UP ON THE +CONTROL PAD TO WALK."; l2 = "TOUCH THE TOUCH SCREEN TO CONTINUE"; }
-        else if (rhod_tut == 1) { l1 = "LOOK: STYLUS OR HOLD L + D-PAD"; l2 = "FIRE: R / FIRE BUTTON. TAP TO GO ON."; }
+        else if (rhod_tut == 1) { l1 = "LOOK: STYLUS OR RIGHT STICK."; l2 = "FIRE: L / R BUTTONS. TAP TO GO ON."; }
         else if (to) { l1 = to->text; }
         if (l1) {
             int n1 = (int)strlen(l1), n2 = l2 ? (int)strlen(l2) : 0, nx = n1 > n2 ? n1 : n2; float bw = nx * 0.00285f + 0.004f, x0 = -0.057f, y0 = l2 ? 0.0265f : 0.0355f, y1 = 0.0430f;
@@ -2472,7 +2519,7 @@ static void render(void)
         if (mode == M_RHOD) { overlay_quad(-0.1f, 0.070f, 0.1f, 0.1f, rv); overlay_quad(-0.1f, -0.1f, 0.1f, -0.070f, rv); overlay_quad(-0.1f, -0.1f, -0.064f, 0.1f, rv); overlay_quad(0.064f, -0.1f, 0.1f, 0.1f, rv); }
         else overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, rv); glEnd(); }
     if (mode == M_RHOD && rhod_flash > 0) { glPolyFmt(POLY_ALPHA(rhod_flash) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(31, 22, 8) | BIT(15)); glEnd(); }
-    if (mode == M_RHOD && state == ST_INTRO) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.097f, 0.052f, 0.097f, 0.073f, RGB15(0, 0, 0) | BIT(15)); overlay_quad(-0.097f, -0.073f, 0.097f, -0.052f, RGB15(0, 0, 0) | BIT(15)); glEnd(); }
+    if (mode == M_RHOD && state == ST_INTRO) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_qz(-0.060f, 0.034f, 0.060f, 0.0445f, RGB15(0, 0, 0) | BIT(15), -0.0995f); overlay_qz(-0.060f, -0.0445f, 0.060f, -0.034f, RGB15(0, 0, 0) | BIT(15), -0.0995f); glEnd(); }
     glFlush(0);
 }
 

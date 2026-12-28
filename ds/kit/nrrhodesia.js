@@ -53,7 +53,7 @@
     };
     R.NOTES = {
         history: 'Rhodesia was an unrecognised white-minority state. This game is a fictionalised combat replay of real C Squadron SAS operations and does not endorse that state. Zimbabwe became independent in 1980. Casualty figures for these operations are disputed.',
-        controls: 'D-pad move  Stylus aim  L aim  R fire  A reload  B interact  X weapon  Y knife  START pause',
+        controls: 'D-pad move  Stylus / right stick look  L / R fire  Touch AIM aims  A reload  B interact  X weapon  Y knife  START pause',
         ds: 'Copy Battle for Rhodesia - C Squadron.nds to roms/NDS on the RG DS Plus and open it with DraStic.'
     };
 

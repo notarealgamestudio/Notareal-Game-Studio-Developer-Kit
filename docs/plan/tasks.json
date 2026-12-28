@@ -4724,6 +4724,18 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. Reference study in REFERENCE_DIVE.md section 11: MW3 Defiance full long-plays found (LongplayArchive X6QKtMFIJrY, 2h08m; plus WluY0DA7p6A, Jy78KuslpnI, playlist PL5D2772577F8172EA, 2h1-J09rQfk); C.O.R.E. DS has no full long-play, gameplay clips eWYl3_1DTlw, hNfhx6lms1E, 8FDBi-aRSmc, review hfusw3uP01k; direct YouTube download blocked by bot check, so both ROMs were driven in the emulator with OCR/screenshot review and written control guides. Engine main.c mission 1: top-screen text layer (128x32 8bpp PT font atlas from font_bin; build_topfont, top_text, overlay_qz) inside the 48-degree FOV frustum (x +/-0.059, y +/-0.044 at z=-0.1); Defiance two-step tutorial advanced on a real touch (coordinates 2..253 / 2..189) then live top-screen objective; Defiance compass strip above the radar (N/NE/E labels every 45 deg, ticks every 15 deg, centre marker, 3-digit heading) with CORE green round radar and white triangle player marker; CORE 5-slot weapon strip, red HP pipe, beveled buttons/plates; amber new-objective strip for 2.5 s whose countdown waits for radio lines; weapon banner moved to y=57; two lit 3D sentries at the LZ. Emulator: tutorial steps at frames 480/560/660, amber strip at 960 in a temporary 5000-HP test build (not shipped; HP restored 100), SELECT-held frame 744 shows FPS 59 (true 60). Screens 58-61. Campaign ROM 1,405,552 B md5 36844eff9042b27903d0cb0c031f52e1, both copies equal, NRVerify true. NOT VERIFIED: long-play streams (download blocked), full playthrough of either reference game, real hardware FPS/feel/sound/touch, other 14 missions (untouched)."
+    },
+    {
+      "id": "WP-7.196",
+      "area": "Battle for Rhodesia: shoulder-fire controls, D-pad movement with stylus/right-stick look, cinematic intro and title card with the Rhodesian flag",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Holding L (AIM) with UP on the D-pad pointed the view at the sky; shoulders did not fire; the intro was plain text without a title card or flag.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c: removed lookmode (D-pad always moves/strafes, never changes view); L and R shoulders always fire (fb = rhod_kb[0] | KEY_L | KEY_R); ADS from right touch AIM or remapped non-shoulder AIM; tutorial, intro hints, pause remap note, nrrhodesia.js NOTES, README, SOURCE updated. Intro extended 480 frames: 150 orbit over camp approach, 150 low push to LZ ending at eye level, 180 title card; letterbox bars with top caption (code + name) and bottom caption (place + date); end card uses full title art 0 with flag and badge plus top-screen BATTLE FOR RHODESIA / C SQUADRON, bottom card with large flag, title, mission number, details and TOUCH TO DEPLOY. Fixed RART art crop: quads now at +/-0.0594 x +/-0.0445 (visible frustum at z=-0.1) so full 256x192 title/loading/debrief art and flag show. Emulator: full title/loading art with flag, intro orbit/push/captions/title card, new tutorial text, L + UP moves with level view (ammo 60 -> 53 then 51), R fires (ammo 45, TARGET DOWN), stylus drag changes vertical view. Screens 62-69. Campaign ROM 1,407,600 B md5 ae0e00129ada00859d31368f3b85b8aa, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. NOT VERIFIED: real RG DS Plus hardware button mapping, right-stick-as-stylus setting, touch, sound, FPS; full playthrough; other 14 missions untouched."
     }
   ]
 }

@@ -81,3 +81,14 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 59_tutorial_look_fire.png: shipped ROM, after the first touch: second tutorial step "LOOK: STYLUS OR HOLD L + D-PAD / FIRE: R / FIRE BUTTON. TAP TO GO ON.", weapon banner moved down over the radar top so the compass stays visible.
 - 60_objective_top_hud.png: shipped ROM, after the second touch: the live objective now sits top-left on the 3D screen, compass heading strip and HUD visible, squadmate ahead.
 - 61_new_objective_amber_test.png: test build with 5000 HP (not shipped values) so the player reaches the overlook: objective changes to PLANT CHARGE ON THE STORE HUT and the HUD objective bar turns amber for the new-objective strip, top-screen objective updated too.
+
+## Added with WP-7.196 (shoulder-fire controls, cinematic intro, title card with flag)
+
+- 62_intro_orbit_camp.png: opening shot of the mission intro: wide orbit over the approach to the camp, letterbox bars with top caption "OP NEUTRON THE LONG WALK" and bottom caption "CHIMOIO, MOZAMBIQUE - MARCH 1979", typed COMMAND // RADIO line on the bottom screen.
+- 63_intro_push_lz.png: second shot of the intro: low push toward the camp/LZ (watchtower, gate, compound walls), same captions and radio panel.
+- 64_intro_title_card.png: intro end card: full title art with the Rhodesian flag top-left and C Squadron badge top-right; top-screen text "BATTLE FOR RHODESIA / C SQUADRON"; bottom screen has a large flag, game title, mission 01/15, OP NEUTRON name/place/date and "TOUCH TO DEPLOY".
+- 65_title_full_art_flag.png: title screen top with the full (no longer cropped) title art, flag and unit badge strip; full 3 x 5 operations grid below.
+- 66_controls_L_fire_move.png: holding L + UP for about half a second: player moves forward, view stays level, ammo falls 60 -> 53 (the old L-aim look mode that pointed at the sky is gone).
+- 67_controls_R_fire.png: holding R fires (ammo 45, TARGET DOWN, view level).
+- 68_stylus_look.png: stylus drag on the bottom screen changes the vertical view (more sky and higher gun position shown); the right stick maps to this stylus on the handheld.
+- 69_controls_new_tutorial.png: tutorial step 2 with the new instructions "LOOK: STYLUS OR RIGHT STICK. / FIRE: L / R BUTTONS. TAP TO GO ON."

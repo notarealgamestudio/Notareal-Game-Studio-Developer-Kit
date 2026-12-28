@@ -1547,7 +1547,7 @@ static void intro_render(void) {
 #define END_TAG 420           /* frames of the ending before the staff roll */
 #define STAFF_GAP 22          /* pixels between two credit lines */
 static const char *const STAFF[] = {   /* a leading '*' makes the line gold; "" is a blank line */
-    "*NO ONE CAN STOP MR. DOMINO 2", "A FAN SEQUEL TO THE 1998 CLASSIC", "",
+    "*NO ONE CAN STOP MR. DOMINO 2", "",
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
     "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
     "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "",
@@ -1856,7 +1856,6 @@ static void hud(void) {
     case ST_TITLE:
         front_logo();
         if (frame_no & 32) big_text_c(126, 2, "PRESS ANY BUTTON!", 255, 222, 80);
-        big_text_c(160, 1, "A FAN SEQUEL TO THE 1998 CLASSIC", 244, 248, 236);
         big_text_c(190, 1, "NOTAREAL GAME STUDIO", 244, 248, 236);
         if (best) { sprintf(b, "BEST %d", best); big_text_c(206, 1, b, 244, 248, 236); }
         break;

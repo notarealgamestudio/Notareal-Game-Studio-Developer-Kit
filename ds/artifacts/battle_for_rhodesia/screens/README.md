@@ -69,3 +69,8 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 54_play_icw_soldier_enemy.png: play state with the new hardware-lit, outlined lathed soldier (bush hat, olive tunic, rifle) standing by the perimeter wall, textured display-list ground and buildings, RSPR rifle viewmodel.
 - 55_play_icw_fps56.png: play state after a kill, SELECT held: the engine FPS readout shows 56 bottom-left in the emulator.
 
+
+## Added with WP-7.194 (steady 60 fps in mission 1)
+
+- 56_play_60fps_combat.png: mission-1 combat with the sliced HUD and band DMA, SELECT held: `FPS 59` (true 60) bottom-left, complete HUD and the GRENADE warning inside the radar slice.
+- 57_campaign_title_art.png: campaign title screen with the original OP NEUTRON art (top screen intact after the VRAM bank fix).

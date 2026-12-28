@@ -1,3 +1,13 @@
+## 2026-12-28 - Freebuff - WP-7.194: 60 fps in mission 1 (play HUD slices, band DMA, grid lists, enemy cadence)
+
+Owner: continue the frame-rate work on mission 1 until combat holds 60 fps like ICW and skate3d.
+
+- **Play HUD sliced into 7 band groups** drawn one per frame with disjoint repaint rectangles (`hud_band`), each group copied to the bottom screen with small row DMAs (`hud_flush_slice`) instead of a full-screen copy; overlays (radio, banner, pause, QTE) redraw the whole HUD only when their content changes instead of every 12 frames; key presses no longer force a full HUD redraw in play; radar and state/grenade line share one slice so they never flicker; `unum()` replaces hot `sprintf` calls in the HUD.
+- **Enemy AI cost cut:** `blocked()` / `floor_at()` now test a compact per-cell box list (`glist`, 48-box cap with bitset fallback) instead of 10-word bit scans; `fast_sqrtf`/`fast_atan2f`/`fast_sinf`/`fast_cosf`; `has_los` bbox reject; heavy AI cadence every 4th frame (was 3rd) with step scaled to match; far soldier LOD 3 sides; tighter culls (soldiers 26 m, trees 26 m, near LOD 3.5 m).
+- **Emulator result:** mission-1 test ROM in DeSmuME with SELECT held shows `FPS 59` (true 60; the 523657 Hz timer readout truncates 59.99 to 59) in idle, movement, reload and combat windows, including the GRENADE warning; one window of 56 at the first combat/overlay transition. Earlier 53-56 dips are gone.
+- **Verified in the emulator only:** test ROM combat screen 56 (FPS 59, complete HUD, GRENADE line), campaign title art screen 57, campaign loading/intro/play frames all render. Campaign ROM 1,401,456 B md5 749a973a58c48bc55442a6b6e0701292, both copies equal, NRVerify true.
+- **NOT VERIFIED:** real DS hardware FPS/feel, sound, touch, other 14 missions (untouched).
+
 ## 2026-12-28 - Freebuff - WP-7.193: ICW / Tony Soprano Pro Skater renderer for C Squadron mission 1
 
 Owner: the stevie3d-style build still looked bad and barely ran; the inspiration ROMs are ICW (northmemphis) and Tony Soprano Pro Skater (skate3d). Re-read both engines' render code and captures (REFERENCE_DIVE.md section 10) and rebuilt the C Squadron renderer on their method instead of stevie3d.

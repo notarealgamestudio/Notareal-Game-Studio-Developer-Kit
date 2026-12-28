@@ -269,3 +269,11 @@ Owner direction after WP-7.192: the look and feel must come from the two good DS
 - 900-frame mission-1 combat run with SELECT held: frames per second readout 53-56 (earlier stevie3d-era build read about 28).
 - Timer-tick split per frame (523657 Hz timer, 8738 ticks = one vblank): logic about 3.4-4.0 k ticks, render about 3.3-4.1 k ticks (body about 7.4 k, fits one vblank), HUD software redraw about 8 k ticks every 12 frames, which makes every 12th frame take two vblanks.
 - World, soldiers, gun sprite viewmodel, HUD and menu art all render; screens 53-55 added.
+
+### Getting to 60 fps in mission 1 (WP-7.194)
+
+- **Play HUD slices:** the play HUD is drawn in 7 disjoint band groups, one per frame, each with its own repaint rectangle (`hud_band`) and a row-DMA flush of only those rows (`hud_flush_slice`). Full-screen bottom DMA now only happens on menus/full-redraw frames.
+- **Overlays:** radio, banner and pause redraw the whole HUD only when their content changes (key hash), not every 12 frames; bounce/grenade warning lives inside the radar slice; key presses no longer force a full redraw in play.
+- **World/AI:** `blocked()`/`floor_at()` use a compact per-cell box list (`glist`, 48-box cap, bitset fallback); fast math helpers (`fast_sqrtf`, `fast_atan2f`, `fast_sinf`, `fast_cosf`); `has_los` bbox reject; heavy enemy AI every 4th frame with step scaling; far soldier LOD 3 sides; culls 26 m for soldiers and trees.
+- **Emulator readout (DeSmuME, timer 523657 Hz):** SELECT-held mission-1 test ROM shows `FPS 59` (true 60; the integer readout truncates 59.99) in idle, movement, reload, combat and grenade-warning windows; one 56 window at the first transition. Screens 56-57.
+- **Not verified:** real DS hardware FPS/feel, sound, touch, other 14 missions.

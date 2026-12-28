@@ -4700,6 +4700,18 @@
       "owner": "freebuff",
       "updated": "2026-12-28",
       "notes": "Done. Owner rejected the stevie3d look and pointed at ICW (ds/engine/northmemphis) and Tony Soprano Pro Skater (ds/engine/skate3d); REFERENCE_DIVE.md section 10 records that dive. Engine main.c now uses the ICW/skate3d method: packed display-list recorder with pools and glCallList replay, hardware transforms (glPushMatrix/glTranslatef/glRotate/glScale/gluLookAt, FOV 48), hardware lighting (2 lights, glMaterialf spec/emission, per-vertex DIFAMB with 0x80008000 fix, packed normals), GL_OUTLINE pass, lathed smooth-shaded soldiers with 64x64 face wrap and bush hat (2 LODs, culled), world in chunks (far skirt, 16 ground chunks, 64 building cells, ridge, rocks) culled per frame, HUD fast paths and trig removal, HUD DMA only when changed. vramSetBankB(VRAM_B_TEXTURE) fixes white art screens (VRAM_A overflow). Emulator: FPS readout 53-56 in mission 1 combat (was about 28), body fits one vblank, HUD redraw every 12 frames (~8k ticks) causes the remaining dips. Screens 53-55. Campaign ROM 1,397,360 B md5 b931ddfae0277c6e9d1da6ac67faaadb, both copies equal, NRVerify true. NOT VERIFIED: real hardware FPS/feel, sound, touch, other 14 missions untouched."
+    },
+    {
+      "id": "WP-7.194",
+      "area": "Battle for Rhodesia: steady 60 fps in mission 1 combat (HUD band slices, band DMA, grid list collisions, AI cadence)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Mission 1 combat ran 53-56 FPS in the emulator; every key press and every 12th frame redrew the full 8 k-tick HUD and the chase camera stayed near the vblank budget.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. Play HUD split into 7 disjoint band slices drawn one per frame (hud_band) and flushed with row DMAs (hud_flush_slice) only for the changed rectangles; overlays (radio/banner/pause/QTE) redraw whole only when their content changes; keydown no longer forces full redraw in play; radar + state/grenade line in one slice; unum() replaces hot sprintf. blocked()/floor_at() use a compact per-cell box list (glist, bitset fallback); fast math helpers; has_los bbox reject; enemy heavy cadence every 4th frame with scaled step; far soldier LOD 3 sides; culls 26 m soldiers/trees. Emulator: mission-1 test ROM with SELECT shows FPS 59 (true 60) in idle, movement, reload, combat and GRENADE warning; one 56 window at first transition. Screens 56-57. Campaign ROM 1,401,456 B md5 749a973a58c48bc55442a6b6e0701292, both copies equal, NRVerify true. NOT VERIFIED: real hardware FPS/feel, sound, touch, other 14 missions untouched."
     }
   ]
 }

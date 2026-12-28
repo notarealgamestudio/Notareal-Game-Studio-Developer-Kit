@@ -1,14 +1,15 @@
-## 2026-12-28 - Freebuff - original stage 1 research: left-lane lay reproduced; overlay-load blocker documented (no engine change)
+## 2026-12-28 - Freebuff - original stage 1 research: single-button sweep + RUNSTART attempts; bridge still blocked (no engine change)
 
-- **What was done:** reproduced the left-lane lay at (-1450,750) with a menu-script run (LEFT 8000-8100, UP, lay 8400-8700): 40 dominoes from (-1450,-250) including (-1450,750) at frame 8493. Found that menu-script runs never load the stage overlay (cnt stays 0, switch table uninitialised), so no trick fires and there is no CLEAR on that path. Attract-mode runs load the overlay and fire gadgets 3 and 4 (p transitions, sw0=1650) but the attract AI's row skips z=750, so the rug trick (1) never fires. Documented as addendum 4.
-- **Files inspected:** /tmp/origbot/rugrow/log.csv, /tmp/origbot/att0/log.csv, /tmp/origbot/dseries/log.csv, /tmp/origbot/att_inj/log.csv, /tmp/origbot/ms_*/log.csv.
-- **Files changed:** docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (4.7 addendum 4), docs/SESSION_LOG.md.
-- **Done:** left-lane lay reproduced; blocker (overlay load vs. player control) documented.
-- **Not finished:** capturing trick 1 firing and CLEAR STAGE!! (needs player control + overlay load; harness has no save state / mid-run input switch).
-- **Commands and results:** analysis only; no build, no test run.
+- **What was done:** ran a single-button injection sweep during attract play (START/A/B/X/Y/SELECT at frames 9269, 9300, 9400, 9500, 9600, 9700, 9800) and a RUNSTART=9300 attempt. Findings: (1) any single button pressed at 9300-9700 (while the walker is on the rug, cnt 3-30) makes the run abort to mode 0 (game-over/title state) at 9900, not transition to player mode; (2) at 9800 (after the walker leaves the rug) the button is ignored and attract keeps running (mode 14, cnt 30); (3) RUNSTART=9300 switches to TAS input at 9300 but the lap reset at 9900 clears cnt before player control matters, and the run ends in mode 1 with cnt 0. None of these produced mode 1 with cnt > 0. The /tmp/work D*.ram result (mode 1, cnt 13) came from an earlier harness that predates fe.c (D*.ram timestamp 15:11 vs fe.c 21:37 on 27 Dec), so it cannot be reproduced with the current fe.c harness.
+- **Files inspected:** /tmp/origbot/swb_*/ram_10000.bin, /tmp/origbot/runstarttest/ram_*.bin, /tmp/origbot/startlong/ram_*.bin, /tmp/origbot/att_early/ram_*.bin, /tmp/work/D*.ram.
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md (4.7 addendum 5), docs/SESSION_LOG.md.
+- **Done:** documented that the attract->player bridge with overlay loaded is not reproducible in fe.c; single-button and RUNSTART timings characterised.
+- **Not finished:** capturing trick 1 firing and CLEAR STAGE!! in fe.c (blocked: needs save-state or the earlier harness). Left-lane lay recipe still reproduced (menu-script, cnt 0).
+- **Commands and results:** sweep of 44/48 runs; no transition to mode 1 with cnt > 0. node ds/tests/test_domino2.js not re-run (no engine change).
 - **Verified on:** not run (docs only).
-- **Limits, risks, assumptions:** research only; no engine or ROM change; /tmp scratch not committed.
-- **Next task:** add save-state or mid-run input switching to fe.c, or find a menu-script timing that loads the overlay, then re-run the left-lane lay and capture trick 1 + CLEAR.
+- **Limits, risks, assumptions:** research only; no engine or ROM change; /tmp scratch not committed; the D*.ram bridge result is not reproducible in the current harness.
+- **Next task:** either restore/rebuild the earlier harness that produced D*.ram, or add save-state (retro_serialize) to fe.c, then re-run the left-lane lay with overlay loaded and capture trick 1 + CLEAR.
+
 
 ## 2026-12-28 - Freebuff - original stage 1 research: dodge windows and RUNF0/SHIFT sweeps (no engine change)
 

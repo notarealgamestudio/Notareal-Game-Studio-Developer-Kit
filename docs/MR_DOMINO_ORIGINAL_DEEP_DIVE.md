@@ -448,6 +448,15 @@ Further runs (`/tmp/origbot/rugrow`, `/tmp/origbot/att0`, `/tmp/origbot/dseries`
 - **Attract mode fires 2 tricks, not 5.** Attract-mode runs (no keys or injected keys) fire gadget ids 3 and 4 (p transitions 0->3->4->3->4) with sw0=1650 in two ranges. The attract AI's row starts at (850,-2750) and lays the rug left column from z=1150, skipping z=750, so the rug trick (gadget 1) never fires and the stage is not cleared. Injected keys on the attract path (LEFT at 8000-8100 or 9000-9100) do not shift the AI's row to include (-1450,750).
 - **Conclusion.** Capturing trick 1 firing and CLEAR STAGE!! needs a player-controlled run with the overlay loaded. The menu-script path lacks the overlay; the attract path lacks player control over the rug row. Bridging the two (overlay load + player steering) is the remaining blocker; it likely requires a save-state or a mid-run input switch, which the current harness (fe.c) does not support.
 
+#### 4.7 addendum 5 - single-button sweep and RUNSTART attempts (28 Dec 2026)
+
+Further harness runs (`/tmp/origbot/swb_*`, `/tmp/origbot/runstarttest`, `/tmp/origbot/startlong`, `/tmp/origbot/att_early`). None changed the engine or the disc.
+
+- **Single-button sweep.** Injected one button (START, A, B, X, Y, SELECT) for 3 frames at 9269, 9300, 9400, 9500, 9600, 9700 and 9800 during attract play. At 9300-9700 (walker on the rug, cnt 3-30) every button aborts the run to mode 0 (game-over/title state) at 9900; the overlay state (cnt 3 or 30) is retained but the walker freezes and no player control is gained. At 9800 (walker past the rug, cnt 30) the button is ignored and attract keeps running (mode 14). No button or timing produced mode 1 with cnt > 0.
+- **RUNSTART=9300.** Attract plays to 9300 (overlay loads, cnt 3), then switches to TAS input. The lap reset at 9900 clears cnt to 0 before the TAS steering matters; the run ends at mode 1, cnt 0. No overlay retained.
+- **Earlier harness.** The /tmp/work D*.ram result (mode 1, cnt 13, levels 75, cur 3->12, FINISH branch at 12460) was produced by an earlier harness whose timestamp (15:11 on 27 Dec) predates fe.c (21:37 on 27 Dec). That harness is not available, so the bridge cannot be reproduced in fe.c.
+- **Conclusion.** The attract->player bridge with the overlay loaded is not reproducible in the current fe.c harness. Capturing trick 1 firing and CLEAR STAGE!! remains blocked pending save-state support (retro_serialize) in fe.c or recovery of the earlier harness.
+
 
 ### 5.1 Card side
 

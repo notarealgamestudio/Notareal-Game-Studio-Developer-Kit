@@ -35,4 +35,7 @@ set(CD_DEPS)
 foreach(f ${CD_ASSETS})
   list(APPEND CD_DEPS ${A}/${f}.bin)
 endforeach()
-psn00bsdk_add_cd_image(iso mr_domino_2 iso.xml DEPENDS mrdom2 system.cnf ${CD_DEPS} ${MUSIC_DEPS})
+# after mkpsxiso: drop the 2 s silent pregap before every song from the cue (tools/fix_cue.py)
+psn00bsdk_add_cd_image(iso mr_domino_2 iso.xml DEPENDS mrdom2 system.cnf ${CD_DEPS} ${MUSIC_DEPS}
+  COMMAND ${CMAKE_COMMAND} -E echo "fixing the cue (no silent pregap before the songs)"
+  COMMAND python3 ${PROJECT_SOURCE_DIR}/tools/fix_cue.py ${CMAKE_CURRENT_BINARY_DIR}/mr_domino_2.cue)

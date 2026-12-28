@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - detailed per-level notes for all 6 original stages
+
+- **What was done:** expanded docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md with detailed per-level notes for all 6 original stages (Phat Tony's Casino, Shop 'til You Drop, Grandpa's In The House, Tripping in the Park, Fun Park Massive, No One Can Stop Mr. Domino). Each level now has trick counts, chain sequences, trick effects, obstacles, intruders, domino counts, and scoring routes from the Artdink walkthrough, speedrun.com route guide, TV Tropes, Super Adventures, and long play references.
+- **Files changed:** docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md.
+- **Done:** notes written and pushed.
+- **Not finished:** deeper art changes still need work; not verified on real hardware.
+- **Commands and results:** none (docs only).
+- **Verified on:** not run.
+
 ## 2026-12-28 - Freebuff - original gameplay notes + uniform floor tiles
 
 - **What was done:** wrote docs/MR_DOMINO_ORIGINAL_GAMEPLAY_NOTES.md with the original game's core loop, hint-tile chaining, second-lap chain reaction, tiles, obstacles, characters, scoring/clear rules, and per-level notes for all six original stages plus the seven sequel stages. Also made the Quick Mart floor uniform (removed the checkerboard accent cells) so the tile grid reads less like a grid. Rebuilt and re-zipped.

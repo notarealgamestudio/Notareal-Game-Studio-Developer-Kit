@@ -1,3 +1,12 @@
+## 2026-12-28 - Freebuff - mr_domino_2 visual polish: tile markers, road seams, scenery, clear flash
+
+- **What was done:** improved in-game presentation in response to owner feedback. Tile markers now draw a dark outline under the coloured square so they read as clearly marked spots; road segments are drawn twice as often (step 48 instead of 96) to remove the black seams between segments; scenery props and floor models use a larger visibility radius so decorations stop disappearing; a fading white flash now plays on the STAGE CLEAR screen.
+- **Files changed:** games_source/mr_domino_2_psx/src/main.c.
+- **Done:** host test still passes; PSX disc rebuilt and zipped to downloads/private_real_build/mr_domino_2.zip.
+- **Not finished:** deeper art changes (store-like floor textures, completion action beyond the flash) still need work; not verified on real hardware.
+- **Commands and results:** node ds/tests/test_domino2.js -> 426 pass, 0 fail; make -> ISO image 94785600 bytes.
+- **Verified on:** host test only; PSX build not run in emulator here.
+
 ## 2026-12-28 - Freebuff - original stage 1 research: trick 1 fall captured from /tmp/work run (no engine change)
 
 - **What was done:** re-examined the only successful player-mode run in /tmp/work (D12320.ram .. D12500.ram, shots_bump2). It laid 13 dominoes at x=-1150, z=250..1450 (one cell east of gadget 1 at (-1350,750)), then on the second lap the row fell (cnt 13 -> 0 between frames 12460 and 12480) and triggered trick 1 (cur 3 -> 12). Documented the full timeline, gadget cell, and screenshot references in docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md section 10.5. Also added save-state support (SAVEFILE/SAVEAT/LOADFILE/STARTFRAME) and RAM patch hooks (PATCHMODE/PATCHCNT/PATCHCUR) to /tmp/origbot/fe.c and tested them; patching the attract state's mode byte to 1 did not engage player-mode logic, so the bridge remains unachievable by input or memory patching.

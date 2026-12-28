@@ -1698,7 +1698,7 @@ static void draw_cut_fx(void) {
 }
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
-    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r)) draw_obj(&floorO[i], 0, 14); }
+            for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, 14); }
     /* the course road: a flat strip along every route (main loop and branches) so the player always sees where
      * the track is.  Light road with two coloured rails in the stage's own colours. */
     {
@@ -1708,7 +1708,7 @@ static void draw_world(void) {
             {36, 150, 142}, {214, 64, 64}, {200, 52, 52}, {236, 60, 180}, {230, 70, 60}, {186, 58, 44}, {250, 200, 40} };
         int si = stage < 0 ? 0 : (stage > 6 ? 6 : stage);
         for (int r = 0; r <= cp->nbr; r++) {
-            int L = route_len(r), step = 96, seg = 0;
+            int L = route_len(r), step = 48, seg = 0;
             for (int s = 0; s < L; s += step, seg++) {
                 int s1 = s + step; if (r > 0) { if (s1 > L - 1) s1 = L - 1; } else s1 %= L;
                 int ax, az, a0, bx, bz, a1;
@@ -1814,12 +1814,13 @@ static void draw_world(void) {
         else if (tiles[i].kind == TK_DROP) { r = on ? 210 : 120; g = on ? 100 : 50; b = on ? 250 : 150; }
         else if (tiles[i].kind == TK_DRAIN) { r = on ? 130 : 70; g = on ? 220 : 150; b = on ? 250 : 200; }
         else { r = on ? 240 : 130; g = on ? 90 : 50; b = on ? 70 : 40; }
-        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 90);
+        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 2, z, (1024 - a) & 4095, 20, 20, 24, 102);
+        draw_floor_tile(x, ground_y_r(tr, tiles[i].s, tiles[i].lat) + 3, z, (1024 - a) & 4095, r, g, b, 84);
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {
         const scen_t *sc = &STAGES[stage].scen[i];
-        if (sc->model >= nprop || !visible(sc->x, sc->z, 220)) continue;
+        if (sc->model >= nprop || !visible(sc->x, sc->z, 500)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
@@ -1829,6 +1830,10 @@ static void draw_world(void) {
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
 static void hud(void) {
     char b[64];
+    if (state == ST_RESULT) {
+        int v = 180 - timer * 3; if (v < 0) v = 0; if (v > 180) v = 180;
+        rect(0, 0, SW, SH, v, v, v);
+    }
     int playing = state == ST_COUNT || state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE
                || state == ST_RESULT || state == ST_FAIL;
     if (playing) {

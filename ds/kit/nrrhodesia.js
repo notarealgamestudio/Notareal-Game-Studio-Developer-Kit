@@ -120,10 +120,10 @@
         { name: 'AM-180', dmg: 13, rate: 4, mag: 60, pellets: 1, reserve: 240, spread: 14, auto: true, reload: 100 }
     ];
     R.ENEMIES_DEFAULT = () => [
-        { id: 'militia', name: 'MILITIA', hp: 38, spd: 2.5, dmg: 6, cd: 58, burst: 2, acc: 9, score: 100, scale: 100, range: 16, col: rgb(104, 112, 74) },
-        { id: 'gunner', name: 'GUNNER', hp: 72, spd: 2.2, dmg: 8, cd: 42, burst: 4, acc: 7, score: 200, scale: 108, range: 18, col: rgb(116, 96, 66) },
-        { id: 'marksman', name: 'MARKSMAN', hp: 44, spd: 2.3, dmg: 24, cd: 125, burst: 1, acc: 0, score: 260, scale: 100, range: 34, col: rgb(74, 104, 64) },
-        { id: 'commander', name: 'COMMANDER', hp: 140, spd: 2.6, dmg: 11, cd: 38, burst: 4, acc: 6, score: 600, scale: 112, range: 20, col: rgb(100, 62, 54) }
+        { id: 'militia', name: 'MILITIA', hp: 38, spd: 2.5, dmg: 4, cd: 58, burst: 2, acc: 9, score: 100, scale: 100, range: 16, col: rgb(104, 112, 74) },
+        { id: 'gunner', name: 'GUNNER', hp: 72, spd: 2.2, dmg: 5, cd: 42, burst: 4, acc: 7, score: 200, scale: 108, range: 18, col: rgb(116, 96, 66) },
+        { id: 'marksman', name: 'MARKSMAN', hp: 44, spd: 2.3, dmg: 12, cd: 125, burst: 1, acc: 0, score: 260, scale: 100, range: 34, col: rgb(74, 104, 64) },
+        { id: 'commander', name: 'COMMANDER', hp: 140, spd: 2.6, dmg: 7, cd: 38, burst: 4, acc: 6, score: 600, scale: 112, range: 20, col: rgb(100, 62, 54) }
     ];
 
     /* ------------------------------------------------------------------ mission maps */

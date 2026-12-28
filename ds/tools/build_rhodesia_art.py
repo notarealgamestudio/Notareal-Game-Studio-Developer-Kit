@@ -221,10 +221,13 @@ def main():
         if not os.path.exists(os.path.join(SRC, f)):
             raise SystemExit('missing screen art: ' + f)
         im = op(f)
-        im = ImageEnhance.Contrast(im).enhance(1.07)
-        im = ImageEnhance.Color(im).enhance(1.08)
-        im = fit_cover(im, 256, 192)
-        im = im.filter(ImageFilter.UnsharpMask(radius=1.1, percent=60, threshold=2))
+        if f == 'title.jpg':                      # composed title screen: already 256x192, keep its lettering crisp
+            im = im.resize((256, 192), resample())
+        else:
+            im = ImageEnhance.Contrast(im).enhance(1.07)
+            im = ImageEnhance.Color(im).enhance(1.08)
+            im = fit_cover(im, 256, 192)
+            im = im.filter(ImageFilter.UnsharpMask(radius=1.1, percent=60, threshold=2))
         art.append(pt8(im, 256, 192))
     # --- enemy billboards (64x128, 4bpp, colour 0 transparent)
     spr = [pt_sprite(key_magenta(op(f)), 64, 128) for f in SPR_FILES]

@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
-# Probe the North Memphis phonk soundtrack in headless DeSmuME: read the ARM9<->ARM7 mailbox command ring and
-# the phonk/studio globals (addresses from arm-none-eabi-nm of ds/engine/northmemphis/build/nr_northmemphis.elf;
+# Probe the North Memphis 3D world phonk soundtrack in headless DeSmuME: read the ARM9<->ARM7 mailbox command
+# ring and the phonk/studio globals (addresses from arm-none-eabi-nm of ds/engine/northmemphis/build/nr_northmemphis.elf;
 # the ROM must be built from the same tree or the addresses move).
+# The opening story cards are dismissed with A so the 3D loop runs at full rate and the 16-block (32-bar) song
+# can be followed through blocks 0..15 and its wrap.
+# Usage: north_phonk_probe.py [rom] [frames] [shot frames] [shot dir]
 import os, sys, time
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 from desmume.emulator import DeSmuME
+from desmume.controls import Keys, keymask
 from collections import Counter
 
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
-FRAMES = int(sys.argv[2]) if len(sys.argv) > 2 else 900
+FRAMES = int(sys.argv[2]) if len(sys.argv) > 2 else 3700
 SHOTS = [int(x) for x in (sys.argv[3].split(',') if len(sys.argv) > 3 and sys.argv[3] else [])]
 SHOTDIR = sys.argv[4] if len(sys.argv) > 4 else 'ds/artifacts/memphis_sigil/screens'
 
 MB = 0x02FFF800
-SYM = dict(on=0x020cd0c8, cur=0x020cd0cc, step=0x020cd0c0, want=0x0206eb50, radio=0x020cd0c4,
-           slide_n=0x020cd0ac, pad_t=0x020cd0a8, roll_left=0x020cd0a4, acc=0x020cd0bc,
-           pbooted=0x020e11a0,
-           playing=0x021c35dc, s_step=0x021c35d4, s_bass_slide=0x021c3578, mel_cb=0x021c359c,
-           P=0x021ed9e0)
-SONGS = 0x0206bc84
-SIZEOF_SONG = 44
+SYM = dict(on=0x020cd8a8, cur=0x020cd8ac, step=0x020cd8a0, want=0x0206f334, radio=0x020cd8a4,
+           slide_n=0x020cd88c, khold_left=0x020cd888, roll_left=0x020cd884, acc=0x020cd89c,
+           pbooted=0x020e2380,
+           playing=0x021c4bdc, s_step=0x021c4bd4, s_bass_slide=0x021c4b78, mel_cb=0x021c4b9c,
+           P=0x021eefe0)
+SONGS = 0x0206c24c
+SIZEOF_SONG = 76
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned
@@ -41,15 +45,15 @@ def drain():
         events.append((rl(a), rl(a + 4), rl(a + 8), rl(a + 12)))
         rd += 1
 
-t0 = time.time()
 blocks = []          # (frame, track, block, step)
 last = None
-for f in range(FRAMES):
-    emu.cycle(with_joystick=False)
-    drain()
+f = 0
+def step():
+    global f, last
+    emu.cycle(with_joystick=False); drain()
     if f >= 40 and (f & 7) == 0:
         st = rl(SYM['step']); cur = rl(SYM['cur'])
-        key = (track_of(cur), (st >> 5) & 7)
+        key = (track_of(cur), (st >> 5) & 15)
         if key != last:
             blocks.append((f, key[0], key[1], st))
             last = key
@@ -57,35 +61,49 @@ for f in range(FRAMES):
         print(f'frame {f}: on={rl(SYM["on"])} cur={rl(SYM["cur"]):#x} track={track_of(rl(SYM["cur"]))} want={rl(SYM["want"])} radio={rl(SYM["radio"])} step={rl(SYM["step"])} pbooted={rl(SYM["pbooted"])} playing={rl(SYM["playing"])} mel_cb={rl(SYM["mel_cb"])}')
     if f in SHOTS:
         emu.screenshot().convert('RGB').save(f'{SHOTDIR}/north_phonk_{f:04d}.png')
+    f += 1
+
+def key(k, n=4, gap=18):
+    emu.input.keypad_add_key(keymask(k))
+    for _ in range(n): step()
+    emu.input.keypad_rm_key(keymask(k))
+    for _ in range(gap): step()
+
+t0 = time.time()
+while f < min(420, FRAMES): step()
+# dismiss the opening story cards so the 3D loop runs at full rate (see north_radio_toggle.py)
+for _ in range(4):
+    if f + 24 < FRAMES: key(Keys.KEY_A)
+print(f'story cards dismissed at frame {f}: on={rl(SYM["on"])} track={track_of(rl(SYM["cur"]))}')
+n0 = len(events)
+while f < FRAMES: step()
 print('elapsed %.1f s for %d frames' % (time.time() - t0, FRAMES))
-print('studio P at end: bytes', bytes(rb(SYM['P'] + i) for i in range(48)).hex())
-# studio project fields: name[16] then bpm/swing... print the raw name and scan for the expected numbers
 P = SYM['P']
 print('P name:', repr(cstr(P, 16)))
-print('P first ints:', [rl(P + 4 * i) for i in range(12)])
 
 def hz_of(w3):
     # snd_t() posts the 16-bit two's complement of the timer (the ARM7 writes -d into REG_SOUNDxTMR)
     t = 0x10000 - (w3 & 0xffff)
     return 16756991.0 / t if t else 0.0
 
+ev = events[n0:]                      # counting window: the dismissed-cards full-rate loop
 ops = Counter(); chs = Counter()
-for w0, w1, w2, w3 in events:
+for w0, w1, w2, w3 in ev:
     op = w0 & 0xff; ch = (w0 >> 8) & 15
     ops[op] += 1
     if op == 1: chs[ch] += 1
-print('ops (1 sample, 4 kill, 5 vol, 6 timer, 7 master):', dict(sorted(ops.items())))
+print('ops (1 sample, 4 kill, 6 timer):', dict(sorted(ops.items())))
 print('sample counts per channel:', dict(sorted(chs.items())))
-for ch, label in [(0, 'kick'), (1, 'snare'), (2, 'clap'), (3, 'chat'), (4, 'ohat'), (5, 'cow stab'), (6, 'rim'), (7, '808 bass'), (8, 'pad'), (9, 'cowbell hook'), (10, 'cowbell echo'), (15, 'hiss')]:
-    s = [(w0, w1, w2, w3) for w0, w1, w2, w3 in events if (w0 & 0xff) == 1 and ((w0 >> 8) & 15) == ch]
+for ch, label in [(0, 'kick'), (1, 'snare'), (2, 'clap'), (3, 'chat'), (4, 'ohat'), (5, 'cow stab'), (6, 'rim'), (7, '808 bass'), (8, 'keys hook'), (9, 'cowbell hook'), (10, 'cowbell echo'), (15, 'hiss')]:
+    s = [(w0, w1, w2, w3) for w0, w1, w2, w3 in ev if (w0 & 0xff) == 1 and ((w0 >> 8) & 15) == ch]
     if not s: continue
     hzs = sorted(set(round(hz_of(w3)) for *_, w3 in s))
     loops = sum(1 for *_, w3 in s if (w3 >> 18) & 1)
     vols = sorted(set((w0 >> 16) & 127 for w0, *_ in s))
     pans = sorted(set((w0 >> 24) & 127 for w0, *_ in s))
     addrs = sorted(set(w1 for _, w1, _, _ in s))
-    print(f'ch {ch:2d} {label:13s}: n={len(s):4d} loops={loops} vol={vols} pan={pans} hz={hzs[:14]}{"..." if len(hzs) > 14 else ""} addrs={[hex(a) for a in addrs[:3]]}')
-timers = [(i, hz_of(w3)) for i, (w0, w1, w2, w3) in enumerate(events) if (w0 & 0xff) == 6 and ((w0 >> 8) & 15) == 7]
+    print(f'ch {ch:2d} {label:13s}: n={len(s):4d} loops={loops} vol={vols} pan={pans} hz={hzs[:16]}{"..." if len(hzs) > 16 else ""} addrs={[hex(a) for a in addrs[:4]]}')
+timers = [(i, hz_of(w3)) for i, (w0, w1, w2, w3) in enumerate(ev) if (w0 & 0xff) == 6 and ((w0 >> 8) & 15) == 7]
 runs = []; cur = []; last_idx = -10
 for i, hz in timers:
     if i - last_idx > 8 and cur:
@@ -96,6 +114,9 @@ long_runs = [r for r in runs if len(r) >= 3]
 mono = sum(1 for r in long_runs if all(b >= a for a, b in zip(r, r[1:])) or all(b <= a for a, b in zip(r, r[1:])))
 print(f'ch 7 MB_TIMER (slide) commands: {len(timers)}, runs >=3: {len(long_runs)}/{len(runs)}, monotonic: {mono}')
 if runs: print('first runs:', [[round(h) for h in r] for r in runs[:5]])
-kills = Counter((w0 >> 8) & 15 for w0, *_ in events if (w0 & 0xff) == 4)
+kills = Counter((w0 >> 8) & 15 for w0, *_ in ev if (w0 & 0xff) == 4)
 print('kills per channel:', dict(sorted(kills.items())))
-print('block changes seen (frame, track, block, step):', blocks[:40])
+seen = [b[2] for b in blocks if b[1] >= 0]
+print('block order seen:', seen)
+print('blocks seen set:', sorted(set(seen)), 'wrapped:', seen.count(0) >= 2)
+print('block changes (frame, track, block, step):', blocks[:24])

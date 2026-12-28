@@ -4843,9 +4843,10 @@
       "depends": [
         "MS-9"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "notes": "Owner: \"the background music in the 3D world also needs an authentic Memphis phonk soundtrack\". Done: phonk_bank.h rewritten - 8 drum patterns (SPARSE breakdown, BUILD with ghost snares and hat roll runs), 7 808 bass lines (SLIDE, STOMP), 8 pitched 808 cowbell hooks, 8 Crypt Keys hooks with per-hook voice/level/hold (minor piano A/B, detuned bells A/B, haunted organ, vinyl keys, fog pad, chapel choir), songs are 16 two-bar blocks (32 bars) and all five have their own minor key, tempo, snare pitch and riff set (NORTH MEMPHIS 148/2/0/-2, SMOKEY CITY 150/2/+3/-3, FRAYSER 146/3/-2/-1, RALEIGH 156/1/+5/-4, HYDE PARK 138/4/-4/-2); phonk.c renders tape-coloured keys cycles (pkey), plays the keys hook on ch 8 looped and stopped after its hold, pitches the snare down by song snr, and uses a trimmed mix (ROWMUL 55/58/52/48/50/54/52, bass 58, cowbell 64, echoes 28/18, hiss 22); new host render/mix tool ds/tests/phonk_render.c + phonk_host_shim.h (compiles real phonk.c with -DPHONK_HOST, WAV + peak/RMS/clip/per-channel report; SMOKEY CITY peak 1.43, 0.06% clipped, RMS -12.7 dBFS); MP3 previews of all five loops in ds/artifacts/memphis_sigil/audio/. Test test_phonk_c.c updated (PHONK BANK TEST OK: 5 songs of 16 blocks, 8 drum / 7 bass / 8 cowbell / 8 keys patterns). Seen in headless DeSmuME (north_phonk_probe.py 3800 frames, story cards dismissed with A): track 1 SMOKEY CITY, blocks 0..15 in order and wrap; keys hook 177 triggers (looped, 14 pitches, 131 ch 8 stops), cowbell 157, echo 304, 808 bass 162 with 395 slide timers (77 runs, 76 monotone), snare 50 at 18516 Hz; radio ON -> studio MEMPHIS PHONK (84 slide timers), OFF -> block phonk back. ROM 494,192 B md5 12bf4ba769c7d635b02151c5bfe08d02. NOT VERIFIED: sound by ear (volume 0 emulator; previews for the owner), tracks 2..4 in their districts, hardware/DraStic. Docs, knowledge and session log updated."
     }
   ]
 }

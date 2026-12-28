@@ -12,10 +12,11 @@ from collections import Counter
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
 SHOTDIR = sys.argv[2] if len(sys.argv) > 2 else 'ds/artifacts/memphis_sigil/screens'
 MB = 0x02FFF800
-S = dict(on=0x020cd0c8, cur=0x020cd0cc, want=0x0206eb50, radio=0x020cd0c4, pbooted=0x020e11a0,
-         playing=0x021c35dc, s_step=0x021c35d4, s_bass_slide=0x021c3578, mel_cb=0x021c359c, P=0x021ed9e0,
-         bass_decay=0x0206eb9c)
-SONGS = 0x0206bc84
+S = dict(on=0x020cd8a8, cur=0x020cd8ac, want=0x0206f334, radio=0x020cd8a4, pbooted=0x020e2380,
+         playing=0x021c4bdc, s_step=0x021c4bd4, s_acc=0x021c4bd0, s_bass_slide=0x021c4b78, mel_cb=0x021c4b9c, P=0x021eefe0,
+         bass_decay=0x0206f384)
+SONGS = 0x0206c24c
+SIZEOF_SONG = 76
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned
@@ -48,7 +49,7 @@ def state(tag):
 
 t0 = time.time()
 run(650)
-state('world up'); print('  s_acc', rl(0x021c35d0), 's_step', rl(0x021c35d4))
+state('world up'); print('  s_acc', rl(S['s_acc']), 's_step', rl(S['s_step']))
 print('P name:', bytes(mem.read_byte(S['P'] + i) for i in range(16)).split(b'\0')[0].decode())
 # dismiss the three opening story cards (A: NEXT, A: NEXT, A: CLOSE)
 for _ in range(3):

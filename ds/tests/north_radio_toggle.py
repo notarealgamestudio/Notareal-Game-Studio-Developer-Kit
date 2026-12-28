@@ -12,8 +12,9 @@ from collections import Counter
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
 SHOTDIR = sys.argv[2] if len(sys.argv) > 2 else 'ds/artifacts/memphis_sigil/screens'
 MB = 0x02FFF800
-S = dict(on=0x020cd0c8, cur=0x020cd0cc, radio=0x020cd0c4, playing=0x021c35dc, s_step=0x021c35d4, s_bass_slide=0x021c3578, P=0x021ed9e0)
-SONGS = 0x0206bc84
+S = dict(on=0x020cd8a8, cur=0x020cd8ac, radio=0x020cd8a4, playing=0x021c4bdc, s_step=0x021c4bd4, s_bass_slide=0x021c4b78, P=0x021eefe0)
+SONGS = 0x0206c24c
+SIZEOF_SONG = 76
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned
 def rl(a): return mem.read_long(a)
@@ -33,7 +34,7 @@ def key(k, n=6):
 def tap(x, y, n=12):
     emu.input.touch_set_pos(x, y); run(n); emu.input.touch_release(); run(12)
 def state(tag):
-    cur = rl(S['cur']); tr = (cur - SONGS) // 44 if SONGS <= cur < SONGS + 44 * 5 else -1
+    cur = rl(S['cur']); tr = (cur - SONGS) // SIZEOF_SONG if SONGS <= cur < SONGS + SIZEOF_SONG * 5 else -1
     print(f'{tag}: on={rl(S["on"])} track={tr} radio={rl(S["radio"])} playing={rl(S["playing"])} s_step={rl(S["s_step"])} s_bass_slide={rl(S["s_bass_slide"])}')
 
 def toggle():

@@ -1,18 +1,30 @@
 // MEMPHIS SIGIL: NORTH MEMPHIS - the phonk soundtrack of the block (phonk.c).
 // The world used to play the wrestling game's house tunes. It now plays 90s Memphis phonk built from the same
 // 808 instrument bank as the Crypt Studio (synth.h: 808 kick, snare, clap, closed and open hats, cowbell, rim,
-// 808 bass; keys.h: Crypt Keys voices for the pad line), rendered once for the street through a tape pass
-// (drive, soft-clip knee, warm roll-off, 12-bit grit) and shared out of phono_bank.h as 16-bar songs.
+// 808 bass; keys.h: Crypt Keys voices), rendered once for the street through a tape pass (drive, soft-clip knee,
+// warm roll-off, 12-bit grit) and shared out of phonk_bank.h as 32-bar songs.
 //
 // What makes it phonk and not a hip-hop loop: 138-156 BPM with the snare and clap on step 8 of 16 (half-time
 // feel), a pitched 808 cowbell hook in a minor key with a tape slapback, fast closed-hat rolls on selected
 // steps (8th, triplet, 32nd and 64th bursts), long 808 bass notes that slide (pitch glide) into the next note,
-// a quiet Crypt Keys pad and a low tape-hiss bed. Each song is 8 two-bar blocks: intro, hook, hook answer,
-// verse, hook, break and fill; a different 808 cowbell riff and key per district.
+// a dark Crypt Keys hook (detuned minor piano, detuned bells, haunted organ, cracked vinyl keys) on channel 8,
+// a low choir or fog pad in the breaks and a tape-hiss bed. Each district has its own key, tempo, dirtier snare
+// pitch, cowbell riff and piano/bell riff. A song is 16 two-bar blocks (32 bars): intro, hook A, verse, hook B,
+// break, build and fill; a different riff and key per district.
+//
+// Mix: channels 0-6 drums, 7 the 808 bass, 8 the Crypt Keys hook, 9 the pitched 808 cowbell, 10 the cowbell
+// slapback, 15 tape hiss. Channels 11-14 stay free for the game's sound effects (snd.c).
 //
 // The radio in the START menu swaps the district track for the track the player made in the Crypt Studio
 // (studio.c keeps it in P), so the music the player builds is the music the street plays.
+//
+// On the host, build with -DPHONK_HOST and include ds/tests/phonk_host_shim.h (see ds/tests/phonk_render.c):
+// the same bank, tape pass and sequencer then render to a WAV file without the DS.
+#ifdef PHONK_HOST
+#include "phonk_host_shim.h"
+#else
 #include "icw.h"
+#endif
 #include <string.h>
 #include "synth.h"
 #include "phonk_bank.h"
@@ -20,9 +32,16 @@
 static PhBank BK;
 static int pbooted;
 static int8_t pwav[80000] __attribute__((aligned(32)));      // tape-coloured phonk drum and bass bank
+static int8_t pkey[20][128] __attribute__((aligned(32)));    // tape-coloured Crypt Keys cycles for the hook
 static int pwoff[SY_N];
 static const uint8_t ROW_SND[8] = { S_KICK808, S_SNARE, S_CLAP, S_CHAT, S_OHAT, S_COWBELL, S_RIM, S_BASS808 };
 static const uint8_t ROWPAN[8] = { 64, 64, 78, 42, 88, 100, 30, 64 };
+static const uint8_t ROWMUL[8] = { 55, 58, 52, 48, 50, 54, 52, 0 };   // per-row level trim out of 100 (kick/bass share the low end)
+#define BASSMUL 58
+#define COWVOL 64
+#define ECHOVOL1 28
+#define ECHOVOL2 18
+#define HISSVOL 22
 
 // tape hiss / dub-cassette bed: rendered once on the ARM9 (2048-sample loop), played on channel 15
 #define HISS_N 2048
@@ -33,7 +52,7 @@ static int on, want = -1, radio;      // want: the track the place asked for; ra
 static int step, acc;
 static int bass_idle = 1000, bass_prev_hz;
 static int slide_from, slide_to, slide_n;
-static int pad_t;
+static int khold_left;
 static int roll_left, roll_acc, roll_gap, roll_vel;
 static int ech_t[2], ech_hz[2];
 
@@ -67,6 +86,20 @@ static void ptone(int8_t *d, int n)
     }
 }
 
+// the same tape character for the looped Crypt Keys cycles: 2 passes over the 128-sample cycle so the filter
+// and the drive settle before the samples that get played
+static void ptone_cycle(int8_t *dst, const int8_t *src, int n)
+{
+    int y = 0;
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < n; i++) {
+            int v = src[i] * 19 / 16;
+            if (v > 86) v = 86 + (v - 86) / 3; else if (v < -86) v = -86 + (v + 86) / 3;
+            y += ((v - y) * 226) >> 8;              // gentle top roll-off, keeps the tines and the piano attack
+            if (pass) { int o = y & ~1; dst[i] = (int8_t)(o > 127 ? 127 : o < -128 ? -128 : o); }
+        }
+}
+
 static void pboot(void)
 {
     if (pbooted) return;
@@ -80,7 +113,9 @@ static void pboot(void)
         ptone(pwav + off, n);
         off += (n + 3) & ~3;
     }
+    for (int v = 0; v < 20; v++) ptone_cycle(pkey[v], studio_key(v), 128);
     DC_FlushRange(pwav, sizeof pwav);
+    DC_FlushRange(pkey, sizeof pkey);
     hiss_boot();
 }
 
@@ -88,12 +123,17 @@ static void drum_fire(int row, int vel)
 {
     int id = ROW_SND[row];
     if (row == 3) snd_stop(4);                          // closed hat chokes the open hat
-    snd_sample_ch(row, pwav + pwoff[id], (u32)(SY_LEN[id] & ~3), 0, SY_HZ, vel, ROWPAN[row], 0);
+    int hz = SY_HZ;
+    if (row == 1 && cur && cur->snr) {                  // pitched-down snare: dirtier and longer, like a dubbed tape
+        hz = sy_rate(cur->snr);
+        if (hz < 6000) hz = 6000;
+    }
+    snd_sample_ch(row, pwav + pwoff[id], (u32)(SY_LEN[id] & ~3), 0, hz, vel * ROWMUL[row] / 100, ROWPAN[row], 0);
 }
 
 static void song_stop(void)
 {
-    on = 0; cur = 0; slide_n = 0; pad_t = 0; roll_left = 0;
+    on = 0; cur = 0; slide_n = 0; khold_left = 0; roll_left = 0;
     bass_idle = 1000; bass_prev_hz = 0; ech_t[0] = ech_t[1] = 0;
     for (int c = 0; c < 16; c++) snd_stop(c);
 }
@@ -108,13 +148,15 @@ static void song_step(int need)
         int rl = BK.droll[d][i];
         if (rl) {                                       // fast closed-hat roll inside this step
             roll_left = rl; roll_acc = 0; roll_gap = need / (rl + 1); if (roll_gap < 1) roll_gap = 1;
-            roll_vel = BK.dvel[d][3][i] ? BK.dvel[d][3][i] : 74;
+            int hv = BK.dvel[d][3][i] ? BK.dvel[d][3][i] : 74;
+            roll_vel = hv * ROWMUL[3] / 100;
         }
     }
     if (b->bass != PH_REST) {
         int v = BK.bvel[b->bass][i];
         if (v) {
             int hz = sy_rate(BK.bnote[b->bass][i] + cur->trans);
+            v = v * BASSMUL / 100;
             if (BK.bslide[b->bass][i] && bass_idle < 44) {          // 808 slide: glide from the last note pitch
                 slide_from = bass_prev_hz ? bass_prev_hz : hz;
                 slide_to = hz; slide_n = 5;
@@ -131,16 +173,16 @@ static void song_step(int need)
         if (n != PH_REST) {                             // pitched 808 cowbell hook with a tape slapback on ch 10
             int hz = sy_rate(n + cur->trans);
             if (hz < 220) hz = 220;
-            snd_sample_ch(9, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, 112, 74, 0);
+            snd_sample_ch(9, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, hz, COWVOL, 74, 0);
             ech_hz[0] = ech_hz[1] = hz; ech_t[0] = 4; ech_t[1] = 8;
         }
     }
-    if (b->pad != PH_REST) {
-        int n = BK.pnote[b->pad][i];
-        if (n != PH_REST) {                             // Crypt Keys pad line on channel 8, looped for pad_t frames
+    if (b->key != PH_REST) {
+        int n = BK.knote[b->key][i];
+        if (n != PH_REST) {                             // dark Crypt Keys hook on channel 8, stopped after its hold
             int midi = 48 + n + cur->trans;
-            snd_sample_ch(8, studio_key(BK.pvoice[b->pad]), 128, 0, studio_note_hz(midi), cur->padvol, 64, 1);
-            pad_t = 44;
+            snd_sample_ch(8, pkey[BK.kvoice[b->key]], 128, 0, studio_note_hz(midi), BK.kvol[b->key], 64, 1);
+            khold_left = BK.khold[b->key];
         }
     }
 }
@@ -153,10 +195,10 @@ static void song_tick(void)
         int hz = slide_from + (slide_to - slide_from) * (5 - slide_n) / 5;
         snd_pitch(7, hz);
     }
-    if (pad_t > 0 && --pad_t == 0) snd_stop(8);
+    if (khold_left > 0 && --khold_left == 0) snd_stop(8);
     for (int e = 0; e < 2; e++)
         if (ech_t[e] > 0 && --ech_t[e] == 0)
-            snd_sample_ch(10, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, ech_hz[e], e ? 34 : 52, e ? 92 : 46, 0);
+            snd_sample_ch(10, pwav + pwoff[S_COWBELL], SY_LEN[S_COWBELL] & ~3, 0, ech_hz[e], e ? ECHOVOL2 : ECHOVOL1, e ? 92 : 46, 0);
     if (!on || !cur) return;
     if (roll_left > 0) {
         roll_acc += cur->bpm;
@@ -179,7 +221,7 @@ static void song_start(int which)
     pboot();
     song_stop();
     cur = &PH_SONGS[which]; on = 1; step = PH_BARS * PH_STEPS - 1; acc = 899;
-    snd_sample_ch(15, hiss, HISS_N, 0, SY_HZ, 22, 64, 1);        // tape hiss bed
+    snd_sample_ch(15, hiss, HISS_N, 0, SY_HZ, HISSVOL, 64, 1);     // tape hiss bed
 }
 
 // ---------------------------------------------------------------- the world music API (world.c, icw.h)

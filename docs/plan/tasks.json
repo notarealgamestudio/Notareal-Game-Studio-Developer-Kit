@@ -4855,21 +4855,22 @@
       "depends": [
         "MS-9"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
-      "updated": "2026-12-28"
+      "updated": "2026-12-28",
+      "notes": "Owner: \"the background music in the 3D world also needs an authentic Memphis phonk soundtrack\". Done: phonk_bank.h rewritten - 8 drum patterns (SPARSE breakdown, BUILD with ghost snares and hat roll runs), 7 808 bass lines (SLIDE, STOMP), 8 pitched 808 cowbell hooks, 8 Crypt Keys hooks with per-hook voice/level/hold (minor piano A/B, detuned bells A/B, haunted organ, vinyl keys, fog pad, chapel choir), songs are 16 two-bar blocks (32 bars) and all five have their own minor key, tempo, snare pitch and riff set (NORTH MEMPHIS 148/2/0/-2, SMOKEY CITY 150/2/+3/-3, FRAYSER 146/3/-2/-1, RALEIGH 156/1/+5/-4, HYDE PARK 138/4/-4/-2); phonk.c renders tape-coloured keys cycles (pkey), plays the keys hook on ch 8 looped and stopped after its hold, pitches the snare down by song snr, and uses a trimmed mix (ROWMUL 55/58/52/48/50/54/52, bass 58, cowbell 64, echoes 28/18, hiss 22); new host render/mix tool ds/tests/phonk_render.c + phonk_host_shim.h (compiles real phonk.c with -DPHONK_HOST, WAV + peak/RMS/clip/per-channel report; SMOKEY CITY peak 1.43, 0.06% clipped, RMS -12.7 dBFS); MP3 previews of all five loops in ds/artifacts/memphis_sigil/audio/. Test test_phonk_c.c updated (PHONK BANK TEST OK: 5 songs of 16 blocks, 8 drum / 7 bass / 8 cowbell / 8 keys patterns). Seen in headless DeSmuME (north_phonk_probe.py 3800 frames, story cards dismissed with A): track 1 SMOKEY CITY, blocks 0..15 in order and wrap; keys hook 177 triggers (looped, 14 pitches, 131 ch 8 stops), cowbell 157, echo 304, 808 bass 162 with 395 slide timers (77 runs, 76 monotone), snare 50 at 18516 Hz; radio ON -> studio MEMPHIS PHONK (84 slide timers), OFF -> block phonk back. ROM 494,192 B md5 12bf4ba769c7d635b02151c5bfe08d02. Follow-up (tracks 2..4 played in their districts in headless DeSmuME, ds/tests/north_phonk_districts.py east/west on a fresh boot each): FRAYSER district 1 track 2 song 'FRAYSER' at (0,24) snare 20790 Hz bass 19645/23338/26183/29347 Hz keys hook 49 looped cowbell 36 echo 69 90 slide timers; RALEIGH district 2 track 3 song 'RALEIGH' at (0,30) snare 17492 Hz bass 29347/34983/39244/44097 Hz keys hook 62 cowbell 59 echo 105 135 slide timers; HYDE PARK district 3 track 4 song 'HYDE PARK' at (0,-24) snare 19645 Hz bass 17492/20790/23338/26183 Hz keys hook 39 cowbell 29 echo 58 85 slide timers; blocks 0..4 in each 900-frame window and the track stayed on. NOT VERIFIED: sound by ear (volume 0 emulator; previews for the owner), hardware/DraStic. Docs, knowledge and session log updated."
     },
     {
-    "id": "WP-7.204",
-    "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
-    "consoles": [
-      "ds"
-    ],
-    "symptom": "The 3D ground read as one flat tiled plane with a thin dark band at the edge, so the battlefield did not look like real terrain next to the 3D scenery, soldiers and vehicles.",
-    "status": "done",
-    "owner": "freebuff",
-    "updated": "2026-12-28",
-    "notes": "Done. main.c render: ground tile plane lowered from y=82 (0.32 m, which buried feet, shadows and the authored ground slabs) to y=2 so road, river bed, sand and packed camp slabs show and models stand on the ground. New outer terrain ring (dl_terr, 48 segments x 5 bands, radii 56..110 m, ter_h rolling heights up to ~7 m, grass texture) drawn from the far list pass. Ridge ring rebuilt with 4 rings (base 92 m to crest 61 m), smooth 3-sine height profile 3.5..20.5 m and 3 shaded bands; new far mountain ring (mtn_v, radii 105..124 m, heights 8.5..38 m, blue-grey haze colours) drawn as dl_mtn. Sky block moved after the final camera basis (intro, cutscene and over-shoulder cameras included) and fixed: plane z=-11.8 overflowed the DS 16-bit vertex range so sky, clouds and sun were never drawn; now at z=-7.0 with 7 bands, world-anchored sun (warm disc + pale ring) and 8 three-lump clouds that parallax and set with the view, occluded by hills. Scatter reworked: deterministic 3 m grid hash inside 48 m places grass tufts (4-blade fans), low 6-sided scrub shrubs with domed tops, and rocks, skipping the track, buildings and water; RHOD_POOL_W 56000 -> 80000. Emulator (DeSmuME): OP NEUTRON play and intro show the layered hills, far blue range, sky gradient, sun, clouds, the dry riverbed sand strip and camp ground, grass tufts and shrubs on the ground, soldiers standing on the ground. Docs and tests updated; checks listed in docs/SESSION_LOG.md."
+      "id": "WP-7.204",
+      "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "The 3D ground read as one flat tiled plane with a thin dark band at the edge, so the battlefield did not look like real terrain next to the 3D scenery, soldiers and vehicles.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-28",
+      "notes": "Done. main.c render: ground tile plane lowered from y=82 (0.32 m, which buried feet, shadows and the authored ground slabs) to y=2 so road, river bed, sand and packed camp slabs show and models stand on the ground. New outer terrain ring (dl_terr, 48 segments x 5 bands, radii 56..110 m, ter_h rolling heights up to ~7 m, grass texture) drawn from the far list pass. Ridge ring rebuilt with 4 rings (base 92 m to crest 61 m), smooth 3-sine height profile 3.5..20.5 m and 3 shaded bands; new far mountain ring (mtn_v, radii 105..124 m, heights 8.5..38 m, blue-grey haze colours) drawn as dl_mtn. Sky block moved after the final camera basis (intro, cutscene and over-shoulder cameras included) and fixed: plane z=-11.8 overflowed the DS 16-bit vertex range so sky, clouds and sun were never drawn; now at z=-7.0 with 7 bands, world-anchored sun (warm disc + pale ring) and 8 three-lump clouds that parallax and set with the view, occluded by hills. Scatter reworked: deterministic 3 m grid hash inside 48 m places grass tufts (4-blade fans), low 6-sided scrub shrubs with domed tops, and rocks, skipping the track, buildings and water; RHOD_POOL_W 56000 -> 80000. Emulator (DeSmuME): OP NEUTRON play and intro show the layered hills, far blue range, sky gradient, sun, clouds, the dry riverbed sand strip and camp ground, grass tufts and shrubs on the ground, soldiers standing on the ground. Docs and tests updated; checks listed in docs/SESSION_LOG.md."
     }
   ]
 }

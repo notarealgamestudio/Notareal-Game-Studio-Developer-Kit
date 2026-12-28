@@ -1,0 +1,102 @@
+# Battle for Rhodesia: C Squadron - emulator screenshots
+
+Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x192 + HUD bottom screen in the same 256x384 image).
+
+- 01-04 are the shipped campaign: title, OP NEUTRON loading card, play. For 03 and 04 a test ROM moved the OP NEUTRON spawn 2.5 m from an enemy and made the R1 rifle the first weapon, so the enemy sprite and R1 viewmodel show clearly (the shipped mission starts with the AM-180 in slot 1 at the normal spawn).
+- 05-08 come from a test ROM that reordered the campaign so OP GRIFFIN is mission 1 (missions unlock in order), showing its loading card, the MAG viewmodel in play, aim and firing.
+- 09-10 are the shipped pause menu and the CONTROLS remap screen from the shipped ROM.
+
+## Added with WP-7.182
+
+- 11_intro_op_neutron.png: the new cinematic insert after the loading card (3D flyover of the real mission map with letterbox bars; bottom screen shows the mission title, the commando radio line typed out, difficulty, controls, skip and progress).
+- 12_intro_descent.png: the same insert near its end, after the camera has glided down to eye level.
+- 13_debrief_medal.png: the new debrief from a test ROM whose only objective completed at the spawn, showing MEDAL SILVER, NEW BEST! and the medal disc (test ROM data; not the shipping mission flow).
+
+## Added with WP-7.183
+
+- 14_card_op_snoop.png: the OP SNOOP loading card as stored in the art pack (256x192), after the soldier by the campfire was repainted to fair skin (image service stayed busy, so this card was edited locally).
+
+## Added with WP-7.185 (P1 screen upgrades)
+
+- 15_play_hud.png: play state from the test ROM (`/tmp/gr.nds`) with the new bottom HUD: one-line small-font objective bar, weapon plates with gun silhouettes, FIRE/KNIFE/AIM/RELOAD buttons with icons, HP and ammo pipes with state colours, radar, state line, aircraft context bar, kills/score; banded sky gradient on the top screen and a dark blob shadow under the enemy.
+- 16_fire_muzzle.png: the same run while firing: small yellow-white muzzle flash at the barrel tip and a short light flash over the world (top screen is brighter for a few frames).
+
+## Added with WP-7.186 (P2)
+
+- 17_fire_play_world.png: play state from the grenade test ROM after the P2 work; muzzle flash at the barrel tip, dirt track ahead, dry-grass field on the left, tufts and bushes, dark hill ridge on the horizon.
+- 18_play_world_track.png: play state, view along the dirt track to the objective with the AM-180 viewmodel and the redesigned bottom HUD.
+- 19_loading_brief.png: loading card bottom screen after the cleanup: one date line, a three-line brief, OPERATION BRIEF label, progress bar, A/START: SKIP.
+- 20_insert_hills_track.png: mid-descent frame of the cinematic insert; ground patches, dirt track and the hill ridge under the banded sky.
+
+## Added with WP-7.187 (P3 part 1)
+
+- 21_title_archive_button.png: shipped ROM title bottom screen with the new X/B ARCHIVE button in the footer.
+- 22_comic_panel_1.png, 23_comic_panel_2.png, 24_comic_panel_3.png: the new comic-panel story briefing before the loading card (shipped ROM). Three crops of the mission picture on the top screen (active panel full brightness with a white frame, waiting panels dimmed). Bottom screen: FIELD BRIEFING, PANEL n/3, THE GROUND (place - date), THE ORDER (opening radio line), THE JOB (marker line), mission code/name, panel pips, NEXT/SKIP hints and a progress bar.
+- 25_archive_op_neutron.png, 26_archive_locked.png: the HISTORICAL ARCHIVE from the title (B or X, or the ARCHIVE button): unlocked mission note with the mission picture behind it; a locked mission shows the lock, "CLEAR EARLIER OPERATIONS TO UNLOCK"; the disclaimer line stays at the bottom. LEFT/RIGHT pages, B or START returns to the title.
+- 27_qte_prompt.png, 28_qte_success.png: quick-time touch moment in play (test ROM /tmp/gr.nds, script cleared): pulsing ring and timer over the radar with "TAP: DIVE!"; after the tap (B in the harness, touch on the ring on hardware) the message reads "DIVE! +25" and SCORE becomes 25. The red edge bars are the hit vignette from enemy fire.
+
+## Added with WP-7.189 and WP-7.190
+
+- 34_enemy_sprites.png: the four enemy sprites redrawn as 1970s fighters of the period (Mozambique/ZANLA militia and marksman, Zambia/ZIPRA gunner and commander), 3x preview.
+- 35_rail_track.png, 36_rail_bridge_train.png, 37_mine_rail_train.png: rail track, girder bridge and armoured train (OP SHOVEL) and the mine spur with locomotive (OP QUARTZ), from test ROMs.
+- 38_horse_mount.png, 39_horse_ride.png: mounted trooper with the A: MOUNT HORSE hint, and the view from the saddle while riding, from a test ROM.
+
+## Added with WP-7.188 (drivable vehicles)
+
+- 40_land_rover_view.png: driving the Land Rover from the driver's seat along the dirt track (HUD bar "LAND ROVER  B: EXIT"), from a test ROM that placed the player by the vehicle.
+- 41_land_rover_fire.png: firing the AM-180 from the driver's seat (muzzle flash, ammo 60 to 59).
+- 42_alouette_iii_view.png: in the cockpit of the Alouette III beside the mounted patrol at the start of OP NEUTRON.
+- 43_alouette_iii_airborne.png: the Alouette III after climbing and flying over the camp.
+- 44_river_boat.png: the river boat driving on the water in OP AZTEC (test ROM with OP AZTEC moved to first place).
+- 45_train_solid.png: after holding UP for 6 seconds toward a parked locomotive (test ROM, locomotive and wagon placed on the track ahead of the start): the player stops at the front of the locomotive and cannot walk through it.
+
+## Added with WP-7.191 (FPS feel rework)
+
+- 46_play_3d_trees_gun.png: OP NEUTRON start after the rework: 3D scatter trees and rocks, darker ground tint, larger weapon sprite (test ROM, mission 1 script cleared).
+- 47_strafe_left.png: after holding LEFT for 2.5 s: the player moved sideways past the grey box while the view direction stayed the same (D-pad strafes now, no tank turn).
+- 48_aim_dpad_ads.png: after holding AIM (L) + LEFT: the view turned and the gun moved to the centre (ADS zoom) with the player standing still.
+
+## Added with WP-7.192 (mission 1 rebuilt as a 3D place)
+
+- 49_intro_over_camp.png: the insert camera fly-in over the new OP NEUTRON compound (walled camp, gate posts, watchtower, tents, crates, textured ground), test ROM with mission 1 script cleared.
+- 50_camp_gate_soldier_gun.png: first-person view at the camp gate: textured wall and gate posts, watchtower, a 3D soldier in olive in front, the 3D box rifle in both hands at lower right.
+- 51_firing_muzzle_flash.png: firing at the guard: muzzle flash at the barrel tip, ammo count drops, the soldier is hit.
+- 52_enemy_fire_hit_vignette.png: after walking into the camp, the guard fires back: red hit vignette at the screen edges, HP down to 94.
+
+## Added with WP-7.193 (ICW / Tony Soprano Pro Skater look and frame rate)
+
+- 53_loading_op_neutron_art.png: campaign loading card with the pre-rendered OP NEUTRON art on the top screen (white top screen fixed by giving textures a second VRAM bank).
+- 54_play_icw_soldier_enemy.png: play state with the new hardware-lit, outlined lathed soldier (bush hat, olive tunic, rifle) standing by the perimeter wall, textured display-list ground and buildings, RSPR rifle viewmodel.
+- 55_play_icw_fps56.png: play state after a kill, SELECT held: the engine FPS readout shows 56 bottom-left in the emulator.
+
+
+## Added with WP-7.194 (steady 60 fps in mission 1)
+
+- 56_play_60fps_combat.png: mission-1 combat with the sliced HUD and band DMA, SELECT held: `FPS 59` (true 60) bottom-left, complete HUD and the GRENADE warning inside the radar slice.
+- 57_campaign_title_art.png: campaign title screen with the original OP NEUTRON art (top screen intact after the VRAM bank fix).
+
+## Added with WP-7.195 (reference deep dive: tutorial, compass, CORE/MW3 HUD look)
+
+- 58_tutorial_walk.png: shipped ROM, mission-1 start: top-screen tutorial "HOLD UP ON THE +CONTROL PAD TO WALK. / TOUCH THE TOUCH SCREEN TO CONTINUE", two C Squadron sentries at the landing zone, compass strip above the radar, red HP pipe, 5-slot weapon strip and beveled touch buttons.
+- 59_tutorial_look_fire.png: shipped ROM, after the first touch: second tutorial step "LOOK: STYLUS OR HOLD L + D-PAD / FIRE: R / FIRE BUTTON. TAP TO GO ON.", weapon banner moved down over the radar top so the compass stays visible.
+- 60_objective_top_hud.png: shipped ROM, after the second touch: the live objective now sits top-left on the 3D screen, compass heading strip and HUD visible, squadmate ahead.
+- 61_new_objective_amber_test.png: test build with 5000 HP (not shipped values) so the player reaches the overlook: objective changes to PLANT CHARGE ON THE STORE HUT and the HUD objective bar turns amber for the new-objective strip, top-screen objective updated too.
+
+## Added with WP-7.196 (shoulder-fire controls, cinematic intro, title card with flag)
+
+- 62_intro_orbit_camp.png: opening shot of the mission intro: wide orbit over the approach to the camp, letterbox bars with top caption "OP NEUTRON THE LONG WALK" and bottom caption "CHIMOIO, MOZAMBIQUE - MARCH 1979", typed COMMAND // RADIO line on the bottom screen.
+- 63_intro_push_lz.png: second shot of the intro: low push toward the camp/LZ (watchtower, gate, compound walls), same captions and radio panel.
+- 64_intro_title_card.png: intro end card: full title art with the Rhodesian flag top-left and C Squadron badge top-right; top-screen text "BATTLE FOR RHODESIA / C SQUADRON"; bottom screen has a large flag, game title, mission 01/15, OP NEUTRON name/place/date and "TOUCH TO DEPLOY".
+- 65_title_full_art_flag.png: title screen top with the full (no longer cropped) title art, flag and unit badge strip; full 3 x 5 operations grid below.
+- 66_controls_L_fire_move.png: holding L + UP for about half a second: player moves forward, view stays level, ammo falls 60 -> 53 (the old L-aim look mode that pointed at the sky is gone).
+- 67_controls_R_fire.png: holding R fires (ammo 45, TARGET DOWN, view level).
+- 68_stylus_look.png: stylus drag on the bottom screen changes the vertical view (more sky and higher gun position shown); the right stick maps to this stylus on the handheld.
+- 69_controls_new_tutorial.png: tutorial step 2 with the new instructions "LOOK: STYLUS OR RIGHT STICK. / FIRE: L / R BUTTONS. TAP TO GO ON."
+
+## Added with WP-7.197 (historical 3D uniforms: white C Squadron SAS, ZANLA and ZIPRA fighters)
+
+- 70_sas_white_olive_sentry_test.png: close-up of a C Squadron SAS sentry at the landing zone (temporary test ROM: spawn moved beside the sentry, enemies removed): fair white face, olive-green jungle fatigues, bush hat, webbing and boots.
+- 71_zanla_zipra_fighters_test.png: line-up of the four enemy types at the landing zone (temporary test ROM): dark-skinned fighters, ZANLA militia in olive with bush hat, ZANLA gunner in brown-khaki with soft cap, ZIPRA marksman in light khaki with bush hat, ZIPRA commander in brown-khaki with cap.
+- 72_sas_white_sentry_zoom.png: 5x zoom crop of screen 70 to read the white face, bush hat, olive tunic and webbing.
+- 73_zanla_zipra_fighters_zoom.png: 3x zoom crop of screen 71 to read the dark faces, bush hats/caps and olive/light-khaki/brown-khaki uniforms.
+- 74_shipping_lz_sentry.png: shipping ROM at the landing zone: C Squadron sentry in olive kit with pale face and the HUD/objective, captured before the final darkening of the enemy face wrap (SAS palette unchanged).

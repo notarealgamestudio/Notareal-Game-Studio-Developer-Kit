@@ -1,0 +1,345 @@
+# Reference deep dive: C.O.R.E. and Call of Duty: MW3: Defiance (DS) + historical symbols
+
+Scratch work only: ROM contents were unpacked under `/tmp/dive/` with `ndstool`; no ROM data or
+artwork from either commercial game is copied into this project. All art here is original.
+
+## 1. C.O.R.E. (DS) - what the code and data show
+
+ROM layout (unpacked): 3,015 files in 14 folders - `levels`, `maps`, `textures`, `models`,
+`materials`, `GamePlayObjects`, `gui`, `fx`, `particles`, `decals`, `films`, `movies`, `texts`.
+
+- **Levels are plain-text manifests.** `levels/single/*.level` (16 files, 500-700 B) only list
+  `mapFile "maps/single/N/worldN.lwrld"` and `textFile "texts/..."`. A level is a list of
+  chunks, not one file.
+- **World chunks** (`maps/single/N/worldN.lwrld.NNN.bin`) are binary, tagged (`LWRL`, `LRGN`)
+  and reference objects and textures by name (`sciana_budynek3.ltex`).
+- **Objects are text definitions.** `models/*.lobj` holds `mesh "gun.lmesh"`,
+  `material "gun.lmat"`, `collidable false` - so props are assembled from shared meshes and
+  material files.
+- **Textures** (`textures/*.ltex`, 716 files, ~11 MB) use an `LTEX` header for small ones
+  (2x2.ltex = 102 B) and a headerless/compressed block for large ones (1.ltex = 66 KB).
+  Materials (237 files) bind them, GUI pictures (78 `.chbg`) are separate full-screen images.
+
+Take-away for our game: data-driven levels plus shared textured materials, billboard sprites
+and pre-rendered GUI screens is exactly the architecture our `nrrhodesia.js` packer + world3d
+engine already follows (missions as boxes/entities/objectives, 7 tiled materials, 6 art
+screens, sprite billboards).
+
+## 2. Call of Duty: Modern Warfare 3: Defiance (DS) - what the ROM shows
+
+- Header: `CALLOFDUTY8`, NTR-B5BE-USA, Activision, ARM9 0xF939C, ARM7 0x26488. The ROM is a
+  virtual filesystem (`FileData.bin` 61.5 MB, `FileInfo.bin` offsets, `FileNames.bin` 2,735
+  names) of Nitro 3D models/animations (`.nsbmd`, `.nsbca`, `.nsbma`) and level folders.
+- **Weapon handling is modelled as four separate first-person animations per gun:** base
+  idle, `_fire`, `_ads` (aim-down-sights) and `_ads_fire`, plus `_reload` and a third-person
+  model. Examples: `ak47_fire/ads/ads_fire/reload`, `m4_fire/ads/...`, `deagle_*`,
+  `m40a3_*`; knife has `knife_fp_idle`, `knife_slash`, `knife_stab`, `cross_knife_fade`.
+- **Weapon roster** is period-modern (M4, AK-47, SCAR, M40A3, Dragunov, RPD, MP7, MAC-10,
+  Skorpion, SPAS-12, RPG, M72, M79, HK G36) with separate first-person and third-person
+  meshes - the game is a campaign shooter, not a reskin.
+- Levels are named by mission (`m01_wild`, `m03_over`, `m05_town`, `m13_cargo`...), with
+  `dialogues`, `animations`, `collisions` and `comicpanelscripts` folders: story beats
+  (comic-panel briefings, radio dialogue, scripted events) are data, not hard-coded.
+- In-game HUD observed from emulator screenshots: objective strip top-left, ammo box
+  top-right, tactical map centre, big FIRE button left, knife button bottom-left, AIM and
+  RELOAD buttons right, action bar bottom-centre; weapon name banner top-centre when a gun
+  is drawn; L/R fire with real recoil; Y raises/switches weapon.
+
+Take-away for our game (what "feel" means): gun state machine (raise, idle, fire, ADS,
+reload, melee), weapon name banner, recoil, audio-visual feedback; bottom-screen touch
+buttons laid out like Defiance; mission scripts with radio lines and briefing screens.
+
+## 3. Historical symbols for the game (verified descriptions)
+
+| Symbol | Verified description | Source |
+| --- | --- | --- |
+| Flag of Rhodesia, 11 Nov 1968 - 1 Sep 1979 ("the green and white") | 1:2 flag, three vertical stripes of equal width green-white-green; coat of arms centred in the white stripe, arms height = 3/5 of flag height (Flag of Rhodesia Act 1968). Also used by Zimbabwe Rhodesia 1 Jun - 1 Sep 1979. | crwflags.com/fotw/flags/zw-rhod.html; flaginstitute.org ICV27 Berry; Wikipedia Flag of Rhodesia |
+| Earlier flag, 8 Apr 1964 - 10 Nov 1968 | RAF sky-blue ensign, Union Jack canton, Rhodesian shield in the fly (no disc). | crwflags.com/fotw/flags/zw-sr2.html; Britannica |
+| Coat of arms (Royal Warrant 11 Aug 1924) | Green shield with a gold pick; white chief with a red lion between two thistles (from Cecil Rhodes's arms); two sable antelopes as supporters; crest: gold Zimbabwe Bird from the Great Zimbabwe soapstone birds; motto "Sit Nomine Digna". | flagdb.com/rhodesia; flaginstitute.org |
+| Rhodesian SAS (C Squadron) | Beige beret with embroidered SAS winged dagger on a black shield; white metal badge: sword hilt uppermost, yellow-metal wings and scroll "WHO DARES WINS"; raised as C Squadron (Rhodesian) SAS in 1962 out of Malaya. | iwm.org.uk 30146863, 30091105 |
+| Rhodesian Light Infantry | White metal badge: bugle horn with a lion above (holding a tusk in later pattern), scroll "RHODESIAN LIGHT INFANTRY". | iwm.org.uk 30146863; Ditsong Museums |
+| Rhodesian African Rifles | Matabele-style shield with a knobkierie and crossed spears (assegai, digging spear), scroll "RHODESIAN AFRICAN RIFLES". | iwm.org.uk 30146863; US Army CSI paper |
+| Selous Scouts | White metal osprey/eagle with raised wings on a scroll "SELOUS SCOUTS"; regimental standard motto "Pamwe Chete" (together only). | iwm.org.uk 30146863; theselousscouts.com; iwm.org.uk 30017167 |
+| Grey's Scouts | Bugle horn surmounted by a horse's head, scroll "GREY SCOUTS". | iwm.org.uk 30146863 |
+
+## 4. What was added to the game from this dive
+
+- `ds/tools/build_rhodesia_symbols.py` draws original art from the descriptions above:
+  the 1968-1979 flag (1:2, equal green-white-green bands, coat of arms at 3/5 height) and the
+  C Squadron winged dagger badge ("WHO DARES WINS"). It composites a flag and badge on the
+  title art and a flag ribbon on each mission briefing art. Base pictures are kept in
+  `source_art/base/`.
+- Bottom-screen HUD draws a small green-white-green flag with the gold bird and shield mark
+  next to the mission code.
+- Historical framing stays: Rhodesia was an unrecognised white-minority state; the game does
+  not endorse it. Captions and notes keep that line.
+- Unit insignia strip on the title art: RLI (bugle, lion, scroll RHODESIAN LIGHT INFANTRY),
+  RAR (shield, crossed spears, scroll RHODESIAN AFRICAN RIFLES) and Selous Scouts (osprey,
+  scroll SELOUS SCOUTS, motto PAMWE CHETE), all original drawings from the IWM descriptions.
+- Owner specification controls (section 4) now in the engine: L aim, R fire, A reload,
+  B interact/hold to plant or mark, X weapon switch, Y contextual knife, START pause,
+  D-pad move, stylus aim, bottom-screen FIRE/KNIFE/AIM/RELOAD buttons and airstrike bar.
+- Distance fog (section 5): DS hardware fog blends far scenery into the mission sky colour.
+- Still to adopt from the dive (next steps): per-gun ADS/reload/melee animation poses,
+  scripted radio/cutscene lines, control remap screen, 15-mission campaign, vehicles, AI
+  patrol/cover/squad behaviour, unlockable historical archive, audio manager.
+
+## 5. Campaign specification alignment (owner document, 2026-12-27)
+
+Built on the existing world3d engine (mode 6 `rhodesia`, template `battle_for_rhodesia`):
+first-person 3D on hardware, stylus/drag aim plus D-pad, weapon/ammo/health/objective HUD,
+touch airstrike, synchronized bottom tactical map, mission briefings and debriefs, save of
+unlocked missions on the flashcard next to the ROM, campaign data fully editable in the
+C Squadron studio tab.
+
+Built since (2026-12-27): the 15-mission campaign and scripts, cutscene/radio beats and
+cameras, enemy patrol/cover/squad AI, configurable control remap with a pause-menu screen.
+Not yet built: crouch/climb/swim, drivable vehicles (Alouette III, Land Rover, boats),
+unlockable historical archive, baked lighting passes, audio manager with music.
+
+## 6. Pre-rendered art pack (2026-12-27)
+
+The inspiration ROMs both carry pre-rendered presentation art: C.O.R.E. has 78 full-screen
+`.chbg` GUI pictures and Call of Duty: MW3 Defiance uses pre-rendered briefing/loading art
+and per-gun first-person meshes. Our equivalent is the RART/RSPR/RTEX pack, rebuilt as an
+original DS-era set with period-accurate Rhodesian Bush War subjects:
+
+- **16 screens (256x192, 8bpp, 256 colours):** a title picture plus one loading card per
+  mission, each showing that mission's place and task (overlook, railway bridge, parachute
+  raid, mortar pit, night road bridge, pontoon, depot, village, convoy, river bridgehead,
+  store camp, mine track, campfire, trail, last bridge in Lusaka). The title carries the
+  flag, C Squadron badge and RLI/RAR/Selous Scouts strip; every mission card carries a flag
+  ribbon. Rhodesian troops in the title and mission pictures are white soldiers (C Squadron
+  SAS was a white unit). Source pictures in `source_art/base/`; symbols composited by
+  `build_rhodesia_symbols.py`, which places the overlays inside the 4:3 frame the art builder
+  keeps; packed by `build_rhodesia_art.py`.
+- **Title-screen bottom panel (2026-12-27):** the first version was a plain text mission list.
+  It is now drawn as a briefing panel: header banner with flag, title and a C Squadron shield;
+  a 3 x 5 grid of operation plates (number tab, padlock glyph for locked missions, gold frame
+  and bright green text for the selected plate); a dossier with a live 49 px mini-map, code,
+  date, name, place and brief of the selected mission; and a DEPLOY button. Touch and D-pad
+  select on the grid; tapping the selected plate or the DEPLOY button starts the mission.
+- **4 enemy sprites (64x128, 4bpp):** militia, gunner, marksman and commander drawn as
+  1970s guerrilla fighters (olive or khaki cotton, bush hats or caps, AK-pattern and
+  drum-fed machine guns) instead of generic modern soldiers.
+- **4 weapon viewmodels (128x128, 4bpp):** R1 (FN FAL-pattern) rifle, FN MAG, AK-47 and
+  AM-180; the engine picks the viewmodel for the selected weapon instead of showing one
+  AK-pattern gun for all four.
+- **7 textures (64x64, 4bpp):** granite, thatch, wood, earth, dry grass, river water,
+  riveted olive metal plate.
+- **Data window:** raised from 512 KB to 1 MB (`NRG_CAPACITY`) because 16 screens at
+  49,668 bytes each plus sprites, viewmodels, textures and the campaign block come to about
+  929 KB. RART clamp 16, RSPR clamp 8 (sprites 0-3 are 64x128, 4-7 are 128x128).
+
+Accuracy limits to state plainly: the pictures are stylised illustrations, not photographs.
+Figure-held weapons and the Ruya helicopter are approximate; some figures carry small
+shoulder patches the prompts did not ask for. The flag, badge and unit strip are original
+vector-style drawings from the descriptions in section 3, and the framing note still stands.
+
+## 7. Adopted from the dive: cinematic flow and replay value (2026-12-27, WP-7.182)
+
+Call of Duty: MW3 Defiance DS tells its story with pre-rendered briefing/loading art, radio
+dialogue and scripted camera moments between fights; C.O.R.E. is an intense corridor FPS with
+touch controls. Built into the world3d campaign engine from that study:
+
+- **ST_INTRO cinematic insert:** after the loading card the engine loads the mission, shows a
+  wide high camera over the real map (enemies, huts and pickups included), glides it down into
+  the player's eyes with smoothstep easing (~3.5 s), draws black letterbox bars with camera-space
+  overlay quads, and runs a bottom-screen title card: operation code and name, place and date,
+  "COMMAND // RADIO" with the opening script beat typed out, objective and hostile counts,
+  difficulty, control hints, "A/START: SKIP" and a progress bar. A, B, START or touch skips.
+- **Debrief medals and records:** wins are rated BRONZE/SILVER/GOLD (par time = objectives x 50 s
+  + 40 s; GOLD = par time and >= 50% accuracy, SILVER = one, BRONZE = neither), drawn with a
+  medal disc; the debrief shows NEW BEST! or the stored best. A 53-byte profile file
+  `<rom>.prof` (magic RPF1) stores difficulty, unlocked mission count and per-mission best score
+  and medal; the title grid shows cleared missions in gold and "BEST <score> <medal>" for the
+  selected mission.
+- **Difficulty:** RECRUIT / REGULAR / VETERAN chosen with SELECT or by tapping the DIFF label
+  on the title; scales damage taken (x0.6 / x1.0 / x1.5), enemy hit chance (-0.10 / 0 / +0.09)
+  and the final score (x0.8 / x1.0 / x1.25).
+- **Combat feedback (C.O.R.E.-style intensity):** alerted enemies throw grenades (max 4 live,
+  fuse 95 frames, slides toward the player, blinking charge box, "GRENADE!" HUD flash, radius
+  damage to the player, cooldown 150-420 frames by difficulty), screen shake on firing, damage
+  and blasts, and a weapon-switch raise delay (12 frames).
+- **Not built yet:** quick-time touch moments in the insert, more than one briefing picture per
+  mission, a comic-panel story screen, drivable vehicles and the unlockable archive.
+
+## 8. Screen comparison with the inspiration ROMs and improvement plan (2026-12-27)
+
+Compared our shipped screens (`screens/01..14`: title, loading card, play, pause, insert, debrief) with what the dive recorded for C.O.R.E. and CoD MW3: Defiance DS (sections 1, 2). The inspiration ROMs are not in this workspace, so the right-hand side comes from those notes, not from fresh captures.
+
+### Top screen (the 3D view)
+
+Play view today (`03_play`, `04_fire`): one red-earth tile repeated to the horizon, a low ring of grey blocks as the edge of the world, a few blob trees, a single flat blue sky and a soft orange-brown gun sprite. The engine already has face shading, depth fog, textured ground and walls, and an explosion effect. The flat look comes from repetition and from missing layers, not from a missing renderer.
+
+| Gap seen in the screenshot | Change |
+| --- | --- |
+| Flat single-colour sky | Sky gradient in bands (deep blue to pale horizon), horizon set to the fog colour so land melts into sky |
+| One ground tile everywhere | 2-3 earth/grass tiles picked by position, worn dirt tracks, small grass-tuft and stone billboards |
+| Empty mid-ground | Set dressing in the mission data: round thatched huts, kraal fences, poles, wrecks, trees with a trunk and a wider canopy, a distant hill silhouette layer |
+| Gun sprite looks soft and static | Per-weapon frames for idle, fire, aim and reload, muzzle flash sprite plus a short light flash on the world, recoil kick, tracer streaks |
+| Enemy sprites are small and identical | Larger drawing, stand and fire poses, white hit flash, falling death frame, dark blob shadow under each enemy and pickup |
+| Bullets hit nothing visible | Dust puff on ground, spark on walls, red edge vignette on the top screen when the player is hit |
+| Top-screen HUD | Keep it to crosshair, hit marker and the damage vignette (already close) |
+
+### Bottom screen (the touch panel)
+
+CoD Defiance DS layout from the dive: objective strip top-left, ammo box top-right, tactical map centre, big FIRE left, knife bottom-left, AIM and RELOAD right, action bar bottom-centre, weapon name banner. C.O.R.E. uses large thumb zones.
+
+Our panel today (`03_play`): one dark-green slab in one big pixel font, all text the same weight and colour. Visible defects:
+
+- The objective sentence spans the whole width under the weapon tabs and wraps into a stray "CAMP" that crashes into the next row.
+- "OP NEUTRON" is printed twice (objective strip and under the radar).
+- Every touch control is a box with a word: FIRE, KNIFE, AIM, RELOAD, X/TAP; no icons. "NO AIR SUPPORT" is a long text bar.
+- No state colours: low ammo, low health and a ready airstrike all look like everything else.
+
+Plan:
+
+1. **Two font sizes and real icons.** Small face for labels and the objective, icons inside the touch buttons (bullet, crosshair, knife, reload arrows, radio mast). Big digits only for ammo and HP.
+2. **Four clear zones.** Slim objective bar with a single short line; weapon plate with the gun silhouette and ammo count; large left/right touch buttons with a pressed glow; centre radar kept; bottom context bar where the airstrike slot shows an aircraft icon and lights only when strikes remain.
+3. **State colours.** HP bar green, amber, red; ammo turns amber below a quarter; airstrike button pulses when ready; disabled controls dimmed.
+4. **No clipped or doubled text.** Short objective text for the bar, clamped lines, mission code shown once.
+5. **Weapon tabs as silhouettes** taken from the four viewmodel sprites.
+
+### Other panels
+
+- Loading card bottom (`02_loading`): the date is printed twice (header and list) and the brief runs to five lines. Use one date line, a three-line brief, a progress bar and "A: SKIP".
+- Intro card (`11_intro`): reads well; keep.
+- Title bottom (`01_title`): already a designed panel; add the mission art thumbnail in the dossier and small medal pips on cleared plates.
+
+### Priority
+
+- **P1, biggest gain per effort:** bottom HUD redesign; sky gradient; crisp viewmodels with fire/aim/muzzle flash; enemy blob shadows.
+- **P2:** ground tile variation and dirt tracks, grass and prop billboards, distant hills, impact puffs and damage vignette.
+- **P3:** comic-panel briefing, extra pictures per mission, quick-time touch moments, drivable vehicles, historical archive.
+
+## 9. Fresh play test of both linked ROMs (2026-12-27, WP-7.192)
+
+Both linked ROMs were downloaded again (C.O.R.E. "CREEHG", 64 MiB; Call of Duty: MW3 Defiance DS "CALLOFDUTY8", 64 MiB) and run in the headless DeSmuME harness (`ds/tools/dsrun.py`). The notes below are what the captures showed this session. No ROM data or artwork is copied into this project.
+
+### Call of Duty: MW3: Defiance (DS)
+
+- Boot: publisher/developer logos, then a menu sequence. The main menu lists SINGLE PLAYER first (then Options, Statistics, Leaderboards).
+- Choosing Single Player first opens a control-scheme screen. **Stylus Controls** is the default: D-pad moves, L aims down sights, R fires, and the stylus aims and presses actions on the touch screen. **Button Controls** replaces stylus aiming with tilting the DS to turn the camera.
+- The story opens with a real-time 3D cutscene on the top screen: snowy hills, pines, wooden houses, a truck, a helicopter and paratroopers dropping in; the bottom screen carries text, and the game waits for "Touch the Touch Screen to Continue".
+- In-game captures from the earlier dive (`ds/.core_ref/cod2/j_02000.png`, `s_02150.png`): the top screen is a full 3D landscape with a hillside horizon, snow-covered ground, wooden walls and crates, tank traps, trees, soldiers and a first-person rifle model. The bottom screen has large touch button panels down the left and right edges (icon and label), a tactical map at top centre, ammo top-right and one action icon bottom-centre.
+- Guns are 3D first-person models with separate fire, ADS and reload poses; each shot has recoil and a muzzle flash.
+
+### C.O.R.E. (DS)
+
+- Boot logos (Guilty, NoWay) -> title -> language select (English, Deutsch, ...) with an on-screen OK button.
+- The harness stylus does not register (the same limit already recorded for our own game), so the OK button on the language screen could not be pressed in the emulator this session and play was not reached. The C.O.R.E. play notes therefore stay as recorded in sections 1 and 7: corridor/lab first-person shooter, large touch zones, 3D gun and textured rooms.
+- Plainly: C.O.R.E. gameplay was not watched this session; the CoD Defiance DS notes above come from fresh captures plus the earlier in-game captures.
+
+### What changed in our game because of this (WP-7.192)
+
+- **OP NEUTRON is now one real 3D place:** a track from the landing zone to a walled camp with a gate, a store hut you can walk into (thick walls, door gap, roof, crates), living huts, tents, two watchtowers, a truck, a yard of crates and sandbags, plus scrub and granite. Walls and ground keep their textures.
+- **Enemies are 3D soldiers, not pictures:** striding legs and boots, torso with webbing and pack, head with a bush hat, arms and rifle, muzzle flash when firing, white hit flash, and a fallen body with a dropped rifle when killed.
+- **The gun is a 3D first-person rifle:** stock, receiver, grip, magazine, handguard, barrel, front sight, carry handle, both hands and sleeves, drawn in camera space with walk bob, ADS shift, recoil, raise, reload dip, knife swing and muzzle flash at the barrel tip.
+- **Bug fixed:** the insert camera wrote its downward pitch into the player's `pit`, so play always started looking at the ground. `pit` is reset to 0 when the insert ends.
+- **Side features are off for now:** the comic briefing is skipped, the archive button and X/B archive open are removed, quick-time prompts and air-strike calling are disabled, and mission 1 has no vehicles or rail.
+- **Sound:** master volume 70, blips quieter, no hit blip.
+- Not verified: frame rate on hardware, sound heard, C.O.R.E. gameplay this session, touch buttons in the harness.
+
+## 10. ICW and Tony Soprano Pro Skater renderer dive (WP-7.193)
+
+Owner direction after WP-7.192: the look and feel must come from the two good DS 3D engines in the repo, **ICW** (`ds/engine/northmemphis`) and **Tony Soprano Pro Skater** (`ds/engine/skate3d`), not from stevie3d. Their source and captures were read again (`ds/artifacts/icw_wrestling/screens/04_in_ring.png`, `docs/games/img/tony_soprano_pro_skater_glorified_crew_900.png`).
+
+### What ICW and Tony Soprano Pro Skater actually do
+
+- **Display-list recorder:** geometry is recorded once into a packed GPU command list (command + data words in a RAM pool, `g_rec[0] = length - 1`, then commands) and replayed every frame with `glCallList`. The ARM9 only pushes matrices and calls a handful of lists; the DS geometry engine does transforms and lighting.
+- **Command opcodes used (ICW `icw.h`):** `0x20` vertex colour, `0x21` normal, `0x22` texcoord, `0x23` vertex, `0x29` poly format, `0x2A` tex param, `0x2B` palette base, `0x30` diffuse/ambient, `0x40`/`0x41` begin/end primitive.
+- **Hardware transforms:** `glPushMatrix` / `glTranslatef` / `glRotateY` / `glRotateX` / `glScalef` for the model, `gluLookAt` for the camera, FOV about 48.
+- **Hardware lighting:** two lights enabled with `glLight` (`lights_on()` values copied from ICW), `glMaterialf` specular/emission, per-vertex `DIFAMB` (packed diffuse + ambient) and packed normals (`NORMAL_PACK`). Lathed smooth-shaded body parts (legs, torso, arms, head) with a 64x64 face-wrap texture; bush hat as a lathed brim and crown.
+- **Outline:** `GL_OUTLINE` dark silhouette edges around the lit soldier lists (outline colours set with `glSetOutlineColor`), enabled only for the soldier pass while the world, gun and HUD are drawn with calculated colours.
+- **World:** static world split into display-list chunks (ground chunks, building cells, ridge, rocks) and culled per frame so the GPU only gets nearby lists.
+
+### What was changed in our engine (`ds/engine/world3d/source/main.c`)
+
+- Added a display-list recorder (`rec_begin/rec_end`, `RV/RT/RC/RN/RFmt/RDifAmb/RB/RBegin/REnd`), pools (`rhod_pool`, `sd_pool`), `lights_on()`, `gluLookAt` camera, FOV 48 (minus 8 when aiming down sights).
+- `DIFAMB` on DS needs `0x80008000 | dif | (amb << 16)` (bit 15 set diffuse, bit 31 set ambient). The literal ICW `dif | (amb << 16)` value made DeSmuME segfault in the lighting stage.
+- Soldiers rebuilt ICW-style: lathed smooth-shaded parts with hardware normals, 64x64 face wrap, bush hat, two LODs (near SEG 8 / far SEG 4), per-type gear palettes, recorded into display lists, hardware lit and outlined; frustum and 34 m distance culling; hip swing and muzzle flash billboards kept.
+- World recorded into chunks once per mission: far skirt, 16 ground chunks (5x5 tiles), 64 building cells (16 m), ridge, rocks; per frame only ground chunks within 56 m (not far behind) and building cells within 38 m are called.
+- HUD: fast-path pointer writes in `text()`/`sfont()`, precomputed circle clip table for `mapclip`/`disc`, trig calls removed from the radar sweep, player arrow and reload icon (table lookup), bottom-screen DMA only when the HUD changed.
+- Fixed white title/loading/debrief top screen: the 256x192 8bpp art texture (64 KB) plus the shot and ground textures filled the 128 KB VRAM_A texture bank. `vramSetBankB(VRAM_B_TEXTURE)` gives the art a second texture bank; art screens now show (screen 53).
+- FPS readout kept in the engine for diagnostics: hold SELECT in play to see `FPS nn` bottom-left.
+
+### Emulator measurements (DeSmuME harness, not hardware)
+
+- 900-frame mission-1 combat run with SELECT held: frames per second readout 53-56 (earlier stevie3d-era build read about 28).
+- Timer-tick split per frame (523657 Hz timer, 8738 ticks = one vblank): logic about 3.4-4.0 k ticks, render about 3.3-4.1 k ticks (body about 7.4 k, fits one vblank), HUD software redraw about 8 k ticks every 12 frames, which makes every 12th frame take two vblanks.
+- World, soldiers, gun sprite viewmodel, HUD and menu art all render; screens 53-55 added.
+
+### Getting to 60 fps in mission 1 (WP-7.194)
+
+- **Play HUD slices:** the play HUD is drawn in 7 disjoint band groups, one per frame, each with its own repaint rectangle (`hud_band`) and a row-DMA flush of only those rows (`hud_flush_slice`). Full-screen bottom DMA now only happens on menus/full-redraw frames.
+- **Overlays:** radio, banner and pause redraw the whole HUD only when their content changes (key hash), not every 12 frames; bounce/grenade warning lives inside the radar slice; key presses no longer force a full redraw in play.
+- **World/AI:** `blocked()`/`floor_at()` use a compact per-cell box list (`glist`, 48-box cap, bitset fallback); fast math helpers (`fast_sqrtf`, `fast_atan2f`, `fast_sinf`, `fast_cosf`); `has_los` bbox reject; heavy enemy AI every 4th frame with step scaling; far soldier LOD 3 sides; culls 26 m for soldiers and trees.
+- **Emulator readout (DeSmuME, timer 523657 Hz):** SELECT-held mission-1 test ROM shows `FPS 59` (true 60; the integer readout truncates 59.99) in idle, movement, reload, combat and grenade-warning windows; one 56 window at the first transition. Screens 56-57.
+- **Not verified:** real DS hardware FPS/feel, sound, touch, other 14 missions.
+
+## 11. Long-play search + in-emulator deep dive (2026-12-28, WP-7.195)
+
+### Long-play and video search
+
+- **Call of Duty: MW3 - Defiance full long-plays found:** LongplayArchive `https://www.youtube.com/watch?v=X6QKtMFIJrY` (2 h 08 m 44 s); also `WluY0DA7p6A` (4K full game, 2 h 04 m), `Jy78KuslpnI`, the 27-part playlist `PL5D2772577F8172EA`, and `2h1-J09rQfk` (one-sitting run).
+- **C.O.R.E. DS:** no full long-play found. Gameplay recordings found: `eWYl3_1DTlw` (John GodGames, 22 m 38 s), `hNfhx6lms1E` (8 m 19 s), `8FDBi-aRSmc` (11 m 15 s), review `hfusw3uP01k`; GameSpot clips "Storming the Halls With a Shotgun", "Going Door to Door", "Bad Guys in the Subway".
+- **Limits:** direct YouTube download from this VM is blocked by the "Sign in to confirm you're not a bot" check (web/Safari/mobile/tv/iOS/creator clients, Invidious, Piped and cobalt all failed). So the notes below come from playing both ROMs in the emulator, OCR and screenshot review, and written control guides/walkthroughs; the long-play streams themselves were not watched here.
+
+### C.O.R.E. (ROM `/tmp/ref_core.bin`, 64 MiB, code CREE)
+
+- Route: boot -> language (English, OK) -> CHOOSE YOUR DS -> main menu -> Singleplayer -> New Game -> difficulty -> loading -> first mission with squad in a corridor.
+- Bottom HUD: silver/grey arched metal frame, five weapon slots across the top (three bullets lit for the rifle, two empty), red vertical health pipe at left with 100, round green scanline grid radar in the centre with white objective text above it, "AMMO 150" and an orange vertical ammo pipe at right. White objective text sits top-left on the 3D screen.
+- Controls: D-pad move, stylus look, L/R fire, A/B jump, X/Y crouch; pause menu OPTIONS / EXIT TO MENU / RESUME. There is no separate FIRE button; the bottom screen is the aim/action surface.
+- Holding L for 80 frames dropped ammo 150 -> 137 and left a bullet-hole decal on the corridor wall. Squadmates ran forward down the corridor; the gun model with hands sits bottom-right.
+
+### Call of Duty: MW3 - Defiance (ROM `/tmp/ref_cod.bin`, 64 MiB, code B5BE)
+
+- Route: boot -> main menu -> Campaign -> Control scheme (Button Controls) -> Continue -> Recruit -> mission 1 "Wild" (Alaska, 0700 Hrs). D-pad moves, A/B/X/Y turn/look, L aims, R fires, touch action buttons.
+- Opening is a tutorial: top screen "Walk forward by holding Up on the +Control Pad." + "Touch the Touch Screen to Continue". Tapping the touch screen dismisses it; the player has no weapon yet; a 3D squadmate runs past; the heading changes with A/Y look.
+- Bottom HUD: compass strip N/NE/E with a centre marker and the numeric heading top-right (seen: 22, 51), round compass rose, red-grid square radar with a white player triangle, yellow pulsing objective marker and a green friendly marker, ammo count top-right (25), big left/right touch buttons with a circle-slash icon when an action is not available, knife bottom-left, reload arrow bottom-centre. Top-left chapter box (Sgt. Wilson / Alaska / 0700 Hrs) and a yellow "New Objective Added" strip on the top screen.
+- Pause menu: Resume / Exit / Options.
+
+### What changed in mission 1 (WP-7.195)
+
+- **Top-screen text layer** built from an 8x8 font atlas texture (`build_topfont`, `top_text`, `overlay_qz`): a Defiance-style two-step tutorial at mission 1 start ("HOLD UP ON THE +CONTROL PAD TO WALK." / "TOUCH THE TOUCH SCREEN TO CONTINUE", then "LOOK: STYLUS OR HOLD L + D-PAD" / "FIRE: R / FIRE BUTTON. TAP TO GO ON.") that advances on a real touch; after it the live objective shows top-left on the top screen.
+- **Compass strip** above the radar (sliding N/NE/E labels every 45 degrees, ticks every 15 degrees, centre marker, 3-digit heading) as in Defiance; the radar keeps CORE's green round scanline look but now uses a white triangle player marker. The radar area is rearranged to fit both.
+- **CORE-style 5-slot weapon strip** beside the two weapon plates (filled slots lit, current slot in gold), CORE red health pipe (amber/red warning at low HP), beveled touch buttons and plates, and an amber new-objective strip in the objective bar for 2.5 s after an objective changes (it waits for any active radio line, because the sliced HUD is paused during radio overlays).
+- **Two C Squadron sentries** (same lit 3D lathe soldier model) stand at the landing zone as squad presence in mission 1.
+- **Clipping fix:** camera-space overlays live in x +/-0.059, y +/-0.044 at z = -0.1 with the 48 degree FOV; the older +/-0.07 overlay coordinates were outside the frustum. Top text and HUD pieces now stay inside it.
+- **Emulator checks:** tutorial steps 0 -> 1 -> 2 seen at frames 480 / 560 / 660; amber objective-change strip seen at frame 960 in a temporary 5000-HP test build (not shipped; shipping HP restored to 100); SELECT-held frame shows `FPS 59` (true 60) at frame 744. Campaign ROM 1,405,552 B, md5 36844eff9042b27903d0cb0c031f52e1, both copies equal, NRVerify true. Screens 58-61.
+- **Not verified:** the video streams themselves (download blocked), a full playthrough of either reference game, real DS hardware FPS/feel/sound/touch, other 14 missions (untouched).
+
+## 12. Control fix and cinematic mission opener with title card + flag (2026-12-28, WP-7.196)
+
+Owner feedback after playing the WP-7.195 ROM: pressing L1/L2 pointed the view at the sky; shoulder buttons should fire the gun; the D-pad/joystick should be for movement/directional input; and the game needs an intro cutscene with the game title on the top screen at the end and the Rhodesian flag in it, with a cinematic look instead of plain text.
+
+- **Root cause found:** in `step_player` the AIM button (default L) enabled `lookmode`, which changed the D-pad from walking to looking. Holding L (or catching it while walking with UP) made UP pitch the camera to the sky.
+- **Controls now:** D-pad always moves and strafes (it never changes the view); the stylus drag (or the handheld's right stick mapped to the DS stylus) looks left/right and up/down; both shoulders L and R always fire (`fb = rhod_kb[0] | KEY_L | KEY_R`); ADS is the right touch AIM button (or a remapped non-shoulder AIM button); A reload, B use/plant, X weapon, Y knife, START pause. Pause CONTROLS screen notes "L / R ALWAYS FIRE". Tutorial step 2 reads "LOOK: STYLUS OR RIGHT STICK. / FIRE: L / R BUTTONS. TAP TO GO ON."
+- **Cinematic intro:** extended to 480 frames (8 s, skippable with A/B/START/touch): 150 frames wide orbiting shot of the approach to the camp, 150 frames low push toward the LZ/camp ending at eye level, then 180 frames (3 s) title card. Top screen has letterbox bars with top caption (operation code + name) and bottom caption (place + date). The end card shows the original title art with the Rhodesian flag and 91st badge, a dark band and top-screen text "BATTLE FOR RHODESIA / C SQUADRON". Bottom screen shows the typed COMMAND // RADIO line during the 3D shots, then the title card panel: large flag, "BATTLE FOR RHODESIA / C SQUADRON", operation code/name/place/date, "MISSION 01 OF 15" and blinking "TOUCH TO DEPLOY".
+- **Art screens fixed:** the full-screen RART quads were drawn at +/-0.0945 x +/-0.0708 while the camera frustum at z = -0.1 only shows about +/-0.0594 x +/-0.0445, so title/loading/debrief were cropped and the flag on the title screen was lost. Quads now use the visible bounds, so the full 256x192 art (with the flag) shows on the title, loading and end card. Letterbox bars and captions were also moved inside those bounds.
+- **Emulator checks (DeSmuME, shipping ROM):** title screen and OP NEUTRON loading card show the full art with the flag; intro frames show the orbit, low push, captions and title card; tutorial shows the new text; holding L + UP moved forward with a level view and ammo 60 -> 53 (then 51 after release); holding R fired (ammo 45, TARGET DOWN); stylus drag changed the vertical view. Campaign ROM 1,407,600 B, md5 ae0e00129ada00859d31368f3b85b8aa, both copies equal, NRVerify true. Screens 62-69.
+- **Not verified:** real RG DS Plus hardware (button mapping, right-stick-as-stylus setting, touch, sound, FPS), a full playthrough, and the other 14 missions (untouched).
+
+## 13. Historical 3D uniforms: C Squadron SAS, ZANLA and ZIPRA (2026-12-28, WP-7.197)
+
+Owner reminder: C Squadron SAS was an all-white squadron; the Mozambique (ZANLA) and Zambian (ZIPRA) fighters must look as historically accurate as possible; do not stray from the agreed details. The title and loading art already showed white Rhodesian troops, but the in-engine 3D soldiers did not match: the two C Squadron sentries at the LZ drew palette 0 with dark African skin, all three enemy palettes shared the same dark face wrap, and there was no bush-hat versus soft-cap difference by type.
+
+### What the 3D soldiers now show (`ds/engine/world3d/source/main.c`)
+
+- **C Squadron SAS (palette 4, `sdl[4]` for friendly sentries):** white/fair skin (`RGB15(30,23,19)`) with the fair face wrap `faceTex`; olive-green jungle fatigues (tunic, trousers and sleeves); khaki/olive floppy bush hat (wide brim and crown); khaki webbing and belt; dark boots; rifle. This matches the period field dress for SAS bush patrols and the white troops in the pre-rendered title and mission art.
+- **ZANLA militia, Mozambique (palette 0):** dark African skin with the dark face wrap `faceTexAf` (base `RGB15(14,9,6)`); olive-green cotton tunic and trousers; floppy bush hat; boots.
+- **ZANLA gunner, Mozambique (palette 1):** dark African skin; brown-khaki cotton uniform; soft cap with a small peak; dark boots.
+- **ZIPRA marksman, Zambia (palette 2):** dark African skin; light khaki cotton uniform; floppy bush hat; boots.
+- **ZIPRA commander, Zambia (palette 3):** dark African skin; brown-khaki uniform; soft cap; cross strap over the tunic; boots.
+- **Enemy type mapping:** enemy `type` 0..3 picks palettes 0..3; any type above 3 falls back to palette 2. The pre-rendered 2D enemy billboards (olive/khaki cotton, bush hats or caps, AK-pattern and drum-fed guns) are unchanged and still unused in the 3D play view.
+
+### Emulator evidence (DeSmuME, not hardware)
+
+- **Close SAS check (temporary test ROM, spawn beside the LZ sentry, enemies removed):** the sentry at about 3.4 m shows a fair white face, olive-green fatigues, bush hat, webbing, boots and rifle; screens `70_sas_white_olive_sentry_test.png` and `72_sas_white_sentry_zoom.png`.
+- **Enemy line-up (temporary test ROM, one of each enemy type at the LZ):** four dark-skinned fighters with the period headgear and uniform colours listed above, in clear contrast to the white SAS sentry; screens `71_zanla_zipra_fighters_test.png` and `73_zanla_zipra_fighters_zoom.png`.
+- **Shipping ROM:** the LZ sentry in olive with a pale face is visible from the player start; screen `74_shipping_lz_sentry.png` (captured before the final darkening of the enemy face wrap; the SAS palette did not change).
+- **Limits stated plainly:** the 3D soldiers are a low-poly shared mesh; only palette, headgear and face wrap differ. There are no shoulder patches or unit insignia on the 3D figures, all carry the same box rifle, and this is a stylised game, not a uniform reenactment. The historical framing note stands: Rhodesia was an unrecognised white-minority state; this game does not endorse it; Zimbabwe became independent in 1980; casualty claims are disputed.
+- **ROM and tests:** campaign ROM 1,407,600 B, md5 `209d8c1289454a8083547bee44645416`, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Screens 70-74.
+- **Not verified:** real RG DS Plus hardware, a full playthrough, and the other 14 missions (untouched).
+

@@ -31,16 +31,29 @@ typedef struct { u8 type, flags; s16 x, y, z; } Ent;                            
 typedef struct { char name[12]; u8 dmg, rate, mag, pellets; u16 reserve; u8 spread, autof; u16 reload; u8 pad[2]; } Wp;   // 24 bytes
 typedef struct { u16 hp, sh, spd; u8 dmg, cd, burst, acc; u16 score; u8 scale, range; u16 col; } Et;          // 16 bytes
 typedef struct { u8 mode, res; u16 nbox, nent; u8 nweap, nety; s16 sx, sz, yaw, half; u16 sky0, sky1, ground, time; s16 ex, ez; u16 goal, pad; char title[32]; u16 run, jump, grav, hp, sh, pad2[3]; } Hd;  // 80 bytes
+typedef struct { u8 type, wp0, wp1, flags, airstrikes, pad[3]; s16 sx, sz, syaw; u16 nbox, nent, nobj; u16 sky, ground, time, pad2; s16 ex, ez; char code[16], name[24], place[24], date[16], brief[120], note[120]; } RhM;  // 352 bytes, C Squadron mission
+typedef struct { u8 kind, hold, flags, power; s16 x, z; u16 radius; char text[40]; } RhO;   // 50 bytes, campaign objective
 #pragma pack(pop)
+typedef char rhm_size_check[(sizeof(RhM) == 352) ? 1 : -1];
+typedef char rho_size_check[(sizeof(RhO) == 50) ? 1 : -1];
+typedef struct { u8 trig, who, cam, act, dur, pad[3]; s16 x, z; u16 r, pad2; char text[40]; } RhS;   // 56 bytes, cutscene / radio beat
+typedef char rhs_size_check[(sizeof(RhS) == 56) ? 1 : -1];
+typedef struct { s16 p1x, p1z, p2x, p2z, cx, cz; u8 role, squad, pad[2]; } RhA;   // 16 bytes, enemy AI: patrol P1/P2, cover point, role, squad
+typedef char rha_size_check[(sizeof(RhA) == 16) ? 1 : -1];
 
 // ---------------------------------------------------------------- world
 #define SC (1.0f / 16.0f)
 #define MAXB 300
 #define MAXE 64
 static const Hd *H; static const Bx *B; static const Ent *E0; static const Wp *W; static const Et *ET; static int nb, ne0, nw, nety;
-typedef struct { v16 X[2], Y[2], Z[2]; u16 c[6]; float x0, y0, z0, x1, y1, z1, h0, h1; u8 ramp, axis, tall; } Cb;
+typedef struct { v16 X[2], Y[2], Z[2]; u16 c[6]; float x0, y0, z0, x1, y1, z1, h0, h1; u8 ramp, axis, tall, tex, nodraw; s16 tu[6][4], tv[6][4]; } Cb;
 static Cb cb[MAXB];
-typedef struct { float x, y, z, yaw, anim, hurt; int type, hp, sh, st, cd, burst, losc, los, alive; } En;
+// uniform 8 m grid over the map (-64..64 m) so collision, floor and line-of-sight checks touch only nearby boxes
+#define GCELL 8.0f
+#define GN 16
+static u32 gbits[GN * GN][(MAXB + 31) / 32];
+static u16 gcnt[GN * GN]; static u16 glist[GN * GN][48];   // compact per-cell box list (48 cap; 0xffff = overflow, use gbits)
+typedef struct { float x, y, z, yaw, anim, hurt; int type, hp, sh, st, cd, burst, losc, los, alive; float hx, hz, p1x, p1z, p2x, p2z, cx, cz, lx, lz; int wpn, wt, role, squad, atcover, share, lost; int dt; } En;
 static En en[MAXE]; static int nen;
 typedef struct { float x, y, z; int type, taken; } Pk;
 static Pk pk[MAXE]; static int npk;
@@ -49,12 +62,37 @@ static const int LV[6] = { 32, 27, 22, 29, 24, 14 };
 static void make_box(Cb *o, const Bx *b)
 {
     o->x0 = b->x0 / 8.0f; o->y0 = b->y0 / 8.0f; o->z0 = b->z0 / 8.0f; o->x1 = b->x1 / 8.0f; o->y1 = b->y1 / 8.0f; o->z1 = b->z1 / 8.0f;
-    o->ramp = b->kind == 2; o->tall = (b->kind != 2) && (o->y1 - o->y0) >= 4.0f; o->axis = b->axis; o->h0 = b->h0 / 8.0f; o->h1 = b->h1 / 8.0f;
+    o->ramp = b->kind == 2; o->nodraw = b->kind == 3; o->tall = (b->kind != 2) && (o->y1 - o->y0) >= 4.0f; o->axis = b->axis; o->h0 = b->h0 / 8.0f; o->h1 = b->h1 / 8.0f;
+    o->tex = (b->pad >= 0 && b->pad < 8) ? (u8)b->pad : 0;
     o->X[0] = floattov16(o->x0 * SC); o->X[1] = floattov16(o->x1 * SC); o->Y[0] = floattov16(o->y0 * SC); o->Y[1] = floattov16(o->y1 * SC); o->Z[0] = floattov16(o->z0 * SC); o->Z[1] = floattov16(o->z1 * SC);
     u16 c = b->col, t = b->top ? b->top : b->col; for (int f = 0; f < 6; f++) o->c[f] = shade(f == 0 ? t : c, LV[f]);
 }
+static void grid_build(void)
+{
+    memset(gbits, 0, sizeof gbits);
+    for (int i = 0; i < nb && i < MAXB; i++) {
+        const Cb *c = &cb[i];
+        int x0 = (int)floorf((c->x0 + 64.0f) * (1.0f / GCELL)), x1 = (int)floorf((c->x1 + 64.0f) * (1.0f / GCELL));
+        int z0 = (int)floorf((c->z0 + 64.0f) * (1.0f / GCELL)), z1 = (int)floorf((c->z1 + 64.0f) * (1.0f / GCELL));
+        if (x0 < 0) x0 = 0; if (z0 < 0) z0 = 0; if (x1 >= GN) x1 = GN - 1; if (z1 >= GN) z1 = GN - 1;
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) gbits[z * GN + x][i >> 5] |= 1u << (i & 31);
+    }
+    for (int c = 0; c < GN * GN; c++) { int n = 0; for (int w = 0; w < (MAXB + 31) / 32; w++) n += __builtin_popcount(gbits[c][w]);
+        if (n > 48) { gcnt[c] = 0xffff; continue; } int k = 0;
+        for (int w = 0; w < (MAXB + 31) / 32; w++) { u32 bits = gbits[c][w]; while (bits) { int b = __builtin_ctz(bits); bits &= bits - 1; int bi = w * 32 + b; if (bi < nb && k < 48) glist[c][k++] = (u16)bi; } }
+        gcnt[c] = (u16)k; }
+}
 static const u8 FC[6][4][3] = { { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } }, { { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 }, { 0, 1, 1 } }, { { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 } },
     { { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 }, { 1, 1, 1 } }, { { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 }, { 0, 1, 0 } }, { { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 }, { 0, 0, 1 } } };
+static void box_uv_init(void)    // precomputed texture coordinates for the visible-face box pass (no float math per frame)
+{
+    for (int i = 0; i < nb; i++) { Cb *c = &cb[i];
+        for (int f = 0; f < 6; f++) for (int k = 0; k < 4; k++) { int cx = FC[f][k][0], cyk = FC[f][k][1], cz = FC[f][k][2]; int tu, tv;
+            if (f == 0) { tu = 1024 + (int)((cx ? c->x1 : c->x0) * 21.3333f); tv = 1024 + (int)((cz ? c->z1 : c->z0) * 21.3333f); }
+            else { float hv = (f == 1 || f == 2) ? (cx ? c->x1 : c->x0) : (cz ? c->z1 : c->z0); float yy = cyk ? c->y1 : c->y0; tu = 1024 + (int)(hv * 21.3333f); tv = (int)((c->y1 - yy) * 21.3333f); }
+            c->tu[f][k] = (s16)tu; c->tv[f][k] = (s16)tv; }
+    }
+}
 // ---- shared asset library (ASET): skyline ring, tiled ground, building facades. Textures are uploaded once; no ASET = the flat-colour look.
 static int tSky, tLand, tWall, useTex;
 static int up_tex(const u8 *b, int w, int h)
@@ -63,34 +101,156 @@ static int up_tex(const u8 *b, int w, int h)
     glTexImage2D(0, 0, bpp == 8 ? GL_RGB256 : GL_RGB16, w, h, 0, TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T, b + 4 + n * 2);
     glColorTableEXT(0, 0, n, 0, 0, (const u16 *)(b + 4)); return id;
 }
+// ---- C Squadron pre-rendered art: RART screens (256x192 8bpp), RSPR sprites (64x128 4bpp, colour 0 clear), RTEX tiles (128x128 8bpp)
+static const u8 *rArtP, *rSprP, *rTexP, *rPrpP; static unsigned rArtS, rSprS, rTexS; static int rArtN, rSprN, rTexN;
+static int tArt, rTexT[8], rSprT[8], rhod_art_loaded = -1;
+static const u8 *seq_blob(const u8 *base, int idx)
+{
+    if (!base || base[0] != 1 || idx < 0 || idx >= base[1]) return 0;
+    unsigned o = 8;
+    for (int i = 0; i < base[1]; i++) { unsigned l = base[o] | base[o + 1] << 8; o += 2; if (i == idx) return base + o; o += l; }
+    return 0;
+}
+static int up_pt(const u8 *pt, int w, int h, int key)
+{
+    if (!pt || pt[0] != 'P' || pt[1] != 'T') return 0;
+    int id; glGenTextures(1, &id); glBindTexture(0, id); int bpp = pt[2], n = bpp == 8 ? 256 : 16;
+    int fl = TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T; if (key) fl |= GL_TEXTURE_COLOR0_TRANSPARENT;
+    glTexImage2D(0, 0, bpp == 8 ? GL_RGB256 : GL_RGB16, w, h, 0, fl, pt + 4 + n * 2);
+    glColorTableEXT(0, 0, n, 0, 0, (const u16 *)(pt + 4)); return id;
+}
+static void rhod_art_tex(int idx)
+{
+    if (!rArtP || idx < 0 || idx >= rArtN) return;
+    if (tArt && idx == rhod_art_loaded) return;
+    const u8 *pt = seq_blob(rArtP, idx); if (!pt) return;
+    if (tArt) { glDeleteTextures(1, &tArt); tArt = 0; }
+    glGenTextures(1, &tArt); glBindTexture(0, tArt);
+    static u8 abuf[4 + 512 + 65536];
+    memcpy(abuf, pt, 4 + 512); memset(abuf + 4 + 512, 0, 65536);
+    memcpy(abuf + 4 + 512, pt + 4 + 512, 256 * 192);
+    glTexImage2D(0, 0, GL_RGB256, 256, 256, 0, TEXGEN_TEXCOORD, abuf + 4 + 512);
+    glColorTableEXT(0, 0, 256, 0, 0, abuf + 4);
+    rhod_art_loaded = idx; glBindTexture(0, 0);
+}
+// ---- DS GPU display-list recorder (the method ICW and Tony Soprano Pro Skater use): static geometry is converted
+// once into packed GPU commands and replayed with glCallList, so the GPU transforms and lights it and the ARM9
+// only pushes a short command stream.
+static u32 *g_rec; static u32 g_reclen, g_room; static u8 g_trunc;
+#define RHOD_POOL_W 56000
+#define SD_POOL_W   36000
+#define MDL_POOL_W  30000
+static u32 rhod_pool[RHOD_POOL_W], sd_pool[SD_POOL_W], mdl_pool[MDL_POOL_W], rhod_pool_used, sd_pool_used, mdl_pool_used;
+static u32 *cur_pool = rhod_pool, *cur_used = &rhod_pool_used, cur_cap = RHOD_POOL_W;
+static void rec_pool(u32 *buf, u32 words) { cur_pool = buf; cur_cap = words; cur_used = buf == rhod_pool ? &rhod_pool_used : buf == sd_pool ? &sd_pool_used : &mdl_pool_used; }
+static const u32 dl_empty[1] = { 0 };
+static void RW(u32 w) { if (g_rec) { if (g_reclen < g_room) g_rec[g_reclen++] = w; else g_trunc = 1; } }
+static void REC(u32 c, u32 p) { RW(c); RW(p); }
+static void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; g_trunc = 0; g_room = *cur_used < cur_cap ? cur_cap - *cur_used : 0; }
+static const u32 *rec_end(void)
+{
+    const u32 *l = dl_empty;
+    if (g_rec && !g_trunc && g_room > 0) { g_rec[0] = g_reclen - 1; l = g_rec; *cur_used += g_reclen; }
+    g_rec = 0; g_trunc = 0; g_room = 0; return l;
+}
+static void RV(int x, int y, int z) { if (g_rec) { RW(0x23); RW((u16)x | ((u32)(u16)y << 16)); RW((u16)z); } else glVertex3v16(x, y, z); }
+static void RT(int u, int v) { if (g_rec) REC(0x22, (u16)u | ((u32)(u16)v << 16)); else glTexCoord2t16(u, v); }
+static void RC(u16 c) { if (g_rec) REC(0x20, c); else glColor(c); }
+static void RN(u32 n) { if (g_rec) REC(0x21, n); else glNormal(n); }
+static void RFmt(u32 v) { if (g_rec) REC(0x29, v); else glPolyFmt(v); }
+static void RDifAmb(u16 dif, u16 amb) { if (g_rec) REC(0x30, 0x80008000u | dif | ((u32)amb << 16)); else { glMaterialf(GL_DIFFUSE, dif); glMaterialf(GL_AMBIENT, amb); } }
+static void RB(int id) { glBindTexture(0, id); if (g_rec) { REC(0x2A, glGetTexParameter()); int pal = 0; if (id && glGetColorTableParameterEXT(0, GL_COLOR_TABLE_FORMAT_EXT, &pal) && pal >= 0) REC(0x2B, pal); } }
+static void RBegin(int t) { if (g_rec) REC(0x40, t); else glBegin(t); }
+static void REnd(void) { if (g_rec) RW(0x41); else glEnd(); }
+static void lights_on(void)
+{
+    glLight(0, RGB15(31, 29, 24), floattov10(-0.35f), floattov10(-0.85f), floattov10(-0.40f));
+    glLight(1, RGB15(8, 9, 11), floattov10(0.5f), floattov10(-0.2f), floattov10(0.8f));
+    glMaterialf(GL_SPECULAR, RGB15(3, 3, 3));
+    glMaterialf(GL_EMISSION, RGB15(1, 1, 2));
+}
+static void mat_col(u16 c)
+{
+    int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+    RDifAmb(RGB15(r, g, b), RGB15(r * 2 / 5, g * 2 / 5, b * 2 / 5));
+}
+static void RNM(float x, float y, float z) { RN(NORMAL_PACK(floattov10(x), floattov10(y), floattov10(z))); }
 static void draw_cb(const Cb *o, int faces)
 {
-    for (int f = 0; f < 6; f++) { if (o->tall && tWall && f >= 1 && f <= 4) continue; if (f == 5 && !(faces & 1)) continue; glColor(o->c[f]); for (int k = 0; k < 4; k++) glVertex3v16(o->X[FC[f][k][0]], o->Y[FC[f][k][1]], o->Z[FC[f][k][2]]); }
+    for (int f = 0; f < 6; f++) { if (o->tall && tWall && f >= 1 && f <= 4) continue; if (f == 5 && !(faces & 1)) continue; RC(o->c[f]); for (int k = 0; k < 4; k++) RV(o->X[FC[f][k][0]], o->Y[FC[f][k][1]], o->Z[FC[f][k][2]]); }
 }
 // a rotated box in world metres (people, pickups): 5 faces, colour shaded per face
 static void qbox(float cx, float y0, float cz, float hx, float h, float hz, float yaw, u16 col)
 {
-    float s = sinf(yaw), c = cosf(yaw); v16 xs[8], ys[8], zs[8];
-    for (int i = 0; i < 8; i++) { float lx = (i & 1 ? hx : -hx), lz = (i & 2 ? hz : -hz), ly = i & 4 ? h : 0; xs[i] = floattov16((cx + lx * c + lz * s) * SC); zs[i] = floattov16((cz - lx * s + lz * c) * SC); ys[i] = floattov16((y0 + ly) * SC); }
+    int cy = (int)(cosf(yaw) * 4096.0f), sy = (int)(sinf(yaw) * 4096.0f);
+    int ox = floattov16(cx * SC), oz = floattov16(cz * SC), oy = floattov16(y0 * SC), ex = floattov16(hx * SC), ey = floattov16(h * SC), ez = floattov16(hz * SC);
+    v16 xs[8], ys[8], zs[8];
+    for (int i = 0; i < 8; i++) { int lx = (i & 1) ? ex : -ex, lz = (i & 2) ? ez : -ez;
+        xs[i] = (v16)(ox + ((lx * cy + lz * sy) >> 12)); zs[i] = (v16)(oz + ((-lx * sy + lz * cy) >> 12)); ys[i] = (v16)(oy + ((i & 4) ? ey : 0)); }
     static const u8 Q[6][4] = { { 4, 6, 7, 5 }, { 2, 3, 7, 6 }, { 1, 0, 4, 5 }, { 3, 1, 5, 7 }, { 0, 2, 6, 4 }, { 0, 1, 3, 2 } };
-    for (int f = 0; f < 6; f++) { glColor(shade(col, LV[f])); for (int k = 0; k < 4; k++) glVertex3v16(xs[Q[f][k]], ys[Q[f][k]], zs[Q[f][k]]); }
+    for (int f = 0; f < 6; f++) { RC(shade(col, LV[f])); for (int k = 0; k < 4; k++) RV(xs[Q[f][k]], ys[Q[f][k]], zs[Q[f][k]]); }
 }
+// 3D soldier: swinging legs and boots, torso with webbing and pack, head with bush hat, arms, rifle. armup > 0.1 = rifle at the shoulder, > 1 = firing.
 static void person(float x, float y, float z, float yaw, float sc, u16 body, u16 skin, float anim, float armup)
 {
-    float sw = sinf(anim) * 0.5f; float c = cosf(yaw), s = sinf(yaw);
-    qbox(x + c * 0.13f * sc + 0, y, z - s * 0.13f * sc, 0.09f * sc, 0.78f * sc, 0.1f * sc, yaw + sw * 0.4f, shade(body, 20));
-    qbox(x - c * 0.13f * sc, y, z + s * 0.13f * sc, 0.09f * sc, 0.78f * sc, 0.1f * sc, yaw - sw * 0.4f, shade(body, 20));
-    qbox(x, y + 0.78f * sc, z, 0.24f * sc, 0.62f * sc, 0.13f * sc, yaw, body);
-    qbox(x, y + 1.42f * sc, z, 0.13f * sc, 0.26f * sc, 0.13f * sc, yaw, skin);
-    qbox(x + c * 0.34f * sc, y + 0.82f * sc + armup * 0.35f * sc, z - s * 0.34f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, yaw, shade(body, 28));
-    qbox(x - c * 0.34f * sc, y + 0.82f * sc + armup * 0.2f * sc, z + s * 0.34f * sc, 0.06f * sc, 0.5f * sc, 0.07f * sc, yaw, shade(body, 28));
+    float c = cosf(yaw), s = sinf(yaw), sw = sinf(anim) * 0.20f * sc, lw = 0.085f * sc, lh = 0.74f * sc;
+    u16 trou = shade(body, 16), dark = RGB15(4, 4, 3) | BIT(15), web = shade(body, 28), hat = shade(body, 22), stl = RGB15(6, 7, 8) | BIT(15), slv = shade(body, 22);
+    for (int sd = -1; sd <= 1; sd += 2) {                       // legs: stride along the facing direction, boots at the foot
+        float ox = c * 0.11f * sc * sd, oz = -s * 0.11f * sc * sd, fw = (float)sd * sw;
+        qbox(x + ox + s * fw, y, z + oz - c * fw, lw, lh, lw, yaw, trou);
+        qbox(x + ox + s * fw, y, z + oz - c * fw, lw * 0.9f, 0.07f * sc, lw * 1.35f, yaw, dark);
+    }
+    qbox(x, y + lh, z, 0.21f * sc, 0.56f * sc, 0.115f * sc, yaw, body);
+    qbox(x + c * 0.10f * sc, y + lh + 0.10f * sc, z - s * 0.10f * sc, 0.15f * sc, 0.30f * sc, 0.035f * sc, yaw, web);
+    qbox(x - c * 0.13f * sc, y + lh + 0.10f * sc, z + s * 0.13f * sc, 0.14f * sc, 0.30f * sc, 0.06f * sc, yaw, shade(body, 12));
+    float hy = y + lh + 0.58f * sc;
+    qbox(x, hy, z, 0.055f * sc, 0.05f * sc, 0.055f * sc, yaw, skin);
+    qbox(x, hy + 0.04f * sc, z, 0.105f * sc, 0.20f * sc, 0.105f * sc, yaw, skin);
+    qbox(x, hy + 0.22f * sc, z, 0.20f * sc, 0.035f * sc, 0.20f * sc, yaw, hat);
+    qbox(x, hy + 0.25f * sc, z, 0.115f * sc, 0.08f * sc, 0.115f * sc, yaw, hat);
+    float up = armup > 0.1f ? 1.0f : 0.0f, ry = y + lh + 0.20f * sc + up * 0.10f * sc;
+    qbox(x + c * 0.36f * sc, ry, z - s * 0.36f * sc, 0.032f * sc, 0.07f * sc, 0.44f * sc, yaw, stl);           // rifle along the facing line
+    qbox(x + c * 0.78f * sc, ry + 0.02f * sc, z - s * 0.78f * sc, 0.022f * sc, 0.05f * sc, 0.20f * sc, yaw, shade(stl, 26));
+    qbox(x + c * 0.22f * sc + s * 0.22f * sc, y + lh + 0.14f * sc, z - s * 0.22f * sc - c * 0.22f * sc, 0.06f * sc, 0.34f * sc, 0.07f * sc, yaw, slv);   // right arm
+    qbox(x + c * 0.34f * sc + s * 0.19f * sc, ry - 0.10f * sc, z - s * 0.34f * sc - c * 0.19f * sc, 0.06f * sc, 0.30f * sc, 0.06f * sc, yaw, skin);  // left arm under the fore-end
+    if (armup > 1.0f) qbox(x + c * 0.96f * sc, ry + 0.02f * sc, z - s * 0.96f * sc, 0.09f * sc, 0.09f * sc, 0.09f * sc, yaw, RGB15(31, 24, 8) | BIT(15));   // muzzle flash
 }
 
 // ---------------------------------------------------------------- state
-enum { M_SAND, M_WAR, M_WASTE };
+enum { M_SAND, M_WAR, M_WASTE, M_RHOD };
+enum { ST_PLAY = 0, ST_WIN = 1, ST_DEAD = 2, ST_TITLE = 3, ST_LOAD = 4, ST_INTRO = 5, ST_COMIC = 6, ST_ARCH = 7 };
 static int mode, goal, score, frames, state, stars, kills, killsNeeded, tleft, msgt, hitm, flashd, tp, runi;
+// ---- Battle for Rhodesia: C Squadron campaign state
+static const RhM *RM; static const Wp *W0; static const Et *ET0;
+static int rhod_n, rhod_cur, rhod_obj, rhod_nobj, rhod_hold, rhod_unlocked = 1, rhod_sel, rhod_strikes, rhod_kills, rhod_done[15], rhod_tag[MAXE], rhod_enemyPct = 100, rhod_hp0 = 100, rhod_time, rhod_shots, rhod_hits, rhod_stealth, rhod_w0, rhod_w1, rhod_flash, rhod_air_t, rhod_bonus;
+static u32 rhod_kprev, rhod_kdown; static int rhod_remap, rhod_remap_sel; static u8 rhod_kc[6] = { 5, 4, 0, 1, 2, 3 }; static unsigned rhod_kb[6] = { KEY_R, KEY_L, KEY_A, KEY_B, KEY_X, KEY_Y }; static char remapPath[256];
+static const u32 rhod_btn_mask[6] = { KEY_A, KEY_B, KEY_X, KEY_Y, KEY_L, KEY_R }; static const char *rhod_btn_name[6] = { "A", "B", "X", "Y", "L", "R" }; static const char *rhod_act_name[6] = { "FIRE", "AIM", "RELOAD", "USE", "WEAPON", "KNIFE" };
+static int rhod_pause, rhod_pause_sel, rhod_load_i, rhod_load_t, rhod_art_idx;
+static int rhod_sf[12], rhod_q[16], rhod_qh, rhod_qt, rhod_rt, rhod_rwho, rhod_cut_t, rhod_cut_dur, rhod_cut_cam, rhod_ext, rhod_contact, rhod_obj_prev;
+static float rhod_cut_x, rhod_cut_z; static char rhod_rtext[44];
+static int rhod_ads, rhod_melee, rhod_raise, rhod_banner, rhod_recoil, rhod_reload_t; static char rhod_banner_s[16];
+static int rhod_pf, rhod_pa, rhod_pk, rhod_pr;   // touch buttons held this frame (pressed glow in the HUD)
+static int rhod_objnew, rhod_tut;   // new-objective amber strip; mission-1 tutorial step (0 walk, 1 look/fire, 2 done)
+// Controls: D-pad moves/strafes (or turns when the D-pad sides option is TURN); the stylus or right stick looks; both shoulders L/R fire; the touch AIM button aims.
+static float pvx, pvz, rhod_turnv, lookvx, lookvy; static int rhod_turns;   // walker velocity, eased look/turn, D-pad sides mode (0 strafe, 1 turn)
+#define RHOD_INTRO_CARD 300
+static int rhod_intro_i, rhod_intro_t, rhod_intro_dur = 480, rhod_boot_intro = 0, rhod_diff = 1, rhod_run_medal, rhod_newbest, rhod_gr_cd, rhod_gr_on;
+static int rhod_cm_t, rhod_cm_panel, rhod_arch_i, rhod_qte_t, rhod_qte_stage, rhod_qte_next, rhod_title_t;   // comic-panel briefing, historical archive, quick-time touch moments, frames on the title
+static u16 rhod_best[15]; static u8 rhod_medal[15]; static float rhod_shake, rhod_kick; static struct { float x, y, z, t; } rhod_gr[4]; static int rhod_gr_live[4];
+static char profPath[256];
+static const char *rhod_diff_name[3] = { "RECRUIT", "REGULAR", "VETERAN" }; static const char *rhod_medal_name[4] = { "NONE", "BRONZE", "SILVER", "GOLD" };
+static float rhod_airx, rhod_airz, rhod_boom_t, rhod_bx, rhod_bz, rhod_br;
+static float rhod_hitx[8], rhod_hity[8], rhod_hitz[8]; static u8 rhod_hitk[8], rhod_hitc[8];   // bullet impact puffs: life and kind (0 dust, 1 spark)
+static float trk[4][2]; static int trk_n, trk_cur = -1; static int sc_n, sc_cur = -1; static int dl_cur = -99; static float sc_x[128], sc_z[128], sc_s[128]; static u8 sc_t[128];   // patrol track and terrain scatter
+// drivable mounts (mission entities 8-11): Land Rover, Alouette III, river boat, horse; static railway pieces (12 track, 13 bridge, 14 wagon, 15 locomotive)
+#define MAXV 6
+static float vh_x[MAXV], vh_y[MAXV], vh_z[MAXV], vh_yaw[MAXV]; static u8 vh_t[MAXV]; static int veh_n, veh_in, veh_near; static float veh_spd, veh_eye;
+static const char *veh_name[4] = { "LAND ROVER", "ALOUETTE III", "RIVER BOAT", "HORSE" };
+#define MAXR 32
+static float rl_x[MAXR], rl_y[MAXR], rl_z[MAXR], rl_yaw[MAXR]; static u8 rl_t[MAXR]; static int rail_n;
+static void rhod_call_strike(void); static void rhod_next(void); static void rhod_start(int i); static void rhod_setup(int i); static void rhod_intro_begin(int i); static void rhod_boot_intro_begin(void); static void rhod_intro_step(void); static void rhod_prof_save(void); static void rhod_prof_load(void); static void rhod_begin_load(int i); static void rhod_load_step(void); static void rhod_pause_step(void); static void rhod_title_load(void); static void rhod_title_step(void); static void rhod_debrief_step(void); static void rhod_update(void); static void rhod_hud(void); static void rhod_banner_set(void); static void rhod_comic_step(void); static void rhod_arch_step(void); static void rhod_load_start(void); static void rhod_arch_open(int i);
 static float spd, jt; static int plat, jchain, lj, hitwall;   // 3D platformer movement (header res bit 1): momentum, jump chain, long jump
-static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
+static int perf_fps, perf_show; static float px, py, pz, vy, yaw, pit, bob; static int onground, hp, sh, maxhp, maxsh, wsel, cdw, reload, hurtf, rundown;
 static int mag[4], res[4]; static char msg[40];
 static float RUN, JUMP, GRAV; static u16 sky0, sky1, groundc;
 // Built-in ground: with no ASET land texture the floor was a single flat colour. This builds a 64x64 4bpp tile texture from the game's ground colour
@@ -111,9 +271,35 @@ static const float EYE = 1.62f, RAD = 0.42f;
 static void say(const char *s) { strncpy(msg, s, 39); msg[39] = 0; msgt = 150; }
 static int rnd(void) { static unsigned s = 12345; s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s & 0x7fffffff; }
 static float frand(void) { return (rnd() & 0xffff) / 65535.0f; }
-static void sfx_shot(int big) { snd_noise_ch(14, big ? 5000 : 9000, 100, 64); }
-static void sfx_blip(int hz, int ch) { snd_psg_ch(12 + (ch & 1), 4, hz, 90, 64); }
+// Short one-shot effects. The ARM7 PSG/noise channels ring until they are stopped, so every effect has a
+// lifetime in frames (then it is cut) and a modest volume. Ch 12/13 tones, 14 player shots, 15 enemy shots.
+static u8 sfx_life[4];
+static void sfx_cut(int ch, int frames) { int i = ch - 12; if (i >= 0 && i < 4) sfx_life[i] = (u8)(frames > 0 ? frames : 1); }
+static void sfx_tick(void) { for (int i = 0; i < 4; i++) if (sfx_life[i] && --sfx_life[i] == 0) snd_stop(12 + i); }
+static void sfx_tone(int ch, int duty, int hz, int vol, int frames) { snd_psg_ch(ch, duty, hz, vol, 64); sfx_cut(ch, frames); }
+static void sfx_noise(int ch, int hz, int vol, int frames) { snd_noise_ch(ch, hz, vol, 64); sfx_cut(ch, frames); }
+static void sfx_shot(int big) { sfx_noise(14, big ? 9000 : 13000, 58, big ? 6 : 4); }
+static void sfx_eshot(void) { sfx_noise(15, 17000, 16, 3); }
+static void sfx_blip(int hz, int ch) { sfx_tone(12 + (ch & 1), 2, hz, 17, 3); }
 
+// small fast float helpers for the per-frame soldier logic (keeps the ARM9 soft-float math out of libm)
+static float fast_sqrtf(float x) { if (x <= 1e-8f) return 0; union { float f; unsigned i; } u; u.f = x; u.i = (u.i >> 1) + 0x1fc00000u; float y = u.f; y = 0.5f * (y + x / y); y = 0.5f * (y + x / y); return y; }
+static float fast_atan2f(float y, float x)
+{
+    float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y; int sw = ay > ax; if (sw) { float t = ax; ax = ay; ay = t; }
+    float a = ax > 1e-6f ? ay / ax : 0.0f, s = a * a;
+    float r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * a + a;
+    if (sw) r = 1.57079637f - r; if (x < 0) r = 3.14159274f - r; if (y < 0) r = -r; return r;
+}
+static float fast_sinf(float a)
+{
+    const float pi = 3.14159274f, halfpi = 1.57079637f, two = 6.28318548f;
+    while (a > pi) a -= two; while (a < -pi) a += two;
+    float sg = a < 0 ? -1.0f : 1.0f, q = a < 0 ? -a : a; if (q > halfpi) q = pi - q;
+    float r = 1.27323954f * q - 0.40528473f * q * q; if (r > 1.0f) r = 1.0f; if (r < 0.0f) r = 0.0f;
+    return sg * r;
+}
+static float fast_cosf(float a) { return fast_sinf(a + 1.57079637f); }
 static float ramp_h(const Cb *c, float x, float z)
 {
     float t = c->axis == 2 ? (z - c->z0) / (c->z1 - c->z0) : (x - c->x0) / (c->x1 - c->x0); if (t < 0) t = 0; if (t > 1) t = 1; return c->y0 + c->h0 + (c->h1 - c->h0) * t;
@@ -121,18 +307,64 @@ static float ramp_h(const Cb *c, float x, float z)
 // highest walkable surface under (x,z) that is not above 'ref + step'
 static float floor_at(float x, float z, float ref, float r)
 {
-    float f = 0;
-    for (int i = 0; i < nb; i++)
-    {   const Cb *c = &cb[i]; if (x < c->x0 - r * 0.3f || x > c->x1 + r * 0.3f || z < c->z0 - r * 0.3f || z > c->z1 + r * 0.3f) continue;
-        float top = c->ramp ? ramp_h(c, x, z) : c->y1; if (top <= ref + 0.62f && top > f) f = top;
+    float f = 0; int cx = (int)floorf((x + 64.0f) * (1.0f / GCELL)), cz = (int)floorf((z + 64.0f) * (1.0f / GCELL));
+    for (int oz = -1; oz <= 1; oz++) for (int ox = -1; ox <= 1; ox++) {
+        int gx = cx + ox, gz = cz + oz; if ((unsigned)gx >= GN || (unsigned)gz >= GN) continue;
+        int cell = gz * GN + gx; u16 cn = gcnt[cell]; if (cn == 0) continue;
+        if (cn != 0xffff) { for (int k = 0; k < cn; k++) { const Cb *c = &cb[glist[cell][k]];
+                if (x < c->x0 - r * 0.3f || x > c->x1 + r * 0.3f || z < c->z0 - r * 0.3f || z > c->z1 + r * 0.3f) continue;
+                float top = c->ramp ? ramp_h(c, x, z) : c->y1; if (top <= ref + 0.62f && top > f) f = top; } continue; }
+        const u32 *bm = gbits[cell];
+        for (int w = 0; w < (MAXB + 31) / 32; w++) { u32 bits = bm[w]; while (bits) { int b = __builtin_ctz(bits); bits &= bits - 1; int i = w * 32 + b; if (i >= nb) continue;
+            const Cb *c = &cb[i]; if (x < c->x0 - r * 0.3f || x > c->x1 + r * 0.3f || z < c->z0 - r * 0.3f || z > c->z1 + r * 0.3f) continue;
+            float top = c->ramp ? ramp_h(c, x, z) : c->y1; if (top <= ref + 0.62f && top > f) f = top; } }
     }
     return f;
 }
 static int blocked(float x, float z, float y, float h, float r)
 {
-    for (int i = 0; i < nb; i++)
-    {   const Cb *c = &cb[i]; if (c->ramp) continue; if (x < c->x0 - r || x > c->x1 + r || z < c->z0 - r || z > c->z1 + r) continue;
-        if (c->y1 > y + 0.6f && c->y0 < y + h) return 1;
+    int cx = (int)floorf((x + 64.0f) * (1.0f / GCELL)), cz = (int)floorf((z + 64.0f) * (1.0f / GCELL));
+    for (int oz = -1; oz <= 1; oz++) for (int ox = -1; ox <= 1; ox++) {
+        int gx = cx + ox, gz = cz + oz; if ((unsigned)gx >= GN || (unsigned)gz >= GN) continue;
+        int cell = gz * GN + gx; u16 cn = gcnt[cell]; if (cn == 0) continue;
+        if (cn != 0xffff) { for (int k = 0; k < cn; k++) { const Cb *c = &cb[glist[cell][k]];
+                if (c->ramp) continue; if (x < c->x0 - r || x > c->x1 + r || z < c->z0 - r || z > c->z1 + r) continue;
+                if (c->y1 > y + 0.6f && c->y0 < y + h) return 1; } continue; }
+        const u32 *bm = gbits[cell];
+        for (int w = 0; w < (MAXB + 31) / 32; w++) { u32 bits = bm[w]; while (bits) { int b = __builtin_ctz(bits); bits &= bits - 1; int i = w * 32 + b; if (i >= nb) continue;
+            const Cb *c = &cb[i]; if (c->ramp) continue; if (x < c->x0 - r || x > c->x1 + r || z < c->z0 - r || z > c->z1 + r) continue;
+            if (c->y1 > y + 0.6f && c->y0 < y + h) return 1; } }
+    }
+    for (int rr = 0; rr < rail_n; rr++)                              // train wagons and locomotives stand solid on the rails
+    {   int t = rl_t[rr]; if (t < 2) continue; float base = rl_y[rr], top = base + (t == 2 ? 1.72f : 2.38f); if (top <= y + 0.6f || base >= y + h) continue;
+        float dx = x - rl_x[rr], dz = z - rl_z[rr], a = rl_yaw[rr], c = cosf(a), s = sinf(a);
+        float along = dx * s - dz * c, lat = dx * c + dz * s;
+        if (fabsf(along) < 2.80f + r && fabsf(lat) < 0.62f + r) return 1;
+    }
+    return 0;
+}
+// round body against boxes: the player is a circle, so corners slide instead of snagging on the square test
+static int circ_hits(const Cb *c, float x, float z, float y, float h, float r)
+{
+    if (c->ramp) return 0; if (c->y1 <= y + 0.6f || c->y0 >= y + h) return 0;
+    float dx = x < c->x0 ? c->x0 - x : x > c->x1 ? x - c->x1 : 0, dz = z < c->z0 ? c->z0 - z : z > c->z1 ? z - c->z1 : 0;
+    return dx * dx + dz * dz < r * r;
+}
+static int blockedc(float x, float z, float y, float h, float r)
+{
+    int cx = (int)floorf((x + 64.0f) * (1.0f / GCELL)), cz = (int)floorf((z + 64.0f) * (1.0f / GCELL));
+    for (int oz = -1; oz <= 1; oz++) for (int ox = -1; ox <= 1; ox++) {
+        int gx = cx + ox, gz = cz + oz; if ((unsigned)gx >= GN || (unsigned)gz >= GN) continue;
+        int cell = gz * GN + gx; u16 cn = gcnt[cell]; if (cn == 0) continue;
+        if (cn != 0xffff) { for (int k = 0; k < cn; k++) if (circ_hits(&cb[glist[cell][k]], x, z, y, h, r)) return 1; continue; }
+        const u32 *bm = gbits[cell];
+        for (int w = 0; w < (MAXB + 31) / 32; w++) { u32 bits = bm[w]; while (bits) { int b = __builtin_ctz(bits); bits &= bits - 1; int i = w * 32 + b; if (i >= nb) continue; if (circ_hits(&cb[i], x, z, y, h, r)) return 1; } }
+    }
+    for (int rr = 0; rr < rail_n; rr++)
+    {   int t = rl_t[rr]; if (t < 2) continue; float base = rl_y[rr], top = base + (t == 2 ? 1.72f : 2.38f); if (top <= y + 0.6f || base >= y + h) continue;
+        float dx = x - rl_x[rr], dz = z - rl_z[rr], a = rl_yaw[rr], c = cosf(a), s = sinf(a);
+        float along = dx * s - dz * c, lat = dx * c + dz * s;
+        if (fabsf(along) < 2.80f + r && fabsf(lat) < 0.62f + r) return 1;
     }
     return 0;
 }
@@ -153,8 +385,11 @@ static float world_ray(float ox, float oy, float oz, float dx, float dy, float d
 }
 static int has_los(float x0, float y0, float z0, float x1, float y1, float z1)
 {
-    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = sqrtf(dx * dx + dy * dy + dz * dz); if (l < 0.1f) return 1;
-    for (int i = 0; i < nb; i++) { float t = 1; if (seg_hits_box(&cb[i], x0, y0, z0, dx, dy, dz, &t) && t < 0.98f && cb[i].y1 > y0 - 0.5f) return 0; }
+    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, l = fast_sqrtf(dx * dx + dy * dy + dz * dz); if (l < 0.1f) return 1;
+    float xa = x0 < x1 ? x0 : x1, xb = x0 > x1 ? x0 : x1, ya = y0 < y1 ? y0 : y1, yb = y0 > y1 ? y0 : y1, za = z0 < z1 ? z0 : z1, zb = z0 > z1 ? z0 : z1;
+    for (int i = 0; i < nb; i++) { const Cb *c = &cb[i];
+        if (xb < c->x0 || xa > c->x1 || ya > c->y1 || yb < c->y0 - 0.5f || zb < c->z0 || za > c->z1) continue;
+        float t = 1; if (seg_hits_box(c, x0, y0, z0, dx, dy, dz, &t) && t < 0.98f && c->y1 > y0 - 0.5f) return 0; }
     return 1;
 }
 
@@ -249,7 +484,18 @@ static void load_world(void)
     if (h->used && h->count < 32) for (unsigned i = 0; i < h->count; i++) if (!memcmp(h->sec[i].id, "RULS", 4)) rules_read_section(nr_gamedata + h->sec[i].off, h->sec[i].size);
     if (!invN) inv_default_table();
     for (int i = 0; i < nb; i++) make_box(&cb[i], &B[i]);
-    mode = H->mode > 2 ? 0 : H->mode; tp = H->res & 1; plat = (H->res & 2) != 0 && mode == 0; sky0 = H->sky0 | BIT(15); sky1 = H->sky1 | BIT(15); groundc = H->ground | BIT(15); RUN = H->run / 10.0f; JUMP = H->jump / 10.0f; GRAV = H->grav / 10.0f; if (RUN < 2) RUN = 7; if (JUMP < 2) JUMP = 9; if (GRAV < 5) GRAV = 24;
+    grid_build();
+    W0 = W; ET0 = ET; RM = 0; rhod_n = 0; rhod_unlocked = 1; memset(rhod_done, 0, sizeof rhod_done); rhod_enemyPct = 100; rhod_hp0 = H->hp ? H->hp : 100;
+    rArtP = rSprP = rTexP = rPrpP = 0; rArtS = rSprS = rTexS = 0; rArtN = rSprN = rTexN = 0;
+    if (h->used && h->count < 32 && H->mode == 6) for (unsigned i = 0; i < h->count; i++) {
+        const u8 *sp = nr_gamedata + h->sec[i].off; unsigned ss = h->sec[i].size;
+        if (!memcmp(h->sec[i].id, "RHOD", 4)) { if (ss >= 8 && sp[0] == 1 && sp[1] > 0) { RM = (const RhM *)(sp + 8); rhod_n = sp[1] > 15 ? 15 : sp[1]; rhod_enemyPct = sp[2] ? sp[2] : 100; { const RhM *m0 = (const RhM *)RM; unsigned bm = (unsigned)m0->time | (((unsigned)m0->pad2 & 0xff) << 16); for (int k = 0; k < 6; k++) { unsigned c = (bm >> (k * 3)) & 7; rhod_kc[k] = (u8)(c < 6 ? c : 0); rhod_kb[k] = rhod_btn_mask[rhod_kc[k]]; } } } }
+        else if (!memcmp(h->sec[i].id, "RART", 4) && ss >= 8 && sp[0] == 1) { rArtP = sp; rArtS = ss; rArtN = sp[1] > 16 ? 16 : sp[1]; }
+        else if (!memcmp(h->sec[i].id, "RSPR", 4) && ss >= 8 && sp[0] == 1) { rSprP = sp; rSprS = ss; rSprN = sp[1] > 8 ? 8 : sp[1]; }
+        else if (!memcmp(h->sec[i].id, "RTEX", 4) && ss >= 8 && sp[0] == 1) { rTexP = sp; rTexS = ss; rTexN = sp[1] > 8 ? 8 : sp[1]; }
+        else if (!memcmp(h->sec[i].id, "RPRP", 4) && ss >= 8 && sp[0] == 1) { rPrpP = sp; }
+    }
+    mode = (H->mode == 6 && RM) ? M_RHOD : (H->mode > 2 ? 0 : H->mode); if (mode == M_RHOD) useTex = 0; tp = H->res & 1; plat = (H->res & 2) != 0 && mode == 0; sky0 = H->sky0 | BIT(15); sky1 = H->sky1 | BIT(15); groundc = H->ground | BIT(15); RUN = H->run / 10.0f; JUMP = H->jump / 10.0f; GRAV = H->grav / 10.0f; if (RUN < 2) RUN = 7; if (JUMP < 2) JUMP = 9; if (GRAV < 5) GRAV = 24;
 }
 static void new_game(void)
 {
@@ -274,17 +520,120 @@ static void new_game(void)
 
 // ---------------------------------------------------------------- 2D text on the stylus screen
 static u16 botb[256 * 192], *botv, *fbp;
+static u8 hud_dirty = 1; static int hud_fl_pend = -1;
 #define C_BLK RGB15(1, 1, 3) | BIT(15)
+static char *unum(char *d, int v) { char t[12]; int n = 0; if (v < 0) { *d++ = '-'; v = -v; } do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v); while (n) *d++ = t[--n]; return d; }
 static void px2(int x, int y, u16 c) { if ((unsigned)x < 256 && (unsigned)y < 192) fbp[y * 256 + x] = c; }
-static void rect(int x, int y, int w, int h, u16 c) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) px2(i, j, c); }
-static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) { px2(x + i + 1, y + j + 1, 0x8000); px2(x + i, y + j, c); } } }
+static void rect(int x, int y, int w, int h, u16 c)      // clipped row fill, 32-bit stores where it can
+{
+    if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; } if (x + w > 256) w = 256 - x; if (y + h > 192) h = 192 - y; if (w <= 0 || h <= 0) return;
+    u32 cc = (u32)c | ((u32)c << 16);
+    for (int j = y; j < y + h; j++) { u16 *p = fbp + j * 256 + x; int n = w;
+        if (((u32)p) & 2) { *p++ = c; n--; }
+        u32 *q = (u32 *)p; int m = n >> 1; for (int i = 0; i < m; i++) q[i] = cc; if (n & 1) p[n - 1] = c; }
+}
+static void text(int x, int y, const char *s, u16 c) { for (; *s; s++, x += 8) { int ch = *s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch <= 32 || ch > 127) continue; const u8 *g = font_bin + (ch - 32) * 64; if (x >= 0 && x <= 247 && y >= 0 && y <= 183) { u16 *p = fbp + y * 256 + x; for (int j = 0; j < 8; j++, p += 256) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) { p[256 + i + 1] = 0x8000; p[i] = c; } } else for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) if (g[j * 8 + i]) { px2(x + i + 1, y + j + 1, 0x8000); px2(x + i, y + j, c); } } }
+// Compact 3 x 5 pixel font (4 px advance) for labels, the objective bar and the touch-button captions
+static const char *g3(char ch)
+{
+    static const char *const A[26] = {
+    ".#.#.#####.##.#",
+    "##.#.###.#.###.",
+    "####..#..#..###",
+    "##.#.##.##.###.",
+    "####..##.#..###",
+    "####..##.#..#..",
+    "####..#.##.####",
+    "#.##.#####.##.#",
+    "###.#..#..#.###",
+    "..#..#..##.####",
+    "#.##.###.#.##.#",
+    "#..#..#..#..###",
+    "#.########.##.#",
+    "##.#.##.##.##.#",
+    "####.##.##.####",
+    "####.#####..#..",
+    "####.##.####..#",
+    "##.#.###.#.##.#",
+    "####..###..####",
+    "###.#..#..#..#.",
+    "#.##.##.##.####",
+    "#.##.##.##.#.#.",
+    "#.##.########.#",
+    "#.##.#.#.#.##.#",
+    "#.##.####.#..#.",
+    "###..#.#.#..###" };
+    static const char *const D[10] = {
+    "####.##.##.####",
+    ".#.##..#..#.###",
+    "###..#####..###",
+    "###..####..####",
+    "#.##.####..#..#",
+    "####..###..####",
+    "####..####.####",
+    "###..#..#..#..#",
+    "####.#####.####",
+    "####.####..####" };
+    static const char *const DOT = "...............";
+    if (ch == ' ') return DOT;
+    if (ch >= 'a' && ch <= 'z') ch -= 32;
+    if (ch >= 'A' && ch <= 'Z') return A[ch - 'A'];
+    if (ch >= '0' && ch <= '9') return D[ch - '0'];
+    switch (ch) {
+    case ':': return "....#.....#....";
+    case '-': return "......###......";
+    case '.': return ".............#.";
+    case '/': return "..#..#.#.#..#..";
+    case '%': return "#.#..#.#.#..#.#";
+    case ',': return "..........#.#..";
+    case '!': return ".#..#..#.....#.";
+    case '+': return "....#.###.#....";
+    case '=': return "...###...###...";
+    case '(': return ".#.#..#..#...#.";
+    case ')': return ".#...#..#..#.#.";
+    case '?': return "###..#.#.....#.";
+    case '>': return "#...#...#.#.#..";
+    case '<': return "..#.#.#...#...#";
+    }
+    return DOT;
+}
+static int swidth(const char *s) { int n = 0; for (; *s; s++) n += 4; return n; }
+static void sfont(int x, int y, const char *s, u16 c)
+{
+    for (; *s; s++, x += 4) { const char *g = g3(*s); if (x >= 0 && x <= 251 && y >= 0 && y <= 185) { for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) if (g[j * 3 + i] == '#') { fbp[(y + j + 1) * 256 + x + i + 1] = 0x8000; fbp[(y + j) * 256 + x + i] = c; } } else for (int j = 0; j < 5; j++) for (int i = 0; i < 3; i++) if (g[j * 3 + i] == '#') { px2(x + i + 1, y + j + 1, 0x8000); px2(x + i, y + j, c); } }
+}
 static void bar(int x, int y, int w, int v, int mx, u16 c) { rect(x, y, w, 6, RGB15(4, 4, 6) | BIT(15)); if (mx > 0) rect(x, y, w * (v < 0 ? 0 : v > mx ? mx : v) / mx, 6, c); }
+// 5 x 7 pixel font (6 px advance, 1 px shadow) for the campaign UI: labels, counters, buttons and captions
+static const u8 F5[][7] = {
+    {0,0,0,0,0,0,0}, {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30}, {15,16,16,16,16,16,15}, {30,17,17,17,17,17,30}, {31,16,16,30,16,16,31}, {31,16,16,30,16,16,16}, {15,16,16,17,17,17,14},
+    {17,17,17,31,17,17,17}, {31,4,4,4,4,4,31}, {7,1,1,1,1,17,14}, {17,18,20,24,20,18,17}, {16,16,16,16,16,16,31}, {17,27,21,21,17,17,17}, {17,25,21,19,17,17,17}, {14,17,17,17,17,17,14},
+    {30,17,17,30,16,16,16}, {14,17,17,17,21,18,13}, {30,17,17,30,20,18,17}, {15,16,16,14,1,1,30}, {31,4,4,4,4,4,4}, {17,17,17,17,17,17,14}, {17,17,17,17,17,10,4}, {17,17,17,21,21,21,10},
+    {17,17,10,4,10,17,17}, {17,17,10,4,4,4,4}, {31,1,2,4,8,16,31}, {14,17,19,21,25,17,14}, {4,12,4,4,4,4,31}, {14,17,1,2,4,8,31}, {30,1,1,14,1,1,30}, {2,6,10,18,31,2,2},
+    {31,16,30,1,1,17,14}, {14,16,16,30,17,17,14}, {31,1,2,4,4,4,4}, {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14}, {0,0,0,0,0,0,4}, {0,0,0,0,0,4,8}, {0,4,4,0,4,4,0},
+    {0,0,0,14,0,0,0}, {1,1,2,4,8,16,16}, {17,18,2,4,8,9,17}, {4,4,4,4,4,0,4}, {0,4,4,31,4,4,0}, {0,0,31,0,31,0,0}, {6,4,8,8,8,4,6}, {12,4,2,2,2,4,12},
+    {14,17,1,2,4,0,4}, {16,8,4,2,4,8,16}, {1,2,4,8,4,2,1}, {4,4,0,0,0,0,0}, {7,4,4,4,4,4,7}, {28,4,4,4,4,4,28}, {0,21,14,31,14,21,0},
+};
+static const u8 F5MAP[96] = {
+    0, 43, 0, 0, 0, 42, 0, 51, 46, 47, 54, 44, 38, 40, 37, 41, 27, 28, 29, 30, 31, 32, 33, 34,
+    35, 36, 39, 0, 50, 45, 49, 48, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 52, 0, 53, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+static int fw5(const char *s) { int n = 0; for (; *s; s++) n += 6; return n > 0 ? n - 1 : 0; }
+static void f5(int x, int y, const char *s, u16 c)
+{
+    for (; *s; s++, x += 6) { int ch = (u8)*s; if (ch < 32 || ch > 127) continue; const u8 *g = F5[F5MAP[ch - 32]];
+        for (int j = 0; j < 7; j++) for (int i = 0; i < 5; i++) if (g[j] & (16 >> i)) {
+            if ((unsigned)(x + i + 1) < 256 && (unsigned)(y + j + 1) < 192) fbp[(y + j + 1) * 256 + x + i + 1] = 0x8000;
+            if ((unsigned)(x + i) < 256 && (unsigned)(y + j) < 192) fbp[(y + j) * 256 + x + i] = c; } }
+}
+static void f5c(int cx, int y, const char *s, u16 c) { f5(cx - fw5(s) / 2, y, s, c); }
 static void hud_bottom(void)
 {
     fbp = botb; rect(0, 0, 256, 192, RGB15(2, 2, 5) | BIT(15)); char b[48]; u16 gold = RGB15(26, 22, 8) | BIT(15), wh = RGB15(28, 28, 28) | BIT(15), gr = RGB15(14, 14, 16) | BIT(15);
     text(6, 4, H->title, gold);
     const char *obj = mode == M_SAND ? "STARS" : mode == M_WAR ? "HOSTILES" : "RAIDERS"; int have = mode == M_SAND ? stars : kills, need = mode == M_SAND ? goal : killsNeeded;
-    sprintf(b, "%s %d/%d", obj, have, need); text(6, 18, b, wh); sprintf(b, "SCORE %d", score); text(6, 30, b, gr);
+    sprintf(b, "%s %d/%d", obj, have, need); text(6, 18, b, wh); { char *kp = b; memcpy(kp, "SCORE ", 6); kp = unum(kp + 6, score); *kp = 0; } text(6, 30, b, gr);
     if ((ruleFlags & 1) || ruleStep) { sprintf(b, "HONOR %d", honorA); text(150, 4, b, honorA < 0 ? RGB15(28, 6, 6) | BIT(15) : gold); }
     if (H->time) { sprintf(b, "TIME %d:%02d", tleft / 3600, (tleft / 60) % 60); text(6, 42, b, gr); }
     if (mode != M_SAND) { text(6, 58, "HEALTH", gr); bar(6, 68, 100, hp, maxhp, RGB15(24, 5, 5) | BIT(15)); if (maxsh) { text(6, 78, "SHIELD", gr); bar(6, 88, 100, sh, maxsh, RGB15(8, 18, 28) | BIT(15)); }
@@ -313,28 +662,41 @@ static void hud_bottom(void)
 static void damage_player(int d)
 {
     if (state) return; hurtf = 12;
+    if (mode == M_RHOD) { d = rhod_diff == 0 ? (d * 3 + 2) / 5 : rhod_diff == 2 ? (d * 3 + 1) / 2 : d; if (d < 1) d = 1; if (rhod_shake < 0.07f) rhod_shake = 0.07f; }   // difficulty scales incoming damage
     if (mode == M_SAND) { hp--; if (hp <= 0) state = 2; say("OUCH"); return; }
     if (sh > 0) { sh -= d; if (sh < 0) { hp += sh; sh = 0; } } else hp -= d; if (hp <= 0) { hp = 0; state = 2; say("YOU DIED"); }
 }
+static void hurt_enemy(int i, int dmg)
+{
+    En *n = &en[i]; if (!n->alive) return;
+    if (n->sh > 0) { n->sh -= dmg; if (n->sh < 0) { n->hp += n->sh; n->sh = 0; } } else n->hp -= dmg;
+    n->hurt = 8; n->st = 2; hitm = 8;
+    if (mode == M_RHOD) { for (int j = 0; j < nen; j++) { En *m2 = &en[j]; if (m2 == n || !m2->alive || m2->st || m2->squad != n->squad) continue; float ax = m2->x - n->x, az = m2->z - n->z; if (ax * ax + az * az < 26 * 26) { m2->st = 1; m2->share = 0; } } }
+    if (n->hp <= 0) { n->alive = 0; n->dt = 1; kills++; score += ET[n->type].score; say("TARGET DOWN"); if (mode == M_RHOD) { rhod_kills++;
+            if (n->role == 1) { for (int j = 0; j < nen; j++) { En *m2 = &en[j]; if (m2 == n || !m2->alive || m2->squad != n->squad) continue; m2->role = 1; m2->atcover = 0; m2->st = 2; m2->share = 1; break; } } }
+        if (ruleStep) { honorA += ruleStep; if (honorA > 100) honorA = 100; if (honorA < -100) honorA = -100; }
+        if (frand() * 100.0f < (float)ruleLoot && npk < MAXE) { Pk *k = &pk[npk++]; k->x = n->x; k->y = n->y + .3f; k->z = n->z; k->type = frand() < .5f ? 5 : 6; k->taken = 0; } }
+}
+static void rhod_banner_set(void) { rhod_raise = 20; rhod_banner = 90; if (W && wsel < nw) { memcpy(rhod_banner_s, W[wsel].name, 12); rhod_banner_s[12] = 0; } }
 static void fire(void)
 {
     if (!nw || state) return; const Wp *w = &W[wsel]; if (cdw > 0 || reload > 0) return; if (mag[wsel] <= 0) { if (res[wsel] > 0) reload = w->reload; return; }
-    mag[wsel]--; cdw = w->rate; sfx_shot(w->pellets > 1); float fx = sinf(yaw) * cosf(pit), fy = sinf(pit), fz = -cosf(yaw) * cosf(pit), ex = px, ey = py + EYE, ez = pz;
+    mag[wsel]--; cdw = w->rate; sfx_shot(w->pellets > 1);
+    if (mode == M_RHOD) { rhod_recoil = 12; if (rhod_flash < 5) rhod_flash = 5; float k = 1.0f - rhod_ads * 0.006f; float rk = (0.0055f + frand() * 0.0045f) * k; pit += rk; rhod_kick += rk; yaw += (frand() - 0.5f) * 0.009f * k; if (pit > 1.2f) pit = 1.2f; rhod_shake += 0.009f; if (rhod_shake > 0.05f) rhod_shake = 0.05f; }
+    if (mode == M_RHOD) { rhod_shots++; float ar = wsel == 3 ? 6.0f : 24.0f; for (int i = 0; i < nen; i++) { En *n = &en[i]; if (!n->alive || n->st) continue; float ddx = n->x - px, ddz = n->z - pz; if (ddx * ddx + ddz * ddz < ar * ar) { n->st = 2; if (n->cd < 20) n->cd = 20; } } } float fx = sinf(yaw) * cosf(pit), fy = sinf(pit), fz = -cosf(yaw) * cosf(pit), ex = px, ey = py + EYE, ez = pz;
     for (int p = 0; p < w->pellets; p++)
-    {   float ax = fx, ay = fy, az = fz;   // aim assist (D-pad aiming is coarse): pull the shot toward an enemy that is nearly on the crosshair
-        if (w->pellets == 1) { float bestc = 0.992f; for (int i = 0; i < nen; i++) { if (!en[i].alive) continue; float rx = en[i].x - ex, ry = en[i].y + 1.1f - ey, rz = en[i].z - ez, l2 = sqrtf(rx * rx + ry * ry + rz * rz); if (l2 < 1 || l2 > 70) continue; float cs2 = (rx * fx + ry * fy + rz * fz) / l2; if (cs2 > bestc && has_los(ex, ey, ez, en[i].x, en[i].y + 1.1f, en[i].z)) { bestc = cs2; ax = rx / l2; ay = ry / l2; az = rz / l2; } } }
-        float sp = w->spread / 1000.0f * 3.0f, dx = ax + (frand() - .5f) * sp, dy = ay + (frand() - .5f) * sp, dz = az + (frand() - .5f) * sp, l = sqrtf(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l;
+    {   float ax = fx, ay = fy, az = fz;   // shots go exactly where the crosshair points (no aim assist)
+        float sp = w->spread / 1000.0f * (mode == M_RHOD ? (1.5f - rhod_ads * 0.009f) : 3.0f), dx = ax + (frand() - .5f) * sp, dy = ay + (frand() - .5f) * sp, dz = az + (frand() - .5f) * sp, l = sqrtf(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l;
         float wt = world_ray(ex, ey, ez, dx, dy, dz, 90), bt = wt; int hit = -1;
         for (int i = 0; i < nen; i++) { if (!en[i].alive) continue; float rx = en[i].x - ex, ry = en[i].y + 1.0f - ey, rz = en[i].z - ez, t = rx * dx + ry * dy + rz * dz; if (t < 0 || t > bt) continue; float qx = ex + dx * t - en[i].x, qy = ey + dy * t - (en[i].y + 1.0f), qz = ez + dz * t - en[i].z; float r = 0.6f * ET[en[i].type].scale / 100.0f; if (qx * qx + qz * qz + qy * qy * 0.5f < r * r) { bt = t; hit = i; } }
-        if (hit >= 0) { En *n = &en[hit]; int d = w->dmg; if (n->sh > 0) { n->sh -= d; if (n->sh < 0) { n->hp += n->sh; n->sh = 0; } } else n->hp -= d; n->hurt = 8; n->st = 2; hitm = 8; sfx_blip(1800, 0);
-            if (n->hp <= 0) { n->alive = 0; kills++; score += ET[n->type].score; say("TARGET DOWN");
-                if (ruleStep) { honorA += ruleStep; if (honorA > 100) honorA = 100; if (honorA < -100) honorA = -100; }
-                if (frand() * 100.0f < (float)ruleLoot && npk < MAXE) { Pk *k = &pk[npk++]; k->x = n->x; k->y = n->y + .3f; k->z = n->z; k->type = frand() < .5f ? 5 : 6; k->taken = 0; } } }
+        if (hit >= 0) { hurt_enemy(hit, w->dmg); if (mode == M_RHOD) rhod_hits++; }
+        else if (mode == M_RHOD && wt < 89.0f) { float hx = ex + dx * wt, hy = ey + dy * wt, hz = ez + dz * wt; int s = -1; for (int e = 0; e < 8; e++) if (rhod_hitk[e] == 0) { s = e; break; } if (s < 0) s = (int)(frames & 7); rhod_hitx[s] = hx; rhod_hity[s] = hy; rhod_hitz[s] = hz; rhod_hitk[s] = 9; rhod_hitc[s] = hy > 0.25f ? 1 : 0; }
     }
 }
 static void step_player(void)
 {
-    scanKeys(); u32 kh = keysHeld(), kd = keysDown(); touchPosition t; touchRead(&t); static int lx = -1, ly = -1;
+    u32 kh = keysHeld(), kd = rhod_kdown; touchPosition t; touchRead(&t); static int lx = -1, ly = -1;   // main scans keys once per frame; a second scanKeys() here would clear keysDown()
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t > 0) { kh = 0; kd = 0; }
     if (savewarn > 0) savewarn--;
     if (kd & KEY_START) { if (inv.open) { inv_close(&inv); inv_persist(); } else inv_open(&inv); return; }
     if (inv.open) {
@@ -344,26 +706,66 @@ static void step_player(void)
         if (kd & KEY_B) { inv_close(&inv); inv_persist(); }
         return;
     }
-    if (kh & KEY_TOUCH) { if (lx >= 0) { yaw += (t.px - lx) * 0.012f; pit -= (t.py - ly) * 0.010f; } lx = t.px; ly = t.py; } else lx = ly = -1;
-    if (kh & KEY_LEFT) yaw -= 0.045f; if (kh & KEY_RIGHT) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f;
-    if (kh & KEY_X && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) reload = W[wsel].reload; }
-    if (kd & KEY_Y) tp ^= 1; if (kd & KEY_SELECT && nw > 1) { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; }
+    int td = mode == M_RHOD && state == ST_PLAY && !rhod_pause && rhod_cut_t <= 0;
+    int drv = mode == M_RHOD && veh_in != 0;   // driving: the D-pad steers the vehicle, not the walker
+    int btnFire = td && (kh & KEY_TOUCH) && t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 120;
+    int btnAim = td && (kh & KEY_TOUCH) && t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 98;
+    static int tbKnifePrev, tbReloadPrev;   // latch on the held touch zone, not the pen-down frame (the first pen frame can still carry stale coordinates)
+    int tKnife = td && ((kh | kd) & KEY_TOUCH) && t.px >= 4 && t.px <= 60 && t.py >= 124 && t.py <= 158;
+    int tReload = td && ((kh | kd) & KEY_TOUCH) && t.px >= 196 && t.px <= 252 && t.py >= 102 && t.py <= 158;
+    int btnKnife = tKnife && !tbKnifePrev; tbKnifePrev = tKnife;
+    int btnReload = tReload && !tbReloadPrev; tbReloadPrev = tReload;
+    int airTap = td && rhod_strikes > 0 && (kh & KEY_TOUCH) && t.px >= 64 && t.px <= 192 && t.py >= 168 && t.py <= 188;
+    int anyBtn = td && (kh & KEY_TOUCH) && ((t.px >= 4 && t.px <= 60 && t.py >= 42 && t.py <= 158) || (t.px >= 196 && t.px <= 252 && t.py >= 42 && t.py <= 158));
+    if (kh & KEY_TOUCH) { if (airTap) { if (kd & KEY_TOUCH) rhod_call_strike(); lx = ly = -1; } else if (anyBtn) { lx = ly = -1; } else { if (lx >= 0) { float lk = 1.0f - rhod_ads * 0.0035f; int ddx = t.px - lx, ddy = t.py - ly; if (ddx > 32) ddx = 32; if (ddx < -32) ddx = -32; if (ddy > 32) ddy = 32; if (ddy < -32) ddy = -32;   // cap one-frame jumps; the ease keeps the same total angle
+                    lookvx += (ddx * 0.011f * lk - lookvx) * 0.55f; lookvy += (ddy * 0.0085f * lk - lookvy) * 0.55f; } lx = t.px; ly = t.py; } } else lx = ly = -1;
+    if (lookvx > -0.0004f && lookvx < 0.0004f) lookvx = 0; if (lookvy > -0.0004f && lookvy < 0.0004f) lookvy = 0;
+    if (mode != M_RHOD || (state == ST_PLAY && !rhod_pause)) { yaw += lookvx; pit -= lookvy; lookvx *= 0.55f; lookvy *= 0.55f; } else lookvx = lookvy = 0;
+    if (mode == M_RHOD) { float tt = (!drv && rhod_turns) ? ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f) : 0.0f; float tv = tt * 0.042f * (1.0f - rhod_ads * 0.004f); rhod_turnv += (tv - rhod_turnv) * 0.22f; if (rhod_turnv > -0.0006f && rhod_turnv < 0.0006f) rhod_turnv = 0; if (!drv) yaw += rhod_turnv; }
+    if (mode == M_RHOD) { rhod_pf = btnFire; rhod_pa = btnAim; rhod_pk = tKnife; rhod_pr = tReload; }
+    { static int tutTouchPrev; if (td) { int tt = ((kh & KEY_TOUCH) && t.px > 2 && t.px < 253 && t.py > 2 && t.py < 189) != 0; if (tt && !tutTouchPrev && rhod_cur == 0 && rhod_tut < 2) { rhod_tut++; sfx_blip(1000, 0); } tutTouchPrev = tt; } else tutTouchPrev = 0; }
+    if (mode != M_RHOD) { if (!drv && (kh & KEY_LEFT)) yaw -= 0.045f; if (!drv && (kh & KEY_RIGHT)) yaw += 0.045f; if (kh & KEY_L) yaw -= 0.03f; if (kh & KEY_R) yaw += 0.03f; }
+    if (mode == M_RHOD) { int aimBtn = ((kh & rhod_kb[1]) && rhod_kb[1] != KEY_L && rhod_kb[1] != KEY_R) || btnAim; int wa = td && aimBtn && reload == 0 && rhod_melee == 0; if (wa && rhod_ads < 100) { rhod_ads += 14; if (rhod_ads > 100) rhod_ads = 100; } else if (!wa && rhod_ads > 0) { rhod_ads -= 14; if (rhod_ads < 0) rhod_ads = 0; } }
+    if (kh & (mode == M_RHOD ? rhod_kb[2] : KEY_X) && mode != M_SAND) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; } }
+    if (btnReload) { if (reload == 0 && mag[wsel] < W[wsel].mag && res[wsel] > 0) { reload = W[wsel].reload; rhod_reload_t = reload; sfx_blip(600, 0); } }
+    if (td && (btnKnife || (kd & (mode == M_RHOD ? rhod_kb[5] : KEY_Y))) && rhod_melee == 0) { rhod_melee = 18; rhod_ads = 0; sfx_blip(900, 1); }
+    if (mode != M_RHOD && (kd & KEY_Y)) tp ^= 1;
+    if (((kd & KEY_SELECT) || (mode == M_RHOD && (kd & rhod_kb[4]))) && nw > 1) { if (mode == M_RHOD) { wsel = (wsel == rhod_w0 && rhod_w1 != rhod_w0) ? rhod_w1 : rhod_w0; cdw = 0; reload = 0; rhod_melee = 0; rhod_ads = 0; rhod_raise = 12; rhod_banner_set(); sfx_blip(1000, 0); } else { wsel = (wsel + 1) % (nw > 4 ? 4 : nw); cdw = 10; reload = 0; } }
     if (pit > 1.2f) pit = 1.2f; if (pit < -1.2f) pit = -1.2f;
     if (state) { if (kd & KEY_A) new_game(); return; }
-    float f = 0, r = 0; if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; (void)r;
+    float f = 0, r = 0; if (!drv) { if (kh & KEY_UP) f += 1; if (kh & KEY_DOWN) f -= 1; if (mode == M_RHOD && !rhod_turns) { if (kh & KEY_RIGHT) r += 1; if (kh & KEY_LEFT) r -= 1; } }   // D-pad moves and strafes (or turns in TURN mode); it never changes look
     float sp = RUN * (mode == M_SAND ? 1.0f : 0.8f), dt = 1.0f / 60.0f; float mx = sinf(yaw) * f * sp * dt, mz = -cosf(yaw) * f * sp * dt;
-    if (kh & KEY_UP && kh & KEY_DOWN) mx = mz = 0;
-    if (plat) {   // Mario-64 style: speed builds up and bleeds off, less control in the air, back-pedalling is slow
+    if (mode == M_RHOD && r != 0) { mx += cosf(yaw) * r * sp * dt; mz += sinf(yaw) * r * sp * dt; }
+    if (f != 0 && r != 0) { mx *= 0.7071f; mz *= 0.7071f; }
+    if ((kh & KEY_UP) && (kh & KEY_DOWN)) { mx = 0; mz = 0; }
+    if (mode == M_RHOD) {   // walker: speed builds up and bleeds off, aiming slows the walk, strafe and back-pedal are slower
+        float maxsp = sp * 0.9f * (rhod_ads > 30 ? 0.55f : 1.0f);
+        float tf = f > 0 ? 1.0f : f < 0 ? -0.68f : 0.0f, tr = r * 0.82f; if (tf != 0 && tr != 0) { tf *= 0.7071f; tr *= 0.7071f; }
+        float tvx = (sinf(yaw) * tf + cosf(yaw) * tr) * maxsp, tvz = (-cosf(yaw) * tf + sinf(yaw) * tr) * maxsp;
+        int mv_in = (f != 0 || r != 0);
+        float acc = (mv_in ? 30.0f : 44.0f) * (onground ? 1.0f : 0.45f) * dt, dvx = tvx - pvx, dvz = tvz - pvz, dl = sqrtf(dvx * dvx + dvz * dvz);
+        if (dl > acc) { dvx = dvx / dl * acc; dvz = dvz / dl * acc; }
+        pvx += dvx; pvz += dvz;
+        if (!mv_in && pvx * pvx + pvz * pvz < 0.004f) pvx = pvz = 0;
+        mx = pvx * dt; mz = pvz * dt; spd = sqrtf(pvx * pvx + pvz * pvz);
+    } else if (plat) {   // Mario-64 style: speed builds up and bleeds off, less control in the air, back-pedalling is slow
         float target = f > 0 ? sp : f < 0 ? -sp * 0.5f : 0, acc = (f ? sp * 0.06f : sp * 0.10f) * (onground ? 1.0f : 0.35f);
         if (!onground && lj) acc = 0;
         float dv = target - spd; spd += dv > acc ? acc : dv < -acc ? -acc : dv;
         mx = sinf(yaw) * spd * dt; mz = -cosf(yaw) * spd * dt;
     }
-    float ny = py; hitwall = 0; if (!blocked(px + mx, pz, ny, 1.7f, RAD)) px += mx; else hitwall = 1; if (!blocked(px, pz + mz, ny, 1.7f, RAD)) pz += mz; else hitwall = 1;
+    float ny = py; hitwall = 0;
+    if (mode == M_RHOD) {                               // two sub-steps with a round body: walls slide, corners do not snag
+        float sx2 = mx * 0.5f, sz2 = mz * 0.5f;
+        for (int s = 0; s < 2; s++) {
+            if (!blockedc(px + sx2, pz, ny, 1.7f, RAD)) px += sx2; else { hitwall = 1; pvx = 0; }
+            if (!blockedc(px, pz + sz2, ny, 1.7f, RAD)) pz += sz2; else { hitwall = 1; pvz = 0; }
+        }
+    } else { if (!blocked(px + mx, pz, ny, 1.7f, RAD)) px += mx; else hitwall = 1; if (!blocked(px, pz + mz, ny, 1.7f, RAD)) pz += mz; else hitwall = 1; }
     float half = H->half / 8.0f; if (half > 8) { if (px > half - 1) px = half - 1; if (px < -half + 1) px = -half + 1; if (pz > half - 1) pz = half - 1; if (pz < -half + 1) pz = -half + 1; }
-    float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) py = fl; }
+    float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) { py += (fl - py) * (mode == M_RHOD ? 0.4f : 1.0f); if (fl - py < 0.03f) py = fl; } }
     if (plat && onground) jt += 1;
-    if ((kd & KEY_A) && onground) {
+    if ((kd & KEY_A) && onground && !drv) {
         if (plat) {
             if (jt < 12 && spd > sp * 0.4f) jchain = jchain < 2 ? jchain + 1 : 0; else jchain = 0;
             float k = jchain == 2 ? 1.64f : jchain == 1 ? 1.24f : 1.0f;   // single / double / triple jump heights (Mario 64: 42 / 52 / 69)
@@ -376,34 +778,1625 @@ static void step_player(void)
     if (py <= fl) { if (!onground) { jt = 0; lj = 0; } py = fl; vy = 0; onground = 1; } else if (py > fl + 0.05f) onground = 0; else onground = 1;
     for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->ramp) continue; if (vy > 0 && px > c->x0 - RAD && px < c->x1 + RAD && pz > c->z0 - RAD && pz < c->z1 + RAD && py + 1.75f > c->y0 && py + 1.6f < c->y0 + 0.4f) vy = 0; }
     if (py < -30) { damage_player(40); px = H->sx / 8.0f; pz = H->sz / 8.0f; py = floor_at(px, pz, 50, RAD); vy = 0; }
-    if (f && onground) bob += 0.2f;
+    if (mode == M_RHOD) { if (onground && spd > 0.6f) bob += 0.12f + 0.10f * spd / sp; } else if ((f || r) && onground) bob += 0.2f;
     if (cdw > 0) cdw--; if (reload > 0 && --reload == 0) { int n = W[wsel].mag - mag[wsel]; if (n > res[wsel]) n = res[wsel]; mag[wsel] += n; res[wsel] -= n; sfx_blip(500, 0); }
-    if (mode != M_SAND) { if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); if (nw && !(W[wsel].autof) && (kh & KEY_B) == 0) { } }
+    if (mode != M_SAND) { if (mode == M_RHOD && W && nw) { u32 fb = rhod_kb[0] | KEY_L | KEY_R; int fh = (kh & fb) || btnFire, fe = (kd & fb) || ((btnFire && (kd & KEY_TOUCH)) != 0); if (rhod_melee == 0 && rhod_raise == 0 && (W[wsel].autof ? fh : fe)) fire(); } else if (W && nw && ((kh & KEY_B) && (W[wsel].autof || (kd & KEY_B)))) fire(); }
     else if (kd & KEY_B) { /* sandbox: ground pound feel */ if (!onground) vy = plat ? -24 : -14; }
     for (int i = 0; i < npk; i++) { Pk *k = &pk[i]; if (k->taken) continue; float dx = k->x - px, dz = k->z - pz, dy = k->y - (py + 0.9f); if (dx * dx + dz * dz + dy * dy < 1.6f * 1.6f)
         { k->taken = 1; if (k->type == 4) { stars++; score += 500; say("STAR!"); sfx_blip(1500, 0); } else if (k->type == 5) { hp += 25; if (hp > maxhp) hp = maxhp; say("HEALTH"); sfx_blip(1100, 1); } else if (k->type == 6) { for (int q = 0; q < nw; q++) res[q] += W[q].mag; say("AMMO"); sfx_blip(1200, 1); } else if (k->type == 7) { score += 100; if (frand() < .5f) hp = hp + 10 > maxhp ? maxhp : hp + 10; say("LOOT"); sfx_blip(1300, 0); } } }
-    if (mode == M_SAND ? stars >= goal : killsNeeded > 0 ? kills >= killsNeeded && (!(H->ex || H->ez) || ((px - H->ex / 8.0f) * (px - H->ex / 8.0f) + (pz - H->ez / 8.0f) * (pz - H->ez / 8.0f) < 25)) : 0) { state = 1; say("COMPLETE"); sfx_blip(2000, 0); }
+    if (mode != M_RHOD && (mode == M_SAND ? stars >= goal : killsNeeded > 0 ? kills >= killsNeeded && (!(H->ex || H->ez) || ((px - H->ex / 8.0f) * (px - H->ex / 8.0f) + (pz - H->ez / 8.0f) * (pz - H->ez / 8.0f) < 25)) : 0)) { state = 1; say("COMPLETE"); sfx_blip(2000, 0); }
     if (H->time && state == 0 && --tleft <= 0) { state = 2; say("TIME UP"); }
     if (hurtf > 0) hurtf--; if (hitm > 0) hitm--; if (msgt > 0) msgt--;
 }
+static float ea_d[MAXE];
 static void step_enemies(void)
 {
     for (int i = 0; i < nen; i++)
-    {   En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = px - n->x, dz = pz - n->z, d = sqrtf(dx * dx + dz * dz); float wy = atan2f(dx, -dz); if (n->hurt > 0) n->hurt--;
-        if (((frames + i * 3) & 7) == 0 && d < 60) n->los = has_los(n->x, n->y + 1.5f, n->z, px, py + 1.4f, pz);
-        if (d > 60) { n->los = 0; }
-        if (n->st == 0 && n->los && d < 32) n->st = 1;
-        if (n->st == 0) { n->anim += 0.02f; continue; }
-        if (n->st == 2 && d > 70) n->st = 1;
-        float want = t->range > 3 ? t->range * 0.6f : 1.2f; n->yaw += (wy - n->yaw) * 0.18f; if (n->yaw - wy > 3.14f) n->yaw -= 6.28f; if (n->yaw - wy < -3.14f) n->yaw += 6.28f;
-        float sp = t->spd / 10.0f / 60.0f; int mv = 0;
-        if (d > want || !n->los) { float mx = sinf(n->yaw) * sp, mz = -cosf(n->yaw) * sp; if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } else if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
-            if (!mv) { float s2 = sinf(n->yaw + 1.5f) * sp, c2 = -cosf(n->yaw + 1.5f) * sp; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; } } }
-        else if (t->range > 3) { float s2 = sinf(n->yaw + 1.57f) * sp * 0.6f, c2 = -cosf(n->yaw + 1.57f) * sp * 0.6f; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; mv = 1; } }
-        n->y = floor_at(n->x, n->z, n->y + 1, 0.4f); if (mv) n->anim += 0.25f;
-        if (n->cd > 0) n->cd--; if (n->burst > 0 && (frames & 3) == 0 && n->los) { n->burst--; sfx_shot(0); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
-        else if (n->cd == 0 && n->los && d < (t->range > 3 ? t->range : 1.8f) + 8) { if (t->range > 3) { n->burst = t->burst; n->cd = t->cd; } else if (d < 1.8f) { damage_player(t->dmg); n->cd = t->cd; } }
+    {   En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type];
+        if (n->cd > 0) n->cd--;
+        int heavy = mode != M_RHOD || ((frames + i) % 4) == 0;
+        if (heavy) {
+            const float K = (mode == M_RHOD) ? 4.0f : 1.0f;
+            float dx = px - n->x, dz = pz - n->z, d = fast_sqrtf(dx * dx + dz * dz); float wy = (n->st || n->los) ? fast_atan2f(dx, -dz) : 0.0f; ea_d[i] = d;
+            if (n->hurt > 0) n->hurt--;
+            if (mode == M_RHOD) {
+                if (d > 60) n->los = 0; else if (((frames + i) % 12) == 0) n->los = has_los(n->x, n->y + 1.5f, n->z, px, py + 1.4f, pz);
+                if (n->los) { n->lx = px; n->lz = pz; n->lost = 0; } else if (n->st && n->lost < 900) n->lost += 4;
+                if (n->st && !n->share) { n->share = 1;
+                    for (int j = 0; j < nen; j++) { En *m2 = &en[j]; if (j == i || !m2->alive || m2->st || m2->squad != n->squad) continue; float sx = m2->x - n->x, sz = m2->z - n->z; if (sx * sx + sz * sz < 26 * 26) { m2->st = 1; m2->share = 1; } } }
+            } else {
+                if (((frames + i * 3) & 7) == 0 && d < 60) n->los = has_los(n->x, n->y + 1.5f, n->z, px, py + 1.4f, pz);
+                if (d > 60) n->los = 0;
+            }
+            if (n->st == 0 && n->los) { float det = mode == M_RHOD ? (rhod_stealth ? 13.0f : 21.0f) : 32.0f; if (d < det) n->st = 1; }
+            if (n->st == 0) {
+                if (mode == M_RHOD && (n->p1x != 0 || n->p1z != 0)) {          // patrol route: spawn -> P1 -> P2 -> P1 ...
+                    float tx = n->wpn == 0 ? n->p1x : n->wpn == 1 ? n->p2x : n->hx, tz = n->wpn == 0 ? n->p1z : n->wpn == 1 ? n->p2z : n->hz;
+                    if (n->wpn == 1 && n->p2x == 0 && n->p2z == 0) { tx = n->hx; tz = n->hz; }
+                    float vx = tx - n->x, vz = tz - n->z, vd = fast_sqrtf(vx * vx + vz * vz);
+                    if (vd < 0.55f) { if (n->wt > 0) { n->wt -= 4; n->yaw += 0.075f; } else { n->wt = 80; n->wpn = n->wpn == 0 ? ((n->p2x != 0 || n->p2z != 0) ? 1 : 2) : 0; } n->anim += 0.06f; }
+                    else { float sp2 = t->spd / 10.0f / 60.0f * 0.45f * K, mx2 = vx / vd * sp2, mz2 = vz / vd * sp2;
+                        if (!blocked(n->x + mx2, n->z, n->y, 1.7f, 0.45f)) n->x += mx2; if (!blocked(n->x, n->z + mz2, n->y, 1.7f, 0.45f)) n->z += mz2;
+                        n->yaw += (fast_atan2f(vx, -vz) - n->yaw) * 0.49f; n->y = floor_at(n->x, n->z, n->y + 1, 0.4f); n->anim += 0.18f * K; }
+                } else if (mode == M_RHOD) n->anim += 0.06f;
+                else n->anim += 0.02f;
+            } else {
+                if (mode == M_RHOD && n->st == 2 && d > 70) n->st = 1;
+                float want = t->range > 3 ? t->range * 0.6f : 1.2f; n->yaw += (wy - n->yaw) * (mode == M_RHOD ? 0.55f : 0.18f); if (n->yaw - wy > 3.14f) n->yaw -= 6.28f; if (n->yaw - wy < -3.14f) n->yaw += 6.28f;
+                float sp = t->spd / 10.0f / 60.0f; int mv = 0;
+                if (mode == M_RHOD) {                                              // alerted: cover, leader flank, marksman fallback, last-known search
+                    float tx = n->x, tz = n->z; int has = 0, searching = 0;
+                    if (n->role == 2 && d < 7.0f && n->los) { tx = n->x - dx / (d > 0.01f ? d : 1.0f) * 4.0f; tz = n->z - dz / (d > 0.01f ? d : 1.0f) * 4.0f; has = 1; n->atcover = 0; }
+                    else if (n->role == 1) { float fwx = fast_sinf(yaw), fwz = -fast_cosf(yaw), side = ((i + n->squad) & 1) ? 1.0f : -1.0f; tx = px + fwz * 4.5f * side + fwx * 2.5f; tz = pz - fwx * 4.5f * side + fwz * 2.5f; has = 1; }
+                    else if (n->cx != 0 || n->cz != 0) { tx = n->cx; tz = n->cz; has = 1; }
+                    if (n->role == 0 && !n->los && n->lost > 110 && (n->lx != 0 || n->lz != 0) && ((n->lx - n->x) * (n->lx - n->x) + (n->lz - n->z) * (n->lz - n->z)) > 1.0f) { tx = n->lx; tz = n->lz; has = 1; searching = 1; }
+                    if (has) {
+                        float cdx = tx - n->x, cdz = tz - n->z, cdl = fast_sqrtf(cdx * cdx + cdz * cdz);
+                        int moveit = n->role == 1 ? (d > want * 0.85f && cdl > 0.6f) : searching ? (cdl > 0.6f) : (!n->atcover && cdl > 0.45f);
+                        if (n->role == 2 && n->atcover && !searching && d >= 7.0f) moveit = 0;
+                        if (moveit) { float sp2 = sp * 3.0f * (n->role == 1 ? 0.85f : searching ? 0.6f : 1.2f), il = cdl > 0.01f ? cdl : 1.0f, mx = cdx / il * sp2, mz = cdz / il * sp2;
+                            if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
+                            if (!mv) { float s2 = fast_sinf(n->yaw + 1.5f) * sp2, c2 = -fast_cosf(n->yaw + 1.5f) * sp2; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; mv = 1; } }
+                        } else if (n->role != 1 && !searching) n->atcover = 1;
+                    }
+                } else if (d > want || !n->los) { float mx = fast_sinf(n->yaw) * sp, mz = -fast_cosf(n->yaw) * sp; if (!blocked(n->x + mx, n->z, n->y, 1.7f, 0.45f)) { n->x += mx; mv = 1; } else if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; } if (!blocked(n->x, n->z + mz, n->y, 1.7f, 0.45f)) { n->z += mz; mv = 1; }
+                    if (!mv) { float s2 = fast_sinf(n->yaw + 1.5f) * sp, c2 = -fast_cosf(n->yaw + 1.5f) * sp; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; } } }
+                else if (t->range > 3) { float s2 = fast_sinf(n->yaw + 1.57f) * sp * 0.6f, c2 = -fast_cosf(n->yaw + 1.57f) * sp * 0.6f; if (!blocked(n->x + s2, n->z + c2, n->y, 1.7f, 0.45f)) { n->x += s2; n->z += c2; mv = 1; } }
+                if (mode == M_RHOD) n->y = floor_at(n->x, n->z, n->y + 1, 0.4f);
+                if (mv) n->anim += 0.25f * K;
+            }
+        }
+        float d = ea_d[i];
+        if (n->burst > 0 && (frames & 3) == 0 && n->los && n->st) { n->burst--; sfx_eshot(); { float ch = 0.52f - d * 0.016f - t->acc * 0.012f; if (n->role == 2) ch += 0.08f; if (n->atcover) ch -= 0.06f; if (mode == M_RHOD) ch += rhod_diff == 0 ? -0.10f : rhod_diff == 2 ? 0.09f : 0.0f; if (ch < 0.06f) ch = 0.06f; if (frand() < ch) damage_player(t->dmg); } }
+        else if (n->st && n->cd == 0 && n->los && d < (t->range > 3 ? t->range : 1.8f) + 8) { if (t->range > 3) { n->burst = t->burst; n->cd = t->cd; } else if (d < 1.8f) { damage_player(t->dmg); n->cd = t->cd; } }   // only alerted enemies open fire
+        if (mode == M_RHOD && n->st && n->los && n->role != 2 && d > 7.0f && d < 28.0f && rhod_gr_cd <= 0) { for (int g = 0; g < 4; g++) if (!rhod_gr_live[g]) { rhod_gr_live[g] = 1; rhod_gr[g].x = n->x; rhod_gr[g].y = n->y + 1.4f; rhod_gr[g].z = n->z; rhod_gr[g].t = 95.0f; rhod_gr_cd = rhod_diff == 2 ? 150 : rhod_diff == 0 ? 420 : 280; sfx_blip(600, 1); break; } }
     }
+}
+// ---------------------------------------------------------------- Battle for Rhodesia: C Squadron campaign
+// The RHOD section of the data block holds up to 10 missions: each is a RhM header followed by its boxes,
+// entities and objectives. A mission is loaded into the same world arrays the other 3D game types use.
+static Hd chd; static Bx cbox[MAXB];
+static const RhM *rhod_m(int i)
+{
+    if (!RM || i < 0 || i >= rhod_n) return 0;
+    const u8 *p = (const u8 *)RM;
+    for (int k = 0; k < i; k++) { const RhM *m = (const RhM *)p; p += sizeof(RhM) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS) + (unsigned)m->pad[2] * sizeof(RhA); }
+    return (const RhM *)p;
+}
+static const RhO *rhod_o(int i)
+{
+    const RhM *m = rhod_m(rhod_cur); if (!m || i < 0 || i >= rhod_nobj) return 0;
+    return (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent)) + i;
+}
+static const RhS *rhod_sm(const RhM *m, int i)
+{
+    if (!m || i < 0 || i >= m->pad[1]) return 0;
+    return (const RhS *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO)) + i;
+}
+static const RhS *rhod_s(int i) { return rhod_sm(rhod_m(rhod_cur), i); }
+// scenery mesh props for mission mi (RPRP section): 8 bytes each [type, yaw, x*8, z*8, scale*256]
+static const u8 *rhod_props(int mi, int *n)
+{
+    *n = 0; if (!rPrpP || rPrpP[0] != 1 || mi < 0 || mi >= rPrpP[1]) return 0;
+    const u8 *p = rPrpP + 8;
+    for (int k = 0; k < mi; k++) { int c = p[0] | (p[1] << 8); p += 2 + c * 8; }
+    *n = p[0] | (p[1] << 8); return p + 2;
+}
+static const char *rhod_who_name[4] = { "SQUAD", "C SQUADRON", "COMMAND", "EXFIL" };
+static void rhod_win_now(void);
+static int rhod_script_trig(int trig);
+static void rhod_bind_default(void); static void rhod_bind_save(void); static void rhod_bind_load(void);
+static void rhod_radio_pump(void);
+static void rhod_mission(int i)
+{
+    const RhM *m = rhod_m(i); if (!m) return; const Bx *bx = (const Bx *)(m + 1);
+    memset(&chd, 0, sizeof chd); chd.mode = 1; chd.nbox = m->nbox > MAXB ? MAXB : m->nbox; chd.nweap = nw; chd.nety = nety;
+    chd.sx = m->sx; chd.sz = m->sz; chd.yaw = m->syaw; chd.half = 62 * 8; chd.sky0 = m->sky; chd.sky1 = m->sky; chd.ground = m->ground;
+    chd.ex = m->ex; chd.ez = m->ez; chd.hp = rhod_hp0; chd.run = 64; chd.jump = 90; chd.grav = 240;
+    { int k = 0; for (; k < 15 && m->code[k]; k++) chd.title[k] = m->code[k]; chd.title[k] = 0; }
+    H = &chd; B = cbox; nb = chd.nbox; for (int k = 0; k < nb; k++) { cbox[k] = bx[k]; make_box(&cb[k], &cbox[k]); }
+    box_uv_init();
+    grid_build();
+    W = W0; ET = ET0; sky0 = chd.sky0 | BIT(15); sky1 = chd.sky1 | BIT(15); groundc = chd.ground | BIT(15); RUN = 6.4f; JUMP = 9.0f; GRAV = 24.0f;
+}
+static void rhod_next(void)
+{
+    while (rhod_obj < rhod_nobj) {
+        const RhO *o = rhod_o(rhod_obj); if (!o || o->kind != 3) break;
+        int left = 0; for (int i = 0; i < nen; i++) if (en[i].alive && rhod_tag[i]) left++;
+        if (left) break;
+        rhod_obj++; sfx_blip(1500, 0);
+    }
+}
+static void rhod_blast(float x, float z, float rad, int dmg)
+{
+    rhod_bx = x; rhod_bz = z; rhod_br = rad; rhod_boom_t = 30; rhod_flash = 8;
+    for (int i = 0; i < nen; i++) { En *n = &en[i]; if (!n->alive) continue; float dx = n->x - x, dz = n->z - z, d = sqrtf(dx * dx + dz * dz);
+        if (d <= rad) { int dd = d > rad * 0.5f ? dmg / 2 : dmg; hurt_enemy(i, dd > 0 ? dd : 1); }
+        else if (d <= rad * 2.2f) n->st = 2; }
+    sfx_shot(1);
+}
+static void rhod_win_now(void)
+{
+    if (state != ST_PLAY) return;
+    state = ST_WIN; rhod_obj = rhod_nobj; say("MISSION COMPLETE"); sfx_blip(2000, 0);
+    int nx = rhod_cur + 2; if (nx > rhod_n) nx = rhod_n; if (nx > rhod_unlocked) rhod_unlocked = nx;
+    if (rhod_cur < 10) rhod_done[rhod_cur] = 1;
+    int secs = rhod_time / 60, bonus = 300; if (secs < 150) bonus += (150 - secs) * 4; if (rhod_shots > 0) bonus += (rhod_hits * 200 / rhod_shots) * 2; bonus += rhod_strikes * 100;
+    rhod_bonus = bonus; score += bonus;
+    if (rhod_diff == 2) score += score / 4; else if (rhod_diff == 0) score -= score / 5;   // difficulty score factor
+    { int acc = rhod_shots ? rhod_hits * 100 / rhod_shots : 0, par = rhod_nobj * 50 + 40, good = (secs <= par) + (acc >= 50);
+      int medal = good >= 2 ? 3 : good == 1 ? 2 : 1; rhod_run_medal = medal;
+      if (rhod_cur >= 0 && rhod_cur < 15) { rhod_newbest = score > rhod_best[rhod_cur]; if (rhod_newbest) rhod_best[rhod_cur] = score > 65535 ? 65535 : (u16)score; if (medal > rhod_medal[rhod_cur]) rhod_medal[rhod_cur] = (u8)medal; }
+      rhod_prof_save(); }
+}
+static int rhod_script_trig(int trig)
+{
+    int n = 0;
+    for (int i = 0; i < 12; i++) {
+        if (rhod_sf[i]) continue; const RhS *s = rhod_s(i); if (!s || s->trig != trig) continue;
+        if (trig == 2) { float dx = s->x - px, dz = s->z - pz; if (dx * dx + dz * dz > (float)s->r * s->r) continue; }
+        if (trig == 5 && rhod_time < (int)s->x * 60) continue; if (trig == 6 && rhod_kills < (int)s->x) continue;
+        rhod_sf[i] = 1; if (rhod_qt - rhod_qh < 16) { rhod_q[rhod_qt & 15] = i; rhod_qt++; n++; }
+    }
+    return n;
+}
+static void rhod_radio_pump(void)
+{
+    if (rhod_rt > 0) rhod_rt--;
+    while (rhod_rt == 0 && rhod_qh < rhod_qt) {
+        int i = rhod_q[rhod_qh & 15]; rhod_qh++; const RhS *s = rhod_s(i); if (!s) continue;
+        int k = 0; for (; k < 39 && s->text[k]; k++) rhod_rtext[k] = s->text[k]; rhod_rtext[k] = 0;
+        rhod_rwho = s->who & 3; rhod_rt = s->dur ? s->dur : 150;
+        if (s->act == 1) rhod_blast((float)s->x, (float)s->z, s->r ? (float)s->r : 8.0f, 40);
+        else if (s->act == 2) rhod_ext = 1;
+        else if (s->act == 3) { for (int k = 0; k < nen; k++) if (en[k].alive) { en[k].st = 2; en[k].share = 1; } rhod_contact = 1; }
+        else if (s->act == 4) rhod_blast((float)s->x, (float)s->z, s->r ? (float)s->r : 12.0f, 55);
+        else if (s->act == 5) { hp = maxhp; for (int w = 0; w < nw; w++) res[w] += W[w].mag; say("RESUPPLIED"); }
+        if (s->cam > 0) { rhod_cut_dur = s->dur ? s->dur : 150; rhod_cut_t = rhod_cut_dur; rhod_cut_cam = s->cam; rhod_cut_x = (float)s->x; rhod_cut_z = (float)s->z; }
+        break;
+    }
+    if (rhod_ext && rhod_cut_t == 0 && rhod_rt == 0 && rhod_qh >= rhod_qt) { rhod_ext = 0; rhod_win_now(); }
+}
+static void rhod_call_strike(void)
+{
+    return;   // air support and other side features are switched off while the core shooter is rebuilt
+    if (mode != M_RHOD || state != ST_PLAY || rhod_strikes <= 0 || rhod_air_t > 0) return;
+    const RhO *o = rhod_o(rhod_obj); float tx = px + sinf(yaw) * 10.0f, tz = pz - cosf(yaw) * 10.0f;
+    if (o) { tx = o->x / 8.0f; tz = o->z / 8.0f; }
+    rhod_airx = tx; rhod_airz = tz; rhod_air_t = 75; rhod_strikes--; say("AIR STRIKE CALLED"); sfx_blip(1500, 1);
+}
+static void rhod_free_spot(float *fx, float *fz, float fy)
+{
+    if (!blocked(*fx, *fz, fy, 1.7f, 0.45f)) return;
+    for (int r = 1; r <= 3; r++) for (int k = 0; k < 8; k++) { float a = k * 0.785398f, nx = *fx + cosf(a) * 0.8f * r, nz = *fz + sinf(a) * 0.8f * r; if (!blocked(nx, nz, fy, 1.7f, 0.45f)) { *fx = nx; *fz = nz; return; } }
+    *fx = *fz = 0;
+}
+static void rhod_setup(int i)
+{
+    const RhM *m = rhod_m(i); if (!m) return;
+    rhod_cur = i; rhod_obj = 0; rhod_hold = 0; rhod_time = 0; rhod_shots = rhod_hits = rhod_kills = 0; rhod_bonus = 0; rhod_remap = 0;
+    rhod_strikes = m->airstrikes; rhod_stealth = (m->flags & 1) != 0; rhod_air_t = 0; rhod_flash = 0; rhod_boom_t = 0; rhod_pause = 0; rhod_pause_sel = 0; rhod_ads = 0; rhod_melee = 0; rhod_recoil = 0; rhod_raise = 20; rhod_banner = 90; rhod_reload_t = 0;
+    rhod_objnew = 0; rhod_tut = i == 0 ? 0 : 2;
+    rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0; rhod_art_tex(rhod_art_idx);
+    rhod_mission(i);
+    px = m->sx / 8.0f; pz = m->sz / 8.0f; yaw = m->syaw * 0.0174533f; pit = 0; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; bob = 0; tp = 0; spd = 0; jt = lj = jchain = 0; pvx = pvz = 0; rhod_turnv = 0; lookvx = lookvy = 0;
+    maxhp = H->hp; hp = maxhp; sh = 0; maxsh = 0; hurtf = msgt = hitm = cdw = reload = 0;
+    rhod_nobj = m->nobj > 12 ? 12 : m->nobj;
+    memset(rhod_sf, 0, sizeof rhod_sf); rhod_qh = rhod_qt = 0; rhod_rt = 0; rhod_rwho = 0; rhod_cut_t = rhod_cut_dur = rhod_cut_cam = 0; rhod_ext = rhod_contact = 0; rhod_rtext[0] = 0;
+    rhod_w0 = m->wp0 < nw ? m->wp0 : 0; rhod_w1 = m->wp1 < nw ? m->wp1 : rhod_w0; wsel = rhod_w0; rhod_banner_set();
+    for (int w = 0; w < 4; w++) { mag[w] = w < nw ? W[w].mag : 0; res[w] = w < nw ? W[w].reserve : 0; }
+    nen = npk = kills = score = 0; memset(rhod_tag, 0, sizeof rhod_tag); veh_n = 0; veh_in = 0; veh_eye = 0; veh_spd = 0; veh_near = -1; rail_n = 0;
+    const Ent *es = (const Ent *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx)); int ne = m->nent > MAXE ? MAXE : m->nent;
+    const RhA *as = (const RhA *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent) + (unsigned)m->nobj * sizeof(RhO) + (unsigned)m->pad[1] * sizeof(RhS)); int na = m->pad[2], ai = 0;
+    for (int k = 0; k < ne; k++) {
+        const Ent *e = &es[k];
+        if (e->type <= 3 && nen < MAXE) {
+            En *n = &en[nen]; memset(n, 0, sizeof *n);
+            n->x = e->x / 8.0f; n->z = e->z / 8.0f; n->y = floor_at(n->x, n->z, e->y / 8.0f + 1, 0.4f);
+            n->type = e->type < nety ? e->type : 0; n->hp = ET[n->type].hp * rhod_enemyPct / 100; if (n->hp < 1) n->hp = 1; n->alive = 1; n->yaw = frand() * 6.28f; n->cd = 30 + rnd() % 60; n->st = (e->flags & 1) ? 1 : 0;
+            n->hx = n->x; n->hz = n->z;
+            if (ai < na) { const RhA *a = &as[ai]; n->p1x = a->p1x; n->p1z = a->p1z; n->p2x = a->p2x; n->p2z = a->p2z; n->cx = a->cx; n->cz = a->cz; n->role = a->role; n->squad = a->squad;
+                if (n->p1x != 0 || n->p1z != 0) rhod_free_spot(&n->p1x, &n->p1z, n->y); if (n->p2x != 0 || n->p2z != 0) rhod_free_spot(&n->p2x, &n->p2z, n->y);
+                if (n->cx != 0 || n->cz != 0) rhod_free_spot(&n->cx, &n->cz, n->y); }
+            ai++;
+            rhod_tag[nen] = 0;
+            for (int oi = 0; oi < rhod_nobj; oi++) { const RhO *o = rhod_o(oi); if (o->kind == 3) { float ox = o->x / 8.0f - n->x, oz = o->z / 8.0f - n->z, rr = o->radius / 8.0f; if (ox * ox + oz * oz <= rr * rr) rhod_tag[nen] = 1; } }
+            nen++;
+        } else if (e->type >= 12 && e->type <= 15 && rail_n < MAXR) {        // static rail piece or train: heading in flags, y = base height
+            int ri = rail_n++; rl_t[ri] = (u8)(e->type - 12); rl_x[ri] = e->x / 8.0f; rl_z[ri] = e->z / 8.0f; rl_yaw[ri] = (e->flags & 255) * 0.0245437f; rl_y[ri] = e->y / 8.0f;
+        } else if (e->type >= 8 && e->type <= 11 && veh_n < MAXV) {          // parked vehicle or horse: heading in flags
+            int vi = veh_n++; vh_t[vi] = (u8)(e->type - 8); vh_x[vi] = e->x / 8.0f; vh_z[vi] = e->z / 8.0f; vh_yaw[vi] = (e->flags & 255) * 0.0245437f;
+            if (vh_t[vi] == 2) vh_y[vi] = 0.14f; else { float fx = vh_x[vi], fz = vh_z[vi]; if (blocked(fx, fz, 0.1f, 1.4f, 1.0f)) rhod_free_spot(&fx, &fz, 0.1f); vh_x[vi] = fx; vh_z[vi] = fz; vh_y[vi] = floor_at(fx, fz, 0.25f, 0.8f); }
+        } else if ((e->type == 5 || e->type == 6) && npk < MAXE) { Pk *k2 = &pk[npk++]; k2->x = e->x / 8.0f; k2->y = e->y / 8.0f; k2->z = e->z / 8.0f; k2->type = e->type; k2->taken = 0; }
+    }
+    inv_reset(); inv.open = 0; rhod_run_medal = 0; rhod_newbest = 0; rhod_gr_cd = 240; rhod_shake = 0; rhod_kick = 0; rhod_qte_t = 0; rhod_qte_stage = 0; rhod_qte_next = 0;
+    for (int g = 0; g < 4; g++) { rhod_gr_live[g] = 0; rhod_gr[g].x = rhod_gr[g].y = rhod_gr[g].z = rhod_gr[g].t = 0; }
+    memset(rhod_hitk, 0, 8); trk_cur = -1; sc_cur = -1; dl_cur = -99;
+}
+static void rhod_start(int i)
+{
+    const RhM *m = rhod_m(i); if (!m) return;
+    rhod_setup(i); state = ST_PLAY; rhod_next(); say(m->code); rhod_obj_prev = rhod_obj; rhod_script_trig(0);
+}
+static void rhod_title_load(void)
+{
+    if (!RM) return;
+    if (rhod_sel < 0) rhod_sel = 0; if (rhod_sel >= rhod_n) rhod_sel = rhod_n - 1;
+    rhod_mission(rhod_sel); nen = npk = 0; rhod_obj = 0; rhod_hold = 0; rhod_boom_t = 0; rhod_flash = 0; rhod_air_t = 0;
+    px = chd.sx / 8.0f; pz = chd.sz / 8.0f; yaw = chd.yaw * 0.0174533f; pit = -0.02f; py = floor_at(px, pz, 50, 0.4f); vy = 0; onground = 1; tp = 0; rhod_title_t = 0; veh_n = 0; veh_in = 0; veh_eye = 0; rail_n = 0; state = ST_TITLE;
+    rhod_art_idx = 0; rhod_art_tex(0);
+}
+// C.O.R.E.-style loading/briefing card: the mission's pre-rendered art on the top screen and its map on the HUD screen
+static void rhod_load_start(void) { rhod_load_t = 140; state = ST_LOAD; }
+static void rhod_begin_load(int i)
+{
+    const RhM *m = rhod_m(i); if (!m) return;
+    rhod_load_i = i; rhod_cm_t = 0; rhod_cm_panel = 0; rhod_pause = 0; rhod_cur = i;   // comic briefing and archive are off for now: go straight to the loading card
+    rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0; rhod_art_tex(rhod_art_idx);
+    rhod_load_start(); sfx_blip(1300, 0);
+}
+// Comic-panel story briefing (Call of Duty style): three captioned panels cropped from the mission's own art, before the loading card
+static const char *rhod_panel_label[3] = { "THE GROUND", "THE ORDER", "THE JOB" };
+static void rhod_cap(const RhM *m, int k, char *out, int cap)
+{
+    out[0] = 0; if (!m) return;
+    if (k == 0) { snprintf(out, cap, "%s - %s", m->place, m->date); return; }
+    int want = k == 1 ? 0 : 2, got = 0;
+    for (int i = 0; i < 24 && i < m->pad[1]; i++) { const RhS *s = rhod_sm(m, i); if (s && s->trig == want && s->text[0]) { snprintf(out, cap, "%s", s->text); got = 1; break; } }
+    if (!got) snprintf(out, cap, "%s", k == 1 ? m->brief : m->name);
+}
+static void rhod_comic_step(void)
+{
+    u32 kd = rhod_kdown;
+    rhod_cm_t++;
+    int adv = (kd & (KEY_A | KEY_B | KEY_START | KEY_TOUCH)) != 0;
+    if (rhod_cm_t >= 90) adv = 1;
+    if (!adv) return;
+    rhod_cm_t = 0; sfx_blip(1000, 0);
+    if (++rhod_cm_panel >= 3) rhod_load_start();
+}
+// Historical archive: one mission's note at a time, unlocked missions only; shows the mission picture behind it
+static void rhod_arch_art(void)
+{
+    const RhM *m = rhod_m(rhod_arch_i); int ai = (m && rhod_arch_i < rhod_unlocked && (u8)m->pad[0] < rArtN) ? (int)(u8)m->pad[0] : 0;
+    rhod_art_idx = ai; rhod_art_tex(ai);
+}
+static void rhod_arch_open(int i)
+{
+    rhod_arch_i = i < 0 ? 0 : i >= rhod_n ? rhod_n - 1 : i; state = ST_ARCH; rhod_arch_art(); sfx_blip(1000, 0);
+}
+static void rhod_arch_step(void)
+{
+    u32 kd = rhod_kdown; touchPosition t; touchRead(&t);
+    if (kd & (KEY_B | KEY_START)) { sfx_blip(700, 0); rhod_title_load(); return; }
+    int d = 0;
+    if (kd & KEY_LEFT) d = -1; if (kd & KEY_RIGHT) d = 1;
+    if (kd & KEY_TOUCH) { if (t.px < 64 && t.py >= 40 && t.py < 150) d = -1; else if (t.px >= 192 && t.py >= 40 && t.py < 150) d = 1; else if (t.py >= 174) { sfx_blip(700, 0); rhod_title_load(); return; } }
+    if (d && rhod_n) { rhod_arch_i = (rhod_arch_i + d + rhod_n) % rhod_n; sfx_blip(700, 0); rhod_arch_art(); }
+    if (state == ST_ARCH) yaw += 0.0035f;
+}
+static void rhod_prof_save(void)
+{
+    if (!saveOk || !profPath[0]) return;
+    u8 pb[56]; memset(pb, 0, sizeof pb); pb[0] = 'R'; pb[1] = 'P'; pb[2] = 'F'; pb[3] = '1'; pb[4] = (u8)(rhod_diff & 3); pb[5] = (u8)(rhod_unlocked > 15 ? 15 : rhod_unlocked);
+    for (int i = 0; i < 15; i++) { pb[8 + i * 3] = rhod_best[i] & 255; pb[9 + i * 3] = rhod_best[i] >> 8; pb[10 + i * 3] = rhod_medal[i] & 3; }
+    FILE *f = fopen(profPath, "wb"); if (!f) return; fwrite(pb, 1, 53, f); fclose(f);
+}
+static void rhod_prof_load(void)
+{
+    if (!profPath[0]) return; FILE *f = fopen(profPath, "rb"); if (!f) return;
+    u8 pb[56]; int got = (int)fread(pb, 1, sizeof pb, f); fclose(f);
+    if (got < 53 || pb[0] != 'R' || pb[1] != 'P' || pb[2] != 'F' || pb[3] != '1') return;
+    if (pb[4] <= 2) rhod_diff = pb[4];
+    int un = pb[5]; if (un >= 1 && un <= rhod_n) rhod_unlocked = un;
+    for (int i = 0; i < 15; i++) { rhod_best[i] = (u16)(pb[8 + i * 3] | (pb[9 + i * 3] << 8)); rhod_medal[i] = pb[10 + i * 3] <= 3 ? pb[10 + i * 3] : 0; }
+}
+static void rhod_load_step(void)
+{
+    u32 kd = rhod_kdown;
+    if (rhod_load_t > 0) rhod_load_t--;
+    int skip = rhod_load_t < 120 && (kd & (KEY_A | KEY_START | KEY_TOUCH));
+    if (rhod_load_t <= 0 || skip) { sfx_blip(1400, 0); rhod_intro_begin(rhod_load_i); }
+}
+// Cinematic mission insert: the map is loaded and the camera starts high and wide, then glides down into the player's eyes
+static void rhod_intro_begin(int i)
+{
+    const RhM *m = rhod_m(i); if (!m) return;
+    rhod_intro_i = i; rhod_intro_t = 480; rhod_intro_dur = 480; rhod_setup(i); state = ST_INTRO; rhod_cur = i;
+    rhod_art_idx = (u8)m->pad[0] < rArtN ? (int)(u8)m->pad[0] : 0;
+    sfx_blip(1100, 0);
+}
+static void rhod_boot_intro_begin(void)
+{
+    rhod_intro_begin(0);
+    rhod_intro_dur = 300; rhod_intro_t = 300; rhod_boot_intro = 1; rhod_cur = 0;
+}
+static void rhod_intro_step(void)
+{
+    u32 kd = rhod_kdown;
+    if (rhod_intro_t > 0) rhod_intro_t--;
+    int skip = rhod_intro_t < rhod_intro_dur - 12 && (kd & (KEY_A | KEY_B | KEY_START | KEY_TOUCH));
+    if (rhod_intro_t <= 0 || skip) {
+        if (rhod_boot_intro) { rhod_boot_intro = 0; pit = 0; rhod_title_load(); sfx_blip(1400, 0); return; }
+        const RhM *m = rhod_m(rhod_intro_i);
+        pit = 0;   // the insert camera looks down; the player must start at eye level
+        state = ST_PLAY; rhod_next(); say(m ? m->code : ""); rhod_obj_prev = rhod_obj; rhod_script_trig(0); sfx_blip(1400, 0);
+    }
+}
+static void rhod_bind_default(void) { static const u8 dk[6] = { 5, 4, 0, 1, 2, 3 }; for (int i = 0; i < 6; i++) { rhod_kc[i] = dk[i]; rhod_kb[i] = rhod_btn_mask[dk[i]]; } rhod_turns = 0; }
+static void rhod_bind_save(void)
+{
+    if (!saveOk || !remapPath[0]) return; FILE *f = fopen(remapPath, "wb"); if (!f) return; u8 b[7]; for (int i = 0; i < 6; i++) b[i] = rhod_kc[i]; b[6] = (u8)(rhod_turns & 1); fwrite(b, 1, 7, f); fclose(f);
+}
+static void rhod_bind_load(void)
+{
+    if (!remapPath[0]) return; FILE *f = fopen(remapPath, "rb"); if (!f) return; u8 b[7];
+    int got = (int)fread(b, 1, 7, f);
+    if (got >= 6) { int ok = 1; for (int i = 0; i < 6; i++) if (b[i] > 5) ok = 0; if (ok) { for (int i = 0; i < 6; i++) { rhod_kc[i] = b[i]; rhod_kb[i] = rhod_btn_mask[b[i]]; } rhod_turns = got >= 7 ? (b[6] & 1) : 0; } }
+    fclose(f);
+}
+static void rhod_pause_step(void)
+{
+    u32 kd = rhod_kdown; touchPosition t; touchRead(&t);   // main already scanned keys this frame; scanning again would clear keysDown()
+    if (rhod_remap) {
+        if (kd & KEY_UP) { rhod_remap_sel = (rhod_remap_sel + 6) % 7; sfx_blip(700, 0); }
+        if (kd & KEY_DOWN) { rhod_remap_sel = (rhod_remap_sel + 1) % 7; sfx_blip(700, 0); }
+        int cyc = 0;
+        if (kd & KEY_LEFT) cyc = -1; if (kd & KEY_RIGHT) cyc = 1; if (kd & KEY_A) cyc = 1;
+        if (kd & KEY_X) { rhod_bind_default(); rhod_bind_save(); sfx_blip(900, 0); }
+        if ((kd & KEY_TOUCH) && t.py >= 50 && t.py < 50 + 7 * 13) { int row = (t.py - 50) / 13; if (row >= 0 && row < 7) { rhod_remap_sel = row; cyc = 1; } }
+        if (cyc && rhod_remap_sel == 6) { rhod_turns ^= 1; rhod_bind_save(); sfx_blip(900, 0); }   // D-pad sides: strafe or turn
+        else if (cyc) { int cur = rhod_kc[rhod_remap_sel], c = (cur + cyc + 6) % 6;
+            for (int i = 0; i < 6; i++) if (i != rhod_remap_sel && rhod_kc[i] == c) { rhod_kc[i] = (u8)cur; rhod_kb[i] = rhod_btn_mask[cur]; }   // swap with the action that had this button
+            rhod_kc[rhod_remap_sel] = (u8)c; rhod_kb[rhod_remap_sel] = rhod_btn_mask[c]; rhod_bind_save(); sfx_blip(900, 0); }
+        if (kd & KEY_B) { rhod_remap = 0; sfx_blip(900, 0); }
+        return;
+    }
+    if (kd & (KEY_UP | KEY_L)) { rhod_pause_sel = (rhod_pause_sel + 3) % 4; sfx_blip(700, 0); }
+    if (kd & (KEY_DOWN | KEY_R)) { rhod_pause_sel = (rhod_pause_sel + 1) % 4; sfx_blip(700, 0); }
+    int act = 0;
+    if (kd & KEY_TOUCH) { int y = t.py; if (y >= 52 && y < 114) { int row = (y - 52) / 15; if (row >= 0 && row < 4) { rhod_pause_sel = row; act = 1; } } }
+    if (kd & KEY_A) act = 1;
+    if (kd & KEY_B) { rhod_pause = 0; sfx_blip(900, 0); return; }
+    if (!act) return;
+    if (rhod_pause_sel == 0) { rhod_pause = 0; sfx_blip(900, 0); }
+    else if (rhod_pause_sel == 1) { rhod_remap = 1; rhod_remap_sel = 0; sfx_blip(800, 0); }
+    else if (rhod_pause_sel == 2) { rhod_pause = 0; rhod_remap = 0; rhod_begin_load(rhod_cur); }
+    else { rhod_pause = 0; rhod_remap = 0; rhod_sel = rhod_cur; sfx_blip(700, 0); rhod_title_load(); }
+}
+static void rhod_title_step(void)
+{
+    u32 kd = rhod_kdown; touchPosition t; touchRead(&t); rhod_title_t++;
+    if (kd & (KEY_UP | KEY_L)) { rhod_sel = (rhod_sel + rhod_n - 1) % rhod_n; sfx_blip(700, 0); rhod_title_load(); }
+    if (kd & (KEY_DOWN | KEY_R)) { rhod_sel = (rhod_sel + 1) % rhod_n; sfx_blip(700, 0); rhod_title_load(); }
+    if (kd & KEY_SELECT) { rhod_diff = (rhod_diff + 1) % 3; sfx_blip(1000, 0); rhod_prof_save(); }
+    if (kd & KEY_TOUCH) {
+        if (t.py >= 37 && t.py < 46 && t.px >= 100) { rhod_diff = (rhod_diff + 1) % 3; sfx_blip(1000, 0); rhod_prof_save(); return; }
+        if (t.py >= 179 && t.py < 191 && t.px >= 168 && t.px < 250) { if (rhod_sel < rhod_unlocked) { rhod_begin_load(rhod_sel); return; } }
+        if (rhod_n && t.py >= 47 && t.py < 47 + 5 * 14) {
+            int row = (t.py - 47) / 14, col = t.px >= 169 ? 2 : t.px >= 87 ? 1 : 0, idx = row * 3 + col;
+            if (idx < rhod_n) { if (idx == rhod_sel && idx < rhod_unlocked) { rhod_begin_load(rhod_sel); return; } rhod_sel = idx; sfx_blip(700, 0); rhod_title_load(); }
+        }
+    }
+    if ((kd & (KEY_A | KEY_START)) && rhod_sel < rhod_unlocked) { rhod_begin_load(rhod_sel); return; }
+    if (state == ST_TITLE) yaw += 0.0035f;
+}
+static void rhod_debrief_step(void)
+{
+    u32 kd = rhod_kdown; touchPosition t; touchRead(&t); int win = state == ST_WIN;
+    int actA = (kd & (KEY_A | KEY_START)) != 0, actB = (kd & KEY_B) != 0;
+    if (kd & KEY_TOUCH) { if (t.px < 128) actB = 1; else actA = 1; }
+    if (actB) { rhod_sel = rhod_cur; sfx_blip(700, 0); rhod_title_load(); return; }
+    if (!actA) return;
+    if (!win) { sfx_blip(1100, 0); rhod_begin_load(rhod_cur); return; }
+    if (rhod_cur + 1 < rhod_n) { rhod_begin_load(rhod_cur + 1); }
+    else { sfx_blip(1300, 0); rhod_sel = rhod_cur; rhod_title_load(); }
+}
+static int rhod_touch_use(void)
+{
+    touchPosition t; touchRead(&t); return (keysHeld() & KEY_TOUCH) && t.px >= 60 && t.px <= 196 && t.py >= 140 && t.py <= 168;
+}
+static void rhod_update(void)
+{
+    if (mode != M_RHOD || state != ST_PLAY) return;
+    if (rhod_cut_t > 0) { rhod_cut_t--; rhod_radio_pump(); return; }
+    rhod_radio_pump(); if (state != ST_PLAY) return;
+    if (rhod_banner > 0) rhod_banner--; if (rhod_raise > 0) rhod_raise--; if (rhod_recoil > 0) rhod_recoil--; if (rhod_objnew > 0 && rhod_rt == 0) rhod_objnew--;
+    rhod_qte_t = 0;   // quick-time touch prompts are off for now
+    if (reload > rhod_reload_t) rhod_reload_t = reload;
+    if (rhod_melee > 0) { if (rhod_melee == 12) { float fxx = sinf(yaw), fzz = -cosf(yaw); int any = 0; for (int i = 0; i < nen; i++) { En *nn = &en[i]; if (!nn->alive) continue; float dx2 = nn->x - px, dz2 = nn->z - pz, d2 = sqrtf(dx2 * dx2 + dz2 * dz2); if (d2 < 2.6f && (dx2 * fxx + dz2 * fzz) / (d2 > 0.01f ? d2 : 1.0f) > 0.25f) { nn->st = 2; if (nn->cd < 20) nn->cd = 20; hurt_enemy(i, 60 + (int)(frand() * 30.0f)); any = 1; } } say(any ? "KNIFE KILL" : "KNIFE"); sfx_blip(1400, 1); } rhod_melee--; }
+    rhod_time++; if (rhod_flash > 0) rhod_flash--; if (rhod_boom_t > 0) rhod_boom_t -= 1.0f;
+    if (rhod_shake > 0) { rhod_shake -= 0.005f; if (rhod_shake < 0) rhod_shake = 0; }
+    if (rhod_kick > 0) { float rk2 = rhod_kick < 0.0038f ? rhod_kick : 0.0038f; pit -= rk2; rhod_kick -= rk2; if (pit < -1.2f) pit = -1.2f; }   // recoil settles back down
+    if (rhod_gr_cd > 0) rhod_gr_cd--; rhod_gr_on = 0;
+    for (int g = 0; g < 4; g++) { if (!rhod_gr_live[g]) continue; rhod_gr_on = 1;
+        float gx = rhod_gr[g].x, gz = rhod_gr[g].z, tx = px - gx, tz = pz - gz, tl = sqrtf(tx * tx + tz * tz);
+        if (tl > 0.9f) { float nx2 = gx + tx / tl * 0.11f, nz2 = gz + tz / tl * 0.11f; if (!blocked(nx2, nz2, rhod_gr[g].y - 1.35f, 1.0f, 0.2f)) { rhod_gr[g].x = nx2; rhod_gr[g].z = nz2; gx = nx2; gz = nz2; } }
+        rhod_gr[g].t -= 1.0f;
+        if (rhod_gr[g].t <= 0) { rhod_gr_live[g] = 0; rhod_gr_on = 0; for (int g2 = 0; g2 < 4; g2++) if (rhod_gr_live[g2]) rhod_gr_on = 1;
+            float pd = sqrtf((px - gx) * (px - gx) + (pz - gz) * (pz - gz)); rhod_blast(gx, gz, 4.0f, 45);
+            if (pd < 5.5f) damage_player(pd < 2.0f ? 16 : pd < 3.6f ? 10 : 5); if (rhod_shake < 0.09f) rhod_shake = 0.09f; } }
+    if (rhod_air_t > 0 && --rhod_air_t == 0) { rhod_blast(rhod_airx, rhod_airz, 12.0f, 55); say("AIR STRIKE"); rhod_next(); }
+    if (rhod_obj != rhod_obj_prev) { rhod_obj_prev = rhod_obj; if (rhod_cur == 0) rhod_objnew = 150; rhod_script_trig(1); }
+    if (rhod_nobj > 0) rhod_script_trig(2);
+    rhod_script_trig(5); if (rhod_kills > 0) rhod_script_trig(6); if (rhod_obj >= rhod_nobj) rhod_script_trig(7);
+    if (!rhod_contact) { for (int ci = 0; ci < nen; ci++) if (en[ci].alive && en[ci].st) { rhod_contact = 1; rhod_script_trig(3); for (int wj = 0; wj < nen; wj++) { En *e2 = &en[wj]; if (!e2->alive || e2->st) continue; float ax = e2->x - px, az = e2->z - pz; if (ax * ax + az * az < 28 * 28) e2->st = 1; } break; } }
+    if (rhod_obj >= rhod_nobj) return;
+    const RhO *o = rhod_o(rhod_obj); if (!o) return;
+    float ox = o->x / 8.0f, oz = o->z / 8.0f, dx = px - ox, dz = pz - oz, d = sqrtf(dx * dx + dz * dz), rr = o->radius / 8.0f + 0.5f;
+    if (o->kind == 0) { if (d <= rr) { rhod_obj++; rhod_hold = 0; say("POSITION REACHED"); sfx_blip(1000, 0); rhod_next(); } }
+    else if (o->kind == 1 || o->kind == 2) {
+        int need = o->hold > 0 ? o->hold * 6 : 60;
+        if (d <= rr) {
+            if (!veh_in && ((keysHeld() & rhod_kb[3]) || rhod_touch_use())) {
+                if (rhod_hold == 0) { say(o->kind == 1 ? "PLANTING CHARGE" : "DESIGNATING TARGET"); sfx_blip(700, 0); }
+                rhod_hold++; if ((rhod_hold % 20) == 0) sfx_blip(800 + rhod_hold * 2, 0);
+                if (rhod_hold >= need) {
+                    if (o->kind == 1) { float rad = 5.0f + o->power * 0.4f; rhod_blast(ox, oz, rad, 30 + o->power * 3); say("CHARGE SET"); }
+                    else { rhod_blast(ox, oz, 16.0f, 55 + o->power); say("AIR STRIKE ON TARGET"); }
+                    rhod_obj++; rhod_hold = 0; sfx_blip(1600, 0); rhod_next();
+                }
+            } else rhod_hold = 0;
+        } else rhod_hold = 0;
+    }
+    else if (o->kind == 3) {
+        int left = 0; for (int i = 0; i < nen; i++) if (en[i].alive && rhod_tag[i]) left++;
+        if (!left) { rhod_obj++; rhod_hold = 0; say("TARGETS ELIMINATED"); sfx_blip(1500, 0); rhod_next(); }
+    }
+    else if (o->kind == 4) {
+        if (d <= rr) {
+            rhod_obj = rhod_nobj;
+            if (rhod_script_trig(4)) { rhod_ext = 1; rhod_radio_pump(); } else rhod_win_now();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- drivable vehicles: Land Rover (8), Alouette III (9), river boat (10)
+static int veh_on_water(float x, float z)
+{
+    for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->tex != 5 || c->y0 > 0.2f) continue; if (x > c->x0 && x < c->x1 && z > c->z0 && z < c->z1) return 1; }
+    return 0;
+}
+static void veh_body(float vx, float vy, float vz, float vyaw, float lx, float lz, float y0, float hx, float h, float hz, u16 col)   // lx = right, lz = forward
+{
+    float c = cosf(vyaw), s = sinf(vyaw); qbox(vx + lx * c + lz * s, vy + y0, vz - lx * s - lz * c, hx, h, hz, vyaw, col);
+}
+static void veh_draw(int v)
+{
+    float vx = vh_x[v], vy = vh_y[v], vz = vh_z[v], a = vh_yaw[v]; u16 oc = RGB15(11, 16, 8) | BIT(15), dk = RGB15(4, 6, 4) | BIT(15), gl = RGB15(6, 10, 13) | BIT(15);
+    if (vh_t[v] == 0) {                                   // Land Rover: wheels, hull, cab, windscreen, spare wheel
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) veh_body(vx, vy, vz, a, sx * 0.82f, sz * 1.20f, 0.0f, 0.16f, 0.62f, 0.36f, dk);
+        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.84f, 0.52f, 1.92f, oc);
+        veh_body(vx, vy, vz, a, 0, -0.35f, 1.04f, 0.80f, 0.52f, 0.98f, shade(oc, 24));
+        veh_body(vx, vy, vz, a, 0, 1.05f, 1.02f, 0.70f, 0.34f, 0.42f, gl);
+        veh_body(vx, vy, vz, a, 0, -1.98f, 0.70f, 0.14f, 0.62f, 0.34f, dk);
+    } else if (vh_t[v] == 1) {                            // Alouette III: cabin, cockpit glass, tail boom, fin, skids, spinning rotor
+        veh_body(vx, vy, vz, a, 0, 0, 0.52f, 0.64f, 1.02f, 1.22f, oc);
+        veh_body(vx, vy, vz, a, 0, 1.02f, 0.86f, 0.52f, 0.62f, 0.42f, gl);
+        veh_body(vx, vy, vz, a, 0, -2.55f, 1.10f, 0.12f, 0.18f, 1.95f, oc);
+        veh_body(vx, vy, vz, a, 0, -4.35f, 1.10f, 0.05f, 0.86f, 0.26f, shade(oc, 26));
+        for (int sx = -1; sx <= 1; sx += 2) veh_body(vx, vy, vz, a, sx * 0.66f, 0, 0.0f, 0.05f, 0.50f, 1.10f, dk);
+        qbox(vx, vy + 1.72f, vz, 2.05f, 0.05f, 0.10f, frames * 0.9f, dk); qbox(vx, vy + 1.72f, vz, 0.10f, 0.05f, 2.05f, frames * 0.9f, dk);
+    } else if (vh_t[v] == 3) {                            // horse with a mounted trooper (the rider is left out while the player is in the saddle)
+        u16 hc = RGB15(13, 8, 4) | BIT(15), hd = RGB15(6, 4, 2) | BIT(15), bla = RGB15(11, 12, 6) | BIT(15), kh = RGB15(11, 15, 8) | BIT(15), sk = RGB15(24, 17, 12) | BIT(15);
+        float g = sinf(frames * 0.55f) * (0.08f + 0.20f * fabsf(veh_spd) / 11.2f);
+        veh_body(vx, vy, vz, a, 0, 0.0f, 0.92f, 0.33f, 0.46f, 0.86f, hc);          // barrel
+        veh_body(vx, vy, vz, a, 0, -0.80f, 0.98f, 0.35f, 0.46f, 0.32f, hc);         // rump
+        veh_body(vx, vy, vz, a, 0, 0.78f, 0.98f, 0.32f, 0.50f, 0.34f, hc);          // chest
+        veh_body(vx, vy, vz, a, 0, 0.0f, 1.38f, 0.38f, 0.06f, 0.50f, bla);          // saddle blanket
+        veh_body(vx, vy, vz, a, 0, 1.12f, 1.36f, 0.15f, 0.44f, 0.26f, hc);          // neck
+        veh_body(vx, vy, vz, a, 0, 1.58f, 1.70f, 0.12f, 0.20f, 0.34f, hd);          // head
+        veh_body(vx, vy, vz, a, 0, 1.06f, 1.76f, 0.04f, 0.20f, 0.30f, hd);          // mane
+        veh_body(vx, vy, vz, a, 0, -1.14f, 1.00f, 0.05f, 0.56f, 0.07f, hd);         // tail
+        for (int sx = -1; sx <= 1; sx += 2) {
+            veh_body(vx, vy, vz, a, sx * 0.22f, 0.70f + (sx > 0 ? g : -g), 0.0f, 0.07f, 0.96f, 0.09f, hd);     // front legs swing in opposition
+            veh_body(vx, vy, vz, a, sx * 0.22f, -0.72f + (sx > 0 ? -g : g), 0.0f, 0.075f, 0.98f, 0.10f, hd);  // hind legs
+        }
+        if (veh_in != v + 1) {                                // trooper in the saddle
+            veh_body(vx, vy, vz, a, 0, -0.05f, 1.44f, 0.21f, 0.56f, 0.14f, kh);     // torso
+            veh_body(vx, vy, vz, a, 0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh); veh_body(vx, vy, vz, a, -0.28f, -0.05f, 1.48f, 0.07f, 0.42f, 0.09f, kh);
+            veh_body(vx, vy, vz, a, 0, 0.02f, 1.66f, 0.07f, 0.48f, 0.24f, kh);      // thighs
+            veh_body(vx, vy, vz, a, 0, -0.05f, 2.00f, 0.12f, 0.22f, 0.12f, sk);     // head
+            veh_body(vx, vy, vz, a, 0, -0.05f, 2.20f, 0.23f, 0.07f, 0.23f, shade(kh, 22));   // slouch hat
+            veh_body(vx, vy, vz, a, 0.30f, 0.06f, 1.62f, 0.04f, 0.92f, 0.05f, dk);  // rifle
+        }
+    } else {                                              // river boat: hull, bow, gunwale, outboard motor
+        veh_body(vx, vy, vz, a, 0, -0.2f, 0.0f, 0.62f, 0.40f, 1.95f, RGB15(7, 12, 9) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, 1.95f, 0.0f, 0.34f, 0.46f, 0.62f, RGB15(8, 14, 10) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, 0.0f, 0.40f, 0.68f, 0.08f, 2.15f, RGB15(12, 18, 12) | BIT(15));
+        veh_body(vx, vy, vz, a, 0, -2.35f, 0.25f, 0.22f, 0.46f, 0.26f, dk);
+    }
+}
+// static railway pieces: girder bridge span (13) or ballasted track (12) 6 m long; train wagon (14) and locomotive (15) standing on the line
+static void rail_draw(int r)
+{
+    float x = rl_x[r], y = rl_y[r], z = rl_z[r], a = rl_yaw[r]; int t = rl_t[r];
+    u16 bal = RGB15(12, 11, 9) | BIT(15), slp = RGB15(6, 4, 3) | BIT(15), stl = RGB15(17, 18, 19) | BIT(15), grd = RGB15(7, 9, 11) | BIT(15), dks = RGB15(4, 5, 6) | BIT(15);
+    if (t <= 1) {
+        float ry = y;
+        if (t == 1) {                                      // girder bridge span under the rails
+            veh_body(x, y, z, a, 0, 0, 0.0f, 1.85f, 0.34f, 3.0f, grd);
+            for (int sx = -1; sx <= 1; sx += 2) { veh_body(x, y, z, a, sx * 1.76f, 0, 0.34f, 0.09f, 1.15f, 3.0f, dks); veh_body(x, y, z, a, sx * 1.76f, 0, 1.49f, 0.15f, 0.10f, 3.0f, grd); }
+            ry = y + 0.34f;
+        } else veh_body(x, y, z, a, 0, 0, 0.0f, 1.30f, 0.20f, 3.0f, bal);
+        for (int i = 0; i < 7; i++) veh_body(x, ry, z, a, 0, -2.5f + i * 0.8333f, 0.06f, 0.95f, 0.22f, 0.17f, slp);       // sleepers (chunky: the DS w-buffer drops very thin boxes)
+        for (int sx = -1; sx <= 1; sx += 2) veh_body(x, ry, z, a, sx * 0.56f, 0, 0.10f, 0.075f, 0.34f, 3.0f, stl);   // rails
+    } else if (t == 2) {                                   // wagon: frame, body, roof, bogies, buffers
+        veh_body(x, y, z, a, 0, 0, 0.10f, 1.15f, 0.18f, 2.70f, dks);
+        veh_body(x, y, z, a, 0, 0, 0.28f, 1.18f, 1.32f, 2.60f, RGB15(8, 10, 8) | BIT(15));
+        veh_body(x, y, z, a, 0, 0, 1.60f, 1.22f, 0.12f, 2.64f, RGB15(6, 8, 7) | BIT(15));
+        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.85f, 0.0f, 0.14f, 0.36f, 0.34f, dks);
+        veh_body(x, y, z, a, 0, -2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks); veh_body(x, y, z, a, 0, 2.74f, 0.55f, 0.16f, 0.28f, 0.08f, dks);
+    } else {                                               // locomotive: frame, hood, cab, roof, funnel, buffer beam, bogies
+        veh_body(x, y, z, a, 0, 0, 0.10f, 1.18f, 0.20f, 2.85f, dks);
+        veh_body(x, y, z, a, 0, 0.75f, 0.30f, 1.10f, 1.15f, 1.75f, RGB15(6, 8, 8) | BIT(15));
+        veh_body(x, y, z, a, 0, -1.70f, 0.30f, 1.14f, 1.95f, 0.95f, RGB15(8, 10, 10) | BIT(15));
+        veh_body(x, y, z, a, 0, -1.70f, 2.25f, 1.20f, 0.10f, 1.05f, RGB15(4, 5, 5) | BIT(15));
+        veh_body(x, y, z, a, 0, 0.55f, 1.45f, 0.16f, 0.42f, 0.16f, dks);
+        veh_body(x, y, z, a, 0, 2.90f, 0.52f, 0.32f, 0.34f, 0.08f, stl);
+        veh_body(x, y, z, a, 0, 2.86f, 0.26f, 0.98f, 0.26f, 0.06f, dks);
+        for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) veh_body(x, y, z, a, sx * 0.86f, sz * 1.95f, 0.0f, 14 * 0.01f, 0.34f, 0.36f, dks);
+    }
+}
+static void veh_step(void)
+{
+    if (mode != M_RHOD || state != ST_PLAY || rhod_pause || inv.open || rhod_cut_t > 0) return;
+    u32 kh = keysHeld(); int hint;
+    { touchPosition ht; touchRead(&ht); hint = ((rhod_kdown & KEY_TOUCH) != 0) && ht.px >= 58 && ht.px <= 198 && ht.py >= 140 && ht.py <= 163; }
+    veh_near = -1; float near_d2 = 3.6f * 3.6f;
+    if (!veh_in) {
+        veh_eye = 0;
+        for (int v = 0; v < veh_n; v++) { float dx = vh_x[v] - px, dz = vh_z[v] - pz, d2 = dx * dx + dz * dz; if (d2 < near_d2) { near_d2 = d2; veh_near = v; } }
+        if (veh_near >= 0 && (((rhod_kdown & KEY_A) != 0) || hint)) {
+            int v = veh_near; veh_in = v + 1; veh_spd = 0; pvx = pvz = 0; veh_eye = vh_t[v] == 0 ? 0.24f : vh_t[v] == 1 ? -0.07f : vh_t[v] == 3 ? 0.62f : -0.32f;
+            px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1; yaw = vh_yaw[v]; say(veh_name[vh_t[v]]); sfx_blip(1200, 1);
+        }
+        return;
+    }
+    int v = veh_in - 1; if (v < 0 || v >= veh_n) { veh_in = 0; veh_eye = 0; return; }
+    int ty = vh_t[v]; float dt = 1.0f / 60.0f, half = H->half / 8.0f;
+    veh_eye = ty == 0 ? 0.24f : ty == 1 ? -0.07f : ty == 3 ? 0.62f : -0.32f;
+    if (((rhod_kdown & KEY_B) != 0) || hint) {            // get out at a free spot beside the vehicle
+        float fx = vh_x[v] + cosf(yaw) * 1.9f, fz = vh_z[v] + sinf(yaw) * 1.9f; rhod_free_spot(&fx, &fz, 0.2f);
+        if (ty == 1) vh_y[v] = floor_at(vh_x[v], vh_z[v], 0.3f, 1.0f);
+        veh_in = 0; veh_eye = 0; veh_spd = 0; pvx = pvz = 0; px = fx; pz = fz; py = floor_at(fx, fz, 50.0f, 0.4f); vy = 0; onground = 1; say("ON FOOT"); sfx_blip(800, 0); return;
+    }
+    float steer = ((kh & KEY_RIGHT) ? 1.0f : 0.0f) - ((kh & KEY_LEFT) ? 1.0f : 0.0f);
+    if (ty == 0 || ty == 2 || ty == 3) {                   // wheels, hull or hooves: accelerate, reverse, steer; the boat needs water, the horse avoids it
+        int wet = ty == 2 ? veh_on_water(vh_x[v], vh_z[v]) : ty == 3 ? !veh_on_water(vh_x[v], vh_z[v]) : 1;
+        float mx = ty == 0 ? 6.4f : ty == 2 ? 4.6f : 11.2f, acc = ty == 0 ? 0.11f : ty == 2 ? 0.08f : 0.22f;
+        if (wet && (kh & KEY_UP)) veh_spd += acc; else if (wet && (kh & KEY_DOWN)) veh_spd -= acc * (veh_spd > 0 ? 1.6f : 0.7f);
+        else veh_spd *= wet ? 0.95f : 0.86f;
+        if (veh_spd > mx) veh_spd = mx; if (veh_spd < -(mx * 0.4f)) veh_spd = -(mx * 0.4f);
+        yaw += steer * (ty == 3 ? 0.034f : 0.026f) * (veh_spd < 0 ? -1.0f : 1.0f) * (0.35f + 0.65f * fabsf(veh_spd) / mx);
+        float nx = vh_x[v] + sinf(yaw) * veh_spd * dt, nz = vh_z[v] - cosf(yaw) * veh_spd * dt;
+        if (nx > half - 2) nx = half - 2; if (nx < -half + 2) nx = -half + 2; if (nz > half - 2) nz = half - 2; if (nz < -half + 2) nz = -half + 2;
+        if (!blocked(nx, nz, vh_y[v] + 0.45f, 1.3f, ty == 0 ? 1.0f : ty == 3 ? 0.7f : 0.95f)) { vh_x[v] = nx; vh_z[v] = nz; } else veh_spd = -veh_spd * 0.25f;
+        if (ty == 0 || ty == 3) vh_y[v] = floor_at(vh_x[v], vh_z[v], vh_y[v] + 0.45f, 0.7f); else vh_y[v] = 0.14f;
+    } else {                                               // Alouette: hover forward, UP/DOWN for altitude
+        float g0 = floor_at(vh_x[v], vh_z[v], 0.30f, 0.9f), alt = vh_y[v] - g0;
+        yaw += steer * 0.024f;
+        if ((kh & KEY_UP) && alt < 11.5f) alt += 0.09f; if ((kh & KEY_DOWN) && alt > 0.9f) alt -= 0.09f;
+        if (alt > 0.95f) veh_spd += 0.06f; else veh_spd = 0; if (veh_spd > 3.4f) veh_spd = 3.4f;
+        float nx = vh_x[v] + sinf(yaw) * veh_spd * dt, nz = vh_z[v] - cosf(yaw) * veh_spd * dt;
+        if (nx > half - 2) nx = half - 2; if (nx < -half + 2) nx = -half + 2; if (nz > half - 2) nz = half - 2; if (nz < -half + 2) nz = -half + 2;
+        float ng = floor_at(nx, nz, 0.30f, 0.9f), na = alt < 0.9f ? 0.9f : alt;
+        if (na > 4.8f || !blocked(nx, nz, ng + na, 1.4f, 1.3f)) { vh_x[v] = nx; vh_z[v] = nz; vh_y[v] = ng + na; } else veh_spd = 0;
+    }
+    vh_yaw[v] = yaw; px = vh_x[v]; pz = vh_z[v]; py = vh_y[v]; vy = 0; onground = 1;
+}
+static int rhod_wrapw(const char *s, int cols, char out[][31], int maxl)
+{
+    int l = 0, n = 0;
+    while (*s && l < maxl) {
+        while (*s == ' ') s++; if (!*s) break;
+        int wl = 0; while (s[wl] && s[wl] != ' ') wl++;
+        if (n > 0 && n + 1 + wl > cols) { out[l][n] = 0; l++; n = 0; if (l >= maxl) break; }
+        if (n > 0) out[l][n++] = ' ';
+        for (int k = 0; k < wl && n < cols; k++) out[l][n++] = s[k];
+        s += wl;
+    }
+    if (l < maxl && n > 0) { out[l][n] = 0; l++; }
+    return l;
+}
+static int rhod_wrap(const char *s, char out[][31], int maxl) { return rhod_wrapw(s, 30, out, maxl); }
+// HUD drawing helpers: metal frames, round radar, vertical C.O.R.E.-style health and ammo tubes
+static void hframe(int x, int y, int w, int h, u16 line) { rect(x, y, w, 1, line); rect(x, y + h - 1, w, 1, line); rect(x, y, 1, h, line); rect(x + w - 1, y, 1, h, line); }
+static s16 mclip[41][81]; static int mclip_ready;
+static void mapclip_tab(void) { if (mclip_ready) return; for (int r = 0; r <= 40; r++) for (int dy = -40; dy <= 40; dy++) { int q = r * r - dy * dy, w = 0; if (q > 0) { w = 1; while ((w + 1) * (w + 1) <= q) w++; } mclip[r][dy + 40] = (s16)w; } mclip_ready = 1; }
+static void disc(int cx, int cy, int r, u16 c) { if (r <= 40) mapclip_tab(); for (int y = -r; y <= r; y++) { int w; if (r <= 40) w = mclip[r][y + 40]; else { int q = r * r - y * y; w = 0; if (q > 0) { w = 1; while ((w + 1) * (w + 1) <= q) w++; } } rect(cx - w, cy + y, w * 2 + 1, 1, c); } }
+static float hud_tc[96], hud_ts[96]; static int hud_trig_ready;
+static void hud_trig_init(void) { if (hud_trig_ready) return; for (int i = 0; i < 96; i++) { hud_tc[i] = cosf(i * 6.2831853f / 96); hud_ts[i] = sinf(i * 6.2831853f / 96); } hud_trig_ready = 1; }
+static void ringc(int cx, int cy, int r, u16 c)
+{
+    hud_trig_init();
+    for (int i = 0; i < 96; i++) px2(cx + (int)(hud_tc[i] * r + 0.5f), cy + (int)(hud_ts[i] * r + 0.5f), c);
+}
+static void vtube(int x, int y, int w, int h, int v, int mx, u16 c) { rect(x, y, w, h, RGB15(1, 2, 2) | BIT(15)); if (mx > 0) { int f = h * (v < 0 ? 0 : v > mx ? mx : v) / mx; rect(x, y + h - f, w, f, c); rect(x + 1, y + h - f, 2, f, shade(c, 28)); } hframe(x - 1, y - 1, w + 2, h + 2, RGB15(9, 10, 8) | BIT(15)); }
+// HUD icons drawn from pixels/rects: cartridge, crosshair, knife, reload arrows, aircraft
+static void icon_bullet(int cx, int cy, u16 c, u16 tip)
+{
+    rect(cx - 2, cy - 11, 5, 2, tip); rect(cx - 4, cy - 9, 9, 2, tip); rect(cx - 5, cy - 7, 11, 2, tip);
+    rect(cx - 6, cy - 5, 13, 12, c); rect(cx - 4, cy - 3, 2, 8, shade(c, 26)); rect(cx - 7, cy + 7, 15, 3, shade(c, 22));
+}
+static void icon_cross(int cx, int cy, int r, u16 c)
+{
+    ringc(cx, cy, r, c); ringc(cx, cy, r > 6 ? r - 5 : 1, shade(c, 20));
+    rect(cx - r - 4, cy, 5, 1, c); rect(cx + r, cy, 5, 1, c); rect(cx, cy - r - 4, 1, 5, c); rect(cx, cy + r, 1, 5, c);
+    rect(cx - 1, cy - 1, 2, 2, c);
+}
+static void icon_knife(int cx, int cy, u16 c, u16 h)
+{
+    for (int i = 0; i < 12; i++) { int x = cx - 2 + i, y = cy + 1 - i; rect(x - 1, y, 3, 3, c); }
+    rect(cx - 5, cy - 3, 6, 2, h);
+    for (int i = 0; i < 6; i++) rect(cx - 5 - i, cy + 2 + i, 3, 3, h);
+}
+static void icon_reload(int cx, int cy, u16 c)
+{
+    int r = 7; hud_trig_init();
+    for (int i = 0; i < 24; i++) { int k = (int)((3.35f + i * 0.105f) * 15.2789f) & 95; px2(cx + (int)(hud_tc[k] * r), cy + (int)(hud_ts[k] * r), c); }
+    for (int i = 0; i < 24; i++) { int k = (int)((0.20f + i * 0.105f) * 15.2789f) & 95; px2(cx + (int)(hud_tc[k] * r), cy + (int)(hud_ts[k] * r), c); }
+    rect(cx + r - 2, cy - 2, 2, 5, c); rect(cx + r, cy - 1, 2, 3, c);
+    rect(cx - r, cy - 2, 2, 5, c); rect(cx - r - 2, cy - 1, 2, 3, c);
+}
+static void icon_plane(int cx, int cy, u16 c)
+{
+    rect(cx - 1, cy - 9, 3, 18, c); rect(cx - 8, cy, 17, 3, c); rect(cx - 4, cy + 7, 9, 2, c); rect(cx - 2, cy - 10, 5, 2, c);
+}
+static void gun_icon(int x, int y, int id, u16 c)        // 24 x 9 px weapon silhouette (R1, MAG, AK, AM-180)
+{
+    switch (id & 3) {
+    case 0: rect(x, y + 3, 20, 2, c); rect(x + 2, y + 5, 4, 3, c); rect(x + 10, y, 6, 3, c); rect(x + 21, y + 3, 3, 1, c); break;
+    case 1: rect(x, y + 3, 23, 2, c); rect(x + 2, y + 5, 7, 2, c); rect(x + 11, y + 5, 4, 4, c); rect(x + 6, y + 2, 9, 1, c); break;
+    case 2: rect(x, y + 3, 19, 2, c); rect(x + 5, y + 5, 3, 3, c); rect(x + 10, y + 5, 4, 3, c); rect(x + 19, y + 2, 3, 1, c); rect(x + 1, y + 1, 4, 2, c); break;
+    default: rect(x + 1, y + 2, 14, 5, c); rect(x + 15, y + 3, 7, 3, c); rect(x + 3, y + 7, 5, 2, c); rect(x + 8, y, 4, 2, c); break;
+    }
+}
+static void mapclip(int cx, int cy, int r, int x0, int y0, int x1, int y1, u16 c)
+{
+    if (x0 < cx - r) x0 = cx - r; if (x1 > cx + r) x1 = cx + r; if (y0 < cy - r) y0 = cy - r; if (y1 > cy + r) y1 = cy + r;
+    if (r <= 40) mapclip_tab();
+    for (int y = y0; y <= y1; y++) { int dy = y - cy, half = (r <= 40 && dy >= -40 && dy <= 40) ? mclip[r][dy + 40] : 0; int a = x0 < cx - half ? cx - half : x0, b = x1 > cx + half ? cx + half : x1; if (b >= a) rect(a, y, b - a + 1, 1, c); }
+}
+static void hud_back(u16 panel, u16 gridc) { rect(0, 0, 256, 192, panel); for (int y = 24; y < 192; y += 16) rect(0, y, 256, 1, gridc); for (int x = 16; x < 256; x += 32) rect(x, 0, 1, 192, gridc); }
+static void hflag(int x, int y, int w)
+{
+    int h = w / 2, bw = w / 3;
+    rect(x, y, bw, h, RGB15(2, 17, 8) | BIT(15)); rect(x + bw, y, w - 2 * bw, h, RGB15(30, 30, 28) | BIT(15)); rect(x + 2 * bw, y, w - 2 * bw, h, RGB15(2, 17, 8) | BIT(15));
+    if (h >= 9) { int cx = x + w / 2, cy = y + h / 2; rect(cx - 2, cy - 2, 4, 4, RGB15(31, 24, 4) | BIT(15)); rect(cx - 1, cy - 3, 2, 1, RGB15(31, 24, 4) | BIT(15)); px2(cx - 3, cy, RGB15(9, 6, 4) | BIT(15)); px2(cx - 3, cy + 1, RGB15(9, 6, 4) | BIT(15)); px2(cx + 3, cy, RGB15(9, 6, 4) | BIT(15)); px2(cx + 3, cy + 1, RGB15(9, 6, 4) | BIT(15)); }
+}
+static int hud_slice = -1;   // -1: full redraw; 0..6: one band group of the play HUD per frame
+// repaint one rectangular slice of the panel background (fill, grid lines, outer frame edge) so each slice owns its pixels
+static void hud_band(int x0, int y0, int x1, int y1, u16 panel, u16 gridc, u16 metal)
+{
+    rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, panel);
+    for (int y = ((y0 + 15) / 16) * 16; y <= y1; y += 16) if (y >= 24) rect(x0, y, x1 - x0 + 1, 1, gridc);
+    for (int x = ((x0 + 31) / 32) * 32; x <= x1; x += 32) if (x >= 16) rect(x, y0, 1, y1 - y0 + 1, gridc);
+    if (x0 == 0) rect(0, y0, 1, y1 - y0 + 1, metal);
+    if (x1 == 255) rect(255, y0, 1, y1 - y0 + 1, metal);
+    if (y0 == 0) rect(0, 0, 256, 1, metal);
+    if (y1 >= 191) rect(x0, 191, x1 - x0 + 1, 1, metal);
+}
+// copy only the rectangles one HUD slice repainted to the visible bottom screen (small DMA, keeps 60 fps)
+static void hud_dma_rows(int x0, int y0, int x1, int y1) { int n = (x1 - x0 + 1) * 2; for (int y = y0; y <= y1; y++) dmaCopy(botb + y * 256 + x0, botv + y * 256 + x0, n); }
+static void hud_flush_slice(int sl)
+{
+    switch (sl) {
+    case 0: hud_dma_rows(0, 0, 255, 18); break;
+    case 1: hud_dma_rows(0, 19, 255, 36); break;
+    case 2: hud_dma_rows(0, 41, 60, 192); break;
+    case 3: hud_dma_rows(195, 41, 255, 166); break;
+    case 4: hud_dma_rows(61, 41, 80, 141); hud_dma_rows(169, 41, 194, 141); break;
+    case 5: hud_dma_rows(81, 41, 168, 141); break;
+    case 6: hud_dma_rows(61, 142, 194, 166); hud_dma_rows(61, 167, 196, 189); hud_dma_rows(197, 167, 255, 192); break;
+    }
+}
+static void hbevel(int x, int y, int w, int h, u16 hi, u16 lo) { rect(x + 1, y + 1, w - 2, 1, hi); rect(x + 1, y + 1, 1, h - 2, hi); rect(x + 1, y + h - 2, w - 2, 1, lo); rect(x + w - 2, y + 1, 1, h - 2, lo); }
+static void rhod_hud(void)
+{
+    fbp = botb; char b[64], ls[9][31];
+    const u16 gold = RGB15(26, 22, 8) | BIT(15), wh = RGB15(30, 30, 28) | BIT(15), gr = RGB15(17, 17, 15) | BIT(15), dim = RGB15(21, 21, 18) | BIT(15), red = RGB15(29, 6, 6) | BIT(15), grn = RGB15(12, 26, 10) | BIT(15), bgrn = RGB15(18, 31, 14) | BIT(15), org = RGB15(31, 17, 4) | BIT(15), metal = RGB15(17, 18, 13) | BIT(15), dmetal = RGB15(9, 10, 8) | BIT(15), panel = RGB15(4, 5, 4) | BIT(15), gridc = RGB15(3, 5, 3) | BIT(15);
+    if (state == ST_TITLE) {
+        // Designed mission-select panel: banner with flag and C Squadron shield, a 3 x 5 grid of operation plates
+        // (number tab, padlock glyph for locked missions, highlight and arrow for the selected plate), a dossier
+        // with a live mini-map of the selected mission and a DEPLOY button.
+        const u16 plate = RGB15(7, 9, 7) | BIT(15), selbg = RGB15(12, 19, 11) | BIT(15), lkbg = RGB15(4, 5, 4) | BIT(15);
+        const u16 steel = RGB15(13, 14, 11) | BIT(15), lkline = RGB15(9, 10, 8) | BIT(15), dkred = RGB15(13, 4, 4) | BIT(15);
+        const u16 head = RGB15(6, 8, 6) | BIT(15), dhead = RGB15(3, 5, 4) | BIT(15), dgrid = RGB15(5, 10, 6) | BIT(15);
+        rect(0, 0, 256, 192, panel);
+        for (int d = -192; d < 256; d += 16) for (int y2 = 0; y2 < 192; y2++) { int x2 = d + y2; if ((unsigned)x2 < 256) px2(x2, y2, RGB15(5, 7, 5) | BIT(15)); }
+        rect(0, 0, 256, 36, head); rect(0, 0, 256, 1, metal); rect(0, 35, 256, 1, metal); rect(0, 34, 256, 1, RGB15(3, 4, 3) | BIT(15));
+        rect(40, 4, 162, 28, dhead); rect(40, 4, 162, 1, RGB15(9, 12, 9) | BIT(15)); rect(40, 31, 162, 1, RGB15(9, 12, 9) | BIT(15));
+        hflag(6, 5, 28); rect(6, 21, 28, 1, metal); rect(6, 23, 9, 2, RGB15(2, 17, 8) | BIT(15)); rect(17, 23, 6, 2, wh); rect(25, 23, 9, 2, RGB15(2, 17, 8) | BIT(15));
+        { int bx = 226, by = 5, bw = 24; rect(bx, by, bw, 20, RGB15(4, 10, 6) | BIT(15)); rect(bx, by, bw, 1, gold); rect(bx, by, 1, 20, gold); rect(bx + bw - 1, by, 1, 20, gold);
+          for (int i = 0; i < 7; i++) { int w = bw - 2 - i * 3; if (w < 2) w = 2; rect(bx + (bw - w) / 2, by + 20 + i, w, 1, gold); }
+          text(bx + 8, by + 4, "C", gold); rect(bx + 5, by + 14, 14, 1, bgrn); rect(bx + 8, by + 16, 8, 1, grn); }
+        text(44, 6, "BATTLE FOR RHODESIA", gold);
+        text(44, 17, "C SQUADRON", bgrn); text(128, 17, "1972-1980", dim);
+        text(44, 26, "RHODESIAN BUSH WAR", gr);
+        text(6, 38, "OPERATIONS", gr); sprintf(b, "DIFF %s (SEL)", rhod_diff_name[rhod_diff % 3]); f5(252 - fw5(b), 39, b, rhod_diff == 2 ? red : rhod_diff == 0 ? grn : gold); rect(6, 46, 244, 1, metal);
+        for (int i = 0; i < rhod_n && i < 15; i++) {
+            const RhM *m = rhod_m(i); if (!m) continue;
+            int col = i % 3, row = i / 3, x = 5 + col * 82, y = 47 + row * 14, un = i < rhod_unlocked, on = i == rhod_sel;
+            rect(x, y, 82, 13, on ? selbg : un ? plate : lkbg); hframe(x, y, 82, 13, on ? gold : un ? steel : lkline);
+            { int cl = rhod_medal[i] > 0; rect(x + 2, y + 2, 2, 9, on ? bgrn : cl ? gold : un ? grn : dkred); }
+            if (un) { sprintf(b, "%02d", i + 1); f5(x + 5, y + 3, b, on ? bgrn : gr); }
+            else { int lx = x + 5, ly = y + 2; rect(lx + 1, ly, 5, 1, dkred); rect(lx, ly + 1, 2, 3, dkred); rect(lx + 5, ly + 1, 2, 3, dkred); rect(lx, ly + 4, 7, 6, red); rect(lx + 3, ly + 6, 1, 2, lkbg); }
+            { const char *cd = m->code; if (cd[0] == 'O' && cd[1] == 'P' && cd[2] == ' ') cd += 3; char nb[9]; int k = 0; for (; k < 7 && cd[k]; k++) nb[k] = cd[k]; nb[k] = 0; f5(x + 22, y + 3, nb, on ? bgrn : rhod_medal[i] > 0 ? gold : un ? wh : dim); }
+            if (un && rhod_medal[i] > 0) { int md2 = rhod_medal[i] & 3; u16 mc2 = md2 == 3 ? gold : md2 == 2 ? RGB15(22, 22, 22) | BIT(15) : RGB15(24, 13, 6) | BIT(15); disc(x + 76, y + 6, 3, mc2); px2(x + 76, y + 6, RGB15(5, 7, 5) | BIT(15)); }
+        }
+        rect(4, 117, 248, 60, head); hframe(4, 117, 248, 60, metal); hframe(6, 119, 244, 56, RGB15(4, 6, 4) | BIT(15));
+        const RhM *m = rhod_m(rhod_sel);
+        if (m) {
+            int mx = 9, my = 121, ms = 49; rect(mx, my, ms, ms, RGB15(2, 5, 3) | BIT(15)); hframe(mx, my, ms, ms, metal);
+            float k = ms / 124.0f, half = 62.0f;
+            for (int v = -60; v <= 60; v += 20) { rect(mx + 1 + (int)((v + half) * k), my + 1, 1, ms - 2, dgrid); rect(mx + 1, my + 1 + (int)((v + half) * k), ms - 2, 1, dgrid); }
+            const Bx *mbx = (const Bx *)(m + 1);
+            for (int i = 0; i < m->nbox && i < MAXB; i++) { if (mbx[i].y1 <= 24) continue; int x0 = mx + (int)((mbx[i].x0 / 8.0f + half) * k), z0 = my + (int)((mbx[i].z0 / 8.0f + half) * k), w = (int)(((mbx[i].x1 - mbx[i].x0) / 8.0f) * k) + 1, d = (int)(((mbx[i].z1 - mbx[i].z0) / 8.0f) * k) + 1; if (x0 < mx + 1) { w -= mx + 1 - x0; x0 = mx + 1; } if (z0 < my + 1) { d -= my + 1 - z0; z0 = my + 1; } if (x0 + w > mx + ms - 1) w = mx + ms - 1 - x0; if (z0 + d > my + ms - 1) d = my + ms - 1 - z0; if (w > 0 && d > 0) rect(x0, z0, w, d, mbx[i].y1 > 160 ? RGB15(8, 16, 9) | BIT(15) : mbx[i].y1 > 24 ? RGB15(11, 20, 10) | BIT(15) : RGB15(6, 11, 7) | BIT(15)); }
+            const Ent *mep = (const Ent *)(mbx + m->nbox);
+            for (int i = 0; i < m->nent; i++) if (mep[i].type <= 3) { int ex2 = mx + (int)((mep[i].x / 8.0f + half) * k), ez2 = my + (int)((mep[i].z / 8.0f + half) * k); if (ex2 > mx && ex2 < mx + ms - 2 && ez2 > my && ez2 < my + ms - 2) rect(ex2, ez2, 2, 2, RGB15(24, 6, 6) | BIT(15)); }
+            const RhO *moo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+            for (int i = 0; i < m->nobj; i++) { int ox = mx + (int)((moo[i].x / 8.0f + half) * k), oz = my + (int)((moo[i].z / 8.0f + half) * k); if (ox < mx + 1) ox = mx + 1; if (ox > mx + ms - 3) ox = mx + ms - 3; if (oz < my + 1) oz = my + 1; if (oz > my + ms - 3) oz = my + ms - 3; rect(ox - 1, oz - 1, 3, 3, i == 0 ? (((frames >> 4) & 1) ? gold : wh) : (moo[i].kind == 4 ? bgrn : gr)); }
+            { int sx2 = mx + (int)((m->sx / 8.0f + half) * k), sz2 = my + (int)((m->sz / 8.0f + half) * k); if (sx2 > mx && sx2 < mx + ms - 2 && sz2 > my && sz2 < my + ms - 2) rect(sx2, sz2, 2, 2, wh); }
+            int tx = 64;
+            text(tx, 120, m->code, gold); text(248 - (int)strlen(m->date) * 8, 120, m->date, gr);
+            text(tx, 130, m->name, wh); text(tx, 140, m->place, gr);
+            int nl = rhod_wrapw(m->brief, 23, ls, 3); for (int i = 0; i < nl && i < 3; i++) text(tx, 149 + i * 9, ls[i], wh);
+        }
+        rect(0, 177, 256, 1, metal); rect(0, 178, 256, 14, head);
+        if (rhod_medal[rhod_sel] > 0) { sprintf(b, "BEST %d %s", rhod_best[rhod_sel], rhod_medal_name[rhod_medal[rhod_sel] & 3]); f5(6, 182, b, gold); }
+        else f5(6, 182, "D-PAD/TAP: PICK", gr);
+        if (rhod_sel < rhod_unlocked) { rect(168, 179, 82, 12, RGB15(8, 16, 9) | BIT(15)); rect(168, 179, 82, 1, bgrn); rect(168, 179, 1, 12, bgrn); rect(249, 179, 1, 12, bgrn); rect(168, 190, 82, 1, bgrn); rect(168, 179, 3, 12, bgrn); text(177, 181, "A: DEPLOY", wh); }
+        else { rect(182, 179, 68, 12, RGB15(12, 4, 4) | BIT(15)); hframe(182, 179, 68, 12, red); text(190, 181, "LOCKED", red); }
+        return;
+    }
+    if (state == ST_LOAD) {
+        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+        const RhM *m = rhod_m(rhod_load_i);
+        text(8, 7, m ? m->code : "", bgrn); if (m) { int dx2 = 252 - (int)strlen(m->date) * 8; text(dx2, 7, m->date, gr); text(8, 17, m->name, wh); }
+        int px0 = 8, py0 = 30, pw = 116; rect(px0, py0, pw, pw, RGB15(2, 5, 3) | BIT(15)); hframe(px0, py0, pw, pw, metal);
+        float k = pw / 124.0f, half = 62.0f;
+        for (int v = -60; v <= 60; v += 10) { rect(px0 + 2 + (int)((v + half) * k), py0 + 2, 1, pw - 4, RGB15(5, 10, 6) | BIT(15)); rect(px0 + 2, py0 + 2 + (int)((v + half) * k), pw - 4, 1, RGB15(5, 10, 6) | BIT(15)); }
+        if (m) {
+            const Bx *bx = (const Bx *)(m + 1);
+            for (int i = 0; i < m->nbox && i < MAXB; i++) { if (bx[i].y1 <= 24) continue; int x0 = px0 + (int)((bx[i].x0 / 8.0f + half) * k), z0 = py0 + (int)((bx[i].z0 / 8.0f + half) * k), w = (int)(((bx[i].x1 - bx[i].x0) / 8.0f) * k) + 1, d = (int)(((bx[i].z1 - bx[i].z0) / 8.0f) * k) + 1; if (x0 < px0 + 2) { w -= px0 + 2 - x0; x0 = px0 + 2; } if (z0 < py0 + 2) { d -= py0 + 2 - z0; z0 = py0 + 2; } if (x0 + w > px0 + pw - 2) w = px0 + pw - 2 - x0; if (z0 + d > py0 + pw - 2) d = py0 + pw - 2 - z0; if (w > 0 && d > 0) rect(x0, z0, w, d, bx[i].y1 > 160 ? RGB15(8, 16, 9) | BIT(15) : bx[i].y1 > 24 ? RGB15(11, 20, 10) | BIT(15) : RGB15(6, 11, 7) | BIT(15)); }
+            const Ent *ep = (const Ent *)(bx + m->nbox);
+            for (int i = 0; i < m->nent; i++) if (ep[i].type <= 3) rect(px0 + (int)((ep[i].x / 8.0f + half) * k) - 1, py0 + (int)((ep[i].z / 8.0f + half) * k) - 1, 2, 2, RGB15(24, 6, 6) | BIT(15));
+            const RhO *oo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+            for (int i = 0; i < m->nobj; i++) { int ox = px0 + (int)((oo[i].x / 8.0f + half) * k), oz = py0 + (int)((oo[i].z / 8.0f + half) * k); rect(ox - 1, oz - 1, 3, 3, i == 0 ? (((frames >> 4) & 1) ? gold : wh) : (oo[i].kind == 4 ? bgrn : gr)); }
+            rect(px0 + (int)((m->sx / 8.0f + half) * k) - 1, py0 + (int)((m->sz / 8.0f + half) * k) - 1, 3, 3, wh);
+        }
+        int tx = 130;
+        sprintf(b, "LOADING%s", ((frames >> 3) & 7) < 4 ? "..." : ""); text(tx, 34, b, bgrn);
+        if (m) { int nl = rhod_wrapw(m->brief, 15, ls, 3); for (int i = 0; i < nl; i++) text(tx, 54 + i * 10, ls[i], wh); }
+        f5(tx, 106, "OPERATION BRIEF", gr);
+        { int pw2 = 112 * (140 - rhod_load_t) / 140; if (pw2 > 110) pw2 = 110; if (pw2 < 0) pw2 = 0; rect(tx, 144, 112, 10, RGB15(2, 4, 3) | BIT(15)); hframe(tx, 144, 112, 10, metal); rect(tx + 1, 145, pw2, 8, bgrn); }
+        rect(6, 170, 244, 1, metal); text(8, 175, "A/START: SKIP", gr); text(176, 175, "MAP BELOW", dim);
+        return;
+    }
+    if (state == ST_ARCH) {
+        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+        rect(6, 6, 244, 16, RGB15(8, 12, 7) | BIT(15)); hframe(6, 6, 244, 16, gold);
+        text(12, 10, "HISTORICAL ARCHIVE", gold);
+        { sprintf(b, "%d/%d", rhod_arch_i + 1, rhod_n); text(248 - (int)strlen(b) * 8, 10, b, wh); }
+        const RhM *m = rhod_arch_i >= 0 && rhod_arch_i < rhod_n ? rhod_m(rhod_arch_i) : 0;
+        if (m) {
+            text(10, 28, m->code, gold); text(92, 28, m->name, wh);
+            { char meta[48]; snprintf(meta, sizeof meta, "%s - %s", m->place, m->date); f5(10, 39, meta, gr); }
+            rect(8, 48, 240, 1, metal);
+            if (rhod_arch_i < rhod_unlocked) { int nl = rhod_wrap(m->note, ls, 9); for (int i = 0; i < nl && 54 + i * 10 < 146; i++) text(10, 54 + i * 10, ls[i], wh); }
+            else { int lx = 122, ly = 74; rect(lx + 3, ly, 10, 3, red); rect(lx, ly + 3, 4, 8, red); rect(lx + 9, ly + 3, 4, 8, red); rect(lx, ly + 8, 13, 10, red); rect(lx + 5, ly + 11, 3, 4, panel); f5c(128, 96, "LOCKED", red); f5c(128, 110, "CLEAR EARLIER OPERATIONS TO UNLOCK", gr); }
+            f5(6, 92, "<", dim); f5(246, 92, ">", dim);
+        }
+        rect(6, 146, 244, 1, metal);
+        f5(8, 148, "FICTIONALISED HISTORY - NO ENDORSEMENT.", dim);
+        f5(8, 156, "RHODESIA WAS AN UNRECOGNISED STATE.", dim);
+        f5(8, 164, "ZIMBABWE BECAME INDEPENDENT IN 1980.", dim);
+        f5(8, 172, "CASUALTY CLAIMS ARE DISPUTED.", dim);
+        f5(8, 182, "LEFT/RIGHT: PAGE", gr); f5(252 - fw5("B: BACK"), 182, "B: BACK", gr);
+        return;
+    }
+    if (state == ST_COMIC) {
+        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+        const RhM *m = rhod_m(rhod_load_i);
+        rect(6, 6, 244, 16, RGB15(8, 12, 7) | BIT(15)); hframe(6, 6, 244, 16, gold);
+        text(12, 10, "FIELD BRIEFING", gold);
+        sprintf(b, "PANEL %d/3", rhod_cm_panel + 1); text(248 - (int)strlen(b) * 8, 10, b, wh);
+        { char cap[128]; rhod_cap(m, rhod_cm_panel, cap, sizeof cap); text(10, 30, rhod_panel_label[rhod_cm_panel % 3], gold);
+          int nl = rhod_wrapw(cap, 29, ls, 5); for (int i = 0; i < nl && i < 5; i++) text(10, 44 + i * 12, ls[i], wh); }
+        rect(8, 110, 240, 1, metal);
+        if (m) { text(10, 118, m->code, gold); text(10 + (int)strlen(m->code) * 8 + 10, 118, m->name, wh); f5(10, 132, m->place, gr); f5(252 - fw5(m->date), 132, m->date, gr); }
+        for (int i = 0; i < 3; i++) { int px2_ = 112 + i * 12, on = i == rhod_cm_panel; rect(px2_, 146, 8, 8, on ? gold : dmetal); hframe(px2_, 146, 8, 8, on ? gold : metal); }
+        rect(6, 162, 244, 1, metal);
+        f5(8, 171, "A / TAP: NEXT PANEL", gr); f5(252 - fw5("START: SKIP"), 171, "START: SKIP", gr);
+        { int pw = 200 * (rhod_cm_t > 90 ? 90 : rhod_cm_t) / 90; rect(28, 184, 200, 2, RGB15(9, 10, 8) | BIT(15)); rect(28, 184, pw, 2, bgrn); }
+        return;
+    }
+    if (state == ST_WIN || state == ST_DEAD) {
+        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+        int win = state == ST_WIN; const RhM *m = rhod_m(rhod_cur);
+        rect(6, 6, 244, 16, win ? RGB15(8, 12, 7) | BIT(15) : RGB15(14, 5, 5) | BIT(15)); hframe(6, 6, 244, 16, win ? bgrn : red);
+        text(12, 10, win ? "MISSION COMPLETE" : "KILLED IN ACTION", win ? bgrn : red); if (m) text(160, 10, m->code, gold);
+        if (m) { text(8, 28, m->name, wh); text(8, 38, m->place, gr); int dx = 252 - (int)strlen(m->date) * 8; text(dx < 120 ? 120 : dx, 38, m->date, gr); }
+        sprintf(b, "TIME %d:%02d", (rhod_time / 60) / 60, (rhod_time / 60) % 60); text(8, 52, b, wh);
+        sprintf(b, "HOSTILES DOWN %d", rhod_kills); text(8, 62, b, wh);
+        sprintf(b, "ACCURACY %d%%", rhod_shots ? rhod_hits * 100 / rhod_shots : 0); text(8, 72, b, wh);
+        sprintf(b, "BONUS %d", rhod_bonus); text(8, 82, b, gold); sprintf(b, "SCORE %d", score); text(120, 82, b, gold);
+        if (win) { u16 mc = rhod_run_medal == 3 ? gold : rhod_run_medal == 2 ? RGB15(24, 24, 24) | BIT(15) : RGB15(26, 13, 6) | BIT(15);
+            sprintf(b, "MEDAL %s", rhod_medal_name[rhod_run_medal & 3]); text(8, 92, b, mc);
+            if (rhod_newbest) text(120, 92, "NEW BEST!", gold); else { sprintf(b, "BEST %d", rhod_best[rhod_cur >= 0 && rhod_cur < 15 ? rhod_cur : 0]); text(120, 92, b, gr); }
+            rect(222, 44, 12, 8, mc); rect(224, 52, 8, 4, mc); disc(228, 64, 10, mc); disc(228, 64, 6, RGB15(10, 12, 8) | BIT(15)); }
+        text(8, 104, "HISTORICAL NOTE", gr);
+        if (m) { int nl = rhod_wrap(m->note, ls, 7); for (int i = 0; i < nl && 114 + i * 10 < 170; i++) text(8, 114 + i * 10, ls[i], dim); }
+        rect(6, 172, 244, 1, metal);
+        if (win) text(8, 176, rhod_cur + 1 < rhod_n ? "A NEXT MISSION   B MISSIONS" : "A TITLE   B MISSIONS", bgrn);
+        else text(8, 176, "A RETRY   B MISSIONS", bgrn);
+        text(8, 184, "TAP LEFT: BACK TAP RIGHT: NEXT", gr); return;
+    }
+    if (state == ST_INTRO) {
+        const RhM *m = rhod_m(rhod_intro_i);
+        if ((rhod_intro_dur - rhod_intro_t) >= RHOD_INTRO_CARD) {   // end card: flag, game title, mission and deploy prompt
+            hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+            hflag(106, 24, 44);
+            text(52, 56, "BATTLE FOR RHODESIA", gold);
+            text(88, 68, "C SQUADRON", bgrn);
+            rect(28, 82, 200, 1, metal);
+            if (m) { text(8, 90, m->code, gold); text(8 + (int)strlen(m->code) * 8 + 8, 90, m->name, wh); f5(8, 103, m->place, gr); f5(248 - fw5(m->date), 103, m->date, gr); }
+            sprintf(b, "MISSION %02d OF %02d", rhod_intro_i + 1, rhod_n); f5c(128, 120, b, gr);
+            text(68, 138, "TOUCH TO DEPLOY", ((frames >> 4) & 1) ? wh : gold);
+            rect(6, 170, 244, 1, metal); text(8, 175, "A/START: SKIP", gr); text(176, 175, "DEPLOYING...", bgrn);
+            { int pw = 200 * (rhod_intro_dur - rhod_intro_t) / (rhod_intro_dur ? rhod_intro_dur : 1); rect(28, 186, 200, 2, RGB15(9, 10, 8) | BIT(15)); rect(28, 186, pw, 2, bgrn); }
+            return;
+        }
+        // mission briefing panel: live tactical map, radio call, three stat tiles and a deploy button
+        hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); hframe(2, 2, 252, 188, RGB15(7, 8, 6) | BIT(15));
+        rect(6, 6, 244, 22, RGB15(8, 12, 7) | BIT(15)); hframe(6, 6, 244, 22, gold);
+        if (m) { text(12, 9, m->code, gold); text(248 - (int)strlen(m->name) * 8, 9, m->name, wh); f5(12, 19, m->place, gr); f5(248 - fw5(m->date), 19, m->date, gr); }
+        { const u16 dgrid = RGB15(5, 10, 6) | BIT(15), tile = RGB15(6, 9, 7) | BIT(15);
+          int mp = 8, mpy = 32, msz = 84; rect(mp, mpy, msz, msz, RGB15(2, 5, 3) | BIT(15)); hframe(mp, mpy, msz, msz, metal);
+          float k = msz / 124.0f, half = 62.0f;
+          for (int v = -60; v <= 60; v += 20) { rect(mp + 1 + (int)((v + half) * k), mpy + 1, 1, msz - 2, dgrid); rect(mp + 1, mpy + 1 + (int)((v + half) * k), msz - 2, 1, dgrid); }
+          if (m) {
+              const Bx *bx = (const Bx *)(m + 1);
+              for (int i = 0; i < m->nbox && i < MAXB; i++) { if (bx[i].y1 <= 24) continue; int x0 = mp + (int)((bx[i].x0 / 8.0f + half) * k), z0 = mpy + (int)((bx[i].z0 / 8.0f + half) * k), w = (int)(((bx[i].x1 - bx[i].x0) / 8.0f) * k) + 1, d = (int)(((bx[i].z1 - bx[i].z0) / 8.0f) * k) + 1; if (x0 < mp + 1) { w -= mp + 1 - x0; x0 = mp + 1; } if (z0 < mpy + 1) { d -= mpy + 1 - z0; z0 = mpy + 1; } if (x0 + w > mp + msz - 1) w = mp + msz - 1 - x0; if (z0 + d > mpy + msz - 1) d = mpy + msz - 1 - z0; if (w > 0 && d > 0) rect(x0, z0, w, d, bx[i].y1 > 160 ? RGB15(8, 16, 9) | BIT(15) : bx[i].y1 > 24 ? RGB15(11, 20, 10) | BIT(15) : RGB15(6, 11, 7) | BIT(15)); }
+              const Ent *ep = (const Ent *)(bx + m->nbox);
+              for (int i = 0; i < m->nent; i++) if (ep[i].type <= 3) { int ex = mp + (int)((ep[i].x / 8.0f + half) * k), ez = mpy + (int)((ep[i].z / 8.0f + half) * k); if (ex > mp && ex < mp + msz - 2 && ez > mpy && ez < mpy + msz - 2) rect(ex, ez, 2, 2, RGB15(24, 6, 6) | BIT(15)); }
+              const RhO *oo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+              for (int i = 0; i < m->nobj; i++) { int ox = mp + (int)((oo[i].x / 8.0f + half) * k), oz = mpy + (int)((oo[i].z / 8.0f + half) * k); if (ox < mp + 1) ox = mp + 1; if (ox > mp + msz - 3) ox = mp + msz - 3; if (oz < mpy + 1) oz = mpy + 1; if (oz > mpy + msz - 3) oz = mpy + msz - 3; rect(ox - 1, oz - 1, 3, 3, i == 0 ? (((frames >> 4) & 1) ? gold : wh) : (oo[i].kind == 4 ? bgrn : gr)); }
+              { int sx = mp + (int)((m->sx / 8.0f + half) * k), sz = mpy + (int)((m->sz / 8.0f + half) * k); if (sx > mp && sx < mp + msz - 2 && sz > mpy && sz < mpy + msz - 2) { rect(sx - 1, sz - 1, 3, 3, wh); rect(sx, sz, 1, 1, panel); } }
+          }
+          // radio panel: the command call is typed out over an animated signal meter
+          rect(98, 32, 148, 84, RGB15(4, 7, 5) | BIT(15)); hframe(98, 32, 148, 84, metal);
+          rect(98, 32, 148, 14, RGB15(7, 11, 8) | BIT(15)); rect(98, 32, 3, 14, gold); f5(106, 36, "RADIO // COMMAND", gold); f5(224, 36, "CH 7", gr);
+          { const char *line = "GET READY."; int foes = 0;
+            if (m) { for (int i = 0; i < 12 && i < m->pad[1]; i++) { const RhS *s = rhod_s(i); if (s && s->trig == 0 && s->text[0]) { line = s->text; break; } }
+                { const Ent *es = (const Ent *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx)); for (int i = 0; i < m->nent; i++) if (es[i].type <= 3) foes++; } }
+            int nl = rhod_wrapw(line, 16, ls, 3), show = (rhod_intro_dur - rhod_intro_t) / 2, cnt = 0;
+            for (int i = 0; i < nl; i++) { char tmp[31]; int L = (int)strlen(ls[i]); for (int k = 0; k < L && k < 30; k++) tmp[k] = (cnt + k < show) ? ls[i][k] : ' '; tmp[L] = 0; text(104, 50 + i * 11, tmp, wh); cnt += L; }
+            for (int i = 0; i < 8; i++) { int bh = 3 + ((frames / 5 + i * 3) & 7) % 6; rect(202 + i * 5, 108 - bh, 3, bh, i < 5 ? bgrn : grn); }
+            // stat tiles: targets, hostiles, difficulty pips
+            rect(8, 122, 78, 28, tile); hframe(8, 122, 78, 28, metal); rect(8, 122, 3, 28, bgrn);
+            ringc(24, 136, 9, bgrn); ringc(24, 136, 5, gr); disc(24, 136, 2, gold);
+            sprintf(b, "%d", m ? m->nobj : 0); text(40, 125, b, wh); f5(40, 138, "TARGETS", gr);
+            rect(89, 122, 78, 28, tile); hframe(89, 122, 78, 28, metal); rect(89, 122, 3, 28, red);
+            icon_cross(103, 136, 9, red); sprintf(b, "%d", foes); text(118, 125, b, wh); f5(118, 138, "HOSTILES", gr);
+            rect(170, 122, 78, 28, tile); hframe(170, 122, 78, 28, metal); rect(170, 122, 3, 28, gold);
+            f5(178, 125, rhod_diff_name[rhod_diff % 3], rhod_diff == 2 ? red : rhod_diff == 0 ? grn : gold);
+            for (int i = 0; i < 3; i++) { int px2_ = 178 + i * 13; u16 dc = i <= rhod_diff ? (rhod_diff == 2 ? red : gold) : dmetal; rect(px2_, 137, 10, 6, dc); hframe(px2_ - 1, 136, 12, 8, metal); }
+          }
+          // deploy button with a fill bar
+          { int on = (frames >> 4) & 1; rect(8, 154, 240, 24, RGB15(7, 12, 7) | BIT(15)); hframe(8, 154, 240, 24, on ? bgrn : gold); hframe(10, 156, 236, 20, RGB15(4, 8, 5) | BIT(15));
+            text(68, 158, "TOUCH TO DEPLOY", on ? wh : gold);
+            int pw = 208 * (rhod_intro_dur - rhod_intro_t) / (rhod_intro_dur ? rhod_intro_dur : 1); if (pw < 0) pw = 0; if (pw > 208) pw = 208;
+            rect(24, 171, 208, 3, RGB15(9, 10, 8) | BIT(15)); rect(24, 171, pw, 3, bgrn); }
+          sprintf(b, "MISSION %02d OF %02d", rhod_intro_i + 1, rhod_n); f5(8, 182, b, gr);
+          f5(252 - fw5("A/START: SKIP"), 182, "A/START: SKIP", gr);
+        }
+        return;
+    }
+    const RhM *m = rhod_m(rhod_cur); const RhO *o = rhod_o(rhod_obj);
+    if (hud_slice < 0) { hud_back(panel, gridc); hframe(0, 0, 256, 192, metal); }
+    if (hud_slice < 0 || hud_slice == 0) {
+      if (hud_slice >= 0) hud_band(0, 0, 255, 18, panel, gridc, metal);
+      float dist = 0; if (o) { float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; dist = sqrtf(dx * dx + dz * dz); }
+      char cntb[20]; { char *cp = cntb; cp = unum(cp, rhod_obj + 1); *cp++ = '/'; cp = unum(cp, rhod_nobj); *cp++ = ' '; cp = unum(cp, (int)(dist + 0.5f)); *cp++ = 'M'; *cp = 0; } int cw = fw5(cntb);
+      // zone 1: slim objective bar, one small-font line, never clipped or wrapped; amber strip while a new objective is announced
+      int isnew = rhod_objnew > 0;
+      rect(4, 2, 248, 14, isnew ? RGB15(20, 14, 4) | BIT(15) : RGB15(2, 5, 3) | BIT(15)); hframe(4, 2, 248, 14, isnew ? gold : metal); rect(4, 2, 3, 14, isnew ? wh : gold);
+      { const char *ot = o ? o->text : ""; int mx = (240 - cw - 8) / 6, L = (int)strlen(ot); if (L > mx) L = mx; char ob[64]; int k = 0; for (; k < L && k < 60; k++) ob[k] = ot[k]; while (k > 0 && ob[k - 1] == ' ') k--; ob[k] = 0; f5(11, 6, ob, isnew ? gold : wh); }
+      f5(250 - cw, 6, cntb, isnew ? wh : gold);
+    }
+    if (hud_slice < 0 || hud_slice == 1) {
+      if (hud_slice >= 0) hud_band(0, 19, 255, 36, panel, gridc, metal);
+      // zone 2: weapon plates with gun silhouettes; the mission code is printed once, top right
+      { int sl[2] = { rhod_w0, rhod_w1 }, ns = rhod_w1 == rhod_w0 ? 1 : 2;
+        for (int s = 0; s < ns; s++) { int w = 78, x = 4 + s * 82, y = 19, on = wsel == sl[s]; rect(x, y, w, 14, on ? RGB15(8, 13, 8) | BIT(15) : dmetal); hframe(x, y, w, 14, on ? bgrn : metal); hbevel(x, y, w, 14, on ? RGB15(22, 31, 18) | BIT(15) : RGB15(9, 11, 9) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (on) rect(x, y, 3, 14, bgrn);
+          gun_icon(x + 4, y + 3, sl[s], on ? bgrn : gr); if (sl[s] < nw) f5(x + 29, y + 4, W[sl[s]].name, on ? bgrn : gr); }
+        for (int s = 0; s < 5; s++) { int sx = 166 + s * 8, on2 = s < ns; rect(sx, 20, 6, 10, on2 ? RGB15(8, 14, 8) | BIT(15) : RGB15(3, 5, 3) | BIT(15)); hframe(sx, 20, 6, 10, on2 ? bgrn : metal); if (on2) { int sel = wsel == sl[s]; rect(sx + 2, 22, 1, 4, sel ? gold : grn); rect(sx + 3, 22, 1, 4, sel ? gold : grn); if (sel) rect(sx + 1, 28, 4, 1, gold); } } }
+      { sprintf(b, "M%02d/%02d", rhod_cur + 1, rhod_n); f5(252 - fw5(b), 24, b, gold); }
+    }
+    if (hud_slice < 0 || hud_slice == 2) {
+      if (hud_slice >= 0) hud_band(0, 41, 60, 192, panel, gridc, metal);
+      // zone 3: big touch buttons with icons and a pressed glow
+      { u16 fb = rhod_pf ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 42, 56, 78, fb); hframe(4, 42, 56, 78, rhod_pf ? bgrn : metal); hbevel(4, 42, 56, 78, rhod_pf ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (rhod_pf) hframe(5, 43, 54, 76, grn);
+        disc(32, 70, 18, rhod_pf ? RGB15(18, 30, 14) | BIT(15) : RGB15(6, 10, 6) | BIT(15)); ringc(32, 70, 18, rhod_pf ? bgrn : grn);
+        icon_bullet(32, 66, rhod_pf ? wh : bgrn, rhod_pf ? gold : grn); f5c(32, 104, "FIRE", rhod_pf ? wh : bgrn); }
+      { u16 kb = rhod_pk ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 124, 56, 34, kb); hframe(4, 124, 56, 34, rhod_pk ? bgrn : metal); hbevel(4, 124, 56, 34, rhod_pk ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
+        icon_knife(31, 136, rhod_pk ? wh : wh, rhod_pk ? gold : gr); f5c(32, 147, "KNIFE", rhod_pk ? gold : wh); }
+    }
+    if (perf_show && state == ST_PLAY) { char pb[40]; sprintf(pb, "FPS %d", perf_fps); f5(4, 181, pb, gold); }
+    if (hud_slice < 0 || hud_slice == 3) {
+      if (hud_slice >= 0) hud_band(195, 41, 255, 166, panel, gridc, metal);
+      { u16 ab = rhod_pa ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(196, 42, 56, 56, ab); hframe(196, 42, 56, 56, rhod_pa ? bgrn : metal); hbevel(196, 42, 56, 56, rhod_pa ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
+        icon_cross(224, 62, 11, rhod_pa ? wh : bgrn); f5c(224, 85, "AIM", rhod_pa ? gold : bgrn); }
+      { u16 rb = rhod_pr ? RGB15(14, 25, 11) | BIT(15) : reload > 0 ? RGB15(10, 18, 9) | BIT(15) : dmetal; rect(196, 102, 56, 56, rb); hframe(196, 102, 56, 56, rhod_pr || reload > 0 ? bgrn : metal); hbevel(196, 102, 56, 56, rhod_pr || reload > 0 ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
+        icon_reload(224, 121, reload > 0 ? bgrn : gr); f5c(224, 138, "RELOAD", reload > 0 ? bgrn : gr); f5c(224, 148, "X / TAP", dim); }
+    }
+    if (hud_slice < 0 || hud_slice == 4) {
+      if (hud_slice >= 0) { hud_band(61, 41, 80, 141, panel, gridc, metal); hud_band(169, 41, 194, 141, panel, gridc, metal); }
+      // pipes: HP green / amber / red; ammo amber below a quarter, red when empty
+      { int hr = maxhp ? hp * 100 / maxhp : 0; u16 hc = hr > 25 ? RGB15(25, 5, 5) | BIT(15) : RGB15(31, 8, 8) | BIT(15);
+        rect(62, 42, 16, 98, dmetal); hframe(62, 42, 16, 98, metal); hbevel(62, 42, 16, 98, RGB15(10, 12, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); f5(65, 44, "HP", wh);
+        vtube(65, 56, 10, 64, hp, maxhp ? maxhp : 1, hc); *unum(b, hp < 0 ? 0 : hp) = 0; f5c(70, 125, b, hr > 25 ? wh : red); }
+      { int mm = W[wsel].mag ? W[wsel].mag : 1, low = mag[wsel] * 4 < mm, empt = mag[wsel] <= 0; u16 ac = empt ? red : low ? gold : org;
+        rect(170, 42, 24, 98, dmetal); hframe(170, 42, 24, 98, metal); f5(171, 44, "AMMO", low ? gold : org);
+        vtube(176, 56, 12, 54, mag[wsel], mm, ac); *unum(b, mag[wsel]) = 0; f5c(182, 112, b, empt ? red : low ? gold : wh); rect(171, 124, 22, 1, metal);
+        f5(172, 126, "RES", gr); *unum(b, res[wsel]) = 0; f5(172, 134, b, gr); }
+    }
+    if (hud_slice < 0 || hud_slice == 5) {
+      if (hud_slice >= 0) hud_band(81, 41, 168, 141, panel, gridc, metal);
+      int alertN = 0; for (int i = 0; i < nen; i++) if (en[i].alive && en[i].st) alertN++;
+      // compass strip (Defiance): sliding N/NE/E labels and ticks under a centre marker plus the numeric heading; then the CORE-style green round radar
+      { int hd = ((int)(yaw * 57.29578f) % 360 + 360) % 360; static const char *const cd[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        rect(83, 42, 84, 13, RGB15(3, 5, 3) | BIT(15)); hframe(83, 42, 84, 13, metal); hbevel(83, 42, 84, 13, RGB15(10, 12, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); rect(83, 42, 3, 13, gold);
+        for (int deg = 0; deg < 360; deg += 15) { int dd = deg - hd; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; if (dd < -36 || dd > 36) continue; int tx = 116 + dd * 80 / 100; if (tx < 88 || tx > 146) continue; int major = (deg % 45) == 0; rect(tx, major ? 49 : 50, 1, major ? 4 : 2, major ? bgrn : gr); }
+        for (int k = 0; k < 8; k++) { int dd = k * 45 - hd; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; if (dd < -34 || dd > 34) continue; int tx = 116 + dd * 80 / 100; if (tx < 88 || tx > 146) continue; f5(tx - fw5(cd[k]) / 2, 44, cd[k], k == 0 ? wh : bgrn); }
+        rect(115, 42, 1, 5, gold); rect(114, 42, 3, 1, gold); sprintf(b, "%03d", hd); f5(148, 46, b, gold);
+      }
+      { int cx = 125, cy = 98, rr = 32; float k = rr / 40.0f;
+        disc(cx, cy, rr, RGB15(2, 5, 2) | BIT(15)); ringc(cx, cy, rr, grn); ringc(cx, cy, rr / 2, RGB15(6, 12, 7) | BIT(15));
+        rect(cx - rr, cy, rr * 2 + 1, 1, RGB15(5, 10, 6) | BIT(15)); rect(cx, cy - rr, 1, rr * 2 + 1, RGB15(5, 10, 6) | BIT(15));
+        float sw = rhod_time * 0.05f; int csi = (int)(cosf(sw) * 4096.0f), sni = (int)(sinf(sw) * 4096.0f); for (int i = 3; i < rr; i += 2) px2(cx + ((csi * i) >> 12), cy + ((sni * i) >> 12), RGB15(10, 22, 10) | BIT(15));
+        for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->y1 <= 0.3f) continue; float bx0 = (c->x0 - px) * k, bx1 = (c->x1 - px) * k, bz0 = (c->z0 - pz) * k, bz1 = (c->z1 - pz) * k; if (bx1 < -rr || bx0 > rr || bz1 < -rr || bz0 > rr) continue; mapclip(cx, cy, rr - 1, cx + (int)bx0, cy + (int)bz0, cx + (int)bx1, cy + (int)bz1, c->y1 > 2.0f ? RGB15(6, 13, 7) | BIT(15) : RGB15(9, 17, 9) | BIT(15)); }
+        for (int i = 0; i < rhod_nobj; i++) { const RhO *oo = rhod_o(i); if (!oo) continue; float dx = oo->x / 8.0f - px, dz = oo->z / 8.0f - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ox = cx + (int)(dx * k), oz = cy + (int)(dz * k); u16 c = i < rhod_obj ? gr : i == rhod_obj ? (((frames >> 4) & 1) ? gold : wh) : dim; rect(ox - 1, oz - 1, 3, 3, c); }
+        for (int i = 0; i < npk; i++) if (!pk[i].taken) { float dx = pk[i].x - px, dz = pk[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; rect(cx + (int)(dx * k), cy + (int)(dz * k), 2, 2, pk[i].type == 5 ? bgrn : RGB15(8, 18, 30) | BIT(15)); }
+        for (int v = 0; v < veh_n; v++) if (veh_in != v + 1) { float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ox = cx + (int)(dx * k), oz = cy + (int)(dz * k); hframe(ox - 2, oz - 2, 5, 5, RGB15(12, 28, 30) | BIT(15)); }
+        for (int i = 0; i < nen; i++) if (en[i].alive) { float dx = en[i].x - px, dz = en[i].z - pz; if (dx * dx + dz * dz > 40 * 40) continue; int ex = cx + (int)(dx * k), ez = cy + (int)(dz * k); rect(ex - 1, ez - 1, en[i].st ? 3 : 2, en[i].st ? 3 : 2, en[i].st ? RGB15(31, 7, 7) | BIT(15) : RGB15(18, 6, 6) | BIT(15)); }
+        rect(cx - 2, cy + 1, 5, 1, wh); rect(cx - 1, cy, 3, 1, wh); px2(cx, cy - 1, wh); px2(cx, cy, wh); }
+      // under the radar: state indicator (same slice as the radar so the row never flickers) and grenade warning
+      { const char *st = rhod_stealth ? (alertN ? "ALERT" : "STEALTH") : (alertN ? "CONTACT" : "CLEAR"); u16 sc2 = alertN ? red : (rhod_stealth ? grn : gr);
+        rect(94, 132, 4, 5, sc2); f5(101, 131, st, sc2); }
+      if (rhod_gr_on) { rect(88, 127, 80, 11, RGB15(16, 4, 4) | BIT(15)); hframe(88, 127, 80, 11, ((frames >> 2) & 1) ? red : gold); f5c(128, 129, "GRENADE!", ((frames >> 2) & 1) ? gold : red); }
+    }
+    if (hud_slice < 0 || hud_slice == 6) {
+      if (hud_slice >= 0) { hud_band(61, 142, 194, 166, panel, gridc, metal); hud_band(61, 167, 196, 189, panel, gridc, metal); hud_band(197, 167, 255, 192, panel, gridc, metal); }
+      // under the radar: the objective action or the last message
+      if (state == ST_PLAY && veh_in) { int vt = vh_t[veh_in - 1]; rect(62, 142, 132, 18, RGB15(4, 7, 4) | BIT(15)); hframe(62, 142, 132, 18, ((frames >> 4) & 1) ? gold : bgrn); sprintf(b, "%s  B: %s", veh_name[vt], vt == 3 ? "DISMOUNT" : "EXIT"); f5c(128, 148, b, gold); }
+      else if (state == ST_PLAY && veh_near >= 0) { int vt = vh_t[veh_near]; rect(62, 142, 132, 18, RGB15(4, 7, 4) | BIT(15)); hframe(62, 142, 132, 18, ((frames >> 4) & 1) ? gold : bgrn); sprintf(b, vt == 3 ? "A: MOUNT  HORSE" : "A: DRIVE  %s", veh_name[vt]); f5c(128, 148, b, bgrn); }
+      else if (o && (o->kind == 1 || o->kind == 2)) { int need = o->hold > 0 ? o->hold * 6 : 60; float rr = o->radius / 8.0f + 0.5f; float dx = px - o->x / 8.0f, dz = pz - o->z / 8.0f; int near = dx * dx + dz * dz <= rr * rr;
+        f5(66, 143, near ? (o->kind == 1 ? "HOLD B: PLANT" : "HOLD B: MARK") : "MOVE TO MARKER", near && rhod_hold ? gold : gr); bar(66, 154, 100, rhod_hold, need, gold); }
+      else if (msgt > 0) { char mb[40]; int k = 0; for (; k < 40 && msg[k]; k++) mb[k] = msg[k]; while (k > 0 && mb[k - 1] == ' ') k--; if (k > 21) k = 21; mb[k] = 0; f5(66, 146, mb, gold); }
+      // zone 4: context bar with an aircraft icon; greyed with no strikes, lit and pulsing when ready, orange when inbound
+      { int on = rhod_strikes > 0, inb = rhod_air_t > 0; rect(64, 168, 128, 20, on ? RGB15(7, 9, 5) | BIT(15) : dmetal);
+        hframe(64, 168, 128, 20, inb ? RGB15(31, 14, 6) | BIT(15) : on ? (((frames >> 4) & 1) ? gold : bgrn) : metal);
+        icon_plane(79, 178, inb ? RGB15(31, 16, 6) | BIT(15) : on ? gold : RGB15(8, 9, 8) | BIT(15));
+        if (inb) { f5(94, 170, "INBOUND", ((frames >> 2) & 1) ? RGB15(31, 16, 6) | BIT(15) : gold); f5(94, 179, "AIRCRAFT ON CALL", dim); }
+        else if (on) { sprintf(b, "AIRSTRIKE x%d", rhod_strikes); f5(94, 173, b, ((frames >> 4) & 1) ? gold : wh); }
+        else f5(94, 173, "NO AIR SUPPORT", dim); }
+      { char *kp = b; memcpy(kp, "KILLS ", 6); kp = unum(kp + 6, rhod_kills); *kp = 0; } f5(197, 170, b, dim); { char *kp = b; memcpy(kp, "SCR ", 4); kp = unum(kp + 4, score); *kp = 0; } f5(197, 180, b, dim);
+    if (rhod_qte_t > 0 && state == ST_PLAY) {                              // quick-time touch prompt over the radar
+        int cx = 128, cy = 94, pul = ((frames >> 2) & 7) < 4;
+        disc(cx, cy, 32, RGB15(2, 4, 3) | BIT(15)); ringc(cx, cy, 32, pul ? gold : bgrn); ringc(cx, cy, pul ? 22 : 26, bgrn); ringc(cx, cy, 12, gold); disc(cx, cy, pul ? 6 : 9, gold);
+        { const char *ql = rhod_qte_stage == 0 ? "TAP: DIVE!" : "TAP: MARK!"; int qw = fw5(ql); rect(cx - qw / 2 - 5, cy + 36, qw + 10, 12, RGB15(3, 5, 3) | BIT(15)); hframe(cx - qw / 2 - 5, cy + 36, qw + 10, 12, gold); f5c(cx, cy + 39, ql, wh); }
+        rect(cx - 30, cy + 50, 60, 4, RGB15(6, 8, 6) | BIT(15)); rect(cx - 30, cy + 50, 60 * (rhod_qte_t > 150 ? 150 : rhod_qte_t) / 150, 4, rhod_qte_t > 45 ? gold : red);
+    }
+    if (rhod_rt > 0) { int nl = rhod_wrapw(rhod_rtext, 28, ls, 2); rect(4, 138, 248, 30, panel); hframe(4, 138, 248, 30, gold); text(8, 141, rhod_who_name[rhod_rwho & 3], gold); for (int i = 0; i < nl; i++) text(12, 150 + i * 9, ls[i], wh); }
+    if (rhod_pause == 0 && rhod_banner > 0 && rhod_banner_s[0]) { int bw2 = fw5(rhod_banner_s) + 12, bx = 128 - bw2 / 2; rect(bx, 57, bw2, 14, RGB15(3, 5, 3) | BIT(15)); hframe(bx, 57, bw2, 14, gold); f5c(128, 60, rhod_banner_s, gold); }
+    }
+    if (rhod_pause) {
+        rect(24, 32, 208, 142, RGB15(3, 5, 3) | BIT(15)); hframe(24, 32, 208, 142, bgrn); hframe(26, 34, 204, 138, metal);
+        if (rhod_remap) {
+            text(100, 40, "CONTROLS", bgrn);
+            for (int i = 0; i < 6; i++) { int y = 52 + i * 13; if (i == rhod_remap_sel) { rect(36, y - 2, 184, 11, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 11, bgrn); }
+                sprintf(b, "%s  < %s >", rhod_act_name[i], rhod_btn_name[rhod_kc[i]]); text(48, y, b, i == rhod_remap_sel ? bgrn : wh); }
+            { int y = 52 + 6 * 13; if (rhod_remap_sel == 6) { rect(36, y - 2, 184, 11, RGB15(10, 14, 9) | BIT(15)); rect(36, y - 2, 3, 11, bgrn); }
+                sprintf(b, "D-PAD SIDES  < %s >", rhod_turns ? "TURN" : "STRAFE"); text(48, y, b, rhod_remap_sel == 6 ? bgrn : wh); }
+            f5c(128, 140, "L / R ALWAYS FIRE", gold);
+            text(34, 149, "UP/DOWN ACTION  L/R CHANGE", gr); text(34, 158, "A CHANGE  B DONE  X DEFAULTS", gr);
+        } else {
+            text(110, 40, "PAUSED", bgrn);
+            const char *rows[4] = { "RESUME", "CONTROLS", "RESTART MISSION", "MISSION SELECT" };
+            for (int i = 0; i < 4; i++) { int y = 56 + i * 15; if (i == rhod_pause_sel) { rect(38, y - 2, 180, 12, RGB15(10, 14, 9) | BIT(15)); rect(38, y - 2, 3, 12, bgrn); } text(50, y, rows[i], i == rhod_pause_sel ? bgrn : wh); }
+            sprintf(b, "L / R FIRE  TOUCH AIM  %s LOAD", rhod_btn_name[rhod_kc[2]]); text(18, 124, b, dim);
+            sprintf(b, "%s GUN  %s USE  %s KNIFE", rhod_btn_name[rhod_kc[4]], rhod_btn_name[rhod_kc[3]], rhod_btn_name[rhod_kc[5]]); text(38, 132, b, dim);
+            text(44, 144, "A SELECT  B RESUME  TAP ROW", gr);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- DS look: generated textures and prebuilt low-poly soldiers
+// The Stevie3D engine way: small generated RGBA textures, and characters built once at boot from tapered prisms and
+// limbs (no per-vertex trig at run time). The whole soldier is one fixed-point mesh per distance level; a frame only
+// rotates and adds its vertices with integer math. Faces are 16-bit RGBA pixel art; trees are alpha billboards.
+static int faceTex, faceTexAf, aTreeTex, tTopFont; static u8 topfont_buf[4 + 512 + 128 * 32];
+static s16 ridge_v[24][18];   // ridge hills prebuilt once: 8 vertices per segment
+static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
+static int make_pt4(const u16 *px, int w, int h)    // 16-colour PT tile, colour 0 clear (cheap hardware colour-key cut-out, no alpha blending)
+{
+    static u8 buf[4 + 32 + 64 * 32]; u8 pal[16][3]; int np = 0; buf[0] = 'P'; buf[1] = 'T'; buf[2] = 4; buf[3] = 0;
+    memset(buf + 36, 0, (size_t)(w * h / 2));
+    for (int i = 0; i < w * h; i++) { u16 c = px[i]; if (!(c & BIT(15))) continue; int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31, idx = -1;
+        for (int k = 1; k <= np; k++) if (pal[k][0] == r && pal[k][1] == g && pal[k][2] == b) { idx = k; break; }
+        if (idx < 0) { if (np < 15) { idx = ++np; pal[idx][0] = r; pal[idx][1] = g; pal[idx][2] = b; }
+            else { int bd = 1 << 30, best = 1; for (int k = 1; k <= 15; k++) { int dr = pal[k][0] - r, dg = pal[k][1] - g, db = pal[k][2] - b, d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = k; } } idx = best; } }
+        buf[36 + (i >> 1)] |= (u8)(idx << ((i & 1) * 4));
+    }
+    for (int k = 0; k < 16; k++) { u16 cc = 0; if (k >= 1 && k <= np) cc = pal[k][0] | pal[k][1] << 5 | pal[k][2] << 10 | BIT(15); buf[4 + k * 2] = cc & 255; buf[5 + k * 2] = cc >> 8; }
+    DC_FlushRange(buf, (unsigned)(36 + w * h / 2));
+    return up_pt(buf, w, h, 1);
+}
+static int make_face_wrap(int dark)    // 64x64 head wrap: 0 = white C Squadron SAS soldier, 1 = African ZANLA/ZIPRA fighter
+{
+    static u16 fb[64 * 64] ALIGN(4);
+    int br = dark ? 14 : 30, bg = dark ? 9 : 23, bb = dark ? 6 : 19;    // base skin (dark African fighter / white SAS)
+    int hr = dark ? 4 : 11, hg = dark ? 3 : 8, hb = dark ? 3 : 6;       // short hair / brows
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+        int r = br, g = bg, b = bb;
+        if (y < 13) { r = hr; g = hg; b = hb; }                                          // hair on top
+        if (y < 30 && (x < 13 || x > 50)) { r = hr + 1; g = hg + 1; b = hb + 1; }       // hair at the sides and back
+        if (x < 6 || x > 57) { r = dark ? 8 : 21; g = dark ? 5 : 15; b = dark ? 4 : 12; } // back of the head, in shadow
+        if (y >= 13 && y < 18 && x >= 18 && x <= 45) { r = dark ? 12 : 27; g = dark ? 8 : 20; b = dark ? 5 : 16; } // forehead shade
+        if ((y == 20 || y == 21) && ((x >= 23 && x <= 29) || (x >= 34 && x <= 40))) { r = hr; g = hg; b = hb; }    // brows
+        if ((y == 23 || y == 24) && ((x >= 24 && x <= 28) || (x >= 35 && x <= 39))) { r = 28; g = 26; b = 22; } // eye whites
+        if (y == 23 && (x == 26 || x == 37)) { r = 4; g = 4; b = 4; }                 // pupils
+        if (y == 24 && (x == 25 || x == 26 || x == 37 || x == 38)) { r = dark ? 6 : 10; g = dark ? 4 : 8; b = dark ? 4 : 7; }
+        if ((x == 31 || x == 32) && y >= 22 && y <= 33) { r = dark ? 11 : 25; g = dark ? 7 : 18; b = dark ? 5 : 14; } // nose ridge
+        if (y == 32 && (x == 30 || x == 33)) { r = dark ? 6 : 18; g = dark ? 4 : 12; b = dark ? 3 : 10; }             // nostrils
+        if ((y == 38 || y == 39) && x >= 27 && x <= 36) { r = dark ? 7 : 17; g = dark ? 3 : 7; b = dark ? 3 : 7; }     // mouth
+        if (y == 40 && x >= 28 && x <= 35) { r = dark ? 11 : 24; g = dark ? 6 : 13; b = dark ? 5 : 11; }              // lower lip
+        if (y >= 43 && y <= 55 && x >= 20 && x <= 43 && ((x * 7 + y * 13) % 5) == 0) { r = dark ? 9 : 22; g = dark ? 6 : 17; b = dark ? 4 : 14; } // stubble
+        if ((y == 27 || y == 28) && ((x >= 18 && x <= 22) || (x >= 41 && x <= 45))) { r = dark ? 16 : 31; g = dark ? 10 : 20; b = dark ? 7 : 17; } // cheeks
+        fb[y * 64 + x] = RGB15(r, g, b) | BIT(15);
+    }
+    return make_pt4(fb, 64, 64);
+}
+static void setup_look_tex(void)
+{
+    faceTex = make_face_wrap(0); faceTexAf = make_face_wrap(1);
+    static u16 tb[64 * 64] ALIGN(4);
+    memset(tb, 0, sizeof tb);
+    for (int y = 22; y < 64; y++) { int hw = 1 + (y > 46 ? (y - 46) / 5 : 0); for (int x = 31 - hw; x <= 32 + hw; x++) tb[y * 64 + x] = RGB15(x < 32 ? 16 : 10, x < 32 ? 11 : 7, 5) | BIT(15); }
+    for (int y = 26; y < 42; y++) { int xa = 32 - (42 - y) * 9 / 16, xb = 32 + (40 - y) * 10 / 16; for (int k = -1; k <= 1; k++) { if (xa + k >= 0 && xa + k < 64) tb[y * 64 + xa + k] = RGB15(13, 9, 5) | BIT(15); if (xb + k >= 0 && xb + k < 64) tb[y * 64 + xb + k] = RGB15(12, 8, 5) | BIT(15); } }
+    for (int pass = 0; pass < 4; pass++) {
+        float cx = pass == 0 ? 32.0f : pass == 1 ? 31.0f : pass == 2 ? 27.0f : 38.0f, cy = pass == 0 ? 19.0f : pass == 1 ? 17.0f : pass == 2 ? 14.0f : 16.0f;
+        float rx = pass == 0 ? 29.0f : pass == 1 ? 24.0f : pass == 2 ? 16.0f : 11.0f, ry = pass == 0 ? 9.0f : pass == 1 ? 7.0f : pass == 2 ? 4.0f : 5.0f;
+        int r = pass == 0 ? 7 : pass == 1 ? 10 : pass == 2 ? 14 : 12, g = pass == 0 ? 12 : pass == 1 ? 16 : pass == 2 ? 21 : 19, b = pass == 0 ? 5 : pass == 1 ? 7 : pass == 2 ? 9 : 8;
+        for (int y = 0; y < 34; y++) for (int x = 0; x < 64; x++) { float dx = (x - cx) / rx, dy = (y - cy) / ry; float q = dx * dx + dy * dy; if (q > 1.0f) continue; if (pass == 0 && q > 0.82f && ((x * 7 + y * 13) & 3) == 0) continue; tb[y * 64 + x] = RGB15(r, g, b) | BIT(15); }
+    }
+    for (int x = 8; x < 56; x++) for (int y = 22; y < 27; y++) { int dx = x - 32; if ((dx * dx) / 576 + ((y - 24) * (y - 24)) / 9 <= 1 && tb[y * 64 + x]) tb[y * 64 + x] = shade(tb[y * 64 + x], 22); }
+    aTreeTex = make_pt4(tb, 64, 64);
+    glBindTexture(0, 0);
+}
+
+// ---- C Squadron soldiers built the ICW way: smooth-shaded lathed body segments with hardware normals, a 64x64
+// face-wrap head and bush hat, lit by the two hardware lights, with dark outline silhouettes. Every part is recorded
+// once into a display list; a frame only sets a matrix and calls four lists per soldier, so the GPU does the
+// transforms, lighting and shading. Near (8 sides) and far (5 sides) lists are baked per enemy type.
+typedef struct { float y, rx, rz, oz; } Ring;
+static int sm_lod;
+static void sm_lathe_at(const Ring *r, int n, u16 col, float cx, float cz)
+{
+    int SEG = sm_lod ? 3 : 8;
+    mat_col(col);
+    RBegin(GL_QUADS);
+    for (int i = 0; i < n - 1; i++)
+        for (int s = 0; s < SEG; s++) {
+            float a0 = s * 6.2832f / SEG, a1 = (s + 1) * 6.2832f / SEG;
+            float s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1);
+            RNM(s0, 0.0f, c0); RV(floattov16((cx + s0 * r[i].rx) * SC), floattov16(r[i].y * SC), floattov16((cz + r[i].oz + c0 * r[i].rz) * SC));
+            RNM(s1, 0.0f, c1); RV(floattov16((cx + s1 * r[i].rx) * SC), floattov16(r[i].y * SC), floattov16((cz + r[i].oz + c1 * r[i].rz) * SC));
+            RNM(s1, 0.0f, c1); RV(floattov16((cx + s1 * r[i + 1].rx) * SC), floattov16(r[i + 1].y * SC), floattov16((cz + r[i + 1].oz + c1 * r[i + 1].rz) * SC));
+            RNM(s0, 0.0f, c0); RV(floattov16((cx + s0 * r[i + 1].rx) * SC), floattov16(r[i + 1].y * SC), floattov16((cz + r[i + 1].oz + c0 * r[i + 1].rz) * SC));
+        }
+    REnd();
+}
+static void sm_lathe(const Ring *r, int n, u16 col) { sm_lathe_at(r, n, col, 0.0f, 0.0f); }
+static void sm_lbox(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
+{
+    mat_col(col); RBegin(GL_QUADS);
+    RNM(0, 0.99f, 0); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC));
+    RNM(0, 0, 0.99f); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC));
+    RNM(0, 0, -0.99f); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
+    RNM(-0.99f, 0, 0); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
+    RNM(0.99f, 0, 0); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
+    REnd();
+}
+static void sm_head(float y0, int tex)
+{
+    const int SEG = sm_lod ? 4 : 9, RING = sm_lod ? 2 : 5;
+    const float H = 0.27f, RX = 0.098f, RZ = 0.108f;
+    RB(tex);
+    mat_col(RGB15(31, 31, 31));
+    RBegin(GL_QUADS);
+    for (int r = 0; r < RING; r++) {
+        float ya = H * r / RING, yb = H * (r + 1) / RING;
+        float ta = (ya - 0.135f) / 0.145f, tb = (yb - 0.135f) / 0.145f;
+        float ka = 1.0f - ta * ta, kb = 1.0f - tb * tb; if (ka < 0.06f) ka = 0.06f; if (kb < 0.06f) kb = 0.06f; ka = sqrtf(ka); kb = sqrtf(kb);
+        for (int s = 0; s < SEG; s++) {
+            float a0 = (s / (float)SEG) * 6.2832f - 3.1416f, a1 = ((s + 1) / (float)SEG) * 6.2832f - 3.1416f;
+            float sa0 = sinf(a0), ca0 = cosf(a0), sa1 = sinf(a1), ca1 = cosf(a1);
+            int u0 = s * 1024 / SEG, u1 = (s + 1) * 1024 / SEG;
+            int v0 = (int)((1.0f - ya / H) * 1024.0f), v1 = (int)((1.0f - yb / H) * 1024.0f);
+            RNM(sa0 * 0.9f, (ya - 0.135f) * 3.0f, ca0 * 0.9f); RT(u0, v0); RV(floattov16(sa0 * RX * ka * SC), floattov16((y0 + ya) * SC), floattov16((ca0 * RZ * ka + 0.01f) * SC));
+            RNM(sa1 * 0.9f, (ya - 0.135f) * 3.0f, ca1 * 0.9f); RT(u1, v0); RV(floattov16(sa1 * RX * ka * SC), floattov16((y0 + ya) * SC), floattov16((ca1 * RZ * ka + 0.01f) * SC));
+            RNM(sa1 * 0.9f, (yb - 0.135f) * 3.0f, ca1 * 0.9f); RT(u1, v1); RV(floattov16(sa1 * RX * kb * SC), floattov16((y0 + yb) * SC), floattov16((ca1 * RZ * kb + 0.01f) * SC));
+            RNM(sa0 * 0.9f, (yb - 0.135f) * 3.0f, ca0 * 0.9f); RT(u0, v1); RV(floattov16(sa0 * RX * kb * SC), floattov16((y0 + yb) * SC), floattov16((ca0 * RZ * kb + 0.01f) * SC));
+        }
+    }
+    REnd(); RB(0);
+}
+typedef struct { u16 tunic, trou, hat, skin, web, pack, boot, steel, wood; u8 cap, afr; } SPal;   // cap 1 = soft cap with peak, afr 1 = African fighter face wrap
+static const SPal spal[5] = {
+    // 0 ZANLA militia (Mozambique): faded olive-green cotton, bush hat, dark African skin
+    { RGB15(15, 16, 10), RGB15(13, 13, 8), RGB15(18, 17, 10), RGB15(14, 9, 6), RGB15(9, 8, 5), RGB15(12, 10, 6), RGB15(7, 6, 4), RGB15(8, 9, 10), RGB15(12, 7, 4), 0, 1 },
+    // 1 ZANLA gunner (Mozambique): brown-khaki cotton, soft cap, drum-fed gun
+    { RGB15(18, 14, 9), RGB15(13, 10, 6), RGB15(14, 12, 7), RGB15(14, 9, 6), RGB15(10, 8, 5), RGB15(14, 11, 7), RGB15(6, 5, 4), RGB15(9, 9, 10), RGB15(11, 7, 4), 1, 1 },
+    // 2 ZIPRA marksman (Zambia): light khaki uniform, bush hat, dark African skin
+    { RGB15(21, 19, 13), RGB15(14, 12, 8), RGB15(21, 19, 13), RGB15(14, 9, 6), RGB15(11, 10, 7), RGB15(15, 13, 9), RGB15(7, 6, 4), RGB15(8, 9, 10), RGB15(13, 8, 5), 0, 1 },
+    // 3 ZIPRA commander (Zambia): brown-khaki tunic, cap, cross strap
+    { RGB15(20, 16, 10), RGB15(14, 11, 7), RGB15(16, 13, 8), RGB15(13, 8, 6), RGB15(9, 8, 5), RGB15(10, 9, 6), RGB15(6, 5, 4), RGB15(10, 10, 9), RGB15(12, 8, 5), 1, 1 },
+    // 4 C Squadron SAS (Rhodesia): white soldiers, olive-green jungle fatigues, bush hat, webbing and boots
+    { RGB15(11, 14, 8), RGB15(10, 12, 7), RGB15(17, 16, 10), RGB15(30, 23, 19), RGB15(8, 9, 6), RGB15(10, 11, 7), RGB15(5, 5, 4), RGB15(8, 9, 10), RGB15(12, 7, 4), 0, 0 },
+};
+enum { SMP_LEG, SMP_TORSO, SMP_HEAD, SMP_N };
+static const u32 *sdl[5][2][SMP_N];
+static void build_soldier_dl(void)
+{
+    rec_pool(sd_pool, SD_POOL_W); sd_pool_used = 0;
+    for (int ty = 0; ty < 5; ty++) for (sm_lod = 0; sm_lod < 2; sm_lod++) {
+        const SPal *p = &spal[ty];
+        rec_begin();
+        { static const Ring R[5] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.84f, 0.108f, 0.114f, 0.0f }, { 0.50f, 0.098f, 0.104f, 0.005f }, { 0.44f, 0.086f, 0.092f, 0.005f }, { 0.12f, 0.076f, 0.084f, 0.0f } };
+          static const Ring F[3] = { { 0.88f, 0.100f, 0.105f, 0.0f }, { 0.46f, 0.092f, 0.098f, 0.004f }, { 0.10f, 0.078f, 0.086f, 0.0f } };
+          if (sm_lod) sm_lathe(F, 3, p->trou); else sm_lathe(R, 5, p->trou); }
+        sm_lbox(-0.085f, 0.0f, -0.065f, 0.085f, 0.11f, 0.13f, p->boot);
+        if (!sm_lod) sm_lbox(-0.10f, 0.0f, 0.05f, 0.10f, 0.09f, 0.25f, p->boot);
+        sdl[ty][sm_lod][SMP_LEG] = rec_end();
+        rec_begin();
+        { static const Ring T[6] = { { 0.86f, 0.175f, 0.112f, 0.0f }, { 0.94f, 0.190f, 0.122f, 0.004f }, { 1.08f, 0.205f, 0.130f, 0.008f }, { 1.26f, 0.238f, 0.140f, 0.006f }, { 1.40f, 0.246f, 0.132f, 0.0f }, { 1.46f, 0.135f, 0.095f, 0.0f } };
+          static const Ring T2[4] = { { 0.86f, 0.175f, 0.112f, 0.0f }, { 1.02f, 0.205f, 0.130f, 0.008f }, { 1.26f, 0.236f, 0.140f, 0.006f }, { 1.44f, 0.150f, 0.100f, 0.0f } };
+          if (sm_lod) sm_lathe(T2, 4, p->tunic); else sm_lathe(T, 6, p->tunic);
+          static const Ring B[2] = { { 0.90f, 0.196f, 0.128f, 0.002f }, { 0.97f, 0.196f, 0.128f, 0.002f } };
+          if (!sm_lod) sm_lathe(B, 2, p->web); }
+        { static const Ring RUA[3] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.24f, 0.070f, 0.074f, 0.0f }, { 1.06f, 0.060f, 0.064f, 0.0f } };
+          static const Ring RUA2[2] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.06f, 0.060f, 0.064f, 0.0f } };
+          if (sm_lod) sm_lathe_at(RUA2, 2, p->tunic, 0.255f, 0.0f); else sm_lathe_at(RUA, 3, p->tunic, 0.255f, 0.0f); }
+        { static const Ring LUA[3] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.24f, 0.070f, 0.074f, 0.0f }, { 1.10f, 0.060f, 0.064f, 0.0f } };
+          static const Ring LUA2[2] = { { 1.40f, 0.068f, 0.072f, 0.0f }, { 1.10f, 0.060f, 0.064f, 0.0f } };
+          if (sm_lod) sm_lathe_at(LUA2, 2, p->tunic, -0.255f, 0.0f); else sm_lathe_at(LUA, 3, p->tunic, -0.255f, 0.0f); }
+        sm_lbox(-0.030f, 1.075f, 0.10f, 0.030f, 1.145f, 0.94f, p->steel);
+        sm_lbox(-0.040f, 1.045f, -0.10f, 0.040f, 1.150f, 0.30f, p->wood);
+        if (!sm_lod) {
+            sm_lbox(-0.17f, 1.02f, 0.125f, -0.03f, 1.17f, 0.185f, p->web);
+            sm_lbox(0.03f, 1.02f, 0.125f, 0.17f, 1.17f, 0.185f, p->web);
+            sm_lbox(-0.17f, 1.04f, -0.23f, 0.17f, 1.31f, -0.115f, p->pack);
+            sm_lbox(-0.05f, 1.44f, 0.02f, 0.05f, 1.50f, 0.10f, p->web);
+            sm_lbox(-0.025f, 1.160f, 0.30f, 0.025f, 1.215f, 0.62f, p->steel);
+            sm_lbox(0.015f, 1.035f, 0.18f, 0.085f, 1.140f, 0.28f, p->skin);
+            sm_lbox(-0.085f, 1.045f, 0.42f, -0.010f, 1.130f, 0.54f, p->skin);
+        }
+        sdl[ty][sm_lod][SMP_TORSO] = rec_end();
+        rec_begin();
+        if (!sm_lod) { static const Ring NK[2] = { { 1.42f, 0.060f, 0.058f, 0.01f }, { 1.52f, 0.055f, 0.054f, 0.012f } };
+          sm_lathe(NK, 2, p->skin); }
+        sm_head(1.50f, p->afr ? faceTexAf : faceTex);
+        { static const Ring BR[4] = { { 1.735f, 0.112f, 0.114f, 0.006f }, { 1.715f, 0.235f, 0.250f, 0.018f }, { 1.700f, 0.300f, 0.315f, 0.024f }, { 1.718f, 0.130f, 0.132f, 0.008f } };
+          static const Ring CR[3] = { { 1.715f, 0.132f, 0.134f, 0.008f }, { 1.800f, 0.124f, 0.126f, 0.002f }, { 1.840f, 0.060f, 0.062f, -0.005f } };
+          static const Ring BR2[2] = { { 1.735f, 0.112f, 0.114f, 0.006f }, { 1.700f, 0.300f, 0.315f, 0.024f } };
+          static const Ring CR2[2] = { { 1.715f, 0.132f, 0.134f, 0.008f }, { 1.830f, 0.070f, 0.072f, -0.005f } };
+          static const Ring CP[3] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.765f, 0.150f, 0.155f, 0.006f }, { 1.835f, 0.105f, 0.110f, 0.0f } };
+          static const Ring CP2[2] = { { 1.700f, 0.135f, 0.138f, 0.006f }, { 1.830f, 0.115f, 0.120f, 0.0f } };
+          if (p->cap) { if (sm_lod) sm_lathe(CP2, 2, p->hat); else { sm_lathe(CP, 3, p->hat); sm_lbox(-0.095f, 1.700f, 0.105f, 0.095f, 1.725f, 0.235f, p->hat); } }
+          else if (sm_lod) { sm_lathe(BR2, 2, p->hat); sm_lathe(CR2, 2, p->hat); } else { sm_lathe(BR, 4, p->hat); sm_lathe(CR, 3, p->hat); } }
+        sdl[ty][sm_lod][SMP_HEAD] = rec_end();
+    }
+    rec_pool(rhod_pool, RHOD_POOL_W);
+}
+// ---- low-poly scenery models (acacia, round hut, tent, kopje rock, watchtower, truck, bush). Built once at boot as GPU
+// display lists with hardware normals, the two lights and 128x128 tile textures; a frame only places each instance.
+static const u32 *mdl_dl[7];
+static void rv3(float x, float y, float z) { RV(floattov16(x * SC), floattov16(y * SC), floattov16(z * SC)); }
+static void rn3(float x, float y, float z) { RNM(x, y, z); }
+static void mdl_mat(u16 c) { mat_col(shade(c | BIT(15), 18)); }
+static void mdl_band(float cx, float cz, float y0, float r0, float y1, float r1, int seg, u16 col, int tid, int urep, int v0, int v1, float amp, int seed)
+{
+    float dr = r1 - r0, dy = y1 - y0, nl = sqrtf(dy * dy + dr * dr); if (nl < 1e-4f) nl = 1.0f;
+    float nr = dy / nl, ny = -dr / nl;
+    if (tid >= 0 && tid < 8 && rTexT[tid]) RB(rTexT[tid]); else RB(0);
+    mdl_mat(col); RBegin(GL_QUADS);
+    for (int s = 0; s < seg; s++) {
+        float a0 = s * 6.2831853f / seg, a1 = (s + 1) * 6.2831853f / seg;
+        float j0 = 1.0f + amp * fast_sinf((float)seed + s * 1.9f), j1 = 1.0f + amp * fast_sinf((float)seed + (s + 1) * 1.9f);
+        float sn0 = fast_sinf(a0), cs0 = fast_cosf(a0), sn1 = fast_sinf(a1), cs1 = fast_cosf(a1);
+        int u0 = s * 2048 * urep / seg, u1 = (s + 1) * 2048 * urep / seg;
+        rn3(sn0 * nr, ny, cs0 * nr); RT(u0, v0); rv3(cx + sn0 * r0 * j0, y0, cz + cs0 * r0 * j0);
+        rn3(sn1 * nr, ny, cs1 * nr); RT(u1, v0); rv3(cx + sn1 * r0 * j1, y0, cz + cs1 * r0 * j1);
+        rn3(sn1 * nr, ny, cs1 * nr); RT(u1, v1); rv3(cx + sn1 * r1 * j1, y1, cz + cs1 * r1 * j1);
+        rn3(sn0 * nr, ny, cs0 * nr); RT(u0, v1); rv3(cx + sn0 * r1 * j0, y1, cz + cs0 * r1 * j0);
+    }
+    REnd();
+}
+static void mdl_disc(float cx, float y, float cz, float r, int seg, u16 col, int tid)
+{
+    if (tid >= 0 && tid < 8 && rTexT[tid]) RB(rTexT[tid]); else RB(0);
+    mdl_mat(col); RBegin(GL_TRIANGLES);
+    for (int s = 0; s < seg; s++) { float a0 = s * 6.2831853f / seg, a1 = (s + 1) * 6.2831853f / seg;
+        rn3(0, 1, 0); RT(1024, 1024); rv3(cx, y, cz);
+        RT(0, 0); rv3(cx + fast_sinf(a1) * r, y, cz + fast_cosf(a1) * r);
+        RT(2048, 0); rv3(cx + fast_sinf(a0) * r, y, cz + fast_cosf(a0) * r); }
+    REnd();
+}
+static void mdl_tube(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int seg, u16 col)
+{
+    float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, l = sqrtf(ux * ux + uy * uy + uz * uz); if (l < 1e-4f) return; ux /= l; uy /= l; uz /= l;
+    float sx = 0, sy = 1, sz = 0; if (fabsf(uy) > 0.9f) { sx = 1; sy = 0; }
+    float px = uy * sz - uz * sy, py = uz * sx - ux * sz, pz = ux * sy - uy * sx, pl = sqrtf(px * px + py * py + pz * pz); if (pl < 1e-5f) return; px /= pl; py /= pl; pz /= pl;
+    float qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+    RB(0); mdl_mat(col); RBegin(GL_QUADS);
+    for (int i = 0; i < seg; i++) {
+        float a0 = i * 6.2831853f / seg, a1 = (i + 1) * 6.2831853f / seg, ca0 = fast_cosf(a0), sa0 = fast_sinf(a0), ca1 = fast_cosf(a1), sa1 = fast_sinf(a1);
+        float d0x = px * ca0 + qx * sa0, d0y = py * ca0 + qy * sa0, d0z = pz * ca0 + qz * sa0;
+        float d1x = px * ca1 + qx * sa1, d1y = py * ca1 + qy * sa1, d1z = pz * ca1 + qz * sa1;
+        rn3(d0x, d0y, d0z); rv3(x0 + d0x * r0, y0 + d0y * r0, z0 + d0z * r0);
+        rn3(d1x, d1y, d1z); rv3(x0 + d1x * r0, y0 + d1y * r0, z0 + d1z * r0);
+        rn3(d1x, d1y, d1z); rv3(x1 + d1x * r1, y1 + d1y * r1, z1 + d1z * r1);
+        rn3(d0x, d0y, d0z); rv3(x1 + d0x * r1, y1 + d0y * r1, z1 + d0z * r1);
+    }
+    REnd();
+}
+static void mdl_quad(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, u16 col, float nx, float ny, float nz)
+{
+    RB(0); mdl_mat(col); RBegin(GL_QUADS); rn3(nx, ny, nz); rv3(x0, y0, z0); rv3(x1, y1, z1); rv3(x2, y2, z2); rv3(x3, y3, z3); REnd();
+}
+static void mdl_tri(float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2, u16 col, float nx, float ny, float nz)
+{
+    RB(0); mdl_mat(col); RBegin(GL_TRIANGLES); rn3(nx, ny, nz); rv3(x0, y0, z0); rv3(x1, y1, z1); rv3(x2, y2, z2); REnd();
+}
+static void mdl_box(float x0, float y0, float z0, float x1, float y1, float z1, u16 col)
+{
+    mdl_quad(x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, col, 0, 1, 0);
+    mdl_quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, col, 0, 0, 1);
+    mdl_quad(x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, col, 0, 0, -1);
+    mdl_quad(x0, y0, z1, x0, y0, z0, x0, y1, z0, x0, y1, z1, col, -1, 0, 0);
+    mdl_quad(x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0, col, 1, 0, 0);
+    mdl_quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, col, 0, -1, 0);
+}
+static void mdl_leaf(float cx, float cz, float y, float r, float h, int seed)
+{
+    mdl_band(cx, cz, y, r * 0.40f, y + h * 0.30f, r * 0.92f, 9, RGB15(8, 13, 6), -1, 0, 0, 0, 0.12f, seed);
+    mdl_band(cx, cz, y + h * 0.30f, r * 0.92f, y + h * 0.72f, r * 0.74f, 9, RGB15(11, 17, 8), -1, 0, 0, 0, 0.14f, seed + 5);
+    mdl_band(cx, cz, y + h * 0.72f, r * 0.74f, y + h, 0.10f, 9, RGB15(15, 22, 11), -1, 0, 0, 0, 0.10f, seed + 9);
+}
+static void build_models(void)
+{
+    rec_pool(mdl_pool, MDL_POOL_W); mdl_pool_used = 0;
+    // 0 acacia: leaning trunk, three forks, layered umbrella canopy
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+    mdl_tube(0.0f, 0.0f, 0.0f, 0.30f, 2.85f, 0.10f, 0.34f, 0.22f, 6, RGB15(11, 8, 5));
+    mdl_tube(0.30f, 2.85f, 0.10f, 1.70f, 3.65f, 0.55f, 0.18f, 0.09f, 5, RGB15(14, 10, 6));
+    mdl_tube(0.30f, 2.85f, 0.10f, -1.45f, 3.60f, -0.50f, 0.18f, 0.09f, 5, RGB15(14, 10, 6));
+    mdl_tube(0.30f, 2.85f, 0.10f, 0.15f, 3.80f, 1.25f, 0.15f, 0.08f, 5, RGB15(13, 9, 6));
+    mdl_leaf(0.0f, 0.0f, 3.25f, 3.35f, 1.45f, 2); mdl_leaf(1.65f, 0.65f, 3.05f, 1.95f, 1.0f, 7);
+    mdl_leaf(-1.55f, -0.45f, 3.10f, 2.05f, 1.05f, 12); mdl_leaf(0.35f, -1.5f, 3.2f, 1.7f, 0.9f, 17);
+    mdl_dl[0] = rec_end();
+    // 1 round hut: granite plinth, mud wall, doorway, flared thatch roof
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+    mdl_band(0, 0, 0.0f, 2.56f, 0.34f, 2.50f, 10, RGB15(24, 24, 22), 0, 3, 0, 380, 0, 0);
+    mdl_band(0, 0, 0.34f, 2.48f, 2.28f, 2.24f, 10, RGB15(31, 31, 31), 3, 2, 0, 1500, 0, 0);
+    mdl_band(0, 0, 2.20f, 2.30f, 2.34f, 2.28f, 10, RGB15(10, 9, 7), -1, 0, 0, 0, 0, 0);
+    mdl_quad(-0.55f, 0.06f, 2.415f, 0.55f, 0.06f, 2.415f, 0.55f, 1.90f, 2.335f, -0.55f, 1.90f, 2.335f, RGB15(3, 2, 2), 0, 0, 1);
+    mdl_band(0, 0, 2.20f, 3.05f, 2.72f, 2.50f, 10, RGB15(31, 31, 31), 1, 3, 0, 800, 0.035f, 3);
+    mdl_band(0, 0, 2.72f, 2.50f, 3.32f, 1.55f, 10, RGB15(31, 31, 31), 1, 2, 800, 1550, 0.025f, 5);
+    mdl_band(0, 0, 3.32f, 1.55f, 3.92f, 0.06f, 10, RGB15(31, 31, 31), 1, 1, 1550, 2048, 0, 0);
+    mdl_dl[1] = rec_end();
+    // 2 A-frame tent: canvas panels, gables, dark opening, ridge pole
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+    mdl_quad(-2.5f, 0.05f, -2.0f, -2.5f, 0.05f, 2.0f, 0.0f, 2.55f, 2.0f, 0.0f, 2.55f, -2.0f, RGB15(16, 15, 12), -0.72f, 0.69f, 0);
+    mdl_quad(2.5f, 0.05f, 2.0f, 2.5f, 0.05f, -2.0f, 0.0f, 2.55f, -2.0f, 0.0f, 2.55f, 2.0f, RGB15(21, 20, 16), 0.72f, 0.69f, 0);
+    mdl_tri(-2.5f, 0.05f, 2.0f, 2.5f, 0.05f, 2.0f, 0.0f, 2.55f, 2.0f, RGB15(18, 17, 14), 0, 0, 1);
+    mdl_tri(2.5f, 0.05f, -2.0f, -2.5f, 0.05f, -2.0f, 0.0f, 2.55f, -2.0f, RGB15(14, 13, 11), 0, 0, -1);
+    mdl_tri(-1.05f, 0.05f, 2.015f, 1.05f, 0.05f, 2.015f, 0.0f, 2.15f, 2.015f, RGB15(3, 2, 2), 0, 0, 1);
+    mdl_tube(0.0f, 2.57f, -2.05f, 0.0f, 2.57f, 2.05f, 0.05f, 0.05f, 4, RGB15(13, 10, 7));
+    mdl_dl[2] = rec_end();
+    // 3 kopje rock: two jittered faceted domes
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+    mdl_band(0, 0, 0.0f, 1.75f, 0.55f, 1.70f, 8, RGB15(13, 12, 11), -1, 0, 0, 0, 0.20f, 1);
+    mdl_band(0, 0, 0.55f, 1.70f, 1.05f, 1.25f, 8, RGB15(16, 15, 13), -1, 0, 0, 0, 0.24f, 4);
+    mdl_band(0, 0, 1.05f, 1.25f, 1.55f, 0.06f, 8, RGB15(19, 18, 16), -1, 0, 0, 0, 0.10f, 8);
+    mdl_band(0.95f, -0.55f, 0.0f, 1.05f, 0.62f, 0.62f, 7, RGB15(14, 13, 11), -1, 0, 0, 0, 0.25f, 11);
+    mdl_band(0.95f, -0.55f, 0.62f, 0.62f, 0.92f, 0.05f, 7, RGB15(18, 17, 15), -1, 0, 0, 0, 0.12f, 14);
+    mdl_dl[3] = rec_end();
+    // 4 watchtower: four braced legs, timber platform and rail, thatch pyramid roof
+    { rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+      static const float lx[4] = { -1.15f, 1.15f, 1.15f, -1.15f }, lz[4] = { -1.15f, -1.15f, 1.15f, 1.15f };
+      u16 wd = RGB15(15, 12, 8), wd2 = RGB15(11, 9, 6), wd3 = RGB15(13, 10, 7);
+      for (int k = 0; k < 4; k++) mdl_tube(lx[k], 0.0f, lz[k], lx[k] * 0.72f, 3.35f, lz[k] * 0.72f, 0.12f, 0.09f, 5, wd);
+      for (int k = 0; k < 4; k++) { int n = (k + 1) & 3;
+          mdl_tube(lx[k], 0.35f, lz[k], lx[n] * 0.74f, 3.10f, lz[n] * 0.74f, 0.05f, 0.045f, 4, wd2);
+          mdl_tube(lx[n], 0.35f, lz[n], lx[k] * 0.74f, 3.10f, lz[k] * 0.74f, 0.05f, 0.045f, 4, wd2);
+          mdl_tube(lx[k] * 0.99f, 1.55f, lz[k] * 0.99f, lx[n] * 0.87f, 1.55f, lz[n] * 0.87f, 0.05f, 0.05f, 4, wd2); }
+      mdl_box(-1.55f, 3.35f, -1.55f, 1.55f, 3.55f, 1.55f, wd3);
+      for (int k = 0; k < 4; k++) { int n = (k + 1) & 3;
+          mdl_tube(lx[k] * 0.86f, 3.55f, lz[k] * 0.86f, lx[k] * 0.86f, 4.45f, lz[k] * 0.86f, 0.07f, 0.06f, 4, wd);
+          mdl_tube(lx[k] * 0.86f, 4.42f, lz[k] * 0.86f, lx[n] * 0.86f, 4.42f, lz[n] * 0.86f, 0.055f, 0.055f, 4, wd);
+          mdl_tube(lx[k] * 0.86f, 3.95f, lz[k] * 0.86f, lx[n] * 0.86f, 3.95f, lz[n] * 0.86f, 0.045f, 0.045f, 4, wd2); }
+      mdl_band(0, 0, 4.55f, 2.38f, 5.80f, 0.06f, 4, RGB15(31, 31, 31), 1, 1, 0, 2048, 0.02f, 2);
+      mdl_dl[4] = rec_end(); }
+    // 5 truck: chassis, bonnet, cab with glass, cargo bed with canvas load, five wheels
+    { rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+      u16 ol = RGB15(12, 14, 9), ol2 = RGB15(9, 11, 7), ty = RGB15(5, 5, 5), st = RGB15(13, 14, 16), gl = RGB15(4, 6, 8), cv = RGB15(18, 17, 13);
+      mdl_box(-0.95f, 0.55f, -2.55f, 0.95f, 1.15f, 2.55f, ol2);
+      mdl_box(-0.92f, 1.15f, 1.25f, 0.92f, 2.08f, 2.05f, ol);
+      mdl_box(-0.86f, 1.15f, 2.05f, 0.86f, 1.70f, 2.60f, ol);
+      mdl_quad(-0.78f, 1.42f, 2.06f, 0.78f, 1.42f, 2.06f, 0.78f, 1.98f, 2.06f, -0.78f, 1.98f, 2.06f, gl, 0, 0, 1);
+      mdl_quad(0.925f, 1.45f, 1.45f, 0.925f, 1.45f, 2.0f, 0.925f, 1.92f, 2.0f, 0.925f, 1.92f, 1.45f, gl, 1, 0, 0);
+      mdl_quad(-0.925f, 1.45f, 2.0f, -0.925f, 1.45f, 1.45f, -0.925f, 1.92f, 1.45f, -0.925f, 1.92f, 2.0f, gl, -1, 0, 0);
+      mdl_quad(-0.7f, 1.2f, 2.61f, 0.7f, 1.2f, 2.61f, 0.7f, 1.62f, 2.61f, -0.7f, 1.62f, 2.61f, st, 0, 0, 1);
+      mdl_box(-0.98f, 1.15f, -2.6f, 0.98f, 1.45f, 1.25f, ol2);
+      mdl_box(-0.98f, 1.45f, -2.6f, -0.86f, 1.80f, 1.25f, ol);
+      mdl_box(0.86f, 1.45f, -2.6f, 0.98f, 1.80f, 1.25f, ol);
+      mdl_box(-0.98f, 1.45f, -2.6f, 0.98f, 1.80f, -2.46f, ol);
+      mdl_box(-0.82f, 1.78f, -2.45f, 0.82f, 2.22f, 0.90f, cv);
+      for (int sz = -1; sz <= 1; sz += 2) for (int sx = -1; sx <= 1; sx += 2) {
+          mdl_tube(sx * 0.80f, 0.45f, sz * 1.65f, sx * 1.12f, 0.45f, sz * 1.65f, 0.46f, 0.46f, 8, ty);
+          mdl_box(sx * 1.1f, 0.27f, sz * 1.65f - 0.2f, sx * 1.15f, 0.63f, sz * 1.65f + 0.2f, ty); }
+      mdl_dl[5] = rec_end(); }
+    // 6 bush: three low thorn clumps
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1) | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1);
+    mdl_band(0, 0, 0.0f, 1.0f, 0.42f, 0.86f, 7, RGB15(10, 15, 7), -1, 0, 0, 0, 0.18f, 1);
+    mdl_band(0, 0, 0.42f, 0.86f, 0.88f, 0.06f, 7, RGB15(13, 19, 9), -1, 0, 0, 0, 0.10f, 4);
+    mdl_band(0.72f, 0.35f, 0.0f, 0.62f, 0.30f, 0.55f, 6, RGB15(9, 14, 6), -1, 0, 0, 0, 0.2f, 7);
+    mdl_band(0.72f, 0.35f, 0.30f, 0.55f, 0.62f, 0.05f, 6, RGB15(12, 18, 8), -1, 0, 0, 0, 0.1f, 9);
+    mdl_band(-0.55f, -0.42f, 0.0f, 0.60f, 0.52f, 0.05f, 6, RGB15(11, 16, 7), -1, 0, 0, 0, 0.15f, 12);
+    mdl_dl[6] = rec_end();
+    rec_pool(rhod_pool, RHOD_POOL_W); glBindTexture(0, 0);
+}
+static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_FORMAT_LIGHT0 | POLY_FORMAT_LIGHT1 | POLY_ID(1));
+    for (int i = 0; i < nen; i++) {
+        const En *n = &en[i]; if (!n->alive) continue;
+        float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
+        if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
+        const Et *t = &ET[n->type]; int ty = n->type < 4 ? n->type : 2;
+        float sc = t->scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
+        int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+        float yawd = n->yaw * 57.29578f, sw = fast_sinf(n->anim) * 24.0f;
+        glPushMatrix();
+        glTranslatef(n->x * SC, n->y * SC, n->z * SC);
+        glRotateY(180.0f - yawd);
+        glScalef(sc, sc, sc);
+        glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glRotateX(sw); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[ty][lod][SMP_LEG]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glRotateX(-sw); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[ty][lod][SMP_LEG]); glPopMatrix(1);
+        glCallList(sdl[ty][lod][SMP_TORSO]);
+        glCallList(sdl[ty][lod][SMP_HEAD]);
+        glPopMatrix(1);
+    }
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cur == 0) {   // two C Squadron sentries at the landing zone (squad presence like Defiance/CORE openings)
+        static const float fgx[2] = { -2.9f, 3.1f }, fgz[2] = { 35.2f, 33.4f }, fgy[2] = { 3.05f, -3.05f };
+        for (int k = 0; k < 2; k++) { float x = fgx[k], z = fgz[k], dx = x - px, dz = z - pz, d2 = dx * dx + dz * dz;
+            if (d2 > 26.0f * 26.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
+            float y = floor_at(x, z, py + 2.0f, 0.4f); if (y < py - 3.0f || y > py + 3.0f) y = py;
+            int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+            glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - fgy[k] * 57.29578f);
+            glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
+            glPushMatrix(); glTranslatef(0.112f * SC, 0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
+            glCallList(sdl[4][lod][SMP_TORSO]); glCallList(sdl[4][lod][SMP_HEAD]);
+            glPopMatrix(1); }
+    }
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBindTexture(0, 0);
+    glBegin(GL_QUADS);
+    for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive || n->burst <= 0) continue;
+        float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 34.0f * 34.0f) continue;
+        float fwd = sinf(n->yaw), fwz = -cosf(n->yaw), mx = n->x + fwd * 0.95f, mz = n->z + fwz * 0.95f, my = n->y + 1.12f;
+        float r = 0.13f;
+        glColor(RGB15(31, 28, 12) | BIT(15));
+        glVertex3v16(floattov16((mx - crx * r) * SC), floattov16((my - r) * SC), floattov16((mz - crz * r) * SC));
+        glVertex3v16(floattov16((mx + crx * r) * SC), floattov16((my - r) * SC), floattov16((mz + crz * r) * SC));
+        glVertex3v16(floattov16((mx + crx * r) * SC), floattov16((my + r) * SC), floattov16((mz + crz * r) * SC));
+        glVertex3v16(floattov16((mx - crx * r) * SC), floattov16((my + r) * SC), floattov16((mz - crz * r) * SC));
+        r = 0.06f; glColor(RGB15(31, 31, 24) | BIT(15));
+        glVertex3v16(floattov16((mx - crx * r) * SC), floattov16((my - r) * SC), floattov16((mz - crz * r) * SC));
+        glVertex3v16(floattov16((mx + crx * r) * SC), floattov16((my - r) * SC), floattov16((mz + crz * r) * SC));
+        glVertex3v16(floattov16((mx + crx * r) * SC), floattov16((my + r) * SC), floattov16((mz + crz * r) * SC));
+        glVertex3v16(floattov16((mx - crx * r) * SC), floattov16((my + r) * SC), floattov16((mz - crz * r) * SC));
+    }
+    glEnd();
+}
+// Prebuilt soldier mesh: quads in model space (1 m = 256 units, same as the world v16 scale; w = leg stride weight)
+enum { SW_SKIN = 0, SW_TROU, SW_TUNIC, SW_BOOT, SW_WEB, SW_HAT, SW_STEEL, SW_WOOD };
+typedef struct { s16 x, y, z; s8 w; u8 sw; } MV;
+typedef struct { MV v[4]; u8 sw, fac; } MF;
+#define MFMAX 190
+static MF smesh[3][MFMAX]; static int smesh_n[3], sm_lod;
+static u8 mfac(float nx, float ny, float nz)
+{
+    float d = nx * -0.35f + ny * 0.78f + nz * 0.52f; int f = 24 + (int)(d * 9.0f); if (f < 16) f = 16; if (f > 31) f = 31; return (u8)f;
+}
+static MV mv(float x, float y, float z, int sw, int w) { MV m; m.x = (s16)(x * 256.0f); m.y = (s16)(y * 256.0f); m.z = (s16)(z * 256.0f); m.w = (s8)w; m.sw = (u8)sw; return m; }
+static void mf_add(MV a, MV b, MV c, MV d, u8 sw, float nx, float ny, float nz)
+{
+    int L = sm_lod; if (smesh_n[L] >= MFMAX) return; MF *f = &smesh[L][smesh_n[L]++];
+    f->v[0] = a; f->v[1] = b; f->v[2] = c; f->v[3] = d; f->sw = sw; f->fac = mfac(nx, ny, nz);
+}
+static void m_prism(float cx, float cz, float y0, float y1, float r0, float r1, int n, int sw, int w0, int w1)
+{
+    for (int i = 0; i < n; i++) {
+        float a0 = i * 6.2831853f / n, a1 = (i + 1) * 6.2831853f / n, am = (a0 + a1) * 0.5f, s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1);
+        mf_add(mv(cx + s0 * r0, y0, cz + c0 * r0, sw, w0), mv(cx + s1 * r0, y0, cz + c1 * r0, sw, w0), mv(cx + s1 * r1, y1, cz + c1 * r1, sw, w1), mv(cx + s0 * r1, y1, cz + c0 * r1, sw, w1), sw, sinf(am), 0.0f, cosf(am));
+    }
+}
+static void m_tube(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int n, int sw)
+{
+    float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, l = sqrtf(ux * ux + uy * uy + uz * uz); if (l < 1e-4f) return; ux /= l; uy /= l; uz /= l;
+    float sx = 0, sy = 1, sz = 0; if (fabsf(uy) > 0.9f) { sx = 1; sy = 0; }
+    float px = uy * sz - uz * sy, py = uz * sx - ux * sz, pz = ux * sy - uy * sx, pl = sqrtf(px * px + py * py + pz * pz); if (pl < 1e-5f) return; px /= pl; py /= pl; pz /= pl;
+    float qx = uy * pz - uz * py, qy = uz * px - ux * pz, qz = ux * py - uy * px;
+    for (int i = 0; i < n; i++) {
+        float a0 = i * 6.2831853f / n, a1 = (i + 1) * 6.2831853f / n, am = (a0 + a1) * 0.5f;
+        float ca0 = cosf(a0), sa0 = sinf(a0), ca1 = cosf(a1), sa1 = sinf(a1), cam = cosf(am), sam = sinf(am);
+        float d0x = px * ca0 + qx * sa0, d0y = py * ca0 + qy * sa0, d0z = pz * ca0 + qz * sa0;
+        float d1x = px * ca1 + qx * sa1, d1y = py * ca1 + qy * sa1, d1z = pz * ca1 + qz * sa1;
+        mf_add(mv(x0 + d0x * r0, y0 + d0y * r0, z0 + d0z * r0, sw, 0), mv(x0 + d1x * r0, y0 + d1y * r0, z0 + d1z * r0, sw, 0), mv(x1 + d1x * r1, y1 + d1y * r1, z1 + d1z * r1, sw, 0), mv(x1 + d0x * r1, y1 + d0y * r1, z1 + d0z * r1, sw, 0), sw, px * cam + qx * sam, py * cam + qy * sam, pz * cam + qz * sam);
+    }
+}
+static void build_soldiers(void)
+{
+    for (sm_lod = 0; sm_lod < 3; sm_lod++) { smesh_n[sm_lod] = 0;
+        int ns = sm_lod == 0 ? 5 : 4, nt = sm_lod == 0 ? 4 : sm_lod == 1 ? 3 : 0;
+        if (sm_lod < 2) {
+            for (int sd = -1; sd <= 1; sd += 2) {
+                int w = sd > 0 ? 120 : -120;
+                m_prism(sd * 0.115f, 0.0f, 0.02f, 0.80f, 0.085f, 0.105f, ns, SW_TROU, w, 0);
+                if (sm_lod == 0) m_prism(sd * 0.115f, 0.035f, 0.0f, 0.15f, 0.092f, 0.10f, ns, SW_BOOT, w, w);
+            }
+            m_prism(0.0f, 0.0f, 0.80f, 1.42f, 0.20f, 0.245f, ns, SW_TUNIC, 0, 0);
+            if (sm_lod == 0) {
+                m_prism(0.0f, 0.0f, 0.775f, 0.855f, 0.228f, 0.228f, 5, SW_WEB, 0, 0);
+                m_prism(-0.10f, 0.21f, 0.98f, 1.16f, 0.055f, 0.055f, 4, SW_WEB, 0, 0);
+                m_prism(0.10f, 0.21f, 0.98f, 1.16f, 0.055f, 0.055f, 4, SW_WEB, 0, 0);
+                m_prism(0.0f, 0.0f, 1.34f, 1.46f, 0.07f, 0.075f, 5, SW_SKIN, 0, 0);
+            }
+            if (sm_lod < 2) m_prism(0.0f, -0.245f, 0.92f, 1.30f, 0.13f, 0.12f, 4, SW_WEB, 0, 0);
+            m_prism(0.0f, 0.0f, 1.42f, 1.64f, 0.135f, 0.145f, ns, SW_SKIN, 0, 0);
+            m_prism(0.0f, 0.0f, 1.60f, 1.645f, 0.34f, 0.15f, ns + 2, SW_HAT, 0, 0);
+            m_prism(0.0f, 0.0f, 1.63f, 1.78f, 0.155f, 0.10f, ns, SW_HAT, 0, 0);
+            m_tube(0.23f, 1.32f, 0.0f, 0.29f, 1.08f, 0.10f, 0.065f, 0.055f, nt, SW_TUNIC);
+            m_tube(0.29f, 1.08f, 0.10f, 0.16f, 1.03f, 0.27f, 0.052f, 0.045f, nt, SW_SKIN);
+            m_tube(-0.23f, 1.32f, 0.0f, -0.20f, 1.06f, 0.20f, 0.065f, 0.055f, nt, SW_TUNIC);
+            m_tube(-0.20f, 1.06f, 0.20f, -0.02f, 1.06f, 0.46f, 0.052f, 0.045f, nt, SW_SKIN);
+            m_tube(0.17f, 1.05f, 0.12f, 0.16f, 1.07f, 0.30f, 0.035f, 0.03f, nt, SW_WOOD);
+            m_tube(0.16f, 1.07f, 0.30f, 0.14f, 1.10f, 0.92f, 0.022f, 0.016f, nt, SW_STEEL);
+            if (sm_lod == 0) m_tube(0.16f, 1.09f, 0.34f, 0.15f, 0.86f, 0.38f, 0.03f, 0.025f, 4, SW_STEEL);
+        } else {
+            m_prism(0.0f, 0.0f, 0.02f, 0.82f, 0.15f, 0.20f, 4, SW_TROU, 0, 0);
+            m_prism(0.0f, 0.0f, 0.80f, 1.42f, 0.21f, 0.25f, 4, SW_TUNIC, 0, 0);
+            m_prism(0.0f, 0.0f, 1.42f, 1.65f, 0.14f, 0.145f, 4, SW_SKIN, 0, 0);
+            m_prism(0.0f, 0.0f, 1.60f, 1.66f, 0.34f, 0.16f, 5, SW_HAT, 0, 0);
+            m_tube(0.17f, 1.05f, 0.12f, 0.15f, 1.10f, 0.88f, 0.03f, 0.02f, 3, SW_STEEL);
+        }
+    }
+    for (int k = 0; k < 24; k++) { float a0 = k * 0.2617994f, a1 = (k + 1) * 0.2617994f; unsigned hh = (unsigned)(k * 2654435761u); hh ^= hh >> 15; hh *= 0x2c1b3c6du; hh ^= hh >> 12;
+        float h0 = 6.0f + (hh & 7) + ((hh >> 4) & 3) * 1.8f, h1 = 6.0f + ((hh >> 8) & 7) + ((hh >> 12) & 3) * 1.8f;
+        float s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1); const float R0 = 86.0f, R1 = 74.0f, R2 = 63.0f; s16 *rv = ridge_v[k];
+        rv[0] = floattov16((s0 * R0) * SC); rv[1] = floattov16(-2.0f * SC); rv[2] = floattov16((-c0 * R0) * SC);
+        rv[3] = floattov16((s1 * R0) * SC); rv[4] = floattov16(-2.0f * SC); rv[5] = floattov16((-c1 * R0) * SC);
+        rv[6] = floattov16((s1 * R1) * SC); rv[7] = floattov16(h1 * 0.55f * SC); rv[8] = floattov16((-c1 * R1) * SC);
+        rv[9] = floattov16((s0 * R1) * SC); rv[10] = floattov16(h0 * 0.55f * SC); rv[11] = floattov16((-c0 * R1) * SC);
+        rv[12] = floattov16((s1 * R2) * SC); rv[13] = floattov16(h1 * SC); rv[14] = floattov16((-c1 * R2) * SC);
+        rv[15] = floattov16((s0 * R2) * SC); rv[16] = floattov16(h0 * SC); rv[17] = floattov16((-c0 * R2) * SC); }
+}
+static int sd_prep(const En *n, float cfx, float cfz, int *ox, int *oy, int *oz, int *cy, int *sy, int *scl, int *stride, int *lod)
+{
+    float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
+    if (d2 > 34.0f * 34.0f) return 0; if (d2 > 2.25f && dx * cfx + dz * cfz < -1.2f) return 0;
+    const Et *t = &ET[n->type]; *lod = d2 < 4.5f * 4.5f ? 0 : d2 < 12.0f * 12.0f ? 1 : 2;
+    float sc = t->scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
+    *ox = (int)(n->x * 256.0f); *oy = (int)(n->y * 256.0f); *oz = (int)(n->z * 256.0f);
+    *cy = (int)(cosf(n->yaw) * 4096.0f); *sy = (int)(sinf(n->yaw) * 4096.0f); *scl = (int)(sc * 4096.0f);
+    *stride = (int)(sinf(n->anim) * 0.22f * 256.0f * sc);
+    return 1;
+}
+static void sd_vert(v16 *X, v16 *Y, v16 *Z, int lx, int ly, int lz, int ox, int oy, int oz, int cy, int sy, int scl, int stride, int w)
+{
+    lz += (stride * w) >> 7;
+    int rx = (lx * cy + lz * sy) >> 12, rz = (-lx * sy - lz * cy) >> 12;
+    *X = (v16)(ox + ((rx * scl) >> 12)); *Y = (v16)(oy + ((ly * scl) >> 12)); *Z = (v16)(oz + ((rz * scl) >> 12));
+}
+static void draw_soldiers(float cfx, float cfz, float crx, float crz)
+{
+    int anyface = 0;
+    glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+    glBegin(GL_QUADS);
+    for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; int ox, oy, oz, cy, sy, scl, stride, lod;
+        if (!sd_prep(n, cfx, cfz, &ox, &oy, &oz, &cy, &sy, &scl, &stride, &lod)) continue; if (lod < 2) anyface = 1;
+        u16 base = ET[n->type].col | BIT(15); u16 pal[8];
+        pal[SW_SKIN] = RGB15(23, 15, 10) | BIT(15); pal[SW_TROU] = shade(base, 20); pal[SW_TUNIC] = shade(base, 30); pal[SW_BOOT] = RGB15(9, 6, 4) | BIT(15);
+        pal[SW_WEB] = RGB15(15, 13, 9) | BIT(15); pal[SW_HAT] = shade(base, 25); pal[SW_STEEL] = RGB15(9, 10, 11) | BIT(15); pal[SW_WOOD] = RGB15(12, 7, 4) | BIT(15);
+        if (n->hurt > 0) for (int k = 0; k < 8; k++) pal[k] = RGB15(31, 25, 17) | BIT(15);
+        const MF *m = smesh[lod]; int cnt = smesh_n[lod];
+        for (int f = 0; f < cnt; f++) { const MF *q = &m[f]; glColor(shade(pal[q->sw & 7], q->fac));
+            for (int k = 0; k < 4; k++) { v16 X, Y, Z; sd_vert(&X, &Y, &Z, q->v[k].x, q->v[k].y, q->v[k].z, ox, oy, oz, cy, sy, scl, stride, q->v[k].w); glVertex3v16(X, Y, Z); } }
+        if (n->burst > 0 && lod < 2) {                       // muzzle flash at the enemy rifle
+            v16 X, Y, Z; sd_vert(&X, &Y, &Z, 36, 287, 244, ox, oy, oz, cy, sy, scl, 0, 0); int r = 20, r2 = 9;
+            u16 fc = RGB15(31, 28, 12) | BIT(15); glColor(fc);
+            glVertex3v16((v16)(X - (int)(crx * r)), (v16)(Y - r), (v16)(Z - (int)(crz * r))); glVertex3v16((v16)(X + (int)(crx * r)), (v16)(Y - r), (v16)(Z + (int)(crz * r)));
+            glVertex3v16((v16)(X + (int)(crx * r)), (v16)(Y + r), (v16)(Z + (int)(crz * r))); glVertex3v16((v16)(X - (int)(crx * r)), (v16)(Y + r), (v16)(Z - (int)(crz * r)));
+            glColor(RGB15(31, 31, 24) | BIT(15));
+            glVertex3v16((v16)(X - (int)(crx * r2)), (v16)(Y - r2), (v16)(Z - (int)(crz * r2))); glVertex3v16((v16)(X + (int)(crx * r2)), (v16)(Y - r2), (v16)(Z + (int)(crz * r2)));
+            glVertex3v16((v16)(X + (int)(crx * r2)), (v16)(Y + r2), (v16)(Z + (int)(crz * r2))); glVertex3v16((v16)(X - (int)(crx * r2)), (v16)(Y + r2), (v16)(Z - (int)(crz * r2)));
+        }
+    }
+    glEnd();
+    if (anyface) {                                           // pixel-art face cards on the head front (near and middle distance)
+        glBindTexture(0, faceTex); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glColor(RGB15(31, 31, 31) | BIT(15));
+        glBegin(GL_QUADS);
+        for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; int ox, oy, oz, cy, sy, scl, stride, lod;
+            if (!sd_prep(n, cfx, cfz, &ox, &oy, &oz, &cy, &sy, &scl, &stride, &lod) || lod >= 2) continue;
+            v16 X0, Y0, Z0, X1, Y1, Z1, X2, Y2, Z2, X3, Y3, Z3;
+            sd_vert(&X0, &Y0, &Z0, -22, 417, 39, ox, oy, oz, cy, sy, scl, 0, 0);
+            sd_vert(&X1, &Y1, &Z1, 22, 417, 39, ox, oy, oz, cy, sy, scl, 0, 0);
+            sd_vert(&X2, &Y2, &Z2, 22, 374, 39, ox, oy, oz, cy, sy, scl, 0, 0);
+            sd_vert(&X3, &Y3, &Z3, -22, 374, 39, ox, oy, oz, cy, sy, scl, 0, 0);
+            glTexCoord2t16(0, 0); glVertex3v16(X0, Y0, Z0); glTexCoord2t16(512, 0); glVertex3v16(X1, Y1, Z1);
+            glTexCoord2t16(512, 512); glVertex3v16(X2, Y2, Z2); glTexCoord2t16(0, 512); glVertex3v16(X3, Y3, Z3);
+        }
+        glEnd(); glBindTexture(0, 0);
+    }
+}
+// ---------------------------------------------------------------- first-person rifle viewmodel (pre-rendered 128x128 RSPR weapon art)
+static void overlay_quad(float x0, float y0, float x1, float y1, u16 c);
+static void overlay_qz(float x0, float y0, float x1, float y1, u16 c, float z);
+static void draw_gun(void)
+{
+    int wi = wsel >= 0 && wsel < 4 ? wsel : 0; if (!rSprT[4 + wi]) return;
+    float ads = rhod_ads / 100.0f, rld = reload > 0 ? sinf((1.0f - reload / (float)(rhod_reload_t ? rhod_reload_t : 1)) * 3.14159f) : 0;
+    float mel = rhod_melee > 0 ? sinf((18 - rhod_melee) / 18.0f * 3.14159f) : 0, wb = (1.0f - ads) * (onground ? 1.0f : 0.3f);
+    float ox = sinf(bob) * 0.0012f * wb - 0.020f * ads - mel * 0.034f + rld * 0.003f;
+    float oy = cosf(bob * 0.5f) * 0.0010f * wb + 0.003f * ads - mel * 0.006f + rhod_recoil * 0.00035f - rld * 0.035f - (rhod_raise > 0 ? rhod_raise / 20.0f * 0.055f : 0.0f);
+    float sz = 0.082f * (1.0f - 0.06f * ads), x1 = 0.095f + ox, x0 = x1 - sz, y0 = -0.0805f + oy, y1 = y0 + sz, z = -0.108f;
+    glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2));
+    glBindTexture(0, rSprT[4 + wi]); glColor(RGB15(31, 31, 31) | BIT(15));
+    glBegin(GL_QUADS);
+    glTexCoord2t16(0, 0); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(z));
+    glTexCoord2t16(2048, 0); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(z));
+    glTexCoord2t16(2048, 2048); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(z));
+    glTexCoord2t16(0, 2048); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(z));
+    glEnd(); glBindTexture(0, 0);
+    if (cdw > 0 && reload == 0 && rhod_raise == 0 && rhod_melee == 0) {      // muzzle flash at the barrel tip of the art
+        float k = cdw > 3 ? 1.0f : (float)cdw / 3.0f, mx = x0 + 0.10f * sz, my = y1 - 0.11f * sz;
+        glBegin(GL_QUADS);
+        glColor(RGB15(31, 22, 8) | BIT(15)); overlay_quad(mx - 0.011f * k, my - 0.003f * k, mx + 0.011f * k, my + 0.003f * k, RGB15(31, 22, 8) | BIT(15));
+        glColor(RGB15(31, 22, 8) | BIT(15)); glVertex3v16(floattov16(mx - 0.003f * k), floattov16(my - 0.011f * k), floattov16(z + 0.002f)); glVertex3v16(floattov16(mx + 0.003f * k), floattov16(my - 0.011f * k), floattov16(z + 0.002f)); glVertex3v16(floattov16(mx + 0.003f * k), floattov16(my + 0.011f * k), floattov16(z + 0.002f)); glVertex3v16(floattov16(mx - 0.003f * k), floattov16(my + 0.011f * k), floattov16(z + 0.002f));
+        glColor(RGB15(31, 31, 24) | BIT(15)); glVertex3v16(floattov16(mx - 0.004f * k), floattov16(my - 0.004f * k), floattov16(z + 0.0025f)); glVertex3v16(floattov16(mx + 0.004f * k), floattov16(my - 0.004f * k), floattov16(z + 0.0025f)); glVertex3v16(floattov16(mx + 0.004f * k), floattov16(my + 0.004f * k), floattov16(z + 0.0025f)); glVertex3v16(floattov16(mx - 0.004f * k), floattov16(my + 0.004f * k), floattov16(z + 0.0025f));
+        glEnd();
+    }
+    glEnable(GL_FOG);
+}
+static void corpse(const En *n)    // a fallen soldier lying on the ground beside a dropped rifle
+{
+    float x = n->x, y = n->y, z = n->z, a = n->yaw, c = cosf(a), s = sinf(a), sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
+    u16 body = ET[n->type].col | BIT(15), trou = shade(body, 16), skin = RGB15(24, 18, 14) | BIT(15), dark = RGB15(4, 4, 3) | BIT(15), stl = RGB15(6, 7, 8) | BIT(15);
+    qbox(x + s * 0.20f * sc, y + 0.04f, z - c * 0.20f * sc, 0.20f * sc, 0.26f * sc, 0.34f * sc, a, body);            // torso
+    qbox(x + s * 0.66f * sc, y + 0.03f, z - c * 0.66f * sc, 0.10f * sc, 0.20f * sc, 0.11f * sc, a, skin);            // head
+    qbox(x + s * 0.72f * sc, y + 0.03f, z - c * 0.72f * sc, 0.19f * sc, 0.05f * sc, 0.19f * sc, a, shade(body, 22)); // bush hat
+    for (int sd = -1; sd <= 1; sd += 2) {
+        qbox(x - s * 0.50f * sc + c * sd * 0.12f * sc, y + 0.03f, z + c * 0.50f * sc + s * sd * 0.12f * sc, 0.085f * sc, 0.16f * sc, 0.34f * sc, a + sd * 0.16f, trou);
+        qbox(x - s * 0.84f * sc + c * sd * 0.14f * sc, y + 0.03f, z + c * 0.84f * sc + s * sd * 0.14f * sc, 0.085f * sc, 0.15f * sc, 0.05f * sc, a, dark);
+    }
+    qbox(x + s * 0.20f * sc + c * 0.32f * sc, y + 0.03f, z - c * 0.20f * sc + s * 0.32f * sc, 0.035f * sc, 0.06f * sc, 0.42f * sc, a + 0.45f, stl);  // dropped rifle
 }
 
 // ---------------------------------------------------------------- render
@@ -411,34 +2404,329 @@ static void overlay_quad(float x0, float y0, float x1, float y1, u16 c)    // ca
 {
     glColor(c); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.1f)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(-0.1f)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(-0.1f));
 }
+static void overlay_qz(float x0, float y0, float x1, float y1, u16 c, float z)    // same quad at an explicit depth (closer overlays pass the depth test)
+{
+    glColor(c); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(z)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(z)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(z)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(z));
+}
 static u16 sky_now(void)                                    // a day cycle only when the rules ask for one
 {
     if (!ruleDay) return sky0;
     float ph = (float)(frames % (ruleDay * 60)) / (float)(ruleDay * 60), day = 0.5f + 0.5f * cosf(ph * 6.2831853f), k = 0.3f + 0.7f * day;
     return RGB15((int)((sky0 & 31) * k), (int)(((sky0 >> 5) & 31) * k), (int)(((sky0 >> 10) & 31) * k)) | BIT(15);
 }
+static void blob_shadow(float x, float y, float z, float r, u16 c)     // flat dark ground ellipse under a figure (integer ring, prebuilt offsets)
+{
+    static const short bc[9] = { 4096, 2896, 0, -2896, -4096, -2896, 0, 2896, 4096 }, bs[9] = { 0, 2896, 4096, 2896, 0, -2896, -4096, -2896, 0 };
+    int fx0 = floattov16(x * SC), fy = floattov16(y * SC), fz0 = floattov16(z * SC), fr = floattov16(r * SC);
+    glColor(c);
+    for (int i = 0; i < 8; i++) { glVertex3v16((v16)fx0, (v16)fy, (v16)fz0);
+        glVertex3v16((v16)(fx0 + ((bc[i] * fr) >> 12)), (v16)fy, (v16)(fz0 + ((bs[i] * fr) >> 12)));
+        glVertex3v16((v16)(fx0 + ((bc[i + 1] * fr) >> 12)), (v16)fy, (v16)(fz0 + ((bs[i + 1] * fr) >> 12))); }
+}
+static void rhod_track_init(void)    // worn dirt track: from the mission start along the objective points
+{
+    if (trk_cur == rhod_cur) return; trk_cur = rhod_cur; trk_n = 0;
+    const RhM *m = rhod_m(rhod_cur); if (!m) return;
+    trk[trk_n][0] = m->sx / 8.0f; trk[trk_n][1] = m->sz / 8.0f; trk_n++;
+    const RhO *oo = (const RhO *)((const u8 *)(m + 1) + (unsigned)m->nbox * sizeof(Bx) + (unsigned)m->nent * sizeof(Ent));
+    for (int i = 0; i < m->nobj && trk_n < 4; i++) { trk[trk_n][0] = oo[i].x / 8.0f; trk[trk_n][1] = oo[i].z / 8.0f; trk_n++; }
+}
+static int rhod_on_track(float x, float z)
+{
+    for (int i = 0; i + 1 < trk_n; i++) { float ax = trk[i][0], az = trk[i][1], bx = trk[i + 1][0], bz = trk[i + 1][1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; if (l2 < 0.01f) continue;
+        float t = ((x - ax) * dx + (z - az) * dz) / l2; if (t < 0) t = 0; if (t > 1) t = 1; float qx = ax + dx * t - x, qz = az + dz * t - z; if (qx * qx + qz * qz < 1.2f) return 1; }
+    return 0;
+}
+#define GTS 20
+static u8 g_md[GTS][GTS], g_col[GTS][GTS]; static v16 g_x0[GTS], g_x1[GTS], g_z0[GTS], g_z1[GTS];
+static const u16 g_pal[3] = { RGB15(25, 23, 19), RGB15(23, 24, 21), RGB15(27, 27, 24) };
+static void ground_tiles_init(void)    // classify the 6 m ground tiles once per mission (track / worn patch / base) and prebuild their vertices
+{
+    const float TL = 8.0f;
+    for (int j = 0; j < GTS; j++) { int tz2 = j - 10; float z0 = tz2 * TL; g_z0[j] = floattov16(z0 * SC); g_z1[j] = floattov16((z0 + TL) * SC);
+        for (int i = 0; i < GTS; i++) { int tx2 = i - 10; float x0 = tx2 * TL; if (j == 0) { g_x0[i] = floattov16(x0 * SC); g_x1[i] = floattov16((x0 + TL) * SC); }
+            float tcx = x0 + TL * 0.5f, tcz = z0 + TL * 0.5f;
+            unsigned hh = (unsigned)(tx2 * 73856093u) ^ (unsigned)(tz2 * 19349663u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15;
+            int trk = rhod_on_track(tcx, tcz);
+            g_md[j][i] = (u8)(trk || (hh & 15) >= 4 ? 0 : 1);
+            g_col[j][i] = (u8)(trk ? 0 : (((hh >> 5) & 3) == 0 ? 1 : 2));
+        }
+    }
+}
+static void rhod_scatter_init(void)    // grass tufts, stones and bushes, placed once per mission away from buildings and the track
+{
+    if (sc_cur == rhod_cur) return; sc_cur = rhod_cur; sc_n = 0; rhod_track_init(); ground_tiles_init();
+    const RhM *m = rhod_m(rhod_cur); if (!m) return; float sx0 = m->sx / 8.0f, sz0 = m->sz / 8.0f;
+    for (int i = 0; i < 64; i++) { unsigned hh = (unsigned)(i * 2654435761u + 12345u); hh ^= hh >> 13; hh *= 0x5bd1e995u; hh ^= hh >> 15;
+        float x = ((hh & 1023) / 1023.0f - 0.5f) * 112.0f, z = (((hh >> 10) & 1023) / 1023.0f - 0.5f) * 112.0f; int t = (int)((hh >> 20) & 7); int ty = t < 2 ? 1 : 0;
+        if (ty == 0) continue;
+        float dx = x - sx0, dz = z - sz0; if (dx * dx + dz * dz < 9.0f) continue;
+        int in = 0; for (int b = 0; b < nb; b++) { const Cb *c = &cb[b]; if (c->y1 < 0.6f) continue; if (x > c->x0 - 0.5f && x < c->x1 + 0.5f && z > c->z0 - 0.5f && z < c->z1 + 0.5f) { in = 1; break; } }
+        if (in) continue; if (ty != 1 && rhod_on_track(x, z)) continue;
+        sc_x[sc_n] = x; sc_z[sc_n] = z; sc_t[sc_n] = (u8)ty; sc_s[sc_n] = 0.7f + (((hh >> 24) & 15) / 15.0f) * 0.6f; sc_n++;
+    }
+}
+// ---- static C Squadron world, recorded once per mission (ICW / Tony Soprano method): ground chunks, building
+// cells (8x8 cells of 16 m), ridge hills and rocks live in display lists, so a frame only calls the lists near
+// the player and the GPU does every transform and texture lookup.
+#define BCS 8
+static const u32 *dl_far, *dl_ridge, *dl_rocks, *dl_rchunk[16], *dl_gchunk[16], *dl_cell[BCS * BCS];
+static float dl_rx[16], dl_rz[16];
+static float dl_gx[16], dl_gz[16], dl_cx0[BCS * BCS], dl_cx1[BCS * BCS], dl_cz0[BCS * BCS], dl_cz1[BCS * BCS];
+static int dl_built;
+static void rhod_world_lists(void)
+{
+    if (dl_cur == rhod_cur && dl_built) return;
+    dl_cur = rhod_cur; rec_pool(rhod_pool, RHOD_POOL_W); rhod_pool_used = 0;
+    int gt = ((H->ground >> 5) & 31) > (H->ground & 31) ? 4 : 3; if (gt >= rTexN) gt = 0;
+    int et = gt == 3 ? 4 : 3; if (et >= rTexN) et = gt;
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+    { v16 g = floattov16(7.4f), gy = floattov16(-0.03f); RC(g_pal[2] | BIT(15)); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
+    REnd(); dl_far = rec_end();
+    for (int cj = 0; cj < 4; cj++) for (int ci = 0; ci < 4; ci++) {
+        int ci2 = cj * 4 + ci; rec_begin();
+        if (rTexN > 0) {
+            for (int pass = 0; pass < 2; pass++) {
+                RB(pass == 0 ? rTexT[gt] : rTexT[et]); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+                for (int j = cj * 5; j < cj * 5 + 5; j++) for (int i = ci * 5; i < ci * 5 + 5; i++) { if (g_md[j][i] != pass) continue;
+                    RC(g_pal[g_col[j][i]] | BIT(15));
+                    RT(0, 0); RV(g_x0[i], 82, g_z0[j]); RT(0, 2048); RV(g_x0[i], 82, g_z1[j]); RT(2048, 2048); RV(g_x1[i], 82, g_z1[j]); RT(2048, 0); RV(g_x1[i], 82, g_z0[j]); }
+                REnd();
+            }
+        } else { RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS); RC(groundc);
+            v16 gx0 = floattov16(((ci * 5 - 10) * 8) * SC), gx1 = floattov16(((ci * 5 - 5) * 8) * SC), gz0 = floattov16(((cj * 5 - 10) * 8) * SC), gz1 = floattov16(((cj * 5 - 5) * 8) * SC);
+            RV(gx0, 82, gz0); RV(gx0, 82, gz1); RV(gx1, 82, gz1); RV(gx1, 82, gz0); REnd(); }
+        dl_gchunk[ci2] = rec_end();
+        dl_gx[ci2] = ((ci * 5 + 2.5f) - 10.0f) * 8.0f; dl_gz[ci2] = ((cj * 5 + 2.5f) - 10.0f) * 8.0f;
+    }
+    for (int cz = 0; cz < BCS; cz++) for (int cx = 0; cx < BCS; cx++) {
+        int cell = cz * BCS + cx; float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+        int wx0 = cx * 16 - 64, wx1 = wx0 + 16, wz0 = cz * 16 - 64, wz1 = wz0 + 16;
+        int any = 0; for (int i = 0; i < nb; i++) { float bx = (cb[i].x0 + cb[i].x1) * 0.5f, bz = (cb[i].z0 + cb[i].z1) * 0.5f; if (bx >= wx0 && bx < wx1 && bz >= wz0 && bz < wz1) { any = 1; break; } }
+        if (!any) { dl_cell[cell] = 0; continue; }
+        rec_begin();
+        int npass = rTexN > 0 ? rTexN + 1 : 1;
+        for (int pass = 0; pass < npass; pass++) {
+            int textured = rTexN > 0 && pass < rTexN;
+            if (textured) RB(rTexT[pass]);
+            RFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(0)); RBegin(GL_QUADS);
+            if (textured) RC(RGB15(31, 31, 31) | BIT(15));
+            for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->nodraw) continue;
+                float bx = (c->x0 + c->x1) * 0.5f, bz = (c->z0 + c->z1) * 0.5f;
+                if (bx < wx0 || bx >= wx1 || bz < wz0 || bz >= wz1) continue;
+                if (textured ? c->tex != pass : (c->tex < rTexN)) continue;
+                if (c->x0 < x0) x0 = c->x0; if (c->x1 > x1) x1 = c->x1; if (c->z0 < z0) z0 = c->z0; if (c->z1 > z1) z1 = c->z1;
+                for (int f = 0; f < 5; f++) {
+                    if (!textured) RC(c->c[f]);
+                    for (int k = 0; k < 4; k++) { int cx2 = FC[f][k][0], cyk = FC[f][k][1], cz2 = FC[f][k][2];
+                        if (textured) RT(c->tu[f][k] << 4, c->tv[f][k] << 4);
+                        RV(c->X[cx2], c->Y[cyk], c->Z[cz2]); }
+                }
+            }
+            REnd();
+        }
+        dl_cell[cell] = rec_end(); dl_cx0[cell] = x0; dl_cx1[cell] = x1; dl_cz0[cell] = z0; dl_cz1[cell] = z1;
+    }
+    rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+    for (int k = 0; k < 24; k++) { const s16 *rv = ridge_v[k];      // hazy distant hills behind the map edge
+        RC(RGB15(17, 21, 19) | BIT(15));
+        RV(rv[0], rv[1], rv[2]); RV(rv[3], rv[4], rv[5]); RV(rv[6], rv[7], rv[8]); RV(rv[9], rv[10], rv[11]);
+        RC(k & 1 ? RGB15(21, 24, 21) | BIT(15) : RGB15(19, 22, 20) | BIT(15));
+        RV(rv[9], rv[10], rv[11]); RV(rv[6], rv[7], rv[8]); RV(rv[12], rv[13], rv[14]); RV(rv[15], rv[16], rv[17]); }
+    REnd(); dl_ridge = rec_end();
+    for (int c = 0; c < 16; c++) { int ci = c & 3, cj = c >> 2; float rx0 = -64.0f + ci * 32.0f, rz0 = -64.0f + cj * 32.0f;
+        rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
+        for (int i = 0; i < sc_n; i++) { if (sc_t[i] != 1) continue; if (sc_x[i] < rx0 || sc_x[i] >= rx0 + 32.0f || sc_z[i] < rz0 || sc_z[i] >= rz0 + 32.0f) continue;
+            float x = sc_x[i], z = sc_z[i], s = sc_s[i];
+            qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, RGB15(15, 14, 13) | BIT(15));
+            qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, RGB15(19, 18, 16) | BIT(15)); }
+        REnd(); dl_rchunk[c] = rec_end(); dl_rx[c] = rx0 + 16.0f; dl_rz[c] = rz0 + 16.0f; }
+    dl_rocks = 0;
+    glBindTexture(0, 0); dl_built = 1;
+}
+static void build_topfont(void)    // 128x32 8bpp atlas of the 8x8 font (chars 32-95) for top-screen objective and tutorial text
+{
+    memset(topfont_buf, 0, sizeof topfont_buf); topfont_buf[0] = 'P'; topfont_buf[1] = 'T'; topfont_buf[2] = 8; topfont_buf[3] = 0;
+    u16 *pal = (u16 *)(topfont_buf + 4); pal[0] = 0; pal[1] = RGB15(31, 31, 31) | BIT(15);
+    u8 *px = topfont_buf + 4 + 512;
+    for (int c = 0; c < 64; c++) { int col = c & 15, row = c >> 4; const u8 *g = font_bin + c * 64;
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) if (g[y * 8 + x]) px[(row * 8 + y) * 128 + col * 8 + x] = 1; }
+    DC_FlushRange(topfont_buf, sizeof topfont_buf);
+    tTopFont = up_pt(topfont_buf, 128, 32, 1);
+}
+static void top_text(float x, float y, const char *s, float sc, u16 col)
+{
+    glBindTexture(0, tTopFont); glColor(col); glBegin(GL_QUADS);
+    for (; *s; s++, x += 0.00285f * sc) { int ch = (u8)*s; if (ch >= 'a' && ch <= 'z') ch -= 32; if (ch < 32 || ch > 95) continue;
+        int idx = ch - 32, cx = idx & 15, cy = idx >> 4, u0 = cx * 128, v0 = cy * 128;
+        float x1 = x + 0.00285f * sc, yt = y + 0.00395f * sc;
+        glTexCoord2t16(u0, v0); glVertex3v16(floattov16(x), floattov16(yt), floattov16(-0.099f));
+        glTexCoord2t16(u0 + 128, v0); glVertex3v16(floattov16(x1), floattov16(yt), floattov16(-0.099f));
+        glTexCoord2t16(u0 + 128, v0 + 128); glVertex3v16(floattov16(x1), floattov16(y), floattov16(-0.099f));
+        glTexCoord2t16(u0, v0 + 128); glVertex3v16(floattov16(x), floattov16(y), floattov16(-0.099f));
+    }
+    glEnd();
+}
 static void render(void)
 {
-    u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE, ez = pz;
+    u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); if (mode == M_RHOD) { for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) rhod_hitk[e]--; if (rhod_cur >= 0) { rhod_track_init(); rhod_scatter_init(); } } glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
+    if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(48.0f - rhod_ads * 8.0f, 256.0f / 192.0f, 0.05f, 22.0f);
+        glEnable(GL_FOG); glFogColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glFogShift(4); glFogOffset(72);
+        for (int fi = 0; fi < 32; fi++) { int fd = fi >= 14 ? 0 : (14 - fi) * 127 / 14; if (fd > 127) fd = 127; glFogDensity(fi, fd); } }
+    if (mode == M_RHOD) glEnable(GL_TEXTURE_2D);
+    if (mode == M_RHOD && state == ST_COMIC) {                   // comic-panel briefing: black page, white frame behind the active panel, three crops of the mission art
+        rhod_art_tex(rhod_art_idx);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glBindTexture(0, tArt); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+        glDisable(GL_TEXTURE_2D); glBegin(GL_QUADS);
+        glColor(RGB15(0, 0, 0) | BIT(15));
+        glVertex3v16(floattov16(-0.097f), floattov16(0.073f), floattov16(-0.1f)); glVertex3v16(floattov16(0.097f), floattov16(0.073f), floattov16(-0.1f));
+        glVertex3v16(floattov16(0.097f), floattov16(-0.073f), floattov16(-0.1f)); glVertex3v16(floattov16(-0.097f), floattov16(-0.073f), floattov16(-0.1f));
+        { float x0 = -0.0915f, y0 = 0.006f, x1 = -0.003f, y1 = 0.0678f; u16 fg = RGB15(29, 29, 27) | BIT(15);
+          if (rhod_cm_panel == 1) { x0 = 0.003f; x1 = 0.0915f; } else if (rhod_cm_panel == 2) { x0 = -0.094f; x1 = 0.094f; y0 = -0.0678f; y1 = -0.003f; }
+          glColor(fg); glVertex3v16(floattov16(x0 - 0.0028f), floattov16(y1 + 0.0028f), floattov16(-0.1f)); glVertex3v16(floattov16(x1 + 0.0028f), floattov16(y1 + 0.0028f), floattov16(-0.1f));
+          glVertex3v16(floattov16(x1 + 0.0028f), floattov16(y0 - 0.0028f), floattov16(-0.1f)); glVertex3v16(floattov16(x0 - 0.0028f), floattov16(y0 - 0.0028f), floattov16(-0.1f)); }
+        glEnd(); glEnable(GL_TEXTURE_2D); glBegin(GL_QUADS);
+        for (int pn = 3 - 1; pn >= 0; pn--) {
+            float x0, y0, x1, y1; int u0, v0, u1, v1;
+            if (pn == 0) { x0 = -0.0915f; y0 = 0.006f; x1 = -0.003f; y1 = 0.0678f; u0 = 0; v0 = 16; u1 = 256; v1 = 195; }
+            else if (pn == 1) { x0 = 0.003f; y0 = 0.006f; x1 = 0.0915f; y1 = 0.0678f; u0 = 0; v0 = 0; u1 = 256; v1 = 179; }
+            else { x0 = -0.0915f; y0 = -0.0678f; x1 = 0.0915f; y1 = -0.003f; u0 = 0; v0 = 100; u1 = 256; v1 = 191; }
+            glColor((pn == rhod_cm_panel ? RGB15(31, 31, 31) : RGB15(13, 13, 12)) | BIT(15));
+            glTexCoord2t16(inttot16(u0), inttot16(v0)); glVertex3v16(floattov16(x0), floattov16(y1), floattov16(-0.1f));
+            glTexCoord2t16(inttot16(u1), inttot16(v0)); glVertex3v16(floattov16(x1), floattov16(y1), floattov16(-0.1f));
+            glTexCoord2t16(inttot16(u1), inttot16(v1)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.1f));
+            glTexCoord2t16(inttot16(u0), inttot16(v1)); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.1f));
+        }
+        glEnd(); glBindTexture(0, 0); glFlush(0); return;
+    }
+    if (mode == M_RHOD && ((state != ST_PLAY && state != ST_INTRO) || (state == ST_INTRO && (rhod_intro_dur - rhod_intro_t) >= RHOD_INTRO_CARD))) {   // art screen or intro end card
+        rhod_art_tex(state == ST_INTRO ? 0 : rhod_art_idx);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        glEnable(GL_TEXTURE_2D); glBindTexture(0, tArt); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+        glBegin(GL_QUADS); glColor(RGB15(31, 31, 31) | BIT(15));
+        glTexCoord2t16(inttot16(0), inttot16(0)); glVertex3v16(floattov16(-0.0594f), floattov16(0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(256), inttot16(0)); glVertex3v16(floattov16(0.0594f), floattov16(0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(256), inttot16(192)); glVertex3v16(floattov16(0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
+        glTexCoord2t16(inttot16(0), inttot16(192)); glVertex3v16(floattov16(-0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
+        glEnd(); glBindTexture(0, 0);
+        if (state == ST_INTRO) {
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+            glBegin(GL_QUADS);
+            overlay_qz(-0.060f, -0.0445f, 0.060f, -0.0195f, RGB15(2, 2, 2) | BIT(15), -0.0995f);
+            overlay_qz(-0.060f, -0.0195f, 0.060f, -0.0181f, RGB15(26, 22, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0181f, 0.060f, -0.0173f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBindTexture(0, 0); glEnable(GL_FOG);
+        }
+        if (state == ST_TITLE) {
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+            glBegin(GL_QUADS);
+            overlay_qz(-0.060f, -0.0445f, 0.060f, -0.0195f, RGB15(2, 2, 2) | BIT(15), -0.0995f);
+            overlay_qz(-0.060f, -0.0195f, 0.060f, -0.0181f, RGB15(26, 22, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0181f, 0.060f, -0.0173f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0173f, 0.060f, -0.0165f, RGB15(30, 30, 28) | BIT(15), -0.0994f);
+            overlay_qz(-0.060f, -0.0165f, 0.060f, -0.0157f, RGB15(3, 17, 8) | BIT(15), -0.0994f);
+            glEnd();
+            { const char *tt = "BATTLE FOR RHODESIA"; float sc = 1.25f, w = (float)strlen(tt) * 0.00285f * sc; top_text(-w * 0.5f, -0.0345f, tt, sc, RGB15(31, 29, 22) | BIT(15)); }
+            { const char *st = "C SQUADRON"; float sc = 0.85f, w = (float)strlen(st) * 0.00285f * sc; top_text(-w * 0.5f, -0.0240f, st, sc, RGB15(22, 31, 16) | BIT(15)); }
+            glBindTexture(0, 0); glEnable(GL_FOG);
+        }
+        glFlush(0); return;
+    }
+    if (mode == M_RHOD) {                                        // banded sky: fog colour at the horizon, deep blue at the top; drawn first, far plane
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
+        int sr = skyc & 31, sg = (skyc >> 5) & 31, sb = (skyc >> 10) & 31; const float SZ = -11.8f; const int NB = 5;
+        glBegin(GL_QUADS);
+        for (int b = 0; b < NB; b++) { float t0 = -1.0f + 2.0f * b / NB, t1 = -1.0f + 2.0f * (b + 1) / NB, k = (float)b / (NB - 1);
+            float rr = sr * (1.0f - 0.45f * k), gg = sg * (1.0f - 0.22f * k) + 2.0f * k, bb = sb + (31.0f - sb) * 0.22f * k;
+            if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31;
+            glColor(RGB15((int)rr, (int)gg, (int)bb) | BIT(15));
+            glVertex3v16(floattov16(-9.5f), floattov16(t0 * 8.5f), floattov16(SZ)); glVertex3v16(floattov16(9.5f), floattov16(t0 * 8.5f), floattov16(SZ));
+            glVertex3v16(floattov16(9.5f), floattov16(t1 * 8.5f), floattov16(SZ)); glVertex3v16(floattov16(-9.5f), floattov16(t1 * 8.5f), floattov16(SZ)); }
+        glEnd(); glEnable(GL_FOG);
+    }
+    int hide = (mode == M_RHOD && state != ST_PLAY) || (mode == M_RHOD && rhod_cut_t > 0);
+    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE + (mode == M_RHOD ? veh_eye : 0.0f), ez = pz;
     float fx = sy * cp, fy = sp, fz = -cy * cp;
     if (tp) { ex -= fx * 4.2f; ey -= fy * 4.2f - 0.6f; ez -= fz * 4.2f; ex += cy * 0.7f; ez += sy * 0.7f; if (ey < 0.3f) ey = 0.3f; }   // over the shoulder
+    if (mode == M_RHOD && rhod_cut_t > 0) {                      // scripted camera: sweep around the beat point or pull up from the LZ
+        float tx = rhod_cut_x, tz = rhod_cut_z;
+        if (tx == 0 && tz == 0) { int oi = rhod_obj < rhod_nobj ? rhod_obj : rhod_nobj - 1; const RhO *eo = rhod_o(oi); if (eo) { tx = eo->x / 8.0f; tz = eo->z / 8.0f; } else { tx = px; tz = pz; } }
+        float pr = 1.0f - (float)rhod_cut_t / (float)(rhod_cut_dur ? rhod_cut_dur : 1);
+        float ddx = tx - px, ddz = tz - pz, dl = sqrtf(ddx * ddx + ddz * ddz); if (dl < 0.5f) dl = 0.5f;
+        float ay = atan2f(ddx, -ddz) + (rhod_cut_cam == 1 ? pr * 1.3f : 0.0f);
+        float back = rhod_cut_cam == 2 ? 1.5f + pr * 5.0f : rhod_cut_cam == 3 ? 1.2f : 0.0f, up = rhod_cut_cam == 2 ? 1.0f + pr * 5.0f : rhod_cut_cam == 3 ? 1.7f : 1.8f + pr * 2.2f;
+        ex = tx - sinf(ay) * (dl + back); ez = tz + cosf(ay) * (dl + back); ey = py + EYE + up;
+        yaw = ay; pit = rhod_cut_cam == 3 ? -0.06f : -0.32f - (rhod_cut_cam == 2 ? pr * 0.25f : 0.0f);
+        cy = cosf(yaw); sy = sinf(yaw); cp = cosf(pit); sp = sinf(pit); fx = sy * cp; fy = sp; fz = -cy * cp;
+    }
+    if (mode == M_RHOD && state == ST_INTRO) {                   // cinematic opening: wide orbit over the approach to the camp, then a low push in (title card follows)
+        float ie = (float)(rhod_intro_dur - rhod_intro_t); if (ie < 0) ie = 0; float iyaw, ipit;
+        const RhO *o0 = rhod_o(0); float tx = (o0 && (o0->x || o0->z)) ? o0->x / 8.0f : px - sinf(yaw) * 12.0f, tz = (o0 && (o0->x || o0->z)) ? o0->z / 8.0f : pz + cosf(yaw) * 12.0f;
+        if (ie < 150.0f) {
+            float pr = ie / 150.0f, a = yaw + 0.35f - pr * 0.70f, rad = 12.5f - pr * 1.5f;
+            ex = px + sinf(a) * rad; ez = pz - cosf(a) * rad; ey = py + 8.0f - pr * 1.0f;
+            iyaw = atan2f(tx - ex, -(tz - ez)); ipit = -0.20f;
+        } else {
+            float pr = (ie - 150.0f) / 150.0f; if (pr > 1) pr = 1; float a = yaw + 0.18f - pr * 0.18f, rad = 7.5f - pr * 7.5f;
+            ex = px + sinf(a) * rad; ez = pz - cosf(a) * rad; ey = py + 3.2f - pr * 1.5f;
+            iyaw = atan2f(tx - ex, -(tz - ez)); ipit = -0.16f + pr * 0.16f;
+        }
+        cy = cosf(iyaw); sy = sinf(iyaw); cp = cosf(ipit); sp = sinf(ipit); fx = sy * cp; fy = sp; fz = -cy * cp;
+    }
+    if (mode == M_RHOD && rhod_shake > 0.001f) { ex += sinf(frames * 2.3f) * rhod_shake; ey += cosf(frames * 3.1f) * rhod_shake * 0.7f; }
     float rx = cy, rz = sy, ux = -sy * sp, uy = cp, uz = cy * sp;      // right, up
-    // view matrix (column-major, GL units): rows = right, up, -forward
-    m4x4 m; float ps[3] = { ex * SC, ey * SC, ez * SC };
-    float R[3][3] = { { rx, 0, rz }, { -ux * -1 * -1, uy, -uz * -1 * -1 }, { -fx, -fy, -fz } };
-    R[1][0] = ux; R[1][1] = uy; R[1][2] = uz;
-    for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) m.m[c * 4 + r] = floattof32(R[r][c]);
-    for (int r = 0; r < 3; r++) m.m[12 + r] = floattof32(-(R[r][0] * ps[0] + R[r][1] * ps[1] + R[r][2] * ps[2]));
-    m.m[3] = m.m[7] = m.m[11] = 0; m.m[15] = floattof32(1);
-    glMatrixMode(GL_MODELVIEW); glLoadMatrix4x4(&m);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(ex * SC, ey * SC, ez * SC, (ex + fx) * SC, (ey + fy) * SC, (ez + fz) * SC, 0.0f, 1.0f, 0.0f);
+    glDisable(GL_OUTLINE);
+    lights_on();
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
-    glBegin(GL_QUADS);                                           // ground and horizon
-    float G = (H->half / 8.0f + 200) * SC; v16 g = floattov16(G > 7.9f ? 7.9f : G);
-    v16 gy = tLand ? floattov16(-0.012f) : 0; glColor(groundc); glVertex3v16(-g, gy, -g); glVertex3v16(-g, gy, g); glVertex3v16(g, gy, g); glVertex3v16(g, gy, -g);
-    for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; float dx = (c->x0 + c->x1) * .5f - px, dz = (c->z0 + c->z1) * .5f - pz; float rr = (c->x1 - c->x0 + c->z1 - c->z0) * .5f; float dd = dx * dx + dz * dz; if (dd > 95 * 95) continue; if (dd > rr * rr && dx * fx + dz * fz < -rr * 0.7f) continue; draw_cb(c, 0); }
-    glEnd();
-    if (useTex) {                                                // shared asset library: tiled land type, skyline ring, building facades
+    if (mode == M_RHOD) {                                       // static world: GPU display lists (ICW / Tony Soprano method), only near chunks and cells
+        rhod_world_lists();
+        glCallList(dl_far);
+        for (int c = 0; c < 16; c++) {
+            float dx = dl_gx[c] - px, dz = dl_gz[c] - pz;
+            if (dx * dx + dz * dz > 56.0f * 56.0f) continue;
+            if (dx * fx + dz * fz < -26.0f) continue;
+            glCallList(dl_gchunk[c]);
+        }
+        glBindTexture(0, 0);
+        for (int c = 0; c < BCS * BCS; c++) {
+            if (!dl_cell[c]) continue;
+            float dx = px < dl_cx0[c] ? dl_cx0[c] - px : px > dl_cx1[c] ? px - dl_cx1[c] : 0.0f;
+            float dz = pz < dl_cz0[c] ? dl_cz0[c] - pz : pz > dl_cz1[c] ? pz - dl_cz1[c] : 0.0f;
+            if (dx * dx + dz * dz > 32.0f * 32.0f) continue;
+            glCallList(dl_cell[c]);
+        }
+        glBindTexture(0, 0);
+    } else {
+        glBegin(GL_QUADS);                                           // ground and horizon
+        float G = (H->half / 8.0f + 200) * SC; v16 g = floattov16(G > 7.9f ? 7.9f : G);
+        v16 gy = tLand ? floattov16(-0.012f) : 0; glColor(groundc); glVertex3v16(-g, gy, -g); glVertex3v16(-g, gy, g); glVertex3v16(g, gy, g); glVertex3v16(g, gy, -g);
+        for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; float dx = (c->x0 + c->x1) * .5f - px, dz = (c->z0 + c->z1) * .5f - pz; float rr = (c->x1 - c->x0 + c->z1 - c->z0) * .5f; float dd = dx * dx + dz * dz; if (dd > 95 * 95) continue; if (dd > rr * rr && dx * fx + dz * fz < -rr * 0.7f) continue; draw_cb(c, 0); }
+        glEnd();
+    }
+    if (mode == M_RHOD) {                                        // ridge hills, real 3D scenery props (acacias, huts, tents, rocks, towers, trucks) and scatter stones
+        glCallList(dl_ridge);
+        { int pn = 0; const u8 *pp = rhod_props(rhod_cur, &pn);
+          for (int i = 0; i < pn; i++) {
+              int t = pp[i * 8]; if (t < 0 || t > 6 || !mdl_dl[t]) continue;
+              float x = (s16)(pp[i * 8 + 2] | (pp[i * 8 + 3] << 8)) / 8.0f, z = (s16)(pp[i * 8 + 4] | (pp[i * 8 + 5] << 8)) / 8.0f;
+              float s = (pp[i * 8 + 6] | (pp[i * 8 + 7] << 8)) / 256.0f; if (s < 0.2f) s = 1.0f;
+              float dx = x - px, dz = z - pz, rad = (t == 0 || t == 1 ? 4.6f : 3.4f) * s;
+              if (dx * dx + dz * dz > 76.0f * 76.0f) continue;
+              if (dx * dx + dz * dz > rad * rad && dx * fx + dz * fz < -rad) continue;
+              glPushMatrix(); glTranslatef(x * SC, 0.0f, z * SC); glRotateY(pp[i * 8 + 1] * 360.0f / 256.0f); glScalef(s, s, s);
+              glCallList(mdl_dl[t]); glPopMatrix(1);
+          } }
+        glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glColor(RGB15(31, 31, 31) | BIT(15));
+        for (int c = 0; c < 16; c++) { if (!dl_rchunk[c]) continue; float dx = dl_rx[c] - px, dz = dl_rz[c] - pz; if (dx * dx + dz * dz > 48.0f * 48.0f) continue; glCallList(dl_rchunk[c]); }
+    }
+    if (useTex && mode != M_RHOD) {                                                // shared asset library: tiled land type, skyline ring, building facades
         const u16 W15 = RGB15(31, 31, 31) | BIT(15); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
         if (tLand) {
             glBindTexture(0, tLand); glBegin(GL_QUADS); glColor(W15); const float TL = 12; int ix = (int)floorf(px / TL), iz = (int)floorf(pz / TL);
@@ -464,39 +2752,137 @@ static void render(void)
         }
         glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
     }
+    if (mode == M_RHOD) {                                        // dark blob shadows: enemies and pickups are grounded
+        glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBegin(GL_TRIANGLES);
+        u16 shc = RGB15(3, 2, 1) | BIT(15);
+        for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 80 * 80) continue; float sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f; blob_shadow(n->x, n->y + 0.035f, n->z, 0.52f * sc, shc); }
+        for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; blob_shadow(k->x, 0.035f, k->z, 0.34f, shc); }
+        for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; blob_shadow(vh_x[v], vh_y[v] + 0.05f, vh_z[v], vh_t[v] == 0 ? 1.85f : vh_t[v] == 3 ? 1.05f : 1.7f, shc); }
+        for (int r = 0; r < rail_n; r++) if (rl_t[r] >= 2) blob_shadow(rl_x[r], rl_y[r] + 0.05f, rl_z[r], 3.0f, shc);
+        glEnd();
+    }
+    glBindTexture(0, 0);   // untextured figures, gun and HUD quads (disable would drop the world textures on this driver)
     glBegin(GL_QUADS);
-    for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 80 * 80) continue; if (dx * fx + dz * fz < -3) continue; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : 0); }
-    for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
+    if (mode == M_RHOD) for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (n->alive || !n->dt) continue; float ddx = n->x - px, ddz = n->z - pz; if (ddx * ddx + ddz * ddz > 60 * 60) continue; corpse(n); }
+    if (mode != M_RHOD) for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 65 * 65) continue; if (dx * fx + dz * fz < -3) continue; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : n->st ? 0.9f : 0.0f); }
+    for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float ddx = k->x - px, ddz = k->z - pz; if (ddx * ddx + ddz * ddz > 28.0f * 28.0f || ddx * fx + ddz * fz < -1.5f) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
     for (int i = 0; i < ne0; i++) if (E0[i].type == 8) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
     if (tp) person(px, py, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0);
+    if (mode == M_RHOD) { for (int r = 0; r < rail_n; r++) { float dx = rl_x[r] - px, dz = rl_z[r] - pz; if (dx * dx + dz * dz > 95 * 95) continue; rail_draw(r); } for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 80 * 80) continue; veh_draw(v); } }
     if (mode != M_SAND && (H->ex || H->ez)) { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
+    if (mode == M_RHOD) for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) { float k = rhod_hitk[e] / 9.0f, rr = rhod_hitc[e] ? 0.06f + 0.07f * (1 - k) : 0.10f + 0.26f * (1 - k), hh = rhod_hitc[e] ? rr : 0.16f + 0.36f * (1 - k);
+        u16 pc = rhod_hitc[e] ? RGB15(31, 28, 12) | BIT(15) : RGB15(23, 17, 11) | BIT(15); float x = rhod_hitx[e], y = rhod_hity[e] + hh * 0.5f, z = rhod_hitz[e]; float xl = x - cy * rr, zl = z - sy * rr, xr = x + cy * rr, zr = z + sy * rr;
+        glColor(shade(pc, (int)(8 + 24 * k))); glVertex3v16(floattov16(xl * SC), floattov16((y - hh * 0.5f) * SC), floattov16(zl * SC)); glVertex3v16(floattov16(xr * SC), floattov16((y - hh * 0.5f) * SC), floattov16(zr * SC)); glVertex3v16(floattov16(xr * SC), floattov16((y + hh * 0.5f) * SC), floattov16(zr * SC)); glVertex3v16(floattov16(xl * SC), floattov16((y + hh * 0.5f) * SC), floattov16(zl * SC)); }
+    if (mode == M_RHOD && rhod_boom_t > 0) { float k = 1.0f - rhod_boom_t / 30.0f; if (k < 0) k = 0; if (k > 1) k = 1; float r = rhod_br * (0.35f + 0.65f * k), h = rhod_br * (1.2f - 0.7f * k); if (h < 0.6f) h = 0.6f; u16 fc = k < 0.4f ? RGB15(31, 26, 10) | BIT(15) : k < 0.7f ? RGB15(31, 14, 5) | BIT(15) : RGB15(14, 14, 14) | BIT(15); qbox(rhod_bx, 0.1f, rhod_bz, r * 0.6f, h, r * 0.6f, frames * 0.05f, fc); qbox(rhod_bx, 0.1f, rhod_bz, r, h * 0.35f, r, -frames * 0.03f, shade(fc, 24)); }
+    if (mode == M_RHOD && state == ST_PLAY) for (int g = 0; g < 4; g++) if (rhod_gr_live[g]) { u16 gc2 = ((frames >> 2) & 1) ? RGB15(31, 10, 4) | BIT(15) : RGB15(31, 26, 8) | BIT(15); qbox(rhod_gr[g].x, rhod_gr[g].y - 1.36f, rhod_gr[g].z, 0.17f, 0.17f, 0.17f, frames * 0.25f, gc2); }
     glEnd();
+    if (mode == M_RHOD) {
+        lights_on();
+        glEnable(GL_OUTLINE);
+        draw_soldiers_lit(fx, fz, cy, sy);
+        glDisable(GL_OUTLINE);
+        glDisable(GL_OUTLINE);
+        glBindTexture(0, 0);
+    }
+    if (mode == M_RHOD && state == ST_INTRO && (rhod_intro_dur - rhod_intro_t) < RHOD_INTRO_CARD) {   // mission caption in the letterbox bars
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBindTexture(0, 0);
+        const RhM *m = rhod_m(rhod_intro_i); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15);
+        if (m) { char cap[64]; int n = 0; const char *a = m->code, *b = m->name;
+            for (; *a && n < 25; a++) cap[n++] = *a; if (n < 25) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
+            { float sc = 0.85f, w = n * 0.00285f * sc; if (w > 0.105f) { sc = 0.105f / (n * 0.00285f); w = 0.105f; } top_text(-w * 0.5f, 0.0378f, cap, sc, tgold); }
+            n = 0; a = m->place; b = m->date;
+            for (; *a && n < 34; a++) cap[n++] = *a; if (n < 34) cap[n++] = ' '; if (n < 34) cap[n++] = '-'; if (n < 34) cap[n++] = ' '; for (; *b && n < 60; b++) cap[n++] = *b; cap[n] = 0;
+            { float sc = 0.80f, w = n * 0.00285f * sc; if (w > 0.11f) { sc = 0.11f / (n * 0.00285f); w = 0.11f; } top_text(-w * 0.5f, -0.0428f, cap, sc, twh); }
+        }
+        glBindTexture(0, 0); glEnable(GL_FOG);
+    }
+    if (mode == M_RHOD && state == ST_PLAY && rhod_cut_t == 0) {   // top-screen text (Defiance style): tutorial first, then the objective
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBindTexture(0, 0);
+        const char *l1 = 0, *l2 = 0; const RhO *to = rhod_o(rhod_obj); u16 twh = RGB15(30, 30, 28) | BIT(15), tgold = RGB15(26, 22, 8) | BIT(15), tgrn = RGB15(18, 31, 14) | BIT(15);
+        if (rhod_tut == 0) { l1 = "HOLD UP ON THE +CONTROL PAD TO WALK."; l2 = "TOUCH THE TOUCH SCREEN TO CONTINUE"; }
+        else if (rhod_tut == 1) { l1 = "LOOK: STYLUS OR RIGHT STICK."; l2 = "FIRE: L / R BUTTONS. TAP TO GO ON."; }
+        else if (to) { l1 = to->text; }
+        if (l1) {
+            int n1 = (int)strlen(l1), n2 = l2 ? (int)strlen(l2) : 0, nx = n1 > n2 ? n1 : n2; float bw = nx * 0.00285f + 0.004f, x0 = -0.057f, y0 = l2 ? 0.0265f : 0.0355f, y1 = 0.0430f;
+            glBegin(GL_QUADS);
+            overlay_quad(x0, y0, x0 + bw, y1, RGB15(3, 5, 3) | BIT(15));
+            overlay_qz(x0, y1 - 0.0012f, x0 + bw, y1, rhod_tut < 2 ? tgold : RGB15(18, 16, 8) | BIT(15), -0.0995f);
+            overlay_qz(x0, y0, x0 + 0.0018f, y1, rhod_tut < 2 ? tgrn : tgold, -0.0995f);
+            glEnd();
+            if (rhod_tut < 2) { top_text(x0 + 0.003f, 0.0358f, l1, 1.0f, twh); if (l2) top_text(x0 + 0.003f, 0.0288f, l2, 1.0f, tgold); }
+            else top_text(x0 + 0.003f, 0.0374f, l1, 1.0f, twh);
+        }
+        glBindTexture(0, 0); glEnable(GL_FOG);
+    }
     // viewmodel + HUD in camera space
     glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(2)); glBegin(GL_QUADS);
-    if (!tp && mode != M_SAND && nw) { float rc = cdw > 0 ? 0.004f : 0; float gx = 0.036f, gy = -0.04f, gz = -0.12f + rc; u16 gc = RGB15(6, 6, 7) | BIT(15); overlay_quad(gx - .004f, gy, gx + .004f, gy + .026f, gc); glColor(shade(gc, 28)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz - .05f)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz - .05f)); }
-    { u16 cc = hitm ? RGB15(31, 8, 8) | BIT(15) : RGB15(28, 31, 28) | BIT(15); float o = 0.004f, l = 0.008f, w = 0.0008f; overlay_quad(-o - l, -w, -o, w, cc); overlay_quad(o, -w, o + l, w, cc); overlay_quad(-w, o, w, o + l, cc); overlay_quad(-w, -o - l, w, -o, cc); }
-    if (mode != M_SAND) { float hw = 0.07f * hp / (maxhp ? maxhp : 1); overlay_quad(-0.088f, -0.066f, -0.088f + 0.07f, -0.062f, RGB15(6, 2, 2) | BIT(15)); overlay_quad(-0.088f, -0.066f, -0.088f + hw, -0.062f, RGB15(26, 5, 5) | BIT(15)); if (maxsh) { float sw = 0.07f * sh / maxsh; overlay_quad(-0.088f, -0.060f, -0.088f + sw, -0.057f, RGB15(8, 18, 28) | BIT(15)); } }
-    else for (int i = 0; i < hp; i++) overlay_quad(-0.088f + i * 0.011f, -0.066f, -0.080f + i * 0.011f, -0.058f, RGB15(28, 6, 6) | BIT(15));
+    if (!tp && mode != M_SAND && nw && !hide && mode != M_RHOD) { float rc = cdw > 0 ? 0.004f : 0; float gx = 0.036f, gy = -0.04f, gz = -0.12f + rc; u16 gc = RGB15(6, 6, 7) | BIT(15); overlay_quad(gx - .004f, gy, gx + .004f, gy + .026f, gc); glColor(shade(gc, 28)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz)); glVertex3v16(floattov16(gx + .004f), floattov16(gy + .026f), floattov16(gz - .05f)); glVertex3v16(floattov16(gx - .004f), floattov16(gy + .026f), floattov16(gz - .05f)); }
+    if (!hide) { u16 cc = hitm ? RGB15(31, 8, 8) | BIT(15) : RGB15(28, 31, 28) | BIT(15); float o = 0.004f - rhod_ads * 0.000015f + rhod_recoil * 0.00028f, l = 0.008f, w = 0.0008f; overlay_quad(-o - l, -w, -o, w, cc); overlay_quad(o, -w, o + l, w, cc); overlay_quad(-w, o, w, o + l, cc); overlay_quad(-w, -o - l, w, -o, cc); }
+    if (mode != M_SAND && !hide) { float hw = 0.07f * hp / (maxhp ? maxhp : 1); overlay_quad(-0.088f, -0.066f, -0.088f + 0.07f, -0.062f, RGB15(6, 2, 2) | BIT(15)); overlay_quad(-0.088f, -0.066f, -0.088f + hw, -0.062f, RGB15(26, 5, 5) | BIT(15)); if (maxsh) { float sw = 0.07f * sh / maxsh; overlay_quad(-0.088f, -0.060f, -0.088f + sw, -0.057f, RGB15(8, 18, 28) | BIT(15)); } }
+    else if (!hide) for (int i = 0; i < hp; i++) overlay_quad(-0.088f + i * 0.011f, -0.066f, -0.080f + i * 0.011f, -0.058f, RGB15(28, 6, 6) | BIT(15));
     glEnd();
-    if (hurtf > 0) { glPolyFmt(POLY_ALPHA(6 + hurtf / 2) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(31, 0, 0) | BIT(15)); glEnd(); }
+    if (mode == M_RHOD && !tp && rhod_cut_t == 0) draw_gun();
+    if (hurtf > 0) { glPolyFmt(POLY_ALPHA(6 + hurtf / 2) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); u16 rv = RGB15(31, 0, 0) | BIT(15);
+        if (mode == M_RHOD) { overlay_quad(-0.1f, 0.070f, 0.1f, 0.1f, rv); overlay_quad(-0.1f, -0.1f, 0.1f, -0.070f, rv); overlay_quad(-0.1f, -0.1f, -0.064f, 0.1f, rv); overlay_quad(0.064f, -0.1f, 0.1f, 0.1f, rv); }
+        else overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, rv); glEnd(); }
+    if (mode == M_RHOD && rhod_flash > 0) { glPolyFmt(POLY_ALPHA(rhod_flash) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(31, 22, 8) | BIT(15)); glEnd(); }
+    if (mode == M_RHOD && state == ST_INTRO) { glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_qz(-0.060f, 0.034f, 0.060f, 0.0445f, RGB15(0, 0, 0) | BIT(15), -0.0995f); overlay_qz(-0.060f, -0.0445f, 0.060f, -0.034f, RGB15(0, 0, 0) | BIT(15), -0.0995f); glEnd(); }
     glFlush(0);
 }
 
 int main(int argc, char **argv)
 {
-    defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankA(VRAM_A_TEXTURE); vramSetBankF(VRAM_F_TEX_PALETTE); vramSetBankC(VRAM_C_SUB_BG);
-    int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D);
-    { const u8 *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND), *aW = aset_tex(nr_gamedata, ASET_WALL);   // shared asset library
-      if (aS || aL || aW) { glEnable(GL_TEXTURE_2D); if (aS) tSky = up_tex(aS, 128, 64); if (aL) tLand = up_tex(aL, 64, 64); if (aW) tWall = up_tex(aW, 64, 64); glBindTexture(0, 0); useTex = 1; } }
+    defaultExceptionHandler(); powerOn(POWER_ALL_2D | POWER_3D_CORE); lcdMainOnTop(); videoSetMode(MODE_0_3D); videoSetModeSub(MODE_5_2D); vramSetBankA(VRAM_A_TEXTURE); vramSetBankB(VRAM_B_TEXTURE); vramSetBankF(VRAM_F_TEX_PALETTE); vramSetBankC(VRAM_C_SUB_BG);
+    int bg = bgInitSub(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0); botv = bgGetGfxPtr(bg); glInit(); for (int i = 0; i < 8; i++) glSetOutlineColor(i, RGB15(3, 2, 5)); glEnable(GL_ANTIALIAS); glDisable(GL_TEXTURE_2D);
     glEnable(GL_BLEND); glViewport(0, 0, 255, 191);
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(70, 256.0f / 192.0f, 0.01f, 12.0f);
-    dmaCopy(splash_bin, botv, 256 * 192 * 2); for (int i = 0; i < 150; i++) { swiWaitForVBlank(); snd_input(); }
+    load_world();
+    { const u8 *aS = aset_tex(nr_gamedata, ASET_SKY), *aL = aset_tex(nr_gamedata, ASET_LAND), *aW = aset_tex(nr_gamedata, ASET_WALL);   // shared asset library
+      if ((aS || aL || aW) && mode != M_RHOD) { glEnable(GL_TEXTURE_2D); if (aS) tSky = up_tex(aS, 128, 64); if (aL) tLand = up_tex(aL, 64, 64); if (aW) tWall = up_tex(aW, 64, 64); glBindTexture(0, 0); useTex = 1; } }
+    // NOTAREAL splash: 150 frames on the other game types; the campaign starts its title after about 1.25 s and A/START/touch skips
+    dmaCopy(splash_bin, botv, 256 * 192 * 2);
+    { int sf = mode == M_RHOD ? 75 : 150; for (int i = 0; i < sf; i++) { swiWaitForVBlank(); snd_input(); if (mode == M_RHOD && i > 3) { scanKeys(); if (keysDown() & (KEY_A | KEY_START | KEY_TOUCH)) break; } } }
     inv_path(argc, argv); saveOk = savePath[0] && fatInitDefault();     // <rom>.sav next to the ROM (BlocksDS save_data pattern)
-    load_world(); if (!tLand) { glEnable(GL_TEXTURE_2D); tLand = up_tex(default_land(groundc), 64, 64); glBindTexture(0, 0); useTex = 1; }   // no ASET land: built-in tiled floor
-    new_game(); snd_master(110);
+    { int k = 0; for (; k < 250 && savePath[k]; k++) remapPath[k] = savePath[k]; remapPath[k] = 0; char *d = strrchr(remapPath, '.'); if (d) strcpy(d, ".remap"); rhod_bind_load(); }
+    { int k = 0; for (; k < 250 && savePath[k]; k++) profPath[k] = savePath[k]; profPath[k] = 0; char *d = strrchr(profPath, '.'); if (d) strcpy(d, ".prof"); rhod_prof_load(); }
+    if (!tLand && mode != M_RHOD) { glEnable(GL_TEXTURE_2D); tLand = up_tex(default_land(groundc), 64, 64); glBindTexture(0, 0); useTex = 1; }   // no ASET land: built-in tiled floor
+    if (mode == M_RHOD) {                                      // C Squadron: upload the pre-rendered art tiles, weapon viewmodels and generated look textures once
+        glEnable(GL_TEXTURE_2D);
+        for (int i = 0; i < rTexN && i < 8; i++) { const u8 *pt = seq_blob(rTexP, i); if (pt) rTexT[i] = up_pt(pt, 128, 128, 0); }
+        for (int i = 0; i < rSprN && i < 8; i++) { const u8 *pt = seq_blob(rSprP, i); if (pt) rSprT[i] = up_pt(pt, i < 4 ? 64 : 128, i < 4 ? 128 : 128, 1); }
+        glBindTexture(0, 0); setup_look_tex(); build_soldiers(); build_soldier_dl(); build_models(); build_topfont(); tArt = 0; rhod_art_loaded = -1;
+    }
+    if (mode == M_RHOD) rhod_boot_intro_begin(); else new_game(); snd_master(70);
+    TIMER_DATA(0) = 0; TIMER_CR(0) = TIMER_ENABLE | ClockDivider_64;   // 523657 Hz frame timer for the FPS readout
+    u16 tprev = TIMER_DATA(0); int perf_sum = 0, perf_n = 0;
     for (;;)
     {
-        snd_input(); step_player(); if (!state && !inv.open) step_enemies(); frames++;   // the bag pauses the fight, not just the player
-        hud_bottom(); render(); swiWaitForVBlank(); dmaCopy(botb, botv, sizeof botb);
+        { u16 tn = TIMER_DATA(0); perf_sum += (u16)(tn - tprev); tprev = tn; if (++perf_n >= 16) { perf_fps = perf_sum > 0 ? 523657 * 16 / perf_sum : 0; perf_sum = 0; perf_n = 0; } }
+        snd_input(); frames++; sfx_tick();
+        if (mode == M_RHOD) {
+            if (state == ST_TITLE) rhod_title_step();
+            else if (state == ST_COMIC) rhod_comic_step();
+            else if (state == ST_ARCH) rhod_arch_step();
+            else if (state == ST_LOAD) rhod_load_step();
+            else if (state == ST_INTRO) rhod_intro_step();
+            else if (state != ST_PLAY) rhod_debrief_step();
+            else {
+                if (rhod_kdown & KEY_START) { rhod_pause = !rhod_pause; rhod_pause_sel = 0; rhod_remap = 0; sfx_blip(rhod_pause ? 800 : 900, 0); }
+                else if (rhod_pause) rhod_pause_step();
+                else { step_player(); if (!state && !inv.open) { if (mode == M_RHOD) veh_step(); if (!(mode == M_RHOD && rhod_cut_t > 0)) step_enemies(); rhod_update(); } }
+            }
+            { static int hud_state = -1, hud_sl, hud_ovk = 0; int per = state == ST_PLAY ? 12 : state == ST_TITLE ? 8 : 20;
+              int ovk = 0;
+              if (state == ST_PLAY) {
+                  if (rhod_pause) ovk = 1 + rhod_pause_sel * 8 + rhod_remap * 1000 + rhod_remap_sel * 64 + rhod_turns * 16;
+                  else if (rhod_qte_t > 0) ovk = 2 + ((frames >> 2) & 7) * 16 + rhod_qte_stage * 128 + (rhod_qte_t / 8) * 1000;
+                  else if (rhod_rt > 0) { int hb = 0; for (int k = 0; rhod_rtext[k] && k < 24; k++) hb = hb * 31 + rhod_rtext[k]; ovk = 4 + rhod_rwho * 16 + (hb & 1023) * 64 + (rhod_rt == 1 ? 32 : 0); }
+                  else if (rhod_banner > 0) { int hb = 0; for (int k = 0; rhod_banner_s[k] && k < 24; k++) hb = hb * 31 + rhod_banner_s[k]; ovk = 5 + (hb & 1023) * 64 + (rhod_banner == 1 ? 32 : 0); }
+              }
+              if (state == ST_PLAY && !ovk) { int sl = hud_sl; hud_slice = sl; hud_sl = (hud_sl + 1) % 7; rhod_hud(); hud_slice = -1; hud_state = state; hud_ovk = 0; hud_fl_pend = sl; }
+              else if (state != ST_PLAY ? ((frames % per) == 0 || state != hud_state || rhod_kdown) : (ovk != hud_ovk || state != hud_state)) { rhod_hud(); hud_state = state; hud_ovk = ovk; hud_dirty = 1; hud_fl_pend = -1; } }   // play HUD is drawn in 7 small slices, one per frame; overlays/menus redraw whole only when they change
+        } else { step_player(); if (!state && !inv.open) step_enemies(); hud_bottom(); }
+        render();
+        scanKeys(); { u32 hh = keysHeld(); rhod_kdown = hh & ~rhod_kprev; rhod_kprev = hh; perf_show = (hh & KEY_SELECT) != 0; } swiWaitForVBlank(); if (mode != M_RHOD || hud_dirty) { dmaCopy(botb, botv, sizeof botb); hud_dirty = 0; } else if (hud_fl_pend >= 0) { hud_flush_slice(hud_fl_pend); hud_fl_pend = -1; }   // bottom screen: whole copy on menus, one small band copy per play HUD slice
     }
 }

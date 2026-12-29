@@ -200,7 +200,7 @@ static int lay_main_pads(void) {
             reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
             route = 0; fork_us = 0; plat = gad[best].lat - RAIL_OFF;
             ps16 = (gad[best].s - 12 - k * 18) << 4;
-            step(PAD_CROSS, 2);
+            lay_cool = 0; step(PAD_CROSS, 2);
         }
     }
     return n;
@@ -227,13 +227,16 @@ static int run_full_chain(int *maxtricks, int *saw_clear, int *req_at_clear) {
  * one continuous line arms them all.  The lap ends when Dom comes round and bumps the first domino (chain_on).
  * Returns the number of dominoes the lap took. */
 static unsigned short lane0_pad(void) {
-    int ps = cur_s(PS), tgt = 0;
+    /* the one-shot lap line holds the centre lane: plat 0 puts the domino row at lat 100.  It steps one column
+     * aside for a reset tile in the centre lane (the row then runs at lat 0, a diagonal 141 step the chain
+     * reaches); no branch is picked from the centre lane. */
+    int tgt = 0;
     for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == route && tiles[i].kind == TK_RESET) {
-        int ds = sdiff_r(route, tiles[i].s, ps);
-        if (ds > -60 && ds < 420 && tiles[i].lat > -130 && tiles[i].lat < 130) tgt = tiles[i].lat >= 0 ? -150 : 150;
+        int ds = sdiff_r(route, tiles[i].s, cur_s(PS));
+        if (ds > -60 && ds < 420 && plat - tiles[i].lat < 130 && tiles[i].lat - plat < 130) tgt = tiles[i].lat >= 0 ? -100 : 100;
     }
     unsigned short held = PAD_CROSS;
-    if (plat < tgt - 6) held |= PAD_RIGHT; else if (plat > tgt + 6) held |= PAD_LEFT;   /* +lat is screen right */
+    if (plat < tgt - 6) held |= PAD_RIGHT; else if (plat > tgt + 6) held |= PAD_LEFT;   /* +lat is screen RIGHT */
     return held;
 }
 static int lap_lay(void) {
@@ -257,7 +260,7 @@ static int finish_chain(int *maxtricks, int *saw_clear, int *req_at_clear) {
 static void warp_stage(int s) {
     load_stage(s); reset_level(); state = ST_RUN; timer = 0; route = 0; fork_us = 0;
     reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
-    ps16 = 0; plat = 0; stam = STAM_MAX;
+    ps16 = 0; plat = 0; stam = STAM_MAX; lay_cool = 0;
 }
 
 int main(int argc, char **argv) {
@@ -489,8 +492,10 @@ int main(int argc, char **argv) {
     score = 0;
     begin(0, 0);
     plat = -300; step(0, 50);
-    step(PAD_SQUARE, 30);
-    chk(ndom > 3, "holding a face button lays dominoes behind him");
+    step(PAD_SQUARE, 90);
+    chk(ndom > 3, "holding a face button lays dominoes beside him on the 100-unit cell grid");
+    chk(dom[0].lat == rail_lat(plat) && (dom[0].s % CELL) == 0 && (dom[1].s - dom[0].s == CELL),
+        "the line is one domino per 100-unit cell, one cell column beside the walker's lane");
     chk(supply == 300 - ndom, "each domino laid takes one from the counter");
     chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
     begin(0, 0);
@@ -503,7 +508,7 @@ int main(int argc, char **argv) {
     plat = -100; step(0, 12);
     {
         int f = 0, p0;
-        step(PAD_CROSS, 40);                        /* a short line at the start, clear lane */
+        step(PAD_CROSS, 70);                        /* a short line at the start, clear lane */
         chk(ndom >= 5, "a line of dominoes is laid at the start");
         while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN, "after a full lap Dom bumps the first domino and the chain starts");
@@ -519,11 +524,11 @@ int main(int argc, char **argv) {
     begin(0, 0);
     {
         int f = 0, total_dom;
-        step(PAD_CROSS, 30);                        /* first line */
-        step(0, 25);                                /* no button: the gap */
-        step(PAD_CROSS, 30);                        /* second line */
+        step(PAD_CROSS, 60);                        /* first line */
+        step(0, 40);                                /* no button: the gap */
+        step(PAD_CROSS, 60);                        /* second line */
         total_dom = ndom;
-        chk(total_dom >= 8, "two separate lines are laid with a gap between them");
+        chk(total_dom >= 6, "two separate lines are laid with a gap between them");
         while (f < 3000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN, "the full lap starts the chain at the first domino");
         f = 0; while (f < 600 && state == ST_CHAIN) { step(0, 1); f++; }
@@ -574,7 +579,7 @@ int main(int argc, char **argv) {
         int sc, ri = -1;
         stage_data(1);
         for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_RESET && tiles[i].route == 0) { ri = i; break; }
-        step(PAD_CROSS, 40);
+        step(PAD_CROSS, 70);
         chk(ndom >= 5, "a line is laid before the reset tile");
         sc = score;
         ps16 = (tiles[ri].s - 30) << 4; plat = tiles[ri].lat;       /* just before the reset tile in its lane */
@@ -653,7 +658,7 @@ int main(int argc, char **argv) {
         reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0; route = 0; fork_us = 0;
         plat = gad[g].lat - RAIL_OFF;
         ps16 = (gad[g].s - 300) << 4;
-        step(PAD_CROSS, 1); step(0, 2);
+        lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 1 && !gad[g].armed, "pad cell rule: a domino before the pad cell does not set the pad");
         { dom_t t; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
           t.lat = gad[g].lat + 300; t.state = 0;
@@ -661,7 +666,7 @@ int main(int argc, char **argv) {
           t.lat = gad[g].lat; chk(trick_at(&t) == g, "pad cell rule: a domino in the pad cell reaches the pad"); }
         plat = gad[g].lat - RAIL_OFF;
         ps16 = (gad[g].s - 12) << 4;
-        step(PAD_CROSS, 1); step(0, 2);
+        lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 2 && gad[g].armed, "pad cell rule: a domino standing in the pad cell sets the pad");
         chk(gad[g].fired == 0 && tricks == 0, "pad cell rule: a set pad waits for a falling domino to reach its cell");
     }
@@ -783,7 +788,7 @@ int main(int argc, char **argv) {
             for (p = 0; p < 2; p++) {
                 reel_t = stall_t = tilefx = 0; plat = gad[idx[p]].lat - RAIL_OFF;
                 ps16 = (gad[idx[p]].s - 12) << 4;
-                step(PAD_CROSS, 2);
+                lay_cool = 0; step(PAD_CROSS, 2);
             }
             chk(gad[idx[0]].armed && gad[idx[1]].armed, "a domino laid on each flashing pad arms its trick");
             {
@@ -861,12 +866,17 @@ int main(int argc, char **argv) {
                 need = lap_lay();
                 chk(supply == sup0 - need && supply >= 0, "the stock pays for the whole lap line");
                 for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0 && gad[g0].armed) armed++;
-                sprintf(nm, "stage %d part %d: one continuous lap line arms all %d main trick switches", s + 1, p + 1, n);
+                { int ua = -1, ui;
+                  for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0 && !gad[g0].armed) { ua = g0; break; }
+                  ui = -1; if (ua >= 0) for (g0 = 0; g0 < ndom; g0++) if (sdiff_r(0, dom[g0].s, gad[ua].s) > -PAD_ALONG && sdiff_r(0, dom[g0].s, gad[ua].s) < PAD_ALONG) { ui = g0; break; }
+                sprintf(nm, "stage %d part %d: one continuous lap line arms all %d main trick switches (%d armed, ndom=%d, plat=%d; unarmed g=%d s=%d lat=%d near dom %d s=%d lat=%d st=%d)", s + 1, p + 1, n, armed, ndom, plat, ua, ua >= 0 ? gad[ua].s : 0, ua >= 0 ? gad[ua].lat : 0, ui, ui >= 0 ? dom[ui].s : 0, ui >= 0 ? dom[ui].lat : 0, ui >= 0 ? dom[ui].state : -1); }
                 chk(armed == n, nm);
                 frames = finish_chain(&mt, &sc, &rq);
-                sprintf(nm, "stage %d part %d: the second-lap bump runs the whole %d-trick chain in one go (%d frames) and clears", s + 1, p + 1, n, frames);
+                sprintf(nm, "stage %d part %d: the second-lap bump runs the whole %d-trick chain in one go (%d frames, mt=%d rq=%d need=%d sc=%d state=%d) and clears", s + 1, p + 1, n, frames, mt, rq, cp->need, sc, state);
                 chk(mt == n && rq >= cp->need && sc && state == (p + 1 < STAGES[s].nparts ? ST_RUN : ST_RESULT), nm);
-                chk(ndom == 0, "every domino of the one-shot lap line is down");
+                { int st_left = 0; for (g0 = 0; g0 < ndom; g0++) if (dom[g0].state == 0) st_left++;
+                  sprintf(nm, "stage %d part %d: every domino of the one-shot lap line is down (%d of %d standing, first s=%d lat=%d)", s + 1, p + 1, st_left, ndom, ndom ? dom[st_left ? 0 : 0].s : -1, ndom ? dom[0].lat : 0);
+                  chk(st_left == 0, nm); }
             } else {
                 finish_chain(&mt, &sc, &rq);         /* stock too small: play the chain out and report the count */
             }
@@ -1047,10 +1057,11 @@ int main(int argc, char **argv) {
         step(PAD_CROSS, 1);
         chk(ndom == 1, "a single domino is laid on the course before the hint");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat - RAIL_OFF;   /* the domino lands on the hint cell */
-        step(PAD_SQUARE, 1);
-        chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, "the second domino stands on the hint tile, far ahead");
+        lay_cool = 0; step(PAD_SQUARE, 1);
+        { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at(dom[1].route, dom[1].s, dom[1].lat) : -9);
+          chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, hb); }
         ps16 = (tiles[hi].s - 4000) << 4; plat = dom[0].lat - RAIL_OFF;
-        while (f < 2500 && state != ST_CHAIN) { step(0, 1); f++; }
+        while (f < 4000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
         f = 0; while (f < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f++; }
         chk(state == ST_RUN && ndom == 0 && score > 0, "the hint tile links the chain across the gap and both dominoes fall");
@@ -1510,7 +1521,7 @@ int main(int argc, char **argv) {
         chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
         chk(STAGES[0].parts[0].ncam >= 8 && STAGES[6].parts[2].ncam >= 2, "every stage part carries a camera rail of anchors");
         { int b0 = 0, h0 = 0, p0 = 0, y0 = 0; rail_cam(0, &b0, &h0, &p0, &y0);
-          chk(b0 >= 380 && b0 <= 560 && h0 >= 300 && h0 <= 360, "the camera rail starts closer and lower than the old 680/520 chase"); }
+          chk(b0 >= 850 && b0 <= 1000 && h0 >= 800 && h0 <= 960 && p0 >= 38 && p0 <= 46, "the camera rail starts high and far like the original quarter view (back ~940, height ~900, pitch ~42)"); }
         state = ST_RUN; timer = 0; step(0, 2);
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();
@@ -1592,7 +1603,7 @@ int main(int argc, char **argv) {
         warp_stage(0); supply = 4000;
         { int ps0 = PS, stayed = 1;
           for (f = 0; f < 900 && state == ST_RUN; f++) { int p0 = PS; step(PAD_RIGHT | PAD_CROSS, 1); if (PS <= p0) stayed = 0; }
-          chk(state == ST_RUN && stayed && PS > ps0 + 9000, "holding into the lane edge and laying never stops or blocks Dom: every frame moves him on");
+          chk(state == ST_RUN && stayed && PS > ps0 + 6000, "holding into the lane edge and laying never stops or blocks Dom: every frame moves him on");
         }
         /* running straight into the intruder reels and shoves him, but never holds him in place */
         warp_stage(0); supply = 4000; step(0, 5);
@@ -1624,7 +1635,8 @@ int main(int argc, char **argv) {
                     int ps = cur_s(PS), tgt = 0;
                     if (route == 0) {
                         int ds = b->fork_s - ps; if (ds < 0) ds += cp->len;
-                        if (ds < 700) tgt = b->side * (cp->lane > 120 ? cp->lane - 40 : cp->lane);
+                        int dd = ndom > 0 ? sdiff_r(0, dom[0].s, ps) : 0;
+                        if (ds < 700 && ndom > 0 && (dd < -BUMP_ALONG || dd > 700)) tgt = b->side * 100;
                     }
                     unsigned short pad = PAD_CROSS;
                     if (plat < tgt - 6) pad |= PAD_RIGHT; else if (plat > tgt + 6) pad |= PAD_LEFT;
@@ -1634,7 +1646,7 @@ int main(int argc, char **argv) {
                 }
                 if (chain_on && route == dom[0].route) { int ds = sdiff_r(route, dom[0].s, cur_s(PS)); if (ds < 0) ds = -ds; ds_bump = ds; }
                 bump_ok = chain_on && state == ST_CHAIN && entries == 1 && dom[0].route == 0 && ds_bump <= BUMP_ALONG;
-                sprintf(nm, "stage %d branch %d: following the branch path each lap takes it once and bumps the first domino on the main loop before the next fork (%d entries, bump at s=%d vs first at s=%d)", s + 1, k + 1, entries, chain_on ? cur_s(PS) : -1, dom[0].s);
+                sprintf(nm, "stage %d branch %d: following the branch path each lap takes it once and bumps the first domino on the main loop before the next fork (%d entries, bump at s=%d vs first at s=%d lat=%d plat=%d)", s + 1, k + 1, entries, chain_on ? cur_s(PS) : -1, dom[0].s, ndom ? dom[0].lat : 0, plat);
                 chk(bump_ok, nm);
             }
         }

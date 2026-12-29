@@ -47,11 +47,13 @@ def rail_for(loop, loop_json, n_anchors=None):
         j = (i + 11) % n                       # ~350 units of look-ahead
         turn = wrap_deg(heading(pts, j) - heading(pts, i))
         at = min(1.0, abs(turn) / 55.0)
-        back = int(round(472 - 45 * at + (k % 3 - 1) * 6))
-        height = int(round(348 - 34 * at))
-        pitch = int(round(23 + 6 * at))
-        yaw = int(round(max(-10.0, min(10.0, turn * 0.24))))
-        out.append([s, max(380, min(560, back)), height, pitch, yaw])
+        # the original's in-play camera (measured on its stage 1): far behind and high, looking down about 42
+        # degrees, and swung round to the side so the lane runs diagonally across the screen (quarter view).
+        back = int(round(940 - 60 * at + (k % 3 - 1) * 8))
+        height = int(round(900 - 40 * at))
+        pitch = int(round(42 + 3 * at))
+        yaw = int(round(22 + max(-8.0, min(8.0, turn * 0.22))))
+        out.append([s, max(760, min(1100, back)), max(760, min(1100, height)), pitch, yaw])
     out.sort(key=lambda a: a[0])
     return out
 

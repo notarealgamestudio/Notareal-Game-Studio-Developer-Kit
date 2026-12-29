@@ -431,22 +431,25 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  *   - Stamina drains while he runs and his body darkens; zero = GAME OVER.  Recover tiles refill it, Reset tiles
  *     wipe the line and the tricks, Accel/Decel tiles change his speed for a while.  Speed scores or costs points.
  */
-#define SPACING 60                /* distance between laid dominoes */
-#define MAXGAP 150                /* a neighbour further than this is a real gap and stops the chain */
+#define SPACING 100               /* distance between laid dominoes: one 100-unit cell (as measured on the original) */
+#define LAY_FRAMES 8              /* the original lays at most one domino every 8 frames */
+#define MAXGAP 220                /* a neighbour further than this is a real gap and stops the chain (a cell skipped at fast speed is 200) */
 #define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
 #define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
 #define CHAIN_GROW 46             /* lean added a frame by the falling domino's foot */
 #define CHAIN_DIV 10              /* and it speeds up as it leans: + tilt / this */
 #define LAT_MAX 380
+#define LANE_DEF 300              /* default half width of the walking lane: three 100-unit columns to either side */
 #define PICK_ALONG 70             /* how close (along the course) a domino must be laid to a trick switch */
 #define PICK_SIDE 130             /* how far to the side of the switch it can still be */
 #define CELL 100                  /* the original's cell grid: dominoes stand on 100-unit cells */
-#define RAIL_OFF 0                /* a domino stands in the walker's own cell column (behind him, never beside him) */
+#define RAIL_OFF CELL             /* the domino row stands one cell column beside the walker's lane, as in the original */
 #define PAD_ALONG 150             /* a domino in the pad's cell is within one cell along the course of the pad */
 #define PAD_SIDE 230              /* the pad sits one column off the rail, so the reach is about two cells */
-#define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
-#define SPD_FAST 280              /* FAST */
+#define SPD_SLOW 120              /* 16ths of a unit a frame: 7.5 units a frame (measured original normal speed) */
+#define SPD_FAST 264              /* 16.5 units a frame (the original's fast/accel speed) */
+#define SPD_DECEL 60              /* 3.75 units a frame: the decel tile halves the normal speed */
 #define TRICK_BONUS 70            /* default dominoes a fired trick gives back (each switch carries its own refund) */
 #define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, the original's stage 1 SLOW day) */
 #define DAY_FAST_PCT 65           /* the original's FAST day is about 65% of SLOW (measured 3900 vs 5900 frames on stage 1) */
@@ -471,7 +474,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  * and checked this domino (a cutscene can knock a row over before the chain head reaches it) */
 typedef struct { int us; short s, lat, x, y, z, a, tilt, state, trick, route, hit; } dom_t;
 static dom_t dom[MAXD];
-static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
+static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool, lay_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
        ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING, ST_NAME };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
@@ -877,7 +880,7 @@ static void start_part(void) {
     route = 0; phase0 = 0; fork_us = 0;
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0;
-    fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0;
+    fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
     tilefx = 0; fx_t = 0;
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
@@ -903,23 +906,24 @@ static void reset_level(void) {
     score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; hurry_done = 0;
     start_part();
 }
-/* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
- * original's grid).  The line is laid right behind him on the path he steers, not off to one side. */
+/* the rail a domino stands on: one 100-unit cell column BESIDE the walker's lane, on the 100-unit cell grid
+ * (measured on the original: the row stands just outside the lane, never on it or on the pads). */
 static int rail_lat(int lat) {
-    int rl = lat + RAIL_OFF; if (rl > LAT_MAX) rl = LAT_MAX; if (rl < -LAT_MAX) rl = -LAT_MAX;
-    return (rl >= 0 ? ((rl + CELL / 2) / CELL) : -((-rl + CELL / 2) / CELL)) * CELL;
+    int rl = cell_lat(lat) + RAIL_OFF;
+    if (rl > LAT_MAX) rl = LAT_MAX; if (rl < -LAT_MAX) rl = -LAT_MAX;
+    return rl;
 }
-static void place_domino(void) {
+static void place_cell(int ps, int rl) {
     if (ndom >= MAXD || supply <= 0) return;
-    dom_t *d = &dom[ndom]; int ps = cur_s(PS); int x, z, a; track_pos(ps, plat, &x, &z, &a);
-    /* dominoes stand on the cell grid in the walker's own lane, right behind him.  A domino near a switch pad
-     * arms that pad; the pad fires when the falling row reaches it. */
-    int rl = rail_lat(plat);
+    dom_t *d = &dom[ndom]; int x, z, a;
+    /* one domino at a 100-unit cell centre, in the cell column beside the walker's lane.  A domino near a switch
+     * pad arms that pad; the pad fires when the falling row reaches it. */
     track_pos(ps, rl, &x, &z, &a);
     d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
     /* no arming at lay time: a pad is "set" only while a standing domino is in its cell (see update_pads) */
     ndom++; supply--; se_play(SE_LAY);
 }
+static void place_domino(void) { place_cell(cell_s(cur_s(PS)), rail_lat(plat)); }
 /* the pad under a domino: the pad cell is the pad's own cell, and the domino on the rail one column beside the
  * lane is within one cell along the course and about one cell beside the rail. */
 static int trick_at(const dom_t *d) {
@@ -1019,7 +1023,7 @@ static int dom_marked(const dom_t *d) {
  * or a hint tile lands there; -1 when no marked domino is still standing ahead. */
 static int chain_link(int from) {
     for (int j = from + 1; j < ndom; j++)
-        if (dom[j].state == 0 && dom_marked(&dom[j])) return j;
+        if ((dom[j].state == 0 || (dom[j].state == 1 && !dom[j].hit)) && dom_marked(&dom[j])) return j;
     return -1;
 }
 /* the chain reaction topples the standing dominoes it skips over on its way to the next marked spot */
@@ -1040,15 +1044,16 @@ static int cut_row_tilt(int i) {
 /* the trick cutscene ends (or is skipped): the gadget reaction knocks the next row down at the next marked spot
  * (a switch pad or a hint tile) and the chain carries on from there, so one bump can run the whole combo. */
 static void cut_finish(void) {
-    if (cut_link >= 0 && cut_link < ndom && dom[cut_link].state == 0 && !dom[cut_link].hit) {
+    if (cut_link >= 0 && cut_link < ndom && dom[cut_link].state != 2 && !dom[cut_link].hit) {
         int row = 0;
         for (int j = cut_link; j < ndom && row < 12; j++, row++) {
             dom_t *d = &dom[j];
             if (j > cut_link) {
                 int dx = d->x - dom[j - 1].x, dz = d->z - dom[j - 1].z;
-                if (d->state != 0 || dx * dx + dz * dz > MAXGAP * MAXGAP) break;
+                if (d->state == 2 || dx * dx + dz * dz > MAXGAP * MAXGAP) break;
             }
-            d->state = 1; d->hit = 0;                 /* still to be scored and checked as the chain reaches it */
+            if (d->state == 0) d->state = 1;          /* a row already leaning over stays as it is */
+            d->hit = 0;                               /* still to be scored and checked as the chain reaches it */
             int vt = cut_row_tilt(j); if (vt > 0) d->tilt = vt;
         }
         knock_between(cut_from, cut_link);
@@ -1180,7 +1185,8 @@ static void update_run(void) {
     int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
     if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
     spd = spd * spd_mul[character >= 0 && character < NCHAR ? character : 0] / 100;
-    if (slow_t > 0) { slow_t--; if (!HELD(PAD_UP)) spd = SPD_SLOW; }
+    if (lay_cool > 0) lay_cool--;
+    if (slow_t > 0) { slow_t--; if (!HELD(PAD_UP)) spd = SPD_DECEL; }
     else if (fast_t > 0) { fast_t--; if (!HELD(PAD_DOWN)) spd = SPD_FAST; }
     if (drag_t > 0) { drag_t--; spd = spd * DRAG_PCT / 100; }   /* drag tile: 30% of the speed for a moment */
     int old_s = cur_s(PS);
@@ -1207,7 +1213,7 @@ static void update_run(void) {
         }
     }
     int ps = cur_s(PS);
-    int lm = cp->lane > 0 && cp->lane < LAT_MAX ? cp->lane : LAT_MAX;
+    int lm = cp->lane > 0 && cp->lane < LAT_MAX ? cp->lane : LANE_DEF;
     if (reeling) {                                /* reeled by the intruder: no steering, shoved into the lane beside it */
         int d = reel_lat - plat;
         if (d > SHOVE_STEP) plat += SHOVE_STEP; else if (d < -SHOVE_STEP) plat -= SHOVE_STEP; else plat = reel_lat;
@@ -1253,13 +1259,13 @@ static void update_run(void) {
       if (fastq || slowq) { if (++pt_speed >= 2) { pt_speed = 0; score_add(fastq ? 1 : -1); } }
       else pt_speed = 0; }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
-    if (lay_held() && !reeling) {
-        /* dominoes stand SPACING world units apart behind him (world distance, not course distance: at the edge of a
-         * turn the outside of the lane is longer than the centre line, and a course-distance gap would break the line) */
-        int lx, lz, la, place = 1;
-        if (ndom) { track_pos(ps, rail_lat(plat), &lx, &lz, &la); int dx = lx - dom[ndom - 1].x, dz = lz - dom[ndom - 1].z;
-                    place = dx * dx + dz * dz >= SPACING * SPACING && PS > dom[ndom - 1].us; }
-        if (place) place_domino();
+    if (lay_held() && !reeling && lay_cool <= 0) {
+        /* the original's laying rule: one domino per 100-unit floor cell, in the cell column beside the lane, at
+         * most one every 8 frames.  At normal speed a new cell is entered about every 13 frames; at fast speed a
+         * cell can be skipped, and the chain still reaches across the 200-unit step (MAXGAP). */
+        int rl = rail_lat(plat), cs = cell_s(ps), place = 1;
+        if (ndom && dom[ndom - 1].route == route && dom[ndom - 1].lat == rl && dom[ndom - 1].s == (short)cs) place = 0;
+        if (place) { place_cell(cs, rl); lay_cool = LAY_FRAMES; }
     }
     if (++ptick >= 3) { ptick = 0; pframe++; }
     /* floor tiles */
@@ -2760,13 +2766,13 @@ static void attract_tick(void) {
 /* chase camera distance behind the walker: 680 normally, pulled in when a scenery prop sits near the camera, so
  * no prop blocks the view (a prop within 300 units of the camera position pulls it 120 units closer, down to 320) */
 static int chase_back_to(int cx, int cz, int wa, int back) {
-    int lo = back - 300; if (lo < 280) lo = 280;
-    for (; back > lo; back -= 60) {
+    int lo = back - 180; if (lo < 420) lo = 420;
+    for (; back > lo; back -= 45) {
         int tx = cx - ((COS(wa) * back) >> 12), tz = cz - ((SIN(wa) * back) >> 12), hit = 0;
         for (int i = 0; i < STAGES[stage].nscen; i++) {
             const scen_t *sc = &STAGES[stage].scen[i];
             int dx = sc->x - tx, dz = sc->z - tz;
-            if (dx * dx + dz * dz < 300 * 300) { hit = 1; break; }
+            if (dx * dx + dz * dz < 260 * 260) { hit = 1; break; }
         }
         if (!hit) break;
     }
@@ -2776,7 +2782,7 @@ static int chase_back(int cx, int cz, int wa) { return chase_back_to(cx, cz, wa,
 /* camera rail: blend the part's anchors [s, back, height, pitch, yaw_offset] around the loop at course
  * position fs; falls back to the old low chase when a part has no anchors */
 static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
-    *back = 470; *hgt = 345; *pitch = 25; *yaw_off = 0;
+    *back = 940; *hgt = 900; *pitch = 42; *yaw_off = 22;
     if (!cp->cam || cp->ncam < 1 || cp->len <= 0) return;
     int n = cp->ncam, L = cp->len;
     int s = fs % L; if (s < 0) s += L;

@@ -471,13 +471,13 @@
     function cameraEditor(p, after) {
         const wrap = h('div', { class: 'sub' }), cam = p.camera = p.camera || [];
         let len = 3000; try { len = M.mainTrack(p).len; } catch (e) { }
-        wrap.append(h('p', { class: 'hint' }, 'Cyclic rail around the loop: s = course position, back = chase distance (200..900), height = camera height (120..700), pitch = downward tilt in degrees (0..60), yaw = view yaw offset in degrees (-45..45). The engine blends between anchors and keeps prop avoidance.'));
+        wrap.append(h('p', { class: 'hint' }, 'Cyclic rail around the loop: s = course position, back = chase distance (200..1200), height = camera height (120..1200), pitch = downward tilt in degrees (0..70), yaw = view yaw offset in degrees (-45..45). The engine blends between anchors and keeps prop avoidance.'));
         cam.forEach((a, i) => {
             const sort = () => { cam.sort((x, y) => x[0] - y[0]); renderInspector(); after(); };
             wrap.append(row(h('b', null, '#' + (i + 1)),
                 fnum(a, 0, 0, Math.max(0, len - 1), 32, 's', sort),
-                fnum(a, 1, 200, 900, 5, 'back', after), fnum(a, 2, 120, 700, 5, 'height', after),
-                fnum(a, 3, 0, 60, 1, 'pitch', after), fnum(a, 4, -45, 45, 1, 'yaw', after),
+                fnum(a, 1, 200, 1200, 5, 'back', after), fnum(a, 2, 120, 1200, 5, 'height', after),
+                fnum(a, 3, 0, 70, 1, 'pitch', after), fnum(a, 4, -45, 45, 1, 'yaw', after),
                 button('✕', () => { if (cam.length <= 2) { updateStatus('A camera rail needs at least 2 anchors.'); return; } before(); cam.splice(i, 1); refresh(); }, 'mini alt')));
         });
         wrap.append(button('+ Camera anchor', () => {

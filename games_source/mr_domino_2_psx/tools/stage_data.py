@@ -183,12 +183,12 @@ def load(path):
                     c_s, c_back, c_h, c_pitch, c_yaw = a
                     if not (0 <= c_s < ll):
                         pfail("camera anchor %d s=%d is off the %d unit loop" % (ci + 1, c_s, ll))
-                    if not (200 <= c_back <= 900):
-                        pfail("camera anchor %d back must be 200..900" % (ci + 1))
-                    if not (120 <= c_h <= 700):
-                        pfail("camera anchor %d height must be 120..700" % (ci + 1))
-                    if not (0 <= c_pitch <= 60):
-                        pfail("camera anchor %d pitch must be 0..60 degrees" % (ci + 1))
+                    if not (200 <= c_back <= 1200):
+                        pfail("camera anchor %d back must be 200..1200" % (ci + 1))
+                    if not (120 <= c_h <= 1200):
+                        pfail("camera anchor %d height must be 120..1200" % (ci + 1))
+                    if not (0 <= c_pitch <= 70):
+                        pfail("camera anchor %d pitch must be 0..70 degrees" % (ci + 1))
                     if not (-45 <= c_yaw <= 45):
                         pfail("camera anchor %d yaw must be -45..45 degrees" % (ci + 1))
                     if c_s <= last:

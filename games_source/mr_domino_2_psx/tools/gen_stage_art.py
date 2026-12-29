@@ -422,13 +422,16 @@ def floor_colours(tile):
 
 
 def make_floor_slots(atlas, tile, accent, kerb):
-    """Tileable 32x32 room patterns in the stage's own soft tones: four room boards (checker, planks,
-    diamonds, bricks), the light road tile and the accent edge strip.  One 200-unit floor cell shows one slot."""
-    ca, cb = floor_colours(tile)
-    acc = accent.im.getpixel((0, 0)); krb = kerb.im.getpixel((0, 0))
-    trim = shade(ca, 0.78); mid = mix(ca, cb, 0.5)
-    road_a = tuple(min(255, int(v + (255 - v) * 0.45)) for v in ca)
-    road_b = mix(road_a, ca, 0.35)
+    """Tileable 32x32 room patterns in the stage's own tones, kept mid-dark so the white hero and dominoes
+    read clearly: four room boards (checker, planks, diamonds, bricks), a dark road checker under the lane and a
+    dark accent edge strip.  Each slot has 2 x 2 squares = the original's 100-unit floor cells.  One 200-unit
+    floor cell shows one slot."""
+    ca0, cb0 = floor_colours(tile)
+    ca = shade(ca0, 0.62); cb = shade(cb0, 0.52)
+    acc = shade(accent.im.getpixel((0, 0)), 0.62); krb = kerb.im.getpixel((0, 0))
+    trim = shade(ca, 0.42); mid = mix(ca, cb, 0.5)
+    road_a = shade(mix(ca, acc, 0.35), 0.58)
+    road_b = shade(road_a, 0.72)
     slots = []
 
     def add_room(kind):
@@ -483,27 +486,27 @@ def make_floor_slots(atlas, tile, accent, kerb):
 
     def road(im):
         d = ImageDraw.Draw(im); W, H = im.size
-        fill(im, mix(road_b, trim, 0.35))
+        fill(im, shade(road_b, 0.72))
         for j in range(2):
             for i in range(2):
                 col = road_a if (i + j) & 1 else road_b
                 x, y = i * 16 + 1, j * 16 + 1
-                dither_vgrad(d, x, y, 14, 14, col, 0.08, 0.06)
-                rect(d, x, y, 14, 1, shade(col, 1.10)); rect(d, x, y, 1, 14, shade(col, 1.06))
-                rect(d, x, y + 13, 14, 1, shade(col, 0.8)); rect(d, x + 13, y, 1, 14, shade(col, 0.82))
-                rect(d, x + 6, y + 6, 2, 2, mix(col, trim, 0.5))
+                dither_vgrad(d, x, y, 14, 14, col, 0.14, 0.12)
+                rect(d, x, y, 14, 1, shade(col, 1.32)); rect(d, x, y, 1, 14, shade(col, 1.24))
+                rect(d, x, y + 13, 14, 1, shade(col, 0.62)); rect(d, x + 13, y, 1, 14, shade(col, 0.66))
+                rect(d, x + 6, y + 6, 2, 2, shade(acc, 1.15))
     road_slot = atlas.add(32, 32, 0, road)
 
     def edge(im):
         d = ImageDraw.Draw(im); W, H = im.size
-        fill(im, acc)
+        fill(im, shade(acc, 0.55))
         for k in range(4):
             for yy in range(k * 8, k * 8 + 8):
                 for xx in range(W):
-                    base = acc if (k & 1) else shade(acc, 0.82)
-                    im.putpixel((xx, yy), base if ((xx + yy) & 1) else shade(base, 0.9))
-            rect(d, 0, k * 8, W, 1, shade(acc, 1.2))
-            rect(d, 0, k * 8 + 7, W, 1, shade(acc, 0.62))
+                    base = acc if (k & 1) else shade(acc, 0.76)
+                    im.putpixel((xx, yy), base if ((xx + yy) & 1) else shade(base, 0.84))
+            rect(d, 0, k * 8, W, 1, shade(acc, 1.25))
+            rect(d, 0, k * 8 + 7, W, 1, shade(acc, 0.55))
     edge_slot = atlas.add(32, 32, 0, edge)
     return slots, road_slot, edge_slot
 
@@ -533,9 +536,9 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
         X = x0 + ix * cell; Z = z0 + iz * cell; ccx = X + cell // 2; ccz = Z + cell // 2
         if pts_all:
             d2 = min((px - ccx) ** 2 + (pz - ccz) ** 2 for (px, pz) in pts_all)
-            if d2 <= 320 * 320:
+            if d2 <= 330 * 330:
                 return road_slot
-            if d2 <= 450 * 450:
+            if d2 <= 430 * 430:
                 return edge_slot
         zx = min(nrx - 1, (ix * nrx) // nx); zz = min(nrz - 1, (iz * nrz) // nz)
         bx0 = (zx * nx) // nrx; bx1 = ((zx + 1) * nx) // nrx
@@ -868,7 +871,7 @@ def theme_quickmart(k):
         d = ImageDraw.Draw(im); fill(im, teal)
         d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
         rect(d, 13, 13, 6, 6, red)
-    tile = a.add(32, 32, 0, pchecker(cream, C(200, 208, 190), 4))
+    tile = a.add(32, 32, 0, pchecker(teal, dteal, 4))
     accent = a.add(32, 32, 0, acc)
     kerb = a.add(32, 32, 0, pstripes(teal, white, 4, True))
     kerb_top = k.solid(0, dteal)
@@ -2159,10 +2162,12 @@ def place_scenery(loops, index, cfg, floor_bounds):
     return out[:128]
 
 
-def build_ribbons(loops, tile, accent, half=430):
-    """Floor strips along raised routes (branches that climb off y = 0).  Flat colours, like the floor slab."""
-    ca, cb = floor_colours(tile)
-    acc = accent.im.getpixel((0, 0))
+def build_ribbons(loops, tile, accent, half=360):
+    """Floor strips along raised routes (branches that climb off y = 0).  Dark flat tones like the road tile so
+    the raised lane stays part of the dark floor and the white dominoes read on it."""
+    ca0, cb0 = floor_colours(tile)
+    ca = shade(ca0, 0.44); cb = shade(cb0, 0.36)
+    acc = shade(accent.im.getpixel((0, 0)), 0.50)
     models = []
     for lp in loops:
         for pts, y in [(lp["pts"], lp["y"])] + [(b["pts"], b["y"]) for b in lp["br"]]:
@@ -2176,7 +2181,7 @@ def build_ribbons(loops, tile, accent, half=430):
                 dx, dz = bx - ax, bz - az
                 L = math.hypot(dx, dz) or 1.0
                 lx, lz = dz / L, -dx / L
-                s = acc if ((i // 2) % 5 == 0) else (ca if ((i // 4) & 1) else cb)
+                s = acc if ((i // 4) % 5 == 0) else (ca if ((i // 4) & 1) else cb)
                 if m is None or cnt >= 16:
                     m = Model(); models.append(m); cnt = 0
                 m.face([(ax + lx * half, ya, az + lz * half), (bx + lx * half, yb, bz + lz * half),

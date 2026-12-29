@@ -327,16 +327,16 @@
                 if (len && !(a[0] >= 0 && a[0] < len)) fail(tg + ' s=' + a[0] + ' is off the ' + len + ' unit loop');
                 if (a[0] <= last) fail('camera anchors must be in rising s order');
                 last = a[0];
-                if (!(a[1] >= 200 && a[1] <= 900)) fail(tg + ' back must be 200..900');
-                if (!(a[2] >= 120 && a[2] <= 700)) fail(tg + ' height must be 120..700');
-                if (!(a[3] >= 0 && a[3] <= 60)) fail(tg + ' pitch must be 0..60 degrees');
+                if (!(a[1] >= 200 && a[1] <= 1200)) fail(tg + ' back must be 200..1200');
+                if (!(a[2] >= 120 && a[2] <= 1200)) fail(tg + ' height must be 120..1200');
+                if (!(a[3] >= 0 && a[3] <= 70)) fail(tg + ' pitch must be 0..70 degrees');
                 if (!(a[4] >= -45 && a[4] <= 45)) fail(tg + ' yaw must be -45..45 degrees');
             });
         };
         checkCamera(p.camera);
         M.cameraAt = (p, s) => {
             const cam = p && p.camera, L = mainTrack ? mainTrack.len : 0;
-            if (!cam || cam.length < 1 || !L) return { back: 470, height: 345, pitch: 25, yaw: 0 };
+            if (!cam || cam.length < 1 || !L) return { back: 940, height: 900, pitch: 42, yaw: 22 };
             if (cam.length === 1) return { back: cam[0][1], height: cam[0][2], pitch: cam[0][3], yaw: cam[0][4] };
             s = ((s % L) + L) % L;
             let i = cam.length - 1;

@@ -87,7 +87,7 @@ what is built and what is still open).
   above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
   (no 3-2-1 countdown).
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers (LEFT moves Dom to the left of the screen, RIGHT to the right: +lat is screen RIGHT under the chase camera), UP speeds Dom up and earns points (1 every 2 frames), DOWN slows him down and loses points (1 every 2 frames), no throttle at normal speed is flat (measured on the original); a face
-  button held lays dominoes behind him (300 / 300 / 340 / 330 / 360 / 400 / 170 a stage; the Domino Factory's 170 is shared by its three parts, and the hidden BATTLEFIELD has 200). Each stage's stock is enough for a whole lap of laying, so one continuous line round the loop sets every trick switch and the second-lap bump of the first domino clears the stage in one go: a full lap at 60-unit spacing takes 257 / 260 / 302 / 293 / 317 / 344 dominoes on stages 1-6, 113 / 114 / 105 in the Factory's three parts and 125 on the BATTLEFIELD (measured by the host bot, test 13b). After a full lap he must bump
+  button held lays dominoes as measured on the original: one domino per 100-unit floor cell, in the 100-unit cell column BESIDE the walker's lane (the row at cell_lat(lane) + 100, as the original's row stands at -1150 beside the -1250 lane), at most one every 8 frames (LAY_FRAMES), never in the same cell twice. Normal speed is the original's 7.5 units a frame (`SPD_SLOW 120`, 16ths), FAST/UP 16.5 (`SPD_FAST 264`), the decel tile 3.75 (`SPD_DECEL 60`); steering is 7 units a frame (14 frames per 100-unit lane column, the original's 12-16). The default lane half width is 300 (`LANE_DEF`, stages carry their own `lane`); the chain reaches 220 between neighbours (`MAXGAP`), so a cell skipped at fast speed and a one-column step of the row still chain (stock 300 / 300 / 340 / 330 / 360 / 400 / 170 a stage; the Domino Factory's 170 is shared by its three parts, the hidden BATTLEFIELD has 200). Each stage's stock is enough for a whole lap, so one continuous line round the loop sets every trick switch and the second-lap bump of the first domino clears the stage in one go: a full lap at 100-unit spacing takes 167 / 174 / 200 / 189 / 203 / 230 dominoes on stages 1-6, 72 / 72 / 68 in the Factory's three parts and 79 on the BATTLEFIELD (measured by the host bot, test 13b). The trick cutscene link (`chain_link`) also targets a marked domino that is already leaning in the 12-domino row the previous cutscene knocked, so pads close together at 100-unit spacing all fire. After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
   standing domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane. As in the original, a
@@ -127,8 +127,11 @@ what is built and what is still open).
   `NAME_SET` - A-Z, 0-9 and `. ! ? - : '` -, X or START confirms, default `YOU`). The ranking's YOU row shows that name.
 - Floating score popup and close camera: when a trick fires, a gold popup (`500`, `1000X2`, ...: bonus and combo
   multiplier) floats up over the trick pad and fades (`pop_t`, `pop_bonus`, `pop_mul`, drawn in `hud()` through
-  `world_to_screen()` and clamped to the screen) instead of a text banner. The chase camera pulls in from 680 to 320
-  units when a scenery prop is within 300 units of the player (`chase_back()`), so props do not block the view of Dom.
+  `world_to_screen()` and clamped to the screen) instead of a text banner. The camera rail follows the original's high
+  quarter view: `gen_camera.py` anchors sit at about 940 back, 900 high, pitch 42 degrees and yaw offset 22 degrees
+  (fallback in `rail_cam` 940/900/42/22); `chase_back_to()` pulls in up to 180 units (to 700 at most) when a prop is
+  within 260 units of the camera. `stage_data.py`, the editor and `model.js` accept back 200..1200, height 120..1200,
+  pitch 0..70, yaw -45..45.
 - Ending and staff roll (`src/movie.c`, `ST_ENDING`): START on the last stage's STAGE CLEAR screen plays
   the played character's own ending film `MOV/ENDINGn.STR` (270 frames, 18 s; ENDING0..ENDING5 = Mr., Miss, Bruce,
   Pierre, D-M-?0, AIDOM; six different 3D scenes with XA audio), then `MOV/STAFF.STR` (1050 frames, 70 s, 3D staff
@@ -149,6 +152,9 @@ what is built and what is still open).
   exported as `tiles.bin` at VRAM 864,480). The other decoded kinds (STALL, DRAG, GOAL, JUMP, DROP, DRAIN) have
   no original sprite and keep a plain colour pad; no shipped stage uses them. Each new stage carries 8 planned
   tiles (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
+  Floor art is dark so the white hero and the white dominoes stand out: room patterns x0.62/0.52, the road checker
+  x0.58 with dark distance bands (road to 330, edge to 430 so the 300-unit lane stays on dark road), darker ribbons
+  (ca x0.44, cb x0.36, accent x0.50) and the Quick Mart board tile in teal/dark teal instead of cream.
   Every switch pad and every floor tile is snapped to the same 100-unit cell grid the dominoes stand on
   (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100,
   sprites 50-unit half size), so each one covers exactly one floor cell in a lane column; side tiles sit at

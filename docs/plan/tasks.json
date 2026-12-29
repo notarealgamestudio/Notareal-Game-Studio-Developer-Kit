@@ -5006,6 +5006,23 @@
       "depends": [
         "WP-7.209"
       ]
+    },
+    {
+      "id": "WP-7.211",
+      "area": "Battle for Rhodesia: action intro - jets strafe and bomb the camp, SAS troopers storm it, the gate sentries fall, the camp burns",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner feedback on the intro cutscene: a quiet overview of a base or jungle is not exciting; the intro should show the Rhodesian army kicking ass on the battlefield.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-29",
+      "notes": "Done. ST_INTRO insert (560 frames, same skip) now plays a C Squadron assault over the mission's own map: two jets pass low with trails and rocket strikes (fireballs, smoke columns, 4-frame screen flash, boom sample); five SAS troopers advance firing muzzle flashes and tracers while camp guards return fire; the two outside sentries are hit and fall and the gate is blown; three more troopers push ahead of the player, the jet makes a second pass and enemy rounds snap past the camera. New reel labels and captions (AIR STRIKE / THE ASSAULT / THE GATE / MOVE OUT). Visual only: enemy state is restored when the intro ends; intro camera-centred world cull. Seen in headless DeSmuME (jets, blasts, tracers, sentries fallen, gate blast, return pass, then clean play). Screens 101-105. Docs, knowledge, editor/launcher and zip refreshed.",
+      "done_when": "The intro shows the Rhodesian force attacking the camp with jets, bombs, troopers, tracers and falling sentries, the captions match, play starts unchanged, and docs, knowledge, editor/launcher and zip are refreshed.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.210"
+      ]
     }
   ]
 }

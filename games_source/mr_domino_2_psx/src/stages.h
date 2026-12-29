@@ -96,7 +96,7 @@ static const tile_t ST1P0_TILE[8] = {
     {13216, 150, TK_DECEL, 0, 0, 0, 0}, {2496, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST1P0_BR0[1] = {
-    { T1B0_X, T1B0_Z, T1B0_A, T1B0_Y, T1B0_NS, T1B0_LEN, 13216, 5056, 1, 7, 0, 7, 1 },
+    { T1B0_X, T1B0_Z, T1B0_A, T1B0_Y, T1B0_NS, T1B0_LEN, 5056, 13216, 1, 7, 0, 7, 1 },
 };
 static const br_t ST1P0_BR[1] = {
     ST1P0_BR0[0]
@@ -141,7 +141,7 @@ static const tile_t ST2P0_TILE[8] = {
     {13408, 150, TK_DECEL, 0, 0, 0, 0}, {928, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST2P0_BR0[1] = {
-    { T2B0_X, T2B0_Z, T2B0_A, T2B0_Y, T2B0_NS, T2B0_LEN, 10432, 8256, 1, 7, 1, 7, 1 },
+    { T2B0_X, T2B0_Z, T2B0_A, T2B0_Y, T2B0_NS, T2B0_LEN, 8256, 10432, 1, 7, 1, 7, 1 },
 };
 static const br_t ST2P0_BR[1] = {
     ST2P0_BR0[0]
@@ -270,7 +270,7 @@ static const tile_t ST5P0_TILE[8] = {
     {13024, 150, TK_DECEL, 0, 0, 0, 0}, {15040, -150, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST5P0_BR0[1] = {
-    { T5B0_X, T5B0_Z, T5B0_A, T5B0_Y, T5B0_NS, T5B0_LEN, 0, 4384, 1, 9, 0, 8, 0 },
+    { T5B0_X, T5B0_Z, T5B0_A, T5B0_Y, T5B0_NS, T5B0_LEN, 512, 3904, 1, 9, 0, 8, 0 },
 };
 static const br_t ST5P0_BR[1] = {
     ST5P0_BR0[0]
@@ -322,7 +322,7 @@ static const tile_t ST6P0_TILE[9] = {
     {12640, 150, TK_ACCEL, 0, 0, 0, 0}, {14592, -150, TK_DECEL, 0, 0, 0, 0}, {16544, 150, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST6P0_BR0[1] = {
-    { T6B0_X, T6B0_Z, T6B0_A, T6B0_Y, T6B0_NS, T6B0_LEN, 13920, 10720, 1, 10, 0, 9, 0 },
+    { T6B0_X, T6B0_Z, T6B0_A, T6B0_Y, T6B0_NS, T6B0_LEN, 10720, 13920, 1, 10, 0, 9, 0 },
 };
 static const br_t ST6P0_BR[1] = {
     ST6P0_BR0[0]

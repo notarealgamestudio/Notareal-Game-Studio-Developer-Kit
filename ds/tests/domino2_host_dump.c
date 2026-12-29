@@ -1535,6 +1535,63 @@ int main(int argc, char **argv) {
         to_title();
     }
 
+    /* ---- 32. nothing blocks Dom completely; alternate routes rejoin before the start line, and following
+     * the same branch path every lap still brings him round to bump the first domino on the next lap ---- */
+    {
+        int f;
+        /* steering hard into the lane edge while laying never stops him: the rail always carries him on */
+        warp_stage(0); supply = 4000;
+        { int ps0 = PS, stayed = 1;
+          for (f = 0; f < 900 && state == ST_RUN; f++) { int p0 = PS; step(PAD_RIGHT | PAD_CROSS, 1); if (PS <= p0) stayed = 0; }
+          chk(state == ST_RUN && stayed && PS > ps0 + 9000, "holding into the lane edge and laying never stops or blocks Dom: every frame moves him on");
+        }
+        /* running straight into the intruder reels and shoves him, but never holds him in place */
+        warp_stage(0); supply = 4000; step(0, 5);
+        { int stayed = 1, bumped = 0, start = (((obs_pos14 + 7) / 14) - 200) << 4;
+          ps16 = start; plat = OBS[0].lat;
+          for (f = 0; f < 160 && state == ST_RUN; f++) { int p0 = PS; step(0, 1); if (PS <= p0) stayed = 0; if (reel_t > 0) bumped = 1; }
+          chk(state == ST_RUN && stayed && bumped && ps16 > start + 1500, "the intruder only reels and shoves Dom: he keeps running forward every frame");
+        }
+        /* every branch forks before its join without crossing the start line, so the main loop keeps its start */
+        for (int s = 0; s < NSTAGE; s++) {
+            const part_t *p = &STAGES[s].parts[0];
+            for (int k = 0; k < p->nbr; k++) {
+                const br_t *b = &p->br[k];
+                char nm[224];
+                sprintf(nm, "stage %d branch %d forks at s=%d and rejoins at s=%d after the start line, so its main arc keeps the start", s + 1, k + 1, b->fork_s, b->join_s);
+                chk(b->fork_s > 0 && b->fork_s < b->join_s, nm);
+            }
+        }
+        /* follow the same branch path every lap: the branch is taken once, Dom comes round to the first domino
+         * on the main loop and bumps it before the fork comes round again */
+        for (int s = 0; s < NSTAGE; s++) {
+            const part_t *p = &STAGES[s].parts[0];
+            for (int k = 0; k < p->nbr; k++) {
+                const br_t *b = &p->br[k];
+                int entries = 0, was_branch = 0, bump_ok, ds_bump = 9999;
+                char nm[224];
+                warp_stage(s); supply = 4000;
+                for (f = 0; f < 12000 && state == ST_RUN && !chain_on; f++) {
+                    int ps = cur_s(PS), tgt = 0;
+                    if (route == 0) {
+                        int ds = b->fork_s - ps; if (ds < 0) ds += cp->len;
+                        if (ds < 700) tgt = b->side * (cp->lane > 120 ? cp->lane - 40 : cp->lane);
+                    }
+                    unsigned short pad = PAD_CROSS;
+                    if (plat < tgt - 6) pad |= PAD_RIGHT; else if (plat > tgt + 6) pad |= PAD_LEFT;
+                    step(pad, 1);
+                    if (route == k + 1) { if (!was_branch) entries++; was_branch = 1; }
+                    else was_branch = 0;
+                }
+                if (chain_on && route == dom[0].route) { int ds = sdiff_r(route, dom[0].s, cur_s(PS)); if (ds < 0) ds = -ds; ds_bump = ds; }
+                bump_ok = chain_on && state == ST_CHAIN && entries == 1 && dom[0].route == 0 && ds_bump <= BUMP_ALONG;
+                sprintf(nm, "stage %d branch %d: following the branch path each lap takes it once and bumps the first domino on the main loop before the next fork (%d entries, bump at s=%d vs first at s=%d)", s + 1, k + 1, entries, chain_on ? cur_s(PS) : -1, dom[0].s);
+                chk(bump_ok, nm);
+            }
+        }
+        load_stage(0); reset_level(); state = ST_TITLE; timer = 0;
+    }
+
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

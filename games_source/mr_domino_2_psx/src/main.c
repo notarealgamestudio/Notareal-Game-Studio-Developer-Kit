@@ -448,6 +448,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define HURRY_UP 1000             /* frames left when the original's HURRY UP warning starts to flash (measured ~1000) */
 #define SCORE_MAX 999999          /* the original's score_add clamps the score to 000F423F (999,999) */
 #define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
+#define BUMP_ALONG 48             /* how close to the first domino's spot along its route Dom must be to bump it */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-200, so you must steer onto them */
 #define TILE_TIME 150             /* frames an accel or decel tile works */
@@ -1287,10 +1288,14 @@ static void update_run(void) {
     if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     update_pads();
-    /* a full lap back to the first standing domino: he must be in its lane to bump it, then the line falls */
-    if (ndom > 0 && dom[0].state == 0 && PS >= dom[0].us + L) {
+    /* a full lap back to the first standing domino: he must be back at its spot on its route and in its lane to
+     * bump it, then the line falls.  The check uses the first domino's own route and position, not a fixed main-loop
+     * length: a branch can be shorter or longer than the main arc it replaces, and following it still brings Dom
+     * round to the first domino on the next lap. */
+    if (ndom > 0 && dom[0].state == 0 && PS - dom[0].us >= L / 2 && route == dom[0].route) {
+        int ds = sdiff_r(route, dom[0].s, ps); if (ds < 0) ds = -ds;
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
-        if (dl <= BUMP_LAT) {
+        if (ds <= BUMP_ALONG && dl <= BUMP_LAT) {
             chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
             se_play(SE_BUMP);
         }

@@ -112,3 +112,12 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 78_foliage_cutout_gate.png: shipping ROM walking the track to the camp gate: pre-rendered acacia and thorn-bush cut-out sprites (crossed colour-key quads) replacing the old blobby canopies, the new timber gate arch with painted sign board, the camp flagpole with waving green/white flag, cut-off trees and bushes now casting contact shadows and dirt aprons, and far fighters drawn from the pre-rendered enemy sprite billboards. 
 - 79_camp_gate_huts.png: test ROM spawned inside the gate (temporary spawn, not shipped data): round thatch huts with door frames, shuttered windows, eave poles and roof finials, enemy standing at mid range (3D mesh LOD1), red threat diamonds, worn dirt around the buildings and the screen-edge vignette.
 - 80_far_fighters_towers.png: test ROM spawned on the track outside the camp (temporary spawn): distant enemy sprites as 2D billboards, the gate arch, flagpole, watchtowers and drums inside the camp, cut-out trees framing the road, tire ruts pressed into the road slab.
+
+## Added with WP-7.208 (weapon viewmodel, world motion, HUD cards, mission landmarks)
+
+- 81_rhodesia_campfire_radar.png: test ROM spawned inside the camp (temporary spawn, not shipped data): the new campfire prop (stone ring, crossed logs, flickering orange flame and rising smoke) in the yard, the radar with enemy blips carrying heading ticks and facing rings, and red threat diamonds.
+- 82_rhodesia_knife_swing.png: test ROM mid knife swing: the 64x64 combat-knife cut-out (steel blade, leather grip, gloved hand, olive sleeve) drawn across the view in place of the rifle.
+- 83_rhodesia_reload_pose.png: test ROM mid reload: the weapon dipped with the second reload frame (fresh magazine lifted by the support hand).
+- 84_rhodesia_river_water.png: test ROM on the Tete bridge approach (shipped mission data in slot 1, temporary spawn): the river surface drawn live with scrolling water texture, plus the gate landmarks and radar.
+- 85_rhodesia_pause_card.png: pause menu restyled as the smoked-glass card (dark body, green accent frame and bar, header bar, cut corner) over the mission HUD.
+- 86_rhodesia_debrief_card.png: win debrief restyled as the same card (green accent frame and bar, header band with gold marker, cut corner); test ROM with objectives placed at the spawn (temporary test data, not shipped).

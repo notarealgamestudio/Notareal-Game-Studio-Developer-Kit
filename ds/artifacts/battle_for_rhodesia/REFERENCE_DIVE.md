@@ -407,3 +407,40 @@ The owner asked for the top five next visual improvements after WP-7.206, in ran
 - Shipping ROM at spawn and walking up the track: cut-out acacia canopies and thorn bushes give real foliage silhouettes; gate arch, sign, flagpole with green/white flag, watchtowers, LZ crates and parked truck are visible; enemies at range read as full riflemen; ground and props stay grounded with shadows and dirt aprons; ruts show on the road slab.
 - Temporary spawn ROMs inside the camp and on the approach (not shipped): round huts show door frame, windows, finial, eave poles; arch posts and sign board read up close; mid-range LOD1 fighter and far sprite fighters both display with threat diamonds.
 - **Limits:** headless DeSmuME only; flag/pole cloth is a live 12-quad loop and was seen waving only in stills; the radio mast and fuel drums were placed and visible in the gate/approach views but not captured in a dedicated close-up; wind-blown sprite orientation of the 2D enemy billboards always faces the camera (no 8-direction frames).
+
+## 16. WP-7.208: visual polish pass 2, ranked items 6-9
+
+The owner asked for items 6-9 of the ranked visual list: (6) weapon viewmodel upgrade, (7) more motion in the world, (8) HUD and feedback polish, (9) mission-specific set dressing for missions 2-15. All four were built in the world3d engine (`ds/engine/world3d/source/main.c`), the art generators (`ds/tools/build_rhodesia_art.py`, `ds/tools/build_rhodesia_foliage.py`) and the kit (`ds/kit/nrrhodesia.js`).
+
+### 6 Weapon viewmodel upgrade
+
+- The four 128x128 weapon viewmodels already carried hands and olive sleeves from WP-7.207; this pass adds a **second reload frame** per weapon (`ART.reload[0..3]`, 128x128 4bpp PT, colour 0 clear): the keyed weapon art is rotated down-left and shifted down while a fresh magazine and gloved support hand with an olive sleeve are drawn over the magazine well. RSPR now holds 12 sprites (4 enemy sprites + 4 weapons + 4 reload frames); the engine `rSprT` array grew from 8 to 16, `rSprN` cap to 16, and the upload loop loads all 12.
+- `draw_gun` swaps to `rSprT[8 + wi]` during the middle of a reload (progress 14-90 %) and the reload dip was reduced to 0.018 so the frame stays on screen.
+- **Knife swing frame:** `build_rhodesia_foliage.py` now also emits an original 64x64 combat-knife cut-out (`fol_knife_px/pal`, `source_art/fol_knife.png`, `FOL_KNIFE_W/H`), drawn as a gloved hand with an olive sleeve gripping a steel blade. `draw_gun` hands off to `draw_knife_swing` while `rhod_melee > 0`: the knife cut-out sweeps across the view on a rotating quad with a five-quad pale slash arc, instead of swinging the rifle.
+- The warm world light flash on firing was already in place (`rhod_flash = 5` in `fire()`, drawn as a warm full-view overlay); it stays.
+
+### 7 More motion in the world
+
+- **Campfire prop (type 11):** `mdl_dl[20]` holds a stone ring of seven rocks, three crossed logs, an ash bed and embers; `PT.fire = 11` helper `fire(a,x,z)` adds a small 1 m collider. In the prop loop each campfire draws flickering crossed orange and yellow flame quads, six rising smoke puffs that drift, grow and fade, and a warm ground glow. RPRP packing accepts types 0-11. The model pool was raised from 52,000 to 60,000 words because the 21st model overflowed it and starved the later vehicle/rail lists (trains in Op Shovel were the first visible failure).
+- **Drifting dust motes and birds:** 22 small warm translucent quads drift around the player in sin/cos paths; six dark birds circle at 14-24.5 m radius, 10.5-13.8 m up, with flapping two-triangle wings, around the camp area. Both are drawn unlit after the props.
+- **Moving river water:** water boxes (texture index 5) are skipped in the static cell display lists and drawn live each frame by `draw_water` with a scrolling UV (`frames * 5`); all five faces are drawn with the roof/cut texture bound.
+- The existing waving flag cloth (four segments, three bands) remains the other moving landmark.
+
+### 8 HUD and feedback polish
+
+- **Radar blips:** each enemy blip now draws a heading tick in its facing direction (computed from `en[i].yaw`) that turns as the soldier turns, and a pulsing ring around the blip when the soldier faces the player within 28 m.
+- **Hit and kill confirm:** the crosshair block adds diagonal red X ticks on any hit (`hitm`), and a larger gold X with a white inner core on a kill (`rhod_killm = 16` set in `hurt_enemy` when HP reaches 0, decremented alongside `hitm`).
+- **Pause and debrief cards:** new `hud_card` helper draws the top-card smoked-glass style (dark body, accent outer frame, inner metal frame, 3 px accent bar, top highlight, stepped cut corner). The pause menu (`hud_card(22,28,212,150,bgrn)`, gold PAUSED title) and the win/dead debrief (`hud_card(2,2,252,188, win?bgrn:red)` with accent header band and gold marker) use it.
+
+### 9 Mission landmarks and set dressing
+
+- Every shared `opCamp` mission gets the universal landmark set: gate arch at (0, -8.75), HQ flagpole (-7.6, -34.5), radio mast (7.2, -40.6), fuel-drum dumps (10.5, -31.5) and (-9.5, -25.5), and a yard cook fire (4.0, -17.5). Per-mission extras: Aztec bank drums/fire; Bumper fuel-dump drums/fire; Cauldron two village fires; Eland convoy drums/fire; Griffin bridgehead drums/flag/fire; Heavy ammo-dump drums/fire; Quartz mine drums/flag/fire; Snoop campfire site with three fires, flagpole and drums; Uric cache drums/fire; Winter road-block drums and bridge fire.
+- Missions 1-5: Neutron gets the yard fire; Shovel adds gate arch, flagpole, mast, two drum dumps and two fires; Dingo adds gate arch, flagpole, mast, drums and two fires; Gatling adds entrance arch, flagpole, mast, mortar-pit and ammo-dump drums and two fires; Dice adds outpost flagpole, mast, drums and two fires.
+- The studio palette gains Flagpole, Radio mast, Camp gate arch, Fuel drums and Campfire entries so the props can be placed without code.
+
+### Seen in headless DeSmuME (256x384 captures; `/tmp/fin`, `/tmp/w208`, `/tmp/h208`, `/tmp/win208`, test ROMs not shipped)
+
+- Camp spawn test: campfire ring, logs, orange flame and smoke visible in the yard; knife swing frame shows the steel blade, grip and sleeve clearly at mid swing; mid-reload frame shows the dipped weapon with the magazine hand; pause card, pause header and cut corner render cleanly.
+- Shovel test (shipped mission data in slot 0, temporary spawn): river water shows scrolling wave texture between captures; intro cutscene renders trains without crash after the MDL pool fix.
+- Win test (objectives moved to spawn, temporary test data): debrief renders as the green card with header band, gold marker and cut corner.
+- **Limits:** headless DeSmuME only; dust motes and birds are subtle at 256x192 and were not captured in a tight close-up; all 15 missions were validated in the kit but only a subset was rendered in the emulator; reload and knife frames were captured from stills, not motion video; the data window is at 1,048,416 of 1,048,576 bytes (160 bytes spare), so further shipped-data additions need a trim first.

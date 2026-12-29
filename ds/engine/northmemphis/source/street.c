@@ -2,7 +2,7 @@
 //   GTA-style slice on the 3D open world, set in real North Memphis: Smokey City, Frayser, Raleigh and
 //   Hyde Park. Four original street gangs hold the four districts, guns with ammo and auto-aim, six occult
 //   talismans / rings / jewelry with equip effects, and the eight sigil tapes as collectible lore artifacts.
-//   The urban legend (a 2017 4chan /x/ thread: eight 1990s Memphis rap tapes trap murder victims' souls) is
+//   The urban legend (in the 1997 story: the block says eight Memphis rap tapes trap murder victims' souls) is
 //   told as a legend and debunked in the satchel's LORE page: cheap 4-tracks, worn cassettes, a TR-808 and
 //   horror movie samples. The real 1990s history the story leans on (Juicy J and DJ Paul, Crunchy Black,
 //   Tommy Wright III, Children of the Corn, Evil Pimp) is told factually, never as an accusation.
@@ -34,9 +34,12 @@ int st_shots = 0, st_hits = 0;
 int st_satchel = 0, st_tab = 0, st_sel = 0;
 int st_district = 0;
 int st_wasted = 0;
+int st_style = 0;                  /* player look 0..2, set by the barbers (session only) */
+int st_dice_wins = 0;              /* the dice crate at Smokey City, saved in byte 23 */
+int ms_end_choice = 0;             /* 0 none, 1 the tapes burned, 2 the tapes kept */
 /* scripted story mission state (see ChapterDef below) */
 enum { MS_SCENE, MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
-enum { STY_NONE, STY_PROLOGUE, STY_CHAPTER, STY_CLEAR, STY_ENDING };
+enum { STY_NONE, STY_PROLOGUE, STY_CHAPTER, STY_CLEAR, STY_ENDING, STY_CHOICE };
 int ms_chapter = 0, ms_step = 0, ms_gang_kills = 0, ms_complete = 0;
 int ms_scene = STY_NONE, ms_page = 0, ms_scene_ch = 0;   /* the story card that is up (globals so a test can read them) */
 static int ms_started = 0, ms_msg_hold = 0;
@@ -65,11 +68,11 @@ static const TapeDef TAPES[N_TAPES] = {
       "LEGEND: TEN VOICES ON ONE TAPE. ONE OF THEM WAS ALREADY DEAD.",
       "TRUTH: TEN RAPPERS, ONE MICROPHONE AND TOO MUCH REVERB.", "FRAYSER" },
     { "CHILDREN OF CORN - THE SINGLE 95", "THE SINGLE",
-      "LEGEND: THE TAPE NEVER LEFT THE BLOCK. NOBODY WILL SAY WHO HAS IT.",
-      "TRUTH: KIDS MAKING SCARY MUSIC BECAUSE THE STREETS WERE SCARIER.", "RALEIGH" },
+      "LEGEND: A BOY FROM RALEIGH CUT THIS THE WEEK HE DIED. HIS MOTHER WAITS AT THE BUS STOP FOR IT.",
+      "TRUTH: KIDS MAKING SCARY MUSIC BECAUSE THE STREETS WERE SCARIER. GRACE'S SON IS ON THE MIC.", "RALEIGH" },
     { "H.O.H. - LIVIN IN A CASKET 95", "LIVIN IN A CASKET",
       "LEGEND: FOUND IN AN OPEN CASKET, STILL PLAYING TO AN EMPTY ROOM.",
-      "TRUTH: A TINY PRESSING, A LOT OF IMAGINATION, AND A 2017 /X/ THREAD.", "RALEIGH" },
+      "TRUTH: A TINY PRESSING, A LOT OF IMAGINATION AND A STORY THE BLOCK GREW ITSELF.", "RALEIGH" },
     { "MR TINIMAINE - 19 TINI 5 95", "19 TINI 5",
       "LEGEND: IT PLAYS A SONG NOBODY CUT, IN A ROOM NOBODY IS IN.",
       "TRUTH: A TR-808, A CRACKED SAMPLER AND ONE LONG NIGHT.", "HYDE PARK" },
@@ -97,6 +100,10 @@ static const WeaponDef WPN[N_WEAP] = {
 static const char *const WSHORT[N_WEAP] = { "PST", "SHOT", "SMG" };
 
 static const char *const GANGS[N_DIST] = { "SMOKE CITY CREW", "FRAYSER HOUNDS", "RALEIGH SYNDICATE", "HYDE PARK KINGS" };
+static const char *const BOSSN[N_DIST] = { "KILO", "TEX", "COUNT", "REVEREND" };   /* the leader of each crew */
+/* where a beaten crew's leader runs to hide: the north road, the motel strip, the old lot, the river end */
+static const float HIDE[N_DIST][2] = { { -4.0f, -30.0f }, { 0.0f, -28.0f }, { -22.0f, -2.0f }, { 0.0f, 30.0f } };
+static const char *const HIDEN[N_DIST] = { "THE NORTH ROAD", "THE MOTEL STRIP", "THE OLD LOT", "THE RIVER END" };
 
 typedef struct { float x, z, hx, hz, yaw, walk, speed; int hp, maxhp, cd, dead_t; u8 alive, leader; } Gang;
 static Gang en[N_DIST][N_ENEMY];
@@ -201,7 +208,7 @@ void street_init(void)
 /* ---- the save block (44 bytes; caw.c keeps it in SaveData; an old 456-byte save has no block) --------------
  * 0-3 pickup taken bits (PKDEF index), 4-7 player spot in quarter metres (two s16), 8 HP, 9-11 ammo
  * (pistol/shotgun/SMG), 12 guns owned, 13 current gun, 14 tapes, 15 relics, 16 equipped relic + 1 (0 none),
- * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 zero.
+ * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 dice wins.
  * 24-39 the saved district's crew, 4 bytes a member: HP (0..95) | 0x80 alive, dead timer / 8, x and z in
  * half metres (s8); 40 = 1 when these bytes and the car are present; 41-43 car x, z (s8 half metres) and
  * heading / 2 (world_car_save). HP 0 at byte 8 means no street state yet (an old save). */
@@ -228,6 +235,7 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
     out[17] = (u8)(ms_complete ? 1 : 0);
     out[18] = (u8)ms_chapter; out[19] = (u8)ms_step; out[20] = (u8)ms_gang_kills;
     out[21] = (u8)(ms_started ? 1 : 0); out[22] = (u8)st_district;
+    out[23] = (u8)(st_dice_wins > 255 ? 255 : st_dice_wins);
     if (inited) {
         int gd = st_district; if (gd < 0 || gd >= N_DIST) gd = 0;
         for (int i = 0; i < N_ENEMY; i++) {
@@ -273,6 +281,7 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
     ms_started = in[21] ? 1 : 0;
     ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0; ms_msg_hold = 0;   /* a card is never left open on load */
     st_district = in[22]; if (st_district >= N_DIST) st_district = 0;
+    st_dice_wins = in[23];
     st_px = xx / 4.0f; st_pz = zz / 4.0f; st_pyaw = 180;
     st_heat = 0; st_heat_cd = 1500; shoot_cd = 0; regen_t = 0; regen_acc = 0;
     st_satchel = 0; st_tab = 0; st_sel = 0;
@@ -299,6 +308,7 @@ void street_new_game(void)
     st_have_mask = 1; st_weapon = 0; st_tape_mask = 0; st_relic_mask = 0; st_equip = -1;
     st_kills = 0; st_heat = 0; st_heat_cd = 1500; st_shots = 0; st_hits = 0; st_wasted = 0;
     st_satchel = 0; st_tab = 0; st_sel = 0; st_district = 0;
+    st_style = 0; st_dice_wins = 0; ms_end_choice = 0;
     st_px = 0; st_pz = 0; st_pyaw = 180;
     ms_chapter = 0; ms_step = MS_SCENE; ms_gang_kills = 0; ms_complete = 0; ms_started = 0; ms_msg_hold = 0;
     ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0;
@@ -424,8 +434,16 @@ static void kill_enemy(Gang *g, int d)
     money += reward;
     if (st_heat < 5) st_heat++;
     st_heat_cd = 1500;
-    if (g->leader) life_say("GANG LEADER DOWN. THE BLOCK NOTICED.");
+    if (g->leader) { char b[48]; snprintf(b, sizeof b, "%s DOWN. THE BLOCK NOTICED.", BOSSN[d]); life_say(b); }
     else life_say("GANG MEMBER DOWN.");
+    /* the crew's leader runs when only he is left: he hides across the district and the player hunts him */
+    if (!ms_complete && ms_step == MS_KILL && d == ms_chapter && ms_gang_kills == 3) {
+        Gang *ld = &en[d][N_ENEMY - 1];
+        if (ld != g && ld->alive) {
+            ld->hx = HIDE[d][0]; ld->hz = HIDE[d][1]; ld->x = ld->hx; ld->z = ld->hz; ld->cd = 30; ld->speed = 0;
+            char hb[64]; snprintf(hb, sizeof hb, "%s RAN FOR %s. FIND HIM.", BOSSN[d], HIDEN[d]); life_say(hb); sfx(SFX_BELL);
+        }
+    }
     sfx(SFX_HIT);
     game_save();
 }
@@ -534,52 +552,59 @@ static const signed char NEXT_EXIT[N_DIST][N_DIST] = {
 /* story cards: the prologue, the four chapter scenes, the three chapter clears and the ending */
 typedef struct { const char *title, *sub, *p[3]; } StoryScene;
 static const StoryScene STY_PRO = { "THE EIGHTH PRESSING", "MEMPHIS SIGIL: NORTH MEMPHIS", {
-    "2017. AN ANON ON 4CHAN /X/ SAYS EIGHT MEMPHIS RAP TAPES ARE SIGILS: MURDER VICTIMS' SOULS TRAPPED IN TAPE. HE NAMES HIS COPY OF NIGGAZ OF DESTRUCTION. THE THREAD TURNS INTO A LEGEND.",
-    "THE TAPES CAME OUT OF NORTH MEMPHIS: SMOKEY CITY, FRAYSER, RALEIGH, HYDE PARK. FOUR CREWS TOOK ONE EACH - THE SMOKE CITY CREW, THE FRAYSER HOUNDS, THE RALEIGH SYNDICATE, THE HYDE PARK KINGS.",
-    "D-RAY SOLD DUBS OUT OF A BACKPACK AND PRESSED THESE EIGHT ON A 4-TRACK AND A BORROWED 808. LAST NIGHT HE STOPPED ANSWERING. HIS LAST TEXT: GET THE TAPES. THEY ARE STILL ON THE BLOCK, AND THEY ARE STILL PLAYING." } };
+    "NORTH MEMPHIS, 1997. THE PLANTS ARE SHUT AND THE RADIO WILL NOT PLAY THE BLOCK. SO THE BLOCK PRESSES ITS OWN: 4-TRACKS, AN 808, A BACKPACK OF DUBS.",
+    "D-RAY IS YOUR COUSIN. HE PRESSED EIGHT TAPES THE BLOCK CALLS SIGILS - SOULS TRAPPED IN TAPE. YOU NEVER BELIEVED IT. LAST WEEK HE STOPPED ANSWERING. HIS ROOM WAS EMPTY. HIS DECK WAS STILL WARM.",
+    "HIS LAST NOTE: GET THE TAPES. FOUR CREWS TOOK THEM - THE SMOKE CITY CREW, THE FRAYSER HOUNDS, THE RALEIGH SYNDICATE, THE HYDE PARK KINGS. EACH CREW HAS A LEADER. TAKE THE EIGHT BACK." } };
 static const StoryScene STY_INTRO[N_DIST] = {
     { "CHAPTER 1: SMOKEY CITY", "SIGIL RECORDS, SMOKEY CITY", {
       "THE SHUTTER OF SIGIL RECORDS IS UP ON JACKSON AVENUE. INSIDE, A CASSETTE DECK CLICKS AND STOPS. D-RAY'S VOICE, CALM, LIKE HE KNEW YOU WOULD COME.",
-      "\"IF YOU ARE HEARING THIS, THE SMOKE CITY CREW ALREADY BROKE IN. THEY TOOK THE FIRST TWO TAPES AND MY NAIL - THE ONE PRISED OFF A CASKET LID.\"",
-      "\"THEY RUN SMOKEY CITY, MANASSAS TO WATKINS. FOUR OF THEM. PUT THEM DOWN, TAKE BACK MY NAIL AND BOTH TAPES. THEN TAKE THE ROAD EAST, TO FRAYSER.\"" } },
+      "\"IF YOU ARE HEARING THIS, KILO AND THE SMOKE CITY CREW ALREADY BROKE IN. THEY TOOK THE FIRST TWO TAPES AND MY NAIL - THE ONE PRISED OFF A CASKET LID.\"",
+      "\"KILO RUNS SMOKEY CITY, MANASSAS TO WATKINS. HE SELLS THE SCARE WITH EVERY DUB: A CURSED TAPE COSTS DOUBLE. FOUR OF THEM. PUT THEM DOWN, TAKE BACK MY NAIL AND BOTH TAPES, THEN TAKE THE ROAD EAST.\"" } },
     { "CHAPTER 2: FRAYSER", "TAPE ROOM, FRAYSER", {
       "THE TAPE ROOM IS DARK EXCEPT FOR ONE RED LAMP. A DECK SPINS BY ITSELF. D-RAY'S VOICE AGAIN, TIRED NOW.",
-      "\"FRAYSER HOUNDS. THE MOTEL CREW. THEY KEEP MY OBSIDIAN SIGNET AND THE RED-LIGHT BAND. THE TAPES THEY TOOK ARE THE RETURN OF PSYCHO AND WANTED D.O.A.\"",
-      "\"TOMMY WRIGHT III SOLD DUBS OUT OF A BACKPACK ON STREETS LIKE THIS ONE. THESE HOUNDS ONLY SELL FEAR. FOUR OF THEM HOLD THE STRIP. DROP THEM. THE BUS RIDES TO RALEIGH.\"" } },
+      "\"FRAYSER HOUNDS. TEX AND HIS MOTEL CREW. THEY KEEP MY OBSIDIAN SIGNET AND THE RED-LIGHT BAND. THE TAPES THEY TOOK ARE THE RETURN OF PSYCHO AND WANTED D.O.A.\"",
+      "\"THE HOUNDS SOLD A DUB TO A BOY WHO NEVER CAME HOME. NOW THEY THINK THE TAPE DID IT, AND TEX KEEPS THE REST TO BURY THEM. FOUR HOLD THE STRIP. DROP THEM. THE BUS RIDES TO RALEIGH.\"" } },
     { "CHAPTER 3: RALEIGH", "THE PAYPHONE, RALEIGH", {
       "THE PAYPHONE IN THE RALEIGH LOT RINGS AS YOU WALK UP. NOBODY IS ON THE LINE. THEN THE SPEAKER CLICKS, AND IT IS D-RAY.",
-      "\"RALEIGH SYNDICATE. THEY HOLD THE OLD LOT OFF AUSTIN PEAY. THEY TOOK THE 808 COWBELL CHARM - IT STILL RINGS WHEN NOBODY TOUCHES IT. AND TWO TAPES: THE SINGLE AND LIVIN IN A CASKET.\"",
-      "\"LIL GRIMM SAID IT WAS NEVER SATANISM. IT WAS SURVIVING THE STREETS. FOUR MEN HERE NEVER LEARNED THE DIFFERENCE. TAKE THEM OUT. THEN RIDE BACK AND WALK WEST TO HYDE PARK.\"" } },
+      "\"COUNT AND THE RALEIGH SYNDICATE. THEY HOLD THE OLD LOT OFF AUSTIN PEAY. THEY TOOK THE 808 COWBELL CHARM AND TWO TAPES: THE SINGLE AND LIVIN IN A CASKET.\"",
+      "\"COUNT COLLECTS OLD TAPES. HE THINKS THE EIGHT ARE A SET AND HE IS ONE SHORT. LIL GRIMM SAID IT WAS NEVER SATANISM, IT WAS SURVIVING THE STREETS. COUNT NEVER LEARNED THE DIFFERENCE. TAKE THEM OUT. THEN GO WEST TO HYDE PARK.\"" } },
     { "CHAPTER 4: HYDE PARK", "THE RIVER END, HYDE PARK", {
       "THE ROAD ENDS AT THE WATER, SOUTH OF CHELSEA. FOUR CARS. FOUR KINGS. ON THE HOOD SITS A TAPE DECK, STILL PLAYING.",
-      "\"HYDE PARK KINGS. EVIL PIMP AND KRUCIFIX KLAN MADE HORROR THEATRE OUT OF THIS CITY. THESE KINGS THINK THE TAPES MAKE THEM UNTOUCHABLE. THE LAST TWO TAPES. MY TOOTH, AND THE GOLD CHAIN.\"",
-      "\"THEY DO NOT. THE TAPES ARE TAPE. DROP FOUR KINGS, TAKE EVERYTHING BACK, AND WE END THIS ON THE RIVER.\"" } },
+      "\"REVEREND AND THE HYDE PARK KINGS. EVIL PIMP AND KRUCIFIX KLAN MADE HORROR THEATRE OUT OF THIS CITY. REVEREND THINKS THE TAPES MAKE HIM UNTOUCHABLE. THE LAST TWO TAPES. MY TOOTH, AND THE GOLD CHAIN.\"",
+      "\"THEY DO NOT. THE TAPES ARE TAPE. DROP FOUR KINGS, TAKE EVERYTHING BACK, AND MEET ME ON THE RIVER. THEN YOU DECIDE WHAT THE EIGHT ARE WORTH.\"" } },
 };
 static const StoryScene STY_CLR[N_DIST] = {
     { "CHAPTER 1 CLEAR", "GOIN UNDACOVA IS BACK", {
-      "SMOKE CITY CREW IS DONE. THE NAIL IS COLD IN YOUR POCKET. THE STREET HAS GONE QUIET, THE WAY IT DOES WHEN SOMEONE IS WATCHING.",
-      "NEXT: FRAYSER. TAKE THE ROAD EAST OUT OF SMOKEY CITY. THE FRAYSER HOUNDS HOLD THE STRIP.", "" } },
+      "KILO IS DONE AND THE SMOKE CITY CREW IS BROKE. THE NAIL IS COLD IN YOUR POCKET. THE STREET HAS GONE QUIET, THE WAY IT DOES WHEN SOMEONE IS WATCHING.",
+      "NEXT: FRAYSER. TAKE THE ROAD EAST OUT OF SMOKEY CITY. TEX AND THE FRAYSER HOUNDS HOLD THE STRIP.", "" } },
     { "CHAPTER 2 CLEAR", "FRAYSER IS BACK", {
-      "FRAYSER HOUNDS ARE DONE. THE SIGNET FITS LIKE IT WAS CUT FOR YOU. THE STREETLIGHTS ON FRAYSER FLICKER ONCE, AND STAY ON.",
+      "TEX IS DONE AND THE HOUNDS ARE BROKE. THE SIGNET FITS LIKE IT WAS CUT FOR YOU. THE STREETLIGHTS ON FRAYSER FLICKER ONCE, AND STAY ON.",
       "NEXT: RALEIGH. THE BUS STOP IS AT THE SOUTH END OF FRAYSER. RIDE IT OUT TO RALEIGH.", "" } },
     { "CHAPTER 3 CLEAR", "RALEIGH IS BACK", {
-      "RALEIGH SYNDICATE IS DONE. THE COWBELL CHARM RINGS ONCE AND GOES SILENT. THE LOT IS JUST A LOT AGAIN.",
+      "COUNT IS DONE AND THE SYNDICATE IS BROKE. THE COWBELL CHARM RINGS ONCE AND GOES SILENT. THE SINGLE GOES BACK TO GRACE AT THE BUS STOP. HER SON'S VOICE, ONE LAST TIME.",
       "NEXT: HYDE PARK. RIDE THE BUS BACK TO FRAYSER, WALK WEST TO SMOKEY CITY, THEN TAKE THE ROAD WEST TO THE RIVER.", "" } },
     { "", "", { "", "", "" } },
 };
 static const StoryScene STY_END = { "EIGHT TAPES. THE CURSE WAS A LEGEND.", "THE EIGHTH PRESSING - END", {
-    "EIGHT TAPES LINED UP ON THE HOOD OF A CAR. YOU PLAY ONE. IT IS A 4-TRACK PUSHED INTO THE RED. A BORROWED 808. HORROR MOVIE SAMPLES OFF A VHS. D-RAY LAUGHING AT HIS OWN JOKE.",
-    "THIS IS HOW IT REALLY WENT. JUICY J AND DJ PAUL WERE DJS IN 1991 AND SAMPLED HALLOWEEN AND FRIDAY THE 13TH. CRUNCHY BLACK CAME OUT OF NORTH MEMPHIS IN 1995. TOMMY WRIGHT III WAS 15 WHEN HE CUT MEMPHIS MASSACRE IN ONE DAY. EVIL PIMP BUILT HORROR THEATRE WITH KRUCIFIX KLAN.",
-    "LIL GRIMM SAID IT PLAIN: IT WAS NEVER SATANISM, IT WAS SURVIVING THE STREETS. THE CURSE STARTED IN A 2017 4CHAN /X/ THREAD AND THE BLOCK KEPT IT, BECAUSE A CURSE SELLS DUBBED COPIES. THE CREWS ARE DONE. THE TAPES ARE YOURS. THE BLOCK IS YOURS." } };
+    "EIGHT TAPES ON THE HOOD OF THE REGAL. GRACE'S SON'S SONG. SIX RELICS. THE RIVER RUNNING LOW AND SLOW. D-RAY STEPS OUT OF THE DARK, ALIVE, A DUFFEL BAG ON HIS SHOULDER.",
+    "HE LAUGHS. \"IT WAS ALWAYS A STORY, COUSIN. I STARTED THE CURSE MYSELF. A CURSED TAPE COSTS DOUBLE. WHILE THE BLOCK WAS SCARED, I SOLD OUT EVERY DUB I EVER PRESSED. THE EIGHTH PRESSING WAS JUST A REPRESS.\"",
+    "THIS IS HOW IT REALLY WENT. DJ PAUL AND JUICY J WERE DJS IN 1991 AND SAMPLED HALLOWEEN AND FRIDAY THE 13TH. TOMMY WRIGHT III CUT MEMPHIS MASSACRE AT FIFTEEN. LIL GRIMM SAID IT PLAIN: IT WAS NEVER SATANISM, IT WAS SURVIVING THE STREETS. THE TAPES ARE JUST TAPE. SO WHAT WILL YOU DO WITH THEM?" } };
+static const StoryScene STY_BURN = { "THE TAPES BURN", "THE CURSE IS OVER", {
+    "YOU STACK THE EIGHT ON THE RIVERBANK. THEY CATCH QUICK. A 4-TRACK, A BORROWED 808, A BOY'S SONG, ALL OF IT GOING UP INTO THE DARK. D-RAY WATCHES THE DUFFEL BAG, NOT THE FIRE.",
+    "THE BLOCK WILL SAY YOU BROKE THE CURSE. LET THEM SAY IT. YOU KEEP THE SIX RELICS. D-RAY WILL HAVE TO SELL SOMETHING ELSE. THE STREET IS YOURS." } };
+static const StoryScene STY_KEEP = { "THE EIGHT ARE YOURS", "THE MYTH LIVES", {
+    "YOU PUT THE EIGHT BACK IN THE SIGIL CASE. GRACE'S SON'S SONG. THE TAPES THE BLOCK SAYS ARE SIGILS. D-RAY SHRUGS. THE BLOCK WILL COME FOR THEM, AND THE STORY WILL GROW A LITTLE EVERY TIME THEY ARE PLAYED.",
+    "YOU KNOW WHAT THEY ARE. THAT IS THE DIFFERENCE. YOU START SELLING DUBS ON JACKSON AVENUE. A CURSED TAPE COSTS DOUBLE. THE BLOCK IS YOURS." } };
 
 static int story_pages(int scene)
 {
-    return scene == STY_PROLOGUE ? 3 : scene == STY_CHAPTER ? 3 : scene == STY_CLEAR ? 2 : scene == STY_ENDING ? 3 : 0;
+    return scene == STY_PROLOGUE ? 3 : scene == STY_CHAPTER ? 3 : scene == STY_CLEAR ? 2 : scene == STY_ENDING ? 3 : scene == STY_CHOICE ? 2 : 0;
 }
 static const StoryScene *story_scene(int scene, int ch)
 {
     if (scene == STY_PROLOGUE) return &STY_PRO;
     if (scene == STY_ENDING) return &STY_END;
+    if (scene == STY_CHOICE) return ms_end_choice == 2 ? &STY_KEEP : &STY_BURN;
     if (ch < 0 || ch >= N_DIST) ch = 0;
     return scene == STY_CLEAR ? &STY_CLR[ch] : &STY_INTRO[ch];
 }
@@ -629,15 +654,27 @@ static void story_close(int scene, int ch)
     if (scene == STY_PROLOGUE) { ms_step = MS_SCENE; life_say("UNKNOWN: D-RAY DEAD. GET THE TAPES."); }
     else if (scene == STY_CHAPTER) { if (ch < 0 || ch >= N_DIST) ch = 0; ms_step = MS_KILL; life_say(CHAPTERS[ch].start_msg); }
     else if (scene == STY_CLEAR) { if (ch < 0 || ch >= N_DIST) ch = 0; life_say(CHAPTERS[ch].done_msg); }
-    else if (scene == STY_ENDING) life_say("THE CURSE WAS A LEGEND. THE BLOCK IS YOURS.");
+    else if (scene == STY_CHOICE) life_say(ms_end_choice == 2 ? "THE EIGHT ARE YOURS. A CURSED TAPE COSTS DOUBLE." : "THE TAPES BURNED. THE CURSE IS OVER.");
+    else if (scene == STY_ENDING) life_say("THE TAPES ARE JUST TAPE.");
     ms_msg_hold = 0;
 }
 
-/* A/START/TOUCH: next page (close on the last page). B: skip the whole card. Returns 1 while a card is up. */
+/* A/START/TOUCH: next page (close on the last page). B: skip the whole card. Returns 1 while a card is up.
+ * The ending card never skips past the choice: A on the last page burns the tapes, B keeps them. */
 int street_story_input(u32 kd)
 {
     if (ms_scene == STY_NONE) return 0;
     int n = story_pages(ms_scene);
+    if (ms_scene == STY_ENDING) {
+        if (kd & KEY_A) {
+            if (ms_page < n - 1) { ms_page++; sfx(SFX_UI); }
+            else { ms_end_choice = 1; ms_scene = STY_CHOICE; ms_page = 0; sfx(SFX_CROWD); game_save(); }
+        } else if (kd & KEY_B) {
+            if (ms_page < n - 1) { ms_page = n - 1; sfx(SFX_UI); }
+            else { ms_end_choice = 2; ms_scene = STY_CHOICE; ms_page = 0; sfx(SFX_CROWD); game_save(); }
+        }
+        return 1;
+    }
     if (kd & KEY_B) ms_page = n;
     else if (kd & (KEY_A | KEY_START | KEY_TOUCH)) ms_page++;
     if (ms_page >= n) {
@@ -667,7 +704,9 @@ void street_story_draw(u16 *fb)
     draw_text(fb, font_ui_bin, 226, 166, b, RGB15(22, 23, 28));
     fill_rect(fb, 0, 178, 256, 192, RGB15(3, 3, 7));
     fill_rect(fb, 0, 178, 256, 179, RGB15(29, 23, 7));
-    draw_text_fit(fb, font_ui_bin, 128, 182, ms_page + 1 < n ? "A: NEXT   B: SKIP" : "A: CLOSE   B: SKIP", RGB15(31, 28, 12), 240);
+    if (ms_scene == STY_ENDING && ms_page == n - 1) draw_text_fit(fb, font_ui_bin, 128, 182, "A: BURN THE TAPES   B: KEEP THEM", RGB15(31, 28, 12), 244);
+    else if (ms_scene == STY_CHOICE && ms_page == n - 1) draw_text_fit(fb, font_ui_bin, 128, 182, "A: CLOSE", RGB15(31, 28, 12), 240);
+    else draw_text_fit(fb, font_ui_bin, 128, 182, ms_page + 1 < n ? "A: NEXT   B: SKIP" : "A: CLOSE   B: SKIP", RGB15(31, 28, 12), 240);
 }
 
 static void mission_tick(void)
@@ -706,7 +745,7 @@ void street_objective_draw(u16 *fb)
     int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
     const ChapterDef *cd = &CHAPTERS[c];
     float tx = 0, tz = 0; int on_exit = 0, has = ms_target(&tx, &tz, &on_exit);
-    if (ms_complete) snprintf(b, sizeof b, "STORY COMPLETE: THE BLOCK IS YOURS");
+    if (ms_complete) snprintf(b, sizeof b, ms_end_choice == 1 ? "STORY COMPLETE: THE CURSE IS OVER" : ms_end_choice == 2 ? "STORY COMPLETE: THE MYTH IS YOURS" : "STORY COMPLETE: THE BLOCK IS YOURS");
     else if (ms_step == MS_SCENE) {
         if (cd->district == st_district) snprintf(b, sizeof b, "CH%d GO TO THE %s", c + 1, cd->spot);
         else snprintf(b, sizeof b, "CH%d TRAVEL TO %s", c + 1, cd->turf);
@@ -771,7 +810,7 @@ static void pickups(float px, float pz, int d, int on_foot)
             if (w == 1) { st_ammo[1] += 10; if (st_ammo[1] > WPN[1].ammo_max) st_ammo[1] = WPN[1].ammo_max; }
             if (w == 2) { st_ammo[2] += 30; if (st_ammo[2] > WPN[2].ammo_max) st_ammo[2] = WPN[2].ammo_max; }
             sfx(SFX_COIN);
-            life_say(w == 1 ? "SHOTGUN FOUND. PRESS X TO SWITCH." : "SMG FOUND. PRESS X TO SWITCH.");
+            life_say(w == 1 ? "SHOTGUN FOUND. PRESS L TO SWITCH." : "SMG FOUND. PRESS L TO SWITCH.");
         } else {
             st_ammo[0] += 12; if (st_ammo[0] > WPN[0].ammo_max) st_ammo[0] = WPN[0].ammo_max;
             if (st_have_mask & 2) { st_ammo[1] += 8; if (st_ammo[1] > WPN[1].ammo_max) st_ammo[1] = WPN[1].ammo_max; }
@@ -784,7 +823,7 @@ static void pickups(float px, float pz, int d, int on_foot)
 
 static void satchel_input(u32 kd)
 {
-    if (kd & (KEY_L | KEY_B | KEY_START)) { st_satchel = 0; sfx(SFX_UI); return; }
+    if (kd & (KEY_X | KEY_B | KEY_SELECT | KEY_START)) { st_satchel = 0; sfx(SFX_UI); return; }
     if (kd & KEY_LEFT) { st_tab = (st_tab + 2) % 3; st_sel = 0; sfx(SFX_UI); }
     if (kd & KEY_RIGHT) { st_tab = (st_tab + 1) % 3; st_sel = 0; sfx(SFX_UI); }
     int n = st_tab == 0 ? N_TAPES : st_tab == 1 ? N_RELICS : 0;
@@ -802,23 +841,90 @@ static void satchel_input(u32 kd)
     }
 }
 
+/* ---- shops, the dice crate and the MPD (the doors and the crate are in world.c) ------------------------- */
+void street_shop(int type)
+{
+    char b[72];
+    if (type == 0) {                      /* hot food: full health */
+        if (st_hp >= st_maxhp) { life_say("YOU ARE NOT HUNGRY."); sfx(SFX_BELL); return; }
+        if (money < 8) { life_say("A PLATE COSTS $8."); sfx(SFX_BELL); return; }
+        money -= 8; st_hp = st_maxhp; regen_t = 0;
+        life_say("HOT PLATE. HP FULL."); sfx(SFX_COIN); game_save();
+    } else if (type == 1) {               /* barber: the next look and a little health */
+        if (money < 15) { life_say("A FADE COSTS $15."); sfx(SFX_BELL); return; }
+        money -= 15; st_style = (st_style + 1) % 3;
+        if (st_hp < st_maxhp) { st_hp += 25; if (st_hp > st_maxhp) st_hp = st_maxhp; }
+        life_say("FRESH FADE. NEW LOOK."); sfx(SFX_COIN); game_save();
+    } else if (type == 2) {               /* pawn and gold: ammo for every gun owned */
+        int need = 0;
+        for (int w = 0; w < N_WEAP; w++) if ((st_have_mask & (1 << w)) && st_ammo[w] < WPN[w].ammo_max) need = 1;
+        if (!need) { life_say("AMMO IS FULL."); sfx(SFX_BELL); return; }
+        if (money < 20) { life_say("AN AMMO BOX COSTS $20."); sfx(SFX_BELL); return; }
+        money -= 20;
+        st_ammo[0] = WPN[0].ammo_max;
+        if (st_have_mask & 2) st_ammo[1] = WPN[1].ammo_max;
+        if (st_have_mask & 4) st_ammo[2] = WPN[2].ammo_max;
+        life_say("AMMO RESTOCKED."); sfx(SFX_COIN); game_save();
+    } else {                              /* tape shop: press a $15 dub and sell it on the block */
+        if (money < 15) { life_say("A DUB COSTS $15."); sfx(SFX_BELL); return; }
+        money -= 15;
+        int r = srnd(46);
+        money += r;
+        if (r >= 30) { snprintf(b, sizeof b, "SOLD YOUR DUB: $%d. PROFIT.", r); sfx(SFX_COIN); }
+        else if (r >= 15) { snprintf(b, sizeof b, "SOLD YOUR DUB: $%d. BROKE EVEN.", r); sfx(SFX_UI); }
+        else { snprintf(b, sizeof b, "SOLD YOUR DUB: $%d. THE BLOCK WINS.", r); sfx(SFX_BELL); }
+        life_say(b); game_save();
+    }
+}
+
+/* the dice crate by Dee-Dee in Smokey City: five a point, two bones. 7 or 11 pays $12, doubles pay $20. */
+void street_dice(void)
+{
+    char b[64];
+    if (money < 5) { life_say("FIVE A POINT. COME BACK WITH $5."); sfx(SFX_BELL); return; }
+    money -= 5;
+    int a = 1 + srnd(6), c = 1 + srnd(6), s = a + c;
+    int win = a == c ? 20 : (s == 7 || s == 11) ? 12 : 0;
+    if (win) {
+        money += win;
+        if (st_dice_wins < 255) st_dice_wins++;
+        snprintf(b, sizeof b, "ROLLED %d. YOU WIN $%d.", s, win); sfx(SFX_COIN);
+    } else { snprintf(b, sizeof b, "ROLLED %d. THE CRATE WINS.", s); sfx(SFX_BELL); }
+    life_say(b); game_save();
+}
+
+/* the MPD patrol car stops you when the heat is up: two or more stars costs $25 and the heat is off. */
+int street_cop_stop(void)
+{
+    if (st_heat < 2) return 0;
+    st_heat = 0; st_heat_cd = 1500;
+    if (money >= 25) { money -= 25; life_say("MPD RAN YOUR NAME. $25 FINE. HEAT OFF."); }
+    else { life_say("MPD TOLD YOU TO MOVE ALONG. HEAT OFF."); }
+    sfx(SFX_BELL); game_save();
+    return 1;
+}
+int street_state_dice_wins(void) { return st_dice_wins; }
+int street_heat(void) { return st_heat; }
+
+static void cycle_weapon(void)
+{
+    for (int k = 1; k <= N_WEAP; k++) {
+        int w = (st_weapon + k) % N_WEAP;
+        if (st_have_mask & (1 << w)) { st_weapon = w; sfx(SFX_UI); return; }
+    }
+}
+
 void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int can_act, int in_car,
                    int (*blocked)(float, float))
 {
-    (void)kh;
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz; st_pyaw = *pyaw;
     if (st_satchel) { satchel_input(kd); return; }
     if (!ms_started) { ms_started = 1; ms_scene = STY_PROLOGUE; ms_scene_ch = 0; ms_page = 0; }   /* the story card opens on the first frame */
     if (can_act && !in_car) {
-        if (kd & KEY_L) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
-        if (kd & KEY_X) {
-            for (int k = 1; k <= N_WEAP; k++) {
-                int w = (st_weapon + k) % N_WEAP;
-                if (st_have_mask & (1 << w)) { st_weapon = w; sfx(SFX_UI); break; }
-            }
-        }
-        if ((kd & KEY_Y) && shoot_cd <= 0) street_fire(*px, *pz, *pyaw, d);
+        if (kd & (KEY_X | KEY_SELECT)) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
+        if (kd & KEY_L) cycle_weapon();                       /* L: change weapon, GTA style */
+        if (((kh & KEY_R) || (kd & KEY_Y)) && shoot_cd <= 0) street_fire(*px, *pz, *pyaw, d);   /* R: fire (hold for auto) */
     }
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
@@ -1138,18 +1244,20 @@ static void satchel_lore(u16 *fb)
 {
     int y = 44;
     st_wrap(fb, 10, &y, 236,
-            "JULY 2017. AN ANON ON 4CHAN /X/ SAID EIGHT 1990S MEMPHIS TAPES WERE CURSED: MURDER "
-            "VICTIMS' SOULS TRAPPED IN THE TAPE. LISTENING CAUSES DREAD AND HALLUCINATIONS.",
-            RGB15(31, 28, 12), 10, 172);
+            "NORTH MEMPHIS, 1997. THE BLOCK SAYS EIGHT MEMPHIS RAP TAPES ARE SIGILS: MURDER "
+            "VICTIMS' SOULS TRAPPED IN TAPE. A CURSED TAPE SELLS FOR DOUBLE.",
+            RGB15(31, 28, 12), 10, 150);
     y += 2;
     st_wrap(fb, 10, &y, 236,
             "TRUTH: CHEAP 4-TRACKS, WORN CASSETTES AND A TR-808. HORRORCORE IMAGERY WAS REBELLION "
             "AND A METAPHOR FOR POVERTY AND VIOLENCE. THE CURSE IS A STORY.",
-            RGB15(24, 25, 31), 10, 172);
+            RGB15(24, 25, 31), 10, 150);
     y += 2;
     st_wrap(fb, 10, &y, 236,
             "TURF: SMOKE CITY CREW. FRAYSER HOUNDS. RALEIGH SYNDICATE. HYDE PARK KINGS.",
-            RGB15(31, 14, 20), 10, 172);
+            RGB15(31, 14, 20), 10, 150);
+    char b[32]; snprintf(b, sizeof b, "DICE WINS: %d", st_dice_wins);
+    draw_text(fb, font_ui_bin, 10, 165, b, RGB15(31, 26, 8));
 }
 
 void street_satchel_draw(u16 *fb)
@@ -1176,5 +1284,5 @@ void street_satchel_draw(u16 *fb)
     if (st_tab == 0) satchel_tapes(fb);
     else if (st_tab == 1) satchel_relics(fb);
     else satchel_lore(fb);
-    draw_text_fit(fb, font_ui_bin, 128, 180, "L/B:CLOSE L/R:TAB UP/DOWN:PICK A:EQUIP", RGB15(20, 21, 27), 240);
+    draw_text_fit(fb, font_ui_bin, 128, 180, "X/B:CLOSE LEFT/RIGHT:TAB UP/DOWN:PICK A:EQUIP", RGB15(20, 21, 27), 244);
 }

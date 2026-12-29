@@ -100,3 +100,9 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 72_sas_white_sentry_zoom.png: 5x zoom crop of screen 70 to read the white face, bush hat, olive tunic and webbing.
 - 73_zanla_zipra_fighters_zoom.png: 3x zoom crop of screen 71 to read the dark faces, bush hats/caps and olive/light-khaki/brown-khaki uniforms.
 - 74_shipping_lz_sentry.png: shipping ROM at the landing zone: C Squadron sentry in olive kit with pale face and the HUD/objective, captured before the final darkening of the enemy face wrap (SAS palette unchanged).
+
+## Added with WP-7.206 (reference deep dive visual pass)
+
+- 75_world_new_look_objective.png: shipping ROM in play after the tutorial: warm sky with flat clouds, grass/earth ground with a worn earth track, dense trees, bushes and rocks, compact wrapped OBJECTIVE card ("REACH THE OVERLOOK ABOVE / THE CAMP") with progress pips, gold/white COMMAND subtitle band at the bottom of the 3D view, and a clean bottom HUD with the starburst FIRE icon and single reserve-ammo number.
+- 76_field_note_compact.png: shipping ROM at the mission-1 spawn: compact FIELD NOTE 2/2 card with two instruction lines, COMMAND subtitle, landing-zone truck/crates/sandbag staging, and the bottom HUD with no radio box over the controls.
+- 77_fireball_test.png: temporary test ROM (short-hold charge at the spawn, later objective moved off the spawn; not shipped data): the new translucent orange fireball billboard fading after a blast, replacing the old yellow box slabs.

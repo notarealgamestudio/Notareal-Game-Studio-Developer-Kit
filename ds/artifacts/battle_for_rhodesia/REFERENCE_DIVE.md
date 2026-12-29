@@ -343,3 +343,51 @@ Owner reminder: C Squadron SAS was an all-white squadron; the Mozambique (ZANLA)
 - **ROM and tests:** campaign ROM 1,407,600 B, md5 `209d8c1289454a8083547bee44645416`, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Screens 70-74.
 - **Not verified:** real RG DS Plus hardware, a full playthrough, and the other 14 missions (untouched).
 
+## 14. WP-7.206 deep dive on the inspiration ROMs and the visual upgrade pass (2026-12-29)
+
+Owner: "doing a deep dive on the inspiration ROMs I want you to find ways to make battle for Rhodesia look more like a real game."
+
+### Method and sources
+
+- Both inspiration ROMs were loaded again in headless DeSmuME from the owner's Google Drive copies: **C.O.R.E.** (`CREEHG`) and **Call of Duty: Modern Warfare 3 - Defiance** (`B5BE52`). All reference captures stayed in `/tmp`; no reference ROM data and no commercial screenshots are stored in this repository.
+- **CoD Defiance:** stored captures re-read for the play field and HUD (snowy valley with pines, rocks, bridge, house, squadmates and distance haze; small top-left chapter card and amber "New Objective" strip on the top screen; bottom screen dark translucent panels, large icon touch buttons, compass strip over a red-grid radar, ammo top-right, very little text, whites/greens/yellow accents).
+- **C.O.R.E.:** boot and menu frames captured again (green CRT/metal frame style). The emulator button script did not get past the menu into gameplay this pass, so C.O.R.E. play-field comparison relies on the earlier dive notes in this file, not on new gameplay captures.
+- **Our ROM:** captured at the same beats (boot, title, loading, four intro shots, spawn, walking, firing, combat);
+  the first pass showed the visual gaps below with exact frames.
+
+### What makes the references read as "a real DS game"
+
+1. **One coherent ground material at natural scale.** Grass and earth tiles are muted, fine-grained and tileable; no single flat rectangle of another colour sits in the field.
+2. **Distance atmosphere.** Haze fades the mid ground and hills into the sky colour, the sky is one warm tone with soft clouds, and the far terrain never pops against it.
+3. **Restrained UI.** Small chapter/objective cards in a corner, subtitles in a dark band, and a persistent bottom HUD whose panels stay dark and let a few bright accents (selected weapon, active button, objective pips) draw the eye.
+4. **Readable, modest combat effects.** Muzzle flashes are small stars at the weapon, tracers are thin short streaks, and a blast is a soft translucent fireball, never a screen-filling slab.
+5. **Big clear touch targets** with simple icons; icons read at a glance and the HUD never covers them with messages.
+6. **Dressed first view.** The spawn view has foreground framing (vehicles, crates, bushes, rocks) and mid-ground silhouettes (trees, huts, towers) so it looks like a place, not an empty tile plane.
+
+### Gaps found in our ROM before this pass
+
+- **Ground tiles:** the base was a cracked red-orange clay tile repeated everywhere, and the random 25 % grass tiles appeared as isolated flat bright-green rectangles; scatter was sparse (40 tufts + 12 shrubs + 6 rocks out of 256 picks) and was allowed on road slabs.
+- **Fog:** the density table was inverted (full fog at 36 m, clear beyond), so there was no real distance haze.
+- **Top cards:** the FIELD NOTE / OBJECTIVE cards covered about a quarter of the 3D view at 1.0 scale; small lines were drawn at 0.5 scale from the 2x font atlas and lost glyph strokes ("TAP" read as "TFF", "COMMAND" as "C0MM=ND").
+- **Radio and banner overlays:** the COMMAND radio box was drawn on the bottom screen over FIRE / KNIFE / the bottom bar and the HUD slice redraw froze while it was up; the weapon banner was drawn across the compass/radar top.
+- **HUD:** the FIRE button icon was a green cartridge that read as a bottle and was similar to the AIM reticle; a stale line of intro text ("OP NEUTRON THE LONG WALK") remained visible between the weapon row and the buttons because the HUD slice flush stopped at row 36 while the next zone started at row 41; panel frames were bright olive and busy.
+- **Effects:** a grenade/charge blast was two large opaque qboxes (giant yellow/white slabs in combat captures); the player muzzle flash was a 29 px opaque orange plus floating above the barrel; tracer streaks were wide pale wedges passing the camera; enemy muzzle flashes were oversized.
+- **Textures:** `t3.jpg` (earth) was cracked red-orange clay and `t4.jpg` (grass) was flat yellow-olive noise.
+- **Mission 1 first view:** the landing zone was almost empty apart from two sentries and a watchtower.
+
+### Changes built
+
+- **Sky, haze and light (`ds/engine/world3d/source/main.c`, `ds/kit/nrrhodesia.js`):** fog is now a forward ramp: shift 7, offset 52, density `fi * 127 / 21` capped at 127 (haze starts at 26 m and thickens toward the hills in 4 m steps); fog colour is the sky colour plus a little warm lift (r+3, g+2, b+4); clouds are flatter and warm-tinted (30,27,23 / 24,22,20); mission 1 sky is a warm late-afternoon tone `rgb(198, 154, 110)`.
+- **Ground (`main.c`):** pass 0 is worn earth and pass 1 is grass (independent of the mission ground colour when the art pack has 5+ textures). Tiles are grass by default; earth is worn 4 m either side of the track with a ragged 7 m edge, so no isolated flat tiles appear. Scatter density is up (52 tufts, 18 shrubs, 8 rocks out of 256) and the array/cap grew to 560/520; scatter is kept off the track dirt and off every authored ground slab (any box with y1 > 0.03) as well as buildings and water. Ground palette tints were tuned toward the new textures.
+- **Top-screen text and cards (`main.c`):** all top text is drawn at 0.8 scale from the 2x font atlas (the smallest scale that keeps every glyph stroke: 10 texels over 8 px still samples every column) with glyph x snapped to whole pixels, and wrapped at word breaks (`top_wrap`). FIELD NOTE cards are now three compact lines (tag + two instructions: "HOLD + UP TO WALK / TAP TO GO ON", "LOOK: STYLUS / R STICK / FIRE: L / R BUTTON"); OBJECTIVE cards show the tag with progress pips and one or two wrapped lines; card body alpha is 18. Intro letterbox captions wrap to two centred lines instead of shrinking below legibility.
+- **Subtitles instead of overlays (`main.c`):** the bottom-screen radio box and the weapon banner over the radar are gone. A new `top_subtitle()` draws a translucent band at the bottom of the 3D view with the speaker prefix in gold and the line in white (wrapped to two lines, e.g. "COMMAND: SUNRAY, MARK THE CAMP AND REPORT."). Radio and banner no longer force full HUD redraws, so the HUD slices keep animating (compass, radar, grenade warning) while a line is up.
+- **Bottom HUD (`main.c`):** FIRE icon redrawn as a muzzle-flash starburst (long rays, hot core, diagonal sparks) inside the button ring, distinct from the AIM crosshair; reserve ammo shown as a single number under the ammo pipe; HUD palette toned down (metal 12,14,11; dark metal 7,8,7; panel 3,4,4; grid 2,4,3); HUD slice 1 now repaints and flushes rows 19-41 (and slice 6 repaints to row 192), removing the stale intro text band.
+- **Combat effects (`main.c`):** blast qboxes are replaced by a three-layer camera-facing triangle-fan billboard (dark smoke outer, orange mid, yellow-white core) with `POLY_ALPHA` fade over 30 frames; the visual radius is capped (0.42 x blast radius, max 2.2 m) and clamped to 0.55 x camera distance so the fireball never wraps around the camera; the player muzzle flash is a small three-quad star at the barrel tip; tracer streaks are 4x thinner, shorter, clipped to start at least 0.8 m from the camera and their muzzle bloom is halved; enemy muzzle flash radii are 0.15 / 0.065.
+- **Ground textures (`source_art/t3.jpg`, `t4.jpg` rebuilt procedurally, then `ds/tools/build_rhodesia_art.py`):** earth is a muted dry soil (base 114,88,62) with seamless cloud noise, pebbles and dry-grass flecks; grass is dry bush grass (base 86,96,54) with layered noise, thousands of short wrapped blades and straw clumps; both tile seamlessly and were checked on a 3x3 sheet.
+- **Mission 1 set dressing (`ds/kit/nrrhodesia.js`):** the LZ beside the spawn now has a parked truck, four ammo crates and a sandbag post, plus 27 more bushes, 6 rocks and 8 trees along the track and off-road (props stay under 170 and the spawn path stays clear).
+
+### Seen in headless DeSmuME (256x384 captures, not shipped)
+
+- **Shipping ROM:** title, loading card and intro are unchanged in flow; intro captions now read cleanly ("OP NEUTRON // THE LONG WALK" on one top line; "CHIMOIO, MOZAMBIQUE - MARCH 1979" and "SUNRAY, MARK THE CAMP AND REPORT" wrapped). Play at spawn: warm sky with soft clouds, mixed grass/earth ground with an earth track, dense trees, bushes, rocks and the new LZ staging (truck, crates, sandbags, sentries); compact FIELD NOTE 1/2 and 2/2 cards and the wrapped OBJECTIVE card ("REACH THE OVERLOOK ABOVE / THE CAMP") are readable; the COMMAND subtitle sits in its own band at the bottom of the 3D view; the bottom HUD has no ghost text, a starburst FIRE icon, a clean ammo/reserve readout and no overlay on the controls. Firing works (ammo 60 -> 52) and the muzzle flash is a small star on the barrel. In a 2400-frame combat run advancing to the camp, enemies fire with small muzzle flashes, CONTACT lines wrap cleanly and no giant tracer wedge or blast slab appears. Screens `75_world_new_look_objective.png`, `76_field_note_compact.png`.
+- **Temporary test ROM (not shipped):** mission 1 objective replaced by a short-hold charge at the spawn so the blast path runs immediately. The explosion is now a small translucent orange fireball in front of the camera that grows and fades over about 30 game frames instead of yellow slabs; screen `77_fireball_test.png`.
+- **Limits:** headless DeSmuME only (not RG DS Plus hardware, handheld or sound); C.O.R.E. gameplay was not re-captured this pass; the enemy grenade explosion was not caught in the shipping-ROM combat run, so the blast visual is verified through the test ROM charge, which calls the same `rhod_blast` and billboard code.

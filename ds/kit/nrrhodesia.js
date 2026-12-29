@@ -157,16 +157,24 @@
         wall(a, -8.5, 3.4, -4.0, 3.8, 1.1, C.sand); wall(a, 4.0, 3.8, 8.5, 3.4, 1.1, C.sand);   // sandbag posts inside the gate
         wall(a, -7.5, 8.6, -3.0, 9.0, 1.0, C.rock); wall(a, 3.0, 9.0, 7.5, 8.6, 1.0, C.rock);     // low stone wall at the overlook
         // scrub, acacia trees and granite outside the walls
-        for (const [x, z] of [[6, 36], [-6, 30], [14, 24], [-13, 19], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
-        for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8]]) rock(a, x, z, s);
-        for (const [x, z, s] of [[-10, 34, 1.15], [11, 31, 1.05], [17, 20, 1.2], [-19, 26, 1.1], [-29, 34, 1.3], [29, 29, 1.2], [36, 17, 1.15], [-35, 19, 1.25], [39, -2, 1.2], [-39, -3, 1.2], [26, 37, 1.1], [-22, 38, 1.1], [-41, 30, 1.25], [41, 26, 1.2], [-6.5, 27, 1.12], [7.2, 23, 1.06], [-13, 20, 1.2], [13.5, 15, 1.12]]) tree(a, x, z, s);
+        for (const [x, z] of [[6, 36], [-6, 30], [14, 24], [-13, 19], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8],
+            [-5, 34], [-9, 31], [-4.5, 28], [5, 30], [8.5, 33], [9.5, 17], [-9, 14], [15, 12], [-17, 12], [20, 8], [-22, 10], [18, 30], [-20, 33], [10, 37], [-12, 39],
+            [4.2, 21], [-4.2, 19], [-2.9, 29], [2.8, 33], [-26, 30], [24, 33], [-15, 26], [15, 23], [-31, 24], [31, 28], [-30, 14], [28, 17], [-18, 36], [20, 37], [-9, 9], [7, 7]]) bush(a, x, z);
+        for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8],
+            [-11, 19, 0.95], [12, 9, 0.9], [-7.4, 32, 0.8], [9.4, 27, 0.8], [22, 36, 1.4], [-24, 11, 1.1]]) rock(a, x, z, s);
+        for (const [x, z, s] of [[-10, 34, 1.15], [11, 31, 1.05], [17, 20, 1.2], [-19, 26, 1.1], [-29, 34, 1.3], [29, 29, 1.2], [36, 17, 1.15], [-35, 19, 1.25], [39, -2, 1.2], [-39, -3, 1.2], [26, 37, 1.1], [-22, 38, 1.1], [-41, 30, 1.25], [41, 26, 1.2], [-6.5, 27, 1.12], [7.2, 23, 1.06], [-13, 20, 1.2], [13.5, 15, 1.12],
+            [-16, 29, 1.2], [12, 35, 1.05], [-16, 36, 1.25], [18, 36, 1.1], [4.8, 27, 1.0], [-4.9, 22, 1.05], [26, 24, 1.2], [-30, 26, 1.1]]) tree(a, x, z, s);
+        // C Squadron landing zone beside the start: truck, ammo crates and a sandbag post, so the first view has framing
+        truck(a, -8.5, 37.5, true);
+        for (const [x, z, h] of [[-5.8, 38.6, 0.8], [-5.2, 40.6, 0.5], [6.2, 41.2, 0.9], [6.9, 39.4, 0.5]]) a.push(cbox(x, z, 1.4, 1.4, 0, h, C.crate));
+        wall(a, 4.0, 39.6, 7.4, 39.2, 0.9, C.sand);
         // outside sentries, then the camp guard: gate pair, yard patrols, store door, tower marksman, commander in the store
         ents.push(E(0, 0, 15), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));   // sentries start outside the 21 m sight range of the LZ spawn
         ents.push(E(0, 9, -7), E(0, -16, -8), E(1, 18, -8), E(0, 0, -12.6), E(0, 15, 1), E(2, 13, 0));
         ents.push(E(0, -10, -16), E(0, 21, -23), E(1, -20, -27), E(3, -9.5, -16.6));
         ents.push(ent(5, 4, 20), ent(6, -4, 17), ent(5, 11.6, -9.8), ent(6, -20, -17));
         objs.push(obj(0, 0, 9.5, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(1, -10, -15.6, 4, 'PLANT CHARGE ON THE STORE HUT', 25, 22), obj(3, 0, -13, 26, 'ELIMINATE THE CAMP GUARDS'), obj(4, 0, 40, 5, 'EXFIL TO THE LANDING ZONE'));
-        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: false, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 40, yaw: 0 }, ex: { x: 0, z: 40 }, brief: 'Walk deep into Mozambique. Reach the overlook, blow the camp store hut, clear the guards and get back to the LZ.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
+        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: false, sky: rgb(198, 154, 110), ground: rgb(150, 130, 92), spawn: { x: 0, z: 40, yaw: 0 }, ex: { x: 0, z: 40 }, brief: 'Walk deep into Mozambique. Reach the overlook, blow the camp store hut, clear the guards and get back to the LZ.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
     }
 
     function mShovel() {

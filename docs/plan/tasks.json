@@ -4891,10 +4891,10 @@
     "ds"
    ],
    "symptom": "Owner asked for a deep dive on the inspiration ROMs to find ways to make Battle for Rhodesia look more like a real game.",
-   "status": "doing",
+   "status": "done",
    "owner": "freebuff",
    "updated": "2026-12-29",
-   "notes": "Claimed. Deep dive both inspiration ROMs in headless DeSmuME (fresh screenshots top and bottom, menus, cutscenes, play), capture the current campaign ROM at the same beats, write the comparison and prioritized visual gaps in REFERENCE_DIVE.md, then build the top visual upgrades into the world3d engine and campaign art, rebuild and verify.",
+   "notes": "Owner: \"doing a deep dive on the inspiration ROMs I want you to find ways to make battle for Rhodesia look more like a real game\". Done. Re-checked C.O.R.E. (CREEHG) and CoD MW3: Defiance (B5BE52) in headless DeSmuME and compared stored CoD play/HUD captures with fresh captures of our ROM; reference captures kept in /tmp only. Wrote section 14 of ds/artifacts/battle_for_rhodesia/REFERENCE_DIVE.md (what reads as a real DS game, gaps found, changes built, evidence, limits). Built the visual pass: forward fog/haze (shift 7, offset 52, warm sky lift), warm sky and flat warm clouds, mission 1 sky rgb(198,154,110), grass/earth ground classification with worn earth track and ragged edge, denser scatter kept off ground slabs, regenerated seamless muted t3 earth and t4 grass textures and rebuilt the art pack, compact 0.8-scale wrapped top cards and intro captions, new top-screen subtitle band replacing the bottom radio box and radar banner (HUD slices keep animating), redrawn FIRE starburst icon, toned HUD palette, HUD slice flush fix for the stale intro text band, blast rendered as a fading 3-layer camera-facing fireball billboard, small player muzzle-flash star, thinner/shorter tracers with smaller bloom and smaller enemy flashes, and LZ staging plus more bushes/rocks/trees in mission 1. Verified in headless DeSmuME: shipping ROM intro/play/combat captures and a temporary charge test ROM showed the new fireball. ROM 1,437,296 B md5 3dc670796237d14627a98444298dc574 both copies, NRVerify true; editor/studio.html and launcher.cjs rebuilt, zip refreshed; docs, README, screens and knowledge updated.",
    "done_when": "Deep dive notes with fresh captures of both ROMs and our ROM in REFERENCE_DIVE.md; visual upgrades built, seen in headless DeSmuME and tested; docs, knowledge, editor/launcher and zip refreshed.",
    "suggest": "freebuff",
    "depends": [

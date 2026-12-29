@@ -343,3 +343,130 @@ Owner reminder: C Squadron SAS was an all-white squadron; the Mozambique (ZANLA)
 - **ROM and tests:** campaign ROM 1,407,600 B, md5 `209d8c1289454a8083547bee44645416`, both copies equal, NRVerify true. Tests: rhodesia 43, build_stamp 14, kit 50, world3d 71, tasks 36, knowledge 41. Screens 70-74.
 - **Not verified:** real RG DS Plus hardware, a full playthrough, and the other 14 missions (untouched).
 
+## 14. WP-7.206 deep dive on the inspiration ROMs and the visual upgrade pass (2026-12-29)
+
+Owner: "doing a deep dive on the inspiration ROMs I want you to find ways to make battle for Rhodesia look more like a real game."
+
+### Method and sources
+
+- Both inspiration ROMs were loaded again in headless DeSmuME from the owner's Google Drive copies: **C.O.R.E.** (`CREEHG`) and **Call of Duty: Modern Warfare 3 - Defiance** (`B5BE52`). All reference captures stayed in `/tmp`; no reference ROM data and no commercial screenshots are stored in this repository.
+- **CoD Defiance:** stored captures re-read for the play field and HUD (snowy valley with pines, rocks, bridge, house, squadmates and distance haze; small top-left chapter card and amber "New Objective" strip on the top screen; bottom screen dark translucent panels, large icon touch buttons, compass strip over a red-grid radar, ammo top-right, very little text, whites/greens/yellow accents).
+- **C.O.R.E.:** boot and menu frames captured again (green CRT/metal frame style). The emulator button script did not get past the menu into gameplay this pass, so C.O.R.E. play-field comparison relies on the earlier dive notes in this file, not on new gameplay captures.
+- **Our ROM:** captured at the same beats (boot, title, loading, four intro shots, spawn, walking, firing, combat);
+  the first pass showed the visual gaps below with exact frames.
+
+### What makes the references read as "a real DS game"
+
+1. **One coherent ground material at natural scale.** Grass and earth tiles are muted, fine-grained and tileable; no single flat rectangle of another colour sits in the field.
+2. **Distance atmosphere.** Haze fades the mid ground and hills into the sky colour, the sky is one warm tone with soft clouds, and the far terrain never pops against it.
+3. **Restrained UI.** Small chapter/objective cards in a corner, subtitles in a dark band, and a persistent bottom HUD whose panels stay dark and let a few bright accents (selected weapon, active button, objective pips) draw the eye.
+4. **Readable, modest combat effects.** Muzzle flashes are small stars at the weapon, tracers are thin short streaks, and a blast is a soft translucent fireball, never a screen-filling slab.
+5. **Big clear touch targets** with simple icons; icons read at a glance and the HUD never covers them with messages.
+6. **Dressed first view.** The spawn view has foreground framing (vehicles, crates, bushes, rocks) and mid-ground silhouettes (trees, huts, towers) so it looks like a place, not an empty tile plane.
+
+### Gaps found in our ROM before this pass
+
+- **Ground tiles:** the base was a cracked red-orange clay tile repeated everywhere, and the random 25 % grass tiles appeared as isolated flat bright-green rectangles; scatter was sparse (40 tufts + 12 shrubs + 6 rocks out of 256 picks) and was allowed on road slabs.
+- **Fog:** the density table was inverted (full fog at 36 m, clear beyond), so there was no real distance haze.
+- **Top cards:** the FIELD NOTE / OBJECTIVE cards covered about a quarter of the 3D view at 1.0 scale; small lines were drawn at 0.5 scale from the 2x font atlas and lost glyph strokes ("TAP" read as "TFF", "COMMAND" as "C0MM=ND").
+- **Radio and banner overlays:** the COMMAND radio box was drawn on the bottom screen over FIRE / KNIFE / the bottom bar and the HUD slice redraw froze while it was up; the weapon banner was drawn across the compass/radar top.
+- **HUD:** the FIRE button icon was a green cartridge that read as a bottle and was similar to the AIM reticle; a stale line of intro text ("OP NEUTRON THE LONG WALK") remained visible between the weapon row and the buttons because the HUD slice flush stopped at row 36 while the next zone started at row 41; panel frames were bright olive and busy.
+- **Effects:** a grenade/charge blast was two large opaque qboxes (giant yellow/white slabs in combat captures); the player muzzle flash was a 29 px opaque orange plus floating above the barrel; tracer streaks were wide pale wedges passing the camera; enemy muzzle flashes were oversized.
+- **Textures:** `t3.jpg` (earth) was cracked red-orange clay and `t4.jpg` (grass) was flat yellow-olive noise.
+- **Mission 1 first view:** the landing zone was almost empty apart from two sentries and a watchtower.
+
+### Changes built
+
+- **Sky, haze and light (`ds/engine/world3d/source/main.c`, `ds/kit/nrrhodesia.js`):** fog is now a forward ramp: shift 7, offset 52, density `fi * 127 / 21` capped at 127 (haze starts at 26 m and thickens toward the hills in 4 m steps); fog colour is the sky colour plus a little warm lift (r+3, g+2, b+4); clouds are flatter and warm-tinted (30,27,23 / 24,22,20); mission 1 sky is a warm late-afternoon tone `rgb(198, 154, 110)`.
+- **Ground (`main.c`):** pass 0 is worn earth and pass 1 is grass (independent of the mission ground colour when the art pack has 5+ textures). Tiles are grass by default; earth is worn 4 m either side of the track with a ragged 7 m edge, so no isolated flat tiles appear. Scatter density is up (52 tufts, 18 shrubs, 8 rocks out of 256) and the array/cap grew to 560/520; scatter is kept off the track dirt and off every authored ground slab (any box with y1 > 0.03) as well as buildings and water. Ground palette tints were tuned toward the new textures.
+- **Top-screen text and cards (`main.c`):** all top text is drawn at 0.8 scale from the 2x font atlas (the smallest scale that keeps every glyph stroke: 10 texels over 8 px still samples every column) with glyph x snapped to whole pixels, and wrapped at word breaks (`top_wrap`). FIELD NOTE cards are now three compact lines (tag + two instructions: "HOLD + UP TO WALK / TAP TO GO ON", "LOOK: STYLUS / R STICK / FIRE: L / R BUTTON"); OBJECTIVE cards show the tag with progress pips and one or two wrapped lines; card body alpha is 18. Intro letterbox captions wrap to two centred lines instead of shrinking below legibility.
+- **Subtitles instead of overlays (`main.c`):** the bottom-screen radio box and the weapon banner over the radar are gone. A new `top_subtitle()` draws a translucent band at the bottom of the 3D view with the speaker prefix in gold and the line in white (wrapped to two lines, e.g. "COMMAND: SUNRAY, MARK THE CAMP AND REPORT."). Radio and banner no longer force full HUD redraws, so the HUD slices keep animating (compass, radar, grenade warning) while a line is up.
+- **Bottom HUD (`main.c`):** FIRE icon redrawn as a muzzle-flash starburst (long rays, hot core, diagonal sparks) inside the button ring, distinct from the AIM crosshair; reserve ammo shown as a single number under the ammo pipe; HUD palette toned down (metal 12,14,11; dark metal 7,8,7; panel 3,4,4; grid 2,4,3); HUD slice 1 now repaints and flushes rows 19-41 (and slice 6 repaints to row 192), removing the stale intro text band.
+- **Combat effects (`main.c`):** blast qboxes are replaced by a three-layer camera-facing triangle-fan billboard (dark smoke outer, orange mid, yellow-white core) with `POLY_ALPHA` fade over 30 frames; the visual radius is capped (0.42 x blast radius, max 2.2 m) and clamped to 0.55 x camera distance so the fireball never wraps around the camera; the player muzzle flash is a small three-quad star at the barrel tip; tracer streaks are 4x thinner, shorter, clipped to start at least 0.8 m from the camera and their muzzle bloom is halved; enemy muzzle flash radii are 0.15 / 0.065.
+- **Ground textures (`source_art/t3.jpg`, `t4.jpg` rebuilt procedurally, then `ds/tools/build_rhodesia_art.py`):** earth is a muted dry soil (base 114,88,62) with seamless cloud noise, pebbles and dry-grass flecks; grass is dry bush grass (base 86,96,54) with layered noise, thousands of short wrapped blades and straw clumps; both tile seamlessly and were checked on a 3x3 sheet.
+- **Mission 1 set dressing (`ds/kit/nrrhodesia.js`):** the LZ beside the spawn now has a parked truck, four ammo crates and a sandbag post, plus 27 more bushes, 6 rocks and 8 trees along the track and off-road (props stay under 170 and the spawn path stays clear).
+
+### Seen in headless DeSmuME (256x384 captures, not shipped)
+
+- **Shipping ROM:** title, loading card and intro are unchanged in flow; intro captions now read cleanly ("OP NEUTRON // THE LONG WALK" on one top line; "CHIMOIO, MOZAMBIQUE - MARCH 1979" and "SUNRAY, MARK THE CAMP AND REPORT" wrapped). Play at spawn: warm sky with soft clouds, mixed grass/earth ground with an earth track, dense trees, bushes, rocks and the new LZ staging (truck, crates, sandbags, sentries); compact FIELD NOTE 1/2 and 2/2 cards and the wrapped OBJECTIVE card ("REACH THE OVERLOOK ABOVE / THE CAMP") are readable; the COMMAND subtitle sits in its own band at the bottom of the 3D view; the bottom HUD has no ghost text, a starburst FIRE icon, a clean ammo/reserve readout and no overlay on the controls. Firing works (ammo 60 -> 52) and the muzzle flash is a small star on the barrel. In a 2400-frame combat run advancing to the camp, enemies fire with small muzzle flashes, CONTACT lines wrap cleanly and no giant tracer wedge or blast slab appears. Screens `75_world_new_look_objective.png`, `76_field_note_compact.png`.
+- **Temporary test ROM (not shipped):** mission 1 objective replaced by a short-hold charge at the spawn so the blast path runs immediately. The explosion is now a small translucent orange fireball in front of the camera that grows and fades over about 30 game frames instead of yellow slabs; screen `77_fireball_test.png`.
+- **Limits:** headless DeSmuME only (not RG DS Plus hardware, handheld or sound); C.O.R.E. gameplay was not re-captured this pass; the enemy grenade explosion was not caught in the shipping-ROM combat run, so the blast visual is verified through the test ROM charge, which calls the same `rhod_blast` and billboard code.
+
+## 15. WP-7.207: visual depth pass, ranked items 1-5
+
+The owner asked for the top five next visual improvements after WP-7.206, in ranked order: (1) foliage as pre-rendered cut-out sprites, (2) better soldiers (2D sprite frames at range and improved near model), (3) real building detail and mission-1 landmarks, (4) scene lighting and depth, (5) near-ground detail. All five were built in the world3d engine (`ds/engine/world3d/source/main.c`), a new original art generator (`ds/tools/build_rhodesia_foliage.py` -> `foliage_art.h`, `source_art/fol_tree.png`, `fol_bush.png`) and mission 1 in `ds/kit/nrrhodesia.js`.
+
+- **1 Foliage cut-outs:** original 64x128 acacia and 64x64 thorn-bush sprites drawn with supersampled flat palette shading and keyed to a clear palette index 0; uploaded as 16-colour PT textures (`make_pt4_idx`). Acacia trees draw as three crossed cut-out quads, bushes as two, so they have volume from every angle and no longer read as dark blobs; the old tree/bush display lists are kept for memory only and no longer called. Collision boxes are unchanged.
+- **2 Soldiers:** enemy fighters beyond 13 m now use the existing pre-rendered 64x128 RSPR billboards (one per enemy type, camera-facing, hit tint, walk bob) instead of the 3-sided far lathe; mid range keeps the 6-side lit mesh and close range the 8-side lathe with face wrap, bush hat, soft cap, webbing and pack. Fallen fighters still use the lit model on the ground. The old scatter/2D `person()` path is unchanged for non-Rhodesia modes.
+- **3 Buildings and landmarks:** the round hut gains a timber door frame, threshold step, two shuttered windows with sills and lintels, a roof finial and eave poles; the tent gains six guy ropes, pegs and a rolled canvas door flap; the watchtower gains a full ladder and a searchlight box. Four new landmark prop types were added to the RPRP type byte (7 flagpole, 8 radio mast, 9 camp gate arch, 10 fuel drums; `mdl_dl` widened to 24 slots, kit `PT` and packing updated): mission 1 now has a timber gate arch with painted sign board, corrugated hood and hanging lantern over the track, a flagpole with a live waving green/white flag just inside the gate, a 9 m lattice radio mast with dipole and red beacon behind the store hut, and two fuel-drum dumps by the store and the truck.
+- **4 Lighting and depth:** key light now comes from a lower, warmer side angle with a cooler dimmer fill, emission lowered and lathe ambient cut from 0.4 to about 0.29 for stronger form; box face lighting table widened (top 32, lit side 31/30, shadow side 19/22, underside 11). Contact shadows are drawn under every prop (trees, bushes, huts, tents, rocks, towers, trucks, arch, flagpole, mast, drums) and translucent worn-dirt aprons under buildings, towers, tents, the arch, mast, truck and drums. A subtle dark screen-edge vignette sits under the top cards; the red hurt edge frame is stronger and a slow red edge pulse appears below 2/3 health, alongside the existing shooter-direction tick.
+- **5 Near-ground detail:** twin tire ruts (0.26 m wide, 0.56 m either side of the track centre) are drawn on authored road slabs along the patrol track; scatter adds a taller dry grass clump with golden seed heads (type 3) and five-blade tufts with sunlit tips, about 35 % of 3 m cells up to 620 items; worn dirt aprons around props add grounded near-field colour.
+
+### Seen in headless DeSmuME (256x384 captures; `/tmp/y9`, `/tmp/z9`, `/tmp/f9`, test ROMs not shipped)
+
+- Shipping ROM at spawn and walking up the track: cut-out acacia canopies and thorn bushes give real foliage silhouettes; gate arch, sign, flagpole with green/white flag, watchtowers, LZ crates and parked truck are visible; enemies at range read as full riflemen; ground and props stay grounded with shadows and dirt aprons; ruts show on the road slab.
+- Temporary spawn ROMs inside the camp and on the approach (not shipped): round huts show door frame, windows, finial, eave poles; arch posts and sign board read up close; mid-range LOD1 fighter and far sprite fighters both display with threat diamonds.
+- **Limits:** headless DeSmuME only; flag/pole cloth is a live 12-quad loop and was seen waving only in stills; the radio mast and fuel drums were placed and visible in the gate/approach views but not captured in a dedicated close-up; wind-blown sprite orientation of the 2D enemy billboards always faces the camera (no 8-direction frames).
+
+## 16. WP-7.208: visual polish pass 2, ranked items 6-9
+
+The owner asked for items 6-9 of the ranked visual list: (6) weapon viewmodel upgrade, (7) more motion in the world, (8) HUD and feedback polish, (9) mission-specific set dressing for missions 2-15. All four were built in the world3d engine (`ds/engine/world3d/source/main.c`), the art generators (`ds/tools/build_rhodesia_art.py`, `ds/tools/build_rhodesia_foliage.py`) and the kit (`ds/kit/nrrhodesia.js`).
+
+### 6 Weapon viewmodel upgrade
+
+- The four 128x128 weapon viewmodels already carried hands and olive sleeves from WP-7.207; this pass adds a **second reload frame** per weapon (`ART.reload[0..3]`, 128x128 4bpp PT, colour 0 clear): the keyed weapon art is rotated down-left and shifted down while a fresh magazine and gloved support hand with an olive sleeve are drawn over the magazine well. RSPR now holds 12 sprites (4 enemy sprites + 4 weapons + 4 reload frames); the engine `rSprT` array grew from 8 to 16, `rSprN` cap to 16, and the upload loop loads all 12.
+- `draw_gun` swaps to `rSprT[8 + wi]` during the middle of a reload (progress 14-90 %) and the reload dip was reduced to 0.018 so the frame stays on screen.
+- **Knife swing frame:** `build_rhodesia_foliage.py` now also emits an original 64x64 combat-knife cut-out (`fol_knife_px/pal`, `source_art/fol_knife.png`, `FOL_KNIFE_W/H`), drawn as a gloved hand with an olive sleeve gripping a steel blade. `draw_gun` hands off to `draw_knife_swing` while `rhod_melee > 0`: the knife cut-out sweeps across the view on a rotating quad with a five-quad pale slash arc, instead of swinging the rifle.
+- The warm world light flash on firing was already in place (`rhod_flash = 5` in `fire()`, drawn as a warm full-view overlay); it stays.
+
+### 7 More motion in the world
+
+- **Campfire prop (type 11):** `mdl_dl[20]` holds a stone ring of seven rocks, three crossed logs, an ash bed and embers; `PT.fire = 11` helper `fire(a,x,z)` adds a small 1 m collider. In the prop loop each campfire draws flickering crossed orange and yellow flame quads, six rising smoke puffs that drift, grow and fade, and a warm ground glow. RPRP packing accepts types 0-11. The model pool was raised from 52,000 to 60,000 words because the 21st model overflowed it and starved the later vehicle/rail lists (trains in Op Shovel were the first visible failure).
+- **Drifting dust motes and birds:** 22 small warm translucent quads drift around the player in sin/cos paths; six dark birds circle at 14-24.5 m radius, 10.5-13.8 m up, with flapping two-triangle wings, around the camp area. Both are drawn unlit after the props.
+- **Moving river water:** water boxes (texture index 5) are skipped in the static cell display lists and drawn live each frame by `draw_water` with a scrolling UV (`frames * 5`); all five faces are drawn with the roof/cut texture bound.
+- The existing waving flag cloth (four segments, three bands) remains the other moving landmark.
+
+### 8 HUD and feedback polish
+
+- **Radar blips:** each enemy blip now draws a heading tick in its facing direction (computed from `en[i].yaw`) that turns as the soldier turns, and a pulsing ring around the blip when the soldier faces the player within 28 m.
+- **Hit and kill confirm:** the crosshair block adds diagonal red X ticks on any hit (`hitm`), and a larger gold X with a white inner core on a kill (`rhod_killm = 16` set in `hurt_enemy` when HP reaches 0, decremented alongside `hitm`).
+- **Pause and debrief cards:** new `hud_card` helper draws the top-card smoked-glass style (dark body, accent outer frame, inner metal frame, 3 px accent bar, top highlight, stepped cut corner). The pause menu (`hud_card(22,28,212,150,bgrn)`, gold PAUSED title) and the win/dead debrief (`hud_card(2,2,252,188, win?bgrn:red)` with accent header band and gold marker) use it.
+
+### 9 Mission landmarks and set dressing
+
+- Every shared `opCamp` mission gets the universal landmark set: gate arch at (0, -8.75), HQ flagpole (-7.6, -34.5), radio mast (7.2, -40.6), fuel-drum dumps (10.5, -31.5) and (-9.5, -25.5), and a yard cook fire (4.0, -17.5). Per-mission extras: Aztec bank drums/fire; Bumper fuel-dump drums/fire; Cauldron two village fires; Eland convoy drums/fire; Griffin bridgehead drums/flag/fire; Heavy ammo-dump drums/fire; Quartz mine drums/flag/fire; Snoop campfire site with three fires, flagpole and drums; Uric cache drums/fire; Winter road-block drums and bridge fire.
+- Missions 1-5: Neutron gets the yard fire; Shovel adds gate arch, flagpole, mast, two drum dumps and two fires; Dingo adds gate arch, flagpole, mast, drums and two fires; Gatling adds entrance arch, flagpole, mast, mortar-pit and ammo-dump drums and two fires; Dice adds outpost flagpole, mast, drums and two fires.
+- The studio palette gains Flagpole, Radio mast, Camp gate arch, Fuel drums and Campfire entries so the props can be placed without code.
+
+### Seen in headless DeSmuME (256x384 captures; `/tmp/fin`, `/tmp/w208`, `/tmp/h208`, `/tmp/win208`, test ROMs not shipped)
+
+- Camp spawn test: campfire ring, logs, orange flame and smoke visible in the yard; knife swing frame shows the steel blade, grip and sleeve clearly at mid swing; mid-reload frame shows the dipped weapon with the magazine hand; pause card, pause header and cut corner render cleanly.
+- Shovel test (shipped mission data in slot 0, temporary spawn): river water shows scrolling wave texture between captures; intro cutscene renders trains without crash after the MDL pool fix.
+- Win test (objectives moved to spawn, temporary test data): debrief renders as the green card with header band, gold marker and cut corner.
+- **Limits:** headless DeSmuME only; dust motes and birds are subtle at 256x192 and were not captured in a tight close-up; all 15 missions were validated in the kit but only a subset was rendered in the emulator; reload and knife frames were captured from stills, not motion video; the data window is at 1,048,416 of 1,048,576 bytes (160 bytes spare), so further shipped-data additions need a trim first.
+
+## 17. WP-7.209: traditional Rhodesian-style audio, soldier motion, live animated title (2026-12-29)
+
+### 1 Music and ambience (`tools/build_rhodesia_audio.py`, `rhodesia_audio.h`, `main.c`)
+
+- All music is original and in a traditional Rhodesian idiom: D major pentatonic (D E F# A B), mbira lead and ostinato parts with a short bright pluck, ngoma drum with the 3-3-2 cross-rhythm, hosho shaker on the off-beats. No recordings or copyrighted tunes.
+- Sample pack generated as 8-bit mono at about 15-22 kHz (61,096 bytes, 41 samples: mbira notes, ngoma high/low, hosho, wind loop, rifle shot, enemy shot, knife, reload stages, hit, kill, radio blip, chime, deaths, win arpeggio) and compiled into the ARM9 binary as `rhodesia_audio.h`, so the 1 MB data window keeps its 160 spare bytes.
+- Engine sequencer: two note tables (song 0 "Bush Dawn" for title/menus, 16th = 9 frames; song 1 "Bush Patrol" for missions, 16th = 12 frames) stepped every frame on sample channels 0-3; looping wind ambience on channel 4 keyed by state (stronger in missions, quiet on menus); one-shot effects on channels 5 (player rifle/boom), 6 (enemy shot) and 7 (UI, radio, knife, reload, hits, deaths); win sting plays the mbira arpeggio when the debrief opens.
+
+### 2 Soldier motion and poses (`main.c`)
+
+- Each soldier type gets its own arm/weapon geometry list (`SMP_ARM`): shoulders are the pivot, `rotateX(-armA)` swings the arms and their gun (AK for ZANLA riflemen, drum gun for gunners, long scoped rifle for ZIPRA marksmen, SMG for commanders, R1/SLR for SAS troopers), and the muzzle flash is placed at the raised rifle muzzle.
+- `En.aim` eases 0..1: unalerted fighters carry the rifle low across the body (hip carry), alerted fighters with line of sight raise it to the shoulder and fire from the aim pose with a small recoil kick per shot; walking adds an arm swing, sentries sway, the horse trooper keeps an arm raised, and dead soldiers fall over in 18 frames (`En.dt`).
+
+### 3 Animated title and menus (`main.c`)
+
+- Title top screen: live 3D orbit camera around the mission-0 objective (gate arch, flagpole with waving flag, trees, sky, clouds) drawn through the normal world path instead of the static poster; `per` = 4 for ST_TITLE and ST_WIN.
+- Title bottom screen: pulsing selected plate frame, moving sweep bar under the header, waving flag icon, pulsing DEPLOY button with moving chevrons, blinking archive arrows; DEPLOY fades out to black before the loading card (which fades in).
+- Cards: loading, title art and debrief art screens drift (slow pan/zoom in the 224x168 window); pause menu rows pulse with the frame counter; the debrief card draws an animated medal (`hud_medal`) that drops in and settles beside the mission stats.
+- Also fixed: the art screens sampled white because texture VRAM (banks A+B = 256 KB) was full; banks D (texture) and G (palette) are now mapped too.
+
+### Seen in headless DeSmuME (256x384 captures; `/tmp/s1`, `/tmp/p1`, `/tmp/p2`, `/tmp/w6`, test ROM not shipped)
+
+- Shipping ROM: live 3D title orbiting with animated plates/flag/DEPLOY chevrons; fade to black on DEPLOY; loading card with mission art fading in and drifting between captures; intro card; play from the landing zone with the camp gate; pause card with pulsing RESUME plate; debrief with mission art on top and the animated medal on the card.
+- Test ROM (spawn 3.4 m from a mission-0 rifleman): hip-carry idle pose, arms easing up to the shoulder aim pose when alerted, muzzle flash at the raised muzzle when firing (and the enemy falls after a kill).
+- **NOT VERIFIED:** sound output (headless DeSmuME is silent; music, ambience and effects can only be confirmed on hardware), motion on real handheld, and the full 15-mission campaign on hardware.

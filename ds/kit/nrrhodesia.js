@@ -71,8 +71,8 @@
     const cbox = (x, z, w, d, y0, y1, col, top, tex) => box(x - w / 2, y0, z - d / 2, x + w / 2, y1, z + d / 2, col, top, tex);
     // collision-only box (kind 3): solid for the walker, enemies and line of sight, but the engine draws a scored 3D mesh prop in its place
     const solid = (x, z, w, d, y0, y1) => { const b = cbox(x, z, w, d, y0, y1, C.mud, null, TEX.earth); b.kind = 3; return b; };
-    // scenery mesh props: 0 acacia, 1 round hut, 2 A-frame tent, 3 kopje rock, 4 watchtower, 5 truck, 6 bush
-    const PT = { tree: 0, hut: 1, tent: 2, rock: 3, tower: 4, truck: 5, bush: 6 };
+    // scenery mesh props: 0 acacia, 1 round hut, 2 A-frame tent, 3 kopje rock, 4 watchtower, 5 truck, 6 bush, 7 flagpole, 8 radio mast, 9 camp gate arch, 10 fuel drums, 11 campfire
+    const PT = { tree: 0, hut: 1, tent: 2, rock: 3, tower: 4, truck: 5, bush: 6, flag: 7, mast: 8, arch: 9, drums: 10, fire: 11 };
     const prop = (a, t, x, z, yaw, s) => { const p = a.props || (a.props = []); if (p.length >= 170) return; p.push({ t, x: +(+x).toFixed(2), z: +(+z).toFixed(2), yaw: Math.round((((yaw || 0) % 360 + 360) % 360) / 360 * 255) & 255, s: +(+(s || 1)).toFixed(2) }); };
     const pyaw = (x, z) => (Math.abs(Math.round((x * 73 + z * 31) * 7)) % 360);
     const ground = (a, x0, z0, x1, z1, col, h, tex) => a.push(box(x0, 0, z0, x1, h == null ? 0.06 : h, z1, col, col, tex == null ? texFor(col) : tex));
@@ -84,6 +84,11 @@
     const watchtower = (a, x, z) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(solid(x + sx * 0.95, z + sz * 0.95, 0.4, 0.4, 0, 3.2)); prop(a, PT.tower, x, z, pyaw(x, z), 1); };
     const truck = (a, x, z, alongZ) => { const az = alongZ !== false; a.push(solid(x, z, az ? 2.4 : 5.0, az ? 5.0 : 2.4, 0, 2.2)); prop(a, PT.truck, x, z, az ? 0 : 90, 1); };
     const wall = (a, x0, z0, x1, z1, h, col) => a.push(box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), h || 2.2, Math.max(z0, z1), col || C.wood, null, texFor(col || C.wood)));
+    const flagpole = (a, x, z, s) => prop(a, PT.flag, x, z, 0, s || 1);
+    const mast = (a, x, z, s) => prop(a, PT.mast, x, z, 0, s || 1);
+    const arch = (a, x, z, yaw, s) => prop(a, PT.arch, x, z, yaw || 0, s || 1);
+    const drums = (a, x, z, yaw) => { a.push(solid(x, z, 1.3, 1.3, 0, 0.9)); prop(a, PT.drums, x, z, yaw || 0, 1); };
+    const fire = (a, x, z) => { a.push(solid(x, z, 1.0, 1.0, 0, 0.35)); prop(a, PT.fire, x, z, 0, 1); };
     const bridge = (a, x0, z0, x1, z1, axis, deckCol) => {
         const dc = deckCol || C.steel, rc = C.darksteel;
         a.push(box(x0, 0, z0, x1, 0.45, z1, dc, null, TEX.metal));
@@ -141,6 +146,11 @@
         wall(a, -32.4, -32, -31.8, 6, 2.6, C.mud); wall(a, 31.8, -32, 32.4, 6, 2.6, C.mud);
         wall(a, -32, -32.4, 32, -31.8, 2.6, C.mud);
         for (const sx of [-1, 1]) { a.push(cbox(sx * 2.6, 6.0, 1.1, 1.1, 0, 3.4, C.wood)); a.push(cbox(sx * 2.6, 6.0, 1.5, 1.5, 3.4, 3.8, C.thatch, C.thatch2)); }
+        arch(a, 0, 5.9, 0);                                       // timber gate arch with painted sign over the track
+        flagpole(a, -5.0, 7.4);                                   // camp flagpole just inside the gate
+        mast(a, -11.5, -24.6);                                    // tall lattice radio mast behind the store hut
+        drums(a, -17.2, -15.0, 20); drums(a, 19.4, -14.2, -15);   // fuel drum dumps by the store and the truck
+        fire(a, 4.2, -2.8);                                       // cook fire in the yard
         // store hut: 10 x 7 m, 3 m walls with a 2.6 m door on the south side, thatch roof, crates inside
         a.push(box(-15.2, 0, -21.7, -14.8, 3.0, -14.3, C.mud, C.mud, TEX.earth)); a.push(box(-5.2, 0, -21.7, -4.8, 3.0, -14.3, C.mud, C.mud, TEX.earth));
         a.push(box(-15.2, 0, -22.2, -4.8, 3.0, -21.7, C.mud, C.mud, TEX.earth));
@@ -157,16 +167,24 @@
         wall(a, -8.5, 3.4, -4.0, 3.8, 1.1, C.sand); wall(a, 4.0, 3.8, 8.5, 3.4, 1.1, C.sand);   // sandbag posts inside the gate
         wall(a, -7.5, 8.6, -3.0, 9.0, 1.0, C.rock); wall(a, 3.0, 9.0, 7.5, 8.6, 1.0, C.rock);     // low stone wall at the overlook
         // scrub, acacia trees and granite outside the walls
-        for (const [x, z] of [[6, 36], [-6, 30], [14, 24], [-13, 19], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8]]) bush(a, x, z);
-        for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8]]) rock(a, x, z, s);
-        for (const [x, z, s] of [[-10, 34, 1.15], [11, 31, 1.05], [17, 20, 1.2], [-19, 26, 1.1], [-29, 34, 1.3], [29, 29, 1.2], [36, 17, 1.15], [-35, 19, 1.25], [39, -2, 1.2], [-39, -3, 1.2], [26, 37, 1.1], [-22, 38, 1.1], [-41, 30, 1.25], [41, 26, 1.2], [-6.5, 27, 1.12], [7.2, 23, 1.06], [-13, 20, 1.2], [13.5, 15, 1.12]]) tree(a, x, z, s);
+        for (const [x, z] of [[6, 36], [-6, 30], [14, 24], [-13, 19], [9, 10], [-12, 16], [26, 14], [-26, 16], [36, 9], [-36, 8], [38, -10], [-38, -8],
+            [-5, 34], [-9, 31], [-4.5, 28], [5, 30], [8.5, 33], [9.5, 17], [-9, 14], [15, 12], [-17, 12], [20, 8], [-22, 10], [18, 30], [-20, 33], [10, 37], [-12, 39],
+            [4.2, 21], [-4.2, 19], [-2.9, 29], [2.8, 33], [-26, 30], [24, 33], [-15, 26], [15, 23], [-31, 24], [31, 28], [-30, 14], [28, 17], [-18, 36], [20, 37], [-9, 9], [7, 7]]) bush(a, x, z);
+        for (const [x, z, s] of [[-8.5, 11.5, 1.8], [8.5, 11.5, 1.6], [24, 20, 1.8], [-27, 22, 1.6], [35, -6, 1.8], [-36, -4, 1.8],
+            [-11, 19, 0.95], [12, 9, 0.9], [-7.4, 32, 0.8], [9.4, 27, 0.8], [22, 36, 1.4], [-24, 11, 1.1]]) rock(a, x, z, s);
+        for (const [x, z, s] of [[-10, 34, 1.15], [11, 31, 1.05], [17, 20, 1.2], [-19, 26, 1.1], [-29, 34, 1.3], [29, 29, 1.2], [36, 17, 1.15], [-35, 19, 1.25], [39, -2, 1.2], [-39, -3, 1.2], [26, 37, 1.1], [-22, 38, 1.1], [-41, 30, 1.25], [41, 26, 1.2], [-6.5, 27, 1.12], [7.2, 23, 1.06], [-13, 20, 1.2], [13.5, 15, 1.12],
+            [-16, 29, 1.2], [12, 35, 1.05], [-16, 36, 1.25], [18, 36, 1.1], [4.8, 27, 1.0], [-4.9, 22, 1.05], [26, 24, 1.2], [-30, 26, 1.1]]) tree(a, x, z, s);
+        // C Squadron landing zone beside the start: truck, ammo crates and a sandbag post, so the first view has framing
+        truck(a, -8.5, 37.5, true);
+        for (const [x, z, h] of [[-5.8, 38.6, 0.8], [-5.2, 40.6, 0.5], [6.2, 41.2, 0.9], [6.9, 39.4, 0.5]]) a.push(cbox(x, z, 1.4, 1.4, 0, h, C.crate));
+        wall(a, 4.0, 39.6, 7.4, 39.2, 0.9, C.sand);
         // outside sentries, then the camp guard: gate pair, yard patrols, store door, tower marksman, commander in the store
         ents.push(E(0, 0, 15), E(0, 5, 16), E(0, -5, 11), E(0, 0, 2), E(1, 4.6, -1.6), E(0, -6, -1));   // sentries start outside the 21 m sight range of the LZ spawn
         ents.push(E(0, 9, -7), E(0, -16, -8), E(1, 18, -8), E(0, 0, -12.6), E(0, 15, 1), E(2, 13, 0));
         ents.push(E(0, -10, -16), E(0, 21, -23), E(1, -20, -27), E(3, -9.5, -16.6));
         ents.push(ent(5, 4, 20), ent(6, -4, 17), ent(5, 11.6, -9.8), ent(6, -20, -17));
         objs.push(obj(0, 0, 9.5, 5, 'REACH THE OVERLOOK ABOVE THE CAMP'), obj(1, -10, -15.6, 4, 'PLANT CHARGE ON THE STORE HUT', 25, 22), obj(3, 0, -13, 26, 'ELIMINATE THE CAMP GUARDS'), obj(4, 0, 40, 5, 'EXFIL TO THE LANDING ZONE'));
-        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: false, sky: rgb(118, 160, 196), ground: rgb(150, 130, 92), spawn: { x: 0, z: 40, yaw: 0 }, ex: { x: 0, z: 40 }, brief: 'Walk deep into Mozambique. Reach the overlook, blow the camp store hut, clear the guards and get back to the LZ.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
+        return { art: 1, code: 'OP NEUTRON', name: 'THE LONG WALK', place: 'CHIMOIO, MOZAMBIQUE', date: 'MARCH 1979', type: 0, wp: [3, 0], airstrikes: 0, stealth: false, sky: rgb(198, 154, 110), ground: rgb(150, 130, 92), spawn: { x: 0, z: 40, yaw: 0 }, ex: { x: 0, z: 40 }, brief: 'Walk deep into Mozambique. Reach the overlook, blow the camp store hut, clear the guards and get back to the LZ.', note: 'Op Neutron, Mar 1979: two SAS men reconnoed a ZANLA camp near Chimoio and called in an air strike, then walked out.', boxes: a, ents, objs };
     }
 
     function mShovel() {
@@ -195,6 +213,8 @@
         tent(a, -24, -22, 4.6, 4); tent(a, 24, -24, 4.6, 4); tent(a, -28, -34, 4.6, 4); tent(a, 28, -34, 4.6, 4);
         watchtower(a, -10, -10); watchtower(a, 10, -10); watchtower(a, -30, -42); watchtower(a, 30, -42);
         truck(a, -28, -38, true); truck(a, 26, -12, true);
+        arch(a, 0, -10.8, 0); flagpole(a, -7.2, -16.5); mast(a, 9.6, -40.2);
+        drums(a, -22.5, -20.5, 20); drums(a, 22.4, -27.2, -12); fire(a, -5.2, -17.8); fire(a, 18.6, -34.4);
         for (const [x, z] of [[6, -16], [8.2, -15.4], [6.4, -17.6], [10.4, -16.6], [-6, -22], [-4, -21.4]]) a.push(cbox(x, z, 1.6, 1.6, 0, 0.9 + (x === 8.2 ? 0.5 : 0), C.crate));
         wall(a, -11, -13, -6, -12.5, 1.1, C.sand); wall(a, 6, -12.5, 13, -13, 1.1, C.sand);
         // north bank: light scrub and a small watch post
@@ -234,6 +254,8 @@
         truck(a, -31, -36, true); truck(a, 30, -8, true);
         for (const [x, z] of [[12, -23], [14.2, -22.4], [12, -25.2], [16.4, -23.6]]) a.push(cbox(x, z, 1.6, 1.6, 0, 0.9 + (x === 14.2 ? 0.5 : 0), C.crate));
         a.push(cbox(11, -27.5, 3.4, 1.2, 0, 1.0, C.sand)); a.push(cbox(16, -27.5, 3.0, 1.2, 0, 1.0, C.sand));
+        arch(a, 0, -5.0, 0); flagpole(a, -6.4, -15.2); mast(a, 6.4, -40.2);
+        drums(a, 16.6, -24.8, -10); drums(a, -9.6, -26.4, 20); fire(a, -5.4, -20.6); fire(a, 4.6, -22.6);
         for (const [x, z, s] of [[-10, 41, 1.2], [11, 39, 1.1], [-16, 33, 1.2], [17, 30, 1.2], [-9, 25, 1], [10, 21, 1.1], [-19, 15, 1.2], [19, 13, 1.2], [-26, 38, 1.3], [27, 35, 1.3], [-28, 24, 1.2], [29, 22, 1.2], [-43, 2, 1.3], [43, 0, 1.3], [-44, -24, 1.3], [44, -26, 1.3]]) tree(a, x, z, s);
         for (const [x, z] of [[6, 42], [-7, 35], [14, 26], [-13, 21], [-16, 5], [16, 3], [-44, 22], [45, 18], [-44, -12], [45, -14]]) bush(a, x, z);
         for (const [x, z, s] of [[-20, 44, 1.8], [21, 43, 1.8], [-44, 36, 2.2], [44, 34, 2.2], [-46, 14, 2.0], [46, 10, 2.0]]) rock(a, x, z, s);
@@ -261,6 +283,8 @@
         for (const [x, z, h] of [[18, -23.6, 1.0], [20.2, -23.2, 1.3], [16.2, -25.4, 0.9], [19.2, -21.8, 0.9], [21.8, -25.8, 1.1]]) a.push(cbox(x, z, 1.8, 1.8, 0, h, C.crate));
         wall(a, 14, -26.5, 23, -26, 0.9, C.sand); wall(a, 14, -21, 14.5, -25, 0.9, C.sand);
         truck(a, -10, -13, false); truck(a, 26, -38, true);
+        arch(a, 0, -4.6, 0); flagpole(a, -6.4, -32.4); mast(a, 8.4, -41.0);
+        drums(a, 12.2, -20.2, 15); drums(a, -29.8, -8.2, -10); fire(a, -12.8, -21.4); fire(a, 23.0, -29.4);
         for (const [x, z, s] of [[-11, 43, 1.2], [11, 42, 1.1], [-17, 35, 1.2], [17, 32, 1.2], [-10, 27, 1], [10, 22, 1.1], [-20, 19, 1.2], [21, 15, 1.2], [-28, 39, 1.3], [28, 35, 1.3], [-31, 25, 1.2], [31, 21, 1.2], [-38, 12, 1.3], [38, 10, 1.3], [-40, -8, 1.3], [40, -10, 1.3], [-42, -28, 1.3], [42, -28, 1.3], [-24, -46, 1.2], [24, -47, 1.2], [-40, 34, 1.3], [40, 38, 1.3]]) tree(a, x, z, s);
         for (const [x, z] of [[6, 45], [-7, 38], [14, 28], [-14, 23], [-12, 4], [12, 3], [-34, -8], [35, -8], [-38, -20], [38, -20], [-24, -30], [24, -30], [-12, -40], [12, -40]]) bush(a, x, z);
         for (const [x, z, s] of [[-24, 44, 2.0], [24, 44, 2.0], [-43, 20, 2.2], [43, 18, 2.2], [-40, -36, 2.0], [40, -34, 2.0]]) rock(a, x, z, s);
@@ -297,6 +321,7 @@
         a.push(cbox(24, 26.5, 2.0, 1.8, 0, 0.9, C.crate)); a.push(cbox(22.4, 27.0, 1.4, 1.4, 0, 0.8, C.crate));
         a.push(cbox(42, 28, 1.6, 1.6, 0, 0.9, C.crate)); a.push(cbox(40.2, 27.6, 1.4, 1.4, 0, 0.8, C.crate));
         watchtower(a, 44, 34);
+        flagpole(a, 46.6, 24.6); mast(a, -11.0, -31.0); drums(a, 25.6, 24.4, 15); drums(a, -11.8, -34.6, -15); fire(a, 20.6, 27.2); fire(a, 45.6, 30.6);
         for (const [x, z, s] of [[-42, 36, 1.2], [-16, 40, 1.2], [6, 40, 1.1], [22, 44, 1.2], [42, 46, 1.2], [-40, 10, 1.2], [-16, 8, 1.2], [22, 2, 1.2], [44, 2, 1.2], [-42, -12, 1.2], [-20, -16, 1.2], [0, -14, 1.2], [24, -14, 1.2], [44, -14, 1.2], [-40, -36, 1.3], [26, -40, 1.2], [44, -36, 1.3], [-14, -44, 1.2], [4, 32, 1.1], [26, 19, 1.0]]) tree(a, x, z, s);
         for (const [x, z] of [[-42, 0], [-18, 2], [4, 2], [20, 6], [44, 18], [-14, -26], [6, -34], [22, -34], [42, -26], [-36, -18], [28, 34], [-36, 34], [18, 34]]) bush(a, x, z);
         for (const [x, z, s] of [[-38, 28, 2.0], [-18, 26, 1.6], [22, 26, 1.8], [-42, 18, 2.0], [46, 10, 2.0], [-42, -22, 2.0], [22, -40, 1.8], [46, -30, 2.0]]) rock(a, x, z, s);
@@ -345,6 +370,8 @@
         for (const [x, z, sc] of [[-10, 41, 1.2], [11, 39, 1.1], [-16, 33, 1.2], [17, 30, 1.2], [-9, 28, 1], [-6, 11, 1.0], [7, 5, 1.0], [-19, 4, 1.2], [19, 2, 1.2], [-26, 38, 1.3], [27, 35, 1.3], [-28, 29, 1.2], [29, 30, 1.2], [-44, 4, 1.3], [44, 2, 1.3], [-44, -24, 1.3], [44, -26, 1.3]]) tree(a, x, z, sc);
         for (const [x, z] of [[6, 43], [-7, 36], [14, 31], [-13, 30], [-16, 5], [16, 3], [-44, 8], [45, 6], [-44, -12], [45, -14]]) bush(a, x, z);
         for (const [x, z, sc] of [[-20, 45, 1.8], [21, 44, 1.8], [-44, 36, 2.2], [44, 34, 2.2], [-46, 10, 2.0], [46, 8, 2.0]]) rock(a, x, z, sc);
+        arch(a, 0, -8.75, 0); flagpole(a, -7.6, -34.5); mast(a, 7.2, -40.6);   // camp gate arch, HQ flagpole and radio mast behind HQ
+        drums(a, 10.5, -31.5, 15); drums(a, -9.5, -25.5, -20); fire(a, 4.0, -17.5);   // fuel dump drums and the yard cook fire
         if (c.extra) c.extra(a, ents);
         const n = Math.min(c.n || 8, OP_ENEMY_POS.length);
         for (let i = 0; i < n; i++) ents.push(E(i % 5 === 4 ? 2 : i % 4 === 0 ? 1 : (i % 7 === 3 ? 1 : 0), OP_ENEMY_POS[i][0], OP_ENEMY_POS[i][1]));
@@ -360,16 +387,16 @@
         return { art: c.art, code: c.code, name: c.name, place: c.place, date: c.date, type: c.type, wp: c.wp, airstrikes: c.airstrikes || 0, stealth: !!c.stealth, sky: c.sky || rgb(128, 152, 184), ground: c.ground || rgb(146, 128, 92), spawn: { x: 0, z: 48, yaw: 0 }, ex: { x: 0, z: 48 }, brief: c.brief, note: c.note, boxes: a, ents, objs };
     }
     const FICT = 'Fictionalised; Rhodesia was an unrecognised white-minority state; casualties disputed.';
-    function mAztec() { return opCamp({ art: 6, code: 'OP AZTEC', name: 'THE CROSSING', place: 'ZAMBEZI ESCARPMENT', date: 'JANUARY 1978', type: 0, wp: [0, 3], airstrikes: 1, stealth: true, water: true, n: 8, sky: rgb(112, 156, 196), brief: 'Walk the river line, cross the pontoon and cut it behind you, then slip back to the DZ before first light.', note: 'Recon and demolition task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE PONTOON CROSSING'], [1, 0, -24, 4, 'CUT THE PONTOON BRIDGE', 20, 10], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mBumper() { return opCamp({ art: 7, code: 'OP BUMPER', name: 'THE DEPOT', place: 'INYANGA, RHODESIA', date: 'FEBRUARY 1978', type: 1, wp: [1, 0], airstrikes: 1, n: 12, sky: rgb(126, 150, 178), brief: 'A supply depot feeds the border groups. Reach the gate, blow the ammo store and the fuel dump, and pull out.', note: 'Fictionalised depot raid. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE DEPOT GATE'], [1, 0, -24, 4, 'BLOW THE AMMO STORE', 20, 11], [1, 18, -27, 4, 'BURN THE FUEL DUMP', 18, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
-    function mCauldron() { return opCamp({ art: 8, code: 'OP CAULDRON', name: 'THE VILLAGE', place: 'MANICA, MOZAMBIQUE', date: 'APRIL 1978', type: 2, wp: [2, 1], airstrikes: 2, n: 11, sky: rgb(136, 160, 190), ground: rgb(152, 126, 88), extra: (a) => { hut(a, -13, 3, 4.6, 4.6, 2.2, C.mud, C.thatch); hut(a, 13, 0, 4.6, 4.6, 2.2, C.mud, C.thatch); }, brief: 'Clear the village that shelters the group. Fight through the huts, level the store and break for the LZ.', note: 'Fictionalised village raid. ' + FICT, objs: [[0, 0, 8, 5, 'ENTER THE VILLAGE'], [1, 0, -24, 4, 'DEMOLISH THE VILLAGE STORE', 20, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
-    function mEland() { return opCamp({ art: 9, code: 'OP ELAND', name: 'THE CONVOY', place: 'TETE ROAD, MOZAMBIQUE', date: 'MAY 1978', type: 1, wp: [3, 1], airstrikes: 1, n: 12, water: true, steel: C.darksteel, extra: (a) => { truck(a, -10, 29, true); truck(a, 10, 22, true); }, brief: 'A convoy is parked by the river crossing. Reach the road, destroy the trucks and hold the junction.', note: 'Fictionalised convoy task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE CONVOY ROAD'], [1, 0, -24, 4, 'DESTROY THE CONVOY', 20, 11], [0, 0, -30, 5, 'SEIZE THE ROAD JUNCTION'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
-    function mGriffin() { return opCamp({ art: 10, code: 'OP GRIFFIN', name: 'THE BRIDGEHEAD', place: 'RUYA RIVER, MOZAMBIQUE', date: 'JUNE 1978', type: 1, wp: [1, 2], airstrikes: 1, n: 14, water: true, steel: C.steel, brief: 'A road bridge carries supplies across the Ruya. Place three charges on the span and fight back to the LZ.', note: 'Fictionalised bridge task. ' + FICT, objs: [[1, -1.9, 20, 4, 'PLACE CHARGE ON WEST SPAN', 18, 9], [1, 1.9, 20, 4, 'PLACE CHARGE ON EAST SPAN', 18, 9], [1, 0, 20, 4, 'CUT THE CENTRE SPAN', 16, 15], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mHeavy() { return opCamp({ art: 11, code: 'OP HEAVY', name: 'THE STORE', place: 'CHIMOIO BELT, MOZAMBIQUE', date: 'JULY 1978', type: 2, wp: [0, 1], airstrikes: 2, n: 15, rail: 2, sky: rgb(122, 146, 178), ground: rgb(144, 124, 88), brief: 'Stores and an ammo dump sit inside the belt camp. Blow both, kill the commander, and leave by the south road.', note: 'Fictionalised supply raid. ' + FICT, objs: [[1, 0, -24, 4, 'BLOW THE STORE HUTS', 20, 10], [1, 18, -27, 4, 'DESTROY THE AMMO DUMP', 20, 11], [3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
-    function mQuartz() { return opCamp({ art: 12, code: 'OP QUARTZ', name: 'THE MINE', place: 'MUTARE HIGHLANDS', date: 'AUGUST 1978', type: 1, wp: [3, 0], airstrikes: 1, n: 12, rail: true, sky: rgb(118, 150, 188), extra: (a) => { rock(a, 0, -24, 1.4); rock(a, 1.6, -25, 1.1); }, brief: 'A mine shaft supplies the border groups. Reach the highlands camp, drop the shaft and withdraw before daybreak.', note: 'Fictionalised mine task. ' + FICT, objs: [[0, 0, 6, 5, 'REACH THE MINE TRACK'], [1, 6, -26, 4, 'DROP THE MINE SHAFT', 20, 12], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mSnoop() { return opCamp({ art: 13, code: 'OP SNOOP', name: 'THE CAMPFIRE', place: 'GORONGOSA, MOZAMBIQUE', date: 'DECEMBER 1978', type: 0, wp: [2, 3], airstrikes: 2, stealth: true, horses: true, n: 10, sky: rgb(106, 142, 182), brief: 'Find the camp by its fires, mark it for the strike and get clear before the aircraft arrive.', note: 'Fictionalised recon task. ' + FICT, objs: [[0, 0, 8, 5, 'FOLLOW THE CAMP TRACK'], [0, 0, -24, 6, 'SEARCH THE CAMPFIRE SITE'], [2, 0, -30, 4, 'MARK THE CAMPFIRE CAMP', 25, 20], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
-    function mUric() { return opCamp({ art: 14, code: 'OP URIC', name: 'THE COLD TRAIL', place: 'LUPANE, RHODESIA', date: 'JANUARY 1979', type: 1, wp: [1, 3], airstrikes: 1, horses: true, n: 13, sky: rgb(130, 152, 178), ground: rgb(148, 126, 90), extra: (a) => { tent(a, -10, 5, 4.2, 3.6); }, brief: 'Track the group to a bush camp, cut the supply cache and get back to the pickup point.', note: 'Fictionalised cache task. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE BUSH CAMP'], [1, 0, -24, 4, 'CUT THE SUPPLY CACHE', 20, 11], [4, 0, 48, 5, 'EXFIL TO THE LZ']] }); }
-    function mWinter() { return opCamp({ art: 15, code: 'OP WINTER', name: 'THE LAST ROAD', place: 'LUSAKA OUTSKIRTS, ZAMBIA', date: 'FEBRUARY 1980', type: 2, wp: [3, 2], airstrikes: 2, n: 16, water: true, steel: C.darksteel, brief: 'The last road bridge inside Zambia. Drop the span, clear the road block and make the final pickup.', note: 'Fictionalised; 1980, Zimbabwe independent; unrecognised white-minority state; casualties disputed.', objs: [[1, 0, 20, 4, 'DROP THE LAST BRIDGE', 20, 12], [3, 0, -30, 13, 'CLEAR THE ROAD BLOCK'], [4, 0, 48, 5, 'FINAL PICKUP AT THE LZ']] }); }
+    function mAztec() { return opCamp({ art: 6, extra: (a) => { drums(a, 4.8, 30.0, 14); fire(a, -5.2, 30.2); }, code: 'OP AZTEC', name: 'THE CROSSING', place: 'ZAMBEZI ESCARPMENT', date: 'JANUARY 1978', type: 0, wp: [0, 3], airstrikes: 1, stealth: true, water: true, n: 8, sky: rgb(112, 156, 196), brief: 'Walk the river line, cross the pontoon and cut it behind you, then slip back to the DZ before first light.', note: 'Recon and demolition task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE PONTOON CROSSING'], [1, 0, -24, 4, 'CUT THE PONTOON BRIDGE', 20, 10], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mBumper() { return opCamp({ art: 7, extra: (a) => { drums(a, 15.4, -27.4, 10); drums(a, 16.6, -29.4, -20); fire(a, 20.5, -29.5); }, code: 'OP BUMPER', name: 'THE DEPOT', place: 'INYANGA, RHODESIA', date: 'FEBRUARY 1978', type: 1, wp: [1, 0], airstrikes: 1, n: 12, sky: rgb(126, 150, 178), brief: 'A supply depot feeds the border groups. Reach the gate, blow the ammo store and the fuel dump, and pull out.', note: 'Fictionalised depot raid. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE DEPOT GATE'], [1, 0, -24, 4, 'BLOW THE AMMO STORE', 20, 11], [1, 18, -27, 4, 'BURN THE FUEL DUMP', 18, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mCauldron() { return opCamp({ art: 8, code: 'OP CAULDRON', name: 'THE VILLAGE', place: 'MANICA, MOZAMBIQUE', date: 'APRIL 1978', type: 2, wp: [2, 1], airstrikes: 2, n: 11, sky: rgb(136, 160, 190), ground: rgb(152, 126, 88), extra: (a) => { hut(a, -13, 3, 4.6, 4.6, 2.2, C.mud, C.thatch); hut(a, 13, 0, 4.6, 4.6, 2.2, C.mud, C.thatch); fire(a, -12.8, 0.4); fire(a, 12.8, -2.8); }, brief: 'Clear the village that shelters the group. Fight through the huts, level the store and break for the LZ.', note: 'Fictionalised village raid. ' + FICT, objs: [[0, 0, 8, 5, 'ENTER THE VILLAGE'], [1, 0, -24, 4, 'DEMOLISH THE VILLAGE STORE', 20, 10], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mEland() { return opCamp({ art: 9, code: 'OP ELAND', name: 'THE CONVOY', place: 'TETE ROAD, MOZAMBIQUE', date: 'MAY 1978', type: 1, wp: [3, 1], airstrikes: 1, n: 12, water: true, steel: C.darksteel, extra: (a) => { truck(a, -10, 29, true); truck(a, 10, 22, true); drums(a, -13.2, 28.6, 15); drums(a, 13.4, 23.2, -12); fire(a, -6.6, 23.4); }, brief: 'A convoy is parked by the river crossing. Reach the road, destroy the trucks and hold the junction.', note: 'Fictionalised convoy task. ' + FICT, objs: [[0, 0, 10, 5, 'REACH THE CONVOY ROAD'], [1, 0, -24, 4, 'DESTROY THE CONVOY', 20, 11], [0, 0, -30, 5, 'SEIZE THE ROAD JUNCTION'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mGriffin() { return opCamp({ art: 10, extra: (a) => { drums(a, 4.8, 9.0, 12); flagpole(a, -5.8, 30.4); fire(a, -5.6, 32.4); }, code: 'OP GRIFFIN', name: 'THE BRIDGEHEAD', place: 'RUYA RIVER, MOZAMBIQUE', date: 'JUNE 1978', type: 1, wp: [1, 2], airstrikes: 1, n: 14, water: true, steel: C.steel, brief: 'A road bridge carries supplies across the Ruya. Place three charges on the span and fight back to the LZ.', note: 'Fictionalised bridge task. ' + FICT, objs: [[1, -1.9, 20, 4, 'PLACE CHARGE ON WEST SPAN', 18, 9], [1, 1.9, 20, 4, 'PLACE CHARGE ON EAST SPAN', 18, 9], [1, 0, 20, 4, 'CUT THE CENTRE SPAN', 16, 15], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mHeavy() { return opCamp({ art: 11, extra: (a) => { drums(a, 14.2, -30.2, 10); drums(a, 15.6, -31.4, -15); fire(a, 22.6, -28.0); }, code: 'OP HEAVY', name: 'THE STORE', place: 'CHIMOIO BELT, MOZAMBIQUE', date: 'JULY 1978', type: 2, wp: [0, 1], airstrikes: 2, n: 15, rail: 2, sky: rgb(122, 146, 178), ground: rgb(144, 124, 88), brief: 'Stores and an ammo dump sit inside the belt camp. Blow both, kill the commander, and leave by the south road.', note: 'Fictionalised supply raid. ' + FICT, objs: [[1, 0, -24, 4, 'BLOW THE STORE HUTS', 20, 10], [1, 18, -27, 4, 'DESTROY THE AMMO DUMP', 20, 11], [3, 0, -30, 13, 'ELIMINATE THE CAMP COMMANDER'], [4, 0, 48, 5, 'WITHDRAW TO THE LZ']] }); }
+    function mQuartz() { return opCamp({ art: 12, code: 'OP QUARTZ', name: 'THE MINE', place: 'MUTARE HIGHLANDS', date: 'AUGUST 1978', type: 1, wp: [3, 0], airstrikes: 1, n: 12, rail: true, sky: rgb(118, 150, 188), extra: (a) => { rock(a, 0, -24, 1.4); rock(a, 1.6, -25, 1.1); drums(a, 10.2, -28.0, 12); flagpole(a, 3.4, -28.4); fire(a, 6.2, -21.4); }, brief: 'A mine shaft supplies the border groups. Reach the highlands camp, drop the shaft and withdraw before daybreak.', note: 'Fictionalised mine task. ' + FICT, objs: [[0, 0, 6, 5, 'REACH THE MINE TRACK'], [1, 6, -26, 4, 'DROP THE MINE SHAFT', 20, 12], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mSnoop() { return opCamp({ art: 13, extra: (a) => { fire(a, -2.6, -23.6); fire(a, 2.4, -25.2); fire(a, 0.6, -21.2); flagpole(a, 5.6, -27.0); drums(a, -5.2, -27.4, 20); }, code: 'OP SNOOP', name: 'THE CAMPFIRE', place: 'GORONGOSA, MOZAMBIQUE', date: 'DECEMBER 1978', type: 0, wp: [2, 3], airstrikes: 2, stealth: true, horses: true, n: 10, sky: rgb(106, 142, 182), brief: 'Find the camp by its fires, mark it for the strike and get clear before the aircraft arrive.', note: 'Fictionalised recon task. ' + FICT, objs: [[0, 0, 8, 5, 'FOLLOW THE CAMP TRACK'], [0, 0, -24, 6, 'SEARCH THE CAMPFIRE SITE'], [2, 0, -30, 4, 'MARK THE CAMPFIRE CAMP', 25, 20], [4, 0, 48, 5, 'EXFIL TO THE DZ']] }); }
+    function mUric() { return opCamp({ art: 14, code: 'OP URIC', name: 'THE COLD TRAIL', place: 'LUPANE, RHODESIA', date: 'JANUARY 1979', type: 1, wp: [1, 3], airstrikes: 1, horses: true, n: 13, sky: rgb(130, 152, 178), ground: rgb(148, 126, 90), extra: (a) => { tent(a, -10, 5, 4.2, 3.6); drums(a, 2.6, -22.8, 15); fire(a, -5.2, 2.4); }, brief: 'Track the group to a bush camp, cut the supply cache and get back to the pickup point.', note: 'Fictionalised cache task. ' + FICT, objs: [[0, 0, -2, 5, 'REACH THE BUSH CAMP'], [1, 0, -24, 4, 'CUT THE SUPPLY CACHE', 20, 11], [4, 0, 48, 5, 'EXFIL TO THE LZ']] }); }
+    function mWinter() { return opCamp({ art: 15, extra: (a) => { drums(a, -5.0, -27.2, 12); drums(a, 5.0, -27.2, -12); fire(a, 6.2, 29.6); drums(a, -5.4, 30.4, 18); }, code: 'OP WINTER', name: 'THE LAST ROAD', place: 'LUSAKA OUTSKIRTS, ZAMBIA', date: 'FEBRUARY 1980', type: 2, wp: [3, 2], airstrikes: 2, n: 16, water: true, steel: C.darksteel, brief: 'The last road bridge inside Zambia. Drop the span, clear the road block and make the final pickup.', note: 'Fictionalised; 1980, Zimbabwe independent; unrecognised white-minority state; casualties disputed.', objs: [[1, 0, 20, 4, 'DROP THE LAST BRIDGE', 20, 12], [3, 0, -30, 13, 'CLEAR THE ROAD BLOCK'], [4, 0, 48, 5, 'FINAL PICKUP AT THE LZ']] }); }
 
     R.MISSIONS_DEFAULT = () => [mNeutron(), mShovel(), mDingo(), mGatling(), mDice(), mAztec(), mBumper(), mCauldron(), mEland(), mGriffin(), mHeavy(), mQuartz(), mSnoop(), mUric(), mWinter()];
     const artMax = () => Math.max(0, (ART ? ART.art.length : 16) - 1);
@@ -395,6 +422,11 @@
         { id: 'wall', name: 'Wall 8m', kind: 'cover', make: (x, z) => { const b = []; wall(b, x - 4, z - 0.3, x + 4, z + 0.3, 2.2, C.wood); return b; } },
         { id: 'sandbag', name: 'Sandbags 4m', kind: 'cover', make: (x, z) => { const b = []; wall(b, x - 2, z - 0.4, x + 2, z + 0.4, 1.0, C.sand); return b; } },
         { id: 'truck', name: 'Truck', kind: 'compound', make: (x, z) => { const b = []; truck(b, x, z, true); return b; } },
+        { id: 'flagpole', name: 'Flagpole', kind: 'compound', make: (x, z) => { const b = []; flagpole(b, x, z, 1); return b; } },
+        { id: 'mast', name: 'Radio mast', kind: 'compound', make: (x, z) => { const b = []; mast(b, x, z, 1); return b; } },
+        { id: 'arch', name: 'Camp gate arch', kind: 'compound', make: (x, z) => { const b = []; arch(b, x, z, 0, 1); return b; } },
+        { id: 'drums', name: 'Fuel drums', kind: 'cover', make: (x, z) => { const b = []; drums(b, x, z, 0); return b; } },
+        { id: 'fire', name: 'Campfire', kind: 'compound', make: (x, z) => { const b = []; fire(b, x, z); return b; } },
         { id: 'water', name: 'Water 12x8', kind: 'terrain', make: (x, z) => [box(x - 6, 0, z - 4, x + 6, 0.12, z + 4, C.water, null, TEX.water)] },
         { id: 'road', name: 'Road 4x12', kind: 'terrain', make: (x, z) => [box(x - 2, 0, z - 6, x + 2, 0.06, z + 6, C.road, null, TEX.earth)] },
         { id: 'crate', name: 'Crates', kind: 'cover', make: (x, z) => [cbox(x, z, 2.0, 2.0, 0, 1.0, C.crate, null, TEX.wood), cbox(x + 1.4, z + 0.2, 1.3, 1.3, 0, 0.8, C.crate, null, TEX.wood)] },
@@ -616,7 +648,7 @@
         const ms = (D.missions || []).slice(0, 15), parts = [];
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; parts.push(head);
         for (const m of ms) {
-            const ps = ((m.boxes && m.boxes.props) || []).filter(p => p && p.t >= 0 && p.t <= 6).slice(0, 170);
+            const ps = ((m.boxes && m.boxes.props) || []).filter(p => p && p.t >= 0 && p.t <= 11).slice(0, 170);
             const b = new Uint8Array(2 + ps.length * 8), dv = new DataView(b.buffer);
             dv.setUint16(0, ps.length, true);
             ps.forEach((p, i) => { const o = 2 + i * 8; b[o] = p.t & 255; b[o + 1] = (p.yaw || 0) & 255; dv.setInt16(o + 2, s16((+p.x || 0) * 8), true); dv.setInt16(o + 4, s16((+p.z || 0) * 8), true); dv.setUint16(o + 6, u16((+p.s || 1) * 256), true); });
@@ -637,7 +669,7 @@
         return out;
     }
     R.packRART = () => ART ? packSeq(ART.art) : new Uint8Array(0);
-    R.packRSPR = () => ART ? packSeq(ART.sprites.concat(ART.weapons || [ART.weapon])) : new Uint8Array(0);
+    R.packRSPR = () => ART ? packSeq(ART.sprites.concat(ART.weapons || [ART.weapon], ART.reload || [])) : new Uint8Array(0);
     R.packRTEX = () => ART ? packSeq(ART.tex) : new Uint8Array(0);
     R.artCount = () => (ART ? ART.art.length : 0);
     R.artPreview = idx => (ART && ART.art[idx]) ? b64dec(ART.art[idx].data) : null;
@@ -647,7 +679,7 @@
         const D = P && P.rhodesia; const chk = R.validate(P);
         if (!chk.ok) throw new Error('C Squadron campaign has problems: ' + chk.problems.join('; '));
         const w3 = packW3DW(D), rh = packRHOD(D), pr = R.packRPRP(D), secs = [['W3DW', w3], ['RHOD', rh], ['RPRP', pr]]; const artBytes = [0, 0, 0];
-        if (ART) { const ra = packSeq(ART.art), rs = packSeq(ART.sprites.concat(ART.weapons || [ART.weapon])), rt = packSeq(ART.tex); artBytes[0] = ra.length; artBytes[1] = rs.length; artBytes[2] = rt.length; secs.push(['RART', ra], ['RSPR', rs], ['RTEX', rt]); }
+        if (ART) { const ra = packSeq(ART.art), rs = packSeq(ART.sprites.concat(ART.weapons || [ART.weapon], ART.reload || [])), rt = packSeq(ART.tex); artBytes[0] = ra.length; artBytes[1] = rs.length; artBytes[2] = rt.length; secs.push(['RART', ra], ['RSPR', rs], ['RTEX', rt]); }
         else chk.warnings.push('the pre-rendered art pack is not loaded: this ROM uses flat colours only');
         const hdr = 20 + secs.length * 12;
         let off = (hdr + 15) & ~15, total = off; for (const x of secs) total += (x[1].length + 15) & ~15;

@@ -4899,6 +4899,24 @@
       "notes": "Owner: take all the completeness and story steps and make the game work like GTA (left bumper changes weapon, right bumper fires). Controls: B run, L weapon, R fire (hold auto), X/SELECT satchel. Shops: K_SHOP counters food $8, barber $15 (3 player looks), ammo $20, dub flip $15. Dice crate $5 a roll (7/11 $12, doubles $20, wins in save byte 23). MPD heat 2+ fine $25, faster patrols. Story: North Memphis 1997, D-Ray's cousin, bosses KILO/TEX/COUNT/REVEREND, leader runs at 3/4 kills, Grace's son on THE SINGLE, D-Ray alive (he started the curse), ending A burns / B keeps the tapes. Probe ds/tests/north_ms12_probe.py MS-12 OK; frontend full/skip OK; life probe PASS; phonk districts east/west PASS. NOT VERIFIED: sound, hardware, barber/ammo/tape shops and KEEP ending live, boss run live, full playthrough."
     },
     {
+      "id": "MS-13",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis opening film as a GTA-style horror trailer - tape label, location slam, blood-strobe ritual cut with the eight-tape sigil, radio-bug caption shot, side A end card",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c"
+      ],
+      "deliverable": "North Memphis boot film where each 250-frame district shot is five hard-cut beats: a tape label in the dark, a GTA-style location slam with caption box and fast low camera, a ritual cut with blood-red strobing sky and the eight-tape sigil, a wide crane shot with the K-BLK 97.1 radio bug and typed caption, and a SIDE A end card, with the horror copy about murder rituals for music",
+      "done_when": "north_frontend_probe.py full and skip pass on the rebuilt ROM (4 shots, tracks 1-4, 1000 frames, skip path), the film frames at each beat have been viewed, and docs/tasks/knowledge are updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-12"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-29",
+      "notes": "Owner: the intro cutscene should be more intense, a cross between GTA and a horror movie about murder rituals for music. world.c north_intro_play/north_intro_card rewritten with ns_rect/ns_sigil and a sky_now override (north_sky_on/r/g/b): 0-15 tape label in the dark, 16-95 GTA location slam (big gold name, gold rule, sliding caption box, low fast camera, SFX_HIT_HV), 96-175 ritual cut (blood strobing sky, heartbeat bars, eight-tape sigil with nail and cross bar, horror line, VHS glitch, SFX_BELL+SFX_SLAM, creeping low camera), 176-231 wide crane with NOW PLAYING <DISTRICT> - K-BLK 97.1 bug and typed 2-line caption with scanlines, 232-249 SIDE A end card. Same 4x250 frames and skip keys. Seen: north_frontend_probe full OK, skip OK; beat frames viewed for all four districts. NOT VERIFIED: sound by ear, real hardware, DraStic."
+    },
+    {
       "id": "WP-7.204",
       "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
       "consoles": [

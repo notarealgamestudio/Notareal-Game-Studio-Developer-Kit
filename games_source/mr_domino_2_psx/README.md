@@ -63,7 +63,9 @@ what is built and what is still open).
   LEFT/RIGHT picks the lay button ANY FACE / CROSS / CIRCLE / SQUARE / TRIANGLE; page 2: HOW TO PLAY) / OPENING
   (replays the opening cinema; returns to OPTION) / MEMORY CARD
   (CARD 1: SAVE, LOAD, OVER WRITE, FORMAT with an ARE YOU SURE prompt, and the original's messages; "NO MEMORY CARD
-  EXISTS IN MEMORY CARD SLOT 1" without a card). X or START picks, TRIANGLE goes back.
+  EXISTS IN MEMORY CARD SLOT 1" without a card). X, SQUARE, TRIANGLE or START picks, CIRCLE goes back (the original's OK
+  and EXIT buttons: OK = Cross/Square/Triangle/START, EXIT = Circle; SELECT also goes back; START closes the option
+  screens that show a back hint, as before).
 - SELECT CHARACTER: the five real 3D characters (own meshes and DMN animation files), front view on the mat.
   Only Mr. and Miss Domino start unlocked; LEFT/RIGHT skip the locked three.
 - SELECT NUMBER (0-9 per half; CDEF defaults 2/5, 3/4, 6/6, 1/1, 9/9, read from the original: Mr. 2/5, Miss 3/4):
@@ -77,7 +79,7 @@ what is built and what is still open).
   use the character's own colour (Mr. green, Miss pink).  SELECT SPEED (SLOW / FAST) shows the front view small
   above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
   (no 3-2-1 countdown).
-- Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers (LEFT moves Dom to the left of the screen, RIGHT to the right: +lat is screen RIGHT under the chase camera), UP/DOWN speed; a face
+- Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers (LEFT moves Dom to the left of the screen, RIGHT to the right: +lat is screen RIGHT under the chase camera), UP speeds Dom up and earns points (1 every 2 frames), DOWN slows him down and loses points (1 every 2 frames), no throttle at normal speed is flat (measured on the original); a face
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
@@ -107,7 +109,9 @@ what is built and what is still open).
   1000, 1500...). The cutscene shows the stage only, with no text banners, as in the original. So one domino on each main
   flashing pad and one lap bump clears a part in one go (host test 13c covers all 9 parts; the Toy Store's
   optional branch SPINNING TOP is still chained on the first lap by the bot run).
-- Scoring and ranks from the ROM: speed points, chain gauge points, trick bonus, clear bonus 2000 less 10 a
+- Scoring and ranks from the ROM: speed points (as measured on the original: UP +1 point every 2 frames, DOWN -1
+  point every 2 frames, flat at normal speed, independent of the character and of the SLOW/FAST start, clamped to
+  0..999,999), chain gauge points, trick bonus, clear bonus 2000 less 10 a
   standing domino. Results screen: PLACE (from the stage's ten rival scores), TRICKS n/need, DOMINOES LEFT BEHIND,
   NUMBERS LEFT, `YOU ARE THE BEST IN/ON THE <rank>` from the ROM's 6 x 8 thresholds (`0x800734C4`; TOWN, CITY,
   COUNTY, COUNTRY, U.S., WORLD, EARTH, UNIVERSE),   `RANK IN THE <rank>` on a new best, FINAL, NEXT/TOTAL.
@@ -142,12 +146,16 @@ what is built and what is still open).
   (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100,
   sprites 50-unit half size), so each one covers exactly one floor cell in a lane column; side tiles sit at
   lat +-200.
-- START pauses with RESUME / RESTART / RETIRE (UP/DOWN picks, X confirms; START resumes, SELECT still goes to the
-  title). HUD, as in the original, icons and numbers only: round trick lamps top left (one per switch; gold =
+- START pauses: `PAUSE!` with `RESTART Xn` / `RETIRE` / `EXIT` (UP/DOWN picks). START or CIRCLE resumes the run;
+  OK (X / SQUARE / TRIANGLE / START) on EXIT resumes at once; OK on RESTART or RETIRE asks `ARE YOU SURE?  YES  NO`
+  with NO picked first (LEFT/RIGHT picks, OK answers, CIRCLE cancels back to the rows). YES on RESTART spends one
+  continue and opens the stage card; YES on RETIRE returns to the title. As in the original. HUD, as in the original,
+  icons and numbers only: round trick lamps top left (one per switch; gold =
   required fired, green = optional fired, orange = a domino arms it, grey = open) with the domino power gauge pole
   under the first lamp (fills and changes colour as the dominoes fall in one run); the pink score with the small
   word `points` top right; the domino piece counter (domino tile, triangle, pieces left) bottom right. `READY`
-  flashes at the start of a run and `HURRY UP` when stamina is low. No message banners in play, in trick cutscenes
+  flashes at the start of a run and `HURRY UP` when about 1000 frames (17 s) are left (measured on the original).
+  The day is 6000 frames at SLOW and 3900 at FAST (the original's FAST day is about 65% of the SLOW day). No message banners in play, in trick cutscenes
   or on tiles.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
   D-M-?0 +20% speed and slower breath drain. Unlocks as in the original: Bruce for beating the game, Pierre for
@@ -258,9 +266,9 @@ splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspac
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
 243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
-0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5
-`78ea5d9351b757b3c3aa3cc439b3731f`); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title
-and the attract demo.
+0.24 (rebuilt 29 December 2026 with the original's buttons, speed-scoring rule, pause dialog and day clock, the
+intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5 `386ab636c6dc0e43ae41952736b7ff0c`);
+it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
 
@@ -303,6 +311,21 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Sixteenth build (29 December 2026, the original's functions): the owner asked for a deep dive of the original and for
+Mr. Domino 2's functions to be more like it. Second pass on the original disc, written down in
+`docs/MR_DOMINO_FUNCTION_DEEP_DIVE.md`: score RAM `0x8008CEE0` and routine `score_add` `0x8002272c` (+1 point every
+2 frames with UP, -1 every 2 frames with DOWN, flat at normal speed, clamped 0..999,999), day clock `0x800B2D54` (SLOW
+2640 units ~5900 frames, FAST ~1735 units ~3900 frames, HURRY UP ~1000 frames before the end), front-end buttons
+(OK = Cross/Square/Triangle/START, EXIT = Circle), pause (`ARE YOU SURE?  YES / NO` on RESTART and RETIRE, NO picked
+first, Circle cancels; YES on RESTART spends a continue) and GAME OVER (Circle exits to the title). `src/main.c`:
+`day_max()` (FAST day 65% of SLOW), `HURRY_UP 1000`, `score_add()` with `SCORE_MAX 999999`, UP/DOWN throttle scoring
+replacing the old `spd >= SPD_FAST` rule, the `pause_confirm` / `pause_yes` dialog, the `confirm` / `uiexit` button
+groups and the hint lines `X SQ TRI OK   O EXIT`. Host harness: 530 PASS (ALL OK); `node ds/tests/test_domino2.js` 535
+pass; `node ds/tests/test_domino2_editor.js` 83 pass. Seen in pcsx_rearmed on the rebuilt disc: menu hint with `O EXIT`,
+Cross and Triangle = OK, UP scoring 0 -> 26 points and staying flat, Circle laying dominoes in the run (no pause),
+`PAUSE!` rows, `ARE YOU SURE?` with NO first, RIGHT to YES, Circle cancel, YES on RESTART -> QUICK MART card -> run
+again. Not seen: GAME OVER / CONTINUE? on the new disc, RETIRE's dialog in the emulator, stages 2-8, sound by ear.
 
 Fifteenth build (29 December 2026, AIDOM's chrome back): the owner asked why AIDOM was solid white in the run
 screenshots instead of the chrome of the previews. Cause: in the run the camera is behind him, and the engine's

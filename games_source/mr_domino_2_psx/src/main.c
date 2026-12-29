@@ -443,8 +443,10 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define SPD_SLOW 200              /* 16ths of a unit a frame: the select screen's SLOW */
 #define SPD_FAST 280              /* FAST */
 #define TRICK_BONUS 70            /* default dominoes a fired trick gives back (each switch carries its own refund) */
-#define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, as on the original's stage 1) */
-#define HURRY_UP 1500             /* frames left when the original's HURRY UP warning starts to flash */
+#define STAM_MAX 6000             /* frames of running before the day ends (100 seconds, the original's stage 1 SLOW day) */
+#define DAY_FAST_PCT 65           /* the original's FAST day is about 65% of SLOW (measured 3900 vs 5900 frames on stage 1) */
+#define HURRY_UP 1000             /* frames left when the original's HURRY UP warning starts to flash (measured ~1000) */
+#define SCORE_MAX 999999          /* the original's score_add clamps the score to 000F423F (999,999) */
 #define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-200, so you must steer onto them */
@@ -480,6 +482,8 @@ static int unlocked[NCHAR], campaign_done;          /* character unlock flags; c
 static int lay_mode;         /* BUTTON ASSIGN: 0 = any face button, 1..4 = CROSS, CIRCLE, SQUARE, TRIANGLE */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
 static int pause_i;          /* pause menu row as on the original's PAUSE screen: 0 RESTART Xn, 1 RETIRE, 2 EXIT (resume) */
+static int pause_confirm;    /* pause ARE YOU SURE? question is showing (RESTART and RETIRE ask first) */
+static int pause_yes;        /* the picked answer of ARE YOU SURE?: 0 NO (first, as on the original), 1 YES */
 static int fail_sel;         /* GAME OVER CONTINUE? row: 0 YES, 1 NO */
 #define PAUSE_ROWS 3
 static int intro_done;       /* the opening cinematic plays once per boot, after the title */
@@ -876,11 +880,20 @@ static void start_part(void) {
     snap_part();
     int ps = cur_s(PS); int x, z, a; track_pos(ps, 0, &x, &z, &a); py = ground_y(ps, 0); pyaw = (1024 - a) & 4095;
 }
+/* the day's length: the original's FAST start has a shorter day than SLOW (measured: 2640 time units at SLOW, about
+ * 1735 at FAST, ticking about one unit every two frames) */
+static int day_max(void) { return speed_sel ? STAM_MAX * DAY_FAST_PCT / 100 : STAM_MAX; }
+/* every score change goes through here: the original's score_add never lets the score go below zero and clamps it
+ * at 999,999 (0x8002272c: add, clamp to 0 on negative, clamp to 000F423F on overflow) */
+static void score_add(int d) {
+    score += d;
+    if (score < 0) score = 0; else if (score > SCORE_MAX) score = SCORE_MAX;
+}
 static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
-    stam = STAM_MAX; stam_acc = 0;
-    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; name_new = 0; pop_t = 0;
+    stam = day_max(); stam_acc = 0;
+    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
@@ -969,7 +982,7 @@ static void chain_end(void) {
     ndom = w; chain_on = 0; chain_i = 0; chain_len = 0; chain_tricks = 0;
     if (cleared) {                              /* all required tricks are lit: this part is clear */
         int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
-        score += 2000 - behind * 10; if (score < 0) score = 0;      /* clear bonus, less the dominoes left standing */
+        score_add(2000 - behind * 10);                              /* clear bonus, less the dominoes left standing */
         if (part + 1 < STAGES[stage].nparts) {  /* a multi-part stage goes on to its next part at once */
             part++;
             start_part();
@@ -1004,7 +1017,7 @@ static int chain_link(int from) {
 static void knock_between(int from, int to) {
     for (int j = from + 1; j < to; j++) if (dom[j].state == 0) {
         dom[j].state = 1; dom[j].hit = 1; chain_len++;
-        score += 10 + (chain_len > 60 ? 60 : chain_len);
+        score_add(10 + (chain_len > 60 ? 60 : chain_len));
     }
 }
 /* the next row falling at the marked spot during the cutscene: its lean at cutscene frame cut_t, or -1 */
@@ -1048,11 +1061,11 @@ static void update_chain(void) {
         if (d->state == 0 || !d->hit) {                           /* the chain head: score it and press its switch */
             if (d->state == 0) d->state = 1;
             d->hit = 1; chain_len++; se_play(SE_CHAIN0 + ((chain_len >> 1) > 15 ? 15 : (chain_len >> 1)));   /* the chain climbs the scale */
-            score += 10 + (chain_len > 60 ? 60 : chain_len);          /* domino power gauge: a longer run scores more a piece */
+            score_add(10 + (chain_len > 60 ? 60 : chain_len));        /* domino power gauge: a longer run scores more a piece */
             { int gi = d->trick >= 0 ? d->trick : trick_at(d); if (gi >= 0) {      /* the falling domino reaches the pad cell */
                 gad_t *g = &gad[gi]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
                 if (g->required) req_done++;
-                score += 500 * chain_tricks;                          /* tricks in one chain double, triple... */
+                score_add(500 * chain_tricks);                        /* tricks in one chain double, triple... */
                 pop_t = 48; pop_bonus = 500 * chain_tricks; pop_mul = chain_tricks;   /* the score pops up over the row */
                 { int ppx, ppz, ppa; track_pos_r(g->route, g->s, g->lat, &ppx, &ppz, &ppa);
                   pop_x = ppx; pop_y = ground_y_r(g->route, g->s, g->lat) + 210; pop_z = ppz; }
@@ -1222,9 +1235,14 @@ static void update_run(void) {
               reel_t = REEL_LEN; reel_lat = nl; se_play(SE_BUMP);
           } }
     }
-    /* running fast earns points, slowing down loses them */
-    if (spd >= SPD_FAST) { if (++pt_speed >= 4) { pt_speed = 0; score += 1; } }
-    else { if (++pt_speed >= 16) { pt_speed = 0; if (score > 0) score--; } }
+    /* the original's speed score (measured on the disc, stage 1): holding UP earns 1 point every 2 frames, holding
+     * DOWN loses 1 every 2 frames, and at normal speed the score does not change.  The accel and decel floor tiles
+     * put him in the same fast or slow state.  The SLOW/FAST start choice and a character's own speed trait do not
+     * change the score by themselves (the FAST start only has a shorter day). */
+    { int fastq = HELD(PAD_UP) || fast_t > 0;
+      int slowq = !fastq && (HELD(PAD_DOWN) || slow_t > 0);
+      if (fastq || slowq) { if (++pt_speed >= 2) { pt_speed = 0; score_add(fastq ? 1 : -1); } }
+      else pt_speed = 0; }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
     if (lay_held() && !reeling) {
         /* dominoes stand SPACING world units apart behind him (world distance, not course distance: at the edge of a
@@ -1242,7 +1260,7 @@ static void update_run(void) {
         int ds = sdiff_r(route, ps, tiles[i].s), dl = plat - tiles[i].lat;
         if (ds <= -TILE_LONG || ds >= TILE_LONG || dl <= -TILE_SIDE || dl >= TILE_SIDE) continue;
         switch (tiles[i].kind) {
-        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = STAM_MAX; stam_acc = 0; } break;
+        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = day_max(); stam_acc = 0; } break;
         case TK_RESET: if (reset_cool == 0) {
             ndom = 0; chain_len = 0; tricks = 0; req_done = 0; cleared = 0; reset_cool = 90;
             for (int g = 0; g < cp->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
@@ -2208,7 +2226,7 @@ static void hud(void) {
             big_text(x, y, 2, lb, r, g, bb);
             if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + big_w(lb, 2) + 16, y + 8, r, g, bb); }
         }
-        big_text_c(214, 1, "UP/DOWN PICK   X OR START OK", 60, 84, 64);
+        big_text_c(214, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 60, 84, 64);
         break;
     }
     case ST_OPTIONS: {
@@ -2223,7 +2241,7 @@ static void hud(void) {
                 diamond(x - 16, y + 8, OC[i][0], OC[i][1], OC[i][2]); diamond(x + big_w(IT[i], 2) + 16, y + 8, OC[i][0], OC[i][1], OC[i][2]);
             } else big_text_c(y, 2, IT[i], 92, 96, 110);
         }
-        big_text_c(212, 1, "X  OK     TRIANGLE  BACK", 60, 84, 64);
+        big_text_c(212, 1, "X/SQ/TRI OK   O EXIT", 60, 84, 64);
         break;
     }
     case ST_RANKING: {
@@ -2243,7 +2261,7 @@ static void hud(void) {
             for (int d = 0; d < 4; d++) diamond(90 + d * 14, y + 26, 200 - d * 26, 150 + d * 10, 90 + d * 26);
         }
         arrow_r(300, 80, 250, 248, 240); if (rank_top > 0) arrow_l(14, 80, 250, 248, 240);
-        big_text_c(214, 1, "UP/DOWN SCROLL   LEFT/RIGHT STAGE   X  EXIT", 60, 84, 64);
+        big_text_c(214, 1, "UP/DOWN SCROLL   LEFT/RIGHT STAGE   O  EXIT", 60, 84, 64);
         break;
     }
     case ST_SOUND: {
@@ -2261,7 +2279,7 @@ static void hud(void) {
             if (on) diamond(22, y + 9, 255, 222, 80);
         }
         big_text_c(192, 1, "LEFT/RIGHT  LEVEL     UP/DOWN  ROW", 205, 235, 210);
-        big_text_c(212, 1, "TRIANGLE  BACK", 60, 84, 64);
+        big_text_c(212, 1, "O  EXIT", 60, 84, 64);
         break;
     }
     case ST_MEMCARD:
@@ -2270,7 +2288,7 @@ static void hud(void) {
         if (!mc_card) {
             big_text_c(84, 1, "NO MEMORY CARD EXISTS", 240, 240, 235);
             big_text_c(98, 1, "IN MEMORY CARD SLOT 1", 240, 240, 235);
-            if (frame_no & 32) big_text_c(168, 1, "TRIANGLE  BACK", 255, 222, 80);
+            if (frame_no & 32) big_text_c(168, 1, "O  EXIT", 255, 222, 80);
         } else if (mc_confirm) {
             big_text_c(64, 1, "CARD 1", 190, 200, 235);
             big_text_c(92, 2, "ARE YOU SURE", 255, 222, 80);
@@ -2279,13 +2297,13 @@ static void hud(void) {
                 big_text(96, 124, 2, "YES", yes ? 120 : 90, yes ? 230 : 96, yes ? 160 : 110);
                 big_text(200, 124, 2, "NO", !yes ? 255 : 90, !yes ? 110 : 96, !yes ? 96 : 110);
             }
-            big_text_c(170, 1, "LEFT/RIGHT PICK   X OK   TRIANGLE BACK", 205, 235, 210);
+            big_text_c(170, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
         } else if (!mc_fmt) {
             big_text_c(64, 1, "CARD 1", 190, 200, 235);
             big_text_c(92, 1, "UNFORMATTED MEMORY CARD", 240, 240, 235);
             big_text_c(124, 2, "FORMAT", 255, 222, 80);
             diamond((SW - big_w("FORMAT", 2)) / 2 - 16, 132, 255, 222, 80); diamond((SW + big_w("FORMAT", 2)) / 2 + 16, 132, 255, 222, 80);
-            big_text_c(196, 1, "X  OK     TRIANGLE  BACK", 205, 235, 210);
+            big_text_c(196, 1, "X/SQ/TRI OK   O EXIT", 205, 235, 210);
         } else {
             big_text_c(64, 1, "CARD 1", 190, 200, 235);
             if (!mc_file) big_text_c(82, 1, "NO DATA EXISTS IN THE MEMORY CARD", 190, 200, 235);
@@ -2302,7 +2320,7 @@ static void hud(void) {
                     if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + big_w(l, 2) + 16, y + 8, r, g, bb); }
                 }
             }
-            big_text_c(196, 1, "UP/DOWN PICK   X  OK     TRIANGLE  BACK", 205, 235, 210);
+            big_text_c(196, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
         }
         if (mc_msg_t > 0) big_text_c(170, 1, mc_msg, 255, 226, 90);
         break;
@@ -2316,7 +2334,7 @@ static void hud(void) {
             "FALLING DOMINOES SET THE TRICK SWITCHES" };
         static const char *const L2[5] = {
             "FIRE EVERY REQUIRED TRICK TO CLEAR",
-            "FAST SCORES POINTS - SLOW LOSES THEM",
+            "HOLD UP SCORES POINTS - DOWN LOSES THEM",
             "RECOVER TILES REFILL STAMINA",
             "RESET TILES CLEAR LINE AND TRICKS",
             "HINT TILES LINK ONE TRICK TO THE NEXT" };
@@ -2330,11 +2348,11 @@ static void hud(void) {
             big_text_c(84, 1, "LEFT/RIGHT CHANGES THE LAY BUTTON", 190, 200, 225);
             for (int i = 0; i < 5; i++) big_text_c(108 + i * 13, 1, L[i], 232, 232, 226);
             big_text_c(176, 1, "PAGE 1 OF 2", 150, 160, 190);
-            if (frame_no & 32) big_text_c(192, 1, "X  HOW TO PLAY    START  BACK", 255, 222, 80);
+            if (frame_no & 32) big_text_c(192, 1, "X/SQ/TRI  HOW TO PLAY    O  EXIT", 255, 222, 80);
         } else {
             for (int i = 0; i < 5; i++) big_text_c(68 + i * 14, 1, L2[i], 232, 232, 226);
             big_text_c(148, 1, "PAGE 2 OF 2", 150, 160, 190);
-            if (frame_no & 32) big_text_c(170, 1, "X  BUTTON ASSIGN    START  BACK", 255, 222, 80);
+            if (frame_no & 32) big_text_c(170, 1, "X/SQ/TRI  BUTTON ASSIGN    O  EXIT", 255, 222, 80);
         }
         break;
     }
@@ -2343,7 +2361,7 @@ static void hud(void) {
         arrow_l(76, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]); arrow_r(244, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]);
         big_text_c(188, 2, CNAME[character], 22, 44, 116);
         big_text_c(208, 1, CTAG[character], 244, 248, 235);
-        big_text_c(224, 1, "LEFT/RIGHT PICK   X OR START OK", 205, 235, 210);
+        big_text_c(224, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
         break;
     case ST_NUMBER:
         big_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
@@ -2352,15 +2370,15 @@ static void hud(void) {
         { int ar = CTHM[character][0], ag = CTHM[character][1], ab = CTHM[character][2], ay = dot_sel ? 150 : 100;
           arrow_l(82, ay, ar, ag, ab); arrow_r(238, ay, ar, ag, ab); }
         big_text_c(207, 1, "UP/DOWN PICK HALF   LEFT/RIGHT PICK DOTS", 244, 248, 235);
-        big_text_c(222, 1, "X OR START OK    TRIANGLE BACK", 205, 235, 210);
+        big_text_c(222, 1, "X/SQ/TRI/START OK    O EXIT", 205, 235, 210);
         break;
     case ST_SPEED:
         big_text_c(8, 2, "SELECT SPEED", 250, 110, 96);
         big_text(66, 188, 2, "SLOW", speed_sel == 0 ? 255 : 120, speed_sel == 0 ? 222 : 126, speed_sel == 0 ? 64 : 150);
         big_text(214, 188, 2, "FAST", speed_sel == 1 ? 255 : 120, speed_sel == 1 ? 222 : 126, speed_sel == 1 ? 64 : 150);
         if (speed_sel == 0) diamond(52, 196, 255, 222, 64); else diamond(200, 196, 255, 222, 64);
-        big_text_c(208, 1, "LEFT/RIGHT PICK   X OR START OK", 244, 248, 235);
-        big_text_c(223, 1, "TRIANGLE BACK", 205, 235, 210);
+        big_text_c(208, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK", 244, 248, 235);
+        big_text_c(223, 1, "O EXIT", 205, 235, 210);
         break;
     case ST_CARD: {
         const stage_t *st = &STAGES[stage];
@@ -2379,6 +2397,14 @@ static void hud(void) {
     case ST_PAUSE: {
         char pb[20];
         panel(50, 72, 220, 108);
+        if (pause_confirm) {                             /* the original's ARE YOU SURE? YES / NO (NO picked first) */
+            big_text_c(98, 2, "ARE YOU SURE?", 255, 222, 80);
+            big_text(112, 132, 2, "YES", pause_yes ? 255 : 160, pause_yes ? 226 : 160, pause_yes ? 90 : 170);
+            big_text(186, 132, 2, "NO", !pause_yes ? 255 : 160, !pause_yes ? 226 : 160, !pause_yes ? 90 : 170);
+            if (pause_yes) diamond(98, 140, 255, 222, 80); else diamond(222, 140, 255, 222, 80);
+            big_text_c(164, 1, "X/SQ/TRI OK   O EXIT", 240, 240, 235);
+            break;
+        }
         big_text_c(80, 2, "PAUSE!", 255, 222, 80);
         for (int i = 0; i < PAUSE_ROWS; i++) {
             if (i == 0) sprintf(pb, "RESTART X%d", continues);
@@ -2388,7 +2414,7 @@ static void hud(void) {
             big_text(x, y, 1, lb, on ? 255 : 150, on ? 226 : 160, on ? 90 : 190);
             if (on) { diamond(x - 12, y + 4, 255, 222, 80); diamond(x + big_w(lb, 1) + 12, y + 4, 255, 222, 80); }
         }
-        big_text_c(160, 1, "UP/DOWN PICK   X  OK   START  RESUME", 240, 240, 235);
+        big_text_c(160, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 240, 240, 235);
         break;
     }
     case ST_RESULT: {
@@ -2428,7 +2454,7 @@ static void hud(void) {
             if (on) { diamond(bx + 15, by - 12, 255, 222, 96); arrow_l(bx - 16, by + 17, 255, 222, 96); arrow_r(bx + 40, by + 17, 255, 222, 96); }
         }
         big_text_c(160, 1, "LEFT/RIGHT LETTER   UP/DOWN SLOT", 240, 240, 235);
-        big_text_c(174, 1, "X OR START  OK", 205, 235, 210);
+        big_text_c(174, 1, "X/SQ/TRI/START OK", 205, 235, 210);
         break;
     }
     case ST_FAIL:
@@ -2442,7 +2468,7 @@ static void hud(void) {
             big_text(112, 136, 2, "YES", ys, gs, bs); big_text(186, 136, 2, "NO", yn, gn, bn);
             if (!fail_sel) diamond(98, 144, 255, 222, 80); else diamond(222, 144, 255, 222, 80);
         }
-        big_text_c(164, 1, "X/O OK   SELECT TITLE", 240, 240, 235);
+        big_text_c(164, 1, "X/SQ/TRI OK   O EXIT", 240, 240, 235);
         sprintf(b, "RESTART X%d", continues); big_text_c(178, 1, b, 170, 180, 205);
         break;
     }
@@ -2509,7 +2535,10 @@ static int chase_back(int cx, int cz, int wa) {
 static void game_frame(void) {
     frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; se_tick();
     bgm_tick();
-    int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_START);
+    /* the original's front-end buttons (measured on the disc): CROSS, SQUARE, TRIANGLE and START are OK; CIRCLE
+     * (and SELECT here) is EXIT.  Running is different: all four face buttons lay dominoes while held. */
+    int confirm = PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_START);
+    int uiexit = PRESSED(PAD_CIRCLE) || PRESSED(PAD_SELECT);
     switch (state) {
     case ST_TITLE:
         if (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
@@ -2561,7 +2590,7 @@ static void game_frame(void) {
     case ST_MENU:
         if (PRESSED(PAD_UP)) { menu_next(-1); se_play(SE_MOVE); }
         if (PRESSED(PAD_DOWN)) { menu_next(1); se_play(SE_MOVE); }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_TITLE; timer = 0; se_play(SE_BACK); }
+        if (uiexit) { state = ST_TITLE; timer = 0; se_play(SE_BACK); }
         else if (confirm) {
             se_play(SE_OK);
             int kind = menu_kind(menu_i);
@@ -2578,8 +2607,8 @@ static void game_frame(void) {
     case ST_OPTIONS:
         if (PRESSED(PAD_UP)) { opt_i = (opt_i + 4) % 5; se_play(SE_MOVE); }
         if (PRESSED(PAD_DOWN)) { opt_i = (opt_i + 1) % 5; se_play(SE_MOVE); }
-        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; menu_i = 0; timer = 0; se_play(SE_BACK); }
-        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) {
+        if (uiexit || PRESSED(PAD_START)) { state = ST_MENU; menu_i = 0; timer = 0; se_play(SE_BACK); }
+        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
             se_play(SE_OK);
             if (opt_i == 0) { rank_top = 0; rank_stage = 0; state = ST_RANKING; timer = 0; }
             else if (opt_i == 1) { sound_i = 0; state = ST_SOUND; timer = 0; }
@@ -2593,7 +2622,7 @@ static void game_frame(void) {
         if (PRESSED(PAD_DOWN)) { rank_top = rank_top < 8 ? rank_top + 1 : 0; se_play(SE_MOVE); }
         if (PRESSED(PAD_LEFT)) { rank_stage = (rank_stage + NSTAGE - 1) % NSTAGE; rank_top = 0; se_play(SE_MOVE); }
         if (PRESSED(PAD_RIGHT)) { rank_stage = (rank_stage + 1) % NSTAGE; rank_top = 0; se_play(SE_MOVE); }
-        if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
+        if (timer > 8 && (confirm || uiexit)) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     case ST_SOUND: {
         static int *lv[3] = {&sound_bgm, &sound_se, &sound_voice};
@@ -2601,22 +2630,22 @@ static void game_frame(void) {
         if (PRESSED(PAD_DOWN)) { sound_i = (sound_i + 1) % 3; se_play(SE_MOVE); }
         if (PRESSED(PAD_LEFT) && *lv[sound_i] > 0) { (*lv[sound_i])--; se_play(SE_MOVE); }
         if (PRESSED(PAD_RIGHT) && *lv[sound_i] < 10) { (*lv[sound_i])++; se_play(SE_LAY); }   /* a short tick to hear the level */
-        if (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
+        if (uiexit || PRESSED(PAD_START)) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     }
     case ST_MEMCARD:
         if (mc_confirm) {
             if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) { mc_confirm = mc_confirm == 1 ? 2 : 1; se_play(SE_MOVE); }
-            if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { mc_confirm = 0; timer = 0; se_play(SE_BACK); }
-            else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_START)) {
+            if (uiexit) { mc_confirm = 0; timer = 0; se_play(SE_BACK); }
+            else if (confirm) {
                 if (mc_confirm == 1) mc_do(mc_action_kind(mc_sel));      /* YES: format the card */
                 mc_confirm = 0; timer = 0; se_play(SE_OK);
             }
-        } else if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) {
+        } else if (timer > 8 && (uiexit || PRESSED(PAD_START))) {
             state = ST_OPTIONS; timer = 0; se_play(SE_BACK);
         } else if (PRESSED(PAD_UP) && mc_sel > 0) { mc_sel--; se_play(SE_MOVE); }
         else if (PRESSED(PAD_DOWN) && mc_sel + 1 < mc_action_count()) { mc_sel++; se_play(SE_MOVE); }
-        else if ((PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE)) && mc_action_count() > 0) {
+        else if ((PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) && mc_action_count() > 0) {
             int kind = mc_action_kind(mc_sel);
             if (kind == 3) { mc_confirm = 1; timer = 0; se_play(SE_OK); }
             else { mc_do(kind); se_play(SE_OK); }
@@ -2625,37 +2654,37 @@ static void game_frame(void) {
     case ST_HOWTO:
         if (!howto_page && PRESSED(PAD_LEFT)) { lay_mode = (lay_mode + 4) % 5; se_play(SE_MOVE); }
         else if (!howto_page && PRESSED(PAD_RIGHT)) { lay_mode = (lay_mode + 1) % 5; se_play(SE_MOVE); }
-        else if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE))) { howto_page ^= 1; timer = 0; se_play(SE_MOVE); }
-        else if (timer > 8 && (PRESSED(PAD_START) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
+        else if (timer > 8 && (PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) { howto_page ^= 1; timer = 0; se_play(SE_MOVE); }
+        else if (timer > 8 && (uiexit || PRESSED(PAD_START))) { state = ST_OPTIONS; timer = 0; se_play(SE_BACK); }
         break;
     case ST_SELECT:
         if (PRESSED(PAD_LEFT)) { char_next(-1); se_play(SE_MOVE); }
         if (PRESSED(PAD_RIGHT)) { char_next(1); se_play(SE_MOVE); }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_MENU; timer = 0; se_play(SE_BACK); }
+        if (uiexit) { state = ST_MENU; timer = 0; se_play(SE_BACK); }
         else if (confirm) { se_play(SE_OK); dot_top = CDEF[character][0]; dot_bot = CDEF[character][1]; dot_sel = 0; state = ST_NUMBER; timer = 0; }
         break;
     case ST_NUMBER:
         if (PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) { dot_sel ^= 1; se_play(SE_MOVE); }
         if (PRESSED(PAD_LEFT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 9) % 10; se_play(SE_MOVE); }
         if (PRESSED(PAD_RIGHT)) { int *d = dot_sel ? &dot_bot : &dot_top; *d = (*d + 1) % 10; se_play(SE_MOVE); }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SELECT; timer = 0; se_play(SE_BACK); }
+        if (uiexit) { state = ST_SELECT; timer = 0; se_play(SE_BACK); }
         else if (confirm) { se_play(SE_OK); state = ST_SPEED; timer = 0; }
         break;
     case ST_SPEED:
         if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT) || PRESSED(PAD_UP) || PRESSED(PAD_DOWN)) { speed_sel ^= 1; se_play(SE_MOVE); }
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_NUMBER; timer = 0; se_play(SE_BACK); }
+        if (uiexit) { state = ST_NUMBER; timer = 0; se_play(SE_BACK); }
         else if (confirm) { se_play(SE_OK); reset_level(); state = ST_CARD; timer = 0; }
         break;
     case ST_CARD:
-        if (PRESSED(PAD_TRIANGLE) || PRESSED(PAD_SELECT)) { state = ST_SPEED; timer = 0; se_play(SE_BACK); }
+        if (uiexit) { state = ST_SPEED; timer = 0; se_play(SE_BACK); }
         else if (confirm) { se_play(SE_GO); reset_level(); state = ST_RUN; timer = 0; }   /* the run starts at once, as in the original */
         break;
     case ST_RUN:
-        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; se_play(SE_OK); break; }
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; se_play(SE_OK); break; }
         update_run();
         break;
     case ST_CHAIN:
-        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = 0; se_play(SE_OK); break; }
+        if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; se_play(SE_OK); break; }
         update_chain();
         for (int g = 0; g < cp->ngad; g++) if (gad[g].fired) gad[g].t++;
         break;
@@ -2666,21 +2695,31 @@ static void game_frame(void) {
         if (cut_t >= CUT_LEN || (cut_t > 10 && PRESSED(PAD_START))) cut_finish();
         break;
     case ST_PAUSE:
+        if (pause_confirm) {                             /* the original's ARE YOU SURE? YES / NO */
+            if (PRESSED(PAD_LEFT) || PRESSED(PAD_RIGHT)) { pause_yes ^= 1; se_play(SE_MOVE); }
+            if (uiexit) { pause_confirm = 0; se_play(SE_BACK); }                 /* CIRCLE exits the question, back to the rows */
+            else if (confirm) {
+                pause_confirm = 0; se_play(SE_OK);
+                if (pause_yes) {
+                    if (pause_i == 0) { if (continues > 0) continues--; reset_level(); state = ST_CARD; timer = 0; }   /* RESTART: spends one restart, like the original */
+                    else { reset_level(); state = ST_TITLE; timer = 0; }                                               /* RETIRE: back to the title */
+                    pause_i = 0;
+                }
+            }
+            break;
+        }
         if (PRESSED(PAD_UP)) { pause_i = (pause_i + PAUSE_ROWS - 1) % PAUSE_ROWS; se_play(SE_MOVE); }
         if (PRESSED(PAD_DOWN)) { pause_i = (pause_i + 1) % PAUSE_ROWS; se_play(SE_MOVE); }
-        if (PRESSED(PAD_START)) { state = paused_from; timer = 0; pause_i = 0; se_play(SE_OK); }
-        else if (PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
-        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
+        if (PRESSED(PAD_START) || uiexit) { state = paused_from; timer = 0; pause_i = 0; se_play(SE_OK); }   /* START or CIRCLE resumes the run */
+        else if (PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE)) {
             se_play(SE_OK);
-            if (pause_i == 0) { reset_level(); state = ST_CARD; timer = 0; }     /* RESTART this stage */
-            else if (pause_i == 1) { reset_level(); state = ST_TITLE; timer = 0; }   /* RETIRE */
-            else { state = paused_from; timer = 0; }                                 /* EXIT back to the run */
-            pause_i = 0;
+            if (pause_i == 2) { state = paused_from; timer = 0; pause_i = 0; }   /* EXIT resumes the run at once */
+            else { pause_confirm = 1; pause_yes = 0; }                             /* RESTART / RETIRE ask ARE YOU SURE? first */
         }
         break;
     case ST_RESULT:
         grand = total + score;                 /* last game's running total, for the ranking screen */
-        if (timer > 60 && PRESSED(PAD_START)) {
+        if (timer > 60 && confirm) {
             se_play(SE_OK);
             if (name_new) { name_new = 0; name_i = 0; state = ST_NAME; timer = 0; break; }   /* new best: NAME ENTRY! first */
             result_advance();                  /* next stage card, or the ending after the last stage (bonus first if open) */
@@ -2702,10 +2741,10 @@ static void game_frame(void) {
         if (continues <= 0) fail_sel = 1;                                   /* no restarts left: only NO */
         if (timer > 40 && PRESSED(PAD_LEFT)) { fail_sel = 0; se_play(SE_MOVE); }
         if (timer > 40 && PRESSED(PAD_RIGHT)) { fail_sel = 1; se_play(SE_MOVE); }
-        if (timer > 40 && (PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_START))) {
+        if (timer > 40 && (PRESSED(PAD_CROSS) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE) || PRESSED(PAD_START))) {
             if (fail_sel == 0 && continues > 0) { continues--; reset_level(); state = ST_CARD; timer = 0; se_play(SE_OK); }   /* YES: another try, one restart spent */
             else { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                                          /* NO: back to the title */
-        } else if (timer > 40 && PRESSED(PAD_SELECT)) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }
+        } else if (timer > 40 && uiexit) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                   /* the original's CIRCLE = EXIT: back to the title */
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
@@ -2793,7 +2832,7 @@ static void game_init(void) {
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0; dot_top = 2; dot_bot = 5;
     continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     attract = 0; attract_t = 0;
-    have_save = 0; lay_mode = 0; pause_i = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
+    have_save = 0; lay_mode = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;
     name_new = 0; name_i = 0; pop_t = 0; player_name[0] = 'Y'; player_name[1] = 'O'; player_name[2] = 'U';
     for (int i = 0; i < NCHAR; i++) unlocked[i] = 0; unlocked[0] = 1; unlocked[1] = 1;
     for (int i = 0; i < NSTAGE; i++) { stage_best[i] = 0; best_rank[i] = -1; }

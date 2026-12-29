@@ -130,7 +130,7 @@ static void stage_data(int n) { load_stage(n); reset_level(); }
 static unsigned short bot_pad(void) {
     if (state != ST_RUN) return 0;
     int r = route, ps = cur_s(PS), tgt = 0, lay = 0, recover = 0, avoid = 0, take = 0;
-    if (stam < 4000) {                               /* recover tile on this route: the next unused one, a little ahead */
+    if (stam < day_max() * 2 / 3) {                  /* recover tile on this route: the next unused one, a little ahead */
         int best = 1800;
         for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == r && tiles[i].kind == TK_RECOVER && !tiles[i].used) {
             int ds = sdiff_r(r, tiles[i].s, ps); if (ds >= -20 && ds < best) { best = ds; tgt = tiles[i].lat; recover = 1; }
@@ -257,8 +257,18 @@ int main(int argc, char **argv) {
     chk(state == ST_MENU && menu_i == 0, "START skips the opening cinematic to the menu");
 
     /* ---- 2. the menu (START / RESTART X0 / OPTION) and the original's OPTION screens ---- */
-    press(PAD_TRIANGLE);
-    chk(state == ST_TITLE, "TRIANGLE on the menu goes back to the title");
+    press(PAD_CIRCLE);
+    chk(state == ST_TITLE, "CIRCLE (the original's exit button) on the menu goes back to the title");
+    press(PAD_START);
+    press(PAD_CIRCLE);
+    chk(state == ST_TITLE, "the title goes straight to the menu after the opening, and CIRCLE exits the menu back to the title");
+    press(PAD_START); press(PAD_TRIANGLE);
+    chk(state == ST_SELECT, "TRIANGLE is an OK button on the menu (the original's OK group: X, square, triangle, START)");
+    press(PAD_CIRCLE);
+    chk(state == ST_MENU, "CIRCLE is the exit button on SELECT CHARACTER");
+    press(PAD_CIRCLE);
+    chk(state == ST_TITLE, "CIRCLE on the menu goes back to the title");
+    continues = 0;                                     /* the menu OK above started a new game; back to the fresh boot state */
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "after the opening the title goes straight to the menu");
     press(PAD_DOWN);
@@ -279,9 +289,13 @@ int main(int argc, char **argv) {
     chk(sound_se == 9, "and lowers it again");
     press(PAD_DOWN); press(PAD_RIGHT); press(PAD_LEFT);
     chk(sound_voice == 8, "DOWN picks the next channel");
-    press(PAD_TRIANGLE);
-    chk(state == ST_OPTIONS, "TRIANGLE leaves the sound mixer");
+    press(PAD_CIRCLE);
+    chk(state == ST_OPTIONS, "CIRCLE (exit) leaves the sound mixer");
     press(PAD_DOWN);
+    press(PAD_TRIANGLE);
+    chk(state == ST_HOWTO && howto_page == 0, "TRIANGLE (an OK button) on BUTTON ASSIGN opens the button pages");
+    step(0, 14); press(PAD_CIRCLE);
+    chk(state == ST_OPTIONS, "CIRCLE (exit) leaves the button pages");
     press(PAD_CROSS);
     chk(state == ST_HOWTO && howto_page == 0, "X on BUTTON ASSIGN opens the button pages");
     step(0, 14); press(PAD_CROSS);
@@ -309,8 +323,8 @@ int main(int argc, char **argv) {
     chk(rank_stage == 1 && rank_top == 0, "RIGHT switches the ranking to stage 2");
     press(PAD_LEFT);
     chk(rank_stage == 0 && rank_top == 0, "LEFT switches it back to stage 1");
-    step(0, 14); press(PAD_TRIANGLE);
-    chk(state == ST_OPTIONS, "TRIANGLE leaves the ranking screen");
+    step(0, 14); press(PAD_CIRCLE);
+    chk(state == ST_OPTIONS, "CIRCLE leaves the ranking screen");
     press(PAD_UP);
     chk(opt_i == 4, "UP from SCORE RANKING wraps to the new OPENING row");
     press(PAD_CROSS);
@@ -372,8 +386,8 @@ int main(int argc, char **argv) {
         chk(names, "each character has a name for the select screen");
     }
     for (int i = 0; i < 6 && character != 0; i++) press(PAD_RIGHT);
-    press(PAD_TRIANGLE);
-    chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
+    press(PAD_CIRCLE);
+    chk(state == ST_MENU, "CIRCLE on SELECT CHARACTER goes back to the menu");
 
     /* ---- 4. SELECT NUMBER ---- */
     to_number();
@@ -391,8 +405,8 @@ int main(int argc, char **argv) {
     chk(dot_bot == 0, "the pip count stops at zero");
     press(PAD_LEFT);
     chk(dot_bot == 9, "left from zero wraps to nine");
-    press(PAD_TRIANGLE);
-    chk(state == ST_SELECT, "TRIANGLE on SELECT NUMBER goes back to the character");
+    press(PAD_CIRCLE);
+    chk(state == ST_SELECT, "CIRCLE on SELECT NUMBER goes back to the character");
 
     /* ---- 5. SELECT SPEED and the stage card ---- */
     begin(0, 0);
@@ -408,8 +422,8 @@ int main(int argc, char **argv) {
     chk(speed_sel == 0, "and left back to SLOW");
     press(PAD_CROSS);
     chk(state == ST_CARD, "X on the speed screen opens the stage card");
-    press(PAD_TRIANGLE);
-    chk(state == ST_SPEED, "TRIANGLE on the stage card goes back to SELECT SPEED");
+    press(PAD_CIRCLE);
+    chk(state == ST_SPEED, "CIRCLE on the stage card goes back to SELECT SPEED");
 
     /* ---- 6. the original's run: Dom runs by himself, steers, speeds up, slows down and lays while a face button is held ---- */
     begin(0, 0);
@@ -424,6 +438,24 @@ int main(int argc, char **argv) {
         { int a0 = ps16; step(PAD_UP, 5); int fast = ps16 - a0; step(0, 10); a0 = ps16; step(PAD_DOWN, 5); int slow = ps16 - a0;
           chk(fast > slow, "UP speeds Dom up and DOWN slows him down"); }
     }
+    /* the original's speed score (measured on the disc): UP earns 1 point every 2 frames, DOWN loses 1 every 2
+     * frames, normal speed is flat, the score never goes below 0 and stops at 999,999 */
+    begin(0, 0);
+    plat = -200; step(0, 20);
+    chk(score == 0, "at normal speed with no throttle the score does not change");
+    begin(0, 0);
+    plat = -200; step(PAD_UP, 20);
+    chk(score == 10, "holding UP earns 1 point every 2 frames");
+    begin(0, 0);
+    plat = -200; score = 20; step(PAD_DOWN, 20);
+    chk(score == 10, "holding DOWN loses 1 point every 2 frames");
+    begin(0, 0);
+    plat = -200; score = 0; step(PAD_DOWN, 20);
+    chk(score == 0, "the score never goes below zero");
+    begin(0, 0);
+    plat = -200; score = SCORE_MAX - 5; step(PAD_UP, 20);
+    chk(score == SCORE_MAX, "the score is capped at the original's 999,999");
+    score = 0;
     begin(0, 0);
     plat = -300; step(0, 50);
     step(PAD_SQUARE, 30);
@@ -491,16 +523,19 @@ int main(int argc, char **argv) {
     press(PAD_START);
     chk(state == ST_RUN && stam >= STAM_MAX - 30 && ndom == 0 && score == 0, "the retry starts the same stage fresh");
     press(PAD_START);
-    press(PAD_SELECT);
-    chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
+    press(PAD_DOWN);
+    press(PAD_CROSS);
+    press(PAD_LEFT);
+    press(PAD_CROSS);
+    chk(state == ST_TITLE, "pause RETIRE asks ARE YOU SURE? and YES returns to the title");
     press(PAD_START);
     chk(state == ST_MENU && menu_i == 0, "the title goes straight to the menu now that the opening has played");
     press(PAD_DOWN);
     chk(menu_i == 1, "with continues left the RESTART row is selectable");
     press(PAD_START);
     chk(state == ST_SELECT && continues == 4, "START on RESTART opens SELECT CHARACTER and keeps the continues");
-    press(PAD_TRIANGLE);
-    chk(state == ST_MENU, "TRIANGLE on SELECT CHARACTER goes back to the menu");
+    press(PAD_CIRCLE);
+    chk(state == ST_MENU, "CIRCLE on SELECT CHARACTER goes back to the menu");
 
     /* ---- 10. the reset tile wipes the line and the tricks but keeps the score ---- */
     begin(0, 0);
@@ -768,7 +803,8 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* ---- 14. FAST clears stage 1 in fewer frames than SLOW, and the fast run scores the speed points ---- */
+    /* ---- 14. FAST is faster and its day is the original's shorter day; the speed score comes from UP and DOWN,
+     * not from the SLOW/FAST start choice ---- */
     {
         int slowf, fastf, slow_score, fast_score;
         begin(0, 0); slowf = bot_play(20000);
@@ -776,14 +812,19 @@ int main(int argc, char **argv) {
         slow_score = score;
         begin(0, 1);
         chk(state == ST_RUN && speed_sel == 1, "the FAST selection reaches the run");
+        chk(stam <= STAM_MAX * DAY_FAST_PCT / 100 + 5, "the FAST start has the original's shorter day (about 65% of the SLOW day)");
+        plat = -200; { int s0 = score; step(PAD_UP, 20); chk(score == s0 + 10, "holding UP in a FAST run earns the same 1 point every 2 frames"); }
         fastf = bot_play(20000);
         chk(state == ST_RESULT, "the bot clears stage 1 at FAST too");
         chk(fastf < slowf, "FAST clears in fewer frames than SLOW");
         fast_score = score;
-        chk(fast_score > slow_score, "running fast scores more than walking: speed points count");
+        chk(fast_score > 0 && slow_score > 0, "both clears score");
+        begin(0, 0);
+        plat = -200; step(0, 20);
+        chk(score == 0, "normal speed with no throttle scores nothing: the FAST mode itself adds no points");
         ps16 = 0;
     }
-    /* ---- 15. START pauses, SELECT returns to the title; a paused chain resumes ---- */
+    /* ---- 15. START pauses; CIRCLE or START resumes; EXIT resumes at once; RESTART and RETIRE ask ARE YOU SURE? ---- */
     begin(0, 0);
     step(PAD_CROSS, 30);
     press(PAD_START);
@@ -792,8 +833,34 @@ int main(int argc, char **argv) {
     press(PAD_START);
     chk(state == ST_RUN, "START again resumes the run");
     press(PAD_START);
-    press(PAD_SELECT);
-    chk(state == ST_TITLE, "SELECT on the pause screen returns to the title");
+    press(PAD_CIRCLE);
+    chk(state == ST_RUN, "CIRCLE (the original's exit button) on the pause screen resumes the run");
+    press(PAD_START);
+    press(PAD_DOWN);
+    chk(pause_i == 1, "DOWN picks RETIRE on the pause screen");
+    press(PAD_DOWN);
+    chk(pause_i == 2, "DOWN again picks EXIT");
+    press(PAD_CROSS);
+    chk(state == ST_RUN, "OK on EXIT resumes the run at once, without a question");
+    press(PAD_START);
+    press(PAD_CROSS);
+    chk(state == ST_PAUSE && pause_confirm && !pause_yes, "OK on RESTART asks ARE YOU SURE? with NO picked first");
+    press(PAD_CROSS);
+    chk(state == ST_PAUSE && !pause_confirm && pause_i == 0, "NO on ARE YOU SURE? goes back to the pause rows");
+    press(PAD_CROSS);
+    press(PAD_LEFT);
+    chk(pause_confirm && pause_yes, "LEFT picks YES");
+    press(PAD_CIRCLE);
+    chk(state == ST_PAUSE && !pause_confirm, "CIRCLE cancels ARE YOU SURE? back to the pause rows");
+    { int c0 = continues; press(PAD_CROSS); press(PAD_LEFT); press(PAD_CROSS);
+      chk(state == ST_CARD && continues == c0 - 1, "YES on RESTART opens the stage card and spends one restart, like the original"); }
+    begin(0, 0);
+    press(PAD_START);
+    press(PAD_DOWN);
+    press(PAD_CROSS);
+    press(PAD_LEFT);
+    press(PAD_CROSS);
+    chk(state == ST_TITLE, "YES on RETIRE returns to the title");
 
     /* ---- 16. sound effects: the original's SE bank goes into SPU RAM, and game events key SPU voices ---- */
     {
@@ -928,6 +995,8 @@ int main(int argc, char **argv) {
         begin(3, 0);                                 /* Pierre: -15% */
         b = ps16; step(0, 20); b = ps16 - b;
         chk(b < a, "Pierre runs slower than Mr. Domino");
+        begin(3, 0); plat = -200; step(PAD_UP, 20);
+        chk(score == 10, "Pierre's slower stride does not change the speed score: UP still earns 1 point every 2 frames");
         begin(0, 0);
         { ps16 = 0; plat = 0; int s0 = stam; step(0, 40); a = s0 - stam; }
         begin(3, 0);

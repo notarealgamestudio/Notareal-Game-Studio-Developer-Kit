@@ -191,7 +191,10 @@ not selected.
 
 - **Speed is score**: holding Up increases score continuously; Down drains score (easier to
   survive). The SLOW/FAST start choice changes the rate (FAST ≈ double score for the same rank
-  thresholds).
+  thresholds). *(Correction, 29 Dec 2026, measured on the original: UP = +1 point every 2
+  frames, DOWN = −1 point every 2 frames, no throttle at normal speed = flat, and the SLOW/FAST
+  choice alone gives no points. The score is clamped to 0..999,999. See
+  `MR_DOMINO_FUNCTION_DEEP_DIVE.md` §1.)*
 - **Domino Power Gauge**: a thermometer that fills with the current chain; the longer the chain, the
   more points per falling domino. It changes colour as it fills.
 - **Trick bonus**: multiplied when tricks are linked in one chain (double, triple, …).
@@ -261,8 +264,10 @@ logo ~1400-1700, memory-card notice, title "NO ONE CAN STOP Mr. DOMINO / PRESS A
 attract demos (a long chain, "300", "673 point"). Keys that work: START at the title -> menu
 `START / RESTART X0 / OPTION`; START -> `SELECT CHARACTER` (Mr. DOMINO); CIRCLE -> `SELECT NUMBER`
 (domino pips); CIRCLE -> `SELECT SPEED` (`SLOW` / `FAST`); CIRCLE -> NOW LOADING -> stage card
-"Phat Tony's Casino" -> READY -> GO!! -> run. (X = CROSS, O = CIRCLE: in this front end CIRCLE is the
-OK button on the select screens and CROSS is exit.)
+"Phat Tony's Casino" -> READY -> GO!! -> run. (Correction, 29 Dec 2026, from a second run with the
+harness pad names checked: OK = Cross, Square, Triangle, START and EXIT = Circle, with the hints
+"△ ✕ ▢ OK ◯ EXIT"; the earlier note that called Circle OK and Cross exit had the pad names swapped.
+See `MR_DOMINO_FUNCTION_DEEP_DIVE.md` §1.4.)
 
 **Stage 1: Phat Tony's Casino, 5 tricks, 88 dominoes.**
 - Dom runs the loop by himself through rooms (chessboard -> red dice carpet -> green board game ->
@@ -293,12 +298,16 @@ OK button on the select screens and CROSS is exit.)
 
 **Not done on the original yet:** firing 5 tricks in one day to see the clear screen, RETIRE, the
 answer NO to CONTINUE?, the exact scoring rule behind "point", and what the green-gem gauge measures.
+*(29 Dec 2026: the scoring rule, the day clock, the pause dialog (RESTART/RETIRE ask ARE YOU SURE?)
+and the front-end buttons were measured in a second pass: `MR_DOMINO_FUNCTION_DEEP_DIVE.md`.)*
 
 **Differences that playing the original showed, and what pack 26f of the sequel does:**
 1. *Pause.* Original: `PAUSE!`, rows `RESTART X5` / `RETIRE` / `EXIT`, START or EXIT resumes. Sequel
    was `PAUSED` with `RESUME` / `RESTART` / `RETIRE` and 3 restarts; pack 26f: `PAUSE!` with
    `RESTART Xn` / `RETIRE` / `EXIT` (START or EXIT resumes, RETIRE returns to the title, RESTART
-   opens the stage card again) and 5 restarts per new game (`CONTINUES_NEW 5`).
+   opens the stage card again) and 5 restarts per new game (`CONTINUES_NEW 5`). *(29 Dec 2026:
+   RESTART/RETIRE now ask `ARE YOU SURE? YES/NO` with NO first, and YES on RESTART spends a
+   continue; see `MR_DOMINO_FUNCTION_DEEP_DIVE.md` §2.)*
 2. *Day length.* Original: ~6000 frames (100 s) from READY to GAME OVER on stage 1. Sequel was 4800
    frames (80 s) at base drain; pack 26f: `STAM_MAX 6000`.
 3. *HURRY UP.* Original flashes blue `HURRY UP` late in the day. Sequel had no warning; pack 26f

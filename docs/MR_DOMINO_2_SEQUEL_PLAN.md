@@ -390,6 +390,13 @@ Owner report on stage 1: Mr. Domino outside the walk line and unable to reach sw
 Goal: each original stage plays like the original (positions, counts, mechanics), not just looks
 like it. The table is the acceptance list; positions come from the ROM work in §8.
 
+*Function pass, 29 December 2026:* the original's speed score (UP +1 / 2 frames, DOWN -1 / 2 frames,
+flat at normal speed, clamp 0..999,999), the FAST day (about 65% of SLOW), `HURRY UP` at 1000 frames,
+the OK/EXIT button groups (OK = Cross/Square/Triangle/START, EXIT = Circle), the pause `ARE YOU SURE?`
+dialog and GAME OVER's Circle exit were measured and matched in the engine; see
+`MR_DOMINO_FUNCTION_DEEP_DIVE.md`. Open: the accel/decel tile point bursts and the score clear at
+label `0x80027980`.
+
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|
 | 1 Phat Tony's Casino | 5 | — | Runtime palette changes | 5th trick; true casino course; **real switches done (s, lat from the board cells)**; **all 30 real tiles placed (9 accel, 11 decel, 2 stall, 6 drag, 2 goal; NTILE cap 32)**; **24 real scenery props placed**; **stages 2-6 scenery props placed (31/38/51/33/34)**; gadget props; table felt colours (`STAGEnn.DAT`) |

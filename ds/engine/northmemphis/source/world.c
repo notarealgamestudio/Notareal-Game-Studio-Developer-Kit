@@ -41,12 +41,17 @@
 void camera_reset(void) {}
 int world_story; int world_quit_story; int icw_goto_slots;
 int night_dim = 142;   /* 55% brightness with a cold blue lift: a street at 10:40 at night */
-/* The player of North Memphis: one original look, built with the same face painter the town uses (caw.c). */
-static Look player_body; static int player_body_ok;
+/* The player of North Memphis: one original look, built with the same face painter the town uses (caw.c).
+ * st_style (0..2) is changed at the barbers and rebuilt on the next frame. */
+static Look player_body; static int player_body_ok, player_body_style = -1;
 const Look *player_look(void)
 {
-    if (!player_body_ok) {
-        npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
+    if (st_style < 0 || st_style > 2) st_style = 0;
+    if (!player_body_ok || player_body_style != st_style) {
+        if (st_style == 0) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
+        else if (st_style == 1) npc_look(&player_body, 0, 7, HAIR_CURLY, 0, 1, 1, 9, 5, 5, 1.0f, 1.0f);  // curls, beard, hoodie, dark jeans
+        else npc_look(&player_body, 0, 6, HAIR_BALD, 0, 1, 0, 2, 6, 5, 1.0f, 1.0f);                   // shaved head, jersey, black jeans
+        player_body_style = st_style;
         player_body_ok = 1;
     }
     return &player_body;
@@ -57,7 +62,7 @@ void room_run(u16 *sub, int player, int id, const char *label);
 void arcade_free(u16 *sub, int cab, int free);
 extern int has_handheld;
 
-enum { K_MATCH, K_HOLO, K_JOE, K_ROOM, K_LOCKED, K_STUDIO };
+enum { K_MATCH, K_HOLO, K_JOE, K_ROOM, K_LOCKED, K_STUDIO, K_SHOP };
 typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
 typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 need; } Exit;   // need: 1 + the story unlock that opens it, 0 always open
 /* One person in the street. `lines` is the greeting, shown a line at a time on A. `q` is the question that
@@ -604,7 +609,7 @@ static int card_opponent(void)
  * title both go into the save with the rest of the money. */
 static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
 /* an MPD patrol car (white, blue and gold stripe) that drifts down the road now and then: block life, not a threat */
-static int cop_on, cop_t = 2400, cop_dir;
+static int cop_on, cop_t = 2400, cop_dir, cop_bust_cd;
 static float cop_pos;
 /* the Regal: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
@@ -1536,6 +1541,19 @@ static void wobble_fb(u16 *fb)
     }
 }
 
+/* the dice crate on the Smokey City kerb by Dee-Dee: A rolls the bones */
+static int dice_near(float px, float pz)
+{
+    return cur == 0 && px > 8.8f && px < 12.9f && pz > -7.3f && pz < -4.4f;
+}
+/* what each North Memphis shop counter sells (K_SHOP, arg 0..3; street_shop makes the sale) */
+static const char *shop_desc(int t)
+{
+    if (t == 0) return "A hot plate for $8. You eat it now: HP to full.";
+    if (t == 1) return "A fresh fade for $15. New look, +25 HP.";
+    if (t == 2) return "An ammo box for $20. Fills every gun you own.";
+    return "Blanks for $15. Press a dub and sell it on the block.";
+}
 static void phone_draw(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
@@ -1591,6 +1609,8 @@ static void phone_draw(float px, float pz, float pyaw)
             if (!(apartment & 1)) { sprintf(card, "For rent. Deposit $%d, rent $%d a week plus power.", HOMES[rh].deposit, HOMES[rh].rent); dtxt = card; }
             else if (life_home_id() == rh) dtxt = "Your home. The door is open.";
             else { sprintf(card, "You already rent %s.", HOMES[life_home_id()].name); dtxt = card; }
+        } else if (bd->kind == K_SHOP) {
+            dtxt = shop_desc(bd->arg);
         } else if (bd->kind == K_LOCKED) {
             dtxt = "Nailed shut. Something behind the boards is breathing.";
         } else if (bd->kind == K_STUDIO) {
@@ -1608,7 +1628,7 @@ static void phone_draw(float px, float pz, float pyaw)
             }
         }
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
-        const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : "A: ENTER   B: BACK";
+        const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : (bd->kind == K_SHOP) ? "A: BUY   B: BACK" : "A: ENTER   B: BACK";
         if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
         draw_text(fb, font_ui_bin, 6, 181, foot, RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
@@ -1625,14 +1645,15 @@ static void phone_draw(float px, float pz, float pyaw)
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "A:TALK  B:RUN  R:FIRE  L:GUN  X:CASE", RGB15(20, 21, 27));
     } else if (in_car) {
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text(fb, font_ui_bin, 6, 181, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
-    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL   B: WALK ON", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 181, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
+    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
+    else if (dice_near(px, pz)) draw_text(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $5  B: RUN  R: FIRE", RGB15(31, 26, 8));
+    else draw_text(fb, font_ui_bin, 6, 181, "A:TALK  B:RUN  R:FIRE  L:GUN  X:CASE", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
@@ -2241,7 +2262,7 @@ void world_run(u16 *subfb, int player)
         if (street_satchel_open() || sat_was || story_was || story_up) { kd = 0; kh = 0; }   /* satchel or story card freezes the street */
         if (!street_satchel_open() && (frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
-        int run = (kh & KEY_R) != 0, redraw = sat_was || (story_was && !street_story_open());   /* R runs. B used to run as well, which the owner did not ask for. */
+        int run = (kh & KEY_B) != 0, redraw = sat_was || (story_was && !street_story_open());   /* B runs (GTA style), R fires, L changes weapon */
 
         if (talk_npc >= 0) {
             const NpcDef *d = N[talk_npc].d;
@@ -2296,6 +2317,9 @@ void world_run(u16 *subfb, int player)
                     phonk_radio(1);
                     bgm_start(dd->bgm);
                     px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                } else if (b->kind == K_SHOP) {
+                    /* the shop counter: food, barber, ammo or a dub flip, right at the door */
+                    street_shop(b->arg); redraw = 1;
                 } else {
                     strcpy(show_msg, "NAILED SHUT FROM OUTSIDE");
                     show_msg_t = 170; sfx(SFX_BELL); prompt_door = -1; redraw = 1;
@@ -2362,6 +2386,7 @@ void world_run(u16 *subfb, int player)
             if (nd < 0 && ne < 0) armed = 1;
             { float dcx = car.x - px, dcz = car.z - pz; near_car = dcx * dcx + dcz * dcz < 7.0f; }
             if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; talk_npc = -1; prompt_door = -1; prompt_exit = -1; }
+            else if ((kd & KEY_A) && dice_near(px, pz)) { street_dice(); redraw = 1; }
             else if (kd & KEY_A) {
                 float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f), best = 2.4f;
                 for (int i = 0; i < nn; i++) {
@@ -2383,14 +2408,24 @@ void world_run(u16 *subfb, int player)
         if (street_can && !in_car && street_mission_active()) {
             if (--event_t <= 0) {
                 event_t = 1500 + (rand() & 1023);
-                if (street_ambush(px, pz, cur) > 0) { life_say("A CREW ROLLED UP ON YOU. Y: SHOOT  R: RUN."); sfx(SFX_BELL); }
+                if (street_ambush(px, pz, cur) > 0) { life_say("A CREW ROLLED UP ON YOU. R: FIRE  L: GUN  B: RUN."); sfx(SFX_BELL); }
             }
         } else if (event_t < 600) event_t = 600;
-        /* the MPD patrol car drifts down the road now and then */
-        if (--cop_t <= 0 && !cop_on) { cop_on = 1; cop_dir = rand() & 1; cop_pos = cop_dir ? -36.0f : 36.0f; cop_t = 3000 + (rand() & 2047); }
+        /* the MPD patrol car drifts down the road; with heat on you it comes back sooner and stops you */
+        if (--cop_t <= 0 && !cop_on) { cop_on = 1; cop_dir = rand() & 1; cop_pos = cop_dir ? -36.0f : 36.0f; cop_t = (street_heat() >= 2 ? 1200 : 3000) + (rand() & 1023); }
         if (cop_on) {
             cop_pos += cop_dir ? 0.30f : -0.30f;
             if (cop_pos > 36.0f || cop_pos < -36.0f) cop_on = 0;
+            if (cop_bust_cd > 0) cop_bust_cd--;
+            if (cop_bust_cd <= 0 && street_can && !in_car) {
+                float cx = dd->ground == 1 ? cop_pos : (cop_dir ? 1.9f : -1.9f);
+                float cz = dd->ground == 1 ? 18.0f : cop_pos;
+                float qx = cx - px, qz = cz - pz;
+                if (qx * qx + qz * qz < 30.0f) {
+                    if (street_cop_stop()) { cop_bust_cd = 900; redraw = 1; }
+                    else if (street_heat() == 1) { life_say("THE MPD CAR SLOWED DOWN. KEEP CLEAN."); sfx(SFX_BELL); cop_bust_cd = 900; }
+                }
+            }
         }
 
         /* Walking keeps the camera heading the town was entered with. It used to swing round behind the walker, so
@@ -2542,7 +2577,7 @@ static void north_title_ui(u16 *fb, int t)
 static void north_intro_card(u16 *fb, int shot, float k, int t)
 {
     static const char *const TITLES[4] = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
-    static const char *const L1[4] = { "NORTH MEMPHIS, 1994.", "FRAYSER BOULEVARD, AFTER THE GAME.", "RALEIGH, OUT ON AUSTIN PEAY.", "HYDE PARK, BY THE WOLF RIVER." };
+    static const char *const L1[4] = { "NORTH MEMPHIS, 1997.", "FRAYSER BOULEVARD, AFTER THE GAME.", "RALEIGH, OUT ON AUSTIN PEAY.", "HYDE PARK, BY THE WOLF RIVER." };
     static const char *const L2[4] = { "FOUR BLOCKS. ONE TAPE.", "ONE 4-TRACK, ONE 808, A BACKPACK OF DUBS.", "THE RADIO WOULD NOT PLAY THE BLOCK.", "SO THE BLOCK MADE ITS OWN." };
     static const char *const L3[4] = { "THE MUSIC CAME UP OUT OF THESE STREETS.", "A $300 CAR AND A $1,500 SYSTEM.", "NOW SOMETHING DOWN HERE IS STILL MIXING.", "THE RIVER CARRIES SOUND A LONG WAY." };
     int v = t < 16 ? t * 31 / 16 : (k > 0.90f ? (int)((1.0f - k) * 10.0f * 31.0f) : 31);

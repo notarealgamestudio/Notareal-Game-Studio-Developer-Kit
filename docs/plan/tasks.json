@@ -4878,6 +4878,27 @@
       "notes": "Owner: \"a whole lot of white people for a Memphis game... none of these songs sound anything like the musical style I asked for, there's no title screen or cinematic intro cutscene, the car shouldn't be the red truck from the wrestling game... not a lot of action... look at news articles from the mid-90s in Memphis... so the NPCs can be more realistic\". Done: (1) front end: main.c NOTAREAL loop shortened to 30 passes (skippable), then new north_front_run() (title screen: 3D orbit over SMOKEY CITY crossroads, title art with animated cassette reels, PRESS START OR A, plays track 0 NORTH MEMPHIS) and north_intro_play() (4 district shots x 250 loop frames with caption cards and tracks 1-4, START/A/B/touch skip) before world_run. (2) Car: car_draw() rewritten as an 80s Regal-style land yacht (black cherry body, tan landau roof, chrome bumpers/grille, gold pinstripe, wire hubcaps, tinted glass, same 4.2x1.9 footprint); prompt DRIVE THE REGAL. (3) Cast: rooms.c TL[12] town looks dark skin tones with black hair and 90s streetwear; player look, street.c glook and caw defaults changed. (4) Street life: all 16 NPC texts rewritten from mid-90s Memphis research (Mr. Z's car-stereo dubs, K97/WDIA, 1993 county anti-rap resolution, Crystal Palace, buck jump/gangsta walk, Frayser Blvd cruise, Grant's lot, Firestone/International Harvester closures, MPD white cars with blue/gold stripe, Summer Youth jobs, Thomas St barbershops, projects demolition); 8 new NPCs CUTTY, DEE-DEE, TRICE, PORK CHOP, RAY, LIL BIT, MISS EDDIE, DEACONESS (fs 16-23) with NpcDef.act idle poses (1 buck-jump dance, 2 dice crouch, 3 lean), milk-crate dice table + boombox props in SMOKEY CITY; npc_out keeps people outside at night. (5) Action: street_ambush() + world event timer moves up to 3 crew onto the road around the player with Y: SHOOT / R: RUN prompt once the chapter card is closed; ambient MPD patrol car (cop_draw, flashing bar) drives by every 3000-5000 loop frames. (6) Music: cowbell hook moved down an octave, mix rebalanced (ROWMUL 44/66/56/36/42/38/36, BASSMUL 46, COWVOL 78, ECHO 28/18, HISS 22, keys kvol 38-58), longer keys holds, tape-wobble LFO on the keys channel, hat rolls added to PH_DL_HOOK/HOOK2, tempos 144/146/140/150/138; 5 MP3 previews re-rendered. Seen in headless DeSmuME: north_frontend_probe.py full (title track 0, film shots 0-3 on SMOKEY CITY/FRAYSER/RALEIGH/HYDE PARK with tracks 1-4, then world SMOKEY CITY track 1 with prologue card) and skip (A in film lands in the world), north_phonk_districts.py east and west PASS, north_life_probe.py SMOKEY CITY 9 people. ROM 508,528 B md5 ee51c45fa9962b8e7c096b85d67f3586. NOT VERIFIED: sound by ear, real hardware, the ambush/cop car in a live chapter, frame-120 shot is the MEMPHIS SIGIL loading title card (interactive title appears about 2 s later)."
     },
     {
+      "id": "MS-12",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis completion pass - GTA-style controls (B run, L weapon, R fire, X satchel), shop counters, dice crate, MPD heat stops, crew leaders and a two-way ending",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/street.h",
+        "ds/engine/northmemphis/source/town_data.h"
+      ],
+      "deliverable": "North Memphis ROM where B runs, L changes weapon, R fires and X opens the satchel; 12 enterable shop counters (food, barber, ammo, dub flip), the five-a-point dice crate, MPD fines at heat 2+, a 1997 story with named crew leaders (KILO, TEX, COUNT, REVEREND) who hide when three of four are down, Grace's son on THE SINGLE, and an ending choice to burn or keep the eight tapes; refreshed probes and docs",
+      "done_when": "the new probe passes in headless DeSmuME for controls, shop, dice, MPD stop and ending choice, frontend full/skip and district phonk probes still pass on the rebuilt ROM, and docs/tasks/knowledge are updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-11"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-29",
+      "notes": "Owner: take all the completeness and story steps and make the game work like GTA (left bumper changes weapon, right bumper fires). Controls: B run, L weapon, R fire (hold auto), X/SELECT satchel. Shops: K_SHOP counters food $8, barber $15 (3 player looks), ammo $20, dub flip $15. Dice crate $5 a roll (7/11 $12, doubles $20, wins in save byte 23). MPD heat 2+ fine $25, faster patrols. Story: North Memphis 1997, D-Ray's cousin, bosses KILO/TEX/COUNT/REVEREND, leader runs at 3/4 kills, Grace's son on THE SINGLE, D-Ray alive (he started the curse), ending A burns / B keeps the tapes. Probe ds/tests/north_ms12_probe.py MS-12 OK; frontend full/skip OK; life probe PASS; phonk districts east/west PASS. NOT VERIFIED: sound, hardware, barber/ammo/tape shops and KEEP ending live, boss run live, full playthrough."
+    },
+    {
       "id": "WP-7.204",
       "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
       "consoles": [

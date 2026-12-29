@@ -33,4 +33,13 @@ int street_resume_place(float *px, float *pz, float *pyaw);
 void street_place(float x, float z);                     /* keep the saved spot true after an exit or road trip */
 int street_mission_active(void);                          /* 1 once a chapter is under way (crews hunt, events roll) */
 int street_ambush(float px, float pz, int district);       /* move up to 3 of the crew onto the road around the player */
+/* shops, the dice crate and the MPD, opened from world.c doors / props */
+void street_shop(int type);                                /* 0 food ($8, full HP), 1 barber ($15, new look), 2 ammo ($20), 3 dub flip ($15) */
+void street_dice(void);                                    /* five a point at the milk crate: $5 a roll */
+int street_cop_stop(void);                                 /* heat 2+: the patrol stops you, $25 fine and the heat is off */
+int street_state_dice_wins(void);
+int street_heat(void);
+extern int st_style;                                       /* player look 0..2 (barber) */
+extern int st_dice_wins;                                   /* dice rolls won, saved in byte 23 of the block */
+extern int ms_end_choice;                                  /* 0 none, 1 the tapes burn, 2 keep them */
 #endif

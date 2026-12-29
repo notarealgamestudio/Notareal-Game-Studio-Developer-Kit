@@ -16,12 +16,12 @@ ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_me
 ROUTE = sys.argv[2] if len(sys.argv) > 2 else 'both'
 
 MB = 0x02FFF800
-S = dict(on=0x020d10c0, pcur=0x020d10c4, pstep=0x020d10b8, want=0x02072b38, radio=0x020d10bc,
-         wcur=0x020d0d14, dd=0x020d0d10,
-         st_district=0x021f37ec, st_px=0x021f37c0, st_pz=0x021f37bc, st_pyaw=0x02072b94,
-         prompt_exit=0x02072b24, prompt_door=0x02072b28, talk_npc=0x02072b2c, ms_scene=0x021f37d4)
-SONGS = 0x0206fa2c
-GF = 0x021ab078
+S = dict(on=0x02102220, pcur=0x02102224, pstep=0x02102218, want=0x02073bf0, radio=0x0210221c,
+         wcur=0x020e430c, dd=0x020e4308,
+         st_district=0x021021a8, st_px=0x02102170, st_pz=0x0210216c, st_pyaw=0x02073bc4,
+         prompt_exit=0x02073b54, prompt_door=0x02073b58, talk_npc=0x02073b5c, ms_scene=0x02102184)
+SONGS = 0x02072100
+GF = 0x021dc1e0
 SIZEOF_SONG = 76
 TRACK_NAMES = ['NORTH MEMPHIS', 'SMOKEY CITY', 'FRAYSER', 'RALEIGH', 'HYDE PARK']
 CH_LABEL = [(0, 'kick'), (1, 'snare'), (2, 'clap'), (3, 'chat'), (4, 'ohat'), (5, 'cow stab'), (6, 'rim'),
@@ -101,7 +101,7 @@ class Run:
     def go(self, wx, wz, max_frames=1700, tol=0.35):
         # closed-loop walk to a waypoint: steer with LEFT/RIGHT while UP+R run, judging the heading from the
         # position change each frame (the game loop skips a cycle now and then, so fixed key-frame counts drift)
-        for k in (Keys.KEY_UP, Keys.KEY_R): self.emu.input.keypad_add_key(keymask(k))
+        for k in (Keys.KEY_UP, Keys.KEY_B): self.emu.input.keypad_add_key(keymask(k))
         left = right = False
         px0, pz0 = self.pos()
         h = self.rf(S['st_pyaw'])
@@ -126,7 +126,7 @@ class Run:
                 print(f'  walk interrupted: prompt_door={self.rs(S["prompt_door"])} '
                       f'talk_npc={self.rs(S["talk_npc"])} ms_scene={self.rs(S["ms_scene"])}')
                 break
-        for k in (Keys.KEY_UP, Keys.KEY_R, Keys.KEY_LEFT, Keys.KEY_RIGHT):
+        for k in (Keys.KEY_UP, Keys.KEY_B, Keys.KEY_LEFT, Keys.KEY_RIGHT):
             self.emu.input.keypad_rm_key(keymask(k))
         self.run(8)
         return self.pos(), n

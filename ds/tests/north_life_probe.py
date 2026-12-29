@@ -11,10 +11,10 @@ from desmume.controls import Keys, keymask
 
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
 SHOTDIR = sys.argv[2] if len(sys.argv) > 2 else 'ds/artifacts/memphis_sigil/screens'
-SYM = dict(on=0x020d10c0, pcur=0x020d10c4, wcur=0x020d0d14, dd=0x020d0d10,
-           st_px=0x021f37c0, st_pz=0x021f37bc, ms_scene=0x021f37d4, nn=0x020d0d18, N=0x020d0d1c)
-SONGS = 0x0206fa2c
-GF = 0x021ab078
+SYM = dict(on=0x02102220, pcur=0x02102224, wcur=0x020e430c, dd=0x020e4308,
+           st_px=0x02102170, st_pz=0x0210216c, ms_scene=0x02102184, nn=0x020e4310, N=0x020e4314)
+SONGS = 0x02072100
+GF = 0x021dc1e0
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned
@@ -72,9 +72,9 @@ if nn >= 9: print('PASS: SMOKEY CITY has', nn, 'people (5 original + CUTTY, DEE-
 else: print('WARN: expected 10 people in SMOKEY CITY, got', nn, flush=True)
 shot('north_life_start')
 # walk north toward the corner/dice area
-hold([Keys.KEY_UP, Keys.KEY_R], 55); run(6); shot('north_life_walk1')
-hold([Keys.KEY_UP, Keys.KEY_R], 55); run(6); shot('north_life_walk2')
-hold([Keys.KEY_UP, Keys.KEY_R], 45); run(6); shot('north_life_walk3')
+hold([Keys.KEY_UP, Keys.KEY_B], 55); run(6); shot('north_life_walk1')
+hold([Keys.KEY_UP, Keys.KEY_B], 55); run(6); shot('north_life_walk2')
+hold([Keys.KEY_UP, Keys.KEY_B], 45); run(6); shot('north_life_walk3')
 print('pos after walk:', round(rf(SYM['st_px']), 2), round(rf(SYM['st_pz']), 2), 'elapsed %.1f s' % (time.time() - (f * 0)), flush=True)
 print('RESULT: LIFE SHOTS DONE', flush=True)
 os._exit(0)

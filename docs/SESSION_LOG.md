@@ -1,3 +1,11 @@
+## 2026-12-29 - Freebuff - Mr. Domino 2: second title credit line is now TEST MODEL NOT FOR RESALE
+
+- **What was done:** owner: replace the bottom title line `CHARACTER DESIGN FROM THE 1998 ORIGINAL` with `TEST MODEL NOT FOR RESALE`; the `© 2026 NOTAREAL GAME STUDIO` line above stays. `tools/make_title.py`: second credit line changed; `titlebg.bin` regenerated.
+- **Checks:** host harness `ALL OK`; `node ds/tests/test_domino2.js` 662 pass 0 fail; `node ds/tests/test_domino2_editor.js` 113 pass 0 fail; `cmake --build /tmp/d2build -j 4` exit 0; disc copied to `downloads/private_real_build/` (`mr_domino_2.bin` 288,014,160 B md5 `904ffeff1ae72e362ef236a8a2c73f85`, cue md5 `a3017e0212316f93d0561597662c9be5`); zip rebuilt and uploaded to GoFile.
+- **Seen in pcsx_rearmed (HLE BIOS):** title shot at frame 150 shows `© 2026 NOTAREAL GAME STUDIO` / `TEST MODEL NOT FOR RESALE` bottom left; shot `shots/mr_domino_2_title_v5_emulator.png`.
+- **Not verified:** the title on the RG DS Plus screen itself; the tiny credit line on a real screen.
+- **Files changed:** `games_source/mr_domino_2_psx/tools/make_title.py`, `games_source/mr_domino_2_psx/README.md`, `ds/kit/nrknowledge.js`, `docs/SESSION_LOG.md`.
+
 ## 2026-12-29 - Freebuff - Mr. Domino 2: opening film fixed (was a frozen grey/beige card)
 
 - **What was done:** owner: on the last build the intro cutscene video did not play, only a gray screen. Reproduced in pcsx_rearmed: movie aborted on the first XA audio sector event (the CD data-ready callback receives audio sectors too; their buffer holds ADPCM, magic 0x2525, not an STR header), after showing only the first 1-2 frames of the beige loading card. `src/movie.c`: ignore non-STR sectors (XA audio) instead of ending the stream; mark each frame ready when its last sector completes; stop on an end sentinel appended after the last frame. `tools/make_movies.py`: append one 2336-byte data sector per film with sentinel header magic `0xC0DE`, type `0xFFFF` (also appended to the eight existing `build_assets_local/mov/*.STR` without re-encoding). `src/main.c`: `movie_skip_now` checks a held START or face button (stale `btn_prev` from the title press made edge-only skip never fire while the film was looping).

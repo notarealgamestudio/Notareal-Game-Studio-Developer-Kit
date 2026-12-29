@@ -224,7 +224,7 @@ def small(xy, s, fill):
 
 
 small((6, 228), "© 2026 NOTAREAL GAME STUDIO", (240, 244, 250))
-small((6, 238), "CHARACTER DESIGN FROM THE 1998 ORIGINAL", (206, 238, 248))
+small((6, 238), "TEST MODEL NOT FOR RESALE", (206, 238, 248))
 os.makedirs(OUT, exist_ok=True)
 out = bytearray()
 for y in range(H):

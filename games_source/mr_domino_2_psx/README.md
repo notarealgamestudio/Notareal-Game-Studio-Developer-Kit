@@ -81,10 +81,11 @@ what is built and what is still open).
   button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
-  standing domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane: running into it makes Dom
-  stumble for a second, no death. The intruder is now one of the other unlocked heroes drawn with his or her own mesh and
-  run clip (no number pips): with only Mr. and Miss Domino open, they are each other's intruder; with more heroes open
-  the pick rotates with the stage (`intruder_who()`).
+  standing domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane. As in the original, a
+  hit never stops or kills Dom: he reels for a second (stumble clip, cannot steer or lay) and is shoved into the lane
+  next to the intruder, so the line he was laying breaks and the intruder never blocks the course. The intruder is one
+  of the other unlocked heroes drawn with his or her own mesh and run clip (no number pips): with only Mr. and Miss
+  Domino open, they are each other's intruder; with more heroes open the pick rotates with the stage (`intruder_who()`).
 - Trick trigger tiles (`src/main.c`, `draw_world`): a low light pad with the picture of the gadget it triggers on
   top (as in the original, where a trigger tile shows what it affects): one whole floor cell (100x100, snapped to
   the 100-unit cell grid by `snap_part`), a dark rim, a state-coloured edge, a light pad top (236,234,228) and the
@@ -248,8 +249,8 @@ splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspac
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
 243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs, md5
-`44490cef05be4f7c78852ae56ecf5524`) with PSn00bSDK 0.24; it has no debug keys and boots in pcsx_rearmed to the
-NOTAREAL logo, the title and the attract demo.
+`f0bbea6a0a57025771d4d558df21e3bf`) with PSn00bSDK 0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove
+hit); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
 
@@ -292,6 +293,19 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Thirteenth build (28 December 2026, the intruder hit): the owner ran into the intruder on the course and it blocked
+his way (he could not get around it). The original's hit rule (deep dive: "Dom reels and is shoved into an adjacent
+lane, breaking the chain being laid", no death) was not in the engine: `update_run()` stopped Dom in place for 60
+frames on a hit, disabled steering during the reel, and armed the hit again every frame while he touched the
+intruder, so the intruder became a wall. Now a hit (`!reeling`, collision radius 55) only arms once: `reel_t = 60`
+with `reel_lat` set to the free 100-unit lane beside the intruder's lane (the side further from it, ties away from
+Dom's side, clamped to the lane limit); during the reel Dom keeps running at his speed while `plat` slides there at
+`SHOVE_STEP` 12 units a frame, steering and laying are off, and `player_clip()` draws the character's stumble clip
+(clip 4). After the reel he is a cell clear of the intruder's lane and runs on; the next dominoes land in the new
+lane, so the line breaks. Host test section 24 updated (8 new checks: stumble clip, keeps running while reeling, the
+shove moves him at least a cell, the shove changes his domino lane, the hit does not arm again while reeling, a run
+through the intruder's lane is reeled once and he runs on past it).
 
 Third build (27 December 2026, pack 26f): the original disc was booted and played in the same harness (front end, stage 1 "Phat Tony's Casino", pause, HURRY UP, GAME OVER CONTINUE), and the sequel was changed to match: `PAUSE!` screen with `RESTART X5` / `RETIRE` / `EXIT`, five restarts per new game, 100-second day, blue `HURRY UP` warning, `GAME OVER!!` with `CONTINUE? YES / NO`. Seen in pcsx_rearmed on the new disc: pause screen, START and EXIT resuming, HURRY UP flash, GAME OVER!! CONTINUE? YES -> stage card. Not seen: the rest of a full stage with the new day length, the clear screen with the new code, RETIRE.
 

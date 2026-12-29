@@ -1131,14 +1131,30 @@ int main(int argc, char **argv) {
         ps16 = ((obs_pos14 + 7) / 14) << 4; plat = OBS[0].lat;            /* stand right on the intruder */
         step(0, 1);
         chk(reel_t > 0 && state == ST_RUN, "running into the intruder makes Dom stumble, not die");
-        plat = 0;                                     /* step out of its lane so the test does not hit it again */
-        p0 = ps16;
-        step(0, 20);
-        chk(ps16 == p0 && state == ST_RUN, "while he reels he does not move");
-        step(0, 60);
+        chk(player_clip() == 4, "he shows his stumble clip while he reels");
+        { int t0 = reel_t, pb0 = ps16;
+          step(0, 8);
+          chk(ps16 > pb0, "he keeps running while he reels (the hit does not stop him)");
+          chk(plat != OBS[0].lat, "the hit shoves him sideways out of the intruder's lane");
+          chk(reel_t < t0, "the hit does not arm again while he is still reeling");
+          step(0, 8);
+          chk((plat - OBS[0].lat >= CELL) || (OBS[0].lat - plat >= CELL), "the shove carries him a cell clear of the intruder's lane");
+          chk(rail_lat(plat) != rail_lat(OBS[0].lat), "the shove changes his domino lane, so the line he was laying breaks"); }
+        step(0, REEL_LEN);
         chk(reel_t == 0, "the stumble wears off after a second");
         p0 = ps16; step(0, 5);
         chk(ps16 > p0, "then Dom runs on");
+        /* in the intruder's lane with no steering held, he runs through the patrol: one reel, then past it */
+        reel_t = 0; ps16 = (((obs_pos14 + 7) / 14) - 200) << 4; plat = OBS[0].lat;
+        { int hits = 0, last = 0, shove = 0, start = ps16, f;
+          for (f = 0; f < 160 && state == ST_RUN; f++) {
+              step(0, 1);
+              if (reel_t > last) hits++;
+              last = reel_t;
+              if (plat != OBS[0].lat) shove = 1;
+          }
+          chk(state == ST_RUN && hits == 1, "a run through the intruder's lane gets reeled once, not trapped");
+          chk(shove && ps16 > start + 1500, "he is shoved aside and runs on past the intruder"); }
         /* the intruder is one of the other heroes, as the original's unselected-character jama */
         stage = 0; character = 0; load_character_anim(0);
         chk(intruder_who() == 1, "with Mr. Domino in play the Quick Mart intruder is Miss Domino");

@@ -363,7 +363,7 @@
         pal.append(h('h3', null, 'Floor tiles'));
         M.TILE_KINDS.forEach(k => addTool('tile:' + k.id, k.name, k.note, k.color));
         pal.append(h('h3', null, 'Obstacle'));
-        addTool('intruder', 'Intruder patrol', 'Click the patrol start, then the patrol end on the main loop. Makes Dom stumble.', '#ff8a35');
+        addTool('intruder', 'Intruder patrol', 'Click the patrol start, then the patrol end on the main loop. Makes Dom reel and shoves him into the next lane.', '#ff8a35');
         pal.append(h('h3', null, 'Alternate route'));
         addTool('branch', 'Branch route', 'Click the fork on the main loop, then the join. Then edit its waypoints and place branch switches/tiles.', '#c8a8ff');
         pal.append(h('h3', null, 'Scenery prop'));
@@ -595,7 +595,7 @@
         dSc.append(sl); ins.append(dSc);
 
         const dHelp = h('details', { class: 'panel' }, h('summary', null, '❔ What each marker does'),
-            h('p', { class: 'hint' }, 'Required tricks clear the stage. Optional tricks pay extra. Tiles change Dom\'s run. The obstacle makes him stumble. Branches are alternate routes with their own switches, tiles and heights. Scenery is static art from the stage prop file.'),
+            h('p', { class: 'hint' }, 'Required tricks clear the stage. Optional tricks pay extra. Tiles change Dom\'s run. The obstacle reels Dom and shoves him into the next lane (no death, it does not block the course). Branches are alternate routes with their own switches, tiles and heights. Scenery is static art from the stage prop file.'),
             h('p', { class: 'hint' }, 'Export JSON replaces games_source/mr_domino_2_psx/stages/stageNN.json (id must be unique), then run python3 tools/make_track.py and python3 tools/stage_data.py to rebuild the C tables. The engine supports up to 12 switches and 32 floor tiles a part.'));
         ins.append(dHelp);
         if (ins.querySelectorAll('details').length && dLoop) dLoop.open = true;

@@ -332,8 +332,9 @@ typedef struct {
     const part_t *parts; int nparts;                /* the parts played in order (part 0 is also in the flat fields above) */
 } stage_t;
 #include "stages.h"
-/* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane and makes Dom
- * stumble for a second when he runs into it.  The prop is the stage's own domino prop for now.
+/* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane.  As in the
+ * original, a hit never stops or kills Dom: he reels for a second (stumble clip, no laying, no steering) and is
+ * shoved into the adjacent lane, so the line he was laying breaks and the intruder never blocks the course.
  * The patrol is the original's, measured from its RAM (stage 1): it starts idle at the high end, wakes when Dom
  * leaves his start cell, then walks 100-unit legs in 7 steps of 100/7 units (one step every 2 frames, 14 frames
  * a leg) between waypoints 100 units apart.  At each waypoint it waits at least 16 frames and until Dom has
@@ -341,9 +342,10 @@ typedef struct {
  * is 1400 and a step 200.  Stages 2-6 use our own lo..hi stretch on the same walk. */
 #define OBS_HIT 55
 #define REEL_LEN 60
+#define SHOVE_STEP 12             /* units a frame he slides sideways into the adjacent lane after a hit (100 in 9 frames) */
 #define OBS_LEG14 1400
 #define OBS_STEP14 200
-static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t;
+static int obs_pos14, obs_dir, obs_walk, obs_step, obs_hold, obs_cell, obs_newcell, obs_active, reel_t, reel_lat;
 static int stage;                 /* 0 = Quick Mart, 1 = Toy Store, 2 = Diner Kitchen, 3 = Video Arcade, 4 = Beach Boardwalk, 5 = Train Station, 6 = Domino Factory, 7 = BATTLEFIELD (bonus) */
 static int part;                  /* part of the loaded stage in play (0 for stages 1-6; 0..2 for stage 7) */
 static const part_t *cp;          /* the part in play: course, switches, floor tiles, lane, intruder */
@@ -868,7 +870,7 @@ static void start_part(void) {
     tilefx = 0; fx_t = 0;
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
-    obs_newcell = 0; obs_active = 0; reel_t = 0;
+    obs_newcell = 0; obs_active = 0; reel_t = 0; reel_lat = 0;
     for (int g = 0; g < cp->ngad; g++) { gad[g] = cp->gad[g]; gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
     for (int i = 0; i < cp->ntile; i++) tiles[i] = cp->tile[i];
     snap_part();
@@ -1151,7 +1153,7 @@ static void update_run(void) {
     const int L = cp->len;
     if (tilefx) { update_tile_fx(); return; }
     if (stall_t > 0) { stall_t--; return; }     /* stood still on a stall tile (original kind 3) */
-    if (reel_t > 0) { reel_t--; return; }          /* stumbled into the intruder: he reels for a second and lays nothing */
+    int reeling = reel_t > 0; if (reeling) reel_t--;   /* stumbled into the intruder: he reels, keeps running, cannot steer or lay */
     static const int spd_mul[NCHAR] = {100, 100, 108, 85, 120, 125};   /* character speed: Mr/Miss, Bruce +8%, Pierre -15%, D-M-?0 +20%, AIDOM +25% */
     int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
     if (HELD(PAD_UP)) spd = SPD_FAST; if (HELD(PAD_DOWN)) spd = SPD_SLOW;
@@ -1183,10 +1185,16 @@ static void update_run(void) {
         }
     }
     int ps = cur_s(PS);
-    if (HELD(PAD_LEFT)) plat -= 7; if (HELD(PAD_RIGHT)) plat += 7;   /* +lat is screen RIGHT: LEFT takes Dom left */
-    { int lm = cp->lane > 0 && cp->lane < LAT_MAX ? cp->lane : LAT_MAX;
-      if (plat > lm) plat = lm; if (plat < -lm) plat = -lm; }
-    /* the intruder patrols its stretch of main lane; running into it makes Dom stumble (no death) */
+    int lm = cp->lane > 0 && cp->lane < LAT_MAX ? cp->lane : LAT_MAX;
+    if (reeling) {                                /* reeled by the intruder: no steering, shoved into the lane beside it */
+        int d = reel_lat - plat;
+        if (d > SHOVE_STEP) plat += SHOVE_STEP; else if (d < -SHOVE_STEP) plat -= SHOVE_STEP; else plat = reel_lat;
+    } else {
+        if (HELD(PAD_LEFT)) plat -= 7; if (HELD(PAD_RIGHT)) plat += 7;   /* +lat is screen RIGHT: LEFT takes Dom left */
+    }
+    if (plat > lm) plat = lm; if (plat < -lm) plat = -lm;
+    /* the intruder patrols its stretch of main lane; running into it makes Dom reel and shoves him into the lane
+     * beside it (the original's hit: no death, no block, the line being laid breaks) */
     if (route == 0) {
         const obs_def_t *od = &cp->obs;
         int cell = ps / 200;                                  /* Dom's board cell coordinate (200-unit cells) */
@@ -1203,15 +1211,22 @@ static void update_run(void) {
             else if (obs_dir > 0 && obs_pos14 >= od->hi * 14) obs_dir = -1;
         }
         { int os = wrap_r(0, (obs_pos14 + 7) / 14), dl = plat - od->lat, ds = sdiff_r(0, ps, os);
-          if (ds > -OBS_HIT && ds < OBS_HIT && dl > -OBS_HIT && dl < OBS_HIT) {
-              reel_t = REEL_LEN; se_play(SE_BUMP);
+          if (!reeling && ds > -OBS_HIT && ds < OBS_HIT && dl > -OBS_HIT && dl < OBS_HIT) {
+              /* the free lane beside the intruder's: the one further from it, ties away from Dom's side */
+              int ca = cell_lat(od->lat - CELL), cb = cell_lat(od->lat + CELL), nl;
+              if (ca < -lm) ca = -lm; if (cb > lm) cb = lm;
+              int da = od->lat - ca; if (da < 0) da = -da;
+              int db = cb - od->lat; if (db < 0) db = -db;
+              if (da > db) nl = ca; else if (db > da) nl = cb; else nl = plat < od->lat ? ca : cb;
+              if (nl > lm) nl = lm; if (nl < -lm) nl = -lm;
+              reel_t = REEL_LEN; reel_lat = nl; se_play(SE_BUMP);
           } }
     }
     /* running fast earns points, slowing down loses them */
     if (spd >= SPD_FAST) { if (++pt_speed >= 4) { pt_speed = 0; score += 1; } }
     else { if (++pt_speed >= 16) { pt_speed = 0; if (score > 0) score--; } }
-    /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one) */
-    if (lay_held()) {
+    /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
+    if (lay_held() && !reeling) {
         /* dominoes stand SPACING world units apart behind him (world distance, not course distance: at the edge of a
          * turn the outside of the lane is longer than the centre line, and a course-distance gap would break the line) */
         int lx, lz, la, place = 1;
@@ -1513,6 +1528,13 @@ static int visible(int x, int z, int r) {
     int s = SIN(camyaw), c = COS(camyaw), dx = x - camx, dz = z - camz;
     int d = (dx * c + dz * s) >> 12, side = (dx * s - dz * c) >> 12; if (side < 0) side = -side;
     return !(d < -r || d > VIEWD + r || side > d + d / 2 + r + 300);
+}
+/* the clip the player's character draws: the stumble clip while the intruder makes him reel, the result pose on
+ * the results and name screens, the stand clip while the line falls, else the run */
+static int player_clip(void) {
+    if (reel_t > 0 && state == ST_RUN) return 4;
+    if (state == ST_RESULT || state == ST_NAME) return nclip > 0 ? nclip - 1 : 0;
+    return state == ST_CHAIN ? 0 : 1;
 }
 /* the chosen character, with the original's own mesh and his own animation clip */
 static void draw_character(int clip, int frame, int yaw_add) {
@@ -2087,7 +2109,7 @@ static void draw_world(void) {
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
-    draw_character((state == ST_RESULT || state == ST_NAME) ? (nclip > 0 ? nclip - 1 : 0) : (state == ST_CHAIN ? 0 : 1), state == ST_RUN ? pframe : 0, 0);
+    draw_character(player_clip(), state == ST_RUN ? (reel_t > 0 ? (REEL_LEN - reel_t) >> 2 : pframe) : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */

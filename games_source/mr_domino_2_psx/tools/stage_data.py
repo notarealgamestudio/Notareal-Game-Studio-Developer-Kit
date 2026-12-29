@@ -169,6 +169,31 @@ def load(path):
             pfail("branches must list 0..%d branches" % MAXBR)
         # main geometry (also checks trick/tile s and the intruder against the loop length)
         main_pts, _ = make_track.build(path, p)
+        if "camera" in p:
+            cam = p["camera"]
+            if not (isinstance(cam, list) and 2 <= len(cam) <= 64):
+                pfail("camera must list 2..64 anchors [s, back, height, pitch, yaw]")
+            else:
+                ll = len(main_pts) * make_track.STEP
+                last = -1
+                for ci, a in enumerate(cam):
+                    if not (isinstance(a, list) and len(a) == 5 and all(isint(v) for v in a)):
+                        pfail("camera anchor %d must be 5 integers [s, back, height, pitch, yaw]" % (ci + 1))
+                        continue
+                    c_s, c_back, c_h, c_pitch, c_yaw = a
+                    if not (0 <= c_s < ll):
+                        pfail("camera anchor %d s=%d is off the %d unit loop" % (ci + 1, c_s, ll))
+                    if not (200 <= c_back <= 900):
+                        pfail("camera anchor %d back must be 200..900" % (ci + 1))
+                    if not (120 <= c_h <= 700):
+                        pfail("camera anchor %d height must be 120..700" % (ci + 1))
+                    if not (0 <= c_pitch <= 60):
+                        pfail("camera anchor %d pitch must be 0..60 degrees" % (ci + 1))
+                    if not (-45 <= c_yaw <= 45):
+                        pfail("camera anchor %d yaw must be -45..45 degrees" % (ci + 1))
+                    if c_s <= last:
+                        pfail("camera anchors must be in rising s order")
+                    last = c_s
         all_tricks = [dict(t, _route=0) for t in tr]
         all_tiles = [dict(t, _route=0) for t in tl]
         br_out = []
@@ -248,7 +273,7 @@ def load(path):
     for i, line in enumerate(st["blurb"]):
         text("blurb line %d" % (i + 1), line, 50)
     if "parts" in st:
-        for k in ("loop", "tricks", "tiles", "intruder", "branches"):
+        for k in ("loop", "tricks", "tiles", "intruder", "branches", "camera"):
             if k in st:
                 fail("%r must live inside parts when the stage has parts" % k)
         parts = st["parts"]
@@ -399,6 +424,13 @@ def emit(stages):
                 A("static const br_t ST%dP%d_BR[%d] = {" % (n, j, len(part["_br"])))
                 A("    " + ", ".join("ST%dP%d_BR%d[0]" % (n, j, k) for k in range(len(part["_br"]))))
                 A("};")
+            cam = part.get("camera") or []
+            if cam:
+                A("/* camera rail anchors: {s, back, height, pitch, yaw_offset} (see tools/gen_camera.py) */")
+                A("static const short ST%dP%d_CAM[%d][5] = {" % (n, j, len(cam)))
+                rows = ["{%d, %d, %d, %d, %d}" % tuple(a) for a in cam]
+                A("    " + ",\n    ".join(", ".join(rows[k:k + 3]) for k in range(0, len(rows), 3)))
+                A("};")
         parts = st["_parts"]
         A("static const part_t ST%d_PARTS[%d] = {" % (n, len(parts)))
         for j, part in enumerate(parts):
@@ -407,9 +439,10 @@ def emit(stages):
             lane = part["loop"].get("lane", 380)
             ob = part["intruder"]
             brp = ("ST%dP%d_BR" % (n, j)) if part["_br"] else "0"
-            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d }," % (
+            camp = ("ST%dP%d_CAM" % (n, j)) if part.get("camera") else "0"
+            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d, %s, %d }," % (
                 tr, tr, tr, ty, tr, tr, n, j, n, j, len(part["_tricks"]), len(part["_tiles"]), part["_need"], lane,
-                ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"])))
+                ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"]), camp, len(part.get("camera") or [])))
         A("};")
     A("")
     A("/* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches; the first part")

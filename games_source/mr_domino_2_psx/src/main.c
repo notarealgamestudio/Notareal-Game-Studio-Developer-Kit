@@ -130,13 +130,16 @@ static void flip(void) {
 typedef struct { int m[3][3]; } M3;
 static M3 CM; static int camx, camy, camz, camyaw;
 static const int PITCH_S = 1731, PITCH_C = 3712;
-static void set_camera(int x, int y, int z, int yaw) {
+static void set_camera_p(int x, int y, int z, int yaw, int pitch) {
     camx = x; camy = y; camz = z; camyaw = yaw & 4095;
+    if (pitch < 5) pitch = 5; if (pitch > 60) pitch = 60;
+    int pa = pitch * 4096 / 360, ps = SIN(pa), pc = COS(pa);
     int s = SIN(yaw), c = COS(yaw);
     CM.m[0][0] = s;  CM.m[0][1] = 0;        CM.m[0][2] = -c;
-    CM.m[1][0] = -(c * PITCH_S >> 12); CM.m[1][1] = -PITCH_C; CM.m[1][2] = -(s * PITCH_S >> 12);
-    CM.m[2][0] = c * PITCH_C >> 12;   CM.m[2][1] = -PITCH_S; CM.m[2][2] = s * PITCH_C >> 12;
+    CM.m[1][0] = -(c * ps >> 12); CM.m[1][1] = -pc; CM.m[1][2] = -(s * ps >> 12);
+    CM.m[2][0] = c * pc >> 12;    CM.m[2][1] = -ps; CM.m[2][2] = s * pc >> 12;
 }
+static void set_camera(int x, int y, int z, int yaw) { set_camera_p(x, y, z, yaw, 25); }
 /* object = R(yaw about Y) * R(tilt about X);  GTE gets CM*obj and CM*(pos-cam) */
 static void set_object(int px, int py, int pz, int yaw, int tilt) {
     int sy = SIN(yaw), cy = COS(yaw), st = SIN(tilt), ct = COS(tilt);
@@ -182,7 +185,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             int mnx = p->x0, mxx = p->x0, mny = p->y0, mxy = p->y0;
             short xs[3] = {p->x1, p->x2, p->x3}, ys[3] = {p->y1, p->y2, p->y3};
             for (int k = 0; k < 3; k++) { if (xs[k] < mnx) mnx = xs[k]; if (xs[k] > mxx) mxx = xs[k]; if (ys[k] < mny) mny = ys[k]; if (ys[k] > mxy) mxy = ys[k]; }
-            if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
+            if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 1000 || mxy - mny > 880) continue;
             za = (z0 + z1 + z2 + z3) >> 2;
             if (pr->tex) { setPolyFT4(p); setUV4(p, uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]);
                 p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
@@ -205,7 +208,7 @@ static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
             int mnx = p->x0, mxx = p->x0, mny = p->y0, mxy = p->y0;
             short xs[2] = {p->x1, p->x2}, ys[2] = {p->y1, p->y2};
             for (int k = 0; k < 2; k++) { if (xs[k] < mnx) mnx = xs[k]; if (xs[k] > mxx) mxx = xs[k]; if (ys[k] < mny) mny = ys[k]; if (ys[k] > mxy) mxy = ys[k]; }
-            if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 600 || mxy - mny > 400) continue;
+            if (mxx < 0 || mnx >= SW || mxy < 0 || mny >= SH || mxx - mnx > 1000 || mxy - mny > 880) continue;
             za = (z0 + z1 + z2) / 3;
             if (pr->tex) { setPolyFT3(p); setUV3(p, uv[0], uv[1], uv[2], uv[3], uv[4], uv[5]);
                 p->tpage = tsb_ov >= 0 ? tsb_ov : pr->tsb; p->clut = clut_ov >= 0 ? clut_ov : pr->clut; { if (rgb_ov >= 0) setRGB0(p, rgb_ov, rgb_ov, rgb_ov); else setRGB0(p, pr->rgb[0], pr->rgb[1], pr->rgb[2]); }
@@ -312,6 +315,7 @@ typedef struct {
     int lane;
     obs_def_t obs;
     const br_t *br; int nbr;
+    const short (*cam)[5]; int ncam;              /* camera rail anchors {s, back, height, pitch, yaw_off} */
 } part_t;
 typedef struct {
     const char *name, *sub, *blurb1, *blurb2;       /* stage card text */
@@ -1313,7 +1317,7 @@ static void update_run(void) {
 static inline int room(int n) { return nextpri + n < pktend; }
 /* 2D tiles are collected and added to the ordering table in reverse: the first one drawn is the first one
    added to the bucket, so the first call ends up at the bottom and the last call on top. */
-#define MAXUI 3600
+#define MAXUI 4500
 static TILE *ui_p[MAXUI]; static int nui;
 static void ui_tile(int x, int y, int w, int h, int r, int g, int b, int semi) {
     if (w <= 0 || h <= 0 || nui >= MAXUI || !room(sizeof(TILE))) return;
@@ -1334,7 +1338,7 @@ static void bg_flush(void) { for (int i = nbg - 1; i >= 0; i--) addPrim(db[dba].
 /* 50% dark panel in front of the scene so text stays readable */
 static void panel(int x, int y, int w, int h) { ui_tile(x, y, w, h, 10, 12, 30, 1); }
 static void rect(int x, int y, int w, int h, int r, int g, int b) { ui_tile(x, y, w, h, r, g, b, 0); }
-static const uint8_t GFONT[42][7] = {
+static const uint8_t GFONT[43][7] = {
     {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30}, {14,17,16,16,16,17,14}, {30,17,17,17,17,17,30},
     {31,16,16,30,16,16,31}, {31,16,16,30,16,16,16}, {14,17,16,23,17,17,15}, {17,17,17,31,17,17,17},
     {31,4,4,4,4,4,31}, {7,2,2,2,2,18,12}, {17,18,20,24,20,18,17}, {16,16,16,16,16,16,31},
@@ -1346,9 +1350,9 @@ static const uint8_t GFONT[42][7] = {
     {2,6,10,18,31,2,2}, {31,16,30,1,1,17,14}, {14,16,16,30,17,17,14}, {31,1,2,4,8,8,8},
     {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14},
     {0,0,0,0,0,12,12}, {4,4,4,4,4,0,4}, {14,17,1,2,4,0,4}, {0,0,0,31,0,0,0}, {0,12,12,0,12,12,0},
-    {4,4,8,0,0,0,0}
+    {4,4,8,0,0,0,0}, {1,1,2,2,4,8,8}
 };
-static const char GFONT_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'";
+static const char GFONT_CHARS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'/";
 static int glyph_index(char c) {
     if (c == ' ') return -1;              /* a space is no glyph: strchr would find the end of the table */
     if (c >= 'a' && c <= 'z') c = c - 'a' + 'A';
@@ -1378,6 +1382,116 @@ static int big_text(int x, int y, int sc, const char *s, int r, int g, int b) {
 }
 static int big_w(const char *s, int sc) { return (int)strlen(s) * 6 * sc - sc; }
 static void big_text_c(int y, int sc, const char *s, int r, int g, int b) { big_text((SW - big_w(s, sc)) / 2, y, sc, s, r, g, b); }
+/* the original's front-end lettering: heavy slightly italic "bubble" letters with a thick outline, a drop shadow,
+ * a bright top row and a darker bottom row, built from the same 5x7 glyphs so every screen keeps its words */
+static int bub_w(const char *s, int sc) { return (int)strlen(s) * 7 * sc + sc; }
+static void bub_glyph(int x, int y, int sc, int gi, int pass, int r, int g, int b) {
+    int ol = sc >= 3 ? 2 : 1;
+    for (int ry = 0; ry < 7; ry++) {
+        int rx = 0, shear = ((6 - ry) * sc) / 4;
+        while (rx < 5) {
+            while (rx < 5 && !(GFONT[gi][ry] & (16 >> rx))) rx++;
+            int st = rx; while (rx < 5 && (GFONT[gi][ry] & (16 >> rx))) rx++;
+            if (rx > st) {
+                int px = x + st * sc + shear, py = y + ry * sc, w = (rx - st) * sc;
+                if (pass == 0) {
+                    rect(px - ol + 1, py - ol + 2, w + 2 * ol, sc + 2 * ol + 1, 16, 12, 20);
+                    rect(px - ol, py - ol, w + 2 * ol, sc + 2 * ol, 22, 18, 28);
+                } else {
+                    int rr = r, gg = g, bb = b;
+                    if (ry == 0) { rr = r + (255 - r) / 2; gg = g + (255 - g) / 2; bb = b + (255 - b) / 2; }
+                    else if (ry >= 5) { rr = rr * 82 / 100; gg = gg * 82 / 100; bb = bb * 82 / 100; }
+                    rect(px, py, w, sc + 1, rr, gg, bb);
+                }
+            }
+        }
+    }
+}
+static int bub_text(int x, int y, int sc, const char *s, int r, int g, int b) {
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0, cx = x; s[i]; i++, cx += 7 * sc) {
+            int gi = glyph_index(s[i]); if (gi >= 0) bub_glyph(cx, y, sc, gi, pass, r, g, b);
+        }
+    return x + bub_w(s, sc);
+}
+static void bub_text_c(int y, int sc, const char *s, int r, int g, int b) {
+    bub_text((SW - bub_w(s, sc)) / 2, y, sc, s, r, g, b);
+}
+/* small italic lowercase for the HUD word "points" (the original prints it in small italic lower case) */
+static const uint8_t LG[6][7] = {
+    {0,0,30,17,30,16,16}, {0,0,14,17,17,17,14}, {4,0,12,4,4,4,14},
+    {0,0,22,21,17,17,17}, {8,8,28,8,8,8,6}, {0,0,15,16,14,1,30}
+};
+static const char LG_CHARS[] = "points";
+static int lower_w(const char *s, int sc) { return (int)strlen(s) * (5 * sc + 1) - 1; }
+static void lower_text(int x, int y, int sc, const char *s, int r, int g, int b) {
+    for (int i = 0; s[i]; i++) {
+        const char *p = strchr(LG_CHARS, s[i]); if (!p) continue;
+        int gi = (int)(p - LG_CHARS), bx = x + i * (5 * sc + 1);
+        for (int ry = 0; ry < 7; ry++) {
+            int rx = 0, sh = ((6 - ry) * sc) / 2;
+            while (rx < 5) {
+                while (rx < 5 && !(LG[gi][ry] & (16 >> rx))) rx++;
+                int st = rx; while (rx < 5 && (LG[gi][ry] & (16 >> rx))) rx++;
+                if (rx > st) {
+                    rect(bx + st * sc + sh + 1, y + ry * sc + 1, (rx - st) * sc, sc, 18, 14, 24);
+                    rect(bx + st * sc + sh, y + ry * sc, (rx - st) * sc, sc, r, g, b);
+                }
+            }
+        }
+    }
+}
+/* round controller button glyphs for the bottom hint line: ^ triangle, * cross, # square, @ circle */
+static void btn_sym(int x, int y, int kind, int r, int g, int b) {
+    if (kind == 0) {                    /* triangle */
+        rect(x + 3, y, 3, 2, r, g, b);
+        for (int i = 0; i < 4; i++) { rect(x + 3 - i, y + 2 + i * 2, 2, 2, r, g, b); rect(x + 4 + i, y + 2 + i * 2, 2, 2, r, g, b); }
+        rect(x, y + 8, 9, 2, r, g, b);
+    } else if (kind == 1) {             /* cross */
+        for (int i = 0; i < 5; i++) { rect(x + i * 2, y + i * 2, 2, 2, r, g, b); rect(x + 8 - i * 2, y + i * 2, 2, 2, r, g, b); }
+    } else if (kind == 2) {             /* square */
+        rect(x, y, 9, 2, r, g, b); rect(x, y + 8, 9, 2, r, g, b); rect(x, y, 2, 10, r, g, b); rect(x + 7, y, 2, 10, r, g, b);
+    } else {                            /* circle */
+        rect(x + 2, y, 5, 2, r, g, b); rect(x + 2, y + 8, 5, 2, r, g, b);
+        rect(x, y + 2, 2, 6, r, g, b); rect(x + 7, y + 2, 2, 6, r, g, b);
+        rect(x + 1, y + 1, 1, 1, r, g, b); rect(x + 7, y + 1, 1, 1, r, g, b); rect(x + 1, y + 8, 1, 1, r, g, b); rect(x + 7, y + 8, 1, 1, r, g, b);
+    }
+}
+static void glyph_hint(int y, int r, int g, int b, const char *s) {
+    int w = 0;
+    for (const char *p = s; *p; p++) w += (*p == '^' || *p == '*' || *p == '#' || *p == '@') ? 13 : 6;
+    int x = (SW - w) / 2;
+    for (int pass = 0; pass < 2; pass++)
+        for (const char *p = s; *p; p++) {
+            if (*p == '^' || *p == '*' || *p == '#' || *p == '@') {
+                int kind = *p == '^' ? 0 : *p == '*' ? 1 : *p == '#' ? 2 : 3;
+                if (pass == 0) btn_sym(x + 2, y, kind, 18, 14, 24);
+                else btn_sym(x, y, kind, r, g, b);
+                if (pass == 0) x += 13;
+            } else {
+                int gi = glyph_index(*p);
+                if (gi >= 0) big_glyph(x, y, 1, gi, pass, pass ? r : 18, pass ? g : 14, pass ? b : 24);
+                if (pass == 0) x += 6;
+            }
+        }
+}
+/* torn beige paper band (top/bottom edges are ragged) and the dark dimmed dialog grammar */
+static void torn_band(int y, int h, int r, int g, int b) {
+    for (int i = 0; i < 40; i++) {
+        int x = i * 8, top = y + ((i * 7 + 1) % 3), bot = y + h - ((i * 5 + 2) % 3);
+        rect(x, top, 8, bot - top, r, g, b);
+    }
+    for (int i = 0; i < 20; i++) {
+        if (i & 1) rect(i * 16 + 3, y - 3, 9, 3, r, g, b); else rect(i * 16 + 5, y + h, 8, 3, r, g, b);
+    }
+    for (int i = 0; i < 40; i++) rect(i * 8 + 1, y + h - 4, 6, 2, r * 84 / 100, g * 84 / 100, b * 84 / 100);
+    rect(0, y + h + 2, SW, 2, 16, 14, 20);
+}
+static void dialog_bg(void) {
+    ui_tile(0, 0, SW, SH, 8, 8, 16, 1);
+    torn_band(0, 28, 208, 190, 150);
+    torn_band(212, 28, 208, 190, 150);
+}
 static void diamond(int cx, int cy, int r, int g, int b) {
     rect(cx - 2, cy - 5, 4, 10, r, g, b); rect(cx - 4, cy - 3, 8, 6, r, g, b); rect(cx - 6, cy - 1, 12, 2, r, g, b);
 }
@@ -1446,10 +1560,12 @@ static void front_logo(int badge) {
     big_text2(16, 54, 2, 4, 2, "MR.", 250, 248, 240);
     big_text2(56, 50, 4, 5, 3, "DOMINO", 250, 248, 240);
     if (badge) {
-        rect(238, 10, 76, 82, 16, 12, 30);
-        rect(241, 13, 70, 76, 24, 110, 200);
-        rect(244, 16, 64, 70, 246, 244, 236);
-        logo_tile(250, 22, 52, 58, 0);
+        /* torn paper sticker with the domino tile (no blue badge frame) */
+        for (int i = 0; i < 10; i++) rect(236 + i * 8, 15 + ((i * 3) & 3), 8, 78 - ((i * 5) & 3), 226, 208, 168);
+        rect(238, 18, 76, 70, 240, 226, 190);
+        rect(242, 22, 68, 62, 246, 238, 218);
+        rect(236, 84, 34, 10, 190, 162, 120);
+        logo_tile(254, 28, 44, 50, 0);
     }
 }
 /* a white domino tile with a dark border, divider and pips (kind 0: 2 over 3, kind 1: 3 over 2) */
@@ -2227,28 +2343,44 @@ static const char *name_str(void) {
  * score with the small word "points" top right, domino tile + triangle + pieces left bottom right */
 static void hud_play(void) {
     char b[24];
-    for (int g = 0; g < cp->ngad && g < 10; g++) {        /* trick lamps, one ball per switch, lit when it fires */
-        int cx = 12 + g * 20, cy = 12, r, gg, bb, lit = 1;
-        if (gad[g].fired) { if (gad[g].required) { r = 255; gg = 220; bb = 70; } else { r = 110; gg = 240; bb = 140; } }
-        else if (gad[g].armed) { r = 240; gg = 150; bb = 50; }
-        else { r = 110; gg = 114; bb = 128; lit = 0; }
-        ui_disc(cx, cy, 6, 20, 22, 34);
-        ui_disc(cx, cy, 5, r, gg, bb);
-        if (lit) { rect(cx - 3, cy - 3, 2, 2, 255, 255, 255); ui_disc(cx, cy, 2, r + (255 - r) / 3, gg + (255 - gg) / 3, bb + (255 - bb) / 3); }
-        else rect(cx - 3, cy - 2, 2, 2, 168, 172, 188);
+    /* DAY GAUGE: a green gem with a highlight over ten beaded segments (drawn bottom-up), lit by stamina left */
+    ui_disc(15, 14, 8, 18, 24, 26);
+    ui_disc(15, 14, 7, 46, 196, 104);
+    ui_disc(14, 13, 5, 96, 236, 140);
+    rect(11, 9, 3, 3, 236, 255, 224);
+    {
+        int dm = day_max(); if (dm < 1) dm = 1;
+        int lit = (stam * 10 + dm - 1) / dm; if (lit < 0) lit = 0; if (lit > 10) lit = 10;
+        for (int k = 0; k < 10; k++) {
+            int y = 28 + (9 - k) * 7, on = k < lit;
+            int r = 60, gg = 66, bb = 84;
+            if (on) { if (k < 2) { r = 250; gg = 84; bb = 66; } else if (k < 4) { r = 250; gg = 180; bb = 70; } else { r = 250; gg = 230; bb = 90; } }
+            rect(10, y, 10, 5, 16, 16, 26);
+            rect(11, y, 8, 3, r, gg, bb);
+            if (on) rect(12, y, 4, 1, 255, 250, 210);
+        }
     }
-    rect(9, 23, 7, 82, 20, 22, 34);                      /* power gauge pole under the first lamp */
-    rect(11, 25, 3, 78, 64, 68, 86);
-    if (chain_len > 0) {
-        int h = chain_len > 60 ? 60 : chain_len, fh = h * 78 / 60;
-        int r = 255, gg = 230, bb = 90;
-        if (h > 40) { r = 255; gg = 110; bb = 70; } else if (h > 20) { r = 255; gg = 180; bb = 70; }
-        rect(11, 25 + 78 - fh, 3, fh, r, gg, bb);
+    /* one domino/dice-shaped lamp for each REQUIRED trick only (optional tricks stay on the course) */
+    { int k = 0;
+      for (int g = 0; g < cp->ngad && g < 12; g++) {
+        if (!gad[g].required) continue;
+        int cx = 48 + k * 17, cy = 15, r, gg, bb, lit = 1;
+        if (gad[g].fired) { r = 255; gg = 220; bb = 70; }
+        else if (gad[g].armed) { r = 246; gg = 140; bb = 52; }
+        else { r = 76; gg = 80; bb = 96; lit = 0; }
+        rect(cx - 8, cy - 11, 16, 22, 16, 14, 24);
+        rect(cx - 7, cy - 10, 14, 20, r, gg, bb);
+        if (lit) rect(cx - 6, cy - 9, 12, 2, r + (255 - r) / 2, gg + (255 - gg) / 2, bb + (255 - bb) / 2);
+        rect(cx - 5, cy, 10, 1, 24, 20, 32);
+        rect(cx - 4, cy - 7, 2, 2, 24, 20, 32); rect(cx - 4, cy + 5, 2, 2, 24, 20, 32);
+        if (lit) { rect(cx + 3, cy - 6, 2, 2, 255, 250, 220); rect(cx + 3, cy + 5, 2, 2, 255, 250, 220); }
+        k++;
+      }
     }
-    sprintf(b, "%d", score);                             /* score, top right */
-    { int sw = big_w(b, 2), pw = big_w("points", 1);
-      big_text(SW - 8 - pw - 2 - sw, 4, 2, b, 250, 128, 150);
-      big_text(SW - 8 - pw, 12, 1, "points", 246, 246, 244); }
+    sprintf(b, "%d", score);                             /* score, top right, with small italic lowercase points */
+    { int sw = big_w(b, 2), pw = lower_w("points", 1);
+      big_text(SW - 8 - pw - 3 - sw, 4, 2, b, 250, 128, 150);
+      lower_text(SW - 8 - pw, 12, 1, "points", 246, 246, 244); }
     sprintf(b, "%d", supply);                            /* domino piece counter, bottom right */
     { int dw = big_w(b, 2), x = SW - 8 - dw, cy = SH - 15;
       big_text(x, SH - 24, 2, b, 250, 248, 240);
@@ -2261,21 +2393,19 @@ static void hud_play(void) {
       rect(ix + 2, SH - 15, 2, 2, 30, 28, 36); rect(ix + 5, SH - 15, 2, 2, 30, 28, 36); rect(ix + 8, SH - 15, 2, 2, 30, 28, 36);
     }
 }
+static void split_title(const char *s, char *l1, char *l2) {
+    int n = (int)strlen(s), best = -1, bd = 99;
+    for (int i = 1; i < n; i++) if (s[i] == ' ') { int d = i > n / 2 ? i - n / 2 : n / 2 - i; if (d < bd) { bd = d; best = i; } }
+    if (best < 0) { strcpy(l1, s); l2[0] = 0; return; }
+    memcpy(l1, s, best); l1[best] = 0; strcpy(l2, s + best + 1);
+}
 static void hud(void) {
-    char b[64];
-    if (state == ST_RESULT) {
-        int v = 180 - timer * 3; if (v < 0) v = 0; if (v > 180) v = 180;
-        rect(0, 0, SW, SH, v, v, v);
-    }
-    int playing = state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE;
+    char b[96];
+    int playing = state == ST_RUN || state == ST_CHAIN || state == ST_CUT || state == ST_PAUSE || state == ST_CARD;
     if (playing) hud_play();
     switch (state) {
     case ST_TITLE: {
-        /* The title is our own drawn 320x240 picture (tools/make_title.py): tan mat, torn green band, the big white
-         * logo with BACK FROM THE BONEYARD, the paper cut-out sticker, the domino mascot, the red prompt and the
-         * copyrights, all shown like the splash (see the 2D branch of game_draw).  Only the changed BEST line is
-         * drawn on top of it. */
-        if (best) { sprintf(b, "BEST %d", best); big_text_c(164, 1, b, 255, 226, 90); }
+        if (best) { sprintf(b, "BEST %d", best); bub_text_c(164, 1, b, 255, 226, 90); }
         break;
     }
     case ST_MENU: {
@@ -2283,45 +2413,44 @@ static void hud(void) {
         int n = menu_count();
         for (int i = 0; i < n; i++) {
             int kind = menu_kind(i), on = i == menu_i, dim = menu_dim(i);
-            int y = 98 + i * 22; char lb[24];
+            int y = 96 + i * 24; char lb[24];
             if (kind == 0) strcpy(lb, "START"); else if (kind == 1) strcpy(lb, "CONTINUE");
             else if (kind == 2) sprintf(lb, "RESTART X%d", continues); else strcpy(lb, "OPTION");
             int r, g, bb;
             if (on) { if (kind == 0) { r = 255; g = 96; bb = 96; } else if (kind == 1) { r = 120; g = 230; bb = 160; } else if (kind == 2) { r = 210; g = 210; bb = 220; } else { r = 110; g = 156; bb = 250; } }
             else if (dim) { r = 104; g = 100; bb = 100; }
             else { r = 96; g = 96; bb = 104; }
-            int x = (SW - big_w(lb, 2)) / 2;
-            big_text(x, y, 2, lb, r, g, bb);
-            if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + big_w(lb, 2) + 16, y + 8, r, g, bb); }
+            int x = (SW - bub_w(lb, 2)) / 2;
+            bub_text(x, y, 2, lb, r, g, bb);
+            if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + bub_w(lb, 2) + 12, y + 8, r, g, bb); }
         }
-        big_text_c(214, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 60, 84, 64);
+        /* no bottom hint line on the menu, as in the original */
         break;
     }
     case ST_OPTIONS: {
         static const char *IT[5] = {"SCORE RANKING", "SOUND MIXING", "BUTTON ASSIGN", "MEMORY CARD", "OPENING"};
         static const int OC[5][3] = {{150, 220, 120}, {255, 222, 80}, {255, 150, 60}, {250, 100, 100}, {200, 180, 250}};
-        big_text_c(10, 2, "OPTION", 96, 180, 250);
+        bub_text_c(10, 2, "OPTION", 96, 180, 250);
         for (int i = 0; i < 5; i++) {
-            int y = 70 + i * 24, on = i == opt_i;
+            int y = 66 + i * 26, on = i == opt_i;
             if (on) {
-                int x = (SW - big_w(IT[i], 2)) / 2;
-                big_text(x, y, 2, IT[i], OC[i][0], OC[i][1], OC[i][2]);
-                diamond(x - 16, y + 8, OC[i][0], OC[i][1], OC[i][2]); diamond(x + big_w(IT[i], 2) + 16, y + 8, OC[i][0], OC[i][1], OC[i][2]);
-            } else big_text_c(y, 2, IT[i], 92, 96, 110);
+                int x = (SW - bub_w(IT[i], 2)) / 2;
+                bub_text(x, y, 2, IT[i], OC[i][0], OC[i][1], OC[i][2]);
+                diamond(x - 16, y + 8, OC[i][0], OC[i][1], OC[i][2]); diamond(x + bub_w(IT[i], 2) + 12, y + 8, OC[i][0], OC[i][1], OC[i][2]);
+            } else bub_text_c(y, 2, IT[i], 92, 96, 110);
         }
-        big_text_c(212, 1, "X/SQ/TRI OK   O EXIT", 60, 84, 64);
+        glyph_hint(222, 244, 248, 235, "^ * # OK   @ EXIT");
         break;
     }
     case ST_RANKING: {
-        /* the original's stage ranking screen: the stage's 10 default rivals plus YOU, three rows shown and scrolled */
         rank_t re[11];
         for (int i = 0; i < 10; i++) { re[i].n = RIVAL_NAME[rank_stage][i]; re[i].s = RIVAL_SCORE[rank_stage][i]; re[i].me = 0; }
         re[10].n = name_str(); re[10].s = stage_best[rank_stage]; re[10].me = 1;
         for (int i = 1; i < 11; i++) { int j = i; while (j > 0 && re[j].s > re[j - 1].s) { rank_t t2 = re[j]; re[j] = re[j - 1]; re[j - 1] = t2; j--; } }
-        sprintf(b, "STAGE %d RANKING", rank_stage + 1); big_text_c(10, 2, b, 150, 220, 120);
+        sprintf(b, "STAGE %d RANKING", rank_stage + 1); bub_text_c(8, 2, b, 150, 220, 120);
         for (int k = 0; k < 3; k++) {
             int i = rank_top + k; if (i > 10) break;
-            int y = 50 + k * 46;
+            int y = 48 + k * 46;
             sprintf(b, "%d", i + 1); big_text(26, y, 2, b, 250, 248, 240);
             big_text(78, y + 2, 2, re[i].n, re[i].me ? 255 : 120, re[i].me ? 222 : 200, re[i].me ? 80 : 240);
             sprintf(b, "%d", re[i].s); big_text(212, y + 2, 2, b, 250, 110, 100);
@@ -2329,16 +2458,16 @@ static void hud(void) {
             for (int d = 0; d < 4; d++) diamond(90 + d * 14, y + 26, 200 - d * 26, 150 + d * 10, 90 + d * 26);
         }
         arrow_r(300, 80, 250, 248, 240); if (rank_top > 0) arrow_l(14, 80, 250, 248, 240);
-        big_text_c(214, 1, "UP/DOWN SCROLL   LEFT/RIGHT STAGE   O  EXIT", 60, 84, 64);
+        glyph_hint(222, 244, 248, 235, "UP/DOWN SCROLL  LEFT/RIGHT STAGE  @ EXIT");
         break;
     }
     case ST_SOUND: {
         static const char *SN[3] = {"BGM", "SE", "VOICE"};
         int *lv[3] = {&sound_bgm, &sound_se, &sound_voice};
-        big_text_c(10, 2, "SOUND MIXING", 255, 222, 80);
+        bub_text_c(10, 2, "SOUND MIXING", 255, 222, 80);
         for (int i = 0; i < 3; i++) {
             int y = 64 + i * 38, on = i == sound_i;
-            big_text(40, y, 2, SN[i], on ? 255 : 120, on ? 222 : 126, on ? 80 : 150);
+            bub_text(40, y, 2, SN[i], on ? 255 : 120, on ? 222 : 126, on ? 80 : 150);
             for (int k = 0; k < 10; k++) {
                 int f = k < *lv[i];
                 rect(130 + k * 14, y + 2, 10, 14, f ? (on ? 255 : 150) : 40, f ? (on ? 222 : 160) : 44, f ? (on ? 80 : 190) : 56);
@@ -2346,53 +2475,53 @@ static void hud(void) {
             sprintf(b, "%d", *lv[i]); big_text(282, y + 2, 1, b, 240, 240, 235);
             if (on) diamond(22, y + 9, 255, 222, 80);
         }
-        big_text_c(192, 1, "LEFT/RIGHT  LEVEL     UP/DOWN  ROW", 205, 235, 210);
-        big_text_c(212, 1, "O  EXIT", 60, 84, 64);
+        glyph_hint(192, 205, 235, 210, "LEFT/RIGHT LEVEL   UP/DOWN ROW");
+        glyph_hint(214, 244, 248, 235, "@ EXIT");
         break;
     }
     case ST_MEMCARD:
-        panel(20, 30, 280, 190);
-        big_text_c(42, 2, "MEMORY CARD", 250, 110, 100);
+        dialog_bg();
+        bub_text_c(40, 2, "MEMORY CARD", 250, 110, 100);
         if (!mc_card) {
             big_text_c(84, 1, "NO MEMORY CARD EXISTS", 240, 240, 235);
             big_text_c(98, 1, "IN MEMORY CARD SLOT 1", 240, 240, 235);
-            if (frame_no & 32) big_text_c(168, 1, "O  EXIT", 255, 222, 80);
+            glyph_hint(170, 255, 226, 90, "@ EXIT");
         } else if (mc_confirm) {
-            big_text_c(64, 1, "CARD 1", 190, 200, 235);
-            big_text_c(92, 2, "ARE YOU SURE", 255, 222, 80);
+            big_text_c(66, 1, "CARD 1", 190, 200, 235);
+            bub_text_c(92, 2, "ARE YOU SURE", 255, 222, 80);
             {
                 int yes = mc_confirm == 1;
-                big_text(96, 124, 2, "YES", yes ? 120 : 90, yes ? 230 : 96, yes ? 160 : 110);
-                big_text(200, 124, 2, "NO", !yes ? 255 : 90, !yes ? 110 : 96, !yes ? 96 : 110);
+                bub_text(96, 124, 2, "YES", yes ? 120 : 90, yes ? 230 : 96, yes ? 160 : 110);
+                bub_text(200, 124, 2, "NO", !yes ? 255 : 90, !yes ? 110 : 96, !yes ? 96 : 110);
             }
-            big_text_c(170, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
+            glyph_hint(176, 205, 235, 210, "LEFT/RIGHT PICK   ^ * # OK   @ EXIT");
         } else if (!mc_fmt) {
-            big_text_c(64, 1, "CARD 1", 190, 200, 235);
+            big_text_c(66, 1, "CARD 1", 190, 200, 235);
             big_text_c(92, 1, "UNFORMATTED MEMORY CARD", 240, 240, 235);
-            big_text_c(124, 2, "FORMAT", 255, 222, 80);
-            diamond((SW - big_w("FORMAT", 2)) / 2 - 16, 132, 255, 222, 80); diamond((SW + big_w("FORMAT", 2)) / 2 + 16, 132, 255, 222, 80);
-            big_text_c(196, 1, "X/SQ/TRI OK   O EXIT", 205, 235, 210);
+            bub_text_c(120, 2, "FORMAT", 255, 222, 80);
+            diamond((SW - bub_w("FORMAT", 2)) / 2 - 16, 130, 255, 222, 80); diamond((SW + bub_w("FORMAT", 2)) / 2 + 12, 130, 255, 222, 80);
+            glyph_hint(196, 244, 248, 235, "^ * # OK   @ EXIT");
         } else {
-            big_text_c(64, 1, "CARD 1", 190, 200, 235);
-            if (!mc_file) big_text_c(82, 1, "NO DATA EXISTS IN THE MEMORY CARD", 190, 200, 235);
-            else big_text_c(82, 1, "DATA EXISTS ON MEMORY CARD", 190, 200, 235);
+            big_text_c(68, 1, "CARD 1", 190, 200, 235);
+            if (!mc_file) big_text_c(86, 1, "NO DATA EXISTS IN THE MEMORY CARD", 190, 200, 235);
+            else big_text_c(86, 1, "DATA EXISTS ON MEMORY CARD", 190, 200, 235);
             {
                 int ac = mc_action_count();
                 for (int i = 0; i < ac; i++) {
-                    int kind = mc_action_kind(i), on = i == mc_sel, y = 106 + i * 24;
+                    int kind = mc_action_kind(i), on = i == mc_sel, y = 108 + i * 24;
                     const char *l = kind == 0 ? "SAVE" : kind == 1 ? "LOAD" : kind == 2 ? "OVER WRITE" : "FORMAT";
                     int r = 110, g = 156, bb = 250;
                     if (kind == 0) { r = 150; g = 220; bb = 120; } else if (kind == 1) { r = 255; g = 222; bb = 80; } else if (kind == 3) { r = 250; g = 110; bb = 100; }
-                    int x = (SW - big_w(l, 2)) / 2;
-                    big_text(x, y, 2, l, on ? r : 96, on ? g : 96, on ? bb : 104);
-                    if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + big_w(l, 2) + 16, y + 8, r, g, bb); }
+                    int x = (SW - bub_w(l, 2)) / 2;
+                    bub_text(x, y, 2, l, on ? r : 96, on ? g : 96, on ? bb : 104);
+                    if (on) { diamond(x - 16, y + 8, r, g, bb); diamond(x + bub_w(l, 2) + 12, y + 8, r, g, bb); }
                 }
             }
-            big_text_c(196, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
+            glyph_hint(200, 205, 235, 210, "UP/DOWN PICK   ^ * # OK   @ EXIT");
         }
-        if (mc_msg_t > 0) big_text_c(170, 1, mc_msg, 255, 226, 90);
+        if (mc_msg_t > 0) big_text_c(168, 1, mc_msg, 255, 226, 90);
         break;
-    case ST_CUT: break;                                  /* the cutscene shows the stage only: no banners, as in the original */
+    case ST_CUT: break;
     case ST_HOWTO: {
         static const char *const L[5] = {
             "HOLD A FACE BUTTON TO LAY DOMINOES",
@@ -2406,154 +2535,171 @@ static void hud(void) {
             "RECOVER TILES REFILL STAMINA",
             "RESET TILES CLEAR LINE AND TRICKS",
             "HINT TILES LINK ONE TRICK TO THE NEXT" };
-        panel(20, 30, 280, 190);
-        big_text_c(38, 2, howto_page ? "HOW TO PLAY" : "BUTTON ASSIGN", 255, 222, 80);
+        dialog_bg();
+        bub_text_c(38, 2, howto_page ? "HOW TO PLAY" : "BUTTON ASSIGN", 255, 222, 80);
         if (!howto_page) {
             char lb[40];
             sprintf(lb, "LAY DOMINOES: %s", LAYNAME[(lay_mode >= 0 && lay_mode <= 4) ? lay_mode : 0]);
-            big_text_c(62, 1, lb, 255, 226, 90);
-            arrow_l(60, 68, 255, 222, 64); arrow_r(260, 68, 255, 222, 64);
-            big_text_c(84, 1, "LEFT/RIGHT CHANGES THE LAY BUTTON", 190, 200, 225);
+            big_text_c(64, 1, lb, 255, 226, 90);
+            arrow_l(60, 70, 255, 222, 64); arrow_r(260, 70, 255, 222, 64);
+            big_text_c(86, 1, "LEFT/RIGHT CHANGES THE LAY BUTTON", 190, 200, 225);
             for (int i = 0; i < 5; i++) big_text_c(108 + i * 13, 1, L[i], 232, 232, 226);
             big_text_c(176, 1, "PAGE 1 OF 2", 150, 160, 190);
-            if (frame_no & 32) big_text_c(192, 1, "X/SQ/TRI  HOW TO PLAY    O  EXIT", 255, 222, 80);
+            if (frame_no & 32) glyph_hint(192, 255, 222, 80, "^ * # HOW TO PLAY   @ EXIT");
         } else {
             for (int i = 0; i < 5; i++) big_text_c(68 + i * 14, 1, L2[i], 232, 232, 226);
             big_text_c(148, 1, "PAGE 2 OF 2", 150, 160, 190);
-            if (frame_no & 32) big_text_c(170, 1, "X/SQ/TRI  BUTTON ASSIGN    O  EXIT", 255, 222, 80);
+            if (frame_no & 32) glyph_hint(170, 255, 222, 80, "^ * # BUTTON ASSIGN   @ EXIT");
         }
         break;
     }
     case ST_SELECT:
-        big_text_c(8, 2, "SELECT CHARACTER", 255, 200, 62);
+        bub_text_c(8, 2, "SELECT CHARACTER", 255, 200, 62);
         arrow_l(76, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]); arrow_r(244, 120, CTHM[character][0], CTHM[character][1], CTHM[character][2]);
-        big_text_c(188, 2, CNAME[character], 22, 44, 116);
-        big_text_c(208, 1, CTAG[character], 244, 248, 235);
-        big_text_c(224, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK   O EXIT", 205, 235, 210);
+        big_text_c(186, 2, CNAME[character], 22, 44, 116);
+        big_text_c(207, 1, CTAG[character], 244, 248, 235);
+        glyph_hint(224, 244, 248, 235, "LEFT/RIGHT PICK   ^ * # OK   @ EXIT");
         break;
     case ST_NUMBER:
-        big_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
-        /* the numbers are cut into the real model by draw_back_pips (no 2D patch).  As in the original, only the
-         * picked half has arrows, beside its pips, in the character's own colour */
+        bub_text_c(8, 2, "SELECT NUMBER", 96, 180, 250);
         { int ar = CTHM[character][0], ag = CTHM[character][1], ab = CTHM[character][2], ay = dot_sel ? 150 : 100;
           arrow_l(82, ay, ar, ag, ab); arrow_r(238, ay, ar, ag, ab); }
-        big_text_c(207, 1, "UP/DOWN PICK HALF   LEFT/RIGHT PICK DOTS", 244, 248, 235);
-        big_text_c(222, 1, "X/SQ/TRI/START OK    O EXIT", 205, 235, 210);
+        glyph_hint(224, 244, 248, 235, "LEFT/RIGHT DOTS  UP/DOWN HALF  ^ * # OK  @ EXIT");
         break;
     case ST_SPEED:
-        big_text_c(8, 2, "SELECT SPEED", 250, 110, 96);
-        big_text(66, 188, 2, "SLOW", speed_sel == 0 ? 255 : 120, speed_sel == 0 ? 222 : 126, speed_sel == 0 ? 64 : 150);
-        big_text(214, 188, 2, "FAST", speed_sel == 1 ? 255 : 120, speed_sel == 1 ? 222 : 126, speed_sel == 1 ? 64 : 150);
-        if (speed_sel == 0) diamond(52, 196, 255, 222, 64); else diamond(200, 196, 255, 222, 64);
-        big_text_c(208, 1, "LEFT/RIGHT PICK   X/SQ/TRI OK", 244, 248, 235);
-        big_text_c(223, 1, "O EXIT", 205, 235, 210);
+        bub_text_c(8, 2, "SELECT SPEED", 250, 110, 96);
+        bub_text((SW - bub_w("SLOW", 2)) / 2 - 80, 184, 2, "SLOW", speed_sel == 0 ? 255 : 120, speed_sel == 0 ? 222 : 126, speed_sel == 0 ? 64 : 150);
+        bub_text((SW - bub_w("FAST", 2)) / 2 + 80, 184, 2, "FAST", speed_sel == 1 ? 255 : 120, speed_sel == 1 ? 222 : 126, speed_sel == 1 ? 64 : 150);
+        if (speed_sel == 0) diamond((SW - bub_w("SLOW", 2)) / 2 - 94, 192, 255, 222, 64); else diamond((SW - bub_w("FAST", 2)) / 2 + 66, 192, 255, 222, 64);
+        glyph_hint(224, 244, 248, 235, "LEFT/RIGHT PICK   ^ * # OK   @ EXIT");
         break;
     case ST_CARD: {
         const stage_t *st = &STAGES[stage];
-        panel(16, 36, 288, 172);
-        big_text_c(46, 2, st->name, 255, 216, 80);
-        sprintf(b, "STAGE %d - %s", stage + 1, st->sub);
-        big_text_c(72, 1, b, 236, 236, 226);
-        big_text_c(86, 1, st->blurb1, 186, 196, 225);
-        big_text_c(98, 1, st->blurb2, 186, 196, 225);
-        sprintf(b, "CHARACTER  %s", CNAME[character]); big_text(40, 122, 1, b, 240, 240, 232);
-        sprintf(b, "NUMBER  %d AND %d", dot_top, dot_bot); big_text(40, 136, 1, b, 240, 240, 232);
-        sprintf(b, "SPEED  %s", speed_sel ? "FAST" : "SLOW"); big_text(40, 150, 1, b, 240, 240, 232);
-        if (frame_no & 32) big_text_c(176, 2, "PRESS START", 250, 248, 240);
+        char l1[32], l2[32]; split_title(st->name, l1, l2);
+        if (timer < 48) {
+            /* loading beat inside the card state: torn beige bands, dark window over the live orbit, NOW LOADING!! */
+            ui_tile(22, 34, 276, 168, 8, 8, 16, 1);
+            torn_band(0, 28, 208, 190, 150);
+            torn_band(212, 28, 208, 190, 150);
+            bub_text_c(42, 2, "NOW LOADING!!", 250, 248, 240);
+            if (l2[0]) { bub_text_c(74, 2, l1, 120, 230, 130); bub_text_c(96, 2, l2, 250, 248, 240); }
+            else { bub_text_c(74, 2, l1, 120, 230, 130); bub_text_c(96, 2, st->sub, 250, 248, 240); }
+            big_text_c(134, 1, st->blurb1, 220, 224, 232);
+            big_text_c(146, 1, st->blurb2, 220, 224, 232);
+            if (timer > 12 && (frame_no & 32)) glyph_hint(172, 255, 226, 90, "^ * # @ SKIP");
+            glyph_hint(223, 40, 50, 40, "MR. DOMINO 2  STAGE SHOWCASE");
+            break;
+        }
+        ui_tile(0, 0, SW, SH, 8, 8, 18, 1);
+        torn_band(0, 24, 208, 190, 150);
+        torn_band(216, 24, 208, 190, 150);
+        if (l2[0]) {
+            int sc = (strlen(l1) > 11 || strlen(l2) > 11) ? 2 : 3;
+            int y = sc == 3 ? 54 : 66;
+            bub_text_c(y, sc, l1, 120, 230, 130);
+            bub_text_c(y + (sc == 3 ? 36 : 28), sc, l2, 250, 248, 240);
+        } else {
+            bub_text_c(58, 3, l1, 120, 230, 130);
+            bub_text_c(92, 2, st->sub, 250, 248, 240);
+        }
+        sprintf(b, "STAGE %d  %s", stage + 1, st->sub); big_text_c(134, 1, b, 236, 236, 226);
+        sprintf(b, "%s  NUMBER %d AND %d  %s", CNAME[character], dot_top, dot_bot, speed_sel ? "FAST" : "SLOW");
+        big_text_c(148, 1, b, 240, 240, 232);
+        if (frame_no & 32) bub_text_c(176, 2, "PRESS START", 250, 248, 240);
+        glyph_hint(223, 40, 50, 40, "^ * # OK   @ EXIT");
         break;
     }
     case ST_PAUSE: {
         char pb[20];
-        panel(50, 72, 220, 108);
-        if (pause_confirm) {                             /* the original's ARE YOU SURE? YES / NO (NO picked first) */
-            big_text_c(98, 2, "ARE YOU SURE?", 255, 222, 80);
-            big_text(112, 132, 2, "YES", pause_yes ? 255 : 160, pause_yes ? 226 : 160, pause_yes ? 90 : 170);
-            big_text(186, 132, 2, "NO", !pause_yes ? 255 : 160, !pause_yes ? 226 : 160, !pause_yes ? 90 : 170);
-            if (pause_yes) diamond(98, 140, 255, 222, 80); else diamond(222, 140, 255, 222, 80);
-            big_text_c(164, 1, "X/SQ/TRI OK   O EXIT", 240, 240, 235);
+        dialog_bg();
+        if (pause_confirm) {
+            bub_text_c(64, 2, "ARE YOU SURE?", 255, 222, 80);
+            bub_text(108, 112, 2, "YES", pause_yes ? 255 : 160, pause_yes ? 226 : 160, pause_yes ? 90 : 170);
+            bub_text(192, 112, 2, "NO", !pause_yes ? 255 : 160, !pause_yes ? 226 : 160, !pause_yes ? 90 : 170);
+            if (pause_yes) diamond(92, 120, 255, 222, 80); else diamond(220, 120, 255, 222, 80);
+            glyph_hint(160, 240, 240, 235, "^ * # OK   @ EXIT");
             break;
         }
-        big_text_c(80, 2, "PAUSE!", 255, 222, 80);
+        bub_text_c(44, 3, "PAUSE!", 255, 222, 80);
         for (int i = 0; i < PAUSE_ROWS; i++) {
             if (i == 0) sprintf(pb, "RESTART X%d", continues);
             const char *lb = i == 0 ? pb : (i == 1 ? "RETIRE" : "EXIT");
-            int y = 106 + i * 14, on = i == pause_i;
-            int x = (SW - big_w(lb, 1)) / 2;
-            big_text(x, y, 1, lb, on ? 255 : 150, on ? 226 : 160, on ? 90 : 190);
-            if (on) { diamond(x - 12, y + 4, 255, 222, 80); diamond(x + big_w(lb, 1) + 12, y + 4, 255, 222, 80); }
+            int y = 94 + i * 24, on = i == pause_i;
+            int x = (SW - bub_w(lb, 2)) / 2;
+            bub_text(x, y, 2, lb, on ? 255 : 150, on ? 226 : 160, on ? 90 : 190);
+            if (on) { diamond(x - 16, y + 8, 255, 222, 80); diamond(x + bub_w(lb, 2) + 12, y + 8, 255, 222, 80); }
         }
-        big_text_c(160, 1, "UP/DOWN PICK   X/SQ/TRI OK   O EXIT", 240, 240, 235);
+        glyph_hint(178, 240, 240, 235, "UP/DOWN PICK   ^ * # OK   @ EXIT");
         break;
     }
     case ST_RESULT: {
         int nxt = next_stage_after(stage);
-        panel(12, 20, 296, 200);
-        big_text_c(30, 2, nxt >= 0 ? "CLEAR STAGE!!" : "ALL STAGES CLEAR!!", 255, 216, 80);
-        sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(54, 1, b, 240, 240, 232);
-        sprintf(b, "TRICKS  %d/%d", req_done, cp->need); big_text_c(65, 1, b, 240, 240, 232);
-        { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;     /* laid but not knocked over */
+        dialog_bg();
+        bub_text_c(32, 2, nxt >= 0 ? "CLEAR STAGE!!" : "ALL STAGES CLEAR!!", 255, 216, 80);
+        sprintf(b, "PLACE  %s", CORD[placing(score) - 1]); big_text_c(58, 1, b, 240, 240, 232);
+        sprintf(b, "TRICKS  %d/%d", req_done, cp->need); big_text_c(70, 1, b, 240, 240, 232);
+        { int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
           sprintf(b, "DOMINOES LEFT BEHIND  %d", behind); }
-        big_text_c(76, 1, b, 240, 240, 232);
-        sprintf(b, "NUMBERS LEFT  %d", supply); big_text_c(87, 1, b, 240, 240, 232);
+        big_text_c(82, 1, b, 240, 240, 232);
+        sprintf(b, "NUMBERS LEFT  %d", supply); big_text_c(94, 1, b, 240, 240, 232);
         if (clear_rank >= 0) {
             sprintf(b, "YOU ARE THE BEST %s THE %s", clear_rank >= 5 ? "ON" : "IN", RANKWORD[clear_rank]);
-            big_text_c(101, 1, b, 255, 226, 90);
+            big_text_c(108, 1, b, 255, 226, 90);
         }
         if (clear_rank >= 0 && clear_rank > clear_rank_was) {
             sprintf(b, "RANK IN THE %s", RANKWORD[clear_rank]);
-            big_text_c(113, 1, b, 140, 240, 160);
+            big_text_c(120, 1, b, 140, 240, 160);
         }
-        sprintf(b, "FINAL  %d", score); big_text_c(128, 2, b, 255, 226, 90);
-        if (nxt >= 0) { sprintf(b, "NEXT  STAGE %d", nxt + 1); big_text_c(150, 2, b, 236, 236, 226); }
-        else { sprintf(b, "TOTAL  %d", total + score); big_text_c(150, 2, b, 236, 236, 226); }
-        if (name_new && (frame_no & 32)) big_text_c(170, 1, "NAME ENTRY!", 140, 240, 160);   /* a new best asks for the name */
-        if ((frame_no & 32) && timer > 60) big_text_c(184, 2, "PRESS START", 250, 248, 240);
+        sprintf(b, "FINAL  %d", score); bub_text_c(136, 2, b, 255, 226, 90);
+        if (nxt >= 0) { sprintf(b, "NEXT  STAGE %d", nxt + 1); bub_text_c(160, 2, b, 236, 236, 226); }
+        else { sprintf(b, "TOTAL  %d", total + score); bub_text_c(160, 2, b, 236, 236, 226); }
+        if (name_new && (frame_no & 32)) big_text_c(184, 1, "NAME ENTRY!", 140, 240, 160);
+        if ((frame_no & 32) && timer > 60) bub_text_c(190, 1, "PRESS START", 250, 248, 240);
         break;
     }
     case ST_NAME: {
-        /* the original's NAME ENTRY! on a new best: 3 glyphs from the block font's letters, digits and symbols */
-        panel(40, 48, 240, 144);
-        big_text_c(60, 2, "NAME ENTRY!", 140, 240, 160);
+        dialog_bg();
+        bub_text_c(52, 2, "NAME ENTRY!", 140, 240, 160);
         for (int i = 0; i < 3; i++) {
-            int bx = 90 + i * 46, by = 96, on = i == name_i;
+            int bx = 90 + i * 46, by = 92, on = i == name_i;
             rect(bx - 2, by - 2, 36, 50, on ? 255 : 96, on ? 222 : 104, on ? 96 : 130);
             rect(bx, by, 32, 46, 18, 20, 38);
             { char cb[2]; cb[0] = (char)player_name[i]; cb[1] = 0; big_text(bx + 8, by + 10, 3, cb, 250, 248, 240); }
             if (on) { diamond(bx + 15, by - 12, 255, 222, 96); arrow_l(bx - 16, by + 17, 255, 222, 96); arrow_r(bx + 40, by + 17, 255, 222, 96); }
         }
-        big_text_c(160, 1, "LEFT/RIGHT LETTER   UP/DOWN SLOT", 240, 240, 235);
-        big_text_c(174, 1, "X/SQ/TRI/START OK", 205, 235, 210);
+        glyph_hint(160, 240, 240, 235, "LEFT/RIGHT LETTER  UP/DOWN SLOT");
+        glyph_hint(178, 244, 248, 235, "^ * # @ OK");
         break;
     }
     case ST_FAIL:
-        panel(20, 66, 280, 124);
-        big_text_c(74, 2, "GAME OVER!!", 255, 110, 96);
-        big_text_c(98, 1, fail_reason == 1 ? "OUT OF STAMINA! HE BECAME A DOMINO" : "OUT OF DOMINOES!", 240, 240, 235);
-        big_text_c(110, 2, "CONTINUE?", 236, 236, 226);
+        dialog_bg();
+        bub_text_c(38, 3, "GAME OVER!!", 255, 110, 96);
+        big_text_c(76, 1, fail_reason == 1 ? "OUT OF STAMINA! HE BECAME A DOMINO" : "OUT OF DOMINOES!", 240, 240, 235);
+        bub_text_c(94, 2, "CONTINUE?", 236, 236, 226);
         {
             int ys = fail_sel ? 160 : 255, gs = fail_sel ? 160 : 226, bs = fail_sel ? 170 : 90;
             int yn = fail_sel ? 255 : 160, gn = fail_sel ? 226 : 160, bn = fail_sel ? 90 : 170;
-            big_text(112, 136, 2, "YES", ys, gs, bs); big_text(186, 136, 2, "NO", yn, gn, bn);
-            if (!fail_sel) diamond(98, 144, 255, 222, 80); else diamond(222, 144, 255, 222, 80);
+            bub_text(112, 122, 2, "YES", ys, gs, bs); bub_text(188, 122, 2, "NO", yn, gn, bn);
+            if (!fail_sel) diamond(96, 130, 255, 222, 80); else diamond(224, 130, 255, 222, 80);
         }
-        big_text_c(164, 1, "X/SQ/TRI OK   O EXIT", 240, 240, 235);
-        sprintf(b, "RESTART X%d", continues); big_text_c(178, 1, b, 170, 180, 205);
+        glyph_hint(156, 240, 240, 235, "^ * # OK   @ EXIT");
+        sprintf(b, "RESTART X%d", continues); big_text_c(174, 1, b, 170, 180, 205);
         break;
     }
-    if (state == ST_RUN && timer < 50) big_text(64, 52, 3, "READY", 255, 226, 90);   /* the original's go cue at the start of a run */
-    if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))   /* the original's low-stamina warning */
-        big_text_c(66, 2, "HURRY UP", 110, 170, 255);
-    /* the original's floating score over the falling row ("500", "1000X2"): the trick bonus times the combo, rising */
+    if (state == ST_RUN && timer < 50) bub_text_c(46, 3, "READY", 255, 226, 90);
+    if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))
+        bub_text_c(64, 2, "HURRY UP", 110, 170, 255);
+    if (state == ST_CUT && cut_t < 5) ui_tile(0, 0, SW, SH, 255, 255, 255, 1);   /* white flash when a trick fires */
     if (pop_t > 0) {
         int sx, sy;
         if (world_to_screen(pop_x, pop_y + (48 - pop_t) / 2, pop_z, &sx, &sy) && (pop_t > 10 || (frame_no & 2))) {
             char pb[16]; int w;
             if (pop_mul > 1) sprintf(pb, "%dX%d", pop_bonus, pop_mul); else sprintf(pb, "%d", pop_bonus);
-            w = big_w(pb, 2);
-            sx -= w / 2;                              /* keep the whole number on screen (a cutscene may look elsewhere) */
+            w = bub_w(pb, 2);
+            sx -= w / 2;
             if (sx < 8) sx = 8; if (sx > SW - 8 - w) sx = SW - 8 - w;
             if (sy < 16) sy = 16; if (sy > SH - 34) sy = SH - 34;
-            big_text(sx, sy - 8, 2, pb, 255, 232, 110);
+            bub_text(sx, sy - 8, 2, pb, 255, 232, 110);
         }
     }
 }
@@ -2585,9 +2731,9 @@ static void attract_tick(void) {
 
 /* chase camera distance behind the walker: 680 normally, pulled in when a scenery prop sits near the camera, so
  * no prop blocks the view (a prop within 300 units of the camera position pulls it 120 units closer, down to 320) */
-static int chase_back(int cx, int cz, int wa) {
-    int back = 680;
-    for (; back > 320; back -= 120) {
+static int chase_back_to(int cx, int cz, int wa, int back) {
+    int lo = back - 300; if (lo < 280) lo = 280;
+    for (; back > lo; back -= 60) {
         int tx = cx - ((COS(wa) * back) >> 12), tz = cz - ((SIN(wa) * back) >> 12), hit = 0;
         for (int i = 0; i < STAGES[stage].nscen; i++) {
             const scen_t *sc = &STAGES[stage].scen[i];
@@ -2597,6 +2743,30 @@ static int chase_back(int cx, int cz, int wa) {
         if (!hit) break;
     }
     return back;
+}
+static int chase_back(int cx, int cz, int wa) { return chase_back_to(cx, cz, wa, 680); }
+/* camera rail: blend the part's anchors [s, back, height, pitch, yaw_offset] around the loop at course
+ * position fs; falls back to the old low chase when a part has no anchors */
+static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
+    *back = 470; *hgt = 345; *pitch = 25; *yaw_off = 0;
+    if (!cp->cam || cp->ncam < 1 || cp->len <= 0) return;
+    int n = cp->ncam, L = cp->len;
+    int s = fs % L; if (s < 0) s += L;
+    if (n == 1) {
+        *back = cp->cam[0][1]; *hgt = cp->cam[0][2]; *pitch = cp->cam[0][3]; *yaw_off = cp->cam[0][4];
+        return;
+    }
+    int i = n - 1;
+    for (int k = 0; k < n; k++) if (cp->cam[k][0] <= s) i = k;
+    int j = (i + 1) % n;
+    int s0 = cp->cam[i][0], s1 = cp->cam[j][0]; if (j == 0) s1 += L;
+    int sp = s; if (sp < s0) sp += L;
+    int d = s1 - s0, t = d > 0 ? ((sp - s0) << 8) / d : 0;
+    if (t < 0) t = 0; if (t > 256) t = 256;
+    *back = cp->cam[i][1] + ((cp->cam[j][1] - cp->cam[i][1]) * t >> 8);
+    *hgt = cp->cam[i][2] + ((cp->cam[j][2] - cp->cam[i][2]) * t >> 8);
+    *pitch = cp->cam[i][3] + ((cp->cam[j][3] - cp->cam[i][3]) * t >> 8);
+    *yaw_off = cp->cam[i][4] + ((cp->cam[j][4] - cp->cam[i][4]) * t >> 8);
 }
 
 /* ---------------------------------------------------------------- one frame */
@@ -2816,7 +2986,7 @@ static void game_frame(void) {
         break;
     }
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
-        || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED || state == ST_CARD
+        || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED
         || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_ENDING) {
         if (state == ST_TITLE) {
             if (!title_bg_on) {                       /* the title picture goes into both framebuffers once */
@@ -2846,7 +3016,15 @@ static void game_frame(void) {
     {
         int fr = route, fs = cur_s(PS);
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) { fs = dom[chain_i].s; fr = dom[chain_i].route; }
-        if (state == ST_CUT) {
+        if (state == ST_CARD) {
+            /* loading / stage card: an angled live view of the start of the real course (no orbit through the
+             * props); the load beat sits a little higher and turns slowly toward the card view */
+            int wx, wz, wa; track_pos_r(0, fs, 0, &wx, &wz, &wa);
+            int ld = timer < 48;
+            int yaw = (wa + (ld ? 360 + timer * 4 : 220)) & 4095;
+            int back = ld ? 580 : 520, hh = ld ? 380 : 430;
+            set_camera_p(wx - ((COS(yaw) * back) >> 12), py + hh, wz - ((SIN(yaw) * back) >> 12), yaw, 27);
+        } else if (state == ST_CUT) {
             /* the trick cutscene: shot one closes in on the switch and its reacting gadget; from CUT_CUT it cuts
              * to the next marked spot (switch pad or hint tile), where the reaction knocks the next row down */
             int g = (cut_g < 0 || cut_g >= cp->ngad) ? 0 : cut_g;
@@ -2870,9 +3048,12 @@ static void game_frame(void) {
              * the moment his course turns (the old one sat 860 units back along the track and lost him at every bend) */
             int wx, wz, wa; track_pos_r(fr, fs, plat, &wx, &wz, &wa);
             int cx, cz, ca; track_pos_r(fr, fs, plat * 6 / 10, &cx, &cz, &ca);
-            (void)wx; (void)wz;
-            { int back = chase_back(cx, cz, wa);
-              set_camera(cx - ((COS(wa) * back) >> 12), py + 520, cz - ((SIN(wa) * back) >> 12), wa); }
+            (void)wx; (void)wz; (void)ca;
+            { int back, hgt, pitch, yoff; rail_cam(fs, &back, &hgt, &pitch, &yoff);
+              int wy = (wa + yoff * 4096 / 360) & 4095;
+              back = chase_back_to(cx, cz, wy, back);
+              if (state == ST_CUT && cut_t < 6) hgt += (6 - cut_t) * 8;      /* small bump when a trick fires */
+              set_camera_p(cx - ((COS(wy) * back) >> 12), py + hgt, cz - ((SIN(wy) * back) >> 12), wy, pitch); }
         }
     }
     draw_world();

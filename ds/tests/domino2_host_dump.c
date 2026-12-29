@@ -1233,10 +1233,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {50, 41, 54, 26, 51, 54, 16, 35};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage */
+        static const int NSC[8] = {67, 56, 68, 32, 60, 77, 18, 39};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage (denser art pass) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own scenery props (50, 41, 54, 26, 51, 54, 16, and the BATTLEFIELD's 35)");
+        chk(ok, "each new stage carries its own scenery props (67, 56, 68, 32, 60, 77, 18, and the BATTLEFIELD's 39)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
@@ -1251,7 +1251,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 50, "the Quick Mart run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 67, "the Quick Mart run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
@@ -1462,6 +1462,9 @@ int main(int argc, char **argv) {
         chk(STAGES[0].nscen > 0, "stage 1 carries its scenery props");
         chk(chase_back(STAGES[0].scen[0].x + 680, STAGES[0].scen[0].z, 0) < 680, "a prop near the chase camera pulls the camera in toward Dom");
         chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
+        chk(STAGES[0].parts[0].ncam >= 8 && STAGES[6].parts[2].ncam >= 2, "every stage part carries a camera rail of anchors");
+        { int b0 = 0, h0 = 0, p0 = 0, y0 = 0; rail_cam(0, &b0, &h0, &p0, &y0);
+          chk(b0 >= 380 && b0 <= 560 && h0 >= 300 && h0 <= 360, "the camera rail starts closer and lower than the old 680/520 chase"); }
         state = ST_RUN; timer = 0; step(0, 2);
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();

@@ -30,7 +30,7 @@
         { id: 'rise', name: 'Rise and drop back' }, { id: 'swing', name: 'Swing / wobble' }
     ];
     const FX_BY_ID = {}; FX_KINDS.forEach(f => FX_BY_ID[f.id] = f);
-    M.STEP = STEP; M.MAXGAD = MAXGAD; M.MAXBR = MAXBR; M.NTILE = NTILE; M.N_RANKS = N_RANKS; M.N_RIVALS = N_RIVALS;
+    M.STEP = STEP; M.MAXGAD = MAXGAD; M.MAXBR = MAXBR; M.NTILE = NTILE; M.N_RANKS = N_RANKS; M.N_RIVALS = N_RIVALS; M.MAXCAM = 64;
     M.RANKWORD = RANKWORD; M.TILE_KINDS = TILE_KINDS; M.TILE_BY_ID = TILE_BY_ID; M.TILE_NEEDS = TILE_NEEDS; M.TEXT_CHARS = TEXT_CHARS;
     M.FX_KINDS = FX_KINDS; M.FX_BY_ID = FX_BY_ID;
 
@@ -316,6 +316,35 @@
                 if ('fx' in t && !FX_BY_ID[t.fx]) fail(tg + '.fx must be one of ' + FX_KINDS.map(f => f.id).join(', '));
                 totalG++; if (t.required) need++;
             });
+        };
+        const checkCamera = (cam) => {
+            if (cam === undefined) return;
+            if (!(Array.isArray(cam) && cam.length >= 2 && cam.length <= M.MAXCAM)) { fail('camera must list 2..' + M.MAXCAM + ' anchors [s, back, height, pitch, yaw]'); return; }
+            let last = -1;
+            cam.forEach((a, i) => {
+                const tg = 'camera anchor ' + (i + 1);
+                if (!(Array.isArray(a) && a.length === 5 && a.every(M.isInt))) { fail(tg + ' must be 5 integers [s, back, height, pitch, yaw]'); return; }
+                if (len && !(a[0] >= 0 && a[0] < len)) fail(tg + ' s=' + a[0] + ' is off the ' + len + ' unit loop');
+                if (a[0] <= last) fail('camera anchors must be in rising s order');
+                last = a[0];
+                if (!(a[1] >= 200 && a[1] <= 900)) fail(tg + ' back must be 200..900');
+                if (!(a[2] >= 120 && a[2] <= 700)) fail(tg + ' height must be 120..700');
+                if (!(a[3] >= 0 && a[3] <= 60)) fail(tg + ' pitch must be 0..60 degrees');
+                if (!(a[4] >= -45 && a[4] <= 45)) fail(tg + ' yaw must be -45..45 degrees');
+            });
+        };
+        checkCamera(p.camera);
+        M.cameraAt = (p, s) => {
+            const cam = p && p.camera, L = mainTrack ? mainTrack.len : 0;
+            if (!cam || cam.length < 1 || !L) return { back: 470, height: 345, pitch: 25, yaw: 0 };
+            if (cam.length === 1) return { back: cam[0][1], height: cam[0][2], pitch: cam[0][3], yaw: cam[0][4] };
+            s = ((s % L) + L) % L;
+            let i = cam.length - 1;
+            for (let k = 0; k < cam.length; k++) if (cam[k][0] <= s) i = k;
+            const j = (i + 1) % cam.length, s0 = cam[i][0], s1 = cam[j][0] + (j === 0 ? L : 0), sp = (s < s0 ? s + L : s);
+            const t = Math.max(0, Math.min(1, (sp - s0) / Math.max(1, s1 - s0)));
+            const mix = k => cam[i][k] + (cam[j][k] - cam[i][k]) * t;
+            return { back: Math.round(mix(1)), height: Math.round(mix(2)), pitch: Math.round(mix(3)), yaw: Math.round(mix(4)) };
         };
         const checkTiles = (tl, what, allowEmpty) => {
             if (!Array.isArray(tl)) { fail(what + ' must be a list'); return; }

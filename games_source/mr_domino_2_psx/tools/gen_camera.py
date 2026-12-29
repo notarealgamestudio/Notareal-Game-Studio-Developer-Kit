@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Generate the per-part camera rail (stages/stage*.json "camera" field) for Mr. Domino 2.
+
+Each part gets a cyclic list of anchors [s, back, height, pitch, yaw_offset]: course position (100-unit
+samples), chase distance behind Dom, camera height above his feet, downward pitch in degrees and view yaw
+offset in degrees.  The anchors sit closer and lower than the old fixed chase, pull in and pre-rotate on
+bends, and are blended by the engine (src/main.c).  Edit them in editor/ or hand-tune the JSON afterwards;
+run with --check to confirm the JSONs match the generator.
+
+    python3 tools/gen_camera.py          # write the camera rail into every stage JSON
+    python3 tools/gen_camera.py --check  # check the JSONs are up to date
+"""
+import glob, json, math, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+STAGES_DIR = os.path.join(ROOT, "stages")
+sys.path.insert(0, HERE)
+import make_track
+
+STEP = make_track.STEP
+
+
+def wrap_deg(a):
+    return (a + 180.0) % 360.0 - 180.0
+
+
+def heading(pts, i):
+    n = len(pts)
+    a = pts[i % n]; b = pts[(i + 1) % n]
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def rail_for(loop, loop_json, n_anchors=None):
+    pts, _ = make_track.build(None, {"loop": loop_json, "tricks": [], "tiles": [], "intruder": {"lo": 0, "hi": 100, "lat": 0}})
+    n = len(pts); L = n * STEP
+    if n_anchors is None:
+        if loop_json.get("kind") == "rounded_rect":
+            corners = 4
+        else:
+            corners = len(loop_json.get("points", []))
+        n_anchors = max(8, min(24, 8 + 2 * corners))
+    out = []
+    for k in range(n_anchors):
+        s = int(round(k * L / n_anchors)) % L
+        i = int(round(s / STEP)) % n
+        j = (i + 11) % n                       # ~350 units of look-ahead
+        turn = wrap_deg(heading(pts, j) - heading(pts, i))
+        at = min(1.0, abs(turn) / 55.0)
+        back = int(round(472 - 45 * at + (k % 3 - 1) * 6))
+        height = int(round(348 - 34 * at))
+        pitch = int(round(23 + 6 * at))
+        yaw = int(round(max(-10.0, min(10.0, turn * 0.24))))
+        out.append([s, max(380, min(560, back)), height, pitch, yaw])
+    out.sort(key=lambda a: a[0])
+    return out
+
+
+def apply_stage(doc):
+    parts = doc.get("parts") or [doc]
+    for p in parts:
+        p["camera"] = rail_for(p["loop"], p["loop"])
+    return doc
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    bad = 0
+    for path in sorted(glob.glob(os.path.join(STAGES_DIR, "stage*.json"))):
+        doc = json.load(open(path))
+        old = json.dumps(doc, sort_keys=True)
+        apply_stage(doc)
+        new = json.dumps(doc, sort_keys=True)
+        if check:
+            if old != new:
+                print("%s: camera rail is out of date: run python3 tools/gen_camera.py" % os.path.basename(path))
+                bad += 1
+        elif old != new:
+            with open(path, "w") as f:
+                json.dump(doc, f, indent=2)
+                f.write("\n")
+            print("%s: camera rail updated" % os.path.basename(path))
+    if check:
+        if bad:
+            sys.exit(1)
+        print("camera rails match stages/*.json")
+
+
+if __name__ == "__main__":
+    main()

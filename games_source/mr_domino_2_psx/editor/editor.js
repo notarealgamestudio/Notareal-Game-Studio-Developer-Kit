@@ -166,6 +166,13 @@
             });
             if (b.name) label(rs[bi + 1].track.pts[Math.floor(rs[bi + 1].track.pts.length / 2)][0], rs[bi + 1].track.pts[Math.floor(rs[bi + 1].track.pts.length / 2)][1], b.name, '#d9b8ff', 18);
         });
+        /* camera rail anchors */
+        (p.camera || []).forEach((a, ai) => {
+            if (!rs[0] || !rs[0].track.pts.length) return;
+            const pt = M.pointAt(rs[0].track, a[0], 0);
+            circle(pt[0], pt[1], 4, '#4fd8ff', '#062434', 1);
+            if (ai === 0) label(pt[0], pt[1], 'CAM', '#9fe8ff', -12);
+        });
         /* scenery */
         (stage().scenery || []).forEach((sc, si) => {
             const q = w2s(sc.x, sc.z), on = selIs('scenery', undefined, si), r = on ? 8 : 5;
@@ -460,6 +467,28 @@
         wrap.append(h('h4', null, 'Heights'), heightsEditor(lp, live));
         return wrap;
     }
+    /* camera rail: cyclic anchors [s, back, height, pitch, yaw_offset] blended by the engine chase camera */
+    function cameraEditor(p, after) {
+        const wrap = h('div', { class: 'sub' }), cam = p.camera = p.camera || [];
+        let len = 3000; try { len = M.mainTrack(p).len; } catch (e) { }
+        wrap.append(h('p', { class: 'hint' }, 'Cyclic rail around the loop: s = course position, back = chase distance (200..900), height = camera height (120..700), pitch = downward tilt in degrees (0..60), yaw = view yaw offset in degrees (-45..45). The engine blends between anchors and keeps prop avoidance.'));
+        cam.forEach((a, i) => {
+            const sort = () => { cam.sort((x, y) => x[0] - y[0]); renderInspector(); after(); };
+            wrap.append(row(h('b', null, '#' + (i + 1)),
+                fnum(a, 0, 0, Math.max(0, len - 1), 32, 's', sort),
+                fnum(a, 1, 200, 900, 5, 'back', after), fnum(a, 2, 120, 700, 5, 'height', after),
+                fnum(a, 3, 0, 60, 1, 'pitch', after), fnum(a, 4, -45, 45, 1, 'yaw', after),
+                button('✕', () => { if (cam.length <= 2) { updateStatus('A camera rail needs at least 2 anchors.'); return; } before(); cam.splice(i, 1); refresh(); }, 'mini alt')));
+        });
+        wrap.append(button('+ Camera anchor', () => {
+            if (cam.length >= M.MAXCAM) { updateStatus('A camera rail can have at most ' + M.MAXCAM + ' anchors.'); return; }
+            before(); const s = cam.length ? (cam[cam.length - 1][0] + Math.round(len / (cam.length + 1))) % len : 0;
+            const c = M.cameraAt({ camera: cam }, s); cam.push([Math.round(s), c.back, c.height, c.pitch, c.yaw]);
+            cam.sort((x, y) => x[0] - y[0]); refresh();
+        }, 'mini'));
+        if (!cam.length) wrap.append(button('Build rail from loop', () => { before(); p.camera = []; const n = 8; for (let k = 0; k < n; k++) { const s = Math.round(k * len / n); const c = M.cameraAt({ camera: [] }, s); p.camera.push([s, c.back, c.height, c.pitch, c.yaw]); } refresh(); }, 'mini'));
+        return wrap;
+    }
     function deleteSelected() {
         if (!sel) return; const p = part(); before();
         if (sel.type === 'trick') { const a = listOf(p, sel.route || 0, 'trick'), i = sel.route > 0 ? sel.index : sel.index; a.splice(i, 1); }
@@ -535,6 +564,7 @@
         ins.append(selectedEditor());
 
         const dLoop = h('details', { class: 'panel' }, h('summary', null, '🗺 Course loop & heights'), loopEditor(p)); ins.append(dLoop);
+        const dCam = h('details', { class: 'panel' }, h('summary', null, '🎥 Camera rail (' + ((p.camera || []).length) + ' anchors)'), cameraEditor(p, live)); ins.append(dCam);
 
         const dStage = h('details', { class: 'panel' }, h('summary', null, '🎴 Stage card, numbers, ranks & assets'));
         const meta = h('div', { class: 'sub' });

@@ -84,8 +84,19 @@ def ctext(d, W, y, s, c, sc=1):
 
 
 def pfill(c):
+    """A shaded 4-step bevel: every solid face gets a lit top-left and a shadowed bottom-right instead of one flat
+    tone (4bpp, so the dither is ordered on the 2x2 cell)."""
     def f(im):
-        fill(im, c)
+        if isinstance(c, int):                 # raw palette index (the domino tile sheet)
+            fill(im, c); return
+        d = ImageDraw.Draw(im); W, H = im.size
+        hi = shade(c, 1.20); lo = shade(c, 0.76)
+        for y in range(H):
+            for x in range(W):
+                t = (x + y) / max(1, W + H - 2)
+                if (x + y) & 1:
+                    t = min(1.0, t + 0.08)
+                im.putpixel((x, y), mix(hi, lo, t))
     return f
 
 
@@ -93,12 +104,29 @@ def fill(im, c):
     ImageDraw.Draw(im).rectangle([0, 0, im.width - 1, im.height - 1], fill=c)
 
 
+def dither_vgrad(d, x, y, w, h, c, top=0.20, bot=0.18):
+    """Shade a rectangle top-to-bottom with ordered dithering so flat fills read as lit surfaces."""
+    if w <= 0 or h <= 0:
+        return
+    for yy in range(y, y + h):
+        t = (yy - y) / max(1, h - 1)
+        for xx in range(x, x + w):
+            tt = t + (0.06 if ((xx + yy) & 1) else -0.02)
+            cc = mix(shade(c, 1.0 + top), shade(c, 1.0 - bot), max(0.0, min(1.0, tt)))
+            d.point((xx, yy), fill=cc)
+
+
 def pchecker(c1, c2, n=4):
     def f(im):
         d = ImageDraw.Draw(im); W, H = im.size
         for y in range(n):
             for x in range(n):
-                rect(d, x * W // n, y * H // n, W // n, H // n, c1 if (x + y) % 2 else c2)
+                col = c1 if (x + y) % 2 else c2
+                xx, yy, tw, th = x * W // n, y * H // n, W // n, H // n
+                dither_vgrad(d, xx, yy, tw, th, col, 0.16, 0.14)
+                rect(d, xx, yy, tw, 1, shade(col, 1.35)); rect(d, xx, yy, 1, th, shade(col, 1.25))
+                rect(d, xx, yy + th - 1, tw, 1, shade(col, 0.55)); rect(d, xx + tw - 1, yy, 1, th, shade(col, 0.6))
+                rect(d, xx + tw // 2, yy + th // 2, max(1, tw // 8), max(1, th // 8), shade(col, 0.75))
     return f
 
 
@@ -106,10 +134,16 @@ def pstripes(c1, c2, n=4, horiz=False):
     def f(im):
         d = ImageDraw.Draw(im); W, H = im.size
         for k in range(n):
+            col = c1 if k % 2 else c2
             if horiz:
-                rect(d, 0, k * H // n, W, H // n, c1 if k % 2 else c2)
+                dither_vgrad(d, 0, k * H // n, W, H // n, col, 0.22, 0.16)
+                rect(d, 0, k * H // n, W, 1, shade(col, 1.35))
+                rect(d, 0, (k + 1) * H // n - 1, W, 1, shade(col, 0.5))
+                rect(d, W // 2, k * H // n + H // (n * 3), 2, H // (n * 3), shade(col, 0.55))
             else:
-                rect(d, k * W // n, 0, W // n, H, c1 if k % 2 else c2)
+                dither_vgrad(d, k * W // n, 0, W // n, H, col, 0.22, 0.16)
+                rect(d, k * W // n, 0, 1, H, shade(col, 1.35))
+                rect(d, (k + 1) * W // n - 1, 0, 1, H, shade(col, 0.5))
     return f
 
 
@@ -117,14 +151,24 @@ def pplanks(c1, c2, n=4, horiz=True):
     def f(im):
         d = ImageDraw.Draw(im); W, H = im.size
         for k in range(n):
+            col = c1 if k % 2 else c2
             if horiz:
-                rect(d, 0, k * H // n, W, H // n, c1 if k % 2 else c2)
-                rect(d, 0, k * H // n, W, 1, shade(c2, 0.6))
+                yy = k * H // n; ph = H // n
+                dither_vgrad(d, 0, yy, W, ph, col, 0.18, 0.14)
+                rect(d, 0, yy, W, 1, shade(col, 0.45)); rect(d, 0, yy + 1, W, 1, shade(col, 1.25))
+                for g in range(2):
+                    gx = (k * 11 + g * 17) % max(1, W - 12)
+                    rect(d, gx, yy + 2 + (g * 3) % max(1, ph - 4), 8 + (k + g) % 7, 1, shade(col, 0.72))
+                rect(d, (k * 13) % max(1, W - 1), yy + 2, 1, max(1, ph - 4), shade(col, 0.5))
+                rect(d, 2, yy + ph - 3, 2, 2, shade(col, 0.35))
             else:
-                rect(d, k * W // n, 0, W // n, H, c1 if k % 2 else c2)
-                rect(d, k * W // n, 0, 1, H, shade(c2, 0.6))
-            off = (k * 13) % 24
-            rect(d, (k * W // n + off) % W if not horiz else (k * 17) % W, k * H // n if horiz else (k * 11) % H, 1, H // n if horiz else 1, shade(c2, 0.6))
+                xx = k * W // n; pw = W // n
+                for yy in range(0, H):
+                    for x in range(xx, xx + pw):
+                        tt = yy / max(1, H - 1) + (0.06 if ((x + yy) & 1) else -0.02)
+                        d.point((x, yy), fill=mix(shade(col, 1.16), shade(col, 0.8), max(0.0, min(1.0, tt))))
+                rect(d, xx, 0, 1, H, shade(col, 0.45)); rect(d, xx + 1, 0, 1, H, shade(col, 1.25))
+                rect(d, xx + 3, (k * 19) % max(1, H - 10), 1, 9, shade(col, 0.65))
     return f
 
 
@@ -137,7 +181,11 @@ def pbricks(c1, c2, mortar, bw=16, bh=8):
             off = (bw // 2) if r % 2 else 0
             x = -off
             while x < W:
-                rect(d, x + 1, r * bh + 1, bw - 1, bh - 1, c1 if (r + x // bw) % 2 else c2)
+                col = c1 if (r + x // bw) % 2 else c2
+                col = shade(col, 0.88 + ((r * 7 + (x // bw) * 3) % 5) * 0.07)
+                dither_vgrad(d, x + 1, r * bh + 1, bw - 2, bh - 2, col, 0.2, 0.16)
+                rect(d, x + 1, r * bh + 1, bw - 2, 1, shade(col, 1.35))
+                rect(d, x + 1, r * bh + bh - 2, bw - 2, 1, shade(col, 0.5))
                 x += bw
     return f
 
@@ -149,6 +197,11 @@ def phazard(c1, c2, n=4):
         for k in range(-n, 2 * n):
             x = k * W // n
             d.polygon([(x, H), (x + W // (2 * n), H), (x + W // (2 * n) + H, 0), (x + H, 0)], fill=c1)
+            d.polygon([(x + 1, H), (x + 2, H), (x + W // (2 * n) + H + 1, 0), (x + H + 1, 0)], fill=shade(c1, 1.3))
+        for yy in range(H):
+            for xx in range(W):
+                if (xx + yy) % 4 == 0:
+                    r, g, b = im.getpixel((xx, yy)); im.putpixel((xx, yy), shade((r, g, b), 0.82))
     return f
 
 
@@ -259,8 +312,9 @@ class Model:
         if slot is not None:
             u0, v0, u1, v1 = uv
             X = slot.x; Y = slot.y; W = slot.w; H = slot.h
-            us = [X + u0 * W, X + u1 * W, X + u1 * W, X + u0 * W]
-            vs = [Y + v0 * H, Y + v0 * H, Y + v1 * H, Y + v1 * H]
+            # half-texel inset: sampling the exact slot edge picks up the black atlas padding
+            us = [X + 0.5 + u0 * (W - 1), X + 0.5 + u1 * (W - 1), X + 0.5 + u1 * (W - 1), X + 0.5 + u0 * (W - 1)]
+            vs = [Y + 0.5 + v0 * (H - 1), Y + 0.5 + v0 * (H - 1), Y + 0.5 + v1 * (H - 1), Y + 0.5 + v1 * (H - 1)]
             uv8 = [max(0, min(255, int(round(a)))) for q in zip(us, vs) for a in q]
             clut = ((480 + slot.pal) << 6) | 4
             self.p.append((1, 1, idx, uv8, 5 + slot.page, clut, [128, 128, 128]))
@@ -274,8 +328,8 @@ class Model:
         idx = [self._vert(q) for q in pts]
         if slot is not None:
             X = slot.x; Y = slot.y; W = slot.w; H = slot.h
-            us = [X + uvs[k][0] * W for k in range(3)]
-            vs = [Y + uvs[k][1] * H for k in range(3)]
+            us = [X + 0.5 + uvs[k][0] * (W - 1) for k in range(3)]
+            vs = [Y + 0.5 + uvs[k][1] * (H - 1) for k in range(3)]
             uv6 = [max(0, min(255, int(round(a)))) for q in zip(us, vs) for a in q]
             clut = ((480 + slot.pal) << 6) | 4
             self.p.append((0, 1, [idx[0], idx[1], idx[2], idx[2]], uv6 + [0, 0], 5 + slot.page, clut, [128, 128, 128]))
@@ -367,15 +421,100 @@ def floor_colours(tile):
     return ca, cb
 
 
-def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=8):
-    """A continuous checkerboard floor under the whole course, plus low kerb walls round the edge.  The floor
-    quads are flat colours: no texture coordinates, so no affine warping and no atlas bleed.  Floor cells under
-    the course are the lighter road tone, and the cells just outside them take the theme's accent colour (the
-    track edge), so the lane reads at a glance without a separate road strip drawn over the floor."""
+def make_floor_slots(atlas, tile, accent, kerb):
+    """Tileable 32x32 room patterns in the stage's own soft tones: four room boards (checker, planks,
+    diamonds, bricks), the light road tile and the accent edge strip.  One 200-unit floor cell shows one slot."""
     ca, cb = floor_colours(tile)
-    acc = accent.im.getpixel((0, 0))
+    acc = accent.im.getpixel((0, 0)); krb = kerb.im.getpixel((0, 0))
+    trim = shade(ca, 0.78); mid = mix(ca, cb, 0.5)
     road_a = tuple(min(255, int(v + (255 - v) * 0.45)) for v in ca)
-    road_b = tuple(int(v * 0.94) for v in road_a)
+    road_b = mix(road_a, ca, 0.35)
+    slots = []
+
+    def add_room(kind):
+        def paint(im):
+            d = ImageDraw.Draw(im); W, H = im.size
+            if kind == 0:                      # checker tiles with thin trim grout and a small accent dot
+                fill(im, trim)
+                for j in range(2):
+                    for i in range(2):
+                        col = ca if (i + j) & 1 else cb
+                        x, y = i * 16 + 1, j * 16 + 1
+                        dither_vgrad(d, x, y, 14, 14, col, 0.12, 0.10)
+                        rect(d, x, y, 14, 1, shade(col, 1.22)); rect(d, x, y, 1, 14, shade(col, 1.14))
+                        rect(d, x, y + 13, 14, 1, shade(col, 0.72)); rect(d, x + 13, y, 1, 14, shade(col, 0.76))
+                        rect(d, x + 6, y + 6, 2, 2, acc)
+            elif kind == 1:                    # soft planks with grain lines
+                fill(im, ca)
+                for k in range(4):
+                    col = ca if k & 1 else mix(ca, cb, 0.35)
+                    y = k * 8
+                    dither_vgrad(d, 0, y, W, 7, col, 0.12, 0.10)
+                    rect(d, 0, y + 7, W, 1, trim); rect(d, 0, y, W, 1, shade(col, 1.2))
+                    rect(d, (k * 9 + 3) % 24, y + 2, 7, 1, shade(col, 0.78))
+                    rect(d, (k * 5 + 1) % 30, y + 4, 2, 2, trim)
+            elif kind == 2:                    # diamond tiles
+                fill(im, cb)
+                for j in range(2):
+                    for i in range(2):
+                        col = ca if (i + j) & 1 else mix(ca, cb, 0.45)
+                        x, y = i * 16, j * 16
+                        dither_vgrad(d, x, y, 16, 16, col, 0.10, 0.08)
+                        cx, cy = x + 8, y + 8
+                        d.polygon([(cx, cy - 6), (cx + 6, cy), (cx, cy + 6), (cx - 6, cy)], outline=trim)
+                        rect(d, cx - 2, cy - 2, 4, 4, acc)
+                        rect(d, cx - 1, cy - 1, 2, 2, shade(acc, 1.25))
+            else:                              # bricks with light mortar
+                fill(im, trim)
+                for r in range(4):
+                    off = 8 if r & 1 else 0
+                    for cix in range(-1, 3):
+                        x = cix * 16 + off + 1; y = 1 + r * 8
+                        if x + 14 > W + 1:
+                            continue
+                        col = ca if (r + cix) & 1 else mix(ca, cb, 0.4)
+                        x0 = max(0, x); ww = min(14, W - x0)
+                        dither_vgrad(d, x0, y, ww, 6, col, 0.12, 0.10)
+                        rect(d, x0, y, ww, 1, shade(col, 1.2)); rect(d, x0, y + 5, ww, 1, shade(col, 0.75))
+        slots.append(atlas.add(32, 32, 0, paint))
+
+    for kind in range(4):
+        add_room(kind)
+
+    def road(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        fill(im, mix(road_b, trim, 0.35))
+        for j in range(2):
+            for i in range(2):
+                col = road_a if (i + j) & 1 else road_b
+                x, y = i * 16 + 1, j * 16 + 1
+                dither_vgrad(d, x, y, 14, 14, col, 0.08, 0.06)
+                rect(d, x, y, 14, 1, shade(col, 1.10)); rect(d, x, y, 1, 14, shade(col, 1.06))
+                rect(d, x, y + 13, 14, 1, shade(col, 0.8)); rect(d, x + 13, y, 1, 14, shade(col, 0.82))
+                rect(d, x + 6, y + 6, 2, 2, mix(col, trim, 0.5))
+    road_slot = atlas.add(32, 32, 0, road)
+
+    def edge(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        fill(im, acc)
+        for k in range(4):
+            for yy in range(k * 8, k * 8 + 8):
+                for xx in range(W):
+                    base = acc if (k & 1) else shade(acc, 0.82)
+                    im.putpixel((xx, yy), base if ((xx + yy) & 1) else shade(base, 0.9))
+            rect(d, 0, k * 8, W, 1, shade(acc, 1.2))
+            rect(d, 0, k * 8 + 7, W, 1, shade(acc, 0.62))
+    edge_slot = atlas.add(32, 32, 0, edge)
+    return slots, road_slot, edge_slot
+
+
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4):
+    """A continuous floor under the whole course, built as textured room boards with low kerb walls round the
+    edge.  The plane is split into a 2..4 x 2..4 grid of rooms, each with one of four tileable patterns, a
+    darker border strip between rooms, an accent edge strip beside the lane and a lighter two-tone road tile
+    under the lane.  Every cell is one textured quad, so there is no warping inside a cell."""
+    ca, cb = floor_colours(tile)
+    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb)
     pts_all = []
     for lp in loops or []:
         pts_all += lp["pts"]
@@ -386,6 +525,25 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
     x0 = ((bounds[0] - mx) // cell) * cell; z0 = ((bounds[1] - mx) // cell) * cell
     x1 = ((bounds[2] + mx) // cell + 1) * cell; z1 = ((bounds[3] + mx) // cell + 1) * cell
     nx = (x1 - x0) // cell; nz = (z1 - z0) // cell
+    nrx = max(2, min(4, int(round((x1 - x0) / 3400.0))))
+    nrz = max(2, min(4, int(round((z1 - z0) / 3400.0))))
+    seed = ((x0 // 200) * 3 + (z0 // 200) * 5) & 3
+
+    def cell_slot(ix, iz):
+        X = x0 + ix * cell; Z = z0 + iz * cell; ccx = X + cell // 2; ccz = Z + cell // 2
+        if pts_all:
+            d2 = min((px - ccx) ** 2 + (pz - ccz) ** 2 for (px, pz) in pts_all)
+            if d2 <= 320 * 320:
+                return road_slot
+            if d2 <= 450 * 450:
+                return edge_slot
+        zx = min(nrx - 1, (ix * nrx) // nx); zz = min(nrz - 1, (iz * nrz) // nz)
+        bx0 = (zx * nx) // nrx; bx1 = ((zx + 1) * nx) // nrx
+        bz0 = (zz * nz) // nrz; bz1 = ((zz + 1) * nz) // nrz
+        if ix == bx0 or ix == bx1 - 1 or iz == bz0 or iz == bz1 - 1:
+            return rooms[3] if ((zx + zz) & 1) else rooms[1]
+        return rooms[(zx * 3 + zz * 5 + seed) & 3]
+
     models = []
     for bz in range(0, nz, chunk):
         for bx in range(0, nx, chunk):
@@ -393,15 +551,11 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
             for iz in range(bz, min(bz + chunk, nz)):
                 for ix in range(bx, min(bx + chunk, nx)):
                     X = x0 + ix * cell; Z = z0 + iz * cell
-                    col = ca if ((ix + iz) & 1) else cb
-                    if pts_all:
-                        ccx = X + cell // 2; ccz = Z + cell // 2
-                        d2 = min((px - ccx) ** 2 + (pz - ccz) ** 2 for (px, pz) in pts_all)
-                        if d2 <= 310 * 310:
-                            col = road_a if ((ix + iz) & 1) else road_b
-                        elif d2 <= 440 * 440:
-                            col = acc
-                    m.face([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], col)
+                    sl = cell_slot(ix, iz)
+                    # two textured triangles, not one FT4: the PSX GPU turns a 4-point textured polygon into a
+                    # parallelogram, which leaves a dark triangular gap on big perspective floor cells
+                    m.tri([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell)], sl, [(0, 0), (1, 0), (1, 1)])
+                    m.tri([(X, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], sl, [(0, 0), (1, 1), (0, 1)])
             models.append(m)
     # kerb walls: 400-unit tiled faces, 140 high, 50 thick
     h = 140; th = 50; seg = 400
@@ -421,6 +575,66 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
             m.face_tiled([(ax, h, az), (ax, h, bz), (xa, h, bz), (xa, h, az)], kerb_top, n, 1)
         models.append(m)
     return models, (x0, z0, x1, z1)
+
+
+def build_rugs(atlas, loops, doc, tile, accent):
+    """Carpet/rug boards under every trick pad so each gadget sits in its own marked room corner."""
+    ca, cb = floor_colours(tile); acc = accent.im.getpixel((0, 0)); dark = shade(ca, 0.62); trim = shade(ca, 0.78)
+
+    def rug(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        fill(im, trim)
+        rect(d, 1, 1, W - 2, H - 2, acc); rect(d, 3, 3, W - 6, H - 6, shade(acc, 1.12))
+        for yy in range(5, H - 5):
+            for xx in range(5, W - 5):
+                t = abs(xx - W / 2) / (W / 2) + abs(yy - H / 2) / (H / 2)
+                if 0.55 < t < 0.72:
+                    d.point((xx, yy), fill=cb if ((xx + yy) & 1) else shade(cb, 0.82))
+        d.polygon([(W // 2, 5), (W - 5, H // 2), (W // 2, H - 5), (5, H // 2)], outline=shade(acc, 0.6))
+        rect(d, W // 2 - 2, H // 2 - 2, 4, 4, cb)
+    rs = atlas.add(32, 32, 0, rug)
+    models = []; m = None; cnt = 0
+
+    def quad(cx, cz, r, slot, y):
+        nonlocal m, cnt
+        if m is None or cnt >= 16:
+            m = Model(); models.append(m); cnt = 0
+        m.face([(cx - r, y, cz - r), (cx + r, y, cz - r), (cx + r, y, cz + r), (cx - r, y, cz + r)], slot)
+        cnt += 1
+
+    parts = doc.get("parts") or [doc]
+    for pi, part in enumerate(parts):
+        if pi >= len(loops):
+            break
+        pts = loops[pi]["pts"]; n = len(pts)
+        for t in part.get("tricks", []):
+            s = t.get("s", 0); i = int(round(s / STEP)) % n
+            a = pts[i]; b = pts[(i + 1) % n]; dx = b[0] - a[0]; dz = b[1] - a[1]; L = math.hypot(dx, dz) or 1.0
+            lat = t.get("lat", 0)
+            cx = a[0] + dz / L * lat; cz = a[1] - dx / L * lat
+            quad(cx, cz, 150, rs, 3)
+            quad(cx, cz, 165, dark, 2)
+    return models
+
+
+def build_shadows(k, scenery, cell_floor):
+    """Dark quad blob shadows under every static prop (one model, offset away from the light)."""
+    ca = cell_floor
+    dark = shade(ca, 0.58)
+    m = Model(); n = 0
+    for sc in scenery:
+        if sc["model"] >= len(k.props):
+            continue
+        mdl = k.props[sc["model"]]
+        if not mdl.v:
+            continue
+        xs = [v[0] for v in mdl.v]; zs = [v[2] for v in mdl.v]
+        r = max(max(xs) - min(xs), max(zs) - min(zs)) * 0.56
+        r = max(60, min(250, r * 0.85))
+        cx = sc["x"] + r * 0.12; cz = sc["z"] + r * 0.12
+        m.face([(cx - r, 4, cz - r * 0.82), (cx + r * 0.82, 4, cz - r), (cx + r, 4, cz + r * 0.82), (cx - r * 0.82, 4, cz + r)], dark)
+        n += 1
+    return [m] if n else []
 
 
 # ---------------------------------------------------------------- loop samples + scenery placement
@@ -751,9 +965,40 @@ def theme_quickmart(k):
     m_box(m, -60, 60, -50, -16, 200, 270, k.solid(1, C(70,74,84)), k.solid(1, C(70,74,84)),
           k.label(96, 32, 2, C(20,24,30), C(250,60,60), "SCAN"), k.solid(1, C(70,74,84)))
 
+    # PRODUCE STAND: four fruit bins on a wooden stall
+    m = k.model("produce")
+    wood = k.solid(1, C(132,92,52))
+    m_box(m, -150, 150, -80, 80, 0, 80, wood, k.solid(1, cream),
+          k.label(128, 32, 1, teal, white, "FRESH", white, 2), wood)
+    for i, col in enumerate((red, C(70,160,90), yel, C(240,140,50))):
+        m_box(m, -145 + i * 72, -75 + i * 72, -62, 62, 80, 124,
+              k.solid(2, shade(col, 0.78)), k.solid(2, shade(col, 1.18)))
+        m_box(m, -132 + i * 72, -104 + i * 72, -46, 46, 124, 140,
+              k.solid(2, shade(col, 1.05)), k.solid(2, shade(col, 1.3)))
+
+    # BASKET STACK: nested wire shopping baskets with handles
+    m = k.model("basket")
+    for i, y in enumerate((0, 62)):
+        m_box(m, -92 + i * 10, 92 - i * 10, -64 + i * 8, 64 - i * 8, y, y + 62,
+              k.solid(2, C(40, 70, 82)), k.solid(2, C(22, 34, 44)), k.solid(2, C(58, 96, 108)), k.solid(2, C(40, 70, 82)))
+        for hx in (-92 + i * 10, 92 - i * 10 - 8):
+            m_box(m, hx, hx + 8, -58, -50, y + 40, y + 86, k.solid(2, red), k.solid(2, red))
+
+    # CHEST FREEZER: white cabinet with two cold glass lids
+    m = k.model("freezer")
+    m_box(m, -175, 175, -85, 85, 0, 112, k.solid(1, white), k.solid(1, C(190, 226, 240)),
+          k.label(160, 32, 1, teal, white, "ICE CREAM", white, 1), k.solid(1, white))
+    for lx in (-168, 6):
+        m_box(m, lx, lx + 162, -74, 74, 112, 122, k.solid(2, C(170, 220, 240)), k.solid(2, C(210, 240, 250)))
+    m_box(m, -178, 178, -88, -80, 10, 36, k.solid(1, red), k.solid(1, red))
+
+    # SALE POSTER BOARD: tall standing yellow board for the seasonal aisle
+    prop_sign(k, "poster", "SALE", 2, yel, red, red, 280, 140, 50, C(70, 74, 84), 2)
+
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda"],
+        "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda",
+                    "produce", "basket", "freezer", "poster"],
         "gad": {"SODA TOWER": "g_sodatower", "REGISTER JACKPOT": "g_register", "CART RUN": "g_cart",
                 "SLUSHIE GEYSER": "g_slushie", "FIREWORKS": "g_fireworks", "ICE CREAM FREEZE": "g_icecream",
                 "BARCODE SCAN": "g_scan"},
@@ -1881,7 +2126,7 @@ def theme_battlefield(k):
 
 
 # ---------------------------------------------------------------- stage driver
-def clear_of_all(x, z, loops, r=470):
+def clear_of_all(x, z, loops, r=460):
     r2 = r * r
     for lp in loops:
         for pts in [lp["pts"]] + [b["pts"] for b in lp["br"]]:
@@ -1896,14 +2141,18 @@ def place_scenery(loops, index, cfg, floor_bounds):
     for (li, bi, names, side, every, start, lat0, lat1, seed) in cfg:
         lp = loops[li]
         pts = lp["pts"] if bi is None else lp["br"][bi]["pts"]
-        cand = scenery_along(pts, names, index, 0, every=every, start=start, lat0=lat0, lat1=lat1, side=side, y=0, seed=seed)
+        # denser and closer than the first pass (the original packs props beside the lane to form rooms),
+        # while keeping every prop clear of the drivable lane
+        every = max(6, int(round(every * 0.82)))
+        l0 = max(500, lat0 - 40); l1 = max(l0 + 160, lat1 - 70)
+        cand = scenery_along(pts, names, index, 0, every=every, start=start, lat0=l0, lat1=l1, side=side, y=0, seed=seed)
         for c in cand:
             x, z = c["x"], c["z"]
             if not clear_of_all(x, z, loops):
                 continue
             if not (floor_bounds[0] + 200 <= x <= floor_bounds[2] - 200 and floor_bounds[1] + 200 <= z <= floor_bounds[3] - 200):
                 continue
-            if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 160 * 160 for o in out):
+            if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 145 * 145 for o in out):
                 continue
             c["variant"] = 0
             out.append(c)
@@ -1957,9 +2206,10 @@ STAGE_FILES = {
 # (loop index, branch index or None, model names, side (+1 left/outside, -1 right/inside), every, start,
 #  lat0, lat1, seed)
 SCEN_CFG = {
-    1: [(0, None, ["shelf", "chiller", "milk", "counter", "cereal", "soda", "shelf2", "sign"], 1, 18, 6, 500, 780, 1),
-        (0, None, ["shelf", "chiller", "milk", "cereal"], -1, 28, 14, 500, 640, 2),
-        (0, 0, ["counter", "soda", "milk"], 1, 10, 3, 500, 560, 3)],
+    1: [(0, None, ["shelf", "chiller", "milk", "counter", "cereal", "soda", "shelf2", "sign",
+                   "produce", "basket", "freezer", "poster"], 1, 16, 5, 500, 780, 1),
+        (0, None, ["shelf", "chiller", "milk", "cereal", "produce", "basket"], -1, 26, 12, 500, 660, 2),
+        (0, 0, ["counter", "soda", "milk", "poster"], 1, 10, 3, 500, 580, 3)],
     2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 18, 5, 500, 760, 1),
         (0, None, ["blocks", "toybox", "robot"], -1, 24, 9, 500, 620, 2),
         (0, 0, ["blocks", "ball"], 1, 12, 4, 500, 580, 3)],
@@ -2179,8 +2429,10 @@ def build_stage(n, preview=None, update=True):
     bounds = bounds_of(loops)
     fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops)
     ribs = build_ribbons(loops, th["floor"][0], th["floor"][1])
-    floor_models = fl_models + ribs
     scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds)
+    rugs = build_rugs(atlas, loops, st, th["floor"][0], th["floor"][1])
+    shadows = build_shadows(k, scenery, floor_colours(th["floor"][0])[0])
+    floor_models = fl_models + ribs + rugs + shadows
     loc = "" if n == 1 else str(n)       # local names CMakeLists.txt / iso.xml read (floor.bin, s1_0.bin, ...)
     lfloor = "floor%s.bin" % loc; lprops = "props%s.bin" % loc; lpal = "pal%s.bin" % loc
     ltex = "s%d_%%d.bin" % n; ly = "s%d_y256.bin" % n

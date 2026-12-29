@@ -121,3 +121,18 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 84_rhodesia_river_water.png: test ROM on the Tete bridge approach (shipped mission data in slot 1, temporary spawn): the river surface drawn live with scrolling water texture, plus the gate landmarks and radar.
 - 85_rhodesia_pause_card.png: pause menu restyled as the smoked-glass card (dark body, green accent frame and bar, header bar, cut corner) over the mission HUD.
 - 86_rhodesia_debrief_card.png: win debrief restyled as the same card (green accent frame and bar, header band with gold marker, cut corner); test ROM with objectives placed at the spawn (temporary test data, not shipped).
+
+## Added with WP-7.209 (traditional Rhodesian-style audio, soldier motion, live animated title)
+
+- 86_rhodesia_debrief_card.png: recaptured win debrief so the top screen shows the mission art card again (texture VRAM now uses banks A, B and D plus palettes F and G, so the art card no longer samples white).
+- 87_rhodesia_live_title.png: shipping ROM title screen: the top screen is now a live 3D orbit of the mission-0 camp gate with waving flag, tree line and sky; bottom screen shows the operations grid with the pulsing selected plate, waving flag, moving sweep bar, pulsing DEPLOY button with chevrons and blinking archive arrows.
+- 88_rhodesia_title_deploy_pulse.png: same title a few frames later: selected plate frame and DEPLOY button at a different pulse phase, 3D orbit camera slightly moved.
+- 89_rhodesia_deploy_fade.png: deploy fade-out: the title dims to black during the transition into the loading card.
+- 90_rhodesia_loading_art.png: loading card fading in: mission art on the top screen (panned and zoomed), OP NEUTRON panel, progress bar on the bottom screen.
+- 91_rhodesia_loading_art_drift.png: same loading card later: the art has drifted (slow pan/zoom) and the progress bar is longer.
+- 92_rhodesia_intro_card.png: mission intro: letterboxed 3D camp shot on top, typed radio line and reel card on the bottom screen.
+- 93_rhodesia_field_note_gate.png: mission 0 play from the landing zone: FIELD NOTE 1/2, COMMAND line, objective card, camp gate ahead, HUD with radar, HP/ammo tubes and touch controls.
+- 94_rhodesia_pause_pulse.png: pause card over the mission view: RESUME plate pulsing, CONTROLS / RESTART MISSION / MISSION SELECT rows and the help line.
+- 95_rhodesia_close_enemy_idle.png: close-range (about 3.4 m) ZANLA rifleman unalerted: new per-type arms and AK rifle held across the body (hip carry), hip and shoulder pivots visible.
+- 96_rhodesia_close_enemy_aim.png: same rifleman alerted: arms ease up to the shoulder aim pose, rifle raised toward the player.
+- 97_rhodesia_close_enemy_muzzle.png: same rifleman firing: muzzle flash now sits at the raised rifle muzzle, not the chest.

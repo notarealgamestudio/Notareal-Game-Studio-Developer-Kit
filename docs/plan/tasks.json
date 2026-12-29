@@ -4959,10 +4959,10 @@
         "ds"
       ],
       "symptom": "After WP-7.208 the owner asked to start on ranked items 1-3 (audio pass, soldier motion/poses at close range, animated title screen and menus) and to make all the music traditional Rhodesian music.",
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-29",
-      "notes": "Claimed. Build audio pack (traditional-style mbira/hosho/ngoma tracks + ambience + real SFX) in world3d, soldier arm/gun/pose/fall animation, and animated title scene/menus; verify in headless DeSmuME; refresh docs, tests, editor, launcher and zip.",
+      "notes": "Done. Original traditional-style mbira/ngoma/hosho music (2 tunes), wind ambience, win sting and sample-based SFX in rhodesia_audio.h playing on channels 0-7 (not verifiable in headless DeSmuME: no sound); pivoted per-type soldier arms/guns with hip-carry -> aim, recoil, sway and 18-frame fall; live 3D title orbit with animated plates/flag/DEPLOY chevrons/fade, drifting art cards, pulsing pause rows and dropping debrief medal; texture VRAM banks D/G mapped so art cards render. Seen in headless DeSmuME; docs, knowledge, editor/launcher and zip refreshed.",
       "done_when": "Traditional Rhodesian-style music tracks, wind ambience and sample-based gun/knife/reload/hit/radio effects play from the engine; near soldiers walk, aim, kick on firing, use per-type gun shapes and fall over; the title screen shows the live animated 3D scene with moving menus, deploy fade and animated medal panel; built, seen in headless DeSmuME and tested; docs, knowledge, editor/launcher and zip refreshed.",
       "suggest": "freebuff",
       "depends": [

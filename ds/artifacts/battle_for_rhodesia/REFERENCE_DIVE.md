@@ -444,3 +444,29 @@ The owner asked for items 6-9 of the ranked visual list: (6) weapon viewmodel up
 - Shovel test (shipped mission data in slot 0, temporary spawn): river water shows scrolling wave texture between captures; intro cutscene renders trains without crash after the MDL pool fix.
 - Win test (objectives moved to spawn, temporary test data): debrief renders as the green card with header band, gold marker and cut corner.
 - **Limits:** headless DeSmuME only; dust motes and birds are subtle at 256x192 and were not captured in a tight close-up; all 15 missions were validated in the kit but only a subset was rendered in the emulator; reload and knife frames were captured from stills, not motion video; the data window is at 1,048,416 of 1,048,576 bytes (160 bytes spare), so further shipped-data additions need a trim first.
+
+## 17. WP-7.209: traditional Rhodesian-style audio, soldier motion, live animated title (2026-12-29)
+
+### 1 Music and ambience (`tools/build_rhodesia_audio.py`, `rhodesia_audio.h`, `main.c`)
+
+- All music is original and in a traditional Rhodesian idiom: D major pentatonic (D E F# A B), mbira lead and ostinato parts with a short bright pluck, ngoma drum with the 3-3-2 cross-rhythm, hosho shaker on the off-beats. No recordings or copyrighted tunes.
+- Sample pack generated as 8-bit mono at about 15-22 kHz (61,096 bytes, 41 samples: mbira notes, ngoma high/low, hosho, wind loop, rifle shot, enemy shot, knife, reload stages, hit, kill, radio blip, chime, deaths, win arpeggio) and compiled into the ARM9 binary as `rhodesia_audio.h`, so the 1 MB data window keeps its 160 spare bytes.
+- Engine sequencer: two note tables (song 0 "Bush Dawn" for title/menus, 16th = 9 frames; song 1 "Bush Patrol" for missions, 16th = 12 frames) stepped every frame on sample channels 0-3; looping wind ambience on channel 4 keyed by state (stronger in missions, quiet on menus); one-shot effects on channels 5 (player rifle/boom), 6 (enemy shot) and 7 (UI, radio, knife, reload, hits, deaths); win sting plays the mbira arpeggio when the debrief opens.
+
+### 2 Soldier motion and poses (`main.c`)
+
+- Each soldier type gets its own arm/weapon geometry list (`SMP_ARM`): shoulders are the pivot, `rotateX(-armA)` swings the arms and their gun (AK for ZANLA riflemen, drum gun for gunners, long scoped rifle for ZIPRA marksmen, SMG for commanders, R1/SLR for SAS troopers), and the muzzle flash is placed at the raised rifle muzzle.
+- `En.aim` eases 0..1: unalerted fighters carry the rifle low across the body (hip carry), alerted fighters with line of sight raise it to the shoulder and fire from the aim pose with a small recoil kick per shot; walking adds an arm swing, sentries sway, the horse trooper keeps an arm raised, and dead soldiers fall over in 18 frames (`En.dt`).
+
+### 3 Animated title and menus (`main.c`)
+
+- Title top screen: live 3D orbit camera around the mission-0 objective (gate arch, flagpole with waving flag, trees, sky, clouds) drawn through the normal world path instead of the static poster; `per` = 4 for ST_TITLE and ST_WIN.
+- Title bottom screen: pulsing selected plate frame, moving sweep bar under the header, waving flag icon, pulsing DEPLOY button with moving chevrons, blinking archive arrows; DEPLOY fades out to black before the loading card (which fades in).
+- Cards: loading, title art and debrief art screens drift (slow pan/zoom in the 224x168 window); pause menu rows pulse with the frame counter; the debrief card draws an animated medal (`hud_medal`) that drops in and settles beside the mission stats.
+- Also fixed: the art screens sampled white because texture VRAM (banks A+B = 256 KB) was full; banks D (texture) and G (palette) are now mapped too.
+
+### Seen in headless DeSmuME (256x384 captures; `/tmp/s1`, `/tmp/p1`, `/tmp/p2`, `/tmp/w6`, test ROM not shipped)
+
+- Shipping ROM: live 3D title orbiting with animated plates/flag/DEPLOY chevrons; fade to black on DEPLOY; loading card with mission art fading in and drifting between captures; intro card; play from the landing zone with the camp gate; pause card with pulsing RESUME plate; debrief with mission art on top and the animated medal on the card.
+- Test ROM (spawn 3.4 m from a mission-0 rifleman): hip-carry idle pose, arms easing up to the shoulder aim pose when alerted, muzzle flash at the raised muzzle when firing (and the enemy falls after a kill).
+- **NOT VERIFIED:** sound output (headless DeSmuME is silent; music, ambience and effects can only be confirmed on hardware), motion on real handheld, and the full 15-mission campaign on hardware.

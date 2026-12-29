@@ -313,6 +313,20 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
+Eighteenth build (29 December 2026, Bruce as seen in the game): the owner: "I haven't seen what Bruce looks like in the game".
+Bruce is locked until the campaign is beaten (as in the original, he opens when the Domino Factory is down), so on a
+fresh boot SELECT CHARACTER only cycles Mr. Domino and Miss Domino, and the opening film's `HERO 3 OF 6` card is a
+drawn sprite, not the real character. The screenshots in `shots/bruce_emu/` come from a TEMPORARY build with every
+character unlocked (`for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;` in `game_init()`, removed again and the clean
+source rebuilt: all 79 disc files are byte-identical to the shipped image, only the mkpsxiso date fields differ).
+Seen in pcsx_rearmed on the debug disc: SELECT CHARACTER (`BRUCE`, tag `THE BRUTE - HEAVY HANDS`, purple arrows; a
+white domino with a wide head, two horn-like tufts, a smiley face, thick raised arms and 6 pips), SELECT NUMBER back
+(six pips over the divider bar and six below, in two columns), SELECT SPEED (front view, small), the QUICK MART card
+(`CHARACTER  BRUCE`, `NUMBER  6 AND 6`, `SPEED  SLOW`), `READY` and the run in stage 1 with the lay button held (white
+back with the 6 + 6 pips, dominoes 290 -> 250 -> 190 -> 104 -> 50 laid on the Quick Mart floor with Miss Domino as
+the intruder, 344 points at 50 left). No source change; the old shipped disc (`cb5df8df4e38ae260ebc068983bd3c03`) is
+unchanged. Not seen: the natural unlock of Bruce in the emulator (host harness only), the RG DS Plus.
+
 Seventeenth build (29 December 2026, enough dominoes for one lap): the owner: "each level should have enough Domino's
 available so that you can connect all of the trigger tiles in one shot and make it back around on the second time and
 hit the first Domino and trigger the clear stage by doing them all in one go". Before, stages 1-6 had 90 / 100 / 120 /

@@ -4934,6 +4934,24 @@
    "depends": [
     "WP-7.206"
    ]
+  },
+  {
+   "id": "WP-7.208",
+   "area": "Battle for Rhodesia: visual polish pass 2 - weapon viewmodel frames, world motion, HUD feedback, mission 2-15 set dressing",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "After WP-7.207 the owner asked for items 6-9 of the ranked visual list: weapon viewmodel upgrade, more motion in the world, HUD and feedback polish, and mission-specific set dressing for missions 2-15.",
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-29",
+   "notes": "Claimed. Build items 6-9 of the ranked visual list: weapon viewmodel hands/sleeves/reload/knife frames and world light flash; waving flags, campfire smoke, drifting dust, birds, moving river water; radar heading blips, crosshair hit/kill markers, card-style pause/debrief; one landmark landmark set per mission 2-15.",
+   "done_when": "Weapon viewmodel upgrade, world motion, HUD/feedback polish and mission 2-15 landmarks are built, seen in headless DeSmuME and tested; docs, knowledge, editor/launcher and zip refreshed.",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.207"
+   ]
   }
+
  ]
 }

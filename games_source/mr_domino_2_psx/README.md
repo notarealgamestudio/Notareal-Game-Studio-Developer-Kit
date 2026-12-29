@@ -162,7 +162,10 @@ what is built and what is still open).
   (`anim_6.bin`). Stats: +25% speed (fastest), breath drain x0.80 (longest). Select tables: number 1 and 0, theme
   colour (120, 200, 235), tag `THE MACHINE - BUILT TO RUN`. **Unlock:** Pierre and D-M-?0 both unlocked (so Mr.
   Domino, Miss Domino, Pierre and D-M-?0 are all in) opens AIDOM and the hidden stage 8 at once; nothing else is
-  needed and the bonus stage has no rank.
+  needed and the bonus stage has no rank. His chrome CLUT is packed `(b<<10)|(g<<5)|r` (PSX 15-bit
+  0bbbbbgggggrrrrr), the chest plate's front u corners run FX1 -> FX0 so the `AI` chip reads the right way round in
+  the 3D front view (the preview renderer mirrors x to match), and the slab's hidden `frame` front face is the last
+  prim in the mesh so it never shows through the white back when the ordering table ties buckets (`SELECT NUMBER`).
 - Hidden stage 8, BATTLEFIELD (`stages/stage08.json`, `STG8/FLR8.BIN, PRP8.BIN, S80-83.BIN, S8Y.BIN, PAL8.BIN`,
   loop 7872 units, 200 dominoes, eight switches: six required + two optional, 35 scenery props, ten rivals
   SABLE..BUSH): the bushveld bonus run that follows the Domino Factory once AIDOM is open. `STG8` art comes from
@@ -248,9 +251,10 @@ The real-asset disc is the owner's private copy (it carries the original's model
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
-243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs, md5
-`f0bbea6a0a57025771d4d558df21e3bf`) with PSn00bSDK 0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove
-hit); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
+243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
+0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove hit and the AIDOM visual fixes, md5
+`ac61688e609b9571bb3bbd955b43848c`); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title
+and the attract demo.
 
 ## Creating your own stage (no-code editor)
 
@@ -293,6 +297,26 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Fourteenth build (29 December 2026, AIDOM as seen in the game): emulator screenshots of AIDOM on SELECT CHARACTER,
+SELECT NUMBER, SELECT SPEED, the BATTLEFIELD card and the stage 8 run (temporary debug disc: everything unlocked,
+menu START loads stage 8; the debug lines were removed again and the clean source rebuilt into the shipped image)
+showed three visual bugs, all fixed: (1) the chrome CLUT was packed with red and blue swapped (`(r>>3)<<10 |
+(g>>3)<<5 | b>>3`), so the chrome looked copper and the cyan LEDs, divider and circuit glints came out amber: now
+`(b>>3)<<10 | (g>>3)<<5 | r>>3` (PSX 15-bit 0bbbbbgggggrrrrr), so he is cool blue-silver chrome with cyan glow as
+`tools/make_aidom.py` draws him; (2) in SELECT NUMBER (close back camera) one triangle of the slab's hidden `frame`
+front face showed through the white back as a brown wedge (inside one ordering-table bucket the engine draws the
+earlier prim on top): the slab front face is now emitted last in the mesh (same 92 vertices, 134 prims), so it
+loses every bucket tie; (3) the chest artwork read mirrored in the real 3D front view (`IA` chip, cheek trace on
+the wrong side): the plate's front u corners are flipped (FX1 -> FX0) and the preview renderer mirrors x to match
+the PSX camera, so the chip reads `AI` in the game. Seen in pcsx_rearmed on the fixed debug disc: SELECT CHARACTER
+(`AIDOM / THE MACHINE - BUILT TO RUN`, blue-silver chrome, cyan eyes/divider, `AI` chip), SELECT NUMBER (clean
+white back with the top pip and the divider bar, no wedge), SELECT SPEED, the BATTLEFIELD card (`STAGE 8 - THE
+BUSHVELD BONUS RUN`, `CHARACTER AIDOM`, `NUMBER 1 AND 0`) and the stage 8 run from behind (white back with the 1
+pip, arms, legs, antenna, laying dominoes along the bushveld course). Shipped image (no debug lines) boots in
+pcsx_rearmed: NOTAREAL logo at frame 60, title at frame 150. Host harness ALL OK; `node ds/tests/test_domino2.js`
+511 pass, 0 fail; editor test 83 pass, 0 fail. Screenshots in `shots/aidom_emu/`, previews regenerated in
+`shots/aidom_preview/`.
 
 Thirteenth build (28 December 2026, the intruder hit): the owner ran into the intruder on the course and it blocked
 his way (he could not get around it). The original's hit rule (deep dive: "Dom reels and is shoved into an adjacent

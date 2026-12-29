@@ -2,7 +2,7 @@
 """AIDOM - the chrome domino made by AI: Mr. Domino 2's sixth character (bonus unlock).
 
 He is built from scratch here (no disc or rip needed), like the stage art in tools/gen_stage_art.py:
-  build_assets_local/aidom.bin      his mesh (model.bin format: 1 object, 92 vertices, 72 prims)
+  build_assets_local/aidom.bin      his mesh (model.bin format: 1 object, 92 vertices, 134 prims)
   build_assets_local/aidom_tex.bin  his own 256 x 224 4bpp sheet (128 x 224 VRAM pixels)
   build_assets_local/anim_6.bin     his 6 animation clips: stand, run, cheer, jump, stumble, result pose
   python3 tools/make_aidom.py [--preview DIR]   also writes preview PNGs of the sheet and the model.
@@ -406,10 +406,13 @@ def build_mesh():
     # the main chrome slab: back at z = -14 (draw_back_pips draws on z = -15, as for the original heroes)
     box(m, -60, 60, 30, 182, -14, 9, {"front": "frame", "back": ("rect",) + BACK_RECT, "left": "side", "right": "side",
                                       "top": "side", "bottom": "side"}, BODY)
-    # the raised front plate with his face, chip, divider and pips
+    # the raised front plate with his face, chip, divider and pips.  The u corners run FX1 -> FX0 across the
+    # face: the PSX camera sees the plate from the front (against the model's +z), so this is what makes the
+    # sheet read the right way round on screen (the "AI" chip and the cheek traces; the preview renderer
+    # mirrors x for the same reason)
     box(m, -53, 53, 38, 176, 9, 14, {"front": "side", "back": None, "left": "dark", "right": "dark",
                                      "top": "dark", "bottom": "dark"}, BODY,
-        front_uv=[(FX0, FY1), (FX1, FY1), (FX1, FY0), (FX0, FY0)])
+        front_uv=[(FX1, FY1), (FX0, FY1), (FX0, FY0), (FX1, FY0)])
     # the antenna: a tapered 3-sided mast up from the top of the tile (his own flare)
     ang = [math.radians(a) for a in (90, 210, 330)]
     base = [m.vert(math.cos(a) * 4.5, 182, math.sin(a) * 4.5, BODY) for a in ang]
@@ -438,6 +441,11 @@ def build_mesh():
         box(m, sgn * 44, sgn * 22, 14, 34, -8, 8, "limb", leg)
         box(m, sgn * 46, sgn * 20, 0, 14, -14, 14, {"front": "foot", "back": "foot", "left": "limb", "right": "limb",
                                                      "top": "limb", "bottom": "dark"}, leg)
+    # The slab's front face (the "frame" tile, the first two prims) is never seen face-on: the raised plate covers
+    # it from the front and the white back covers it from behind.  Emit it LAST: in one ordering-table bucket the
+    # engine draws the first prim on top, and at close camera range (SELECT NUMBER) the frame face shares a bucket
+    # with the back face and showed through as a brown wedge.  Moved to the end, it loses every tie.
+    m.p = m.p[2:] + m.p[:2]
     return m
 
 
@@ -574,7 +582,7 @@ def render(m, sh, yaw_deg, pitch_deg, path, W=400, H=420, scale=1.55):
         x, y, z = float(v[0]), float(v[1]) - 108.0, float(v[2])
         x, z = x * ca + z * sa, -x * sa + z * ca
         y, z = y * cb - z * sb, y * sb + z * cb
-        return (cx + x * scale, cy - y * scale, z)      # screen x, screen y, depth (bigger = nearer)
+        return (cx - x * scale, cy - y * scale, z)      # screen x (mirrored like the PSX front view), screen y, depth
 
     cv = [cam(v) for v in m.v]
     im = [[(40, 44, 56)] * W for _ in range(H)]

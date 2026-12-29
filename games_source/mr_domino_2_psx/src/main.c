@@ -252,7 +252,7 @@ static void load_vram(void) {
             {255, 196, 64}, {236, 244, 252}, {255, 255, 255} };
         static uint16_t ap[16];
         for (int i = 0; i < 16; i++)
-            ap[i] = (uint16_t)(((chrome[i][0] >> 3) << 10) | ((chrome[i][1] >> 3) << 5) | (chrome[i][2] >> 3));
+            ap[i] = (uint16_t)(((chrome[i][2] >> 3) << 10) | ((chrome[i][1] >> 3) << 5) | (chrome[i][0] >> 3));   /* PSX 15-bit: 0bbbbbgggggrrrrr */
         upload(ap, AIDOM_CLUT_X, 480, 16, 1);
         upload(aidom_tex_bin, 832, 256, 64, 224);          /* 256 px wide 4bpp = 64 halfwords a row */
     }

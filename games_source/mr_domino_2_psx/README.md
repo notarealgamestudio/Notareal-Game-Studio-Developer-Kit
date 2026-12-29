@@ -38,14 +38,15 @@ what is built and what is still open).
   and does not count as a title press; the demo stops at 5400 frames if it has not ended. The demo stage's song
   plays during the demo. The first demo is the Quick Mart with Mr. Domino, as before.
 - Splash: NOTAREAL logo, about 100 frames, skippable with START / CROSS / SELECT.
-- Title screen: our own drawn 320x240 15-bit picture (`tools/make_title.py` -> `build_assets_local/titlebg.bin`,
-  font `tools/fonts/Fredoka.ttf`, SIL Open Font License; `EXE_ASSETS titlebg`).  `ST_TITLE` loads it into both
-  framebuffers once with `LoadImage` (like the NOTAREAL splash) and turns the background clear off while it shows,
-  so the title is exactly the drawn picture on every emulator and on the handheld.  The picture follows the 1998
-  original's layout: tan paper mat, torn green paper band, the white rounded logo `NO ONE CAN STOP Mr. DOMINO 2`,
-  the yellow subtitle `BACK FROM THE BONEYARD`, the red `PRESS ANY BUTTON!!`, a torn paper cut-out top right with
-  `NO ONE CAN STOP / MR. DOMINO / !!!!!!`, the 2D white Mr. Domino mascot bottom right (eyes, smile, divider,
-  2-3 pips, arms and legs) and the two copyright lines.  The game only draws the changed `BEST n` line on top.
+- Title screen: a painted night-time cover illustration (base art `tools/title_art.jpg`: Mr. Domino running down a
+  teal-and-cream checkerboard road past a toppling S-curve line of dominoes, glowing toy shops, street lamps and a
+  golden moon) with the logo lettering, the red `BACK FROM THE BONEYARD` ribbon and the `PRESS ANY BUTTON!!` band laid
+  over it by `tools/make_title.py` at 4x size, then shrunk to the 320x240 15-bit picture `build_assets_local/titlebg.bin`
+  (`tools/fonts/Fredoka.ttf`, SIL Open Font License; `EXE_ASSETS titlebg`). `ST_TITLE` loads it into both framebuffers
+  once with `LoadImage` (like the NOTAREAL splash) and turns the background clear off while it shows, so the title is
+  exactly the drawn picture on every emulator and on the handheld. The logo is `NO ONE CAN STOP / Mr. DOMINO 2`
+  (white-to-blue gradient fill, gold 2, thick ink outline, tilted 3 degrees); the game draws only the changed
+  `BEST n` line on top, in the bottom-right corner.
 - Title `PRESS ANY BUTTON!!`, then the opening film `MOV/OPENING.STR` once a boot (600 frames, 40 s, 3D MDEC video
   + XA audio cut from "12 - C4", skippable with START or any face button; if the film is missing or fails to
   start the in-engine opening below plays instead).  `src/movie.c` uploads the MDEC's two tables itself

@@ -2121,8 +2121,11 @@ static void draw_rain(float px, float pz)
     glPopMatrix(1);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
 }
+/* the opening film's sky override (world.c): red strobe on the ritual cut, near black on the tape label */
+static int north_sky_on, north_sky_r, north_sky_g, north_sky_b;
 static void sky_now(void)
 {
+    if (north_sky_on) { glClearColor(north_sky_r, north_sky_g, north_sky_b, 31); return; }
     int h = clock_min / 60, r = dd->sky[0], g = dd->sky[1], b = dd->sky[2];
     if (rain_now()) { r = r * 3 / 5; g = g * 3 / 5; b = b * 7 / 10; }
     if (h >= 22 || h < 5) { r = 2; g = 2; b = 8; }
@@ -2574,23 +2577,154 @@ static void north_title_ui(u16 *fb, int t)
     draw_text_c(fb, font_ui_bin, 128, 176, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
 }
 
+/* ---- the opening film, bottom screen: a GTA-style location slam cut against a horror ritual ----
+ * Every shot is 250 frames on the same four beats:
+ *   0-15    tape label in the dark (hard cut in, REC blinking)
+ *   16-95   location slam: the district name hits big, a gold rule, and the caption box slides in
+ *   96-175  the ritual cut: blood strobe, heartbeat bars, the eight-tape sigil, the horror line
+ *   176-231 wide crane shot: radio bug (NOW PLAYING K-BLK 97.1) and the typed caption box, scanlines
+ *   232-249 side A end card */
+enum { NS_SLAM = 16, NS_HOR = 96, NS_LINE = 176, NS_OUT = 232 };
+static const char *const NS_LOC[4]  = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
+static const char *const NS_SUB[4]  = { "NORTH MEMPHIS, 1997.", "FRAYSER BOULEVARD, AFTER THE GAME.", "OUT ON AUSTIN PEAY.", "BY THE WOLF RIVER." };
+static const char *const NS_CAP1[4] = { "THE RADIO WOULD NOT PLAY THE BLOCK.", "FOUR CREWS. FOUR RITUALS. ONE TAPE.", "THEY CUT RECORDS IN THE DARK.", "D-RAY PRESSED EIGHT SIGIL TAPES." };
+static const char *const NS_HOR1[4] = { "SO THE BLOCK PRESSED ITS OWN.", "TO MAKE A TAPE SPEAK,", "EVERY HIT IS A HEART.", "EIGHT TAPES. EIGHT SIGILS." };
+static const char *const NS_HOR2[4] = { "THE SCARIEST SOUND WAS NOT A GHOST.", "SOMETHING HAD TO STOP BREATHING.", "EVERY DUB IS A SMALL DEATH.", "EIGHT NAMES IN THE GROOVE." };
+static const char *const NS_CAP2[4] = {
+    "A TEENAGER, A 4-TRACK, AN 808. THE BLOCK SAMPLED ITS DEAD.",
+    "A $300 CAR AND A $1,500 SYSTEM. THE MUSIC CAME FROM HERE.",
+    "A 4-TRACK, A BAG OF DUBS, AN 808 THAT CUT LIKE A KNIFE.",
+    "LAST WEEK HE STOPPED ANSWERING. HIS DECK WAS STILL WARM.",
+};
+static const char *const NS_END[4]  = { "THE FIRST PRESSING", "THE RED LAMP", "THE EIGHTH PRESSING", "KEEP THE TAPE" };
+
+static void ns_rect(u16 *fb, int x0, int y0, int x1, int y1, int r, int g, int b)
+{
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > 256) x1 = 256; if (y1 > 192) y1 = 192;
+    if (x1 <= x0 || y1 <= y0) return;
+    if (r < 0) r = 0; else if (r > 31) r = 31;
+    if (g < 0) g = 0; else if (g > 31) g = 31;
+    if (b < 0) b = 0; else if (b > 31) b = 31;
+    fill_rect(fb, x0, y0, x1, y1, RGB15(r, g, b));
+}
+
+/* the eight-tape sigil: eight tape marks on a ring, a nail and cross bar through the centre */
+static void ns_sigil(u16 *fb, int cx, int cy, int rad, int r, int g, int b)
+{
+    for (int i = 0; i < 28; i++) {
+        float a = (float)i * (6.2832f / 28.0f);
+        int x = cx + (int)(cosf(a) * (float)rad), y = cy + (int)(sinf(a) * (float)rad);
+        ns_rect(fb, x - 1, y - 1, x + 2, y + 2, r, g, b);
+    }
+    for (int i = 0; i < 8; i++) {
+        float a = (float)i * 0.7854f + 0.3927f;
+        int x = cx + (int)(cosf(a) * (float)rad), y = cy + (int)(sinf(a) * (float)rad);
+        ns_rect(fb, x - 6, y - 4, x + 6, y + 4, r, g, b);
+        ns_rect(fb, x - 4, y - 2, x + 4, y + 2, 3, 0, 1);
+    }
+    ns_rect(fb, cx - 1, cy - rad + 10, cx + 2, cy + rad - 10, r, g, b);
+    ns_rect(fb, cx - 14, cy - 5, cx + 15, cy - 2, r, g, b);
+    ns_rect(fb, cx - 5, cy + 8, cx + 6, cy + 12, r, g, b);
+}
+
 static void north_intro_card(u16 *fb, int shot, float k, int t)
 {
-    static const char *const TITLES[4] = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
-    static const char *const L1[4] = { "NORTH MEMPHIS, 1997.", "FRAYSER BOULEVARD, AFTER THE GAME.", "RALEIGH, OUT ON AUSTIN PEAY.", "HYDE PARK, BY THE WOLF RIVER." };
-    static const char *const L2[4] = { "FOUR BLOCKS. ONE TAPE.", "ONE 4-TRACK, ONE 808, A BACKPACK OF DUBS.", "THE RADIO WOULD NOT PLAY THE BLOCK.", "SO THE BLOCK MADE ITS OWN." };
-    static const char *const L3[4] = { "THE MUSIC CAME UP OUT OF THESE STREETS.", "A $300 CAR AND A $1,500 SYSTEM.", "NOW SOMETHING DOWN HERE IS STILL MIXING.", "THE RIVER CARRIES SOUND A LONG WAY." };
-    int v = t < 16 ? t * 31 / 16 : (k > 0.90f ? (int)((1.0f - k) * 10.0f * 31.0f) : 31);
-    if (v < 0) v = 0; else if (v > 31) v = 31;
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 64) * v / 31, (1 + y / 96) * v / 31, (5 + y / 32) * v / 31));
-    if (v <= 0) return;
-    draw_text_c(fb, font_big_bin, 128, 38, TITLES[shot], RGB15(v, v * 26 / 31, v * 8 / 31));
-    fill_rect(fb, 52, 62, 204, 64, RGB15(v, v * 22 / 31, v * 7 / 31));
-    draw_text_c(fb, font_ui_bin, 128, 82, L1[shot], RGB15(v * 28 / 31, v * 28 / 31, v * 28 / 31));
-    draw_text_c(fb, font_ui_bin, 128, 102, L2[shot], RGB15(v * 24 / 31, v * 24 / 31, v));
-    draw_text_c(fb, font_ui_bin, 128, 122, L3[shot], RGB15(v * 18 / 31, v * 18 / 31, v * 22 / 31));
-    for (int i = 0; i < 4; i++) fill_rect(fb, 112 + i * 9, 150, 119 + i * 9, 153, i == shot ? RGB15(31, 24, 8) : RGB15(9, 8, 12));
-    draw_text_c(fb, font_ui_bin, 128, 174, "START: SKIP", RGB15(13, 13, 15));
+    (void)k;
+    char b[40];
+    if (t < NS_SLAM) {                                          /* tape label in the dark */
+        ns_rect(fb, 0, 0, 256, 192, 1, 0, 2);
+        if (t < 2) { ns_rect(fb, 0, 0, 256, 192, 31, 26, 22); return; }
+        ns_rect(fb, 8, 66, 248, 126, 8, 6, 10);
+        ns_rect(fb, 8, 66, 248, 68, 29, 23, 7);
+        ns_rect(fb, 8, 124, 248, 126, 29, 23, 7);
+        snprintf(b, sizeof b, "SIGIL TAPE %02d - SIDE A", shot + 1);
+        draw_text(fb, font_ui_bin, 16, 74, b, RGB15(29, 23, 7));
+        draw_text(fb, font_ui_bin, 16, 90, NS_END[shot], RGB15(26, 22, 22));
+        draw_text(fb, font_ui_bin, 16, 108, "REC", RGB15(31, 4, 5));
+        if ((t >> 1) & 1) ns_rect(fb, 38, 109, 45, 116, 31, 4, 5);
+        draw_text_c(fb, font_ui_bin, 128, 142, "MEMPHIS SIGIL: NORTH MEMPHIS", RGB15(13, 12, 16));
+        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
+        return;
+    }
+    if (t < NS_HOR) {                                           /* the location slam */
+        int u = t - NS_SLAM;
+        for (int y = 0; y < 192; y++) ns_rect(fb, 0, y, 256, y + 1, 8 + y / 24, 1, 3 + y / 64);
+        if (u < 2) ns_rect(fb, 0, 0, 256, 56, 31, 24, 10);
+        draw_text_c(fb, font_ui_bin, 128, 28, "MEMPHIS SIGIL: NORTH MEMPHIS", RGB15(20, 18, 22));
+        draw_text_c(fb, font_big_bin, 128, 50, NS_LOC[shot], u < 3 ? RGB15(31, 30, 28) : RGB15(31, 25, 8));
+        ns_rect(fb, 36, 82, 220, 84, 29, 23, 7);
+        ns_rect(fb, 36, 84, 220, 85, 12, 2, 4);
+        draw_text_c(fb, font_ui_bin, 128, 92, NS_SUB[shot], RGB15(29, 28, 30));
+        int bx = 8 - (u < 10 ? (10 - u) * 24 : 0);
+        ns_rect(fb, bx, 124, bx + 240, 162, 3, 3, 5);
+        ns_rect(fb, bx, 124, bx + 4, 162, 29, 23, 7);
+        ns_rect(fb, bx, 124, bx + 240, 126, 29, 23, 7);
+        ns_rect(fb, bx, 160, bx + 240, 162, 29, 23, 7);
+        { int n = (u - 10) * 3; if (n < 0) n = 0; wrap_text(fb, bx + 12, 134, 214, NS_CAP1[shot], n, RGB15(30, 29, 31)); }
+        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
+        draw_text(fb, font_ui_bin, 180, 6, b, RGB15(24, 22, 26));
+        if ((t >> 2) & 1) { draw_text(fb, font_ui_bin, 8, 6, "REC", RGB15(31, 4, 5)); ns_rect(fb, 30, 8, 36, 14, 31, 4, 5); }
+        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
+        return;
+    }
+    if (t < NS_LINE) {                                          /* the ritual cut */
+        int u = t - NS_HOR;
+        ns_rect(fb, 0, 0, 256, 192, 3, 0, 1);
+        if (u < 2) { ns_rect(fb, 0, 0, 256, 192, 31, 28, 24); return; }
+        int ph = u % 16, hb = ph < 3 ? ph * 4 + 6 : (ph < 6 ? (6 - ph) * 4 : 0);
+        ns_rect(fb, 0, 0, 256, hb, 22, 1, 2);
+        ns_rect(fb, 0, 192 - hb, 256, 192, 22, 1, 2);
+        int sw = 5 + ((u >> 1) & 7);
+        ns_rect(fb, 0, 0, sw, 192, 14, 0, 1);
+        ns_rect(fb, 256 - sw, 0, 256, 192, 14, 0, 1);
+        int on = (t / 3) & 1, rad = 34 + ((t >> 2) & 3);
+        ns_sigil(fb, 128, 82, rad, 31, on ? 30 : 6, on ? 28 : 5);
+        draw_text_c(fb, font_ui_bin, 128, 134, NS_HOR1[shot], RGB15(31, 28, 26));
+        draw_text_c(fb, font_ui_bin, 128, 152, NS_HOR2[shot], RGB15(26, 5, 6));
+        for (int i = 0; i < 3; i++) {
+            int gx = (t * 53 + i * 97 + shot * 31) % 300 - 22;
+            int gy = 24 + ((t * 17 + i * 61 + shot * 43) % 140);
+            ns_rect(fb, gx, gy, gx + 46 + i * 19, gy + 2, 31, 31, 31);
+        }
+        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
+        draw_text(fb, font_ui_bin, 180, 6, b, RGB15(22, 18, 20));
+        draw_text(fb, font_ui_bin, 8, 6, "REC", RGB15(31, 4, 5));
+        if ((t >> 1) & 1) ns_rect(fb, 30, 8, 36, 14, 31, 4, 5);
+        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
+        return;
+    }
+    if (t < NS_OUT) {                                           /* wide crane shot: radio bug and caption box */
+        int u = t - NS_LINE;
+        for (int y = 0; y < 192; y++) ns_rect(fb, 0, y, 256, y + 1, 7 + y / 28, 1, 3 + y / 64);
+        ns_rect(fb, 6, 6, 178, 34, 2, 2, 4);
+        ns_rect(fb, 6, 6, 178, 8, 29, 23, 7);
+        draw_text(fb, font_ui_bin, 11, 11, "NOW PLAYING", RGB15(29, 23, 7));
+        snprintf(b, sizeof b, "%s - K-BLK 97.1", NS_LOC[shot]);
+        draw_text(fb, font_ui_bin, 11, 22, b, RGB15(30, 30, 30));
+        ns_rect(fb, 8, 126, 248, 164, 3, 3, 5);
+        ns_rect(fb, 8, 126, 12, 164, 29, 23, 7);
+        ns_rect(fb, 8, 126, 248, 128, 29, 23, 7);
+        ns_rect(fb, 8, 162, 248, 164, 29, 23, 7);
+        { int n = u * 2 + 6; wrap_text(fb, 18, 134, 222, NS_CAP2[shot], n, RGB15(30, 29, 31)); }
+        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
+        draw_text(fb, font_ui_bin, 8, 172, b, RGB15(20, 20, 24));
+        for (int i = 0; i < 4; i++) ns_rect(fb, 106 + i * 11, 173, 114 + i * 11, 176, i == shot ? 29 : 8, i == shot ? 23 : 8, i == shot ? 7 : 12);
+        for (int y = 0; y < 192; y += 4) ns_rect(fb, 0, y, 256, y + 1, 0, 0, 0);
+        draw_text(fb, font_ui_bin, 184, 180, "START: SKIP", RGB15(15, 14, 17));
+        return;
+    }
+    /* side A end card */
+    ns_rect(fb, 0, 0, 256, 192, 1, 0, 2);
+    { int u = t - NS_OUT; if (u < 7) ns_rect(fb, 0, u * 26, 256, u * 26 + 3, 31, 26, 22); }
+    ns_rect(fb, 8, 60, 248, 130, 8, 6, 10);
+    ns_rect(fb, 8, 60, 248, 62, 29, 23, 7);
+    ns_rect(fb, 8, 128, 248, 130, 29, 23, 7);
+    draw_text_c(fb, font_big_bin, 128, 66, "SIDE A", RGB15(31, 25, 8));
+    ns_rect(fb, 60, 94, 196, 96, 29, 23, 7);
+    draw_text_c(fb, font_ui_bin, 128, 102, NS_END[shot], RGB15(28, 27, 30));
+    snprintf(b, sizeof b, "SIGIL TAPE %02d / 04", shot + 1);
+    draw_text_c(fb, font_ui_bin, 128, 112, b, RGB15(18, 17, 21));
+    draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(13, 13, 15));
 }
 
 /* the shared 3D shot: camera at (camx, camy, camz) looking at (tx, ty, tz); the district, its people and the car */
@@ -2634,16 +2768,38 @@ void north_intro_play(u16 *subfb)
         for (int t = 0; t < SHOT && !skip; t++) {
             frame++; input_scan();
             if (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH)) { skip = 1; break; }
-            float k = (float)t / (float)(SHOT - 1);
+            /* hard-cut hits on the beat: tape in, the location slam, the ritual sting, the end card */
+            if (t == 0) sfx(SFX_SLAM);
+            else if (t == NS_SLAM) sfx(SFX_HIT_HV);
+            else if (t == NS_HOR) { sfx(SFX_BELL); sfx(SFX_SLAM); }
+            else if (t == NS_LINE) sfx(SFX_UI);
+            else if (t == NS_OUT) sfx(SFX_SLAM);
             for (int i = 0; i < nn; i++) npc_update(&N[i], i, -100.0f, -100.0f);
-            float an = 0.55f + k * 0.95f;
-            float rad = 14.0f - k * 2.5f;
-            north_shot_draw(sinf(an) * rad, 4.4f + k * 1.8f, cosf(an) * rad, 0.0f, 1.8f, 0.0f, 0.8f, 5.5f, 0, t);
-            north_intro_card(ui_back, d, k, t);
+            north_sky_on = 0;
+            if (t < NS_SLAM || t >= NS_OUT) {                   /* the dark: only sky, near black */
+                north_sky_on = 1; north_sky_r = 1; north_sky_g = 0; north_sky_b = 2;
+                north_shot_draw(0.0f, 60.0f, 40.0f, 0.0f, 120.0f, 0.0f, 0.8f, 5.5f, 0, t);
+            } else if (t < NS_HOR) {                            /* the slam: the camera tears down the block */
+                float u = (float)(t - NS_SLAM) / (float)(NS_HOR - NS_SLAM - 1);
+                float an = 0.16f + u * 0.96f, rad = 17.0f - u * 5.6f;
+                north_shot_draw(sinf(an) * rad, 1.0f + u * 1.6f, cosf(an) * rad, 0.0f, 1.7f, 0.0f, 0.8f, 5.5f, 0, t);
+            } else if (t < NS_LINE) {                           /* the ritual cut: blood sky, creeping camera */
+                int u = t - NS_HOR, on = (t / 3) & 1;
+                north_sky_on = 1; north_sky_r = on ? 20 : 10; north_sky_g = on ? 2 : 1; north_sky_b = on ? 3 : 2;
+                float k2 = (float)u / (float)(NS_LINE - NS_HOR - 1);
+                float an = 0.60f + k2 * 0.16f, rad = 8.4f - k2 * 2.6f;
+                north_shot_draw(sinf(an) * rad, 0.9f + k2 * 0.5f, cosf(an) * rad, 0.8f, 1.25f, 5.5f, 0.8f, 5.5f, 0, t);
+            } else {                                            /* wide crane pull-back */
+                float u = (float)(t - NS_LINE) / (float)(NS_OUT - NS_LINE - 1);
+                float an = 0.55f + u * 0.62f, rad = 11.0f + u * 7.5f;
+                north_shot_draw(sinf(an) * rad, 4.0f + u * 3.4f, cosf(an) * rad, 0.0f, 1.8f, 0.0f, 0.8f, 5.5f, 0, t);
+            }
+            north_intro_card(ui_back, d, (float)t / (float)(SHOT - 1), t);
             ui_flip(subfb);
             swiWaitForVBlank();
         }
     }
+    north_sky_on = 0;
     for (int y = 0; y < 192; y++) fill_rect(ui_back, 0, y, 256, y + 1, 0);
 }
 

@@ -10,16 +10,16 @@ from desmume.emulator import DeSmuME
 from desmume.controls import Keys, keymask
 
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
-SYM = dict(on=0x02102220, pcur=0x02102224, wcur=0x020e430c, dd=0x020e4308, nn=0x020e4310,
-           st_px=0x02102170, st_pz=0x0210216c, st_hp=0x02073be8, st_maxhp=0x02073be4,
-           st_ammo=0x02073bd8, st_weapon=0x021021d0, st_have_mask=0x02073bd0,
-           st_heat=0x021021c0, st_dice_wins=0x0210219c, st_style=0x021021a0,
-           money=0x02073c28, prompt_door=0x02073b58, prompt_exit=0x02073b54, talk_npc=0x02073b5c,
-           ms_scene=0x02102184, ms_complete=0x02102188, ms_gang_kills=0x0210218c, ms_step=0x02102190,
-           ms_end_choice=0x02102198, ms_chapter=0x02102194, ms_started=0x02102178,
-           st_tape_mask=0x021021cc, st_relic_mask=0x021021c8, life_note=0x020d4660,
-           cop_on=0x020d462c, cop_dir=0x020d4628, cop_pos=0x020d4620, cop_t=0x02073b10)
-SONGS, SIZEOF_SONG = 0x02072100, 76
+SYM = dict(on=0x02102df0, pcur=0x02102df4, wcur=0x020e4edc, dd=0x020e4ed8, nn=0x020e4ee0,
+           st_px=0x02102d40, st_pz=0x02102d3c, st_hp=0x020747b0, st_maxhp=0x020747ac,
+           st_ammo=0x020747a0, st_weapon=0x02102da0, st_have_mask=0x02074798,
+           st_heat=0x02102d90, st_dice_wins=0x02102d6c, st_style=0x02102d70,
+           money=0x020747f0, prompt_door=0x02074720, prompt_exit=0x0207471c, talk_npc=0x02074724,
+           ms_scene=0x02102d54, ms_complete=0x02102d58, ms_gang_kills=0x02102d5c, ms_step=0x02102d60,
+           ms_end_choice=0x02102d68, ms_chapter=0x02102d64, ms_started=0x02102d48,
+           st_tape_mask=0x02102d9c, st_relic_mask=0x02102d98, life_note=0x020d5230,
+           cop_on=0x020d51fc, cop_dir=0x020d51f8, cop_pos=0x020d51f0, cop_t=0x020746d8)
+SONGS, SIZEOF_SONG = 0x02072cc8, 76
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned

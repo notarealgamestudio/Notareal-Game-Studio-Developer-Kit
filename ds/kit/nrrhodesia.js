@@ -71,8 +71,8 @@
     const cbox = (x, z, w, d, y0, y1, col, top, tex) => box(x - w / 2, y0, z - d / 2, x + w / 2, y1, z + d / 2, col, top, tex);
     // collision-only box (kind 3): solid for the walker, enemies and line of sight, but the engine draws a scored 3D mesh prop in its place
     const solid = (x, z, w, d, y0, y1) => { const b = cbox(x, z, w, d, y0, y1, C.mud, null, TEX.earth); b.kind = 3; return b; };
-    // scenery mesh props: 0 acacia, 1 round hut, 2 A-frame tent, 3 kopje rock, 4 watchtower, 5 truck, 6 bush
-    const PT = { tree: 0, hut: 1, tent: 2, rock: 3, tower: 4, truck: 5, bush: 6 };
+    // scenery mesh props: 0 acacia, 1 round hut, 2 A-frame tent, 3 kopje rock, 4 watchtower, 5 truck, 6 bush, 7 flagpole, 8 radio mast, 9 camp gate arch, 10 fuel drums
+    const PT = { tree: 0, hut: 1, tent: 2, rock: 3, tower: 4, truck: 5, bush: 6, flag: 7, mast: 8, arch: 9, drums: 10 };
     const prop = (a, t, x, z, yaw, s) => { const p = a.props || (a.props = []); if (p.length >= 170) return; p.push({ t, x: +(+x).toFixed(2), z: +(+z).toFixed(2), yaw: Math.round((((yaw || 0) % 360 + 360) % 360) / 360 * 255) & 255, s: +(+(s || 1)).toFixed(2) }); };
     const pyaw = (x, z) => (Math.abs(Math.round((x * 73 + z * 31) * 7)) % 360);
     const ground = (a, x0, z0, x1, z1, col, h, tex) => a.push(box(x0, 0, z0, x1, h == null ? 0.06 : h, z1, col, col, tex == null ? texFor(col) : tex));
@@ -84,6 +84,10 @@
     const watchtower = (a, x, z) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.push(solid(x + sx * 0.95, z + sz * 0.95, 0.4, 0.4, 0, 3.2)); prop(a, PT.tower, x, z, pyaw(x, z), 1); };
     const truck = (a, x, z, alongZ) => { const az = alongZ !== false; a.push(solid(x, z, az ? 2.4 : 5.0, az ? 5.0 : 2.4, 0, 2.2)); prop(a, PT.truck, x, z, az ? 0 : 90, 1); };
     const wall = (a, x0, z0, x1, z1, h, col) => a.push(box(Math.min(x0, x1), 0, Math.min(z0, z1), Math.max(x0, x1), h || 2.2, Math.max(z0, z1), col || C.wood, null, texFor(col || C.wood)));
+    const flagpole = (a, x, z, s) => prop(a, PT.flag, x, z, 0, s || 1);
+    const mast = (a, x, z, s) => prop(a, PT.mast, x, z, 0, s || 1);
+    const arch = (a, x, z, yaw, s) => prop(a, PT.arch, x, z, yaw || 0, s || 1);
+    const drums = (a, x, z, yaw) => { a.push(solid(x, z, 1.3, 1.3, 0, 0.9)); prop(a, PT.drums, x, z, yaw || 0, 1); };
     const bridge = (a, x0, z0, x1, z1, axis, deckCol) => {
         const dc = deckCol || C.steel, rc = C.darksteel;
         a.push(box(x0, 0, z0, x1, 0.45, z1, dc, null, TEX.metal));
@@ -141,6 +145,10 @@
         wall(a, -32.4, -32, -31.8, 6, 2.6, C.mud); wall(a, 31.8, -32, 32.4, 6, 2.6, C.mud);
         wall(a, -32, -32.4, 32, -31.8, 2.6, C.mud);
         for (const sx of [-1, 1]) { a.push(cbox(sx * 2.6, 6.0, 1.1, 1.1, 0, 3.4, C.wood)); a.push(cbox(sx * 2.6, 6.0, 1.5, 1.5, 3.4, 3.8, C.thatch, C.thatch2)); }
+        arch(a, 0, 5.9, 0);                                       // timber gate arch with painted sign over the track
+        flagpole(a, -5.0, 7.4);                                   // camp flagpole just inside the gate
+        mast(a, -11.5, -24.6);                                    // tall lattice radio mast behind the store hut
+        drums(a, -17.2, -15.0, 20); drums(a, 19.4, -14.2, -15);   // fuel drum dumps by the store and the truck
         // store hut: 10 x 7 m, 3 m walls with a 2.6 m door on the south side, thatch roof, crates inside
         a.push(box(-15.2, 0, -21.7, -14.8, 3.0, -14.3, C.mud, C.mud, TEX.earth)); a.push(box(-5.2, 0, -21.7, -4.8, 3.0, -14.3, C.mud, C.mud, TEX.earth));
         a.push(box(-15.2, 0, -22.2, -4.8, 3.0, -21.7, C.mud, C.mud, TEX.earth));
@@ -624,7 +632,7 @@
         const ms = (D.missions || []).slice(0, 15), parts = [];
         const head = new Uint8Array(8); head[0] = 1; head[1] = ms.length; parts.push(head);
         for (const m of ms) {
-            const ps = ((m.boxes && m.boxes.props) || []).filter(p => p && p.t >= 0 && p.t <= 6).slice(0, 170);
+            const ps = ((m.boxes && m.boxes.props) || []).filter(p => p && p.t >= 0 && p.t <= 10).slice(0, 170);
             const b = new Uint8Array(2 + ps.length * 8), dv = new DataView(b.buffer);
             dv.setUint16(0, ps.length, true);
             ps.forEach((p, i) => { const o = 2 + i * 8; b[o] = p.t & 255; b[o + 1] = (p.yaw || 0) & 255; dv.setInt16(o + 2, s16((+p.x || 0) * 8), true); dv.setInt16(o + 4, s16((+p.z || 0) * 8), true); dv.setUint16(o + 6, u16((+p.s || 1) * 256), true); });

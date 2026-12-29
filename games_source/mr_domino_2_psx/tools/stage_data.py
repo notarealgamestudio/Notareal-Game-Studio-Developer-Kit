@@ -287,8 +287,8 @@ def load(path):
             fail("props.%s must be an integer" % k)
     if p["domino"] < 0 or p["pad"] < 0:
         fail("prop indices cannot be negative")
-    if not isint(st["supply"]) or not (1 <= st["supply"] <= 255):
-        fail("supply must be 1..255 dominoes")
+    if not isint(st["supply"]) or not (1 <= st["supply"] <= 500):
+        fail("supply must be 1..500 dominoes")
     sc = st.get("scenery", [])
     if not isinstance(sc, list) or len(sc) > 128:
         fail("scenery must be a list of at most 128 static props")

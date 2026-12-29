@@ -80,7 +80,7 @@ what is built and what is still open).
   above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
   (no 3-2-1 countdown).
 - Rules, as in the original: Dom runs round a closed course on his own; LEFT/RIGHT steers (LEFT moves Dom to the left of the screen, RIGHT to the right: +lat is screen RIGHT under the chase camera), UP speeds Dom up and earns points (1 every 2 frames), DOWN slows him down and loses points (1 every 2 frames), no throttle at normal speed is flat (measured on the original); a face
-  button held lays dominoes behind him (90 / 100 / 120 / 130 / 140 / 150 / 170 a stage). After a full lap he must bump
+  button held lays dominoes behind him (300 / 300 / 340 / 330 / 360 / 400 / 170 a stage; the Domino Factory's 170 is shared by its three parts, and the hidden BATTLEFIELD has 200). Each stage's stock is enough for a whole lap of laying, so one continuous line round the loop sets every trick switch and the second-lap bump of the first domino clears the stage in one go: a full lap at 60-unit spacing takes 257 / 260 / 302 / 293 / 317 / 344 dominoes on stages 1-6, 113 / 114 / 105 in the Factory's three parts and 125 on the BATTLEFIELD (measured by the host bot, test 13b). After a full lap he must bump
   the FIRST standing domino (in its lane); the line falls while he stands still. A gap stops the chain (no game
   over); standing dominoes stay for the next lap. A **hint tile** (red target) links the chain across a gap to a
   standing domino on it. Each stage has one **intruder** (jama) patrolling a stretch of lane. As in the original, a
@@ -266,8 +266,9 @@ splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspac
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
 243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
-0.24 (rebuilt 29 December 2026 with the original's buttons, speed-scoring rule, pause dialog and day clock, the
-intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5 `386ab636c6dc0e43ae41952736b7ff0c`);
+0.24 (rebuilt 29 December 2026 with whole-lap domino stocks on every stage, the original's buttons, speed-scoring rule,
+pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5
+`cb5df8df4e38ae260ebc068983bd3c03`);
 it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
@@ -311,6 +312,30 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Seventeenth build (29 December 2026, enough dominoes for one lap): the owner: "each level should have enough Domino's
+available so that you can connect all of the trigger tiles in one shot and make it back around on the second time and
+hit the first Domino and trigger the clear stage by doing them all in one go". Before, stages 1-6 had 90 / 100 / 120 /
+130 / 140 / 150 dominoes; at 60 units between dominoes that is only 5400 to 9000 units of line, while a whole lap of the
+loop is 16284 to 21427 units (257 to 344 dominoes), so the stock ran out before the line could reach the last trick
+switch. `stages/stage01..06.json`: `supply` 300 / 300 / 340 / 330 / 360 / 400 (measured whole-lap takes 257 / 260 / 302 /
+293 / 317 / 344; the extra is the margin for steering between switch lanes). Stages 7 (Factory, 3 parts, 170 shared) and 8
+(BATTLEFIELD, 200) already covered a lap (113 / 114 / 105 and 125) and stay as they were. A lane-0 line is within
+`PAD_SIDE` (230) of every main switch (all sit at lane -100..100), so holding the lay button for the whole first lap sets
+every trick switch; coming round, the bump of the first domino starts one chain that fires them all and clears.
+`src/main.c`: `MAXD` 480 -> 512 (room for stocks up to 500). Supply is still editable in the stage editor (OPTION tab,
+"Dominoes"): `editor/model.js`, `editor/editor.js` and `tools/stage_data.py` now allow 1..500 instead of 1..255;
+`src/stages.h` and `editor/stages-data.js` regenerated. Host test 13b (new, every stage and every part): a full lap of
+continuous laying takes N dominoes, the stage's stock is at least N, the line arms every main switch, the bump runs the
+whole chain (7 / 7 / 9 / 9 / 9 / 10 tricks on stages 1-6 in 1629 / 1629 / 1906 / 1888 / 1951 / 2076 frames; 5 / 5 / 4 in
+the Factory parts; 8 on the BATTLEFIELD) and the stage clears. Host harness: 610 PASS (ALL OK); `node
+ds/tests/test_domino2.js` 615 pass; `node ds/tests/test_domino2_editor.js` 83 pass. Seen in pcsx_rearmed on the rebuilt
+disc: stage 1 QUICK MART, Cross held from the run start for one lap with no steering (stock 300 -> 44, 256 dominoes, no
+gap), the lap end bumps the first domino and the row falls round the loop (cutscene popups 1500X3, 2500X5, 3000X6...),
+then `CLEAR STAGE!!  PLACE 1ST  TRICKS 5/5  DOMINOES LEFT BEHIND 0  NUMBERS LEFT 534  YOU ARE THE BEST ON THE EARTH /
+RANK IN THE EARTH  FINAL 28374  NEXT STAGE 2  NAME ENTRY!  PRESS START` (RAM: `state` 12, `cleared` 1, `req_done` 5,
+`tricks` 7). The accel tile on that lane gave +75 points (its 150 fast frames score 1 point every 2 frames). Not seen:
+the other stages' one-lap clears in the emulator (host harness only), sound by ear.
 
 Sixteenth build (29 December 2026, the original's functions): the owner asked for a deep dive of the original and for
 Mr. Domino 2's functions to be more like it. Second pass on the original disc, written down in

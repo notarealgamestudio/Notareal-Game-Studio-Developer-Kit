@@ -222,6 +222,37 @@ static int run_full_chain(int *maxtricks, int *saw_clear, int *req_at_clear) {
     }
     return f;
 }
+/* one-shot lap: the player holds a lay button the whole lap and keeps to lane 0, only steering round the reset
+ * tiles that sit near lane 0.  Every switch pad of the main loop is within PAD_SIDE of the lane-0 rail, so the
+ * one continuous line arms them all.  The lap ends when Dom comes round and bumps the first domino (chain_on).
+ * Returns the number of dominoes the lap took. */
+static unsigned short lane0_pad(void) {
+    int ps = cur_s(PS), tgt = 0;
+    for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == route && tiles[i].kind == TK_RESET) {
+        int ds = sdiff_r(route, tiles[i].s, ps);
+        if (ds > -60 && ds < 420 && tiles[i].lat > -130 && tiles[i].lat < 130) tgt = tiles[i].lat >= 0 ? -150 : 150;
+    }
+    unsigned short held = PAD_CROSS;
+    if (plat < tgt - 6) held |= PAD_RIGHT; else if (plat > tgt + 6) held |= PAD_LEFT;   /* +lat is screen right */
+    return held;
+}
+static int lap_lay(void) {
+    int f = 0, n0 = ndom;
+    plat = 0;
+    while (f < 8000 && state == ST_RUN && !chain_on) { step(lane0_pad(), 1); f++; }
+    return ndom - n0;
+}
+/* play the chain out from the lap bump to its end; returns the frame count */
+static int finish_chain(int *maxtricks, int *saw_clear, int *req_at_clear) {
+    int f = 0;
+    *maxtricks = 0; *saw_clear = 0; *req_at_clear = 0;
+    while (f < 12000 && (state == ST_CHAIN || state == ST_CUT)) {
+        step(0, 1); f++;
+        if (chain_tricks > *maxtricks) *maxtricks = chain_tricks;
+        if (cleared) { *saw_clear = 1; *req_at_clear = req_done; }
+    }
+    return f;
+}
 /* trigger a stage directly from the host (no front end) and stand Dom on the course */
 static void warp_stage(int s) {
     load_stage(s); reset_level(); state = ST_RUN; timer = 0; route = 0; fork_us = 0;
@@ -411,7 +442,7 @@ int main(int argc, char **argv) {
     /* ---- 5. SELECT SPEED and the stage card ---- */
     begin(0, 0);
     chk(state == ST_RUN && speed_sel == 0, "the SLOW selection reaches the run through the stage card at once");
-    chk(supply == 90, "stage 1 starts with the library's planned 90 dominoes");
+    chk(supply == 300, "stage 1 starts with its 300 dominoes (enough for a whole lap line)");
     chk(ndom == 0 && chain_on == 0 && cleared == 0, "a fresh run has no dominoes laid and the chain idle");
     chk(stam >= STAM_MAX - 30, "stamina starts full and starts draining as Dom runs");
     to_speed();
@@ -460,7 +491,7 @@ int main(int argc, char **argv) {
     plat = -300; step(0, 50);
     step(PAD_SQUARE, 30);
     chk(ndom > 3, "holding a face button lays dominoes behind him");
-    chk(supply == 90 - ndom, "each domino laid takes one from the counter");
+    chk(supply == 300 - ndom, "each domino laid takes one from the counter");
     chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
     begin(0, 0);
     plat = -300; step(0, 50);
@@ -639,7 +670,7 @@ int main(int argc, char **argv) {
     {
         int t1 = 0, t2 = 0, f, s;
         static const char *const TITLE[8] = {"QUICK MART", "TOY STORE", "DINER KITCHEN", "VIDEO ARCADE", "BEACH BOARDWALK", "TRAIN STATION", "DOMINO FACTORY", "BATTLEFIELD"};
-        static const int SUP[8] = {90, 100, 120, 130, 140, 150, 170, 200};
+        static const int SUP[8] = {300, 300, 340, 330, 360, 400, 170, 200};
         begin(0, 0);
         chk(strcmp(STAGES[0].name, TITLE[0]) == 0 && supply == SUP[0], "the new campaign starts at the Quick Mart with its planned supply");
         chk(STAGES[0].ngad == 7 && STAGES[0].need == 5, "The Quick Mart has five required tricks and two optional switches");
@@ -799,6 +830,41 @@ int main(int argc, char **argv) {
                 chk(ndom == 0, "every domino laid for the one-bump chain is down");
                 if (p + 1 < STAGES[s].nparts) chk(state == ST_RUN && part == p + 1, "clearing the part moves on to the next part");
                 else chk(state == ST_RESULT && stage == s, "the last part's one-bump chain clears the stage");
+            }
+        }
+    }
+
+    /* ---- 13b. one-shot clear: each stage's stock pays for one continuous line round the whole loop, laid in the
+     * first lap at lane 0 (every main switch pad is within reach of that rail); coming round to the first domino
+     * bumps the line, the chain runs every trick, and the stage clears in one go ---- */
+    for (int s = 0; s < NSTAGE; s++) {
+        warp_stage(s);
+        for (int p = 0; p < STAGES[s].nparts; p++) {
+            int sup0 = STAGES[s].supply0, need, armed = 0, g0, n = 0, mt = 0, sc = 0, rq = 0, frames;
+            char nm[160];
+            for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0) n++;
+            if (p > 0) { part = p; start_part(); }
+            chk(state == ST_RUN && part == p, "the one-shot lap runs on the expected part");
+            supply = 4000;                           /* measure the lap with an unlimited stock first */
+            need = lap_lay();
+            chk(chain_on && state == ST_CHAIN, "a full lap of continuous laying ends by bumping the first domino");
+            sprintf(nm, "stage %d part %d: a full lap of continuous laying takes %d dominoes and the stage's stock is %d", s + 1, p + 1, need, sup0);
+            chk(need > 20 && sup0 >= need, nm);
+            if (sup0 >= need) {
+                warp_stage(s);                       /* now play it for real with the stage's own stock */
+                if (p > 0) { part = p; start_part(); supply = sup0; }
+                chk(supply == sup0, "the part starts with the stage's planned stock");
+                need = lap_lay();
+                chk(supply == sup0 - need && supply >= 0, "the stock pays for the whole lap line");
+                for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0 && gad[g0].armed) armed++;
+                sprintf(nm, "stage %d part %d: one continuous lap line arms all %d main trick switches", s + 1, p + 1, n);
+                chk(armed == n, nm);
+                frames = finish_chain(&mt, &sc, &rq);
+                sprintf(nm, "stage %d part %d: the second-lap bump runs the whole %d-trick chain in one go (%d frames) and clears", s + 1, p + 1, n, frames);
+                chk(mt == n && rq >= cp->need && sc && state == (p + 1 < STAGES[s].nparts ? ST_RUN : ST_RESULT), nm);
+                chk(ndom == 0, "every domino of the one-shot lap line is down");
+            } else {
+                finish_chain(&mt, &sc, &rq);         /* stock too small: play the chain out and report the count */
             }
         }
     }

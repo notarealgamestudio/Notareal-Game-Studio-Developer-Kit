@@ -542,7 +542,7 @@
         if (Array.isArray(st.blurb)) { st.blurb.forEach((l, i) => { st.blurb[i] = String(l); meta.append(ftext(st.blurb, i, 50, 'Blurb ' + (i + 1), live, true)); }); }
         const idInp = h('input', { type: 'number', min: 1, max: 99, value: st.id, style: 'width:60px' });
         idInp.onfocus = remember; idInp.onchange = () => { st.id = clamp(int(idInp.value, st.id), 1, 99); st.track = 'T' + st.id; commitField(); refresh(); };
-        meta.append(row(h('label', { class: 'fld' }, 'Stage id ', idInp), fnum(st, 'supply', 1, 255, 5, 'Dominoes', live)));
+        meta.append(row(h('label', { class: 'fld' }, 'Stage id ', idInp), fnum(st, 'supply', 1, 500, 5, 'Dominoes', live)));
         meta.append(h('h4', null, 'Rank thresholds (TOWN → UNIVERSE)'));
         const ranks = h('div', { class: 'row wrap' }); st.ranks.forEach((v, i) => { ranks.append(fnum(st.ranks, i, 1, 9999999, 100, M.RANKWORD[i], live)); });
         meta.append(ranks);

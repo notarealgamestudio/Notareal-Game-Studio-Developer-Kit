@@ -395,7 +395,7 @@
         for (const k of ['y256_x', 'char_x', 'char_y', 'char_tp']) if (!M.isInt(a[k])) errors.push('assets.' + k + ' must be an integer');
         const p = stage.props || {};
         for (const k of ['domino', 'pad', 'side', 'dom_dy']) if (!M.isInt(p[k])) { errors.push('props.' + k + ' must be an integer'); break; }
-        if (!(M.isInt(stage.supply) && stage.supply >= 1 && stage.supply <= 255)) errors.push('supply must be 1..255 dominoes');
+        if (!(M.isInt(stage.supply) && stage.supply >= 1 && stage.supply <= 500)) errors.push('supply must be 1..500 dominoes');
         const sc = stage.scenery || [];
         if (!Array.isArray(sc) || sc.length > 128) errors.push('scenery must be a list of at most 128 static props');
         else sc.forEach((q, i) => {

@@ -448,7 +448,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 90,
+  "supply": 300,
   "tricks": [
    {
     "name": "SODA TOWER",
@@ -1083,7 +1083,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 100,
+  "supply": 300,
   "tricks": [
    {
     "name": "JACK IN THE BOX",
@@ -1877,7 +1877,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 120,
+  "supply": 340,
   "tricks": [
    {
     "name": "TOASTER POP",
@@ -2466,7 +2466,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 130,
+  "supply": 330,
   "tricks": [
    {
     "name": "PINBALL FLIPPER",
@@ -3179,7 +3179,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 140,
+  "supply": 360,
   "tricks": [
    {
     "name": "SANDCASTLE WAVE",
@@ -3964,7 +3964,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    }
   ],
-  "supply": 150,
+  "supply": 400,
   "tricks": [
    {
     "name": "TURNSTILE SPIN",

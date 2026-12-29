@@ -428,7 +428,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  */
 #define SPACING 60                /* distance between laid dominoes */
 #define MAXGAP 150                /* a neighbour further than this is a real gap and stops the chain */
-#define MAXD 480
+#define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
 #define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
 #define CHAIN_GROW 46             /* lean added a frame by the falling domino's foot */

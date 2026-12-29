@@ -334,6 +334,7 @@ typedef struct {
     const scen_t *scen; int nscen;                  /* static scenery from the stage overlay: prop list with world positions (Y up) */
     int lane;                                       /* half width Dom can steer to either side of the centre line (LAT_MAX when the JSON has no lane) */
     const part_t *parts; int nparts;                /* the parts played in order (part 0 is also in the flat fields above) */
+    int demo;                                       /* 1 = this stage plays in the title attract demo rotation */
 } stage_t;
 #include "stages.h"
 /* the course intruder (the original's "jama" obstacle): one per stage patrols a stretch of lane.  As in the
@@ -483,6 +484,7 @@ static unsigned char player_name[3] = {'Y', 'O', 'U'};   /* the high-score name 
 static int name_i;                                   /* NAME ENTRY: the slot being edited */
 #define NAME_SET " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?-:'"   /* every glyph the block font has, plus space */
 static int pop_t, pop_x, pop_y, pop_z, pop_bonus, pop_mul;   /* the floating trick score ("500", "1000X2") over the falling row */
+static int hurry_done;       /* the HURRY UP cue has played in this run */
 static int unlocked[NCHAR], campaign_done;          /* character unlock flags; campaign_done = the Domino Factory is down */
 static int lay_mode;         /* BUTTON ASSIGN: 0 = any face button, 1..4 = CROSS, CIRCLE, SQUARE, TRIANGLE */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
@@ -898,7 +900,7 @@ static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
     stam = day_max(); stam_acc = 0;
-    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0;
+    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; hurry_done = 0;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane, snapped to the nearest 100-unit cell column (the
@@ -993,6 +995,7 @@ static void chain_end(void) {
             start_part();
             state = ST_RUN; timer = 0; se_play(SE_CLEAR);
         } else {
+            int jing = SE_CLEAR;
             if (!attract) {                     /* the attract demo does not touch best scores, ranks or unlocks */
                 if (score > stage_best[stage]) { stage_best[stage] = score; name_new = 1; }
                 if (stage_best[stage] > best) best = stage_best[stage];
@@ -1000,8 +1003,9 @@ static void chain_end(void) {
                 clear_rank_was = best_rank[stage];
                 if (clear_rank > best_rank[stage]) best_rank[stage] = clear_rank;
                 if (stage == NSTAGE - 2) { campaign_done = 1; unlock_check(); }   /* the factory is down: the campaign is beaten */
+                if (clear_rank > clear_rank_was && clear_rank_was >= 0) jing = SE_RANK;   /* a new best rank gets its own jingle */
             }
-            state = ST_RESULT; timer = 0; se_play(SE_CLEAR);
+            state = ST_RESULT; timer = 0; se_play(jing);
         }
     } else { state = ST_RUN; timer = 0; }
 }
@@ -1289,6 +1293,7 @@ static void update_run(void) {
         stam_acc += stam_mul[character >= 0 && character < NCHAR ? character : 0];
         while (stam_acc >= 100) { stam_acc -= 100; if (stam > 0) stam--; }
     }
+    if (!hurry_done && stam <= HURRY_UP && stam > 0) { hurry_done = 1; if (!attract) se_play(SE_HURRY); }   /* HURRY UP cue */
     if (stam <= 0) { state = ST_FAIL; fail_reason = 1; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     if (supply <= 0 && ndom == 0 && !cleared) { state = ST_FAIL; fail_reason = 2; timer = 0; fail_sel = 0; se_play(SE_FAIL); return; }
     update_pads();
@@ -2687,6 +2692,7 @@ static void hud(void) {
         break;
     }
     if (state == ST_RUN && timer < 50) bub_text_c(46, 3, "READY", 255, 226, 90);
+    if (state == ST_RUN && timer >= 50 && timer < 82) bub_text_c(46, 3, "GO!!", 255, 226, 90);
     if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))
         bub_text_c(64, 2, "HURRY UP", 110, 170, 255);
     if (state == ST_CUT && cut_t < 5) ui_tile(0, 0, SW, SH, 255, 255, 255, 1);   /* white flash when a trick fires */
@@ -2705,27 +2711,49 @@ static void hud(void) {
 }
 
 /* ---------------------------------------------------------------- title attract demo */
-/* The original's title plays demo runs after a while without input.  Here the demo is a real Quick Mart run played
- * by itself: the lay button is held from the GO, so the line lays along the lane, the trick gadgets fire and their
- * chain runs, and STAGE CLEAR ends it.  Any pad button returns to the title at once (that press does not count as
- * a press on the title).  It starts after ATTRACT_IDLE frames of an untouched title and stops at ATTRACT_LEN. */
+/* The original's title plays demo runs after a while without input.  Here the demo is a real run played by itself:
+ * the lay button is held from the GO, so the line lays along lane 0, the demo steers round any reset tile that sits
+ * near lane 0, the trick gadgets fire and their chain runs, and STAGE CLEAR ends it.  The demo rotates through the
+ * stages whose JSON has "demo": true (stages 1-7; the hidden BATTLEFIELD never demos) and through the unlocked
+ * characters, one step per demo.  Any pad button returns to the title at once (that press does not count as a press
+ * on the title).  It starts after ATTRACT_IDLE frames of an untouched title and stops at ATTRACT_LEN. */
 #define ATTRACT_IDLE 600
 #define ATTRACT_LEN 5400
+static int attract_seq, attract_char0, attract_char_saved;
 static void attract_start(void) {
-    load_stage(0); reset_level(); load_character_anim(character);
-    state = ST_RUN; timer = 0; attract = 1; attract_t = 0;
+    int pick = 0, chw = character, nd = 0, nu = 0, k;
+    for (int i = 0; i < NSTAGE; i++) if (STAGES[i].demo) nd++;
+    if (nd > 0) { k = attract_seq % nd; for (int i = 0; i < NSTAGE; i++) if (STAGES[i].demo) { if (k == 0) { pick = i; break; } k--; } }
+    for (int i = 0; i < NCHAR; i++) if (unlocked[i]) nu++;
+    if (nu > 0) { k = attract_seq % nu; for (int i = 0; i < NCHAR; i++) if (unlocked[i]) { if (k == 0) { chw = i; break; } k--; } }
+    if (!attract_char_saved) { attract_char0 = character; attract_char_saved = 1; }
+    character = chw;
+    load_stage(pick); reset_level(); load_character_anim(character);
+    state = ST_RUN; timer = 0; attract = 1; attract_t = 0; attract_seq++;
 }
-static void attract_stop(void) { attract = 0; reset_level(); state = ST_TITLE; timer = 0; }
+static void attract_stop(void) {
+    attract = 0;
+    if (attract_char_saved) { character = attract_char0; attract_char_saved = 0; }
+    reset_level(); load_character_anim(character); state = ST_TITLE; timer = 0;
+}
 static void attract_tick(void) {
     if (!attract) return;
     if (pad_real) {
-        attract = 0; reset_level(); state = ST_TITLE; timer = 0;
+        attract_stop();
         btn = pad_real; btn_prev = pad_real; se_play(SE_BACK);
         return;
     }
     attract_t++;
     if (state == ST_RESULT || state == ST_FAIL || state == ST_PAUSE || attract_t > ATTRACT_LEN) { attract_stop(); return; }
     btn = (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) ? (lay_mode == 2 ? PAD_CIRCLE : lay_mode == 3 ? PAD_SQUARE : lay_mode == 4 ? PAD_TRIANGLE : PAD_CROSS) : 0;
+    if (state == ST_RUN) {                       /* keep to lane 0, steering round the reset tiles near it */
+        int ps = cur_s(PS), tgt = 0;
+        for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == route && tiles[i].kind == TK_RESET) {
+            int ds = sdiff_r(route, tiles[i].s, ps);
+            if (ds > -60 && ds < 420 && tiles[i].lat > -230 && tiles[i].lat < 230) tgt = tiles[i].lat >= 0 ? -150 : 150;
+        }
+        if (plat < tgt - 6) btn |= PAD_RIGHT; else if (plat > tgt + 6) btn |= PAD_LEFT;
+    }
     btn_prev = btn;
 }
 
@@ -2803,21 +2831,23 @@ static void game_frame(void) {
         }
         break;
     case ST_ENDING:
-        /* the films ENDING.STR -> TAGn.STR (the played character's tag) -> STAFF.STR; skipping the ending
-         * film goes straight to the staff roll.  If ENDING.STR or STAFF.STR is not on the disc, the
-         * in-engine ending and staff roll below play instead. */
-        if (timer == 1 && movie_has("ENDING.STR") && movie_has("STAFF.STR")) {
-            static const char *const TAGF[NCHAR] = {"TAG0.STR", "TAG1.STR", "TAG2.STR", "TAG3.STR", "TAG4.STR", "TAG5.STR"};
+        /* the played character's own ending film then the staff roll: ENDINGn.STR (n = 0 Mr. Domino, 1 Miss
+         * Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM) -> STAFF.STR; skipping the ending film goes straight
+         * to the staff roll.  If ENDINGn.STR or STAFF.STR is not on the disc, the in-engine ending and staff
+         * roll below play instead. */
+        if (timer == 1) {
+            static const char *const ENDF[NCHAR] = {"ENDING0.STR", "ENDING1.STR", "ENDING2.STR", "ENDING3.STR", "ENDING4.STR", "ENDING5.STR"};
             int w = (character >= 0 && character < NCHAR) ? character : 0, r;
-            bgm_hold();
-            r = movie_play("ENDING.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf);
-            if (r == 0) movie_play(TAGF[w], movie_skip_now, stagebuf, (int)sizeof stagebuf);
-            if (r >= 0) {
-                movie_play("STAFF.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf);
-                total = 0; reset_level(); state = ST_TITLE; timer = 0;
-                break;
+            if (movie_has(ENDF[w]) && movie_has("STAFF.STR")) {
+                bgm_hold();
+                r = movie_play(ENDF[w], movie_skip_now, stagebuf, (int)sizeof stagebuf);
+                if (r >= 0) {
+                    movie_play("STAFF.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf);
+                    total = 0; reset_level(); state = ST_TITLE; timer = 0;
+                    break;
+                }
+                timer = 2;                                 /* film failed to start: play the in-engine ending */
             }
-            timer = 2;                                     /* film failed to start: play the in-engine ending */
         }
         if (timer > 30 && (PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE))) {
             se_play(SE_OK);
@@ -2915,10 +2945,11 @@ static void game_frame(void) {
         break;
     case ST_CARD:
         if (uiexit) { state = ST_SPEED; timer = 0; se_play(SE_BACK); }
-        else if (confirm) { se_play(SE_GO); reset_level(); state = ST_RUN; timer = 0; }   /* the run starts at once, as in the original */
+        else if (confirm) { se_play(SE_READY); reset_level(); state = ST_RUN; timer = 0; }   /* the run starts at once: READY, then GO!! */
         break;
     case ST_RUN:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; se_play(SE_OK); break; }
+        if (timer == 50 && !attract) se_play(SE_GO);           /* GO!! when the READY beat ends */
         update_run();
         break;
     case ST_CHAIN:
@@ -2959,7 +2990,7 @@ static void game_frame(void) {
         grand = total + score;                 /* last game's running total, for the ranking screen */
         if (timer > 60 && confirm) {
             se_play(SE_OK);
-            if (name_new) { name_new = 0; name_i = 0; state = ST_NAME; timer = 0; break; }   /* new best: NAME ENTRY! first */
+            if (name_new) { name_new = 0; name_i = 0; state = ST_NAME; timer = 0; se_play(SE_NAME); break; }   /* new best: NAME ENTRY! first */
             result_advance();                  /* next stage card, or the ending after the last stage (bonus first if open) */
         }
         break;

@@ -141,14 +141,13 @@
 			     TAG0..TAG5 (Mr., Miss, Bruce, Pierre, DAM?0, Aidom) -> STAFF after the last stage; src/movie.c plays them -->
 			<dir name="MOV">
 				<file name="OPENING.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/OPENING.STR" />
-				<file name="ENDING.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING.STR" />
+				<file name="ENDING0.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING0.STR" />
+				<file name="ENDING1.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING1.STR" />
+				<file name="ENDING2.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING2.STR" />
+				<file name="ENDING3.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING3.STR" />
+				<file name="ENDING4.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING4.STR" />
+				<file name="ENDING5.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING5.STR" />
 				<file name="STAFF.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/STAFF.STR" />
-				<file name="TAG0.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG0.STR" />
-				<file name="TAG1.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG1.STR" />
-				<file name="TAG2.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG2.STR" />
-				<file name="TAG3.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG3.STR" />
-				<file name="TAG4.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG4.STR" />
-				<file name="TAG5.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/TAG5.STR" />
 			</dir>
 			<!-- the owner's music: CD-DA audio tracks 2..8, listed at the end of this file -->			<!--
 				This file is only required if you are using dynamic linking

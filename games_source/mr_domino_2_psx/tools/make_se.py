@@ -36,7 +36,11 @@ SE_LIST += [
     ('SE_COUNT', [35]),     # 3-2-1 tick
     ('SE_BUMP',  [11]),     # the first domino is bumped, chain starts (chord)
     ('SE_ARM',   [37]),     # a domino lands on a trick pad
-    ('SE_GO',    [9]),      # the run starts
+    ('SE_GO',    [9]),      # GO!! (the READY beat ends and the run starts)
+    ('SE_READY', [5]),      # READY at the run start (stage card confirmed)
+    ('SE_HURRY', [14]),     # HURRY UP warning when the day runs low
+    ('SE_RANK',  [34]),     # a new best rank on the results screen
+    ('SE_NAME',  [39]),     # NAME ENTRY! opens
 ]
 
 

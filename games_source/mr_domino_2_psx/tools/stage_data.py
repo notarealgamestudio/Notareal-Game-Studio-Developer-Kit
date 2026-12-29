@@ -266,6 +266,8 @@ def load(path):
         fail("id must be a positive integer")
     if st["track"] != "T%d" % st["id"]:
         fail('track must be "T%d" to match the stage id' % st["id"])
+    if "demo" in st and not isinstance(st["demo"], bool):
+        fail("demo must be true (this stage plays in the title attract demo) or false")
     text("title", st["title"], 28)
     text("sub", st["sub"], 40)
     if not isinstance(st["blurb"], list) or len(st["blurb"]) != 2:
@@ -461,9 +463,9 @@ def emit(stages):
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
         lane = st["loop"].get("lane", 380)
-        A("      ST%dP0_GAD, ST%dP0_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, ST%d_PARTS, %d }," % (
+        A("      ST%dP0_GAD, ST%dP0_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, ST%d_PARTS, %d, %d }," % (
             n, n, len(p0["_tricks"]), len(p0["_tiles"]), p0["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"],
-            ("ST%d_SCEN" % n) if sc else "0", len(sc), lane, n, len(st["_parts"])))
+            ("ST%d_SCEN" % n) if sc else "0", len(sc), lane, n, len(st["_parts"]), 0 if st.get("demo", True) is False else 1))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"

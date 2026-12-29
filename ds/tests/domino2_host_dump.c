@@ -616,8 +616,8 @@ int main(int argc, char **argv) {
         }
         chk(STAGES[stage].ntile == 8 && nr == 3 && nrs == 2 && na == 1 && nd == 1 && nh == 1,
             "the library holds the planned 8 tiles: 3 recover, 2 reset, 1 accel, 1 decel, 1 hint");
-        chk(hb == 1 && STAGES[stage].parts[0].nbr == 1 && STAGES[stage].parts[0].br[0].ntile == 1,
-            "the library hint tile sits on the centre-stack detour branch");
+        chk(hb == 1 && STAGES[stage].parts[0].nbr == 2 && STAGES[stage].parts[0].br[0].ntile == 1,
+            "the library hint tile sits on the centre-stack detour branch, with a plain side lane as the second route");
     }
 
     /* ---- 12. a domino laid on a trick switch arms it; the falling chain presses it and it fires ---- */
@@ -730,9 +730,13 @@ int main(int argc, char **argv) {
     {
         int f;
         const part_t *p1 = &STAGES[0].parts[0], *p2 = &STAGES[1].parts[0], *p5 = &STAGES[4].parts[0], *p6 = &STAGES[5].parts[0];
-        chk(p1->nbr == 1 && p2->nbr == 1 && p5->nbr == 1 && p6->nbr == 1 && STAGES[2].parts[0].nbr == 0
-            && STAGES[3].parts[0].nbr == 0 && STAGES[6].parts[0].nbr == 0,
-            "four new stages carry one alternate route: library, toy store, boardwalk, station");
+        chk(p1->nbr == 2 && p2->nbr == 2 && p5->nbr == 2 && p6->nbr == 2 && STAGES[2].parts[0].nbr == 1
+            && STAGES[3].parts[0].nbr == 1 && STAGES[6].parts[0].nbr == 1 && STAGES[6].parts[1].nbr == 1
+            && STAGES[6].parts[2].nbr == 1 && STAGES[7].parts[0].nbr == 1,
+            "every stage carries alternate routes: two each on the Quick Mart, toy store, boardwalk and station, one each on the diner, arcade and BATTLEFIELD, and one on each toy factory part");
+        chk(p1->br[1].ngad == 0 && p1->br[1].ntile == 0 && p1->br[1].len > 1000 && p2->br[1].ngad == 0
+            && p2->br[1].ntile == 0 && p5->br[1].ngad == 0 && p6->br[1].ngad == 0,
+            "the extra side lanes are optional routes with no switches or tiles of their own");
         chk(p1->br[0].len > 1000 && p1->br[0].ntile == 1 && p2->br[0].ngad == 1 && p2->br[0].len > 1000
             && p5->br[0].len > 1000 && p6->br[0].len > 1000,
             "each branch has its own track, fork/join and the planned switches or hint tile");
@@ -932,7 +936,7 @@ int main(int argc, char **argv) {
     {
         int k0;
         chk(se_ready && host_spu_write_n == SE_BANK_LEN, "the sound-effect bank is uploaded to SPU RAM at boot");
-        chk(SE_NSONG == 27 && SE_NEV > 100 && SE_NSMP > 0, "the sound-effect tables hold the 27 original SE sequences");
+        chk(SE_NSONG == 31 && SE_NEV > 100 && SE_NSMP > 0, "the sound-effect tables hold the 27 original SE sequences plus the READY, HURRY UP, RANK and NAME ENTRY cues");
         to_title();
         k0 = host_spu_keyon_n;
         press(PAD_START);
@@ -954,7 +958,22 @@ int main(int argc, char **argv) {
         chk(se_song == SE_CLEAR, "the stage clear jingle is playing on the results screen");
         k0 = host_spu_keyon_n;
         begin(0, 0);
-        chk(host_spu_keyon_n > k0 && se_song == SE_GO, "the stage card's go sound keys a voice");
+        chk(host_spu_keyon_n > k0 && se_song == SE_READY, "confirming the stage card plays the READY cue and keys a voice");
+        k0 = host_spu_keyon_n;
+        step(0, 60);
+        chk(host_spu_keyon_n > k0, "the GO cue keys a voice when the READY beat ends");
+        /* HURRY UP cue: once, when the day runs low */
+        warp_stage(0); stam = HURRY_UP + 3; k0 = host_spu_keyon_n;
+        step(0, 10);
+        chk(hurry_done && se_song == SE_HURRY && host_spu_keyon_n > k0, "the HURRY UP cue plays once when the day runs low");
+        se_song = -1; step(0, 10);
+        chk(se_song < 0, "HURRY UP does not start again in the same run");
+        /* a new best rank gets its own jingle, and NAME ENTRY! opens with its own jingle */
+        best_rank[0] = 0; stage_best[0] = 0; begin(0, 0); bot_play(20000);
+        chk(state == ST_RESULT && name_new && se_song == SE_RANK, "a new best rank on the results plays the rank jingle");
+        step(0, 70); press(PAD_START);
+        chk(state == ST_NAME && se_song == SE_NAME, "NAME ENTRY! opens with its own jingle");
+        to_title();
     }
 
     /* ---- 17. new stage trick counts, names and the planned rank ladder ---- */
@@ -1233,10 +1252,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {67, 56, 68, 32, 60, 77, 18, 39};   /* tools/gen_stage_art.py SCEN_CFG, one prop set per stage (denser art pass) */
+        static const int NSC[8] = {53, 41, 48, 23, 48, 66, 12, 26};   /* tools/gen_stage_art.py SCEN_CFG after the route variety pass (chicanes and side lanes take room) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own scenery props (67, 56, 68, 32, 60, 77, 18, and the BATTLEFIELD's 39)");
+        chk(ok, "each new stage carries its own scenery props (53, 41, 48, 23, 48, 66, 12, and the BATTLEFIELD's 26)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
@@ -1251,7 +1270,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 67, "the Quick Mart run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 53, "the Quick Mart run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
@@ -1379,8 +1398,12 @@ int main(int argc, char **argv) {
         to_title();
     }
 
-    /* ---- 27. title attract demo ---- */
+    /* ---- 27. title attract demo: real run, rotating demo stages and unlocked characters ---- */
     {
+        chk(STAGES[7].demo == 0 && STAGES[0].demo && STAGES[1].demo && STAGES[2].demo && STAGES[3].demo
+            && STAGES[4].demo && STAGES[5].demo && STAGES[6].demo,
+            "stages 1-7 are in the title demo rotation; the hidden BATTLEFIELD is not");
+        attract_seq = 0;
         to_title();
         step(0, ATTRACT_IDLE - 5);
         chk(!attract && state == ST_TITLE, "the title stays on the title until its idle time is up");
@@ -1394,6 +1417,28 @@ int main(int argc, char **argv) {
         chk(bgm_cur == BGM_TITLE && host_cd_track == 8, "the title song comes back after the demo");
         attract = 1; attract_t = ATTRACT_LEN + 1; state = ST_RUN; timer = 0; step(0, 1);
         chk(!attract && state == ST_TITLE, "the attract demo returns to the title when its time is up");
+        {
+            int nd = 0, nu = 0, want_s = 0, want_c = 0, k, c0 = character;
+            for (int i = 0; i < NSTAGE; i++) if (STAGES[i].demo) nd++;
+            for (int i = 0; i < NCHAR; i++) if (unlocked[i]) nu++;
+            k = 1 % nd; for (int i = 0; i < NSTAGE; i++) if (STAGES[i].demo) { if (k == 0) { want_s = i; break; } k--; }
+            k = 1 % nu; for (int i = 0; i < NCHAR; i++) if (unlocked[i]) { if (k == 0) { want_c = i; break; } k--; }
+            attract_seq = 1; to_title(); step(0, ATTRACT_IDLE + 12);
+            chk(attract && stage == want_s && stage != 0 && character == want_c && STAGES[stage].demo,
+                "the next attract demo rotates to the next demo stage and the next unlocked character");
+            press(PAD_START);
+            chk(!attract && state == ST_TITLE && character == c0, "leaving the demo restores the player's chosen character");
+        }
+        {   /* the demo keeps to lane 0 and steers round a reset tile near it */
+            int ti = -1; load_stage(0); reset_level(); state = ST_RUN; timer = 0; attract = 1; attract_t = 0;
+            for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == 0 && tiles[i].kind == TK_RESET && tiles[i].lat > -230 && tiles[i].lat < 230) { ti = i; break; }
+            chk(ti >= 0, "stage 1 has a reset tile near lane 0 for the demo to steer round");
+            if (ti >= 0) {
+                ps16 = (tiles[ti].s - 120) * 16; plat = 0; pad_real = 0; btn = 0; attract_tick();
+                chk(btn & (tiles[ti].lat >= 0 ? PAD_LEFT : PAD_RIGHT), "the attract demo steers round a reset tile near lane 0");
+            }
+            attract = 0; attract_char_saved = 0; to_title();
+        }
         to_title();
     }
 
@@ -1409,6 +1454,7 @@ int main(int argc, char **argv) {
         chk(state == ST_RESULT && name_new, "a new best score arms NAME ENTRY! on the results");
         step(0, 70); press(PAD_START);
         chk(state == ST_NAME && name_i == 0, "START on a new best opens NAME ENTRY with the first slot picked");
+        chk(se_song == SE_NAME, "NAME ENTRY! plays its own jingle when it opens");
         chk(player_name[0] == 'Y' && player_name[1] == 'O' && player_name[2] == 'U', "the name starts on the default YOU");
         press(PAD_RIGHT);
         chk(player_name[0] == 'Z', "RIGHT goes to the next glyph");
@@ -1470,7 +1516,7 @@ int main(int argc, char **argv) {
         to_title();
     }
 
-    /* ---- 30. pre-rendered movies: OPENING.STR, ENDING.STR -> TAGn.STR -> STAFF.STR, and the in-engine fallback ---- */
+    /* ---- 30. pre-rendered movies: OPENING.STR, ENDINGn.STR -> STAFF.STR (one ending film per character), and the in-engine fallback ---- */
     {
         for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;
         host_movie_reset(1, 0);                        /* films present, play to their end */
@@ -1489,17 +1535,17 @@ int main(int argc, char **argv) {
 
         host_movie_reset(1, 0); character = 3;
         load_stage(NSTAGE - 2); reset_level(); state = ST_ENDING; timer = 0; total = 5000; score = 1234; step(0, 1);
-        chk(state == ST_TITLE && total == 0 && !strcmp(host_movie_log, "ENDING.STR;TAG3.STR;STAFF.STR;"),
-            "the ending plays ENDING.STR, the played character's tag (TAG3 for Pierre) and STAFF.STR, then returns to the title");
+        chk(state == ST_TITLE && total == 0 && !strcmp(host_movie_log, "ENDING3.STR;STAFF.STR;"),
+            "the ending plays the played character's own film (ENDING3.STR for Pierre) and STAFF.STR, then returns to the title");
 
         host_movie_reset(1, 1);                        /* skipped ending film: straight to the staff roll */
         state = ST_ENDING; timer = 0; step(0, 1);
-        chk(state == ST_TITLE && !strcmp(host_movie_log, "ENDING.STR;STAFF.STR;"), "skipping the ending film goes straight to the staff roll film");
+        chk(state == ST_TITLE && !strcmp(host_movie_log, "ENDING3.STR;STAFF.STR;"), "skipping the ending film goes straight to the staff roll film");
 
         for (int w = 0; w < NCHAR; w++) {
             char want[64]; host_movie_reset(1, 0); character = w; state = ST_ENDING; timer = 0; step(0, 1);
-            sprintf(want, "ENDING.STR;TAG%d.STR;STAFF.STR;", w);
-            chk(state == ST_TITLE && !strcmp(host_movie_log, want), "each of the six characters gets his or her own tag film");
+            sprintf(want, "ENDING%d.STR;STAFF.STR;", w);
+            chk(state == ST_TITLE && !strcmp(host_movie_log, want), "each of the six characters gets his or her own ending film (ENDING0..ENDING5)");
         }
 
         host_movie_reset(0, 0); character = 0; state = ST_ENDING; timer = 0; step(0, 5);

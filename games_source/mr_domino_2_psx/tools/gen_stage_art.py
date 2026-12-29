@@ -2247,8 +2247,8 @@ def rename_stage1(doc):
     doc["blurb"] = list(STAGE1["blurb"])
     for t, nm in zip(doc.get("tricks", []), STAGE1["tricks"]):
         t["name"] = nm
-    for b in doc.get("branches", []):
-        b["name"] = STAGE1["branch"]
+    if doc.get("branches"):
+        doc["branches"][0]["name"] = STAGE1["branch"]      # the original stockroom detour keeps its name
     for r, nm in zip(doc.get("rivals", []), STAGE1["rivals"]):
         r["name"] = nm
 

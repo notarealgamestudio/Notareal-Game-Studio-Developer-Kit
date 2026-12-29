@@ -21,7 +21,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music is in the build: the owner's seven songs as CD-DA audio tracks (one song per stage for stages 1-6, and "12 - C4" for the last stage, the opening, title, menu, ending and the hidden BATTLEFIELD). The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` for the opening, `ENDING.STR` for the ending, one tag film per character (`TAG0..TAG5.STR`) and `STAFF.STR` for the staff roll; the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
+Music is in the build: the owner's seven songs as CD-DA audio tracks (one song per stage for stages 1-6, and "12 - C4" for the last stage, the opening, title, menu, ending and the hidden BATTLEFIELD). The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` (600 frames, 40 s, a 3D opening), one 3D ending film per character `ENDING0.STR`..`ENDING5.STR` (270 frames, 18 s each; 0 Mr. Domino, 1 Miss Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM; six different scenes) and `STAFF.STR` (1050 frames, 70 s, a 3D staff roll); the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -29,11 +29,14 @@ improvement roadmap is in [`docs/MR_DOMINO_2_SEQUEL_PLAN.md`](../../docs/MR_DOMI
 what is built and what is still open).
 
 - Title attract demo (`attract_tick`, `attract`): after 600 frames (10 s) of an untouched title the game plays a
-  real Quick Mart run by itself: `load_stage(0)`, countdown, then the lay button (the BUTTON ASSIGN choice, CROSS
-  by default) is held from the GO, so the line lays along the lane, the trick gadgets fire (BARCODE SCAN, CART RUN,
-  ... combo chain) and `STAGE CLEAR!` ends it; the game then goes back to the title (stage best, ranks and unlocks
-  are not touched by the demo). Any pad button returns to the title at once and does not count as a title press;
-  the demo stops at 5400 frames if it has not ended. Stage 1's song plays during the demo.
+  real run by itself. Each demo rotates to the next demo stage (the stage JSON `"demo"` flag: stages 1-7 are in
+  the rotation, the hidden BATTLEFIELD is not) and to the next unlocked character (in order; the player's own
+  chosen character is saved and put back when the demo ends). The demo keeps to lane 0 and steers round the
+  reset tiles near it; the lay button (the BUTTON ASSIGN choice, CROSS by default) is held from the GO, so the
+  line lays along the lane, the trick gadgets fire and `STAGE CLEAR!` ends it; the game then goes back to the
+  title (stage best, ranks and unlocks are not touched by the demo). Any pad button returns to the title at once
+  and does not count as a title press; the demo stops at 5400 frames if it has not ended. The demo stage's song
+  plays during the demo. The first demo is the Quick Mart with Mr. Domino, as before.
 - Splash: NOTAREAL logo, about 100 frames, skippable with START / CROSS / SELECT.
 - Title screen: our own drawn 320x240 15-bit picture (`tools/make_title.py` -> `build_assets_local/titlebg.bin`,
   font `tools/fonts/Fredoka.ttf`, SIL Open Font License; `EXE_ASSETS titlebg`).  `ST_TITLE` loads it into both
@@ -43,7 +46,7 @@ what is built and what is still open).
   the yellow subtitle `BACK FROM THE BONEYARD`, the red `PRESS ANY BUTTON!!`, a torn paper cut-out top right with
   `NO ONE CAN STOP / MR. DOMINO / !!!!!!`, the 2D white Mr. Domino mascot bottom right (eyes, smile, divider,
   2-3 pips, arms and legs) and the two copyright lines.  The game only draws the changed `BEST n` line on top.
-- Title `PRESS ANY BUTTON!!`, then the opening film `MOV/OPENING.STR` once a boot (390 frames, 26 s, MDEC video
+- Title `PRESS ANY BUTTON!!`, then the opening film `MOV/OPENING.STR` once a boot (600 frames, 40 s, 3D MDEC video
   + XA audio cut from "12 - C4", skippable with START or any face button; if the film is missing or fails to
   start the in-engine opening below plays instead).  `src/movie.c` uploads the MDEC's two tables itself
   (`mv_mdec_setup`: the IDCT matrix, then the quantisation tables, each with a DMA wait between the two commands)
@@ -127,11 +130,11 @@ what is built and what is still open).
   `world_to_screen()` and clamped to the screen) instead of a text banner. The chase camera pulls in from 680 to 320
   units when a scenery prop is within 300 units of the player (`chase_back()`), so props do not block the view of Dom.
 - Ending and staff roll (`src/movie.c`, `ST_ENDING`): START on the last stage's STAGE CLEAR screen plays
-  `MOV/ENDING.STR` (240 frames, 16 s), then the played character's own tag film `MOV/TAGn.STR` (60 frames, 4 s;
-  TAG0..TAG5 = Mr., Miss, Bruce, Pierre, D-M-?0, AIDOM), then `MOV/STAFF.STR` (430 frames, 28.7 s), then back to
-  the title; all three have XA audio cut from "12 - C4". START or a face button skips a film (after a 20-frame
-  guard): skipping ENDING skips the tag and goes straight to STAFF, skipping STAFF goes to the title. The
-  in-engine finale (`ending_render`) stays as the fallback when ENDING or STAFF is missing: the mother domino falls in the dark factory and the hero walks out (170
+  the played character's own ending film `MOV/ENDINGn.STR` (270 frames, 18 s; ENDING0..ENDING5 = Mr., Miss, Bruce,
+  Pierre, D-M-?0, AIDOM; six different 3D scenes with XA audio), then `MOV/STAFF.STR` (1050 frames, 70 s, 3D staff
+  roll with XA audio), then back to the title. START or a face button skips a film (after a 20-frame guard):
+  skipping the ending goes straight to STAFF, skipping STAFF goes to the title. The
+  in-engine finale (`ending_render`) stays as the fallback when `ENDINGn.STR` or `STAFF.STR` is missing: the mother domino falls in the dark factory and the hero walks out (170
   frames, `THE MOTHER DOMINO FALLS! / THE CHAIN RUNS THROUGH ALL SEVEN STAGES!`), then the played character's own
   tag over his or her colour with `CONGRATULATIONS!` / `THE END` and name / tagline (250 frames), then a credit
   crawl under the stars (`STAFF[]`, 27 lines, 848 frames). START skips (once to the staff roll, once more to the
@@ -159,6 +162,10 @@ what is built and what is still open).
   under the first lamp (fills and changes colour as the dominoes fall in one run); the pink score with the small
   word `points` top right; the domino piece counter (domino tile, triangle, pieces left) bottom right. `READY`
   flashes at the start of a run and `HURRY UP` when about 1000 frames (17 s) are left (measured on the original).
+  Audio cues from the original's unused STAGE04 SE songs: `SE_READY` on the stage card confirm, `SE_GO` with `GO!!`
+  when the READY beat ends (timer 50), `SE_HURRY` once per run when the day drops under 1000 frames, `SE_RANK`
+  on the results only when a new best rank beats the old one (else `SE_CLEAR`), and `SE_NAME` when NAME ENTRY!
+  opens.
   The day is 6000 frames at SLOW and 3900 at FAST (the original's FAST day is about 65% of the SLOW day). No message banners in play, in trick cutscenes
   or on tiles.
 - Characters: Mr. Domino and Miss Domino 100% speed; Bruce +8% speed; Pierre -15% speed and faster breath drain;
@@ -202,11 +209,18 @@ what is built and what is still open).
 - The stages in this mirror now carry their own generated art sets (`tools/gen_stage_art.py`): stage 1
   FLR1/PRP1/S10-12/PAL1, stages 2-3 the same names with their number, stages 4-5 `STG4`/`STG5`, stage 6
   `STG6/FLR6,PRP6,S60-63,...`, stage 7 `STG6/FLR7,PRP7,S70-73,S7Y,PAL7`, stage 8 `STG8/FLR8,PRP8,S80-83,S8Y,PAL8`.
-  New loops: Quick Mart 16288 + Stockroom
-  Detour 4992; Toy Store 16512 + Shelf Climb 3776; Diner Kitchen 19104; Video Arcade 18528; Beach Boardwalk 20064
-  + Sand Ramp 5728; Train Station 21440 + Footbridge 4640; Domino Factory parts 7104, 7200, 6816; BATTLEFIELD
-  7872. Scenery is placed beside each loop at least 450 units from every route on flat y=0 (50, 41, 54, 26, 51,
-  54, 16, 35 props). Stage 8 is the owner's hidden bonus level after his "Battle for Rhodesia" RTS idea (bushveld
+  Loops after the route variety pass (step 7 of the look-and-feel plan, `tools/gen_routes.py`): Quick Mart 17152 +
+  Stockroom Detour 4992 + Produce Aisle 5216; Toy Store 17824 + Shelf Climb 3776 + Block Corner 4544; Diner
+  Kitchen 20416 + Pantry Pass 5568; Video Arcade 19328 + Token Run 3488; Beach Boardwalk 20736 + Sand Ramp 4736 +
+  Pier Path 5696; Train Station 22784 + Footbridge 4640 + Sleeper Walk 6496; Domino Factory parts 7360, 7456,
+  7104 (side lanes Belt Bypass 1504, Kiln Side 1664, Stage Side 1504); BATTLEFIELD 8192 + Dune Trail 2432.
+  Every part has 2-3 inward chicanes, one raised section with a ramp up and down (141-240 units; flat at the
+  start line, at every branch fork/join and at the trick pads; the main loop is drawn as a raised ribbon) and
+  at least one optional side branch with no switches or tiles of its own (stages 1, 2, 5, 6 have two). Tricks,
+  tiles and the intruder keep their s positions and fit the longer loops; `python3 tools/gen_routes.py --check`
+  verifies the variety rules. The floor slabs and rooms are rebuilt for the new loops (94-232 KB, inside the
+  288 KB buffer); scenery is placed beside each loop at least 450 units from every route on flat y=0 (53, 41,
+  48, 23, 48, 66, 12, 26 props). Stage JSON `"demo"` flags and the routes are editable in the stage editor. Stage 8 is the owner's hidden bonus level after his "Battle for Rhodesia" RTS idea (bushveld
   firebase ring, gold mine, huts, convoy truck); the Rhodesia project itself is not in this repository, so the
   battle art is a new bushveld theme here. The old six-stage overlay text below describes the original-asset source
   data kept in the tools and history. Courses, switch positions and intruder positions are still ours, apart from
@@ -261,20 +275,23 @@ what is built and what is still open).
   INDEX 00 line, so each song starts on its first sample with no silence, and repeats with no gap. The SOUND
   MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc
   data read (the drive can not play CD-DA and read data at once) and the song restarts after the load. The old
-  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. The nine films are in `MOV/` on the
-  disc (see the opening and ending bullets above).
+  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. The eight films are in `MOV/` on the
+  disc: `OPENING.STR`, `ENDING0.STR`..`ENDING5.STR` and `STAFF.STR` (see the opening and ending bullets above).
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
-rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
-243,563,712 B, 103,556 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
-0.24 (rebuilt 29 December 2026 with whole-lap domino stocks on every stage, the original's buttons, speed-scoring rule,
-pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, the number
-pips riding the animated back, Bruce's horn tips tapered to points, the alternate routes rejoining before the start
-line and the position-based second-lap bump, md5 `8d81bb8bfae90316476677e5b248be1e`);
-it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
+rebuilt on 29 December 2026 from the eight stages, the eight films, the drawn title picture and the seven CD-DA
+songs (`build/mr_domino_2.bin` in `downloads/private_real_build/` 287,995,344 B, 122,447 sectors) with PSn00bSDK
+0.24, including look-and-feel steps 1-7: whole-lap domino stocks, the original's buttons, speed-scoring rule,
+pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and chrome back, the pips
+riding the animated back, Bruce's horn tips tapered to points, the alternate routes rejoining before the start
+line and the per-route bump, the six 3D endings and the 3D opening and staff roll, the rotating attract demo,
+the READY/GO/HURRY UP/RANK/NAME audio cues and the route variety pass (chicanes, raised sections, side lanes),
+md5 `1ebf04d44571ff06ef8b9f245e2d606d`);
+it has no debug keys and boots in pcsx_rearmed to the NOTAREAL title and the attract demo (pcsx_rearmed cannot
+display MDEC video, so the films were checked by decoding them with ffmpeg instead).
 
 ## Creating your own stage (no-code editor)
 
@@ -302,10 +319,11 @@ verifies the editor's bundled stage data; `python3 tools/make_editor_data.py` re
 ## Building
 
 Needs PSn00bSDK 0.24 (the prebuilt Linux zip, which carries the mips toolchain and mkpsxiso) plus `cmake`,
-`ninja`, Python 3 with Pillow (for the splash) and the original disc extracted to a folder. The nine films are
-made by `tools/make_movies.py` into `build_assets_local/mov/` (needs Pillow, `ffmpeg` and `psxavenc`:
-`PSXAVENC=/path/to/psxavenc PSXAVENC_LIB=/path/to/ffmpeg/lib python3 tools/make_movies.py`); the CMake configure
-stops with an error if any of the nine `.STR` files is missing.
+`ninja`, Python 3 with Pillow (for the splash) and the original disc extracted to a folder. The eight films are
+made by `tools/make_movies.py` (scenes drawn by `tools/render_movies.py`, a pure-Python 3D renderer that
+loads the real hero meshes from the local asset builds) into `build_assets_local/mov/` (needs Pillow, `ffmpeg`
+and `psxavenc`: `PSXAVENC=/path/to/psxavenc PSXAVENC_LIB=/path/to/ffmpeg/lib python3 tools/make_movies.py`);
+the CMake configure stops with an error if any of the eight `.STR` files is missing.
 
 ```
 python3 tools/export_assets.py <extracted disc dir>   # real assets from the owner's disc (never committed); also
@@ -318,6 +336,7 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
+Twenty-second build (29 December 2026, look-and-feel steps 5-7: 3D films, attract rotation and audio cues, route variety): **Step 5 (films):** new `tools/render_movies.py` (pure-Python 3D software renderer that draws the real character meshes and stage props from the local asset builds) and a rewritten `tools/make_movies.py` render and encode `OPENING.STR` (600 f, 40 s), six different character endings `ENDING0.STR`..`ENDING5.STR` (270 f, 18 s each; Mr. Domino, Miss Domino, Bruce, Pierre, D-M-?0, AIDOM) and `STAFF.STR` (1050 f, 70 s), each with XA audio; `ENDING.STR` and `TAG0..TAG5.STR` are gone. `CMakeLists.txt` and `iso.xml` list the new movie names; `ST_ENDING` plays `ENDING<character>.STR` then `STAFF.STR` (skipping the ending goes to STAFF; in-engine fallback when either file is missing). **Step 6:** stage JSON gains a `"demo"` boolean (stages 1-7 true, hidden BATTLEFIELD false; emitted as `stage_t.demo`, editable in the editor's stage meta); `attract_start`/`attract_tick` rotate the demo through the demo stages and the unlocked characters, keep lane 0 and steer round reset tiles near it, save and restore the player's character. New menus `SE_READY`/`SE_GO`/`SE_HURRY`/`SE_RANK`/`SE_NAME` come from the original's unused STAGE04 SET songs (`tools/make_se.py` now 31 sequences, 184 events, 32 samples; `src/se.h` and `build_assets_local/se_bank.bin` regenerated): READY on the stage card confirm, GO with `GO!!` at timer 50, HURRY UP once per run when the day runs low, RANK only for a new best rank (else CLEAR) and NAME on NAME ENTRY!. **Step 7 (route variety):** new `tools/gen_routes.py` (with `--check`) rewrites every part from a fixed base design into editor JSON waypoint loops with 2-3 inward chicanes, one raised section (heights knots 141-240 units, flat at the start, branch fork/join and trick pads; raised ribbons drawn) and one extra optional side branch without switches or tiles; stages 1, 2, 5, 6 now have two branches, 3, 4, 8 one each, each factory part one (factory side lanes swing outside the corner to keep the inner machines). Tricks, tiles and the intruder keep their s positions; loops: 17152, 17824, 20416, 19328, 20736, 22784, 7360/7456/7104, 8192; floors 94-232 KB; scenery 53, 41, 48, 23, 48, 66, 12, 26. Regenerated `gen_stage_art.py` (also fixed stage 1's branch rename to keep the new side lane's name), `gen_camera.py`, `make_track.py`, `stage_data.py`, `make_editor_data.py`; all five `--check`s pass. Host tests 661 pass 0 fail, editor tests 113 pass 0 fail; disc rebuilt (287,995,344 B, md5 `1ebf04d44571ff06ef8b9f245e2d606d`), pcsx_rearmed boots through the new opening film timing to the title (shots 700/820). Not verified: film playback on real hardware or an MDEC-capable emulator (films decoded with ffmpeg and checked on contact sheets only), audio by ear, route play on the handheld, RG DS Plus.
 Twenty-first build (29 December 2026, no wall blocks Dom and alternate routes still bring him round to the first domino): the owner: "as I played through before on one of the older builds I noticed I got stuck on a wall, the game is called no one can stop Mr Domino, even if there's alternate routes like in tripping in the park nothing should be able to stop you or block you completely, only slow you down, and even an alternate route it circles back to the same track so you're always able to knock the blocks over on your second go around as long as you follow the same path". The movement code has no wall, prop or scenery collision to stick on (Dom is carried on the course rail): the intruder only reels and shoves (section 24) and a stall tile pauses 50 frames only. The real bug was in the four alternate routes: their fork/join points put the branch across the start line (stages 1, 2 and 6: the branch replaced the main arc that carried s=0; stage 5: the fork was at s=0 itself), so steering to the branch side and keeping to it looped the branch forever, skipped the first domino and never bumped the line; and the bump check used `PS >= dom[0].us + L` (a fixed main-loop length), so a shorter branch passed the first domino before the check could fire. Fix: reverse the branch point order in `stages/stage01.json`, `stage02.json` and `stage06.json` (right to left: STOCKROOM DETOUR forks at s=5056 joins s=13216, SHELF CLIMB 8256/10432, FOOTBRIDGE 10720/13920), move SAND RAMP's fork off the start line (points x -1700..1700, fork s=512 join s=3904) and retune the stage 2 and stage 5 height knots so the branches land back at y=0; regenerate `src/tracks.h`, `src/stages.h` and `editor/stages-data.js`. In `src/main.c` the bump now uses the first domino's own route and position (`route == dom[0].route`, `|sdiff_r(route, dom[0].s, ps)| <= BUMP_ALONG` 48, after `PS - dom[0].us >= L / 2`) and its lane (`BUMP_LAT` 160), so any branch length or path works. Host test section 32 (10 new checks: steering into the lane edge every frame never stops him; running into the intruder reels once and he still moves every frame; all four branches fork after s=0 and join after the fork; following each branch path every lap takes the branch once and bumps the first domino on the main loop before the fork comes round again). Checks: host harness ALL OK (626 PASS lines); `node ds/tests/test_domino2.js` 631 pass 0 fail; `node ds/tests/test_domino2_editor.js` 83 pass 0 fail; PSn00bSDK 0.24 clean build OK: `mr_domino_2.bin` 243,563,712 B (103,556 sectors), md5 `8d81bb8bfae90316476677e5b248be1e`, cue md5 `d77de8bd787beff877e140a4f479c94b`, zip md5 `87f9911a00c4e015df3a70c36966f1c6`, copied to `downloads/private_real_build/` (gitignored). Seen in pcsx_rearmed: the clean shipped image boots to the NOTAREAL logo (frame 60) and the title screen (frame 150); the branch laps and second-lap bump were checked on the host harness, not by hand in the emulator. Not seen: play on the RG DS Plus, stage 5 branch by eye, sound by ear.
 
 Twentieth build (29 December 2026, Bruce's horn tips are points): the owner: "why do bruces devil horns look so round

@@ -25,7 +25,7 @@ foreach(f t2_stage1 t3_stage2 t4_stage3 t5_stage4 t6_stage5 t7_stage6 t8_c4)
 endforeach()
 set(NR_PSX ${PROJECT_SOURCE_DIR}/../../psx)
 # pre-rendered movies: PSX .STR files made by tools/make_movies.py (MDEC video + CD-XA audio) in build_assets_local/mov
-set(MOV_NAMES OPENING ENDING STAFF TAG0 TAG1 TAG2 TAG3 TAG4 TAG5)
+set(MOV_NAMES OPENING ENDING0 ENDING1 ENDING2 ENDING3 ENDING4 ENDING5 STAFF)
 set(MOV_DEPS)
 foreach(f ${MOV_NAMES})
   if(NOT EXISTS ${A}/mov/${f}.STR)

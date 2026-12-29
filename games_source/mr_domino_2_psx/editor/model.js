@@ -195,7 +195,7 @@
         return {
             id, title: 'NEW STAGE', sub: 'YOUR OWN COURSE',
             blurb: ['PLACE TRICKS, TILES AND OBSTACLES ON THE COURSE.', 'RUN A FULL LAP AND BUMP THE FIRST DOMINO.'],
-            track: 'T' + id,
+            track: 'T' + id, demo: true,
             loop: M.emptyLoop(),
             assets: { floor: 'FLR1.BIN', props: 'PRP1.BIN', tex: ['S10.BIN', 'S11.BIN', 'S12.BIN'], y256: 'S1Y.BIN', y256_x: 320, char_x: 832, char_y: 0, char_tp: 13, pal: 'PAL1.BIN' },
             props: { domino: 11, pad: 5, side: 120, dom_dy: 0 },
@@ -436,6 +436,7 @@
         });
         if (!(Array.isArray(stage.ranks) && stage.ranks.length === N_RANKS && stage.ranks.every(v => M.isInt(v) && v > 0))) errors.push('ranks must be 8 positive integers');
         else if (stage.ranks.some((v, i) => i && stage.ranks[i - 1] >= v)) errors.push('ranks must rise from TOWN to UNIVERSE');
+        if ('demo' in stage && typeof stage.demo !== 'boolean') errors.push('demo must be true (plays in the title attract demo) or false');
         if (!(Array.isArray(stage.rivals) && stage.rivals.length === N_RIVALS)) errors.push('rivals must list exactly 10 entries');
         else {
             stage.rivals.forEach((r, i) => {

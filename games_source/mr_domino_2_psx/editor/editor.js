@@ -569,6 +569,7 @@
         const dStage = h('details', { class: 'panel' }, h('summary', null, '🎴 Stage card, numbers, ranks & assets'));
         const meta = h('div', { class: 'sub' });
         meta.append(ftext(st, 'title', 28, 'Title', live, true), ftext(st, 'sub', 40, 'Subtitle', live, true));
+        meta.append(fbool(st, 'demo', 'Title attract demo (plays by itself after the title is left idle)', live));
         if (Array.isArray(st.blurb)) { st.blurb.forEach((l, i) => { st.blurb[i] = String(l); meta.append(ftext(st.blurb, i, 50, 'Blurb ' + (i + 1), live, true)); }); }
         const idInp = h('input', { type: 'number', min: 1, max: 99, value: st.id, style: 'width:60px' });
         idInp.onfocus = remember; idInp.onchange = () => { st.id = clamp(int(idInp.value, st.id), 1, 99); st.track = 'T' + st.id; commitField(); refresh(); };

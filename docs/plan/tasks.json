@@ -4951,6 +4951,23 @@
       "depends": [
         "WP-7.207"
       ]
+    },
+    {
+      "id": "WP-7.209",
+      "area": "Battle for Rhodesia: audio, soldier motion and animated title/menus - traditional Rhodesian music (mbira, hosho, ngoma), ambience, real sound effects, marching/aiming/firing/falling soldiers, live title scene and menu motion",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "After WP-7.208 the owner asked to start on ranked items 1-3 (audio pass, soldier motion/poses at close range, animated title screen and menus) and to make all the music traditional Rhodesian music.",
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-29",
+      "notes": "Claimed. Build audio pack (traditional-style mbira/hosho/ngoma tracks + ambience + real SFX) in world3d, soldier arm/gun/pose/fall animation, and animated title scene/menus; verify in headless DeSmuME; refresh docs, tests, editor, launcher and zip.",
+      "done_when": "Traditional Rhodesian-style music tracks, wind ambience and sample-based gun/knife/reload/hit/radio effects play from the engine; near soldiers walk, aim, kick on firing, use per-type gun shapes and fall over; the title screen shows the live animated 3D scene with moving menus, deploy fade and animated medal panel; built, seen in headless DeSmuME and tested; docs, knowledge, editor/launcher and zip refreshed.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.208"
+      ]
     }
   ]
 }

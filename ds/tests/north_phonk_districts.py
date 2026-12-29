@@ -16,11 +16,12 @@ ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_me
 ROUTE = sys.argv[2] if len(sys.argv) > 2 else 'both'
 
 MB = 0x02FFF800
-S = dict(on=0x020cd8a8, pcur=0x020cd8ac, pstep=0x020cd8a0, want=0x0206f334, radio=0x020cd8a4,
-         wcur=0x020cd500, dd=0x020cd4fc,
-         st_district=0x021effcc, st_px=0x021effa0, st_pz=0x021eff9c, st_pyaw=0x0206f390,
-         prompt_exit=0x0206f320, prompt_door=0x0206f324, talk_npc=0x0206f328, ms_scene=0x021effb4)
-SONGS = 0x0206c24c
+S = dict(on=0x020d10c0, pcur=0x020d10c4, pstep=0x020d10b8, want=0x02072b38, radio=0x020d10bc,
+         wcur=0x020d0d14, dd=0x020d0d10,
+         st_district=0x021f37ec, st_px=0x021f37c0, st_pz=0x021f37bc, st_pyaw=0x02072b94,
+         prompt_exit=0x02072b24, prompt_door=0x02072b28, talk_npc=0x02072b2c, ms_scene=0x021f37d4)
+SONGS = 0x0206fa2c
+GF = 0x021ab078
 SIZEOF_SONG = 76
 TRACK_NAMES = ['NORTH MEMPHIS', 'SMOKEY CITY', 'FRAYSER', 'RALEIGH', 'HYDE PARK']
 CH_LABEL = [(0, 'kick'), (1, 'snare'), (2, 'clap'), (3, 'chat'), (4, 'ohat'), (5, 'cow stab'), (6, 'rim'),
@@ -139,7 +140,20 @@ class Run:
         return True
 
     def boot_world(self):
-        self.run(430)
+        # boot: NOTAREAL mark -> title screen (track 0) -> START -> opening film -> A skips it -> the block
+        for _ in range(1000):
+            if self.rl(S['on']) == 1 and self.track() == 0: break
+            self.run(1)
+        self.run(20)
+        self.tap(Keys.KEY_START, 3, 20)
+        for _ in range(120):
+            if self.track() == 1 and self.rl(S['wcur']) == 0: break
+            self.run(1)
+        self.tap(Keys.KEY_A, 3, 20)                 # skip the opening film
+        for _ in range(1500):
+            if self.story_open(): break
+            self.run(1)
+        self.run(20)
         for _ in range(6):
             if not self.story_open(): break
             self.tap(Keys.KEY_A, 3, 24)

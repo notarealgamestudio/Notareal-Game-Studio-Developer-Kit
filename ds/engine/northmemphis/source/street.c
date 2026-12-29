@@ -191,10 +191,10 @@ void street_init(void)
     for (int d = 0; d < N_DIST; d++) PK[d].district = (u8)d;
     st_apply_taken();
     /* four gang looks: original crews with their own colours, all built on the town body builder */
-    npc_look(&glook[0], 0, 3, HAIR_SHORT, 0, 1, 2, 4, 4, 4, 1.00f, 1.02f);   // Smoke City Crew: black on black
-    npc_look(&glook[1], 0, 5, HAIR_MULLET, 1, 0, 1, 0, 4, 5, 1.01f, 1.04f);  // Frayser Hounds: red top
-    npc_look(&glook[2], 0, 4, HAIR_SHORT, 2, 2, 0, 3, 2, 4, 0.99f, 1.00f);   // Raleigh Syndicate: green
-    npc_look(&glook[3], 0, 6, HAIR_BALD, 0, 3, 3, 6, 4, 0, 1.02f, 1.06f);     // Hyde Park Kings: gold
+    npc_look(&glook[0], 0, 7, HAIR_SHORT, 0, 1, 2, 4, 4, 4, 1.00f, 1.02f);   // Smoke City Crew: black on black
+    npc_look(&glook[1], 0, 6, HAIR_MULLET, 0, 1, 1, 0, 4, 5, 1.01f, 1.04f);  // Frayser Hounds: red top
+    npc_look(&glook[2], 0, 8, HAIR_SHORT, 0, 1, 0, 3, 2, 4, 0.99f, 1.00f);   // Raleigh Syndicate: green
+    npc_look(&glook[3], 0, 7, HAIR_BALD, 0, 1, 3, 6, 4, 0, 1.02f, 1.06f);     // Hyde Park Kings: gold
     shoot_cd = 0; regen_t = 0; regen_acc = 0;
 }
 
@@ -353,6 +353,28 @@ void street_block_info(const u8 in[STREET_SAVE_BYTES], int *chapter, int *done, 
     if (done) *done = dn;
     if (tapes) *tapes = tp;
     if (district) *district = d;
+}
+
+/* A crew rolls up on the player once a chapter is under way: up to three living members of the block's crew
+ * are moved onto the road around the player and their corner becomes that spot, so they close in at once.
+ * The first job (the chapter scene) is quiet, so the street is calm until the player takes it. Returns how many. */
+int street_mission_active(void) { return ms_started && ms_step != MS_SCENE && ms_step != MS_DONE; }
+int street_ambush(float px, float pz, int d)
+{
+    if (d < 0 || d >= N_DIST) return 0;
+    static const float OX[3] = { 2.5f, -2.5f, 2.2f }, OZ[3] = { -8.0f, 8.0f, 9.0f };
+    int n = 0;
+    for (int i = 0; i < N_ENEMY && n < 3; i++) {
+        Gang *g = &en[d][i];
+        if (!g->alive) continue;
+        float x = px + OX[n], z = pz + OZ[n];
+        if (x < -34) x = -34; else if (x > 34) x = 34;
+        if (z < -34) z = -34; else if (z > 34) z = 34;
+        g->x = x; g->z = z; g->hx = x; g->hz = z;
+        g->hp = g->maxhp; g->cd = 24 + srnd(24); g->dead_t = 0;
+        n++;
+    }
+    return n;
 }
 
 void street_enter_district(int d)

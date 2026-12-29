@@ -145,30 +145,30 @@ for fx, t, b in cols:
             gp[xx, b - 1 - dy] = tuple(int(v * 0.86) for v in c)
 im.paste(green, mask=gm)
 
-# ---------------------------------------------------------------- torn blue-white cut-out sticker, top right
+# ---------------------------------------------------------------- blue-white cut-out sticker in the shape of Mr. Domino, top right
+# The sticker is the same character art as the mascot (tools/title_char.png): a white Mr. Domino cut-out with a
+# cyan-blue rim and a dark torn shadow behind it, and the text BACK FROM THE BONEYARD on his body.
 layer = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0))
+st_h = P(74)
+st_char = Image.open(CHAR).convert('RGBA')
+st_w = int(round(st_char.size[0] * st_h / float(st_char.size[1])))
+st_char = st_char.resize((st_w, st_h), Image.LANCZOS)
+st_x0 = P(314) - st_w
+st_y0 = P(6)
+st_mask = Image.new('L', (W * S, H * S), 0)
+st_mask.paste(st_char.split()[3], (st_x0, st_y0))
+st_blue = st_mask.filter(ImageFilter.MaxFilter(17))       # cyan-blue rim round the character shape
+st_shadow = Image.new('L', (W * S, H * S), 0)
+st_shadow.paste(st_blue, (P(5), P(4)))                    # dark torn shadow behind it
+layer.paste((16, 12, 16, 235), mask=st_shadow)
+layer.paste(BLUE + (255,), mask=st_blue)
+layer.paste((252, 248, 244, 255), mask=st_mask)
 d = ImageDraw.Draw(layer)
-st_pts = [(270, 20), (286, 10), (303, 11), (314, 22), (316, 46), (310, 66), (297, 77), (279, 76),
-          (267, 66), (263, 48), (264, 30)]
-cx0 = sum(p[0] for p in st_pts) / len(st_pts); cy0 = sum(p[1] for p in st_pts) / len(st_pts)
-
-
-def blob(pts, grow, dx=0.0, dy=0.0):
-    return [(P(cx0 + (x - cx0) * grow + dx), P(cy0 + (y - cy0) * grow + dy)) for x, y in pts]
-
-
-d.polygon(blob(st_pts, 1.28, 6.0, 4.0), fill=(16, 12, 16, 235))          # dark torn shadow behind
-d.polygon(blob(st_pts, 1.14), fill=BLUE + (255,))                         # cyan-blue border
-d.polygon(blob(st_pts, 0.93), fill=(252, 248, 244, 255))                  # white paper face
-# ragged paper nicks on the border
-for nx, ny in ((265, 30), (312, 24), (308, 68), (275, 74)):
-    d.ellipse([P(nx - 1.8), P(ny - 1.8), P(nx + 1.8), P(ny + 1.8)], fill=BLUE + (255,))
-# the sticker's tiny sequel version of the title
-fst = font(6.3)
-for i, s in enumerate(("NO ONE", "CAN STOP", "MR. DOMINO 2")):
-    d.text((P(cx0), P(27 + i * 10.6)), s, font=fst, fill=(26, 20, 24, 255), anchor='ms')
-for j in range(6):                     # spaced ! marks stay separate at 320x240
-    d.text((P(cx0 - 8.5 + j * 3.4), P(59.5)), "!", font=fst, fill=(26, 20, 24, 255), anchor='ms')
+st_cx = (st_x0 + st_w / 2.0) / S
+f_back = font(5.8, b'Bold')
+d.text((P(st_cx), P(st_y0 / S + 0.39 * 74)), "BACK FROM", font=f_back, fill=(26, 20, 24, 255), anchor='ms')
+d.text((P(st_cx), P(st_y0 / S + 0.51 * 74)), "THE", font=font(5.0, b'Bold'), fill=(26, 20, 24, 255), anchor='ms')
+d.text((P(st_cx), P(st_y0 / S + 0.64 * 74)), "BONEYARD", font=f_back, fill=(26, 20, 24, 255), anchor='ms')
 im = Image.alpha_composite(im.convert('RGBA'), layer).convert('RGB')
 
 # ---------------------------------------------------------------- the real Mr. Domino, bottom left

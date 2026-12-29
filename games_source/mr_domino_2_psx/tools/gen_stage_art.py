@@ -421,38 +421,61 @@ def floor_colours(tile):
     return ca, cb
 
 
-def make_floor_slots(atlas, tile, accent, kerb):
-    """Tileable 32x32 room patterns in the stage's own tones, kept mid-dark so the white hero and dominoes
-    read clearly: four room boards (checker, planks, diamonds, bricks), a dark road checker under the lane and a
-    dark accent edge strip.  Each slot has 2 x 2 squares = the original's 100-unit floor cells.  One 200-unit
-    floor cell shows one slot."""
+def make_floor_slots(atlas, tile, accent, kerb, bright=False):
+    """Tileable 32x32 room patterns in the stage's own tones: four room boards (checker, planks, diamonds, bricks),
+    a road checker under the lane and an accent edge strip.  Each slot has 2 x 2 squares = the original's 100-unit
+    floor cells.  One 200-unit floor cell shows one slot.  The default keeps the tones mid-dark so the white hero and
+    dominoes read clearly; a bright floor (the Quick Mart shop floor) keeps the palette's own clean tones with flat
+    fills and no dither, so a lit shop floor reads as clean tile, not noise."""
     ca0, cb0 = floor_colours(tile)
-    ca = shade(ca0, 0.62); cb = shade(cb0, 0.52)
-    acc = shade(accent.im.getpixel((0, 0)), 0.62); krb = kerb.im.getpixel((0, 0))
-    trim = shade(ca, 0.42); mid = mix(ca, cb, 0.5)
-    road_a = shade(mix(ca, acc, 0.35), 0.58)
-    road_b = shade(road_a, 0.72)
+    acc0 = accent.im.getpixel((0, 0)); krb = kerb.im.getpixel((0, 0))
+    if bright:
+        acc = acc0
+        ca = shade(ca0, 0.76); cb = shade(cb0, 0.76)
+        trim = shade(mix(ca, cb, 0.5), 0.88); mid = mix(ca, cb, 0.5)
+        road_a = shade(ca0, 0.92); road_b = shade(ca0, 0.86)
+        edge_a = ca; edge_b = cb
+    else:
+        ca = shade(ca0, 0.62); cb = shade(cb0, 0.52)
+        acc = shade(acc0, 0.62)
+        trim = shade(ca, 0.42); mid = mix(ca, cb, 0.5)
+        road_a = shade(mix(ca, acc, 0.35), 0.58)
+        road_b = shade(road_a, 0.72)
     slots = []
+
+    def vgrad(d, x, y, w, h, col, top, bot):
+        if bright:
+            rect(d, x, y, w, h, col)
+        else:
+            dither_vgrad(d, x, y, w, h, col, top, bot)
 
     def add_room(kind):
         def paint(im):
             d = ImageDraw.Draw(im); W, H = im.size
+            if bright:                         # clean flat shop checker, no dither, no dots, no bevel noise
+                fill(im, trim)
+                for j in range(2):
+                    for i in range(2):
+                        rect(d, i * 16 + 1, j * 16 + 1, 14, 14, ca if (i + j) & 1 else cb)
+                return
             if kind == 0:                      # checker tiles with thin trim grout and a small accent dot
                 fill(im, trim)
                 for j in range(2):
                     for i in range(2):
                         col = ca if (i + j) & 1 else cb
                         x, y = i * 16 + 1, j * 16 + 1
-                        dither_vgrad(d, x, y, 14, 14, col, 0.12, 0.10)
-                        rect(d, x, y, 14, 1, shade(col, 1.22)); rect(d, x, y, 1, 14, shade(col, 1.14))
-                        rect(d, x, y + 13, 14, 1, shade(col, 0.72)); rect(d, x + 13, y, 1, 14, shade(col, 0.76))
+                        vgrad(d, x, y, 14, 14, col, 0.12, 0.10)
+                        rect(d, x, y, 14, 1, shade(col, 1.22) if not bright else shade(col, 1.10))
+                        rect(d, x, y, 1, 14, shade(col, 1.14) if not bright else shade(col, 1.05))
+                        rect(d, x, y + 13, 14, 1, shade(col, 0.72) if not bright else shade(col, 0.84))
+                        rect(d, x + 13, y, 1, 14, shade(col, 0.76) if not bright else shade(col, 0.88))
                         rect(d, x + 6, y + 6, 2, 2, acc)
             elif kind == 1:                    # soft planks with grain lines
                 fill(im, ca)
                 for k in range(4):
                     col = ca if k & 1 else mix(ca, cb, 0.35)
                     y = k * 8
-                    dither_vgrad(d, 0, y, W, 7, col, 0.12, 0.10)
+                    vgrad(d, 0, y, W, 7, col, 0.12, 0.10)
                     rect(d, 0, y + 7, W, 1, trim); rect(d, 0, y, W, 1, shade(col, 1.2))
                     rect(d, (k * 9 + 3) % 24, y + 2, 7, 1, shade(col, 0.78))
                     rect(d, (k * 5 + 1) % 30, y + 4, 2, 2, trim)
@@ -462,7 +485,7 @@ def make_floor_slots(atlas, tile, accent, kerb):
                     for i in range(2):
                         col = ca if (i + j) & 1 else mix(ca, cb, 0.45)
                         x, y = i * 16, j * 16
-                        dither_vgrad(d, x, y, 16, 16, col, 0.10, 0.08)
+                        vgrad(d, x, y, 16, 16, col, 0.10, 0.08)
                         cx, cy = x + 8, y + 8
                         d.polygon([(cx, cy - 6), (cx + 6, cy), (cx, cy + 6), (cx - 6, cy)], outline=trim)
                         rect(d, cx - 2, cy - 2, 4, 4, acc)
@@ -477,7 +500,7 @@ def make_floor_slots(atlas, tile, accent, kerb):
                             continue
                         col = ca if (r + cix) & 1 else mix(ca, cb, 0.4)
                         x0 = max(0, x); ww = min(14, W - x0)
-                        dither_vgrad(d, x0, y, ww, 6, col, 0.12, 0.10)
+                        vgrad(d, x0, y, ww, 6, col, 0.12, 0.10)
                         rect(d, x0, y, ww, 1, shade(col, 1.2)); rect(d, x0, y + 5, ww, 1, shade(col, 0.75))
         slots.append(atlas.add(32, 32, 0, paint))
 
@@ -486,19 +509,33 @@ def make_floor_slots(atlas, tile, accent, kerb):
 
     def road(im):
         d = ImageDraw.Draw(im); W, H = im.size
+        if bright:                           # clean light aisle checker under the lane
+            fill(im, shade(mix(road_a, road_b, 0.5), 0.87))
+            for j in range(2):
+                for i in range(2):
+                    rect(d, i * 16 + 1, j * 16 + 1, 14, 14, road_a if (i + j) & 1 else road_b)
+            return
         fill(im, shade(road_b, 0.72))
         for j in range(2):
             for i in range(2):
                 col = road_a if (i + j) & 1 else road_b
                 x, y = i * 16 + 1, j * 16 + 1
-                dither_vgrad(d, x, y, 14, 14, col, 0.14, 0.12)
-                rect(d, x, y, 14, 1, shade(col, 1.32)); rect(d, x, y, 1, 14, shade(col, 1.24))
-                rect(d, x, y + 13, 14, 1, shade(col, 0.62)); rect(d, x + 13, y, 1, 14, shade(col, 0.66))
-                rect(d, x + 6, y + 6, 2, 2, shade(acc, 1.15))
+                vgrad(d, x, y, 14, 14, col, 0.14, 0.12)
+                rect(d, x, y, 14, 1, shade(col, 1.32) if not bright else shade(col, 1.08))
+                rect(d, x, y, 1, 14, shade(col, 1.24) if not bright else shade(col, 1.04))
+                rect(d, x, y + 13, 14, 1, shade(col, 0.62) if not bright else shade(col, 0.84))
+                rect(d, x + 13, y, 1, 14, shade(col, 0.66) if not bright else shade(col, 0.88))
+                rect(d, x + 6, y + 6, 2, 2, shade(acc, 1.15) if not bright else acc)
     road_slot = atlas.add(32, 32, 0, road)
 
     def edge(im):
         d = ImageDraw.Draw(im); W, H = im.size
+        if bright:                           # plain shop tile edge: no painted band, the lighter aisle marks the lane
+            fill(im, shade(mix(edge_a, edge_b, 0.5), 0.90))
+            for j in range(2):
+                for i in range(2):
+                    rect(d, i * 16 + 1, j * 16 + 1, 14, 14, edge_a if (i + j) & 1 else edge_b)
+            return
         fill(im, shade(acc, 0.55))
         for k in range(4):
             for yy in range(k * 8, k * 8 + 8):
@@ -511,13 +548,13 @@ def make_floor_slots(atlas, tile, accent, kerb):
     return slots, road_slot, edge_slot
 
 
-def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4):
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4, bright=False):
     """A continuous floor under the whole course, built as textured room boards with low kerb walls round the
     edge.  The plane is split into a 2..4 x 2..4 grid of rooms, each with one of four tileable patterns, a
     darker border strip between rooms, an accent edge strip beside the lane and a lighter two-tone road tile
     under the lane.  Every cell is one textured quad, so there is no warping inside a cell."""
     ca, cb = floor_colours(tile)
-    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb)
+    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb, bright)
     pts_all = []
     for lp in loops or []:
         pts_all += lp["pts"]
@@ -620,10 +657,10 @@ def build_rugs(atlas, loops, doc, tile, accent):
     return models
 
 
-def build_shadows(k, scenery, cell_floor):
+def build_shadows(k, scenery, cell_floor, soft=False):
     """Dark quad blob shadows under every static prop (one model, offset away from the light)."""
     ca = cell_floor
-    dark = shade(ca, 0.58)
+    dark = shade(ca, 0.74 if soft else 0.58)
     m = Model(); n = 0
     for sc in scenery:
         if sc["model"] >= len(k.props):
@@ -871,7 +908,7 @@ def theme_quickmart(k):
         d = ImageDraw.Draw(im); fill(im, teal)
         d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
         rect(d, 13, 13, 6, 6, red)
-    tile = a.add(32, 32, 0, pchecker(teal, dteal, 4))
+    tile = a.add(32, 32, 0, pchecker(cream, C(222,224,206), 4))
     accent = a.add(32, 32, 0, acc)
     kerb = a.add(32, 32, 0, pstripes(teal, white, 4, True))
     kerb_top = k.solid(0, dteal)
@@ -1000,6 +1037,7 @@ def theme_quickmart(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_bright": True,
         "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda",
                     "produce", "basket", "freezer", "poster"],
         "gad": {"SODA TOWER": "g_sodatower", "REGISTER JACKPOT": "g_register", "CART RUN": "g_cart",
@@ -2162,12 +2200,18 @@ def place_scenery(loops, index, cfg, floor_bounds):
     return out[:128]
 
 
-def build_ribbons(loops, tile, accent, half=360):
+def build_ribbons(loops, tile, accent, half=360, bright=False):
     """Floor strips along raised routes (branches that climb off y = 0).  Dark flat tones like the road tile so
-    the raised lane stays part of the dark floor and the white dominoes read on it."""
+    the raised lane stays part of the dark floor and the white dominoes read on it; a bright floor keeps its own
+    light tones with a teal accent strip."""
     ca0, cb0 = floor_colours(tile)
-    ca = shade(ca0, 0.44); cb = shade(cb0, 0.36)
-    acc = shade(accent.im.getpixel((0, 0)), 0.50)
+    if bright:
+        acc0 = accent.im.getpixel((0, 0))
+        ca = shade(ca0, 0.92); cb = shade(ca0, 0.86)
+        acc = shade(mix(ca0, acc0, 0.25), 0.92)
+    else:
+        ca = shade(ca0, 0.44); cb = shade(cb0, 0.36)
+        acc = shade(accent.im.getpixel((0, 0)), 0.50)
     models = []
     for lp in loops:
         for pts, y in [(lp["pts"], lp["y"])] + [(b["pts"], b["y"]) for b in lp["br"]]:
@@ -2432,11 +2476,12 @@ def build_stage(n, preview=None, update=True):
         if mn not in icons:
             icons[mn] = k.a.add(32, 32, 0, icon_paint(k, k.props[names[mn]]))
     bounds = bounds_of(loops)
-    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops)
-    ribs = build_ribbons(loops, th["floor"][0], th["floor"][1])
+    fb = th.get("floor_bright", False)
+    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops, bright=fb)
+    ribs = build_ribbons(loops, th["floor"][0], th["floor"][1], bright=fb)
     scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds)
     rugs = build_rugs(atlas, loops, st, th["floor"][0], th["floor"][1])
-    shadows = build_shadows(k, scenery, floor_colours(th["floor"][0])[0])
+    shadows = build_shadows(k, scenery, floor_colours(th["floor"][0])[0], fb)
     floor_models = fl_models + ribs + rugs + shadows
     loc = "" if n == 1 else str(n)       # local names CMakeLists.txt / iso.xml read (floor.bin, s1_0.bin, ...)
     lfloor = "floor%s.bin" % loc; lprops = "props%s.bin" % loc; lpal = "pal%s.bin" % loc

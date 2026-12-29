@@ -446,7 +446,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define PICK_ALONG 70             /* how close (along the course) a domino must be laid to a trick switch */
 #define PICK_SIDE 130             /* how far to the side of the switch it can still be */
 #define CELL 100                  /* the original's cell grid: dominoes stand on 100-unit cells */
-#define RAIL_OFF CELL             /* the domino row stands one cell column beside the walker's lane, as in the original */
+#define RAIL_OFF 0                /* the dominoes stand in the walker's own lane, right behind him, as in the original */
 #define PAD_ALONG 150             /* a domino in the pad's cell is within one cell along the course of the pad */
 #define PAD_SIDE 230              /* the pad sits one column off the rail, so the reach is about two cells */
 #define SPD_SLOW 120              /* 16ths of a unit a frame: 7.5 units a frame (measured original normal speed) */
@@ -457,7 +457,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define DAY_FAST_PCT 65           /* the original's FAST day is about 65% of SLOW (measured 3900 vs 5900 frames on stage 1) */
 #define HURRY_UP 1000             /* frames left when the original's HURRY UP warning starts to flash (measured ~1000) */
 #define SCORE_MAX 999999          /* the original's score_add clamps the score to 000F423F (999,999) */
-#define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (one cell beside the lane) */
+#define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (the first domino stands in his own lane column) */
 #define BUMP_ALONG 48             /* how close to the first domino's spot along its route Dom must be to bump it */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-200, so you must steer onto them */
@@ -908,8 +908,8 @@ static void reset_level(void) {
     score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; hurry_done = 0;
     start_part();
 }
-/* the rail a domino stands on: one 100-unit cell column BESIDE the walker's lane, on the 100-unit cell grid
- * (measured on the original: the row stands just outside the lane, never on it or on the pads). */
+/* the rail a domino stands on: the walker's own lane column on the 100-unit cell grid, so the row is laid
+ * straight behind him along the path he walks (checked on the original disc: the trail ends at his feet). */
 static int rail_lat(int lat) {
     int rl = cell_lat(lat) + RAIL_OFF;
     if (rl > LAT_MAX) rl = LAT_MAX; if (rl < -LAT_MAX) rl = -LAT_MAX;
@@ -918,7 +918,7 @@ static int rail_lat(int lat) {
 static void place_cell(int ps, int rl) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int x, z, a;
-    /* one domino at a 100-unit cell centre, in the cell column beside the walker's lane.  A domino near a switch
+    /* one domino at a 100-unit cell centre, in the walker's own lane column, right behind him.  A domino near a switch
      * pad arms that pad; the pad fires when the falling row reaches it. */
     track_pos(ps, rl, &x, &z, &a);
     d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
@@ -1262,8 +1262,8 @@ static void update_run(void) {
       else pt_speed = 0; }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
     if (lay_held() && !reeling && lay_cool <= 0) {
-        /* the original's laying rule: one domino per 100-unit floor cell, in the cell column beside the lane, at
-         * most one every 8 frames.  At normal speed a new cell is entered about every 13 frames; at fast speed a
+        /* the original's laying rule: one domino per 100-unit floor cell, in the walker's own lane column right
+         * behind him, at most one every 8 frames.  At normal speed a new cell is entered about every 13 frames; at fast speed a
          * cell can be skipped, and the chain still reaches across the 200-unit step (MAXGAP). */
         int rl = rail_lat(plat), cs = cell_s(ps), place = 1;
         if (ndom && dom[ndom - 1].route == route && dom[ndom - 1].lat == rl && dom[ndom - 1].s == (short)cs) place = 0;
@@ -2352,41 +2352,51 @@ static const char *name_str(void) {
     nb[0] = (char)player_name[0]; nb[1] = (char)player_name[1]; nb[2] = (char)player_name[2]; nb[3] = 0;
     return nb;
 }
-/* the original's HUD in play, icons and numbers only: trick lamp row and domino power gauge top left, pink
- * score with the small word "points" top right, domino tile + triangle + pieces left bottom right */
+/* the original's HUD in play, icons and numbers only: green day gem over the beaded stamina gauge and the round
+ * silver trigger gems top left, pink score with the small word "points" top right, domino tile + triangle +
+ * pieces left bottom right */
+static void hud_lamp(int cx, int cy, int r, int r_, int g_, int b_, int lit) {
+    ui_disc(cx, cy, r + 1, 16, 18, 26);
+    ui_disc(cx, cy, r, 156, 160, 168);
+    rect(cx - r + 2, cy - r + 2, 2, 2, 228, 232, 240);
+    if (lit) {
+        ui_disc(cx, cy, r - 2, r_, g_, b_);
+        ui_disc(cx, cy, r - 4, r_ + (255 - r_) / 2, g_ + (255 - g_) / 2, b_ + (255 - b_) / 2);
+        rect(cx - 2, cy - 2, 2, 2, 255, 250, 220);
+    } else {
+        ui_disc(cx, cy, r - 2, 62, 66, 78);
+        ui_disc(cx, cy, r - 3, 118, 122, 134);
+        ui_disc(cx, cy, r - 4, 34, 36, 48);
+    }
+}
 static void hud_play(void) {
     char b[24];
     /* DAY GAUGE: a green gem with a highlight over ten beaded segments (drawn bottom-up), lit by stamina left */
-    ui_disc(15, 14, 8, 18, 24, 26);
-    ui_disc(15, 14, 7, 46, 196, 104);
-    ui_disc(14, 13, 5, 96, 236, 140);
-    rect(11, 9, 3, 3, 236, 255, 224);
+    ui_disc(15, 28, 9, 16, 18, 26);
+    ui_disc(15, 28, 8, 130, 134, 142);
+    ui_disc(15, 28, 7, 46, 196, 104);
+    ui_disc(14, 27, 5, 96, 236, 140);
+    rect(11, 23, 3, 3, 236, 255, 224);
     {
         int dm = day_max(); if (dm < 1) dm = 1;
         int lit = (stam * 10 + dm - 1) / dm; if (lit < 0) lit = 0; if (lit > 10) lit = 10;
         for (int k = 0; k < 10; k++) {
-            int y = 28 + (9 - k) * 7, on = k < lit;
+            int y = 42 + (9 - k) * 7, on = k < lit;
             int r = 60, gg = 66, bb = 84;
             if (on) { if (k < 2) { r = 250; gg = 84; bb = 66; } else if (k < 4) { r = 250; gg = 180; bb = 70; } else { r = 250; gg = 230; bb = 90; } }
-            rect(10, y, 10, 5, 16, 16, 26);
-            rect(11, y, 8, 3, r, gg, bb);
-            if (on) rect(12, y, 4, 1, 255, 250, 210);
+            rect(10, y, 11, 6, 16, 16, 26);
+            rect(11, y + 1, 9, 4, r, gg, bb);
+            if (on) rect(12, y + 1, 4, 1, 255, 250, 210);
         }
     }
-    /* one domino/dice-shaped lamp for each REQUIRED trick only (optional tricks stay on the course) */
+    /* one round silver gem lamp for each REQUIRED trick only (optional tricks stay on the course), as in the original */
     { int k = 0;
       for (int g = 0; g < cp->ngad && g < 12; g++) {
         if (!gad[g].required) continue;
-        int cx = 48 + k * 17, cy = 15, r, gg, bb, lit = 1;
-        if (gad[g].fired) { r = 255; gg = 220; bb = 70; }
-        else if (gad[g].armed) { r = 246; gg = 140; bb = 52; }
-        else { r = 76; gg = 80; bb = 96; lit = 0; }
-        rect(cx - 8, cy - 11, 16, 22, 16, 14, 24);
-        rect(cx - 7, cy - 10, 14, 20, r, gg, bb);
-        if (lit) rect(cx - 6, cy - 9, 12, 2, r + (255 - r) / 2, gg + (255 - gg) / 2, bb + (255 - bb) / 2);
-        rect(cx - 5, cy, 10, 1, 24, 20, 32);
-        rect(cx - 4, cy - 7, 2, 2, 24, 20, 32); rect(cx - 4, cy + 5, 2, 2, 24, 20, 32);
-        if (lit) { rect(cx + 3, cy - 6, 2, 2, 255, 250, 220); rect(cx + 3, cy + 5, 2, 2, 255, 250, 220); }
+        int cx = 40 + k * 16, cy = 28;
+        if (gad[g].fired) hud_lamp(cx, cy, 7, 255, 220, 70, 1);
+        else if (gad[g].armed) hud_lamp(cx, cy, 7, 246, 140, 52, 1);
+        else hud_lamp(cx, cy, 7, 76, 80, 96, 0);
         k++;
       }
     }

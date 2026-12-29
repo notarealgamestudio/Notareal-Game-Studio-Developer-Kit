@@ -139,7 +139,9 @@ static unsigned short bot_pad(void) {
     if (!recover) {                                  /* keep off the reset tiles */
         for (int i = 0; i < cp->ntile; i++) if (tiles[i].route == r && tiles[i].kind == TK_RESET) {
             int ds = sdiff_r(r, tiles[i].s, ps);
-            if (ds >= 0 && ds < 560 && plat - tiles[i].lat < 130 && tiles[i].lat - plat < 130) { tgt = tiles[i].lat >= 0 ? -100 : 100; avoid = 1; }
+            /* keep clear of the reset tile until well past it: the dominoes are laid in the walker's own lane now, so
+             * steering straight back to a lane-0 pad right after the tile would drive over it */
+            if (ds >= -140 && ds < 560 && plat - tiles[i].lat < 130 && tiles[i].lat - plat < 130) { tgt = tiles[i].lat >= 0 ? -100 : 100; avoid = 1; }
         }
     }
     if (!recover && !avoid && r == 0) {              /* a branch with an open switch: steer to its side before the fork */
@@ -493,9 +495,9 @@ int main(int argc, char **argv) {
     begin(0, 0);
     plat = -300; step(0, 50);
     step(PAD_SQUARE, 90);
-    chk(ndom > 3, "holding a face button lays dominoes beside him on the 100-unit cell grid");
+    chk(ndom > 3, "holding a face button lays dominoes behind him on the 100-unit cell grid");
     chk(dom[0].lat == rail_lat(plat) && (dom[0].s % CELL) == 0 && (dom[1].s - dom[0].s == CELL),
-        "the line is one domino per 100-unit cell, one cell column beside the walker's lane");
+        "the line is one domino per 100-unit cell, in the walker's own lane column right behind him");
     chk(supply == 300 - ndom, "each domino laid takes one from the counter");
     chk(state == ST_RUN && tricks == 0, "there is no finish line: reaching the end of the course is not a clear");
     begin(0, 0);

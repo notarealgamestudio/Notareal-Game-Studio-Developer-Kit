@@ -155,7 +155,9 @@ try:
 except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
 
-# the title screen: our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py
+# the title screen: the real Mr. Domino model rendered as the title figure (tools/title_char.png, make_title_char.py),
+# then our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py
+subprocess.run([sys.executable, os.path.join(HERE, 'make_title_char.py')], check=True)
 subprocess.run([sys.executable, os.path.join(HERE, 'make_title.py'), out], check=True)
 
 # the owner's music: the seven MP3s in the repo root become CD-DA WAVs in build_assets_local/music/ and

@@ -2416,7 +2416,7 @@ static void hud(void) {
     if (playing) hud_play();
     switch (state) {
     case ST_TITLE: {
-        if (best) { sprintf(b, "BEST %d", best); bub_text(244, 226, 1, b, 255, 226, 90); }
+        if (best) { sprintf(b, "BEST %d", best); bub_text(258, 3, 1, b, 255, 226, 90); }
         break;
     }
     case ST_MENU: {

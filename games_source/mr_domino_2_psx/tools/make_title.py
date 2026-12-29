@@ -141,7 +141,7 @@ grad_text(layer, (x, b2), "2", 42, GOLD_T, GOLD_B, stroke=2.8, shadow=2.0)
 rb = Image.new('RGBA', base.size, (0, 0, 0, 0))
 rd = ImageDraw.Draw(rb)
 ry0, ry1 = 82, 102
-rx0, rx1 = 38, 292
+rx0, rx1 = 12, 190
 notch = 9
 rd.polygon([(P(rx0), P(ry0)), (P(rx1), P(ry0)), (P(rx1 - notch), P((ry0 + ry1) / 2)), (P(rx1), P(ry1)),
             (P(rx0), P(ry1)), (P(rx0 + notch), P((ry0 + ry1) / 2))], fill=(196, 34, 48, 255))
@@ -151,9 +151,9 @@ rd.line([(P(rx0), P(ry0)), (P(rx1), P(ry0)), (P(rx1 - notch), P((ry0 + ry1) / 2)
          (P(rx0), P(ry1)), (P(rx0 + notch), P((ry0 + ry1) / 2)), (P(rx0), P(ry0))], fill=INK, width=P(1.8))
 sub = "BACK FROM THE BONEYARD"
 sw = text_w(sub, 11.5)
-grad_text(rb, (160 - sw / 2, 97.5), sub, 11.5, (255, 250, 225), (255, 214, 120), outline=(72, 12, 26),
+grad_text(rb, (101 - sw / 2, 97.5), sub, 11.5, (255, 250, 225), (255, 214, 120), outline=(72, 12, 26),
           stroke=1.3, shadow=0.9)
-rb = rb.rotate(-2.2, resample=Image.BICUBIC, center=(P(160), P(92)))
+rb = rb.rotate(-2.2, resample=Image.BICUBIC, center=(P(101), P(92)))
 layer = Image.alpha_composite(layer, rb)
 
 layer = layer.rotate(-3.2, resample=Image.BICUBIC, center=(P(150), P(58)))
@@ -164,13 +164,13 @@ d = ImageDraw.Draw(base)
 # pulsing-style prompt in a torn dark band at the bottom
 pband = Image.new('RGBA', base.size, (0, 0, 0, 0))
 pd = ImageDraw.Draw(pband)
-px0, px1, py0, py1 = 52, 268, 198, 219
+px0, px1, py0, py1 = 10, 178, 198, 219
 pd.rounded_rectangle([P(px0), P(py0), P(px1), P(py1)], radius=P(5), fill=(16, 12, 38, 205),
                      outline=(255, 214, 96, 255), width=P(1.6))
 base = Image.alpha_composite(base, pband)
 pr = "PRESS ANY BUTTON!!"
 pw = text_w(pr, 12.5)
-grad_text(base, (160 - pw / 2, 214), pr, 12.5, (255, 252, 200), (255, 170, 52), outline=INK,
+grad_text(base, (94 - pw / 2, 214), pr, 12.5, (255, 252, 200), (255, 170, 52), outline=INK,
           stroke=1.6, shadow=1.0)
 
 f = font(5.6, b'SemiBold')

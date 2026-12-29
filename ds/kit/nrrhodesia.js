@@ -29,7 +29,7 @@
     R.ACTS = ['Radio line only', 'Explosion at point', 'End mission after beat', 'Alert all enemies', 'Air strike at point', 'Resupply ammo & health'];
     R.BTNS = ['A', 'B', 'X', 'Y', 'L', 'R'];
     R.ACTIONS = ['Fire', 'Aim', 'Reload', 'Interact', 'Weapon', 'Knife'];
-    R.KEYS_DEFAULT = () => [5, 4, 0, 1, 2, 3];   // button index per action: R fire, L aim, A reload, B use, X weapon, Y knife
+    R.KEYS_DEFAULT = () => [0, 1, 2, 3, 4, 5];   // button index per action: A fire, B aim, X reload, Y use, L weapon, R knife
     // Default cutscene/radio script beats: opening radio call, squad line after the first objective, a reach-area line,
     // first-contact shout and a scripted extraction sequence (camera pull-up, end mission when the beat finishes).
     R.defaultScript = (m, i) => {
@@ -507,7 +507,7 @@
         wp.forEach((w, i) => { if (!R.escape(w.name)) problems.push('weapon ' + (i + 1) + ' has no name'); if (!(w.dmg > 0 && w.rate > 0 && w.mag > 0)) problems.push('weapon ' + (i + 1) + ' needs damage, rate and magazine above zero'); });
         et.forEach((e, i) => { if (!R.escape(e.name)) problems.push('enemy ' + (i + 1) + ' has no name'); if (!(e.hp > 0 && e.spd > 0 && e.dmg > 0)) problems.push('enemy ' + (i + 1) + ' needs health, speed and damage above zero'); });
         if (!(D.enemyPct >= 50 && D.enemyPct <= 200)) problems.push('enemy toughness must be 50-200%');
-        { const ky = Array.isArray(D.keys) ? D.keys : [5, 4, 0, 1, 2, 3]; if (ky.length !== 6 || ky.some(v => !(Number.isInteger(v) && v >= 0 && v < 6))) problems.push('control bindings must be six button codes 0-5'); }
+        { const ky = Array.isArray(D.keys) ? D.keys : R.KEYS_DEFAULT(); if (ky.length !== 6 || ky.some(v => !(Number.isInteger(v) && v >= 0 && v < 6))) problems.push('control bindings must be six button codes 0-5'); }
         let totalBoxes = 0, totalEnts = 0, totalObjs = 0, totalEnemies = 0;
         ms.forEach((m, mi) => {
             const tag = 'mission ' + (mi + 1) + ' (' + (R.escape(m.code) || '?') + ')';

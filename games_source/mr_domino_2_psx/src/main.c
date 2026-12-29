@@ -1475,12 +1475,53 @@ static const uint16_t PIPM[10] = {0x000, 0x010, 0x044, 0x111, 0x145, 0x155, 0x16
 static const int PIPX[3] = {-18, 0, 18};
 static const int PIPYT[3] = {173, 159, 144}, PIPYB[3] = {102, 82, 62};
 #define PIP_Z (-15)
+/* The animation clips sway and twist the back (Bruce's run frame swings the back about 40 model units sideways and
+ * 40 deep, Mr. Domino's run bobs it 10 to 19 units up), so the pips follow the posed back face: each pip point
+ * takes the inverse-distance weighted delta of the four nearest back-face vertices of the current pose, less the
+ * same delta in the stand pose (clip 0, frame 0) the pip grid was measured in, so the still SELECT screens keep
+ * the grid measured against the original.  back_pose() is called with the posed vertices after every clip. */
+#define BACKP_MAX 128
+static int backp_n;
+static short backp_x[BACKP_MAX], backp_y[BACKP_MAX], backp_dx[BACKP_MAX], backp_dy[BACKP_MAX], backp_dz[BACKP_MAX];
+static void back_pose(const OBJ *ch, const SVECTOR *pv) {
+    const SVECTOR *b = ch->v;
+    int nvm = ch->h->nv, i, zmin = 0;
+    const int16_t *sd = 0;
+    if (nclip > 0 && clipn[0] > 0 && clipnv[0] == nvm) sd = (const int16_t *)clipf[0];
+    for (i = 0; i < nvm && i < 128; i++) if (b[i].vz < zmin) zmin = b[i].vz;   /* the back face = the lowest z */
+    backp_n = 0;
+    for (i = 0; i < nvm && i < 128 && backp_n < BACKP_MAX; i++) {
+        if (b[i].vz != zmin) continue;
+        int k = backp_n++, dx = pv[i].vx - b[i].vx, dy = pv[i].vy - b[i].vy, dz = pv[i].vz - b[i].vz;
+        if (sd) { dx -= sd[i * 3]; dy -= sd[i * 3 + 1]; dz -= sd[i * 3 + 2]; }
+        backp_x[k] = b[i].vx; backp_y[k] = b[i].vy;
+        backp_dx[k] = (short)dx; backp_dy[k] = (short)dy; backp_dz[k] = (short)dz;
+    }
+}
+static void back_delta(int x, int y, int *dx, int *dy, int *dz) {
+    int best[4] = {-1, -1, -1, -1}, bd[4] = {0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff};
+    long sx = 0, sy = 0, sz = 0, sw = 0;
+    *dx = *dy = *dz = 0;
+    for (int i = 0; i < backp_n; i++) {
+        int ex = backp_x[i] - x, ey = backp_y[i] - y, d2 = ex * ex + ey * ey;
+        for (int k = 0; k < 4; k++) if (d2 < bd[k]) {
+            for (int j = 3; j > k; j--) { bd[j] = bd[j - 1]; best[j] = best[j - 1]; }
+            bd[k] = d2; best[k] = i; break;
+        }
+    }
+    for (int k = 0; k < 4; k++) if (best[k] >= 0) {
+        long w = (1 << 20) / (bd[k] + 200);
+        sx += w * backp_dx[best[k]]; sy += w * backp_dy[best[k]]; sz += w * backp_dz[best[k]]; sw += w;
+    }
+    if (sw) { *dx = (int)(sx / sw); *dy = (int)(sy / sw); *dz = (int)(sz / sw); }
+}
 /* project a point of the character's back plane with the current object matrix; 0 when behind the near clip.
  * The model's local +z faces the FRONT camera, so the back face is at z = -14 and the pip plane is z = -15
  * (1 unit behind the back, toward the camera that sees the back: SELECT NUMBER, and the run from behind). */
 static int back_proj(int x, int y, short *sx, short *sy) {
-    SVECTOR v; int z = 0; struct { short x, y; } s;
-    v.vx = (short)x; v.vy = (short)y; v.vz = PIP_Z; v.pad = 0;
+    SVECTOR v; int z = 0, dx, dy, dz; struct { short x, y; } s;
+    back_delta(x, y, &dx, &dy, &dz);
+    v.vx = (short)(x + dx); v.vy = (short)(y + dy); v.vz = (short)(PIP_Z + dz); v.pad = 0;
     BARRIER(); gte_ldv0(&v); gte_rtps(); gte_stsz(&z);
     if (z < 30) return 0;
     gte_stsxy(&s); *sx = s.x; *sy = s.y;
@@ -1571,6 +1612,7 @@ static void draw_character(int clip, int frame, int yaw_add) {
             }
         }
     }
+    back_pose(ch, pose);
     int x, z, a; track_pos(cur_s(PS), plat, &x, &z, &a);
     set_object(x, py, z, (pyaw + yaw_add) & 4095, 0);
     rgb_ov = 128;
@@ -1759,6 +1801,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
             }
         }
     }
+    back_pose(ch, pose);       /* the stand delta comes from this hero's own clip data, before the anim is restored */
     load_character_anim(prev);
     set_object(x, y, z, yaw & 4095, 0);
     if (idx == NCHAR - 1) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }

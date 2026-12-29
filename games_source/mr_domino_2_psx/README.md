@@ -74,7 +74,11 @@ what is built and what is still open).
   chosen number's pips are drawn in 3D on the model's back plane (z = -15, one unit behind the back face; the
   model's local +z faces the front camera) in the object's own GTE matrix: a grey ball with a dark core pushed up
   and to the right, 14 x 12 px, on the original's grid (columns 143/160/176, top rows 85/98/112, divider 130,
-  bottom rows 148/164/179) - so the number also shows on the back in the run, the intro and the ending.  LEFT/RIGHT
+  bottom rows 148/164/179) - so the number also shows on the back in the run, the intro and the ending.  The pips
+  ride the animated back face (`back_pose` / `back_delta`): each pip point takes the inverse-distance weighted
+  delta of the four nearest back-face vertices of the current pose, less the stand pose's own delta, so the
+  number stays on the body while the run sways and twists it, and the still SELECT screens keep the grid
+  measured against the original.  LEFT/RIGHT
   changes the number of the picked half (9 -> 0), UP/DOWN picks the half; the arrows are only on the picked half and
   use the character's own colour (Mr. green, Miss pink).  SELECT SPEED (SLOW / FAST) shows the front view small
   above the choices, as in the original.  Stage card, then the run starts at once with the original's READY cue
@@ -267,8 +271,8 @@ or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
 243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
 0.24 (rebuilt 29 December 2026 with whole-lap domino stocks on every stage, the original's buttons, speed-scoring rule,
-pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5
-`cb5df8df4e38ae260ebc068983bd3c03`);
+pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, the number
+pips riding the animated back, md5 `0bad56677d76a1fe9b9653fdabd5ea61`);
 it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
@@ -313,6 +317,32 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
 
+Nineteenth build (29 December 2026, the number pips ride the animated back): the owner saw on the Bruce run shots
+that the numbers slid off his body as he walked. Cause: the number pips were drawn as flat triangles on a fixed
+plane at z = -15 in the object's matrix (`draw_back_pips` -> `back_proj` -> `PIP_Z`), while the mesh is drawn
+from the animated pose (base vertices plus the clip's per-vertex deltas). The DMN run clips move and twist the
+back: Bruce's run frame 1 swings the back-face vertices about 40 model units sideways and up to 40 deep (the left
+and right sides move in opposite z, so the plane is no longer flat), frame 2 swings the other way, and Mr. Domino's
+run bobs the back face 10 to 19 units up; the fixed pip plane stayed centered and did not turn. The original paints
+the number into the character's own animated texture, so it moves with the mesh. Fix in `src/main.c`:
+`back_pose(ch, pose)` (called from `draw_character` and `draw_hero` right after the pose is built) records the
+back-face vertices of the current mesh (lowest z: 45 for Mr, 49 for Bruce, 12 for AIDOM) with their pose deltas
+minus the stand-pose (clip 0 frame 0) deltas, and `back_delta(x, y)` gives the inverse-distance weighted delta of
+the four nearest back vertices (weights `(1 << 20) / (d2 + 200)`); `back_proj` adds that delta to each pip point
+(x, y, z = -15), so the pips follow the sway and twist and stay behind the posed back. In the stand pose the
+delta is zero, so SELECT CHARACTER / NUMBER / SPEED stay pixel-identical to the shots measured against the
+original (checked: 0 differing pixels in all four still screens). Host harness section 31 (6 new checks: the back
+face is found, zero delta in the stand pose, the clip's delta on the run frames for Mr. Domino and Bruce): 621 pass
+(ALL OK); `node ds/tests/test_domino2.js` 621 pass; `node ds/tests/test_domino2_editor.js` 83 pass. Seen in
+pcsx_rearmed: on a temporary all-unlocked build, consecutive Bruce run frames (shots every 10 emulator frames) show
+the 6 + 6 pips leaning and turning with his back and never leaving the white body; Mr. Domino's 2 + 5 pips do the
+same in his run; the shipped image (no debug lines) boots to the NOTAREAL logo (frame 60) and the title (frame 150)
+and Mr. Domino's run keeps the pips on his back. `shots/bruce_emu/` regenerated: 01-04 are the still screens (no
+change), 05-08 are the run shots with the pips on the body. Disc rebuilt: `build/mr_domino_2.bin` 243,561,360 B,
+103,555 sectors, md5 `0bad56677d76a1fe9b9653fdabd5ea61`, cue md5 `d77de8bd787beff877e140a4f479c94b`, zip md5
+`fb85e8222cc494abb516a818c94a01d5`; bin, cue and zip copied to `downloads/private_real_build/` (gitignored). Not
+seen: Bruce's stumble and result clips in the emulator (same code path, host test only), the RG DS Plus, sound by ear.
+
 Eighteenth build (29 December 2026, Bruce as seen in the game): the owner: "I haven't seen what Bruce looks like in the game".
 Bruce is locked until the campaign is beaten (as in the original, he opens when the Domino Factory is down), so on a
 fresh boot SELECT CHARACTER only cycles Mr. Domino and Miss Domino, and the opening film's `HERO 3 OF 6` card is a
@@ -324,8 +354,9 @@ white domino with a wide head, two horn-like tufts, a smiley face, thick raised 
 (six pips over the divider bar and six below, in two columns), SELECT SPEED (front view, small), the QUICK MART card
 (`CHARACTER  BRUCE`, `NUMBER  6 AND 6`, `SPEED  SLOW`), `READY` and the run in stage 1 with the lay button held (white
 back with the 6 + 6 pips, dominoes 290 -> 250 -> 190 -> 104 -> 50 laid on the Quick Mart floor with Miss Domino as
-the intruder, 344 points at 50 left). No source change; the old shipped disc (`cb5df8df4e38ae260ebc068983bd3c03`) is
-unchanged. Not seen: the natural unlock of Bruce in the emulator (host harness only), the RG DS Plus.
+the intruder, 344 points at 50 left). No source change at the time; the nineteenth build below then fixed the drift
+of the pips in the run shots (05-08) and rebuilt the disc. Not seen: the natural unlock of Bruce in the emulator
+(host harness only), the RG DS Plus.
 
 Seventeenth build (29 December 2026, enough dominoes for one lap): the owner: "each level should have enough Domino's
 available so that you can connect all of the trigger tiles in one shot and make it back around on the second time and

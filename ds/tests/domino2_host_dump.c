@@ -1508,6 +1508,33 @@ int main(int argc, char **argv) {
         to_title();
     }
 
+    /* ---- 31. the number pips follow the animated back face: zero delta in the stand pose, the clip's own
+     * delta in the run (the host stand-in clips move 2 units per frame in x; the shipped clips swing Bruce's
+     * back about 40 units sideways and 40 deep, which the emulator shots in shots/bruce_emu/ show) ---- */
+    {
+        int dx, dy, dz;
+        load_stage(0); reset_level(); character = 0; load_character_anim(0);
+        draw_character(0, 0, 0);                      /* stand clip frame 0: the grid the select screens were measured in */
+        chk(backp_n > 0, "the character mesh has a back face for the pips (its lowest-z vertices)");
+        back_delta(PIPX[1], PIPYT[0], &dx, &dy, &dz);
+        chk(dx == 0 && dy == 0 && dz == 0, "in the stand pose the pips carry no offset from the measured grid");
+        draw_character(1, 0, 0);                      /* run clip frame 0 */
+        back_delta(PIPX[1], PIPYT[0], &dx, &dy, &dz);
+        chk(dx == 0, "run clip frame 0 of the host stand-in has no offset yet");
+        draw_character(1, 1, 0);                      /* run clip frame 1 */
+        back_delta(PIPX[1], PIPYT[0], &dx, &dy, &dz);
+        chk(dx == 2, "in the run pose the pips take the back face's own movement (host stand-in clip: 2 units on frame 1)");
+        character = 2; load_character_anim(2);       /* Bruce's mesh (98 vertices) */
+        draw_character(0, 0, 0);
+        back_delta(PIPX[1], PIPYT[0], &dx, &dy, &dz);
+        chk(dx == 0 && dy == 0 && dz == 0, "Bruce's stand pose also carries no offset");
+        draw_character(1, 1, 0);
+        back_delta(PIPX[1], PIPYT[0], &dx, &dy, &dz);
+        chk(dx == 2, "Bruce's run frame carries his pips with the back too");
+        character = 0; load_stage(0); reset_level(); load_character_anim(0);
+        to_title();
+    }
+
     printf(fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

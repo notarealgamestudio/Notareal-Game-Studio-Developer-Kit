@@ -136,3 +136,9 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 95_rhodesia_close_enemy_idle.png: close-range (about 3.4 m) ZANLA rifleman unalerted: new per-type arms and AK rifle held across the body (hip carry), hip and shoulder pivots visible.
 - 96_rhodesia_close_enemy_aim.png: same rifleman alerted: arms ease up to the shoulder aim pose, rifle raised toward the player.
 - 97_rhodesia_close_enemy_muzzle.png: same rifleman firing: muzzle flash now sits at the raised rifle muzzle, not the chest.
+
+## Added with WP-7.210 (D-pad turn by default, enemies hold fire until on screen)
+
+- 98_rhodesia_turn_tutorial.png: shipped ROM, mission 1: field note 1/2 now reads "HOLD UP TO WALK / LEFT/RIGHT TO TURN"; the two C Squadron sentries stand at the gate, HP 100.
+- 99_rhodesia_turned_right.png: holding D-pad RIGHT for 70 frames turns the view about 90 degrees (compass N to NE/E, view now faces the trees and a C Squadron radio line plays); field note 2/2 reads "LOOK: D-PAD OR STYLUS / A FIRE B AIM", HP 100.
+- 100_rhodesia_controls_screen.png: pause CONTROLS screen with the new defaults: FIRE A, AIM B, RELOAD X, USE Y, WEAPON L, KNIFE R, D-PAD SIDES TURN.

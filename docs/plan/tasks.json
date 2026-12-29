@@ -5007,6 +5007,23 @@
       "depends": [
         "WP-7.208"
       ]
+    },
+    {
+      "id": "WP-7.210",
+      "area": "Battle for Rhodesia: playable controls and fair enemy fire - D-pad turn by default, A/B/X/Y/L/R defaults, enemies hold fire until on screen",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner video feedback on WP-7.209: cannot look to the side or behind, can only move forward, enemies start shooting before they show on screen and the player is dead before seeing them.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-29",
+      "notes": "Done. D-pad left/right now turns by default (rhod_turns = 1, 0.050 rad/frame), new button defaults FIRE A, AIM B, RELOAD X, USE Y, WEAPON L, KNIFE R, shoulders no longer force fire, .remap 0x52 marker ignores old strafe saves, field notes/hints/CONTROLS screen updated, KEYS_DEFAULT [0,1,2,3,4,5]; rhod_onscreen() front-cone/18.5 m test with En.vis/En.vist: enemy bursts need on screen, aim > 0.85 and 28 visible frames, grenades need a visible thrower, squad wakes get the 50-86 frame reaction delay. Seen in headless DeSmuME (turn ~90 deg in 70 frames, HP 100 for 1800 frames facing away, visible enemies shoot at the gate, CONTROLS screen, A fires). Docs, knowledge, editor/launcher and zip refreshed.",
+      "done_when": "D-pad turns the view without the stylus by default; enemies only fire (and throw grenades) when on screen and after a visible reaction; headless DeSmuME run shows turning and no damage from off-screen enemies while visible enemies still fire; docs, knowledge, editor/launcher and zip refreshed.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.209"
+      ]
     }
   ]
 }

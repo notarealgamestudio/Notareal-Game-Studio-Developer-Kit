@@ -165,7 +165,13 @@ what is built and what is still open).
   needed and the bonus stage has no rank. His chrome CLUT is packed `(b<<10)|(g<<5)|r` (PSX 15-bit
   0bbbbbgggggrrrrr), the chest plate's front u corners run FX1 -> FX0 so the `AI` chip reads the right way round in
   the 3D front view (the preview renderer mirrors x to match), and the slab's hidden `frame` front face is the last
-  prim in the mesh so it never shows through the white back when the ordering table ties buckets (`SELECT NUMBER`).
+  prim in the mesh so it never shows through the back at close range (`SELECT NUMBER`). His **back** is his own
+  brushed-chrome plate (sheet `u 128..191, v 0..63`, `paint_back`): bright sky rows for the top pips, a dark horizon
+  band behind the divider bar, bright ground-reflection rows for the bottom pips, a beveled rim, four corner
+  rivets and two diagonal sheen strokes. The engine skips the `char_back_clean` remap for him (`char_back_clean =
+  !aid` in `draw_character`, `idx != NCHAR - 1` in `draw_hero`), so the camera sees chrome from behind (SELECT
+  NUMBER and the whole run) with `draw_back_pips` drawing his number pips and divider bar on top; the five original
+  heroes keep the plain white back with pips.
 - Hidden stage 8, BATTLEFIELD (`stages/stage08.json`, `STG8/FLR8.BIN, PRP8.BIN, S80-83.BIN, S8Y.BIN, PAL8.BIN`,
   loop 7872 units, 200 dominoes, eight switches: six required + two optional, 35 scenery props, ten rivals
   SABLE..BUSH): the bushveld bonus run that follows the Domino Factory once AIDOM is open. `STG8` art comes from
@@ -252,8 +258,8 @@ splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspac
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
 243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
-0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove hit and the AIDOM visual fixes, md5
-`ac61688e609b9571bb3bbd955b43848c`); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title
+0.24 (rebuilt 29 December 2026 with the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, md5
+`78ea5d9351b757b3c3aa3cc439b3731f`); it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title
 and the attract demo.
 
 ## Creating your own stage (no-code editor)
@@ -297,6 +303,23 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Fifteenth build (29 December 2026, AIDOM's chrome back): the owner asked why AIDOM was solid white in the run
+screenshots instead of the chrome of the previews. Cause: in the run the camera is behind him, and the engine's
+`char_back_clean` remap sends every back prim (u >= 128) to the plain white texel (160, 2) because the five original
+heroes' backs are baked white domino faces with the number pips drawn by `draw_back_pips()`. AIDOM now has his own
+brushed mirror-chrome back plate: `tools/make_aidom.py` `paint_back()` paints `u 128..191, v 0..63` (bright sky rows
+0..17 behind the top pips, a dark horizon band at rows ~21..27 behind the divider bar, bright ground-reflection
+rows 30..63 behind the bottom pips, two diagonal sheen strokes, a bright-top-left/dark-bottom-right beveled rim and
+four corner rivets) and `src/main.c` skips the remap for him (`char_back_clean = !aid` in `draw_character` and
+`idx != NCHAR - 1` in `draw_hero`). The engine still draws his number pips and divider bar on the back plane
+(z = -15). Seen in pcsx_rearmed on the fixed unlock-all/stage-8 debug disc (debug lines removed again, clean source
+rebuilt as the shipped image): SELECT NUMBER with number 1 and 9 (nine grey pips with dark cores on the bright lower
+chrome, the top pip in the bright sky band, the black divider bar on the dark horizon band), READY and the stage 8
+run with AIDOM in brushed chrome from behind and the 1 + 9 pips showing. Clean shipped image (no debug lines) boots
+in pcsx_rearmed: NOTAREAL logo at frame 60, title at frame 150. Host harness ALL OK; `node ds/tests/test_domino2.js`
+511 pass, 0 fail; editor test 83 pass, 0 fail. Screenshots in `shots/aidom_emu/` and previews in
+`shots/aidom_preview/` regenerated.
 
 Fourteenth build (29 December 2026, AIDOM as seen in the game): emulator screenshots of AIDOM on SELECT CHARACTER,
 SELECT NUMBER, SELECT SPEED, the BATTLEFIELD card and the stage 8 run (temporary debug disc: everything unlocked,

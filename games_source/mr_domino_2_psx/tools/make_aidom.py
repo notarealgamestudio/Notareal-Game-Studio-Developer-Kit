@@ -12,7 +12,8 @@ back face at z = -14 where draw_back_pips() draws the 3D number) so src/main.c d
 code.  The chrome look is his own: a beveled mirror-chrome plate, a black visor with cyan LED eyes, a
 speaker-grille smile, an "AI" chip on his forehead, a cyan glowing divider, LED pips, an antenna with a
 glowing orb (his own flare) and jointed robot arms and legs.  All texture regions except the back tile
-live in u < 128, because the engine's char_back_clean remap sends every u >= 128 to (160, 2)."""
+live in u < 128; the back tile (u 128..191) is his own brushed-chrome back plate and the engine skips its
+char_back_clean remap for him (the other heroes' backs are plain white with the engine drawing the pips)."""
 import math
 import os
 import struct
@@ -326,10 +327,39 @@ def paint_front(sh):
 
 
 def paint_back(sh):
-    """the back tile (u 128..255, v 0..63): the engine remaps every back prim to the plain chrome texel (160, 2)"""
+    """the back tile (u 128..191, v 0..63): AIDOM's own brushed mirror-chrome back plate.  The original heroes' backs
+    are remapped to plain white by the engine (char_back_clean) because their pip tiles are baked into the sheet;
+    the engine skips that remap for AIDOM, so this tile is what the camera sees from behind (SELECT NUMBER and the
+    run) with draw_back_pips() drawing his number pips and divider bar on top of it.  The top and bottom stay
+    bright (indices 6..9) so the grey pips and the black bar read against the chrome."""
+    x0, y0, x1, y1 = BACK_RECT
     for y in range(0, 64):
         for x in range(128, 256):
-            sh.put(x, y, 9 if (x, y) == (160, 2) else 7)
+            sh.put(x, y, 7)                          # the unused rest of the back strip (u 192..255) stays plain
+    for py in range(y0, y1 + 1):
+        for px in range(x0, x1 + 1):
+            x = px - x0; y = py - y0                 # 0..63, top (the slab's top edge) to bottom
+            b = y / 63.0 + 0.06 * (abs(x - 31.5) / 31.5) ** 2
+            # bright sky (rows 0..17: the top pips), a dark horizon band (rows ~21..27, behind the divider bar the
+            # engine draws at rows 24..25), bright ground reflection (rows 30..63: the bottom pips)
+            for lim, idx in ((0.08, 6), (0.15, 7), (0.23, 8), (0.29, 9), (0.33, 8), (0.36, 4), (0.42, 3),
+                             (0.47, 5), (0.55, 7), (0.68, 9), (0.82, 8), (0.92, 9)):
+                if b < lim:
+                    break
+            else:
+                idx = 7
+            s = (x * 0.55 + y) % 40.0                # two diagonal sheen strokes, as on the front plate
+            if (4.0 <= s <= 7.0 or 9.0 <= s <= 10.5) and idx <= 8:
+                idx = min(9, idx + (2 if 5.0 <= s <= 6.0 else 1))
+            sh.put(px, py, idx)
+    # beveled rim (bright top-left, dark bottom-right) and four corner rivets, like the front plate
+    for px in range(x0, x1 + 1):
+        sh.put(px, y0, 9); sh.put(px, y0 + 1, 8); sh.put(px, y1, 2); sh.put(px, y1 - 1, 4)
+    for py in range(y0, y1 + 1):
+        sh.put(x0, py, 9); sh.put(x0 + 1, py, 8); sh.put(x1, py, 2); sh.put(x1 - 1, py, 4)
+    for cx, cy in ((x0 + 4, y0 + 4), (x1 - 4, y0 + 4), (x0 + 4, y1 - 4), (x1 - 4, y1 - 4)):
+        sh.rect(cx - 1, cy - 1, cx + 1, cy + 1, 1)
+        sh.put(cx, cy, 6); sh.put(cx - 1, cy - 1, 9); sh.put(cx + 1, cy + 1, 2)
 
 
 def build_sheet():

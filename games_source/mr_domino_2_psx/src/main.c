@@ -157,7 +157,7 @@ static inline int view_depth(int x, int z) {
 
 /* draw every prim of an object with the current GTE matrices.  vtx overrides o->v (animation). */
 static int tsb_ov = -1, clut_ov = -1, rgb_ov = -1;   /* texture and colour override for characters (rgb_ov: stamina darkening) */
-static int char_back_clean;   /* remap the characters' baked back pip tiles to plain white (draw_back_pips draws the number) */
+static int char_back_clean;   /* remap the heroes' baked back pip tiles to plain white (draw_back_pips draws the number); AIDOM keeps his own chrome back */
 static void draw_obj(const OBJ *o, const SVECTOR *vtx, int zbias) {
     const PRIM *pr = o->p; const SVECTOR *v = vtx ? vtx : o->v;
     for (int i = 0; i < o->h->np; i++, pr++) {
@@ -1561,7 +1561,7 @@ static void draw_character(int clip, int frame, int yaw_add) {
     }
     if (aid) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }
     else { tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16); }
-    char_back_clean = 1;
+    char_back_clean = !aid;     /* AIDOM keeps his own chrome back tile; the heroes' baked pip tiles go plain white */
     draw_obj(ch, pose, -30);
     char_back_clean = 0;
     draw_back_pips(dot_top, dot_bot, rgb_ov);
@@ -1745,7 +1745,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     set_object(x, y, z, yaw & 4095, 0);
     if (idx == NCHAR - 1) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }
     else { tsb_ov = char_tsb; clut_ov = (480 << 6) | (CHAR_CLUT_X / 16); }
-    char_back_clean = 1;
+    char_back_clean = idx != NCHAR - 1;   /* AIDOM's own back art stays; the heroes' baked pip tiles go plain white */
     draw_obj(ch, pose, 0);
     char_back_clean = 0;
     if (hero_pips) draw_back_pips(idx == character ? dot_top : CDEF[idx][0], idx == character ? dot_bot : CDEF[idx][1], 128);

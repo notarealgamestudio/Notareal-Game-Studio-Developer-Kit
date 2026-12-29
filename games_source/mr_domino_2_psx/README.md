@@ -269,10 +269,10 @@ The real-asset disc is the owner's private copy (it carries the original's model
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
 rebuilt on 28 December 2026 from the eight stages, the nine films and the drawn title picture (`build/mr_domino_2.bin`
-243,561,360 B, 103,555 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
+243,563,712 B, 103,556 sectors: the data track with the 9 films in `MOV/` + the seven CD-DA songs) with PSn00bSDK
 0.24 (rebuilt 29 December 2026 with whole-lap domino stocks on every stage, the original's buttons, speed-scoring rule,
 pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and his chrome back, the number
-pips riding the animated back, md5 `0bad56677d76a1fe9b9653fdabd5ea61`);
+pips riding the animated back, Bruce's horn tips tapered to points, md5 `d665f2fe0a2492938fd517e4171f7db6`);
 it has no debug keys and boots in pcsx_rearmed to the NOTAREAL logo, the title and the attract demo.
 
 ## Creating your own stage (no-code editor)
@@ -316,6 +316,26 @@ cmake --build build                                   # build/mr_domino_2.bin + 
 ```
 
 The owner's handheld opens the `.cue` from `roms/PSX` with the PlayStation core (pcsx_rearmed).
+
+Twentieth build (29 December 2026, Bruce's horn tips are points): the owner: "why do bruces devil horns look so round
+they're supposed to be a little pointy at the ends". Bruce's original mesh (`chars.bin` char 2, 98 vertices) is a flat
+cut-out: every vertex sits at z = +14 or z = -14, 28 units thick. The horn outline has a sharp inward point on both the
+front and back face (tip at x = +-8, y = 178; base x = +-19..22, y = 172..177), but the 25-degree camera looks down
+on the thickness, so the flat side wall at each tip projects as a vertical 7 px edge and the horn ends read as round
+stubs at 320x240. Fix in `src/main.c`: `shape_bruce_horns(ch, pose)` (called after `back_pose`, so the number pips
+keep their own tracking, from `draw_character` when `character == 2` and from `draw_hero` when `idx == 2`) tapers
+only the horn-tip thickness (outer-top pair 14 -> 10, inner pair 14 -> 7, tip pair 14 -> 2) and pulls the two tip
+vertices from (+-8, 178) to (+-5, 183), so each horn ends in a real point in depth and a small upward, inward point;
+it checks the base mesh landmarks before changing anything, so no other character and no stand-in host mesh is
+touched, and the original mesh data is unchanged. `shots/bruce_emu/` regenerated from a TEMPORARY all-unlocked build
+(the unlock line removed again before the clean rebuild): 01-03 and 05-08 now show the pointed horn tips; 04 (the stage
+card, no character) is unchanged. Checks: host harness ALL OK (616 PASS lines); `node ds/tests/test_domino2.js` 621
+pass 0 fail; `node ds/tests/test_domino2_editor.js` 83 pass 0 fail; PSn00bSDK 0.24 clean build OK: `mr_domino_2.bin`
+243,563,712 B (103,556 sectors), md5 `d665f2fe0a2492938fd517e4171f7db6`, cue md5 `d77de8bd787beff877e140a4f479c94b`, zip md5
+`c6b22d2f94332d89479a1c0c1cbad0ec`, copied to `downloads/private_real_build/` (gitignored). Seen in pcsx_rearmed:
+SELECT CHARACTER (and its 4x head zoom), SELECT NUMBER, SELECT SPEED show pointed horn ends; Bruce's run shots show the
+pointed tips with the 6 + 6 pips still on his back; the clean shipped image boots to the NOTAREAL logo (frame 60) and
+the title (frame 150). Not seen: Bruce's stumble and result clips in the emulator, the RG DS Plus, sound by ear.
 
 Nineteenth build (29 December 2026, the number pips ride the animated back): the owner saw on the Bruce run shots
 that the numbers slid off his body as he walked. Cause: the number pips were drawn as flat triangles on a fixed

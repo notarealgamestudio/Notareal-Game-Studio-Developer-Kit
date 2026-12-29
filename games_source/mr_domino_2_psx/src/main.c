@@ -1498,6 +1498,24 @@ static void back_pose(const OBJ *ch, const SVECTOR *pv) {
         backp_dx[k] = (short)dx; backp_dy[k] = (short)dy; backp_dz[k] = (short)dz;
     }
 }
+/* Bruce's horns are sharp points on his flat front/back face, but the 28-unit-thick cut-out shows the flat
+ * side wall at each tip under the tilted camera, so the ends read as round stubs at 320x240.  Taper the horn
+ * tips in depth and pull the two tip vertices up and in a little so the points show; the original mesh data
+ * and the other characters stay unchanged. */
+static void shape_bruce_horns(const OBJ *ch, SVECTOR *pv) {
+    const SVECTOR *b = ch->v;
+    static const uint8_t outer[4] = {13, 19, 48, 49}, mid[4] = {14, 23, 54, 55}, tip[4] = {20, 21, 50, 51};
+    int i;
+    if (ch->h->nv < 58 || b[20].vx != -8 || b[20].vy != 178 || b[20].vz != 14 || b[21].vz != -14 ||
+        b[50].vx != 8 || b[50].vy != 178 || b[50].vz != -14) return;
+    for (i = 0; i < 4; i++) {
+        pv[outer[i]].vz = (short)((pv[outer[i]].vz * 5) / 7);      /* 14 -> 10: the horn narrows toward its point */
+        pv[mid[i]].vz = (short)(pv[mid[i]].vz / 2);                /* 14 -> 7 */
+        pv[tip[i]].vz = (short)(pv[tip[i]].vz / 7);                /* 14 -> 2: a real point in depth too */
+    }
+    for (i = 0; i < 2; i++) { pv[tip[i]].vx += 3; pv[tip[i]].vy += 5; }    /* (-8,178) -> (-5,183) */
+    for (i = 2; i < 4; i++) { pv[tip[i]].vx -= 3; pv[tip[i]].vy += 5; }    /* ( 8,178) -> ( 5,183) */
+}
 static void back_delta(int x, int y, int *dx, int *dy, int *dz) {
     int best[4] = {-1, -1, -1, -1}, bd[4] = {0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff};
     long sx = 0, sy = 0, sz = 0, sw = 0;
@@ -1613,6 +1631,7 @@ static void draw_character(int clip, int frame, int yaw_add) {
         }
     }
     back_pose(ch, pose);
+    if (character == 2) shape_bruce_horns(ch, pose);
     int x, z, a; track_pos(cur_s(PS), plat, &x, &z, &a);
     set_object(x, py, z, (pyaw + yaw_add) & 4095, 0);
     rgb_ov = 128;
@@ -1802,6 +1821,7 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
         }
     }
     back_pose(ch, pose);       /* the stand delta comes from this hero's own clip data, before the anim is restored */
+    if (idx == 2) shape_bruce_horns(ch, pose);
     load_character_anim(prev);
     set_object(x, y, z, yaw & 4095, 0);
     if (idx == NCHAR - 1) { tsb_ov = AIDOM_TPAGE; clut_ov = AIDOM_CLUT; }

@@ -4917,6 +4917,23 @@
    "depends": [
     "WP-7.205"
    ]
+  },
+  {
+   "id": "WP-7.207",
+   "area": "Battle for Rhodesia: visual depth pass - foliage cut-out sprites, better soldiers, building detail and mission-1 landmarks, lighting and shadows, near-ground detail",
+   "consoles": [
+    "ds"
+   ],
+   "symptom": "After WP-7.206 the owner asked for the top five next visual improvements: better trees/bushes, better soldiers, real building detail plus mission-1 landmarks, scene lighting and depth, and near-ground detail.",
+   "status": "doing",
+   "owner": "freebuff",
+   "updated": "2026-12-29",
+   "notes": "Claimed. Deep-dive capture review done; build items 1-5 of the ranked visual list in the world3d engine, art pack and mission 1 kit, verify in headless DeSmuME, update docs and tests, rebuild editor/launcher/zip.",
+   "done_when": "Foliage cut-out sprites, upgraded soldiers (2D sprite frames at range and a better near model), detailed huts/tents/towers/walls plus mission-1 gate/flag/radio mast landmarks, stronger directional lighting with contact shadows and hit vignette, and near-ground decals/grass clumps are built, seen in headless DeSmuME and tested; docs, knowledge, editor/launcher and zip refreshed.",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.206"
+   ]
   }
  ]
 }

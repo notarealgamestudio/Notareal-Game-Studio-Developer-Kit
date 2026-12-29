@@ -49,7 +49,8 @@ typedef struct {
     int frames_shown;
     int result;                   /* 0 = end of film, 1 = skipped */
     volatile int stop;
-    volatile int8_t sector_pending, frame_ready, cur_frame, cur_slice;
+    volatile int8_t sector_pending, frame_ready, cur_frame, cur_slice, ready_idx;
+    volatile int eof;             /* end-of-film sentinel seen (tools/make_movies.py appends it after the last frame) */
     int (*skip_cb)(void);
 } MovieWork;
 
@@ -62,13 +63,27 @@ static void mv_sector_handler(void) {
 
     if (!mv || mv->stop) return;
     CdGetSector(&mv->sector_header, sizeof(STR_Header) / 4);
-    if (mv->sector_header.magic != 0x0160) { mv->frame_ready = -1; return; }
+    /* End marker appended by tools/make_movies.py: hand over the last complete frame and stop. */
+    if (mv->sector_header.magic == 0xC0DE) {
+        if (mv->frame_id >= 0) {
+            if (mv->sector_count) mv->dropped_frames++;
+            else if (!mv->frame_ready) { mv->ready_idx = mv->cur_frame; mv->frame_ready = 1; }
+        }
+        mv->eof = 1;
+        return;
+    }
+    /* The drive reports XA audio sectors as data ready too (the callback buffer holds their ADPCM payload, not an
+     * STR header).  The CD hardware plays them itself, so they are just ignored here. */
+    if (mv->sector_header.magic != 0x0160) return;
     if (mv->sector_header.type != 0x8001) return;         /* not a video sector */
-    if ((int)mv->sector_header.frame_id < mv->frame_id) { mv->frame_ready = -1; return; }
+    if ((int)mv->sector_header.frame_id < mv->frame_id) { mv->eof = 1; return; }
 
     if ((int)mv->sector_header.frame_id > mv->frame_id) {
-        if (mv->sector_count) mv->dropped_frames++;
-        else mv->frame_ready = 1;
+        /* The previous frame is complete once a new frame starts. */
+        if (mv->frame_id >= 0) {
+            if (mv->sector_count) mv->dropped_frames++;
+            else if (!mv->frame_ready) { mv->ready_idx = mv->cur_frame; mv->frame_ready = 1; }
+        }
         mv->frame_id = (int)mv->sector_header.frame_id;
         mv->sector_count = mv->sector_header.sector_count;
         mv->cur_frame ^= 1;
@@ -139,10 +154,10 @@ static void mv_cd_event_handler(CdlIntrResult event, uint8_t *payload) {
 }
 
 static StreamBuffer *mv_next_frame(void) {
-    while (!mv->frame_ready) __asm__ volatile("");
-    if (mv->frame_ready < 0) return 0;
+    while (!mv->frame_ready && !mv->eof) __asm__ volatile("");
+    if (!mv->frame_ready) return 0;                       /* end of film, no complete frame left */
     mv->frame_ready = 0;
-    return &mv->frames[mv->cur_frame ^ 1];
+    return &mv->frames[mv->ready_idx];
 }
 
 int movie_work_size(void) { return (int)sizeof(MovieWork); }
@@ -188,6 +203,8 @@ int movie_play(const char *file, int (*skip_cb)(void), void *work, int work_len)
     mv->cur_frame = 0;
     mv->cur_slice = 0;
     mv->frame_ready = 0;
+    mv->ready_idx = 0;
+    mv->eof = 0;
     mv->result = 0;
 
     CdSync(0, 0);

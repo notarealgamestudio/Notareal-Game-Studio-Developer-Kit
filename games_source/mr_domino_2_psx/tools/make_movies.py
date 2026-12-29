@@ -105,6 +105,14 @@ def encode(name, frame_fn, nframes, audio_start, tmp):
         sectors = f.read(2336 * 8)
     if sectors.find(b'\x60\x01\x01\x80') < 0:               # an MDEC video sector header (magic 0x0160, type 0x8001)
         sys.exit("%s is not an STR stream (no 0x0160/0x8001 video sector in the first 8 sectors)" % name)
+    # End-of-film marker: one extra 2336-byte Mode 2 data sector after the last video frame.  The player reads
+    # real-time sectors (the CD drive plays the XA audio sectors itself and the callback still sees them as data),
+    # so it needs a clear end of stream that is not an audio sector: magic 0xC0DE, type 0xFFFF.
+    sentinel = bytearray(2336)
+    sentinel[0:8] = bytes((0x00, 0x00, 0x48, 0x00, 0x00, 0x00, 0x48, 0x00))
+    sentinel[8:12] = (0xC0DE).to_bytes(2, 'little') + (0xFFFF).to_bytes(2, 'little')
+    with open(out, 'ab') as f:
+        f.write(sentinel)
     print("%-8s %5d frames %6.1f s  %7.2f MB  (rendered in %.1fs)" % (
         name + '.STR', nframes, dur, os.path.getsize(out) / 1048576.0, time.time() - t0), flush=True)
 

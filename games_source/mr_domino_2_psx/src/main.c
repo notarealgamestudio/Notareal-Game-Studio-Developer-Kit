@@ -270,10 +270,12 @@ static void read_pad(void) {
 }
 #define HELD(b) (btn & (b))
 #define PRESSED(b) ((btn & (b)) && !(btn_prev & (b)))
-/* a movie is skipped by START or any face button (asked once per film frame by movie_play) */
+/* a movie is skipped by START or any face button (asked once per film frame by movie_play, after SKIP_GUARD frames;
+ * held, not just newly pressed, because read_pad() is not called while the film loops and the title press can leave
+ * a stale button state behind) */
 static int movie_skip_now(void) {
     read_pad();
-    return PRESSED(PAD_START) || PRESSED(PAD_CROSS) || PRESSED(PAD_CIRCLE) || PRESSED(PAD_SQUARE) || PRESSED(PAD_TRIANGLE);
+    return (btn & (PAD_START | PAD_CROSS | PAD_CIRCLE | PAD_SQUARE | PAD_TRIANGLE)) != 0;
 }
 
 /* ---------------------------------------------------------------- course, floor height, stages */

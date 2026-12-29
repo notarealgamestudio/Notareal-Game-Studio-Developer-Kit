@@ -30,6 +30,19 @@ One coordinate rule matters: **overlay Y is Y-down** (props, lane nodes, anchors
 node at overlay y -400 is at world height +400, and stage 6 part 1 at overlay y +1000 is the sewer
 at world y -1000. World x and z need no flip.
 
+Update, 29 December 2026: a second pass on the original US disc and in pcsx_rearmed measured
+**all 18 stage 4 board origins** and put every switch and tile cell on the world grid. See
+`docs/MR_DOMINO_TRIPPING_IN_THE_PARK_DEEP_DIVE.md` and the combined map
+`shots/mr_domino_stage4_park_map.png`. Main findings: the park has 1,078 different walkable
+cells on 18 boards; the start is on the edge between lane nodes 0 and 1 at (4,1,30) = (-3150,
+850); the outer lap is 37 nodes; switch world positions put switches 1–5 (100–150) beside the
+outer circuit, switch 6 (170) also beside it, and switches 7–9 (200, 250, 300) on the centre
+or west-bypass routes; stage 4 shows 155 dominoes at the start and a SLOW day clock of 2,790;
+kind 15 cells act as reset gates back to the start (freeze about 166 frames), not as the normal
+lap end; kind 3 stops the runner about 45 frames and refills the day clock; accel, decel and
+the gate score rule were measured on the outer lap. Still open: whether the clear counts any 5
+fired switches or a fixed 5, and why a gate hit after a laid lap lowered the score 620 -> 20.
+
 ---
 
 ## 0. Short answer
@@ -111,7 +124,9 @@ figure is correct: its floor is mostly tall ride geometry, not walking surface.
 
 - Required tricks: 5 / 7 / 5 / **5** / 8 / **all 11, part by part** (6-1: 3, 6-2: 4, 6-3: 1 then 3 —
   speedrun guide; deep dive §2). Our stage 6 JSON has only 4 tricks.
-- Starting domino supply: 88, 130, 140, 150, 160, **170**.
+- Starting domino supply: 88, 130, 140, **155**, 160, **170**. Stage 4 was measured as 155
+  at READY on the original US disc on 29 December 2026 (the earlier table value 150 came from a
+guide).
 - Top rank (UNIVERSE) thresholds: 25000, 40000, 28000, **40000**, **70000**, 40000.
 - The "Best in the U.S." minimum from the speedrun guide: 8000, 12000, 8500, **10000**,
   **28000**, **10000** (ROM table: 8000, 12000, 8000, 9000, 28000, 10000).
@@ -145,7 +160,7 @@ For scale, stage 1's map (same tool):
 
 Stage 1: 40 floor objects, 30.2 M area, compact ring inside x -2325..3100, z -3800..3206.
 
-### 2.2 Nine switches, five required, four optional (decoded + guides)
+### 2.2 Nine switches, five required, four optional (decoded + guides; world positions added 29 December)
 
 Decoded switch cells on stage 4 (re-decoded 26 Dec): switch 1..9 in overlay table order, with its
 handler score and gadget tile number:
@@ -174,7 +189,10 @@ handler score and gadget tile number:
   are the optional ones is still **open**: the overlay stores no "required" flag (the clear count 5
   is in stage data/EXE logic, not in the switch table). The scores give a hint only: the five
   lowest (100..150) could be the main-line set and the four highest (170..300) the detour set,
-  but no decoded value confirms it.
+  but no decoded value confirms it. **29 December:** the decoded world positions put switches
+  1–6 beside the outer circuit and 7–9 on the centre/west routes, so the five-lowest/four-highest
+  split is also the outer/detour split; see
+  `docs/MR_DOMINO_TRIPPING_IN_THE_PARK_DEEP_DIVE.md` §4.
 
 Three independent sources confirm that the park has real **alternative routes with their own
 tricks**:
@@ -251,8 +269,9 @@ the main circuit; a branch takes the outer loop or the raised deck.
 ### 2.4 Tile density: the park is covered in tiles (decoded)
 
 Stage 4 has **74 special tile cells** — the most of all six stages (stage 1: 30, stage 2: 40,
-stage 3: 6, stage 5: 0, stage 6: 11). Kinds present: 1 accel, 2 decel, 3 stall, 14 drag, 15 goal
-(same set as stage 1 and 2). A bigger floor needs more speed, slow-down, recover and reset tiles to
+stage 3: 6, stage 5: 0, stage 6: 11). Kinds present: 1 accel, 2 decel, 3 stall/recover, 14 drag,
+15 reset gate (same kinds as stage 1 and 2; on stage 4 kind 3 refills the day clock and kind 15
+sends the runner back to the start — see the 29 December deep dive). A bigger floor needs more speed, slow-down, recover and reset tiles to
 keep the lap alive and to feed the score game. The guide mentions the stage 4 route recommends a
 health (recover) tile but does not need one.
 
@@ -507,10 +526,13 @@ Still open:
 
 1. **Disassemble the 11 stage 6 switch handler functions** to learn what each switch scores.
 2. **Measure board origins** for the maps that hold no start cell (17 of stage 4's 18, 3 of
-   stage 6's 8 per part map groups). Then the switch cells get world positions and we can say
-   formally which stage 4 switches lie on the main loop and which on the side routes.
+   stage 6's 8 per part map groups). **Stage 4 done 29 December:** all 18 origins are in
+   `docs/MR_DOMINO_TRIPPING_IN_THE_PARK_DEEP_DIVE.md` §2 (boards 0–11 runtime-verified, boards
+   12–17 inferred from props/lanes). Stage 6 part-map origins remain open.
 3. **Watch/record the original stage 4 side route** to mark which 4 of the 9 switches are the
-   optional ones (the score hint puts the 4 highest scores on the detours).
+   optional ones (the score hint puts the 4 highest scores on the detours). **29 December:**
+   world positions put switches 1–6 beside the outer circuit and 7–9 on the centre/west routes;
+   a controlled firing run is still needed to prove the clear's five-switch rule.
 4. **Build**: stage 4 real 81-node loop with branches + 9 switches (5 required); stage 5 real
    8 + 2; stage 6 three parts (sewer/street/rooftop) with the real tile kinds (done for tiles;
    switch scores still open).

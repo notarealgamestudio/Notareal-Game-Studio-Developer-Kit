@@ -5379,6 +5379,28 @@
       "depends": [
         "WP-7.213"
       ]
+    },
+    {
+      "id": "WP-7.215",
+      "phase": 7,
+      "title": "ICW: split guard from reversal, contextual timing coach, counter grading, and editable reversal/guard/hit windows (recomp reference pass)",
+      "start_from": [
+        "docs/research/RECOMP_WRESTLING_PASS_2026-12-30.md",
+        "ds/icw_source/source/match.c",
+        "ds/engine/wrestling/source/match.c",
+        "ds/kit/nrkit.js",
+        "ds/editor/editor_fight.js"
+      ],
+      "deliverable": "Both ICW match engines hold L guard while held and reserve the first frames of guard for a timed reversal; the full game adds priority coaching for lockup counters, incoming blows, guard/reversal, submissions and kick-outs, and counts reversals in the match critic score and report; the Wrestling tab exposes reversal window, guard frames and hit window; WTMG carries six u16 values; a research note records exactly what was taken or rejected from ndsrecomp, WWE-SVR2010-RECOMP and SVR07-Recomp without copying code or assets.",
+      "done_when": "Host rule tests pass; test_wrestle_ds, test_wrestle_table, test_wrestling, test_docs, test_tasks and test_knowledge pass; both DS ROMs rebuild (or the build limit is recorded); task board, session log, fixes and knowledge are updated; docs record exactly what was verified and what was not run.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.173"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Claimed 2026-12-30 by freebuff. Owner: deep-dive the three recomp repos and use anything that fits to improve ICW wrestling gameplay. Plan: sustained L guard + timed early guard reversal, priority on-screen coaching, critic reward/report for counters, data-driven timing in the studio engine (WTMG six u16) with editor controls, host-testable shared rules, and a reference provenance note. No reference code or game assets copied."
     }
   ]
 }

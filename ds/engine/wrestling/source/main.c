@@ -94,9 +94,10 @@ static void camera(int mode)
 static const int SLOT[12] = { C_STEVE, C_AUSTIN, C_VIPER, C_JOE, C_MICHELLE, C_DANNY, C_REBECCA, C_MONTE, C_SQUID, C_VANE, C_THIEF, C_ROOKIE };
 static int roster[12], nroster, fixed_type = 5;
 extern int limb_on;   // match.c: body-part damage switch
-extern int wr_floor, wr_topr, wr_topr_hit;   // match.c: TNA Impact DS floor time and top-rope dive frames
-/* WTMG: three u16 (frames): floor time after a two-man move, top-rope dive length, frame the dive lands on. The values are
- * clamped to what the engine can play; without the section the TNA Impact: Cross the Line timings (130, 130, 60) stand. */
+extern int wr_floor, wr_topr, wr_topr_hit, wr_rev, wr_guard, wr_hitwin;   // match.c: TNA floor/dive and guard/reversal/hit windows
+/* WTMG: six u16 (frames): floor time after a two-man move, top-rope dive length, frame the dive lands on, reversal window,
+ * guard duration, strike hit window. The values are clamped to what the engine can play; without the section the TNA
+ * Impact: Cross the Line timings (130, 130, 60) and guard 9/22/8 stand. */
 static void load_timing(void)
 {
     const NrgHeader *H = (const NrgHeader *)nr_gamedata;
@@ -106,6 +107,11 @@ static void load_timing(void)
         if (n >= 2) { int v = p[0] | (p[1] << 8); if (v >= 60 && v <= 255) wr_floor = v; }
         if (n >= 4) { int v = p[2] | (p[3] << 8); if (v >= 100 && v <= 250) wr_topr = v; }
         if (n >= 6) { int v = p[4] | (p[5] << 8); if (v >= 20 && v <= wr_topr - 70) wr_topr_hit = v; }
+        if (n >= 8) { int v = p[6] | (p[7] << 8); if (v >= 1 && v <= 24) wr_rev = v; }
+        if (n >= 10) { int v = p[8] | (p[9] << 8); if (v >= 5 && v <= 60) wr_guard = v; }
+        if (n >= 12) { int v = p[10] | (p[11] << 8); if (v >= 1 && v <= 24) wr_hitwin = v; }
+        if (wr_rev >= wr_guard) wr_rev = wr_guard - 1;
+        if (wr_rev < 1) wr_rev = 1;
     }
 }
 // FACE: u8 count, 3 pad, then count records: u8 roster slot, 3 pad, 64x64 RGB555 (8192 bytes) - the face wrap that replaces the generated face

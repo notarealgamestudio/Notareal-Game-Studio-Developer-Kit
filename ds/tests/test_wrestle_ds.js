@@ -6,11 +6,18 @@ ck(String.fromCharCode(...b.slice(20, 24)) === 'WRCF', 'section id WRCF'); ck(b[
 ck(b[off + 2] === 1, 'rules byte: body-part damage on by default');
 ck(K.buildDSWrestling({ wrestle: { ...W, limbs: false } }).block[off + 2] === 0, 'body-part damage can be turned off');
 /* WTMG: match timings in frames, the TNA Impact: Cross the Line numbers by default; the engine reads them, no rebuild needed */
-const tr = K.buildDSWrestling({ wrestle: { ...W, floorFrames: 200, topRopeFrames: 160, topRopeLand: 90 } }).block, tdv = new DataView(tr.buffer, tr.byteOffset), toff = tdv.getUint32(24 + 12, true);
-ck(tdv.getUint32(16, true) === 2 && String.fromCharCode(...tr.slice(20 + 12, 24 + 12)) === 'WTMG', 'project timings are written as a second section WTMG');
+const tr = K.buildDSWrestling({ wrestle: { ...W, floorFrames: 200, topRopeFrames: 160, topRopeLand: 90, guardFrames: 30, reverseFrames: 12, hitWindow: 10 } }).block, tdv = new DataView(tr.buffer, tr.byteOffset), toff = tdv.getUint32(24 + 12, true);
+ck(tdv.getUint32(16, true) === 2 && String.fromCharCode(...tr.slice(20 + 12, 24 + 12)) === 'WTMG' && tdv.getUint32(28 + 12, true) === 12, 'project timings are written as a second 12-byte section WTMG');
 ck(tr[toff] === 200 && tr[toff + 1] === 0 && tr[toff + 2] === 160 && tr[toff + 4] === 90, 'WTMG holds floor 200, top-rope 160, landing 90');
-ck(K.buildDSWrestling({ wrestle: { ...W, floorFrames: undefined, topRopeFrames: undefined, topRopeLand: undefined } }).block.length < tr.length, 'no WTMG when the project leaves the engine its TNA defaults');
-ck(/int wr_floor = 130/.test(require('fs').readFileSync(__dirname + '/../engine/wrestling/source/match.c', 'utf8')) && /"WTMG"/.test(require('fs').readFileSync(__dirname + '/../engine/wrestling/source/main.c', 'utf8')), 'the engine source reads WTMG and defaults to the TNA numbers');
+ck(tr[toff + 6] === 12 && tr[toff + 7] === 0 && tr[toff + 8] === 30 && tr[toff + 10] === 10, 'WTMG holds reversal 12, guard 30, hit window 10');
+const tclamp = K.buildDSWrestling({ wrestle: { ...W, guardFrames: 10, reverseFrames: 24, hitWindow: 99 } }).block, tc = new DataView(tclamp.buffer, tclamp.byteOffset), tco = tc.getUint32(24 + 12, true);
+ck(tclamp[tco + 6] === 9 && tclamp[tco + 8] === 10 && tclamp[tco + 10] === 24, 'reverse window stays below guard and windows clamp');
+ck(K.buildDSWrestling({ wrestle: { ...W, floorFrames: undefined, topRopeFrames: undefined, topRopeLand: undefined, guardFrames: undefined, reverseFrames: undefined, hitWindow: undefined } }).block.length < tr.length, 'no WTMG when the project leaves the engine its defaults');
+const emsrc = require('fs').readFileSync(__dirname + '/../engine/wrestling/source/match.c', 'utf8'), emmain = require('fs').readFileSync(__dirname + '/../engine/wrestling/source/main.c', 'utf8'), fsrc = require('fs').readFileSync(__dirname + '/../icw_source/source/match.c', 'utf8'), rsrc = require('fs').readFileSync(__dirname + '/../shared/wrestle_rules.h', 'utf8');
+ck(/int wr_floor = 130/.test(emsrc) && /"WTMG"/.test(emmain) && /n >= 12/.test(emmain) && /wr_rev/.test(emmain) && /wr_hitwin/.test(emmain), 'the engine source reads all six WTMG values and defaults to the TNA numbers');
+ck(/wr_guard_held_dur/.test(emsrc) && /wr_guard_held_dur/.test(fsrc) && /wr_reversal\(d->t, wr_rev\)/.test(emsrc) && /wr_reversal\(d->t, wr_rev\)/.test(fsrc) && /wr_in_hitwin/.test(rsrc), 'both match engines share hold-guard, timed reversal and hit-window rules');
+ck(/INCOMING: TAP L TO REVERSE/.test(fsrc) && /MASH A \+ B: KICK OUT/.test(fsrc) && /COUNTERS %d  BIG FINISH/.test(fsrc) && /crit_rev/.test(fsrc), 'the full game has defensive coach hints and counts counters in the report');
+ck(/reverse_lock\(s, o\)/.test(emsrc) && /reverse_lock\(a, d\)/.test(emsrc), 'the studio engine lets player and CPU counter a lockup');
 const rec = off + 4 + 80; ck(String.fromCharCode(...b.slice(rec, rec + 8)) === 'LADY HEX', 'name upper-cased'); ck(b[rec + 16] === 1 && b[rec + 17] === 5 && b[rec + 27] === 3 && b[rec + 28] === 1, 'look, finisher and heel bytes');
 ck(b[rec + 25] === 95 && b[rec + 26] === 90, 'height and build x100');
 ck(b[off + 4 + 32] === 100 && b[off + 4 + 40 + 33] === 110, 'stat bytes (power/toughness)');

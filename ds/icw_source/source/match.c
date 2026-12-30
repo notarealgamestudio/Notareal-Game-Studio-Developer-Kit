@@ -3,6 +3,7 @@
 #include "icw.h"
 #include "motion.h"
 #include "../../shared/wrestle_moves.h"
+#include "../../shared/wrestle_rules.h"
 #include <stdlib.h>
 #include <string.h>
 #pragma GCC optimize("Os")   // the entrance and match code share EWRAM with the town and the arcade
@@ -222,8 +223,8 @@ static int whit(const WrestleMove *m) { return m && m->hit ? m->hit : wdur(m) / 
  * frames in which the blow can land (AttackJabLeftHigh_03 13..17, AttackSideSnapKick_01 16..21, AttackChop_01 25..31);
  * the game tests the hit every frame of that window and lands it once. The median width of the 130 strike records is
  * 8 frames, so a strike now stays live for HIT_WIN frames from its hit frame instead of one frame. */
-#define HIT_WIN 8
-static int in_hitwin(int t, int hit) { return t >= hit && t <= hit + HIT_WIN; }
+int wr_hitwin = 8, wr_rev = 9, wr_guard = 22;   // hit window, reversal window, guard duration (frames)
+static int in_hitwin(int t, int hit) { return wr_in_hitwin(t, hit, wr_hitwin); }
 static const char *const SUB_NAME[3] = { "ARM BAR", "LEG LOCK", "SLEEPER HOLD" };   // UP+B, LEFT/RIGHT+B, DOWN+B on a downed rival
 #define PAIR_TAIL 14     // frames the giver of a two-man move stays in it after it lands (SvR 2010: giver clip median 20 frames, taker 121)
 #define DOWN_BASE 130    // taker's floor time after a two-man move (TNA Impact DS: lying idle 75 frames + get-up 55 = 130)
@@ -745,7 +746,7 @@ static void banner_text(const char *s, u16 col)
 // ---------------------------------------------------------------- impact
 /* A landing blow holds the picture for a few frames, shakes the camera and speaks in its own weight: a slap, a
  * smack, a thud, and a finisher that goes through the floor. The crowd answers the heavy ones by itself. */
-static int crit_heat, crit_sell, crit_near, crit_big, crit_score;
+static int crit_heat, crit_sell, crit_near, crit_big, crit_score, crit_rev;
 static char crit_grade = 'C';
 static const char *crit_line = "";
 static int match_start;
@@ -825,7 +826,22 @@ static void move_hint(void)
     int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
     int id; const char *l1, *l2;
     int pi = prop_near(p);
-    if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
+    int threat = attacking(o) && dist(p, o) < 1.8f;
+    /* Defensive timing comes first: it is the only hint that expires in a few frames. */
+    if (p->state == S_LOCK_D && p->t < wr_rev) { id = 20; l1 = "A NOW: COUNTER LOCKUP"; l2 = "TAP A BEFORE HE BREAKS IT"; }
+    else if (p->state == S_PINNED) { id = 21; l1 = "MASH A + B: KICK OUT"; l2 = "BREAK THE COUNT"; }
+    else if (p->state == S_SUB_D) {
+        id = 22;
+        if (sub_ph == 0) { l1 = "BRACE: HOLD IS LOCKING IN"; l2 = "MASH A + B WHEN IT TIGHTENS"; }
+        else { l1 = "MASH A + B: ESCAPE THE HOLD"; l2 = "STAY OUT OF THE ROPES"; }
+    }
+    else if (threat && p->state == S_BLOCK) {
+        if (wr_reversal(p->t, wr_rev)) { id = 23; l1 = "REVERSAL WINDOW!"; l2 = "YOU PRESSED L IN TIME"; }
+        else { id = 24; l1 = "GUARD UP: CHIP DAMAGE ONLY"; l2 = "RELEASE AND TAP L LATE TO REVERSE"; }
+    }
+    else if (threat && p->state == S_IDLE) { id = 25; l1 = "INCOMING: TAP L TO REVERSE"; l2 = "HOLD L: GUARD   TAP LATE: COUNTER"; }
+    else if (p->state == S_BLOCK) { id = 26; l1 = "GUARD UP"; l2 = "HOLD L TO STAY   TAP LATE: REVERSE"; }
+    else if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
     else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
     else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
     else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
@@ -883,7 +899,8 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
     float rel = fabsf(wrap180(face_to(a, d) - a->yaw));
     if (dist(a, d) > 1.25f || !standing(d) || rel > 55) return 0;
     if (d->state == S_BLOCK) {
-        if (d->t < 9) {                                       // blocked on the frame: reversal
+        if (wr_reversal(d->t, wr_rev)) {                      // guard started in time: counter
+            crit_rev++;
             set_state(a, S_KNOCK, 24); hurt(a, 6); gain(d, 12); thud(1); crowd_react(1);
             set_state(d, S_IDLE, 0); d->cool = 4; banner_text("REVERSAL!", RGB15(31, 26, 10));
             motion_hit(&a->mo, 1.0f);
@@ -986,7 +1003,7 @@ static void try_block(W *a, W *d)
 {
     if (a->state != S_IDLE || a->cool) return;
     a->yaw = face_to(a, d);
-    set_state(a, S_BLOCK, 22); a->cool = 8;
+    set_state(a, S_BLOCK, wr_guard); a->cool = 8;
 }
 
 static void try_taunt(W *a)
@@ -1465,7 +1482,7 @@ static void ai(W *a, W *d)
     (void)a; (void)d; return;
 #endif
     if (a->state == S_CHAIN) { const WrestleMove *m = wmv(WM_STRIKE, a->cn); if (a->cn < 3 && a->t >= whit(m) - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
-    if (a->state == S_LOCK_D) { if (a->t < 8 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
+    if (a->state == S_LOCK_D) { if (a->t < wr_rev - 1 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }   // he can counter the lockup too
     if (a->state != S_IDLE) { a->speed = 0; return; }
     int sk = cpu_skill();                             // 0 at chapter 1, 7 at chapter 8: how sharp he is
     if (match_type == MT_NODQ) {                      // he wants a weapon too
@@ -1676,12 +1693,12 @@ static void update_sub(void)
 // A wrestler in a lockup can turn it around with a quick press: the most satisfying thing in a wrestling game.
 static void reverse_lock(W *me, W *them)
 {
-    if (me->state != S_LOCK_D || me->t > 8 || them->state != S_LOCK_A) return;
+    if (me->state != S_LOCK_D || me->t >= wr_rev || them->state != S_LOCK_A) return;
     me->yaw = face_to(me, them); them->yaw = face_to(them, me);
     me->state = S_LOCK_A; me->t = 0; me->dur = 24; me->cool = 0;
     them->state = S_LOCK_D; them->t = 0; them->dur = 24; them->cool = 0;
     me->mv = in_dir; them->mv = rand() % 5;
-    hurt(them, 4); gain(me, 10); sfx(SFX_HIT);
+    hurt(them, 4); gain(me, 10); sfx(SFX_HIT); crit_rev++;
     banner_text("COUNTERED THE LOCKUP!", RGB15(31, 26, 10));
     motion_hit(&me->mo, 0.4f);
 }
@@ -1733,7 +1750,8 @@ static void end_match(int wi, const char *how)
     /* ---- the critic: heat, selling, near falls and the finish, into one grade and one line */
     {
         int fin = crit_big ? 25 : 8;                       /* a finish off a big move is worth more than a roll-up */
-        int sc = crit_heat + crit_sell + crit_near + fin;
+        int revb = crit_rev > 3 ? 15 : crit_rev * 5;        /* timed counters lift a match, up to 15 */
+        int sc = crit_heat + crit_sell + crit_near + revb + fin;
         if (crit_heat > 45) sc -= crit_heat - 45;          /* heat plateaus: a hundred strikes is not a classic */
         if (sc > 100) sc = 100; if (sc < 0) sc = 0;
         crit_score = sc;
@@ -1786,7 +1804,7 @@ static void match_report(void)
     draw_text(fb, font_ui_bin, 8, 108, b, RGB15(26, 28, 31));
     sprintf(b, "HEAT %d  SELLING %d  NEAR FALLS %d", crit_heat, crit_sell, crit_near);
     draw_text(fb, font_ui_bin, 8, 120, b, RGB15(24, 26, 31));
-    sprintf(b, "BIG FINISH %s", crit_big ? "YES" : "NO");
+    sprintf(b, "COUNTERS %d  BIG FINISH %s", crit_rev, crit_big ? "YES" : "NO");
     draw_text(fb, font_ui_bin, 8, 132, b, RGB15(24, 26, 31));
     draw_text_fit(fb, font_ui_bin, 128, 146, crit_line, RGB15(31, 28, 12), 240);
     draw_text(fb, font_ui_bin, 8, 160, "START: CONTINUE", RGB15(20, 21, 27));
@@ -2329,7 +2347,7 @@ int match_run(u16 *subfb, int player, int opp)
     sub = subfb;
     player_id = player; opp_id = opp; won = 0; title_belt = -1;
     match_start = frame;
-    crit_heat = crit_sell = crit_near = crit_big = crit_score = 0; crit_grade = 'C'; crit_line = "";
+    crit_heat = crit_sell = crit_near = crit_big = crit_score = crit_rev = 0; crit_grade = 'C'; crit_line = "";
     init_poses();
     memset(w, 0, sizeof w);
     memset(&ref, 0, sizeof ref);
@@ -2518,7 +2536,10 @@ int match_run(u16 *subfb, int player, int opp)
                     }
                     buf = -1; buf_t = 0;
                 }
-                if (kd & KEY_L) try_block(s, o);                     // tap L: guard up
+                if (kh & KEY_L) {                                     // hold L: guard up; tap late inside the window: reverse
+                    if (s->state == S_BLOCK) s->dur = wr_guard_held_dur(s->t, s->dur, 1);
+                    else try_block(s, o);
+                }
             }
             if (match_type == MT_RUMBLE) {                    // the men already here fight on while the next one walks down
                 for (int i = 1; i < NR; i++)
@@ -2561,7 +2582,7 @@ int match_run(u16 *subfb, int player, int opp)
 #endif
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);
-            if (!ban_timer && !match_over && fight_t >= 90 && (frame & 15) == 0) move_hint();
+            if (!ban_timer && !match_over && fight_t >= 90 && (frame & 3) == 0) move_hint();
         } else {
             over_t++;
             W *win = &w[win_idx], *los = NULL;

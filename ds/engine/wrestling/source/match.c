@@ -3,6 +3,7 @@
 #include "icw.h"
 #include "motion.h"
 #include "limb.h"
+#include "../../../shared/wrestle_rules.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -150,8 +151,8 @@ int wr_topr_hit = 60;   // frame of the dive when it lands
  * frames in which the blow can land (AttackJabLeftHigh_03 13..17, AttackSideSnapKick_01 16..21, AttackChop_01 25..31);
  * the game tests the hit every frame of that window and lands it once. The median width of the 130 strike records is
  * 8 frames, so a strike now stays live for HIT_WIN frames from its hit frame instead of one frame. */
-#define HIT_WIN 8
-static int in_hitwin(int t, int hit) { return t >= hit && t <= hit + HIT_WIN; }
+int wr_hitwin = 8, wr_rev = 9, wr_guard = 22;   // hit window, reversal window, guard duration (frames); main.c reads WTMG
+static int in_hitwin(int t, int hit) { return wr_in_hitwin(t, hit, wr_hitwin); }
 
 static float wrap180(float a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
 static float dist(const W *a, const W *b) { float dx = a->x - b->x, dz = a->z - b->z; return sqrtf(dx * dx + dz * dz); }
@@ -281,7 +282,16 @@ static void move_hint(void)
     W *p = &w[0], *o = &w[1];
     int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
     int id; const char *l1, *l2;
-    if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
+    int threat = attacking(o) && dist(p, o) < 1.8f;
+    if (p->state == S_LOCK_D && p->t < wr_rev) { id = 20; l1 = "A NOW: COUNTER LOCKUP"; l2 = "TAP A BEFORE HE BREAKS IT"; }
+    else if (p->state == S_PINNED) { id = 21; l1 = "MASH A + B: KICK OUT"; l2 = "BREAK THE COUNT"; }
+    else if (threat && p->state == S_BLOCK) {
+        if (wr_reversal(p->t, wr_rev)) { id = 23; l1 = "REVERSAL WINDOW!"; l2 = "YOU PRESSED L IN TIME"; }
+        else { id = 24; l1 = "GUARD UP: CHIP DAMAGE ONLY"; l2 = "RELEASE AND TAP L LATE TO REVERSE"; }
+    }
+    else if (threat && p->state == S_IDLE) { id = 25; l1 = "INCOMING: TAP L TO REVERSE"; l2 = "HOLD L: GUARD   TAP LATE: COUNTER"; }
+    else if (p->state == S_BLOCK) { id = 26; l1 = "GUARD UP"; l2 = "HOLD L TO STAY   TAP LATE: REVERSE"; }
+    else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
     else if (o->state == S_DOWN) { id = 2; l1 = "DOWN+A: LEG DROP"; l2 = "UP+A: ELBOW   Y: PIN"; }
     else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
     else {
@@ -331,7 +341,7 @@ static int land_hit(W *a, W *d, int dmg, int knock)
     float rel = fabsf(wrap180(face_to(a, d) - a->yaw));
     if (dist(a, d) > 1.25f || !standing(d) || rel > 55) return 0;
     if (d->state == S_BLOCK) {
-        if (d->t < 9) {                                       // blocked on the frame: reversal
+        if (wr_reversal(d->t, wr_rev)) {                      // guard started in time: counter
             set_state(a, S_KNOCK, 24); hurt(a, 6); gain(d, 12); sfx(SFX_HIT);
             set_state(d, S_IDLE, 0); d->cool = 4; banner_text("REVERSAL!", RGB15(31, 26, 10));
             motion_hit(&a->mo, 1.0f);
@@ -390,7 +400,20 @@ static void try_block(W *a, W *d)
 {
     if (a->state != S_IDLE || a->cool) return;
     a->yaw = face_to(a, d);
-    set_state(a, S_BLOCK, 22); a->cool = 8;
+    set_state(a, S_BLOCK, wr_guard); a->cool = 8;
+}
+
+// A wrestler in a lockup can turn it around with a quick A press inside the reversal window.
+static void reverse_lock(W *me, W *them)
+{
+    if (me->state != S_LOCK_D || me->t >= wr_rev || them->state != S_LOCK_A) return;
+    me->yaw = face_to(me, them); them->yaw = face_to(them, me);
+    me->state = S_LOCK_A; me->t = 0; me->dur = 24; me->cool = 0;
+    them->state = S_LOCK_D; them->t = 0; them->dur = 24; them->cool = 0;
+    me->mv = in_dir; them->mv = rand() % 5;
+    hurt(them, 4); gain(me, 10); sfx(SFX_HIT);
+    banner_text("COUNTERED THE LOCKUP!", RGB15(31, 26, 10));
+    motion_hit(&me->mo, 0.4f);
 }
 
 static void try_taunt(W *a)
@@ -843,6 +866,7 @@ static void ai(W *a, W *d)
     (void)a; (void)d; return;
 #endif
     if (a->state == S_CHAIN) { if (a->cn < 3 && a->t >= CH_HIT[a->cn] - 2 && !a->combo && (rand() % 5) == 0) a->combo = 1; a->speed = 0; return; }
+    if (a->state == S_LOCK_D) { if (a->t < wr_rev - 1 && (rand() % 4) == 0) reverse_lock(a, d); a->speed = 0; return; }
     if (a->state != S_IDLE) { a->speed = 0; return; }
     if (attacking(d) && dist(a, d) < 1.5f && !a->cool && (rand() % 9) == 0) { try_block(a, d); return; }
     float dd = dist(a, d);
@@ -1231,6 +1255,7 @@ int match_run(u16 *subfb, int player, int opp)
 
             // ---- player
             W *s = &w[0], *o = &w[1];
+            if (kd & KEY_A) reverse_lock(s, o);            // A on the first frames of a lockup: counter it
             float dx = 0, dz = 0;
             if (kh & KEY_LEFT) dx -= 1;
             if (kh & KEY_RIGHT) dx += 1;
@@ -1273,6 +1298,10 @@ int match_run(u16 *subfb, int player, int opp)
                     if (buf == 2) try_pin(s, o);
                     if (buf == 3) { if (attacking(o) && dist(s, o) < 1.8f) try_block(s, o); else try_taunt(s); }
                     buf = -1; buf_t = 0;
+                }
+                if (kh & KEY_L) {                       // hold L: guard up; tap late inside the window: reverse
+                    if (s->state == S_BLOCK) s->dur = wr_guard_held_dur(s->t, s->dur, 1);
+                    else try_block(s, o);
                 }
             }
             ai(o, s);

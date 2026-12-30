@@ -2,6 +2,27 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## Guard vs reversal, timing coach, counter grading and editable windows (WP-7.215, 30 December 2026)
+- The three recomp references (`ndsrecomp`, `WWE-SVR2010-RECOMP`, `SVR07-Recomp`) contain runtimes/wrappers, not open
+  match rules. No code or game assets were copied; full provenance and decisions are in
+  `docs/research/RECOMP_WRESTLING_PASS_2026-12-30.md`.
+- `ds/shared/wrestle_rules.h` (new) holds the frame rules: inclusive hit window, reversal check, held-guard extension
+  and guard liveness. Both `match.c` engines and `ds/tests/test_wrestle_rules.c` use it.
+- Both engines: `L` held keeps guard up as long as it is held; the first 9 frames from guard start reverse an incoming
+  blow; later guard only chips 1/4 damage. A tap still lasts 22 frames; release ends guard 2 frames later. Globals
+  `wr_guard = 22`, `wr_rev = 9`, `wr_hitwin = 8` drive the timings.
+- Full game: priority hints cover lockup counter (`A`), incoming blow (`L`), reversal window, held guard chip warning,
+  submission escape and kick-out; hint refresh runs every 4 frames instead of 16. Lockup and guard reversals increment
+  `crit_rev`; the critic adds 5 per counter up to 15 and the report prints `COUNTERS n  BIG FINISH ...`.
+- Studio engine: the player finally has hold `L` guard and `A` lockup counter; the CPU can counter lockups too. `WTMG`
+  is now six u16 values (floor, top-rope, landing, reversal window, guard frames, hit window); old 3-value sections
+  still load with guard defaults. Kit `WRESTLE_TIMING()` and the editor Wrestling tab expose all six, clamped
+  (reversal 1..24, guard 5..60, reversal <= guard - 1, hit window 1..24).
+- Builds: `nr_wrestling.nds` 1,489,008 B md5 `07fd43cec77849d93bd85056bd9d995a`, `icw.nds` 2,272,644 B md5
+  `ac7cc1f658501a2ff51e16b6c39a3fd9`, artifact `ds/artifacts/icw_wrestling/icw_wrestling.nds` updated. Host rule test
+  15/0; tests green; editor bundle rebuilt. NOT RUN in an emulator or handheld this pass; the new play and coach text
+  were not seen on screen.
+
 ## TNA five-phase submissions and the rest of the hit windows (WP-7.173, 26 December 2026)
 - TNA's holds are five clip phrases: `In` (lock it in), `Cyc` (loop while the defender fights), `Wrench` (tighter),
   `Out` (release) and `Win` (tap-out). Only In (handler 11,13, reaction 13), Out (6,7, reaction 0) and Win (17,53,

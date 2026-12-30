@@ -19,6 +19,7 @@
 #include "fa_crypt_bin.h"
 #include "fa_liquor_bin.h"
 #include "fa_tapes_bin.h"
+#include "fa_tapelab_bin.h"
 #include "fa_barber_bin.h"
 #include "fa_bbq_bin.h"
 #include "fa_church_bin.h"
@@ -33,7 +34,8 @@
 
 // ---------------------------------------------------------------- 0: SMOKEY CITY
 // North Memphis, between Jackson and Chelsea, from Manassas to Watkins. Church to the north-west, record shop
-// and the Crypt Studio to the north-east, corner store, boarded house, liquor store and flats on the south side.
+// and the Crypt Studio to the north-east, the always-open TAPE LAB beside the corner store, boarded house,
+// liquor store and flats on the south side.
 static const Bldg B_HW[] = {
     { -34, -38, -8, -12, 7.5f, fa_church_bin, 62, 56, 68, 0, "MT ZION CHURCH", K_LOCKED, 0 },
     { 8, -22, 24, -10, 5.0f, fa_sigil_bin, 44, 38, 50, 0, "SIGIL RECORDS", K_LOCKED, 0 },
@@ -44,6 +46,7 @@ static const Bldg B_HW[] = {
     { -38, 28, -22, 38, 7.0f, fa_apts_bin, 54, 52, 62, 1, "SMOKEY CITY APTS", K_LOCKED, 0 },
     { 9, 27, 22, 37, 4.5f, fa_bbq_bin, 58, 50, 44, 1, "SMOKEHOUSE", K_SHOP, 0 },
     { -18, 28, -8, 38, 4.0f, fa_barber_bin, 48, 46, 56, 1, "NORTH CUTS", K_SHOP, 1 },
+    { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, "TAPE LAB", K_STUDIO, 0 },
 };
 static const Exit E_HW[] = {
     { 36, -6, "FRAYSER", "The road east runs to Frayser. A: walk it.", 1, 0, 24 },

@@ -1565,7 +1565,8 @@ static void round_rect(int x, int y, int w, int h, int r, int g, int b) {
     rect(x, y + rad, w, h - 2 * rad, r, g, b);
 }
 /* the title logo: NO ONE CAN STOP / MR. DOMINO in heavy white letters with a dark outline, as in the original;
- * the domino badge at the right is shown on the menu only (the title puts its mascot sticker there) */
+ * the domino badge at the right is used by the opening cinematic's logo card (the title and menu use the drawn
+ * title picture titlebg.bin instead) */
 static void logo_tile(int x, int y, int w, int h, int kind);
 static void front_logo(int badge) {
     big_text2(16, 22, 2, 3, 2, "NO ONE CAN STOP", 250, 248, 240);
@@ -1936,6 +1937,18 @@ static int hero_pips = 1;   /* 0 while the intruder hero is drawn: only the play
 /* one of the five real characters standing alone in front of the cinematic backdrop.  Each hero uses his or her
  * own animation file: the clips morph the character's own vertex count (90 Mr, 120 Miss/DAM, 98 Bruce, 88 Pierre),
  * so Mr. Domino's 90-vertex clip on another mesh would tear it apart. */
+/* the original's title figure: the real playable character standing bottom left on the title picture, drawn
+ * live with the run's own mesh, texture sheet and grey palette (not a drawn or baked picture), turned a little
+ * toward the viewer with the quiff up-left and placed where the 1998 title's figure stands (x 60..130, feet at
+ * y 207).  Only the title state calls it; the start menu shows the same picture without the figure, as the
+ * original's menu does. */
+static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame);
+static void title_hero(void) {
+    set_camera_p(520, 340, 0, 2048, 22);
+    gte_SetGeomOffset(96, 146);              /* places the figure at x 58..131, feet y 207 */
+    draw_hero(character, 0, 0, 0, 804, 0, 0);  /* front view turned a little, quiff up-left as on the original */
+    gte_SetGeomOffset(SW / 2, SH / 2);
+}
 static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame) {
     int idx = who < 0 || who >= NCHAR ? 0 : who;
     const OBJ *ch = &charO[idx];
@@ -2428,15 +2441,17 @@ static void hud(void) {
     if (playing) hud_play();
     switch (state) {
     case ST_TITLE: {
+        bub_text_c(188, 1, "PRESS ANY BUTTON!!", 236, 60, 56);     /* red, as on the original's title */
         if (best) { sprintf(b, "BEST %d", best); bub_text(246, 227, 1, b, 255, 226, 90); }
         break;
     }
     case ST_MENU: {
-        front_logo(1);
+        /* the start menu sits on the same title picture as the title (no second logo screen), with the menu
+         * lines on the green band at the original's rows and no figure, as in the original */
         int n = menu_count();
         for (int i = 0; i < n; i++) {
             int kind = menu_kind(i), on = i == menu_i, dim = menu_dim(i);
-            int y = 96 + i * 24; char lb[24];
+            int y = 136 + i * (n >= 4 ? 22 : 27); char lb[24];
             if (kind == 0) strcpy(lb, "START"); else if (kind == 1) strcpy(lb, "CONTINUE");
             else if (kind == 2) sprintf(lb, "RESTART X%d", continues); else strcpy(lb, "OPTION");
             int r, g, bb;
@@ -2666,7 +2681,9 @@ static void hud(void) {
         big_text_c(82, 1, b, 240, 240, 232);
         sprintf(b, "NUMBERS LEFT  %d", supply); big_text_c(94, 1, b, 240, 240, 232);
         if (clear_rank >= 0) {
-            sprintf(b, "YOU ARE THE BEST %s THE %s", clear_rank >= 5 ? "ON" : "IN", RANKWORD[clear_rank]);
+            /* the original's own phrase choice (ROM table 0x80073480: 0 = "IN THE" for every rank except EARTH,
+             * 1 = "ON THE" for EARTH): YOU ARE THE BEST + IN THE/ON THE + the rank word */
+            sprintf(b, "YOU ARE THE BEST %s THE %s", clear_rank == 6 ? "ON" : "IN", RANKWORD[clear_rank]);
             big_text_c(108, 1, b, 255, 226, 90);
         }
         if (clear_rank >= 0 && clear_rank > clear_rank_was) {
@@ -3037,18 +3054,23 @@ static void game_frame(void) {
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED
         || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_ENDING) {
-        if (state == ST_TITLE) {
-            if (!title_bg_on) {                       /* the title picture goes into both framebuffers once */
+        /* one title screen, as in the original: the title and the start menu are the same drawn board.  The
+         * picture goes into both framebuffers when either screen opens; the title adds the live playable
+         * character and PRESS ANY BUTTON!!, the menu adds only the menu lines. */
+        int title_pic = state == ST_TITLE || state == ST_MENU;
+        if (title_pic) {
+            if (title_bg_on != state + 1) {
                 RECT tr = {0, 0, SW, SH};
                 DrawSync(0);
                 LoadImage(&tr, (const uint32_t *)titlebg_bin); tr.y = 240; LoadImage(&tr, (const uint32_t *)titlebg_bin);
                 DrawSync(0);
-                title_bg_on = 1;
+                title_bg_on = state + 1;
             }
         } else title_bg_on = 0;
         setRGB0(&db[dba].draw, 170, 146, 108);
-        db[0].draw.isbg = db[1].draw.isbg = !title_bg_on;   /* keep the title picture: the GPU must not clear it */
-        if (title_bg_on) {
+        db[0].draw.isbg = db[1].draw.isbg = !title_pic;   /* keep the title picture: the GPU must not clear it */
+        if (title_pic) {
+            if (state == ST_TITLE) title_hero();
             hud();
         } else if (state == ST_INTRO) intro_render();
         else if (state == ST_ENDING) ending_render();

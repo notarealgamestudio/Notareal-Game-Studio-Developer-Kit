@@ -3,12 +3,12 @@
 
 Drawn in the layout and look of the 1998 original's own title screen, so the sequel reads as a sequel and not a
 reimagining: a flecked tan paper board, a torn green zigzag band across the middle, the big white bubble logo
-(NO ONE CAN STOP / Mr. DOMINO 2) top left, the torn blue-white cut-out sticker top right, the white domino mascot
-standing bottom left, the red PRESS ANY BUTTON!! line and the small copyright lines at the bottom.  The mascot is
-the real Mr. Domino model from the game (tools/title_char.png, made by make_title_char.py): chunky white domino
-block, the little curled quiff of hair on top of his head, dot eyes, smile, 2-1-2 pips, arms out and short legs.
+(NO ONE CAN STOP / Mr. DOMINO 2) top left, the torn blue-white cut-out sticker top right (in the shape of the real
+Mr. Domino model, tools/title_char.png from make_title_char.py) and the small copyright lines at the bottom.
 
-The game draws the changed "BEST n" line itself in the bottom-right corner.
+This one picture is both the title screen and the start menu, as in the original: the game itself draws the real
+playable character live in 3D on it (same model, texture sheet and palette as the run and SELECT CHARACTER), the
+red PRESS ANY BUTTON!! line, the menu lines and the changed "BEST n" line.
 
 Needs Pillow and tools/fonts/Fredoka.ttf (SIL Open Font License, see tools/fonts/Fredoka-OFL.txt).
 Usage: make_title.py [out dir]     (default: build_assets_local next to tools/)
@@ -171,18 +171,6 @@ d.text((P(st_cx), P(st_y0 / S + 0.51 * 74)), "THE", font=font(5.0, b'Bold'), fil
 d.text((P(st_cx), P(st_y0 / S + 0.64 * 74)), "BONEYARD", font=f_back, fill=(26, 20, 24, 255), anchor='ms')
 im = Image.alpha_composite(im.convert('RGBA'), layer).convert('RGB')
 
-# ---------------------------------------------------------------- the real Mr. Domino, bottom left
-ch = Image.open(CHAR).convert('RGBA')
-ch_h = P(108)
-ch_w = int(round(ch.size[0] * ch_h / float(ch.size[1])))
-ch = ch.resize((ch_w, ch_h), Image.LANCZOS)
-chx, chy = P(24), P(217) - ch_h
-# faint contact shadow on the board under his feet (as the original's figure sits on the green band)
-sh = Image.new('RGBA', im.size, (0, 0, 0, 0))
-ImageDraw.Draw(sh).ellipse([P(24), P(210), P(24 + ch_w / S - 4), P(221)], fill=(40, 34, 34, 70))
-im = Image.alpha_composite(im.convert('RGBA'), sh).convert('RGB')
-im.paste(ch, (chx, chy), ch)
-
 # ---------------------------------------------------------------- logo lettering, top left
 layer = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0))
 l1 = "NO ONE CAN STOP"
@@ -202,10 +190,7 @@ sub = "BACK FROM THE BONEYARD"
 ws = text_w(sub, 10.5)
 grad_text(layer, (144 - ws / 2, 111), sub, 10.5, (255, 250, 210), (255, 198, 84), stroke=1.4, shadow=0.9)
 
-# red PRESS ANY BUTTON!!, bottom right of the character
-pr = "PRESS ANY BUTTON!!"
-wp = text_w(pr, 15.5)
-grad_text(layer, (192 - wp / 2, 196), pr, 15.5, (255, 164, 132), (216, 44, 36), stroke=2.1, shadow=1.5)
+# the game draws PRESS ANY BUTTON!! and the menu lines over this picture, so neither is baked in
 im = Image.alpha_composite(im.convert('RGBA'), layer).convert('RGB')
 
 # ---------------------------------------------------------------- shrink and pack as PSX 15-bit BGR555

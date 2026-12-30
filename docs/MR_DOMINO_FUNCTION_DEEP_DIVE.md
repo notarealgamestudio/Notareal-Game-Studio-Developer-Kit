@@ -113,9 +113,12 @@ a stage other than stage 1, sound by ear.
   `+100`. Still open: the deceleration tile (kind 2) sets 5 ticks of the slow score state while
   the measured half-speed lasts about 120 frames; the sequel keeps `TILE_TIME 150` for now.
 - **Done (30 Dec 2026):** the score clear at file label `0x80027980` is `0x8002717C`
-  (`score = 0`). Its only callers are `0x800C214C` and `0x800C2154` in the stage-1 handler
-  `0x800C2128`, which the stage table `0x80010018` reaches (stage start and retry). The RESET
-  tile does not clear the score, so the sequel already had it right.
+  (`score = 0`). The EXE never calls it; every stage overlay calls it in its stage entry/retry
+  code: `STAGE01.BIN` `0x800C214C` and `0x800C2154` (handler `0x800C2128`, reached from the stage
+  table `0x80010018`), `STAGE02.BIN` `0x800CD67C`, `STAGE04.BIN` `0x800C21FC`, `STAGE05.BIN`
+  `0x800C9334`, `STAGE06.BIN` `0x800C25EC`, `STAGE14.BIN` `0x800C2144`/`0x800C2154`. No caller
+  sits in reset-tile code, so the RESET tile does not clear the score and the sequel already had
+  it right.
 - **Open:** the clear bonus at `0x80021808` is `score_add((stock - 88) x 10)` (`0x800A5E3C`,
   `0x800B7E74`); the longplay results screen shows `+ 9500`, which this does not yet explain.
 - The OPTION list in the original has 4 rows; the sequel keeps its extra OPENING row.

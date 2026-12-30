@@ -493,7 +493,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 75              /* half its reach to the side: side tiles sit one cell (100) beside the rail, so you must steer onto them or round them */
 #define TILE_TIME 150             /* frames a decel tile changes the speed (measured about 120 on the original) */
-#define ACCEL_TIME 40             /* frames an accel tile forces fast speed and pays +3 a tick: the original sets 20 ticks of the fast score state (0x800b2e98 = 20, 0x80019b24 kind 1), about 40 frames, +60 points */
+#define ACCEL_TIME 40             /* frames an accel tile forces fast speed and fast score: the original sets 20 ticks of the fast score state (0x800b2e98 = 20 at 0x80019b24 kind 1), 20 ticks of 2 frames = 40 frames, 20 x 3 = 60 points */
 #define DRAG_TIME 45              /* frames a drag tile (original kind 14) holds: 30% speed */
 #define DRAG_PCT 30               /* speed left while dragged */
 #define STALL_TIME 50             /* frames a stall tile (original kind 3) stops Dom */
@@ -1335,6 +1335,7 @@ static void update_run(void) {
     if (speed_up_held()) spd = SPD_FAST; if (slow_down_held()) spd = SPD_SLOW;
     spd = spd * spd_mul[character >= 0 && character < NCHAR ? character : 0] / 100;
     if (lay_cool > 0) lay_cool--;
+    int accel_t = fast_t;                                    /* accel-tile ticks left at the start of the frame: 40 frames pay 20 ticks of 3 = 60 (the original's 0x800b2e98 = 20) */
     if (slow_t > 0) { slow_t--; if (!speed_up_held()) spd = SPD_DECEL; }
     else if (fast_t > 0) { fast_t--; if (!slow_down_held()) spd = SPD_FAST; }
     if (drag_t > 0) { drag_t--; spd = spd * DRAG_PCT / 100; }   /* drag tile: 30% of the speed for a moment */
@@ -1430,9 +1431,9 @@ static void update_run(void) {
      * DOWN loses 1 every 2 frames, and at normal speed the score does not change.  The accel and decel floor tiles
      * put him in the same fast or slow state.  The SLOW/FAST start choice and a character's own speed trait do not
      * change the score by themselves (the FAST start only has a shorter day). */
-    { int fastq = speed_up_held() || fast_t > 0;
+    { int fastq = speed_up_held() || accel_t > 0;
       int slowq = !fastq && (slow_down_held() || slow_t > 0);
-      if (fastq || slowq) { if (++pt_speed >= 2) { pt_speed = 0; score_add(fastq ? (fast_t > 0 ? 3 : 1) : -1); } }   /* an accel tile pays 3 a step */
+      if (fastq || slowq) { if (++pt_speed >= 2) { pt_speed = 0; score_add(fastq ? (accel_t > 0 ? 3 : 1) : -1); } }   /* an accel tile pays 3 a step */
       else pt_speed = 0; }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
     if (lay_held() && !reeling && lay_cool <= 0) {

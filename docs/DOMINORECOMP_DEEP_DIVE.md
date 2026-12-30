@@ -50,7 +50,7 @@ cmake --build /tmp/psxr/build-recompiler      # target psxrecomp-game
 ```
 
 Result: exit 0; 97 shards `SLUS_008.04_full_00..96.c` (12.9 million lines, 306 MB),
-`SLUS_008.04_decls.h` (2277 functions), `SLUS_008.04_dispatch.c`, `SLUS_008.04_full.ranges`.
+`SLUS_008.04_decls.h` (5227 functions), `SLUS_008.04_dispatch.c`, `SLUS_008.04_full.ranges`.
 
 **Overlays.** The README's "overlay cache" is for code the game streams into RAM while playing;
 the repo holds no capture. For this game the stage code is on disc after all:
@@ -67,7 +67,7 @@ on the disc file is enough.
 1. **The generated C as a check for main-EXE rules.** The original's score, speed and stage code
    lives in the main EXE; the recompiled C gives every address with its instruction. This pass used
    it to confirm four rules and to find one wrong one (section 4).
-2. **The address map** (2277 functions, the stage table) for any later question about the original.
+2. **The address map** (5227 functions, the stage table) for any later question about the original.
 3. Nothing else. No data, no code to copy: the runtime is an x64 PC program that runs the original
    on a PC; the sequel is a PSn00bSDK PSX executable.
 
@@ -87,19 +87,22 @@ on the disc file is enough.
 |---|---|---|---|
 | Score add and clamp | `0x8002272C`: `score += a0`; if `< 0` → 0; if `> 0x000F423F` → 999,999; last delta `0x800A52E4` = `a0`, or 0 when a negative add was clipped at 0 | `score_add()` clamps 0..999,999 | none |
 | Speed score | `0x8001A688..0x8001A764`: state from buttons (`0x800B76FC` & `0x800A5DDE` = up → 2, & `0x800A5DE0` = down → 0, else 1); delta −1 for state 0, +1 for state 2, +3 for state 3, none for state 1. Once per 2-frame tick | UP +1, DOWN −1, accel state +3, every 2 frames | none |
-| Forced speed state | setter `0x80019B24`, tile id = `(cell >> 19) & 0xf` read at `0x80019A50`; timer `0x800B2E98` counted down at `0x8001B68C`. **Kind 1 (acceleration): 20 ticks** of state 3 → fast speed and +3 a tick = **+60 points**, then the button state returns. Kind 2: 5 ticks of state 0 (−1 a tick) | accel tile: `fast_t = TILE_TIME` **150 frames**, one-off **+100**, +3 a tick while it runs (+325 in all), popup `SPEED BONUS +100` | **fixed**: `ACCEL_TIME 40` (20 ticks of 2 frames), +3 a tick only (+60), `SPEED UP!` banner, no lump, `tile_pop_t` popup removed |
+| Forced speed state | setter `0x80019B24`, tile id = `(cell >> 19) & 0xf` read at `0x80019A50`; timer `0x800B2E98` counted down at `0x8001B68C`. **Kind 1 (acceleration): 20 ticks** of state 3 → fast speed and +3 a tick = **+60 points**, then the button state returns. Kind 2: 5 ticks of state 0 (−1 a tick) | accel tile: `fast_t = TILE_TIME` **150 frames**, one-off **+100**, +3 a tick while it runs (+325 in all), popup `SPEED BONUS +100` | **fixed**: `ACCEL_TIME 40` (20 ticks of 2 frames), +3 a tick only (**exactly 60**), `SPEED UP!` banner, no lump, `tile_pop_t` popup removed |
 | Trick payout and popup | `STAGE01.BIN` at `0x800C2000`, stub `0x800C28D4..0x800C2928`: if FAST flag `0x800A5248` ≠ 0: `score_add(K × link × 2)` and popup `(K×2, link)`; else `score_add(K × link)` and popup `(K, link)`; popup call `0x800341A0(base, link)` | `base = val × (speed_sel ? 2 : 1)`, `cut_pay = base × chain_tricks`, `pop_bonus = base`, `pop_mul = chain_tricks` | none (first check in code) |
 | Clear bonus | `0x80021808`: `score_add((stock − cells) × 10)` with stock `0x800A5E3C` (starts at 88) and cells `0x800B7E74` (88) | `2000 − 10 × standing` | none (not settled, see 6) |
-| Score clear | `0x8002717C` (`score = 0`) is called only from `0x800C214C` and `0x800C2154` inside the stage-1 handler `0x800C2128`, reached from the stage table `0x80010018` (stages 1..6 → `0x8001319C..0x800131EC`): stage start and retry only | score kept by the reset tile | none (closes the open item) |
+| Score clear | `0x8002717C` (`score = 0`). The EXE never calls it; every stage overlay calls it in its stage entry/retry code: `STAGE01.BIN` `0x800C214C` and `0x800C2154` (handler `0x800C2128`, reached from the stage table `0x80010018`, stages 1..6 → `0x8001319C..0x800131EC`), `STAGE02.BIN` `0x800CD67C`, `STAGE04.BIN` `0x800C21FC`, `STAGE05.BIN` `0x800C9334`, `STAGE06.BIN` `0x800C25EC`, `STAGE14.BIN` `0x800C2144`/`0x800C2154` | score kept by the reset tile | none (closes the open item; no reset-tile caller) |
 
 Notes:
 
 - The stage table at `0x80010018` has 14 entries: stages 1..6 go to the overlay handlers, 7..13 to
   the default `0x8001320C`, 14 to `0x800131FC`.
-- The acceleration burst change makes a lap about 110 frames longer than before (150 frames of fast
-  speed become 40). Three host-test bot loops and the stage 8 branch-geometry check (the play-room
-  toy dart volley shifted into the run-up to the fork) were adjusted to that; see
-  `ds/tests/domino2_host_dump.c`.
+- The acceleration burst change makes a lap about 130 frames longer than before (150 frames of
+  fast speed become 40; a bot lap that fired at frame 2420 fires at 2552). Three host-test bot
+  loops and the stage 8 branch-geometry check (the play-room toy dart volley shifted into the
+  run-up to the fork) were adjusted to that; see `ds/tests/domino2_host_dump.c`.
+- The 20 ticks are exact: `update_run` reads `fast_t` before the frame's count-down into
+  `accel_t`, and the score block uses `accel_t`, so the 40 fast frames pay 20 ticks × 3 = 60
+  points with no off-by-one (the host check is `score - sc_tile == 60`).
 
 ## 5. Changes made in this pass
 
@@ -107,15 +110,15 @@ Notes:
   deceleration tile; `TK_ACCEL` sets `fast_t = ACCEL_TIME`, banner `SPEED UP!`, no `score_add(100)`;
   the `tile_pop_t` / `SPEED BONUS +100` popup is removed.
 - `ds/tests/domino2_host_dump.c`: two new checks (the burst is 40 frames; the whole burst pays
-  54..60 points, no lump), three bot loops 2500 → 3200 frames, the stage 8 branch test skips the
-  play-room dart frames.
+  exactly 60 points, no lump), three bot loops 2500 → 3200 frames, the stage 8 branch test skips
+  the play-room dart frames.
 - This file; `docs/MR_DOMINO_FUNCTION_DEEP_DIVE.md` open items; `docs/SESSION_LOG.md`;
   `ds/kit/nrknowledge.js` (`mr-domino-recomp-rules`); `games_source/mr_domino_2_psx/README.md`
   (thirty-fourth build).
 
 Build (PSn00bSDK 0.24, `/tmp/d2build`): host tests 733 pass 0 fail; `mrdom2.exe` 970,752 B md5
-`71330c271cecd9a56669ce5176ef028d`, ISO 323,195,376 B md5 `8bc887a0082bb4e3124af64a85374066`,
-cue md5 `e1f68d38508cc891c8458f4a52e7fb9d`, zip 280,333,497 B md5 `13413969f29ebceea35a56f8f3ad6fe3`.
+`88fb64c45bbfdb79b1e2862f3d42ef69`, ISO 323,195,376 B md5 `894dfbd05284fb6d93edbab6b6419241`,
+cue md5 `e1f68d38508cc891c8458f4a52e7fb9d`, zip 280,333,150 B md5 `7514b2b507f1ef3fc18c6bfedbb350cb`.
 
 ## 6. Still open
 

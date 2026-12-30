@@ -702,7 +702,7 @@ int main(int argc, char **argv) {
           chk(score - sc0 >= 12, "the acceleration tile pays a speed bonus (3 points every 2 frames) while it works"); }
         step(0, 40);
         chk(fast_t == 0, "the acceleration burst is short: 40 frames, the original's 20 ticks (0x800b2e98 = 20)");
-        chk(score - sc_tile >= 54 && score - sc_tile <= 60, "the whole burst pays only its 3 points a tick (about 60), with no lump bonus");
+        chk(score - sc_tile == 60, "the whole burst pays the original's 20 ticks of 3 (60 points), with no lump bonus");
     }
     begin(0, 0);
     {

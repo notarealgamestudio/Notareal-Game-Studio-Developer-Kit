@@ -184,3 +184,16 @@ All from headless DeSmuME (256x384). Screens 120 comes from the shipping ROM (mi
 - 122_rhodesia_wp7215_play_night.png: OP DICE play view (dim night sky): darker, cold land under the dark blue sky, green-lit foliage.
 - 123_rhodesia_wp7215_intro_daysky.png: OP SHOVEL intro reel 2: blue sky, green river banks and cool blue-grey hills behind the storming troopers.
 - 124_rhodesia_wp7215_intro_night.png: OP DICE intro reel 4 (MOVE OUT): night sky with pale moon, dark green ground and green trees.
+
+
+## Added with WP-7.217..WP-7.222 (authenticity and combat-feel upgrades)
+
+All from headless DeSmuME (256x384). Screens 125-129 come from the shipping ROM (md5 cc4b69f3a4dd24f75cd09cd70d03dd09). Screens 130-131 come from a temporary test build with every mission unlocked and the same code; the shipping ROM unlocks mission 1 only on a fresh profile.
+
+- 125_rhodesia_wp7217_title_rbc.png: title screen, footer reads D-PAD/TAP: PICK  RBC RADIO.
+- 126_rhodesia_wp7217_briefing_pamphlet.png: pamphlet briefing card with THE OFFICIAL LINE, RBC RADIO BULLETIN, notice slogan ticker, X: ARCHIVE footer.
+- 127_rhodesia_wp7217_archive_official_record.png: archive card opened from the briefing card: THE OFFICIAL LINE (PARAPHRASED), THE RECORD, SOURCE and the disclaimer lines.
+- 128_rhodesia_wp7217_intro_radio.png: intro reel 1 with the RADIO // FIELD COMMAND label and period voice-procedure caption.
+- 129_rhodesia_wp7217_play_kcarr_bar.png: play HUD with K-CAR bar (NO K-CAR ON CALL on mission 1), new radio script line, ammo and radar.
+- 130_rhodesia_wp7217_archive_later_mission.png: unlocked test build, archive card 3/15 (OP DINGO) with its own official line, record and source.
+- 131_rhodesia_wp7217_kcar_inbound.png: unlocked test build, K-car called from the bottom bar: INBOUND / K-CAR 20MM CALL.

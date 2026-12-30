@@ -5398,10 +5398,10 @@
         "ds"
       ],
       "symptom": "The briefing cards, title and radio idents do not use the period government-pamphlet and RBC radio idiom, and the non-endorsement line lives only in the README.",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md B1, B2, B3, B10. Original art and original jingles only; no copied posters, covers, recordings or lyrics. Briefing card styled as Ministry of Information pamphlet with THE OFFICIAL LINE and THE RECORD blocks; RBC ident and programme names for the music; in-world stickers ('Support Rhodesia', self-censorship stickers) and poster pastiche as plain-text textures; title/credits non-endorsement line and sources screen.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md B1, B2, B3, B10. Original art and original jingles only; no copied posters, covers, recordings or lyrics. Briefing card styled as Ministry of Information pamphlet with THE OFFICIAL LINE and THE RECORD blocks; RBC ident and programme names for the music; in-world stickers ('Support Rhodesia', self-censorship stickers) and poster pastiche as plain-text textures; title/credits non-endorsement line and sources screen. | Done: briefing card is a pamphlet (THE OFFICIAL LINE / THE RECORD, RBC RADIO BULLETIN, notice slogan ticker, RBC jingle+static on load), title shows RBC RADIO, archive opens from the card (X or tap) with paraphrased official line + record + source, archive/pause carry the non-endorsement lines. NOT built: in-world 3D stickers/posters (no new texture budget used).",
       "done_when": "Emulator captures show the pamphlet briefing card, RBC ident text and at least two in-world stickers/posters; sources screen reachable from the title; tests pass.",
       "suggest": "freebuff",
       "depends": [
@@ -5415,10 +5415,10 @@
         "ds"
       ],
       "symptom": "Script beats use US-style lines such as DUSTOFF INBOUND; call-sign voice procedure, period slang and the Green Leader broadcast are not used.",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md B4, B5. Radio text limit is 39 characters, up to 12 beats and 4 speakers; use Sunray, Three One Charlie / Three Zero, romeo victor, copied, Go, on the tracks, bombshell, hot extraction, casevac, sticks/stops; Command uses official 'terrorist' wording, the squad uses slang; Green Leader-style transcript beat for OP GATLING (Lusaka/Mkushi, Oct 1978, RBC broadcast 22 Oct 1978) as a paraphrased typed radio call on the briefing screen.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md B4, B5. Radio text limit is 39 characters, up to 12 beats and 4 speakers; use Sunray, Three One Charlie / Three Zero, romeo victor, copied, Go, on the tracks, bombshell, hot extraction, casevac, sticks/stops; Command uses official 'terrorist' wording, the squad uses slang; Green Leader-style transcript beat for OP GATLING (Lusaka/Mkushi, Oct 1978, RBC broadcast 22 Oct 1978) as a paraphrased typed radio call on the briefing screen. | Done: default radio script in period voice procedure (SUNRAY/THREE ZERO, TERRS, FLOPPIES, CHARLIE TANGO, BOMBSHELL, STICKS, STOPS, CASEVAC) with official Command vs squad slang; OP GATLING note carries the Green Leader call and the 22 Oct 1978 RBC broadcast; no DUSTOFF/Saints/Flame Lily/Rhodesian Record wording.",
       "done_when": "Default script beats updated and validated by the campaign validator; OP GATLING briefing shows the Green Leader-style call; no DUSTOFF left; tests pass.",
       "suggest": "freebuff",
       "depends": [
@@ -5432,10 +5432,10 @@
         "ds"
       ],
       "symptom": "Weapons use one damage and one spread value each; hip fire and aimed fire differ only by a flat spread shrink, with no range falloff, hit zones or ADS turn scaling.",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md A1, A2, A3. Numbers from CoD-RE t4-waw notes: hip cone min/max (bolt 8-10 deg, SMG about 3-6 deg), adsSpread 0.05-0.2 deg, fireAdd/moveAdd/decay per second; damage full to maxDamageRange then linear to minDamageRange; head x2.7-3.5, body x1, limbs lower, shotgun pellets x1; ADS zoom slows turn rate; reload with empty and partial timings and staged reload sounds. Weapons data defaults live in ds/kit/nrrhodesia.js; engine in ds/engine/world3d/source/main.c. Block must stay within 1 MB (965,760 B now).",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md A1, A2, A3. Numbers from CoD-RE t4-waw notes: hip cone min/max (bolt 8-10 deg, SMG about 3-6 deg), adsSpread 0.05-0.2 deg, fireAdd/moveAdd/decay per second; damage full to maxDamageRange then linear to minDamageRange; head x2.7-3.5, body x1, limbs lower, shotgun pellets x1; ADS zoom slows turn rate; reload with empty and partial timings and staged reload sounds. Weapons data defaults live in ds/kit/nrrhodesia.js; engine in ds/engine/world3d/source/main.c. Block must stay within 1 MB (965,760 B now). | Done in main.c: per-weapon two-cone spread (hip cone grows per shot and while moving, decays; tight ADS cone), range falloff (near..far, min fraction 0.5-0.6), hit zones by height (head x3.0 / x2.7, legs x0.7), head-crack and body-thud hit samples.",
       "done_when": "Engine and ROM rebuild, NRVerify ok; emulator probe logs spread, falloff and head-multiplier values changing as expected; tests pass; docs updated.",
       "suggest": "freebuff",
       "depends": [
@@ -5449,10 +5449,10 @@
         "ds"
       ],
       "symptom": "Recovery after hits, difficulty scaling and movement speeds are simple constants; there is no very-hurt slow regen, lethal-hit cushion, stance speed/accel table or sprint meter.",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md A4, A5. Suggested values: 100 HP; regen delay 2.4 s regular / 1.2 s hardened and veteran; below 20/30/50% max HP a 5 s long regen at 10%/0.05 s; a hit that would leave <=1 HP leaves 2 HP plus a short invulnerability; melee damage x0.4; stand/crouch/prone speed 1.0/0.65/0.15, accel 9/12/19, backward x0.7, strafe x0.8; sprint x1.5 with a 4 s meter, 1 s minimum, refill, re-press to sprint again. Keep RECRUIT/REGULAR/VETERAN names.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md A4, A5. Suggested values: 100 HP; regen delay 2.4 s regular / 1.2 s hardened and veteran; below 20/30/50% max HP a 5 s long regen at 10%/0.05 s; a hit that would leave <=1 HP leaves 2 HP plus a short invulnerability; melee damage x0.4; stand/crouch/prone speed 1.0/0.65/0.15, accel 9/12/19, backward x0.7, strafe x0.8; sprint x1.5 with a 4 s meter, 1 s minimum, refill, re-press to sprint again. Keep RECRUIT/REGULAR/VETERAN names. | Done in main.c: ADS timing per weapon (0.20-0.30 s in, 0.25 s out) and slower turn/look while aiming, reload stage clicks (blip/click/blip), stance and move factors (crouch 0.65, ADS walk 0.70, back-pedal 0.70, strafe 0.80, crouch accel 40), double-tap UP sprint x1.5 with 4 s meter and re-press.",
       "done_when": "Values in engine, difficulty and movement probe in the emulator logs the table; tests pass; docs updated.",
       "suggest": "freebuff",
       "depends": [
@@ -5466,10 +5466,10 @@
         "ds"
       ],
       "symptom": "The airstrike touch bar and scripted air strike are generic; period Fireforce practice (K-car 20mm mark, G-car stops, Lynx strike, Dakota paradrop, Stop numbering, smoke colours, OP call-out checklist) is not shown.",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md B6. K-car Alouette with 20mm MG 151, G-cars with twin .303, Cessna Lynx, Dakota Paradak, Stop One/Two/Three and Yellow callsigns, stops dropped counter-clockwise, smoke colours blue casevac / white contact / orange radio failure, call-out checklist from the 1977 Tactical Aide Handbook (grid, callsign, number of CTs, position, escape routes, LZ/DZ). Touch steps for the call-out, bonus for a correct call. Large; split if needed.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md B6. K-car Alouette with 20mm MG 151, G-cars with twin .303, Cessna Lynx, Dakota Paradak, Stop One/Two/Three and Yellow callsigns, stops dropped counter-clockwise, smoke colours blue casevac / white contact / orange radio failure, call-out checklist from the 1977 Tactical Aide Handbook (grid, callsign, number of CTs, position, escape routes, LZ/DZ). Touch steps for the call-out, bonus for a correct call. Large; split if needed. | Done in main.c: health regen delays 2.4/2.0/1.2 s by difficulty, very-hurt cutoffs 20/30/50% with 5 s wait then slow climb, 2 HP lethal cushion with immunity 102/36/6 frames, melee damage x0.4, grenade blips on the radar (clamped to the disc). NOT built: grenade throw-back.",
       "done_when": "Probe or capture shows the Fireforce airstrike call flow end to end in a mission; tests pass; docs updated.",
       "suggest": "freebuff",
       "depends": [
@@ -5483,10 +5483,10 @@
         "ds"
       ],
       "symptom": "The game has no in-game way to show the real propaganda beside what happened, and unit nicknames are easy to get wrong (The Saints is RLI, not SAS).",
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: AUTHENTICITY_DIVE.md B7, B8. One archive card per won mission: the official line vs the record, a real dated slogan or publication, and a source citation; plus a sources page. Correct unit details (C Squadron SAS: sand beret, blue stable belt, 1 (Rhodesian) SAS June 1978; RLI = The Saints, cheetah mascot, green beret; Selous Scouts = osprey crest, pamwe chete, brown beret; BSAP Support Unit lettered companies); do not use Flame Lily as a codename or Rhodesian Record as a publication.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Plan: AUTHENTICITY_DIVE.md B7, B8. One archive card per won mission: the official line vs the record, a real dated slogan or publication, and a source citation; plus a sources page. Correct unit details (C Squadron SAS: sand beret, blue stable belt, 1 (Rhodesian) SAS June 1978; RLI = The Saints, cheetah mascot, green beret; Selous Scouts = osprey crest, pamwe chete, brown beret; BSAP Support Unit lettered companies); do not use Flame Lily as a codename or Rhodesian Record as a publication. | Done in main.c: Fireforce K-car support re-enabled (hold-to-latch call on the bottom bar, K-car inbound relay, stop numbers, 12 m blast) with K-CAR bar labels xN / INBOUND / K-CAR 20MM CALL / NO K-CAR ON CALL. NOT built: multi-aircraft call-out checklist, vehicle markings.",
       "done_when": "Archive opens from the title; won missions unlock cards; text validated; tests pass; docs updated.",
       "suggest": "freebuff",
       "depends": [

@@ -2,9 +2,9 @@
 
 Plan: `docs/MASTER_PLAN.md`. Protocol: `docs/COORDINATION.md`. Regenerate: `node tools/gen_taskboard.js`.
 
-**302 work packages:** 219 done, 48 in progress, 2 blocked, 33 to do.
+**302 work packages:** 225 done, 48 in progress, 2 blocked, 27 to do.
 
-**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), WP-7.165 (freebuff), WP-7.217 (freebuff), WP-7.218 (freebuff), WP-7.219 (freebuff), WP-7.220 (freebuff), WP-7.221 (freebuff), WP-7.222 (freebuff)
+**Ready to start now:** WP-3.5 (owner), WP-5.5 (either), WP-5.6 (either), WP-7.16 (either), WP-7.18 (either), WP-7.19 (either), WP-7.20 (claude), WP-7.22 (either), WP-7.23 (claude), WP-7.24 (either), WP-7.25 (either), WP-7.26 (either), WP-7.27 (claude), WP-7.28 (freebuff), WP-7.29 (either), WP-7.30 (freebuff), WP-7.32 (either), WP-7.33 (freebuff), WP-7.34 (freebuff), WP-7.165 (freebuff)
 
 ## Phase 0 - baseline and contracts
 

@@ -35,23 +35,26 @@
     R.KEYS_DEFAULT = () => [0, 1, 2, 3, 4, 5];   // button index per action: A fire, B aim, X reload, Y use, L weapon, R knife
     // Default cutscene/radio script beats: opening radio call, squad line after the first objective, a reach-area line,
     // first-contact shout and a scripted extraction sequence (camera pull-up, end mission when the beat finishes).
+    // Beat text uses period Rhodesian radio voice procedure and forces slang (see AUTHENTICITY_DIVE.md B4/B5):
+    // Command speaks the official language ("terrorist", "Sunray", "Three Zero") while the squad talks like soldiers
+    // ("terrs", "floppies", "Charlie Tango", "bombshell", "on the tracks", "sticks", "casevac"). Every line is <= 39 chars.
     R.defaultScript = (m, i) => {
         const OPEN = [
-            'SUNRAY, MARK THE CAMP AND REPORT.', 'SUNRAY, DROP THE BRIDGES BEFORE DAWN.', 'SUNRAY, HIT THE STORE HUTS AND AMMO.',
-            'SUNRAY, SILENCE THE MORTARS AND HQ.', 'SUNRAY, DROP THE CULVERTS THEN EXFIL.', 'SUNRAY, CROSS THE RIVER AND MARK IT.',
-            'SUNRAY, THE DEPOT IS YOURS TO BURN.', 'SUNRAY, CLEAR THE VILLAGE STORE.', 'SUNRAY, STOP THE CONVOY ON THE ROAD.',
-            'SUNRAY, CUT THE RIVER SPAN AT DAWN.', 'SUNRAY, BLOW THE STORES AND THE DUMP.', 'SUNRAY, DROP THE MINE SHAFT AND LEAVE.',
-            'SUNRAY, FIND THE CAMP AND MARK IT.', 'SUNRAY, FOLLOW THE COLD TRAIL NORTH.', 'SUNRAY, DROP THE LAST BRIDGE AND GO.'
+            'SUNRAY, THIS IS THREE ZERO. GO.', 'SUNRAY, DROP THE BRIDGES. COPIED?', 'SUNRAY, HIT THE TERRORIST CAMP. GO.',
+            'SUNRAY, SILENCE THE MORTARS, OVER.', 'SUNRAY, DROP THE CULVERTS. COPIED?', 'SUNRAY, CROSS THE RIVER, MARK IT. GO.',
+            'SUNRAY, BURN THE TERRORIST DEPOT. GO.', 'SUNRAY, CLEAR THE VILLAGE. GO.', 'SUNRAY, STOP THE CONVOY ON THE ROAD.',
+            'SUNRAY, CUT THE RIVER SPAN AT DAWN. GO', 'SUNRAY, BLOW THE STORES AND DUMP. GO.', 'SUNRAY, DROP THE MINE SHAFT AND GO.',
+            'SUNRAY, FIND THE CAMP AND MARK IT. GO.', 'SUNRAY, FOLLOW THE COLD TRAIL NORTH. GO', 'SUNRAY, DROP THE LAST BRIDGE AND GO.'
         ][Math.max(0, Math.min(14, i || 0))];
-        const SQUAD = ['GOOD WORK. PUSH ON TO THE NEXT MARKER.', 'THAT IS ONE FOR THE TALLY. KEEP MOVING.', 'TARGET DOWN. STAY SHARP.', 'NICE SHOOTING. NEXT ONE.', 'CLEAR. ON TO THE NEXT JOB.', 'GOOD. KEEP LOW AND PUSH ON.', 'THAT IS THE JOB HALF DONE. MOVE.', 'WELL DONE. NEXT MARKER.', 'THAT WILL HOLD THEM. PUSH ON.', 'GOOD SHOOTING. STAY SHARP.', 'ONE LESS PROBLEM. KEEP MOVING.', 'NICE WORK. ON TO THE NEXT ONE.', 'CLEAR. WATCH THE FLANKS.', 'THAT IS IT. NEXT JOB.', 'LAST LEG. KEEP MOVING.'][Math.max(0, Math.min(14, i || 0))];
-        const CONTACT = ['CONTACT! THEY SEE US. RETURN FIRE.', 'MOVEMENT IN THE BUSH. WATCH YOUR FRONT.', 'THEY ARE ALERTED. WATCH THE FLANKS.', 'CONTACT! TAKE COVER AND RETURN FIRE.'][Math.max(0, Math.min(3, i || 0))];
+        const SQUAD = ['GOOD WORK. TERRS ARE ON THE RUN. PUSH.', 'ONE FOR THE TALLY. KEEP MOVING.', 'FLOPPIES DOWN. STAY SHARP.', 'NICE SHOOTING. NEXT MARKER.', 'CLEAR. WATCH FOR CHARLIE TANGO.', 'GOOD. KEEP LOW, STICKS, PUSH ON.', 'HALF THE JOB DONE. MOVE, STICKS.', 'WELL DONE. NEXT STOP, MOVE.', 'THEY ARE ON THE TRACKS. PUSH ON.', 'GOOD SHOOTING. STAY SHARP.', 'ONE LESS TERR. KEEP MOVING.', 'NICE WORK. ON TO THE NEXT ONE.', 'CLEAR. WATCH THE FLANKS NOW.', 'THAT IS IT. NEXT STOP.', 'LAST LEG. KEEP MOVING.'][Math.max(0, Math.min(14, i || 0))];
+        const CONTACT = ['CONTACT! THEY SEE US. RETURN FIRE.', 'BOMBSHELL! MOVEMENT IN THE BUSH.', 'FLOPPIES IN THE BUSH. WATCH FRONT.', 'CONTACT LEFT! CHARLIE TANGO, GO GO!'][Math.max(0, Math.min(3, i || 0))];
         const o0 = (m.objs && m.objs[0]) || { x: 0, z: 0 };
        	return [
             { trig: 0, who: 2, cam: 0, act: 0, dur: 150, x: 0, z: 0, r: 0, text: OPEN },
             { trig: 1, who: 0, cam: 0, act: 0, dur: 140, x: 0, z: 0, r: 0, text: SQUAD },
-            { trig: 2, who: 0, cam: 0, act: 0, dur: 140, x: o0.x || 0, z: o0.z || 0, r: 9, text: 'EYES ON THE MARKER. MOVE IN AND WORK.' },
+            { trig: 2, who: 0, cam: 0, act: 0, dur: 140, x: o0.x || 0, z: o0.z || 0, r: 9, text: 'MARKER AHEAD. STICKS, MOVE IN. GO.' },
             { trig: 3, who: 1, cam: 0, act: 0, dur: 130, x: 0, z: 0, r: 0, text: CONTACT },
-            { trig: 4, who: 3, cam: 2, act: 2, dur: 150, x: (m.ex && m.ex.x) || 0, z: (m.ex && m.ex.z) || 0, r: 6, text: 'DUSTOFF INBOUND. HOLD THE LZ.' }
+            { trig: 4, who: 3, cam: 2, act: 2, dur: 150, x: (m.ex && m.ex.x) || 0, z: (m.ex && m.ex.z) || 0, r: 6, text: 'CASEVAC INBOUND. POP BLUE SMOKE.' }
         ];
     };
     R.NOTES = {
@@ -297,7 +300,7 @@
         ents.push(E(2, -14, -6.5), E(2, 14, -6.5), E(1, -32, -38), E(0, 32, -38), E(0, 0, -18), E(0, -8, -22), E(0, 8, -22));
         ents.push(ent(5, 3, 38), ent(6, -4, 35), ent(5, -6, 2), ent(6, 22, -8), ent(5, -20.5, -4.8), ent(6, 10, -30), ent(5, 0, 14), ent(6, -6, -34));
         objs.push(obj(1, -22, -7.6, 4, 'SILENCE THE MORTAR PIT', 18, 10), obj(1, 18, -17.4, 4, 'BLOW THE AMMO DUMP', 20, 11), obj(3, 0, -32, 15, 'CLEAR THE MKUSHI HQ', 0, 0, 2), obj(4, 0, 50, 5, 'REACH THE EXTRACTION LZ'));
-        return { art: 4, code: 'OP GATLING', name: 'MKUSHI', place: 'MKUSHI, ZAMBIA', date: 'OCTOBER 1978', type: 2, wp: [2, 1], airstrikes: 2, stealth: false, sky: rgb(120, 148, 184), ground: rgb(146, 128, 94), spawn: { x: 0, z: 50, yaw: 0 }, ex: { x: 0, z: 50 }, brief: 'SAS spearheads the raid into Zambia. Silence the mortar pit, blow the ammo dump, clear the HQ, fight back to the LZ.', note: 'Op Gatling, Oct 1978: SAS led the raid on ZIPRA bases in Zambia, including Mkushi. Supply dumps were destroyed.', boxes: a, ents, objs };
+        return { art: 4, code: 'OP GATLING', name: 'MKUSHI', place: 'MKUSHI, ZAMBIA', date: 'OCTOBER 1978', type: 2, wp: [2, 1], airstrikes: 2, stealth: false, sky: rgb(120, 148, 184), ground: rgb(146, 128, 94), spawn: { x: 0, z: 50, yaw: 0 }, ex: { x: 0, z: 50 }, brief: 'SAS spearheads the raid into Zambia. Silence the mortar pit, blow the ammo dump, clear the HQ, fight back to the LZ.', note: 'Mkushi, Oct 1978: GREEN LEADER told LUSAKA to keep out as the SAS hit ZIPRA. RBC aired it on 22 OCTOBER 1978.', boxes: a, ents, objs };
     }
 
     function mDice() {

@@ -5101,6 +5101,23 @@
       "depends": [
         "WP-7.211"
       ]
+    },
+    {
+      "id": "WP-7.213",
+      "area": "Battle for Rhodesia: deep-dive fix list (HUD, pause, loading, captions, title logo, authored missions, AI, stealth, squad, checkpoints, dynamic intro, ADS, faces)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner deep-dive review of WP-7.212 asked to implement the whole ranked fix list: presentation (HUD, pause, loading, intro captions, title logo), gameplay (authored missions, AI tuning, stealth, squad, checkpoints, objective targeting) and polish (dynamic intro anchors, ADS viewmodel, faces).",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Done. Kit nrrhodesia.js: ten authored missions replace shared opCamp (15 missions, 1,000 boxes, 371 entities, 226 enemies, 55 objectives, validator 0 warnings); eliminate target flags (0 radius, 1 commander, 2 leaders+commander, 3 all hostiles) with radius fallback; marksman range 34->20 m; RART screens LZSS-compressed with 32-bit length field (bit 31 flag) and C decoder rhod_art_blob, block 965,760 B. Engine main.c: top field-note band / slim objective strip / title logo card / letterbox captions sized to caption lines; pause card on clean screen; play HUD weapon plates, key badges, HP states, ammo tint, state row, radar stealth hide and green squad blips, CHECKPOINT toast; SELECT crouch/stealth (8 vs 12 m detection, 0.55x speed, 3 m suppressed alert, ghost +500 and medal), two SAS squadmates (follow, fire at 18 m with LOS), checkpoints saved at mission start and objective change with A restore / X restart / B missions on death; AI flank and 20.5 m on-screen cone; dynamic intro anchors built from spawn, objective 0 and enemy positions (jets, rockets, blasts, friendly paths, sentry picks, cameras); ADS viewmodel scale/shift/sway; slimmer head and improved face wrap; editor Target select for eliminate objectives; RART 32-bit length format fix.",
+      "done_when": "All ranked items are in the shipping ROM, the campaign validates and builds under 1 MB, the engine builds, the editor/launcher/zip/docs/knowledge are refreshed, and the emulator captures show the new title, loading, intro, HUD and pause screens.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.212"
+      ]
     }
   ]
 }

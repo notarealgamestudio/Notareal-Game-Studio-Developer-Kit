@@ -213,6 +213,7 @@ static void after_load(void)
     if (P.vocal_trim_end < P.vocal_trim_start) P.vocal_trim_end = P.vocal_trim_start;
     if (P.vocal_pitch < -12) P.vocal_pitch = -12; if (P.vocal_pitch > 12) P.vocal_pitch = 12;
     P.vocal_flags &= 0x1F; if (P.grid_mode > 1) P.grid_mode = 0; if (P.grit_mode > 2) P.grit_mode = 0; if (P.screwed_speed > 2) P.screwed_speed = 0;
+    for (int r = 0; r < 8; r++) if (P.snd[r] >= SY_N) P.snd[r] = 0;   // this build has 12 sounds: a North Memphis row (riser 12, sample 0x80+) falls back to the 808 kick
     gear_refresh(); }
 static void slotpath(char *o, int n, const char *ext) { sprintf(o, "fat:/MEMPHIS_SIGIL/PROJECTS/SONG_%03d%s", n + 1, ext); }
 static int rdfile(const char *p, Proj *t)

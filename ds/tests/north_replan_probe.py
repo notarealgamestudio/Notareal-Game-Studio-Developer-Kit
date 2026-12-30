@@ -15,6 +15,11 @@
 #      the guard flees when his producer falls, shooting the guard plays death sound 1 (SCREAM) and holding
 #      R on his body records that death sound as a sample (kind 9), and the recorded sample is selectable
 #      as song row 0 on the studio PAD (P.snd[0] = 0x89, the sample voice renders kind 9)
+#   9. MS-29 (Phonk Producer Toolkit pass): the SNG PHONK 132 button loads the 132 BPM F minor Phonk House 132 template
+#      with vinyl bed, C phrygian cowbell lock and LONG 808 decay; PLAY runs the 8-bar chain A A B C C D C E and the ARM7
+#      mailbox shows the looping vinyl channel 15, riser channel 6 (3 bars), cowbell lead channel 9, 808 channel 7 and the
+#      drums; STOP kills channel 15; MEL HOOK and 808 groove buttons write hooks/grooves into the pattern; MIX VINYL toggles
+#      the bed and the MASTER slider posts MB_MASTER
 # Symbols come from the same ELF (arm-none-eabi-nm), so no address table goes stale.
 # Usage: /tmp/venv/bin/python ds/tests/north_replan_probe.py [rom]
 import os, sys, struct, math, subprocess
@@ -447,6 +452,100 @@ s2 = r8(S['P'] + 40)
 print('studio sample row: view', rs(S['view']), 'SND- -> 0x%02x (sample voice kind %d), SND+ -> 0x%02x' % (s1, k1, s2), flush=True)
 check('MS-28: the recorded SCREAM death sample is a selectable song row on the PAD (0x89) and plays the sample voice', s1 == 0x89 and k1 == 9 and s2 == 0)
 
-print('RESULT:', 'MS-28 OK' if ok else 'MS-28 FAILED', flush=True)
+# ---- 9. MS-29: Phonk Producer Toolkit pass: PHONK 132 template, hooks, 808 grooves, vinyl bed, master level
+check('MS-29 symbols present', all(k in S for k in ('vinyl_on', 'hook_sel', 'mel_cb', 'bass_decay', 'chainpos', 'flash', 'P')))
+P = S['P']
+def pu8(o): return r8(P + o)
+def pu16(o): return rl(P + o) & 0xffff
+studio_tap(126, 7); run(10)              # SNG tab (5 * 23 + 11)
+studio_tap(224, 134); run(8)             # PHONK 132 template button (196..254, 126..142)
+ch8 = [pu8(22 + i) for i in range(8)]; snd8 = [pu8(40 + i) for i in range(8)]
+nmP = cstr(P, 16)
+print('MS-29 template: %r bpm %d chainlen %d song %d root %d tape %d chain %s snd %s vinyl %d cb %d decay %d' %
+      (nmP, pu16(16), pu8(21), pu8(38), pu8(39), pu8(64), ch8, snd8, rl(S['vinyl_on']), rl(S['mel_cb']), rl(S['bass_decay'])), flush=True)
+check('MS-29: PHONK 132 loads the Phonk House template (132 BPM, F minor, WARM tape, 8-bar chain)',
+      nmP == 'PHONK HOUSE 132' and pu16(16) == 132 and pu8(21) == 8 and pu8(38) == 1 and pu8(39) == 29 and pu8(64) == 1 and
+      ch8 == [0, 0, 1, 2, 2, 3, 2, 4] and snd8 == [0, 3, 2, 4, 5, 6, 12, 10], 'map %s' % nmP)
+check('MS-29: template sets the pack live switches (vinyl on, C phrygian lock, LONG 808 decay, cowbell hook in C)',
+      rl(S['vinyl_on']) == 1 and rl(S['mel_cb']) == 2 and rl(S['bass_decay']) == 2 and rs(S['view']) == 5 and
+      pu8(1509 + 2 * 32 + 0) == 17 and pu8(1509 + 2 * 32 + 16) == 255 and pu8(1509 + 3 * 32 + 6) == 24)
+shot('ms29_sng')
+MB = 0x02FFF800
+seen_w = rl(MB + 20); evs = []
+def drain_ring():
+    global seen_w
+    w = rl(MB + 20); n = (w - seen_w) & 0xffffffff
+    if n > 32: seen_w = (w - 32) & 0xffffffff; n = 32
+    for k in range(n):
+        a = MB + 28 + ((seen_w + k) % 32) * 16
+        evs.append((rl(a), rl(a + 4), rl(a + 8), rl(a + 12)))
+    seen_w = w
+studio_tap(20, 25)                       # PLAY (top bar 2..44, 17..33)
+# the studio loop runs the sequencer once per studio frame; under the 3D room draw a frame takes about two DS
+# frames, so the 8-bar chain needs ~1600 emulated frames (stop early at the wrap to chain position 0)
+chains = []
+for _ in range(2600):
+    run(1); drain_ring()
+    cp = rl(S['chainpos'])
+    if not chains or chains[-1] != cp:
+        chains.append(cp)
+        if len(chains) >= 9 and chains[-1] == 0: break
+smp = {}; kills = {}; loops15 = 0
+for w0, w1, w2, w3 in evs:
+    op = w0 & 0xff; ch = (w0 >> 8) & 15
+    if op == 1:
+        smp[ch] = smp.get(ch, 0) + 1
+        if ch == 15 and ((w3 >> 18) & 1) == 1 and w2 == 1024: loops15 += 1
+    elif op == 4: kills[ch] = kills.get(ch, 0) + 1
+print('MS-29 playback: chain positions', chains, 'sample starts', {k: smp[k] for k in sorted(smp)}, 'vinyl loops', loops15, 'kills', {k: kills[k] for k in sorted(kills)}, flush=True)
+check('MS-29: PLAY runs the 8-bar chain in order (A A B C C D C E = Intro..Outro)', rl(S['playing']) == 1 and chains[:8] == [0, 1, 2, 3, 4, 5, 6, 7])
+check('MS-29: vinyl texture loops on channel 15 and the riser fires on channel 6 (B, D, E = 3 bars)',
+      loops15 >= 1 and kills.get(15, 0) == 0 and smp.get(6, 0) == 3)
+check('MS-29: cowbell lead (ch 9), 808 bass (ch 7), kick (ch 0), clap (ch 1) and open hat (ch 4) all play',
+      smp.get(9, 0) >= 24 and smp.get(7, 0) >= 16 and smp.get(0, 0) >= 32 and smp.get(1, 0) >= 16 and smp.get(4, 0) >= 8)
+stop_i = len(evs)
+studio_tap(20, 25); run(6)               # STOP
+for _ in range(6): run(1); drain_ring()
+stop_kill15 = any((w0 & 0xff) == 4 and ((w0 >> 8) & 15) == 15 for w0, w1, w2, w3 in evs[stop_i:])
+check('MS-29: STOP stops transport and kills the vinyl channel 15', rl(S['playing']) == 0 and stop_kill15)
+# MEL: the HOOK button writes toolkit hook 1 (F F G Ab) into pattern A (the template toast is long gone after 940 frames)
+studio_tap(103, 7); run(8)               # MEL tab (4 * 23 + 11)
+studio_tap(200, 179); run(4)             # HOOK button (150..252, 171..187)
+hk = [pu8(1509 + s) for s in range(16)]
+print('MS-29 MEL hook: hook_sel', rl(S['hook_sel']), 'mel A', hk[:8], flush=True)
+check('MS-29: MEL HOOK writes F F G Ab into pattern A and cycles to the next hook',
+      hk == [17, 255, 17, 255, 19, 255, 20, 255, 17, 255, 17, 255, 19, 255, 20, 255] and rl(S['hook_sel']) == 1)
+# 808: the two groove buttons write F F F C and F G Ab F into pattern A
+studio_tap(80, 7); run(8)                # 808 tab (3 * 23 + 11)
+studio_tap(60, 167); run(4)              # 808 F F F C (2..126, 160..174)
+b0 = [pu8(69 + 7 * 32 + s) for s in range(16)]; n0 = [pu8(1349 + s) for s in range(16)]   # pattern A row 7 = 69 + 7*32, notes = 69 + 5*256 = 1349
+studio_tap(190, 167); run(4)             # 808 F G Ab F (128..252, 160..174)
+n1 = [pu8(1349 + s) for s in range(16)]
+print('MS-29 808 grooves: F F F C hits', [s for s in range(16) if b0[s]], 'notes', [n0[s] for s in (0, 4, 8, 12)], 'F G Ab F notes', [n1[s] for s in (0, 4, 8, 12)], flush=True)
+check('MS-29: 808 groove buttons write F F F C then F G Ab F on steps 0/4/8/12',
+      [s for s in range(16) if b0[s]] == [0, 4, 8, 12] and [n0[s] for s in (0, 4, 8, 12)] == [0, 0, 0, 7] and
+      [n1[s] for s in (0, 4, 8, 12)] == [0, 2, 3, 0] and b0[2] == 0)
+# MIX: vinyl toggle + master slider
+studio_tap(149, 7); run(8)               # MIX tab (6 * 23 + 11)
+shot('ms29_mix')
+check('MS-29: MIX opens with the loaded master level 112 and vinyl on', rs(S['view']) == 6 and pu8(19) == 112 and rl(S['vinyl_on']) == 1)
+mi = len(evs)
+studio_tap(223, 151); run(4)             # VINYL button (194..252, 143..159)
+v_off = rl(S['vinyl_on'])
+studio_tap(223, 151); run(4)
+v_on = rl(S['vinyl_on'])
+check('MS-29: MIX VINYL toggles the texture bed off and on', v_off == 0 and v_on == 1)
+studio_tap(59, 168); run(4)              # MASTER slider drag: DS touch reports x+1 -> gx 60 (bar 34..150, 162..174)
+m1 = pu8(19)
+for _ in range(4): run(1); drain_ring()
+mst = [((w0 >> 16) & 0x7f) for w0, w1, w2, w3 in evs[mi:] if (w0 & 0xff) == 7]
+print('MS-29 MIX master: touch x=59 (gx 60) ->', m1, 'MB_MASTER vols', mst, flush=True)
+check('MS-29: MASTER slider changes P.master and posts MB_MASTER with the new level', 20 <= m1 <= 35 and m1 == (60 - 35) * 127 // 114 and m1 in mst)
+studio_tap(135, 168); run(4)             # back to 112 (gx 136: (136-35)*127/114 = 112)
+m2 = pu8(19)
+print('MS-29 MIX master back:', m2, flush=True)
+check('MS-29: MASTER slider returns to 112', m2 == 112)
+
+print('RESULT:', 'MS-29 OK' if ok else 'MS-29 FAILED', flush=True)
 sys.stdout.flush()
 os._exit(0 if ok else 1)

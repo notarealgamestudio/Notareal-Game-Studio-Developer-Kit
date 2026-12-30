@@ -163,3 +163,14 @@ All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlock
 - 111_rhodesia_wp7213_play_hud.png: play HUD with the field-note band, objective strip, weapon plates, key badges, HP/ammo and radar (CLEAR state).
 - 112_rhodesia_wp7213_play_contact.png: play HUD in CONTACT with the radio subtitle card and the reload plate lit.
 - 113_rhodesia_wp7213_pause.png: pause card on the clean top screen with centred hints including SEL: CROUCH.
+
+## Added with WP-7.214 (war art pass: olive field console and golden-hour atmosphere)
+
+All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlocks only OP NEUTRON). The look follows the Call of Duty: World at War DS reference (ElJaviLuki/COD_WAW_DS): its asset dumps were studied and its ROM was booted in the same harness, but no Activision art, sound or code is used.
+
+- 114_rhodesia_wp7214_title_console.png: the title logo card over the live golden-hour 3D backdrop (warm sun, acacias, rifle viewmodel) with the olive-drab mission-select console below: metal header band, olive operation plates, selected plate in lime, dossier and map.
+- 115_rhodesia_wp7214_loading_console.png: OP NEUTRON loading card: golden-hour mission art on top (RART, LZSS), olive console below with the live map, LOADING..., wrapped brief, OPERATION BRIEF lines and progress bar.
+- 116_rhodesia_wp7214_intro_dusk.png: intro reel 1 at dusk: violet sky, dark plum hills, flag and camp below, letterbox caption bars, REEL 1 // AIR STRIKE on the touch card.
+- 119_rhodesia_wp7214_intro_airstrike_dusk.png: intro reel 1 later: fireballs and rising smoke on the camp under the warm dusk sky with the air-strike caption and progress bar.
+- 117_rhodesia_wp7214_play_console.png: play HUD on mission 1: gold sun glow on the horizon under a violet-pink sky, dark hills, acacia silhouettes, warm red-earth track; lower screen is the olive field console with FIRE/KNIFE/AIM/RELOAD metal keys and rivets, weapon plates, HP/AMMO gauges with tick marks, compass strip, bezel radar with degree ticks and gold north marker, state row CLEAR, airstrike bar and KILLS/SCR.
+- 118_rhodesia_wp7214_pause_console.png: pause card (RESUME / CONTROLS / RESTART MISSION / MISSION SELECT, key hints including SEL: CROUCH) on the olive console background.

@@ -193,8 +193,8 @@ static void RBegin(int t) { if (g_rec) REC(0x40, t); else glBegin(t); }
 static void REnd(void) { if (g_rec) RW(0x41); else glEnd(); }
 static void lights_on(void)
 {
-    glLight(0, RGB15(31, 29, 22), floattov10(-0.45f), floattov10(-0.72f), floattov10(-0.52f));
-    glLight(1, RGB15(5, 7, 11), floattov10(0.62f), floattov10(-0.18f), floattov10(0.76f));
+    glLight(0, RGB15(31, 25, 17), floattov10(-0.45f), floattov10(-0.72f), floattov10(-0.52f));     // low warm sun
+    glLight(1, RGB15(6, 6, 10), floattov10(0.62f), floattov10(-0.18f), floattov10(0.76f));          // cool sky fill
     glMaterialf(GL_SPECULAR, RGB15(4, 4, 3));
     glMaterialf(GL_EMISSION, RGB15(0, 0, 1));
 }
@@ -1797,7 +1797,16 @@ static void mapclip(int cx, int cy, int r, int x0, int y0, int x1, int y1, u16 c
     if (r <= 40) mapclip_tab();
     for (int y = y0; y <= y1; y++) { int dy = y - cy, half = (r <= 40 && dy >= -40 && dy <= 40) ? mclip[r][dy + 40] : 0; int a = x0 < cx - half ? cx - half : x0, b = x1 > cx + half ? cx + half : x1; if (b >= a) rect(a, y, b - a + 1, 1, c); }
 }
-static void hud_back(u16 panel, u16 gridc) { rect(0, 0, 256, 192, panel); for (int y = 24; y < 192; y += 16) rect(0, y, 256, 1, gridc); for (int x = 16; x < 256; x += 32) rect(x, 0, 1, 192, gridc); }
+// olive-drab field console (lower screen): brushed metal grain and wear flecks are pure functions of (x, y), so sliced and full redraws match
+static void console_bg(int x0, int y0, int x1, int y1)
+{
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > 255) x1 = 255; if (y1 > 191) y1 = 191; if (x0 > x1 || y0 > y1) return;
+    for (int y = y0; y <= y1; y++) { int k = y & 7; rect(x0, y, x1 - x0 + 1, 1, (k == 0 || k == 4) ? RGB15(13, 14, 8) | BIT(15) : (k == 2 || k == 6) ? RGB15(10, 11, 6) | BIT(15) : RGB15(12, 13, 7) | BIT(15)); }
+    for (int y = (y0 & ~3); y <= y1; y += 4) for (int x = (x0 & ~7); x <= x1; x += 8) { unsigned h = (unsigned)(x * 73856093u) ^ (unsigned)(y * 19349663u); h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; if ((h & 7) == 0) px2(x + ((h >> 8) & 7), y + ((h >> 11) & 3), RGB15(9, 10, 6) | BIT(15)); }
+}
+static void hscrew(int x, int y)    // 3 px rivet: dark rim with a light glint
+{ rect(x, y, 3, 3, RGB15(6, 7, 4) | BIT(15)); px2(x + 1, y + 1, RGB15(24, 23, 14) | BIT(15)); px2(x, y, RGB15(15, 15, 9) | BIT(15)); }
+static void hud_back(u16 panel, u16 gridc) { (void)panel; (void)gridc; console_bg(0, 0, 255, 191); }
 static void hflag(int x, int y, int w)    // waving Rhodesian flag: green-white-green cloth with the coat of arms, one column at a time along a slow wave
 {
     int h = w / 2, bw = w / 3;
@@ -1824,9 +1833,8 @@ static int hud_slice = -1;   // -1: full redraw; 0..6: one band group of the pla
 // repaint one rectangular slice of the panel background (fill, grid lines, outer frame edge) so each slice owns its pixels
 static void hud_band(int x0, int y0, int x1, int y1, u16 panel, u16 gridc, u16 metal)
 {
-    rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1, panel);
-    for (int y = ((y0 + 15) / 16) * 16; y <= y1; y += 16) if (y >= 24) rect(x0, y, x1 - x0 + 1, 1, gridc);
-    for (int x = ((x0 + 31) / 32) * 32; x <= x1; x += 32) if (x >= 16) rect(x, y0, 1, y1 - y0 + 1, gridc);
+    (void)panel; (void)gridc;
+    console_bg(x0, y0, x1, y1);
     if (x0 == 0) rect(0, y0, 1, y1 - y0 + 1, metal);
     if (x1 == 255) rect(255, y0, 1, y1 - y0 + 1, metal);
     if (y0 == 0) rect(0, 0, 256, 1, metal);
@@ -1850,17 +1858,18 @@ static void hbevel(int x, int y, int w, int h, u16 hi, u16 lo) { rect(x + 1, y +
 static void rhod_hud(void)
 {
     fbp = botb; char b[64], ls[9][31];
-    const u16 gold = RGB15(26, 22, 8) | BIT(15), wh = RGB15(30, 30, 28) | BIT(15), gr = RGB15(17, 17, 15) | BIT(15), dim = RGB15(21, 21, 18) | BIT(15), red = RGB15(29, 6, 6) | BIT(15), grn = RGB15(12, 26, 10) | BIT(15), bgrn = RGB15(18, 31, 14) | BIT(15), org = RGB15(31, 17, 4) | BIT(15), metal = RGB15(12, 14, 11) | BIT(15), dmetal = RGB15(7, 8, 7) | BIT(15), panel = RGB15(3, 4, 4) | BIT(15), gridc = RGB15(2, 4, 3) | BIT(15);
+    const u16 gold = RGB15(31, 23, 8) | BIT(15), wh = RGB15(31, 30, 25) | BIT(15), gr = RGB15(23, 22, 17) | BIT(15), dim = RGB15(19, 19, 15) | BIT(15), red = RGB15(30, 6, 4) | BIT(15), grn = RGB15(13, 26, 9) | BIT(15), bgrn = RGB15(20, 31, 14) | BIT(15), org = RGB15(31, 17, 4) | BIT(15), metal = RGB15(20, 19, 11) | BIT(15), dmetal = RGB15(15, 16, 10) | BIT(15), panel = RGB15(12, 13, 7) | BIT(15), gridc = RGB15(13, 14, 8) | BIT(15);
+    // (olive field-console palette: metal = plate edge / raised rim, dmetal = raised key cap, panel = console base)
     if (state == ST_TITLE) {
         // Designed mission-select panel: banner with flag and C Squadron shield, a 3 x 5 grid of operation plates
         // (number tab, padlock glyph for locked missions, highlight and arrow for the selected plate), a dossier
         // with a live mini-map of the selected mission and a DEPLOY button.
-        const u16 plate = RGB15(7, 9, 7) | BIT(15), selbg = RGB15(12, 19, 11) | BIT(15), lkbg = RGB15(4, 5, 4) | BIT(15);
-        const u16 steel = RGB15(13, 14, 11) | BIT(15), lkline = RGB15(9, 10, 8) | BIT(15), dkred = RGB15(13, 4, 4) | BIT(15);
-        const u16 head = RGB15(6, 8, 6) | BIT(15), dhead = RGB15(3, 5, 4) | BIT(15), dgrid = RGB15(5, 10, 6) | BIT(15);
-        rect(0, 0, 256, 192, panel);
-        for (int d = -192; d < 256; d += 16) for (int y2 = 0; y2 < 192; y2++) { int x2 = d + y2; if ((unsigned)x2 < 256) px2(x2, y2, RGB15(5, 7, 5) | BIT(15)); }
-        rect(0, 0, 256, 36, head); rect(0, 0, 256, 1, metal); rect(0, 35, 256, 1, metal); rect(0, 34, 256, 1, RGB15(3, 4, 3) | BIT(15));
+        const u16 plate = RGB15(17, 18, 11) | BIT(15), selbg = RGB15(24, 23, 11) | BIT(15), lkbg = RGB15(6, 7, 4) | BIT(15);
+        const u16 steel = RGB15(20, 19, 12) | BIT(15), lkline = RGB15(10, 11, 7) | BIT(15), dkred = RGB15(14, 4, 4) | BIT(15);
+        const u16 head = RGB15(14, 15, 8) | BIT(15), dhead = RGB15(8, 9, 5) | BIT(15), dgrid = RGB15(9, 13, 8) | BIT(15);
+        console_bg(0, 0, 255, 191);
+        for (int d = -192; d < 256; d += 16) for (int y2 = 36; y2 < 192; y2++) { int x2 = d + y2; if ((unsigned)x2 < 256) px2(x2, y2, RGB15(14, 15, 9) | BIT(15)); }
+        rect(0, 0, 256, 36, head); rect(0, 0, 256, 1, metal); rect(0, 35, 256, 1, metal); rect(0, 34, 256, 1, RGB15(5, 6, 4) | BIT(15));
         rect(40, 4, 162, 28, dhead); rect(40, 4, 162, 1, RGB15(9, 12, 9) | BIT(15)); rect(40, 31, 162, 1, RGB15(9, 12, 9) | BIT(15));
         hflag(6, 5, 28); rect(6, 21, 28, 1, metal); rect(6, 23, 9, 2, RGB15(2, 17, 8) | BIT(15)); rect(17, 23, 6, 2, wh); rect(25, 23, 9, 2, RGB15(2, 17, 8) | BIT(15));
         { int bx = 226, by = 5, bw = 24; rect(bx, by, bw, 20, RGB15(4, 10, 6) | BIT(15)); rect(bx, by, bw, 1, gold); rect(bx, by, 1, 20, gold); rect(bx + bw - 1, by, 1, 20, gold);
@@ -2056,7 +2065,7 @@ static void rhod_hud(void)
       if (hud_slice >= 0) hud_band(0, 19, 255, 41, panel, gridc, metal);
       // zone 2: two weapon slots with gun silhouettes (no extra slot boxes); mission number sits top right
       { int sl[2] = { rhod_w0, rhod_w1 }, ns = rhod_w1 == rhod_w0 ? 1 : 2;
-        for (int s = 0; s < ns; s++) { int w = 88, x = 4 + s * 92, y = 19, on = wsel == sl[s]; rect(x, y, w, 14, on ? RGB15(8, 13, 8) | BIT(15) : dmetal); hframe(x, y, w, 14, on ? bgrn : metal); hbevel(x, y, w, 14, on ? RGB15(22, 31, 18) | BIT(15) : RGB15(9, 11, 9) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (on) rect(x, y, 3, 14, bgrn);
+        for (int s = 0; s < ns; s++) { int w = 88, x = 4 + s * 92, y = 19, on = wsel == sl[s]; rect(x, y, w, 14, on ? RGB15(23, 24, 12) | BIT(15) : RGB15(8, 9, 5) | BIT(15)); hframe(x, y, w, 14, on ? bgrn : metal); hbevel(x, y, w, 14, on ? RGB15(31, 30, 18) | BIT(15) : RGB15(14, 14, 9) | BIT(15), RGB15(3, 4, 2) | BIT(15)); if (on) rect(x, y, 3, 14, bgrn);
           gun_icon(x + 4, y + 3, sl[s], on ? bgrn : gr); if (sl[s] < nw) f5(x + 29, y + 4, W[sl[s]].name, on ? bgrn : gr); }
         if (ns < 2) { rect(96, 19, 88, 14, RGB15(3, 5, 3) | BIT(15)); hframe(96, 19, 88, 14, metal); f5c(140, 23, "NO SIDEARM", dmetal); } }
       { sprintf(b, "M%02d", rhod_cur + 1); f5(250 - fw5(b), 23, b, gold); }
@@ -2064,30 +2073,32 @@ static void rhod_hud(void)
     if (hud_slice < 0 || hud_slice == 2) {
       if (hud_slice >= 0) hud_band(0, 41, 60, 192, panel, gridc, metal);
       // zone 3: big touch buttons with icons and a pressed glow
-      { u16 fb = rhod_pf ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 42, 56, 78, fb); hframe(4, 42, 56, 78, rhod_pf ? bgrn : metal); hbevel(4, 42, 56, 78, rhod_pf ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); if (rhod_pf) hframe(5, 43, 54, 76, grn);
-        disc(32, 70, 18, rhod_pf ? RGB15(18, 30, 14) | BIT(15) : RGB15(6, 10, 6) | BIT(15)); ringc(32, 70, 18, rhod_pf ? bgrn : grn);
-        icon_bullet(32, 66, rhod_pf ? wh : bgrn, rhod_pf ? gold : grn); f5c(32, 104, "FIRE", rhod_pf ? wh : bgrn); f5(10, 46, rhod_btn_name[rhod_kc[0]], rhod_pf ? wh : gr); }
-      { u16 kb = rhod_pk ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(4, 124, 56, 34, kb); hframe(4, 124, 56, 34, rhod_pk ? bgrn : metal); hbevel(4, 124, 56, 34, rhod_pk ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
-        icon_knife(31, 136, rhod_pk ? wh : wh, rhod_pk ? gold : gr); f5c(32, 145, "KNIFE", rhod_pk ? gold : wh); f5(10, 128, rhod_btn_name[rhod_kc[5]], rhod_pk ? wh : gr); }
+      { u16 fb = rhod_pf ? RGB15(25, 26, 13) | BIT(15) : dmetal; rect(4, 42, 56, 78, fb); hframe(4, 42, 56, 78, rhod_pf ? bgrn : metal); hbevel(4, 42, 56, 78, rhod_pf ? RGB15(31, 30, 18) | BIT(15) : RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); if (rhod_pf) hframe(5, 43, 54, 76, grn); hscrew(56, 45); hscrew(6, 113);
+        disc(32, 70, 18, rhod_pf ? RGB15(12, 22, 9) | BIT(15) : RGB15(7, 9, 5) | BIT(15)); ringc(32, 70, 18, rhod_pf ? bgrn : grn);
+        icon_bullet(32, 66, rhod_pf ? wh : bgrn, rhod_pf ? gold : grn); f5c(32, 104, "FIRE", rhod_pf ? wh : bgrn); f5(10, 46, rhod_btn_name[rhod_kc[0]], rhod_pf ? wh : RGB15(27, 26, 17) | BIT(15)); }
+      { u16 kb = rhod_pk ? RGB15(25, 26, 13) | BIT(15) : dmetal; rect(4, 124, 56, 34, kb); hframe(4, 124, 56, 34, rhod_pk ? bgrn : metal); hbevel(4, 124, 56, 34, rhod_pk ? RGB15(31, 30, 18) | BIT(15) : RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); hscrew(56, 127); hscrew(6, 152);
+        icon_knife(31, 136, rhod_pk ? wh : wh, rhod_pk ? gold : gr); f5c(32, 145, "KNIFE", rhod_pk ? gold : wh); f5(10, 128, rhod_btn_name[rhod_kc[5]], rhod_pk ? wh : RGB15(27, 26, 17) | BIT(15)); }
     }
     if (perf_show && state == ST_PLAY) { char pb[40]; sprintf(pb, "FPS %d", perf_fps); f5(4, 181, pb, gold); }
     if (hud_slice < 0 || hud_slice == 3) {
       if (hud_slice >= 0) hud_band(195, 41, 255, 166, panel, gridc, metal);
-      { u16 ab = rhod_pa ? RGB15(14, 25, 11) | BIT(15) : dmetal; rect(196, 42, 56, 56, ab); hframe(196, 42, 56, 56, rhod_pa ? bgrn : metal); hbevel(196, 42, 56, 56, rhod_pa ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
-        icon_cross(224, 62, 11, rhod_pa ? wh : bgrn); f5c(224, 85, "AIM", rhod_pa ? gold : bgrn); f5(202, 46, rhod_btn_name[rhod_kc[1]], rhod_pa ? wh : gr); }
-      { u16 rb = rhod_pr ? RGB15(14, 25, 11) | BIT(15) : reload > 0 ? RGB15(10, 18, 9) | BIT(15) : dmetal; rect(196, 102, 56, 56, rb); hframe(196, 102, 56, 56, rhod_pr || reload > 0 ? bgrn : metal); hbevel(196, 102, 56, 56, rhod_pr || reload > 0 ? RGB15(24, 31, 20) | BIT(15) : RGB15(10, 13, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15));
-        icon_reload(224, 121, reload > 0 ? bgrn : gr); f5c(224, 138, "RELOAD", reload > 0 ? bgrn : gr); f5(202, 106, rhod_btn_name[rhod_kc[2]], reload > 0 ? wh : gr); }
+      { u16 ab = rhod_pa ? RGB15(25, 26, 13) | BIT(15) : dmetal; rect(196, 42, 56, 56, ab); hframe(196, 42, 56, 56, rhod_pa ? bgrn : metal); hbevel(196, 42, 56, 56, rhod_pa ? RGB15(31, 30, 18) | BIT(15) : RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); hscrew(248, 45); hscrew(198, 91);
+        icon_cross(224, 62, 11, rhod_pa ? wh : bgrn); f5c(224, 85, "AIM", rhod_pa ? gold : bgrn); f5(202, 46, rhod_btn_name[rhod_kc[1]], rhod_pa ? wh : RGB15(27, 26, 17) | BIT(15)); }
+      { u16 rb = rhod_pr ? RGB15(25, 26, 13) | BIT(15) : reload > 0 ? RGB15(16, 20, 10) | BIT(15) : dmetal; rect(196, 102, 56, 56, rb); hframe(196, 102, 56, 56, rhod_pr || reload > 0 ? bgrn : metal); hbevel(196, 102, 56, 56, rhod_pr || reload > 0 ? RGB15(31, 30, 18) | BIT(15) : RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); hscrew(248, 105); hscrew(198, 151);
+        icon_reload(224, 121, reload > 0 ? bgrn : gr); f5c(224, 138, "RELOAD", reload > 0 ? bgrn : gr); f5(202, 106, rhod_btn_name[rhod_kc[2]], reload > 0 ? wh : RGB15(27, 26, 17) | BIT(15)); }
     }
     if (hud_slice < 0 || hud_slice == 4) {
       if (hud_slice >= 0) { hud_band(61, 41, 80, 141, panel, gridc, metal); hud_band(169, 41, 194, 141, panel, gridc, metal); }
       // pipes: HP green / amber / red; ammo amber below a quarter, red when empty
       { int hr = maxhp ? hp * 100 / maxhp : 0; u16 hc = hr > 50 ? bgrn : hr > 25 ? gold : red; u16 ht = hr > 50 ? bgrn : hr > 25 ? gold : red;
-        rect(62, 42, 16, 98, dmetal); hframe(62, 42, 16, 98, metal); hbevel(62, 42, 16, 98, RGB15(10, 12, 10) | BIT(15), RGB15(2, 3, 2) | BIT(15)); f5(65, 44, "HP", ht); rect(66, 54, 8, 2, ht); rect(69, 51, 2, 8, ht);
-        vtube(65, 63, 10, 57, hp, maxhp ? maxhp : 1, hc); *unum(b, hp < 0 ? 0 : hp) = 0; f5c(70, 125, b, ht); }
+        rect(62, 42, 16, 98, dmetal); hframe(62, 42, 16, 98, metal); hbevel(62, 42, 16, 98, RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); f5(65, 44, "HP", ht); rect(66, 54, 8, 2, ht); rect(69, 51, 2, 8, ht);
+        vtube(65, 63, 10, 57, hp, maxhp ? maxhp : 1, hc); *unum(b, hp < 0 ? 0 : hp) = 0; f5c(70, 125, b, ht);
+        for (int tk = 0; tk < 5; tk++) rect(76, 66 + tk * 12, 2, 1, RGB15(23, 22, 14) | BIT(15)); }
       { int mm = W[wsel].mag ? W[wsel].mag : 1, low = mag[wsel] * 4 < mm, empt = mag[wsel] <= 0; u16 ac = empt ? red : low ? gold : RGB15(23, 29, 31) | BIT(15); u16 at = empt ? red : low ? gold : RGB15(23, 29, 31) | BIT(15);
-        rect(170, 42, 24, 98, dmetal); hframe(170, 42, 24, 98, metal); f5(171, 44, "AMMO", at);
-        vtube(176, 56, 12, 54, mag[wsel], mm, ac); *unum(b, mag[wsel]) = 0; f5c(182, 112, b, at); rect(171, 124, 22, 1, RGB15(8, 10, 8) | BIT(15));
-        *unum(b, res[wsel]) = 0; f5c(182, 128, b, gr); }
+        rect(170, 42, 24, 98, dmetal); hframe(170, 42, 24, 98, metal); hbevel(170, 42, 24, 98, RGB15(27, 26, 16) | BIT(15), RGB15(4, 5, 3) | BIT(15)); f5(171, 44, "AMMO", at);
+        vtube(176, 56, 12, 54, mag[wsel], mm, ac); *unum(b, mag[wsel]) = 0; f5c(182, 112, b, at); rect(171, 124, 22, 1, RGB15(10, 11, 7) | BIT(15));
+        *unum(b, res[wsel]) = 0; f5c(182, 128, b, gr);
+        for (int tk = 0; tk < 5; tk++) rect(190, 59 + tk * 11, 2, 1, RGB15(23, 22, 14) | BIT(15)); }
     }
     if (hud_slice < 0 || hud_slice == 5) {
       if (hud_slice >= 0) hud_band(81, 41, 168, 141, panel, gridc, metal);
@@ -2099,8 +2110,14 @@ static void rhod_hud(void)
         for (int k = 0; k < 8; k++) { int dd = k * 45 - hd; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; if (dd < -34 || dd > 34) continue; int tx = 116 + dd * 80 / 100; if (tx < 88 || tx > 146) continue; f5(tx - fw5(cd[k]) / 2, 44, cd[k], k == 0 ? wh : bgrn); }
         rect(115, 42, 1, 5, gold); rect(114, 42, 3, 1, gold); sprintf(b, "%03d", hd); f5(148, 46, b, gold);
       }
-      { int cx = 125, cy = 98, rr = 32; float k = rr / 40.0f;
+      { int cx = 125, cy = 98, rr = 31; float k = rr / 40.0f;
+        disc(cx, cy, 35, RGB15(5, 6, 4) | BIT(15)); ringc(cx, cy, 35, metal); ringc(cx, cy, 34, RGB15(9, 10, 6) | BIT(15));
         disc(cx, cy, rr, RGB15(2, 5, 2) | BIT(15)); ringc(cx, cy, rr, grn); ringc(cx, cy, rr / 2, RGB15(6, 12, 7) | BIT(15));
+        hud_trig_init();
+        for (int deg = 0; deg < 360; deg += 15) { int idx = (deg * 4 / 15) & 95, major = (deg % 90) == 0; u16 tc2 = deg == 270 ? gold : major ? wh : RGB15(26, 25, 17) | BIT(15);
+            for (int r = major ? 25 : 27; r <= 30; r++) px2(cx + (int)(hud_tc[idx] * r), cy + (int)(hud_ts[idx] * r), tc2); }
+        px2(cx, cy - 27, gold); px2(cx - 1, cy - 26, gold); px2(cx + 1, cy - 26, gold); px2(cx - 2, cy - 25, gold); px2(cx + 2, cy - 25, gold);
+        hscrew(84, 58); hscrew(163, 58);
         rect(cx - rr, cy, rr * 2 + 1, 1, RGB15(5, 10, 6) | BIT(15)); rect(cx, cy - rr, 1, rr * 2 + 1, RGB15(5, 10, 6) | BIT(15));
         float sw = rhod_time * 0.05f; int csi = (int)(cosf(sw) * 4096.0f), sni = (int)(sinf(sw) * 4096.0f); for (int i = 3; i < rr; i += 2) px2(cx + ((csi * i) >> 12), cy + ((sni * i) >> 12), RGB15(10, 22, 10) | BIT(15));
         for (int i = 0; i < nb; i++) { const Cb *c = &cb[i]; if (c->y1 <= 0.3f) continue; float bx0 = (c->x0 - px) * k, bx1 = (c->x1 - px) * k, bz0 = (c->z0 - pz) * k, bz1 = (c->z1 - pz) * k; if (bx1 < -rr || bx0 > rr || bz1 < -rr || bz0 > rr) continue; mapclip(cx, cy, rr - 1, cx + (int)bx0, cy + (int)bz0, cx + (int)bx1, cy + (int)bz1, c->y1 > 2.0f ? RGB15(6, 13, 7) | BIT(15) : RGB15(9, 17, 9) | BIT(15)); }
@@ -2120,7 +2137,7 @@ static void rhod_hud(void)
         rect(cx - 2, cy + 1, 5, 1, wh); rect(cx - 1, cy, 3, 1, wh); px2(cx, cy - 1, wh); px2(cx, cy, wh); }
       // under the radar: state indicator (same slice as the radar so the row never flickers) and grenade warning
       { const char *st = alertN ? (rhod_stealth ? "ALERT" : "CONTACT") : rhod_stealth ? (rhod_crouch ? "HIDDEN" : "STEALTH") : (rhod_crouch ? "CROUCH" : "CLEAR"); u16 sc2 = alertN ? red : (rhod_stealth ? bgrn : gr);
-        rect(94, 132, 4, 5, sc2); f5(101, 131, st, sc2); }
+        rect(94, 134, 4, 5, sc2); f5(101, 133, st, sc2); }
       if (rhod_gr_on) { rect(88, 127, 80, 11, RGB15(16, 4, 4) | BIT(15)); hframe(88, 127, 80, 11, ((frames >> 2) & 1) ? red : gold); f5c(128, 129, "GRENADE!", ((frames >> 2) & 1) ? gold : red); }
     }
     if (hud_slice < 0 || hud_slice == 6) {
@@ -2132,13 +2149,13 @@ static void rhod_hud(void)
         { char hb[24]; sprintf(hb, "HOLD %s: %s", rhod_btn_name[rhod_kc[3]], o->kind == 1 ? "PLANT" : "MARK"); f5(66, 143, near ? hb : "MOVE TO MARKER", near && rhod_hold ? gold : gr); } bar(66, 154, 100, rhod_hold, need, gold); }
       else if (msgt > 0) { char mb[40]; int k = 0; for (; k < 40 && msg[k]; k++) mb[k] = msg[k]; while (k > 0 && mb[k - 1] == ' ') k--; if (k > 21) k = 21; mb[k] = 0; f5(66, 146, mb, gold); }
       // zone 4: context bar with an aircraft icon; greyed with no strikes, lit and pulsing when ready, orange when inbound
-      { int on = rhod_strikes > 0, inb = rhod_air_t > 0; rect(64, 168, 128, 20, on ? RGB15(7, 9, 5) | BIT(15) : dmetal);
+      { int on = rhod_strikes > 0, inb = rhod_air_t > 0; rect(64, 168, 128, 20, on ? RGB15(15, 18, 9) | BIT(15) : RGB15(8, 9, 5) | BIT(15));
         hframe(64, 168, 128, 20, inb ? RGB15(31, 14, 6) | BIT(15) : on ? (((frames >> 4) & 1) ? gold : bgrn) : metal);
-        icon_plane(79, 178, inb ? RGB15(31, 16, 6) | BIT(15) : on ? gold : RGB15(8, 9, 8) | BIT(15));
+        icon_plane(79, 178, inb ? RGB15(31, 16, 6) | BIT(15) : on ? gold : RGB15(12, 13, 9) | BIT(15));
         if (inb) { f5(94, 170, "INBOUND", ((frames >> 2) & 1) ? RGB15(31, 16, 6) | BIT(15) : gold); f5(94, 179, "AIRCRAFT ON CALL", dim); }
         else if (on) { sprintf(b, "AIRSTRIKE x%d", rhod_strikes); f5(94, 173, b, ((frames >> 4) & 1) ? gold : wh); }
         else f5(94, 173, "NO AIR SUPPORT", dim); }
-      { char *kp = b; memcpy(kp, "KILLS ", 6); kp = unum(kp + 6, rhod_kills); *kp = 0; } f5(197, 170, b, dim); { char *kp = b; memcpy(kp, "SCR ", 4); kp = unum(kp + 4, score); *kp = 0; } f5(197, 180, b, dim);
+      { char *kp = b; memcpy(kp, "KILLS ", 6); kp = unum(kp + 6, rhod_kills); *kp = 0; } f5(197, 170, b, gr); { char *kp = b; memcpy(kp, "SCR ", 4); kp = unum(kp + 4, score); *kp = 0; } f5(197, 180, b, gr);
   if (rhod_cp_t > 0 && state == ST_PLAY) { f5c(128, 162, "CHECKPOINT", gold); }
   if (rhod_qte_t > 0 && state == ST_PLAY) {                              // quick-time touch prompt over the radar
         int cx = 128, cy = 94, pul = ((frames >> 2) & 7) < 4;
@@ -3390,7 +3407,7 @@ static float rhod_track_d2(float x, float z)
 static int rhod_on_track(float x, float z) { return rhod_track_d2(x, z) < 1.2f; }
 #define GTS 20
 static u8 g_md[GTS][GTS], g_col[GTS][GTS]; static v16 g_x0[GTS], g_x1[GTS], g_z0[GTS], g_z1[GTS];
-static const u16 g_pal[3] = { RGB15(25, 23, 19), RGB15(23, 25, 20), RGB15(26, 26, 22) };
+static const u16 g_pal[3] = { RGB15(24, 20, 13), RGB15(21, 22, 13), RGB15(25, 21, 15) };   // sun-baked earth, dry grass, far plain
 static void ground_tiles_init(void)    // classify the 6 m ground tiles once per mission (track / worn patch / base) and prebuild their vertices
 {
     const float TL = 8.0f;
@@ -3551,19 +3568,19 @@ static void rhod_world_lists(void)
     }
         rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
     for (int k = 0; k < 24; k++) { const s16 *rv = ridge_v[k];      // rolling hills close to the map edge, lit on the crest and shaded down the far slope
-        RC(k & 1 ? RGB15(30, 31, 24) | BIT(15) : RGB15(27, 30, 22) | BIT(15));
+        RC(k & 1 ? RGB15(29, 26, 18) | BIT(15) : RGB15(26, 24, 17) | BIT(15));
         RV(rv[21], rv[22], rv[23]); RV(rv[18], rv[19], rv[20]); RV(rv[12], rv[13], rv[14]); RV(rv[15], rv[16], rv[17]);
-        RC(k & 1 ? RGB15(24, 28, 21) | BIT(15) : RGB15(22, 26, 20) | BIT(15));
+        RC(k & 1 ? RGB15(23, 22, 15) | BIT(15) : RGB15(21, 21, 15) | BIT(15));
         RV(rv[15], rv[16], rv[17]); RV(rv[12], rv[13], rv[14]); RV(rv[6], rv[7], rv[8]); RV(rv[9], rv[10], rv[11]);
-        RC(RGB15(18, 22, 19) | BIT(15));
+        RC(RGB15(16, 17, 14) | BIT(15));
         RV(rv[9], rv[10], rv[11]); RV(rv[6], rv[7], rv[8]); RV(rv[3], rv[4], rv[5]); RV(rv[0], rv[1], rv[2]);
     }
     REnd(); dl_ridge = rec_end();
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
     for (int k = 0; k < 24; k++) { const s16 *mv = mtn_v[k];      // far blue range in the haze behind the hills
-        RC(k & 1 ? RGB15(27, 30, 31) | BIT(15) : RGB15(24, 27, 30) | BIT(15));
+        RC(k & 1 ? RGB15(23, 18, 22) | BIT(15) : RGB15(21, 17, 21) | BIT(15));
         RV(mv[15], mv[16], mv[17]); RV(mv[12], mv[13], mv[14]); RV(mv[6], mv[7], mv[8]); RV(mv[9], mv[10], mv[11]);
-        RC(RGB15(20, 23, 28) | BIT(15));
+        RC(RGB15(15, 12, 17) | BIT(15));
         RV(mv[9], mv[10], mv[11]); RV(mv[6], mv[7], mv[8]); RV(mv[3], mv[4], mv[5]); RV(mv[0], mv[1], mv[2]);
     }
     REnd(); dl_mtn = rec_end();
@@ -3845,10 +3862,10 @@ static void render(void)
     float rx = cy, rz = sy, ux = -sy * sp, uy = cp, uz = cy * sp;      // right, up
     if (mode == M_RHOD) {                                        // banded sky, sun and clouds: camera-space backdrop at the far plane
         glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glDisable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-        int sr = skyc & 31, sg = (skyc >> 5) & 31, sb = (skyc >> 10) & 31; const float SZ = -7.0f; const int NB = 7;
+        int sr = skyc & 31, sg = (skyc >> 5) & 31, sb = (skyc >> 10) & 31, warm = (sr - sb) >= 5; const float SZ = -7.0f; const int NB = 7;
         glBegin(GL_QUADS);
         for (int b = 0; b < NB; b++) { float t0 = -1.0f + 2.0f * b / NB, t1 = -1.0f + 2.0f * (b + 1) / NB, k = (float)b / (NB - 1);
-            float rr = sr * (1.0f - 0.45f * k), gg = sg * (1.0f - 0.22f * k) + 2.0f * k, bb = sb + (31.0f - sb) * 0.22f * k;
+            float rr = sr * (1.0f - 0.40f * k) + 1.5f * k, gg = sg * (1.0f - 0.46f * k) + 1.0f * k, bb = sb * (1.0f - 0.20f * k) + 7.0f * k;      // horizon keeps the sky colour, zenith cools to dusk violet or deep day blue
             if (rr > 31) rr = 31; if (gg > 31) gg = 31; if (bb > 31) bb = 31;
             glColor(RGB15((int)rr, (int)gg, (int)bb) | BIT(15));
             glVertex3v16(floattov16(-5.4f), floattov16(t0 * 7.0f), floattov16(SZ)); glVertex3v16(floattov16(5.4f), floattov16(t0 * 7.0f), floattov16(SZ));
@@ -3861,7 +3878,7 @@ static void render(void)
               if (cxp < -4.6f || cxp > 4.6f || cyp < -3.8f || cyp > 4.6f) continue;
               float w = cl[i][2] * 0.0065f / dep, h = w * 0.26f; if (w > 1.7f) w = 1.7f;
               for (int lump = 0; lump < 3; lump++) { float lx = cxp + (lump - 1) * w * 0.62f, ly = cyp + (lump == 1 ? h * 0.28f : 0.0f), lr = lump == 1 ? w : w * 0.72f, lh = lump == 1 ? h : h * 0.72f;
-                  glColor(lump == 1 ? RGB15(30, 27, 23) | BIT(15) : RGB15(24, 22, 20) | BIT(15));
+                  glColor(warm ? (lump == 1 ? RGB15(31, 21, 13) | BIT(15) : RGB15(23, 14, 16) | BIT(15)) : (lump == 1 ? RGB15(30, 27, 23) | BIT(15) : RGB15(24, 22, 20) | BIT(15)));
                   glBegin(GL_TRIANGLES);
                   for (int q = 0; q < 8; q++) { float a0 = q * 0.785398f, a1 = (q + 1) * 0.785398f;
                       float x0 = lx + cosf(a0) * lr, y0 = ly + sinf(a0) * lh, x1 = lx + cosf(a1) * lr, y1 = ly + sinf(a1) * lh;
@@ -3872,8 +3889,8 @@ static void render(void)
         { float sxd = 0.337f, syd = 0.165f, szd = -0.926f, dep = sxd * fx + syd * fy + szd * fz;      // sun: warm disc with a pale ring
           if (dep > 0.25f) { float sxp = -SZ * (sxd * rx + szd * rz) / dep, syp = -SZ * (sxd * ux + syd * uy + szd * uz) / dep;
               if (sxp > -5.0f && sxp < 5.0f && syp > -4.0f && syp < 4.2f)
-                  for (int pass = 0; pass < 2; pass++) { float rad = pass ? 0.30f : 0.66f;
-                      glColor(pass ? RGB15(31, 29, 21) | BIT(15) : RGB15(25, 28, 29) | BIT(15));
+                  for (int pass = 0; pass < (warm ? 4 : 2); pass++) { float rad = warm ? (pass == 0 ? 1.22f : pass == 1 ? 0.80f : pass == 2 ? 0.46f : 0.24f) : (pass ? 0.30f : 0.66f);
+                      glColor(warm ? (pass == 3 ? RGB15(31, 30, 23) | BIT(15) : pass == 2 ? RGB15(31, 25, 13) | BIT(15) : pass == 1 ? RGB15(31, 20, 10) | BIT(15) : RGB15(28, 16, 8) | BIT(15)) : (pass ? RGB15(31, 29, 21) | BIT(15) : RGB15(25, 28, 29) | BIT(15)));
                       glBegin(GL_TRIANGLES);
                       for (int q = 0; q < 10; q++) { float a0 = q * 0.6283185f, a1 = (q + 1) * 0.6283185f;
                           glVertex3v16(floattov16(sxp), floattov16(syp), floattov16(SZ + 0.06f));
@@ -3939,7 +3956,7 @@ static void render(void)
                   int tex = t == 0 ? tTreeCut : tBushCut, np = t == 0 ? 3 : 2; if (!tex) continue;
                   glPushMatrix(); glTranslatef(x * SC, 0.0f, z * SC); glScalef(s, s, s);
                   glBindTexture(0, tex); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-                  glColor(t == 0 ? RGB15(29, 31, 26) | BIT(15) : RGB15(30, 30, 27) | BIT(15));
+                  glColor(t == 0 ? RGB15(26, 25, 19) | BIT(15) : RGB15(27, 26, 20) | BIT(15));
                   for (int k = 0; k < np; k++) {
                       glPushMatrix(); glRotateY(pp[i * 8 + 1] * 360.0f / 256.0f + k * (t == 0 ? 60.0f : 90.0f));
                       glBegin(GL_QUADS);

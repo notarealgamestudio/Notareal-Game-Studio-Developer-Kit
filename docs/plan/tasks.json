@@ -5102,10 +5102,10 @@
         "ds"
       ],
       "symptom": "Owner pointed to the COD_WAW_DS reference repository to make Battle for Rhodesia look more like a real warfare game. The reference screens (booted in headless DeSmuME) show an olive-drab metal console on the touch screen with bevels, rivets, round compass ticks and round buttons, sepia briefing cards, and a warm full-bleed 3D view; our play HUD is flat black/green glass and the 3D sky is teal over a khaki horizon, so the play view does not match the golden-hour loading art.",
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-30",
-      "notes": "Claimed 2026-12-30 by freebuff. Reference repo ElJaviLuki/COD_WAW_DS is asset dumps only (NSBMD models, NSBCA animations, NitroCHR textures, levels, sounds) with no engine source; its assets are Activision property and are not copied. Plan: engine-only palette and HUD skin changes in ds/engine/world3d/source/main.c: olive-drab field console for the bottom screen (console base, bevels, rivets, button caps, compass tick bezel), golden-hour sky gradient/clouds/sun, warm terrain and lights.",
+      "notes": "Claimed 2026-12-30 by freebuff. Reference repo ElJaviLuki/COD_WAW_DS is asset dumps only (NSBMD models, NSBCA animations, NitroCHR textures, levels, sounds) with no engine source; its assets are Activision property and are not copied. Plan: engine-only palette and HUD skin changes in ds/engine/world3d/source/main.c: olive-drab field console for the bottom screen (console base, bevels, rivets, button caps, compass tick bezel), golden-hour sky gradient/clouds/sun, warm terrain and lights. Done: main.c console_bg/hscrew + hud_back/hud_band/hud_palette, play HUD key caps/rivets/gauges/tick-ring radar bezel, title/loading/pause/archive console skin, sky band gradient, warm cloud and 4-pass sun halo, warm lights, earth/ridge/mountain/foliage palettes. ROM 1,587,824 B md5 945fa832d5fd92543ba1f49aaaa88e6b, block 965,760 B, NRVerify ok; screens 114-119; README, REFERENCE_DIVE 22, SOURCE, screens/README, knowledge entry updated.",
       "done_when": "Engine rebuilds and the campaign ROM passes NRVerify with the new look; emulator captures show the olive console HUD (play, title, pause) and the golden-hour play view; docs, tasks, knowledge and zip are refreshed; tests pass.",
       "suggest": "freebuff",
       "depends": [

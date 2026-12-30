@@ -17,11 +17,11 @@
 #define N_DIST 4
 #define N_ENEMY 4
 #define N_BLOOD 14
-#define REC_FRESH 600           /* frames a body is fresh: 20 s at 30 fps */
-#define REC_FRESH_MIC 900       /* with the studio MIC: 30 s */
-#define REC_FRAMES 36           /* hold R for 1.2 s */
-#define FEAR_IDLE 1800          /* 60 s with no cursed sale and no fresh body: FEAR falls one step */
-#define HEAT_IDLE 1800
+#define REC_FRESH 1200          /* frames a body is fresh: 20 s at 60 fps (the world loop runs once per vblank) */
+#define REC_FRESH_MIC 1800      /* with the studio MIC: 30 s */
+#define REC_FRAMES 72           /* hold R for 1.2 s */
+#define FEAR_IDLE 3600          /* 60 s with no cursed sale and no fresh body: FEAR falls one step */
+#define HEAT_IDLE 3600          /* 60 s: one HEAT star off */
 
 /* ---- state (globals so the emulator probe can read them by ELF symbol) */
 int st_hp = 100, st_maxhp = 100;
@@ -33,7 +33,6 @@ int st_district = 0;
 float st_px = 0, st_pz = 0, st_pyaw = 180;
 int st_rec_prog = 0, st_rec_need = REC_FRAMES, st_near_body = -1, st_rec_on = 0;
 int st_near_buyer = -1;
-int st_masters_taken = 0;       /* mirrors ec_masters for quick tests */
 int st_style = 0;               /* player look 0..2 (world.c player_look) */
 float st_buy_x[N_DIST][2] = { { -5.5f, 5.5f }, { -8.0f, 8.0f }, { -8.0f, 4.0f }, { -8.0f, 4.0f } };
 float st_buy_z[N_DIST][2] = { { 5.5f, -5.5f }, { 8.0f, 8.0f }, { 4.0f, 4.0f }, { 4.0f, 4.0f } };
@@ -135,6 +134,16 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
         }
     }
     out[32] = (u8)ec_sample_val; out[33] = (u8)ec_sample_kind;
+    /* 34..39: the sample values of up to 12 cursed dubs, two per byte in nibbles (0 = the default 2) */
+    {
+        int n = ec_cursed; if (n > 12) n = 12;
+        int base = ec_cursed - n;
+        for (int i = 0; i < n; i++) {
+            int v = ec_cstack[base + i]; if (v < 1) v = 1; if (v > 9) v = 9;
+            if ((i & 1) == 0) out[34 + i / 2] = (u8)v;
+            else out[34 + i / 2] = (u8)(out[34 + i / 2] | (v << 4));
+        }
+    }
     out[STREET_EXT_AT] = 2;
 }
 
@@ -168,10 +177,17 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
         for (int d = 0; d < N_DIST; d++) econ_set_fear(d, in[16 + d]);
         ec_heat = in[20]; if (ec_heat > 5) ec_heat = 5;
         econ_set_stock(in[22], in[23] > EC_MAX_DUBS ? EC_MAX_DUBS : in[23]);
+        {   /* put the pressed values of the top 12 cursed dubs back (0 = the default 2) */
+            int total = ec_cursed, n = total > 12 ? 12 : total, base = total - n;
+            for (int i = 0; i < n; i++) {
+                int byte = in[34 + i / 2];
+                int v = (i & 1) ? (byte >> 4) : (byte & 15);
+                if (v >= 1 && v <= 9) ec_cstack[base + i] = v;
+            }
+        }
         ec_sample_val = in[32]; ec_sample_kind = in[33];
         if (ec_sample_kind >= EC_SAMPLE_N) ec_sample_kind = EC_SAMPLE_NONE;
         if (ec_sample_val == 0) ec_sample_kind = EC_SAMPLE_NONE;
-        st_masters_taken = ec_masters;
         ld_dist = st_district;
         for (int k = 0; k < 2; k++) {
             u8 b0 = in[STREET_GANG_OFF + k * 4 + 0];
@@ -183,7 +199,6 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
         ld_ok = 1;
     } else {                                          /* an old save: keep the spot and the gun, start the recipe fresh */
         econ_new_game();
-        st_masters_taken = 0;
     }
 }
 
@@ -197,7 +212,7 @@ void street_new_game(void)
     st_has_save = 0; ld_ok = 0; shoot_cd = 0; blood_n = 0;
     st_heat_cd = HEAT_IDLE;
     for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
-    econ_new_game(); st_masters_taken = 0;
+    econ_new_game();
     if (inited) for (int d = 0; d < N_DIST; d++) spawn_district(d);
 }
 
@@ -396,7 +411,6 @@ static void finish_record(int d, int idx)
     char b[64];
     if (m >= 0 && !(ec_masters & (1 << m))) {
         ec_masters |= 1 << m;
-        st_masters_taken = ec_masters;
         int n = econ_masters_count();
         if (ec_masters == 0xff) { snprintf(b, sizeof b, "ALL 8 MASTERS. LAST VERSE x%d.", val); sfx(SFX_CROWD); }
         else { snprintf(b, sizeof b, "MASTER %d/8: %s", n, MASTERS[m].shortn); sfx(SFX_TAPE); }

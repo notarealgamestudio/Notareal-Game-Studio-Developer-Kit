@@ -36,6 +36,7 @@
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 #include "street.h"
+#include "econ.h"
 
 #define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 void camera_reset(void) {}
@@ -1839,7 +1840,8 @@ static void car_step(float gas, float brake, float steer)
     if (gas) car.speed += car.speed < 0 ? 0.060f : 0.040f;          // about 90 km/h at the top, so 40 mph is reachable
     if (brake) car.speed -= car.speed > 0 ? 0.065f : 0.022f;         // the brake is also reverse
     if (!gas && !brake) car.speed *= 0.985f;
-    if (car.speed > (wob ? 0.20f : 0.42f)) car.speed = wob ? 0.20f : 0.42f;
+    float top = econ_has(EC_GEAR_CAR) ? 0.56f : 0.42f;      /* the bought CAR is faster */
+    if (car.speed > (wob ? 0.20f : top)) car.speed = wob ? 0.20f : top;
     if (car.speed < -0.10f) car.speed = -0.10f;
     float grip = fabsf(car.speed) > 0.12f ? 1.0f : fabsf(car.speed) / 0.12f;   // no turning on the spot
     if (car.speed < 0) grip = -grip;
@@ -2402,8 +2404,8 @@ static int slot_screen(int save_mode)
                 } else {
                     sprintf(b, "SLOT %d   %s%s", i + 1, nm, i == caw_active_slot() ? "  (NOW)" : "");
                     draw_text_fit(fb, font_ui_bin, 128, y0 + 4, b, RGB15(31, 27, 10), 220);
-                    if (done) sprintf(b, "DAY %d  $%d  STORY COMPLETE  TAPES %d/8", day, money, tp);
-                    else sprintf(b, "DAY %d  $%d  CH %d/4  TAPES %d/8", day, money, ch + 1, tp);
+                    sprintf(b, "DAY %d  $%d  MASTERS %d/8  DISTRICT %d", day, money, tp, ch + 1);
+                    (void)done;
                     draw_text_fit(fb, font_ui_bin, 128, y0 + 17, b, RGB15(20, 28, 20), 220);
                 }
             }
@@ -2641,6 +2643,7 @@ void world_run(u16 *subfb, int player)
     float camyaw = pyaw;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     in_car = 0; near_car = 0; car_park();
+    if (cur == 0 && econ_has(EC_GEAR_CAR)) { car.x = -28.0f; car.z = 7.5f; car.a = 90; car.speed = 0; }   /* bought CAR: parked by the TAPE LAB */
     if (car_pend && cur == street_resume_district()) { car.x = car_px; car.z = car_pz; car.a = car_pa; car.speed = 0; }   /* the saved car spot */
     car_pend = 0;
 #ifdef WORLD_START_CLOCK
@@ -2769,7 +2772,7 @@ void world_run(u16 *subfb, int player)
                     world_tex_free(-1);
                     world_fog(0);
                     glClearColor(2, 1, 4, 31);
-                    shop_run(sub, b->arg);
+                    shop_run(sub, b->arg, b->name);
                     build_district();
                     world_fog(1);
                     phonk_radio(1);

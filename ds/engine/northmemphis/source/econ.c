@@ -1,5 +1,6 @@
 // NORTH MEMPHIS - the sigil recipe numbers (see docs/plan/NORTH_MEMPHIS_REPLAN.md section 4a).
-// Plain dub $15. Sampled dub $15 x (1 + sample value). FEAR 0..5 multiplies the price by 1.0 .. 3.0.
+// Plain dub is a flat $15. Sampled dub $15 x (1 + sample value); FEAR 0..5 multiplies the sampled
+// dub's price by 1.0 .. 3.0 (and 4-TRACK pays x1.5 on it).
 // A cursed sale raises FEAR at 2 / 4 / 7 / 10 / 14 cursed dubs sold in that district and adds one HEAT star.
 #include "econ.h"
 #include <string.h>
@@ -36,10 +37,10 @@ int econ_fear_price(int dist)
 
 int econ_price(int dist, int cursed, int val)
 {
+    if (!cursed) return 15;                         /* a plain dub always pays $15 */
     if (val < 0) val = 0;
-    int base = 15 * (cursed ? 1 + val : 1);
-    int p = base * econ_fear_price(dist) / 100;
-    if (cursed && econ_has(EC_GEAR_4TRACK)) p = p * 3 / 2;
+    int p = 15 * (1 + val) * econ_fear_price(dist) / 100;
+    if (econ_has(EC_GEAR_4TRACK)) p = p * 3 / 2;
     return p < 1 ? 1 : p;
 }
 
@@ -57,7 +58,10 @@ int econ_press_sample(void)
     if (ec_sample_val <= 0) return 0;
     int v = ec_sample_val; if (v > 9) v = 9;
     int n = econ_has(EC_GEAR_DUP) ? 2 : 1;
-    for (int i = 0; i < n && ec_cursed < EC_MAX_DUBS; i++) ec_cstack[ec_cursed++] = v;
+    int room = EC_MAX_DUBS - ec_cursed;
+    if (room <= 0) return 0;                        /* a full rack keeps the sample on the deck */
+    if (n > room) n = room;
+    for (int i = 0; i < n; i++) ec_cstack[ec_cursed++] = v;
     ec_sample_val = 0; ec_sample_kind = EC_SAMPLE_NONE;
     return v;
 }
@@ -117,12 +121,10 @@ int econ_heat_decay(void)
 int econ_fear_decay(int dist)
 {
     if (dist < 0 || dist >= EC_DIST) dist = 0;
-    if (ec_sold[dist] <= 0) return 0;
-    int was = ec_fear[dist];
-    ec_sold[dist]--;
-    int f = 0; while (f < 5 && ec_sold[dist] >= FEAR_AT[f]) f++;
-    ec_fear[dist] = f;
-    return f < was;
+    if (ec_fear[dist] <= 0 || ec_sold[dist] <= 0) return 0;
+    ec_fear[dist]--;                                /* exactly one step per quiet minute, even after extra sales */
+    ec_sold[dist] = ec_fear[dist] > 0 ? FEAR_AT[ec_fear[dist] - 1] : 0;
+    return 1;
 }
 
 void econ_set_fear(int dist, int fear)

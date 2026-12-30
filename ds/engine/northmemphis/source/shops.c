@@ -20,7 +20,7 @@ static void pbox(u16 *fb, int x, int y, int w, int h, u16 fill, u16 edge)
 
 int shop_open_kind = -1;   /* probe hook: the shop interior that is open (0 or 1), -1 when you are on the street */
 
-void shop_run(u16 *sub, int kind)
+void shop_run(u16 *sub, int kind, const char *name)
 {
     shop_open_kind = kind;
     u16 *fb = ui_back;
@@ -28,7 +28,7 @@ void shop_run(u16 *sub, int kind)
     char msg[48] = "";
     int nopt = kind == 0 ? 4 : 8;      /* kind 0: 2 sell + hot plate + leave; kind 1: 2 sell + 5 gear + leave */
     int dist = street_district(); if (dist < 0 || dist >= EC_DIST) dist = 0;
-    const char *title = kind == 0 ? "CORNER STORE" : "RECORD SHOP";
+    const char *title = (name && name[0]) ? name : (kind == 0 ? "CORNER STORE" : "RECORD SHOP");
     int prev_touch = 0;
 
     while (!leave) {

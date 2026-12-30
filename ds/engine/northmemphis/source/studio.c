@@ -447,13 +447,12 @@ static int beat_unlocked(int id) { return id == 0 || (id >= 1 && id <= 8 && (ec_
 static void beat_load(int id)
 {
     if (id < 0) id = 0; if (id > 8) id = 8;
-    default_project();
-    if (id == 0) { strncpy(P.name, BEAT_NAME[0], 15); P.name[15] = 0; tape_apply(P.tape); return; }
     static const uint16_t BPM[9] = { 150, 146, 138, 142, 132, 158, 144, 136, 140 };
     static const uint8_t KIT[9] = { 0, 1, 2, 3, 1, 0, 2, 1, 3 };
     static const uint8_t TAPE[9] = { 2, 4, 1, 3, 2, 4, 1, 2, 0 };
     static const uint8_t GR[9] = { 0, 3, 5, 7, 2, 6, 4, 8, 1 };
     static const int8_t TR[9] = { 0, 0, 3, 5, 7, -2, 0, -5, -3 };
+    /* only the pattern/groove slots and the tempo/kit/tape change: the player's mix and chain stay */
     P.bpm = BPM[id]; kit_apply(KIT[id]); P.tape = TAPE[id];
     strncpy(P.name, BEAT_NAME[id], 15); P.name[15] = 0;
     for (int p = 0; p < 2; p++)
@@ -475,7 +474,8 @@ static void beat_load(int id)
 // the recorded street sample is a real 1 s sound: made per kind, then crushed and warped by the tape chain.
 #define SAMP_N 8000
 static short sbuf[SAMP_N];
-static int8_t samp_pcm[SAMP_N] __attribute__((aligned(32)));
+#define SAMP_MAXBARS 7
+static int8_t samp_pcm[SAMP_N * SAMP_MAXBARS] __attribute__((aligned(32)));   /* LOOP 1..7 bars of the sample */
 static void make_sample(int kind)
 {
     unsigned s = 0x13579BDFu + (unsigned)(kind + 1) * 2654435761u; float ph = 0;
@@ -498,15 +498,19 @@ static void make_sample(int kind)
 static void press_play_sample(void)
 {
     if (ec_sample_val <= 0) return;
-    make_sample(ec_sample_kind);
     int fear = street_fear(street_district());
     TapeDsp d; tape_dsp_params(fear, &d);
     d.hiss = press_hiss; if (d.hiss < 0) d.hiss = 0; if (d.hiss > 100) d.hiss = 100;
-    unsigned st = 0x1234567u + (unsigned)frame;
-    tape_dsp_run(sbuf, SAMP_N, &d, &st);
-    for (int i = 0; i < SAMP_N; i++) { int v = sbuf[i] >> 8; if (v > 127) v = 127; if (v < -128) v = -128; samp_pcm[i] = (int8_t)v; }
-    DC_FlushRange(samp_pcm, sizeof samp_pcm);
-    snd_sample_ch(13, samp_pcm, SAMP_N & ~3, 0, 8000 * press_spd / 100, 112, 64, 0);
+    int bars = press_loop; if (bars < 1) bars = 1; if (bars > SAMP_MAXBARS) bars = SAMP_MAXBARS;
+    for (int b = 0; b < bars; b++) {                 /* LOOP bars: each bar gets its own tape pass, so hiss and wobble move */
+        make_sample(ec_sample_kind);
+        unsigned st = 0x1234567u + (unsigned)frame + (unsigned)b * 7919u;
+        tape_dsp_run(sbuf, SAMP_N, &d, &st);
+        for (int i = 0; i < SAMP_N; i++) { int v = sbuf[i] >> 8; if (v > 127) v = 127; if (v < -128) v = -128; samp_pcm[b * SAMP_N + i] = (int8_t)v; }
+    }
+    u32 bytes = (u32)(bars * SAMP_N) & ~3u;
+    DC_FlushRange(samp_pcm, bytes);
+    snd_sample_ch(13, samp_pcm, bytes, 0, 8000 * press_spd / 100, 112, 64, 0);
 }
 static void draw_press(void)
 {
@@ -528,7 +532,8 @@ static void draw_press(void)
     sprintf(b, "MASTERS %d/8", econ_masters_count()); draw_text(fb, font_ui_bin, 246 - text_width(font_ui_bin, b), 70, b, C_SILV);
     if (btn(4, 86, 32, 16, "SPD-", 0)) { press_spd -= 15; if (press_spd < 75) press_spd = 75; }
     sprintf(b, "%d.%02dx", press_spd / 100, press_spd % 100); draw_text_c(fb, font_ui_bin, 62, 87, b, C_GOLDH);
-    if (btn(92, 86, 32, 16, "SPD+", 0)) { press_spd += 15; if (press_spd > 150) press_spd = 150; }
+    { int top = econ_has(EC_GEAR_4TRACK) ? 200 : 150;   /* 4-TRACK opens the top speed up to 2.0x */
+      if (btn(92, 86, 32, 16, "SPD+", 0)) { press_spd += 15; if (press_spd > top) press_spd = top; } }
     int maxloop = econ_has(EC_GEAR_DRUMBOX) ? 7 : 4;
     if (btn(134, 86, 36, 16, "LOOP-", 0)) { press_loop--; if (press_loop < 1) press_loop = maxloop; }
     sprintf(b, "%d BAR%s", press_loop, press_loop > 1 ? "S" : ""); draw_text_c(fb, font_ui_bin, 194, 87, b, C_GOLDH);

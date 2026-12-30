@@ -36,7 +36,7 @@ int main(void)
     CHECK(econ_price(0, 1, 2) == 135, "FEAR 5 triples the sampled dub to $135");
     econ_set_fear(0, 3); ec_heat = 0;
     CHECK(econ_price(0, 1, 2) == 90, "FEAR 3 doubles the sampled dub to $90");
-    CHECK(econ_price(0, 0, 0) == 30, "FEAR 3 doubles a plain dub to $30");
+    CHECK(econ_price(0, 0, 0) == 15, "a plain dub stays a flat $15 at FEAR 3");
     CHECK(econ_price(1, 1, 2) == 45, "another district keeps its own FEAR price");
 
     /* gear */
@@ -64,7 +64,19 @@ int main(void)
     CHECK(ec_fear[2] == 4, "econ_set_fear sets the district FEAR");
     ec_heat = 2;
     CHECK(econ_heat_decay() == 1 && ec_heat == 1, "heat decays one star");
-    CHECK(econ_fear_decay(2) == 1 && ec_fear[2] == 3, "FEAR falls one step after 60 s quiet");
+    ec_sold[2] += 5;                                  /* surplus sales above the FEAR 4 threshold (10) */
+    CHECK(econ_fear_decay(2) == 1 && ec_fear[2] == 3, "FEAR falls exactly one step after 60 s quiet, even after extra sales");
+    CHECK(ec_sold[2] == 7, "the sales count clamps to the new FEAR threshold (7 for FEAR 3)");
+    CHECK(econ_fear_decay(2) == 1 && ec_fear[2] == 2 && ec_sold[2] == 4, "a second quiet minute falls one more step");
+    for (int q = 0; q < 2; q++) econ_fear_decay(2);
+    CHECK(ec_fear[2] == 0 && ec_sold[2] == 0, "FEAR reaches 0 and the sales count clears");
+    CHECK(econ_fear_decay(2) == 0, "FEAR 0 stays at 0");
+    econ_record(EC_SAMPLE_SHOT, 5);
+    ec_cursed = EC_MAX_DUBS; ec_cstack[EC_MAX_DUBS - 1] = 2;
+    CHECK(econ_press_sample() == 0 && ec_sample_val == 5, "a full rack refuses the press and keeps the sample");
+    ec_cursed = EC_MAX_DUBS - 1;
+    CHECK(econ_press_sample() == 5 && ec_cursed == EC_MAX_DUBS && ec_cstack[EC_MAX_DUBS - 1] == 5, "one free slot takes the sample value");
+    ec_cursed = 0; ec_plain = 0;
     econ_record(EC_SAMPLE_SHOT, 1);
     CHECK(econ_record(EC_SAMPLE_VERSE, 20) == 0 && ec_sample_val == 9, "sample value caps at 9");
     econ_new_game();

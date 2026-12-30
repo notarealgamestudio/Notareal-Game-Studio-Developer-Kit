@@ -692,7 +692,7 @@ int main(int argc, char **argv) {
     begin(0, 0);
     drag_t = drag_hold = 0;                         /* the drag tile at the start lane is not part of this check */
     {
-        int a0, d_tile = -1, f = 0;
+        int a0, d_tile = -1, f = 0, sc_tile = score;
         for (int i = 0; i < STAGES[stage].ntile; i++) if (tiles[i].kind == TK_ACCEL) { d_tile = i; break; }
         ps16 = (tiles[d_tile].s - 30) << 4; plat = tiles[d_tile].lat;
         step(0, 12);
@@ -700,6 +700,9 @@ int main(int argc, char **argv) {
         a0 = ps16; { int sc0 = score; step(0, 10);
           chk(ps16 - a0 == 10 * SPD_FAST, "while it works he runs at fast speed without the button");
           chk(score - sc0 >= 12, "the acceleration tile pays a speed bonus (3 points every 2 frames) while it works"); }
+        step(0, 40);
+        chk(fast_t == 0, "the acceleration burst is short: 40 frames, the original's 20 ticks (0x800b2e98 = 20)");
+        chk(score - sc_tile >= 54 && score - sc_tile <= 60, "the whole burst pays only its 3 points a tick (about 60), with no lump bonus");
     }
     begin(0, 0);
     {
@@ -729,7 +732,7 @@ int main(int argc, char **argv) {
     begin(0, 0);
     {
         int f = 0, sup0 = supply;
-        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        while (f < 3200 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }   /* the short accel burst (40 frames) makes the lap a little longer than before */
         chk(gad[0].armed || gad[0].fired, "a domino laid on the trick switch arms it");
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
@@ -745,7 +748,7 @@ int main(int argc, char **argv) {
     begin(0, 0);
     {
         int f = 0, sc = 0, v = gad[0].val;
-        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        while (f < 3200 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }   /* the short accel burst (40 frames) makes the lap a little longer than before */
         chk(state == ST_CUT, "a trick cutscene starts the moment the switch fires");
         step(0, 12);
         sc = score; step(PAD_START, 1);
@@ -1054,7 +1057,7 @@ int main(int argc, char **argv) {
     begin(0, 1);
     {
         int f = 0, v = gad[0].val;
-        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        while (f < 3200 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }   /* the short accel burst (40 frames) makes the lap a little longer than before */
         chk(gad[0].fired && state == ST_CUT, "a FAST run fires the first trick the same way");
         { int sc = score, early = 0;
           f = 0; while (f < 400 && state == ST_CUT) { step(0, 1); f++; if (state == ST_CUT && score != sc) early = 1; }
@@ -1867,6 +1870,7 @@ int main(int argc, char **argv) {
                     { int wr = plat < tgt - 6, wl = plat > tgt + 6;
                       if (cp->rule == RULE_MIRROR && (((frame_no + 1) / 300) & 1)) { int t = wr; wr = wl; wl = t; }
                       if (wr) pad |= PAD_RIGHT; else if (wl) pad |= PAD_LEFT; }
+                    if (cp->rule == RULE_PLAYROOM && cp->rlen > 0 && (frame_no + 1) % cp->rlen == 0) frame_no++;   /* keep the play-room toy dart volley out of this branch-geometry check */
                     step(pad, 1);
                     if (route == k + 1) { if (!was_branch) entries++; was_branch = 1; }
                     else was_branch = 0;

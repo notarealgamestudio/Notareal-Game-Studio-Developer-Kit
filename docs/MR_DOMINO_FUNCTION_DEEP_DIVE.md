@@ -24,8 +24,8 @@ SLOW/FAST is picked with RIGHT at ~7060-7080 on SELECT SPEED.
 - No throttle at normal speed: flat (67 held for 300+ frames with no key).
 - The SLOW/FAST start choice alone gives no points (FAST with no key held = flat). It is not
   the mode that pays; it is the UP button.
-- Crossing an accel or decel tile showed bursts of ±50 to 75 points (not modelled in the sequel
-  yet, see §4).
+- Crossing an accel or decel tile showed bursts of ±50 to 75 points (now modelled after the
+  recompiled original: the accel tile pays 20 ticks of 3 = 60 points, see §4).
 - The character speed trait does not drive the score.
 
 ### 1.2 Score routine `score_add` at runtime `0x8002272c` (file label `0x80022f2c`)
@@ -104,12 +104,20 @@ the run again with 88 dominoes and 0 points. Not seen on the new disc: GAME OVER
 after the day runs out, the ARE YOU SURE? dialog on RETIRE in the emulator (host test only),
 a stage other than stage 1, sound by ear.
 
-## 4. Open items (found, not changed)
+## 4. Open items
 
-- Accel / decel tiles showed ±50 to 75 point bursts on the original; one more run is needed to
-  separate the tile effect from the throttle points before modelling it.
-- The score clear at label `0x80027980`: the calling event is not confirmed, so the RESET tile
-  still keeps the score.
+- **Done (30 Dec 2026, recompiled original, `docs/DOMINORECOMP_DEEP_DIVE.md`):** the acceleration
+  tile (cell tile id 1) sets 20 ticks of the fast score state (`0x800B2E98 = 20` at `0x80019B24`
+  kind 1, timer counted down at `0x8001B68C`): fast speed for about 40 frames and +3 a tick =
+  +60 points, no lump bonus. Mr. Domino 2 now uses `ACCEL_TIME 40`, the +3 a tick only and no
+  `+100`. Still open: the deceleration tile (kind 2) sets 5 ticks of the slow score state while
+  the measured half-speed lasts about 120 frames; the sequel keeps `TILE_TIME 150` for now.
+- **Done (30 Dec 2026):** the score clear at file label `0x80027980` is `0x8002717C`
+  (`score = 0`). Its only callers are `0x800C214C` and `0x800C2154` in the stage-1 handler
+  `0x800C2128`, which the stage table `0x80010018` reaches (stage start and retry). The RESET
+  tile does not clear the score, so the sequel already had it right.
+- **Open:** the clear bonus at `0x80021808` is `score_add((stock - 88) x 10)` (`0x800A5E3C`,
+  `0x800B7E74`); the longplay results screen shows `+ 9500`, which this does not yet explain.
 - The OPTION list in the original has 4 rows; the sequel keeps its extra OPENING row.
 - Hints use ASCII letters (`X SQ TRI OK   O EXIT`); the original draws the glyphs
   △ ✕ ▢ ◯.

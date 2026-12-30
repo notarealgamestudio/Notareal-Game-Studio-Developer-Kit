@@ -492,7 +492,8 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define BUMP_ALONG 48             /* how close to the first domino's spot along its route Dom must be to bump it */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
 #define TILE_SIDE 75              /* half its reach to the side: side tiles sit one cell (100) beside the rail, so you must steer onto them or round them */
-#define TILE_TIME 150             /* frames an accel or decel tile works */
+#define TILE_TIME 150             /* frames a decel tile changes the speed (measured about 120 on the original) */
+#define ACCEL_TIME 40             /* frames an accel tile forces fast speed and pays +3 a tick: the original sets 20 ticks of the fast score state (0x800b2e98 = 20, 0x80019b24 kind 1), about 40 frames, +60 points */
 #define DRAG_TIME 45              /* frames a drag tile (original kind 14) holds: 30% speed */
 #define DRAG_PCT 30               /* speed left while dragged */
 #define STALL_TIME 50             /* frames a stall tile (original kind 3) stops Dom */
@@ -531,7 +532,6 @@ static const char *const ANAME[5] = { "LAY", "SPEED UP", "SLOW DOWN", "STEER LEF
 static int assign_i;         /* BUTTON ASSIGN: the row picked on page 1 */
 static int time_attack, ta_t, ta_new;   /* TIME ATTACK (sequel-only mode): on, frames taken this run, new record flag */
 static int ta_best[NSTAGE];  /* TIME ATTACK best clear time per stage in frames (0 = none), saved */
-static int tile_pop_t;       /* ACCEL tile bonus popup frames left */
 static int tile_hit_t[NTILE];   /* frames left of a floor tile's trigger flash */
 static int bgm_fade;         /* GAME OVER music fade frames (0..45) */
 static int lat_v;            /* sideways slide speed on the Diner spill rule */
@@ -973,7 +973,7 @@ static void start_part(void) {
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; chain_hold = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
-    tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0; tile_pop_t = 0;
+    tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0;
     banner_t = 0; bump_hint_cool = 0; run_intro_t = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
@@ -1002,7 +1002,7 @@ static void reset_level(void) {
     supply = STAGES[stage].supply0;
     stam = day_max(); stam_acc = 0;
     score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; cut_pay = 0; hurry_done = 0;
-    tile_pop_t = 0; ta_new = 0; if (time_attack) ta_t = 0;
+    ta_new = 0; if (time_attack) ta_t = 0;
     banner_t = 0;
     start_part();
 }
@@ -1459,7 +1459,7 @@ static void update_run(void) {
             for (int g = 0; g < cp->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
             if (!attract) { banner_set("LINE RESET!", 250, 130, 210, 60); se_play(SE_FAIL); }
         } break;
-        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; tile_hit_t[i] = 18; if (!attract) { score_add(100); tile_pop_t = 70; } } break;   /* accel tile bonus */
+        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = ACCEL_TIME; tile_hit_t[i] = 18; if (!attract) { banner_set("SPEED UP!", 120, 200, 255, 40); se_play(SE_OK); } } break;   /* accel tile: the original's short forced fast burst; the +3 a tick is the whole score */
         case TK_DECEL: if (slow_t == 0 && fast_t == 0) { slow_t = TILE_TIME; tile_hit_t[i] = 18; if (!attract) { banner_set("SLOW DOWN!", 255, 176, 80, 45); se_play(SE_OK); } } break;
         case TK_DRAG: on_drag = 1; if (!drag_hold) drag_t = DRAG_TIME; break;
         case TK_STALL: if (stall_cool == 0) { stall_t = STALL_TIME; stall_cool = STALL_TIME + STALL_COOL; } break;
@@ -2737,7 +2737,6 @@ static void hud_play(void) {
         int rm = last_rule_msg; if (rm >= 1 && rm <= 8) big_text(40, 48, 1, RN[rm], RCOL[rm][0], RCOL[rm][1], RCOL[rm][2]);
     }
     if (time_attack) { ta_str(b, ta_t); big_text(40, 57, 1, b, 250, 240, 150); }
-    if (tile_pop_t > 0 && (tile_pop_t > 12 || (frame_no & 4))) bub_text_c(64, 2, "SPEED BONUS +100", 255, 226, 90);
 }
 static void split_title(const char *s, char *l1, char *l2) {
     int n = (int)strlen(s), best = -1, bd = 99;
@@ -3172,7 +3171,7 @@ static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (tile_pop_t > 0) tile_pop_t--; if (banner_t > 0) banner_t--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (banner_t > 0) banner_t--; se_tick();
     if (state == ST_RUN) run_intro_t++;
     if (cp) for (int i = 0; i < cp->ntile; i++) if (tile_hit_t[i] > 0) tile_hit_t[i]--;   /* also during the chain and its cutscenes */
     bgm_tick();
@@ -3511,7 +3510,7 @@ static void game_init(void) {
     character = 0; speed_sel = 0; best = 0; grand = 0; total = 0; menu_i = 0; opt_i = 0; dot_sel = 0; dot_top = 2; dot_bot = 5;
     continues = 0;     intro_done = 0; intro_ret = 0; rank_top = 0; rank_stage = 0; sound_i = 0; sound_bgm = 8; sound_se = 8; sound_voice = 8; cut_g = 0; cut_t = 0; howto_page = 0;
     for (int i = 0; i < 5; i++) btn_a[i] = i ? i - 1 : 0; lay_mode = 0; assign_i = 0;   /* any face, UP, DOWN, LEFT, RIGHT */
-    time_attack = 0; ta_t = 0; ta_new = 0; tile_pop_t = 0; bgm_fade = 0; lat_v = 0; offer_ta = 0; last_rule_msg = 0;
+    time_attack = 0; ta_t = 0; ta_new = 0; bgm_fade = 0; lat_v = 0; offer_ta = 0; last_rule_msg = 0;
     for (int i = 0; i < NSTAGE; i++) ta_best[i] = 0;
     attract = 0; attract_t = 0;
     have_save = 0; lay_mode = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; campaign_done = 0; clear_rank = -1; clear_rank_was = -1;

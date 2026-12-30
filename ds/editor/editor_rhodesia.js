@@ -346,10 +346,11 @@
                 selBox.append(el('div', { class: 'row' }, el('b', {}, 'Objective ' + (s.i + 1) + ' of ' + m.objs.length)),
                     dd('Kind', el('select', { onchange: ev => { o.kind = +ev.target.value; commit(); refresh(); drawSel(); } }, ...r.KINDS.map((n, i) => el('option', Object.assign({ value: i }, o.kind === i ? { selected: '' } : {}), n)))),
                     dd('X', nf(o, 'x', -61, 61)), dd('Z', nf(o, 'z', -61, 61)), dd('Radius m', nf(o, 'radius', 1.5, 30, 0.5)),
+                    o.kind === 3 && r.OBJ_TARGETS ? dd('Target', el('select', { title: 'Which enemy tag counts for this eliminate objective', onchange: ev => { o.flags = +ev.target.value; commit(); refresh(); } }, ...r.OBJ_TARGETS.map((n, i) => el('option', Object.assign({ value: i }, (o.flags || 0) === i ? { selected: '' } : {}), n)))) : null,
                     el('div', { class: 'row' }, dd('Text', el('input', { value: o.text || '', maxlength: 39, style: 'width:320px', oninput: ev => { o.text = ev.target.value; commit(); } })),
                         dd('Hold s', el('input', { type: 'number', value: o.hold || 0, min: 0, max: 10, step: 0.1, style: 'width:60px', oninput: ev => { o.hold = clamp(+ev.target.value || 0, 0, 10); commit(); } })),
                         dd('Power', el('input', { type: 'number', value: o.power || 0, min: 0, max: 60, style: 'width:60px', oninput: ev => { o.power = clamp(+ev.target.value || 0, 0, 60); commit(); } })), delB),
-                    el('p', { class: 'hint' }, 'Kinds: reach is automatic in the radius; plant and designate need A held for Hold seconds; eliminate clears when every enemy tagged inside the radius at mission start is down; extraction is the last objective and ends the mission. Power is the blast radius/damage strength.'));
+                    el('p', { class: 'hint' }, 'Kinds: reach is automatic in the radius; plant and designate need A held for Hold seconds; eliminate clears when its targets are down (Target: 0 = guards inside the radius, 1 = commander, 2 = squad leaders and commander, 3 = all hostiles in the mission); extraction is the last objective and ends the mission. Power is the blast radius/damage strength.'));
                 return;
             }
             if (s.kind === 'spawn') { selBox.append(el('div', { class: 'row' }, el('b', {}, 'Spawn (S)'), dd('X', nf(m.spawn, 'x', -61, 61)), dd('Z', nf(m.spawn, 'z', -61, 61)), dd('Yaw deg', nf(m.spawn, 'yaw', -180, 180, 5)), el('span', { class: 'hint' }, 'Drag the blue S on the map.'))); return; }

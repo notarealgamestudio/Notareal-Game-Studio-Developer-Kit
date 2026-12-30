@@ -150,3 +150,16 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 103_rhodesia_intro_assault.png: shot 2: five C Squadron SAS troopers in olive fatigues advance on the camp gate, muzzle flash and tracer streaks into the camp, flag and huts ahead; caption "C SQUADRON STORMS THE CAMP. GUNS AND GRENADES.", REEL 2 // THE ASSAULT, SHOT 2/4.
 - 104_rhodesia_intro_gate_down.png: shot 3: the outside sentries are down (both bodies lie on the track), a large fireball blooms at the gate with smoke; caption "SENTRIES DOWN. THE GATE IS OPEN.", REEL 3 // THE GATE, SHOT 3/4.
 - 105_rhodesia_intro_move_out.png: shot 4: from behind the player, three SAS troopers push toward the camp firing, the jet makes its second pass, the camp burns; caption "MOVE OUT.", REEL 4 // MOVE OUT.
+
+## Added with WP-7.213 (deep-dive fix list)
+
+All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlocks only OP NEUTRON).
+
+- 106_rhodesia_wp7213_title_logo.png: the new title logo card over the live 3D backdrop, with the operations grid and dossier below.
+- 107_rhodesia_wp7213_loading_art.png: OP NEUTRON loading screen with the RART mission picture on top (LZSS-decoded) and the wrapped brief and map below.
+- 108_rhodesia_wp7213_intro_reel1.png: intro reel 1 with the two-line letterbox captions sized to their bars, the air strike and fireballs on the camp.
+- 109_rhodesia_wp7213_intro_assault.png: intro reel 2, SAS troopers advancing and firing while the camp guards return fire.
+- 110_rhodesia_wp7213_intro_gate.png: intro reel 3, the gate sentries down and the gate blasted.
+- 111_rhodesia_wp7213_play_hud.png: play HUD with the field-note band, objective strip, weapon plates, key badges, HP/ammo and radar (CLEAR state).
+- 112_rhodesia_wp7213_play_contact.png: play HUD in CONTACT with the radio subtitle card and the reload plate lit.
+- 113_rhodesia_wp7213_pause.png: pause card on the clean top screen with centred hints including SEL: CROUCH.

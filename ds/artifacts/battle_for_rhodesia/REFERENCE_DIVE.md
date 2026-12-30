@@ -508,3 +508,14 @@ Owner: "when I say traditional Rhodesian music I mean music listened to by the R
 - **Engine change:** `RhVoice`/`RhSong` voice table, `mus_trigger` per instrument, `mus_stop_ch` stops channels 0-3 and 8-11, `mus_set` starts looping drones; music is unchanged in pacing (status-driven by `rhod_audio_step`).
 - **Checks:** autocorrelation pitch of cornet, low brass, chanter = 525 Hz and drone = 110 Hz; every tune table sums to its bar total (128/192 steps); an offline software mix of the two songs (same 60 fps sequencer logic, 11025 Hz) peaks at 0.902 and 0.589 of full scale, RMS 0.257 and 0.102, no clipping; headless DeSmuME boots the ROM to the NOTAREAL logo (frame 30), the title (frame 120, march playing) and the action intro (frame 520, pipe tune playing) without a hang.
 - **NOT VERIFIED:** how the music sounds by ear (the headless emulator has no audio), real RG DS Plus hardware, and the win fanfare/death sound in play (not captured).
+
+## 21. WP-7.213: deep-dive fix list implementation (2026-12-30)
+
+Owner: "implement all these" (the whole ranked list from the WP-7.212 deep-dive review).
+
+- **P0 presentation:** title logo card; top-screen play cards rebuilt (field-note band with auto-fit, slim objective strip, subtitle card); pause card moved onto the clean screen with centred hints; loading brief word-wrapped and the RART picture fixed; intro captions wrapped to two lines with bars sized to match; HUD plates, key badges, HP colours, ammo tint, state row, radar squad blips and stealth hiding, checkpoint toast.
+- **P1 gameplay:** ten authored missions replace `opCamp`; objective target flags with radius fallback and editor Target select; marksman 20 m; stealth crouch on SELECT; two SAS squadmates; checkpoints with restore/restart/missions on death; ghost bonus.
+- **P2 polish:** dynamic intro anchors from spawn/objective/enemies; ADS viewmodel; slimmer head and face wrap detail.
+- **RART compression:** LZSS with 4 KB window. The first u16 length format broke on compressed entries over 32,767 bytes (bit 15 collided with the flag) and showed noise; entries now carry a u32 length with bit 31 = compressed. Block 965,760 B (was 1,048,416 B).
+- **Seen in headless DeSmuME:** title logo, loading art, intro captions and action, play HUD, pause card, ADS and crouch states (mission 1 only; a fresh profile unlocks one mission).
+- **NOT VERIFIED:** sound by ear, real hardware, missions 2-15 in the emulator, checkpoint restore/ghost/squad fire/death screen live.

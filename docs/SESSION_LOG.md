@@ -1,3 +1,11 @@
+## 2026-12-30 - Freebuff - WP-7.212: Rhodesian-era music (brass-band march and pipe band) replaces the mbira/ngoma tunes (owner correction)
+
+Owner: "when I say traditional Rhodesian music I mean music listened to by the Rhodesian people, not the Zimbabwe people that live there today".
+
+- **What changed (`ds/tools/build_rhodesia_audio.py`, regenerated `ds/engine/world3d/source/rhodesia_audio.h`, `ds/engine/world3d/source/main.c`):** removed the mbira/ngoma/hosho samples and the two Shona/Ndebele-style tunes. New samples: brass cornet, low brass (tenor horn/tuba), military snare, military bass drum, bagpipe chanter and a looping bagpipe A drone. Song 0 "C Squadron on the March" (title/menus) is a regimental brass-band quick march in B-flat major, 2/4, 16th = 8 frames, 16 bars: cornets, tenor horn off-beats, tuba, snare with drags, bass drum. Song 1 "Green Line Patrol" (intro/missions) is a pipe-band retreat air in A mixolydian, 3/4, 16th = 12 frames, 16 bars: chanter melody over a constant looping A drone, soft snare with rolls, one bass drum beat per bar, quiet under the action intro. Win sting is now a cornet fanfare (G4-C5-E5-G5) with low brass, snare roll and bass drum; death sound is a bass drum thud. New `RhVoice`/`RhSong` voice table and instruments in the player; music uses sample channels 0-3 and new 8-9.
+- **Checks:** sample pitch measured (cornet/low brass/chanter 525 Hz, drone 110 Hz); all tune tables loop on exact bar totals (128/192 steps); offline software mix of both songs (same sequencer logic at 60 fps, 11025 Hz) peaks 0.902/0.589, no clipping; ROM 1,575,536 B, md5 `7e2bc0a32a1595707471ca9afbcd9ae5`, data block 1,048,416 B, NRVerify ok; headless DeSmuME boots to the NOTAREAL logo (frame 30), the title (frame 120) and the action intro (frame 520) with no hang; docs, knowledge, tasks, editor/launcher and zip refreshed; tests pass.
+- **NOT VERIFIED:** the sound by ear (headless DeSmuME is silent), real RG DS Plus hardware, the win fanfare and death sound in play.
+
 ## 2026-12-29 - Freebuff - WP-7.211: action intro - air strike, assault, gate blown, move out (owner feedback on the cutscene)
 
 Owner: "the intro cutscene should be a little more action-packed just an overview of a base or a jungle is not very exciting this should be the Rhodesian army kicking ass on the battlefield".

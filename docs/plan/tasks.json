@@ -5041,6 +5041,23 @@
       "depends": [
         "WP-7.210"
       ]
+    },
+    {
+      "id": "WP-7.212",
+      "area": "Battle for Rhodesia: Rhodesian-era music (brass-band march and pipe band) replaces the mbira/ngoma tunes",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner correction: traditional Rhodesian music means the music Rhodesians listened to, not modern Zimbabwean music (the WP-7.209 tunes used Shona/Ndebele mbira, ngoma and hosho).",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Done. New original samples in build_rhodesia_audio.py/rhodesia_audio.h: cornet, low brass (tenor horn/tuba), military snare, military bass drum, bagpipe chanter, looping A drone. Song 0 'C Squadron on the March' (title/menus): brass-band quick march, B-flat major, 2/4, 16th = 8 frames, 16 bars. Song 1 'Green Line Patrol' (intro/missions): pipe-band retreat air, A mixolydian, 3/4, 16th = 12 frames, 16 bars, chanter over a looping A drone, quiet. Win sting is a cornet fanfare with snare roll and bass drum; death sound is a bass drum thud. RhVoice/RhSong voice table in main.c, music on sample channels 0-3 and 8-9. Checked: sample pitch 525/110 Hz, bar totals 128/192 steps, offline mix peaks 0.90/0.59, ROM boots to logo, title and action intro in headless DeSmuME; sound by ear not verified.",
+      "done_when": "The game music is in Rhodesian-era styles (brass band march on title/menus, pipe band in missions) with no mbira/ngoma/hosho, the ROM boots and plays, and docs, knowledge, tasks, editor/launcher and zip are refreshed.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.211"
+      ]
     }
   ]
 }

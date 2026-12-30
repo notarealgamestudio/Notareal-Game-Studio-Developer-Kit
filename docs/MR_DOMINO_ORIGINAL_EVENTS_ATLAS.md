@@ -129,6 +129,10 @@ entries `map,row,col`), tile-id table `0x800cba78` = `9,20,24,32,36`; score stub
 | 4 | (750, -2750) | 32 | 200 | camera pans across the chessboard (yellow/blue pieces), black, popup **200**, score 100 -> 300 |
 | 5 | (-1150, -2250) | 36 | 250 | camera swings to a **pink-and-white mousetrap** by the chessboard; its white spring cage spirals up into a tall column with a steel ball bearing rolling inside (8472-8660+) |
 
+All five cutscenes were later fired for real in player mode by laying a domino line that ends in front of
+the pad and bumping it on the second lap; see §5.1 for the colour captures, the recipes and what each
+trick actually shows. The forced-run column above is superseded for pads 2-4.
+
 Two complete full-colour trick animations exist in the attract reel (§4): the **pool-table trick**
 (**popup 300**, score 365 -> 666) and the **card-house trick** (**popup 400** then **400x2**, score
 706 -> 1506). They belong to the demo overlay STAGE14 (its pads idx 2 and idx 3, K=150 and K=200);
@@ -210,6 +214,46 @@ cue + billiard balls, playing cards, roulette wheel, gift boxes, lamps, Newton's
 bridge/track pieces, mousetrap with spring, the numbered "Snakes and Ladders" board, the "DOMINO"
 and "B.P. JACK 93" boards.
 
+## 5.1 The five tricks fired for real in player mode (30 December 2026)
+
+Method: the walker lays a line with B held; the line ends with one domino whose 8-way heading (the
+dir stored in the cell record) steps onto the pad cell. On the next lap the walker bumps the line
+(the chain = the bumped domino and every following domino), the chain walks to its last domino,
+the next cell is the pad, the gadget `p` fires, the cutscene plays, then the popup and the score.
+Steering is what selects the lane the dominoes go on: LEFT/RIGHT taps of a few frames move the lay
+lane (8-way), and the lane state resets to default at the start of each lap unless the key is held
+again. All runs start with `START 6550-6570, START 6700-6720, B 6850-6870, B 7000-7020, B 7150-7170`
+(menu -> READY -> GO); frames are emulator frames of `/tmp/orgbot/fe2` with `NRINPUT`.
+
+| pad | recipe after the menu keys | line (last domino -> pad) | what the trick shows in game |
+|---|---|---|---|
+| 1 (-1350,750) K=100 | `LEFT 8680-8710, B 8700-8728, LEFT 9240-9380, RIGHT 9850-10150, LEFT 11310-11340` | 2 dominoes (-1250,550) d7, (-1350,650) d0 -> (-1350,750) | green gem lights on HUD pad 1, sparkles at the pad; camera cuts to the **red dice stack** on the rug, the stack topples and the dice roll across the rug; popup **100**, score 146 -> 246, stock 86 -> 88 (the 2 dominoes refunded). `orig_trick1_*.png` |
+| 2 (1250,2050) K=120 | `LEFT 8840-8846, B 8700-9060, LEFT 9240-9380, RIGHT 9850-10150` (no lap-2 steering: bumped on the rug) | 34 dominoes: rug col 3 + diagonal + top run row 3 (z=2050) ending (1150,2050) d2 -> (1250,2050) | camera follows the **34-domino row toppling** along the lit band (green light on the dominoes), the last domino reaches the orange pad ring; popup **120**, score 199 -> 319; then the camera returns to the rug where a **white light beam** runs along the rug and smokes out; stock 54 -> 88 (34 refunded). `orig_trick2_*.png` |
+| 3 (2050,450) K=150 | `LEFT 8300-8450, RIGHT 9092-9112, LEFT 9140-9175, B 8655-9124, RIGHT 9900-9940, LEFT 10520-10560` | 50 dominoes: rug col 0, top row 2 (z=2150), right side col 2150; the lane shift at the corner makes the last domino (2150,550) d5 (SW) -> (2050,450) | the camera **tours the row and the stage props**: the Newton's cradle, green shelf dominoes, the gift-box board, the pool table (cue and balls); score counts up during the tour, ends on the pool table with popup **150**, score 972 -> 1122. `orig_trick3_*.png` |
+| 4 (750,-2750) K=200 | `LEFT 9240-9255, RIGHT 9820-9822, B 9480-10050, LEFT 11455-11470` (lap-2 LEFT dodges the right-side ring and sets the lane) | 38 dominoes: top-right corner (map 5), right side col 2050 (map 6/7), bottom row 2 (z=-2750) ending (850,-2750) d6 (W) -> (750,-2750) | camera cuts to the **"PAYS 5c" toy stand**, then the light beam on the rug; **coloured balls** (orange, blue, red, black 8-ball) roll along the lit rug tiles and drop onto the floor; popup **200**, score jumps to 402; stock 54 -> 88 (34 refunded in the pad-2 test, 38 here). `orig_trick4_*.png` |
+| 5 (-1150,-2250) K=250 | `LEFT 9240-9255, RIGHT 9820-9822, B 10056-10346, LEFT 11455-11470` | 18 dominoes: bottom run from (650,-2750) to the corner, diagonal (map 10) ending (m10 c4 r3)=(-1050,-2350) d7 (NW) -> (-1150,-2250) | camera pans along the gold band (posts, blue ball); a **steel ball rolls down a tall wire spiral cage** (mousetrap spring), a burst of coloured sparkles; camera back to the gift-box board with white dominoes toppling on the light beam, popup **250**, score 156 -> 406. `orig_trick5_*.png` |
+
+Notes that apply to every trick:
+
+- The chain is a straight walk along the laid dominoes: a domino's next cell is its cell + its heading.
+  The walk stops at the first cell with no domino; that cell's gadget id is `p`. A pad cell never holds
+  a domino (the lay skips it), so a line ending one cell before a pad always ends ON the pad.
+- A pad in the middle of a line breaks the chain: in the pad-5 test the line ran through the pad-4
+  cell, and the chain stopped at pad 4 (`p=4`, cnt 38) instead of reaching pad 5. Lines for pad 5
+  must start AFTER the pad-4 cell (here at (650,-2750)).
+- Headings observed while steering: the normal run direction (0 N, 2 E, 4 S, 6 W), and diagonal 3, 5, 7
+  during a lane shift. Two pads were reached with such a shift: (2150,550) d5 -> pad 3 and
+  (m10 c4 r3) d7 -> pad 5. A steering tap on the right side also flips the right-side lane between
+  2050 and 2150 (2150 dodges the ring at (2050,650); 2050 needs the tap just before it).
+- Pause/stall spots met on the lap: (2061,646) right side, (-1258,-56) top-left, (446,-2758) and
+  (815,-2754) bottom, (-655,-2694) bottom-left (a 200-frame wait, then back to the rug with the
+  score kept), (1250,2050) top run. Steering avoids or passes them; the walker keeps the score.
+- Refund: the dominoes of the fired chain go back to stock (86 -> 88, 54 -> 88, 70 -> 88).
+- Popup = K (x chain link, x2 on FAST), score rises at the cutscene end (pad 2: 199 -> 319;
+  pad 4: 202 -> 402; pad 5: 156 -> 406), pad 3 counts up during the tour.
+- These are the five stage-1 pads. In the attract reel (STAGE14 overlay) the pool-table and card-house
+  tricks belong to that overlay's own pads, as noted in §4.
+
 ## 6. What this means for Mr. Domino 2
 
 Applied to Mr. Domino 2 (thirty-second build, 30 December 2026) from this study:
@@ -242,9 +286,9 @@ Left as they are (deliberate differences):
 
 ## 7. Open items
 
-- **Black cutscene frames for stage-1 pads 2-4** in the forced player-mode run: the camera cut and
-  score are right but the show prop is not at the pad. Needs the overlay's cutscene camera path or
-  the real chain; the attract reel shows the pooled/card versions in full colour instead.
+- ~~**Black cutscene frames for stage-1 pads 2-4** in the forced player-mode run~~: resolved in
+  player mode (§5.1). The black frames were only the forced-poke artefact; the real chain plays the
+  full colour cutscene for all five pads.
 - **STAGE CLEAR not reached** by firing all 5 pads with the forced update: the game stayed on the
   chessboard (no clear screen). The clear check is not in FINISH (`b4acc` is only a call counter);
   likely the overlay's own per-trick state or a stage manager check keyed on distinct gadgets.

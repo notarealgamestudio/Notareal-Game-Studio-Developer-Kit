@@ -98,6 +98,17 @@ t('vocal take mixes into the WAV (1 s at 6 kHz)', rv.vocalSeconds > 0.9 && rv.vo
 t('vocal reverse flag changes the mix', S.fnv(new Uint8Array(rv2.wav)) !== S.fnv(new Uint8Array(rv.wav)));
 t('vocal trim cuts the take', S.renderWav(Object.assign({}, W0, { vocal_trim_start: 20, vocal_trim_end: 40 }), { bars: 1, take }).vocalSeconds < 0.45);
 
+// MS-28: recorded death samples as song rows (P.snd[row] = 0x80 | kind, kinds 8..15)
+t('death samples: 8 names, 1 s buffers, audible', S.SAMPLE_NAMES.length === 8 && [...Array(8)].every((_, i) => { const d = S.death(i); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v)); return d.length === 8000 && pk > 30; }));
+t('death samples differ and are deterministic', S.fnv(S.death(1)) !== S.fnv(S.death(3)) && S.fnv(S.death(4)) === S.fnv(S.death(4)));
+const Ws = S.starter('boom-bap'); Ws.snd[0] = 0x80 | (S.SAMPLE_DEATH + 1); Ws.pat[0][0].fill(0); Ws.pat[0][0][0] = 120;
+t('sample row round-trips through .msig', (() => { const u = S.unpack(S.pack(Ws)); return u.ok === 0 && u.proj.snd[0] === 0x89 && S.unpack(S.pack(u.proj)).proj.snd[0] === 0x89; })());
+t('sample row sanitises to a recorded kind', S.sanitize(Object.assign({}, Ws, { snd: [0x8f, 0x89, 0x80 | 7, 0x80, 0x85, 99, -3, 0x80 | 15] })).snd.join() === [0x8f, 0x89, 0, 0, 0, 11, 0, 0x8f].join());
+const rws = S.renderWav(Ws, { bars: 1 }), rwk = S.renderWav(Object.assign({}, Ws, { snd: S.starter('boom-bap').snd }), { bars: 1 });
+t('sample row renders in place of the synth row', rws.hits === rwk.hits && S.fnv(new Uint8Array(rws.wav)) !== S.fnv(new Uint8Array(rwk.wav)) && S.fnv(new Uint8Array(rws.wav)) !== H0);
+t('sample row labels', S.insShort(0x89) === 'SCREM' && S.insName(0x89) === 'SCREAM' && S.insShort(2) === 'SNR' && S.insName(4) === 'CLOSED HAT');
+t('sample rows ignore row FX sends', (() => { const q = S.starter('boom-bap'); q.snd[0] = 0x88; q.pat[0][0].fill(0); q.pat[0][0][0] = 120; q.row_fx_send[0] = 0x8F; const a = S.renderWav(q, { bars: 1 }); q.row_fx_send[0] = 0; const c = S.renderWav(q, { bars: 1 }); return a.voices === c.voices; })());
+
 const blk = S.buildDS(P).block; t('block header', Buffer.from(blk.slice(0, 8)).toString() === 'NRGDATA1' && Buffer.from(blk.slice(20, 24)).toString() === 'SGPJ');
 const rom = fs.readFileSync(__dirname + '/../engine/sigil/nr_sigil.nds'), out = Kit.patchROM(new Uint8Array(rom), blk); t('patchROM accepts the block', out.rom.length === rom.length && !!Buffer.from(out.rom).includes(Buffer.from(b.slice(0, 40))));
 t('ROM has the NRGDATA1 block and is a sane size', rom.length > 200000 && rom.length < 600000 && Buffer.from(rom).includes(Buffer.from('NRGDATA1')));

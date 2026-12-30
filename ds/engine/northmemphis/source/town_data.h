@@ -15,6 +15,7 @@
 // projects. NPC `act`: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning.
 // Included by world.c after the Bldg / Exit / NpcDef types.
 #define NDIST 4
+#include "bo_kblk_bin.h"
 #include "fa_sigil_bin.h"
 #include "fa_crypt_bin.h"
 #include "fa_liquor_bin.h"
@@ -36,16 +37,12 @@
 // North Memphis, between Jackson and Chelsea, from Manassas to Watkins. Church to the north-west, record shop
 // and the Crypt Studio to the north-east, the always-open TAPE LAB beside the corner store, boarded house,
 // liquor store and flats on the south side.
+// Every building on the block opens: SIGIL RECORDS sells dubs and studio gear, the TAPE LAB and the
+// CRYPT STUDIO are the music rooms, the CORNER STORE buys dubs at the counter and sells hot plates.
 static const Bldg B_HW[] = {
-    { -34, -38, -8, -12, 7.5f, fa_church_bin, 62, 56, 68, 0, "MT ZION CHURCH", K_LOCKED, 0 },
-    { 8, -22, 24, -10, 5.0f, fa_sigil_bin, 44, 38, 50, 0, "SIGIL RECORDS", K_LOCKED, 0 },
+    { 8, -22, 24, -10, 5.0f, fa_sigil_bin, 44, 38, 50, 0, "SIGIL RECORDS", K_SHOP, 1 },
     { 27, -22, 38, -10, 4.5f, fa_crypt_bin, 34, 30, 40, 0, "CRYPT STUDIO", K_STUDIO, 0 },
     { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 58, 54, 62, 1, "CORNER STORE", K_SHOP, 0 },
-    { 9, 14, 19, 24, 4.0f, fa_house_bin, 50, 46, 54, 1, "BOARDED HOUSE", K_LOCKED, 0 },
-    { 22, 12, 38, 26, 4.5f, fa_liquor_bin, 56, 44, 52, 1, "LIQUOR", K_SHOP, 0 },
-    { -38, 28, -22, 38, 7.0f, fa_apts_bin, 54, 52, 62, 1, "SMOKEY CITY APTS", K_LOCKED, 0 },
-    { 9, 27, 22, 37, 4.5f, fa_bbq_bin, 58, 50, 44, 1, "SMOKEHOUSE", K_SHOP, 0 },
-    { -18, 28, -8, 38, 4.0f, fa_barber_bin, 48, 46, 56, 1, "NORTH CUTS", K_SHOP, 1 },
     { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, "TAPE LAB", K_STUDIO, 0 },
 };
 static const Exit E_HW[] = {
@@ -103,12 +100,8 @@ static const NpcDef N_HW[] = {
 // ---------------------------------------------------------------- 1: FRAYSER
 // A strip of motels, pawn shops, tape rooms and funeral homes along Frayser Boulevard. Neon still flickers.
 static const Bldg B_CA[] = {
-    { -36, -34, -10, -22, 6.0f, fa_motel_bin, 64, 48, 52, 0, "FRAYSER MOTEL", K_LOCKED, 0 },
-    { 10, -34, 34, -20, 5.0f, fa_pawn_bin, 50, 48, 58, 0, "PAWN AND GOLD", K_SHOP, 2 },
-    { -34, -10, -10, 2, 5.0f, fa_tapes_bin, 44, 40, 50, 0, "TAPE ROOM", K_SHOP, 3 },
-    { 10, -8, 32, 4, 4.5f, fa_apts2_bin, 54, 50, 58, 0, "FRAYSER FLATS", K_LOCKED, 0 },
-    { -34, 12, -10, 26, 4.5f, fa_laundry_bin, 54, 52, 56, 1, "WASH HOUSE", K_LOCKED, 0 },
-    { 10, 14, 34, 28, 5.0f, fa_house2_bin, 46, 44, 50, 1, "FRAYSER FUNERAL", K_LOCKED, 0 },
+    { -34, -10, -10, 2, 5.0f, fa_tapes_bin, 44, 40, 50, 0, "TAPE ROOM", K_SHOP, 1 },
+    { 10, -8, 32, 4, 4.5f, fa_liquor_bin, 56, 44, 52, 0, "CORNER MARKET", K_SHOP, 0 },
 };
 static const Exit E_CA[] = {
     { -36, -6, "SMOKEY CITY", "West again to Smokey City. A: walk it.", 0, 33, 0 },
@@ -152,11 +145,7 @@ static const NpcDef N_CA[] = {
 // boarded, the streetlamp buzzes, the lot is almost empty.
 static const Bldg B_OM[] = {
     { -38, -30, -26, -12, 5.0f, fa_quickmart_bin, 56, 54, 58, 0, "RALEIGH GROCERY", K_SHOP, 0 },
-    { -26, -30, -16, -12, 4.5f, fa_bbq_bin, 52, 46, 44, 0, "RALEIGH BAR-B-Q", K_SHOP, 0 },
-    { -16, -32, 6, -12, 6.0f, fa_apts2_bin, 52, 50, 58, 0, "RALEIGH HOMES", K_LOCKED, 0 },
-    { 6, -30, 18, -12, 5.0f, fa_tapes_bin, 42, 38, 48, 0, "RALEIGH TAPES", K_SHOP, 3 },
-    { 18, -30, 28, -12, 4.5f, fa_liquor_bin, 52, 42, 50, 0, "RALEIGH LIQUOR", K_SHOP, 0 },
-    { 28, -30, 38, -12, 4.5f, fa_barber_bin, 46, 44, 54, 0, "RALEIGH FADES", K_SHOP, 1 },
+    { 6, -30, 18, -12, 5.0f, fa_tapes_bin, 42, 38, 48, 0, "RALEIGH TAPES", K_SHOP, 1 },
 };
 static const Exit E_OM[] = {
     { 0, 36, "BUS STOP", "Route 9 back to Frayser. A: ride it.", 1, 0, 28 },
@@ -188,10 +177,8 @@ static const NpcDef N_OM[] = {
 // The dead end at the bend of the Wolf River, south of Chelsea Avenue, where Cypress Creek comes through.
 // Fog, a dark river, one streetlight.
 static const Bldg B_WR[] = {
-    { -36, -34, -10, -20, 5.0f, fa_house_bin, 44, 42, 50, 0, "HYDE PARK HOUSE", K_LOCKED, 0 },
-    { 10, -34, 34, -22, 4.5f, fa_house2_bin, 46, 44, 50, 0, "THE LAST HOUSE", K_LOCKED, 0 },
-    { -34, 14, -12, 30, 5.0f, fa_apts_bin, 50, 48, 56, 1, "HYDE PARK APTS", K_LOCKED, 0 },
-    { 12, 16, 36, 30, 4.5f, fa_church_bin, 52, 48, 56, 1, "HYDE PARK MISSION", K_SHOP, 0 },
+    { -36, -34, -10, -20, 5.0f, fa_tapes_bin, 44, 42, 50, 0, "HYDE PARK TAPES", K_SHOP, 1 },
+    { 12, 16, 36, 30, 4.5f, fa_liquor_bin, 52, 42, 50, 1, "RIVER MARKET", K_SHOP, 0 },
 };
 static const Exit E_WR[] = {
     { 0, -36, "CHELSEA AVE", "The road north climbs back to Smokey City. A: walk it.", 0, -33, 0 },

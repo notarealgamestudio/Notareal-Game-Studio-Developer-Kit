@@ -16,12 +16,12 @@ ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_me
 ROUTE = sys.argv[2] if len(sys.argv) > 2 else 'both'
 
 MB = 0x02FFF800
-S = dict(on=0x02104230, pcur=0x02104234, pstep=0x02104228, want=0x02075be0, radio=0x0210422c,
-         wcur=0x020e631c, dd=0x020e6318,
-         st_district=0x021041b8, st_px=0x02104180, st_pz=0x0210417c, st_pyaw=0x02075bb8,
-         prompt_exit=0x02075b48, prompt_door=0x02075b4c, talk_npc=0x02075b50, ms_scene=0x02104194)
-SONGS = 0x020740f4
-GF = 0x021de1e0
+S = dict(on=0x0219f330, pcur=0x0219f334, pstep=0x0219f328, want=0x02079ac8, radio=0x0219f32c,
+         wcur=0x021fbcb8, dd=0x021fbcb4,
+         st_district=0x0218722c, st_px=0x02187170, st_pz=0x0218716c, st_pyaw=0x02079aa0,
+         prompt_exit=0x02079b84, prompt_door=0x02079b88, talk_npc=0x02079b8c, ms_scene=0x02187184)
+SONGS = 0x02073594
+GF = 0x02186a40
 SIZEOF_SONG = 76
 TRACK_NAMES = ['NORTH MEMPHIS', 'SMOKEY CITY', 'FRAYSER', 'RALEIGH', 'HYDE PARK']
 CH_LABEL = [(0, 'kick'), (1, 'snare'), (2, 'clap'), (3, 'chat'), (4, 'ohat'), (5, 'cow stab'), (6, 'rim'),

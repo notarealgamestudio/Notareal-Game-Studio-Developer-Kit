@@ -469,6 +469,27 @@ def preview(name):
     return out
 
 
+def kblk_board():
+    """MS-15: the K-BLK 97.1 street billboard, 128x64 in the same palette format as the storefronts."""
+    im = Image.new("RGB", (W, H), (9, 6, 11))
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W - 1, H - 1], outline=(196, 152, 58))
+    d.rectangle([1, 1, W - 2, H - 2], outline=(70, 14, 18))
+    d.rectangle([0, 0, W - 1, 15], fill=(116, 12, 20))
+    f = font(17)
+    d.text((5, -3), "K-BLK", font=f, fill=(252, 228, 150))
+    d.text((66, -3), "97.1", font=f, fill=(252, 252, 244))
+    d.rectangle([0, 16, W - 1, 17], fill=(196, 152, 58))
+    text(d, "THE BLOCK RADIO", 20, 10, (250, 214, 120))
+    text(d, "NORTH MEMPHIS 1997", 32, 7, (206, 160, 84))
+    for i in range(18):
+        h = 3 + (i * 7) % 6
+        col = (252, 240, 200) if i == 11 else ((196, 152, 58) if i % 3 else (120, 34, 34))
+        d.rectangle([9 + i * 6, 61 - h, 11 + i * 6, 61], fill=col)
+    text(d, "PLAY IT LOUD", 42, 9, (226, 64, 60))
+    return im, None
+
+
 def main():
     os.makedirs(PREVIEW, exist_ok=True)
     tiles = []
@@ -479,6 +500,11 @@ def main():
         assert size == 4128, (name, size)
         print("%s %d bytes" % (name, size))
         tiles.append((preview(name), name))
+    bpath = os.path.join(HERE, "bo_kblk.bin")
+    bsize = write_bin(kblk_board()[0], bpath)
+    assert bsize == 4128, ("bo_kblk", bsize)
+    print("bo_kblk %d bytes" % bsize)
+    preview("bo_kblk")
     cell_w, cell_h = W * 4, H * 4 + 22
     sheet = Image.new("RGB", (cell_w * 4, cell_h * 2), (14, 14, 18))
     d = ImageDraw.Draw(sheet)

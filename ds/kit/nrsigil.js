@@ -16,13 +16,47 @@
     S.KIT_LIST = [{ id: 'graveyard', name: 'GRAVEYARD', snd: [0, 2, 3, 4, 5, 6, 7, 10] }, { id: 'cassette', name: 'CASSETTE', snd: [1, 11, 3, 4, 5, 7, 9, 10] }, { id: 'northside', name: 'NORTHSIDE', snd: [0, 2, 3, 8, 5, 9, 6, 10] }, { id: 'club', name: 'CLUB', snd: [1, 2, 3, 4, 5, 6, 9, 10] }];
     S.MELODY = ['MINOR PIANO', 'HAUNTED ORGAN', 'CHOIR PAD', 'COLD STRINGS', 'DETUNED BELLS', 'BLACK CANDLE', 'CHAPEL CHOIR', 'RADIO GHOST', 'CHURCH ORGAN', 'VINYL KEYS', 'FOG PAD', 'FUNK CLAV'];
     S.applyKit = (P, k) => { const kit = S.KIT_LIST[((+k % S.KITS) + S.KITS) % S.KITS]; P.kit = S.KIT_LIST.indexOf(kit); for (let r = 0; r < 8; r++) P.snd[r] = kit.snd[r]; P.snd[7] = 10; return P; };
+    /* MS-28: the 8 North Memphis death sounds (mirror of engine/northmemphis/source/death_sfx.h), 8 kHz 1 s; a song row
+       with S.INS_SMP set plays one of them (P.snd[row] = 0x80 | kind, kind 8..15) as the recorded street sample. */
+    S.SAMPLE_DEATH = 8; S.SAMPLE_N = 16; S.INS_SMP = 0x80;
+    S.SAMPLE_NAMES = ['GRUNT', 'SCREAM', 'GURGLE', 'COUGH', 'WAIL', 'YELP', 'THUD', 'GASP'];
+    S.SAMPLE_SHORT = ['GRUNT', 'SCREM', 'GRGL', 'COUGH', 'WAIL', 'YELP', 'THUD', 'GASP'];
+    S.insName = v => (v & 0x80) ? (S.SAMPLE_NAMES[(v & 0x7f) - S.SAMPLE_DEATH] || 'SAMPLE') : (S.SOUNDS[v] ? S.SOUNDS[v][0] : '808 KICK');
+    S.insShort = v => (v & 0x80) ? (S.SAMPLE_SHORT[(v & 0x7f) - S.SAMPLE_DEATH] || 'SMP') : (S.SOUNDS[v] ? S.SOUNDS[v][1] : 'KICK');
+    const dxLut = new Int16Array(256); for (let i = 0; i < 256; i++) { const x = i < 128 ? i : i - 128, u = x * (128 - x), s = Math.floor(32767 * 16 * u / (81920 - 4 * u)); dxLut[i] = i < 128 ? s : -s; }
+    const dxInc = hz => { if (hz < 1) hz = 1; return Math.floor(hz * 4294967296 / 8000) >>> 0; };
+    const dxSeries = new Map();
+    S.death = id => {
+        id = Math.max(0, Math.min(7, id | 0)); if (dxSeries.has(id)) return dxSeries.get(id);
+        const active = [3400, 6600, 6000, 2200, 8000, 1300, 4200, 7400][id], out = new Int8Array(8000);
+        let ph = 0, ph2 = 0, vib = 0, rng = (0x9E3779B9 + Math.imul(id, 2654435761)) >>> 0, lp = 0, prev = 0;
+        const sin = p => dxLut[(p >>> 24) & 255], saw = p => (p >>> 16) - 32768;
+        const noise = () => { rng = (rng ^ (rng << 13)) >>> 0; rng = (rng ^ (rng >>> 17)) >>> 0; rng = (rng ^ (rng << 5)) >>> 0; const n = (rng >>> 8) & 0xffff; return n >= 32768 ? n - 65536 : n; };
+        for (let i = 0; i < active; i++) {
+            let v = 0, env = 256;
+            switch (id) {
+            case 0: { const hz = 125 - Math.trunc(i * 47 / active); ph = (ph + dxInc(hz)) >>> 0; const w = saw(ph); lp += (w - lp) >> 2; vib = (vib + dxInc(28)) >>> 0; const nz = noise(); v = Math.trunc(lp * 3 / 4) + Math.trunc((nz >> 3) * (80 + (sin(vib) >> 9)) / 256); env = i < 50 ? Math.trunc(i * 256 / 50) : Math.trunc(256 * (active - i) / (active - 50)); break; }
+            case 1: { let hz = i < 600 ? 520 + Math.trunc(i * 260 / 600) : 780 - Math.trunc((i - 600) * 350 / (active - 600)); vib = (vib + dxInc(8)) >>> 0; hz += (sin(vib) * 10) >> 15; ph = (ph + dxInc(hz)) >>> 0; const a = sin(ph), b = sin((ph * 2) >>> 0), c = saw(ph); v = Math.trunc(a * 3 / 4) + (b >> 2) + Math.trunc(c / 5); v += noise() >> 4; env = i < 80 ? Math.trunc(i * 256 / 80) : (i < 4800 ? 256 : Math.trunc(256 * (active - i) / (active - 4800))); break; }
+            case 2: { ph = (ph + dxInc(68)) >>> 0; ph2 = (ph2 + dxInc(172)) >>> 0; const nz = noise(); lp += (nz - lp) >> 4; const g = Math.max(24, Math.min(255, (lp >> 8) + 128)); v = Math.trunc(sin(ph) * 5 / 6); v = (v * g) >> 8; v += Math.trunc(((sin(ph2) * g) >> 8) / 4); v += Math.trunc((nz >> 5) * (256 - g) / 1024); env = i < 60 ? Math.trunc(i * 256 / 60) : Math.trunc(256 * (active - i) / (active - 60)); break; }
+            case 3: { let a = -1, b = -1; if (i < 420) { a = 0; b = 420; } else if (i >= 760 && i < 1180) { a = 760; b = 1180; } else if (i >= 1580) { a = 1580; b = 2200; } if (a >= 0) { const nz = noise(), hp = nz - prev; prev = nz; ph = (ph + dxInc(108)) >>> 0; const w = saw(ph); lp += (w - lp) >> 1; const k = i - a, len = b - a; env = k < 14 ? Math.trunc(k * 256 / 14) : Math.trunc(256 * (len - k) / len); v = Math.trunc(hp / 3) + (lp >> 2); } else env = 0; break; }
+            case 4: { let hz = 440 - Math.trunc(i * 270 / active); vib = (vib + dxInc(6)) >>> 0; hz += (sin(vib) * 16) >> 15; ph = (ph + dxInc(hz)) >>> 0; const s = sin(ph), w = saw(ph); lp += (w - lp) >> 3; v = Math.trunc(s * 3 / 4) + Math.trunc(lp / 3); v += noise() >> 4; env = i < 350 ? Math.trunc(i * 256 / 350) : (i < 1100 ? 256 : Math.trunc(256 * (active - i) / (active - 1100))); break; }
+            case 5: { const hz = 980 - Math.trunc(i * 380 / active); ph = (ph + dxInc(hz)) >>> 0; v = Math.trunc((sin(ph) + (sin((ph * 2) >>> 0) >> 2)) * 3 / 4); v += noise() >> 5; env = i < 20 ? Math.trunc(i * 256 / 20) : Math.trunc(256 * (active - i) / (active - 20)); break; }
+            case 6: { if (i < 700) { const hz = 300 - Math.trunc(i * 160 / 700); ph = (ph + dxInc(hz)) >>> 0; v = (saw(ph) >> 1) + (sin(ph) >> 1); env = Math.trunc((i < 20 ? Math.trunc(i * 256 / 20) : Math.trunc(256 * (700 - i) / 680)) * 3 / 4); } else { const k = i - 700, hz = 52 + (k < 300 ? Math.trunc((300 - k) / 10) : 0); ph = (ph + dxInc(hz)) >>> 0; const nz = noise(); lp += (nz - lp) >> 2; v = Math.trunc(sin(ph) * 3 / 4) + (lp >> 2); env = Math.trunc(256 * (active - i) / (active - 700)); if (k < 120) env = Math.trunc(env * k / 120); } break; }
+            default: { const nz = noise(); if (i < 2600) { const hp = nz - prev; prev = nz; v = Math.trunc(hp / 3); env = i < 220 ? Math.trunc(i * 256 / 220) : Math.trunc(256 * (2600 - i) / 2380); } else if (i < 3600) { env = 0; v = 0; } else { lp += (nz - lp) >> 2; ph = (ph + dxInc(138)) >>> 0; v = (lp >> 1) + Math.trunc(sin(ph) / 6); env = Math.trunc(256 * (active - i) / (active - 3600)); if (i - 3600 < 100) env = Math.trunc(env * (i - 3600) / 100); } break; }
+            }
+            if (env < 0) env = 0; if (env > 256) env = 256;
+            const s = (v * env) >> 8;
+            out[i] = Math.max(-128, Math.min(127, Math.max(-30000, Math.min(30000, s)) >> 8));
+        }
+        dxSeries.set(id, out); return out;
+    };
     /* clamp to the ranges unpack() accepts, so a project built from a capability-map value always reloads */
     S.sanitize = P => {
         const q = (v, a, z, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(z, v)) : d; }, Q = Object.assign({}, P);
         Q.bpm = q(P.bpm, 40, 240, 100); Q.npat = q(P.npat, 1, 5, 5); Q.chainlen = q(P.chainlen, 1, 16, 1);
         Q.swing = q(P.swing, 0, 100, 0); Q.master = q(P.master, 0, 127, 110); Q.kit = q(P.kit, 0, 3, 0);
         Q.melv = q(P.melv, 0, 11, 0); Q.meloct = q(P.meloct, 2, 5, 4); Q.bassnote = q(P.bassnote, 0, 127, 33);
-        Q.snd = (P.snd || []).map(v => q(v, 0, S.SOUNDS.length - 1, 0)); Q.vol = (P.vol || []).map(v => q(v, 0, 127, 100));
+        Q.snd = (P.snd || []).map(v => { v = Math.round(+v); if (!Number.isFinite(v)) return 0; if (v & 0x80) { const k = v & 0x7f; return k >= S.SAMPLE_DEATH && k < S.SAMPLE_N ? (v & 0xff) : 0; } return Math.max(0, Math.min(S.SOUNDS.length - 1, v)); }); Q.vol = (P.vol || []).map(v => q(v, 0, 127, 100));
         Q.pitch = (P.pitch || []).map(v => q(v, -24, 24, 0)); Q.chain = (P.chain || []).slice(0, 16).map(v => q(v, 0, 4, 0));
         Q.vocal_slot = P.vocal_slot == null ? 255 : q(P.vocal_slot, 0, 255, 255); if (Q.vocal_slot !== 255 && Q.vocal_slot > 3) Q.vocal_slot = 255;
         Q.vocal_rate_mode = q(P.vocal_rate_mode, 0, 3, 0); Q.vocal_trim_start = q(P.vocal_trim_start, 0, 600, 0); Q.vocal_trim_end = q(P.vocal_trim_end == null ? 600 : P.vocal_trim_end, 0, 600, 600); if (Q.vocal_trim_end < Q.vocal_trim_start) Q.vocal_trim_end = Q.vocal_trim_start;
@@ -185,7 +219,7 @@
         const bassFire = (semis, v, tT) => { const hz = Math.trunc(S.keyHz(semis + S.ROOT_MIDI) * pct / 100), dur = decay === 0 ? 8 : decay === 1 ? 14 : 21; play(7, KW[12 + (P.bassv & 7)], 128, hz, v, tT, tT + dur, true); };
         const echoAdd = (row, vel, semis, ticks) => { if (echoes.length < 32) echoes.push({ row, vel, semis, ticks }); };
         const echoPlay = (e, tT) => {
-            if (e.vel < 1) return; let s = P.snd[e.row] | 0; if (s >= 12) s = 0;
+            if (e.vel < 1) return; let s = P.snd[e.row] | 0; if (s & 0x80) return; if (s >= 12) s = 0;
             const hz = Math.trunc(S.rate(P.pitch[e.row] + e.semis) * pct / 100); let buf, len;
             if (e.row === 7 && s === 10 && decay < 2) { buf = B.wavb[decay]; len = buf.length; } else { len = LEN[s] & ~3; buf = B.base.subarray(B.off[s], B.off[s] + len); }
             play(11, buf, len, hz, e.vel, tT, sampleEnd(tT, len, hz), false);
@@ -196,9 +230,15 @@
         };
         const fire = (row, vel, semis, tT) => {
             if (vel < 1 || ((mute >> row) & 1) || (solo && !((solo >> row) & 1))) return;
-            let s = P.snd[row] | 0; if (s >= 12) s = 0;
+            let s = P.snd[row] | 0;
             const hz = Math.trunc(S.rate(P.pitch[row] + semis) * pct / 100); let v = Math.trunc(vel * P.vol[row] / 127); if (v > 127) v = 127;
             hits.n++;
+            if (s & 0x80) {   /* MS-28: recorded death sample as the row sound */
+                const k = s & 0x7f, did = k - S.SAMPLE_DEATH; if (did < 0 || did >= 8) return;
+                let shz = Math.trunc(S.rate(P.pitch[row] + semis) * 8000 / S.HZ); if (shz < 500) shz = 500; shz = Math.trunc(shz * pct / 100);
+                const dbuf = S.death(did); play(row, dbuf, dbuf.length, shz, v, tT, sampleEnd(tT, dbuf.length, shz), false); return;
+            }
+            if (s >= 12) s = 0;
             if (row === 7 && P.bassv < 8) { bassFire(semis, v, tT); return; }
             if (row === 3) stopCh(4, tT);
             let buf, len; const alen = LEN[s] & ~3;

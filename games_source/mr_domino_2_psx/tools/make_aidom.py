@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AIDOM - the chrome domino made by AI: Mr. Domino 2's sixth character (bonus unlock).
+"""AIDOM - the chrome domino, the factory's own machine: Mr. Domino 2's sixth character (bonus unlock).
 
 He is built from scratch here (no disc or rip needed), like the stage art in tools/gen_stage_art.py:
   build_assets_local/aidom.bin      his mesh (model.bin format: 1 object, 92 vertices, 134 prims)
@@ -10,7 +10,7 @@ He is built from scratch here (no disc or rip needed), like the stage art in too
 The mesh keeps the original characters' layout (upright domino tile, Y up, feet at y = 0, front toward +z,
 back face at z = -14 where draw_back_pips() draws the 3D number) so src/main.c draws him with the same
 code.  The chrome look is his own: a beveled mirror-chrome plate, a black visor with cyan LED eyes, a
-speaker-grille smile, an "AI" chip on his forehead, a cyan glowing divider, LED pips, an antenna with a
+speaker-grille smile, two chrome rivets on his forehead, a cyan glowing divider, LED pips, an antenna with a
 glowing orb (his own flare) and jointed robot arms and legs.  All texture regions except the back tile
 live in u < 128; the back tile (u 128..191) is his own brushed-chrome back plate and the engine skips its
 char_back_clean remap for him (the other heroes' backs are plain white with the engine drawing the pips)."""
@@ -249,30 +249,13 @@ def paint_front(sh):
         sh.rect(x0 + 1, y0 + 1, x1 - 1, y1, INK)
         sh.rect(x0 + 1, y1, x1 - 1, y1, 3)
         sh.rect(x0 + 1, y0 + 1, x1 - 1, y0 + 1, 2)
-    # 5. the AI chip on his forehead (x -14..14, y 162..175)
-    cx0, cx1 = int(round(fx(-13))), int(round(fx(13)))
-    cy0, cy1 = int(round(fy(175))), int(round(fy(162)))
-    sh.rect(cx0 - 2, cy0 + 2, cx0 - 1, cy0 + 2, AMBER)      # chip pins left and right
-    sh.rect(cx0 - 2, cy1 - 2, cx0 - 1, cy1 - 2, AMBER)
-    sh.rect(cx1 + 1, cy0 + 2, cx1 + 2, cy0 + 2, AMBER)
-    sh.rect(cx1 + 1, cy1 - 2, cx1 + 2, cy1 - 2, AMBER)
-    sh.rect(cx0, cy0, cx1, cy1, 3)
-    sh.rect(cx0 + 1, cy0 + 1, cx1 - 1, cy1 - 1, 1)
-    # "AI" in a 3x5 pixel font, doubled: 6x10 and 2x10 at half scale (3x5) so it fits the 7 px tall chip
-    A = ["01110", "10001", "10001", "11111", "10001", "10001", "10001"]
-    I = ["111", "010", "010", "010", "010", "010", "111"]
-    tx = (cx0 + cx1) // 2 - 5
-    ty = cy0 + max(0, (cy1 - cy0 - 7) // 2)
-    for row in range(7):
-        for col in range(5):
-            if A[row][col] == "1":
-                sh.put(tx + col, ty + row, GLOW)
-                if col == 3 and row == 3:
-                    sh.put(tx + col, ty + row, 15)
-    for row in range(7):
-        for col in range(3):
-            if I[row][col] == "1":
-                sh.put(tx + 7 + col, ty + row, GLOW)
+    # 5. the forehead rivets of his chrome plate (C2: no AI chip - AIDOM is the Domino Factory's own machine,
+    # a toy-world chrome hero, not an AI joke)
+    for rx in (-10, 10):
+        hx, hy, hr = fx(rx), fy(168), 2.4
+        sh.disc(hx, hy, hr + 1.1, hr + 1.1, 3)
+        sh.disc(hx, hy, hr, hr, 7)
+        sh.disc(hx - 0.7, hy - 0.7, hr * 0.45, hr * 0.45, 15)
     # 6. the glowing divider strip and its chrome hinge (y 82..87, hinge at 0, 84.5)
     dx0, dx1 = int(round(fx(-46))), int(round(fx(46)))
     dy_line = int(round(fy(84.5)))
@@ -436,9 +419,9 @@ def build_mesh():
     # the main chrome slab: back at z = -14 (draw_back_pips draws on z = -15, as for the original heroes)
     box(m, -60, 60, 30, 182, -14, 9, {"front": "frame", "back": ("rect",) + BACK_RECT, "left": "side", "right": "side",
                                       "top": "side", "bottom": "side"}, BODY)
-    # the raised front plate with his face, chip, divider and pips.  The u corners run FX1 -> FX0 across the
+    # the raised front plate with his face, rivets, divider and pips.  The u corners run FX1 -> FX0 across the
     # face: the PSX camera sees the plate from the front (against the model's +z), so this is what makes the
-    # sheet read the right way round on screen (the "AI" chip and the cheek traces; the preview renderer
+    # sheet read the right way round on screen (the rivets and the cheek traces; the preview renderer
     # mirrors x for the same reason)
     box(m, -53, 53, 38, 176, 9, 14, {"front": "side", "back": None, "left": "dark", "right": "dark",
                                      "top": "dark", "bottom": "dark"}, BODY,

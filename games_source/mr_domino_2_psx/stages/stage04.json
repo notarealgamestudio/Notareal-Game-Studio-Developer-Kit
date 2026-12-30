@@ -496,198 +496,430 @@
   },
   "scenery": [
     {
-      "x": -543,
+      "x": -504,
       "y": 0,
-      "z": 881,
-      "model": 8,
+      "z": 940,
+      "model": 5,
       "angle": 214,
       "variant": 0
     },
     {
-      "x": 741,
+      "x": 83,
       "y": 0,
-      "z": -1022,
-      "model": 6,
-      "angle": 235,
+      "z": 800,
+      "model": 2,
+      "angle": 180,
       "variant": 0
     },
     {
-      "x": 1353,
+      "x": 800,
       "y": 0,
-      "z": -1286,
-      "model": 5,
-      "angle": 301,
+      "z": 1122,
+      "model": 3,
+      "angle": 126,
+      "variant": 0
+    },
+    {
+      "x": 823,
+      "y": 0,
+      "z": 1346,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 606,
+      "y": 0,
+      "z": -492,
+      "model": 8,
+      "angle": 273,
+      "variant": 0
+    },
+    {
+      "x": 1391,
+      "y": 0,
+      "z": -1309,
+      "model": 3,
+      "angle": 270,
       "variant": 0
     },
     {
       "x": 1027,
       "y": 0,
-      "z": -1212,
-      "model": 3,
+      "z": -1282,
+      "model": 7,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": -899,
+      "x": 707,
       "y": 0,
-      "z": 54,
-      "model": 7,
-      "angle": 46,
+      "z": -1250,
+      "model": 5,
+      "angle": 0,
       "variant": 0
     },
     {
-      "x": -771,
+      "x": 903,
       "y": 0,
-      "z": 374,
-      "model": 4,
-      "angle": 120,
+      "z": -1261,
+      "model": 2,
+      "angle": 50,
       "variant": 0
     },
     {
-      "x": -2073,
+      "x": 604,
       "y": 0,
-      "z": 2295,
+      "z": -1091,
+      "model": 3,
+      "angle": 49,
+      "variant": 0
+    },
+    {
+      "x": -1415,
+      "y": 0,
+      "z": -1331,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -1004,
+      "y": 0,
+      "z": -1077,
+      "model": 5,
+      "angle": 136,
+      "variant": 0
+    },
+    {
+      "x": -700,
+      "y": 0,
+      "z": -336,
+      "model": 2,
+      "angle": 77,
+      "variant": 0
+    },
+    {
+      "x": -1132,
+      "y": 0,
+      "z": 104,
+      "model": 5,
+      "angle": 157,
+      "variant": 0
+    },
+    {
+      "x": -630,
+      "y": 0,
+      "z": 735,
+      "model": 2,
+      "angle": 96,
+      "variant": 0
+    },
+    {
+      "x": -2036,
+      "y": 0,
+      "z": 2220,
       "model": 2,
       "angle": 333,
       "variant": 0
     },
     {
-      "x": -1238,
+      "x": -1398,
       "y": 0,
-      "z": 2327,
+      "z": 2309,
       "model": 3,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": -662,
+      "x": -982,
       "y": 0,
-      "z": 2417,
+      "z": 2304,
       "model": 4,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": 496,
+      "x": -221,
       "y": 0,
-      "z": 2331,
-      "model": 4,
-      "angle": 346,
+      "z": 2134,
+      "model": 6,
+      "angle": 44,
       "variant": 0
     },
     {
-      "x": 1207,
+      "x": 51,
       "y": 0,
-      "z": 2444,
+      "z": 1811,
+      "model": 3,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 636,
+      "y": 0,
+      "z": 2266,
+      "model": 6,
+      "angle": 357,
+      "variant": 0
+    },
+    {
+      "x": 1079,
+      "y": 0,
+      "z": 2261,
       "model": 2,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": 2047,
+      "x": 1495,
       "y": 0,
-      "z": 2270,
+      "z": 2254,
       "model": 3,
-      "angle": 28,
+      "angle": 0,
       "variant": 0
     },
     {
-      "x": 2415,
+      "x": 2223,
       "y": 0,
-      "z": 855,
+      "z": 1973,
       "model": 4,
-      "angle": 129,
+      "angle": 51,
       "variant": 0
     },
     {
-      "x": 2383,
+      "x": 2313,
       "y": 0,
-      "z": -287,
+      "z": 1109,
+      "model": 6,
+      "angle": 115,
+      "variant": 0
+    },
+    {
+      "x": 2484,
+      "y": 0,
+      "z": 192,
       "model": 2,
-      "angle": 117,
+      "angle": 91,
       "variant": 0
     },
     {
-      "x": 2500,
+      "x": 2255,
       "y": 0,
-      "z": -1373,
+      "z": -601,
       "model": 3,
+      "angle": 51,
+      "variant": 0
+    },
+    {
+      "x": 2446,
+      "y": 0,
+      "z": -1309,
+      "model": 4,
       "angle": 90,
       "variant": 0
     },
     {
-      "x": 1669,
+      "x": 2166,
       "y": 0,
-      "z": -2436,
-      "model": 4,
-      "angle": 180,
+      "z": -2091,
+      "model": 6,
+      "angle": 142,
       "variant": 0
     },
     {
-      "x": 1093,
+      "x": 1477,
       "y": 0,
-      "z": -2364,
+      "z": -2281,
       "model": 2,
       "angle": 180,
       "variant": 0
     },
     {
-      "x": 43,
+      "x": 1061,
       "y": 0,
-      "z": -2154,
-      "model": 3,
-      "angle": 230,
-      "variant": 0
-    },
-    {
-      "x": -777,
-      "y": 0,
-      "z": -2391,
+      "z": -2274,
       "model": 3,
       "angle": 180,
       "variant": 0
     },
     {
-      "x": -1353,
+      "x": 560,
       "y": 0,
-      "z": -2317,
+      "z": -2260,
       "model": 4,
-      "angle": 180,
+      "angle": 190,
       "variant": 0
     },
     {
-      "x": -2374,
+      "x": -13,
       "y": 0,
-      "z": -2032,
-      "model": 2,
+      "z": -1779,
+      "model": 6,
       "angle": 234,
       "variant": 0
     },
     {
-      "x": -2466,
+      "x": -329,
       "y": 0,
-      "z": -992,
-      "model": 3,
-      "angle": 283,
+      "z": -2119,
+      "model": 4,
+      "angle": 143,
       "variant": 0
     },
     {
-      "x": -2499,
+      "x": -1001,
       "y": 0,
-      "z": 216,
+      "z": -2230,
+      "model": 6,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1417,
+      "y": 0,
+      "z": -2362,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -2137,
+      "y": 0,
+      "z": -2199,
+      "model": 3,
+      "angle": 215,
+      "variant": 0
+    },
+    {
+      "x": -2497,
+      "y": 0,
+      "z": -1370,
       "model": 4,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -2316,
+      "y": 0,
+      "z": -623,
+      "model": 6,
+      "angle": 309,
+      "variant": 0
+    },
+    {
+      "x": -2446,
+      "y": 0,
+      "z": 151,
+      "model": 2,
       "angle": 271,
+      "variant": 0
+    },
+    {
+      "x": -2247,
+      "y": 0,
+      "z": 949,
+      "model": 3,
+      "angle": 231,
+      "variant": 0
+    },
+    {
+      "x": 647,
+      "y": 0,
+      "z": 1046,
+      "model": 5,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": 438,
+      "y": 0,
+      "z": 946,
+      "model": 3,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": 320,
+      "y": 0,
+      "z": 740,
+      "model": 8,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": 110,
+      "y": 0,
+      "z": 640,
+      "model": 2,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": 434,
+      "model": 5,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": -217,
+      "y": 0,
+      "z": 334,
+      "model": 3,
+      "angle": 319,
+      "variant": 0
+    },
+    {
+      "x": -515,
+      "y": 0,
+      "z": 61,
+      "model": 8,
+      "angle": 300,
+      "variant": 0
+    },
+    {
+      "x": -558,
+      "y": 0,
+      "z": -172,
+      "model": 2,
+      "angle": 300,
+      "variant": 0
+    },
+    {
+      "x": -766,
+      "y": 0,
+      "z": -569,
+      "model": 3,
+      "angle": 300,
+      "variant": 0
+    },
+    {
+      "x": -1128,
+      "y": 0,
+      "z": -1149,
+      "model": 5,
+      "angle": 300,
+      "variant": 0
+    },
+    {
+      "x": -1181,
+      "y": 0,
+      "z": -1362,
+      "model": 3,
+      "angle": 300,
       "variant": 0
     }
   ],
-  "supply": 330,
+  "supply": 132,
   "tricks": [
     {
       "name": "PINBALL FLIPPER",
       "s": 1824,
       "lat": 0,
       "prop": 9,
-      "refund": 70,
+      "refund": 30,
       "required": true,
       "fx": "swing",
       "icon": [
@@ -697,14 +929,17 @@
         40,
         247,
         71
-      ]
+      ],
+      "fa": 640,
+      "fb": 10,
+      "val": 150
     },
     {
       "name": "CLAW MACHINE",
       "s": 3680,
       "lat": 90,
       "prop": 10,
-      "refund": 70,
+      "refund": 34,
       "required": true,
       "fx": "rise",
       "icon": [
@@ -714,14 +949,17 @@
         76,
         35,
         107
-      ]
+      ],
+      "fa": 380,
+      "fb": 26,
+      "val": 200
     },
     {
       "name": "DANCE PAD",
       "s": 5536,
       "lat": -90,
       "prop": 11,
-      "refund": 70,
+      "refund": 38,
       "required": true,
       "fx": "spin",
       "icon": [
@@ -731,14 +969,17 @@
         76,
         71,
         107
-      ]
+      ],
+      "fa": 24,
+      "fb": 4,
+      "val": 250
     },
     {
       "name": "AIR HOCKEY",
       "s": 7392,
       "lat": 70,
       "prop": 12,
-      "refund": 70,
+      "refund": 30,
       "required": true,
       "fx": "slide",
       "icon": [
@@ -748,16 +989,19 @@
         76,
         107,
         107
-      ]
+      ],
+      "fa": 500,
+      "fb": 4,
+      "val": 150
     },
     {
       "name": "BOWLING ALLEY",
       "s": 14816,
       "lat": 100,
       "prop": 17,
-      "refund": 70,
+      "refund": 34,
       "required": true,
-      "fx": "slide",
+      "fx": "roll",
       "icon": [
         10,
         30724,
@@ -765,16 +1009,19 @@
         76,
         143,
         107
-      ]
+      ],
+      "fa": 420,
+      "fb": 3,
+      "val": 200
     },
     {
       "name": "WHACK-A-MOLE",
       "s": 16672,
       "lat": 0,
       "prop": 13,
-      "refund": 70,
+      "refund": 38,
       "required": true,
-      "fx": "hop",
+      "fx": "press",
       "icon": [
         10,
         30724,
@@ -782,16 +1029,19 @@
         76,
         179,
         107
-      ]
+      ],
+      "fa": 80,
+      "fb": 20,
+      "val": 250
     },
     {
       "name": "HIGH-SCORE BOARD",
       "s": 12960,
       "lat": -40,
       "prop": 14,
-      "refund": 70,
+      "refund": 30,
       "required": true,
-      "fx": "spin",
+      "fx": "flip",
       "icon": [
         10,
         30724,
@@ -799,14 +1049,17 @@
         76,
         215,
         107
-      ]
+      ],
+      "fa": 300,
+      "fb": 0,
+      "val": 150
     },
     {
       "name": "CHANGE MACHINE",
       "s": 9248,
       "lat": -70,
       "prop": 15,
-      "refund": 70,
+      "refund": 16,
       "required": false,
       "fx": "burst",
       "icon": [
@@ -816,14 +1069,17 @@
         76,
         251,
         107
-      ]
+      ],
+      "fa": 240,
+      "fb": 3,
+      "val": 120
     },
     {
       "name": "JOYSTICK",
       "s": 11104,
       "lat": 40,
       "prop": 16,
-      "refund": 70,
+      "refund": 16,
       "required": false,
       "fx": "swing",
       "icon": [
@@ -833,7 +1089,10 @@
         112,
         35,
         143
-      ]
+      ],
+      "fa": 340,
+      "fb": 8,
+      "val": 120
     }
   ],
   "tiles": [
@@ -876,6 +1135,16 @@
       "s": 13888,
       "lat": -150,
       "kind": "hint"
+    },
+    {
+      "s": 5900,
+      "lat": 0,
+      "kind": "hint"
+    },
+    {
+      "s": 13300,
+      "lat": 0,
+      "kind": "hint"
     }
   ],
   "intruder": {
@@ -884,55 +1153,55 @@
     "lat": 100
   },
   "ranks": [
-    2000,
-    4500,
-    7000,
-    10000,
-    15000,
-    24000,
-    36000,
-    48000
+    600,
+    1500,
+    3100,
+    5600,
+    8700,
+    13650,
+    19850,
+    29750
   ],
   "rivals": [
     {
       "name": "PIXEL",
-      "score": 5000
+      "score": 5900
     },
     {
       "name": "COIN",
-      "score": 4200
+      "score": 4960
     },
     {
       "name": "HIGH",
-      "score": 3600
+      "score": 4250
     },
     {
       "name": "TILT",
-      "score": 3000
+      "score": 3540
     },
     {
       "name": "COMBO",
-      "score": 2600
+      "score": 3070
     },
     {
       "name": "JOY",
-      "score": 2200
+      "score": 2600
     },
     {
       "name": "D-PAD",
-      "score": 1800
+      "score": 2120
     },
     {
       "name": "LASER",
-      "score": 1500
+      "score": 1770
     },
     {
       "name": "GHOST",
-      "score": 1300
+      "score": 1530
     },
     {
       "name": "1UP",
-      "score": 1100
+      "score": 1300
     }
   ],
   "camera": [
@@ -1131,5 +1400,11 @@
       "tricks": [],
       "tiles": []
     }
-  ]
+  ],
+  "story": "EVERY SCREEN IN THE ARCADE SHOWS THE SAME CHAIN.",
+  "rule": {
+    "kind": "mirror",
+    "s": 0,
+    "len": 0
+  }
 }

@@ -4,18 +4,20 @@
 Makes the eight films the engine plays from the disc folder MOV (src/movie.c):
 
   OPENING.STR   the opening film (title first press, and OPTION > OPENING)       40 s / 600 frames
-  ENDING0..5    one ending film per playable hero (Mr. Domino, Miss Domino,      18 s / 270 frames
-                Bruce, Pierre, D-M-?0, AIDOM), each its own 3D vignette            each
-  STAFF.STR     the staff roll over a rendered 3D backdrop                       70 s / 1050 frames
+  ENDING0..5    one ending film per playable hero (Mr. Domino, Miss Domino,      25 s / 375 frames
+                Bruce, Pierre, D-M-?0, AIDOM), each its own 3D vignette and      each
+                its own beat at the Mother Domino in the Domino Factory
+  STAFF.STR     the staff roll over a rendered 3D backdrop                       127 s / 1900 frames
 
 Every film is 320x240 at 15 fps.  The frames are drawn by tools/render_movies.py: a small
 pure-Python software 3D renderer (perspective camera, per-face lighting, depth sorting, fog,
 Pillow polygon fills) that uses our own assets from build_assets_local (the real hero meshes
-chars.bin / aidom.bin, their animation clips anim_1..6.bin and 4bpp sheets, plus procedural 3D
+chars.bin / aidom.bin, their animation clips anim_1..6.bin and 4bpp sheets, plus textured 3D
 sets for Quick Mart, Toy Store, Diner Kitchen, Domino Factory, the rooftop, the beach, the
 night street, the station, the searchlight arena, the chrome corridor and the city skyline).
-The soundtrack is cut from the owner's "12 - C4.mp3" (the song of the intro, title, menu,
-ending and staff roll), muxed to an MJPEG AVI and encoded to .STR by psxavenc.
+Each film has its own audio cut from the owner's seven MP3s in the repo root (opening and staff
+from "12 - C4", each ending from a different song), muxed to an MJPEG AVI and encoded to .STR
+by psxavenc.
 
 Needs: Pillow, ffmpeg and psxavenc (https://github.com/WonderfulToolchain/psxavenc).
   PSXAVENC=/path/to/psxavenc PSXAVENC_LIB=/path/to/ffmpeg/lib python3 tools/make_movies.py
@@ -29,22 +31,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)
 ROOT = os.path.abspath(os.path.join(PROJ, '..', '..'))
 OUT = os.path.join(PROJ, 'build_assets_local', 'mov')
-MUSIC = os.path.join(ROOT, '12 - C4.mp3')
 W, H, FPS = 320, 240, 15
 
 sys.path.insert(0, HERE)
 import render_movies  # noqa: E402
 
-# (name, frame function, frame count, audio start seconds) - audio length = frames / FPS
+# (name, frame function, frame count, song file in the repo root, audio start seconds).  Every film has its own
+# audio cut; the audio length is frames / FPS and every start sits well inside its song.
 FILMS = [
-    ('OPENING', render_movies.opening_frame, render_movies.OPEN_LEN, 4.0),
-    ('ENDING0', lambda t: render_movies.ending_scene(0, t), render_movies.END_LEN, 42.0),
-    ('ENDING1', lambda t: render_movies.ending_scene(1, t), render_movies.END_LEN, 49.0),
-    ('ENDING2', lambda t: render_movies.ending_scene(2, t), render_movies.END_LEN, 56.0),
-    ('ENDING3', lambda t: render_movies.ending_scene(3, t), render_movies.END_LEN, 63.0),
-    ('ENDING4', lambda t: render_movies.ending_scene(4, t), render_movies.END_LEN, 70.0),
-    ('ENDING5', lambda t: render_movies.ending_scene(5, t), render_movies.END_LEN, 77.0),
-    ('STAFF', render_movies.staff_frame, render_movies.STAFF_LEN, 86.0),
+    ('OPENING', render_movies.opening_frame, render_movies.OPEN_LEN, '12 - C4.mp3', 4.0),
+    ('ENDING0', lambda t: render_movies.ending_scene(0, t), render_movies.END_LEN, '05DrugWorshipersfeaturingGoreElohim-Music (Cover).mp3', 8.0),
+    ('ENDING1', lambda t: render_movies.ending_scene(1, t), render_movies.END_LEN, 'Dreamin.mp3', 12.0),
+    ('ENDING2', lambda t: render_movies.ending_scene(2, t), render_movies.END_LEN, '06ImEvilPK (Cover).mp3', 10.0),
+    ('ENDING3', lambda t: render_movies.ending_scene(3, t), render_movies.END_LEN, 'Chainsawz.mp3', 15.0),
+    ('ENDING4', lambda t: render_movies.ending_scene(4, t), render_movies.END_LEN, 'Sativa inhale.mp3', 10.0),
+    ('ENDING5', lambda t: render_movies.ending_scene(5, t), render_movies.END_LEN, 'Sativa rollercoaster-rebalanced-.mp3', 25.0),
+    ('STAFF', render_movies.staff_frame, render_movies.STAFF_LEN, '12 - C4.mp3', 20.0),
 ]
 OLD_FILMS = ['ENDING.STR', 'TAG0.STR', 'TAG1.STR', 'TAG2.STR', 'TAG3.STR', 'TAG4.STR', 'TAG5.STR']
 
@@ -66,8 +68,11 @@ def ffmpeg_bin():
     return p
 
 
-def wav_cut(out, start, dur):
-    subprocess.run([ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-ss', '%.2f' % start, '-t', '%.2f' % dur, '-i', MUSIC,
+def wav_cut(out, song, start, dur):
+    src = os.path.join(ROOT, song)
+    if not os.path.isfile(src):
+        sys.exit('missing song in the repo root: ' + song)
+    subprocess.run([ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-ss', '%.2f' % start, '-t', '%.2f' % dur, '-i', src,
                     '-af', 'afade=t=in:d=0.6,afade=t=out:st=%.2f:d=1.2' % (dur - 1.4), '-ar', '37800', '-ac', '2', '-c:a', 'pcm_s16le', '-y', out], check=True)
 
 
@@ -78,7 +83,7 @@ def psxavenc_bin():
     return p
 
 
-def encode(name, frame_fn, nframes, audio_start, tmp):
+def encode(name, frame_fn, nframes, song, audio_start, tmp):
     fdir = os.path.join(tmp, name)
     os.makedirs(fdir, exist_ok=True)
     t0 = time.time()
@@ -86,7 +91,7 @@ def encode(name, frame_fn, nframes, audio_start, tmp):
         frame_fn(i).save(os.path.join(fdir, 'f%04d.png' % i))
     dur = nframes / float(FPS)
     wav = os.path.join(tmp, name + '.wav'); avi = os.path.join(tmp, name + '.avi')
-    wav_cut(wav, audio_start, dur)
+    wav_cut(wav, song, audio_start, dur)
     subprocess.run([ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(fdir, 'f%04d.png'),
                     '-i', wav, '-c:v', 'mjpeg', '-q:v', '2', '-pix_fmt', 'yuvj420p', '-ar', '37800', '-c:a', 'pcm_s16le', '-y', avi], check=True)
     out = os.path.join(OUT, name + '.STR')
@@ -113,13 +118,11 @@ def encode(name, frame_fn, nframes, audio_start, tmp):
     sentinel[8:12] = (0xC0DE).to_bytes(2, 'little') + (0xFFFF).to_bytes(2, 'little')
     with open(out, 'ab') as f:
         f.write(sentinel)
-    print("%-8s %5d frames %6.1f s  %7.2f MB  (rendered in %.1fs)" % (
-        name + '.STR', nframes, dur, os.path.getsize(out) / 1048576.0, time.time() - t0), flush=True)
+    print("%-8s %5d frames %6.1f s  %7.2f MB  audio: %s @ %.0fs  (rendered in %.1fs)" % (
+        name + '.STR', nframes, dur, os.path.getsize(out) / 1048576.0, song, audio_start, time.time() - t0), flush=True)
 
 
 def main():
-    if not os.path.isfile(MUSIC):
-        sys.exit("missing %s" % MUSIC)
     os.makedirs(OUT, exist_ok=True)
     only = None
     args = sys.argv[1:]
@@ -131,10 +134,10 @@ def main():
         return
     tmp = tempfile.mkdtemp(prefix='domino2_mov_')
     try:
-        for name, fn, n, a0 in FILMS:
+        for name, fn, n, song, a0 in FILMS:
             if only and name != only:
                 continue
-            encode(name, fn, n, a0, tmp)
+            encode(name, fn, n, song, a0, tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if not only:                                             # the old 2D-card films are gone

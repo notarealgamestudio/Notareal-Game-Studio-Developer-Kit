@@ -23,16 +23,67 @@
     ];
     const TILE_BY_ID = {}; TILE_KINDS.forEach(t => TILE_BY_ID[t.id] = t);
     const TILE_NEEDS = { jump: ['to_s', 'to_lat'], drop: ['to_s'], drain: ['to_lat'] };
-    /* cutscene reaction of a trick switch's gadget (mirrors FX_KINDS in tools/stage_data.py and src/main.c) */
+    /* cutscene reaction of a trick switch's gadget (mirrors FX_KINDS in tools/stage_data.py and src/main.c): the
+     * twelve motions of the sequel.  fa/fb are the motion's own distance/height and turns/hold frames (0..4000). */
     const FX_KINDS = [
-        { id: 'hop', name: 'Hop / pop' }, { id: 'topple', name: 'Topple over' }, { id: 'spin', name: 'Spin fast' },
-        { id: 'slide', name: 'Slide along the course' }, { id: 'burst', name: 'Burst of sparks' },
-        { id: 'rise', name: 'Rise and drop back' }, { id: 'swing', name: 'Swing / wobble' }
+        { id: 'hop', name: 'Hop / pop', fa: 300, fb: 2, faLabel: 'Hop height', fbLabel: 'Spin speed' },
+        { id: 'topple', name: 'Topple over', fa: 1150, fb: 0, faLabel: 'Topple lean', fbLabel: '(unused)' },
+        { id: 'spin', name: 'Spin fast', fa: 40, fb: 8, faLabel: 'Hop height', fbLabel: 'Turns' },
+        { id: 'slide', name: 'Slide along the course', fa: 420, fb: 0, faLabel: 'Slide distance', fbLabel: '(unused)' },
+        { id: 'burst', name: 'Burst of sparks', fa: 360, fb: 4, faLabel: 'Burst height', fbLabel: 'Turns' },
+        { id: 'rise', name: 'Rise and drop back', fa: 300, fb: 40, faLabel: 'Rise height', fbLabel: 'Hold frames' },
+        { id: 'swing', name: 'Swing / wobble', fa: 520, fb: 6, faLabel: 'Swing angle', fbLabel: 'Swing speed' },
+        { id: 'shake', name: 'Shake', fa: 18, fb: 6, faLabel: 'Shake size', fbLabel: 'Shake speed' },
+        { id: 'flip', name: 'Forward flip', fa: 320, fb: 48, faLabel: 'Flip height', fbLabel: 'Frames per flip' },
+        { id: 'press', name: 'Press down', fa: 90, fb: 16, faLabel: 'Press depth', fbLabel: 'Hold frames' },
+        { id: 'roll', name: 'Roll sideways', fa: 300, fb: 0, faLabel: 'Roll distance', fbLabel: '(unused)' },
+        { id: 'pour', name: 'Pour / tip over', fa: 560, fb: 24, faLabel: 'Pour angle', fbLabel: 'Hold frames' }
     ];
     const FX_BY_ID = {}; FX_KINDS.forEach(f => FX_BY_ID[f.id] = f);
+    /* a trick switch's own score value per chain link (mirrors TRICK_VALUES in tools/stage_data.py) */
+    const TRICK_VALUES = [100, 120, 150, 200, 250];
+    /* the sequel's own stage rule (mirrors RULE_KINDS in tools/stage_data.py and src/main.c).  Spatial rules use s/len
+     * along the main loop; timed rules use len as the timer period in frames (0 = the engine's own period, mirror). */
+    const RULE_KINDS = [
+        { id: 'freezer', name: 'Freezer lane', spatial: true, len: 1400, s: 0, note: 'Cold lane: Dom slows to 60% and his day drains twice as fast.' },
+        { id: 'lift', name: 'Lift shelf', spatial: true, len: 1400, s: 0, note: 'Shelf ramps up 200 units, carries Dom at 115% and rolls back down.' },
+        { id: 'spill', name: 'Kitchen spill', spatial: true, len: 1400, s: 0, note: 'Slippery floor: sideways speed builds up and coasts when you let go.' },
+        { id: 'mirror', name: 'Screen flip', spatial: false, len: 0, s: 0, note: 'Left and right swap for half of every 600 frames.' },
+        { id: 'tide', name: 'High tide', spatial: false, len: 960, s: 0, note: 'Every len frames the water pushes Dom back to the centre lane for 120 frames.' },
+        { id: 'timetable', name: 'Timetable', spatial: false, len: 720, s: 0, note: 'Every len frames the intruder runs express (double speed) for a third of the period.' },
+        { id: 'conveyor', name: 'Conveyor', spatial: true, len: 1400, s: 0, note: 'Belt floor at 125% speed; each new domino lands one cell ahead.' },
+        { id: 'playroom', name: 'Toy volley', spatial: false, len: 520, s: 0, note: 'Every len frames a toy dart sweeps one lane and rebounds Dom (no damage).' }
+    ];
+    const RULE_BY_ID = {}; RULE_KINDS.forEach(r => RULE_BY_ID[r.id] = r);
+    const RULE_SPATIAL = RULE_KINDS.filter(r => r.spatial).map(r => r.id);
+    /* the owner's seven songs (the CD-DA tracks on the disc, from tools/make_music.py); a stage's "music" picks one */
+    const MUSIC_TRACKS = [
+        { track: 0, name: 'Stage order (engine default)' },
+        { track: 2, name: 'T2  05DrugWorshipers (Cover)' },
+        { track: 3, name: 'T3  06ImEvilPK (Cover)' },
+        { track: 4, name: 'T4  Chainsawz' },
+        { track: 5, name: 'T5  Dreamin' },
+        { track: 6, name: 'T6  Sativa inhale' },
+        { track: 7, name: 'T7  Sativa rollercoaster' },
+        { track: 8, name: 'T8  12 - C4' }
+    ];
+    const MAX_HINTS = 4;
     M.STEP = STEP; M.MAXGAD = MAXGAD; M.MAXBR = MAXBR; M.NTILE = NTILE; M.N_RANKS = N_RANKS; M.N_RIVALS = N_RIVALS; M.MAXCAM = 64;
+    M.MAX_HINTS = MAX_HINTS; M.TRICK_VALUES = TRICK_VALUES; M.RULE_KINDS = RULE_KINDS; M.RULE_BY_ID = RULE_BY_ID; M.RULE_SPATIAL = RULE_SPATIAL;
+    M.MUSIC_TRACKS = MUSIC_TRACKS;
     M.RANKWORD = RANKWORD; M.TILE_KINDS = TILE_KINDS; M.TILE_BY_ID = TILE_BY_ID; M.TILE_NEEDS = TILE_NEEDS; M.TEXT_CHARS = TEXT_CHARS;
     M.FX_KINDS = FX_KINDS; M.FX_BY_ID = FX_BY_ID;
+    M.fxDefaults = id => { const f = FX_BY_ID[id] || FX_BY_ID.hop; return { fa: f.fa, fb: f.fb }; };
+    M.ruleDefault = (kind, loopLen) => {
+        const r = RULE_BY_ID[kind] || RULE_KINDS[0], L = loopLen || 16000;
+        let s = 0, len = r.len;
+        if (r.spatial) {
+            len = Math.min(r.len, Math.max(100, Math.floor(L * 0.45 / 100) * 100));
+            s = Math.min(Math.round(L * 0.45 / 100) * 100, Math.max(0, L - 300 - len));
+            if (s < 0) s = 0;
+        }
+        return { kind: r.id, s, len };
+    };
 
     M.clone = x => JSON.parse(JSON.stringify(x));
     M.isInt = v => typeof v === 'number' && Number.isFinite(v) && Math.floor(v) === v;
@@ -195,6 +246,7 @@
         return {
             id, title: 'NEW STAGE', sub: 'YOUR OWN COURSE',
             blurb: ['PLACE TRICKS, TILES AND OBSTACLES ON THE COURSE.', 'RUN A FULL LAP AND BUMP THE FIRST DOMINO.'],
+            story: 'BACK FROM THE BONEYARD, THE LINE RETURNS.', music: 0,
             track: 'T' + id, demo: true,
             loop: M.emptyLoop(),
             assets: { floor: 'FLR1.BIN', props: 'PRP1.BIN', tex: ['S10.BIN', 'S11.BIN', 'S12.BIN'], y256: 'S1Y.BIN', y256_x: 320, char_x: 832, char_y: 0, char_tp: 13, pal: 'PAL1.BIN' },
@@ -202,9 +254,9 @@
             scenery: [],
             supply: 100,
             tricks: [
-                { name: 'FIRST TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop' },
-                { name: 'SECOND TRICK', s: 6080, lat: 0, prop: 1, refund: 70, required: true, fx: 'hop' },
-                { name: 'EXTRA TRICK', s: 12192, lat: 0, prop: 2, refund: 70, required: false, fx: 'hop' }
+                { name: 'FIRST TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop', val: 150, fa: 300, fb: 2 },
+                { name: 'SECOND TRICK', s: 6080, lat: 0, prop: 1, refund: 70, required: true, fx: 'hop', val: 150, fa: 300, fb: 2 },
+                { name: 'EXTRA TRICK', s: 12192, lat: 0, prop: 2, refund: 70, required: false, fx: 'hop', val: 120, fa: 300, fb: 2 }
             ],
             tiles: [
                 { kind: 'recover', s: 1000, lat: 0 }, { kind: 'reset', s: 7104, lat: 60 },
@@ -217,7 +269,7 @@
         };
     };
     M.newPart = () => ({
-        loop: M.emptyLoop(), tricks: [{ name: 'FINAL TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop' }],
+        loop: M.emptyLoop(), tricks: [{ name: 'FINAL TRICK', s: 2016, lat: 0, prop: 0, refund: 70, required: true, fx: 'hop', val: 150, fa: 300, fb: 2 }],
         tiles: [{ kind: 'recover', s: 1000, lat: 0 }], intruder: { lo: 4000, hi: 5000, lat: 100 }
     });
     M.newBranch = (part, forkS, joinS, side) => {
@@ -238,7 +290,7 @@
         if (!tr) return null;
         const total = (part.tricks || []).length + (part.branches || []).reduce((a, b) => a + (b.tricks || []).length, 0);
         if (total >= MAXGAD || tr.length >= MAXGAD) return null;
-        const t = { name: M.trickName(part, required ? 'TRICK' : 'EXTRA'), s: Math.round(s), lat: Math.round(lat), prop: 0, refund: 70, required: !!required, fx: 'hop' };
+        const t = { name: M.trickName(part, required ? 'TRICK' : 'EXTRA'), s: Math.round(s), lat: Math.round(lat), prop: 0, refund: 70, required: !!required, fx: 'hop', val: 150, fa: 300, fb: 2 };
         tr.push(t); return t;
     };
     M.addTile = (part, route, kind, s, lat) => {
@@ -313,6 +365,8 @@
                 if (!M.isInt(t.s) || !M.isInt(t.lat) || !M.isInt(t.prop) || !M.isInt(t.refund) || !(t.refund >= 0 && t.refund <= 255)) fail(tg + ' needs integer s, lat, prop, refund 0..255');
                 else if (len && !(t.s >= 0 && t.s < len)) fail(tg + ' sits at s=' + t.s + ', off the ' + len + ' unit loop');
                 if (typeof t.required !== 'boolean') fail(tg + ' required must be true or false');
+                if (!TRICK_VALUES.includes(t.val)) fail(tg + '.val must be one of ' + TRICK_VALUES.join(', '));
+                for (const k of ['fa', 'fb']) if (k in t && !(M.isInt(t[k]) && t[k] >= 0 && t[k] <= 4000)) fail(tg + '.' + k + ' must be 0..4000');
                 if ('fx' in t && !FX_BY_ID[t.fx]) fail(tg + '.fx must be one of ' + FX_KINDS.map(f => f.id).join(', '));
                 totalG++; if (t.required) need++;
             });
@@ -399,10 +453,21 @@
                 } catch (e) { fail(bt + ': ' + e.message); }
             }
         });
+        if (p.rule !== undefined) {
+            const r = p.rule;
+            if (!r || typeof r !== 'object' || !RULE_BY_ID[r.kind]) fail('rule.kind must be one of ' + RULE_KINDS.map(x => x.id).join(', '));
+            else {
+                const rs = r.s === undefined ? 0 : r.s;
+                if (!M.isInt(rs) || !M.isInt(r.len)) fail('rule needs integer s and len');
+                else if (RULE_SPATIAL.indexOf(r.kind) >= 0) {
+                    if (r.len < 100 || rs < 0 || (len && rs + r.len > len)) fail('rule s/len must sit on the ' + len + ' unit main loop with len >= 100');
+                } else if (r.kind !== 'mirror' && r.len < 60) fail('rule.len is the timer period in frames and must be 60 or more');
+            }
+        }
         if (totalG > MAXGAD) fail('the part has more than 12 switches (main + branches)');
         if (totalT > NTILE) fail('the part has more than 32 floor tiles (main + branches)');
         if (need === 0) fail('at least one trick must be required to clear the stage');
-        if (hints > 1) fail('at most one hint tile a part');
+        if (hints > MAX_HINTS) fail('at most four hint tiles a part');
     };
     M.validate = stage => {
         const errors = [];
@@ -412,6 +477,10 @@
         else if (stage.track !== 'T' + stage.id) errors.push('track must be "T' + stage.id + '" to match the stage id');
         if (!M.textOk(stage.title, 28)) errors.push('title must be 1..28 allowed uppercase characters');
         if (!M.textOk(stage.sub, 40)) errors.push('sub must be 1..40 allowed uppercase characters');
+        if ('story' in stage) {
+            if (!(typeof stage.story === 'string' && stage.story.length <= 50) || ![...stage.story].every(c => TEXT_CHARS.indexOf(c) >= 0)) errors.push('story must be one line of at most 50 allowed uppercase characters');
+        }
+        if ('music' in stage && !(stage.music === 0 || (M.isInt(stage.music) && stage.music >= 2 && stage.music <= 8))) errors.push('music must be 0 (engine default) or a CD track 2..8');
         if (!(Array.isArray(stage.blurb) && stage.blurb.length === 2)) errors.push('blurb must be two lines');
         else stage.blurb.forEach((l, i) => { if (!M.textOk(l, 50)) errors.push('blurb line ' + (i + 1) + ' must be 1..50 allowed uppercase characters'); });
         const a = stage.assets || {};

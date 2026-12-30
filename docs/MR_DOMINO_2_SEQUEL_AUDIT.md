@@ -202,3 +202,37 @@ L = a week or more).
 - The original's results/name-entry, option, ranking screens (never captured from the original).
 - Sound by ear; the RG DS Plus; films played on real hardware.
 - A full human playthrough of stages 2-8 in this pass (frame samples and attract demos only).
+
+---
+
+## 7. Implementation status (29th build, 30 December 2026)
+
+All 26 items of section 4 are implemented, data-first (stage JSON -> `tools/stage_data.py` -> `src/stages.h` -> `src/main.c`):
+
+- **A (new gameplay):** A1/A2 per-stage supply, refunds 16-46 and trick values 100/120/150/200/250;
+  A3 eight stage rules (FREEZER, LIFT, SPILL, MIRROR, TIDE, TIMETABLE, CONVEYOR, PLAYROOM) with a tinted
+  lane band and a HUD rule cue; A4 twelve FX kinds, eleven in use (FX_POUR unused); A5 AIDOM never tires
+  and refunds half; A6 Bruce unlocks only for heroes 0/1; A7 TIME ATTACK and BATTLEFIELD modes (+ save
+  v5 `ta_best[8]`); A8 pause RESTART spends a continue (`RESTART X0` dim at zero); A9 AIDOM's own mesh,
+  palette and refund lines; A10 retuned rank thresholds and rival tables for all 8 stages.
+- **B (presentation parity):** B1 new font atlas (`tools/make_font.py`: bubble headings 16x20, body 16x16,
+  5x7 glyph hints, VRAM 960,0, UV clamp); B2 NOW LOADING and stage card with the live course, big stage
+  name, story line, blurb and hint; B3 HUD hidden on NOW LOADING and PAUSE, pause hint above the band;
+  B4 stages 2-8 art pass (rooms, authored props, floor tiles, painted pads, gadget pictures); B5 painted
+  trick pads; B6 title hero + `PRESS ANY BUTTON!!` layout; B7 camera rail anchors; B8 new films (opening
+  600 f, six endings 270 f, staff 1050 f); B9 per-stage music map (`BGM_TRACK`); B10 camera tuning.
+- **C (sequel identity):** C1 story thread lines on the cards; C2 AIDOM as the sixth hero with "THE
+  MACHINE - NEVER TIRES, HALF REFUNDS"; C3 BATTLEFIELD dressing and play-room stage 8 rivals
+  (TEDDY..BALL); C4 per-hero endings; C5 twelve FX kinds; C6 editor build helper `tools/editor_build.py`
+  and the new JSON fields.
+
+Found and fixed while checking the build in the emulator: the rule-zone band is drawn before the floor
+and its `draw_floor_tile()` left the GTE object matrix on the last zone cell, so when the zone passed
+the distance cull test the floor was projected with the wrong matrix and vanished (Quick Mart start,
+frames 1590-1860). `draw_world()` now resets `set_object(0, 0, 0, 0, 0)` before the floor loop.
+
+Checks: host harness `ALL OK` (694 pass); `node ds/tests/test_domino2_editor.js` 144 pass 0 fail;
+`node ds/tests/test_domino2.js` 699 pass 0 fail; PSn00bSDK build OK; pcsx_rearmed frames of splash,
+title, opening film, menu, select screens, stage card and a Quick Mart READY/GO run. Still unverified:
+RG DS Plus, sound by ear, human playthrough of stages 2-8, and emulator frames of the trick cutscene,
+results, TIME ATTACK, BATTLEFIELD and the new endings/staff film.

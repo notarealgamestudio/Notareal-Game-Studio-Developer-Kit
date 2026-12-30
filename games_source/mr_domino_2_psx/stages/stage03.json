@@ -260,398 +260,574 @@
   },
   "scenery": [
     {
-      "x": -2000,
+      "x": -2152,
       "y": 0,
-      "z": 1611,
-      "model": 5,
-      "angle": 180,
+      "z": 1609,
+      "model": 4,
+      "angle": 102,
       "variant": 0
     },
     {
-      "x": -1584,
+      "x": -1872,
       "y": 0,
-      "z": 1619,
+      "z": 1582,
       "model": 7,
       "angle": 180,
       "variant": 0
     },
     {
-      "x": -1168,
+      "x": -1552,
       "y": 0,
-      "z": 1628,
+      "z": 1704,
       "model": 6,
       "angle": 180,
       "variant": 0
     },
     {
-      "x": -910,
+      "x": -1232,
       "y": 0,
-      "z": 1643,
-      "model": 3,
-      "angle": 239,
+      "z": 1676,
+      "model": 8,
+      "angle": 180,
       "variant": 0
     },
     {
-      "x": -148,
+      "x": -912,
       "y": 0,
-      "z": 1182,
+      "z": 1648,
+      "model": 3,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": -1036,
+      "y": 0,
+      "z": 1739,
       "model": 9,
+      "angle": 233,
+      "variant": 0
+    },
+    {
+      "x": -183,
+      "y": 0,
+      "z": 1239,
+      "model": 2,
       "angle": 177,
       "variant": 0
     },
     {
-      "x": 701,
+      "x": 200,
       "y": 0,
-      "z": 1314,
-      "model": 4,
+      "z": 1231,
+      "model": 5,
+      "angle": 170,
+      "variant": 0
+    },
+    {
+      "x": 721,
+      "y": 0,
+      "z": 1558,
+      "model": 7,
       "angle": 133,
       "variant": 0
     },
     {
-      "x": 980,
+      "x": 865,
       "y": 0,
-      "z": 1623,
-      "model": 2,
-      "angle": 133,
+      "z": 1689,
+      "model": 6,
+      "angle": 147,
       "variant": 0
     },
     {
-      "x": 2108,
+      "x": 1207,
       "y": 0,
-      "z": 1283,
-      "model": 4,
+      "z": 1718,
+      "model": 3,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 2208,
+      "y": 0,
+      "z": 1218,
+      "model": 8,
       "angle": 270,
       "variant": 0
     },
     {
-      "x": 2115,
+      "x": 2178,
       "y": 0,
-      "z": 867,
-      "model": 2,
+      "z": 898,
+      "model": 3,
       "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 2151,
+      "y": 0,
+      "z": 741,
+      "model": 9,
+      "angle": 287,
       "variant": 0
     },
     {
       "x": 1847,
       "y": 0,
-      "z": 824,
-      "model": 6,
+      "z": 751,
+      "model": 5,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": -873,
+      "x": 1527,
       "y": 0,
-      "z": -1495,
-      "model": 2,
+      "z": 778,
+      "model": 7,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": 100,
+      "y": 0,
+      "z": -1498,
+      "model": 7,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 72,
+      "y": 0,
+      "z": -1818,
+      "model": 6,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": 46,
+      "y": 0,
+      "z": -2086,
+      "model": 8,
+      "angle": 276,
+      "variant": 0
+    },
+    {
+      "x": -900,
+      "y": 0,
+      "z": -1585,
+      "model": 7,
       "angle": 357,
       "variant": 0
     },
     {
-      "x": -1633,
+      "x": -1278,
       "y": 0,
-      "z": -1676,
-      "model": 5,
-      "angle": 320,
+      "z": -1579,
+      "model": 6,
+      "angle": 351,
       "variant": 0
     },
     {
-      "x": -1961,
+      "x": -1834,
       "y": 0,
-      "z": -1994,
-      "model": 7,
+      "z": -1895,
+      "model": 8,
       "angle": 317,
       "variant": 0
     },
     {
-      "x": -2210,
+      "x": -1974,
       "y": 0,
-      "z": -1997,
-      "model": 8,
-      "angle": 13,
+      "z": -2080,
+      "model": 9,
+      "angle": 1,
       "variant": 0
     },
     {
-      "x": -2149,
+      "x": -2142,
+      "y": 0,
+      "z": -2009,
+      "model": 4,
+      "angle": 1,
+      "variant": 0
+    },
+    {
+      "x": -2248,
+      "y": 0,
+      "z": -1801,
+      "model": 7,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2222,
       "y": 0,
       "z": -1480,
-      "model": 4,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": -2161,
-      "y": 0,
-      "z": -1064,
-      "model": 2,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": -1869,
-      "y": 0,
-      "z": -755,
-      "model": 7,
-      "angle": 130,
-      "variant": 0
-    },
-    {
-      "x": -1713,
-      "y": 0,
-      "z": -35,
       "model": 6,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2196,
+      "y": 0,
+      "z": -1160,
+      "model": 8,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2181,
+      "y": 0,
+      "z": -952,
+      "model": 3,
+      "angle": 102,
+      "variant": 0
+    },
+    {
+      "x": -1742,
+      "y": 0,
+      "z": -605,
+      "model": 4,
+      "angle": 112,
+      "variant": 0
+    },
+    {
+      "x": -1761,
+      "y": 0,
+      "z": -97,
+      "model": 2,
       "angle": 92,
       "variant": 0
     },
     {
-      "x": -2205,
+      "x": -2073,
       "y": 0,
-      "z": 700,
-      "model": 8,
+      "z": 609,
+      "model": 5,
       "angle": 31,
       "variant": 0
     },
     {
-      "x": -2045,
+      "x": -2121,
       "y": 0,
-      "z": 564,
+      "z": 948,
+      "model": 8,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": -2242,
+      "y": 0,
+      "z": 1268,
       "model": 3,
       "angle": 90,
       "variant": 0
     },
     {
-      "x": -2054,
+      "x": -2257,
       "y": 0,
-      "z": 980,
-      "model": 9,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": -2062,
-      "y": 0,
-      "z": 1396,
-      "model": 4,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": -3169,
-      "y": 0,
-      "z": 2264,
-      "model": 4,
-      "angle": 301,
-      "variant": 0
-    },
-    {
-      "x": -2065,
-      "y": 0,
-      "z": 2689,
+      "z": 2683,
       "model": 5,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": -1425,
+      "x": -1809,
       "y": 0,
-      "z": 2750,
+      "z": 2664,
       "model": 8,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": -785,
+      "x": -1361,
       "y": 0,
-      "z": 2812,
+      "z": 2646,
+      "model": 2,
+      "angle": 0,
+      "variant": 0
+    },
+    {
+      "x": -913,
+      "y": 0,
+      "z": 2708,
       "model": 4,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": 698,
+      "x": -150,
+      "y": 0,
+      "z": 2248,
+      "model": 5,
+      "angle": 59,
+      "variant": 0
+    },
+    {
+      "x": 86,
+      "y": 0,
+      "z": 2419,
+      "model": 4,
+      "angle": 313,
+      "variant": 0
+    },
+    {
+      "x": 890,
       "y": 0,
       "z": 2674,
-      "model": 4,
+      "model": 5,
       "angle": 0,
       "variant": 0
     },
     {
       "x": 1338,
       "y": 0,
-      "z": 2733,
-      "model": 5,
-      "angle": 0,
-      "variant": 0
-    },
-    {
-      "x": 1978,
-      "y": 0,
-      "z": 2791,
+      "z": 2653,
       "model": 8,
       "angle": 0,
       "variant": 0
     },
     {
-      "x": 2988,
+      "x": 1786,
       "y": 0,
-      "z": 2360,
-      "model": 4,
-      "angle": 50,
+      "z": 2633,
+      "model": 2,
+      "angle": 0,
       "variant": 0
     },
     {
-      "x": 3296,
+      "x": 2974,
       "y": 0,
-      "z": 1404,
+      "z": 2222,
       "model": 5,
-      "angle": 90,
+      "angle": 54,
       "variant": 0
     },
     {
-      "x": 3353,
+      "x": 3260,
       "y": 0,
-      "z": 764,
+      "z": 1532,
       "model": 8,
       "angle": 90,
       "variant": 0
     },
     {
-      "x": 2436,
+      "x": 3238,
       "y": 0,
-      "z": -268,
+      "z": 1084,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 3216,
+      "y": 0,
+      "z": 482,
       "model": 4,
-      "angle": 172,
+      "angle": 107,
       "variant": 0
     },
     {
-      "x": 1722,
+      "x": 2620,
       "y": 0,
-      "z": -352,
-      "model": 5,
-      "angle": 180,
-      "variant": 0
-    },
-    {
-      "x": 1082,
-      "y": 0,
-      "z": -254,
-      "model": 8,
-      "angle": 180,
-      "variant": 0
-    },
-    {
-      "x": 1182,
-      "y": 0,
-      "z": -667,
-      "model": 5,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": 1082,
-      "y": 0,
-      "z": -1307,
-      "model": 8,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": 1142,
-      "y": 0,
-      "z": -1947,
-      "model": 4,
-      "angle": 90,
-      "variant": 0
-    },
-    {
-      "x": 515,
-      "y": 0,
-      "z": -2966,
+      "z": -154,
       "model": 5,
       "angle": 156,
       "variant": 0
     },
     {
-      "x": -317,
+      "x": 1978,
       "y": 0,
-      "z": -3130,
+      "z": -217,
       "model": 8,
       "angle": 180,
       "variant": 0
     },
     {
-      "x": -1801,
+      "x": 1530,
       "y": 0,
-      "z": -3151,
+      "z": -199,
+      "model": 2,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1088,
+      "y": 0,
+      "z": -282,
+      "model": 4,
+      "angle": 180,
+      "variant": 0
+    },
+    {
+      "x": 1071,
+      "y": 0,
+      "z": -731,
+      "model": 2,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 1033,
+      "y": 0,
+      "z": -1627,
+      "model": 5,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 1014,
+      "y": 0,
+      "z": -2075,
+      "model": 8,
+      "angle": 90,
+      "variant": 0
+    },
+    {
+      "x": 645,
+      "y": 0,
+      "z": -2829,
+      "model": 2,
+      "angle": 142,
+      "variant": 0
+    },
+    {
+      "x": -943,
+      "y": 0,
+      "z": -2872,
+      "model": 5,
+      "angle": 233,
+      "variant": 0
+    },
+    {
+      "x": -1102,
+      "y": 0,
+      "z": -2635,
+      "model": 2,
+      "angle": 177,
+      "variant": 0
+    },
+    {
+      "x": -1863,
+      "y": 0,
+      "z": -3047,
+      "model": 5,
+      "angle": 181,
+      "variant": 0
+    },
+    {
+      "x": -2314,
+      "y": 0,
+      "z": -3020,
       "model": 8,
       "angle": 181,
       "variant": 0
     },
     {
-      "x": -2657,
+      "x": -3072,
       "y": 0,
-      "z": -3131,
-      "model": 4,
-      "angle": 201,
+      "z": -2465,
+      "model": 2,
+      "angle": 250,
       "variant": 0
     },
     {
-      "x": -3240,
+      "x": -3260,
       "y": 0,
-      "z": -2000,
+      "z": -1872,
+      "model": 4,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3244,
+      "y": 0,
+      "z": -1424,
       "model": 5,
       "angle": 270,
       "variant": 0
     },
     {
-      "x": -3306,
+      "x": -3229,
       "y": 0,
-      "z": -1361,
+      "z": -976,
       "model": 8,
       "angle": 270,
       "variant": 0
     },
     {
-      "x": -2969,
+      "x": -2826,
       "y": 0,
-      "z": -359,
-      "model": 4,
+      "z": -232,
+      "model": 2,
       "angle": 318,
       "variant": 0
     },
     {
-      "x": -2804,
+      "x": -2984,
       "y": 0,
-      "z": -257,
-      "model": 5,
-      "angle": 272,
+      "z": 69,
+      "model": 8,
+      "angle": 226,
       "variant": 0
     },
     {
-      "x": -3234,
+      "x": -3137,
       "y": 0,
-      "z": 756,
+      "z": 820,
+      "model": 2,
+      "angle": 270,
+      "variant": 0
+    },
+    {
+      "x": -3258,
+      "y": 0,
+      "z": 1268,
       "model": 4,
       "angle": 270,
       "variant": 0
     },
     {
-      "x": -3294,
+      "x": 2073,
       "y": 0,
-      "z": 1396,
+      "z": 1291,
+      "model": 6,
+      "angle": 138,
+      "variant": 0
+    },
+    {
+      "x": 1964,
+      "y": 0,
+      "z": 1077,
+      "model": 4,
+      "angle": 138,
+      "variant": 0
+    },
+    {
+      "x": 1729,
+      "y": 0,
+      "z": 1002,
       "model": 5,
-      "angle": 270,
+      "angle": 138,
+      "variant": 0
+    },
+    {
+      "x": 20,
+      "y": 0,
+      "z": -1696,
+      "model": 5,
+      "angle": 105,
       "variant": 0
     }
   ],
-  "supply": 340,
+  "supply": 126,
   "tricks": [
     {
       "name": "TOASTER POP",
       "s": 1888,
       "lat": 0,
       "prop": 10,
-      "refund": 70,
+      "refund": 28,
       "required": true,
       "fx": "hop",
       "icon": [
@@ -661,16 +837,19 @@
         4,
         151,
         35
-      ]
+      ],
+      "fa": 300,
+      "fb": 2,
+      "val": 150
     },
     {
       "name": "KETTLE WHISTLE",
       "s": 3808,
       "lat": 90,
       "prop": 11,
-      "refund": 70,
+      "refund": 32,
       "required": true,
-      "fx": "hop",
+      "fx": "burst",
       "icon": [
         8,
         30724,
@@ -678,16 +857,19 @@
         4,
         187,
         35
-      ]
+      ],
+      "fa": 260,
+      "fb": 1,
+      "val": 200
     },
     {
       "name": "PANCAKE FLIP",
       "s": 5728,
       "lat": -90,
       "prop": 12,
-      "refund": 70,
+      "refund": 36,
       "required": true,
-      "fx": "swing",
+      "fx": "flip",
       "icon": [
         8,
         30724,
@@ -695,14 +877,17 @@
         4,
         223,
         35
-      ]
+      ],
+      "fa": 320,
+      "fb": 0,
+      "val": 250
     },
     {
       "name": "PLATE STACK",
       "s": 7616,
       "lat": 70,
       "prop": 13,
-      "refund": 70,
+      "refund": 28,
       "required": true,
       "fx": "topple",
       "icon": [
@@ -712,16 +897,19 @@
         40,
         35,
         71
-      ]
+      ],
+      "fa": 900,
+      "fb": 0,
+      "val": 150
     },
     {
       "name": "KETCHUP SQUIRT",
       "s": 15264,
       "lat": 100,
       "prop": 14,
-      "refund": 70,
+      "refund": 32,
       "required": true,
-      "fx": "burst",
+      "fx": "slide",
       "icon": [
         8,
         30724,
@@ -729,14 +917,17 @@
         40,
         71,
         71
-      ]
+      ],
+      "fa": 380,
+      "fb": 2,
+      "val": 200
     },
     {
       "name": "FRIDGE DOOR",
       "s": 17184,
       "lat": 0,
       "prop": 15,
-      "refund": 70,
+      "refund": 36,
       "required": true,
       "fx": "swing",
       "icon": [
@@ -746,14 +937,17 @@
         40,
         107,
         71
-      ]
+      ],
+      "fa": 520,
+      "fb": 3,
+      "val": 250
     },
     {
       "name": "BLENDER SPIN",
       "s": 13344,
       "lat": -40,
       "prop": 16,
-      "refund": 70,
+      "refund": 28,
       "required": true,
       "fx": "spin",
       "icon": [
@@ -763,16 +957,19 @@
         40,
         143,
         71
-      ]
+      ],
+      "fa": 30,
+      "fb": 8,
+      "val": 150
     },
     {
       "name": "MOP BUCKET",
       "s": 9536,
       "lat": -70,
       "prop": 17,
-      "refund": 70,
+      "refund": 20,
       "required": false,
-      "fx": "slide",
+      "fx": "roll",
       "icon": [
         8,
         30724,
@@ -780,16 +977,19 @@
         40,
         179,
         71
-      ]
+      ],
+      "fa": 220,
+      "fb": 2,
+      "val": 120
     },
     {
       "name": "EGG CRACK",
       "s": 11456,
       "lat": 40,
       "prop": 18,
-      "refund": 70,
+      "refund": 20,
       "required": false,
-      "fx": "hop",
+      "fx": "press",
       "icon": [
         8,
         30724,
@@ -797,7 +997,10 @@
         40,
         215,
         71
-      ]
+      ],
+      "fa": 70,
+      "fb": 12,
+      "val": 120
     }
   ],
   "tiles": [
@@ -840,6 +1043,16 @@
       "s": 14304,
       "lat": 150,
       "kind": "hint"
+    },
+    {
+      "s": 6100,
+      "lat": 0,
+      "kind": "hint"
+    },
+    {
+      "s": 13800,
+      "lat": 0,
+      "kind": "hint"
     }
   ],
   "intruder": {
@@ -848,55 +1061,55 @@
     "lat": 100
   },
   "ranks": [
-    2000,
-    4000,
-    6000,
-    9000,
-    13000,
-    20000,
-    30000,
-    42000
+    600,
+    1400,
+    2900,
+    5200,
+    8100,
+    12750,
+    18550,
+    27850
   ],
   "rivals": [
     {
       "name": "COOK",
-      "score": 5000
+      "score": 5600
     },
     {
       "name": "DISH",
-      "score": 4200
+      "score": 4700
     },
     {
       "name": "MUG",
-      "score": 3600
+      "score": 4030
     },
     {
       "name": "PLATE",
-      "score": 3000
+      "score": 3360
     },
     {
       "name": "SPOON",
-      "score": 2600
+      "score": 2910
     },
     {
       "name": "TOAST",
-      "score": 2200
+      "score": 2460
     },
     {
       "name": "EGGS",
-      "score": 1800
+      "score": 2020
     },
     {
       "name": "ORDER",
-      "score": 1500
+      "score": 1680
     },
     {
       "name": "CHECK",
-      "score": 1300
+      "score": 1460
     },
     {
       "name": "TIP",
-      "score": 1100
+      "score": 1230
     }
   ],
   "camera": [
@@ -1095,5 +1308,11 @@
       "tricks": [],
       "tiles": []
     }
-  ]
+  ],
+  "story": "THE KITCHEN NEVER CLOSES. THE ORDER IS LATE.",
+  "rule": {
+    "kind": "spill",
+    "s": 11400,
+    "len": 1600
+  }
 }

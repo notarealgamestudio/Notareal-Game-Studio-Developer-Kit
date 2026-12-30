@@ -421,12 +421,14 @@ def floor_colours(tile):
     return ca, cb
 
 
-def make_floor_slots(atlas, tile, accent, kerb, bright=False):
+def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None):
     """Tileable 32x32 room patterns in the stage's own tones: four room boards (checker, planks, diamonds, bricks),
     a road checker under the lane and an accent edge strip.  Each slot has 2 x 2 squares = the original's 100-unit
     floor cells.  One 200-unit floor cell shows one slot.  The default keeps the tones mid-dark so the white hero and
     dominoes read clearly; a bright floor (the Quick Mart shop floor) keeps the palette's own clean tones with flat
-    fills and no dither, so a lit shop floor reads as clean tile, not noise."""
+    fills and no dither, so a lit shop floor reads as clean tile, not noise.  The non-bright boards carry an accent
+    tone, a light edge and a dark edge so a room reads as a lit, furnished floor instead of one flat slab, and two
+    of the four boards use the stage's second palette so more colours show on screen at once."""
     ca0, cb0 = floor_colours(tile)
     acc0 = accent.im.getpixel((0, 0)); krb = kerb.im.getpixel((0, 0))
     if bright:
@@ -436,11 +438,13 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False):
         road_a = shade(ca0, 0.92); road_b = shade(ca0, 0.86)
         edge_a = ca; edge_b = cb
     else:
-        ca = shade(ca0, 0.62); cb = shade(cb0, 0.52)
-        acc = shade(acc0, 0.62)
+        dm = dim or (0.64, 0.54)
+        ca = shade(ca0, dm[0]); cb = shade(cb0, dm[1])
+        acc = shade(acc0, max(0.72, dm[0]))
         trim = shade(ca, 0.42); mid = mix(ca, cb, 0.5)
-        road_a = shade(mix(ca, acc, 0.35), 0.58)
-        road_b = shade(road_a, 0.72)
+        road_a = shade(mix(ca, acc, 0.42), 0.86)
+        road_b = shade(road_a, 0.70)
+        edge_a = shade(mix(ca, acc, 0.55), dm[0] + 0.06); edge_b = shade(cb, dm[1] + 0.08)
     slots = []
 
     def vgrad(d, x, y, w, h, col, top, bot):
@@ -458,39 +462,42 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False):
                     for i in range(2):
                         rect(d, i * 16 + 1, j * 16 + 1, 14, 14, ca if (i + j) & 1 else cb)
                 return
-            if kind == 0:                      # checker tiles with thin trim grout and a small accent dot
+            if kind == 0:                      # checker tiles: grout, bevel, accent corner and centre dots
                 fill(im, trim)
                 for j in range(2):
                     for i in range(2):
                         col = ca if (i + j) & 1 else cb
                         x, y = i * 16 + 1, j * 16 + 1
-                        vgrad(d, x, y, 14, 14, col, 0.12, 0.10)
-                        rect(d, x, y, 14, 1, shade(col, 1.22) if not bright else shade(col, 1.10))
-                        rect(d, x, y, 1, 14, shade(col, 1.14) if not bright else shade(col, 1.05))
-                        rect(d, x, y + 13, 14, 1, shade(col, 0.72) if not bright else shade(col, 0.84))
-                        rect(d, x + 13, y, 1, 14, shade(col, 0.76) if not bright else shade(col, 0.88))
-                        rect(d, x + 6, y + 6, 2, 2, acc)
-            elif kind == 1:                    # soft planks with grain lines
+                        vgrad(d, x, y, 14, 14, col, 0.16, 0.14)
+                        rect(d, x, y, 14, 1, shade(col, 1.30)); rect(d, x, y, 1, 14, shade(col, 1.20))
+                        rect(d, x, y + 13, 14, 1, shade(col, 0.62)); rect(d, x + 13, y, 1, 14, shade(col, 0.68))
+                        rect(d, x + 2, y + 2, 2, 2, shade(acc, 1.05)); rect(d, x + 11, y + 11, 2, 2, shade(acc, 0.85))
+                        rect(d, x + 6, y + 6, 2, 2, acc); rect(d, x + 5, y + 5, 1, 1, shade(acc, 1.35))
+            elif kind == 1:                    # soft planks: two-tone boards, grain lines, nail heads and an inlay
                 fill(im, ca)
                 for k in range(4):
-                    col = ca if k & 1 else mix(ca, cb, 0.35)
+                    col = ca if k & 1 else mix(ca, cb, 0.5)
                     y = k * 8
-                    vgrad(d, 0, y, W, 7, col, 0.12, 0.10)
-                    rect(d, 0, y + 7, W, 1, trim); rect(d, 0, y, W, 1, shade(col, 1.2))
-                    rect(d, (k * 9 + 3) % 24, y + 2, 7, 1, shade(col, 0.78))
-                    rect(d, (k * 5 + 1) % 30, y + 4, 2, 2, trim)
-            elif kind == 2:                    # diamond tiles
+                    vgrad(d, 0, y, W, 7, col, 0.20, 0.16)
+                    rect(d, 0, y + 7, W, 1, trim); rect(d, 0, y, W, 1, shade(col, 1.30))
+                    rect(d, (k * 9 + 3) % 20, y + 2, 9, 1, shade(col, 0.70))
+                    rect(d, (k * 5 + 7) % 24, y + 4, 5, 1, shade(col, 1.18))
+                    rect(d, (k * 11 + 2) % 28, y + 3, 2, 2, acc)
+                    rect(d, (k * 13 + 20) % 28, y + 5, 2, 2, trim)
+            elif kind == 2:                    # diamond tiles: double outline, corner diamonds, accent centre
                 fill(im, cb)
                 for j in range(2):
                     for i in range(2):
-                        col = ca if (i + j) & 1 else mix(ca, cb, 0.45)
+                        col = ca if (i + j) & 1 else mix(ca, cb, 0.55)
                         x, y = i * 16, j * 16
-                        vgrad(d, x, y, 16, 16, col, 0.10, 0.08)
+                        vgrad(d, x, y, 16, 16, col, 0.18, 0.14)
                         cx, cy = x + 8, y + 8
-                        d.polygon([(cx, cy - 6), (cx + 6, cy), (cx, cy + 6), (cx - 6, cy)], outline=trim)
-                        rect(d, cx - 2, cy - 2, 4, 4, acc)
-                        rect(d, cx - 1, cy - 1, 2, 2, shade(acc, 1.25))
-            else:                              # bricks with light mortar
+                        d.polygon([(cx, cy - 7), (cx + 7, cy), (cx, cy + 7), (cx - 7, cy)], outline=shade(col, 1.35))
+                        d.polygon([(cx, cy - 5), (cx + 5, cy), (cx, cy + 5), (cx - 5, cy)], outline=trim)
+                        rect(d, cx - 2, cy - 2, 4, 4, acc); rect(d, cx - 1, cy - 1, 2, 2, shade(acc, 1.3))
+                        rect(d, x + 1, y + 1, 2, 2, acc); rect(d, x + 13, y + 1, 2, 2, acc)
+                        rect(d, x + 1, y + 13, 2, 2, acc); rect(d, x + 13, y + 13, 2, 2, acc)
+            else:                              # bricks: light mortar, a few accent bricks and bevels
                 fill(im, trim)
                 for r in range(4):
                     off = 8 if r & 1 else 0
@@ -498,11 +505,14 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False):
                         x = cix * 16 + off + 1; y = 1 + r * 8
                         if x + 14 > W + 1:
                             continue
-                        col = ca if (r + cix) & 1 else mix(ca, cb, 0.4)
+                        if (r * 3 + cix) % 6 == 2:
+                            col = acc
+                        else:
+                            col = ca if (r + cix) & 1 else mix(ca, cb, 0.45)
                         x0 = max(0, x); ww = min(14, W - x0)
-                        vgrad(d, x0, y, ww, 6, col, 0.12, 0.10)
-                        rect(d, x0, y, ww, 1, shade(col, 1.2)); rect(d, x0, y + 5, ww, 1, shade(col, 0.75))
-        slots.append(atlas.add(32, 32, 0, paint))
+                        vgrad(d, x0, y, ww, 6, col, 0.18, 0.14)
+                        rect(d, x0, y, ww, 1, shade(col, 1.32)); rect(d, x0, y + 5, ww, 1, shade(col, 0.68))
+        slots.append(atlas.add(32, 32, 0 if (bright or kind < 2) else 1, paint))
 
     for kind in range(4):
         add_room(kind)
@@ -515,17 +525,22 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False):
                 for i in range(2):
                     rect(d, i * 16 + 1, j * 16 + 1, 14, 14, road_a if (i + j) & 1 else road_b)
             return
-        fill(im, shade(road_b, 0.72))
+        fill(im, shade(road_b, 0.58))
         for j in range(2):
             for i in range(2):
                 col = road_a if (i + j) & 1 else road_b
                 x, y = i * 16 + 1, j * 16 + 1
-                vgrad(d, x, y, 14, 14, col, 0.14, 0.12)
-                rect(d, x, y, 14, 1, shade(col, 1.32) if not bright else shade(col, 1.08))
-                rect(d, x, y, 1, 14, shade(col, 1.24) if not bright else shade(col, 1.04))
-                rect(d, x, y + 13, 14, 1, shade(col, 0.62) if not bright else shade(col, 0.84))
-                rect(d, x + 13, y, 1, 14, shade(col, 0.66) if not bright else shade(col, 0.88))
-                rect(d, x + 6, y + 6, 2, 2, shade(acc, 1.15) if not bright else acc)
+                vgrad(d, x, y, 14, 14, col, 0.18, 0.14)
+                rect(d, x, y, 14, 1, shade(col, 1.36) if not bright else shade(col, 1.08))
+                rect(d, x, y, 1, 14, shade(col, 1.26) if not bright else shade(col, 1.04))
+                rect(d, x, y + 13, 14, 1, shade(col, 0.56) if not bright else shade(col, 0.84))
+                rect(d, x + 13, y, 1, 14, shade(col, 0.60) if not bright else shade(col, 0.88))
+                if bright:
+                    rect(d, x + 6, y + 6, 2, 2, acc)
+                else:
+                    d.polygon([(x + 7, y + 3), (x + 11, y + 7), (x + 7, y + 11), (x + 3, y + 7)], fill=shade(acc, 0.95))
+                    rect(d, x + 6, y + 6, 2, 2, shade(acc, 1.45))
+                    rect(d, x + 1, y + 1, 2, 2, shade(col, 1.5)); rect(d, x + 11, y + 11, 2, 2, shade(col, 0.5))
     road_slot = atlas.add(32, 32, 0, road)
 
     def edge(im):
@@ -536,25 +551,37 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False):
                 for i in range(2):
                     rect(d, i * 16 + 1, j * 16 + 1, 14, 14, edge_a if (i + j) & 1 else edge_b)
             return
-        fill(im, shade(acc, 0.55))
-        for k in range(4):
-            for yy in range(k * 8, k * 8 + 8):
-                for xx in range(W):
-                    base = acc if (k & 1) else shade(acc, 0.76)
-                    im.putpixel((xx, yy), base if ((xx + yy) & 1) else shade(base, 0.84))
-            rect(d, 0, k * 8, W, 1, shade(acc, 1.25))
-            rect(d, 0, k * 8 + 7, W, 1, shade(acc, 0.55))
+        if bright:
+            fill(im, shade(acc, 0.55))
+            for k in range(4):
+                for yy in range(k * 8, k * 8 + 8):
+                    for xx in range(W):
+                        base = acc if (k & 1) else shade(acc, 0.76)
+                        im.putpixel((xx, yy), base if ((xx + yy) & 1) else shade(base, 0.84))
+                rect(d, 0, k * 8, W, 1, shade(acc, 1.25))
+                rect(d, 0, k * 8 + 7, W, 1, shade(acc, 0.55))
+        else:                              # a chevron border strip in the accent, its dark tone and the light trim
+            fill(im, shade(acc, 0.62))
+            for k in range(4):
+                y = 0 if k % 2 == 0 else 16
+                for xx in range(0, W, 8):
+                    d.polygon([(xx, y + 14), (xx + 8, y + 14), (xx + 16, y + 2), (xx + 8, y + 2)], fill=acc if k % 2 == 0 else shade(acc, 1.22))
+                    rect(d, xx, y + 14, 8, 2, shade(acc, 0.45))
+            rect(d, 0, 15, W, 2, shade(acc, 0.5)); rect(d, 0, 0, W, 1, shade(acc, 1.4))
+            for xx in range(0, W, 8):
+                rect(d, xx + 3, (xx // 8 * 3) % 28 + 1, 2, 2, edge_a); rect(d, xx + 5, 28 - (xx // 8 * 5) % 26, 2, 2, edge_b)
     edge_slot = atlas.add(32, 32, 0, edge)
     return slots, road_slot, edge_slot
 
 
-def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4, bright=False):
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4, bright=False, dim=None):
     """A continuous floor under the whole course, built as textured room boards with low kerb walls round the
     edge.  The plane is split into a 2..4 x 2..4 grid of rooms, each with one of four tileable patterns, a
-    darker border strip between rooms, an accent edge strip beside the lane and a lighter two-tone road tile
-    under the lane.  Every cell is one textured quad, so there is no warping inside a cell."""
+    different border board between rooms (raised 24 units as a low step on the dark stages), an accent edge strip
+    beside the lane and a patterned road tile under the lane.  Every cell is one textured quad, so there is no
+    warping inside a cell."""
     ca, cb = floor_colours(tile)
-    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb, bright)
+    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb, bright, dim)
     pts_all = []
     for lp in loops or []:
         pts_all += lp["pts"]
@@ -569,21 +596,37 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
     nrz = max(2, min(4, int(round((z1 - z0) / 3400.0))))
     seed = ((x0 // 200) * 3 + (z0 // 200) * 5) & 3
 
-    def cell_slot(ix, iz):
+    def cell_info(ix, iz):
         X = x0 + ix * cell; Z = z0 + iz * cell; ccx = X + cell // 2; ccz = Z + cell // 2
+        d2 = 10 ** 12
         if pts_all:
             d2 = min((px - ccx) ** 2 + (pz - ccz) ** 2 for (px, pz) in pts_all)
             if d2 <= 330 * 330:
-                return road_slot
+                return road_slot, 0
             if d2 <= 430 * 430:
-                return edge_slot
+                return edge_slot, 0
         zx = min(nrx - 1, (ix * nrx) // nx); zz = min(nrz - 1, (iz * nrz) // nz)
         bx0 = (zx * nx) // nrx; bx1 = ((zx + 1) * nx) // nrx
         bz0 = (zz * nz) // nrz; bz1 = ((zz + 1) * nz) // nrz
-        if ix == bx0 or ix == bx1 - 1 or iz == bz0 or iz == bz1 - 1:
-            return rooms[3] if ((zx + zz) & 1) else rooms[1]
-        return rooms[(zx * 3 + zz * 5 + seed) & 3]
+        border = ix == bx0 or ix == bx1 - 1 or iz == bz0 or iz == bz1 - 1
+        if border:
+            sl = rooms[3] if ((zx + zz) & 1) else rooms[1]
+        else:
+            sl = rooms[(zx * 3 + zz * 5 + seed) & 3]
+        # the border board is a low raised step (24 units) on the dark stages, away from the lane, the rugs and
+        # the prop shadows (within 560 units of the course every cell stays flat)
+        step = 24 if (not bright and border and d2 > 560 * 560) else 0
+        return sl, step
 
+    def cell_h(ix, iz):
+        if ix < 0 or iz < 0 or ix >= nx or iz >= nz:
+            return 0
+        return cell_info(ix, iz)[1]
+
+    def cell_slot(ix, iz):
+        return cell_info(ix, iz)[0]
+
+    step_slot = rooms[1]
     models = []
     for bz in range(0, nz, chunk):
         for bx in range(0, nx, chunk):
@@ -591,11 +634,20 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
             for iz in range(bz, min(bz + chunk, nz)):
                 for ix in range(bx, min(bx + chunk, nx)):
                     X = x0 + ix * cell; Z = z0 + iz * cell
-                    sl = cell_slot(ix, iz)
+                    sl, h = cell_info(ix, iz)
                     # two textured triangles, not one FT4: the PSX GPU turns a 4-point textured polygon into a
                     # parallelogram, which leaves a dark triangular gap on big perspective floor cells
-                    m.tri([(X, 0, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell)], sl, [(0, 0), (1, 0), (1, 1)])
-                    m.tri([(X, 0, Z), (X + cell, 0, Z + cell), (X, 0, Z + cell)], sl, [(0, 0), (1, 1), (0, 1)])
+                    m.tri([(X, h, Z), (X + cell, h, Z), (X + cell, h, Z + cell)], sl, [(0, 0), (1, 0), (1, 1)])
+                    m.tri([(X, h, Z), (X + cell, h, Z + cell), (X, h, Z + cell)], sl, [(0, 0), (1, 1), (0, 1)])
+                    if h:                       # textured side face where a raised border board meets a lower cell
+                        if cell_h(ix + 1, iz) < h:
+                            m.face([(X + cell, h, Z), (X + cell, 0, Z), (X + cell, 0, Z + cell), (X + cell, h, Z + cell)], step_slot, (0, 0, 1, 0.5))
+                        if cell_h(ix - 1, iz) < h:
+                            m.face([(X, h, Z + cell), (X, 0, Z + cell), (X, 0, Z), (X, h, Z)], step_slot, (0, 0, 1, 0.5))
+                        if cell_h(ix, iz + 1) < h:
+                            m.face([(X + cell, h, Z + cell), (X + cell, 0, Z + cell), (X, 0, Z + cell), (X, h, Z + cell)], step_slot, (0, 0, 1, 0.5))
+                        if cell_h(ix, iz - 1) < h:
+                            m.face([(X, h, Z), (X, 0, Z), (X + cell, 0, Z), (X + cell, h, Z)], step_slot, (0, 0, 1, 0.5))
             models.append(m)
     # kerb walls: 400-unit tiled faces, 140 high, 50 thick
     h = 140; th = 50; seg = 400
@@ -617,8 +669,9 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
     return models, (x0, z0, x1, z1)
 
 
-def build_rugs(atlas, loops, doc, tile, accent):
-    """Carpet/rug boards under every trick pad so each gadget sits in its own marked room corner."""
+def build_rugs(atlas, loops, doc, tile, accent, runner=True):
+    """Carpet/rug boards under every trick pad so each gadget sits in its own marked room corner, plus a woven
+    lane runner board along the course (two shades on two palettes) so the lane reads as a dressed floor."""
     ca, cb = floor_colours(tile); acc = accent.im.getpixel((0, 0)); dark = shade(ca, 0.62); trim = shade(ca, 0.78)
 
     def rug(im):
@@ -652,8 +705,41 @@ def build_rugs(atlas, loops, doc, tile, accent):
             a = pts[i]; b = pts[(i + 1) % n]; dx = b[0] - a[0]; dz = b[1] - a[1]; L = math.hypot(dx, dz) or 1.0
             lat = t.get("lat", 0)
             cx = a[0] + dz / L * lat; cz = a[1] - dx / L * lat
-            quad(cx, cz, 150, rs, 3)
-            quad(cx, cz, 165, dark, 2)
+            quad(cx, cz, 150, rs, 7)
+            quad(cx, cz, 165, dark, 6)
+    if runner:
+        def run_paint(c_field, c_edge, c_acc):
+            def paint(im):
+                d = ImageDraw.Draw(im); W, H = im.size
+                fill(im, c_edge)
+                rect(d, 2, 2, W - 4, H - 4, c_field)
+                rect(d, 2, 2, W - 4, 1, shade(c_field, 1.28)); rect(d, 2, 2, 1, H - 4, shade(c_field, 1.2))
+                rect(d, 2, H - 3, W - 4, 1, shade(c_field, 0.62)); rect(d, W - 3, 2, 1, H - 4, shade(c_field, 0.7))
+                for yy in range(6, H - 6, 4):
+                    for xx in range(5 + ((yy // 4) & 1) * 4, W - 5, 8):
+                        rect(d, xx, yy, 2, 2, c_acc)
+                d.polygon([(W // 2, 5), (W - 5, H // 2), (W // 2, H - 5), (5, H // 2)], outline=shade(c_edge, 0.55))
+                rect(d, W // 2 - 2, H // 2 - 2, 4, 4, c_acc)
+            return paint
+        fld_a = shade(mix(ca, acc, 0.66), 0.68); fld_b = shade(mix(cb, acc, 0.66), 0.64)
+        run_a = atlas.add(32, 32, 0, run_paint(fld_a, shade(acc, 0.5), shade(acc, 1.12)))
+        run_b = atlas.add(32, 32, 2, run_paint(fld_b, shade(cb, 0.5), acc))
+        for lp in loops:
+            for pts, yy in [(lp["pts"], lp["y"])] + [(b["pts"], b["y"]) for b in lp["br"]]:
+                n = len(pts); m = None; cnt = 0
+                for i in range(0, n - 4, 4):
+                    j = i + 4
+                    (ax, az), (bx, bz) = pts[i], pts[j]
+                    ya = (yy[i] if yy else 0) + 2; yb = (yy[j] if yy else 0) + 2
+                    dx, dz = bx - ax, bz - az
+                    L = math.hypot(dx, dz) or 1.0
+                    lx, lz = dz / L, -dx / L
+                    slot = run_a if ((i // 8) & 1) == 0 else run_b
+                    if m is None or cnt >= 16:
+                        m = Model(); models.append(m); cnt = 0
+                    m.face([(ax + lx * 300, ya, az + lz * 300), (bx + lx * 300, yb, bz + lz * 300),
+                            (bx - lx * 300, yb, bz - lz * 300), (ax - lx * 300, ya, az - lz * 300)], slot)
+                    cnt += 1
     return models
 
 
@@ -1185,6 +1271,7 @@ def theme_toystore(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.80, 0.66),
         "scenery": ["shelf", "shelf2", "blocks", "teddy", "ball", "robot", "toybox", "sign"],
         "gad": {"JACK IN THE BOX": "g_jack", "WIND-UP ROBOTS": "g_robots", "TRAIN SET": "g_train",
                 "BLOCK TOWER": "g_tower", "ROCKING HORSE": "g_horse", "TEDDY TOSS": "g_teddy",
@@ -1309,6 +1396,7 @@ def theme_diner(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.74, 0.60),
         "scenery": ["counter", "shelf", "shelf2", "stove", "fridge", "ketchup", "chefbox", "sign"],
         "gad": {"TOASTER POP": "g_toaster", "KETTLE WHISTLE": "g_kettle", "PANCAKE FLIP": "g_pancake",
                 "PLATE STACK": "g_plates", "KETCHUP SQUIRT": "g_ketchup", "FRIDGE DOOR": "g_fridge",
@@ -1448,6 +1536,7 @@ def theme_arcade(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.62, 0.52),
         "scenery": ["cabinet", "cabinet2", "cabinet3", "sign", "token", "dance", "claw"],
         "gad": {"PINBALL FLIPPER": "g_flipper", "CLAW MACHINE": "g_claw", "DANCE PAD": "g_dance",
                 "AIR HOCKEY": "g_hockey", "BOWLING ALLEY": "g_bowl", "WHACK-A-MOLE": "g_mole",
@@ -1606,6 +1695,7 @@ def theme_beach(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.84, 0.72),
         "scenery": ["hut", "umbrella", "ball", "surfboard", "icecream", "gull", "post", "sign"],
         "gad": {"SANDCASTLE WAVE": "g_sandcastle", "BEACH BALL": "g_ball", "ICE CREAM CART": "g_icecream",
                 "SURFBOARD SLIDE": "g_surf", "DECK CHAIR FOLD": "g_deck", "PIER CRANE": "g_crane",
@@ -1766,6 +1856,7 @@ def theme_train(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.74, 0.62),
         "scenery": ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"],
         "gad": {"TURNSTILE SPIN": "g_turnstile", "DEPARTURE BOARD": "g_board", "TICKET PUNCH": "g_punch",
                 "LUGGAGE CART": "g_cart", "SIGNAL ARM": "g_arm", "PLATFORM CLOCK": "g_clock",
@@ -1958,6 +2049,7 @@ def theme_factory(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
+        "floor_dim": (0.60, 0.50),
         "scenery": ["press", "conveyor", "crate", "barrel", "sign", "pipes", "domhuge", "gantry"],
         "gad": {"CONVEYOR BELT": "g_belt", "SORTING ARM": "g_arm", "PAINT SPRAY": "g_spray", "PACKING CRATE": "g_crate",
                 "STACKER": "g_lift", "KILN DOOR": "g_kiln", "STEAM VENT": "g_vent", "STAMPING PRESS": "g_press",
@@ -1968,201 +2060,242 @@ def theme_factory(k):
 
 
 # ---------------------------------------------------------------- Stage 8: BATTLEFIELD (the hidden bonus stage)
-# A bushveld war base in the spirit of the owner's "Battle for Rhodesia" game: tall grass and red-earth tracks under
-# foot, a firebase of sandbags, a watchtower, army tents, a convoy truck, a gold mine headframe, thatched village
-# huts and a radio mast round the loop.
+# A toy-soldier battlefield in a giant play room, so the stage belongs to the same giant-everyday-objects world as
+# the other stages: a wooden play-room floor with a green play mat, a cushion fort, a tower of books, a blanket
+# tent, a toy truck, a jar of marbles, a pillow pile, toy soldiers, a block stack and a TV aerial.
 PALS_BF = [
-    [C(24,22,18),C(250,246,230),C(196,172,104),C(150,92,58),C(104,120,58),C(132,148,68),C(64,84,44),C(64,40,24),
-     C(226,204,140),C(196,64,44),C(70,74,76),C(250,200,48),C(180,132,28),C(212,196,150),C(160,140,100),C(120,124,124)],
-    [C(24,22,18),C(250,246,230),C(150,92,58),C(212,196,150),C(160,140,100),C(196,172,104),C(104,120,58),C(132,148,68),
-     C(64,84,44),C(226,204,140),C(132,88,48),C(120,124,124),C(70,74,76),C(250,200,48),C(196,64,44),C(250,246,230)],
-    [C(24,22,18),C(250,246,230),C(250,200,48),C(196,64,44),C(104,120,58),C(132,148,68),C(196,172,104),C(150,92,58),
-     C(226,204,140),C(212,196,150),C(160,140,100),C(120,124,124),C(70,74,76),C(132,88,48),C(64,40,24),C(180,132,28)],
-    [C(24,22,18),C(250,246,230),C(150,92,58),C(104,62,38),C(196,172,104),C(104,120,58),C(132,148,68),C(64,84,44),
-     C(226,204,140),C(228,230,236),C(60,64,60),C(120,124,124),C(250,200,48),C(212,196,150),C(160,140,100),C(196,64,44)],
+    [C(24,18,14),C(250,246,236),C(160,112,70),C(112,74,44),C(88,150,96),C(132,186,120),C(52,96,62),C(58,38,26),
+     C(238,208,140),C(206,62,52),C(52,104,180),C(252,206,66),C(186,138,36),C(224,208,176),C(176,152,118),C(144,148,160)],
+    [C(24,18,14),C(250,246,236),C(112,74,44),C(224,208,176),C(176,152,118),C(160,112,70),C(88,150,96),C(132,186,120),
+     C(52,96,62),C(238,208,140),C(112,72,40),C(144,148,160),C(58,38,26),C(252,206,66),C(206,62,52),C(250,246,236)],
+    [C(24,18,14),C(250,246,236),C(252,206,66),C(206,62,52),C(88,150,96),C(132,186,120),C(160,112,70),C(112,74,44),
+     C(238,208,140),C(224,208,176),C(176,152,118),C(144,148,160),C(58,38,26),C(112,72,40),C(52,96,62),C(186,138,36)],
+    [C(24,18,14),C(250,246,236),C(112,74,44),C(70,46,28),C(160,112,70),C(88,150,96),C(132,186,120),C(52,96,62),
+     C(238,208,140),C(232,234,240),C(56,60,64),C(144,148,160),C(252,206,66),C(224,208,176),C(176,152,118),C(206,62,52)],
 ]
 
 
 def theme_battlefield(k):
     a = k.a
-    earth = C(150, 92, 58); dearth = C(104, 62, 38); khaki = C(196, 172, 104); sand = C(226, 204, 140)
-    olive = C(104, 120, 58); grass = C(132, 148, 68); dgreen = C(64, 84, 44)
-    canvas = C(212, 196, 150); dcanvas = C(160, 140, 100); wood = C(132, 88, 48); dwood = C(64, 40, 24)
-    steel = C(120, 124, 124); dsteel = C(70, 74, 76); gold = C(250, 200, 48); dgold = C(180, 132, 28)
-    red = C(196, 64, 44); ink = C(24, 22, 18); white = C(250, 246, 230)
+    wood = C(160, 112, 70); dwood = C(112, 74, 44); ddwood = C(58, 38, 26)
+    mat = C(88, 150, 96); dmat = C(52, 96, 62); lmat = C(132, 186, 120)
+    cream = C(238, 208, 140); cloth = C(224, 208, 176); dcloth = C(176, 152, 118)
+    red = C(206, 62, 52); blue = C(52, 104, 180); yel = C(252, 206, 66); dgold = C(186, 138, 36)
+    steel = C(144, 148, 160); dsteel = C(58, 38, 26); ink = C(24, 18, 14); white = C(250, 246, 236)
 
-    def grass_tile(im):
-        d = ImageDraw.Draw(im); fill(im, grass)
+    def mat_tile(im):                       # green play mat with a stitched grid and cream dots
+        d = ImageDraw.Draw(im); fill(im, mat)
         for i in range(0, 32, 8):
-            rect(d, i + 1, 0, 3, 32, khaki)
-            rect(d, i + 5, 0, 2, 32, olive)
-        for i in range(0, 32, 5):
-            rect(d, i, 6 + (i * 7) % 10, 1, 9, dgreen)
-            rect(d, i + 2, 14 + (i * 5) % 8, 1, 7, khaki)
-    tile = a.add(32, 32, 0, grass_tile)
+            rect(d, i, 0, 2, 32, dmat)
+            rect(d, i + 4, 0, 2, 32, lmat)
+        for j in range(0, 32, 8):
+            rect(d, 0, j, 32, 1, dmat)
+        for i in range(2, 32, 8):
+            for j in range(2, 32, 8):
+                rect(d, i, j, 2, 2, cream)
+    tile = a.add(32, 32, 0, mat_tile)
 
-    def road_tile(im):
-        d = ImageDraw.Draw(im); fill(im, earth)
-        rect(d, 0, 4, 32, 3, dearth); rect(d, 0, 24, 32, 3, dearth)
-        for i in range(0, 32, 7):
-            rect(d, i + 2, 12, 3, 2, sand); rect(d, i + 2, 19, 2, 2, sand)
-    accent = a.add(32, 32, 0, road_tile)
-    kerb = a.add(32, 32, 0, pstripes(sand, dcanvas, 4, True)); kerb_top = k.solid(0, dgreen)
+    def board_tile(im):                     # wooden play-room floorboards
+        d = ImageDraw.Draw(im); fill(im, dwood)
+        for j in range(0, 32, 8):
+            rect(d, 0, j, 32, 6, wood if (j // 8) & 1 else dwood)
+            rect(d, 0, j + 1, 32, 1, cream)
+            rect(d, 0, j + 6, 32, 2, ddwood)
+            rect(d, (j * 5 + 3) % 26, j + 3, 5, 1, ddwood)
+        for j in range(0, 32, 16):
+            rect(d, 12, j + 2, 2, 2, steel)
+    accent = a.add(32, 32, 0, board_tile)
+    kerb = a.add(32, 32, 0, pstripes(mat, cream, 4, True)); kerb_top = k.solid(0, dwood)
 
-    # FIREBASE SANDBAGS
-    m = k.model("sandbag")
-    m_box(m, -130, 130, -40, 40, 0, 44, k.solid(1, khaki), k.solid(1, sand))
-    m_box(m, -120, -10, -34, 34, 44, 86, k.solid(1, khaki), k.solid(1, sand))
-    m_box(m, 10, 120, -34, 34, 44, 86, k.solid(1, khaki), k.solid(1, sand))
-    m_box(m, -52, 52, -34, 34, 86, 126, k.solid(1, canvas), k.solid(1, sand))
+    def cloth_slot(pal, c1, c2, c3, w=64, h=64, stepx=12, stepy=12):
+        def paint(im):
+            d = ImageDraw.Draw(im); fill(im, c1)
+            for i in range(0, w, stepx):
+                rect(d, i, 0, stepx // 2, h, c2)
+            for j in range(0, h, stepy):
+                rect(d, 0, j, w, stepy // 2, c3)
+            for i in range(0, w, stepx * 2):
+                for j in range(0, h, stepy * 2):
+                    rect(d, i + stepx // 2, j + stepy // 2, 3, 3, c1)
+        return k.slot(w, h, pal, paint)
 
-    # WATCHTOWER
-    m = k.model("watchtower")
-    for (px, pz) in ((-110, -100), (110, -100), (-110, 100), (110, 100)):
-        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 0, 300, k.solid(1, wood), k.solid(1, dcanvas))
-    for yy in (90, 200):
-        m_box(m, -110, 110, -100, -88, yy, yy + 14, k.solid(1, dwood), k.solid(1, wood))
-        m_box(m, -110, 110, 88, 100, yy, yy + 14, k.solid(1, dwood), k.solid(1, wood))
-    m_box(m, -140, 140, -130, 130, 300, 326, k.solid(1, dwood), k.solid(1, wood))
-    m_box(m, -100, 100, -90, 90, 326, 440, k.solid(1, khaki), k.solid(1, dgreen),
-          k.label(64, 64, 1, khaki, ink, ["POST", "3"], red, 2))
-    m_box(m, -130, 130, -120, 120, 440, 478, k.solid(1, earth), k.solid(1, red))
-    m_cyl(m, 0, 0, 22, 478, 500, k.solid(1, dsteel), k.solid(1, gold), 6)
+    def cushion_model(m, w, d, h, pal, rgb, pattern):
+        m_box(m, -w // 2, w // 2, -d // 2, d // 2, 0, h, k.solid(pal, shade(rgb, 0.78)), k.solid(pal, shade(rgb, 1.12)),
+              pattern, pattern)
+        for bx in (-w // 4, w // 4):
+            m_box(m, bx - 5, bx + 5, -d // 2 - 3, -d // 2, h // 2 - 5, h // 2 + 5, k.solid(pal, yel), k.solid(pal, yel))
 
-    # ARMY TENT
-    def tent_model(m, front=None):
-        sc = k.solid(1, canvas); sd = k.solid(1, dcanvas)
-        m_box(m, -115, 115, -95, 95, 0, 95, sc, None, front or k.label(64, 32, 1, canvas, ink, "TENT", dcanvas, 1), sd)
+    # CUSHION FORT (scenery)
+    cp_r = cloth_slot(1, red, shade(red, 0.7), cream, 64, 64, 12, 12)
+    cp_b = cloth_slot(1, blue, shade(blue, 0.7), cloth, 64, 64, 12, 12)
+    cp_y = cloth_slot(1, yel, shade(yel, 0.72), red, 64, 64, 12, 12)
+    m = k.model("cushion")
+    cushion_model(m, 260, 80, 46, 1, red, cp_r)
+    m_box(m, -120, -10, -34, 34, 46, 92, k.solid(1, shade(blue, 0.78)), k.solid(1, blue), cp_b, cp_b)
+    m_box(m, 10, 120, -34, 34, 46, 92, k.solid(1, shade(blue, 0.78)), k.solid(1, blue), cp_b, cp_b)
+    m_box(m, -56, 56, -34, 34, 92, 140, k.solid(1, shade(yel, 0.78)), k.solid(1, yel), cp_y, cp_y)
+
+    # BOOK TOWER (scenery): a leaning stack of giant books
+    m = k.model("booktower")
+    for i, (col, ttl) in enumerate(((red, "TOYS"), (blue, "ABC"), (yel, "PLAY"), (mat, "BEDTIME"), (cloth, "DREAMS"))):
+        w = 270 - i * 14; h = 54; dd = 190 - i * 8
+        s = k.label(96, 32, 1, col, white if col != yel else ink, ttl)
+        ox = (-1 if i % 2 else 1) * (8 + i * 6)
+        m_box(m, ox - w // 2, ox + w // 2, -dd // 2, dd // 2, i * h, (i + 1) * h, k.solid(1, shade(col, 0.78)),
+              k.solid(1, cream), s, s)
+
+    # BLANKET TENT / BLANKET CAMP (scenery and gadget)
+    bl = cloth_slot(1, red, cream, blue, 64, 64, 10, 10)
+    bl2 = cloth_slot(2, blue, cream, red, 64, 64, 10, 10)
+
+    def blanket_tent(m, front=None, sc=None, sd=None):
+        sc = sc or bl; sd = sd or k.solid(1, shade(blue, 0.7))
+        m_box(m, -115, 115, -95, 95, 0, 95, sc, None, front or k.label(64, 32, 1, cream, ink, "FORT", red, 1), sd)
         m.face([(-115, 95, -95), (0, 165, -95), (0, 165, 95), (-115, 95, 95)], sd)
         m.face([(0, 165, -95), (115, 95, -95), (115, 95, 95), (0, 165, 95)], sc)
         m.tri([(-115, 95, -95), (115, 95, -95), (0, 165, -95)], sd, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
         m.tri([(115, 95, 95), (-115, 95, 95), (0, 165, 95)], sd, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
-    m = k.model("tent"); tent_model(m)
+    m = k.model("blanket"); blanket_tent(m)
 
-    # CONVOY TRUCK
-    def truck_model(m):
-        wheel = k.solid(1, ink)
-        m_box(m, -190, 190, -80, 80, 36, 70, k.solid(1, dsteel), k.solid(1, dsteel))
+    # TOY TRUCK (scenery and gadget): a chunky wooden toy truck, bright paint and big wheels
+    def toy_truck(m, label="TOY", pal=1):
+        wheel = k.solid(pal, ddwood); hub = k.solid(pal, cream)
+        m_box(m, -190, 190, -80, 80, 36, 72, k.solid(pal, ddwood), k.solid(pal, dwood))
         for (px, pz) in ((-120, -84), (-120, 84), (110, -84), (110, 84)):
-            m_cyl(m, px, pz, 34, 0, 40, wheel, k.solid(1, dsteel), 6)
-        m_box(m, -190, -70, -76, 76, 70, 160, k.solid(1, olive), k.solid(1, khaki),
-              k.label(64, 32, 1, olive, white, "CONVOY", khaki, 1), None)
-        m_box(m, -64, 190, -80, 80, 70, 128, k.solid(1, khaki), k.solid(1, sand),
-              k.label(64, 32, 1, khaki, ink, "LOAD", None, 1), None)
-        m_box(m, -60, 184, -72, 72, 128, 200, k.solid(1, canvas), k.solid(1, dcanvas))
-        m_box(m, -192, -184, -60, 60, 92, 114, k.solid(1, gold), k.solid(1, gold))
-    m = k.model("truck"); truck_model(m)
+            m_cyl(m, px, pz, 36, 0, 42, wheel, hub, 8)
+        m_box(m, -190, -70, -76, 76, 72, 164, k.solid(pal, red), k.solid(pal, shade(red, 1.18)),
+              k.label(64, 32, pal, red, white, label, cream, 1), None)
+        m_box(m, -64, 190, -78, 78, 72, 130, k.solid(pal, yel), k.solid(pal, shade(yel, 1.15)),
+              k.label(64, 32, pal, yel, ink, "DUMP", blue, 1), None)
+        for (wx0, wx1) in ((-56, -8), (2, 50), (60, 108), (118, 166)):
+            m_box(m, wx0, wx1, -72, 72, 130, 148, k.solid(pal, blue), k.solid(pal, blue))
+        m_box(m, -192, -184, -64, 64, 96, 118, k.solid(pal, white), k.solid(pal, white))
+    m = k.model("truck"); toy_truck(m)
 
-    # GOLD MINE HEADFRAME
-    m = k.model("goldmine")
-    m_box(m, -170, 170, -120, 120, 0, 26, k.solid(1, dwood), k.solid(1, earth))
-    for (px, pz) in ((-120, -90), (120, -90), (-120, 90), (120, 90)):
-        m_box(m, px - 15, px + 15, pz - 15, pz + 15, 26, 330, k.solid(1, wood), k.solid(1, dwood))
-    m_box(m, -120, 120, -90, -78, 150, 166, k.solid(1, dwood), k.solid(1, wood))
-    m_box(m, -120, 120, 78, 90, 150, 166, k.solid(1, dwood), k.solid(1, wood))
-    m_box(m, -140, 140, -100, 100, 330, 362, k.solid(1, dwood), k.solid(1, wood),
-          k.label(64, 32, 1, dwood, gold, "GOLD", None, 1), None)
-    m_cyl(m, 0, 0, 62, 362, 388, k.solid(1, dgold), k.solid(1, gold), 8)
-    m_box(m, -70, 70, -50, 50, 26, 96, k.solid(1, dsteel), k.solid(1, dsteel))
-    m_box(m, -58, 58, -40, 40, 96, 112, k.solid(1, gold), k.solid(1, gold))
+    # MARBLES JAR (scenery)
+    def marble_slot(pal):
+        def paint(im):
+            d = ImageDraw.Draw(im); fill(im, C(190, 226, 240))
+            cols = [red, blue, yel, mat, white, cream, C(150, 80, 180), C(240, 140, 50)]
+            for j in range(4):
+                for i in range(5):
+                    cx = 7 + i * 13 + (j % 2) * 6; cy = 8 + j * 12
+                    rect(d, cx - 5, cy - 5, 10, 10, cols[(i + j * 3) % 8])
+                    rect(d, cx - 3, cy - 3, 4, 4, shade(cols[(i + j * 3) % 8], 1.45))
+                    rect(d, cx + 1, cy + 1, 2, 2, shade(cols[(i + j * 3) % 8], 0.55))
+            rect(d, 0, 0, 64, 6, steel); rect(d, 0, 56, 64, 8, dwood)
+        return k.slot(64, 48, pal, paint)
+    ms = marble_slot(1)
+    ms2 = marble_slot(2)
+    m = k.model("marbles")
+    m_cyl(m, 0, 0, 86, 0, 30, k.solid(1, dwood), k.solid(1, wood), 8)
+    m_cyl(m, 0, 0, 78, 30, 190, ms, k.solid(1, C(190, 226, 240)), 8)
+    m_cyl(m, 0, 0, 84, 190, 210, k.solid(1, steel), k.solid(1, dsteel), 8)
+    m_cyl(m, 0, 0, 40, 210, 228, k.solid(1, red), k.solid(1, red), 8)
 
-    # VILLAGE HUT (rondavel with a thatched roof)
-    m = k.model("hut")
-    m_cyl(m, 0, 0, 92, 0, 110, k.wrap_slot(1, earth, sand, None, sand, 64, 32), k.solid(1, dearth), 8)
-    m_cyl(m, 0, 0, 125, 110, 160, k.solid(1, canvas), k.solid(1, dcanvas), 8)
-    m_cyl(m, 0, 0, 70, 160, 215, k.solid(1, dcanvas), k.solid(1, khaki), 8)
-    m_box(m, -22, 22, -98, -88, 0, 70, k.solid(1, dwood), k.solid(1, dwood))
+    # PILLOW PILE (scenery)
+    pp_a = cloth_slot(1, cream, red, cream, 64, 64, 14, 14)
+    pp_b = cloth_slot(1, red, cream, red, 64, 64, 14, 14)
+    m = k.model("pillow")
+    cushion_model(m, 240, 150, 56, 1, cream, pp_a)
+    m_box(m, -100, 100, -70, 70, 56, 92, k.solid(1, shade(red, 0.8)), k.solid(1, red), pp_b, pp_b)
+    m_box(m, -70, 70, -50, 50, 92, 112, k.solid(1, shade(blue, 0.8)), k.solid(1, blue), cp_b, cp_b)
 
-    # BUSHVELD TREE (msasa / aloe shape)
-    m = k.model("aloe")
-    m_cyl(m, 0, 0, 16, 0, 70, k.solid(1, dwood), k.solid(1, wood), 6)
-    m_cyl(m, 0, 0, 86, 70, 118, k.solid(1, dgreen), k.solid(1, olive), 8)
-    m_cyl(m, 0, 0, 56, 118, 160, k.solid(1, olive), k.solid(1, grass), 8)
-    m_cyl(m, 0, 0, 26, 160, 196, k.solid(1, grass), k.solid(1, khaki), 8)
+    # TOY SOLDIERS (scenery): three little plastic soldiers on round bases
+    m = k.model("soldiers")
+    for i, col in enumerate((mat, red, blue)):
+        x = -110 + i * 110
+        m_cyl(m, x, 0, 44, 0, 12, k.solid(1, shade(col, 0.75)), k.solid(1, col), 8)
+        m_box(m, x - 24, x + 24, -20, 20, 12, 92, k.solid(1, col), k.solid(1, shade(col, 1.15)))
+        m_box(m, x - 18, x + 18, -16, 16, 92, 128, k.solid(1, cream), k.solid(1, shade(col, 1.2)))
+        m_box(m, x + 14, x + 20, -5, 5, 60, 150, k.solid(1, dsteel), k.solid(1, dsteel))   # rifle
+        m_cyl(m, x - 8, 0, 7, 128, 152, k.solid(1, col), k.solid(1, col), 6)
 
-    # TALL GRASS CLUMP
-    def blades(im):
-        d = ImageDraw.Draw(im); fill(im, grass)
-        for i in range(0, 64, 3):
-            h = 40 + (i * 13) % 24
-            rect(d, i, 64 - h, 1, h, dgreen if (i // 3) % 2 else khaki)
-    bs = k.slot(64, 64, 1, blades)
-    m = k.model("grass")
-    m.face([(-50, 110, 0), (50, 110, 0), (50, 0, 0), (-50, 0, 0)], bs)
-    m.face([(0, 110, -50), (0, 110, 50), (0, 0, 50), (0, 0, -50)], bs)
+    # BLOCK STACK (scenery)
+    m = k.model("blocks")
+    for i, (ch, col, fg) in enumerate((("P", red, white), ("L", yel, red), ("A", blue, white), ("Y", mat, white))):
+        s = k.label(64, 64, 1, col, fg, ch, None, 3)
+        m_box(m, -55, 55, -55, 55, i * 100, i * 100 + 96, k.solid(1, shade(col, 0.8)), k.solid(1, shade(col, 1.15)), s, s)
 
-    prop_sign(k, "sign", "BATTLEFIELD", 1, earth, white, dwood, 400, 88, 190, dwood)
+    prop_sign(k, "sign", "PLAY ROOM", 1, mat, white, dwood, 380, 88, 190, dwood)
 
-    # SANDBAG WALL
-    m = k.model("g_wall")
-    for (y0, x0, x1) in ((0, -150, 150), (44, -120, 150), (88, -90, 60)):
-        n = (x1 - x0) // 75
-        for i in range(n):
-            bx = x0 + i * 75
-            m_box(m, bx + 2, bx + 73, -34, 34, y0, y0 + 42, k.solid(2, khaki), k.solid(2, sand))
-    m_box(m, 130, 138, -6, 6, 0, 290, k.solid(2, dwood), k.solid(2, dwood))
-    m_box(m, 138, 232, -4, 4, 236, 288, k.solid(2, red), k.solid(2, red))
+    # CUSHION FORT (trick gadget)
+    m = k.model("g_cushion")
+    cushion_model(m, 300, 150, 60, 2, red, cp_r)
+    m_box(m, -130, -20, -60, 60, 60, 120, k.solid(2, shade(blue, 0.78)), k.solid(2, blue), cp_b, cp_b)
+    m_box(m, 20, 130, -60, 60, 60, 120, k.solid(2, shade(blue, 0.78)), k.solid(2, blue), cp_b, cp_b)
+    m_box(m, -60, 60, -50, 50, 120, 180, k.solid(2, shade(yel, 0.78)), k.solid(2, yel), cp_y, cp_y)
+    m_box(m, 130, 138, -6, 6, 0, 300, k.solid(2, dwood), k.solid(2, dwood))
+    m_box(m, 138, 232, -4, 4, 250, 300, k.solid(2, red), k.solid(2, red))
 
-    # WATCHTOWER
-    m = k.model("g_tower")
-    m_box(m, -150, 150, -110, 110, 0, 40, k.solid(2, dwood), k.solid(2, earth))
-    for (px, pz) in ((-110, -80), (110, -80), (-110, 80), (110, 80)):
-        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 40, 300, k.solid(2, wood), k.solid(2, dwood))
-    m_box(m, -130, 130, -100, 100, 300, 330, k.solid(2, dwood), k.solid(2, wood))
-    m_box(m, -95, 95, -85, 85, 330, 430, k.solid(2, khaki), k.solid(2, dgreen),
-          k.label(64, 64, 2, khaki, ink, ["TOWER", "3"], red, 2))
-    m_box(m, -125, 125, -115, 115, 430, 460, k.solid(2, earth), k.solid(2, red))
-    m_cyl(m, 60, -40, 30, 460, 486, k.solid(2, dsteel), k.solid(2, gold), 6)
+    # BOOK TOWER (trick gadget): five books with a golden star on top
+    m = k.model("g_books")
+    for i, (col, ttl) in enumerate(((blue, "BOOK"), (red, "TOWER"), (yel, "BOOK"), (mat, "TOWER"), (red, "BOOK"))):
+        w = 280 - i * 20; h = 56; dd = 190 - i * 10
+        s = k.label(96, 32, 2, col, white if col != yel else ink, ttl)
+        ox = (-1 if i % 2 else 1) * (10 + i * 7)
+        m_box(m, ox - w // 2, ox + w // 2, -dd // 2, dd // 2, i * h, (i + 1) * h, k.solid(2, shade(col, 0.78)),
+              k.solid(2, cream), s, s)
+    m_cyl(m, 0, 0, 26, 5 * 56, 5 * 56 + 40, k.solid(2, yel), k.solid(2, yel), 6)
+    m_cyl(m, 0, 0, 12, 5 * 56 + 40, 5 * 56 + 70, k.solid(2, red), k.solid(2, red), 6)
 
-    # CONVOY TRUCK
-    m = k.model("g_truck"); truck_model(m)
+    # TOY TRUCK (trick gadget)
+    m = k.model("g_truck"); toy_truck(m, "TRUCK", 2)
 
-    # GOLD MINE (headframe with the hoist cage and gold bars)
-    m = k.model("g_mine")
-    m_box(m, -150, 150, -100, 100, 0, 30, k.solid(2, dwood), k.solid(2, earth))
-    for (px, pz) in ((-100, -70), (100, -70), (-100, 70), (100, 70)):
-        m_box(m, px - 14, px + 14, pz - 14, pz + 14, 30, 290, k.solid(2, wood), k.solid(2, dwood))
-    m_box(m, -120, 120, -80, 80, 290, 322, k.solid(2, dwood), k.solid(2, wood),
-          k.label(64, 32, 2, dwood, gold, "MINE", None, 1), None)
-    m_cyl(m, 0, 0, 54, 322, 350, k.solid(2, dgold), k.solid(2, gold), 8)
-    m_box(m, -80, 80, -55, 55, 30, 130, k.solid(2, dsteel), k.solid(2, dsteel),
-          k.label(64, 32, 2, dsteel, gold, "ORE", None, 1), None)
-    m_box(m, -66, 66, -44, 44, 130, 150, k.solid(2, gold), k.solid(2, gold))
+    # MARBLE MINE (trick gadget): a marble jar and a rolling ramp
+    m = k.model("g_marbles")
+    m_box(m, -150, 150, -100, 100, 0, 34, k.solid(2, dwood), k.solid(2, wood),
+          k.label(64, 32, 2, dwood, yel, "MARBLES", None, 1), None)
+    m_cyl(m, -40, 0, 70, 34, 190, ms2, k.solid(2, C(190, 226, 240)), 8)
+    m_cyl(m, -40, 0, 76, 190, 208, k.solid(2, steel), k.solid(2, dsteel), 8)
+    for k2 in range(3):                      # marble ramp steps with rolling marbles
+        m_box(m, 20, 150, -70 + k2 * 30, -30 + k2 * 30, 40 + k2 * 40, 62 + k2 * 40, k.solid(2, red), k.solid(2, cream))
+        for q in range(2):
+            m_cyl(m, 50 + q * 40, -50 + k2 * 30, 14, 62 + k2 * 40, 84 + k2 * 40, k.solid(2, blue), k.solid(2, blue), 6)
+    m_box(m, 100, 110, -90, -80, 150, 250, k.solid(2, red), k.solid(2, red))
 
-    # VILLAGE HUT
-    m = k.model("g_hut")
-    m_cyl(m, 0, 0, 100, 0, 120, k.wrap_slot(2, earth, sand, "HUT", sand, 64, 32), k.solid(2, dearth), 8)
-    m_cyl(m, 0, 0, 140, 120, 180, k.solid(2, canvas), k.solid(2, dcanvas), 8)
-    m_cyl(m, 0, 0, 80, 180, 240, k.solid(2, dcanvas), k.solid(2, khaki), 8)
-    m_cyl(m, 0, 0, 16, 240, 280, k.solid(2, dwood), k.solid(2, gold), 6)
+    # BLANKET CAMP (trick gadget)
+    m = k.model("g_blanket"); blanket_tent(m, front=k.label(64, 32, 2, cream, ink, "CAMP", red, 2), sc=bl2, sd=k.solid(2, shade(blue, 0.7)))
 
-    # RADIO MAST
-    m = k.model("g_mast")
-    m_box(m, -120, 120, -100, 100, 0, 50, k.solid(2, dsteel), k.solid(2, steel),
-          k.label(64, 32, 2, dsteel, gold, "RADIO", None, 1), None)
-    for (px, pz) in ((-60, -50), (60, -50), (-60, 50), (60, 50)):
-        m_box(m, px - 10, px + 10, pz - 10, pz + 10, 50, 380, k.solid(2, red), k.solid(2, white))
-    for yy in (120, 200, 280):
-        m_box(m, -66, 66, -56, 56, yy, yy + 12, k.solid(2, red), k.solid(2, white))
-    m_box(m, -80, 80, -30, 30, 380, 440, k.solid(2, dsteel), k.solid(2, steel))
-    m_cyl(m, 0, 0, 46, 440, 500, k.solid(2, steel), k.solid(2, white), 8)
-    m_cyl(m, 0, 0, 12, 500, 540, k.solid(2, dsteel), k.solid(2, red), 6)
+    # TV AERIAL (trick gadget): an old TV set with a rabbit-ear aerial
+    m = k.model("g_aerial")
+    m_box(m, -130, 130, -50, 50, 0, 130, k.solid(2, dwood), k.solid(2, dwood),
+          k.label(96, 48, 2, C(40, 44, 52), C(90, 220, 255), ["PLAY", "ROOM"], None), None)
+    m_box(m, -105, 105, -54, -48, 24, 110, k.solid(2, C(30, 40, 60)), k.solid(2, C(60, 110, 170)))
+    for (x0, x1, y0, y1) in ((-30, -150, 130, 300), (30, 150, 130, 300)):
+        m_box(m, min(x0, x1), max(x0, x1), -6, 6, y0, y1, k.solid(2, steel), k.solid(2, steel))
+    m_box(m, -36, 36, -30, 30, 130, 156, k.solid(2, dsteel), k.solid(2, steel))
+    for sx in (-1, 1):
+        m_box(m, sx * 140 - 18, sx * 140 + 18, -8, 8, 280, 316, k.solid(2, red), k.solid(2, red))
+    m_box(m, 70, 100, -40, -30, 70, 84, k.solid(2, yel), k.solid(2, yel))
 
-    # TENT PITCH
-    m = k.model("g_tent"); tent_model(m, front=k.label(64, 32, 1, canvas, ink, "PITCH", dcanvas, 1))
+    # PILLOW TENT (trick gadget): two fat pillows leaning together like a tent
+    m = k.model("g_pillow")
+    m.face([(-160, 0, -80), (0, 200, -80), (0, 200, 80), (-160, 0, 80)], cp_b)
+    m.face([(0, 200, -80), (160, 0, -80), (160, 0, 80), (0, 200, 80)], cp_r)
+    m.tri([(-160, 0, -80), (160, 0, -80), (0, 200, -80)], cp_b, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
+    m.tri([(160, 0, 80), (-160, 0, 80), (0, 200, 80)], cp_r, [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)])
+    m_box(m, -170, 170, -90, 90, 0, 12, k.solid(2, cream), k.solid(2, cloth))
+    m_box(m, -34, 34, -40, 40, 180, 220, k.solid(2, yel), k.solid(2, yel))
 
-    # AMMO DUMP
-    m = k.model("g_ammo")
-    for (bx, by) in ((-100, 0), (4, 0), (-52, 84)):
-        m_box(m, bx, bx + 96, -60, 60, by, by + 80, k.solid(2, olive), k.solid(2, khaki),
-              k.label(64, 32, 2, olive, sand, "AMMO", None, 2), k.label(64, 32, 2, olive, sand, "AMMO", None, 2))
-    m_box(m, -120, 120, -70, 70, 164, 182, k.solid(2, canvas), k.solid(2, dcanvas))
+    # PENCIL CUP (trick gadget): a big cup full of giant pencils
+    m = k.model("g_pencil")
+    def cup_paint(im):
+        d = ImageDraw.Draw(im); fill(im, blue)
+        rect(d, 0, 8, 64, 6, yel); rect(d, 0, 20, 64, 6, red); rect(d, 30, 0, 6, 32, white)
+        ctext(d, 64, 13, "PENCILS", white)
+    cs = k.slot(64, 32, 2, cup_paint)
+    m_cyl(m, 0, 0, 86, 0, 170, cs, k.solid(2, shade(blue, 0.8)), 8)
+    for i, (px, pz, col, hh) in enumerate(((-44, -24, red, 300), (8, 12, yel, 330), (46, -20, mat, 280), (-14, 34, red, 310), (32, 40, blue, 290))):
+        m_cyl(m, px, pz, 12, 60, hh, k.solid(2, col), k.solid(2, col), 6)
+        m_cyl(m, px, pz, 9, hh, hh + 28, k.solid(2, cream), k.solid(2, ink), 6)
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "scenery": ["sandbag", "watchtower", "tent", "truck", "goldmine", "hut", "aloe", "grass", "sign"],
-        "gad": {"SANDBAG WALL": "g_wall", "WATCHTOWER": "g_tower", "CONVOY TRUCK": "g_truck", "GOLD MINE": "g_mine",
-                "VILLAGE HUT": "g_hut", "RADIO MAST": "g_mast", "TENT PITCH": "g_tent", "AMMO DUMP": "g_ammo"},
+        "floor_dim": (0.76, 0.64),
+        "scenery": ["cushion", "booktower", "blanket", "truck", "marbles", "pillow", "soldiers", "blocks", "sign"],
+        "gad": {"CUSHION FORT": "g_cushion", "BOOK TOWER": "g_books", "TOY TRUCK": "g_truck", "MARBLE MINE": "g_marbles",
+                "BLANKET CAMP": "g_blanket", "TV AERIAL": "g_aerial", "PILLOW TENT": "g_pillow", "PENCIL CUP": "g_pencil"},
     }
 
 
@@ -2177,25 +2310,44 @@ def clear_of_all(x, z, loops, r=460):
     return True
 
 
-def place_scenery(loops, index, cfg, floor_bounds):
+def place_scenery(loops, index, cfg, floor_bounds, ext=None):
     out = []
     for (li, bi, names, side, every, start, lat0, lat1, seed) in cfg:
         lp = loops[li]
         pts = lp["pts"] if bi is None else lp["br"][bi]["pts"]
-        # denser and closer than the first pass (the original packs props beside the lane to form rooms),
-        # while keeping every prop clear of the drivable lane
-        every = max(6, int(round(every * 0.82)))
-        l0 = max(500, lat0 - 40); l1 = max(l0 + 160, lat1 - 70)
+        # denser and closer than the first pass (the original packs props beside the lane to form rooms): props
+        # stand about 420-650 units from the centre line; a big prop is pushed out along the radial so its body
+        # stays at least 240 units from the centre line (clear of the 220 half-width drivable lane)
+        every = max(4, int(round(every * 0.70)))
+        l0 = max(430, lat0 - 90); l1 = max(l0 + 140, lat1 - 120)
         cand = scenery_along(pts, names, index, 0, every=every, start=start, lat0=l0, lat1=l1, side=side, y=0, seed=seed)
         for c in cand:
             x, z = c["x"], c["z"]
-            if not clear_of_all(x, z, loops):
+            half = ext[c["model"]] if ext else 0.0
+            if half:
+                need = 240.0 + half
+                for _pass in range(4):             # repeat: pushing out of one bend can come near another
+                    best = None
+                    for lq in loops:
+                        for ppts in [lq["pts"]] + [b["pts"] for b in lq["br"]]:
+                            for (px, pz) in ppts:
+                                dd = (px - x) ** 2 + (pz - z) ** 2
+                                if best is None or dd < best[0]:
+                                    best = (dd, px, pz)
+                    if best is None or best[0] >= need * need:
+                        break
+                    d = math.sqrt(best[0]) or 1.0
+                    ux, uz = (x - best[1]) / d, (z - best[2]) / d
+                    x = int(round(best[1] + ux * need)); z = int(round(best[2] + uz * need))
+                if best is not None and best[0] < need * need:
+                    continue                   # no room beside this stretch for a prop this wide: leave it out
+            if not clear_of_all(x, z, loops, 420):
                 continue
             if not (floor_bounds[0] + 200 <= x <= floor_bounds[2] - 200 and floor_bounds[1] + 200 <= z <= floor_bounds[3] - 200):
                 continue
-            if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 145 * 145 for o in out):
+            if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 125 * 125 for o in out):
                 continue
-            c["variant"] = 0
+            c["x"] = x; c["z"] = z; c["variant"] = 0
             out.append(c)
     return out[:128]
 
@@ -2256,27 +2408,36 @@ STAGE_FILES = {
 #  lat0, lat1, seed)
 SCEN_CFG = {
     1: [(0, None, ["shelf", "chiller", "milk", "counter", "cereal", "soda", "shelf2", "sign",
-                   "produce", "basket", "freezer", "poster"], 1, 16, 5, 500, 780, 1),
-        (0, None, ["shelf", "chiller", "milk", "cereal", "produce", "basket"], -1, 26, 12, 500, 660, 2),
-        (0, 0, ["counter", "soda", "milk", "poster"], 1, 10, 3, 500, 580, 3)],
-    2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 18, 5, 500, 760, 1),
-        (0, None, ["blocks", "toybox", "robot"], -1, 24, 9, 500, 620, 2),
-        (0, 0, ["blocks", "ball"], 1, 12, 4, 500, 580, 3)],
-    3: [(0, None, ["counter", "shelf", "stove", "ketchup", "fridge", "chefbox", "shelf2", "sign"], 1, 16, 4, 500, 720, 1),
-        (0, None, ["counter", "stove", "chefbox"], -1, 24, 8, 500, 600, 2)],
-    4: [(0, None, ["cabinet", "cabinet2", "cabinet3", "token", "claw", "dance", "sign"], 1, 18, 6, 500, 740, 1),
-        (0, None, ["cabinet", "cabinet2", "cabinet3"], -1, 22, 10, 500, 600, 2)],
-    5: [(0, None, ["hut", "umbrella", "ball", "icecream", "gull", "surfboard", "post", "sign"], 1, 18, 5, 500, 760, 1),
-        (0, None, ["umbrella", "post", "hut"], -1, 30, 11, 520, 600, 2),
-        (0, 0, ["post", "umbrella"], 1, 10, 3, 500, 580, 3)],
-    6: [(0, None, ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"], 1, 18, 6, 500, 780, 1),
-        (0, None, ["bench", "tickets", "luggage", "clock"], -1, 26, 12, 500, 620, 2),
-        (0, 0, ["signal", "luggage"], 1, 12, 4, 500, 560, 3)],
-    7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 8, 4, 600, 640, 1),
-        (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 8, 7, 860, 900, 2),
-        (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 8, 10, 1120, 1160, 3)],
-    8: [(0, None, ["watchtower", "sandbag", "tent", "truck", "goldmine", "hut", "aloe", "sign", "grass"], 1, 14, 5, 560, 800, 1),
-        (0, None, ["aloe", "grass", "sandbag", "hut", "grass", "tent"], -1, 11, 3, 540, 700, 2)],
+                   "produce", "basket", "freezer", "poster"], 1, 14, 5, 470, 760, 1),
+        (0, None, ["shelf", "chiller", "milk", "cereal", "produce", "basket"], -1, 22, 12, 470, 640, 2),
+        (0, 0, ["counter", "soda", "milk", "poster"], 1, 9, 3, 470, 560, 3),
+        (0, 1, ["shelf2", "basket", "poster"], -1, 10, 3, 470, 560, 4)],
+    2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 15, 5, 470, 740, 1),
+        (0, None, ["blocks", "toybox", "robot", "teddy", "ball"], -1, 20, 9, 470, 620, 2),
+        (0, 0, ["blocks", "ball", "robot"], 1, 10, 4, 470, 560, 3),
+        (0, 1, ["shelf", "toybox", "teddy"], -1, 10, 3, 470, 560, 4)],
+    3: [(0, None, ["counter", "shelf", "stove", "ketchup", "fridge", "chefbox", "shelf2", "sign"], 1, 14, 4, 470, 700, 1),
+        (0, None, ["counter", "stove", "chefbox", "shelf"], -1, 20, 8, 470, 600, 2),
+        (0, 0, ["counter", "stove", "ketchup", "fridge"], -1, 10, 3, 470, 560, 3)],
+    4: [(0, None, ["cabinet", "cabinet2", "cabinet3", "token", "claw", "dance", "sign"], 1, 14, 6, 470, 720, 1),
+        (0, None, ["cabinet", "cabinet2", "cabinet3", "token"], -1, 18, 10, 470, 600, 2),
+        (0, 0, ["cabinet", "sign", "cabinet2", "claw"], 1, 10, 3, 470, 560, 3)],
+    5: [(0, None, ["hut", "umbrella", "ball", "icecream", "gull", "surfboard", "post", "sign"], 1, 15, 5, 470, 740, 1),
+        (0, None, ["umbrella", "post", "hut", "ball"], -1, 24, 11, 470, 600, 2),
+        (0, 0, ["post", "umbrella"], 1, 9, 3, 470, 560, 3),
+        (0, 1, ["umbrella", "surfboard", "gull"], -1, 10, 3, 470, 560, 4)],
+    6: [(0, None, ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"], 1, 15, 6, 470, 760, 1),
+        (0, None, ["bench", "tickets", "luggage", "clock", "signal"], -1, 20, 12, 470, 620, 2),
+        (0, 0, ["signal", "luggage", "bench"], 1, 10, 4, 470, 560, 3)],
+    7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 7, 4, 520, 600, 1),
+        (0, None, ["conveyor", "crate", "barrel", "pipes"], -1, 9, 6, 520, 620, 2),
+        (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 7, 7, 560, 640, 3),
+        (1, None, ["crate", "barrel", "pipes", "gantry"], -1, 9, 9, 560, 640, 4),
+        (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 7, 10, 600, 680, 5),
+        (2, None, ["gantry", "pipes", "crate", "barrel"], -1, 9, 12, 600, 680, 6)],
+    8: [(0, None, ["cushion", "booktower", "blanket", "truck", "marbles", "pillow", "soldiers", "blocks", "sign"], 1, 12, 5, 460, 700, 1),
+        (0, None, ["blocks", "soldiers", "cushion", "booktower", "pillow", "truck", "marbles"], -1, 10, 3, 460, 640, 2),
+        (0, 0, ["blocks", "soldiers", "truck", "marbles"], 1, 9, 3, 460, 560, 3)],
 }
 
 # Stage 1 was the library asset set; it is now the QUICK MART, with its own words.
@@ -2326,8 +2487,8 @@ GAD_FX = {
     "STACKER": "rise", "KILN DOOR": "swing", "STAMPING PRESS": "hop", "QUALITY ARM": "swing",
     "PALLET LIFT": "rise", "GIANT STAMP": "hop", "GANTRY CRANE": "swing", "MASTER SWITCH": "topple",
     "MOTHER DOMINO": "topple",
-    "SANDBAG WALL": "topple", "WATCHTOWER": "topple", "CONVOY TRUCK": "slide", "GOLD MINE": "burst",
-    "VILLAGE HUT": "swing", "RADIO MAST": "spin", "TENT PITCH": "hop", "AMMO DUMP": "burst",
+    "CUSHION FORT": "topple", "BOOK TOWER": "topple", "TOY TRUCK": "slide", "MARBLE MINE": "burst",
+    "BLANKET CAMP": "swing", "TV AERIAL": "spin", "PILLOW TENT": "rise", "PENCIL CUP": "burst",
 }
 
 
@@ -2417,7 +2578,8 @@ def fix_trick_props(doc, gad, names, icons=None):
             if key not in gad:
                 raise SystemExit("no gadget model for trick %r" % t["name"])
             t["prop"] = names[gad[key]]
-            t["fx"] = GAD_FX.get(key, "hop")
+            # the trick's cutscene motion (fx, fa, fb) is authored in the stage JSON and is NOT touched here:
+            # an art pass must not reset the motion data the gameplay pass wrote.
             sl = icons.get(gad[key])
             if sl is not None:
                 # the gadget's picture for the trick tile: [tpage word, clut, u0, v0, u1, v1] in texture-page pixels
@@ -2477,10 +2639,18 @@ def build_stage(n, preview=None, update=True):
             icons[mn] = k.a.add(32, 32, 0, icon_paint(k, k.props[names[mn]]))
     bounds = bounds_of(loops)
     fb = th.get("floor_bright", False)
-    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops, bright=fb)
+    dim = th.get("floor_dim")
+    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops, bright=fb, dim=dim)
     ribs = build_ribbons(loops, th["floor"][0], th["floor"][1], bright=fb)
-    scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds)
-    rugs = build_rugs(atlas, loops, st, th["floor"][0], th["floor"][1])
+    ext = []
+    for mdl in k.props:
+        if mdl.v:
+            xs = [v[0] for v in mdl.v]; zs = [v[2] for v in mdl.v]
+            ext.append(math.hypot(max(xs) - min(xs), max(zs) - min(zs)) / 2.0)
+        else:
+            ext.append(0.0)
+    scenery = place_scenery(loops, names, SCEN_CFG[n], fl_bounds, ext)
+    rugs = build_rugs(atlas, loops, st, th["floor"][0], th["floor"][1], runner=not fb)
     shadows = build_shadows(k, scenery, floor_colours(th["floor"][0])[0], fb)
     floor_models = fl_models + ribs + rugs + shadows
     loc = "" if n == 1 else str(n)       # local names CMakeLists.txt / iso.xml read (floor.bin, s1_0.bin, ...)

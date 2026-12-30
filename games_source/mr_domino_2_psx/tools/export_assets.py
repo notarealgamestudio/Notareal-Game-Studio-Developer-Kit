@@ -166,8 +166,10 @@ subprocess.run([sys.executable, os.path.join(HERE, 'make_music.py')], check=True
 
 # the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
 subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)
-# AIDOM, the sixth character (the chrome domino made by AI): his own mesh, sheet and clips, built from scratch
+# AIDOM, the sixth character (the chrome domino, the factory's own machine): his own mesh, sheet and clips
 subprocess.run([sys.executable, os.path.join(HERE, 'make_aidom.py')], check=True)
 # the sequel's own stage art: floors, kerbs, scenery, gadgets, textures and palettes for all eight stages (stage 8
 # is the hidden BATTLEFIELD bonus stage)
 subprocess.run([sys.executable, os.path.join(HERE, 'gen_stage_art.py')], check=True)
+# B1: the screen font atlas (heading and body faces from tools/fonts/Fredoka.ttf) -> build_assets_local/font.bin
+subprocess.run([sys.executable, os.path.join(HERE, 'make_font.py')], check=True)

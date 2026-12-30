@@ -352,6 +352,7 @@
             button('⌖ Fit view', () => { view.fit = true; draw(); }),
             button('✓ Validate', () => { updateStatus('Validation complete: ' + M.validate(stage()).length + ' problem(s).'); }),
             button('⬇ Export stage JSON', exportJson, 'go'),
+            button('🚀 Export + Build', exportBuild, 'go', 'Validate every stage, download domino2_build.json, then run the one build command'),
             button('📥 Load stage JSON', () => $('fileIn').click()),
             button('📋 Copy JSON', copyJson)
         );
@@ -489,6 +490,35 @@
         if (!cam.length) wrap.append(button('Build rail from loop', () => { before(); p.camera = []; const n = 8; for (let k = 0; k < n; k++) { const s = Math.round(k * len / n); const c = M.cameraAt({ camera: [] }, s); p.camera.push([s, c.back, c.height, c.pitch, c.yaw]); } refresh(); }, 'mini'));
         return wrap;
     }
+    /* the sequel's own stage rule for this part: freezer, lift, spill, mirror, tide, timetable, conveyor or playroom */
+    function ruleEditor(p, after) {
+        const wrap = h('div', { class: 'sub' });
+        let len = 16000; try { len = M.mainTrack(p).len; } catch (e) { }
+        const kinds = [['', 'No rule']].concat(M.RULE_KINDS.map(k => [k.id, k.name]));
+        const ksel = h('select', null, ...kinds.map(([v, n]) => h('option', { value: v, text: n })));
+        ksel.value = p.rule && M.RULE_BY_ID[p.rule.kind] ? p.rule.kind : '';
+        ksel.onchange = () => {
+            remember();
+            if (!ksel.value) delete p.rule; else p.rule = M.ruleDefault(ksel.value, len);
+            commitField(); renderInspector(); after();
+        };
+        wrap.append(h('label', { class: 'fld' }, 'Stage rule ', ksel));
+        if (p.rule && M.RULE_BY_ID[p.rule.kind]) {
+            const r = p.rule, rk = M.RULE_BY_ID[r.kind];
+            wrap.append(h('p', { class: 'hint' }, rk.note));
+            if (rk.spatial) {
+                wrap.append(row(fnum(r, 's', 0, Math.max(0, len - 100), 100, 'Start s', after), fnum(r, 'len', 100, len, 100, 'Length', after)));
+                wrap.append(h('p', { class: 'hint' }, 'Spatial rule: s..s+len must sit inside the ' + len + ' unit main loop (len >= 100).'));
+            } else if (rk.id === 'mirror') {
+                wrap.append(h('p', { class: 'hint' }, 'Screen flip has a fixed 600 frame cycle (300 normal, 300 mirrored); len stays 0.'));
+            } else {
+                wrap.append(row(fnum(r, 'len', 60, 3600, 20, 'Period (frames)', after)));
+                wrap.append(h('p', { class: 'hint' }, 'Timed rule: len is the period in frames (60 or more).'));
+            }
+        }
+        wrap.append(h('p', { class: 'hint' }, 'The rule is the sequel\'s own twist for this stage or part. One rule per part; pick none for a plain stage.'));
+        return wrap;
+    }
     function deleteSelected() {
         if (!sel) return; const p = part(); before();
         if (sel.type === 'trick') { const a = listOf(p, sel.route || 0, 'trick'), i = sel.route > 0 ? sel.index : sel.index; a.splice(i, 1); }
@@ -508,9 +538,18 @@
                 row(fnum(t, 's', 0, 1000000, 32, 's', live), fnum(t, 'lat', -380, 380, 5, 'lat', live)),
                 row(fnum(t, 'prop', 0, 255, 1, 'Prop model', live), fnum(t, 'refund', 0, 255, 5, 'Refund dominoes', live)),
                 fbool(t, 'required', 'Required to clear the stage', live));
-            if (!t.fx) t.fx = 'hop';
-            wrap.append(fsel(t, 'fx', M.FX_KINDS.map(x => [x.id, x.name]), 'Cutscene reaction', live));
-            wrap.append(h('p', { class: 'hint' }, 'The cutscene reaction plays when the falling row hits this switch; it also knocks down the next row standing on a marked spot (switch or hint tile).'));
+            if (!t.fx || !M.FX_BY_ID[t.fx]) t.fx = 'hop';
+            if (!M.TRICK_VALUES.includes(t.val)) t.val = 150;
+            const fxd = M.FX_BY_ID[t.fx];
+            if (!M.isInt(t.fa)) t.fa = fxd.fa;
+            if (!M.isInt(t.fb)) t.fb = fxd.fb;
+            wrap.append(row(
+                fsel(t, 'val', M.TRICK_VALUES.map(v => [v, v + ' points']), 'Trick value', live),
+                fsel(t, 'fx', M.FX_KINDS.map(x => [x.id, x.name]), 'Motion', () => {
+                    const d = M.fxDefaults(t.fx); t.fa = d.fa; t.fb = d.fb; renderInspector(); draw();
+                })));
+            wrap.append(row(fnum(t, 'fa', 0, 4000, 5, fxd.faLabel, live), fnum(t, 'fb', 0, 4000, 1, fxd.fbLabel, live)));
+            wrap.append(h('p', { class: 'hint' }, 'The motion plays in the cutscene when the falling row hits this switch; then the reaction knocks the next row standing on a marked spot (switch or hint tile) down. Value = points x chain link. fa/fb are the motion\'s own distance/height and turns/hold frames (0 uses the default: ' + fxd.fa + ' / ' + fxd.fb + ').'));
             if (p.branches && sel.route > 0) wrap.append(h('p', { class: 'hint' }, 'Branch switch: placed on alternate route ' + sel.route + '.'));
             wrap.append(row(button('🗑 Delete switch', deleteSelected, 'alt'), button('⧉ Duplicate', () => { before(); const c = M.clone(t); c.s = (c.s + 256) % Math.max(1, trackOf(p, sel.route || 0).len); c.name = M.trickName(p, t.required ? 'TRICK' : 'EXTRA'); listOf(p, sel.route || 0, 'trick').push(c); sel.index = listOf(p, sel.route || 0, 'trick').length - 1; refresh(); })));
         } else if (sel.type === 'tile') {
@@ -565,10 +604,17 @@
 
         const dLoop = h('details', { class: 'panel' }, h('summary', null, '🗺 Course loop & heights'), loopEditor(p)); ins.append(dLoop);
         const dCam = h('details', { class: 'panel' }, h('summary', null, '🎥 Camera rail (' + ((p.camera || []).length) + ' anchors)'), cameraEditor(p, live)); ins.append(dCam);
+        const dRule = h('details', { class: 'panel' }, h('summary', null, '⚙ Stage rule' + (p.rule && M.RULE_BY_ID[p.rule.kind] ? ': ' + M.RULE_BY_ID[p.rule.kind].name : ' (none)')), ruleEditor(p, live)); ins.append(dRule);
+        if (p.rule) dRule.open = true;
 
         const dStage = h('details', { class: 'panel' }, h('summary', null, '🎴 Stage card, numbers, ranks & assets'));
         const meta = h('div', { class: 'sub' });
         meta.append(ftext(st, 'title', 28, 'Title', live, true), ftext(st, 'sub', 40, 'Subtitle', live, true));
+        meta.append(ftext(st, 'story', 50, 'Story line', live, true));
+        meta.append(h('p', { class: 'hint' }, 'The story line is the one-line thread shown on the stage card (at most 50 allowed uppercase characters).'));
+        if (!M.isInt(st.music)) st.music = 0;
+        meta.append(fsel(st, 'music', M.MUSIC_TRACKS.map(m => [m.track, m.name]), 'Stage music', live));
+        meta.append(h('p', { class: 'hint' }, 'Stage music picks one of the owner\'s seven CD-DA songs (tracks 2..8); stage order keeps the engine\'s built-in mapping.'));
         meta.append(fbool(st, 'demo', 'Title attract demo (plays by itself after the title is left idle)', live));
         if (Array.isArray(st.blurb)) { st.blurb.forEach((l, i) => { st.blurb[i] = String(l); meta.append(ftext(st.blurb, i, 50, 'Blurb ' + (i + 1), live, true)); }); }
         const idInp = h('input', { type: 'number', min: 1, max: 99, value: st.id, style: 'width:60px' });
@@ -627,7 +673,8 @@
 
         const dHelp = h('details', { class: 'panel' }, h('summary', null, '❔ What each marker does'),
             h('p', { class: 'hint' }, 'Required tricks clear the stage. Optional tricks pay extra. Tiles change Dom\'s run. The obstacle reels Dom and shoves him into the next lane (no death, it does not block the course). Branches are alternate routes with their own switches, tiles and heights. Scenery is static art from the stage prop file.'),
-            h('p', { class: 'hint' }, 'Export JSON replaces games_source/mr_domino_2_psx/stages/stageNN.json (id must be unique), then run python3 tools/make_track.py and python3 tools/stage_data.py to rebuild the C tables. The engine supports up to 12 switches and 32 floor tiles a part.'));
+            h('p', { class: 'hint' }, 'Export JSON replaces games_source/mr_domino_2_psx/stages/stageNN.json (id must be unique), then run python3 tools/make_track.py and python3 tools/stage_data.py to rebuild the C tables. The engine supports up to 12 switches, 32 floor tiles and 4 hint tiles a part.'),
+            h('p', { class: 'hint' }, 'Export + Build validates every stage, downloads domino2_build.json and prints the one command that rebuilds everything: python3 tools/editor_build.py ~/Downloads/domino2_build.json (add --no-art, --no-iso or --serve as needed).'));
         ins.append(dHelp);
         if (ins.querySelectorAll('details').length && dLoop) dLoop.open = true;
     }
@@ -644,6 +691,29 @@
         const text = M.exportJson(stage()), id = String(stage().id).padStart(2, '0'), a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: 'stage' + id + '.json' });
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         updateStatus('Exported stage' + id + '.json (' + text.length + ' bytes).');
+    }
+    /* C6 one-click export -> build: validate the whole stage set, download one bundle, print the build command */
+    function validateAll() {
+        const errs = [], ids = new Set();
+        stages.forEach((s, i) => {
+            M.validate(s).forEach(e => errs.push('stage ' + (i + 1) + ' (' + (s.title || '?') + '): ' + e));
+            if (M.isInt(s.id)) { if (ids.has(s.id)) errs.push('stage id ' + s.id + ' is used twice'); ids.add(s.id); }
+        });
+        return errs;
+    }
+    function buildBundle() {
+        return { tool: 'domino2-stage-builder', version: 1, builtBy: 'Mr. Domino 2 Stage Maker', stages: stages.map(s => JSON.parse(M.exportJson(s))) };
+    }
+    function exportBuild() {
+        const errs = validateAll();
+        if (errs.length) { updateStatus(errs[0] + (errs.length > 1 ? ' (+' + (errs.length - 1) + ' more)' : '')); return; }
+        const text = JSON.stringify(buildBundle(), null, 1) + '\n';
+        const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: 'domino2_build.json' });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        const cmd = 'python3 tools/editor_build.py ~/Downloads/domino2_build.json';
+        const bh = $('buildHelp');
+        if (bh) { bh.style.display = 'block'; bh.innerHTML = ''; bh.append(h('b', null, 'Build bundle downloaded: '), 'domino2_build.json (' + stages.length + ' stages). Now run in games_source/mr_domino_2_psx: ', h('code', null, cmd)); }
+        updateStatus('Exported domino2_build.json (' + stages.length + ' stages, ' + text.length + ' bytes). Run: ' + cmd);
     }
     function copyJson() {
         const text = M.exportJson(stage());

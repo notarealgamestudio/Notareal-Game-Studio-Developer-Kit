@@ -112,6 +112,7 @@ def main():
             g = (i * 2 + k * 3) & 31
             tb += struct.pack("<H", (g << 10) | (g << 5) | (i * 2))
     write("tiles", bytes(tb))
+    write("font", b"\0" * 32768)               # B1: 256x256 4bpp screen font atlas (tools/make_font.py)
     # stage 8 (the hidden BATTLEFIELD): floor, props, four texture pages, the y256 page and the palette
     write("floor8", pack_objs([model(4, 2) for _ in range(40)]))
     write("props8", pack_objs([model(4, 2) for _ in range(19)]))

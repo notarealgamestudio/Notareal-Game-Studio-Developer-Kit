@@ -9,8 +9,9 @@ Toy Store, Diner Kitchen, Domino Factory, rooftops, beach, street, station, sear
 chrome laboratory, skyline).
 
 Tools/make_movies.py renders the frames and encodes them to PSX .STR (MDEC + XA) films:
-OPENING.STR (~40 s), ENDING0..ENDING5.STR (~18 s each, one per hero: Mr. Domino, Miss Domino,
-Bruce, Pierre, D-M-?0, AIDOM) and STAFF.STR (~70 s).
+OPENING.STR (~40 s), ENDING0..ENDING5.STR (~25 s each, one per hero: Mr. Domino, Miss Domino,
+Bruce, Pierre, D-M-?0, AIDOM; each ends on the Mother Domino falling in the Domino Factory) and
+STAFF.STR (~2 minutes).  Every film has its own audio cut from the owner's seven songs.
 
 Run this file directly only for previews:
     python3 tools/render_movies.py --preview /tmp/prev          # sample frames of every film
@@ -268,8 +269,54 @@ class Scene3D:
         self.quad([P(-hw, 0, -hd), P(-hw, 0, hd), P(-hw, h, hd), P(-hw, h, -hd)], c_side)
         self.quad([P(hw, 0, hd), P(hw, 0, -hd), P(hw, h, -hd), P(hw, h, hd)], c_side)
 
-    def floor(self, x0, z0, x1, z1, nx, nz, cols, y=0.0, checker=True, accent=None):
-        """Textured-look tiled floor: nx by nz quads with alternating colours (and optional accent seam)."""
+    def _facing(self, p0, p1, p2):
+        """Unit normal of the plane (p0,p1,p2) pointing toward the camera eye."""
+        ux, uy, uz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+        bx, by, bz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+        nx, ny, nz = uy * bz - uz * by, uz * bx - ux * bz, ux * by - uy * bx
+        l = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+        nx /= l; ny /= l; nz /= l
+        cx = p0[0] - self.cam.eye[0]; cy = p0[1] - self.cam.eye[1]; cz = p0[2] - self.cam.eye[2]
+        if nx * cx + ny * cy + nz * cz > 0:
+            nx, ny, nz = -nx, -ny, -nz
+        return nx, ny, nz
+
+    def tex_quad(self, p0, p1, p2, p3, base, nx=6, ny=2, accent=None, seed=0, inset=0.10, bump=1.2):
+        """A textured-look wall/panel: base quad split into nx by ny inset tiles with grout lines, a light top
+        strip and highlight/speckle slivers.  p0 bottom-left, p1 bottom-right, p2 top-right, p3 top-left."""
+        self.quad([p0, p1, p2, p3], shade_c(base, 0.86))
+        nrm = self._facing(p0, p1, p2)
+
+        def B(u, v, off=0.0):
+            ax = p0[0] + (p1[0] - p0[0]) * u; ay = p0[1] + (p1[1] - p0[1]) * u; az = p0[2] + (p1[2] - p0[2]) * u
+            bx = p3[0] + (p2[0] - p3[0]) * u; by = p3[1] + (p2[1] - p3[1]) * u; bz = p3[2] + (p2[2] - p3[2]) * u
+            return (ax + (bx - ax) * v + nrm[0] * off, ay + (by - ay) * v + nrm[1] * off, az + (bz - az) * v + nrm[2] * off)
+        gu = inset / nx; gv = inset / ny
+        for j in range(ny):
+            for i in range(nx):
+                h = (i * 7 + j * 13 + seed * 5 + i * j) & 31
+                c = shade_c(base, 0.92 + (h & 3) * 0.045)
+                if accent and ((i + j * 2 + seed) % 5 == 0):
+                    c = mix(c, accent, 0.50)
+                u0 = i / float(nx) + gu; u1 = (i + 1) / float(nx) - gu
+                v0 = j / float(ny) + gv; v1 = (j + 1) / float(ny) - gv
+                self.quad([B(u0, v0, bump), B(u1, v0, bump), B(u1, v1, bump), B(u0, v1, bump)], c, lit=False)
+                self.quad([B(u0, v1 - gv * 0.8, bump * 1.15), B(u1, v1 - gv * 0.8, bump * 1.15), B(u1, v1, bump * 1.15), B(u0, v1, bump * 1.15)],
+                          shade_c(c, 1.14), lit=False)
+                if h & 4:
+                    self.quad([B(u0, v0, bump * 1.3), B(u1, v0, bump * 1.3), B(u1, v0 + gv * 1.5, bump * 1.3), B(u0, v0 + gv * 1.5, bump * 1.3)],
+                              shade_c(c, 0.82), lit=False)
+                if (h & 7) == 3:
+                    um = (u0 + u1) / 2; vm = (v0 + v1) / 2; su = (u1 - u0) * 0.30; sv = (v1 - v0) * 0.30
+                    self.quad([B(um - su, vm, bump * 1.4), B(um, vm - sv, bump * 1.4), B(um + su, vm, bump * 1.4), B(um, vm + sv, bump * 1.4)],
+                              shade_c(c, 0.72), lit=False)
+
+    def tex_wall(self, p0, p1, p2, p3, base, nx=8, ny=3, accent=None, seed=0, inset=0.12):
+        self.tex_quad(p0, p1, p2, p3, base, nx, ny, accent, seed, inset)
+
+    def floor(self, x0, z0, x1, z1, nx, nz, cols, y=0.0, checker=True, accent=None, tex=True):
+        """Textured-look tiled floor: nx by nz tiles, each a grout-edged slab with a random shade, a grain strip
+        and (on every third tile) an accent motif, so the floor reads as laid boards instead of one flat colour."""
         dx = (x1 - x0) / float(nx); dz = (z1 - z0) / float(nz)
         for j in range(nz):
             for i in range(nx):
@@ -277,7 +324,24 @@ class Scene3D:
                 if accent and (i % 4 == 0 or j % 4 == 0):
                     c = mix(c, accent, 0.35)
                 xa = x0 + i * dx; xb = xa + dx; za = z0 + j * dz; zb = za + dz
-                self.quad([(xa, y, za), (xa, y, zb), (xb, y, zb), (xb, y, za)], c)
+                h = (i * 7 + j * 13 + i * j * 3) & 31
+                c = shade_c(c, 0.93 + (h & 3) * 0.035)
+                self.quad([(xa, y, za), (xa, y, zb), (xb, y, zb), (xb, y, za)], shade_c(c, 0.84))
+                if not tex:
+                    continue
+                gx = dx * 0.08; gz = dz * 0.08
+                fc = shade_c(c, 1.04)
+                self.quad([(xa + gx, y + 0.8, za + gz), (xa + gx, y + 0.8, zb - gz), (xb - gx, y + 0.8, zb - gz), (xb - gx, y + 0.8, za + gz)], fc, lit=False)
+                if h & 4:
+                    self.quad([(xa + gx, y + 1.0, za + gz), (xb - gx, y + 1.0, zb - gz * 3.0), (xb - gx, y + 1.0, zb - gz * 2.2), (xa + gx, y + 1.0, za + gz * 0.8)],
+                              shade_c(fc, 1.10), lit=False)
+                else:
+                    self.quad([(xa + gx, y + 1.0, zb - gz * 2.2), (xb - gx, y + 1.0, zb - gz * 2.2), (xb - gx, y + 1.0, zb - gz), (xa + gx, y + 1.0, zb - gz)],
+                              shade_c(fc, 0.88), lit=False)
+                if accent and (h & 7) == 3:
+                    mx = (xa + xb) / 2.0; mz = (za + zb) / 2.0; s = min(dx, dz) * 0.20
+                    self.quad([(mx - s, y + 1.2, mz), (mx, y + 1.2, mz - s), (mx + s, y + 1.2, mz), (mx, y + 1.2, mz + s)],
+                              accent, lit=False)
 
     def shadow(self, x, z, rx, rz, y=2.0, col=(22, 18, 24)):
         pts = [(x + rx * math.cos(a * math.pi / 4), y, z + rz * math.sin(a * math.pi / 4)) for a in range(8)]
@@ -300,7 +364,11 @@ CHROME = [(0, 0, 0), (22, 26, 36), (42, 50, 68), (64, 76, 102), (88, 104, 136), 
           (30, 130, 210), (255, 196, 64), (236, 244, 252), (255, 255, 255)]
 HERO_NAMES = ["MR. DOMINO", "MISS DOMINO", "BRUCE", "PIERRE", "D-M-?0", "AIDOM"]
 HERO_TAGS = ["THE HERO - SURE AND STEADY", "THE STAR - QUICK AND LIGHT", "THE BRUTE - HEAVY HANDS",
-             "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS", "THE MACHINE - BUILT TO RUN"]
+             "THE ACE - COOL HEAD", "THE MYSTERY - NO ONE KNOWS", "THE MACHINE - NEVER TIRES, HALF REFUNDS"]
+# each hero's own beat in the factory finale of their ending film (one line, 34 glyphs or fewer)
+HERO_BEATS = ["MR. DOMINO LIGHTS THE LAST SWITCH.", "MISS DOMINO SPINS THE LINE HOME.",
+              "BRUCE STOMPS THE PRESS TO SILENCE.", "PIERRE CATCHES THE LAST TRAIN OUT.",
+              "D-M-?0 TURNS THE MASTER KEY.", "AIDOM NEVER TIRES. THE LINE IS DONE."]
 # per-hero film colours: body tint, ink, accent, deep backdrop, mid backdrop
 HERO_STYLE = [
     dict(body=(242, 104, 80), ink=(48, 16, 20), accent=(255, 214, 96), deep=(52, 18, 30), mid=(196, 84, 58)),
@@ -541,6 +609,99 @@ def add_chain(sc, x0, y0, z0, n, spacing, t, t0, speed, axis=(1, 0), w=48, h=88,
                    top_col=c0, bot_col=c1, ptop=ptop, pbot=pbot)
 
 
+# ------------------------------------------------------------------ small 3D props (textured-look set dressing)
+def prop_crate(sc, x, z, w=80, h=80, col=(156, 112, 68), yaw=0.0, y=0.0):
+    """A wooden crate: darkened body, lighter lid rim, corner posts and a front cross brace."""
+    sc.box(x, y, z, w, h, w, col, yaw=yaw, top=shade_c(col, 1.22), front=shade_c(col, 0.95))
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    hw = w / 2.0
+    fz = hw + 0.5
+    p = [(x + (-hw) * ca - fz * sa, y + h * 0.12, z + (-hw) * sa + fz * ca), (x + hw * ca - fz * sa, y + h * 0.12, z + hw * sa + fz * ca),
+         (x + hw * ca - fz * sa, y + h * 0.88, z + hw * sa + fz * ca), (x + (-hw) * ca - fz * sa, y + h * 0.88, z + (-hw) * sa + fz * ca)]
+    sc.quad(p, shade_c(col, 0.70), lit=False)
+    for k in range(2):
+        bx = -hw + 6 + k * (w - 12)
+        sc.box(x + bx * ca, y, z + bx * sa, 7, h + 3, w + 4, shade_c(col, 0.78), yaw=yaw, top=shade_c(col, 1.1))
+    sc.quad([(x - hw * 0.7 * ca - fz * sa, y + h * 0.2, z - hw * 0.7 * sa + fz * ca), (x + hw * 0.7 * ca - fz * sa, y + h * 0.78, z + hw * 0.7 * sa + fz * ca),
+             (x + hw * 0.65 * ca - fz * sa, y + h * 0.84, z + hw * 0.65 * sa + fz * ca), (x - hw * 0.75 * ca - fz * sa, y + h * 0.26, z - hw * 0.75 * sa + fz * ca)],
+            shade_c(col, 1.05), lit=False)
+
+
+def prop_barrel(sc, x, z, r=34, h=92, col=(120, 84, 150), bands=(210, 196, 150), yaw=0.0, y=0.0, sides=8):
+    """A round drum/barrel: faceted body with top and bottom hoop bands and a darker lid."""
+    for k in range(sides):
+        a0 = 2 * math.pi * k / sides + yaw; a1 = 2 * math.pi * (k + 1) / sides + yaw
+        x0, z0 = x + math.cos(a0) * r, z + math.sin(a0) * r; x1, z1 = x + math.cos(a1) * r, z + math.sin(a1) * r
+        sc.quad([(x0, y, z0), (x1, y, z1), (x1, y + h, z1), (x0, y + h, z0)], shade_c(col, 0.86 + 0.10 * (k & 1)))
+        for by in (y + h * 0.14, y + h * 0.80):
+            sc.quad([(x0 * 0.99 + x * 0.01, by, z0 * 0.99 + z * 0.01), (x1 * 0.99 + x * 0.01, by, z1 * 0.99 + z * 0.01),
+                     (x1 * 0.99 + x * 0.01, by + h * 0.07, z1 * 0.99 + z * 0.01), (x0 * 0.99 + x * 0.01, by + h * 0.07, z0 * 0.99 + z * 0.01)], bands, lit=False)
+        sc.tri((x, y + h, z), (x0, y + h, z0), (x1, y + h, z1), shade_c(col, 1.25))
+
+
+def prop_lamp(sc, x, z, y0=0.0, h=210, shade=(250, 226, 130), post=(46, 44, 58), r=30):
+    """A hanging/work lamp: dark post, a glowing shade box and a light pool quad on the floor."""
+    sc.box(x, y0, z, 9, h, 9, post, top=shade_c(post, 1.4))
+    sc.box(x, y0 + h, z, r * 2, 22, r * 2, shade, top=shade_c(shade, 1.15))
+    sc.quad([(x - r * 2.2, y0 + 1.0, z - r * 1.6), (x + r * 2.2, y0 + 1.0, z - r * 1.6), (x + r * 2.2, y0 + 1.0, z + r * 1.6), (x - r * 2.2, y0 + 1.0, z + r * 1.6)],
+            mix(shade, (90, 80, 60), 0.55), lit=False, fog=False)
+
+
+def prop_pillar(sc, x, z, w=70, h=330, col=(72, 70, 94), cap=None, y=0.0, stripe=None):
+    """A square column with a lighter cap and base plinth, and an optional hazard-stripe collar."""
+    sc.box(x, y, z, w, h, w, col, top=cap or shade_c(col, 1.25))
+    sc.box(x, y, z, w + 16, 16, w + 16, shade_c(col, 0.7), top=shade_c(col, 1.05))
+    if stripe:
+        sc.box(x, y + h - 46, z, w + 6, 20, w + 6, stripe, top=stripe)
+
+
+def prop_rug(sc, x, z, w, d, col, border, y=0.8, yaw=0.0, seed=0):
+    """A flat rug: dark border, inner field and a diamond motif (all slightly above the floor)."""
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def P(lx, lz, yy):
+        return (x + lx * ca - lz * sa, yy, z + lx * sa + lz * ca)
+    hw, hd = w / 2.0, d / 2.0
+    sc.quad([P(-hw, -hd, y), P(-hw, hd, y), P(hw, hd, y), P(hw, -hd, y)], border, lit=False)
+    sc.quad([P(-hw * 0.86, -hd * 0.82, y + 0.3), P(-hw * 0.86, hd * 0.82, y + 0.3), P(hw * 0.86, hd * 0.82, y + 0.3), P(hw * 0.86, -hd * 0.82, y + 0.3)], col, lit=False)
+    for k in range(3):
+        s = 0.62 - k * 0.20
+        c = mix(col, border, 0.35 + 0.2 * k) if k else shade_c(col, 1.2)
+        sc.quad([P(-hw * s, 0, y + 0.6), P(0, -hd * s, y + 0.6), P(hw * s, 0, y + 0.6), P(0, hd * s, y + 0.6)], c, lit=False)
+
+
+def prop_poster(sc, x, y, z, w, h, col, ink=(250, 232, 180), yaw=0.0, frame=(40, 34, 44)):
+    """A framed poster/banner on a wall (flat, no lighting)."""
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def P(lx, ly):
+        return (x + lx * ca, y + ly, z + lx * sa)
+    sc.quad([P(-w / 2 - 6, -6), P(w / 2 + 6, -6), P(w / 2 + 6, h + 6), P(-w / 2 - 6, h + 6)], frame, lit=False, fog=False)
+    sc.quad([P(-w / 2, 0), P(w / 2, 0), P(w / 2, h), P(-w / 2, h)], col, lit=False, fog=False)
+    for k in range(3):
+        yy = h * (0.24 + k * 0.24)
+        sc.quad([P(-w * 0.34, yy), P(w * (0.34 - k * 0.14), yy), P(w * (0.34 - k * 0.14), yy + h * 0.10), P(-w * 0.34, yy + h * 0.10)], ink, lit=False, fog=False)
+
+
+def orbit_cam(t, cx, cz, mid, ang0, ang1, r0, r1, h0, h1, ty=100.0, tz=None, fov=62.0, ease=True):
+    """Camera that swings around a point (cx, cz) along an angle/radius/height arc as the shot plays."""
+    u = clamp(t)
+    if ease:
+        u = u * u * (3 - 2 * u)
+    a = math.radians(ang0 + (ang1 - ang0) * u)
+    r = r0 + (r1 - r0) * u
+    h = h0 + (h1 - h0) * u
+    eye = (cx + math.cos(a) * r, h, cz + math.sin(a) * r)
+    tgt = (cx + mid[0], ty, (cz if tz is None else tz) + mid[1])
+    return Camera(eye, tgt, fov)
+
+
+def subtitle(d, s, y=216, col=(250, 244, 214)):
+    """Small story subtitle at the bottom of a film frame (outlined, no caption box)."""
+    text(d, 0, y + 1, s, 1, (20, 16, 24), center=True)
+    text(d, 0, y, s, 1, col, center=True)
+
+
 # ------------------------------------------------------------------ 2D helper shapes
 def hazard(d, y0, y1, c1=(232, 190, 44), c2=(24, 22, 26), step=18, x0=0, x1=W):
     d.rectangle([x0, y0, x1, y1], fill=c2)
@@ -566,9 +727,19 @@ STAGE_DEFS = [
 def scene_quickmart(sc, t, hero_x, hero_who, hero_clip=1, chain_t0=0.0, chain_n=12, shelves=True):
     """Aisles of the Quick Mart: checkered floor, shelves with colourful stock on both sides, hero + chain."""
     sc.floor(-1500, -560, 1500, 560, 15, 6, [(214, 204, 178), (92, 128, 118)], accent=(236, 226, 196))
-    # back wall with a sign band
-    sc.quad([(-1500, 0, -560), (1500, 0, -560), (1500, 420, -560), (-1500, 420, -560)], (64, 54, 74))
+    # back wall: tiled panels, a lit sign band and framed posters
+    sc.tex_wall((-1500, 0, -560), (1500, 0, -560), (1500, 420, -560), (-1500, 420, -560), (78, 66, 86), 12, 4, accent=(112, 92, 112), seed=1)
     sc.quad([(-1500, 300, -558), (1500, 300, -558), (1500, 360, -558), (-1500, 360, -558)], (196, 60, 48), lit=False)
+    for i in range(6):
+        sc.quad([(-1420 + i * 500, 312, -556), (-1330 + i * 500, 312, -556), (-1330 + i * 500, 348, -556), (-1420 + i * 500, 348, -556)], (250, 226, 150), lit=False)
+    for i, pc in enumerate(((240, 196, 80), (90, 170, 210), (230, 96, 90), (120, 190, 120))):
+        prop_poster(sc, -1120 + i * 720, 190, -556, 150, 84, pc, frame=(46, 38, 48))
+    prop_rug(sc, 0, 60, 620, 300, (150, 68, 62), (236, 214, 160), y=1.0)
+    for lx in (-760, 0, 760):
+        prop_lamp(sc, lx, -430, 0.0, 300, (250, 228, 150), r=34)
+    prop_crate(sc, 1230, 300, 96, 90, (150, 112, 68), yaw=0.3)
+    prop_crate(sc, 1330, 250, 74, 70, (132, 98, 60), yaw=-0.2)
+    prop_barrel(sc, -1320, 250, 44, 96, (150, 70, 60), (236, 214, 150))
     if shelves:
         for i in range(9):
             sx = -1250 + i * 310
@@ -591,7 +762,16 @@ def scene_quickmart(sc, t, hero_x, hero_who, hero_clip=1, chain_t0=0.0, chain_n=
 def scene_toystore(sc, t, hero_x, hero_who, chain_t0=0.0, chain_n=12):
     """Toy Store: bright blue and cream checker, giant alphabet blocks and a striped ball, hero + multicolour chain."""
     sc.floor(-1500, -600, 1500, 600, 14, 6, [(232, 224, 198), (74, 130, 190)], accent=(250, 242, 214))
-    sc.quad([(-1500, 0, -600), (1500, 0, -600), (1500, 430, -600), (-1500, 430, -600)], (40, 66, 112))
+    sc.tex_wall((-1500, 0, -600), (1500, 0, -600), (1500, 430, -600), (-1500, 430, -600), (48, 78, 128), 10, 3, accent=(196, 150, 76), seed=2)
+    for i, pc in enumerate(((240, 120, 110), (250, 206, 100), (110, 190, 230), (130, 200, 140))):
+        prop_poster(sc, -1100 + i * 760, 300, -596, 170, 88, pc, ink=(250, 246, 230), frame=(28, 40, 66))
+    prop_rug(sc, 0, 40, 700, 330, (236, 204, 120), (60, 110, 170), y=1.0, yaw=0.0)
+    for lx in (-800, 800):
+        prop_lamp(sc, lx, -470, 0.0, 320, (255, 236, 160), r=36)
+    prop_crate(sc, -1330, 330, 90, 90, (226, 78, 64), yaw=0.2)
+    prop_crate(sc, 1320, 300, 86, 86, (242, 198, 70), yaw=-0.2)
+    prop_barrel(sc, 1380, 150, 46, 92, (84, 168, 208), (240, 224, 150), sides=10)
+    prop_barrel(sc, -1390, 140, 42, 84, (226, 130, 206), (240, 224, 150), sides=10)
     # tall shelf units at the back and sides
     for side in (-1, 1):
         for i in range(7):
@@ -617,11 +797,17 @@ def scene_toystore(sc, t, hero_x, hero_who, chain_t0=0.0, chain_n=12):
 def scene_diner(sc, t, hero_x, hero_who, chain_t0=0.0, chain_n=11):
     """Diner Kitchen: red and cream checker, long chrome counter with stools, fridge and giant breakfast props."""
     sc.floor(-1500, -620, 1500, 620, 14, 6, [(236, 226, 206), (176, 62, 56)], accent=(250, 240, 220))
-    sc.quad([(-1500, 0, -620), (1500, 0, -620), (1500, 440, -620), (-1500, 440, -620)], (62, 96, 92))
-    # back wall tiles band
+    sc.tex_wall((-1500, 0, -620), (1500, 0, -620), (1500, 440, -620), (-1500, 440, -620), (52, 86, 86), 12, 4, accent=(210, 190, 150), seed=3)
+    # lower wall tiles band, red and cream
     for i in range(15):
-        sc.quad([(-1500 + i * 200, 40, -618), (-1340 + i * 200, 40, -618), (-1340 + i * 200, 180, -618), (-1500 + i * 200, 180, -618)],
+        sc.quad([(-1500 + i * 200, 20, -618), (-1340 + i * 200, 20, -618), (-1340 + i * 200, 170, -618), (-1500 + i * 200, 170, -618)],
                 (222, 210, 184) if i % 2 else (176, 62, 56), lit=False)
+    prop_rug(sc, 60, 80, 640, 300, (86, 120, 110), (240, 222, 186), y=1.0)
+    for lx in (-820, 820):
+        prop_lamp(sc, lx, -480, 0.0, 310, (255, 232, 150), r=34)
+    prop_crate(sc, -1310, 320, 90, 84, (176, 62, 56), yaw=0.2)
+    prop_barrel(sc, 1330, 260, 40, 88, (210, 214, 214), (150, 70, 60))
+    prop_barrel(sc, 1380, 340, 34, 72, (210, 214, 214), (150, 70, 60))
     # counter along the left/back with stools
     sc.box(-520, 0, -360, 1100, 150, 130, (232, 214, 180), top=(250, 238, 212), front=(210, 104, 84))
     for i in range(5):
@@ -639,33 +825,52 @@ def scene_diner(sc, t, hero_x, hero_who, chain_t0=0.0, chain_n=11):
                   cols=((244, 228, 200), (214, 76, 62)), ptop=1, pbot=6, stagger=2.4)
 
 
-def scene_factory(sc, t, hero_x=None, chain_t0=0.0):
-    """Domino Factory: dark hall, conveyor, hazard stripes and the giant press stamping a huge domino."""
-    sc.floor(-1400, -520, 1400, 520, 12, 5, [(70, 66, 86), (54, 52, 70)], accent=(108, 84, 60))
-    sc.quad([(-1400, 0, -520), (1400, 0, -520), (1400, 560, -520), (-1400, 560, -520)], (28, 28, 46))
+def scene_factory(sc, t, hero_x=None, chain_t0=0.0, stamp=True, big=True):
+    """Domino Factory: a textured dark hall with hazard-collared pillars, pipes, consoles, a roller conveyor
+    and (stamp=True) the giant press coming down on a huge domino."""
+    sc.floor(-1400, -540, 1400, 540, 14, 6, [(74, 70, 94), (52, 50, 72)], accent=(120, 88, 56))
+    sc.tex_wall((-1400, 0, -540), (1400, 0, -540), (1400, 600, -540), (-1400, 600, -540), (34, 34, 58), 12, 5, accent=(70, 70, 106), seed=4)
+    # hazard kerb strip along the back wall and two long pipes
+    for i in range(14):
+        c = (196, 160, 62) if i % 2 else (38, 34, 46)
+        sc.quad([(-1400 + i * 200, 1.2, -540), (-1400 + i * 200, 1.2, -500), (-1300 + i * 200, 1.2, -500), (-1300 + i * 200, 1.2, -540)], c, lit=False)
+    for py in (336, 416):
+        sc.box(0, py, -520, 2800, 20, 20, (58, 62, 92), top=(98, 104, 144))
+    # columns with hazard collars
     for i in range(6):
-        sc.box(-1250 + i * 500, 0, -470, 90, 520, 90, (46, 48, 72), top=(70, 74, 104))
-    # conveyor table
-    sc.box(0, 0, 190, 1500, 60, 240, (40, 40, 58), top=(86, 84, 106), front=(150, 120, 60))
+        prop_pillar(sc, -1250 + i * 500, -430, 84, 470, (50, 52, 82), (78, 82, 122), stripe=(216, 178, 70))
+    # tool boards and warning posters on the wall
+    for i, pc in enumerate(((240, 200, 70), (220, 90, 70), (110, 160, 220), (240, 200, 70))):
+        prop_poster(sc, -1000 + i * 640, 210, -538, 150, 84, pc, ink=(28, 26, 40), frame=(70, 74, 104))
+    # conveyor table with rollers and legs
+    sc.box(0, 0, 190, 1500, 56, 250, (40, 40, 60), top=(92, 90, 114), front=(150, 120, 60))
     for i in range(20):
-        sc.box(-680 + i * 70, 60, 190, 20, 8, 210, (196, 160, 62), top=(224, 190, 84))
-    # press frame: two columns + beam + moving stamp block
-    v = (t - 20)
-    drop = clamp(v / 14.0)
-    rise = clamp((v - 36) / 18.0)
-    py = 300 - int(150 * drop) + int(150 * rise)
-    shake = 5 if 14 <= v - 0 < 30 and (v % 2) else 0
-    for sx in (-150, 150):
-        sc.box(sx + shake, 0, 190, 54, 470, 140, (78, 82, 112), top=(110, 116, 154))
-    sc.box(shake, 430, 190, 380, 60, 160, (92, 96, 130), top=(124, 130, 170))
-    sc.box(0 + shake, py + 140, 190, 190, 60, 130, (196, 160, 62), top=(224, 190, 84), front=(170, 134, 48))
+        sc.box(-690 + i * 72, 58, 190, 22, 10, 220, (186, 152, 58), top=(226, 192, 88))
+    for lx in (-650, -220, 220, 650):
+        sc.box(lx, 0, 300, 26, 58, 26, (52, 52, 74), top=(86, 86, 116))
+    if stamp:
+        v = (t - 20)
+        drop = clamp(v / 14.0); rise = clamp((v - 36) / 18.0)
+        py = 300 - int(150 * drop) + int(150 * rise)
+        shake = 5 if 14 <= v < 30 and (v % 2) else 0
+        for sx in (-150, 150):
+            sc.box(sx + shake, 0, 190, 60, 500, 150, (74, 78, 110), top=(112, 118, 158), front=(60, 62, 92))
+            sc.box(sx + shake, 100, 196, 70, 22, 160, (196, 160, 62), top=(224, 190, 84))
+        sc.box(shake, 460, 190, 400, 64, 170, (90, 94, 130), top=(126, 132, 176))
+        sc.box(0 + shake, py + 140, 190, 196, 66, 136, (196, 160, 62), top=(226, 192, 86), front=(170, 134, 48))
+        sc.box(0 + shake, py + 206, 190, 60, 40, 60, (64, 62, 80), top=(100, 98, 120))
     # the huge domino on the belt
-    tip = ramp(t, 4.0, 16.0) * 0.0
-    add_domino(sc, 0, 64, 200, tilt_deg=0, w=140, h=220, d=40, top_col=(234, 196, 74), bot_col=(226, 92, 66),
-               ptop=3, pbot=5, shadow=False)
-    # impact sparks are a 2D overlay in opening_frame()
+    if big:
+        add_domino(sc, 0, 68, 200, tilt_deg=0, w=140, h=220, d=40, top_col=(234, 196, 74), bot_col=(226, 92, 66), ptop=3, pbot=5, shadow=False)
+    # control consoles by the wall with lit panels
+    for cx in (-520, 520):
+        sc.box(cx, 0, -420, 230, 112, 92, (52, 54, 82), top=(84, 88, 122), front=(44, 46, 72))
+        for k in range(4):
+            sc.quad([(cx - 88 + k * 44, 70, -373), (cx - 62 + k * 44, 70, -373), (cx - 62 + k * 44, 98, -373), (cx - 88 + k * 44, 98, -373)],
+                    (250, 206, 90) if k % 2 else (90, 210, 220), lit=False, fog=False)
     # small chain along the belt to the left
-    add_chain(sc, -640, 68, 190, 8, 62, t, chain_t0, 5.0, w=46, h=84, d=22, cols=((226, 190, 70), (216, 84, 62)), stagger=2.0)
+    if chain_t0 is not None:
+        add_chain(sc, -640, 68, 190, 8, 62, t, chain_t0, 5.0, w=46, h=84, d=22, cols=((226, 190, 70), (216, 84, 62)), stagger=2.0)
 
 
 # ------------------------------------------------------------------ film: OPENING (600 frames, 40 s)
@@ -703,7 +908,7 @@ def opening_frame(t, render=True):
     if t < 214:                                              # Quick Mart aisle
         u = t - 78
         hx = -640 + u * 7.2
-        cam = Camera((hx + 355, 202 + 12 * math.sin(u * 0.08), 215), (hx, 108, 10), 62)
+        cam = orbit_cam(u / 136.0, hx, 0, (0, 20), 80, 36, 430, 300, 178, 252, ty=104 + 10 * math.sin(u * 0.07), fov=65 - 4 * u / 136.0)
         bg = sky_image((34, 26, 54), (88, 70, 92))
         sc = Scene3D(cam, fog_col=(70, 56, 78), fog_start=650, fog_end=2400)
         scene_quickmart(sc, t, hx, 0, hero_clip=1, chain_t0=8, chain_n=12)
@@ -712,13 +917,13 @@ def opening_frame(t, render=True):
         # top sign
         d.rectangle([0, 0, W, 26], fill=(24, 18, 30))
         text(d, 8, 6, "QUICK MART", 2, (250, 226, 120), shadow=(90, 30, 24))
-        text(d, W - 86, 10, "STAGE 1", 1, (240, 236, 220))
+        subtitle(d, "BACK FROM THE BONEYARD, THE LINE RETURNS.")
         if u < 20:
             im = Image.blend(Image.new('RGB', (W, H), (255, 255, 255)), im, ramp(u, 0, 20)); d = ImageDraw.Draw(im)
     elif t < 326:                                            # Toy Store
         u = t - 214
         hx = 620 - u * 6.4
-        cam = Camera((hx - 355, 200 + 12 * math.sin(u * 0.09), 215), (hx, 104, 10), 62)
+        cam = orbit_cam(u / 112.0, hx, 0, (0, 20), 102, 142, 440, 310, 246, 172, ty=102 + 10 * math.sin(u * 0.08), fov=65 - 4 * u / 112.0)
         bg = sky_image((22, 48, 96), (86, 140, 190))
         sc = Scene3D(cam, fog_col=(64, 108, 152), fog_start=650, fog_end=2500)
         scene_toystore(sc, t, hx, 1, chain_t0=0, chain_n=12)
@@ -726,11 +931,11 @@ def opening_frame(t, render=True):
         sc.flush(im, d)
         d.rectangle([0, 0, W, 26], fill=(18, 34, 66))
         text(d, 8, 6, "TOY STORE", 2, (255, 226, 110), shadow=(80, 36, 20))
-        text(d, W - 86, 10, "STAGE 2", 1, (240, 236, 220))
+        subtitle(d, "THE TOY SHELVES POINT TO THE DOMINO FACTORY.")
     elif t < 418:                                            # Diner Kitchen
         u = t - 326
         hx = -620 + u * 6.2
-        cam = Camera((hx + 355, 200 + 12 * math.sin(u * 0.09), 215), (hx, 106, 10), 62)
+        cam = orbit_cam(u / 92.0, hx, 0, (0, 20), 78, 34, 440, 310, 182, 256, ty=104 + 10 * math.sin(u * 0.08), fov=65 - 4 * u / 92.0)
         bg = sky_image((54, 26, 22), (150, 86, 62))
         sc = Scene3D(cam, fog_col=(120, 70, 56), fog_start=650, fog_end=2500)
         scene_diner(sc, t, hx, 2, chain_t0=0, chain_n=11)
@@ -738,11 +943,10 @@ def opening_frame(t, render=True):
         sc.flush(im, d)
         d.rectangle([0, 0, W, 26], fill=(72, 22, 20))
         text(d, 8, 6, "DINER KITCHEN", 2, (255, 226, 110), shadow=(80, 30, 20))
-        text(d, W - 86, 10, "STAGE 3", 1, (240, 236, 220))
+        subtitle(d, "THE MOTHER DOMINO IS CALLING FROM THE FACTORY.")
     elif t < 512:                                            # Domino Factory: chain and press
         u = t - 418
-        push = u * 1.4
-        cam = Camera((30 + push * 0.35, 252, 840 - push * 0.6), (0, 188, 150), 60)
+        cam = Camera((36 + u * 0.55, 318 - u * 1.15, 900 - u * 3.4), (0, 176 - u * 0.2, 170), 63 - u * 0.09)
         bg = sky_image((12, 14, 30), (40, 38, 58))
         sc = Scene3D(cam, fog_col=(34, 32, 52), fog_start=750, fog_end=2600)
         scene_factory(sc, t)
@@ -751,6 +955,7 @@ def opening_frame(t, render=True):
         hazard(d, 222, 240)
         d.rectangle([0, 0, W, 26], fill=(18, 18, 34))
         text(d, 8, 6, "DOMINO FACTORY", 2, (255, 226, 110), shadow=(70, 24, 18))
+        subtitle(d, "AT THE FACTORY THE MOTHER DOMINO WAITS.", y=207)
         v = u - 20
         if 16 <= v < 40:                                     # press impact: pop text + sparks
             age = v - 16
@@ -786,14 +991,18 @@ def opening_frame(t, render=True):
                     if (wx * 7 + wy * 3 + t // 6) % 5:
                         d.rectangle([wx, wy, wx + 4, wy + 5], fill=(250, 206, 110))
             x += bw + rnd.randint(2, 10)
-        d.rectangle([0, 198, W, H], fill=(22, 18, 36))
-        cam = Camera((-180 + u * 9, 150, 470), (-120 + u * 9, 96, 0), 62)
+        d.rectangle([0, 176, W, 202], fill=(22, 18, 36))
+        cam = orbit_cam(u / 48.0, -60, 0, (70, 6), 104, 62, 520, 390, 128, 214, ty=92, fov=64)
         sc = Scene3D(cam, fog_col=(40, 32, 60), fog_start=700, fog_end=2400)
-        sc.floor(-1500, -160, 1500, 220, 16, 3, [(44, 36, 68), (34, 28, 54)], y=0)
+        sc.floor(-1500, -160, 1500, 220, 16, 3, [(48, 40, 74), (34, 28, 54)], y=0, accent=(120, 84, 60))
+        for lx in (-620, 40, 700):
+            prop_lamp(sc, lx, 120, 0.0, 190, (250, 222, 130), r=26)
         add_chain(sc, -560, 0, 40, 13, 92, u, 0, 4.0, w=70, h=126, d=34,
                   cols=((240, 200, 76), (226, 92, 66)), ptop=2, pbot=5, stagger=1.6, max_tilt=80.0)
         sc.flush(im, d)
+        d.rectangle([0, 0, W, 26], fill=(24, 18, 44))
         text(d, 8, 6, "THE CHAIN RUNS ON!", 2, (255, 228, 120), shadow=(60, 24, 40))
+        subtitle(d, "ONE LINE MUST REACH THE FACTORY.")
     else:                                                    # the logo card
         u = t - 560
         im = Image.new('RGB', (W, H), (10, 10, 18)); d = ImageDraw.Draw(im)
@@ -811,96 +1020,107 @@ def opening_frame(t, render=True):
         d.rectangle([26, 84, W - 26, 87], fill=(240, 190, 60))
         text(d, 0, 94, "MR. DOMINO 2", 4, (255, 218, 76), center=True, shadow=(160, 36, 28), bold=True)
         text(d, 0, 132, LOGO_SUB, 1, (250, 214, 120), center=True, shadow=(90, 20, 18))
+        text(d, 0, 146, "THE LINE REACHES THE MOTHER DOMINO.", 1, (236, 226, 200), center=True, shadow=(60, 16, 16))
         if (u // 4) & 1:
             text(d, 0, 220, "GET READY!", 2, (255, 250, 230), center=True, shadow=(120, 20, 20))
     return im
 
 
-# ------------------------------------------------------------------ film: ENDINGS (6 x 270 frames, 18 s)
-END_LEN = 270
-END_TAG_F = 96            # scene 2 starts
-END_FIN_F = 190           # scene 3 (finale card) starts
+# ------------------------------------------------------------------ film: ENDINGS (6 x 375 frames, 25 s)
+# Three acts per hero: the hero's own vignette (0..END_ACT1), the Mother Domino falling in the Domino
+# Factory with the hero's own beat (END_ACT1..END_ACT2), then the finale card over the factory with the
+# fallen Mother Domino (END_ACT2..END_LEN).  No hero/stage counter captions.
+END_LEN = 375
+END_ACT1 = 132
+END_ACT2 = 300
 
 
-def _hero_finale(im, d, who, t, text_top=True, alpha_fade=False):
-    st = HERO_STYLE[who]
+def _hero_finale(im, d, who, t, text_top=True):
     if text_top:
         bubble_text(d, 0, 8, "CONGRATULATIONS!", 2, center=True, top=(255, 232, 110), bot=(222, 140, 40))
     name = HERO_NAMES[who]
-    bubble_text(d, 0, 170, name, 2, center=True, top=(255, 255, 250), bot=(210, 214, 224))
-    text(d, 0, 196, HERO_TAGS[who], 1, (250, 240, 210), center=True, shadow=(20, 16, 26))
-    if (t // 5) & 1 or t > 60:
-        text(d, 0, 216, "THE END", 2, (255, 255, 255), center=True, shadow=(90, 30, 40))
+    bubble_text(d, 0, 166, name, 2, center=True, top=(255, 255, 250), bot=(210, 214, 224))
+    text(d, 0, 193, HERO_TAGS[who], 1, (250, 240, 210), center=True, shadow=(20, 16, 26))
+    text(d, 0, 207, HERO_BEATS[who], 1, (255, 226, 130), center=True, shadow=(20, 16, 26))
+    if (t // 5) & 1 or t > 48:
+        text(d, 0, 221, "THE END", 2, (255, 255, 255), center=True, shadow=(90, 30, 40))
 
 
 def ending_scene(who, t):
     """Returns the PIL frame for character `who` at film frame t."""
-    u = t - END_TAG_F
-    v = t - END_FIN_F
     st = HERO_STYLE[who]
     deep, mid, acc = st["deep"], st["mid"], st["accent"]
-    # ---------------- scene 1: each hero's own vignette (frames 0 .. END_TAG_F)
-    if t < END_TAG_F:
+    # ---------------- act 1: each hero's own vignette (textured set, moving camera)
+    if t < END_ACT1:
+        u = t / float(END_ACT1)
+        wob = math.sin(t * 0.06)
         if who == 0:                                         # sunset rooftop finale
             im = sky_image(mix(deep, (116, 44, 74), 0.55), (248, 160, 84)); d = ImageDraw.Draw(im)
             d.ellipse([196, 70, 286, 160], fill=(255, 214, 136)); d.ellipse([210, 84, 272, 146], fill=(255, 242, 204))
-            # skyline
             rnd = random.Random(3); x = -8
             while x < W:
                 bw = rnd.randint(20, 46); bh = rnd.randint(30, 86)
                 d.rectangle([x, 168 - bh, x + bw, 178], fill=(72, 40, 80)); x += bw + rnd.randint(1, 6)
-            cam = Camera((-60 + t * 1.6, 168, 500), (-20 + t * 1.2, 104, 0), 62)
+            cam = orbit_cam(u, 0, 40, (0, 10), 118, 64, 520, 380, 148, 214, ty=102 + 8 * math.sin(t * 0.05), fov=64)
             sc = Scene3D(cam, fog_col=(120, 60, 80), fog_start=650, fog_end=2300)
-            sc.floor(-900, -180, 900, 240, 12, 3, [(78, 52, 74), (62, 40, 62)], y=0)
-            sc.box(-160, 0, 210, 620, 44, 34, (120, 82, 96), top=(160, 116, 124))
-            sc.box(300, 0, 208, 40, 110, 44, (120, 82, 96))
-            add_chain(sc, -420, 0, 20, 9, 78, t, 10, 4.0, w=58, h=106, d=28, cols=((240, 200, 80), (224, 92, 68)), stagger=1.8, max_tilt=80.0)
+            sc.floor(-900, -180, 900, 240, 12, 3, [(84, 56, 78), (62, 40, 62)], y=0, accent=(150, 90, 80))
+            sc.box(-160, 0, 215, 680, 44, 38, (120, 82, 96), top=(164, 120, 128), front=(100, 68, 82))
+            for i in range(6):
+                sc.box(-450 + i * 150, 44, 215, 12, 54, 12, (154, 114, 118), top=(190, 144, 140))
+            sc.box(380, 0, 255, 136, 196, 136, (96, 70, 90), top=(150, 112, 124), front=(84, 60, 80), back=(74, 52, 72))
+            sc.box(380, 196, 255, 156, 16, 156, (70, 52, 70), top=(124, 92, 104))
+            prop_crate(sc, -330, 150, 84, 78, (150, 108, 80), yaw=0.3)
+            prop_lamp(sc, 250, 150, 0.0, 190, (250, 222, 140), r=26)
+            prop_rug(sc, 20, 62, 360, 170, (150, 60, 66), (240, 196, 96), y=1.0)
+            add_chain(sc, -430, 0, 20, 9, 78, t, 10, 4.6, w=58, h=106, d=28, cols=((240, 200, 80), (224, 92, 68)), stagger=1.8, max_tilt=80.0)
             sc.shadow(20, 60, 96, 58)
-            heroes().add(sc, 0, (20, 0, 60), yaw_deg=-14 + 10 * math.sin(t * 0.07), clip=2, frame=t // 3, scale=1.12)
+            heroes().add(sc, 0, (20, 0, 60), yaw_deg=-14 + 20 * wob, clip=2, frame=t // 3, scale=1.12)
             sc.flush(im, d)
-            text(d, 8, 6, "HERO 1 OF 6", 1, (250, 240, 200), shadow=(40, 20, 30))
             if t > 8:
                 bubble_text(d, 0, 196, "MR. DOMINO", 2, center=True, top=(255, 232, 120), bot=(224, 120, 70))
-        elif who == 1:                                       # beach boardwalk sunset
+        elif who == 1:                                       # beach boardwalk at sunset
             im = sky_image((46, 108, 152), (252, 190, 130)); d = ImageDraw.Draw(im)
-            d.ellipse([40, 84, 104, 148], fill=(255, 232, 168))
-            # sea band + wave lines
-            d.rectangle([0, 148, W, 184], fill=(26, 104, 132))
+            d.ellipse([40, 80, 108, 148], fill=(255, 232, 168)); d.ellipse([52, 92, 96, 136], fill=(255, 246, 212))
+            d.rectangle([0, 148, W, 186], fill=(26, 104, 132))
+            for k in range(1, 7):
+                d.rectangle([0, 148 + k * 6, W, 149 + k * 6], fill=(44 + k * 8, 128 + k * 8, 148 + k * 4))
             for k in range(5):
-                yy = 152 + k * 6
+                yy = 154 + k * 6
                 for xx in range(-20 + int((t * (1 + k * 0.4)) % 40), W, 40):
-                    d.line([xx, yy, xx + 16, yy], fill=(120, 190, 200), width=1)
-            cam = Camera((-40 + t * 1.5, 166, 500), (-10 + t * 1.0, 100, 0), 62)
-            sc = Scene3D(cam, fog_col=(210, 170, 140), fog_start=650, fog_end=2400)
-            sc.floor(-900, -180, 900, 240, 10, 3, [(236, 214, 170), (220, 192, 142)], y=0, accent=(244, 228, 190))
-            # boardwalk posts and parasol
-            for i in range(5):
-                sc.box(-360 + i * 150, 0, 190, 22, 120, 22, (132, 94, 62), top=(176, 130, 88))
-            sc.box(250, 0, 120, 12, 190, 12, (240, 226, 200), top=(255, 244, 220))
-            sc.quad([(170, 190, 120), (330, 190, 120), (330, 208, 120), (170, 208, 120)], (240, 96, 150), lit=False)
-            add_chain(sc, -430, 0, 30, 9, 76, t, 8, 4.0, w=56, h=102, d=26, cols=((252, 226, 230), (238, 100, 160)), ptop=3, pbot=4, stagger=1.8, max_tilt=80.0)
+                    d.line([xx, yy, xx + 16, yy], fill=(130, 200, 210), width=1)
+            cam = orbit_cam(u, 10, 40, (0, 10), 74, 124, 520, 390, 136, 208, ty=100 + 8 * wob, fov=64)
+            sc = Scene3D(cam, fog_col=(214, 176, 144), fog_start=650, fog_end=2400)
+            sc.floor(-900, -180, 900, 240, 12, 3, [(236, 214, 170), (214, 184, 134)], y=0, accent=(246, 230, 192))
+            for i in range(6):
+                sc.box(-390 + i * 156, 0, 220, 24, 128 + (i & 1) * 14, 24, (132, 94, 62), top=(178, 132, 90), front=(112, 78, 52))
+            sc.box(250, 0, 118, 14, 196, 14, (240, 226, 200), top=(255, 244, 220))
+            sc.quad([(168, 190, 118), (332, 190, 118), (332, 210, 118), (168, 210, 118)], (240, 96, 150), lit=False)
+            sc.quad([(168, 210, 118), (332, 210, 118), (300, 232, 118), (200, 232, 118)], (250, 220, 230), lit=False)
+            prop_crate(sc, -260, 130, 86, 70, (240, 236, 224), yaw=0.25)
+            prop_barrel(sc, -330, 110, 26, 30, (120, 200, 220), (250, 236, 210), y=70, sides=10)
+            prop_rug(sc, 10, 66, 340, 170, (240, 176, 200), (200, 76, 136), y=1.0)
+            add_chain(sc, -430, 0, 30, 9, 76, t, 8, 4.2, w=56, h=102, d=26, cols=((252, 226, 230), (238, 100, 160)), ptop=3, pbot=4, stagger=1.8, max_tilt=80.0)
             sc.shadow(10, 70, 94, 56)
-            heroes().add(sc, 1, (10, 0, 70), yaw_deg=12 - 10 * math.sin(t * 0.08), clip=2, frame=t // 3, scale=1.1)
+            heroes().add(sc, 1, (10, 0, 70), yaw_deg=12 - 22 * wob, clip=2, frame=t // 3, scale=1.1)
             sc.flush(im, d)
-            text(d, 8, 6, "HERO 2 OF 6", 1, (250, 240, 210), shadow=(20, 50, 70))
             if t > 8:
                 bubble_text(d, 0, 196, "MISS DOMINO", 2, center=True, top=(255, 236, 244), bot=(236, 100, 160))
         elif who == 2:                                       # night street, Bruce smashes a domino stack
             im = sky_image((10, 12, 40), (44, 34, 86)); d = ImageDraw.Draw(im)
             d.ellipse([236, 30, 276, 70], fill=(236, 236, 210)); d.ellipse([246, 34, 282, 68], fill=(16, 16, 48))
-            draw_stars(d, t, 26, 8, ymax=90)
-            bhx = -80 + t * 1.0
-            cam = Camera((bhx - 330, 150, 195), (bhx + 160, 88, -90), 64)
+            draw_stars(d, t, 28, 8, ymax=90)
+            bhx = -80 + t * 1.15
+            cam = Camera((bhx - 340 - 30 * math.sin(t * 0.04), 152 + 30 * math.sin(t * 0.05), 205 + 60 * math.sin(t * 0.035)), (bhx + 160, 88, -90), 64)
             sc = Scene3D(cam, fog_col=(40, 36, 80), fog_start=650, fog_end=2300)
-            # road + sidewalks
-            sc.floor(-900, -340, 900, 340, 12, 4, [(58, 60, 82), (50, 52, 72)], y=0)
-            for i in range(7):
-                sc.box(-600 + i * 200, 2, 40, 90, 4, 16, (230, 214, 150), top=(240, 226, 170))
-            # brick buildings on both sides of the street with lit windows
+            sc.floor(-900, -340, 900, 340, 14, 5, [(62, 64, 88), (48, 50, 70)], y=0, accent=(126, 110, 80))
+            for i in range(8):
+                sc.box(-660 + i * 190, 1.5, 40, 86, 4, 16, (230, 214, 150), top=(244, 230, 176))
+            for bz in (196, -196):
+                for i in range(5):
+                    sc.box(-660 + i * 300, 0, bz, 240, 22, 40, (120, 112, 120), top=(164, 152, 152))
             for side in (-1, 1):
                 for i in range(4):
-                    bx = -480 + i * 290
-                    bz = side * 400
+                    bx = -480 + i * 290; bz = side * 430
                     bh = 300 + ((i * 7 + (side + 1) * 5) % 4) * 54
                     sc.box(bx, 0, bz, 250, bh, 120, (72, 40, 70), top=(100, 62, 92), front=(92, 52, 78))
                     wz = bz - side * 61
@@ -910,198 +1130,237 @@ def ending_scene(who, t):
                                 wx = bx - 76 + k * 76; wy = 80 + r * 78
                                 sc.quad([(wx - 18, wy, wz), (wx + 18, wy, wz), (wx + 18, wy + 44, wz), (wx - 18, wy + 44, wz)],
                                         (250, 214, 110) if (r + k) % 2 else (110, 190, 230), lit=False, fog=False)
-            # streetlamp
-            sc.box(180, 0, 110, 12, 230, 12, (40, 44, 62), top=(80, 86, 110))
-            sc.box(180, 230, 110, 46, 16, 30, (250, 226, 130), top=(255, 236, 160))
-            # falling stack of dominoes (Bruce knocked them over)
+            prop_lamp(sc, 180, 112, 0.0, 236, (250, 226, 130), r=30)
+            prop_barrel(sc, 300, 160, 34, 74, (70, 84, 110), (160, 170, 190))
+            prop_barrel(sc, 360, 176, 30, 62, (70, 84, 110), (160, 170, 190))
             for i in range(4):
                 k = ramp(t, 20 + i * 5, 34 + i * 5)
                 add_domino(sc, -200 + i * 70 + k * 110, 0, -20, tilt_deg=(84 if i == 0 else 62) * k, w=58, h=108, d=26,
                            top_col=(244, 240, 230), bot_col=(232, 228, 214), ptop=6, pbot=6)
+            fl = clamp((t - 26) / 14.0)
+            if 0 < fl < 1:
+                prop_crate(sc, -320 - fl * 160, -60 - fl * 40, 54, 50, (250, 190, 90), yaw=fl * 1.6, y=30 + 90 * math.sin(fl * math.pi))
             sc.shadow(bhx, -40, 104, 62)
             stomp = 6 * abs(math.sin(t * 0.28))
             heroes().add(sc, 2, (bhx, 0, -40), yaw_deg=52, clip=2, frame=t // 3, scale=1.12, bob=stomp * 0.4)
             sc.flush(im, d)
-            if t > 24 and t < 60:
+            if 24 < t < 60:
                 text(d, 0, 38, "SMASH!", 3, (255, 244, 160), center=True, shadow=(110, 40, 30))
-            text(d, 8, 6, "HERO 3 OF 6", 1, (250, 240, 210), shadow=(20, 16, 44))
             if t > 8:
                 bubble_text(d, 0, 196, "BRUCE", 2, center=True, top=(240, 226, 255), bot=(166, 122, 232))
         elif who == 3:                                       # station platform at night, steam and rails
             im = sky_image((14, 18, 52), (86, 62, 92)); d = ImageDraw.Draw(im)
-            draw_stars(d, t, 30, 12, ymax=100)
-            cam = Camera((-10 + t * 0.9, 156, 360), (20 + t * 0.5, 100, 50), 62)
+            draw_stars(d, t, 32, 12, ymax=100)
+            cam = Camera((-16 + t * 0.9, 150 + t * 0.55, 372 - t * 0.55), (24 + t * 0.5, 100, 50), 63)
             sc = Scene3D(cam, fog_col=(70, 56, 88), fog_start=650, fog_end=2400)
-            sc.floor(-1000, -200, 1000, 240, 12, 3, [(196, 176, 150), (150, 130, 110)], y=0, accent=(230, 214, 190))
-            # platform canopy: columns and roof beam
+            sc.floor(-1000, -200, 1000, 240, 14, 4, [(196, 176, 150), (146, 126, 106)], y=0, accent=(232, 216, 192))
             for i in range(5):
-                sc.box(-620 + i * 310, 0, 150, 34, 330, 34, (92, 70, 58), top=(132, 104, 84))
-            sc.box(0, 330, 150, 1500, 34, 150, (70, 54, 48), top=(104, 80, 66))
-            # train on the far track (lit windows)
+                sc.box(-620 + i * 310, 0, 150, 34, 334, 34, (92, 70, 58), top=(136, 106, 86), front=(74, 56, 46))
+            sc.box(0, 334, 150, 1500, 34, 150, (70, 54, 48), top=(108, 84, 68))
+            for i in range(3):
+                sc.box(-420 + i * 420, 0, -60, 230, 46, 60, (110, 84, 66), top=(150, 118, 92))
             for i in range(5):
                 cx = -680 + i * 330
                 sc.box(cx, 30, -330, 290, 190, 150, (64, 96, 76), top=(90, 130, 100), front=(52, 84, 62))
                 for k in range(3):
                     wx = cx - 100 + k * 76
                     sc.quad([(wx, 100, -252), (wx + 56, 100, -252), (wx + 56, 156, -252), (wx, 156, -252)], (250, 220, 130), lit=False, fog=False)
-            # steam puffs
+                sc.box(cx, 30, -254, 30, 190, 6, (46, 70, 56))
+            prop_crate(sc, 330, 110, 64, 58, (140, 104, 76), yaw=0.2)
+            prop_crate(sc, 392, 96, 48, 44, (120, 88, 64), yaw=-0.2)
+            prop_lamp(sc, -230, 130, 0.0, 250, (250, 226, 150), r=30)
             for i in range(7):
-                px = int((260 + i * 34 + t * 2) % (W + 80)) - 40
+                px = int((240 + i * 34 + t * 2) % (W + 80)) - 40
                 py = 140 - (i * 11 + t * 1.4) % 70
                 rr = 12 + (i % 3) * 6
                 d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=(210, 206, 214))
-            add_chain(sc, -440, 0, 40, 9, 78, t, 8, 4.0, w=56, h=102, d=26, cols=((244, 168, 86), (120, 76, 196)), ptop=1, pbot=1, stagger=1.8, max_tilt=80.0)
+            add_chain(sc, -440, 0, 40, 9, 78, t, 8, 4.2, w=56, h=102, d=26, cols=((244, 168, 86), (120, 76, 196)), ptop=1, pbot=1, stagger=1.8, max_tilt=80.0)
             sc.shadow(20, 76, 94, 56)
-            heroes().add(sc, 3, (20, 0, 76), yaw_deg=8 - 8 * math.sin(t * 0.08), clip=1, frame=t // 2, scale=1.08)
+            heroes().add(sc, 3, (20, 0, 76), yaw_deg=8 - 10 * wob, clip=1, frame=t // 2, scale=1.08)
             sc.flush(im, d)
-            text(d, 8, 6, "HERO 4 OF 6", 1, (250, 240, 210), shadow=(20, 16, 44))
             if t > 8:
                 bubble_text(d, 0, 196, "PIERRE", 2, center=True, top=(255, 232, 190), bot=(238, 150, 64))
-        elif who == 4:                                       # searchlight night: DAM?0 in the beams
+        elif who == 4:                                       # searchlight night: D-M-?0 in the beams
             im = sky_image((6, 8, 16), (26, 32, 26)); d = ImageDraw.Draw(im)
             draw_stars(d, t, 26, 20, ymax=110, col=(240, 236, 190))
-            # sweeping searchlight beams
             for k, bx in enumerate((70, 250)):
                 ang = math.radians(-70 + 20 * math.sin(t * 0.06 + k * 1.6))
                 x1 = bx + math.cos(ang) * 320; y1 = 170 + math.sin(ang) * 320
                 d.polygon([(bx - 10, 176), (bx + 10, 176), (x1 + 34, y1), (x1 - 34, y1)], fill=(74, 80, 52))
-            cam = Camera((-20 + t * 1.1, 152, 470), (-10 + t * 0.7, 98, 0), 62)
+            cam = orbit_cam(u, -10, 40, (0, 10), 104, 62, 520, 385, 128, 204, ty=98 + 7 * wob, fov=64)
             sc = Scene3D(cam, fog_col=(24, 30, 24), fog_start=650, fog_end=2200)
-            sc.floor(-900, -180, 900, 240, 12, 3, [(52, 50, 38), (40, 38, 30)], y=0, accent=(150, 126, 48))
-            # ring of dark pillars with gold caps
+            sc.floor(-900, -180, 900, 240, 12, 3, [(58, 56, 42), (38, 36, 28)], y=0, accent=(160, 132, 52))
             for i in range(6):
                 a = i * math.pi / 3 + 0.4
-                px = math.cos(a) * 380; pz = -30 + math.sin(a) * 120
-                sc.box(px, 0, pz, 54, 260, 54, (42, 40, 34), top=(220, 186, 74))
-            add_chain(sc, -420, 0, 30, 8, 82, t, 8, 4.0, w=56, h=104, d=26, cols=((244, 216, 96), (140, 196, 120)), ptop=9, pbot=9, stagger=1.8, max_tilt=80.0)
+                px = math.cos(a) * 390; pz = -30 + math.sin(a) * 120
+                prop_pillar(sc, px, pz, 58, 264, (44, 42, 36), (224, 190, 78), stripe=(160, 134, 52))
+            prop_crate(sc, -260, 120, 80, 72, (150, 128, 60), yaw=0.3)
+            prop_crate(sc, -300, 190, 60, 56, (110, 96, 48), yaw=-0.2)
+            prop_barrel(sc, 300, 150, 38, 84, (80, 90, 50), (232, 200, 96))
+            prop_rug(sc, 10, 66, 350, 170, (70, 92, 50), (240, 208, 90), y=1.0)
+            add_chain(sc, -420, 0, 30, 8, 82, t, 8, 4.2, w=56, h=104, d=26, cols=((244, 216, 96), (140, 196, 120)), ptop=9, pbot=9, stagger=1.8, max_tilt=80.0)
             sc.shadow(10, 66, 96, 58)
-            heroes().add(sc, 4, (10, 0, 66), yaw_deg=6 * math.sin(t * 0.06), clip=0, frame=t // 4, scale=1.1)
+            heroes().add(sc, 4, (10, 0, 66), yaw_deg=10 * wob, clip=0, frame=t // 4, scale=1.1)
             sc.flush(im, d)
-            text(d, 8, 6, "HERO 5 OF 6", 1, (250, 240, 200), shadow=(20, 20, 16))
             if t > 8:
                 bubble_text(d, 0, 196, "D-M-?0", 2, center=True, top=(255, 238, 140), bot=(222, 176, 52))
         else:                                                # AIDOM: chrome corridor with neon rings
             im = sky_image((4, 12, 36), (16, 52, 96)); d = ImageDraw.Draw(im)
             draw_stars(d, t, 46, 30, ymax=170, col=(180, 236, 255))
-            cam = Camera((-30 + t * 1.4, 150, 500), (-10 + t * 0.9, 104, 0), 62)
+            cam = orbit_cam(u, 0, 50, (0, 10), 100, 58, 520, 385, 142, 216, ty=100 + 8 * wob, fov=64)
             sc = Scene3D(cam, fog_col=(10, 40, 80), fog_start=650, fog_end=2400)
-            sc.floor(-1000, -200, 1000, 240, 12, 3, [(24, 74, 110), (16, 52, 84)], y=0, accent=(90, 220, 255))
-            # neon ring gates (boxes forming portals)
+            sc.floor(-1000, -200, 1000, 240, 14, 4, [(30, 82, 122), (16, 52, 84)], y=0, accent=(90, 220, 255))
             for i in range(4):
                 gx = -520 + i * 300
                 sc.box(gx - 110, 0, 60, 22, 250, 22, (26, 96, 150), top=(90, 220, 255))
                 sc.box(gx + 110, 0, 60, 22, 250, 22, (26, 96, 150), top=(90, 220, 255))
                 sc.box(gx, 250, 60, 242, 22, 22, (26, 96, 150), top=(90, 220, 255))
-            add_chain(sc, -440, 0, 30, 9, 78, t, 8, 4.0, w=56, h=102, d=26, cols=((210, 230, 242), (84, 190, 236)), ptop=1, pbot=0, stagger=1.8, max_tilt=80.0)
+                sc.box(gx, 0, 60, 242, 10, 30, (20, 70, 110), top=(60, 170, 220))
+            prop_pillar(sc, -250, 170, 46, 190, (30, 84, 130), (120, 226, 255), stripe=(90, 220, 255))
+            prop_pillar(sc, 250, 170, 46, 190, (30, 84, 130), (120, 226, 255), stripe=(90, 220, 255))
+            prop_rug(sc, 10, 66, 350, 170, (40, 110, 160), (90, 220, 255), y=1.0)
+            add_chain(sc, -440, 0, 30, 9, 78, t, 8, 4.2, w=56, h=102, d=26, cols=((210, 230, 242), (84, 190, 236)), ptop=1, pbot=0, stagger=1.8, max_tilt=80.0)
             sc.shadow(20, 72, 94, 56, col=(6, 24, 44))
-            heroes().add(sc, 5, (20, 0, 72), yaw_deg=6 * math.sin(t * 0.07), clip=2, frame=t // 3, scale=1.12)
+            heroes().add(sc, 5, (20, 0, 72), yaw_deg=8 * wob, clip=2, frame=t // 3, scale=1.12)
             sc.flush(im, d)
-            # antenna glow
-            gx, gy, gz = 20, 0, 72
-            # project an approximate orb position above the head
-            q = cam.project((gx, 238, gz))
+            q = cam.project((20, 238, 72))
             if q:
                 r = 5 + 2 * math.sin(t * 0.3)
                 d.ellipse([q[0] - r * 2, q[1] - r * 2, q[0] + r * 2, q[1] + r * 2], fill=(70, 190, 240))
                 d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(220, 250, 255))
-            text(d, 8, 6, "HERO 6 OF 6", 1, (220, 246, 255), shadow=(8, 26, 50))
             if t > 8:
                 bubble_text(d, 0, 196, "AIDOM", 2, center=True, top=(226, 248, 255), bot=(80, 190, 236))
         return im
-    # ---------------- scene 2: the mother domino falls, the chain runs through all stages (tint per hero)
-    if t < END_FIN_F:
+    # ---------------- act 2: the Mother Domino falls in the factory, the hero's beat, the stage row lights
+    if t < END_ACT2:
+        u = t - END_ACT1
+        un = u / float(END_ACT2 - END_ACT1)
+        push = smooth(un)
         im = sky_image(deep, mid); d = ImageDraw.Draw(im)
         if who in (4, 5):
-            draw_stars(d, t, 34, 7 + who, ymax=140)
-        if who == 3:
-            d.rectangle([0, 148, W, 180], fill=(26, 104, 132))
-        cam = Camera((-20 + u * 0.9, 168, 520), (0 + u * 0.5, 120, 120), 62)
-        sc = Scene3D(cam, fog_col=deep, fog_start=700, fog_end=2400)
-        sc.floor(-1200, -140, 1200, 260, 12, 3, [shade_c(mid, 0.62), shade_c(deep, 1.15)], y=0)
-        # giant golden mother domino falls
-        drop = ramp(u, 14, 58)
-        tilt = -62 * drop
-        add_domino(sc, -40, 0, 150, tilt_deg=tilt, w=150, h=270, d=46, top_col=(244, 210, 92), bot_col=(230, 106, 74), ptop=3, pbot=5, ink=(34, 24, 26))
-        # row of coloured stage dominoes that light up in turn
-        for i, (nm, col) in enumerate(STAGE_DEFS):
-            k = ramp(u, 18 + i * 6, 30 + i * 6)
-            add_domino(sc, 250 + i * 62, 0, 60 + (i % 2) * 40, tilt_deg=70 * k, w=42, h=84, d=20,
-                       top_col=shade_c(col, 1.25), bot_col=(240, 230, 206), ptop=1, pbot=1, shadow=False)
-        # hero beside the mother domino, cheering
-        sc.shadow(110, 80, 90, 56)
-        heroes().add(sc, who, (110, 0, 80), yaw_deg=-10, clip=2, frame=t // 3, scale=1.02)
+            draw_stars(d, t, 30, 7 + who, ymax=110)
+        cam = Camera((-150 + 290 * push, 332 - 116 * push, 740 - 300 * push), (12, 148 - 18 * push, 140), 63 - 5 * push)
+        sc = Scene3D(cam, fog_col=shade_c(deep, 1.0), fog_start=700, fog_end=2800)
+        scene_factory(sc, t, stamp=False, big=False, chain_t0=None)
+        drop = ramp(u, 12, 54)
+        tilt = -66 * drop
+        after = u > 54
+        add_domino(sc, -112, 0, 162, tilt_deg=tilt + (5 * abs(math.sin(u * 0.5)) if after and u < 70 else 0), w=172, h=304, d=52,
+                   top_col=(246, 212, 94), bot_col=(230, 106, 74), ptop=3, pbot=5, ink=(34, 24, 26))
+        stages8 = STAGE_DEFS + [("THE TOY-SOLDIER PLAY ROOM", (210, 140, 90))]
+        for i, (nm, col) in enumerate(stages8):
+            k = ramp(u, 16 + i * 5, 28 + i * 5)
+            add_domino(sc, 236 + (i % 4) * 68, 0, 40 + (i // 4) * 96, tilt_deg=72 * k, w=44, h=88, d=20,
+                       top_col=shade_c(col, 1.3), bot_col=(242, 234, 214), ptop=1, pbot=1, shadow=False)
+        if who == 2:
+            prop_crate(sc, 250, 40, 72, 66, (150, 112, 68), yaw=0.4)
+        elif who == 1:
+            prop_rug(sc, 112, 96, 300, 150, (236, 176, 196), (240, 96, 170), y=1.2)
+        elif who == 3:
+            prop_rug(sc, 112, 96, 300, 150, (240, 170, 90), (120, 76, 196), y=1.2)
+        elif who == 4:
+            prop_rug(sc, 112, 96, 300, 150, (240, 214, 96), (110, 190, 120), y=1.2)
+        elif who == 5:
+            prop_rug(sc, 112, 96, 300, 150, (150, 210, 240), (90, 220, 255), y=1.2)
+        else:
+            prop_rug(sc, 112, 96, 300, 150, (230, 110, 90), (255, 214, 96), y=1.2)
+        sc.shadow(112, 92, 98, 60, col=shade_c(deep, 0.5))
+        heroes().add(sc, who, (112, 0, 92), yaw_deg=-12 + 10 * math.sin(u * 0.07), clip=2 if who != 2 else 1, frame=t // 3, scale=1.04)
+        if who == 5:
+            q = cam.project((112, 250, 92))
+            if q:
+                r = 5 + 2 * math.sin(u * 0.3)
+                d.ellipse([q[0] - r * 2, q[1] - r * 2, q[0] + r * 2, q[1] + r * 2], fill=(70, 190, 240))
+                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(220, 250, 255))
         sc.flush(im, d)
+        if 50 <= u < 78:
+            age = u - 50
+            for i in range(14):
+                a = i * 0.449 + age * 0.11
+                rr = 30 + age * 4.6
+                px = 130 + math.cos(a) * rr * 1.5; py = 150 + math.sin(a) * rr * 0.7
+                if 4 < px < W - 4 and 30 < py < H - 34:
+                    d.rectangle([px, py, px + 3, py + 3], fill=(255, 234, 150))
         if u < 56:
             if u >= 4:
-                text(d, 0, 10, "THE MOTHER DOMINO FALLS!", 2, (250, 248, 240), center=True, shadow=(20, 14, 26))
+                text(d, 0, 8, "THE MOTHER DOMINO FALLS!", 2, (250, 248, 240), center=True, shadow=(20, 14, 26))
+            if u >= 26:
+                subtitle(d, "THE LINE REACHES THE FACTORY.", y=32, col=(255, 226, 110))
         else:
-            text(d, 0, 8, "THE CITY IS SAFE...", 2, (250, 248, 240), center=True, shadow=(20, 14, 26))
-            text(d, 0, 30, "FOR NOW!", 2, (255, 226, 110), center=True, shadow=(20, 14, 26))
-        if u >= 30:
-            text(d, 0, 62, "THE CHAIN RUNS THROUGH", 1, (255, 226, 110), center=True, shadow=(20, 14, 26))
-        if u >= 40:
-            text(d, 0, 76, "ALL SEVEN STAGES!", 1, (255, 226, 110), center=True, shadow=(20, 14, 26))
+            text(d, 0, 8, "THE LINE IS COMPLETE!", 2, (255, 232, 110), center=True, shadow=(20, 14, 26))
+            subtitle(d, HERO_BEATS[who], y=34, col=(250, 246, 232))
+            if u >= 98:
+                subtitle(d, "THE CITY IS SAFE... FOR NOW!", y=52, col=(250, 246, 232))
         return im
-    # ---------------- scene 3: per-hero finale card
+    # ---------------- act 3: finale card over the factory, the fallen Mother Domino behind the hero
+    v = t - END_ACT2
+    span = END_LEN - END_ACT2
     if who == 1:
-        im = sky_image((46, 100, 140), (246, 178, 130))
+        im = sky_image((34, 78, 110), (180, 120, 96))
     elif who == 4:
         im = sky_image((8, 12, 10), (38, 52, 34))
     elif who == 5:
         im = sky_image((4, 12, 36), (20, 70, 120))
     else:
-        im = sky_image(deep, mid)
+        im = sky_image(shade_c(deep, 0.95), shade_c(mid, 0.72))
     d = ImageDraw.Draw(im)
-    draw_stars(d, t, 36, 3 + who, ymax=150, col=(240, 240, 255) if who not in (0, 1, 3) else (255, 236, 200))
-    cam = Camera((0, 132, 470), (0, 108, 0), 62)
-    sc = Scene3D(cam, fog_col=mid, fog_start=700, fog_end=2600)
-    sc.floor(-700, -160, 700, 200, 10, 3, [shade_c(mid, 0.55), shade_c(deep, 1.1)], y=0)
-    sc.shadow(0, 40, 100, 60, col=shade_c(deep, 0.6))
-    heroes().add(sc, who, (0, 0, 40), yaw_deg=8 * math.sin(v * 0.08), clip=2, frame=t // 3, scale=1.22)
+    draw_stars(d, t, 34, 3 + who, ymax=120, col=(240, 240, 255) if who not in (0, 1, 3) else (255, 236, 200))
+    cam = Camera((-18 + v * 0.45, 176 - v * 0.35, 512 - v * 1.0), (0, 118, 60), 61)
+    sc = Scene3D(cam, fog_col=shade_c(deep, 1.0), fog_start=700, fog_end=2700)
+    scene_factory(sc, 30, stamp=False, big=False, chain_t0=None)
+    add_domino(sc, -192, 0, 196, tilt_deg=-74, w=172, h=304, d=52, top_col=(246, 212, 94), bot_col=(230, 106, 74), ptop=3, pbot=5, shadow=False)
+    add_domino(sc, 196, 0, 214, tilt_deg=68, w=70, h=130, d=28, top_col=shade_c(acc, 1.2), bot_col=(240, 232, 210), ptop=2, pbot=2, shadow=False)
+    sc.shadow(0, 72, 104, 64, col=shade_c(deep, 0.5))
+    heroes().add(sc, who, (0, 0, 72), yaw_deg=8 * math.sin(v * 0.09), clip=2, frame=t // 3, scale=1.2)
     sc.flush(im, d)
     if who == 5:
-        q = cam.project((0, 272, 40))
+        q = cam.project((0, 272, 72))
         if q:
             r = 6 + 2 * math.sin(t * 0.3)
             d.ellipse([q[0] - r * 2, q[1] - r * 2, q[0] + r * 2, q[1] + r * 2], fill=(70, 190, 240))
             d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(220, 250, 255))
     _hero_finale(im, d, who, v)
-    # fade to black at the end
-    if v > END_LEN - END_FIN_F - 16:
-        k = ramp(v, END_LEN - END_FIN_F - 16, END_LEN - END_FIN_F - 2)
+    if v > span - 16:
+        k = ramp(v, span - 16, span - 2)
         im = Image.blend(im, Image.new('RGB', (W, H), (0, 0, 0)), k)
     return im
 
 
-# ------------------------------------------------------------------ film: STAFF (1050 frames, 70 s)
-STAFF_LEN = 1050
+# ------------------------------------------------------------------ film: STAFF (~2 minutes)
+STAFF_LEN = 1900
 STAFF_GAP = 19
 STAFF_LINES = [
     "*NO ONE CAN STOP MR. DOMINO 2", "",
+    "*BACK FROM THE BONEYARD", "",
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
-    "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
     "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   D-M-?0", "AIDOM   THE CHROME ONE", "",
     "*STAGES", "QUICK MART   TOY STORE", "DINER KITCHEN   VIDEO ARCADE", "BEACH BOARDWALK   TRAIN STATION", "DOMINO FACTORY   BATTLEFIELD", "",
+    "*STAGE RULES", "FREEZER   LIFT SHELF   SPILL", "SCREEN FLIP   HIGH TIDE", "TIMETABLE   CONVEYOR   PLAY ROOM", "",
+    "*AIDOM", "NEVER TIRES - HALF REFUNDS", "",
+    "*MUSIC", "THE OWNER'S SEVEN SONGS", "PLAYED AS CD-DA TRACKS", "",
     "*MOVIES", "RENDERED 3D FILMS", "MDEC PICTURE, XA SOUND", "",
-    "*MUSIC", "12 - C4", "",
-    "*STAGE ART", "THE SEVEN NEW STAGES", "AND THE HIDDEN BATTLEFIELD", "",
-    "*SOUND EFFECTS", "THE ORIGINAL GAME'S SE BANK", "",
-    "*THANK YOU FOR PLAYING!", "ALL SEVEN STAGES ARE CLEAR.", "AIDOM, THE CHROME ONE, IS YOURS.", "SEE YOU IN THE NEXT CHAIN!", "",
+    "*STAGE ART", "EIGHT STAGES AND A PLAY ROOM", "",
+    "*THANK YOU FOR PLAYING!", "THE LINE REACHED THE MOTHER DOMINO.", "SEE YOU IN THE NEXT CHAIN!", "",
 ]
 
 
 def staff_frame(t):
     im = sky_image((4, 6, 22), (22, 22, 60)); d = ImageDraw.Draw(im)
     draw_stars(d, t, 54, 5, ymax=200, drift=t * 0.02)
-    # slowly rotating 3D domino in the backdrop
-    cam = Camera((0, 150, 560), (0, 120, 0), 62)
+    # slowly orbiting 3D backdrop: the fallen gold domino, a row of stage dominoes and hazard pillars
+    ang = math.radians(118 + 36 * math.sin(t * 0.0045))
+    cam = Camera((math.cos(ang) * 520, 176 + 30 * math.sin(t * 0.006), 90 + math.sin(ang) * 520), (0, 120, 90), 62)
     sc = Scene3D(cam, fog_col=(16, 16, 44), fog_start=800, fog_end=2600)
-    sc.floor(-1200, -100, 1200, 420, 12, 4, [(18, 22, 46), (14, 18, 38)], y=-120)
-    yaw = (t * 0.9) % 360
-    add_domino(sc, 150, -40, 190, yaw_deg=yaw, tilt_deg=8 * math.sin(t * 0.04), w=150, h=280, d=46,
+    sc.floor(-1200, -140, 1200, 420, 12, 4, [(24, 28, 56), (16, 20, 42)], y=-30, accent=(50, 46, 86))
+    for px in (-620, 620):
+        prop_pillar(sc, px, 300, 90, 420, (32, 34, 62), (60, 64, 100), stripe=(196, 160, 62))
+    add_domino(sc, -170, -30, 210, yaw_deg=(t * 0.8) % 360, tilt_deg=8 * math.sin(t * 0.04), w=150, h=280, d=46,
                top_col=(240, 204, 84), bot_col=(222, 96, 70), ptop=3, pbot=5, shadow=False)
-    add_domino(sc, -180, -60, 240, yaw_deg=-yaw * 0.7, tilt_deg=6 * math.sin(t * 0.05 + 1), w=90, h=170, d=30,
+    add_domino(sc, 120, -30, 250, yaw_deg=-(t * 0.55) % 360, tilt_deg=6 * math.sin(t * 0.05 + 1), w=90, h=170, d=30,
                top_col=(120, 190, 236), bot_col=(236, 238, 244), ptop=1, pbot=0, shadow=False)
+    for i, (nm, col) in enumerate(STAGE_DEFS + [("PLAY ROOM", (210, 140, 90))]):
+        add_domino(sc, -330 + i * 94, -30, 330, tilt_deg=(0 if (t // 30 + i) % 2 else 56), w=34, h=66, d=16,
+                   top_col=shade_c(col, 1.3), bot_col=(240, 232, 210), ptop=1, pbot=1, shadow=False)
     sc.flush(im, d)
     # darkened centre band behind the credits for legibility (the 3D backdrop shows through)
     im.paste(Image.blend(im.crop((46, 0, W - 46, H)), Image.new('RGB', (W - 92, H), (8, 8, 22)), 0.66), (46, 0))
@@ -1117,7 +1376,6 @@ def staff_frame(t):
         if y < -14 or y > H:
             continue
         if line.startswith('*'):
-            sc_ = 2 if i == 0 else 1
             if i == 0:
                 bubble_text(d, 0, y, line[1:], 2, center=True, top=(255, 232, 110), bot=(224, 140, 40))
             else:

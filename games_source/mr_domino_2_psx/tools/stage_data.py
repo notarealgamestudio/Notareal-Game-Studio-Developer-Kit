@@ -27,8 +27,17 @@ TILE_KINDS = {"recover": "TK_RECOVER", "reset": "TK_RESET", "accel": "TK_ACCEL",
               "jump": "TK_JUMP", "drop": "TK_DROP", "drain": "TK_DRAIN"}
 # how a trick switch's gadget reacts in its cutscene (src/main.c): hop, topple, spin, slide along the course,
 # burst of sparks, rise and drop back, or swing/wobble.  The cutscene then knocks the next marked row down.
-FX_KINDS = ["hop", "topple", "spin", "slide", "burst", "rise", "swing"]
+FX_KINDS = ["hop", "topple", "spin", "slide", "burst", "rise", "swing", "shake", "flip", "press", "roll", "pour"]
 FX_ENUM = {k: "FX_" + k.upper() for k in FX_KINDS}
+# a trick's own score value (points x the chain link it fires on)
+TRICK_VALUES = [100, 120, 150, 200, 250]
+# the sequel's own rule for a stage (or a stage part), src/main.c: a freezer cold lane, a lift shelf, a kitchen
+# spill (slippery steering), a mirrored arcade screen, the boardwalk high tide, the station timetable, the factory
+# conveyor and the play-room toy volley.  Spatial rules use s/len along the main loop; timed rules use len as the
+# period in frames (0 = the engine's own fixed period, mirror).
+RULE_KINDS = {"freezer": "RULE_FREEZER", "lift": "RULE_LIFT", "spill": "RULE_SPILL", "mirror": "RULE_MIRROR",
+              "tide": "RULE_TIDE", "timetable": "RULE_TIMETABLE", "conveyor": "RULE_CONVEYOR", "playroom": "RULE_PLAYROOM"}
+RULE_SPATIAL = ("freezer", "lift", "spill", "conveyor")
 ASSET_RE = re.compile(r"^(?:[A-Z0-9]{1,6}\\)?[A-Z0-9]{1,8}\.[A-Z0-9]{1,3}$")
 TEXT_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'!?-:/&+")
 
@@ -120,6 +129,11 @@ def load(path):
                     pfail("%s.prop must be 0..255" % tg)
                 if not isint(t.get("refund")) or not (0 <= t["refund"] <= 255):
                     pfail("%s.refund must be 0..255 dominoes" % tg)
+                if t.get("val") not in TRICK_VALUES:
+                    pfail("%s.val must be one of %s" % (tg, ", ".join(str(v) for v in TRICK_VALUES)))
+                for k in ("fa", "fb"):
+                    if k in t and not (isint(t[k]) and 0 <= t[k] <= 4000):
+                        pfail("%s.%s must be 0..4000" % (tg, k))
                 if not isinstance(t.get("required"), bool):
                     pfail("%s.required must be true or false" % tg)
                 if "fx" in t and t["fx"] not in FX_KINDS:
@@ -230,8 +244,21 @@ def load(path):
             all_tiles += [dict(t, _route=k + 1) for t in btl]
         if need == 0:
             pfail("at least one trick must be required to clear the stage")
-        if hints > 1:
-            pfail("at most one hint tile a part")
+        if hints > 4:
+            pfail("at most four hint tiles a part")
+        if "rule" in p:
+            rl = p["rule"]
+            if not isinstance(rl, dict) or rl.get("kind") not in RULE_KINDS:
+                pfail("rule.kind must be one of %s" % ", ".join(RULE_KINDS))
+            else:
+                if not isint(rl.get("s", 0)) or not isint(rl.get("len")):
+                    pfail("rule needs integer s and len")
+                elif rl["kind"] in RULE_SPATIAL:
+                    ll = len(main_pts) * make_track.STEP
+                    if rl["len"] < 100 or rl.get("s", 0) < 0 or rl.get("s", 0) + rl["len"] > ll:
+                        pfail("rule s/len must sit on the %d unit main loop with len >= 100" % ll)
+                elif rl["kind"] != "mirror" and rl["len"] < 60:
+                    pfail("rule.len is the timer period in frames and must be 60 or more")
         if len(all_tricks) > MAXGAD:
             pfail("the part has more than %d switches" % MAXGAD)
         p["_tricks"] = all_tricks
@@ -268,8 +295,16 @@ def load(path):
         fail('track must be "T%d" to match the stage id' % st["id"])
     if "demo" in st and not isinstance(st["demo"], bool):
         fail("demo must be true (this stage plays in the title attract demo) or false")
+    if "music" in st and st["music"] != 0 and not (isint(st["music"]) and 2 <= st["music"] <= 8):
+        fail("music must be 0 (engine default) or a CD track number 2..8 (the owner's seven songs)")
     text("title", st["title"], 28)
     text("sub", st["sub"], 40)
+    if "story" in st:
+        if not isinstance(st["story"], str) or len(st["story"]) > 50:
+            fail("story must be one line of at most 50 characters")
+        bad = [c for c in st["story"] if c not in TEXT_CHARS]
+        if bad:
+            fail("story has characters the block font cannot draw: %r" % bad)
     if not isinstance(st["blurb"], list) or len(st["blurb"]) != 2:
         fail("blurb must be two lines")
     for i, line in enumerate(st["blurb"]):
@@ -405,7 +440,7 @@ def emit(stages):
             A("    " + ",\n    ".join(", ".join(rows[j:j + 2]) for j in range(0, len(rows), 2)))
             A("};")
         for j, part in enumerate(st["_parts"]):
-            rows = ["{%s, %d, %d, %d, %d, %d, %d, %s, %s}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"], FX_ENUM.get(t.get("fx", "hop"), "FX_HOP"), ", ".join(str(v) for v in t.get("icon", [0, 0, 0, 0, 0, 0]))) for t in part["_tricks"]]
+            rows = ["{%s, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d, %s}" % (cs(t["name"]), t["s"], t["lat"], t["prop"], t["refund"], 1 if t["required"] else 0, t["_route"], FX_ENUM.get(t.get("fx", "hop"), "FX_HOP"), t.get("val", 150), t.get("fa", 0), t.get("fb", 0), ", ".join(str(v) for v in t.get("icon", [0, 0, 0, 0, 0, 0]))) for t in part["_tricks"]]
             A("static const gad_t ST%dP%d_GAD[] = {" % (n, j))
             A("    " + ",\n    ".join(", ".join(rows[k:k + 2]) for k in range(0, len(rows), 2)))
             A("};")
@@ -442,9 +477,11 @@ def emit(stages):
             ob = part["intruder"]
             brp = ("ST%dP%d_BR" % (n, j)) if part["_br"] else "0"
             camp = ("ST%dP%d_CAM" % (n, j)) if part.get("camera") else "0"
-            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d, %s, %d }," % (
+            rl = part.get("rule") or {"kind": "", "s": 0, "len": 0}
+            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d, %s, %d, %s, %d, %d }," % (
                 tr, tr, tr, ty, tr, tr, n, j, n, j, len(part["_tricks"]), len(part["_tiles"]), part["_need"], lane,
-                ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"]), camp, len(part.get("camera") or [])))
+                ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"]), camp, len(part.get("camera") or []),
+                RULE_KINDS.get(rl["kind"], "RULE_NONE"), rl.get("s", 0), rl["len"]))
         A("};")
     A("")
     A("/* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches; the first part")
@@ -458,14 +495,14 @@ def emit(stages):
         if "\\" in a["floor"] and i > 0 and "\\" not in stages[i - 1]["assets"]["floor"]:
             A("    /* stages %d-: their assets sit in the disc folder(s) (the disc root directory is full with stages 1-3) */" % n)
         A("    { %s, %s," % (cs(st["title"]), cs(st["sub"])))
-        A("      %s, %s," % (cs(st["blurb"][0]), cs(st["blurb"][1])))
+        A("      %s, %s, %s," % (cs(st["blurb"][0]), cs(st["blurb"][1]), cs(st.get("story", ""))))
         A("      %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %s, %s," % (tr, tr, tr, ty, tr, tr, cs(a["floor"]), cs(a["props"])))
         A("      { %s }, %d, %s, %d, %d, %d, %d, %s," % (", ".join(cs(t) for t in a["tex"]), len(a["tex"]), cs(a["y256"]), a["y256_x"], a["char_x"], a["char_y"], a["char_tp"], cs(a["pal"])))
         sc = st.get("_scenery") or []
         lane = st["loop"].get("lane", 380)
-        A("      ST%dP0_GAD, ST%dP0_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, ST%d_PARTS, %d, %d }," % (
+        A("      ST%dP0_GAD, ST%dP0_TILE, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, ST%d_PARTS, %d, %d, %d }," % (
             n, n, len(p0["_tricks"]), len(p0["_tiles"]), p0["_need"], p["domino"], p["pad"], p["side"], st["supply"], p["dom_dy"],
-            ("ST%d_SCEN" % n) if sc else "0", len(sc), lane, n, len(st["_parts"]), 0 if st.get("demo", True) is False else 1))
+            ("ST%d_SCEN" % n) if sc else "0", len(sc), lane, n, len(st["_parts"]), 0 if st.get("demo", True) is False else 1, st.get("music", 0)))
     A("};")
     A("#endif")
     return "\n".join(L) + "\n"

@@ -115,6 +115,7 @@ static const Road ROAD[NDIST] = {
  * of the visit, which is the visible injury the owner asked for. */
 typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; u8 down, hurt; } Npc;
 static Npc N[16];
+Npc *w_npc0 = &N[0];   /* probe hook: first street person (x +4, z +8, down +40) */
 static int nn, cur;
 static const District *dd;
 static int npc_out(const NpcDef *d);   // 0 when a person without a schedule has gone home for the night
@@ -666,13 +667,26 @@ static int card_opponent(void)
 /* The show night: what the last match paid, and the World Title once three shows are won. The purse and the
  * title both go into the save with the rest of the money. */
 static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
-/* an MPD patrol car (white, blue and gold stripe) that drifts down the road now and then: block life, not a threat */
+/* The MPD: a white squad car with the blue and gold stripe. It drifts down the road when the heat is off; at
+ * 2+ HEAT stars it turns and chases the player, and close enough it makes the BUSTED stop (GTA wanted rules). */
 static int cop_on, cop_t = 2400, cop_dir, cop_bust_cd;
-static float cop_pos;
-/* the Regal: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
+static float cop_x, cop_z, cop_a;
+static int cop_mode, cop_lost_t;                 /* cop_mode: 0 patrol, 1 chase; cop_lost_t: frames out of sight */
+static float cop_lsx, cop_lsz;                   /* the last place the squad saw the player (it searches there) */
+/* Cars are Regals in five paints (0 is the player's black cherry). Traffic and parked cars share one pool of
+ * two per block; the player can jack any of them with A, and the car left behind stays parked (GTA car theft). */
+static const int CAR_PAL[5][3] = { { 92, 12, 20 }, { 132, 110, 64 }, { 38, 76, 62 }, { 74, 88, 110 }, { 118, 30, 34 } };
+typedef struct { float x, z, a, speed; u8 on, col, parked; } TCar;
+static TCar tcar[2];
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
-static int in_car, near_car, road_moved;
+static int car_col;                              /* paint of the car the player drives (index into CAR_PAL) */
+static int in_car, near_car, near_tcar = -1, road_moved;
+/* the GTA-style waypoint (probe reads these): 1 producer leader (gold), 2 press at the studio (amber),
+ * 3 sell on the corner (green), 4 road out toward the TAPE LAB (gold). */
+int obj_kind;
+float obj_x, obj_z;
+enum { OBJ_NONE, OBJ_LEADER, OBJ_PRESS, OBJ_SELL, OBJ_ROUTE };
 /* ---- MS-15: the car radio stations, the district card and the VHS popups ------------------------- */
 static int station = 0;                  /* 0 K-BLK 97.1 (the block), 1 SIGIL TAPE 108.9 (your studio track), 2 off */
 static int dcard_t = 0, dcard_d = 0;     /* the GTA-style district card on the bottom screen */
@@ -700,6 +714,22 @@ static void station_switch(void)
     station_apply();
     pop_t = 110; pop_kind = station + 1;
     sfx(SFX_UI);
+}
+/* GTA car theft: A next to a traffic or parked car takes it. The car you leave stays parked in that slot,
+ * the stolen car becomes yours, its paint comes with it, and the theft adds a HEAT star. */
+static void jack_car(int i)
+{
+    if (i < 0 || i >= 2 || !tcar[i].on) return;
+    TCar old = tcar[i];
+    tcar[i].x = car.x; tcar[i].z = car.z; tcar[i].a = car.a; tcar[i].speed = 0.0f;
+    tcar[i].on = 1; tcar[i].parked = 1; tcar[i].col = (u8)(car_col < 0 || car_col > 4 ? 0 : car_col);
+    car.x = old.x; car.z = old.z; car.a = old.a; car.speed = 0.0f;
+    car_col = old.col;
+    in_car = 1; near_car = 0; near_tcar = -1; talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+    pop_t = 110; pop_kind = station + 1;
+    sfx(SFX_UI);
+    street_heat_add(1);
+    life_say(old.parked ? "CAR STOLEN. THE MPD IS LOOKING." : "CARJACKED. THE DRIVER BAILED. THE MPD IS LOOKING.");
 }
 
 #define MX(x) (128 + (int)((x) * 2.6f))
@@ -1702,12 +1732,19 @@ static void phone_draw(float px, float pz, float pyaw)
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
     int fx = x + (int)(sinf(pyaw / 57.3f) * 6), fy = y + (int)(cosf(pyaw / 57.3f) * 4);
     fill_rect(fb, fx - 1, fy - 1, fx + 1, fy + 1, RGB15(31, 31, 31));
-    if (dd->ground == 4) fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));
+    fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));     /* your car */
+    for (int i = 0; i < 2; i++) if (tcar[i].on) fill_rect(fb, MX(tcar[i].x) - 1, MY(tcar[i].z) - 1, MX(tcar[i].x) + 1, MY(tcar[i].z) + 1, tcar[i].parked ? RGB15(18, 20, 26) : RGB15(24, 22, 14));
     street_map_draw(fb, cur);
-    if (cop_on) {                                      /* the MPD patrol blip on the radar, red and blue */
-        float cx = dd->ground == 1 ? cop_pos : (cop_dir ? 1.9f : -1.9f);
-        float cz = dd->ground == 1 ? 18.0f : cop_pos;
-        int bx = MX(cx), by = MY(cz);
+    if (obj_kind > 0) {                                /* GTA-style waypoint blip: a blinking ring */
+        int ox = MX(obj_x), oy = MY(obj_z);
+        if (ox < 9) ox = 9; if (ox > 247) ox = 247; if (oy < 30) oy = 30; if (oy > 161) oy = 161;
+        int rr = ((frame >> 4) & 1) ? 2 : 1;
+        u16 oc = obj_kind == OBJ_SELL ? RGB15(10, 28, 12) : (obj_kind == OBJ_PRESS ? RGB15(31, 18, 6) : RGB15(31, 26, 8));
+        fill_rect(fb, ox - rr, oy - rr, ox + rr + 1, oy + rr + 1, oc);
+        fill_rect(fb, ox - 1, oy - 1, ox + 2, oy + 2, RGB15(2, 2, 5));
+    }
+    if (cop_on) {                                      /* the MPD squad car on the radar, red and blue */
+        int bx = MX(cop_x), by = MY(cop_z);
         if (bx < 9) bx = 9; if (bx > 247) bx = 247; if (by < 30) by = 30; if (by > 161) by = 161;
         fill_rect(fb, bx - 2, by - 2, bx + 2, by + 2, ((frame >> 3) & 1) ? RGB15(8, 14, 31) : RGB15(31, 6, 6));
     }
@@ -1765,7 +1802,8 @@ static void phone_draw(float px, float pz, float pyaw)
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text_fit(fb, font_ui_bin, 128, 181, "UP:GAS DOWN:BRAKE LEFT/RIGHT:STEER L:RADIO R:FIRE A:OUT", RGB15(20, 21, 27), 246);
-    } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
+    } else if (near_tcar >= 0) draw_text(fb, font_ui_bin, 6, 181, tcar[near_tcar].parked ? "A: TAKE THE PARKED CAR" : "A: JACK THE CAR", RGB15(31, 26, 8));
+    else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
     else draw_text(fb, font_ui_bin, 6, 181, "B: RUN   R: FIRE   L: GUN   HOLD R: RECORD", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
@@ -1815,6 +1853,7 @@ static void car_hit_people(void)
     float sp = fabsf(car.speed);
     if (!in_car || sp < 0.05f) return;
     int mph = (int)(sp * 216.0f / 1.609f);
+    street_car_hit(car.x, car.z, car.speed);           /* GTA: the crew goes down under the wheels too */
     for (int i = 0; i < nn; i++) {
         Npc *n = &N[i];
         if (n->down || !npc_out(n->d)) continue;
@@ -1823,10 +1862,11 @@ static void car_hit_people(void)
         n->down = 240; n->hurt = 1; n->speed = 0; n->hx = n->x; n->hz = n->z;
         n->yaw = car.a + 90;                               /* he goes over the bonnet, not through it */
         sfx(SFX_HIT);
-        if (mph > 40 && n->d->fs) {
-            npc_pts_set(n->d, npc_pts(n->d) - 3);
-            life_say("YOU HIT SOMEONE AT OVER 40 MPH. THIS TOWN REMEMBERS.");
-        } else life_say("YOU KNOCKED SOMEONE DOWN. THEY ARE HURT.");
+        if (mph > 40 && n->d->fs) npc_pts_set(n->d, npc_pts(n->d) - 3);
+        street_heat_add(1);                                /* GTA rule: a witness calls the MPD */
+        if (street_heat() >= 5) life_say("YOU RAN SOMEONE DOWN. THE WHOLE BLOCK SAW IT.");
+        else if (mph > 40 && n->d->fs) life_say("YOU HIT SOMEONE AT OVER 40 MPH. WITNESSES CALLED THE MPD.");
+        else life_say("YOU KNOCKED SOMEONE DOWN. WITNESSES CALLED THE MPD.");
         car.speed *= 0.55f;
     }
 }
@@ -1850,7 +1890,15 @@ static void car_step(float gas, float brake, float steer)
     if (car_free(nx, car.z, car.a)) car.x = nx; else car.speed *= -0.20f;      // a wall stops the car and rocks it back
     if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
 }
-static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; }
+static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; car_col = 0; }
+/* step out of the car on the driver's side (A exit and the MPD pull-out both use this) */
+static void leave_car(float *px, float *pz)
+{
+    in_car = 0; car.speed = 0;
+    float sx2 = car.x + cosf(car.a / 57.3f) * 1.7f, sz2 = car.z - sinf(car.a / 57.3f) * 1.7f;
+    if (!blocked(sx2, sz2)) { *px = sx2; *pz = sz2; } else { *px = car.x; *pz = car.z; }
+    near_car = 1; near_tcar = -1;
+}
 /* the pickup in the save block (street.h): x and z in half metres (s8), heading / 2. Only written when the
  * block says the gang and car bytes are there (byte 40); a loaded spot is put back after car_park in world_run. */
 static int car_pend; static float car_px, car_pz, car_pa;
@@ -1885,7 +1933,8 @@ static int in_view(float dx, float dz, float fx, float fz, float rad)
  * tinted glass, wide whitewall tyres. Front is +z. Same 4.2 x 1.9 m footprint, so the collision is unchanged. */
 static void car_draw(void)
 {
-    const int BODY_R = 92, BODY_G = 12, BODY_B = 20;          // black cherry
+    int pk = car_col; if (pk < 0 || pk > 4) pk = 0;
+    const int BODY_R = CAR_PAL[pk][0], BODY_G = CAR_PAL[pk][1], BODY_B = CAR_PAL[pk][2];   // paint 0 = black cherry
     const int TAN_R = 176, TAN_G = 150, TAN_B = 112;          // landau roof
     const int CHR_R = 196, CHR_G = 200, CHR_B = 208;          // chrome
     const int GLD_R = 214, GLD_G = 170, GLD_B = 60;           // gold trim
@@ -1944,9 +1993,7 @@ static void car_draw(void)
 static void cop_draw(void)
 {
     if (!cop_on) return;
-    float x, z, a;
-    if (dd->ground == 1) { x = cop_pos; z = 18.0f; a = cop_dir ? 270 : 90; }
-    else { x = cop_dir ? 1.9f : -1.9f; z = cop_pos; a = cop_dir ? 0 : 180; }
+    float x = cop_x, z = cop_z, a = cop_a;
     glPushMatrix();
     glTranslatef(x * SC, 0, z * SC);
     glRotateY(a);
@@ -2129,9 +2176,7 @@ static void lamp_glow(int idx, float x, float z, float head_y)
     END();
 }
 
-/* two cars on the block's road, looping in their lanes: the street moves at night */
-typedef struct { float x, z, a, speed; u8 on; } TCar;
-static TCar tcar[2];
+/* two cars on the block: one rolls down the road, one waits parked on the kerb: the street moves at night */
 
 /* warm headlight beam on the road in front of a car */
 static void car_beams(float x, float z, float a)
@@ -2226,17 +2271,19 @@ static void world_glow(float px, float pz, float camx, float camz, float scy, fl
 
 static void traffic_init(void)
 {
-    int g = dd->ground;
-    tcar[0].on = 1; tcar[1].on = 1;
+    int g = dd->ground, d = cur; if (d < 0 || d >= NDIST) d = 0;
+    /* slot 0: one car rolling down the road in its lane; slot 1: one car parked on the block for the taking */
+    tcar[0].on = 1; tcar[0].parked = 0; tcar[0].col = (u8)(1 + ((d + 1) & 3));
     if (g == 0) {
         tcar[0].x = -1.65f; tcar[0].z = -26.0f + (rand() & 15); tcar[0].a = 0; tcar[0].speed = 0.16f;
-        int e = rand() & 1;
-        tcar[1].a = e ? 90.0f : 270.0f; tcar[1].z = (tcar[1].a == 90.0f) ? 1.65f : -1.65f;
-        tcar[1].x = e ? -30.0f + (rand() & 15) : 30.0f - (rand() & 15); tcar[1].speed = 0.19f;
+    } else if (g == 1) {                              /* Raleigh: the strip road runs east-west at z 18 */
+        tcar[0].x = -34.0f; tcar[0].z = 18.0f; tcar[0].a = 90.0f; tcar[0].speed = 0.15f;
     } else if (g == 5 || g == 2) {
         tcar[0].x = -1.65f; tcar[0].z = -32.0f + (rand() & 31); tcar[0].a = 0; tcar[0].speed = 0.17f;
-        tcar[1].x = 1.65f;  tcar[1].z = 32.0f - (rand() & 31);  tcar[1].a = 180.0f; tcar[1].speed = 0.15f;
-    } else { tcar[0].on = 0; tcar[1].on = 0; }
+    } else tcar[0].on = 0;
+    static const float PKX[4] = { 2.7f, 2.7f, 0.0f, 2.7f }, PKZ[4] = { 15.5f, 1.0f, -22.0f, -18.0f };
+    tcar[1].on = 1; tcar[1].parked = 1; tcar[1].speed = 0.0f;
+    tcar[1].x = PKX[d]; tcar[1].z = PKZ[d]; tcar[1].a = 0.0f; tcar[1].col = (u8)(1 + (d & 3));
 }
 static void traffic_step(void)
 {
@@ -2256,9 +2303,8 @@ static void traffic_draw(float camx, float camz, float scy, float ccy)
         if (!t->on) continue;
         float dx = t->x - camx, dz = t->z - camz;
         if (dx * dx + dz * dz > 900.0f || !in_view(dx, dz, scy, ccy, 3.0f)) continue;
-        int k = (i + cur) & 3;
-        static const int COL[4][3] = { { 132, 110, 64 }, { 38, 76, 62 }, { 74, 88, 110 }, { 118, 30, 34 } };
-        int r = COL[k][0], g = COL[k][1], b = COL[k][2];
+        int k = t->col; if (k < 0 || k > 4) k = 0;
+        int r = CAR_PAL[k][0], g = CAR_PAL[k][1], b = CAR_PAL[k][2];
         glPushMatrix();
         glTranslatef(t->x * SC, 0, t->z * SC);
         glRotateY(t->a);
@@ -2320,8 +2366,8 @@ static void road_travel(void)
           else { car.z = n->lane; car.x = e == 2 ? t : -t; car.a = e == 2 ? 270 : 90; }
       } else { car.x = n->carx; car.z = n->carz; car.a = n->cara; }   /* the roads cross: park at the usual spot */
     }
-    car.speed = 0.10f;
-    in_car = 1; near_car = 0; road_moved = 1;
+    car.speed = 0.10f; car_col = 0;                      /* a fresh Regal waits at the other end of the road */
+    in_car = 1; near_car = 0; near_tcar = -1; road_moved = 1;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     dcard_t = 160; dcard_d = cur; station = 0; station_apply();
     street_place(car.x, car.z); game_save();          /* the arrival is the new checkpoint */
@@ -2622,6 +2668,76 @@ void town_intro_draw(int t, int total)
     sky_now();
     glFlush(0);
 }
+/* ---- GTA-style waypoint: one place matters at a time, drawn as a pulsing ring in the world and a gold blip
+ * on the radar. 2 = bring the sample to the studio (or the road out toward it), 3 = sell dubs on the corner,
+ * 1 = take down the next producer leader. */
+static int exit_toward_tape_lab(float *x, float *z)
+{
+    int pick = -1;
+    for (int i = 0; i < dd->ne; i++) {
+        const Exit *e = &dd->e[i];
+        if (e->to == 255) continue;
+        if (e->to == 0) { pick = i; break; }          /* straight to Smokey City (the TAPE LAB is there) */
+        if (pick < 0) pick = i;                        /* otherwise the next road closer (Raleigh -> Frayser) */
+    }
+    if (pick < 0) return 0;
+    *x = dd->e[pick].x; *z = dd->e[pick].z;
+    return 1;
+}
+static int nearest_studio_door(float px, float pz, float *x, float *z)
+{
+    float bd = 1e9f; int si = -1;
+    for (int i = 0; i < dd->nb; i++) {
+        if (dd->b[i].kind != K_STUDIO) continue;
+        float dx, dz; door_pos(&dd->b[i], &dx, &dz);
+        float q = (dx - px) * (dx - px) + (dz - pz) * (dz - pz);
+        if (q < bd) { bd = q; si = i; }
+    }
+    if (si < 0) return 0;
+    door_pos(&dd->b[si], x, z);
+    return 1;
+}
+static void objective_update(float px, float pz)
+{
+    int d = cur; if (d < 0 || d >= NDIST) d = 0;
+    int kind = OBJ_NONE; float bx = 0, bz = 0;
+    if (ec_sample_val > 0) {                           /* a sample on the deck: press it at the nearest studio */
+        if (nearest_studio_door(px, pz, &bx, &bz)) kind = OBJ_PRESS;
+        else if (exit_toward_tape_lab(&bx, &bz)) kind = OBJ_ROUTE;
+    } else if (ec_cursed > 0 || ec_plain > 0) {        /* dubs in the bag: nearest corner buyer */
+        float ax = st_buy_x[d][0] - px, az = st_buy_z[d][0] - pz, b0 = ax * ax + az * az;
+        float cx2 = st_buy_x[d][1] - px, cz2 = st_buy_z[d][1] - pz, b1 = cx2 * cx2 + cz2 * cz2;
+        int k = b1 < b0 ? 1 : 0;
+        bx = st_buy_x[d][k]; bz = st_buy_z[d][k]; kind = OBJ_SELL;
+    } else if (street_gang_target(px, pz, &bx, &bz) > 0) {   /* next producer leader whose master is not taken */
+        kind = OBJ_LEADER;
+    } else if (nearest_studio_door(px, pz, &bx, &bz)) {      /* all masters in this block taken: the press desk */
+        kind = OBJ_PRESS;
+    } else if (exit_toward_tape_lab(&bx, &bz)) {
+        kind = OBJ_ROUTE;
+    }
+    obj_kind = kind; obj_x = bx; obj_z = bz;
+}
+static void objective_draw(float camx, float camz, float scy, float ccy)
+{
+    if (obj_kind == OBJ_NONE) return;
+    float dx = obj_x - camx, dz = obj_z - camz;
+    if (dx * dx + dz * dz > 900.0f || !in_view(dx, dz, scy, ccy, 3.0f)) return;
+    int cr = 250, cg = 210, cb = 50;                   /* leader / road out: gold */
+    if (obj_kind == OBJ_SELL) { cr = 60; cg = 240; cb = 90; }          /* sell: green */
+    else if (obj_kind == OBJ_PRESS) { cr = 250; cg = 150; cb = 40; }   /* press: amber */
+    float r = 1.05f + 0.12f * (float)((frame >> 3) & 3);
+    glPushMatrix();
+    glTranslatef(obj_x * SC, 0, obj_z * SC);
+    glPolyFmt(POLY_ALPHA(24) | POLY_CULL_NONE | POLY_ID(32));
+    box(-r, 0.03f, -0.10f, r, 0.10f, 0.10f, cr, cg, cb);
+    box(-0.10f, 0.03f, -r, 0.10f, 0.10f, r, cr, cg, cb);
+    glPolyFmt(POLY_ALPHA(16) | POLY_CULL_NONE | POLY_ID(32));
+    box(-0.09f, 0.0f, -0.09f, 0.09f, 2.2f, 0.09f, cr, cg, cb);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glPopMatrix(1);
+}
+
 void world_run(u16 *subfb, int player)
 {
     sub = subfb;
@@ -2693,6 +2809,7 @@ void world_run(u16 *subfb, int player)
     dcard_t = 160; dcard_d = cur; pop_t = 0; amb_t = 200;
     world_fog(1);
     int quit = 0;
+    w_npc0 = &N[0];                                 /* keeps the probe hook linked (read by north_replan_probe.py) */
     int event_t = 1200 + (rand() & 511);           // frames until a crew rolls up on the player (once a chapter is on)
 
     while (!quit) {
@@ -2702,6 +2819,7 @@ void world_run(u16 *subfb, int player)
         int card_was = street_overlay();                          /* WASTED / BUSTED banner: the pad waits until it clears */
         int street_can = talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
         street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
+        objective_update(px, pz);
         if ((frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
         int run = (kh & KEY_B) != 0, redraw = 0;   /* B runs (GTA style), R fires, L changes weapon */
@@ -2799,13 +2917,12 @@ void world_run(u16 *subfb, int player)
             speed = 0; redraw = 1;
         } else if (in_car) {
             /* driving: the pad drives the Regal, the camera sits behind the car, the player is in the seat */
+            near_tcar = -1;
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; station = phonk_radio_on() ? 1 : (bgm_now() < 0 ? 2 : 0); redraw = 1; }
             if (kd & KEY_L) { station_switch(); redraw = 1; }    /* L: next station (K-BLK, SIGIL TAPE, off) */
             if (kd & KEY_A) {                                   /* step out on the driver's side */
-                in_car = 0; car.speed = 0;
-                float sx2 = car.x + cosf(car.a / 57.3f) * 1.7f, sz2 = car.z - sinf(car.a / 57.3f) * 1.7f;
-                if (!blocked(sx2, sz2)) { px = sx2; pz = sz2; } else { px = car.x; pz = car.z; }
-                near_car = 1; redraw = 1;
+                leave_car(&px, &pz);
+                redraw = 1;
                 if (station != 0) { station = 0; station_apply(); }   /* on foot the block radio takes over */
             } else {
                 float gas = (kh & KEY_UP) ? 1.0f : 0.0f, brake = (kh & KEY_DOWN) ? 1.0f : 0.0f;
@@ -2847,8 +2964,13 @@ void world_run(u16 *subfb, int player)
             for (int i = 0; i < dd->ne; i++) { float ex = dd->e[i].x - px, ez = dd->e[i].z - pz; if (ex * ex + ez * ez < 3.0f) ne = i; }
             static int armed = 1;
             if (nd < 0 && ne < 0) armed = 1;
-            { float dcx = car.x - px, dcz = car.z - pz; near_car = dcx * dcx + dcz * dcz < 7.0f; }
-            if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; talk_npc = -1; prompt_door = -1; prompt_exit = -1; pop_t = 110; pop_kind = station + 1; sfx(SFX_UI); }
+            float cq;
+            { float dcx = car.x - px, dcz = car.z - pz; cq = dcx * dcx + dcz * dcz; near_car = cq < 7.0f; }
+            near_tcar = -1;
+            { float tb = 7.0f; for (int i = 0; i < 2; i++) { if (!tcar[i].on) continue; float ex2 = tcar[i].x - px, ez2 = tcar[i].z - pz, q2 = ex2 * ex2 + ez2 * ez2; if (q2 < tb) { tb = q2; near_tcar = i; } }
+              if (near_tcar >= 0 && near_car && cq <= tb) near_tcar = -1; }       /* nearest car wins */
+            if ((kd & KEY_A) && near_tcar >= 0) jack_car(near_tcar);   /* GTA: steal any other car */
+            else if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; near_tcar = -1; talk_npc = -1; prompt_door = -1; prompt_exit = -1; pop_t = 110; pop_kind = station + 1; sfx(SFX_UI); }
             else if (kd & KEY_A) {
                 if (nd >= 0) prompt_door = nd;
                 else if (ne >= 0) prompt_exit = ne;
@@ -2868,20 +2990,66 @@ void world_run(u16 *subfb, int player)
                 if (street_ambush(px, pz, cur) > 0) { life_say("A CREW ROLLED UP ON YOU. R: FIRE  L: GUN  B: RUN."); sfx(SFX_BELL); }
             }
         } else if (event_t < 600) event_t = 600;
-        /* the MPD patrol car drifts down the road; with heat on you it comes back sooner and stops you */
-        if (--cop_t <= 0 && !cop_on) { cop_on = 1; cop_dir = rand() & 1; cop_pos = cop_dir ? -36.0f : 36.0f; cop_t = (street_heat() >= 2 ? 1200 : 3000) + (rand() & 1023); }
+        /* the MPD (GTA wanted rules): a patrol car drifts down the road; at 2+ stars it turns and chases you,
+         * stays on you while you are in sight, busts you up close, and loses a star when you break away */
+        if (street_heat() >= 2 && !cop_on && cop_t > 240) cop_t = 240;      /* fast response once the heat is on */
+        if (--cop_t <= 0 && !cop_on) {
+            cop_on = 1; cop_dir = rand() & 1; cop_mode = 0; cop_lost_t = 0;
+            if (dd->ground == 1) { cop_x = cop_dir ? -36.0f : 36.0f; cop_z = 18.0f; cop_a = cop_dir ? 90.0f : 270.0f; }
+            else { cop_x = cop_dir ? 1.9f : -1.9f; cop_z = cop_dir ? -36.0f : 36.0f; cop_a = cop_dir ? 0.0f : 180.0f; }
+            cop_lsx = px; cop_lsz = pz;
+            cop_t = 1800 + (rand() & 1023);
+        }
+        if (cop_bust_cd > 0) cop_bust_cd--;
         if (cop_on) {
-            cop_pos += cop_dir ? 0.30f : -0.30f;
-            if (cop_pos > 36.0f || cop_pos < -36.0f) cop_on = 0;
-            if (cop_bust_cd > 0) cop_bust_cd--;
-            if (cop_bust_cd <= 0 && street_can && !in_car) {
-                float cx = dd->ground == 1 ? cop_pos : (cop_dir ? 1.9f : -1.9f);
-                float cz = dd->ground == 1 ? 18.0f : cop_pos;
-                float qx = cx - px, qz = cz - pz;
-                if (qx * qx + qz * qz < 30.0f) {
-                    if (street_cop_stop()) { cop_bust_cd = 900; redraw = 1; }
-                    else if (street_heat() == 1) { life_say("THE MPD CAR SLOWED DOWN. KEEP CLEAN."); sfx(SFX_BELL); cop_bust_cd = 900; }
+            float qx = px - cop_x, qz = pz - cop_z, qd = sqrtf(qx * qx + qz * qz);
+            int seen = street_heat() >= 2 && qd < 28.0f;                        /* in sight: within 28 m at 2+ stars */
+            if (street_heat() < 2 && cop_mode == 1) { cop_mode = 0; cop_lost_t = 0; cop_on = 0; }   /* heat gone: squad leaves */
+            if (cop_on && street_heat() >= 2) {
+                if (cop_mode == 0) { cop_mode = 1; cop_lost_t = 0; cop_lsx = px; cop_lsz = pz; }     /* sent after you */
+                if (seen) { cop_lost_t = 0; street_heat_keep(); cop_lsx = px; cop_lsz = pz; }        /* keep the stars, mark last seen */
+                else if (++cop_lost_t > 360) {                                  /* 6 s out of sight: one star off, squad leaves */
+                    econ_heat_decay(); cop_lost_t = 0; cop_mode = 0; cop_on = 0; cop_t = 1200;
+                    life_say("YOU LOST THE MPD. ONE STAR OFF.");
+                    redraw = 1;
                 }
+            }
+            if (cop_on && cop_mode == 1) {
+                /* chase: steer at the player while in sight; out of sight drive to the last place he was seen */
+                float tx = seen ? px : cop_lsx, tz = seen ? pz : cop_lsz;
+                float ddx = tx - cop_x, ddz = tz - cop_z, dd = sqrtf(ddx * ddx + ddz * ddz);
+                if (dd > 0.6f) {
+                    float want = atan2f(ddx, ddz) * 57.3f, da = want - cop_a;
+                    while (da > 180.0f) da -= 360.0f; while (da < -180.0f) da += 360.0f;
+                    if (da > 7.0f) da = 7.0f; else if (da < -7.0f) da = -7.0f;
+                    cop_a += da;
+                    float cs = 0.24f + 0.028f * (float)street_heat(); if (cs > 0.38f) cs = 0.38f;
+                    float nx = cop_x + sinf(cop_a / 57.3f) * cs, nz = cop_z + cosf(cop_a / 57.3f) * cs;
+                    if (nx < -37.5f) nx = -37.5f; else if (nx > 37.5f) nx = 37.5f;
+                    if (nz < -37.5f) nz = -37.5f; else if (nz > 37.5f) nz = 37.5f;
+                    if (!blocked(nx, cop_z)) cop_x = nx; else cop_a += 35.0f;    /* a wall turns the squad car */
+                    if (!blocked(cop_x, nz)) cop_z = nz; else cop_a -= 35.0f;
+                }
+            } else if (cop_on) {                                                 /* patrol: drift down the road */
+                cop_x += sinf(cop_a / 57.3f) * 0.30f; cop_z += cosf(cop_a / 57.3f) * 0.30f;
+                if (cop_x > 37.5f || cop_x < -37.5f || cop_z > 37.5f || cop_z < -37.5f) cop_on = 0;
+            }
+            if (cop_on && seen && cop_mode == 1 && cop_bust_cd <= 0) {
+                int can_bust = in_car ? (talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0) : street_can;
+                float reach = in_car ? (fabsf(car.speed) < 0.10f ? 3.4f : 2.2f) : 2.7f;
+                if (can_bust && qd < reach) {
+                    if (street_cop_stop()) {                                    /* BUSTED: $25 a star, heat cleared */
+                        cop_bust_cd = 720; cop_on = 0; cop_mode = 0; cop_t = 1800;
+                        if (in_car) {                                            /* pulled out of the car */
+                            leave_car(&px, &pz);
+                            if (station != 0) { station = 0; station_apply(); }
+                        }
+                        redraw = 1;
+                    }
+                }
+            } else if (cop_on && street_heat() == 1 && cop_bust_cd <= 0 && street_can && qd < 5.5f) {
+                life_say(in_car ? "THE MPD IS ON YOUR BUMPER. LOSE THEM." : "THE MPD CAR SLOWED DOWN. KEEP CLEAN.");
+                sfx(SFX_BELL); cop_bust_cd = 900;
             }
         }
 
@@ -2926,6 +3094,7 @@ void world_run(u16 *subfb, int player)
         }
         lights_on();
         street_draw_world(px, pz, camx, camz, scy, ccy);
+        objective_draw(camx, camz, scy, ccy);
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }

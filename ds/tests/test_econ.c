@@ -64,6 +64,9 @@ int main(void)
     CHECK(ec_fear[2] == 4, "econ_set_fear sets the district FEAR");
     ec_heat = 2;
     CHECK(econ_heat_decay() == 1 && ec_heat == 1, "heat decays one star");
+    CHECK(econ_heat_add(1) == 2 && econ_heat_add(3) == 5 && econ_heat_add(2) == 5, "crime stars add up (car theft, witness, cursed sale) and cap at 5");
+    CHECK(econ_heat_add(0) == 5 && econ_heat_add(-2) == 5, "a zero or negative crime adds no stars");
+    ec_heat = 2;
     ec_sold[2] += 5;                                  /* surplus sales above the FEAR 4 threshold (10) */
     CHECK(econ_fear_decay(2) == 1 && ec_fear[2] == 3, "FEAR falls exactly one step after 60 s quiet, even after extra sales");
     CHECK(ec_sold[2] == 7, "the sales count clamps to the new FEAR threshold (7 for FEAR 3)");

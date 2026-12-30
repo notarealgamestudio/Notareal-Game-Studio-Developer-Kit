@@ -78,6 +78,8 @@ The eight original masters are the top goal. Each district crew leader guards on
 
 **Gear upgrades (cash, shown as gear in the studio room).** MIC $80: recording window 30 s, +1 sample value. 4-TRACK $150: top speed 2.0x, sampled dubs pay x1.5. DRUM BOX $120: three extra loops. DUPLICATOR $200: two dubs per press. CAR $300: a faster car parked at the TAPE LAB. Guns come from crew leaders only (pistol start, shotgun from the first leader, SMG from the fourth).
 
+**GTA frame (MS-27, see `docs/plan/NORTH_MEMPHIS_GTA_RULES.md`).** Any parked or traffic car can be stolen with A; car theft adds a HEAT star and the car you leave stays parked. One gold waypoint ring in the world and a blinking radar blip follow the recipe: nearest live producer leader -> nearest studio (or the road out toward Smokey City) -> nearest corner buyer. The MPD squad car warns at 1 star; at 2+ stars it chases you and BUSTED costs $25 a star; 6 s out of sight costs one star. Running a pedestrian down adds a HEAT star. Radio stays L in the car.
+
 **Why guns and police stay.** The lore's Memphis is one of the murder capitals of the USA and the tapes are full of violence; guns are the language of the street and the MPD stars are the city's pressure on a black-market trade, not a GTA score. Nothing else from the old frame stays.
 
 ## 5. Sound is a mechanic

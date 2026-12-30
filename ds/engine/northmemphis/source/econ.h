@@ -27,6 +27,7 @@ int  econ_sell(int dist, int *was_cursed);      /* sells cursed first, returns c
 int  econ_sell_kind(int dist, int cursed, int *val_out);   /* sells one kind only, -1 if none */
 int  econ_record(int kind, int val);
 int  econ_buy(int g, int *cash);        /* 1 when bought */
+int  econ_heat_add(int n);              /* GTA-style crime: +n stars, capped at 5; returns the new HEAT */
 int  econ_heat_decay(void);             /* one star off; 1 if it changed */
 int  econ_fear_decay(int dist);         /* one step off; 1 if FEAR fell */
 void econ_set_fear(int dist, int fear);

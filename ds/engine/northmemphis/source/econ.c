@@ -112,6 +112,14 @@ int econ_buy(int g, int *cash)
     return 1;
 }
 
+int econ_heat_add(int n)
+{
+    if (n <= 0) return ec_heat;
+    ec_heat += n;
+    if (ec_heat > 5) ec_heat = 5;
+    return ec_heat;
+}
+
 int econ_heat_decay(void)
 {
     if (ec_heat > 0) { ec_heat--; return 1; }

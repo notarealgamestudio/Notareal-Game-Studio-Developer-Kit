@@ -7,6 +7,10 @@
 #   4. touch the desk: SPEED+, PRESS DUB (sampled), PLAIN DUB, SEQ tab, beat ">" for the captured master
 #   5. sell on the corner: the cursed dub pays 15 x (1 + value), plain pays 15; HEAT rises
 #   6. FEAR 3 doubles the price (90 for a value 2 dub); the CORNER STORE interior opens and sells too
+#   7. GTA rules (MS-27): waypoint states (leader -> studio -> buyer -> next live leader), stealing the
+#      parked car, witness HEAT, the MPD car steering at the player, BUSTED in the car and on foot ($25 a
+#      star, pulled out of the car), and evading (out of sight it searches the last seen spot; 6 s = one
+#      star off and the squad leaves)
 # Symbols come from the same ELF (arm-none-eabi-nm), so no address table goes stale.
 # Usage: /tmp/venv/bin/python ds/tests/north_replan_probe.py [rom]
 import os, sys, struct, math, subprocess
@@ -107,6 +111,8 @@ print('world: district', rl(S['st_district']), 'pos (%.2f, %.2f)' % (px, pz), 'm
 check('START goes straight into SMOKEY CITY', started and rl(S['st_district']) == 0 and abs(px) < 1.0 and abs(pz - 18.0) < 1.5)
 check('no story card / satchel state on boot', rs(S['talk_npc']) == -1 and rs(S['st_near_body']) == -1 and rl(S['ec_masters']) == 0)
 shot('ms21_start')
+check('GTA waypoint points at the nearest producer leader at boot', rl(S['obj_kind']) == 1 and abs(rf(S['obj_x']) - 14.0) < 0.8 and abs(rf(S['obj_z']) - 8.0) < 0.8,
+      'kind %d at (%.1f, %.1f)' % (rl(S['obj_kind']), rf(S['obj_x']), rf(S['obj_z'])))
 
 # hold the other crews off while the probe walks: their cooldowns stay high
 es = S['en']
@@ -130,6 +136,8 @@ print('record: kills', rl(S['st_kills']), 'sample value', val, 'kind', rl(S['ec_
       'masters', rl(S['ec_masters']), 'heat', rl(S['ec_heat']), 'note', repr(cstr(S['life_note'])), flush=True)
 check('one producer kill recorded a sample', rl(S['st_kills']) >= 1 and val >= 2 and rl(S['ec_sample_kind']) == 1)
 check('the master tape is captured from his last verse', (rl(S['ec_masters']) & 1) == 1 and 'MASTER' in cstr(S['life_note']))
+check('waypoint switches to the TAPE LAB door when a sample is on the deck', rl(S['obj_kind']) == 2 and abs(rf(S['obj_x']) + 32.0) < 0.8 and abs(rf(S['obj_z']) - 11.1) < 0.9,
+      'kind %d at (%.1f, %.1f)' % (rl(S['obj_kind']), rf(S['obj_x']), rf(S['obj_z'])))
 shot('ms21_master')
 
 # ---- 3. walk to the TAPE LAB door and enter the studio
@@ -209,6 +217,8 @@ for _ in range(4000):
 run(60)
 print('after studio: pos (%.2f, %.2f) prompt_door %d' % (pos()[0], pos()[1], rs(S['prompt_door'])), flush=True)
 check('B leaves the studio back onto the block', abs(pos()[0] + 32.0) < 1.0 and abs(pos()[1] - 8.9) < 1.6)
+check('waypoint moves to the nearest corner buyer once dubs are in the bag', rl(S['obj_kind']) == 3 and abs(rf(S['obj_x']) + 5.5) < 1.2 and abs(rf(S['obj_z']) - 5.5) < 1.2,
+      'kind %d at (%.1f, %.1f)' % (rl(S['obj_kind']), rf(S['obj_x']), rf(S['obj_z'])))
 ok3 = go_to(-28.5, 8.0)
 run(20)
 px, pz = pos()
@@ -222,6 +232,7 @@ d1 = rl(S['money']) - m0
 print('sale 1: cash +%d, cursed %d, heat %d, sold %d, fear %d, note %r' % (d1, rl(S['ec_cursed']), rl(S['ec_heat']), rl(S['ec_sold']), rl(S['ec_fear']), cstr(S['life_note'])), flush=True)
 check('cursed dub (value 2) sells for $45 on the corner', d1 == 45 and rl(S['ec_cursed']) == 0)
 check('cursed sale adds a HEAT star and counts toward FEAR', rl(S['ec_heat']) == 2 and rl(S['ec_sold']) == 1)
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)       # keep the recipe checks free of the MPD; section 7 tests the chase
 shot('ms21_sell')
 m0 = rl(S['money'])
 tap(Keys.KEY_A, 10, 30)
@@ -236,6 +247,7 @@ tap(Keys.KEY_A, 10, 30)
 d3 = rl(S['money']) - m0
 print('fear 3 sale: cash +%d, fear %d, heat %d' % (d3, rl(S['ec_fear']), rl(S['ec_heat'])), flush=True)
 check('FEAR 3 doubles the sampled dub to $90', d3 == 90 and rl(S['ec_fear']) == 3)
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)
 shot('ms21_fear')
 ok4 = go_to(-15.0, 10.4)
 run(16)
@@ -263,6 +275,114 @@ run(900)
 check('B leaves the store and the shop closes', rs(S['shop_open_kind']) == -1, 'kind %d' % rs(S['shop_open_kind']))
 shot('ms21_after_shop')
 
-print('RESULT:', 'MS-21 OK' if ok else 'MS-21 FAILED', flush=True)
+# ---- 7. GTA rules (MS-27): waypoint trail, car theft, witness HEAT, the MPD chase, BUSTED and evade
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(6)
+check('after selling, the waypoint skips the finished producer and points at the next live leader', rl(S['obj_kind']) == 1 and abs(rf(S['obj_x']) - 14.0) < 0.8 and abs(rf(S['obj_z']) - 8.0) < 0.8,
+      'kind %d at (%.1f, %.1f)  masters %d' % (rl(S['obj_kind']), rf(S['obj_x']), rf(S['obj_z']), rl(S['ec_masters'])))
+tc = S['tcar']
+check('Smokey City has a parked car on the block', r8(tc + 20 + 18) == 1 and r8(tc + 20 + 16) == 1, 'parked %d on %d' % (r8(tc + 20 + 18), r8(tc + 20 + 16)))
+tcol = r8(tc + 20 + 17)
+ok5 = go_to(2.7, 13.4, tol=0.5)
+run(20)
+ntc = rs(S['near_tcar'])
+print('parked car: reached', ok5, 'pos (%.2f, %.2f)' % pos(), 'near_tcar', ntc, 'near_car', rl(S['near_car']), flush=True)
+check('walked up to the parked car', ok5 and ntc >= 0 and rl(S['near_car']) == 0)
+wl(S['ec_heat'], 0); run(4)
+tap(Keys.KEY_A, 8, 30)
+print('carjack: in_car', rl(S['in_car']), 'car_col', rl(S['car_col']), 'tcol', tcol, 'heat', rl(S['ec_heat']),
+      'old car at (%.1f, %.1f) parked %d' % (rf(tc + 20), rf(tc + 20 + 4), r8(tc + 20 + 18)), flush=True)
+check('A at the parked car steals it (car theft adds one HEAT star)', rl(S['in_car']) == 1 and rl(S['car_col']) == tcol and rl(S['ec_heat']) == 1)
+check('the car you left stays parked where it was', r8(tc + 20 + 18) == 1 and r8(tc + 20 + 16) == 1 and rf(tc + 20 + 12) == 0.0 and abs(rf(tc + 20)) < 0.6 and abs(rf(tc + 20 + 4) - 10.0) < 0.6)
+shot('ms27_steal')
+x0 = rf(S['car']); z0 = rf(S['car'] + 4)
+emu.input.keypad_add_key(keymask(Keys.KEY_UP))
+for _ in range(140):
+    run(1)
+    if rf(S['car'] + 12) > 0.30: break
+run(16)
+emu.input.keypad_rm_key(keymask(Keys.KEY_UP))
+dx = rf(S['car']) - x0; dz = rf(S['car'] + 4) - z0
+sp = rf(S['car'] + 12)
+check('the stolen car drives off', sp > 0.25 and dx * dx + dz * dz > 1.0, 'speed %.2f moved %.2f' % (sp, math.hypot(dx, dz)))
+
+# witness HEAT: drop a pedestrian right in front of the rolling car
+w0 = rl(S['w_npc0'])
+ca = math.radians(rf(S['car'] + 8))
+wf(w0 + 4, rf(S['car']) + math.sin(ca) * 1.15)
+wf(w0 + 8, rf(S['car'] + 4) + math.cos(ca) * 1.15)
+wl(w0 + 40, 0)                                             # down = 0, hurt = 0
+for _ in range(60):
+    run(1)
+    if rl(S['ec_heat']) >= 2: break
+print('witness: heat', rl(S['ec_heat']), 'npc down', r8(w0 + 40), 'note', repr(cstr(S['life_note'])), flush=True)
+check('running a pedestrian down adds witness HEAT', rl(S['ec_heat']) == 2 and r8(w0 + 40) > 0)
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)
+
+# BUSTED while in the car: the squad car pulls up to the stopped car
+wf(S['car'] + 12, 0.0); run(2)
+b0 = rl(S['st_busted']); m1 = rl(S['money'])
+bx, bz = rf(S['car']), rf(S['car'] + 4)
+wl(S['ec_heat'], 2); wl(S['cop_on'], 0); wl(S['cop_t'], 6); wl(S['cop_bust_cd'], 0)
+for _ in range(900):
+    if rl(S['cop_on']) == 1: break
+    run(1)
+check('at 2 HEAT stars the MPD sends a squad car', rl(S['cop_on']) == 1)
+wf(S['cop_x'], bx + 6.0); wf(S['cop_z'], bz); wf(S['cop_a'], 270.0)
+for _ in range(300):
+    if rl(S['st_busted']) > b0: break
+    run(1)
+run(12)   # street_cop_stop waits 3 VBlanks in game_save before the pull-out and the cooldown run
+print('busted in car: busted %d heat %d money -%d in_car %d near_car %d' % (rl(S['st_busted']) - b0, rl(S['ec_heat']), m1 - rl(S['money']), rl(S['in_car']), rl(S['near_car'])), flush=True)
+check('BUSTED in the car: pulled out, $25 a star fine, HEAT cleared', rl(S['st_busted']) > b0 and rl(S['in_car']) == 0 and rl(S['near_car']) == 1 and rl(S['ec_heat']) == 0 and m1 - rl(S['money']) == 50)
+shot('ms27_mpd')
+
+# on foot: the squad car steers at the player at 2 stars, then busts at close range
+px, pz = pos()
+b1 = rl(S['st_busted']); m2 = rl(S['money'])
+wl(S['ec_heat'], 2); wl(S['cop_on'], 0); wl(S['cop_t'], 6); wl(S['cop_bust_cd'], 0)
+for _ in range(900):
+    if rl(S['cop_on']) == 1: break
+    run(1)
+wf(S['cop_x'], px + 9.0); wf(S['cop_z'], pz); wf(S['cop_a'], 270.0)
+d1 = 9.0
+for _ in range(240):
+    run(1)
+    d1 = math.hypot(px - rf(S['cop_x']), pz - rf(S['cop_z']))
+    if d1 < 5.2 or rl(S['st_busted']) > b1: break
+print('mpd chase: dist 9.00 -> %.2f  heat %d busted %d' % (d1, rl(S['ec_heat']), rl(S['st_busted']) - b1), flush=True)
+check('the MPD car steers at the player at 2 stars', d1 < 6.0 and rl(S['st_busted']) == b1 and rl(S['ec_heat']) == 2, 'dist %.2f' % d1)
+for _ in range(300):
+    if rl(S['st_busted']) > b1: break
+    run(1)
+run(12)
+print('busted on foot: busted %d heat %d money -%d' % (rl(S['st_busted']) - b1, rl(S['ec_heat']), m2 - rl(S['money'])), flush=True)
+check('the patrol car catches you on foot: BUSTED, $25 a star fine, HEAT cleared', rl(S['st_busted']) > b1 and rl(S['ec_heat']) == 0 and m2 - rl(S['money']) == 50)
+
+# evade: out of sight the squad searches its last seen spot, does not close in; 6 s = one star off and it leaves
+px, pz = pos()
+wl(S['ec_heat'], 2); wl(S['cop_on'], 0); wl(S['cop_t'], 6); wl(S['cop_bust_cd'], 0)
+for _ in range(900):
+    if rl(S['cop_on']) == 1: break
+    run(1)
+wf(S['cop_x'], -37.0); wf(S['cop_z'], -37.0); wf(S['cop_a'], 0.0)
+wf(S['cop_lsx'], -37.5); wf(S['cop_lsz'], -37.5)
+wl(S['cop_lost_t'], 330)
+d0 = math.hypot(px + 37.0, pz + 37.0)
+for _ in range(220):
+    run(1)
+    if rl(S['ec_heat']) < 2: break
+d1 = math.hypot(px - rf(S['cop_x']), pz - rf(S['cop_z']))
+print('evade: lost_t %d heat %d cop_on %d dist %.1f -> %.1f note %r' % (rl(S['cop_lost_t']), rl(S['ec_heat']), rl(S['cop_on']), d0, d1, cstr(S['life_note'])), flush=True)
+check('out of sight: the squad searches its last seen spot and does not close in', abs(d1 - d0) < 1.2 and rl(S['ec_heat']) <= 1)
+check('6 s out of sight costs one star and the squad leaves', rl(S['ec_heat']) == 1 and rl(S['cop_on']) == 0 and 'LOST' in cstr(S['life_note']))
+
+# A gets back into the stolen car and steps out again
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)
+tap(Keys.KEY_A, 8, 24)
+check('A gets back into your car', rl(S['in_car']) == 1)
+tap(Keys.KEY_A, 8, 24)
+check('A steps back out of your car', rl(S['in_car']) == 0)
+
+print('RESULT:', 'MS-27 OK' if ok else 'MS-27 FAILED', flush=True)
 sys.stdout.flush()
 os._exit(0 if ok else 1)

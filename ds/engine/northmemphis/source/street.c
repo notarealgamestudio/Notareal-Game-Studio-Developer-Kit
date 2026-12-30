@@ -305,8 +305,7 @@ static void kill_enemy(Gang *g, int d)
     st_kills++;
     int reward = 10 + srnd(11) + (g->leader ? 30 : 0);
     money += reward;
-    if (ec_heat < 5) ec_heat++;
-    st_heat_cd = HEAT_IDLE;
+    street_heat_add(1);
     sfx(g->leader ? SFX_HIT_HV : SFX_HIT);
     if (g->leader && g->dead_t == 0) {
         int m = master_of(d, (int)(g - &en[d][0]));
@@ -452,6 +451,52 @@ void street_heal(void) { st_hp = st_maxhp; }
 int street_rec_on(void) { return st_rec_on; }
 int street_near_body(void) { return st_near_body; }
 int street_heat(void) { return ec_heat; }
+void street_heat_add(int n) { econ_heat_add(n); if (n > 0) st_heat_cd = HEAT_IDLE; }
+void street_heat_keep(void) { st_heat_cd = HEAT_IDLE; }
+/* the GTA waypoint target: nearest live producer leader (1), else nearest live crew member (5), else 0 */
+/* the GTA waypoint target: nearest live producer leader (1) whose master is not yet taken, else the
+ * nearest live crew member of an uncaptured master (5), else 0 (this block is done; world.c picks the desk/road) */
+int street_gang_target(float px, float pz, float *x, float *z)
+{
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        float bd = 1e9f; int bi = -1;
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[d][i];
+            int is_leader = g->leader != 0;
+            if (!g->alive || (pass == 0) != is_leader) continue;
+            int m = 2 * d + (i >= 2 ? 1 : 0);       /* the master this producer or his guard belongs to */
+            if (ec_masters & (1 << m)) continue;     /* already recorded: not a target any more */
+            float dx = g->x - px, dz = g->z - pz, q = dx * dx + dz * dz;
+            if (q < bd) { bd = q; bi = i; }
+        }
+        if (bi >= 0) {
+            if (x) *x = en[d][bi].x;
+            if (z) *z = en[d][bi].z;
+            return en[d][bi].leader ? 1 : 5;
+        }
+    }
+    return 0;
+}
+/* GTA: a moving car hurts the crew too. Returns how many were hit; a kill goes through kill_enemy
+ * (body stays fresh for the recorder, +1 HEAT, reward). A slow tap hurts; 0.42 m/frame kills a guard and
+ * hurts a leader; top speed with the CAR gear (0.56) kills a leader on the first hit. */
+int street_car_hit(float x, float z, float speed)
+{
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    float sp = fabsf(speed); if (sp < 0.06f) return 0;
+    int n = 0;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!g->alive) continue;
+        float dx = g->x - x, dz = g->z - z;
+        if (dx * dx + dz * dz > 5.0f) continue;      /* the bonnet and wings of the car */
+        g->hp -= (int)(sp * 150.0f) + 30;
+        if (g->hp <= 0) kill_enemy(g, d);
+        else life_say("YOU RAN A CREW MEMBER DOWN. HE IS HURT.");
+        n++;
+    }
+    return n;
+}
 
 void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int can_act, int in_car,
                    int (*blocked)(float, float))

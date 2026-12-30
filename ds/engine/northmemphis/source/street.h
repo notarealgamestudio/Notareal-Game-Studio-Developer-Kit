@@ -36,6 +36,11 @@ int street_mission_active(void);
 int street_ambush(float px, float pz, int district);
 int street_cop_stop(void);
 int street_heat(void);
+void street_heat_add(int n);            /* GTA-style crime: +n stars up to 5, resets the cool-off */
+void street_heat_keep(void);            /* MPD in sight: the stars do not cool off */
+int  street_gang_target(float px, float pz, float *x, float *z);   /* 1 leader, 5 crew, 0 none (skips captured masters) */
+int  street_car_hit(float x, float z, float speed);   /* a moving car hurts the crew; returns how many were hit */
+extern float st_buy_x[4][2], st_buy_z[4][2];    /* the two corner buyers of each district */
 int street_car_fire(float px, float pz, float yaw);
 int street_overlay(void);
 void street_overlay_draw(u16 *fb);

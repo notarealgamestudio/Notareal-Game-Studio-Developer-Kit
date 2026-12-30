@@ -5356,6 +5356,23 @@
       "depends": [
         "WP-7.213"
       ]
+    },
+    {
+      "id": "WP-7.215",
+      "area": "Battle for Rhodesia: terrain, foliage and light follow each mission's sky (blue-sky missions get cool day ground, dim night missions darker ground)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "The WP-7.214 golden-hour terrain palette (sun-baked brown earth, golden ridge hills, plum far mountains, warm foliage tint, warm sun light) was fixed for every mission, so missions 2-15 with blue or dim night skies showed dusk-brown ground that did not match the cold sky, clouds and sun.",
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Claimed 2026-12-30 by freebuff. Engine-only change in ds/engine/world3d/source/main.c: the existing sky-warm test (sky r-b >= 5) selects the warm WP-7.214 colours or a cool day palette scaled by sky brightness, for the g_pal ground tiles, far plain, ridge hills, far mountains, grass/shrub/rock scatter, foliage cut-out tint and the sun/fill lights. Mission 1 (warm sky) stays as WP-7.214.",
+      "done_when": "Engine and ROM rebuild, NRVerify ok, tests pass; emulator captures show mission 1 unchanged (warm) and a blue-sky mission (OP SHOVEL) with cool terrain; docs, tasks, knowledge and zip updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.214"
+      ]
     }
   ]
 }

@@ -2013,6 +2013,36 @@ static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx
     t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
     addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
 }
+/* the same flat floor quad from four WORLD corners (x0,z0)-(x1,z1)-(x2,z2)-(x3,z3) in cyclic order.  The course
+ * band uses this as one ribbon whose corners sit on the track's own lateral frame at each sample, so two
+ * neighbours share their corner points exactly and a bend leaves no wedge gap. */
+static void draw_floor_quadw(int y, int x0, int z0, int x1, int z1, int x2, int z2, int x3, int z3, int r, int g, int b, int zbias) {
+    if (nextpri + 64 >= pktend) return;
+    SVECTOR v[4];
+    v[0].vx = x0; v[0].vy = 0; v[0].vz = z0; v[1].vx = x1; v[1].vy = 0; v[1].vz = z1;
+    v[2].vx = x2; v[2].vy = 0; v[2].vz = z2; v[3].vx = x3; v[3].vy = 0; v[3].vz = z3;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    set_object(0, y, 0, 0, 0);
+    int z0_, z1_, z2_, z3_;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0_, &z1_, &z2_);
+    if (z0_ < 30 || z1_ < 30 || z2_ < 30) return;
+    struct { short x, y; } sxy[4];
+    BARRIER();
+    gte_stsxy3(&sxy[0], &sxy[1], &sxy[2]);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3_);
+    if (z3_ < 30) return;
+    gte_stsxy(&sxy[3]);
+    int za = (z0_ + z1_ + z2_ + z3_) >> 2;
+    int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
+    POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
+    t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, r, g, b);
+    t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
+}
 static void draw_floor_tile(int x, int y, int z, int yaw, int r, int g, int b, int size, int zbias) {
     draw_floor_quad(x, y, z, yaw, 0, 0, size / 2, size / 2, r, g, b, zbias);
 }
@@ -2437,23 +2467,35 @@ static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     /* the course track (the original's lit track strip): a bright golden band down the walking lane with dark kerbs,
      * on the main loop and on every branch, so the route reads as one clear track and the store floor beside it is
-     * plainly off the course.  A small dark chevron every 400 units points the way round. */
+     * plainly off the course.  A small dark chevron every 400 units points the way round.  The floor slab is
+     * drawn at bias +14, so the band needs a negative bias to sit ON TOP of it (bias 0 left it behind the floor
+     * and the floor's own tiles showed through as holes); -4 keeps it above the floor and below the rule zone,
+     * the domino shadows and the pads and markers (bias -6 .. -11).  The chevron at -5 sits on the band. */
     for (int r = 0; r <= cp->nbr; r++) {
         int L = route_len(r);
         int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
+        if (L < 2) continue;
         for (int s = 0; s < L; s += 100) {
-            int x, z, a; track_pos_r(r, s + 50, 0, &x, &z, &a);
-            if (!visible(x, z, 600)) continue;
-            int yw = (1024 - a) & 4095, y = ground_y_r(r, s + 50, 0), f = (s / 100) & 1;
-            draw_floor_quad(x, y + 2, z, yw, 0, 0, hw, 52, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, 0);
-            for (int side = -1; side <= 1; side += 2) {
-                int ex, ez, ea; track_pos_r(r, s + 50, side * (hw + 16), &ex, &ez, &ea);
-                draw_floor_quad(ex, y + 2, ez, yw, 0, 0, 16, 52, 72, 50, 32, 0);
+            int s1 = s + 100; if (s1 > L) s1 = L;
+            int x, z, a; track_pos_r(r, (s + s1) / 2, 0, &x, &z, &a);
+            if (!visible(x, z, 700)) continue;
+            int y = ground_y_r(r, (s + s1) / 2, 0), f = (s / 100) & 1;
+            /* one ribbon per route: the corners are the track's own lateral points at s and s1, so the next
+             * quad starts on the same two points and the band is continuous through every bend */
+            int ax, az, bx, bz, cx, cz, dx, dz;
+            track_pos_r(r, s, -hw, &ax, &az, &a);  track_pos_r(r, s, hw, &bx, &bz, &a);
+            track_pos_r(r, s1, hw, &cx, &cz, &a);  track_pos_r(r, s1, -hw, &dx, &dz, &a);
+            draw_floor_quadw(y + 2, ax, az, bx, bz, cx, cz, dx, dz, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, -4);
+            for (int side = -1; side <= 1; side += 2) {          /* dark kerb strip along each edge of the band */
+                int kx, kz, lx, lz, mx, mz, nx, nz;
+                track_pos_r(r, s, side * hw, &kx, &kz, &a);          track_pos_r(r, s, side * (hw + 18), &lx, &lz, &a);
+                track_pos_r(r, s1, side * (hw + 18), &mx, &mz, &a);  track_pos_r(r, s1, side * hw, &nx, &nz, &a);
+                draw_floor_quadw(y + 2, kx, kz, lx, lz, mx, mz, nx, nz, 72, 50, 32, 0);   /* 0: behind the band (-4) by a safe margin (above the floor slab at 60), so a kerb that folds across the gold on the inside of a tight bend is covered by the band */
             }
             if (s % 400 == 0) {                  /* a chevron at the band centre: two slanted bars pointing forward */
                 for (int k = 0; k < 2; k++) {
                     int ex, ez, ea; track_pos_r(r, s + 130, k ? 26 : -26, &ex, &ez, &ea);
-                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, 0);
+                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, -5);
                 }
             }
         }
@@ -2474,7 +2516,10 @@ static void draw_world(void) {
         }
     }
     set_object(0, 0, 0, 0, 0);   /* the rule-zone tiles drawn above leave the GTE object on their own cell: put the world back before the floor */
-    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, 14); }
+    /* the floor slab at bias 60: far enough behind the band (-4), the rule zone (-6), the shadows (-6) and the
+     * pads and markers (-8 .. -11) that a big 200-unit floor cell never wins the depth race against them, and
+     * still behind every prop, domino and character (bias 0 in front of it) */
+    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, 60); }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;

@@ -2739,7 +2739,7 @@ void world_run(u16 *subfb, int player)
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
         int story_was = street_story_open();
-        int story_up = street_story_input(kd);                    /* a story card takes A/B and locks the street */
+        int story_up = street_story_input(kd, kh);                /* a story card takes A/B and locks the street */
         int card_was = street_overlay();                          /* WASTED / BUSTED card: pad locked until it clears */
         int street_can = !story_was && !story_up && talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
         int sat_was = street_satchel_open();

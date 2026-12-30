@@ -1,3 +1,13 @@
+## 2026-12-30 - Freebuff - MS-15c: second sigil video transcript in the satchel LORE (sound, city, soul-gem verdict) and story-card input fix
+
+Owner pasted a second transcript (the video about soul trapping, Oblivion black soul gems and the "40% true" verdict) after MS-15b.
+
+- **LORE tab is now four pages (UP/DOWN, tab reads `LORE n/4`):** page 1 THE LEGEND (unchanged), page 2 THE CITY AND THE SOUND - 4-track, DR Beat, Radio Shack mic and the hiss; Tommy Wright III the brains of the Memphis sound; 90s Memphis poverty, murder, MLK and the West Memphis 3; 36 Mafia wore Satan as shock and DJ Paul called it metaphor; Koopsta Knicca's robed rich men at the Riverside shoot; page 3 THE TRUTH (unchanged), page 4 THE VERDICT - the sigil is an Oblivion soul gem joke on 4chan 2017, it stuck because hypnotic loops and horror samples feel haunted, Crunchy Black "Juicy J and Paul do not worship Satan" and his fame-for-Satan claim, "a modern legend, all conspiracies are 40% true".
+- **Story card input (`street_story_input` in `street.c`, `street.h`, `world.c`):** A/B/START now read the held word as well as the down edge (same fix as the satchel and `cast.c`), so a 3-frame tap can no longer be lost between key reads.
+- **Probe timing (`north_ms12_probe.py`):** the walk to the CORNER STORE stopped 2.09 m from the door while the door range is 2.0 m, so the approach target moved to (-15.0, 10.5) with 0.3 tolerance; ending-card A taps hold 8 frames instead of 3. Assertions unchanged.
+- **Seen in headless DeSmuME (ROM md5 `bf273e24395b9a66579ba5070bbe1c61`):** `ms15c_p1.png` (LORE 1/4), `ms15c_p2.png` (2/4), `ms15c_p4.png` (4/4, reached with real RIGHT and DOWN taps). `north_ms12_probe.py` -> MS-12 OK (17/17 PASS). ROM re-addressed and copied to `ds/artifacts/memphis_sigil/north_memphis.nds` and the downloads NDS folder.
+- **NOT VERIFIED:** sound by ear, real hardware/DraStic, full playthrough.
+
 ## 2026-12-30 - Freebuff - MS-15b: the Memphis Rap Sigils video content in North Memphis (tape facts, lore pages, pyramid)
 
 Owner sent the full transcript of "The Phenomenon of the Memphis Rap Sigils" (Jack the Artisan, 2022) after the MS-15 look pass, because the MS-15 crimson ending card only used the video cover and not its information.

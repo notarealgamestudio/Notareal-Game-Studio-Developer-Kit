@@ -11,10 +11,10 @@ from desmume.controls import Keys, keymask
 
 ROM = sys.argv[1] if len(sys.argv) > 1 else 'ds/artifacts/memphis_sigil/north_memphis.nds'
 SHOTDIR = sys.argv[2] if len(sys.argv) > 2 else 'ds/artifacts/memphis_sigil/screens'
-SYM = dict(on=0x0219fc68, pcur=0x0219fc6c, wcur=0x021fc5f8, dd=0x021fc5f4,
-           st_px=0x02187aac, st_pz=0x02187aa8, ms_scene=0x02187ac0, nn=0x021fc5fc, N=0x021fc600)
-SONGS = 0x02073ed8
-GF = 0x02187380
+SYM = dict(on=0x021a0050, pcur=0x021a0054, wcur=0x021fc9d8, dd=0x021fc9d4,
+           st_px=0x02187e90, st_pz=0x02187e8c, ms_scene=0x02187ea4, nn=0x021fc9dc, N=0x021fc9e0)
+SONGS = 0x020742c4
+GF = 0x02187760
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
 mem = emu.memory.unsigned

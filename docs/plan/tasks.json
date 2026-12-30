@@ -5137,6 +5137,27 @@
       "owner": "freebuff",
       "updated": "2026-12-30",
       "notes": "Owner pasted the full transcript of The Phenomenon of the Memphis Rap Sigils (Jack the Artisan) after saying the MS-15 crimson ending card was irrelevant (it copied only the video cover). street.c: TapeDef has track and truth with the video facts (Maniac 1994 HELLRAISER plastic throne cover; Lil Ramsey 1994 LOSING MY MIND, Tommy Wright III, fan cover, R.I.P. 2020; Psycho 1995 THE SMELL OF THE SMOKE, grave and train covers; Ten Wanted Men 1995 JUNKIE JUNK, names Four Corners; Children of the Corn 1995 DEEP INTO THE WOODS, scariest, Lil Grimm; H.O.H. 1995 LIVIN IN A CASKET, best produced G-funk meets trap; Mr. Tinimaine 1995 VOICES IN MY HEAD, pyramid and leprechaun cover, blank first tapes; N.O.D. 1996 NIGGAZ OF DESTRUCTION, six tracks, piano and pitched voices), detail box fits 5 lines at lh 9, satchel_lore has two pages on st_sel (legend page and truth page), tab reads LORE n/2, satchel_input(kd, kh) uses a held-word edge like cast.c so quick taps register. world.c: skyline sector 13 is the Memphis Pyramid with a gold cap and arena windows. street_story_draw reverted to the purple card. Seen in headless DeSmuME (ROM md5 a020d5fae02a1f252f295dae9dedf0fa): ms15b_world.png, ms15b_t0.png, ms15b_t1.png, ms15b_rr.png, ms15b_rd.png; north_ms12_probe.py MS-12 OK (17/17). NOT VERIFIED: sound by ear, hardware/DraStic, full playthrough, pyramid from other views."
+    },
+    {
+      "id": "MS-15c",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis LORE reaches four pages with the second sigil video (city and sound, soul-gem verdict) and story-card taps are never lost",
+      "start_from": [
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/street.h",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/tests/north_ms12_probe.py"
+      ],
+      "deliverable": "LORE tab has 4 pages (legend, city and sound, truth, verdict) reached with UP/DOWN and shows LORE n/4; street_story_input reads held-word edges so quick A/B taps on story cards and the ending choice always register; north_ms12_probe.py passes again.",
+      "done_when": "screens show LORE 1/4, 2/4 and 4/4 reached with real keys; north_ms12_probe.py passes (17/17); docs/tasks/knowledge updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-15b"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Owner pasted a second transcript (soul trapping, Oblivion black soul gems, lo-fi 4-track/DR Beat/Radio Shack mic, Tommy Wright III, 36 Mafia shock and DJ Paul metaphor, Koopsta Knicca Riverside shoot, Crunchy Black quotes, 40% true verdict). street.c: satchel_lore 4 pages, % 4 cycling, tab LORE n/4. street_story_input(kd, kh) uses a held-word edge like satchel_input and cast.c. Probe fixes: store approach (-15.0, 10.5, tol 0.3) because the old stop left the player 2.09 m from a 2.0 m door range; ending A taps hold 8 frames. Seen in headless DeSmuME (md5 bf273e24395b9a66579ba5070bbe1c61): ms15c_p1.png, ms15c_p2.png, ms15c_p4.png; north_ms12_probe.py MS-12 OK (17/17). NOT VERIFIED: sound by ear, hardware, full playthrough."
     }
   ]
 }

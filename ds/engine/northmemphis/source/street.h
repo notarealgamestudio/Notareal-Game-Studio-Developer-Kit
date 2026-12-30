@@ -14,7 +14,7 @@ int street_satchel_open(void);
 void street_objective_draw(u16 *fb);
 /* the story campaign cards (prologue, chapter scene, chapter clear, ending) on the bottom screen */
 int street_story_open(void);
-int street_story_input(u32 kd);
+int street_story_input(u32 kd, u32 kh);
 void street_story_draw(u16 *fb);
 void street_satchel_draw(u16 *fb);
 /* street / mission progress saved in the save file (caw.c keeps this block in SaveData) */

@@ -706,22 +706,26 @@ static void story_close(int scene, int ch)
 
 /* A/START/TOUCH: next page (close on the last page). B: skip the whole card. Returns 1 while a card is up.
  * The ending card never skips past the choice: A on the last page burns the tapes, B keeps them. */
-int street_story_input(u32 kd)
+int street_story_input(u32 kd, u32 kh)
 {
-    if (ms_scene == STY_NONE) return 0;
+    static u32 hold_prev = 0;
+    if (ms_scene == STY_NONE) { hold_prev = 0; return 0; }
+    /* a quick tap can fall between two reads of the key word, so the held word counts as well as the down edge */
+    u32 now = (kd | kh) & (KEY_A | KEY_B | KEY_START | KEY_TOUCH);
+    u32 pr = now & ~hold_prev; hold_prev = now;
     int n = story_pages(ms_scene);
     if (ms_scene == STY_ENDING) {
-        if (kd & KEY_A) {
+        if (pr & KEY_A) {
             if (ms_page < n - 1) { ms_page++; sfx(SFX_UI); }
             else { ms_end_choice = 1; ms_scene = STY_CHOICE; ms_page = 0; sfx(SFX_CROWD); game_save(); }
-        } else if (kd & KEY_B) {
+        } else if (pr & KEY_B) {
             if (ms_page < n - 1) { ms_page = n - 1; sfx(SFX_UI); }
             else { ms_end_choice = 2; ms_scene = STY_CHOICE; ms_page = 0; sfx(SFX_CROWD); game_save(); }
         }
         return 1;
     }
-    if (kd & KEY_B) ms_page = n;
-    else if (kd & (KEY_A | KEY_START | KEY_TOUCH)) ms_page++;
+    if (pr & KEY_B) ms_page = n;
+    else if (pr & (KEY_A | KEY_START | KEY_TOUCH)) ms_page++;
     if (ms_page >= n) {
         int sc = ms_scene, ch = ms_scene_ch;
         ms_scene = STY_NONE; ms_page = 0;
@@ -729,7 +733,7 @@ int street_story_input(u32 kd)
         game_save();
         return 0;
     }
-    if (kd & (KEY_A | KEY_START | KEY_TOUCH | KEY_B)) sfx(SFX_UI);
+    if (pr & (KEY_A | KEY_START | KEY_TOUCH | KEY_B)) sfx(SFX_UI);
     return 1;
 }
 
@@ -875,8 +879,8 @@ static void satchel_input(u32 kd, u32 kh)
     if (kd & (KEY_X | KEY_B | KEY_SELECT | KEY_START)) { st_satchel = 0; hold_prev = 0; sfx(SFX_UI); return; }
     if (pr & KEY_LEFT) { st_tab = (st_tab + 2) % 3; st_sel = 0; sfx(SFX_UI); }
     if (pr & KEY_RIGHT) { st_tab = (st_tab + 1) % 3; st_sel = 0; sfx(SFX_UI); }
-    if (st_tab == 2) {                                  /* LORE has two pages: the legend and the truth */
-        if (pr & (KEY_UP | KEY_DOWN)) { st_sel = (st_sel + 1) % 2; sfx(SFX_UI); }
+    if (st_tab == 2) {                                  /* LORE: 4 pages - legend, city and sound, truth, verdict */
+        if (pr & (KEY_UP | KEY_DOWN)) { st_sel = (st_sel + 1) % 4; sfx(SFX_UI); }
         return;
     }
     int n = st_tab == 0 ? N_TAPES : N_RELICS;
@@ -1374,7 +1378,27 @@ static void satchel_lore(u16 *fb)
         st_wrap(fb, 10, &y, 236,
                 "ALSO NAMED: KOOPSTA KNICCA, DEMONS TAKING OVER ME, DJ FELA.",
                 RGB15(22, 23, 28), 9, 150);
-    } else {
+    } else if (st_sel == 1) {
+        st_wrap(fb, 10, &y, 236,
+                "4-TRACK, DR BEAT, RADIO SHACK MIC. THE HISS IS THE SOUND.",
+                RGB15(31, 28, 12), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "TOMMY WRIGHT III: THE BRAINS OF THE MEMPHIS SOUND.",
+                RGB15(29, 20, 10), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "90S MEMPHIS: POVERTY, MURDER, MLK. WEST MEMPHIS 3.",
+                RGB15(31, 14, 20), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "36 MAFIA WORE SATAN AS SHOCK. DJ PAUL: IT WAS A METAPHOR.",
+                RGB15(24, 31, 24), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "KOOPSTA KNICCA: ROBED RICH MEN AT THE RIVERSIDE SHOOT.",
+                RGB15(24, 25, 31), 9, 150);
+    } else if (st_sel == 2) {
         st_wrap(fb, 10, &y, 236,
                 "NO TAPE WAS HAUNTED. THE SCARE WAS A LOOK AND A SHOCK.",
                 RGB15(31, 28, 12), 9, 150);
@@ -1393,6 +1417,26 @@ static void satchel_lore(u16 *fb)
         y += 2;
         st_wrap(fb, 10, &y, 236,
                 "A.V. CLUB: WE CALL THE UNFAMILIAR SUPERNATURAL.",
+                RGB15(24, 25, 31), 9, 150);
+    } else {
+        st_wrap(fb, 10, &y, 236,
+                "THE SIGIL IS AN OBLIVION SOUL GEM JOKE ON 4CHAN, 2017.",
+                RGB15(31, 28, 12), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "IT STUCK: HYPNOTIC LOOPS AND HORROR SAMPLES FEEL HAUNTED.",
+                RGB15(29, 20, 10), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "CRUNCHY BLACK: 'JUICY J AND PAUL DO NOT WORSHIP SATAN.'",
+                RGB15(24, 31, 24), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "HE SAYS HE TRADED FAME FOR GLORIFYING SATAN.",
+                RGB15(24, 25, 31), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "A MODERN LEGEND. ALL CONSPIRACIES ARE 40% TRUE.",
                 RGB15(24, 25, 31), 9, 150);
     }
     char b[40]; snprintf(b, sizeof b, "TAPE LAB SAMPLES: %d/4", st_samples > 4 ? 4 : st_samples);
@@ -1417,7 +1461,7 @@ void street_satchel_draw(u16 *fb)
         int x = 10 + i * 82;
         if (i == 0) snprintf(tb, sizeof tb, "TAPES %d/8", nt);
         else if (i == 1) snprintf(tb, sizeof tb, "RELICS %d/6", nr);
-        else if (st_tab == 2) snprintf(tb, sizeof tb, "LORE %d/2", (st_sel & 1) + 1);
+        else if (st_tab == 2) snprintf(tb, sizeof tb, "LORE %d/4", (st_sel & 3) + 1);
         else snprintf(tb, sizeof tb, "%s", TABS[i]);
         if (i == st_tab) fill_rect(fb, x - 4, 29, x + 72, 41, RGB15(24, 12, 4));
         draw_text(fb, font_ui_bin, x, 31, tb, i == st_tab ? RGB15(31, 31, 31) : RGB15(20, 21, 27));

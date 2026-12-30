@@ -5381,10 +5381,10 @@
         "ds"
       ],
       "symptom": "Owner asked for a deep dive on the WaW recomp projects and on pro-Rhodesian propaganda of the era to make the game feel more authentic, with a list of upgrades for the game.",
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-30",
-      "notes": "Claimed 2026-12-30 by freebuff. Research only: ds/artifacts/battle_for_rhodesia/AUTHENTICITY_DIVE.md with part 1 (what the recomp repos and CoD-RE notes contain, with numbers), part 2 (Rhodesian state propaganda: ministries, press, radio, films, slogans, vocabulary, Green Leader, censorship, corrections, ethics), part 3 (ranked upgrades A1-A8 mechanics, B1-B10 authenticity, phases). No game code changed. Follow-up packages WP-7.217..WP-7.222 opened as todo.",
+      "notes": "Claimed 2026-12-30 by freebuff. Research only: ds/artifacts/battle_for_rhodesia/AUTHENTICITY_DIVE.md with part 1 (what the recomp repos and CoD-RE notes contain, with numbers), part 2 (Rhodesian state propaganda: ministries, press, radio, films, slogans, vocabulary, Green Leader, censorship, corrections, ethics), part 3 (ranked upgrades A1-A8 mechanics, B1-B10 authenticity, phases). No game code changed. Follow-up packages WP-7.217..WP-7.222 opened as todo. Sources read 2026-12-30; README section and knowledge entry ds-rhodesia-authenticity-recomp-propaganda added.",
       "done_when": "Doc written, upgrade list and sources included, tasks opened for the upgrades, docs/knowledge/session log updated, tests pass.",
       "suggest": "freebuff",
       "depends": [

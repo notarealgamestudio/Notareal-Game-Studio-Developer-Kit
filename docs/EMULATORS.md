@@ -66,7 +66,9 @@ It stops at the first unavailable stage and names it. On this machine it stops a
 `ds/tools/emusetup.py` provisions one headless harness for **every console the studio exports to**, without root and
 without touching the system: it downloads a libretro core per console and `libretro.h` into `ds/.emu-libs`, then
 compiles the repo's own frontend (`n64/armrig_fe.c`) to `ds/.emu-libs/bin/emu_fe`. Delete the folder and re-run to
-reproduce it (~35 MB).
+reproduce it (~35 MB); `emusetup.py --force` rebuilds `emu_fe` after a frontend change. `emurun.py --audio out.wav`
+(or `AUDIOOUT=out.wav` with `emu_fe` directly) writes the core's sound to a 16-bit stereo WAV at the core's
+sample rate, for music and sound checks (the summary line also counts the audio samples the core produced).
 
 | Console | Core | ROM in this repo it was booted with (frame size) |
 | --- | --- | --- |

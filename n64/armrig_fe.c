@@ -46,17 +46,21 @@ static void video(const void *d, unsigned w, unsigned h, size_t p) {
   }
 }
 /* AUDIOOUT=<file.wav> writes the core's sound (interleaved stereo 16-bit at the core's sample rate) to a WAV file. */
-static long aud_n, aud_nz; static int cur_frame; static FILE *afile; static unsigned long abytes, arate = 44100;
+static long aud_n, aud_nz; static int cur_frame; static FILE *afile; static const char *apath; static unsigned long abytes, arate = 44100;
 static void wav_le32(unsigned char *p, unsigned long v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
 static void wav_head(FILE *f, unsigned long data) {
   unsigned char h[44] = {0}; memcpy(h, "RIFF", 4); wav_le32(h + 4, 36 + data); memcpy(h + 8, "WAVEfmt ", 8); wav_le32(h + 16, 16);
   h[20] = 1; h[22] = 2; wav_le32(h + 24, arate); wav_le32(h + 28, arate * 4); h[32] = 4; h[34] = 16; memcpy(h + 36, "data", 4); wav_le32(h + 40, data);
   fwrite(h, 1, 44, f);
 }
-static void wav_open(void) { const char *p = getenv("AUDIOOUT"); if (!p || !*p) return; afile = fopen(p, "wb"); if (afile) wav_head(afile, 0); }
 static void wav_close(void) {
-  if (!afile) return; fseek(afile, 0, SEEK_SET); wav_head(afile, abytes); fclose(afile); afile = 0;
-  fprintf(stderr, "FE: audio written to %s (%lu bytes, %lu Hz)\n", getenv("AUDIOOUT"), abytes, arate);
+  if (!afile) return;
+  fseek(afile, 0, SEEK_SET); wav_head(afile, abytes); fclose(afile); afile = 0;
+  fprintf(stderr, "FE: audio written to %s (%lu bytes, %lu Hz)\n", apath, abytes, arate);
+}
+static void wav_open(void) {
+  const char *p = getenv("AUDIOOUT"); if (!p || !*p || !(afile = fopen(p, "wb"))) return;
+  apath = p; wav_head(afile, 0); atexit(wav_close);
 }
 static void audio(int16_t l, int16_t r) { aud_n++; if (l) aud_nz++; if (afile) { int16_t b[2] = {l, r}; fwrite(b, 2, 2, afile); abytes += 4; } }
 static size_t audio_batch(const int16_t *d, size_t n) { for (size_t i = 0; i < n; i++) { aud_n++; if (d[i*2]) aud_nz++; } if (afile && n) { fwrite(d, 4, n, afile); abytes += (unsigned long)n * 4; } return n; }

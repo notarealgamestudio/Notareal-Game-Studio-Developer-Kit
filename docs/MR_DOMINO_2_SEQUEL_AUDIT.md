@@ -247,6 +247,6 @@ BATTLEFIELD, the new endings/staff film; also RG DS Plus, sound by ear and a hum
 
 Music facts (checked 30 December 2026): the seven songs are the owner's own music, not on the 1998 disc (its
 soundtrack is Shingo Murakami's). On our disc they are CD-DA tracks 2..8 in the `.bin`, indexed by the `.cue`,
-not files in the ISO image; a `.bin` opened without its `.cue` has no music. Captured emulator sound of the final
+not files in the ISO image; open the `.cue` (a `.bin` copied without its `.cue` beside it has no music). Captured emulator sound of the final
 disc (`AUDIOOUT` in `n64/armrig_fe.c`): title = track 8 (`12 - C4`, 0.94-0.97 waveform match), Quick Mart run
 = track 2 (`05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, 0.98), data-only cue silent.

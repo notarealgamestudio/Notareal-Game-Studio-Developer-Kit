@@ -1900,11 +1900,12 @@ static void back_bar(int xa, int xb, int ya, int yb, int r, int g, int b) {
  * balls, ~14 x 12 px: a mid-grey ball with a near-black core pushed up and to the right (read off the original's
  * SELECT NUMBER screen: grey ~120, core ~20).  bright = 128 is the normal shade; the run lowers it with stamina,
  * as for the body. */
+static int pips_low_only;   /* the figure is seen from the front (title, opening film): only the belly number shows, the face stays clean as on the original's title */
 static void draw_back_pips(int top, int bot, int bright) {
     if (bright < 0) bright = 0; if (bright > 128) bright = 128;
     int sr = 118 * bright / 128 + 12, sg = 116 * bright / 128 + 12, sb = 118 * bright / 128 + 12;   /* grey ball */
     int dr = 14 * bright / 128 + 4, dg = 12 * bright / 128 + 4, db = 14 * bright / 128 + 4;         /* dark core */
-    for (int hf = 0; hf < 2; hf++) {
+    for (int hf = pips_low_only ? 1 : 0; hf < 2; hf++) {
         int n = hf ? bot : top; if (n < 0 || n > 9) n = 0;
         const int *rows = hf ? PIPYB : PIPYT;
         for (int i = 0; i < 9; i++) if (PIPM[n] & (1 << i)) {
@@ -1913,7 +1914,7 @@ static void draw_back_pips(int top, int bot, int bright) {
             back_disc(cx + 2, cy - 1, 5, 5, -2, dr, dg, db);
         }
     }
-    back_bar(-28, 28, 121, 124, dr, dg, db);
+    if (!pips_low_only) back_bar(-28, 28, 121, 124, dr, dg, db);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -2160,7 +2161,9 @@ static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame
     char_back_clean = idx != NCHAR - 1;   /* AIDOM's own back art stays; the heroes' baked pip tiles go plain white */
     draw_obj(ch, pose, 0);
     char_back_clean = 0;
+    pips_low_only = (yaw & 4095) < 1024;  /* front view (title 804, opening film 640-880): belly number only, no dots on the face */
     if (hero_pips) draw_back_pips(idx == character ? dot_top : CDEF[idx][0], idx == character ? dot_bot : CDEF[idx][1], 128);
+    pips_low_only = 0;
     tsb_ov = -1; clut_ov = -1;
 }
 #define INTRO_LEN 910

@@ -262,3 +262,8 @@ length and stamina drain and the freezer lane were checked and left as they are.
 711 pass; ISO 323,195,376 B md5 `adfdf39636fdcd48c99b5d9bbd4a9bed`. Seen in pcsx_rearmed (on the ISO built just before the `run_intro_t`/`MAXGAP`
 fixes): tile gems/rims, the first-domino gem, `STAMINA FULL!`, `SPEED BONUS +100`, the line fall with no READY replay. Not verified: a reset hit in the
 emulator, pause resume, RG DS Plus, sound by ear.
+
+Title hero face (30 December 2026, thirty-first build): the owner said dots were over Mr. Domino's face on the start screen. The live title hero (and the opening
+film's front shot, yaw under 1024) drew the whole domino number on the back plane, which lands across the face from the front. draw_hero() now sets
+`pips_low_only` for front views: only the belly half of the number shows and the face stays clean, as on the original title. Host harness 711 pass; ISO md5
+`446c5051e67f44ad6db274965e1356cf`. Seen in pcsx_rearmed: title face clean, pips on the belly. Not verified: the opening-film front shot in the emulator, RG DS Plus.

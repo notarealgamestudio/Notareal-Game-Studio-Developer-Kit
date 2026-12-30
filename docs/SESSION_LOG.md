@@ -1,3 +1,13 @@
+## 2026-12-30 - Freebuff - Mr. Domino 2: title hero face clean (pips only on the belly in front views)
+
+- **What the owner said:** "did you notice on the start screen you put dots over the face of Mr Domino".
+- **Cause:** the title hero and the opening-film front shot call `draw_hero()`, which after the mesh calls `draw_back_pips()` to put the character's domino number on the back plane. Seen from the front that plane lies over the figure and the top-half pips (PIPYT 144-173) land across the face. The original's title figure has a clean face with the number on the belly.
+- **Fix:** `draw_hero()` sets `pips_low_only = (yaw & 4095) < 1024` (front views: title yaw 804, opening film 640-880); `draw_back_pips()` then draws only the belly half (hf = 1) and no divider bar. Back views (yaw 1024 and up), `draw_character()` (run, select, results) and AIDOM are unchanged.
+- **Checks:** `node ds/tests/test_domino2.js` 711 pass 0 fail; PSn00bSDK 0.24 build OK: `mrdom2.exe` 970,752 B md5 `0151b65bc9d619580964538341262228`, ISO 323,195,376 B md5 `446c5051e67f44ad6db274965e1356cf`, cue md5 `e1f68d38508cc891c8458f4a52e7fb9d`, zip 280,332,221 B md5 `ec8f52a244af4fd40eb61058ee562fcc`, copied to `downloads/private_real_build/`.
+- **Seen in pcsx_rearmed on the title (frames 120-400, no keys):** the hero's face shows only the eyes and the smile, the pips sit on the belly (checked on a 2x enlargement of `/tmp/titleX_00360.png`). X from the title went straight to the Quick Mart card, so the opening-film front shot was not seen in the emulator (same yaw rule, host only).
+- **Not verified:** opening-film front shot in the emulator, RG DS Plus.
+- **Files changed:** `games_source/mr_domino_2_psx/src/main.c`, `README.md`, `docs/MR_DOMINO_2_SEQUEL_AUDIT.md`, `docs/SESSION_LOG.md`, `ds/kit/nrknowledge.js`.
+
 ## 2026-12-30 - Freebuff - Mr. Domino 2: owner playtest fixes (floor tiles in the lane and working reset tiles, feedback and animation, chain gap by run distance, first-domino gem, READY replay)
 
 - **What the owner said:** he played the new build: "it still looks terrible the reset tiles don't work the ice ... I still have no idea ... where I've laid down the blocks in the first place ... it looks like the tiles are nowhere to be seen ... there was no animations for any of the tiles they didn't do anything".

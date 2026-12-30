@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Battle for Rhodesia audio pack: original traditional-Rhodesian-style instruments, ambience and sound effects.
+"""Battle for Rhodesia audio pack: original Rhodesian-era style instruments, ambience and sound effects.
 
-All audio is synthesised here (no external samples); nothing is copied from recordings.
-Instruments follow the traditional music of the region (Shona mbira dzavadzimu, Ndebele/Shona ngoma drums and hosho shakers):
-  mbira  - plucked thumb-piano note with inharmonic metallic partials and a fast buzz attack (reference pitch C5 = 523.25 Hz)
-  ngoma  - low pitched drum with a fast pitch drop and a soft skin attack
-  hosho  - dry seed-pod shaker (short filtered noise burst)
+All audio is synthesised here (no external samples); nothing is copied from recordings or existing tunes.
+The music is in the styles Rhodesians listened to in the 1970s (owner: "music that was listened to by the Rhodesian people",
+not modern Zimbabwean music): regimental brass-band marches with snare and bass drum, and pipe-band retreat airs with
+bagpipe chanter and drones. Instruments:
+  cornet   - brass cornet note, bright harmonic stack with a brassy formant and light vibrato (f0 = 523.25 Hz at 11025)
+  lowbrass - tenor horn / trombone / tuba note, warm low harmonic stack (f0 = 523.25 Hz at 11025; played slower for low notes)
+  snare    - military snare drum stroke: crisp skin tone plus bright wire buzz
+  bassdrum - military bass drum stroke: deep pitch-dropping thump with a soft beater noise
+  pipe     - bagpipe chanter note, reedy buzzing double-reed tone with two slightly detuned reeds (f0 = 523.25 Hz at 11025)
+  drone    - looping bagpipe bass drone on A (two octaves with slow beating), crossfaded for a seamless loop
 Every sample is 8-bit signed PCM, 11025 Hz, mono, length a multiple of 4 bytes, so the DS sound hardware can play it
 one-shot or looped on any of the 16 channels (see snd.c / shared/mailbox.h). Writes ds/engine/world3d/source/rhodesia_audio.h.
 """
@@ -43,51 +48,127 @@ def to_bytes(buf):
     return bytes(out)
 
 
-def mbira(dur=0.55, hz=523.25, seed=1):
+def cornet(dur=0.42, hz=523.25, seed=21):
+    """Brass cornet note: bright harmonic stack with a brassy formant, quick attack and a light vibrato."""
     rnd = random.Random(seed)
     n = int(dur * RATE)
-    w = 2.0 * math.pi * hz
-    buf = []
+    harm = []
+    for k in range(1, 11):
+        base = 1.0 / (k ** 0.85)
+        form = 1.0 + 0.55 * math.exp(-((k * hz - 1250.0) / 750.0) ** 2) + 0.25 * math.exp(-((k * hz - 2500.0) / 900.0) ** 2)
+        harm.append((k, base * form))
+    buf, ph = [], 0.0
     for i in range(n):
         t = i / RATE
-        env = 0.72 * math.exp(-t * 7.0) + 0.28 * math.exp(-t * 26.0)
-        s = math.sin(w * t)
-        s += 0.42 * math.sin(w * 2.756 * t + 0.4) * math.exp(-t * 16.0)      # inharmonic tine partial
-        s += 0.28 * math.sin(w * 3.0 * t + 0.1) * math.exp(-t * 20.0)
-        s += 0.20 * math.sin(w * 2.0 * t) * math.exp(-t * 13.0)              # soundboard octave
-        s += 0.14 * math.sin(w * 5.40 * t + 0.7) * math.exp(-t * 30.0)       # bright metallic edge
-        buzz = 0.05 * math.sin(w * t) * math.sin(w * 0.5 * t + 0.9)          # bottle-cap buzz
-        click = (rnd.random() * 2.0 - 1.0) * 0.30 * math.exp(-t * 420.0)
-        buf.append((s * env + buzz * env + click) * 0.55)
-    return fade(normalise(buf), 4, 200)
+        f = hz * (1.0 + 0.0022 * math.sin(2.0 * math.pi * 5.3 * t) * min(1.0, t / 0.14))
+        ph += 2.0 * math.pi * f / RATE
+        s = 0.0
+        for k, a in harm:
+            bloom = 1.0 - math.exp(-t * (60.0 + 180.0 / k))       # upper partials speak a little later
+            s += a * math.sin(k * ph) * bloom
+        env = (1.0 - math.exp(-t / 0.011)) * (0.60 + 0.40 * math.exp(-t * 3.0))
+        breath = (rnd.random() * 2.0 - 1.0) * 0.08 * math.exp(-t * 70.0)
+        buf.append((s * env * 0.5 + breath))
+    return fade(normalise(buf, 0.9), 6, 110)
 
 
-def drum(dur=0.42, seed=2):
+def lowbrass(dur=0.62, hz=523.25, seed=22):
+    """Tenor horn / trombone / tuba note: warm low harmonic stack with a soft attack (played lower for bass lines)."""
     rnd = random.Random(seed)
     n = int(dur * RATE)
     buf, ph = [], 0.0
     for i in range(n):
         t = i / RATE
-        f = 54.0 + 78.0 * math.exp(-t * 26.0)          # skin tension drops after the strike
+        f = hz * (1.0 + 0.0012 * math.sin(2.0 * math.pi * 4.6 * t) * min(1.0, t / 0.18))
         ph += 2.0 * math.pi * f / RATE
-        env = 0.85 * math.exp(-t * 9.0) + 0.15 * math.exp(-t * 40.0)
-        skin = (rnd.random() * 2.0 - 1.0) * 0.35 * math.exp(-t * 90.0)
-        buf.append((math.sin(ph) * env + 0.30 * math.sin(ph * 1.52) * math.exp(-t * 18.0) + skin) * 0.8)
-    return fade(normalise(buf), 2, 160)
+        s = 0.0
+        for k in range(1, 7):
+            a = 1.0 / (k ** 1.35)
+            bloom = 1.0 - math.exp(-t * (40.0 + 90.0 / k))
+            s += a * math.sin(k * ph) * bloom
+        env = (1.0 - math.exp(-t / 0.024)) * (0.62 + 0.38 * math.exp(-t * 2.0))
+        breath = (rnd.random() * 2.0 - 1.0) * 0.05 * math.exp(-t * 50.0)
+        buf.append((s * env * 0.62 + breath))
+    return fade(normalise(buf, 0.9), 8, 160)
 
 
-def hosho(dur=0.14, seed=3, accent=1.0):
+def snare(dur=0.15, seed=23):
+    """Military snare drum stroke: crisp skin tone plus a bright wire buzz."""
     rnd = random.Random(seed)
     n = int(dur * RATE)
-    buf, prev = [], 0.0
+    buf, prev, lp = [], 0.0, 0.0
     for i in range(n):
         t = i / RATE
         x = rnd.random() * 2.0 - 1.0
-        hp = x - prev * 0.72
+        hp = x - prev * 0.86                     # wire brightness
         prev = x
-        env = min(1.0, t / 0.005) * math.exp(-t * 40.0)
-        buf.append(hp * env * 0.55 * accent)
-    return fade(normalise(buf), 2, 60)
+        lp += (x - lp) * 0.35                    # skin body
+        tone = math.sin(2.0 * math.pi * 186.0 * t) * math.exp(-t * 34.0) * 0.55
+        tone += math.sin(2.0 * math.pi * 331.0 * t) * math.exp(-t * 52.0) * 0.30
+        buzz = hp * math.exp(-t * 40.0) * 0.80
+        body = lp * math.exp(-t * 62.0) * 0.55
+        buf.append(tone + buzz + body)
+    return fade(normalise(buf, 0.88), 2, 70)
+
+
+def bassdrum(dur=0.34, seed=24):
+    """Military bass drum stroke: deep pitch-dropping thump with a soft beater noise."""
+    rnd = random.Random(seed)
+    n = int(dur * RATE)
+    buf, ph, lp = [], 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        f = 52.0 + 44.0 * math.exp(-t * 18.0)
+        ph += 2.0 * math.pi * f / RATE
+        env = 0.80 * math.exp(-t * 8.5) + 0.20 * math.exp(-t * 28.0)
+        x = rnd.random() * 2.0 - 1.0
+        lp += (x - lp) * 0.12
+        beat = lp * math.exp(-t * 70.0) * 0.45
+        buf.append(math.sin(ph) * env + beat)
+    return fade(normalise(buf, 0.92), 3, 140)
+
+
+def pipe(dur=0.34, hz=523.25, seed=25):
+    """Bagpipe chanter note: reedy buzzing double-reed tone with two slightly detuned reeds."""
+    rnd = random.Random(seed)
+    n = int(dur * RATE)
+    harm = []
+    for k in range(1, 13):
+        a = 1.0 / (k ** 0.55)
+        a *= 1.0 + 0.45 * math.exp(-((k * hz - 1400.0) / 800.0) ** 2)
+        harm.append((k, a))
+    buf, ph1, ph2 = [], 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        ph1 += 2.0 * math.pi * hz * 0.998 / RATE
+        ph2 += 2.0 * math.pi * hz * 1.002 / RATE
+        s = 0.0
+        for k, a in harm:
+            bloom = 1.0 - math.exp(-t * (90.0 + 160.0 / k))
+            s += a * (math.sin(k * ph1) + math.sin(k * ph2)) * 0.5 * bloom
+        env = (1.0 - math.exp(-t / 0.007)) * (0.78 + 0.22 * math.exp(-t * 4.0))
+        breath = (rnd.random() * 2.0 - 1.0) * 0.04 * math.exp(-t * 90.0)
+        buf.append(s * env * 0.34 + breath)
+    return fade(normalise(buf, 0.88), 4, 160)
+
+
+def drone(dur=1.2, hz=110.0, seed=26):
+    """Seamless looping bagpipe bass drone: A2 with its octave and a detuned twin so it beats slowly."""
+    n = int(dur * RATE)
+    xf = int(0.30 * RATE)
+    total = n + xf
+    sig = []
+    for i in range(total):
+        t = i / RATE
+        s = 0.55 * math.sin(2.0 * math.pi * hz * t) + 0.28 * math.sin(2.0 * math.pi * hz * 1.004 * t + 0.6)
+        s += 0.24 * math.sin(2.0 * math.pi * hz * 2.0 * t) + 0.12 * math.sin(2.0 * math.pi * hz * 2.008 * t + 1.3)
+        s += 0.07 * math.sin(2.0 * math.pi * hz * 3.0 * t) + 0.05 * math.sin(2.0 * math.pi * hz * 4.0 * t)
+        sig.append(s)
+    buf = sig[:n]
+    for i in range(xf):
+        w = i / xf
+        buf[i] = sig[i] * w + sig[n + i] * (1.0 - w)
+    return normalise(fade(buf, 0, 0), 0.70)
 
 
 def rifle(dur=0.36, seed=4, low=1.0):
@@ -234,9 +315,12 @@ def emit(name, data_lines, data):
 
 def main():
     samples = [
-        ('mbira', mbira()),
-        ('drum', drum()),
-        ('hosho', hosho()),
+        ('cornet', cornet()),
+        ('lowbrass', lowbrass()),
+        ('snare', snare()),
+        ('bassdrum', bassdrum()),
+        ('pipe', pipe()),
+        ('drone', drone()),
         ('rifle', rifle()),
         ('eshot', rifle(dur=0.30, seed=14, low=0.7)),
         ('boom', boom()),
@@ -248,8 +332,8 @@ def main():
         ('wind', wind()),
     ]
     out = ['// rhodesia_audio.h - generated by ds/tools/build_rhodesia_audio.py. Do not edit by hand.',
-           '// Original 8-bit signed PCM samples (11025 Hz, mono) for Battle for Rhodesia: traditional-style instruments',
-           '// (mbira, ngoma, hosho), a looping bush wind bed and real weapon / UI / radio effects.',
+           '// Original 8-bit signed PCM samples (11025 Hz, mono) for Battle for Rhodesia: Rhodesian-era style instruments',
+           '// (brass band cornet and low brass, military snare and bass drum, pipe band chanter and drone), a looping bush wind bed and weapon / UI / radio effects.',
            '#pragma once', '']
     lens = []
     for name, data in samples:

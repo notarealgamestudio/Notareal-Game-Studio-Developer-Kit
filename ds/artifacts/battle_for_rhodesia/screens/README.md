@@ -142,3 +142,11 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 98_rhodesia_turn_tutorial.png: shipped ROM, mission 1: field note 1/2 now reads "HOLD UP TO WALK / LEFT/RIGHT TO TURN"; the two C Squadron sentries stand at the gate, HP 100.
 - 99_rhodesia_turned_right.png: holding D-pad RIGHT for 70 frames turns the view about 90 degrees (compass N to NE/E, view now faces the trees and a C Squadron radio line plays); field note 2/2 reads "LOOK: D-PAD OR STYLUS / A FIRE B AIM", HP 100.
 - 100_rhodesia_controls_screen.png: pause CONTROLS screen with the new defaults: FIRE A, AIM B, RELOAD X, USE Y, WEAPON L, KNIFE R, D-PAD SIDES TURN.
+
+## Added with WP-7.211 (action intro: air strike and ground assault)
+
+- 101_rhodesia_intro_jet_flyover.png: shipped ROM, intro shot 1 (about 3.5 s in): a dark jet crosses the sky just ahead of the high camera with its exhaust trail, heading for the camp; top bar reads "CHIMOIO, MOZAMBIQUE - MARCH 1979", bottom bar "AIR STRIKE INBOUND // GUNS ON THE CAMP", touch card REEL 1 // AIR STRIKE, SHOT 1/4.
+- 102_rhodesia_intro_airstrike.png: shot 1 later: fireballs and rising smoke columns over the gate, yard and store hut, with the second jet above; the typed reel line has finished on the touch card.
+- 103_rhodesia_intro_assault.png: shot 2: five C Squadron SAS troopers in olive fatigues advance on the camp gate, muzzle flash and tracer streaks into the camp, flag and huts ahead; caption "C SQUADRON STORMS THE CAMP. GUNS AND GRENADES.", REEL 2 // THE ASSAULT, SHOT 2/4.
+- 104_rhodesia_intro_gate_down.png: shot 3: the outside sentries are down (both bodies lie on the track), a large fireball blooms at the gate with smoke; caption "SENTRIES DOWN. THE GATE IS OPEN.", REEL 3 // THE GATE, SHOT 3/4.
+- 105_rhodesia_intro_move_out.png: shot 4: from behind the player, three SAS troopers push toward the camp firing, the jet makes its second pass, the camp burns; caption "MOVE OUT.", REEL 4 // MOVE OUT.

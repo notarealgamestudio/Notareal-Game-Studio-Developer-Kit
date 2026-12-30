@@ -255,8 +255,10 @@ Owner playtest fixes (30 December 2026, thirtieth build): the owner played the s
 when he was coming back to the start of his line, and that the tiles could not be seen and had no animation. Causes: off-centre floor tiles were authored at
 lat +-150 and snapped to +-200 (the lane edge, half outside the 220 lane) with a 60-unit reach, so a reset tile only fired at the extreme lane edge - they now sit
 at lat +-100 (`TILE_SIDE` 75) in stages 1-8; the chain gap was the world distance (`MAXGAP` 220) and broke at fast speed with lane changes (9 false gaps in a
-steered fast lap) - now the run distance between lays (`MAXGAP` 290); an uncleared chain reset `timer` to 0 and replayed READY/GO; a gold gem marks the first
+steered fast lap) - now the run distance between lays (`MAXGAP` 180: fast laying is 132-152 apart, a 15-frame lay pause is 247); READY/GO ran on `timer`, which an uncleared chain and a pause resume reset to 0 - they now run on `run_intro_t`, reset only at part start; a gold gem marks the first
 standing domino and `STEER INTO THE LINE!` shows when the player comes round outside its lane; floor tiles have a dark rim, a pulsing coloured rim, a bobbing gem,
-a white trigger flash and banner cues (`STAMINA FULL!`, `LINE RESET!`, `SLOW DOWN!`); pads have bobbing gems; dominoes have foot shadows. Checks: host harness
-708 pass; editor test 144 pass; rules test 708 pass; ISO 323,195,376 B md5 `5d205b20e681197a78bf1dc3027e7723`. Seen in pcsx_rearmed: tile gems/rims, the
-first-domino gem, `STAMINA FULL!`, `SPEED BONUS +100`, the line fall with no READY replay. Not verified: a reset hit in the emulator, RG DS Plus, sound by ear.
+a white trigger flash and banner cues (`STAMINA FULL!`, `LINE RESET!`, `SLOW DOWN!`); pads have bobbing gems; dominoes have foot shadows. The day
+length and stamina drain and the freezer lane were checked and left as they are. Checks: host harness 711 pass; editor test 144 pass; rules test
+711 pass; ISO 323,195,376 B md5 `adfdf39636fdcd48c99b5d9bbd4a9bed`. Seen in pcsx_rearmed (on the ISO built just before the `run_intro_t`/`MAXGAP`
+fixes): tile gems/rims, the first-domino gem, `STAMINA FULL!`, `SPEED BONUS +100`, the line fall with no READY replay. Not verified: a reset hit in the
+emulator, pause resume, RG DS Plus, sound by ear.

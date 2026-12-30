@@ -466,7 +466,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  */
 #define SPACING 100               /* distance between laid dominoes: one 100-unit cell (as measured on the original) */
 #define LAY_FRAMES 8              /* the original lays at most one domino every 8 frames */
-#define MAXGAP 290                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (a cell skipped at fast speed is laid about 264 apart; two empty cells are 300+) */
+#define MAXGAP 180                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (laying every 8 frames at fast speed is 132, up to about 150 measured with steering; a 15-frame lay pause at fast speed is 247) */
 #define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
 #define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
@@ -538,6 +538,7 @@ static int lat_v;            /* sideways slide speed on the Diner spill rule */
 static int offer_ta;         /* TIME ATTACK has been earned (a stage cleared, saved or this session) */
 static int last_rule_msg;    /* the rule cue currently on screen (for the fade of the popup) */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
+static int run_intro_t;      /* frames since the run or part started: the READY/GO banners show only at its start */
 static int banner_t;         /* centred message frames left (tile triggers, bump hint) */
 static char banner_txt[32];
 static int banner_r, banner_g, banner_b;
@@ -971,7 +972,7 @@ static void start_part(void) {
     ps16 = 300 << 4; plat = 0; pframe = 0;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
     tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0; tile_pop_t = 0;
-    banner_t = 0; bump_hint_cool = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
+    banner_t = 0; bump_hint_cool = 0; run_intro_t = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
     obs_newcell = 0; obs_active = 0; reel_t = 0; reel_lat = 0;
@@ -1114,7 +1115,7 @@ static void chain_end(void) {
             }
             state = ST_RESULT; timer = 0; se_play(jing);
         }
-    } else { state = ST_RUN; timer = 90; }   /* timer past READY/GO: the run goes on without replaying them */
+    } else { state = ST_RUN; timer = 0; }   /* run_intro_t is past its start beat: READY/GO do not replay here */
 }
 /* a domino that marks a chain spot: it arms a trick switch (one of the flashing place tiles) or it stands on a
  * hint tile.  The original's chain runs switch -> hint -> switch; the trick cutscene reaction and a gap link
@@ -1125,7 +1126,8 @@ static int dom_marked(const dom_t *d) {
 /* a gap between two neighbouring laid dominoes stops the chain.  The distance is the run distance between the two
  * lays (dom[].us), not the straight line across the floor and not the route cell: at fast speed the laying rule
  * skips a cell now and then and the walker may change lane or take a branch at the same time, and that is still
- * one line; a skipped cell is laid 200 along the course but up to about 264 apart in run distance. */
+ * one line.  dom[].us is the absolute run distance PS when the domino was laid, so it stays in order across a
+ * branch join and under the stage 6 tile moves. */
 static int dom_gap(const dom_t *a, const dom_t *b) {
     return b->us - a->us > MAXGAP;
 }
@@ -1456,7 +1458,6 @@ static void update_run(void) {
     drag_hold = on_drag;
     if (reset_cool > 0) reset_cool--;
     if (bump_hint_cool > 0) bump_hint_cool--;
-    for (int i = 0; i < cp->ntile; i++) if (tile_hit_t[i] > 0) tile_hit_t[i]--;
     if (stall_cool > 0) stall_cool--;
     /* stamina drains while he runs; zero is GAME OVER.  Each character has his or her own breath (per 100 frames). */
     if (character != NCHAR - 1) {                 /* AIDOM never tires: his day gauge never drains */
@@ -3021,8 +3022,8 @@ static void hud(void) {
         sprintf(b, "RESTART X%d", continues); big_text_c(174, 1, b, 170, 180, 205);
         break;
     }
-    if (state == ST_RUN && timer < 50) bub_text_c(46, 3, "READY", 255, 226, 90);
-    if (state == ST_RUN && timer >= 50 && timer < 82) bub_text_c(46, 3, "GO!!", 255, 226, 90);
+    if (state == ST_RUN && run_intro_t < 50) bub_text_c(46, 3, "READY", 255, 226, 90);
+    if (state == ST_RUN && run_intro_t >= 50 && run_intro_t < 82) bub_text_c(46, 3, "GO!!", 255, 226, 90);
     if (banner_t > 0 && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && (banner_t > 8 || (frame_no & 4)))
         bub_text_c(88, 2, banner_txt, banner_r, banner_g, banner_b);
     if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))
@@ -3132,6 +3133,8 @@ static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
     frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (tile_pop_t > 0) tile_pop_t--; if (banner_t > 0) banner_t--; se_tick();
+    if (state == ST_RUN) run_intro_t++;
+    if (cp) for (int i = 0; i < cp->ntile; i++) if (tile_hit_t[i] > 0) tile_hit_t[i]--;   /* also during the chain and its cutscenes */
     bgm_tick();
     /* the original's front-end buttons (measured on the disc): CROSS, SQUARE, TRIANGLE and START are OK; CIRCLE
      * (and SELECT here) is EXIT.  Running is different: all four face buttons lay dominoes while held. */
@@ -3291,7 +3294,7 @@ static void game_frame(void) {
         break;
     case ST_RUN:
         if (PRESSED(PAD_START)) { paused_from = state; state = ST_PAUSE; timer = 0; pause_i = continues <= 0 ? 1 : 0; pause_confirm = 0; pause_yes = 0; se_play(SE_OK); break; }
-        if (timer == 50 && !attract) se_play(SE_GO);           /* GO!! when the READY beat ends */
+        if (run_intro_t == 50 && !attract) se_play(SE_GO);     /* GO!! when the READY beat ends */
         if (time_attack) ta_t++;
         update_run();
         break;

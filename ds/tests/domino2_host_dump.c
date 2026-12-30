@@ -569,7 +569,7 @@ int main(int argc, char **argv) {
         f = 0; while (f < 600 && state == ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_RUN, "the chain stops at the gap and the run goes on - no game over");
         chk(ndom > 0 && ndom < total_dom, "the fallen line is gone and the line beyond the gap stays standing");
-        chk(state == ST_RUN && timer >= 82, "the READY/GO banners do not replay when the chain ends without a clear");
+        chk(state == ST_RUN && run_intro_t >= 82, "the READY/GO banners do not replay when the chain ends without a clear");
     }
 
     /* ---- 9. stamina drains, the recover tile refills it, zero is GAME OVER and START retries the stage ---- */
@@ -645,6 +645,25 @@ int main(int argc, char **argv) {
         for (int i = 1; i < ndom; i++) if (dom_gap(&dom[i - 1], &dom[i])) gaps++;
         chk(ndom >= 12, "a fast run with lane changes lays a line");
         chk(gaps == 0, "the fast line with lane changes has no false gap (a cell skipped at fast speed is still one line)");
+    }
+    /* a real gap at fast speed still stops the chain: 15 frames without laying is 247 units */
+    begin(0, 0); drag_t = drag_hold = 0;
+    {
+        int gaps2 = 0;
+        step(PAD_CROSS | PAD_UP, 70);
+        step(PAD_UP, 15);
+        step(PAD_CROSS | PAD_UP, 70);
+        for (int i = 1; i < ndom; i++) if (dom_gap(&dom[i - 1], &dom[i])) gaps2++;
+        chk(ndom >= 12 && gaps2 == 1, "a 15-frame lay pause at fast speed (247 units) is one real gap: the chain stops there");
+    }
+    /* pause and resume keeps the run going: READY/GO do not replay */
+    begin(0, 0); drag_t = drag_hold = 0;
+    {
+        step(0, 120);
+        press(PAD_START);
+        chk(state == ST_PAUSE, "START pauses the run");
+        press(PAD_START);
+        chk(state == ST_RUN && run_intro_t >= 82, "resuming from pause goes on with no READY/GO replay");
     }
 
     /* ---- 10c. coming round to the first domino in another lane shows the bump hint and does not bump ---- */

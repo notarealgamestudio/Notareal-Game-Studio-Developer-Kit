@@ -3083,6 +3083,7 @@ static void game_frame(void) {
         flip();
         return;
     }
+    title_bg_on = 0;                        /* any 3D frame overwrites the title picture: the title must reload it */
     setRGB0(&db[dba].draw, 34, 22, 14);     /* the 3D stages clear to the dark room void (the front end left the mat tan) */
     {
         int fr = route, fs = cur_s(PS);

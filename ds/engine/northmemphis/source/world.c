@@ -1640,19 +1640,7 @@ static void wobble_fb(u16 *fb)
     }
 }
 
-/* the dice crate on the Smokey City kerb by Dee-Dee: A rolls the bones */
-static int dice_near(float px, float pz)
-{
-    return cur == 0 && px > 8.8f && px < 12.9f && pz > -7.3f && pz < -4.4f;
-}
-/* what each North Memphis shop counter sells (K_SHOP, arg 0..3; street_shop makes the sale) */
-static const char *shop_desc(int t)
-{
-    if (t == 0) return "A hot plate for $8. You eat it now: HP to full.";
-    if (t == 1) return "A fresh fade for $15. New look, +25 HP.";
-    if (t == 2) return "An ammo box for $20. Fills every gun you own.";
-    return "Blanks for $15. Press a dub and sell it on the block.";
-}
+/* the corner store and record shop interiors live in shops.c (shop_run); the TAPE LAB is studio.c (studio_run) */
 /* GTA-style station logo popup: slides in when you get in the car or turn the dial */
 static void station_pop_draw(u16 *fb)
 {
@@ -1688,7 +1676,7 @@ static void dcard_draw(u16 *fb)
     draw_text(fb, font_big_bin, 13 - slide, 65, ds->name, RGB15(0, 0, 0));
     draw_text(fb, font_big_bin, 12 - slide, 64, ds->name, RGB15(31, 26, 8));
     fill_rect(fb, 12 - slide, 82, 244 - slide, 84, RGB15(29, 23, 7));
-    draw_text_fit(fb, font_ui_bin, 128, 96, "NORTH MEMPHIS 1997  -  TAKE BACK THE EIGHT TAPES", RGB15(22, 23, 28), 236);
+    draw_text_fit(fb, font_ui_bin, 128, 96, "NORTH MEMPHIS 1997  -  K-BLK 97.1", RGB15(22, 23, 28), 236);
     for (int y = 128; y < 162; y += 8) fill_rect(fb, 12, y, 244, y + 1, RGB15(7, 5, 10));
     fill_rect(fb, 0, 168, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 168, 256, 170, RGB15(29, 23, 7));
     int el = 160 - dcard_t; if (el < 0) el = 0;
@@ -1754,37 +1742,8 @@ static void phone_draw(float px, float pz, float pyaw)
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
-        const char *dtxt = "The door's open.";
-        static char card[80];
-        int rh = rent_home_of(bd);
-        if (rh >= 0) {
-            if (!(apartment & 1)) { sprintf(card, "For rent. Deposit $%d, rent $%d a week plus power.", HOMES[rh].deposit, HOMES[rh].rent); dtxt = card; }
-            else if (life_home_id() == rh) dtxt = "Your home. The door is open.";
-            else { sprintf(card, "You already rent %s.", HOMES[life_home_id()].name); dtxt = card; }
-        } else if (bd->kind == K_SHOP) {
-            dtxt = shop_desc(bd->arg);
-        } else if (bd->kind == K_LOCKED) {
-            dtxt = "Nailed shut. Something behind the boards is breathing.";
-        } else if (bd->kind == K_STUDIO) {
-            dtxt = !strcmp(bd->name, "TAPE LAB")
-                ? "The TAPE LAB. Open all night: the 808 is warm and the tape deck is free. Make a tape."
-                : "The Crypt Studio. Red light under the door. Somebody left the 808 running.";
-        } else {
-            /* GTA V keeps people where their day says they should be, and so does this town: the door tells you
-             * who is on a shift in there right now, which is how the routines read without a map of blips. */
-            int h = clock_min / 60;
-            for (int i = 0; i < nn; i++) {
-                const NpcDef *d = N[i].d;
-                if (!d->sched || d->work != prompt_door || h < d->w0 || h >= d->w1) continue;
-                sprintf(card, "%s is inside, on a shift until %d:00.", d->name, d->w1);
-                dtxt = card;
-                break;
-            }
-        }
-        wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
-        const char *foot = (bd->kind == K_LOCKED) ? "B: BACK" : (bd->kind == K_SHOP) ? "A: BUY   B: BACK" : "A: ENTER   B: BACK";
-        if (rh >= 0) foot = !(apartment & 1) ? "A: RENT   B: BACK" : (life_home_id() == rh ? "A: ENTER   B: BACK" : "B: BACK");
-        draw_text(fb, font_ui_bin, 6, 181, foot, RGB15(20, 21, 27));
+        wrap_text(fb, 10, 131, 236, bd->kind == K_STUDIO ? (!strcmp(bd->name, "TAPE LAB") ? "THE TAPE LAB. MUSIC ROOM AND PRESS DESK." : "THE STUDIO. OPEN ALL NIGHT.") : "COUNTER OPEN ALL NIGHT. SELL DUBS OR BUY GEAR.", 999, RGB15(31, 31, 31));
+        draw_text(fb, font_ui_bin, 6, 181, "A: ENTER   B: BACK", RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
         draw_text_c(fb, font_big_bin, 128, 126, show_msg, RGB15(31, 26, 8));
@@ -1799,15 +1758,14 @@ static void phone_draw(float px, float pz, float pyaw)
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 181, "A:TALK  B:RUN  R:FIRE  L:GUN  X:CASE", RGB15(20, 21, 27));
+        draw_text(fb, font_ui_bin, 6, 181, "B: RUN   R: FIRE   L: GUN   HOLD R: RECORD", RGB15(20, 21, 27));
     } else if (in_car) {
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text_fit(fb, font_ui_bin, 128, 181, "UP:GAS DOWN:BRAKE LEFT/RIGHT:STEER L:RADIO R:FIRE A:OUT", RGB15(20, 21, 27), 246);
     } else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
-    else if (dice_near(px, pz)) draw_text(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $5  B: RUN  R: FIRE", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 181, "A:TALK  B:RUN  R:FIRE  L:GUN  X:CASE", RGB15(20, 21, 27));
+    else draw_text(fb, font_ui_bin, 6, 181, "B: RUN   R: FIRE   L: GUN   HOLD R: RECORD", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
@@ -2738,16 +2696,12 @@ void world_run(u16 *subfb, int player)
         frame++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
-        int story_was = street_story_open();
-        int story_up = street_story_input(kd, kh);                /* a story card takes A/B and locks the street */
-        int card_was = street_overlay();                          /* WASTED / BUSTED card: pad locked until it clears */
-        int street_can = !story_was && !story_up && talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
-        int sat_was = street_satchel_open();
+        int card_was = street_overlay();                          /* WASTED / BUSTED banner: the pad waits until it clears */
+        int street_can = talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
         street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
-        if (street_satchel_open() || sat_was || story_was || story_up) { kd = 0; kh = 0; }   /* satchel or story card freezes the street */
-        if (!street_satchel_open() && (frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
+        if ((frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
-        int run = (kh & KEY_B) != 0, redraw = sat_was || (story_was && !street_story_open());   /* B runs (GTA style), R fires, L changes weapon */
+        int run = (kh & KEY_B) != 0, redraw = 0;   /* B runs (GTA style), R fires, L changes weapon */
         if (card_was || street_overlay()) redraw = 1;
         if (dcard_t > 0) { dcard_t--; redraw = 1; }
         if (pop_t > 0) { pop_t--; redraw = 1; }
@@ -2807,10 +2761,21 @@ void world_run(u16 *subfb, int player)
                     phonk_radio(1);                 /* the track you just worked on goes on the block radio */
                     bgm_start(dd->bgm);
                     station = 1; pop_t = 110; pop_kind = 2;
-                    px = dx; pz = dz + (b->face == 0 ? 0.6f : -0.6f); pyaw = b->face == 0 ? 0 : 180;
+                    px = dx; pz = dz + (b->face == 0 ? 2.2f : -2.2f); pyaw = b->face == 0 ? 0 : 180;
                 } else if (b->kind == K_SHOP) {
-                    /* the shop counter: food, barber, ammo or a dub flip, right at the door */
-                    street_shop(b->arg); redraw = 1;
+                    /* a real shop interior: counter buyer (kind 0) or record shop with studio gear (kind 1) */
+                    prompt_door = -1; redraw = 1;
+                    bgm_stop();
+                    world_tex_free(-1);
+                    world_fog(0);
+                    glClearColor(2, 1, 4, 31);
+                    shop_run(sub, b->arg);
+                    build_district();
+                    world_fog(1);
+                    phonk_radio(1);
+                    bgm_start(dd->bgm);
+                    station = 1; pop_t = 110; pop_kind = 2;
+                    px = dx; pz = dz + (b->face == 0 ? 2.2f : -2.2f); pyaw = b->face == 0 ? 0 : 180;
                 } else {
                     strcpy(show_msg, "NAILED SHUT FROM OUTSIDE");
                     show_msg_t = 170; sfx(SFX_BELL); prompt_door = -1; redraw = 1;
@@ -2881,16 +2846,8 @@ void world_run(u16 *subfb, int player)
             if (nd < 0 && ne < 0) armed = 1;
             { float dcx = car.x - px, dcz = car.z - pz; near_car = dcx * dcx + dcz * dcz < 7.0f; }
             if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; talk_npc = -1; prompt_door = -1; prompt_exit = -1; pop_t = 110; pop_kind = station + 1; sfx(SFX_UI); }
-            else if ((kd & KEY_A) && dice_near(px, pz)) { street_dice(); redraw = 1; }
             else if (kd & KEY_A) {
-                float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f), best = 2.4f;
-                for (int i = 0; i < nn; i++) {
-                    if (!npc_out(N[i].d)) continue;
-                    float ex = N[i].x - px, ez = N[i].z - pz, d = sqrtf(ex * ex + ez * ez);
-                    if (d < best && (ex * fx + ez * fz) > -0.2f) { best = d; talk_npc = i; }
-                }
-                if (talk_npc >= 0) { talk_line = 0; talk_chars = 0; talk_stage = TS_LINES; talk_sel = 0; talk_ans = 0; talk_warm = 0; talk_mask = 0; talk_delta = 0; talk_begin(N[talk_npc].d); }
-                else if (nd >= 0) prompt_door = nd;
+                if (nd >= 0) prompt_door = nd;
                 else if (ne >= 0) prompt_exit = ne;
             } else if (armed && (dx || dz)) {
                 if (nd >= 0) { prompt_door = nd; armed = 0; }
@@ -3028,9 +2985,7 @@ void world_run(u16 *subfb, int player)
         swiWaitForVBlank();
         if (life_note_t > 0) life_note_t--;
         if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
-        if (street_story_open()) { street_story_draw(ui_back); ui_flip(sub); }
-        else if (street_satchel_open()) { street_satchel_draw(ui_back); ui_flip(sub); }
-        else if (redraw || (frame & 15) == 0) phone_draw(px, pz, pyaw);
+        if (redraw || street_rec_on() || (frame & 7) == 0) phone_draw(px, pz, pyaw);
     }
     world_fog(0);
     if (phonk_radio_on()) phonk_radio(0);
@@ -3389,7 +3344,7 @@ int north_front_run(u16 *subfb)
         t += 1.0f;
         if (keys_down() & (KEY_START | KEY_A | KEY_TOUCH)) { sfx(SFX_OK); break; }
     }
-    north_intro_play(subfb);
+    /* the opening film is cut (MS-20): the title goes straight into the block */
     bgm_stop();
     world_tex_free(-1);
     glClearColor(4, 4, 8, 31);

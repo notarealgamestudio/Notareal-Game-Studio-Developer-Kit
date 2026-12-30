@@ -5172,10 +5172,10 @@
       "done_when": "ROM builds; north_replan_probe.py shows free roam at boot with no text card, X opens the phone only, and no satchel/relic/dice symbols are linked; screens; old ms12 probe retired",
       "suggest": "freebuff",
       "depends": [],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-30",
-      "notes": "Plan of record: docs/plan/NORTH_MEMPHIS_REPLAN.md. Part done 2026-12-30: LORE tab and tape fact text removed, satchel back to TAPES/RELICS, header updated. Remaining: cut story cards (STY_PRO/INTRO/CLR/END), satchel_*, RELICS, PKDEF tape/relic rows, street_dice, STY_* save dependencies; X = phone; trim title/film; add north_replan_probe.py."
+      "notes": "DONE 2026-12-30 (MS-20b): cut list executed in the rebuilt street layer. street.c/.h rewritten: no story cards, no satchel, no relics, no dice crate, no tape pickups, no talk NPC menus (world NPC talk disabled, talk_npc stays -1); the phone map/HUD is always the bottom screen and X opens nothing. Title kept (NOTAREAL mark -> title); opening film call removed, START goes straight into SMOKEY CITY. town_data.h lists only functional enterable buildings (Smokey City: SIGIL RECORDS, CRYPT STUDIO, CORNER STORE, TAPE LAB; Frayser: TAPE ROOM, CORNER MARKET; Raleigh: RALEIGH GROCERY, RALEIGH TAPES; Hyde Park: HYDE PARK TAPES, RIVER MARKET); non-functional K_LOCKED buildings removed. Save block stays 44 bytes with byte 40 = 2 as the new-format marker (old saves get fresh econ state). ds/tests/north_replan_probe.py resolves symbols from the ELF: 10 cut symbols absent (street_satchel_open/draw, street_story_open/draw, street_shop, street_dice, ms_scene, st_satchel, st_tape_mask, st_relic_mask), START goes straight into SMOKEY CITY, no story/satchel state on boot. ROM 495,216 B md5 6d5cfd8528892b7fc230133f37903ea5; screen ms21_start.png. Old north_ms12_probe.py stays retired (not run; it still references removed symbols). NOT VERIFIED: sound by ear, hardware, full playthrough."
     },
     {
       "id": "MS-21",
@@ -5192,10 +5192,10 @@
       "depends": [
         "MS-20"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "DONE 2026-12-30 (MS-20b/21) in emulator. New econ.c/.h (host test ds/tests/test_econ.c ALL OK) and masters.h (8 producers, 2 per district); street.c is the recipe layer; new shops.c; studio.c gains the PRESS desk as the first tab. Loop: kill a producer, hold R 1.2 s next to a fresh body (20 s, 30 s with MIC) records a 1 s sample; a leader's body gives his master and unlocks a beat; TAPE LAB opens the studio on the PRESS desk (SPEED 0.75..1.50x, HISS 0..100, LOOP 1..4 [7 with DRUM BOX], beat < >, TEST/STOP, PRESS DUB, PLAIN DUB); PRESS DUB turns the sample into a cursed dub with its value in ec_cstack; PLAIN DUB makes a $15 dub. Corner buyers (2 per district, st_buy_x/z) sell cursed first: $15 x (1+value) x FEAR pct (100/125/150/200/250/300); plain $15; cursed sale +1 HEAT (cap 5) and counts toward FEAR thresholds 2/4/7/10/14 per district; heat/fear decay 60 s. Enterable shops (shops.c, shop_open_kind): kind 0 counter sells dubs + hot plate $8 full HP; kind 1 record shop sells dubs + 5 gear upgrades (MIC 80, 4-TRACK 150, DRUM BOX 120, DUPLICATOR 200, CAR 300). Probe north_replan_probe.py -> MS-21 OK (33 checks): MANIAC killed, sample value 2 kind LAST VERSE, masters=1, note 'MASTER 1/8: WORLD OF A PSYCHO'; TAPE LAB prompt_door 3 -> studio view 0; touch offset 0 -> gx,gy 127,125; SPD+ 100->115; PRESS DUB cursed=1 sample=0; PLAIN DUB plain=1; beat '>' press_beat 1; SEQ tab view 1, PRS tab view 0; B exit to (-32, 8.90); corner sale +$45 HEAT 2 sold 1; plain +$15; poked FEAR 3 sale +$90; CORNER STORE interior shop_open_kind 0 buys a value-2 cursed dub for +$90 then closes on B. Screens ms21_press/_press_master/_seq/_sell/_fear/_shop/_after_shop.png. Deviations from plan 4a: no separate recipe.c (econ.c + street.c own the loop); sample value = 1 + leader verse + another fresh body within 10 m + HEAT>=2 + within 8 m of a corner buyer + MIC (max 9), kind from the district kit (d0 PYRAMID, d1 TRAIN, d2 RAIN, d3 CANDLE; leader body LAST VERSE; HEAT>=2 SIREN) instead of the plan's train/siren/rain/candle/Pyramid-fence/another-shot checks; PRESS has a 4th control (beat picker); 4-TRACK pays x1.5 but the 2.0x top speed, CAR speed, leader guns and witness HEAT are not wired. NOT VERIFIED: sound by ear, gear purchases (rows exist, not probed), masters 2..8, hardware, full playthrough."
     },
     {
       "id": "MS-22",
@@ -5212,10 +5212,10 @@
       "depends": [
         "MS-21"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "PART DONE 2026-12-30 (MS-20b). New tape_dsp.c/.h lo-fi chain (hiss, wow, 6-bit crush + sample-hold, dropouts, screwed pitch -5 st at FEAR 5; tables hiss 10/25/40/55/70/85 %, wow 0/4/8/12/18/25 per-mille, dropouts 0/0/1/2/4/6 per min, pitch 0..-5 st, bits 8..6). ds/tests/test_tape_dsp.c ALL OK (parameter tables, FEAR 5 dropouts about 6 in a minute, noise floor rms FEAR 0 183 vs FEAR 5 11680, tone cycles clean 13200 vs FEAR 5 pitch+wow 9891). Wired in studio.c: TEST/playback builds the recorded sample (1 s at 8 kHz by kind: LAST VERSE/TRAIN/RAIN/SIREN/CANDLE/PYRAMID/SHOT, 24 KB static), runs tape_dsp_run at the district FEAR with the press HISS knob, and plays it on channel 13 at press SPEED; 8 master beats (beat_load, BPM 150..132, kit/tape/groove shifts) unlock from ec_masters, beat 0 NORTH PHONK 97 free; PRESS desk shows SPEED/HISS/LOOP knobs, FEAR boxes, MASTERS n/8. Screens ms21_press/_press_master (knobs, SAMPLE LAST VERSE VALUE x2, beat 2 MANIAC). STILL OPEN: FEAR-driven mix on the block soundtrack/radio (phonk.c district tracks do not run through tape_dsp yet), diegetic radios/boomboxes, a probe read of chain params at FEAR 0 vs 5 on a chosen beat, sound by ear."
     },
     {
       "id": "MS-23",
@@ -5235,7 +5235,7 @@
       "status": "todo",
       "owner": "",
       "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md. Not started as of 2026-12-30 (MS-20b did MS-20, MS-21 and parts of MS-22/MS-24); the map is still the 4 districts in town_data.h."
     },
     {
       "id": "MS-24",
@@ -5252,10 +5252,10 @@
       "depends": [
         "MS-23"
       ],
-      "status": "todo",
-      "owner": "",
-      "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "PART DONE 2026-12-30 (MS-20b). masters.h: the 8 producer-leaders (THE MANIAC, RAMSEY, PSYCHO, TEN, LIL GRIMM, HOH, TINI, N.O.D.; 2 per district at en[d][0] and en[d][2]) and the 8 tape names. Holding R on a leader's fresh body records LAST VERSE, sets ec_masters bit i, writes life_note 'MASTER n/8: <tape>' and unlocks beat i+1 on the TAPE LAB PRESS desk (beat 0 free). Probe: leader 0 killed -> sample value 2 kind 1, masters=1, note 'MASTER 1/8: WORLD OF A PSYCHO'; beat '>' -> press_beat=1 and '2 MANIAC' loads; SEQ view shows the beat. STILL OPEN: probe all 8 masters (leaders 2..7 and districts 1..3 not exercised), leader fight screens, 8/8 gate / final warehouse night (only life_note 'ALL 8 MASTERS. LAST VERSE x6.' text), guns from leaders per plan 4a not wired."
     },
     {
       "id": "MS-25",
@@ -5275,7 +5275,7 @@
       "status": "todo",
       "owner": "",
       "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md. Not started as of 2026-12-30; depends on MS-24 (part done)."
     },
     {
       "id": "MS-26",
@@ -5295,7 +5295,7 @@
       "status": "todo",
       "owner": "",
       "updated": "",
-      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md"
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md. Not started as of 2026-12-30."
     }
   ]
 }

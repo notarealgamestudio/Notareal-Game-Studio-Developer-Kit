@@ -208,7 +208,8 @@ void north_intro_play(u16 *sub);
 int world_exit_pos(int d, int i, float *x, float *z);   // where exit i of district d is (story waypoint)
 void world_car_save(u8 out[STREET_SAVE_BYTES]);         // the pickup's spot and heading in the save block (world.c)
 void world_car_load(const u8 in[STREET_SAVE_BYTES]);
-void studio_run(u16 *sub, int player);   // the Crypt Studio behind the red door in Smokey City (studio.c)
+void studio_run(u16 *sub, int player);   // the TAPE LAB / Crypt Studio music room (studio.c)
+void shop_run(u16 *sub, int kind);       // enterable shops: 0 corner store counter, 1 record shop + studio gear (shops.c)
 /* the studio sound bank shared with the block soundtrack, and the street radio (studio.c, phonk.c) */
 void studio_boot(void);
 const int8_t *studio_drum(int id, int *len_out);

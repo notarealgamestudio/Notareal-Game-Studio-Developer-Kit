@@ -45,9 +45,21 @@ static void video(const void *d, unsigned w, unsigned h, size_t p) {
     }
   }
 }
-static long aud_n, aud_nz; static int cur_frame;
-static void audio(int16_t l, int16_t r) { aud_n++; if (l) aud_nz++; }
-static size_t audio_batch(const int16_t *d, size_t n) { for (size_t i = 0; i < n; i++) { aud_n++; if (d[i*2]) aud_nz++; } return n; }
+/* AUDIOOUT=<file.wav> writes the core's sound (interleaved stereo 16-bit at the core's sample rate) to a WAV file. */
+static long aud_n, aud_nz; static int cur_frame; static FILE *afile; static unsigned long abytes, arate = 44100;
+static void wav_le32(unsigned char *p, unsigned long v) { p[0] = v & 255; p[1] = (v >> 8) & 255; p[2] = (v >> 16) & 255; p[3] = (v >> 24) & 255; }
+static void wav_head(FILE *f, unsigned long data) {
+  unsigned char h[44] = {0}; memcpy(h, "RIFF", 4); wav_le32(h + 4, 36 + data); memcpy(h + 8, "WAVEfmt ", 8); wav_le32(h + 16, 16);
+  h[20] = 1; h[22] = 2; wav_le32(h + 24, arate); wav_le32(h + 28, arate * 4); h[32] = 4; h[34] = 16; memcpy(h + 36, "data", 4); wav_le32(h + 40, data);
+  fwrite(h, 1, 44, f);
+}
+static void wav_open(void) { const char *p = getenv("AUDIOOUT"); if (!p || !*p) return; afile = fopen(p, "wb"); if (afile) wav_head(afile, 0); }
+static void wav_close(void) {
+  if (!afile) return; fseek(afile, 0, SEEK_SET); wav_head(afile, abytes); fclose(afile); afile = 0;
+  fprintf(stderr, "FE: audio written to %s (%lu bytes, %lu Hz)\n", getenv("AUDIOOUT"), abytes, arate);
+}
+static void audio(int16_t l, int16_t r) { aud_n++; if (l) aud_nz++; if (afile) { int16_t b[2] = {l, r}; fwrite(b, 2, 2, afile); abytes += 4; } }
+static size_t audio_batch(const int16_t *d, size_t n) { for (size_t i = 0; i < n; i++) { aud_n++; if (d[i*2]) aud_nz++; } if (afile && n) { fwrite(d, 4, n, afile); abytes += (unsigned long)n * 4; } return n; }
 static void poll(void) {}
 /* NRINPUT="from-to:BTN+BTN,..." BTN in B Y SELECT START UP DOWN LEFT RIGHT A X L R Z CUP CDOWN CLEFT CRIGHT */
 static int held(const char *want) {
@@ -78,6 +90,7 @@ int main(int argc, char **argv) {
 #define S(n) typeof(&n) p_##n = dlsym(h, #n)
   S(retro_set_environment); S(retro_set_video_refresh); S(retro_set_audio_sample); S(retro_set_audio_sample_batch);
   S(retro_set_input_poll); S(retro_set_input_state); S(retro_init); S(retro_load_game); S(retro_run); S(retro_get_memory_data); S(retro_get_memory_size);
+  S(retro_get_system_av_info);
   p_retro_set_environment(env); p_retro_set_video_refresh(video); p_retro_set_audio_sample(audio);
   p_retro_set_audio_sample_batch(audio_batch); p_retro_set_input_poll(poll); p_retro_set_input_state(input);
   p_retro_init();
@@ -86,12 +99,15 @@ int main(int argc, char **argv) {
   void *rom = malloc(n); fread(rom, 1, n, f); fclose(f);
   struct retro_game_info gi = { argv[2], rom, (size_t)n, NULL };
   if (!p_retro_load_game(&gi)) { fprintf(stderr, "load failed\n"); return 4; }
+  if (p_retro_get_system_av_info) { struct retro_system_av_info av; p_retro_get_system_av_info(&av); if (av.timing.sample_rate >= 8000) arate = (unsigned long)av.timing.sample_rate; }
+  wav_open();
   int frames = atoi(argv[3]);
   for (int i = 0; i < frames; i++) { cur_frame = i; p_retro_run();
     if (getenv("SHOTS")) { char key[16]; snprintf(key, 16, ",%d,", i); char sl[1024]; snprintf(sl, 1024, ",%s,", getenv("SHOTS"));
       if (strstr(sl, key) && fbcopy) { char fn[1080]; snprintf(fn, 1080, "%s/shot_%05d.raw", getenv("SHOTDIR") ? getenv("SHOTDIR") : "/tmp", i); FILE *o = fopen(fn, "wb"); fwrite(&fw, 4, 1, o); fwrite(&fh, 4, 1, o); fwrite(&fpitch, 8, 1, o); fwrite(fbcopy, fpitch, fh, o); fclose(o); } } }
   { void *m = p_retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM); size_t ms = p_retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
     if (m) { FILE *o = fopen(getenv("RAMOUT") ? getenv("RAMOUT") : "/tmp/arm_ram.bin", "wb"); fwrite(m, 1, ms, o); fclose(o); } }
+  wav_close();
   fprintf(stderr, "FE: ran %d frames, %ld with picture, audio %ld samples (%ld nonzero)\n", frames, frames_with_data, aud_n, aud_nz);
   if (fbcopy) { char fn[1080]; snprintf(fn, 1080, "%s/arm_frame.raw", getenv("SHOTDIR") ? getenv("SHOTDIR") : "/tmp"); FILE *o = fopen(fn, "wb"); fwrite(&fw, 4, 1, o); fwrite(&fh, 4, 1, o); fwrite(&fpitch, 8, 1, o); fwrite(fbcopy, fpitch, fh, o); fclose(o); }
   return 0;

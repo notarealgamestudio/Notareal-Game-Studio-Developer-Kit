@@ -244,3 +244,9 @@ PSn00bSDK build OK. Seen in pcsx_rearmed: on the pre-fix build splash, title, op
 stage card and the Quick Mart run; on the final ISO the Quick Mart READY/GO start with the floor steady. Still
 unverified in the emulator: stage 2-8 art, any rule band on screen, trick cutscene/fired FX, results, TIME ATTACK,
 BATTLEFIELD, the new endings/staff film; also RG DS Plus, sound by ear and a human playthrough of stages 2-8.
+
+Music facts (checked 30 December 2026): the seven songs are the owner's own music, not on the 1998 disc (its
+soundtrack is Shingo Murakami's). On our disc they are CD-DA tracks 2..8 in the `.bin`, indexed by the `.cue`,
+not files in the ISO image; a `.bin` opened without its `.cue` has no music. Captured emulator sound of the final
+disc (`AUDIOOUT` in `n64/armrig_fe.c`): title = track 8 (`12 - C4`, 0.94-0.97 waveform match), Quick Mart run
+= track 2 (`05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, 0.98), data-only cue silent.

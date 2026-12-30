@@ -5158,6 +5158,144 @@
       "owner": "freebuff",
       "updated": "2026-12-30",
       "notes": "Owner pasted a second transcript (soul trapping, Oblivion black soul gems, lo-fi 4-track/DR Beat/Radio Shack mic, Tommy Wright III, 36 Mafia shock and DJ Paul metaphor, Koopsta Knicca Riverside shoot, Crunchy Black quotes, 40% true verdict). street.c: satchel_lore 4 pages, % 4 cycling, tab LORE n/4. street_story_input(kd, kh) uses a held-word edge like satchel_input and cast.c. Probe fixes: store approach (-15.0, 10.5, tol 0.3) because the old stop left the player 2.09 m from a 2.0 m door range; ending A taps hold 8 frames. Seen in headless DeSmuME (md5 bf273e24395b9a66579ba5070bbe1c61): ms15c_p1.png, ms15c_p2.png, ms15c_p4.png; north_ms12_probe.py MS-12 OK (17/17). NOT VERIFIED: sound by ear, hardware, full playthrough."
+    },
+    {
+      "id": "MS-20",
+      "phase": 8,
+      "title": "Memphis Sigil replan: Reset and cut: remove the satchel, story text cards, relics, dice crate and text pickups from North Memphis play; visual title",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "LORE tab and tape fact text are gone (done in this pass, LORE tab removed, tapes plain names); next: satchel out of play, story cards off, relics/dice cut, title trimmed",
+      "done_when": "LORE tab and tape fact text are gone (done in this pass, LORE tab removed, tapes plain names); next: satchel out of play, story cards off, relics/dice cut, title trimmed",
+      "suggest": "freebuff",
+      "depends": [],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-21",
+      "phase": 8,
+      "title": "Memphis Sigil replan: The recipe loop: target, kill, hold-R record, TAPE LAB press with three knobs, sell at corners, fear and price rise - icons only",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Probe: kill a target, record a sample, press a cursed dub, sell it, fear and cash rise; screens of each step",
+      "done_when": "Probe: kill a target, record a sample, press a cursed dub, sell it, fear and cash rise; screens of each step",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-22",
+      "phase": 8,
+      "title": "Memphis Sigil replan: Sound of the sigil: lo-fi DSP chain (crush, hiss, wow/flutter, dropout), fear-driven mix, eight tape-style district tracks, diegetic radios and boomboxes",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Host test of the chain passes; district track and chain params change with fear; probe checks the chain",
+      "done_when": "Host test of the chain passes; district track and chain params change with fear; probe checks the chain",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-23",
+      "phase": 8,
+      "title": "Memphis Sigil replan: Real Memphis map: Four Corners crossroads in Whitehaven, Riverside warehouses with the robed watch scene, Pyramid destination, crew turfs, re-laid streets and signs",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Screens of Four Corners, Riverside and the Pyramid; probe walks to each",
+      "done_when": "Screens of Four Corners, Riverside and the Pyramid; probe walks to each",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-24",
+      "phase": 8,
+      "title": "Memphis Sigil replan: The eight masters: eight producer-leaders tied to the eight tapes, record-the-verse capture, unlocked beats; 8/8 opens the final warehouse night",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Probe takes one master and then all eight; screens",
+      "done_when": "Probe takes one master and then all eight; screens",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-25",
+      "phase": 8,
+      "title": "Memphis Sigil replan: Truth ending: burn or keep as a staged scene with street changes after, no text essay",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Probe completes both endings; screens",
+      "done_when": "Probe completes both endings; screens",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
+    },
+    {
+      "id": "MS-26",
+      "phase": 8,
+      "title": "Memphis Sigil replan: No-code pass: tape names, leaders, fear prices, mix presets and chain knobs editable in the editor",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c"
+      ],
+      "deliverable": "Editor round trip saves and loads the new values",
+      "done_when": "Editor round trip saves and loads the new values",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-20"
+      ],
+      "status": "todo",
+      "owner": "",
+      "updated": "",
+      "notes": "Plan: docs/plan/NORTH_MEMPHIS_REPLAN.md (reset 2026-12-30, owner asked to replan the game from the lore, not add text to it)."
     }
   ]
 }

@@ -1,3 +1,13 @@
+## 2026-12-30 - Freebuff - MS-20a: full replan of North Memphis from the lore, and the lore text cut from the game
+
+Owner: the game is trash because it was never built from the lore; adding text pages was not what he asked for. He asked to replan the game from the start with all the lore in mind.
+
+- **New plan `docs/plan/NORTH_MEMPHIS_REPLAN.md`:** replaces the old direction (MS-1..MS-15c were an open-world toy with the lore bolted on). The reset rule: the lore is the design, no text pages. Contents: what the two transcripts say (sound, the eight tapes table, the 4chan 2017 myth and recipe, Four Corners / Pyramid / Riverside / West Memphis 3, the truth); the game in one paragraph; five pillars; the core loop as the sigil recipe (pick target, take him down, hold R to record, press at the TAPE LAB with three knobs, sell on corners, they listen, fear and price rise, profit); sound as a mechanic (lo-fi DSP chain - crush, hiss, wow/flutter, dropout - driven by district FEAR, eight tape-style district tracks, diegetic radios); the Memphis map table (North Memphis, Four Corners in Whitehaven, Riverside warehouses with the robed watch scene, the Pyramid as a real destination, Frayser/Raleigh); eight producer-leaders guarding the eight masters; fear/heat/cash; the cut list (satchel lore pages, tape fact lists, story text cards, relic RPG gear, dice crate, ground tape pickups, old text campaign); and build steps MS-20..MS-26 with checks.
+- **Tasks:** `docs/plan/tasks.json` gains MS-20..MS-26 (todo) for the new build; old MS tasks stay as history; TASKBOARD regenerated.
+- **Cut in code now (`street.c`):** the LORE tab and its four pages are removed; the satchel has two tabs again (TAPES, RELICS); TapeDef is back to name/short name/where with no legend, track or fact text and a found tape just says TAPE IN THE CASE. The earlier held-word input fixes, the story-input fix and the Pyramid on the skyline stay.
+- **Seen in headless DeSmuME (ROM md5 `81e11800c329868e4dcf38b6fd346b21`):** `ms20_s1.png` (TAPES tab, names only), `ms20_s2.png` (RELICS tab, no LORE tab, RIGHT wraps between the two). `north_ms12_probe.py` -> MS-12 OK. docs/tasks/knowledge tests pass. ROM re-addressed and copied to the artifact and downloads folders.
+- **NOT VERIFIED:** sound, hardware, full playthrough. The old gameplay (story cards, relics, dice, satchel) is still in the build until MS-20 proper.
+
 ## 2026-12-30 - Freebuff - MS-15c: second sigil video transcript in the satchel LORE (sound, city, soul-gem verdict) and story-card input fix
 
 Owner pasted a second transcript (the video about soul trapping, Oblivion black soul gems and the "40% true" verdict) after MS-15b.

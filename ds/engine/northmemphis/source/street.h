@@ -40,6 +40,8 @@ void street_heat_add(int n);            /* GTA-style crime: +n stars up to 5, re
 void street_heat_keep(void);            /* MPD in sight: the stars do not cool off */
 int  street_gang_target(float px, float pz, float *x, float *z);   /* 1 leader, 5 crew, 0 none (skips captured masters) */
 int  street_car_hit(float x, float z, float speed);   /* a moving car hurts the crew; returns how many were hit */
+int  street_gunshot(float *x, float *z);   /* 1 while a gunshot was heard a moment ago; the spot is written */
+enum { ST_GUARD, ST_CHASE, ST_ATTACK, ST_FLEE, ST_COWER, ST_N };   /* crew states (gang_state, probe reads them) */
 extern float st_buy_x[4][2], st_buy_z[4][2];    /* the two corner buyers of each district */
 int street_car_fire(float px, float pz, float yaw);
 int street_overlay(void);

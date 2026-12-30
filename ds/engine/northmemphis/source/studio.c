@@ -31,6 +31,7 @@
 #include "gear.h"
 #include "keys.h"
 #include "voc.h"
+#include "death_sfx.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 #include "fa_crypt_bin.h"
@@ -75,6 +76,10 @@ static int voc_play;                                          // vocal take play
 static void room_draw(void);
 static void transport(int on);
 static void voc_leave(void);
+#define SAMP_N 8000
+#define INS_SMP 0x80
+static void make_sample(int kind);
+static short sbuf[SAMP_N];
 
 static void say(const char *s) { strncpy(msg, s, 47); msg[47] = 0; msg_t = 150; }
 static int rnd(void) { rngs ^= rngs << 13; rngs ^= rngs >> 17; rngs ^= rngs << 5; return rngs & 0x7fffffff; }
@@ -329,7 +334,7 @@ static void echo_add(int row, int vel, int semis, int ticks)
 }
 static void echo_play(int row, int vel, int semis)
 {
-    int s = P.snd[row]; if (s >= SY_N) s = 0;
+    int s = P.snd[row]; if (s & INS_SMP) return; if (s >= SY_N) s = 0;
     int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
     snd_sample_ch(11, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, vel, ROWPAN[row], 0);    // channel 11 = slapback echo bus
 }
@@ -340,12 +345,47 @@ static void dirt_send(int row, int s, int hz, int vol)
     DC_FlushRange(dirtpl, (u32)n);
     snd_sample_ch(12, dirtpl, (u32)n, 0, hz, vol, ROWPAN[row], 0);                    // channel 12 = Tape Dirt aux send
 }
+/* MS-28: a recorded street sound (a death cry) as a song instrument. P.snd[row] = INS_SMP | sample kind;
+ * recorded kinds are unlocked by holding R on a body; the sound is cached in samp_one (1 bar, tape pass). */
+static int8_t samp_one[SAMP_N] __attribute__((aligned(32)));
+static int samp_one_kind = -1;
+static void sample_fire(int row, int kind, int v, int semis)
+{
+    if (kind <= 0 || kind >= EC_SAMPLE_N) return;
+    if (samp_one_kind != kind) {
+        TapeDsp d; tape_dsp_params(street_fear(street_district()), &d);
+        unsigned st = 0x51F0E5u + (unsigned)kind * 7919u;
+        make_sample(kind);
+        tape_dsp_run(sbuf, SAMP_N, &d, &st);
+        for (int i = 0; i < SAMP_N; i++) { int x = sbuf[i] >> 8; if (x > 127) x = 127; if (x < -128) x = -128; samp_one[i] = (int8_t)x; }
+        DC_FlushRange(samp_one, SAMP_N);
+        samp_one_kind = kind;
+    }
+    int hz = sy_rate(P.pitch[row] + semis) * 8000 / SY_HZ; if (hz < 500) hz = 500;
+    hz = hz * gear_speed_pct(P.screwed_speed) / 100;
+    snd_sample_ch(row, samp_one, SAMP_N & ~3, 0, hz, v, ROWPAN[row], 0);
+    flash[row] = 10;
+}
+static const char *ins_short(int sv) { if (sv & INS_SMP) return econ_sample_short(sv & 0x7f); return SY_SHORT[sv >= 0 && sv < SY_N ? sv : 0]; }
+static const char *ins_name(int sv) { if (sv & INS_SMP) return econ_sample_name(sv & 0x7f); return SY_NAME[sv >= 0 && sv < SY_N ? sv : 0]; }
+static int ins_cycle(int cur, int dir)
+{
+    int list[SY_N + EC_SAMPLE_NDEATH], n = 0;
+    for (int i = 0; i < SY_N; i++) list[n++] = i;
+    for (int k = EC_SAMPLE_DEATH; k < EC_SAMPLE_N; k++) if (ec_recorded & (1 << k)) list[n++] = INS_SMP | k;
+    int at = -1;
+    for (int i = 0; i < n; i++) if (list[i] == cur) { at = i; break; }
+    if (at < 0) { if (cur & INS_SMP) return dir > 0 ? list[0] : list[n - 1]; at = dir > 0 ? -1 : 0; }
+    return list[(at + dir + n) % n];
+}
 static void fire(int row, int vel, int semis)
 {
     if ((row_mute >> row) & 1) return; if (row_solo && !((row_solo >> row) & 1)) return;
-    int s = P.snd[row]; if (s >= SY_N) s = 0;
-    int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
     int v = vel * P.vol[row] / 127; if (v > 127) v = 127;
+    int s = P.snd[row];
+    if (s & INS_SMP) { sample_fire(row, s & 0x7f, v, semis); return; }   /* MS-28: the recorded street sample as a row */
+    if (s >= SY_N) s = 0;
+    int hz = sy_rate(P.pitch[row] + semis) * gear_speed_pct(P.screwed_speed) / 100;
     if (row == 7 && P.bassv < 8) { bass_fire(semis, v); flash[row] = 10; return; }
     if (row == 3) snd_stop(4);                                   // closed hat chokes the open hat
     snd_sample_ch(row, wav + wavoff[s], SY_LEN[s] & ~3, 0, hz, v, ROWPAN[row], 0);
@@ -473,11 +513,14 @@ static void beat_load(int id)
 
 // the recorded street sample is a real 1 s sound: made per kind, then crushed and warped by the tape chain.
 #define SAMP_N 8000
-static short sbuf[SAMP_N];
 #define SAMP_MAXBARS 7
 static int8_t samp_pcm[SAMP_N * SAMP_MAXBARS] __attribute__((aligned(32)));   /* LOOP 1..7 bars of the sample */
 static void make_sample(int kind)
 {
+    if (kind >= EC_SAMPLE_DEATH && kind < EC_SAMPLE_N) {   /* MS-28: the 8 death sounds are the street samples now */
+        dsfx_render(kind - EC_SAMPLE_DEATH, (int16_t *)sbuf, SAMP_N);
+        return;
+    }
     unsigned s = 0x13579BDFu + (unsigned)(kind + 1) * 2654435761u; float ph = 0;
     for (int i = 0; i < SAMP_N; i++) {
         unsigned r = s = s * 1664525u + 1013904223u; int nz = (int)(r >> 19) - 4096;
@@ -592,6 +635,11 @@ static void after_load(void)
     if (P.grid_mode > 1) P.grid_mode = 0; if (P.grit_mode > 2) P.grit_mode = 0; if (P.screwed_speed > 2) P.screwed_speed = 0;
     if (P.chainlen < 1) P.chainlen = 1; if (P.chainlen > 16) P.chainlen = 16;
     for (int i = 0; i < 16; i++) if (P.chain[i] >= MS_PATS) P.chain[i] = 0;
+    for (int r = 0; r < 8; r++) {                 /* row sound: 0..11 synth, or INS_SMP|kind for a recorded sample */
+        int sv = P.snd[r];
+        if (sv & INS_SMP) { int k = sv & 0x7f; if (k <= 0 || k >= EC_SAMPLE_N) P.snd[r] = 0; }
+        else if (sv >= SY_N) P.snd[r] = 0;
+    }
     if (P.npat == 0 || P.npat > MS_PATS) P.npat = MS_PATS;
     int m = P.master; if (m > 127) m = 127;
     snd_master(m);
@@ -806,7 +854,7 @@ static void draw_bottom(void)
         for (int r = 0; r < 8; r++) {
             int y = 36 + r * 14;
             fill_rect(fb, 0, y, 30, y + 13, r == selrow ? C_PURPH : C_CHAR);
-            draw_text_fit(fb, font_ui_bin, 15, y, SY_SHORT[P.snd[r]], r == selrow ? C_GOLDH : C_SILV, 27);
+            draw_text_fit(fb, font_ui_bin, 15, y, ins_short(P.snd[r]), r == selrow ? C_GOLDH : C_SILV, 27);
             for (int s = 0; s < ns; s++) {
                 int x = 31 + s * cw, v = P.pat[pp][r][s];
                 fill_rect(fb, x, y, x + cw - 1, y + 13, v ? (v > 110 ? C_GOLDH : v > 75 ? C_GOLD : C_PURPH) : ((s >> 2) & 1 ? C_CHAR : C_CHAR2));
@@ -849,20 +897,20 @@ static void draw_bottom(void)
             int on = flash[i] > 0 || i == selrow;
             fill_rect(fb, x, y, x + 60, y + 40, flash[i] ? C_GOLD : on ? C_PURPH : C_CHAR);
             bframe(x, y, 60, 40, C_GOLD);
-            draw_text_fit(fb, font_ui_bin, x + 30, y + 13, SY_SHORT[P.snd[i]], flash[i] ? C_BLK : C_GOLDH, 54);
+            draw_text_fit(fb, font_ui_bin, x + 30, y + 13, ins_short(P.snd[i]), flash[i] ? C_BLK : C_GOLDH, 54);
             sprintf(b, "%d", i + 1); draw_text(fb, font_ui_bin, x + 4, y + 3, b, C_SILV);
             if (gdown && hit(x, y, 60, 40, gx, gy)) { selrow = i; fire(i, 118, i == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
         }
         if (btn(3, 122, 42, 16, "KIT<", 0)) { kit_apply((P.kit + MS_KITS - 1) % MS_KITS); say(KIT_NAME[P.kit]); }
         if (btn(211, 122, 42, 16, "KIT>", 0)) { kit_apply((P.kit + 1) % MS_KITS); say(KIT_NAME[P.kit]); }
         draw_text_fit(fb, font_ui_bin, 128, 123, KIT_NAME[P.kit], C_GOLD, 158);
-        if (btn(3, 140, 38, 16, "SND-", 0)) { P.snd[selrow] = (P.snd[selrow] + SY_N - 1) % SY_N; fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
-        if (btn(43, 140, 38, 16, "SND+", 0)) { P.snd[selrow] = (P.snd[selrow] + 1) % SY_N; fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+        if (btn(3, 140, 38, 16, "SND-", 0)) { P.snd[selrow] = (uint8_t)ins_cycle(P.snd[selrow], -1); fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
+        if (btn(43, 140, 38, 16, "SND+", 0)) { P.snd[selrow] = (uint8_t)ins_cycle(P.snd[selrow], 1); fire(selrow, 110, selrow == 7 ? P.bassnote - SY_ROOT_MIDI : 0); }
         if (btn(85, 140, 36, 16, "PIT-", 0)) { if (P.pitch[selrow] > -12) P.pitch[selrow]--; fire(selrow, 110, 0); }
         if (btn(123, 140, 36, 16, "PIT+", 0)) { if (P.pitch[selrow] < 12) P.pitch[selrow]++; fire(selrow, 110, 0); }
         if (btn(163, 140, 42, 16, "VOL-", 0)) { if (P.vol[selrow] > 8) P.vol[selrow] -= 4; }
         if (btn(207, 140, 44, 16, "VOL+", 0)) { if (P.vol[selrow] < 123) P.vol[selrow] += 4; }
-        sprintf(b, "ROW %d %s P%+d V%d", selrow + 1, SY_NAME[P.snd[selrow]], P.pitch[selrow], P.vol[selrow]);
+        sprintf(b, "ROW %d %s P%+d V%d", selrow + 1, ins_name(P.snd[selrow]), P.pitch[selrow], P.vol[selrow]);
         draw_text_fit(fb, font_ui_bin, 128, 159, b, C_GOLD, 248);
         if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "TAP A PAD TO PLAY IT", C_CHAR2, 248);
     } else if (view == V_808) {
@@ -933,7 +981,7 @@ static void draw_bottom(void)
         for (int i = 0; i < 8; i++) {
             int y = 36 + i * 13, v = P.vol[i]; int d = gear_send_dirt(P.row_fx_send[i]), e = gear_send_echo(P.row_fx_send[i]);
             int muted = (row_mute >> i) & 1, solo = (row_solo >> i) & 1;
-            draw_text_fit(fb, font_ui_bin, 16, y, SY_SHORT[P.snd[i]], muted ? C_CHAR2 : C_SILV, 30);
+            draw_text_fit(fb, font_ui_bin, 16, y, ins_short(P.snd[i]), muted ? C_CHAR2 : C_SILV, 30);
             fill_rect(fb, 34, y, 82, y + 11, C_CHAR); bframe(34, y, 48, 11, C_PURP);
             fill_rect(fb, 35, y + 1, 35 + 46 * v / 127, y + 10, muted ? C_CHAR2 : i == 7 ? C_RED : C_GOLD);
             if (gheld && hit(34, y, 48, 11, gx, gy)) { int nv = (gx - 35) * 127 / 46; if (nv < 0) nv = 0; if (nv > 127) nv = 127; P.vol[i] = (uint8_t)nv; }

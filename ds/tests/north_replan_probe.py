@@ -11,6 +11,10 @@
 #      parked car, witness HEAT, the MPD car steering at the player, BUSTED in the car and on foot ($25 a
 #      star, pulled out of the car), and evading (out of sight it searches the last seen spot; 6 s = one
 #      star off and the squad leaves)
+#   8. MS-28 (crew weapons, states and death samples): the crew leader chases and fires his master's SMG,
+#      the guard flees when his producer falls, shooting the guard plays death sound 1 (SCREAM) and holding
+#      R on his body records that death sound as a sample (kind 9), and the recorded sample is selectable
+#      as song row 0 on the studio PAD (P.snd[0] = 0x89, the sample voice renders kind 9)
 # Symbols come from the same ELF (arm-none-eabi-nm), so no address table goes stale.
 # Usage: /tmp/venv/bin/python ds/tests/north_replan_probe.py [rom]
 import os, sys, struct, math, subprocess
@@ -52,6 +56,7 @@ def rs(a):
 def r8(a): return mem.read_byte(a)
 def rf(a): return struct.unpack('<f', struct.pack('<I', rl(a)))[0]
 def wl(a, v): emu.memory.write_long(a, v & 0xffffffff)
+def wb(a, v): emu.memory.write_byte(a, v & 255)
 def wf(a, v): wl(a, struct.unpack('<I', struct.pack('<f', v))[0])
 def cstr(a, n=48): return bytes(mem.read_byte(a + i) for i in range(n)).split(b'\0')[0].decode('ascii', 'replace')
 def run(n=1):
@@ -383,6 +388,65 @@ check('A gets back into your car', rl(S['in_car']) == 1)
 tap(Keys.KEY_A, 8, 24)
 check('A steps back out of your car', rl(S['in_car']) == 0)
 
-print('RESULT:', 'MS-27 OK' if ok else 'MS-27 FAILED', flush=True)
+# ---- 8. MS-28: crew weapons and states, death sounds recorded and used as a studio sample
+check('MS-28 symbols present', all(k in S for k in ('gang_state', 'gang_wep', 'gang_die', 'gang_shot', 'gang_alert', 'st_crew_shots',
+      'last_death_id', 'ec_recorded', 'samp_one_kind')))
+sx0 = rl(S['st_crew_shots']); wl(S['st_hp'], 100)
+g2 = es + 2 * 48; g3 = es + 3 * 48
+px, pz = pos(); yr = math.radians(rf(S['st_pyaw']))
+wb(S['gang_state'] + 2, 0); wb(S['gang_alert'] + 2, 0); wb(S['gang_shot'] + 2, 0)
+wf(g2 + 0, px + math.sin(yr) * 6.0); wf(g2 + 4, pz + math.cos(yr) * 6.0)
+wl(g2 + 28, 100); wl(g2 + 36, 0)
+flash = 0
+for _ in range(40):
+    run(1)
+    if r8(S['gang_shot'] + 2) > 0: flash = 1
+print('crew: state', r8(S['gang_state'] + 2), 'wep', r8(S['gang_wep'] + 2), 'flash', flash, 'crew shots', sx0, '->', rl(S['st_crew_shots']),
+      'player hp', rl(S['st_hp']), flush=True)
+check('MS-28: crew leader chases and fires his master\'s SMG at 6 m', r8(S['gang_state'] + 2) == 2 and rl(S['st_crew_shots']) > sx0 and flash == 1 and r8(S['gang_wep'] + 2) == 2)
+# the guard stands in front, then his producer falls: he flees (ST_FLEE) straight away from the player
+wb(S['gang_state'] + 3, 0); wb(S['gang_alert'] + 3, 0); wb(S['gang_shot'] + 3, 0)
+wf(g3 + 0, px + math.sin(yr) * 5.0); wf(g3 + 4, pz + math.cos(yr) * 5.0)
+wl(g3 + 28, 100); wl(g3 + 36, 200000); wb(g3 + 44, 1)
+run(4)
+df0 = math.hypot(rf(g3 + 0) - px, rf(g3 + 4) - pz)
+wb(g2 + 44, 0); wl(g2 + 28, 0)            # producer 1 falls
+for _ in range(30): run(1)
+df1 = math.hypot(rf(g3 + 0) - px, rf(g3 + 4) - pz)
+print('guard: state', r8(S['gang_state'] + 3), 'dist %.2f -> %.2f' % (df0, df1), flush=True)
+check('MS-28: the guard flees when his producer falls', r8(S['gang_state'] + 3) == 3 and df1 > df0 + 0.3)
+# shoot the guard at point blank: death sound 1 (SCREAM, master 1's crew); keep holding R to record his body
+wf(g3 + 0, px + math.sin(yr) * 1.0); wf(g3 + 4, pz + math.cos(yr) * 1.0)
+wl(g3 + 28, 1); wl(g3 + 36, 200000); wb(g3 + 44, 1); wb(S['gang_state'] + 3, 2)
+emu.input.keypad_add_key(keymask(Keys.KEY_R))
+for _ in range(700):
+    if rl(S['ec_sample_val']) > 0: break
+    run(1)
+emu.input.keypad_rm_key(keymask(Keys.KEY_R))
+run(30)
+note = cstr(S['life_note']); rec = rl(S['ec_recorded'])
+print('death sample: last_death_id', rl(S['last_death_id']), 'kind', rl(S['ec_sample_kind']), 'val', rl(S['ec_sample_val']), 'recorded 0x%x' % rec,
+      'note', repr(note), flush=True)
+check('MS-28: shooting the guard plays death sound 1 (SCREAM)', rl(S['last_death_id']) == 1)
+check('MS-28: holding R on a guard body records his death sound (kind 9) and unlocks it in the studio', rl(S['ec_sample_kind']) == 9 and
+      rl(S['ec_sample_val']) >= 1 and (rec >> 9) & 1 == 1 and (rec >> 1) & 1 == 1 and 'SCREAM' in note)
+# back to the TAPE LAB: the recorded death sample is offered as song row 0 on the PAD
+wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)
+go_to(0.0, 8.0, tol=0.8); go_to(-31.5, 8.0, tol=0.8); go_to(-31.8, 10.4)
+run(16)
+ent = rs(S['prompt_door']) >= 0
+if ent:
+    tap(Keys.KEY_A, 8, 30); run(40)
+check('MS-28: walked back to the TAPE LAB door and entered the studio', ent and rs(S['view']) == 0)
+studio_tap(56, 7); run(10)              # PAD tab
+wb(S['P'] + 40, 0)                      # row 0 starts on the kick
+studio_tap(20, 148)                     # SND- : step back through the sound list, wraps to the last recorded sample
+s1 = r8(S['P'] + 40); k1 = rl(S['samp_one_kind'])
+studio_tap(62, 148)                     # SND+ : forward again, back to the kick
+s2 = r8(S['P'] + 40)
+print('studio sample row: view', rs(S['view']), 'SND- -> 0x%02x (sample voice kind %d), SND+ -> 0x%02x' % (s1, k1, s2), flush=True)
+check('MS-28: the recorded SCREAM death sample is a selectable song row on the PAD (0x89) and plays the sample voice', s1 == 0x89 and k1 == 9 and s2 == 0)
+
+print('RESULT:', 'MS-28 OK' if ok else 'MS-28 FAILED', flush=True)
 sys.stdout.flush()
 os._exit(0 if ok else 1)

@@ -7,6 +7,7 @@
 #include "street.h"
 #include "econ.h"
 #include "masters.h"
+#include "death_sfx.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -60,7 +61,27 @@ static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 6 }, { 0, 6 }, { 0, 4 } }
  * 0 x, 4 z, 8 hx, 12 hz, 16 yaw, 20 walk, 24 speed, 28 hp, 32 maxhp, 36 cd, 40 dead_t, 44 alive, 45 leader. */
 typedef struct { float x, z, hx, hz, yaw, walk, speed; int hp, maxhp, cd, dead_t; u8 alive, leader; } Gang;
 Gang en[N_DIST][N_ENEMY];
+u8 gang_state[N_DIST][N_ENEMY];    /* ST_GUARD..ST_COWER */
+u8 gang_die[N_DIST][N_ENEMY];      /* death sound id = the crew's master 0..7 (DSFX order) */
+u8 gang_wep[N_DIST][N_ENEMY];      /* crew weapon id, CW_* */
+u8 gang_alert[N_DIST][N_ENEMY];    /* gunfire alert frames (they chase beyond 15 m) / flee timer */
+u8 gang_shot[N_DIST][N_ENEMY];     /* muzzle flash frames */
+int st_crew_shots = 0, last_death_id = -1;   /* probe reads these */
+int st_gun_t = 0; float st_gun_x = 0, st_gun_z = 0;
 static Look glook[N_DIST], blook[N_DIST];
+
+/* MS-28 crew weapons: the master's crew carries his gun. dmg = hit damage, rate = frames between shots,
+ * acc = % hit chance near the muzzle, fall = % lost per metre. Leaders add +2 damage and +8 acc. */
+enum { CW_FIST, CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_N };
+typedef struct { const char *name; int dmg, rate, acc, fall; } CrewWpn;
+static const CrewWpn CWPN[CW_N] = {
+    { "FIST", 0, 0, 0, 0 },
+    { "PISTOL", 5, 66, 42, 3 },
+    { "SMG", 3, 22, 32, 3 },
+    { "SHOTGUN", 9, 100, 60, 5 },
+};
+static const float CWR[CW_N] = { 1.8f, 10.0f, 8.5f, 5.5f };
+static const u8 MWEP[8] = { CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_PISTOL, CW_SHOTGUN };
 
 static int inited;
 static u32 srng = 0x901901u;
@@ -82,6 +103,9 @@ static void spawn_district(int d)
         g->x = g->hx; g->z = g->hz; g->yaw = 180; g->walk = 0; g->speed = 0;
         g->maxhp = g->leader ? 110 : 55; g->hp = g->maxhp;
         g->cd = 30 + i * 17; g->dead_t = 0; g->alive = 1;
+        int cm = 2 * d + (i >= 2 ? 1 : 0);
+        gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
+        gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
     }
 }
 
@@ -133,6 +157,7 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
             out[STREET_GANG_OFF + k * 4 + 3] = (u8)(s8)st_s8(g->z);
         }
     }
+    out[0] = (u8)(ec_recorded & 255); out[1] = (u8)((ec_recorded >> 8) & 255);   /* recorded sound kinds (MS-28) */
     out[32] = (u8)ec_sample_val; out[33] = (u8)ec_sample_kind;
     /* 34..39: the sample values of up to 12 cursed dubs, two per byte in nibbles (0 = the default 2) */
     {
@@ -188,6 +213,8 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
         ec_sample_val = in[32]; ec_sample_kind = in[33];
         if (ec_sample_kind >= EC_SAMPLE_N) ec_sample_kind = EC_SAMPLE_NONE;
         if (ec_sample_val == 0) ec_sample_kind = EC_SAMPLE_NONE;
+        ec_recorded = in[0] | ((int)in[1] << 8);
+        if (ec_sample_kind > 0 && ec_sample_kind < EC_SAMPLE_N) ec_recorded |= 1 << ec_sample_kind;
         ld_dist = st_district;
         for (int k = 0; k < 2; k++) {
             u8 b0 = in[STREET_GANG_OFF + k * 4 + 0];
@@ -210,6 +237,7 @@ void street_new_game(void)
     st_district = 0; st_px = 0; st_pz = 0; st_pyaw = 180;
     st_rec_prog = 0; st_rec_on = 0; st_near_body = -1; st_near_buyer = -1;
     st_has_save = 0; ld_ok = 0; shoot_cd = 0; blood_n = 0;
+    st_gun_t = 0; st_crew_shots = 0; last_death_id = -1;
     st_heat_cd = HEAT_IDLE;
     for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
     econ_new_game();
@@ -280,7 +308,7 @@ void street_enter_district(int d)
 {
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d;
-    blood_n = 0; st_near_body = -1; st_near_buyer = -1; st_rec_on = 0; st_rec_prog = 0;
+    blood_n = 0; st_near_body = -1; st_near_buyer = -1; st_rec_on = 0; st_rec_prog = 0; st_gun_t = 0;
     spawn_district(d);
     life_say(DIST_NAME[d]);
 }
@@ -298,6 +326,43 @@ static void wasted(float *px, float *pz, float *pyaw)
     game_save();
 }
 
+/* MS-28: the fallen crew member's death sound (one of 8, by his master). The body keeps the id: hold R on it
+ * records this exact sound as a sample the studio can use in songs. */
+static int16_t dsfx_work[DSFX_LEN];
+static int8_t dsfx_pcm[DSFX_LEN] __attribute__((aligned(32)));
+static void death_play(int id)
+{
+    if (id < 0 || id >= DSFX_N) id = 0;
+    last_death_id = id;
+    dsfx_render(id, dsfx_work, DSFX_LEN);
+    for (int i = 0; i < DSFX_LEN; i++) {
+        int v = dsfx_work[i] >> 8; if (v > 127) v = 127; if (v < -128) v = -128;
+        dsfx_pcm[i] = (int8_t)v;
+    }
+    DC_FlushRange(dsfx_pcm, DSFX_LEN);
+    soundPlaySample(dsfx_pcm, SoundFormat_8Bit, DSFX_LEN, DSFX_HZ, 112, 64, false, 0);
+}
+
+/* a gunshot: crew within 22 m hear it and chase; the world's people panic (world.c reads street_gunshot). */
+static void street_gun_event(float x, float z)
+{
+    st_gun_x = x; st_gun_z = z; st_gun_t = 14;
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!g->alive) continue;
+        float dx = g->x - x, dz = g->z - z;
+        if (dx * dx + dz * dz > 22.0f * 22.0f) continue;
+        u8 st = gang_state[d][i];
+        if (st == ST_GUARD || st == ST_CHASE || st == ST_ATTACK) gang_alert[d][i] = 420;
+    }
+}
+int street_gunshot(float *x, float *z)
+{
+    if (st_gun_t <= 0) return 0;
+    if (x) *x = st_gun_x; if (z) *z = st_gun_z;
+    return 1;
+}
+
 static void kill_enemy(Gang *g, int d)
 {
     g->alive = 0; g->dead_t = 0;
@@ -306,6 +371,8 @@ static void kill_enemy(Gang *g, int d)
     int reward = 10 + srnd(11) + (g->leader ? 30 : 0);
     money += reward;
     street_heat_add(1);
+    death_play(gang_die[d][(int)(g - &en[d][0])]);
+    street_gun_event(g->x, g->z);
     sfx(g->leader ? SFX_HIT_HV : SFX_HIT);
     if (g->leader && g->dead_t == 0) {
         int m = master_of(d, (int)(g - &en[d][0]));
@@ -372,6 +439,7 @@ static void street_fire(float px, float pz, float pyaw, int d)
     st_ammo[w]--;
     st_muzzle = 4;
     st_muz_x = px + fx * 0.55f; st_muz_z = pz + fz * 0.55f;
+    street_gun_event(px, pz);
     if (best) {
         int dmg = WPN[w].dmg;
         if (w == 1) dmg = bdist < 5.0f ? dmg : (bdist < 7.5f ? dmg * 3 / 4 : dmg / 2);
@@ -380,7 +448,7 @@ static void street_fire(float px, float pz, float pyaw, int d)
         st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5;
         if (best->hp <= 0) kill_enemy(best, d);
     }
-    sfx(w == 1 ? SFX_SLAM : SFX_HIT_LT);
+    sfx(w == 1 ? SFX_SLAM : SFX_GUN);
 }
 
 /* the camera is on the body and there is a fresh sample: work out what the deck hears and bank the master */
@@ -403,9 +471,8 @@ static void finish_record(int d, int idx)
     for (int k = 0; k < 2; k++) { float dx = g->x - st_buy_x[d][k], dz = g->z - st_buy_z[d][k]; float q = dx * dx + dz * dz; if (q < bd) bd = q; }
     if (bd <= 64.0f) val++;                                    /* by a boombox on the corner */
     if (val > 9) val = 9;
-    int kind = (m >= 0) ? EC_SAMPLE_VERSE
-             : ec_heat >= 2 ? EC_SAMPLE_SIREN
-             : d == 1 ? EC_SAMPLE_TRAIN : d == 2 ? EC_SAMPLE_RAIN : d == 3 ? EC_SAMPLE_CANDLE : EC_SAMPLE_PYRAMID;
+    /* a producer's body gives his last verse (the master); a guard's body gives the death sound he made (MS-28) */
+    int kind = (m >= 0) ? EC_SAMPLE_VERSE : EC_SAMPLE_GRUNT + (gang_die[d][idx] % EC_SAMPLE_NDEATH);
     econ_record(kind, val);
     char b[64];
     if (m >= 0 && !(ec_masters & (1 << m))) {
@@ -507,6 +574,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
     if (st_muzzle > 0) st_muzzle--;
+    if (st_gun_t > 0) st_gun_t--;
     if (--st_heat_cd <= 0) { st_heat_cd = HEAT_IDLE; econ_heat_decay(); }
     for (int q = 0; q < N_DIST; q++) {
         if (--st_fear_cd[q] <= 0) { st_fear_cd[q] = FEAR_IDLE; econ_fear_decay(q); }
@@ -542,25 +610,54 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
         if (st_near_buyer >= 0 && (kd & KEY_A)) sell_here(d);
     } else { st_rec_on = 0; st_rec_prog = 0; }
 
-    /* gang AI */
+    /* gang AI (MS-28): guard -> chase -> attack (his master's gun or a fist), the guard flees when his producer
+     * falls and then cowers (GTA flee/cower); gunfire within 22 m wakes every crew in the block. */
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
         if (!g->alive) {
             g->dead_t++;
             if (g->dead_t > 1200) {
-                float dx = g->hx - *px, dz = g->hz - *pz;
-                if (dx * dx + dz * dz > 64.0f) {
+                float hx = g->hx - *px, hz = g->hz - *pz;
+                if (hx * hx + hz * hz > 64.0f) {
+                    int cm = 2 * d + (i >= 2 ? 1 : 0);
                     g->x = g->hx; g->z = g->hz; g->hp = g->maxhp; g->alive = 1; g->dead_t = 0; g->cd = 60;
+                    gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
+                    gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
                 }
             }
             continue;
         }
+        if (gang_shot[d][i] > 0) gang_shot[d][i]--;
+        if (gang_alert[d][i] > 0) gang_alert[d][i]--;
         float dx = *px - g->x, dz = *pz - g->z;
         float dist = sqrtf(dx * dx + dz * dz);
         if (!can_act || in_car) { g->speed = 0; continue; }
+        if (dist < 0.05f) dist = 0.05f;
+        u8 st = gang_state[d][i];
+        if (!g->leader) {
+            Gang *ld = &en[d][i >= 2 ? 2 : 0];
+            if (!ld->alive && st != ST_FLEE && st != ST_COWER) { gang_state[d][i] = st = ST_FLEE; gang_alert[d][i] = 300; }
+            else if (ld->alive && st == ST_COWER) { gang_state[d][i] = st = ST_GUARD; }
+        }
+        if (st == ST_GUARD && (dist < 15.0f || gang_alert[d][i] > 0)) { gang_state[d][i] = st = ST_CHASE; }
+        if (st == ST_CHASE && dist < 11.0f) { gang_state[d][i] = st = ST_ATTACK; }
+        if (st == ST_ATTACK && dist > 15.0f && gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_CHASE; }
+        if (st == ST_CHASE && dist > 15.0f && gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_GUARD; }   /* lost you: back to his corner */
         g->yaw = atan2f(dx, dz) * 57.3f;
         g->speed = 0;
-        if (dist < 15.0f) {
+        if (st == ST_FLEE) {
+            float ax = -dx / dist, az = -dz / dist;
+            float nx = g->x + ax * 0.050f, nz = g->z + az * 0.050f;
+            if (nx < -34.0f) nx = -34.0f; else if (nx > 34.0f) nx = 34.0f;
+            if (nz < -34.0f) nz = -34.0f; else if (nz > 34.0f) nz = 34.0f;
+            if (!blocked || !blocked(nx, nz)) { g->x = nx; g->z = nz; g->speed = 0.050f; g->walk += 0.45f; g->yaw = atan2f(ax, az) * 57.3f; }
+            if (gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_COWER; g->speed = 0; }
+        } else if (st == ST_COWER) {
+            g->speed = 0;
+        } else if (st == ST_GUARD) {
+            float hx = g->hx - g->x, hz = g->hz - g->z, hd = sqrtf(hx * hx + hz * hz);
+            if (hd > 0.6f) { g->x += hx / hd * 0.022f; g->z += hz / hd * 0.022f; g->walk += 0.18f; g->speed = 0.022f; }
+        } else {   /* CHASE or ATTACK: close in, hold 2.4-4.6 m, shoot from the gun's range */
             float nx = g->x, nz = g->z;
             if (dist > 4.6f) {
                 float sp = g->leader ? 0.030f : 0.034f;
@@ -572,24 +669,25 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
             }
             if (g->speed > 0.001f) g->walk += g->speed * 9.0f;
             if (!blocked || !blocked(nx, nz)) { g->x = nx; g->z = nz; }
-            if (--g->cd <= 0) {
-                g->cd = 50 + srnd(45) - ec_heat * 3; if (g->cd < 20) g->cd = 20;
+            if (st == ST_ATTACK && --g->cd <= 0) {
+                int w = gang_wep[d][i]; if (w <= CW_FIST || w >= CW_N) w = CW_PISTOL;
                 if (dist < 1.8f) {
+                    g->cd = 42 + srnd(22);
                     st_hp -= g->leader ? 9 : 7; sfx(SFX_HIT);
                     if (st_hp <= 0) { wasted(px, pz, pyaw); return; }
-                } else if (dist < 12.0f) {
-                    int chance = (int)(36.0f - dist * 2.0f) - (g->leader ? 0 : 6);
-                    if (chance < 6) chance = 6;
-                    if (srnd(100) < chance) {
-                        int dmg = 3 + srnd(4) + (g->leader ? 2 : 0);
-                        st_hp -= dmg; sfx(SFX_HIT_LT);
+                } else if (dist <= CWR[w]) {
+                    g->cd = CWPN[w].rate + srnd(22) - ec_heat * 2; if (g->cd < 12) g->cd = 12;
+                    int acc = CWPN[w].acc - (int)(dist * CWPN[w].fall) + (g->leader ? 8 : 0);
+                    if (acc < 6) acc = 6; if (acc > 92) acc = 92;
+                    gang_shot[d][i] = 5; st_crew_shots++;
+                    street_gun_event(g->x, g->z);
+                    sfx(SFX_GUN);
+                    if (srnd(100) < acc) {
+                        st_hp -= CWPN[w].dmg + (g->leader ? 2 : 0) + srnd(2);
                         if (st_hp <= 0) { wasted(px, pz, pyaw); return; }
                     }
-                }
+                } else g->cd = 12;
             }
-        } else {
-            float hx = g->hx - g->x, hz = g->hz - g->z, hd = sqrtf(hx * hx + hz * hz);
-            if (hd > 0.6f) { g->x += hx / hd * 0.014f; g->z += hz / hd * 0.014f; g->walk += 0.12f; g->speed = 0.014f; }
         }
     }
 }
@@ -636,13 +734,20 @@ int street_cop_stop(void)
 }
 
 /* ---- 3D: blood, bodies, crews, corner buyers and their boomboxes -------------------------------- */
-static void enemy_pose(Pose *p, float walk, float speed, int down)
+static void enemy_pose(Pose *p, float walk, float speed, int mode)
 {
     memset(p, 0, sizeof *p);
-    if (down) {
+    if (mode == 1) {                 /* dead: flat on the ground */
         p->py = -MAT_Y - 0.72f;
         p->sh[0] = p->sh[1] = 150; p->roll[0] = p->roll[1] = 20; p->el[0] = p->el[1] = 8;
         p->kn[0] = p->kn[1] = 4; p->head = 12;
+        return;
+    }
+    if (mode == 2) {                 /* cower: crouched, arms up over the head */
+        p->py = -MAT_Y - 0.34f;
+        p->torso = 26; p->head = -18;
+        p->sh[0] = p->sh[1] = 150; p->roll[0] = p->roll[1] = 28; p->el[0] = p->el[1] = 128;
+        p->kn[0] = p->kn[1] = 62; p->hip[0] = p->hip[1] = 40;
         return;
     }
     float s = sinf(walk), amp = speed > 0.001f ? 1.0f : 0.0f;
@@ -715,21 +820,32 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
     /* producers, crews and the bodies (bodies stay a while so the player can record) */
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
-        int down = 0;
+        int down = 0, cower = 0;
         if (!g->alive) {
             if (g->dead_t > 1000) continue;
             down = 1;
-        }
+        } else if (gang_state[d][i] == ST_COWER) cower = 1;
         float dx = g->x - camx, dz = g->z - camz;
         if (dx * dx + dz * dz > 484.0f || !in_view2(dx, dz, scy, ccy, 1.5f)) continue;
         float ddx = g->x - px, ddz = g->z - pz, dd2 = ddx * ddx + ddz * ddz;
         if (dd2 < 0.04f) continue;
         Pose gp;
         if (down) enemy_pose(&gp, 0, 0, 1);
+        else if (cower) enemy_pose(&gp, g->walk, g->speed, 2);
         else enemy_pose(&gp, g->walk, g->speed, 0);
         wr_lod = dd2 > 64.0f ? 2 : 1;
         draw_wrestler(&glook[d], g->x, g->z, g->yaw, &gp, 18 + (i & 7));
         wr_lod = 0;
+        if (gang_shot[d][i] > 0) {    /* muzzle flash at the gun */
+            float mx = g->x + sinf(g->yaw / 57.3f) * 0.55f, mz = g->z + cosf(g->yaw / 57.3f) * 0.55f;
+            glPushMatrix();
+            glTranslatef(mx * SC, 0, mz * SC);
+            glTranslatef(0, 1.2f, 0);
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(30));
+            box(-0.09f, -0.09f, -0.09f, 0.09f, 0.09f, 0.09f, 254, 220, 120);
+            glPopMatrix(1);
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+        }
     }
 
     /* the recording reel: a cold ring of light over a fresh body while the deck rolls */

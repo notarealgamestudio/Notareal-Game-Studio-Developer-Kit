@@ -150,7 +150,7 @@ typedef struct { u8 on[4][16]; u8 note[2][16]; u8 tempo, key, used, pad; } Theme
 extern Theme caw_theme;
 enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_COIN, SFX_STEP, SFX_TRICK, SFX_LAND, SFX_BAIL,
        SFX_HIT_LT, SFX_HIT_HV, SFX_HIT_FIN,
-       SFX_DOG, SFX_TRAIN, SFX_SHOTFAR, SFX_SIREN, SFX_RAIN, SFX_TAPE };   /* street night ambience and the tape stinger */
+       SFX_DOG, SFX_TRAIN, SFX_SHOTFAR, SFX_SIREN, SFX_RAIN, SFX_TAPE, SFX_GUN };   /* street night ambience, the tape stinger and a close gunshot */
 void sfx(int kind);
 void crowd_react(int level);   // 0 a murmur, 1 a pop, 2 the whole building
 void sfx_tick(void);

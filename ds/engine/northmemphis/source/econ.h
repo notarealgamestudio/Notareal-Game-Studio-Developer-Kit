@@ -6,7 +6,11 @@
 #define EC_MAX_DUBS 32
 enum { EC_GEAR_MIC, EC_GEAR_4TRACK, EC_GEAR_DRUMBOX, EC_GEAR_DUP, EC_GEAR_CAR, EC_GEAR_N };
 enum { EC_SAMPLE_NONE, EC_SAMPLE_VERSE, EC_SAMPLE_TRAIN, EC_SAMPLE_SIREN, EC_SAMPLE_RAIN,
-       EC_SAMPLE_CANDLE, EC_SAMPLE_PYRAMID, EC_SAMPLE_SHOT, EC_SAMPLE_N };
+       EC_SAMPLE_CANDLE, EC_SAMPLE_PYRAMID, EC_SAMPLE_SHOT,
+       EC_SAMPLE_GRUNT, EC_SAMPLE_SCREAM, EC_SAMPLE_GURGLE, EC_SAMPLE_COUGH,
+       EC_SAMPLE_WAIL, EC_SAMPLE_YELP, EC_SAMPLE_THUD, EC_SAMPLE_GASP, EC_SAMPLE_N };
+#define EC_SAMPLE_DEATH EC_SAMPLE_GRUNT   /* the 8 death sounds recorded from crew bodies (death_sfx.h order) */
+#define EC_SAMPLE_NDEATH 8
 
 extern int ec_fear[EC_DIST];            /* 0..5 per district */
 extern int ec_sold[EC_DIST];            /* cursed dubs sold in that district (drives FEAR) */
@@ -14,6 +18,7 @@ extern int ec_heat;                     /* MPD stars 0..5 */
 extern int ec_plain, ec_cursed;         /* dub stock: plain dubs and sampled (cursed) dubs */
 extern int ec_cstack[EC_MAX_DUBS];      /* sample value of each cursed dub, in press order */
 extern int ec_sample_val, ec_sample_kind;   /* the recorded sample waiting on the deck (val 0 = none) */
+extern int ec_recorded;                 /* bit k: sample kind k was recorded at least once (unlocks it in the studio) */
 extern int ec_masters;                  /* bit i: master tape i captured */
 extern int ec_upgrades;                 /* bit g: studio gear g owned */
 
@@ -35,5 +40,7 @@ void econ_set_stock(int plain, int cursed);
 int  econ_gear_cost(int g);
 const char *econ_gear_name(int g);
 const char *econ_sample_name(int kind);
+const char *econ_sample_short(int kind);   /* 5-letter label for the sequencer rows */
+int  econ_recorded_has(int kind);          /* 1 when kind k was recorded in this run or an earlier save */
 int  econ_masters_count(void);
 #endif

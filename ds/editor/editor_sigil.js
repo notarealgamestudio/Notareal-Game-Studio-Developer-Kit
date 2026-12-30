@@ -12,7 +12,8 @@ async function sigilPlay(bars) {
 }
 function sigilSnap(note) { return NRSigil.scaleSnap(note, sigilCb); }
 function sigilTab(main) {
-    const S = sigilProj(), box = el('div', { class: 'pane' }), NAMES = NRSigil.SOUNDS.map(s => s[0]), D = NRSigil.data(), rowName = r => NRSigil.SOUNDS[S.snd[r]][1];
+    const S = sigilProj(), box = el('div', { class: 'pane' }), NAMES = NRSigil.SOUNDS.map(s => s[0]), D = NRSigil.data(), rowName = r => NRSigil.insShort(S.snd[r]);
+    const SELSND = NAMES.concat(NRSigil.SAMPLE_NAMES.map(n => 'SAMPLE ' + n + ' (recorded on the street)')), SELVAL = NAMES.map((_, i) => i).concat(NRSigil.SAMPLE_NAMES.map((_, i) => 0x80 | (NRSigil.SAMPLE_DEATH + i)));
     if (!S.mel) S.mel = NRSigil.blank().mel;
     if (!S.row_fx_send) S.row_fx_send = new Array(8).fill(0);
     box.append(el('h2', {}, '🎚 Music workstation'), el('p', { class: 'hint' }, 'A pocket music workstation for the Nintendo DS: 8 drum rows x 16 steps, 5 patterns (A-E), a song chain, swing, an 808 bass line, a melody layer, four drum kits, tape/grit/screwed-speed gear and vocal take settings. What you hear here is what the DS plays (same integer synth and sequencer rules), and the WAV export follows them too: swing, triplet grid, ROLL, hat choke, 808 decay, Tape Dirt and Slapback sends, mute/solo, melody and the gear switches. Grooves come from the KORG M01 ROM; the drum voices are tuned from the Korg DS-10 patches.'));
@@ -46,7 +47,7 @@ function sigilTab(main) {
     /* grid: sound, pitch, volume, mute, solo, 16 steps */
     const grid = el('div', { style: 'display:grid;grid-template-columns:150px 70px 60px 24px 24px repeat(16,26px);gap:2px;align-items:center;margin:8px 0' });
     for (let r = 0; r < 8; r++) {
-        grid.append(el('select', { onchange: e => { S.snd[r] = +e.target.value; dirty = true; renderAll(); } }, ...NAMES.map((n, i) => { const o = el('option', { value: i }, n); if (i === S.snd[r]) o.selected = true; return o; })),
+        grid.append(el('select', { onchange: e => { S.snd[r] = +e.target.value; dirty = true; renderAll(); } }, ...SELSND.map((n, i) => { const o = el('option', { value: SELVAL[i] }, n); if (SELVAL[i] === S.snd[r]) o.selected = true; return o; })),
             el('input', { type: 'number', title: 'pitch in semitones', min: -12, max: 12, value: S.pitch[r], style: 'width:60px', onchange: e => { S.pitch[r] = Math.max(-12, Math.min(12, +e.target.value || 0)); dirty = true; } }),
             el('input', { type: 'number', title: 'volume', min: 0, max: 127, value: S.vol[r], style: 'width:52px', onchange: e => { S.vol[r] = Math.max(0, Math.min(127, +e.target.value || 0)); dirty = true; } }),
             el('button', { class: (sigilMute >> r) & 1 ? 'go' : 'alt', title: 'Mute this row in preview and WAV export (live control, not saved)', style: 'padding:1px 0;font-size:10px;width:24px', onclick: () => { sigilMute ^= 1 << r; dirty = true; renderAll(); } }, 'M'),

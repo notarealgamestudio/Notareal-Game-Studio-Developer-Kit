@@ -113,7 +113,7 @@ static const Road ROAD[NDIST] = {
 // ---------------------------------------------------------------- runtime state
 /* down: frames left on the ground after the car hit them. hurt: they get up limping and stay hurt for the rest
  * of the visit, which is the visible injury the owner asked for. */
-typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; u8 down, hurt; } Npc;
+typedef struct { const Look *lk; float x, z, yaw, hx, hz, walk, speed; int timer; const NpcDef *d; u8 down, hurt, fear; } Npc;   /* fear = panic frames from a gunshot (MS-28) */
 static Npc N[16];
 Npc *w_npc0 = &N[0];   /* probe hook: first street person (x +4, z +8, down +40) */
 static int nn, cur;
@@ -2392,6 +2392,31 @@ static void walk_pose_simple(Pose *p, float walk, float speed, int run)
 static void npc_update(Npc *n, int i, float px, float pz)
 {
     if (n->down) { n->down--; n->speed = 0; return; }    /* on the ground after the car hit them */
+    if (n->fear > 0) {                                    /* MS-28: gunfire panic, run from the shot */
+        float dx = n->hx - n->x, dz = n->hz - n->z, dd = sqrtf(dx * dx + dz * dz);
+        n->speed = 0;
+        if (dd > 0.35f) {
+            float sp = 0.062f, nx = n->x + dx / dd * sp, nz = n->z + dz / dd * sp;
+            if (!blocked(nx, nz)) { n->x = nx; n->z = nz; n->speed = sp; n->walk += sp * 9.0f; n->yaw = atan2f(dx, dz) * 57.3f; }
+            else { n->hx = n->x; n->hz = n->z; }
+        }
+        if (--n->fear == 0) n->timer = 0;
+        return;
+    }
+    {   /* a shot within 14 m: drop the schedule and run the other way (GTA pedestrian panic) */
+        float gx, gz;
+        if (street_gunshot(&gx, &gz)) {
+            float dx = n->x - gx, dz = n->z - gz, q = dx * dx + dz * dz;
+            if (q < 196.0f) {
+                float l = sqrtf(q) + 0.001f;
+                n->fear = 150;
+                n->hx = n->x + dx / l * 8.0f; n->hz = n->z + dz / l * 8.0f;
+                if (n->hx < -34.0f) n->hx = -34.0f; else if (n->hx > 34.0f) n->hx = 34.0f;
+                if (n->hz < -34.0f) n->hz = -34.0f; else if (n->hz > 34.0f) n->hz = 34.0f;
+                return;
+            }
+        }
+    }
     if (i == talk_npc) { n->speed = 0; n->yaw = atan2f(px - n->x, pz - n->z) * 57.3f; return; }
     const NpcDef *d = n->d;
     if (d->act) { n->speed = 0; return; }                /* dancers, dice players and leaners hold their spot */

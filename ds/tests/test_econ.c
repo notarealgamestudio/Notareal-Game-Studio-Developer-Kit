@@ -54,6 +54,17 @@ int main(void)
     CHECK(econ_gear_cost(EC_GEAR_MIC) == 80 && econ_gear_cost(EC_GEAR_CAR) == 300, "MIC $80, CAR $300");
     CHECK(!strcmp(econ_gear_name(EC_GEAR_DRUMBOX), "DRUM BOX"), "gear names for the shop");
     CHECK(!strcmp(econ_sample_name(EC_SAMPLE_PYRAMID), "PYRAMID"), "sample names for the press desk");
+    CHECK(EC_SAMPLE_N == 16 && EC_SAMPLE_DEATH == EC_SAMPLE_GRUNT, "the 8 death sample kinds follow the 7 field samples");
+    CHECK(!strcmp(econ_sample_name(EC_SAMPLE_GRUNT), "GRUNT") && !strcmp(econ_sample_name(EC_SAMPLE_SCREAM), "SCREAM") && !strcmp(econ_sample_name(EC_SAMPLE_GURGLE), "GURGLE") &&
+          !strcmp(econ_sample_name(EC_SAMPLE_COUGH), "COUGH") && !strcmp(econ_sample_name(EC_SAMPLE_WAIL), "WAIL") && !strcmp(econ_sample_name(EC_SAMPLE_YELP), "YELP") &&
+          !strcmp(econ_sample_name(EC_SAMPLE_THUD), "THUD") && !strcmp(econ_sample_name(EC_SAMPLE_GASP), "GASP"), "the 8 death sample names for the press desk");
+    CHECK(!strcmp(econ_sample_short(EC_SAMPLE_SCREAM), "SCREM") && !strcmp(econ_sample_short(EC_SAMPLE_GURGLE), "GRGL") && !strcmp(econ_sample_short(EC_SAMPLE_SHOT), "SHOT"), "5-letter labels for the sequencer rows");
+    econ_new_game();
+    CHECK(!econ_recorded_has(EC_SAMPLE_GRUNT) && !econ_recorded_has(EC_SAMPLE_WAIL), "nothing is recorded on a new game");
+    econ_record(EC_SAMPLE_THUD, 3);
+    CHECK(econ_recorded_has(EC_SAMPLE_THUD) && !econ_recorded_has(EC_SAMPLE_GRUNT) && ec_sample_kind == EC_SAMPLE_THUD, "recording a death sound unlocks that kind in the studio");
+    econ_new_game();
+    CHECK(!econ_recorded_has(EC_SAMPLE_THUD) && ec_recorded == 0, "a new game forgets the recorded sounds");
 
     /* selling plain, empty stock, decay */
     econ_new_game();

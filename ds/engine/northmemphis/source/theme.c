@@ -375,6 +375,8 @@ void sfx(int kind)
     case SFX_RAIN:    fx(soundPlayNoise(4300, 22, 40), 36); fx(soundPlayNoise(3900, 16, 90), 36); break;
     /* the tape stinger: a dub dragged to a stop when a crew leader falls */
     case SFX_TAPE:    soundPlaySample(drum_kick_bin, SoundFormat_8Bit, drum_kick_bin_size, 4600, 100, 64, false, 0); fx(soundPlayPSG(DutyCycle_50, 392, 44, 64), 12); fx(soundPlayNoise(1800, 30, 64), 10); break;
+    /* MS-28: a close handgun/smg shot (player and crew) */
+    case SFX_GUN:     soundPlaySample(drum_snare_bin, SoundFormat_8Bit, drum_snare_bin_size, 5600, 100, 64, false, 0); fx(soundPlayNoise(2400, 120, 64), 5); fx(soundPlayPSG(DutyCycle_50, 130, 26, 64), 8); break;
     }
 }
 /* The crowd answers a big move on its own layer, so it can swell under the blow without waiting for the next frame. */

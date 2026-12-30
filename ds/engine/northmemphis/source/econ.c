@@ -7,13 +7,16 @@
 
 int ec_fear[EC_DIST], ec_sold[EC_DIST];
 int ec_heat, ec_plain, ec_cursed, ec_cstack[EC_MAX_DUBS];
-int ec_sample_val, ec_sample_kind, ec_masters, ec_upgrades;
+int ec_sample_val, ec_sample_kind, ec_masters, ec_upgrades, ec_recorded;
 
 static const int FEAR_AT[5] = { 2, 4, 7, 10, 14 };
 static const int PRICE_PCT[6] = { 100, 125, 150, 200, 250, 300 };
 static const int GEAR_COST[EC_GEAR_N] = { 80, 150, 120, 200, 300 };
 static const char *const GEAR_NAME[EC_GEAR_N] = { "MIC", "4-TRACK", "DRUM BOX", "DUPLICATOR", "CAR" };
-static const char *const SAMPLE_NAME[EC_SAMPLE_N] = { "NONE", "LAST VERSE", "TRAIN", "SIREN", "RAIN", "CANDLE", "PYRAMID", "SHOT" };
+static const char *const SAMPLE_NAME[EC_SAMPLE_N] = { "NONE", "LAST VERSE", "TRAIN", "SIREN", "RAIN", "CANDLE", "PYRAMID", "SHOT",
+    "GRUNT", "SCREAM", "GURGLE", "COUGH", "WAIL", "YELP", "THUD", "GASP" };
+static const char *const SAMPLE_SHORT[EC_SAMPLE_N] = { "NONE", "VERSE", "TRAIN", "SIREN", "RAIN", "CANDL", "PYRAM", "SHOT",
+    "GRUNT", "SCREM", "GRGL", "COUGH", "WAIL", "YELP", "THUD", "GASP" };
 
 void econ_new_game(void)
 {
@@ -21,7 +24,7 @@ void econ_new_game(void)
     memset(ec_sold, 0, sizeof ec_sold);
     memset(ec_cstack, 0, sizeof ec_cstack);
     ec_heat = ec_plain = ec_cursed = 0;
-    ec_sample_val = 0; ec_sample_kind = EC_SAMPLE_NONE;
+    ec_sample_val = 0; ec_sample_kind = EC_SAMPLE_NONE; ec_recorded = 0;
     ec_masters = 0; ec_upgrades = 0;
 }
 
@@ -100,6 +103,7 @@ int econ_record(int kind, int val)
     if (val < 1) val = 1; if (val > 9) val = 9;
     if (kind <= EC_SAMPLE_NONE || kind >= EC_SAMPLE_N) kind = EC_SAMPLE_SHOT;
     ec_sample_kind = kind; ec_sample_val = val;
+    ec_recorded |= 1 << kind;                       /* the studio can now use this recorded sound as an instrument */
     return 0;
 }
 
@@ -154,6 +158,8 @@ void econ_set_stock(int plain, int cursed)
 int econ_gear_cost(int g) { return (g >= 0 && g < EC_GEAR_N) ? GEAR_COST[g] : 0; }
 const char *econ_gear_name(int g) { return (g >= 0 && g < EC_GEAR_N) ? GEAR_NAME[g] : ""; }
 const char *econ_sample_name(int kind) { return (kind >= 0 && kind < EC_SAMPLE_N) ? SAMPLE_NAME[kind] : "SAMPLE"; }
+const char *econ_sample_short(int kind) { return (kind >= 0 && kind < EC_SAMPLE_N) ? SAMPLE_SHORT[kind] : "SMPL"; }
+int econ_recorded_has(int kind) { return kind > 0 && kind < EC_SAMPLE_N && (ec_recorded & (1 << kind)) != 0; }
 
 int econ_masters_count(void)
 {

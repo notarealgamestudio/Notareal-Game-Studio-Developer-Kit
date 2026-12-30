@@ -97,7 +97,9 @@ blinking blip on the bottom-screen radar. It is the only on-screen objective mar
   spot `cop_lsx/cop_lsz`, evade, BUSTED), `objective_update()`/`objective_draw()` (enum `OBJ_NONE`,
   `OBJ_LEADER`, `OBJ_PRESS`, `OBJ_SELL`, `OBJ_ROUTE`), radar blips and the bottom prompt.
 - `street.c/.h`: `street_heat_add()`, `street_heat_keep()`, `street_gang_target()` (skips captured masters:
-  1 leader, 5 crew, 0 none), `street_car_hit()` (moving car hurts/kills crew), `st_buy_x/z`.
+  1 leader, 5 crew, 0 none), `street_car_hit()` (moving car hurts/kills crew), `st_buy_x/z`; MS-28 adds the crew
+  state machine (`gang_state`/`gang_alert`/`gang_shot`/`gang_wep`/`gang_die`), the crew gun table `CWPN`/`CWR`/`MWEP`,
+  `death_play()`, `street_gun_event()`/`street_gunshot()`. `world.c`: `Npc.fear` panic on gunshots.
 - `econ.c/.h`: `econ_heat_add()` (host-testable star cap), existing price/FEAR/GEAR numbers.
 - `ds/tests/test_econ.c`: HEAT add/cap check (38 checks ALL OK).
 - `ds/tests/north_replan_probe.py`: 51 checks: recipe checks plus waypoint states (including the skip of a
@@ -107,9 +109,50 @@ blinking blip on the bottom-screen radar. It is the only on-screen objective mar
 
 ## 8. Not yet done (next GTA-frame tasks)
 
-- Crew guns from leaders and crew cars that ram or shoot; drive-by aimed at a crew in a car. Car hits on the
-  crew work (`street_car_hit()`) but are not in the probe yet.
+- Crew cars that ram or shoot; drive-by aimed at a crew in a car. Car hits on the crew work (`street_car_hit()`)
+  but are not in the probe yet. Crew guns on foot are done in MS-28 (section 9).
 - GTA-style side jobs on the radar (a dealer's delivery, a rampage), mission-passed cash banner.
 - FEAR mix on the car radio and diegetic corner boomboxes (MS-22 remainder).
 - Real Memphis map with Four Corners, Riverside, the Pyramid (MS-23), all 8 masters (MS-24), endings (MS-25).
 - Several squad cars at 4-5 stars and cop cars taking crash damage.
+
+## 9. Crew weapons, NPC states and death samples (MS-28)
+
+Research and sources: `docs/plan/NORTH_MEMPHIS_NPC_WEAPONS.md`. GTA: CW and GTA V numbers are used only as shape
+(weapon tiers, ranges, fire rates, accuracy, and pedestrian flee/cower states); no GTA code or files are used.
+
+- **Crew states (`street.c`, `gang_state[N_DIST][N_ENEMY]`):** `ST_GUARD` (walk home at 0.022 m/frame, face the
+  player) -> `ST_CHASE` (dist < 15 m or heard a shot within 22 m, `gang_alert` 420 frames) -> `ST_ATTACK` (dist <
+  11 m; back to CHASE at > 15 m with no alert; CHASE drops back to GUARD when the alert has run out and the
+  player is > 15 m away). A guard whose producer is dead enters `ST_FLEE` for 300 frames (runs straight away at
+  0.05 m/frame, clamped to +-34 m, uses the home spot as the flee target), then `ST_COWER` (crouched, arms over the
+  head, `enemy_pose` mode 2) until his producer is alive again. Muzzle flash box while `gang_shot > 0`.
+- **Crew guns (`MWEP[8]`, `CWPN`):** master 0..7 -> PISTOL, SMG, SHOTGUN, PISTOL, SMG, SHOTGUN, PISTOL, SHOTGUN
+  (the masters' characters in `masters.h`). PISTOL dmg 5 rate 66 acc 42 fall 3/m range 10 m; SMG dmg 3 rate 22 acc 32
+  fall 3/m range 8.5 m; SHOTGUN dmg 9 rate 100 acc 60 fall 5/m range 5.5 m. Leaders +2 dmg, +8 acc. Melee inside
+  1.8 m (9 leader / 7 crew, cooldown 42 + srnd(22)). Gun cooldown = rate + srnd(22) - 2 x HEAT, min 12; hit chance
+  clamped 6..92 %. A crew shot calls `street_gun_event()`: crew within 22 m get `gang_alert = 420`, pedestrians
+  within 14 m panic. `SFX_GUN` is the pistol/SMG report, `SFX_SLAM` the shotgun blast.
+- **Pedestrian panic (`world.c`, `Npc.fear`):** a shot within 14 m sets `fear = 150`; the NPC drops his schedule,
+  runs 8 m away from the shot at 0.062 m/frame with the fast walk cycle, then returns to his schedule. `Npc` is
+  still 44 bytes (`fear` is the third u8 in the `down, hurt, fear` tail), so the probe offset `w_npc0 + 40` holds.
+- **Eight death sounds (`death_sfx.h`):** GRUNT, SCREAM, GURGLE, COUGH, WAIL, YELP, THUD, GASP; pure integer
+  synthesis at 8 kHz, 1 s (8000 samples, 16-bit +-30000), one for each master in `masters.h` order. Crew master
+  `2*d + (i >= 2)` picks `gang_die[d][i]`, so a district's two producers have different crew death sounds. The
+  street converts the sound to 8-bit (`death_play()`, `soundPlaySample` at 8 kHz, volume 112) and sets
+  `last_death_id`; the body keeps its id. `ds/tests/test_death.c` checks all 8 render, are deterministic, are
+  audible and are distinct (mean difference or zero-crossing ratio).
+- **Recording death sounds:** holding R on a body (as before) now records what the body is: a producer body
+  records his last verse (`EC_SAMPLE_VERSE`); a guard body records the death sound he made: `EC_SAMPLE_GRUNT +
+  gang_die % 8` (death kinds are 8..15 after the 7 field kinds). `econ_record()` sets bit `kind` in `ec_recorded`
+  (int, saved in street save bytes 0..1, cleared on new game) and the press/narration line reads `SAMPLE: SCREAM x2`.
+- **Samples as song rows (`studio.c`, `nrsigil.js`, `editor_sigil.js`):** `P.snd[row] = 0x80 | kind` (kind 1..15) makes
+  a row play a recorded sample instead of a synth sound. The PAD `SND-`/`SND+` cycle through the 12 synth sounds
+  plus every kind recorded in this save (`ec_recorded`; the VERSE sample always at minimum, death sounds once
+  recorded). `sample_fire()` renders the sample (for death kinds via `dsfx_render`), runs the district tape pass,
+  pitches it like a synth row (pitch + semis, `SY_HZ` = 22050 base, screwed speed, min 500 Hz) and plays it on the
+  row channel; sample rows are not sent to the dirt/echo sends. `after_load()` clamps sample kinds to 1..15.
+  The kit mirrors the 8 death sounds (`NRSigil.death(id)`, `insName/insShort`, `SAMPLE_NAMES`), keeps `0x80|kind`
+  through `sanitize`/`pack`/`unpack`, renders sample rows in `renderWav`, and the editor offers the 8 samples in
+  the row sound menu. Limit: the separate `ds/engine/sigil` ROM (old studio) does not know `0x80` rows and clamps
+  them to the kick; the North Memphis ROM is the one with the studio, recorder and death sounds.

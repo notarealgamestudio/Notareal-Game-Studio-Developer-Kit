@@ -16,11 +16,11 @@ SHOTDIR = sys.argv[2] if len(sys.argv) > 2 else 'ds/artifacts/memphis_sigil/scre
 MODE = sys.argv[3] if len(sys.argv) > 3 else 'full'
 
 # addresses from arm-none-eabi-nm of ds/engine/northmemphis/build/nr_northmemphis.elf (same tree as the ROM)
-SYM = dict(on=0x0219f7a8, pcur=0x0219f7ac, pstep=0x0219f7a0, want=0x02079f48, radio=0x0219f7a4,
-           wcur=0x021fc138, dd=0x021fc134,
-           st_district=0x021876a4, st_px=0x021875e8, st_pz=0x021875e4, st_pyaw=0x02079f20,
-           prompt_exit=0x0207a004, prompt_door=0x0207a008, talk_npc=0x0207a00c, ms_scene=0x021875fc)
-SONGS = 0x02073a10
+SYM = dict(on=0x0219fc68, pcur=0x0219fc6c, pstep=0x0219fc60, want=0x0207a410, radio=0x0219fc64,
+           wcur=0x021fc5f8, dd=0x021fc5f4,
+           st_district=0x02187b68, st_px=0x02187aac, st_pz=0x02187aa8, st_pyaw=0x0207a3e8,
+           prompt_exit=0x0207a4cc, prompt_door=0x0207a4d0, talk_npc=0x0207a4d4, ms_scene=0x02187ac0)
+SONGS = 0x02073ed8
 SIZEOF_SONG = 76
 TRACK_NAMES = ['NORTH MEMPHIS', 'SMOKEY CITY', 'FRAYSER', 'RALEIGH', 'HYDE PARK']
 
@@ -41,7 +41,7 @@ def state(tag):
     nmp = rl(dd) if 0x02000000 <= dd < 0x02400000 else 0
     name = cstr(nmp + 0, 16) if 0x02000000 <= nmp < 0x02400000 else '?'
     tr = track()
-    print(f'{tag}: frame={rl(0x02186ec0)} world_cur={wc} dd={name!r} track={tr} '
+    print(f'{tag}: frame={rl(0x02187380)} world_cur={wc} dd={name!r} track={tr} '
           f'{TRACK_NAMES[tr] if 0 <= tr < 5 else "?"} on={rl(SYM["on"])} want={rl(SYM["want"])} '
           f'st_district={rs(SYM["st_district"])} pos=({rs(SYM["st_px"])/4.0:.1f},{rs(SYM["st_pz"])/4.0:.1f}) '
           f'ms_scene={rl(SYM["ms_scene"])}', flush=True)
@@ -62,7 +62,7 @@ def tap(k, hold=3, gap=20):
     emu.input.keypad_rm_key(keymask(k)); cycle(gap)
 
 ok = True
-GF = 0x02186ec0          # the game's loop frame counter
+GF = 0x02187380          # the game's loop frame counter
 
 def wait_title(limit=900):
     for _ in range(limit):

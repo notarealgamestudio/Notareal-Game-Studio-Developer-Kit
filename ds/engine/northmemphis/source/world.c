@@ -2066,6 +2066,28 @@ static void world_skyline(float camx, float camz, float yawdeg)
         float hw = 2.2f + ((k * 5) % 3) * 0.9f;
         float h = 4.5f + ((k * 7) % 5) * 1.4f + ((k & 1) ? 0.0f : 2.2f);
         int sh = k & 3;
+        if (k == 13) {                                      /* the Memphis Pyramid: the landmark of the sigil lore, with a lit cap */
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(59));
+            BEGIN(GL_TRIANGLES);
+            glColor3b(16 + sh * 2, 12 + sh, 32);
+            V(cx - tx * 6.6f, -5.2f, cz - tz * 6.6f); V(cx + tx * 6.6f, -5.2f, cz + tz * 6.6f); V(cx, 12.8f, cz);
+            END();
+            glPolyFmt(POLY_ALPHA(30) | POLY_CULL_NONE | POLY_ID(59));
+            BEGIN(GL_TRIANGLES);
+            glColor3b(255, 198, 104);
+            V(cx - tx * 1.15f, 9.2f, cz - tz * 1.15f); V(cx + tx * 1.15f, 9.2f, cz + tz * 1.15f); V(cx, 12.8f, cz);
+            END();
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(59));
+            BEGIN(GL_QUADS);
+            glColor3b(255, 214, 128);
+            V(cx - tx * 2.0f, -1.6f, cz - tz * 2.0f); V(cx + tx * 2.0f, -1.6f, cz + tz * 2.0f);
+            V(cx + tx * 1.4f, -0.5f, cz + tz * 1.4f); V(cx - tx * 1.4f, -0.5f, cz - tz * 1.4f);
+            glColor3b(180, 200, 255);
+            V(cx - tx * 0.45f, 4.6f, cz - tz * 0.45f); V(cx + tx * 0.45f, 4.6f, cz + tz * 0.45f);
+            V(cx + tx * 0.30f, 5.6f, cz + tz * 0.30f); V(cx - tx * 0.30f, 5.6f, cz - tz * 0.30f);
+            END();
+            continue;
+        }
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(59));
         BEGIN(GL_QUADS);
         glColor3b(10 + sh * 3, 8 + sh * 2, 24 + sh * 5);

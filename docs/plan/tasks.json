@@ -5118,6 +5118,25 @@
       "depends": [
         "WP-7.212"
       ]
+    },
+    {
+      "id": "MS-15b",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis gets the Memphis Rap Sigils video content - tape facts and key tracks, two-page LORE (legend recipe vs truth quotes), Pyramid skyline landmark",
+      "start_from": [
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/world.c"
+      ],
+      "deliverable": "Satchel TAPES entries carry the video's real facts for all eight tapes plus a TRACK line; LORE tab has page 1 THE LEGEND (2017 4chan chart, sigil recipe, Four Corners, Pyramid, also-named tapes) and page 2 THE TRUTH (horrorcore as fear made music, Lil Grimm, 4chan, A.V. Club); satchel input reads held-word edges so quick taps are not lost; Memphis Pyramid on the skyline; crimson ending card reverted.",
+      "done_when": "screens show the new tape detail, both LORE pages and the pyramid; north_ms12_probe.py passes (17/17); docs/tasks/knowledge updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-15"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Owner pasted the full transcript of The Phenomenon of the Memphis Rap Sigils (Jack the Artisan) after saying the MS-15 crimson ending card was irrelevant (it copied only the video cover). street.c: TapeDef has track and truth with the video facts (Maniac 1994 HELLRAISER plastic throne cover; Lil Ramsey 1994 LOSING MY MIND, Tommy Wright III, fan cover, R.I.P. 2020; Psycho 1995 THE SMELL OF THE SMOKE, grave and train covers; Ten Wanted Men 1995 JUNKIE JUNK, names Four Corners; Children of the Corn 1995 DEEP INTO THE WOODS, scariest, Lil Grimm; H.O.H. 1995 LIVIN IN A CASKET, best produced G-funk meets trap; Mr. Tinimaine 1995 VOICES IN MY HEAD, pyramid and leprechaun cover, blank first tapes; N.O.D. 1996 NIGGAZ OF DESTRUCTION, six tracks, piano and pitched voices), detail box fits 5 lines at lh 9, satchel_lore has two pages on st_sel (legend page and truth page), tab reads LORE n/2, satchel_input(kd, kh) uses a held-word edge like cast.c so quick taps register. world.c: skyline sector 13 is the Memphis Pyramid with a gold cap and arena windows. street_story_draw reverted to the purple card. Seen in headless DeSmuME (ROM md5 a020d5fae02a1f252f295dae9dedf0fa): ms15b_world.png, ms15b_t0.png, ms15b_t1.png, ms15b_rr.png, ms15b_rd.png; north_ms12_probe.py MS-12 OK (17/17). NOT VERIFIED: sound by ear, hardware/DraStic, full playthrough, pyramid from other views."
     }
   ]
 }

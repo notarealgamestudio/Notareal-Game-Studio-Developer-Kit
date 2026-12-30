@@ -59,32 +59,41 @@ int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
 static int shoot_cd, regen_t, regen_acc;
 
-typedef struct { const char *name, *shortn, *legend, *truth, *where; } TapeDef;
+/* the eight tapes of the 2017 4chan sigil legend; track names and real facts follow Jack the Artisan's video essay */
+typedef struct { const char *name, *shortn, *legend, *track, *truth, *where; } TapeDef;
 static const TapeDef TAPES[N_TAPES] = {
     { "MANIAC - WORLD OF A PSYCHO 94", "WORLD OF A PSYCHO",
-      "LEGEND: A SCREAM REPEATS ON THE LAST TRACK, ONE NOBODY RECORDED.",
-      "TRUTH: A CHEAP 4-TRACK PUSHED INTO THE RED. NOTHING ELSE.", "SMOKEY CITY" },
-    { "LIL RAMSEY - GOIN UNDACOVA 94", "GOIN UNDACOVA",
-      "LEGEND: RUN IT BACKWARDS AND IT SPEAKS A NAME THAT VANISHED.",
-      "TRUTH: TAPE WOBBLE AND A STORY THAT GREW EVERY TIME IT WAS DUBBED.", "SMOKEY CITY" },
+      "LEGEND: A SCREAM REPEATS ON THE LAST TRACK.",
+      "HELLRAISER",
+      "TRUTH: 1994. DRONING BEAT OVER MURDER RAPS. COVER: PLASTIC THRONE.", "SMOKEY CITY" },
+    { "LIL RAMSEY - GOIN UNDERCOVER 94", "GOIN UNDERCOVER",
+      "LEGEND: PLAY IT BACKWARDS AND IT SPEAKS A NAME.",
+      "LOSING MY MIND",
+      "TRUTH: 1994. TOMMY WRIGHT III PROD. FAN COVER. R.I.P. LIL RAMSEY.", "SMOKEY CITY" },
     { "PSYCHO - THE RETURN OF PSYCHO 95", "THE RETURN OF PSYCHO",
-      "LEGEND: THE HORROR SAMPLE LOOPS AND THE ROOM TURNS COLD.",
-      "TRUTH: A BORROWED VHS AND A FOUR-TRACK BOUNCE AT 3 A.M.", "FRAYSER" },
+      "LEGEND: THE SAMPLE LOOPS AND THE ROOM TURNS COLD.",
+      "THE SMELL OF THE SMOKE",
+      "TRUTH: 1995. FRONT: RISING FROM A GRAVE. BACK: A TRAIN AT NIGHT.", "FRAYSER" },
     { "TEN WANTED MEN - WANTED D.O.A. 95", "WANTED DEAD OR ALIVE",
-      "LEGEND: TEN VOICES ON ONE TAPE. ONE OF THEM WAS ALREADY DEAD.",
-      "TRUTH: TEN RAPPERS, ONE MICROPHONE AND TOO MUCH REVERB.", "FRAYSER" },
+      "LEGEND: TEN VOICES. ONE WAS ALREADY DEAD.",
+      "JUNKIE JUNK",
+      "TRUTH: 1995, TOMMY WRIGHT III. NAMES FOUR CORNERS IN WHITEHAVEN.", "FRAYSER" },
     { "CHILDREN OF CORN - THE SINGLE 95", "THE SINGLE",
-      "LEGEND: A BOY FROM RALEIGH CUT THIS THE WEEK HE DIED. HIS MOTHER WAITS AT THE BUS STOP FOR IT.",
-      "TRUTH: KIDS MAKING SCARY MUSIC BECAUSE THE STREETS WERE SCARIER. GRACE'S SON IS ON THE MIC.", "RALEIGH" },
+      "LEGEND: A RALEIGH BOY CUT THIS THE WEEK HE DIED.",
+      "DEEP INTO THE WOODS",
+      "TRUTH: 1995. THE SCARIEST: DRONE, SCREAMS, BAD MIX. LIL GRIMM CUT IT.", "RALEIGH" },
     { "H.O.H. - LIVIN IN A CASKET 95", "LIVIN IN A CASKET",
-      "LEGEND: FOUND IN AN OPEN CASKET, STILL PLAYING TO AN EMPTY ROOM.",
-      "TRUTH: A TINY PRESSING, A LOT OF IMAGINATION AND A STORY THE BLOCK GREW ITSELF.", "RALEIGH" },
+      "LEGEND: FOUND IN A CASKET, PLAYING TO NOBODY.",
+      "LIVIN IN A CASKET",
+      "TRUTH: 1995. BEST PRODUCED: G-FUNK MEETS TRAP. HARDLY SCARY.", "RALEIGH" },
     { "MR TINIMAINE - 19 TINI 5 95", "19 TINI 5",
-      "LEGEND: IT PLAYS A SONG NOBODY CUT, IN A ROOM NOBODY IS IN.",
-      "TRUTH: A TR-808, A CRACKED SAMPLER AND ONE LONG NIGHT.", "HYDE PARK" },
+      "LEGEND: PLAYS A SONG NOBODY CUT, IN AN EMPTY ROOM.",
+      "VOICES IN MY HEAD",
+      "TRUTH: 1995. PYRAMID AND LEPRECHAUN COVER. FIRST TAPES WERE BLANK.", "HYDE PARK" },
     { "N.O.D. - NIGGAZ OF DESTRUCTION 96", "NIGGAZ OF DESTRUCTION",
-      "LEGEND: THE HEAVIEST OF THE EIGHT. IT STOPS WHEN SOMEONE WILL DIE.",
-      "TRUTH: LOW END PUSHED UNTIL THE CASSETTE SATURATED. THAT IS ALL.", "HYDE PARK" },
+      "LEGEND: THE HEAVIEST. IT STOPS WHEN SOMEONE WILL DIE.",
+      "NIGGAZ OF DESTRUCTION",
+      "TRUTH: 1996, TOMMY WRIGHT III. SIX TRACKS. PIANO AND PITCHED VOICES.", "HYDE PARK" },
 };
 
 typedef struct { const char *name, *kind, *effect, *desc, *where; } RelicDef;
@@ -729,9 +738,7 @@ void street_story_draw(u16 *fb)
     int n = story_pages(ms_scene); if (n <= 0) return;
     if (ms_page >= n) ms_page = n - 1; if (ms_page < 0) ms_page = 0;
     const StoryScene *sc = story_scene(ms_scene, ms_scene_ch);
-    int red = (ms_scene == STY_ENDING || ms_scene == STY_CHOICE);   /* the sigil ending is crimson VHS like the tape covers */
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, red ? RGB15(3 + y / 64, 0, 1 + y / 96) : RGB15(2 + y / 64, 1 + y / 110, 4 + y / 36));
-    if (red) for (int y = 0; y < 192; y += 3) fill_rect(fb, 0, y, 256, y + 1, RGB15(6, 0, 1));
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 110, 4 + y / 36));
     fill_rect(fb, 0, 0, 256, 39, RGB15(9, 3, 12));
     fill_rect(fb, 0, 39, 256, 41, RGB15(29, 23, 7));
     draw_text_fit(fb, font_big_bin, 128, 5, sc->title, RGB15(31, 26, 8), 244);
@@ -859,17 +866,25 @@ static void pickups(float px, float pz, int d, int on_foot)
     if (got) game_save();
 }
 
-static void satchel_input(u32 kd)
+static void satchel_input(u32 kd, u32 kh)
 {
-    if (kd & (KEY_X | KEY_B | KEY_SELECT | KEY_START)) { st_satchel = 0; sfx(SFX_UI); return; }
-    if (kd & KEY_LEFT) { st_tab = (st_tab + 2) % 3; st_sel = 0; sfx(SFX_UI); }
-    if (kd & KEY_RIGHT) { st_tab = (st_tab + 1) % 3; st_sel = 0; sfx(SFX_UI); }
-    int n = st_tab == 0 ? N_TAPES : st_tab == 1 ? N_RELICS : 0;
+    /* a quick tap can fall between two reads of the key word, so the held word counts as well as the down edge */
+    static u32 hold_prev = 0;
+    u32 now = (kd | kh) & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN | KEY_A);
+    u32 pr = now & ~hold_prev; hold_prev = now;
+    if (kd & (KEY_X | KEY_B | KEY_SELECT | KEY_START)) { st_satchel = 0; hold_prev = 0; sfx(SFX_UI); return; }
+    if (pr & KEY_LEFT) { st_tab = (st_tab + 2) % 3; st_sel = 0; sfx(SFX_UI); }
+    if (pr & KEY_RIGHT) { st_tab = (st_tab + 1) % 3; st_sel = 0; sfx(SFX_UI); }
+    if (st_tab == 2) {                                  /* LORE has two pages: the legend and the truth */
+        if (pr & (KEY_UP | KEY_DOWN)) { st_sel = (st_sel + 1) % 2; sfx(SFX_UI); }
+        return;
+    }
+    int n = st_tab == 0 ? N_TAPES : N_RELICS;
     if (!n) return;
     if (st_sel >= n) st_sel = n - 1;
-    if (kd & KEY_UP) { st_sel = (st_sel + n - 1) % n; sfx(SFX_UI); }
-    if (kd & KEY_DOWN) { st_sel = (st_sel + 1) % n; sfx(SFX_UI); }
-    if (st_tab == 1 && (kd & KEY_A)) {
+    if (pr & KEY_UP) { st_sel = (st_sel + n - 1) % n; sfx(SFX_UI); }
+    if (pr & KEY_DOWN) { st_sel = (st_sel + 1) % n; sfx(SFX_UI); }
+    if (st_tab == 1 && (pr & KEY_A)) {
         int old = st_equip;
         if (!(st_relic_mask & (1 << st_sel))) { life_say("YOU DO NOT HAVE THAT RELIC YET."); sfx(SFX_BELL); return; }
         st_equip = (st_equip == st_sel) ? -1 : st_sel;
@@ -959,7 +974,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz; st_pyaw = *pyaw;
     if (card_t > 0) card_t--;               /* the WASTED / BUSTED card is a banner over the bottom screen, play goes on */
-    if (st_satchel) { satchel_input(kd); return; }
+    if (st_satchel) { satchel_input(kd, kh); return; }
     if (!ms_started) { ms_started = 1; ms_scene = STY_PROLOGUE; ms_scene_ch = 0; ms_page = 0; }   /* the story card opens on the first frame */
     if (can_act && !in_car) {
         if (kd & (KEY_X | KEY_SELECT)) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
@@ -1292,20 +1307,23 @@ static void satchel_tapes(u16 *fb)
         char b[64];
         snprintf(b, sizeof b, "[%c] %d %s", got ? 'X' : ' ', i + 1, TAPES[i].name);
         draw_text_fit(fb, font_ui_bin, 128, y, b, i == st_sel ? RGB15(31, 28, 12) : (got ? RGB15(31, 31, 31) : RGB15(15, 16, 22)), 240);
-        y += 11;
+        y += 10;
     }
-    fill_rect(fb, 6, 132, 250, 175, RGB15(1, 1, 3));
-    fill_rect(fb, 6, 132, 250, 133, RGB15(29, 23, 7));
-    int ty = 135;
+    fill_rect(fb, 6, 124, 250, 175, RGB15(1, 1, 3));
+    fill_rect(fb, 6, 124, 250, 125, RGB15(29, 23, 7));
+    int ty = 127;
     int got = (st_tape_mask & (1 << st_sel)) != 0;
     if (got) {
-        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].legend, RGB15(31, 28, 12), 10, 170);
-        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].truth, RGB15(24, 25, 31), 10, 170);
+        char b[56];
+        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].legend, RGB15(31, 28, 12), 9, 168);
+        snprintf(b, sizeof b, "TRACK: %s", TAPES[st_sel].track);
+        st_wrap(fb, 10, &ty, 236, b, RGB15(20, 31, 24), 9, 168);
+        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].truth, RGB15(24, 25, 31), 9, 168);
     } else {
         char b[80];
         snprintf(b, sizeof b, "NOT FOUND. SEARCH %s.", TAPES[st_sel].where);
-        st_wrap(fb, 10, &ty, 236, b, RGB15(31, 14, 20), 10, 170);
-        st_wrap(fb, 10, &ty, 236, "TAPES ARE THE PINK BLIPS ON THE PHONE MAP.", RGB15(22, 23, 28), 10, 170);
+        st_wrap(fb, 10, &ty, 236, b, RGB15(31, 14, 20), 9, 168);
+        st_wrap(fb, 10, &ty, 236, "TAPES ARE THE PINK BLIPS ON THE PHONE MAP.", RGB15(22, 23, 28), 9, 168);
     }
 }
 
@@ -1340,23 +1358,47 @@ static void satchel_relics(u16 *fb)
 static void satchel_lore(u16 *fb)
 {
     int y = 44;
-    st_wrap(fb, 10, &y, 236,
-            "NORTH MEMPHIS, 1997. THE BLOCK SAYS EIGHT MEMPHIS RAP TAPES ARE SIGILS: MURDER "
-            "VICTIMS' SOULS TRAPPED IN TAPE. A CURSED TAPE SELLS FOR DOUBLE.",
-            RGB15(31, 28, 12), 10, 150);
-    y += 2;
-    st_wrap(fb, 10, &y, 236,
-            "TRUTH: CHEAP 4-TRACKS, WORN CASSETTES AND A TR-808. HORRORCORE IMAGERY WAS REBELLION "
-            "AND A METAPHOR FOR POVERTY AND VIOLENCE. THE CURSE IS A STORY.",
-            RGB15(24, 25, 31), 10, 150);
-    y += 2;
-    st_wrap(fb, 10, &y, 236,
-            "TURF: SMOKE CITY CREW. FRAYSER HOUNDS. RALEIGH SYNDICATE. HYDE PARK KINGS.",
-            RGB15(31, 14, 20), 10, 150);
+    if (st_sel == 0) {
+        st_wrap(fb, 10, &y, 236,
+                "2017 4CHAN CHART: EIGHT 90S MEMPHIS TAPES, SAID TO BE CHARGED BY MURDER.",
+                RGB15(31, 28, 12), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "THE RECIPE: KILL. RECORD. SAMPLE. RAP. PRESS. SELL. THEY LISTEN. IT CHARGES. PROFIT.",
+                RGB15(29, 20, 10), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "FOUR CORNERS: TOMMY WRIGHT'S SPOT. PYRAMID 1991: A CRYSTAL SKULL?",
+                RGB15(31, 14, 20), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "ALSO NAMED: KOOPSTA KNICCA, DEMONS TAKING OVER ME, DJ FELA.",
+                RGB15(22, 23, 28), 9, 150);
+    } else {
+        st_wrap(fb, 10, &y, 236,
+                "NO TAPE WAS HAUNTED. THE SCARE WAS A LOOK AND A SHOCK.",
+                RGB15(31, 28, 12), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "MEMPHIS WAS A MURDER CAPITAL. HORRORCORE MADE FEAR INTO MUSIC.",
+                RGB15(29, 20, 10), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "LIL GRIMM: 'MUSIC FOR THE HOOD, TO HEAL OUR SELVES.'",
+                RGB15(24, 31, 24), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "4CHAN: 'NONE WERE INTO IT. THEY JUST LIKED THE AESTHETIC.'",
+                RGB15(24, 25, 31), 9, 150);
+        y += 2;
+        st_wrap(fb, 10, &y, 236,
+                "A.V. CLUB: WE CALL THE UNFAMILIAR SUPERNATURAL.",
+                RGB15(24, 25, 31), 9, 150);
+    }
     char b[40]; snprintf(b, sizeof b, "TAPE LAB SAMPLES: %d/4", st_samples > 4 ? 4 : st_samples);
-    draw_text(fb, font_ui_bin, 10, 154, b, RGB15(22, 31, 26));
+    draw_text(fb, font_ui_bin, 10, 156, b, RGB15(22, 31, 26));
     snprintf(b, sizeof b, "DICE WINS: %d", st_dice_wins);
-    draw_text(fb, font_ui_bin, 10, 165, b, RGB15(31, 26, 8));
+    draw_text(fb, font_ui_bin, 10, 166, b, RGB15(31, 26, 8));
 }
 
 void street_satchel_draw(u16 *fb)
@@ -1375,6 +1417,7 @@ void street_satchel_draw(u16 *fb)
         int x = 10 + i * 82;
         if (i == 0) snprintf(tb, sizeof tb, "TAPES %d/8", nt);
         else if (i == 1) snprintf(tb, sizeof tb, "RELICS %d/6", nr);
+        else if (st_tab == 2) snprintf(tb, sizeof tb, "LORE %d/2", (st_sel & 1) + 1);
         else snprintf(tb, sizeof tb, "%s", TABS[i]);
         if (i == st_tab) fill_rect(fb, x - 4, 29, x + 72, 41, RGB15(24, 12, 4));
         draw_text(fb, font_ui_bin, x, 31, tb, i == st_tab ? RGB15(31, 31, 31) : RGB15(20, 21, 27));

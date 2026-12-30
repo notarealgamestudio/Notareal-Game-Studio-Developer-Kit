@@ -5397,10 +5397,10 @@
       "depends": [
         "WP-7.173"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-30",
-      "notes": "Claimed 2026-12-30 by freebuff. Owner: deep-dive the three recomp repos and use anything that fits to improve ICW wrestling gameplay. Plan: sustained L guard + timed early guard reversal, priority on-screen coaching, critic reward/report for counters, data-driven timing in the studio engine (WTMG six u16) with editor controls, host-testable shared rules, and a reference provenance note. No reference code or game assets copied."
+      "notes": "Claimed 2026-12-30 by freebuff. Owner: deep-dive the three recomp repos and use anything that fits to improve ICW wrestling gameplay. Plan: sustained L guard + timed early guard reversal, priority on-screen coaching, critic reward/report for counters, data-driven timing in the studio engine (WTMG six u16) with editor controls, host-testable shared rules, and a reference provenance note. No reference code or game assets copied. Done 2026-12-30 (Freebuff): reference findings in docs/research/RECOMP_WRESTLING_PASS_2026-12-30.md (no code/assets copied; behavior ideas only). ds/shared/wrestle_rules.h + test_wrestle_rules.c; both match engines hold L guard and reverse in the first 9 frames (defaults guard 22, rev 9, hit 8), studio engine gets player guard/A lockup counter and CPU lockup counters; full game priority coach hints refreshed every 4 frames, crit_rev +5 per counter max 15 and COUNTERS n in match report; WTMG six u16, kit/editor fields for guard/reversal/hit with clamps; old 3-value WTMG still loads. Built with BlocksDS 2.1.0: engine nr_wrestling.nds 1,489,008 B md5 07fd43cec77849d93bd85056bd9d995a; full game icw.nds 2,272,644 B md5 ac7cc1f658501a2ff51e16b6c39a3fd9 copied to ds/artifacts/icw_wrestling/icw_wrestling.nds; editor bundle, launcher/studio.html and desktop launcher.cjs rebuilt, build stamp 14/0. Tests: rules C 15/0, wrestle_ds 31 PASS, wrestle_table 173/0, wrestling 545/0, docs 86/0, tasks 36/0, knowledge 41/0, fixes 25/0. NRVerify accepts the bare engine template with the usual warnings; full game is not a packed-NRGDATA1 build. NOT RUN: no emulator/handheld available, so guard/reversal play, coach text, critic report and custom WTMG windows were not observed on screen; handheld, DraStic, sound, real-pad feel and editor page in a browser not checked."
     }
   ]
 }

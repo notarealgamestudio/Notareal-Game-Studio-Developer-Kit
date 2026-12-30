@@ -39,7 +39,14 @@ void street_dice(void);                                    /* five a point at th
 int street_cop_stop(void);                                 /* heat 2+: the patrol stops you, $25 fine and the heat is off */
 int street_state_dice_wins(void);
 int street_heat(void);
+/* MS-15: the night look, the GTA cards and the music tie-in */
+int street_car_fire(float px, float pz, float yaw);        /* drive-by: R from the driver's seat aims at the nearest crew */
+int street_overlay(void);                                  /* WASTED / BUSTED card is up: the street is frozen */
+void street_overlay_draw(u16 *fb);                         /* draw that card on the bottom screen */
+int street_spot_pos(int d, float *x, float *z);            /* chapter scene spot in district d, for the candles in world.c */
+extern int st_samples;                                     /* Sigil samples taken from crew leaders for the TAPE LAB */
 extern int st_style;                                       /* player look 0..2 (barber) */
 extern int st_dice_wins;                                   /* dice rolls won, saved in byte 23 of the block */
 extern int ms_end_choice;                                  /* 0 none, 1 the tapes burn, 2 keep them */
+extern int st_busted;                                      /* times the MPD has run your name */
 #endif

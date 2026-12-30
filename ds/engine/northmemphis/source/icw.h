@@ -56,7 +56,10 @@ extern int night_dim;   // 0 = daylight colours, else a 0..256 dim (see world.c)
 static inline void C(int r, int g, int b)
 {
     r = r > 255 ? 255 : r; g = g > 255 ? 255 : g; b = b > 255 ? 255 : b;
-    if (night_dim) { r = r * night_dim >> 8; g = g * (night_dim - 14) >> 8; b = (b * (night_dim + 38)) >> 8; }
+    if (night_dim) {
+        r = (r * night_dim >> 8) + 10; g = (g * (night_dim - 14) >> 8) + 8; b = ((b * (night_dim + 38)) >> 8) + 20;
+        if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+    }
     if (g_rec) REC(0x20, RGB15(r >> 3, g >> 3, b >> 3));
     else glColor3b(r, g, b);
 }
@@ -146,7 +149,8 @@ void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col);
 typedef struct { u8 on[4][16]; u8 note[2][16]; u8 tempo, key, used, pad; } Theme;
 extern Theme caw_theme;
 enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_COIN, SFX_STEP, SFX_TRICK, SFX_LAND, SFX_BAIL,
-       SFX_HIT_LT, SFX_HIT_HV, SFX_HIT_FIN };
+       SFX_HIT_LT, SFX_HIT_HV, SFX_HIT_FIN,
+       SFX_DOG, SFX_TRAIN, SFX_SHOTFAR, SFX_SIREN, SFX_RAIN, SFX_TAPE };   /* street night ambience and the tape stinger */
 void sfx(int kind);
 void crowd_react(int level);   // 0 a murmur, 1 a pop, 2 the whole building
 void sfx_tick(void);

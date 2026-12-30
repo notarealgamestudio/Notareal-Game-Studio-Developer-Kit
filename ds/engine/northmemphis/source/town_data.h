@@ -15,6 +15,7 @@
 // projects. NPC `act`: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning.
 // Included by world.c after the Bldg / Exit / NpcDef types.
 #define NDIST 4
+#include "bo_kblk_bin.h"
 #include "fa_sigil_bin.h"
 #include "fa_crypt_bin.h"
 #include "fa_liquor_bin.h"

@@ -4936,6 +4936,30 @@
       "notes": "Owner: make the cassette tape look like a cassette tape rather than a crude drawing, and add a building that is always open so tapes can be made to test the game. world.c north_title_ui now calls new north_title_cassette (ns_rect forward-declared, new ns_disc) with a 92x57 cassette at y 99..156: beveled rounded shell, write-protect notches, cream label (gold SIDE A / C-90 band, red seam, hand-written NORTH MEMPHIS in two lines), clear window with two brown tape packs, white hubs, spindle holes and six turning teeth, tape line, head trapezoid with recess, exposed tape and capstan holes, four corner screws. New fa_tapelab facade in tools/gen_north_signs.py (TAPE LAB / MAKE A TAPE - OPEN ALL NIGHT, lit reel-deck window, OPEN neon, warm light under the door); B_HW gains building 9 { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, TAPE LAB, K_STUDIO, 0 } beside the corner store; K_STUDIO door opens studio_run with no lock and no story condition; its prompt says TAPE LAB open all night; bname_map LAB; K_STUDIO doors get a gold cross on the phone map; prologue page 2 adds THE TAPE LAB BY THE CORNER STORE IS OPEN ALL NIGHT (viewed, 2/3 fits). Probe symbol addresses refreshed in the four north probes. Seen in headless DeSmuME: title cassette (north_title_cassette.png), TAPE LAB sign and door prompt 9, A opens the studio, B returns to the street, phone map LAB, prologue 2/3; north_frontend_probe.py full -> FRONT END OK, skip -> FRONT END SKIP OK; north_ms12_probe.py -> MS-12 OK. ROM md5 ecd1b2f54c1eb99a5c49ff591cd40cdf copied to ds/artifacts/memphis_sigil/north_memphis.nds and downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds (that copy was stale at MS-10). NOT VERIFIED: sound by ear, real RG DS Plus / DraStic hardware, the TAPE LAB in the other three districts (none there; they have the Crypt Studio only in Smokey City)."
     },
     {
+      "id": "MS-15",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis night look and Memphis phonk style pass - sunset horizon and skyline, sodium streetlight glow, traffic and drive-bys, GTA cards, radio stations and VHS phone, kill samples for the TAPE LAB",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/street.h",
+        "ds/engine/northmemphis/source/icw.h",
+        "ds/engine/northmemphis/source/theme.c",
+        "ds/engine/northmemphis/source/town_data.h",
+        "ds/engine/northmemphis/tools/gen_north_signs.py"
+      ],
+      "deliverable": "North Memphis that reads as 1997 Memphis at dusk: 8-band coral-to-indigo horizon, 28 m camera-space skyline with water towers and lit amber/blue windows, warm sodium lamp bulbs and road pools, gold shop and red studio door spill, flickering ritual candles at the chapter spots, lane dashes, crosswalks, parked cars and kerb props, two looping traffic cars with headlights and tail lights, K-BLK 97.1 billboard (new data/bo_kblk.bin); VHS phone header (district, station, clock, HP bar, five gold wanted stars), gold-framed radar with MPD blip, white-flash district title cards, ON AIR station popups, red WASTED and blue BUSTED banners, car control footer; car radio with L cycling K-BLK 97.1 / SIGIL TAPE 108.9 (the studio track) / off and R drive-by fire; kill samples from crew leaders go to the satchel LORE page as TAPE LAB SAMPLES n/4; six new SFX (dog, train, far shot, siren, rain, tape) for a night sound bed; crimson VHS scanline ending/choice card in the style of the eight-tape sigil video (Jack the Artisan, The Phenomenon of the Memphis Rap Sigils)",
+      "done_when": "the rebuilt ROM shows the night look and the cards in headless DeSmuME screens (viewed), north_ms12_probe.py passes (17/17) and north_frontend_probe.py skip still passes, and docs/tasks/knowledge are updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-14"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Owner: 'impliment all these with a focus on improving the look of the game and the Memphis phonk style', plus the reference video The Phenomenon of the Memphis Rap Sigils (Jack the Artisan, g-jdQAaJ5fA) for the crimson/black VHS tape-cover look and the eight-tape story. Look: night_dim 168 and a purple ambient lift in C() so dark walls keep their shape; horizon bands and skyline are drawn in camera space after gluLookAt (skyline 28 m out, seeded by world angle, 24 sectors, gaps, water towers, windows batched in one BEGIN/END); glow discs use a precomputed 12-point ring; candles and chalk boxes drawn at the chapter spots from street_spot_pos(); traffic_init/traffic_step/traffic_draw with headlight beams; K-BLK billboard texture tBoard from bo_kblk_bin. UI: phone_static VHS header and gold map frame, station_pop_draw, dcard_draw, street_overlay_draw, wanted_star; phone_draw returns early to the full-screen cards so the radar work is skipped while one is up. Gameplay: station/station_switch/station_apply (L in car, popup on get-in and dial change, foot resets to K-BLK, leaving the studio turns SIGIL TAPE on), street_car_fire drive-by on R, wasted()/street_cop_stop() set the WASTED/BUSTED banner without freezing play (the banner is cosmetic so probes and play continue), st_samples from kill_enemy, SFX additions. Seen in headless DeSmuME (ROM md5 3217db87262289297261431d7039e014): ms15_world.png, ms15_card.png, ms15_radio.png, ms15_wasted.png, ms15_busted.png (cards poked via card_kind/card_t), ms15_ending.png; north_ms12_probe.py MS-12 OK; north_frontend_probe.py skip FRONT END SKIP OK; probes re-addressed. NOT VERIFIED: sound by ear (volume 0), real RG DS Plus/DraStic, WASTED/BUSTED from real combat (only poked), drive-by hitting a gang member, traffic collisions, the studio track playing on SIGIL TAPE, fog/tuning on real LCD."
+    },
+    {
       "id": "WP-7.204",
       "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
       "consoles": [

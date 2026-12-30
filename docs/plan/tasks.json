@@ -4917,6 +4917,25 @@
       "notes": "Owner: the intro cutscene should be more intense, a cross between GTA and a horror movie about murder rituals for music. world.c north_intro_play/north_intro_card rewritten with ns_rect/ns_sigil and a sky_now override (north_sky_on/r/g/b): 0-15 tape label in the dark, 16-95 GTA location slam (big gold name, gold rule, sliding caption box, low fast camera, SFX_HIT_HV), 96-175 ritual cut (blood strobing sky, heartbeat bars, eight-tape sigil with nail and cross bar, horror line, VHS glitch, SFX_BELL+SFX_SLAM, creeping low camera), 176-231 wide crane with NOW PLAYING <DISTRICT> - K-BLK 97.1 bug and typed 2-line caption with scanlines, 232-249 SIDE A end card. Same 4x250 frames and skip keys. Seen: north_frontend_probe full OK, skip OK; beat frames viewed for all four districts. NOT VERIFIED: sound by ear, real hardware, DraStic."
     },
     {
+      "id": "MS-14",
+      "phase": 8,
+      "title": "Memphis Sigil: North Memphis cassette art and the always-open TAPE LAB music building",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/town_data.h"
+      ],
+      "deliverable": "The title screen shows a real compact cassette (rounded shell, cream label with gold SIDE A band and hand-written title, clear window with round tape packs and turning hub teeth, head trapezoid with capstan holes and exposed tape, corner screws) and Smokey City has an always-open TAPE LAB building (K_STUDIO, new fa_tapelab facade) that opens the Crypt Studio music workstation from the start so the owner can make tapes to test the game",
+      "done_when": "the rebuilt ROM boots through the new title cassette and the film, walking to the TAPE LAB door and pressing A opens the studio and B returns to the street, the front-end, ms12 and docs checks pass, and docs/tasks/knowledge are updated",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-13"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Owner: make the cassette tape look like a cassette tape rather than a crude drawing, and add a building that is always open so tapes can be made to test the game. world.c north_title_ui now calls new north_title_cassette (ns_rect forward-declared, new ns_disc) with a 92x57 cassette at y 99..156: beveled rounded shell, write-protect notches, cream label (gold SIDE A / C-90 band, red seam, hand-written NORTH MEMPHIS in two lines), clear window with two brown tape packs, white hubs, spindle holes and six turning teeth, tape line, head trapezoid with recess, exposed tape and capstan holes, four corner screws. New fa_tapelab facade in tools/gen_north_signs.py (TAPE LAB / MAKE A TAPE - OPEN ALL NIGHT, lit reel-deck window, OPEN neon, warm light under the door); B_HW gains building 9 { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, TAPE LAB, K_STUDIO, 0 } beside the corner store; K_STUDIO door opens studio_run with no lock and no story condition; its prompt says TAPE LAB open all night; bname_map LAB; K_STUDIO doors get a gold cross on the phone map; prologue page 2 adds THE TAPE LAB BY THE CORNER STORE IS OPEN ALL NIGHT (viewed, 2/3 fits). Probe symbol addresses refreshed in the four north probes. Seen in headless DeSmuME: title cassette (north_title_cassette.png), TAPE LAB sign and door prompt 9, A opens the studio, B returns to the street, phone map LAB, prologue 2/3; north_frontend_probe.py full -> FRONT END OK, skip -> FRONT END SKIP OK; north_ms12_probe.py -> MS-12 OK. ROM md5 ecd1b2f54c1eb99a5c49ff591cd40cdf copied to ds/artifacts/memphis_sigil/north_memphis.nds and downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds (that copy was stale at MS-10). NOT VERIFIED: sound by ear, real RG DS Plus / DraStic hardware, the TAPE LAB in the other three districts (none there; they have the Crypt Studio only in Smokey City)."
+    },
+    {
       "id": "WP-7.204",
       "area": "Battle for Rhodesia: terrain relief, layered horizon, sky dressing and ground scatter in the 3D view",
       "consoles": [

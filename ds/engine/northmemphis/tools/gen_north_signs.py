@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Memphis Sigil: North Memphis - the street's storefronts, drawn for the night.
 
-Seven new facades in the same format as the shipped fa_*.bin files: a 16-entry RGB15 palette
+New facades in the same format as the shipped fa_*.bin files: a 16-entry RGB15 palette
 followed by 128x64 4bpp pixels, low nibble = left pixel. Each file is 4128 bytes.
 
 Mood: Memphis street after dark. Charcoal and black walls, dark purple fascia, muted gold lettering,
@@ -371,8 +371,45 @@ def church():
     return im, pal
 
 
+def tapelab():
+    # the always-open tape lab: black wall, gold fascia, a lit control-room window with a reel deck,
+    # a red neon OPEN sign and warm light under the door - the one music door that never closes
+    pal = {"wall": (14, 13, 17), "seam": (26, 24, 30), "band": (26, 20, 10), "gold": (236, 198, 104),
+           "cream": (220, 208, 182), "frame": (104, 94, 78), "glass": (26, 22, 14), "sheen": (76, 68, 56),
+           "glow": (244, 206, 116), "red": (224, 40, 38), "red2": (120, 22, 24), "door": (14, 12, 16),
+           "silver": (186, 180, 168), "reel": (150, 140, 128), "case": (58, 44, 34), "rule": (156, 120, 50)}
+    im = Image.new("RGB", (W, H), pal["wall"])
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    wall(d, pal["wall"], pal["seam"], rows=(22, 30, 38, 46, 54))
+    sign_band(d, "TAPE LAB", "MAKE A TAPE - OPEN ALL NIGHT", 0, 21, pal["band"], pal["gold"], pal["cream"], pal["rule"])
+    # the lit control room window: a tape deck with two big reels and a red REC lamp
+    pane(d, 4, 26, 66, 56, pal["frame"], pal["glass"], cols=1, rows=1, sheen=pal["sheen"])
+    d.rectangle([9, 42, 61, 54], fill=pal["case"])
+    d.rectangle([9, 42, 61, 43], fill=pal["gold"])
+    for cx in (22, 48):
+        d.ellipse([cx - 9, 49 - 9, cx + 9, 49 + 9], fill=pal["reel"])
+        d.ellipse([cx - 4, 49 - 4, cx + 4, 49 + 4], fill=pal["glass"])
+        d.point((cx, 49), fill=pal["reel"])
+    d.rectangle([31, 45, 39, 47], fill=pal["gold"])
+    d.point((12, 45), fill=pal["red"])
+    # the neon OPEN sign in the glass
+    d.rectangle([41, 27, 65, 37], fill=pal["door"])
+    text(d, "OPEN", 28, 10, pal["glow"], 22, 42)
+    # the door, with warm light spilling under it
+    door(d, 82, 28, 112, 60, pal["frame"], pal["door"], pal["glass"], handle=pal["silver"])
+    d.rectangle([85, 30, 109, 42], fill=pal["glass"])
+    d.line([86, 36, 108, 36], fill=pal["frame"])
+    d.rectangle([86, 61, 108, 63], fill=pal["glow"])
+    d.rectangle([116, 28, 125, 37], fill=pal["red2"])
+    d.rectangle([117, 29, 124, 36], fill=pal["red"])
+    d.rectangle([0, 58, W - 1, 63], fill=pal["band"])
+    d.rectangle([0, 58, W - 1, 59], fill=pal["rule"])
+    return im, pal
+
+
 SHOPS = [("fa_sigil", sigil), ("fa_crypt", crypt), ("fa_liquor", liquor), ("fa_tapes", tapes),
-         ("fa_barber", barber), ("fa_bbq", bbq), ("fa_church", church)]
+         ("fa_barber", barber), ("fa_bbq", bbq), ("fa_church", church), ("fa_tapelab", tapelab)]
 
 
 def rgb15(c):

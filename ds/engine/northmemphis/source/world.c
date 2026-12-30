@@ -150,6 +150,7 @@ static const char *bname_map(const Bldg *b)      // the phone map has room for a
     if (!strcmp(b->name, "HOUSE 9")) return "HOUSE";
     if (!strcmp(b->name, "THE WEST END LAUNDRY")) return "LAUNDRY";
     if (!strcmp(b->name, "CHICKEN COOP")) return "COOP";
+    if (!strcmp(b->name, "TAPE LAB")) return "LAB";
     return bname(b);
 }
 static const void *btex_for(const Bldg *b) { return b->tex; }
@@ -648,6 +649,7 @@ static void phone_static(void)
         if (y0 < 24) y0 = 24;
         fill_rect(fb, x0, y0, x1 - 1, y1, CC_RGB(b->r * 2 / 3, b->g * 2 / 3, b->b * 2 / 3));
         float dx, dz; door_pos(b, &dx, &dz); fill_rect(fb, MX(dx) - 2, MY(dz) - 2, MX(dx) + 2, MY(dz) + 2, RGB15(31, 28, 8));
+        if (b->kind == K_STUDIO) fill_rect(fb, MX(dx) - 4, MY(dz), MX(dx) + 4, MY(dz) + 1, RGB15(31, 28, 8));   /* the open music doors stand out on the map */
         const char *nm = bname_map(b); char sh[10];
         if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { int k = (x1 - x0) / 7; if (k > 9) k = 9; strncpy(sh, nm, k); sh[k] = 0; nm = sh; }
         draw_text_c(fb, font_ui_bin, (x0 + x1) / 2, (y0 + y1) / 2 - 6, nm, RGB15(31, 31, 31));
@@ -1614,7 +1616,9 @@ static void phone_draw(float px, float pz, float pyaw)
         } else if (bd->kind == K_LOCKED) {
             dtxt = "Nailed shut. Something behind the boards is breathing.";
         } else if (bd->kind == K_STUDIO) {
-            dtxt = "The Crypt Studio. Red light under the door. Somebody left the 808 running.";
+            dtxt = !strcmp(bd->name, "TAPE LAB")
+                ? "The TAPE LAB. Open all night: the 808 is warm and the tape deck is free. Make a tape."
+                : "The Crypt Studio. Red light under the door. Somebody left the 808 running.";
         } else {
             /* GTA V keeps people where their day says they should be, and so does this town: the door tells you
              * who is on a shift in there right now, which is how the routines read without a map of blips. */
@@ -2544,6 +2548,76 @@ void world_run(u16 *subfb, int player)
 // then the block. The title screen runs a slow camera over the Smokey City crossroads with the title track
 // (PH_SONGS[0]) and a cassette spinner on the bottom screen; A, START or a tap starts the film. The film is
 // four shots (one per district, each with its own track) with caption cards, and A/START/B/touch skips it.
+static void ns_rect(u16 *fb, int x0, int y0, int x1, int y1, int r, int g, int b);
+static void ns_disc(u16 *fb, int cx, int cy, int r, int rr, int gg, int bb);
+
+/* the title tape: a real compact cassette, not a box - rounded shell with bevels, cream label with a gold
+ * SIDE A band and hand-written title, clear window with two round reels and brown tape packs, hub teeth
+ * that turn with the track, the head trapezoid with capstan holes and exposed tape, and corner screws. */
+static void north_title_cassette(u16 *fb, int t)
+{
+    const int x0 = 82, y0 = 99, x1 = 174, y1 = 156, cx = 128, cy = 141;
+    /* shadow and rounded shell */
+    ns_rect(fb, x0 + 3, y0 + 3, x1 + 3, y1 + 3, 1, 0, 2);
+    ns_rect(fb, x0 + 3, y0, x1 - 3, y1, 5, 5, 7);
+    ns_rect(fb, x0, y0 + 3, x1, y1 - 3, 5, 5, 7);
+    ns_rect(fb, x0 + 3, y0, x1 - 3, y0 + 2, 18, 18, 22);          /* lit top edge */
+    ns_rect(fb, x0, y0 + 3, x0 + 2, y1 - 3, 11, 11, 14);          /* lit left edge */
+    ns_rect(fb, x1 - 2, y0 + 3, x1, y1 - 3, 2, 2, 3);             /* dark right edge */
+    ns_rect(fb, x0 + 3, y1 - 1, x1 - 3, y1, 1, 1, 2);             /* dark bottom edge */
+    ns_rect(fb, x0 + 9, y0 + 1, x0 + 14, y0 + 2, 2, 2, 3);        /* write-protect notches */
+    ns_rect(fb, x1 - 14, y0 + 1, x1 - 9, y0 + 2, 2, 2, 3);
+    /* cream label: gold SIDE A band with the red seam, two hand-written lines */
+    ns_rect(fb, x0 + 6, 102, x1 - 6, 131, 30, 27, 22);
+    ns_rect(fb, x0 + 6, 102, x1 - 6, 111, 29, 23, 7);
+    ns_rect(fb, x0 + 6, 111, x1 - 6, 112, 13, 3, 4);
+    ns_rect(fb, x0 + 6, 129, x1 - 6, 131, 15, 13, 11);
+    draw_text(fb, font_ui_bin, x0 + 9, 102, "SIDE A", RGB15(5, 3, 2));
+    draw_text(fb, font_ui_bin, x1 - 36, 102, "C-90", RGB15(5, 3, 2));
+    draw_text_c(fb, font_ui_bin, cx, 112, "NORTH", RGB15(12, 8, 8));
+    draw_text_c(fb, font_ui_bin, cx, 120, "MEMPHIS", RGB15(12, 8, 8));
+    /* clear window: frame, glass, two tape packs and hubs with turning teeth */
+    ns_rect(fb, cx - 35, 132, cx + 35, 151, 13, 13, 16);
+    ns_rect(fb, cx - 33, 134, cx + 33, 149, 2, 2, 3);
+    ns_rect(fb, cx - 28, 135, cx - 18, 136, 16, 16, 20);          /* glint on the clear plastic */
+    ns_rect(fb, cx + 14, 147, cx + 27, 148, 12, 12, 15);
+    for (int r = 0; r < 2; r++) {
+        int rx = r ? cx + 18 : cx - 18;
+        float a = (float)t * (r ? 0.075f : 0.060f);
+        ns_disc(fb, rx, cy, 7, 20, 10, 6);                         /* the wound tape pack */
+        ns_disc(fb, rx, cy, 5, 27, 15, 9);                         /* brighter inner coil */
+        ns_disc(fb, rx, cy, 4, 29, 28, 26);                       /* the hub */
+        ns_disc(fb, rx, cy, 2, 4, 4, 6);                          /* the spindle hole */
+        for (int k = 0; k < 6; k++) {                             /* six hub teeth, turning */
+            float an = a + (float)k * 1.0472f;
+            int tx = rx + (int)(cosf(an) * 3.0f), ty = cy + (int)(sinf(an) * 3.0f);
+            ns_rect(fb, tx, ty, tx + 1, ty + 1, 10, 10, 12);
+        }
+    }
+    ns_rect(fb, cx - 18, cy + 6, cx + 18, cy + 7, 18, 9, 5);      /* tape running between the reels */
+    /* the head trapezoid at the bottom: recessed opening, exposed tape and the two capstan holes */
+    for (int y = 151; y < 155; y++) {
+        int hw = 14 + (y - 151) * 3;
+        ns_rect(fb, cx - hw, y, cx + hw, y + 1, y == 151 ? 17 : 10, y == 151 ? 17 : 10, y == 151 ? 21 : 13);
+    }
+    for (int y = 152; y < 155; y++) {
+        int hw = 8 + (y - 152) * 2;
+        ns_rect(fb, cx - hw, y, cx + hw, y + 1, 2, 2, 4);
+    }
+    ns_rect(fb, cx - 10, 153, cx + 10, 154, 16, 8, 5);            /* the tape itself, exposed at the head */
+    for (int s = -1; s <= 1; s += 2) {
+        int hx = cx + s * 15;
+        ns_rect(fb, hx - 1, 152, hx + 1, 155, 22, 22, 26);
+        ns_rect(fb, hx, 153, hx + 1, 154, 2, 2, 4);
+    }
+    /* the shell screws in the corners */
+    const int sx[4] = { x0 + 3, x1 - 6, x0 + 3, x1 - 6 }, sy[4] = { 100, 100, 150, 150 };
+    for (int i = 0; i < 4; i++) {
+        ns_rect(fb, sx[i], sy[i], sx[i] + 3, sy[i] + 3, 20, 20, 24);
+        ns_rect(fb, sx[i] + 1, sy[i] + 1, sx[i] + 2, sy[i] + 2, 6, 6, 8);
+    }
+}
+
 static void north_title_ui(u16 *fb, int t)
 {
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 128, 5 + y / 28));
@@ -2552,29 +2626,11 @@ static void north_title_ui(u16 *fb, int t)
     fill_rect(fb, 0, 73, 256, 74, RGB15(31, 24, 8));
     draw_text_c(fb, font_big_bin, 128, 24, "MEMPHIS", RGB15(31, 26, 10));
     draw_text_c(fb, font_big_bin, 128, 47, "SIGIL", RGB15(30, 4, 6));
-    draw_text_c(fb, font_ui_bin, 128, 80, "NORTH MEMPHIS", RGB15(30, 30, 30));
-    draw_text_c(fb, font_ui_bin, 128, 93, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
-    /* a cassette with two turning reels */
-    fill_rect(fb, 74, 106, 182, 150, RGB15(16, 14, 18));
-    fill_rect(fb, 74, 106, 182, 108, RGB15(31, 24, 8));
-    fill_rect(fb, 74, 148, 182, 150, RGB15(31, 24, 8));
-    fill_rect(fb, 74, 106, 76, 150, RGB15(31, 24, 8));
-    fill_rect(fb, 180, 106, 182, 150, RGB15(31, 24, 8));
-    fill_rect(fb, 88, 113, 168, 128, RGB15(196, 176, 132));
-    draw_text(fb, font_ui_bin, 92, 115, "SIDE A", RGB15(48, 22, 16));
-    for (int r = 0; r < 2; r++) {
-        int cx = r ? 146 : 110, cy = 136;
-        fill_rect(fb, cx - 8, cy - 8, cx + 8, cy + 8, RGB15(30, 28, 32));
-        fill_rect(fb, cx - 5, cy - 5, cx + 5, cy + 5, RGB15(230, 224, 210));
-        float a = (float)t * (r ? -4.0f : 4.0f);
-        for (int k = 0; k < 3; k++) {
-            float an = (a + k * 120.0f) * 0.01745f;
-            int px2 = cx + (int)(cosf(an) * 4.0f), py2 = cy + (int)(sinf(an) * 4.0f);
-            fill_rect(fb, px2, py2, px2 + 2, py2 + 2, RGB15(24, 22, 26));
-        }
-    }
-    if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 158, "PRESS START OR A", RGB15(31, 26, 8));
-    draw_text_c(fb, font_ui_bin, 128, 176, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
+    draw_text_c(fb, font_ui_bin, 128, 78, "NORTH MEMPHIS", RGB15(30, 30, 30));
+    draw_text_c(fb, font_ui_bin, 128, 88, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
+    north_title_cassette(fb, t);
+    if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 160, "PRESS START OR A", RGB15(31, 26, 8));
+    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
 }
 
 /* ---- the opening film, bottom screen: a GTA-style location slam cut against a horror ritual ----
@@ -2606,6 +2662,16 @@ static void ns_rect(u16 *fb, int x0, int y0, int x1, int y1, int r, int g, int b
     if (g < 0) g = 0; else if (g > 31) g = 31;
     if (b < 0) b = 0; else if (b > 31) b = 31;
     fill_rect(fb, x0, y0, x1, y1, RGB15(r, g, b));
+}
+
+/* a filled disc on the bottom screen: the cassette reels and hub holes are round, not square */
+static void ns_disc(u16 *fb, int cx, int cy, int r, int rr, int gg, int bb)
+{
+    for (int dy = -r; dy <= r; dy++) {
+        int hw = 0;
+        while ((hw + 1) * (hw + 1) + dy * dy <= r * r) hw++;
+        ns_rect(fb, cx - hw, cy + dy, cx + hw + 1, cy + dy + 1, rr, gg, bb);
+    }
 }
 
 /* the eight-tape sigil: eight tape marks on a ring, a nail and cross bar through the centre */

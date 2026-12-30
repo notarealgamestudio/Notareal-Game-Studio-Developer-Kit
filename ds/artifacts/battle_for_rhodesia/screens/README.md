@@ -174,3 +174,13 @@ All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlock
 - 119_rhodesia_wp7214_intro_airstrike_dusk.png: intro reel 1 later: fireballs and rising smoke on the camp under the warm dusk sky with the air-strike caption and progress bar.
 - 117_rhodesia_wp7214_play_console.png: play HUD on mission 1: gold sun glow on the horizon under a violet-pink sky, dark hills, acacia silhouettes, warm red-earth track; lower screen is the olive field console with FIRE/KNIFE/AIM/RELOAD metal keys and rivets, weapon plates, HP/AMMO gauges with tick marks, compass strip, bezel radar with degree ticks and gold north marker, state row CLEAR, airstrike bar and KILLS/SCR.
 - 118_rhodesia_wp7214_pause_console.png: pause card (RESUME / CONTROLS / RESTART MISSION / MISSION SELECT, key hints including SEL: CROUCH) on the olive console background.
+
+## Added with WP-7.215 (terrain and light follow each mission's sky)
+
+All from headless DeSmuME (256x384). Screens 120 comes from the shipping ROM (mission 1). Screens 121-124 come from a temporary test build with every mission unlocked (the shipping ROM unlocks only mission 1 on a fresh profile); the engine code is the same, only the unlock start value differs.
+
+- 120_rhodesia_wp7215_play_warm.png: OP NEUTRON play view (warm sky): unchanged golden-hour terrain, gold sun glow, warm earth and acacias.
+- 121_rhodesia_wp7215_play_daysky.png: OP SHOVEL play view (blue sky): neutral sun ring, blue-grey far range, green grass and cooler ground under the blue sky.
+- 122_rhodesia_wp7215_play_night.png: OP DICE play view (dim night sky): darker, cold land under the dark blue sky, green-lit foliage.
+- 123_rhodesia_wp7215_intro_daysky.png: OP SHOVEL intro reel 2: blue sky, green river banks and cool blue-grey hills behind the storming troopers.
+- 124_rhodesia_wp7215_intro_night.png: OP DICE intro reel 4 (MOVE OUT): night sky with pale moon, dark green ground and green trees.

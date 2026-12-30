@@ -1,3 +1,13 @@
+## 2026-12-30 - Freebuff - WP-7.215: terrain, foliage and light follow each mission's sky
+
+Owner: "Okay, we'll implement all of those things, and let's turn this into a real game". The screenshot of the previous turn showed a composer draft: "Make the terrain colours follow each mission's sky, the way the clouds and sun already do, so the blue-sky missions don't get dusk-brown ground ..." The list was cut off by the screenshot, so this work package does the one item that can be read; the owner was asked to paste the rest of the list.
+
+- **Engine (`ds/engine/world3d/source/main.c`, engine-only):** `rhod_twarm()` (sky r - b >= 5) and `rc_sky(warm, cool)`: returns the WP-7.214 warm colour, or a cool colour scaled by sky brightness (r+g+b, clamped 24..58) so dim night skies darken the land. Applied to the g_pal ground tiles (now g_pal_w / g_pal_c), far plain, ridge hills, far mountains, grass tufts, seed heads, shrubs, stones, live acacia/bush cut-out tint and lights_on (neutral sun 27,28,25 and bluer fill 7,8,11 on cool skies; lights_on moved below the state enum so it can read mode and call rhod_twarm). Warm skies (mission 1) are unchanged.
+- **Bookkeeping:** tasks.json WP-7.215 -> done, TASKBOARD regenerated; knowledge entry `ds-rhodesia-terrain-follows-sky`; README, SOURCE, screens/README; screens 120-124; zip refreshed.
+- **Checks:** engine rebuilt (BlocksDS, no new warnings); ROM 1,587,824 B, md5 `38a8def639a43b2e399206477a564b9a`, data block 965,760 B, NRVerify ok; tests pass.
+- **Seen in headless DeSmuME:** shipping ROM mission 1 play view matches WP-7.214 (screen 120). Temporary test build with every mission unlocked (copy of the engine in /tmp, unlock start value 1 -> 15, not committed): OP SHOVEL (blue sky) play view and intro with cool green ground, blue-grey far range and a neutral sun (121, 123); OP DICE (night sky) intro and play view with a dimmed cold land under the dark blue sky (122, 124).
+- **NOT VERIFIED:** sound by ear (headless DeSmuME is silent); real RG DS Plus / DraStic hardware; the other 11 missions rendered; night-mission play visibility; whether the cool tint is right on the pre-rendered earth tiles in every mission.
+
 ## 2026-12-30 - Freebuff - WP-7.214: war art pass from the Call of Duty: World at War DS reference (olive field console, golden-hour atmosphere)
 
 Owner: "maybe this link can help you better develop this game to make it look more like a real warfare game https://github.com/ElJaviLuki/COD_WAW_DS"

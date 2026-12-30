@@ -191,13 +191,6 @@ static void RDifAmb(u16 dif, u16 amb) { if (g_rec) REC(0x30, 0x80008000u | dif |
 static void RB(int id) { glBindTexture(0, id); if (g_rec) { REC(0x2A, glGetTexParameter()); int pal = 0; if (id && glGetColorTableParameterEXT(0, GL_COLOR_TABLE_FORMAT_EXT, &pal) && pal >= 0) REC(0x2B, pal); } }
 static void RBegin(int t) { if (g_rec) REC(0x40, t); else glBegin(t); }
 static void REnd(void) { if (g_rec) RW(0x41); else glEnd(); }
-static void lights_on(void)
-{
-    glLight(0, RGB15(31, 25, 17), floattov10(-0.45f), floattov10(-0.72f), floattov10(-0.52f));     // low warm sun
-    glLight(1, RGB15(6, 6, 10), floattov10(0.62f), floattov10(-0.18f), floattov10(0.76f));          // cool sky fill
-    glMaterialf(GL_SPECULAR, RGB15(4, 4, 3));
-    glMaterialf(GL_EMISSION, RGB15(0, 0, 1));
-}
 static void mat_col(u16 c)
 {
     int r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
@@ -249,6 +242,19 @@ static void person(float x, float y, float z, float yaw, float sc, u16 body, u16
 enum { M_SAND, M_WAR, M_WASTE, M_RHOD };
 enum { ST_PLAY = 0, ST_WIN = 1, ST_DEAD = 2, ST_TITLE = 3, ST_LOAD = 4, ST_INTRO = 5, ST_COMIC = 6, ST_ARCH = 7 };
 static int mode, goal, score, frames, state, stars, kills, killsNeeded, tleft, msgt, hitm, flashd, tp, runi;
+static int rhod_twarm(void);
+static void lights_on(void)
+{
+    if (mode == M_RHOD && !rhod_twarm()) {          // blue-sky missions: neutral sun and a bluer sky fill
+        glLight(0, RGB15(27, 28, 25), floattov10(-0.45f), floattov10(-0.72f), floattov10(-0.52f));
+        glLight(1, RGB15(7, 8, 11), floattov10(0.62f), floattov10(-0.18f), floattov10(0.76f));
+    } else {
+        glLight(0, RGB15(31, 25, 17), floattov10(-0.45f), floattov10(-0.72f), floattov10(-0.52f));     // low warm sun
+        glLight(1, RGB15(6, 6, 10), floattov10(0.62f), floattov10(-0.18f), floattov10(0.76f));          // cool sky fill
+    }
+    glMaterialf(GL_SPECULAR, RGB15(4, 4, 3));
+    glMaterialf(GL_EMISSION, RGB15(0, 0, 1));
+}
 // ---- Battle for Rhodesia: C Squadron campaign state
 static const RhM *RM; static const Wp *W0; static const Et *ET0;
 static int rhod_n, rhod_cur, rhod_obj, rhod_nobj, rhod_hold, rhod_unlocked = 1, rhod_sel, rhod_strikes, rhod_kills, rhod_done[15], rhod_tag[MAXE], rhod_enemyPct = 100, rhod_hp0 = 100, rhod_time, rhod_shots, rhod_hits, rhod_stealth, rhod_w0, rhod_w1, rhod_flash, rhod_air_t, rhod_bonus, rhod_killm;
@@ -3380,6 +3386,14 @@ static u16 sky_now(void)                                    // a day cycle only 
     float ph = (float)(frames % (ruleDay * 60)) / (float)(ruleDay * 60), day = 0.5f + 0.5f * cosf(ph * 6.2831853f), k = 0.3f + 0.7f * day;
     return RGB15((int)((sky0 & 31) * k), (int)(((sky0 >> 5) & 31) * k), (int)(((sky0 >> 10) & 31) * k)) | BIT(15);
 }
+static int rhod_twarm(void)                                 // warm sky (dusk) or cool sky (day, night): the same test the sky bands, clouds and sun use
+{ u16 s = sky_now(); return ((int)(s & 31) - (int)((s >> 10) & 31)) >= 5; }
+static u16 rc_sky(u16 wc, u16 cc)                           // terrain colour: warm dusk colour as authored, or cool day colour scaled by sky brightness (dim night skies darken the land)
+{ u16 s = sky_now(); int r = s & 31, g = (s >> 5) & 31, b = (s >> 10) & 31;
+    if (r - b >= 5) return wc | BIT(15);
+    int lum = r + g + b; if (lum > 58) lum = 58; if (lum < 24) lum = 24;
+    int cr = ((cc & 31) * lum + 29) / 58, cg = (((cc >> 5) & 31) * lum + 29) / 58, cb = (((cc >> 10) & 31) * lum + 29) / 58;
+    return RGB15(cr > 31 ? 31 : cr, cg > 31 ? 31 : cg, cb > 31 ? 31 : cb) | BIT(15); }
 static void blob_shadow(float x, float y, float z, float r, u16 c)     // flat dark ground ellipse under a figure (integer ring, prebuilt offsets)
 {
     static const short bc[9] = { 4096, 2896, 0, -2896, -4096, -2896, 0, 2896, 4096 }, bs[9] = { 0, 2896, 4096, 2896, 0, -2896, -4096, -2896, 0 };
@@ -3407,7 +3421,8 @@ static float rhod_track_d2(float x, float z)
 static int rhod_on_track(float x, float z) { return rhod_track_d2(x, z) < 1.2f; }
 #define GTS 20
 static u8 g_md[GTS][GTS], g_col[GTS][GTS]; static v16 g_x0[GTS], g_x1[GTS], g_z0[GTS], g_z1[GTS];
-static const u16 g_pal[3] = { RGB15(24, 20, 13), RGB15(21, 22, 13), RGB15(25, 21, 15) };   // sun-baked earth, dry grass, far plain
+static const u16 g_pal_w[3] = { RGB15(24, 20, 13), RGB15(21, 22, 13), RGB15(25, 21, 15) };   // dusk: sun-baked earth, dry grass, far plain
+static const u16 g_pal_c[3] = { RGB15(19, 21, 18), RGB15(14, 22, 11), RGB15(17, 23, 17) };   // day: pale dry earth, green grass, hazy far plain
 static void ground_tiles_init(void)    // classify the 6 m ground tiles once per mission (track / worn patch / base) and prebuild their vertices
 {
     const float TL = 8.0f;
@@ -3456,7 +3471,7 @@ static const u32 *dl_far, *dl_terr, *dl_ridge, *dl_mtn, *dl_rocks, *dl_rchunk[16
 static void rec_tuft(float x, float z, float s, int i)    // dry grass tuft: five blades fanning out, crossed directions, sunlit tips
 {
     for (int k = 0; k < 5; k++) { float a = k * 0.628319f + (i & 7) * 0.13f, ca = cosf(a), sa = sinf(a), w = 0.085f * s, h = (0.28f + 0.07f * ((i + k) & 3)) * s, lx = sa * 0.13f * s * (k & 1 ? 1.0f : 0.5f), lz = ca * 0.13f * s * (k & 1 ? 1.0f : 0.5f);
-        RC((k & 1) ? RGB15(25, 23, 12) | BIT(15) : RGB15(15, 19, 10) | BIT(15));
+        RC((k & 1) ? rc_sky(RGB15(25, 23, 12), RGB15(23, 25, 14)) : rc_sky(RGB15(15, 19, 10), RGB15(11, 19, 11)));
         RV(floattov16((x - ca * w) * SC), 2, floattov16((z - sa * w) * SC));
         RV(floattov16((x + ca * w) * SC), 2, floattov16((z + sa * w) * SC));
         RV(floattov16((x + lx) * SC), floattov16(h * SC), floattov16((z + lz) * SC)); }
@@ -3465,11 +3480,11 @@ static void rec_clump(float x, float z, float s, int i)    // taller dry grass c
 {
     for (int k = 0; k < 7; k++) { float a = k * 0.8976f + (i & 7) * 0.21f, ca = cosf(a), sa = sinf(a), w = 0.07f * s, h = (0.36f + 0.06f * ((i + k) & 3)) * s;
         float lx = sa * 0.15f * s * (k & 1 ? 1.0f : 0.6f), lz = ca * 0.15f * s * (k & 1 ? 1.0f : 0.6f);
-        RC((k & 1) ? RGB15(21, 22, 12) | BIT(15) : RGB15(14, 18, 10) | BIT(15));
+        RC((k & 1) ? rc_sky(RGB15(21, 22, 12), RGB15(19, 24, 13)) : rc_sky(RGB15(14, 18, 10), RGB15(10, 18, 10)));
         RV(floattov16((x - ca * w) * SC), 2, floattov16((z - sa * w) * SC));
         RV(floattov16((x + ca * w) * SC), 2, floattov16((z + sa * w) * SC));
         RV(floattov16((x + lx) * SC), floattov16(h * SC), floattov16((z + lz) * SC));
-        RC(RGB15(27, 23, 11) | BIT(15));
+        RC(rc_sky(RGB15(27, 23, 11), RGB15(25, 25, 14)));
         float tx = x + lx * 0.94f, tz = z + lz * 0.94f, ty = h * 0.94f;
         RV(floattov16((tx - 0.035f * s) * SC), floattov16(ty * SC), floattov16(tz * SC));
         RV(floattov16(tx * SC), floattov16((ty + 0.10f * s) * SC), floattov16(tz * SC));
@@ -3480,7 +3495,7 @@ static void rec_shrub(float x, float z, float s, int i)    // low scrub bush: si
     const int NS = 6; float a0 = (i & 7) * 0.4f;
     for (int f = 0; f < NS; f++) { float b0 = a0 + f * 6.2831853f / NS, b1 = a0 + (f + 1) * 6.2831853f / NS;
         float s0 = sinf(b0), c0 = cosf(b0), s1 = sinf(b1), c1 = cosf(b1);
-        RC((f & 1) ? RGB15(13, 18, 10) | BIT(15) : RGB15(10, 15, 9) | BIT(15));
+        RC((f & 1) ? rc_sky(RGB15(13, 18, 10), RGB15(11, 20, 12)) : rc_sky(RGB15(10, 15, 9), RGB15(8, 17, 11)));
         RV(floattov16((x + s0 * 0.50f * s) * SC), 2, floattov16((z + c0 * 0.50f * s) * SC));
         RV(floattov16((x + s1 * 0.50f * s) * SC), 2, floattov16((z + c1 * 0.50f * s) * SC));
         RV(floattov16((x + s1 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c1 * 0.40f * s) * SC));
@@ -3491,7 +3506,7 @@ static void rec_shrub_top(float x, float z, float s, int i)    // the domed top 
     const int NS = 6; float a0 = (i & 7) * 0.4f;
     for (int f = 0; f < NS; f++) { float b0 = a0 + f * 6.2831853f / NS, b1 = a0 + (f + 1) * 6.2831853f / NS;
         float s0 = sinf(b0), c0 = cosf(b0), s1 = sinf(b1), c1 = cosf(b1);
-        RC((f & 1) ? RGB15(15, 20, 11) | BIT(15) : RGB15(12, 17, 10) | BIT(15));
+        RC((f & 1) ? rc_sky(RGB15(15, 20, 11), RGB15(13, 22, 13)) : rc_sky(RGB15(12, 17, 10), RGB15(10, 19, 12)));
         RV(floattov16((x + s0 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c0 * 0.40f * s) * SC));
         RV(floattov16((x + s1 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c1 * 0.40f * s) * SC));
         RV(floattov16((x + 0.04f * s) * SC), floattov16(0.80f * s * SC), floattov16((z - 0.03f * s) * SC)); }
@@ -3505,12 +3520,12 @@ static void rhod_world_lists(void)
     dl_cur = rhod_cur; rec_pool(rhod_pool, RHOD_POOL_W); rhod_pool_used = 0;
     int gt = 3, et = 4; if (rTexN < 5) { gt = ((H->ground >> 5) & 31) > (H->ground & 31) ? 4 : 3; if (gt >= rTexN) gt = 0; } if (et >= rTexN) et = gt;      // pass 0 = worn earth, pass 1 = grass
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
-    { v16 g = floattov16(7.4f), gy = floattov16(-0.004f); RC(g_pal[2] | BIT(15)); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
+    { v16 g = floattov16(7.4f), gy = floattov16(-0.004f); RC(rc_sky(g_pal_w[2], g_pal_c[2])); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
     REnd(); dl_far = rec_end();
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RB(rTexN > 0 ? rTexT[et] : 0); RBegin(GL_QUADS);
     { static const float TR[6] = { 56.0f, 65.0f, 75.0f, 86.0f, 97.0f, 110.0f }; const int NSEG = 48;      // rolling foothills from the cliffs out to the far plain
       for (int bnd = 0; bnd < 5; bnd++) {
-          RC(rTexN > 0 ? (g_pal[bnd & 1] | BIT(15)) : (bnd & 1 ? RGB15(20, 22, 15) | BIT(15) : RGB15(22, 24, 17) | BIT(15)));
+          RC(rTexN > 0 ? rc_sky(g_pal_w[bnd & 1], g_pal_c[bnd & 1]) : (bnd & 1 ? rc_sky(RGB15(20, 22, 15), RGB15(15, 21, 14)) : rc_sky(RGB15(22, 24, 17), RGB15(18, 23, 17))));
           for (int k = 0; k < NSEG; k++) { float a0 = k * 6.2831853f / NSEG, a1 = (k + 1) * 6.2831853f / NSEG;
               float r0 = TR[bnd], r1 = TR[bnd + 1], s0 = sinf(a0), c0 = cosf(a0), s1 = sinf(a1), c1 = cosf(a1);
               float y00 = ter_h(r0, a0), y10 = ter_h(r1, a0), y11 = ter_h(r1, a1), y01 = ter_h(r0, a1);
@@ -3527,7 +3542,7 @@ static void rhod_world_lists(void)
             for (int pass = 0; pass < 2; pass++) {
                 RB(pass == 0 ? rTexT[gt] : rTexT[et]); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
                 for (int j = cj * 5; j < cj * 5 + 5; j++) for (int i = ci * 5; i < ci * 5 + 5; i++) { if (g_md[j][i] != pass) continue;
-                    RC(g_pal[g_col[j][i]] | BIT(15));
+                    RC(rc_sky(g_pal_w[g_col[j][i]], g_pal_c[g_col[j][i]]));
                     RT(0, 0); RV(g_x0[i], 2, g_z0[j]); RT(0, 2048); RV(g_x0[i], 2, g_z1[j]); RT(2048, 2048); RV(g_x1[i], 2, g_z1[j]); RT(2048, 0); RV(g_x1[i], 2, g_z0[j]); }
                 REnd();
             }
@@ -3568,27 +3583,27 @@ static void rhod_world_lists(void)
     }
         rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
     for (int k = 0; k < 24; k++) { const s16 *rv = ridge_v[k];      // rolling hills close to the map edge, lit on the crest and shaded down the far slope
-        RC(k & 1 ? RGB15(29, 26, 18) | BIT(15) : RGB15(26, 24, 17) | BIT(15));
+        RC(k & 1 ? rc_sky(RGB15(29, 26, 18), RGB15(24, 27, 19)) : rc_sky(RGB15(26, 24, 17), RGB15(22, 25, 18)));
         RV(rv[21], rv[22], rv[23]); RV(rv[18], rv[19], rv[20]); RV(rv[12], rv[13], rv[14]); RV(rv[15], rv[16], rv[17]);
-        RC(k & 1 ? RGB15(23, 22, 15) | BIT(15) : RGB15(21, 21, 15) | BIT(15));
+        RC(k & 1 ? rc_sky(RGB15(23, 22, 15), RGB15(18, 22, 16)) : rc_sky(RGB15(21, 21, 15), RGB15(17, 21, 15)));
         RV(rv[15], rv[16], rv[17]); RV(rv[12], rv[13], rv[14]); RV(rv[6], rv[7], rv[8]); RV(rv[9], rv[10], rv[11]);
-        RC(RGB15(16, 17, 14) | BIT(15));
+        RC(rc_sky(RGB15(16, 17, 14), RGB15(13, 17, 15)));
         RV(rv[9], rv[10], rv[11]); RV(rv[6], rv[7], rv[8]); RV(rv[3], rv[4], rv[5]); RV(rv[0], rv[1], rv[2]);
     }
     REnd(); dl_ridge = rec_end();
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
     for (int k = 0; k < 24; k++) { const s16 *mv = mtn_v[k];      // far blue range in the haze behind the hills
-        RC(k & 1 ? RGB15(23, 18, 22) | BIT(15) : RGB15(21, 17, 21) | BIT(15));
+        RC(k & 1 ? rc_sky(RGB15(23, 18, 22), RGB15(20, 22, 27)) : rc_sky(RGB15(21, 17, 21), RGB15(18, 20, 25)));
         RV(mv[15], mv[16], mv[17]); RV(mv[12], mv[13], mv[14]); RV(mv[6], mv[7], mv[8]); RV(mv[9], mv[10], mv[11]);
-        RC(RGB15(15, 12, 17) | BIT(15));
+        RC(rc_sky(RGB15(15, 12, 17), RGB15(14, 16, 22)));
         RV(mv[9], mv[10], mv[11]); RV(mv[6], mv[7], mv[8]); RV(mv[3], mv[4], mv[5]); RV(mv[0], mv[1], mv[2]);
     }
     REnd(); dl_mtn = rec_end();
     for (int c = 0; c < 16; c++) { int ci = c & 3, cj = c >> 2; float rx0 = -64.0f + ci * 32.0f, rz0 = -64.0f + cj * 32.0f;
         rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
         for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue; float s = sc_s[i];
-            if (sc_t[i] == 2) { qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, RGB15(15, 14, 13) | BIT(15));
-                qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, RGB15(19, 18, 16) | BIT(15)); }
+            if (sc_t[i] == 2) { qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, rc_sky(RGB15(15, 14, 13), RGB15(15, 16, 17)));
+                qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, rc_sky(RGB15(19, 18, 16), RGB15(19, 20, 21))); }
             else if (sc_t[i] == 1) rec_shrub(x, z, s, i); }
         REnd(); RBegin(GL_TRIANGLES);
         for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue;
@@ -3956,7 +3971,7 @@ static void render(void)
                   int tex = t == 0 ? tTreeCut : tBushCut, np = t == 0 ? 3 : 2; if (!tex) continue;
                   glPushMatrix(); glTranslatef(x * SC, 0.0f, z * SC); glScalef(s, s, s);
                   glBindTexture(0, tex); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
-                  glColor(t == 0 ? RGB15(26, 25, 19) | BIT(15) : RGB15(27, 26, 20) | BIT(15));
+                  glColor(t == 0 ? rc_sky(RGB15(26, 25, 19), RGB15(21, 27, 20)) : rc_sky(RGB15(27, 26, 20), RGB15(22, 28, 21)));
                   for (int k = 0; k < np; k++) {
                       glPushMatrix(); glRotateY(pp[i * 8 + 1] * 360.0f / 256.0f + k * (t == 0 ? 60.0f : 90.0f));
                       glBegin(GL_QUADS);

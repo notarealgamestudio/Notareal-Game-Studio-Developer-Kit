@@ -1174,8 +1174,10 @@ static void cut_finish(void) {
         }
         knock_between(cut_from, cut_link);
         chain_i = cut_link;
-        chain_hold = 40;                              /* the view returns and the trick's popup floats before the next row fires */
     }
+    /* the view returns on the pad that fired while the popup floats; this also holds when the linked target is a
+     * domino the previous cutscene's row already flattened (the chain walks on to it when the hold ends) */
+    if (cut_link >= 0 && cut_link < ndom) chain_hold = 40;
     cut_link = -1;
     state = ST_CHAIN; timer = 0;
 }

@@ -735,10 +735,12 @@ int main(int argc, char **argv) {
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
         chk(pop_t == 0, "no trick popup is shown while the cutscene holds the camera on the gadget (as in the original)");
         chk(supply == sup0 - ndom + gad[0].refund, "the fired trick gives its own refund back");
-        { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+        { int f2 = 0, sc = score, early = 0;
+          while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; if (state == ST_CUT && score != sc) early = 1; }
           chk(state == ST_CHAIN && f2 >= CUT_LEN - 2, "the trick cutscene plays its full length and hands the chain on");
+          chk(!early, "no trick points are added while the cutscene plays (the original pays when it ends)");
           chk(pop_t > 0 && pop_bonus == gad[0].val && pop_mul == 1, "when the view returns the trick's own value pops up over the pad");
-          chk(score >= gad[0].val, "the trick pays its own value when the cutscene ends"); }
+          chk(score - sc >= gad[0].val, "the trick pays its own value at the end of its cutscene"); }
     }
     begin(0, 0);
     {
@@ -930,6 +932,42 @@ int main(int argc, char **argv) {
                 (void)mt; (void)sc; (void)rq;
             }
         }
+        /* a link target the previous cutscene's row already flattened (state 2, not yet hit): the cutscene still
+         * holds the view on the fired pad for its popup and the chain then walks on to that domino */
+        warp_stage(7);
+        {
+            int g0, f2, s3[MAXGAD], n3 = 0;
+            for (g0 = 0; g0 < cp->ngad; g0++) if (gad[g0].route == 0) {
+                int k = n3++;
+                while (k > 0 && gad[g0].s < gad[s3[k - 1]].s) { s3[k] = s3[k - 1]; k--; }
+                s3[k] = g0;
+            }
+            chk(n3 >= 3, "the BATTLEFIELD holds at least three main pads for the flattened-row chain check");
+            supply = 500; route = 0; fork_us = 0; plat = 0;
+            for (int sp = 600; sp <= 3100; sp += 100) { ps16 = (sp - 50) << 4; place_cell(sp, rail_lat(0)); }
+            update_pads();
+            chk(gad[s3[0]].armed && gad[s3[1]].armed && gad[s3[2]].armed,
+                "a straight line down the lane arms the first three BATTLEFIELD pads (two of them ahead of the first gap link)");
+            stam = STAM_MAX; plat = dom[0].lat - RAIL_OFF; ps16 = (dom[0].us + cp->len - 60) << 4;
+            f2 = 0; while (f2 < 600 && state == ST_RUN && !chain_on) { step(0, 1); f2++; }
+            chk(chain_on, "the bump starts the line");
+            f2 = 0; while (f2 < 400 && state != ST_CUT) { step(0, 1); f2++; }
+            chk(state == ST_CUT && cut_g == s3[0], "the first domino on the line fires the first pad's trick");
+            f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+            chk(state == ST_CHAIN && pop_t > 0 && pop_bonus == gad[s3[0]].val && pop_mul == 1,
+                "the first cutscene ends with the view on its pad and its own value popping up");
+            f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
+            chk(state == ST_CUT && cut_g == s3[1] && chain_tricks == 2 && f2 >= 30,
+                "after the popup hold the knocked row fires the second pad's trick");
+            f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+            chk(state == ST_CHAIN && chain_hold > 0 && pop_t > 0 && pop_bonus == gad[s3[1]].val && pop_mul == 2,
+                "the second cutscene links to a domino its row already flattened: the view still holds on the fired pad for the popup (vX2)");
+            f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
+            chk(state == ST_CUT && cut_g == s3[2] && chain_tricks == 3 && f2 >= 30,
+                "the chain then walks through the flattened row and fires the third trick in the same chain");
+            f2 = 0; while (f2 < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f2++; }
+            chk(state == ST_RUN, "the flattened-row chain ends and the run goes on (the stage still needs more tricks)");
+        }
         /* every stage and every part: one domino on each main flashing pad, one bump, every required trick fires */
         for (s = 0; s < NSTAGE; s++) {
             warp_stage(s);
@@ -1018,10 +1056,12 @@ int main(int argc, char **argv) {
         int f = 0, v = gad[0].val;
         while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(gad[0].fired && state == ST_CUT, "a FAST run fires the first trick the same way");
-        f = 0; while (f < 400 && state == ST_CUT) { step(0, 1); f++; }
-        chk(state == ST_CHAIN, "the trick cutscene ends by itself in the FAST run too");
-        chk(pop_t > 0 && pop_bonus == 2 * v && pop_mul == 1, "at FAST the popup shows twice the trick's SLOW value (K doubled, as in the original)");
-        chk(score >= 2 * v, "at FAST the trick pays twice its SLOW value");
+        { int sc = score, early = 0;
+          f = 0; while (f < 400 && state == ST_CUT) { step(0, 1); f++; if (state == ST_CUT && score != sc) early = 1; }
+          chk(state == ST_CHAIN, "the trick cutscene ends by itself in the FAST run too");
+          chk(!early, "at FAST nothing is paid while the cutscene plays either");
+          chk(pop_t > 0 && pop_bonus == 2 * v && pop_mul == 1, "at FAST the popup shows twice the trick's SLOW value (K doubled, as in the original)");
+          chk(score - sc >= 2 * v, "at FAST the trick pays twice its SLOW value at the end of its cutscene"); }
     }
     begin(0, 0);
     /* ---- 15. START pauses; CIRCLE or START resumes; EXIT resumes at once; RESTART and RETIRE ask ARE YOU SURE? ---- */

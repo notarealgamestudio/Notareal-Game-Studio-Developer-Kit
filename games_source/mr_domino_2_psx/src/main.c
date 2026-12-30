@@ -2434,6 +2434,29 @@ static const int PADMAT[NSTAGE][3] = {
 };
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
+    /* the course track (the original's lit track strip): a bright golden band down the walking lane with dark kerbs,
+     * on the main loop and on every branch, so the route reads as one clear track and the store floor beside it is
+     * plainly off the course.  A small dark chevron every 400 units points the way round. */
+    for (int r = 0; r <= cp->nbr; r++) {
+        int L = route_len(r);
+        int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
+        for (int s = 0; s < L; s += 100) {
+            int x, z, a; track_pos_r(r, s + 50, 0, &x, &z, &a);
+            if (!visible(x, z, 600)) continue;
+            int yw = (1024 - a) & 4095, y = ground_y_r(r, s + 50, 0), f = (s / 100) & 1;
+            draw_floor_quad(x, y + 2, z, yw, 0, 0, hw, 52, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, 0);
+            for (int side = -1; side <= 1; side += 2) {
+                int ex, ez, ea; track_pos_r(r, s + 50, side * (hw + 16), &ex, &ez, &ea);
+                draw_floor_quad(ex, y + 2, ez, yw, 0, 0, 16, 52, 72, 50, 32, 0);
+            }
+            if (s % 400 == 0) {                  /* a chevron at the band centre: two slanted bars pointing forward */
+                for (int k = 0; k < 2; k++) {
+                    int ex, ez, ea; track_pos_r(r, s + 130, k ? 26 : -26, &ex, &ez, &ea);
+                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, 0);
+                }
+            }
+        }
+    }
     /* the stage rule's floor zone (freezer, lift, spill, conveyor): a tinted, alternating 200-unit band on the lane */
     {
         static const int RC[4][3] = {{58, 96, 150}, {150, 120, 54}, {110, 72, 150}, {140, 112, 40}};

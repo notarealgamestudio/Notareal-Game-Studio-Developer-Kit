@@ -569,6 +569,7 @@ int main(int argc, char **argv) {
         f = 0; while (f < 600 && state == ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_RUN, "the chain stops at the gap and the run goes on - no game over");
         chk(ndom > 0 && ndom < total_dom, "the fallen line is gone and the line beyond the gap stays standing");
+        chk(state == ST_RUN && timer >= 82, "the READY/GO banners do not replay when the chain ends without a clear");
     }
 
     /* ---- 9. stamina drains, the recover tile refills it, zero is GAME OVER and START retries the stage ---- */
@@ -621,7 +622,51 @@ int main(int argc, char **argv) {
         step(0, 12);
         chk(ndom == 0 && tricks == 0 && cleared == 0, "the reset tile clears the placed dominoes and the tricks");
         chk(score >= sc && supply < STAGES[stage].supply0, "the reset tile keeps the score, and the dominoes it wiped stay spent");
+        chk(tiles[ri].lat == 100, "the reset tile sits in the lane one cell beside the rail (lat 100), inside the walker's lane");
+        chk(banner_t > 0 && !strcmp(banner_txt, "LINE RESET!"), "the reset tile answers with a LINE RESET! banner");
+        stage_data(1); step(PAD_CROSS, 70);
+        { int ndb = ndom;
+          ps16 = (tiles[ri].s - 30) << 4; plat = 0;                 /* centre lane: beside the tile, no reset */
+          step(0, 12);
+          chk(ndom == ndb && ndom >= 5, "the reset tile does not fire for a rider in the centre lane (it sits one cell aside)"); }
         stage_data(0);
+    }
+
+    /* ---- 10b. a fast line with lane changes is still one line: the gap is measured along the run ---- */
+    begin(0, 0);
+    {
+        int f, gaps = 0;
+        for (f = 0; f < 300 && state == ST_RUN; f++) {
+            unsigned short pad = PAD_CROSS | PAD_UP;
+            int ph = (f / 90) % 4;
+            if (ph == 0) pad |= PAD_RIGHT; else if (ph == 2) pad |= PAD_LEFT;
+            step(pad, 1);
+        }
+        for (int i = 1; i < ndom; i++) if (dom_gap(&dom[i - 1], &dom[i])) gaps++;
+        chk(ndom >= 12, "a fast run with lane changes lays a line");
+        chk(gaps == 0, "the fast line with lane changes has no false gap (a cell skipped at fast speed is still one line)");
+    }
+
+    /* ---- 10c. coming round to the first domino in another lane shows the bump hint and does not bump ---- */
+    begin(0, 0);
+    {
+        int f, saw = 0;
+        step(PAD_CROSS, 40);
+        { int n0 = ndom;
+          chk(n0 >= 3, "a short line is laid for the bump hint check");
+          ps16 = (dom[0].us + cp->len - 400) << 4; plat = 200;     /* one lane over from the first domino's lane 0 */
+          for (f = 0; f < 100; f++) { step(0, 1); if (banner_t > 0 && !strcmp(banner_txt, "STEER INTO THE LINE!")) saw = 1; }
+          chk(saw && state == ST_RUN && ndom == n0, "coming round in another lane shows STEER INTO THE LINE! and the line stays standing"); }
+        stage_data(0);
+    }
+    /* the bump in the right lane does not show that hint */
+    begin(0, 0);
+    {
+        int f, saw = 0;
+        step(PAD_CROSS, 40);
+        for (f = 0; f < 2500 && state == ST_RUN; f++) { step(0, 1); if (banner_t > 0 && !strcmp(banner_txt, "STEER INTO THE LINE!")) saw = 1; }
+        chk(state == ST_CHAIN && !saw, "a bump in the first domino's own lane starts the chain with no steer hint");
+        for (f = 0; f < 9000 && (state == ST_CHAIN || state == ST_CUT); f++) step(0, 1);
     }
 
     /* ---- 11. acceler and deceler tiles change the speed for a while ---- */

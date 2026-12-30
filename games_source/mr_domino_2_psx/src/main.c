@@ -466,7 +466,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  */
 #define SPACING 100               /* distance between laid dominoes: one 100-unit cell (as measured on the original) */
 #define LAY_FRAMES 8              /* the original lays at most one domino every 8 frames */
-#define MAXGAP 220                /* a neighbour further than this is a real gap and stops the chain (a cell skipped at fast speed is 200) */
+#define MAXGAP 290                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (a cell skipped at fast speed is laid about 264 apart; two empty cells are 300+) */
 #define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
 #define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
@@ -491,7 +491,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
 #define BUMP_LAT 160              /* how close to the first domino's lane Dom must be to bump it (the first domino stands in his own lane column) */
 #define BUMP_ALONG 48             /* how close to the first domino's spot along its route Dom must be to bump it */
 #define TILE_LONG 70              /* half the reach of a floor tile along the course */
-#define TILE_SIDE 60              /* half its reach to the side: side tiles sit at lat +-200, so you must steer onto them */
+#define TILE_SIDE 75              /* half its reach to the side: side tiles sit one cell (100) beside the rail, so you must steer onto them or round them */
 #define TILE_TIME 150             /* frames an accel or decel tile works */
 #define DRAG_TIME 45              /* frames a drag tile (original kind 14) holds: 30% speed */
 #define DRAG_PCT 30               /* speed left while dragged */
@@ -532,11 +532,16 @@ static int assign_i;         /* BUTTON ASSIGN: the row picked on page 1 */
 static int time_attack, ta_t, ta_new;   /* TIME ATTACK (sequel-only mode): on, frames taken this run, new record flag */
 static int ta_best[NSTAGE];  /* TIME ATTACK best clear time per stage in frames (0 = none), saved */
 static int tile_pop_t;       /* ACCEL tile bonus popup frames left */
+static int tile_hit_t[NTILE];   /* frames left of a floor tile's trigger flash */
 static int bgm_fade;         /* GAME OVER music fade frames (0..45) */
 static int lat_v;            /* sideways slide speed on the Diner spill rule */
 static int offer_ta;         /* TIME ATTACK has been earned (a stage cleared, saved or this session) */
 static int last_rule_msg;    /* the rule cue currently on screen (for the fade of the popup) */
 static int have_save;        /* a save is loaded on the memory card: CONTINUE shows on the menu */
+static int banner_t;         /* centred message frames left (tile triggers, bump hint) */
+static char banner_txt[32];
+static int banner_r, banner_g, banner_b;
+static int bump_hint_cool;   /* frames before the bump hint can show again */
 static int pause_i;          /* pause menu row as on the original's PAUSE screen: 0 RESTART Xn, 1 RETIRE, 2 EXIT (resume) */
 static int pause_confirm;    /* pause ARE YOU SURE? question is showing (RESTART and RETIRE ask first) */
 static int pause_yes;        /* the picked answer of ARE YOU SURE?: 0 NO (first, as on the original), 1 YES */
@@ -966,6 +971,7 @@ static void start_part(void) {
     ps16 = 300 << 4; plat = 0; pframe = 0;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
     tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0; tile_pop_t = 0;
+    banner_t = 0; bump_hint_cool = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
     req_done = 0;
     obs_pos14 = cp->obs.hi * 14; obs_dir = -1; obs_walk = 0; obs_step = 0; obs_hold = 0; obs_cell = 0;
     obs_newcell = 0; obs_active = 0; reel_t = 0; reel_lat = 0;
@@ -983,12 +989,18 @@ static void score_add(int d) {
     score += d;
     if (score < 0) score = 0; else if (score > SCORE_MAX) score = SCORE_MAX;
 }
+/* a short centred message in play (floor tile triggers and the bump hint); the HUD draws it while banner_t > 0 */
+static void banner_set(const char *s, int r, int g, int b, int t) {
+    int i = 0; for (; s[i] && i < (int)sizeof banner_txt - 1; i++) banner_txt[i] = s[i];
+    banner_txt[i] = 0; banner_r = r; banner_g = g; banner_b = b; banner_t = t;
+}
 static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
     stam = day_max(); stam_acc = 0;
     score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; hurry_done = 0;
     tile_pop_t = 0; ta_new = 0; if (time_attack) ta_t = 0;
+    banner_t = 0;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane column on the 100-unit cell grid, so the row is laid
@@ -1102,13 +1114,20 @@ static void chain_end(void) {
             }
             state = ST_RESULT; timer = 0; se_play(jing);
         }
-    } else { state = ST_RUN; timer = 0; }
+    } else { state = ST_RUN; timer = 90; }   /* timer past READY/GO: the run goes on without replaying them */
 }
 /* a domino that marks a chain spot: it arms a trick switch (one of the flashing place tiles) or it stands on a
  * hint tile.  The original's chain runs switch -> hint -> switch; the trick cutscene reaction and a gap link
  * both carry the chain to the next standing marked domino. */
 static int dom_marked(const dom_t *d) {
     return d->trick >= 0 || trick_at(d) >= 0 || hint_at(d->route, d->s, d->lat) >= 0;
+}
+/* a gap between two neighbouring laid dominoes stops the chain.  The distance is the run distance between the two
+ * lays (dom[].us), not the straight line across the floor and not the route cell: at fast speed the laying rule
+ * skips a cell now and then and the walker may change lane or take a branch at the same time, and that is still
+ * one line; a skipped cell is laid 200 along the course but up to about 264 apart in run distance. */
+static int dom_gap(const dom_t *a, const dom_t *b) {
+    return b->us - a->us > MAXGAP;
 }
 /* the next standing marked domino after domino `from`, in the order the player laid them.  A cutscene reaction
  * or a hint tile lands there; -1 when no marked domino is still standing ahead. */
@@ -1140,8 +1159,7 @@ static void cut_finish(void) {
         for (int j = cut_link; j < ndom && row < 12; j++, row++) {
             dom_t *d = &dom[j];
             if (j > cut_link) {
-                int dx = d->x - dom[j - 1].x, dz = d->z - dom[j - 1].z;
-                if (d->state == 2 || dx * dx + dz * dz > MAXGAP * MAXGAP) break;
+                if (d->state == 2 || dom_gap(&dom[j - 1], d)) break;
             }
             if (d->state == 0) d->state = 1;          /* a row already leaning over stays as it is */
             d->hit = 0;                               /* still to be scored and checked as the chain reaches it */
@@ -1184,8 +1202,8 @@ static void update_chain(void) {
         }
         if (d->tilt >= FALL_NEXT) {
             if (chain_i + 1 < ndom) {
-                dom_t *n = &dom[chain_i + 1]; int dx = n->x - d->x, dz = n->z - d->z;
-                if (dx * dx + dz * dz > MAXGAP * MAXGAP) {
+                dom_t *n = &dom[chain_i + 1];
+                if (dom_gap(d, n)) {
                     /* a gap stops the chain - unless a marked domino (a flashing switch pad or a hint tile) is
                      * still standing ahead: the reaction carries the chain across to it */
                     int link = chain_link(chain_i);
@@ -1418,13 +1436,15 @@ static void update_run(void) {
         int ds = sdiff_r(route, ps, tiles[i].s), dl = plat - tiles[i].lat;
         if (ds <= -TILE_LONG || ds >= TILE_LONG || dl <= -TILE_SIDE || dl >= TILE_SIDE) continue;
         switch (tiles[i].kind) {
-        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = day_max(); stam_acc = 0; } break;
+        case TK_RECOVER: if (!tiles[i].used) { tiles[i].used = 1; stam = day_max(); stam_acc = 0; tile_hit_t[i] = 18;
+            if (!attract) { banner_set("STAMINA FULL!", 120, 236, 140, 50); se_play(SE_OK); } } break;
         case TK_RESET: if (reset_cool == 0) {
-            ndom = 0; chain_len = 0; tricks = 0; req_done = 0; cleared = 0; reset_cool = 90;
+            ndom = 0; chain_len = 0; tricks = 0; req_done = 0; cleared = 0; reset_cool = 90; tile_hit_t[i] = 24;
             for (int g = 0; g < cp->ngad; g++) { gad[g].armed = 0; gad[g].dom_i = -1; gad[g].fired = 0; gad[g].t = 0; }
+            if (!attract) { banner_set("LINE RESET!", 250, 130, 210, 60); se_play(SE_FAIL); }
         } break;
-        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; if (!attract) { score_add(100); tile_pop_t = 70; } } break;   /* accel tile bonus */
-        case TK_DECEL: if (slow_t == 0 && fast_t == 0) slow_t = TILE_TIME; break;
+        case TK_ACCEL: if (fast_t == 0 && slow_t == 0) { fast_t = TILE_TIME; tile_hit_t[i] = 18; if (!attract) { score_add(100); tile_pop_t = 70; } } break;   /* accel tile bonus */
+        case TK_DECEL: if (slow_t == 0 && fast_t == 0) { slow_t = TILE_TIME; tile_hit_t[i] = 18; if (!attract) { banner_set("SLOW DOWN!", 255, 176, 80, 45); se_play(SE_OK); } } break;
         case TK_DRAG: on_drag = 1; if (!drag_hold) drag_t = DRAG_TIME; break;
         case TK_STALL: if (stall_cool == 0) { stall_t = STALL_TIME; stall_cool = STALL_TIME + STALL_COOL; } break;
         case TK_GOAL: break;                     /* the original's lap end: a marker, our lap end is the domino bump */
@@ -1435,6 +1455,8 @@ static void update_run(void) {
     }
     drag_hold = on_drag;
     if (reset_cool > 0) reset_cool--;
+    if (bump_hint_cool > 0) bump_hint_cool--;
+    for (int i = 0; i < cp->ntile; i++) if (tile_hit_t[i] > 0) tile_hit_t[i]--;
     if (stall_cool > 0) stall_cool--;
     /* stamina drains while he runs; zero is GAME OVER.  Each character has his or her own breath (per 100 frames). */
     if (character != NCHAR - 1) {                 /* AIDOM never tires: his day gauge never drains */
@@ -1457,6 +1479,9 @@ static void update_run(void) {
         if (ds <= BUMP_ALONG && dl <= BUMP_LAT) {
             chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
             se_play(SE_BUMP);
+        } else if (ds <= 90 && dl > BUMP_LAT && bump_hint_cool == 0) {
+            /* he came round to the first domino in another lane: say what to do (this pass does not bump the line) */
+            bump_hint_cool = 200; if (!attract) banner_set("STEER INTO THE LINE!", 255, 226, 90, 60);
         }
     }
     for (int g = 0; g < cp->ngad; g++) if (gad[g].fired) gad[g].t++;
@@ -2415,13 +2440,22 @@ static void draw_world(void) {
         if (state == ST_CUT && cut_link >= 0 && cut_link < ndom && i >= cut_link && d->state == 0) {
             int vt = cut_row_tilt(i), ok = vt > 0;
             for (int j = cut_link; ok && j < i; j++) {
-                int dx = dom[j + 1].x - dom[j].x, dz = dom[j + 1].z - dom[j].z;
-                if (dom[j + 1].state != 0 || dx * dx + dz * dz > MAXGAP * MAXGAP) ok = 0;
+                if (dom[j + 1].state != 0 || dom_gap(&dom[j], &dom[j + 1])) ok = 0;
             }
             if (ok) tilt = vt;
         }
+        if (d->state != 2) draw_floor_tile(d->x, d->y + 3, d->z, (1024 - d->a) & 4095, 24, 22, 36, 78, -6);   /* dark foot shadow: white dominoes read on light floors */
         set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
+    }
+    /* the first standing domino is the one to bump on the next lap: a bobbing gold gem over it shows where the
+     * line starts and when Dom is coming round to it */
+    if (state == ST_RUN && ndom > 0 && dom[0].state == 0 && visible(dom[0].x, dom[0].z, 600)) {
+        int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
+        int by = dom[0].y + 250 + bob * 9;
+        draw_diamond(dom[0].x, by, dom[0].z, 46, 255, 196, 40);
+        draw_diamond(dom[0].x, by, dom[0].z, 30, 255, 244, 130);
+        draw_diamond(dom[0].x, by, dom[0].z, 14, 255, 255, 235);
     }
     /* domino-place pads (flashing marker + chevron tile prop) and the trick gadget beside each one */
     for (int g = 0; g < cp->ngad; g++) {
@@ -2456,6 +2490,15 @@ static void draw_world(void) {
                     draw_floor_tex(x, y + 7, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
                 }
             }
+        }
+        /* a bobbing gem over an open pad (red = required, cyan = optional, green = armed): the spot to aim for */
+        if (!gad[g].fired) {
+            int pcr = gad[g].armed ? 70 : gad[g].required ? 255 : 70;
+            int pcg = gad[g].armed ? 240 : gad[g].required ? 64 : 210;
+            int pcb = gad[g].armed ? 100 : gad[g].required ? 48 : 255;
+            int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
+            draw_diamond(x, y + 160 + bob * 9, z, 26, pcr, pcg, pcb);
+            draw_diamond(x, y + 160 + bob * 9, z, 12, 255, 255, 255);
         }
         /* the gadget's cutscene reaction (stage JSON "fx"): its own move instead of the old generic hop */
         int hop = 0, spin = 0, tilt = 0, adv = 0, latadv = 0;
@@ -2495,31 +2538,42 @@ static void draw_world(void) {
     /* stage floor tiles: the original's sprites (sheet = char_tex right half, tpage 14, with the original's own
      * gradient CLUTs from tiles.bin) for every kind the original has: mint cross = RECOVER (vanishes when used),
      * pink diamond R = RESET, blue chevrons = ACCEL, orange zigzag = DECEL, red target = HINT.  The other decoded
-     * kinds have no original sprite and keep a plain colour pad. */
+     * kinds have no original sprite and keep a plain colour pad.  Every tile sits in a pulsing rim of its own colour
+     * with a bobbing gem over it so it reads on any floor, and flashes white when it fires. */
     for (int i = 0; i < cp->ntile; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int tr = tiles[i].route;
-        int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 120)) continue;
+        int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 160)) continue;
         int kind = tiles[i].kind, on = (frame_no >> 3) & 1;
         int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
-        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 5, z, yw, 128, 32, 159, 63, 50, 50, TILES_TPAGE, TILES_CLUT(0), 128, -10);
-        else if (kind == TK_RESET) draw_floor_tex(x, ty + 5, z, yw, 32, 0, 63, 31, 50, 50, TILES_TPAGE, TILES_CLUT(1), 128, -10);
-        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 5, z, yw, 0, 32, 31, 63, 50, 50, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
-        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 5, z, yw, 96, 32, 127, 63, 50, 50, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
-        else if (kind == TK_HINT) draw_floor_tex(x, ty + 5, z, yw, 224, 64, 255, 95, 50, 50, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
+        int tc[3] = { 120, 236, 140 };
+        if (kind == TK_RESET) { tc[0] = 250; tc[1] = 110; tc[2] = 200; }
+        else if (kind == TK_ACCEL) { tc[0] = 96; tc[1] = 176; tc[2] = 255; }
+        else if (kind == TK_DECEL) { tc[0] = 255; tc[1] = 160; tc[2] = 70; }
+        else if (kind == TK_HINT) { tc[0] = 250; tc[1] = 226; tc[2] = 90; }
+        else if (kind == TK_STALL) { tc[0] = 180; tc[1] = 180; tc[2] = 196; }
+        else if (kind == TK_DRAG) { tc[0] = 250; tc[1] = 190; tc[2] = 60; }
+        else if (kind == TK_GOAL) { tc[0] = 240; tc[1] = 240; tc[2] = 240; }
+        else if (kind == TK_JUMP) { tc[0] = 90; tc[1] = 220; tc[2] = 110; }
+        else if (kind == TK_DROP) { tc[0] = 180; tc[1] = 90; tc[2] = 240; }
+        else if (kind == TK_DRAIN) { tc[0] = 100; tc[1] = 190; tc[2] = 240; }
+        { int ph = (frame_no >> 2) & 7; if (ph > 4) ph = 8 - ph;     /* 0..4..0 pulse, 4 frames a step */
+          draw_floor_tile(x, ty + 4, z, yw, 16, 16, 24, 132, -8);   /* dark rim: the tile cell plus one border */
+          draw_floor_tile(x, ty + 5, z, yw, tc[0] * (8 + ph) >> 4, tc[1] * (8 + ph) >> 4, tc[2] * (8 + ph) >> 4, 120, -9);
+          if (tile_hit_t[i] > 0) draw_floor_tile(x, ty + 5, z, yw, 255, 255, 255, 148, -9); }   /* trigger flash: the rim bursts white */
+        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 6, z, yw, 128, 32, 159, 63, 50, 50, TILES_TPAGE, TILES_CLUT(0), 128, -10);
+        else if (kind == TK_RESET) draw_floor_tex(x, ty + 6, z, yw, 32, 0, 63, 31, 50, 50, TILES_TPAGE, TILES_CLUT(1), 128, -10);
+        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 6, z, yw, 0, 32, 31, 63, 50, 50, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
+        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 6, z, yw, 96, 32, 127, 63, 50, 50, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
+        else if (kind == TK_HINT) draw_floor_tex(x, ty + 6, z, yw, 224, 64, 255, 95, 50, 50, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
         else {
-            int r = 180, g = 180, b = 180;
-            if (kind == TK_STALL) { r = 170; g = 170; b = 180; }
-            else if (kind == TK_DRAG) { r = 250; g = 190; b = 60; }
-            else if (kind == TK_GOAL) { r = 240; g = 240; b = 240; }
-            else if (kind == TK_JUMP) { r = 90; g = 220; b = 110; }
-            else if (kind == TK_DROP) { r = 180; g = 90; b = 240; }
-            else if (kind == TK_DRAIN) { r = 100; g = 190; b = 240; }
-            draw_floor_tile(x, ty + 4, z, yw, 14, 16, 22, 50, -8);
-            draw_floor_tile(x, ty + 5, z, yw, 250, 248, 240, 46, -9);
-            draw_floor_tile(x, ty + 5, z, yw, r, g, b, 40, -10);
-            draw_floor_tile(x, ty + 6, z, (yw + 512) & 4095, 250, 250, 245, 52, -11);
+            draw_floor_tile(x, ty + 6, z, yw, 250, 248, 240, 46, -9);
+            draw_floor_tile(x, ty + 6, z, yw, tc[0], tc[1], tc[2], 40, -10);
+            draw_floor_tile(x, ty + 7, z, (yw + 512) & 4095, 250, 250, 245, 52, -11);
         }
+        { int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
+          draw_diamond(x, ty + 200 + bob * 9, z, 28, tc[0], tc[1], tc[2]);
+          draw_diamond(x, ty + 200 + bob * 9, z, 14, 255, 255, 255); }
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {
@@ -2969,6 +3023,8 @@ static void hud(void) {
     }
     if (state == ST_RUN && timer < 50) bub_text_c(46, 3, "READY", 255, 226, 90);
     if (state == ST_RUN && timer >= 50 && timer < 82) bub_text_c(46, 3, "GO!!", 255, 226, 90);
+    if (banner_t > 0 && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && (banner_t > 8 || (frame_no & 4)))
+        bub_text_c(88, 2, banner_txt, banner_r, banner_g, banner_b);
     if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))
         bub_text_c(64, 2, "HURRY UP", 110, 170, 255);
     if (state == ST_CUT && cut_t < 5) ui_tile(0, 0, SW, SH, 255, 255, 255, 1);   /* white flash when a trick fires */
@@ -3075,7 +3131,7 @@ static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (tile_pop_t > 0) tile_pop_t--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (tile_pop_t > 0) tile_pop_t--; if (banner_t > 0) banner_t--; se_tick();
     bgm_tick();
     /* the original's front-end buttons (measured on the disc): CROSS, SQUARE, TRIANGLE and START are OK; CIRCLE
      * (and SELECT here) is EXIT.  Running is different: all four face buttons lay dominoes while held. */

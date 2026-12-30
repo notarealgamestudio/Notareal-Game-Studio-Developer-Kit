@@ -1981,9 +1981,16 @@ static void draw_character(int clip, int frame, int yaw_add) {
     draw_back_pips(dot_top, dot_bot, rgb_ov);
     tsb_ov = -1; clut_ov = -1; rgb_ov = -1;
 }
+/* floor layer stacking: ordering-table index = (screen z >> 2) + zbias, and the table draws the HIGH buckets first,
+ * so a LOWER zbias draws in front.  The floor slab draws at ZB_FLOOR (60); the pads and markers at -8 .. -12; the
+ * course band sits between the floor and the pads at ZB_BAND (-4), its kerbs at ZB_KERB (0) behind the band and its
+ * chevrons at ZB_CHEV (-5) on the band; the rule zone and the domino shadows use -6. */
+#define ZB_FLOOR 60
+#define ZB_BAND -4
+#define ZB_CHEV -5
+#define ZB_KERB 0
 /* a flat coloured rectangle on the floor: local offsets (dx, dz) from the centre and half extents (hx, hz), in the
- * frame of the track at (x, z).  The ordering table draws the HIGH buckets first, so a floor marker that must sit on
- * top of the floor slab (drawn at bias 14) needs a NEGATIVE zbias (about -8 .. -12). */
+ * frame of the track at (x, z). */
 static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx, int hz, int r, int g, int b, int zbias) {
     if (nextpri + 64 >= pktend) return;
     SVECTOR v[4];
@@ -2467,10 +2474,9 @@ static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     /* the course track (the original's lit track strip): a bright golden band down the walking lane with dark kerbs,
      * on the main loop and on every branch, so the route reads as one clear track and the store floor beside it is
-     * plainly off the course.  A small dark chevron every 400 units points the way round.  The floor slab is
-     * drawn at bias +14, so the band needs a negative bias to sit ON TOP of it (bias 0 left it behind the floor
-     * and the floor's own tiles showed through as holes); -4 keeps it above the floor and below the rule zone,
-     * the domino shadows and the pads and markers (bias -6 .. -11).  The chevron at -5 sits on the band. */
+     * plainly off the course.  A small dark chevron every 400 units points the way round.  ZB_BAND (-4) puts the
+     * band on top of the floor slab (ZB_FLOOR; at bias 0 the slab's own tiles showed through as holes) and below
+     * the rule zone and the domino shadows (-6) and the pads and markers (-8 .. -12). */
     for (int r = 0; r <= cp->nbr; r++) {
         int L = route_len(r);
         int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
@@ -2485,17 +2491,17 @@ static void draw_world(void) {
             int ax, az, bx, bz, cx, cz, dx, dz;
             track_pos_r(r, s, -hw, &ax, &az, &a);  track_pos_r(r, s, hw, &bx, &bz, &a);
             track_pos_r(r, s1, hw, &cx, &cz, &a);  track_pos_r(r, s1, -hw, &dx, &dz, &a);
-            draw_floor_quadw(y + 2, ax, az, bx, bz, cx, cz, dx, dz, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, -4);
+            draw_floor_quadw(y + 2, ax, az, bx, bz, cx, cz, dx, dz, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, ZB_BAND);
             for (int side = -1; side <= 1; side += 2) {          /* dark kerb strip along each edge of the band */
                 int kx, kz, lx, lz, mx, mz, nx, nz;
                 track_pos_r(r, s, side * hw, &kx, &kz, &a);          track_pos_r(r, s, side * (hw + 18), &lx, &lz, &a);
                 track_pos_r(r, s1, side * (hw + 18), &mx, &mz, &a);  track_pos_r(r, s1, side * hw, &nx, &nz, &a);
-                draw_floor_quadw(y + 2, kx, kz, lx, lz, mx, mz, nx, nz, 72, 50, 32, 0);   /* 0: behind the band (-4) by a safe margin (above the floor slab at 60), so a kerb that folds across the gold on the inside of a tight bend is covered by the band */
+                draw_floor_quadw(y + 2, kx, kz, lx, lz, mx, mz, nx, nz, 72, 50, 32, ZB_KERB);   /* above the floor slab, behind the gold */
             }
             if (s % 400 == 0) {                  /* a chevron at the band centre: two slanted bars pointing forward */
                 for (int k = 0; k < 2; k++) {
                     int ex, ez, ea; track_pos_r(r, s + 130, k ? 26 : -26, &ex, &ez, &ea);
-                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, -5);
+                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, ZB_CHEV);
                 }
             }
         }
@@ -2511,15 +2517,16 @@ static void draw_world(void) {
                 int x, z, a; track_pos_r(0, s, 0, &x, &z, &a);
                 if (!visible(x, z, 600)) continue;
                 int f = ((q / 200) & 1) ? 11 : 14;
-                draw_floor_tile(x, ground_y_r(0, s, 0) + 4, z, (1024 - a) & 4095, (RC[ci][0] * f) >> 4, (RC[ci][1] * f) >> 4, (RC[ci][2] * f) >> 4, hs, -6);
+                /* lane-wide and 200 long (hs = 100): a band across the lane, not a 100 x 100 tile (draw_floor_tile) */
+                draw_floor_quad(x, ground_y_r(0, s, 0) + 4, z, (1024 - a) & 4095, 0, 0, hw, hs, (RC[ci][0] * f) >> 4, (RC[ci][1] * f) >> 4, (RC[ci][2] * f) >> 4, -6);
             }
         }
     }
     set_object(0, 0, 0, 0, 0);   /* the rule-zone tiles drawn above leave the GTE object on their own cell: put the world back before the floor */
-    /* the floor slab at bias 60: far enough behind the band (-4), the rule zone (-6), the shadows (-6) and the
-     * pads and markers (-8 .. -11) that a big 200-unit floor cell never wins the depth race against them, and
-     * still behind every prop, domino and character (bias 0 in front of it) */
-    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, 60); }
+    /* the floor slab at ZB_FLOOR (60): well behind the band (-4), the rule zone and the shadows (-6) and the pads
+     * and markers (-8 .. -12); props, dominoes and the character (0, 0, -30) stay in front of it.  The 14 it used
+     * to use was close enough to the band that a big 200-unit floor cell won the depth race and covered the gold. */
+    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, ZB_FLOOR); }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;

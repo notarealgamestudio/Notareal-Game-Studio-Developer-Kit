@@ -553,6 +553,8 @@ static int attract, attract_t;   /* title attract demo: on while the demo run pl
 static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was replayed from OPTION -> OPENING */
 static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll + stage, SOUND MIXING */
 static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, frame, head it fired from, next marked domino */
+static int cut_pay;                             /* the fired trick's payout, added when its cutscene ends (as in the original) */
+static int chain_hold;                          /* frames the chain waits after a cutscene so the view returns and the popup shows */
 #define CUT_LEN 160          /* how long a trick cutscene holds the chain */
 #define CUT_CUT 112          /* frame the camera cuts to the next marked spot and its row starts to fall */
 typedef struct { const char *n; int s, me; } rank_t;
@@ -968,7 +970,7 @@ static int stam_acc;          /* stamina drain accumulator (characters drain at 
 static void start_part(void) {
     cp = &STAGES[stage].parts[part];
     route = 0; phase0 = 0; fork_us = 0;
-    ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
+    ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; chain_hold = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
     tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0; tile_pop_t = 0;
@@ -999,7 +1001,7 @@ static void reset_level(void) {
     part = 0; cp = &STAGES[stage].parts[0];
     supply = STAGES[stage].supply0;
     stam = day_max(); stam_acc = 0;
-    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; hurry_done = 0;
+    score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; cut_pay = 0; hurry_done = 0;
     tile_pop_t = 0; ta_new = 0; if (time_attack) ta_t = 0;
     banner_t = 0;
     start_part();
@@ -1088,7 +1090,7 @@ static int intruder_who(void) {
 static void chain_end(void) {
     int w = 0;
     for (int i = 0; i < ndom; i++) if (dom[i].state != 2) dom[w++] = dom[i];
-    ndom = w; chain_on = 0; chain_i = 0; chain_len = 0; chain_tricks = 0;
+    ndom = w; chain_on = 0; chain_i = 0; chain_len = 0; chain_tricks = 0; chain_hold = 0;
     if (cleared) {                              /* all required tricks are lit: this part is clear */
         int behind = 0; for (int i = 0; i < ndom; i++) if (dom[i].state == 0) behind++;
         score_add(2000 - behind * 10);                              /* clear bonus, less the dominoes left standing */
@@ -1134,8 +1136,8 @@ static int dom_gap(const dom_t *a, const dom_t *b) {
 /* the next standing marked domino after domino `from`, in the order the player laid them.  A cutscene reaction
  * or a hint tile lands there; -1 when no marked domino is still standing ahead. */
 static int chain_link(int from) {
-    for (int j = from + 1; j < ndom; j++)
-        if ((dom[j].state == 0 || (dom[j].state == 1 && !dom[j].hit)) && dom_marked(&dom[j])) return j;
+    for (int j = from + 1; j < ndom; j++)   /* a domino the chain has not reached yet (even one already flat in a knocked row) */
+        if (!dom[j].hit && dom_marked(&dom[j])) return j;
     return -1;
 }
 /* the chain reaction topples the standing dominoes it skips over on its way to the next marked spot */
@@ -1156,6 +1158,9 @@ static int cut_row_tilt(int i) {
 /* the trick cutscene ends (or is skipped): the gadget reaction knocks the next row down at the next marked spot
  * (a switch pad or a hint tile) and the chain carries on from there, so one bump can run the whole combo. */
 static void cut_finish(void) {
+    /* the original pays the trick and pops its value when the cutscene ends and the view is back on the course */
+    if (cut_pay > 0) { score_add(cut_pay); cut_pay = 0; }
+    pop_t = 48;
     if (cut_link >= 0 && cut_link < ndom && dom[cut_link].state != 2 && !dom[cut_link].hit) {
         int row = 0;
         for (int j = cut_link; j < ndom && row < 12; j++, row++) {
@@ -1169,6 +1174,7 @@ static void cut_finish(void) {
         }
         knock_between(cut_from, cut_link);
         chain_i = cut_link;
+        chain_hold = 40;                              /* the view returns and the trick's popup floats before the next row fires */
     }
     cut_link = -1;
     state = ST_CHAIN; timer = 0;
@@ -1180,6 +1186,7 @@ static void update_chain(void) {
         if (e->state == 1) { e->tilt += CHAIN_GROW + e->tilt / CHAIN_DIV; if (e->tilt >= FALL_MAX) { e->tilt = FALL_MAX; e->state = 2; } }
     }
     int done = 0;
+    if (chain_hold > 0) { chain_hold--; return; }   /* hold the chain head while the popup shows over the returned view */
     if (chain_i >= ndom) done = 1;
     else {
         dom_t *d = &dom[chain_i];
@@ -1190,8 +1197,13 @@ static void update_chain(void) {
             { int gi = d->trick >= 0 ? d->trick : trick_at(d); if (gi >= 0) {      /* the falling domino reaches the pad cell */
                 gad_t *g = &gad[gi]; g->fired = 1; g->t = 0; tricks++; chain_tricks++;
                 if (g->required) req_done++;
-                score_add(g->val * chain_tricks);                   /* each trick has its own value, times its chain link */
-                pop_t = 48; pop_bonus = g->val * chain_tricks; pop_mul = chain_tricks;   /* the score pops up over the row */
+                /* the original's pad payout (overlay stubs at 0x800c2034: "j common; addiu s1,K"): the trick's own
+                 * value K is doubled when the run is in FAST mode (0x800a5248 != 0), times its link in the chain, and
+                 * paid when the cutscene ends with "K" or "KXlink" popping up over the pad (attract reel: pool 150 ->
+                 * "300", cards 200 -> "400" then "400X2" for 800). The popup waits for the cutscene, as in the original. */
+                { int base = g->val * (speed_sel ? 2 : 1);
+                  cut_pay = base * chain_tricks;
+                  pop_bonus = base; pop_mul = chain_tricks; pop_t = 0; }
                 { int ppx, ppz, ppa; track_pos_r(g->route, g->s, g->lat, &ppx, &ppz, &ppa);
                   pop_x = ppx; pop_y = ground_y_r(g->route, g->s, g->lat) + 210; pop_z = ppz; }
                 supply += (character == NCHAR - 1) ? g->refund / 2 : g->refund;   /* each trick gives its own refund; AIDOM gets half */
@@ -1478,7 +1490,7 @@ static void update_run(void) {
         int ds = sdiff_r(route, dom[0].s, ps); if (ds < 0) ds = -ds;
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
         if (ds <= BUMP_ALONG && dl <= BUMP_LAT) {
-            chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; state = ST_CHAIN; timer = 0;
+            chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; chain_hold = 0; cut_pay = 0; state = ST_CHAIN; timer = 0;
             se_play(SE_BUMP);
         } else if (ds <= 90 && dl > BUMP_LAT && bump_hint_cool == 0) {
             /* he came round to the first domino in another lane: say what to do (this pass does not bump the line) */
@@ -3403,8 +3415,12 @@ static void game_frame(void) {
     title_bg_on = 0;                        /* any 3D frame overwrites the title picture: the title must reload it */
     setRGB0(&db[dba].draw, 34, 22, 14);     /* the 3D stages clear to the dark room void (the front end left the mat tan) */
     {
-        int fr = route, fs = cur_s(PS);
+        int fr = route, fs = cur_s(PS), flat = plat;
         if ((state == ST_CHAIN || state == ST_RESULT) && chain_i >= 0 && chain_i < ndom) { fs = dom[chain_i].s; fr = dom[chain_i].route; }
+        /* the trick's value floats over the pad that just fired: while it shows, the view holds on that pad */
+        if (state == ST_CHAIN && chain_hold > 0 && cut_g >= 0 && cut_g < cp->ngad) {
+            fs = gad[cut_g].s; fr = gad[cut_g].route; flat = gad[cut_g].lat * 10 / 6;
+        }
         if (state == ST_CARD) {
             /* loading / stage card: an angled live view of the start of the real course (no orbit through the
              * props); the load beat sits a little higher and turns slowly toward the card view */
@@ -3435,8 +3451,8 @@ static void game_frame(void) {
         } else {
             /* chase camera: right behind Dom along his own heading, so he stays in the middle of the view and the view turns
              * the moment his course turns (the old one sat 860 units back along the track and lost him at every bend) */
-            int wx, wz, wa; track_pos_r(fr, fs, plat, &wx, &wz, &wa);
-            int cx, cz, ca; track_pos_r(fr, fs, plat * 6 / 10, &cx, &cz, &ca);
+            int wx, wz, wa; track_pos_r(fr, fs, flat, &wx, &wz, &wa);
+            int cx, cz, ca; track_pos_r(fr, fs, flat * 6 / 10, &cx, &cz, &ca);
             (void)wx; (void)wz; (void)ca;
             { int back, hgt, pitch, yoff; rail_cam(fs, &back, &hgt, &pitch, &yoff);
               int wy = (wa + yoff * 4096 / 360) & 4095;

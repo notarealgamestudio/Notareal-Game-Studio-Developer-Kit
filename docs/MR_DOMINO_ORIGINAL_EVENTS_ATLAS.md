@@ -212,27 +212,33 @@ and "B.P. JACK 93" boards.
 
 ## 6. What this means for Mr. Domino 2
 
-Already matching the original (no change needed):
+Applied to Mr. Domino 2 (thirty-second build, 30 December 2026) from this study:
 
-- Trick cutscene = camera cut to the gadget, HUD kept, no banners; popup then return (`main.c`
-  `cutscene`/`pop_t` already do this).
-- Popup format "value" and "value xN" for the chain multiplier (`pop_bonus`, `pop_mul`).
+1. **Per-trick value, chain link, FAST double** (`src/main.c`, `update_chain()` at the fire): the stage
+   JSON already gave every trick its own value from the original's K list (100/120/150/200/250) since
+   the audit build, but the code added `val * chain_tricks` while the popup printed `val * chain_tricks`
+   with the multiplier again (e.g. `300X2` for 300 points) and paid no FAST double. Now the trick books
+   `base = val * (speed_sel ? 2 : 1)` and `cut_pay = base * chain_tricks`, with `pop_bonus = base`,
+   `pop_mul = chain_tricks`: the popup shows the base value (`150`) and the chain link (`200X2`), and
+   the score adds base x link, matching 0x800c2034 (`lh 0x800a5248`) and the attract reel (pool 150 ->
+   `300`, score 365 -> 666; cards 200 -> `400` then `400X2` = 800, score 706 -> 1506).
+2. **Payout and popup at the cutscene end** (`cut_finish()`): the score and `pop_t = 48` now come when
+   the 160-frame cutscene ends (natural end or START skip), as in the original where the score stays
+   100 during the cutscene and becomes 200 with the `100` popup when the view returns (player run,
+   frame 8520). Before, the 48-frame popup ran behind the cutscene and was never seen.
+3. **Popup over the pad inside a chain**: `cut_finish()` sets `chain_hold = 40` when the cutscene links
+   to the next marked domino; `update_chain()` waits on it, the chase camera holds on the pad that
+   fired, the popup floats over the course, then the knocked row fires the next trick. `chain_link()`
+   takes any marked domino not yet hit (`!dom[j].hit`) so a row the hold flattened still counts. This
+   is the sequel's version of the original's "camera stays near the pad while the value pops" rhythm.
 
-Worth changing when the trick/event code is next touched (not done in this turn, to keep this study
-change separate):
+Left as they are (deliberate differences):
 
-1. **Per-pad base values**: the original's pads pay their own base (stage 1: 100/120/150/200/250),
-   doubled in FAST and multiplied by the chain position, and the popup shows that number; the
-   sequel pays a flat 500 x trick number. Stage JSON could carry a `bonus` per trick and `hud()`
-   print `bonus*mult`.
-2. **Trigger semantics**: original arms the trick when the *chain cell level* at the pad reaches
-   the tile's threshold (`level<<10 | row<<3 | col` word, 8x5 threshold table); pads are placed by
-   tile id. The sequel's "domino within reach of the pad -> trick set" is a fine simplification, but
-   the per-pad coords/K/tile ids from the overlays can drive exact pad placement and values.
-3. **Stage-1 pad values** (from the disc): the five pads pay 100, 120, 150, 200, 250 in tile order;
-   the two full-colour tricks seen in the demo are the pool table (300 = 150 x2) and the card houses
-   (400 x2 = 200 x2 x2). These values are the original's, useful if Quick Mart's flat 500 x trick
-   number is ever replaced.
+- **Trigger semantics**: the original arms the trick when the *chain cell level* at the pad reaches the
+  tile's threshold (`level<<10 | row<<3 | col` word, 8x5 threshold table); pads are placed by tile id.
+  The sequel's "domino within reach of the pad -> trick set" stays as a simplification; the per-pad
+  coords/K/tile ids from the overlays are in `tools/overlay_dis.py` for later exact pad placement.
+- Trick refunds / supply (sequel A1 economy) are the sequel's own.
 
 ## 7. Open items
 

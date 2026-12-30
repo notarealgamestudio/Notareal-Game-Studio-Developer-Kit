@@ -733,21 +733,24 @@ int main(int argc, char **argv) {
         chk(gad[0].armed || gad[0].fired, "a domino laid on the trick switch arms it");
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
-        chk(score >= gad[0].val, "the trick scores its own value");
-        chk(pop_t > 0 && pop_bonus == gad[0].val && pop_mul == 1, "the trick's own value pops up over the falling row");
+        chk(pop_t == 0, "no trick popup is shown while the cutscene holds the camera on the gadget (as in the original)");
         chk(supply == sup0 - ndom + gad[0].refund, "the fired trick gives its own refund back");
-        { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(f2 < 30 ? PAD_START : 0, 1); f2++; }
-          chk(state == ST_CHAIN, "START skips the trick cutscene and the chain goes on"); }
+        { int f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+          chk(state == ST_CHAIN && f2 >= CUT_LEN - 2, "the trick cutscene plays its full length and hands the chain on");
+          chk(pop_t > 0 && pop_bonus == gad[0].val && pop_mul == 1, "when the view returns the trick's own value pops up over the pad");
+          chk(score >= gad[0].val, "the trick pays its own value when the cutscene ends"); }
     }
     begin(0, 0);
     {
-        int f = 0;
+        int f = 0, sc = 0, v = gad[0].val;
         while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
         chk(state == ST_CUT, "a trick cutscene starts the moment the switch fires");
-        step(0, CUT_LEN - 15);
-        chk(state == ST_CUT, "the cutscene holds the chain for its full length");
-        step(0, 20);
-        chk(state == ST_CHAIN || (state == ST_CUT && cut_g != 0), "the trick cutscene ends by itself and the chain goes on");
+        step(0, 12);
+        sc = score; step(PAD_START, 1);
+        chk(state == ST_CHAIN, "START skips the trick cutscene and the chain goes on");
+        chk(pop_t > 0 && pop_bonus == v && pop_mul == 1 && score - sc >= v,
+            "a skipped cutscene still pays the trick and pops its own value over the course");
+        step(0, 2);
     }
 
     /* ---- 12b. cell rule: a pad is set only while a standing domino is in its cell ---- */
@@ -909,11 +912,19 @@ int main(int argc, char **argv) {
                 f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
                 chk(state == ST_CHAIN, "the first cutscene ends by itself and hands the chain on");
                 step(0, 2);
-                chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2,
-                    "the cutscene reaction drops the next row and the next trick fires in the same chain");
+                chk(state == ST_CHAIN && cut_g == idx[0] && pop_t > 0 && pop_bonus == gad[idx[0]].val && pop_mul == 1,
+                    "the view returns and the first trick's own value pops up before the next row fires");
+                f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
+                chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2 && f2 >= 30,
+                    "after the popup the reaction drops the next row and the next trick fires in the same chain");
                 { int v0 = gad[idx[0]].val, v1 = gad[idx[1]].val;
-                  chk(v0 > 0 && v1 > 0 && score - s0 >= v0 + 2 * v1, "the combo pays the first trick's value then twice the second trick's value");
-                  chk(pop_t > 0 && pop_bonus == 2 * v1 && pop_mul == 2, "the second trick of the combo pops its doubled value (X2)"); }
+                  chk(v0 > 0 && v1 > 0 && score - s0 >= v0, "the first trick of the combo paid its own value when its cutscene ended");
+                  chk(pop_t == 0 && pop_bonus == v1 && pop_mul == 2,
+                      "the second trick of the combo is booked as its own value with the X2 chain link, its popup held for the cutscene");
+                  f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
+                  chk(state == ST_CHAIN, "the second trick's cutscene ends by itself");
+                  chk(score - s0 >= v0 + 2 * v1, "the combo pays the first trick's value then twice the second trick's value");
+                  chk(pop_t > 0 && pop_bonus == v1 && pop_mul == 2, "the second trick of the combo pops its own value with the X2 chain link (vX2)"); }
                 f2 = 0; while (f2 < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f2++; }
                 chk(state == ST_RUN && ndom == 0, "the chain ends with both trick lines down (the stage needs more, so the run goes on)");
                 (void)mt; (void)sc; (void)rq;
@@ -1000,6 +1011,19 @@ int main(int argc, char **argv) {
         chk(score == 0, "normal speed with no throttle scores nothing: the FAST mode itself adds no points");
         ps16 = 0;
     }
+    /* the original's FAST speed mode doubles a trick's value before its chain link (0x800a5248 != 0): the pool-table
+     * 150 paid "300" and the card house 200 paid "400" then "400X2" (= 800) in the original's own attract reel */
+    begin(0, 1);
+    {
+        int f = 0, v = gad[0].val;
+        while (f < 2500 && !gad[0].fired && state != ST_FAIL) { step(bot_pad(), 1); f++; }
+        chk(gad[0].fired && state == ST_CUT, "a FAST run fires the first trick the same way");
+        f = 0; while (f < 400 && state == ST_CUT) { step(0, 1); f++; }
+        chk(state == ST_CHAIN, "the trick cutscene ends by itself in the FAST run too");
+        chk(pop_t > 0 && pop_bonus == 2 * v && pop_mul == 1, "at FAST the popup shows twice the trick's SLOW value (K doubled, as in the original)");
+        chk(score >= 2 * v, "at FAST the trick pays twice its SLOW value");
+    }
+    begin(0, 0);
     /* ---- 15. START pauses; CIRCLE or START resumes; EXIT resumes at once; RESTART and RETIRE ask ARE YOU SURE? ---- */
     begin(0, 0);
     step(PAD_CROSS, 30);

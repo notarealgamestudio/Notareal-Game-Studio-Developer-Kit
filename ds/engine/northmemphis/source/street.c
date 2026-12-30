@@ -1,12 +1,9 @@
-// Memphis Sigil: North Memphis - street campaign layer.
-//   GTA-style slice on the 3D open world, set in real North Memphis: Smokey City, Frayser, Raleigh and
-//   Hyde Park. Four original street gangs hold the four districts, guns with ammo and auto-aim, six occult
-//   talismans / rings / jewelry with equip effects, and the eight sigil tapes as collectible lore artifacts.
-//   The urban legend (in the 1997 story: the block says eight Memphis rap tapes trap murder victims' souls) is
-//   told in the story text and never as a lore book: cheap 4-tracks, worn cassettes, a TR-808 and
-//   horror movie samples. The real 1990s history the story leans on (Juicy J and DJ Paul, Crunchy Black,
-//   Tommy Wright III, Children of the Corn, Evil Pimp) is told factually, never as an accusation.
-//   Real tape releases are used as artifact names only; the gangs, deaths and cult are original fiction.
+// Memphis Sigil: North Memphis - street layer (LEGACY BUILD).
+//   The old open-world slice set in North Memphis (Smokey City, Frayser, Raleigh, Hyde Park): four crews,
+//   guns, relics, the eight sigil tapes and their case. The 2026-12-30 replan (docs/plan/NORTH_MEMPHIS_REPLAN.md)
+//   replaces this layer with the sigil recipe loop (kill, record, press, sell, fear charges); the satchel,
+//   relics, dice crate and story text cards are scheduled for removal in MS-20. No lore text is kept here.
+//   Real tape releases are used as tape names only; the crews, deaths and cult are original fiction.
 #include "icw.h"
 #include "street.h"
 #include <stdio.h>
@@ -1275,7 +1272,7 @@ void street_hud_draw(u16 *fb, int d)
 
 static void satchel_tapes(u16 *fb)
 {
-    int y = 43;
+    int y = 45;
     for (int i = 0; i < N_TAPES; i++) {
         int got = (st_tape_mask & (1 << i)) != 0;
         if (i == st_sel) fill_rect(fb, 6, y - 1, 250, y + 9, RGB15(20, 16, 4));
@@ -1284,9 +1281,9 @@ static void satchel_tapes(u16 *fb)
         draw_text_fit(fb, font_ui_bin, 128, y, b, i == st_sel ? RGB15(31, 28, 12) : (got ? RGB15(31, 31, 31) : RGB15(15, 16, 22)), 240);
         y += 10;
     }
-    fill_rect(fb, 6, 124, 250, 175, RGB15(1, 1, 3));
-    fill_rect(fb, 6, 124, 250, 125, RGB15(29, 23, 7));
-    int ty = 127;
+    fill_rect(fb, 6, 126, 250, 175, RGB15(1, 1, 3));
+    fill_rect(fb, 6, 126, 250, 127, RGB15(29, 23, 7));
+    int ty = 128;
     int got = (st_tape_mask & (1 << st_sel)) != 0;
     if (got) {
         st_wrap(fb, 10, &ty, 236, "TAPE IN THE CASE.", RGB15(31, 28, 12), 9, 168);

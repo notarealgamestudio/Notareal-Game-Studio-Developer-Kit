@@ -64,6 +64,22 @@ NORTH MEMPHIS is a night-time 3D game on Nintendo DS set in 1997 Memphis. You ru
 
 The eight original masters are the top goal. Each district crew leader guards one master tape. You cannot buy or find it on the ground: beat the leader, record his last verse, and the master is yours. Eight masters open the final night at the warehouse. This replaces the old pickup list.
 
+## 4a. Controls and numbers (MS-21 spec)
+
+**Controls.** D-pad moves, steers, drives. A interacts (enter door, sell, press). B runs / backs out. X opens the phone map only (the satchel key is gone). L switches weapon. R fires. **Hold R to record:** when a body is fresh and no live target is under the crosshair, standing within 1.6 m of a downed man turns R into RECORD; hold it 1.2 s with the reel icon up. Car: A in/out, D-pad steer, UP gas, DOWN brake, L radio, R window fire.
+
+**Recording.** A body is fresh for 20 s after the kill. Sample value starts at 1 and adds 1 for each true thing around the body: train passing within 30 m, siren or rain active, ritual candle or sodium lamp within 4 m, the Pyramid fence within 12 m, another shot within 10 m. Sample value stays on the tape in the case until it is pressed.
+
+**Press (TAPE LAB desk, the existing studio room).** Sample slot + one drum loop + three knobs: SPEED (0.75x..1.5x), HISS (0..100), LOOP (1..4 bars). PRESS turns the sample into one dub. Plain dub (no sample) sells for $15; a sampled dub sells for $15 x (1 + sample value), doubled at FEAR 3 and up.
+
+**Fear per district (0..5).** Rises by one per 2, 4, 7, 10, 14 cursed dubs sold in that district; falls by one after 60 s with no cursed sale and no fresh body. Price multiplier by fear: 1.0, 1.25, 1.5, 2.0, 2.5, 3.0. Mix parameters by fear (hiss %, wow/flutter % pitch, dropouts per minute, pitch offset in semitones): 0: 10, 0.0, 0, 0 | 1: 25, 0.4, 0, -1 | 2: 40, 0.8, 1, -2 | 3: 55, 1.2, 2, -3 | 4: 70, 1.8, 4, -4 | 5: 85, 2.5, 6, -5.
+
+**Heat (police, 0..5 stars).** +1 per body seen by a witness, +1 per open cursed sale. MPD stop takes $25 per star and clears the stars; lying low clears one star per 60 s.
+
+**Gear upgrades (cash, shown as gear in the studio room).** MIC $80: recording window 30 s, +1 sample value. 4-TRACK $150: top speed 2.0x, sampled dubs pay x1.5. DRUM BOX $120: three extra loops. DUPLICATOR $200: two dubs per press. CAR $300: a faster car parked at the TAPE LAB. Guns come from crew leaders only (pistol start, shotgun from the first leader, SMG from the fourth).
+
+**Why guns and police stay.** The lore's Memphis is one of the murder capitals of the USA and the tapes are full of violence; guns are the language of the street and the MPD stars are the city's pressure on a black-market trade, not a GTA score. Nothing else from the old frame stays.
+
 ## 5. Sound is a mechanic
 
 - **Lo-fi chain (DSP, on the existing synth):** sample-rate crush, bit crush, hiss noise floor, wow and flutter LFO on pitch, low-pass/high-pass, mono blend, random channel dropout (one side goes silent, as the video notes on the real tapes).
@@ -84,11 +100,20 @@ The eight original masters are the top goal. Each district crew leader guards on
 
 Roads, bus stops, the car and the phone map stay; the map is re-laid so Four Corners, Riverside and the Pyramid are distinct, reachable places, and the district card names them.
 
-## 7. The eight masters and the crews
+## 7. The eight masters and the producers (replaces Kilo, Tex, Count, Reverend)
 
-- Each crew (or lone producer) holds one master. The leader is the producer: Ten Wanted Men / Tommy Wright-style studio boss at Four Corners, Children of the Corn in Raleigh, Maniac, Lil Ramsey, H.O.H., Mr. Tinimaine (Pyramid cover on his wall), Psycho, N.O.D.
-- Beating a leader and recording his verse takes the master and unlocks that tape's beat for the TAPE LAB and its track on the radio.
-- The old named leaders (Kilo, Tex, Count, Reverend) are replaced by eight producers tied to the tapes. Fewer, harder, each with a place and a sound.
+| Master | Producer leader | Turf | Unlocked beat |
+|--------|-----------------|------|---------------|
+| Maniac - The World of a Psycho | "THE MANIAC" | North Memphis garage | Hellraiser drone |
+| Lil Ramsey - Goin' Undercover | "RAMSEY" | Smokey City corner | Losing My Mind loop |
+| Psycho - The Return of Psycho | "PSYCHO" | Frayser tracks | Smell of the Smoke |
+| Ten Wanted Men - Wanted Dead or Alive | "TEN" (Four Corners boss) | Whitehaven, Four Corners | Junkie Junk / Four Corners Pt 3 |
+| Children of the Corn - The Single | "LIL GRIMM" | Raleigh lots | Deep Into the Woods |
+| H.O.H. - Livin' in a Casket | "HOH" | Raleigh south | G-funk-meets-trap bounce |
+| Mr. Tinimaine - 19 Tini 5 | "TINI" | Hyde Park, Pyramid road | Voices in My Head / Last Man Standing |
+| N.O.D. - Niggaz of Destruction | "N.O.D." | Hyde Park river end | Fugitive piano |
+
+Each leader guards one master. Beating the leader and recording his last verse takes the master and unlocks that tape's beat in the TAPE LAB and on the radio. Leaders are fewer and harder (one per tape, not four per district); their crews are smaller and tied to the same tape.
 
 ## 8. Fear and heat
 
@@ -97,28 +122,45 @@ Roads, bus stops, the car and the phone map stay; the map is re-laid so Four Cor
 - **CASH:** dubs, upgrades, the ending stake.
 - **Display:** icons only (tape reel, small fear bars, stars, cash). No lore text, no tables.
 
-## 9. What is cut
+## 9. What is cut, and what happens to each existing system
 
-- Satchel lore pages, tape fact lists, legend and truth text (removed already in this pass).
-- All long story cards and text prologues. A one-line hint is the maximum.
-- Occult relic RPG gear (talismans, rings, jewelry, equip stats).
-- The dice crate and hidden ground pickups for tapes.
-- The old four-chapter story-text campaign.
-- Anything that can only be explained in a paragraph.
+| Old system | Decision |
+|------------|----------|
+| LORE tab, 4 pages, tape fact text | Cut now (done) |
+| Story cards (prologue 3 pages, 4 chapter intros, clear cards, ending essay) | Cut. Replaced by 2-4 word visual banners and the world itself; the ending is a staged scene |
+| Satchel (TAPES / RELICS / X key) | Cut. X opens the phone map only |
+| 6 relics with equip stats | Cut. Gear upgrades are studio equipment, not magic items |
+| Dice crate | Cut |
+| Ground tape pickups, 8 pink blips | Cut. Masters come only from producer leaders |
+| Four crews with 4 members each, Kilo/Tex/Count/Reverend | Replaced by 8 tape producers and their small crews |
+| Corner store / barber / pawn shops | Corner store becomes a dub buyer; ammo comes with guns from leaders; barber and pawn shop cut |
+| NPC talk with topic menus | One-line barks only (sound and look, no menus) |
+| Bus stops, farm truck, phone map, car, wanted stars, WASTED/BUSTED banners | Kept; WASTED/BUSTED stay as 1 s banners |
+| TAPE LAB studio workstation (8x16 sequencer, FILES, 8 .msig slots) | Kept as the music room; the PRESS desk is added in the same room |
+| Phonk synth, radio stations, district tracks | Kept; tracks become the 8 tape beats and are warped by FEAR |
 
-Kept because they serve the new design: the 3D town engine, walk/run/car, guns, phone map, TAPE LAB studio workstation, phonk synth, night look (dusk bands, sodium lamps, traffic), rain, wanted stars, WASTED/BUSTED banners, and the Pyramid silhouette.
+## 10. Modules, save data, and build steps
 
-## 10. Build plan (each step playable and checked)
+**New files (street.c and world.c only call them):**
+- `source/econ.c` / `econ.h`: FEAR[4], HEAT, dub stock (plain, cursed), prices, upgrade mask, tick rules; no SDL/NDS calls (host-testable).
+- `source/tape_dsp.c` / `tape_dsp.h`: the lo-fi chain (crush, hiss, wow/flutter, dropout); tested by `ds/tests/test_tape_dsp.c` on the host.
+- `source/masters.h`: the 8 producer rows (name, turf spawn, master tape index, beat id, crew size).
+- `source/recipe.c` / `recipe.h`: the recipe state machine and prompts (target, fresh body, record progress, press, sell, charge) - HUD icons only.
+- `ds/tests/north_replan_probe.py`: new probe replacing the ms12 assertions for cut features (clean boot with no text card, no satchel key, record, press, sell, fear rise, master capture).
 
-| ID | Step | Done when |
-|----|------|-----------|
-| MS-20 | **Reset and cut.** Remove the satchel from play, all story text cards, relics, dice crate and text pickups; title and opening film trimmed to a visual title; probe updated. | ROM builds; screen shows free roam with no satchel key; probe passes |
-| MS-21 | **The recipe loop.** Target, kill, hold-R record, TAPE LAB press with 3 knobs, sell at corners, fear and price rise. Icons only. | Probe: kill a target, record a sample, press a cursed dub, sell it, fear and cash rise; screens of each step |
-| MS-22 | **Sound of the sigil.** Lo-fi DSP chain, fear-driven mix, eight tape-style district tracks, diegetic radios and boomboxes. | Host test of the chain passes; district tracks switch with fear; probe checks the chain params change with fear |
-| MS-23 | **Real Memphis map.** Four Corners crossroads, Riverside warehouses with the robed scene, Pyramid destination, crew turfs, re-laid streets and signs. | Screens of all three places; probe walks to each |
-| MS-24 | **The eight masters.** Eight producer-leaders, record-the-verse capture, unlocked beats; 8/8 opens the final night. | Probe takes one master and then all eight; screens |
-| MS-25 | **Truth ending.** Burn or keep as a staged scene with street changes after; no text essay. | Probe completes both endings; screens |
-| MS-26 | **No-code pass.** Tape names, leaders, fear prices, mix presets and the chain knobs exposed in the editor for a non-coder. | Editor round trip saves and loads the new values |
+**Save fields (appended to the existing save block, old saves default to zero):** `fear[4]` bytes, `heat`, `dub_plain`, `dub_cursed`, `masters_mask`, `upgrade_mask`, `sample_val`, `sample_kind`.
+
+**Also cut from the old campaign:** `STY_PRO`, `STY_INTRO`, `STY_CLR`, `STY_END` text pages, `satchel_*`, `RELICS`, `PKDEF` tape/relic rows, `street_dice`.
+
+| ID | Step | Target (build + check) |
+|----|------|------------------------|
+| MS-20 | **Reset and cut.** Remove story cards, satchel, relics, dice crate and tape pickups from the build; X = phone map; title and opening film trimmed to visuals; new `north_replan_probe.py`; old ms12 probe retired | Build; clean-boot probe: free roam at once, no text card, no satchel key, no relic/dice symbols linked; screens |
+| MS-21 | **The recipe loop.** recipe.c, econ.c, HUD icons, record prompt, PRESS desk in the TAPE LAB, corner buyers, fear/heat/price per section 4a | Probe: kill a leader, record, press a sampled dub, sell it, FEAR and cash rise, price doubles at FEAR 3; screens of record, desk, sale |
+| MS-22 | **Sound of the sigil.** tape_dsp.c, fear menu in section 4a, 8 tape beats, diegetic radios/boomboxes | `test_tape_dsp.c` passes on host (hiss floor rises, pitch drift rises, dropout count rises with fear); probe reads chain params at fear 0 and 5 |
+| MS-23 | **Real Memphis map.** Four Corners crossroads (Whitehaven), Riverside warehouses with the robed watch scene, Pyramid destination, 8 turf spawns, re-laid roads and signs | Probe walks/drives to Four Corners, Riverside and the Pyramid fence; screens of each and of the robed scene |
+| MS-24 | **The eight masters.** masters.h, 8 producer leaders, last-verse capture, unlocked beats; 8/8 opens the final warehouse night | Probe takes one master then all eight; screens of a leader fight and 8/8 gate |
+| MS-25 | **Truth ending.** Burn or keep staged at the warehouse and Four Corners; street, mix, price and crew state change after; no essay text | Probe completes both endings and checks post-state values; screens |
+| MS-26 | **No-code pass.** Tape names, producer leaders, fear thresholds, prices, mixer presets and chain knobs editable in the editor | Editor round trip saves and loads; `gen_editor` bundle; test_kit passes |
 
 ## 11. Working rules from now on
 

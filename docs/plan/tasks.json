@@ -5379,6 +5379,30 @@
       "depends": [
         "WP-7.213"
       ]
+    },
+    {
+      "id": "MS-30",
+      "phase": 8,
+      "title": "North Memphis studio-grade upgrade study: recipe/ingredient audit, reference DS screens, costed world + studio upgrade plan",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md",
+        "ds/kit/nrrecipes.js",
+        "ds/kit/nrsigil.js",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/editor/editor_recipes.js",
+        "ds/editor/editor_games3d.js"
+      ],
+      "deliverable": "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md (recipe audit: 190 ingredients, 22 built-in recipes, 9 music ingredients and 3 music recipes only set BPM/swing; 10 starters verified; reference findings from Korg DS-10, KORG M01D and GTA Chinatown Wars; 20 costed upgrades U01-U20, 93-145 dev-days, 42-67 day minimum cut, 18-28 day first visible win; release order, file map, constraints, acceptance tests). Plan only, no gameplay code changed.",
+      "done_when": "Plan doc exists with verified counts and arithmetic; session log and nrknowledge entry added; doc/task/knowledge tests green; no code or ROM touched.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-29"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Deep-dive study requested after MS-29. Reference screenshots viewed only for design (no Korg/GTA assets or branding copied). Findings: studio tempo follows render rate (~57% at 34 fps); 11 tabs at 23x15 px and 16 px buttons; bottom HUD overloaded; only 4 districts and MS-22..25 open; editor North Memphis panel still describes THE EIGHTH PRESSING; music recipes only BPM/swing and no northmemphis/.msig target. Checks: test_docs.js, test_tasks.js, test_knowledge.js, gen_taskboard.js --check. NOT VERIFIED: proposed upgrades are not built; no audio-by-ear, hardware, browser editor or reference runtime test."
     }
   ]
 }

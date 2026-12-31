@@ -1330,7 +1330,8 @@ def ending_scene(who, t):
 STAFF_LEN = 1900
 STAFF_GAP = 19
 STAFF_LINES = [
-    "*NO ONE CAN STOP MR. DOMINO 2", "",
+    # the game title is the one heading drawn at double size: split over two lines so it fits the 320-pixel picture
+    "*NO ONE CAN STOP", "*MR. DOMINO 2", "",
     "*BACK FROM THE BONEYARD", "",
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
     "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   D-M-?0", "AIDOM   THE CHROME ONE", "",
@@ -1342,6 +1343,24 @@ STAFF_LINES = [
     "*STAGE ART", "EIGHT STAGES AND A PLAY ROOM", "",
     "*THANK YOU FOR PLAYING!", "THE LINE REACHED THE MOTHER DOMINO.", "SEE YOU IN THE NEXT CHAIN!", "",
 ]
+
+
+def staff_fit_check():
+    """Return the staff-roll lines that are too wide for the 320-pixel picture.
+
+    The first two lines (the game title) are the double-size bubble heading; every other line is normal size.
+    The dark side bands take 46 pixels each side, so a line must be at most W - 92 wide, plus 2 pixels of
+    outline on each side for the bubble lines.
+    """
+    bad = []
+    for i, line in enumerate(STAFF_LINES):
+        if not line:
+            continue
+        big = line.startswith('*') and i < 2
+        s = line[1:] if line.startswith('*') else line
+        if tw(s, 2 if big else 1) + (4 if big else 0) > W - 92:
+            bad.append(line)
+    return bad
 
 
 def staff_frame(t):
@@ -1376,7 +1395,7 @@ def staff_frame(t):
         if y < -14 or y > H:
             continue
         if line.startswith('*'):
-            if i == 0:
+            if i < 2:
                 bubble_text(d, 0, y, line[1:], 2, center=True, top=(255, 232, 110), bot=(224, 140, 40))
             else:
                 text(d, 0, y, line[1:], 1, (255, 222, 90), center=True, shadow=(60, 30, 14))
@@ -1422,6 +1441,12 @@ def preview(outdir, film=None, frames=None):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
+    if args == ["--check"]:
+        bad = staff_fit_check()
+        for line in bad:
+            print("too wide for the picture:", line)
+        print("staff roll lines fit" if not bad else "%d staff roll lines too wide" % len(bad))
+        raise SystemExit(1 if bad else 0)
     out = "/tmp/films_prev"; film = None; frames = None
     i = 0
     while i < len(args):

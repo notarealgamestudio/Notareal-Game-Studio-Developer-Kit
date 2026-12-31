@@ -39,6 +39,10 @@ int street_heat(void);
 void street_heat_add(int n);            /* GTA-style crime: +n stars up to 5, resets the cool-off */
 void street_heat_keep(void);            /* MPD in sight: the stars do not cool off */
 int  street_gang_target(float px, float pz, float *x, float *z);   /* 1 leader, 5 crew, 0 none (skips captured masters) */
+int  street_fresh_body(float px, float pz, float *x, float *z);   /* 1 while an unrecorded body is fresh; nearest spot written */
+int  street_story_step(void);       /* 0 kill, 1 record, 2 press, 3 sell, 4 all eight tapes */
+int  street_story_master(void);     /* next master 0..7, -1 when the ritual is complete */
+void street_player_gun_draw(float px, float pz, float yaw);   /* the gun in the player's hand */
 int  street_car_hit(float x, float z, float speed);   /* a moving car hurts the crew; returns how many were hit */
 int  street_gunshot(float *x, float *z);   /* 1 while a gunshot was heard a moment ago; the spot is written */
 enum { ST_GUARD, ST_CHASE, ST_ATTACK, ST_FLEE, ST_COWER, ST_N };   /* crew states (gang_state, probe reads them) */
@@ -47,7 +51,14 @@ int street_car_fire(float px, float pz, float yaw);
 int street_overlay(void);
 void street_overlay_draw(u16 *fb);
 int street_spot_pos(int d, float *x, float *z);
+/* pimping quest: 6 street hookers, trust 0..2 each; trust 2 joins the crew. Saves in bytes 2-3. */
+#define PIMP_GIRLS 6
+extern const unsigned char pimp_hooker_fs[PIMP_GIRLS];
+extern unsigned char hooker_trust[PIMP_GIRLS];
+extern int pimp_jewel, pimp_suit, pimp_safe;   /* gifts bought by the crew; safe payouts in a row (0..3) */
+int pimp_crew_count(void);
 extern int st_rec_prog, st_rec_need, st_near_body;
 extern int st_style;            /* player look 0..2 (world.c player_look) */
+extern int st_busted;           /* BUSTED count (street.c), used by the pimping safe streak */
 extern float st_pyaw;
 #endif

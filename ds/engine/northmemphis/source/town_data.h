@@ -12,7 +12,9 @@
 // Firestone and International Harvester plants, white MPD cars with the blue and gold stripe and 911 on
 // the fender, the Summer Youth jobs drive, Gooch Park and the Hollywood library and clinic, the Thomas
 // Street barbershops and hot-wings stands, the anti-drug marches, and the 1996 plan to tear down the
-// projects. NPC `act`: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning.
+// projects. NPC `act`: 0 walks, 1 jook / buck jump dancing, 2 crouched at the dice crate, 3 leaning,
+// 4 Miami bounce dancing, 5 reggaeton / perreo dancing, 6 street hooker (A buys a $40 date: HP full, FEAR up;
+// two dates build trust, a trusted girl starts the pimping quest, up to 5 more girls join the crew and earn cash).
 // Included by world.c after the Bldg / Exit / NpcDef types.
 #define NDIST 4
 #include "bo_kblk_bin.h"
@@ -44,6 +46,7 @@ static const Bldg B_HW[] = {
     { 27, -22, 38, -10, 4.5f, fa_crypt_bin, 34, 30, 40, 0, "CRYPT STUDIO", K_STUDIO, 0 },
     { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 58, 54, 62, 1, "CORNER STORE", K_SHOP, 0 },
     { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, "TAPE LAB", K_STUDIO, 0 },
+    { -24, -24, -8, -10, 5.0f, fa_liquor_bin, 72, 30, 78, 0, "CRYSTAL PALACE", K_ROOM, 30 },
 };
 static const Exit E_HW[] = {
     { 36, -6, "FRAYSER", "The road east runs to Frayser. A: walk it.", 1, 0, 24 },
@@ -95,6 +98,31 @@ static const NpcDef N_HW[] = {
         .reply = { "He squints at the husk. \"One night the music cut out and the smoke came up. Nobody called it in.\"", "He shrugs and looks down the road. \"Ask the ones who got the stereo. I hope it plays loud.\"", "He laughs. \"Put gas in it and see. Not my gas.\"" },
         .fr = { 1, 1, 2 }, .fs = 19, .work = -1, .home = -1, .sched = 0, .act = 3,
         .friend = { "Pork Chop says he once heard a bass line come out of the wreck for a whole minute after it burned.", "He gives you a key to a door he no longer has." }, .pers = P_GRUFF },
+    { 200, -4.0, 6.0, "CANDY", { "Looking for company, baby? Forty dollars and I treat you right.", "I work the corner by the record shop. Cash only, no talking to the cops.", "You look wound up. A date would fix that.", "The whole block knows my name. That is good for business." },
+        .q = "WANT A DATE?", .opt = { "YES", "HOW MUCH", "NOT TONIGHT" },
+        .reply = { "She takes your arm. \"Forty, baby.\"", "\"Forty dollars. Cash.\"", "She shrugs and looks back down the road." },
+        .fr = { 1, 0, 0 }, .fs = 24, .fem = 1, .looki = 2, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "Candy says a date buys more than company. It buys a little FEAR on the block.", "She tells you the Crystal Palace crowd pays extra for a fresh dub." }, .pers = P_FLIRTY },
+    { 201, -2.0, 3.0, "MARCUS", { "Watch my knees. Miami bounce, straight out the booty bass.", "Hands on the knees, drop on the beat. You cannot do it mad.", "Every time the bass hits, the whole corner drops.", "You want to sell dubs? The Crystal Palace crowd buys all night." },
+        .q = "CAN YOU TEACH THAT?", .opt = { "SHOW ME", "AGAIN", "LATER" },
+        .reply = { "He drops low and bounces twice. \"Knees. Hands. Bass.\"", "He does it slower. It looks easy. It is not.", "He waves you off and keeps dancing." },
+        .fr = { 2, 1, 2 }, .fs = 25, .looki = 1, .work = -1, .home = -1, .sched = 0, .act = 4,
+        .friend = { "Marcus says the Miami bounce came up the highway with a bass tape and never left.", "He tells you the Palace dance floor drops harder than the street." }, .pers = P_CHEERFUL },
+    { 202, 2.5, 11.0, "SOL", { "Reggaeton is slow until it is not.", "Hips first, knees second. That is the whole dance.", "The DJ at the Palace mixes it with the bounce beat.", "Watch the corner when the beat drops. Everybody moves." },
+        .q = "YOU DANCE REGGAETON?", .opt = { "TEACH ME", "WHO PLAYS IT", "JUST WATCHING" },
+        .reply = { "She rolls her hips once. \"Slow. Then faster.\"", "\"DJ SOUND at the Palace. Late, when the crowd is warm.\"", "She smiles and keeps the beat with her shoulders." },
+        .fr = { 2, 2, 1 }, .fs = 26, .fem = 1, .looki = 10, .work = -1, .home = -1, .sched = 0, .act = 5,
+        .friend = { "Sol says perreo is a conversation between the bass and the hips.", "She tells you the Palace stays open until the last tape sells." }, .pers = P_FLIRTY },
+    { 203, 7.5, 2.0, "NIKKI", { "Jook is not a dance you learn. It is a dance you remember.", "Buck jump, dip, and keep your shoulders loose.", "The street is the first club. The Palace came later.", "Crystal Palace has an open floor every night. Bring a dub." },
+        .q = "WHAT IS JOOK?", .opt = { "MEMPHIS WALK", "BUCK JUMP", "SHOW ME" },
+        .reply = { "She steps and dips. \"That is the walk.\"", "She hops twice and lands on the beat. \"That is the jump.\"", "She grabs your wrist and pulls you into the step." },
+        .fr = { 2, 1, 2 }, .fs = 27, .fem = 1, .looki = 11, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Nikki says jook started on porches and moved into the clubs.", "She tells you every dance on the block has a name if you ask the right person." }, .pers = P_CHEERFUL },
+    { 216, -20.0, -5.0, "LACEY", { "Forty dollars, sugar. I stand by the Crystal Palace door.", "The club crowd is loud tonight. I like loud.", "You keep coming back. I notice things like that.", "Two dates and a girl starts to trust a man." },
+        .q = "A DATE?", .opt = { "YES", "FORTY?", "NOT NOW" },
+        .reply = { "She slips her arm through yours. \"Forty, sugar.\"", "\"Forty. Cash in hand.\"", "She watches the Palace lights and waits." },
+        .fr = { 1, 0, 0 }, .fs = 40, .fem = 1, .looki = 4, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "Lacey says a trusted girl can earn for her man while he chases a rap dream.", "She tells you the crew buys jewelry and suits for a pimp who keeps them safe." }, .pers = P_FLIRTY },
 };
 
 // ---------------------------------------------------------------- 1: FRAYSER
@@ -102,6 +130,8 @@ static const NpcDef N_HW[] = {
 static const Bldg B_CA[] = {
     { -34, -10, -10, 2, 5.0f, fa_tapes_bin, 44, 40, 50, 0, "TAPE ROOM", K_SHOP, 1 },
     { 10, -8, 32, 4, 4.5f, fa_liquor_bin, 56, 44, 52, 0, "CORNER MARKET", K_SHOP, 0 },
+    { 10, 12, 26, 30, 5.0f, fa_liquor_bin, 88, 24, 60, 1, "THE PALOMINO", K_ROOM, 13 },
+    { -34, 12, -22, 24, 4.5f, fa_liquor_bin, 40, 44, 38, 1, "DICE HOUSE", K_GAMBLE, 0 },
 };
 static const Exit E_CA[] = {
     { -36, -6, "SMOKEY CITY", "West again to Smokey City. A: walk it.", 0, 33, 0 },
@@ -138,6 +168,31 @@ static const NpcDef N_CA[] = {
         .reply = { "She rolls her shoulders like she is stepping onto the floor. \"Crystal Palace. Friday night. Come out.\"", "She grins. \"Windows down, tape up. If the car shakes, it is loud enough.\"", "She taps her backpack. \"Five dollars. Do not tell my mother.\"" },
         .fr = { 2, 2, 1 }, .fs = 21, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 1,
         .friend = { "Lil Bit says the whole schoolyard hummed one song for a whole week and nobody would say whose it was.", "She lets you hear one verse from her headphones. It sounds like it was recorded in a hallway." }, .pers = P_CHEERFUL },
+    { 204, 15.5, 8.5, "CHINA", { "Forty dollars, baby. I am right by the Palomino door.", "The dancers work the pole. I work the sidewalk. Same club, different stage.", "You want a date or you want to stand there all night?", "Cash first. Then I take you somewhere quiet." },
+        .q = "A DATE?", .opt = { "YES", "FORTY?", "NOT NOW" },
+        .reply = { "She hooks her arm through yours. \"Forty, baby.\"", "\"Forty. And you leave the rest of your money with the dice house.\"", "She looks past you at the next car." },
+        .fr = { 1, 0, 0 }, .fs = 28, .fem = 1, .looki = 8, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "China says the strip club crowd tips better when the street is quiet.", "She tells you which back room has the poker table." }, .pers = P_FLIRTY },
+    { 205, 2.5, 20.0, "TREY", { "Jook on Frayser Boulevard hits different after dark.", "Buck jump, spin, dip. The bus stop crowd loves it.", "The Palomino has girls on the pole and the DJ plays my song.", "You can sell a dub to anybody in that line." },
+        .q = "YOU DANCE?", .opt = { "JOOK", "SPIN", "AGAIN" },
+        .reply = { "He hits the step and lands clean. \"Memphis jook.\"", "He spins on his heel and dips low.", "He waves you into the circle. You step and the crowd nods." },
+        .fr = { 2, 1, 2 }, .fs = 29, .looki = 12, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Trey says Frayser dances in the street because the clubs cannot hold everybody.", "He tells you the Palomino crowd buys tapes on the way out." }, .pers = P_CHEERFUL },
+    { 206, -10.0, 8.0, "KIKI", { "Bounce beat, knees together, drop it low.", "Miami style came up the road with a bass tape. Now it owns this corner.", "Hands on the knees and let the bass do the work.", "The Dice House is right there. Do not lose your rent in it." },
+        .q = "CAN YOU BOUNCE?", .opt = { "SHOW ME", "HANDS ON KNEES", "LATER" },
+        .reply = { "She drops and bounces on the beat. \"That is Miami bounce.\"", "\"Knees. Both hands. Do not fall.\"", "She keeps bouncing and waves you off." },
+        .fr = { 2, 1, 1 }, .fs = 30, .fem = 1, .looki = 4, .work = -1, .home = -1, .sched = 0, .act = 4,
+        .friend = { "Kiki says the bounce is the fastest way to make a dead corner move.", "She tells you the dice game gets hot after midnight." }, .pers = P_FLIRTY },
+    { 207, 26.0, 8.0, "RICO", { "Reggaeton is a slow fire. It builds until the whole sidewalk is moving.", "Hips circle, knees stay bent, hands on your thighs.", "Down in Hyde Park they play it at the poker room while the cards are dealt.", "The Palomino DJ mixes it in when the crowd asks." },
+        .q = "TEACH ME THE STEP?", .opt = { "SLOW", "FAST", "WATCH" },
+        .reply = { "He circles his hips slowly. \"Slow first.\"", "He speeds up and the beat lands. \"Then you let it go.\"", "He keeps dancing and you keep time with your foot." },
+        .fr = { 2, 2, 1 }, .fs = 31, .looki = 3, .work = -1, .home = -1, .sched = 0, .act = 5,
+        .friend = { "Rico says perreo is the same dance in every city, just a different bassline.", "He tells you the back room poker table is friendlier than the dice house." }, .pers = P_FLIRTY },
+    { 217, -20.0, 9.0, "DIAMOND", { "Forty dollars, baby. I work the corner by the Dice House.", "Lucky at dice, unlucky at love. That is what my mother said.", "The Palomino is right there. The men come out with cash.", "You look like a man building something. I can help with that." },
+        .q = "A DATE?", .opt = { "YES", "FORTY?", "NOT TONIGHT" },
+        .reply = { "She takes your arm. \"Forty, baby.\"", "\"Forty dollars. And keep your luck off the dice table.\"", "She turns back to the corner." },
+        .fr = { 1, 0, 0 }, .fs = 41, .fem = 1, .looki = 9, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "Diamond says five trusted girls plus the first one is a full crew.", "She tells you clean money and no HEAT is how the crew stays safe and buys gifts." }, .pers = P_FLIRTY },
 };
 
 // ---------------------------------------------------------------- 2: RALEIGH
@@ -146,6 +201,7 @@ static const NpcDef N_CA[] = {
 static const Bldg B_OM[] = {
     { -38, -30, -26, -12, 5.0f, fa_quickmart_bin, 56, 54, 58, 0, "RALEIGH GROCERY", K_SHOP, 0 },
     { 6, -30, 18, -12, 5.0f, fa_tapes_bin, 42, 38, 48, 0, "RALEIGH TAPES", K_SHOP, 1 },
+    { 6, 12, 22, 28, 5.0f, fa_liquor_bin, 78, 28, 64, 1, "JUKE JOINT", K_ROOM, 30 },
 };
 static const Exit E_OM[] = {
     { 0, 36, "BUS STOP", "Route 9 back to Frayser. A: ride it.", 1, 0, 28 },
@@ -171,6 +227,26 @@ static const NpcDef N_OM[] = {
         .reply = { "She pats the bench beside her. \"Sit. It is late. It is always late.\"", "She smiles at the road. \"My grandson. He said he would come by after the game. He is always after the game.\"", "She nods. \"Most days, that is the honest answer.\"" },
         .fr = { 2, 2, 1 }, .fs = 22, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 3,
         .friend = { "Miss Eddie says the 9 used to drop her right at the mall door. Now the stop is on the grass.", "She gives you a peppermint from her purse and tells you to sit up straight." }, .pers = P_WARM },
+    { 208, -12.0, 6.0, "PEACHES", { "Forty dollars, honey. I do not stand out here for the weather.", "The Juke Joint is open every night. The street is open later.", "You look like you need to forget something. I can help with that.", "Cash only. Keep it quiet." },
+        .q = "A DATE?", .opt = { "YES", "HOW MUCH", "NO" },
+        .reply = { "She takes your hand. \"Forty, honey.\"", "\"Forty dollars. I do not do credit.\"", "She turns and watches the empty road." },
+        .fr = { 1, 0, 0 }, .fs = 32, .fem = 1, .looki = 11, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "Peaches says a paid date clears your head and raises your name on the block.", "She tells you the Juke Joint crowd buys dubs all night." }, .pers = P_FLIRTY },
+    { 209, 2.0, 4.0, "DRE", { "This lot is empty but the beat is not.", "Miami bounce in an empty parking lot hits harder. Listen to the echo.", "Knees drop, hands catch you, come back up on the beat.", "The Juke Joint opened in the old storefront. Whole block came back to life." },
+        .q = "WHY DANCE HERE?", .opt = { "ECHO", "SHOW ME", "KEEP GOING" },
+        .reply = { "\"Because the echo makes one of me sound like ten.\"", "He bounces once and the lot rings with the slap of his shoes.", "He nods and drops back into the beat." },
+        .fr = { 2, 1, 2 }, .fs = 33, .looki = 5, .work = -1, .home = -1, .sched = 0, .act = 4,
+        .friend = { "Dre says an empty lot is the best dance floor because nobody tells you to stop.", "He tells you the Juke Joint has a live crowd that buys every dub you bring." }, .pers = P_CHEERFUL },
+    { 210, -5.0, 14.0, "LUNA", { "Reggaeton sounds like a heartbeat when it is slow.", "Hands on your knees, lean forward, let your hips write the rhythm.", "Over at the Juke Joint they play it between the jook songs.", "I dance on the street when the room gets too hot." },
+        .q = "YOU DANCE HERE?", .opt = { "ALL NIGHT", "A LITTLE", "TEACH ME" },
+        .reply = { "\"Until the bus stops running and then a little longer.\"", "\"The street is free. The Juke Joint costs five dollars.\"", "She shows you the hip roll slow, then fast." },
+        .fr = { 2, 2, 1 }, .fs = 34, .fem = 1, .looki = 9, .work = -1, .home = -1, .sched = 0, .act = 5,
+        .friend = { "Luna says reggaeton and jook belong to the same night.", "She tells you the Juke Joint crowd goes quiet when a new dub drops." }, .pers = P_FLIRTY },
+    { 211, 10.0, 2.0, "SLIM", { "Jook, two-step, dip. I have been doing it since before the Juke Joint had a sign.", "The strip mall parking lot used to be full on a Friday. Now it is just me and the beat.", "Come to the Juke Joint. The floor is open and the DJ plays Memphis.", "Bring a dub and you will not leave with it." },
+        .q = "YOU FROM RALEIGH?", .opt = { "BORN HERE", "MOVED IN", "JUST PASSING" },
+        .reply = { "\"Born here. My feet know every crack in this lot.\"", "\"Moved in from Frayser. Same music, slower buses.\"", "He laughs. \"Nobody passes through Raleigh. They just stay late.\"" },
+        .fr = { 2, 1, 2 }, .fs = 35, .looki = 1, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Slim says the Juke Joint keeps the lot alive after the shops close.", "He tells you the best night to sell tapes is Friday after the game." }, .pers = P_PROUD },
 };
 
 // ---------------------------------------------------------------- 3: HYDE PARK
@@ -179,6 +255,7 @@ static const NpcDef N_OM[] = {
 static const Bldg B_WR[] = {
     { -36, -34, -10, -20, 5.0f, fa_tapes_bin, 44, 42, 50, 0, "HYDE PARK TAPES", K_SHOP, 1 },
     { 12, 16, 36, 30, 4.5f, fa_liquor_bin, 52, 42, 50, 1, "RIVER MARKET", K_SHOP, 0 },
+    { -34, 2, -20, 14, 4.5f, fa_liquor_bin, 38, 42, 36, 0, "POKER ROOM", K_GAMBLE, 1 },
 };
 static const Exit E_WR[] = {
     { 0, -36, "CHELSEA AVE", "The road north climbs back to Smokey City. A: walk it.", 0, -33, 0 },
@@ -204,6 +281,26 @@ static const NpcDef N_WR[] = {
         .reply = { "She ties an apron on you before you can say no. \"Bowls are in the back. Do not ask what is in the pot.\"", "She nods at the dark. \"Stand where the light reaches. Not past it.\"", "She does not judge you. She just turns back to the pot." },
         .fr = { 2, 2, 0 }, .fs = 23, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 3,
         .friend = { "The Deaconess says the mission has fed half this block since the plants closed. The other half does not come.", "She tells you the mission keeps one bed empty for whoever is out walking by the river." }, .pers = P_WARM },
+    { 212, 4.0, 4.0, "RUBY", { "Forty dollars, sugar. The river is cold and I am not.", "I stand by the poker room. The players come out with heavy pockets.", "You look like you have been walking all night. Let me take your mind off it.", "Cash. Then we go somewhere the fog cannot follow." },
+        .q = "A DATE?", .opt = { "YES", "FORTY?", "NOT TONIGHT" },
+        .reply = { "She takes your arm. \"Forty, sugar.\"", "\"Forty. And do not spend the rest at the card table.\"", "She smiles and turns toward the river." },
+        .fr = { 1, 0, 0 }, .fs = 36, .fem = 1, .looki = 2, .work = -1, .home = -1, .sched = 0, .act = 6,
+        .friend = { "Ruby says a date fills your health back up and puts your name in the air.", "She tells you the poker room behind the tape shop runs all night." }, .pers = P_FLIRTY },
+    { 213, 8.0, -8.0, "DANTE", { "Jook looks best in fog. Your feet disappear and the step keeps going.", "Buck jump on the corner, dip on the bass. That is all it takes.", "Hyde Park has one streetlight and that is enough.", "Go see the Juke Joint up in Raleigh if you want a crowd." },
+        .q = "WHAT IS JOOK?", .opt = { "THE WALK", "THE JUMP", "SHOW ME" },
+        .reply = { "He walks the step slow, shoulders loose.", "He hops and lands soft on both feet.", "He takes your hand and pulls you into the rhythm." },
+        .fr = { 2, 1, 2 }, .fs = 37, .looki = 3, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Dante says the fog carries the bass from the river all the way up Chelsea.", "He tells you the poker room is easy money if you know when to fold." }, .pers = P_CHEERFUL },
+    { 214, -6.0, -12.0, "MIA", { "Bounce beat in the fog. Watch my shoes come down on the beat.", "Hands on the knees, drop, catch, come back up.", "The poker room has a jukebox. Somebody keep playing that bass.", "I dance out here while my brother plays cards inside." },
+        .q = "YOU WAIT FOR SOMEONE?", .opt = { "YOUR BROTHER", "THE MUSIC", "THE FOG" },
+        .reply = { "\"He is inside. He says he is winning. He always says that.\"", "\"I do not wait for it. It waits for me.\"", "\"It keeps the police away and the dancers cool.\"" },
+        .fr = { 2, 1, 1 }, .fs = 38, .fem = 1, .looki = 7, .work = -1, .home = -1, .sched = 0, .act = 4,
+        .friend = { "Mia says the bounce makes the whole body forget the cold.", "She tells you the poker room's jukebox only has songs that sound cursed." }, .pers = P_FLIRTY },
+    { 215, 2.0, 12.0, "OSCAR", { "Reggaeton by the river. Slow hips, slow water.", "Hands on the thighs, knees bent, roll the hips around the beat.", "I came out of the poker room for air and the beat found me.", "Down at the mission they hum another song. I like mine better." },
+        .q = "DANCE WITH ME?", .opt = { "SLOW", "FAST", "JUST WATCH" },
+        .reply = { "He circles his hips slow. \"Feel the bass.\"", "He picks up the tempo. \"Now you move.\"", "He laughs and keeps dancing by the water." },
+        .fr = { 2, 2, 1 }, .fs = 39, .looki = 12, .work = -1, .home = -1, .sched = 0, .act = 5,
+        .friend = { "Oscar says reggaeton is the only dance that makes the river look like it is moving on beat.", "He tells you the poker dealer never looks at the cards." }, .pers = P_FLIRTY },
 };
 
 // ---------------------------------------------------------------- the four districts

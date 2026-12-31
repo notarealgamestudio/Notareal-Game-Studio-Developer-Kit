@@ -5403,6 +5403,29 @@
       "owner": "freebuff",
       "updated": "2026-12-31",
       "notes": "Deep-dive study requested after MS-29. Reference screenshots viewed only for design (no Korg/GTA assets or branding copied). Findings: studio tempo follows render rate (~57% at 34 fps); 11 tabs at 23x15 px and 16 px buttons; bottom HUD overloaded; only 4 districts and MS-22..25 open; editor North Memphis panel still describes THE EIGHTH PRESSING; music recipes only BPM/swing and no northmemphis/.msig target. Checks: test_docs.js, test_tasks.js, test_knowledge.js, gen_taskboard.js --check. NOT VERIFIED: proposed upgrades are not built; no audio-by-ear, hardware, browser editor or reference runtime test."
+    },
+    {
+      "id": "MS-31",
+      "phase": 8,
+      "title": "North Memphis: live night clubs and strip club, jook/bounce/reggaeton/pole dances, illegal dice and poker, GTA hookers and pimping quest",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/rooms.c",
+        "ds/engine/northmemphis/source/dances.h",
+        "ds/engine/northmemphis/source/gamble.c",
+        "ds/engine/northmemphis/source/town_data.h",
+        "ds/tests/north_nightlife_probe.py"
+      ],
+      "deliverable": "CRYSTAL PALACE and JUKE JOINT live clubs plus enterable THE PALOMINO strip club with live crowd dub sales; shared jook, Miami bounce, reggaeton, exotic and pole dance poses on street and in rooms; DICE HOUSE, POKER ROOM and street dice crate games; 6 street hookers with $40 dates, trust, crew income, safe-streak jewelry and suit gifts saved in bytes 2-3; probes updated.",
+      "done_when": "make exit 0; north_nightlife_probe.py RESULT PASS; north_replan_probe.py final run passes; session log, task board and nrknowledge F entry updated; ROM copied to all three paths with matching md5.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-29"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Build passes (1,214,064 B, md5 2b421606e2b00d1273702f4e3497a265; copies match). north_nightlife_probe.py RESULT PASS 15/0 (dates/trust/crew/income/jewelry/suit/HEAT/BUSTED/Crystal Palace door/START exit). north_replan_probe.py RESULT: MS-29 OK 71/0 including corner sales and FEAR 3 $90 after probe fixes (global symbol preference; stop_door=False corner walk). Node checks: test_tasks 36/0, test_docs 86/0, test_knowledge 41/0. NOT VERIFIED: hardware, DraStic, audio by ear, beat sync, browser editor."
     }
   ]
 }

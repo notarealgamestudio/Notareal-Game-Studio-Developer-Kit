@@ -36,10 +36,13 @@ if not os.path.exists(ELF):
     ELF = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'northmemphis', 'build', 'nr_northmemphis.elf')
 nm = subprocess.run([NM, ELF], capture_output=True, text=True).stdout
 S = {}
-for line in nm.splitlines():
-    p = line.split()
-    if len(p) == 3 and p[1] in 'bBdDrR':
-        S.setdefault(p[2], int(p[0], 16))
+# Prefer global symbols (uppercase B/D/R) over file-local ones (lowercase b/d/r):
+# arcade.c has a static array named `en`, while the street crew array is the global `en`.
+for want_global in (True, False):
+    for line in nm.splitlines():
+        p = line.split()
+        if len(p) == 3 and p[1] in 'bBdDrR' and (p[1].isupper() == want_global):
+            S.setdefault(p[2], int(p[0], 16))
 
 ok = True
 def check(name, cond, detail=''):
@@ -89,11 +92,11 @@ def face(target):
         if abs(d) < 7.0: return
         n = int(abs(d) / 1.95)
         hold([Keys.KEY_LEFT if d > 0 else Keys.KEY_RIGHT], max(1, n))
-def go_to(tx, tz, tol=0.5, limit=1600):
-    """walk toward (tx,tz); stop on arrival or as soon as a door prompt opens (the doormat)"""
+def go_to(tx, tz, tol=0.5, limit=1600, stop_door=True):
+    """walk toward (tx,tz); stop on arrival or (for a door target) as soon as a door prompt opens"""
     n = 0
     while n < limit:
-        if rs(S['prompt_door']) >= 0: return True
+        if stop_door and rs(S['prompt_door']) >= 0: return True
         px, pz = pos()
         dx, dz = tx - px, tz - pz
         d = math.sqrt(dx * dx + dz * dz)
@@ -229,7 +232,7 @@ print('after studio: pos (%.2f, %.2f) prompt_door %d' % (pos()[0], pos()[1], rs(
 check('B leaves the studio back onto the block', abs(pos()[0] + 32.0) < 1.0 and abs(pos()[1] - 8.9) < 1.6)
 check('waypoint moves to the nearest corner buyer once dubs are in the bag', rl(S['obj_kind']) == 3 and abs(rf(S['obj_x']) + 5.5) < 1.2 and abs(rf(S['obj_z']) - 5.5) < 1.2,
       'kind %d at (%.1f, %.1f)' % (rl(S['obj_kind']), rf(S['obj_x']), rf(S['obj_z'])))
-ok3 = go_to(-28.5, 8.0)
+ok3 = go_to(-28.5, 8.0, stop_door=False)   # the Tape Lab mat can still be in range after leaving it
 run(20)
 px, pz = pos()
 wf(S['st_buy_x'] + 0, px); wf(S['st_buy_z'] + 0, pz)       # bring corner buyer 0 to the player

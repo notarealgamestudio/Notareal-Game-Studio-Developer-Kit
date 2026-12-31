@@ -37,6 +37,7 @@
 #include "font_big_bin.h"
 #include "street.h"
 #include "econ.h"
+#include "dances.h"
 
 #define CC_RGB(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
 void camera_reset(void) {}
@@ -44,15 +45,17 @@ int world_story; int world_quit_story; int icw_goto_slots;
 int night_dim = 168;   /* MS-15: deeper night with a cold blue lift under the sodium lamps */
 /* The player of North Memphis: one original look, built with the same face painter the town uses (caw.c).
  * st_style (0..2) is changed at the barbers and rebuilt on the next frame. */
-static Look player_body; static int player_body_ok, player_body_style = -1;
+static Look player_body; static int player_body_ok, player_body_style = -1, player_body_suit = -1;
 const Look *player_look(void)
 {
     if (st_style < 0 || st_style > 2) st_style = 0;
-    if (!player_body_ok || player_body_style != st_style) {
-        if (st_style == 0) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
+    if (!player_body_ok || player_body_style != st_style || player_body_suit != pimp_suit) {
+        if (pimp_suit) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 4, 4, 1.02f, 1.0f);        // the crew's gift: sharp black suit
+        else if (st_style == 0) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
         else if (st_style == 1) npc_look(&player_body, 0, 7, HAIR_CURLY, 0, 1, 1, 9, 5, 5, 1.0f, 1.0f);  // curls, beard, hoodie, dark jeans
         else npc_look(&player_body, 0, 6, HAIR_BALD, 0, 1, 0, 2, 6, 5, 1.0f, 1.0f);                   // shaved head, jersey, black jeans
         player_body_style = st_style;
+        player_body_suit = pimp_suit;
         player_body_ok = 1;
     }
     return &player_body;
@@ -60,10 +63,12 @@ const Look *player_look(void)
 const char *world_goal;
 const Look *town_look(int i);
 void room_run(u16 *sub, int player, int id, const char *label);
+void gamble_run(u16 *sub, int kind, const char *name);
+void gamble_street_dice(u16 *sub);
 void arcade_free(u16 *sub, int cab, int free);
 extern int has_handheld;
 
-enum { K_MATCH, K_HOLO, K_JOE, K_ROOM, K_LOCKED, K_STUDIO, K_SHOP };
+enum { K_MATCH, K_HOLO, K_JOE, K_ROOM, K_LOCKED, K_STUDIO, K_SHOP, K_GAMBLE };
 typedef struct { float x0, z0, x1, z1, h; const void *tex; u8 r, g, b, face; const char *name; u8 kind, arg; } Bldg;   // face 0: door on the south wall, 1: north
 typedef struct { float x, z; const char *label, *msg; u8 to; float ax, az; u8 need; } Exit;   // need: 1 + the story unlock that opens it, 0 always open
 /* One person in the street. `lines` is the greeting, shown a line at a time on A. `q` is the question that
@@ -86,7 +91,7 @@ typedef struct {
     u8 fem;                  // 1: a woman. A romance needs the other half.
     u8 looki;                // 0: the town look that goes with the id, else 1 + the look number
     u8 pers;                 // P_* personality archetype (world.c): voice, reactions and second topic
-    u8 act;                  // idle activity: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning
+    u8 act;                  // idle: 0 walks, 1 jook, 2 dice crate, 3 leaning, 4 Miami bounce, 5 reggaeton, 6 hooker
 } NpcDef;
 typedef struct { const char *name; int ground; const Bldg *b; int nb; const Exit *e; int ne; const NpcDef *n; int nn; u8 sky[3]; int bgm; float sx, sz; } District;
 #define N_(a) (int)(sizeof a / sizeof a[0])
@@ -496,6 +501,24 @@ static void door_pos(const Bldg *b, float *x, float *z) { *x = (b->x0 + b->x1) /
 // ---------------------------------------------------------------- phone (bottom screen)
 static u16 *sub;
 static int talk_npc = -1, talk_line, talk_chars, talk_warm, prompt_door = -1, prompt_exit = -1;
+int world_near_hooker = -1, world_near_dice = -1;   /* nearby street hooker / dice crate, and probe hooks */
+
+/* ---- pimping quest helpers ---- */
+static int hooker_slot(const NpcDef *d)
+{
+    if (!d || d->act != 6) return -1;
+    for (int i = 0; i < PIMP_GIRLS; i++) if (d->fs == pimp_hooker_fs[i]) return i;
+    return -1;
+}
+static void hooker_prompt_text(char *b, int n)
+{
+    int slot = world_near_hooker >= 0 ? hooker_slot(N[world_near_hooker].d) : -1;
+    int crew = pimp_crew_count();
+    if (slot >= 0 && hooker_trust[slot] >= 2)
+        snprintf(b, n, "CREW %d/6  SAFE %d/3  A: DATE $40", crew, pimp_safe);
+    else
+        snprintf(b, n, "A: DATE $40  TRUST %d/2  CREW %d/6", slot >= 0 ? hooker_trust[slot] : 0, crew);
+}
 /* conversation stages: greeting lines, the hub of topics, the reply to a topic, and the two question screens */
 enum { TS_LINES, TS_HUB, TS_REPLY, TS_ASK, TS_ASK2 };
 static int talk_stage, talk_sel, talk_ans;
@@ -686,7 +709,7 @@ static int in_car, near_car, near_tcar = -1, road_moved;
  * 3 sell on the corner (green), 4 road out toward the TAPE LAB (gold). */
 int obj_kind;
 float obj_x, obj_z;
-enum { OBJ_NONE, OBJ_LEADER, OBJ_PRESS, OBJ_SELL, OBJ_ROUTE };
+enum { OBJ_NONE, OBJ_LEADER, OBJ_PRESS, OBJ_SELL, OBJ_ROUTE, OBJ_RECORD };
 /* ---- MS-15: the car radio stations, the district card and the VHS popups ------------------------- */
 static int station = 0;                  /* 0 K-BLK 97.1 (the block), 1 SIGIL TAPE 108.9 (your studio track), 2 off */
 static int dcard_t = 0, dcard_d = 0;     /* the GTA-style district card on the bottom screen */
@@ -775,6 +798,8 @@ static void phone_static(void)
         fill_rect(fb, x0, y0, x1 - 1, y1, CC_RGB(b->r * 2 / 3, b->g * 2 / 3, b->b * 2 / 3));
         float dx, dz; door_pos(b, &dx, &dz); fill_rect(fb, MX(dx) - 2, MY(dz) - 2, MX(dx) + 2, MY(dz) + 2, RGB15(31, 28, 8));
         if (b->kind == K_STUDIO) fill_rect(fb, MX(dx) - 4, MY(dz), MX(dx) + 4, MY(dz) + 1, RGB15(31, 28, 8));   /* the open music doors stand out on the map */
+        else if (b->kind == K_ROOM) fill_rect(fb, MX(dx) - 4, MY(dz), MX(dx) + 4, MY(dz) + 1, RGB15(31, 10, 24));   /* clubs: pink */
+        else if (b->kind == K_GAMBLE) fill_rect(fb, MX(dx) - 4, MY(dz), MX(dx) + 4, MY(dz) + 1, RGB15(10, 31, 16));  /* back rooms: green */
         const char *nm = bname_map(b); char sh[10];
         if (text_width(font_ui_bin, nm) > x1 - x0 - 2) { int k = (x1 - x0) / 7; if (k > 9) k = 9; strncpy(sh, nm, k); sh[k] = 0; nm = sh; }
         draw_text_c(fb, font_ui_bin, (x0 + x1) / 2, (y0 + y1) / 2 - 6, nm, RGB15(31, 31, 31));
@@ -1739,7 +1764,7 @@ static void phone_draw(float px, float pz, float pyaw)
         int ox = MX(obj_x), oy = MY(obj_z);
         if (ox < 9) ox = 9; if (ox > 247) ox = 247; if (oy < 30) oy = 30; if (oy > 161) oy = 161;
         int rr = ((frame >> 4) & 1) ? 2 : 1;
-        u16 oc = obj_kind == OBJ_SELL ? RGB15(10, 28, 12) : (obj_kind == OBJ_PRESS ? RGB15(31, 18, 6) : RGB15(31, 26, 8));
+        u16 oc = obj_kind == OBJ_SELL ? RGB15(10, 28, 12) : (obj_kind == OBJ_PRESS ? RGB15(31, 18, 6) : (obj_kind == OBJ_RECORD ? RGB15(31, 5, 12) : RGB15(31, 26, 8)));
         fill_rect(fb, ox - rr, oy - rr, ox + rr + 1, oy + rr + 1, oc);
         fill_rect(fb, ox - 1, oy - 1, ox + 2, oy + 2, RGB15(2, 2, 5));
     }
@@ -1779,8 +1804,12 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_ui_bin, 6, 181, "A: NEXT   B: WALK AWAY", RGB15(20, 21, 27));
     } else if (prompt_door >= 0) {
         const Bldg *bd = &dd->b[prompt_door];
+        const char *dtxt = bd->kind == K_STUDIO ? (!strcmp(bd->name, "TAPE LAB") ? "THE TAPE LAB. MUSIC ROOM AND PRESS DESK." : "THE STUDIO. OPEN ALL NIGHT.")
+                        : bd->kind == K_ROOM ? (bd->arg == 13 ? "THE PALOMINO. STRIPPERS, POLE, STAGE TIPS AND A PRIVATE ROOM." : "LIVE NIGHT CLUB. DANCERS, DRINKS AND A CROWD THAT BUYS DUBS.")
+                        : bd->kind == K_GAMBLE ? (bd->arg == 0 ? "BACK-ROOM DICE GAME. $10 A ROLL." : "BACK-ROOM POKER GAME. $10 A HAND.")
+                        : "COUNTER OPEN ALL NIGHT. SELL DUBS OR BUY GEAR.";
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
-        wrap_text(fb, 10, 131, 236, bd->kind == K_STUDIO ? (!strcmp(bd->name, "TAPE LAB") ? "THE TAPE LAB. MUSIC ROOM AND PRESS DESK." : "THE STUDIO. OPEN ALL NIGHT.") : "COUNTER OPEN ALL NIGHT. SELL DUBS OR BUY GEAR.", 999, RGB15(31, 31, 31));
+        wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 181, "A: ENTER   B: BACK", RGB15(20, 21, 27));
     } else if (show_msg_t > 0) {                              /* back out of the curtain with the purse */
         fill_rect(fb, 4, 108, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 108, 252, 109, RGB15(29, 23, 7));
@@ -1796,15 +1825,19 @@ static void phone_draw(float px, float pz, float pyaw)
         fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
         wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        draw_text(fb, font_ui_bin, 6, 181, "B: RUN   R: FIRE   L: GUN   HOLD R: RECORD", RGB15(20, 21, 27));
+        if (world_near_hooker >= 0) { char hb[56]; hooker_prompt_text(hb, sizeof hb); draw_text_fit(fb, font_ui_bin, 6, 181, hb, RGB15(31, 26, 8), 246); }
+        else if (world_near_dice >= 0) draw_text_fit(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $10", RGB15(31, 26, 8), 246);
+        else draw_text(fb, font_ui_bin, 6, 181, "B:RUN  R:FIRE  L:GUN  X:RELOAD  HOLD R:RECORD", RGB15(20, 21, 27));
     } else if (in_car) {
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
         draw_text_fit(fb, font_ui_bin, 128, 181, "UP:GAS DOWN:BRAKE LEFT/RIGHT:STEER L:RADIO R:FIRE A:OUT", RGB15(20, 21, 27), 246);
-    } else if (near_tcar >= 0) draw_text(fb, font_ui_bin, 6, 181, tcar[near_tcar].parked ? "A: TAKE THE PARKED CAR" : "A: JACK THE CAR", RGB15(31, 26, 8));
+    } else if (world_near_hooker >= 0) { char hb[56]; hooker_prompt_text(hb, sizeof hb); draw_text_fit(fb, font_ui_bin, 6, 181, hb, RGB15(31, 26, 8), 246); }
+    else if (world_near_dice >= 0) draw_text_fit(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $10", RGB15(31, 26, 8), 246);
+    else if (near_tcar >= 0) draw_text(fb, font_ui_bin, 6, 181, tcar[near_tcar].parked ? "A: TAKE THE PARKED CAR" : "A: JACK THE CAR", RGB15(31, 26, 8));
     else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 181, "B: RUN   R: FIRE   L: GUN   HOLD R: RECORD", RGB15(20, 21, 27));
+    else draw_text(fb, font_ui_bin, 6, 181, "B:RUN  R:FIRE  L:GUN  X:RELOAD  HOLD R:RECORD", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
         fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
         draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
@@ -2233,13 +2266,17 @@ static void world_glow(float px, float pz, float camx, float camz, float scy, fl
     /* open doors spill their light on the sidewalk: gold for the shops and the TAPE LAB, blood red under the Crypt */
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
-        if (b->kind != K_SHOP && b->kind != K_STUDIO) continue;
+        if (b->kind != K_SHOP && b->kind != K_STUDIO && b->kind != K_ROOM && b->kind != K_GAMBLE) continue;
         float dx, dz; door_pos(b, &dx, &dz);
         if ((dx - camx) * (dx - camx) + (dz - camz) * (dz - camz) > 625.0f) continue;
         int studio = b->kind == K_STUDIO;
-        int pulse = studio ? ((frame >> 5) & 1) : 0;
-        glow_disc(dx, dz, 3.0f, studio ? 255 : 250, studio ? 70 : 186, studio ? 44 : 96, 11 + pulse, 43);
-        glow_disc(dx, dz, 1.6f, 255, studio ? 160 : 200, studio ? 90 : 110, 15, 44);
+        int pulse = (studio || b->kind == K_ROOM) ? ((frame >> 5) & 1) : 0;
+        int gr = 250, gg = 186, gb = 96;                    /* shops: gold */
+        if (studio) { gr = 255; gg = 70; gb = 44; }         /* Crypt: blood red */
+        else if (b->kind == K_ROOM) { gr = 255; gg = 84; gb = 168; }    /* clubs: hot pink */
+        else if (b->kind == K_GAMBLE) { gr = 96; gg = 236; gb = 120; }  /* back rooms: dirty green */
+        glow_disc(dx, dz, 3.0f, gr, gg, gb, 11 + pulse, 43);
+        glow_disc(dx, dz, 1.6f, 255, studio ? 160 : (gg < 120 ? 200 : gg), studio ? 90 : (gb < 120 ? 110 : gb), 15, 44);
     }
     /* candles and chalk at the chapter spot: the ritual places from the film exist in the world */
     for (int d = 0; d < NDIST; d++) {
@@ -2734,6 +2771,8 @@ static void objective_update(float px, float pz)
         float cx2 = st_buy_x[d][1] - px, cz2 = st_buy_z[d][1] - pz, b1 = cx2 * cx2 + cz2 * cz2;
         int k = b1 < b0 ? 1 : 0;
         bx = st_buy_x[d][k]; bz = st_buy_z[d][k]; kind = OBJ_SELL;
+    } else if (street_fresh_body(px, pz, &bx, &bz)) {         /* a fresh murder to record before hunting the next producer */
+        kind = OBJ_RECORD;
     } else if (street_gang_target(px, pz, &bx, &bz) > 0) {   /* next producer leader whose master is not taken */
         kind = OBJ_LEADER;
     } else if (nearest_studio_door(px, pz, &bx, &bz)) {      /* all masters in this block taken: the press desk */
@@ -2751,6 +2790,7 @@ static void objective_draw(float camx, float camz, float scy, float ccy)
     int cr = 250, cg = 210, cb = 50;                   /* leader / road out: gold */
     if (obj_kind == OBJ_SELL) { cr = 60; cg = 240; cb = 90; }          /* sell: green */
     else if (obj_kind == OBJ_PRESS) { cr = 250; cg = 150; cb = 40; }   /* press: amber */
+    else if (obj_kind == OBJ_RECORD) { cr = 250; cg = 30; cb = 90; }  /* fresh body: red */
     float r = 1.05f + 0.12f * (float)((frame >> 3) & 3);
     glPushMatrix();
     glTranslatef(obj_x * SC, 0, obj_z * SC);
@@ -2761,6 +2801,35 @@ static void objective_draw(float camx, float camz, float scy, float ccy)
     box(-0.09f, 0.0f, -0.09f, 0.09f, 2.2f, 0.09f, cr, cg, cb);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     glPopMatrix(1);
+}
+
+/* GTA-style street date: $40 buys full health and FEAR, and two dates make a hooker trust you.
+ * A trusted girl starts the pimping quest; each later trusted girl joins the crew (up to 5 others). */
+static void hooker_date(int i)
+{
+    int slot = hooker_slot(N[i].d);
+    if (slot < 0) return;
+    if (money < 40) { life_say("SHE WANTS $40. YOU DO NOT HAVE IT."); sfx(SFX_BELL); return; }
+    money -= 40;
+    street_heal();
+    int d = cur; if (d < 0 || d >= NDIST) d = 0;
+    if (ec_fear[d] < 5) econ_set_fear(d, ec_fear[d] + 1);
+    sfx(SFX_COIN);
+    char msg[64];
+    if (hooker_trust[slot] < 2) {
+        hooker_trust[slot]++;
+        int crew = pimp_crew_count();
+        if (hooker_trust[slot] >= 2) {
+            if (crew == 1) snprintf(msg, sizeof msg, "PIMPING QUEST STARTED. SHE IS YOUR FIRST GIRL.");
+            else snprintf(msg, sizeof msg, "SHE JOINED YOUR CREW. CREW %d/6.", crew);
+        } else {
+            snprintf(msg, sizeof msg, "DATE $40. HP FULL. FEAR UP. TRUST %d/2.", hooker_trust[slot]);
+        }
+    } else {
+        snprintf(msg, sizeof msg, "DATE $40. HP FULL. CREW %d/6. SAFE %d/3.", pimp_crew_count(), pimp_safe);
+    }
+    game_save();
+    life_say(msg);
 }
 
 void world_run(u16 *subfb, int player)
@@ -2841,11 +2910,55 @@ void world_run(u16 *subfb, int player)
         frame++;
         input_scan();
         u32 kd = keys_down(), kh = keys_held();
+        world_near_hooker = world_near_dice = -1;
         int card_was = street_overlay();                          /* WASTED / BUSTED banner: the pad waits until it clears */
         int street_can = talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && show_msg_t <= 0;
         street_update(kd, kh, &px, &pz, &pyaw, cur, street_can, in_car, blocked);
         objective_update(px, pz);
         if ((frame & 31) == 0) life_advance(1);   /* one game minute every half second: an hour is 32 s */
+        /* Pimping quest: the crew turns cash over while you work on your rap career. Clean payouts (HEAT 0)
+         * build the safe streak; 3 safe payouts in a row buy jewelry, then a suit, then a cash bonus.
+         * A BUSTED or any HEAT at payout time resets the safe streak. */
+        {
+            static int pimp_pay_t = 900, pimp_bust_seen = -1;
+            if (pimp_bust_seen < 0) pimp_bust_seen = st_busted;
+            else if (st_busted != pimp_bust_seen) {
+                pimp_bust_seen = st_busted;
+                if (pimp_crew_count() > 0) { pimp_safe = 0; life_say("THE CREW GOT HARASSED WHILE YOU WERE BUSTED."); }
+            }
+            if (pimp_crew_count() == 0) pimp_pay_t = 900;
+            else if (--pimp_pay_t <= 0) {
+                pimp_pay_t = 900;
+                int n = pimp_crew_count(), cash = n * 8;
+                money += cash;
+                char pb[64];
+                if (ec_heat == 0) {
+                    if (pimp_safe < 3) pimp_safe++;
+                    if (pimp_safe >= 3) {
+                        pimp_safe = 0;
+                        if (!pimp_jewel) {
+                            pimp_jewel = 1;
+                            int d = cur; if (d < 0 || d >= NDIST) d = 0;
+                            if (ec_fear[d] < 5) econ_set_fear(d, ec_fear[d] + 1);
+                            snprintf(pb, sizeof pb, "CREW BOUGHT YOU JEWELRY. FEAR UP.");
+                        } else if (!pimp_suit) {
+                            pimp_suit = 1;
+                            snprintf(pb, sizeof pb, "CREW BOUGHT YOU A SUIT. LOOK SHARP.");
+                        } else {
+                            money += 40;
+                            snprintf(pb, sizeof pb, "CREW BOUGHT YOU A GIFT: $40 BONUS.");
+                        }
+                        game_save();
+                    } else {
+                        snprintf(pb, sizeof pb, "CREW EARNED $%d. SAFE %d/3.", cash, pimp_safe);
+                    }
+                } else {
+                    pimp_safe = 0;
+                    snprintf(pb, sizeof pb, "CREW EARNED $%d. HEAT UP - NO GIFT.", cash);
+                }
+                life_say(pb);
+            }
+        }
         if (kd & KEY_SELECT) life_note_t = 0;              /* put the message away */
         int run = (kh & KEY_B) != 0, redraw = 0;   /* B runs (GTA style), R fires, L changes weapon */
         if (card_was || street_overlay()) redraw = 1;
@@ -2922,6 +3035,38 @@ void world_run(u16 *subfb, int player)
                     bgm_start(dd->bgm);
                     station = 1; pop_t = 110; pop_kind = 2;
                     px = dx; pz = dz + (b->face == 0 ? 2.2f : -2.2f); pyaw = b->face == 0 ? 0 : 180;
+                } else if (b->kind == K_ROOM) {
+                    /* club interiors: THE PALOMINO (13) or CRYSTAL PALACE / JUKE JOINT (30) */
+                    prompt_door = -1; redraw = 1;
+                    bgm_stop();
+                    world_tex_free(-1);
+                    world_fog(0);
+                    glClearColor(2, 1, 4, 31);
+                    int ndim = night_dim; night_dim = 0;
+                    room_run(sub, player, b->arg, b->name);
+                    night_dim = ndim;
+                    build_district();
+                    world_fog(1);
+                    phonk_radio(1);
+                    bgm_start(dd->bgm);
+                    station = 1; pop_t = 110; pop_kind = 2;
+                    px = dx; pz = dz + (b->face == 0 ? 2.2f : -2.2f); pyaw = b->face == 0 ? 0 : 180;
+                    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
+                } else if (b->kind == K_GAMBLE) {
+                    /* back-room gambling: DICE HOUSE (0) or POKER ROOM (1) */
+                    prompt_door = -1; redraw = 1;
+                    bgm_stop();
+                    world_tex_free(-1);
+                    world_fog(0);
+                    glClearColor(2, 1, 4, 31);
+                    gamble_run(sub, b->arg, b->name);
+                    build_district();
+                    world_fog(1);
+                    phonk_radio(1);
+                    bgm_start(dd->bgm);
+                    station = 1; pop_t = 110; pop_kind = 2;
+                    px = dx; pz = dz + (b->face == 0 ? 2.2f : -2.2f); pyaw = b->face == 0 ? 0 : 180;
+                    talk_npc = -1; prompt_door = -1; prompt_exit = -1;
                 } else {
                     strcpy(show_msg, "NAILED SHUT FROM OUTSIDE");
                     show_msg_t = 170; sfx(SFX_BELL); prompt_door = -1; redraw = 1;
@@ -2994,7 +3139,22 @@ void world_run(u16 *subfb, int player)
             near_tcar = -1;
             { float tb = 7.0f; for (int i = 0; i < 2; i++) { if (!tcar[i].on) continue; float ex2 = tcar[i].x - px, ez2 = tcar[i].z - pz, q2 = ex2 * ex2 + ez2 * ez2; if (q2 < tb) { tb = q2; near_tcar = i; } }
               if (near_tcar >= 0 && near_car && cq <= tb) near_tcar = -1; }       /* nearest car wins */
-            if ((kd & KEY_A) && near_tcar >= 0) jack_car(near_tcar);   /* GTA: steal any other car */
+            /* street nightlife prompts: nearest hooker or the dice crate */
+            { float hb = 6.25f, db = 6.25f;
+              for (int i = 0; i < nn; i++) {
+                if (N[i].down) continue;
+                float ex2 = N[i].x - px, ez2 = N[i].z - pz, q2 = ex2 * ex2 + ez2 * ez2;
+                if (N[i].d->act == 6 && q2 < hb) { hb = q2; world_near_hooker = i; }
+                if (N[i].d->act == 2 && q2 < db) { db = q2; world_near_dice = i; }
+              }
+            }
+            if ((kd & KEY_A) && world_near_hooker >= 0 && nd < 0 && ne < 0) hooker_date(world_near_hooker);
+            else if ((kd & KEY_A) && world_near_dice >= 0 && nd < 0 && ne < 0) {
+                talk_npc = -1; prompt_door = -1; prompt_exit = -1; redraw = 1;
+                gamble_street_dice(sub);
+                redraw = 1;
+            }
+            else if ((kd & KEY_A) && near_tcar >= 0) jack_car(near_tcar);   /* GTA: steal any other car */
             else if ((kd & KEY_A) && near_car) { in_car = 1; car.speed = 0; near_car = 0; near_tcar = -1; talk_npc = -1; prompt_door = -1; prompt_exit = -1; pop_t = 110; pop_kind = station + 1; sfx(SFX_UI); }
             else if (kd & KEY_A) {
                 if (nd >= 0) prompt_door = nd;
@@ -3125,7 +3285,7 @@ void world_run(u16 *subfb, int player)
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
         cop_draw();
         traffic_draw(camx, camz, scy, ccy);
-        if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
+        if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; street_player_gun_draw(px, pz, pyaw); }
         {
             /* People stay drawn out to 20 m (the old range) in front of the camera. Beyond 7 m they use the
              * lean street body, and the 8 nearest are drawn first, so a crowd cannot push the frame past the
@@ -3152,23 +3312,23 @@ void world_run(u16 *subfb, int player)
                     np.kn[0] = np.kn[1] = 4; np.head = 12;
                 } else if (N[i].speed < 0.002f && N[i].d->act) {
                     /* idle activity poses: the block does something besides stand still */
-                    memset(&np, 0, sizeof np);
-                    float ph = frame * 0.17f + i * 1.9f;
-                    if (N[i].d->act == 1) {                 /* buck jump / gangsta walk bounce */
-                        float b = sinf(ph), b2 = sinf(ph * 2.0f);
-                        np.sh[0] = 46 + 44 * b; np.sh[1] = 46 - 44 * b; np.roll[0] = np.roll[1] = 30 + 18 * b2;
-                        np.el[0] = np.el[1] = 74 + 26 * b; np.hip[0] = 20 + 18 * b; np.hip[1] = 20 - 18 * b;
-                        np.kn[0] = np.kn[1] = 26 + 22 * fabsf(b); np.torso = 8 + 10 * b; np.head = -6 - 4 * b2;
-                        np.hroll[0] = np.hroll[1] = 8; np.py = -MAT_Y - 0.04f - 0.05f * fabsf(b);
-                    } else if (N[i].d->act == 2) {          /* crouched over the dice crate, shaking the dice */
-                        float sh = sinf(frame * 0.42f + i) * 9;
-                        np.py = -MAT_Y - 0.52f; np.torso = 30; np.head = -18;
-                        np.hip[0] = np.hip[1] = 74; np.kn[0] = np.kn[1] = 108;
-                        np.sh[0] = 54 + sh; np.sh[1] = 50 - sh; np.roll[0] = np.roll[1] = 34; np.el[0] = np.el[1] = 38;
-                    } else {                                /* leaning on the wall, arms folded, watching the block */
-                        np.torso = 6 + sinf(frame * 0.05f + i) * 1.5f; np.head = -4 + sinf(frame * 0.04f + i * 2) * 6;
-                        np.sh[0] = np.sh[1] = 34; np.el[0] = np.el[1] = 112; np.roll[0] = np.roll[1] = 46;
-                        np.hip[0] = 5; np.hip[1] = -5; np.kn[0] = np.kn[1] = 9; np.py = -MAT_Y;
+                    int act = N[i].d->act;
+                    if (act == 1) dance_jook(&np, frame * 0.17f + i * 1.9f);
+                    else if (act == 4) dance_bounce(&np, frame * 0.17f + i * 1.9f);
+                    else if (act == 5) dance_reggaeton(&np, frame * 0.16f + i * 1.9f);
+                    else if (act == 6) dance_hooker(&np, frame * 0.10f + i * 1.1f);
+                    else {
+                        memset(&np, 0, sizeof np);
+                        if (act == 2) {                     /* crouched over the dice crate, shaking the dice */
+                            float sh = sinf(frame * 0.42f + i) * 9;
+                            np.py = -MAT_Y - 0.52f; np.torso = 30; np.head = -18;
+                            np.hip[0] = np.hip[1] = 74; np.kn[0] = np.kn[1] = 108;
+                            np.sh[0] = 54 + sh; np.sh[1] = 50 - sh; np.roll[0] = np.roll[1] = 34; np.el[0] = np.el[1] = 38;
+                        } else {                            /* leaning on the wall, arms folded, watching the block */
+                            np.torso = 6 + sinf(frame * 0.05f + i) * 1.5f; np.head = -4 + sinf(frame * 0.04f + i * 2) * 6;
+                            np.sh[0] = np.sh[1] = 34; np.el[0] = np.el[1] = 112; np.roll[0] = np.roll[1] = 46;
+                            np.hip[0] = 5; np.hip[1] = -5; np.kn[0] = np.kn[1] = 9; np.py = -MAT_Y;
+                        }
                     }
                 } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
                 wr_lod = vd[a] > 49.0f ? 2 : 1;

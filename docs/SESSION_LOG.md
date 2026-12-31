@@ -1,3 +1,12 @@
+## 2026-12-31 - Freebuff - Battle for Rhodesia ROM rebuilt check; latest ROM is WP-7.222 `cc4b69f3`
+
+Owner: "all I need from you is the Rhodesian ROM, the latest version of" / "Build the ROM file of the Rhodesia game."
+
+- **Latest source:** this branch's WP-7.215 + WP-7.217..WP-7.222 (engine `ds/engine/world3d/source/main.c`, kit `ds/kit/nrrhodesia.js`); `origin/main` and all other branches have older Rhodesia (WP-7.214 or earlier).
+- **Build here:** BlocksDS reinstalled in `/tmp/bd` (Wonderful bootstrap, `blocksds-toolchain 2.1.0-1`; `10-blocksds.conf` copied into `etc/pacman.d/` because the bootstrap has no `wf-config`). Engine `make` in `ds/engine/world3d` OK (warnings only, unused items); fresh template `nr_world3d.nds` 1,615,472 B, md5 `f1d56863` (deterministic across two clean builds), which differs from the committed template `debb7e42`. Campaign ROM patched from the fresh template: 1,615,472 B, md5 `944d764c`, NRVerify ok, data block 965,760 / 1,048,576 B, 15 missions / 1,000 boxes / 371 entities / 226 enemies / 55 objectives, 0 warnings.
+- **Why `cc4b69f3` is the ROM given:** patching the committed engine template `debb7e42` with the current campaign data reproduces the existing artifact `cc4b69f3` byte for byte, and that is the rom that was booted in headless DeSmuME (WP-7.222). The campaign data is unchanged; only the fresh engine image differs (same source and toolchain package version, so the rolling BlocksDS packages changed since 30 December). The committed template was restored (`git checkout`) and the artifact, `Battle-for-Rhodesia-C-Squadron.zip` and `downloads/ROMs_2026-12-12/roms/NDS/Battle for Rhodesia - C Squadron.nds` all hold `cc4b69f3` (1,615,472 B).
+- **Checks:** NRVerify ok on the patched ROM; md5 of artifact, zip member and downloads copy all `cc4b69f3a4dd24f75cd09cd70d03dd09`; tests test_docs, test_tasks, test_readme, test_knowledge, test_build_stamp pass. NOT VERIFIED: the fresh engine image (`944d764c`) was not booted (no DS emulator in this session); sound not heard; the RG DS Plus was not used. The ROM given is the already-booted WP-7.222 build.
+
 ## 2026-12-31 - Freebuff - WP-7.226 blocked: all-games pack needs the complete Mr. Domino 2 disc; audio fault on the 31d disc
 
 Owner: "another problem is that 7 MB build from December 27th when I made one last night I told you that" and "it is the ROM that isn't working properly" (no music on the RG DS Plus while other ROMs play sound).

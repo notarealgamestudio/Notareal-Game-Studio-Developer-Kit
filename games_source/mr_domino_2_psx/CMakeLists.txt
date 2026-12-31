@@ -15,11 +15,15 @@ foreach(f ${EXE_ASSETS} ${CD_ASSETS})
     message(FATAL_ERROR "missing ${A}/${f}.bin - run tools/export_assets.py <disc dir> first")
   endif()
 endforeach()
-# the owner's music: seven CD-DA WAVs made from the MP3s by tools/make_music.py, put on the disc by iso.xml
-set(MUSIC_DEPS)
+# the owner's music: MOV/MUSIC.XA is one CD-XA file (seven songs, 8-sector interleave) made by tools/make_music.py;
+# the seven 44.1 kHz WAVs (t2_stage1 .. t8_c4) are the separate CD-DA audio tracks kept after the data track
+set(MUSIC_DEPS ${A}/music/MUSIC.XA)
+if(NOT EXISTS ${A}/music/MUSIC.XA)
+  message(FATAL_ERROR "missing ${A}/music/MUSIC.XA - run tools/make_music.py first (needs ffmpeg and a C compiler)")
+endif()
 foreach(f t2_stage1 t3_stage2 t4_stage3 t5_stage4 t6_stage5 t7_stage6 t8_c4)
   if(NOT EXISTS ${A}/music/${f}.wav)
-    message(FATAL_ERROR "missing ${A}/music/${f}.wav - run tools/export_assets.py <disc dir> first")
+    message(FATAL_ERROR "missing ${A}/music/${f}.wav - run tools/make_music.py first (needs ffmpeg)")
   endif()
   list(APPEND MUSIC_DEPS ${A}/music/${f}.wav)
 endforeach()
@@ -44,7 +48,7 @@ set(CD_DEPS)
 foreach(f ${CD_ASSETS})
   list(APPEND CD_DEPS ${A}/${f}.bin)
 endforeach()
-# after mkpsxiso: drop the 2 s silent pregap before every song from the cue (tools/fix_cue.py)
+# after mkpsxiso: drop the 2 s silent pregap before every CD-DA song from the cue (tools/fix_cue.py)
 psn00bsdk_add_cd_image(iso mr_domino_2 iso.xml DEPENDS mrdom2 system.cnf ${CD_DEPS} ${MUSIC_DEPS} ${MOV_DEPS}
-  COMMAND ${CMAKE_COMMAND} -E echo "fixing the cue (no silent pregap before the songs)"
+  COMMAND ${CMAKE_COMMAND} -E echo "fixing the cue (no silent pregap before the CD-DA audio tracks)"
   COMMAND python3 ${PROJECT_SOURCE_DIR}/tools/fix_cue.py ${CMAKE_CURRENT_BINARY_DIR}/mr_domino_2.cue)

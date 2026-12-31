@@ -21,7 +21,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music is in the build: the owner's seven songs as CD-DA audio tracks, mapped to stages in `src/bgm.h` `BGM_TRACK` (stages 1-8 use tracks 2, 6, 4, 3, 5, 7, 8, 2; title, menu, opening, ending and the memory-card screens use track 8 "12 - C4"; BATTLEFIELD uses track 2). The seven songs are the owner's own supplied music, not from the 1998 disc (its soundtrack is Shingo Murakami's). They are CD-DA audio tracks 2..8 of the `.bin` after the data track, not files in the ISO image, so copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus; a `.bin` copied without its `.cue` beside it has no music. A stage JSON may override its track with the optional `music` field (2..8); no shipped stage sets it. The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` (600 frames, 40 s, a 3D opening), one 3D ending film per character `ENDING0.STR`..`ENDING5.STR` (375 frames, 25 s each; 0 Mr. Domino, 1 Miss Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM; six different scenes) and `STAFF.STR` (1900 frames, 127 s, a 3D staff roll); the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
+Music is in the build: the owner's seven songs as CD-XA audio inside the data track, in `MOV/MUSIC.XA` (XA file number 1, XA channels 0..6 = songs 2..8, 8-sector interleave read at 2x), mapped to stages in `src/bgm.h` `BGM_TRACK` (stages 1-8 use songs 2, 6, 4, 3, 5, 7, 8, 2; title, menu, opening, ending and the memory-card screens use song 8 "12 - C4"; BATTLEFIELD uses song 2). The seven songs are the owner's own supplied music, not from the 1998 disc (its soundtrack is Shingo Murakami's). The game always plays the music from the XA copy in the data track and never calls `CdlPlay`, so the music plays with the `.cue` and in cores that ignore CD audio tracks. The disc also carries the same seven songs as CD-DA audio tracks 2..8 (the complete 300+ MB disc: `mr_domino_2.bin` 400,136,352 B, `.cue` 347 B, 8 tracks = 1 data + 7 audio); copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and open the `.cue` on the RG DS Plus. A stage JSON may override its song with the optional `music` field (2..8); no shipped stage sets it. The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` (600 frames, 40 s, a 3D opening), one 3D ending film per character `ENDING0.STR`..`ENDING5.STR` (375 frames, 25 s each; 0 Mr. Domino, 1 Miss Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM; six different scenes) and `STAFF.STR` (1900 frames, 127 s, a 3D staff roll); the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -294,37 +294,46 @@ what is built and what is still open).
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
   bar: menu, countdown, lay, arm, bump, chain scale, trick, STAGE CLEAR, GAME OVER.
-- Music (`src/main.c`, CD-DA): the owner's seven MP3 songs (in the repo root) are the game's music (the owner's
-own picks, not the 1998 disc's soundtrack). The songs are not files in the ISO tree: an ISO reader shows only
-the data track. They are CD-DA audio tracks 2..8 at the end of the `.bin`, indexed by the `.cue` (track 2 starts
-at sector 51433 and track 8 at sector 125277 of the 137,412-sector image). Open the `.cue`: a `.bin` copied
-without its `.cue` beside it has no music. Checked from captured emulator sound (`ds/tools/emurun.py --audio
-out.wav`, or `AUDIOOUT=<file.wav>` for `emu_fe` directly): the title plays track 8 ("12 - C4") and the Quick Mart
-run plays track 2 (`05DrugWorshipersfeaturingGoreElohim-Music (Cover)`); a data-only cue is silent.
-  `tools/make_music.py` converts each MP3 to a 44.1 kHz stereo 16-bit WAV in `build_assets_local/music/` and
-  writes `src/bgm.h` (CD track number and length in seconds per BGM id, numbers only); `iso.xml` puts the WAVs on
-  the disc as CD-DA audio tracks 2..8 after the data track (track 2 = stage 1 ... track 7 = stage 6, track 8 =
-  "12 - C4"). Mapping: stage 1 QUICK MART = `05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, stage 2 =
-  `06ImEvilPK (Cover)`, stage 3 = `Chainsawz`, stage 4 = `Dreamin`, stage 5 = `Sativa inhale`, stage 6 = `Sativa
-  rollercoaster-rebalanced-`, stage 7 DOMINO FACTORY (last stage) = `12 - C4`; `12 - C4` also plays on the
-  opening, title screen, menu / OPTION / select screens / ranking / how to play / memory card, the ending and the
-  hidden BATTLEFIELD (stage 8). The results screen keeps the song of the stage that just ended (same BGM id, so
-  the track plays on); GAME OVER stops the music. `bgm_start()` sets `CdlModeDA|CdlModeAP` and calls
-  `CdlPlay(track)`; the drive pauses itself at the end of the track (auto pause) and `bgm_tick()` asks the drive
-  (`CdlNop`) every 15 frames: when the play bit is gone the song starts again from the top (a fallback loop on
-  the length in `src/bgm.h` covers drives that never report the play bit). mkpsxiso writes a 2 s silent pregap
-  (INDEX 00) before every audio track; `tools/fix_cue.py` runs right after mkpsxiso (from CMake) and drops the
-  INDEX 00 line, so each song starts on its first sample with no silence, and repeats with no gap. The SOUND
-  MIXING BGM bar sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc
-  data read (the drive can not play CD-DA and read data at once) and the song restarts after the load. The old
-  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc. The eight films are in `MOV/` on the
-  disc: `OPENING.STR`, `ENDING0.STR`..`ENDING5.STR` and `STAFF.STR` (see the opening and ending bullets above).
+- Music (`src/main.c`, CD-XA): the owner's seven MP3 songs (in the repo root) are the game's music (the owner's
+  own picks, not the 1998 disc's soundtrack). They are CD-XA audio inside the data track, in `MOV/MUSIC.XA`
+  (`<file name="MUSIC.XA" type="mixed">` in `iso.xml`, in the `MOV` folder): XA file number 1, channels 0..6 =
+  songs 2..8 (channel = song - 2), 8-sector interleave (slot c = song c), 37,800 Hz stereo. `tools/make_music.py`
+  converts each MP3 to a 37,800 Hz stereo 16-bit WAV in `build_assets_local/music/`, encodes the XA streams with
+  `tools/xa_encode.c` (its own small encoder, adapted from libpsxav's XA encoder), interleaves them into
+  `MUSIC.XA` (32,712 sectors, 76,415,232 B) and writes `src/bgm.h` (song number, length in seconds and stream
+  sectors per BGM id). The disc has eight tracks: track 1 is the data track (with `MOV/MUSIC.XA`) and tracks
+  2..8 are the seven songs again as CD-DA audio (`iso.xml` tracks `t2_stage1`..`t8_c4`; `tools/make_music.py`
+  writes the 44.1 kHz WAVs for them); the `.cue` is 347 B. The game never calls `CdlPlay` and never reads those
+  audio tracks: the music comes only from the XA copy in the data track, so it plays with the `.cue`, with the
+  core's CD audio option off and in cores that do not play CD-DA tracks (the audio tracks are kept only to give
+  the complete 300+ MB disc with the songs on it). Checked from captured emulator sound (`AUDIOOUT=<file.pcm>`
+  with a front end) on the 37th build: the title screen plays song 8 ("12 - C4") from 2.6 s and the Quick Mart
+  attract run plays song 2 (`05DrugWorshipersfeaturingGoreElohim-Music (Cover)`); the 31st build was also
+  checked against the source WAVs at the right pitch (`pcsx_rearmed_nocdaudio=disabled` gives the same sound,
+  `pcsx_rearmed_noxadecoding=disabled` is silent, and the `.bin` alone plays the title song). Mapping: stage 1 QUICK MART =
+  `05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, stage 2 = `06ImEvilPK (Cover)`, stage 3 = `Chainsawz`,
+  stage 4 = `Dreamin`, stage 5 = `Sativa inhale`, stage 6 = `Sativa rollercoaster-rebalanced-`, stage 7 DOMINO
+  FACTORY (last stage) = `12 - C4`; `12 - C4` also plays on the opening, title screen, menu / OPTION / select
+  screens / ranking / how to play / memory card, the ending and the hidden BATTLEFIELD (stage 8). The results
+  screen keeps the song of the stage that just ended (same BGM id, so the stream plays on); GAME OVER fades the
+  volume down over 45 frames and pauses the drive. `bgm_start()` sets `CdlModeSpeed|CdlModeRT|CdlModeSF`, picks
+  the song's channel with `CdlSetfilter` (file 1) and starts the stream from `MUSIC.XA` with `CdlReadS`;
+  `bgm_tick()` asks the drive position with `CdlGetlocP` and starts the stream again from the top when the drive
+  has read past the song's last stream sector (`BGM_SECT` in `src/bgm.h`), so the loop keeps real time even
+  when the game runs below 60 frames per second. With the 8-sector interleave each channel gives one 2,016-
+  sample sector every 8 sectors = 37,800 samples/s at 2x speed; silent sectors fill the short streams to the
+  longest song and a 3 s silent tail follows so the loop never reaches dummy sectors. The SOUND MIXING BGM bar
+  sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc data read
+  (the drive can not stream XA audio and read data at once) and the song restarts after the load. The eight
+  films are in `MOV/` on the disc: `OPENING.STR`, `ENDING0.STR`..`ENDING5.STR` and `STAFF.STR` (see the opening
+  and ending bullets above); the films use the same XA path (XA file 0, channel 0 inside each `.STR`). The old
+  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc.
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
 splash): `downloads/private_real_build/mr_domino_2.bin` + `.cue` in the workspace, gitignored, never in the repo
 or a ROM pack. Without the disc assets only the host test (`ds/tests/test_domino2.js`) builds. The current disc was
-rebuilt on 29 December 2026 from the eight stages, the eight films, the drawn title picture and the seven CD-DA
+rebuilt on 29 December 2026 from the eight stages, the eight films, the drawn title picture and the seven
 songs (`build/mr_domino_2.bin` in `downloads/private_real_build/` 287,995,344 B, 122,447 sectors) with PSn00bSDK
 0.24, including look-and-feel steps 1-7: whole-lap domino stocks, the original's buttons, speed-scoring rule,
 pause dialog and day clock, the intruder reel-and-shove hit, the AIDOM visual fixes and chrome back, the pips
@@ -614,6 +623,33 @@ the run on Stage 1, a trick cutscene, GAME OVER retry and Stages 4-6 from tempor
 new rules in the emulator beyond what the host test covers (ranks on the results screen, hint link, intruder,
 continues, unlocks), sound by ear, a real memory card on the RG DS Plus, save persistence across emulator runs
 (HLE card is in memory), and the full six-stage clear (host test only).
+
+Thirty-first build (31 December 2026): the seven songs moved from CD-DA audio tracks to CD-XA audio in the data
+track so the music no longer depends on CD audio tracks (`MOV/MUSIC.XA`, XA file 1, channels 0..6, 8-sector
+interleave, `tools/xa_encode.c`; `tools/make_music.py` encodes the streams and writes `src/bgm.h` with `BGM_SECT`;
+`src/main.c` streams XA with `CdlSetfilter`/`CdlReadS` and loops on `CdlGetlocP`; `iso.xml` has one `mixed` file
+and no audio tracks; `CMakeLists.txt` checks `MUSIC.XA`). The `.cue` is now a 74-byte single-track data-only cue.
+Disc: `mr_domino_2.bin` 197,560,944 B (83,997 sectors), md5 `0d76229aa1c191917f02da70abb068a8` (build timestamps differ on each rebuild); `mr_domino_2.cue`
+74 B, md5 `1ef9dbfd8a157c6d790b12a4f3ad52c4`. Seen in pcsx_rearmed: title song and Quick Mart song match the
+source WAVs at the right pitch; the Quick Mart loop restarts in time at the stream end (checked over 383 s of
+attract mode, three starts); the opening film plays its own XA audio and the menu music restarts after it; with
+`pcsx_rearmed_nocdaudio=disabled` the sound is unchanged, with `pcsx_rearmed_noxadecoding=disabled` it is silent,
+and the `.bin` alone (no cue) plays music. Not seen: the RG DS Plus, sound by ear, loops on real hardware.
+
+Thirty-seventh build (31 December 2026, the complete 300+ MB disc with the XA music fix): the owner asked for the
+300-some MB disc and said the audio did not play on the RG DS Plus. This build combines both: the seven songs are
+CD-XA audio in the data track (`MOV/MUSIC.XA`) as in the 31st build, and the disc keeps the seven CD-DA audio
+tracks 2..8, so it is the complete disc. `tools/make_music.py` now writes the 44.1 kHz CD WAVs (`t*.wav`, used by
+the audio tracks) and the 37,800 Hz XA sources (`t*_xa.wav`, encoded into `MUSIC.XA`); `iso.xml` has `MUSIC.XA`
+in `MOV/` plus audio tracks `t2_stage1`..`t8_c4`; `CMakeLists.txt` checks both. `src/main.c` streams XA with
+`CdlSetfilter`/`CdlReadS` and loops on `CdlGetlocP` (unchanged from the 31st build). Disc: `mr_domino_2.bin`
+400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mr_domino_2.cue` 347 B, md5
+`ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8, no silent pregap); `mrdom2.exe` 972,800 B,
+md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31st build). Seen in pcsx_rearmed: the disc boots to
+the title, the title music starts at 2.6 s, and the Quick Mart attract run plays its stage music (captured sound,
+99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
+and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
+RG DS Plus, sound by ear, loops on real hardware.
 
 ## Testing without a console or the disc
 

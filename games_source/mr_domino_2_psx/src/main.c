@@ -61,14 +61,14 @@ static uint8_t stagebuf[288 * 1024 + 200 * 1024 + 64 * 1024];
 #define floorbuf (stagebuf)
 #define propsbuf (stagebuf + 288 * 1024)
 #define texbuf   (stagebuf + (288 + 200) * 1024)
-static void bgm_hold(void), bgm_resume(void);   /* music: pause the CD-DA song around a disc data read (defined below) */
+static void bgm_hold(void), bgm_resume(void);   /* music: pause the CD-XA song around a disc data read (defined below) */
 static int cd_load(const char *name, void *dst) {
     char p[24]; int i = 0;
     p[i++] = '\\';
     for (int k = 0; name[k] && i < 20; k++) p[i++] = name[k];
     p[i] = 0;
     CdlFILE f; int r = 0;
-    bgm_hold();                                    /* the drive can not play CD-DA and read data at once */
+    bgm_hold();                                    /* the drive can not stream XA audio and read data at once */
     if (CdSearchFile(&f, p)) {
         CdControl(CdlSetloc, &f.pos, 0);
         if (CdRead((f.size + 2047) >> 11, (uint32_t *)dst, CdlModeSpeed)) r = CdReadSync(0, 0) == 0;
@@ -802,31 +802,44 @@ static int ta_open(void) {
 }
 
 
-/* ---------------------------------------------------------------- music (CD-DA) */
-/* The owner's seven songs are CD-DA audio tracks on the disc after the data track: tracks 2..7 are the songs
- * of stages 1..6 and track 8 is "12 - C4", the song of the last stage (DOMINO FACTORY), the intro, title
- * screen, menu, ending and the hidden BATTLEFIELD stage 8.  The results screen keeps the song of the stage
- * that just ended (same BGM id, so the track simply plays on).  bgm_start() sets the drive to CD-DA mode with
- * auto-pause, then CdlPlay(track); the drive stops at the end of the track and bgm_tick() starts it again when
- * the song's length has run out (loop).  The BGM bar of SOUND MIXING sets the SPU CD volume.
- * tools/make_music.py converts the MP3s to WAV and writes src/bgm.h (CD track number, seconds per BGM id). */
+/* ---------------------------------------------------------------- music (CD-XA in the data track) */
+/* The owner's seven songs are CD-XA ADPCM streams in MOV/MUSIC.XA inside the data track (tools/make_music.py):
+ * one XA file, XA file number 1, 8-sector interleave cycles, channels 0..6 = songs 2..8 (channel = song - 2):
+ * channel 0 = "05DrugWorshipers..." (Quick Mart, BATTLEFIELD), 1 = "06ImEvilPK" (Video Arcade), 2 = "Chainsawz"
+ * (Diner Kitchen), 3 = "Dreamin" (Beach Boardwalk), 4 = "Sativa inhale" (Toy Store), 5 = "Sativa rollercoaster"
+ * (Train Station), 6 = "12 - C4" (Domino Factory, intro, title screen, menu, ending).  The results screen
+ * keeps the song of the stage that just ended (same BGM id, so the stream simply plays on).
+ * bgm_start() sets the drive to 2x real-time XA mode with the channel filter (CdlModeSpeed|CdlModeRT|
+ * CdlModeSF), picks the song's channel with CdlSetfilter and starts the stream with CdlReadS: the drive sends
+ * one 2016-sample (53.33 ms) sector of that channel every 8 sectors to the SPU, 37.8 kHz real time.  No CD-DA
+ * audio tracks or multi-track cue sheet are needed.  bgm_tick() restarts the stream from the top when the
+ * when the drive has read past the song's last stream sector (CdlGetlocP, the subchannel position), so the loop
+ * keeps real time even when the game runs below 60 frames per second.  The BGM bar of SOUND MIXING sets the
+ * SPU CD volume.  The movie player (movie.c) uses the same XA path for the films.  tools/make_music.py writes
+ * src/bgm.h (song number, seconds and stream sectors per BGM id). */
 #define BGM_NONE (-1)
 enum { BGM_TITLE, BGM_MENU, BGM_ST0, BGM_ST1, BGM_ST2, BGM_ST3, BGM_ST4, BGM_ST5, BGM_ST6, BGM_ST7 };
 #include "bgm.h"
-static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_wait, bgm_vol = -1, bgm_held, bgm_playing, bgm_poll;
-static void bgm_init(void) { bgm_ready = 1; }
+#define BGM_XA_FILE "\\MOV\\MUSIC.XA"
+static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_wait, bgm_vol = -1, bgm_held, bgm_poll, bgm_lba;
+static CdlFILE bgm_file;
+static void bgm_init(void) {
+    bgm_ready = CdSearchFile(&bgm_file, BGM_XA_FILE) ? 1 : 0;
+    if (bgm_ready) bgm_lba = CdPosToInt(&bgm_file.pos);
+}
 static void bgm_start(int id) {
-    unsigned char mode, track;
+    unsigned char mode; CdlFILTER filter;
     if (!bgm_ready) return;
     if (id < 0 || id >= BGM_N) { CdControl(CdlPause, 0, 0); bgm_cur = BGM_NONE; return; }
-    mode = CdlModeDA | CdlModeAP;                 /* CD-DA audio to the SPU; pause when the track ends */
+    mode = CdlModeSpeed | CdlModeRT | CdlModeSF;  /* 2x real-time read, XA audio to the SPU, channel filter */
     CdControl(CdlSetmode, &mode, 0);
-    track = BGM_TRACK[id];
-    CdControl(CdlPlay, &track, 0);
-    bgm_cur = id; bgm_t0 = frame_no; bgm_wait = 60; bgm_held = 0; bgm_playing = 0; bgm_poll = frame_no;
+    filter.file = 1; filter.chan = (unsigned char)(BGM_TRACK[id] - 2); filter.pad = 0;
+    CdControl(CdlSetfilter, &filter, 0);
+    CdControl(CdlReadS, &bgm_file.pos, 0);
+    bgm_cur = id; bgm_t0 = frame_no; bgm_wait = 60; bgm_held = 0; bgm_poll = frame_no;
 }
 static void bgm_hold(void) { if (bgm_cur != BGM_NONE) { if (!bgm_held) { CdControlB(CdlPause, 0, 0); bgm_held = 1; } bgm_cur = BGM_NONE; } }
-/* the BGM id that plays CD track tr (2..8), or -1: lets a stage's editor-picked "music" track override the default */
+/* the BGM id that plays song tr (2..8), or -1: lets a stage's editor-picked "music" song override the default */
 static int bgm_for_track(int tr) { for (int i = 0; i < BGM_N; i++) if (BGM_TRACK[i] == tr) return i; return -1; }
 static void bgm_resume(void) { bgm_held = 0; }
 static int bgm_want(void) {
@@ -844,7 +857,7 @@ static int bgm_want(void) {
 static void bgm_tick(void) {
     int want;
     if (!bgm_ready) {
-        /* start the music once the title is on screen (the CD-DA spin-up must not hold up the logo frame) */
+        /* find MOV/MUSIC.XA once the title is on screen (the CD spin-up must not hold up the logo frame) */
         if (frame_no < 4 || bgm_init_tries) return;
         bgm_init_tries = 1; bgm_init();
         if (!bgm_ready) return;
@@ -863,19 +876,14 @@ static void bgm_tick(void) {
     if (want != bgm_cur) { bgm_start(want); return; }
     if (bgm_cur == BGM_NONE) return;
     if (bgm_wait > 0) { bgm_wait--; return; }
+    if (frame_no - bgm_poll < 4) return;                  /* ask the drive for its position every few frames */
+    bgm_poll = frame_no;
     {
-        int dur = BGM_SEC[bgm_cur] * 60;                      /* song length in 60 Hz frames */
-        unsigned char st;
-        /* the drive pauses when the track ends (CdlModeAP), so its play status tells us the song is over: ask it
-         * every 15 frames and start the song again from the top.  If the drive never reports "playing" (some
-         * emulators), fall back to the known length of the song (BGM_SEC). */
-        if (frame_no - bgm_t0 >= dur + 20) { bgm_start(bgm_cur); return; }
-        if (frame_no - bgm_poll < 15) return;
-        bgm_poll = frame_no;
-        st = 0;
-        CdControl(CdlNop, 0, &st);
-        if (st & CdlStatPlay) bgm_playing = 1;
-        else if (bgm_playing) bgm_start(bgm_cur);
+        CdlLOCINFOP p; CdlLOC c; int cur;
+        CdControl(CdlGetlocP, 0, (uint8_t *)&p);          /* subchannel position: works while streaming XA */
+        c.minute = p.minute; c.second = p.second; c.sector = p.sector; c.track = p.track;
+        cur = CdPosToInt(&c) - bgm_lba;
+        if (cur >= BGM_SECT[bgm_cur] * 8) bgm_start(bgm_cur);   /* drive passed the song's stream: loop from the top */
     }
 }
 
@@ -2310,7 +2318,7 @@ static const char *const STAFF[] = {   /* a leading '*' makes the line gold; "" 
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
     "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
     "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "AIDOM   THE CHROME ONE", "",
-    "*MUSIC", "THE OWNER'S SEVEN SONGS ON CD-DA", "",
+    "*MUSIC", "THE OWNER'S SEVEN SONGS IN CD-XA", "",
     "*STAGE RULES", "ONE RULE FOR EVERY STAGE", "FREEZER, LIFT, SPILL, MIRROR, TIDE,", "TIMETABLE, CONVEYOR, TOY VOLLEY", "",
     "*STAGE ART", "THE SEVEN NEW STAGES", "AND THE TOY-SOLDIER PLAY ROOM", "",
     "*SOUND EFFECTS", "THE ORIGINAL GAME'S SE BANK", "",
@@ -3249,7 +3257,7 @@ static void game_frame(void) {
         /* the pre-rendered opening film (OPENING.STR, MDEC + XA) plays once; if the disc has none, the
          * in-engine opening cinema below plays instead */
         if (timer == 1 && movie_has("OPENING.STR")) {
-            bgm_hold();                                    /* the film has its own XA audio, no CD-DA at the same time */
+            bgm_hold();                                    /* the film has its own XA audio, no music stream at the same time */
             if (movie_play("OPENING.STR", movie_skip_now, stagebuf, (int)sizeof stagebuf) >= 0) {
                 state = intro_ret ? ST_OPTIONS : ST_MENU; if (!intro_ret) menu_i = 0; intro_ret = 0; timer = 0;
                 break;

@@ -82,7 +82,7 @@ static void *host_cd_asset(const char *name, int *size) {
         {"STG8\\FLR8.BIN", floor8_bin, sizeof floor8_bin}, {"STG8\\PRP8.BIN", props8_bin, sizeof props8_bin},
         {"STG8\\S80.BIN", s8_0_bin, sizeof s8_0_bin}, {"STG8\\S81.BIN", s8_1_bin, sizeof s8_1_bin}, {"STG8\\S82.BIN", s8_2_bin, sizeof s8_2_bin},
         {"STG8\\S83.BIN", s8_3_bin, sizeof s8_3_bin}, {"STG8\\S8Y.BIN", s8_y256_bin, sizeof s8_y256_bin}, {"STG8\\PAL8.BIN", pal8_bin, sizeof pal8_bin},
-        {"STR\\COMMON.STR", &xa_stub, sizeof xa_stub}, {"STR\\STAGE.STR", &xa_stub, sizeof xa_stub},
+        {"MOV\\MUSIC.XA", &xa_stub, sizeof xa_stub},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
         if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
@@ -1557,38 +1557,32 @@ int main(int argc, char **argv) {
         stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
     }
 
-    /* ---- 25. music: the owner's seven songs as CD-DA tracks, the track per screen, its loop, the BGM volume ---- */
+    /* ---- 25. music: the owner's seven songs as CD-XA streams, the channel per screen, its loop, the BGM volume ---- */
     {
         int r0;
         to_title();
-        chk(bgm_ready && bgm_cur == BGM_TITLE && host_cd_track == 8 && host_cd_plays > 0, "the title screen starts the title song (CD track 8, 12 - C4)");
-        chk((host_cd_mode & (CdlModeDA | CdlModeAP)) == (CdlModeDA | CdlModeAP), "the drive is set to CD-DA playback with auto-pause at the end of the track");
+        chk(bgm_ready && bgm_cur == BGM_TITLE && host_cd_chan == 6 && host_cd_reads > 0, "the title screen starts the title song as CD-XA channel 6 (song 8, 12 - C4)");
+        chk((host_cd_mode & (CdlModeRT | CdlModeSF | CdlModeSpeed)) == (CdlModeRT | CdlModeSF | CdlModeSpeed) && !(host_cd_mode & CdlModeDA), "the drive is set to real-time XA streaming with the channel filter (not CD-DA)");
         to_menu();
-        chk(bgm_cur == BGM_MENU && host_cd_track == 8, "the menu plays 12 - C4 too (CD track 8)");
+        chk(bgm_cur == BGM_MENU && host_cd_chan == 6, "the menu plays 12 - C4 too (song 8, channel 6)");
         step(0, 62);
-        r0 = host_cd_plays; step(0, 20);
-        chk(host_cd_plays == r0 && host_cd_nops > 0 && bgm_cur == BGM_MENU, "the song keeps playing while the drive reports it is playing");
-        host_cd_play = 0; step(0, 16);
-        chk(host_cd_plays == r0 + 1 && bgm_cur == BGM_MENU && host_cd_track == 8, "when the drive stops at the end of the song the track starts again from the top (loop)");
-        host_cd_noplay = 1; step(0, 62);
-        { int dur = BGM_SEC[bgm_cur] * 60; bgm_t0 = frame_no - dur + 10; }
-        r0 = host_cd_plays; step(0, 1);
-        chk(host_cd_plays == r0 && bgm_cur == BGM_MENU, "a drive that does not report the play bit keeps the song while its length has not run out");
-        bgm_t0 -= 40; step(0, 1);
-        chk(host_cd_plays == r0 + 1 && bgm_cur == BGM_MENU && host_cd_track == 8, "when the song length has run out the track starts again from the top (loop)");
-        host_cd_noplay = 0; host_cd_play = 1;
+        r0 = host_cd_reads; host_cd_pos = BGM_SECT[bgm_cur] * 8 - 10; step(0, 8);
+        chk(host_cd_reads == r0 && bgm_cur == BGM_MENU, "the song keeps streaming while the drive is inside the song's stream");
+        host_cd_pos = BGM_SECT[bgm_cur] * 8 + 1; step(0, 8);
+        chk(host_cd_reads == r0 + 1 && bgm_cur == BGM_MENU && host_cd_chan == 6, "when the drive passes the end of the stream the song starts again from the top (loop)");
+        host_cd_pos = 0;
         load_stage(0); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST0 && host_cd_track == 2, "a run in the Quick Mart plays the stage 1 song (CD track 2)");
-        r0 = host_cd_plays; state = ST_RESULT; step(0, 2);
-        chk(bgm_cur == BGM_ST0 && host_cd_plays == r0 && host_cd_track == 2, "the results screen keeps the song of the stage that just ended");
+        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "a run in the Quick Mart plays the stage 1 song as channel 0 (song 2)");
+        r0 = host_cd_reads; state = ST_RESULT; step(0, 2);
+        chk(bgm_cur == BGM_ST0 && host_cd_reads == r0 && host_cd_chan == 0, "the results screen keeps the stream of the stage that just ended");
         load_stage(1); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST1 && host_cd_track == 6, "stage 2 (Toy Store) has its own song: the B9 remap plays CD track 6");
+        chk(bgm_cur == BGM_ST1 && host_cd_chan == 4, "stage 2 (Toy Store) has its own song: the B9 remap plays song 6 as channel 4");
         load_stage(5); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST5 && host_cd_track == 7, "stage 6 has its own song (CD track 7)");
+        chk(bgm_cur == BGM_ST5 && host_cd_chan == 5, "stage 6 has its own song: song 7 as channel 5");
         load_stage(6); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST6 && host_cd_track == 8, "a run in the Domino Factory (last stage) plays 12 - C4 (CD track 8)");
+        chk(bgm_cur == BGM_ST6 && host_cd_chan == 6, "a run in the Domino Factory (last stage) plays 12 - C4 (song 8, channel 6)");
         load_stage(7); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST7 && host_cd_track == 2, "a run in the hidden BATTLEFIELD plays its own track (CD track 2, B9 remap)");
+        chk(bgm_cur == BGM_ST7 && host_cd_chan == 0, "a run in the hidden BATTLEFIELD plays its own song (song 2, channel 0, B9 remap)");
         state = ST_FAIL; step(0, 2);
         chk(bgm_cur == BGM_ST7 && host_cd_play && host_spu_cd_l < 8 * 0x3FFF / 10, "GAME OVER fades the music down instead of a hard cut (B9)");
         step(0, 50);
@@ -1610,7 +1604,7 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_ENDING && timer < END_TAG, "with the bonus stage closed START on the factory's clear screen opens the ending");
         chk(grand == 6234, "the ending keeps the last running total (5000 + 1234) as the final score");
-        chk(bgm_cur == BGM_TITLE && host_cd_track == 8, "the ending plays 12 - C4 (CD track 8)");
+        chk(bgm_cur == BGM_TITLE && host_cd_chan == 6, "the ending plays 12 - C4 (song 8, channel 6)");
         step(0, 200);
         chk(state == ST_ENDING && timer >= 200, "the ending plays on its own (falling domino shot, then the character tag)");
         press(PAD_START);
@@ -1644,12 +1638,12 @@ int main(int argc, char **argv) {
         chk(!attract && state == ST_TITLE, "the title stays on the title until its idle time is up");
         step(0, 12);
         chk(attract && state == ST_RUN && stage == 0, "an untouched title starts the attract demo on the Quick Mart after its idle time");
-        chk(bgm_cur == BGM_ST0 && host_cd_track == 2, "the attract demo plays the stage 1 song (CD track 2)");
+        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "the attract demo plays the stage 1 song as channel 0 (song 2)");
         step(0, 300);
         chk(attract && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && ndom > 1, "the demo plays a real run and lays dominoes by itself");
         press(PAD_START);
         chk(!attract && state == ST_TITLE, "any pad button leaves the attract demo and returns to the title");
-        chk(bgm_cur == BGM_TITLE && host_cd_track == 8, "the title song comes back after the demo");
+        chk(bgm_cur == BGM_TITLE && host_cd_chan == 6, "the title song comes back after the demo (channel 6)");
         attract = 1; attract_t = ATTRACT_LEN + 1; state = ST_RUN; timer = 0; step(0, 1);
         chk(!attract && state == ST_TITLE, "the attract demo returns to the title when its time is up");
         {

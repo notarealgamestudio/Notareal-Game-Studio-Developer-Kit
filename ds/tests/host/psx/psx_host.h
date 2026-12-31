@@ -158,6 +158,7 @@ static int getSPUSampleRate(int r) { return r; }
 typedef struct { unsigned char minute, second, sector, track; } CdlLOC;
 typedef struct { CdlLOC pos; char name[16]; int size; } CdlFILE;
 typedef struct { unsigned char file, chan; unsigned short pad; } CdlFILTER;
+typedef struct { unsigned char track, index, track_minute, track_second, track_sector, minute, second, sector; } CdlLOCINFOP;
 typedef int CdlCommand;
 #define CdlNop 0x01
 #define CdlSetloc 0x02
@@ -166,6 +167,7 @@ typedef int CdlCommand;
 #define CdlSetfilter 0x0d
 #define CdlSetmode 0x0e
 #define CdlReadS 0x1b
+#define CdlGetlocP 0x11
 #define CdlModeDA 0x01
 #define CdlModeAP 0x02
 #define CdlModeSF 0x08
@@ -175,6 +177,14 @@ typedef int CdlCommand;
 /* what the engine asked the drive: last command, filter channel, mode, stream starts, play state, CD-DA track */
 static int host_cd_cmd, host_cd_chan = -1, host_cd_mode, host_cd_reads, host_cd_play, host_cd_track, host_cd_plays, host_cd_nops;
 static int host_cd_noplay;   /* 1: the drive never reports the play bit (like some emulators) */
+static int host_cd_pos;      /* drive position (LBA) answered by CdlGetlocP; the test sets it to reach the song's end */
+static unsigned char host_bcd(int v) { return (unsigned char)(((v / 10) << 4) | (v % 10)); }
+static int host_unbcd(unsigned char v) { return (v >> 4) * 10 + (v & 15); }
+static int CdPosToInt(const CdlLOC *p) { return (host_unbcd(p->minute) * 60 + host_unbcd(p->second)) * 75 + host_unbcd(p->sector); }
+static CdlLOC *CdIntToPos(int i, CdlLOC *p) {
+    p->minute = host_bcd(i / 75 / 60); p->second = host_bcd((i / 75) % 60); p->sector = host_bcd(i % 75); p->track = 0;
+    return p;
+}
 static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) {
     host_cd_cmd = cmd;
     if (cmd == CdlSetmode && param) host_cd_mode = *(const unsigned char *)param;
@@ -183,6 +193,12 @@ static int CdControl(CdlCommand cmd, const void *param, unsigned char *res) {
     if (cmd == CdlReadS) { host_cd_reads++; host_cd_play = 1; }
     if (cmd == CdlPause) host_cd_play = 0;
     if (cmd == CdlNop) { host_cd_nops++; if (res) res[0] = (unsigned char)(0x02 | ((host_cd_play && !host_cd_noplay) ? CdlStatPlay : 0)); }
+    if (cmd == CdlGetlocP && res) {
+        CdlLOCINFOP *p = (CdlLOCINFOP *)res; int lba = host_cd_pos;
+        memset(p, 0, sizeof *p);
+        p->track = 1; p->index = 1;
+        p->minute = host_bcd(lba / 75 / 60); p->second = host_bcd((lba / 75) % 60); p->sector = host_bcd(lba % 75);
+    }
     return 1;
 }
 static int CdControlB(CdlCommand cmd, const void *param, unsigned char *res) { return CdControl(cmd, param, res); }

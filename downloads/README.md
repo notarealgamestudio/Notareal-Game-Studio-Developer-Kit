@@ -1,3 +1,18 @@
+# Mr. Domino 2: complete disc with working audio (37th build, 31 December 2026) - GoFile
+
+`mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/gQDMdjpx . This is the Mr. Domino 2 disc the owner asked for: the complete
+300+ MB disc (`mr_domino_2.bin` 400,136,352 B = 381 MB, 170,126 sectors) with the seven songs as CD-XA audio in
+the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, AND the seven songs
+kept as CD-DA audio tracks 2..8, so it is the complete disc (the 31d complete disc plus the 77 MB XA copy in the
+data track). `mr_domino_2.cue` 347 B, md5 `ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8,
+no silent pregap). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed).
+
+- `mr_domino_2.bin` - 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mrdom2.exe` inside 972,800 B, md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31e disc).
+- The game plays music only from `MOV/MUSIC.XA` in the data track (CD-XA, file 1, channels 0..6, 8-sector interleave) and never calls `CdlPlay`; the audio tracks are not read by the game.
+- Checked in pcsx_rearmed (captured PCM): boots to the title, title song starts at 2.6 s, Quick Mart attract run plays song 2 after the stage load. Host test: 732 pass, 0 fail. NOT checked on the RG DS Plus or by ear.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-seventh build".
+
 # ROM pack (31 December 2026, e): `Notareal_ROMs_all_updated_2026-12-31e.zip` (GoFile)
 
 143,070,080 B, md5 `dd2d2cb17c8648c994b508ae8d8a1bfa`. GoFile download: https://gofile.io/d/whEa1kvo . The full 31 December c pack (18 ROMs, one `.cue` sheet) with the fixed Mr. Domino 2 disc: the seven songs are now CD-XA audio inside the data track (`MOV/MUSIC.XA`), not CD audio tracks. `unzip -tq` OK. Not committed to git (over the GitHub file limit); a copy is in this workspace at `downloads/Notareal_ROMs_all_updated_2026-12-31e.zip`, and the 31c zip in this repo keeps the 7,044,240 B data-only Domino build.

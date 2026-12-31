@@ -80,6 +80,13 @@ for k in range(1,6):
 # textures: stage 1 pages (3 x 64KB) + casino y256 page, palette rect, character page
 for name,src in (('s1_0','STAGE01/B0100.TH4'),('s1_1','STAGE01/B0101.TH4'),('s1_2','STAGE01/B0102.TH4'),('s1_y256','STAGE01/B0109.TH4'),('pal','STAGE01/PALET01.BIN'),('char_tex','STAGE13/B1305.TH4')):
     open(os.path.join(out,name+'.bin'),'wb').write(rd(src))
+# the original's floor-tile palettes: gradient ramps in row 25 of the palette rect (VRAM y 505), the same row in
+# all six stage palettes.  The tile sprites are in STAGE13/B1305.TH4 (shipped as char_tex.bin, right half = tpage
+# 14); their CLUTs are cols 8 (recover, mint + red cross), 15 (reset, pink R diamond), 6 (accel, blue chevrons),
+# 7 (decel, orange zigzag) and 24 (hint, red target).  tiles.bin = those 5 x 16 halfwords.
+_p1 = rd('STAGE01/PALET01.BIN')
+open(os.path.join(out, 'tiles.bin'), 'wb').write(b''.join(
+    _p1[2 * (25 * 704 + c * 16):2 * (25 * 704 + c * 16 + 16)] for c in (8, 15, 6, 7, 24)))
 print('ok',os.listdir(out))
 
 # stage 2 (the snack and candy shop): floor tiles, props, 5 texture pages + the y256 page, palette
@@ -144,9 +151,25 @@ try:
     subprocess.run([sys.executable, os.path.join(HERE, '..', '..', 'domino_run_psx', 'tools', 'make_assets.py'), out], check=True)
     import shutil
     shutil.move(os.path.join(out, 'splash.raw'), os.path.join(out, 'splash.bin'))   # CMakeLists wants <name>.bin
-    print('splash ok', os.path.exists(os.path.join(out, 'splash.bin')))
+    print('splash ok', os.path.exists(os.path.join(out,'splash.bin')))
 except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
 
+# the title screen: the real Mr. Domino model rendered as the title figure (tools/title_char.png, make_title_char.py),
+# then our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py
+subprocess.run([sys.executable, os.path.join(HERE, 'make_title_char.py')], check=True)
+subprocess.run([sys.executable, os.path.join(HERE, 'make_title.py'), out], check=True)
+
+# the owner's music: the seven MP3s in the repo root become CD-DA WAVs in build_assets_local/music/ and
+# src/bgm.h (CD track numbers and lengths); iso.xml puts the WAVs on the disc as audio tracks 2..8
+subprocess.run([sys.executable, os.path.join(HERE, 'make_music.py')], check=True)
+
 # the sound effects: SE tables (src/se.h) and the VAG bank (build_assets_local/se_bank.bin) from the disc's sound data
 subprocess.run([sys.executable, os.path.join(HERE, 'make_se.py'), disc], check=True)
+# AIDOM, the sixth character (the chrome domino, the factory's own machine): his own mesh, sheet and clips
+subprocess.run([sys.executable, os.path.join(HERE, 'make_aidom.py')], check=True)
+# the sequel's own stage art: floors, kerbs, scenery, gadgets, textures and palettes for all eight stages (stage 8
+# is the hidden BATTLEFIELD bonus stage)
+subprocess.run([sys.executable, os.path.join(HERE, 'gen_stage_art.py')], check=True)
+# B1: the screen font atlas (heading and body faces from tools/fonts/Fredoka.ttf) -> build_assets_local/font.bin
+subprocess.run([sys.executable, os.path.join(HERE, 'make_font.py')], check=True)

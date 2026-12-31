@@ -17,7 +17,7 @@ function pyStage(st, name) {
 
 /* ---- 1. campaign data in the editor matches the real stage JSON and generated tracks ---- */
 const stages = JSON.parse(fs.readFileSync(path.join(game, 'editor/stages-data.js'), 'utf8').replace(/^[\s\S]*?window\.DOMINO_EDITOR_STAGES = /, '').replace(/;\s*$/, ''));
-ok(Array.isArray(stages) && stages.length === 7, 'bundled editor data has the seven campaign stages');
+ok(Array.isArray(stages) && stages.length === 8, 'bundled editor data has the eight stages: the seven campaign stages and the hidden BATTLEFIELD');
 const tracksH = fs.readFileSync(path.join(game, 'src/tracks.h'), 'utf8');
 const lens = {}, forks = {}, joins = {};
 for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_LEN (\d+)/g)) lens[m[1]] = +m[2];
@@ -54,14 +54,15 @@ for (const st of stages) for (const p of M.parts(st)) {
 ok([...campaignKinds].every(k => kinds.includes(k)), 'every tile kind used in the campaign is in the palette');
 
 /* ---- 3. new stage and all placement helpers produce a stage the real Python generators accept ---- */
-const st = M.defaultStage(8);
+const st = M.defaultStage(9);
 eq(M.validate(st).length, 0, 'new blank stage is valid');
 ok(pyStage(st, 'blank').ok, 'new blank stage passes the real stage_data.py and make_track.py');
-ok(st.title === 'NEW STAGE' && st.track === 'T8' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
+ok(st.title === 'NEW STAGE' && st.track === 'T9' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
 
 const p0 = M.makeMultiPart(st)[0];
 ok(M.addTrick(p0, 0, 3008, 0, false) && p0.tricks[p0.tricks.length - 1].required === false, 'optional trick switch can be placed on the main loop');
 ok(M.addTrick(p0, 0, 4016, 0, true) && p0.tricks[p0.tricks.length - 1].required === true, 'required trick switch can be placed on the main loop');
+ok(p0.tricks.every(t => t.fx === 'hop' && M.TRICK_VALUES.includes(t.val) && M.isInt(t.fa) && M.isInt(t.fb)) && p0.tricks[p0.tricks.length - 1].val === 150 && M.FX_KINDS.length === 12 && M.TRICK_VALUES.join(',') === '100,120,150,200,250', 'new trick switches get the hop motion with its fa/fb defaults, value 150 and the twelve editor motions');
 for (const k of ['stall', 'drag', 'goal', 'jump', 'drop', 'drain']) {
     const t = M.addTile(p0, 0, k, 5000 + kinds.indexOf(k) * 96, 0);
     ok(!!t && t.kind === k, 'tile ' + k + ' can be placed');
@@ -70,7 +71,7 @@ const jt = p0.tiles.find(t => t.kind === 'jump'), dt = p0.tiles.find(t => t.kind
 ok(M.isInt(jt.to_s) && M.isInt(jt.to_lat) && M.isInt(dt.to_s) && M.isInt(dr.to_lat), 'jump/drop/drain tiles get their landing fields');
 const b = M.newBranch(p0, 8000, 3000, -1); b.tricks = []; b.tiles = []; p0.branches = [b];
 ok(b.side === -1 && b.points.length === 3 && M.branchTrack(p0, b).len > 0, 'branch route can be created between a fork and a join');
-p0.tiles = p0.tiles.filter(t => t.kind !== 'hint');   /* one hint a part: move the hint to the branch */
+p0.tiles = p0.tiles.filter(t => t.kind !== 'hint');   /* up to four hints a part: put the hint on the branch */
 ok(!!M.addTrick(p0, 1, 400, 0, false), 'branch switch can be placed on the branch');
 ok(!!M.addTile(p0, 1, 'hint', 700, 0), 'branch hint tile can be placed on the branch');
 M.addScenery(st, 1200, -300, 7);
@@ -94,19 +95,57 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
     const bad3 = M.defaultStage(9); bad3.intruder.hi = bad3.intruder.lo + 150;
     ok(M.validate(bad3).some(e => /multiple of 100/.test(e)), 'validation requires 100-unit obstacle patrol steps');
     const bad4 = M.defaultStage(9); bad4.tiles.push({ kind: 'hint', s: 900, lat: 0 });
-    ok(M.validate(bad4).some(e => /at most one hint/.test(e)), 'validation allows at most one hint tile per part');
+    ok(M.validate(bad4).length === 0, 'two hint tiles on the main loop are allowed');
+    for (let i = 0; i < 2; i++) bad4.tiles.push({ kind: 'hint', s: 1200 + i * 900, lat: 0 });
+    ok(M.validate(bad4).length === 0, 'four hint tiles a part are allowed');
+    bad4.tiles.push({ kind: 'hint', s: 9000, lat: 0 });
+    ok(M.validate(bad4).some(e => /at most four hint/.test(e)), 'validation allows at most four hint tiles per part');
     const bad5 = M.defaultStage(9); delete bad5.loop.rect;
     ok(M.validate(bad5).some(e => /rounded_rect/.test(e)), 'validation catches an incomplete loop');
     const bad6 = M.defaultStage(9); bad6.tiles.push({ kind: 'jump', s: 2000, lat: 0 });
     ok(M.validate(bad6).some(e => /needs to_s/.test(e)), 'validation requires jump landing fields');
+    const bad7 = M.defaultStage(9); bad7.tricks[0].fx = 'explode';
+    ok(M.validate(bad7).some(e => /\.fx must be one of/.test(e)), 'validation catches an unknown cutscene reaction');
+}
+
+/* ---- 5b. sequel fields: story, music, rule, trick value and motion parameters ---- */
+{
+    const seq = M.defaultStage(9);
+    ok(seq.story === 'BACK FROM THE BONEYARD, THE LINE RETURNS.' && seq.music === 0, 'new stage carries the story line and the engine-default music');
+    ok(M.MUSIC_TRACKS.length === 8 && M.MUSIC_TRACKS[1].track === 2 && M.MUSIC_TRACKS[7].track === 8, 'music selector lists the seven CD tracks plus the default');
+    const p1 = M.makeMultiPart(seq)[0];
+    p1.tricks[0].fx = 'press'; const d = M.fxDefaults('press');
+    ok(d.fa === 90 && d.fb === 16, 'fxDefaults returns the press motion defaults');
+    p1.tricks[0].fa = d.fa; p1.tricks[0].fb = d.fb; p1.tricks[0].val = 250;
+    const rl = M.ruleDefault('freezer', M.mainTrack(p1).len); p1.rule = rl;
+    ok(rl.kind === 'freezer' && rl.len >= 100 && rl.s >= 0 && rl.s + rl.len <= M.mainTrack(p1).len, 'ruleDefault builds a freezer zone inside the loop');
+    for (const k of ['lift', 'spill', 'conveyor']) { p1.rule = M.ruleDefault(k, M.mainTrack(p1).len); ok(M.validate(seq).length === 0 && p1.rule.s + p1.rule.len <= M.mainTrack(p1).len, 'spatial rule ' + k + ' fits the loop'); }
+    p1.rule = M.ruleDefault('mirror', M.mainTrack(p1).len);
+    ok(p1.rule.len === 0 && M.validate(seq).length === 0, 'mirror rule needs no length');
+    for (const k of ['tide', 'timetable', 'playroom']) { p1.rule = M.ruleDefault(k, M.mainTrack(p1).len); ok(p1.rule.len >= 60 && M.validate(seq).length === 0, 'timed rule ' + k + ' has a period of 60 frames or more'); }
+    p1.rule = M.ruleDefault('freezer', M.mainTrack(p1).len);
+    ok(pyStage(seq, 'sequel').ok, 'stage with story, music, rule and trick val/fa/fb passes the real stage_data.py');
+    const bads = M.defaultStage(9);
+    bads.rule = { kind: 'freezer', s: 0, len: 50 }; ok(M.validate(bads).some(e => /rule s\/len/.test(e)), 'validation catches a too-short spatial rule');
+    bads.rule = { kind: 'lava', s: 0, len: 500 }; ok(M.validate(bads).some(e => /rule.kind must be one of/.test(e)), 'validation catches an unknown rule kind');
+    bads.rule = { kind: 'tide', s: 0, len: 20 }; ok(M.validate(bads).some(e => /timer period/.test(e)), 'validation catches a too-fast timed rule');
+    const badt = M.defaultStage(9); badt.tricks[0].val = 300; ok(M.validate(badt).some(e => /\.val must be one of/.test(e)), 'validation catches a trick value outside 100..250');
+    badt.tricks[0].val = 150; badt.tricks[0].fa = 5000; ok(M.validate(badt).some(e => /\.fa must be 0\.\.4000/.test(e)), 'validation catches fa/fb out of range');
+    const bads2 = M.defaultStage(9); bads2.story = 'x'.repeat(51); ok(M.validate(bads2).some(e => /story must be one line/.test(e)), 'validation catches a story line over 50 characters');
+    bads2.story = 'lowercase is not allowed'; ok(M.validate(bads2).some(e => /story must be one line/.test(e)), 'validation catches lowercase story text');
+    const badm = M.defaultStage(9); badm.music = 1; ok(M.validate(badm).some(e => /music must be 0/.test(e)), 'validation catches an unknown CD track');
+    badm.music = 8; ok(M.validate(badm).length === 0, 'CD track 8 is a valid stage song');
 }
 
 /* ---- 6. editor page references the model, bundle and all core controls ---- */
 const html = fs.readFileSync(path.join(game, 'editor/index.html'), 'utf8');
 ok(/stages-data\.js/.test(html) && /model\.js/.test(html) && /editor\.js/.test(html), 'editor page loads bundled stages, model and UI');
 const ui = fs.readFileSync(path.join(game, 'editor/editor.js'), 'utf8');
-for (const word of ['trickReq', 'trickOpt', 'TILE_KINDS', 'intruder', 'branch', 'scenery', 'Export stage JSON', 'Load stage JSON', 'Undo', 'Redo', 'Validate'])
+for (const word of ['trickReq', 'trickOpt', 'TILE_KINDS', 'intruder', 'branch', 'scenery', 'Export stage JSON', 'Load stage JSON', 'Undo', 'Redo', 'Validate', 'Export + Build', 'domino2_build.json', 'ruleEditor', 'fxDefaults', 'TRICK_VALUES', 'MUSIC_TRACKS'])
     ok(ui.indexOf(word) >= 0, 'editor has ' + word);
+ok(/id="buildHelp"/.test(html), 'editor page has the build command help box');
+const eb = cp.spawnSync('python3', [path.join(game, 'tools/editor_build.py'), '--help'], { encoding: 'utf8' });
+ok(eb.status === 0 && /domino2_build\.json/.test(eb.stdout), 'editor_build.py one-click build script runs and documents the bundle command');
 const syntax = cp.spawnSync(process.execPath, ['--check', path.join(game, 'editor/editor.js')], { encoding: 'utf8' });
 ok(syntax.status === 0, 'editor.js parses without syntax errors');
 const usedConst = [...new Set([...ui.matchAll(/\bM\.([A-Z][A-Z0-9_]+)/g)].map(m => m[1]))];

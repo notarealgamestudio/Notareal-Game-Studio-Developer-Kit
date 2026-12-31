@@ -5,7 +5,8 @@
 
 It runs the console's libretro core in the repo's own headless frontend (n64/armrig_fe.c), plays `frames`
 frames with the pad held from --keys, and writes `<outprefix>_<frame>.png` at every frame in --shots plus
-`<outprefix>_last.png`. The console comes from the file extension; --platform overrides it.
+`<outprefix>_last.png`. The console comes from the file extension; --platform overrides it. --audio out.wav
+writes the core's sound to a WAV file (the frontend's AUDIOOUT variable) for music and sound checks.
 
 Same shape as dsrun.py (the DS harness), so a scripted test of the SNES, GBA, GB/GBC, NES, N64 or PSX build
 looks the same as a DS test. Nothing needs a GPU, an X server or a display. Provision with tools/emusetup.py.
@@ -77,7 +78,7 @@ def script_for(keys, plat):
     return ','.join(out)
 
 
-def run(rom, out, frames, shots, keys, plat, ram=''):
+def run(rom, out, frames, shots, keys, plat, ram='', audio=''):
     if not os.path.exists(FE):
         fail(f'missing {FE}\n  run: python3 tools/emusetup.py')
     if not os.path.exists(core_path(plat)):
@@ -89,6 +90,8 @@ def run(rom, out, frames, shots, keys, plat, ram=''):
     wanted = [s for s in shots if s < frames]
     env = dict(os.environ, SHOTDIR=work, SHOTS=','.join(str(s) for s in wanted),
                NRINPUT=script_for(keys, plat), RAMOUT=os.path.join(work, 'ram.bin'))
+    if audio:
+        env['AUDIOOUT'] = os.path.abspath(audio)
     cmd = [FE, core_path(plat), os.path.abspath(rom), str(frames)] + PLATFORMS[plat][2]
     t0 = time.time()
     proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors='replace',
@@ -130,10 +133,11 @@ def main():
     ap.add_argument('--keys', default='', help='"f0-f1:BTN+BTN,..." with BTN in ' + ','.join(KEYS))
     ap.add_argument('--platform', default='')
     ap.add_argument('--ram', default='', help='write the console RAM at the last frame to this file (for emu_state)')
+    ap.add_argument('--audio', default='', help='write the core\'s sound to this WAV file (AUDIOOUT)')
     a = ap.parse_args()
     plat = platform_of(a.rom, a.platform)
     shots = sorted({int(s) for s in a.shots.split(',') if s.strip()})
-    return run(a.rom, a.out, a.frames, shots, a.keys, plat, a.ram)
+    return run(a.rom, a.out, a.frames, shots, a.keys, plat, a.ram, a.audio)
 
 
 if __name__ == '__main__':

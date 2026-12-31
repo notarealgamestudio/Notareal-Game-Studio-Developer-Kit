@@ -41,7 +41,10 @@ Notareal Game Studio. Written for the kit's internal AI.
   spare, and a full pool drops a list instead of writing past its end). BSS now ends at 0x0237f278.
 - Release ROMs: engine `ds/engine/wrestling/nr_wrestling.nds` 1,486,960 B md5
   `b816248d8a1c8bc246f14cd05e57b7fa`; full-game `ds/icw_source/icw.nds` 2,271,620 B md5
-  `fc05195ebedc114db77f141a15b5fb52` (built, not run this pass; the test builds were run). Not checked: the studio
+  `fc05195ebedc114db77f141a15b5fb52` (built, not run this pass; the test builds were run). Rebuilt from the
+  same source with a fresh BlocksDS install for the 26c pack: 2,271,620 B md5
+  `643bcb4971795f4c8099349b79efc492`, copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and
+  `downloads/Notareal_ROMs_all_updated_2026-12-26c.zip`. Not checked: the studio
   page in a browser, handheld, DraStic, sound by ear, real-pad play.
 
 ## TNA strike hit window in ICW (WP-7.171, 26 December 2026)

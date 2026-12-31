@@ -93,6 +93,10 @@ def main():
     write("chars", pack_objs([model(nv, 2) for nv in (90, 120, 98, 88, 120)]))   # the disc's five counts
     for k in range(1, 6):
         write("anim_%d" % k, anim())
+    # AIDOM (the chrome domino made by AI): his mesh, his own 256x224 4bpp sheet and his clips (tools/make_aidom.py)
+    write("aidom", pack_objs([model(92, 2)]))
+    write("anim_6", anim(6, 4, 92))
+    write("aidom_tex", texture(256, 224, 16))
     # heights.bin: s16 X0, Z0, cell, NX, NZ, then the grid (flat floor, so the runner stays up)
     write("heights", struct.pack("<4h", -2400, -3900, 50, 113) + struct.pack("<h", 144) + b"\0" * (113 * 144 * 2))
     write("s1_0", texture(512, 256))          # STAGE01/B0100.TH4, 512x256 4bpp = 65536 B
@@ -101,6 +105,21 @@ def main():
     write("s1_y256", texture(512, 224))       # B0109.TH4 is 224 rows
     write("pal", palette())                   # PALET01.BIN, 704x32 halfwords
     write("char_tex", texture(512, 224))      # STAGE13/B1305.TH4
+    # tiles.bin: the 5 gradient palettes of the original tile sprites (recover, reset, accel, decel, hint)
+    tb = bytearray()
+    for k in range(5):
+        for i in range(16):
+            g = (i * 2 + k * 3) & 31
+            tb += struct.pack("<H", (g << 10) | (g << 5) | (i * 2))
+    write("tiles", bytes(tb))
+    write("font", b"\0" * 32768)               # B1: 256x256 4bpp screen font atlas (tools/make_font.py)
+    # stage 8 (the hidden BATTLEFIELD): floor, props, four texture pages, the y256 page and the palette
+    write("floor8", pack_objs([model(4, 2) for _ in range(40)]))
+    write("props8", pack_objs([model(4, 2) for _ in range(19)]))
+    for k in range(4):
+        write("s8_%d" % k, texture(512, 256))
+    write("s8_y256", texture(512, 224))
+    write("pal8", palette())
     print("stub assets in", os.path.abspath(OUT), sorted(os.listdir(OUT)))
 
 

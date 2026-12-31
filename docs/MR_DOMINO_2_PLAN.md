@@ -1061,3 +1061,21 @@ music or movie files):
   drop timing and height 3300->2800, drain lane pull/rise/part switch; sewer branch bypass holds left to
   avoid the drain. `node ds/tests/test_domino2.js` 355 pass 0 fail. Not verified on PSX/emulator: no disc
   rebuilt and no PSX run here.
+
+## 39. 2026-12-26 — Trick cutscene chain reaction, combos and one-bump clears
+
+- Rule (deep dive §4.2/§9.1): a domino on a flashing trick switch fires its trick; the cutscene that follows shows
+  the gadget reacting and ends with the next row falling at the next marked tile, so the next trick fires in the
+  same chain and the combo grows.
+- Engine (`src/main.c`): `dom_t.hit`; `dom_marked` (switch pad or hint tile), `chain_link` (next standing marked
+  domino in lay order), `knock_between`, `cut_row_tilt`, `cut_finish`; `CUT_LEN 160`, `CUT_CUT 112`; `FX_HOP/
+  TOPPLE/SPIN/SLIDE/BURST/RISE/SWING` and `gad_t.fx`; `draw_cut_fx` (flash ring, 10-spark fan, 12-square
+  reaction trail, second-shot ring); second camera shot at `dom[cut_link]`; HUD `COMBO Xn`, `BONUS n`,
+  `CHAIN REACTION TO ...!`. Gap handling now links through `chain_link(chain_i)`; the old `HINT_LINK` search is
+  gone. Cutscene skip is START only.
+- Data/editor: `fx` in stage JSON (all 57 switches mapped in `gen_stage_art.py` `GAD_FX`), `stage_data.py`
+  validates and emits `FX_*`; `stages.h` and `editor/stages-data.js` regenerated; editor `Cutscene reaction`
+  dropdown.
+- Tests: host 13c (stage 1 two-pad cutscene link + one-bump full chain for all 9 parts with combo bonus
+  500*N*(N+1)/2), 388 pass; editor 80 pass. Disc 7,044,240 B md5 `590e8035f4d2729e2a68992002e1e9f9`, pack 26e.
+  Not run on PSX/emulator; cutscenes not viewed.

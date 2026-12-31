@@ -14,6 +14,8 @@
 #define NPROP4 165            /* STAGE04/O04.TMD */
 #define NPROP5 177            /* STAGE05/O05.TMD */
 #define NPROP6 159            /* STAGE06/O06.TMD */
+#define NPROP8 19             /* stage 8 (BATTLEFIELD) prop file: 19 objects */
+#define AIDOM_NV 92           /* AIDOM's mesh, tools/make_aidom.py */
 #define SE_LEN_ONLY
 #include "../../games_source/mr_domino_2_psx/src/se.h"
 #undef SE_LEN_ONLY
@@ -31,7 +33,10 @@ const unsigned char anim_5_bin[8192] BLOB = {0};
 const unsigned char heights_bin[8192] BLOB = {0};
 const unsigned char s1_0_bin[4] BLOB = {0}, s1_1_bin[4] BLOB = {0}, s1_2_bin[4] BLOB = {0}, s1_y256_bin[4] BLOB = {0};
 const unsigned char pal_bin[4] BLOB = {0}, char_tex_bin[4] BLOB = {0};
+const unsigned char tiles_bin[160] BLOB = {0};   /* the original tile sprites' 5 CLUTs (tiles.bin) */
+const unsigned char font_bin[32768] BLOB = {0};  /* B1: the 256x256 4bpp screen font atlas (font.bin) */
 const unsigned char splash_bin[4] BLOB = {0};
+const unsigned char titlebg_bin[4] BLOB = {0};   /* the title picture is only loaded into VRAM on the console */
 const unsigned char se_bank_bin[SE_BANK_LEN] BLOB = {0};   /* the engine only uploads it to the SPU on the console */
 const unsigned char floor2_bin[16] BLOB = {0};
 const unsigned char props2_bin[16384] BLOB = {0};
@@ -53,9 +58,21 @@ const unsigned char floor6_bin[16] BLOB = {0};
 const unsigned char props6_bin[16000] BLOB = {0};
 const unsigned char s6_0_bin[4] BLOB = {0}, s6_1_bin[4] BLOB = {0}, s6_2_bin[4] BLOB = {0}, s6_3_bin[4] BLOB = {0},
                     s6_y256_bin[4] BLOB = {0}, pal6_bin[4] BLOB = {0};
+const unsigned char floor7_bin[16] BLOB = {0};
+const unsigned char props7_bin[16384] BLOB = {0};
+const unsigned char s7_0_bin[4] BLOB = {0}, s7_1_bin[4] BLOB = {0}, s7_2_bin[4] BLOB = {0}, s7_3_bin[4] BLOB = {0},
+                    s7_y256_bin[4] BLOB = {0}, pal7_bin[4] BLOB = {0};
+const unsigned char aidom_bin[8192] BLOB = {0};
+const unsigned char aidom_tex_bin[32768] BLOB = {0};
+const unsigned char anim_6_bin[8192] BLOB = {0};
+const unsigned char floor8_bin[16] BLOB = {0};
+const unsigned char props8_bin[16384] BLOB = {0};
+const unsigned char s8_0_bin[4] BLOB = {0}, s8_1_bin[4] BLOB = {0}, s8_2_bin[4] BLOB = {0}, s8_3_bin[4] BLOB = {0},
+                    s8_y256_bin[4] BLOB = {0}, pal8_bin[4] BLOB = {0};
 
 /* the disc's own vertex counts, STAGE13/C13.TMD entries 0-4 */
 static const int ch_nv[NCH] = {90, 120, 98, 88, 120};
+static const int aidom_nv[1] = {AIDOM_NV};
 static const int prop_nv[NPROP] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
@@ -147,12 +164,20 @@ void domino2_build_assets(void) {
     fill(props5_bin, scratch, n);
     n = build_models(scratch, 0, NPROP6);
     fill(props6_bin, scratch, n);
+    n = build_models(scratch, 0, 24);                     /* stage 7 (Domino Factory) has its own prop file: 24 objects */
+    fill(props7_bin, scratch, n);
     for (int i = 0; i < 5; i++) {
         const unsigned char *dst = i == 0 ? anim_1_bin : i == 1 ? anim_2_bin : i == 2 ? anim_3_bin
                                    : i == 3 ? anim_4_bin : anim_5_bin;
         n = build_anim(scratch, ch_nv[i]);
         fill(dst, scratch, n);
     }
+    n = build_models(scratch, aidom_nv, 1);               /* AIDOM's own mesh (92 vertices) */
+    fill(aidom_bin, scratch, n);
+    n = build_anim(scratch, AIDOM_NV);                    /* AIDOM's own clips, built for his mesh */
+    fill(anim_6_bin, scratch, n);
+    n = build_models(scratch, 0, NPROP8);                 /* stage 8 (BATTLEFIELD) prop file: 19 objects */
+    fill(props8_bin, scratch, n);
     /* heights.bin: s16 X0, Z0, cell, NX, NZ then the grid.  A flat floor at 0 keeps the test about the rules. */
     short h[5] = {-3000, -3000, 100, 60, 60};
     memset(scratch, 0, sizeof h + 60 * 60 * 2);

@@ -27,6 +27,39 @@ track geometry as `tools/make_track.py`, undo/redo, live validation matching `to
 data (`--check` passes) and `ds/tests/test_domino2_editor.js` passes 78 checks. Export still feeds the
 generators and PSX rebuild by hand; in-studio one-click stage build remains open.
 
+### 0.0.2 Own stage art, visible road and domino-place lights (26 December 2026)
+
+After the owner tested the ROM and reported that Dom still left the track, that the domino-place spots were not
+clear (in the original they are like flashing lights), that the seven stages only showed slightly recoloured
+original art, and that stage 1 still opened at Fat Tony's Casino, `tools/gen_stage_art.py` now builds a complete
+own art set for each of the seven stages: a 4 x 16-colour palette bank, 4-bit texture pages, floor tiles and
+kerbs, a continuous floor slab under the whole course with low kerb walls (plus floor ribbons on raised branch
+routes), 7-9 scenery props and one gadget model per trick switch. Stage 1 is the QUICK MART with its own words
+(tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE, BARCODE SCAN;
+branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA, COFFEE); stage 7
+has its own files in `STG6/` (FLR7, PRP7, S70-73, S7Y, PAL7). The engine draws a flat road strip with coloured
+rails along every route (main loop and branches) and flashes every domino-place spot: a pulsing floor square
+and a bouncing camera-facing diamond (gold = required, cyan = optional, green = armed). The disc was rebuilt on
+26 December 2026 (7,039,536 B, md5 `55cee548737c0fe862b1415ace368652`) and shipped as ROM pack 26d; the host
+harness passes 324 checks and the stage editor data was regenerated. Still open: music, movies, and seeing the
+new art on screen.
+
+### 0.0.3 Trick cutscene chain reaction and combos (26 December 2026)
+
+Owner: the original's cutscene after a domino on a flashing tile is knocked down makes the next row fall at the
+next flashing tile, so a level's tricks chain in one go for combo points. Built: a marked chain spot is a domino
+on a trick switch pad or on a hint tile; when a trick fires, the cutscene (160 frames, camera cut at frame 112)
+first shows the gadget's own reaction beside its pad (new stage JSON `fx`: hop, topple, spin, slide, burst, rise,
+swing - one per trick, `Cutscene reaction` in the editor), with a flash ring, spark fan and a reaction trail along
+the course; from frame 112 it cuts to the next standing marked domino and leans its row over (up to 12 dominoes),
+and at the end (or START skip) the row drops, the dominoes in between are toppled, the chain jumps there and the
+next trick fires in the same chain. A gap links to the next standing marked domino while one is left and stops
+only when none is. HUD: trick name, COMBO Xn, bonus, CHAIN REACTION TO <next trick>! / THE HINT TILE!, next
+trick's value. Every stage part has the planned switch count (7/5, 8/6, 9/7, 9/7, 9/7, 10/8; factory 5/5, 5/5,
+4/4), so one domino per main flashing pad and one bump clears a part in one go (host test 13c proves it for all
+9 parts; the Toy Store's optional branch SPINNING TOP is still chained by the bot run). Disc 7,044,240 B md5
+`590e8035f4d2729e2a68992002e1e9f9`, pack 26e. Not seen on screen: no PSX emulator here.
+
 ### 0. Status (second build, 25 December 2026)
 
 Done and host-tested (281 checks in `ds/tests/test_domino2.js`): R1 per-stage trick counts and required counts
@@ -356,6 +389,13 @@ Owner report on stage 1: Mr. Domino outside the walk line and unable to reach sw
 
 Goal: each original stage plays like the original (positions, counts, mechanics), not just looks
 like it. The table is the acceptance list; positions come from the ROM work in §8.
+
+*Function pass, 29 December 2026:* the original's speed score (UP +1 / 2 frames, DOWN -1 / 2 frames,
+flat at normal speed, clamp 0..999,999), the FAST day (about 65% of SLOW), `HURRY UP` at 1000 frames,
+the OK/EXIT button groups (OK = Cross/Square/Triangle/START, EXIT = Circle), the pause `ARE YOU SURE?`
+dialog and GAME OVER's Circle exit were measured and matched in the engine; see
+`MR_DOMINO_FUNCTION_DEEP_DIVE.md`. Open: the accel/decel tile point bursts and the score clear at
+label `0x80027980`.
 
 | Stage (official title) | Required tricks | Extras | Stage mechanics to add | Specific fixes |
 |---|---|---|---|---|

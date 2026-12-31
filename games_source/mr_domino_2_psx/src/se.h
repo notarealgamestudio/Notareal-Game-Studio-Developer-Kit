@@ -3,10 +3,10 @@
  * The sample data is in build_assets_local/se_bank.bin (EXE incbin se_bank_bin). */
 #ifndef SE_H
 #define SE_H
-#define SE_BANK_LEN 86176
-#define SE_NSMP 29
-#define SE_NSONG 27
-#define SE_NEV 150
+#define SE_BANK_LEN 126512
+#define SE_NSMP 32
+#define SE_NSONG 31
+#define SE_NEV 184
 
 typedef struct { unsigned int off; unsigned short len, adsr1, adsr2; } se_smp_t;
 typedef struct { unsigned short t, pitch; unsigned char ch, op, smp, vol; } se_ev_t;
@@ -42,6 +42,9 @@ static const se_smp_t SE_SMP[SE_NSMP] = {
     {60592, 13200, 0x80ff, 0xdffe},
     {73792, 9696, 0x80ff, 0xdfe6},
     {83488, 2688, 0x80ff, 0x5fde},
+    {86176, 960, 0x80ff, 0x5fc6},
+    {87136, 35392, 0x80ff, 0xdfe6},
+    {122528, 3984, 0x80ff, 0xdffe},
 };
 static const se_ev_t SE_EV[SE_NEV] = {
     {0, 1534, 0, 1, 0, 90},
@@ -194,6 +197,40 @@ static const se_ev_t SE_EV[SE_NEV] = {
     {4, 4598, 0, 0, 0, 0},
     {0, 3444, 0, 1, 28, 115},
     {23, 3444, 0, 0, 0, 0},
+    {0, 2048, 0, 1, 29, 90},
+    {15, 2048, 0, 0, 0, 0},
+    {0, 2048, 0, 1, 30, 110},
+    {0, 1722, 0, 1, 30, 110},
+    {0, 2734, 0, 1, 30, 110},
+    {198, 2734, 0, 0, 0, 0},
+    {209, 2048, 0, 0, 0, 0},
+    {209, 1722, 0, 0, 0, 0},
+    {0, 2048, 0, 1, 31, 76},
+    {8, 2299, 0, 1, 31, 85},
+    {11, 2048, 0, 0, 0, 0},
+    {17, 2580, 0, 1, 31, 94},
+    {18, 2048, 0, 1, 31, 57},
+    {19, 2299, 0, 0, 0, 0},
+    {26, 2299, 0, 1, 31, 47},
+    {28, 2580, 0, 0, 0, 0},
+    {29, 2048, 0, 0, 0, 0},
+    {35, 2580, 0, 1, 31, 38},
+    {36, 2048, 0, 1, 31, 28},
+    {37, 2299, 0, 0, 0, 0},
+    {44, 2299, 0, 1, 31, 19},
+    {46, 2580, 0, 0, 0, 0},
+    {47, 2048, 0, 0, 0, 0},
+    {53, 2580, 0, 1, 31, 9},
+    {55, 2299, 0, 0, 0, 0},
+    {64, 2580, 0, 0, 0, 0},
+    {0, 5468, 0, 1, 30, 83},
+    {3, 6137, 0, 1, 30, 83},
+    {6, 6889, 0, 1, 30, 83},
+    {7, 5468, 0, 0, 0, 0},
+    {9, 6137, 0, 0, 0, 0},
+    {9, 8192, 0, 1, 30, 83},
+    {12, 6889, 0, 0, 0, 0},
+    {29, 8192, 0, 0, 0, 0},
 };
 static const se_song_t SE_SONG[SE_NSONG] = {
     {2, 0},
@@ -223,7 +260,11 @@ static const se_song_t SE_SONG[SE_NSONG] = {
     {6, 138},
     {4, 144},
     {2, 148},
+    {2, 150},
+    {6, 152},
+    {18, 158},
+    {8, 176},
 };
-enum { SE_MOVE = 0, SE_OK = 1, SE_BACK = 2, SE_LAY = 3, SE_CHAIN0 = 4, SE_CHAIN1 = 5, SE_CHAIN2 = 6, SE_CHAIN3 = 7, SE_CHAIN4 = 8, SE_CHAIN5 = 9, SE_CHAIN6 = 10, SE_CHAIN7 = 11, SE_CHAIN8 = 12, SE_CHAIN9 = 13, SE_CHAIN10 = 14, SE_CHAIN11 = 15, SE_CHAIN12 = 16, SE_CHAIN13 = 17, SE_CHAIN14 = 18, SE_CHAIN15 = 19, SE_TRICK = 20, SE_CLEAR = 21, SE_FAIL = 22, SE_COUNT = 23, SE_BUMP = 24, SE_ARM = 25, SE_GO = 26 };
+enum { SE_MOVE = 0, SE_OK = 1, SE_BACK = 2, SE_LAY = 3, SE_CHAIN0 = 4, SE_CHAIN1 = 5, SE_CHAIN2 = 6, SE_CHAIN3 = 7, SE_CHAIN4 = 8, SE_CHAIN5 = 9, SE_CHAIN6 = 10, SE_CHAIN7 = 11, SE_CHAIN8 = 12, SE_CHAIN9 = 13, SE_CHAIN10 = 14, SE_CHAIN11 = 15, SE_CHAIN12 = 16, SE_CHAIN13 = 17, SE_CHAIN14 = 18, SE_CHAIN15 = 19, SE_TRICK = 20, SE_CLEAR = 21, SE_FAIL = 22, SE_COUNT = 23, SE_BUMP = 24, SE_ARM = 25, SE_GO = 26, SE_READY = 27, SE_HURRY = 28, SE_RANK = 29, SE_NAME = 30 };
 #endif
 #endif

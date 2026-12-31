@@ -1,5 +1,14 @@
 # Source
 
+> **Note (31 December 2026):** the old 27 December 2026 build (7,044,240 B, pack 31a) that lived in this
+> folder as `mr_domino_2.bin` / `.cue` was removed on 31 December 2026, because packs copied from it kept
+> shipping that stale 7 MB build. It is only in git history now (before commit 2d1e1bd0). The current complete
+> disc (37th build, 400,136,352 B, CD-XA music in the data track plus CD audio tracks 2..8) is built from
+> `games_source/mr_domino_2_psx`, is too large for GitHub, and is delivered as `mr_domino_2.zip` on GoFile
+> (https://gofile.io/d/gQDMdjpx, 322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`);
+> see `downloads/README.md` and `games_source/mr_domino_2_psx/README.md`. The text below describes the old
+> 27 December 2026 build.
+
 Built from `games_source/mr_domino_2_psx` (the real-asset engine: original models, animation clips, character
 sheet, sound bank and splash, loaded from the owner's own disc export). Built 2026-12-27 with PSn00bSDK 0.24
 (the Linux release zip, its bundled mipsel toolchain, CMake and Ninja) and Python 3 with Pillow:

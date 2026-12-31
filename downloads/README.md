@@ -1,3 +1,20 @@
+# Mr. Domino 2: complete disc with working audio (37th build, 31 December 2026) - GoFile
+
+`mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/gQDMdjpx . This is the Mr. Domino 2 disc the owner asked for: the complete
+300+ MB disc (`mr_domino_2.bin` 400,136,352 B = 381 MB, 170,126 sectors) with the seven songs as CD-XA audio in
+the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, AND the seven songs
+kept as CD-DA audio tracks 2..8, so it is the complete disc (the 31d complete disc plus the 77 MB XA copy in the
+data track). `mr_domino_2.cue` 347 B, md5 `ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8,
+no pregap before the songs). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch
+pcsx_rearmed), with XA decoding on: it is the default, and the core option `pcsx_rearmed_noxadecoding=disabled`
+makes the music silent. The music in this disc is the same CD-XA stream that the 31e disc used (same EXE).
+
+- `mr_domino_2.bin` - 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mrdom2.exe` inside 972,800 B, md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31e disc).
+- The game plays music only from `MOV/MUSIC.XA` in the data track (CD-XA, file 1, channels 0..6, 8-sector interleave) and never calls `CdlPlay`; the audio tracks are not read by the game.
+- Checked in pcsx_rearmed (captured PCM): boots to the title, title song starts at 2.6 s, Quick Mart attract run plays song 2 after the stage load. Host test: 732 pass, 0 fail. NOT checked on the RG DS Plus or by ear.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-seventh build".
+
 # ROM pack (31 December 2026, e): `Notareal_ROMs_all_updated_2026-12-31e.zip` (GoFile)
 
 143,070,080 B, md5 `dd2d2cb17c8648c994b508ae8d8a1bfa`. GoFile download: https://gofile.io/d/whEa1kvo . The full 31 December c pack (18 ROMs, one `.cue` sheet) with the fixed Mr. Domino 2 disc: the seven songs are now CD-XA audio inside the data track (`MOV/MUSIC.XA`), not CD audio tracks. `unzip -tq` OK. Not committed to git (over the GitHub file limit); a copy is in this workspace at `downloads/Notareal_ROMs_all_updated_2026-12-31e.zip`, and the 31c zip in this repo keeps the 7,044,240 B data-only Domino build.
@@ -54,6 +71,53 @@ New and updated files in this pack:
 - `roms/NDS/Memphis Sigil.nds` - 2D music game rebuilt from current source, 350,832 B, md5 `4a819fbc31aefdce93f4ecb479e980ea` (was `26b1b861...`). MS-29 clamps loaded sound rows to the 13 synth voices, so a North Memphis `.msig` or an exported DS ROM with sound 12 (PHONK RISER) or a 0x80 sample row loads as the 808 kick instead of reading past the tables. Built and checked by build and code only; no emulator probe covers this 2D ROM here.
 
 Every other file is the same as in the 26 December b pack, byte for byte. None of these ROMs was tried on the RG DS Plus or in DraStic here. Sound was not heard by ear (headless DeSmuME at volume 0).
+
+# ROM pack (27 December 2026, f): `Notareal_ROMs_all_updated_2026-12-26f.zip`
+
+10,132,704 B, md5 `7d8d5c3c4ba2ee3949bcfd06378d3992`, same `roms/<console>` layout (32 ROM files, 43 entries), fresh `README.txt`. `unzip -tq` OK. Built 27 December 2026 from the 26e pack with only the Mr. Domino 2 PSX disc and the README replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt to match the original's controls and functions after the original disc was booted and played in pcsx_rearmed (HLE BIOS). 7,044,240 B, md5 `61d7399198edcd40473dc3331e14db55`. (1) PAUSE screen as on the original: `PAUSE!` with `RESTART X5` / `RETIRE` / `EXIT`; START or EXIT goes back to the run, RETIRE returns to the title, RESTART opens this stage's card again. (2) Five restarts per new game (was three). (3) The day is 100 seconds (was 80), as on the original's stage 1 (`STAM_MAX 6000`), and the blue `HURRY UP` warning flashes when 25 seconds are left. (4) `GAME OVER!!` now asks `CONTINUE? YES / NO` (LEFT / RIGHT picks, X or START confirms); YES spends one restart and opens the stage card again, NO returns to the title. Controls are unchanged and already matched the original: any face button lays while held, LEFT / RIGHT lane, UP / DOWN speed and score, START pause.
+- Every other ROM is the same as in the 26e pack, byte for byte.
+
+Seen in pcsx_rearmed (HLE BIOS): boot, title, the run, the PAUSE screen (RESTART X5 / RETIRE / EXIT), START and EXIT resuming, the HURRY UP flash and GAME OVER!! CONTINUE? YES -> QUICK MART stage card. The engine passes the host harness (388 checks). Not tried on the RG DS Plus or on real hardware; sound was not heard.
+
+## Previous pack (26 December 2026, e): `Notareal_ROMs_all_updated_2026-12-26e.zip`
+
+# ROM pack (26 December 2026, e): `Notareal_ROMs_all_updated_2026-12-26e.zip`
+
+10,132,039 B, md5 `b4cb465f38cdc3ea1f3dbd6e036db1e0`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26d pack with only the Mr. Domino 2 PSX disc replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt with the original's trick cutscene chain rule. 7,044,240 B, md5 `590e8035f4d2729e2a68992002e1e9f9`. (1) Trick cutscene chain reaction: when a falling domino presses a flashing trick switch, the cutscene shows that gadget reacting in its own way (topple, spin, slide along the course, burst of sparks, rise, swing or hop), then the camera cuts to the next standing domino on the next flashing switch pad (or the next hint tile); that whole row then falls on its own and fires the next trick in the same chain, so the domino placed on the next flashing pad is knocked down by the cutscene, not by the run. (2) Combos: the first trick in a chain pays 500, the second 1000, the third 1500 and so on (500 x the combo count). The cutscene HUD shows COMBO Xn, the bonus, and CHAIN REACTION TO <next trick>! while the next row falls. A gap does not stop the chain while a marked domino (a flashing switch pad or a hint tile) is still standing ahead. (3) One bump clears a part: every stage part has the planned switches (Quick Mart 7 switches / 5 required, Toy Store 8 / 6, Diner Kitchen 9 / 7, Video Arcade 9 / 7, Beach Boardwalk 9 / 7, Train Station 10 / 8, Domino Factory 5 / 5, 5 / 5 and 4 / 4): put one domino on each flashing pad, run one lap and bump the first one, and the cutscenes chain every required trick in one go. (4) Each trick has its own cutscene reaction (new `fx` field in the stage JSON, "Cutscene reaction" in the stage editor): the cutscene shows a flash ring and a fan of sparks on the gadget, a glowing reaction trail along the course to the next marked spot, and a bright ring where the next row falls. START skips a cutscene (a face button does not, so holding a lay button cannot skip one by accident).
+- Every other ROM is the same as in the 26d pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in an emulator here. The disc was built and its files were checked inside the ISO (`dumpsxiso` shows MRDOM2.EXE 538,624 B), and the engine passes the host harness (388 checks) and the stage editor test (80 checks), but this machine has no PlayStation emulator core, so the cutscenes, reactions and combo HUD were not seen on screen.
+
+## Previous pack (26 December 2026, d): `Notareal_ROMs_all_updated_2026-12-26d.zip`
+
+10,127,866 B, md5 `c4961113b17cc765cb2455f86c5e4747`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26c pack with only the Mr. Domino 2 PSX disc replaced.
+
+New in this pack:
+
+- `roms/PSX/mr_domino_2.bin` + `.cue` - rebuilt from `games_source/mr_domino_2_psx` with its own new stage art and the domino-place lights. 7,039,536 B, md5 `55cee548737c0fe862b1415ace368652`. The 26c pack still carried the 25 December 2,744,784 B build (md5 `496ff9d0070e79a0f538e3165f6c223f`). (1) Track: a continuous floor slab with low kerbs under the whole course, plus a flat road strip with two coloured rails along every route (main loop and branches) so the player sees the track. (2) Domino-place spots flash like the original's lights: a pulsing square on the floor and a bouncing diamond above it (gold = required switch, cyan = optional switch, green = domino placed). (3) All seven stages have their own art from `tools/gen_stage_art.py` (floor tiles, kerb, palette, texture pages, scenery props, one gadget model per trick switch): stage 1 is now the QUICK MART (shelves, chiller, counter, sign, soda, milk, cereal; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE, BARCODE SCAN; branch STOCKROOM DETOUR), then Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station and Domino Factory; the factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN). `ds/artifacts/mr_domino_2/mr_domino_2.bin` and `downloads/ROMs_2026-12-12/roms/PSX/` hold the same file (`domino_run.*` removed from that folder).
+- Every other ROM is the same as in the 26c pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in an emulator here. The disc was built and its files were checked inside the ISO (`dumpsxiso`), and the engine passes the host harness (324 checks), but this machine has no PlayStation emulator core, so the new art, markers and road were not seen on screen.
+
+## Previous pack (26 December 2026, c): `Notareal_ROMs_all_updated_2026-12-26c.zip`
+
+9,533,464 B, md5 `6de16dc4ad1bfed9c9255f8a6335750b`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Built 26 December 2026 from the 26b pack with the rebuilt ICW full-game ROM (everything worked on today after 26b: WP-7.170 to WP-7.173 for ICW; WP-9.1 Mr. Domino 2 seven-stage campaign and stage editor are in the repo source, not in the PSX disc).
+
+New in this pack:
+
+- `roms/NDS/ICW Indie Promotion.nds` - **WP-7.173**, 2,271,620 B, md5 `643bcb4971795f4c8099349b79efc492`. Rebuilt here from `ds/icw_source` with a fresh BlocksDS install (0 errors) and copied to `ds/artifacts/icw_wrestling/icw_wrestling.nds` and `downloads/ROMs_2026-12-12/roms/NDS/ICW Indie Promotion.nds`. The full game now has TNA-style five-phase submissions: each hold (arm bar, leg lock, standing sleeper) plays In (no damage, no escape), Cyc (1 damage per 30 frames, CPU escape roll 4/8/14 % by health), Wrench (1 damage per 15 frames, WRENCHING IT IN! banner), Out (release) and Win (defender slaps the mat, then TAPPED OUT) with TNA clip frame counts; the player can mash to escape or let go. Ground attacks (two stomps, elbow drop, leg drop) and the dropkick keep an 8-frame hit window and land once; the dropkick stops in front of the rival. Also carries WP-7.171 (strike hit window) and WP-7.169 (taker of a two-man move down 130 + (100 - health) frames; top-rope dive lands at frame 60 of 130). The new match code was seen in the headless DeSmuME `MOVE_TEST` builds of WP-7.173; this release ROM was built and header-checked, not run.
+- `roms/PSX/mr_domino_2.bin` + `.cue` - same file as the 26b pack (2,744,784 B, md5 `496ff9d0070e79a0f538e3165f6c223f`). Today's seven new sequel stages (Giant Library, Toy Store, Diner Kitchen, Video Arcade, Beach Boardwalk, Train Station, Domino Factory) and the new no-code stage editor (`games_source/mr_domino_2_psx/editor/index.html`) are in the repo source. The PSX disc was not rebuilt: its build needs the owner's disc folders (`CHARA/DOMINO0k.DMN` and the rest) and they were not on this machine.
+- Every other ROM is the same as in the 26b pack, byte for byte.
+
+None of these ROMs was tried on the RG DS Plus or in DraStic here.
 
 ## Previous pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
 

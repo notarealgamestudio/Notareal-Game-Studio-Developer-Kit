@@ -2,6 +2,11 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## Match bottom screen: tap bars only, no hints, no move tiles (WP-7.218, 31 December 2026)
+- `ds/icw_source/data/hud_genp.bin` and `ds/engine/wrestling/data/hud_gen.bin`: the `A STRIKE / B GRAPPLE / Y PIN / X TAUNT` labels and key circles were painted out of the four touch pads; the pads remain as blank touch zones.
+- Both `match.c` engines: `tv_strip()` now shows only the pin mash bar (`KICK OUT!  PRESS A OR TAP SCREEN`), the submission escape bar (`ESCAPE!  PRESS A OR TAP SCREEN`, full game) and the Last Man Standing bar (`GET UP!`), plus the commentary line when switched on. The counter-window, guard and finisher-ready prompts were removed from the strip. `FINISHER READY` light, bars and `CHAMPION` / `IS AT RINGSIDE` stay. Move list and status stay in the pause menu.
+- Full game: the foot-of-screen match line starts at x = 64 so the PAUSE tab no longer covers it.
+
 ## Intro freeze, driving music tempo, frame pacing, fog, shadows and new pickup (WP-7.217, 31 December 2026)
 - Intro stalls: the logo loop preloads the town and CAST looks (`town_looks_step` one per frame, 56-frame mark, redraw only when the fade step changes); the town intro card caches until the fade changes; `title_logo()` belt uses a 32-entry `u8 lut[32]`; the title-logo screen repaints only when its fade changes. Headless DeSmuME: no static screen longer than a fade, logo about 1.8 s, title-logo fades 1.2-1.3 vblank/frame instead of 3.0.
 - Music: `theme.c` `elapsed_16()` advances from timer 0 (32768 Hz) real time and `seq_tick()` catches up with fractional steps; `bgm_start()` ignores a same-track restart. Step gaps while driving ~9.5-9.8 vblanks (96 BPM 16ths = 9.375).

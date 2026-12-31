@@ -5445,6 +5445,26 @@
    "owner": "freebuff",
    "updated": "2026-12-31",
    "notes": "Done 2026-12-31 by freebuff. Intro stalls removed (one-per-frame look preload, cached cards, belt LUT, title-logo repaint skip); theme.c advances music from timer 0 real time with fractional catch-up; fill_rect 32-bit word fill, faster draw_text, ui_flip word DMA, phone painted in two halves on alternate frames; world fog, ground shadows and new pickup model; car hint fits. Built with BlocksDS 2.1.0: ds/artifacts/icw_wrestling/icw_wrestling.nds 2,295,172 B, md5 `8d80bf239377febe04dbac29774f3273`. Verified in headless DeSmuME: no static screen longer than a fade, logo ~1.8 s, ring/town/arcade/ACT2 1.00 vblank/frame, walking/driving 1.00-1.05 vblank/frame (was 2.0-3.0), music step gaps ~9.5-9.8 vblanks while driving, screenshots of Lakewood/Route 9/Ponyville with fog, shadows and new pickup. Tests: wrestle_ds, wrestle_table, wrestling, docs, tasks, knowledge, fixes, build_stamp, readme pass; test_kit needs pngjs (pre-existing). NOT verified: RG DS Plus, DraStic, audio by ear, other districts and other menus/games re-timed; realism seen only in emulator screenshots."
+  },
+  {
+   "id": "WP-7.218",
+   "phase": 7,
+   "title": "ICW: remove move hints and touch-tile labels from the live match bottom screen; keep it for the pin and submission tap bars",
+   "start_from": [
+    "ds/icw_source/source/match.c",
+    "ds/engine/wrestling/source/match.c",
+    "ds/icw_source/data/hud_genp.bin"
+   ],
+   "deliverable": "No move hints or button prompts on the bottom screen during a match; the box shows only the mash bar for pins, submission holds and the count; move list and status in the pause menu.",
+   "done_when": "Both DS ROMs rebuild; tests pass; emulator shots of the match bottom screen show blank touch pads and no prompts; docs say what was and was not seen.",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.217"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2026-12-31",
+   "notes": "Done 2026-12-31 by freebuff. Owner correction: WP-7.216 kept explicit move/button prompts (COUNTER NOW, GUARD UP, FINISHER READY instructions) and the HUD art still listed A STRIKE / B GRAPPLE / Y PIN / X TAUNT; all removed. hud_genp.bin (full game) and hud_gen.bin (studio engine) pads blanked; tv_strip() in both engines keeps only KICK OUT / ESCAPE / GET UP mash bars and the commentary line; cue card on the full game moved clear of the PAUSE tab; test_wrestle_ds.js updated. Built: ds/artifacts/icw_wrestling/icw_wrestling.nds 2,295,172 B, md5 `2ba37e4d4162bb19ef64824f6536bb3f`; ds/engine/wrestling/nr_wrestling.nds 1,514,608 B, md5 `8f7ef6758f3ae350c8ad24c381228664`. Verified in headless DeSmuME on a -DMATCH_TEST=1 build: bottom-screen shots at vblank 180/320/520/800 show blank pads, banner, commentary line, FINISHER READY light and the cue card clear of the tab, with no button prompt; HUD art rendered and viewed. Tests wrestle_ds, wrestle_table, wrestling, docs, tasks, knowledge, fixes, build_stamp, readme pass. NOT verified: RG DS Plus, DraStic; the pin and submission bars were not seen on screen (shots were a match without player input); studio engine not viewed running."
   }
  ]
 }

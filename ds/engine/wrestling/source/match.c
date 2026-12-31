@@ -296,7 +296,7 @@ static void tv_strip(void)
 {
     if (comm_hold > 0) comm_hold--;
     if (banner_shown != 0 && banner_shown != 101) { strip_on = 0; return; }
-    W *p = &w[0], *o = &w[1];
+    W *p = &w[0];
     int show = 0, bar = -1, maxbar = 1;
     char l1[64] = "", l2[48] = "";
     if (p->state == S_PINNED) {
@@ -309,19 +309,6 @@ static void tv_strip(void)
         show = 1; strcpy(l1, "GET UP!  PRESS A OR TAP SCREEN");
         bar = lms_mash; maxbar = need > 0 ? need : 1; if (bar > maxbar) bar = maxbar;
         sprintf(l2, "MASH %d%%", bar * 100 / maxbar);
-    } else if (p->state == S_LOCK_D && p->t < wr_rev) {
-        show = 1; strcpy(l1, "COUNTER NOW!  PRESS A");
-        bar = wr_rev - p->t; maxbar = wr_rev;
-        sprintf(l2, "REVERSAL WINDOW %d", bar);
-    } else if (p->state == S_BLOCK) {
-        show = 1;
-        if (attacking(o) && dist(p, o) < 1.8f)
-            strcpy(l1, wr_reversal(p->t, wr_rev) ? "REVERSAL WINDOW!" : "GUARD UP - RELEASE AND TAP L LATE");
-        else strcpy(l1, "GUARD UP");
-        strcpy(l2, "HOLD L: GUARD   TAP L IN TIME: REVERSE");
-    } else if (p->fin_ready) {
-        show = 1; strcpy(l1, "FINISHER READY!");
-        strcpy(l2, "LOCK UP (B) THEN B + DIRECTION");
     } else if (comm_hold > 0) {
         show = 1; strcpy(l1, comm_text);
     }

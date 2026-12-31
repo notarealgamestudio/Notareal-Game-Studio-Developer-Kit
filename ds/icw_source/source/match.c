@@ -836,8 +836,9 @@ static void try_swing(W *a, W *d)
 }
 
 // ---------------------------------------------------------------- TV presentation (WP-7.216)
-// The always-on move hints are gone. The bottom message box now shows only live status (kick-out, escape and
-// reversal windows, finisher ready) and the commentary line. The full move list lives in the START pause menu.
+// The bottom box is kept for mashing only: a pin, a submission hold or the Last Man Standing count. There are
+// no move hints and no button prompts on screen during a match (owner rule); the move list and the live status
+// are in the START pause menu. The commentary bar shows between those moments when it is switched on.
 static char comm_text[64];
 static int comm_hold;
 static int strip_on;
@@ -852,7 +853,7 @@ static void tv_strip(void)
     if (match_over) return;
     if (comm_hold > 0) comm_hold--;
     if (banner_shown != 0 && banner_shown != 101) { strip_on = 0; return; }
-    W *p = &w[0], *o = nearest_rival(p);
+    W *p = &w[0];
     int show = 0, bar = -1, maxbar = 1;
     char l1[64] = "", l2[48] = "";
     if (p->state == S_PINNED) {
@@ -868,19 +869,6 @@ static void tv_strip(void)
         show = 1; strcpy(l1, "GET UP!  PRESS A OR TAP SCREEN");
         bar = lms_mash; maxbar = need > 0 ? need : 1;
         sprintf(l2, "MASH %d%%", bar * 100 / maxbar);
-    } else if (p->state == S_LOCK_D && p->t < wr_rev) {
-        show = 1; strcpy(l1, "COUNTER NOW!  PRESS A");
-        bar = wr_rev - p->t; maxbar = wr_rev;
-        sprintf(l2, "REVERSAL WINDOW %d", bar);
-    } else if (p->state == S_BLOCK) {
-        show = 1;
-        if (o && attacking(o) && dist(p, o) < 1.8f)
-            strcpy(l1, wr_reversal(p->t, wr_rev) ? "REVERSAL WINDOW!" : "GUARD UP - RELEASE AND TAP L LATE");
-        else strcpy(l1, "GUARD UP");
-        strcpy(l2, "HOLD L: GUARD   TAP L IN TIME: REVERSE");
-    } else if (p->fin_ready) {
-        show = 1; strcpy(l1, "FINISHER READY!");
-        strcpy(l2, "LOCK UP (B) THEN B + DIRECTION");
     } else if (comm_hold > 0) {
         show = 1; strcpy(l1, comm_text);
     }
@@ -2664,7 +2652,7 @@ int match_run(u16 *subfb, int player, int opp)
     { static const char *const SHORT[MT_COUNT] = { "THROWDOWN", "NO DQ", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
       char b[64]; strcpy(b, SHORT[match_type]); strcat(b, "  -  "); strcat(b, cast_name(opp));
       if (title_belt >= 0) { strcat(b, "  *  "); strcat(b, BELT_NAME[title_belt]); strcat(b, " *"); }   // the stakes, on the cue card
-      draw_text(sub, font_ui_bin, 6, 178, b, RGB15(25, 26, 30)); }
+      draw_text_fit(sub, font_ui_bin, 157, 178, b, RGB15(25, 26, 30), 186); }   // clear of the PAUSE tab
     banner(0);
     bars();
 

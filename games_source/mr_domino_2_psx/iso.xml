@@ -75,7 +75,6 @@
 			<file name="S21.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_1.bin" />
 			<file name="S22.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_2.bin" />
 			<file name="S23.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_3.bin" />
-			<file name="S24.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_4.bin" />
 			<file name="S2Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s2_y256.bin" />
 			<file name="PAL2.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal2.bin" />
 			<file name="FLR3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor3.bin" />
@@ -84,7 +83,6 @@
 			<file name="S31.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_1.bin" />
 			<file name="S32.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_2.bin" />
 			<file name="S33.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_3.bin" />
-			<file name="S34.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_4.bin" />
 			<file name="S3Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s3_y256.bin" />
 			<file name="PAL3.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal3.bin" />
 			<!-- stages 4-6 live in their own folders: the disc root directory can hold at most 30 entries -->
@@ -95,7 +93,6 @@
 				<file name="S41.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_1.bin" />
 				<file name="S42.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_2.bin" />
 				<file name="S43.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_3.bin" />
-				<file name="S44.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_4.bin" />
 				<file name="S4Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s4_y256.bin" />
 				<file name="PAL4.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal4.bin" />
 			</dir>
@@ -106,7 +103,6 @@
 				<file name="S51.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_1.bin" />
 				<file name="S52.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_2.bin" />
 				<file name="S53.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_3.bin" />
-				<file name="S54.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_4.bin" />
 				<file name="S5Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s5_y256.bin" />
 				<file name="PAL5.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal5.bin" />
 			</dir>
@@ -119,8 +115,43 @@
 				<file name="S63.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_3.bin" />
 				<file name="S6Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s6_y256.bin" />
 				<file name="PAL6.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal6.bin" />
+				<!-- stage 7 (Domino Factory) has its own art set in the same folder -->
+				<file name="FLR7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor7.bin" />
+				<file name="PRP7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props7.bin" />
+				<file name="S70.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_0.bin" />
+				<file name="S71.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_1.bin" />
+				<file name="S72.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_2.bin" />
+				<file name="S73.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_3.bin" />
+				<file name="S7Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s7_y256.bin" />
+				<file name="PAL7.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal7.bin" />
 			</dir>
-			<!--
+			<!-- stage 8 (the hidden BATTLEFIELD bonus stage) has its own folder -->
+			<dir name="STG8">
+				<file name="FLR8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/floor8.bin" />
+				<file name="PRP8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/props8.bin" />
+				<file name="S80.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_0.bin" />
+				<file name="S81.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_1.bin" />
+				<file name="S82.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_2.bin" />
+				<file name="S83.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_3.bin" />
+				<file name="S8Y.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/s8_y256.bin" />
+				<file name="PAL8.BIN"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/pal8.bin" />
+			</dir>
+			<!-- pre-rendered movies (tools/make_movies.py): MDEC video + CD-XA audio, 320x240 15 fps, type="mixed" so
+			     mkpsxiso writes Mode 2 XA sectors.  OPENING on the title's first press (or OPTION OPENING), ENDING ->
+			     TAG0..TAG5 (Mr., Miss, Bruce, Pierre, DAM?0, Aidom) -> STAFF after the last stage; src/movie.c plays them -->
+			<dir name="MOV">
+				<file name="OPENING.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/OPENING.STR" />
+				<file name="ENDING0.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING0.STR" />
+				<file name="ENDING1.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING1.STR" />
+				<file name="ENDING2.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING2.STR" />
+				<file name="ENDING3.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING3.STR" />
+				<file name="ENDING4.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING4.STR" />
+				<file name="ENDING5.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING5.STR" />
+				<file name="STAFF.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/STAFF.STR" />
+				<!-- music: the owner's seven songs as CD-XA streams in the data track (tools/make_music.py) -->
+				<file name="MUSIC.XA"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/MUSIC.XA" />
+			</dir>
+			<!-- the owner's music is MOV/MUSIC.XA above (CD-XA in the data track, no audio tracks) -->			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's
 				symbol map and can be used to obtain the address of a function
@@ -133,10 +164,8 @@
 	</track>
 
 	<!--
-		CD-DA tracks can be added to the CD image by using one or more <track>
-		tags. The source attribute must be a path to an audio file in WAV, FLAC
-		or MP3 format (using WAV or FLAC is highly recommended to preserve
-		audio quality if you have a lossless copy of the source track).
+		Music: the owner's seven songs are CD-XA ADPCM streams in MOV/MUSIC.XA inside the data track
+		(tools/make_music.py: 8-sector interleave, file 1, channels 0..6).  The disc has one data track only,
+		so a data-only .cue sheet is enough; src/main.c plays the streams with the CD-XA filter (CdlSetfilter).
 	-->
-	<!--<track type="audio" source="${PROJECT_SOURCE_DIR}/track2.wav" />-->
 </iso_project>

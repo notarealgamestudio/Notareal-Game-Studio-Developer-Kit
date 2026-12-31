@@ -20,6 +20,7 @@ select,input,textarea{font:inherit;color:var(--text);background:#101521;border:1
 #canvasWrap{flex:1;min-height:0;position:relative;overflow:hidden}canvas#board{display:block;width:100%;height:100%;cursor:crosshair}
 #status{max-height:110px;overflow:auto;padding:7px 10px;border-top:1px solid var(--line);background:#121722;font-size:12px}#status.good{color:#8ff0b6}#status.bad{color:#ffb3ac}#status ul{margin:4px 0 0 18px;padding:0}
 #copyWrap{padding:0 10px;background:#121722;border-top:1px solid var(--line)}#copyWrap textarea{width:100%;height:60px;margin:4px 0 8px}
+#buildHelp{display:none;padding:6px 10px;background:#16241c;border-top:1px solid #2d4a38;font-size:12px;color:#bfe8cf}#buildHelp code{background:#0c1620;padding:2px 6px;border-radius:4px;color:#ffe08a;font-family:ui-monospace,Consolas,monospace}
 #inspector{overflow:auto;padding:10px;background:#151a25;border-left:1px solid var(--line)}
 #inspector h3{font-size:14px;margin:2px 0 8px;color:#ffd66b}#inspector h4{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);margin:9px 0 4px}
 .row{display:flex;gap:6px;align-items:center}.wrap{flex-wrap:wrap}.fld{display:inline-flex;align-items:center;gap:4px;margin:2px 0;font-size:12px;color:#c3cfe0}.fld input[type=text]{width:100%;min-width:90px}.fld input[type=number]{width:68px}
@@ -40,6 +41,7 @@ details.panel{border:1px solid var(--line);border-radius:7px;margin:8px 0;backgr
     <div id="center">
       <div id="canvasWrap"><canvas id="board"></canvas></div>
       <div id="status" class="good"></div>
+      <div id="buildHelp"></div>
       <details id="copyWrap"><summary>Exported JSON text</summary><textarea id="copyOut" readonly></textarea></details>
     </div>
     <div id="inspector"></div>

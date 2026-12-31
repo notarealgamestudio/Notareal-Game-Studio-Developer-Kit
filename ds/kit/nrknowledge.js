@@ -804,5 +804,10 @@
       "The owner said the 31 December b pack had several versions of the Memphis rap game and half-made building-block ROMs; he wants one zip of the games he has been working on, and everything new in GitHub.",
       "The 31 December b pack still carried old engine starter and demo builds: Lakewood Run on five consoles (the SNES ROM shows NO GAME DATA - PATCH A GAME WITH THE KIT), Hollow Chorus GBA/N64 (monrpg starter; N64 guard text), Goodwill and Hounds Reloaded (November SNES), Convenience Store GBC, notareal_wrestling_psx and the 2D Memphis Sigil.",
       "The 31 December c pack keeps only the 18 current games (NDS 10, N64 5, GB Moonlight Holler, SFC Super Moonlight Holler, PSX mr_domino_2), drops the old starter and duplicate ROMs and keeps only Memphis Sigil - North Memphis. Newest builds were copied into the main artifacts for Rhodesia (cc4b69f3), ICW (8a899b0a), Mr. Domino 2 (61d73991 + SOURCE.md) and N64 wrestling (f6da20aa); branch sources stay on their freebuff/* branches.");
+    F("rom-pack-gofile-complete", ["ds", "nds", "rhodesia", "memphis"],
+      "go file gofile upload link complete mr domino 2 323 mb songs cd audio pack zip send entire all updated roms",
+      "The owner asked for the 'Go file version' of the full pack; it meant GoFile (gofile.io), where complete builds are sent, not a file in the chat.",
+      "The 31 December 2026 d pack was uploaded to https://gofile.io/d/2WJdA4va (287,775,820 B, md5 58dc50131efa3190e5ec5e5b5d67342e): the 31c pack with the complete Mr. Domino 2 disc 323,197,728 B b0426145 (cue 347 B f9ced73d, audio tracks 2..8 = the owner's seven songs). The complete disc came from the shared /tmp/d2build build of 31 December 00:02 UTC; the git artifact is still the 7 MB data-only build.",
+      "Upload big packs with curl to https://{server}.gofile.io/contents/uploadfile (server from https://api.gofile.io/servers) and give the downloadPage link; GitHub cannot hold files over 100 MB.");
     if (typeof module !== 'undefined') module.exports = K; else root.NRKnowledge = K;
 })(typeof window !== 'undefined' ? window : globalThis);

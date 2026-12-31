@@ -1,3 +1,14 @@
+## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, d): complete Mr. Domino 2, uploaded to GoFile
+
+Owner: "last time you sent me the complete version on GoFile, I was asking for you to send the entire zip with all the new updated ROMs on GoFile like you did before. Why is it that you ignored my request and just gave me a repack of old ROMs?"
+
+- **Cause:** "Go file version" meant GoFile (gofile.io), not a file in the chat. The 31c pack was built instead and the 323 MB Domino build was left out.
+- **Pack:** `Notareal_ROMs_all_updated_2026-12-31d.zip` (287,775,820 B, md5 `58dc50131efa3190e5ec5e5b5d67342e`, `unzip -tq` OK, 18 ROMs + 1 `.cue` + README), uploaded to GoFile: https://gofile.io/d/2WJdA4va (upload response md5 `58dc5013...`, size 287,775,820). Not committed to git (over the GitHub file limit); a copy is in this workspace at `downloads/Notareal_ROMs_all_updated_2026-12-31d.zip`.
+- **Mr. Domino 2:** the complete disc that the other chat built at 31 December 2026 00:02 UTC was in the shared `/tmp/d2build` folder (the chat's committed artifact is still the 7 MB 26f build): `mr_domino_2.bin` 323,197,728 B, md5 `b0426145df61b4ee38419c74dce91b39`; `.cue` 347 B, md5 `f9ced73d31e13a5d94bcf2523724efdf` (tracks 2..8 = the owner's seven songs); `mrdom2.exe` 972,800 B, md5 `c3ded075bfee6f7cd2dd771272b8cac0`. These match the branch session log build line (ISO `b0426145`, cue `f9ced73d`, EXE `c3ded075`). Replaced the 7,044,240 B data-only bin (`61d73991`) and 74 B single-track cue in the 31d zip.
+- **Other ROMs:** the other 17 ROMs are the 31c files, byte for byte.
+- **Docs:** `downloads/README.md` new top section with the GoFile link; `ds/kit/nrknowledge.js` lesson `rom-pack-gofile-complete`; GitHub main holds the 31c zip and this record (the 323 MB bin cannot be committed: GitHub file limit 100 MB, and the real-asset disc stays out of the repo).
+- **Checks:** `unzip -tq` OK; Domino bin/cue full md5 match the branch build log; GoFile upload response md5 and size match the local zip; the other 17 ROMs are the 31c bytes. NOT VERIFIED: no ROM was run here; nothing was tried on the RG DS Plus or in DraStic; sound was not heard by ear; the GoFile link was not downloaded back here.
+
 ## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, c): active games only
 
 Owner: "Just make the new zip of all the new versions of the ROMs without every version of the Memphis rap game ... There should only be the updated one ... all of them should be in the GitHub ... with all the ROMs, the ROMs I've been working on, not these half-made ROMs ... building blocks for a game rather than a game."

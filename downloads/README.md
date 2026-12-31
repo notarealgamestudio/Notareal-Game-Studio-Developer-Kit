@@ -1,4 +1,11 @@
-# ROM pack (31 December 2026, c): `Notareal_ROMs_all_updated_2026-12-31c.zip`
+# ROM pack (31 December 2026, d): `Notareal_ROMs_all_updated_2026-12-31d.zip` (GoFile)
+
+287,775,820 B, md5 `58dc50131efa3190e5ec5e5b5d67342e`. GoFile download: https://gofile.io/d/2WJdA4va . The full 31 December c pack (18 ROMs, one `.cue` sheet) with the COMPLETE Mr. Domino 2 disc in place of the 7 MB data-only build. `unzip -tq` OK. Not committed to git (over the GitHub file limit); a copy is in this workspace at `downloads/Notareal_ROMs_all_updated_2026-12-31d.zip`, and the 31c zip in this repo keeps the 7,044,240 B data-only Domino build.
+
+- `roms/PSX/mr_domino_2.bin` - **COMPLETE disc**, 323,197,728 B, md5 `b0426145df61b4ee38419c74dce91b39`; `.cue` 347 B, md5 `f9ced73d31e13a5d94bcf2523724efdf` (track 1 data + CD audio tracks 2..8, the owner's seven songs). This is the 31 December 2026 00:02 UTC build from branch `freebuff/b8e3c63e` (program `mrdom2.exe` 972,800 B, md5 `c3ded075bfee6f7cd2dd771272b8cac0`): real original assets, own art for all 7 stages, full campaign to the ending, stages 2-8 checked in pcsx_rearmed by the test bot, staff roll title fix. Its `.bin` and `.cue` md5s match the branch build log, and the zip md5 matches the GoFile upload record.
+- The other 17 ROMs are the 31c files, byte for byte.
+
+## Previous pack (31 December 2026, c): `Notareal_ROMs_all_updated_2026-12-31c.zip`
 
 8,106,409 B, md5 `16283c01576049d7164f4f099ad9c749`, same `roms/<console>` layout (19 files: 18 ROMs and one `.cue` sheet), fresh `README.txt`. `unzip -tq` OK. Replaces the 31 December b pack: the 18 ROMs and the `.cue` are the same files, byte for byte; 12 ROMs and one `.cue` sheet are removed. This pack holds only the games with current work (one current ROM for the Memphis game), not the old engine starter or demo builds.
 

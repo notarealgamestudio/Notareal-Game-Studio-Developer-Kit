@@ -2071,17 +2071,32 @@ static void br_fight_draw(int attract)
 }
 
 // ---- ladder and rounds
+static int br_lk_n;
+static void br_look_one(int i)
+{
+    switch (i) {
+    case 0: npc_look(&br_lk[0], 0, 2, HAIR_SHORT, 2, 0, 1, 0, 1, 4, 1.00f, 1.02f); break;        // DUSTY
+    case 1: npc_look(&br_lk[1], 0, 5, HAIR_BALD, 0, 1, 4, 3, 9, 4, 1.10f, 1.22f); break;          // BIG HOSS
+    case 2: npc_look(&br_lk[2], 1, 1, HAIR_LONG, 3, 1, 0, 6, 2, 5, 0.90f, 0.92f); break;          // REBECCA
+    case 3: npc_look(&br_lk[3], 0, 3, HAIR_MULLET, 1, 0, 1, 4, 7, 9, 0.97f, 1.00f); break;        // CLETUS
+    case 4: npc_look(&br_lk[4], 0, 4, HAIR_BUN, 2, 0, 1, 2, 0, 6, 0.95f, 1.04f); break;           // MERLE
+    case 5: npc_look(&br_lk[5], 1, 0, HAIR_PONY, 5, 1, 0, 8, 3, 2, 0.92f, 0.95f); break;          // JOLENE
+    case 6: npc_look(&br_lk[6], 0, 3, HAIR_SHORT, 0, 1, 2, 5, 9, 1, 1.06f, 1.12f); break;         // SHERIFF BOB
+    }
+}
 static void br_looks(void)
 {
     if (br_lk_ready) return;
+    while (br_lk_n < 7) br_look_one(br_lk_n++);
     br_lk_ready = 1;
-    npc_look(&br_lk[0], 0, 2, HAIR_SHORT, 2, 0, 1, 0, 1, 4, 1.00f, 1.02f);        // DUSTY
-    npc_look(&br_lk[1], 0, 5, HAIR_BALD, 0, 1, 4, 3, 9, 4, 1.10f, 1.22f);          // BIG HOSS
-    npc_look(&br_lk[2], 1, 1, HAIR_LONG, 3, 1, 0, 6, 2, 5, 0.90f, 0.92f);          // REBECCA
-    npc_look(&br_lk[3], 0, 3, HAIR_MULLET, 1, 0, 1, 4, 7, 9, 0.97f, 1.00f);        // CLETUS
-    npc_look(&br_lk[4], 0, 4, HAIR_BUN, 2, 0, 1, 2, 0, 6, 0.95f, 1.04f);           // MERLE
-    npc_look(&br_lk[5], 1, 0, HAIR_PONY, 5, 1, 0, 8, 3, 2, 0.92f, 0.95f);          // JOLENE
-    npc_look(&br_lk[6], 0, 3, HAIR_SHORT, 0, 1, 2, 5, 9, 1, 1.06f, 1.12f);         // SHERIFF BOB
+}
+/* Boot-cutscene preload: build one brawler per call so opening the cabinet does not freeze the film. */
+int arcade_preload_step(void)
+{
+    if (br_lk_ready) return 0;
+    br_look_one(br_lk_n++);
+    if (br_lk_n >= 7) br_lk_ready = 1;
+    return br_lk_n < 7;
 }
 static int br_card(void) { return br_sel == 3 ? 6 : br_sel; }   // card 4 is the boss, SHERIFF BOB
 static void br_new_round(void)

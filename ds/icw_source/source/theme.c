@@ -24,7 +24,19 @@ static int playing, step, acc, bar;
 static const Theme *cur;
 static const s8 *prog;              // chord roots (semitones from key) per bar, 4 bars; NULL = follow the bass
 static int swing;                    // 0..30 (% of a step)
-static u32 last_tick = 0xFFFFFFFF;
+/* The song used to advance by one tick per drawn frame, so a slow scene (the town, or the car chase view) dragged
+ * the tempo and the driving music came out slower and out of step. It now runs from hardware timer 0 (32.8 kHz
+ * free-running): the tempo is the same in every scene, whatever the frame rate is. */
+static u16 tmr_prev;
+static int tmr_ready;
+static u32 elapsed_16(void)
+{
+    if (!tmr_ready) { tmr_ready = 1; TIMER_DATA(0) = 0; TIMER_CR(0) = TIMER_ENABLE | ClockDivider_1024; tmr_prev = TIMER_DATA(0); return 0; }
+    u16 now = TIMER_DATA(0);
+    u32 dt = (u16)(now - tmr_prev);
+    tmr_prev = now;
+    return (dt * 960u) >> 15;       // 1/16 of a 60 Hz frame: 60 * 16 / 32768 Hz
+}
 
 #define WAVE_N 64
 static s16 w_bass[WAVE_N] ALIGN(32), w_keys[WAVE_N] ALIGN(32), w_pad[WAVE_N] ALIGN(32);
@@ -152,7 +164,7 @@ static void play_step(const Theme *t, int s)
     }
 }
 
-void seq_start(const Theme *t) { cur = t; playing = 1; step = 15; acc = 899; bar = -1; prog = NULL; swing = 0; chord_root = 0; }
+void seq_start(const Theme *t) { cur = t; playing = 1; step = 15; acc = 899 * 16; bar = -1; prog = NULL; swing = 0; chord_root = 0; }
 void seq_stop(void)
 {
     playing = 0; echo_t = -1;
@@ -164,19 +176,25 @@ int seq_step(void) { return playing ? step : -1; }
 // returns 1 when the step advanced (safe to call more than once per frame)
 int seq_tick(void)
 {
-    if (last_tick == frame) return 0;
-    last_tick = frame;
-    voices_tick();
-    if (echo_t >= 0 && --echo_t == 0) voice_on(V_ECHO, w_keys, echo_hz, 20, 6, 1, 18, 12, 18, echo_pan);
+    u32 el = elapsed_16();                                          // real elapsed time, 1/16 frame units
+    if (el > 8 * 16) el = 8 * 16;                                   // cap catch-up after a long stall
+    int vf = (int)(el >> 4); if (vf < 1) vf = 1; if (vf > 8) vf = 8;
+    for (int i = 0; i < vf; i++) voices_tick();
+    if (echo_t >= 0) { echo_t -= vf; if (echo_t <= 0) { echo_t = -1; voice_on(V_ECHO, w_keys, echo_hz, 20, 6, 1, 18, 12, 18, echo_pan); } }
     if (!playing) return 0;
-    acc += cur->tempo;
-    int need = 900 + ((step & 1) ? -1 : 1) * 9 * swing;             // long-short swing on 16ths
-    if (acc < need) return 0;
-    acc -= need;
-    step = (step + 1) & 15;
-    if (step == 0) bar++;
-    play_step(cur, step);
-    return 1;
+    acc += cur->tempo * (int)el;
+    int adv = 0, steps = 0;
+    for (;;) {
+        int need = 900 + ((step & 1) ? -1 : 1) * 9 * swing;         // long-short swing on 16ths
+        if (acc < need * 16) break;
+        acc -= need * 16;
+        step = (step + 1) & 15;
+        if (step == 0) bar++;
+        play_step(cur, step);
+        adv = 1;
+        if (++steps >= 8) { acc = 0; break; }                       // never run away after a long pause
+    }
+    return adv;
 }
 
 int theme_used(const Theme *t)
@@ -431,6 +449,7 @@ void bgm_start(int which)
     };
     static const u8 SWING[6] = { 22, 14, 26, 10, 0, 0 };
     if (which < 0 || which > 5) which = 0;
+    if (bgm_on && bgm_cur == which) return;                         // same song already playing: keep the beat going
     bgm_cur = which;
     bgm_pattern(&bgm, which);
     seq_stop(); seq_start(&bgm); prog = PROG[which]; swing = SWING[which]; bgm_on = 1;

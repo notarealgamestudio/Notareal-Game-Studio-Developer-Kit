@@ -24,11 +24,15 @@ static void blit_dim(u16 *dst, const void *bin, int v)
 {
     const u16 *pal = (const u16 *)bin;
     const u8 *ix = (const u8 *)bin + 512;
-    for (int i = 0; i < 256 * 192; i++) {
-        u16 c = pal[ix[i]];
+    /* Dim the 256-entry palette once, not every pixel: the old loop did three multiplies for each of 49,152
+     * pixels and ran the studio mark at about 30 fps while it was on screen. */
+    u16 lut[256];
+    for (int i = 0; i < 256; i++) {
+        u16 c = pal[i];
         int r = ((c & 31) * (v + 1)) >> 5, g = (((c >> 5) & 31) * (v + 1)) >> 5, b = (((c >> 10) & 31) * (v + 1)) >> 5;
-        dst[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
+        lut[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
     }
+    for (int i = 0; i < 256 * 192; i++) dst[i] = lut[ix[i]];
 }
 /* a card on the bottom screen for the town and arcade shots: dark gradient, a big line, a small line, the skip note */
 static void card(u16 *fb, const char *big, const char *small, const char *tiny, int v)
@@ -45,13 +49,20 @@ static void title_logo(u16 *fb, int v)
 {
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15((2 + y / 64) * v / 31, (1 + y / 96) * v / 31, (6 + y / 28) * v / 31));
     if (v <= 0) return;
+    /* the belt art is dimmed through a 32-entry table: three divides per pixel in the old loop cost about
+     * 19 ms a frame on the Thumb ARM9, which dragged the title card down to 20 fps */
+    u8 lut[32];
+    for (int c = 0; c < 32; c++) lut[c] = (u8)(c * v / 31);
     const u16 *art = (const u16 *)belt_world_bin;
-    for (int y = 0; y < 64; y++)
+    for (int y = 0; y < 64; y++) {
+        u16 *g = &fb[(30 + y) * 256 + 24];
+        const u16 *a = &art[y * 208];
         for (int x = 0; x < 208; x++) {
-            u16 px = art[y * 208 + x];
+            u16 px = a[x];
             if (!px) continue;
-            fb[(30 + y) * 256 + 24 + x] = (u16)(((px & 31) * v / 31) | ((((px >> 5) & 31) * v / 31) << 5) | ((((px >> 10) & 31) * v / 31) << 10) | BIT(15));
+            g[x] = (u16)(lut[px & 31] | (lut[(px >> 5) & 31] << 5) | (lut[(px >> 10) & 31] << 10) | BIT(15));
         }
+    }
     draw_text_c(fb, font_big_bin, 128, 108, "INDIE PROMOTION", RGB15(v, v * 27 / 31, v * 8 / 31));
     draw_text_c(fb, font_ui_bin, 128, 128, "INTERNATIONAL CHAMPIONS WRESTLING", RGB15(v * 22 / 31, v * 22 / 31, v * 26 / 31));
     draw_text_c(fb, font_ui_bin, 128, 152, "NOTAREAL GAME STUDIO", RGB15(v * 16 / 31, v * 16 / 31, v * 20 / 31));
@@ -203,13 +214,27 @@ void intro_run(u16 *sub)
     /* ---- 0: the studio mark, on the TOP screen, fading up from black ------------------------------------ */
     glClearColor(0, 0, 0, 31);
     lcdSwap();                                     // the 2D framebuffer goes to the top panel for the mark
-    for (int i = 0; i < 88; i++) {
-        int v = i < 16 ? i * 2 : (i > 74 ? (88 - i) * 31 / 14 : 31);
+    /* The ring and the street need models, display lists and painted faces. Build one of them on each frame
+     * of the studio mark instead of all at once when the cutscene changes shot: that was the two-second freeze
+     * the owner saw when the ring match cut to the town, and again before the DIRT ROAD BRAWLER cabinet. The
+     * mark is held for 56 frames and the hidden work fits inside that time; the picture is only redrawn when
+     * the fade value changes, so the hold costs almost nothing. */
+    int pre = 0, last_v = -1;
+    for (int i = 0; i < 56; i++) {
+        int v = i < 10 ? i * 3 : (i > 45 ? (56 - i) * 31 / 11 : 31);
         if (v < 0) v = 0; if (v > 31) v = 31;
-        blit_dim(sub, studio_logop_bin, v);
-        glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0);    // the 3D engine underneath stays black
+        if (v != last_v) {
+            blit_dim(sub, studio_logop_bin, v);
+            glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0);    // the 3D engine underneath stays black
+            last_v = v;
+        }
         swiWaitForVBlank();
-        if (i > 14 && i < 74 && skip()) { skipped = 1; break; }
+        if (pre == 0) { build_arena(); pre++; }
+        else if (pre == 1) { cast_look(C_STEVE); pre++; }
+        else if (pre == 2) { cast_look(C_VIPER); pre++; }
+        else if (pre < 3 + 12) { if (!town_looks_step()) pre = 3 + 12; else pre++; }
+        else if (pre < 3 + 12 + 7) { if (!arcade_preload_step()) pre = 3 + 12 + 7; else pre++; }
+        if (i > 8 && i < 48 && skip()) { skipped = 1; break; }
     }
     lcdSwap();                                     // the picture goes back to the normal panels
     for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
@@ -282,13 +307,17 @@ void intro_run(u16 *sub)
     if (!skipped) {
         town_intro_begin(C_STEVE, 0);
         bgm_start(0);
+        int last_v = -1;
         for (int t = 0; t < 180 && !skipped; t++) {
             frame++;
             if (skip()) { skipped = 1; break; }
             town_intro_draw(t, 180);
             int v = t < 14 ? t * 31 / 14 : 31;
-            card(ui_back, "LAKEWOOD, WASHINGTON", "THE ARENA, THE SHOPS, THE PEOPLE", 0, v);
-            ui_flip(sub);
+            if (v != last_v) {                     /* the card only fades in; repaint and copy it when it changes */
+                card(ui_back, "LAKEWOOD, WASHINGTON", "THE ARENA, THE SHOPS, THE PEOPLE", 0, v);
+                ui_flip(sub);
+                last_v = v;
+            }
             swiWaitForVBlank();
         }
         town_intro_end();
@@ -302,13 +331,17 @@ void intro_run(u16 *sub)
         for (int c = 0; c < 3 && !skipped; c++) {
             int cab = CABS[c];
             arcade_demo_begin(cab);
+            int last_v = -1;
             for (int t = 0; t < 70 && !skipped; t++) {
                 frame++;
                 if (skip()) { skipped = 1; break; }
                 arcade_demo_draw();
                 int v = t < 10 ? t * 31 / 10 : 31;
-                card(ui_back, ARC[cab].title, CAB_SUB[c], "HOLO HITS ARCADE", v);
-                ui_flip(sub);
+                if (v != last_v) {
+                    card(ui_back, ARC[cab].title, CAB_SUB[c], "HOLO HITS ARCADE", v);
+                    ui_flip(sub);
+                    last_v = v;
+                }
                 swiWaitForVBlank();
             }
         }
@@ -347,8 +380,10 @@ void intro_run(u16 *sub)
             if (t == 24) { sfx(SFX_SLAM); sfx(SFX_HIT); }
             if (t == 60) sfx(SFX_SLAM);
             shadow(0, 0, 0.55f);
+            wr_lod = 1;                     /* lean bodies: the close-up pin was filling the 3D budget (20 fps) */
             if (t >= 60) draw_wrestler(a, 0, -0.2f, 90, &pa, 2);
             draw_wrestler(b, 0, 0, 0, &pb, 3);
+            wr_lod = 0;
             glFlush(0);
             swiWaitForVBlank();
             /* the count, on the top screen: 1, 2, 3. It goes into the same back buffer as the broken edge, so the
@@ -363,6 +398,7 @@ void intro_run(u16 *sub)
     /* ---- 5: the title logo fades in on the bottom screen, then the save-slot menu takes over --------------- */
     if (!skipped) {
         sfx(SFX_BELL);
+        int last_v = -1;
         for (int t = 0; t < 116 && !skipped; t++) {
             frame++;
             if (t > 8 && skip()) { skipped = 1; break; }
@@ -374,8 +410,8 @@ void intro_run(u16 *sub)
             lights_on();
             glFlush(0);
             int v = t < 30 ? (int)(ease(t / 30.0f) * 31.0f) : (t > 100 ? (116 - t) * 31 / 16 : 31);
-            title_logo(ui_back, v < 0 ? 0 : v > 31 ? 31 : v);
-            ui_flip(sub);
+            v = v < 0 ? 0 : v > 31 ? 31 : v;
+            if (v != last_v) { title_logo(ui_back, v); ui_flip(sub); last_v = v; }   /* only when the fade moves */
             swiWaitForVBlank();
         }
     }

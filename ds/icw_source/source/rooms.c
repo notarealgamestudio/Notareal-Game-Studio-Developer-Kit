@@ -689,16 +689,20 @@ static const TownLook TL[12] = {
     { 0, 8, HAIR_MULLET, 6, 3, 2, 6, 3, 2, 0.98f, 1.00f },   /* a younger man */
 };
 static Look town[12];
+static int town_n;
+/* Build one of the twelve town looks per call, so the boot cutscene can make them under the studio mark
+ * instead of freezing for two seconds when the street appears. Returns 1 while looks are still to build. */
+int town_looks_step(void)
+{
+    if (town_n >= 12) return 0;
+    const TownLook *t = &TL[town_n];
+    npc_look(&town[town_n], t->sex, t->skin, t->hair, t->hairc, t->eyes, t->beard, t->top, t->pants, t->boots, t->h, t->b);
+    town_n++;
+    return town_n < 12;
+}
 const Look *town_look(int i)
 {
-    static int ready;
-    if (!ready) {
-        ready = 1;
-        for (int k = 0; k < 12; k++) {
-            const TownLook *t = &TL[k];
-            npc_look(&town[k], t->sex, t->skin, t->hair, t->hairc, t->eyes, t->beard, t->top, t->pants, t->boots, t->h, t->b);
-        }
-    }
+    while (town_n < 12) town_looks_step();
     if (i < 0) i = 0;
     return &town[i % 12];
 }

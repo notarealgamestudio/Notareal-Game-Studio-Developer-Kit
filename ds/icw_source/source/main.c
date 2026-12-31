@@ -36,6 +36,14 @@ static void show_menu(int hot)
 
 // Character select on the bottom screen while the arena keeps running on top.
 static void camera(int mode);
+/* Build the street and brawler looks a little at a time while a menu is up, so entering the town or the
+ * cabinet never stalls the first frame. */
+static int warm_town = 1, warm_brawl = 1;
+static void warm_step(void)
+{
+    if (warm_town) warm_town = town_looks_step();
+    if (warm_brawl) warm_brawl = arcade_preload_step();
+}
 static void top_orbit(void)
 {
     glMatrixMode(GL_MODELVIEW);
@@ -43,6 +51,7 @@ static void top_orbit(void)
     camera(1);
     draw_scene();
     glFlush(0);
+    warm_step();
 }
 /* Page 1 is the original twelve. Page 2 is the twelve open slots (C_SLOT1 .. C_SLOT12), so a new wrestler
  * shows up on the second page of the picker as soon as its Def in cast.c has a name. */
@@ -321,6 +330,7 @@ int main(void)
         glFlush(0);
         swiWaitForVBlank();
         frame++;
+        warm_step();
 
         input_scan();
         u32 k = keys_down();

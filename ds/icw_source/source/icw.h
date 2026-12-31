@@ -207,6 +207,8 @@ void intro_run(u16 *sub);
 void town_intro_begin(int player, int district);
 void town_intro_draw(int t, int total);
 void town_intro_end(void);
+int town_looks_step(void);       // build one of the twelve street looks; 1 while more remain (rooms.c)
+int arcade_preload_step(void);  // build one arena/brawl look; 1 while more remain (arcade.c)
 void arcade_demo_begin(int cab);
 void arcade_demo_draw(void);
 void arcade_demo_end(void);

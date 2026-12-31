@@ -251,6 +251,15 @@ static void world_tex_free(int keep_district)
     if (keep_district < 0) { del_tex(&tGrass); del_tex(&tRoad); del_tex(&tRoadEW); del_tex(&tWalk); del_tex(&tField); }
 }
 
+/* Distance haze for the street: the fog colour follows the sky (sky_now), so the far end of a road fades into
+ * the same colour as the horizon. Only the town lists carry POLY_FOG, so the ring, rooms and arcade are untouched. */
+static void world_fog_on(void)
+{
+    glEnable(GL_FOG);
+    glFogShift(6);                     /* 16 depth units between table entries */
+    glFogOffset(0x7E00);               /* haze starts about 14 m from the camera */
+    for (int i = 0; i < 32; i++) { int d = i * 127 / 30; glFogDensity(i, d > 127 ? 127 : d); }
+}
 static void build_district(void)
 {
     world_tex_free(cur);
@@ -259,7 +268,7 @@ static void build_district(void)
     for (gq = 0; gq < 4; gq++) {
         gox = QC[gq][0]; goz = QC[gq][1];
         rec_begin();
-        poly(31, 0);
+        PFMT(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0) | POLY_FOG);
         int g = dd->ground;
         static const float CUT0[11][4] = { { -40, -7, 40, -4 }, { -40, 4, 40, 7 }, { -7, -40, -4, -7 }, { 4, -40, 7, -7 }, { -7, 7, -4, 40 }, { 4, 7, 7, 40 },
                                            { -24, 7, -7, 12 }, { 22, 7, 38, 12 }, { -40, -4, 40, 4 }, { -4, -40, 4, -4 }, { -4, 4, 4, 40 } };
@@ -416,7 +425,7 @@ static void build_district(void)
         const Bldg *b = &dd->b[i];
         if (!btex[cur][i]) btex[cur][i] = load_pal16(btex_for(b), 128, 64);
         rec_begin();
-        poly(31, 0);
+        PFMT(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0) | POLY_FOG);
         BIND(0);
         float w = (b->x1 - b->x0) / 2, d = (b->z1 - b->z0) / 2, h = b->h;
         box(-w, 0, -d, w, h, d, b->r, b->g, b->b);
@@ -668,17 +677,18 @@ static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
 /* the pickup: one car, parked in the place you are in. Declared here because the phone draws its prompt. */
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
+static int phone_half;
 static int in_car, near_car, road_moved;
 #define MX(x) (128 + (int)((x) * 2.6f))
 #define MY(z) (96 + (int)((z) * 1.6f))
 
-/* The phone map is painted straight onto the bottom screen every time it is drawn. It used to be cached
- * in a second 96 KB screen buffer, which the new shopfronts needed more: the map is a few hundred
- * rectangles, and the screen is copied out anyway. */
+/* The phone map: background, roads, buildings and labels. There is no spare RAM for a second screen buffer,
+ * so it is painted fresh each time, with word-wide fills and clipped text (see ui.c): the old per-pixel
+ * version cost about 30 ms a frame on the ARM9, which dragged the town and driving down from 60 fps. */
 static void phone_static(void)
 {
     u16 *fb = ui_back;
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2, 3, 6));
+    fill_rect(fb, 0, 0, 256, 192, RGB15(2, 3, 6));
     fill_rect(fb, 0, 0, 256, 20, RGB15(4, 5, 10)); fill_rect(fb, 0, 20, 256, 21, RGB15(29, 23, 7));
     draw_text(fb, font_ui_bin, 6, 4, dd->name, RGB15(26, 27, 31));
     fill_rect(fb, 4, 24, 252, 166, dd->ground == 2 ? RGB15(9, 13, 6) : RGB15(6, 12, 6));
@@ -1605,10 +1615,16 @@ static void wobble_fb(u16 *fb)
     }
 }
 
-static void phone_draw(float px, float pz, float pyaw)
+/* The bottom screen is painted in two halves on two frames (map, then the moving parts and the copy to the
+ * screen): each half fits inside one 60 Hz frame on the ARM9, where the whole repaint in one go took 18 ms
+ * and cost every second or third frame while walking or driving. */
+static void phone_map(void)
+{
+    phone_static();
+}
+static void phone_hud(float px, float pz, float pyaw)
 {
     u16 *fb = ui_back;
-    phone_static();
     char b[24]; sprintf(b, "$%d", money);
     { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 4, b, RGB15(31, 26, 8)); }
     draw_text(fb, font_ui_bin, 132, 5, clock_str(), RGB15(22, 24, 30));
@@ -1698,7 +1714,7 @@ static void phone_draw(float px, float pz, float pyaw)
         char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
         sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
         fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
-        draw_text(fb, font_ui_bin, 6, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27));
+        draw_text_fit(fb, font_ui_bin, 128, 175, "UP: GAS  DOWN: BRAKE  LEFT/RIGHT: STEER  A: OUT", RGB15(20, 21, 27), 244);
     } else if (near_car) draw_text(fb, font_ui_bin, 6, 175, "A: DRIVE THE PICKUP   B: WALK ON", RGB15(31, 26, 8));
     else draw_text(fb, font_ui_bin, 6, 175, "A: TALK / ENTER   R: RUN   START: MENU", RGB15(20, 21, 27));
     if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
@@ -1726,6 +1742,17 @@ static int blocked(float x, float z)
     if (x < -38.5f || x > 38.5f || z < -38.5f || z > 38.5f) return 1;
     for (int i = 0; i < dd->nb; i++) { const Bldg *b = &dd->b[i]; if (x > b->x0 - 0.4f && x < b->x1 + 0.4f && z > b->z0 - 0.4f && z < b->z1 + 0.4f) return 1; }
     return 0;
+}
+
+/* Soft contact shadow under a body: a dark translucent quad a few centimetres above the ground. */
+static void wshadow(float x, float z, float r)
+{
+    glBindTexture(0, 0);
+    glPolyFmt(POLY_ALPHA(17) | POLY_CULL_NONE | POLY_ID(24));
+    BEGIN(GL_QUADS); C(6, 8, 10);
+    V(x - r, 0.035f, z - r); V(x + r, 0.035f, z - r); V(x + r, 0.035f, z + r); V(x - r, 0.035f, z + r);
+    END();
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
 }
 
 // ---------------------------------------------------------------- the pickup (the Convenience Store 64 car, in these units)
@@ -1796,20 +1823,45 @@ static void car_draw(void)
     glRotateY(car.a);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     glBindTexture(0, 0);
-    box(-0.95f, 0.30f, -2.10f, 0.95f, 0.98f, 2.10f, 152, 36, 34);              // body
-    box(-0.86f, 0.98f, 0.10f, 0.86f, 1.72f, 1.55f, 146, 32, 30);              // cab
-    box(-0.78f, 1.12f, 1.50f, 0.78f, 1.66f, 1.58f, 96, 150, 186);             // windscreen
-    box(-0.80f, 1.12f, 0.14f, 0.80f, 1.62f, 0.20f, 96, 150, 186);             // rear window
-    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.22f, 0.05f, 128, 30, 28);             // bed sides
-    box(-0.86f, 0.98f, -2.02f, 0.86f, 1.06f, 0.05f, 110, 26, 24);             // bed floor
-    for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
-        float wx0 = i > 0 ? 0.75f : -1.05f, wz0 = j > 0 ? 1.05f : -1.65f;
-        box(wx0, 0, wz0, wx0 + 0.30f, 0.56f, wz0 + 0.60f, 42, 42, 46);
+    box(-0.92f, 0.26f, -2.05f, 0.92f, 0.56f, 2.05f, 58, 15, 15);              // underbody / rocker
+    box(-0.95f, 0.52f, -2.06f, 0.95f, 0.98f, 0.98f, 152, 36, 34);             // bed and lower sides
+    box(-0.90f, 0.98f, -2.06f, 0.90f, 1.04f, 0.02f, 112, 25, 24);             // bed floor
+    box(-0.95f, 0.98f, -2.06f, -0.84f, 1.10f, 0.98f, 160, 40, 38);            // left bed rail
+    box(0.84f, 0.98f, -2.06f, 0.95f, 1.10f, 0.98f, 146, 34, 32);              // right bed rail
+    box(-0.90f, 0.60f, -2.09f, 0.90f, 1.06f, -2.02f, 140, 34, 32);            // tailgate
+    box(-0.90f, 0.96f, 0.98f, 0.90f, 1.16f, 2.06f, 156, 38, 36);              // hood
+    box(-0.90f, 1.10f, 1.86f, 0.90f, 1.14f, 2.08f, 160, 42, 40);              // hood front lip
+    box(-0.56f, 0.58f, 2.03f, 0.56f, 0.92f, 2.07f, 30, 30, 34);               // grille
+    box(-0.56f, 0.84f, 2.05f, 0.56f, 0.90f, 2.09f, 196, 198, 204);            // grille bar
+    box(-0.99f, 0.36f, 2.00f, 0.99f, 0.58f, 2.14f, 128, 132, 138);            // front bumper
+    box(-0.99f, 0.36f, -2.14f, 0.99f, 0.58f, -2.00f, 112, 116, 122);          // rear bumper
+    box(-0.88f, 0.98f, 0.02f, 0.88f, 1.70f, 1.06f, 152, 36, 34);              // cab
+    box(-0.82f, 1.70f, 0.06f, 0.82f, 1.78f, 1.00f, 162, 42, 40);              // roof
+    box(-0.915f, 1.22f, 0.20f, -0.895f, 1.62f, 0.92f, 74, 108, 138);          // left side glass
+    box(0.895f, 1.22f, 0.20f, 0.915f, 1.62f, 0.92f, 74, 108, 138);            // right side glass
+    box(-0.80f, 1.20f, 0.01f, 0.80f, 1.66f, 0.05f, 80, 118, 148);             // rear window
+    box(-0.99f, 0.98f, 1.00f, -0.88f, 1.10f, 1.10f, 60, 60, 66);              // left mirror
+    box(0.88f, 0.98f, 1.00f, 0.99f, 1.10f, 1.10f, 60, 60, 66);                // right mirror
+    BEGIN(GL_QUADS); C(84, 124, 158);                                         // sloped windscreen, hood to roof
+    V(-0.82f, 1.16f, 1.10f); V(0.82f, 1.16f, 1.10f); V(0.78f, 1.70f, 0.86f); V(-0.78f, 1.70f, 0.86f);
+    END();
+    box(-0.82f, 0.62f, 2.06f, -0.48f, 0.86f, 2.10f, 250, 242, 196);           // headlights
+    box(0.48f, 0.62f, 2.06f, 0.82f, 0.86f, 2.10f, 250, 242, 196);
+    box(-0.86f, 0.64f, -2.11f, -0.50f, 0.88f, -2.07f, 224, 48, 40);           // tail lights
+    box(0.50f, 0.64f, -2.11f, 0.86f, 0.88f, -2.07f, 224, 48, 40);
+    for (int i = -1; i <= 1; i += 2) {                                        // wheels with hubs
+        float xa = i > 0 ? 0.72f : -0.99f, xb = i > 0 ? 0.99f : -0.72f;
+        float ha = i > 0 ? 0.95f : -0.99f, hb = i > 0 ? 0.99f : -0.95f;
+        box(xa, 0.0f, 1.12f, xb, 0.62f, 1.74f, 24, 24, 28);
+        box(xa, 0.0f, -1.74f, xb, 0.62f, -1.12f, 24, 24, 28);
+        box(ha, 0.20f, 1.26f, hb, 0.42f, 1.60f, 150, 152, 158);
+        box(ha, 0.20f, -1.60f, hb, 0.42f, -1.26f, 150, 152, 158);
     }
-    box(-0.80f, 0.55f, 2.08f, -0.45f, 0.82f, 2.14f, 250, 240, 190);          // headlights
-    box(0.45f, 0.55f, 2.08f, 0.80f, 0.82f, 2.14f, 250, 240, 190);
-    box(-0.80f, 0.55f, -2.12f, -0.45f, 0.82f, -2.06f, 220, 60, 50);           // tail lights
-    box(0.45f, 0.55f, -2.12f, 0.80f, 0.82f, -2.06f, 220, 60, 50);
+    glPolyFmt(POLY_ALPHA(18) | POLY_CULL_NONE | POLY_ID(24));                 // grounded: soft shadow under the body
+    BEGIN(GL_QUADS); C(6, 8, 10);
+    V(-1.08f, 0.035f, -2.18f); V(1.08f, 0.035f, -2.18f); V(1.08f, 0.035f, 2.18f); V(-1.08f, 0.035f, 2.18f);
+    END();
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0));
     glPopMatrix(1);
 }
 /* Driving to any end of this place's road loads whatever that direction leads to, and puts the car at the
@@ -1971,6 +2023,7 @@ static void sky_now(void)
     else if (h >= 20) { r = r * 3 / 4; g = g * 2 / 3; b = b * 3 / 4; }
     else if (h >= 18) { r = r * 9 / 10; g = g * 4 / 5; b = b * 9 / 10; }
     glClearColor(r, g, b, 31);
+    glFogColor(r, g, b, 31);
 }
 
 // ---------------------------------------------------------------- boot cutscene: the town street (intro.c)
@@ -1982,12 +2035,14 @@ void town_intro_begin(int player, int district)
     who_player = player;
     cur = district; dd = &DIST[cur];
     build_district();
+    world_fog_on();
     bgm_stop();                              // build_district starts the town song; the opening keeps its own
     town_demo_on = 1;
 }
 void town_intro_end(void)
 {
     town_demo_on = 0;
+    glDisable(GL_FOG);
     world_tex_free(-1);
     glClearColor(4, 4, 8, 31);
 }
@@ -2002,20 +2057,34 @@ void town_intro_draw(int t, int total)
     for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(camx * SC, camh * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
+    float fy = tx - camx, fz2 = tz - camz, fl = sqrtf(fy * fy + fz2 * fz2); fy /= fl; fz2 /= fl;
     for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        float dx = bx - camx, dz = bz - camz;
+        if (dx * dx + dz * dz > 1156.0f || dx * fy + dz * fz2 < -6.0f) continue;   /* 34 m and in front of the camera */
         glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
     }
     lights_on();
     Pose pp;
     walk_pose_simple(&pp, t * 0.22f, 0.05f, 0);
+    wshadow(px, pz, 0.50f);
     wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2);
+    int vis[16], nv = 0; float vd[16];
     for (int i = 0; i < nn; i++) {
         if (!npc_out(N[i].d) || N[i].lk == me) continue;
-        if (fabsf(N[i].x - camx) > 24 || fabsf(N[i].z - camz) > 24) continue;
+        float ex = N[i].x - camx, ez = N[i].z - camz;
+        if (ex * ex + ez * ez > 576.0f) continue;
+        vis[nv] = i; vd[nv] = ex * ex + ez * ez; nv++;
+    }
+    for (int a = 0; a < nv && a < 8; a++) {
+        int bi = a;
+        for (int b = a + 1; b < nv; b++) if (vd[b] < vd[bi]) bi = b;
+        if (bi != a) { int ti = vis[a]; vis[a] = vis[bi]; vis[bi] = ti; float td = vd[a]; vd[a] = vd[bi]; vd[bi] = td; }
+        int i = vis[a];
         Pose np; walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+        wshadow(N[i].x, N[i].z, 0.46f);
         wr_lod = 2; draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + (i & 7));
     }
     wr_lod = 0;
@@ -2033,6 +2102,7 @@ void world_run(u16 *subfb, int player)
 #endif
     dd = &DIST[cur];
     build_district();
+    world_fog_on();
     phone_static();
     const Look *me = cast_look(player);
     float px = dd->sx, pz = dd->sz, pyaw = 180, walk = 0, speed = 0;
@@ -2214,7 +2284,9 @@ void world_run(u16 *subfb, int player)
                 car_hit_people();                               /* anyone in front of the bonnet goes down */
                 road_travel();                                  /* the end of the road loads its second place */
                 px = car.x; pz = car.z; pyaw = car.a;
-                near_car = 0; redraw = 1;
+                /* the phone map redraws at 30 Hz while driving: the 3D view stays at 60 fps and the map still
+                 * follows the pickup smoothly */
+                near_car = 0; redraw = ((frame & 1) == 0);
             }
         } else {
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; redraw = 1; }
@@ -2306,7 +2378,7 @@ void world_run(u16 *subfb, int player)
         Pose pp;
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
-        if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
+        if (!in_car) { wshadow(px, pz, 0.50f); wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; }
         {
             /* People stay drawn out to 20 m (the old range) in front of the camera. Beyond 7 m they use the
              * lean street body, and the 8 nearest are drawn first, so a crowd cannot push the frame past the
@@ -2332,6 +2404,7 @@ void world_run(u16 *subfb, int player)
                     np.sh[0] = np.sh[1] = 150; np.roll[0] = np.roll[1] = 20; np.el[0] = np.el[1] = 8;
                     np.kn[0] = np.kn[1] = 4; np.head = 12;
                 } else walk_pose_simple(&np, N[i].walk, N[i].speed, 0);
+                wshadow(N[i].x, N[i].z, 0.46f);
                 wr_lod = vd[a] > 49.0f ? 2 : 1;
                 draw_wrestler(N[i].lk, N[i].x, N[i].z, N[i].yaw, &np, 3 + i); wr_lod = 0;
             }
@@ -2342,9 +2415,11 @@ void world_run(u16 *subfb, int player)
         swiWaitForVBlank();
         if (life_note_t > 0) life_note_t--;
         if (show_msg_t > 0) { show_msg_t--; if (!show_msg_t) redraw = 1; }
-        if (redraw || (frame & 7) == 0) phone_draw(px, pz, pyaw);
+        if (phone_half) { phone_hud(px, pz, pyaw); phone_half = 0; }
+        else if (redraw || (frame & 7) == 0) { phone_map(); phone_half = 1; }
     }
     bgm_stop();
+    glDisable(GL_FOG);
     world_tex_free(-1);
     glClearColor(4, 4, 8, 31);
 }

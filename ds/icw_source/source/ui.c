@@ -22,15 +22,16 @@ void draw_text(u16 *fb, const u8 *font, int x, int y, const char *s, u16 col)
     for (; *s; s++) {
         int c = (u8)*s; if (c < 32 || c > 126) c = '?';
         int w = tab[(c - 32) * 2], off = tab[(c - 32) * 2 + 1];
+        if (x + w <= 0 || x >= 256) { x += w - 1; continue; }
+        int sx0 = x < 0 ? -x : 0, sx1 = x + w > 256 ? 256 - x : w;
         for (int yy = 0; yy < H; yy++) {
             int py = y + yy;
             if (py < 0 || py >= 192) continue;
-            for (int xx = 0; xx < w; xx++) {
-                int px = x + xx;
-                if (px < 0 || px >= 256) continue;
-                int a = pix[off + yy * w + xx];
+            const u8 *sp = pix + off + yy * w + sx0;
+            u16 *d = &fb[py * 256 + x + sx0];
+            for (int xx = sx0; xx < sx1; xx++, sp++, d++) {
+                int a = *sp;
                 if (a < 24) continue;
-                u16 *d = &fb[py * 256 + px];
                 int dr = *d & 31, dg = (*d >> 5) & 31, db = (*d >> 10) & 31;
                 dr += ((cr - dr) * a) >> 8; dg += ((cg - dg) * a) >> 8; db += ((cb - db) * a) >> 8;
                 *d = RGB15(dr, dg, db) | BIT(15);
@@ -86,9 +87,16 @@ void draw_text_fit(u16 *fb, const u8 *font, int cx, int y, const char *s, u16 co
 
 void fill_rect(u16 *fb, int x0, int y0, int x1, int y1, u16 col)
 {
-    for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++)
-            if (x >= 0 && x < 256 && y >= 0 && y < 192) fb[y * 256 + x] = col | BIT(15);
+    if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > 256) x1 = 256; if (y1 > 192) y1 = 192;
+    if (x0 >= x1 || y0 >= y1) return;
+    u16 c = col | BIT(15);
+    for (int y = y0; y < y1; y++) {
+        u16 *p = &fb[y * 256 + x0], *e = &fb[y * 256 + x1];
+        if (((u32)p & 2) && p < e) *p++ = c;             /* line up with a 32-bit boundary, then write words */
+        u32 cc = (u32)c | ((u32)c << 16);
+        while (p + 1 < e) { *(u32 *)(void *)p = cc; p += 2; }
+        if (p < e) *p = c;
+    }
 }
 
 // ---------------------------------------------------------------- on-screen keyboard
@@ -223,10 +231,15 @@ void touch_get(touchPosition *t) { *t = tap_pos; }
 
 
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).
-u16 ui_back[256 * 192];
+u16 ui_back[256 * 192] __attribute__((aligned(4)));
 EwShare ew_share;
 // DMA reads main RAM, not the CPU cache: flush first or the screen gets a stale mix of old and new pixels.
-void ui_flip(u16 *dst) { DC_FlushRange(ui_back, sizeof ui_back); dmaCopy(ui_back, dst, sizeof ui_back); }
+void ui_flip(u16 *dst)
+{
+    DC_FlushRange(ui_back, sizeof ui_back);
+    if (((u32)dst & 3) == 0) dmaCopyWords(3, ui_back, dst, sizeof ui_back);   /* 32-bit moves: faster than half-word */
+    else dmaCopy(ui_back, dst, sizeof ui_back);
+}
 
 /* A full screen of UI art, stored as a 256 colour palette and one index byte per pixel, so three screens cost
  * 48 KB each instead of 96 KB. The pixels land in the same 16-bit framebuffer the raw screens used. */

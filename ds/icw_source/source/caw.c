@@ -62,15 +62,18 @@ static void px3(int x, int y, C3 c)
     u8 *p = &face_hi[(y * 128 + x) * 3];
     p[0] = c.r; p[1] = c.g; p[2] = c.b;
 }
+/* One row's span comes from one square root instead of a float divide and multiply per pixel. */
 static void ell(float x0, float y0, float x1, float y1, C3 c)
 {
     float cx = (x0 + x1), cy = (y0 + y1), rx = (x1 - x0), ry = (y1 - y0);   // in 128-space (x2)
     if (rx <= 0 || ry <= 0) return;
-    for (int y = (int)(y0 * 2); y <= (int)(y1 * 2); y++)
-        for (int x = (int)(x0 * 2); x <= (int)(x1 * 2); x++) {
-            float dx = (x + 0.5f - cx) / rx, dy = (y + 0.5f - cy) / ry;
-            if (dx * dx + dy * dy <= 1) px3(x, y, c);
-        }
+    for (int y = (int)(y0 * 2); y <= (int)(y1 * 2); y++) {
+        float t = (y + 0.5f - cy) / ry;
+        if (t < -1.0f || t > 1.0f) continue;
+        float w = rx * sqrtf(1.0f - t * t);
+        int xa = (int)(cx - w - 0.5f), xb = (int)(cx + w - 0.5f);
+        for (int x = xa; x <= xb; x++) px3(x, y, c);
+    }
 }
 static void rect(float x0, float y0, float x1, float y1, C3 c)
 {
@@ -84,19 +87,35 @@ static C3 mul(C3 c, int k) { C3 o = { (u8)(c.r * k / 100 > 255 ? 255 : c.r * k /
 // Lighting pass over the supersampled face: soft highlights and shadows (precomputed table), skin grain and hair strands, so the face reads as a lit 3D head instead of flat colour blocks.
 #include "face_light.h"
 static unsigned hsh(int x, int y) { unsigned h = x * 374761393u + y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
-static void shade_face(C3 hair, int hairless)
+/* One pass for the box filter and the lighting. The ARM compiler does not turn constant divisions into
+ * multiplies, so the old 128x128 pass ran three software divides per pixel (~95 ms per face); and shading
+ * 16,384 pixels after filtering was four times the work of shading the 64x64 result itself. Fixed-point
+ * multiplies at 64x64 do the same look in a fraction of the time. */
+static void shade_out(C3 hair, int hairless)
 {
-    for (int y = 0; y < 128; y++)
-        for (int x = 0; x < 128; x++) {
-            u8 *p = &face_hi[(y * 128 + x) * 3]; int ti = (y >> 1) * 64 + (x >> 1);
-            int is_hair = !hairless && p[0] == hair.r && p[1] == hair.g && p[2] == hair.b;
+    for (int y = 0; y < 64; y++) {
+        const u8 *r0 = &face_hi[(y * 2) * 384], *r1 = &face_hi[(y * 2 + 1) * 384];
+        int ti0 = y * 64, hy = (y * 43) >> 8;              // y / 6
+        for (int x = 0; x < 64; x++) {
+            const u8 *a = r0 + x * 6, *b = r1 + x * 6;
+            int r = (a[0] + a[3] + b[0] + b[3] + 2) >> 2;
+            int g = (a[1] + a[4] + b[1] + b[4] + 2) >> 2;
+            int bl = (a[2] + a[5] + b[2] + b[5] + 2) >> 2;
+            int ha = 0;
+            if (!hairless) {
+                ha = (a[0] == hair.r && a[1] == hair.g && a[2] == hair.b) + (a[3] == hair.r && a[4] == hair.g && a[5] == hair.b)
+                   + (b[0] == hair.r && b[1] == hair.g && b[2] == hair.b) + (b[3] == hair.r && b[4] == hair.g && b[5] == hair.b);
+            }
+            int is_hair = ha >= 2, ti = ti0 + x;
             int nz = (int)(hsh(x, y) & 255) - 128, L;
-            if (is_hair) { int st = hsh(x >> 1, y / 6) & 255; L = 230 + st * 51 / 255 + nz / 20; }
-            else L = FACE_L[ti] + 128 + nz / 6;
-            int r = p[0] * L / 255, g = p[1] * L / 255, b = p[2] * L / 255;
-            if (!is_hair) { int ch = FACE_C[ti]; r += 9 * ch / 255; g -= 3 * ch / 255; b -= 3 * ch / 255; }
-            p[0] = r < 0 ? 0 : r > 255 ? 255 : r; p[1] = g < 0 ? 0 : g > 255 ? 255 : g; p[2] = b < 0 ? 0 : b > 255 ? 255 : b;
+            if (is_hair) { int st = hsh(x, hy) & 255; L = 230 + ((st * 52) >> 8) + ((nz * 51) >> 10); }
+            else L = FACE_L[ti] + 128 + ((nz * 171) >> 10);
+            r = (r * L * 257) >> 16; g = (g * L * 257) >> 16; bl = (bl * L * 257) >> 16;
+            if (!is_hair) { int ch = FACE_C[ti]; r += (ch * 9) >> 8; g -= (ch * 3) >> 8; bl -= (ch * 3) >> 8; }
+            r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; bl = bl < 0 ? 0 : bl > 255 ? 255 : bl;
+            face_tex[ti] = RGB15(r >> 5, g >> 5, bl >> 5) | BIT(15);
         }
+    }
 }
 
 static void paint_face(void)
@@ -105,7 +124,13 @@ static void paint_face(void)
     C3 shade = mul(sk, 82), light = mul(sk, 106), dark = mul(sk, 62);
     C3 lip = { (u8)(sk.r * 80 / 100 + 30 > 255 ? 255 : sk.r * 80 / 100 + 30), (u8)(sk.g * 62 / 100), (u8)(sk.b * 62 / 100) };
     if (opt[O_SEX]) lip = mul((C3){ (u8)(sk.r * 85 / 100 + 40 > 255 ? 255 : sk.r * 85 / 100 + 40), (u8)(sk.g * 55 / 100), (u8)(sk.b * 60 / 100) }, 100);
-    for (int i = 0; i < 128 * 128; i++) { face_hi[i * 3] = sk.r; face_hi[i * 3 + 1] = sk.g; face_hi[i * 3 + 2] = sk.b; }
+    {   // word-wide fill: 12,288 stores instead of 147,456 byte stores into EWRAM
+        u32 w0 = (u32)sk.r | ((u32)sk.g << 8) | ((u32)sk.b << 16) | ((u32)sk.r << 24);
+        u32 w1 = (u32)sk.g | ((u32)sk.b << 8) | ((u32)sk.r << 16) | ((u32)sk.g << 24);
+        u32 w2 = (u32)sk.b | ((u32)sk.r << 8) | ((u32)sk.g << 16) | ((u32)sk.b << 24);
+        u32 *fw = (u32 *)face_hi;
+        for (int i = 0; i < 128 * 128 / 4; i++) { fw[i * 3] = w0; fw[i * 3 + 1] = w1; fw[i * 3 + 2] = w2; }
+    }
     ell(22, 28, 42, 50, light);
     rect(0, 56, 64, 64, shade);
     ell(26, 50, 38, 60, sk);
@@ -159,16 +184,7 @@ static void paint_face(void)
     default:
         ell(26, 3, 38, 12, light); break;
     }
-    shade_face(hair, opt[O_HAIR] == HAIR_BALD);
-    for (int y = 0; y < 64; y++)
-        for (int x = 0; x < 64; x++) {
-            int r = 0, g = 0, b = 0;
-            for (int k = 0; k < 4; k++) {
-                const u8 *p = &face_hi[(((y * 2 + (k >> 1)) * 128) + x * 2 + (k & 1)) * 3];
-                r += p[0]; g += p[1]; b += p[2];
-            }
-            face_tex[y * 64 + x] = RGB15(r >> 5, g >> 5, b >> 5) | BIT(15);
-        }
+    shade_out(hair, opt[O_HAIR] == HAIR_BALD);
 }
 
 // ---------------------------------------------------------------- apply options to the Look

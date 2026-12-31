@@ -1,3 +1,15 @@
+## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026)
+
+Owner: "give me a copy of all the ROM files updated".
+
+- **Pack:** `downloads/Notareal_ROMs_all_updated_2026-12-31.zip` (new, 10,624,135 B, md5 `9db0787c907a631339239b4eb08fea5a`, `unzip -tq` OK, 44 entries, 33 files in the same `roms/<console>` layout plus a fresh `README.txt`). Built from `Notareal_ROMs_all_updated_2026-12-26b.zip` and the current artifacts. 30 files are the 26b pack byte for byte; 3 are new or updated:
+- **NEW `roms/NDS/Battle for Rhodesia - C Squadron.nds`:** `ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds`, 1,587,824 B, md5 `945fa832d5fd92543ba1f49aaaa88e6b` (WP-7.214 build, in the all-ROM pack for the first time). Not rebuilt here; the latest artifact was copied. The stale 26 Dec copy in `downloads/ROMs_2026-12-12/roms/NDS/` (`7e2bc0a3...`) was replaced with it.
+- **Updated `roms/NDS/Memphis Sigil - North Memphis.nds`:** `ds/artifacts/memphis_sigil/north_memphis.nds`, 511,600 B, md5 `c78f4832ca6bee82c6602780aca3e956` (MS-29 build; replaces the 26b MS-8 489,072 B `8feb6ca2...`).
+- **Updated `roms/NDS/Memphis Sigil.nds`:** `ds/artifacts/memphis_sigil/memphis_sigil.nds`, 350,832 B, md5 `4a819fbc31aefdce93f4ecb479e980ea` (MS-29 2D rebuild; replaces `26b1b861...`).
+- **Docs:** `downloads/README.md` has a new top section for the 31 December pack; the pack `README.txt` describes the 3 changes and lists all 33 files with size and md5 prefix; `ds/kit/nrknowledge.js` gains the pack build lesson.
+- **Checks:** `unzip -tq` OK; the unpacked pack diffed against the 26b pack (only those 3 files differ or are added); the 3 files md5-match their current artifacts; the full-list sizes and md5s match the files in the zip. NOT VERIFIED: no ROM was run again for this task; nothing was played on the RG DS Plus or in DraStic; sound was not heard.
+- **Next task:** continue the MS-30 upgrade plan (U01 -> U03/U04 -> U05/U12 ...).
+
 ## 2026-12-31 - Freebuff - Studio-grade upgrade study: all recipes, starters, reference DS screens, world + studio plan (MS-30)
 
 Owner: "Okay, I want you to do a deep dive on all the recops and look at screenshots of games that are similar, like the Korg workstation DS games, and tell me what we can do to improve both the 3D world gameplay and the music production gameplay, and what it will take. Make a compiled list of upgrades we need to make to make this feel like a game that came from a game studio rather than some patched together ROM hack." (`recops` read as recipes/presets.)

@@ -46,8 +46,8 @@ int main(void)
         const u16 *pal = (const u16 *)studio_logop_bin;
         const u8 *ix = (const u8 *)studio_logop_bin + 512;
         lcdSwap();                                     // the 2D framebuffer goes to the top panel for the mark
-        for (int i = 0; i < 70; i++) {
-            int v = i < 14 ? i * 2 : (i > 58 ? (70 - i) * 31 / 12 : 31);
+        for (int i = 0; i < 30; i++) {
+            int v = i < 5 ? i * 5 : (i > 23 ? (30 - i) * 31 / 7 : 31);
             if (v < 0) v = 0; if (v > 31) v = 31;
             for (int k = 0; k < 256 * 192; k++) {
                 u16 c = pal[ix[k]];
@@ -57,7 +57,7 @@ int main(void)
             glMatrixMode(GL_MODELVIEW); glLoadIdentity(); glFlush(0);
             swiWaitForVBlank();
             input_scan();
-            if (i > 12 && i < 58 && (keys_down() & (KEY_START | KEY_A | KEY_TOUCH))) break;
+            if (i > 6 && i < 23 && (keys_down() & (KEY_START | KEY_A | KEY_TOUCH))) break;
         }
         lcdSwap();                                     // the picture goes back to the normal panels
         for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
@@ -71,6 +71,9 @@ int main(void)
         draw_text_c(ui_back, font_ui_bin, 128, 112, "LOADING THE BLOCK...", RGB15(18, 20, 26));
         ui_flip(sub);
     }
+
+    /* Title screen, then the opening cutscene of the four districts. The block only loads after them. */
+    north_front_run(sub);
 
     for (;;) { caw_load_slot(caw_active_slot()); world_run(sub, C_JOE); }
 }

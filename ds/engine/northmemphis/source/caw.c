@@ -45,7 +45,7 @@ static const char *ALIGN_N[2] = { "FACE", "HEEL" };
 // option values
 enum { O_SEX, O_HEIGHT, O_BUILD, O_SKIN, O_HAIR, O_HAIRC, O_EYES, O_BEARD, O_ATTIRE, O_TOP, O_PANTS, O_BOOTS, O_ACCENT,
        O_FIN, O_NAME, O_ALIGN, O_THEME, O_N };
-static int opt[O_N] = { 0, 2, 2, 1, 0, 1, 0, 1, 0, 1, 2, 4, 6, 0, 0, 0, 0 };
+static int opt[O_N] = { 0, 2, 2, 6, 0, 0, 1, 0, 0, 4, 1, 5, 6, 0, 0, 0, 0 };
 static const int OPT_MAX[O_N] = { 2, 5, 5, 8, 6, 8, 5, 5, 4, 10, 10, 10, 10, 3, 12, 2, 1 };
 static const char *OPT_LABEL[O_N] = { "BODY", "HEIGHT", "BUILD", "SKIN", "HAIR", "HAIR COLOR", "EYES", "FACIAL HAIR",
                                       "ATTIRE", "TOP", "TRUNKS", "BOOTS", "ACCENT", "FINISHER", "NICKNAME", "SIDE", "THEME" };
@@ -243,7 +243,7 @@ void npc_portrait(int sex, int skin, int hair, int hairc, int eyes, int beard, u
 }
 static void reset_all(void)
 {
-    static const int OD[O_N] = { 0, 2, 2, 1, 0, 1, 0, 1, 0, 1, 2, 4, 6, 0, 0, 0, 0 };
+    static const int OD[O_N] = { 0, 2, 2, 6, 0, 0, 1, 0, 0, 4, 1, 5, 6, 0, 0, 0, 0 };
     memcpy(opt, OD, sizeof opt);
     strcpy(caw_name, "THE ROOKIE");
     memset(&caw_theme, 0, sizeof caw_theme);

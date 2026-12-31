@@ -671,22 +671,24 @@ static void build(const Room *r)
 
 /* ---- the twelve town looks ---------------------------------------------------------------------
  * One table feeds the body and the portrait card, so a person looks the same in the street, in the
- * date scene and in the morning scene. 5, 6 and 7 are the three women of Ponyville (JANICE, HEMAVATI,
+ * date scene and in the morning scene. 5, 6 and 7 are the three women of the block (JANICE, HEMAVATI,
  * MARIAH); 8 to 11 are the older and younger faces the crowd needed once every person could be met. */
 typedef struct { u8 sex, skin, hair, hairc, eyes, beard, top, pants, boots; float h, b; } TownLook;
+/* North Memphis is a majority Black neighborhood: the block's people are Black, with dark skin tones,
+ * natural hair and 90s street clothes. (The old table was the Lakewood wrestling town's mostly white cast.) */
 static const TownLook TL[12] = {
-    { 0, 1, HAIR_SHORT, 2, 1, 0, 3, 2, 4, 0.94f, 0.90f },
-    { 1, 3, HAIR_PONY, 4, 2, 0, 5, 3, 1, 0.97f, 0.93f },
-    { 0, 5, HAIR_BALD, 0, 0, 2, 1, 6, 3, 1.00f, 0.99f },
-    { 1, 2, HAIR_LONG, 1, 3, 0, 7, 8, 2, 1.03f, 1.05f },
-    { 0, 6, HAIR_SHORT, 5, 4, 1, 9, 1, 0, 1.06f, 1.11f },
-    { 1, 1, HAIR_LONG, 4, 3, 0, 6, 8, 4, 0.93f, 0.90f },     /* JANICE */
-    { 1, 8, HAIR_BUN, 1, 2, 0, 4, 9, 1, 0.90f, 0.93f },      /* HEMAVATI: tone 9 is Austin's tone */
-    { 1, 4, HAIR_CURLY, 0, 5, 0, 8, 4, 2, 0.94f, 0.95f },    /* MARIAH */
-    { 1, 4, HAIR_BUN, 3, 1, 0, 2, 5, 3, 0.92f, 0.88f },      /* an older woman */
-    { 0, 2, HAIR_BALD, 2, 0, 3, 3, 1, 0, 0.95f, 1.03f },     /* an older man */
-    { 1, 7, HAIR_PONY, 5, 4, 0, 5, 2, 1, 0.96f, 0.92f },     /* a younger woman */
-    { 0, 8, HAIR_MULLET, 6, 3, 2, 6, 3, 2, 0.98f, 1.00f },   /* a younger man */
+    { 0, 7, HAIR_SHORT, 0, 1, 1, 3, 2, 4, 0.94f, 0.90f },   /* young man, dark tone, green tee */
+    { 1, 6, HAIR_LONG, 0, 1, 0, 0, 2, 5, 0.97f, 0.93f },    /* woman, red top */
+    { 0, 7, HAIR_BALD, 0, 0, 2, 1, 2, 4, 1.00f, 1.00f },    /* older man, blue */
+    { 1, 8, HAIR_CURLY, 0, 1, 0, 6, 4, 5, 1.03f, 1.05f },   /* woman, gold top */
+    { 0, 6, HAIR_SHORT, 0, 4, 1, 3, 1, 4, 1.06f, 1.11f },   /* tall man, green tee */
+    { 1, 7, HAIR_PONY, 0, 1, 0, 5, 1, 5, 0.93f, 0.90f },    /* JANICE */
+    { 1, 8, HAIR_BUN, 0, 1, 0, 2, 4, 5, 0.90f, 0.93f },     /* HEMAVATI */
+    { 1, 6, HAIR_LONG, 1, 1, 0, 8, 4, 4, 0.94f, 0.95f },    /* MARIAH */
+    { 1, 7, HAIR_BUN, 0, 1, 0, 4, 2, 4, 0.92f, 0.88f },     /* an older woman */
+    { 0, 8, HAIR_SHORT, 0, 1, 3, 5, 2, 4, 0.95f, 1.03f },   /* an older man */
+    { 1, 7, HAIR_CURLY, 0, 1, 0, 0, 4, 5, 0.96f, 0.92f },   /* a younger woman */
+    { 0, 6, HAIR_MULLET, 0, 1, 2, 6, 4, 4, 0.98f, 1.00f },  /* a younger man */
 };
 static Look town[12];
 const Look *town_look(int i)

@@ -5,12 +5,22 @@
 // boarded windows, dead streetlights, red light under a studio door. The 1990s tape stories the people
 // tell are real history (Three 6 Mafia's DJs, Tommy Wright III, Children of the Corn, Evil Pimp); the
 // crews, the killings and the curse are original fiction.
+//
+// Street life comes from mid-1990s Memphis reporting: Mr. Z's and car-stereo shops selling dub tapes,
+// K97 / WDIA on the radio, the 1993 county resolution against gangsta rap, the buck jump / gangsta walk
+// at Crystal Palace, the Friday cruise down Frayser Boulevard (Wendy's to McDonald's), the closed
+// Firestone and International Harvester plants, white MPD cars with the blue and gold stripe and 911 on
+// the fender, the Summer Youth jobs drive, Gooch Park and the Hollywood library and clinic, the Thomas
+// Street barbershops and hot-wings stands, the anti-drug marches, and the 1996 plan to tear down the
+// projects. NPC `act`: 0 walks, 1 dancing (buck jump), 2 crouched at the dice crate, 3 leaning.
 // Included by world.c after the Bldg / Exit / NpcDef types.
 #define NDIST 4
+#include "bo_kblk_bin.h"
 #include "fa_sigil_bin.h"
 #include "fa_crypt_bin.h"
 #include "fa_liquor_bin.h"
 #include "fa_tapes_bin.h"
+#include "fa_tapelab_bin.h"
 #include "fa_barber_bin.h"
 #include "fa_bbq_bin.h"
 #include "fa_church_bin.h"
@@ -25,39 +35,37 @@
 
 // ---------------------------------------------------------------- 0: SMOKEY CITY
 // North Memphis, between Jackson and Chelsea, from Manassas to Watkins. Church to the north-west, record shop
-// and the Crypt Studio to the north-east, corner store, boarded house, liquor store and flats on the south side.
+// and the Crypt Studio to the north-east, the always-open TAPE LAB beside the corner store, boarded house,
+// liquor store and flats on the south side.
+// Every building on the block opens: SIGIL RECORDS sells dubs and studio gear, the TAPE LAB and the
+// CRYPT STUDIO are the music rooms, the CORNER STORE buys dubs at the counter and sells hot plates.
 static const Bldg B_HW[] = {
-    { -34, -38, -8, -12, 7.5f, fa_church_bin, 62, 56, 68, 0, "MT ZION CHURCH", K_LOCKED, 0 },
-    { 8, -22, 24, -10, 5.0f, fa_sigil_bin, 44, 38, 50, 0, "SIGIL RECORDS", K_LOCKED, 0 },
+    { 8, -22, 24, -10, 5.0f, fa_sigil_bin, 44, 38, 50, 0, "SIGIL RECORDS", K_SHOP, 1 },
     { 27, -22, 38, -10, 4.5f, fa_crypt_bin, 34, 30, 40, 0, "CRYPT STUDIO", K_STUDIO, 0 },
-    { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 58, 54, 62, 1, "CORNER STORE", K_LOCKED, 0 },
-    { 9, 14, 19, 24, 4.0f, fa_house_bin, 50, 46, 54, 1, "BOARDED HOUSE", K_LOCKED, 0 },
-    { 22, 12, 38, 26, 4.5f, fa_liquor_bin, 56, 44, 52, 1, "LIQUOR", K_LOCKED, 0 },
-    { -38, 28, -22, 38, 7.0f, fa_apts_bin, 54, 52, 62, 1, "SMOKEY CITY APTS", K_LOCKED, 0 },
-    { 9, 27, 22, 37, 4.5f, fa_bbq_bin, 58, 50, 44, 1, "SMOKEHOUSE", K_LOCKED, 0 },
-    { -18, 28, -8, 38, 4.0f, fa_barber_bin, 48, 46, 56, 1, "NORTH CUTS", K_LOCKED, 0 },
+    { -24, 12, -6, 24, 4.5f, fa_quickmart_bin, 58, 54, 62, 1, "CORNER STORE", K_SHOP, 0 },
+    { -38, 12, -26, 26, 4.5f, fa_tapelab_bin, 34, 30, 40, 1, "TAPE LAB", K_STUDIO, 0 },
 };
 static const Exit E_HW[] = {
     { 36, -6, "FRAYSER", "The road east runs to Frayser. A: walk it.", 1, 0, 24 },
     { -36, -6, "HYDE PARK", "The road west drops to Hyde Park and the river. A: walk it.", 3, 0, -24 },
 };
 static const NpcDef N_HW[] = {
-    { 105, -14, -8, "DEACON", { "Evening, child. Jackson and Chelsea used to hum on a Friday night. Now only the church does.", "They turned the streetlights off again. I keep the candles lit.", "You hear the bass from under the record shop? That is not a song. That is a door.", "Walk home before the dogs start. Walk fast." },
+    { 105, -14, -8, "DEACON", { "Evening, child. Jackson and Chelsea used to hum on a Friday night. Now only the church does.", "The Firestone plant gone, the Harvester plant gone. Folks used to walk to work. Now they walk to the bus.", "They cut the lights again. We had a march down Jackson in the spring. People still come out.", "You hear the bass from under the record shop? That is not a song. That is a door." },
         .q = "WHAT DO YOU SEE OUT HERE?", .opt = { "ONLY THE DARK", "THE LIGHT IN THE BASEMENT", "THE DOGS" },
         .reply = { "He nods. \"The dark is patient. That is all it is.\"", "He leans on his stick and says, \"Something down there is still mixing.\"", "He says the dogs only bark at people who have already been chosen. Then he smiles." },
         .fr = { 2, 2, 1 }, .fs = 1, .work = -1, .home = -1, .sched = 0,
         .friend = { "Deacon says he used to press records in this block, before the label burned.", "He gives you a cracked cassette and says it plays something that was never recorded." }, .pers = P_WARM },
-    { 106, 12, -7, "MEL", { "You buying or you just standing by the door all night?", "Juicy J was a DJ up here in North Memphis before he ever rapped. Folks say he grabbed the mic when his friends got locked up.", "DJ Paul was a DJ on the south side. They met back in 1991 and called it the Backyard Posse first.", "They cut scary records because they loved scary movies. Halloween. Friday the 13th. You can hear it." },
+    { 106, 12, -7, "MEL", { "You buying or you just standing by the door all night?", "Mr. Z's on the strip sold more tapes than records. Beepers, alarms, car stereos, dub tapes out the trunk.",         "Before DJ Paul and Juicy J there was DJ Spanish Fly. Paul was a DJ up here too, before he grabbed the mic when his friends got locked up.", "They cut scary records because they loved scary movies. Halloween. Friday the 13th. You can hear it." },
         .q = "WHAT ARE YOU AFTER?", .opt = { "A RECORD", "A TAPE", "A WAY IN" },
         .reply = { "He taps the sagging shutter. \"Shop is closed. Forever, if you ask the landlord.\"", "He grins and says, \"Everybody on this block has a dub. Most of them are only a stereo and a lot of hiss.\"", "He leans in. \"Try the studio door. Bring your own music. He does not take requests.\"" },
         .fr = { 2, 1, 2 }, .fs = 2, .work = -1, .home = -1, .sched = 0,
         .friend = { "Mel says a sealed dub is only a sealed dub. He still sells them as cursed on the side.", "He tells you he sleeps on the roof of the record store to hear the music through the vents." }, .pers = P_SLY },
-    { 107, -11, 10, "LUCY", { "I been in Smokey City forty years. It was a neighbourhood before it was a warning.", "Smokey City runs from Manassas to Watkins, Jackson to Chelsea. Ask anybody older and they will draw it for you.", "The corner store sells milk that expires the day before you buy it.", "My neighbour in the boarded house still moves the curtain every night." },
+    { 107, -11, 10, "LUCY", { "I been in Smokey City forty years. It was a neighbourhood before it was a warning.", "Smokey City runs from Manassas to Watkins, Jackson to Chelsea. Ask anybody older and they will draw it for you.", "The corner store sells milk that expires the day before you buy it.",         "Folks say the county told the radio to quit playing the rap. It only made the tapes sell faster." },
         .q = "YOU NEW AROUND HERE?", .opt = { "I AM PASSING THROUGH", "WHO LIVES IN THAT HOUSE", "WHAT HAPPENED HERE" },
-        .reply = { "She laughs. \"Nobody passes through. They just stay a little longer each night.\"", "She looks at the curtain. The curtain looks back. \"Nobody. Not anymore.\"", "\"Plant closed. Labels left. The ones who stayed started making their own music. Then the night started playing it back.\"" },
+        .reply = { "She laughs. \"Nobody passes through. They just stay a little longer each night.\"", "She looks at the curtain. The curtain looks back. \"Nobody. Not anymore.\"", "\"Plants closed. Labels left. The ones who stayed started making their own music. Then the night started playing it back.\"" },
         .fr = { 2, 2, 2 }, .fs = 3, .fem = 1, .work = -1, .home = -1, .sched = 0,
         .friend = { "Lucy says her late husband's voice is on a tape somewhere in the Crypt. She does not want it back.", "She tells you to knock on her window if the streetlights come on by themselves." }, .pers = P_GRUFF },
-    { 108, 25, 9, "TAPE", { "I sell dub. All sales final. Some sell more than once.", "You want the B-side? So does the B-side.", "Tommy Wright III was fifteen when he cut Memphis Massacre in a single day. Sold dubs out of a backpack. That is the real Memphis tape story.", "You want the truth about any tape? A 4-track, an 808 and a little hiss." },
+    { 108, 25, 9, "TAPE", { "I sell dub. All sales final. Some sell more than once.", "You want the B-side? So does the B-side.", "Tommy Wright III was fifteen when he cut Memphis Massacre in a single day. Sold dubs out of a backpack. That is the real tape story.", "A 4-track, an 808 and a little hiss. Cut it in a bedroom, sell it out the trunk at the car wash." },
         .q = "HOW MUCH?", .opt = { "ONE TAPE", "WHAT IS ON IT", "I HAVE NO MONEY" },
         .reply = { "He says, \"For you? One favour. I will collect.\"", "He says, \"The same thing that is on every tape. You, eventually.\"", "He pushes one into your hand anyway. \"Family price.\"" },
         .fr = { 1, 2, 2 }, .fs = 4, .work = -1, .home = -1, .sched = 0,
@@ -67,29 +75,45 @@ static const NpcDef N_HW[] = {
         .reply = { "He repeats the word neighbour, slowly, like it is a joke he has heard before.", "He nods. \"Good. Nobody goes far around here.\"", "He points at the studio, then at your chest." },
         .fr = { 1, 1, 1 }, .fs = 5, .work = -1, .home = -1, .sched = 0,
         .friend = { "The Watcher says he has seen twelve people walk into the Crypt Studio. He does not say how many walked out.", "He gives you a brass key with no teeth. It is warm." }, .pers = P_DEADPAN },
+    { 100, 5.0, 5.6, "CUTTY", { "Buck jump, then the gangsta walk, then jookin'. I been doing it since Crystal Palace.", "You need the Drag Rap record. That 'Triggaman' beat starts the whole floor.", "The radio won't play local rap? Then I bring my own tape to the set and turn it up.", "Friday they cruise Frayser Boulevard from the Wendy's to the McDonald's. Whole line of cars." },
+        .q = "YOU DANCE?", .opt = { "SHOW ME", "WHO IS ON THE TAPE", "I CANNOT DANCE" },
+        .reply = { "He hops twice on his heels, arms loose, then grins. \"That is the buck jump. Practice.\"", "He says everybody from the block, and nobody the radio will say out loud.", "He laughs. \"Nobody can. That is not the point of it.\"" },
+        .fr = { 2, 1, 1 }, .fs = 16, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Cutty says the club down on Thomas stays open till four and the floor never quits moving.", "He shows you the gangsta walk one step at a time, slow, counting under his breath." }, .pers = P_CHEERFUL },
+    { 101, 10.2, -5.2, "DEE-DEE", { "Five a point. Roll the bones. Losers buy the hot wings.", "The barbershop on Thomas is the real Beale Street. Barbers, hot wings, jukes, all in one block.", "The young ones sell dubs at the car wash. Mr. Z's buys them back and sells them again.", "Somebody shot out a streetlamp Sunday. Police wrote it up and drove off." },
+        .q = "WHAT IS THE GAME?", .opt = { "FIVE A POINT", "NO MONEY", "WHO IS WINNING" },
+        .reply = { "She shakes the dice in her fist. \"Five a point. Six if you talk while the dice is hot.\"", "She shrugs. \"Then watch. Watching is free and you learn the odds.\"", "She tips her head at the crate. \"The crate is winning.\"" },
+        .fr = { 1, 2, 1 }, .fs = 17, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 2,
+        .friend = { "Dee-Dee says the dice come up right when the block is quiet and wrong when the lights buzz.", "She lets you roll once. The dice land boxcars twice and she calls you lucky. She does not smile." }, .pers = P_SLY },
+    { 102, -13.0, 26.4, "TRICE", { "North Cuts has cut heads on this block since before I was born. My chair stays by the window.", "You come in for a fade and you leave with the news. Who got locked up, who got signed, who got shot.",         "The county asked the radio to quit the rap. The barber shop played it louder.", "A man waits in my chair some days. That is all a barber can do for him." },
+        .q = "HOW IS BUSINESS?", .opt = { "GOOD FADES", "WHO IS WAITING", "I NEED A CUT" },
+        .reply = { "He runs a thumb along his clippers. \"Best on Jackson. Ask anybody who still has a head.\"", "He looks at the empty chair and says, \"Ghosts do not tip.\"", "He waves you into the chair, then remembers the shop is shut and laughs." },
+        .fr = { 2, 1, 2 }, .fs = 18, .work = -1, .home = -1, .sched = 0, .act = 3,
+        .friend = { "Trice says he learned on his uncle's clippers and still hears the old man's radio through the wall.", "He gives you a faded business card with a number that does not ring anymore." }, .pers = P_TALKATIVE },
+    { 109, -24.0, -6.6, "PORK CHOP", { "That sedan used to sit by the payphone with the engine running. Stereo worth more than the car.", "Three hundred dollar car, fifteen hundred dollar system. That is how it was.", "The payphone got cut. Too many collect calls to the county jail.", "The police car is white with a blue and gold stripe. 911 on the back fender. You see one, keep walking." },
+        .q = "WHAT HAPPENED TO THE CAR?", .opt = { "IT BURNED", "WHO TOOK IT", "STILL RUNS" },
+        .reply = { "He squints at the husk. \"One night the music cut out and the smoke came up. Nobody called it in.\"", "He shrugs and looks down the road. \"Ask the ones who got the stereo. I hope it plays loud.\"", "He laughs. \"Put gas in it and see. Not my gas.\"" },
+        .fr = { 1, 1, 2 }, .fs = 19, .work = -1, .home = -1, .sched = 0, .act = 3,
+        .friend = { "Pork Chop says he once heard a bass line come out of the wreck for a whole minute after it burned.", "He gives you a key to a door he no longer has." }, .pers = P_GRUFF },
 };
 
 // ---------------------------------------------------------------- 1: FRAYSER
 // A strip of motels, pawn shops, tape rooms and funeral homes along Frayser Boulevard. Neon still flickers.
 static const Bldg B_CA[] = {
-    { -36, -34, -10, -22, 6.0f, fa_motel_bin, 64, 48, 52, 0, "FRAYSER MOTEL", K_LOCKED, 0 },
-    { 10, -34, 34, -20, 5.0f, fa_pawn_bin, 50, 48, 58, 0, "PAWN AND GOLD", K_LOCKED, 0 },
-    { -34, -10, -10, 2, 5.0f, fa_tapes_bin, 44, 40, 50, 0, "TAPE ROOM", K_LOCKED, 0 },
-    { 10, -8, 32, 4, 4.5f, fa_apts2_bin, 54, 50, 58, 0, "FRAYSER FLATS", K_LOCKED, 0 },
-    { -34, 12, -10, 26, 4.5f, fa_laundry_bin, 54, 52, 56, 1, "WASH HOUSE", K_LOCKED, 0 },
-    { 10, 14, 34, 28, 5.0f, fa_house2_bin, 46, 44, 50, 1, "FRAYSER FUNERAL", K_LOCKED, 0 },
+    { -34, -10, -10, 2, 5.0f, fa_tapes_bin, 44, 40, 50, 0, "TAPE ROOM", K_SHOP, 1 },
+    { 10, -8, 32, 4, 4.5f, fa_liquor_bin, 56, 44, 52, 0, "CORNER MARKET", K_SHOP, 0 },
 };
 static const Exit E_CA[] = {
     { -36, -6, "SMOKEY CITY", "West again to Smokey City. A: walk it.", 0, 33, 0 },
     { 0, 36, "AUSTIN PEAY HWY", "The bus south to Raleigh. A: ride it.", 2, 0, 30 },
 };
 static const NpcDef N_CA[] = {
-    { 100, -6, -8, "BIG ROY", { "Motel's full. It has been full since the storm and nobody has checked out.", "Frayser used to be its own town before Memphis swallowed it. It still keeps its own hours.", "I mind the desk. I mind the door. I do not mind the noises upstairs.", "Do not take room 9." },
+    { 100, -6, -8, "BIG ROY", { "Motel's full. It has been full since the storm and nobody has checked out.", "Frayser used to be its own town before Memphis swallowed it. It still keeps its own hours.", "Had a Firestone plant out here. When it went quiet, a lot of paychecks went with it.", "Do not take room 9." },
         .q = "RENT IS CHEAP. WHY?", .opt = { "I WILL TAKE ROOM 9", "WHO STAYS HERE", "WHO IS UPSTAIRS" },
         .reply = { "He slides a key across the desk without looking at your face. \"Checkout is never.\"", "He says workers, strays, people waiting on a bus that does not come.", "He turns the television up. It is not plugged in." },
         .fr = { 2, 2, 1 }, .fs = 6, .work = -1, .home = -1, .sched = 0,
         .friend = { "Big Roy says he has been turning the register over for years and it always totals the same number.", "He tells you the motel was built on top of an old recording studio. You can hear it in the walls." }, .pers = P_TOUGH },
-    { 101, 12, -12, "NEVA", { "I pawn my records one at a time. The man gives me less each week.", "Tommy Wright III put a real mugshot on the cover of Runnin-N-Gunnin in 94. Police had just picked him up with a gun. He made it his album art.", "Street Smart Records. Ten Wanted Men. Lil Ramsey, Princess Loko, Project Pimp. People say those names like family.", "If you see a blue label on a tape, that one is mine." },
+    { 101, 12, -12, "NEVA", { "I pawn my records one at a time. The man gives me less each week.", "Tommy Wright III put a real mugshot on the cover of Runnin-N-Gunnin in 94. Made it his album art.", "Street Smart Records. Ten Wanted Men. Lil Ramsey, Princess Loko, Project Pimp. People say those names like family.", "If you see a blue label on a tape, that one is mine." },
         .q = "ARE YOU LOOKING FOR SOMETHING?", .opt = { "A BLUE LABEL", "WHAT DOES HE PAWN", "I WILL WATCH FOR IT" },
         .reply = { "She grabs your arm. \"Do not play it. Just bring it to me.\"", "She says everything. Every guitar that cries. Every ring that runs.", "She thanks you and wraps her coat tighter." },
         .fr = { 2, 2, 2 }, .fs = 7, .fem = 1, .work = -1, .home = -1, .sched = 0,
@@ -104,29 +128,35 @@ static const NpcDef N_CA[] = {
         .reply = { "He nods at the closed sign. \"Ask the ones who keep coming back.\"", "He lowers his voice. \"My cousin says the dead sing for the studio. They do not need bodies for that.\"", "He says fair enough and tells you the bus times anyway." },
         .fr = { 2, 1, 2 }, .fs = 9, .work = -1, .home = -1, .sched = 0,
         .friend = { "Mook says the parlour pays him in cash and silence. He values the silence more.", "He admits he has heard the singing. He says it is good. That is what worries him." }, .pers = P_TALKATIVE },
+    { 104, 5.4, 13.0, "RAY", { "Friday night this boulevard is one long line of cars, from the Wendy's to the McDonald's after the Frayser High game.", "We park at the old Grant's lot and talk. Big Daddy's for a burger and a game of pool after.", "K97 and WDIA on the dial. Smooth 101 if your mother is riding.", "Police car is white with a blue and gold stripe, 911 on the back fender. They will pull you over for nothing on this road." },
+        .q = "WHERE DO YOU CRUISE?", .opt = { "FRAYSER BLVD", "GRANT'S LOT", "THE RADIO" },
+        .reply = { "He points down the road. \"Wendy's to McDonald's. Slow. Windows down. Everybody looking.\"", "He laughs. \"Grant's closed years ago. We still call it Grant's.\"", "He taps the dash. \"Up on the dial, where the local tapes never get played.\"" },
+        .fr = { 2, 1, 2 }, .fs = 20, .work = -1, .home = -1, .sched = 0, .act = 3,
+        .friend = { "Ray says somebody always rolls up with a new dub and the whole parking lot goes quiet to hear it.", "He tells you the corner where the cars turn around after the game. He says not to come alone." }, .pers = P_PROUD },
+    { 105, 5.2, -12.0, "LIL BIT", { "Frayser Skateland, Crystal Palace, the drive-in. This was the whole world when I was twelve.", "After the game we ride down the boulevard and play our tape loud enough for the car next to us.", "You want a dub? Kids keep them in backpacks and sell them at the car wash and the schoolyard.", "The school let out early today. Nobody knew why. Everybody went to the parking lot." },
+        .q = "WHAT DO YOU DO FOR FUN?", .opt = { "SKATE", "RIDE OUT", "SELL DUBS" },
+        .reply = { "She rolls her shoulders like she is stepping onto the floor. \"Crystal Palace. Friday night. Come out.\"", "She grins. \"Windows down, tape up. If the car shakes, it is loud enough.\"", "She taps her backpack. \"Five dollars. Do not tell my mother.\"" },
+        .fr = { 2, 2, 1 }, .fs = 21, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 1,
+        .friend = { "Lil Bit says the whole schoolyard hummed one song for a whole week and nobody would say whose it was.", "She lets you hear one verse from her headphones. It sounds like it was recorded in a hallway." }, .pers = P_CHEERFUL },
 };
 
 // ---------------------------------------------------------------- 2: RALEIGH
 // A strip mall parking lot out on Austin Peay Highway, a few blocks from Raleigh Springs. The shops are
 // boarded, the streetlamp buzzes, the lot is almost empty.
 static const Bldg B_OM[] = {
-    { -38, -30, -26, -12, 5.0f, fa_quickmart_bin, 56, 54, 58, 0, "RALEIGH GROCERY", K_LOCKED, 0 },
-    { -26, -30, -16, -12, 4.5f, fa_bbq_bin, 52, 46, 44, 0, "RALEIGH BAR-B-Q", K_LOCKED, 0 },
-    { -16, -32, 6, -12, 6.0f, fa_apts2_bin, 52, 50, 58, 0, "RALEIGH HOMES", K_LOCKED, 0 },
-    { 6, -30, 18, -12, 5.0f, fa_tapes_bin, 42, 38, 48, 0, "RALEIGH TAPES", K_LOCKED, 0 },
-    { 18, -30, 28, -12, 4.5f, fa_liquor_bin, 52, 42, 50, 0, "RALEIGH LIQUOR", K_LOCKED, 0 },
-    { 28, -30, 38, -12, 4.5f, fa_barber_bin, 46, 44, 54, 0, "RALEIGH FADES", K_LOCKED, 0 },
+    { -38, -30, -26, -12, 5.0f, fa_quickmart_bin, 56, 54, 58, 0, "RALEIGH GROCERY", K_SHOP, 0 },
+    { 6, -30, 18, -12, 5.0f, fa_tapes_bin, 42, 38, 48, 0, "RALEIGH TAPES", K_SHOP, 1 },
 };
 static const Exit E_OM[] = {
     { 0, 36, "BUS STOP", "Route 9 back to Frayser. A: ride it.", 1, 0, 28 },
 };
 static const NpcDef N_OM[] = {
-    { 106, -4, -6, "SHORTY", { "Raleigh used to have the best bar-b-q in Tennessee. Now it has me.", "You hear that hum? That is the whole block pretending the lights still work.", "Lil Grimm from Children of the Corn said it plain: it was never Satanism. It was about surviving the streets.", "Austin Peay Highway runs straight out past Raleigh Springs. Everybody young here is trying to get out that way." },
+    { 106, -4, -6, "SHORTY", { "Raleigh used to have the best bar-b-q in Tennessee. Now it has me.", "They put a mall out on Austin Peay and a bus that stops at the gate. Rest of the strip is boarded.", "Lil Grimm from Children of the Corn said it plain: it was never Satanism. It was about surviving the streets.",         "The label split, both sides kept the same 808, and everybody young here is still trying to get out that way." },
         .q = "WHAT DO YOU DO ALL DAY?", .opt = { "LISTEN TO THE BLOCK", "CHECK THE OLD SHOP", "LOOK FOR A WAY OUT" },
         .reply = { "He grins. \"That is all there is to do. That is all there has ever been to do.\"", "He shakes his head. \"Boarded since the storm. But I hear a drum machine in there most nights.\"", "He points to the bus stop. \"It comes at six. It has never come yet. I wait anyway.\"" },
         .fr = { 2, 2, 1 }, .fs = 10, .work = -1, .home = -1, .sched = 0,
         .friend = { "Shorty says Raleigh has a heartbeat. He says it matches whatever song is playing under the record shop.", "He gives you a drumstick snapped in half. He says it still counts beats." }, .pers = P_CHEERFUL },
-    { 107, 12, 10, "GRACE", { "I sit on this bench every night. I like to count the lit windows.", "There is one. It is mine.", "Children of the Corn were kids from around here. They pressed their own tapes because nobody else would.", "If you go down there, bring me back anything of his." },
+    { 107, 12, 10, "GRACE", { "I sit on this bench every night. I like to count the lit windows.", "There is one. It is mine.", "Children of the Corn were kids from around here. My son was one of them. They pressed their own tapes because nobody else would.", "If you go down there, bring me back anything of his. A tape. His voice." },
         .q = "WHAT SHOULD I BRING BACK?", .opt = { "HIS TAPE", "HIS NAME", "HIS SONG" },
         .reply = { "She nods. \"If it plays his voice, that is enough. I do not need the rest.\"", "She writes his name on a scrap of paper and folds it into your palm.", "She laughs, soft and sad. \"You will not have to bring it. It will follow you home.\"" },
         .fr = { 2, 2, 2 }, .fs = 11, .fem = 1, .work = -1, .home = -1, .sched = 0,
@@ -136,16 +166,19 @@ static const NpcDef N_OM[] = {
         .reply = { "She lets out a breath she has been holding all night.", "She looks back at the shop. The shop does not look back. That helps a little.", "She says the stories are why nobody in Raleigh cuts their hair after dark." },
         .fr = { 1, 2, 2 }, .fs = 12, .fem = 1, .work = -1, .home = -1, .sched = 0,
         .friend = { "Dee says the razor in the barber shop is the only thing in Raleigh that has never been used.", "She tells you where the back door of the barber shop is. She says it is boarded. Then she says it is not." }, .pers = P_SHARP },
+    { 107, 2.4, 31.0, "MISS EDDIE", { "I wait for the 9. It comes when it wants. I have been waiting since six.", "Down at the Crystal Palace they have the all-night skate. The whole town comes out on a Friday.", "The school does a Summer Youth thing now. Sign up at the center, get a job for the summer, keep out the way.", "Raleigh Springs Mall? My daughter bought her school clothes out there. Now she rides the bus the other way." },
+        .q = "WHAT ARE YOU WAITING FOR?", .opt = { "THE 9", "SOMEONE", "NOTHING" },
+        .reply = { "She pats the bench beside her. \"Sit. It is late. It is always late.\"", "She smiles at the road. \"My grandson. He said he would come by after the game. He is always after the game.\"", "She nods. \"Most days, that is the honest answer.\"" },
+        .fr = { 2, 2, 1 }, .fs = 22, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 3,
+        .friend = { "Miss Eddie says the 9 used to drop her right at the mall door. Now the stop is on the grass.", "She gives you a peppermint from her purse and tells you to sit up straight." }, .pers = P_WARM },
 };
 
 // ---------------------------------------------------------------- 3: HYDE PARK
 // The dead end at the bend of the Wolf River, south of Chelsea Avenue, where Cypress Creek comes through.
 // Fog, a dark river, one streetlight.
 static const Bldg B_WR[] = {
-    { -36, -34, -10, -20, 5.0f, fa_house_bin, 44, 42, 50, 0, "HYDE PARK HOUSE", K_LOCKED, 0 },
-    { 10, -34, 34, -22, 4.5f, fa_house2_bin, 46, 44, 50, 0, "THE LAST HOUSE", K_LOCKED, 0 },
-    { -34, 14, -12, 30, 5.0f, fa_apts_bin, 50, 48, 56, 1, "HYDE PARK APTS", K_LOCKED, 0 },
-    { 12, 16, 36, 30, 4.5f, fa_church_bin, 52, 48, 56, 1, "HYDE PARK MISSION", K_LOCKED, 0 },
+    { -36, -34, -10, -20, 5.0f, fa_tapes_bin, 44, 42, 50, 0, "HYDE PARK TAPES", K_SHOP, 1 },
+    { 12, 16, 36, 30, 4.5f, fa_liquor_bin, 52, 42, 50, 1, "RIVER MARKET", K_SHOP, 0 },
 };
 static const Exit E_WR[] = {
     { 0, -36, "CHELSEA AVE", "The road north climbs back to Smokey City. A: walk it.", 0, -33, 0 },
@@ -166,6 +199,11 @@ static const NpcDef N_WR[] = {
         .reply = { "He puts it in your hand. It is warm, like it has been in a pocket for years.", "He puts it to his ear. His face changes. He gives it to you without a word.", "He laughs, then grips your shoulder. \"I have thrown it back nine times.\"" },
         .fr = { 2, 1, 1 }, .fs = 15, .work = -1, .home = -1, .sched = 0,
         .friend = { "Old Remy says the river keeps returning the tapes because it does not want them either.", "He tells you the song on the tape is the first one the Crypt Studio ever cut. It was cut by the river." }, .pers = P_DEADPAN },
+    { 108, 14.6, 13.8, "DEACONESS", { "Mission soup line starts at five. Come early. The line is long now.", "Three of mine walked out last night humming. They come back with wet shoes and big smiles.", "Gooch Park used to be the park for us. Hollywood Park too. Library and clinic are still up the street.", "The river is high. When the river is high, the sound from upriver carries." },
+        .q = "WHAT CAN I DO?", .opt = { "SERVE SOUP", "KEEP WATCH", "WALK AWAY" },
+        .reply = { "She ties an apron on you before you can say no. \"Bowls are in the back. Do not ask what is in the pot.\"", "She nods at the dark. \"Stand where the light reaches. Not past it.\"", "She does not judge you. She just turns back to the pot." },
+        .fr = { 2, 2, 0 }, .fs = 23, .fem = 1, .work = -1, .home = -1, .sched = 0, .act = 3,
+        .friend = { "The Deaconess says the mission has fed half this block since the plants closed. The other half does not come.", "She tells you the mission keeps one bed empty for whoever is out walking by the river." }, .pers = P_WARM },
 };
 
 // ---------------------------------------------------------------- the four districts

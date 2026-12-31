@@ -5,10 +5,10 @@ const P = S.starter('boom-bap'), b = S.pack(P);
 t('pack size', b.length === S.SIZE); const r = S.unpack(b); t('unpack ok', r.ok === 0 && r.proj.bpm === 92 && r.proj.name === 'BOOM-BAP'); t('roundtrip identical', Buffer.compare(Buffer.from(S.pack(r.proj)), Buffer.from(b)) === 0);
 const bad = b.slice(); bad[100] ^= 1; t('crc detects flipped byte', S.unpack(bad).ok === 4); t('truncated', S.unpack(b.slice(0, 50)).ok === 1); const bm = b.slice(); bm[0] = 0; t('bad magic', S.unpack(bm).ok === 2);
 const nv = b.slice(); nv[4] = 9; t('newer version refused', S.unpack(nv).ok === 3); t('negative pitch survives', (() => { const q = S.starter('trap'); q.pitch[2] = -5; return S.unpack(S.pack(q)).proj.pitch[2] === -5; })());
-// synth: bit-identical to engine/sigil/source/synth.h (FNV-1a of each rendered sample; regenerate with the host C build when synth.h changes)
-const C = [3326605122, 481781149, 3870653421, 2247826684, 2334177058, 4211005988, 1843299163, 4139580827, 380674355, 2260475656, 676750220, 1300796457];
+// synth: bit-identical to engine/northmemphis/source/synth.h (sounds 0..11 = engine/sigil/source/synth.h, 12 = MS-29 S_RISER; FNV-1a of each rendered sample, see test_phonk_house.c)
+const C = [3326605122, 481781149, 3870653421, 2247826684, 2334177058, 4211005988, 1843299163, 4139580827, 380674355, 2260475656, 676750220, 1300796457, 4260245598];
 S.SOUNDS.forEach((_, i) => t('synth parity ' + S.SOUNDS[i][0], S.fnv(S.render(i)) === C[i]));
-t('12 sounds, 8+ drums', S.SOUNDS.length === 12 && S.SOUNDS.filter(s => !/BASS/.test(s[0])).length >= 8);
+t('8+ drum sounds', S.SOUNDS.filter(s => !/BASS|RISER/.test(s[0])).length >= 8);
 t('sounds are audible', S.SOUNDS.every((_, i) => { let pk = 0; for (const v of S.render(i)) pk = Math.max(pk, Math.abs(v)); return pk > 40; }));
 t('rate octaves', S.rate(0) === 22050 && S.rate(12) === 44100 && S.rate(-12) === 11025);
 for (const k of ['boom-bap', 'trap', 'house']) { const q = S.starter(k); const w = S.renderWav(q, { bars: 2 }); t('render ' + k, w.hits > 20 && w.seconds > 2 && w.wav.length > 1e5 && S.unpack(S.pack(q)).ok === 0); }
@@ -97,6 +97,42 @@ const rv = S.renderWav(W0, { bars: 1, take }), Wv = Object.assign({}, W0, { voca
 t('vocal take mixes into the WAV (1 s at 6 kHz)', rv.vocalSeconds > 0.9 && rv.vocalSeconds < 1.1 && S.fnv(new Uint8Array(rv.wav)) !== H0);
 t('vocal reverse flag changes the mix', S.fnv(new Uint8Array(rv2.wav)) !== S.fnv(new Uint8Array(rv.wav)));
 t('vocal trim cuts the take', S.renderWav(Object.assign({}, W0, { vocal_trim_start: 20, vocal_trim_end: 40 }), { bars: 1, take }).vocalSeconds < 0.45);
+
+// MS-28: recorded death samples as song rows (P.snd[row] = 0x80 | kind, kinds 8..15)
+t('death samples: 8 names, 1 s buffers, audible', S.SAMPLE_NAMES.length === 8 && [...Array(8)].every((_, i) => { const d = S.death(i); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v)); return d.length === 8000 && pk > 30; }));
+t('death samples differ and are deterministic', S.fnv(S.death(1)) !== S.fnv(S.death(3)) && S.fnv(S.death(4)) === S.fnv(S.death(4)));
+const Ws = S.starter('boom-bap'); Ws.snd[0] = 0x80 | (S.SAMPLE_DEATH + 1); Ws.pat[0][0].fill(0); Ws.pat[0][0][0] = 120;
+t('sample row round-trips through .msig', (() => { const u = S.unpack(S.pack(Ws)); return u.ok === 0 && u.proj.snd[0] === 0x89 && S.unpack(S.pack(u.proj)).proj.snd[0] === 0x89; })());
+t('sample row sanitises to a recorded kind and synth rows clamp to the last sound (12 = riser)', S.sanitize(Object.assign({}, Ws, { snd: [0x8f, 0x89, 0x80 | 7, 0x80, 0x85, 99, -3, 0x80 | 15] })).snd.join() === [0x8f, 0x89, 0, 0, 0, 12, 0, 0x8f].join());
+const rws = S.renderWav(Ws, { bars: 1 }), rwk = S.renderWav(Object.assign({}, Ws, { snd: S.starter('boom-bap').snd }), { bars: 1 });
+t('sample row renders in place of the synth row', rws.hits === rwk.hits && S.fnv(new Uint8Array(rws.wav)) !== S.fnv(new Uint8Array(rwk.wav)) && S.fnv(new Uint8Array(rws.wav)) !== H0);
+t('sample row labels', S.insShort(0x89) === 'SCREM' && S.insName(0x89) === 'SCREAM' && S.insShort(2) === 'SNR' && S.insName(4) === 'CLOSED HAT');
+t('sample rows ignore row FX sends', (() => { const q = S.starter('boom-bap'); q.snd[0] = 0x88; q.pat[0][0].fill(0); q.pat[0][0][0] = 120; q.row_fx_send[0] = 0x8F; const a = S.renderWav(q, { bars: 1 }); q.row_fx_send[0] = 0; const c = S.renderWav(q, { bars: 1 }); return a.voices === c.voices; })());
+
+// ---- MS-29: Phonk Producer Toolkit pass (PHONK RISER, Phonk House 132 template, hooks, 808 grooves, vinyl bed, master chain)
+t('13 sounds: 12 drums/bass + PHONK RISER', S.SOUNDS.length === 13 && S.SOUNDS[12][1] === 'RISER' && S.LEN[12] === 19845);
+t('riser swells and matches the C synth (FNV 4260245598)', (() => { const r = S.render(12); let pk = 0; for (const v of r) pk = Math.max(pk, Math.abs(v)); const q = k => { let s = 0; for (let i = Math.floor(k * r.length / 4); i < Math.floor((k + 1) * r.length / 4); i++) s += r[i] * r[i]; return s; }; return pk > 60 && q(3) > q(0) * 8; })());
+const PH = S.starter('phonk-house');
+t('phonk-house: 132 BPM F minor template, WARM tape, 8-part chain', PH.bpm === 132 && PH.name === 'PHONK HOUSE 132' && PH.bassnote === 29 && PH.tape === 1 && PH.songmode === 1 && PH.chainlen === 8 && PH.chain.slice(0, 8).join() === '0,0,1,2,2,3,2,4' && PH.snd.join() === '0,3,2,4,5,6,12,10');
+t('phonk-house: packed bytes match the C template (phk_build)', S.fnv(S.pack(PH)) === 2350219129 && S.unpack(S.pack(PH)).ok === 0 && S.unpack(S.pack(PH)).proj.snd[6] === 12);
+const kicks4 = p => [0, 4, 8, 12].every(s => PH.pat[p][0][s] === (s ? 112 : 127)) && [4, 12].every(s => PH.pat[p][1][s] === 112);
+t('phonk-house drums: kick 4-on-the-floor and clap on 2 and 4', [0, 1, 2, 3].every(kicks4) && PH.pat[4][1][4] === 90 && PH.pat[4][0][4] === 108);
+t('phonk-house hats: 1/8 closed hats and open hat at step 14', [0, 1, 2, 3].every(p => [0, 2, 4, 6, 8, 10, 12].every(s => PH.pat[p][3][s]) && PH.pat[p][4][14] === 88));
+t('phonk-house bass: F F F C in B/C/E and F G Ab F in D', [[1, [0, 0, 0, 7]], [2, [0, 0, 0, 7]], [3, [0, 2, 3, 0]], [4, [0, 0, 0, 7]]].every(([p, n]) => [0, 4, 8, 12].every((s, k) => PH.pat[p][7][s] && PH.note[p][s] === n[k])));
+t('phonk-house riser at step 8 of Bass, Variation and Outro only', PH.pat[1][6][8] === 96 && PH.pat[3][6][8] === 96 && PH.pat[4][6][8] === 92 && !PH.pat[0][6][8] && !PH.pat[2][6][8]);
+t('phonk-house cowbell hooks on the melody layer, C phrygian set', PH.mel[2].slice(0, 16).join() === S.HOOKS[0].note.join() && PH.mel[3].slice(0, 16).join() === S.HOOKS[1].note.join() && PH.mel[4].slice(0, 16).join() === S.HOOKS[2].note.join() && S.HOOKS.every(h => h.note.filter(n => n !== 255).every(n => S.scaleOk(n, 2))) && PH.mel[2][16] === 255 && S.summary(PH).mel === 24 && S.summary(PH).seconds === 14.5);
+t('toolkit hook and groove helpers write a pattern', (() => { const q = S.starter('phonk-house'); S.applyHook(q, 0, 1); S.applyBassGroove(q, 0, 1); return q.mel[0][6] === 24 && q.mel[0][16] === 255 && q.note[0][4] === 2 && q.pat[0][7][4] === 108 && q.pat[0][7][2] === 0; })());
+t('toolkit hook and groove names are the pack note lists; hook 3 has 16th pickups at steps 5 and 15', S.HOOKS.map(h => h.name).join() === 'F F G Ab,F G Ab C,F Ab G F' && S.GROOVES.map(g => g.name).join() === 'F F F C,F G Ab F' && S.HOOKS[2].note[5] === 19 && S.HOOKS[2].note[15] === 17);
+t('toolkit helpers clamp bad pattern and index to 0 like C', (() => { const q = S.starter('phonk-house'); S.applyHook(q, 0, 1); S.applyBassGroove(q, 0, 1); S.applyHook(q, -1, 5); S.applyBassGroove(q, 9, 9); return q.mel[0].slice(0, 16).join() === S.HOOKS[0].note.join() && q.note[0][12] === 7 && q.pat[0][7][12] === 112; })());
+t('toolkit sections match the chain', S.PHONK_SECTIONS.join() === 'INTRO,DRUMS,BASS,COWBELL LEAD,DROP,VARIATION,DROP,OUTRO' && PHK_SECTIONS_OK());
+function PHK_SECTIONS_OK() { return PH.chain.slice(0, 8).map(p => ['A', 'B', 'C', 'D', 'E'][p]).join('') === 'AABCCDCE'; }
+const wph = S.renderWav(PH, {}), wphv = S.renderWav(PH, { vinyl: true });
+t('phonk-house WAV: 8 bars, riser, bass and melody in the mix', wph.seconds > 15 && wph.seconds < 16.5 && wph.hits > 100 && wph.voices > wph.hits && wphv.hits === wph.hits);
+t('vinyl bed: 4096-sample deterministic mirror of the C loop (FNV 9004732)', S.vinyl().length === 4096 && S.fnv(S.vinyl()) === 9004732 && S.vinyl().every(v => Math.abs(v) < 128));
+t('vinyl option changes the WAV at the same hit count, deterministic', S.fnv(new Uint8Array(wphv.wav)) !== S.fnv(new Uint8Array(wph.wav)) && S.fnv(new Uint8Array(S.renderWav(PH, { vinyl: true }).wav)) === S.fnv(new Uint8Array(wphv.wav)));
+t('riser row renders through the tape bank (row 6 = PHONK RISER)', (() => { const q = S.starter('phonk-house'); q.pat[0][6][8] = 100; const a = S.renderWav(q, {}); q.snd[6] = 4; const c = S.renderWav(q, {}); return S.fnv(new Uint8Array(a.wav)) !== S.fnv(new Uint8Array(c.wav)); })());
+const sigSrc = fs.readFileSync(__dirname + '/../editor/editor_sigil.js', 'utf8');
+t('editor offers the Phonk House 132 starter, hooks, grooves and vinyl toggle', sigSrc.includes("'phonk-house'") && sigSrc.includes('Phonk House 132') && sigSrc.includes('NRSigil.HOOKS') && sigSrc.includes('NRSigil.GROOVES') && sigSrc.includes('VINYL') && sigSrc.includes('vinyl: sigilVinyl') && sigSrc.includes('sigilResetLive'));
 
 const blk = S.buildDS(P).block; t('block header', Buffer.from(blk.slice(0, 8)).toString() === 'NRGDATA1' && Buffer.from(blk.slice(20, 24)).toString() === 'SGPJ');
 const rom = fs.readFileSync(__dirname + '/../engine/sigil/nr_sigil.nds'), out = Kit.patchROM(new Uint8Array(rom), blk); t('patchROM accepts the block', out.rom.length === rom.length && !!Buffer.from(out.rom).includes(Buffer.from(b.slice(0, 40))));

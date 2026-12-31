@@ -1,92 +1,51 @@
-// Memphis Sigil: North Memphis - street campaign layer.
-//   GTA-style slice on the 3D open world, set in real North Memphis: Smokey City, Frayser, Raleigh and
-//   Hyde Park. Four original street gangs hold the four districts, guns with ammo and auto-aim, six occult
-//   talismans / rings / jewelry with equip effects, and the eight sigil tapes as collectible lore artifacts.
-//   The urban legend (a 2017 4chan /x/ thread: eight 1990s Memphis rap tapes trap murder victims' souls) is
-//   told as a legend and debunked in the satchel's LORE page: cheap 4-tracks, worn cassettes, a TR-808 and
-//   horror movie samples. The real 1990s history the story leans on (Juicy J and DJ Paul, Crunchy Black,
-//   Tommy Wright III, Children of the Corn, Evil Pimp) is told factually, never as an accusation.
-//   Real tape releases are used as artifact names only; the gangs, deaths and cult are original fiction.
+// Memphis Sigil: North Memphis - the sigil recipe street layer (MS-20 / MS-21).
+// Kill or take a producer down -> hold R on the fresh body to record a sample -> carry it to the TAPE LAB
+// PRESS desk -> sell the dubs on a corner -> the district FEAR rises and the price doubles at FEAR 3.
+// The eight producers guard the eight masters; record a producer's last verse to take his master.
+// No story cards, no satchel, no relics, no tape pickups, no talk menus (docs/plan/NORTH_MEMPHIS_REPLAN.md).
 #include "icw.h"
 #include "street.h"
+#include "econ.h"
+#include "masters.h"
+#include "death_sfx.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 
-#define N_TAPES 8
-#define N_RELICS 6
 #define N_WEAP 3
 #define N_DIST 4
 #define N_ENEMY 4
-#define N_PICK 20
+#define N_BLOOD 14
+#define REC_FRESH 1200          /* frames a body is fresh: 20 s at 60 fps (the world loop runs once per vblank) */
+#define REC_FRESH_MIC 1800      /* with the studio MIC: 30 s */
+#define REC_FRAMES 72           /* hold R for 1.2 s */
+#define FEAR_IDLE 3600          /* 60 s with no cursed sale and no fresh body: FEAR falls one step */
+#define HEAT_IDLE 3600          /* 60 s: one HEAT star off */
 
-/* ---- state (kept global so emulator probes can read it by ELF symbol) */
+/* ---- state (globals so the emulator probe can read them by ELF symbol) */
 int st_hp = 100, st_maxhp = 100;
 int st_ammo[N_WEAP] = { 24, 0, 0 };
 int st_have_mask = 1;          // bit 0 pistol (always), bit 1 shotgun, bit 2 SMG
 int st_weapon = 0;
-int st_tape_mask = 0, st_relic_mask = 0, st_equip = -1;
-int st_kills = 0, st_heat = 0, st_heat_cd = 1500;
-int st_shots = 0, st_hits = 0;
-int st_satchel = 0, st_tab = 0, st_sel = 0;
+int st_kills = 0, st_shots = 0, st_hits = 0, st_busted = 0;
 int st_district = 0;
-int st_wasted = 0;
-/* scripted story mission state (see ChapterDef below) */
-enum { MS_SCENE, MS_KILL, MS_RELIC, MS_TAPES, MS_DONE };
-enum { STY_NONE, STY_PROLOGUE, STY_CHAPTER, STY_CLEAR, STY_ENDING };
-int ms_chapter = 0, ms_step = 0, ms_gang_kills = 0, ms_complete = 0;
-int ms_scene = STY_NONE, ms_page = 0, ms_scene_ch = 0;   /* the story card that is up (globals so a test can read them) */
-static int ms_started = 0, ms_msg_hold = 0;
 float st_px = 0, st_pz = 0, st_pyaw = 180;
-static int st_has_save = 0;          /* a save was loaded: the world resumes at st_px/st_pz in st_district */
-static u32 st_taken_load;            /* pickup taken bits from the save, applied when the pickup tables exist */
-static u8 st_gang_hp[N_ENEMY], st_gang_alive[N_ENEMY], st_gang_x[N_ENEMY], st_gang_z[N_ENEMY];   /* saved crew, waiting for street_restore_gang */
-static u16 st_gang_dead[N_ENEMY];
-static int st_gang_ok = 0, st_gang_dist = 0;
+int st_rec_prog = 0, st_rec_need = REC_FRAMES, st_near_body = -1, st_rec_on = 0;
+int st_near_buyer = -1;
+int st_style = 0;               /* player look 0..2 (world.c player_look) */
+float st_buy_x[N_DIST][2] = { { -5.5f, 5.5f }, { -8.0f, 8.0f }, { -8.0f, 4.0f }, { -8.0f, 4.0f } };
+float st_buy_z[N_DIST][2] = { { 5.5f, -5.5f }, { 8.0f, 8.0f }, { 4.0f, 4.0f }, { 4.0f, 4.0f } };
+
+static int card_kind = 0, card_t = 0;   /* WASTED / BUSTED banner: 1 wasted, 2 busted */
+static float blood_x[N_BLOOD], blood_z[N_BLOOD];
+static int blood_n;
+static int st_has_save = 0;
+static int st_heat_cd = HEAT_IDLE, st_fear_cd[N_DIST] = { FEAR_IDLE, FEAR_IDLE, FEAR_IDLE, FEAR_IDLE };
+static int shoot_cd;
 int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
-static int shoot_cd, regen_t, regen_acc;
-
-typedef struct { const char *name, *shortn, *legend, *truth, *where; } TapeDef;
-static const TapeDef TAPES[N_TAPES] = {
-    { "MANIAC - WORLD OF A PSYCHO 94", "WORLD OF A PSYCHO",
-      "LEGEND: A SCREAM REPEATS ON THE LAST TRACK, ONE NOBODY RECORDED.",
-      "TRUTH: A CHEAP 4-TRACK PUSHED INTO THE RED. NOTHING ELSE.", "SMOKEY CITY" },
-    { "LIL RAMSEY - GOIN UNDACOVA 94", "GOIN UNDACOVA",
-      "LEGEND: RUN IT BACKWARDS AND IT SPEAKS A NAME THAT VANISHED.",
-      "TRUTH: TAPE WOBBLE AND A STORY THAT GREW EVERY TIME IT WAS DUBBED.", "SMOKEY CITY" },
-    { "PSYCHO - THE RETURN OF PSYCHO 95", "THE RETURN OF PSYCHO",
-      "LEGEND: THE HORROR SAMPLE LOOPS AND THE ROOM TURNS COLD.",
-      "TRUTH: A BORROWED VHS AND A FOUR-TRACK BOUNCE AT 3 A.M.", "FRAYSER" },
-    { "TEN WANTED MEN - WANTED D.O.A. 95", "WANTED DEAD OR ALIVE",
-      "LEGEND: TEN VOICES ON ONE TAPE. ONE OF THEM WAS ALREADY DEAD.",
-      "TRUTH: TEN RAPPERS, ONE MICROPHONE AND TOO MUCH REVERB.", "FRAYSER" },
-    { "CHILDREN OF CORN - THE SINGLE 95", "THE SINGLE",
-      "LEGEND: THE TAPE NEVER LEFT THE BLOCK. NOBODY WILL SAY WHO HAS IT.",
-      "TRUTH: KIDS MAKING SCARY MUSIC BECAUSE THE STREETS WERE SCARIER.", "RALEIGH" },
-    { "H.O.H. - LIVIN IN A CASKET 95", "LIVIN IN A CASKET",
-      "LEGEND: FOUND IN AN OPEN CASKET, STILL PLAYING TO AN EMPTY ROOM.",
-      "TRUTH: A TINY PRESSING, A LOT OF IMAGINATION, AND A 2017 /X/ THREAD.", "RALEIGH" },
-    { "MR TINIMAINE - 19 TINI 5 95", "19 TINI 5",
-      "LEGEND: IT PLAYS A SONG NOBODY CUT, IN A ROOM NOBODY IS IN.",
-      "TRUTH: A TR-808, A CRACKED SAMPLER AND ONE LONG NIGHT.", "HYDE PARK" },
-    { "N.O.D. - NIGGAZ OF DESTRUCTION 96", "NIGGAZ OF DESTRUCTION",
-      "LEGEND: THE HEAVIEST OF THE EIGHT. IT STOPS WHEN SOMEONE WILL DIE.",
-      "TRUTH: LOW END PUSHED UNTIL THE CASSETTE SATURATED. THAT IS ALL.", "HYDE PARK" },
-};
-
-typedef struct { const char *name, *kind, *effect, *desc, *where; } RelicDef;
-static const RelicDef RELICS[N_RELICS] = {
-    { "CASKET NAIL", "TALISMAN", "+50% GUN DAMAGE", "PRISED FROM THE LID OF A CHILD'S COFFIN.", "SMOKEY CITY" },
-    { "OBSIDIAN SIGNET", "RING", "+25 MAX HEALTH", "BLACK STONE SET IN A DEAD MAN'S GOLD.", "FRAYSER" },
-    { "808 COWBELL CHARM", "TALISMAN", "FIRE 35% FASTER", "A COWBELL THAT RINGS WITHOUT A HAND.", "RALEIGH" },
-    { "WOLF RIVER TOOTH", "TALISMAN", "FAST HEALTH REGEN", "ONE TOOTH FROM SOMETHING IN THE RIVER.", "HYDE PARK" },
-    { "RED-LIGHT BAND", "RING", "+50% CASH FROM KILLS", "IT GLOWS UNDER THE CRYPT STUDIO'S RED LIGHT.", "FRAYSER" },
-    { "GOLD GRILL CHAIN", "JEWELRY", "-35% DAMAGE TAKEN", "A PAWN-SHOP CHAIN THAT DRINKS BULLETS.", "HYDE PARK" },
-};
 
 typedef struct { const char *name; int dmg, rate, range, ammo_max; } WeaponDef;
 static const WeaponDef WPN[N_WEAP] = {
@@ -95,221 +54,197 @@ static const WeaponDef WPN[N_WEAP] = {
     { "SMG", 11, 5, 11, 180 },
 };
 static const char *const WSHORT[N_WEAP] = { "PST", "SHOT", "SMG" };
+static const char *const DIST_NAME[N_DIST] = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
+static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 6 }, { 0, 6 }, { 0, 4 } };
 
-static const char *const GANGS[N_DIST] = { "SMOKE CITY CREW", "FRAYSER HOUNDS", "RALEIGH SYNDICATE", "HYDE PARK KINGS" };
-
+/* enemies: [leader A, guard A, leader B, guard B] in each district. Struct offsets are read by the probe:
+ * 0 x, 4 z, 8 hx, 12 hz, 16 yaw, 20 walk, 24 speed, 28 hp, 32 maxhp, 36 cd, 40 dead_t, 44 alive, 45 leader. */
 typedef struct { float x, z, hx, hz, yaw, walk, speed; int hp, maxhp, cd, dead_t; u8 alive, leader; } Gang;
-static Gang en[N_DIST][N_ENEMY];
-static const float ESPAWN[N_DIST][N_ENEMY][2] = {
-    { { 8, 2 }, { -12, 2 }, { -0.5f, 28 }, { 28, 4 } },
-    { { -2, -24 }, { 4, 10 }, { 28, 8 }, { -6, 0 } },
-    { { -10, 4 }, { 12, 4 }, { 28, 6 }, { -24, 10 } },
-    { { -4, -6 }, { 8, 6 }, { 24, 10 }, { -6, 18 } },
-};
-static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 30 }, { 0, 0 }, { 0, 0 } };   // where you wake up after WASTED (Crump: in the lot, off the bus stop, whose prompt would pin you)
-static Look glook[N_DIST];
+Gang en[N_DIST][N_ENEMY];
+u8 gang_state[N_DIST][N_ENEMY];    /* ST_GUARD..ST_COWER */
+u8 gang_die[N_DIST][N_ENEMY];      /* death sound id = the crew's master 0..7 (DSFX order) */
+u8 gang_wep[N_DIST][N_ENEMY];      /* crew weapon id, CW_* */
+u8 gang_alert[N_DIST][N_ENEMY];    /* gunfire alert frames (they chase beyond 15 m) / flee timer */
+u8 gang_shot[N_DIST][N_ENEMY];     /* muzzle flash frames */
+int st_crew_shots = 0, last_death_id = -1;   /* probe reads these */
+int st_gun_t = 0; float st_gun_x = 0, st_gun_z = 0;
+static Look glook[N_DIST], blook[N_DIST];
 
-enum { PK_TAPE, PK_RELIC, PK_WEAPON, PK_AMMO };
-typedef struct { u8 kind, arg, taken, id; float x, z; } Pickup;   /* id = PKDEF index, used by the save taken bits */
-typedef struct { u8 district; const char *label; Pickup p[8]; int n; } PickupList;
-static PickupList PK[N_DIST];
-/* the pickup tables are rebuilt in street_init so the taken flags survive a world_run restart */
-static const struct { u8 kind, arg, district; float x, z; } PKDEF[N_PICK] = {
-    { PK_TAPE, 0, 0, -30, 4 },      { PK_TAPE, 1, 0, 0, 4 },
-    { PK_RELIC, 0, 0, -30, -4 },    { PK_WEAPON, 1, 0, 34, 8 },     { PK_AMMO, 0, 0, 4, -6 },
-    { PK_TAPE, 2, 1, -4, -30 },     { PK_TAPE, 3, 1, 36, 8 },
-    { PK_RELIC, 1, 1, -6, 6 },      { PK_RELIC, 4, 1, 24, -12 },   { PK_WEAPON, 2, 1, 4, 34 },  { PK_AMMO, 0, 1, -6, 34 },
-    { PK_TAPE, 4, 2, -30, 6 },      { PK_TAPE, 5, 2, 30, 28 },
-    { PK_RELIC, 2, 2, 0, 20 },      { PK_AMMO, 0, 2, -10, 24 },
-    { PK_TAPE, 6, 3, -6, 34 },      { PK_TAPE, 7, 3, 36, 10 },
-    { PK_RELIC, 3, 3, 0, 12 },      { PK_RELIC, 5, 3, -6, -10 },   { PK_AMMO, 0, 3, 0, 34 },
+/* MS-28 crew weapons: the master's crew carries his gun. dmg = hit damage, rate = frames between shots,
+ * acc = % hit chance near the muzzle, fall = % lost per metre. Leaders add +2 damage and +8 acc. */
+enum { CW_FIST, CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_N };
+typedef struct { const char *name; int dmg, rate, acc, fall; } CrewWpn;
+static const CrewWpn CWPN[CW_N] = {
+    { "FIST", 0, 0, 0, 0 },
+    { "PISTOL", 5, 66, 42, 3 },
+    { "SMG", 3, 22, 32, 3 },
+    { "SHOTGUN", 9, 100, 60, 5 },
 };
+static const float CWR[CW_N] = { 1.8f, 10.0f, 8.5f, 5.5f };
+static const u8 MWEP[8] = { CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_PISTOL, CW_SMG, CW_SHOTGUN, CW_PISTOL, CW_SHOTGUN };
+
 static int inited;
 static u32 srng = 0x901901u;
 static int srnd(int n) { srng = srng * 1664525u + 1013904223u; return (int)((srng >> 16) % (u32)n); }
-
-static void st_wrap(u16 *fb, int x, int *y, int w, const char *s, u16 col, int lh, int ymax)
-{
-    char line[64], word[24];
-    int ll = 0, wl = 0, cx = 0;
-    for (int i = 0;; i++) {
-        char ch = s[i];
-        if (ch == ' ' || ch == 0) {
-            word[wl] = 0;
-            int ww = text_width(font_ui_bin, word) + 4;
-            if (cx + ww > w && ll) {
-                line[ll] = 0;
-                if (*y <= ymax) draw_text(fb, font_ui_bin, x, *y, line, col);
-                *y += lh; ll = 0; cx = 0;
-            }
-            for (int k = 0; k < wl; k++) line[ll++] = word[k];
-            line[ll++] = ' '; cx += ww; wl = 0;
-            if (ch == 0) break;
-        } else if (wl < 23) word[wl++] = ch;
-    }
-    line[ll] = 0;
-    if (*y <= ymax) draw_text(fb, font_ui_bin, x, *y, line, col);
-    *y += lh;
-}
-
-int street_satchel_open(void) { return st_satchel; }
+static int master_of(int d, int i) { return (i == 0) ? 2 * d : (i == 2) ? 2 * d + 1 : -1; }
+static int body_fresh(const Gang *g) { return !g->alive && g->dead_t < (econ_has(EC_GEAR_MIC) ? REC_FRESH_MIC : REC_FRESH); }
 
 static void spawn_district(int d)
 {
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
-        g->hx = ESPAWN[d][i][0]; g->hz = ESPAWN[d][i][1];
-        g->x = g->hx; g->z = g->hz;
-        g->yaw = 180; g->walk = 0; g->speed = 0;
-        g->leader = (u8)(i == N_ENEMY - 1);
-        g->maxhp = g->leader ? 95 : 50;
-        g->hp = g->maxhp;
-        g->cd = 30 + i * 17; g->dead_t = 0; g->alive = 1;
-    }
-}
-
-/* the pickup taken flags of the loaded save (st_taken_load) go into the pickup tables */
-static void st_apply_taken(void)
-{
-    for (int d = 0; d < N_DIST; d++)
-        for (int i = 0; i < PK[d].n; i++) {
-            Pickup *p = &PK[d].p[i];
-            p->taken = (u8)((st_taken_load >> (p->id & 31)) & 1);
+        g->leader = (u8)(i == 0 || i == 2);
+        int m = master_of(d, i);
+        if (g->leader && m >= 0) { g->hx = MASTERS[m].x; g->hz = MASTERS[m].z; }
+        else {
+            const MasterDef *ld = &MASTERS[2 * d + (i == 3 ? 1 : 0)];
+            g->hx = ld->x + ((i & 1) ? 1.8f : -1.8f); g->hz = ld->z + 1.6f;
         }
+        g->x = g->hx; g->z = g->hz; g->yaw = 180; g->walk = 0; g->speed = 0;
+        g->maxhp = g->leader ? 110 : 55; g->hp = g->maxhp;
+        g->cd = 30 + i * 17; g->dead_t = 0; g->alive = 1;
+        int cm = 2 * d + (i >= 2 ? 1 : 0);
+        gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
+        gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
+    }
 }
 
 void street_init(void)
 {
     if (inited) return;
     inited = 1;
-    memset(PK, 0, sizeof PK);
-    for (int i = 0; i < N_PICK; i++) {
-        int d = PKDEF[i].district;
-        Pickup *p = &PK[d].p[PK[d].n++];
-        p->kind = PKDEF[i].kind; p->arg = PKDEF[i].arg; p->taken = 0; p->x = PKDEF[i].x; p->z = PKDEF[i].z; p->id = (u8)i;
-    }
-    for (int d = 0; d < N_DIST; d++) PK[d].district = (u8)d;
-    st_apply_taken();
-    /* four gang looks: original crews with their own colours, all built on the town body builder */
-    npc_look(&glook[0], 0, 3, HAIR_SHORT, 0, 1, 2, 4, 4, 4, 1.00f, 1.02f);   // Smoke City Crew: black on black
-    npc_look(&glook[1], 0, 5, HAIR_MULLET, 1, 0, 1, 0, 4, 5, 1.01f, 1.04f);  // Frayser Hounds: red top
-    npc_look(&glook[2], 0, 4, HAIR_SHORT, 2, 2, 0, 3, 2, 4, 0.99f, 1.00f);   // Raleigh Syndicate: green
-    npc_look(&glook[3], 0, 6, HAIR_BALD, 0, 3, 3, 6, 4, 0, 1.02f, 1.06f);     // Hyde Park Kings: gold
-    shoot_cd = 0; regen_t = 0; regen_acc = 0;
+    npc_look(&glook[0], 0, 5, HAIR_SHORT, 0, 1, 0, 3, 3, 4, 1.00f, 1.02f);    /* black on black */
+    npc_look(&glook[1], 0, 6, HAIR_MULLET, 0, 1, 1, 0, 4, 5, 1.01f, 1.04f);   /* red top */
+    npc_look(&glook[2], 0, 8, HAIR_SHORT, 0, 1, 0, 3, 2, 4, 0.99f, 1.00f);    /* green */
+    npc_look(&glook[3], 0, 7, HAIR_BALD, 0, 1, 3, 6, 4, 0, 1.02f, 1.06f);     /* gold */
+    npc_look(&blook[0], 0, 6, HAIR_SHORT, 0, 1, 1, 4, 3, 4, 1.00f, 1.04f);
+    npc_look(&blook[1], 0, 7, HAIR_CURLY, 0, 1, 2, 2, 5, 4, 0.98f, 1.0f);
+    npc_look(&blook[2], 0, 5, HAIR_BALD, 0, 1, 3, 5, 2, 4, 1.02f, 1.05f);
+    npc_look(&blook[3], 0, 8, HAIR_LONG, 0, 1, 0, 1, 4, 5, 0.99f, 1.02f);
+    shoot_cd = 0;
 }
 
-/* ---- the save block (44 bytes; caw.c keeps it in SaveData; an old 456-byte save has no block) --------------
- * 0-3 pickup taken bits (PKDEF index), 4-7 player spot in quarter metres (two s16), 8 HP, 9-11 ammo
- * (pistol/shotgun/SMG), 12 guns owned, 13 current gun, 14 tapes, 15 relics, 16 equipped relic + 1 (0 none),
- * 17 story complete, 18-20 chapter, step, chapter kills, 21 prologue done, 22 district, 23 zero.
- * 24-39 the saved district's crew, 4 bytes a member: HP (0..95) | 0x80 alive, dead timer / 8, x and z in
- * half metres (s8); 40 = 1 when these bytes and the car are present; 41-43 car x, z (s8 half metres) and
- * heading / 2 (world_car_save). HP 0 at byte 8 means no street state yet (an old save). */
 static int st_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); return q < -128 ? -128 : q > 127 ? 127 : q; }
+
+/* ---- save block (44 bytes, see street.h and caw.c): 0-3 unused, 4-7 player spot s16 (quarter metres),
+ * 8 HP, 9-11 ammo, 12 guns, 13 gun, 14 masters, 15 gear, 16-19 FEAR[0..3], 20 HEAT, 21 district,
+ * 22 plain dubs, 23 cursed dubs, 24-31 two saved producers (hp|alive, dead_t/8, x, z s8),
+ * 32 sample value, 33 sample kind, 40 = 2 (recipe block present), 41-43 car (world_car_save). */
 void street_save_state(u8 out[STREET_SAVE_BYTES])
 {
     memset(out, 0, STREET_SAVE_BYTES);
-    u32 taken = 0;
-    if (inited)
-        for (int d = 0; d < N_DIST; d++)
-            for (int i = 0; i < PK[d].n; i++)
-                if (PK[d].p[i].taken) taken |= 1u << (PK[d].p[i].id & 31);
     int xx = (int)(st_px * 4.0f + (st_px < 0 ? -0.5f : 0.5f)), zz = (int)(st_pz * 4.0f + (st_pz < 0 ? -0.5f : 0.5f));
     if (xx < -32768) xx = -32768; else if (xx > 32767) xx = 32767;
     if (zz < -32768) zz = -32768; else if (zz > 32767) zz = 32767;
-    out[0] = (u8)taken; out[1] = (u8)(taken >> 8); out[2] = (u8)(taken >> 16); out[3] = (u8)(taken >> 24);
     out[4] = (u8)xx; out[5] = (u8)((u16)xx >> 8); out[6] = (u8)zz; out[7] = (u8)((u16)zz >> 8);
     int hp = st_hp; if (hp < 1) hp = 1; else if (hp > 255) hp = 255;
     out[8] = (u8)hp;
     out[9] = (u8)st_ammo[0]; out[10] = (u8)st_ammo[1]; out[11] = (u8)st_ammo[2];
     out[12] = (u8)st_have_mask; out[13] = (u8)st_weapon;
-    out[14] = (u8)st_tape_mask; out[15] = (u8)st_relic_mask;
-    out[16] = (u8)(st_equip + 1);
-    out[17] = (u8)(ms_complete ? 1 : 0);
-    out[18] = (u8)ms_chapter; out[19] = (u8)ms_step; out[20] = (u8)ms_gang_kills;
-    out[21] = (u8)(ms_started ? 1 : 0); out[22] = (u8)st_district;
+    out[14] = (u8)ec_masters; out[15] = (u8)ec_upgrades;
+    for (int d = 0; d < N_DIST; d++) out[16 + d] = (u8)(ec_fear[d] < 0 ? 0 : ec_fear[d] > 255 ? 255 : ec_fear[d]);
+    out[20] = (u8)ec_heat; out[21] = (u8)st_district;
+    out[22] = (u8)ec_plain; out[23] = (u8)ec_cursed;
+    int gd = st_district; if (gd < 0 || gd >= N_DIST) gd = 0;
     if (inited) {
-        int gd = st_district; if (gd < 0 || gd >= N_DIST) gd = 0;
-        for (int i = 0; i < N_ENEMY; i++) {
-            const Gang *g = &en[gd][i];
-            int ghp = g->hp; if (ghp < 0) ghp = 0; else if (ghp > 95) ghp = 95;
-            out[STREET_GANG_OFF + i * 4 + 0] = (u8)(ghp | (g->alive ? 0x80 : 0));
+        for (int k = 0; k < 2; k++) {
+            const Gang *g = &en[gd][k * 2];
+            int ghp = g->hp; if (ghp < 0) ghp = 0; else if (ghp > 127) ghp = 127;
+            out[STREET_GANG_OFF + k * 4 + 0] = (u8)(ghp | (g->alive ? 0x80 : 0));
             int dt = g->dead_t; if (dt < 0) dt = 0; else if (dt > 1200) dt = 1200;
-            out[STREET_GANG_OFF + i * 4 + 1] = (u8)(dt / 8);
-            out[STREET_GANG_OFF + i * 4 + 2] = (u8)(s8)st_s8(g->x);
-            out[STREET_GANG_OFF + i * 4 + 3] = (u8)(s8)st_s8(g->z);
+            out[STREET_GANG_OFF + k * 4 + 1] = (u8)(dt / 8);
+            out[STREET_GANG_OFF + k * 4 + 2] = (u8)(s8)st_s8(g->x);
+            out[STREET_GANG_OFF + k * 4 + 3] = (u8)(s8)st_s8(g->z);
         }
-        out[STREET_EXT_AT] = 1;                 /* gang and car are in the block; world_car_save writes 41-43 */
     }
+    out[0] = (u8)(ec_recorded & 255); out[1] = (u8)((ec_recorded >> 8) & 255);   /* recorded sound kinds (MS-28) */
+    out[32] = (u8)ec_sample_val; out[33] = (u8)ec_sample_kind;
+    /* 34..39: the sample values of up to 12 cursed dubs, two per byte in nibbles (0 = the default 2) */
+    {
+        int n = ec_cursed; if (n > 12) n = 12;
+        int base = ec_cursed - n;
+        for (int i = 0; i < n; i++) {
+            int v = ec_cstack[base + i]; if (v < 1) v = 1; if (v > 9) v = 9;
+            if ((i & 1) == 0) out[34 + i / 2] = (u8)v;
+            else out[34 + i / 2] = (u8)(out[34 + i / 2] | (v << 4));
+        }
+    }
+    out[STREET_EXT_AT] = 2;
 }
 
 int street_state_present(const u8 in[STREET_SAVE_BYTES]) { return in[8] != 0; }
 
+static int ld_ok = 0, ld_dist = 0;
+static u8 ld_hp[2], ld_alive[2], ld_x[2], ld_z[2];
+static u16 ld_dead[2];
+
 void street_load_state(const u8 in[STREET_SAVE_BYTES])
 {
-    u32 taken = (u32)in[0] | ((u32)in[1] << 8) | ((u32)in[2] << 16) | ((u32)in[3] << 24);
     s16 xx = (s16)((u16)in[4] | ((u16)in[5] << 8)), zz = (s16)((u16)in[6] | ((u16)in[7] << 8));
-    st_have_mask = in[12] | 1;                      /* the pistol is always owned */
+    st_have_mask = in[12] | 1;
     for (int w = 0; w < N_WEAP; w++) {
         st_ammo[w] = in[9 + w];
         if (st_ammo[w] > WPN[w].ammo_max) st_ammo[w] = WPN[w].ammo_max;
         if (!(st_have_mask & (1 << w))) st_ammo[w] = 0;
     }
     st_weapon = in[13]; if (st_weapon >= N_WEAP || !(st_have_mask & (1 << st_weapon))) st_weapon = 0;
-    st_tape_mask = in[14];
-    st_relic_mask = in[15] & 0x3f;
-    st_equip = (int)in[16] - 1;
-    if (st_equip < -1 || st_equip >= N_RELICS || (st_equip >= 0 && !(st_relic_mask & (1 << st_equip)))) st_equip = -1;
-    st_maxhp = (st_equip == 1) ? 125 : 100;
-    st_hp = in[8]; if (st_hp < 1) st_hp = 1; else if (st_hp > st_maxhp) st_hp = st_maxhp;
-    ms_complete = in[17] ? 1 : 0;
-    ms_chapter = in[18]; if (ms_chapter >= N_DIST) ms_chapter = 0;
-    ms_step = in[19]; ms_gang_kills = in[20]; if (ms_gang_kills > 4) ms_gang_kills = 4;
-    if (ms_step > MS_TAPES) {                        /* saved on the frame a chapter cleared */
-        ms_step = MS_SCENE; ms_gang_kills = 0;
-        if (ms_chapter < N_DIST - 1) ms_chapter++;
-    }
-    if (ms_complete) { ms_chapter = N_DIST - 1; ms_step = MS_DONE; ms_gang_kills = 4; }
-    ms_started = in[21] ? 1 : 0;
-    ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0; ms_msg_hold = 0;   /* a card is never left open on load */
-    st_district = in[22]; if (st_district >= N_DIST) st_district = 0;
+    st_maxhp = 100; st_hp = in[8]; if (st_hp < 1) st_hp = 1; else if (st_hp > st_maxhp) st_hp = st_maxhp;
+    st_district = in[21]; if (st_district >= N_DIST) st_district = 0;
     st_px = xx / 4.0f; st_pz = zz / 4.0f; st_pyaw = 180;
-    st_heat = 0; st_heat_cd = 1500; shoot_cd = 0; regen_t = 0; regen_acc = 0;
-    st_satchel = 0; st_tab = 0; st_sel = 0;
-    st_kills = 0; st_wasted = 0; st_shots = 0; st_hits = 0;
-    st_taken_load = taken; st_has_save = 1;
-    st_gang_ok = 0;
-    if (in[STREET_EXT_AT] != 0) {                    /* saved crew of the saved district; applied after the fresh spawn */
-        st_gang_dist = st_district;
-        for (int i = 0; i < N_ENEMY; i++) {
-            u8 b0 = in[STREET_GANG_OFF + i * 4 + 0];
-            st_gang_hp[i] = (u8)(b0 & 0x7f); st_gang_alive[i] = (u8)((b0 & 0x80) ? 1 : 0);
-            st_gang_dead[i] = (u16)in[STREET_GANG_OFF + i * 4 + 1] * 8;
-            st_gang_x[i] = (u8)(s8)in[STREET_GANG_OFF + i * 4 + 2];
-            st_gang_z[i] = (u8)(s8)in[STREET_GANG_OFF + i * 4 + 3];
+    st_rec_prog = 0; st_rec_on = 0; st_near_body = -1; st_near_buyer = -1; shoot_cd = 0;
+    st_kills = 0; st_busted = 0; st_shots = 0; st_hits = 0;
+    st_heat_cd = HEAT_IDLE;
+    for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
+    st_has_save = 1; ld_ok = 0; blood_n = 0;
+    if (in[STREET_EXT_AT] == 2) {                    /* the recipe block: masters, gear, FEAR, stock, sample */
+        econ_new_game();
+        ec_masters = in[14]; ec_upgrades = in[15];
+        for (int d = 0; d < N_DIST; d++) econ_set_fear(d, in[16 + d]);
+        ec_heat = in[20]; if (ec_heat > 5) ec_heat = 5;
+        econ_set_stock(in[22], in[23] > EC_MAX_DUBS ? EC_MAX_DUBS : in[23]);
+        {   /* put the pressed values of the top 12 cursed dubs back (0 = the default 2) */
+            int total = ec_cursed, n = total > 12 ? 12 : total, base = total - n;
+            for (int i = 0; i < n; i++) {
+                int byte = in[34 + i / 2];
+                int v = (i & 1) ? (byte >> 4) : (byte & 15);
+                if (v >= 1 && v <= 9) ec_cstack[base + i] = v;
+            }
         }
-        st_gang_ok = 1;
+        ec_sample_val = in[32]; ec_sample_kind = in[33];
+        if (ec_sample_kind >= EC_SAMPLE_N) ec_sample_kind = EC_SAMPLE_NONE;
+        if (ec_sample_val == 0) ec_sample_kind = EC_SAMPLE_NONE;
+        ec_recorded = in[0] | ((int)in[1] << 8);
+        if (ec_sample_kind > 0 && ec_sample_kind < EC_SAMPLE_N) ec_recorded |= 1 << ec_sample_kind;
+        ld_dist = st_district;
+        for (int k = 0; k < 2; k++) {
+            u8 b0 = in[STREET_GANG_OFF + k * 4 + 0];
+            ld_hp[k] = (u8)(b0 & 0x7f); ld_alive[k] = (u8)((b0 & 0x80) ? 1 : 0);
+            ld_dead[k] = (u16)in[STREET_GANG_OFF + k * 4 + 1] * 8;
+            ld_x[k] = (u8)(s8)in[STREET_GANG_OFF + k * 4 + 2];
+            ld_z[k] = (u8)(s8)in[STREET_GANG_OFF + k * 4 + 3];
+        }
+        ld_ok = 1;
+    } else {                                          /* an old save: keep the spot and the gun, start the recipe fresh */
+        econ_new_game();
     }
-    if (inited) st_apply_taken();
 }
 
 void street_new_game(void)
 {
     st_hp = 100; st_maxhp = 100; st_ammo[0] = 24; st_ammo[1] = st_ammo[2] = 0;
-    st_have_mask = 1; st_weapon = 0; st_tape_mask = 0; st_relic_mask = 0; st_equip = -1;
-    st_kills = 0; st_heat = 0; st_heat_cd = 1500; st_shots = 0; st_hits = 0; st_wasted = 0;
-    st_satchel = 0; st_tab = 0; st_sel = 0; st_district = 0;
-    st_px = 0; st_pz = 0; st_pyaw = 180;
-    ms_chapter = 0; ms_step = MS_SCENE; ms_gang_kills = 0; ms_complete = 0; ms_started = 0; ms_msg_hold = 0;
-    ms_scene = STY_NONE; ms_page = 0; ms_scene_ch = 0;
-    shoot_cd = 0; regen_t = 0; regen_acc = 0;
-    st_has_save = 0; st_taken_load = 0; st_gang_ok = 0;
-    if (inited) {
-        for (int d = 0; d < N_DIST; d++) { for (int i = 0; i < PK[d].n; i++) PK[d].p[i].taken = 0; spawn_district(d); }
-    }
+    st_have_mask = 1; st_weapon = 0;
+    st_kills = 0; st_shots = 0; st_hits = 0; st_busted = 0;
+    st_district = 0; st_px = 0; st_pz = 0; st_pyaw = 180;
+    st_rec_prog = 0; st_rec_on = 0; st_near_body = -1; st_near_buyer = -1;
+    st_has_save = 0; ld_ok = 0; shoot_cd = 0; blood_n = 0;
+    st_gun_t = 0; st_crew_shots = 0; last_death_id = -1;
+    st_heat_cd = HEAT_IDLE;
+    for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
+    econ_new_game();
+    if (inited) for (int d = 0; d < N_DIST; d++) spawn_district(d);
 }
 
-int street_resume_district(void) { return st_has_save && st_district >= 0 && st_district < N_DIST ? st_district : -1; }
+int street_resume_district(void) { return st_has_save ? st_district : -1; }
 
 int street_resume_place(float *px, float *pz, float *pyaw)
 {
@@ -320,104 +255,160 @@ int street_resume_place(float *px, float *pz, float *pyaw)
 
 void street_place(float x, float z) { st_px = x; st_pz = z; }
 
-/* put the saved crew of the saved district back over the fresh spawn (world_run calls this after street_enter_district) */
 void street_restore_gang(void)
 {
-    if (!st_gang_ok) return;
-    st_gang_ok = 0;
-    if (st_gang_dist != st_district || st_district < 0 || st_district >= N_DIST) return;
-    for (int i = 0; i < N_ENEMY; i++) {
-        Gang *g = &en[st_district][i];
-        g->alive = st_gang_alive[i];
-        g->hp = (int)st_gang_hp[i];
-        if (g->alive) { if (g->hp < 1) g->hp = 1; if (g->hp > g->maxhp) g->hp = g->maxhp; }
-        else g->hp = 0;
-        g->dead_t = (int)st_gang_dead[i];
-        g->x = (s8)st_gang_x[i] / 2.0f; g->z = (s8)st_gang_z[i] / 2.0f;
-        g->speed = 0;
+    if (!ld_ok) return;
+    ld_ok = 0;
+    if (ld_dist != st_district || st_district < 0 || st_district >= N_DIST) return;
+    for (int k = 0; k < 2; k++) {
+        Gang *g = &en[st_district][k * 2];
+        g->alive = ld_alive[k]; g->hp = ld_hp[k];
+        if (g->alive) { if (g->hp < 1) g->hp = 1; if (g->hp > g->maxhp) g->hp = g->maxhp; } else g->hp = 0;
+        g->dead_t = ld_dead[k];
+        g->x = (s8)ld_x[k] / 2.0f; g->z = (s8)ld_z[k] / 2.0f; g->speed = 0;
     }
 }
 
-/* read-only summary of a saved street block: chapter (0..3), story complete, tapes found (0..8), district */
+/* read-only summary for the save screen: district (chapter), masters complete, masters held (0..8), district */
 void street_block_info(const u8 in[STREET_SAVE_BYTES], int *chapter, int *done, int *tapes, int *district)
 {
-    int c = 0, d = 0, tp = 0, dn = 0;
+    int d = 0, dn = 0, tp = 0;
     if (in[8] != 0) {
-        c = in[18]; if (c >= N_DIST) c = 0;
-        dn = in[17] ? 1 : 0;
-        for (int i = 0; i < N_TAPES; i++) if (in[14] & (1 << i)) tp++;
-        d = in[22]; if (d >= N_DIST) d = 0;
-        if (dn) c = N_DIST - 1;
+        int m = in[STREET_EXT_AT] == 2 ? in[14] : 0;
+        for (int i = 0; i < 8; i++) if (m & (1 << i)) tp++;
+        dn = (m == 0xff);
+        d = in[STREET_EXT_AT] == 2 ? in[21] : in[22]; if (d >= N_DIST) d = 0;
     }
-    if (chapter) *chapter = c;
+    if (chapter) *chapter = d;
     if (done) *done = dn;
     if (tapes) *tapes = tp;
     if (district) *district = d;
+}
+
+int street_mission_active(void) { return ec_heat >= 1 || st_kills > 0; }
+
+int street_ambush(float px, float pz, int d)
+{
+    if (d < 0 || d >= N_DIST) return 0;
+    static const float OX[3] = { 2.5f, -2.5f, 2.2f }, OZ[3] = { -8.0f, 8.0f, 9.0f };
+    int n = 0;
+    for (int i = 1; i < N_ENEMY && n < 3; i += 2) {            /* the guards roll up */
+        Gang *g = &en[d][i];
+        if (!g->alive) continue;
+        float x = px + OX[n], z = pz + OZ[n];
+        if (x < -34) x = -34; else if (x > 34) x = 34;
+        if (z < -34) z = -34; else if (z > 34) z = 34;
+        g->x = x; g->z = z; g->hx = x; g->hz = z; g->cd = 24 + srnd(24); g->dead_t = 0;
+        n++;
+    }
+    return n;
 }
 
 void street_enter_district(int d)
 {
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d;
+    blood_n = 0; st_near_body = -1; st_near_buyer = -1; st_rec_on = 0; st_rec_prog = 0; st_gun_t = 0;
     spawn_district(d);
-    static const char *const ENTER[N_DIST] = {
-        "SMOKEY CITY: SMOKE CITY CREW TURF.",
-        "FRAYSER: FRAYSER HOUNDS TURF.",
-        "RALEIGH: RALEIGH SYNDICATE TURF.",
-        "HYDE PARK: HYDE PARK KINGS TURF.",
-    };
-    life_say(ENTER[d]);
+    life_say(DIST_NAME[d]);
 }
 
 static void wasted(float *px, float *pz, float *pyaw)
 {
     money -= 50; if (money < 0) money = 0;
-    st_hp = st_maxhp; st_heat = 0; st_heat_cd = 1500;
+    st_hp = st_maxhp; ec_heat = 0; st_heat_cd = HEAT_IDLE;
     spawn_district(st_district);
+    st_rec_on = 0; st_rec_prog = 0; st_near_body = -1;
     *px = SAFE[st_district][0]; *pz = SAFE[st_district][1]; *pyaw = 180;
-    st_wasted++;
-    st_px = *px; st_pz = *pz; st_pyaw = 180;      /* the save keeps the spot you wake up at, not where you fell */
-    life_say("WASTED. THE BLOCK TAKES $50.");
+    st_px = *px; st_pz = *pz; st_pyaw = 180;
+    card_kind = 1; card_t = 45;                     /* WASTED banner, 1.5 s */
     sfx(SFX_BAIL);
     game_save();
 }
 
-static void apply_equip(int old)
+/* MS-28: the fallen crew member's death sound (one of 8, by his master). The body keeps the id: hold R on it
+ * records this exact sound as a sample the studio can use in songs. */
+static int16_t dsfx_work[DSFX_LEN];
+static int8_t dsfx_pcm[DSFX_LEN] __attribute__((aligned(32)));
+static void death_play(int id)
 {
-    if (old == 1 || st_equip == 1) {
-        int was = st_maxhp;
-        st_maxhp = (st_equip == 1) ? 125 : 100;
-        if (was < st_maxhp) st_hp += st_maxhp - was;
-        if (st_hp > st_maxhp) st_hp = st_maxhp;
+    if (id < 0 || id >= DSFX_N) id = 0;
+    last_death_id = id;
+    dsfx_render(id, dsfx_work, DSFX_LEN);
+    for (int i = 0; i < DSFX_LEN; i++) {
+        int v = dsfx_work[i] >> 8; if (v > 127) v = 127; if (v < -128) v = -128;
+        dsfx_pcm[i] = (int8_t)v;
     }
+    DC_FlushRange(dsfx_pcm, DSFX_LEN);
+    soundPlaySample(dsfx_pcm, SoundFormat_8Bit, DSFX_LEN, DSFX_HZ, 112, 64, false, 0);
+}
+
+/* a gunshot: crew within 22 m hear it and chase; the world's people panic (world.c reads street_gunshot). */
+static void street_gun_event(float x, float z)
+{
+    st_gun_x = x; st_gun_z = z; st_gun_t = 14;
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!g->alive) continue;
+        float dx = g->x - x, dz = g->z - z;
+        if (dx * dx + dz * dz > 22.0f * 22.0f) continue;
+        u8 st = gang_state[d][i];
+        if (st == ST_GUARD || st == ST_CHASE || st == ST_ATTACK) gang_alert[d][i] = 420;
+    }
+}
+int street_gunshot(float *x, float *z)
+{
+    if (st_gun_t <= 0) return 0;
+    if (x) *x = st_gun_x; if (z) *z = st_gun_z;
+    return 1;
 }
 
 static void kill_enemy(Gang *g, int d)
 {
     g->alive = 0; g->dead_t = 0;
+    if (blood_n < N_BLOOD) { blood_x[blood_n] = g->x; blood_z[blood_n] = g->z; blood_n++; }
     st_kills++;
-    if (!ms_complete && ms_step == MS_KILL && d == ms_chapter && ms_gang_kills < 4) ms_gang_kills++;
-    int reward = 25 + srnd(20) + (g->leader ? 60 : 0);
-    if (st_equip == 4) reward = reward * 3 / 2;
+    int reward = 10 + srnd(11) + (g->leader ? 30 : 0);
     money += reward;
-    if (st_heat < 5) st_heat++;
-    st_heat_cd = 1500;
-    if (g->leader) life_say("GANG LEADER DOWN. THE BLOCK NOTICED.");
-    else life_say("GANG MEMBER DOWN.");
-    sfx(SFX_HIT);
+    street_heat_add(1);
+    death_play(gang_die[d][(int)(g - &en[d][0])]);
+    street_gun_event(g->x, g->z);
+    sfx(g->leader ? SFX_HIT_HV : SFX_HIT);
+    if (g->leader && g->dead_t == 0) {
+        int m = master_of(d, (int)(g - &en[d][0]));
+        if (m >= 0 && !(ec_masters & (1 << m))) life_say("PRODUCER DOWN - HOLD R ON THE BODY");
+        else life_say("DOWN. HOLD R ON THE BODY TO RECORD.");
+    } else life_say("DOWN. HOLD R ON THE BODY TO RECORD.");
     game_save();
+}
+
+static void street_fire(float px, float pz, float pyaw, int d);
+int street_car_fire(float px, float pz, float yaw)
+{
+    if (shoot_cd > 0) return 0;
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    int w = st_weapon; if (w < 0 || w >= N_WEAP) w = 0;
+    float range = (float)WPN[w].range + 2.0f, bd = range * range;
+    Gang *best = 0;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!g->alive) continue;
+        float dx = g->x - px, dz = g->z - pz, d2 = dx * dx + dz * dz;
+        if (d2 < bd && d2 > 0.2f) { bd = d2; best = g; }
+    }
+    float aim = yaw;
+    if (best) aim = atan2f(best->x - px, best->z - pz) * 57.3f;
+    st_district = d; st_px = px; st_pz = pz; st_pyaw = aim;
+    street_fire(px, pz, aim, d);
+    return 1;
 }
 
 static void street_fire(float px, float pz, float pyaw, int d)
 {
     int w = st_weapon;
     if (w < 0 || w >= N_WEAP) w = st_weapon = 0;
-    int rate = WPN[w].rate;
-    if (st_equip == 2) rate = rate * 65 / 100;
-    if (rate < 2) rate = 2;
+    int rate = WPN[w].rate; if (rate < 2) rate = 2;
     shoot_cd = rate;
     if (st_ammo[w] <= 0) {
-        /* dry click, or a close pistol-whip when a body is right there */
         Gang *best = 0; float bd = 2.3f;
         for (int i = 0; i < N_ENEMY; i++) {
             Gang *g = &en[d][i]; if (!g->alive) continue;
@@ -448,446 +439,315 @@ static void street_fire(float px, float pz, float pyaw, int d)
     st_ammo[w]--;
     st_muzzle = 4;
     st_muz_x = px + fx * 0.55f; st_muz_z = pz + fz * 0.55f;
+    street_gun_event(px, pz);
     if (best) {
         int dmg = WPN[w].dmg;
-        if (st_equip == 0) dmg = dmg * 3 / 2;
         if (w == 1) dmg = bdist < 5.0f ? dmg : (bdist < 7.5f ? dmg * 3 / 4 : dmg / 2);
-        if (srnd(100) < 10) dmg *= 2;                      // occasional head shot
+        if (srnd(100) < 10) dmg *= 2;
         best->hp -= dmg; st_hits++;
         st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5;
         if (best->hp <= 0) kill_enemy(best, d);
     }
-    sfx(w == 1 ? SFX_SLAM : SFX_HIT_LT);
+    sfx(w == 1 ? SFX_SLAM : SFX_GUN);
 }
 
-/* ---- scripted story: THE EIGHTH PRESSING ------------------------------------------------------------
- * A playable story campaign in four chapters, one for each gang. Each chapter opens with a scene at a
- * spot in the district (the story card on the bottom screen: A next page, B skip), then: kill four
- * members of the crew that holds the block, recover the talisman/ring/jewelry they took from D-Ray, and
- * take both tapes the crew kept. The whole arc uses all four gangs, all six relic pickups and all eight
- * sigil tapes. The legend is debunked in the ending card: the curse was a story used to sell bootleg dubs;
- * the crews and the killing are original fiction. State is session RAM, like the rest of the street layer. */
-/* where each chapter's scene is heard */
-static const float SPOT[N_DIST][2] = { { 16.0f, -4.0f }, { -22.0f, 6.0f }, { 0.0f, 22.0f }, { 0.0f, -26.0f } };
-typedef struct {
-    const char *turf, *gang, *spot, *start_msg, *kill_msg, *relic_msg, *done_msg;
-    u8 district, relic_mask, tape_mask;
-    int reward;
-} ChapterDef;
-static const ChapterDef CHAPTERS[N_DIST] = {
-    { "SMOKEY CITY", "SMOKE CITY CREW", "SIGIL RECORDS",
-      "SMOKE CITY CREW: 4 IN SMOKEY CITY.",
-      "CREW BROKE. FIND THE NAIL.",
-      "NAIL TAKEN. TAKE BOTH TAPES.",
-      "SMOKEY CITY CLEAR. FRAYSER HOUNDS NEXT.",
-      0, 0x01, 0x03, 200 },
-    { "FRAYSER", "FRAYSER HOUNDS", "TAPE ROOM",
-      "FRAYSER HOUNDS: 4 ON THE STRIP.",
-      "HOUNDS DOWN. FIND BOTH RELICS.",
-      "RELICS TAKEN. TAKE BOTH TAPES.",
-      "FRAYSER CLEAR. RALEIGH SYNDICATE NEXT.",
-      1, 0x12, 0x0c, 300 },
-    { "RALEIGH", "RALEIGH SYNDICATE", "PAYPHONE",
-      "RALEIGH SYNDICATE: 4 IN THE LOT.",
-      "SYNDICATE BROKE. FIND THE COWBELL.",
-      "COWBELL TAKEN. TAKE BOTH TAPES.",
-      "RALEIGH CLEAR. HYDE PARK IS LAST.",
-      2, 0x04, 0x30, 400 },
-    { "HYDE PARK", "HYDE PARK KINGS", "RIVER END",
-      "HYDE PARK KINGS: 4 AT THE WATER.",
-      "KINGS DOWN. FIND BOTH RELICS.",
-      "RELICS TAKEN. TAKE LAST TAPES.",
-      "EIGHT TAPES. THE CURSE WAS A LEGEND.",
-      3, 0x28, 0xc0, 1000 },
-};
-static int bit_count(int v) { int n = 0; while (v) { n += v & 1; v >>= 1; } return n; }
-
-/* how to travel from district r toward the chapter's district: the next district on the way, and which
- * exit of r that is (Smokey City: 0 east to Frayser, 1 west to Hyde Park; Frayser: 0 west to Smokey City,
- * 1 the bus to Raleigh; Raleigh: 0 the bus to Frayser; Hyde Park: 0 north to Smokey City - town_data.h). */
-static const signed char NEXT_EXIT[N_DIST][N_DIST] = {
-    { 0, 0, 0, 1 }, { 0, 0, 1, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 },
-};
-
-/* story cards: the prologue, the four chapter scenes, the three chapter clears and the ending */
-typedef struct { const char *title, *sub, *p[3]; } StoryScene;
-static const StoryScene STY_PRO = { "THE EIGHTH PRESSING", "MEMPHIS SIGIL: NORTH MEMPHIS", {
-    "2017. AN ANON ON 4CHAN /X/ SAYS EIGHT MEMPHIS RAP TAPES ARE SIGILS: MURDER VICTIMS' SOULS TRAPPED IN TAPE. HE NAMES HIS COPY OF NIGGAZ OF DESTRUCTION. THE THREAD TURNS INTO A LEGEND.",
-    "THE TAPES CAME OUT OF NORTH MEMPHIS: SMOKEY CITY, FRAYSER, RALEIGH, HYDE PARK. FOUR CREWS TOOK ONE EACH - THE SMOKE CITY CREW, THE FRAYSER HOUNDS, THE RALEIGH SYNDICATE, THE HYDE PARK KINGS.",
-    "D-RAY SOLD DUBS OUT OF A BACKPACK AND PRESSED THESE EIGHT ON A 4-TRACK AND A BORROWED 808. LAST NIGHT HE STOPPED ANSWERING. HIS LAST TEXT: GET THE TAPES. THEY ARE STILL ON THE BLOCK, AND THEY ARE STILL PLAYING." } };
-static const StoryScene STY_INTRO[N_DIST] = {
-    { "CHAPTER 1: SMOKEY CITY", "SIGIL RECORDS, SMOKEY CITY", {
-      "THE SHUTTER OF SIGIL RECORDS IS UP ON JACKSON AVENUE. INSIDE, A CASSETTE DECK CLICKS AND STOPS. D-RAY'S VOICE, CALM, LIKE HE KNEW YOU WOULD COME.",
-      "\"IF YOU ARE HEARING THIS, THE SMOKE CITY CREW ALREADY BROKE IN. THEY TOOK THE FIRST TWO TAPES AND MY NAIL - THE ONE PRISED OFF A CASKET LID.\"",
-      "\"THEY RUN SMOKEY CITY, MANASSAS TO WATKINS. FOUR OF THEM. PUT THEM DOWN, TAKE BACK MY NAIL AND BOTH TAPES. THEN TAKE THE ROAD EAST, TO FRAYSER.\"" } },
-    { "CHAPTER 2: FRAYSER", "TAPE ROOM, FRAYSER", {
-      "THE TAPE ROOM IS DARK EXCEPT FOR ONE RED LAMP. A DECK SPINS BY ITSELF. D-RAY'S VOICE AGAIN, TIRED NOW.",
-      "\"FRAYSER HOUNDS. THE MOTEL CREW. THEY KEEP MY OBSIDIAN SIGNET AND THE RED-LIGHT BAND. THE TAPES THEY TOOK ARE THE RETURN OF PSYCHO AND WANTED D.O.A.\"",
-      "\"TOMMY WRIGHT III SOLD DUBS OUT OF A BACKPACK ON STREETS LIKE THIS ONE. THESE HOUNDS ONLY SELL FEAR. FOUR OF THEM HOLD THE STRIP. DROP THEM. THE BUS RIDES TO RALEIGH.\"" } },
-    { "CHAPTER 3: RALEIGH", "THE PAYPHONE, RALEIGH", {
-      "THE PAYPHONE IN THE RALEIGH LOT RINGS AS YOU WALK UP. NOBODY IS ON THE LINE. THEN THE SPEAKER CLICKS, AND IT IS D-RAY.",
-      "\"RALEIGH SYNDICATE. THEY HOLD THE OLD LOT OFF AUSTIN PEAY. THEY TOOK THE 808 COWBELL CHARM - IT STILL RINGS WHEN NOBODY TOUCHES IT. AND TWO TAPES: THE SINGLE AND LIVIN IN A CASKET.\"",
-      "\"LIL GRIMM SAID IT WAS NEVER SATANISM. IT WAS SURVIVING THE STREETS. FOUR MEN HERE NEVER LEARNED THE DIFFERENCE. TAKE THEM OUT. THEN RIDE BACK AND WALK WEST TO HYDE PARK.\"" } },
-    { "CHAPTER 4: HYDE PARK", "THE RIVER END, HYDE PARK", {
-      "THE ROAD ENDS AT THE WATER, SOUTH OF CHELSEA. FOUR CARS. FOUR KINGS. ON THE HOOD SITS A TAPE DECK, STILL PLAYING.",
-      "\"HYDE PARK KINGS. EVIL PIMP AND KRUCIFIX KLAN MADE HORROR THEATRE OUT OF THIS CITY. THESE KINGS THINK THE TAPES MAKE THEM UNTOUCHABLE. THE LAST TWO TAPES. MY TOOTH, AND THE GOLD CHAIN.\"",
-      "\"THEY DO NOT. THE TAPES ARE TAPE. DROP FOUR KINGS, TAKE EVERYTHING BACK, AND WE END THIS ON THE RIVER.\"" } },
-};
-static const StoryScene STY_CLR[N_DIST] = {
-    { "CHAPTER 1 CLEAR", "GOIN UNDACOVA IS BACK", {
-      "SMOKE CITY CREW IS DONE. THE NAIL IS COLD IN YOUR POCKET. THE STREET HAS GONE QUIET, THE WAY IT DOES WHEN SOMEONE IS WATCHING.",
-      "NEXT: FRAYSER. TAKE THE ROAD EAST OUT OF SMOKEY CITY. THE FRAYSER HOUNDS HOLD THE STRIP.", "" } },
-    { "CHAPTER 2 CLEAR", "FRAYSER IS BACK", {
-      "FRAYSER HOUNDS ARE DONE. THE SIGNET FITS LIKE IT WAS CUT FOR YOU. THE STREETLIGHTS ON FRAYSER FLICKER ONCE, AND STAY ON.",
-      "NEXT: RALEIGH. THE BUS STOP IS AT THE SOUTH END OF FRAYSER. RIDE IT OUT TO RALEIGH.", "" } },
-    { "CHAPTER 3 CLEAR", "RALEIGH IS BACK", {
-      "RALEIGH SYNDICATE IS DONE. THE COWBELL CHARM RINGS ONCE AND GOES SILENT. THE LOT IS JUST A LOT AGAIN.",
-      "NEXT: HYDE PARK. RIDE THE BUS BACK TO FRAYSER, WALK WEST TO SMOKEY CITY, THEN TAKE THE ROAD WEST TO THE RIVER.", "" } },
-    { "", "", { "", "", "" } },
-};
-static const StoryScene STY_END = { "EIGHT TAPES. THE CURSE WAS A LEGEND.", "THE EIGHTH PRESSING - END", {
-    "EIGHT TAPES LINED UP ON THE HOOD OF A CAR. YOU PLAY ONE. IT IS A 4-TRACK PUSHED INTO THE RED. A BORROWED 808. HORROR MOVIE SAMPLES OFF A VHS. D-RAY LAUGHING AT HIS OWN JOKE.",
-    "THIS IS HOW IT REALLY WENT. JUICY J AND DJ PAUL WERE DJS IN 1991 AND SAMPLED HALLOWEEN AND FRIDAY THE 13TH. CRUNCHY BLACK CAME OUT OF NORTH MEMPHIS IN 1995. TOMMY WRIGHT III WAS 15 WHEN HE CUT MEMPHIS MASSACRE IN ONE DAY. EVIL PIMP BUILT HORROR THEATRE WITH KRUCIFIX KLAN.",
-    "LIL GRIMM SAID IT PLAIN: IT WAS NEVER SATANISM, IT WAS SURVIVING THE STREETS. THE CURSE STARTED IN A 2017 4CHAN /X/ THREAD AND THE BLOCK KEPT IT, BECAUSE A CURSE SELLS DUBBED COPIES. THE CREWS ARE DONE. THE TAPES ARE YOURS. THE BLOCK IS YOURS." } };
-
-static int story_pages(int scene)
+/* the camera is on the body and there is a fresh sample: work out what the deck hears and bank the master */
+static void finish_record(int d, int idx)
 {
-    return scene == STY_PROLOGUE ? 3 : scene == STY_CHAPTER ? 3 : scene == STY_CLEAR ? 2 : scene == STY_ENDING ? 3 : 0;
-}
-static const StoryScene *story_scene(int scene, int ch)
-{
-    if (scene == STY_PROLOGUE) return &STY_PRO;
-    if (scene == STY_ENDING) return &STY_END;
-    if (ch < 0 || ch >= N_DIST) ch = 0;
-    return scene == STY_CLEAR ? &STY_CLR[ch] : &STY_INTRO[ch];
-}
-int street_story_open(void) { return ms_scene != STY_NONE; }
-
-/* what the story wants next and where it is in the district that holds it: the spot (MS_SCENE), the nearest
- * living gang member (MS_KILL), or the nearest relic/tape still missing (MS_RELIC/MS_TAPES). When the
- * player is in another district it points at the exit that leads on toward the chapter's district. */
-static int ms_target(float *tx, float *tz, int *on_exit)
-{
-    *on_exit = 0;
-    if (ms_complete) return 0;
-    int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
-    const ChapterDef *cd = &CHAPTERS[c];
-    int td = cd->district;
-    if (td != st_district) {
-        int ex = NEXT_EXIT[st_district][td];
-        if (ex >= 0 && world_exit_pos(st_district, ex, tx, tz)) { *on_exit = 1; return 1; }
-        return 0;
+    Gang *g = &en[d][idx];
+    int val = 1;
+    if (econ_has(EC_GEAR_MIC)) val++;
+    int m = master_of(d, idx);
+    if (m >= 0) val++;                                         /* the producer's last verse */
+    for (int i = 0; i < N_ENEMY; i++) {
+        if (i == idx) continue;
+        Gang *o = &en[d][i];
+        if (!body_fresh(o)) continue;
+        float dx = o->x - g->x, dz = o->z - g->z;
+        if (dx * dx + dz * dz <= 100.0f) { val++; break; }     /* another shot still ringing */
     }
-    float bx = 0, bz = 0, best = 1e9f; int found = 0;
-    if (ms_step == MS_SCENE) { bx = SPOT[c][0]; bz = SPOT[c][1]; found = 1; }
-    else if (ms_step == MS_KILL) {
-        for (int i = 0; i < N_ENEMY; i++) {
-            Gang *g = &en[td][i]; if (!g->alive) continue;
-            float dx = g->x - st_px, dz = g->z - st_pz, d2 = dx * dx + dz * dz;
-            if (d2 < best) { best = d2; bx = g->x; bz = g->z; found = 1; }
-        }
-    } else if (ms_step == MS_RELIC || ms_step == MS_TAPES) {
-        PickupList *L = &PK[td];
-        int mask = ms_step == MS_RELIC ? cd->relic_mask : cd->tape_mask;
-        int kind = ms_step == MS_RELIC ? PK_RELIC : PK_TAPE;
-        for (int i = 0; i < L->n; i++) {
-            Pickup *p = &L->p[i];
-            if (p->taken || p->kind != kind || !(mask & (1 << p->arg))) continue;
-            float dx = p->x - st_px, dz = p->z - st_pz, d2 = dx * dx + dz * dz;
-            if (d2 < best) { best = d2; bx = p->x; bz = p->z; found = 1; }
-        }
-    }
-    if (!found) return 0;
-    *tx = bx; *tz = bz;
-    return 1;
-}
-
-static void story_close(int scene, int ch)
-{
-    if (scene == STY_PROLOGUE) { ms_step = MS_SCENE; life_say("UNKNOWN: D-RAY DEAD. GET THE TAPES."); }
-    else if (scene == STY_CHAPTER) { if (ch < 0 || ch >= N_DIST) ch = 0; ms_step = MS_KILL; life_say(CHAPTERS[ch].start_msg); }
-    else if (scene == STY_CLEAR) { if (ch < 0 || ch >= N_DIST) ch = 0; life_say(CHAPTERS[ch].done_msg); }
-    else if (scene == STY_ENDING) life_say("THE CURSE WAS A LEGEND. THE BLOCK IS YOURS.");
-    ms_msg_hold = 0;
-}
-
-/* A/START/TOUCH: next page (close on the last page). B: skip the whole card. Returns 1 while a card is up. */
-int street_story_input(u32 kd)
-{
-    if (ms_scene == STY_NONE) return 0;
-    int n = story_pages(ms_scene);
-    if (kd & KEY_B) ms_page = n;
-    else if (kd & (KEY_A | KEY_START | KEY_TOUCH)) ms_page++;
-    if (ms_page >= n) {
-        int sc = ms_scene, ch = ms_scene_ch;
-        ms_scene = STY_NONE; ms_page = 0;
-        story_close(sc, ch);
-        game_save();
-        return 0;
-    }
-    if (kd & (KEY_A | KEY_START | KEY_TOUCH | KEY_B)) sfx(SFX_UI);
-    return 1;
-}
-
-void street_story_draw(u16 *fb)
-{
-    int n = story_pages(ms_scene); if (n <= 0) return;
-    if (ms_page >= n) ms_page = n - 1; if (ms_page < 0) ms_page = 0;
-    const StoryScene *sc = story_scene(ms_scene, ms_scene_ch);
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 110, 4 + y / 36));
-    fill_rect(fb, 0, 0, 256, 39, RGB15(9, 3, 12));
-    fill_rect(fb, 0, 39, 256, 41, RGB15(29, 23, 7));
-    draw_text_fit(fb, font_big_bin, 128, 5, sc->title, RGB15(31, 26, 8), 244);
-    draw_text_fit(fb, font_ui_bin, 128, 24, sc->sub, RGB15(24, 22, 28), 244);
-    int y = 50;
-    st_wrap(fb, 14, &y, 228, sc->p[ms_page], RGB15(29, 29, 31), 11, 156);
-    char b[24]; snprintf(b, sizeof b, "%d/%d", ms_page + 1, n);
-    draw_text(fb, font_ui_bin, 226, 166, b, RGB15(22, 23, 28));
-    fill_rect(fb, 0, 178, 256, 192, RGB15(3, 3, 7));
-    fill_rect(fb, 0, 178, 256, 179, RGB15(29, 23, 7));
-    draw_text_fit(fb, font_ui_bin, 128, 182, ms_page + 1 < n ? "A: NEXT   B: SKIP" : "A: CLOSE   B: SKIP", RGB15(31, 28, 12), 240);
-}
-
-static void mission_tick(void)
-{
-    if (ms_complete || ms_scene != STY_NONE) return;
-    if (ms_msg_hold > 0) { ms_msg_hold--; return; }
-    if (ms_chapter < 0 || ms_chapter >= N_DIST) ms_chapter = 0;
-    const ChapterDef *c = &CHAPTERS[ms_chapter];
-    if (ms_step == MS_SCENE) return;
-    if (ms_step == MS_KILL) {
-        if (ms_gang_kills < 4) return;
-        ms_step = MS_RELIC;
-        if ((st_relic_mask & c->relic_mask) != c->relic_mask) { life_say(c->kill_msg); ms_msg_hold = 120; game_save(); return; }
-    }
-    if (ms_step == MS_RELIC) {
-        if ((st_relic_mask & c->relic_mask) != c->relic_mask) return;
-        ms_step = MS_TAPES;
-        if ((st_tape_mask & c->tape_mask) != c->tape_mask) { life_say(c->relic_msg); ms_msg_hold = 120; game_save(); return; }
-    }
-    if (ms_step == MS_TAPES) {
-        if ((st_tape_mask & c->tape_mask) != c->tape_mask) return;
-        ms_step = MS_DONE;
-        money += c->reward;
-        ms_scene_ch = ms_chapter; ms_page = 0;
-        if (ms_chapter == N_DIST - 1) { ms_complete = 1; ms_scene = STY_ENDING; sfx(SFX_CROWD); game_save(); return; }
-        ms_scene = STY_CLEAR; sfx(SFX_CROWD);
-        ms_chapter++; ms_step = MS_SCENE; ms_gang_kills = 0;
-        game_save();
-        return;
-    }
-}
-
-void street_objective_draw(u16 *fb)
-{
+    if (ec_heat >= 2) val++;
+    float bd = 1e9f;
+    for (int k = 0; k < 2; k++) { float dx = g->x - st_buy_x[d][k], dz = g->z - st_buy_z[d][k]; float q = dx * dx + dz * dz; if (q < bd) bd = q; }
+    if (bd <= 64.0f) val++;                                    /* by a boombox on the corner */
+    if (val > 9) val = 9;
+    /* a producer's body gives his last verse (the master); a guard's body gives the death sound he made (MS-28) */
+    int kind = (m >= 0) ? EC_SAMPLE_VERSE : EC_SAMPLE_GRUNT + (gang_die[d][idx] % EC_SAMPLE_NDEATH);
+    econ_record(kind, val);
     char b[64];
-    int c = ms_chapter; if (c < 0 || c >= N_DIST) c = 0;
-    const ChapterDef *cd = &CHAPTERS[c];
-    float tx = 0, tz = 0; int on_exit = 0, has = ms_target(&tx, &tz, &on_exit);
-    if (ms_complete) snprintf(b, sizeof b, "STORY COMPLETE: THE BLOCK IS YOURS");
-    else if (ms_step == MS_SCENE) {
-        if (cd->district == st_district) snprintf(b, sizeof b, "CH%d GO TO THE %s", c + 1, cd->spot);
-        else snprintf(b, sizeof b, "CH%d TRAVEL TO %s", c + 1, cd->turf);
+    if (m >= 0 && !(ec_masters & (1 << m))) {
+        ec_masters |= 1 << m;
+        int n = econ_masters_count();
+        if (ec_masters == 0xff) { snprintf(b, sizeof b, "ALL 8 MASTERS. LAST VERSE x%d.", val); sfx(SFX_CROWD); }
+        else { snprintf(b, sizeof b, "MASTER %d/8: %s", n, MASTERS[m].shortn); sfx(SFX_TAPE); }
+        if (ec_masters == 0xff) life_say("ALL 8 MASTERS. LAST VERSE x6.");
+    } else { snprintf(b, sizeof b, "SAMPLE: %s x%d", econ_sample_name(kind), val); sfx(SFX_TAPE); }
+    life_say(b);
+    st_rec_on = 0; st_rec_prog = 0;
+    game_save();
+}
+
+static void sell_here(int d)
+{
+    int was = 0;
+    int cash = econ_sell(d, &was);
+    if (cash < 0) { life_say("NO DUBS. PRESS THEM AT THE TAPE LAB."); sfx(SFX_BELL); return; }
+    money += cash;
+    st_fear_cd[d] = FEAR_IDLE;
+    if (was) {
+        char b[64]; snprintf(b, sizeof b, "CURSED DUB SOLD $%d. FEAR %d.", cash, ec_fear[d]);
+        life_say(b);
+    } else {
+        char b[48]; snprintf(b, sizeof b, "PLAIN DUB SOLD $%d.", cash); life_say(b);
     }
-    else if (ms_step == MS_KILL) snprintf(b, sizeof b, "CH%d KILL %s %d/4", c + 1, cd->gang, ms_gang_kills > 4 ? 4 : ms_gang_kills);
-    else if (ms_step == MS_RELIC) {
-        if (bit_count(cd->relic_mask) > 1) snprintf(b, sizeof b, "CH%d FIND BOTH %s RELICS %d/2", c + 1, cd->turf, bit_count(st_relic_mask & cd->relic_mask));
-        else {
-            int ri = 0; while (ri < N_RELICS && !(cd->relic_mask & (1 << ri))) ri++;
-            snprintf(b, sizeof b, "CH%d FIND THE %s", c + 1, ri < N_RELICS ? RELICS[ri].name : "RELIC");
-        }
-    } else snprintf(b, sizeof b, "CH%d TAKE %s TAPES %d/2", c + 1, cd->turf, bit_count(st_tape_mask & cd->tape_mask));
-    int len = (int)strlen(b);
-    if (has && !ms_complete && len < 34) {
-        float dx = tx - st_px, dz = tz - st_pz;
-        snprintf(b + len, sizeof b - len, " %dM", (int)(sqrtf(dx * dx + dz * dz) + 0.5f));
-    }
-    if (ms_complete) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(16, 30, 18), 246);
-    else if (ms_step == MS_RELIC) draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(24, 30, 12), 246);
-    else draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(31, 26, 8), 246);
-    /* at the story spot: the footer becomes the prompt for the chapter scene */
-    if (!ms_complete && ms_step == MS_SCENE && cd->district == st_district) {
-        float dx = SPOT[c][0] - st_px, dz = SPOT[c][1] - st_pz;
-        if (dx * dx + dz * dz < 2.2f * 2.2f) {
-            fill_rect(fb, 0, 180, 256, 192, RGB15(2, 2, 5));
-            draw_text_fit(fb, font_ui_bin, 128, 182, "A: LISTEN TO D-RAY", RGB15(31, 28, 12), 246);
-        }
+    sfx(SFX_COIN);
+    game_save();
+}
+
+static void cycle_weapon(void)
+{
+    for (int k = 1; k <= N_WEAP; k++) {
+        int w = (st_weapon + k) % N_WEAP;
+        if (st_have_mask & (1 << w)) { st_weapon = w; sfx(SFX_UI); return; }
     }
 }
 
-static void pickups(float px, float pz, int d, int on_foot)
+int street_fear(int d) { if (d < 0 || d >= N_DIST) d = 0; return ec_fear[d]; }
+int street_district(void) { return st_district; }
+void street_heal(void) { st_hp = st_maxhp; }
+int street_rec_on(void) { return st_rec_on; }
+int street_near_body(void) { return st_near_body; }
+int street_heat(void) { return ec_heat; }
+void street_heat_add(int n) { econ_heat_add(n); if (n > 0) st_heat_cd = HEAT_IDLE; }
+void street_heat_keep(void) { st_heat_cd = HEAT_IDLE; }
+/* the GTA waypoint target: nearest live producer leader (1), else nearest live crew member (5), else 0 */
+/* the GTA waypoint target: nearest live producer leader (1) whose master is not yet taken, else the
+ * nearest live crew member of an uncaptured master (5), else 0 (this block is done; world.c picks the desk/road) */
+int street_gang_target(float px, float pz, float *x, float *z)
 {
-    if (d < 0 || d >= N_DIST) return;
-    PickupList *L = &PK[d];
-    int got = 0;
-    for (int i = 0; i < L->n; i++) {
-        Pickup *p = &L->p[i];
-        if (p->taken) continue;
-        float dx = p->x - px, dz = p->z - pz;
-        if (dx * dx + dz * dz > 1.7f * 1.7f) continue;
-        if (!on_foot && p->kind != PK_TAPE) continue;
-        p->taken = 1; got = 1;
-        if (p->kind == PK_TAPE) {
-            int was_all = (st_tape_mask == 0xff);
-            st_tape_mask |= 1 << p->arg;
-            money += 150;
-            sfx(SFX_OK);
-            if (!was_all && st_tape_mask == 0xff) {
-                money += 1000;
-                life_say("ALL EIGHT TAPES FOUND. THE SEAL IS BROKEN.");
-                sfx(SFX_CROWD);
-            } else {
-                char b[64]; snprintf(b, sizeof b, "SIGIL TAPE %d/8: %s", p->arg + 1, TAPES[p->arg].shortn);
-                life_say(b);
-            }
-        } else if (p->kind == PK_RELIC) {
-            st_relic_mask |= 1 << p->arg; sfx(SFX_OK);
-            char b[64]; snprintf(b, sizeof b, "RELIC FOUND: %s", RELICS[p->arg].name);
-            life_say(b);
-        } else if (p->kind == PK_WEAPON) {
-            int w = p->arg; st_have_mask |= 1 << w; st_weapon = w;
-            if (w == 1) { st_ammo[1] += 10; if (st_ammo[1] > WPN[1].ammo_max) st_ammo[1] = WPN[1].ammo_max; }
-            if (w == 2) { st_ammo[2] += 30; if (st_ammo[2] > WPN[2].ammo_max) st_ammo[2] = WPN[2].ammo_max; }
-            sfx(SFX_COIN);
-            life_say(w == 1 ? "SHOTGUN FOUND. PRESS X TO SWITCH." : "SMG FOUND. PRESS X TO SWITCH.");
-        } else {
-            st_ammo[0] += 12; if (st_ammo[0] > WPN[0].ammo_max) st_ammo[0] = WPN[0].ammo_max;
-            if (st_have_mask & 2) { st_ammo[1] += 8; if (st_ammo[1] > WPN[1].ammo_max) st_ammo[1] = WPN[1].ammo_max; }
-            if (st_have_mask & 4) { st_ammo[2] += 30; if (st_ammo[2] > WPN[2].ammo_max) st_ammo[2] = WPN[2].ammo_max; }
-            sfx(SFX_COIN); life_say("AMMO PICKED UP.");
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        float bd = 1e9f; int bi = -1;
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[d][i];
+            int is_leader = g->leader != 0;
+            if (!g->alive || (pass == 0) != is_leader) continue;
+            int m = 2 * d + (i >= 2 ? 1 : 0);       /* the master this producer or his guard belongs to */
+            if (ec_masters & (1 << m)) continue;     /* already recorded: not a target any more */
+            float dx = g->x - px, dz = g->z - pz, q = dx * dx + dz * dz;
+            if (q < bd) { bd = q; bi = i; }
+        }
+        if (bi >= 0) {
+            if (x) *x = en[d][bi].x;
+            if (z) *z = en[d][bi].z;
+            return en[d][bi].leader ? 1 : 5;
         }
     }
-    if (got) game_save();
+    return 0;
 }
-
-static void satchel_input(u32 kd)
+/* GTA: a moving car hurts the crew too. Returns how many were hit; a kill goes through kill_enemy
+ * (body stays fresh for the recorder, +1 HEAT, reward). A slow tap hurts; 0.42 m/frame kills a guard and
+ * hurts a leader; top speed with the CAR gear (0.56) kills a leader on the first hit. */
+int street_car_hit(float x, float z, float speed)
 {
-    if (kd & (KEY_L | KEY_B | KEY_START)) { st_satchel = 0; sfx(SFX_UI); return; }
-    if (kd & KEY_LEFT) { st_tab = (st_tab + 2) % 3; st_sel = 0; sfx(SFX_UI); }
-    if (kd & KEY_RIGHT) { st_tab = (st_tab + 1) % 3; st_sel = 0; sfx(SFX_UI); }
-    int n = st_tab == 0 ? N_TAPES : st_tab == 1 ? N_RELICS : 0;
-    if (!n) return;
-    if (st_sel >= n) st_sel = n - 1;
-    if (kd & KEY_UP) { st_sel = (st_sel + n - 1) % n; sfx(SFX_UI); }
-    if (kd & KEY_DOWN) { st_sel = (st_sel + 1) % n; sfx(SFX_UI); }
-    if (st_tab == 1 && (kd & KEY_A)) {
-        int old = st_equip;
-        if (!(st_relic_mask & (1 << st_sel))) { life_say("YOU DO NOT HAVE THAT RELIC YET."); sfx(SFX_BELL); return; }
-        st_equip = (st_equip == st_sel) ? -1 : st_sel;
-        apply_equip(old);
-        sfx(SFX_OK);
-        game_save();
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    float sp = fabsf(speed); if (sp < 0.06f) return 0;
+    int n = 0;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!g->alive) continue;
+        float dx = g->x - x, dz = g->z - z;
+        if (dx * dx + dz * dz > 5.0f) continue;      /* the bonnet and wings of the car */
+        g->hp -= (int)(sp * 150.0f) + 30;
+        if (g->hp <= 0) kill_enemy(g, d);
+        else life_say("YOU RAN A CREW MEMBER DOWN. HE IS HURT.");
+        n++;
     }
+    return n;
 }
 
 void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int can_act, int in_car,
                    int (*blocked)(float, float))
 {
-    (void)kh;
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz; st_pyaw = *pyaw;
-    if (st_satchel) { satchel_input(kd); return; }
-    if (!ms_started) { ms_started = 1; ms_scene = STY_PROLOGUE; ms_scene_ch = 0; ms_page = 0; }   /* the story card opens on the first frame */
-    if (can_act && !in_car) {
-        if (kd & KEY_L) { st_satchel = 1; st_tab = 0; st_sel = 0; sfx(SFX_UI); return; }
-        if (kd & KEY_X) {
-            for (int k = 1; k <= N_WEAP; k++) {
-                int w = (st_weapon + k) % N_WEAP;
-                if (st_have_mask & (1 << w)) { st_weapon = w; sfx(SFX_UI); break; }
-            }
-        }
-        if ((kd & KEY_Y) && shoot_cd <= 0) street_fire(*px, *pz, *pyaw, d);
-    }
+    if (card_t > 0) card_t--;
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
     if (st_muzzle > 0) st_muzzle--;
-    if (--st_heat_cd <= 0) { st_heat_cd = 1500; if (st_heat > 0) st_heat--; }
-
-    /* health regen: slow by default, fast with the Wolf River Tooth */
-    regen_t++;
-    if (st_hp < st_maxhp) {
-        int need = (st_equip == 3) ? 120 : 420;
-        int every = (st_equip == 3) ? 12 : 60;
-        if (regen_t > need && ++regen_acc >= every) { regen_acc = 0; st_hp++; }
-    } else regen_acc = 0;
-
-    /* at the chapter's story spot: A opens the chapter scene */
-    if (can_act && !in_car && ms_step == MS_SCENE && ms_chapter >= 0 && ms_chapter < N_DIST) {
-        float sdx = SPOT[ms_chapter][0] - *px, sdz = SPOT[ms_chapter][1] - *pz;
-        if (sdx * sdx + sdz * sdz < 2.2f * 2.2f && (kd & KEY_A)) {
-            ms_scene = STY_CHAPTER; ms_scene_ch = ms_chapter; ms_page = 0; sfx(SFX_UI);
-            return;
-        }
+    if (st_gun_t > 0) st_gun_t--;
+    if (--st_heat_cd <= 0) { st_heat_cd = HEAT_IDLE; econ_heat_decay(); }
+    for (int q = 0; q < N_DIST; q++) {
+        if (--st_fear_cd[q] <= 0) { st_fear_cd[q] = FEAR_IDLE; econ_fear_decay(q); }
     }
-    if (can_act && !in_car) pickups(*px, *pz, d, 1);
-    mission_tick();
 
-    /* gang AI */
+    st_near_body = -1; st_near_buyer = -1;
+    if (can_act && !in_car) {
+        /* nearest fresh body within 1.6 m */
+        float bd = 1.6f * 1.6f;
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[d][i];
+            if (!body_fresh(g)) continue;
+            float dx = g->x - *px, dz = g->z - *pz, q = dx * dx + dz * dz;
+            if (q < bd) { bd = q; st_near_body = i; }
+        }
+        /* nearest corner buyer within 2.0 m */
+        for (int k = 0; k < 2; k++) {
+            float dx = st_buy_x[d][k] - *px, dz = st_buy_z[d][k] - *pz;
+            if (dx * dx + dz * dz < 4.0f) st_near_buyer = k;
+        }
+        if (st_near_body >= 0) {
+            for (int i = 0; i < N_ENEMY; i++) { Gang *g = &en[d][i]; if (body_fresh(g)) st_fear_cd[d] = FEAR_IDLE; }
+        }
+        if (kd & KEY_L) cycle_weapon();
+        int r_held = (kh & KEY_R) != 0 || (kd & KEY_Y) != 0;
+        if (st_near_body >= 0 && (kh & KEY_R)) {           /* HOLD R: RECORD */
+            st_rec_on = 1; st_rec_prog++;
+            if (st_rec_prog >= REC_FRAMES) finish_record(d, st_near_body);
+        } else {
+            st_rec_on = 0; st_rec_prog = 0;
+            if (r_held && shoot_cd <= 0) street_fire(*px, *pz, *pyaw, d);
+        }
+        if (st_near_buyer >= 0 && (kd & KEY_A)) sell_here(d);
+    } else { st_rec_on = 0; st_rec_prog = 0; }
+
+    /* gang AI (MS-28): guard -> chase -> attack (his master's gun or a fist), the guard flees when his producer
+     * falls and then cowers (GTA flee/cower); gunfire within 22 m wakes every crew in the block. */
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
         if (!g->alive) {
             g->dead_t++;
-            if (g->dead_t > 1200) {                      // respawn at their corner when the player is away
-                float dx = g->hx - *px, dz = g->hz - *pz;
-                if (dx * dx + dz * dz > 64.0f) {
+            if (g->dead_t > 1200) {
+                float hx = g->hx - *px, hz = g->hz - *pz;
+                if (hx * hx + hz * hz > 64.0f) {
+                    int cm = 2 * d + (i >= 2 ? 1 : 0);
                     g->x = g->hx; g->z = g->hz; g->hp = g->maxhp; g->alive = 1; g->dead_t = 0; g->cd = 60;
+                    gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
+                    gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
                 }
             }
             continue;
         }
+        if (gang_shot[d][i] > 0) gang_shot[d][i]--;
+        if (gang_alert[d][i] > 0) gang_alert[d][i]--;
         float dx = *px - g->x, dz = *pz - g->z;
         float dist = sqrtf(dx * dx + dz * dz);
         if (!can_act || in_car) { g->speed = 0; continue; }
+        if (dist < 0.05f) dist = 0.05f;
+        u8 st = gang_state[d][i];
+        if (!g->leader) {
+            Gang *ld = &en[d][i >= 2 ? 2 : 0];
+            if (!ld->alive && st != ST_FLEE && st != ST_COWER) { gang_state[d][i] = st = ST_FLEE; gang_alert[d][i] = 300; }
+            else if (ld->alive && st == ST_COWER) { gang_state[d][i] = st = ST_GUARD; }
+        }
+        if (st == ST_GUARD && (dist < 15.0f || gang_alert[d][i] > 0)) { gang_state[d][i] = st = ST_CHASE; }
+        if (st == ST_CHASE && dist < 11.0f) { gang_state[d][i] = st = ST_ATTACK; }
+        if (st == ST_ATTACK && dist > 15.0f && gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_CHASE; }
+        if (st == ST_CHASE && dist > 15.0f && gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_GUARD; }   /* lost you: back to his corner */
         g->yaw = atan2f(dx, dz) * 57.3f;
         g->speed = 0;
-        if (dist < 16.0f) {
+        if (st == ST_FLEE) {
+            float ax = -dx / dist, az = -dz / dist;
+            float nx = g->x + ax * 0.050f, nz = g->z + az * 0.050f;
+            if (nx < -34.0f) nx = -34.0f; else if (nx > 34.0f) nx = 34.0f;
+            if (nz < -34.0f) nz = -34.0f; else if (nz > 34.0f) nz = 34.0f;
+            if (!blocked || !blocked(nx, nz)) { g->x = nx; g->z = nz; g->speed = 0.050f; g->walk += 0.45f; g->yaw = atan2f(ax, az) * 57.3f; }
+            if (gang_alert[d][i] == 0) { gang_state[d][i] = st = ST_COWER; g->speed = 0; }
+        } else if (st == ST_COWER) {
+            g->speed = 0;
+        } else if (st == ST_GUARD) {
+            float hx = g->hx - g->x, hz = g->hz - g->z, hd = sqrtf(hx * hx + hz * hz);
+            if (hd > 0.6f) { g->x += hx / hd * 0.022f; g->z += hz / hd * 0.022f; g->walk += 0.18f; g->speed = 0.022f; }
+        } else {   /* CHASE or ATTACK: close in, hold 2.4-4.6 m, shoot from the gun's range */
             float nx = g->x, nz = g->z;
             if (dist > 4.6f) {
-                float sp = g->leader ? 0.036f : 0.032f;
+                float sp = g->leader ? 0.030f : 0.034f;
                 nx += dx / dist * sp; nz += dz / dist * sp; g->speed = sp;
-            } else if (dist < 2.6f) {
+            } else if (dist < 2.4f) {
                 nx -= dx / dist * 0.025f; nz -= dz / dist * 0.025f; g->speed = 0.02f;
             } else {
                 nx += -dz / dist * 0.018f * ((i & 1) ? 1.0f : -1.0f); nz += dx / dist * 0.018f * ((i & 1) ? 1.0f : -1.0f); g->speed = 0.015f;
             }
             if (g->speed > 0.001f) g->walk += g->speed * 9.0f;
             if (!blocked || !blocked(nx, nz)) { g->x = nx; g->z = nz; }
-            if (--g->cd <= 0) {
-                g->cd = 45 + srnd(45) - st_heat * 4; if (g->cd < 18) g->cd = 18;
+            if (st == ST_ATTACK && --g->cd <= 0) {
+                int w = gang_wep[d][i]; if (w <= CW_FIST || w >= CW_N) w = CW_PISTOL;
                 if (dist < 1.8f) {
-                    int dmg = 8; if (st_equip == 5) dmg = dmg * 65 / 100;
-                    st_hp -= dmg; regen_t = 0;
-                    sfx(SFX_HIT);
+                    g->cd = 42 + srnd(22);
+                    st_hp -= g->leader ? 9 : 7; sfx(SFX_HIT);
                     if (st_hp <= 0) { wasted(px, pz, pyaw); return; }
-                } else if (dist < 12.5f) {
-                    int chance = (int)(40.0f - dist * 2.0f) - (st_equip == 5 ? 12 : 0) - (g->leader ? 0 : 4);
-                    if (chance < 8) chance = 8;
-                    if (srnd(100) < chance) {
-                        int dmg = 4 + srnd(5) + (g->leader ? 2 : 0);
-                        if (st_equip == 5) dmg = dmg * 65 / 100;
-                        if (dmg < 1) dmg = 1;
-                        st_hp -= dmg; regen_t = 0;
-                        sfx(SFX_HIT_LT);
+                } else if (dist <= CWR[w]) {
+                    g->cd = CWPN[w].rate + srnd(22) - ec_heat * 2; if (g->cd < 12) g->cd = 12;
+                    int acc = CWPN[w].acc - (int)(dist * CWPN[w].fall) + (g->leader ? 8 : 0);
+                    if (acc < 6) acc = 6; if (acc > 92) acc = 92;
+                    gang_shot[d][i] = 5; st_crew_shots++;
+                    street_gun_event(g->x, g->z);
+                    sfx(SFX_GUN);
+                    if (srnd(100) < acc) {
+                        st_hp -= CWPN[w].dmg + (g->leader ? 2 : 0) + srnd(2);
                         if (st_hp <= 0) { wasted(px, pz, pyaw); return; }
                     }
-                }
+                } else g->cd = 12;
             }
-        } else {
-            /* drift back toward the corner they hold */
-            float hx = g->hx - g->x, hz = g->hz - g->z, hd = sqrtf(hx * hx + hz * hz);
-            if (hd > 0.6f) { g->x += hx / hd * 0.014f; g->z += hz / hd * 0.014f; g->walk += 0.12f; g->speed = 0.014f; }
         }
     }
 }
 
-/* ---- 3D: pickups, gang members, muzzle/impact flashes */
-static void enemy_pose(Pose *p, float walk, float speed, int down)
+int street_overlay(void) { return card_t > 0; }
+int street_spot_pos(int d, float *x, float *z)
+{
+    if (d < 0 || d >= N_DIST) return 0;
+    *x = st_buy_x[d][0]; *z = st_buy_z[d][0];
+    return 1;
+}
+
+void street_overlay_draw(u16 *fb)
+{
+    if (card_t <= 0) return;
+    if (card_t > 43) { fill_rect(fb, 0, 0, 256, 192, RGB15(31, 31, 31)); return; }
+    int wz = card_kind == 1;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, wz ? RGB15(8 + y / 64, 2, 3 + y / 96) : RGB15(2, 3 + y / 80, 8 + y / 40));
+    for (int i = 0; i < 9; i++) { int y = (int)((frame * 31 + i * 47) % 176) + 6; fill_rect(fb, 0, y, 256, y + 1, RGB15(10, 8, 12)); }
+    fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+    fill_rect(fb, 0, 132, 256, 134, RGB15(29, 23, 7));
+    draw_text(fb, font_ui_bin, 8, 8, "PLAY >", RGB15(31, 10, 12));
+    draw_text(fb, font_ui_bin, 196, 8, "SP 00:00", RGB15(20, 21, 27));
+    draw_text_c(fb, font_big_bin, 129, 61, wz ? "WASTED" : "BUSTED", RGB15(0, 0, 0));
+    draw_text_c(fb, font_big_bin, 128, 60, wz ? "WASTED" : "BUSTED", wz ? RGB15(31, 5, 7) : RGB15(10, 20, 31));
+    fill_rect(fb, 78, 82, 178, 83, RGB15(29, 23, 7));
+    draw_text_c(fb, font_ui_bin, 128, 94, wz ? "THE BLOCK TAKES $50" : "MPD RAN YOUR NAME. FINE PAID.", RGB15(31, 31, 31));
+    draw_text_c(fb, font_ui_bin, 128, 110, wz ? "YOU WAKE UP AT THE CORNER" : "HEAT OFF. KEEP CLEAN.", RGB15(22, 23, 28));
+    fill_rect(fb, 0, 168, 256, 192, RGB15(2, 2, 5));
+    fill_rect(fb, 0, 168, 256, 169, RGB15(29, 23, 7));
+    draw_text_c(fb, font_ui_bin, 128, 176, "NORTH MEMPHIS 1997", RGB15(20, 21, 27));
+}
+
+/* the MPD patrol stops you when the heat is up: $25 a star, heat cleared. */
+int street_cop_stop(void)
+{
+    if (ec_heat < 2) return 0;
+    int fine = 25 * ec_heat;
+    if (money >= fine) money -= fine; else money = 0;
+    ec_heat = 0; st_heat_cd = HEAT_IDLE;
+    st_busted++; card_kind = 2; card_t = 40;
+    sfx(SFX_BELL); game_save();
+    return 1;
+}
+
+/* ---- 3D: blood, bodies, crews, corner buyers and their boomboxes -------------------------------- */
+static void enemy_pose(Pose *p, float walk, float speed, int mode)
 {
     memset(p, 0, sizeof *p);
-    if (down) {
+    if (mode == 1) {                 /* dead: flat on the ground */
         p->py = -MAT_Y - 0.72f;
         p->sh[0] = p->sh[1] = 150; p->roll[0] = p->roll[1] = 20; p->el[0] = p->el[1] = 8;
         p->kn[0] = p->kn[1] = 4; p->head = 12;
+        return;
+    }
+    if (mode == 2) {                 /* cower: crouched, arms up over the head */
+        p->py = -MAT_Y - 0.34f;
+        p->torso = 26; p->head = -18;
+        p->sh[0] = p->sh[1] = 150; p->roll[0] = p->roll[1] = 28; p->el[0] = p->el[1] = 128;
+        p->kn[0] = p->kn[1] = 62; p->hip[0] = p->hip[1] = 40;
         return;
     }
     float s = sinf(walk), amp = speed > 0.001f ? 1.0f : 0.0f;
@@ -916,76 +776,90 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     glBindTexture(0, 0);
 
-    /* pickups: cassette tapes, relics, weapons and ammo, floating and turning */
-    PickupList *L = &PK[d];
-    for (int i = 0; i < L->n; i++) {
-        Pickup *p = &L->p[i];
-        if (p->taken) continue;
-        float dx = p->x - camx, dz = p->z - camz;
-        if (dx * dx + dz * dz > 900.0f || !in_view2(dx, dz, scy, ccy, 2.0f)) continue;
+    /* blood pools under the bodies */
+    for (int i = 0; i < blood_n; i++) {
+        float dx = blood_x[i] - camx, dz = blood_z[i] - camz;
+        if (dx * dx + dz * dz > 400.0f || !in_view2(dx, dz, scy, ccy, 2.0f)) continue;
         glPushMatrix();
-        glTranslatef(p->x * SC, 0, p->z * SC);
-        float hover = 0.55f + sinf(frame * 0.08f + i * 1.3f) * 0.08f;
-        glTranslatef(0, hover * SC * 4.0f, 0);
-        glRotateY(frame * 1.8f + i * 41.0f);
-        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(27 + (i & 3)));
-        if (p->kind == PK_TAPE) {
-            box(-0.23f, -0.07f, -0.14f, 0.23f, 0.07f, 0.14f, 190, 42, 62);
-            box(-0.16f, 0.071f, -0.09f, 0.16f, 0.076f, 0.09f, 238, 210, 150);
-            box(-0.05f, -0.09f, -0.06f, 0.05f, -0.07f, 0.06f, 30, 30, 34);
-        } else if (p->kind == PK_RELIC) {
-            u8 k = RELICS[p->arg].kind[0];
-            int r = k == 'R' ? 210 : k == 'J' ? 238 : 180;
-            int g = k == 'R' ? 42 : k == 'J' ? 198 : 160;
-            int b = k == 'R' ? 52 : k == 'J' ? 58 : 232;
-            box(-0.11f, -0.10f, -0.11f, 0.11f, 0.12f, 0.11f, r, g, b);
-            box(-0.06f, 0.12f, -0.06f, 0.06f, 0.18f, 0.06f, 244, 208, 64);
-        } else if (p->kind == PK_WEAPON) {
-            box(-0.30f, -0.05f, -0.07f, 0.30f, 0.09f, 0.07f, 54, 56, 66);
-            box(-0.30f, -0.05f, -0.04f, -0.10f, 0.05f, 0.04f, 148, 108, 54);
-        } else {
-            box(-0.16f, -0.10f, -0.12f, 0.16f, 0.12f, 0.12f, 46, 122, 58);
-            box(-0.17f, 0.04f, -0.13f, 0.17f, 0.065f, 0.13f, 232, 206, 90);
-        }
+        glTranslatef(blood_x[i] * SC, 0, blood_z[i] * SC);
+        glBindTexture(0, 0);
+        glPolyFmt(POLY_ALPHA(22) | POLY_CULL_NONE | POLY_ID(24));
+        BEGIN(GL_QUADS);
+        C(150, 8, 14);
+        float r = 0.50f + (i % 3) * 0.14f;
+        V(-r, 0.03f, -r * 0.7f); V(r, 0.03f, -r * 0.7f); V(r, 0.03f, r * 0.7f); V(-r, 0.03f, r * 0.7f);
+        END();
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
         glPopMatrix(1);
     }
 
-    /* gang members (out to ~22 m, like the town's people) and the bodies for a second after a kill */
+    /* the two corner buyers with their boomboxes: the sell spots (green on the map) */
+    for (int k = 0; k < 2; k++) {
+        float bx = st_buy_x[d][k], bz = st_buy_z[d][k];
+        float dx = bx - camx, dz = bz - camz;
+        if (dx * dx + dz * dz > 900.0f || !in_view2(dx, dz, scy, ccy, 2.0f)) continue;
+        glPushMatrix();
+        glTranslatef(bx * SC, 0, bz * SC);
+        box(-0.30f, 0.02f, -0.16f, 0.30f, 0.34f, 0.16f, 30, 30, 36);
+        box(-0.24f, 0.10f, -0.18f, -0.06f, 0.28f, -0.16f, 176, 44, 44);
+        box(0.06f, 0.10f, -0.18f, 0.24f, 0.28f, -0.16f, 176, 44, 44);
+        box(-0.12f, 0.30f, -0.04f, 0.12f, 0.36f, 0.04f, 220, 200, 140);
+        glPopMatrix(1);
+        if (k == 1) continue;
+        float ddx = bx - px, ddz = bz - pz, dd2 = ddx * ddx + ddz * ddz;
+        if (dd2 < 0.04f) continue;
+        Pose bp; memset(&bp, 0, sizeof bp);
+        float bob = sinf(frame * 0.05f + k * 2.1f);
+        bp.sh[0] = bp.sh[1] = 34; bp.el[0] = bp.el[1] = 112; bp.roll[0] = bp.roll[1] = 40;
+        bp.kn[0] = bp.kn[1] = 6; bp.head = bob * 5.0f; bp.torso = bob * 2.0f; bp.py = -MAT_Y;
+        wr_lod = 1;
+        draw_wrestler(&blook[d], bx, bz, 150.0f + k * 70.0f, &bp, 20);
+        wr_lod = 0;
+    }
+
+    /* producers, crews and the bodies (bodies stay a while so the player can record) */
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
-        int down = 0;
+        int down = 0, cower = 0;
         if (!g->alive) {
-            if (g->dead_t > 90) continue;
+            if (g->dead_t > 1000) continue;
             down = 1;
-        }
+        } else if (gang_state[d][i] == ST_COWER) cower = 1;
         float dx = g->x - camx, dz = g->z - camz;
         if (dx * dx + dz * dz > 484.0f || !in_view2(dx, dz, scy, ccy, 1.5f)) continue;
         float ddx = g->x - px, ddz = g->z - pz, dd2 = ddx * ddx + ddz * ddz;
         if (dd2 < 0.04f) continue;
         Pose gp;
         if (down) enemy_pose(&gp, 0, 0, 1);
+        else if (cower) enemy_pose(&gp, g->walk, g->speed, 2);
         else enemy_pose(&gp, g->walk, g->speed, 0);
         wr_lod = dd2 > 64.0f ? 2 : 1;
         draw_wrestler(&glook[d], g->x, g->z, g->yaw, &gp, 18 + (i & 7));
         wr_lod = 0;
-    }
-
-    /* story waypoint: a gold pillar of light on whatever the story wants next (a spot, a gang member,
-     * a relic or tape, or the road out of the district) */
-    {
-        float tx = 0, tz = 0; int on_exit = 0;
-        if (ms_target(&tx, &tz, &on_exit)) {
+        if (gang_shot[d][i] > 0) {    /* muzzle flash at the gun */
+            float mx = g->x + sinf(g->yaw / 57.3f) * 0.55f, mz = g->z + cosf(g->yaw / 57.3f) * 0.55f;
             glPushMatrix();
-            glTranslatef(tx * SC, 0, tz * SC);
-            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(31));
-            box(-0.05f, 0.0f, -0.05f, 0.05f, 0.92f, 0.05f, 255, 210, 60);
-            box(-0.17f, 0.30f, -0.17f, 0.17f, 0.40f, 0.17f, 255, 236, 140);
+            glTranslatef(mx * SC, 0, mz * SC);
+            glTranslatef(0, 1.2f, 0);
+            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(30));
+            box(-0.09f, -0.09f, -0.09f, 0.09f, 0.09f, 0.09f, 254, 220, 120);
             glPopMatrix(1);
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
         }
     }
 
-    /* muzzle flash and impact spark */
+    /* the recording reel: a cold ring of light over a fresh body while the deck rolls */
+    if (st_rec_on && st_near_body >= 0) {
+        Gang *g = &en[d][st_near_body];
+        glPushMatrix();
+        glTranslatef(g->x * SC, 0, g->z * SC);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(31));
+        box(-0.55f, 0.02f, -0.55f, -0.47f, 0.06f, 0.55f, 240, 40, 40);
+        box(0.47f, 0.02f, -0.55f, 0.55f, 0.06f, 0.55f, 240, 40, 40);
+        glPopMatrix(1);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    }
+
     if (st_muzzle > 0) {
         glPushMatrix();
         glTranslatef(st_muz_x * SC, 0, st_muz_z * SC);
@@ -999,160 +873,99 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
         glTranslatef(st_fx_x * SC, 0, st_fx_z * SC);
         glTranslatef(0, 1.15f * SC * 4.0f, 0);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(31));
-        box(-0.10f, -0.10f, -0.10f, 0.10f, 0.10f, 0.10f, 252, 226, 120);
+        box(-0.10f, -0.10f, -0.10f, 0.10f, 0.10f, 0.10f, 250, 36, 34);
         glPopMatrix(1);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     }
 }
 
-/* ---- bottom screen */
+/* ---- bottom screen (phone map + HUD icons) ------------------------------------------------------ */
 void street_map_draw(u16 *fb, int d)
 {
     if (d < 0 || d >= N_DIST) return;
-    PickupList *L = &PK[d];
-    for (int i = 0; i < L->n; i++) {
-        Pickup *p = &L->p[i];
-        if (p->taken) continue;
-        int x = 128 + (int)(p->x * 2.6f), y = 96 + (int)(p->z * 1.6f);
-        u16 col = p->kind == PK_TAPE ? RGB15(31, 8, 24) : p->kind == PK_RELIC ? RGB15(24, 31, 10) : p->kind == PK_WEAPON ? RGB15(10, 22, 31) : RGB15(22, 22, 26);
-        fill_rect(fb, x - 1, y - 1, x + 2, y + 2, col);
-        if (p->kind == PK_TAPE) fill_rect(fb, x, y, x + 1, y + 1, RGB15(31, 31, 20));
+    for (int k = 0; k < 2; k++) {                     /* corner buyers: green squares */
+        int x = 128 + (int)(st_buy_x[d][k] * 2.6f), y = 96 + (int)(st_buy_z[d][k] * 1.6f);
+        fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 26, 12));
+        fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(14, 31, 18));
     }
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
         if (!g->alive) continue;
         int x = 128 + (int)(g->x * 2.6f), y = 96 + (int)(g->z * 1.6f);
-        fill_rect(fb, x - 1, y - 1, x + 1, y + 1, g->leader ? RGB15(31, 26, 8) : RGB15(31, 6, 6));
+        if (g->leader) {
+            int m = master_of(d, i);
+            int taken = (m >= 0 && (ec_masters & (1 << m)));
+            fill_rect(fb, x - 2, y - 2, x + 3, y + 3, taken ? RGB15(15, 13, 10) : RGB15(31, 24, 6));
+        } else fill_rect(fb, x - 1, y - 1, x + 2, y + 2, RGB15(31, 6, 6));
     }
-    /* the story waypoint on the map: a flashing gold marker */
-    {
-        float tx = 0, tz = 0; int on_exit = 0;
-        if (d == st_district && ms_target(&tx, &tz, &on_exit)) {
-            int x = 128 + (int)(tx * 2.6f), y = 96 + (int)(tz * 1.6f);
-            if (x < 8) x = 8; if (x > 248) x = 248; if (y < 44) y = 44; if (y > 150) y = 150;
-            u16 col = ((frame >> 5) & 1) ? RGB15(31, 30, 18) : RGB15(31, 18, 4);
-            fill_rect(fb, x - 3, y - 1, x + 4, y, col); fill_rect(fb, x - 3, y + 1, x + 4, y + 2, col);
-            fill_rect(fb, x - 1, y - 3, x, y + 4, col); fill_rect(fb, x + 1, y - 3, x + 2, y + 4, col);
-        }
-    }
+}
+
+static void wanted_star(u16 *fb, int x, int y, int lit)
+{
+    static const u16 ROW[9] = { 0x010, 0x010, 0x038, 0x1FF, 0x0FE, 0x07C, 0x06C, 0x0C6, 0x082 };
+    u16 col = lit ? RGB15(31, 26, 8) : RGB15(11, 11, 16);
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++)
+            if (ROW[r] & (1 << (8 - c))) fb[(y + r) * 256 + x + c] = col | BIT(15);
 }
 
 void street_hud_draw(u16 *fb, int d)
 {
     if (d < 0 || d >= N_DIST) return;
     char b[32];
-    /* second line of the phone header: never covers the map or the pickups on it */
     snprintf(b, sizeof b, "HP %d", st_hp);
     draw_text(fb, font_ui_bin, 6, 11, b, st_hp < 35 ? RGB15(31, 8, 8) : RGB15(31, 31, 31));
-    fill_rect(fb, 42, 12, 96, 17, RGB15(10, 10, 14));
-    int w = st_maxhp > 0 ? st_hp * 52 / st_maxhp : 0; if (w < 0) w = 0; if (w > 52) w = 52;
+    fill_rect(fb, 42, 12, 94, 17, RGB15(10, 10, 14));
+    int w = st_maxhp > 0 ? st_hp * 48 / st_maxhp : 0; if (w < 0) w = 0; if (w > 48) w = 48;
     if (w) fill_rect(fb, 42, 12, 42 + w, 17, st_hp < 35 ? RGB15(30, 8, 8) : (st_hp < 65 ? RGB15(30, 22, 6) : RGB15(10, 28, 14)));
     int wa = st_weapon; if (wa < 0 || wa >= N_WEAP) wa = 0;
     snprintf(b, sizeof b, "%s %d", WSHORT[wa], st_ammo[wa]);
     draw_text(fb, font_ui_bin, 100, 11, b, st_ammo[wa] > 0 ? RGB15(31, 26, 8) : RGB15(31, 8, 8));
-    int nt = 0; for (int i = 0; i < N_TAPES; i++) if (st_tape_mask & (1 << i)) nt++;
-    snprintf(b, sizeof b, "TAPES %d/8", nt);
-    draw_text(fb, font_ui_bin, 146, 11, b, RGB15(24, 25, 31));
-    for (int i = 0; i < 5; i++) fill_rect(fb, 206 + i * 7, 13, 210 + i * 7, 17, i < st_heat ? RGB15(31, 8, 8) : RGB15(12, 12, 16));
-    if (st_equip >= 0) fill_rect(fb, 243, 12, 248, 17, RGB15(31, 26, 8));
-    (void)GANGS;
+    snprintf(b, sizeof b, "M%d/8", econ_masters_count());
+    draw_text(fb, font_ui_bin, 148, 11, b, RGB15(24, 25, 31));
+    for (int i = 0; i < 5; i++) wanted_star(fb, 198 + i * 10, 11, i < ec_heat);
+    /* FEAR row under the header: five bars for the district you are in */
+    draw_text(fb, font_ui_bin, 6, 22, "FEAR", RGB15(31, 14, 20));
+    for (int i = 0; i < 5; i++) {
+        int on = i < ec_fear[d];
+        fill_rect(fb, 34 + i * 11, 23, 42 + i * 11, 31, RGB15(9, 9, 13));
+        if (on) fill_rect(fb, 35 + i * 11, 24, 41 + i * 11, 30, RGB15(31, 10 + i * 3, 8));
+    }
+    snprintf(b, sizeof b, "PLAIN %d  CURSED %d", ec_plain, ec_cursed);
+    draw_text_fit(fb, font_ui_bin, 186, 22, b, RGB15(24, 25, 31), 136);
 }
 
-static void satchel_tapes(u16 *fb)
+void street_objective_draw(u16 *fb)
 {
-    int y = 43;
-    for (int i = 0; i < N_TAPES; i++) {
-        int got = (st_tape_mask & (1 << i)) != 0;
-        if (i == st_sel) fill_rect(fb, 6, y - 1, 250, y + 9, RGB15(20, 16, 4));
-        char b[64];
-        snprintf(b, sizeof b, "[%c] %d %s", got ? 'X' : ' ', i + 1, TAPES[i].name);
-        draw_text_fit(fb, font_ui_bin, 128, y, b, i == st_sel ? RGB15(31, 28, 12) : (got ? RGB15(31, 31, 31) : RGB15(15, 16, 22)), 240);
-        y += 11;
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    char b[80];
+    if (st_rec_on) {
+        int w = st_rec_prog * 130 / REC_FRAMES; if (w > 130) w = 130;
+        fill_rect(fb, 4, 168, 252, 185, RGB15(2, 2, 5));
+        fill_rect(fb, 4, 168, 252, 169, RGB15(29, 23, 7));
+        fill_rect(fb, 14, 173, 14, 180, RGB15(26, 8, 8)); fill_rect(fb, 19, 173, 19, 180, RGB15(26, 8, 8));
+        fill_rect(fb, 10, 175, 23, 177, RGB15(26, 8, 8));
+        draw_text(fb, font_ui_bin, 30, 172, "REC", RGB15(31, 12, 12));
+        fill_rect(fb, 62, 174, 196, 181, RGB15(14, 14, 18));
+        if (w > 0) fill_rect(fb, 62, 174, 62 + w, 181, RGB15(190 >> 3, 24 >> 3, 24 >> 3) | BIT(15));
+        draw_text_fit(fb, font_ui_bin, 224, 172, "HOLD R", RGB15(31, 26, 8), 52);
+        return;
     }
-    fill_rect(fb, 6, 132, 250, 175, RGB15(1, 1, 3));
-    fill_rect(fb, 6, 132, 250, 133, RGB15(29, 23, 7));
-    int ty = 135;
-    int got = (st_tape_mask & (1 << st_sel)) != 0;
-    if (got) {
-        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].legend, RGB15(31, 28, 12), 10, 170);
-        st_wrap(fb, 10, &ty, 236, TAPES[st_sel].truth, RGB15(24, 25, 31), 10, 170);
-    } else {
-        char b[80];
-        snprintf(b, sizeof b, "NOT FOUND. SEARCH %s.", TAPES[st_sel].where);
-        st_wrap(fb, 10, &ty, 236, b, RGB15(31, 14, 20), 10, 170);
-        st_wrap(fb, 10, &ty, 236, "TAPES ARE THE PINK BLIPS ON THE PHONE MAP.", RGB15(22, 23, 28), 10, 170);
+    if (st_near_body >= 0) {
+        draw_text_fit(fb, font_ui_bin, 128, 171, "HOLD R: RECORD THE SAMPLE", RGB15(31, 26, 8), 246);
+        return;
     }
-}
-
-static void satchel_relics(u16 *fb)
-{
-    int y = 44;
-    for (int i = 0; i < N_RELICS; i++) {
-        int got = (st_relic_mask & (1 << i)) != 0;
-        if (i == st_sel) fill_rect(fb, 6, y - 1, 250, y + 11, RGB15(20, 16, 4));
-        char b[64];
-        snprintf(b, sizeof b, "[%c] %-16s %s%s", got ? 'X' : ' ', RELICS[i].name, RELICS[i].kind, st_equip == i ? " *" : "");
-        draw_text_fit(fb, font_ui_bin, 128, y, b, i == st_sel ? RGB15(31, 28, 12) : (got ? RGB15(31, 31, 31) : RGB15(15, 16, 22)), 240);
-        y += 13;
+    if (st_near_buyer >= 0) {
+        int price = ec_cursed > 0 ? econ_price(d, 1, ec_cstack[ec_cursed - 1]) : (ec_plain > 0 ? econ_price(d, 0, 0) : 0);
+        if (price > 0) {
+            snprintf(b, sizeof b, "A: SELL %s DUB  $%d", ec_cursed > 0 ? "CURSED" : "PLAIN", price);
+            draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(31, 28, 12), 246);
+        } else draw_text_fit(fb, font_ui_bin, 128, 171, "NO DUBS - PRESS THEM AT THE TAPE LAB", RGB15(31, 14, 20), 246);
+        return;
     }
-    fill_rect(fb, 6, 132, 250, 175, RGB15(1, 1, 3));
-    fill_rect(fb, 6, 132, 250, 133, RGB15(29, 23, 7));
-    int ty = 135;
-    int got = (st_relic_mask & (1 << st_sel)) != 0;
-    char b[96];
-    if (got) {
-        snprintf(b, sizeof b, "%s  %s  %s", RELICS[st_sel].name, RELICS[st_sel].kind, st_equip == st_sel ? "EQUIPPED" : "A: EQUIP");
-        st_wrap(fb, 10, &ty, 236, b, RGB15(31, 26, 8), 10, 170);
-        st_wrap(fb, 10, &ty, 236, RELICS[st_sel].effect, RGB15(18, 30, 18), 10, 170);
-        st_wrap(fb, 10, &ty, 236, RELICS[st_sel].desc, RGB15(24, 25, 31), 10, 170);
-    } else {
-        snprintf(b, sizeof b, "NOT FOUND. SEARCH %s.", RELICS[st_sel].where);
-        st_wrap(fb, 10, &ty, 236, b, RGB15(31, 14, 20), 10, 170);
-        st_wrap(fb, 10, &ty, 236, "RELICS ARE THE GREEN BLIPS ON THE PHONE MAP.", RGB15(22, 23, 28), 10, 170);
-    }
-}
-
-static void satchel_lore(u16 *fb)
-{
-    int y = 44;
-    st_wrap(fb, 10, &y, 236,
-            "JULY 2017. AN ANON ON 4CHAN /X/ SAID EIGHT 1990S MEMPHIS TAPES WERE CURSED: MURDER "
-            "VICTIMS' SOULS TRAPPED IN THE TAPE. LISTENING CAUSES DREAD AND HALLUCINATIONS.",
-            RGB15(31, 28, 12), 10, 172);
-    y += 2;
-    st_wrap(fb, 10, &y, 236,
-            "TRUTH: CHEAP 4-TRACKS, WORN CASSETTES AND A TR-808. HORRORCORE IMAGERY WAS REBELLION "
-            "AND A METAPHOR FOR POVERTY AND VIOLENCE. THE CURSE IS A STORY.",
-            RGB15(24, 25, 31), 10, 172);
-    y += 2;
-    st_wrap(fb, 10, &y, 236,
-            "TURF: SMOKE CITY CREW. FRAYSER HOUNDS. RALEIGH SYNDICATE. HYDE PARK KINGS.",
-            RGB15(31, 14, 20), 10, 172);
-}
-
-void street_satchel_draw(u16 *fb)
-{
-    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 64, 2 + y / 96, 5 + y / 40));
-    fill_rect(fb, 0, 0, 256, 24, RGB15(9, 3, 10)); fill_rect(fb, 0, 24, 256, 26, RGB15(29, 23, 7));
-    draw_text(fb, font_big_bin, 10, 4, "SIGIL CASE", RGB15(31, 26, 8));
-    char b[24]; sprintf(b, "$%d", money);
-    draw_text(fb, font_ui_bin, 250 - text_width(font_ui_bin, b), 6, b, RGB15(31, 26, 8));
-    int nt = 0, nr = 0;
-    for (int i = 0; i < N_TAPES; i++) if (st_tape_mask & (1 << i)) nt++;
-    for (int i = 0; i < N_RELICS; i++) if (st_relic_mask & (1 << i)) nr++;
-    static const char *const TABS[3] = { "TAPES", "RELICS", "LORE" };
-    char tb[20];
-    for (int i = 0; i < 3; i++) {
-        int x = 10 + i * 82;
-        if (i == 0) snprintf(tb, sizeof tb, "TAPES %d/8", nt);
-        else if (i == 1) snprintf(tb, sizeof tb, "RELICS %d/6", nr);
-        else snprintf(tb, sizeof tb, "%s", TABS[i]);
-        if (i == st_tab) fill_rect(fb, x - 4, 29, x + 72, 41, RGB15(24, 12, 4));
-        draw_text(fb, font_ui_bin, x, 31, tb, i == st_tab ? RGB15(31, 31, 31) : RGB15(20, 21, 27));
-    }
-    fill_rect(fb, 0, 176, 256, 192, RGB15(3, 3, 7)); fill_rect(fb, 0, 176, 256, 177, RGB15(29, 23, 7));
-    if (st_tab == 0) satchel_tapes(fb);
-    else if (st_tab == 1) satchel_relics(fb);
-    else satchel_lore(fb);
-    draw_text_fit(fb, font_ui_bin, 128, 180, "L/B:CLOSE L/R:TAB UP/DOWN:PICK A:EQUIP", RGB15(20, 21, 27), 240);
+    if (ec_sample_val > 0)
+        snprintf(b, sizeof b, "SAMPLE: %s x%d  -  PRESS IT AT THE TAPE LAB", econ_sample_name(ec_sample_kind), ec_sample_val);
+    else
+        snprintf(b, sizeof b, "MASTERS %d/8   FEAR %d   DUB %d", econ_masters_count(), ec_fear[d], ec_plain + ec_cursed);
+    draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(24, 25, 31), 246);
 }

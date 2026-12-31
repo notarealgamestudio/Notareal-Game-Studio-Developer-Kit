@@ -100,3 +100,77 @@ Captured in headless DeSmuME from the built ROMs (256x192 top screen above, 192x
 - 72_sas_white_sentry_zoom.png: 5x zoom crop of screen 70 to read the white face, bush hat, olive tunic and webbing.
 - 73_zanla_zipra_fighters_zoom.png: 3x zoom crop of screen 71 to read the dark faces, bush hats/caps and olive/light-khaki/brown-khaki uniforms.
 - 74_shipping_lz_sentry.png: shipping ROM at the landing zone: C Squadron sentry in olive kit with pale face and the HUD/objective, captured before the final darkening of the enemy face wrap (SAS palette unchanged).
+
+## Added with WP-7.206 (reference deep dive visual pass)
+
+- 75_world_new_look_objective.png: shipping ROM in play after the tutorial: warm sky with flat clouds, grass/earth ground with a worn earth track, dense trees, bushes and rocks, compact wrapped OBJECTIVE card ("REACH THE OVERLOOK ABOVE / THE CAMP") with progress pips, gold/white COMMAND subtitle band at the bottom of the 3D view, and a clean bottom HUD with the starburst FIRE icon and single reserve-ammo number.
+- 76_field_note_compact.png: shipping ROM at the mission-1 spawn: compact FIELD NOTE 2/2 card with two instruction lines, COMMAND subtitle, landing-zone truck/crates/sandbag staging, and the bottom HUD with no radio box over the controls.
+- 77_fireball_test.png: temporary test ROM (short-hold charge at the spawn, later objective moved off the spawn; not shipped data): the new translucent orange fireball billboard fading after a blast, replacing the old yellow box slabs.
+
+## Added with WP-7.207 (visual depth pass, ranked items 1-5)
+
+- 78_foliage_cutout_gate.png: shipping ROM walking the track to the camp gate: pre-rendered acacia and thorn-bush cut-out sprites (crossed colour-key quads) replacing the old blobby canopies, the new timber gate arch with painted sign board, the camp flagpole with waving green/white flag, cut-off trees and bushes now casting contact shadows and dirt aprons, and far fighters drawn from the pre-rendered enemy sprite billboards. 
+- 79_camp_gate_huts.png: test ROM spawned inside the gate (temporary spawn, not shipped data): round thatch huts with door frames, shuttered windows, eave poles and roof finials, enemy standing at mid range (3D mesh LOD1), red threat diamonds, worn dirt around the buildings and the screen-edge vignette.
+- 80_far_fighters_towers.png: test ROM spawned on the track outside the camp (temporary spawn): distant enemy sprites as 2D billboards, the gate arch, flagpole, watchtowers and drums inside the camp, cut-out trees framing the road, tire ruts pressed into the road slab.
+
+## Added with WP-7.208 (weapon viewmodel, world motion, HUD cards, mission landmarks)
+
+- 81_rhodesia_campfire_radar.png: test ROM spawned inside the camp (temporary spawn, not shipped data): the new campfire prop (stone ring, crossed logs, flickering orange flame and rising smoke) in the yard, the radar with enemy blips carrying heading ticks and facing rings, and red threat diamonds.
+- 82_rhodesia_knife_swing.png: test ROM mid knife swing: the 64x64 combat-knife cut-out (steel blade, leather grip, gloved hand, olive sleeve) drawn across the view in place of the rifle.
+- 83_rhodesia_reload_pose.png: test ROM mid reload: the weapon dipped with the second reload frame (fresh magazine lifted by the support hand).
+- 84_rhodesia_river_water.png: test ROM on the Tete bridge approach (shipped mission data in slot 1, temporary spawn): the river surface drawn live with scrolling water texture, plus the gate landmarks and radar.
+- 85_rhodesia_pause_card.png: pause menu restyled as the smoked-glass card (dark body, green accent frame and bar, header bar, cut corner) over the mission HUD.
+- 86_rhodesia_debrief_card.png: win debrief restyled as the same card (green accent frame and bar, header band with gold marker, cut corner); test ROM with objectives placed at the spawn (temporary test data, not shipped).
+
+## Added with WP-7.209 (traditional Rhodesian-style audio, soldier motion, live animated title)
+
+- 86_rhodesia_debrief_card.png: recaptured win debrief so the top screen shows the mission art card again (texture VRAM now uses banks A, B and D plus palettes F and G, so the art card no longer samples white).
+- 87_rhodesia_live_title.png: shipping ROM title screen: the top screen is now a live 3D orbit of the mission-0 camp gate with waving flag, tree line and sky; bottom screen shows the operations grid with the pulsing selected plate, waving flag, moving sweep bar, pulsing DEPLOY button with chevrons and blinking archive arrows.
+- 88_rhodesia_title_deploy_pulse.png: same title a few frames later: selected plate frame and DEPLOY button at a different pulse phase, 3D orbit camera slightly moved.
+- 89_rhodesia_deploy_fade.png: deploy fade-out: the title dims to black during the transition into the loading card.
+- 90_rhodesia_loading_art.png: loading card fading in: mission art on the top screen (panned and zoomed), OP NEUTRON panel, progress bar on the bottom screen.
+- 91_rhodesia_loading_art_drift.png: same loading card later: the art has drifted (slow pan/zoom) and the progress bar is longer.
+- 92_rhodesia_intro_card.png: mission intro: letterboxed 3D camp shot on top, typed radio line and reel card on the bottom screen.
+- 93_rhodesia_field_note_gate.png: mission 0 play from the landing zone: FIELD NOTE 1/2, COMMAND line, objective card, camp gate ahead, HUD with radar, HP/ammo tubes and touch controls.
+- 94_rhodesia_pause_pulse.png: pause card over the mission view: RESUME plate pulsing, CONTROLS / RESTART MISSION / MISSION SELECT rows and the help line.
+- 95_rhodesia_close_enemy_idle.png: close-range (about 3.4 m) ZANLA rifleman unalerted: new per-type arms and AK rifle held across the body (hip carry), hip and shoulder pivots visible.
+- 96_rhodesia_close_enemy_aim.png: same rifleman alerted: arms ease up to the shoulder aim pose, rifle raised toward the player.
+- 97_rhodesia_close_enemy_muzzle.png: same rifleman firing: muzzle flash now sits at the raised rifle muzzle, not the chest.
+
+## Added with WP-7.210 (D-pad turn by default, enemies hold fire until on screen)
+
+- 98_rhodesia_turn_tutorial.png: shipped ROM, mission 1: field note 1/2 now reads "HOLD UP TO WALK / LEFT/RIGHT TO TURN"; the two C Squadron sentries stand at the gate, HP 100.
+- 99_rhodesia_turned_right.png: holding D-pad RIGHT for 70 frames turns the view about 90 degrees (compass N to NE/E, view now faces the trees and a C Squadron radio line plays); field note 2/2 reads "LOOK: D-PAD OR STYLUS / A FIRE B AIM", HP 100.
+- 100_rhodesia_controls_screen.png: pause CONTROLS screen with the new defaults: FIRE A, AIM B, RELOAD X, USE Y, WEAPON L, KNIFE R, D-PAD SIDES TURN.
+
+## Added with WP-7.211 (action intro: air strike and ground assault)
+
+- 101_rhodesia_intro_jet_flyover.png: shipped ROM, intro shot 1 (about 3.5 s in): a dark jet crosses the sky just ahead of the high camera with its exhaust trail, heading for the camp; top bar reads "CHIMOIO, MOZAMBIQUE - MARCH 1979", bottom bar "AIR STRIKE INBOUND // GUNS ON THE CAMP", touch card REEL 1 // AIR STRIKE, SHOT 1/4.
+- 102_rhodesia_intro_airstrike.png: shot 1 later: fireballs and rising smoke columns over the gate, yard and store hut, with the second jet above; the typed reel line has finished on the touch card.
+- 103_rhodesia_intro_assault.png: shot 2: five C Squadron SAS troopers in olive fatigues advance on the camp gate, muzzle flash and tracer streaks into the camp, flag and huts ahead; caption "C SQUADRON STORMS THE CAMP. GUNS AND GRENADES.", REEL 2 // THE ASSAULT, SHOT 2/4.
+- 104_rhodesia_intro_gate_down.png: shot 3: the outside sentries are down (both bodies lie on the track), a large fireball blooms at the gate with smoke; caption "SENTRIES DOWN. THE GATE IS OPEN.", REEL 3 // THE GATE, SHOT 3/4.
+- 105_rhodesia_intro_move_out.png: shot 4: from behind the player, three SAS troopers push toward the camp firing, the jet makes its second pass, the camp burns; caption "MOVE OUT.", REEL 4 // MOVE OUT.
+
+## Added with WP-7.213 (deep-dive fix list)
+
+All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlocks only OP NEUTRON).
+
+- 106_rhodesia_wp7213_title_logo.png: the new title logo card over the live 3D backdrop, with the operations grid and dossier below.
+- 107_rhodesia_wp7213_loading_art.png: OP NEUTRON loading screen with the RART mission picture on top (LZSS-decoded) and the wrapped brief and map below.
+- 108_rhodesia_wp7213_intro_reel1.png: intro reel 1 with the two-line letterbox captions sized to their bars, the air strike and fireballs on the camp.
+- 109_rhodesia_wp7213_intro_assault.png: intro reel 2, SAS troopers advancing and firing while the camp guards return fire.
+- 110_rhodesia_wp7213_intro_gate.png: intro reel 3, the gate sentries down and the gate blasted.
+- 111_rhodesia_wp7213_play_hud.png: play HUD with the field-note band, objective strip, weapon plates, key badges, HP/ammo and radar (CLEAR state).
+- 112_rhodesia_wp7213_play_contact.png: play HUD in CONTACT with the radio subtitle card and the reload plate lit.
+- 113_rhodesia_wp7213_pause.png: pause card on the clean top screen with centred hints including SEL: CROUCH.
+
+## Added with WP-7.214 (war art pass: olive field console and golden-hour atmosphere)
+
+All from the shipping ROM in headless DeSmuME (mission 1; a fresh profile unlocks only OP NEUTRON). The look follows the Call of Duty: World at War DS reference (ElJaviLuki/COD_WAW_DS): its asset dumps were studied and its ROM was booted in the same harness, but no Activision art, sound or code is used.
+
+- 114_rhodesia_wp7214_title_console.png: the title logo card over the live golden-hour 3D backdrop (warm sun, acacias, rifle viewmodel) with the olive-drab mission-select console below: metal header band, olive operation plates, selected plate in lime, dossier and map.
+- 115_rhodesia_wp7214_loading_console.png: OP NEUTRON loading card: golden-hour mission art on top (RART, LZSS), olive console below with the live map, LOADING..., wrapped brief, OPERATION BRIEF lines and progress bar.
+- 116_rhodesia_wp7214_intro_dusk.png: intro reel 1 at dusk: violet sky, dark plum hills, flag and camp below, letterbox caption bars, REEL 1 // AIR STRIKE on the touch card.
+- 119_rhodesia_wp7214_intro_airstrike_dusk.png: intro reel 1 later: fireballs and rising smoke on the camp under the warm dusk sky with the air-strike caption and progress bar.
+- 117_rhodesia_wp7214_play_console.png: play HUD on mission 1: gold sun glow on the horizon under a violet-pink sky, dark hills, acacia silhouettes, warm red-earth track; lower screen is the olive field console with FIRE/KNIFE/AIM/RELOAD metal keys and rivets, weapon plates, HP/AMMO gauges with tick marks, compass strip, bezel radar with degree ticks and gold north marker, state row CLEAR, airstrike bar and KILLS/SCR.
+- 118_rhodesia_wp7214_pause_console.png: pause card (RESUME / CONTROLS / RESTART MISSION / MISSION SELECT, key hints including SEL: CROUCH) on the olive console background.

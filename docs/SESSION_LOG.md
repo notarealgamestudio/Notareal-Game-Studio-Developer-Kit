@@ -1,3 +1,14 @@
+## 2026-12-31 - Freebuff - Battle for Rhodesia: B aim spun and flipped the top screen, A also jumped (WP-7.228)
+
+Owner: TikTok clip and "when I hit the a and b button rather than aiming and firing it just spins the screen around making it pretty much unplayable".
+
+- **Cause (reproduced here):** the aim value `rhod_ads` is an integer 0..100, but `render()` used `gluPerspective(48.0f - rhod_ads * 8.0f, ...)`: at full aim the field of view was -752 degrees. As B is held the projection collapses and flips, so the whole top screen rolls, mirrors and turns upside down (the gun and crosshair are drawn through the same projection); the bottom HUD stays correct and the ammo still changes. Headless DeSmuME on the WP-7.227 ROM with B held at the camp shows the same flipped top screen as the clip.
+- **Second fault:** the generic A-jump block ran in `M_RHOD`, so every fire press also made the player hop. It now skips `M_RHOD`.
+- **Fix, `ds/engine/world3d/source/main.c`:** `gluPerspective(48.0f - rhod_ads * 0.08f, ...)` gives 48 degrees at the hip and 40 at full aim; the jump condition gains `&& mode != M_RHOD`.
+- **Checks (headless DeSmuME, shipping ROM):** before the fix, B held during mission 1 flips the top screen (tmp run, screenshot saved as screen 136 from the WP-7.227 ROM); after it, B zooms the camp view cleanly with the gun centred and the view upright (screen 137), and rapid A fire taps with B aim at the gate are clean (screen 138). Ammo drops, contact radio line and HUD correct.
+- **ROM:** 1,616,260 B, data block 965,760 B, NRVerify ok, md5 `c41a6ed4029408d8aa1d0180855e5826`; artifact, zip and `downloads/ROMs_2026-12-12/roms/NDS/Battle for Rhodesia - C Squadron.nds` updated.
+- **NOT VERIFIED:** DraStic on the RG DS Plus; sound.
+
 ## 2026-12-31 - Freebuff - Battle for Rhodesia: fit every frame in the DS polygon/vertex budget (WP-7.227)
 
 Owner: "It opens from a drastic." (the RG DS Plus DraStic core shows the missing gun overlay and the spinning body parts; DeSmuME draws clean).

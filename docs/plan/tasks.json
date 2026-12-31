@@ -5616,6 +5616,23 @@
       "depends": [
         "WP-7.222"
       ]
+    },
+    {
+      "id": "WP-7.228",
+      "area": "Battle for Rhodesia: aiming with B spins and flips the top screen; firing with A also makes the player jump",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner: 'when I hit the a and b button rather than aiming and firing it just spins the screen around making it pretty much unplayable.' In the TikTok clip the top screen rolls, mirrors and flips upside down while the bottom HUD stays correct and ammo changes.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "The aim value rhod_ads is an integer 0..100, but render() used gluPerspective(48.0f - rhod_ads * 8.0f, ...) as the camera field of view: full aim asked for -752 degrees, so the projection collapsed and flipped while B was held (reproduced in headless DeSmuME with the WP-7.227 ROM: holding B at the camp flipped the top screen exactly like the clip). Fixed to 48.0f - rhod_ads * 0.08f (48 to 40 degrees). The generic A-jump block also ran in M_RHOD, so every shot hopped the player; it now skips M_RHOD and A only fires. ROM 1,616,260 B md5 c41a6ed4029408d8aa1d0180855e5826, block 965,760 B, NRVerify ok; headless DeSmuME screens 136 (before, flip), 137 (aim zoom clean), 138 (firing at the gate clean); tests pass. NOT VERIFIED: DraStic on the RG DS Plus, sound.",
+      "done_when": "Holding B aims with a narrow field of view and an upright view; A fires without jumping in Rhodesia; emulator screens clean; tests pass; docs updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.227"
+      ]
     }
   ]
 }

@@ -1029,7 +1029,7 @@ static void step_player(void)
     float half = H->half / 8.0f; if (half > 8) { if (px > half - 1) px = half - 1; if (px < -half + 1) px = -half + 1; if (pz > half - 1) pz = half - 1; if (pz < -half + 1) pz = -half + 1; }
     float fl = floor_at(px, pz, py, RAD); if (!onground || vy > 0) { /* airborne */ } else { if (fl > py) { py += (fl - py) * (mode == M_RHOD ? 0.4f : 1.0f); if (fl - py < 0.03f) py = fl; } }
     if (plat && onground) jt += 1;
-    if ((kd & KEY_A) && onground && !drv) {
+    if ((kd & KEY_A) && onground && !drv && mode != M_RHOD) {
         if (plat) {
             if (jt < 12 && spd > sp * 0.4f) jchain = jchain < 2 ? jchain + 1 : 0; else jchain = 0;
             float k = jchain == 2 ? 1.64f : jchain == 1 ? 1.24f : 1.0f;   // single / double / triple jump heights (Mario 64: 42 / 52 / 69)
@@ -3909,7 +3909,7 @@ static void render(void)
 {
     fr_begin();
     u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); if (mode == M_RHOD) { for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) rhod_hitk[e]--; if (rhod_cur >= 0) { rhod_track_init(); rhod_scatter_init(); } } glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
-    if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(48.0f - rhod_ads * 8.0f, 256.0f / 192.0f, 0.05f, 22.0f);
+    if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(48.0f - rhod_ads * 0.08f, 256.0f / 192.0f, 0.05f, 22.0f);
         { int fr = (skyc & 31) + 3, fg2 = ((skyc >> 5) & 31) + 2, fb = ((skyc >> 10) & 31) + 4; if (fr > 31) fr = 31; if (fg2 > 31) fg2 = 31; if (fb > 31) fb = 31;
           for (int fi = 0; fi < 32; fi++) { int fd = fi * 127 / 21; if (fd > 127) fd = 127; glFogDensity(fi, fd); } } }
     if (mode == M_RHOD) glEnable(GL_TEXTURE_2D);

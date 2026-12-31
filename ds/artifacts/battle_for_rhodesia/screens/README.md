@@ -206,3 +206,12 @@ All from headless DeSmuME on the shipping ROM (md5 2717e4b96c30e239e3f44e8f6323e
 - 133_rhodesia_wp7227_play_start_budget.png: OP NEUTRON start: field note band, objective strip, radio subtitle, crosshair and gun drawn with the world (5,718 vertices / 1,536 polygons in that frame).
 - 134_rhodesia_wp7227_play_overlook_budget.png: overlooking the camp at the first field note: trees, camp props within 26 m, nearest grass chunk, sentries, gun and HUD intact.
 - 135_rhodesia_wp7227_play_contact_budget.png: soldiers at the gate (sprite billboards beyond 7 m), contact radio line, crosshair and gun intact.
+
+
+## Added with WP-7.228 (aim zoom and fire button fix)
+
+All from headless DeSmuME, mission 1.
+
+- 136_rhodesia_wp7228_aim_before_flip.png: previous ROM (md5 2717e4b9) with B held at the camp: the top screen is flipped and rolled by the -752 degree aim field of view (same look as the owner's TikTok clip).
+- 137_rhodesia_wp7228_aim_zoom.png: fixed ROM (md5 c41a6ed4) with B held: clean upright narrow field of view, gun centred, crosshair and HUD correct.
+- 138_rhodesia_wp7228_fire_contact.png: fixed ROM, rapid A fire taps at the gate with the contact radio line: top screen upright, gun, crosshair, cards and soldiers clean.

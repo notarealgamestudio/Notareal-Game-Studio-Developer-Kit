@@ -5584,6 +5584,21 @@
       "done_when": "Every ROM on every branch is checked; the all-games zip holds the newest build of each game from any tab; docs and tests pass.",
       "suggest": "freebuff",
       "depends": []
+    },
+    {
+      "id": "WP-7.226",
+      "area": "All-games pack with the complete Mr. Domino 2 disc (323 MB, 31 Dec 00:02 build) instead of the 7 MB 26f build",
+      "consoles": [
+        "psx"
+      ],
+      "symptom": "The 31 December all-games pack (31b) still has the 27 December 7 MB data-only Mr. Domino 2 build (61d73991); the owner told the chat last night about the complete disc (323 MB with the seven songs, b0426145) and it is not in the all-games pack.",
+      "status": "blocked",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "The complete disc is not in git: it is the branch freebuff/b8e3c63e build of 31 December 2026 00:02 UTC (mrdom2.exe c3ded075, ISO b0426145, cue f9ced73d), built in the Mr. Domino 2 chat with build_assets_local (private real assets) and only in that chat's workspace, in the GoFile active-games pack 31d (https://gofile.io/d/2WJdA4va) and in the main chat's workspace. This chat's sandbox cannot fetch it: the GoFile API answered error-rateLimit / error-notPremium and then the gofile.io hosts stopped answering TCP (all gofile.io/api.gofile.io/upload.gofile.io connections time out; other sites answer). Audio note from the owner: the 31d disc has no music on the RG DS Plus while other ROMs do. The disc's music is only CD-DA audio tracks 2..8 after the data track: it plays only when the disc is opened by its .cue (not the .bin alone) and when the core plays CD audio; other ROMs keep their sound inside the game data. A real fix (music inside the data track or a rebuild) needs the Mr. Domino 2 chat's assets.",
+      "done_when": "An all-games pack holds the complete Mr. Domino 2 disc (or a rebuild whose music works without CD-DA); every file checked; docs and tests pass.",
+      "suggest": "freebuff",
+      "depends": []
     }
   ]
 }

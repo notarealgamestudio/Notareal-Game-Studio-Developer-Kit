@@ -1,3 +1,13 @@
+## 2026-12-31 - Freebuff - WP-7.226 blocked: all-games pack needs the complete Mr. Domino 2 disc; audio fault on the 31d disc
+
+Owner: "another problem is that 7 MB build from December 27th when I made one last night I told you that" and "it is the ROM that isn't working properly" (no music on the RG DS Plus while other ROMs play sound).
+
+- **State:** the 31 December all-games pack (`downloads/Notareal_ROMs_all_updated_2026-12-31b.zip`) holds the 27 December 7 MB data-only Mr. Domino 2 (`61d73991`); the complete disc from last night (31 December 00:02 UTC, 323,197,728 B, md5 `b0426145`, cue `f9ced73d`, seven CD-DA songs) is only in the Mr. Domino 2 chat workspace, the main chat workspace and the active-games GoFile pack 31d (`https://gofile.io/d/2WJdA4va`). It is not in git (over the GitHub limit; private real assets).
+- **Attempted here:** read the GoFile link in this sandbox. The GoFile API with a guest account and the site's website token returned `error-notPremium` / `error-rateLimit`, then all `gofile.io` hosts stopped answering (TCP timeouts; other sites answer). No copy of the 323 MB bin exists in this chat's workspace, and the build assets (`build_assets_local`) are not in the repo, so the disc cannot be rebuilt here.
+- **Audio finding (read from branch `freebuff/b8e3c63e` source, not a fix):** the music is not in the game data. It is CD-DA audio tracks 2..8 after the data track; `bgm.c` logic in `src/main.c` sets CD-DA mode, calls `CdlPlay(track)` and sets the SPU CD volume. It plays only when the disc is opened through its `.cue` beside the `.bin` and the core plays CD audio. Other ROMs keep their sound inside the game data, so they play either way. The earlier "your emulator" answer was not proven; the ROM's CD-DA-only music is the real difference.
+- **Needed:** the 323 MB `mr_domino_2.bin` + `.cue` (or the 31d zip) copied into this chat, or the Mr. Domino 2 tab puts the complete disc into the all-games pack and uploads it. A rebuild with the music inside the data track (XA/SPU) also needs that chat's assets.
+- **Checks:** no ROM rebuilt or played in this session; GoFile not reachable from this sandbox.
+
 ## 2026-12-31 - Freebuff - WP-7.224: all-ROMs zip rebuilt with the current ROMs (31 December 2026)
 
 Owner: "I'm asking you for all the ROMs in a zip and you told me it was the latest ROMs" (the Gofile link from another tab held the 26 December pack).

@@ -5507,6 +5507,21 @@
       "done_when": "Every NDS file in downloads/ROMs_2026-12-12/roms/NDS matches its current build byte for byte; docs say so; tests pass.",
       "suggest": "freebuff",
       "depends": []
+    },
+    {
+      "id": "WP-7.224",
+      "area": "All-ROMs zip pack rebuilt with every current ROM (31 December 2026)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "The newest all-ROMs zip was Notareal_ROMs_all_updated_2026-12-26b.zip: it had no Battle for Rhodesia ROM and an older Memphis Sigil - North Memphis build, so the owner got old ROMs when he asked for all the ROMs in a zip.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Built downloads/Notareal_ROMs_all_updated_2026-12-31.zip (10,687,897 B, md5 debc0c6be214db9dd25315876161c7c4, 44 entries: README.txt + 33 ROM files in roms/<console>). Starts from the 26b pack; added roms/NDS/Battle for Rhodesia - C Squadron.nds (1,615,472 B, md5 cc4b69f3a4dd24f75cd09cd70d03dd09) and updated roms/NDS/Memphis Sigil - North Memphis.nds to 508,528 B, md5 e64ab20b616f910d1bde1d4dd09c9d01. All 12 NDS files compared by md5 with the current artifacts/engine ROMs (The Hollow kept from 26b; no newer build); non-NDS files byte for byte the 26b files; unzip -tq OK; README.txt inside the pack and downloads/README.md updated. No ROM rebuilt or played.",
+      "done_when": "The all-ROMs zip holds the current build of every game; every file checked; docs updated; tests pass.",
+      "suggest": "freebuff",
+      "depends": []
     }
   ]
 }

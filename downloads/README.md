@@ -1,3 +1,16 @@
+# ROM pack (31 December 2026): `Notareal_ROMs_all_updated_2026-12-31.zip`
+
+10,687,897 B, md5 `debc0c6be214db9dd25315876161c7c4`, same `roms/<console>` layout (33 ROM files: 12 NDS, 4 SFC, 6 N64, 1 NES, 2 GBA, 2 GBC, 2 GB, 4 PSX with their 2 `.cue` files) with a fresh `README.txt` at the top of the pack. `unzip -tq` OK.
+
+This is the current all-ROMs pack. The previous pack, `Notareal_ROMs_all_updated_2026-12-26b.zip`, had no Battle for Rhodesia ROM and held the 26 December North Memphis build, so it did not carry the current ROMs.
+
+New and updated in this pack:
+
+- `roms/NDS/Battle for Rhodesia - C Squadron.nds` - **NEW in this pack**, 1,615,472 B, md5 `cc4b69f3a4dd24f75cd09cd70d03dd09`. Original first-person action game with the olive field-console HUD and golden-hour art (WP-7.214), terrain and light that follow each mission sky (WP-7.215), and the authenticity and combat-feel upgrades (WP-7.217..WP-7.222): two-cone spread, range falloff and hit zones, ADS, reload, stance and sprint timing, health regen table, Fireforce K-car air support (K-CAR bar), pamphlet briefing card, RBC RADIO footer and ident, archive opened from the briefing card, period radio voice procedure. Copy it to `roms/NDS` on the RG DS Plus and open it with DraStic. Not played on the RG DS Plus or in DraStic here.
+- `roms/NDS/Memphis Sigil - North Memphis.nds` - **UPDATED**, 508,528 B, md5 `e64ab20b616f910d1bde1d4dd09c9d01` (was 489,072 B, md5 `8feb6ca29aa121bf5c1323620060bc85`). Adds MS-9..MS-28: GTA-style open world rules (car theft, MPD chase and evade, waypoint ring, crime HEAT), day/night and rain, the cassette title art and the always-open TAPE LAB, the opening trailer, the sigil recipe loop, crew weapons and states, pedestrian panic, 8 death sounds, and death sounds recorded as song samples. Not heard by ear (headless DeSmuME at volume 0).
+
+Every other file is the same as in the 26 December 2026 (b) pack, byte for byte: all 12 NDS files were compared by md5 with the current artifacts/engine ROMs (The Hollow has no newer build and is kept from 26b), and all non-NDS files match 26b.
+
 # ROMs folder refreshed 31 December 2026 (`downloads/ROMs_2026-12-12/roms/NDS`)
 
 Five stale files in the `downloads/ROMs_2026-12-12/roms/NDS` folder were replaced with their current builds on 31 December 2026:
@@ -8,7 +21,7 @@ Five stale files in the `downloads/ROMs_2026-12-12/roms/NDS` folder were replace
 - `Somari Maker.nds` - 547,204 B, md5 `cb136b3718be278624d568d6a5091420` (was 526,724 B `e1c94d06`; same file as the 26 December pack).
 - `Moonlight Holler.nds` - 387,460 B, md5 `4bb7cb1e1dd9d8d189ba705b3180890b` (was 382,340 B `3e556459`; same file as the 26 December pack).
 
-The other five NDS files in the folder already matched their current builds. The full pack zips were not repacked in this change.
+The other five NDS files in the folder already matched their current builds. The current all-ROMs zip is `Notareal_ROMs_all_updated_2026-12-31.zip` (top of this file).
 
 # ROM pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
 

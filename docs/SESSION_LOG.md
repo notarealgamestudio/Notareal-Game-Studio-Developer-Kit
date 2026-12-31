@@ -1,3 +1,11 @@
+## 2026-12-31 - Freebuff - WP-7.224: all-ROMs zip rebuilt with the current ROMs (31 December 2026)
+
+Owner: "I'm asking you for all the ROMs in a zip and you told me it was the latest ROMs" (the Gofile link from another tab held the 26 December pack).
+
+- **Cause:** the newest all-ROMs zip was `downloads/Notareal_ROMs_all_updated_2026-12-26b.zip`. It had no Battle for Rhodesia ROM and held the 26 December North Memphis build (489,072 B, md5 `8feb6ca2`). No new all-ROMs zip was built after the 26 December pack.
+- **Fix:** built `downloads/Notareal_ROMs_all_updated_2026-12-31.zip` (10,687,897 B, md5 `debc0c6be214db9dd25315876161c7c4`): starts from the 26b set, adds `roms/NDS/Battle for Rhodesia - C Squadron.nds` (1,615,472 B, md5 `cc4b69f3`, upgraded build), updates `roms/NDS/Memphis Sigil - North Memphis.nds` to 508,528 B, md5 `e64ab20b` (MS-9..MS-28), fresh `README.txt` at the top of the pack. `downloads/README.md` note added.
+- **Checks:** `unzip -tq` OK; 33 ROM files (12 NDS) extracted and compared: every NDS file has the md5 of its current artifact/engine ROM (The Hollow kept from 26b, no newer build exists), every non-NDS file is byte for byte the 26b file; Battle for Rhodesia in the zip: 0 hits "NO AIR SUPPORT", 1 hit "RBC RADIO BULLETIN"; tests test_tasks, test_docs, test_readme, test_knowledge, test_build_stamp, test_rhodesia pass. No ROM was rebuilt or played. The older Gofile link from the other tab cannot be changed from here.
+
 ## 2026-12-31 - Freebuff - WP-7.223: refresh the stale ROMs in the downloads/ROMs_2026-12-12 pack folder
 
 Owner: "the point is is that the file you gave me recently last night when I asked you for the most updated versions of the ROMs" (the TikTok clip was a joke; it shows the old Battle for Rhodesia build).

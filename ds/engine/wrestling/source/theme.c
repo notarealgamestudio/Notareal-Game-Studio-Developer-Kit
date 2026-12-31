@@ -347,6 +347,7 @@ void sfx_tick(void)
 {
     for (int i = 0; i < 6; i++) if (fx_ch[i] >= 0 && --fx_t[i] <= 0) { soundKill(fx_ch[i]); fx_ch[i] = -1; }
     if (bgm_on) seq_tick();
+    crowd_audio_tick();
 }
 void sfx(int kind)
 {
@@ -412,3 +413,6 @@ void bgm_start(int which)
     seq_stop(); seq_start(&bgm); prog = PROG[which]; swing = SWING[which]; bgm_on = 1;
 }
 void bgm_stop(void) { bgm_on = 0; seq_stop(); }
+
+// Crowd and announcer placeholder audio (shared with the full ICW game).
+#include "../../../shared/crowd_audio.h"

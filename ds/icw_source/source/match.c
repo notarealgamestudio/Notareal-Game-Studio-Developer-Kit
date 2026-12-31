@@ -175,6 +175,8 @@ typedef struct {
     int sell;                 // which way the last blow was taken: 0 a shot to the head, 1 to the body, 2 a heavy hit
     int sub, esc;             // submission hold (0 arm bar, 1 leg lock, 2 sleeper) and the escape meter
     int wep, wep_hits, wep_slot, bleed;   // No DQ weapon: 1 chair, 2 stick; how many blows it has taken; blood
+    int was_fin;              // this S_FIN pair is a finisher (for the cutaway replay)
+    float fx0, fz0, fy0;      // where the two-man move started, for the replay
     float tx, tz, ox, oz;     // top-rope dive: start and target on the mat
 } W;
 
@@ -691,6 +693,14 @@ static void bars(void)
         rumble_clock(sub);                               // countdown to the next man down the ramp
         return;
     }
+    if (w[0].fin_ready) {
+        fill_rect(sub, 56, 57, 128, 67, RGB15(26, 18, 4));
+        draw_text_c(sub, font_ui_bin, 92, 58, "FINISHER READY", RGB15(31, 26, 8));
+    }
+    if (match_type != MT_RUMBLE) {                        // pause tab at the bottom-left corner
+        fill_rect(sub, 4, 176, 58, 190, RGB15(12, 12, 20));
+        draw_text_c(sub, font_ui_bin, 31, 178, "PAUSE", RGB15(26, 28, 31));
+    }
     for (int i = 0; i < 2; i++) {
         int x0 = (i == 0 ? 4 : 130) + 54;
         int hw = w[i].health * 62 / 100, sw = w[i].spirit * 62 / 100;
@@ -743,6 +753,12 @@ static void banner_text(const char *s, u16 col)
     ban_timer = 90;
 }
 
+static void comment(const char *txt, int hold);
+static void tv_strip(void);
+static int match_pause(void);
+static void prematch_card(int player, int opp);
+static void run_finisher_replay(void);
+
 // ---------------------------------------------------------------- impact
 /* A landing blow holds the picture for a few frames, shakes the camera and speaks in its own weight: a slap, a
  * smack, a thud, and a finisher that goes through the floor. The crowd answers the heavy ones by itself. */
@@ -759,9 +775,12 @@ static void thud(int weight)
     dbg_last = weight;
     crit_heat += 1 + weight * 3;                 /* the crowd remembers the big ones */
     if (weight >= 3) crit_big = 1;
-    if (weight >= 3)      { hit_stop = 7; cam_jolt = fmaxf(cam_jolt, 0.95f); sfx(SFX_HIT_FIN); crowd_react(2); }
-    else if (weight == 2) { hit_stop = 5; cam_jolt = fmaxf(cam_jolt, 0.65f); sfx(SFX_HIT_HV);  crowd_react(1); }
-    else if (weight == 1) { hit_stop = 3; cam_jolt = fmaxf(cam_jolt, 0.30f); sfx(SFX_HIT); }
+    if (weight >= 3)      { hit_stop = 7; cam_jolt = fmaxf(cam_jolt, 0.95f); sfx(SFX_HIT_FIN); crowd_react(2);
+                            comment((frame & 1) ? "OH! HE DROVE HIM THROUGH THE MAT!" : "WHAT A SHOT! THE WHOLE RING SHOOK!", 130); }
+    else if (weight == 2) { hit_stop = 5; cam_jolt = fmaxf(cam_jolt, 0.65f); sfx(SFX_HIT_HV);  crowd_react(1);
+                            comment((frame & 1) ? "HUGE SHOT! HE FELT THAT ONE!" : "RIGHT ON THE BUTTON!", 100); }
+    else if (weight == 1) { hit_stop = 3; cam_jolt = fmaxf(cam_jolt, 0.30f); sfx(SFX_HIT);
+                            if ((frame & 3) == 0) comment("GOOD SNAP ON THAT ONE!", 70); }
     else                  { hit_stop = 2; cam_jolt = fmaxf(cam_jolt, 0.12f); sfx(SFX_HIT_LT); }
 }
 
@@ -816,48 +835,271 @@ static void try_swing(W *a, W *d)
     set_state(a, S_SWING, 34); a->cool = 6;
 }
 
-// Move hints in the message box (bottom screen): shows what the player can do right now.
-static int hint_shown = -1;
-static void move_hint(void)
+// ---------------------------------------------------------------- TV presentation (WP-7.216)
+// The always-on move hints are gone. The bottom message box now shows only live status (kick-out, escape and
+// reversal windows, finisher ready) and the commentary line. The full move list lives in the START pause menu.
+static char comm_text[64];
+static int comm_hold;
+static int strip_on;
+static void comment(const char *txt, int hold)
 {
-    if (banner_shown != 0 && banner_shown != 101) return;
+    if (!tv_commentary) return;
+    strncpy(comm_text, txt, 63); comm_text[63] = 0;
+    comm_hold = hold;
+}
+static void tv_strip(void)
+{
+    if (match_over) return;
+    if (comm_hold > 0) comm_hold--;
+    if (banner_shown != 0 && banner_shown != 101) { strip_on = 0; return; }
     W *p = &w[0], *o = nearest_rival(p);
-    if (!o) return;
-    int corner = match_type != MT_CAGE && fabsf(p->x) > 2.0f && fabsf(p->z) > 2.0f;
-    int id; const char *l1, *l2;
-    int pi = prop_near(p);
-    int threat = attacking(o) && dist(p, o) < 1.8f;
-    /* Defensive timing comes first: it is the only hint that expires in a few frames. */
-    if (p->state == S_LOCK_D && p->t < wr_rev) { id = 20; l1 = "A NOW: COUNTER LOCKUP"; l2 = "TAP A BEFORE HE BREAKS IT"; }
-    else if (p->state == S_PINNED) { id = 21; l1 = "MASH A + B: KICK OUT"; l2 = "BREAK THE COUNT"; }
-    else if (p->state == S_SUB_D) {
-        id = 22;
-        if (sub_ph == 0) { l1 = "BRACE: HOLD IS LOCKING IN"; l2 = "MASH A + B WHEN IT TIGHTENS"; }
-        else { l1 = "MASH A + B: ESCAPE THE HOLD"; l2 = "STAY OUT OF THE ROPES"; }
+    int show = 0, bar = -1, maxbar = 1;
+    char l1[64] = "", l2[48] = "";
+    if (p->state == S_PINNED) {
+        show = 1; strcpy(l1, "KICK OUT!  PRESS A OR TAP SCREEN");
+        bar = 150 - pin_esc; if (bar < 0) bar = 0; maxbar = 150;
+        sprintf(l2, "MASH %d%%", bar * 100 / maxbar);
+    } else if (p->state == S_SUB_D) {
+        show = 1; strcpy(l1, sub_ph == 0 ? "HOLD LOCKING IN..." : "ESCAPE!  PRESS A OR TAP SCREEN");
+        bar = p->esc; maxbar = SUB_ESCAPE; if (bar > maxbar) bar = maxbar;
+        sprintf(l2, "ESCAPE %d%%", bar * 100 / maxbar);
+    } else if (lms_down == 0) {
+        int need = 6 + (100 - p->health) / 4 + 8 * (lms_downs[0] - 1);
+        show = 1; strcpy(l1, "GET UP!  PRESS A OR TAP SCREEN");
+        bar = lms_mash; maxbar = need > 0 ? need : 1;
+        sprintf(l2, "MASH %d%%", bar * 100 / maxbar);
+    } else if (p->state == S_LOCK_D && p->t < wr_rev) {
+        show = 1; strcpy(l1, "COUNTER NOW!  PRESS A");
+        bar = wr_rev - p->t; maxbar = wr_rev;
+        sprintf(l2, "REVERSAL WINDOW %d", bar);
+    } else if (p->state == S_BLOCK) {
+        show = 1;
+        if (o && attacking(o) && dist(p, o) < 1.8f)
+            strcpy(l1, wr_reversal(p->t, wr_rev) ? "REVERSAL WINDOW!" : "GUARD UP - RELEASE AND TAP L LATE");
+        else strcpy(l1, "GUARD UP");
+        strcpy(l2, "HOLD L: GUARD   TAP L IN TIME: REVERSE");
+    } else if (p->fin_ready) {
+        show = 1; strcpy(l1, "FINISHER READY!");
+        strcpy(l2, "LOCK UP (B) THEN B + DIRECTION");
+    } else if (comm_hold > 0) {
+        show = 1; strcpy(l1, comm_text);
     }
-    else if (threat && p->state == S_BLOCK) {
-        if (wr_reversal(p->t, wr_rev)) { id = 23; l1 = "REVERSAL WINDOW!"; l2 = "YOU PRESSED L IN TIME"; }
-        else { id = 24; l1 = "GUARD UP: CHIP DAMAGE ONLY"; l2 = "RELEASE AND TAP L LATE TO REVERSE"; }
-    }
-    else if (threat && p->state == S_IDLE) { id = 25; l1 = "INCOMING: TAP L TO REVERSE"; l2 = "HOLD L: GUARD   TAP LATE: COUNTER"; }
-    else if (p->state == S_BLOCK) { id = 26; l1 = "GUARD UP"; l2 = "HOLD L TO STAY   TAP LATE: REVERSE"; }
-    else if (p->wep) { id = 1; l1 = "A: SWING THE WEAPON"; l2 = "THREE HITS AND IT BREAKS"; }
-    else if (pi >= 0) { id = 1; l1 = "X: PICK IT UP"; l2 = props[pi].kind == 0 ? "STEEL CHAIR" : "KENDO STICK"; }
-    else if (corner && o->state == S_DOWN) { id = 1; l1 = "X: TOP ROPE DIVE"; l2 = "RIVAL IS DOWN"; }
-    else if (o->state == S_DOWN && match_type == MT_LMS) { id = 2; l1 = "B+DIR: SUBMISSION HOLD"; l2 = "HOLD IT: HE TAPS OUT"; }
-    else if (o->state == S_DOWN && match_type == MT_RUMBLE) { id = 2; l1 = "A: STOMP HIM"; l2 = "B NEAR THE ROPES: THROW OUT"; }
-    else if (o->state == S_DOWN) { id = o->health < 35 ? 2 : 6; l1 = o->health < 35 ? "Y: PIN HIM NOW" : "A: STOMP   B+DIR: HOLD"; l2 = o->health < 35 ? "HE IS WORN DOWN" : "Y: PIN WHEN HE IS WORN"; }
-    else if (p->spirit >= 50 && p->spirit < 100) { id = 3; l1 = "POWER MOVE READY"; l2 = "B+UP: CHOKESLAM"; }
-    else {
-        static const char *T1[6] = { "A: STRIKE   B: GRAPPLE", "B+DIR: SLAM/DDT/NECK", "A+DOWN: BIG BOOT", "HOLD L: BLOCK", "HOLD R+DIR: RUN", "Y: TAUNT   X: USE" };
-        static const char *T2[6] = { "TAP A: STRIKE CHAIN", "STEER THE LOCKUP", "B+DOWN: BELLY SUPLEX", "R+DIR+A: CLOTHESLINE", "CORNER+DOWN RIVAL: X", "ON A DOWNED MAN: B+DIR" };
-        int k = (frame / 300) % 6; id = 10 + k; l1 = T1[k]; l2 = T2[k];
-    }
-    if (id == hint_shown && banner_shown == 101) return;
-    hint_shown = id;
-    banner(0); banner_shown = 101;
+    if (!show) { if (strip_on) { banner(0); strip_on = 0; } return; }
+    banner(0); banner_shown = 101; strip_on = 1;
+    fill_rect(sub, 4, 76, 252, 112, RGB15(2, 2, 6));
+    fill_rect(sub, 4, 76, 252, 78, RGB15(29, 23, 7));
     draw_text_c(sub, font_ui_bin, 128, 82, l1, RGB15(31, 28, 14));
-    draw_text_c(sub, font_ui_bin, 128, 98, l2, RGB15(22, 24, 30));
+    if (bar >= 0) {
+        int w = bar * 180 / (maxbar ? maxbar : 1); if (w < 0) w = 0; if (w > 180) w = 180;
+        fill_rect(sub, 38, 96, 218, 106, RGB15(5, 5, 10));
+        fill_rect(sub, 40, 98, 40 + w, 104, RGB15(31, 22, 6));
+        draw_text_c(sub, font_ui_bin, 128, 108, l2, RGB15(24, 26, 31));
+    } else if (l2[0]) draw_text_c(sub, font_ui_bin, 128, 98, l2, RGB15(22, 24, 30));
+}
+
+// START pause menu: resume, the full move list, live status, presentation options and leave match.
+static int match_pause(void)
+{
+    int page = 0, sel = 0, dirty = 1;
+    static const char *const OPN[5] = { "MATCH CARD BEFORE THE BELL", "RING ANNOUNCER VOICE", "COMMENTARY BAR", "CROWD AUDIO", "CROWD CHANTS" };
+    int *opv[5] = { &tv_card, &tv_announcer, &tv_commentary, &tv_crowd, &tv_chants };
+    while (1) {
+        u16 *fb = sub;
+        if (dirty) {
+            dirty = 0;
+            if (page == 0) {
+                for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 40, 2 + y / 60, 7 + y / 26));
+                fill_rect(fb, 0, 0, 256, 26, RGB15(8, 3, 14)); fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+                draw_text_c(fb, font_big_bin, 128, 4, "PAUSED", RGB15(31, 31, 31));
+                static const char *const IT[5] = { "RESUME", "MOVE LIST", "STATUS", "OPTIONS", "LEAVE MATCH" };
+                for (int i = 0; i < 5; i++) {
+                    int y0 = 34 + i * 28;
+                    fill_rect(fb, 12, y0, 244, y0 + 23, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+                    draw_text_c(fb, font_ui_bin, 128, y0 + 6, IT[i], RGB15(31, 31, 31));
+                }
+                draw_text_c(fb, font_ui_bin, 128, 176, "TAP, OR UP/DOWN + A      START: RESUME", RGB15(20, 21, 27));
+            } else if (page == 1) {
+                for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 44, 2 + y / 70, 6 + y / 28));
+                fill_rect(fb, 0, 0, 256, 26, RGB15(8, 3, 14)); fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+                draw_text_c(fb, font_big_bin, 128, 4, "MOVE LIST", RGB15(31, 31, 31));
+                static const char *const ML[12] = {
+                    "A: STRIKE   TAP A: STRIKE CHAIN",
+                    "B + DIRECTION: GRAPPLE / SLAM / DDT",
+                    "Y: PIN (RIVAL DOWN)   X: TAUNT",
+                    "B + DIR (DOWNED RIVAL): SUBMISSION HOLD",
+                    "A ON A DOWNED RIVAL: STOMP / ELBOW / LEG DROP",
+                    "X IN A CORNER, RIVAL DOWN: TOP ROPE DIVE",
+                    "WEAPONS (NO DQ): X PICK UP, A SWING",
+                    "HOLD R + DIRECTION: RUN   (A: CLOTHESLINE)",
+                    "HOLD L: GUARD   INCOMING: TAP L TO REVERSE",
+                    "KICK OUT: PRESS A OR TAP SCREEN",
+                    "MASH A + B: KICK OUT / ESCAPE A HOLD",
+                    "SPIRIT 100: FINISHER READY (B, THEN B + DIR)"
+                };
+                for (int i = 0; i < 12; i++)
+                    draw_text(fb, font_ui_bin, 6, 34 + i * 12, ML[i], i < 9 ? RGB15(26, 28, 31) : RGB15(31, 27, 10));
+                draw_text_c(fb, font_ui_bin, 128, 176, "A, B OR TAP: BACK TO PAUSE MENU", RGB15(20, 21, 27));
+            } else if (page == 2) {
+                for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 44, 2 + y / 70, 6 + y / 28));
+                fill_rect(fb, 0, 0, 256, 26, RGB15(8, 3, 14)); fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+                draw_text_c(fb, font_big_bin, 128, 4, "STATUS", RGB15(31, 31, 31));
+                char b[64];
+                sprintf(b, "YOUR HEALTH %d%%   SPIRIT %d%%", w[0].health, w[0].spirit);
+                draw_text(fb, font_ui_bin, 8, 36, b, RGB15(26, 28, 31));
+                sprintf(b, "RIVAL HEALTH %d%%   SPIRIT %d%%", w[1].health, w[1].spirit);
+                draw_text(fb, font_ui_bin, 8, 48, b, RGB15(26, 28, 31));
+                draw_text(fb, font_ui_bin, 8, 64, w[0].fin_ready ? "FINISHER READY: YES (B, THEN B + DIR)" : "FINISHER READY: NO (FILL SPIRIT TO 100)", w[0].fin_ready ? RGB15(31, 27, 10) : RGB15(20, 22, 28));
+                sprintf(b, "REVERSAL WINDOW %d FRAMES   GUARD %d FRAMES", wr_rev, wr_guard);
+                draw_text(fb, font_ui_bin, 8, 76, b, RGB15(24, 26, 31));
+                draw_text(fb, font_ui_bin, 8, 88, "GUARD: HOLD L   KICK OUT: A OR TOUCH MASH", RGB15(24, 26, 31));
+                sprintf(b, "COUNTERS %d   HEAT %d   SELLING %d", crit_rev, crit_heat, crit_sell);
+                draw_text(fb, font_ui_bin, 8, 100, b, RGB15(24, 26, 31));
+                sprintf(b, "CROWD LEVEL %d%%", crowd_hype > 100 ? 100 : crowd_hype);
+                draw_text(fb, font_ui_bin, 8, 112, b, RGB15(24, 26, 31));
+                draw_text(fb, font_ui_bin, 8, 128, "KICK-OUT: PIN A OR B, OR TAP THE TOUCHSCREEN.", RGB15(20, 22, 28));
+                draw_text(fb, font_ui_bin, 8, 140, "SUB: MASH A OR TAP. COUNTER: TAP L / A IN TIME.", RGB15(20, 22, 28));
+                draw_text_c(fb, font_ui_bin, 128, 176, "A, B OR TAP: BACK TO PAUSE MENU", RGB15(20, 21, 27));
+            } else {
+                for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 44, 2 + y / 70, 6 + y / 28));
+                fill_rect(fb, 0, 0, 256, 26, RGB15(8, 3, 14)); fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+                draw_text_c(fb, font_big_bin, 128, 4, "OPTIONS", RGB15(31, 31, 31));
+                for (int i = 0; i < 6; i++) {
+                    int y0 = 36 + i * 22;
+                    fill_rect(fb, 10, y0, 246, y0 + 18, i == sel ? RGB15(24, 18, 4) : RGB15(5, 5, 10));
+                    if (i < 5) {
+                        draw_text(fb, font_ui_bin, 16, y0 + 3, OPN[i], RGB15(31, 31, 31));
+                        draw_text(fb, font_ui_bin, 204, y0 + 3, *opv[i] ? "ON" : "OFF", *opv[i] ? RGB15(14, 30, 16) : RGB15(30, 12, 12));
+                    } else draw_text_c(fb, font_ui_bin, 128, y0 + 3, "BACK", RGB15(31, 31, 31));
+                }
+                draw_text_c(fb, font_ui_bin, 128, 176, "A OR TAP: CHANGE      B: BACK", RGB15(20, 21, 27));
+            }
+        }
+        input_scan();
+        u32 k = keys_down();
+        int pick = -1, tx = -1, ty = -1;
+        if (k & KEY_TOUCH) { touchPosition tp; touch_get(&tp); tx = tp.px; ty = tp.py; }
+        if (page == 0) {
+            if (k & KEY_UP) { sel = (sel + 4) % 5; dirty = 1; }
+            if (k & KEY_DOWN) { sel = (sel + 1) % 5; dirty = 1; }
+            if (k & (KEY_A | KEY_START)) pick = sel;
+            if (k & KEY_B) return 0;
+            if (tx >= 0 && tx < 256 && ty >= 34 && ty < 34 + 5 * 28) pick = (ty - 34) / 28;
+            if (pick >= 0) {
+                if (pick == 0) return 0;
+                if (pick == 1) { page = 1; dirty = 1; }
+                if (pick == 2) { page = 2; dirty = 1; }
+                if (pick == 3) { page = 3; sel = 0; dirty = 1; }
+                if (pick == 4) return 2;
+            }
+        } else if (page == 1 || page == 2) {
+            if (k & (KEY_A | KEY_B | KEY_START | KEY_TOUCH)) { page = 0; sel = page == 1 ? 1 : 2; dirty = 1; }
+        } else {
+            if (k & KEY_UP) { sel = (sel + 5) % 6; dirty = 1; }
+            if (k & KEY_DOWN) { sel = (sel + 1) % 6; dirty = 1; }
+            if (k & KEY_B) { page = 0; sel = 3; dirty = 1; }
+            if (k & KEY_A) { if (sel < 5) { *opv[sel] ^= 1; dirty = 1; } else { page = 0; sel = 3; dirty = 1; } }
+            if (tx >= 0 && tx < 256 && ty >= 36 && ty < 36 + 6 * 22) {
+                int r = (ty - 36) / 22;
+                if (r < 5) { *opv[r] ^= 1; sel = r; dirty = 1; }
+                else { page = 0; sel = 3; dirty = 1; }
+            }
+        }
+        frame++;
+        swiWaitForVBlank();
+    }
+}
+
+// Wide arena shot and a VS card on the bottom screen before the bell.
+static void prematch_card(int player, int opp)
+{
+    if (!tv_card) return;
+    int t = 0;
+    static const char *const SHORT[MT_COUNT] = { "THROWDOWN", "NO DQ", "RUMBLE ROYALE", "STEEL CAGE", "LAST MAN STANDING" };
+    announcer_say(0);
+    if (cast_heel(opp) && !cast_heel(player)) crowd_boo(1);
+    else if (!cast_heel(opp) && cast_heel(player)) crowd_cheer(1);
+    while (1) {
+        frame++; t++;
+        input_scan();
+        u32 kd = keys_down();
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        float ang = t * 0.008f;
+        gluLookAt(sinf(ang) * 5.2f * SC, 4.0f * SC, (8.6f + cosf(ang) * 1.2f) * SC, 0, 1.4f * SC, 0, 0, 1, 0);
+        draw_scene();
+        glFlush(0);
+        u16 *fb = sub;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(3 + y / 36, 2 + y / 64, 7 + y / 22));
+        fill_rect(fb, 0, 0, 256, 28, RGB15(22, 4, 8));
+        fill_rect(fb, 0, 28, 256, 30, RGB15(29, 23, 7));
+        draw_text_c(fb, font_big_bin, 128, 6, "ICW TONIGHT", RGB15(31, 31, 31));
+        draw_text_c(fb, font_ui_bin, 128, 22, SHORT[match_type], RGB15(31, 27, 10));
+        fill_rect(fb, 6, 36, 122, 148, RGB15(8, 10, 20));
+        fill_rect(fb, 134, 36, 250, 148, RGB15(20, 8, 10));
+        fill_rect(fb, 6, 36, 122, 38, RGB15(40, 120, 220));
+        fill_rect(fb, 134, 36, 250, 38, RGB15(200, 40, 40));
+        int ids[2] = { player, opp }, xs[2] = { 14, 142 };
+        for (int s = 0; s < 2; s++) {
+            const u16 *pp = cast_portrait(ids[s]);
+            for (int y = 0; y < 46; y++) for (int x = 0; x < 46; x++) fb[(44 + y) * 256 + xs[s] + x] = pp[y * 46 + x] | BIT(15);
+            draw_text_fit(fb, font_big_bin, xs[s] + 54, 44, cast_name(ids[s]), RGB15(31, 31, 31), 104);
+            draw_text(fb, font_ui_bin, xs[s] + 54, 68, cast_heel(ids[s]) ? "HEEL" : "FACE", cast_heel(ids[s]) ? RGB15(31, 12, 10) : RGB15(14, 28, 16));
+            draw_text_fit(fb, font_ui_bin, xs[s] + 56, 94, FIN_NAME[cast_fin(ids[s]) & 3], RGB15(31, 27, 10), 104);
+            if (ent_belt_of(ids[s]) >= 0) draw_text_fit(fb, font_ui_bin, xs[s] + 56, 108, BELT_NAME[ent_belt_of(ids[s])], RGB15(31, 24, 8), 104);
+            draw_text_fit(fb, font_ui_bin, xs[s] + 56, 122, ent_line(ids[s]), RGB15(24, 26, 31), 104);
+        }
+        fill_rect(fb, 112, 68, 144, 100, RGB15(0, 0, 0));
+        draw_text_c(fb, font_big_bin, 128, 76, "VS", RGB15(31, 27, 10));
+        fill_rect(fb, 0, 152, 256, 192, RGB15(2, 2, 5));
+        fill_rect(fb, 0, 152, 256, 154, RGB15(29, 23, 7));
+        if (title_belt >= 0) draw_text_fit(fb, font_ui_bin, 128, 160, BELT_NAME[title_belt], RGB15(31, 26, 8), 240);
+        else draw_text_c(fb, font_ui_bin, 128, 160, "ONE FALL - PIN OR SUBMIT", RGB15(31, 28, 12));
+        draw_text_c(fb, font_ui_bin, 128, 176, "A OR TAP TO START", ((t >> 4) & 1) ? RGB15(31, 31, 31) : RGB15(18, 20, 26));
+        swiWaitForVBlank();
+        if (t > 150 || (t > 12 && (kd & (KEY_A | KEY_START | KEY_TOUCH)))) break;
+    }
+}
+
+// Instant finisher replay: the same two-man animation plays again from where it started, with a REPLAY caption.
+static int rep_req, rep_a, rep_d, rep_mv, rep_fin;
+static int chant_a, chant_b;
+static int chant_a, chant_b;
+static float rep_ax, rep_az, rep_ay, rep_dx, rep_dz, rep_dy;
+static void draw_shadow(float x, float z, float base, float r);
+static void draw_cage(void);
+static void run_finisher_replay(void)
+{
+    W ra = w[rep_a], rd = w[rep_d];
+    ra.x = rep_ax; ra.z = rep_az; ra.yaw = rep_ay; ra.pairmv = rep_mv; ra.fin = rep_fin; ra.state = S_FIN_A;
+    rd.x = rep_dx; rd.z = rep_dz; rd.yaw = rep_dy; rd.pairmv = rep_mv; rd.fin = rep_fin; rd.state = S_FIN_D;
+    int hit = (rep_mv == 0) ? 80 : (rep_mv == 4) ? 88 : 46;
+    int total = hit + 22;
+    comment("LET'S TAKE ANOTHER LOOK AT THAT!", 150);
+    for (int t = 0; t <= total; t += 2) {
+        frame++;
+        input_scan();
+        u32 kd = keys_down();
+        banner(0);
+        fill_rect(sub, 0, 64, 256, 120, RGB15(2, 2, 6));
+        fill_rect(sub, 0, 64, 256, 67, RGB15(29, 23, 7));
+        fill_rect(sub, 0, 117, 256, 120, RGB15(29, 23, 7));
+        draw_text(sub, font_big_bin, 8, 70, "REPLAY", RGB15(31, 26, 8));
+        draw_text_fit(sub, font_ui_bin, 128, 90, rep_mv == 4 ? "CHOKESLAM!" : FIN_NAME[rep_fin & 3], RGB15(31, 31, 31), 236);
+        draw_text_c(sub, font_ui_bin, 128, 104, "A OR START: SKIP", RGB15(20, 21, 26));
+        pair_frame(&ra, &rd, t);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        float mx = (rd.x + ra.x) * 0.5f, mz = (rd.z + ra.z) * 0.5f;
+        gluLookAt((mx + 2.0f) * SC, (MAT_Y + 1.35f) * SC, (mz + 2.8f) * SC, mx * SC, (MAT_Y + 0.5f) * SC, mz * SC, 0, 1, 0);
+        draw_scene();
+        lights_on();
+        draw_cage();
+        draw_shadow(rd.x, rd.z, 0, 0.44f); draw_shadow(ra.x, ra.z, 0, 0.44f);
+        draw_wrestler(rd.look, rd.x, rd.z, rd.yaw, &rd.pose, 3);
+        draw_wrestler(ra.look, ra.x, ra.z, ra.yaw, &ra.pose, 2);
+        glFlush(0);
+        swiWaitForVBlank();
+        if (t > 8 && (kd & (KEY_START | KEY_A | KEY_TOUCH))) break;
+    }
+    banner(0);
 }
 
 // Steel cage: a wrestler climbing the wall can be dragged back down by an opponent standing under him.
@@ -903,6 +1145,7 @@ static int land_hit(W *a, W *d, int dmg, int knock, int kind)
             crit_rev++;
             set_state(a, S_KNOCK, 24); hurt(a, 6); gain(d, 12); thud(1); crowd_react(1);
             set_state(d, S_IDLE, 0); d->cool = 4; banner_text("REVERSAL!", RGB15(31, 26, 10));
+            crowd_gasp(); comment("COUNTER! HE READ IT ALL THE WAY!", 120);
             motion_hit(&a->mo, 1.0f);
         } else { hurt(d, dmg / 4); thud(0); a->x -= sinf(a->yaw / 57.2958f) * 0.04f; a->z -= cosf(a->yaw / 57.2958f) * 0.04f; motion_hit(&d->mo, 0.25f); }
         return 0;
@@ -972,6 +1215,8 @@ static void try_submit(W *a, W *d)
     a->cool = 12;
     char b[32]; strcpy(b, SUB_NAME[a->sub]); strcat(b, " LOCKED IN!");
     banner_text(b, RGB15(31, 26, 10));
+    comment("HE'S GOT IT LOCKED IN! HE HAS TO TAP OR GET TO THE ROPES!", 150);
+    crowd_hype += 8; if (crowd_hype > 120) crowd_hype = 120;
     sub_started = 1;
 }
 
@@ -1241,6 +1486,12 @@ static void update_w(W *a, W *d, int idx)
                 hurt(def, dmg);
                 thud(3);
                 motion_fall(&def->mo, 0.35f, 1.2f);
+                if (att->was_fin && !rep_req && def != att) {        // finisher: cut to the instant replay after this move
+                    rep_req = 1; rep_a = widx(att); rep_d = widx(def);
+                    rep_mv = mv; rep_fin = att->fin;
+                    rep_ax = att->fx0; rep_az = att->fz0; rep_ay = att->fy0;
+                    rep_dx = def->x; rep_dz = def->z; rep_dy = def->yaw;
+                }
             }
             if (a->t >= a->dur) {
                 if (a->state == S_FIN_A && a->fin == 3) { set_state(a, S_IDLE, 0); a->wantpin = 1; }   // Forehead Tap: into the cover
@@ -1283,6 +1534,7 @@ static void update_w(W *a, W *d, int idx)
                 int pose = gm->pose;
                 if (pose == 1 && att->spirit >= 50) pose = 4;                    // a DDT at half momentum becomes the chokeslam
                 const WrestleMove *g2 = wmv(WM_GRAPPLE, pose);
+                att->fx0 = att->x; att->fz0 = att->z; att->fy0 = att->yaw;
                 if (att->spirit >= 100) {
                     att->fdmg = def->fdmg = 0;
                     att->fin = cast_fin(att->id);   // 0 slam, 1 DDT, 2 neckbreaker
@@ -1290,6 +1542,8 @@ static void update_w(W *a, W *d, int idx)
                     set_state(att, S_FIN_A, att->fin ? 100 : 130);
                     set_state(def, S_FIN_D, att->fin ? 100 : 130);
                     att->spirit = 0; att->fin_ready = 0;
+                    att->was_fin = 1; def->was_fin = 1;
+                    crowd_cheer(1); comment("FINISHER! THIS COULD BE IT!", 120);
                     banner_text(FIN_NAME[att->fin], RGB15(31, 26, 10));
                     att->pairmv = def->pairmv = (att->mv == 2) ? 3 : (att->fin == 1) ? 1 : (att->fin == 2) ? 2
                                               : (att->fin == 3) ? 5 : 0;
@@ -1299,6 +1553,7 @@ static void update_w(W *a, W *d, int idx)
                     if (pose == 0 || pose == 3) { set_state(att, S_SUPLEX_A, 130); set_state(def, S_SUPLEX_D, 130); }
                     else { set_state(att, S_FIN_A, pose == 4 ? 130 : 100); set_state(def, S_FIN_D, pose == 4 ? 130 : 100); }
                     gain(att, 14);
+                    att->was_fin = 0; def->was_fin = 0;
                     banner_text(g2->name, RGB15(31, 26, 10));
                     att->pairmv = def->pairmv = pose;
                 }
@@ -1656,6 +1911,7 @@ static void update_sub(void)
     }
     if (d->esc >= SUB_ESCAPE) {
         banner_text("ESCAPED THE HOLD", RGB15(31, 31, 31));
+        crowd_cheer(1); comment("HE FOUGHT HIS WAY OUT OF IT!", 110);
         hurt(d, 3);
         sub_release(a, d);
         return;
@@ -1699,6 +1955,7 @@ static void reverse_lock(W *me, W *them)
     them->state = S_LOCK_D; them->t = 0; them->dur = 24; them->cool = 0;
     me->mv = in_dir; them->mv = rand() % 5;
     hurt(them, 4); gain(me, 10); sfx(SFX_HIT); crit_rev++;
+    crowd_gasp(); comment("TURNED IT AROUND! GREAT COUNTER!", 110);
     banner_text("COUNTERED THE LOCKUP!", RGB15(31, 26, 10));
     motion_hit(&me->mo, 0.4f);
 }
@@ -1731,7 +1988,8 @@ static void update_pin(void)
     }
     if (kick) {
         if (kick == 1) banner(4);
-        if (kick == 1 && pin_count >= 2) { crit_near += 15; banner_text("KICKED OUT AT 2!", RGB15(31, 26, 10)); }   // the near fall
+        if (kick == 1 && pin_count >= 2) { crit_near += 15; banner_text("KICKED OUT AT 2!", RGB15(31, 26, 10));
+            crowd_gasp(); crowd_cheer(1); comment("KICKED OUT AT TWO! THE CROWD IS ON THEIR FEET!", 140); }   // the near fall
         set_state(p, S_GETUP, 70);
         set_state(a, S_GETUP, 70);
         a->pose = P_SIT;
@@ -1763,6 +2021,9 @@ static void end_match(int wi, const char *how)
                   : "Too quiet. Work the crowd first.";
     }
     match_over = 1; win_idx = wi; sub_ph = 0; sub_started = 0; sfx(SFX_BELL); sfx(SFX_CROWD); bgm_stop();
+    announcer_say(1);
+    if (cast_heel(win->id)) crowd_boo(1); else crowd_cheer(2);
+    { char cb[64]; strcpy(cb, "IT'S OVER! "); strcat(cb, cast_name(win->id)); strcat(cb, " TAKES IT!"); comment(cb, 400); }
     exit_sx = fabsf(win->x) > fabsf(win->z);                 // which side he will leave the ring by
     exit_sg = (exit_sx ? win->x : win->z) < 0 ? -1 : 1;
     char b[40]; strcpy(b, cast_name(win->id)); strcat(b, " WINS!  GRADE "); b[strlen(b)] = crit_grade; b[strlen(b) + 1] = 0;
@@ -2177,6 +2438,19 @@ static void draw_people(void)
         draw_wear(w[i].look, w[i].x, w[i].z, w[i].yaw, &p, w[i].wep, w[i].bleed);
     }
     draw_wrestler(cast_look(C_REF), ref.x, ref.z, ref.yaw, &ref.pose, 4);
+    if (movein >= 0) {                                   // the partner at ringside, cheering or barking orders
+        int cid = npc_cast_at(movein);
+        if (cid >= 0) {
+            Pose mp = mk(); mp.torso = 6; mp.head = -6;
+            PAIR(mp.sh, 40, 40); PAIR(mp.roll, 18, 18); PAIR(mp.el, 80, 80);
+            mp.kn[0] = 8; mp.kn[1] = 8;
+            float ch = sinf(frame * 0.16f);
+            if (crowd_hype > 45) { mp.sh[0] = 150 + 20 * ch; mp.sh[1] = 150 - 20 * ch; mp.el[0] = mp.el[1] = 20;
+                mp.py = fabsf(ch) * 0.05f; }
+            draw_wrestler(cast_look(cid), 3.15f, 2.35f, atan2f(-3.15f, -2.35f) * 57.2958f, &mp, 5);
+            draw_shadow(3.15f, 2.35f, 0, 0.36f);
+        }
+    }
     for (int i = 0; i < NR; i++) {
         int id = w[i].id;
         if (id != C_MONTE || w[i].state != S_ENTER || w[i].base > -0.3f) continue;
@@ -2346,6 +2620,8 @@ int match_run(u16 *subfb, int player, int opp)
 {
     sub = subfb;
     player_id = player; opp_id = opp; won = 0; title_belt = -1;
+    tv_in_match = 1; crowd_hype = 22 + cast_fame(player) * 7 + cast_fame(opp) * 7;
+    comm_hold = 0; strip_on = 0; rep_req = 0; rep_a = rep_d = 0; chant_a = chant_b = 0;
     match_start = frame;
     crit_heat = crit_sell = crit_near = crit_big = crit_score = crit_rev = 0; crit_grade = 'C'; crit_line = "";
     init_poses();
@@ -2376,6 +2652,7 @@ int match_run(u16 *subfb, int player, int opp)
     props_reset();                                    // chairs and sticks for a No DQ match
     if (match_type == MT_NODQ) ref_timer = 1 << 30;   // nothing to distract the ref from
     title_belt = match_type == MT_RUMBLE ? -1 : belt_on_line(player, opp);
+    prematch_card(player, opp);
     blit_pal8(sub, hud_genp_bin);
     for (int s = 0; s < 2; s++) {
         int id = s ? opp : player, x0 = s ? 134 : 8;
@@ -2396,7 +2673,7 @@ int match_run(u16 *subfb, int player, int opp)
     if (caw_entrance) seq_start(cast_theme(player));
     else if (opp == C_VIPER) theme = soundPlaySample(theme_python_bin, SoundFormat_8Bit, theme_python_bin_size, 11025, 110, 64, false, 0);
     else if (cast_theme(opp)) seq_start(cast_theme(opp));
-    int enter_t = 0, enter_who = -1, fight_t = 0, over_t = 0, buf = -1, buf_t = 0;
+    int enter_t = 0, enter_who = -1, fight_t = 0, over_t = 0, buf = -1, buf_t = 0, leave_match = 0;
     cx = 2.5f; cy = 1.8f; cz = -3.0f; tx = 0; ty = 1.0f; tzz = -7;
 
     while (1) {
@@ -2415,10 +2692,23 @@ int match_run(u16 *subfb, int player, int opp)
         if (kd & KEY_X) act = 3;
 
         if (act >= 0) { buf = act; buf_t = 30; } else if (buf_t > 0 && --buf_t == 0) buf = -1;
-
-        // ---- entrances: down the ramp, up the steel steps, across the apron, then between the ropes
         int pre_enter = -1;
         for (int i = 0; i < NR; i++) if (w[i].alive && w[i].state == S_ENTER) { pre_enter = i; break; }
+        // ---- pause menu (START, or the PAUSE tab at the bottom-left corner)
+        if (!match_over && pre_enter < 0 && fight_t >= 90 &&
+            ((kd & KEY_START) || ((kd & KEY_TOUCH) && act < 0))) {
+            int pt = 0;
+            if (kd & KEY_TOUCH) { touchPosition tp; touch_get(&tp); pt = (tp.px >= 4 && tp.px < 64 && tp.py >= 172) ? 1 : 0; }
+            if ((kd & KEY_START) || pt) {
+                int pr = match_pause();
+                buf = -1; buf_t = 0;
+                if (pr == 2) { leave_match = 1; break; }
+                swiWaitForVBlank();
+                continue;
+            }
+        }
+
+        // ---- entrances: down the ramp, up the steel steps, across the apron, then between the ropes
         if (pre_enter >= 0 && match_type != MT_RUMBLE) {
             /* Each man's entrance starts at his own frame 1, so the name, the line and the belt go up for the
              * second man too, and not only the player. */
@@ -2432,6 +2722,9 @@ int match_run(u16 *subfb, int player, int opp)
                 ent_belt = ent_belt_of(p->id);
                 ent_pyro = cast_heel(p->id) ? 0 : (cast_fame(p->id) >= 3 ? 2 : 1);   // a heel gets boos, not fireworks
                 banner_text(cast_name(p->id), RGB15(31, 27, 10));
+                announcer_say(0);
+                if (cast_heel(p->id)) { crowd_boo(ent_pyro ? 1 : 2); comment("LISTEN TO THOSE BOOS! NOBODY LIKES THIS ONE!", 110); }
+                else { crowd_cheer(ent_pyro >= 2 ? 2 : 1); comment("A BIG POP FOR THE FAN FAVOURITE!", 110); }
                 sfx(ent_pyro ? SFX_CROWD : SFX_BELL);
             }
             if (enter_t == 32) banner_text(ent_line(p->id), RGB15(28, 31, 31));      // who he is
@@ -2480,13 +2773,13 @@ int match_run(u16 *subfb, int player, int opp)
             /* The tie-up steers like the AKI games: B locks up, then pointing the pad during the lock decides which
              * move comes out of it, instead of the choice being frozen at the moment B was pressed. */
             if (s->state == S_LOCK_A && s->t > 6 && in_dir) s->mv = in_dir;
+            int there = (kd & (KEY_A | KEY_B)) || (kd & KEY_TOUCH);   // the touchscreen is a mash button too
             if (s->state == S_PINNED) {
-                if (kd & (KEY_A | KEY_B)) mash++;
-                if (pin_count == 0 && !ban_timer) banner_text("MASH A + B TO KICK OUT!", RGB15(31, 26, 10));
+                if (there) mash++;
             }
-            else if (s->state == S_SUB_D) { if (sub_ph >= 1 && sub_ph <= 2 && (kd & (KEY_A | KEY_B))) s->esc += SUB_MASH; }   // mash out: not while the hold is still being locked in
+            else if (s->state == S_SUB_D) { if (sub_ph >= 1 && sub_ph <= 2 && there) s->esc += SUB_MASH; }   // mash out: not while the hold is still being locked in
             else if (s->state == S_SUB_A) { if ((kd & (KEY_A | KEY_B)) && sub_ph != 3 && sub_ph != 4) { sub_release(s, o); banner_text("LET HIM GO", RGB15(31, 31, 31)); } }
-            else if (s->state == S_DOWN && lms_down == 0) { if (kd & (KEY_A | KEY_B)) lms_mash++; }
+            else if (s->state == S_DOWN && lms_down == 0) { if (there) lms_mash++; }
             else {
                 // camera-relative: UP walks away from the camera, RIGHT walks screen-right
                 float fx = tx - cx, fz = tzz - cz, fl = sqrtf(fx * fx + fz * fz);
@@ -2582,7 +2875,11 @@ int match_run(u16 *subfb, int player, int opp)
 #endif
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);
-            if (!ban_timer && !match_over && fight_t >= 90 && (frame & 3) == 0) move_hint();
+            if (!match_over && fight_t >= 90) {
+                if (!chant_a && crit_heat >= 20 && (frame & 63) == 0) { chant_a = 1; crowd_chant(0); comment("THIS IS AWESOME!  (clap, clap, clap-clap-clap)", 170); }
+                if (!chant_b && fight_t > 420 && (w[0].health < 24 || w[1].health < 24)) { chant_b = 1; crowd_chant(1); comment("HEY HEY GOODBYE!", 170); }
+            }
+            tv_strip();
         } else {
             over_t++;
             W *win = &w[win_idx], *los = NULL;
@@ -2660,10 +2957,12 @@ int match_run(u16 *subfb, int player, int opp)
         glFlush(0);
         swiWaitForVBlank();
         bars();
+        if (!match_over && rep_req) { rep_req = 0; run_finisher_replay(); }
         if (match_over && over_t >= 45) match_report();
     }
+    tv_in_match = 0;
     bgm_stop();
     if (theme >= 0) soundKill(theme);
     match_type = MT_SINGLES;
-    return won;
+    return leave_match ? -1 : won;
 }

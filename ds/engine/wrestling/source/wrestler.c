@@ -156,15 +156,24 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring M[3] = { { 0.03f, 0.088f, 0.094f, 0 }, { -0.16f, 0.086f, 0.092f, 0.004f }, { -0.44f, 0.060f, 0.064f, 0 } };
       static const Ring F[3] = { { 0.03f, 0.104f, 0.108f, -0.004f }, { -0.15f, 0.092f, 0.096f, 0 }, { -0.44f, 0.056f, 0.060f, 0 } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); }
+      lathe(f ? F : M, 3, lk->pants, lk_l / XS);
+      if (!LOD) {
+          lbox(-0.090f * lk_l, -0.34f, -0.020f, -0.076f * lk_l, -0.05f, 0.020f, lk->accent);
+          lbox(0.076f * lk_l, -0.34f, -0.020f, 0.090f * lk_l, -0.05f, 0.020f, lk->accent); } }
     dl[DL_THIGH] = rec_end();
 
     rec_begin();
     { static const Ring M[3] = { { 0, 0.060f, 0.064f, 0 }, { -0.13f, 0.064f, 0.072f, -0.010f }, { -0.30f, 0.048f, 0.052f, 0 } };
       static const Ring F[3] = { { 0, 0.054f, 0.058f, 0 }, { -0.13f, 0.056f, 0.064f, -0.010f }, { -0.30f, 0.042f, 0.046f, 0 } };
       static const Ring B[3] = { { -0.28f, 0.056f, 0.060f, 0 }, { -0.40f, 0.054f, 0.060f, 0.004f }, { -0.44f, 0.056f, 0.064f, 0.01f } };
-      lathe(f ? F : M, 3, lk->pants, lk_l / XS); lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
-      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots); }
+      lathe(f ? F : M, 3, lk->pants, lk_l / XS);
+      { static const Ring KP[3] = { { -0.010f, 0.064f, 0.068f, 0 }, { -0.075f, 0.068f, 0.074f, -0.006f }, { -0.135f, 0.060f, 0.064f, -0.002f } };
+        if (!LOD) lathe(KP, 3, lk->accent, lk_l / XS); }       // knee pad (near body)
+      lathe(B, 3, lk->boots, (f ? 0.9f : 1) * lk_l / XS);
+      lbox(-0.054f, -0.50f, -0.065f, 0.054f, -0.43f, 0.15f, lk->boots);
+      if (!LOD) {
+          lbox(-0.058f, -0.523f, -0.070f, 0.058f, -0.498f, 0.156f, RGB15(20, 20, 24));
+          lbox(-0.030f, -0.470f, 0.090f, 0.030f, -0.430f, 0.146f, lk->accent); } }
     dl[DL_SHIN] = rec_end();
 
     rec_begin();
@@ -177,6 +186,8 @@ static void build_parts(Look *lk, const u32 **dl)
       const Ring *t = f ? F : M;
       u16 belly = lk->overalls ? lk->pants : lk->top;
       lathe(t, 3, belly, 1);
+      { const Ring WB[2] = { { 0.095f, f ? 0.120f : 0.152f, f ? 0.094f : 0.108f, 0 }, { 0.058f, f ? 0.132f : 0.160f, f ? 0.100f : 0.113f, -0.002f } };
+        if (!LOD) lathe(WB, 2, lk->accent, 1); }                   // waistband on the trunks (near body)
       if (lk->stripes) { lathe(t + 2, 2, lk->accent, 1); lathe(t + 3, 3, lk->top, 1); }
       else lathe(t + 2, 4, lk->top, 1);
       if (f && !lk->overalls) {                                // the bust itself, in the colour of the top
@@ -208,7 +219,8 @@ static void build_parts(Look *lk, const u32 **dl)
     rec_begin();
     { static const Ring A[3] = { { 0, 0.045f, 0.045f, 0 }, { -0.08f, 0.048f, 0.046f, 0 }, { -0.26f, 0.034f, 0.032f, 0 } };
       lathe(A, 3, lk->skin, as);
-      lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin); }
+      lbox(-0.032f * as, -0.36f, -0.018f, 0.032f * as, -0.26f, 0.042f, lk->skin);
+      if (!LOD) lbox(-0.048f * as, -0.245f, -0.042f, 0.048f * as, -0.185f, 0.048f, lk->accent); }
     dl[DL_FORE] = rec_end();
 
     rec_begin();
@@ -383,6 +395,7 @@ void lights_on(void)
 {
     glLight(0, RGB15(31, 29, 25), floattov10(-0.35f), floattov10(-0.85f), floattov10(-0.40f));
     glLight(1, RGB15(9, 11, 18), floattov10(0.5f), floattov10(-0.2f), floattov10(0.8f));
+    glLight(2, RGB15(15, 11, 9), floattov10(0.55f), floattov10(-0.15f), floattov10(-0.82f));
     glMaterialf(GL_SPECULAR, RGB15(4, 4, 4));
     glMaterialf(GL_EMISSION, RGB15(1, 1, 2));
 }

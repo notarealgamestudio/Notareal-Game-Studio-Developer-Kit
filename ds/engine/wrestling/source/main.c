@@ -140,6 +140,18 @@ static void load_portraits(void)
         }
     }
 }
+/* WRPR: one byte of TV presentation switches - bit 0 match card before the bell, 1 ring announcer voice, 2 commentary
+ * bar, 3 crowd audio, 4 crowd chants. Without the section every switch is on. The pause OPTIONS page can also change
+ * them live in a match. */
+static void load_presentation(void)
+{
+    const NrgHeader *H = (const NrgHeader *)nr_gamedata;
+    if (!H->used) return;
+    for (unsigned i = 0; i < H->count; i++) if (!memcmp(H->sec[i].id, "WRPR", 4) && H->sec[i].size >= 1) {
+        const unsigned char p = nr_gamedata[H->sec[i].off];
+        tv_card = p & 1; tv_announcer = (p >> 1) & 1; tv_commentary = (p >> 2) & 1; tv_crowd = (p >> 3) & 1; tv_chants = (p >> 4) & 1;
+    }
+}
 static void load_roster(void)
 {
     load_faces();
@@ -153,6 +165,7 @@ static void load_roster(void)
     if (nroster < 2) { nroster = 0; for (int k = 0; k < 12; k++) { roster[nroster++] = SLOT[k]; if (face_has[k]) cast_set_face(SLOT[k], face_ov[k]); } }   // empty template: the stock cast, with any art-pack face wraps
     load_timing();
     load_portraits();
+    load_presentation();
 }
 static void start_match(void)
 {

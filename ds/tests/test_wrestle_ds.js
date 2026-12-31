@@ -7,7 +7,7 @@ ck(b[off + 2] === 1, 'rules byte: body-part damage on by default');
 ck(K.buildDSWrestling({ wrestle: { ...W, limbs: false } }).block[off + 2] === 0, 'body-part damage can be turned off');
 /* WTMG: match timings in frames, the TNA Impact: Cross the Line numbers by default; the engine reads them, no rebuild needed */
 const tr = K.buildDSWrestling({ wrestle: { ...W, floorFrames: 200, topRopeFrames: 160, topRopeLand: 90, guardFrames: 30, reverseFrames: 12, hitWindow: 10 } }).block, tdv = new DataView(tr.buffer, tr.byteOffset), toff = tdv.getUint32(24 + 12, true);
-ck(tdv.getUint32(16, true) === 2 && String.fromCharCode(...tr.slice(20 + 12, 24 + 12)) === 'WTMG' && tdv.getUint32(28 + 12, true) === 12, 'project timings are written as a second 12-byte section WTMG');
+ck(tdv.getUint32(16, true) === 3 && String.fromCharCode(...tr.slice(20 + 12, 24 + 12)) === 'WTMG' && tdv.getUint32(28 + 12, true) === 12, 'project timings are written as a 12-byte section WTMG (WRPR follows)');
 ck(tr[toff] === 200 && tr[toff + 1] === 0 && tr[toff + 2] === 160 && tr[toff + 4] === 90, 'WTMG holds floor 200, top-rope 160, landing 90');
 ck(tr[toff + 6] === 12 && tr[toff + 7] === 0 && tr[toff + 8] === 30 && tr[toff + 10] === 10, 'WTMG holds reversal 12, guard 30, hit window 10');
 const tclamp = K.buildDSWrestling({ wrestle: { ...W, guardFrames: 10, reverseFrames: 24, hitWindow: 99 } }).block, tc = new DataView(tclamp.buffer, tclamp.byteOffset), tco = tc.getUint32(24 + 12, true);
@@ -43,4 +43,18 @@ ck(/blank_head\[64 \* 64\], blank_por\[46 \* 46\]/.test(csrc) && /make_blank\(\)
 ck(/if \(id == C_THIEF\) l->faceTex/.test(csrc) && /else l->faceTex = load_tex_pal\(blank_head/.test(csrc), 'a wrestler with no picture gets a blank head, never the Thief\'s');
 ck(/id == C_ROOKIE && !face/.test(csrc), 'the Rookie slot stays blank until the art pack fills it');
 ck(/cast_set_face\(SLOT\[k\], face_ov\[k\]\)/.test(esrc) && /ov_face_has\[id\]/.test(csrc) && /cast_set_face/.test(icsrc), 'an art-pack face wrap reaches the stock cast when the ROM has no WRCF record');
+
+/* WP-7.216: TV presentation - WRPR switches, pause move list, status strip, crowd audio, card, replay */
+const wrprOf = blk => { const dv2 = new DataView(blk.buffer, blk.byteOffset), n = dv2.getUint32(16, true); for (let i = 0; i < n; i++) if (String.fromCharCode(...blk.slice(20 + i * 12, 24 + i * 12)) === 'WRPR') { const o = dv2.getUint32(24 + i * 12, true); return { o, size: dv2.getUint32(28 + i * 12, true), v: blk[o] }; } return null; };
+const wd = wrprOf(K.buildDSWrestling({ wrestle: W }).block);
+ck(wd && wd.size === 1 && wd.v === 31, 'WRPR is written with all five presentation switches on by default');
+ck(wrprOf(K.buildDSWrestling({ wrestle: { ...W, tvCard: false, tvAnnouncer: false, tvChants: false } }).block).v === 0b01100, 'WRPR bits 0, 1 and 4 turn off with the editor checkboxes');
+ck(/tvCard/.test(require('fs').readFileSync(__dirname + '/../editor/editor_fight.js', 'utf8')) && /tvChants/.test(require('fs').readFileSync(__dirname + '/../editor/editor_fight.js', 'utf8')), 'the editor exposes the presentation checkboxes');
+ck(/load_presentation/.test(emmain) && /"WRPR"/.test(emmain) && /tv_card = p & 1/.test(emmain), 'the studio engine reads the WRPR switches');
+ck(!/move_hint/.test(fsrc) && !/move_hint/.test(emsrc), 'no permanent move-hint box in either match engine');
+ck(/MOVE LIST/.test(fsrc) && /MOVE LIST/.test(emsrc) && /STATUS/.test(fsrc) && /STATUS/.test(emsrc) && /OPTIONS/.test(fsrc) && /OPTIONS/.test(emsrc), 'both pause menus have the move list, status and options pages');
+ck(/KICK OUT!  PRESS A OR TAP SCREEN/.test(fsrc) && /KICK OUT!  PRESS A OR TAP SCREEN/.test(emsrc) && /REVERSAL WINDOW/.test(emsrc) && /FINISHER READY!/.test(emsrc), 'the status strip shows kick-out, reversal window and finisher ready');
+ck(/KEY_A \| KEY_B \| KEY_TOUCH/.test(emsrc) && /KEY_TOUCH/.test(fsrc), 'A, B and the touchscreen all count for mashing out of a pin or a hold');
+ck(/crowd_audio_tick/.test(require('fs').readFileSync(__dirname + '/../shared/crowd_audio.h', 'utf8')) && /crowd_boo/.test(emsrc) && /crowd_cheer/.test(emsrc) && /crowd_gasp/.test(emsrc) && /crowd_chant\(0\)/.test(emsrc) && /crowd_chant\(1\)/.test(emsrc) && /announcer_say/.test(emsrc), 'crowd cheers, boos, gasps, both chants and the announcer are wired in the studio engine');
+ck(/prematch_card\(player, opp\)/.test(emsrc) && /run_finisher_replay/.test(emsrc), 'the studio engine has the prematch card and the finisher replay');
 process.exit(f ? 1 : 0);

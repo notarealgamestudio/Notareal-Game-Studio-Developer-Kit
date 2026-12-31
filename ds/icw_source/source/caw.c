@@ -16,7 +16,7 @@ u16 caw_portrait[46 * 46];
 int caw_fin;
 char caw_name[20] = "THE ROOKIE";
 
-static u32 caw_pool[14000];
+#define caw_pool (ew_share.caw.caw_pool)
 static int caw_tex;
 
 #define CC8(r, g, b) RGB15((r) >> 3, (g) >> 3, (b) >> 3)
@@ -52,7 +52,7 @@ static const int TAB_ROWS[4][5] = { { O_SEX, O_HEIGHT, O_BUILD, O_SKIN, -1 }, { 
                                     { O_ATTIRE, O_TOP, O_PANTS, O_BOOTS, O_ACCENT }, { O_FIN, O_NAME, O_ALIGN, O_THEME, -1 } };
 
 // ---------------------------------------------------------------- face painter (128x128, box-filtered to 64x64)
-static u8 face_hi[128 * 128 * 3];
+#define face_hi (ew_share.caw.face_hi)
 static u16 face_tex[64 * 64];
 
 static void px3(int x, int y, C3 c)

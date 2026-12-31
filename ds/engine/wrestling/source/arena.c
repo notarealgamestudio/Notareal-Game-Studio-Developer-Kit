@@ -227,7 +227,8 @@ static void draw_flashes(void)
     BIND(0);
     poly(20, 20);
     BEGIN(GL_QUADS);
-    for (int i = 0; i < 6; i++) {
+    int nfl = 6 + crowd_hype / 10; if (nfl > 18) nfl = 18;
+    for (int i = 0; i < nfl; i++) {
         u32 h = (frame / 3 + i * 977) * 2654435761u;
         if ((h >> 28) > 3) continue;
         int side = (h >> 4) & 3; float t = ((h >> 8) & 255) / 255.0f * 12 - 6, d = ((h >> 16) & 255) / 255.0f * 7;
@@ -285,10 +286,100 @@ void build_arena(void)
     arena_dl = rec_end();
 }
 
+
+// ---------------------------------------------------------------- living crowd (WP-7.216)
+// Fans on the three banks bob, stand up and throw their arms up when the building gets loud; a few hold signs,
+// and the spotlights sweep the stands. crowd_hype (0..120) comes from the crowd audio in theme.c.
+static void crowd_fan(int axis, float a, float y, float b, float seed, float w)
+{
+    int hype = crowd_hype;
+    float bob = sinf(frame * (0.05f + hype * 0.0007f) + seed * 1.7f) * (0.025f + hype * 0.0012f);
+    float jump = hype > 55 ? fabsf(sinf(frame * 0.13f + seed * 0.9f)) * (hype - 55) * 0.0045f : 0;
+    float h = 0.46f;
+    y += bob + jump + (hype > 80 ? 0.06f : 0);
+    u32 hs = (u32)(seed * 2654435761u);
+    static const u8 CL[8][3] = { {44,72,150},{176,44,52},{224,200,64},{58,140,86},{208,208,216},{134,72,156},{224,124,44},{34,34,44} };
+    const u8 *sc = CL[hs & 7];
+    int sk = (hs >> 5) & 3;
+    int sr = 170 + sk * 16, sg = 126 + sk * 12, sb = 98 + sk * 10;
+    #define FQ(px, py, pw) do { if (axis == 0) V((px), (py), b); else V(b, (py), (px)); } while (0)
+    C(sc[0], sc[1], sc[2]);
+    FQ(a - w, y, 0); FQ(a + w, y, 0); FQ(a + w * 0.82f, y + h, 0); FQ(a - w * 0.82f, y + h, 0);
+    C(sr, sg, sb);
+    FQ(a - w * 0.42f, y + h, 0); FQ(a + w * 0.42f, y + h, 0); FQ(a + w * 0.38f, y + h + w * 0.85f, 0); FQ(a - w * 0.38f, y + h + w * 0.85f, 0);
+    if (hype > 42) {                          // arms up, swaying with the chant
+        float sw = sinf(frame * 0.22f + seed * 2.1f) * 0.14f;
+        C(sr, sg, sb);
+        FQ(a - w * 1.02f, y + h * 0.72f, 0); FQ(a - w * 0.76f, y + h * 0.72f, 0);
+        FQ(a - w * 0.52f + sw, y + h * 1.5f, 0); FQ(a - w * 0.80f + sw, y + h * 1.5f, 0);
+        FQ(a + w * 0.76f, y + h * 0.72f, 0); FQ(a + w * 1.02f, y + h * 0.72f, 0);
+        FQ(a + w * 0.80f + sw, y + h * 1.5f, 0); FQ(a + w * 0.52f + sw, y + h * 1.5f, 0);
+    }
+    #undef FQ
+}
+static void crowd_sign(int axis, float a, float y, float b, const int col[3])
+{
+    int hype = crowd_hype;
+    float lift = sinf(frame * 0.08f + a) * 0.05f + (hype > 60 ? 0.10f : 0);
+    float w = 0.36f, h = 0.24f;
+    #define SQ(px, py) do { if (axis == 0) V((px), (py), b); else V(b, (py), (px)); } while (0)
+    C(180, 170, 150);
+    SQ(a - 0.02f, y + lift); SQ(a + 0.02f, y + lift); SQ(a + 0.02f, y + lift + 0.5f); SQ(a - 0.02f, y + lift + 0.5f);
+    C(col[0], col[1], col[2]);
+    float y0 = y + lift + 0.42f;
+    SQ(a - w, y0); SQ(a + w, y0); SQ(a + w, y0 + h); SQ(a - w, y0 + h);
+    C(20, 16, 16);                            // a marker stroke so the sign reads as a poster
+    SQ(a - w * 0.6f, y0 + h * 0.30f); SQ(a + w * 0.6f, y0 + h * 0.30f); SQ(a + w * 0.6f, y0 + h * 0.52f); SQ(a - w * 0.6f, y0 + h * 0.52f);
+    #undef SQ
+}
+static void draw_arena_life(void)
+{
+    BIND(0);
+    poly(31, 0);
+    BEGIN(GL_QUADS);
+    // front bank (camera side)
+    for (int i = 0; i < 9; i++) {
+        float x = -5.6f + i * 1.4f;
+        int tier = i % 3;
+        crowd_fan(0, x, 1.05f + tier * 1.9f, 7.75f + tier * 2.1f, 1.3f + i * 2.1f, 0.27f);
+    }
+    // side banks
+    for (int s = 0; s < 2; s++) {
+        float xx = s ? 7.75f : -7.75f;
+        for (int i = 0; i < 5; i++) {
+            float z = -4.4f + i * 2.2f;
+            int tier = (i + s) % 3;
+            crowd_fan(1, z, 1.05f + tier * 1.9f, xx + (s ? 1 : -1) * tier * 2.1f, 4.7f + i * 3.3f + s * 5.0f, 0.27f);
+        }
+    }
+    END();
+    // a few cardboard signs that bob with the crowd
+    static const int SGN[4][3] = { {232,208,64}, {208,52,52}, {64,150,220}, {236,236,236} };
+    for (int i = 0; i < 4; i++) {
+        BEGIN(GL_QUADS);
+        if (i < 2) crowd_sign(0, -3.9f + i * 5.6f, 2.85f, 7.7f, SGN[i]);
+        else crowd_sign(1, -2.8f + (i - 2) * 5.4f, 2.85f, (i == 2 ? 7.7f : -7.7f), SGN[i]);
+        END();
+    }
+    // sweeping spotlights over the stands
+    for (int i = 0; i < 2; i++) {
+        float ang = frame * 0.012f + i * 1.7f;
+        float tx = cosf(ang) * (5.2f + i * 1.4f), tz = sinf(ang * 0.7f) * 6.0f + (i ? 4.0f : -3.0f);
+        float sx = i ? 3.2f : -3.2f, sz = i ? 1.4f : -1.8f;
+        poly(3 + (int)(crowd_hype / 40), 30 + i);
+        BEGIN(GL_TRIANGLES);
+        C(255, 238, 190); V(sx - 0.25f, 7.4f, sz); V(sx + 0.25f, 7.4f, sz);
+        C(255, 226, 170); V(tx + 1.3f, 1.0f, tz); C(255, 226, 170); V(tx - 1.3f, 1.0f, tz);
+        END();
+    }
+    poly(31, 0);
+}
+
 void draw_scene(void)
 {
     if (!arena_dl) build_arena();
     glCallList(arena_dl);
     draw_flashes();
+    draw_arena_life();
 }
 

@@ -224,6 +224,7 @@ void touch_get(touchPosition *t) { *t = tap_pos; }
 
 // Off-screen buffer for bottom-screen redraws (draw here, then ui_flip to the screen in one copy: no flicker).
 u16 ui_back[256 * 192];
+EwShare ew_share;
 // DMA reads main RAM, not the CPU cache: flush first or the screen gets a stale mix of old and new pixels.
 void ui_flip(u16 *dst) { DC_FlushRange(ui_back, sizeof ui_back); dmaCopy(ui_back, dst, sizeof ui_back); }
 

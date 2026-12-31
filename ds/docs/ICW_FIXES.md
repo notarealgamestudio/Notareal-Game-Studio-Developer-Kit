@@ -2,6 +2,15 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## TV presentation, pause move list, touch mash, crowd audio and living arena (WP-7.216, 31 December 2026)
+- Both `match.c` engines: `move_hint()` removed. `tv_strip()` in the message box shows kick-out / get-up (LMS) / reversal-window / guard / finisher-ready status with mash bars, or the current commentary line. The pause menu (START; full game also the PAUSE tab or a tap on it) has RESUME, MOVE LIST, STATUS, OPTIONS and LEAVE MATCH. A, B or a touchscreen tap count as mash input for pins and the LMS 10-count in both engines; the studio engine has no submission hold.
+- `ds/shared/crowd_audio.h` (new) generates all sound with PSG/noise: `crowd_cheer`, `crowd_boo`, `crowd_gasp`, `crowd_chant(0)` "This is awesome", `crowd_chant(1)` "Hey, hey, goodbye", a quiet crowd bed, `crowd_hype` 0..120 and `announcer_say(kind)` - a placeholder announcer voice (nasal PSG cadence) to be replaced with real clips later. Switches: `tv_card`, `tv_announcer`, `tv_commentary`, `tv_crowd`, `tv_chants`, `tv_in_match`.
+- Full game: prematch VS card with wide arena orbit and role-based crowd reaction; commentary on big hits, reversals, near falls, chants and the winner; finisher instant replay from the stored start positions; manager at ringside; crowd calls for heel/face card, entrance, cover, kick-out, reversal, finisher and win; chants at high heat and late low health.
+- Arena (`arena.c`): 18 animated fans (arms up above hype 42), 4 signs, 2 sweeping spotlights, flashes scaled by `crowd_hype`. Bodies (`wrestler.c`): waistband, side stripes, knee pads, boot sole/toe stripe, wrist tape, third warm rim light - near-body LOD only; chest "pecs" were removed for pool cost.
+- EWRAM: full game link overran by 17,344 B. `ds/icw_source/Makefile` keeps unreferenced `menu_0.bin` and `face_thief.bin` out of `OBJS`; `ew_share` (in `icw.h`, defined in `ui.c`) shares the hockey backbuffer with the CAW pool/face buffers in `arcade.c` and `caw.c`; arena pool 199,000 -> 211,000 words.
+- Studio side: kit writes the `WRPR` section (one byte, bits 0..4 for card/announcer/commentary/crowd/chants) when the project sets a switch; `editor_fight.js` has five checkboxes; engine `main.c` `load_presentation()` reads it. Full game has the same switches in pause OPTIONS only.
+- Verification: both ROMs built with BlocksDS 2.1.0; all host JS tests and the C rules test pass. NOT RUN in an emulator or on hardware: no new screen, sound, body part or arena effect was seen or heard running; frame rate was not measured.
+
 ## Guard vs reversal, timing coach, counter grading and editable windows (WP-7.215, 30 December 2026)
 - The three recomp references (`ndsrecomp`, `WWE-SVR2010-RECOMP`, `SVR07-Recomp`) contain runtimes/wrappers, not open
   match rules. No code or game assets were copied; full provenance and decisions are in

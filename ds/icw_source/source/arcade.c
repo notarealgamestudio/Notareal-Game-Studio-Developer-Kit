@@ -2282,7 +2282,8 @@ static void hk_mallet(float px, float py, float pvx, float pvy)
 }
 // Two-screen mode while playing: the CPU's half is the 3D view on the top screen, your half is drawn on the
 // bottom (touch) screen at the same scale (24 px per table unit, centre line on the seam between screens).
-static u16 *hk_sub, hk_bg[256 * 192];
+static u16 *hk_sub;
+#define hk_bg (ew_share.arcade_bg)
 static int hk_split, hk_bg_ok, hk_old[2][3];
 #define HK_S 24.0f
 static int hk_px(float x) { return 128 + (int)(x * HK_S); }

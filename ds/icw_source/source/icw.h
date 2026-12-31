@@ -142,6 +142,17 @@ enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_CO
 void sfx(int kind);
 void crowd_react(int level);   // 0 a murmur, 1 a pop, 2 the whole building
 void sfx_tick(void);
+
+/* ---- TV presentation audio and switches (ds/shared/crowd_audio.h, built into theme.c) */
+void crowd_react(int level);
+void crowd_cheer(int power);
+void crowd_boo(int power);
+void crowd_gasp(void);
+void crowd_chant(int which);
+void announcer_say(int kind);
+void crowd_audio_tick(void);
+extern int tv_card, tv_announcer, tv_commentary, tv_crowd, tv_chants, tv_in_match, crowd_hype;
+
 void bgm_start(int which);
 void bgm_stop(void);
 int bgm_now(void);   // which song is playing, -1 = none
@@ -335,5 +346,9 @@ void build_look2(Look *lk, int lodonly);
 void build_club_look(Look *dst, const Look *src, int topless);   // private-room dancer: bikini, or topless
 extern int wr_lod;
 void caw_run(u16 *sub);
+
+typedef struct { u32 caw_pool[14000]; u8 face_hi[128 * 128 * 3]; } EwShareCaw;
+typedef union { u16 arcade_bg[256 * 192]; EwShareCaw caw; } EwShare;
+extern EwShare ew_share;   // shared EWRAM: hockey backbuffer and CAW buffers are never live together
 
 #endif

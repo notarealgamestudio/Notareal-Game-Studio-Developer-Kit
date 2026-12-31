@@ -124,6 +124,17 @@ extern Theme caw_theme;
 enum { SFX_HIT, SFX_SLAM, SFX_BELL, SFX_COUNT, SFX_CROWD, SFX_UI, SFX_OK, SFX_COIN, SFX_STEP };
 void sfx(int kind);
 void sfx_tick(void);
+
+/* ---- TV presentation audio and switches (ds/shared/crowd_audio.h, built into theme.c) */
+void crowd_react(int level);
+void crowd_cheer(int power);
+void crowd_boo(int power);
+void crowd_gasp(void);
+void crowd_chant(int which);
+void announcer_say(int kind);
+void crowd_audio_tick(void);
+extern int tv_card, tv_announcer, tv_commentary, tv_crowd, tv_chants, tv_in_match, crowd_hype;
+
 void bgm_start(int which);
 void bgm_stop(void);
 extern u16 caw_portrait[46 * 46];

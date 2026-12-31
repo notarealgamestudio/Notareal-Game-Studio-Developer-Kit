@@ -1345,10 +1345,14 @@ STAFF_LINES = [
 ]
 
 
-def staff_fit_check():
-    """Return the staff-roll lines that are too wide for the 320-pixel picture.
+def staff_big(i, line):
+    """True for the double-size bubble heading lines: the first two entries are the two lines of the game title."""
+    return line.startswith('*') and i < 2
 
-    The first two lines (the game title) are the double-size bubble heading; every other line is normal size.
+
+def staff_fit_check():
+    """Return the staff-roll lines that are too wide for the 320-pixel picture (uses the same rule as staff_frame).
+
     The dark side bands take 46 pixels each side, so a line must be at most W - 92 wide, plus 2 pixels of
     outline on each side for the bubble lines.
     """
@@ -1356,7 +1360,7 @@ def staff_fit_check():
     for i, line in enumerate(STAFF_LINES):
         if not line:
             continue
-        big = line.startswith('*') and i < 2
+        big = staff_big(i, line)
         s = line[1:] if line.startswith('*') else line
         if tw(s, 2 if big else 1) + (4 if big else 0) > W - 92:
             bad.append(line)
@@ -1395,7 +1399,7 @@ def staff_frame(t):
         if y < -14 or y > H:
             continue
         if line.startswith('*'):
-            if i < 2:
+            if staff_big(i, line):
                 bubble_text(d, 0, y, line[1:], 2, center=True, top=(255, 232, 110), bot=(224, 140, 40))
             else:
                 text(d, 0, y, line[1:], 1, (255, 222, 90), center=True, shadow=(60, 30, 14))

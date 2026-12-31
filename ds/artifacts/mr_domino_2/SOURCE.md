@@ -1,33 +1,72 @@
 # Source
 
-Built from `games_source/domino_run_psx` (the Domino Run engine, now the base for No One Can Stop Mr. Domino 2).
-Built 2026-12-25 with PSn00bSDK 0.24 (the Linux release zip, its bundled mipsel toolchain, CMake and Ninja):
+Built from `games_source/mr_domino_2_psx` (the real-asset engine: original models, animation clips, character
+sheet, sound bank and splash, loaded from the owner's own disc export). Built 2026-12-27 with PSn00bSDK 0.24
+(the Linux release zip, its bundled mipsel toolchain, CMake and Ninja) and Python 3 with Pillow:
 
-    cd games_source/domino_run_psx
-    python3 tools/make_assets.py build_assets
+    cd games_source/mr_domino_2_psx
+    python3 tools/export_assets.py <extracted disc dir>   # real assets + se bank + splash (never committed)
+    python3 tools/gen_stage_art.py                        # own art for all 7 stages + stage JSON (also run by export_assets.py)
+    python3 tools/make_track.py && python3 tools/stage_data.py && python3 tools/make_editor_data.py
     cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=<sdk>/lib/libpsn00b/cmake/sdk.cmake -DPSN00BSDK_TC=<sdk> -DCMAKE_BUILD_TYPE=Release -B build .
     cmake --build build        # build/mr_domino_2.bin + .cue
 
 Open the `.cue` from `roms/PSX` with the RetroArch PlayStation core on the RG DS Plus (never a bare PS-EXE).
-`mr_domino_2.bin`: 2,744,784 B, md5 496ff9d0070e79a0f538e3165f6c223f.
+`mr_domino_2.bin`: 7,044,240 B, md5 61d7399198edcd40473dc3331e14db55.
 
-This build has the front end of the original game: the NOTAREAL splash (skippable), then the title
-`PRESS ANY BUTTON!` with the drawn NO ONE CAN STOP MR. DOMINO logo and badge, the menu `START / RESTART X0 /
-OPTION` (RESTART X0 is dim and not selectable), the intro that plays once (START/X/SELECT skips it; OPENING
-SKIP turns it off), `SELECT CHARACTER` (5 characters), `SELECT NUMBER` (the dots on the top and bottom halves
-of the back, 0-9, per character defaults), `SELECT SPEED` (SLOW / FAST), the stage card with the chosen number,
-then the stage. OPTION: MEMORY CARD, SCORE RANKING, SOUND MIXING, OPENING, CONTROLS, EXIT. Mr. Domino is now a
-white domino with dark dots and a face like the original. Rules: original-style lap bump, trick switches,
-stamina, recover/reset tiles.
+This build replaces the 25 December Domino Run build (2,744,784 B, md5 496ff9d0070e79a0f538e3165f6c223f) that the
+26b and 26c packs still shipped. It opens on the NOTAREAL logo and has the original-style front end: title
+`PRESS ANY BUTTON!`, menu `START / RESTART X0 / OPTION`, the intro, `SELECT CHARACTER` (5 real characters),
+`SELECT NUMBER`, `SELECT SPEED`, stage card, run, pause, results; OPTION has MEMORY CARD, SCORE RANKING, SOUND
+MIXING, BUTTON ASSIGN, OPENING.
 
-Fixes in this build: text rows no longer cascade off screen (every `text_xy` line is placed from a per-frame
-row tracker), 2D tiles are queued and added in reverse so the logo, mat and panels draw in the right order,
-the splash image is generated with Pillow (not blank), the front screens use a high camera to centre the
-domino under the 25-degree game camera, and the face and back dots have correct winding and depth bias so
-they show on the character.
+Changes in the 27 December 2026 rebuild (pack 26f), after the original disc was played in pcsx_rearmed:
 
-Checks: `node ds/tests/test_mrdom2_run.js` 101 pass (98 harness checks), `node ds/tests/test_domino2.js`
-48 pass. Booted here in the pcsx_rearmed core (HLE BIOS) through `ds/tools/emurun.py`: the splash, title,
-menu, option screen, score ranking, controls, intro, SELECT CHARACTER (Mr. Domino, Miss Domino, Pierre, DAM?),
-SELECT NUMBER (dots counted and wrapped, half selection, arrows), SELECT SPEED, stage card, run and pause were
-seen. NOT verified: the RG DS Plus, sound by ear, and the full campaign run through the console flow.
+- **PAUSE screen matches the original:** `PAUSE!` with rows `RESTART X5` / `RETIRE` / `EXIT` (START or EXIT resumes the run, RETIRE returns to the title, RESTART opens the stage card again).
+- **Five restarts per new game** (`CONTINUES_NEW 5`), as the original's `RESTART X5`.
+- **100-second day** (`STAM_MAX 6000`, was 4800), as on the original's stage 1, and a flashing blue `HURRY UP` warning in the last 25 seconds (`HURRY_UP 1500`).
+- **GAME OVER!! with `CONTINUE? YES / NO`**: LEFT / RIGHT picks, X or START confirms; YES spends one restart and opens the stage card, NO returns to the title.
+
+Fixes in this build (26 December 2026):
+
+- **Track is visible and always under Dom.** Each stage floor file now holds a continuous 200-unit floor slab
+  under the whole course with 140-high kerb walls round its edge (plus floor strips along raised branch routes),
+  and the engine draws a flat road strip with two coloured rails along every route of the loaded part (main loop
+  and branches, following the route height), in the stage's own colours.
+- **Domino-place spots flash like the original's lights.** Every place-a-domino pad has a pulsing square on the
+  floor (brightness 3/16..16/16, 4 frames a step) inside a dim base square, and a bouncing camera-facing diamond
+  above it: gold = required switch, cyan = optional switch, green = armed, dim grey = fired.
+- **Seven own art sets, not recoloured originals.** `tools/gen_stage_art.py` makes, per stage: 4 x 16-colour
+  palette bank, 4-bit texture pages, floor tiles, kerb, 7-9 scenery props and one gadget model per trick switch
+  (17-24 props a stage). Stage 1 is now the **QUICK MART** (`QUICK MART / OPEN ALL NIGHT`; tricks SODA TOWER,
+  REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE, BARCODE SCAN; branch STOCKROOM DETOUR;
+  rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA, COFFEE). Toy Store, Diner Kitchen, Video
+  Arcade, Beach Boardwalk, Train Station and Domino Factory each get their own set too; the factory now has its
+  own files in `STG6/`: FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN.
+
+Second pass (26 December 2026) - trick cutscene chain rule and combos:
+
+- **Cutscene reaction knocks the next row down.** A domino standing on a flashing switch pad or on a hint tile is
+  a marked chain spot. When a trick fires, its cutscene (160 frames, camera cut at frame 112) first shows the
+  gadget's own reaction beside its pad (`fx` in the stage JSON: hop, topple, spin, slide along the course, burst,
+  rise, swing - one per trick), then cuts to the next standing marked domino and leans that whole row over (up to
+  12 dominoes). At the end (or START skip) the row drops, the skipped dominoes topple, the chain jumps there and
+  the next trick fires in the same chain. A gap links to the next standing marked domino while one is left and
+  stops only when none is left.
+- **Combo HUD and look.** Flash ring and fan of 10 sparks on the gadget, a 12-square reaction trail along the
+  course with a travelling diamond, a bright ring on the marked spot in the second shot; HUD shows the trick name,
+  COMBO Xn, BONUS n, CHAIN REACTION TO <next trick>! / THE HINT TILE!, THE NEXT ROW FALLS! and the next trick's
+  value. Combo pays 500, 1000, 1500... START skips a cutscene (not a face button, so holding a lay button cannot
+  skip one).
+- **One bump clears a part.** The planned switch counts already match (7/5, 8/6, 9/7, 9/7, 9/7, 10/8; factory
+  5/5, 5/5, 4/4). One domino on each main flashing pad and one bump chains every main trick in one go (host test
+  13c covers all 9 parts and the stage 1 two-pad cutscene link). Stage editor: new `Cutscene reaction` dropdown.
+
+Checks run here: PSX build (0 errors; ISO generated, 7,044,240 B); `dumpsxiso` shows MRDOM2.EXE 538,624 B with
+"START  SKIP" inside the ISO; `node ds/tests/test_domino2.js` 388 pass 0 fail (host harness plays the engine, 383
+harness checks + generator checks); `node ds/tests/test_domino2_editor.js` 80 pass 0 fail.
+
+NOT VERIFIED: the disc was not run. This machine has no PlayStation emulator core, BIOS or libGL, so the
+cutscenes (gadget reactions, spark fan, trail, second shot, cutscene row fall), the combo HUD, the floor, road
+strip, flashing markers, scenery and gadget props were not seen on screen or on the RG DS Plus. No ROM-level
+decode of the original cutscene routine was done; the rule follows the deep dive. Sound was not heard.

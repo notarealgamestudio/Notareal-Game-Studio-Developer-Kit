@@ -5,8 +5,8 @@
     const node = typeof module !== 'undefined', S = {};
     S.ROWS = 8; S.STEPS = 32; S.PATS = 5; S.VER = 4; S.HZ = 22050; S.MEL = 25; S.MEL_REST = 255; S.KITS = 4;
     S.PAY = { 1: 1504, 2: 1506, 3: 1669, 4: 1688 }; S.SIZE = 8 + S.PAY[4] + 4;   // v4 adds the vocal reference and gear tail (19 bytes)
-    S.SOUNDS = [['808 KICK', 'KICK'], ['PUNCH KICK', 'PNCH'], ['SNARE', 'SNR'], ['CLAP', 'CLAP'], ['CLOSED HAT', 'CHAT'], ['OPEN HAT', 'OHAT'], ['COWBELL', 'COWB'], ['RIMSHOT', 'RIM'], ['METAL HAT', 'METL'], ['PERC TOM', 'PERC'], ['808 BASS', 'BASS'], ['SNAP SNARE', 'SNP2']];
-    const LEN = [11025, 5512, 4851, 5512, 1543, 8820, 6615, 1323, 3308, 6615, 19845, 4410], TUNE = [[0x11, 0x4c], [0x11, 0x43], [0x1d, 0x44], [0x1d, 0x21], [0x7f, 0], [0x7f, 1], [0x15, 0x1c], [0x39, 0], [0x7f, 3], [0x3e, 0], [0x0e, 0x61], [0x39, 0]];
+    S.SOUNDS = [['808 KICK', 'KICK'], ['PUNCH KICK', 'PNCH'], ['SNARE', 'SNR'], ['CLAP', 'CLAP'], ['CLOSED HAT', 'CHAT'], ['OPEN HAT', 'OHAT'], ['COWBELL', 'COWB'], ['RIMSHOT', 'RIM'], ['METAL HAT', 'METL'], ['PERC TOM', 'PERC'], ['808 BASS', 'BASS'], ['SNAP SNARE', 'SNP2'], ['PHONK RISER', 'RISER']];
+    const LEN = [11025, 5512, 4851, 5512, 1543, 8820, 6615, 1323, 3308, 6615, 19845, 4410, 19845], TUNE = [[0x11, 0x4c], [0x11, 0x43], [0x1d, 0x44], [0x1d, 0x21], [0x7f, 0], [0x7f, 1], [0x15, 0x1c], [0x39, 0], [0x7f, 3], [0x3e, 0], [0x0e, 0x61], [0x39, 0], [0, 0]];
     S.LEN = LEN; S.ROOT_MIDI = 33; S.PAN = [64, 64, 80, 40, 90, 100, 30, 64];
     /* ---------------- CRC32 + codec */
     const CT = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; CT[i] = c >>> 0; }
@@ -49,6 +49,35 @@
             out[i] = Math.max(-128, Math.min(127, Math.max(-30000, Math.min(30000, s)) >> 8));
         }
         dxSeries.set(id, out); return out;
+    };
+    /* MS-29: Phonk Producer Toolkit helpers (mirror of engine/northmemphis/source/phonk_house.h): the vinyl texture loop,
+       the three cowbell melodies and the two 808 bass grooves. Notes are melody-layer semitones above the C4 base (F=17, G=19, Ab=20, C=24). */
+    S.VINYL_N = 4096; S.VINYL_VOL = 28;
+    let vinylCache = null;
+    S.vinyl = () => {
+        if (vinylCache) return vinylCache;
+        const o = new Int8Array(S.VINYL_N); let rs = 0xC4A7C10 >>> 0, lp = 0;
+        const noise = () => { rs = (rs ^ (rs << 13)) >>> 0; rs = (rs ^ (rs >>> 17)) >>> 0; rs = (rs ^ (rs << 5)) >>> 0; return ((rs >>> 8) & 0xffff) << 16 >> 16; };
+        for (let i = 0; i < S.VINYL_N; i++) {
+            const nz = noise(); lp += (nz - lp) >> 3; let v = lp;
+            if ((noise() & 1023) < 9) v += Math.trunc(noise() / 2);
+            if ((noise() & 255) < 3) v += Math.trunc(noise() / 4);
+            v = Math.trunc(v / 256); o[i] = v > 127 ? 127 : v < -128 ? -128 : v;
+        }
+        return (vinylCache = o);
+    };
+    S.PHONK_SECTIONS = ['INTRO', 'DRUMS', 'BASS', 'COWBELL LEAD', 'DROP', 'VARIATION', 'DROP', 'OUTRO'];
+    S.HOOKS = [{ name: 'F F G Ab', note: [17, 255, 17, 255, 19, 255, 20, 255, 17, 255, 17, 255, 19, 255, 20, 255] },
+        { name: 'F G Ab C', note: [17, 255, 19, 255, 20, 255, 24, 255, 17, 255, 19, 255, 20, 255, 24, 255] },
+        { name: 'F Ab G F', note: [17, 255, 20, 255, 255, 19, 255, 255, 17, 255, 17, 255, 20, 255, 19, 17] }];
+    S.GROOVES = [{ name: 'F F F C', note: [0, 0, 0, 7] }, { name: 'F G Ab F', note: [0, 2, 3, 0] }];
+    /* bad pattern or index falls to 0, the same rule as phk_apply_hook / phk_apply_bass in phonk_house.h */
+    S.applyHook = (P, p, h) => { p = p | 0; h = h | 0; if (p < 0 || p > 4) p = 0; if (h < 0 || h > 2) h = 0; const n = S.HOOKS[h].note; for (let s = 0; s < 32; s++) P.mel[p][s] = s < 16 ? n[s] : 255; return P; };
+    S.applyBassGroove = (P, p, g) => {
+        p = p | 0; g = g | 0; if (p < 0 || p > 4) p = 0; if (g < 0 || g > 1) g = 0; if (!P.note) P.note = S.blank().note;
+        P.pat[p][7].fill(0); P.note[p].fill(0); const vel = [118, 108, 108, 112], n = S.GROOVES[g].note;
+        for (let k = 0; k < 4; k++) { P.pat[p][7][k * 4] = vel[k]; P.note[p][k * 4] = n[k]; }
+        return P;
     };
     /* clamp to the ranges unpack() accepts, so a project built from a capability-map value always reloads */
     S.sanitize = P => {
@@ -104,7 +133,7 @@
     S.LUT = LUT; const osc = ph => LUT[ph >>> 24], inc = fq8 => Math.floor(fq8 * 194783 / 256) >>> 0;
     S.render = id => {
         const n = LEN[id], o = new Int8Array(n), t0 = TUNE[id][0], t1 = TUNE[id][1]; let rs = (0x9E3779B9 + id * 2654435) >>> 0; const noise = () => { rs = (rs ^ (rs << 13)) >>> 0; rs = (rs ^ (rs >>> 17)) >>> 0; rs = (rs ^ (rs << 5)) >>> 0; return ((rs >>> 8) & 0xffff) << 16 >> 16; };
-        let ph = 0, ph2 = 0, env = 32767, envf = 32767, px = 0;
+        let ph = 0, ph2 = 0, env = 32767, envf = 32767, px = 0, lp = 0;
         for (let i = 0; i < n; i++) {
             let v = 0;
             switch (id) {
@@ -118,6 +147,13 @@
                 case 8: { const m = [411, 616, 854, 1115, 1394, 1685]; let a = 0; for (let k = 0; k < 6; k++) { const q = Math.imul(inc(m[k] << 8), i + 1) >>> 0; a += (q >>> 31) ? 3500 : -3500; } v = mul15(a, env); env = (env * 32726) >> 15; break; }
                 case 9: { const f = (110 << 8) + Math.floor(envf * (130 << 8) / 32768) + t0 * 12; ph = (ph + inc(f)) >>> 0; v = mul15(osc(ph), env); envf = (envf * 32738) >> 15; env = (env * 32750) >> 15; break; }
                 case 10: { ph = (ph + inc((55 << 8) + 32)) >>> 0; const s1 = osc(ph), s2 = osc((ph * 2) >>> 0) >> 2; v = mul15(s1 + s2, env); v = Math.trunc(v * 5 / 4); v = clip16(v); env = (env * (32764 - (t1 >> 5))) >> 15; if (i > n - 400) v = Math.trunc(v * (n - i) / 400); if (i < 30) v = Math.trunc(v * i / 30); break; }
+                case 12: {   /* MS-29: PHONK RISER, 0.9 s noise + tone sweep with a squared swell (mirror of synth.h S_RISER) */
+                    const f = 110 + Math.trunc(i * 760 / n); ph = (ph + inc(f << 8)) >>> 0;
+                    const nz = noise(); lp += ((nz - lp) * (16 + Math.trunc(i * 128 / n))) >> 8;
+                    const a = Math.trunc(i * 32767 / n), a2 = (a * a) >> 15;
+                    v = (lp * a2) >> 15; v += ((osc(ph) + (osc((ph * 2) >>> 0) >> 2)) * a2) >> 16;
+                    if (i > n - 180) v = Math.trunc(v * (n - i) / 180);
+                    break; }
             }
             o[i] = sat8(Math.floor(v / 256));
         }
@@ -201,7 +237,7 @@
         return kw.map(row => { const o = Int8Array.from(row); let prev = 0; for (let i = 0; i < o.length; i++) { const v = o[i]; if (!(i & 1)) prev = (grit | 0) === 1 ? v & ~3 : v & ~15; o[i] = prev; } return o; });
     };
     /* ---------------- render a project to a mono 16-bit WAV, following the DS sequencer: 96 PPQ ticks, swing on odd straight steps, triplet grid (12 x 32), roll, 808 decay, hat choke, chain, tape/grit, row FX sends (Tape Dirt + Slapback), screwed speed, melody layer, optional vocal take (PCM) and row mute/solo.
-       Options: rate (44100), bars, pattern, decay (0/1/2), roll (bool), cb (0/1/2 cowbell scale lock), mute / solo (bit masks over rows 0-7), take (Int8Array decoded vocal take at VOC_RATE[P.vocal_rate_mode]). */
+       Options: rate (44100), bars, pattern, decay (0/1/2), roll (bool), cb (0/1/2 cowbell scale lock), mute / solo (bit masks over rows 0-7), take (Int8Array decoded vocal take at VOC_RATE[P.vocal_rate_mode]), vinyl (bool: MS-29 looping vinyl texture bed on channel 15). */
     S.renderWav = (P, o = {}) => {
         const sr = o.rate || 44100, pct = P.screwed_speed === 1 ? 85 : P.screwed_speed === 2 ? 75 : 100, spd = pct / 100;
         const decay = o.decay == null ? 2 : o.decay | 0, cb = o.cb | 0, rollOn = !!o.roll, mute = o.mute | 0, solo = o.solo | 0;
@@ -219,7 +255,7 @@
         const bassFire = (semis, v, tT) => { const hz = Math.trunc(S.keyHz(semis + S.ROOT_MIDI) * pct / 100), dur = decay === 0 ? 8 : decay === 1 ? 14 : 21; play(7, KW[12 + (P.bassv & 7)], 128, hz, v, tT, tT + dur, true); };
         const echoAdd = (row, vel, semis, ticks) => { if (echoes.length < 32) echoes.push({ row, vel, semis, ticks }); };
         const echoPlay = (e, tT) => {
-            if (e.vel < 1) return; let s = P.snd[e.row] | 0; if (s & 0x80) return; if (s >= 12) s = 0;
+            if (e.vel < 1) return; let s = P.snd[e.row] | 0; if (s & 0x80) return; if (s >= S.SOUNDS.length) s = 0;
             const hz = Math.trunc(S.rate(P.pitch[e.row] + e.semis) * pct / 100); let buf, len;
             if (e.row === 7 && s === 10 && decay < 2) { buf = B.wavb[decay]; len = buf.length; } else { len = LEN[s] & ~3; buf = B.base.subarray(B.off[s], B.off[s] + len); }
             play(11, buf, len, hz, e.vel, tT, sampleEnd(tT, len, hz), false);
@@ -238,7 +274,7 @@
                 let shz = Math.trunc(S.rate(P.pitch[row] + semis) * 8000 / S.HZ); if (shz < 500) shz = 500; shz = Math.trunc(shz * pct / 100);
                 const dbuf = S.death(did); play(row, dbuf, dbuf.length, shz, v, tT, sampleEnd(tT, dbuf.length, shz), false); return;
             }
-            if (s >= 12) s = 0;
+            if (s >= S.SOUNDS.length) s = 0;
             if (row === 7 && P.bassv < 8) { bassFire(semis, v, tT); return; }
             if (row === 3) stopCh(4, tT);
             let buf, len; const alen = LEN[s] & ~3;
@@ -282,6 +318,10 @@
                 if (count >= 4) { const stepS = hz / sr, g = (120 / 127) * (P.master / 127) * 0.5, lim = Math.ceil(count / stepS) + 1; let pos = 0; for (let k = 0; k < lim && k < n; k++, pos += stepS) out[k] += (p[pos | 0] / 128) * g; vocalSeconds = count / hz; }
             }
         }
+        if (o.vinyl) {   /* MS-29: looping vinyl texture bed (DS channel 15 at 22.05 kHz, volume 28) */
+            const vb = S.vinyl(), vg = (S.VINYL_VOL / 127) * (P.master / 127) * 0.5, stepV = S.HZ / sr; let vp = 0;
+            for (let k = 0; k < n; k++) { out[k] += (vb[vp | 0] / 128) * vg; vp += stepV; if (vp >= vb.length) vp -= vb.length; }
+        }
         let peak = 1; for (const v of out) peak = Math.max(peak, Math.abs(v)); const b = new Uint8Array(44 + n * 2), dv = new DataView(b.buffer), w = (p, t) => [...t].forEach((c, i) => b[p + i] = c.charCodeAt(0));
         w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
         for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(out[i] / peak * 30000))), true);
@@ -290,7 +330,33 @@
     /* ---------------- starter projects: DS-10 demo tempos/chains + M01 grooves */
     const D = () => node ? require('./nrsigil_data.js') : root.NRSigilData;
     S.data = D;
+    /* MS-29: the Phonk Producer Toolkit template, byte-identical to phk_build() in engine/northmemphis/source/phonk_house.h.
+       132 BPM, F minor (bass root F1 = MIDI 29), kick 4-on-the-floor, clap on 2 and 4, 1/8 hats, open hat at step 14, 808 bass
+       F F F C / F G Ab F, cowbell hooks on the melody layer locked to C phrygian (F minor set), riser at step 8 of B/D/E, vinyl bed,
+       WARM tape, chain A A B C C D C E = Intro, Drums, Bass, Cowbell Lead, Drop, Variation, Drop, Outro. */
+    S.phonkHouse = () => {
+        const P = S.blank();
+        P.name = 'PHONK HOUSE 132'; P.bpm = 132; P.swing = 0; P.master = 112; P.npat = 5; P.chainlen = 8;
+        P.chain = [0, 0, 1, 2, 2, 3, 2, 4].concat(new Array(8).fill(0)); P.songmode = 1; P.bassnote = 29;
+        P.snd = [0, 3, 2, 4, 5, 6, 12, 10]; P.vol = [122, 108, 96, 82, 86, 88, 96, 118]; P.pitch.fill(0);
+        P.tape = 1; P.bassv = 255; P.kit = 0; P.melv = 0; P.meloct = 4;
+        P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0;
+        P.grid_mode = 0; P.grit_mode = 0; P.screwed_speed = 0; P.row_fx_send.fill(0);
+        for (let p = 0; p < 4; p++) { P.pat[p][0][0] = 127; P.pat[p][0][4] = 112; P.pat[p][0][8] = 112; P.pat[p][0][12] = 112; P.pat[p][1][4] = 112; P.pat[p][1][12] = 112;
+            P.pat[p][3][0] = 86; P.pat[p][3][2] = 62; P.pat[p][3][4] = 86; P.pat[p][3][6] = 62; P.pat[p][3][8] = 86; P.pat[p][3][10] = 62; P.pat[p][3][12] = 86; P.pat[p][4][14] = 88; }
+        P.pat[1][2][15] = 52;
+        for (let p = 2; p < 4; p++) { P.pat[p][3][3] = 44; P.pat[p][3][11] = 44; P.pat[p][2][7] = 54; P.pat[p][2][15] = 64; }
+        P.pat[3][2][13] = 46; P.pat[3][2][14] = 58; P.pat[3][2][15] = 72;
+        P.pat[4][0][0] = 127; P.pat[4][0][4] = 108; P.pat[4][0][8] = 112; P.pat[4][0][12] = 108; P.pat[4][1][4] = 90; P.pat[4][1][12] = 90;
+        P.pat[4][3][0] = 80; P.pat[4][3][2] = 56; P.pat[4][3][4] = 80; P.pat[4][3][6] = 56; P.pat[4][3][8] = 80; P.pat[4][3][10] = 56; P.pat[4][3][12] = 80; P.pat[4][4][14] = 82;
+        P.pat[1][6][8] = 96; P.pat[3][6][8] = 96; P.pat[4][6][8] = 92;
+        S.applyBassGroove(P, 1, 0); S.applyBassGroove(P, 2, 0); S.applyBassGroove(P, 3, 1); S.applyBassGroove(P, 4, 0);
+        [112, 102, 102, 106].forEach((v, k) => { P.pat[4][7][k * 4] = v; });
+        S.applyHook(P, 2, 0); S.applyHook(P, 3, 1); S.applyHook(P, 4, 2);
+        return P;
+    };
     S.starter = (kind = 'boom-bap') => {
+        if (kind === 'phonk-house') return S.phonkHouse();
         const P = S.blank(), K = (a, b) => { for (const s of b) P.pat[a][0][s] = s ? 100 : 127; };
         P.name = kind.toUpperCase().slice(0, 15); P.kit = 0; P.melv = 0; P.meloct = 4;
         const set = (p, r, steps, v) => steps.forEach(s => P.pat[p][r][s] = v), preset = {

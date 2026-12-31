@@ -44,3 +44,8 @@ warehouse), `-DWORLD_START_DISTRICT=3` (boot into the South Farm), `-DROOM_TEST=
 
 Test it headless in DeSmuME with `ds/tools/jabronibot.py <rom> <out-prefix>`. `JAB_BARE`, `JAB_WORLD` and `JAB_QUIET`
 skip the parts of the boot the plan does not need; those modes are for the test builds only.
+
+
+## ROM update (31 December 2026)
+
+- The ROM in this folder is now the 31 December WP-7.215 + WP-7.216 build from branch `freebuff/8f2530ba`: 2,292,100 B, md5 `8a899b0ad28bcef71124fa630891ed7e`. The branch `ds/icw_source` and `ds/engine/wrestling` hold the sources.

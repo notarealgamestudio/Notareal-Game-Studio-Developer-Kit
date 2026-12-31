@@ -5341,6 +5341,29 @@
       "notes": "Owner: data to sort out NPCs and weapons for a very violent game, plus at least 8 death sound effects recordable in game and usable as a sample in songs. Research: docs/plan/NORTH_MEMPHIS_NPC_WEAPONS.md (fan wikis and reverse-engineering notes for GTA: CW wanted levels and Ammu-Nation tiers, GTA III ped states, SA pedstats fear/temper, GTA V accuracy/health/sight and weapon stats, SA weapon.dat; no GTA game has an in-game sampling mechanic, screams are pre-authored, so the sampling design is North Memphis own; earlier GitHub topic gave nothing). Code: street.c/h gang_state/alert/shot/wep/die; GUARD walks home 0.022 m/frame, CHASE if dist<15 m or gunshot within 22 m (alert 420), ATTACK if dist<11 m, ATTACK/CHASE back off at >15 m with no alert (CHASE -> GUARD rule added after an early build let a gunshot pull the other producer across the block and fail the MS-27 waypoint check); guard of a dead producer FLEEs 300 frames at 0.05 m/frame away then COWERs (enemy_pose mode 2, arms over head); MWEP {PISTOL,SMG,SHOTGUN,PISTOL,SMG,SHOTGUN,PISTOL,SHOTGUN}, CWPN PISTOL 10 m dmg5 rate66 acc42 fall3, SMG 8.5 m dmg3 rate22 acc32 fall3, SHOTGUN 5.5 m dmg9 rate100 acc60 fall5, leaders +2 dmg +8 acc, melee <1.8 m 9/7, cooldown rate+srnd(22)-2*HEAT min 12, hit 6..92 %, gang_shot 5 muzzle flash box, st_crew_shots++; SFX_GUN in icw.h/theme.c (pistol/SMG), SFX_SLAM (shotgun); street_gun_event()/street_gunshot() alert crew within 22 m and pedestrians within 14 m. world.c Npc.fear (3rd tail byte, sizeof 44), panic run 8 m away at 0.062 m/frame for 150 frames. death_sfx.h 8 integer sounds at 8 kHz 1 s in masters.h order (GRUNT 3400, SCREAM 6600, GURGLE 6000, COUGH 2200, WAIL 8000, YELP 1300, THUD 4200, GASP 7400 samples); death_play() 8-bit soundPlaySample vol 112 pan 64, sets last_death_id; kill_enemy plays gang_die. econ.h/c kinds 8..15 EC_SAMPLE_GRUNT..GASP (EC_SAMPLE_DEATH 8, EC_SAMPLE_NDEATH 8, EC_SAMPLE_N 16), names/shorts, ec_recorded bitmask; guard body + hold R records EC_SAMPLE_GRUNT + gang_die%8, producer body keeps EC_SAMPLE_VERSE; ec_recorded saved in street bytes 0..1. studio.c INS_SMP 0x80: PAD SND-/SND+ cycle synth 0..11 + recorded kinds, ins_short/ins_name, after_load clamps 1..15, sample_fire() make_sample/dsfx_render + tape_dsp_run fixed seed + samp_one cache (samp_one_kind) + sy_rate*8000/22050*speed min 500 Hz, skips dirt/echo; radio shares the sequencer. nrsigil.js S.SAMPLE_NAMES/SAMPLE_SHORT/SAMPLE_DEATH/INS_SMP, S.death(id) mirror, insName/insShort, sanitize keeps 8..15, renderWav sample rows, echo skip; editor_sigil.js sample options and insShort row names. Checks: test_death.c ALL OK; test_econ.c ALL OK (44 checks, +6); test_sigil.js 110 passed 0 failed (+7); test_recipes.js 31 pass; ROM 508,528 B md5 e64ab20b616f910d1bde1d4dd09c9d01 ELF text 471716 data 828 bss 1728616; north_replan_probe.py -> MS-28 OK (58 PASS, 0 FAIL) on the rebuilt ROM: 51 earlier checks pass (waypoint (13.4,8.0) after selling), crew leader at 6 m ATTACK (state 2) with SMG (wep 2), muzzle flash seen, st_crew_shots 48 -> 49; guard ST_FLEE and 4.97 -> 5.47 m after his producer fell; guard shot -> last_death_id 1 (SCREAM); hold R -> ec_sample_kind 9, ec_sample_val 2, ec_recorded 0x202, note SAMPLE: SCREAM x2; TAPE LAB PAD SND- -> P.snd[0] 0x89 and samp_one_kind 9, SND+ -> 0x00. NOT VERIFIED: sounds by ear, cower pose and muzzle flash by eye, full song playback from a sample row, editor page in browser, test_kit.js (pngjs missing), test_world_games.js has 2 pre-existing nrnorthmemphis plan-table failures, hardware, full run; crew cars that ram/shoot and drive-by still open."
     },
     {
+      "id": "MS-29",
+      "phase": 8,
+      "title": "North Memphis music: Phonk Producer Toolkit pass (PHONK RISER FX, PHONK HOUSE 132 template, cowbell hooks, 808 grooves, vinyl bed, master slider)",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_PHONK_TOOLKIT.md",
+        "ds/engine/northmemphis/source/phonk_house.h",
+        "ds/engine/northmemphis/source/synth.h",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/kit/nrsigil.js",
+        "ds/editor/editor_sigil.js"
+      ],
+      "deliverable": "docs/plan/NORTH_MEMPHIS_PHONK_TOOLKIT.md (what the pack has, what was taken, limits); synth.h S_RISER sound 12 (0.9 s noise + 110-870 Hz tone sweep, 19845 samples, SY_N 13, sounds 0..11 unchanged; phonk.c pwav keeps 12); phonk_house.h phk_build (132 BPM F minor template, rows kick/clap/snare/chat/ohat/cowbell/riser/808, chain AABCCDCE = Intro..Outro, 24 melody notes in C phrygian, WARM tape, root F1 29), phk_apply_hook (F F G Ab / F G Ab C / F Ab G F), phk_apply_bass (F F F C / F G Ab F), phk_vinyl_render (4096-sample loop); studio.c SNG PHONK 132 button + phonk_house_load, MEL HOOK button, 808 groove buttons, MIX VINYL ON/OFF and MASTER level slider (snd_master, P.master), TPE WARM = sat + soft clip label, channel 15 vinyl loop started/stopped with transport/studio/radio; nrsigil.js 13th sound + S.vinyl() + S.HOOKS/GROOVES/applyHook/applyBassGroove/S.phonkHouse/S.starter('phonk-house'), renderWav riser rows + vinyl option; editor_sigil.js Phonk House 132 starter, VINYL toggle, hook and groove buttons; nrrecipes.js sigil:phonk-house ingredient + r_sigil_phonk_house recipe; test_phonk_house.c and test_sigil.js checks; north_replan_probe.py section 9; north_phonk_probe.py symbols from ELF.",
+      "done_when": "test_phonk_house.c ALL OK, test_sigil.js green, test_recipes.js green, ROM builds and north_replan_probe.py passes all earlier checks plus MS-29 (PHONK 132 template fields, live switches, chain playback with vinyl/riser/cowbell/808 mailbox channels, STOP kills ch 15, HOOK and groove buttons write patterns, VINYL toggle, MASTER slider posts MB_MASTER).",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-28"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-30",
+      "notes": "Owner linked GareBear99/Phonk_Producer_Toolkit to line up the music production part. The pack is free for music production but not for resale/redistribution, so no WAV/MIDI/template file was copied: only the note lists (cowbell melodies F F G Ab, F G Ab C, F Ab G F; 808 grooves F F F C, F G Ab F), the 132 BPM F minor template arrangement (Intro/Drums/Bass/Cowbell Lead/Drop/Variation/Drop/Outro), and measured sound shapes (PhonkRiser 2.0 s rising noise zcr 1.4k->19k/s; VinylNoise broadband crackle; master chain saturation -> soft clip -> limiter; 808 F1; cowbell partials). Checks: test_phonk_house.c 35 passed 0 failed (C template, drums, bass, riser, hooks, C phrygian set, helpers, .msig round-trip, packed hash 2350219129, riser FNV 4260245598, vinyl FNV 9004732); test_sigil.js 129 passed 0 failed (+19 MS-29 checks), test_recipes.js 31 pass 0 fail; docs 86, tasks 36, knowledge 41, taskboard up to date; ROM 511,600 B md5 c78f4832ca6bee82c6602780aca3e956, ELF text 474636 data 828 bss 1752768; north_replan_probe.py -> MS-29 OK (71 PASS, 0 FAIL): PHONK 132 loads PHONK HOUSE 132 (bpm 132, chain [0,0,1,2,2,3,2,4], snd [0,3,2,4,5,6,12,10], root 29, tape 1, vinyl 1, cb 2, decay 2); PLAY chain positions [0,1,2,3,4,5,6,7,0]; sample starts {0:33, 1:16, 2:11, 3:65, 4:8, 6:3, 7:24, 9:40, 15:1}, vinyl loop 1, kills {4:65}; STOP kills ch 15; MEL HOOK writes F F G Ab (17,255,17,255,19,255,20,255) and hook_sel -> 1; 808 grooves write hits [0,4,8,12] notes [0,0,0,7] then [0,2,3,0]; MIX shows master 112 and vinyl on, VINYL toggles off/on, master slider touch x=59 (gx 60) -> P.master 27 + MB_MASTER 27, back to 112; screens ms29_sng.png, ms29_mix.png viewed (chain, PHONK 132 button, VINYL ON, MST bar). Host phonk_render song 1 still fires all channels after the pboot i<S_RISER loop. north_phonk_probe.py updated to ELF symbols + wr ring capture. NOT VERIFIED: sound by ear (headless emulator volume 0, no hardware), editor in a browser, hardware/DraStic, DS look-ahead limiter (not added; tape saturation + soft clip + master + 8-bit ceiling), 2D ds/engine/sigil ROM does not know sound 12, test_kit.js (pngjs missing), test_world_games.js 2 pre-existing failures, full run Audit follow-ups: radio applies P.master on start (idempotent start) and restores 127 on stop; 2D after_load clamps P.snd[r] >= SY_N to 0 and the 2D ROM was rebuilt (350,832 B md5 4a819fbc31aefdce93f4ecb479e980ea, ELF text 314472 data 452 bss 1514648); JS applyHook/applyBassGroove clamp bad pattern/index to 0 like C (new JS test + stronger C check); hook 3 16th pickups on steps 5/15 documented; dead PHK_SECTION removed; TPE labels corrected to SAT + SOFT CLIP ON DRUMS; editor sigilResetLive on .msig open/starter; probe rerun on the final ROM -> MS-29 OK (71 PASS, 0 FAIL). NOT VERIFIED: radio master hand-off (code path only, no probe check), 2D ROM run after the clamp, sound by ear, browser editor, hardware."
+    },
+    {
       "id": "WP-7.214",
       "area": "Battle for Rhodesia: war art pass from the CoD WAW DS reference (olive field-console HUD, golden-hour sky and terrain)",
       "consoles": [
@@ -5356,6 +5379,30 @@
       "depends": [
         "WP-7.213"
       ]
+    },
+    {
+      "id": "MS-30",
+      "phase": 8,
+      "title": "North Memphis studio-grade upgrade study: recipe/ingredient audit, reference DS screens, costed world + studio upgrade plan",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md",
+        "ds/kit/nrrecipes.js",
+        "ds/kit/nrsigil.js",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/editor/editor_recipes.js",
+        "ds/editor/editor_games3d.js"
+      ],
+      "deliverable": "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md (recipe audit: 190 ingredients, 22 built-in recipes, 9 music ingredients and 3 music recipes only set BPM/swing; 10 starters verified; reference findings from Korg DS-10, KORG M01D and GTA Chinatown Wars; 20 costed upgrades U01-U20, 93-145 dev-days, 42-67 day minimum cut, 18-28 day first visible win; release order, file map, constraints, acceptance tests). Plan only, no gameplay code changed.",
+      "done_when": "Plan doc exists with verified counts and arithmetic; session log and nrknowledge entry added; doc/task/knowledge tests green; no code or ROM touched.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-29"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Deep-dive study requested after MS-29. Reference screenshots viewed only for design (no Korg/GTA assets or branding copied). Findings: studio tempo follows render rate (~57% at 34 fps); 11 tabs at 23x15 px and 16 px buttons; bottom HUD overloaded; only 4 districts and MS-22..25 open; editor North Memphis panel still describes THE EIGHTH PRESSING; music recipes only BPM/swing and no northmemphis/.msig target. Checks: test_docs.js, test_tasks.js, test_knowledge.js, gen_taskboard.js --check. NOT VERIFIED: proposed upgrades are not built; no audio-by-ear, hardware, browser editor or reference runtime test."
     },
     {
       "id": "WP-7.215",
@@ -5518,8 +5565,23 @@
       "status": "done",
       "owner": "freebuff",
       "updated": "2026-12-31",
-      "notes": "Built downloads/Notareal_ROMs_all_updated_2026-12-31.zip (10,687,897 B, md5 debc0c6be214db9dd25315876161c7c4, 44 entries: README.txt + 33 ROM files in roms/<console>). Starts from the 26b pack; added roms/NDS/Battle for Rhodesia - C Squadron.nds (1,615,472 B, md5 cc4b69f3a4dd24f75cd09cd70d03dd09) and updated roms/NDS/Memphis Sigil - North Memphis.nds to 508,528 B, md5 e64ab20b616f910d1bde1d4dd09c9d01. All 12 NDS files compared by md5 with the current artifacts/engine ROMs (The Hollow kept from 26b; no newer build); non-NDS files byte for byte the 26b files; unzip -tq OK; README.txt inside the pack and downloads/README.md updated. No ROM rebuilt or played.",
+      "notes": "Built downloads/Notareal_ROMs_all_updated_2026-12-31.zip (10,687,897 B, md5 debc0c6be214db9dd25315876161c7c4, 44 entries: README.txt + 33 ROM files in roms/<console>). Starts from the 26b pack; added roms/NDS/Battle for Rhodesia - C Squadron.nds (1,615,472 B, md5 cc4b69f3a4dd24f75cd09cd70d03dd09) and updated roms/NDS/Memphis Sigil - North Memphis.nds to 508,528 B, md5 e64ab20b616f910d1bde1d4dd09c9d01. All 12 NDS files compared by md5 with the current artifacts/engine ROMs (The Hollow kept from 26b; no newer build); non-NDS files byte for byte the 26b files; unzip -tq OK; README.txt inside the pack and downloads/README.md updated. No ROM rebuilt or played. | Merged origin/main the same day: main's pack series 31a/31b/31c/31d replaced this zip; 31b is the all-games pack built from every branch and 31c/31d are active games only with the complete Mr. Domino 2 disc on GoFile.",
       "done_when": "The all-ROMs zip holds the current build of every game; every file checked; docs updated; tests pass.",
+      "suggest": "freebuff",
+      "depends": []
+    },
+    {
+      "id": "WP-7.225",
+      "area": "All-games ROM pack: every game at its newest build from every tab (all branches), audited",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "The 31 December all-ROMs zip from the Rhodesia tab (freebuff/edccb9852) was built from that branch and the 26 December pack only, so other games (ICW, North Memphis, 2D Memphis Sigil, N64 wrestling, Mr. Domino 2) were older than the builds on other tabs; the owner asked to update all other games from all tabs, not just this one.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Merged origin/main (packs 31a/31b/31c/31d, main artifacts with cross-branch builds). Audited every ROM artifact on every origin branch (git fetch '+refs/heads/*'; ls-tree + md5 + last commit date) and checked every file in downloads/Notareal_ROMs_all_updated_2026-12-31b.zip (30 ROM files): each file is the newest committed build across all branches - Rhodesia cc4b69f3 (freebuff/edccb9852), ICW 8a899b0a (freebuff/8f2530ba), North Memphis c78f4832 MS-29 and 2D Memphis Sigil 4a819fbc (main), N64 wrestling f6da20aa (main), Mr. Domino 2 61d73991 7 MB 26f build (newest committed; the 323 MB complete disc is not in git, it is in the other tab's workspace and on GoFile pack 31d https://gofile.io/d/2WJdA4va), all other ROMs unchanged from 26b (newest on every branch). 31c/31d keep only the 18 active games; 31b keeps all games except the removed old The Hollow. Pack-folder copy in downloads/ROMs_2026-12-12/roms/NDS refreshed to the newest builds. No ROM rebuilt or played in this session.",
+      "done_when": "Every ROM on every branch is checked; the all-games zip holds the newest build of each game from any tab; docs and tests pass.",
       "suggest": "freebuff",
       "depends": []
     }

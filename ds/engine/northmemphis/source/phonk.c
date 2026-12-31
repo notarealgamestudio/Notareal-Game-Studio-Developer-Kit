@@ -107,7 +107,7 @@ static void pboot(void)
     studio_boot();                                      // Crypt Keys bank and studio samples ready (idempotent)
     phonk_bank_build(&BK);
     int off = 0;
-    for (int i = 0; i < SY_N; i++) {
+    for (int i = 0; i < S_RISER; i++) {              // MS-29: the block bank keeps the 12 drum/bass sounds; S_RISER is a studio FX
         pwoff[i] = off;
         int n = sy_render(i, pwav + off);
         ptone(pwav + off, n);

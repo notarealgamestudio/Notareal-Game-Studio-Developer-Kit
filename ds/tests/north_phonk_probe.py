@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Probe the North Memphis 3D world phonk soundtrack in headless DeSmuME: read the ARM9<->ARM7 mailbox command
 # ring and the phonk/studio globals (addresses from arm-none-eabi-nm of ds/engine/northmemphis/build/nr_northmemphis.elf;
-# the ROM must be built from the same tree or the addresses move).
+# the ROM must be built from the same tree or the addresses move). Duplicate local names (step, acc, roll_left, cur)
+# exist in both phonk.c and studio.c, so they are picked by their distance to the unique phonk anchors on / radio.
 # The opening story cards are dismissed with A so the 3D loop runs at full rate and the 16-block (32-bar) song
 # can be followed through blocks 0..15 and its wrap.
 # Usage: north_phonk_probe.py [rom] [frames] [shot frames] [shot dir]
-import os, sys, time
+import os, sys, time, subprocess
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
 from desmume.emulator import DeSmuME
@@ -18,12 +19,22 @@ SHOTS = [int(x) for x in (sys.argv[3].split(',') if len(sys.argv) > 3 and sys.ar
 SHOTDIR = sys.argv[4] if len(sys.argv) > 4 else 'ds/artifacts/memphis_sigil/screens'
 
 MB = 0x02FFF800
-SYM = dict(on=0x020cd8a8, cur=0x020cd8ac, step=0x020cd8a0, want=0x0206f334, radio=0x020cd8a4,
-           slide_n=0x020cd88c, khold_left=0x020cd888, roll_left=0x020cd884, acc=0x020cd89c,
-           pbooted=0x020e2380,
-           playing=0x021c4bdc, s_step=0x021c4bd4, s_bass_slide=0x021c4b78, mel_cb=0x021c4b9c,
-           P=0x021eefe0)
-SONGS = 0x0206c24c
+ELF = 'ds/engine/northmemphis/build/nr_northmemphis.elf'
+NM = '/tmp/bd/toolchain/gcc-arm-none-eabi/bin/arm-none-eabi-nm'
+if not os.path.exists(ELF):
+    ELF = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'northmemphis', 'build', 'nr_northmemphis.elf')
+syms = {}
+for line in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitlines():
+    p = line.split()
+    if len(p) == 3 and p[1] in 'bBdDrR': syms.setdefault(p[2], []).append(int(p[0], 16))
+def sym(name): return syms[name][0]
+def near(name, anchor): return min(syms[name], key=lambda a: abs(a - anchor))
+on_a = sym('on'); playing_a = sym('playing')
+SYM = dict(on=on_a, cur=near('cur', on_a), step=near('step', on_a), want=sym('want'), radio=sym('radio'),
+           slide_n=sym('slide_n'), khold_left=sym('khold_left'), roll_left=near('roll_left', on_a), acc=near('acc', on_a),
+           pbooted=sym('pbooted'), playing=playing_a, s_step=near('step', playing_a), s_bass_slide=sym('bass_slide_n'),
+           mel_cb=sym('mel_cb'), P=sym('P'))
+SONGS = sym('PH_SONGS')
 SIZEOF_SONG = 76
 
 emu = DeSmuME(); emu.open(ROM); emu.volume_set(0)
@@ -35,15 +46,18 @@ def cstr(a, n=16): return bytes(rb(a + i) for i in range(n)).split(b'\0')[0].dec
 def track_of(cur):
     return (cur - SONGS) // SIZEOF_SONG if SONGS <= cur < SONGS + SIZEOF_SONG * 5 else -1
 
-rd = rl(MB + 24)
+seen_w = rl(MB + 20)
 events = []
 def drain():
-    global rd
-    w = rl(MB + 24)
-    while rd != w:
-        a = MB + 28 + (rd % 32) * 16
+    # ring capture: slots stay in the mailbox after the ARM7 consumes them, so every command written since
+    # the last call is in [seen_w, wr) even though rd has already advanced (<= 32 commands per frame)
+    global seen_w
+    w = rl(MB + 20); n = (w - seen_w) & 0xffffffff
+    if n > 32: seen_w = (w - 32) & 0xffffffff; n = 32
+    for k in range(n):
+        a = MB + 28 + ((seen_w + k) % 32) * 16
         events.append((rl(a), rl(a + 4), rl(a + 8), rl(a + 12)))
-        rd += 1
+    seen_w = w
 
 blocks = []          # (frame, track, block, step)
 last = None

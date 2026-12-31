@@ -4,10 +4,10 @@
 // ten tabs, the same tools the Memphis rap records were cut on:
 //   SEQ  8 rows x 16 or 12 step grid, M01 grooves, swing, hat ROLL
 //   PAD  eight drum pads: sound, pitch and level per row, four drum kits
-//   808  bass roll, nine bass voices (808 bass sample, eight Black Bass voices), 808 decay
-//   MEL  melody roll (25 notes, 12 Crypt Keys voices, octave, 808 cowbell scale lock)
-//   SNG  song chain of up to 16 pattern slots (A-E)
-//   MIX  nine levels (eight rows + master), per-row mute/solo, Tape Dirt and Slapback sends, 12/8-bit grit
+//   808  bass roll, nine bass voices (808 bass sample, eight Black Bass voices), 808 decay, Phonk toolkit bass grooves
+//   MEL  melody roll (25 notes, 12 Crypt Keys voices, octave, 808 cowbell scale lock), Phonk toolkit cowbell hooks
+//   SNG  song chain of up to 16 pattern slots (A-E), PHONK 132 template button (MS-29)
+//   MIX  nine levels (eight rows + master), per-row mute/solo, Tape Dirt and Slapback sends, 12/8-bit grit, VINYL texture toggle
 //   FIL  eight .msig track slots on SD (fat:/MEMPHIS_SIGIL/PROJECTS), the same files the music ROM writes
 //   TPE  tape deck: CLEAN / WARM / WORN / RADIO / DEAD tape colours and screwed speed 100/85/75
 //   KEY  live instruments: Crypt Keys (12 voices), Black Bass (8 voices), Bone Sampler (12 pads), live REC
@@ -15,7 +15,7 @@
 // The synth, project format, keys, gear helpers, vocal codec and groove bank are the same files as the
 // Memphis Sigil music ROM (copied from ds/engine/sigil/source).
 // Sound goes through the town's ARM7 mailbox (snd.c): channels 0-7 carry the eight rows, 8 live keys,
-// 9 melody, 10 vocal take, 11 slapback echo, 12 Tape Dirt send, 14 Bone Sampler.
+// 9 melody, 10 vocal take, 11 slapback echo, 12 Tape Dirt send, 13 press dub, 14 Bone Sampler, 15 vinyl texture loop.
 #include "icw.h"
 #include "econ.h"
 #include "tape_dsp.h"
@@ -32,6 +32,7 @@
 #include "keys.h"
 #include "voc.h"
 #include "death_sfx.h"
+#include "phonk_house.h"
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
 #include "fa_crypt_bin.h"
@@ -50,10 +51,16 @@
 
 // ---------------------------------------------------------------- memory: the whole studio fits in the 3D game's RAM
 static Proj P;
-static int8_t wav[80000] __attribute__((aligned(32)));      // the tape-coloured drum sounds (WAV data for the ARM7)
+static int8_t wav[100000] __attribute__((aligned(32)));     // the tape-coloured sounds: 12 drum/bass voices + MS-29 S_RISER (WAV data for the ARM7)
 static int8_t clean[20000] __attribute__((aligned(32)));    // one clean rendered sound while the tape deck colours it
 static int8_t dirtpl[20000] __attribute__((aligned(32)));   // hot Tape Dirt copy of the sound being fired
 static int wavoff[SY_N];
+#define VINYL_N PHK_VINYL_N
+#define VINYL_VOL 28
+static int8_t vinylpcm[VINYL_N] __attribute__((aligned(32)));
+static int vinyl_on;                                         // MS-29: looping vinyl texture bed on channel 15 (live switch)
+static void vinyl_boot(void) { phk_vinyl_render(vinylpcm); DC_FlushRange(vinylpcm, sizeof vinylpcm); }
+static void vinyl_start(void) { if (vinyl_on) snd_sample_ch(15, vinylpcm, VINYL_N, 0, SY_HZ, VINYL_VOL, 64, 1); else snd_stop(15); }
 #define KW 128
 #define BN 4200
 static int8_t kw[20][KW] __attribute__((aligned(32)));      // 12 Crypt Keys voices + 8 Black Bass voices
@@ -65,6 +72,7 @@ static int view = V_SEQ, selrow, grv, editpat, playing, rec, step, acc, flash[8]
 static int chainpos, vstep = -1, vpat;
 static int bass_decay = 2, mel_cb, melpage;                 // 808 decay (0 SHRT, 1 MID, 2 LONG); cowbell lock (0 off, 1 minor, 2 phrygian)
 static int row_mute, row_solo;                              // MIX mute / solo bit masks (live switches, not stored in v4)
+static int hook_sel;                                        // MS-29: MEL hook button cycles the 3 toolkit cowbell hooks (live switch)
 static int roll_on, roll_left, roll_vel, roll_acc;
 static int bass_idle = 1000, bass_last_hz, bass_slide_n, bass_slide_from, bass_slide_to;   // 808 slide (sample bass, row 7)
 static char msg[48];
@@ -118,7 +126,7 @@ static const char *const KEY_NAME[12] = { "MINOR PIANO", "HAUNTED ORGAN", "CHOIR
 static const char *const BASSV_NAME[8] = { "SUB 808", "BLACK BASS", "REVEREND DRONE", "CASSETTE WOBBLE", "NORTH SQUARE", "DISTORTED LOW", "SERPENT FUNK", "GRAVEYARD GROWL" };
 static const char *const BONE_NAME[12] = { "CRACKLE", "RADIO", "CHOIR HIT", "BELL TOLL", "TAPE STOP", "DOOR CREAK", "WHISPER", "ORGAN STAB", "HORROR DRONE", "CANDLE HISS", "GHOST VOX", "CHAIN" };
 static const char *const TAPE_NAMES[5] = { "CLEAN", "WARM", "WORN", "RADIO", "DEAD" };
-static const char *const TAPE_DESC[5] = { "CLEAN HEAD - FULL RANGE", "WARM TAPE - ROLLED TOP", "WORN TAPE - DULL AND HISSY", "RADIO DUB - THIN AND NOISY", "DEAD TAPE - 4-BIT GHOST" };
+static const char *const TAPE_DESC[5] = { "CLEAN HEAD - FULL RANGE", "WARM TAPE - SAT + CLIP (DRUMS)", "WORN TAPE - DULL AND HISSY", "RADIO DUB - THIN AND NOISY", "DEAD TAPE - 4-BIT GHOST" };
 
 // ---------------------------------------------------------------- tracks: the same .msig files the music ROM writes
 // fat:/MEMPHIS_SIGIL/PROJECTS/SONG_001..008.msig - a track saved in the Memphis Sigil ROM loads here, and the
@@ -249,6 +257,7 @@ void studio_boot(void)
     for (int i = 0; i < SY_N; i++) { wavoff[i] = off; off += (sy_render(i, wav + off) + 3) & ~3; }
     DC_FlushRange(wav, sizeof wav);
     keys_init();
+    vinyl_boot();
     default_project(); grv = 0; view = V_SEQ; editpat = 0; selrow = 0; rec = 0; playing = 0;
 }
 static void keys_refresh(void)
@@ -276,7 +285,7 @@ static void tape_apply(int fx)
             v &= ~((1 << (8 - bits[fx])) - 1); d[k] = (int8_t)v;
         }
     }
-    apply_grit(wav, 80000);
+    apply_grit(wav, sizeof wav);
     DC_FlushRange(wav, sizeof wav);
     keys_refresh();
 }
@@ -409,8 +418,8 @@ static void trig_step(int pp, int st)
 }
 static void transport(int on)
 {
-    if (on) { step = gear_steps(P.grid_mode) - 1; acc = 0; chainpos = 0; first_wrap = 1; roll_left = 0; necho = 0; vstep = -1; playing = 1; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; }
-    else { playing = 0; for (int c = 0; c < 15; c++) snd_stop(c); keyhold = -1; kenv_on = 0; kenv_rel = 0; roll_left = 0; necho = 0; vstep = -1; voc_play = 0; bass_stop = 0; mel_stop = 0; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; }
+    if (on) { step = gear_steps(P.grid_mode) - 1; acc = 0; chainpos = 0; first_wrap = 1; roll_left = 0; necho = 0; vstep = -1; playing = 1; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; vinyl_start(); }
+    else { playing = 0; for (int c = 0; c < 16; c++) snd_stop(c); keyhold = -1; kenv_on = 0; kenv_rel = 0; roll_left = 0; necho = 0; vstep = -1; voc_play = 0; bass_stop = 0; mel_stop = 0; bass_idle = 1000; bass_last_hz = 0; bass_slide_n = 0; }
 }
 // one call per frame: tempo is 900/bpm frames a 16th (same 96 PPQ as the music ROM), 1200/bpm in the 12-step triplet grid
 static void seq_frame(void)
@@ -450,7 +459,7 @@ static void default_project(void)
     memset(P.mel, MS_MEL_REST, sizeof P.mel);
     P.vocal_slot = 255; P.vocal_rate_mode = 0; P.vocal_trim_start = 0; P.vocal_trim_end = 600; P.vocal_pitch = 0; P.vocal_flags = 0;
     P.grid_mode = 0; P.grit_mode = 1; P.screwed_speed = 0; memset(P.row_fx_send, 0, sizeof P.row_fx_send);
-    bass_decay = 2; mel_cb = 1; roll_on = 0; row_mute = 0; row_solo = 0; melpage = 0;
+    bass_decay = 2; mel_cb = 1; roll_on = 0; row_mute = 0; row_solo = 0; melpage = 0; vinyl_on = 0; hook_sel = 0;
     kit_apply(0);
     for (int r = 0; r < 8; r++) { P.vol[r] = 100; P.pitch[r] = 0; }
     P.vol[0] = 118; P.vol[3] = 82; P.vol[5] = 70; P.vol[7] = 115;
@@ -635,7 +644,7 @@ static void after_load(void)
     if (P.grid_mode > 1) P.grid_mode = 0; if (P.grit_mode > 2) P.grit_mode = 0; if (P.screwed_speed > 2) P.screwed_speed = 0;
     if (P.chainlen < 1) P.chainlen = 1; if (P.chainlen > 16) P.chainlen = 16;
     for (int i = 0; i < 16; i++) if (P.chain[i] >= MS_PATS) P.chain[i] = 0;
-    for (int r = 0; r < 8; r++) {                 /* row sound: 0..11 synth, or INS_SMP|kind for a recorded sample */
+    for (int r = 0; r < 8; r++) {                 /* row sound: 0..12 synth (12 = MS-29 riser), or INS_SMP|kind for a recorded sample */
         int sv = P.snd[r];
         if (sv & INS_SMP) { int k = sv & 0x7f; if (k <= 0 || k >= EC_SAMPLE_N) P.snd[r] = 0; }
         else if (sv >= SY_N) P.snd[r] = 0;
@@ -644,6 +653,20 @@ static void after_load(void)
     int m = P.master; if (m > 127) m = 127;
     snd_master(m);
     gear_refresh();
+}
+
+// MS-29: load the Phonk Producer Toolkit template (SNG "PHONK 132" button). The live switches follow the pack:
+// WARM tape, C phrygian cowbell lock, LONG 808 decay and the vinyl texture bed on.
+static void phonk_house_load(void)
+{
+    int was = playing;
+    transport(0);
+    phk_build(&P);
+    vinyl_on = 1; mel_cb = 2; bass_decay = 2; roll_on = 0; row_mute = 0; row_solo = 0; hook_sel = 0; editpat = 0; melpage = 0;
+    snd_master(P.master);
+    tape_apply(P.tape);
+    if (was) transport(1);
+    say("PHONK HOUSE 132 LOADED");
 }
 
 // ---------------------------------------------------------------- VOC: DS mic vocal take (polled ARM7 mic capture, 4-bit IMA-ADPCM, channel 10 playback)
@@ -936,7 +959,9 @@ static void draw_bottom(void)
         if (btn(104, 143, 46, 16, "BSV-", 0)) { bv_set((bv_idx() + 8) % 9); fire(7, 105, P.bassnote - SY_ROOT_MIDI); say(bass_label()); }
         if (btn(152, 143, 46, 16, "BSV+", 0)) { bv_set((bv_idx() + 1) % 9); fire(7, 105, P.bassnote - SY_ROOT_MIDI); say(bass_label()); }
         if (btn(202, 143, 52, 16, bass_decay == 0 ? "SHT" : bass_decay == 1 ? "MID" : "LONG", bass_decay != 2)) { bass_decay = (bass_decay + 1) % 3; say(bass_decay == 0 ? "808 DECAY SHORT" : bass_decay == 1 ? "808 DECAY MID" : "808 DECAY LONG"); }
-        if (!toast()) { sprintf(b, "VOICE: %s", bass_label()); draw_text_fit(fb, font_ui_bin, 128, 176, b, C_GOLDH, 248); }
+        if (btn(2, 160, 124, 14, "808 F F F C", 0)) { phk_apply_bass(&P, editpat, 0); sprintf(b, "808 %s", PHK_GROOVE_NAME[0]); say(b); }
+        if (btn(128, 160, 124, 14, "808 F G Ab F", 0)) { phk_apply_bass(&P, editpat, 1); sprintf(b, "808 %s", PHK_GROOVE_NAME[1]); say(b); }
+        if (!toast()) { sprintf(b, "VOICE: %s", bass_label()); draw_text_fit(fb, font_ui_bin, 128, 177, b, C_GOLDH, 248); }
     } else if (view == V_MEL) {
         if (btn(2, 143, 18, 16, "<", 0)) P.melv = (uint8_t)((P.melv + 11) % 12);
         if (btn(22, 143, 18, 16, ">", 0)) P.melv = (uint8_t)((P.melv + 1) % 12);
@@ -959,8 +984,14 @@ static void draw_bottom(void)
         if (!toast()) {
             if (btn(2, 171, 36, 16, "OCT-", 0)) { if (P.meloct > 2) P.meloct--; }
             if (btn(40, 171, 36, 16, "OCT+", 0)) { if (P.meloct < 5) P.meloct++; }
-            if (btn(80, 171, 62, 16, "CLR MEL", 0)) { memset(P.mel[pp], MS_MEL_REST, MS_STEPS); say("MELODY CLEARED"); }
-            sprintf(b, "OCT %d", P.meloct); draw_text(fb, font_ui_bin, 150, 172, b, C_GOLD);
+            if (btn(80, 171, 52, 16, "CLR MEL", 0)) { memset(P.mel[pp], MS_MEL_REST, MS_STEPS); say("MELODY CLEARED"); }
+            sprintf(b, "O%d", P.meloct); draw_text(fb, font_ui_bin, 135, 172, b, C_GOLD);
+            char hb[24]; sprintf(hb, "HOOK %s", PHK_HOOK_NAME[hook_sel]);
+            if (btn(150, 171, 102, 16, hb, 0)) {
+                phk_apply_hook(&P, editpat, hook_sel);
+                sprintf(b, "HOOK %s", PHK_HOOK_NAME[hook_sel]); say(b);
+                hook_sel = (hook_sel + 1) % PHK_HOOKS;
+            }
         }
     } else if (view == V_SNG) {
         draw_text(fb, font_ui_bin, 4, 36, "SONG CHAIN - TAP A SLOT", C_GOLD);
@@ -976,7 +1007,8 @@ static void draw_bottom(void)
         if (btn(68, 126, 40, 16, "LEN-", 0)) { if (P.chainlen > 1) P.chainlen--; }
         if (btn(110, 126, 40, 16, "LEN+", 0)) { if (P.chainlen < 16) { P.chain[P.chainlen] = (uint8_t)editpat; P.chainlen++; } }
         sprintf(b, "LEN %d", P.chainlen); draw_text(fb, font_ui_bin, 156, 127, b, C_SILV);
-        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "SONG PLAYS PATTERNS A-E IN THIS ORDER", C_CHAR2, 248);
+        if (btn(196, 126, 58, 16, "PHONK 132", 0)) phonk_house_load();
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "TAP PHONK 132: PHONK HOUSE TEMPLATE", C_CHAR2, 248);
     } else if (view == V_MIX) {
         for (int i = 0; i < 8; i++) {
             int y = 36 + i * 13, v = P.vol[i]; int d = gear_send_dirt(P.row_fx_send[i]), e = gear_send_echo(P.row_fx_send[i]);
@@ -999,8 +1031,20 @@ static void draw_bottom(void)
         if (btn(66, 143, 22, 16, "-", 0) && bass_decay > 0) { bass_decay--; say(bass_decay == 0 ? "808 DECAY SHORT" : "808 DECAY MID"); }
         sprintf(b, "DEC %s", bass_decay == 0 ? "SHT" : bass_decay == 1 ? "MID" : "LONG"); draw_text_fit(fb, font_ui_bin, 128, 144, b, C_GOLDH, 78);
         if (btn(170, 143, 22, 16, "+", 0) && bass_decay < 2) { bass_decay++; say(bass_decay == 1 ? "808 DECAY MID" : "808 DECAY LONG"); }
-        draw_text_fit(fb, font_ui_bin, 225, 144, "808", C_SILV, 56);
-        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "DRAG LEVEL/DIRT/ECHO. M=MUTE S=SOLO", C_CHAR2, 248);
+        if (btn(194, 143, 58, 16, vinyl_on ? "VINYL ON" : "VINYL OFF", vinyl_on)) {
+            vinyl_on ^= 1;
+            if (playing) vinyl_start();
+            say(vinyl_on ? "VINYL TEXTURE ON" : "VINYL TEXTURE OFF");
+        }
+        draw_text(fb, font_ui_bin, 4, 164, "MST", C_GOLD);
+        fill_rect(fb, 34, 162, 150, 173, C_CHAR); bframe(34, 162, 116, 12, C_PURP);
+        fill_rect(fb, 35, 163, 35 + 114 * (P.master > 127 ? 127 : P.master) / 127, 173, C_GOLDH);
+        if (gheld && hit(34, 162, 116, 12, gx, gy)) {
+            int nv = (gx - 35) * 127 / 114; if (nv < 0) nv = 0; if (nv > 127) nv = 127;
+            if (nv != P.master) { P.master = (uint8_t)nv; snd_master(P.master); }
+        }
+        sprintf(b, "%d", P.master); draw_text(fb, font_ui_bin, 154, 164, b, C_GOLDH);
+        if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "DRAG LEVEL/DIRT/ECHO/MST. M=MUTE S=SOLO", C_CHAR2, 248);
     } else if (view == V_FILES) {
         for (int i = 0; i < MS_TRACKS; i++) {
             int y = 36 + i * 14, on = i == trkslot;
@@ -1026,7 +1070,7 @@ static void draw_bottom(void)
         if (btn(3, 124, 76, 22, "SPEED 100", P.screwed_speed == 0)) { P.screwed_speed = 0; say("SPEED 100%"); }
         if (btn(89, 124, 76, 22, "SPEED 85", P.screwed_speed == 1)) { P.screwed_speed = 1; say("SCREWED 85%"); }
         if (btn(175, 124, 76, 22, "SPEED 75", P.screwed_speed == 2)) { P.screwed_speed = 2; say("SCREWED 75%"); }
-        draw_text_fit(fb, font_ui_bin, 128, 151, "RECOLOURS DRUMS, KEYS AND TAKES", C_CHAR2, 248);
+        draw_text_fit(fb, font_ui_bin, 128, 151, "WARM = TAPE SAT + SOFT CLIP ON DRUMS", C_CHAR2, 248);
         if (!toast()) draw_text_fit(fb, font_ui_bin, 128, 176, "CLEAN HEAD, WARM, WORN, RADIO OR DEAD TAPE", C_CHAR2, 248);
     } else if (view == V_KEY) {
         static const char *const mn[3] = { "KEYS", "BASS", "BONE" };
@@ -1236,7 +1280,7 @@ void studio_run(u16 *sub, int player)
     }
     voc_leave();
     keys_stop();
-    playing = 0; for (int c = 0; c < 15; c++) snd_stop(c);
+    playing = 0; for (int c = 0; c < 16; c++) snd_stop(c);
     if (tSign) { glDeleteTextures(1, &tSign); tSign = 0; }
     snd_master(127);
     night_dim = dimWas;
@@ -1256,8 +1300,10 @@ const uint8_t *studio_kit_snd(int kit) { return KIT_SND[kit < 0 ? 0 : kit % MS_K
 const char *studio_track_name(void) { return P.name[0] ? P.name : "CRYPT SESSION"; }
 // The radio: run the track that is in the Crypt Studio (P) out in the world. phonk.c owns the switch between
 // this and the block's own phonk tracks; the studio owns the sequencer, so it ticks it when asked.
-void studio_radio_start(void) { if (booted) transport(1); }
-void studio_radio_stop(void) { if (booted) transport(0); }
+// The radio carries the project's master level (restored to 127 when it stops) and starts only once: world.c
+// calls phonk_radio(1) and then bgm_start(), and both reach this function in the same frame.
+void studio_radio_start(void) { if (booted) { snd_master(P.master > 127 ? 127 : P.master); if (!playing) transport(1); } }
+void studio_radio_stop(void) { if (booted) { transport(0); snd_master(127); } }
 void studio_radio_tick(void)
 {
     if (!playing) return;

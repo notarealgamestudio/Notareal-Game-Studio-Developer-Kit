@@ -1,3 +1,14 @@
+## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, c): active games only
+
+Owner: "Just make the new zip of all the new versions of the ROMs without every version of the Memphis rap game ... There should only be the updated one ... all of them should be in the GitHub ... with all the ROMs, the ROMs I've been working on, not these half-made ROMs ... building blocks for a game rather than a game."
+
+- **Pack:** `downloads/Notareal_ROMs_all_updated_2026-12-31c.zip` (8,106,409 B, md5 `16283c01576049d7164f4f099ad9c749`, `unzip -tq` OK, 20 files: 18 ROMs, one `.cue` sheet and a fresh `README.txt`). Built from the 31 December b pack; the 18 ROMs and the `.cue` are byte-identical; 12 ROMs and one `.cue` removed.
+- **Removed (old engine/starter or old version ROMs):** `Memphis Sigil.nds` (2D music game; North Memphis MS-29 is the only Memphis ROM left); `Lakewood Run.gb/.gbc/.gba/.nes/.sfc`; `Hollow Chorus.gba` and `Hollow Chorus 64.z64` (monrpg starter; `NO GAME DATA` guard text); `Goodwill.sfc`; `Hounds Reloaded.sfc`; `Convenience Store.gbc`; `notareal_wrestling_psx.bin` + `.cue`.
+- **Kept:** NDS 10 (Rhodesia WP-7.222, Convenience Store DS, Cosmos Keeper, Friendship Bracelets, ICW WP-7.216, Legend of Stevie, North Memphis MS-29, Moonlight Holler DS, Somari Maker, Tony Soprano DS); N64 5 (BMac, Convenience Store 64, Get Away Drivers, Notareal Wrestling 64 `f6da20aa`, Tony Soprano N64); GB `Moonlight Holler.gb`; SFC `Super Moonlight Holler.sfc`; PSX `mr_domino_2.bin` + `.cue` (26f, `61d73991`).
+- **GitHub artifacts refreshed on main:** `ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds` (WP-7.222, `cc4b69f3`), `ds/artifacts/icw_wrestling/icw_wrestling.nds` (WP-7.216, `8a899b0a`), `ds/artifacts/mr_domino_2/mr_domino_2.bin` + `.cue` (26f, `61d73991`, `SOURCE.md` from the branch), `ds/artifacts/notareal_wrestling_64/notareal_wrestling_64.z64` (`f6da20aa`) and `downloads/ROMs_2026-12-12/roms/N64/Notareal Wrestling 64.z64`; dated update notes appended to the Rhodesia and ICW artifact `SOURCE.md`. The branch sources are on GitHub (`freebuff/edccb9852`, `freebuff/8f2530ba`, `freebuff/b8e3c63e`) and are not merged to `main`.
+- **Docs:** pack `README.txt`; new top section in `downloads/README.md`; `ds/kit/nrknowledge.js` lesson `rom-pack-active-games-only`.
+- **Checks:** `unzip -tq` OK; the unpacked 31c diffed against 31b (only the listed removals, 0 changed ROMs); the README full list (19 entries) sizes and md5 prefixes match the zip; `test_knowledge.js`, `test_docs.js`, `test_tasks.js` pass. NOT VERIFIED: no ROM was run for this task; nothing tried on the RG DS Plus or DraStic; sound not heard; the 323 MB Mr. Domino 2 disc with the CD audio tracks is still not in git.
+
 ## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, b): branch builds
 
 Owner: "the Rhodesia game, the Memphis game, the ICW game, Mr. Domino 2, they've all had updates today ... why don't you know that since you did them."

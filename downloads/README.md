@@ -1,4 +1,21 @@
-# ROM pack (31 December 2026, b): `Notareal_ROMs_all_updated_2026-12-31b.zip`
+# ROM pack (31 December 2026, c): `Notareal_ROMs_all_updated_2026-12-31c.zip`
+
+8,106,409 B, md5 `16283c01576049d7164f4f099ad9c749`, same `roms/<console>` layout (19 files: 18 ROMs and one `.cue` sheet), fresh `README.txt`. `unzip -tq` OK. Replaces the 31 December b pack: the 18 ROMs and the `.cue` are the same files, byte for byte; 12 ROMs and one `.cue` sheet are removed. This pack holds only the games with current work (one current ROM for the Memphis game), not the old engine starter or demo builds.
+
+Removed from the 31 December b pack (not in this pack):
+
+- `roms/NDS/Memphis Sigil.nds` - the 2D music game; `Memphis Sigil - North Memphis.nds` (MS-29) is the only Memphis ROM kept.
+- `roms/GB/Lakewood Run.gb`, `roms/GBC/Lakewood Run.gbc`, `roms/GBA/Lakewood Run.gba`, `roms/NES/Lakewood Run.nes`, `roms/SFC/Lakewood Run.sfc` - old multi-console engine builds with no current work; the SNES ROM holds the `NO GAME DATA` / `PATCH A GAME WITH THE KIT` guard text.
+- `roms/GBA/Hollow Chorus.gba`, `roms/N64/Hollow Chorus 64.z64` - old monster-RPG engine starter builds (no story; `NO GAME DATA` guard in the N64 ROM).
+- `roms/SFC/Goodwill.sfc`, `roms/SFC/Hounds Reloaded.sfc` - old November SNES builds with no current work.
+- `roms/GBC/Convenience Store.gbc` - the old Game Boy Color version; `Convenience Store DS.nds` is kept.
+- `roms/PSX/notareal_wrestling_psx.bin` + `.cue` - the small PlayStation wrestling engine build; `Notareal Wrestling 64.z64` is kept.
+
+Kept (18 ROMs and one `.cue`): NDS 10 (Battle for Rhodesia WP-7.222, Convenience Store DS WP-7.172, Cosmos Keeper Stage I, Friendship Bracelets FB-14, ICW Indie Promotion WP-7.215 + WP-7.216, Legend of Stevie, Memphis Sigil - North Memphis MS-29, Moonlight Holler DS, Somari Maker, Tony Soprano Pro Skater DS), N64 5 (BMac Goes to War, Convenience Store 64, Get Away Drivers, Notareal Wrestling 64 8 December, Tony Soprano Pro Skater N64), GB 1 (`Moonlight Holler.gb`), SFC 1 (`Super Moonlight Holler.sfc`), PSX 1 game (`mr_domino_2.bin` + `.cue`, 27 December 26f build).
+
+GitHub: the newest builds were also copied into the main artifacts (`ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds` `cc4b69f3`, `ds/artifacts/icw_wrestling/icw_wrestling.nds` `8a899b0a`, `ds/artifacts/mr_domino_2/mr_domino_2.bin` `61d73991` + its `SOURCE.md`, `ds/artifacts/notareal_wrestling_64/notareal_wrestling_64.z64` `f6da20aa`), with a dated note in the Rhodesia and ICW `SOURCE.md`. The sources of the branch work stay on `freebuff/edccb9852` (Rhodesia), `freebuff/8f2530ba` (ICW) and `freebuff/b8e3c63e` (Mr. Domino 2); they are not merged to `main`.
+
+## Previous pack (31 December 2026, b): `Notareal_ROMs_all_updated_2026-12-31b.zip`
 
 10,438,679 B, md5 `32d246ba3a50685f58d543ac8929776f`, same `roms/<console>` layout (32 files: 30 ROMs and 2 `.cue` sheets, one file fewer than the 31 December a pack - the old `Memphis Sigil - The Hollow.nds` is out), fresh `README.txt`. `unzip -tq` OK. Rebuilt because the 31 December a pack was built from `main` only, while newer builds of three games were on separate `freebuff/*` branches that were not merged to `main`.
 

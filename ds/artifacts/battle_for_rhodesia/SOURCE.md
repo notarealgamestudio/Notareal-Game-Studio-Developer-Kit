@@ -11,3 +11,8 @@
 ## Historical symbols
 
 Original art drawn by `ds/tools/build_rhodesia_symbols.py` from period descriptions: the Rhodesian flag of 1968-1979 (green-white-green vertical triband, coat of arms at 3/5 height) and the C Squadron SAS winged dagger badge (scroll WHO DARES WINS). The flag and badge sit on the title art, a flag ribbon sits on each mission briefing art, the title art carries a strip of RLI, RAR and Selous Scouts badges, and the HUD shows a small flag. Sources and the full reference dive are in `REFERENCE_DIVE.md`. The framing note stands: Rhodesia was an unrecognised white-minority state and this game does not endorse it.
+
+
+## ROM update (31 December 2026)
+
+- The ROM in this folder is now the 30 December WP-7.222 build from branch `freebuff/edccb9852`: 1,615,472 B, md5 `cc4b69f3a4dd24f75cd09cd70d03dd09`. The build notes above describe WP-7.214; the branch session log and sources hold WP-7.215 and WP-7.217..WP-7.222.

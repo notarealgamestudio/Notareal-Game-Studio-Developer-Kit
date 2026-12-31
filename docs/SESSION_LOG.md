@@ -1,4 +1,18 @@
-## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026)
+## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, b): branch builds
+
+Owner: "the Rhodesia game, the Memphis game, the ICW game, Mr. Domino 2, they've all had updates today ... why don't you know that since you did them."
+
+- **Cause:** the 31 December a pack copied only `main` and `ds/artifacts`; other chats push their work to separate `origin/freebuff/*` branches that are not merged to `main`, and the clone had fetched only `main`. `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` showed the newer builds.
+- **Pack:** `downloads/Notareal_ROMs_all_updated_2026-12-31b.zip` (10,438,679 B, md5 `32d246ba3a50685f58d543ac8929776f`, `unzip -tq` OK, 33 files: 30 ROMs, 2 `.cue` sheets and a fresh `README.txt`). Built from the 31 December a pack; 4 files changed, 1 removed, the other 27 files are byte-identical.
+- **Rhodesia:** `roms/NDS/Battle for Rhodesia - C Squadron.nds` from `origin/freebuff/edccb9852af049620279772f:ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds`, 1,615,472 B, md5 `cc4b69f3a4dd24f75cd09cd70d03dd09` (WP-7.215 + WP-7.217..WP-7.222; replaces WP-7.214 `945fa832...`).
+- **ICW:** `roms/NDS/ICW Indie Promotion.nds` from `origin/freebuff/8f2530bad34411e22c949b61:ds/artifacts/icw_wrestling/icw_wrestling.nds`, 2,292,100 B, md5 `8a899b0ad28bcef71124fa630891ed7e` (WP-7.215 + WP-7.216; replaces WP-7.169 `327bd984...`).
+- **Mr. Domino 2:** `roms/PSX/mr_domino_2.bin` from `origin/freebuff/b8e3c63e38b8b11e8ce8c3a4:ds/artifacts/mr_domino_2/mr_domino_2.bin`, 7,044,240 B, md5 `61d7399198edcd40473dc3331e14db55` (pack 26f real-asset build, 27 December; replaces the small 25 December build `496ff9d0...`; cue unchanged). The newer 323 MB disc with seven CD audio tracks and the 29-31 December source work are not in git (gitignored private build in the other chat).
+- **N64 wrestling:** `roms/N64/Notareal Wrestling 64.z64` replaced with `ds/engine/wrestling64/nr_wrestling64.z64`, 4,198,400 B, md5 `f6da20aa29aba547dc057da56bfae646` (8 December, same strings as the artifact, newer present code; replaces the 7 December artifact `cf85e48a...`).
+- **Memphis:** no ROM change; the pack already had MS-29 (`c78f4832...`, `4a819fbc...`), the newest on any branch. MS-30 is a plan only. `roms/NDS/Memphis Sigil - The Hollow.nds` (old 22 December story build `e973dcf2...`) removed as not a current game.
+- **Docs:** pack `README.txt`; `downloads/README.md` new top section (old top is now "Previous pack (31 December 2026, a)"); `ds/kit/nrknowledge.js` lesson `rom-pack-check-all-branches`; `downloads/ROMs_2026-12-12/roms/NDS/Battle for Rhodesia - C Squadron.nds` and `ICW Indie Promotion.nds` refreshed with the same builds.
+- **Checks:** `unzip -tq` OK; the unpacked pack diffed against the 31 December a pack (4 changed files, 1 removed, 0 new); each changed file full-md5 matches its git blob; the README full list (32 entries) sizes and md5 prefixes match the zip. NOT VERIFIED: no ROM was run for this task; the branch emulator and test notes are copied from the branch session logs; nothing tried on the RG DS Plus or DraStic; sound not heard.
+
+## 2026-12-31 - Freebuff - Updated all-ROM pack (31 December 2026, a)
 
 Owner: "give me a copy of all the ROM files updated".
 

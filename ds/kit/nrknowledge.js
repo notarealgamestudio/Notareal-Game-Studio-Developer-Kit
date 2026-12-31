@@ -794,5 +794,10 @@
       "The owner asked for a copy of all the ROM files updated; the old downloads folder was stale and the 26 December b pack had no Battle for Rhodesia ROM and older North Memphis and 2D Memphis Sigil builds.",
       "downloads/ROMs_2026-12-12 still held 12 December builds for several games (ICW, Somari, Tony, Moonlight) and the 26b zip was packed before the Battle for Rhodesia work, so copying the folder would have shipped old ROMs.",
       "Built downloads/Notareal_ROMs_all_updated_2026-12-31.zip from the 26b pack and overwrote only files whose current artifact differed: Battle for Rhodesia - C Squadron.nds 945fa832 added, North Memphis 511,600 B c78f4832, 2D Memphis Sigil 350,832 B 4a819fbc; every other file stayed byte for byte. Verify by diffing md5 lists against the previous pack and the artifacts, then unzip -tq.");
+    F("rom-pack-check-all-branches", ["ds", "nds", "rhodesia", "memphis"],
+      "rom pack all updated zip stale main only branch freebuff miss rhodesia icw mr domino 2 updates today other chats",
+      "The owner said Rhodesia, Memphis, ICW and Mr. Domino 2 all had updates today and asked why the 31 December a pack did not have them.",
+      "The pack read only main and ds/artifacts; other chats push to origin/freebuff/* branches that are not merged to main, and the clone had fetched only main.",
+      "Run git fetch origin '+refs/heads/*:refs/remotes/origin/*' before building an all-ROM pack. For 31 December b take battle_for_rhodesia.nds cc4b69f3 from freebuff/edccb9852, icw_wrestling.nds 8a899b0a from freebuff/8f2530ba, mr_domino_2.bin 61d73991 (26f) from freebuff/b8e3c63e and ds/engine/wrestling64/nr_wrestling64.z64 f6da20aa from main; MS-29 Memphis was already current; drop the old Memphis Sigil - The Hollow.nds. Rebuild the README full list and verify md5; the 323 MB Mr. Domino 2 disc is gitignored and not in git.");
     if (typeof module !== 'undefined') module.exports = K; else root.NRKnowledge = K;
 })(typeof window !== 'undefined' ? window : globalThis);

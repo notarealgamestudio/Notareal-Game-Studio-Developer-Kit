@@ -5,7 +5,18 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## What this build is (26 December 2026, fourth build: own stage art and trick cutscene chains)
+## Current disc: 37th build (31 December 2026)
+
+`mr_domino_2.bin` 400,136,352 B (381 MB, 170,126 sectors, md5 `d488e14932bde7765f7661a5ac8c62fe`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `ff71017994342b6154ef1c2b2e7f8675`), built from this folder. The songs are
+CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, and
+the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the
+GoFile download is `mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`) at
+https://gofile.io/d/gQDMdjpx (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+`mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
+`pcsx_rearmed_noxadecoding=disabled` makes the music silent). Details and checks: "Thirty-seventh build" below.
+
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 37th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -644,7 +655,7 @@ the audio tracks) and the 37,800 Hz XA sources (`t*_xa.wav`, encoded into `MUSIC
 in `MOV/` plus audio tracks `t2_stage1`..`t8_c4`; `CMakeLists.txt` checks both. `src/main.c` streams XA with
 `CdlSetfilter`/`CdlReadS` and loops on `CdlGetlocP` (unchanged from the 31st build). Disc: `mr_domino_2.bin`
 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mr_domino_2.cue` 347 B, md5
-`ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8, no silent pregap); `mrdom2.exe` 972,800 B,
+`ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8, no pregap before the songs); `mrdom2.exe` 972,800 B,
 md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31st build). Seen in pcsx_rearmed: the disc boots to
 the title, the title music starts at 2.6 s, and the Quick Mart attract run plays its stage music (captured sound,
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`

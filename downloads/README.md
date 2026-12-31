@@ -6,7 +6,9 @@ GoFile download: https://gofile.io/d/gQDMdjpx . This is the Mr. Domino 2 disc th
 the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, AND the seven songs
 kept as CD-DA audio tracks 2..8, so it is the complete disc (the 31d complete disc plus the 77 MB XA copy in the
 data track). `mr_domino_2.cue` 347 B, md5 `ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8,
-no silent pregap). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed).
+no pregap before the songs). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch
+pcsx_rearmed), with XA decoding on: it is the default, and the core option `pcsx_rearmed_noxadecoding=disabled`
+makes the music silent. The music in this disc is the same CD-XA stream that the 31e disc used (same EXE).
 
 - `mr_domino_2.bin` - 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mrdom2.exe` inside 972,800 B, md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31e disc).
 - The game plays music only from `MOV/MUSIC.XA` in the data track (CD-XA, file 1, channels 0..6, 8-sector interleave) and never calls `CdlPlay`; the audio tracks are not read by the game.

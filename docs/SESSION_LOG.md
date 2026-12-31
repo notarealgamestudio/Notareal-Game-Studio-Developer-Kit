@@ -1,3 +1,13 @@
+## 2026-12-31 - Freebuff - North Memphis ROM rebuild (owner request)
+
+Owner: "Build the ROM file." Follow-up: the earlier build request could not start when the VM was unavailable.
+
+- **Toolchain:** /opt/blocksds was gone after the VM reset. Reinstalled without root in /tmp/bd from wf-bootstrap-x86_64.tar.gz (5,036,467 B), then `wf-pacman -Sy` and `wf-pacman -S --noconfirm blocksds-toolchain` (BlocksDS 2.1.0, arm-none-eabi-gcc 16.2.0, ndstool 2.1.0). The bootstrap has no `wf-config`, so `pacman/config/10-blocksds.conf` was copied into `etc/pacman.d/` and `WONDERFUL_TOOLCHAIN=/tmp/bd` set before syncing. No repo files changed for the toolchain.
+- **Build:** `make -B -j4` in `ds/engine/northmemphis` with `BLOCKSDS=/tmp/bd/thirdparty/blocksds/core` and `/tmp/bd/toolchain/gcc-arm-none-eabi/bin:/tmp/bd/bin` on PATH: exit 0, warnings only in unchanged `world.c`/`studio.c` format checks; `LD build/nr_northmemphis.elf` and `NDSTOOL nr_northmemphis.nds` completed. `BLOCKSDSEXT` directory does not exist in this bootstrap; the build did not need it.
+- **Output:** `ds/engine/northmemphis/nr_northmemphis.nds`, 511,600 B, md5 `18647e9271229e7c77654eb45620e35e`; ELF 1,617,292 B. Same bytes copied to `ds/artifacts/memphis_sigil/north_memphis.nds` and `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds` (all three md5 equal).
+- **Compare with previous ROM:** size is unchanged (511,600 B); md5 differs from the previous `c78f4832ca6bee82c6602780aca3e956` because the fresh rolling toolchain rebuilt the source with ARM9 474,748 B instead of 474,756 B. `NRVerify.rom` reports the same two flags on old and new: no `NRGDATA1` block (this engine carries its data inside ARM9) and unset game code (####). ROM strings include MEMPHIS SIGIL, NORTH MEMPHIS, TAPE LAB and PHONK HOUSE 132.
+- **Checks:** build exit 0; md5 matches across all three copies; NRVerify old-vs-new comparison. NOT VERIFIED: booting or playing the ROM (no DS emulator or DS hardware is available in this VM); audio. Owner path on RG DS Plus: `roms/NDS/Memphis Sigil - North Memphis.nds`, open with DraStic.
+
 ## 2026-12-31 - Freebuff - Studio-grade upgrade study: all recipes, starters, reference DS screens, world + studio plan (MS-30)
 
 Owner: "Okay, I want you to do a deep dive on all the recops and look at screenshots of games that are similar, like the Korg workstation DS games, and tell me what we can do to improve both the 3D world gameplay and the music production gameplay, and what it will take. Make a compiled list of upgrades we need to make to make this feel like a game that came from a game studio rather than some patched together ROM hack." (`recops` read as recipes/presets.)

@@ -1,3 +1,11 @@
+## 2026-12-31 - Freebuff - Owner: no music on the RG DS Plus; the 31d disc's CD-DA plays in pcsx_rearmed here, check the core's CD Audio option
+
+- **Owner:** "it doesn't play any of the audio that I gave you that you told me it's in the game."
+- **Checked here with the 31d disc (`/tmp/d2build/mr_domino_2.cue`, the same bin and cue as the zip, md5 `b0426145` / `f9ced73d`):** all seven audio tracks (tracks 2..8) hold loud PCM (mean absolute sample about 16,000 of 32,768 over the first 20 s of each track). Ran the disc in the repo PS1 harness (pcsx_rearmed libretro, `emu_fe`, 60 Hz frames, no keys): audio samples nonzero at frame 130 = 0 (splash), frame 200 = 44,451 of 146,936, frame 400 = 191,360 of 293,936, frame 500 = 264,831 of 367,436. The title screen (music = track 8, "12 - C4") is the first sound and it plays; no keys were held, so this is the CD-DA song, not sound effects. Not heard by ear.
+- **Likely cause on the handheld:** the RetroArch pcsx_rearmed core has a core option "CD Audio" (`pcsx_rearmed_nocdaudio`: "Enable playback of CD (CD-DA) audio tracks. Can be disabled to improve performance in games that include CD audio, at the expense of missing music.") and an XA option (`pcsx_rearmed_noxadecoding`). With CD Audio set to disabled the seven songs are silent. Check Quick Menu -> Core Options -> CD Audio = enabled, XA audio = enabled (XA also feeds the film's audio), then restart the game and open the `.cue` (not the `.bin`).
+- **Also seen in the emulator title shot (`build/shots/psx_cdda_00420.png`, frame 420):** the title matches the owner's photo, the live Mr. Domino with pips on his face and down his chest; the full board (copyright lines, sticker) fits the 320x240 picture, so the cut left edge in the owner's photo is the handheld's display crop, not the title layout.
+- **Checks:** `python3 ds/tools/emusetup.py --platform psx`; 500-frame boot run of the cue; `emu_fe` audio counts as above. No disc file changed.
+
 ## 2026-12-31 - Freebuff - Owner test on the RG DS Plus of the 31d Mr. Domino 2 disc: four faults; fix needs the Mr. Domino 2 chat
 
 - **What the owner saw on the RG DS Plus (disc from GoFile pack `Notareal_ROMs_all_updated_2026-12-31d.zip`):**

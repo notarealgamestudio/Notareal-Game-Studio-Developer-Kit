@@ -814,5 +814,10 @@
       "The owner's RG DS Plus photos show the Quick Mart play field as stacked flat layers: the lane band, kerbs, chevrons, pads, tiles and floor slab cut into each other; special tiles look half size and covered; side props read as random boxes with unreadable text; a prop covers the points HUD.",
       "On the Mr. Domino 2 branch the play field uses overlapping flat quads sorted only by ordering-table bias (band -4, kerb 0, chevron -5, shadows -6, pads/rims -8..-11, floor 60); a special tile is a 100-unit cell in a 200-unit lane and its rim, pad and 50x50 sprite cover one another. Fix by drawing the lane as one set of floor cells with row borders and arrows baked in, tiles as full cells, clear prop art with big letters, and the HUD always on top.",
       "Do not stack flat overlays on a PS1 floor: draw each cell once.");
+    F("pcsx-rearmed-cd-audio-option", ["ds", "nds", "rhodesia", "memphis"],
+      "mr domino 2 no music songs not playing audio missing rg ds plus retroarch pcsx rearmed cd audio option xa audio",
+      "The owner heard no music from the 31d Mr. Domino 2 disc on the RG DS Plus. The disc is right: tracks 2..8 hold loud PCM, and the repo pcsx_rearmed harness outputs nonzero audio from the title screen (track 8) with no keys held (264,831 of 367,436 samples at frame 500; 0 at frame 130 before the title).",
+      "The RetroArch pcsx_rearmed core has core options 'CD Audio' (pcsx_rearmed_nocdaudio) and XA audio (pcsx_rearmed_noxadecoding). If CD Audio is disabled there is no music; XA off also removes the film audio. Set both to enabled in Quick Menu -> Core Options and open the .cue with the .bin beside it.",
+      "Test CD-DA in the harness with runs of 130 and 200 frames: 0 nonzero before the title, nonzero after the title appears.");
     if (typeof module !== 'undefined') module.exports = K; else root.NRKnowledge = K;
 })(typeof window !== 'undefined' ? window : globalThis);

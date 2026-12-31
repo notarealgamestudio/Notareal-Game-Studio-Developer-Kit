@@ -18,6 +18,22 @@ Delete the older copy of a file before you copy the new one. The names
 are the same.
 
 
+LATEST UPDATE (31 DECEMBER 2026)
+--------------------------------
+
+These five NDS files in roms/NDS were replaced with the current builds:
+
+  roms/NDS/Battle for Rhodesia - C Squadron.nds         1,615,472 B  md5 cc4b69f3
+  roms/NDS/ICW Indie Promotion.nds                       2,269,572 B  md5 327bd984
+  roms/NDS/Tony Soprano Pro Skater - Glorified Crew.nds    953,732 B  md5 b6eebbf5
+  roms/NDS/Somari Maker.nds                                547,204 B  md5 cb136b37
+  roms/NDS/Moonlight Holler.nds                            387,460 B  md5 4bb7cb1e
+
+  Battle for Rhodesia is the upgraded build (RBC RADIO footer, pamphlet briefing
+  card, K-car air support bar). The old file had NO AIR SUPPORT on the bar and
+  no RBC RADIO text.
+
+
 WHAT CHANGED IN THIS SET
 ------------------------
 

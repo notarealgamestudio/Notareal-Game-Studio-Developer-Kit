@@ -1,3 +1,11 @@
+## 2026-12-31 - Freebuff - WP-7.223: refresh the stale ROMs in the downloads/ROMs_2026-12-12 pack folder
+
+Owner: "the point is is that the file you gave me recently last night when I asked you for the most updated versions of the ROMs" (the TikTok clip was a joke; it shows the old Battle for Rhodesia build).
+
+- **Cause:** the WP-7.217..WP-7.222 commit (`6eedb6b5`) rebuilt `ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds` and `Battle-for-Rhodesia-C-Squadron.zip`, but did not copy the ROM into `downloads/ROMs_2026-12-12/roms/NDS/Battle for Rhodesia - C Squadron.nds`. That folder copy was the WP-7.212 build from 30 December 01:01 (1,575,536 B, md5 `7e2bc0a32a1595707471ca9afbcd9ae5`): it has "NO AIR SUPPORT" and no RBC RADIO text, which matches the clip.
+- **Fix:** copied the current ROM (1,615,472 B, md5 `cc4b69f3a4dd24f75cd09cd70d03dd09`) over the pack copy. Four other stale files in the same folder were also refreshed from their current artifacts (byte for byte the 26 December 26b pack files): ICW `327bd984`, Tony Soprano `b6eebbf5`, Somari Maker `cb136b37`, Moonlight Holler `4bb7cb1e`. `downloads/README.md` and `downloads/ROMs_2026-12-12/README.txt` note the 31 December refresh.
+- **Checks:** md5 of all 10 NDS files in the folder compared with the artifacts; pack copy of Battle for Rhodesia has 0 hits for "NO AIR SUPPORT" and 1 for "RBC RADIO BULLETIN"; tests test_tasks, test_docs, test_readme, test_knowledge, test_build_stamp pass. No ROM was rebuilt or played in this session. Editor bundle and launcher were not rebuilt (no kit source changed).
+
 ## 2026-12-30 - Freebuff - WP-7.217..WP-7.222: authenticity and combat-feel upgrades (A1-A8, B1-B10)
 
 Owner: "Implement all the upgrades. We need a fully finished game with a ROM file at the end, a link to the ROM file."

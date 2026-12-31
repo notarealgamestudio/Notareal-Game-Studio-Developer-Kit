@@ -1,3 +1,15 @@
+# ROMs folder refreshed 31 December 2026 (`downloads/ROMs_2026-12-12/roms/NDS`)
+
+Five stale files in the `downloads/ROMs_2026-12-12/roms/NDS` folder were replaced with their current builds on 31 December 2026:
+
+- `Battle for Rhodesia - C Squadron.nds` - 1,615,472 B, md5 `cc4b69f3a4dd24f75cd09cd70d03dd09` (WP-7.217..WP-7.222 upgrades: RBC RADIO footer, pamphlet briefing card, K-car air support bar, new radio script). The folder held the older 30 December 01:01 build (1,575,536 B, md5 `7e2bc0a3`), which has `NO AIR SUPPORT` on the bar and no RBC RADIO text. Same file as `ds/artifacts/battle_for_rhodesia/battle_for_rhodesia.nds` and `Battle-for-Rhodesia-C-Squadron.zip`.
+- `ICW Indie Promotion.nds` - 2,269,572 B, md5 `327bd9840c4b99474b2b2a5802cbee02` (was the 13 December 2,011,524 B build `05acfd94`; same file as the 26 December pack).
+- `Tony Soprano Pro Skater - Glorified Crew.nds` - 953,732 B, md5 `b6eebbf5c9099393fa3216137973d1f7` (was 586,116 B `5556c598`; same file as the 26 December pack).
+- `Somari Maker.nds` - 547,204 B, md5 `cb136b3718be278624d568d6a5091420` (was 526,724 B `e1c94d06`; same file as the 26 December pack).
+- `Moonlight Holler.nds` - 387,460 B, md5 `4bb7cb1e1dd9d8d189ba705b3180890b` (was 382,340 B `3e556459`; same file as the 26 December pack).
+
+The other five NDS files in the folder already matched their current builds. The full pack zips were not repacked in this change.
+
 # ROM pack (26 December 2026, b): `Notareal_ROMs_all_updated_2026-12-26b.zip`
 
 9,498,813 B, md5 `c10926c46ebf725e6664f73bdc1d0bd6`, same `roms/<console>` layout (32 ROM files), fresh `README.txt`. `unzip -tq` OK. Refreshed on 26 December 2026 with the updated Convenience Store DS ROM (the first 26b upload, 9,962,066 B md5 `bd5b30ced490c1c3c03036058549b1cd`, still had the old 23 November Convenience Store DS build).

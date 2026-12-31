@@ -5599,6 +5599,23 @@
       "done_when": "An all-games pack holds the complete Mr. Domino 2 disc (or a rebuild whose music works without CD-DA); every file checked; docs and tests pass.",
       "suggest": "freebuff",
       "depends": []
+    },
+    {
+      "id": "WP-7.227",
+      "area": "Battle for Rhodesia: frame geometry over the DS polygon/vertex limit (overlay loss and garbled parts in DraStic)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "In the owner's DraStic clip the top-screen overlay layer (cards, crosshair, gun) disappears while walking and the gun and body parts stretch and spin when firing; DeSmuME on this machine draws clean.",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "An instrumented engine build counted 21,000-24,600 vertices and 5,800-7,000 polygons per frame in mission 1 against the DS hardware limit of 2048 polygons / 6144 vertices per frame; the overlay pass is sent last and an overrun emulator drops or corrupts it. main.c now counts every frame's vertices (inline macros plus cached display list counts), caps each scenery batch and keeps a reserve (210 P / 760 V) for the overlay pass (FR_PLIM 2010, FR_VLIM 6020). Scenery trimmed: prop models 26 m, cut-out foliage 70 m with two acacia planes, prop shadows 12 m, aprons 10 m, scatter chunks 8x8 of 16 m nearest first to 22 m, horizon ring 20 segments, 4-blade tufts, model tubes/bands/discs capped at 6 sides; soldiers lit to 7 m, lighter near/mid LODs, fallen bodies to 26 m, 6-sided shadow blobs. Measured worst frame 5,752 V / 1,542 P (was 24,588 / 6,989). ROM 1,616,260 B md5 2717e4b96c30e239e3f44e8f6323e161, block 965,760 B, NRVerify ok; headless DeSmuME screens 133-135; tests pass. NOT VERIFIED: DraStic on the RG DS Plus, look of the shorter scenery range by eye, other missions' prop density, sound.",
+      "done_when": "Worst-case frame stays under 2048 polygons and 6144 vertices with the overlay pass always drawn; emulator screens clean; tests pass; docs updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.222"
+      ]
     }
   ]
 }

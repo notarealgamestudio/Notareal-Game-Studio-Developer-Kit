@@ -14,6 +14,44 @@
 #include "inv.h"
 #include "foliage_art.h"
 #include "rhodesia_audio.h"
+// ---- Per-frame GPU geometry budget. The DS geometry engine stores at most 2048 polygons and 6144 vertices
+// per frame; anything sent after that is dropped, and emulators with fixed frame buffers overrun and corrupt
+// the late geometry (the top-screen cards, crosshair, gun and hit ticks are sent last). Every vertex sent in a
+// frame is counted here (inline calls by macro, display lists by their pre-counted contents) and the optional
+// scenery batches stop before the budget runs out, keeping a reserve free for the overlay pass.
+static u32 fr_v, fr_p, fr_cap_p, fr_cap_v; static int fr_mode, fr_cnt, fr_on;
+#define FR_PLIM 2010u   // hard polygon cap per frame (hardware 2048)
+#define FR_VLIM 6020u   // hard vertex cap per frame (hardware 6144)
+#define FR_RES_P 210u   // polygons kept free for the overlay pass (cards, crosshair, gun)
+#define FR_RES_V 760u   // vertices kept free for the overlay pass
+typedef struct { const u32 *dl; u16 p, v; } FrDl;
+static FrDl fr_dlc[256]; static int fr_ndlc;
+static void fr_vert(void) { if (!fr_on) return; fr_v++; fr_cnt++; int n = fr_mode == GL_TRIANGLES ? 3 : 4; if (fr_cnt == n) { fr_cnt = 0; fr_p++; } }
+static void fr_begin(void) { fr_v = fr_p = 0; fr_mode = 0; fr_cnt = 0; fr_on = 1; fr_cap_p = FR_PLIM - FR_RES_P; fr_cap_v = FR_VLIM - FR_RES_V; }
+static void fr_end(void) { fr_on = 0; }
+static void fr_cap(u32 p, u32 v) { fr_cap_p = p; fr_cap_v = v; }
+static int fr_room(u32 p, u32 v) { return !fr_on || (fr_p + p <= fr_cap_p && fr_v + v <= fr_cap_v); }
+static void fr_count_dl(const u32 *l, u16 *pp, u16 *pv)
+{
+    u32 len = l[0], i = 1, mode = 0, vc = 0, v = 0, pp2 = 0;
+    while (i <= len) { u32 c = l[i] & 0xFF;
+        if (c == 0x23) { v++; vc++; if ((mode == GL_TRIANGLES && vc == 3) || (mode == GL_QUADS && vc == 4)) { pp2++; vc = 0; } i += 3; }
+        else if (c == 0x40) { mode = l[i + 1] & 0xFF; vc = 0; i += 2; }
+        else if (c == 0x41) { i += 1; } else { i += 2; } }
+    *pv = v > 65000 ? 65000 : (u16)v; *pp = pp2 > 65000 ? 65000 : (u16)pp2;
+}
+static int fr_call(const u32 *l)
+{
+    if (!l || !fr_on) return 1;
+    FrDl *u = 0;
+    for (int i = 0; i < fr_ndlc; i++) if (fr_dlc[i].dl == l) { u = &fr_dlc[i]; break; }
+    if (!u) { if (fr_ndlc >= 256) return 1; u = &fr_dlc[fr_ndlc++]; u->dl = l; fr_count_dl(l, &u->p, &u->v); }
+    if (fr_p + u->p > fr_cap_p || fr_v + u->v > fr_cap_v) return 0;
+    fr_p += u->p; fr_v += u->v; return 1;
+}
+#define glBegin(m) (fr_mode = (m), fr_cnt = 0, glBegin(m))
+#define glVertex3v16(x, y, z) (fr_vert(), glVertex3v16((x), (y), (z)))
+#define glCallList(l) (fr_call(l) ? (glCallList(l), 0) : 0)
 // Capability stamp: the kit's tools and the bag test read this out of the ROM. A ROM without NRCAPS1
 // predates the inventory, which is how a stale build is told apart from a broken one. Bump the bits
 // when a feature lands. 0x01 bag, 0x02 save file, 0x04 stylus select, 0x08 save record v2.
@@ -2353,7 +2391,7 @@ typedef struct { float y, rx, rz, oz; } Ring;
 static int sm_lod;
 static void sm_lathe_at(const Ring *r, int n, u16 col, float cx, float cz)
 {
-    int SEG = sm_lod == 0 ? 8 : sm_lod == 1 ? 6 : 3;
+    int SEG = sm_lod == 0 ? 6 : sm_lod == 1 ? 4 : 3;
     mat_col(col);
     RBegin(GL_QUADS);
     for (int i = 0; i < n - 1; i++)
@@ -2373,14 +2411,14 @@ static void sm_lbox(float x0, float y0, float z0, float x1, float y1, float z1, 
     mat_col(col); RBegin(GL_QUADS);
     RNM(0, 0.99f, 0); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC));
     RNM(0, 0, 0.99f); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC));
-    RNM(0, 0, -0.99f); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
+    if (sm_lod == 0) RNM(0, 0, -0.99f); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
     RNM(-0.99f, 0, 0); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x0 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x0 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
     RNM(0.99f, 0, 0); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z0 * SC)); RV(floattov16(x1 * SC), floattov16(y0 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z1 * SC)); RV(floattov16(x1 * SC), floattov16(y1 * SC), floattov16(z0 * SC));
     REnd();
 }
 static void sm_head(float y0, int tex)
 {
-    const int SEG = sm_lod == 0 ? 9 : sm_lod == 1 ? 6 : 4, RING = sm_lod == 0 ? 5 : sm_lod == 1 ? 3 : 2;
+    const int SEG = sm_lod == 0 ? 6 : sm_lod == 1 ? 4 : 4, RING = sm_lod == 0 ? 3 : sm_lod == 1 ? 2 : 2;
     const float H = 0.252f, RX = 0.090f, RZ = 0.098f;   // slimmer, slightly shorter skull so the face plate sits on it cleanly
     RB(tex);
     mat_col(RGB15(31, 31, 31));
@@ -2456,7 +2494,7 @@ static void build_soldier_dl(void)
                 sm_lbox(-0.040f, 1.045f, -0.12f, 0.040f, 1.150f, 0.28f, p->wood);
                 sm_lbox(-0.026f, 1.160f, 0.28f, 0.026f, 1.205f, 0.58f, p->wood);
                 sm_lbox(-0.022f, 1.100f, 0.20f, 0.022f, 1.165f, 0.90f, p->steel);
-                sm_lbox(-0.020f, 1.120f, 0.90f, 0.020f, 1.160f, 0.99f, p->steel);
+                if (sm_lod == 0) sm_lbox(-0.020f, 1.120f, 0.90f, 0.020f, 1.160f, 0.99f, p->steel);
                 sm_lbox(-0.024f, 0.930f, 0.34f, 0.024f, 1.060f, 0.44f, p->steel);
                 sm_lbox(-0.022f, 0.890f, 0.38f, 0.022f, 0.940f, 0.49f, p->steel);
             } else if (ty == 1) {   // drum-fed gun: heavier barrel, big drum magazine, wood butt
@@ -2465,29 +2503,28 @@ static void build_soldier_dl(void)
                 sm_lbox(-0.018f, 1.125f, 0.94f, 0.018f, 1.165f, 1.04f, p->steel);
                 sm_lbox(-0.070f, 0.900f, 0.36f, 0.070f, 1.060f, 0.52f, p->steel);
                 sm_lbox(-0.080f, 0.915f, 0.40f, 0.080f, 1.045f, 0.48f, p->web);
-                sm_lbox(-0.014f, 1.170f, 0.50f, 0.014f, 1.195f, 0.70f, p->steel);
+                if (sm_lod == 0) sm_lbox(-0.014f, 1.170f, 0.50f, 0.014f, 1.195f, 0.70f, p->steel);
             } else if (ty == 2) {   // marksman's long scoped rifle: slim barrel, wood stock, scope on top
                 sm_lbox(-0.038f, 1.045f, -0.14f, 0.038f, 1.150f, 0.36f, p->wood);
                 sm_lbox(-0.022f, 1.115f, 0.36f, 0.022f, 1.160f, 1.14f, p->steel);
                 sm_lbox(-0.016f, 1.130f, 1.14f, 0.016f, 1.160f, 1.20f, p->steel);
-                sm_lbox(-0.030f, 1.190f, 0.30f, 0.030f, 1.245f, 0.68f, p->steel);
-                sm_lbox(-0.040f, 1.200f, 0.28f, 0.040f, 1.235f, 0.34f, p->web);
-                sm_lbox(-0.040f, 1.200f, 0.64f, 0.040f, 1.235f, 0.70f, p->web);
+                if (sm_lod == 0) sm_lbox(-0.030f, 1.190f, 0.30f, 0.030f, 1.245f, 0.68f, p->steel);
+                if (sm_lod == 0) sm_lbox(-0.040f, 1.200f, 0.28f, 0.040f, 1.235f, 0.34f, p->web);
+                if (sm_lod == 0) sm_lbox(-0.040f, 1.200f, 0.64f, 0.040f, 1.235f, 0.70f, p->web);
             } else if (ty == 3) {   // SMG: stubby barrel, straight magazine, wire stock
                 sm_lbox(-0.038f, 1.050f, -0.08f, 0.038f, 1.150f, 0.22f, p->steel);
                 sm_lbox(-0.026f, 1.115f, 0.22f, 0.026f, 1.170f, 0.54f, p->steel);
                 sm_lbox(-0.016f, 1.130f, 0.54f, 0.016f, 1.165f, 0.60f, p->steel);
                 sm_lbox(-0.022f, 0.960f, 0.30f, 0.022f, 1.080f, 0.39f, p->steel);
-                sm_lbox(-0.010f, 1.080f, 0.12f, 0.010f, 1.140f, 0.30f, p->web);
+                if (sm_lod == 0) sm_lbox(-0.010f, 1.080f, 0.12f, 0.010f, 1.140f, 0.30f, p->web);
             } else {                // R1 / SLR: wood fore-end and butt, long barrel, flash hider
                 sm_lbox(-0.040f, 1.045f, -0.14f, 0.040f, 1.155f, 0.32f, p->wood);
                 sm_lbox(-0.032f, 1.110f, 0.32f, 0.032f, 1.175f, 0.62f, p->wood);
                 sm_lbox(-0.020f, 1.120f, 0.62f, 0.020f, 1.165f, 1.12f, p->steel);
-                sm_lbox(-0.024f, 1.115f, 1.12f, 0.024f, 1.175f, 1.20f, p->steel);
-                sm_lbox(-0.012f, 1.170f, 0.50f, 0.012f, 1.195f, 0.60f, p->web);
+                if (sm_lod == 0) sm_lbox(-0.024f, 1.115f, 1.12f, 0.024f, 1.175f, 1.20f, p->steel);
+                if (sm_lod == 0) sm_lbox(-0.012f, 1.170f, 0.50f, 0.012f, 1.195f, 0.60f, p->web);
             }
-            sm_lbox(0.015f, 1.035f, 0.18f, 0.085f, 1.140f, 0.28f, p->skin);
-            sm_lbox(-0.085f, 1.045f, 0.42f, -0.010f, 1.130f, 0.54f, p->skin);
+            if (sm_lod == 0) { sm_lbox(0.015f, 1.035f, 0.18f, 0.085f, 1.140f, 0.28f, p->skin); sm_lbox(-0.085f, 1.045f, 0.42f, -0.010f, 1.130f, 0.54f, p->skin); }
             sdl[ty][sm_lod][SMP_ARM] = rec_end();
         }
         rec_begin();
@@ -2513,6 +2550,7 @@ static void rn3(float x, float y, float z) { RNM(x, y, z); }
 static void mdl_mat(u16 c) { mat_col(shade(c | BIT(15), 18)); }
 static void mdl_band(float cx, float cz, float y0, float r0, float y1, float r1, int seg, u16 col, int tid, int urep, int v0, int v1, float amp, int seed)
 {
+    if (seg > 6) seg = 6;
     float dr = r1 - r0, dy = y1 - y0, nl = sqrtf(dy * dy + dr * dr); if (nl < 1e-4f) nl = 1.0f;
     float nr = dy / nl, ny = -dr / nl;
     if (tid >= 0 && tid < 8 && rTexT[tid]) RB(rTexT[tid]); else RB(0);
@@ -2531,6 +2569,7 @@ static void mdl_band(float cx, float cz, float y0, float r0, float y1, float r1,
 }
 static void mdl_disc(float cx, float y, float cz, float r, int seg, u16 col, int tid)
 {
+    if (seg > 6) seg = 6;
     if (tid >= 0 && tid < 8 && rTexT[tid]) RB(rTexT[tid]); else RB(0);
     mdl_mat(col); RBegin(GL_TRIANGLES);
     for (int s = 0; s < seg; s++) { float a0 = s * 6.2831853f / seg, a1 = (s + 1) * 6.2831853f / seg;
@@ -2541,6 +2580,7 @@ static void mdl_disc(float cx, float y, float cz, float r, int seg, u16 col, int
 }
 static void mdl_tube(float x0, float y0, float z0, float x1, float y1, float z1, float r0, float r1, int seg, u16 col)
 {
+    if (seg > 6) seg = 6;
     float ux = x1 - x0, uy = y1 - y0, uz = z1 - z0, l = sqrtf(ux * ux + uy * uy + uz * uz); if (l < 1e-4f) return; ux /= l; uy /= l; uz /= l;
     float sx = 0, sy = 1, sz = 0; if (fabsf(uy) > 0.9f) { sx = 1; sy = 0; }
     float px = uy * sz - uz * sy, py = uz * sx - ux * sz, pz = ux * sy - uy * sx, pl = sqrtf(px * px + py * py + pz * pz); if (pl < 1e-5f) return; px /= pl; py /= pl; pz /= pl;
@@ -2928,9 +2968,9 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
     for (int i = 0; i < nen; i++) {                       // fallen soldiers: the real lit soldier model lying on the ground
         const En *n = &en[i]; if (n->alive || !n->dt) continue;
         float dx = n->x - px, dz = n->z - pz, d2 = dx * dx + dz * dz;
-        if (d2 > 44.0f * 44.0f) continue; if (d2 > 4.0f && dx * ffx + dz * ffz < -1.2f) continue;
+        if (d2 > 26.0f * 26.0f) continue; if (d2 > 4.0f && dx * ffx + dz * ffz < -1.2f) continue;
         int ty = n->type < 4 ? n->type : 2; float sc = ET[n->type].scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
-        int lod = d2 < 6.0f * 6.0f ? 0 : 1;
+        int lod = d2 < 3.0f * 3.0f ? 0 : d2 < 7.0f * 7.0f ? 1 : 2;
         float fall = n->dt / 16.0f; if (fall > 1.0f) fall = 1.0f;   // drops backward onto the ground over 16 frames
         glPushMatrix(); glTranslatef(n->x * SC, (n->y + 0.24f * fall) * SC, n->z * SC); glRotateY(180.0f - n->yaw * 57.29578f); glRotateX(-90.0f * fall); glScalef(sc, sc, sc);
         glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glRotateX(14.0f * fall); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[ty][lod][SMP_LEG]); glPopMatrix(1);
@@ -2946,8 +2986,8 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
         if (d2 > 44.0f * 44.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
             const Et *t = &ET[n->type]; int ty = n->type < 4 ? n->type : 2;
             float sc = t->scale / 100.0f; if (sc < 0.6f) sc = 0.6f;
-            if (d2 >= 13.0f * 13.0f) continue;              // far fighters use the pre-rendered sprite billboards below
-            int lod = d2 < 3.5f * 3.5f ? 0 : 1;
+            if (d2 >= 7.0f * 7.0f) continue;               // far fighters use the pre-rendered sprite billboards below
+            int lod = d2 < 2.0f * 2.0f ? 0 : 1;
         float armA = 6.0f + 15.0f * n->aim + fast_sinf(n->anim) * 5.0f * (1.0f - n->aim) + (n->burst > 0 ? 4.0f : 0.0f);   // degrees about the shoulders: rifle low at the hip, up to the shoulder on a target
         float yawd = n->yaw * 57.29578f, sw = fast_sinf(n->anim) * 24.0f;
         glPushMatrix();
@@ -2966,7 +3006,7 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
         for (int k = 0; k < 2; k++) { float x = fgx[k], z = fgz[k], dx = x - px, dz = z - pz, d2 = dx * dx + dz * dz;
             if (d2 > 44.0f * 44.0f) continue; if (d2 > 2.25f && dx * ffx + dz * ffz < -1.2f) continue;
             float y = floor_at(x, z, py + 2.0f, 0.4f); if (y < py - 3.0f || y > py + 3.0f) y = py;
-            int lod = d2 < 3.5f * 3.5f ? 0 : d2 < 13.0f * 13.0f ? 1 : 2;
+            int lod = d2 < 2.0f * 2.0f ? 0 : d2 < 7.0f * 7.0f ? 1 : 2;
             static const float sw2[8] = { -3.0f, 0.0f, 3.0f, 5.0f, 3.0f, 0.0f, -3.0f, -5.0f };
             float sa = 9.0f + fast_sinf(frames * 0.05f + k * 1.7f) * 4.0f, ssw = sw2[(int)((frames >> 3) & 7)];   // sentry: slow rifle sway and weight shift
             glPushMatrix(); glTranslatef(x * SC, y * SC, z * SC); glRotateY(180.0f - fgy[k] * 57.29578f);
@@ -2980,7 +3020,7 @@ static void draw_soldiers_lit(float ffx, float ffz, float crx, float crz)
     if (mode == M_RHOD && state == ST_PLAY) {                   // C Squadron SAS squadmates following the player (palette 4 lathe model)
         for (int k = 0; k < rhod_nsq; k++) { const RhSq *q = &rsq[k];
             float dx = q->x - px, dz = q->z - pz, d2 = dx * dx + dz * dz; if (d2 > 44.0f * 44.0f) continue;
-            int lod = d2 < 3.5f * 3.5f ? 0 : d2 < 14.0f * 14.0f ? 1 : 2;
+            int lod = d2 < 2.0f * 2.0f ? 0 : d2 < 7.0f * 7.0f ? 1 : 2;
             float sw = fast_sinf(q->anim * 2.4f + k * 1.3f) * 20.0f, sa = 11.0f + q->aim * 58.0f;
             glPushMatrix(); glTranslatef(q->x * SC, q->y * SC, q->z * SC); glRotateY(180.0f - q->yaw * 57.29578f);
             glPushMatrix(); glTranslatef(-0.112f * SC, 0.88f * SC, 0.0f); glRotateX(sw); glTranslatef(0.0f, -0.88f * SC, 0.0f); glCallList(sdl[4][lod][SMP_LEG]); glPopMatrix(1);
@@ -3469,10 +3509,11 @@ static u16 rc_sky(u16 wc, u16 cc)                           // terrain colour: w
     return RGB15(cr > 31 ? 31 : cr, cg > 31 ? 31 : cg, cb > 31 ? 31 : cb) | BIT(15); }
 static void blob_shadow(float x, float y, float z, float r, u16 c)     // flat dark ground ellipse under a figure (integer ring, prebuilt offsets)
 {
-    static const short bc[9] = { 4096, 2896, 0, -2896, -4096, -2896, 0, 2896, 4096 }, bs[9] = { 0, 2896, 4096, 2896, 0, -2896, -4096, -2896, 0 };
+    if (!fr_room(6, 18)) return;
+    static const short bc[7] = { 4096, 2048, -2048, -4096, -2048, 2048, 4096 }, bs[7] = { 0, 3547, 3547, 0, -3547, -3547, 0 };
     int fx0 = floattov16(x * SC), fy = floattov16(y * SC), fz0 = floattov16(z * SC), fr = floattov16(r * SC);
     glColor(c);
-    for (int i = 0; i < 8; i++) { glVertex3v16((v16)fx0, (v16)fy, (v16)fz0);
+    for (int i = 0; i < 6; i++) { glVertex3v16((v16)fx0, (v16)fy, (v16)fz0);
         glVertex3v16((v16)(fx0 + ((bc[i] * fr) >> 12)), (v16)fy, (v16)(fz0 + ((bs[i] * fr) >> 12)));
         glVertex3v16((v16)(fx0 + ((bc[i + 1] * fr) >> 12)), (v16)fy, (v16)(fz0 + ((bs[i + 1] * fr) >> 12))); }
 }
@@ -3540,10 +3581,10 @@ static void rhod_scatter_init(void)    // grass tufts, low shrubs and stones, pl
 // cells (8x8 cells of 16 m), ridge hills and rocks live in display lists, so a frame only calls the lists near
 // the player and the GPU does every transform and texture lookup.
 #define BCS 8
-static const u32 *dl_far, *dl_terr, *dl_ridge, *dl_mtn, *dl_rocks, *dl_rchunk[16], *dl_gchunk[16], *dl_cell[BCS * BCS];
+static const u32 *dl_far, *dl_terr, *dl_ridge, *dl_mtn, *dl_rocks, *dl_rchunk[64], *dl_gchunk[16], *dl_cell[BCS * BCS];
 static void rec_tuft(float x, float z, float s, int i)    // dry grass tuft: five blades fanning out, crossed directions, sunlit tips
 {
-    for (int k = 0; k < 5; k++) { float a = k * 0.628319f + (i & 7) * 0.13f, ca = cosf(a), sa = sinf(a), w = 0.085f * s, h = (0.28f + 0.07f * ((i + k) & 3)) * s, lx = sa * 0.13f * s * (k & 1 ? 1.0f : 0.5f), lz = ca * 0.13f * s * (k & 1 ? 1.0f : 0.5f);
+    for (int k = 0; k < 4; k++) { float a = k * 0.785398f + (i & 7) * 0.13f, ca = cosf(a), sa = sinf(a), w = 0.085f * s, h = (0.28f + 0.07f * ((i + k) & 3)) * s, lx = sa * 0.13f * s * (k & 1 ? 1.0f : 0.5f), lz = ca * 0.13f * s * (k & 1 ? 1.0f : 0.5f);
         RC((k & 1) ? rc_sky(RGB15(25, 23, 12), RGB15(23, 25, 14)) : rc_sky(RGB15(15, 19, 10), RGB15(11, 19, 11)));
         RV(floattov16((x - ca * w) * SC), 2, floattov16((z - sa * w) * SC));
         RV(floattov16((x + ca * w) * SC), 2, floattov16((z + sa * w) * SC));
@@ -3584,19 +3625,19 @@ static void rec_shrub_top(float x, float z, float s, int i)    // the domed top 
         RV(floattov16((x + s1 * 0.40f * s) * SC), floattov16(0.34f * s * SC), floattov16((z + c1 * 0.40f * s) * SC));
         RV(floattov16((x + 0.04f * s) * SC), floattov16(0.80f * s * SC), floattov16((z - 0.03f * s) * SC)); }
 }
-static float dl_rx[16], dl_rz[16];
+static float dl_rx[64], dl_rz[64];
 static float dl_gx[16], dl_gz[16], dl_cx0[BCS * BCS], dl_cx1[BCS * BCS], dl_cz0[BCS * BCS], dl_cz1[BCS * BCS];
 static int dl_built;
 static void rhod_world_lists(void)
 {
     if (dl_cur == rhod_cur && dl_built) return;
-    dl_cur = rhod_cur; rec_pool(rhod_pool, RHOD_POOL_W); rhod_pool_used = 0;
+    dl_cur = rhod_cur; rec_pool(rhod_pool, RHOD_POOL_W); rhod_pool_used = 0; fr_ndlc = 0;
     int gt = 3, et = 4; if (rTexN < 5) { gt = ((H->ground >> 5) & 31) > (H->ground & 31) ? 4 : 3; if (gt >= rTexN) gt = 0; } if (et >= rTexN) et = gt;      // pass 0 = worn earth, pass 1 = grass
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
     { v16 g = floattov16(7.4f), gy = floattov16(-0.004f); RC(rc_sky(g_pal_w[2], g_pal_c[2])); RV(-g, gy, -g); RV(-g, gy, g); RV(g, gy, g); RV(g, gy, -g); }
     REnd(); dl_far = rec_end();
     rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RB(rTexN > 0 ? rTexT[et] : 0); RBegin(GL_QUADS);
-    { static const float TR[6] = { 56.0f, 65.0f, 75.0f, 86.0f, 97.0f, 110.0f }; const int NSEG = 48;      // rolling foothills from the cliffs out to the far plain
+    { static const float TR[6] = { 56.0f, 65.0f, 75.0f, 86.0f, 97.0f, 110.0f }; const int NSEG = 20;      // rolling foothills from the cliffs out to the far plain
       for (int bnd = 0; bnd < 5; bnd++) {
           RC(rTexN > 0 ? rc_sky(g_pal_w[bnd & 1], g_pal_c[bnd & 1]) : (bnd & 1 ? rc_sky(RGB15(20, 22, 15), RGB15(15, 21, 14)) : rc_sky(RGB15(22, 24, 17), RGB15(18, 23, 17))));
           for (int k = 0; k < NSEG; k++) { float a0 = k * 6.2831853f / NSEG, a1 = (k + 1) * 6.2831853f / NSEG;
@@ -3672,16 +3713,16 @@ static void rhod_world_lists(void)
         RV(mv[9], mv[10], mv[11]); RV(mv[6], mv[7], mv[8]); RV(mv[3], mv[4], mv[5]); RV(mv[0], mv[1], mv[2]);
     }
     REnd(); dl_mtn = rec_end();
-    for (int c = 0; c < 16; c++) { int ci = c & 3, cj = c >> 2; float rx0 = -64.0f + ci * 32.0f, rz0 = -64.0f + cj * 32.0f;
+    for (int c = 0; c < 64; c++) { int ci = c & 7, cj = c >> 3; float rx0 = -64.0f + ci * 16.0f, rz0 = -64.0f + cj * 16.0f;
         rec_begin(); RFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(0)); RBegin(GL_QUADS);
-        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue; float s = sc_s[i];
+        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 16.0f || z < rz0 || z >= rz0 + 16.0f) continue; float s = sc_s[i];
             if (sc_t[i] == 2) { qbox(x, 0.03f, z, 0.34f * s, 0.30f * s, 0.27f * s, 0.4f + i * 0.2f, rc_sky(RGB15(15, 14, 13), RGB15(15, 16, 17)));
                 qbox(x + 0.10f * s, 0.30f * s, z - 0.05f * s, 0.21f * s, 0.22f * s, 0.17f * s, 0.9f + i * 0.2f, rc_sky(RGB15(19, 18, 16), RGB15(19, 20, 21))); }
             else if (sc_t[i] == 1) rec_shrub(x, z, s, i); }
         REnd(); RBegin(GL_TRIANGLES);
-        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 32.0f || z < rz0 || z >= rz0 + 32.0f) continue;
+        for (int i = 0; i < sc_n; i++) { float x = sc_x[i], z = sc_z[i]; if (x < rx0 || x >= rx0 + 16.0f || z < rz0 || z >= rz0 + 16.0f) continue;
             if (sc_t[i] == 0) rec_tuft(x, z, sc_s[i], i); else if (sc_t[i] == 3) rec_clump(x, z, sc_s[i], i); else if (sc_t[i] == 1) rec_shrub_top(x, z, sc_s[i], i); }
-        REnd(); dl_rchunk[c] = rec_end(); dl_rx[c] = rx0 + 16.0f; dl_rz[c] = rz0 + 16.0f; }
+        REnd(); dl_rchunk[c] = rec_end(); dl_rx[c] = rx0 + 8.0f; dl_rz[c] = rz0 + 8.0f; }
     dl_rocks = 0;
     glBindTexture(0, 0); dl_built = 1;
 }
@@ -3866,6 +3907,7 @@ static void rhod_fade_draw(void)    // black screen fade: deploy fade-out and th
 }
 static void render(void)
 {
+    fr_begin();
     u16 skyc = sky_now(); glClearColor(0, 0, 0, 31); if (mode == M_RHOD) { for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) rhod_hitk[e]--; if (rhod_cur >= 0) { rhod_track_init(); rhod_scatter_init(); } } glClearColor(skyc & 31, (skyc >> 5) & 31, (skyc >> 10) & 31, 31); glClearPolyID(63); glClearDepth(0x7FFF);
     if (mode == M_RHOD) { glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(48.0f - rhod_ads * 8.0f, 256.0f / 192.0f, 0.05f, 22.0f);
         { int fr = (skyc & 31) + 3, fg2 = ((skyc >> 5) & 31) + 2, fb = ((skyc >> 10) & 31) + 4; if (fr > 31) fr = 31; if (fg2 > 31) fg2 = 31; if (fb > 31) fb = 31;
@@ -3894,7 +3936,7 @@ static void render(void)
             glTexCoord2t16(inttot16(u1), inttot16(v1)); glVertex3v16(floattov16(x1), floattov16(y0), floattov16(-0.1f));
             glTexCoord2t16(inttot16(u0), inttot16(v1)); glVertex3v16(floattov16(x0), floattov16(y0), floattov16(-0.1f));
         }
-        glEnd(); glBindTexture(0, 0); glFlush(0); return;
+        glEnd(); glBindTexture(0, 0); fr_end(); glFlush(0); return;
     }
     if (mode == M_RHOD && state != ST_PLAY && state != ST_INTRO && state != ST_TITLE) {   // loading, archive and debrief art screens: the picture drifts slowly inside a 224 x 168 window
         rhod_art_tex(rhod_art_idx);
@@ -3906,7 +3948,7 @@ static void render(void)
         glTexCoord2t16(inttot16(pu + 224), inttot16(pv)); glVertex3v16(floattov16(0.0594f), floattov16(0.0445f), floattov16(-0.1f));
         glTexCoord2t16(inttot16(pu + 224), inttot16(pv + 168)); glVertex3v16(floattov16(0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
         glTexCoord2t16(inttot16(pu), inttot16(pv + 168)); glVertex3v16(floattov16(-0.0594f), floattov16(-0.0445f), floattov16(-0.1f));
-        glEnd(); glBindTexture(0, 0); rhod_fade_draw(); glFlush(0); return;
+        glEnd(); glBindTexture(0, 0); rhod_fade_draw(); fr_end(); glFlush(0); return;
     }
     int hide = (mode == M_RHOD && state != ST_PLAY) || (mode == M_RHOD && rhod_cut_t > 0);
     float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit); float ex = px, ey = py + EYE + (mode == M_RHOD ? veh_eye - rhod_crouch_amt * 0.5f : 0.0f), ez = pz;
@@ -3993,7 +4035,7 @@ static void render(void)
     lights_on();
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
     if (mode == M_RHOD) {                                       // static world: GPU display lists (ICW / Tony Soprano method), only near chunks and cells
-        float ccx = px, ccz = pz, cr_h = 56.0f, cr_c = 32.0f;
+        float ccx = px, ccz = pz, cr_h = 48.0f, cr_c = 28.0f;
         if (state == ST_INTRO) {                                 // intro cameras sit away from the player: cull around the lens and keep the camp action in view
             float ie = (float)(rhod_intro_dur - rhod_intro_t); if (ie < 0) ie = 0;
             ccx = ex; ccz = ez; cr_h = 64.0f; cr_c = 42.0f;
@@ -4028,6 +4070,7 @@ static void render(void)
         glEnd();
     }
     if (mode == M_RHOD) {                                        // hill rings, far mountains, real 3D scenery props (acacias, huts, tents, rocks, towers, trucks) and ground scatter
+        fr_cap(960u, 3060u);
         glCallList(dl_ridge); glCallList(dl_mtn);
         { int pn = 0; const u8 *pp = rhod_props(rhod_cur, &pn);
           for (int i = 0; i < pn; i++) {
@@ -4037,11 +4080,13 @@ static void render(void)
               float x = (s16)(pp[i * 8 + 2] | (pp[i * 8 + 3] << 8)) / 8.0f, z = (s16)(pp[i * 8 + 4] | (pp[i * 8 + 5] << 8)) / 8.0f;
               float s = (pp[i * 8 + 6] | (pp[i * 8 + 7] << 8)) / 256.0f; if (s < 0.2f) s = 1.0f;
               float dx = x - px, dz = z - pz, rad = (t == 0 || t == 1 ? 4.6f : t == 8 ? 7.5f : t == 9 ? 6.0f : t == 7 ? 5.5f : t == 11 ? 3.0f : 3.4f) * s;
-              if (dx * dx + dz * dz > 76.0f * 76.0f) continue;
+              float cmax = (t == 0 || t == 6) ? 70.0f : 26.0f;   // cheap foliage cut-outs stay far, lit prop models only near
+              if (dx * dx + dz * dz > cmax * cmax) continue;
               if (dx * dx + dz * dz > rad * rad && dx * fx + dz * fz < -rad) continue;
               if (t == 0 || t == 6) {                 // pre-rendered cut-out foliage: crossed colour-key quads, 3 for acacia, 2 for bush
                   float hw = (t == 0 ? 2.05f : 1.05f) * s, hh = (t == 0 ? 4.9f : 1.45f) * s;
-                  int tex = t == 0 ? tTreeCut : tBushCut, np = t == 0 ? 3 : 2; if (!tex) continue;
+                  int tex = t == 0 ? tTreeCut : tBushCut, np = 2; if (!tex) continue;
+                  if (!fr_room((u32)np * 4u + 4u, (u32)np * 16u + 16u)) continue;
                   glPushMatrix(); glTranslatef(x * SC, 0.0f, z * SC); glScalef(s, s, s);
                   glBindTexture(0, tex); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
                   glColor(t == 0 ? rc_sky(RGB15(26, 25, 19), RGB15(21, 27, 20)) : rc_sky(RGB15(27, 26, 20), RGB15(22, 28, 21)));
@@ -4117,6 +4162,7 @@ static void render(void)
                   glEnable(GL_FOG); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
               }
           } }
+        fr_cap(1070u, 3500u);
         {   // drifting dust motes in the sunlit air around the player and a few birds circling high over the bush
             glBindTexture(0, 0); glDisable(GL_FOG);
             glPolyFmt(POLY_ALPHA(12) | POLY_CULL_NONE | POLY_ID(2));
@@ -4154,7 +4200,8 @@ static void render(void)
         for (int r = 0; r < rail_n; r++) { float dx = rl_x[r] - px, dz = rl_z[r] - pz; if (dx * dx + dz * dz > 95 * 95) continue; rail_draw(r); }
         for (int v = 0; v < veh_n; v++) { if (v == veh_in - 1) continue; float dx = vh_x[v] - px, dz = vh_z[v] - pz; if (dx * dx + dz * dz > 80 * 80) continue; veh_draw(v); }
         glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glColor(RGB15(31, 31, 31) | BIT(15));
-        for (int c = 0; c < 16; c++) { if (!dl_rchunk[c]) continue; float dx = dl_rx[c] - px, dz = dl_rz[c] - pz; if (dx * dx + dz * dz > 48.0f * 48.0f) continue; glCallList(dl_rchunk[c]); }
+        { int best = -1; float bd = 1e9f; for (int c = 0; c < 64; c++) { if (!dl_rchunk[c]) continue; float dx = dl_rx[c] - px, dz = dl_rz[c] - pz, d2 = dx * dx + dz * dz; if (d2 < 24.0f * 24.0f && d2 < bd) { bd = d2; best = c; } }
+          for (int k = -1; k < 64; k++) { int c = k < 0 ? best : k; if (c < 0 || !dl_rchunk[c] || (k >= 0 && c == best)) continue; float dx = dl_rx[c] - px, dz = dl_rz[c] - pz, d2 = dx * dx + dz * dz; if (d2 > 22.0f * 22.0f) continue; if (d2 > 6.0f * 6.0f && dx * fx + dz * fz < -3.0f) continue; glCallList(dl_rchunk[c]); } }
     }
     if (useTex && mode != M_RHOD) {                                                // shared asset library: tiled land type, skyline ring, building facades
         const u16 W15 = RGB15(31, 31, 31) | BIT(15); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -4182,6 +4229,7 @@ static void render(void)
         }
         glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_BACK | POLY_ID(1));
     }
+    fr_cap(1240u, 4350u);
     if (mode == M_RHOD) {                                        // dark blob shadows: enemies and pickups are grounded
         glBindTexture(0, 0); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBegin(GL_TRIANGLES);
         u16 shc = RGB15(3, 2, 1) | BIT(15);
@@ -4191,7 +4239,7 @@ static void render(void)
         for (int r = 0; r < rail_n; r++) if (rl_t[r] >= 2) blob_shadow(rl_x[r], rl_y[r] + 0.05f, rl_z[r], 3.0f, shc);
         { int pn = 0; const u8 *pp = rhod_props(rhod_cur, &pn);         // contact shadows under scenery props
           for (int i = 0; i < pn; i++) { int t = pp[i * 8]; float x = (s16)(pp[i * 8 + 2] | (pp[i * 8 + 3] << 8)) / 8.0f, z = (s16)(pp[i * 8 + 4] | (pp[i * 8 + 5] << 8)) / 8.0f, s = (pp[i * 8 + 6] | (pp[i * 8 + 7] << 8)) / 256.0f; if (s < 0.2f) s = 1.0f;
-              float dx = x - px, dz = z - pz; if (dx * dx + dz * dz > 55.0f * 55.0f) continue;
+              float dx = x - px, dz = z - pz; if (dx * dx + dz * dz > 12.0f * 12.0f) continue;
               float r = t == 0 ? 1.35f : t == 6 ? 0.80f : t == 1 ? 2.75f : t == 2 ? 2.35f : t == 3 ? 1.65f : t == 4 ? 2.05f : t == 5 ? 2.05f : t == 7 ? 0.55f : t == 8 ? 0.95f : t == 9 ? 1.85f : t == 10 ? 0.85f : 1.0f;
               blob_shadow(x, 0.052f, z, r * s, (t == 8 || t == 7) ? RGB15(11, 10, 9) | BIT(15) : shc); } }
         glEnd();
@@ -4201,7 +4249,7 @@ static void render(void)
         int pn = 0; const u8 *pp = rhod_props(rhod_cur, &pn);
         for (int i = 0; i < pn; i++) { int t = pp[i * 8]; if (t < 1 || t > 10 || t == 3 || t == 6 || t == 7) continue;
             float x = (s16)(pp[i * 8 + 2] | (pp[i * 8 + 3] << 8)) / 8.0f, z = (s16)(pp[i * 8 + 4] | (pp[i * 8 + 5] << 8)) / 8.0f, s = (pp[i * 8 + 6] | (pp[i * 8 + 7] << 8)) / 256.0f; if (s < 0.2f) s = 1.0f;
-            float dx = x - px, dz = z - pz; if (dx * dx + dz * dz > 50.0f * 50.0f) continue;
+            float dx = x - px, dz = z - pz; if (dx * dx + dz * dz > 10.0f * 10.0f) continue;
             float r = t == 1 ? 3.35f : t == 2 ? 2.75f : t == 4 ? 2.35f : t == 5 ? 2.45f : t == 9 ? 2.6f : t == 8 ? 1.6f : 1.2f;
             blob_shadow(x, 0.070f, z, r * s, RGB15(15, 12, 7) | BIT(15)); }
         glEnd(); glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1));
@@ -4209,8 +4257,8 @@ static void render(void)
     glBindTexture(0, 0);   // untextured figures, gun and HUD quads (disable would drop the world textures on this driver)
     glBegin(GL_QUADS);
     if (mode != M_RHOD) for (int i = 0; i < nen; i++) { const En *n = &en[i]; if (!n->alive) continue; const Et *t = &ET[n->type]; float dx = n->x - px, dz = n->z - pz; if (dx * dx + dz * dz > 65 * 65) continue; if (dx * fx + dz * fz < -3) continue; u16 col = n->hurt > 0 ? RGB15(31, 28, 20) | BIT(15) : t->col | BIT(15); person(n->x, n->y, n->z, n->yaw, t->scale / 100.0f, col, RGB15(24, 18, 14) | BIT(15), n->anim, n->burst > 0 ? 1.4f : n->st ? 0.9f : 0.0f); }
-    for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float ddx = k->x - px, ddz = k->z - pz; if (ddx * ddx + ddz * ddz > 28.0f * 28.0f || ddx * fx + ddz * fz < -1.5f) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
-    for (int i = 0; i < ne0; i++) if (E0[i].type == 8) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
+    for (int i = 0; i < npk; i++) { const Pk *k = &pk[i]; if (k->taken) continue; float ddx = k->x - px, ddz = k->z - pz; if (ddx * ddx + ddz * ddz > 28.0f * 28.0f || ddx * fx + ddz * fz < -1.5f) continue; if (!fr_room(12, 48)) continue; float a = frames * 0.07f + i; u16 c = k->type == 4 ? RGB15(31, 27, 6) | BIT(15) : k->type == 5 ? RGB15(8, 28, 8) | BIT(15) : k->type == 6 ? RGB15(8, 16, 28) | BIT(15) : RGB15(28, 20, 8) | BIT(15); float bo = sinf(frames * 0.05f + i) * 0.15f; qbox(k->x, k->y + bo, k->z, 0.38f, 0.76f, 0.38f, a, c); qbox(k->x, k->y + bo + 0.19f, k->z, 0.38f, 0.38f, 0.38f, a + 0.78f, shade(c, 28)); }
+    for (int i = 0; i < ne0; i++) if (E0[i].type == 8 && fr_room(30, 312)) person(E0[i].x / 8.0f, floor_at(E0[i].x / 8.0f, E0[i].z / 8.0f, 20, .4f), E0[i].z / 8.0f, 0.5f + i, 1, RGB15(10, 16, 24) | BIT(15), RGB15(24, 18, 14) | BIT(15), 0, 0);
     if (tp) person(px, py, pz, yaw, 1, RGB15(8, 14, 26) | BIT(15), RGB15(26, 20, 16) | BIT(15), bob, 0);
     if (mode != M_SAND && (H->ex || H->ez)) { float a = frames * 0.03f; qbox(H->ex / 8.0f, floor_at(H->ex / 8.0f, H->ez / 8.0f, 20, 1), H->ez / 8.0f, 1.6f, 0.15f, 1.6f, a, RGB15(10, 28, 10) | BIT(15)); }
     if (mode == M_RHOD) for (int e = 0; e < 8; e++) if (rhod_hitk[e] > 0) { float k = rhod_hitk[e] / 9.0f, rr = rhod_hitc[e] ? 0.06f + 0.07f * (1 - k) : 0.10f + 0.26f * (1 - k), hh = rhod_hitc[e] ? rr : 0.16f + 0.36f * (1 - k);
@@ -4238,12 +4286,14 @@ static void render(void)
         }
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glEnable(GL_FOG);
     }
+    fr_cap(1800u, 5260u);
     if (mode == M_RHOD) {
         lights_on();
         glEnable(GL_OUTLINE);
         draw_soldiers_lit(fx, fz, cy, sy);
         glDisable(GL_OUTLINE);
         glBindTexture(0, 0);
+        fr_cap(FR_PLIM, FR_VLIM);
         if (state == ST_PLAY) {                               // enemy tracer rounds: bright streaks from the shooter toward the player, with a muzzle bloom at the source
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(1)); glBegin(GL_QUADS);
             for (int ti = 0; ti < 10; ti++) { RhTr *tr = &rhod_tr[ti]; if (tr->t <= 0) continue;
@@ -4345,6 +4395,7 @@ static void render(void)
         if (fd > 0.02f) { int al = (int)(fd * 31.0f); if (al < 1) al = 1; if (al > 31) al = 31; glPolyFmt(POLY_ALPHA(al) | POLY_CULL_NONE | POLY_ID(3)); glBegin(GL_QUADS); overlay_quad(-0.1f, -0.1f, 0.1f, 0.1f, RGB15(0, 0, 0) | BIT(15)); glEnd(); }
     }
     rhod_fade_draw();
+    fr_end();
     glFlush(0);
 }
 

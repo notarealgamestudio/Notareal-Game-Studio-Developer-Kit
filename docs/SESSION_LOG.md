@@ -1,3 +1,13 @@
+## 2026-12-31 - Freebuff - Battle for Rhodesia RG DS Plus clip: top-screen overlay layer missing, cut-outs stretched; not reproduced in emulator
+
+Owner: TikTok clip, "the gun is still disappearing and when you try to fire the gun your enemies body parts start spinning around the screen". (A message about an unrelated hooker/pimping notice came from another tab and is ignored.)
+
+- **Which build is in the clip:** the title screen, olive field console, K-CAR line and objective strip in the clip match the current WP-7.222 artifact `cc4b69f3` (screen 125). The clip is not an old build.
+- **What the clip shows (35-72 s):** the top screen draws the 3D world (ground, walls, gate, trees) and the bottom console is correct, but the camera-space overlay layer (objective band, crosshair, gun viewmodel) is missing for about 25 s of walking; it comes back around 1:00 and from then on the gun is sometimes drawn skewed/rotated while cut-out tree quads near the gate stretch into flat triangles. The band, crosshair ticks and hit markers stay intact when they are present. The static world and the bottom console never break.
+- **Checks here:** rebuilt the engine in BlocksDS (fresh template `f1d56863`), booted the shipping artifact `cc4b69f3` in headless DeSmuME (mission 1: title, pamphlet card, intro skip, walk to the camp, firing bursts at the gate, 2420 frames): field note band, objective strip, subtitles, crosshair, gun, soldiers and trees all render clean; no missing overlay and no stretched quad in any capture. The WP-7.213 ROM (`fbe39cdd`) behaves the same. No code path was found that can skip only the overlay pass while the world pass still draws: `glPushMatrix`/`glPopMatrix` pairs are balanced, the overlay blocks use `glMatrixMode(GL_MODELVIEW); glLoadIdentity()` exactly like the title logo and intro captions (which do draw on the device), and the overlay z values (-0.0984..-0.108) are inside the 0.05..22 near/far range.
+- **Conclusion:** the fault is in the 3D renderer of the DS emulator on the RG DS Plus device (stock NNDDSS or RetroArch DraStic), not a game-state branch in the ROM. NOT FIXED; no source change made this time (no reproducer, no blind renderer change).
+- **Next:** ask the owner which DS emulator on the RG DS Plus shows it, and whether 2x/hi-res 3D, multi-threaded 3D or the experimental GPU 3D renderer is on; opening the same ROM in the other DS emulator is the quickest isolation.
+
 ## 2026-12-31 - Freebuff - Battle for Rhodesia ROM rebuilt check; latest ROM is WP-7.222 `cc4b69f3`
 
 Owner: "all I need from you is the Rhodesian ROM, the latest version of" / "Build the ROM file of the Rhodesia game."

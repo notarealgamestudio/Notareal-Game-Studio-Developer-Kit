@@ -809,5 +809,10 @@
       "The owner asked for the 'Go file version' of the full pack; it meant GoFile (gofile.io), where complete builds are sent, not a file in the chat.",
       "The 31 December 2026 d pack was uploaded to https://gofile.io/d/2WJdA4va (287,775,820 B, md5 58dc50131efa3190e5ec5e5b5d67342e): the 31c pack with the complete Mr. Domino 2 disc 323,197,728 B b0426145 (cue 347 B f9ced73d, audio tracks 2..8 = the owner's seven songs). The complete disc came from the shared /tmp/d2build build of 31 December 00:02 UTC; the git artifact is still the 7 MB data-only build.",
       "Upload big packs with curl to https://{server}.gofile.io/contents/uploadfile (server from https://api.gofile.io/servers) and give the downloadPage link; GitHub cannot hold files over 100 MB.");
+    F("domino2-flat-layer-glitch", ["ds", "nds", "rhodesia", "memphis"],
+      "mr domino 2 quick mart tiles half size covered glitch boxes unreadable path rows band kerb chevron props hud points",
+      "The owner's RG DS Plus photos show the Quick Mart play field as stacked flat layers: the lane band, kerbs, chevrons, pads, tiles and floor slab cut into each other; special tiles look half size and covered; side props read as random boxes with unreadable text; a prop covers the points HUD.",
+      "On the Mr. Domino 2 branch the play field uses overlapping flat quads sorted only by ordering-table bias (band -4, kerb 0, chevron -5, shadows -6, pads/rims -8..-11, floor 60); a special tile is a 100-unit cell in a 200-unit lane and its rim, pad and 50x50 sprite cover one another. Fix by drawing the lane as one set of floor cells with row borders and arrows baked in, tiles as full cells, clear prop art with big letters, and the HUD always on top.",
+      "Do not stack flat overlays on a PS1 floor: draw each cell once.");
     if (typeof module !== 'undefined') module.exports = K; else root.NRKnowledge = K;
 })(typeof window !== 'undefined' ? window : globalThis);

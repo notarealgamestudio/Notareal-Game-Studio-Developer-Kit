@@ -1,3 +1,13 @@
+## 2027-01-01 - Freebuff - Battle for Rhodesia: action intro cutscene with gunships, mounted SAS, firefight and explosions (WP-7.229)
+
+Owner: "the intro cutscene seems to still be these pictures along with a panoramic view of the first level I'd ask for an action packed intense scene here give me a new ROM file with an updated intro cutscene that has fighting explosions helicopters and SAS soldiers on horseback".
+
+- **New intro, `ds/engine/world3d/source/main.c`:** the 560-frame four-shot insert (jets, foot troopers, wide camp vista) is replaced by a 600-frame five-shot action scene built on the mission's own camp: (1) K-car Alouette III gunships run in over the camp with rockets, tracer fire and orange fireballs; (2) four mounted SAS troopers charge past a low tracking camera, firing from the saddle; (3) the riders reach the gate and dismounted SAS troopers trade fire with the sentries (muzzle flashes, tracer streaks, blasts); (4) wide shot of the camp and fuel dump going up with smoke columns and fireballs; (5) two riders and a climbing gunship over the burning camp as the camera pushes in behind the player to the first-person eye line. Captions and bottom reel labels updated (REEL 1..5, SHOT n/5); still skippable with A/B/START/touch after 12 frames.
+- **Budget:** intro world cull tightened (40 m chunks, 22 m cells; 50/36 m in shot 4), dust and birds skipped, fireball and muzzle-flash emission gated with `fr_room`, intro frame cap lowered with 600 vertices reserved for the captions; measured worst intro frame 5,690 vertices / 1,469 polygons in headless DeSmuNE (limit 6,144 / 2,048).
+- **Checks (headless DeSmuME, shipping ROM):** boot shows NOTAREAL splash, title, loading card then the intro; all five shots seen in screens 139-143; intro ends by itself into play (state INTRO -> PLAY) and skips at once with A (state INTRO -> PLAY on the next frame); play HUD, gun and cards intact. NRVerify ok.
+- **ROM:** 1,618,308 B, data block 965,760 B, NRVerify ok, md5 `427be89abeb305be64613e79c9d33614`; artifact, zip and `downloads/ROMs_2026-12-12/roms/NDS/Battle for Rhodesia - C Squadron.nds` updated.
+- **NOT VERIFIED:** DraStic on the RG DS Plus; sound; missions 2-15 intro framing.
+
 ## 2026-12-31 - Freebuff - Battle for Rhodesia: B aim spun and flipped the top screen, A also jumped (WP-7.228)
 
 Owner: TikTok clip and "when I hit the a and b button rather than aiming and firing it just spins the screen around making it pretty much unplayable".

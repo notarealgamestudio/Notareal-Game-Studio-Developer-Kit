@@ -5633,6 +5633,23 @@
       "depends": [
         "WP-7.227"
       ]
+    },
+    {
+      "id": "WP-7.229",
+      "area": "Battle for Rhodesia: replace the still-looking intro with an action cutscene (gunships, explosions, firefight, SAS on horseback)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner: 'the intro cutscene seems to still be these pictures along with a panoramic view of the first level I'd ask for an action packed intense scene here give me a new ROM file with an updated intro cutscene that has fighting explosions helicopters and SAS soldiers on horseback.'",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2027-01-01",
+      "notes": "The old 560-frame four-shot insert (wide vista, low sweep, sentry close-up, push-in) with small jet streaks and foot troopers read as static pictures and a panorama. main.c now plays a 600-frame five-shot action insert over the mission camp: K-car Alouette III gunships (mdl VM_HELI + VM_ROTOR) strafing with rockets, tracer and fireballs; four mounted SAS riders (VM_HORSE with rider torso/arm/head, palette 4) charging past a low tracking camera; dismounted SAS troopers firing at the gate sentries; wide fuel-dump explosions and smoke; climbing gunship and riders over the burning camp into the play eye line. Captions, REEL 1..5 and SHOT n/5 updated; skip unchanged. Intro draw capped (fr_room on heavy FX, lower intro fr_cap, tighter cull, 600 V reserved for captions); worst intro frame 5,690 V / 1,469 P. ROM 1,618,308 B md5 427be89abeb305be64613e79c9d33614, block 965,760 B, NRVerify ok; headless DeSmuME screens 139-143, intro ends by itself and A skips at once; tests pass. NOT VERIFIED: DraStic on the RG DS Plus, sound, other missions.",
+      "done_when": "Intro is skippable and shows gunships, mounted SAS riders, a firefight and explosions in five shots; frame budget holds; tests pass; docs updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.228"
+      ]
     }
   ]
 }

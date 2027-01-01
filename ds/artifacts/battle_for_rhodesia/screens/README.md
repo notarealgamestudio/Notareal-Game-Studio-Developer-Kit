@@ -215,3 +215,14 @@ All from headless DeSmuME, mission 1.
 - 136_rhodesia_wp7228_aim_before_flip.png: previous ROM (md5 2717e4b9) with B held at the camp: the top screen is flipped and rolled by the -752 degree aim field of view (same look as the owner's TikTok clip).
 - 137_rhodesia_wp7228_aim_zoom.png: fixed ROM (md5 c41a6ed4) with B held: clean upright narrow field of view, gun centred, crosshair and HUD correct.
 - 138_rhodesia_wp7228_fire_contact.png: fixed ROM, rapid A fire taps at the gate with the contact radio line: top screen upright, gun, crosshair, cards and soldiers clean.
+
+
+## Added with WP-7.229 (action intro cutscene)
+
+All from headless DeSmuME on the shipping ROM (md5 427be89a), mission 1, 256x384 (top and bottom screen).
+
+- 139_rhodesia_wp7229_intro_gunships.png: shot 1 - K-car gunship over the camp with fireballs, smoke and tracers.
+- 140_rhodesia_wp7229_intro_horse_charge.png: shot 2 - mounted SAS troopers charging with tracer fire and a rider firing.
+- 141_rhodesia_wp7229_intro_gate_fight.png: shot 3 - SAS troopers firing at the gate with muzzle flashes and a blast.
+- 142_rhodesia_wp7229_intro_fuel_dump.png: shot 4 - camp and fuel dump exploding with fireballs and smoke columns.
+- 143_rhodesia_wp7229_intro_move_out.png: shot 5 - riders and gunship over the burning camp, "MOVE OUT".

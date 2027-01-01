@@ -26,24 +26,23 @@ void snd_sample_ch(int ch, const void *data, u32 bytes, int fmt, int hz, int vol
     post(head(MB_SAMPLE, ch, vol, pan), (u32)data, bytes >> 2, snd_t(hz) | (fmt & 3) << 16 | (loop ? 1u : 0u) << 18);
 }
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan) { post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz * 8)); }
+void snd_psg_tone(int ch, int duty, int hz, int vol, int pan) { if (hz >= 256) post(head(MB_PSG, ch, vol, pan), 0, duty, snd_t(hz)); }
 void snd_noise_ch(int ch, int hz, int vol, int pan) { post(head(MB_NOISE, ch, vol, pan), 0, 0, snd_t(hz)); }
 void snd_vol(int ch, int vol) { post(head(MB_VOL, ch, vol, 0), 0, 0, 0); }
 void snd_pitch(int ch, int hz) { post(head(MB_TIMER, ch, 0, 0), 0, 0, snd_t(hz)); }
 void snd_stop(int ch) { if (ch >= 0) post(head(MB_KILL, ch, 0, 0), 0, 0, 0); }
 void snd_master(int vol) { post(head(MB_MASTER, 0, vol, 0), 0, 0, 0); }
 
-// libnds-compatible wrappers for sound effects: channels 11-13 for samples, 12-13 PSG, 14 noise.
-// (0-10 and 15 belong to the music engine.)
-static int rr_s, rr_p;
+// libnds-compatible wrappers for sound effects, each on its own fixed channel: 11 samples, 13 PSG, 14 noise.
+// (0-10 and 15 belong to the music engine; 12 is the crowd chant voice in ds/shared/crowd_audio.h.)
 void snd_enable(void) {}
 int snd_play_sample(const void *data, int fmt, u32 bytes, int hz, int vol, int pan, int loop, int lp)
 {
     (void)lp;
-    int ch = 11 + rr_s; rr_s = (rr_s + 1) % 3;
-    snd_sample_ch(ch, data, bytes, fmt, hz, vol, pan, loop);
-    return ch;
+    snd_sample_ch(11, data, bytes, fmt, hz, vol, pan, loop);
+    return 11;
 }
-int snd_play_psg(int duty, int hz, int vol, int pan) { int ch = 12 + rr_p; rr_p ^= 1; snd_psg_ch(ch, duty, hz, vol, pan); return ch; }
+int snd_play_psg(int duty, int hz, int vol, int pan) { snd_psg_ch(13, duty, hz, vol, pan); return 13; }
 int snd_play_noise(int hz, int vol, int pan) { snd_noise_ch(14, hz, vol, pan); return 14; }
 void snd_kill(int ch) { snd_stop(ch); }
 

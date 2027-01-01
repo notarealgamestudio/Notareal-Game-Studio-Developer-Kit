@@ -5465,6 +5465,27 @@
    "owner": "freebuff",
    "updated": "2026-12-31",
    "notes": "Done 2026-12-31 by freebuff. Owner correction: WP-7.216 kept explicit move/button prompts (COUNTER NOW, GUARD UP, FINISHER READY instructions) and the HUD art still listed A STRIKE / B GRAPPLE / Y PIN / X TAUNT; all removed. hud_genp.bin (full game) and hud_gen.bin (studio engine) pads blanked; tv_strip() in both engines keeps only KICK OUT / ESCAPE / GET UP mash bars and the commentary line; cue card on the full game moved clear of the PAUSE tab; test_wrestle_ds.js updated. Built: ds/artifacts/icw_wrestling/icw_wrestling.nds 2,295,172 B, md5 `2ba37e4d4162bb19ef64824f6536bb3f`; ds/engine/wrestling/nr_wrestling.nds 1,514,608 B, md5 `8f7ef6758f3ae350c8ad24c381228664`. Verified in headless DeSmuME on a -DMATCH_TEST=1 build: bottom-screen shots at vblank 180/320/520/800 show blank pads, banner, commentary line, FINISHER READY light and the cue card clear of the tab, with no button prompt; HUD art rendered and viewed. Tests wrestle_ds, wrestle_table, wrestling, docs, tasks, knowledge, fixes, build_stamp, readme pass. NOT verified: RG DS Plus, DraStic; the pin and submission bars were not seen on screen (shots were a match without player input); studio engine not viewed running."
+  },
+  {
+   "id": "WP-7.219",
+   "phase": 7,
+   "title": "ICW: crowd and fan-chant audio made clearly audible; chants play as crowd sound, not caption text",
+   "start_from": [
+    "ds/shared/crowd_audio.h",
+    "ds/icw_source/source/theme.c",
+    "ds/icw_source/source/snd.c",
+    "ds/icw_source/source/match.c"
+   ],
+   "deliverable": "Crowd bed, cheers, boos, gasps, both fan chants and the announcer cadence are loud enough to hear over the match music; the chants are audio only, with no caption text on screen.",
+   "done_when": "Both DS ROMs rebuild; tests pass; audio captured from a headless DeSmuME match shows the chant bands and crowd noise rising above the music; docs say what was and was not heard.",
+   "suggest": "freebuff",
+   "depends": [
+    "WP-7.218"
+   ],
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2027-01-01",
+   "notes": "Done 2027-01-01 by freebuff. Owner: WP-7.217/218 had text for the fan chants and whatnot instead of audible crowd sound. ds/shared/crowd_audio.h rewritten: chants are two repeats of syllables plus hand claps on dedicated channel 12 (THIS IS AWESOME 392/392/524/466 Hz plus clap-clap clap-clap-clap; HEY HEY GOODBYE 440/440/392/330 Hz) with an octave voice on 13; noise channel 14 carries the bed (34-74), cheers (to 112), boos (to 104), gasps (96) and claps, with a hold so the bed waits under a reaction; announcer tones raised to 96 and moved above 256 Hz. PSG tones below 256 Hz overflow the DS timer reload (old 196-262 Hz chant and 82-250 Hz boo/announcer tones came out as squeals), so a new snd_psg_tone() in both snd.c files emits direct Hz independent of the studio engine x8 wrapper. fx() in both theme.c files is now one timer per channel instead of 6 slots, so an expiring effect cannot silence a newer sound on the same channel; sound wrappers use fixed channels 11 samples, 13 PSG, 14 noise. Music drums/bass/keys lowered for headroom (kick 74/90, snare 54, clap 48, bass 64, keys 46). Chant caption comments removed from both match.c; full game triggers THIS IS AWESOME at crit_heat >= 14 and HEY HEY GOODBYE at health < 32; studio engine health < 45 / < 32. Built with BlocksDS 2.1.0: ds/artifacts/icw_wrestling/icw_wrestling.nds 2,297,220 B md5 `6251e82c99b866ff6a3c2b22b8091653`; ds/engine/wrestling/nr_wrestling.nds 1,515,632 B md5 `b1130c52b25faca0fe51144ab728420e`. Verified in headless DeSmuME with a -DMATCH_TEST=1 build and a synchronous SDL audio-callback capture (one pull per emulated frame): on the 392 Hz chant band the score rose from about 500 average before the chant to 947 average (3134 peak) during it, the 784 Hz upper voice and 3k/5k clap bands rose too, and the mix RMS rose from 12.4k to 16.6k; chant ran 396 emulated frames. Release ROM boots to the NOTAREAL logo and the intro ring. Tests wrestle_ds (new check: no chant caption text in either engine), wrestle_table 173, wrestling 545, docs 86, tasks 36, knowledge 41, fixes 25, build_stamp 9, readme 7 pass. NOT verified: RG DS Plus and DraStic, audio by ear (emulator only; no sound was heard), pin/submission bars unchanged and not re-shot, studio ROM built and test-checked but not run in the capture."
   }
  ]
 }

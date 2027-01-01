@@ -56,5 +56,6 @@ ck(/MOVE LIST/.test(fsrc) && /MOVE LIST/.test(emsrc) && /STATUS/.test(fsrc) && /
 ck(/KICK OUT!  PRESS A OR TAP SCREEN/.test(fsrc) && /KICK OUT!  PRESS A OR TAP SCREEN/.test(emsrc) && /ESCAPE!  PRESS A OR TAP SCREEN/.test(fsrc) && !/COUNTER NOW|GUARD UP|LOCK UP \(B\) THEN B/.test(fsrc) && !/COUNTER NOW|GUARD UP|LOCK UP \(B\) THEN B/.test(emsrc), 'the bottom box shows only the tap bar for pins, holds and the count, with no button hints');
 ck(/KEY_A \| KEY_B \| KEY_TOUCH/.test(emsrc) && /KEY_TOUCH/.test(fsrc), 'A, B and the touchscreen all count for mashing out of a pin or a hold');
 ck(/crowd_audio_tick/.test(require('fs').readFileSync(__dirname + '/../shared/crowd_audio.h', 'utf8')) && /crowd_boo/.test(emsrc) && /crowd_cheer/.test(emsrc) && /crowd_gasp/.test(emsrc) && /crowd_chant\(0\)/.test(emsrc) && /crowd_chant\(1\)/.test(emsrc) && /announcer_say/.test(emsrc), 'crowd cheers, boos, gasps, both chants and the announcer are wired in the studio engine');
+ck(!/THIS IS AWESOME|HEY HEY GOODBYE|clap, clap/.test(fsrc) && !/THIS IS AWESOME|HEY HEY GOODBYE|clap, clap/.test(emsrc), 'the chants play as crowd audio only, never as caption text');
 ck(/prematch_card\(player, opp\)/.test(emsrc) && /run_finisher_replay/.test(emsrc), 'the studio engine has the prematch card and the finisher replay');
 process.exit(f ? 1 : 0);

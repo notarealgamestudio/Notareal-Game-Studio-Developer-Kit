@@ -9,6 +9,7 @@ int snd_play_noise(int hz, int vol, int pan);
 void snd_kill(int ch);
 void snd_sample_ch(int ch, const void *data, u32 bytes, int fmt, int hz, int vol, int pan, int loop);
 void snd_psg_ch(int ch, int duty, int hz, int vol, int pan);
+void snd_psg_tone(int ch, int duty, int hz, int vol, int pan);   // direct pitch in Hz (must be 256 Hz or more)
 void snd_noise_ch(int ch, int hz, int vol, int pan);
 void snd_vol(int ch, int vol);
 void snd_pitch(int ch, int hz);

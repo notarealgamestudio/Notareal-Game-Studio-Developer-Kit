@@ -1581,8 +1581,9 @@ int match_run(u16 *subfb, int player, int opp)
             if (banner_shown == 4 && ref.state == S_IDLE && (frame & 63) == 0) banner(0);
             if (ban_timer > 0 && --ban_timer == 0 && !match_over) banner(0);
             if (!match_over && fight_t >= 90) {
-                if (!chant_a && fight_t > 300 && w[0].health < 45 && w[1].health < 45) { chant_a = 1; crowd_chant(0); comment("THIS IS AWESOME!  (clap, clap, clap-clap-clap)", 170); }
-                if (!chant_b && fight_t > 420 && (w[0].health < 24 || w[1].health < 24)) { chant_b = 1; crowd_chant(1); comment("HEY HEY GOODBYE!", 170); }
+                /* The chants are crowd audio, not captions: nothing is printed for them. */
+                if (!chant_a && fight_t > 300 && w[0].health < 45 && w[1].health < 45) { chant_a = 1; crowd_chant(0); }
+                if (!chant_b && fight_t > 420 && (w[0].health < 32 || w[1].health < 32)) { chant_b = 1; crowd_chant(1); }
                 tv_strip();
             }
             if (rep_req && w[0].state != S_FIN_A && w[1].state != S_FIN_D) run_finisher_replay();

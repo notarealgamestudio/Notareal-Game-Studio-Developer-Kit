@@ -2,62 +2,121 @@
 // Included at the end of theme.c after fx(), sfx() and the sound helpers. Every sound here is generated from the
 // DS PSG and noise channels, so it takes no EWRAM and no sample memory.
 //
+// Mix: the music engine owns channels 0-10 and 15. Channel 11 plays PCM one-shots, 12 holds the chant melody,
+// 13 plays announcer tones and other PSG effects, and 14 is the crowd noise (bed, cheers, boos, gasps, claps).
+// Chants sit on their own PSG channel and an octave above the bass so the crowd is heard over the music.
+// PSG tones must be 256 Hz or higher: lower values overflow the DS timer reload and come out as a squeal.
+//
 // The announcer voice is a PLACEHOLDER: a short nasal PSG cadence that stands in for a recorded voice.
-// Replace announcer_voice_phrase() (or the clips it plays) when real voice clips arrive.
+// Replace announcer_phrase() (or the clips it plays) when real voice clips arrive.
 
 int tv_card = 1, tv_announcer = 1, tv_commentary = 1, tv_crowd = 1, tv_chants = 1;
 int tv_in_match = 0;                 // set by match_run: the quiet crowd bed only plays inside a match
 int crowd_hype = 20;                 // 0..120: how loud the building is right now; drives the living crowd
 
-static int chant_kind = -1, chant_t, chant_step, chant_len;
+#define CROWD_CH_NOISE 14
+#define CROWD_CH_CHANT 12
+#define CROWD_CH_ANN   13
+#define CHANT_EV_MAX   32
+
+static int chant_kind = -1, chant_t, chant_i, chant_n;
+static int chant_ev_t[CHANT_EV_MAX], chant_ev_k[CHANT_EV_MAX], chant_ev_hz[CHANT_EV_MAX], chant_ev_vol[CHANT_EV_MAX];
 static int crowd_bed_t, ann_t = -1, ann_kind, ann_step;
 static int gasp_lock, boo_lock, cheer_lock;
+static int noise_hold;               // frames a cheer, boo, gasp or clap owns the noise channel (the bed waits)
+static int cheer_t, cheer_pow, boo_t, boo_pow, gasp_t;
+
+// A chant: two repeats of the phrase. k 0 = sung syllable (PSG on ch 12, plus a softer upper voice on ch 13 and a
+// little crowd noise), k 1 = a hand clap on the noise channel. kind 0 = "THIS IS AWESOME" (with the clap-clap
+// clap-clap-clap after it), kind 1 = "HEY HEY GOODBYE".
+static void chant_build(int which)
+{
+    static const int SYL[2][4]  = { { 0, 24, 48, 72 }, { 0, 28, 56, 84 } };
+    static const int HZ[2][4]   = { { 392, 392, 524, 466 }, { 440, 440, 392, 330 } };
+    static const int CLAP[2][6] = { { 104, 118, 132, 140, 148, 156 }, { -1, -1, -1, -1, -1, -1 } };
+    static const int CYC[2]     = { 184, 124 };
+    int n = 0;
+    for (int r = 0; r < 2; r++) {
+        int base = r * CYC[which], vol = r ? 84 : 98;
+        for (int s = 0; s < 4; s++) {
+            chant_ev_t[n] = base + SYL[which][s]; chant_ev_k[n] = 0;
+            chant_ev_hz[n] = HZ[which][s]; chant_ev_vol[n] = vol; n++;
+        }
+        for (int c = 0; c < 6; c++) if (CLAP[which][c] >= 0) {
+            chant_ev_t[n] = base + CLAP[which][c]; chant_ev_k[n] = 1;
+            chant_ev_hz[n] = 0; chant_ev_vol[n] = r ? 78 : 96; n++;
+        }
+    }
+    chant_n = n; chant_i = 0; chant_t = 1;
+}
+
+static void chant_tick(void)
+{
+    if (chant_kind < 0) return;
+    if (--chant_t > 0) return;
+    if (chant_i >= chant_n) { chant_kind = -1; return; }
+    int cur = chant_ev_t[chant_i];
+    int hz = chant_ev_hz[chant_i], vol = chant_ev_vol[chant_i];
+    if (chant_ev_k[chant_i] == 0) {
+        snd_psg_tone(CROWD_CH_CHANT, DutyCycle_50, hz, vol, 64); fx(CROWD_CH_CHANT, 15);
+        snd_psg_tone(CROWD_CH_ANN, DutyCycle_12, hz * 2, vol / 3, 64); fx(CROWD_CH_ANN, 12);
+        snd_noise_ch(CROWD_CH_NOISE, 3000 + (chant_i & 1) * 300, 36, 64); fx(CROWD_CH_NOISE, 15);
+        noise_hold = 16;
+    } else {                                             // a clap: bright, short, a little off the beat
+        snd_noise_ch(CROWD_CH_NOISE, 5200 + ((chant_i * 137) & 511), vol, 64); fx(CROWD_CH_NOISE, 5);
+        noise_hold = 7;
+    }
+    chant_i++;
+    chant_t = chant_i < chant_n ? chant_ev_t[chant_i] - cur : 24;
+    if (chant_t < 2) chant_t = 2;
+}
 
 static void crowd_decay_tick(void)
 {
     if (gasp_lock) gasp_lock--;
     if (boo_lock) boo_lock--;
     if (cheer_lock) cheer_lock--;
-    if (chant_kind >= 0) {
-        if (--chant_t <= 0) {
-            static const int CHANT_FR[2][8] = {
-                { 0, 24, 48, 72, 100, 0, 0, 0 },   // THIS - IS - AWE - SOME
-                { 0, 28, 56, 84, 0, 0, 0, 0 },     // HEY - HEY - GOOD - BYE
-            };
-            static const int CHANT_N[2] = { 5, 4 };
-            static const int CHANT_HZ[2][5] = {
-                { 196, 196, 262, 233, 196 },       // this is awe-some (falling tail)
-                { 220, 220, 196, 165, 165 },       // hey hey good-bye
-            };
-            int n = CHANT_N[chant_kind];
-            if (chant_step < n) {
-                int hz = CHANT_HZ[chant_kind][chant_step];
-                fx(soundPlayPSG(DutyCycle_50, hz, 42, 54), 11 + (chant_step & 1));
-                fx(soundPlayPSG(DutyCycle_25, hz * 2, 18, 72), 8);
-                fx(soundPlayNoise(3000 + (chant_step & 1) * 400, 34, 48), 30);
-                chant_step++; chant_t = CHANT_FR[chant_kind][chant_step] - CHANT_FR[chant_kind][chant_step - 1];
-                if (chant_t < 8) chant_t = 8;
-            } else { chant_kind = -1; }
+    if (noise_hold) noise_hold--;
+    chant_tick();
+    if (cheer_t > 0) {                                   // the pop swells and falls in short noise bursts
+        if (--cheer_t % 14 == 0) {
+            int b = cheer_pow >= 2 ? 96 : 78;
+            snd_noise_ch(CROWD_CH_NOISE, 2600 + ((cheer_t * 211) & 2047), b - (cheer_t >> 2), 44 + (cheer_t & 31));
+            fx(CROWD_CH_NOISE, 16);
         }
+        if (cheer_t == 0) { fx(CROWD_CH_NOISE, 18); }
+    }
+    if (boo_t > 0) {                                     // low rolling boos
+        if (--boo_t % 16 == 0) {
+            int b = boo_pow >= 2 ? 94 : 76;
+            snd_noise_ch(CROWD_CH_NOISE, 700 + ((boo_t * 197) & 511), b - (boo_t >> 3), 64);
+            fx(CROWD_CH_NOISE, 18);
+        }
+        if (boo_t == 0) fx(CROWD_CH_NOISE, 16);
+    }
+    if (gasp_t > 0 && --gasp_t == 8) {                   // the hush falls into a murmur
+        snd_noise_ch(CROWD_CH_NOISE, 3600, 56, 50); fx(CROWD_CH_NOISE, 12);
     }
     if (ann_t >= 0) {
         if (--ann_t <= 0) {
-            static const int ANN_HZ[8] = { 210, 250, 190, 230, 170, 200, 160, 140 };
+            static const int ANN_HZ[8] = { 330, 392, 294, 349, 262, 311, 440, 294 };
             int n = ann_kind == 1 ? 6 : 7;
             if (ann_step < n) {
                 int i = ann_step;
-                fx(soundPlayPSG(DutyCycle_25, ANN_HZ[(i + ann_kind * 3) & 7], 58, 64), 9);
-                fx(soundPlayPSG(DutyCycle_12, ANN_HZ[(i + ann_kind * 3) & 7] * 2, 22, 64), 7);
+                int hz = ANN_HZ[(i + ann_kind * 3) & 7];
+                snd_psg_tone(CROWD_CH_ANN, DutyCycle_25, hz, 96, 64);
                 ann_step++;
                 ann_t = (i == n - 1) ? 34 : 9 + (i & 1) * 4;
             } else ann_t = -1;
         }
     }
     if (--crowd_bed_t <= 0) {
-        crowd_bed_t = 70 + (frame & 63);
-        if (tv_crowd && tv_in_match) {
-            int v = 12 + crowd_hype / 7; if (v > 46) v = 46;
-            fx(soundPlayNoise(2300 + (frame & 255), v, 34 + ((frame >> 4) & 3) * 16), 46);
+        crowd_bed_t = 50 + (frame & 31);
+        if (tv_crowd && tv_in_match && noise_hold <= 0 && chant_kind < 0) {
+            int v = 34 + crowd_hype / 3; if (v > 74) v = 74;
+            snd_noise_ch(CROWD_CH_NOISE, 2300 + (frame & 255), v, 32 + ((frame >> 4) & 3) * 16);
+            fx(CROWD_CH_NOISE, 48);
+            noise_hold = 46;
         }
     }
     if (crowd_hype > 15 && (frame & 3) == 0) crowd_hype--;
@@ -71,16 +130,15 @@ void crowd_cheer(int power)
 {
     if (!tv_crowd) return;
     if (cheer_lock && power < 2) return;
-    cheer_lock = power >= 2 ? 20 : 10;
+    cheer_lock = power >= 2 ? 26 : 14;
     crowd_hype += power >= 2 ? 26 : 12; if (crowd_hype > 120) crowd_hype = 120;
-    if (power <= 0) { fx(soundPlayNoise(3200, 30, 40), 30); return; }
-    if (power == 1) {
-        fx(soundPlayNoise(3000, 52, 30), 46); fx(soundPlayNoise(4100, 38, 96), 62);
-        fx(soundPlayPSG(DutyCycle_50, 660, 16, 36), 8);
-        return;
-    }
-    fx(soundPlayNoise(2800, 86, 44), 80); fx(soundPlayNoise(4000, 70, 36), 100);
-    fx(soundPlayNoise(5200, 44, 22), 66); fx(soundPlayPSG(DutyCycle_50, 784, 22, 40), 10);
+    cheer_pow = power;
+    if (power <= 0) { cheer_t = 28; snd_noise_ch(CROWD_CH_NOISE, 2400, 50, 44); fx(CROWD_CH_NOISE, 28); noise_hold = 28; return; }
+    cheer_t = power >= 2 ? 98 : 64;
+    snd_noise_ch(CROWD_CH_NOISE, 2700, power >= 2 ? 112 : 92, 40);
+    fx(CROWD_CH_NOISE, 30);
+    noise_hold = cheer_t;
+    boo_t = 0;
 }
 
 // Low, rolling boos for a heel. power 0 grumble, 1 medium, 2 loud.
@@ -88,23 +146,25 @@ void crowd_boo(int power)
 {
     if (!tv_crowd) return;
     if (boo_lock && power < 2) return;
-    boo_lock = power >= 2 ? 20 : 10;
+    boo_lock = power >= 2 ? 26 : 14;
     crowd_hype += power >= 2 ? 14 : 7; if (crowd_hype > 120) crowd_hype = 120;
-    if (power <= 0) { fx(soundPlayPSG(DutyCycle_25, 120, 34, 48), 24); return; }
-    fx(soundPlayPSG(DutyCycle_25, 128, 70, 40), 34);
-    fx(soundPlayPSG(DutyCycle_50, 96, 58, 88), 44);
-    fx(soundPlayNoise(900, 48, 64), 40);
-    if (power >= 2) { fx(soundPlayPSG(DutyCycle_25, 82, 66, 64), 52); fx(soundPlayNoise(1400, 40, 30), 56); }
+    boo_pow = power;
+    if (power <= 0) { boo_t = 26; snd_noise_ch(CROWD_CH_NOISE, 900, 52, 64); fx(CROWD_CH_NOISE, 26); noise_hold = 26; return; }
+    boo_t = power >= 2 ? 80 : 50;
+    snd_noise_ch(CROWD_CH_NOISE, 760, power >= 2 ? 104 : 86, 64);
+    fx(CROWD_CH_NOISE, 26);
+    noise_hold = boo_t;
+    cheer_t = 0;
 }
 
 // A short shocked hush: near fall, counter, big miss.
 void crowd_gasp(void)
 {
     if (!tv_crowd || gasp_lock) return;
-    gasp_lock = 16;
+    gasp_lock = 16; gasp_t = 16;
     crowd_hype += 4; if (crowd_hype > 120) crowd_hype = 120;
-    fx(soundPlayNoise(6200, 68, 64), 6);
-    fx(soundPlayNoise(3600, 30, 44), 18);
+    snd_noise_ch(CROWD_CH_NOISE, 6200, 96, 64); fx(CROWD_CH_NOISE, 10);
+    noise_hold = 20;
 }
 
 // A chant from the crowd. which 0 = "THIS IS AWESOME", 1 = "HEY HEY GOODBYE".
@@ -112,7 +172,8 @@ void crowd_chant(int which)
 {
     if (!tv_crowd || !tv_chants || chant_kind >= 0) return;
     if (which < 0 || which > 1) which = 0;
-    chant_kind = which; chant_step = 0; chant_t = 1;
+    chant_kind = which;
+    chant_build(which);
     crowd_hype += 18; if (crowd_hype > 120) crowd_hype = 120;
 }
 

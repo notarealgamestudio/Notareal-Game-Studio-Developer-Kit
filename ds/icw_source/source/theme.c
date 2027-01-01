@@ -143,23 +143,25 @@ static void play_step(const Theme *t, int s)
         if (s == 0 || root != chord_root || !vc[V_PAD0].state) { chord_root = root; play_chord(t->key, root); }
     }
     int shift = prog ? prog[bar & 3] : 0;
-    if (t->on[0][s]) snd_sample_ch(0, drum_kick_bin, drum_kick_bin_size, 0, 16384, human(s % 8 ? 92 : 112), 64, 0);
-    if (t->on[1][s]) snd_sample_ch(1, drum_snare_bin, drum_snare_bin_size, 0, 16384, human(70), 58, 0);
+    /* The band sits below the crowd and the hits: the DS mix is digital and clips as soon as the music plus the
+     * crowd peaks past full scale, so the music runs with headroom. */
+    if (t->on[0][s]) snd_sample_ch(0, drum_kick_bin, drum_kick_bin_size, 0, 16384, human(s % 8 ? 74 : 90), 64, 0);
+    if (t->on[1][s]) snd_sample_ch(1, drum_snare_bin, drum_snare_bin_size, 0, 16384, human(54), 58, 0);
     if (t->on[2][s]) {
         int accent = (s & 3) == 2 ? 34 : 22;
         if (s & 1) snd_sample_ch(15, s_shaker, sizeof s_shaker, 0, 22050, human(accent), 84, 0);
         else snd_sample_ch(15, s_hat, sizeof s_hat, 0, 32000, human(accent), 80, 0);
     }
-    if (t->on[3][s]) snd_sample_ch(2, drum_clap_bin, drum_clap_bin_size, 0, 16384, human(62), 70, 0);
+    if (t->on[3][s]) snd_sample_ch(2, drum_clap_bin, drum_clap_bin_size, 0, 16384, human(48), 70, 0);
     if (t->note[0][s]) {
         int n = SCALE[t->note[0][s]] + shift;
-        voice_on(V_BASS, w_bass, hz_of(t->key, n, 0), human(84), 60, 1, 10, 6, len * 3 / 2 + 2, 64);
+        voice_on(V_BASS, w_bass, hz_of(t->key, n, 0), human(64), 46, 1, 10, 6, len * 3 / 2 + 2, 64);
     }
     int quiet = prog && (bar & 3) == 2 && s < 8;                    // let the melody breathe now and then
     if (t->note[1][s] && !quiet) {
         int n = SCALE[t->note[1][s]] + shift, hz = hz_of(t->key, n, 2);
         int pan = 52 + rnd() % 24;
-        voice_on(V_KEYS, w_keys, hz, human(58), 20, 1, 22, 14, len * 2 + 4, pan);
+        voice_on(V_KEYS, w_keys, hz, human(46), 16, 1, 22, 14, len * 2 + 4, pan);
         echo_t = len * 3; echo_hz = hz; echo_pan = 127 - pan;       // dotted-eighth echo, opposite side
     }
 }
@@ -351,19 +353,21 @@ void theme_run(u16 *sub, void (*top)(void))
 
 // ---------------------------------------------------------------- sound effects and background music
 // PSG / noise one-shots with automatic cut-off; sfx_tick() runs from input_scan() every frame.
-static int fx_ch[6] = { -1, -1, -1, -1, -1, -1 }, fx_t[6], fx_init = 1;   // -1 = free slot
+/* One cut-off timer per channel: a new sound on a channel replaces the old timer, so a finishing effect can never
+ * silence a newer sound that happens to sit on the same channel (the crowd bed and a hit both use channel 14, the
+ * chants use channel 12 and the other PSG effects use channel 13). */
+static int fx_t[16], fx_init = 1;
 static int bgm_on, bgm_cur = -1;
 static Theme bgm;
 static void fx(int ch, int frames)
 {
-    if (ch < 0) return;                                   // no free channel (or no reply)
-    if (!fx_init) { fx_init = 1; for (int i = 0; i < 6; i++) fx_ch[i] = -1; }
-    for (int i = 0; i < 6; i++) if (fx_ch[i] < 0) { fx_ch[i] = ch; fx_t[i] = frames; return; }
-    soundKill(ch);
+    if (ch < 0 || ch > 15) return;
+    if (!fx_init) { fx_init = 1; for (int i = 0; i < 16; i++) fx_t[i] = 0; }
+    fx_t[ch] = frames > 0 ? frames : 1;
 }
 void sfx_tick(void)
 {
-    for (int i = 0; i < 6; i++) if (fx_ch[i] >= 0 && --fx_t[i] <= 0) { soundKill(fx_ch[i]); fx_ch[i] = -1; }
+    for (int i = 0; i < 16; i++) if (fx_t[i] > 0 && --fx_t[i] == 0) soundKill(i);
     if (bgm_on) seq_tick();
     crowd_audio_tick();
 }
@@ -394,10 +398,10 @@ void sfx(int kind)
 void crowd_react(int level)
 {
     soundEnable();
-    if (level <= 0) { fx(soundPlayNoise(2600, 26, 18), 26); return; }
-    if (level == 1) { fx(soundPlayNoise(3000, 46, 30), 50); fx(soundPlayNoise(3900, 34, 26), 72); return; }
-    fx(soundPlayNoise(2800, 80, 44), 96); fx(soundPlayNoise(4000, 64, 38), 120);
-    fx(soundPlayPSG(DutyCycle_50, 2100, 26, 34), 10); fx(soundPlayNoise(5200, 40, 22), 64);
+    if (level <= 0) { fx(soundPlayNoise(2600, 40, 18), 30); return; }
+    if (level == 1) { fx(soundPlayNoise(3000, 72, 30), 60); fx(soundPlayNoise(3900, 56, 26), 80); return; }
+    fx(soundPlayNoise(2800, 112, 44), 100); fx(soundPlayNoise(4000, 92, 38), 130);
+    fx(soundPlayPSG(DutyCycle_50, 2100, 44, 34), 12); fx(soundPlayNoise(5200, 62, 22), 70);
 }
 // Background music: an original looping groove per place over a 4-bar chord progression
 // (0 menu/arena, 1 town, 2 shop, 3 farm, 4 match). Bass and melody move with the chords.

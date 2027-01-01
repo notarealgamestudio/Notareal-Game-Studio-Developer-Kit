@@ -2,6 +2,13 @@
 
 Notareal Game Studio. Written for the kit's internal AI.
 
+## Crowd and fan-chant audio made audible, chants as sound only (WP-7.219, 1 January 2027)
+- `ds/shared/crowd_audio.h`: chants are scheduled sound, not captions. Two repeats of THIS IS AWESOME (392/392/524/466 Hz, then clap-clap clap-clap-clap) and HEY HEY GOODBYE (440/440/392/330 Hz) play on PSG channel 12 with a soft octave on channel 13 and a noise layer; the caption comments (`THIS IS AWESOME!  (clap, ...)`, `HEY HEY GOODBYE!`) are gone from both `match.c` files.
+- Crowd noise on channel 14: bed 34-74, cheers to 112 as timed bursts, boos to 104, gasps 96, claps; `noise_hold` makes the bed wait while a reaction or clap owns the channel. Announcer tones 330-440 Hz at volume 96. PSG tones must be 256 Hz or more: lower values overflow the DS timer reload (`-16756991/hz`), so the old 196 Hz chant, 82-128 Hz boo and 140-250 Hz announcer tones were wrong. New `snd_psg_tone()` in both `snd.c` files writes direct Hz tones (the studio engine's `snd_psg_ch` keeps its x8 wrapper for its other effects).
+- `theme.c` (both engines): `fx()` is one timer per channel (`fx_t[16]`) so an expiring sound cannot kill a newer one on the same channel; `snd.c` sound wrappers use fixed channels 11 (samples), 13 (PSG), 14 (noise), leaving 12 for the chant. Music drums/bass/keys lowered for headroom (kick 74/90, snare 54, clap 48, bass 64, keys 46).
+- Full game: THIS IS AWESOME triggers at `crit_heat >= 14`, HEY HEY GOODBYE at health < 32; studio engine at health < 45 / < 32.
+- Verification: headless DeSmuME audio capture on a `-DMATCH_TEST=1` build: chant 0 ran 396 emulated frames; 392 Hz band score averaged about 500/frame before the chant and 947/frame (peak 3134) during it, 784 Hz and 3k/5k bands rose, mix RMS 12.4k -> 16.6k. NOT verified: RG DS Plus, DraStic, audio by ear, studio engine running.
+
 ## Match bottom screen: tap bars only, no hints, no move tiles (WP-7.218, 31 December 2026)
 - `ds/icw_source/data/hud_genp.bin` and `ds/engine/wrestling/data/hud_gen.bin`: the `A STRIKE / B GRAPPLE / Y PIN / X TAUNT` labels and key circles were painted out of the four touch pads; the pads remain as blank touch zones.
 - Both `match.c` engines: `tv_strip()` now shows only the pin mash bar (`KICK OUT!  PRESS A OR TAP SCREEN`), the submission escape bar (`ESCAPE!  PRESS A OR TAP SCREEN`, full game) and the Last Man Standing bar (`GET UP!`), plus the commentary line when switched on. The counter-window, guard and finisher-ready prompts were removed from the strip. `FINISHER READY` light, bars and `CHAMPION` / `IS AT RINGSIDE` stay. Move list and status stay in the pause menu.

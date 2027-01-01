@@ -25,6 +25,13 @@ Writes TRACK_STEP and per stage/part/branch track arrays.
 import glob, json, math, os, sys
 
 STEP = 32
+# The original's corners (measured on the retail disc in an emulator): the walker turns a corner on a 45-degree
+# diagonal run of 100-unit cells (4 cells at the centre lane; the shifted lane turns on a 7-cell diagonal), the
+# heading steps by 45 degrees and the diagonal speed is normalized to the normal world speed.  So a grid corner
+# C gets a chamfer: from C - k*(e1) to C + k*(e2) on the centre line, k = 400 (4 cells), clamped to half of each
+# leg rounded down to a 100-unit cell.  At a lane offset lat both ends move sideways by lat, so the inside lane's
+# diagonal is shorter and the outside lane's is longer, and the path is continuous in s and lat.
+CORNER_CUT = 400
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 STAGES_DIR = os.path.join(ROOT, "stages")
@@ -110,6 +117,65 @@ def fillet_open(pts, R):
     return out
 
 
+def axis_dir(ax, az, bx, bz):
+    """Unit axis direction of a horizontal/vertical run, or None (diagonal or zero length)."""
+    dx = bx - ax; dz = bz - az
+    if (dx and dz) or (not dx and not dz):
+        return None
+    return (1 if dx > 0 else (-1 if dx < 0 else 0), 1 if dz > 0 else (-1 if dz < 0 else 0))
+
+
+def poly_corners(wpts, closed, shift=0, L=0, s_wpts=None, s_eng=None):
+    """45-degree corner chamfers of a rectilinear waypoint path as (s, x, z, a_in, a_out, k).
+
+    A corner is a waypoint where a horizontal/vertical run meets another at 90 degrees.  shift is the s of the
+    first waypoint when the track was rotated (rotate_to) and L the track length for closed loops.  s_wpts
+    (default wpts) are the real track waypoints when s is measured (a branch fork/join snaps to the nearest
+    main-loop sample, so its first and last legs are a few units off the authored grid legs)."""
+    n = len(wpts)
+    sw = s_wpts or wpts
+    cum = [0.0] * len(sw)
+    for i in range(1, len(sw)):
+        cum[i] = cum[i - 1] + abs(sw[i][0] - sw[i - 1][0]) + abs(sw[i][1] - sw[i - 1][1])
+    out = []
+    idxs = range(n) if closed else range(1, n - 1)
+    for i in idxs:
+        p0 = wpts[i - 1] if i > 0 else wpts[n - 1]
+        p1 = wpts[i]
+        p2 = wpts[(i + 1) % n]
+        d1 = axis_dir(p0[0], p0[1], p1[0], p1[1]); d2 = axis_dir(p1[0], p1[1], p2[0], p2[1])
+        if d1 is None or d2 is None or d1[0] * d2[0] + d1[1] * d2[1] != 0:
+            continue
+        leg1 = abs(p1[0] - p0[0]) + abs(p1[1] - p0[1]); leg2 = abs(p2[0] - p1[0]) + abs(p2[1] - p1[1])
+        k = min(CORNER_CUT, int(leg1) // 2 // 100 * 100, int(leg2) // 2 // 100 * 100)
+        if k < 100:
+            continue
+        s = int(s_eng[i]) if s_eng is not None else int(round(cum[i] - shift))
+        if closed:
+            s %= L
+        x = int(round(p1[0])); z = int(round(p1[1]))
+        a_in = int(round(math.atan2(d1[1], d1[0]) * 4096 / (2 * math.pi))) & 4095
+        a_out = int(round(math.atan2(d2[1], d2[0]) * 4096 / (2 * math.pi))) & 4095
+        out.append((int(s), x, z, a_in, a_out, k))
+    if closed:
+        out.sort()
+    return out
+
+
+def main_corners(part, L):
+    """Corner chamfers of a part's main loop (grid waypoint loops only; rounded_rect and fillet loops are curves)."""
+    lp = part["loop"]
+    if lp.get("kind") != "waypoints" or lp.get("fillet"):
+        return []
+    wpts = [(float(p[0]), float(p[1])) for p in lp["points"]]
+    shift = 0
+    if lp.get("rotate_to"):
+        un = resample(wpts)
+        k = min(range(len(un)), key=lambda i: (un[i][0] - lp["rotate_to"][0]) ** 2 + (un[i][1] - lp["rotate_to"][1]) ** 2)
+        shift = k * STEP
+    return poly_corners(wpts, True, shift, L)
+
+
 def resample(pts):
     out = [pts[0]]; acc = 0
     for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
@@ -152,7 +218,13 @@ def height_at(knots, s):
     return knots[-1][1]
 
 
-def emit(name, pts, Y=None):
+def emit_corners(name, corners):
+    body = ",".join("{%d,%d,%d,%d,%d,%d}" % c for c in corners) if corners else "0,0,0,0,0,0"
+    return ('#define %s_NC %d\nstatic const track_corner_t %s_C[%d]={%s};\n' % (
+        name, len(corners), name, max(1, len(corners)), body))
+
+
+def emit(name, pts, Y=None, corners=None):
     n = len(pts); X = [round(p[0]) for p in pts]; Z = [round(p[1]) for p in pts]
     A = [round(math.atan2(Z[(i + 1) % n] - Z[i - 1], X[(i + 1) % n] - X[i - 1]) * 4096 / (2 * math.pi)) & 4095 for i in range(n)]
     X.append(X[0]); Z.append(Z[0]); A.append(A[0])
@@ -162,10 +234,10 @@ def emit(name, pts, Y=None):
     if Y is not None:
         YY = list(Y) + [Y[0]]
         out += 'static const short %s_Y[%d]={%s};\n' % (name, n + 1, ','.join(map(str, YY)))
-    return out
+    return out + emit_corners(name, corners or [])
 
 
-def emit_open(name, pts, Y=None, fork_s=0, join_s=0):
+def emit_open(name, pts, Y=None, fork_s=0, join_s=0, corners=None):
     """Emit an open branch track: n samples, n-1 segments, LEN = (n-1)*STEP; arrays hold one extra slot."""
     n = len(pts); X = [round(p[0]) for p in pts]; Z = [round(p[1]) for p in pts]
     A = []
@@ -180,7 +252,7 @@ def emit_open(name, pts, Y=None, fork_s=0, join_s=0):
     if Y is not None:
         YY = list(Y) + [Y[-1]]
         out += 'static const short %s_Y[%d]={%s};\n' % (name, n + 1, ','.join(map(str, YY)))
-    return out
+    return out + emit_corners(name, corners or [])
 
 
 def build(path, part):
@@ -286,14 +358,16 @@ def build_branch(main_pts, br, tag="branch"):
             fail("branch tile %d sits at s=%d, off the %d unit branch" % (i + 1, t["s"], L))
         if "to_s" in t and not (0 <= t["to_s"] < L):
             fail("branch tile %d to_s=%d is off the %d unit branch" % (i + 1, t["to_s"], L))
-    return {"pts": bp, "y": y, "fork_s": k * STEP, "join_s": j * STEP, "len": L, "ns": len(bp)}
+    s_eng = [nearest_s(bp, p[0], p[1]) * STEP for p in wpts] if not br.get("fillet") else None
+    return {"pts": bp, "y": y, "wpts": wpts, "rwpts": pts, "s_eng": s_eng, "fork_s": k * STEP, "join_s": j * STEP, "len": L, "ns": len(bp)}
 
 
 def main():
     files = sorted(glob.glob(os.path.join(STAGES_DIR, "stage*.json")))
     if not files:
         sys.exit("no stage JSON files in %s" % STAGES_DIR)
-    out = '/* generated by tools/make_track.py from stages/stage*.json */\n#define TRACK_STEP %d\n' % STEP
+    out = ('/* generated by tools/make_track.py from stages/stage*.json */\n#define TRACK_STEP %d\n' % STEP +
+           'typedef struct { int s, x, z, a_in, a_out, k; } track_corner_t;   /* 45-degree corner chamfer (main.c track_pos_r) */\n')
     notes = []
     for path in files:
         stage = json.load(open(path))
@@ -301,7 +375,7 @@ def main():
         for j, part in enumerate(parts):
             pts, y = build(path, part)
             name = stage["track"] if len(parts) == 1 else stage["track"] + chr(65 + j)
-            out += emit(name, pts, y)
+            out += emit(name, pts, y, main_corners(part, len(pts) * STEP))
             notes.append("%s%s loop %d units, start [%d, %d]" % (os.path.basename(path), "" if len(parts) == 1 else " part %d" % (j + 1), len(pts) * STEP, round(pts[0][0]), round(pts[0][1])))
             for k, br in enumerate(part.get("branches", [])):
                 try:
@@ -309,7 +383,8 @@ def main():
                 except ValueError as e:
                     sys.exit(str(e))
                 bname = name + "B" + str(k)
-                out += emit_open(bname, info["pts"], info["y"], info["fork_s"], info["join_s"])
+                out += emit_open(bname, info["pts"], info["y"], info["fork_s"], info["join_s"],
+                                 poly_corners(info["rwpts"], False, 0, 0, info["wpts"], info.get("s_eng")))
                 notes.append("%s branch %d units, fork s=%d join s=%d" % (bname, info["len"], info["fork_s"], info["join_s"]))
     old = open(OUT).read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:

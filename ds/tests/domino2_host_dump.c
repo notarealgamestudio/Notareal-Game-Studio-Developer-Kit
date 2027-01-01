@@ -1008,12 +1008,14 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* ---- 13e. grid board: every snapped 100-unit row steps exactly one 100-unit cell along one axis on all
-     * stages, parts and routes (main loops wrap; a branch is open and its last row steps onto the join cell);
-     * the gold arrowhead's cell-to-cell step is one axis step too, so it points along the board and follows
-     * the corners; the corner rows really exist (a change of axis) ---- */
+    /* ---- 13e. grid board: the board rows follow the 100-unit world cell grid on all stages, parts and routes.
+     * On a straight run every 100-unit row steps one axis cell (main loops wrap; a branch is open and its last
+     * row steps onto the join cell); through a corner chamfer the rows step one diagonal cell (the original's
+     * 45-degree corner run) and two rows of a diagonal run can share one cell.  So after dropping repeated cells
+     * every step is one grid step (axis or 45-degree diagonal), the direction changes only 45 degrees at a time
+     * (no square corner left) and the gold kite's cell-to-cell step is one such step too. ---- */
     {
-        int rows = 0, bad = 0, turns = 0, arrow_bad = 0;
+        int rows = 0, bad = 0, dup = 0, diag = 0, turns = 0, sharp = 0, arrow_bad = 0, arrow_diag = 0, arrow_n = 0;
         for (int s = 0; s < NSTAGE; s++) {
             load_stage(s); reset_level();
             for (int p = 0; p < STAGES[s].nparts; p++) {
@@ -1024,33 +1026,41 @@ int main(int argc, char **argv) {
                     for (int a = 0; a < L - 50; a += 100) {
                         int x0, z0, a0, x1, z1, a1, ns = a + 100;
                         if (r > 0) { if (ns >= L) ns = L - 1; } else ns = wrap_r(r, ns);
-                        track_pos_r(r, a, 0, &x0, &z0, &a0); x0 = snap_cell(x0); z0 = snap_cell(z0);
-                        track_pos_r(r, ns, 0, &x1, &z1, &a1); x1 = snap_cell(x1); z1 = snap_cell(z1);
+                        board_cell_r(r, a, 0, &x0, &z0, &a0); board_cell_r(r, ns, 0, &x1, &z1, &a1);
                         int dx = x1 - x0, dz = z1 - z0;
                         rows++;
-                        if (!((dx == 0 && (dz == 100 || dz == -100)) || (dz == 0 && (dx == 100 || dx == -100)))) bad++;
-                        else {
-                            int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
-                            if (have && (ux != px || uz != pz)) turns++;
-                            px = ux; pz = uz; have = 1;
+                        /* the gold kite: from the cell two rows ahead, the next distinct cell ahead of it */
+                        {
+                            int as = a + 200, ar = r;
+                            if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
+                            else as = wrap_r(ar, as);
+                            int qx0, qz0, qa0; board_cell_r(ar, as, 0, &qx0, &qz0, &qa0);
+                            int fx = 0, fz = 0, fnd = 0;
+                            for (int dn = 100; dn <= 300 && !fnd; dn += 100) {
+                                int an = ar > 0 ? (as + dn >= route_len(ar) ? route_len(ar) - 1 : as + dn) : wrap_r(ar, as + dn);
+                                int qx1, qz1, qa1; board_cell_r(ar, an, 0, &qx1, &qz1, &qa1);
+                                if (qx1 != qx0 || qz1 != qz0) { fx = qx1 - qx0; fz = qz1 - qz0; fnd = 1; }
+                            }
+                            if (!fnd || (fx == 0 && fz == 0) || fx < -100 || fx > 100 || fz < -100 || fz > 100) arrow_bad++;
+                            else { arrow_n++; if (fx && fz) arrow_diag++; }
                         }
-                        /* the gold kite: from the cell two ahead to the next cell (the same rule as draw_world) */
-                        int as = a + 200, ar = r;
-                        if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
-                        else as = wrap_r(ar, as);
-                        int an = ar > 0 ? (as + 100 >= route_len(ar) ? route_len(ar) - 1 : as + 100) : wrap_r(ar, as + 100);
-                        int qx0, qz0, qa0, qx1, qz1, qa1;
-                        track_pos_r(ar, as, 0, &qx0, &qz0, &qa0); qx0 = snap_cell(qx0); qz0 = snap_cell(qz0);
-                        track_pos_r(ar, an, 0, &qx1, &qz1, &qa1); qx1 = snap_cell(qx1); qz1 = snap_cell(qz1);
-                        int qdx = qx1 - qx0, qdz = qz1 - qz0;
-                        if (!((qdx == 0 && (qdz == 100 || qdz == -100)) || (qdz == 0 && (qdx == 100 || qdx == -100)))) arrow_bad++;
+                        if (dx == 0 && dz == 0) { dup++; continue; }     /* diagonal run: two rows, one cell */
+                        if (dx < -100 || dx > 100 || dz < -100 || dz > 100) { bad++; continue; }
+                        int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+                        if (ux && uz) diag++;
+                        if (have && (ux != px || uz != pz)) {
+                            if (ux * px + uz * pz == 0 || ux * pz - uz * px == 0) sharp++;   /* a 90-degree or reverse jump */
+                            turns++;
+                        }
+                        px = ux; pz = uz; have = 1;
                     }
                 }
             }
         }
-        chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to exactly one 100-unit cell along one axis on all stages, parts and branches");
-        chk(arrow_bad == 0, "the gold kite marker's cell-to-cell step is one grid axis step at every cell, on main loops and branches");
-        chk(turns >= 20, "the grid board turns at right angles on the grid (corner rows change axis)");
+        chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to one 100-unit cell step on the world grid (axis on straights, diagonal at corners) on all stages, parts and branches");
+        chk(dup > 0 && diag > 0, "the corner rows run on diagonal cells (diagonal cell steps exist, and two rows of a diagonal run share one cell)");
+        chk(turns >= 40 && sharp == 0, "the grid board turns 45 degrees at a time at its corners (no 90-degree square corner left)");
+        chk(arrow_bad == 0 && arrow_n > 1500 && arrow_diag > 0, "the gold kite marker's cell-to-cell step is one grid cell step at every cell (axis or 45-degree diagonal), on main loops and branches");
         /* the board materials: stage 1 turns through the original stage 1's four boards round its main loop;
          * the other stages each use their own single board material */
         {
@@ -1069,6 +1079,119 @@ int main(int argc, char **argv) {
               }
               chk(ok, "every board material has a strong light/dark checker pair, so each walkable cell reads as its own square"); }
         }
+    }
+
+    /* ---- 13f. original corner turns: every grid corner carries a 45-degree chamfer (4 diagonal cells at the
+     * centre lane, clamped on short legs), heading steps by 45 degrees, the lane offset turns with the corner so
+     * there is no sideways jump, the diagonal length follows the lane (outside lane longer, inside shorter, as
+     * the original's shifted-lane 7-cell diagonal), the board cells of the chamfer are counted, and the world
+     * speed is normalized through the chamfer.  Then Dom runs through the Quick Mart's first corner in the
+     * outside lane and every frame's world step is checked (no impossible move). ---- */
+    {
+        int bad = 0, ncorner = 0, diagbad = 0, contbad = 0, cellbad = 0, spdbad = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int r = 0; r <= cp->nbr; r++) {
+                    int n = 0, L = route_len(r); const track_corner_t *cs = route_corners(r, &n);
+                    if (r == 0 && n < 4) bad++;
+                    for (int ci = 0; ci < n; ci++) {
+                        const track_corner_t *c = &cs[ci]; int k = c->k;
+                        ncorner++;
+                        if (k < 100 || k > 400 || (k % 100) != 0 || (c->x % 100) || (c->z % 100)) bad++;
+                        if (c->s - k < 0) bad++;
+                        if (c->s + k >= L) bad++;
+                        { const track_corner_t *nx = ci + 1 < n ? &cs[ci + 1] : (r == 0 ? &cs[0] : 0);
+                          if (nx) { int gap = nx->s - c->s; if (gap <= 0) gap += L; if (gap < c->k + nx->k) bad++; } }
+                        int e1x = COS(c->a_in), e1z = SIN(c->a_in), e2x = COS(c->a_out), e2z = SIN(c->a_out);
+                        int want_a = ang_to(e1x + e2x, e1z + e2z), x, z, a;
+                        if ((c->a_in % 1024) || (c->a_out % 1024)) diagbad++;
+                        {   /* the chamfer joins the straight track: for a main loop its ends are the grid points A and B
+                             * (C - k e1, C + k e2) and its centre is the chord midpoint C + k/2 (e2 - e1), inside the turn */
+                            int gax, gaz, gbx, gbz; corner_grid(c, 0, &gax, &gaz, &gbx, &gbz);
+                            int ex, ez, ea;
+                            track_pos_r(r, c->s - k, 0, &ex, &ez, &ea);
+                            if (r == 0) { if (ex != gax || ez != gaz) diagbad++; }
+                            track_pos_r(r, c->s + k, 0, &ex, &ez, &ea);
+                            if (r == 0) { if (ex != gbx || ez != gbz) diagbad++; }
+                            track_pos_r(r, c->s, 0, &x, &z, &a);
+                            if (r == 0) {
+                                if (x != (gax + gbx) / 2 || z != (gaz + gbz) / 2) diagbad++;
+                                if (a != want_a) diagbad++;
+                            } else {
+                                int w = a - want_a; w = ((w + 2048) & 4095) - 2048; if (w < 0) w = -w;
+                                if (w > 32) diagbad++;        /* a branch fork/join leans ~1 degree: still the same 45-degree diagonal */
+                            }
+                        }
+                        for (int li = 0; li < 3; li++) {
+                            int lat = (li - 1) * 200, px, pz, pa, x2, z2, a2;
+                            track_pos_r(r, c->s - k - 1, lat, &px, &pz, &pa); track_pos_r(r, c->s - k + 1, lat, &x2, &z2, &a2);
+                            { int dx = x2 - px, dz = z2 - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx + dz > 8) contbad++; }
+                            track_pos_r(r, c->s + k - 1, lat, &px, &pz, &pa); track_pos_r(r, c->s + k + 1, lat, &x2, &z2, &a2);
+                            { int dx = x2 - px, dz = z2 - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx + dz > 8) contbad++; }
+                            int have = 0, lx = 0, lz = 0, fh = 0, first_a = 0;
+                            for (int ss = c->s - k; ss <= c->s + k; ss += 4) {
+                                int xx, zz, aa; track_pos_r(r, ss, lat, &xx, &zz, &aa);
+                                if (!fh) { first_a = aa; fh = 1; }
+                                if (aa != first_a) diagbad++;      /* one heading for the whole diagonal at this lane */
+                                if (have) { int dx = xx - lx, dz = zz - lz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx > 8 || dz > 8) contbad++; }
+                                lx = xx; lz = zz; have = 1;
+                            }
+                            if (r == 0) { if (first_a != want_a) diagbad++; }
+                            else { int w = first_a - want_a; w = ((w + 2048) & 4095) - 2048; if (w < 0) w = -w; if (w > 32) diagbad++; }
+                            int ax, az, bx, bz; corner_grid(c, lat, &ax, &az, &bx, &bz);
+                            int m = bx - ax; if (m < 0) m = -m; int m2 = bz - az; if (m2 < 0) m2 = -m2;
+                            if (m != m2 || m < 100) { cellbad++; continue; }
+                            if (li == 1 && m != k) cellbad++;
+                            if (li != 1 && m != k + 200 && m != k - 200) cellbad++;      /* outer lane longer, inner shorter */
+                            int nc = 0, cx0 = 0, cz0 = 0;
+                            for (int ss = c->s - k; ss <= c->s + k; ss += 100) {
+                                int cx, cz, ca; board_cell_r(r, ss, lat, &cx, &cz, &ca);
+                                if (nc == 0 || cx != cx0 || cz != cz0) { nc++; cx0 = cx; cz0 = cz; }
+                            }
+                            if (nc != m / 100 + 1) cellbad++;
+                            {
+                                int sax, saz, sbx, sbz; corner_end_r(r, c, lat, &sax, &saz, &sbx, &sbz);
+                                int mu = sbx - sax; if (mu < 0) mu = -mu; int mv = sbz - saz; if (mv < 0) mv = -mv;
+                                int mm = (mu + mv) / 2; if (mm < 1) mm = 1;
+                                if (track_speed_scale_r(r, c->s, lat) != k * 5793 / mm) spdbad++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        chk(ncorner >= 40 && bad == 0, "every grid corner of every stage, part and branch carries a valid chamfer (k a 100-unit cut, zone inside the route, zones clear of each other)");
+        chk(diagbad == 0, "a corner turns on the 45-degree diagonal: the chamfer cuts across the corner between the two legs, its heading is that 45-degree diagonal, and every point of the chamfer heads that way");
+        chk(contbad == 0, "track_pos is continuous in s and lat through both ends of every chamfer and walks the diagonal in short even steps (no sideways jump)");
+        chk(cellbad == 0, "the chamfer's board cells are one diagonal row: 5 cells at the centre lane (4 diagonal steps), longer in the outer lane and shorter in the inner lane");
+        chk(spdbad == 0, "the corner speed scale keeps the world speed constant (s advances by 1/q where q = |B-A| / 2k)");
+        load_stage(0); reset_level();
+        { int n = 0; const track_corner_t *cs = route_corners(0, &n);
+          chk(n == 4 && cs[0].s == 3400 && cs[0].x == 2400 && cs[0].z == 1900 && cs[0].a_in == 0 && cs[0].a_out == 3072 && cs[0].k == 400,
+              "the Quick Mart's first corner is the original's 4-cell diagonal chamfer at (2400, 1900), heading +x into the 45-degree (-45 degrees) diagonal"); }
+        /* Dom runs through that corner in the outside lane (LEFT held): no frame moves him more than a normal run
+         * step, and the chamfer frames really are diagonal */
+        reset_level(); state = ST_RUN; timer = 0; drag_t = 0; fast_t = 0; slow_t = 0; stall_t = 0; reel_t = 0; tilefx = 0;
+        ps16 = (3400 - 900) << 4; plat = -200; lay_cool = 0;
+        {
+            int f, px = 0, pz = 0, have = 0, maxstep = 0, diagf = 0, reached = 0, wall = 0;
+            for (f = 0; f < 400 && state == ST_RUN; f++) {
+                step(PAD_LEFT, 1);
+                int ss = cur_s(PS), x, z, a; track_pos_r(0, ss, plat, &x, &z, &a);
+                if (ss > 3400 + 600) reached = 1;
+                if (have) {
+                    int dx = x - px, dz = z - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz;
+                    int d2 = dx > dz ? dx : dz; if (d2 > maxstep) maxstep = d2;
+                }
+                if (ss >= 3400 - 400 && ss <= 3400 + 400) { diagf++; if (a != ang_to(COS(0) + COS(3072), SIN(0) + SIN(3072))) wall++; }
+                px = x; pz = z; have = 1;
+            }
+            chk(reached && maxstep <= 11, "running the Quick Mart's first corner in the outside lane moves Dom a normal run step every frame (no impossible sideways jump; old build: ~44 units a frame)");
+            chk(diagf >= 20 && wall == 0, "through the whole corner Dom heads the 45-degree diagonal for the diagonal run, at constant world speed");
+        }
+        load_stage(0); reset_level(); to_title();
     }
 
     /* ---- 13d. the sequel's economy (A1): each stage's stock sits in the original's 88..150 range and a whole-lap

@@ -86,6 +86,40 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
     ok(Math.abs(hit.s - near.s) <= 64 && Math.abs(hit.lat - near.lat) <= 2, 'nearest point recovers s/lat on the ' + near.name);
 }
 
+/* ---- 4b. corners: 45-degree chamfers in the editor match the generated tracks.h and the game's corner turns ---- */
+{
+    const nc = {}, cornersH = {};
+    for (const m of tracksH.matchAll(/#define (T[0-9A-Z]+)_NC (\d+)/g)) nc[m[1]] = +m[2];
+    for (const m of tracksH.matchAll(/static const track_corner_t (T[0-9A-Z]+)_C\[\d+\]=\{([\s\S]*?)\};/g)) {
+        const arr = [];
+        for (const q of m[2].matchAll(/\{([^}]*)\}/g)) { const a = q[1].split(',').map(Number); arr.push({ s: a[0], x: a[1], z: a[2], a_in: a[3], a_out: a[4], k: a[5] }); }
+        cornersH[m[1]] = arr;
+    }
+    let okAll = true;
+    for (const stage of stages) {
+        const parts = M.parts(stage);
+        parts.forEach((p, j) => {
+            const name = stage.track + (parts.length === 1 ? '' : String.fromCharCode(65 + j));
+            const tr = M.tracksForPart(p);
+            const cmp = (js, tn) => { const want = (cornersH[tn] || []).slice(0, nc[tn] || 0); if (JSON.stringify(js.corners) !== JSON.stringify(want)) { okAll = false; console.log('corner mismatch ' + tn + ' js=' + JSON.stringify(js.corners) + ' h=' + JSON.stringify(want)); } };
+            cmp(tr.main, name);
+            (p.branches || []).forEach((b, k) => cmp(tr.branches[k], name + 'B' + k));
+        });
+    }
+    ok(okAll, 'the editor track corners are identical to the generated corner tables in tracks.h for every campaign loop, part and branch');
+    const m0 = M.mainTrack(M.parts(stages[0])[0]);
+    eq(JSON.stringify(m0.corners[0]), JSON.stringify({ s: 3400, x: 2400, z: 1900, a_in: 0, a_out: 3072, k: 400 }), 'the Quick Mart first corner (C=2400,1900, k=400)');
+    const near = (p, x, z) => Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - z) < 0.01;
+    ok(near(M.pointAt(m0, 3000, 0), 2000, 1900) && near(M.pointAt(m0, 3400, 0), 2200, 1700) && near(M.pointAt(m0, 3800, 0), 2400, 1500),
+        'the corner chamfer runs on the 45-degree diagonal from (2000,1900) to (2400,1500): centre lane steps 200x200 through the chord midpoint (2200,1700)');
+    ok(near(M.pointAt(m0, 3400, -200), 2300, 1800) && near(M.pointAt(m0, 3000, 200), 2000, 1700) && near(M.pointAt(m0, 2999, 200), 1999, 1700),
+        'the chamfer follows the lane (outside lane 600x600 = 7 diagonal cells) and joins the straight track without a jump');
+    for (const [s, lat] of [[3400, 0], [3400, -150], [3150, 120], [3650, -80], [4000, 200]]) {
+        const p = M.pointAt(m0, s, lat), h = M.nearestOnTrack(m0, p[0], p[1]);
+        ok(Math.abs(h.s - s) <= 8 && Math.abs(h.lat - lat) <= 2, 'editor nearest point recovers s/lat at/around the corner (' + s + ',' + lat + ')');
+    }
+}
+
 /* ---- 5. validation catches bad placements before export ---- */
 {
     const bad = M.defaultStage(9); bad.tricks[1].name = bad.tricks[0].name;

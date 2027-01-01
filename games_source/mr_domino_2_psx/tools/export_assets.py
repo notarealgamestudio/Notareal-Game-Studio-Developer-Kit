@@ -156,9 +156,11 @@ except Exception as e:
     print('splash FAILED (needs Pillow + the Domino Run asset tool):', e)
 
 # the title screen: the real Mr. Domino model rendered as the title figure (tools/title_char.png, make_title_char.py),
-# then our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py
+# then our own 320x240 15-bit title picture (build_assets_local/titlebg.bin), drawn by make_title.py, and the
+# crisp 2D Mr. Domino sprites for the title screen and the boot notice (titlespr.bin, noticespr.bin)
 subprocess.run([sys.executable, os.path.join(HERE, 'make_title_char.py')], check=True)
 subprocess.run([sys.executable, os.path.join(HERE, 'make_title.py'), out], check=True)
+subprocess.run([sys.executable, os.path.join(HERE, 'make_hero_sprite.py'), out], check=True)
 
 # the owner's music: the seven MP3s in the repo root become CD-DA WAVs in build_assets_local/music/ and
 # src/bgm.h (CD track numbers and lengths); iso.xml puts the WAVs on the disc as audio tracks 2..8

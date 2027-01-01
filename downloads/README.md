@@ -1,19 +1,20 @@
-# Mr. Domino 2: complete disc with working audio (37th build, 31 December 2026) - GoFile
+# Mr. Domino 2: complete disc, the original's square-cell board (39th build, 1 January 2027) - GoFile
 
-`mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`; `mr_domino_2.bin` + `mr_domino_2.cue`).
-GoFile download: https://gofile.io/d/gQDMdjpx . This is the Mr. Domino 2 disc the owner asked for: the complete
-300+ MB disc (`mr_domino_2.bin` 400,136,352 B = 381 MB, 170,126 sectors) with the seven songs as CD-XA audio in
-the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, AND the seven songs
-kept as CD-DA audio tracks 2..8, so it is the complete disc (the 31d complete disc plus the 77 MB XA copy in the
-data track). `mr_domino_2.cue` 347 B, md5 `ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8,
-no pregap before the songs). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch
-pcsx_rearmed), with XA decoding on: it is the default, and the core option `pcsx_rearmed_noxadecoding=disabled`
-makes the music silent. The music in this disc is the same CD-XA stream that the 31e disc used (same EXE).
+`mr_domino_2.zip` (324,339,425 B, md5 `99e59928629f89fb9c5b47f4947a2cd3`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/mNVirMLl . This is the complete 300+ MB Mr. Domino 2 disc rebuilt as the
+original's board of 100 x 100 square cells: the lane is a visible checkerboard of square tiles you can count,
+every domino stands in one square cell in the walker's lane column, every floor tile and trick switch covers
+one square cell, the course turns at right angles on the 100-unit grid (no curves), and a gold arrowhead on
+the lane ahead of Mr. Domino points the way, turning with the course at corners. The golden track band, kerbs,
+repeating chevrons, cyan heading kite and the old floating gems are gone. Evidence from the original game
+(stored captures and the overlay decode): `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`.
 
-- `mr_domino_2.bin` - 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mrdom2.exe` inside 972,800 B, md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31e disc).
-- The game plays music only from `MOV/MUSIC.XA` in the data track (CD-XA, file 1, channels 0..6, 8-sector interleave) and never calls `CdlPlay`; the audio tracks are not read by the game.
-- Checked in pcsx_rearmed (captured PCM): boots to the title, title song starts at 2.6 s, Quick Mart attract run plays song 2 after the stage load. Host test: 732 pass, 0 fail. NOT checked on the RG DS Plus or by ear.
-- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-seventh build".
+- `mr_domino_2.bin` - 400,025,808 B (170,079 sectors), md5 `5681090ba1b81900773da5b93b320da2`; `mrdom2.exe` inside 974,848 B, md5 `eaa998f3fd9af9cf799ba4a3dbdb3083`.
+- `mr_domino_2.cue` - 347 B, md5 `9c9bce5cb304dc0e4917b294d7c10542` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The songs are also CD-XA audio in the data track (`MOV/MUSIC.XA`), so the music plays in cores that ignore CD-DA audio tracks.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed), with XA decoding on: it is the default, and `pcsx_rearmed_noxadecoding=disabled` makes the music silent.
+- Checked in pcsx_rearmed (HLE BIOS): splash, memory-card notice, title, Quick Mart run and attract demo with the square-cell checkerboard, one domino per cell, the gold arrowhead ahead (up the lane, then right at the first corner), one-cell recover/accel tiles and one-cell trick pads, the blue rule-zone cell checker, a trick cutscene camera and the move to the next stage. Host harness 709 pass, 0 fail; engine test 715 pass, 0 fail; editor test 114 pass, 0 fail; all generator `--check` tools pass. NOT checked on the RG DS Plus, by ear, the original disc re-run (not on this machine now), or stages 2-8 and branch forks in the emulator.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-ninth build".
+- Previous build (38th build, 31 December 2026, four owner faults: notice/title Mr. Domino, title screen, straight-behind camera with white road arrows and cyan kite, big 184-188 unit tiles): GoFile https://gofile.io/d/t9J9hvaF , zip 322,546,302 B md5 `207884530b2a882db300e6226ca826c6`.
 
 # ROM pack (31 December 2026, e): `Notareal_ROMs_all_updated_2026-12-31e.zip` (GoFile)
 

@@ -540,7 +540,7 @@ int main(int argc, char **argv) {
 
     /* ---- 7. a full lap, then bumping the first domino starts the chain; Dom stands still while it falls ---- */
     begin(0, 0);
-    plat = -100; step(0, 12);
+    plat = 0; step(0, 12);                  /* the centre lane is clear: no side tile, no intruder reach, no branch */
     {
         int f = 0, p0;
         step(PAD_CROSS, 70);                        /* a short line at the start, clear lane */
@@ -724,8 +724,8 @@ int main(int argc, char **argv) {
         }
         chk(STAGES[stage].ntile == 10 && nr == 3 && nrs == 2 && na == 1 && nd == 1 && nh == 3 && nh - hb == 2,
             "the library holds 10 tiles: 3 recover, 2 reset, 1 accel, 1 decel and 3 hints (1 branch, 2 on the main loop)");
-        chk(hb == 1 && STAGES[stage].parts[0].nbr == 2 && STAGES[stage].parts[0].br[0].ntile == 1,
-            "the library hint tile sits on the centre-stack detour branch, with a plain side lane as the second route");
+        chk(hb == 1 && STAGES[stage].parts[0].nbr == 1 && STAGES[stage].parts[0].br[0].ntile == 1,
+            "the library hint tile sits on the single centre-stack detour branch");
     }
 
     /* ---- 12. a domino laid on a trick switch arms it; the falling chain presses it and it fires ---- */
@@ -843,16 +843,14 @@ int main(int argc, char **argv) {
     {
         int f;
         const part_t *p1 = &STAGES[0].parts[0], *p2 = &STAGES[1].parts[0], *p5 = &STAGES[4].parts[0], *p6 = &STAGES[5].parts[0];
-        chk(p1->nbr == 2 && p2->nbr == 2 && p5->nbr == 2 && p6->nbr == 2 && STAGES[2].parts[0].nbr == 1
-            && STAGES[3].parts[0].nbr == 1 && STAGES[6].parts[0].nbr == 1 && STAGES[6].parts[1].nbr == 1
-            && STAGES[6].parts[2].nbr == 1 && STAGES[7].parts[0].nbr == 1,
-            "every stage carries alternate routes: two each on the Quick Mart, toy store, boardwalk and station, one each on the diner, arcade and BATTLEFIELD, and one on each toy factory part");
-        chk(p1->br[1].ngad == 0 && p1->br[1].ntile == 0 && p1->br[1].len > 1000 && p2->br[1].ngad == 0
-            && p2->br[1].ntile == 0 && p5->br[1].ngad == 0 && p6->br[1].ngad == 0,
-            "the extra side lanes are optional routes with no switches or tiles of their own");
-        chk(p1->br[0].len > 1000 && p1->br[0].ntile == 1 && p2->br[0].ngad == 1 && p2->br[0].len > 1000
-            && p5->br[0].len > 1000 && p6->br[0].len > 1000,
-            "each branch has its own track, fork/join and the planned switches or hint tile");
+        chk(p1->nbr == 1 && p2->nbr == 1 && p5->nbr == 1 && p6->nbr == 1 && STAGES[2].parts[0].nbr == 0
+            && STAGES[3].parts[0].nbr == 0 && STAGES[6].parts[0].nbr == 0 && STAGES[6].parts[1].nbr == 0
+            && STAGES[6].parts[2].nbr == 0 && STAGES[7].parts[0].nbr == 0,
+            "only the four planned detours remain (library stockroom, toy store shelf climb, boardwalk sand ramp, station footbridge); every other part is one clean ring with no side branches");
+        chk(p1->br[0].len > 1000 && p1->br[0].ntile == 1 && p1->br[0].ngad == 0 && p2->br[0].ngad == 1 && p2->br[0].ntile == 1
+            && p2->br[0].len > 1000 && p5->br[0].len > 1000 && p5->br[0].ngad == 0 && p5->br[0].ntile == 0
+            && p6->br[0].len > 1000 && p6->br[0].ngad == 0 && p6->br[0].ntile == 0,
+            "each kept branch has its own track, fork/join and the planned switches or hint tile");
         /* library detour: steering away keeps the main ring, steering to its side takes the branch */
         load_stage(0); reset_level(); state = ST_RUN; timer = 0;
         { const br_t *b = &p1->br[0]; int start = b->fork_s > 800 ? b->fork_s - 800 : 0;
@@ -1485,10 +1483,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {81, 68, 70, 52, 88, 99, 60, 39};   /* tools/gen_stage_art.py pass (B4: denser, closer scenery) */
+        static const int NSC[8] = {92, 86, 79, 89, 80, 114, 83, 54};   /* tools/gen_stage_art.py pass on the clean rings (B4: denser, closer scenery) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own denser scenery prop set (81, 68, 70, 52, 88, 99, 60 and the play-room BATTLEFIELD's 39)");
+        chk(ok, "each new stage carries its own denser scenery prop set (92, 86, 79, 89, 80, 114, 83 and the play-room BATTLEFIELD's 54)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
@@ -1503,7 +1501,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 81, "the Quick Mart run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 92, "the Quick Mart run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */

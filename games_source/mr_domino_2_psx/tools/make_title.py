@@ -6,9 +6,11 @@ reimagining: a flecked tan paper board, a torn green zigzag band across the midd
 (NO ONE CAN STOP / Mr. DOMINO 2) top left, the torn blue-white cut-out sticker top right (in the shape of the real
 Mr. Domino model, tools/title_char.png from make_title_char.py) and the small copyright lines at the bottom.
 
-This one picture is both the title screen and the start menu, as in the original: the game itself draws the real
-playable character live in 3D on it (same model, texture sheet and palette as the run and SELECT CHARACTER), the
-red PRESS ANY BUTTON!! line, the menu lines and the changed "BEST n" line.
+This picture is the title board and the start menu board: the game draws Mr. Domino on the title screen as a
+crisp 2D sprite made from the real playable character's own model render (tools/make_hero_sprite.py), and adds
+the red PRESS ANY BUTTON!! line, the menu lines and the changed "BEST n" line.  The title screen therefore
+shows Mr. Domino as he looks in the game (face, quiff, arms, legs and pips), not a low-resolution 3D draw or a
+plain domino block.
 
 Needs Pillow and tools/fonts/Fredoka.ttf (SIL Open Font License, see tools/fonts/Fredoka-OFL.txt).
 Usage: make_title.py [out dir]     (default: build_assets_local next to tools/)
@@ -149,12 +151,16 @@ im.paste(green, mask=gm)
 # The sticker is the same character art as the mascot (tools/title_char.png): a white Mr. Domino cut-out with a
 # cyan-blue rim and a dark torn shadow behind it, and the text BACK FROM THE BONEYARD on his body.
 layer = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0))
-st_h = P(74)
+# The sticker is bigger and carries legible text (the old 74 px sticker squeezed 3 lines into 5.8 px letters that
+# could not be read on the handheld): 96 px tall, white body with the face kept from the render, and a white
+# belly label where BACK FROM / THE / BONEYARD is written in bold 8 px dark lettering.
+ST_H = 96
+st_h = P(ST_H)
 st_char = Image.open(CHAR).convert('RGBA')
 st_w = int(round(st_char.size[0] * st_h / float(st_char.size[1])))
 st_char = st_char.resize((st_w, st_h), Image.LANCZOS)
 st_x0 = P(314) - st_w
-st_y0 = P(6)
+st_y0 = P(4)
 st_mask = Image.new('L', (W * S, H * S), 0)
 st_mask.paste(st_char.split()[3], (st_x0, st_y0))
 st_blue = st_mask.filter(ImageFilter.MaxFilter(17))       # cyan-blue rim round the character shape
@@ -163,12 +169,30 @@ st_shadow.paste(st_blue, (P(5), P(4)))                    # dark torn shadow beh
 layer.paste((16, 12, 16, 235), mask=st_shadow)
 layer.paste(BLUE + (255,), mask=st_blue)
 layer.paste((252, 248, 244, 255), mask=st_mask)
+# keep the face (eyes and smile, the dark pixels in the top third of the render) on the white cut-out
+st_px = st_char.load()
+st_dark = Image.new('L', (W * S, H * S), 0)
+st_dp = st_dark.load()
+for yy in range(0, int(st_h * 0.36)):
+    for xx in range(st_w):
+        r, g, b, a = st_px[xx, yy]
+        if a > 128 and (r * 3 + g * 6 + b) // 10 < 130:
+            st_dp[st_x0 + xx, st_y0 + yy] = 255
+# the white belly label (inside the body silhouette only), then the 3 text lines in bold dark lettering
+label = Image.new('L', (W * S, H * S), 0)
+ld = ImageDraw.Draw(label)
+lx0 = st_x0 + int(st_w * 0.20); lx1 = st_x0 + int(st_w * 0.80)
+ly0 = st_y0 + int(st_h * 0.34); ly1 = st_y0 + int(st_h * 0.78)
+ld.rounded_rectangle([lx0, ly0, lx1, ly1], radius=P(5), fill=255)
+label = Image.composite(label, Image.new('L', (W * S, H * S), 0), st_mask)
+layer.paste((252, 248, 244, 255), mask=label)
+layer.paste(INK + (255,), mask=st_dark)
 d = ImageDraw.Draw(layer)
 st_cx = (st_x0 + st_w / 2.0) / S
-f_back = font(5.8, b'Bold')
-d.text((P(st_cx), P(st_y0 / S + 0.39 * 74)), "BACK FROM", font=f_back, fill=(26, 20, 24, 255), anchor='ms')
-d.text((P(st_cx), P(st_y0 / S + 0.51 * 74)), "THE", font=font(5.0, b'Bold'), fill=(26, 20, 24, 255), anchor='ms')
-d.text((P(st_cx), P(st_y0 / S + 0.64 * 74)), "BONEYARD", font=f_back, fill=(26, 20, 24, 255), anchor='ms')
+f_back = font(8.0, b'Bold')
+d.text((P(st_cx), P(st_y0 / S + 0.49 * ST_H)), "BACK FROM", font=f_back, fill=(22, 16, 34, 255), anchor='ms')
+d.text((P(st_cx), P(st_y0 / S + 0.60 * ST_H)), "THE", font=font(7.2, b'Bold'), fill=(22, 16, 34, 255), anchor='ms')
+d.text((P(st_cx), P(st_y0 / S + 0.73 * ST_H)), "BONEYARD", font=font(7.6, b'Bold'), fill=(22, 16, 34, 255), anchor='ms')
 im = Image.alpha_composite(im.convert('RGBA'), layer).convert('RGB')
 
 # ---------------------------------------------------------------- logo lettering, top left

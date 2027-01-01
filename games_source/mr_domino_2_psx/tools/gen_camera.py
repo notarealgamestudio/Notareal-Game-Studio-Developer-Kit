@@ -47,13 +47,16 @@ def rail_for(loop, loop_json, n_anchors=None):
         j = (i + 11) % n                       # ~350 units of look-ahead
         turn = wrap_deg(heading(pts, j) - heading(pts, i))
         at = min(1.0, abs(turn) / 55.0)
-        # the original's in-play camera (measured on its stage 1): far behind and high, looking down about 42
-        # degrees, and swung round to the side so the lane runs diagonally across the screen (quarter view).
-        back = int(round(940 - 60 * at + (k % 3 - 1) * 8))
-        height = int(round(900 - 40 * at))
-        pitch = int(round(42 + 3 * at))
-        yaw = int(round(22 + max(-8.0, min(8.0, turn * 0.22))))
-        out.append([s, max(760, min(1100, back)), max(760, min(1100, height)), pitch, yaw])
+        # the original's in-play camera (measured on its stage 1): closer and lower than the old 940/900 rail
+        # (host check B10: back ~760, height ~720, pitch ~39), now straight behind the walker (yaw offset 0): the
+        # lane ahead runs up the screen, so the direction of travel, the next row and the next bend read at a
+        # glance.  The old 22-degree side swing turned the lane diagonally and, with the zigzag chicanes, hid
+        # where the course went.
+        back = int(round(770 - 50 * at + (k % 3 - 1) * 8))
+        height = int(round(730 - 40 * at))
+        pitch = int(round(39 + 3 * at))
+        yaw = 0
+        out.append([s, max(700, min(820, back)), max(660, min(760, height)), pitch, yaw])
     out.sort(key=lambda a: a[0])
     return out
 

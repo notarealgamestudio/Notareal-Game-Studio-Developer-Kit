@@ -5496,6 +5496,21 @@
       "owner": "freebuff",
       "updated": "2027-01-01",
       "notes": "Done by freebuff. north_film_play() in world.c runs after the NOTAREAL mark and before the title loop (north_intro_play is a wrapper): five 3D beats with bottom cassette-label cards - corner-store robbery with pistol, register drawer and flying bills; drive-by in the Regal on Smokey City with arm, pistol and blast; Palomino dancer in bikini (build_club_look 0) with the seated player throwing 30 bills; black pimp suit with six women walking the block; pistol brought up to the lens, shot at frame 134, blast 134-137, both screens white 138-145, fade to black 146-165, then the title screen. 1,296 frames total (~21.6 s). Film music bgm_start(3) so the title track is never current; START/A/B/touch skips to title. Static card cached in film_card_cache; direct Bitmap16 fade writes use BIT(15). New ds/tests/north_intro_probe.py (ELF-parsed north_film_scene/north_film_frame hooks): 18 passed 0 failed plus skip child 1/0; beat screenshots viewed. Final ROM 1,317,488 B md5 c3c120d03ecdfcc13a0b9daee2af6347 at all three paths. Existing checks: release strict, nightlife and replan probes pass. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, hardware frame rate."
+    },
+    {
+      "id": "WP-7.215",
+      "area": "Mr. Domino 2 (PSX): stable frame rate, room camera and one-second trick cutscenes (43rd build)",
+      "consoles": [
+        "psx"
+      ],
+      "symptom": "Owner asked to apply the original-game findings to Mr. Domino 2: the game needs a stable frame rate and must function like the original. In the 42nd build the camera leaves Mr. Domino during chain fall, each extra trick spends about 5.9 s in a 100-frame cutscene plus a 32-frame hold at about 23 fps, the cutscene shows a second fake row shot and a trick-name banner, and there is no room-varied camera.",
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2027-01-01",
+      "notes": "Claimed 2027-01-01 by freebuff. Apply the measured original fixes: keep the ST_CHAIN camera on the player; room-varied camera rail anchors with a side offset (8 anchors stage 1, 24 stage 4) and a room-change flash; a single-shot 30-frame gadget cutscene with eased push-in/out, no second shot, no fake next-row fall, no trick-name banner; remove the post-cutscene hold; independent 45-frame popup; lighter cutscene effects so the game holds 30 fps. Check host harness, generators and pcsx_rearmed.",
+      "done_when": "Host harness ALL OK, test_domino2.js and test_domino2_editor.js pass, generators --check pass, PSX disc builds, and pcsx_rearmed shows 30 fps during play and cutscenes, Mr. Domino visible during chain fall, and about 1 s per extra trick; README, session log, knowledge entry and task board updated; commit and push main.",
+      "suggest": "freebuff",
+      "depends": []
     }
   ]
 }

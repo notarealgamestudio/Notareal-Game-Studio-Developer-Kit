@@ -2044,9 +2044,9 @@ static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx
     t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
     addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
 }
-/* the same flat floor quad from four WORLD corners (x0,z0)-(x1,z1)-(x2,z2)-(x3,z3) in cyclic order.  The course
- * band uses this as one ribbon whose corners sit on the track's own lateral frame at each sample, so two
- * neighbours share their corner points exactly and a bend leaves no wedge gap. */
+/* the same flat floor quad from four WORLD corners (x0,z0)-(x1,z1)-(x2,z2)-(x3,z3) in cyclic order.  The gold
+ * direction arrowhead uses this for its flat triangles on the snapped cells.  A degenerate corner (two corners
+ * equal) gives a triangle from one of the two halves. */
 static void draw_floor_quadw(int y, int x0, int z0, int x1, int z1, int x2, int z2, int x3, int z3, int r, int g, int b, int zbias) {
     if (nextpri + 64 >= pktend) return;
     SVECTOR v[4];
@@ -2523,7 +2523,10 @@ static void draw_board(void) {
             if (visible(x, z, 700)) draw_board_cell(x, y, z);
             int dirs[2][2]; int nd = 0;
             for (int pass = 0; pass < 2; pass++) {
-                int sx, sz, sa; track_pos_r(r, wrap_r(r, s + (pass ? 100 : -100)), 0, &sx, &sz, &sa);
+                int ns = s + (pass ? 100 : -100), sx, sz, sa;
+                if (r > 0) { if (ns < 0) ns = 0; if (ns >= L) ns = L - 1; }   /* a branch is open: its last cell steps onto the join cell */
+                else ns = wrap_r(r, ns);
+                track_pos_r(r, ns, 0, &sx, &sz, &sa);
                 sx = snap_cell(sx); sz = snap_cell(sz);
                 int dx = pass ? sx - x : x - sx, dz = pass ? sz - z : z - sz;
                 if (dx == 0 && dz == 0) continue;          /* both sides of the seam map to one cell: no step */
@@ -2543,10 +2546,12 @@ static void draw_board(void) {
         }
     }
 }
-/* the original's gold direction arrowhead: a flat gold arrowhead with a dark underlay lying on the lane cell
- * ahead of Mr. Domino, pointing the way he goes from that cell (the captures show the little gold arrowhead on
- * the checkerboard ahead of him: orig_play_band_8300.png, stage1_lap_2.png frames 9224 and 9256).  Corners are
- * in WORLD coordinates on the snapped cells, so the head points along a grid axis exactly. */
+/* the gold direction marker: a flat notched arrowhead with a dark underlay lying on the lane cell ahead of
+ * Mr. Domino, pointing from that cell to the next cell on his route.  The original shows a small gold
+ * kite/arrowhead marker flat on the floor ahead of him (shots/orig_events/orig_play_band_8300.png and
+ * orig_play_band_9500.png); drawing it as an arrowhead that follows the grid, and the cell it sits on, are
+ * this build's reading (docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md).  Corners are in WORLD coordinates on
+ * the snapped cells, so the head points along a grid axis exactly. */
 static void draw_dir_arrow(int x, int y, int z, int dx, int dz) {
     int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
     if (ux == 0 && uz == 0) return;
@@ -2571,11 +2576,17 @@ static void draw_world(void) {
     draw_board();
     /* the gold direction arrowhead on the lane cell ahead of the player */
     if (state == ST_RUN) {
-        int ps = cur_s(PS), cs = cell_s(ps), sa = wrap_r(route, cs + 400), al = rail_lat(plat);
+        int ps = cur_s(PS), al = rail_lat(plat), ar = route, as = cell_s(ps) + 400;
+        if (ar > 0) {                                  /* open branch: past its end the arrow continues on the main loop after the join */
+            int bl = route_len(ar);
+            if (as >= bl) { as = cp->br[ar - 1].join_s + (as - bl); ar = 0; }
+            as = wrap_r(ar, as);
+        } else as = wrap_r(ar, as);
+        int ns = ar > 0 ? (as + 100 >= route_len(ar) ? route_len(ar) - 1 : as + 100) : wrap_r(ar, as + 100);
         int ax, az, aa, bx, bz, ba;
-        track_pos_r(route, sa, al, &ax, &az, &aa); ax = snap_cell(ax); az = snap_cell(az);
-        track_pos_r(route, wrap_r(route, sa + 100), al, &bx, &bz, &ba); bx = snap_cell(bx); bz = snap_cell(bz);
-        draw_dir_arrow(ax, ground_y_r(route, sa, al), az, bx - ax, bz - az);
+        track_pos_r(ar, as, al, &ax, &az, &aa); ax = snap_cell(ax); az = snap_cell(az);
+        track_pos_r(ar, ns, al, &bx, &bz, &ba); bx = snap_cell(bx); bz = snap_cell(bz);
+        draw_dir_arrow(ax, ground_y_r(ar, as, al), az, bx - ax, bz - az);
     }
     /* the stage rule's floor zone (freezer, lift, spill, conveyor): the square cells of the zone in a tinted
      * two-tone checker, so the zone still reads as one cell grid */
@@ -2601,9 +2612,9 @@ static void draw_world(void) {
         }
     }
     set_object(0, 0, 0, 0, 0);   /* put the world back before the floor */
-    /* the floor slab at ZB_FLOOR (60): well behind the band (-4), the rule zone and the shadows (-6) and the pads
-     * and markers (-8 .. -12); props, dominoes and the character (0, 0, -30) stay in front of it.  The 14 it used
-     * to use was close enough to the band that a big 200-unit floor cell won the depth race and covered the gold. */
+    /* the floor slab at ZB_FLOOR (60): well behind the board cells (seam 4, tile -4), the rule zone and the
+     * shadows (-6) and the pads and markers (-8 .. -12); props, dominoes and the character (0, 0, -30) stay in
+     * front of it. */
     for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, ZB_FLOOR); }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
@@ -2616,7 +2627,7 @@ static void draw_world(void) {
             }
             if (ok) tilt = vt;
         }
-        if (d->state != 2) draw_floor_tile(d->x, d->y + 3, d->z, (1024 - d->a) & 4095, 24, 22, 36, 78, -6);   /* dark foot shadow: white dominoes read on light floors */
+        if (d->state != 2) draw_floor_tile(d->x, d->y + 3, d->z, (1024 - d->a) & 4095, 58, 44, 26, 50, -6);   /* small soft foot shadow: it no longer covers the whole cell tile */
         set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }

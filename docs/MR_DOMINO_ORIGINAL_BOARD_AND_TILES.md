@@ -2,7 +2,9 @@
 
 Notes written on 1 January 2027 for the Mr. Domino 2 fix (39th build), after the owner said the earlier
 notes could not be trusted and asked to look at the direction of the square tiles under Mr. Domino in the
-original game, and at how the dominoes sit on each tile.
+original game, and at how the dominoes sit on each tile. A later review of the first version of this file
+found claims the captures do not prove; sections 1 and 3 are corrected and say plainly what is seen and
+what this build chose.
 
 **What this file is.** Only two kinds of evidence are used here: (1) screenshots of the original 1998 disc
 run in pcsx_rearmed that are stored in this repo, and (2) facts decoded from the original disc's own
@@ -18,32 +20,37 @@ source of the wrong "golden track band" reading in the 38th build.
 
 Files (all in `shots/`): `orig_events/orig_play_band_8300.png`, `orig_events/orig_play_lay_8600.png`,
 `orig_events/orig_play_band_9500.png`, `orig_events/stage1_chessboard.png`,
-`orig_events/stage1_lap_2.png` (3x sheet of the stage 1 run), `orig_events/orig_trick5_band_12452.png`,
-`orig_events/orig_trick2_row_topple_11356.png`, `origy_8100_up.png`, `origy_8400_up.png`,
+`orig_events/stage1_lap_2.png` (3x6 sheet of frames 9224-10224 of the stage 1 run),
+`orig_events/orig_trick5_band_12452.png`, `origy_8100_up.png`, `origy_8400_up.png`,
 `origy_8700_up.png`, `original_1998_dominoes_behind_player.png`.
 
-- **The lane is a checkerboard of square tiles.** The course floor is a strip of square tiles in two
-  tones (light gold and a darker gold-brown) with thin dark seams; the two tones alternate along a row
-  and from row to row, so single square spaces can be counted. The strip is about seven cells wide
-  (`orig_play_band_8300.png`, `stage1_lap_2.png` frames 9224 and 9256, `origy_8100_up.png`).
-- **The course is straight runs joined at right angles.** Corners are square turns on the same tile
-  grid; there are no curves, fillets or diagonal ribbons (`stage1_lap_2.png` around the turns,
-  `orig_trick5_band_12452.png`).
-- **Dominoes stand one per square cell**, in the walker's own lane column, in a single line behind him.
-  A standing domino is smaller than its square, so the tile shows around and between the dominoes; at
-  the start of a run, dominoes already placed on the mats/chessboard stand one per square as well
+- **The floor is a board of square cells, in boards of different materials and widths.** The captures
+  show a grey panel board around the lane, a gold wood/parquet strip, a blue-and-white chessboard (8 x 8
+  squares in `stage1_chessboard.png`), a red checker mat and a green numbered board
+  (`orig_play_band_8300.png`, `orig_play_band_9500.png`, `stage1_lap_2.png`,
+  `orig_trick5_band_12452.png`). The dominoes stand one per square on these boards.
+- **The stage 1 lane is a strip of square cells.** In `orig_play_band_8300.png` and
+  `orig_play_band_9500.png` the lane under Mr. Domino is a wood-gold strip of square cells with dark seams;
+  by eye it is about five to seven cells across. The seams run across and along the lane, so single
+  square spaces can be counted. In `stage1_lap_2.png` the lane cells are square and line up one per
+  domino.
+- **Corners are square turns.** In `orig_play_band_8300.png`, `orig_play_band_9500.png`,
+  `orig_trick5_band_12452.png` and `stage1_lap_2.png` the lane runs straight and turns at square angles;
+  the cell lattice goes around the turn. No curved lane or diagonal ribbon is visible in these captures.
+- **Dominoes stand one per square cell**, in a single line behind Mr. Domino. A standing domino is
+  smaller than its square, so the tile shows around and between the dominoes; at the start of a run the
+  dominoes already on the mats and the chessboard also stand one per square
   (`orig_play_lay_8600.png`, `original_1998_dominoes_behind_player.png`, `stage1_lap_2.png` frames 9840
-  and 9872).
-- **Special tiles cover squares, not strips.** The red-cross RECOVER tile, the pink R RESET tile, the blue
-  double-chevron ACCEL tile, the orange zigzag DECEL tile and the red target HINT tile are drawn flat on
-  the lane over square cells (one cell for the red cross; the blue double-chevron and the orange zigzag
-  look about one to two cells wide in the captures) (`orig_play_band_9500.png`,
-  `orig_play_band_8300.png`, `orig_trick2_row_topple_11356.png`).
-- **A small gold arrowhead lies flat on the lane ahead of Mr. Domino.** It is a yellow-gold triangle with
-  a dark edge, on the tile ahead of him, and it points the way the lane goes from there (which is the
-  way the dominoes will fall / the way the run continues). In `orig_play_band_8300.png` it sits ahead of
-  him on the board; in `stage1_lap_2.png` (frames 9224 and 9256) it lies on the tile ahead of him and
-  points along the next leg of the course.
+  and 9872, `orig_play_band_8300.png`).
+- **Special tiles cover about one square cell.** The blue double-chevron, the orange zigzag, the red cross
+  and the red gear are drawn flat on the lane over about one square cell of the board by eye (not a
+  multi-cell strip) (`orig_play_band_8300.png`, `orig_play_band_9500.png`, `stage1_lap_2.png` chessboard
+  frames).
+- **A small gold kite-shaped marker lies flat on the floor ahead of Mr. Domino** in
+  `orig_play_band_8300.png` and `orig_play_band_9500.png`: a yellow-gold triangle/kite with a dark edge,
+  about one to two cells ahead of him on the lane. That it is a direction marker, and its exact rule, is
+  **inferred**: the captures show it in only these frames, it is small, and it is not clearly visible in
+  `stage1_lap_2.png` (frames 9224-10224).
 
 ## 2. What the disc decode says (decoded from the original overlay)
 
@@ -68,21 +75,27 @@ to read the notes; the decode was made from the owner's disc earlier):
 
 These points follow the captures by eye and are choices of this build, not decoded rules:
 
-- The gold arrowhead's exact rule: which cell it sits on, how far ahead of Mr. Domino it is drawn, and
-  its exact size and colours. This build draws a flat gold arrowhead (bright gold fill 255,230,70 with a
-  dark brown outline 64,38,8) on the lane cell four cells ahead of the player, pointing from that cell to
-  the next grid cell along his route. The captures show it closer (about one to two cells ahead) and it
-  is hard to read there because it hides behind Mr. Domino at our camera angle, so this build keeps it
-  further ahead.
-- The number of cells a special tile covers: this build draws every floor tile (sprite 80 x 80 inside a
+- The gold marker's function and rule: this build draws a flat notched gold arrowhead (bright gold fill
+  255,230,70 with a dark brown underlay 64,38,8) on the lane cell four cells ahead of the player,
+  pointing from that cell to the next grid cell on his route. The captures show a smaller gold kite
+  closer to him (about one to two cells ahead) and show nothing about how it behaves at a corner or how
+  far ahead it must be, so the shape, colours and four-cell distance are this build's choice.
+- The lane width: the captures show boards of different widths (the chessboard is 8 x 8, the stage 1 gold
+  strip about five to seven cells by eye), so no single width is proven. This build draws the board from
+  the lane width: 7 cells (a centre cell and up to three cells each side) on the standard 300 half-width
+  lane, 5 cells where the lane is narrower (stage 8, lane 240).
+- The exact footprint of special tiles: this build draws every floor tile (sprite 80 x 80 inside a
   98 x 98 rim) and every trick switch on exactly one 100 x 100 cell, snapped to the world grid. The
-  original's blue double-chevron and orange zigzag look one to two cells wide in the captures.
+  captures only show that they cover about one square cell.
 - The checker tones: this build uses light (222,184,98) and dark (168,130,64) tiles, 88 x 88 inside a
-  100 x 100 dark seam cell (48,32,16), taken by eye from the captures.
+  100 x 100 dark seam cell (48,32,16), taken by eye from the captures; the original uses different
+  materials per board.
 - What the original draws at a fork or branch junction: this build draws the branch rows on the same
   100-unit world grid, so branch and main loop share their fork and join cells.
+- The domino foot shadow: the original captures do not show a marked shadow patch; this build draws a
+  small soft 50-unit brown patch (58,44,26) under each standing domino as its own choice.
 
-## 4. What this build changed (39th build, 1 January 2027)
+## 4. What this build changed (39th build, 1 January 2027; review fixes included)
 
 - **Routes** (`tools/gen_routes.py`): every campaign part is a rectilinear loop on the 100-unit grid
   (rectangles, and the Diner's L shape), corners at 90 degrees, no fillets, flat floor. Loops: stage 1
@@ -102,12 +115,16 @@ These points follow the captures by eye and are choices of this build, not decod
   main loop and every branch, a centre cell and the lane columns across it (perpendicular of the way in
   and the way out, so a corner is a cross of cells), every cell snapped to the world 100 grid and
   world-axis aligned. Each cell is a 100 x 100 dark seam quad behind an 88 x 88 tile in the checker tone
-  of the world cell (sum of grid x and z parity).
+  of the world cell (sum of grid x and z parity). A branch is an open route: its last row steps onto the
+  join cell on the main loop (the review found that this row wrapped to the fork cell instead).
 - **Gold direction arrowhead** (`draw_dir_arrow`): two flat triangles (a notched arrowhead) in world
   coordinates on the snapped cell, bright gold with a dark underlay, on the lane cell four cells ahead
-  of the player, pointing from that cell to the next cell on his route through corners.
+  of the player, pointing from that cell to the next cell on his route through corners. On a branch the
+  arrow follows the join back onto the main loop instead of wrapping to the fork.
 - **Dominoes** (`place_cell`): every domino x/z is snapped to its 100-unit cell centre; all dominoes
-  stand one per square cell in the walker's lane column.
+  stand one per square cell in the walker's lane column. The foot shadow was a 78 x 78 dark square
+  (24,22,36) that hid the cell tile under each standing domino; the review fix makes it a 50 x 50 soft
+  brown patch (58,44,26), so the cell tile shows around a standing domino.
 - **Trick pads** (`draw_world` pad loop): one cell (dark rim 49, state-colour band 46, dark ring 39,
   stage material 37, gadget picture 35 half-extents), snapped, yaw 0; state colours red required / cyan
   optional / green armed / dim grey fired; a small state-coloured gem (radius 14) floats 140 units above
@@ -121,34 +138,43 @@ These points follow the captures by eye and are choices of this build, not decod
   cyan heading kite over the player; the gold gem over the first domino (it sat beside the player and
   read as a diamond, not as a gem). The straight-behind camera, the bottom-left course mini-map and the
   HUD stay.
-- **Pad rugs** (`tools/gen_stage_art.py` `build_rugs`): the stage art rugs under the pads are snapped to
-  the cell and shrunk to one cell (half 64/72) so the stage floor art matches the one-cell pads.
+- **Pad rugs** (`tools/gen_stage_art.py` `build_rugs`): each pad rug is drawn 128 units across (half 64,
+  material) on 144 units (half 72, dark border): one cell plus a 14/22-unit border, **not** one cell. It
+  is a quad of the stage art floor mesh, which the game draws at `ZB_FLOOR` (60) behind the board cells,
+  so the pad seen in play is the one-cell `draw_world` pad; the rug is not the pad.
 
 ## 5. Checks made for the 39th build
 
 - `python3 tools/gen_routes.py --check`, `gen_camera.py --check`, `make_track.py --check`,
   `stage_data.py --check`, `make_editor_data.py --check`: all pass.
-- Host harness: 709 pass, 0 fail (`cc -std=gnu99 -O1 -w -I ds/tests/host/psx -o /tmp/domtest
-  ds/tests/domino2_host_dump.c ds/tests/domino2_host_assets.c`); `node ds/tests/test_domino2.js`: 715
+- Host harness: 712 pass, 0 fail (`cc -std=gnu99 -O1 -w -I ds/tests/host/psx -o /tmp/domtest
+  ds/tests/domino2_host_dump.c ds/tests/domino2_host_assets.c`); `node ds/tests/test_domino2.js`: 718
   pass, 0 fail; `node ds/tests/test_domino2_editor.js`: 114 pass, 0 fail; `nrknowledge.js` loads.
   Test expectations updated only for the new geometry: scenery counts (92/86/79/89/80/114/83/54), trick/tile
   `s` positions snapped to the grid, loop lengths and branch counts.
+- **New grid checks (host harness section 13e, added by the review):** over every stage, part and route
+  (more than 1500 board rows), every 100-unit row snapped to the 100-unit grid steps exactly one 100-unit
+  cell along one world axis; the arrowhead's cell-to-cell step is one axis step at every cell on main
+  loops and branches; and the board turns right angles on the grid (more than 20 corner rows).
 - Emulator (pcsx_rearmed, HLE BIOS, `ds/tools/emurun.py`): NOTAREAL splash, memory-card notice, title,
   Quick Mart run and attract demo. Seen in the final disc: the checkerboard of square cells with dark
-  seams, one domino per cell, the gold arrowhead above Mr. Domino pointing up the lane and turning right
-  at the first corner, one-cell recover tile (green cross) and one-cell trick pads (red rim required,
-  green rim armed, with their gadget picture and small gem), the one-cell blue accel tile, the blue
-  rule-zone cell checker, the trick cutscene camera on the board, the next-stage results flow. A bug
-  found in this pass was fixed: the dark seam quad and the tile quad shared one ordering-table bias, so
-  the seam drew in front of the tile and hid the far lane; the seam now sits at bias 4 behind the tile
-  at -4.
+  seams, one domino per cell with the cell tile visible around each standing domino, the gold arrowhead
+  on the lane ahead pointing up the lane and turning right at the first corner, one-cell recover tile
+  (green cross) and one-cell trick pads (red rim required, green rim armed, with their gadget picture
+  and small gem), the one-cell blue accel tile, the blue rule-zone cell checker, the trick cutscene
+  camera on the board, the next-stage results flow. Bugs found and fixed in this pass: the dark seam
+  quad and the tile quad shared one ordering-table bias, so the seam drew in front of the tile and hid
+  the far lane (seam at bias 4, tile at -4); the 78-unit foot shadow hid the cell tile under each
+  domino; the branch's last board row and the arrowhead at a branch end wrapped to the fork instead of
+  the join.
 
 ## 6. NOT verified
 
 - The original disc image is not on this machine now, so the original captures were not re-run in this
-  pass and no new trace of the original board draw routine was taken. The board rules above rest on the
+  pass and no new trace of the original board draw routine was taken. The board facts above rest on the
   stored captures and the earlier overlay decode only.
-- The exact gold arrowhead rule, tile width and colours of the original (section 3 are inferred).
+- The original's gold marker function and exact rule, the lane width, the tile footprint, the checker
+  colours and the fork/junction drawing (section 3 are inferred).
 - Stages 2-8, branch forks and joins, and the trick cutscenes of those stages were not looked at in the
   emulator for this build (only generator checks, the host harness and the editor test cover them).
 - Not run on the RG DS Plus or real hardware; sound was not heard.

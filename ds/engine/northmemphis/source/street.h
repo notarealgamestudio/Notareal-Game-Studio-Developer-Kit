@@ -46,7 +46,8 @@ void street_player_gun_draw(float px, float pz, float yaw);   /* the gun in the 
 int  street_car_hit(float x, float z, float speed);   /* a moving car hurts the crew; returns how many were hit */
 int  street_gunshot(float *x, float *z);   /* 1 while a gunshot was heard a moment ago; the spot is written */
 enum { ST_GUARD, ST_CHASE, ST_ATTACK, ST_FLEE, ST_COWER, ST_N };   /* crew states (gang_state, probe reads them) */
-extern float st_buy_x[4][2], st_buy_z[4][2];    /* the two corner buyers of each district */
+extern float st_buy_x[7][2], st_buy_z[7][2];    /* the two corner buyers of each district */
+extern int world_ending, final_night;           /* ending state saved by world.c / street.c */
 int street_car_fire(float px, float pz, float yaw);
 int street_overlay(void);
 void street_overlay_draw(u16 *fb);

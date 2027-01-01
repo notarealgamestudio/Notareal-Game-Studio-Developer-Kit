@@ -8,6 +8,7 @@
 int ec_fear[EC_DIST], ec_sold[EC_DIST];
 int ec_heat, ec_plain, ec_cursed, ec_cstack[EC_MAX_DUBS];
 int ec_sample_val, ec_sample_kind, ec_masters, ec_upgrades, ec_recorded;
+int ec_ending, ec_kept;
 
 static const int FEAR_AT[5] = { 2, 4, 7, 10, 14 };
 static const int PRICE_PCT[6] = { 100, 125, 150, 200, 250, 300 };
@@ -25,7 +26,7 @@ void econ_new_game(void)
     memset(ec_cstack, 0, sizeof ec_cstack);
     ec_heat = ec_plain = ec_cursed = 0;
     ec_sample_val = 0; ec_sample_kind = EC_SAMPLE_NONE; ec_recorded = 0;
-    ec_masters = 0; ec_upgrades = 0;
+    ec_masters = 0; ec_upgrades = 0; ec_ending = 0; ec_kept = 0;
 }
 
 int econ_has(int g) { return g >= 0 && g < EC_GEAR_N && (ec_upgrades & (1 << g)) != 0; }
@@ -40,11 +41,26 @@ int econ_fear_price(int dist)
 
 int econ_price(int dist, int cursed, int val)
 {
-    if (!cursed) return 15;                         /* a plain dub always pays $15 */
+    if (ec_ending == 1) return ec_kept ? 30 : 15;        /* burned tapes: the curse bonus is gone; kept tapes double every dub */
+    if (!cursed) return ec_kept ? 30 : 15;              /* a plain dub pays $15, or $30 on the kept-tape street */
     if (val < 0) val = 0;
     int p = 15 * (1 + val) * econ_fear_price(dist) / 100;
     if (econ_has(EC_GEAR_4TRACK)) p = p * 3 / 2;
+    if (ec_kept) p *= 2;                                /* KEEP ending: the hustle doubles street prices */
     return p < 1 ? 1 : p;
+}
+
+void econ_set_ending(int ending)
+{
+    if (ending < 0 || ending > 2) ending = 0;
+    ec_ending = ending; ec_kept = ending == 2;
+    if (ending == 1) {                                  /* BURN: fear and heat fall, the block gets quiet */
+        memset(ec_fear, 0, sizeof ec_fear); memset(ec_sold, 0, sizeof ec_sold);
+        ec_heat = 0;
+    } else if (ending == 2) {                           /* KEEP: the whole city stays at full fear and heat */
+        for (int d = 0; d < EC_DIST; d++) { ec_fear[d] = 5; ec_sold[d] = FEAR_AT[4]; }
+        if (ec_heat < 5) ec_heat = 5;
+    }
 }
 
 int econ_press_plain(void)
@@ -77,10 +93,10 @@ int econ_sell_kind(int dist, int cursed, int *val_out)
         int v = ec_cstack[--ec_cursed]; if (v < 1) v = 1;
         if (val_out) *val_out = v;
         int cash = econ_price(dist, 1, v);
-        ec_sold[dist]++;
+        if (ec_ending != 1) { ec_sold[dist]++; }
         int f = 0; while (f < 5 && ec_sold[dist] >= FEAR_AT[f]) f++;
         if (f > ec_fear[dist]) ec_fear[dist] = f;
-        if (ec_heat < 5) ec_heat++;
+        if (ec_ending != 1 && ec_heat < 5) ec_heat++;
         return cash;
     }
     if (ec_plain <= 0) return -1;

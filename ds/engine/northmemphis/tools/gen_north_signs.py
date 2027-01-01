@@ -566,11 +566,60 @@ def cmarket():
     return venue("CORNER MARKET", "COLD DRINKS - HOT WINGS", pal, "market")
 
 
+def whgarage():
+    pal = {"wall": (26, 18, 14), "seam": (44, 32, 24), "band": (96, 48, 18), "fg": (255, 220, 122),
+           "sub": (238, 214, 176), "rule": (196, 144, 64), "frame": (108, 88, 68), "glass": (18, 14, 12),
+           "sheen": (122, 92, 58), "door": (42, 28, 20), "glow": (255, 196, 104), "accent": (212, 70, 42),
+           "light": (242, 232, 208)}
+    return venue("FOUR CORNERS GARAGE", "WHITEHAVEN RECORDS", pal, "market")
+
+
+def whtapes():
+    pal = {"wall": (18, 14, 26), "seam": (32, 26, 44), "band": (48, 26, 72), "fg": (244, 200, 120),
+           "sub": (228, 214, 238), "rule": (160, 124, 62), "frame": (94, 84, 106), "glass": (12, 10, 18),
+           "sheen": (86, 72, 110), "door": (32, 22, 44), "glow": (202, 136, 238), "accent": (240, 96, 132),
+           "light": (236, 230, 240)}
+    return venue("WHITEHAVEN TAPES", "DUBS - MIXTAPES - VINYL", pal, "tapes")
+
+
+def whmart():
+    pal = {"wall": (24, 18, 16), "seam": (40, 32, 26), "band": (92, 30, 26), "fg": (252, 226, 130),
+           "sub": (238, 224, 194), "rule": (210, 166, 70), "frame": (104, 90, 72), "glass": (16, 18, 16),
+           "sheen": (86, 94, 78), "door": (50, 28, 22), "glow": (250, 204, 122), "accent": (66, 154, 86),
+           "light": (244, 238, 218)}
+    return venue("FOUR CORNERS MART", "COLD DRINKS - HOT WINGS", pal, "market")
+
+
+def docks():
+    pal = {"wall": (28, 18, 14), "seam": (48, 32, 24), "band": (34, 42, 56), "fg": (236, 210, 150),
+           "sub": (212, 214, 214), "rule": (152, 104, 58), "frame": (96, 82, 66), "glass": (12, 14, 18),
+           "sheen": (74, 88, 96), "door": (28, 36, 44), "glow": (140, 190, 220), "accent": (216, 112, 46),
+           "light": (232, 224, 204)}
+    return venue("RIVER DOCKS", "LOADING BAY 3", pal, "market")
+
+
+def warehouse():
+    pal = {"wall": (22, 12, 14), "seam": (40, 22, 24), "band": (92, 18, 24), "fg": (255, 220, 128),
+           "sub": (242, 206, 184), "rule": (192, 124, 56), "frame": (100, 76, 64), "glass": (14, 10, 12),
+           "sheen": (112, 48, 44), "door": (40, 18, 22), "glow": (255, 130, 70), "accent": (224, 64, 44),
+           "light": (244, 230, 204)}
+    return venue("RIVERSIDE WAREHOUSE", "THE LAST PRESSING", pal, "poker")
+
+
+def pyramid():
+    pal = {"wall": (20, 16, 36), "seam": (36, 30, 60), "band": (54, 40, 100), "fg": (255, 214, 110),
+           "sub": (228, 216, 244), "rule": (196, 152, 70), "frame": (92, 84, 128), "glass": (12, 12, 32),
+           "sheen": (102, 96, 168), "door": (36, 28, 64), "glow": (255, 198, 102), "accent": (74, 180, 220),
+           "light": (238, 232, 252)}
+    return venue("THE PYRAMID", "BASS PRO - MEMPHIS", pal, "crystal")
+
+
 SHOPS = [("fa_sigil", sigil), ("fa_crypt", crypt), ("fa_liquor", liquor), ("fa_tapes", tapes),
          ("fa_barber", barber), ("fa_bbq", bbq), ("fa_church", church), ("fa_tapelab", tapelab),
          ("fa_crystal", crystal), ("fa_palomino", palomino), ("fa_dice", dicehouse), ("fa_poker", pokerroom),
          ("fa_juke", jukejoint), ("fa_rmarket", rmarket), ("fa_rtapes", rtapes), ("fa_htapes", htapes),
-         ("fa_river", river), ("fa_cmarket", cmarket)]
+         ("fa_river", river), ("fa_cmarket", cmarket), ("fa_garage", whgarage), ("fa_corners", whmart),
+         ("fa_whtapes", whtapes), ("fa_docks", docks), ("fa_warehouse", warehouse), ("fa_pyramid", pyramid)]
 
 
 def rgb15(c):

@@ -5426,6 +5426,29 @@
       "owner": "freebuff",
       "updated": "2026-12-31",
       "notes": "Build passes (1,214,064 B, md5 2b421606e2b00d1273702f4e3497a265; copies match). north_nightlife_probe.py RESULT PASS 15/0 (dates/trust/crew/income/jewelry/suit/HEAT/BUSTED/Crystal Palace door/START exit). north_replan_probe.py RESULT: MS-29 OK 71/0 including corner sales and FEAR 3 $90 after probe fixes (global symbol preference; stop_door=False corner walk). Node checks: test_tasks 36/0, test_docs 86/0, test_knowledge 41/0. NOT VERIFIED: hardware, DraStic, audio by ear, beat sync, browser editor."
+    },
+    {
+      "id": "MS-32",
+      "phase": 8,
+      "title": "North Memphis: findable clubs and venues, real street blocks, car collision/traffic, NPC talk hub and visible weapon",
+      "start_from": [
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/town_data.h",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/tools/gen_north_signs.py",
+        "ds/tests/north_nightlife_probe.py",
+        "ds/tests/north_replan_probe.py"
+      ],
+      "deliverable": "Ten new venue facades with centred doors and clear signs (CRYSTAL PALACE, THE PALOMINO, DICE HOUSE, POKER ROOM, JUKE JOINT, RALEIGH GROCERY, RALEIGH TAPES, HYDE PARK TAPES, RIVER MARKET, CORNER MARKET); Frayser, Raleigh and Hyde Park rebuilt as open street blocks with sidewalks, door posts, props, striped end barriers and collision, no looping exits; Smokey cleaned of fake wrecks and extra lamps, two slim sodium lamps per district with weaker glow; on-foot car collision, player/vehicle OBB collision with traffic/parked cars, traffic that waits at road ends/obstacles/player and never wraps; A talk prompt and hub topic WHAT NEXT? with ritual progress and local club directions; NPC/doors priority over car-jack prompt; larger brighter pistol at the right hand; story card skippable with A; probes updated.",
+      "done_when": "make exit 0; north_nightlife_probe.py RESULT PASS; north_replan_probe.py final run passes; session log, task board and nrknowledge F entry updated; ROM copied to all three paths with matching md5.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-31"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2026-12-31",
+      "notes": "Build passes (1,256,048 B, md5 d2a1039511314ca58eb9e9a074c1c111; copies match). north_nightlife_probe.py RESULT PASS 20 PASS / 0 FAIL, including walk-up TALK prompt, A opens conversation, greeting to topic hub, WHAT NEXT? progression hint. north_replan_probe.py RESULT: MS-29 OK 71 PASS / 0 FAIL on the final ROM. Initial new talk test failed because A near the spawn took passing traffic before talking; reordered A so doors, exits and people win over cars and matched the prompt. Node checks: test_tasks 36/0, test_docs 86/0, test_knowledge 41/0. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, browser editor, and every new facade in-game (generator contact sheet checked; in-game screenshots ms21_start, ms21_master, ms21_after_shop, ms27_steal viewed)."
     }
   ]
 }

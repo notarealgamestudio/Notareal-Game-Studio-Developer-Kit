@@ -767,7 +767,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     st_blocked = blocked;
     reload_tick();
     if (card_t > 0) card_t--;
-    if (story_t > 0) { if (kd & (KEY_START | KEY_B)) story_t = 0; else story_t--; }
+    if (story_t > 0) { if (kd & (KEY_START | KEY_B | KEY_A)) story_t = 0; else story_t--; }
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
     if (st_wall_t > 0) st_wall_t--;
@@ -999,10 +999,10 @@ static void gun_model(float x, float z, float yaw, int w, int muzzle)
         box(-0.028f, -0.16f, 0.20f, 0.028f, -0.03f, 0.34f, 34, 36, 42);        /* magazine */
         if (muzzle) box(-0.085f, -0.04f, 0.68f, 0.085f, 0.10f, 0.78f, 255, 214, 110);
     } else {
-        box(-0.026f, 0.02f, 0.06f, 0.026f, 0.075f, 0.38f, 58, 60, 70);         /* pistol slide */
-        box(-0.030f, -0.02f, 0.04f, 0.030f, 0.045f, 0.26f, 34, 34, 40);        /* frame */
-        box(-0.028f, -0.14f, -0.01f, 0.028f, 0.01f, 0.09f, 28, 26, 30);        /* grip */
-        if (muzzle) box(-0.07f, -0.04f, 0.40f, 0.07f, 0.09f, 0.49f, 255, 236, 150);
+        box(-0.038f, 0.025f, 0.06f, 0.038f, 0.105f, 0.56f, 152, 158, 176);     /* bright steel slide */
+        box(-0.042f, -0.035f, 0.04f, 0.042f, 0.055f, 0.31f, 88, 92, 108);      /* frame */
+        box(-0.038f, -0.20f, -0.05f, 0.038f, 0.02f, 0.10f, 82, 56, 36);        /* wood grip */
+        if (muzzle) box(-0.12f, -0.08f, 0.58f, 0.12f, 0.17f, 0.74f, 255, 242, 174);
     }
     glPopMatrix(1);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
@@ -1011,7 +1011,7 @@ void street_player_gun_draw(float px, float pz, float pyaw)
 {
     int w = st_weapon; if (w < 0 || w >= N_WEAP || !(st_have_mask & (1 << w))) w = 0;
     float s = sinf(pyaw / 57.3f), c = cosf(pyaw / 57.3f);
-    gun_model(px + s * 0.34f + c * 0.20f, pz + c * 0.34f - s * 0.20f, pyaw, w, st_muzzle > 0 && reload_cd <= 0);
+    gun_model(px + s * 0.42f - c * 0.22f, pz + c * 0.42f + s * 0.22f, pyaw, w, st_muzzle > 0 && reload_cd <= 0);
 }
 
 static void enemy_pose(Pose *p, float walk, float speed, int mode, int dead_t)

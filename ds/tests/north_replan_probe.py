@@ -154,7 +154,7 @@ check('waypoint switches to the TAPE LAB door when a sample is on the deck', rl(
 shot('ms21_master')
 
 # ---- 3. walk to the TAPE LAB door and enter the studio
-ok1 = go_to(0.0, 8.0, tol=0.7)
+ok1 = go_to(-3.0, 12.6, tol=0.7, stop_door=False) and go_to(-3.0, 8.0, tol=0.8, stop_door=False)
 ok2 = go_to(-31.5, 8.0, tol=0.7) and go_to(-31.8, 10.4)
 run(16)
 pd = rs(S['prompt_door'])
@@ -295,7 +295,8 @@ check('after selling, the waypoint skips the finished producer and points at the
 tc = S['tcar']
 check('Smokey City has a parked car on the block', r8(tc + 20 + 18) == 1 and r8(tc + 20 + 16) == 1, 'parked %d on %d' % (r8(tc + 20 + 18), r8(tc + 20 + 16)))
 tcol = r8(tc + 20 + 17)
-ok5 = go_to(2.7, 13.4, tol=0.5)
+ok5 = (go_to(-3.0, 6.8, tol=0.7, stop_door=False) and go_to(4.6, 6.8, tol=0.7, stop_door=False)
+       and go_to(4.6, 15.5, tol=0.5, stop_door=False))   # walk round the parked car and up to its driver's door
 run(20)
 ntc = rs(S['near_tcar'])
 print('parked car: reached', ok5, 'pos (%.2f, %.2f)' % pos(), 'near_tcar', ntc, 'near_car', rl(S['near_car']), flush=True)
@@ -440,7 +441,7 @@ check('MS-28: holding R on a guard body records his death sound (kind 9) and unl
       rl(S['ec_sample_val']) >= 1 and (rec >> 9) & 1 == 1 and (rec >> 1) & 1 == 1 and 'SCREAM' in note)
 # back to the TAPE LAB: the recorded death sample is offered as song row 0 on the PAD
 wl(S['ec_heat'], 0); wl(S['cop_t'], 4000); run(4)
-go_to(0.0, 8.0, tol=0.8); go_to(-31.5, 8.0, tol=0.8); go_to(-31.8, 10.4)
+go_to(-3.0, 13.2, tol=0.8, stop_door=False); go_to(-3.0, 8.0, tol=0.8, stop_door=False); go_to(-31.5, 8.0, tol=0.8); go_to(-31.8, 10.4)
 run(16)
 ent = rs(S['prompt_door']) >= 0
 if ent:

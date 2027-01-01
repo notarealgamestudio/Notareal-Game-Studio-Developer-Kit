@@ -87,6 +87,24 @@ check('boots into SMOKEY CITY', started and rs(S['st_district']) == 0 and abs(po
 check('pimping symbols present', all(k in S for k in ('hooker_trust', 'pimp_jewel', 'pimp_suit', 'pimp_safe')) and PAY and BUSTSEEN)
 wl(S['money'], 600); wl(S['ec_heat'], 0)
 trust = S['hooker_trust']
+
+# ---- street dialogue: walk to a person, open the talk screen, ask WHAT NEXT?
+n0 = rl(S['w_npc0']) if 'w_npc0' in S else 0
+ox, oz = rf(n0 + 4), rf(n0 + 8)
+wf(n0 + 4, 0.9); wf(n0 + 8, 17.0); run(12)
+check('walking up to a person shows the TALK prompt', rs(S['world_near_npc']) == 0, 'near_npc %d' % rs(S['world_near_npc']))
+tap(Keys.KEY_A, 8, 24)
+check('A opens a real conversation with the person', rs(S['talk_npc']) == 0 and rs(S['talk_stage']) == 0, 'talk_npc %d stage %d' % (rs(S['talk_npc']), rs(S['talk_stage'])))
+for _ in range(40):
+    if rs(S['talk_stage']) == 1: break
+    tap(Keys.KEY_A, 8, 24)
+check('the greeting runs through to the topic hub', rs(S['talk_stage']) == 1, 'stage %d' % rs(S['talk_stage']))
+tap(Keys.KEY_DOWN, 6, 20); tap(Keys.KEY_DOWN, 6, 20); tap(Keys.KEY_A, 8, 30)
+hint = cstr(S['talk_buf'], 200)
+check('WHAT NEXT? gives a real progression hint', rs(S['talk_stage']) == 2 and ('TAPE' in hint or 'producer' in hint) and 'says:' in hint, repr(hint[:120]))
+tap(Keys.KEY_B, 8, 24)
+check('B walks away from the conversation', rs(S['talk_npc']) == -1)
+wf(n0 + 4, ox); wf(n0 + 8, oz); run(4)
 def crew():
     return sum(1 for i in range(6) if r8(trust + i) >= 2)
 

@@ -276,14 +276,15 @@ class Atlas:
                     if s.raw:
                         idx = int(v) & 15
                     else:
-                        idx = cache.get(v)
+                        key = (s.pal, v)                 # the nearest palette entry differs per palette: key by palette
+                        idx = cache.get(key)
                         if idx is None:
                             best = 0; bd = 10 ** 9
                             for k, pc in enumerate(pal):
                                 dd = (v[0] - pc[0]) ** 2 + (v[1] - pc[1]) ** 2 + (v[2] - pc[2]) ** 2
                                 if dd < bd:
                                     bd = dd; best = k
-                            idx = cache[v] = best
+                            idx = cache[key] = best
                     row[s.x + x] = idx
         for k, path in enumerate(tex_paths):
             out = bytearray(256 * 256)
@@ -456,6 +457,17 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None, flat=Fal
     of the four boards use the stage's second palette so more colours show on screen at once."""
     ca0, cb0 = floor_colours(tile)
     acc0 = accent.im.getpixel((0, 0)); krb = kerb.im.getpixel((0, 0))
+    if flat:
+        # dark wood parquet (the Quick Mart room): every room board is plain planks in the palette's wood tone,
+        # horizontal or vertical, with black seams and no dither or accent dots.  The floor slots share palette 0
+        # (and 1), which holds only one brown, so a two-tone painter would quantise to orange/black speckle; one
+        # clean tone keeps the floor reading as wood.
+        slots = []
+        for kind, (n, horiz, grain) in enumerate(((4, True, False), (4, False, False), (3, True, True), (3, False, True))):
+            slots.append(atlas.add(32, 32, 0 if kind < 2 else 1, pwood(ca0, ca0, n, horiz, grain)))
+        road_slot = atlas.add(32, 32, 0, pwood(shade(ca0, 0.88), shade(ca0, 0.88), 4, True, False))
+        edge_slot = atlas.add(32, 32, 0, pwood(ca0, ca0, 2, False, False))
+        return slots, road_slot, edge_slot
     if bright:
         acc = acc0
         ca = shade(ca0, 0.76); cb = shade(cb0, 0.76)
@@ -1025,11 +1037,14 @@ def theme_quickmart(k):
         d = ImageDraw.Draw(im); fill(im, teal)
         d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
         rect(d, 13, 13, 6, 6, red)
-    # dark wood parquet room floor (the original stage 1's room around its boards), not a bright shop floor
-    tile = a.add(32, 32, 0, pwood(C(150,102,54), C(116,76,38), 4, True))
-    accent = a.add(32, 32, 0, pwood(C(188,144,68), C(150,104,48), 4, True))
-    kerb = a.add(32, 32, 0, pwood(C(96,62,34), C(74,46,24), 4, False))
-    kerb_top = k.solid(0, C(52,34,18))
+    # dark wood parquet room floor (the original stage 1's room around its boards), not a bright shop floor.
+    # The room floor slots use PALS_QM palette 0/1, whose only wood tone is C(132,92,52); paint the planks in
+    # that exact tone so the floor quantises to clean brown planks with black seams, not speckle.
+    wood = C(132,92,52)
+    tile = a.add(32, 32, 0, pwood(wood, wood, 4, True, False))
+    accent = a.add(32, 32, 0, pwood(wood, wood, 4, False, False))
+    kerb = a.add(32, 32, 0, pwood(wood, wood, 4, False, False))
+    kerb_top = k.solid(0, C(20,24,30))
 
     prods = [red, yel, C(50,100,190), C(70,160,90), C(240,140,50), C(244,150,176), white, C(140,206,196), C(110,60,140)]
     prop_shelf(k, "shelf", 320, 80, 300, 1, teal, prods, 4, 5, "QUICK MART", white)
@@ -1155,7 +1170,7 @@ def theme_quickmart(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.68, 0.54),
+        "floor_dim": (0.90, 0.86),
         "floor_flat": True,
         "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda",
                     "produce", "basket", "freezer", "poster"],
@@ -2353,7 +2368,7 @@ def place_scenery(loops, index, cfg, floor_bounds, ext=None):
         # denser and closer than the first pass (the original packs props beside the lane to form rooms): props
         # stand about 420-650 units from the centre line; a big prop is pushed out along the radial so its body
         # stays at least 240 units from the centre line (clear of the 220 half-width drivable lane)
-        edge = lat0 >= 380 and lat0 < 430       # board-edge dressing: an object on a board outer ring cell
+        edge = lat0 >= 280 and lat0 < 330       # board-edge dressing: an object on the board's outer ring cell (lat 300)
         every = max(4, int(round(every * 0.70)))
         if edge:
             l0 = lat0; l1 = lat1
@@ -2459,48 +2474,48 @@ SCEN_CFG = {
         (0, None, ["shelf", "chiller", "milk", "cereal", "produce", "basket"], -1, 22, 12, 470, 640, 2),
         (0, 0, ["counter", "soda", "milk", "poster"], 1, 9, 3, 470, 560, 3),
         (0, 1, ["shelf2", "basket", "poster"], -1, 10, 3, 470, 560, 4),
-        (0, None, ["milk", "cereal", "soda"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["milk", "cereal", "soda"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["milk", "cereal", "soda"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["milk", "cereal", "soda"], -1, 18, 12, 300, 300, 12)],
     2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 15, 5, 470, 740, 1),
         (0, None, ["blocks", "toybox", "robot", "teddy", "ball"], -1, 20, 9, 470, 620, 2),
         (0, 0, ["blocks", "ball", "robot"], 1, 10, 4, 470, 560, 3),
         (0, 1, ["shelf", "toybox", "teddy"], -1, 10, 3, 470, 560, 4),
-        (0, None, ["blocks", "ball"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["blocks", "ball"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["blocks", "ball"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["blocks", "ball"], -1, 18, 12, 300, 300, 12)],
     3: [(0, None, ["counter", "shelf", "stove", "ketchup", "fridge", "chefbox", "shelf2", "sign"], 1, 14, 4, 470, 700, 1),
         (0, None, ["counter", "stove", "chefbox", "shelf"], -1, 20, 8, 470, 600, 2),
         (0, 0, ["counter", "stove", "ketchup", "fridge"], -1, 10, 3, 470, 560, 3),
-        (0, None, ["ketchup", "chefbox"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["ketchup", "chefbox"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["ketchup", "chefbox"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["ketchup", "chefbox"], -1, 18, 12, 300, 300, 12)],
     4: [(0, None, ["cabinet", "cabinet2", "cabinet3", "token", "claw", "dance", "sign"], 1, 14, 6, 470, 720, 1),
         (0, None, ["cabinet", "cabinet2", "cabinet3", "token"], -1, 18, 10, 470, 600, 2),
         (0, 0, ["cabinet", "sign", "cabinet2", "claw"], 1, 10, 3, 470, 560, 3),
-        (0, None, ["token"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["token"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["token"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["token"], -1, 18, 12, 300, 300, 12)],
     5: [(0, None, ["hut", "umbrella", "ball", "icecream", "gull", "surfboard", "post", "sign"], 1, 15, 5, 470, 740, 1),
         (0, None, ["umbrella", "post", "hut", "ball"], -1, 24, 11, 470, 600, 2),
         (0, 0, ["post", "umbrella"], 1, 9, 3, 470, 560, 3),
         (0, 1, ["umbrella", "surfboard", "gull"], -1, 10, 3, 470, 560, 4),
-        (0, None, ["ball", "gull"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["ball", "gull"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["ball", "gull"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["ball", "gull"], -1, 18, 12, 300, 300, 12)],
     6: [(0, None, ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"], 1, 15, 6, 470, 760, 1),
         (0, None, ["bench", "tickets", "luggage", "clock", "signal"], -1, 20, 12, 470, 620, 2),
         (0, 0, ["signal", "luggage", "bench"], 1, 10, 4, 470, 560, 3),
-        (0, None, ["tickets"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["tickets"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["tickets"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["tickets"], -1, 18, 12, 300, 300, 12)],
     7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 7, 4, 520, 600, 1),
         (0, None, ["conveyor", "crate", "barrel", "pipes"], -1, 9, 6, 520, 620, 2),
         (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 7, 7, 560, 640, 3),
         (1, None, ["crate", "barrel", "pipes", "gantry"], -1, 9, 9, 560, 640, 4),
         (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 7, 10, 600, 680, 5),
         (2, None, ["gantry", "pipes", "crate", "barrel"], -1, 9, 12, 600, 680, 6),
-        (0, None, ["barrel"], 1, 16, 9, 400, 400, 11),
-        (0, None, ["barrel"], -1, 16, 12, 400, 400, 12)],
+        (0, None, ["barrel"], 1, 16, 9, 300, 300, 11),
+        (0, None, ["barrel"], -1, 16, 12, 300, 300, 12)],
     8: [(0, None, ["cushion", "booktower", "blanket", "truck", "marbles", "pillow", "soldiers", "blocks", "sign"], 1, 12, 5, 460, 700, 1),
         (0, None, ["blocks", "soldiers", "cushion", "booktower", "pillow", "truck", "marbles"], -1, 10, 3, 460, 640, 2),
         (0, 0, ["blocks", "soldiers", "truck", "marbles"], 1, 9, 3, 460, 560, 3),
-        (0, None, ["blocks", "marbles", "soldiers"], 1, 18, 9, 400, 400, 11),
-        (0, None, ["blocks", "marbles", "soldiers"], -1, 18, 12, 400, 400, 12)],
+        (0, None, ["blocks", "marbles", "soldiers"], 1, 18, 9, 300, 300, 11),
+        (0, None, ["blocks", "marbles", "soldiers"], -1, 18, 12, 300, 300, 12)],
 }
 
 # Stage 1 was the library asset set; it is now the QUICK MART, with its own words.

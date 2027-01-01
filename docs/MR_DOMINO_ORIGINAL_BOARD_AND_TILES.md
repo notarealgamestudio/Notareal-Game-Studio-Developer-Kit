@@ -1,5 +1,14 @@
 # The original Mr. Domino board: square cells, dominoes and direction
 
+
+> **Note (40th build, 1 January 2027):** the rimmed tiles and switches, the four-cell dark-underlaid gold
+> arrowhead, the old HUD and the bright shop floor described in this file's "this build" paragraphs were
+> replaced by the original-look pass: flat printed tiles and switches, a small plain two-tone gold kite two
+> cells ahead, the original-style HUD (mini-map moved to an OPTION toggle), per-stage boards, a dark wood
+> Quick Mart room floor and objects on the board's outer ring cells. See
+> `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`. The evidence from the original captures in this file is unchanged.
+
+
 Notes written on 1 January 2027 for the Mr. Domino 2 fix (39th build), after the owner said the earlier
 notes could not be trusted and asked to look at the direction of the square tiles under Mr. Domino in the
 original game, and at how the dominoes sit on each tile. A later review of the first version of this file

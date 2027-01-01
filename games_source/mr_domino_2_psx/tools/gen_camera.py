@@ -3,8 +3,8 @@
 
 Each part gets a cyclic list of anchors [s, back, height, pitch, yaw_offset]: course position (100-unit
 samples), chase distance behind Dom, camera height above his feet, downward pitch in degrees and view yaw
-offset in degrees.  The anchors sit closer and lower than the old fixed chase, pull in and pre-rotate on
-bends, and are blended by the engine (src/main.c).  Edit them in editor/ or hand-tune the JSON afterwards;
+offset in degrees.  The anchors sit close and high at a fixed +34 degree side offset (the 40th build's original-look
+camera: high angled view, lane diagonal), and are blended around the loop by the engine (src/main.c).  Edit them in editor/ or hand-tune the JSON afterwards;
 run with --check to confirm the JSONs match the generator.
 
     python3 tools/gen_camera.py          # write the camera rail into every stage JSON

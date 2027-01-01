@@ -1052,7 +1052,6 @@ int main(int argc, char **argv) {
         /* the board materials: stage 1 turns through the original stage 1's four boards round its main loop;
          * the other stages each use their own single board material */
         {
-            int L0 = route_len(0) ? 0 : 0; (void)L0;
             load_stage(0); reset_level();
             { int L = cp->len;
               chk(board_mat(0, L / 8, L) == 0 && board_mat(0, L * 3 / 8, L) == 1 &&
@@ -1549,10 +1548,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {128, 128, 128, 127, 128, 128, 107, 69};   /* tools/gen_stage_art.py: room scenery + the board-edge objects (capped at the 128 scenery limit) */
+        static const int NSC[8] = {128, 128, 128, 128, 128, 128, 121, 90};   /* tools/gen_stage_art.py: room scenery + the board-edge objects (capped at the 128 scenery limit) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own room scenery plus the board-edge objects (128, 128, 128, 127, 128, 128, 107 and the play-room BATTLEFIELD's 69)");
+        chk(ok, "each new stage carries its own room scenery plus the board-edge objects (128, 128, 128, 128, 128, 128, 121 and the play-room BATTLEFIELD's 90)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,

@@ -2,13 +2,13 @@
 
 > **Note (1 January 2027):** the complete disc is now the **40th build** (1 January 2027), the original-look
 > pass: high angled diagonal room camera, per-stage board materials (Quick Mart turns through wood planks,
-> chessboard, red rug, green numbered board), dark wood room floors and walls, objects on the board's outer
+> chessboard, red rug, green numbered board), dark wood room floor, objects on the board's outer
 > ring cells, flat printed tiles and switches, a small two-tone gold kite marker, the original-style HUD with
 > the mini-map as an OPTION toggle, green pre-placed dominoes and a gold spark ring in the trick cutscene.
-> `mr_domino_2.bin` 400,086,960 B (170,105 sectors), md5 `8641d882f6c33bbbf1b65f8c408caa00`;
-> `mr_domino_2.cue` 347 B, md5 `a4b7463c3f90c2c4c9ac4222484684f9`; `mrdom2.exe` 976,896 B, md5
-> `63e06cd4284f2e0df117fd5d933eab1d`. Delivered as `mr_domino_2.zip` (322,884,883 B, md5
-> `3a2e0723dbc86e7a5fd4fd12f2d295d6`) on GoFile (https://gofile.io/d/e52H1aPk); see
+> `mr_domino_2.bin` 400,089,312 B (170,106 sectors), md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`;
+> `mr_domino_2.cue` 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f`; `mrdom2.exe` 978,944 B, md5
+> `480e1e22440a2787d497f60fe3906901`. Delivered as `mr_domino_2.zip` (322,876,396 B, md5
+> `70f6fb9d88d052f7779e91002d036a73`) on GoFile (https://gofile.io/d/rHH7cKme); see
 > `downloads/README.md`, `games_source/mr_domino_2_psx/README.md` ("Fortieth build") and
 > `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`. The previous 39th build (1 January 2027, 400,025,808 B, md5
 > `b6afb5b6e175219d09bee98009a2b69f`, GoFile https://gofile.io/d/Sj9VO4uy) rebuilt the course on the

@@ -2863,10 +2863,10 @@ static void ta_str(char *b, int f) {
     if (f < 0) f = 0;
     sprintf(b, "TIME %d:%02d.%02d", f / 3600, (f / 60) % 60, (f % 60) *100 / 60);
 }
-/* the original's HUD in play, icons and numbers only: green day gem over the beaded stamina gauge and the round
- * silver trigger gems top left, pink score with the small word "points" top right, domino tile + triangle +
- * pieces left bottom right.  The sequel adds the DOMINO POWER GAUGE (chain links), the stage rule cue, the ACCEL
- * bonus popup and, in TIME ATTACK, the clock. */
+/* the original's HUD in play, icons and numbers only (40th build look): green gem over the chain-link stamina
+ * pole and the round silver trigger beads top left, orange score with the small word "points" top right, domino
+ * tile + yellow triangle + pieces left bottom right.  The stage rule cue, ACCEL popup, TIME ATTACK clock and the
+ * optional mini-map are this build's additions. */
 static void hud_lamp(int cx, int cy, int r, int r_, int g_, int b_, int lit) {
     ui_disc(cx, cy, r + 1, 16, 18, 26);
     ui_disc(cx, cy, r, 156, 160, 168);
@@ -3435,7 +3435,8 @@ static int chase_back_to(int cx, int cz, int wa, int back) {
 }
 static int chase_back(int cx, int cz, int wa) { return chase_back_to(cx, cz, wa, 680); }
 /* camera rail: blend the part's anchors [s, back, height, pitch, yaw_offset] around the loop at course
- * position fs; falls back to the old low chase when a part has no anchors */
+ * position fs; falls back to the high angled original-look view (380 back, 1010 high, pitch 54, yaw 34) when a
+ * part has no anchors */
 static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
     *back = 380; *hgt = 1010; *pitch = 54; *yaw_off = 34;
     if (!cp->cam || cp->ncam < 1 || cp->len <= 0) return;
@@ -3763,8 +3764,9 @@ static void game_frame(void) {
                 set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 560, cz, ang_to(px - cx, pz - cz));
             }
         } else {
-            /* chase camera: right behind Dom along his own heading, so he stays in the middle of the view and the view turns
-             * the moment his course turns (the old one sat 860 units back along the track and lost him at every bend) */
+            /* chase camera: high angled view from behind and to the side (yaw offset +34), following Dom's heading so
+             * the lane runs diagonally and the view turns with his course; rails blend back 330..420, height
+             * 940..1060, pitch 54..56 around the loop */
             int wx, wz, wa; track_pos_r(fr, fs, flat, &wx, &wz, &wa);
             int cx, cz, ca; track_pos_r(fr, fs, flat * 6 / 10, &cx, &cz, &ca);
             (void)wx; (void)wz; (void)ca;

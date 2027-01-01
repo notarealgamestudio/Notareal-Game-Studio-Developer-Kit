@@ -7,16 +7,16 @@ here and must be copied back there.
 
 ## Current disc: 40th build (1 January 2027)
 
-`mr_domino_2.bin` 400,086,960 B (170,105 sectors, md5 `8641d882f6c33bbbf1b65f8c408caa00`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `a4b7463c3f90c2c4c9ac4222484684f9`), built from this folder. The songs
+`mr_domino_2.bin` 400,089,312 B (170,106 sectors, md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `f730d238f7f4fa3ec762d6cfd135a94f`), built from this folder. The songs
 are CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks,
 and the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub:
-the GoFile download is `mr_domino_2.zip` (322,884,883 B, md5 `3a2e0723dbc86e7a5fd4fd12f2d295d6`) at
-https://gofile.io/d/e52H1aPk (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+the GoFile download is `mr_domino_2.zip` (322,876,396 B, md5 `70f6fb9d88d052f7779e91002d036a73`) at
+https://gofile.io/d/rHH7cKme (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
 `pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build is the original-look pass: a high angled
 room camera with the lane running diagonally, per-stage board materials (Quick Mart turns through wood planks,
-blue-and-white chessboard, red rug and green numbered board), a dark wood parquet room floor and walls, objects
+blue-and-white chessboard, red rug and green numbered board), a dark wood parquet room floor, objects
 standing on the board's outer ring cells, flat printed floor tiles and switches with no rims or gems, a small
 two-tone gold kite marker, the original-style status display (green gem, chain links, silver beads, orange
 score) with the mini-map moved to an OPTION toggle, green pre-placed dominoes, and a gold spark ring in the
@@ -131,27 +131,30 @@ what is built and what is still open).
   of the other unlocked heroes drawn with his or her own mesh and run clip (no number pips): with only Mr. and Miss
   Domino open, they are each other's intruder; with more heroes open the pick rotates with the stage (`intruder_who()`).
 - Trick trigger tiles (`src/main.c`, `draw_world`): one whole square cell (100 x 100, snapped to the 100-unit cell
-  grid by `snap_part`), yaw 0: a dark rim (49 half), the state-colour band (46: red = required, cyan = optional,
-  green = armed, dim grey = fired), a dark inner ring (39), the stage's own pad material (37) and the gadget's own
-  70 x 70 picture on top (35 half; the `icon` field in the stage JSON, `prop_face()` as fallback). A small
-  state-coloured gem (radius 14) bobs 140 units over an open pad. The pad's stage-art rug (`build_rugs` in
-  `tools/gen_stage_art.py`) is 128 units across on a 144-unit dark border (one cell plus a border), in the stage
-  art floor mesh at `ZB_FLOOR` behind the board cells; the pad seen in play is the one-cell pad above.
-- The board (`src/main.c`, `draw_board_cell` / `draw_board`): the walkable course is a checkerboard of square
-  cells on the 100-unit world grid, the same as the original's floor cells (`CELL = 100` in
-  `tools/overlay_dis.py`; `shots/orig_events/orig_play_band_8300.png`, `stage1_lap_2.png`). A dark rim cell
-  (100 x 100, bias 4) carries an 88 x 88 tile in one of two checker tones by the parity of the world grid cell
-  (bias -4, so the tile draws in front of its rim and of the floor slab at 60). Rows run every 100 units along
-  the main loop and every branch; the lane columns are placed along the perpendicular of the way in and the way
-  out, so a 90-degree corner is a cross of cells. No track band, no kerbs and no repeating chevrons are drawn
-  any more. The stage rule's floor zone (freezer, lift, spill, conveyor) is a two-tone checker of 100-unit cells
-  on the same grid (bias -6).
-- Gold direction arrowhead (`draw_dir_arrow`): a flat notched arrowhead of two triangles in world coordinates on
-  the snapped lane cell four cells ahead of the player, bright gold (255,230,70) with a dark brown underlay
-  (64,38,8, one bias behind); it points from that cell to the next cell on the route, so it turns with the
-  course at a corner. The original shows this arrowhead flat on the tile ahead of Mr. Domino
-  (`orig_play_band_8300.png`, `stage1_lap_2.png`); its exact cell rule is not decoded (see
-  `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`).
+  grid by `snap_part`), yaw 0 (fortieth build: flat like the original): a flat state-colour square (44 half: red =
+  required, cyan = optional, green = armed, dim grey = fired) with the gadget's own 70 x 70 picture on top
+  (36 half; the `icon` field in the stage JSON, `prop_face()` as fallback). No rim, inner ring, material band or
+  floating gem. The pad's stage-art rug (`build_rugs` in `tools/gen_stage_art.py`) is 128 units across on a
+  144-unit dark border (one cell plus a border), in the stage art floor mesh at `ZB_FLOOR` behind the board
+  cells; the pad seen in play is the one-cell pad above.
+- The board (`src/main.c`, `draw_board_cell` / `draw_board`): the walkable course is a board of square cells on
+  the 100-unit world grid, the same as the original's floor cells (`CELL = 100` in `tools/overlay_dis.py`;
+  `shots/orig_events/orig_play_band_8300.png`, `stage1_lap_2.png`). A dark seam cell (100 x 100, bias 4) carries
+  an 88 x 88 tile in one of two tones of the stage's board material (bias -4, so the tile draws in front of its
+  seam and of the floor slab at 60). Fortieth build: `BMAT` / `board_mat` give nine materials (wood planks,
+  chessboard, red rug, green numbered, neon, sand, steel, iron, field); Quick Mart turns through the first four
+  per quarter of the main loop and its branch is wood planks; the other stages use one theme material each
+  (`BM={0,2,1,4,5,6,7,8}`). The board has one outer ring cell each side of the lane, drawn in the same material;
+  the stage's board-edge objects stand on that ring (lat 300, snapped to the 100 grid). Rows run every 100 units
+  along the main loop and every branch; the lane columns are placed along the perpendicular of the way in and
+  the way out, so a 90-degree corner is a cross of cells. The stage rule's floor zone (freezer, lift, spill,
+  conveyor) is a two-tone checker of 100-unit cells on the same grid (bias -6).
+- Gold direction marker (`draw_dir_arrow`): fortieth build: a small plain two-tone gold kite lying flat on the
+  lane cell two cells ahead of the player, bright gold (252,214,64) with a darker folded half (206,158,36) and
+  no outline or underlay; it points from that cell to the next cell on the route, so it turns with the course at
+  a corner. The original shows a small plain gold kite flat on the lane ahead of Mr. Domino
+  (`orig_play_band_8300.png`, `stage1_lap_2.png`); the two-cell distance and the colours are this build's
+  reading (see `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`).
 - Dominoes stand one per square cell: `place_cell` snaps every domino's x and z to the centre of the 100-unit
   world cell and the dominoes stay in the walker's own lane column.
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
@@ -212,24 +215,30 @@ what is built and what is still open).
   tiles (recover, reset, accel, decel, hint; the library and toy store hints sit on their detour branches).
   Stages 2-8 floor art is dark so the white hero and the white dominoes stand out: room patterns x0.62/0.52, the road checker
   x0.58 with dark distance bands (road to 330, edge to 430 so the 300-unit lane stays on dark road) and darker ribbons
-  (ca x0.44, cb x0.36, accent x0.50). Stage 1 QUICK MART is the exception (twenty-sixth build): its `theme_quickmart`
-  returns `floor_bright: True` and the shop floor keeps clean flat palette tones with no dither: warm grey-cream tile
-  rooms (x0.76), a lighter cream aisle checker under the lane (x0.92/x0.86), plain tile edges, soft prop shadows and
-  cream ribbons, so it reads as a lit shop floor instead of the old dark teal noise.
+  (ca x0.44, cb x0.36, accent x0.50). Stage 1 QUICK MART is the exception (fortieth build): `theme_quickmart`
+  returns `floor_flat: True` with `floor_dim` (0.90, 0.86) and the room floor is a dark wood parquet: flat planks
+  painted in the palette's one wood tone C(132,92,52) with black seams (four plain plank boards: 4 horizontal,
+  4 vertical, 3 horizontal with grain, 3 vertical with grain; road and edge strips in the same tone), no dither
+  and no accent dots, so it reads as a wood room. The bright shop floor is gone. Room walls are 240 high (kerb
+  walls at the slab edge).
   Every switch pad and every floor tile is snapped to the same 100-unit cell grid the dominoes stand on
-  (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100:
-  dark rim 49 half, pulsing colour 46, dark ring 43, original sprite 40 half = 80 x 80), so each one covers
-  exactly one floor cell in a lane column; side tiles sit at lat +-200. The old floating gem over each floor
+  (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100):
+  fortieth build: a floor tile is the original sprite alone (40 half = 80 x 80, bias -11, a white flash behind
+  it when hit) and a switch pad is the flat state-colour square (44 half) with the gadget picture (36 half) on
+  it; no rim, ring, glow or gem. Each one covers exactly one floor cell in a lane column; side tiles sit at
+  lat +-200. The old floating gem over each floor
   tile is removed: the one-cell tile reads on the checker and no longer hides rows ahead.
 - START pauses: `PAUSE!` with `RESTART Xn` / `RETIRE` / `EXIT` (UP/DOWN picks). START or CIRCLE resumes the run;
   OK (X / SQUARE / TRIANGLE / START) on EXIT resumes at once; OK on RESTART or RETIRE asks `ARE YOU SURE?  YES  NO`
   with NO picked first (LEFT/RIGHT picks, OK answers, CIRCLE cancels back to the rows). YES on RESTART spends one
   continue and opens the stage card; YES on RETIRE returns to the title. As in the original. HUD, as in the original,
-  icons and numbers only: the original's round silver gem lamps top left (one per REQUIRED trick; gold = fired,
-  orange = a domino arms it, silver ring with dark centre = open), a green day gem over the beaded stamina pole
-  below it (fills and changes colour as the dominoes fall in one run); the pink score with the small
-  word `points` top right; the domino piece counter (domino tile, triangle, pieces left) bottom right. `READY`
-  flashes at the start of a run and `HURRY UP` when about 1000 frames (17 s) are left (measured on the original).
+  icons and numbers only (fortieth build): a green gem over a vertical chain of seven links top left (silver,
+  turning orange then red when stamina is low; the links dim as the dominoes fall), the REQUIRED tricks as a
+  row of round silver beads (gold = fired, orange = a domino arms it, grey ring with dark centre = open), the
+  orange score with the small word `points` top right, and the domino tile with a yellow triangle and yellow
+  piece count bottom right. The old dark panels, POWER bar and map are gone; the mini-map is off by default and
+  OPTION has a `MINI-MAP OFF/ON` row (fifth row, OPENING sixth). `READY` flashes at the start of a run and
+  `HURRY UP` when about 1000 frames (17 s) are left (measured on the original).
   Audio cues from the original's unused STAGE04 SE songs: `SE_READY` on the stage card confirm, `SE_GO` with `GO!!`
   when the READY beat ends (timer 50), `SE_HURRY` once per run when the day drops under 1000 frames, `SE_RANK`
   on the results only when a new best rank beats the old one (else `SE_CLEAR`), and `SE_NAME` when NAME ENTRY!
@@ -694,12 +703,16 @@ them" after the comparison and eight-step plan. All eight steps were built:
   through the original's four boards per quarter of the main loop (branch wood); the other stages use one
   theme material each (Toy Store rug, Diner chessboard, Arcade neon, Beach sand, Train steel, Factory iron,
   Battlefield field). The board has one outer ring cell each side of the lane.
-- **Rooms (`tools/gen_stage_art.py`):** Quick Mart room floor is dark wood parquet (new `pwood` flat plank
-  painter with no dither, `floor_dim` 0.68, 0.54, `floor_flat`); the other stages' room floors are darkened;
-  perimeter kerb walls raised 140 -> 240.
-- **Objects on the cells:** each stage has two `edge` scenery rows at lat 400 (both sides of the lane), snapped
-  to the outer ring cells: milk/cereal/soda, blocks, ketchup, tokens, beach balls, tickets, barrels, marbles,
-  soldiers. Scenery counts 128/128/128/127/128/128/107/69.
+- **Rooms (`tools/gen_stage_art.py`):** Quick Mart room floor is dark wood parquet: `floor_flat` paints four
+  plain plank room boards and the road/edge strips in the palette's one wood tone C(132,92,52) with black seams
+  (no dither, no accent dots; new `pwood` painter), `floor_dim` 0.90, 0.86; six of the other seven stages' room
+  floors are darkened by 0.06 to 0.20 (Train unchanged); perimeter kerb walls raised 140 -> 240. Also fixed a
+  palette-cache bug in `Atlas.save`: the nearest-colour cache was keyed by colour only, so slots on palette 1
+  could take palette 0's index (now keyed by palette); this was why the first plank colours came out cream and
+  orange in the emulator.
+- **Objects on the cells:** each stage has two `edge` scenery rows at lat 300 (the board's outer ring column for
+  the 220 and 240 lanes; both sides of the lane), snapped to the 100 grid: milk/cereal/soda, blocks, ketchup,
+  tokens, beach balls, tickets, barrels, marbles, soldiers. Scenery counts 128/128/128/128/128/128/121/90.
 - **Flat tiles and gold kite (`src/main.c`):** floor tiles are the sprite alone on the cell (no rim, ring,
   glow or gem; white flash behind on hit); switches are a flat state-colour square with the picture; the
   arrow is a small plain two-tone gold kite (252,214,64 / 206,158,36; tip 34, back -26, side 28, notch -7)
@@ -712,20 +725,22 @@ them" after the comparison and eight-step plan. All eight steps were built:
   dominoes stand on the outer ring at the start of every part, decorative); gold spark ring of ten sparks in
   `draw_cut_fx` around the firing pad.
 - **Tests:** generators re-run (`gen_camera.py`, `gen_stage_art.py`), `stage_data.py`, `make_editor_data.py`;
-  all five `--check` tools pass. Host harness 718 pass 0 fail (new checks: board_mat four-board turn and other
-  stage materials, OPTION MINI-MAP row and toggle, camera rail B10 ranges, scenery counts, arrow two-cell
-  offset); `node ds/tests/test_domino2.js` 724 pass 0 fail; `test_domino2_editor.js` 114 pass 0 fail.
-- **New disc (40th build):** `mr_domino_2.bin` 400,086,960 B (170,105 sectors), md5
-  `8641d882f6c33bbbf1b65f8c408caa00`; `mr_domino_2.cue` 347 B, md5 `a4b7463c3f90c2c4c9ac4222484684f9`;
-  `mrdom2.exe` 976,896 B, md5 `63e06cd4284f2e0df117fd5d933eab1d`; `mr_domino_2.zip` 322,884,883 B, md5
-  `3a2e0723dbc86e7a5fd4fd12f2d295d6`, https://gofile.io/d/e52H1aPk .
+  all five `--check` tools pass. Host harness 718 pass 0 fail (six new checks: 4 OPTION MINI-MAP and 2
+  board_mat; the camera rail B10, scenery-count and arrow checks were existing checks edited);
+  `node ds/tests/test_domino2.js` 724 pass 0 fail; `test_domino2_editor.js` 114 pass 0 fail.
+- **New disc (40th build):** `mr_domino_2.bin` 400,089,312 B (170,106 sectors), md5
+  `f6c7c9caae40cdfd9f5fdc34038c2b3f`; `mr_domino_2.cue` 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f`;
+  `mrdom2.exe` 978,944 B, md5 `480e1e22440a2787d497f60fe3906901`; `mr_domino_2.zip` 322,876,396 B, md5
+  `70f6fb9d88d052f7779e91002d036a73`, https://gofile.io/d/rHH7cKme .
 - **Seen in pcsx_rearmed (HLE BIOS), final disc:** boot notice, title, attract run; Quick Mart run: high
-  angled view, lane diagonal, Mr. Domino fully in frame lower centre, dark wood parquet room, wood board on
-  the first quarter then blue/white chessboard, red rug and green numbered board, back to wood on lap 2,
-  objects on the outer ring cells, flat recover/accel/switch tiles, small two-tone gold kite turning with the
-  lane, original-style HUD, green pre-placed dominoes, long row of white laid dominoes, "FREEZER LANE!" cue.
-- **NOT VERIFIED:** RG DS Plus, sound by ear, stages 2-8 visuals in the emulator, OPTION mini-map row on
-  screen, the cutscene spark ring in an emulator frame, original disc re-run. See
+  angled view, lane diagonal, Mr. Domino fully in frame lower centre, dark wood parquet room (brown planks,
+  black seams), wood board on the first quarter then blue/white chessboard, red rug and green numbered board,
+  objects standing on the board's outer ring cells (lat 300), flat recover/accel/switch tiles, small two-tone
+  gold kite turning with the lane, original-style HUD, green pre-placed dominoes, long row of white laid
+  dominoes, "FREEZER LANE!" cue.
+- **NOT VERIFIED:** RG DS Plus, sound by ear, stages 2-8 visuals in the emulator (their regenerated textures
+  and edge-row positions are checked only by generators and the host harness), room walls in frame, OPTION
+  mini-map row on screen, the cutscene spark ring in an emulator frame, original disc re-run. See
   `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md` for what is observed and what is inferred.
 
 Thirty-ninth build (1 January 2027, the original's square-cell board): the owner: the notes were not

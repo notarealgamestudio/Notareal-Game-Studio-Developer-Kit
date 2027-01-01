@@ -4,8 +4,9 @@ The owner asked to make the game look more like the original 1998 game and not "
 comparison in the previous session. All eight steps of that plan were built in this pass. This file records
 what changed, why, and what was checked. The evidence for the original's look is the stored captures in
 `shots/orig_events/` and the overlay decode in `games_source/mr_domino_2_psx/tools/overlay_dis.py`; see
-`docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md` for that evidence. Every choice below that goes beyond the
-captures is marked **inferred**.
+`docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md` for that evidence (its sections 3 and 4 describe the pre-40th
+look: rimmed tiles and the four-cell underlaid arrow were replaced in this pass). Every choice below that goes
+beyond the captures is marked **inferred**.
 
 ## 1. High angled room camera
 
@@ -18,7 +19,7 @@ captures is marked **inferred**.
   part of the screen like the original; `chase_back_to` pulls in to 200 (was 420) and the fallback rail is
   the new view.
 - **Inferred:** the exact numbers and the 34-degree side swing. The original's camera does not swing with
-  every bend in the stored frames; ours eases 30 units closer and 40 units lower on bends.
+  every bend in the stored frames; the rail blends its anchors around the loop.
 
 ## 2. Flat printed tiles and a small gold kite
 
@@ -40,9 +41,10 @@ captures is marked **inferred**.
   yellow triangle and the piece count in yellow. No panels, no text bar, no map.
 - **Change (`src/main.c`, `hud_play`):** redrawn to that layout and colour set. The stamina gauge is now
   seven chain links with holes under the green gem (silver, turning orange then red when low); the required
-  tricks are a row of six-pixel silver beads; the score and "points" are orange; the counter is yellow. The
-  three dark panels and the POWER bar and label are removed. The course mini-map is off by default and
-  becomes a choice: OPTION has a new row "MINI-MAP OFF/ON" (fifth row, before OPENING).
+  tricks are a row of silver beads (gold = fired, orange = armed, grey ring = open); the score and "points"
+  are orange; the counter is yellow. The three dark panels and the POWER bar and label are removed. The
+  course mini-map is off by default and becomes a choice: OPTION has a new row "MINI-MAP OFF/ON" (fifth row,
+  before OPENING).
 - **Kept as this build's own additions (not in the original):** the stage rule cue line, the ACCEL popup,
   the TIME ATTACK clock and the optional mini-map.
 
@@ -65,21 +67,29 @@ captures is marked **inferred**.
 
 - **Original:** dark wood parquet around the boards, room edges; colours are dark and muted.
 - **Change (`tools/gen_stage_art.py`):** the Quick Mart is no longer a bright white shop floor: its room
-  floor is a dark wood parquet in flat planks (new `pwood` painter with no dither, so the 16-colour palette
-  shows clean boards, not speckle) at `floor_dim` (0.68, 0.54) with a `floor_flat` flag. The other seven
-  stages' room floors are darkened (dim values lowered by about 0.08-0.12). The perimeter kerb walls are
-  raised from 140 to 240 units so each room has walls.
+  floor is a dark wood parquet made of flat planks in the palette's one wood tone C(132,92,52) with black
+  seams (four plain plank room boards: 4 horizontal, 4 vertical, 3 horizontal with grain, 3 vertical with
+  grain; road and edge strips in the same tone), no dither and no accent dots, `floor_dim` (0.90, 0.86),
+  new `floor_flat` path in `make_floor_slots`. A two-tone wood painter was tried first and came out as
+  orange/black speckle: the floor slots share palette 0/1, which hold only one brown, and a palette-cache bug
+  in `Atlas.save` (the nearest-colour cache was keyed by colour only, so slots on palette 1 could take
+  palette 0's index) made it worse; both are fixed (cache keyed by palette and colour), so the room floor
+  renders as clean brown planks. Six of the other seven stages' room floors are darkened by 0.06 to 0.20
+  (Train unchanged at 0.74, 0.62). The perimeter kerb walls are raised from 140 to 240 units in the stage
+  art.
 - **Inferred:** the exact tones; the original's rooms differ per stage and only stage 1 captures exist.
+- **Not seen:** the 240-high walls were not in frame in the reviewed emulator shots.
 
 ## 6. Objects on and beside the cells
 
 - **Original:** chess pieces, dice, gift boxes and machines sit on and beside the board cells.
-- **Change (`tools/gen_stage_art.py`):** `SCEN_CFG` gained two "board edge" rows per stage (lat 400, both
-  sides of the lane). `place_scenery` recognises them (`edge`) and snaps each object to the centre of an
-  outer ring cell: milk/cereal/soda on the Quick Mart board, blocks and ball on the Toy Store board,
-  ketchup and chef boxes on the Diner board, tokens, beach balls and gulls, tickets, barrels, blocks,
-  marbles and soldiers. Scenery counts became 128/128/128/127/128/128/107/69 (stages 1-6 reach the
-  128-prop limit in `stage_data.py`, so their outermost edge row is cut there).
+- **Change (`tools/gen_stage_art.py`):** `SCEN_CFG` gained two "board edge" rows per stage at lat 300, the
+  board's outer ring column for the 220 and 240 lanes (both sides of the lane). `place_scenery` recognises
+  them (`edge`) and snaps each object to the centre of an outer ring cell: milk/cereal/soda on the Quick
+  Mart board, blocks and ball on the Toy Store board, ketchup and chef boxes on the Diner board, tokens,
+  beach balls and gulls, tickets, barrels, blocks, marbles and soldiers. Scenery counts became
+  128/128/128/128/128/128/121/90 (stages 1-6 reach the 128-prop limit in `stage_data.py`, so their
+  outermost edge row is cut there).
 - **Inferred:** which object stands where; the originals are real modelled chess pieces and dice.
 
 ## 7. Colours and tone
@@ -103,24 +113,26 @@ captures is marked **inferred**.
 - Generators: `python3 tools/gen_camera.py`, `gen_stage_art.py` (regenerated all eight stages' art and JSON),
   `stage_data.py`, `make_editor_data.py`; all five `--check` tools pass (`gen_routes.py`, `gen_camera.py`,
   `make_track.py`, `stage_data.py`, `make_editor_data.py`).
-- Host harness: 718 pass, 0 fail (3 new checks: the Quick Mart four-board turn and the other stages'
-  materials; the OPTION MINI-MAP row and its toggle; the new camera rail values; the updated scenery counts
-  and arrow rule). `node ds/tests/test_domino2.js`: 724 pass, 0 fail; `test_domino2_editor.js`: 114 pass,
-  0 fail.
-- Emulator (pcsx_rearmed, HLE BIOS, `ds/tools/emurun.py`), final disc: NOTAREAL boot notice, title, attract
-  run; Quick Mart run: the high angled view with the lane running up-right and Mr. Domino in the lower
-  centre, dark wood parquet room, wood board turning to the blue/white chessboard, red rug, green numbered
-  board and back to wood on lap 2, objects standing on the board's outer ring cells, flat recover/accel
-  tiles and flat switches, the small two-tone gold kite ahead and turning with the lane, the original-style
-  HUD (green gem, chain links, silver beads, orange score and "points", yellow counter), green pre-placed
-  dominoes at the start, a long row of white dominoes from the held lay button, the Quick Mart rule cue.
-  The front end (boot notice, title, attract run) still plays.
+- Host harness: 718 pass, 0 fail. Six checks are new (4 for the OPTION MINI-MAP row and toggle, 2 for
+  `board_mat`); the camera-rail B10, scenery-count and arrow-offset checks were existing checks edited.
+  `node ds/tests/test_domino2.js`: 724 pass, 0 fail; `test_domino2_editor.js`: 114 pass, 0 fail.
+- Emulator (pcsx_rearmed, HLE BIOS, `ds/tools/emurun.py`), final disc after the audit fixes: boot notice,
+  title, attract run; Quick Mart run: the high angled view with the lane running up-right and Mr. Domino in
+  the lower centre, dark wood parquet room (brown planks, black seams), wood board turning to the blue/white
+  chessboard, red rug (with the blue freezer-zone checker) and green numbered board, objects standing on the
+  board's outer ring cells (shelves, milk, produce, cartons), flat recover/accel tiles and flat switches, the
+  small two-tone gold kite ahead and turning with the lane, the original-style HUD (green gem, chain links,
+  silver beads, orange score and "points", yellow counter; "60 points" at the end), green pre-placed dominoes
+  at the start, a long row of white dominoes from the held lay button, the Quick Mart rule cue. An earlier
+  run of the same day also showed the lap returning to the wood board. The front end (boot notice, title,
+  attract run) still plays.
 
 ## NOT verified
 
 - The RG DS Plus and real hardware, and sound by ear.
-- Stages 2-8, their board materials, room floors, edge objects and cutscenes were not viewed in the
-  emulator (only generator, host and editor checks cover them).
+- Stages 2-8, their board materials, room floors, edge objects, regenerated textures and cutscenes were not
+  viewed in the emulator (only generator, host and editor checks cover them).
+- The room walls (240 high) were not in frame in the reviewed shots.
 - The OPTION mini-map row was checked by the host harness, not viewed on screen.
 - The trick cutscene gold spark ring was not seen in an emulator frame (host runs pass through the cutscene
   code without a fault).

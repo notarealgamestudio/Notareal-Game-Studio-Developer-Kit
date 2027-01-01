@@ -1,19 +1,19 @@
 # Mr. Domino 2: complete disc, the original-look pass (40th build, 1 January 2027) - GoFile
 
-`mr_domino_2.zip` (322,884,883 B, md5 `3a2e0723dbc86e7a5fd4fd12f2d295d6`; `mr_domino_2.bin` + `mr_domino_2.cue`).
-GoFile download: https://gofile.io/d/e52H1aPk . The 40th build is the original-look pass: a high angled room
+`mr_domino_2.zip` (322,876,396 B, md5 `70f6fb9d88d052f7779e91002d036a73`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/rHH7cKme . The 40th build is the original-look pass: a high angled room
 camera with the lane running diagonally, per-stage board materials (Quick Mart turns through wood planks, blue
-and white chessboard, red rug and green numbered board), a dark wood parquet room floor and walls, objects
+and white chessboard, red rug and green numbered board), a dark wood parquet room floor, objects
 standing on the board's outer ring cells, flat printed floor tiles and switches with no rims or gems, a small
 two-tone gold kite marker, the original-style HUD (green gem, chain links, silver beads, orange score) with the
 mini-map moved to an OPTION toggle, green pre-placed dominoes and a gold spark ring in the trick cutscene.
 Details: `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md` and `games_source/mr_domino_2_psx/README.md` "Fortieth build".
 
-- `mr_domino_2.bin` - 400,086,960 B (170,105 sectors), md5 `8641d882f6c33bbbf1b65f8c408caa00`; `mrdom2.exe` inside 976,896 B, md5 `63e06cd4284f2e0df117fd5d933eab1d`.
-- `mr_domino_2.cue` - 347 B, md5 `a4b7463c3f90c2c4c9ac4222484684f9` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The songs are also CD-XA audio in the data track (`MOV/MUSIC.XA`), so they play without CD-DA audio.
+- `mr_domino_2.bin` - 400,089,312 B (170,106 sectors), md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`; `mrdom2.exe` inside 978,944 B, md5 `480e1e22440a2787d497f60fe3906901`.
+- `mr_domino_2.cue` - 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The songs are also CD-XA audio in the data track (`MOV/MUSIC.XA`), so they play without CD-DA audio.
 - Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed), with XA decoding on: it is the default, and `pcsx_rearmed_noxadecoding=disabled` makes the music silent.
-- Checked in pcsx_rearmed (HLE BIOS): boot notice, title, attract run; Quick Mart run through all four boards and a second lap: high diagonal view, Mr. Domino fully in frame, dark wood room, outer-ring objects, flat tiles, small gold kite, original-style HUD, green pre-placed dominoes, laid domino row, rule cue.
-- NOT checked: RG DS Plus hardware, sound by ear, stages 2-8 visuals in the emulator, the OPTION mini-map row on screen, the cutscene spark ring in an emulator frame.
+- Checked in pcsx_rearmed (HLE BIOS): boot notice, title, attract run; Quick Mart run through wood, chessboard, rug and green numbered boards: high diagonal view, Mr. Domino fully in frame, dark wood parquet room (brown planks, black seams), objects standing on the outer ring cells, flat tiles, small two-tone gold kite, original-style HUD, green pre-placed dominoes, laid domino row, rule cue; an earlier run showed lap 2 back on wood.
+- NOT checked: RG DS Plus hardware, sound by ear, stages 2-8 visuals in the emulator, room walls in frame, the OPTION mini-map row on screen, the cutscene spark ring in an emulator frame.
 - Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
 - Previous build (39th build, 1 January 2027, the original's square-cell board: 100 x 100 checkerboard lane cells, one domino per cell, one-cell tiles and switches, rectilinear turns, gold direction arrowhead): GoFile https://gofile.io/d/Sj9VO4uy (zip 322,851,574 B, md5 `34b484bf7a18a6d2dc0fc45c5004c5a7`; bin md5 `b6afb5b6e175219d09bee98009a2b69f`).
 

@@ -395,15 +395,23 @@ int main(int argc, char **argv) {
     step(0, 14); press(PAD_CIRCLE);
     chk(state == ST_OPTIONS, "CIRCLE leaves the ranking screen");
     press(PAD_UP);
-    chk(opt_i == 4, "UP from SCORE RANKING wraps to the new OPENING row");
+    chk(opt_i == 5, "UP from SCORE RANKING wraps to the new OPENING row");
     press(PAD_CROSS);
     chk(state == ST_INTRO && timer < 20, "X on OPENING replays the opening cinema");
     step(0, 12); press(PAD_START);
-    chk(state == ST_OPTIONS && opt_i == 4, "skipping the opening from OPTION goes back to OPTION");
+    chk(state == ST_OPTIONS && opt_i == 5, "skipping the opening from OPTION goes back to OPTION");
     press(PAD_CROSS);
     chk(state == ST_INTRO, "OPENING can be replayed again after the first viewing");
     step(0, INTRO_LEN + 4);
-    chk(state == ST_OPTIONS && opt_i == 4, "the opening returns to OPTION when it runs out");
+    chk(state == ST_OPTIONS && opt_i == 5, "the opening returns to OPTION when it runs out");
+    press(PAD_UP);
+    chk(opt_i == 4 && !map_on, "UP moves to the MINI-MAP row, which starts OFF as in the original");
+    press(PAD_CROSS);
+    chk(opt_i == 4 && map_on, "X on MINI-MAP turns the optional course map ON");
+    press(PAD_CROSS);
+    chk(opt_i == 4 && !map_on, "X again turns the mini-map back OFF");
+    press(PAD_DOWN);
+    chk(opt_i == 5, "DOWN from MINI-MAP moves to OPENING");
     press(PAD_DOWN);
     chk(opt_i == 0, "DOWN from OPENING wraps back to SCORE RANKING");
     press(PAD_START);
@@ -1024,8 +1032,8 @@ int main(int argc, char **argv) {
                             if (have && (ux != px || uz != pz)) turns++;
                             px = ux; pz = uz; have = 1;
                         }
-                        /* the arrowhead: from the cell four ahead to the next cell (the same rule as draw_world) */
-                        int as = a + 400, ar = r;
+                        /* the gold kite: from the cell two ahead to the next cell (the same rule as draw_world) */
+                        int as = a + 200, ar = r;
                         if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
                         else as = wrap_r(ar, as);
                         int an = ar > 0 ? (as + 100 >= route_len(ar) ? route_len(ar) - 1 : as + 100) : wrap_r(ar, as + 100);
@@ -1039,8 +1047,21 @@ int main(int argc, char **argv) {
             }
         }
         chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to exactly one 100-unit cell along one axis on all stages, parts and branches");
-        chk(arrow_bad == 0, "the gold arrowhead's cell-to-cell step is one grid axis step at every cell, on main loops and branches");
+        chk(arrow_bad == 0, "the gold kite marker's cell-to-cell step is one grid axis step at every cell, on main loops and branches");
         chk(turns >= 20, "the grid board turns at right angles on the grid (corner rows change axis)");
+        /* the board materials: stage 1 turns through the original stage 1's four boards round its main loop;
+         * the other stages each use their own single board material */
+        {
+            int L0 = route_len(0) ? 0 : 0; (void)L0;
+            load_stage(0); reset_level();
+            { int L = cp->len;
+              chk(board_mat(0, L / 8, L) == 0 && board_mat(0, L * 3 / 8, L) == 1 &&
+                  board_mat(0, L * 5 / 8, L) == 2 && board_mat(0, L * 7 / 8, L) == 3 && board_mat(1, L / 2, L) == 0,
+                  "the Quick Mart board turns through the original's four boards (wood, chessboard, rug, numbered) and its branch is wood"); }
+            { int ok = 1; static const int BM[8] = {0, 2, 1, 4, 5, 6, 7, 8};
+              for (int n = 0; n < NSTAGE; n++) { load_stage(n); reset_level(); if (board_mat(0, 500, cp->len) != BM[n]) ok = 0; }
+              chk(ok, "every other stage has its own single board material (rug, chessboard, arcade, sand, steel, iron, field)"); }
+        }
     }
 
     /* ---- 13d. the sequel's economy (A1): each stage's stock sits in the original's 88..150 range and a whole-lap
@@ -1528,10 +1549,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {92, 86, 79, 89, 80, 114, 83, 54};   /* tools/gen_stage_art.py pass on the clean rings (B4: denser, closer scenery) */
+        static const int NSC[8] = {128, 128, 128, 127, 128, 128, 107, 69};   /* tools/gen_stage_art.py: room scenery + the board-edge objects (capped at the 128 scenery limit) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own denser scenery prop set (92, 86, 79, 89, 80, 114, 83 and the play-room BATTLEFIELD's 54)");
+        chk(ok, "each new stage carries its own room scenery plus the board-edge objects (128, 128, 128, 127, 128, 128, 107 and the play-room BATTLEFIELD's 69)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
@@ -1546,7 +1567,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 92, "the Quick Mart run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 128, "the Quick Mart run draws its scenery (room props and the board-edge objects) without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */
@@ -1782,7 +1803,8 @@ int main(int argc, char **argv) {
         chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
         chk(STAGES[0].parts[0].ncam >= 8 && STAGES[6].parts[2].ncam >= 2, "every stage part carries a camera rail of anchors");
         { int b0 = 0, h0 = 0, p0 = 0, y0 = 0; rail_cam(0, &b0, &h0, &p0, &y0);
-          chk(b0 >= 700 && b0 <= 800 && h0 >= 660 && h0 <= 760 && p0 >= 36 && p0 <= 42, "the camera rail starts closer and lower than before (B10: back ~760, height ~720, pitch ~39)"); }
+          chk(b0 >= 330 && b0 <= 420 && h0 >= 940 && h0 <= 1060 && p0 >= 52 && p0 <= 58 && y0 >= 28 && y0 <= 40,
+              "the camera rail is the high angled room view (back ~380, height ~1010, pitch ~54, yaw offset ~34)"); }
         state = ST_RUN; timer = 0; step(0, 2);
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();
@@ -1801,7 +1823,7 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_MENU && !strcmp(host_movie_log, "OPENING.STR;"), "a skipped opening film also goes on to the menu");
 
-        to_title(); intro_done = 1; to_options(); opt_i = 4; host_movie_reset(1, 0);
+        to_title(); intro_done = 1; to_options(); opt_i = 5; host_movie_reset(1, 0);
         press(PAD_CROSS);
         chk(state == ST_OPTIONS && !strcmp(host_movie_log, "OPENING.STR;"), "OPTION OPENING replays the film and returns to OPTION");
 

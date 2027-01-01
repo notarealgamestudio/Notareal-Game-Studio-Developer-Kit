@@ -5,22 +5,24 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 39th build (1 January 2027)
+## Current disc: 40th build (1 January 2027)
 
-`mr_domino_2.bin` 400,025,808 B (381 MB, 170,079 sectors, md5 `b6afb5b6e175219d09bee98009a2b69f`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `9c9bce5cb304dc0e4917b294d7c10542`), built from this folder. The songs are
-CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, and
-the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the
-GoFile download is `mr_domino_2.zip` (322,851,574 B, md5 `34b484bf7a18a6d2dc0fc45c5004c5a7`) at
-https://gofile.io/d/Sj9VO4uy (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+`mr_domino_2.bin` 400,086,960 B (170,105 sectors, md5 `8641d882f6c33bbbf1b65f8c408caa00`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `a4b7463c3f90c2c4c9ac4222484684f9`), built from this folder. The songs
+are CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks,
+and the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub:
+the GoFile download is `mr_domino_2.zip` (322,884,883 B, md5 `3a2e0723dbc86e7a5fd4fd12f2d295d6`) at
+https://gofile.io/d/e52H1aPk (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
-`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build rebuilds the course as the original's
-board of 100 x 100 square cells: the lane is a visible checkerboard of square tiles, every domino stands in one
-square cell, every floor tile and trick switch covers one square cell, the course turns at right angles on the
-grid, and a gold arrowhead on the lane ahead of Mr. Domino points the way. Details and checks: "Thirty-ninth
-build" below; the evidence from the original game is in `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`.
+`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build is the original-look pass: a high angled
+room camera with the lane running diagonally, per-stage board materials (Quick Mart turns through wood planks,
+blue-and-white chessboard, red rug and green numbered board), a dark wood parquet room floor and walls, objects
+standing on the board's outer ring cells, flat printed floor tiles and switches with no rims or gems, a small
+two-tone gold kite marker, the original-style status display (green gem, chain links, silver beads, orange
+score) with the mini-map moved to an OPTION toggle, green pre-placed dominoes, and a gold spark ring in the
+trick cutscene. Details and checks: "Fortieth build" below and `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 39th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 40th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -678,6 +680,53 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Fortieth build (1 January 2027, the original-look pass): the owner: "we need to do all of those things, all of
+them" after the comparison and eight-step plan. All eight steps were built:
+- **Camera (`tools/gen_camera.py`, `src/main.c`):** high angled room view: back ~380, height ~1010, pitch ~54
+  degrees, yaw offset +34 degrees (old: back ~760, height ~720, pitch ~39, yaw 0); the chase aims 40 units
+  ahead of Mr. Domino so he sits in the lower centre; `chase_back_to`
+  pulls in to 200 and the fallback rail is the new view. The lane runs diagonally up the screen like the
+  original captures.
+- **Board materials (`src/main.c`, `BMAT` / `board_mat` / `draw_board_cell`):** nine materials (wood planks,
+  chessboard, red rug, green numbered, neon, sand, steel, iron, field) with two tones, a seam colour and cell
+  detail (grain lines, gold rug trim, numbered pips, ripples, rivets, hazard edges, tufts). Quick Mart turns
+  through the original's four boards per quarter of the main loop (branch wood); the other stages use one
+  theme material each (Toy Store rug, Diner chessboard, Arcade neon, Beach sand, Train steel, Factory iron,
+  Battlefield field). The board has one outer ring cell each side of the lane.
+- **Rooms (`tools/gen_stage_art.py`):** Quick Mart room floor is dark wood parquet (new `pwood` flat plank
+  painter with no dither, `floor_dim` 0.68, 0.54, `floor_flat`); the other stages' room floors are darkened;
+  perimeter kerb walls raised 140 -> 240.
+- **Objects on the cells:** each stage has two `edge` scenery rows at lat 400 (both sides of the lane), snapped
+  to the outer ring cells: milk/cereal/soda, blocks, ketchup, tokens, beach balls, tickets, barrels, marbles,
+  soldiers. Scenery counts 128/128/128/127/128/128/107/69.
+- **Flat tiles and gold kite (`src/main.c`):** floor tiles are the sprite alone on the cell (no rim, ring,
+  glow or gem; white flash behind on hit); switches are a flat state-colour square with the picture; the
+  arrow is a small plain two-tone gold kite (252,214,64 / 206,158,36; tip 34, back -26, side 28, notch -7)
+  with no dark underlay, two cells ahead.
+- **Status display (`hud_play`):** green gem over seven chain links (silver, orange, red when low); required
+  tricks are silver beads; orange score and "points"; domino tile + yellow triangle + yellow count bottom
+  right. POWER bar and the three dark panels removed. Mini-map off by default, new OPTION row "MINI-MAP
+  OFF/ON" (fifth row, OPENING moved to sixth).
+- **Details:** green pre-placed dominoes (green 16-colour domino palette uploaded at VRAM 768,481; four green
+  dominoes stand on the outer ring at the start of every part, decorative); gold spark ring of ten sparks in
+  `draw_cut_fx` around the firing pad.
+- **Tests:** generators re-run (`gen_camera.py`, `gen_stage_art.py`), `stage_data.py`, `make_editor_data.py`;
+  all five `--check` tools pass. Host harness 718 pass 0 fail (new checks: board_mat four-board turn and other
+  stage materials, OPTION MINI-MAP row and toggle, camera rail B10 ranges, scenery counts, arrow two-cell
+  offset); `node ds/tests/test_domino2.js` 724 pass 0 fail; `test_domino2_editor.js` 114 pass 0 fail.
+- **New disc (40th build):** `mr_domino_2.bin` 400,086,960 B (170,105 sectors), md5
+  `8641d882f6c33bbbf1b65f8c408caa00`; `mr_domino_2.cue` 347 B, md5 `a4b7463c3f90c2c4c9ac4222484684f9`;
+  `mrdom2.exe` 976,896 B, md5 `63e06cd4284f2e0df117fd5d933eab1d`; `mr_domino_2.zip` 322,884,883 B, md5
+  `3a2e0723dbc86e7a5fd4fd12f2d295d6`, https://gofile.io/d/e52H1aPk .
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** boot notice, title, attract run; Quick Mart run: high
+  angled view, lane diagonal, Mr. Domino fully in frame lower centre, dark wood parquet room, wood board on
+  the first quarter then blue/white chessboard, red rug and green numbered board, back to wood on lap 2,
+  objects on the outer ring cells, flat recover/accel/switch tiles, small two-tone gold kite turning with the
+  lane, original-style HUD, green pre-placed dominoes, long row of white laid dominoes, "FREEZER LANE!" cue.
+- **NOT VERIFIED:** RG DS Plus, sound by ear, stages 2-8 visuals in the emulator, OPTION mini-map row on
+  screen, the cutscene spark ring in an emulator frame, original disc re-run. See
+  `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md` for what is observed and what is inferred.
 
 Thirty-ninth build (1 January 2027, the original's square-cell board): the owner: the notes were not
 trustworthy, the old builds added weird curves, the single tiles could not be seen or counted, and the original

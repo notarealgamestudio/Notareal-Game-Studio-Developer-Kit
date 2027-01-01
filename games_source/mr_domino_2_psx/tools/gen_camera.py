@@ -47,16 +47,15 @@ def rail_for(loop, loop_json, n_anchors=None):
         j = (i + 11) % n                       # ~350 units of look-ahead
         turn = wrap_deg(heading(pts, j) - heading(pts, i))
         at = min(1.0, abs(turn) / 55.0)
-        # the original's in-play camera (measured on its stage 1): closer and lower than the old 940/900 rail
-        # (host check B10: back ~760, height ~720, pitch ~39), now straight behind the walker (yaw offset 0): the
-        # lane ahead runs up the screen, so the direction of travel, the next row and the next bend read at a
-        # glance.  The old 22-degree side swing turned the lane diagonally and, with the zigzag chicanes, hid
-        # where the course went.
-        back = int(round(770 - 50 * at + (k % 3 - 1) * 8))
-        height = int(round(730 - 40 * at))
-        pitch = int(round(39 + 3 * at))
-        yaw = 0
-        out.append([s, max(700, min(820, back)), max(660, min(760, height)), pitch, yaw])
+        # the original's in-play view: a high, angled look down at the room, from above and to the side, so the
+        # lane runs diagonally up the screen and the room, its walls and its objects stay in frame (the stored
+        # stage 1 captures: shots/orig_events/orig_play_band_8300.png, orig_play_lay_8600.png).  Positive yaw
+        # offset swings the lane to the upper right on screen; the view eases a little inward on bends.
+        back = int(round(380 - 30 * at + (k % 3 - 1) * 6))
+        height = int(round(1010 - 40 * at))
+        pitch = int(round(54 + 2 * at))
+        yaw = 34
+        out.append([s, max(330, min(420, back)), max(940, min(1060, height)), pitch, yaw])
     out.sort(key=lambda a: a[0])
     return out
 

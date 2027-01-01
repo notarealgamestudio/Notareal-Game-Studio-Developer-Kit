@@ -147,6 +147,31 @@ def pstripes(c1, c2, n=4, horiz=False):
     return f
 
 
+def pwood(c1, c2, n=4, horiz=True, grain=True):
+    """Clean flat wood planks: solid boards with thin dark gaps, a light top edge and a few grain lines, no
+    dither (in a 16-colour palette dither reads as speckle, not wood)."""
+    def f(im):
+        d = ImageDraw.Draw(im); W, H = im.size
+        for k in range(n):
+            col = c1 if k % 2 else c2
+            if horiz:
+                yy = k * H // n; ph = H // n
+                rect(d, 0, yy, W, ph, col)
+                rect(d, 0, yy, W, 1, shade(col, 0.52)); rect(d, 0, yy + 1, W, 1, shade(col, 1.18))
+                if grain:
+                    rect(d, (k * 11 + 2) % max(1, W - 12), yy + 3 + (k % 2), 10, 1, shade(col, 0.76))
+                    rect(d, (k * 17 + 9) % max(1, W - 8), yy + ph - 3, 6, 1, shade(col, 0.82))
+                    rect(d, (k * 13 + 5) % max(1, W - 1), yy + 2, 1, max(1, ph - 4), shade(col, 0.64))
+            else:
+                xx = k * W // n; pw = W // n
+                rect(d, xx, 0, pw, H, col)
+                rect(d, xx, 0, 1, H, shade(col, 0.52)); rect(d, xx + 1, 0, 1, H, shade(col, 1.18))
+                if grain:
+                    rect(d, xx + 3, (k * 9) % max(1, H - 10), 1, 8, shade(col, 0.74))
+                    rect(d, xx + pw - 3, (k * 7 + 4) % max(1, H - 6), 1, 5, shade(col, 0.82))
+    return f
+
+
 def pplanks(c1, c2, n=4, horiz=True):
     def f(im):
         d = ImageDraw.Draw(im); W, H = im.size
@@ -421,7 +446,7 @@ def floor_colours(tile):
     return ca, cb
 
 
-def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None):
+def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None, flat=False):
     """Tileable 32x32 room patterns in the stage's own tones: four room boards (checker, planks, diamonds, bricks),
     a road checker under the lane and an accent edge strip.  Each slot has 2 x 2 squares = the original's 100-unit
     floor cells.  One 200-unit floor cell shows one slot.  The default keeps the tones mid-dark so the white hero and
@@ -448,7 +473,7 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None):
     slots = []
 
     def vgrad(d, x, y, w, h, col, top, bot):
-        if bright:
+        if bright or flat:
             rect(d, x, y, w, h, col)
         else:
             dither_vgrad(d, x, y, w, h, col, top, bot)
@@ -574,14 +599,14 @@ def make_floor_slots(atlas, tile, accent, kerb, bright=False, dim=None):
     return slots, road_slot, edge_slot
 
 
-def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4, bright=False, dim=None):
+def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=200, chunk=4, bright=False, dim=None, flat=False):
     """A continuous floor under the whole course, built as textured room boards with low kerb walls round the
     edge.  The plane is split into a 2..4 x 2..4 grid of rooms, each with one of four tileable patterns, a
     different border board between rooms (raised 24 units as a low step on the dark stages), an accent edge strip
     beside the lane and a patterned road tile under the lane.  Every cell is one textured quad, so there is no
     warping inside a cell."""
     ca, cb = floor_colours(tile)
-    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb, bright, dim)
+    rooms, road_slot, edge_slot = make_floor_slots(atlas, tile, accent, kerb, bright, dim, flat)
     pts_all = []
     for lp in loops or []:
         pts_all += lp["pts"]
@@ -649,8 +674,8 @@ def build_floor(atlas, bounds, tile, accent, kerb, kerb_top, loops=None, cell=20
                         if cell_h(ix, iz - 1) < h:
                             m.face([(X, h, Z), (X, 0, Z), (X + cell, 0, Z), (X + cell, h, Z)], step_slot, (0, 0, 1, 0.5))
             models.append(m)
-    # kerb walls: 400-unit tiled faces, 140 high, 50 thick
-    h = 140; th = 50; seg = 400
+    # room walls: 400-unit tiled faces, 240 high, 50 thick (a wall round each room, not a low kerb)
+    h = 240; th = 50; seg = 400
     for (ax, az, bx, bz, nx_, nz_) in ((x0, z0, x1, z0, 0, 1), (x0, z1, x1, z1, 0, -1),
                                        (x0, z0, x0, z1, 1, 0), (x1, z0, x1, z1, -1, 0)):
         m = Model()
@@ -1000,10 +1025,11 @@ def theme_quickmart(k):
         d = ImageDraw.Draw(im); fill(im, teal)
         d.polygon([(16,4), (28,16), (16,28), (4,16)], fill=white)
         rect(d, 13, 13, 6, 6, red)
-    tile = a.add(32, 32, 0, pchecker(cream, C(222,224,206), 4))
-    accent = a.add(32, 32, 0, acc)
-    kerb = a.add(32, 32, 0, pstripes(teal, white, 4, True))
-    kerb_top = k.solid(0, dteal)
+    # dark wood parquet room floor (the original stage 1's room around its boards), not a bright shop floor
+    tile = a.add(32, 32, 0, pwood(C(150,102,54), C(116,76,38), 4, True))
+    accent = a.add(32, 32, 0, pwood(C(188,144,68), C(150,104,48), 4, True))
+    kerb = a.add(32, 32, 0, pwood(C(96,62,34), C(74,46,24), 4, False))
+    kerb_top = k.solid(0, C(52,34,18))
 
     prods = [red, yel, C(50,100,190), C(70,160,90), C(240,140,50), C(244,150,176), white, C(140,206,196), C(110,60,140)]
     prop_shelf(k, "shelf", 320, 80, 300, 1, teal, prods, 4, 5, "QUICK MART", white)
@@ -1129,7 +1155,8 @@ def theme_quickmart(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_bright": True,
+        "floor_dim": (0.68, 0.54),
+        "floor_flat": True,
         "scenery": ["shelf", "shelf2", "chiller", "counter", "sign", "milk", "cereal", "soda",
                     "produce", "basket", "freezer", "poster"],
         "gad": {"SODA TOWER": "g_sodatower", "REGISTER JACKPOT": "g_register", "CART RUN": "g_cart",
@@ -1277,7 +1304,7 @@ def theme_toystore(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.80, 0.66),
+        "floor_dim": (0.72, 0.58),
         "scenery": ["shelf", "shelf2", "blocks", "teddy", "ball", "robot", "toybox", "sign"],
         "gad": {"JACK IN THE BOX": "g_jack", "WIND-UP ROBOTS": "g_robots", "TRAIN SET": "g_train",
                 "BLOCK TOWER": "g_tower", "ROCKING HORSE": "g_horse", "TEDDY TOSS": "g_teddy",
@@ -1402,7 +1429,7 @@ def theme_diner(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.74, 0.60),
+        "floor_dim": (0.66, 0.54),
         "scenery": ["counter", "shelf", "shelf2", "stove", "fridge", "ketchup", "chefbox", "sign"],
         "gad": {"TOASTER POP": "g_toaster", "KETTLE WHISTLE": "g_kettle", "PANCAKE FLIP": "g_pancake",
                 "PLATE STACK": "g_plates", "KETCHUP SQUIRT": "g_ketchup", "FRIDGE DOOR": "g_fridge",
@@ -1542,7 +1569,7 @@ def theme_arcade(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.62, 0.52),
+        "floor_dim": (0.56, 0.46),
         "scenery": ["cabinet", "cabinet2", "cabinet3", "sign", "token", "dance", "claw"],
         "gad": {"PINBALL FLIPPER": "g_flipper", "CLAW MACHINE": "g_claw", "DANCE PAD": "g_dance",
                 "AIR HOCKEY": "g_hockey", "BOWLING ALLEY": "g_bowl", "WHACK-A-MOLE": "g_mole",
@@ -1701,7 +1728,7 @@ def theme_beach(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.84, 0.72),
+        "floor_dim": (0.64, 0.52),
         "scenery": ["hut", "umbrella", "ball", "surfboard", "icecream", "gull", "post", "sign"],
         "gad": {"SANDCASTLE WAVE": "g_sandcastle", "BEACH BALL": "g_ball", "ICE CREAM CART": "g_icecream",
                 "SURFBOARD SLIDE": "g_surf", "DECK CHAIR FOLD": "g_deck", "PIER CRANE": "g_crane",
@@ -2055,7 +2082,7 @@ def theme_factory(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.60, 0.50),
+        "floor_dim": (0.54, 0.44),
         "scenery": ["press", "conveyor", "crate", "barrel", "sign", "pipes", "domhuge", "gantry"],
         "gad": {"CONVEYOR BELT": "g_belt", "SORTING ARM": "g_arm", "PAINT SPRAY": "g_spray", "PACKING CRATE": "g_crate",
                 "STACKER": "g_lift", "KILN DOOR": "g_kiln", "STEAM VENT": "g_vent", "STAMPING PRESS": "g_press",
@@ -2298,7 +2325,7 @@ def theme_battlefield(k):
 
     return {
         "floor": (tile, accent, kerb, kerb_top),
-        "floor_dim": (0.76, 0.64),
+        "floor_dim": (0.64, 0.52),
         "scenery": ["cushion", "booktower", "blanket", "truck", "marbles", "pillow", "soldiers", "blocks", "sign"],
         "gad": {"CUSHION FORT": "g_cushion", "BOOK TOWER": "g_books", "TOY TRUCK": "g_truck", "MARBLE MINE": "g_marbles",
                 "BLANKET CAMP": "g_blanket", "TV AERIAL": "g_aerial", "PILLOW TENT": "g_pillow", "PENCIL CUP": "g_pencil"},
@@ -2326,11 +2353,23 @@ def place_scenery(loops, index, cfg, floor_bounds, ext=None):
         # denser and closer than the first pass (the original packs props beside the lane to form rooms): props
         # stand about 420-650 units from the centre line; a big prop is pushed out along the radial so its body
         # stays at least 240 units from the centre line (clear of the 220 half-width drivable lane)
+        edge = lat0 >= 380 and lat0 < 430       # board-edge dressing: an object on a board outer ring cell
         every = max(4, int(round(every * 0.70)))
-        l0 = max(430, lat0 - 90); l1 = max(l0 + 140, lat1 - 120)
+        if edge:
+            l0 = lat0; l1 = lat1
+        else:
+            l0 = max(430, lat0 - 90); l1 = max(l0 + 140, lat1 - 120)
         cand = scenery_along(pts, names, index, 0, every=every, start=start, lat0=l0, lat1=l1, side=side, y=0, seed=seed)
         for c in cand:
             x, z = c["x"], c["z"]
+            if edge:
+                x = ((x + 50) // 100) * 100; z = ((z + 50) // 100) * 100      # the centre of its 100-unit cell
+                if not (floor_bounds[0] + 200 <= x <= floor_bounds[2] - 200 and floor_bounds[1] + 200 <= z <= floor_bounds[3] - 200):
+                    continue
+                if any((o["x"] - x) ** 2 + (o["z"] - z) ** 2 < 150 * 150 for o in out):
+                    continue
+                c["x"] = x; c["z"] = z; c["variant"] = 0
+                out.append(c); continue
             half = ext[c["model"]] if ext else 0.0
             if half:
                 need = 240.0 + half
@@ -2419,33 +2458,49 @@ SCEN_CFG = {
                    "produce", "basket", "freezer", "poster"], 1, 14, 5, 470, 760, 1),
         (0, None, ["shelf", "chiller", "milk", "cereal", "produce", "basket"], -1, 22, 12, 470, 640, 2),
         (0, 0, ["counter", "soda", "milk", "poster"], 1, 9, 3, 470, 560, 3),
-        (0, 1, ["shelf2", "basket", "poster"], -1, 10, 3, 470, 560, 4)],
+        (0, 1, ["shelf2", "basket", "poster"], -1, 10, 3, 470, 560, 4),
+        (0, None, ["milk", "cereal", "soda"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["milk", "cereal", "soda"], -1, 18, 12, 400, 400, 12)],
     2: [(0, None, ["shelf", "blocks", "teddy", "ball", "robot", "toybox", "shelf2", "sign"], 1, 15, 5, 470, 740, 1),
         (0, None, ["blocks", "toybox", "robot", "teddy", "ball"], -1, 20, 9, 470, 620, 2),
         (0, 0, ["blocks", "ball", "robot"], 1, 10, 4, 470, 560, 3),
-        (0, 1, ["shelf", "toybox", "teddy"], -1, 10, 3, 470, 560, 4)],
+        (0, 1, ["shelf", "toybox", "teddy"], -1, 10, 3, 470, 560, 4),
+        (0, None, ["blocks", "ball"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["blocks", "ball"], -1, 18, 12, 400, 400, 12)],
     3: [(0, None, ["counter", "shelf", "stove", "ketchup", "fridge", "chefbox", "shelf2", "sign"], 1, 14, 4, 470, 700, 1),
         (0, None, ["counter", "stove", "chefbox", "shelf"], -1, 20, 8, 470, 600, 2),
-        (0, 0, ["counter", "stove", "ketchup", "fridge"], -1, 10, 3, 470, 560, 3)],
+        (0, 0, ["counter", "stove", "ketchup", "fridge"], -1, 10, 3, 470, 560, 3),
+        (0, None, ["ketchup", "chefbox"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["ketchup", "chefbox"], -1, 18, 12, 400, 400, 12)],
     4: [(0, None, ["cabinet", "cabinet2", "cabinet3", "token", "claw", "dance", "sign"], 1, 14, 6, 470, 720, 1),
         (0, None, ["cabinet", "cabinet2", "cabinet3", "token"], -1, 18, 10, 470, 600, 2),
-        (0, 0, ["cabinet", "sign", "cabinet2", "claw"], 1, 10, 3, 470, 560, 3)],
+        (0, 0, ["cabinet", "sign", "cabinet2", "claw"], 1, 10, 3, 470, 560, 3),
+        (0, None, ["token"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["token"], -1, 18, 12, 400, 400, 12)],
     5: [(0, None, ["hut", "umbrella", "ball", "icecream", "gull", "surfboard", "post", "sign"], 1, 15, 5, 470, 740, 1),
         (0, None, ["umbrella", "post", "hut", "ball"], -1, 24, 11, 470, 600, 2),
         (0, 0, ["post", "umbrella"], 1, 9, 3, 470, 560, 3),
-        (0, 1, ["umbrella", "surfboard", "gull"], -1, 10, 3, 470, 560, 4)],
+        (0, 1, ["umbrella", "surfboard", "gull"], -1, 10, 3, 470, 560, 4),
+        (0, None, ["ball", "gull"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["ball", "gull"], -1, 18, 12, 400, 400, 12)],
     6: [(0, None, ["loco", "carriage", "signal", "clock", "bench", "tickets", "luggage", "sign"], 1, 15, 6, 470, 760, 1),
         (0, None, ["bench", "tickets", "luggage", "clock", "signal"], -1, 20, 12, 470, 620, 2),
-        (0, 0, ["signal", "luggage", "bench"], 1, 10, 4, 470, 560, 3)],
+        (0, 0, ["signal", "luggage", "bench"], 1, 10, 4, 470, 560, 3),
+        (0, None, ["tickets"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["tickets"], -1, 18, 12, 400, 400, 12)],
     7: [(0, None, ["press", "conveyor", "crate", "barrel", "pipes", "sign", "domhuge", "gantry"], 1, 7, 4, 520, 600, 1),
         (0, None, ["conveyor", "crate", "barrel", "pipes"], -1, 9, 6, 520, 620, 2),
         (1, None, ["conveyor", "crate", "barrel", "pipes", "press", "gantry"], 1, 7, 7, 560, 640, 3),
         (1, None, ["crate", "barrel", "pipes", "gantry"], -1, 9, 9, 560, 640, 4),
         (2, None, ["domhuge", "gantry", "press", "pipes", "conveyor", "crate"], 1, 7, 10, 600, 680, 5),
-        (2, None, ["gantry", "pipes", "crate", "barrel"], -1, 9, 12, 600, 680, 6)],
+        (2, None, ["gantry", "pipes", "crate", "barrel"], -1, 9, 12, 600, 680, 6),
+        (0, None, ["barrel"], 1, 16, 9, 400, 400, 11),
+        (0, None, ["barrel"], -1, 16, 12, 400, 400, 12)],
     8: [(0, None, ["cushion", "booktower", "blanket", "truck", "marbles", "pillow", "soldiers", "blocks", "sign"], 1, 12, 5, 460, 700, 1),
         (0, None, ["blocks", "soldiers", "cushion", "booktower", "pillow", "truck", "marbles"], -1, 10, 3, 460, 640, 2),
-        (0, 0, ["blocks", "soldiers", "truck", "marbles"], 1, 9, 3, 460, 560, 3)],
+        (0, 0, ["blocks", "soldiers", "truck", "marbles"], 1, 9, 3, 460, 560, 3),
+        (0, None, ["blocks", "marbles", "soldiers"], 1, 18, 9, 400, 400, 11),
+        (0, None, ["blocks", "marbles", "soldiers"], -1, 18, 12, 400, 400, 12)],
 }
 
 # Stage 1 was the library asset set; it is now the QUICK MART, with its own words.
@@ -2648,7 +2703,7 @@ def build_stage(n, preview=None, update=True):
     bounds = bounds_of(loops)
     fb = th.get("floor_bright", False)
     dim = th.get("floor_dim")
-    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops, bright=fb, dim=dim)
+    fl_models, fl_bounds = build_floor(atlas, bounds, *th["floor"], loops=loops, bright=fb, dim=dim, flat=th.get("floor_flat", False))
     ribs = build_ribbons(loops, th["floor"][0], th["floor"][1], bright=fb)
     ext = []
     for mdl in k.props:

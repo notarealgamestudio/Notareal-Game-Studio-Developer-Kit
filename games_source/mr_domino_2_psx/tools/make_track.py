@@ -131,7 +131,9 @@ def poly_corners(wpts, closed, shift=0, L=0, s_wpts=None, s_eng=None):
     A corner is a waypoint where a horizontal/vertical run meets another at 90 degrees.  shift is the s of the
     first waypoint when the track was rotated (rotate_to) and L the track length for closed loops.  s_wpts
     (default wpts) are the real track waypoints when s is measured (a branch fork/join snaps to the nearest
-    main-loop sample, so its first and last legs are a few units off the authored grid legs)."""
+    main-loop sample, so its first and last legs are a few units off the authored grid legs).  s_eng, when
+    given (branches), holds the engine s of each waypoint directly, so the corner s is the nearest engine
+    track sample of that waypoint."""
     n = len(wpts)
     sw = s_wpts or wpts
     cum = [0.0] * len(sw)

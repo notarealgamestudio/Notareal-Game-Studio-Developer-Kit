@@ -777,8 +777,8 @@ int main(int argc, char **argv) {
         ps16 = (gad[g].s - 300) << 4;
         lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 1 && !gad[g].armed, "pad cell rule: a domino before the pad cell does not set the pad");
-        { dom_t t; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
-          t.lat = gad[g].lat + 300; t.state = 0;
+        { dom_t t; int ta; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
+          t.lat = gad[g].lat + 300; board_cell_r(t.route, t.s, t.lat, &t.x, &t.z, &ta); t.state = 0;
           chk(trick_at(&t) < 0, "pad cell rule: a domino 300 beside the pad cell does not reach the pad");
           t.lat = gad[g].lat; chk(trick_at(&t) == g, "pad cell rule: a domino in the pad cell reaches the pad"); }
         plat = gad[g].lat - RAIL_OFF;
@@ -1194,6 +1194,94 @@ int main(int argc, char **argv) {
         load_stage(0); reset_level(); to_title();
     }
 
+    /* ---- 13g. corner gameplay cells: a domino in a corner hint tile's diagonal cell marks the hint even when its
+     * 100-unit s row is more than TILE_LONG from the tile; the lap bump fires in the first domino's board cell (not
+     * a cell early from a rounded s); and a jump or drop tile moves the world odometer with Dom so dom_gap still
+     * sees the travel. ---- */
+    {
+        int hintcases = 0, hintbad = 0, hintneed = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int ti = 0; ti < cp->ntile; ti++) if (tiles[ti].kind == TK_HINT) {
+                    int tr = tiles[ti].route;
+                    int tx, tz, ta; board_cell_r(tr, tiles[ti].s, tiles[ti].lat, &tx, &tz, &ta);
+                    for (int off = -500; off <= 500; off += 100) {
+                        if (off == 0 || (off < 0 ? -off : off) <= TILE_LONG) continue;
+                        int cand = wrap_r(tr, tiles[ti].s + off);
+                        int dx, dz, da; board_cell_r(tr, cand, rail_lat(tiles[ti].lat), &dx, &dz, &da);
+                        if (dx != tx || dz != tz) continue;
+                        int save_route = route, save_nd = ndom, save_sup = supply;
+                        route = tr;
+                        place_cell(cand, rail_lat(tiles[ti].lat));
+                        if (ndom != save_nd + 1) hintbad++;
+                        else {
+                            dom_t *d = &dom[ndom - 1];
+                            if (d->x != tx || d->z != tz) hintbad++;
+                            if (hint_at_dom(d) != ti) hintbad++;
+                            if (hint_at(d->route, d->s, d->lat) < 0) hintneed++;
+                            hintcases++;
+                        }
+                        ndom = save_nd; supply = save_sup; route = save_route;
+                        break;
+                    }
+                }
+            }
+        }
+        chk(hintcases >= 5 && hintbad == 0,
+            "corner hint cell: a domino standing in a corner hint tile's diagonal cell marks the hint even when its 100-unit s row is more than TILE_LONG from the tile's s");
+        chk(hintneed >= 1, "corner hint cell matching is needed: at least one corner hint domino has an s more than TILE_LONG from its tile");
+    }
+    {
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0;
+        drag_t = fast_t = slow_t = stall_t = reel_t = tilefx = 0; route = 0; fork_us = 0; plat = 0;
+        ps16 = 3430 << 4;
+        place_cell(3500, rail_lat(0));                 /* stored s=3500, diagonal cell centred on s=3600 */
+        int n0 = ndom, cx0 = n0 ? dom[0].x : 0, cz0 = n0 ? dom[0].z : 0;
+        chk(n0 == 1 && cx0 == 2300 && cz0 == 1600 && dom[0].s == 3500,
+            "corner bump setup: the domino laid at s=3500 sits in the diagonal cell centred at s=3600 (2300, 1600)");
+        if (n0 == 1) {
+            dom[0].us = PS - (cp->len / 2) - 1;         /* past half a lap: the bump rule is active */
+            int f, bumped = 0, bump_ds = -1;
+            for (f = 0; f < 80 && state == ST_RUN; f++) {
+                step(0, 1);
+                if (state == ST_CHAIN || chain_on) {
+                    int ss = cur_s(PS), wx, wz, wa; track_pos(ss, plat, &wx, &wz, &wa);
+                    bump_ds = ((wx - dom[0].x) * COS(wa) + (wz - dom[0].z) * SIN(wa)) >> 12;
+                    if (bump_ds < 0) bump_ds = -bump_ds;
+                    bumped = 1; break;
+                }
+            }
+            { char bb[200]; sprintf(bb, "corner bump: the first domino bumps in its own board cell (world along %d of its centre, limit %d, frames %d)", bump_ds, BUMP_ALONG, f);
+              chk(bumped && bump_ds <= BUMP_ALONG, bb); }
+        }
+    }
+    {
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0;
+        drag_t = fast_t = slow_t = stall_t = reel_t = 0; route = 0; phase0 = 0; fork_us = 0; plat = 0;
+        int save_route = route;
+        { tile_t save = tiles[0];
+          /* jump 600 forward: the 96 world units that a 600 s jump covers must move the world odometer too */
+          tiles[0] = save; tiles[0].kind = TK_JUMP; tiles[0].to_s = 5600; tiles[0].to_lat = 0;
+          ps16 = 5000 << 4; run_w16 = 0; tilefx = 0;
+          start_tile_fx(0, PS, plat);
+          int f = 0; while (tilefx && f < 200) { step(0, 1); f++; }
+          chk(tilefx == 0 && PS == 5600 && run_w16 == 600 * 16,
+              "jump tile: the 600-unit jump moves Dom to s=5600 and adds 600 world units to run_w16 (dom_gap sees the jump)");
+          /* drop 800 forward: the slide travel also moves the world odometer */
+          tiles[0] = save; tiles[0].kind = TK_DROP; tiles[0].to_s = 5800; tiles[0].to_lat = 0;
+          ps16 = 5000 << 4; run_w16 = 0; tilefx = 0; state = ST_RUN; timer = 0; plat = 0;
+          start_tile_fx(0, PS, plat);
+          f = 0; while (tilefx && f < 200) { step(0, 1); f++; }
+          chk(tilefx == 0 && PS == 5800 && run_w16 == 800 * 16,
+              "drop tile: the 800-unit slide moves Dom to s=5800 and adds 800 world units to run_w16 (dom_gap sees the drop)");
+          tiles[0] = save;
+        }
+        (void)save_route;
+        load_stage(0); reset_level(); to_title();
+    }
+
     /* ---- 13d. the sequel's economy (A1): each stage's stock sits in the original's 88..150 range and a whole-lap
      * line costs more than the stock on stages 1-6, so a stage takes more than one pass; every trick refunds its
      * own number of dominoes; two hint tiles sit on the main loop; the bot's clears in section 13 use the real stock ---- */
@@ -1417,8 +1505,8 @@ int main(int argc, char **argv) {
         chk(ndom == 1, "a single domino is laid on the course before the hint");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat - RAIL_OFF;   /* the domino lands on the hint cell */
         lay_cool = 0; step(PAD_SQUARE, 1);
-        { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at(dom[1].route, dom[1].s, dom[1].lat) : -9);
-          chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, hb); }
+        { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at_dom(&dom[1]) : -9);
+          chk(ndom == 2 && hint_at_dom(&dom[1]) == hi, hb); }
         ps16 = (tiles[hi].s - 4000) << 4; plat = dom[0].lat - RAIL_OFF;
         while (f < 4000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
@@ -2166,7 +2254,14 @@ int main(int argc, char **argv) {
                     if (route == k + 1) { if (!was_branch) entries++; was_branch = 1; }
                     else was_branch = 0;
                 }
-                if (chain_on && route == dom[0].route) { int ds = sdiff_r(route, dom[0].s, cur_s(PS)); if (ds < 0) ds = -ds; ds_bump = ds; }
+                if (chain_on && route == dom[0].route) {
+                    /* the bump fires in the first domino's board cell: measure the world distance along its heading */
+                    int ss = cur_s(PS), wx, wz, wa; track_pos(ss, plat, &wx, &wz, &wa);
+                    int bx = wx - dom[0].x, bz = wz - dom[0].z;
+                    int ds = (bx * COS(wa) + bz * SIN(wa)) >> 12; if (ds < 0) ds = -ds;
+                    int dc = (bx * SIN(wa) - bz * COS(wa)) >> 12; if (dc < 0) dc = -dc;
+                    ds_bump = dc <= BUMP_LAT ? ds : 9999;
+                }
                 bump_ok = chain_on && state == ST_CHAIN && entries == 1 && dom[0].route == 0 && ds_bump <= BUMP_ALONG;
                 sprintf(nm, "stage %d branch %d: following the branch path each lap takes it once and bumps the first domino on the main loop before the next fork (%d entries, bump at s=%d vs first at s=%d lat=%d plat=%d)", s + 1, k + 1, entries, chain_on ? cur_s(PS) : -1, dom[0].s, ndom ? dom[0].lat : 0, plat);
                 chk(bump_ok, nm);

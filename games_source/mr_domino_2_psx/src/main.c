@@ -1306,7 +1306,7 @@ static int trick_at(const dom_t *d) {
     for (int g = 0; g < cp->ngad; g++) if (!gad[g].fired && gad[g].route == d->route) {
         int ds = sdiff_r(d->route, d->s, gad[g].s), dl = d->lat - gad[g].lat;
         if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) return g;
-        if (d->x || d->z) {                  /* real domino: also match on the board cells (diagonal corner rows) */
+        {                                   /* also match on the board cells (diagonal corner rows) */
             int sl, sa = pad_cell_ds(&gad[g], d->x, d->z, &sl);
             if (sa > -PAD_ALONG && sa < PAD_ALONG && sl > -PAD_SIDE && sl < PAD_SIDE) return g;
         }
@@ -1321,7 +1321,7 @@ static int pad_has_domino(const gad_t *g) {
         if (d->state != 0 || d->route != g->route) continue;
         int ds = sdiff_r(g->route, d->s, g->s), dl = d->lat - g->lat;
         if (ds > -PAD_ALONG && ds < PAD_ALONG && dl > -PAD_SIDE && dl < PAD_SIDE) return 1;
-        if (d->x || d->z) {
+        {
             int sl, sa = pad_cell_ds(g, d->x, d->z, &sl);
             if (sa > -PAD_ALONG && sa < PAD_ALONG && sl > -PAD_SIDE && sl < PAD_SIDE) return 1;
         }
@@ -1406,14 +1406,27 @@ static void chain_end(void) {
 /* a domino that marks a chain spot: it arms a trick switch (one of the flashing place tiles) or it stands on a
  * hint tile.  The original's chain runs switch -> hint -> switch; the trick cutscene reaction and a gap link
  * both carry the chain to the next standing marked domino. */
+/* the hint tile under a domino: same s/lat reach as the pure route test, or the same board cell (a diagonal
+ * corner cell holds two 100-unit s rows, so a domino and its hint tile can sit in one cell with s values up to
+ * 100 apart) */
+static int hint_at_dom(const dom_t *d) {
+    int i = hint_at(d->route, d->s, d->lat);
+    if (i >= 0) return i;
+    for (i = 0; i < cp->ntile; i++) if (tiles[i].kind == TK_HINT && tiles[i].route == d->route) {
+        int tx, tz, ta;
+        board_cell_r(tiles[i].route, tiles[i].s, tiles[i].lat, &tx, &tz, &ta);
+        if (d->x == tx && d->z == tz) return i;
+    }
+    return -1;
+}
 static int dom_marked(const dom_t *d) {
-    return d->trick >= 0 || trick_at(d) >= 0 || hint_at(d->route, d->s, d->lat) >= 0;
+    return d->trick >= 0 || trick_at(d) >= 0 || hint_at_dom(d) >= 0;
 }
 /* a gap between two neighbouring laid dominoes stops the chain.  The distance is the run distance between the two
- * lays (dom[].us), not the straight line across the floor and not the route cell: at fast speed the laying rule
+ * lays (dom[].uw), not the straight line across the floor and not the route cell: at fast speed the laying rule
  * skips a cell now and then and the walker may change lane or take a branch at the same time, and that is still
- * one line.  dom[].us is the absolute run distance PS when the domino was laid, so it stays in order across a
- * branch join and under the stage 6 tile moves. */
+ * one line.  dom[].uw is the world odometer (run_w16) when the domino was laid, so it stays in order across a
+ * branch join and under the stage 6 tile moves, and it is not compressed by the corner chamfer. */
 static int dom_gap(const dom_t *a, const dom_t *b) {
     return b->uw - a->uw > MAXGAP * 16;   /* run distance in the world (16ths), not in corner-compressed s */
 }
@@ -1532,6 +1545,7 @@ static void update_tile_fx(void) {
     if (tilefx == 1) {
         if (fx_t >= fx_dur) {
             ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = ground_y_r(route, fx_s1, fx_l1);
+            run_w16 += fx_ds << 4;                 /* the jump covers fx_ds of course: the world odometer moves too */
             tilefx = 0; return;
         }
         ps16 = fx_us0 + (((fx_ds << 4) * fx_t) / fx_dur);
@@ -1550,7 +1564,9 @@ static void update_tile_fx(void) {
             ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1;
             py = fx_y1 + (((fx_y0 - fx_y1) * COS(k * 64)) >> 12);
         } else {
-            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = fx_y1; tilefx = 0;
+            ps16 = fx_us0 + (fx_ds << 4); plat = fx_l1; py = fx_y1;
+            run_w16 += fx_ds << 4;                 /* the drop covers fx_ds of course: the world odometer moves too */
+            tilefx = 0;
         }
     } else if (tilefx == 3) {
         if (fx_t <= DRAIN_MOVE) {
@@ -1760,12 +1776,17 @@ static void update_run(void) {
      * length: a branch can be shorter or longer than the main arc it replaces, and following it still brings Dom
      * round to the first domino on the next lap. */
     if (ndom > 0 && dom[0].state == 0 && PS - dom[0].us >= L / 2 && route == dom[0].route) {
-        int ds = sdiff_r(route, dom[0].s, ps); if (ds < 0) ds = -ds;
+        /* distance along the course from the first domino's board cell to Dom, measured in the world (one cell
+         * along a diagonal corner is 200 s units at the centre lane, so an s compare would fire a cell early) */
+        int wx, wz, wa; track_pos(ps, plat, &wx, &wz, &wa);
+        int bx = wx - dom[0].x, bz = wz - dom[0].z;
+        int ds = (bx * COS(wa) + bz * SIN(wa)) >> 12; if (ds < 0) ds = -ds;        /* along the course */
+        int dc = (bx * SIN(wa) - bz * COS(wa)) >> 12; if (dc < 0) dc = -dc;        /* across: rejects another leg or loop side */
         int dl = plat - dom[0].lat; if (dl < 0) dl = -dl;
-        if (ds <= BUMP_ALONG && dl <= BUMP_LAT) {
+        if (ds <= BUMP_ALONG && dc <= BUMP_LAT && dl <= BUMP_LAT) {
             chain_on = 1; chain_i = 0; chain_len = 0; chain_tricks = 0; cut_pay = 0; state = ST_CHAIN; timer = 0;
             se_play(SE_BUMP);
-        } else if (ds <= 90 && dl > BUMP_LAT && bump_hint_cool == 0) {
+        } else if (ds <= 90 && dc <= 400 && dl > BUMP_LAT && bump_hint_cool == 0) {
             /* he came round to the first domino in another lane: say what to do (this pass does not bump the line) */
             bump_hint_cool = 200; if (!attract) banner_set("STEER INTO THE LINE!", 255, 226, 90, 60);
         }

@@ -7,17 +7,18 @@ here and must be copied back there.
 
 ## Current disc: 44th build (1 January 2027)
 
-`mr_domino_2.bin` 388,830,288 B (165,319 sectors, md5 `916c8cd8290de95f0849919156d6b58d`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `56b75f632cb101a11c81a660d280cb3c`), built from this folder. The songs
+`mr_domino_2.bin` 388,832,640 B (165,320 sectors, md5 `0a8f551e0e464bbc4669b2e15ddd2058`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `8599ee0e52298bc73c937cfa2cbf0104`), built from this folder. The songs
 are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
 reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
 tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
-`mr_domino_2.zip` (338,730,072 B, md5 `d36bdfff913f7d2c64a679eb682d7e3a`) at https://gofile.io/d/7Xp9YUwe
+`mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`) at https://gofile.io/d/BWUj5VZt
 (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
 open the `.cue` with RetroArch pcsx_rearmed. This build fixes the corner turns to match the original game: every
-grid corner is a 45-degree diagonal cell run (4 cells at the centre lane, 7 in the outside lane, 3 inside),
-headings step 45 degrees at a time, the lane offset turns with the corner and the world speed stays constant
-through the diagonal; board cells, the gold kite, pads, tiles and the editor follow the same corners. It keeps
+grid corner is a 45-degree diagonal cell run (4 diagonal steps / 5 cells at the centre lane, 7 steps / 8 cells in
+the lane shifted 300 units outside, fewer inside), headings step 45 degrees at a time, the lane offset turns with
+the corner and the world speed stays constant through the diagonal; board cells, the gold kite, pads, tiles and the
+editor follow the same corners. It keeps
 the 43rd build's room-varied camera rails, single-shot 30-frame trick cutscenes, 45-frame popup and 30 fps play.
 Details and checks: "Forty-fourth build" below, "Forty-third build" below and `docs/SESSION_LOG.md`.
 
@@ -716,20 +717,25 @@ normal world speed.
   odometer for domino gaps. Branch chamfer ends use the real straight track at the zone ends, so a branch corner
   joins its leaning fork/join legs exactly for every lane. `board_cell_r` keeps board cells on the diagonal cell
   row; board rows, the gold-kite arrow (next distinct cell), rule-zone cells, pads and tiles follow it, and pads
-  and dominoes match by cell (diagonal side scaled by 5793/4096).
+  and dominoes match by cell (diagonal side scaled by 5793/4096). Hint tiles match dominoes by board cell as well
+  as s/lat (`hint_at_dom`); the lap bump measures the world distance along and across the first domino's board
+  cell (`BUMP_ALONG`/`BUMP_LAT`) instead of its rounded s; jump and drop tiles add their travel to `run_w16`;
+  pads and dominoes always match by cell (no world-origin guard).
 - **Editor (`editor/model.js`, `editor/editor.js`):** corners and `polyCorners` mirror the generator; `pointAt`
   follows the chamfer, `nearestOnTrack` handles the straight runs and the chamfer surface, and `pathFor` draws
   the chamfer path.
-- **Checks:** host harness 740 pass 0 fail ALL OK (13e rewritten; new 13f corner geometry, continuity, diagonal
-  cells, speed scale, Quick Mart first corner and a dynamic run with LEFT held: max world step 11); `node
-  ds/tests/test_domino2.js` 746 pass 0 fail; `node ds/tests/test_domino2_editor.js` 130 pass 0 fail (editor
+- **Checks:** host harness 746 pass 0 fail ALL OK (13e rewritten; new 13f corner geometry, continuity, diagonal
+  cells, speed scale, Quick Mart first corner and a dynamic run with LEFT held: max world step 11; new 13g corner
+  hint cell, corner bump cell and jump/drop odometer); `node
+  ds/tests/test_domino2.js` 752 pass 0 fail; `node ds/tests/test_domino2_editor.js` 130 pass 0 fail (editor
   corners identical to tracks.h; corner pointAt/nearest round-trips); all five generator `--check` tools pass;
   `cmake --build /tmp/d2build` exit 0.
-- **Seen in pcsx_rearmed (HLE BIOS):** Quick Mart first corner with LEFT held in the outside lane: 118 game
-  frames from s=3000 to s=3800, every frame's world step 7.467 to 7.5 units (straight 7.5), s step 6.812 (scale
-  3737/4096), player heading 1024 -> 1534 (diagonal 1536) -> 2048, no sideways jump; screenshots at emulator
-  frames 3000/3100/3200 show the chessboard cells running diagonally through the corner.
-- **New disc (44th build):** `mr_domino_2.bin` 388,830,288 B (165,319 sectors), md5 `916c8cd8290de95f0849919156d6b58d`; `mr_domino_2.cue` 347 B, md5 `56b75f632cb101a11c81a660d280cb3c`; `mrdom2.exe` 980,992 B, md5 `b8fec8c4aa694198f02c2913aa413c30`; `mr_domino_2.zip` 338,730,072 B, md5 `d36bdfff913f7d2c64a679eb682d7e3a`, GoFile https://gofile.io/d/7Xp9YUwe .
+- **Seen in pcsx_rearmed (HLE BIOS), rebuilt disc:** Quick Mart first corner with LEFT held in the outside lane: 118
+  game frames from s=3000 to s=3800, every frame's world step 7.467 to 7.5 units (straight 7.5), s step 6.812
+  (scale 3737/4096), player heading 1024 -> 1534 (diagonal 1536) -> 2048, no sideways jump; screenshots at
+  emulator frames 3000/3100/3200 show the chessboard cells running diagonally through the corner. The rebuilt
+  disc's motion fields and shot frames are identical to the first 44th-build trace.
+- **New disc (44th build, rebuilt after audit):** `mr_domino_2.bin` 388,832,640 B (165,320 sectors), md5 `0a8f551e0e464bbc4669b2e15ddd2058`; `mr_domino_2.cue` 347 B, md5 `8599ee0e52298bc73c937cfa2cbf0104`; `mrdom2.exe` 983,040 B, md5 `2a1c06806a92025a2e50d276f62a6d3e`; `mr_domino_2.zip` 337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`, GoFile https://gofile.io/d/BWUj5VZt .
 - **NOT VERIFIED:** real PSX hardware and the RG DS Plus; stages 2-8 and branch corners in the emulator (host
   harness, editor and generator checks only); audio by ear.
 

@@ -3,7 +3,7 @@
 > **Note (44th build, 1 January 2027):** the owner said the game's corner turns were impossible sharp moves that
 > did not match the original, and asked to measure how the original turns corners. Measured from the retail disc
 > in pcsx_rearmed: the original turns a corner on a 45-degree diagonal run of 100-unit cells (4 diagonal steps /
-> 400 x 400 at the centre lane from cell (3,7) to (7,3); 7 diagonal cells / 700 x 700 in the lane shifted LEFT
+> 400 x 400 at the centre lane from cell (3,7) to (7,3); 7 diagonal steps / 8 cells / 700 x 700 in the lane shifted LEFT
 > 300 units), headings change in 45-degree steps and the diagonal runs at the normal world speed. The "corners
 > are square turns" line in section 1 describes only the static floor lattice seen in those captures; through a
 > corner the walker and the cell row run on the diagonal (a 400-unit chamfer, or 300 on the short stage 7/8

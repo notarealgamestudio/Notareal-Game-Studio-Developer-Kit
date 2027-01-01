@@ -1,18 +1,20 @@
 # Mr. Domino 2: the original's 45-degree diagonal corner turns at constant world speed (44th build, 1 January 2027) - GoFile
 
-`mr_domino_2.zip` (338,730,072 B, md5 `d36bdfff913f7d2c64a679eb682d7e3a`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
-GoFile download: https://gofile.io/d/7Xp9YUwe . The 44th build fixes cornering to match the original 1998 game: every
-grid corner is a 45-degree diagonal chamfer (4 diagonal cells at the centre lane, 7 in the outside lane, 3 inside),
-the heading steps 45 degrees at a time, the lane offset turns with the corner and the world speed is constant through
-the diagonal (no more impossible sideways jump). The board cells, gold kite, pads and tiles follow the diagonal cells;
-the stage editor draws the same corners. Details: 44th build note in `games_source/mr_domino_2_psx/README.md`.
+`mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
+GoFile download: https://gofile.io/d/BWUj5VZt . The 44th build fixes cornering to match the original 1998 game: every
+grid corner is a 45-degree diagonal chamfer (4 diagonal steps / 5 cells at the centre lane, 7 steps / 8 cells in the
+lane shifted 300 units outside, fewer inside), the heading steps 45 degrees at a time, the lane offset turns with the
+corner and the world speed is constant through the diagonal (no more impossible sideways jump). The board cells, gold
+kite, pads and tiles follow the diagonal cells; hint tiles and pads match dominoes by cell, the lap bump fires in the
+first domino's board cell, jump/drop travel moves the world odometer, and the stage editor draws the same corners.
+Details: 44th build note in `games_source/mr_domino_2_psx/README.md`.
 
-- `mr_domino_2.bin` - 388,830,288 B (165,319 sectors), md5 `916c8cd8290de95f0849919156d6b58d`; `mrdom2.exe` inside 980,992 B, md5 `b8fec8c4aa694198f02c2913aa413c30`.
-- `mr_domino_2.cue` - 347 B, md5 `56b75f632cb101a11c81a660d280cb3c` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding.
+- `mr_domino_2.bin` - 388,832,640 B (165,320 sectors), md5 `0a8f551e0e464bbc4669b2e15ddd2058`; `mrdom2.exe` inside 983,040 B, md5 `2a1c06806a92025a2e50d276f62a6d3e`.
+- `mr_domino_2.cue` - 347 B, md5 `8599ee0e52298bc73c937cfa2cbf0104` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding.
 - Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed). XA decoding and CD audio can stay on or off; the music still plays.
-- Checked in pcsx_rearmed (HLE BIOS): Quick Mart first corner with LEFT held in the outside lane: 118 game frames from s=3000 to s=3800, every frame's world step 7.467 to 7.5 units (straight 7.5), s step 6.812 (speed scale 3737/4096), player heading 1024 -> 1534 (diagonal 1536) -> 2048, no sideways jump; three screenshots show the chessboard cells on the diagonal through the corner.
+- Checked in pcsx_rearmed (HLE BIOS), rebuilt disc: Quick Mart first corner with LEFT held in the outside lane: 118 game frames from s=3000 to s=3800, every frame's world step 7.467 to 7.5 units (straight 7.5), s step 6.812 (speed scale 3737/4096), player heading 1024 -> 1534 (diagonal 1536) -> 2048, no sideways jump; three screenshots show the chessboard cells on the diagonal through the corner (motion fields and shot frames identical to the first 44th-build trace).
 - NOT checked: RG DS Plus and real PSX hardware, sound by ear, stages 2-8 and branch corners in the emulator (host harness, editor and generator checks only).
-- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness 740 pass 0 fail ALL OK; engine 746 pass 0 fail; editor 130 pass 0 fail; `gen_camera.py`, `stage_data.py`, `make_editor_data.py`, `make_track.py` and `gen_routes.py` `--check` pass.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness 746 pass 0 fail ALL OK; engine test 752 pass 0 fail; editor 130 pass 0 fail; `gen_camera.py`, `stage_data.py`, `make_editor_data.py`, `make_track.py` and `gen_routes.py` `--check` pass.
 - Previous build (43rd build, 1 January 2027, stable 30 fps, room camera and original trick cutscenes): GoFile https://gofile.io/d/sLjlkpLf (zip 337,471,580 B, md5 `6bdfccc314b67f989345e6e02fffc266`; bin md5 `e91d60bbc8059aa894eb17079ab4d5fc`).
 
 # Mr. Domino 2: stable 30 fps, room camera and original trick cutscenes (43rd build, 1 January 2027) - GoFile

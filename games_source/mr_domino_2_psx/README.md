@@ -5,24 +5,25 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 40th build (1 January 2027)
+## Current disc: 41st build (1 January 2027)
 
-`mr_domino_2.bin` 400,089,312 B (170,106 sectors, md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`) + `mr_domino_2.cue`
+`mr_domino_2.bin` 400,089,312 B (170,106 sectors, md5 `23cc58b537886aae6ed5ce16394d2b1f`) + `mr_domino_2.cue`
 347 B (8 tracks: 1 data + 7 audio, md5 `f730d238f7f4fa3ec762d6cfd135a94f`), built from this folder. The songs
 are CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks,
 and the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub:
-the GoFile download is `mr_domino_2.zip` (322,876,396 B, md5 `70f6fb9d88d052f7779e91002d036a73`) at
-https://gofile.io/d/rHH7cKme (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+the GoFile download is `mr_domino_2.zip` (322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`) at
+https://gofile.io/d/qF7iL0si (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
-`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build is the original-look pass: a high angled
-room camera with the lane running diagonally, per-stage board materials (Quick Mart turns through wood planks,
-blue-and-white chessboard, red rug and green numbered board), a dark wood parquet room floor, objects
-standing on the board's outer ring cells, flat printed floor tiles and switches with no rims or gems, a small
-two-tone gold kite marker, the original-style status display (green gem, chain links, silver beads, orange
-score) with the mini-map moved to an OPTION toggle, green pre-placed dominoes, and a gold spark ring in the
-trick cutscene. Details and checks: "Fortieth build" below and `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
+`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build keeps the original-look pass (high angled
+room camera, dark wood Quick Mart room floor, objects on the outer ring cells, flat printed tiles and switches,
+small two-tone gold kite, original-style status display with the mini-map as an OPTION toggle, green pre-placed
+dominoes, gold cutscene spark ring) and makes every walkable cell of the track read as one separate square in a
+clear two-tone checkerboard: stronger light/dark contrast on all board materials, new concrete slab and glazed
+tile-floor materials (Train Station and Toy Store), wood planks on the Beach boardwalk, and the stage rule zone
+kept on the world-grid checker. Details and checks: "Forty-first build" below, "Fortieth build" below and
+`docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 40th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 41st build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -141,14 +142,19 @@ what is built and what is still open).
   the 100-unit world grid, the same as the original's floor cells (`CELL = 100` in `tools/overlay_dis.py`;
   `shots/orig_events/orig_play_band_8300.png`, `stage1_lap_2.png`). A dark seam cell (100 x 100, bias 4) carries
   an 88 x 88 tile in one of two tones of the stage's board material (bias -4, so the tile draws in front of its
-  seam and of the floor slab at 60). Fortieth build: `BMAT` / `board_mat` give nine materials (wood planks,
-  chessboard, red rug, green numbered, neon, sand, steel, iron, field); Quick Mart turns through the first four
-  per quarter of the main loop and its branch is wood planks; the other stages use one theme material each
-  (`BM={0,2,1,4,5,6,7,8}`). The board has one outer ring cell each side of the lane, drawn in the same material;
-  the stage's board-edge objects stand on that ring (lat 300, snapped to the 100 grid). Rows run every 100 units
-  along the main loop and every branch; the lane columns are placed along the perpendicular of the way in and
-  the way out, so a 90-degree corner is a cross of cells. The stage rule's floor zone (freezer, lift, spill,
-  conveyor) is a two-tone checker of 100-unit cells on the same grid (bias -6).
+  seam and of the floor slab at 60). Forty-first build: `BMAT` / `board_mat` give eleven materials (wood
+  planks, chessboard, red rug, green numbered, neon, sand, steel, iron, field, concrete slabs, glazed tile
+  floor), each with a strong light/dark checker pair and a dark seam so every walkable cell is a separate
+  square the player can count; printed cell detail (grain lines, gold rug trim, numbered pips, ripples,
+  rivets, hazard edges, tufts, aggregate specks, tile highlights). Quick Mart turns through the first four per
+  quarter of the main loop and its branch is wood planks; the other stages use one material each: Toy Store
+  glazed tile floor, Diner chessboard, Arcade neon, Beach wood planks, Train concrete slabs, Factory iron,
+  Battlefield field (`BM={0,10,1,4,0,9,7,8}`). The board has one outer ring cell each side of the lane, drawn
+  in the same material; the stage's board-edge objects stand on that ring (lat 300, snapped to the 100 grid).
+  Rows run every 100 units along the main loop and every branch; the lane columns are placed along the
+  perpendicular of the way in and the way out, so a 90-degree corner is a cross of cells. The stage rule's
+  floor zone (freezer, lift, spill, conveyor) is a two-tone checker of 100-unit cells on the same grid and
+  parity as the board checker, in two strong tones (bias -6).
 - Gold direction marker (`draw_dir_arrow`): fortieth build: a small plain two-tone gold kite lying flat on the
   lane cell two cells ahead of the player, bright gold (252,214,64) with a darker folded half (206,158,36) and
   no outline or underlay; it points from that cell to the next cell on the route, so it turns with the course at
@@ -689,6 +695,35 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Forty-first build (1 January 2027, clear checkerboard track tiles): the owner said the original track has a
+checkerboard kind of look on every level (some like concrete, some like floor tiles), and that each walkable
+tile must be clearly separate so the player can see where dominoes can be placed. All eight stage boards were
+checked in the emulator (temporary one-stage boot builds, not committed; source restored).
+- **Board (`src/main.c`, `BMAT` / `board_mat` / `draw_board_cell`):** `BMAT[11]`: every material now has a
+  strong light/dark checker pair (host check: RGB sum gap 120 or more) and a dark seam; new material 9 concrete
+  slabs (grey checker, aggregate specks) and material 10 glazed tile floor (pale aqua/teal checker, highlight
+  edge), styles 9 and 10. Stage boards `BM={0,10,1,4,0,9,7,8}`: Quick Mart keeps its four original boards per
+  quarter (wood, chessboard, red rug, green numbered; branch wood); Toy Store glazed tile floor; Diner
+  chessboard; Arcade neon; Beach wood planks; Train concrete slabs; Factory iron; Battlefield field. The rule
+  zone (freezer, lift, spill, conveyor) now uses the board's world-grid checker parity and two strong tones
+  (4/8 of its colour) instead of route-row stripes.
+- **Tests:** host harness 719 pass 0 fail (new check: all 11 board materials have a strong light/dark pair;
+  board_mat expectations updated); `node ds/tests/test_domino2.js` 725 pass 0 fail; `test_domino2_editor.js`
+  114 pass 0 fail; all five generator `--check` tools pass.
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** boot notice, title, Quick Mart run: wood planks, blue/white
+  chessboard, red rug (with the blue freezer-zone checker) and green numbered board as strong two-tone
+  checkers with dark seams. With temporary one-stage boot builds (not committed): Toy Store glazed tile
+  checker, Diner blue/white chessboard, Arcade neon checker, Beach wood planks, Train concrete slab checker,
+  Factory iron checker, Battlefield green field checker; every cell is a separate square and Mr. Domino,
+  dominoes, tiles and switches sit on single cells.
+- **New disc (41st build):** `mr_domino_2.bin` 400,089,312 B (170,106 sectors), md5
+  `23cc58b537886aae6ed5ce16394d2b1f`; `mr_domino_2.cue` 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f`;
+  `mrdom2.exe` 978,944 B, md5 `cd784f417fe690f5ab0a69d820c346dc`; `mr_domino_2.zip` 322,883,164 B, md5
+  `f7a75b73ac81dfcd32223839e7fd6ba3`, https://gofile.io/d/qF7iL0si .
+- **NOT VERIFIED:** the RG DS Plus and real hardware, sound by ear, the original disc re-run (not on this
+  machine); the stage 2-8 material choices are this build's reading of the owner's description, not captured
+  proof (only stage 1 captures exist).
 
 Fortieth build (1 January 2027, the original-look pass): the owner: "we need to do all of those things, all of
 them" after the comparison and eight-step plan. All eight steps were built:

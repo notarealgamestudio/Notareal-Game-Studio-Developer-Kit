@@ -1,6 +1,11 @@
 # The original Mr. Domino board: square cells, dominoes and direction
 
 
+> **Note (41st build, 1 January 2027):** every board material now has a strong light/dark checker pair and a
+> dark seam, and the track adds concrete slab (Train Station) and glazed tile-floor (Toy Store) materials so
+> every walkable cell is a clearly separate square; the stage rule zone keeps the world-grid checker. See the
+> 41st build addendum at the top of `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
+>
 > **Note (40th build, 1 January 2027):** the rimmed tiles and switches, the four-cell dark-underlaid gold
 > arrowhead, the old HUD and the bright shop floor described in this file's "this build" paragraphs were
 > replaced by the original-look pass: flat printed tiles and switches, a small plain two-tone gold kite two

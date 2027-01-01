@@ -1,5 +1,24 @@
 # Mr. Domino 2: the original-look pass (40th build, 1 January 2027)
 
+## 41st build addendum (1 January 2027): every track reads as one checkerboard
+
+The owner said the original's track has a checkerboard kind of look on every level (some like concrete,
+some like floor tiles), and that each walkable cell must be clearly separate so the player knows where a
+domino can be placed. `src/main.c` now gives every board material a strong light/dark pair (a host check
+keeps the RGB sum gap at 120 or more), adds material 9 concrete slabs (grey checker with aggregate specks)
+and material 10 glazed tile floor (pale aqua/teal checker with a highlight edge), and sets the stage
+boards to: Quick Mart wood / chessboard / red rug / green numbered per quarter (unchanged), Toy Store glazed
+tile floor, Diner chessboard, Arcade neon, Beach wood planks, Train concrete slabs, Factory iron,
+Battlefield field (`BM={0,10,1,4,0,9,7,8}`). The stage rule zone now uses the same world-grid parity as the
+board checker and two strong tones of its colour, so the checker continues through the zone.
+**Seen in pcsx_rearmed (HLE BIOS), all 8 stage boards:** the final disc shows the Quick Mart boards; temporary
+one-stage boot builds (not committed, source restored) showed Toy Store tile checker, Diner chessboard, Arcade
+neon, Beach wood planks, Train concrete slab checker, Factory iron and Battlefield field; every cell is a
+separate square with dark seams. **Tests:** host 719 pass 0 fail; engine 725 pass 0 fail; editor 114 pass 0
+fail; all five generator `--check` tools pass. **Not verified:** the RG DS Plus and real hardware, sound by
+ear, the original disc (not on this machine); stages 2-8 material choices are this build's reading of the
+owner's description, not captured proof.
+
 The owner asked to make the game look more like the original 1998 game and not "a generic copy", after the
 comparison in the previous session. All eight steps of that plan were built in this pass. This file records
 what changed, why, and what was checked. The evidence for the original's look is the stored captures in

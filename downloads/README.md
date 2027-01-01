@@ -1,3 +1,22 @@
+# Mr. Domino 2: complete disc, clear checkerboard track tiles (41st build, 1 January 2027) - GoFile
+
+`mr_domino_2.zip` (322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/qF7iL0si . The 41st build keeps the original-look pass and makes every
+walkable cell of the track a clearly separate square in a two-tone checkerboard: stronger light/dark contrast
+on every board material, new concrete slab (Train Station) and glazed tile-floor (Toy Store) materials, wood
+planks on the Beach boardwalk, and the stage rule zone on the board's own world-grid checker. Quick Mart keeps
+its wood planks, blue/white chessboard, red rug and green numbered board per quarter; Diner chessboard,
+Arcade neon, Factory iron and Battlefield field stay strong checkers. Details: 41st build addendum in
+`docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md` and `games_source/mr_domino_2_psx/README.md` "Forty-first build".
+
+- `mr_domino_2.bin` - 400,089,312 B (170,106 sectors), md5 `23cc58b537886aae6ed5ce16394d2b1f`; `mrdom2.exe` inside 978,944 B, md5 `cd784f417fe690f5ab0a69d820c346dc`.
+- `mr_domino_2.cue` - 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The songs are also CD-XA audio in the data track (`MOV/MUSIC.XA`), so they play without CD-DA audio.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed), with XA decoding on: it is the default, and `pcsx_rearmed_noxadecoding=disabled` makes the music silent.
+- Checked in pcsx_rearmed (HLE BIOS): final disc boot notice, title and Quick Mart run (wood, blue/white chessboard, red rug with blue freezer-zone checker, green numbered board); all eight stage boards with temporary one-stage boot builds (not committed, source restored): Toy Store glazed tile checker, Diner chessboard, Arcade neon checker, Beach wood planks, Train concrete slab checker, Factory iron checker, Battlefield green field checker. Every cell is a separate square with dark seams.
+- NOT checked: RG DS Plus hardware, sound by ear, the original disc re-run (not on this machine); stages 2-8 material choices follow the owner's description, not captured proof.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host 719 pass 0 fail; engine 725 pass 0 fail; editor 114 pass 0 fail; five generator `--check` tools pass.
+- Previous build (40th build, 1 January 2027, the original-look pass: high angled camera, per-stage boards, dark wood Quick Mart room, outer-ring objects, flat tiles, gold kite, original-style HUD with mini-map option, green dominoes, cutscene spark ring): GoFile https://gofile.io/d/rHH7cKme (zip 322,876,396 B, md5 `70f6fb9d88d052f7779e91002d036a73`; bin md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`).
+
 # Mr. Domino 2: complete disc, the original-look pass (40th build, 1 January 2027) - GoFile
 
 `mr_domino_2.zip` (322,876,396 B, md5 `70f6fb9d88d052f7779e91002d036a73`; `mr_domino_2.bin` + `mr_domino_2.cue`).

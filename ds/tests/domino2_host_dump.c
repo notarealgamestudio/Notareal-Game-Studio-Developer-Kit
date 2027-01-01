@@ -1057,9 +1057,15 @@ int main(int argc, char **argv) {
               chk(board_mat(0, L / 8, L) == 0 && board_mat(0, L * 3 / 8, L) == 1 &&
                   board_mat(0, L * 5 / 8, L) == 2 && board_mat(0, L * 7 / 8, L) == 3 && board_mat(1, L / 2, L) == 0,
                   "the Quick Mart board turns through the original's four boards (wood, chessboard, rug, numbered) and its branch is wood"); }
-            { int ok = 1; static const int BM[8] = {0, 2, 1, 4, 5, 6, 7, 8};
+            { int ok = 1; static const int BM[8] = {0, 10, 1, 4, 0, 9, 7, 8};
               for (int n = 0; n < NSTAGE; n++) { load_stage(n); reset_level(); if (board_mat(0, 500, cp->len) != BM[n]) ok = 0; }
-              chk(ok, "every other stage has its own single board material (rug, chessboard, arcade, sand, steel, iron, field)"); }
+              chk(ok, "every other stage has a single board material (toy tile floor, diner chessboard, arcade neon, beach wood planks, train concrete, factory iron, field)"); }
+            { int ok = 1;
+              for (int i = 0; i < 11; i++) {
+                  int dl = (BMAT[i].lite[0] + BMAT[i].lite[1] + BMAT[i].lite[2]) - (BMAT[i].dark[0] + BMAT[i].dark[1] + BMAT[i].dark[2]);
+                  if (dl < 120) ok = 0;
+              }
+              chk(ok, "every board material has a strong light/dark checker pair, so each walkable cell reads as its own square"); }
         }
     }
 

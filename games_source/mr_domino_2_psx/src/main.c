@@ -2509,24 +2509,28 @@ static const int PADMAT[NSTAGE][3] = {
 };
 /* ---- the grid board (the original's floor-cell board) -------------------------------------------------- */
 /* The original's course is a board of 100 x 100 unit square cells on the world grid (tools/overlay_dis.py:
- * CELL = 100; shots/orig_events/orig_play_band_8300.png, orig_play_lay_8600.png, stage1_lap_2.png).  Each
- * stage now has its own board material, as the original's rooms do: gold wood planks, a blue/white chessboard
- * in a wood frame, a red rug with gold trim, a green numbered board, arcade neon, beach sand, station steel,
- * factory iron and the battlefield field.  The Quick Mart (stage 1) repeats the original stage 1's boards in
- * turn round the room: wood planks, chessboard, red rug, green numbered board (quarter of the main loop each).
+ * CELL = 100; shots/orig_events/orig_play_band_8300.png, orig_play_lay_8600.png, stage1_lap_2.png); every
+ * walkable cell is a separate square tile in a two-tone checker, so the player can count the cells and see
+ * exactly where each domino will stand.  Each stage has its own tile material, as the original's rooms do:
+ * gold wood planks, a blue/white chessboard in a wood frame, a red rug with gold trim, a green numbered
+ * board, arcade neon, beach sand, station steel, factory iron, the battlefield field, concrete slabs and
+ * glazed floor tiles.  The Quick Mart (stage 1) repeats the original stage 1's boards in turn round the
+ * room: wood planks, chessboard, red rug, green numbered board (quarter of the main loop each).
  * The board is the lane (up to 3 cells each side) plus one outer ring cell each side where the stage's
  * objects stand (the original's chess pieces and dice sit on the board's outer squares). */
 typedef struct { unsigned char seam[3], lite[3], dark[3], det[3], style; } bmat_t;
-static const bmat_t BMAT[9] = {
-    {{62,40,16},{204,160,80},{164,116,54},{120,78,34},0},      /* 0 gold wood planks (grain lines) */
-    {{84,54,28},{238,240,246},{36,62,170},{196,200,214},1},    /* 1 blue/white chessboard in a wood frame */
-    {{96,64,24},{212,70,84},{160,42,62},{224,180,84},2},       /* 2 red rug with gold trim */
-    {{20,60,32},{64,150,78},{42,110,58},{250,224,90},3},       /* 3 green numbered board (corner pips) */
-    {{16,14,40},{96,88,208},{56,50,148},{180,176,255},4},      /* 4 arcade neon */
-    {{104,76,42},{232,200,134},{192,156,96},{150,112,60},5},   /* 5 beach sand (ripple lines) */
-    {{40,42,54},{156,160,172},{108,112,128},{214,218,228},6},  /* 6 station steel (rivets) */
-    {{34,28,18},{174,148,66},{116,94,44},{60,48,26},7},        /* 7 factory iron (hazard edges) */
-    {{36,48,26},{130,152,86},{92,114,62},{196,206,140},8},     /* 8 battlefield field */
+static const bmat_t BMAT[11] = {
+    {{44,28,12},{236,196,108},{148,98,40},{112,68,26},0},      /* 0 gold wood planks (grain lines) */
+    {{84,54,28},{244,246,250},{28,54,172},{196,200,214},1},    /* 1 blue/white chessboard in a wood frame */
+    {{88,56,20},{230,78,86},{138,26,52},{246,206,94},2},       /* 2 red rug with gold trim */
+    {{16,52,28},{86,178,98},{28,88,50},{250,224,90},3},        /* 3 green numbered board (corner pips) */
+    {{14,12,38},{124,116,252},{42,36,130},{196,192,255},4},    /* 4 arcade neon */
+    {{96,68,36},{246,216,150},{166,126,70},{150,112,60},5},    /* 5 beach sand (ripple lines) */
+    {{36,38,50},{184,190,206},{82,88,108},{230,234,242},6},    /* 6 station steel (rivets) */
+    {{30,24,14},{198,168,70},{94,72,28},{52,42,22},7},         /* 7 factory iron (hazard edges) */
+    {{28,40,20},{160,192,102},{58,92,44},{206,216,150},8},     /* 8 battlefield field */
+    {{56,54,50},{214,210,200},{128,124,116},{96,92,86},9},     /* 9 concrete slabs (aggregate specks) */
+    {{40,48,54},{240,240,226},{60,138,152},{182,214,220},10},  /* 10 glazed tile floor (highlight edge) */
 };
 static int board_mat(int r, int s, int L) {
     if (stage <= 0) {
@@ -2534,7 +2538,7 @@ static int board_mat(int r, int s, int L) {
         int q = L > 0 ? (s * 4) / L : 0; if (q > 3) q = 3;
         return q;                            /* 0 wood, 1 chessboard, 2 red rug, 3 green numbered board */
     }
-    static const signed char BM[NSTAGE] = {0, 2, 1, 4, 5, 6, 7, 8};
+    static const signed char BM[NSTAGE] = {0, 10, 1, 4, 0, 9, 7, 8};
     int si = stage; if (si < 0) si = 0; if (si >= NSTAGE) si = NSTAGE - 1;
     return BM[si];
 }
@@ -2542,7 +2546,7 @@ static void draw_board_cell(int x, int y, int z, int mat) {
     int gx = x / 100, gz = z / 100;
     if (gx < 0) gx = -gx; if (gz < 0) gz = -gz;
     int f = (gx + gz) & 1;
-    if (mat < 0) mat = 0; if (mat > 8) mat = 8;
+    if (mat < 0) mat = 0; if (mat > 10) mat = 10;
     const bmat_t *m = &BMAT[mat];
     const unsigned char *tc = f ? m->dark : m->lite;
     const unsigned char *d = m->det;
@@ -2580,6 +2584,15 @@ static void draw_board_cell(int x, int y, int z, int mat) {
         break;
     case 8:   /* field: a small dark tuft on light cells */
         if (!f) draw_floor_quad(x, y + 3, z, 0, 0, 0, 8, 8, d[0], d[1], d[2], ZB_BAND);
+        break;
+    case 9:   /* concrete slabs: three small aggregate specks */
+        draw_floor_quad(x, y + 3, z, 0, -25, -20, 3, 3, d[0], d[1], d[2], ZB_BAND);
+        draw_floor_quad(x, y + 3, z, 0, 20, 24, 3, 3, d[0], d[1], d[2], ZB_BAND);
+        draw_floor_quad(x, y + 3, z, 0, 25, -9, 2, 2, d[0], d[1], d[2], ZB_BAND);
+        break;
+    case 10:  /* glazed tiles: a pale highlight along two edges */
+        draw_floor_quad(x, y + 3, z, 0, 0, -38, 38, 2, d[0], d[1], d[2], ZB_BAND);
+        draw_floor_quad(x, y + 3, z, 0, -38, 0, 2, 38, d[0], d[1], d[2], ZB_BAND);
         break;
     default: break;
     }
@@ -2675,11 +2688,15 @@ static void draw_world(void) {
             for (int s = 0; s < L - 50; s += 100) {
                 int ds = s - cp->rs; if (ds < 0) ds += L;
                 if (ds >= cp->rlen) continue;
-                int f = ((s / 100) & 1) ? 5 : 7;
                 for (int m = -nc; m <= nc; m++) {
                     int lx, lz, la; track_pos_r(0, s, m * 100, &lx, &lz, &la);
                     lx = snap_cell(lx); lz = snap_cell(lz);
                     if (!visible(lx, lz, 650)) continue;
+                    /* the zone keeps the board's world-grid checker, in two strong tones of its colour, so
+                     * every cell in the zone is still a separate square the player can count */
+                    int gx = lx / 100, gz = lz / 100;
+                    if (gx < 0) gx = -gx; if (gz < 0) gz = -gz;
+                    int f = ((gx + gz) & 1) ? 4 : 8;
                     draw_floor_quad(lx, ground_y_r(0, s, m * 100) + 4, lz, 0, 0, 0, 44, 44,
                                     (RC[ci][0] * f) >> 3, (RC[ci][1] * f) >> 3, (RC[ci][2] * f) >> 3, -6);
                 }

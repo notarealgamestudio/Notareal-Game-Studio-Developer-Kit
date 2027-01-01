@@ -1,5 +1,17 @@
 # Source
 
+> **Note (1 January 2027):** the complete disc is now the **41st build** (1 January 2027): clear checkerboard
+> track tiles on every stage. Stronger light/dark checker pairs on all board materials, new concrete slab
+> (Train Station) and glazed tile-floor (Toy Store) materials, wood planks on the Beach boardwalk, and the
+> stage rule zone on the board's world-grid checker. `mr_domino_2.bin` 400,089,312 B (170,106 sectors), md5
+> `23cc58b537886aae6ed5ce16394d2b1f`; `mr_domino_2.cue` 347 B, md5 `f730d238f7f4fa3ec762d6cfd135a94f`;
+> `mrdom2.exe` 978,944 B, md5 `cd784f417fe690f5ab0a69d820c346dc`. Delivered as `mr_domino_2.zip`
+> (322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`) on GoFile (https://gofile.io/d/qF7iL0si); see
+> `downloads/README.md`, `games_source/mr_domino_2_psx/README.md` ("Forty-first build") and
+> `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md` (41st build addendum). The previous 40th build (1 January 2027,
+> 400,089,312 B, md5 `f6c7c9caae40cdfd9f5fdc34038c2b3f`, GoFile https://gofile.io/d/rHH7cKme) was the
+> original-look pass.
+
 > **Note (1 January 2027):** the complete disc is now the **40th build** (1 January 2027), the original-look
 > pass: high angled diagonal room camera, per-stage board materials (Quick Mart turns through wood planks,
 > chessboard, red rug, green numbered board), dark wood room floor, objects on the board's outer

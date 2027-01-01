@@ -15,11 +15,12 @@ foreach(f ${EXE_ASSETS} ${CD_ASSETS})
     message(FATAL_ERROR "missing ${A}/${f}.bin - run tools/export_assets.py <disc dir> first")
   endif()
 endforeach()
-# the owner's music: MOV/MUSIC.XA is one CD-XA file (seven songs, 8-sector interleave) made by tools/make_music.py;
+# the owner's music: MOV/MUSIC.VAG is a raw PlayStation SPU ADPCM stream (seven songs, 4-sector chunks) made by
+# tools/make_music.py and streamed with CdRead into the SPU, so it needs neither CD Audio nor CD-XA decoding;
 # the seven 44.1 kHz WAVs (t2_stage1 .. t8_c4) are the separate CD-DA audio tracks kept after the data track
-set(MUSIC_DEPS ${A}/music/MUSIC.XA)
-if(NOT EXISTS ${A}/music/MUSIC.XA)
-  message(FATAL_ERROR "missing ${A}/music/MUSIC.XA - run tools/make_music.py first (needs ffmpeg and a C compiler)")
+set(MUSIC_DEPS ${A}/music/MUSIC.VAG)
+if(NOT EXISTS ${A}/music/MUSIC.VAG)
+  message(FATAL_ERROR "missing ${A}/music/MUSIC.VAG - run tools/make_music.py first (needs ffmpeg and a C compiler)")
 endif()
 foreach(f t2_stage1 t3_stage2 t4_stage3 t5_stage4 t6_stage5 t7_stage6 t8_c4)
   if(NOT EXISTS ${A}/music/${f}.wav)

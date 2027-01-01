@@ -148,10 +148,10 @@
 				<file name="ENDING4.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING4.STR" />
 				<file name="ENDING5.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/ENDING5.STR" />
 				<file name="STAFF.STR"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/mov/STAFF.STR" />
-				<!-- music: the owner's seven songs as CD-XA streams in the data track (tools/make_music.py) -->
-				<file name="MUSIC.XA"	type="mixed" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/MUSIC.XA" />
+				<!-- music: the owner's seven songs as a raw SPU ADPCM stream in the data track (tools/make_music.py) -->
+				<file name="MUSIC.VAG"	type="data" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/MUSIC.VAG" />
 			</dir>
-			<!-- the owner's music is MOV/MUSIC.XA above (CD-XA in the data track; the separate CD-DA tracks follow the data track) -->			<!--
+			<!-- the owner's music is MOV/MUSIC.VAG above (SPU ADPCM streamed from the data track; the separate CD-DA tracks follow) -->			<!--
 				This file is only required if you are using dynamic linking
 				(see the system/dynlink example). It contains the executable's
 				symbol map and can be used to obtain the address of a function
@@ -164,11 +164,12 @@
 	</track>
 
 	<!--
-		Music on the disc: src/main.c plays the owner's seven songs from MOV/MUSIC.XA (CD-XA ADPCM streams in
-		the data track; tools/make_music.py: 8-sector interleave, file 1, channels 0..6), so the music does not
-		depend on CD-DA playback - it plays with the .cue, with the .bin alone and in cores that ignore CD audio
-		tracks.  The seven CD-DA audio tracks below (tracks 2..8, 44.1 kHz) are kept as well so the complete disc
-		still holds the separate high-quality song tracks; the game does not call CdlPlay on them.
+		Music on the disc: src/main.c streams the owner's seven songs from MOV/MUSIC.VAG (raw PlayStation SPU
+		ADPCM chunks in the data track, read with ordinary CdRead calls and played on SPU voices 20/21;
+		tools/make_music.py), so the music does not use CD-DA playback or CD-XA decoding - it plays with the
+		.cue, with the .bin alone and in cores/handhelds that disable CD Audio and XA decoding.  The seven
+		CD-DA audio tracks below (tracks 2..8, 44.1 kHz) are kept as well so the complete disc still holds the
+		separate high-quality song tracks; the game does not call CdlPlay on them.
 	-->
 	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t2_stage1.wav" />
 	<track type="audio" source="${PROJECT_SOURCE_DIR}/build_assets_local/music/t3_stage2.wav" />

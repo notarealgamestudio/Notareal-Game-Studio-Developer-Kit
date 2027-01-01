@@ -1,60 +1,62 @@
 #!/usr/bin/env python3
-"""Owner's seven MP3 songs -> CD-XA music file (MOV/MUSIC.XA on the disc) + the CD-DA track WAVs + src/bgm.h.
+"""Owner's seven MP3 songs -> SPU ADPCM stream (MOV/MUSIC.VAG on the disc) + the CD-DA track WAVs + src/bgm.h.
 
-The game plays the songs as CD-XA ADPCM audio in the data track.  The whole music file is one XA file
-with 8-sector interleave cycles: slot c (c = 0..6) holds the next sector of song c (XA file number 1, channel
-c), slot 7 is silent.  src/main.c plays a song by reading the file at 2x speed in real-time XA mode with the
-CD-XA filter set to the song's channel (CdlModeSpeed|CdlModeRT|CdlModeSF + CdlSetfilter + CdlReadS): the
-drive sends one 2016-sample (53.33 ms) sector of that channel every 8 sectors = 37,800 samples/s to the SPU.
-The music therefore lives inside the data track: the songs play with the .cue, with the .bin alone and in
-cores that ignore CD audio tracks; CD-DA playback and the core option "CD Audio" are not used (XA decoding is
-what the original game's music and the films use).  The seven CD-DA audio tracks are also kept on the disc
-(44.1 kHz WAVs t2_stage1 .. t8_c4, listed in iso.xml after the data track) so the complete disc still holds
-the separate high-quality song tracks; the game does not call CdlPlay on them.
+The game plays the songs by streaming PlayStation SPU ADPCM data from the data track into the SPU:
+the drive is only used for ordinary data reads (CdRead at 2x speed), so music works even when the
+emulator/core has CD Audio and CD-XA decoding turned off.  Each song is a raw stream of 0.16254-second
+chunks: 4096 bytes (256 16-byte blocks) of left channel, then 4096 bytes of right channel, i.e. 8192
+bytes = 4 CD sectors per chunk, 44100 Hz stereo, 7168 samples per channel.  The last block of every
+chunk carries flag 0x03 so the SPU voice jumps to the loop address at the end of the double buffer;
+src/main.c alternates two 8 KB SPU buffers at 0x30000 while a 64 KB RAM ring is refilled from the disc.
 
-Song order / XA channels (the old CD-DA track numbers 2..8 map to channels 0..6, channel = track - 2):
-  channel 0 = 05DrugWorshipersfeaturingGoreElohim-Music (Cover).mp3   (t2_stage1)
-  channel 1 = 06ImEvilPK (Cover).mp3                                   (t3_stage2)
-  channel 2 = Chainsawz.mp3                                            (t4_stage3)
-  channel 3 = Dreamin.mp3                                              (t5_stage4)
-  channel 4 = Sativa inhale.mp3                                        (t6_stage5)
-  channel 5 = Sativa rollercoaster-rebalanced-.mp3                     (t7_stage6)
-  channel 6 = 12 - C4.mp3                                              (t8_c4)
+MOV/MUSIC.VAG holds the seven songs back to back, each padded to whole 8192-byte chunks; src/bgm.h
+carries each song's offset in CD sectors (BGM_OFF), its length in sectors (BGM_SECT) and seconds
+(BGM_SEC) and the BGM id -> song number mapping (BGM_TRACK, 2..8).
+
+The seven CD-DA audio tracks are also kept on the disc (44.1 kHz WAVs t2_stage1 .. t8_c4, listed in
+iso.xml after the data track) so the complete disc still holds the separate high-quality song tracks;
+the game does not call CdlPlay on them.
+
+Song order / song numbers 2..8 (the old CD-DA track numbers):
+  2 = 05DrugWorshipersfeaturingGoreElohim-Music (Cover).mp3   (t2_stage1)
+  3 = 06ImEvilPK (Cover).mp3                                   (t3_stage2)
+  4 = Chainsawz.mp3                                            (t4_stage3)
+  5 = Dreamin.mp3                                              (t5_stage4)
+  6 = Sativa inhale.mp3                                        (t6_stage5)
+  7 = Sativa rollercoaster-rebalanced-.mp3                     (t7_stage6)
+  8 = 12 - C4.mp3                                              (t8_c4)
 
 B9: the mapping below is by stage mood, not by number, and the hidden BATTLEFIELD has its own song (2):
-  title / menu / intro / ending            = channel 6 (12 - C4, the sequel theme)
-  Quick Mart   (stage 1, bright shop)      = channel 0 (05DrugWorshipers...)
-  Toy Store    (stage 2, playful shelves)  = channel 4 (Sativa inhale)
-  Diner Kitchen(stage 3, clattering noise) = channel 2 (Chainsawz)
-  Video Arcade (stage 4, dark neon)        = channel 1 (06ImEvilPK)
-  Beach Boardwalk (stage 5, dreamy)        = channel 3 (Dreamin)
-  Train Station(stage 6, rolling)          = channel 5 (Sativa rollercoaster)
-  Domino Factory (stage 7, the last stage)= channel 6 (12 - C4)
-  BATTLEFIELD  (stage 8, hidden bonus)     = channel 0 (05DrugWorshipers...)
-The no-code editor can override any stage's song with its "music" field (2..8; channel = music - 2).
+  title / menu / intro / ending            = song 8 (12 - C4, the sequel theme)
+  Quick Mart   (stage 1, bright shop)      = song 2 (05DrugWorshipers...)
+  Toy Store    (stage 2, playful shelves)  = song 6 (Sativa inhale)
+  Diner Kitchen(stage 3, clattering noise) = song 4 (Chainsawz)
+  Video Arcade (stage 4, dark neon)        = song 3 (06ImEvilPK)
+  Beach Boardwalk (stage 5, dreamy)        = song 5 (Dreamin)
+  Train Station(stage 6, rolling)          = song 7 (Sativa rollercoaster)
+  Domino Factory (stage 7, the last stage)= song 8 (12 - C4)
+  BATTLEFIELD  (stage 8, hidden bonus)     = song 2 (05DrugWorshipers...)
+The no-code editor can override any stage's song with its "music" field (2..8; song = music).
 
-Steps: ffmpeg converts each MP3 twice in build_assets_local/music/: to a 44100 Hz stereo 16-bit WAV
-(`t*.wav`, the CD-DA audio track) and to a 37800 Hz stereo 16-bit WAV (`t*_xa.wav`, the XA source);
-tools/xa_encode.c (compiled here with the C compiler) encodes each `t*_xa.wav` to a 2336-byte-sector XA
-stream; the seven streams are interleaved sector by sector into build_assets_local/music/MUSIC.XA (with
-silent sectors for the short songs and a silent tail after the longest song); src/bgm.h gets the song
-numbers and lengths in seconds (numbers only)."""
-import math, os, struct, subprocess, sys
+Steps: ffmpeg converts each MP3 to a 44100 Hz stereo 16-bit WAV (`t*.wav`, also the CD-DA audio
+track); tools/vag_encode.c (compiled here with the C compiler) encodes each WAV to SPU ADPCM chunks
+(`t*.vag`); the seven streams are concatenated into build_assets_local/music/MUSIC.VAG and src/bgm.h
+gets the song numbers, lengths and sector offsets (numbers only)."""
+import os, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(HERE)                         # games_source/mr_domino_2_psx
 ROOT = os.path.abspath(os.path.join(PROJ, '..', '..'))  # repo root: the owner's MP3s are here
 OUT = os.path.join(PROJ, 'build_assets_local', 'music')
 SRC = os.path.join(PROJ, 'src', 'bgm.h')
-CD_RATE = 44100                                      # CD-DA audio tracks (t*.wav)
-RATE = 37800                                         # CD-XA 37800 Hz stereo 4-bit (t*_xa.wav)
-XA_FILE = 1                                          # XA file number in every subheader (game filter.file = 1)
-XA_SLOTS = 8                                         # 8-sector cycle: channels 0..6 songs, channel 7 silent
-XA_SECTOR = 2336
-XA_FRAMES = 2016                                     # 18 sound groups x 4 sub-blocks x 28 frames per sector
-TAIL_SECONDS = 3                                     # silent tail so the loop point is always inside the file
+RATE = 44100                                         # SPU stream and CD-DA rate
+CHUNK_CH = 4096                                      # bytes per channel per chunk (256 blocks of 16)
+CHUNK_SAMPLES = CHUNK_CH // 16 * 28                  # 7168 samples per channel per chunk
+CHUNK = CHUNK_CH * 2                                 # 8192 bytes = 4 CD sectors
+SECTOR = 2048
+CHUNK_SECT = CHUNK // SECTOR                         # 4 sectors per chunk
 
-# Song order: XA channels 0..6 and CD-DA tracks 2..8 (track 2 = stage 1 ... track 7 = stage 6, track 8 = C4)
+# Song numbers 2..8: (MP3 in repo root, 44.1 kHz CD-DA / stream WAV file name)
 TRACKS = [
     ('05DrugWorshipersfeaturingGoreElohim-Music (Cover).mp3', 't2_stage1.wav'),
     ('06ImEvilPK (Cover).mp3', 't3_stage2.wav'),
@@ -95,110 +97,85 @@ def wav_info(path):
     return rate, ch, bits, dlen
 
 
-def edc_crc32(data):
-    edc = 0
-    for b in data:
-        edc ^= b
-        for _ in range(8):
-            edc = (edc >> 1) ^ (0xD8018001 if (edc & 1) else 0)
-    return edc & 0xFFFFFFFF
-
-
-def silent_sector(chan):
-    """A silent CD-XA audio sector (file 1, 37800 stereo 4-bit, all-zero ADPCM) with a valid EDC."""
-    s = bytearray(XA_SECTOR)
-    s[0:4] = bytes((XA_FILE, chan, 0x64, 0x01))
-    s[4:8] = s[0:4]
-    s[XA_SECTOR - 4:] = struct.pack('<I', edc_crc32(s[:XA_SECTOR - 4]))
-    return bytes(s)
-
-
 def build_encoder():
-    tool = os.path.join(OUT, 'xa_encode')
-    src = os.path.join(HERE, 'xa_encode.c')
+    tool = os.path.join(OUT, 'vag_encode')
+    src = os.path.join(HERE, 'vag_encode.c')
     if not os.path.exists(tool) or os.path.getmtime(tool) < os.path.getmtime(src):
-        subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-o', tool, src], check=True)
+        subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-o', tool, src, '-lm'], check=True)
     return tool
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    secs = []
+    tool = build_encoder()
+    secs, chunks = [], []
     for mp3, wav in TRACKS:
         src = os.path.join(ROOT, mp3)
         if not os.path.exists(src):
             sys.exit('make_music: missing song in the repo root: ' + mp3)
-        cdwav = os.path.join(OUT, wav)                 # 44.1 kHz CD-DA audio track
-        xwav = os.path.join(OUT, wav[:-4] + '_xa.wav') # 37.8 kHz CD-XA source
-        for dst, rate in ((cdwav, CD_RATE), (xwav, RATE)):
-            need = not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
-            if not need:
-                r, ch, bits, _ = wav_info(dst)
-                need = (r, ch, bits) != (rate, 2, 16)
-            if need:
-                subprocess.run([ffmpeg(), '-y', '-v', 'error', '-i', src, '-vn', '-ar', str(rate), '-ac', '2',
-                                '-c:a', 'pcm_s16le', dst], check=True)
-            r, ch, bits, _ = wav_info(dst)
-            if (r, ch, bits) != (rate, 2, 16):
-                sys.exit('make_music: WAV conversion failed for ' + mp3)
-        _, _, _, cdlen = wav_info(cdwav)
-        _, _, _, xlen = wav_info(xwav)
-        n = xlen / (RATE * 2 * 2)
-        secs.append(int(n + 0.999))                   # round up: the loop restarts just after the song ends
-        print('music ok', wav, 'CD-DA 44.1 kHz', cdlen + 44, 'bytes; XA %.1f s' % n, xlen + 44, 'bytes')
+        cdwav = os.path.join(OUT, wav)                 # 44.1 kHz WAV: CD-DA audio track + stream source
+        need = not os.path.exists(cdwav) or os.path.getmtime(cdwav) < os.path.getmtime(src)
+        if not need:
+            r, ch, bits, _ = wav_info(cdwav)
+            need = (r, ch, bits) != (RATE, 2, 16)
+        if need:
+            subprocess.run([ffmpeg(), '-y', '-v', 'error', '-i', src, '-vn', '-ar', str(RATE), '-ac', '2',
+                            '-c:a', 'pcm_s16le', cdwav], check=True)
+        r, ch, bits, dlen = wav_info(cdwav)
+        if (r, ch, bits) != (RATE, 2, 16):
+            sys.exit('make_music: WAV conversion failed for ' + mp3)
+        frames = dlen // 4
+        nchunks = (frames + CHUNK_SAMPLES - 1) // CHUNK_SAMPLES
+        secs.append(int(frames / RATE) + (1 if frames % RATE else 0))
+        chunks.append(nchunks)
+        vag = os.path.join(OUT, wav[:-4] + '.vag')
+        if not os.path.exists(vag) or os.path.getmtime(vag) < max(os.path.getmtime(cdwav), os.path.getmtime(tool)):
+            subprocess.run([tool, cdwav, vag], check=True)
+        sz = os.path.getsize(vag)
+        if sz != nchunks * CHUNK:
+            sys.exit('make_music: bad VAG stream size for %s (%d, want %d)' % (wav, sz, nchunks * CHUNK))
+        print('music ok', wav, '%.1f s' % (frames / RATE), nchunks, 'chunks', nchunks * CHUNK_SECT, 'sectors')
 
-    tool = build_encoder()
-    streams = []
-    for chan, (mp3, wav) in enumerate(TRACKS):
-        xa = os.path.join(OUT, wav[:-4] + '.xa')
-        subprocess.run([tool, os.path.join(OUT, wav[:-4] + '_xa.wav'), xa, str(XA_FILE), str(chan)], check=True,
-                       stderr=subprocess.DEVNULL)
-        d = open(xa, 'rb').read()
-        if len(d) % XA_SECTOR:
-            sys.exit('make_music: bad XA stream size for ' + wav)
-        streams.append([d[i:i + XA_SECTOR] for i in range(0, len(d), XA_SECTOR)])
-    s0 = streams[0][0]
-    hdr = bytes((XA_FILE, 0, 0x64, 0x01)) * 2
-    if s0[:8] != hdr or struct.unpack('<I', s0[-4:])[0] != edc_crc32(s0[:-4]):
-        sys.exit('make_music: XA encoder check failed')
-
-    max_n = max(len(s) for s in streams)
-    tail = int(math.ceil(TAIL_SECONDS * 75 / 4.0))    # cycles/s = 150 sectors/s / 8 = 18.75
-    cycles = max_n + tail
-    silent = [silent_sector(c) for c in range(XA_SLOTS)]
-    out = os.path.join(OUT, 'MUSIC.XA')
+    out = os.path.join(OUT, 'MUSIC.VAG')
+    offs, off = [], 0
     with open(out, 'wb') as f:
-        for k in range(cycles):
-            for c in range(XA_SLOTS):
-                if c < len(streams) and k < len(streams[c]):
-                    f.write(streams[c][k])
-                else:
-                    f.write(silent[c])
-    sectors = cycles * XA_SLOTS
-    print('music ok MUSIC.XA', sectors, 'sectors', sectors * XA_SECTOR, 'bytes',
-          '(%.1f s, channels %d..%d)' % (cycles * 8 / 150.0, 0, len(streams) - 1))
+        for _, wav in TRACKS:
+            offs.append(off)
+            d = open(os.path.join(OUT, wav[:-4] + '.vag'), 'rb').read()
+            f.write(d)
+            off += len(d) // SECTOR
+    total = os.path.getsize(out)
+    if total % CHUNK or total % SECTOR:
+        sys.exit('make_music: bad MUSIC.VAG size')
+    print('music ok MUSIC.VAG', total, 'bytes', total // SECTOR, 'sectors (%.1f s, 7 songs)' % (total / (RATE * 4)))
 
     c4 = len(TRACKS) + 1                              # song 8 = "12 - C4"
     order = ['BGM_TITLE', 'BGM_MENU', 'BGM_ST0', 'BGM_ST1', 'BGM_ST2', 'BGM_ST3', 'BGM_ST4', 'BGM_ST5',
              'BGM_ST6', 'BGM_ST7']
     # title, menu, stage 1..7, BATTLEFIELD (stage 8): mapped by stage mood (B9), BATTLEFIELD has its own song
     track = [c4, c4, 2, 6, 4, 3, 5, 7, 8, 2]
-    sec = [secs[6], secs[6], secs[0], secs[4], secs[2], secs[1], secs[3], secs[5], secs[6], secs[0]]
-    song_sect = [len(st) for st in streams]          # XA stream sectors of song 2..8 (one sector per 8-sector cycle)
-    sect = [song_sect[t - 2] for t in track]
+    sec = [secs[t - 2] for t in track]
+    sect = [chunks[t - 2] * CHUNK_SECT for t in track]
+    off = [offs[t - 2] for t in track]
     lines = [
         '/* Generated by tools/make_music.py from the owner\'s seven MP3s (do not edit by hand).',
-        ' * The songs are CD-XA audio in MOV/MUSIC.XA (one XA file, file number 1, 8-sector interleave:',
-        ' * XA channel 0..6 = songs 2..8, channel = song - 2).  The mapping is by stage mood (B9): Quick Mart 2,',
-        ' * Toy Store 6, Diner Kitchen 4, Video Arcade 3, Beach Boardwalk 5, Train Station 7, Domino Factory 8,',
-        ' * BATTLEFIELD 2; title, menu, intro and ending use song 8 ("12 - C4").',
-        ' * BGM_TRACK = song number 2..8 (XA channel = BGM_TRACK - 2), BGM_SEC = song length in seconds,',
-        ' * BGM_SECT = XA stream sectors of the song (one sector per 8-sector cycle: length = BGM_SECT * 8/150 s). */',
+        ' * The songs are PlayStation SPU ADPCM streams in MOV/MUSIC.VAG inside the data track (raw chunks,',
+        ' * no VAG header: 4096 bytes left + 4096 bytes right per 7168-sample chunk = 4 CD sectors, 44100 Hz,',
+        ' * tools/vag_encode.c).  src/main.c streams the chunks into the SPU through a 64 KB RAM ring with',
+        ' * ordinary CdRead calls, so the music does not use CD Audio or CD-XA decoding.',
+        ' * The mapping is by stage mood (B9): Quick Mart 2, Toy Store 6, Diner Kitchen 4, Video Arcade 3,',
+        ' * Beach Boardwalk 5, Train Station 7, Domino Factory 8, BATTLEFIELD 2; title, menu, intro and ending',
+        ' * use song 8 ("12 - C4").',
+        ' * BGM_TRACK = song number 2..8, BGM_SEC = song length in seconds,',
+        ' * BGM_SECT = stream sectors of the song (4 per chunk), BGM_OFF = sector offset in MOV/MUSIC.VAG. */',
         '#define BGM_N %d' % len(order),
+        '#define BGM_VAG_RATE %d' % RATE,
+        '#define BGM_VAG_CHUNK %d' % CHUNK_CH,
         '/* %s */' % ', '.join('%d=%s' % (t, n) for n, t in zip(order, track)),
         'static const unsigned char BGM_TRACK[BGM_N] = { %s };' % ', '.join(str(t) for t in track),
         'static const unsigned short BGM_SEC[BGM_N] = { %s };' % ', '.join(str(s) for s in sec),
         'static const unsigned short BGM_SECT[BGM_N] = { %s };' % ', '.join(str(s) for s in sect),
+        'static const unsigned int BGM_OFF[BGM_N] = { %s };' % ', '.join(str(s) for s in off),
         '',
     ]
     open(SRC, 'w', encoding='utf-8').write('\n'.join(lines))

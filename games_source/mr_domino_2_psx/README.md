@@ -5,25 +5,24 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 41st build (1 January 2027)
+## Current disc: 43rd build (1 January 2027)
 
-`mr_domino_2.bin` 400,089,312 B (170,106 sectors, md5 `23cc58b537886aae6ed5ce16394d2b1f`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `f730d238f7f4fa3ec762d6cfd135a94f`), built from this folder. The songs
-are CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks,
-and the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub:
-the GoFile download is `mr_domino_2.zip` (322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`) at
-https://gofile.io/d/qF7iL0si (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
-`mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
-`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build keeps the original-look pass (high angled
-room camera, dark wood Quick Mart room floor, objects on the outer ring cells, flat printed tiles and switches,
-small two-tone gold kite, original-style status display with the mini-map as an OPTION toggle, green pre-placed
-dominoes, gold cutscene spark ring) and makes every walkable cell of the track read as one separate square in a
-clear two-tone checkerboard: stronger light/dark contrast on all board materials, new concrete slab and glazed
-tile-floor materials (Train Station and Toy Store), wood planks on the Beach boardwalk, and the stage rule zone
-kept on the world-grid checker. Details and checks: "Forty-first build" below, "Fortieth build" below and
-`docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
+`mr_domino_2.bin` 388,827,936 B (165,318 sectors, md5 `e91d60bbc8059aa894eb17079ab4d5fc`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `2c099148e1ab6978d4a9fea92336783c`), built from this folder. The songs
+are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
+reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
+tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
+`mr_domino_2.zip` (337,471,580 B, md5 `6bdfccc314b67f989345e6e02fffc266`) at https://gofile.io/d/sLjlkpLf
+(see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
+open the `.cue` with RetroArch pcsx_rearmed. This build applies the original-game camera, trick and frame-rate
+fixes: room-varied camera rails with a lateral offset and a white room-change flash on stage 1, the camera stays
+on Mr. Domino during chain fall, each extra trick uses a single-shot 30-frame (~1 s) gadget close-up with no
+second shot, no fake next row, no trick-name banner and no post-cutscene hold, the trick popup has a 45-frame
+timer (the next cutscene can cut it short) and the chain continues, and the game holds 30 fps in play and
+cutscenes on pcsx_rearmed. Details and checks:
+"Forty-third build" below, "Forty-second build" below and `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 41st build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 43rd build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -39,7 +38,7 @@ The library art and the original casino are gone: stage 1 is the Quick Mart (she
 milk, cereal, soda; tricks SODA TOWER, REGISTER JACKPOT, CART RUN, SLUSHIE GEYSER, FIREWORKS, ICE CREAM FREEZE,
 BARCODE SCAN; branch STOCKROOM DETOUR; rivals SODA, CHIPS, MILK, CEREAL, CART, TILL, SLUSH, DONUT, PIZZA,
 COFFEE). The Domino Factory has its own files in `STG6/` (FLR7.BIN, PRP7.BIN, S70..S73.BIN, S7Y.BIN, PAL7.BIN).
-Music is in the build: the owner's seven songs as CD-XA audio inside the data track, in `MOV/MUSIC.XA` (XA file number 1, XA channels 0..6 = songs 2..8, 8-sector interleave read at 2x), mapped to stages in `src/bgm.h` `BGM_TRACK` (stages 1-8 use songs 2, 6, 4, 3, 5, 7, 8, 2; title, menu, opening, ending and the memory-card screens use song 8 "12 - C4"; BATTLEFIELD uses song 2). The seven songs are the owner's own supplied music, not from the 1998 disc (its soundtrack is Shingo Murakami's). The game always plays the music from the XA copy in the data track and never calls `CdlPlay`, so the music plays with the `.cue` and in cores that ignore CD audio tracks. The disc also carries the same seven songs as CD-DA audio tracks 2..8 (the complete 300+ MB disc: `mr_domino_2.bin` 400,136,352 B, `.cue` 347 B, 8 tracks = 1 data + 7 audio); copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and open the `.cue` on the RG DS Plus. A stage JSON may override its song with the optional `music` field (2..8); no shipped stage sets it. The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` (600 frames, 40 s, a 3D opening), one 3D ending film per character `ENDING0.STR`..`ENDING5.STR` (375 frames, 25 s each; 0 Mr. Domino, 1 Miss Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM; six different scenes) and `STAFF.STR` (1900 frames, 127 s, a 3D staff roll); the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
+Music is in the build: the owner's seven songs as raw SPU ADPCM chunks in the data track, `MOV/MUSIC.VAG` (4,096 B left + 4,096 B right per 7,168-sample chunk = 0.16254 s at 44,100 Hz; four 2,048-byte sectors per chunk), mapped to stages in `src/bgm.h` `BGM_TRACK` (stages 1-8 use songs 2, 6, 4, 3, 5, 7, 8, 2; title, menu, opening, ending and the memory-card screens use song 8 "12 - C4"; BATTLEFIELD uses song 2). The seven songs are the owner's own supplied music, not from the 1998 disc (its soundtrack is Shingo Murakami's). The game reads the chunks with ordinary `CdRead` 2x data reads into a 64 KB RAM ring and streams them into two 8 KB SPU buffers on voices 20 (left) and 21 (right); it never calls `CdlPlay`, never uses CD-XA decoding and never reads the seven CD-DA audio tracks 2..8 (kept to give the complete 300+ MB disc; `mr_domino_2.bin` 388,827,936 B, `.cue` 347 B, 8 tracks = 1 data + 7 audio). Copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and open the `.cue` on the RG DS Plus with pcsx_rearmed. A stage JSON may override its song with the optional `music` field (2..8); no shipped stage sets it. The movies are in the build as real PSX films (`MOV/*.STR`, MDEC video + XA audio): `OPENING.STR` (600 frames, 40 s, a 3D opening), one 3D ending film per character `ENDING0.STR`..`ENDING5.STR` (375 frames, 25 s each; 0 Mr. Domino, 1 Miss Domino, 2 Bruce, 3 Pierre, 4 D-M-?0, 5 AIDOM; six different scenes) and `STAFF.STR` (1900 frames, 127 s, a 3D staff roll); the in-engine opening, ending and staff roll stay as the fallback when a film is missing.
 
 The full study of the original game (ROM tables and code, online sources, and the sequel scope) is in
 [`docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md`](../../docs/MR_DOMINO_ORIGINAL_DEEP_DIVE.md). The detailed sequel plan and
@@ -339,40 +338,44 @@ what is built and what is still open).
   from `src/tracks.h`), VRAM layout and the disc folders `STG4/`..`STG6/` are as before.
 - Sound effects: the original's SE bank on SPU (27 sequences, 29 samples, 86,176 B at 0x4000), scaled by the SE
   bar: menu, countdown, lay, arm, bump, chain scale, trick, STAGE CLEAR, GAME OVER.
-- Music (`src/main.c`, CD-XA): the owner's seven MP3 songs (in the repo root) are the game's music (the owner's
-  own picks, not the 1998 disc's soundtrack). They are CD-XA audio inside the data track, in `MOV/MUSIC.XA`
-  (`<file name="MUSIC.XA" type="mixed">` in `iso.xml`, in the `MOV` folder): XA file number 1, channels 0..6 =
-  songs 2..8 (channel = song - 2), 8-sector interleave (slot c = song c), 37,800 Hz stereo. `tools/make_music.py`
-  converts each MP3 to a 37,800 Hz stereo 16-bit WAV in `build_assets_local/music/`, encodes the XA streams with
-  `tools/xa_encode.c` (its own small encoder, adapted from libpsxav's XA encoder), interleaves them into
-  `MUSIC.XA` (32,712 sectors, 76,415,232 B) and writes `src/bgm.h` (song number, length in seconds and stream
-  sectors per BGM id). The disc has eight tracks: track 1 is the data track (with `MOV/MUSIC.XA`) and tracks
-  2..8 are the seven songs again as CD-DA audio (`iso.xml` tracks `t2_stage1`..`t8_c4`; `tools/make_music.py`
-  writes the 44.1 kHz WAVs for them); the `.cue` is 347 B. The game never calls `CdlPlay` and never reads those
-  audio tracks: the music comes only from the XA copy in the data track, so it plays with the `.cue`, with the
-  core's CD audio option off and in cores that do not play CD-DA tracks (the audio tracks are kept only to give
-  the complete 300+ MB disc with the songs on it). Checked from captured emulator sound (`AUDIOOUT=<file.pcm>`
-  with a front end) on the 37th build: the title screen plays song 8 ("12 - C4") from 2.6 s and the Quick Mart
-  attract run plays song 2 (`05DrugWorshipersfeaturingGoreElohim-Music (Cover)`); the 31st build was also
-  checked against the source WAVs at the right pitch (`pcsx_rearmed_nocdaudio=disabled` gives the same sound,
-  `pcsx_rearmed_noxadecoding=disabled` is silent, and the `.bin` alone plays the title song). Mapping: stage 1 QUICK MART =
+- Music (`src/main.c`, SPU ADPCM stream): the owner's seven MP3 songs (in the repo root) are the game's music
+  (the owner's own picks, not the 1998 disc's soundtrack). They are raw PlayStation SPU ADPCM in the data track,
+  in `MOV/MUSIC.VAG` (`<file name="MUSIC.VAG" type="data">` in `iso.xml`, in the `MOV` folder): each 4,096-byte
+  mono chunk is 256 ADPCM blocks (28 samples each = 7,168 samples = 0.16254 s at 44,100 Hz), and each sound chunk
+  is 4,096 B left + 4,096 B right = 8,192 B = four 2,048-byte CD sectors; the last block of each channel chunk
+  carries loop flag 0x03. `tools/make_music.py` converts the MP3s to 44.1 kHz stereo WAVs in
+  `build_assets_local/music/`, encodes each with `tools/vag_encode.c` (its own SPU ADPCM encoder) and
+  concatenates them into `MUSIC.VAG` (57,188,352 B, 27,924 sectors), writing `src/bgm.h` (`BGM_TRACK`,
+  `BGM_OFF`, `BGM_SECT` per BGM id). The disc has eight tracks: track 1 is the data track (with `MOV/MUSIC.VAG`)
+  and tracks 2..8 are the seven songs again as CD-DA audio (`iso.xml` tracks `t2_stage1`..`t8_c4`; the 44.1 kHz
+  WAVs); the `.cue` is 347 B. In `src/main.c` a 64 KB RAM ring holds eight chunks; `bgm_feed()` reads up to six
+  chunks (24 sectors) at a time with ordinary `CdRead` 2x data reads (`CdlModeSpeed` only, no `CdlModeRT`/
+  `CdlModeSF`) and refills when two chunks are free. Voices 20 (left) and 21 (right) play the stream at 44,100 Hz
+  from two 8 KB SPU buffers at 0x30000; an SPU interrupt (`IRQ_SPU`) moves the next chunk into the other buffer
+  and points both voices' loop address at it (`DMACallback(DMA_SPU)` re-enables the interrupt after the DMA). The
+  IRQ address sits one 16-byte ADPCM block into each buffer (not at the loop address), which avoids an
+  immediate false IRQ at key-on in pcsx_rearmed when the IRQ address equals the loop address. The stream never
+  calls `CdlPlay` and never uses CD-XA decoding, so the music plays with CD-XA decoding off and CD audio off;
+  the CD-DA tracks are kept only to give the complete 300+ MB disc. Mapping: stage 1 QUICK MART =
   `05DrugWorshipersfeaturingGoreElohim-Music (Cover)`, stage 2 = `06ImEvilPK (Cover)`, stage 3 = `Chainsawz`,
   stage 4 = `Dreamin`, stage 5 = `Sativa inhale`, stage 6 = `Sativa rollercoaster-rebalanced-`, stage 7 DOMINO
   FACTORY (last stage) = `12 - C4`; `12 - C4` also plays on the opening, title screen, menu / OPTION / select
   screens / ranking / how to play / memory card, the ending and the hidden BATTLEFIELD (stage 8). The results
   screen keeps the song of the stage that just ended (same BGM id, so the stream plays on); GAME OVER fades the
-  volume down over 45 frames and pauses the drive. `bgm_start()` sets `CdlModeSpeed|CdlModeRT|CdlModeSF`, picks
-  the song's channel with `CdlSetfilter` (file 1) and starts the stream from `MUSIC.XA` with `CdlReadS`;
-  `bgm_tick()` asks the drive position with `CdlGetlocP` and starts the stream again from the top when the drive
-  has read past the song's last stream sector (`BGM_SECT` in `src/bgm.h`), so the loop keeps real time even
-  when the game runs below 60 frames per second. With the 8-sector interleave each channel gives one 2,016-
-  sample sector every 8 sectors = 37,800 samples/s at 2x speed; silent sectors fill the short streams to the
-  longest song and a 3 s silent tail follows so the loop never reaches dummy sectors. The SOUND MIXING BGM bar
-  sets the SPU CD volume (bar x 0x3FFF / 10, default 8). `cd_load()` pauses the song around a disc data read
-  (the drive can not stream XA audio and read data at once) and the song restarts after the load. The eight
-  films are in `MOV/` on the disc: `OPENING.STR`, `ENDING0.STR`..`ENDING5.STR` and `STAFF.STR` (see the opening
-  and ending bullets above); the films use the same XA path (XA file 0, channel 0 inside each `.STR`). The old
-  XA streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc.
+  voice volume down over 45 frames and then parks the voices on the silent dummy sample. When the stream reaches
+  the song's last chunk (`BGM_SECT` in `src/bgm.h`), `bgm_next_sect` wraps to 0 and the ring keeps feeding from
+  the top of the same song, so the loop is seamless and does not depend on the CD drive position. The SOUND
+  MIXING BGM bar sets the left/right voice volumes (bar x 0x3FFF / 10, default 8); voices 20/21 have volume only
+  on their own side. `bgm_hold()` stops and cancels the stream around a disc data read (and around each film);
+  the next `bgm_tick()` restarts the wanted song. Checked from captured emulator sound (`--audio out.wav` with
+  `ds/tools/emurun.py`, pcsx_rearmed with `pcsx_rearmed_noxadecoding=enabled,pcsx_rearmed_nocdaudio=enabled`):
+  the title audio starts at 2.968 s and matches `t8_c4.wav` from source 0.000 s (waveform correlation 0.99 at
+  start, 0.5 s and 1.0 s); the Quick Mart song matches `t2_stage1.wav` at 1:1 speed (correlation 1.00 at output
+  30 s, 36 s and 42 s); a 200 s gameplay run consumed 1,096 chunks with `bgm_underrun` 0, and a 183 s attract run
+  consumed 1,029 chunks with `bgm_underrun` 0. The eight films are in `MOV/` on the disc: `OPENING.STR`,
+  `ENDING0.STR`..`ENDING5.STR` and `STAFF.STR` (see the opening and ending bullets above); the films use the XA
+  path (XA file 0, channel 0 inside each `.STR`), so the films are silent when XA decoding is off. The old XA
+  streams (`STR/COMMON.STR`, `STR/STAGE.STR`) are no longer on the disc.
 - All text is the original-style 5x7 block font with outline (`GFONT`, `big_text`, `mat_bg`, `front_logo`).
 
 The real-asset disc is the owner's private copy (it carries the original's models, textures, animation and
@@ -695,6 +698,46 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Forty-third build (1 January 2027, stable 30 fps, room camera and original trick cutscenes): the owner asked to
+apply the original-game findings to Mr. Domino 2 because it needs a stable frame rate and must function like
+the original.
+- **Camera rail (`tools/gen_camera.py`, `tools/stage_data.py`, `editor/model.js`, `editor/editor.js`, `src/main.c`):** anchors now have six values `[s, back, height, pitch, yaw_offset, side]`; the editor and generators accept, edit and check the lateral `side` offset (negative = character moves right/up on screen). Stage 1 has 8 anchors (two per room quarter), stage 4 has 24, stages 2, 5, 6, 7 and 8 have 18 each and stage 3 has 22. Stage 1 cycles its room keys every loop quarter: wood `(670,650,32,32,170)`, chessboard `(660,640,32,31,160)`, rug `(690,510,32,22,20)`, green numbered board `(700,500,31,8,-105)`. The chase camera smooths yaw and side offsets and adds a white room-change flash on stage 1. Regenerated `stages/stage01..08.json`, `src/stages.h` and `editor/stages-data.js`.
+- **Trick timing (`src/main.c`):** `CUT_LEN=30`, `CUT_CUT=22`, `POP_TIME=45`. Pad firing waits for `d->tilt >= FALL_NEXT`; `cut_finish` pays the chain, sets the popup timer to 45 frames, calls `knock_between(cut_from, cut_link)` and sets `chain_i=cut_link` with no post-cutscene hold. The cutscene is one continuous shot (no second fake row, no trick-name banner) with an eased push-in/out around the gadget, and the camera stays on Mr. Domino during chain fall instead of targeting the chain head. One shared side rule (`gad_side`, `gad_lat`: positive-lat pads on the + side, zero/negative pads on the - side) drives the drawn gadget, cut effects, roll direction and camera, so they cannot disagree.
+- **Frame rate and cutscene framing (`src/main.c`):** close-up distance `420 - ease*10` (420 -> 340 -> 420, last frame at 420); the camera is placed directly behind the aim ray at the drawn gadget (world position from `gad_lat`, `cyaw = pa + gsign*28`, outside looking back across the board), so the reacting gadget is centred on screen. Cut effects were trimmed by one tile and eight diamonds; `ui_disc()` draws HUD discs in 2-pixel-high bands; during a cutscene only the reacting gadget, scenery, room floor and board are drawn (other dominoes, tiles, gadgets and the character are hidden). On pcsx_rearmed all four stage-1 cutscenes hold exactly 2 emulator frames per game frame (30.0 fps); the cutscene state was about 23.4 fps before the pass.
+- **Tests:** `ds/tests/domino2_host_dump.c` sections 12/13/29 updated and a new 29b check projects every pad's drawn gadget through the cutscene camera on all stages and parts (including centre-lane pads), and checks the shared side rule; editor tests now check six-value anchors, side -200..220 validation, rejection of five-value anchors and `cameraAt` side interpolation. Host harness ALL OK; `node ds/tests/test_domino2.js` 737 pass 0 fail; `node ds/tests/test_domino2_editor.js` 121 pass 0 fail; `gen_camera.py --check`, `stage_data.py --check`, `make_editor_data.py --check`, `make_track.py --check` pass.
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** Quick Mart run: Mr. Domino lower-left on wood and chessboard, center on the red rug, upper-right on the green numbered board (character median x about 198..200, y 90..136); fully white room-change flash at the room boundary; chain fall keeps Mr. Domino in frame; four cutscenes in the run each last 30 game frames (exactly 2 emulator frames per game frame = 30.0 fps) with the reacting gadget centred and no trick-name banner: SODA TOWER cans, REGISTER JACKPOT register, ICE CREAM FREEZE freezer and BARCODE SCAN scanner; the popup timer is 45 frames (the `150` after the first and third cutscenes is replaced when the next cutscene starts 9 game frames later; the `150` after the second cutscene and `120x4` after the last run their full 45 game frames); post-cutscene view returns to Mr. Domino; play and chain states 30 fps.
+- **New disc (43rd build):** `mr_domino_2.bin` 388,827,936 B (165,318 sectors), md5 `e91d60bbc8059aa894eb17079ab4d5fc`; `mr_domino_2.cue` 347 B, md5 `2c099148e1ab6978d4a9fea92336783c`; `mrdom2.exe` 978,944 B, md5 `d9f7de9e43c10cbda7aeb2b83991a848`; `mr_domino_2.zip` 337,471,580 B, md5 `6bdfccc314b67f989345e6e02fffc266`, GoFile https://gofile.io/d/sLjlkpLf (size and md5 match the upload response).
+- **NOT VERIFIED:** real PSX hardware and the RG DS Plus; stages 2-8 in the emulator (host harness and generator checks only); audio by ear; exact original hardware frame rate.
+
+Forty-second build (1 January 2027, camera and music): the owner reported Mr. Domino off screen because the
+camera was too far back, awkward corners, the game freezing or lagging on tricks, unclear tricks that took
+about five minutes, and "also the audio still doesn't work". Camera: rails retuned from the real character mesh
+bounds (`chars.bin`: Mr. Domino x -68..68, y 0..180, z -14..14) and the original capture framing (character box
+about 38 x 50 px at x 86..123, y 135..184): chase rail back 670 - 20*at (+/-8), height 650 - 15*at, pitch
+32 + at, yaw offset 32, lateral camera offset +170; removed the `chase_back_to` scenery pull-in that dragged
+the camera to 190 and cut off Dom's feet on almost every lane point. Music: replaced the CD-XA stream with raw
+SPU ADPCM in `MOV/MUSIC.VAG` streamed with 2x `CdRead` data reads into a 64 KB RAM ring and played on SPU
+voices 20/21 from two 8 KB buffers (`tools/vag_encode.c`, rewritten `tools/make_music.py`, `src/bgm.h`,
+`CMakeLists.txt`, `iso.xml`, `src/main.c`). The SOUND MIXING/credits text now says the songs play from the SPU.
+Host stand-ins (`ds/tests/host/psx/psx_host.h`, `psxetc.h`, `hwregs_c.h`) gained SPU/CD-DMA/IRQ stubs;
+`ds/tests/domino2_host_dump.c` section 25 now checks the SPU stream (voices 20/21 at 44,100 Hz, CdRead speed
+mode without CD Audio/XA, ring fill, song loop wrap, SPU IRQ chunk moves and loop offsets, refill, per-screen
+songs, GAME OVER fade and dummy park, left/right BGM voice volumes) and section 29 checks the new camera rail
+ranges and framing. Checks: host harness ALL OK; `node ds/tests/test_domino2.js` 729 pass 0 fail;
+`node ds/tests/test_domino2_editor.js` 114 pass 0 fail; `gen_camera.py --check`, `make_editor_data.py --check`
+and `gen_routes.py --check` pass. Seen in pcsx_rearmed (HLE BIOS): decoded audio from `AUDIOOUT` with
+`pcsx_rearmed_noxadecoding=enabled` and `pcsx_rearmed_nocdaudio=enabled`: title matches `t8_c4.wav` from 0.000 s
+(correlation 0.99), Quick Mart matches `t2_stage1.wav` at 1:1 speed (correlation 1.00), 1,096 chunks played in
+a 200 s run with zero underruns, 1,029 chunks in a 183 s attract run with zero underruns; screenshots at frames
+3000, 6000 and 9000 of a run show Mr. Domino fully in frame, lower-left and upright on the checkerboard track.
+New disc (42nd build): `mr_domino_2.bin` 388,830,288 B (165,319 sectors), md5
+`eceaa9e784a18ef27a6d5c7e1f8f7551`; `mr_domino_2.cue` 347 B, md5 `56b75f632cb101a11c81a660d280cb3c`;
+`mrdom2.exe` 980,992 B, md5 `69264fcd3221ec91003b4b6e8f913b1e`; `mr_domino_2.zip` 337,475,809 B, md5
+`bb17d5dde57fc363dd6abe7c87f93d53`, GoFile https://gofile.io/d/YIsMSCnJ .
+- **NOT VERIFIED:** the RG DS Plus and real hardware; sound by ear (checked by decoding the WAV and matching
+the source songs, not by listening); the films' own XA audio needs CD-XA decoding, so with XA decoding off the
+films are silent; trick timing/HUD were not rechecked by hand in the emulator (host chain timing checks pass).
 
 Forty-first build (1 January 2027, clear checkerboard track tiles): the owner said the original track has a
 checkerboard kind of look on every level (some like concrete, some like floor tiles), and that each walkable

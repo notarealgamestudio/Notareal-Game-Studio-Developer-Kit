@@ -373,11 +373,11 @@
         };
         const checkCamera = (cam) => {
             if (cam === undefined) return;
-            if (!(Array.isArray(cam) && cam.length >= 2 && cam.length <= M.MAXCAM)) { fail('camera must list 2..' + M.MAXCAM + ' anchors [s, back, height, pitch, yaw]'); return; }
+            if (!(Array.isArray(cam) && cam.length >= 2 && cam.length <= M.MAXCAM)) { fail('camera must list 2..' + M.MAXCAM + ' anchors [s, back, height, pitch, yaw, side]'); return; }
             let last = -1;
             cam.forEach((a, i) => {
                 const tg = 'camera anchor ' + (i + 1);
-                if (!(Array.isArray(a) && a.length === 5 && a.every(M.isInt))) { fail(tg + ' must be 5 integers [s, back, height, pitch, yaw]'); return; }
+                if (!(Array.isArray(a) && a.length === 6 && a.every(M.isInt))) { fail(tg + ' must be 6 integers [s, back, height, pitch, yaw, side]'); return; }
                 if (len && !(a[0] >= 0 && a[0] < len)) fail(tg + ' s=' + a[0] + ' is off the ' + len + ' unit loop');
                 if (a[0] <= last) fail('camera anchors must be in rising s order');
                 last = a[0];
@@ -385,20 +385,21 @@
                 if (!(a[2] >= 120 && a[2] <= 1200)) fail(tg + ' height must be 120..1200');
                 if (!(a[3] >= 0 && a[3] <= 70)) fail(tg + ' pitch must be 0..70 degrees');
                 if (!(a[4] >= -45 && a[4] <= 45)) fail(tg + ' yaw must be -45..45 degrees');
+                if (!(a[5] >= -200 && a[5] <= 220)) fail(tg + ' side must be -200..220');
             });
         };
         checkCamera(p.camera);
         M.cameraAt = (p, s) => {
             const cam = p && p.camera, L = mainTrack ? mainTrack.len : 0;
-            if (!cam || cam.length < 1 || !L) return { back: 940, height: 900, pitch: 42, yaw: 22 };
-            if (cam.length === 1) return { back: cam[0][1], height: cam[0][2], pitch: cam[0][3], yaw: cam[0][4] };
+            if (!cam || cam.length < 1 || !L) return { back: 670, height: 650, pitch: 32, yaw: 32, side: 170 };
+            if (cam.length === 1) return { back: cam[0][1], height: cam[0][2], pitch: cam[0][3], yaw: cam[0][4], side: cam[0][5] };
             s = ((s % L) + L) % L;
             let i = cam.length - 1;
             for (let k = 0; k < cam.length; k++) if (cam[k][0] <= s) i = k;
             const j = (i + 1) % cam.length, s0 = cam[i][0], s1 = cam[j][0] + (j === 0 ? L : 0), sp = (s < s0 ? s + L : s);
             const t = Math.max(0, Math.min(1, (sp - s0) / Math.max(1, s1 - s0)));
             const mix = k => cam[i][k] + (cam[j][k] - cam[i][k]) * t;
-            return { back: Math.round(mix(1)), height: Math.round(mix(2)), pitch: Math.round(mix(3)), yaw: Math.round(mix(4)) };
+            return { back: Math.round(mix(1)), height: Math.round(mix(2)), pitch: Math.round(mix(3)), yaw: Math.round(mix(4)), side: Math.round(mix(5)) };
         };
         const checkTiles = (tl, what, allowEmpty) => {
             if (!Array.isArray(tl)) { fail(what + ' must be a list'); return; }

@@ -8,6 +8,7 @@
 #   - the pistol shot fires at local frame 134 (white at 138, fade to black, then the title screen)
 #   - the title screen (on==1, PH_SONGS[0]) is reached right after the film
 #   - START during the film skips straight to the title screen
+#   - a press held from the boot LOADING card does not skip the film (it still plays from scene 0)
 import os, sys, struct, subprocess
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
@@ -15,6 +16,7 @@ from desmume.emulator import DeSmuME
 from desmume.controls import Keys, keymask
 
 SKIP_ONLY = '--skip-only' in sys.argv
+HOLD_ONLY = '--hold-only' in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 ROM = ARGS[0] if ARGS else 'ds/engine/northmemphis/nr_northmemphis.nds'
 ELF = 'ds/engine/northmemphis/build/nr_northmemphis.elf'
@@ -34,7 +36,7 @@ for want_global in (True, False):
         p = line.split()
         if len(p) == 3 and p[1] in 'bBdDrR' and (p[1].isupper() == want_global):
             S.setdefault(p[2], int(p[0], 16))
-for sym in ('north_film_scene', 'north_film_frame', 'on', 'PH_SONGS'):
+for sym in ('north_film_scene', 'north_film_frame', 'on', 'PH_SONGS', 'booted'):
     if sym not in S:
         print('FAIL symbol missing in ELF: ' + sym, flush=True); sys.exit(1)
 
@@ -78,6 +80,26 @@ def tap(k, hold_n=8, gap=24):
 
 def title_on():
     return rl(S['on']) == 1 and rl(S['on'] + 4) == S['PH_SONGS']
+
+if HOLD_ONLY:
+    # a fresh boot, START held down from the LOADING screen until the film is on screen: a press made while the
+    # boot load runs must not skip the film (only a fresh press while the film plays skips it)
+    started = False
+    held = False
+    for _ in range(600):
+        run(1)
+        if not held and rl(S['booted']) == 1:
+            emu.input.keypad_add_key(keymask(Keys.KEY_START)); held = True
+        if rs(S['north_film_scene']) >= 0:
+            started = True; break
+    run(3)
+    emu.input.keypad_rm_key(keymask(Keys.KEY_START)); held = False
+    run(90)
+    sc_after = rs(S['north_film_scene']); fr_after = rs(S['north_film_frame'])
+    check('a press held through the boot load does not skip the film', started and sc_after == 0 and fr_after >= 20,
+          'started=%s scene=%d frame=%d' % (started, sc_after, fr_after))
+    print('RESULT %d passed, %d failed' % (passed, failed), flush=True)
+    sys.exit(1 if failed else 0)
 
 if SKIP_ONLY:
     # a fresh boot, START pressed during the film: it must jump straight to the title screen
@@ -200,6 +222,10 @@ check('film ran for the expected number of frames', 1280 <= film_plan <= 1310, '
 # ---- skip path: a second DeSmuME cannot share this process, so run the skip test as a child process ----
 print('-- skip path (fresh boot, START during the film) --', flush=True)
 rc = subprocess.run([sys.executable, '-u', os.path.abspath(__file__), '--skip-only'] + ARGS, check=False).returncode
+if rc != 0:
+    failed += 1
+print('-- boot-load press path (fresh boot, START held from the LOADING card) --', flush=True)
+rc = subprocess.run([sys.executable, '-u', os.path.abspath(__file__), '--hold-only'] + ARGS, check=False).returncode
 if rc != 0:
     failed += 1
 print('RESULT %d passed, %d failed' % (passed, failed), flush=True)

@@ -4761,6 +4761,10 @@ void north_film_play(u16 *subfb)
     clock_min = 22 * 60;
     north_sky_on = 0;
     bgm_start(3);                     /* RALEIGH: the driving track for the film (never the title track) */
+    /* A key press or a pen still down from the boot load (the NOTAREAL mark or the LOADING card) must not
+     * skip the film. Take one input reading here and drop it, and arm the skip only after the first frames
+     * are on screen; only a fresh press or tap made while the film plays skips it. */
+    input_scan(); (void)keys_down();
     north_film_scene = 0; north_film_frame = 0;
     for (int sc = 0; sc < 5 && !skipped; sc++) {
         int len = FILM_LEN[sc];
@@ -4772,7 +4776,7 @@ void north_film_play(u16 *subfb)
         for (int t = 0; t < len; t++) {
             north_film_scene = sc; north_film_frame = t;
             frame++; input_scan();
-            if (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH)) { skipped = 1; break; }
+            if ((sc > 0 || t >= 6) && (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH))) { skipped = 1; break; }
             night_dim = (sc == 1 || sc == 3) ? 168 : 0;      /* the street stays night; the rooms and close-ups stay lit */
             switch (sc) {
             case 0: film_scene1(t, len); break;

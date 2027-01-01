@@ -5,22 +5,23 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 42nd build (1 January 2027)
+## Current disc: 43rd build (1 January 2027)
 
-`mr_domino_2.bin` 388,830,288 B (165,319 sectors, md5 `eceaa9e784a18ef27a6d5c7e1f8f7551`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `56b75f632cb101a11c81a660d280cb3c`), built from this folder. The songs
-are now raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
+`mr_domino_2.bin` 388,827,936 B (165,318 sectors, md5 `e8b5b0ab11b9c164d335c8846afc9252`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `2c099148e1ab6978d4a9fea92336783c`), built from this folder. The songs
+are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
 reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
 tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
-`mr_domino_2.zip` (337,475,809 B, md5 `bb17d5dde57fc363dd6abe7c87f93d53`) at https://gofile.io/d/YIsMSCnJ
+`mr_domino_2.zip` (337,471,465 B, md5 `db5917bb14a6cbf0ee1fc595b7b460e2`) at https://gofile.io/d/uUViT3Mb
 (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
-open the `.cue` with RetroArch pcsx_rearmed. This build fixes the camera (Mr. Domino fully on screen, upright and
-lower-left: chase rail back about 670, height 650, pitch 32, yaw 32, lateral 170; the scenery prop pull-in is
-gone) and the music (SPU stream, no CD-XA or CD audio). It keeps the original-look pass and the clear
-checkerboard track tiles. Details and checks: "Forty-second build" below, "Forty-first build" below and
-`docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
+open the `.cue` with RetroArch pcsx_rearmed. This build applies the original-game camera, trick and frame-rate
+fixes: room-varied camera rails with a lateral offset and a white room-change flash on stage 1, the camera stays
+on Mr. Domino during chain fall, each extra trick uses a single-shot 30-frame (~1 s) gadget close-up with no
+second shot, no fake next row, no trick-name banner and no post-cutscene hold, the trick popup lasts 45 frames
+while the chain continues, and the game holds 30 fps in play and cutscenes on pcsx_rearmed. Details and checks:
+"Forty-third build" below, "Forty-second build" below and `docs/MR_DOMINO_2_ORIGINAL_LOOK_PASS.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 42nd build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 43rd build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -696,6 +697,17 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Forty-third build (1 January 2027, stable 30 fps, room camera and original trick cutscenes): the owner asked to
+apply the original-game findings to Mr. Domino 2 because it needs a stable frame rate and must function like
+the original.
+- **Camera rail (`tools/gen_camera.py`, `tools/stage_data.py`, `editor/model.js`, `editor/editor.js`, `src/main.c`):** anchors now have six values `[s, back, height, pitch, yaw_offset, side]`; the editor and generators accept, edit and check the lateral `side` offset (negative = character moves right/up on screen). Stage 1 has 8 anchors (two per room quarter) and stage 4 has 24; other stages keep four. Stage 1 cycles its room keys every loop quarter: wood `(670,650,32,32,170)`, chessboard `(660,640,32,31,160)`, rug `(690,510,32,22,20)`, green numbered board `(700,500,31,8,-105)`. The chase camera smooths yaw and side offsets and adds a white room-change flash on stage 1. Regenerated `stages/stage01..08.json`, `src/stages.h` and `editor/stages-data.js`.
+- **Trick timing (`src/main.c`):** `CUT_LEN=30`, `CUT_CUT=22`, `POP_TIME=45`. Pad firing waits for `d->tilt >= FALL_NEXT`; `cut_finish` pays the chain, sets the popup to 45 frames, calls `knock_between(cut_from, cut_link)` and sets `chain_i=cut_link` with no post-cutscene hold. The cutscene is one continuous shot (no second fake row, no trick-name banner) with an eased push-in/out around the gadget, and the camera stays on Mr. Domino during chain fall instead of targeting the chain head.
+- **Frame rate (`src/main.c`):** cutscene close-up distance tightened to `420 - ease*10` (420 -> 340 -> 420) aimed on the gadget's own side of the lane, cut effects trimmed by one tile and eight diamonds, and `ui_disc()` draws the HUD discs in 2-pixel-high bands. On pcsx_rearmed this moves the cutscene state from about 23.4 fps to 30.0 fps.
+- **Tests:** `ds/tests/domino2_host_dump.c` sections 12/13/29 updated for the single 30-frame shot, 45-frame popup, no hold, six-value rails with side offset, room keys/anchors and room flash, and a fixed frame counter in the stage bot; host stand-in tests pass. `node ds/tests/test_domino2.js` 734 pass 0 fail; `node ds/tests/test_domino2_editor.js` 114 pass 0 fail; `gen_camera.py --check`, `stage_data.py --check`, `make_editor_data.py --check`, `make_track.py --check` pass.
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** Quick Mart run: Mr. Domino lower-left on wood and chessboard, center on the red rug, upper-right on the green numbered board (character median x about 198..200, y 90..136); fully white room-change flash at the room boundary; chain fall keeps Mr. Domino in frame; four cutscenes in the run each last 30 game frames (exactly 2 emulator frames per game frame = 30.0 fps) showing the gadget close up against the board with no trick-name banner; the popup (`150`, `120x4`) stays 45 frames while the chain continues; post-cutscene view returns to Mr. Domino. Fixed the close-up so left and right pads both aim at the board (`cyaw = pa + gsign * 28`).
+- **New disc (43rd build):** `mr_domino_2.bin` 388,827,936 B (165,318 sectors), md5 `e8b5b0ab11b9c164d335c8846afc9252`; `mr_domino_2.cue` 347 B, md5 `2c099148e1ab6978d4a9fea92336783c`; `mrdom2.exe` 978,944 B, md5 `8a66d0cfefe8998358b0f1ded86c1a63`; `mr_domino_2.zip` 337,471,465 B, md5 `db5917bb14a6cbf0ee1fc595b7b460e2`, GoFile https://gofile.io/d/uUViT3Mb (size and md5 match the upload response).
+- **NOT VERIFIED:** real PSX hardware and the RG DS Plus; stages 2-8 in the emulator (host harness and generator checks only); audio by ear; exact original hardware frame rate.
 
 Forty-second build (1 January 2027, camera and music): the owner reported Mr. Domino off screen because the
 camera was too far back, awkward corners, the game freezing or lagging on tricks, unclear tricks that took

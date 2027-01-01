@@ -745,10 +745,11 @@ int main(int argc, char **argv) {
         chk(gad[0].fired && tricks == 1, "the falling line presses the switch and fires the trick");
         chk(state == ST_CUT && cut_g == 0, "the fired trick cuts to its own little cutscene");
         chk(pop_t == 0, "no trick popup is shown while the cutscene holds the camera on the gadget (as in the original)");
+        chk(CUT_LEN == 30 && CUT_CUT == 22 && POP_TIME == 45, "the cutscene is one 30-frame shot and the popup lasts 45 frames (original timing)");
         chk(supply == sup0 - ndom + gad[0].refund, "the fired trick gives its own refund back");
         { int f2 = 0, sc = score, early = 0;
           while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; if (state == ST_CUT && score != sc) early = 1; }
-          chk(state == ST_CHAIN && f2 >= CUT_LEN - 2, "the trick cutscene plays its full length and hands the chain on");
+          chk(state == ST_CHAIN && f2 >= CUT_LEN - 2 && f2 <= CUT_LEN + 2, "the trick cutscene plays its 30 frames and hands the chain on");
           chk(!early, "no trick points are added while the cutscene plays (the original pays when it ends)");
           chk(pop_t > 0 && pop_bonus == gad[0].val && pop_mul == 1, "when the view returns the trick's own value pops up over the pad");
           chk(score - sc >= gad[0].val, "the trick pays its own value at the end of its cutscene"); }
@@ -805,6 +806,7 @@ int main(int argc, char **argv) {
                 chk(supply == SUP[s], "the stage starts its run with the planned supply");
             }
             if (s < 6) {
+                frame_no = 360;                     /* fixed timetable phase: the bot's one-lap clear must not depend on earlier tests' frame count */
                 f = 0;
                 while (f < 60000 && state != ST_RESULT && state != ST_FAIL) { step(bot_pad(), 1); f++; }
                 chk(state == ST_RESULT && stage == s, "the bot clears this new stage");
@@ -916,18 +918,18 @@ int main(int argc, char **argv) {
                 chk(cut_link >= 0 && cut_link < ndom && trick_at(&dom[cut_link]) == idx[1] && dom[cut_link].state == 0,
                     "the trick cutscene targets the next standing domino on a flashing pad");
                 step(0, CUT_CUT - cut_t - 2);
-                chk(state == ST_CUT && cut_t >= CUT_CUT - 3 && cut_t < CUT_CUT, "the cutscene holds the chain until the cut point");
+                chk(state == ST_CUT && cut_t >= CUT_CUT - 3 && cut_t < CUT_CUT, "the cutscene holds its single close-up until the camera starts easing back");
                 step(0, 6);
-                chk(state == ST_CUT && cut_t >= CUT_CUT && dom[cut_link].state == 0 && cut_row_tilt(cut_link) > 0,
-                    "the cutscene cuts to the next marked spot and its row starts to lean over");
+                chk(state == ST_CUT && cut_t >= CUT_CUT && dom[cut_link].state == 0 && dom[cut_link].tilt == 0,
+                    "there is no second shot and no fake row fall: the next row stays standing during the cutscene");
                 f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
                 chk(state == ST_CHAIN, "the first cutscene ends by itself and hands the chain on");
                 step(0, 2);
                 chk(state == ST_CHAIN && cut_g == idx[0] && pop_t > 0 && pop_bonus == gad[idx[0]].val && pop_mul == 1,
-                    "the view returns and the first trick's own value pops up before the next row fires");
+                    "the view returns to the course at once and the first trick's value pops up while the chain goes on");
                 f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
-                chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2 && f2 >= 30,
-                    "after the popup the reaction drops the next row and the next trick fires in the same chain");
+                chk(state == ST_CUT && cut_g == idx[1] && chain_tricks == 2 && f2 >= 4 && f2 <= 16,
+                    "the next row falls in the normal view and fires the next trick about 8 frames later in the same chain");
                 { int v0 = gad[idx[0]].val, v1 = gad[idx[1]].val;
                   chk(v0 > 0 && v1 > 0 && score - s0 >= v0, "the first trick of the combo paid its own value when its cutscene ended");
                   chk(pop_t == 0 && pop_bonus == v1 && pop_mul == 2,
@@ -966,14 +968,14 @@ int main(int argc, char **argv) {
             chk(state == ST_CHAIN && pop_t > 0 && pop_bonus == gad[s3[0]].val && pop_mul == 1,
                 "the first cutscene ends with the view on its pad and its own value popping up");
             f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
-            chk(state == ST_CUT && cut_g == s3[1] && chain_tricks == 2 && f2 >= 30,
-                "after the popup hold the knocked row fires the second pad's trick");
+            chk(state == ST_CUT && cut_g == s3[1] && chain_tricks == 2 && f2 >= 4 && f2 <= 16,
+                "the next row falls in the normal view and fires the second pad's trick about 8 frames later");
             f2 = 0; while (f2 < 400 && state == ST_CUT) { step(0, 1); f2++; }
-            chk(state == ST_CHAIN && chain_hold > 0 && pop_t > 0 && pop_bonus == gad[s3[1]].val && pop_mul == 2,
-                "the second cutscene links to a domino its row already flattened: the view still holds on the fired pad for the popup (vX2)");
+            chk(state == ST_CHAIN && pop_t > 0 && pop_bonus == gad[s3[1]].val && pop_mul == 2,
+                "the second cutscene ends in the normal view with no hold: its X2 value pops up while the chain goes on");
             f2 = 0; while (f2 < 200 && state == ST_CHAIN) { step(0, 1); f2++; }
-            chk(state == ST_CUT && cut_g == s3[2] && chain_tricks == 3 && f2 >= 30,
-                "the chain then walks through the flattened row and fires the third trick in the same chain");
+            chk(state == ST_CUT && cut_g == s3[2] && chain_tricks == 3 && f2 >= 4 && f2 <= 16,
+                "the chain then drops the third row and fires the third trick about 8 frames later in the same chain");
             f2 = 0; while (f2 < 1200 && (state == ST_CHAIN || state == ST_CUT)) { step(0, 1); f2++; }
             chk(state == ST_RUN, "the flattened-row chain ends and the run goes on (the stage still needs more tricks)");
         }
@@ -1817,31 +1819,45 @@ int main(int argc, char **argv) {
         player_name[0] = 'Y'; player_name[1] = 'O'; player_name[2] = 'U'; character = 0; load_stage(0); reset_level(); load_character_anim(0);
     }
 
-    /* ---- 29. chase camera rail (original-look framing) ---- */
+    /* ---- 29. camera rail: room views, stage cadence and the stage-1 room flash ---- */
     {
         int sx = 0, sy = 0;
         load_stage(0); reset_level();
         chk(STAGES[0].nscen > 0, "stage 1 carries its scenery props");
-        chk(STAGES[0].parts[0].ncam >= 8 && STAGES[6].parts[2].ncam >= 2, "every stage part carries a camera rail of anchors");
-        { int b0 = 0, h0 = 0, p0 = 0, y0 = 0; rail_cam(0, &b0, &h0, &p0, &y0);
-          chk(b0 >= 640 && b0 <= 700 && h0 >= 620 && h0 <= 680 && p0 >= 31 && p0 <= 34 && y0 >= 30 && y0 <= 34,
-              "the camera rail is the flatter original-look chase view (back ~670, height ~650, pitch ~32, yaw offset ~32)"); }
-        {   /* on every stretch of the lane the camera keeps its distance and frames the lane corner on screen */
-            int L = cp->len, ok = 1;
+        chk(STAGES[0].parts[0].ncam == 8 && STAGES[3].parts[0].ncam == 24 && STAGES[6].parts[2].ncam >= 2,
+            "stage 1 has 8 room anchors and stage 4 has 24, like the original; every part carries a camera rail");
+        { int b0 = 0, h0 = 0, p0 = 0, y0 = 0, s0 = 0; rail_cam(0, &b0, &h0, &p0, &y0, &s0);
+          chk(b0 >= 640 && b0 <= 700 && h0 >= 620 && h0 <= 680 && p0 >= 31 && p0 <= 34 && y0 >= 30 && y0 <= 34 && s0 >= 150 && s0 <= 180,
+              "the camera rail starts on the original lower-left wood view (back ~670, height ~650, pitch ~32, yaw ~32, side ~170)"); }
+        {   /* on every stretch of the loop the rail keeps its bounds and frames Dom head to feet fully on screen */
+            int L = cp->len, ok = 1, mins = 9999, maxs = -9999, minfx = 9999, maxfx = -9999;
             for (int ss = 0; ss < L; ss += 25) {
-                int b0 = 0, h0 = 0, p0 = 0, y0 = 0, wx, wz, wa;
-                rail_cam(ss, &b0, &h0, &p0, &y0);
+                int b0 = 0, h0 = 0, p0 = 0, y0 = 0, sd0 = 0, wx, wz, wa;
+                rail_cam(ss, &b0, &h0, &p0, &y0, &sd0);
                 track_pos_r(0, ss, 0, &wx, &wz, &wa);
                 int cy = (wa + y0 * 4096 / 360) & 4095;
-                int cx = wx + ((SIN(cy) * 170) >> 12), cz = wz - ((COS(cy) * 170) >> 12);
-                int px0 = cx - ((COS(cy) * b0) >> 12), pz0 = cz - ((SIN(cy) * b0) >> 12);
-                if (b0 < 640 || b0 > 700 || h0 < 620 || h0 > 680) ok = 0;
-                (void)px0; (void)pz0;
+                int cx = wx + ((SIN(cy) * sd0) >> 12), cz = wz - ((COS(cy) * sd0) >> 12);
+                int camx0 = cx - ((COS(cy) * b0) >> 12), camz0 = cz - ((SIN(cy) * b0) >> 12);
+                set_camera_p(camx0, h0, camz0, cy, p0);
+                int dx = wx - camx0, dz = wz - camz0, dy = 0 - h0, dy2 = 180 - h0;
+                int side = (CM.m[0][0]*dx + CM.m[0][1]*dy + CM.m[0][2]*dz) >> 12;
+                int down = (CM.m[1][0]*dx + CM.m[1][1]*dy + CM.m[1][2]*dz) >> 12;
+                int depth = (CM.m[2][0]*dx + CM.m[2][1]*dy + CM.m[2][2]*dz) >> 12;
+                int fx = 160 + 300 * side / depth, fy = 120 + 300 * down / depth;
+                int down2 = (CM.m[1][0]*dx + CM.m[1][1]*dy2 + CM.m[1][2]*dz) >> 12;
+                int depth2 = (CM.m[2][0]*dx + CM.m[2][1]*dy2 + CM.m[2][2]*dz) >> 12;
+                int hy = 120 + 300 * down2 / depth2;
+                if (b0 < 630 || b0 > 720 || h0 < 480 || h0 > 680 || p0 < 30 || p0 > 34 || y0 < 6 || y0 > 34 || sd0 < -120 || sd0 > 180) ok = 0;
+                if (depth < 650 || depth2 < 650 || fx < 12 || fx > 300 || fy < 110 || fy > 228 || hy < 20 || hy > fy - 30) ok = 0;
+                if (sd0 < mins) mins = sd0; if (sd0 > maxs) maxs = sd0;
+                if (fx < minfx) minfx = fx; if (fx > maxfx) maxfx = fx;
             }
-            chk(ok, "the chase camera keeps its backing distance on every stretch of the lane (props never pull it in)");
+            chk(ok, "on every stretch of the loop the rail keeps its bounds and frames Dom head to feet fully on screen");
+            chk(mins <= -80 && maxs >= 150 && minfx <= 115 && maxfx >= 185,
+                "the rail sweeps the room views: lower-left wood and chessboard, centre rug and upper-right green board");
         }
         state = ST_RUN; timer = 0; step(0, 2);
-        {   /* the player is framed as in the original: lower left, about 50 px tall, feet near y=184 */
+        {   /* the player is framed at the start as in the original: lower left, about 50 px tall, feet near y=184 */
             int x, z, a; track_pos(cur_s(PS), plat, &x, &z, &a);
             int dx = x - camx, dy = 0 - camy, dz = z - camz;
             int side = (CM.m[0][0]*dx + CM.m[0][1]*dy + CM.m[0][2]*dz) >> 12;
@@ -1854,6 +1870,13 @@ int main(int argc, char **argv) {
             int hy = 120 + 300 * down2 / depth2;
             chk(depth >= 850 && depth <= 990 && fx >= 95 && fx <= 118 && fy >= 175 && fy <= 195 && fy - hy >= 42 && fy - hy <= 60,
                 "the chase view puts Dom in the lower left of the frame, about 50 px tall with his feet near y=184");
+        }
+        begin(0, 0);
+        { int L = cp->len; step(0, 1);
+          chk(room_q == 0 && room_flash == 0, "stage 1 starts in its first room quarter with no flash");
+          ps16 = ((L / 4 + 200) << 4); step(0, 1);
+          chk(room_q == 1 && room_flash == 4, "a stage-1 room change sets the white room flash");
+          step(0, 4); chk(room_flash == 0, "the room flash lasts four frames");
         }
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();

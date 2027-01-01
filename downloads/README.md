@@ -1,3 +1,21 @@
+# Mr. Domino 2: stable 30 fps, room camera and original trick cutscenes (43rd build, 1 January 2027) - GoFile
+
+`mr_domino_2.zip` (337,471,465 B, md5 `db5917bb14a6cbf0ee1fc595b7b460e2`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
+GoFile download: https://gofile.io/d/uUViT3Mb . The 43rd build applies the original-game findings: room-varied
+camera rails with a lateral side offset and a white room-change flash on stage 1; the camera stays on Mr. Domino
+during chain fall; each extra trick is one 30-frame (~1 s) gadget close-up with no second shot, no fake next row,
+no trick-name banner and no post-cutscene hold; the trick popup lasts 45 frames and the chain continues; and the
+game holds 30 fps in play and cutscenes on pcsx_rearmed. It keeps the SPU music stream and clear checkerboard
+tiles. Details: 43rd build note in `games_source/mr_domino_2_psx/README.md`.
+
+- `mr_domino_2.bin` - 388,827,936 B (165,318 sectors), md5 `e8b5b0ab11b9c164d335c8846afc9252`; `mrdom2.exe` inside 978,944 B, md5 `8a66d0cfefe8998358b0f1ded86c1a63`.
+- `mr_domino_2.cue` - 347 B, md5 `2c099148e1ab6978d4a9fea92336783c` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding; the CD-DA tracks are kept for a complete disc.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed). XA decoding and CD audio can stay on or off; the music still plays.
+- Checked in pcsx_rearmed (HLE BIOS): Quick Mart run through wood, chessboard, red rug and green numbered board shows Mr. Domino lower-left, lower-left, center and upper-right; white room-change flash; Mr. Domino visible during chain fall; four cutscenes each last 30 game frames (2 emulator frames per game frame = 30.0 fps) and show the gadget close-up against the board with no banner; popup 150 and 120x4 stays 45 frames while the chain continues; post-cutscene view returns to Mr. Domino; play and chain states run at 30 fps.
+- NOT checked: RG DS Plus and real PSX hardware, sound by ear, stages 2-8 in the emulator (host and generator checks only), exact original hardware frame rate.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness ALL OK; engine 734 pass 0 fail; editor 114 pass 0 fail; `gen_camera.py`, `stage_data.py`, `make_editor_data.py` and `make_track.py` `--check` pass.
+- Previous build (42nd build, 1 January 2027, closer camera and SPU-streamed music): GoFile https://gofile.io/d/YIsMSCnJ (zip 337,475,809 B, md5 `bb17d5dde57fc363dd6abe7c87f93d53`; bin md5 `eceaa9e784a18ef27a6d5c7e1f8f7551`).
+
 # Mr. Domino 2: complete disc, closer camera and SPU-streamed music (42nd build, 1 January 2027) - GoFile
 
 `mr_domino_2.zip` (337,475,809 B, md5 `bb17d5dde57fc363dd6abe7c87f93d53`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).

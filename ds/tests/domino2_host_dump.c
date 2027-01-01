@@ -998,6 +998,51 @@ int main(int argc, char **argv) {
         }
     }
 
+    /* ---- 13e. grid board: every snapped 100-unit row steps exactly one 100-unit cell along one axis on all
+     * stages, parts and routes (main loops wrap; a branch is open and its last row steps onto the join cell);
+     * the gold arrowhead's cell-to-cell step is one axis step too, so it points along the board and follows
+     * the corners; the corner rows really exist (a change of axis) ---- */
+    {
+        int rows = 0, bad = 0, turns = 0, arrow_bad = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int r = 0; r <= cp->nbr; r++) {
+                    int L = route_len(r), px = 0, pz = 0, have = 0;
+                    if (L < 200) continue;
+                    for (int a = 0; a < L - 50; a += 100) {
+                        int x0, z0, a0, x1, z1, a1, ns = a + 100;
+                        if (r > 0) { if (ns >= L) ns = L - 1; } else ns = wrap_r(r, ns);
+                        track_pos_r(r, a, 0, &x0, &z0, &a0); x0 = snap_cell(x0); z0 = snap_cell(z0);
+                        track_pos_r(r, ns, 0, &x1, &z1, &a1); x1 = snap_cell(x1); z1 = snap_cell(z1);
+                        int dx = x1 - x0, dz = z1 - z0;
+                        rows++;
+                        if (!((dx == 0 && (dz == 100 || dz == -100)) || (dz == 0 && (dx == 100 || dx == -100)))) bad++;
+                        else {
+                            int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+                            if (have && (ux != px || uz != pz)) turns++;
+                            px = ux; pz = uz; have = 1;
+                        }
+                        /* the arrowhead: from the cell four ahead to the next cell (the same rule as draw_world) */
+                        int as = a + 400, ar = r;
+                        if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
+                        else as = wrap_r(ar, as);
+                        int an = ar > 0 ? (as + 100 >= route_len(ar) ? route_len(ar) - 1 : as + 100) : wrap_r(ar, as + 100);
+                        int qx0, qz0, qa0, qx1, qz1, qa1;
+                        track_pos_r(ar, as, 0, &qx0, &qz0, &qa0); qx0 = snap_cell(qx0); qz0 = snap_cell(qz0);
+                        track_pos_r(ar, an, 0, &qx1, &qz1, &qa1); qx1 = snap_cell(qx1); qz1 = snap_cell(qz1);
+                        int qdx = qx1 - qx0, qdz = qz1 - qz0;
+                        if (!((qdx == 0 && (qdz == 100 || qdz == -100)) || (qdz == 0 && (qdx == 100 || qdx == -100)))) arrow_bad++;
+                    }
+                }
+            }
+        }
+        chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to exactly one 100-unit cell along one axis on all stages, parts and branches");
+        chk(arrow_bad == 0, "the gold arrowhead's cell-to-cell step is one grid axis step at every cell, on main loops and branches");
+        chk(turns >= 20, "the grid board turns at right angles on the grid (corner rows change axis)");
+    }
+
     /* ---- 13d. the sequel's economy (A1): each stage's stock sits in the original's 88..150 range and a whole-lap
      * line costs more than the stock on stages 1-6, so a stage takes more than one pass; every trick refunds its
      * own number of dominoes; two hint tiles sit on the main loop; the bot's clears in section 13 use the real stock ---- */

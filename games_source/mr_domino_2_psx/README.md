@@ -7,12 +7,12 @@ here and must be copied back there.
 
 ## Current disc: 39th build (1 January 2027)
 
-`mr_domino_2.bin` 400,025,808 B (381 MB, 170,079 sectors, md5 `5681090ba1b81900773da5b93b320da2`) + `mr_domino_2.cue`
+`mr_domino_2.bin` 400,025,808 B (381 MB, 170,079 sectors, md5 `b6afb5b6e175219d09bee98009a2b69f`) + `mr_domino_2.cue`
 347 B (8 tracks: 1 data + 7 audio, md5 `9c9bce5cb304dc0e4917b294d7c10542`), built from this folder. The songs are
 CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, and
 the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the
-GoFile download is `mr_domino_2.zip` (324,339,425 B, md5 `99e59928629f89fb9c5b47f4947a2cd3`) at
-https://gofile.io/d/mNVirMLl (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+GoFile download is `mr_domino_2.zip` (322,851,574 B, md5 `34b484bf7a18a6d2dc0fc45c5004c5a7`) at
+https://gofile.io/d/Sj9VO4uy (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
 `pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build rebuilds the course as the original's
 board of 100 x 100 square cells: the lane is a visible checkerboard of square tiles, every domino stands in one
@@ -133,7 +133,8 @@ what is built and what is still open).
   green = armed, dim grey = fired), a dark inner ring (39), the stage's own pad material (37) and the gadget's own
   70 x 70 picture on top (35 half; the `icon` field in the stage JSON, `prop_face()` as fallback). A small
   state-coloured gem (radius 14) bobs 140 units over an open pad. The pad's stage-art rug (`build_rugs` in
-  `tools/gen_stage_art.py`) is snapped to the same cell and shrunk to it.
+  `tools/gen_stage_art.py`) is 128 units across on a 144-unit dark border (one cell plus a border), in the stage
+  art floor mesh at `ZB_FLOOR` behind the board cells; the pad seen in play is the one-cell pad above.
 - The board (`src/main.c`, `draw_board_cell` / `draw_board`): the walkable course is a checkerboard of square
   cells on the 100-unit world grid, the same as the original's floor cells (`CELL = 100` in
   `tools/overlay_dis.py`; `shots/orig_events/orig_play_band_8300.png`, `stage1_lap_2.png`). A dark rim cell
@@ -705,19 +706,27 @@ tiles and switches are fields of board cells; `docs/MR_DOMINO_ORIGINAL_BOARD_AND
 - **One-cell tiles and pads:** floor tiles are one 100 x 100 cell (rim 49, colour 46, ring 43, original 80 x 80
   sprite 40 half), trick pads one cell (rim 49, state band 46, ring 39, material 37, gadget picture 35 half)
   with a small state-coloured gem (radius 14) at height 140; the floating gem over floor tiles is removed; pad
-  rugs in `tools/gen_stage_art.py` are snapped and shrunk to the pad cell.
+  rugs in `tools/gen_stage_art.py` are 128-unit boards on a 144-unit border in the stage art floor mesh behind the
+  board cells (not one cell; the visible pad is the one-cell pad drawn in `draw_world`).
 - **Bug found and fixed in the emulator pass:** the seam cell and the tile were at the same ordering-table bias,
   so the seam drew in front of its tile and hid the whole far lane under a dark strip; the seam now draws at
   bias 4 behind the tile (-4). A second pass moved the gold arrowhead from 2 to 4 cells ahead and made it
   bigger and brighter, because at 2 cells it sat behind Mr. Domino's head, and removed the floating gems that
   covered the rows ahead.
-- **Tests:** host harness 709 pass, 0 fail; `node ds/tests/test_domino2.js` 715 pass, 0 fail (expectations
+- **Review fixes (same day, in the final disc):** the notes file was corrected (sections 1 and 3 now separate
+  what the captures show from what is inferred; the gold marker's function and the lane width are marked
+  inferred); the domino foot shadow went from a 78 x 78 dark square (24,22,36) to a 50 x 50 soft brown patch
+  (58,44,26) so the cell tile shows around a standing domino; the last board row of a branch and the arrowhead
+  at a branch end now step onto the join cell instead of wrapping to the fork; stale comments fixed; new host
+  checks (section 13e) prove every board row and arrowhead step is one 100-unit cell along one world axis on
+  all stages, parts and branches (>1500 rows, >20 corners).
+- **Tests:** host harness 712 pass, 0 fail; `node ds/tests/test_domino2.js` 718 pass, 0 fail (expectations
   updated for the new grid geometry: scenery counts, snapped pad/tile positions, loop lengths, branch counts);
   `node ds/tests/test_domino2_editor.js` 114 pass, 0 fail.
-- **Disc:** `mr_domino_2.bin` 400,025,808 B (170,079 sectors), md5 `5681090ba1b81900773da5b93b320da2`;
+- **Disc:** `mr_domino_2.bin` 400,025,808 B (170,079 sectors), md5 `b6afb5b6e175219d09bee98009a2b69f`;
   `mr_domino_2.cue` 347 B, md5 `9c9bce5cb304dc0e4917b294d7c10542`; `mrdom2.exe` 974,848 B, md5
-  `eaa998f3fd9af9cf799ba4a3dbdb3083`. Zip `downloads/private_real_build/mr_domino_2.zip` 324,339,425 B, md5
-  `99e59928629f89fb9c5b47f4947a2cd3`, on GoFile https://gofile.io/d/mNVirMLl (upload response md5 and size
+  `fb29fc6301769ce37bd1300927c491cd`. Zip `downloads/private_real_build/mr_domino_2.zip` 322,851,574 B, md5
+  `34b484bf7a18a6d2dc0fc45c5004c5a7`, on GoFile https://gofile.io/d/Sj9VO4uy (upload response md5 and size
   match).
 - **Seen in pcsx_rearmed (HLE BIOS), final disc:** splash, memory-card notice, title; Quick Mart run and attract
   demo with the square-cell checkerboard, one domino per cell, the gold arrowhead ahead (up the lane, then right

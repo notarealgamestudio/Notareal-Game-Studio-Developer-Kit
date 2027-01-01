@@ -4,10 +4,11 @@
 > original's square-cell board: 100 x 100 unit checkerboard lane cells on the 100-unit world grid, one domino
 > per cell, one-cell floor tiles and trick switches, rectilinear loops and branches, and a gold direction
 > arrowhead on the lane ahead of Mr. Domino. `mr_domino_2.bin` 400,025,808 B (170,079 sectors), md5
-> `5681090ba1b81900773da5b93b320da2`; `mr_domino_2.cue` 347 B, md5 `9c9bce5cb304dc0e4917b294d7c10542`;
-> `mrdom2.exe` 974,848 B, md5 `eaa998f3fd9af9cf799ba4a3dbdb3083`. It is too large for GitHub and is delivered
-> as `mr_domino_2.zip` (324,339,425 B, md5 `99e59928629f89fb9c5b47f4947a2cd3`) on GoFile
-> (https://gofile.io/d/mNVirMLl); see `downloads/README.md`, `games_source/mr_domino_2_psx/README.md`
+> `b6afb5b6e175219d09bee98009a2b69f`; `mr_domino_2.cue` 347 B, md5 `9c9bce5cb304dc0e4917b294d7c10542`;
+> `mrdom2.exe` 974,848 B, md5 `fb29fc6301769ce37bd1300927c491cd` (review fixes: small soft domino foot shadow,
+> branch join rows and arrowhead, corrected notes). It is too large for GitHub and is delivered
+> as `mr_domino_2.zip` (322,851,574 B, md5 `34b484bf7a18a6d2dc0fc45c5004c5a7`) on GoFile
+> (https://gofile.io/d/Sj9VO4uy); see `downloads/README.md`, `games_source/mr_domino_2_psx/README.md`
 > ("Thirty-ninth build") and `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md` for the evidence from the original
 > game. The previous 38th build (31 December 2026, 400,011,696 B, md5 `9d532da008cab6dc240d1e2f5983ce28`,
 > GoFile https://gofile.io/d/t9J9hvaF) fixed the owner's four faults (notice/title Mr. Domino, title screen,

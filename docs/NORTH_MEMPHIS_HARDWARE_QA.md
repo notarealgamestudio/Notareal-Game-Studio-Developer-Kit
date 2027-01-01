@@ -8,7 +8,7 @@ Anbernic RG DS Plus. Emulator checks do not replace a real device check.
 - Release ROM: `ds/artifacts/memphis_sigil/north_memphis.nds`
 - Matching download copy: `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds`
 - Record the final size and md5 from the build report or `md5sum` before copying.
-- Release build: 1,306,224 bytes, md5 `24adf11fb94834480d7e447d9d2a6735`. Two other copies have the same md5:
+- Release build: 1,317,488 bytes, md5 `c3c120d03ecdfcc13a0b9daee2af6347`. Two other copies have the same md5:
   `ds/engine/northmemphis/nr_northmemphis.nds` and the download copy above.
 
 ## Open it on the RG DS Plus
@@ -40,6 +40,7 @@ Fill in Pass, Fail or Notes for the real device. Mark anything you could not hea
 | Area | What to check | Result | Notes |
 |---|---|---|---|
 | Boot mark | No keys: NOTAREAL studio mark shows for about one to two seconds, then the title or game appears. A, START or touch skips it. | | |
+| Opening film | After the mark the five-beat film plays: armed robbery, drive-by, dancer and money toss, pimp suit with the crew on the street, pistol to camera with a flash that fades to the title. START skips it to the title. Check the motion reads clearly and the film is not slow on the device. | | |
 | Title and start | Title shows cleanly; START enters SMOKEY CITY without a crash or frozen screen. | | |
 | World loop | Walk 20 steps, turn the camera, open the map, wait 30 seconds. No freeze or garbled screen. | | |
 | Streets and venues | Clear signs and centred doors at CRYSTAL PALACE, THE PALOMINO, DICE HOUSE, POKER ROOM, JUKE JOINT, TAPE LAB, CORNER STORE. | | |
@@ -64,6 +65,7 @@ Fill in Pass, Fail or Notes for the real device. Mark anything you could not hea
 
 - Headless DeSmuME checks: `bash ds/tests/run_north_release_checks.sh` runs the release probe, node tests and screenshot capture.
 - Release probe (`--strict`): 11 PASS, 0 FAIL. It checks the NOTAREAL boot mark, title, SMOKEY CITY start, 600-frame world loop, pause-menu save/load of cash and of ending/show-night/guided-job progress, plus district, master-tape, ending, studio-timing and feature content.
+- Opening film probe (`ds/tests/north_intro_probe.py`): 18 PASS, 0 FAIL plus the START-skip child 1 PASS, 0 FAIL. It captures and checks the five beats, the pistol shot, the white flash, the fade, the title and the skip path; screenshots are `ds/artifacts/memphis_sigil/screens/intro_*.png`.
 - Other headless runs on the release ROM: `north_nightlife_probe.py` PASS 20/0; `north_replan_probe.py` RESULT: MS-29 OK 71/0. Editor and kit tests pass (36/0 and 50/0).
 - Emulator checks can show boot, title, world loop, save/reload, symbols, district names, 8-master content, endings and studio timing code. They cannot prove real speaker sound, real button feel, touch-panel accuracy, SD-card saving or RG DS Plus frame rate.
 - Audio by ear and the RG DS Plus device run are **not verified** until the owner fills the table above.

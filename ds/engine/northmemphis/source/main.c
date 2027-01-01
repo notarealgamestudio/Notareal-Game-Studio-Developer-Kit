@@ -72,7 +72,7 @@ int main(void)
         ui_flip(sub);
     }
 
-    /* Title screen, then the opening cutscene of the four districts. The block only loads after them. */
+    /* The opening film (five crime beats, then the pistol flash), then the title screen. The block only loads after them. */
     north_front_run(sub);
 
     for (;;) { caw_load_slot(caw_active_slot()); world_run(sub, C_JOE); }

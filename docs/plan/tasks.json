@@ -5492,10 +5492,10 @@
       "depends": [
         "MS-33"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2027-01-01",
-      "notes": "Claimed by freebuff 2027-01-01: owner storyboard for the intro film (robbery, drive-by, lap dance money toss, pimp suit with crew, pistol to camera and muzzle flash fade to title)."
+      "notes": "Done by freebuff. north_film_play() in world.c runs after the NOTAREAL mark and before the title loop (north_intro_play is a wrapper): five 3D beats with bottom cassette-label cards - corner-store robbery with pistol, register drawer and flying bills; drive-by in the Regal on Smokey City with arm, pistol and blast; Palomino dancer in bikini (build_club_look 0) with the seated player throwing 30 bills; black pimp suit with six women walking the block; pistol brought up to the lens, shot at frame 134, blast 134-137, both screens white 138-145, fade to black 146-165, then the title screen. 1,296 frames total (~21.6 s). Film music bgm_start(3) so the title track is never current; START/A/B/touch skips to title. Static card cached in film_card_cache; direct Bitmap16 fade writes use BIT(15). New ds/tests/north_intro_probe.py (ELF-parsed north_film_scene/north_film_frame hooks): 18 passed 0 failed plus skip child 1/0; beat screenshots viewed. Final ROM 1,317,488 B md5 c3c120d03ecdfcc13a0b9daee2af6347 at all three paths. Existing checks: release strict, nightlife and replan probes pass. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, hardware frame rate."
     }
   ]
 }

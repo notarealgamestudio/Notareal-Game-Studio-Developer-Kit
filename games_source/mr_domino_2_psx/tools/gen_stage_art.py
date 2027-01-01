@@ -701,12 +701,18 @@ def build_rugs(atlas, loops, doc, tile, accent, runner=True):
             break
         pts = loops[pi]["pts"]; n = len(pts)
         for t in part.get("tricks", []):
-            s = t.get("s", 0); i = int(round(s / STEP)) % n
+            # the same 100-unit cell snap the engine applies to a switch pad (snap_part in src/main.c): the
+            # mat under the pad is one cell plus a 14-unit border, so it never covers another floor cell
+            s = ((int(t.get("s", 0)) + 50) // 100) * 100
+            lat = int(t.get("lat", 0))
+            lat = ((lat + 50) // 100) * 100 if lat >= 0 else -((-lat + 50) // 100) * 100
+            if lat > 380: lat = 380
+            if lat < -380: lat = -380
+            i = int(round(s / STEP)) % n
             a = pts[i]; b = pts[(i + 1) % n]; dx = b[0] - a[0]; dz = b[1] - a[1]; L = math.hypot(dx, dz) or 1.0
-            lat = t.get("lat", 0)
             cx = a[0] + dz / L * lat; cz = a[1] - dx / L * lat
-            quad(cx, cz, 150, rs, 7)
-            quad(cx, cz, 165, dark, 6)
+            quad(cx, cz, 64, rs, 7)
+            quad(cx, cz, 72, dark, 6)
     if runner:
         def run_paint(c_field, c_edge, c_acc):
             def paint(im):

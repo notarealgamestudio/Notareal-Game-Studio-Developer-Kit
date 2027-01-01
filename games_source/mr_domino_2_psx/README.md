@@ -5,20 +5,22 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 38th build (31 December 2026)
+## Current disc: 39th build (1 January 2027)
 
-`mr_domino_2.bin` 400,011,696 B (381 MB, 170,073 sectors, md5 `9d532da008cab6dc240d1e2f5983ce28`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `31107d53e526366496925356f6f929be`), built from this folder. The songs are
+`mr_domino_2.bin` 400,025,808 B (381 MB, 170,079 sectors, md5 `5681090ba1b81900773da5b93b320da2`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `9c9bce5cb304dc0e4917b294d7c10542`), built from this folder. The songs are
 CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, and
 the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the
-GoFile download is `mr_domino_2.zip` (322,546,302 B, md5 `207884530b2a882db300e6226ca826c6`) at
-https://gofile.io/d/t9J9hvaF (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+GoFile download is `mr_domino_2.zip` (324,339,425 B, md5 `99e59928629f89fb9c5b47f4947a2cd3`) at
+https://gofile.io/d/mNVirMLl (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
-`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build fixes the owner's four faults: the
-Mr. Domino on the boot notice and the title, the title screen, the course direction (no zigzag levels) and the
-half-shown trigger and trick tiles. Details and checks: "Thirty-eighth build" below.
+`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build rebuilds the course as the original's
+board of 100 x 100 square cells: the lane is a visible checkerboard of square tiles, every domino stands in one
+square cell, every floor tile and trick switch covers one square cell, the course turns at right angles on the
+grid, and a gold arrowhead on the lane ahead of Mr. Domino points the way. Details and checks: "Thirty-ninth
+build" below; the evidence from the original game is in `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 38th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 39th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -126,18 +128,29 @@ what is built and what is still open).
   next to the intruder, so the line he was laying breaks and the intruder never blocks the course. The intruder is one
   of the other unlocked heroes drawn with his or her own mesh and run clip (no number pips): with only Mr. and Miss
   Domino open, they are each other's intruder; with more heroes open the pick rotates with the stage (`intruder_who()`).
-- Trick trigger tiles (`src/main.c`, `draw_world`): a low light pad with the picture of the gadget it triggers on
-  top (as in the original, where a trigger tile shows what it affects): one whole floor cell (100x100, snapped to
-  the 100-unit cell grid by `snap_part`), a dark rim, a state-coloured edge, a light pad top (236,234,228) and the
-  gadget's own 32x32 picture (icon slot = a front view of the gadget model, rendered from its own artwork by
-  `gen_stage_art.py` `icon_paint()` into the stage's texture atlas; the trick JSON `icon` field carries
-  `[tsb, clut, u0, v0, u1, v1]`, `gad_t` holds it, `prop_face()` is the fallback for stages without one). The pad
-  edge shows the state: red = required, cyan = optional, green = armed, dim grey = fired. The pads carry no floating
-  diamond marker. The walkable course itself is drawn as one golden track band down the lane (the original's
-  lit track strip: seen in the original in play, `shots/orig_events/orig_play_band_8300.png`), with dark kerbs
-  on both sides and a dark chevron every 400 units pointing the way round; it is drawn on the main loop and on
-  every branch, so the route reads as one clear track and the store floor beside it is off the course. Rule-zone
-  tints, pads, floor tiles and dominoes draw on top of it.
+- Trick trigger tiles (`src/main.c`, `draw_world`): one whole square cell (100 x 100, snapped to the 100-unit cell
+  grid by `snap_part`), yaw 0: a dark rim (49 half), the state-colour band (46: red = required, cyan = optional,
+  green = armed, dim grey = fired), a dark inner ring (39), the stage's own pad material (37) and the gadget's own
+  70 x 70 picture on top (35 half; the `icon` field in the stage JSON, `prop_face()` as fallback). A small
+  state-coloured gem (radius 14) bobs 140 units over an open pad. The pad's stage-art rug (`build_rugs` in
+  `tools/gen_stage_art.py`) is snapped to the same cell and shrunk to it.
+- The board (`src/main.c`, `draw_board_cell` / `draw_board`): the walkable course is a checkerboard of square
+  cells on the 100-unit world grid, the same as the original's floor cells (`CELL = 100` in
+  `tools/overlay_dis.py`; `shots/orig_events/orig_play_band_8300.png`, `stage1_lap_2.png`). A dark rim cell
+  (100 x 100, bias 4) carries an 88 x 88 tile in one of two checker tones by the parity of the world grid cell
+  (bias -4, so the tile draws in front of its rim and of the floor slab at 60). Rows run every 100 units along
+  the main loop and every branch; the lane columns are placed along the perpendicular of the way in and the way
+  out, so a 90-degree corner is a cross of cells. No track band, no kerbs and no repeating chevrons are drawn
+  any more. The stage rule's floor zone (freezer, lift, spill, conveyor) is a two-tone checker of 100-unit cells
+  on the same grid (bias -6).
+- Gold direction arrowhead (`draw_dir_arrow`): a flat notched arrowhead of two triangles in world coordinates on
+  the snapped lane cell four cells ahead of the player, bright gold (255,230,70) with a dark brown underlay
+  (64,38,8, one bias behind); it points from that cell to the next cell on the route, so it turns with the
+  course at a corner. The original shows this arrowhead flat on the tile ahead of Mr. Domino
+  (`orig_play_band_8300.png`, `stage1_lap_2.png`); its exact cell rule is not decoded (see
+  `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`).
+- Dominoes stand one per square cell: `place_cell` snaps every domino's x and z to the centre of the 100-unit
+  world cell and the dominoes stay in the walker's own lane column.
 - Trick switches per new stage: 7/5 (Stage 1), 8/6 (Stage 2), 9/7 (Stage 3), 9/7 (Stage 4), 9/7 (Stage 5),
   10/8 (Stage 6), and three factory parts of 5/5, 5/5 and 4/4 (all switches / required). A domino laid on a switch arms it; the
   falling line fires it (lamp lights - gold for required, pale blue for optional; the trick pays its own value from
@@ -201,9 +214,10 @@ what is built and what is still open).
   rooms (x0.76), a lighter cream aisle checker under the lane (x0.92/x0.86), plain tile edges, soft prop shadows and
   cream ribbons, so it reads as a lit shop floor instead of the old dark teal noise.
   Every switch pad and every floor tile is snapped to the same 100-unit cell grid the dominoes stand on
-  (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100,
-  sprites 50-unit half size), so each one covers exactly one floor cell in a lane column; side tiles sit at
-  lat +-200.
+  (`snap_part`: `cell_s` along the course, `cell_lat` to the lane columns) and drawn one cell wide (100x100:
+  dark rim 49 half, pulsing colour 46, dark ring 43, original sprite 40 half = 80 x 80), so each one covers
+  exactly one floor cell in a lane column; side tiles sit at lat +-200. The old floating gem over each floor
+  tile is removed: the one-cell tile reads on the checker and no longer hides rows ahead.
 - START pauses: `PAUSE!` with `RESTART Xn` / `RETIRE` / `EXIT` (UP/DOWN picks). START or CIRCLE resumes the run;
   OK (X / SQUARE / TRIANGLE / START) on EXIT resumes at once; OK on RESTART or RETIRE asks `ARE YOU SURE?  YES  NO`
   with NO picked first (LEFT/RIGHT picks, OK answers, CIRCLE cancels back to the rows). YES on RESTART spends one
@@ -663,6 +677,54 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Thirty-ninth build (1 January 2027, the original's square-cell board): the owner: the notes were not
+trustworthy, the old builds added weird curves, the single tiles could not be seen or counted, and the original
+shows the direction on the square tiles under Mr. Domino with the dominoes on those tiles. The stored captures
+of the original 1998 game and the earlier overlay decode were read again (`CELL = 100`, board cells 100 x 100,
+tiles and switches are fields of board cells; `docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md`).
+- **Routes (`tools/gen_routes.py`):** every part is a rectilinear loop on the 100-unit grid, corners at 90
+  degrees, no fillets, flat floor: stage 1 [-2400,-1900,2400,1900] start -1000; stage 2 [-2500,-1800,2500,1800]
+  start -1100; stage 3 Diner L [[-1000,2200],[2700,2200],[2700,300],[500,300],[500,-2600],[-2700,-2600],[-2700,2200]];
+  stage 4 [-2500,-2200,2500,2200]; stage 5 [-4300,-1000,4300,1000] start -2200; stage 6 [-3400,-2300,3400,2300]
+  start -1600; stage 7 parts [-1100,-800,1100,800] / [-1200,-900,1200,900] / [-1100,-800,1100,800]; stage 8
+  [-1200,-900,1200,900] lane 240. Lengths 17216 / 17216 / 20416 / 18816 / 21216 / 22816 / 7616 / 8416 / 7616 / 8416.
+  Branches rectilinear on the grid: STOCKROOM DETOUR 4800, SHELF CLIMB 4000, SAND RAMP 4992, FOOTBRIDGE 4800.
+  `gen_routes.py --check` checks corners, grid steps and branch grid; `gen_stage_art.py` regenerated the stage
+  art and JSON (scenery counts 92/86/79/89/80/114/83/54, no prop within lane+30); `gen_camera.py`,
+  `make_track.py`, `stage_data.py` and `make_editor_data.py` regenerated `src/tracks.h`, `src/stages.h` and
+  `editor/stages-data.js`; all `--check` tools pass.
+- **Board and dominoes (`src/main.c`):** `draw_board` / `draw_board_cell` draw the 100-unit checkerboard of
+  square cells on the main loop and every branch (world grid parity two tones, dark seam cell behind the tile;
+  corner = cross of cells); `place_cell` snaps each domino to its cell centre; the rule zone is a cell checker.
+  The smooth gold track band, kerbs, chevrons, the cyan heading kite and the gold gem over the first domino are
+  removed.
+- **Direction:** `draw_dir_arrow` draws a flat notched gold arrowhead with a dark underlay on the lane cell four
+  cells ahead of the player, in world coordinates, pointing from that cell to the next grid cell; it follows the
+  turns.
+- **One-cell tiles and pads:** floor tiles are one 100 x 100 cell (rim 49, colour 46, ring 43, original 80 x 80
+  sprite 40 half), trick pads one cell (rim 49, state band 46, ring 39, material 37, gadget picture 35 half)
+  with a small state-coloured gem (radius 14) at height 140; the floating gem over floor tiles is removed; pad
+  rugs in `tools/gen_stage_art.py` are snapped and shrunk to the pad cell.
+- **Bug found and fixed in the emulator pass:** the seam cell and the tile were at the same ordering-table bias,
+  so the seam drew in front of its tile and hid the whole far lane under a dark strip; the seam now draws at
+  bias 4 behind the tile (-4). A second pass moved the gold arrowhead from 2 to 4 cells ahead and made it
+  bigger and brighter, because at 2 cells it sat behind Mr. Domino's head, and removed the floating gems that
+  covered the rows ahead.
+- **Tests:** host harness 709 pass, 0 fail; `node ds/tests/test_domino2.js` 715 pass, 0 fail (expectations
+  updated for the new grid geometry: scenery counts, snapped pad/tile positions, loop lengths, branch counts);
+  `node ds/tests/test_domino2_editor.js` 114 pass, 0 fail.
+- **Disc:** `mr_domino_2.bin` 400,025,808 B (170,079 sectors), md5 `5681090ba1b81900773da5b93b320da2`;
+  `mr_domino_2.cue` 347 B, md5 `9c9bce5cb304dc0e4917b294d7c10542`; `mrdom2.exe` 974,848 B, md5
+  `eaa998f3fd9af9cf799ba4a3dbdb3083`. Zip `downloads/private_real_build/mr_domino_2.zip` 324,339,425 B, md5
+  `99e59928629f89fb9c5b47f4947a2cd3`, on GoFile https://gofile.io/d/mNVirMLl (upload response md5 and size
+  match).
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** splash, memory-card notice, title; Quick Mart run and attract
+  demo with the square-cell checkerboard, one domino per cell, the gold arrowhead ahead (up the lane, then right
+  at the first corner), one-cell recover/accel tiles and one-cell trick pads (red required, green armed, gadget
+  picture, small gem), the blue rule-zone cell checker, the trick cutscene camera on the board and the flow on
+  to the next stage. **Not verified:** the RG DS Plus, sound by ear, stages 2-8 and branch forks/joins in the
+  emulator, the original disc re-run (the disc image is not on this machine now).
 
 Thirty-eighth build (31 December 2026, the owner's four faults fixed): the owner said the same four faults were
 never fixed: (1) the domino at the start (the boot memory-card notice) and on the title screen looked like a

@@ -1483,10 +1483,10 @@ int main(int argc, char **argv) {
 
     /* ---- 23b. static scenery: the seven new stages carry their scaled prop sets ---- */
     {
-        static const int NSC[8] = {96, 86, 85, 88, 84, 113, 72, 53};   /* tools/gen_stage_art.py pass on the clean rings (B4: denser, closer scenery) */
+        static const int NSC[8] = {92, 86, 79, 89, 80, 114, 83, 54};   /* tools/gen_stage_art.py pass on the clean rings (B4: denser, closer scenery) */
         int ok = 1;
         for (int n = 0; n < NSTAGE; n++) if (STAGES[n].nscen != NSC[n]) ok = 0;
-        chk(ok, "each new stage carries its own denser scenery prop set (96, 86, 85, 88, 84, 113, 72 and the play-room BATTLEFIELD's 53)");
+        chk(ok, "each new stage carries its own denser scenery prop set (92, 86, 79, 89, 80, 114, 83 and the play-room BATTLEFIELD's 54)");
         chk(STAGES[0].scen[0].model >= 2 && STAGES[0].scen[0].variant == 0 && STAGES[0].scen[0].y == 0,
             "the Quick Mart places its own scenery models (not the domino or pad) on the flat floor");
         chk(STAGES[5].scen[0].model >= 2 && STAGES[5].scen[0].y == 0 && STAGES[6].nscen > 0 && STAGES[6].scen[0].model >=2 && STAGES[6].scen[0].y == 0,
@@ -1501,7 +1501,7 @@ int main(int argc, char **argv) {
         }
         load_stage(0); reset_level();
         begin(0, 0); step(0, 40);
-        chk(state == ST_RUN && STAGES[0].nscen == 96, "the Quick Mart run draws its scenery without a fault");
+        chk(state == ST_RUN && STAGES[0].nscen == 92, "the Quick Mart run draws its scenery without a fault");
     }
 
     /* ---- 24. obstacle intruders: the patrol walks its stretch of lane and a hit makes Dom reel, not die ---- */

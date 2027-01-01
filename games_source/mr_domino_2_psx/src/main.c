@@ -944,6 +944,11 @@ static int cell_lat(int lat) {
     if (lat > LAT_MAX) lat = LAT_MAX; if (lat < -LAT_MAX) lat = -LAT_MAX;
     return (lat >= 0 ? ((lat + CELL / 2) / CELL) : -((-lat + CELL / 2) / CELL)) * CELL;
 }
+/* the world 100-unit cell grid: the board the original's square floor cells sit on (all course points are
+ * multiples of 100, so a snapped point is the centre of the world-grid cell the board square covers) */
+static int snap_cell(int v) {
+    return v >= 0 ? ((v + 50) / 100) * 100 : -(((-v) + 50) / 100) * 100;
+}
 static void snap_part(void) {
     for (int g = 0; g < cp->ngad && g < MAXGAD; g++) { gad[g].s = cell_s(gad[g].s); gad[g].lat = cell_lat(gad[g].lat); }
     for (int i = 0; i < cp->ntile; i++) {
@@ -1028,6 +1033,7 @@ static void place_cell(int ps, int rl) {
     /* one domino at a 100-unit cell centre, in the walker's own lane column, right behind him.  A domino near a switch
      * pad arms that pad; the pad fires when the falling row reaches it. */
     track_pos(ps, rl, &x, &z, &a);
+    x = snap_cell(x); z = snap_cell(z);   /* every domino stands in the centre of its 100-unit square cell */
     d->us = PS; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
     /* no arming at lay time: a pad is "set" only while a standing domino is in its cell (see update_pads) */
     ndom++; supply--; se_play(SE_LAY);
@@ -2001,14 +2007,12 @@ static void draw_character(int clip, int frame, int yaw_add) {
     tsb_ov = -1; clut_ov = -1; rgb_ov = -1;
 }
 /* floor layer stacking: ordering-table index = (screen z >> 2) + zbias, and the table draws the HIGH buckets first,
- * so a LOWER zbias draws in front.  The floor slab draws at ZB_FLOOR (60); the pads and markers at -8 .. -12; the
- * course band sits between the floor and the pads at ZB_BAND (-4), its kerbs at ZB_KERB (0) behind the band and its
- * chevrons at ZB_CHEV (-5) on the band; the rule zone and the domino shadows use -6. */
+ * so a LOWER zbias draws in front.  The floor slab draws at ZB_FLOOR (60); the board's dark seam cells at 4 and its
+ * square tiles at ZB_BAND (-4); the rule zone and the domino shadows at -6; the gold arrowhead's dark underlay at
+ * ZB_ARROW (-7) and its bright gold one step in front at ZB_ARROW - 1 (-8); pads and floor tiles at -8 .. -12. */
 #define ZB_FLOOR 60
 #define ZB_BAND -4
-#define ZB_CHEV -5
-#define ZB_ARROW (-7)        /* lane arrows: in front of the band, rule zone and shadows, behind pads and tiles */
-#define ZB_KERB 0
+#define ZB_ARROW (-7)        /* lane arrowheads: in front of the board, rule zone and shadows */
 /* a flat coloured rectangle on the floor: local offsets (dx, dz) from the centre and half extents (hx, hz), in the
  * frame of the track at (x, z). */
 static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx, int hz, int r, int g, int b, int zbias) {
@@ -2482,74 +2486,121 @@ static void draw_cut_fx(void) {
 static const int PADMAT[NSTAGE][3] = {
     {206, 190, 150}, {246, 206, 86}, {196, 84, 72}, {92, 64, 170}, {226, 186, 128}, {86, 146, 100}, {120, 110, 96}, {92, 150, 96}
 };
-/* a big bright arrow painted flat on the lane, pointing forward along the route (the way the dominoes fall):
- * a long shaft and two slanted head bars, white with a dark brown underlay so it stands out on the gold band
- * from far away.  The whole arrow is built in one local frame at one track point, so it stays a single solid
- * shape through a bend (local +z is forward).  Every arrow's bright parts are added before its dark underlay
- * parts, so inside the same ordering bucket the bright arrow draws on top.  Arrows repeat every 300 units. */
-static void draw_road_arrow(int r, int s, int y, int hw) {
-    int w = hw > 190 ? 160 : hw - 30; if (w < 80) w = 80;
-    int half = w / 2;
-    int x, z, a; track_pos_r(r, wrap_r(r, s), 0, &x, &z, &a);
-    int yw = (1024 - a) & 4095;
-    for (int pass = 0; pass < 2; pass++) {             /* pass 0 = bright arrow (on top), pass 1 = dark underlay */
-        int cr = pass ? 86 : 252, cg = pass ? 56 : 246, cb = pass ? 28 : 220;
-        int gr = pass ? 6 : 0, yy = y + (pass ? 3 : 4), zb = ZB_ARROW;
-        draw_floor_quad(x, yy, z, yw, 0, -30, 14 + gr, 70 + gr, cr, cg, cb, zb);                      /* shaft, back from the head */
-        for (int k = 0; k < 2; k++) { int sg = k ? 1 : -1;
-            draw_floor_quad(x, yy, z, (yw + sg * 440) & 4095, sg * (half * 42 / 100), 60,
-                            half * 85 / 100 + gr, 15 + gr, cr, cg, cb, zb);                         /* the two head bars */
+/* ---- the grid board (the original's floor-cell board) -------------------------------------------------- */
+/* The original's course is a board of 100 x 100 unit square cells: the lane is a checkerboard strip of square
+ * tiles in two tones, every domino stands in one square, every floor tile and switch covers one square, and
+ * the course turns at right angles on the grid (shots/orig_events/orig_play_band_8300.png,
+ * orig_play_band_9500.png, orig_play_lay_8600.png, stage1_lap_2.png; tools/overlay_dis.py: CELL = 100, board
+ * cells are 100 x 100).  The old smooth gold ribbon with curves hid the cell grid, so the player could not
+ * count the spaces or see where the dominoes sit and fall.  draw_board_cell draws one square cell: a dark
+ * 100 x 100 seam cell with an 88 x 88 tile on it, world-axis aligned (yaw 0), in the checker tone of the world
+ * grid cell (gx + gz parity).  The tile at ZB_BAND (-4) draws in front of the floor slab (60), below the rule
+ * tint (-6), the gold arrowhead (-7, bright gold -8) and the pads and floor tiles (-8 .. -12). */
+static void draw_board_cell(int x, int y, int z) {
+    int gx = x / 100, gz = z / 100;
+    if (gx < 0) gx = -gx; if (gz < 0) gz = -gz;
+    int f = (gx + gz) & 1;
+    /* the dark seam cell sits BEHIND the tile (bias 4, further back than the tile's -4): at the same bias the
+     * two quads land in one ordering-table bucket and the later-added base draws in front of the tile, which
+     * hid the whole far lane under a dark strip */
+    draw_floor_quad(x, y + 2, z, 0, 0, 0, 50, 50, 48, 32, 16, 4);
+    draw_floor_quad(x, y + 3, z, 0, 0, 0, 44, 44, f ? 168 : 222, f ? 130 : 184, f ? 64 : 98, ZB_BAND);
+}
+/* the whole lane board: one row every 100 units (0, 100, 200 ... on the world grid) with the centre cell and
+ * the lane columns across it.  The columns run along the perpendicular of the way in and of the way out, so
+ * a right-angle corner is a cross of cells (the corner row covers both legs) and a straight run is a true
+ * checker strip.  Every cell is snapped to the world 100-unit grid. */
+static void draw_board(void) {
+    for (int r = 0; r <= cp->nbr; r++) {
+        int L = route_len(r);
+        if (L < 100) continue;
+        int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
+        int nc = hw / 100; if (nc < 1) nc = 1; if (nc > 3) nc = 3;
+        for (int s = 0; s < L - 50; s += 100) {
+            int x, z, a; track_pos_r(r, s, 0, &x, &z, &a);
+            x = snap_cell(x); z = snap_cell(z);
+            int y = ground_y_r(r, s, 0);
+            if (visible(x, z, 700)) draw_board_cell(x, y, z);
+            int dirs[2][2]; int nd = 0;
+            for (int pass = 0; pass < 2; pass++) {
+                int sx, sz, sa; track_pos_r(r, wrap_r(r, s + (pass ? 100 : -100)), 0, &sx, &sz, &sa);
+                sx = snap_cell(sx); sz = snap_cell(sz);
+                int dx = pass ? sx - x : x - sx, dz = pass ? sz - z : z - sz;
+                if (dx == 0 && dz == 0) continue;          /* both sides of the seam map to one cell: no step */
+                int px = 0, pz = 0;                        /* perpendicular of this step, as a world cell vector */
+                if (dx > 40) pz = -100; else if (dx < -40) pz = 100; else if (dz > 40) px = 100; else if (dz < -40) px = -100;
+                dirs[nd][0] = px; dirs[nd][1] = pz; nd++;
+            }
+            for (int d = 0; d < nd; d++) {
+                if (dirs[d][0] == 0 && dirs[d][1] == 0) continue;
+                if (d == 1 && dirs[1][0] == dirs[0][0] && dirs[1][1] == dirs[0][1]) continue;
+                for (int m = -nc; m <= nc; m++) {
+                    if (m == 0) continue;
+                    int lx = x + dirs[d][0] * m, lz = z + dirs[d][1] * m;
+                    if (visible(lx, lz, 700)) draw_board_cell(lx, y, lz);
+                }
+            }
         }
+    }
+}
+/* the original's gold direction arrowhead: a flat gold arrowhead with a dark underlay lying on the lane cell
+ * ahead of Mr. Domino, pointing the way he goes from that cell (the captures show the little gold arrowhead on
+ * the checkerboard ahead of him: orig_play_band_8300.png, stage1_lap_2.png frames 9224 and 9256).  Corners are
+ * in WORLD coordinates on the snapped cells, so the head points along a grid axis exactly. */
+static void draw_dir_arrow(int x, int y, int z, int dx, int dz) {
+    int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+    if (ux == 0 && uz == 0) return;
+    int px = -uz, pz = ux;                       /* sideways unit vector */
+    static const int S[2][4] = { { 46, -34, 40, -8 }, { 56, -42, 48, -12 } };  /* tip, back, side, notch */
+    static const int C[2][3] = { { 255, 230, 70 }, { 64, 38, 8 } };
+    for (int pass = 0; pass < 2; pass++) {       /* pass 0 = bright gold (added first, one bias in front) */
+        int tip = S[pass][0], back = S[pass][1], side = S[pass][2], notch = S[pass][3];
+        int yy = y + (pass ? 4 : 6), zb = pass ? ZB_ARROW : ZB_ARROW - 1;
+        int tX = x + ux * tip, tZ = z + uz * tip;
+        int lX = x + ux * back + px * side, lZ = z + uz * back + pz * side;
+        int rX = x + ux * back - px * side, rZ = z + uz * back - pz * side;
+        int nX = x + ux * notch, nZ = z + uz * notch;
+        draw_floor_quadw(yy, tX, tZ, lX, lZ, nX, nZ, tX, tZ, C[pass][0], C[pass][1], C[pass][2], zb);
+        draw_floor_quadw(yy, tX, tZ, nX, nZ, rX, rZ, tX, tZ, C[pass][0], C[pass][1], C[pass][2], zb);
     }
 }
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
-    /* the course track (the original's lit track strip): a bright golden band down the walking lane with dark kerbs,
-     * on the main loop and on every branch, so the route reads as one clear track and the store floor beside it is
-     * plainly off the course.  A small dark chevron every 400 units points the way round.  ZB_BAND (-4) puts the
-     * band on top of the floor slab (ZB_FLOOR; at bias 0 the slab's own tiles showed through as holes) and below
-     * the rule zone and the domino shadows (-6) and the pads and markers (-8 .. -12). */
-    for (int r = 0; r <= cp->nbr; r++) {
-        int L = route_len(r);
-        int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
-        if (L < 2) continue;
-        for (int s = 0; s < L; s += 100) {
-            int s1 = s + 100; if (s1 > L) s1 = L;
-            int x, z, a; track_pos_r(r, (s + s1) / 2, 0, &x, &z, &a);
-            if (!visible(x, z, 700)) continue;
-            int y = ground_y_r(r, (s + s1) / 2, 0), f = (s / 100) & 1;
-            /* one ribbon per route: the corners are the track's own lateral points at s and s1, so the next
-             * quad starts on the same two points and the band is continuous through every bend */
-            int ax, az, bx, bz, cx, cz, dx, dz;
-            track_pos_r(r, s, -hw, &ax, &az, &a);  track_pos_r(r, s, hw, &bx, &bz, &a);
-            track_pos_r(r, s1, hw, &cx, &cz, &a);  track_pos_r(r, s1, -hw, &dx, &dz, &a);
-            draw_floor_quadw(y + 2, ax, az, bx, bz, cx, cz, dx, dz, f ? 214 : 238, f ? 174 : 198, f ? 72 : 96, ZB_BAND);
-            for (int side = -1; side <= 1; side += 2) {          /* dark kerb strip along each edge of the band */
-                int kx, kz, lx, lz, mx, mz, nx, nz;
-                track_pos_r(r, s, side * hw, &kx, &kz, &a);          track_pos_r(r, s, side * (hw + 18), &lx, &lz, &a);
-                track_pos_r(r, s1, side * (hw + 18), &mx, &mz, &a);  track_pos_r(r, s1, side * hw, &nx, &nz, &a);
-                draw_floor_quadw(y + 2, kx, kz, lx, lz, mx, mz, nx, nz, 72, 50, 32, ZB_KERB);   /* above the floor slab, behind the gold */
-            }
-            if (s % 300 == 0) draw_road_arrow(r, s + 150, y, hw);   /* big forward arrow every 300 units */
-        }
+    /* the course board: a checkerboard of 100-unit square cells (the original's floor-cell board), on the main
+     * loop and on every branch (a branch shares the main lane's fork and join cells, so the grid is one board) */
+    draw_board();
+    /* the gold direction arrowhead on the lane cell ahead of the player */
+    if (state == ST_RUN) {
+        int ps = cur_s(PS), cs = cell_s(ps), sa = wrap_r(route, cs + 400), al = rail_lat(plat);
+        int ax, az, aa, bx, bz, ba;
+        track_pos_r(route, sa, al, &ax, &az, &aa); ax = snap_cell(ax); az = snap_cell(az);
+        track_pos_r(route, wrap_r(route, sa + 100), al, &bx, &bz, &ba); bx = snap_cell(bx); bz = snap_cell(bz);
+        draw_dir_arrow(ax, ground_y_r(route, sa, al), az, bx - ax, bz - az);
     }
-    /* the stage rule's floor zone (freezer, lift, spill, conveyor): a tinted, alternating 200-unit band on the lane */
+    /* the stage rule's floor zone (freezer, lift, spill, conveyor): the square cells of the zone in a tinted
+     * two-tone checker, so the zone still reads as one cell grid */
     {
         static const int RC[4][3] = {{58, 96, 150}, {150, 120, 54}, {110, 72, 150}, {140, 112, 40}};
         int ci = cp->rule == RULE_FREEZER ? 0 : cp->rule == RULE_LIFT ? 1 : cp->rule == RULE_SPILL ? 2 : cp->rule == RULE_CONVEYOR ? 3 : -1;
         if (ci >= 0 && cp->rlen >= 100) {
+            int L = cp->len;
             int hw = cp->lane > 60 && cp->lane < LAT_MAX ? cp->lane : LANE_DEF;
-            for (int q = 0; q < cp->rlen; q += 200) {
-                int s = wrap_r(0, cp->rs + q + 100), hs = cp->rlen - q < 200 ? (cp->rlen - q) / 2 : 100;
-                int x, z, a; track_pos_r(0, s, 0, &x, &z, &a);
-                if (!visible(x, z, 600)) continue;
-                int f = ((q / 200) & 1) ? 11 : 14;
-                /* lane-wide and 200 long (hs = 100): a band across the lane, not a 100 x 100 tile (draw_floor_tile) */
-                draw_floor_quad(x, ground_y_r(0, s, 0) + 4, z, (1024 - a) & 4095, 0, 0, hw, hs, (RC[ci][0] * f) >> 4, (RC[ci][1] * f) >> 4, (RC[ci][2] * f) >> 4, -6);
+            int nc = hw / 100; if (nc < 1) nc = 1; if (nc > 3) nc = 3;
+            for (int s = 0; s < L - 50; s += 100) {
+                int ds = s - cp->rs; if (ds < 0) ds += L;
+                if (ds >= cp->rlen) continue;
+                int f = ((s / 100) & 1) ? 5 : 7;
+                for (int m = -nc; m <= nc; m++) {
+                    int lx, lz, la; track_pos_r(0, s, m * 100, &lx, &lz, &la);
+                    lx = snap_cell(lx); lz = snap_cell(lz);
+                    if (!visible(lx, lz, 650)) continue;
+                    draw_floor_quad(lx, ground_y_r(0, s, m * 100) + 4, lz, 0, 0, 0, 44, 44,
+                                    (RC[ci][0] * f) >> 3, (RC[ci][1] * f) >> 3, (RC[ci][2] * f) >> 3, -6);
+                }
             }
         }
     }
-    set_object(0, 0, 0, 0, 0);   /* the rule-zone tiles drawn above leave the GTE object on their own cell: put the world back before the floor */
+    set_object(0, 0, 0, 0, 0);   /* put the world back before the floor */
     /* the floor slab at ZB_FLOOR (60): well behind the band (-4), the rule zone and the shadows (-6) and the pads
      * and markers (-8 .. -12); props, dominoes and the character (0, 0, -30) stay in front of it.  The 14 it used
      * to use was close enough to the band that a big 200-unit floor cell won the depth race and covered the gold. */
@@ -2569,23 +2620,17 @@ static void draw_world(void) {
         set_object(d->x, d->y + STAGES[stage].dom_dy, d->z, (1024 - d->a) & 4095, tilt);   /* pips face the way he runs: the player sees their backs */
         clut_ov = DOMCLUT; draw_obj(&propO[STAGES[stage].pdom], 0, 0); clut_ov = -1;
     }
-    /* the first standing domino is the one to bump on the next lap: a bobbing gold gem over it shows where the
-     * line starts and when Dom is coming round to it */
-    if (state == ST_RUN && ndom > 0 && dom[0].state == 0 && visible(dom[0].x, dom[0].z, 600)) {
-        int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
-        int by = dom[0].y + 250 + bob * 9;
-        draw_diamond(dom[0].x, by, dom[0].z, 46, 255, 196, 40);
-        draw_diamond(dom[0].x, by, dom[0].z, 30, 255, 244, 130);
-        draw_diamond(dom[0].x, by, dom[0].z, 14, 255, 255, 235);
-    }
     /* domino-place pads (flashing marker + chevron tile prop) and the trick gadget beside each one */
     for (int g = 0; g < cp->ngad; g++) {
         int gr = gad[g].route;
-        int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a); if (!visible(x, z, 200)) continue;
+        int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a);
+        x = snap_cell(x); z = snap_cell(z); if (!visible(x, z, 200)) continue;
         int y = ground_y_r(gr, gad[g].s, gad[g].lat);
-        /* the original's trick tile: a low light pad with the picture of the gadget it triggers on top (the
-         * gadget prop's own largest textured face, so each pad shows what its trigger affects).  The rim and the
-         * bobbing diamond show the state: red = required, cyan = optional, green = armed, grey = fired. */
+        /* the original's trick tile: a switch covers ONE 100 x 100 square cell of the board, lined up with the
+         * lane squares.  The old 184 x 168 pad was nearly two cells wide: it covered the lane squares beside it
+         * and the player could not count the cells.  In the one cell: a dark rim, the state-coloured edge (red
+         * required, cyan optional, green armed, grey fired), a dark inner ring and the gadget's own 76 x 76
+         * picture across the middle. */
         {
             int ph = (frame_no >> 2) & 15, br = ph < 8 ? ph : 15 - ph;      /* 0..8..0, 4 frames a step */
             int cr, cg, cb;
@@ -2593,26 +2638,21 @@ static void draw_world(void) {
             else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; }
             else if (gad[g].required) { cr = 255; cg = 64; cb = 48; }
             else { cr = 70; cg = 210; cb = 255; }
-            int yw = (1024 - a) & 4095, lit = gad[g].fired ? 11 : 9 + br / 2;
-            /* a big pad across the lane (184 x 168 units, centred on the switch) so it reads from the chase
-             * camera: dark rim, thick state-coloured edge (red required, cyan optional, green armed, grey fired),
-             * dark inner ring, stage-material pad top and the gadget's own 120 x 112 picture on top.  The old
-             * pad was a 100-unit cell half hidden behind its own rim and layers; every layer now sits one step
-             * higher and one bias in front of the one below, so nothing can clip the picture. */
-            draw_floor_quad(x, y + 4, z, yw, 0, 0, 92, 84, 12, 10, 20, -8);
-            draw_floor_quad(x, y + 5, z, yw, 0, 0, 86, 78, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, -9);
-            draw_floor_quad(x, y + 6, z, yw, 0, 0, 78, 70, 18, 16, 28, -10);
+            int yw = 0, lit = gad[g].fired ? 11 : 9 + br / 2;
+            draw_floor_quad(x, y + 4, z, yw, 0, 0, 49, 49, 12, 10, 20, -8);
+            draw_floor_quad(x, y + 5, z, yw, 0, 0, 46, 46, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, -9);
+            draw_floor_quad(x, y + 6, z, yw, 0, 0, 39, 39, 18, 16, 28, -10);
             { int pm = stage < 0 ? 0 : (stage >= NSTAGE ? NSTAGE - 1 : stage);
-              draw_floor_quad(x, y + 7, z, yw, 0, 0, 72, 64, (PADMAT[pm][0] * lit) >> 4, (PADMAT[pm][1] * lit) >> 4, (PADMAT[pm][2] * lit) >> 4, -11); }
+              draw_floor_quad(x, y + 7, z, yw, 0, 0, 37, 37, (PADMAT[pm][0] * lit) >> 4, (PADMAT[pm][1] * lit) >> 4, (PADMAT[pm][2] * lit) >> 4, -11); }
             {
                 int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 112 : 128;
                 if (gad[g].itsb) {                       /* the gadget's own picture (generated with the stage art) */
-                    draw_floor_tex(x, y + 8, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 60, 56,
+                    draw_floor_tex(x, y + 8, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 35, 35,
                                    gad[g].itsb, gad[g].iclut, dim, -12);
                 } else if (prop_face(&propO[gad[g].prop], &u0, &v0, &u1, &v1, &ptsb, &pclut)) {
-                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 120, h = 112;
-                    if (du > 0 && dv > 0) { h = 120 * dv / du; if (h > 112) { h = 112; w = 112 * du / dv; } }
-                    if (w < 32) w = 32; if (h < 32) h = 32;
+                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 76, h = 76;
+                    if (du > 0 && dv > 0) { h = 76 * dv / du; if (h > 76) { h = 76; w = 76 * du / dv; } }
+                    if (w < 24) w = 24; if (h < 24) h = 24;
                     draw_floor_tex(x, y + 8, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -12);
                 }
             }
@@ -2623,8 +2663,8 @@ static void draw_world(void) {
             int pcg = gad[g].armed ? 240 : gad[g].required ? 64 : 210;
             int pcb = gad[g].armed ? 100 : gad[g].required ? 48 : 255;
             int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
-            draw_diamond(x, y + 160 + bob * 9, z, 26, pcr, pcg, pcb);
-            draw_diamond(x, y + 160 + bob * 9, z, 12, 255, 255, 255);
+            draw_diamond(x, y + 140 + bob * 4, z, 14, pcr, pcg, pcb);
+            draw_diamond(x, y + 140 + bob * 4, z, 6, 255, 255, 255);
         }
         /* the gadget's cutscene reaction (stage JSON "fx"): its own move instead of the old generic hop */
         int hop = 0, spin = 0, tilt = 0, adv = 0, latadv = 0;
@@ -2669,9 +2709,10 @@ static void draw_world(void) {
     for (int i = 0; i < cp->ntile; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int tr = tiles[i].route;
-        int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a); if (!visible(x, z, 160)) continue;
+        int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a);
+        x = snap_cell(x); z = snap_cell(z); if (!visible(x, z, 160)) continue;
         int kind = tiles[i].kind, on = (frame_no >> 3) & 1;
-        int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
+        int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = 0;
         int tc[3] = { 120, 236, 140 };
         if (kind == TK_RESET) { tc[0] = 250; tc[1] = 110; tc[2] = 200; }
         else if (kind == TK_ACCEL) { tc[0] = 96; tc[1] = 176; tc[2] = 255; }
@@ -2684,46 +2725,28 @@ static void draw_world(void) {
         else if (kind == TK_DROP) { tc[0] = 180; tc[1] = 90; tc[2] = 240; }
         else if (kind == TK_DRAIN) { tc[0] = 100; tc[1] = 190; tc[2] = 240; }
         { int ph = (frame_no >> 2) & 7; if (ph > 4) ph = 8 - ph;     /* 0..4..0 pulse, 4 frames a step */
-          /* a big fully visible pad: 188 x 168 units (dark rim 94x84, pulsing colour pad 88x78, dark inner ring
-           * 78x70) with the whole 128 x 128 icon on top.  The old tile was a 132-unit square, smaller than the
-           * 150 x 140 area that triggers it, half hidden by its own rim and the gold band. */
-          draw_floor_quad(x, ty + 4, z, yw, 0, 0, 94, 84, 12, 10, 20, -8);
-          draw_floor_quad(x, ty + 5, z, yw, 0, 0, 88, 78, tc[0] * (10 + ph) >> 4, tc[1] * (10 + ph) >> 4, tc[2] * (10 + ph) >> 4, -9);
-          if (tile_hit_t[i] > 0) draw_floor_quad(x, ty + 6, z, yw, 0, 0, 94, 84, 255, 255, 255, -9);   /* trigger flash: the rim bursts white */
-          draw_floor_quad(x, ty + 6, z, yw, 0, 0, 78, 70, 22, 20, 32, -10); }
-        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 7, z, yw, 128, 32, 159, 63, 64, 64, TILES_TPAGE, TILES_CLUT(0), 128, -11);
-        else if (kind == TK_RESET) draw_floor_tex(x, ty + 7, z, yw, 32, 0, 63, 31, 64, 64, TILES_TPAGE, TILES_CLUT(1), 128, -11);
-        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 7, z, yw, 0, 32, 31, 63, 64, 64, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -11);
-        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 7, z, yw, 96, 32, 127, 63, 64, 64, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -11);
-        else if (kind == TK_HINT) draw_floor_tex(x, ty + 7, z, yw, 224, 64, 255, 95, 64, 64, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -11);
+          /* one square cell: dark rim 49x49, pulsing colour pad 46x46, dark inner ring 43x43, then the whole
+           * original tile picture at 80 x 80 units (the old 188 x 168 tile covered the squares beside it) */
+          draw_floor_quad(x, ty + 4, z, yw, 0, 0, 49, 49, 12, 10, 20, -8);
+          draw_floor_quad(x, ty + 5, z, yw, 0, 0, 46, 46, tc[0] * (10 + ph) >> 4, tc[1] * (10 + ph) >> 4, tc[2] * (10 + ph) >> 4, -9);
+          if (tile_hit_t[i] > 0) draw_floor_quad(x, ty + 6, z, yw, 0, 0, 49, 49, 255, 255, 255, -9);   /* trigger flash: the rim bursts white */
+          draw_floor_quad(x, ty + 6, z, yw, 0, 0, 43, 43, 22, 20, 32, -10); }
+        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 7, z, yw, 128, 32, 159, 63, 40, 40, TILES_TPAGE, TILES_CLUT(0), 128, -11);
+        else if (kind == TK_RESET) draw_floor_tex(x, ty + 7, z, yw, 32, 0, 63, 31, 40, 40, TILES_TPAGE, TILES_CLUT(1), 128, -11);
+        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 7, z, yw, 0, 32, 31, 63, 40, 40, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -11);
+        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 7, z, yw, 96, 32, 127, 63, 40, 40, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -11);
+        else if (kind == TK_HINT) draw_floor_tex(x, ty + 7, z, yw, 224, 64, 255, 95, 40, 40, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -11);
         else {
-            draw_floor_quad(x, ty + 6, z, yw, 0, 0, 62, 62, 250, 248, 240, -11);
-            draw_floor_quad(x, ty + 7, z, yw, 0, 0, 56, 56, tc[0], tc[1], tc[2], -12);
-            draw_floor_quad(x, ty + 7, z, (yw + 512) & 4095, 0, 0, 40, 40, 250, 250, 245, -12);
+            draw_floor_quad(x, ty + 6, z, yw, 0, 0, 40, 40, 250, 248, 240, -11);
+            draw_floor_quad(x, ty + 7, z, yw, 0, 0, 36, 36, tc[0], tc[1], tc[2], -12);
+            draw_floor_quad(x, ty + 7, z, (yw + 512) & 4095, 0, 0, 24, 24, 250, 250, 245, -12);
         }
-        { int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
-          draw_diamond(x, ty + 200 + bob * 9, z, 28, tc[0], tc[1], tc[2]);
-          draw_diamond(x, ty + 200 + bob * 9, z, 14, 255, 255, 255); }
     }
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {
         const scen_t *sc = &STAGES[stage].scen[i];
         if (sc->model >= nprop || !visible(sc->x, sc->z, 500)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
-    }
-    /* the player's heading kite: a cyan diamond with a little tail floats over the player's head.  The camera
-     * stays straight behind him, so the screen's up is always the way he is going: the kite reads at every
-     * bend and tells the player's own figure apart from the scenery (a lane chevron right in front of him was
-     * hidden behind his own sprite at this camera height). */
-    if ((state == ST_RUN || state == ST_CHAIN) && !attract) {
-        int hx0, hz0, ha0; track_pos(cur_s(PS), plat, &hx0, &hz0, &ha0);
-        int bob = (frame_no >> 3) & 3; if (bob > 2) bob = 4 - bob;
-        int my = py + 330 + bob * 6;
-        draw_diamond(hx0, my - 26, hz0, 8, 70, 226, 255);      /* the tail (first added draws on top) */
-        draw_diamond(hx0, my - 26, hz0, 13, 10, 40, 70);
-        draw_diamond(hx0, my, hz0, 14, 240, 252, 255);
-        draw_diamond(hx0, my, hz0, 32, 70, 226, 255);
-        draw_diamond(hx0, my, hz0, 40, 10, 40, 70);
     }
     draw_cut_fx();
     draw_character(player_clip(), state == ST_RUN ? (reel_t > 0 ? (REEL_LEN - reel_t) >> 2 : pframe) : 0, 0);

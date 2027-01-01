@@ -47,6 +47,7 @@ extern const uint8_t chars_bin[], heights_bin[];
 extern const uint8_t anim_1_bin[], anim_2_bin[], anim_3_bin[], anim_4_bin[], anim_5_bin[], anim_6_bin[];
 extern const uint8_t splash_bin[];
 extern const uint8_t titlebg_bin[];   /* our own 320x240 title picture (tools/make_title.py), shown like the splash */
+extern const uint8_t titlespr_bin[], noticespr_bin[];   /* crisp 2D Mr. Domino sprites (tools/make_hero_sprite.py) */
 extern const uint8_t char_tex_bin[];
 extern const uint8_t aidom_bin[], aidom_tex_bin[];   /* AIDOM's mesh and his own 256x224 4bpp sheet (tools/make_aidom.py) */
 extern const uint8_t tiles_bin[];      /* the original floor-tile CLUTs (STAGE01 palette row 25, tiles.bin) */
@@ -1542,6 +1543,16 @@ static void bg_flush(void) { for (int i = nbg - 1; i >= 0; i--) addPrim(db[dba].
 /* 50% dark panel in front of the scene so text stays readable */
 static void panel(int x, int y, int w, int h) { ui_tile(x, y, w, h, 10, 12, 30, 1); }
 static void rect(int x, int y, int w, int h, int r, int g, int b) { ui_tile(x, y, w, h, r, g, b, 0); }
+/* a crisp 2D flat-tile sprite packed by tools/make_hero_sprite.py (from the real playable Mr. Domino model
+ * render): uint16 count, then count records of 8 bytes (x, y, w, h, r, g, b, pad).  Drawn in call order like
+ * rect(), so the first tile is at the bottom. */
+static void draw_spr(const uint8_t *bin, int ox, int oy) {
+    int n = bin[0] | (bin[1] << 8);
+    for (int i = 0; i < n; i++) {
+        const uint8_t *p = bin + 2 + i * 8;
+        ui_tile(ox + p[0], oy + p[1], p[2], p[3], p[4], p[5], p[6], 0);
+    }
+}
 /* B1: textured glyph quads from the font atlas (tpage 15, VRAM (960, 0)); the CLUTs at (784, 482) give 8 colours */
 #define FONT_TPAGE 15
 #define FONT_CLUT(col) ((FONT_CLUT_Y << 6) | ((FONT_CLUT_X / 16) + (col)))
@@ -1996,6 +2007,7 @@ static void draw_character(int clip, int frame, int yaw_add) {
 #define ZB_FLOOR 60
 #define ZB_BAND -4
 #define ZB_CHEV -5
+#define ZB_ARROW (-7)        /* lane arrows: in front of the band, rule zone and shadows, behind pads and tiles */
 #define ZB_KERB 0
 /* a flat coloured rectangle on the floor: local offsets (dx, dz) from the centre and half extents (hx, hz), in the
  * frame of the track at (x, z). */
@@ -2182,18 +2194,10 @@ static int hero_pips = 1;   /* 0 while the intruder hero is drawn: only the play
 /* one of the five real characters standing alone in front of the cinematic backdrop.  Each hero uses his or her
  * own animation file: the clips morph the character's own vertex count (90 Mr, 120 Miss/DAM, 98 Bruce, 88 Pierre),
  * so Mr. Domino's 90-vertex clip on another mesh would tear it apart. */
-/* the original's title figure: the real playable character standing bottom left on the title picture, drawn
- * live with the run's own mesh, texture sheet and grey palette (not a drawn or baked picture), turned a little
- * toward the viewer with the quiff up-left and placed where the 1998 title's figure stands (x 60..130, feet at
- * y 207).  Only the title state calls it; the start menu shows the same picture without the figure, as the
- * original's menu does. */
-static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame);
-static void title_hero(void) {
-    set_camera_p(520, 340, 0, 2048, 22);
-    gte_SetGeomOffset(96, 146);              /* places the figure at x 58..131, feet y 207, below the subtitle and above the PRESS line */
-    draw_hero(character, 0, 0, 0, 804, 0, 0);  /* front view turned a little, quiff up-left as on the original */
-    gte_SetGeomOffset(SW / 2, SH / 2);
-}
+/* the title screen's Mr. Domino: a crisp 2D flat-tile sprite (titlespr_bin, tools/make_hero_sprite.py) made
+ * from the real playable character's own model render (tools/title_char.png): white body, curled quiff, face,
+ * divider, five pips, arms and legs, 67 x 88 px at (32, 112), feet just above the PRESS line.  The old title
+ * drew the tiny live 3D model instead, which the owner said read as a crude pixel drawing of a domino. */
 static void draw_hero(int who, int x, int y, int z, int yaw, int clip, int frame) {
     int idx = who < 0 || who >= NCHAR ? 0 : who;
     const OBJ *ch = &charO[idx];
@@ -2478,6 +2482,26 @@ static void draw_cut_fx(void) {
 static const int PADMAT[NSTAGE][3] = {
     {206, 190, 150}, {246, 206, 86}, {196, 84, 72}, {92, 64, 170}, {226, 186, 128}, {86, 146, 100}, {120, 110, 96}, {92, 150, 96}
 };
+/* a big bright arrow painted flat on the lane, pointing forward along the route (the way the dominoes fall):
+ * a long shaft and two slanted head bars, white with a dark brown underlay so it stands out on the gold band
+ * from far away.  The whole arrow is built in one local frame at one track point, so it stays a single solid
+ * shape through a bend (local +z is forward).  Every arrow's bright parts are added before its dark underlay
+ * parts, so inside the same ordering bucket the bright arrow draws on top.  Arrows repeat every 300 units. */
+static void draw_road_arrow(int r, int s, int y, int hw) {
+    int w = hw > 190 ? 160 : hw - 30; if (w < 80) w = 80;
+    int half = w / 2;
+    int x, z, a; track_pos_r(r, wrap_r(r, s), 0, &x, &z, &a);
+    int yw = (1024 - a) & 4095;
+    for (int pass = 0; pass < 2; pass++) {             /* pass 0 = bright arrow (on top), pass 1 = dark underlay */
+        int cr = pass ? 86 : 252, cg = pass ? 56 : 246, cb = pass ? 28 : 220;
+        int gr = pass ? 6 : 0, yy = y + (pass ? 3 : 4), zb = ZB_ARROW;
+        draw_floor_quad(x, yy, z, yw, 0, -30, 14 + gr, 70 + gr, cr, cg, cb, zb);                      /* shaft, back from the head */
+        for (int k = 0; k < 2; k++) { int sg = k ? 1 : -1;
+            draw_floor_quad(x, yy, z, (yw + sg * 440) & 4095, sg * (half * 42 / 100), 60,
+                            half * 85 / 100 + gr, 15 + gr, cr, cg, cb, zb);                         /* the two head bars */
+        }
+    }
+}
 static void draw_world(void) {
     set_object(0, 0, 0, 0, 0);
     /* the course track (the original's lit track strip): a bright golden band down the walking lane with dark kerbs,
@@ -2506,12 +2530,7 @@ static void draw_world(void) {
                 track_pos_r(r, s1, side * (hw + 18), &mx, &mz, &a);  track_pos_r(r, s1, side * hw, &nx, &nz, &a);
                 draw_floor_quadw(y + 2, kx, kz, lx, lz, mx, mz, nx, nz, 72, 50, 32, ZB_KERB);   /* above the floor slab, behind the gold */
             }
-            if (s % 400 == 0) {                  /* a chevron at the band centre: two slanted bars pointing forward */
-                for (int k = 0; k < 2; k++) {
-                    int ex, ez, ea; track_pos_r(r, s + 130, k ? 26 : -26, &ex, &ez, &ea);
-                    draw_floor_quad(ex, y + 3, ez, ((1024 - ea) + (k ? 440 : -440)) & 4095, 0, 0, 46, 12, 120, 86, 36, ZB_CHEV);
-                }
-            }
+            if (s % 300 == 0) draw_road_arrow(r, s + 150, y, hw);   /* big forward arrow every 300 units */
         }
     }
     /* the stage rule's floor zone (freezer, lift, spill, conveyor): a tinted, alternating 200-unit band on the lane */
@@ -2574,22 +2593,27 @@ static void draw_world(void) {
             else if (gad[g].armed) { cr = 70; cg = 240; cb = 100; }
             else if (gad[g].required) { cr = 255; cg = 64; cb = 48; }
             else { cr = 70; cg = 210; cb = 255; }
-            int yw = (1024 - a) & 4095, lit = gad[g].fired ? 10 : 8 + br / 2;
-            draw_floor_tile(x, y + 4, z, yw, 16, 16, 24, 50, -8);                           /* dark rim: one floor cell */
-            draw_floor_tile(x, y + 5, z, yw, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, 46, -9);   /* state-coloured edge */
-            { int pm = stage < 0 ? 0 : (stage >= NSTAGE ? NSTAGE - 1 : stage);   /* painted in the stage's floor material */
-              draw_floor_tile(x, y + 6, z, yw, (PADMAT[pm][0] * lit) >> 4, (PADMAT[pm][1] * lit) >> 4, (PADMAT[pm][2] * lit) >> 4, 41, -10);
-              draw_floor_tile(x, y + 6, z, (yw + 512) & 4095, (PADMAT[pm][0] * (lit - 3)) >> 4, (PADMAT[pm][1] * (lit - 3)) >> 4, (PADMAT[pm][2] * (lit - 3)) >> 4, 27, -10); }
+            int yw = (1024 - a) & 4095, lit = gad[g].fired ? 11 : 9 + br / 2;
+            /* a big pad across the lane (184 x 168 units, centred on the switch) so it reads from the chase
+             * camera: dark rim, thick state-coloured edge (red required, cyan optional, green armed, grey fired),
+             * dark inner ring, stage-material pad top and the gadget's own 120 x 112 picture on top.  The old
+             * pad was a 100-unit cell half hidden behind its own rim and layers; every layer now sits one step
+             * higher and one bias in front of the one below, so nothing can clip the picture. */
+            draw_floor_quad(x, y + 4, z, yw, 0, 0, 92, 84, 12, 10, 20, -8);
+            draw_floor_quad(x, y + 5, z, yw, 0, 0, 86, 78, (cr * lit) >> 4, (cg * lit) >> 4, (cb * lit) >> 4, -9);
+            draw_floor_quad(x, y + 6, z, yw, 0, 0, 78, 70, 18, 16, 28, -10);
+            { int pm = stage < 0 ? 0 : (stage >= NSTAGE ? NSTAGE - 1 : stage);
+              draw_floor_quad(x, y + 7, z, yw, 0, 0, 72, 64, (PADMAT[pm][0] * lit) >> 4, (PADMAT[pm][1] * lit) >> 4, (PADMAT[pm][2] * lit) >> 4, -11); }
             {
-                int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 104 : 128;
+                int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 112 : 128;
                 if (gad[g].itsb) {                       /* the gadget's own picture (generated with the stage art) */
-                    draw_floor_tex(x, y + 7, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 32, 32,
-                                   gad[g].itsb, gad[g].iclut, dim, -11);
+                    draw_floor_tex(x, y + 8, z, yw, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 60, 56,
+                                   gad[g].itsb, gad[g].iclut, dim, -12);
                 } else if (prop_face(&propO[gad[g].prop], &u0, &v0, &u1, &v1, &ptsb, &pclut)) {
-                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 116, h = 116;
-                    if (du > 0 && dv > 0) { h = 116 * dv / du; if (h > 116) { h = 116; w = 116 * du / dv; } }
+                    int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 120, h = 112;
+                    if (du > 0 && dv > 0) { h = 120 * dv / du; if (h > 112) { h = 112; w = 112 * du / dv; } }
                     if (w < 32) w = 32; if (h < 32) h = 32;
-                    draw_floor_tex(x, y + 7, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
+                    draw_floor_tex(x, y + 8, z, yw, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -12);
                 }
             }
         }
@@ -2660,18 +2684,22 @@ static void draw_world(void) {
         else if (kind == TK_DROP) { tc[0] = 180; tc[1] = 90; tc[2] = 240; }
         else if (kind == TK_DRAIN) { tc[0] = 100; tc[1] = 190; tc[2] = 240; }
         { int ph = (frame_no >> 2) & 7; if (ph > 4) ph = 8 - ph;     /* 0..4..0 pulse, 4 frames a step */
-          draw_floor_tile(x, ty + 4, z, yw, 16, 16, 24, 132, -8);   /* dark rim: the tile cell plus one border */
-          draw_floor_tile(x, ty + 5, z, yw, tc[0] * (8 + ph) >> 4, tc[1] * (8 + ph) >> 4, tc[2] * (8 + ph) >> 4, 120, -9);
-          if (tile_hit_t[i] > 0) draw_floor_tile(x, ty + 5, z, yw, 255, 255, 255, 148, -9); }   /* trigger flash: the rim bursts white */
-        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 6, z, yw, 128, 32, 159, 63, 50, 50, TILES_TPAGE, TILES_CLUT(0), 128, -10);
-        else if (kind == TK_RESET) draw_floor_tex(x, ty + 6, z, yw, 32, 0, 63, 31, 50, 50, TILES_TPAGE, TILES_CLUT(1), 128, -10);
-        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 6, z, yw, 0, 32, 31, 63, 50, 50, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -10);
-        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 6, z, yw, 96, 32, 127, 63, 50, 50, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -10);
-        else if (kind == TK_HINT) draw_floor_tex(x, ty + 6, z, yw, 224, 64, 255, 95, 50, 50, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -10);
+          /* a big fully visible pad: 188 x 168 units (dark rim 94x84, pulsing colour pad 88x78, dark inner ring
+           * 78x70) with the whole 128 x 128 icon on top.  The old tile was a 132-unit square, smaller than the
+           * 150 x 140 area that triggers it, half hidden by its own rim and the gold band. */
+          draw_floor_quad(x, ty + 4, z, yw, 0, 0, 94, 84, 12, 10, 20, -8);
+          draw_floor_quad(x, ty + 5, z, yw, 0, 0, 88, 78, tc[0] * (10 + ph) >> 4, tc[1] * (10 + ph) >> 4, tc[2] * (10 + ph) >> 4, -9);
+          if (tile_hit_t[i] > 0) draw_floor_quad(x, ty + 6, z, yw, 0, 0, 94, 84, 255, 255, 255, -9);   /* trigger flash: the rim bursts white */
+          draw_floor_quad(x, ty + 6, z, yw, 0, 0, 78, 70, 22, 20, 32, -10); }
+        if (kind == TK_RECOVER) draw_floor_tex(x, ty + 7, z, yw, 128, 32, 159, 63, 64, 64, TILES_TPAGE, TILES_CLUT(0), 128, -11);
+        else if (kind == TK_RESET) draw_floor_tex(x, ty + 7, z, yw, 32, 0, 63, 31, 64, 64, TILES_TPAGE, TILES_CLUT(1), 128, -11);
+        else if (kind == TK_ACCEL) draw_floor_tex(x, ty + 7, z, yw, 0, 32, 31, 63, 64, 64, TILES_TPAGE, TILES_CLUT(2), on ? 128 : 84, -11);
+        else if (kind == TK_DECEL) draw_floor_tex(x, ty + 7, z, yw, 96, 32, 127, 63, 64, 64, TILES_TPAGE, TILES_CLUT(3), on ? 128 : 84, -11);
+        else if (kind == TK_HINT) draw_floor_tex(x, ty + 7, z, yw, 224, 64, 255, 95, 64, 64, TILES_TPAGE, TILES_CLUT(4), on ? 128 : 84, -11);
         else {
-            draw_floor_tile(x, ty + 6, z, yw, 250, 248, 240, 46, -9);
-            draw_floor_tile(x, ty + 6, z, yw, tc[0], tc[1], tc[2], 40, -10);
-            draw_floor_tile(x, ty + 7, z, (yw + 512) & 4095, 250, 250, 245, 52, -11);
+            draw_floor_quad(x, ty + 6, z, yw, 0, 0, 62, 62, 250, 248, 240, -11);
+            draw_floor_quad(x, ty + 7, z, yw, 0, 0, 56, 56, tc[0], tc[1], tc[2], -12);
+            draw_floor_quad(x, ty + 7, z, (yw + 512) & 4095, 0, 0, 40, 40, 250, 250, 245, -12);
         }
         { int bob = (frame_no >> 2) & 7; if (bob > 4) bob = 8 - bob;
           draw_diamond(x, ty + 200 + bob * 9, z, 28, tc[0], tc[1], tc[2]);
@@ -2682,6 +2710,20 @@ static void draw_world(void) {
         const scen_t *sc = &STAGES[stage].scen[i];
         if (sc->model >= nprop || !visible(sc->x, sc->z, 500)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
+    }
+    /* the player's heading kite: a cyan diamond with a little tail floats over the player's head.  The camera
+     * stays straight behind him, so the screen's up is always the way he is going: the kite reads at every
+     * bend and tells the player's own figure apart from the scenery (a lane chevron right in front of him was
+     * hidden behind his own sprite at this camera height). */
+    if ((state == ST_RUN || state == ST_CHAIN) && !attract) {
+        int hx0, hz0, ha0; track_pos(cur_s(PS), plat, &hx0, &hz0, &ha0);
+        int bob = (frame_no >> 3) & 3; if (bob > 2) bob = 4 - bob;
+        int my = py + 330 + bob * 6;
+        draw_diamond(hx0, my - 26, hz0, 8, 70, 226, 255);      /* the tail (first added draws on top) */
+        draw_diamond(hx0, my - 26, hz0, 13, 10, 40, 70);
+        draw_diamond(hx0, my, hz0, 14, 240, 252, 255);
+        draw_diamond(hx0, my, hz0, 32, 70, 226, 255);
+        draw_diamond(hx0, my, hz0, 40, 10, 40, 70);
     }
     draw_cut_fx();
     draw_character(player_clip(), state == ST_RUN ? (reel_t > 0 ? (REEL_LEN - reel_t) >> 2 : pframe) : 0, 0);
@@ -2735,8 +2777,101 @@ static void hud_lamp(int cx, int cy, int r, int r_, int g_, int b_, int lit) {
         ui_disc(cx, cy, r - 4, 34, 36, 48);
     }
 }
+/* ---------------------------------------------------------------- course mini-map */
+/* A small fixed map of the main loop in the bottom-left corner: the course outline, the start line, the
+ * required trick pads and the player's own dot with a short cyan arrow pointing the way he is heading.  The
+ * chase camera turns with every bend and the old route zigzagged, so the owner could not tell which way the
+ * course went; the map is a fixed picture of the loop that does not turn. */
+#define MAP_X 6
+#define MAP_Y 174
+#define MAP_W 76
+#define MAP_H 58
+static const part_t *map_cp;
+static int map_n, map_x0, map_z0, map_sc, map_ox, map_oy;
+static short map_px[80], map_py[80];
+static int map_rawx[80], map_rawz[80];
+static void map_build(void) {
+    map_cp = cp; map_n = 0;
+    if (!cp || cp->len <= 0) return;
+    int L = cp->len, step = L < 9000 ? 100 : 200, n = 0;
+    for (int s = 0; s < L && n < 70; s += step) {
+        int x, z, a; track_pos_r(0, s, 0, &x, &z, &a);
+        map_rawx[n] = x; map_rawz[n] = z; n++;
+    }
+    map_n = n;
+    int x0 = 32767, x1 = -32767, z0 = 32767, z1 = -32767;
+    for (int i = 0; i < n; i++) {
+        if (map_rawx[i] < x0) x0 = map_rawx[i]; if (map_rawx[i] > x1) x1 = map_rawx[i];
+        if (map_rawz[i] < z0) z0 = map_rawz[i]; if (map_rawz[i] > z1) z1 = map_rawz[i];
+    }
+    int dx = x1 - x0; if (dx < 1) dx = 1;
+    int dz = z1 - z0; if (dz < 1) dz = 1;
+    int mw = MAP_W - 10, mh = MAP_H - 10;
+    int sc = (mw << 8) / dx, sc2 = (mh << 8) / dz; if (sc2 < sc) sc = sc2;
+    map_x0 = x0; map_z0 = z0; map_sc = sc;
+    map_ox = MAP_X + 5 + (mw - ((dx * sc) >> 8)) / 2;
+    map_oy = MAP_Y + 5 + (mh - ((dz * sc) >> 8)) / 2;
+    for (int i = 0; i < n; i++) {
+        map_px[i] = (short)(map_ox + (((map_rawx[i] - x0) * sc) >> 8));
+        map_py[i] = (short)(map_oy + (((map_rawz[i] - z0) * sc) >> 8));
+    }
+}
+static int map_pt(int wx, int wz, int *px, int *py) {
+    if (!map_sc) return 0;
+    *px = map_ox + (((wx - map_x0) * map_sc) >> 8);
+    *py = map_oy + (((wz - map_z0) * map_sc) >> 8);
+    return 1;
+}
+static void map_line(int xa, int ya, int xb, int yb, int w, int r, int g, int b) {
+    int dx = xb - xa, dy = yb - ya;
+    int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+    int n = ax > ay ? ax : ay; if (n < 1) n = 1;
+    for (int i = 0; i <= n; i++) rect(xa + dx * i / n, ya + dy * i / n, w, w, r, g, b);
+}
+static void map_dot(int px, int py, int r, int g, int b) {
+    rect(px - 3, py - 3, 7, 7, 10, 12, 22);
+    rect(px - 2, py - 2, 5, 5, r, g, b);
+}
+static void map_draw(void) {
+    if (!cp || cp->len <= 0) return;
+    if (map_cp != cp) map_build();
+    if (map_n < 2) return;
+    panel(MAP_X, MAP_Y, MAP_W, MAP_H);
+    ui_tile(MAP_X, MAP_Y, MAP_W, 1, 80, 92, 128, 0); ui_tile(MAP_X, MAP_Y + MAP_H - 1, MAP_W, 1, 80, 92, 128, 0);
+    ui_tile(MAP_X, MAP_Y, 1, MAP_H, 80, 92, 128, 0); ui_tile(MAP_X + MAP_W - 1, MAP_Y, 1, MAP_H, 80, 92, 128, 0);
+    for (int i = 0; i < map_n; i++) { int j = (i + 1) % map_n; map_line(map_px[i], map_py[i], map_px[j], map_py[j], 3, 36, 30, 22); }
+    for (int i = 0; i < map_n; i++) { int j = (i + 1) % map_n; map_line(map_px[i], map_py[i], map_px[j], map_py[j], 2, 248, 208, 92); }
+    rect(map_px[0] - 2, map_py[0] - 2, 5, 5, 250, 250, 250);        /* the start line */
+    for (int g = 0; g < cp->ngad && g < 12; g++) {                  /* required trick pads: red, orange armed, green fired */
+        if (!gad[g].required || gad[g].route != 0) continue;
+        int x, z, a, px, py; track_pos_r(0, gad[g].s, gad[g].lat, &x, &z, &a);
+        if (!map_pt(x, z, &px, &py)) continue;
+        int cr = 250, cg = 66, cb = 56;
+        if (gad[g].fired) { cr = 96; cg = 236; cb = 120; } else if (gad[g].armed) { cr = 250; cg = 170; cb = 60; }
+        map_dot(px, py, cr, cg, cb);
+    }
+    if (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) {  /* the player and his heading */
+        int ps = cur_s(PS), x, z, a, px, py;
+        track_pos_r(route, ps, plat, &x, &z, &a);
+        if (map_pt(x, z, &px, &py)) {
+            int fx = COS(a), fz = SIN(a);
+            int fl = fx < 0 ? -fx : fx, fa = fz < 0 ? -fz : fz; if (fa > fl) fl = fa;
+            if (fl > 0) { fx = fx * 6 / fl; fz = fz * 6 / fl; }
+            map_line(px, py, px + fx, py + fz, 2, 90, 226, 255);
+            rect(px + fx - 2, py + fz - 2, 5, 5, 90, 226, 255);
+            rect(px - 3, py - 3, 7, 7, 10, 12, 22);
+            rect(px - 2, py - 2, 5, 5, 255, 255, 255);
+        }
+    }
+}
 static void hud_play(void) {
     char b[24];
+    /* dark 50% panels behind the three HUD clusters so the gauges, score and piece count stay readable over
+     * every floor and scenery prop (the owner reported the old HUD text was lost against shelf and sign props) */
+    panel(3, 17, 156, 33);
+    panel(4, 38, 22, 76);
+    panel(SW - 104, 2, 102, 22);
+    panel(SW - 62, SH - 28, 60, 27);
     /* DAY GAUGE: a green gem with a highlight over ten beaded segments (drawn bottom-up), lit by stamina left */
     ui_disc(15, 28, 9, 16, 18, 26);
     ui_disc(15, 28, 8, 130, 134, 142);
@@ -2784,7 +2919,7 @@ static void hud_play(void) {
     /* DOMINO POWER GAUGE: eight cells filled by the chain's trick links (a longer chain scores each trick more) */
     {
         int seg = chain_on ? chain_tricks : 0; if (seg > 8) seg = 8;
-        big_text(40, 39, 1, "POWER", 150, 156, 176);
+        big_text(40, 39, 1, "POWER", 252, 232, 150);
         for (int k = 0; k < 8; k++) {
             int on = k < seg, r = 44, g = 48, b = 66;
             if (on) { if (k < 2) { r = 96; g = 196; b = 255; } else if (k < 4) { r = 110; g = 236; b = 130; } else if (k < 6) { r = 255; g = 200; b = 70; } else { r = 255; g = 96; b = 70; } }
@@ -2798,6 +2933,7 @@ static void hud_play(void) {
         int rm = last_rule_msg; if (rm >= 1 && rm <= 8) big_text(40, 48, 1, RN[rm], RCOL[rm][0], RCOL[rm][1], RCOL[rm][2]);
     }
     if (time_attack) { ta_str(b, ta_t); big_text(40, 57, 1, b, 250, 240, 150); }
+    map_draw();
 }
 static void split_title(const char *s, char *l1, char *l2) {
     int n = (int)strlen(s), best = -1, bd = 99;
@@ -3083,13 +3219,11 @@ static void hud(void) {
     case ST_NOTICE: {
         /* B7: a short boot notice between the studio splash and the title (about 30 frames, any button skips) */
         dialog_bg();
+        draw_spr(noticespr_bin, 137, 124);   /* Mr. Domino (real model render), not a drawn domino block */
         bub_text_c(40, 2, "MEMORY CARD", 150, 220, 120);
         big_text_c(82, 1, "SLOT 1 CHECKED.", 240, 240, 232);
         big_text_c(98, 1, "SAVE OR LOAD YOUR RECORD ANY TIME", 240, 240, 232);
         big_text_c(112, 1, "IN OPTION - MEMORY CARD.", 240, 240, 232);
-        { int cx = SW / 2;
-          rect(cx - 16, 136, 32, 44, 16, 14, 24); rect(cx - 14, 138, 28, 40, 244, 240, 230); rect(cx - 10, 156, 20, 3, 30, 28, 36);
-          rect(cx - 10, 146, 5, 5, 30, 28, 36); rect(cx + 5, 146, 5, 5, 30, 28, 36); rect(cx - 8, 164, 4, 4, 30, 28, 36); rect(cx + 4, 164, 4, 4, 30, 28, 36); }
         if (frame_no & 32) bub_text_c(196, 1, "PRESS ANY BUTTON!!", 236, 60, 56);
         break;
     }
@@ -3484,7 +3618,7 @@ static void game_frame(void) {
         setRGB0(&db[dba].draw, 170, 146, 108);
         db[0].draw.isbg = db[1].draw.isbg = !title_pic;   /* keep the title picture: the GPU must not clear it */
         if (title_pic) {
-            if (state == ST_TITLE) title_hero();
+            if (state == ST_TITLE) draw_spr(titlespr_bin, 32, 112);   /* crisp Mr. Domino on the title board */
             hud();
         } else if (state == ST_INTRO) intro_render();
         else if (state == ST_ENDING) ending_render();

@@ -3,9 +3,11 @@
 > **Note (31 December 2026):** the old 27 December 2026 build (7,044,240 B, pack 31a) that lived in this
 > folder as `mr_domino_2.bin` / `.cue` was removed on 31 December 2026, because packs copied from it kept
 > shipping that stale 7 MB build. It is only in git history now (before commit 2d1e1bd0). The current complete
-> disc (37th build, 400,136,352 B, CD-XA music in the data track plus CD audio tracks 2..8) is built from
+> disc (38th build, 400,011,696 B, md5 `9d532da008cab6dc240d1e2f5983ce28`, CD-XA music in the data track plus
+> CD audio tracks 2..8; fixes the owner's four faults: Mr. Domino on the boot notice and title, title screen,
+> clean rings with straight-behind camera, road arrows, mini-map and big full-size trigger/trick tiles) is built from
 > `games_source/mr_domino_2_psx`, is too large for GitHub, and is delivered as `mr_domino_2.zip` on GoFile
-> (https://gofile.io/d/gQDMdjpx, 322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`);
+> (https://gofile.io/d/t9J9hvaF, 322,546,302 B, md5 `207884530b2a882db300e6226ca826c6`);
 > see `downloads/README.md` and `games_source/mr_domino_2_psx/README.md`. The text below describes the old
 > 27 December 2026 build.
 

@@ -1,19 +1,20 @@
-# Mr. Domino 2: complete disc with working audio (37th build, 31 December 2026) - GoFile
+# Mr. Domino 2: complete disc, four owner faults fixed (38th build, 31 December 2026) - GoFile
 
-`mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`; `mr_domino_2.bin` + `mr_domino_2.cue`).
-GoFile download: https://gofile.io/d/gQDMdjpx . This is the Mr. Domino 2 disc the owner asked for: the complete
-300+ MB disc (`mr_domino_2.bin` 400,136,352 B = 381 MB, 170,126 sectors) with the seven songs as CD-XA audio in
-the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, AND the seven songs
-kept as CD-DA audio tracks 2..8, so it is the complete disc (the 31d complete disc plus the 77 MB XA copy in the
-data track). `mr_domino_2.cue` 347 B, md5 `ff71017994342b6154ef1c2b2e7f8675` (track 1 data + audio tracks 2..8,
-no pregap before the songs). Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch
-pcsx_rearmed), with XA decoding on: it is the default, and the core option `pcsx_rearmed_noxadecoding=disabled`
-makes the music silent. The music in this disc is the same CD-XA stream that the 31e disc used (same EXE).
+`mr_domino_2.zip` (322,546,302 B, md5 `207884530b2a882db300e6226ca826c6`; `mr_domino_2.bin` + `mr_domino_2.cue`).
+GoFile download: https://gofile.io/d/t9J9hvaF . This is the complete 300+ MB Mr. Domino 2 disc with the four
+faults the owner kept reporting fixed: (1) the boot memory-card notice and the title screen show a crisp 2D
+Mr. Domino made from the real character model render (not a drawn domino block, not the tiny live 3D model);
+(2) the title sticker text is bigger and readable and the title picture is rebuilt; (3) every stage is one clean
+ring with no zigzag chicanes and no extra side branches, the camera sits straight behind the runner, big white
+forward arrows repeat every 300 units on the lane, a cyan kite floats over the player's head and a course
+mini-map (loop, start, required pads, player dot with heading arrow) sits bottom-left; (4) trigger and trick
+tiles are 184-188 units big with the whole icon or gadget picture visible on top (no more half-shown tiles).
 
-- `mr_domino_2.bin` - 400,136,352 B (170,126 sectors), md5 `d488e14932bde7765f7661a5ac8c62fe`; `mrdom2.exe` inside 972,800 B, md5 `1918fad155eef5fda553a1e8eebc38f5` (the same EXE as the 31e disc).
-- The game plays music only from `MOV/MUSIC.XA` in the data track (CD-XA, file 1, channels 0..6, 8-sector interleave) and never calls `CdlPlay`; the audio tracks are not read by the game.
-- Checked in pcsx_rearmed (captured PCM): boots to the title, title song starts at 2.6 s, Quick Mart attract run plays song 2 after the stage load. Host test: 732 pass, 0 fail. NOT checked on the RG DS Plus or by ear.
-- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-seventh build".
+- `mr_domino_2.bin` - 400,011,696 B (170,073 sectors), md5 `9d532da008cab6dc240d1e2f5983ce28`; `mrdom2.exe` inside 970,752 B, md5 `a770ac01957c1ae8255048db843285bf`.
+- `mr_domino_2.cue` - 347 B, md5 `31107d53e526366496925356f6f929be` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The songs are also CD-XA audio in the data track (`MOV/MUSIC.XA`), so the music plays in cores that ignore CD-DA audio tracks.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed), with XA decoding on: it is the default, and `pcsx_rearmed_noxadecoding=disabled` makes the music silent.
+- Checked in pcsx_rearmed (HLE BIOS): boot notice, title, Quick Mart run and attract run with the new arrows, tiles, pads, HUD panels and mini-map. Host test: 715 pass, 0 fail; editor test: 114 pass, 0 fail. NOT checked on the RG DS Plus, by ear, or stages 2-8 in the emulator.
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). See `games_source/mr_domino_2_psx/README.md` "Thirty-eighth build".
 
 # ROM pack (31 December 2026, e): `Notareal_ROMs_all_updated_2026-12-31e.zip` (GoFile)
 

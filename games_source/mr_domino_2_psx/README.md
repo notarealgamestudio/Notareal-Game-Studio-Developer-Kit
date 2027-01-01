@@ -5,18 +5,20 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 37th build (31 December 2026)
+## Current disc: 38th build (31 December 2026)
 
-`mr_domino_2.bin` 400,136,352 B (381 MB, 170,126 sectors, md5 `d488e14932bde7765f7661a5ac8c62fe`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `ff71017994342b6154ef1c2b2e7f8675`), built from this folder. The songs are
+`mr_domino_2.bin` 400,011,696 B (381 MB, 170,073 sectors, md5 `9d532da008cab6dc240d1e2f5983ce28`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `31107d53e526366496925356f6f929be`), built from this folder. The songs are
 CD-XA audio in the data track (`MOV/MUSIC.XA`) so the music plays in cores that ignore CD-DA audio tracks, and
 the seven CD-DA audio tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the
-GoFile download is `mr_domino_2.zip` (322,601,578 B, md5 `a05dde06d230965cf51100f11418383a`) at
-https://gofile.io/d/gQDMdjpx (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
+GoFile download is `mr_domino_2.zip` (322,546,302 B, md5 `207884530b2a882db300e6226ca826c6`) at
+https://gofile.io/d/t9J9hvaF (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and
 `mr_domino_2.cue` to `roms/PSX` and open the `.cue` with RetroArch pcsx_rearmed with XA decoding on (the default;
-`pcsx_rearmed_noxadecoding=disabled` makes the music silent). Details and checks: "Thirty-seventh build" below.
+`pcsx_rearmed_noxadecoding=disabled` makes the music silent). This build fixes the owner's four faults: the
+Mr. Domino on the boot notice and the title, the title screen, the course direction (no zigzag levels) and the
+half-shown trigger and trick tiles. Details and checks: "Thirty-eighth build" below.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 37th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 38th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -661,6 +663,58 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Thirty-eighth build (31 December 2026, the owner's four faults fixed): the owner said the same four faults were
+never fixed: (1) the domino at the start (the boot memory-card notice) and on the title screen looked like a
+crude pixel domino, not Mr. Domino; (2) the title screen was still messed up; (3) the direction of travel was
+impossible to read and the zigzag levels made the game unplayable; (4) the trigger tiles and trick tiles showed
+only half the tile and could not be read.
+- **Mr. Domino on the notice and the title (1, 2):** new `tools/make_hero_sprite.py` turns the real playable
+  character's own model render (`tools/title_char.png`) into two crisp 2D flat-tile sprites
+  (`build_assets_local/titlespr.bin` 67 x 88, `noticespr.bin` 46 x 60: white body, curled quiff, face, divider,
+  five pips, arms and legs, 1 px dark outline; 8-byte records, read by `draw_spr()` in `src/main.c`).
+  `src/main.c` draws `noticespr_bin` at (137, 124) on the boot notice instead of the drawn domino block, and
+  `titlespr_bin` at (32, 112) on the title instead of the tiny live 3D model (`title_hero()` is removed).
+  `tools/make_title.py` makes the sticker text three larger bold lines (fonts 8.0/7.2/7.6) in the white cut-out
+  label, 96 px tall at x 227..314; the title picture was rebuilt. `tools/export_assets.py` runs the sprite tool;
+  `CMakeLists.txt` `EXE_ASSETS` adds `titlespr noticespr`.
+- **Course direction (3):** `tools/gen_routes.py` builds every part from the clean base ring only: rounded
+  rectangles for stages 1, 2, 3, 4, 5, 7, 8 (Diner is the L-shape) with flat height 0, no chicanes and no extra
+  side branches; only the four planned detours remain (library stockroom, toy store shelf climb, boardwalk sand
+  ramp, station footbridge) and every other part is one clean ring. All 10 parts pass `gen_routes.py --check`.
+  `tools/gen_camera.py` puts the camera straight behind the walker (yaw offset 0, was 22) at back ~730-780,
+  height ~690-730, pitch 39-42 (B10 range), so the lane ahead runs up the screen. Big white road arrows with a
+  dark brown underlay (160 units wide, built in one local frame so they stay whole on bends) repeat every 300
+  units on every route (`ZB_ARROW -7`). A cyan diamond kite with a tail bobs over the player's head. A
+  bottom-left course mini-map (76 x 58 dark panel) shows the loop in gold, the white start bar, the required
+  trick pads as dots (red = not fired, orange = armed, green = fired) and the player as a white dot with a cyan
+  heading arrow. The zebra band is brighter (242,202,96 / 208,166,62).
+- **Trigger and trick tiles (4):** floor tiles are 188 x 168 units (dark rim, pulsing colour pad, dark inner
+  ring) with the whole 128 x 128 icon on top; trick pads are 184 x 168 units (dark rim, state-coloured edge,
+  dark inner ring, stage-material top) with the gadget's own 120 x 112 picture on top. Every layer sits one y
+  step higher and one zbias in front of the layer below (rim -8, edge -9, ring -10, top -11, picture -12), so
+  nothing clips the picture. The old tile was a 132-unit square, smaller than the 150 x 140 area that triggers
+  it and half hidden by its own rim and the gold band.
+- **HUD:** dark 50 % panels behind the top-left cluster (3,17,156,33), the day gauge (4,38,22,76), the score
+  (SW-104,2,102,22) and the piece counter (SW-62,SH-28,60,27), so they stay readable over scenery props; the
+  POWER label is pale yellow (252,232,150).
+- **Stage art and data:** `tools/gen_stage_art.py` regenerated all 8 stages on the clean rings (floor, props,
+  palette, gadget pictures; scenery counts 96/86/85/88/84/113/72/53); `make_track.py`, `stage_data.py` and
+  `make_editor_data.py` regenerated `src/tracks.h`, `src/stages.h` and `editor/stages-data.js`; the stage JSON
+  tricks, tiles, intruder and original branches are unchanged (65 switches, 14 optional; 10 parts).
+- **Tests:** `node ds/tests/test_domino2.js` 715 pass 0 fail (host harness 709 checks; expectations updated for
+  the clean rings: branch counts 1/1/0/0/1/1/0/0, scenery counts, centre-lane lap test, camera B10 check);
+  `node ds/tests/test_domino2_editor.js` 114 pass 0 fail; `gen_routes.py --check`, `gen_camera.py --check`,
+  `make_track.py --check`, `stage_data.py --check` and `make_editor_data.py --check` all pass.
+- **Disc:** `mr_domino_2.bin` 400,011,696 B (170,073 sectors), md5 `9d532da008cab6dc240d1e2f5983ce28`;
+  `mr_domino_2.cue` 347 B, md5 `31107d53e526366496925356f6f929be`; `mrdom2.exe` 970,752 B, md5
+  `a770ac01957c1ae8255048db843285bf`. Zip `downloads/private_real_build/mr_domino_2.zip` 322,546,302 B, md5
+  `207884530b2a882db300e6226ca826c6`, on GoFile https://gofile.io/d/t9J9hvaF.
+- **Seen in pcsx_rearmed (HLE BIOS):** boot notice with the Mr. Domino sprite; title with the crisp Mr. Domino
+  and the readable sticker; Quick Mart run and attract run with the straight-behind camera, white road arrows,
+  big fully visible tiles and pads, HUD panels, the cyan head kite and the mini-map. **Not verified:** the RG DS
+  Plus, sound by ear, a human playthrough of stages 2-8, the other stages' art in the emulator (host harness and
+  Python checks only), trick cutscenes with the new pad art.
 
 ## Testing without a console or the disc
 

@@ -2314,6 +2314,8 @@ def place_scenery(loops, index, cfg, floor_bounds, ext=None):
     out = []
     for (li, bi, names, side, every, start, lat0, lat1, seed) in cfg:
         lp = loops[li]
+        if bi is not None and bi >= len(lp["br"]):
+            continue                       # the extra chicane-era branch this scenery row was cut for is gone
         pts = lp["pts"] if bi is None else lp["br"][bi]["pts"]
         # denser and closer than the first pass (the original packs props beside the lane to form rooms): props
         # stand about 420-650 units from the centre line; a big prop is pushed out along the radial so its body

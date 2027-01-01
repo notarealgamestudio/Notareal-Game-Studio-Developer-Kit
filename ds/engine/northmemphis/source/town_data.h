@@ -16,7 +16,7 @@
 // 4 Miami bounce dancing, 5 reggaeton / perreo dancing, 6 street hooker (A buys a $40 date: HP full, FEAR up;
 // two dates build trust, a trusted girl starts the pimping quest, up to 5 more girls join the crew and earn cash).
 // Included by world.c after the Bldg / Exit / NpcDef types.
-#define NDIST 4
+#define NDIST 7
 #include "bo_kblk_bin.h"
 #include "fa_sigil_bin.h"
 #include "fa_crypt_bin.h"
@@ -44,6 +44,12 @@
 #include "fa_htapes_bin.h"
 #include "fa_river_bin.h"
 #include "fa_cmarket_bin.h"
+#include "fa_garage_bin.h"
+#include "fa_corners_bin.h"
+#include "fa_whtapes_bin.h"
+#include "fa_docks_bin.h"
+#include "fa_warehouse_bin.h"
+#include "fa_pyramid_bin.h"
 
 // ---------------------------------------------------------------- 0: SMOKEY CITY
 // North Memphis, between Jackson and Chelsea, from Manassas to Watkins. Church to the north-west, record shop
@@ -269,6 +275,7 @@ static const Bldg B_WR[] = {
 };
 static const Exit E_WR[] = {
     { 36, 0, "SMOKEY CITY", "The road east climbs back to Smokey City. A: walk it.", 0, -33, 0 },
+    { -36, 0, "RIVERSIDE", "The road west runs down to the Riverside warehouses. A: walk it.", 5, 33, 0 },
 };
 static const NpcDef N_WR[] = {
     { 109, -5.6, -5.6, "JONAH", { "River is high tonight. It carries sound better than water.", "Hyde Park sits right here at the bend. Wolf River on one side, Cypress Creek cutting through the middle.", "You can hear the studio's music come down the current, if you stand still long enough.", "Do not walk toward the sound. It is not coming from upriver." },
@@ -313,12 +320,92 @@ static const NpcDef N_WR[] = {
         .friend = { "Oscar says reggaeton is the only dance that makes the river look like it is moving on beat.", "He tells you the poker dealer never looks at the cards." }, .pers = P_FLIRTY },
 };
 
-// ---------------------------------------------------------------- the four districts
+// ---------------------------------------------------------------- 4: WHITEHAVEN - FOUR CORNERS
+// Tommy Wright III's blocks and the real four-way crossroads. Chalk marks on the asphalt, one lamp, a
+// parked car and the corner garage studio where TEN WANTED MEN guard the fourth tape.
+static const Bldg B_WC[] = {
+    { -36, -30, -12, -12, 5.0f, fa_garage_bin, 92, 58, 32, 0, "FOUR CORNERS GARAGE", K_STUDIO, 0 },
+    { 12, -30, 32, -12, 5.0f, fa_whtapes_bin, 46, 38, 58, 0, "WHITEHAVEN TAPES", K_SHOP, 1 },
+    { -36, 12, -14, 28, 4.5f, fa_corners_bin, 96, 36, 30, 1, "FOUR CORNERS MART", K_SHOP, 0 },
+};
+static const Exit E_WC[] = {
+    { 0, -36, "RIVERSIDE", "The road north runs to the Riverside warehouses. A: walk it.", 5, 0, 33 },
+};
+static const NpcDef N_WC[] = {
+    { 130, 5.6, -5.8, "CORNERS", { "Four Corners. Whitehaven. See the chalk? People still come here at midnight to make a deal.", "Tommy Wright III put these blocks on tape. Ten Wanted Men, Street Smart Records. That was ours.", "They call it a crossroads because four roads meet. Old stories say that is how you trade a soul.", "But look around. It is a corner store and a garage. The only bargain here is for a dub." },
+        .q = "WHAT IS THE TRADE?", .opt = { "A SOUL", "A TAPE", "NOTHING" },
+        .reply = { "He laughs. \"A song. And a car with a full tank.\"", "He nods. \"The dubs move easy out here. Everybody remembers the songs.\"", "He says that is the smartest answer he has heard all night." },
+        .fr = { 2, 2, 1 }, .fs = 42, .looki = 4, .work = -1, .home = -1, .sched = 0,
+        .friend = { "Corners says the garage cut records before it fixed engines, and the echo never left.", "He tells you the warehouse up in Riverside is where the last eight tapes were pressed." }, .pers = P_TALKATIVE },
+    { 131, -5.6, 5.8, "MAMA JUNE", { "You look hungry. The mart on the corner sells hot wings until two.", "Whitehaven used to wait for the bus to Graceland. Now it waits for the weekend.", "TEN from Ten Wanted Men runs the garage. Or used to. The place has been loud all night.", "You want to make it in music? Come home first. You need somewhere quiet to count." },
+        .q = "DID YOU KNOW THEM?", .opt = { "TEN WANTED MEN", "THE GARAGE", "TOMMY WRIGHT" },
+        .reply = { "She says they were children in hand-me-down jackets, and they made the whole city listen.", "She says the garage sounded like a radio from another street.", "She smiles and says he shopped at the corner like everybody else." },
+        .fr = { 2, 1, 2 }, .fs = 43, .fem = 1, .looki = 7, .work = -1, .home = -1, .sched = 0,
+        .friend = { "Mama June says the corner never sleeps, even when the police drive through slow.", "She tells you the chalk is just children, not a curse. Then she looks the other way." }, .pers = P_WARM },
+    { 132, 5.8, 5.8, "GARAGE KID", { "My uncle says the garage mix is still on a reel in the garage.", "He does not let anybody touch the reel. He says the tape will finish on its own.", "Do not go in there asking for a free dub. He charges everyone, even friends.", "He keeps a pistol by the lift and a shotgun behind the door." },
+        .q = "WHAT IS ON THE REEL?", .opt = { "A SONG", "A SECRET", "NOTHING" },
+        .reply = { "He says it is a song that starts quiet and ends with a bass line you feel in your teeth.", "He shrugs. \"A secret costs a coin.\"", "He says nothing is on the reel but dust, and laughs too loud." },
+        .fr = { 1, 2, 2 }, .fs = 44, .looki = 2, .work = -1, .home = -1, .sched = 0,
+        .friend = { "The kid says if you bring the right tape to the garage, the door opens.", "He tells you the Pyramid has a hum that gets into every recording near it." }, .pers = P_SHARP },
+};
+
+// ---------------------------------------------------------------- 5: RIVERSIDE WAREHOUSES
+// Brick docks, a cross wall and robed watchers with torches. The warehouse at the north-west corner is
+// the final pressing: it stays dark until all eight masters are recorded.
+static const Bldg B_RV[] = {
+    { -36, -32, -12, -14, 6.0f, fa_warehouse_bin, 76, 20, 24, 0, "RIVERSIDE WAREHOUSE", K_FINAL, 0 },
+    { 12, -32, 36, -14, 5.0f, fa_docks_bin, 58, 54, 56, 0, "RIVER DOCKS", K_LOCKED, 0 },
+    { 12, 14, 34, 28, 4.5f, fa_docks_bin, 54, 50, 52, 1, "RIVERSIDE FREIGHT", K_LOCKED, 0 },
+};
+static const Exit E_RV[] = {
+    { 36, 0, "HYDE PARK", "The road east runs back to Hyde Park. A: walk it.", 3, -33, 0 },
+    { 0, -36, "THE PYRAMID", "The road north leads to the Pyramid. A: walk it.", 6, 0, 33 },
+    { 0, 36, "WHITEHAVEN", "The road south runs to Four Corners. A: walk it.", 4, 0, -33 },
+};
+static const NpcDef N_RV[] = {
+    { 133, 5.8, 5.6, "DOCKER", { "Docks are closed. They have been closed since the last ship turned around.", "Leave the robed men alone. They carry torches and they do not talk.", "A cross is painted on the wall down south. It was not there last week.", "The warehouse on the north-west corner opens for one night only. Eight tapes. Then it is done." },
+        .q = "WHO ARE THE ROBED MEN?", .opt = { "WATCHERS", "PARTY", "NOBODY" },
+        .reply = { "He says they watch the river and count the cars that never arrive.", "He laughs. \"They do not dance.\"", "He looks at the water. \"That is what they want you to think.\"" },
+        .fr = { 2, 1, 2 }, .fs = 45, .looki = 5, .work = -1, .home = -1, .sched = 0,
+        .friend = { "The docker says the watchers scatter like birds when you walk straight at them.", "He tells you the warehouse floor is chalked with eight boxes, one for each tape." }, .pers = P_GRUFF },
+    { 134, -5.8, 5.6, "WATCHER", { "The river keeps its own time. You should go back to the street.", "We are not here for you. We are here for the eight.", "When they are all together, the door will open by itself.", "Carry what you have earned. Nothing here is free." },
+        .q = "WHAT IS BEHIND THE DOOR?", .opt = { "THE TRUTH", "THE DEVIL", "NOTHING" },
+        .reply = { "The watcher says the truth is a room with eight tapes and a fire.", "\"There is no devil. There is a market.\"", "\"Nothing. That is the answer. Now walk.\"" },
+        .fr = { 2, 2, 1 }, .fs = 46, .looki = 4, .work = -1, .home = -1, .sched = 0,
+        .friend = { "The watcher says burn the tapes and the river goes quiet.", "The watcher says keep them and the street will never sleep again." }, .pers = P_DEADPAN },
+};
+
+// ---------------------------------------------------------------- 6: THE PYRAMID
+// The arena at the north road: car park, fence, lit cap and the BASS PRO sign on the old building.
+// The Pyramid hum is a unique recording bonus for any tape cut in the car park.
+static const Bldg B_PY[] = {
+    { -26, -36, 26, -14, 8.0f, fa_pyramid_bin, 66, 58, 96, 0, "THE PYRAMID", K_LOCKED, 0 },
+};
+static const Exit E_PY[] = {
+    { 0, 36, "RIVERSIDE", "The road south runs back to the Riverside warehouses. A: walk it.", 5, 0, -33 },
+};
+static const NpcDef N_PY[] = {
+    { 135, 5.8, 5.6, "TOUR GUIDE", { "The Pyramid. Built in 1991. People say a crystal skull went missing when they finished it.", "They say Koopsta Knicca saw robed men at the Riverside warehouse when they shot the Mystic Styles cover.", "Now it is a Bass Pro shop. Half the city still calls it the Pyramid.", "Stand still by the fence and you can hear a hum. Record a tape here and the hum comes with it." },
+        .q = "WHAT IS THE HUM?", .opt = { "THE BUILDING", "THE ROAD", "THE TAPE" },
+        .reply = { "He says the building hums because it is older than the parking lot around it.", "He says the road hums because every car in Memphis uses it to leave.", "He grins. \"That is the only one that matters.\"" },
+        .fr = { 2, 2, 1 }, .fs = 47, .looki = 8, .work = -1, .home = -1, .sched = 0,
+        .friend = { "The guide says TINI from 19 Tini 5 is waiting out by the arena door tonight.", "He says recording near the Pyramid puts a ghost in the mix that no studio can fake." }, .pers = P_POLITE },
+    { 136, -5.8, 5.6, "HUM", { "I hold the fence and listen. That is all I do.", "People say the Pyramid is a power spot. It is a big room with bad air conditioning.", "If you record here, leave the hum in. It sells.", "They put a Bass Pro on it. You cannot curse a building that sells fishing rods." },
+        .q = "CAN YOU HEAR IT?", .opt = { "THE HUM", "SILENCE", "NOTHING" },
+        .reply = { "He closes his eyes. \"Right there. Under the traffic.\"", "He says silence is just the hum holding its breath.", "He opens his eyes and says, \"That is what most people hear.\"" },
+        .fr = { 1, 2, 2 }, .fs = 48, .looki = 6, .work = -1, .home = -1, .sched = 0,
+        .friend = { "Hum says the light on the Pyramid cap was the first thing he ever saw from his window.", "He tells you the last tape sits in the parking lot with TINI." }, .pers = P_QUIRK },
+};
+
+// ---------------------------------------------------------------- the seven districts
 static const District DIST[NDIST] = {
     { "SMOKEY CITY", 0, B_HW, N_(B_HW), E_HW, N_(E_HW), N_HW, N_(N_HW), { 6, 5, 13 }, 1, 0, 18 },
     { "FRAYSER", 5, B_CA, N_(B_CA), E_CA, N_(E_CA), N_CA, N_(N_CA), { 8, 4, 12 }, 2, 0, -28 },
     { "RALEIGH", 5, B_OM, N_(B_OM), E_OM, N_(E_OM), N_OM, N_(N_OM), { 10, 5, 10 }, 3, 0, 28 },
     { "HYDE PARK", 5, B_WR, N_(B_WR), E_WR, N_(E_WR), N_WR, N_(N_WR), { 3, 5, 11 }, 4, 26, 0 },
+    { "WHITEHAVEN - FOUR CORNERS", 6, B_WC, N_(B_WC), E_WC, N_(E_WC), N_WC, N_(N_WC), { 9, 5, 14 }, 1, 0, 18 },
+    { "RIVERSIDE WAREHOUSES", 7, B_RV, N_(B_RV), E_RV, N_(E_RV), N_RV, N_(N_RV), { 5, 6, 12 }, 2, 0, 18 },
+    { "THE PYRAMID", 8, B_PY, N_(B_PY), E_PY, N_(E_PY), N_PY, N_(N_PY), { 16, 6, 14 }, 3, 0, 18 },
 };
 
 // ---------------------------------------------------------------- ground spots used by the world code that still refers

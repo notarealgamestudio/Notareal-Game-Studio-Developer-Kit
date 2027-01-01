@@ -193,31 +193,32 @@ def studio_tap(x, yb, hold_n=4, gap=None):
     """touch a button and hold the pen until the studio's next scan has seen it; then lift and wait for the
     studio to scan the lifted pen twice, so the next tap starts a fresh edge (a tap between two scans is merged)"""
     studio_sync(1)
-    f0 = rl(S['frame'])
     emu.input.touch_set_pos(x, yb + TOFF)
     for _ in range(300):
         run(1)
-        if rl(S['frame']) != f0: break
+        if rl(S['gdown']) == 1: break
     run(hold_n)
     emu.input.touch_release()
     studio_sync(3)
 
 studio_tap(108, 94)                       # SPEED +
 check('SPD+ knob turns the press speed up', rl(S['press_spd']) == 115, 'press_spd %d' % rl(S['press_spd']))
-studio_tap(34, 159)                       # PRESS DUB (sampled)
+studio_tap(160, 154)                      # PRESS DUB (sampled)
 print('press: cursed', rl(S['ec_cursed']), 'plain', rl(S['ec_plain']), 'sample', rl(S['ec_sample_val']), 'note', repr(cstr(S['life_note'])), flush=True)
 check('PRESS DUB turns the recorded sample into a cursed dub', rl(S['ec_cursed']) == 1 and rl(S['ec_sample_val']) == 0)
-studio_tap(98, 159)                       # PLAIN DUB
+studio_tap(225, 154)                      # PLAIN DUB
 check('PLAIN DUB presses a plain dub', rl(S['ec_plain']) == 1)
-studio_tap(239, 114)                      # beat ">"
+run(20)
+studio_tap(236, 124, hold_n=8)             # beat ">"
+if rl(S['press_beat']) == 0: studio_tap(238, 128, hold_n=8)
 run(8)
 check('the captured master unlocks its beat on the press desk', rl(S['press_beat']) == 1, 'beat %d' % rl(S['press_beat']))
 shot('ms21_press_master')
-studio_tap(34, 7)                         # SEQ tab
+studio_tap(64, 12)                        # MAKE page (SEQ first)
 run(10)
 check('SEQ tab opens the beat sequencer', rs(S['view']) == 1, 'view %d' % rs(S['view']))
 shot('ms21_seq')
-studio_tap(10, 7)                         # back to the PRESS desk
+studio_tap(22, 12)                        # back to the PRESS page
 run(10)
 check('PRS tab returns to the press desk', rs(S['view']) == 0)
 
@@ -447,11 +448,11 @@ ent = rs(S['prompt_door']) >= 0
 if ent:
     tap(Keys.KEY_A, 8, 30); run(40)
 check('MS-28: walked back to the TAPE LAB door and entered the studio', ent and rs(S['view']) == 0)
-studio_tap(56, 7); run(10)              # PAD tab
+studio_tap(64, 12); studio_tap(94, 38); run(10)   # MAKE page, PAD sub-page
 wb(S['P'] + 40, 0)                      # row 0 starts on the kick
-studio_tap(20, 148)                     # SND- : step back through the sound list, wraps to the last recorded sample
+studio_tap(80, 154)                     # SND- : step back through the sound list, wraps to the last recorded sample
 s1 = r8(S['P'] + 40); k1 = rl(S['samp_one_kind'])
-studio_tap(62, 148)                     # SND+ : forward again, back to the kick
+studio_tap(112, 154)                    # SND+ : forward again, back to the kick
 s2 = r8(S['P'] + 40)
 print('studio sample row: view', rs(S['view']), 'SND- -> 0x%02x (sample voice kind %d), SND+ -> 0x%02x' % (s1, k1, s2), flush=True)
 check('MS-28: the recorded SCREAM death sample is a selectable song row on the PAD (0x89) and plays the sample voice', s1 == 0x89 and k1 == 9 and s2 == 0)
@@ -461,8 +462,8 @@ check('MS-29 symbols present', all(k in S for k in ('vinyl_on', 'hook_sel', 'mel
 P = S['P']
 def pu8(o): return r8(P + o)
 def pu16(o): return rl(P + o) & 0xffff
-studio_tap(126, 7); run(10)              # SNG tab (5 * 23 + 11)
-studio_tap(224, 134); run(8)             # PHONK 132 template button (196..254, 126..142)
+studio_tap(106, 12); run(10)             # SONG page
+studio_tap(217, 126); run(8)             # PHONK 132 template button (182..252, 114..138)
 ch8 = [pu8(22 + i) for i in range(8)]; snd8 = [pu8(40 + i) for i in range(8)]
 nmP = cstr(P, 16)
 print('MS-29 template: %r bpm %d chainlen %d song %d root %d tape %d chain %s snd %s vinyl %d cb %d decay %d' %
@@ -484,7 +485,7 @@ def drain_ring():
         a = MB + 28 + ((seen_w + k) % 32) * 16
         evs.append((rl(a), rl(a + 4), rl(a + 8), rl(a + 12)))
     seen_w = w
-studio_tap(20, 25)                       # PLAY (top bar 2..44, 17..33)
+studio_tap(22, 180)                      # PLAY (bottom transport bar 2..44, 168..192)
 # the studio loop runs the sequencer once per studio frame; under the 3D room draw a frame takes about two DS
 # frames, so the 8-bar chain needs ~1600 emulated frames (stop early at the wrap to chain position 0)
 chains = []
@@ -508,44 +509,45 @@ check('MS-29: vinyl texture loops on channel 15 and the riser fires on channel 6
 check('MS-29: cowbell lead (ch 9), 808 bass (ch 7), kick (ch 0), clap (ch 1) and open hat (ch 4) all play',
       smp.get(9, 0) >= 24 and smp.get(7, 0) >= 16 and smp.get(0, 0) >= 32 and smp.get(1, 0) >= 16 and smp.get(4, 0) >= 8)
 stop_i = len(evs)
-studio_tap(20, 25); run(6)               # STOP
+studio_tap(22, 180); run(6)              # STOP
 for _ in range(6): run(1); drain_ring()
 stop_kill15 = any((w0 & 0xff) == 4 and ((w0 >> 8) & 15) == 15 for w0, w1, w2, w3 in evs[stop_i:])
 check('MS-29: STOP stops transport and kills the vinyl channel 15', rl(S['playing']) == 0 and stop_kill15)
 # MEL: the HOOK button writes toolkit hook 1 (F F G Ab) into pattern A (the template toast is long gone after 940 frames)
-studio_tap(103, 7); run(8)               # MEL tab (4 * 23 + 11)
-studio_tap(200, 179); run(4)             # HOOK button (150..252, 171..187)
+studio_tap(64, 12); studio_tap(218, 38); run(8)   # MAKE page, MEL sub-page
+studio_tap(239, 154); run(4)             # HOOK button (224..254, 142..166)
 hk = [pu8(1509 + s) for s in range(16)]
 print('MS-29 MEL hook: hook_sel', rl(S['hook_sel']), 'mel A', hk[:8], flush=True)
 check('MS-29: MEL HOOK writes F F G Ab into pattern A and cycles to the next hook',
       hk == [17, 255, 17, 255, 19, 255, 20, 255, 17, 255, 17, 255, 19, 255, 20, 255] and rl(S['hook_sel']) == 1)
 # 808: the two groove buttons write F F F C and F G Ab F into pattern A
-studio_tap(80, 7); run(8)                # 808 tab (3 * 23 + 11)
-studio_tap(60, 167); run(4)              # 808 F F F C (2..126, 160..174)
+studio_tap(64, 12); studio_tap(156, 38); run(8)   # MAKE page, 808 sub-page
+studio_tap(167, 154); run(4)             # 808 F F F C (140..194, 142..166)
 b0 = [pu8(69 + 7 * 32 + s) for s in range(16)]; n0 = [pu8(1349 + s) for s in range(16)]   # pattern A row 7 = 69 + 7*32, notes = 69 + 5*256 = 1349
-studio_tap(190, 167); run(4)             # 808 F G Ab F (128..252, 160..174)
+studio_tap(223, 154); run(4)             # 808 F G Ab F (196..250, 142..166)
 n1 = [pu8(1349 + s) for s in range(16)]
 print('MS-29 808 grooves: F F F C hits', [s for s in range(16) if b0[s]], 'notes', [n0[s] for s in (0, 4, 8, 12)], 'F G Ab F notes', [n1[s] for s in (0, 4, 8, 12)], flush=True)
 check('MS-29: 808 groove buttons write F F F C then F G Ab F on steps 0/4/8/12',
       [s for s in range(16) if b0[s]] == [0, 4, 8, 12] and [n0[s] for s in (0, 4, 8, 12)] == [0, 0, 0, 7] and
       [n1[s] for s in (0, 4, 8, 12)] == [0, 2, 3, 0] and b0[2] == 0)
 # MIX: vinyl toggle + master slider
-studio_tap(149, 7); run(8)               # MIX tab (6 * 23 + 11)
+studio_tap(148, 12); run(8)              # MIX page
+studio_tap(128, 38); run(8)              # MASTER sub-page
 shot('ms29_mix')
 check('MS-29: MIX opens with the loaded master level 112 and vinyl on', rs(S['view']) == 6 and pu8(19) == 112 and rl(S['vinyl_on']) == 1)
 mi = len(evs)
-studio_tap(223, 151); run(4)             # VINYL button (194..252, 143..159)
+studio_tap(63, 104); run(4)              # VINYL button (2..124, 92..116)
 v_off = rl(S['vinyl_on'])
-studio_tap(223, 151); run(4)
+studio_tap(63, 104); run(4)
 v_on = rl(S['vinyl_on'])
 check('MS-29: MIX VINYL toggles the texture bed off and on', v_off == 0 and v_on == 1)
-studio_tap(59, 168); run(4)              # MASTER slider drag: DS touch reports x+1 -> gx 60 (bar 34..150, 162..174)
+studio_tap(59, 126); run(4)              # MASTER slider drag: DS touch reports x+1 -> gx 60 (bar 34..150, 114..138)
 m1 = pu8(19)
 for _ in range(4): run(1); drain_ring()
 mst = [((w0 >> 16) & 0x7f) for w0, w1, w2, w3 in evs[mi:] if (w0 & 0xff) == 7]
 print('MS-29 MIX master: touch x=59 (gx 60) ->', m1, 'MB_MASTER vols', mst, flush=True)
 check('MS-29: MASTER slider changes P.master and posts MB_MASTER with the new level', 20 <= m1 <= 35 and m1 == (60 - 35) * 127 // 114 and m1 in mst)
-studio_tap(135, 168); run(4)             # back to 112 (gx 136: (136-35)*127/114 = 112)
+studio_tap(135, 126); run(4)             # back to 112 (gx 136: (136-35)*127/114 = 112)
 m2 = pu8(19)
 print('MS-29 MIX master back:', m2, flush=True)
 check('MS-29: MASTER slider returns to 112', m2 == 112)

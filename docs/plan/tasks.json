@@ -5449,6 +5449,31 @@
       "owner": "freebuff",
       "updated": "2026-12-31",
       "notes": "Build passes (1,256,048 B, md5 d2a1039511314ca58eb9e9a074c1c111; copies match). north_nightlife_probe.py RESULT PASS 20 PASS / 0 FAIL, including walk-up TALK prompt, A opens conversation, greeting to topic hub, WHAT NEXT? progression hint. north_replan_probe.py RESULT: MS-29 OK 71 PASS / 0 FAIL on the final ROM. Initial new talk test failed because A near the spawn took passing traffic before talking; reordered A so doors, exits and people win over cars and matched the prompt. Node checks: test_tasks 36/0, test_docs 86/0, test_knowledge 41/0. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, browser editor, and every new facade in-game (generator contact sheet checked; in-game screenshots ms21_start, ms21_master, ms21_after_shop, ms27_steal viewed)."
+    },
+    {
+      "id": "MS-33",
+      "phase": 8,
+      "title": "North Memphis release pass: finish the story, rebuild screens, fix studio timing, add guidance and club story, polish driving/combat, update the editor and expand the map",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/engine/northmemphis/source/town_data.h",
+        "ds/kit/nrnorthmemphis.js",
+        "ds/editor/editor_games3d.js"
+      ],
+      "deliverable": "Complete 8-master final night and burn/keep endings; clean rebuilt bottom screen; studio real-time clock and grouped large-button pages; guided first job with fail/retry and payout card; clubs used in the main story; driving/combat feel pass with more car types, feedback and foot police; North Memphis editor updated for the current game and exportable; Whitehaven Four Corners, Riverside and the Pyramid added to the map; QA probe and hardware/sound checklist.",
+      "done_when": "make exit 0; north_nightlife_probe.py, north_replan_probe.py, new release checks and node tests pass; session log, task board and nrknowledge F entry updated; ROM copied to all three paths with matching md5; commit and push main.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-32"
+      ],
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2027-01-01",
+      "notes": "Done by freebuff. All 9 ranked follow-ups from MS-32: 8-master story with final warehouse night and BURN/KEEP endings; rebuilt bottom HUD/map; studio real-frame timing and 6 large-button pages; updated North Memphis editor with .nmpack export/import; guided FIRST JOB with retry and payout; club SHOW NIGHT story role; 3 car classes, horn, crash/hit feedback, foot police; hardware/sound QA checklist and release probe; Whitehaven, Riverside and Pyramid added on a tree road map. Final ROM 1,306,224 B md5 24adf11fb94834480d7e447d9d2a6735 at all three paths. Verified: make exit 0; north_release_probe.py --strict 11 PASS 0 FAIL; north_nightlife_probe.py PASS 20/0; north_replan_probe.py MS-29 OK 71/0; node tests test_tasks, test_docs, test_knowledge, test_kit 50/0, test_northmemphis_editor 36/0. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, browser editor UI."
     }
   ]
 }

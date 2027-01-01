@@ -1,0 +1,70 @@
+# North Memphis hardware and sound QA checklist
+
+Date: 2027-01-01. This is the owner checklist for the North Memphis release ROM on the
+Anbernic RG DS Plus. Emulator checks do not replace a real device check.
+
+## ROM to copy
+
+- Release ROM: `ds/artifacts/memphis_sigil/north_memphis.nds`
+- Matching download copy: `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds`
+- Record the final size and md5 from the build report or `md5sum` before copying.
+- Release build: 1,306,224 bytes, md5 `24adf11fb94834480d7e447d9d2a6735`. Two other copies have the same md5:
+  `ds/engine/northmemphis/nr_northmemphis.nds` and the download copy above.
+
+## Open it on the RG DS Plus
+
+1. Connect the RG DS Plus by USB or remove its SD card. Copy the ROM into the device's `roms/NDS` folder.
+2. Start RetroArch. Use **Load Content** and pick the ROM from `roms/NDS`.
+3. Pick the **DraStic** core when RetroArch asks for a core.
+4. Do not rename the ROM inside the folder unless RetroArch still finds it. Keep the `.nds` extension.
+5. Use the touch screen for the bottom panel (map, prompts, studio controls). Use the D-pad and buttons for play.
+6. Saves use three slots. Check that the save survives a full app exit and a new boot.
+
+## Controls to check
+
+| Input | Street | Driving | Studio |
+|---|---|---|---|
+| D-pad | Walk and turn the camera | Gas, brake and steer | Menus |
+| A | Talk, enter, confirm, save | Step out of the car | Confirm and press buttons |
+| B | Run, cancel, leave a menu | Cancel menu | Back to street |
+| X | Reload the gun | Reload / menu back | Play or stop the song |
+| L | Switch weapon / next radio station | Next radio station | Change page |
+| R | Fire / hold on a fresh body to record | Fire a drive-by | — |
+| START | Pause menu (save/load/radio/quit) | Pause menu | Back to street |
+| Touch | Bottom-screen map and prompts | Bottom-screen panel | Bottom-screen controls |
+
+## Pass/fail checklist
+
+Fill in Pass, Fail or Notes for the real device. Mark anything you could not hear or feel as Not checked.
+
+| Area | What to check | Result | Notes |
+|---|---|---|---|
+| Boot mark | No keys: NOTAREAL studio mark shows for about one to two seconds, then the title or game appears. A, START or touch skips it. | | |
+| Title and start | Title shows cleanly; START enters SMOKEY CITY without a crash or frozen screen. | | |
+| World loop | Walk 20 steps, turn the camera, open the map, wait 30 seconds. No freeze or garbled screen. | | |
+| Streets and venues | Clear signs and centred doors at CRYSTAL PALACE, THE PALOMINO, DICE HOUSE, POKER ROOM, JUKE JOINT, TAPE LAB, CORNER STORE. | | |
+| New districts | Reach WHITEHAVEN - FOUR CORNERS, RIVERSIDE and THE PYRAMID by road; no road loops back into itself. | | |
+| NPC talk | Walk up to a person: `A: TALK TO <NAME>` shows. A opens the talk; `WHAT NEXT?` gives progress and club directions. | | |
+| Story loop | Kill a producer, hold R on the fresh body, press at the TAPE LAB, sell on the corner. Master count rises. | | |
+| All eight masters | Check every district has its producer and all eight tape names can be captured. | | |
+| Final night | With 8/8 masters, the warehouse night opens. Both burn and keep choices finish and change the street. | | |
+| First job | The first job teaches kill, record, press and sell with clear steps, fail/retry and a payout card. | | |
+| Clubs and games | CRYSTAL PALACE, JUKE JOINT and THE PALOMINO open and run; dice and poker open and take bets. | | |
+| Driving | Gas, brake, steer, handbrake feel stable; traffic and parked cars collide; cars do not pass through the map edge. | | |
+| Combat | Gun is visible in the player's hand; shots, hits, reload and weapon switch read clearly; police react. | | |
+| Studio timing | Open the TAPE LAB studio, play a 132 BPM song for 30 seconds beside a metronome or tap count. Tempo stays steady when the room is on screen. | | |
+| Studio pages | Bottom-screen studio pages have clear groups and large buttons; every old tool is still reachable. | | |
+| Audio by ear | Boot mark, title, street music, radio, gun, cars, doors, clubs and studio playback have no loud crackle, silence or cut-out. Check both speakers and headphones. | | |
+| Save and reload | Pause > SAVE GAME > active slot. Quit to title or turn off the device. Boot again and load: cash, district, masters, FEAR and pimping state return. | | |
+| Frame feel | Try the game at the device's 30, 45 and 60 fps limits if available. Controls and studio tempo stay usable. | | |
+| Touch | Bottom-screen taps hit the intended button; no tap is lost after releasing the pen. | | |
+| Long run | Play for 10 minutes across two districts, open the studio and return to the street. No crash or memory error. | | |
+
+## Verified in emulator and still open
+
+- Headless DeSmuME checks: `bash ds/tests/run_north_release_checks.sh` runs the release probe, node tests and screenshot capture.
+- Release probe (`--strict`): 11 PASS, 0 FAIL. It checks the NOTAREAL boot mark, title, SMOKEY CITY start, 600-frame world loop, pause-menu save/load of cash and of ending/show-night/guided-job progress, plus district, master-tape, ending, studio-timing and feature content.
+- Other headless runs on the release ROM: `north_nightlife_probe.py` PASS 20/0; `north_replan_probe.py` RESULT: MS-29 OK 71/0. Editor and kit tests pass (36/0 and 50/0).
+- Emulator checks can show boot, title, world loop, save/reload, symbols, district names, 8-master content, endings and studio timing code. They cannot prove real speaker sound, real button feel, touch-panel accuracy, SD-card saving or RG DS Plus frame rate.
+- Audio by ear and the RG DS Plus device run are **not verified** until the owner fills the table above.
+- If the touch screen or save fails, note the exact step and the screen shown; that is the first thing to fix.

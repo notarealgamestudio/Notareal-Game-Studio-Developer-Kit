@@ -191,72 +191,128 @@ function g3CampaignButtons(getLevel, name, romTitle, labels) {
     ];
 }
 
-/* ================================================================== North Memphis (music game) */
+/* ================================================================== North Memphis (real DS game content) */
 function hollowPanel(box) {
     if (typeof NRNorthMemphis === 'undefined') return;
     let C = NRNorthMemphis.content(P);
     g3SyncWorld(C.world);
-    const commit = () => { NRNorthMemphis.set(P, C); g3SyncWorld(C.world); dirty = true; };   /* keep the edited objects the panel is bound to; P gets a repaired copy */
-    const stats = () => {
-        const s = NRNorthMemphis.stats(C), v = NRNorthMemphis.validate(C), camp = NRNorthMemphis.campaign(C);
-        return `${s.areas} areas (${s.gigs} gig venues), ${s.rivals} rivals, ${s.sigils} sigils, ${s.objectives} track/sigil objectives, ${s.gates} gated areas, final rival ${camp.finalRival ? camp.finalRival.name : 'missing'}.` + (v.warnings.length ? ' ⚠️ ' + v.warnings.slice(0, 2).join(' ') : '');
+    const commit = () => { NRNorthMemphis.set(P, C); g3SyncWorld(C.world); dirty = true; updateStat(); };
+    const statLine = el('p', { class: 'hint' }, '');
+    const validLine = el('div', { class: 'hint', style: 'margin:4px 0' }, '');
+    const updateStat = () => {
+        const s = NRNorthMemphis.stats(C), v = NRNorthMemphis.validate(C), r = NRNorthMemphis.simulateRelease(C);
+        statLine.textContent = `${s.districts} districts, ${s.masters} producer-masters, ${s.beats} master beats, ${s.clubs} live clubs, ${s.backRooms} back rooms, ${s.endings} endings. Win path: ${r.ok ? 'OK (' + r.state.masters.length + '/8 masters, ' + r.state.beats.length + ' beats, final night and burn/keep endings reachable)' : 'blocked'}.`;
+        validLine.innerHTML = '';
+        if (v.errors.length) validLine.append(el('div', {}, '❌ ' + v.errors.join(' ')));
+        if (v.warnings.length) validLine.append(el('div', {}, '⚠️ ' + v.warnings.join(' ')));
+        if (!v.errors.length && !v.warnings.length) validLine.append(el('div', {}, '✅ All checks pass.'));
     };
-    const statLine = el('p', { class: 'hint' }, stats());
-    const areasBox = el('div', {}), rivalsBox = el('div', {}), sigBox = el('div', {});
+    const txtIn = (o, k, len, w) => el('input', { value: o[k] || '', maxlength: len, style: 'width:' + (w || 150) + 'px', onchange: e => { o[k] = e.target.value.slice(0, len); commit(); } });
+    const numIn = (o, k, mn, mx, step, w) => el('input', { type: 'number', min: mn, max: mx, step: step || 1, value: o[k], style: 'width:' + (w || 60) + 'px', onchange: e => { o[k] = Math.max(mn, Math.min(mx, +e.target.value || 0)); commit(); } });
+    const selIn = (o, k, opts, after) => el('select', { onchange: e => { o[k] = e.target.value; commit(); if (after) after(); } }, ...opts.map(opt => {
+        const v = typeof opt === 'object' ? opt.v : opt, label = typeof opt === 'object' ? opt.t : String(opt);
+        const x = el('option', { value: v }, label); if (String(o[k]) === String(v)) x.selected = true; return x;
+    }));
+    const selNum = (o, k, names) => el('select', { onchange: e => { o[k] = +e.target.value; commit(); } }, ...names.map((n, i) => { const x = el('option', { value: i }, i + ' - ' + n); if (+o[k] === i) x.selected = true; return x; }));
+    const distOpts = () => C.districts.map(d => ({ v: d.id, t: d.name }));
 
-    const drawAreas = () => {
-        areasBox.innerHTML = '';
-        C.areas.forEach((a, i) => {
-            const row = el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' });
-            row.append(g3Txt(a, 'name', 28, 150), g3Sel(a, 'kind', NRNorthMemphis.KINDS, commit), g3Num('respect', a, 'open', 0, 999, commit),
-                el('label', { title: 'a sigil the player must own before this area opens' }, 'gate ', g3Sel(a, 'sigil', [''].concat(C.sigils.map(x => x.id)), commit)),
-                el('label', { title: 'the track/sigil this area holds' }, 'objective ', g3Txt(a.objective, 'name', 40, 160)),
-                g3Sel(a.objective, 'kind', [''].concat(NRNorthMemphis.OBJECTIVE_KINDS), commit),
-                el('label', { title: 'the last area: needs every objective and ends with the final rival' }, el('input', { type: 'checkbox', checked: !!a.final, onchange: e => { a.final = e.target.checked; commit(); } }), ' final'),
-                el('label', { title: 'cash a DJ gig here pays' }, '$ ', el('input', { type: 'number', min: 0, max: 9999, value: a.pay, style: 'width:66px', onchange: e => { a.pay = +e.target.value || 0; commit(); } })),
-                el('input', { type: 'color', value: a.col, style: 'width:32px;height:22px;padding:0', onchange: e => { a.col = e.target.value; commit(); } }),
-                g3BuildingLook(a, commit), g3Txt(a, 'about', 140, 260),
-                el('button', { class: 'mini alt', onclick: () => { C.areas.splice(i, 1); commit(); drawAreas(); statLine.textContent = stats(); } }, '✕'));
-            areasBox.append(row);
+    const distBox = el('div', {}), masterBox = el('div', {}), beatBox = el('div', {}), loopBox = el('div', {}), venueBox = el('div', {}), endBox = el('div', {});
+    const drawDistricts = () => {
+        distBox.innerHTML = '';
+        C.districts.forEach((d, i) => {
+            const links = el('span', { class: 'row wrap' }, ...C.districts.filter(x => x.id !== d.id).map(o => {
+                const c = el('label', { title: 'road link to ' + o.name }, el('input', { type: 'checkbox', checked: (d.links || []).includes(o.id), onchange: e => { if (!Array.isArray(d.links)) d.links = []; if (e.target.checked) { if (!d.links.includes(o.id)) d.links.push(o.id); } else d.links = d.links.filter(x => x !== o.id); commit(); } }), o.name);
+                return c;
+            }));
+            distBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
+                txtIn(d, 'name', 32, 150), el('label', { title: 'the landmark the district card and map show' }, 'landmark ', txtIn(d, 'landmark', 64, 180)),
+                el('label', {}, 'spawn x ', numIn(d.spawn, 'x', -38, 38, 0.5, 54), ' z ', numIn(d.spawn, 'z', -38, 38, 0.5, 54)),
+                el('label', {}, 'colour ', el('input', { type: 'color', value: d.col, style: 'width:32px;height:22px;padding:0', onchange: e => { d.col = e.target.value; commit(); } })),
+                el('span', { class: 'row wrap' }, 'roads: ', links),
+                el('label', {}, 'about ', txtIn(d, 'about', 160, 240)),
+                el('button', { class: 'mini alt', onclick: () => { if (C.districts.length <= 1) return notify('North Memphis needs at least one district.'); C.districts.splice(i, 1); commit(); dirty = true; renderAll(); } }, '✕')));
         });
-        areasBox.append(el('button', { class: 'alt', onclick: () => { C.areas.push({ id: 'area' + (C.areas.length + 1), name: 'New area', about: '', kind: 'hub', open: 0, sigil: '', pay: 0, col: '#5a4a8a', final: false, objective: { kind: 'track', name: '' } }); commit(); drawAreas(); } }, '+ Add area'));
+        distBox.append(el('button', { class: 'alt', onclick: () => { const id = 'district' + (C.districts.length + 1); C.districts.push({ id, name: 'NEW DISTRICT', landmark: 'Street corner', about: '', links: C.districts.length ? [C.districts[0].id] : [], spawn: { x: 0, z: 0 }, col: '#5a4a8a' }); commit(); dirty = true; renderAll(); } }, '+ Add district'));
     };
-    const drawRivals = () => {
-        rivalsBox.innerHTML = '';
-        C.rivals.forEach((r, i) => {
-            rivalsBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
-                g3Txt(r, 'name', 28, 130), el('label', {}, 'in ', g3Sel(r, 'area', C.areas.map(a => a.id), commit)), g3Txt(r, 'style', 80, 180),
-                el('label', {}, '$ ', el('input', { type: 'number', min: 0, max: 9999, value: r.reward.cash, style: 'width:64px', onchange: e => { r.reward.cash = +e.target.value || 0; commit(); } })),
-                el('label', {}, 'respect ', el('input', { type: 'number', min: 0, max: 999, value: r.reward.respect, style: 'width:56px', onchange: e => { r.reward.respect = +e.target.value || 0; commit(); } })),
-                el('label', { title: 'the sigil beating this rival grants' }, 'gives ', g3Sel(r, 'sigil', [''].concat(C.sigils.map(x => x.id)), commit)),
-                ...g3PersonLook(r, commit, true),
-                el('button', { class: 'mini alt', onclick: () => { C.rivals.splice(i, 1); commit(); drawRivals(); } }, '✕')));
+    const drawMasters = () => {
+        masterBox.innerHTML = '';
+        C.masters.forEach((m, i) => {
+            masterBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
+                el('span', { class: 'hint' }, '#' + (i + 1)), txtIn(m, 'producer', 28, 120), el('label', {}, 'tape ', txtIn(m, 'tape', 48, 170)), el('label', {}, 'short ', txtIn(m, 'short', 32, 120)),
+                el('label', {}, 'turf ', selIn(m, 'district', distOpts())),
+                el('label', {}, 'x ', numIn(m, 'x', -38, 38, 0.5, 54), ' z ', numIn(m, 'z', -38, 38, 0.5, 54)),
+                el('button', { class: 'mini alt', onclick: () => { C.masters.splice(i, 1); commit(); dirty = true; renderAll(); } }, '✕')));
         });
-        rivalsBox.append(el('button', { class: 'alt', onclick: () => { C.rivals.push({ id: 'rival' + (C.rivals.length + 1), name: 'New rival', area: C.areas[0].id, style: '', reward: { cash: 100, respect: 8 }, sigil: '' }); commit(); drawRivals(); } }, '+ Add rival'));
+        masterBox.append(el('button', { class: 'alt', onclick: () => { const id = 'master' + (C.masters.length + 1), beatMaster = C.masters.length ? C.masters[C.masters.length - 1].district : (C.districts[0] ? C.districts[0].id : ''); C.masters.push({ id, producer: 'NEW PRODUCER', tape: 'NEW TAPE', short: 'NEW TAPE', district: beatMaster, x: 0, z: 0 }); C.beats.push({ master: id, name: 'NEW BEAT', bpm: 140, kit: 0, tape: 2, groove: 0, transpose: 0, chain: [0, 1, 0, 1] }); commit(); dirty = true; renderAll(); } }, '+ Add master and beat'));
     };
-    const drawSigils = () => {
-        sigBox.innerHTML = '';
-        C.sigils.forEach((s, i) => sigBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
-            g3Txt(s, 'name', 28, 140), g3Txt(s, 'how', 120, 220), g3Txt(s, 'place', 40, 120), g3Txt(s, 'unlocks', 120, 220),
-            el('button', { class: 'mini alt', onclick: () => { C.sigils.splice(i, 1); commit(); drawSigils(); } }, '✕'))));
-        sigBox.append(el('button', { class: 'alt', onclick: () => { C.sigils.push({ id: 'sigil' + (C.sigils.length + 1), name: 'New sigil', unlocks: '', how: '', place: '' }); commit(); drawSigils(); } }, '+ Add sigil'));
+    const drawBeats = () => {
+        beatBox.innerHTML = '';
+        C.beats.forEach((b, i) => {
+            const chainVal = (b.chain || []).join(' ');
+            beatBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
+                txtIn(b, 'name', 32, 140), el('label', {}, 'master ', selIn(b, 'master', C.masters.map(m => ({ v: m.id, t: m.producer })))),
+                el('label', { title: '40 to 240 BPM' }, 'BPM ', numIn(b, 'bpm', 40, 240, 1, 56)),
+                el('label', { title: 'drum kit' }, 'kit ', selNum(b, 'kit', NRNorthMemphis.KIT_NAMES)),
+                el('label', { title: 'tape colour' }, 'tape ', selNum(b, 'tape', NRNorthMemphis.TAPE_NAMES)),
+                el('label', { title: '0 to 35' }, 'groove ', numIn(b, 'groove', 0, 35, 1, 50)),
+                el('label', { title: 'melody transpose in semitones' }, 'key ', numIn(b, 'transpose', -12, 12, 1, 50)),
+                el('label', { title: 'pattern chain: numbers 0..4 (A..E), up to 16' }, 'chain ', el('input', { value: chainVal, style: 'width:110px', placeholder: '0 1 0 1', onchange: e => { b.chain = e.target.value.split(/[^0-9]+/).filter(x => x !== '').slice(0, 16).map(x => Math.max(0, Math.min(4, +x))); if (!b.chain.length) b.chain = [0]; commit(); } })),
+                el('button', { class: 'mini alt', onclick: () => { C.beats.splice(i, 1); commit(); dirty = true; renderAll(); } }, '✕')));
+        });
+        beatBox.append(el('button', { class: 'alt', onclick: () => { const id = C.masters[0] ? C.masters[0].id : ''; C.beats.push({ master: id, name: 'NEW BEAT', bpm: 140, kit: 0, tape: 2, groove: 0, transpose: 0, chain: [0, 1, 0, 1] }); commit(); dirty = true; renderAll(); } }, '+ Add beat'));
     };
-    drawAreas(); drawRivals(); drawSigils();
-    box.append(el('h3', {}, '🗺 North Memphis - 3D world and its game content'),
-        el('p', { class: 'hint' }, 'The songs are the soundtrack; this is the game they are played in. Eight areas you walk around on the DS, each with a venue, a rival, a gate (respect or sigil) and one mixtape track. Edit them here, then build or export the 3D world.'),
-        statLine, g3WorldLook(C.world, NRNorthMemphis.WORLDS, commit), g3HeroLook(),
+    const drawLoop = () => {
+        loopBox.innerHTML = '';
+        const L = C.loop;
+        loopBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0' },
+            el('label', {}, 'plain dub $ ', numIn(L, 'plainPrice', 1, 999, 1, 58)), el('label', {}, 'cursed base $ ', numIn(L, 'cursedBase', 1, 999, 1, 58)),
+            el('label', {}, 'max sample value ', numIn(L, 'maxSampleValue', 1, 20, 1, 50)), el('label', {}, 'heat per cursed sale ', numIn(L, 'heatPerCursedSale', 0, 5, 1, 50)),
+            el('label', {}, 'start cash $ ', numIn(L, 'startMoney', 0, 99999, 5, 72)), el('label', {}, 'start health ', numIn(L, 'startHealth', 1, 100, 1, 54))));
+        loopBox.append(el('p', { class: 'hint' }, 'FEAR steps 0 to 5: cursed dubs sold in the district raise FEAR at each threshold, and the price percent is applied to the sampled dub.'));
+        for (let i = 0; i < 5; i++) loopBox.append(el('label', { style: 'margin-right:8px' }, 'FEAR ' + (i + 1) + ' at ', el('input', { type: 'number', min: 1, max: 999, value: L.fearThresholds[i], style: 'width:58px', onchange: e => { L.fearThresholds[i] = Math.max(1, Math.min(999, +e.target.value || 1)); commit(); } }), ' sales'));
+        loopBox.append(el('div', { class: 'row wrap', style: 'margin:4px 0' }, ...L.fearPricePct.map((p, i) => el('label', {}, 'FEAR ' + i + ' price % ', el('input', { type: 'number', min: 50, max: 999, value: p, style: 'width:62px', onchange: e => { L.fearPricePct[i] = Math.max(50, Math.min(999, +e.target.value || 100)); commit(); } })))));
+        loopBox.append(el('div', { class: 'row wrap', style: 'margin:4px 0' }, ...L.gearPrices.map((p, i) => el('label', {}, NRNorthMemphis.GEAR_NAMES[i] + ' $ ', el('input', { type: 'number', min: 0, max: 9999, value: p, style: 'width:62px', onchange: e => { L.gearPrices[i] = Math.max(0, Math.min(9999, +e.target.value || 0)); commit(); } })))));
+        loopBox.append(el('label', {}, 'sample names ', el('input', { value: (L.sampleKinds || []).join(', '), style: 'width:420px', onchange: e => { L.sampleKinds = e.target.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 32); commit(); } })));
+    };
+    const drawVenues = () => {
+        venueBox.innerHTML = '';
+        C.venues.forEach((v, i) => {
+            venueBox.append(el('div', { class: 'row wrap', style: 'margin:2px 0;align-items:center' },
+                txtIn(v, 'name', 32, 140), el('label', {}, 'in ', selIn(v, 'district', distOpts())), el('label', {}, 'kind ', selIn(v, 'kind', NRNorthMemphis.VENUE_KINDS)),
+                el('label', { title: 'room id 1..30 for a club or strip club' }, 'room ', numIn(v, 'room', 0, 30, 1, 50)),
+                el('label', { title: 'back-room game id: 0 dice, 1 poker' }, 'game ', numIn(v, 'game', 0, 15, 1, 46)),
+                el('label', {}, 'door x ', numIn(v.door, 'x', -38, 38, 0.5, 54), ' z ', numIn(v.door, 'z', -38, 38, 0.5, 54)),
+                el('label', {}, 'about ', txtIn(v, 'about', 140, 220)),
+                el('button', { class: 'mini alt', onclick: () => { C.venues.splice(i, 1); commit(); dirty = true; renderAll(); } }, '✕')));
+        });
+        venueBox.append(el('button', { class: 'alt', onclick: () => { C.venues.push({ id: 'venue' + (C.venues.length + 1), name: 'NEW VENUE', district: C.districts[0] ? C.districts[0].id : '', kind: 'club', room: 30, game: 0, door: { x: 0, z: 0 }, about: '' }); commit(); dirty = true; renderAll(); } }, '+ Add venue'));
+    };
+    const drawEnding = () => {
+        endBox.innerHTML = '';
+        const E = C.ending;
+        const side = (key, label) => el('div', { style: 'margin:4px 0;padding:4px;border:1px solid #333' },
+            el('b', {}, label + ': '), txtIn(E[key], 'title', 32, 150), el('label', {}, 'fear ', numIn(E[key], 'fear', 0, 5, 1, 50)), el('label', {}, 'heat ', numIn(E[key], 'heat', 0, 5, 1, 50)), el('label', {}, 'price % ', numIn(E[key], 'pricePct', 100, 300, 5, 60)),
+            el('div', {}, el('label', {}, 'about ', txtIn(E[key], 'about', 140, 360))), el('div', {}, el('label', {}, 'street change ', txtIn(E[key], 'streetChange', 80, 360))));
+        endBox.append(el('div', { class: 'row wrap' }, el('label', {}, 'final district ', selIn(E, 'finalDistrict', distOpts())), el('label', {}, 'venue ', txtIn(E, 'venue', 32, 180)), el('label', {}, 'masters needed ', numIn(E, 'requiredMasters', 1, 16, 1, 54))), side('burn', 'BURN ending'), side('keep', 'KEEP ending'));
+    };
+    drawDistricts(); drawMasters(); drawBeats(); drawLoop(); drawVenues(); drawEnding(); updateStat();
+    box.append(el('h3', {}, '🎵 North Memphis - the real DS game content'),
+        el('p', { class: 'hint' }, 'North Memphis is the Nintendo DS tape-hustle game in ds/engine/northmemphis (artifact ds/artifacts/memphis_sigil/north_memphis.nds). The shipped game has seven districts — Smokey City, Frayser, Raleigh, Hyde Park, Whitehaven Four Corners, Riverside Warehouses and The Pyramid — eight producer-masters, five club/back-room venues, a kill → record → press → sell loop with FEAR prices, and a burn-or-keep final night at the Riverside warehouse. Edit that content here. The 3D preview below maps the seven districts, venues and masters into the prebuilt world3d sandbox.'),
+        statLine, validLine, g3WorldLook(C.world, NRNorthMemphis.WORLDS, commit), g3HeroLook(),
         el('p', { class: 'hint' }, g3Note()),
         el('div', { class: 'row wrap' },
-            ...g3CampaignButtons(() => { C = NRNorthMemphis.set(P, C); return NRNorthMemphis.level(C); }, 'North Memphis', (P.meta && P.meta.title) || 'North Memphis', { short: '3D world', ds: '⬇ 3D DS ROM (.nds)' }),
-            el('button', { class: 'alt', onclick: () => download('north_memphis_content.json', JSON.stringify(NRNorthMemphis.content(P), null, 1), 'application/json') }, '⬇ Export content'),
-            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json'); if (!f) return; try { C = NRNorthMemphis.set(P, JSON.parse(await f.text())); dirty = true; renderAll(); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import content'),
-            el('button', { class: 'alt', onclick: () => { if (!confirm('Reset North Memphis to the shipped areas, rivals and sigils?')) return; C = NRNorthMemphis.reset(P); dirty = true; renderAll(); } }, '↻ Reset'),
-            el('button', { class: 'alt', title: 'Walk the gates in order and prove the campaign can be finished', onclick: () => { const r = NRNorthMemphis.simulate(C); notify(r.ok ? 'Win path exists: ' + r.steps.length + ' steps, all ' + r.objectives + ' objectives, final rival beaten (' + r.state.sigils.join(', ') + ').' : 'No win path: ' + (r.stuck[0] ? r.stuck[0].name + ' needs ' + JSON.stringify(r.stuck[0].needs) : 'the final rival is unreachable')); } }, '✅ Test win path')),
-        el('p', { class: 'hint' }, 'The 3D ROM takes the world from the prebuilt world3d engine (data-only): buildings and props are boxes, people are NPC characters. It is the whole map you walk, not a menu.'),
-        el('p', { class: 'hint' }, 'Story campaign: the lore-based open-world story game, THE EIGHTH PRESSING, is the separate DS ROM Memphis Sigil - North Memphis (engine ds/engine/northmemphis, artifact ds/artifacts/memphis_sigil/north_memphis.nds): four real North Memphis districts (Smokey City, Frayser, Raleigh, Hyde Park), four crews, D-Ray\'s eight tapes, six relics and the story cards on the bottom screen. The story uses the 2017 4chan /x/ Memphis rap sigil legend and real 1990s Memphis rap history (Juicy J, DJ Paul, Crunchy Black, Tommy Wright III, Children of the Corn, Evil Pimp), and debunks the curse. This panel builds the music-career North Memphis map (areas, rivals, sigils) on the world3d sandbox engine.'),
-        el('details', { open: '' }, el('summary', {}, 'Areas (' + C.areas.length + ')'), areasBox),
-        el('details', { open: '' }, el('summary', {}, 'Rivals (' + C.rivals.length + ')'), rivalsBox),
-        el('details', {}, el('summary', {}, 'Sigils (' + C.sigils.length + ')'), sigBox));
+            ...g3CampaignButtons(() => { C = NRNorthMemphis.set(P, C); return NRNorthMemphis.previewLevel(C); }, 'North Memphis', (P.meta && P.meta.title) || 'North Memphis', { short: '3D preview', ds: '⬇ Preview DS ROM (.nds)' }),
+            el('button', { class: 'alt', title: 'Download a North Memphis content pack that reopens in this editor', onclick: () => { const p = NRNorthMemphis.pack(C); download('north_memphis_pack.nmpack.json', JSON.stringify(p, null, 1), 'application/json'); notify('Saved north_memphis_pack.nmpack.json. It round-trips in this editor; the DS engine still reads its C tables until an engine import step is added.'); } }, '⬇ Export .nmpack.json'),
+            el('button', { class: 'alt', onclick: async () => { const f = await pickFile('.json,.nmpack.json'); if (!f) return; try { const r = NRNorthMemphis.applyPack(P, JSON.parse(await f.text())); if (!r.ok) return notify('Could not open pack: ' + r.error); C = r.data; dirty = true; renderAll(); notify('Pack loaded with ' + (r.validation.warnings.length ? r.validation.warnings.length + ' warning(s).' : 'no warnings.')); } catch (e) { notify('Could not read that file: ' + e.message); } } }, '⬆ Import pack'),
+            el('button', { class: 'alt', onclick: () => { if (!confirm('Reset North Memphis to the shipped seven districts, eight masters, venues and endings?')) return; C = NRNorthMemphis.reset(P); dirty = true; renderAll(); } }, '↻ Reset'),
+            el('button', { class: 'alt', title: 'Walk the road, reach all 8 masters, unlock all 8 beats and reach the final night and both endings', onclick: () => { const r = NRNorthMemphis.simulateRelease(C); notify(r.ok ? 'Win path OK: ' + r.state.masters.length + ' masters and ' + r.state.beats.length + ' beats reached, final night at ' + NRNorthMemphis.content(P).ending.venue + ', burn and keep endings open.' : 'Win path blocked: ' + (r.stuck[0] ? r.stuck[0].what + ' ' + r.stuck[0].name + ' — ' + r.stuck[0].why : 'the final night is unreachable')); } }, '✅ Test win path')),
+        el('p', { class: 'hint' }, 'The pack export is an editor round-trip file (.nmpack.json). The shipped DS ROM engine in ds/engine/northmemphis currently reads its own C tables (masters.h, town_data.h, econ.c); importing a pack into the ROM is a separate engine step. The 3D preview ROM above is a walkable map preview built on the prebuilt world3d engine, not the full story ROM.'),
+        el('details', { open: '' }, el('summary', {}, 'Districts (' + C.districts.length + ')'), distBox),
+        el('details', { open: '' }, el('summary', {}, 'Masters and tapes (' + C.masters.length + ')'), masterBox),
+        el('details', {}, el('summary', {}, 'Master beats and music kits (' + C.beats.length + ')'), beatBox),
+        el('details', {}, el('summary', {}, 'Loop, FEAR prices and gear'), loopBox),
+        el('details', { open: '' }, el('summary', {}, 'Venues and clubs (' + C.venues.length + ')'), venueBox),
+        el('details', {}, el('summary', {}, 'Final burn / keep ending'), endBox));
 }
 
 /* ================================================================== Friendship Bracelets (3D town) */

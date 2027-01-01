@@ -1662,27 +1662,63 @@ void scene_test(u16 *sub)
 }
 #endif
 
-/* Live rooms buy every dub you carry at the district price plus a 25% live-show bonus, and every
- * sale still pushes FEAR up. The crowd only pays when there are dubs in the bag. */
-static const char *club_sell_crowd(void)
+/* Live rooms buy every dub you carry at the district price plus a live-show bonus, and every
+ * show night pushes FEAR up, marks the venue and gives a rumour about the next master. */
+static int live_venue_index(const char *label)
 {
-    static char msg[128];
+    if (label && strstr(label, "PALOMINO")) return 1;
+    if (label && strstr(label, "JUKE")) return 2;
+    return 0;                                                        /* Crystal Palace */
+}
+static void club_show_overlay(u16 *sub, const char *label, int played)
+{
+    char b[64];
+    for (int t = 0; t < 150; t++) {
+        if (t > 10) { input_scan(); if (keys_down() & (KEY_A | KEY_B | KEY_START)) break; }
+        u16 *fb = ui_back;
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(5 + y / 64, 2 + y / 96, 8 + y / 22));
+        for (int k = 0; k < 5; k++) {                                  /* sweeping stage beams */
+            int x = 128 + (int)(sinf((t + k * 23) * 0.055f) * 86.0f);
+            for (int y = 26; y < 132; y += 2) {
+                int hw = (y - 26) / 9;
+                if (hw > 0) fill_rect(fb, x - hw, y, x + hw, y + 2, k & 1 ? RGB15(19, 7, 22) : RGB15(21, 13, 5));
+            }
+        }
+        fill_rect(fb, 0, 0, 256, 24, RGB15(3, 2, 6)); fill_rect(fb, 0, 24, 256, 26, RGB15(31, 24, 8));
+        draw_text(fb, font_ui_bin, 8, 7, "LIVE STAGE", RGB15(31, 12, 18));
+        snprintf(b, sizeof b, "SHOWS %d/3", ((street_club_shows() & 1) ? 1 : 0) + ((street_club_shows() & 2) ? 1 : 0) + ((street_club_shows() & 4) ? 1 : 0));
+        draw_text(fb, font_ui_bin, 196, 7, b, RGB15(22, 23, 28));
+        draw_text_c(fb, font_big_bin, 128, 34, played ? "ENCORE NIGHT" : "SHOW NIGHT", RGB15(31, 26, 8));
+        draw_text_fit(fb, font_ui_bin, 128, 58, label ? label : "THE CLUB", RGB15(31, 31, 31), 230);
+        fill_rect(fb, 28, 78, 228, 88, RGB15(9, 7, 12));
+        int w = t * 200 / 90; if (w > 200) w = 200;
+        if (w > 2) fill_rect(fb, 29, 79, 29 + w - 1, 87, RGB15(31, 16 + (t >> 4), 8));
+        draw_text_c(fb, font_ui_bin, 128, 94, t < 45 ? "THE CROWD IS LISTENING..." : "THE WHOLE FLOOR IS MOVING.", RGB15(24, 25, 31));
+        for (int k = 0; k < 16; k++) {                                 /* bouncing crowd silhouettes */
+            int x = 12 + k * 15, h = 10 + ((t * (3 + (k & 3)) + k * 11) % 18);
+            fill_rect(fb, x, 158 - h, x + 9, 160, k & 1 ? RGB15(16, 9, 20) : RGB15(12, 8, 16));
+            fill_rect(fb, x + 2, 148 - h, x + 7, 154 - h, RGB15(22, 15, 12));
+        }
+        fill_rect(fb, 0, 160, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 160, 256, 162, RGB15(31, 24, 8));
+        draw_text_c(fb, font_ui_bin, 128, 170, t < 90 ? "A: SKIP THE SET" : (played ? "THE HOUSE ALREADY KNOWS YOUR NAME." : "THE HOUSE WILL REMEMBER THIS."), RGB15(31, 26, 8));
+        ui_flip(sub); swiWaitForVBlank();
+    }
+    crowd_react(2); sfx(SFX_CROWD);
+}
+static const char *club_show_night(const char *label)
+{
+    static char msg[176];
+    int venue = live_venue_index(label);
     int dist = street_district(); if (dist < 0 || dist >= EC_DIST) dist = 0;
     int n = 0, cash = 0, val = 0;
-    for (int guard = 0; guard < 64; guard++) {
-        int c = econ_sell_kind(dist, 1, &val);
-        if (c < 0) break;
-        cash += c; n++;
-    }
-    for (int guard = 0; guard < 64; guard++) {
-        int c = econ_sell_kind(dist, 0, &val);
-        if (c < 0) break;
-        cash += c; n++;
-    }
-    if (!n) { snprintf(msg, sizeof msg, "NO DUBS. PRESS SOME AT THE TAPE LAB AND COME BACK."); sfx(SFX_BELL); return msg; }
-    int bonus = pimp_suit ? cash * 40 / 100 : cash * 25 / 100;   /* the crew's gift suit sells harder in the club */
-    money += cash + bonus;
-    snprintf(msg, sizeof msg, "CROWD BOUGHT %d DUBS: $%d + $%d %s BONUS. FEAR %d.", n, cash, bonus, pimp_suit ? "SUIT" : "LIVE", ec_fear[dist]);
+    for (int guard = 0; guard < 64; guard++) { int c = econ_sell_kind(dist, 1, &val); if (c < 0) break; cash += c; n++; }
+    for (int guard = 0; guard < 64; guard++) { int c = econ_sell_kind(dist, 0, &val); if (c < 0) break; cash += c; n++; }
+    int bonus = cash * (pimp_suit ? 40 : 25) / 100;
+    int door = 30;                                    /* the club pays a door cut even for a dry set */
+    money += cash + bonus + door;
+    const char *lead = street_club_show_complete(venue);
+    if (n) snprintf(msg, sizeof msg, "SHOW PAID $%d: %d DUBS $%d, BONUS $%d, DOOR $30. %s", cash + bonus + door, n, cash, bonus, lead);
+    else snprintf(msg, sizeof msg, "DRY SET PAID $30 DOOR CUT. %s", lead);
     sfx(SFX_COIN); game_save();
     return msg;
 }
@@ -1865,7 +1901,12 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 else if (u->type == U_MEAL) { note_title = u->label; note = meal_order(sub, r->name, u->arg); }
                 else if (u->type == U_TIP) { note_title = u->label; note = club_tip_run(sub); }
                 else if (u->type == U_LAP) { note_title = u->label; note = club_lap_run(sub, player); }
-                else if (u->type == U_SELL_CROWD) { note_title = u->label; note = club_sell_crowd(); redraw = 1; }
+                else if (u->type == U_SELL_CROWD) {
+                    int venue = live_venue_index(title0), played = (street_club_shows() >> venue) & 1;
+                    club_show_overlay(sub, title0, played);
+                    note_title = played ? "ENCORE NIGHT" : "SHOW NIGHT";
+                    note = club_show_night(title0); redraw = 1;
+                }
                 else if (u->type == U_HOMELAP) { note_title = u->label; note = home_lap_run(sub, player, dating); }
                 else if (u->type == U_CALL) { note_title = u->label; note = club_call_run(sub); }
                 else if (u->type == U_GIFT) {
@@ -1919,6 +1960,11 @@ void room_run(u16 *sub, int player, int id, const char *label)
             char b[40]; sprintf(b, "CASH  $%d", money); draw_text(fb, font_ui_bin, 8, 32, b, RGB15(31, 27, 8));
             if (room_disc) { sprintf(b, "FAMILY -%d%%", room_disc); draw_text(fb, font_ui_bin, 104, 32, b, RGB15(31, 27, 8)); }
             if (toys) { sprintf(b, "TOYS %d/6", toys); draw_text(fb, font_ui_bin, 190, 32, b, RGB15(24, 24, 30)); }
+            if (r->u && (id == 13 || id == 30)) {
+                int sh = street_club_shows();
+                sprintf(b, "SHOWS %d/3", ((sh & 1) ? 1 : 0) + ((sh & 2) ? 1 : 0) + ((sh & 4) ? 1 : 0));
+                draw_text(fb, font_ui_bin, 190, 32, b, RGB15(31, 20, 10));
+            }
             if (talk >= 0 || note || near_u >= 0) { fill_rect(fb, 4, 92, 252, 166, RGB15(1, 1, 3)); fill_rect(fb, 4, 92, 252, 93, RGB15(29, 23, 7)); }
             if (talk >= 0) {
                 const RNpc *n = &r->n[talk];
@@ -1927,12 +1973,16 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 wrap2(fb, n->cast < 100 ? 62 : 10, 118, n->cast < 100 ? 184 : 236, n->lines[line], RGB15(31, 31, 31));
             } else if (note) { draw_text(fb, font_big_bin, 10, 96, note_title, RGB15(31, 26, 8)); wrap2(fb, 10, 118, 236, note, RGB15(31, 31, 31)); }
             else if (near_u >= 0) {
-                draw_text(fb, font_big_bin, 10, 96, r->u[near_u].label, RGB15(31, 26, 8));
+                int is_show = r->u[near_u].type == U_SELL_CROWD;
+                int venue = live_venue_index(label);
+                int played = is_show && ((street_club_shows() >> venue) & 1);
+                draw_text(fb, font_big_bin, 10, 96, is_show ? (played ? "ENCORE NIGHT" : "SHOW NIGHT") : r->u[near_u].label, RGB15(31, 26, 8));
                 if (r->u[near_u].type == U_SNACK) {
                     static char sm[96];
                     sprintf(sm, "Locked in. %d day%s without snacks. A: SNACKS $5   X: UNLOCK", life_snack_days(), life_snack_days() == 1 ? "" : "s");
                     wrap2(fb, 10, 118, 236, sm, RGB15(31, 31, 31));
-                } else wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31));
+                } else if (is_show) wrap2(fb, 10, 118, 236, played ? "The house knows you. Another set sells every dub you carry, raises FEAR and brings the next rumour." : "A: perform a set. The crowd buys every dub you carry, pays a live bonus and a $30 door cut, raises FEAR and tells you where the next master is.", RGB15(31, 31, 31));
+                else wrap2(fb, 10, 118, 236, r->u[near_u].type == U_LOOK ? "A: take a look." : r->u[near_u].msg, RGB15(31, 31, 31));
             }
             else if (near_n >= 0) { sprintf(b, "A: TALK TO %s", r->n[near_n].name); draw_text(fb, font_ui_bin, 8, 140, b, RGB15(31, 31, 31)); }
             if (arr >= 0) {

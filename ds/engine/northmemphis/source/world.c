@@ -4167,29 +4167,24 @@ static void north_title_ui(u16 *fb, int t)
     draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
 }
 
-/* ---- the opening film, bottom screen: a GTA-style location slam cut against a horror ritual ----
- * Every shot is 250 frames on the same four beats:
- *   0-15    tape label in the dark (hard cut in, REC blinking)
- *   16-95   location slam: the district name hits big, a gold rule, and the caption box slides in
- *   96-175  the ritual cut: blood strobe, heartbeat bars, the eight-tape sigil, the horror line
- *   176-231 wide crane shot: radio bug (NOW PLAYING K-BLK 97.1) and the typed caption box, scanlines
- *   232-249 side A end card */
-enum { NS_SLAM = 16, NS_HOR = 96, NS_LINE = 176, NS_OUT = 232 };
-static const char *const NS_LOC[7]  = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK", "FOUR CORNERS", "RIVERSIDE", "THE PYRAMID" };
-static const char *const NS_SUB[7]  = { "NORTH MEMPHIS, 1997.", "FRAYSER BOULEVARD, AFTER THE GAME.", "OUT ON AUSTIN PEAY.", "BY THE WOLF RIVER.", "WHITEHAVEN CROSSROADS.", "BRICK DOCKS AND A CROSS WALL.", "THE OLD ARENA AT THE NORTH ROAD." };
-static const char *const NS_CAP1[7] = { "THE RADIO WOULD NOT PLAY THE BLOCK.", "FOUR CREWS. FOUR RITUALS. ONE TAPE.", "THEY CUT RECORDS IN THE DARK.", "D-RAY PRESSED EIGHT SIGIL TAPES.", "TEN WANTED MEN RAN THESE BLOCKS.", "ROBED MEN WATCHED THE WATER.", "SIX THOUSAND PEOPLE USED TO FILL IT." };
-static const char *const NS_HOR1[7] = { "SO THE BLOCK PRESSED ITS OWN.", "TO MAKE A TAPE SPEAK,", "EVERY HIT IS A HEART.", "EIGHT TAPES. EIGHT SIGILS.", "FOUR ROADS MET IN THE CHALK.", "THE LAST PRESSING WAITED HERE.", "THE BUILDING STILL HUMS." };
-static const char *const NS_HOR2[7] = { "THE SCARIEST SOUND WAS NOT A GHOST.", "SOMETHING HAD TO STOP BREATHING.", "EVERY DUB IS A SMALL DEATH.", "EIGHT NAMES IN THE GROOVE.", "NOBODY MADE A DEAL TONIGHT.", "EVERY BODY BROUGHT A TAPE.", "RECORD CLOSE AND LEAVE THE HUM IN." };
-static const char *const NS_CAP2[7] = {
-    "A TEENAGER, A 4-TRACK, AN 808. THE BLOCK SAMPLED ITS DEAD.",
-    "A $300 CAR AND A $1,500 SYSTEM. THE MUSIC CAME FROM HERE.",
-    "A 4-TRACK, A BAG OF DUBS, AN 808 THAT CUT LIKE A KNIFE.",
-    "LAST WEEK HE STOPPED ANSWERING. HIS DECK WAS STILL WARM.",
-    "A CORNER STORE AND A GARAGE. THE LEGEND DID THE REST.",
-    "EIGHT TAPES ON ONE TABLE. ONE LAST CHOICE.",
-    "THE HUM IS THE BUILDING. THE CURSE IS THE PRICE TAG.",
-};
-static const char *const NS_END[7]  = { "THE FIRST PRESSING", "THE RED LAMP", "THE EIGHTH PRESSING", "KEEP THE TAPE", "FOUR CORNERS", "THE CROSS WALL", "THE PYRAMID HUM" };
+/* ---- the opening film: a five-beat crime film on SIGIL TAPE 01 ------------------------------------------
+ * The film plays after the NOTAREAL mark and fades to black into the title screen. Every beat is a 3D shot
+ * on the top screen with a cassette-label card on the bottom screen:
+ *   1 THE COME UP   a pistol at the corner-store register, the drawer opens, the bills fly into the bag
+ *   2 THE DRIVE-BY  the Regal rolls down Smokey City and the driver fires out of the window
+ *   3 THE PALOMINO  a dancer sways in the private room while the player throws money
+ *   4 THE CREW      the black suit and six of his girls walk the block toward the camera
+ *   5 NORTH MEMPHIS the pistol comes up at the lens, fires, and the flash fades to the title screen
+ * START, A, B or a touch skips the film straight to the title screen. */
+enum { FILM_SHOT = 134, FILM_WHITE = 138, FILM_FADE = 146, FILM_S5_LEN = 186 };
+static const int FILM_LEN[5] = { 260, 260, 310, 280, FILM_S5_LEN };
+static const char *const FILM_TITLE[5] = { "THE COME UP", "THE DRIVE-BY", "THE PALOMINO", "THE CREW", "NORTH MEMPHIS" };
+static const char *const FILM_SUB[5] = { "CORNER STORE, SMOKEY CITY", "FRAYSER BOULEVARD", "THE PRIVATE ROOM", "THE BLOCK", "MEMPHIS SIGIL" };
+static const char *const FILM_LINE1[5] = { "A PISTOL AND AN OPEN REGISTER.", "THE REGAL ROLLS. WINDOWS DOWN.", "SHE DANCES.", "BLACK SUIT. SIX GIRLS.", "CLICK." };
+static const char *const FILM_LINE2[5] = { "THE FIRST TAPE IS PAID FOR IN CASH.", "THE STREET ANSWERS BACK.", "HE THROWS THE MONEY.", "THE WHOLE BLOCK.", "" };
+
+int north_film_scene = -1;     /* probe hook: 0..4 while the opening film plays, -1 otherwise */
+int north_film_frame = 0;      /* probe hook: local frame inside the scene */
 
 static void ns_rect(u16 *fb, int x0, int y0, int x1, int y1, int r, int g, int b)
 {
@@ -4211,123 +4206,71 @@ static void ns_disc(u16 *fb, int cx, int cy, int r, int rr, int gg, int bb)
     }
 }
 
-/* the eight-tape sigil: eight tape marks on a ring, a nail and cross bar through the centre */
-static void ns_sigil(u16 *fb, int cx, int cy, int rad, int r, int g, int b)
+/* dim the whole bottom framebuffer by v/31: the film cards fade in and out from black */
+static void film_dim_fb(u16 *fb, int v)
 {
-    for (int i = 0; i < 28; i++) {
-        float a = (float)i * (6.2832f / 28.0f);
-        int x = cx + (int)(cosf(a) * (float)rad), y = cy + (int)(sinf(a) * (float)rad);
-        ns_rect(fb, x - 1, y - 1, x + 2, y + 2, r, g, b);
+    if (v >= 31) return;
+    if (v <= 0) { for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, 0); return; }
+    for (int i = 0; i < 256 * 192; i++) {
+        u16 c = fb[i];
+        int r = ((c & 31) * v) >> 5, g = (((c >> 5) & 31) * v) >> 5, b = (((c >> 10) & 31) * v) >> 5;
+        fb[i] = (u16)(r | (g << 5) | (b << 10) | BIT(15));
     }
-    for (int i = 0; i < 8; i++) {
-        float a = (float)i * 0.7854f + 0.3927f;
-        int x = cx + (int)(cosf(a) * (float)rad), y = cy + (int)(sinf(a) * (float)rad);
-        ns_rect(fb, x - 6, y - 4, x + 6, y + 4, r, g, b);
-        ns_rect(fb, x - 4, y - 2, x + 4, y + 2, 3, 0, 1);
-    }
-    ns_rect(fb, cx - 1, cy - rad + 10, cx + 2, cy + rad - 10, r, g, b);
-    ns_rect(fb, cx - 14, cy - 5, cx + 15, cy - 2, r, g, b);
-    ns_rect(fb, cx - 5, cy + 8, cx + 6, cy + 12, r, g, b);
 }
 
-static void north_intro_card(u16 *fb, int shot, float k, int t)
+/* the bottom-screen card: a real cassette label for the beat, with the REC header, the gold SIDE A band,
+ * the typed title, the two caption lines and the five-beat pip row */
+static void film_card(u16 *fb, int shot, int t)
 {
-    (void)k;
     char b[40];
-    if (t < NS_SLAM) {                                          /* tape label in the dark */
-        ns_rect(fb, 0, 0, 256, 192, 1, 0, 2);
-        if (t < 2) { ns_rect(fb, 0, 0, 256, 192, 31, 26, 22); return; }
-        ns_rect(fb, 8, 66, 248, 126, 8, 6, 10);
-        ns_rect(fb, 8, 66, 248, 68, 29, 23, 7);
-        ns_rect(fb, 8, 124, 248, 126, 29, 23, 7);
-        snprintf(b, sizeof b, "SIGIL TAPE %02d - SIDE A", shot + 1);
-        draw_text(fb, font_ui_bin, 16, 74, b, RGB15(29, 23, 7));
-        draw_text(fb, font_ui_bin, 16, 90, NS_END[shot], RGB15(26, 22, 22));
-        draw_text(fb, font_ui_bin, 16, 108, "REC", RGB15(31, 4, 5));
-        if ((t >> 1) & 1) ns_rect(fb, 38, 109, 45, 116, 31, 4, 5);
-        draw_text_c(fb, font_ui_bin, 128, 142, "MEMPHIS SIGIL: NORTH MEMPHIS", RGB15(13, 12, 16));
-        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
-        return;
+    (void)t;
+    for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(2 + y / 96, 1 + y / 160, 4 + y / 64));
+    ns_rect(fb, 0, 0, 256, 18, 13, 2, 4);
+    ns_rect(fb, 0, 17, 256, 18, 29, 23, 7);
+    draw_text(fb, font_ui_bin, 19, 5, "REC", RGB15(31, 9, 9));
+    snprintf(b, sizeof b, "SIGIL TAPE 01 / 05");
+    draw_text(fb, font_ui_bin, 148, 5, b, RGB15(29, 27, 22));
+    /* the cassette label */
+    ns_rect(fb, 12, 28, 244, 150, 30, 27, 22);
+    ns_rect(fb, 12, 28, 244, 41, 29, 23, 7);
+    ns_rect(fb, 12, 41, 244, 42, 13, 3, 4);
+    ns_rect(fb, 12, 147, 244, 150, 16, 13, 11);
+    draw_text(fb, font_ui_bin, 18, 32, "SIDE A", RGB15(5, 3, 2));
+    snprintf(b, sizeof b, "TRACK %02d", shot + 1);
+    draw_text(fb, font_ui_bin, 204, 32, b, RGB15(5, 3, 2));
+    draw_text_fit(fb, font_big_bin, 128, 50, FILM_TITLE[shot], RGB15(19, 2, 4), 224);
+    ns_rect(fb, 96, 70, 160, 71, 20, 14, 8);
+    draw_text_c(fb, font_ui_bin, 128, 76, FILM_SUB[shot], RGB15(26, 12, 8));
+    draw_text_c(fb, font_ui_bin, 128, 100, FILM_LINE1[shot], RGB15(6, 4, 3));
+    if (FILM_LINE2[shot][0]) draw_text_c(fb, font_ui_bin, 128, 114, FILM_LINE2[shot], RGB15(20, 3, 4));
+    draw_text_c(fb, font_ui_bin, 128, 132, "NORTH MEMPHIS - 1997", RGB15(18, 14, 10));
+    /* five pips: one per beat */
+    for (int i = 0; i < 5; i++) {
+        int px = 104 + i * 10;
+        int r = i == shot ? 29 : (i < shot ? 16 : 10), g = i == shot ? 23 : (i < shot ? 11 : 8), bl = i == shot ? 7 : (i < shot ? 6 : 9);
+        ns_rect(fb, px, 160, px + 6, 166, r, g, bl);
     }
-    if (t < NS_HOR) {                                           /* the location slam */
-        int u = t - NS_SLAM;
-        for (int y = 0; y < 192; y++) ns_rect(fb, 0, y, 256, y + 1, 8 + y / 24, 1, 3 + y / 64);
-        if (u < 2) ns_rect(fb, 0, 0, 256, 56, 31, 24, 10);
-        draw_text_c(fb, font_ui_bin, 128, 28, "MEMPHIS SIGIL: NORTH MEMPHIS", RGB15(20, 18, 22));
-        draw_text_c(fb, font_big_bin, 128, 50, NS_LOC[shot], u < 3 ? RGB15(31, 30, 28) : RGB15(31, 25, 8));
-        ns_rect(fb, 36, 82, 220, 84, 29, 23, 7);
-        ns_rect(fb, 36, 84, 220, 85, 12, 2, 4);
-        draw_text_c(fb, font_ui_bin, 128, 92, NS_SUB[shot], RGB15(29, 28, 30));
-        int bx = 8 - (u < 10 ? (10 - u) * 24 : 0);
-        ns_rect(fb, bx, 124, bx + 240, 162, 3, 3, 5);
-        ns_rect(fb, bx, 124, bx + 4, 162, 29, 23, 7);
-        ns_rect(fb, bx, 124, bx + 240, 126, 29, 23, 7);
-        ns_rect(fb, bx, 160, bx + 240, 162, 29, 23, 7);
-        { int n = (u - 10) * 3; if (n < 0) n = 0; wrap_text(fb, bx + 12, 134, 214, NS_CAP1[shot], n, RGB15(30, 29, 31)); }
-        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
-        draw_text(fb, font_ui_bin, 180, 6, b, RGB15(24, 22, 26));
-        if ((t >> 2) & 1) { draw_text(fb, font_ui_bin, 8, 6, "REC", RGB15(31, 4, 5)); ns_rect(fb, 30, 8, 36, 14, 31, 4, 5); }
-        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
-        return;
-    }
-    if (t < NS_LINE) {                                          /* the ritual cut */
-        int u = t - NS_HOR;
-        ns_rect(fb, 0, 0, 256, 192, 3, 0, 1);
-        if (u < 2) { ns_rect(fb, 0, 0, 256, 192, 31, 28, 24); return; }
-        int ph = u % 16, hb = ph < 3 ? ph * 4 + 6 : (ph < 6 ? (6 - ph) * 4 : 0);
-        ns_rect(fb, 0, 0, 256, hb, 22, 1, 2);
-        ns_rect(fb, 0, 192 - hb, 256, 192, 22, 1, 2);
-        int sw = 5 + ((u >> 1) & 7);
-        ns_rect(fb, 0, 0, sw, 192, 14, 0, 1);
-        ns_rect(fb, 256 - sw, 0, 256, 192, 14, 0, 1);
-        int on = (t / 3) & 1, rad = 34 + ((t >> 2) & 3);
-        ns_sigil(fb, 128, 82, rad, 31, on ? 30 : 6, on ? 28 : 5);
-        draw_text_c(fb, font_ui_bin, 128, 134, NS_HOR1[shot], RGB15(31, 28, 26));
-        draw_text_c(fb, font_ui_bin, 128, 152, NS_HOR2[shot], RGB15(26, 5, 6));
-        for (int i = 0; i < 3; i++) {
-            int gx = (t * 53 + i * 97 + shot * 31) % 300 - 22;
-            int gy = 24 + ((t * 17 + i * 61 + shot * 43) % 140);
-            ns_rect(fb, gx, gy, gx + 46 + i * 19, gy + 2, 31, 31, 31);
-        }
-        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
-        draw_text(fb, font_ui_bin, 180, 6, b, RGB15(22, 18, 20));
-        draw_text(fb, font_ui_bin, 8, 6, "REC", RGB15(31, 4, 5));
-        if ((t >> 1) & 1) ns_rect(fb, 30, 8, 36, 14, 31, 4, 5);
-        draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(16, 15, 18));
-        return;
-    }
-    if (t < NS_OUT) {                                           /* wide crane shot: radio bug and caption box */
-        int u = t - NS_LINE;
-        for (int y = 0; y < 192; y++) ns_rect(fb, 0, y, 256, y + 1, 7 + y / 28, 1, 3 + y / 64);
-        ns_rect(fb, 6, 6, 178, 34, 2, 2, 4);
-        ns_rect(fb, 6, 6, 178, 8, 29, 23, 7);
-        draw_text(fb, font_ui_bin, 11, 11, "NOW PLAYING", RGB15(29, 23, 7));
-        snprintf(b, sizeof b, "%s - K-BLK 97.1", NS_LOC[shot]);
-        draw_text(fb, font_ui_bin, 11, 22, b, RGB15(30, 30, 30));
-        ns_rect(fb, 8, 126, 248, 164, 3, 3, 5);
-        ns_rect(fb, 8, 126, 12, 164, 29, 23, 7);
-        ns_rect(fb, 8, 126, 248, 128, 29, 23, 7);
-        ns_rect(fb, 8, 162, 248, 164, 29, 23, 7);
-        { int n = u * 2 + 6; wrap_text(fb, 18, 134, 222, NS_CAP2[shot], n, RGB15(30, 29, 31)); }
-        snprintf(b, sizeof b, "TAPE %02d / 04", shot + 1);
-        draw_text(fb, font_ui_bin, 8, 172, b, RGB15(20, 20, 24));
-        for (int i = 0; i < 4; i++) ns_rect(fb, 106 + i * 11, 173, 114 + i * 11, 176, i == shot ? 29 : 8, i == shot ? 23 : 8, i == shot ? 7 : 12);
-        for (int y = 0; y < 192; y += 4) ns_rect(fb, 0, y, 256, y + 1, 0, 0, 0);
-        draw_text(fb, font_ui_bin, 184, 180, "START: SKIP", RGB15(15, 14, 17));
-        return;
-    }
-    /* side A end card */
-    ns_rect(fb, 0, 0, 256, 192, 1, 0, 2);
-    { int u = t - NS_OUT; if (u < 7) ns_rect(fb, 0, u * 26, 256, u * 26 + 3, 31, 26, 22); }
-    ns_rect(fb, 8, 60, 248, 130, 8, 6, 10);
-    ns_rect(fb, 8, 60, 248, 62, 29, 23, 7);
-    ns_rect(fb, 8, 128, 248, 130, 29, 23, 7);
-    draw_text_c(fb, font_big_bin, 128, 66, "SIDE A", RGB15(31, 25, 8));
-    ns_rect(fb, 60, 94, 196, 96, 29, 23, 7);
-    draw_text_c(fb, font_ui_bin, 128, 102, NS_END[shot], RGB15(28, 27, 30));
-    snprintf(b, sizeof b, "SIGIL TAPE %02d / 04", shot + 1);
-    draw_text_c(fb, font_ui_bin, 128, 112, b, RGB15(18, 17, 21));
-    draw_text(fb, font_ui_bin, 184, 176, "START: SKIP", RGB15(13, 13, 15));
+    draw_text_c(fb, font_ui_bin, 128, 176, "START: SKIP", RGB15(16, 15, 18));
+}
+
+/* the card is static apart from the blinking REC dot and the fades, so it is drawn once per beat and
+ * copied from RAM each frame (redrawing the whole label every frame cost the film most of its frame time) */
+static u16 film_card_cache[256 * 192];
+static int film_card_scene = -1;
+static void film_card_draw(u16 *fb, int sc, int t)
+{
+    if (film_card_scene != sc) {
+        film_card(fb, sc, t);
+        memcpy(film_card_cache, fb, sizeof film_card_cache);
+        film_card_scene = sc;
+    } else memcpy(fb, film_card_cache, sizeof film_card_cache);
+    if ((t >> 4) & 1) ns_rect(fb, 8, 7, 15, 12, 31, 4, 5);
+    int len = FILM_LEN[sc], v = 31;
+    if (t < 9) v = t * 31 / 9;
+    else if (sc < 4 && t > len - 11) v = (len - 1 - t) * 31 / 10;
+    if (v < 0) v = 0;
+    if (v > 31) v = 31;
+    film_dim_fb(fb, v);
 }
 
 /* the shared 3D shot: camera at (camx, camy, camz) looking at (tx, ty, tz); the district, its people and the car */
@@ -4359,52 +4302,511 @@ static void north_shot_draw(float camx, float camy, float camz, float tx, float 
     glFlush(0);
 }
 
-void north_intro_play(u16 *subfb)
+/* ---- the opening film: looks, actors, the pistol, the bills and the fireball ----------------------------- */
+static Look film_street, film_suit, film_clerk, film_dancer_src, film_dancer, film_girls[6], film_rival[2];
+static int film_looks_ready;
+
+static void film_looks_init(void)
 {
-    const int SHOT = 250;
-    int skip = 0;
-    for (int d = 0; d < NDIST && !skip; d++) {
-        cur = d; dd = &DIST[d];
-        build_district();
-        bgm_start(dd->bgm);
-        car_park();
-        for (int t = 0; t < SHOT && !skip; t++) {
+    if (film_looks_ready) return;
+    film_looks_ready = 1;
+    npc_look(&film_street, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.00f, 1.00f);       /* black tee, jeans, white shoes */
+    npc_look(&film_suit,   0, 6, HAIR_SHORT, 0, 1, 0, 4, 4, 4, 1.02f, 1.00f);       /* the pimp suit: sharp black on black */
+    npc_look(&film_clerk,  0, 3, HAIR_SHORT, 1, 1, 2, 5, 4, 4, 1.00f, 1.02f);       /* white shirt, black trousers */
+    npc_look(&film_dancer_src, 1, 5, HAIR_LONG, 0, 1, 0, 7, 4, 4, 0.96f, 0.90f);    /* the Palomino dancer */
+    build_club_look(&film_dancer, &film_dancer_src, 0);                              /* bikini; never topless in the film */
+    npc_look(&film_girls[0], 1, 5, HAIR_LONG, 0, 1, 0, 0, 4, 7, 0.95f, 0.90f);       /* red top */
+    npc_look(&film_girls[1], 1, 4, HAIR_PONY, 3, 1, 0, 7, 4, 4, 0.94f, 0.88f);       /* purple top, auburn hair */
+    npc_look(&film_girls[2], 1, 6, HAIR_CURLY, 0, 1, 0, 6, 4, 6, 0.97f, 0.94f);      /* gold top */
+    npc_look(&film_girls[3], 1, 5, HAIR_LONG, 4, 1, 0, 5, 4, 5, 0.93f, 0.86f);       /* white top, blonde hair */
+    npc_look(&film_girls[4], 1, 7, HAIR_BUN, 0, 1, 0, 8, 4, 4, 0.96f, 0.92f);        /* orange top */
+    npc_look(&film_girls[5], 1, 6, HAIR_PONY, 2, 1, 0, 7, 4, 4, 0.95f, 0.90f);       /* purple, brown hair */
+    npc_look(&film_rival[0], 0, 7, HAIR_BALD, 0, 1, 2, 3, 4, 4, 1.00f, 1.05f);
+    npc_look(&film_rival[1], 0, 6, HAIR_MULLET, 0, 1, 1, 0, 1, 4, 0.98f, 1.00f);
+}
+
+static void film_actor(const Look *lk, float x, float z, float yaw, const Pose *p, int id)
+{
+    wr_lod = 1;
+    draw_wrestler(lk, x, z, yaw, p, id);
+    wr_lod = 0;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+}
+
+static void film_shadow(float x, float z, float r, int ry, int rg, int rb)
+{
+    box(x - r, 0.004f, z - r * 0.75f, x + r, 0.007f, z + r * 0.75f, ry, rg, rb);
+}
+
+/* the pistol, metres: origin at the grip, +z is the barrel. A boxy .38 with a bright slide, wooden grip
+ * and a little muzzle flare when fl is set. */
+static void film_gun(float x, float y, float z, float yaw, float s, int fl)
+{
+    glPushMatrix();
+    glTranslatef(x * SC, y * SC, z * SC);
+    glRotateY(yaw);
+    glScalef(s, s, s);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    box(-0.038f, 0.025f, 0.06f, 0.038f, 0.105f, 0.56f, 182, 188, 208);       /* slide */
+    box(-0.042f, -0.035f, 0.04f, 0.042f, 0.055f, 0.31f, 78, 82, 98);         /* frame */
+    box(-0.038f, -0.20f, -0.05f, 0.038f, 0.02f, 0.10f, 96, 62, 38);          /* wooden grip */
+    box(-0.014f, 0.105f, -0.03f, 0.014f, 0.135f, 0.04f, 60, 62, 72);         /* hammer */
+    box(-0.012f, 0.105f, 0.46f, 0.012f, 0.130f, 0.54f, 70, 72, 84);          /* front sight */
+    box(-0.023f, 0.048f, 0.561f, 0.023f, 0.084f, 0.574f, 8, 8, 12);          /* the muzzle bore */
+    box(-0.031f, 0.040f, 0.560f, 0.031f, 0.046f, 0.572f, 54, 56, 70);
+    if (fl) box(-0.085f, 0.02f, 0.56f, 0.085f, 0.19f, 0.74f, 255, 214, 110);
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+}
+
+/* a green bill: two faces and a dark seal, drawn in its own little rotation */
+static void film_bill(float x, float y, float z, float yaw, float tilt)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glPushMatrix();
+    glTranslatef(x * SC, y * SC, z * SC);
+    glRotateY(yaw); glRotateX(tilt);
+    box(-0.085f, -0.006f, -0.045f, 0.085f, 0.006f, 0.045f, 66, 196, 92);
+    box(-0.060f, 0.006f, -0.028f, 0.060f, 0.009f, 0.028f, 150, 232, 150);
+    box(-0.018f, 0.009f, -0.045f, 0.018f, 0.012f, -0.020f, 30, 110, 56);
+    glPopMatrix(1);
+}
+
+/* a blast out of a barrel pointing +x (the drive-by): s = size in metres */
+static void film_blast_x(float x, float y, float z, float s)
+{
+    box(x - 0.10f * s, y - 0.10f * s, z - 0.10f * s, x + 0.16f * s, y + 0.10f * s, z + 0.10f * s, 255, 228, 130);
+    box(x + 0.10f * s, y - 0.05f * s, z - 0.05f * s, x + 0.55f * s, y + 0.05f * s, z + 0.05f * s, 255, 176, 52);
+    box(x + 0.55f * s, y - 0.03f * s, z - 0.03f * s, x + 0.95f * s, y + 0.03f * s, z + 0.03f * s, 255, 244, 190);
+    box(x - 0.04f * s, y + 0.10f * s, z - 0.03f * s, x + 0.28f * s, y + 0.26f * s, z + 0.03f * s, 255, 150, 40);
+    box(x - 0.04f * s, y - 0.26f * s, z - 0.03f * s, x + 0.28f * s, y - 0.10f * s, z + 0.03f * s, 255, 150, 40);
+}
+
+/* the pistol blast at the lens (scene 5): a growing star out of the muzzle, along the barrel yaw */
+static void film_blast_cam(float x, float y, float z, float yaw, float s)
+{
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(30));
+    glPushMatrix();
+    glTranslatef(x * SC, y * SC, z * SC);
+    glRotateY(yaw);
+    glScalef(s, s, s);
+    box(-0.22f, -0.22f, -0.05f, 0.22f, 0.22f, 0.35f, 255, 150, 40);
+    box(-0.14f, -0.14f, 0.10f, 0.14f, 0.14f, 0.50f, 255, 220, 100);
+    box(-0.075f, -0.075f, 0.25f, 0.075f, 0.075f, 0.65f, 255, 252, 230);
+    for (int i = 0; i < 8; i++) {
+        float a = (float)i * 0.7854f;
+        float len = (i & 1) ? 0.85f : 0.60f, th = 0.07f + 0.03f * (i & 1);
+        glPushMatrix();
+        glTranslatef(0, 0, 0.22f * SC);
+        glRotateZ(a * 57.2958f);
+        box(-len, -th, -0.02f, len, th, 0.06f, (i & 1) ? 255 : 250, (i & 1) ? 236 : 204, (i & 1) ? 170 : 110);
+        glPopMatrix(1);
+    }
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+}
+
+static void film_pose_cower(Pose *p)
+{
+    memset(p, 0, sizeof *p);
+    p->py = -MAT_Y - 0.34f; p->torso = 28; p->head = -16;
+    p->sh[0] = p->sh[1] = 156; p->roll[0] = p->roll[1] = 28; p->el[0] = p->el[1] = 122;
+    p->kn[0] = p->kn[1] = 62; p->hip[0] = p->hip[1] = 40;
+}
+static void film_pose_flat(Pose *p)
+{
+    memset(p, 0, sizeof *p);
+    p->body = -90; p->py = -MAT_Y + 0.10f; p->head = 10;
+    p->sh[0] = 20; p->sh[1] = 38; p->roll[0] = 58; p->roll[1] = 46;
+    p->kn[0] = 10; p->kn[1] = 22;
+}
+
+/* ---- beat 1: the armed robbery --------------------------------------------------------------------------- */
+static void film_scene1(int t, int len)
+{
+    static const int PC[8][3] = { {210,60,50},{230,190,60},{70,130,200},{230,230,220},{90,170,90},{220,110,40},{160,90,180},{220,120,150} };
+    float u = (float)t / (float)(len - 1);
+    float px = -0.55f, pz = 0.72f;
+    float camx = 0.80f - 0.50f * u, camy = 1.50f - 0.05f * u, camz = 3.50f - 0.70f * u;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glClearColor(3, 1, 3, 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, camy * SC, camz * SC, (0.10f - 0.20f * u) * SC, 1.12f * SC, -0.85f * SC, 0, 1, 0);
+    /* the checker floor */
+    for (int iz = 0; iz < 11; iz++)
+        for (int ix = 0; ix < 11; ix++) {
+            int l = (ix + iz) & 1;
+            float x0 = -3.0f + ix * 0.58f, z0 = -2.4f + iz * 0.50f;
+            box(x0, -0.02f, z0, x0 + 0.58f, 0.0f, z0 + 0.50f, l ? 64 : 40, l ? 50 : 32, l ? 48 : 36);
+        }
+    /* the store shell */
+    box(-3.5f, 0, -3.55f, 3.5f, 2.95f, -3.35f, 48, 34, 28);
+    box(-3.5f, 0, -3.35f, 3.5f, 0.95f, -3.33f, 38, 26, 22);
+    box(-3.65f, 0, -3.60f, -3.45f, 2.95f, 2.6f, 34, 24, 22);
+    box(3.45f, 0, -3.60f, 3.65f, 2.95f, 2.6f, 40, 28, 24);
+    /* shelves and goods */
+    for (int r = 0; r < 4; r++) {
+        float sy = 1.02f + r * 0.44f;
+        box(-3.15f, sy - 0.04f, -3.22f, 3.15f, sy, -2.88f, 70, 50, 32);
+        for (int i = 0; i < 16; i++) {
+            if (((i * 7 + r * 3) % 11) == 0) continue;
+            int c = (i * 3 + r * 5) % 8;
+            float x0 = -3.05f + i * 0.385f, h = 0.22f + ((i + r) % 3) * 0.05f;
+            box(x0, sy, -3.15f, x0 + 0.24f, sy + h, -2.93f, PC[c][0], PC[c][1], PC[c][2]);
+        }
+    }
+    /* two neon strips over the shelves */
+    box(-2.5f, 2.76f, -3.34f, -0.9f, 2.84f, -3.30f, 255, 76, 168);
+    box(-2.58f, 2.71f, -3.34f, -0.82f, 2.74f, -3.30f, 120, 34, 86);
+    box(0.7f, 2.76f, -3.34f, 2.3f, 2.84f, -3.30f, 70, 226, 255);
+    box(0.62f, 2.71f, -3.34f, 2.38f, 2.74f, -3.30f, 30, 110, 130);
+    /* the counter, panels, register and the bag */
+    box(-1.9f, 0, -1.48f, 1.95f, 0.97f, -0.74f, 74, 48, 30);
+    box(-1.98f, 0.97f, -1.56f, 2.03f, 1.04f, -0.66f, 108, 78, 48);
+    for (int i = 0; i < 6; i++) { float x0 = -1.8f + i * 0.62f; box(x0, 0.08f, -0.73f, x0 + 0.50f, 0.90f, -0.71f, 58, 36, 22); }
+    box(0.72f, 1.04f, -1.25f, 1.16f, 1.36f, -0.93f, 58, 60, 68);
+    box(0.74f, 1.36f, -1.23f, 1.14f, 1.41f, -0.95f, 80, 82, 92);
+    for (int i = 0; i < 4; i++) box(0.77f + i * 0.09f, 1.41f, -1.17f, 0.83f + i * 0.09f, 1.44f, -1.09f, 200, 196, 170);
+    box(0.78f, 1.20f, -0.94f, 1.10f, 1.30f, -0.92f, 18, 28, 20);
+    box(0.82f, 1.24f, -0.92f, 1.06f, 1.27f, -0.91f, 90, 240, 120);
+    { float dr = t < 60 ? 0.0f : (t < 86 ? (t - 60) / 26.0f : 1.0f);
+      box(0.74f, 1.06f, -0.92f + dr * 0.30f, 1.14f, 1.16f, -0.70f + dr * 0.30f, 78, 80, 88);
+      if (dr > 0.55f) box(0.78f, 1.16f, -0.86f + dr * 0.30f, 1.10f, 1.20f, -0.76f + dr * 0.30f, 66, 200, 100); }
+    box(-1.30f, 1.04f, -1.35f, -0.62f, 1.24f, -0.70f, 26, 26, 32);
+    box(-1.24f, 1.24f, -1.30f, -0.68f, 1.27f, -0.74f, 40, 40, 48);
+    box(-1.12f, 1.27f, -1.06f, -0.80f, 1.30f, -0.98f, 18, 18, 22);
+    /* the ceiling tubes */
+    box(-1.7f, 2.82f, -1.30f, 1.7f, 2.90f, -1.10f, 236, 232, 208);
+    box(-1.7f, 2.82f, -2.70f, 1.7f, 2.90f, -2.50f, 212, 208, 190);
+    /* the money flying from the drawer into the bag */
+    for (int i = 0; i < 13; i++) {
+        float bu = (float)(t - (96 + i * 10)) / 44.0f;
+        if (bu < 0.0f || bu > 1.0f) continue;
+        float a = 1.0f - bu;
+        float bx = a * a * 0.90f + 2 * a * bu * 0.05f + bu * bu * (-0.86f);
+        float by = a * a * 1.30f + 2 * a * bu * 2.10f + bu * bu * 1.16f;
+        float bz = a * a * (-0.80f) + 2 * a * bu * (-0.15f) + bu * bu * (-0.95f);
+        film_bill(bx, by, bz, (float)((i * 47 + t * 6) % 360), 30 + 25 * sinf(t * 0.2f + i));
+    }
+    /* the player, back to the camera, pistol on the clerk */
+    {
+        Pose pp; memset(&pp, 0, sizeof pp); pp.py = -MAT_Y;
+        float sw = sinf(t * 0.15f);
+        pp.torso = 4 + 1.4f * sinf(t * 0.07f); pp.head = -4;
+        pp.sh[0] = 36; pp.roll[0] = 20; pp.el[0] = 92 + 6 * sw;
+        pp.sh[1] = 84 + 1.6f * sw; pp.roll[1] = 8; pp.el[1] = 8;
+        pp.hip[0] = 8; pp.hip[1] = -5; pp.kn[0] = 12; pp.kn[1] = 10; pp.hroll[0] = pp.hroll[1] = 5;
+        film_shadow(px, pz, 0.42f, 12, 6, 10);
+        film_actor(&film_street, px, pz, 180.0f, &pp, 2);
+        film_gun(px + 0.25f, 1.40f, pz - 0.56f, 180.0f, 1.35f, 0);
+    }
+    /* the clerk with his hands up behind the counter */
+    {
+        Pose cp; memset(&cp, 0, sizeof cp); cp.py = -MAT_Y;
+        float tr = sinf(t * 0.31f) * 3.0f + sinf(t * 0.17f + 1.0f) * 2.0f;
+        cp.torso = -6 - 2 * fabsf(sinf(t * 0.05f)); cp.head = -8;
+        cp.sh[0] = 160 + tr; cp.sh[1] = 158 - tr; cp.roll[0] = cp.roll[1] = 20; cp.el[0] = cp.el[1] = 18;
+        cp.hip[0] = 4; cp.hip[1] = -4; cp.kn[0] = 6; cp.kn[1] = 6;
+        film_actor(&film_clerk, 0.55f, -1.95f, 0.0f, &cp, 3);
+    }
+    lights_on();
+    glFlush(0);
+    if (t == 0) sfx(SFX_SLAM);
+    if (t == 60) sfx(SFX_COIN);
+}
+
+/* ---- beat 2: the drive-by -------------------------------------------------------------------------------- */
+static void film_scene2(int t, int len)
+{
+    static const float RIVX[2] = { 3.15f, 4.0f }, RIVZ[2] = { 5.6f, 5.2f };
+    static const int SHOT_AT[4] = { 104, 142, 180, 214 };
+    float u = (float)t / (float)(len - 1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    float cx = 3.4f * u;
+    float carx = -6.5f + t * 0.062f;
+    car.x = carx; car.z = -1.4f; car.a = 90.0f; car.speed = 0.05f; car_col = 0; car_kind = 0; body_roll = 0; crash_t = 0;
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(cx * SC, 1.43f * SC, 9.0f * SC, (cx + 0.9f) * SC, 1.08f * SC, -0.6f * SC, 0, 1, 0);
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        float dx = bx - cx, dz = bz - 1.0f;
+        if (dx * dx + dz * dz > 2000.0f) continue;
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+    }
+    lights_on();
+    /* the two on the corner */
+    for (int i = 0; i < 2; i++) {
+        Pose rp;
+        int cower_at = i == 0 ? 138 : 164;
+        int flat_at = 200 + i * 8;
+        if (t < cower_at) { walk_pose_simple(&rp, 0.4f + i * 1.3f, 0.0f, 0); rp.head = -6 - 7 * sinf(t * 0.10f + i * 2.0f); }
+        else if (t < flat_at) film_pose_cower(&rp);
+        else film_pose_flat(&rp);
+        film_actor(&film_rival[i], RIVX[i], RIVZ[i], 215.0f + i * 10.0f, &rp, 5 + i);
+    }
+    /* a trash can on the corner and the sparks where the rounds land */
+    box(4.4f, 0, 6.2f, 5.1f, 0.95f, 6.8f, 38, 52, 42);
+    box(4.34f, 0.95f, 6.14f, 5.16f, 1.04f, 6.86f, 28, 38, 34);
+    for (int i = 0; i < 4; i++) {
+        int d = t - SHOT_AT[i];
+        if (d >= 0 && d < 4) {
+            float sx = 5.5f + i * 0.4f, sy = 0.9f + (i & 1) * 0.35f;
+            box(sx - 0.07f, sy - 0.07f, 5.95f, sx + 0.07f, sy + 0.07f, 6.10f, 255, 232, 150);
+        }
+    }
+    /* the Regal, the arm and the pistol out of the driver window */
+    car_draw();
+    {
+        int fl = -1;
+        for (int i = 0; i < 4; i++) { int d = t - SHOT_AT[i]; if (d >= 0 && d < 11) fl = d; }
+        if (carx > -4.0f && carx < 8.2f) {
+            box(carx - 0.05f, 1.19f, -0.60f, carx + 0.28f, 1.40f, -0.42f, 24, 24, 30);      /* sleeve */
+            box(carx + 0.26f, 1.25f, -0.58f, carx + 0.58f, 1.37f, -0.44f, 140, 96, 66);      /* forearm */
+            film_gun(carx + 0.58f, 1.33f, -0.51f, 90.0f, 1.35f, fl >= 0);
+            if (fl >= 0) film_blast_x(carx + 0.58f + 0.82f, 1.39f, -0.51f, 1.0f + 0.22f * fl);
+        }
+    }
+    sky_now();
+    glFlush(0);
+    if (t == 0) sfx(SFX_SLAM);
+    for (int i = 0; i < 4; i++) if (t == SHOT_AT[i]) sfx(SFX_GUN);
+}
+
+/* ---- beat 3: the Palomino private room --------------------------------------------------------------- */
+static void film_scene3(int t, int len)
+{
+    float px = 0.18f, pz = -0.42f;
+    float dxp = -0.38f, dzp = 0.22f;
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glClearColor(3, 0, 2, 31);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    float cz = 2.72f - 0.28f * ((float)t / (float)(len - 1));
+    gluLookAt(0.22f * SC, 1.32f * SC, cz * SC, -0.05f * SC, 1.02f * SC, -0.25f * SC, 0, 1, 0);
+    /* the room */
+    box(-3.5f, -0.05f, -3.0f, 3.5f, 0.0f, 2.2f, 44, 12, 22);
+    box(-3.5f, 0, -3.25f, 3.5f, 3.0f, -3.0f, 54, 12, 26);
+    for (int i = 0; i < 10; i++) {
+        float x0 = -3.35f + i * 0.68f;
+        box(x0, 0.12f, -2.97f, x0 + 0.48f, 2.62f, -2.84f, 96, 18, 42);
+        box(x0, 0.12f, -2.84f, x0 + 0.10f, 2.62f, -2.80f, 122, 26, 54);
+    }
+    box(-3.5f, 0, -2.84f, 3.5f, 0.10f, -1.90f, 68, 22, 40);
+    box(-2.34f, 0.10f, -2.68f, -2.22f, 3.0f, -2.56f, 198, 170, 96);
+    box(-2.46f, 0.10f, -2.80f, -2.10f, 0.20f, -2.44f, 140, 118, 66);
+    /* chair */
+    box(-0.24f, 0.0f, -1.02f, 0.64f, 1.22f, -0.86f, 70, 18, 34);
+    box(-0.28f, 1.22f, -1.06f, 0.68f, 1.30f, -0.82f, 150, 114, 58);
+    box(-0.16f, 0.28f, -0.88f, 0.56f, 0.44f, -0.18f, 96, 28, 46);
+    box(-0.32f, 0.30f, -0.90f, -0.20f, 0.62f, -0.20f, 82, 22, 38);
+    box(0.60f, 0.30f, -0.90f, 0.72f, 0.62f, -0.20f, 82, 22, 38);
+    box(-1.15f, 0.006f, -0.80f, 1.20f, 0.018f, 0.95f, 104, 36, 58);
+    /* the dancer */
+    {
+        Pose dp; memset(&dp, 0, sizeof dp);
+        float a = t * 0.085f, s = sinf(a), c = cosf(a), s2 = sinf(a * 1.7f);
+        dp.py = -MAT_Y - 0.025f - 0.03f * fabsf(s);
+        dp.torso = 5 + 7 * s; dp.head = -7 - 4 * s;
+        dp.twist = 15 * s; dp.hipy = 18 * s2; dp.bank = 7 * c;
+        dp.sh[0] = 148 + 16 * s; dp.sh[1] = 138 - 16 * s; dp.roll[0] = dp.roll[1] = 22;
+        dp.el[0] = 62 + 16 * s2; dp.el[1] = 70 - 16 * s2;
+        dp.hip[0] = 9 + 14 * s; dp.hip[1] = 9 - 14 * s; dp.kn[0] = 18 + 9 * fabsf(s); dp.kn[1] = 18 + 9 * fabsf(c);
+        dp.hroll[0] = dp.hroll[1] = 8;
+        film_shadow(dxp, dzp, 0.36f, 24, 4, 10);
+        film_actor(&film_dancer, dxp, dzp, 139.0f, &dp, 4);
+    }
+    /* the player in the chair, throwing money */
+    {
+        Pose pp; memset(&pp, 0, sizeof pp);
+        float toss = fmodf((float)t, 46.0f) / 46.0f;
+        float arm_k = toss < 0.45f ? sinf(toss / 0.45f * 1.5708f) : cosf((toss - 0.45f) / 0.55f * 1.5708f);
+        if (arm_k < 0) arm_k = 0;
+        pp.py = -MAT_Y - 0.40f;
+        pp.torso = 5 + 1.5f * sinf(t * 0.06f); pp.head = -4 + 2 * sinf(t * 0.05f);
+        pp.hip[0] = pp.hip[1] = 80; pp.kn[0] = pp.kn[1] = 76; pp.hroll[0] = pp.hroll[1] = 6;
+        pp.sh[0] = 34; pp.roll[0] = 16; pp.el[0] = 56;
+        pp.sh[1] = 38 + 54 * arm_k; pp.roll[1] = 22 - 14 * arm_k; pp.el[1] = 66 - 54 * arm_k;
+        film_actor(&film_street, px, pz, 8.0f, &pp, 2);
+    }
+    /* the money: new bills every ten frames, then lying on the floor */
+    for (int i = 0; i < 30; i++) {
+        int st = 20 + i * 10;
+        float bu = (float)(t - st) / 64.0f;
+        if (bu >= 0.0f && bu <= 1.0f) {
+            float sx = px - 0.34f, sy = 1.32f, sz = pz + 0.02f;
+            float ex = dxp + 0.28f * sinf(i * 2.1f), ez = dzp + 0.30f * cosf(i * 1.7f);
+            float x = sx + (ex - sx) * bu + 0.12f * sinf(bu * 6.2832f + i);
+            float z = sz + (ez - sz) * bu;
+            float y = sy + 2.0f * bu * (1.0f - bu) * 1.6f + 0.12f * sinf(i * 1.3f) * bu - 1.28f * bu * bu;
+            if (y < 0.05f) y = 0.05f + 0.10f * fabsf(sinf(t * 0.2f + i));
+            film_bill(x, y, z, (float)((i * 53 + t * 5) % 360), 30 + 40 * sinf(t * 0.16f + i));
+        } else if (bu > 1.0f) {
+            float ex = dxp + 0.45f * sinf(i * 2.1f), ez = dzp + 0.50f * cosf(i * 1.7f);
+            if (((i * 5) % 7) < 4) film_bill(ex, 0.03f + (i % 3) * 0.012f, ez, i * 37.0f, 0.0f);
+        }
+    }
+    lights_on();
+    glFlush(0);
+    if (t == 0) sfx(SFX_SLAM);
+    if (t == 20) sfx(SFX_COIN);
+}
+
+/* ---- beat 4: the black suit and the crew on the block ------------------------------------------------ */
+static void film_scene4(int t, int len)
+{
+    float gz = -2.2f + t * 0.030f;                  /* the crew walks toward the camera */
+    float cz = 6.4f + t * 0.019f;                   /* the camera backs away, slower */
+    float cx = 0.35f * sinf(t * 0.011f);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    static const float GX[6] = { -1.95f, -1.24f, -0.62f, 0.66f, 1.30f, 1.98f };
+    static const float GZ[6] = { 0.30f, -0.28f, 0.22f, -0.30f, 0.24f, 0.34f };
+    (void)len;
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(cx * SC, 1.36f * SC, cz * SC, 0.0f * SC, 1.15f * SC, (gz - 0.15f) * SC, 0, 1, 0);
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int i = 0; i < dd->nb; i++) {
+        const Bldg *b = &dd->b[i];
+        float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
+        float dx = bx - 0.0f, dz = bz - 2.0f;
+        if (dx * dx + dz * dz > 2300.0f) continue;
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+    }
+    lights_on();
+    for (int i = 0; i < 6; i++) {
+        float ph = t * 0.15f + i * 1.31f;
+        Pose gp; walk_pose_simple(&gp, ph, 0.05f, 0);
+        gp.bank += 3.5f * sinf(ph); gp.hipy = 9.0f * sinf(ph + 0.8f);
+        film_shadow(GX[i], gz + GZ[i], 0.34f, 14, 5, 9);
+        film_actor(&film_girls[i], GX[i] + 0.05f * sinf(ph * 0.5f + i), gz + GZ[i], 0.0f, &gp, 4 + i);
+    }
+    {
+        float ph = t * 0.148f;
+        Pose pp; walk_pose_simple(&pp, ph, 0.05f, 0);
+        pp.torso += 2.0f; pp.bank += 4.0f * sinf(ph);
+        film_shadow(0.0f, gz, 0.40f, 12, 6, 10);
+        film_actor(&film_suit, 0.0f, gz, 0.0f, &pp, 2);
+    }
+    sky_now();
+    glFlush(0);
+    if (t == 0) sfx(SFX_SLAM);
+    if (t == 24) sfx(SFX_STEP);
+    if (t == 120) sfx(SFX_STEP);
+    if (t == 216) sfx(SFX_STEP);
+}
+
+/* ---- beat 5: the pistol at the lens, the shot, the flash and the fade to the title -------------------- */
+static void film_scene5(int t, int len)
+{
+    (void)len;
+    if (t >= FILM_WHITE) {                             /* the flash holds white, then fades to black */
+        int v = 31;
+        if (t >= FILM_FADE) { v = 31 - (t - FILM_FADE) * 31 / 20; if (v < 0) v = 0; }
+        glClearColor(v, v, v, 31);
+        glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+        glFlush(0);
+        return;
+    }
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    glClearColor(3, 1, 5, 31);
+    float k = t < 44 ? (float)t / 44.0f : 1.0f;
+    k = k * k * (3.0f - 2.0f * k);
+    float shake = t >= FILM_SHOT ? (FILM_SHOT + 4 - t) * 0.018f : 0.0f;
+    float u = (float)t / (float)FILM_SHOT; if (u > 1.0f) u = 1.0f;
+    float camz = 2.38f - 0.40f * u + shake;
+    float camx = 0.80f - 0.22f * u + 0.04f * sinf(t * 0.045f);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    gluLookAt(camx * SC, (1.47f + 0.01f * sinf(t * 0.11f)) * SC, camz * SC, -0.02f * SC, 1.36f * SC, 0.42f * SC, 0, 1, 0);
+    /* the club shell behind him */
+    box(-3.0f, 0, -3.6f, 3.0f, 3.0f, -3.3f, 40, 10, 20);
+    box(-3.0f, 0, -3.3f, 3.0f, 0.05f, 1.8f, 48, 14, 24);
+    for (int i = 0; i < 8; i++) {
+        float x0 = -2.9f + i * 0.75f;
+        box(x0, 0.1f, -3.26f, x0 + 0.50f, 2.7f, -3.12f, 92, 18, 40);
+        box(x0, 0.1f, -3.12f, x0 + 0.09f, 2.7f, -3.08f, 118, 24, 50);
+    }
+    box(-1.4f, 0.6f, -3.05f, -0.2f, 2.2f, -2.95f, 60, 14, 30);
+    /* the player in the black suit, the left arm coming up with the pistol (camera on his left side) */
+    Pose pp; memset(&pp, 0, sizeof pp); pp.py = -MAT_Y;
+    float sw = sinf(t * 0.22f);
+    pp.torso = -2 + 1.2f * sinf(t * 0.08f); pp.head = 2;
+    pp.sh[1] = 12; pp.roll[1] = 14; pp.el[1] = 16;
+    pp.sh[0] = 15 + 42 * k + 0.8f * sw; pp.roll[0] = 12 + 4 * k; pp.el[0] = 80 - 48 * k;
+    pp.hip[0] = 8; pp.hip[1] = -6; pp.kn[0] = 10; pp.kn[1] = 12; pp.hroll[0] = pp.hroll[1] = 5;
+    film_actor(&film_suit, 0.0f, 0.0f, 0.0f, &pp, 2);
+    /* the pistol in the left hand, held out to his left and turned on the lens */
+    {
+        float gs = 1.22f;
+        float gx = 0.27f, gy = 1.54f, gz = 0.62f;
+        float gyaw = atan2f(camx - gx, camz - gz) * 57.2958f - 16.0f;
+        film_gun(gx, gy, gz, gyaw, gs, t >= FILM_SHOT);
+        if (t >= FILM_SHOT) {
+            float bs = 1.0f + 0.62f * (t - FILM_SHOT);
+            float bz = 0.58f * gs;
+            film_blast_cam(gx + sinf(gyaw / 57.2958f) * bz, gy + 0.065f, gz + cosf(gyaw / 57.2958f) * bz, gyaw, bs);
+        }
+    }
+    lights_on();
+    glFlush(0);
+    if (t == 70) sfx(SFX_UI);
+    if (t == FILM_SHOT) { sfx(SFX_GUN); sfx(SFX_SLAM); bgm_stop(); }
+}
+
+void north_film_play(u16 *subfb)
+{
+    int skipped = 0;
+    film_looks_init();
+    who_player = C_JOE;
+    cur = 0; dd = &DIST[0];
+    clock_min = 22 * 60;
+    north_sky_on = 0;
+    bgm_start(3);                     /* RALEIGH: the driving track for the film (never the title track) */
+    north_film_scene = 0; north_film_frame = 0;
+    for (int sc = 0; sc < 5 && !skipped; sc++) {
+        int len = FILM_LEN[sc];
+        if (sc == 1) {                /* the drive-by and the crew walk need the block built */
+            build_district();
+            cur = 0; dd = &DIST[0];
+            bgm_start(3);
+        }
+        for (int t = 0; t < len; t++) {
+            north_film_scene = sc; north_film_frame = t;
             frame++; input_scan();
-            if (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH)) { skip = 1; break; }
-            /* hard-cut hits on the beat: tape in, the location slam, the ritual sting, the end card */
-            if (t == 0) sfx(SFX_SLAM);
-            else if (t == NS_SLAM) sfx(SFX_HIT_HV);
-            else if (t == NS_HOR) { sfx(SFX_BELL); sfx(SFX_SLAM); }
-            else if (t == NS_LINE) sfx(SFX_UI);
-            else if (t == NS_OUT) sfx(SFX_SLAM);
-            for (int i = 0; i < nn; i++) npc_update(&N[i], i, -100.0f, -100.0f);
-            north_sky_on = 0;
-            if (t < NS_SLAM || t >= NS_OUT) {                   /* the dark: only sky, near black */
-                north_sky_on = 1; north_sky_r = 1; north_sky_g = 0; north_sky_b = 2;
-                north_shot_draw(0.0f, 60.0f, 40.0f, 0.0f, 120.0f, 0.0f, 0.8f, 5.5f, 0, t);
-            } else if (t < NS_HOR) {                            /* the slam: the camera tears down the block */
-                float u = (float)(t - NS_SLAM) / (float)(NS_HOR - NS_SLAM - 1);
-                float an = 0.16f + u * 0.96f, rad = 17.0f - u * 5.6f;
-                north_shot_draw(sinf(an) * rad, 1.0f + u * 1.6f, cosf(an) * rad, 0.0f, 1.7f, 0.0f, 0.8f, 5.5f, 0, t);
-            } else if (t < NS_LINE) {                           /* the ritual cut: blood sky, creeping camera */
-                int u = t - NS_HOR, on = (t / 3) & 1;
-                north_sky_on = 1; north_sky_r = on ? 20 : 10; north_sky_g = on ? 2 : 1; north_sky_b = on ? 3 : 2;
-                float k2 = (float)u / (float)(NS_LINE - NS_HOR - 1);
-                float an = 0.60f + k2 * 0.16f, rad = 8.4f - k2 * 2.6f;
-                north_shot_draw(sinf(an) * rad, 0.9f + k2 * 0.5f, cosf(an) * rad, 0.8f, 1.25f, 5.5f, 0.8f, 5.5f, 0, t);
-            } else {                                            /* wide crane pull-back */
-                float u = (float)(t - NS_LINE) / (float)(NS_OUT - NS_LINE - 1);
-                float an = 0.55f + u * 0.62f, rad = 11.0f + u * 7.5f;
-                north_shot_draw(sinf(an) * rad, 4.0f + u * 3.4f, cosf(an) * rad, 0.0f, 1.8f, 0.0f, 0.8f, 5.5f, 0, t);
+            if (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH)) { skipped = 1; break; }
+            night_dim = (sc == 1 || sc == 3) ? 168 : 0;      /* the street stays night; the rooms and close-ups stay lit */
+            switch (sc) {
+            case 0: film_scene1(t, len); break;
+            case 1: film_scene2(t, len); break;
+            case 2: film_scene3(t, len); break;
+            case 3: film_scene4(t, len); break;
+            default: film_scene5(t, len); break;
             }
-            north_intro_card(ui_back, d, (float)t / (float)(SHOT - 1), t);
+            if (sc == 4) {
+                if (t < FILM_WHITE) film_card_draw(ui_back, sc, t);
+                else if (t < FILM_FADE) { u16 c = RGB15(31, 31, 31) | BIT(15); for (int i = 0; i < 256 * 192; i++) ui_back[i] = c; }
+                else {
+                    int v = 31 - (t - FILM_FADE) * 31 / 20; if (v < 0) v = 0;
+                    u16 c = RGB15(v, v, v) | BIT(15);
+                    for (int i = 0; i < 256 * 192; i++) ui_back[i] = c;
+                }
+            } else film_card_draw(ui_back, sc, t);
             ui_flip(subfb);
             swiWaitForVBlank();
         }
     }
+    north_film_scene = -1; north_film_frame = -1;
+    film_card_scene = -1;
+    night_dim = 168;
     north_sky_on = 0;
+    bgm_stop();
     for (int y = 0; y < 192; y++) fill_rect(ui_back, 0, y, 256, y + 1, 0);
+    glMatrixMode(GL_MODELVIEW); glLoadIdentity();
+    glClearColor(0, 0, 0, 31);
+    glFlush(0);
+    swiWaitForVBlank();
 }
+
+void north_intro_play(u16 *subfb) { north_film_play(subfb); }
 
 /* The boot front end: title screen until START/A/touch, then the opening film. Returns when the block should load. */
 int north_front_run(u16 *subfb)
@@ -4413,6 +4815,9 @@ int north_front_run(u16 *subfb)
     cur = 0; dd = &DIST[0];
     clock_min = 22 * 60 + 40;
     studio_boot();
+    bgm_stop();
+    north_film_play(subfb);          /* the opening film: five crime beats, then the title screen */
+    cur = 0; dd = &DIST[0];
     build_district();
     bgm_start(0);
     car_park();
@@ -4429,7 +4834,7 @@ int north_front_run(u16 *subfb)
         t += 1.0f;
         if (keys_down() & (KEY_START | KEY_A | KEY_TOUCH)) { sfx(SFX_OK); break; }
     }
-    /* the opening film is cut (MS-20): the title goes straight into the block */
+    /* the title is done: hand over to the block */
     bgm_stop();
     world_tex_free(-1);
     glClearColor(4, 4, 8, 31);

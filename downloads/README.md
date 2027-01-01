@@ -1,3 +1,21 @@
+# Mr. Domino 2: complete disc, closer camera and SPU-streamed music (42nd build, 1 January 2027) - GoFile
+
+`mr_domino_2.zip` (337,475,809 B, md5 `bb17d5dde57fc363dd6abe7c87f93d53`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
+GoFile download: https://gofile.io/d/YIsMSCnJ . The 42nd build fixes the camera and the music: Mr. Domino stays
+fully on screen, upright and lower-left (chase rail back about 670, height 650, pitch 32, yaw 32, lateral 170;
+the scenery prop pull-in is removed), and the seven songs are now raw SPU ADPCM in `MOV/MUSIC.VAG` streamed with
+ordinary 2x `CdRead` data reads and played on SPU voices 20/21, so the music plays with CD-XA decoding off and
+CD audio off. It keeps the original-look pass and the checkerboard track tiles. Details: 42nd build note in
+`games_source/mr_domino_2_psx/README.md`.
+
+- `mr_domino_2.bin` - 388,830,288 B (165,319 sectors), md5 `eceaa9e784a18ef27a6d5c7e1f8f7551`; `mrdom2.exe` inside 980,992 B, md5 `69264fcd3221ec91003b4b6e8f913b1e`.
+- `mr_domino_2.cue` - 347 B, md5 `56b75f632cb101a11c81a660d280cb3c` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding; the CD-DA tracks are kept for a complete disc.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed). XA decoding and CD audio can stay on or off; the music still plays.
+- Checked in pcsx_rearmed (HLE BIOS) with XA decoding and CD audio disabled: title audio starts at 2.968 s and matches `t8_c4.wav` from 0.000 s (correlation 0.99); Quick Mart matches `t2_stage1.wav` at 1:1 speed (correlation 1.00); a 200 s gameplay run and a 183 s attract run played 1,096 and 1,029 chunks with `bgm_underrun` 0; screenshots show Mr. Domino fully in frame lower-left on the checkerboard track.
+- NOT checked: RG DS Plus hardware, sound by ear, the original disc re-run (not on this machine); the films' XA audio needs XA decoding (silent when XA decoding is off).
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness ALL OK; engine 729 pass 0 fail; editor 114 pass 0 fail; `gen_camera.py`, `make_editor_data.py` and `gen_routes.py` `--check` pass.
+- Previous build (41st build, 1 January 2027, clear checkerboard track tiles): GoFile https://gofile.io/d/qF7iL0si (zip 322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`; bin md5 `23cc58b537886aae6ed5ce16394d2b1f`).
+
 # Mr. Domino 2: complete disc, clear checkerboard track tiles (41st build, 1 January 2027) - GoFile
 
 `mr_domino_2.zip` (322,883,164 B, md5 `f7a75b73ac81dfcd32223839e7fd6ba3`; `mr_domino_2.bin` + `mr_domino_2.cue`).

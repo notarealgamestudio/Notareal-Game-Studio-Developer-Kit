@@ -16,6 +16,8 @@
 #include <psxpad.h>
 #include <psxcd.h>
 #include <psxspu.h>
+#include <psxetc.h>
+#include <hwregs_c.h>
 #include <stdarg.h>
 #include <inline_c.h>
 #include "sintab.h"
@@ -62,7 +64,7 @@ static uint8_t stagebuf[288 * 1024 + 200 * 1024 + 64 * 1024];
 #define floorbuf (stagebuf)
 #define propsbuf (stagebuf + 288 * 1024)
 #define texbuf   (stagebuf + (288 + 200) * 1024)
-static void bgm_hold(void), bgm_resume(void);   /* music: pause the CD-XA song around a disc data read (defined below) */
+static void bgm_hold(void), bgm_resume(void);   /* music: stop the SPU stream around a disc data read (defined below) */
 static int cd_load(const char *name, void *dst) {
     char p[24]; int i = 0;
     p[i++] = '\\';
@@ -131,12 +133,15 @@ static void flip(void) {
 /* ---------------------------------------------------------------- camera + object matrices */
 typedef struct { int m[3][3]; } M3;
 static M3 CM; static int camx, camy, camz, camyaw;
+static int cam_s, cam_c, cam_ps, cam_pc;   /* cached camera yaw/pitch trig for the view cull */
+static int chase_yaw = -1;                 /* smoothed chase camera yaw (4096 = 360); -1 = snap on next frame */
 static const int PITCH_S = 1731, PITCH_C = 3712;
 static void set_camera_p(int x, int y, int z, int yaw, int pitch) {
     camx = x; camy = y; camz = z; camyaw = yaw & 4095;
     if (pitch < 5) pitch = 5; if (pitch > 60) pitch = 60;
     int pa = pitch * 4096 / 360, ps = SIN(pa), pc = COS(pa);
     int s = SIN(yaw), c = COS(yaw);
+    cam_s = s; cam_c = c; cam_ps = ps; cam_pc = pc;
     CM.m[0][0] = s;  CM.m[0][1] = 0;        CM.m[0][2] = -c;
     CM.m[1][0] = -(c * ps >> 12); CM.m[1][1] = -pc; CM.m[1][2] = -(s * ps >> 12);
     CM.m[2][0] = c * pc >> 12;    CM.m[2][1] = -ps; CM.m[2][2] = s * pc >> 12;
@@ -567,8 +572,8 @@ static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voi
 static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, frame, head it fired from, next marked domino */
 static int cut_pay;                             /* the fired trick's payout, added when its cutscene ends (as in the original) */
 static int chain_hold;                          /* frames the chain waits after a cutscene so the view returns and the popup shows */
-#define CUT_LEN 160          /* how long a trick cutscene holds the chain */
-#define CUT_CUT 112          /* frame the camera cuts to the next marked spot and its row starts to fall */
+#define CUT_LEN 100          /* how long a trick cutscene holds the chain */
+#define CUT_CUT 60           /* frame the camera cuts to the next marked spot and its row starts to fall */
 typedef struct { const char *n; int s, me; } rank_t;
 static int character;        /* 0-5: the five original heroes and AIDOM (5) */
 static int speed_sel;        /* 0 = SLOW, 1 = FAST */
@@ -814,46 +819,151 @@ static int ta_open(void) {
 }
 
 
-/* ---------------------------------------------------------------- music (CD-XA in the data track) */
-/* The owner's seven songs are CD-XA ADPCM streams in MOV/MUSIC.XA inside the data track (tools/make_music.py):
- * one XA file, XA file number 1, 8-sector interleave cycles, channels 0..6 = songs 2..8 (channel = song - 2):
- * channel 0 = "05DrugWorshipers..." (Quick Mart, BATTLEFIELD), 1 = "06ImEvilPK" (Video Arcade), 2 = "Chainsawz"
- * (Diner Kitchen), 3 = "Dreamin" (Beach Boardwalk), 4 = "Sativa inhale" (Toy Store), 5 = "Sativa rollercoaster"
- * (Train Station), 6 = "12 - C4" (Domino Factory, intro, title screen, menu, ending).  The results screen
- * keeps the song of the stage that just ended (same BGM id, so the stream simply plays on).
- * bgm_start() sets the drive to 2x real-time XA mode with the channel filter (CdlModeSpeed|CdlModeRT|
- * CdlModeSF), picks the song's channel with CdlSetfilter and starts the stream with CdlReadS: the drive sends
- * one 2016-sample (53.33 ms) sector of that channel every 8 sectors to the SPU, 37.8 kHz real time.  No CD-DA
- * audio tracks or multi-track cue sheet are needed.  bgm_tick() restarts the stream from the top when the
- * when the drive has read past the song's last stream sector (CdlGetlocP, the subchannel position), so the loop
- * keeps real time even when the game runs below 60 frames per second.  The BGM bar of SOUND MIXING sets the
- * SPU CD volume.  The movie player (movie.c) uses the same XA path for the films.  tools/make_music.py writes
- * src/bgm.h (song number, seconds and stream sectors per BGM id). */
+/* ---------------------------------------------------------------- music (SPU ADPCM streamed from the data track) */
+/* The owner's seven songs are raw PlayStation SPU ADPCM chunks in MOV/MUSIC.VAG inside the data track
+ * (tools/make_music.py + tools/vag_encode.c): 4096 bytes left + 4096 bytes right per 7168-sample chunk =
+ * 4 CD sectors = 0.16254 s at 44100 Hz, the last block of every chunk flagged 0x03.  The game only uses
+ * ordinary CdRead calls (2x speed data reads) and the SPU, never CD Audio or CD-XA decoding, so the music
+ * plays on handhelds and cores that disable both.  A 64 KB RAM ring holds eight chunks; the SPU interrupt
+ * drains it into two 8 KB SPU buffers at 0x30000 (double buffer: the voice loops to the fresh buffer).
+ * Voices 20 (left) and 21 (right) play the stream; the SE bank uses voices 0..15.  The SOUND MIXING BGM bar
+ * sets the voice volumes; GAME OVER fades them over 45 frames.  bgm_hold() stops the stream around a disc
+ * data read or a film (movie.c uses CD-XA for the films); the next bgm_tick() restarts the wanted song.
+ * The results screen keeps the song of the stage that just ended (same BGM id).  bgm.h carries the song
+ * lengths and the sector offsets inside MOV/MUSIC.VAG. */
 #define BGM_NONE (-1)
 enum { BGM_TITLE, BGM_MENU, BGM_ST0, BGM_ST1, BGM_ST2, BGM_ST3, BGM_ST4, BGM_ST5, BGM_ST6, BGM_ST7 };
 #include "bgm.h"
-#define BGM_XA_FILE "\\MOV\\MUSIC.XA"
-static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_wait, bgm_vol = -1, bgm_held, bgm_poll, bgm_lba;
+#define BGM_FILE "\\MOV\\MUSIC.VAG"
+#define BGM_RING_CHUNKS 8
+#define BGM_CHUNK_BYTES (BGM_VAG_CHUNK * 2)         /* 8192 bytes: 4096 left + 4096 right */
+#define BGM_CHUNK_SECT 4                             /* one chunk = 4 CD sectors */
+#define BGM_SPU_BASE 0x30000                         /* 2 x 8 KB SPU double buffer (above the SE bank) */
+#define BGM_DUMMY_ADDR 0x1000                        /* SPU silence block (psxspu's dummy sample) */
+#define BGM_VOICE_L 20
+#define BGM_VOICE_R 21
+#define BGM_VOICE_MASK ((1 << BGM_VOICE_L) | (1 << BGM_VOICE_R))
+static uint8_t bgm_ring[BGM_RING_CHUNKS * BGM_CHUNK_BYTES] __attribute__((aligned(4)));
+static int bgm_ready, bgm_init_tries, bgm_cur = BGM_NONE, bgm_t0, bgm_vol_applied = -1;
 static CdlFILE bgm_file;
+static int bgm_lba;                                  /* first sector of MOV/MUSIC.VAG */
+static int bgm_active, bgm_started;                  /* stream wanted / SPU voices playing */
+static volatile int bgm_filled, bgm_played;          /* chunks produced by CD / consumed by the SPU IRQ */
+static volatile int bgm_db;                          /* SPU double buffer (0 = first 8 KB, 1 = second) */
+static volatile int bgm_reading, bgm_read_sec, bgm_read_chunks, bgm_read_song;
+static int bgm_next_sect;                            /* next sector inside the song (wraps at BGM_SECT) */
+static int bgm_underrun;
+
+static void bgm_dma_done(void) { SPU_CTRL |= 1 << 6; }
+
+/* SPU IRQ: the voice reached the start of the freshly filled buffer; move the next ring chunk to the other
+ * 8 KB buffer, point the voices' loop addresses at it and set the next IRQ address to its start. */
+static void bgm_spu_irq(void) {
+    SPU_CTRL &= ~(1 << 6);                           /* acknowledge: SPU IRQ can only be cleared this way */
+    if (!bgm_active) return;
+    if (bgm_filled == bgm_played) { bgm_underrun++; SPU_CTRL |= 1 << 6; return; }   /* underrun: keep looping */
+    const uint8_t *ptr = bgm_ring + (bgm_played % BGM_RING_CHUNKS) * BGM_CHUNK_BYTES;
+    bgm_played++;
+    bgm_db ^= 1;
+    unsigned int addr = BGM_SPU_BASE + (bgm_db ? BGM_CHUNK_BYTES : 0);
+    SPU_IRQ_ADDR = getSPUAddr(addr + 16);            /* one block into the new buffer (avoids the key-on IRQ in pcsx_rearmed when this equals the loop address) */
+    SPU_CH_LOOP_ADDR(BGM_VOICE_L) = getSPUAddr(addr);
+    SPU_CH_LOOP_ADDR(BGM_VOICE_R) = getSPUAddr(addr + BGM_VAG_CHUNK);
+    SpuSetTransferStartAddr(addr);
+    SpuWrite((const uint32_t *)ptr, BGM_CHUNK_BYTES);   /* DMA completes -> bgm_dma_done() re-enables the IRQ */
+}
+
+static void bgm_spu_init(void) {
+    /* park every voice on the silent dummy sample so no unused voice can trigger the SPU IRQ, then hook the
+     * SPU interrupt and its DMA completion */
+    SpuSetKey(0, 0x00ffffff);
+    for (int i = 0; i < 24; i++) { SPU_CH_ADDR(i) = getSPUAddr(BGM_DUMMY_ADDR); SPU_CH_FREQ(i) = 0x1000; }
+    SpuSetKey(1, 0x00ffffff);
+    SPU_CTRL &= ~(1 << 6);
+    SPU_CH_VOL_L(BGM_VOICE_L) = 0; SPU_CH_VOL_R(BGM_VOICE_L) = 0;
+    SPU_CH_VOL_L(BGM_VOICE_R) = 0; SPU_CH_VOL_R(BGM_VOICE_R) = 0;
+    InterruptCallback(IRQ_SPU, bgm_spu_irq);
+    DMACallback(DMA_SPU, bgm_dma_done);
+}
+
+/* written by the CD read callback (exception context) */
+static void bgm_read_done(CdlIntrResult event, uint8_t *payload) {
+    (void)payload;
+    if (event == CdlDiskError || !bgm_active || bgm_read_song != bgm_cur) { bgm_reading = 0; return; }
+    bgm_filled += bgm_read_chunks;
+    bgm_next_sect += bgm_read_sec;
+    if (bgm_next_sect >= BGM_SECT[bgm_cur]) bgm_next_sect = 0;   /* song loops from the top */
+    bgm_reading = 0;
+}
+
+/* start one asynchronous data read into the RAM ring (up to 24 sectors = 6 chunks) */
+static void bgm_feed(void) {
+    if (!bgm_ready || !bgm_active || bgm_reading) return;
+    int free = BGM_RING_CHUNKS - (bgm_filled - bgm_played);
+    if (free < 2) return;
+    int n = free > 6 ? 6 : free;
+    int contig = BGM_RING_CHUNKS - (bgm_filled % BGM_RING_CHUNKS);
+    if (n > contig) n = contig;
+    int left = (BGM_SECT[bgm_cur] - bgm_next_sect) / BGM_CHUNK_SECT;
+    if (n > left) n = left;
+    if (n <= 0) return;
+    CdlLOC pos;
+    CdIntToPos(bgm_lba + BGM_OFF[bgm_cur] + bgm_next_sect, &pos);
+    CdControl(CdlSetloc, &pos, 0);
+    bgm_read_chunks = n; bgm_read_sec = n * BGM_CHUNK_SECT; bgm_read_song = bgm_cur;
+    bgm_reading = 1;
+    uint8_t *dst = bgm_ring + (bgm_filled % BGM_RING_CHUNKS) * BGM_CHUNK_BYTES;
+    CdReadCallback(&bgm_read_done);
+    if (!CdRead(n * BGM_CHUNK_SECT, (uint32_t *)dst, CdlModeSpeed)) bgm_reading = 0;
+}
+
+static void bgm_set_volume(int v) {
+    if (v < 0) v = 0; if (v > 0x3FFF) v = 0x3FFF;
+    SPU_CH_VOL_L(BGM_VOICE_L) = (unsigned short)v; SPU_CH_VOL_R(BGM_VOICE_L) = 0;
+    SPU_CH_VOL_L(BGM_VOICE_R) = 0; SPU_CH_VOL_R(BGM_VOICE_R) = (unsigned short)v;
+}
+static void bgm_apply_vol(void) {
+    if (bgm_cur == BGM_NONE) return;
+    int v = sound_bgm * 0x3FFF / 10;
+    if (state == ST_FAIL) v = v * (45 - bgm_fade) / 45;
+    if (v != bgm_vol_applied) { bgm_vol_applied = v; bgm_set_volume(v); }
+}
+
+/* park the music voices on the silent dummy sample (so they never trigger the SPU IRQ while stopped) */
+static void bgm_park(void) {
+    SpuSetKey(0, BGM_VOICE_MASK);
+    SPU_CH_ADDR(BGM_VOICE_L) = getSPUAddr(BGM_DUMMY_ADDR);
+    SPU_CH_ADDR(BGM_VOICE_R) = getSPUAddr(BGM_DUMMY_ADDR);
+    SpuSetKey(1, BGM_VOICE_MASK);
+}
+
+static void bgm_stop(void) {
+    bgm_active = 0; bgm_started = 0;
+    SPU_CTRL &= ~(1 << 6);
+    if (bgm_reading) { bgm_reading = 0; CdReadBreak(); CdReadSync(0, 0); }
+    CdReadCallback(0);
+    bgm_set_volume(0);
+    bgm_park();
+    bgm_cur = BGM_NONE; bgm_vol_applied = -1;
+}
+
 static void bgm_init(void) {
-    bgm_ready = CdSearchFile(&bgm_file, BGM_XA_FILE) ? 1 : 0;
+    bgm_ready = CdSearchFile(&bgm_file, BGM_FILE) ? 1 : 0;
     if (bgm_ready) bgm_lba = CdPosToInt(&bgm_file.pos);
 }
 static void bgm_start(int id) {
-    unsigned char mode; CdlFILTER filter;
     if (!bgm_ready) return;
-    if (id < 0 || id >= BGM_N) { CdControl(CdlPause, 0, 0); bgm_cur = BGM_NONE; return; }
-    mode = CdlModeSpeed | CdlModeRT | CdlModeSF;  /* 2x real-time read, XA audio to the SPU, channel filter */
-    CdControl(CdlSetmode, &mode, 0);
-    filter.file = 1; filter.chan = (unsigned char)(BGM_TRACK[id] - 2); filter.pad = 0;
-    CdControl(CdlSetfilter, &filter, 0);
-    CdControl(CdlReadS, &bgm_file.pos, 0);
-    bgm_cur = id; bgm_t0 = frame_no; bgm_wait = 60; bgm_held = 0; bgm_poll = frame_no;
+    if (id < 0 || id >= BGM_N) { if (bgm_cur != BGM_NONE) bgm_stop(); return; }
+    if (bgm_cur != BGM_NONE) bgm_stop();
+    bgm_cur = id; bgm_t0 = frame_no; bgm_next_sect = 0;
+    bgm_filled = bgm_played = 0; bgm_db = 0; bgm_active = 1; bgm_started = 0;
+    bgm_reading = 0; bgm_underrun = 0; bgm_vol_applied = -1;
+    SPU_CTRL &= ~(1 << 6);
 }
-static void bgm_hold(void) { if (bgm_cur != BGM_NONE) { if (!bgm_held) { CdControlB(CdlPause, 0, 0); bgm_held = 1; } bgm_cur = BGM_NONE; } }
+static void bgm_hold(void) { if (bgm_cur != BGM_NONE) bgm_stop(); }
+static void bgm_resume(void) { }                     /* the next bgm_tick() restarts the wanted song */
 /* the BGM id that plays song tr (2..8), or -1: lets a stage's editor-picked "music" song override the default */
 static int bgm_for_track(int tr) { for (int i = 0; i < BGM_N; i++) if (BGM_TRACK[i] == tr) return i; return -1; }
-static void bgm_resume(void) { bgm_held = 0; }
 static int bgm_want(void) {
     switch (state) {
     case ST_TITLE: case ST_INTRO: case ST_ENDING: return BGM_TITLE;   /* "12 - C4" */
@@ -866,37 +976,67 @@ static int bgm_want(void) {
     default: return BGM_MENU;                       /* menu, OPTION, ranking, how to play, select screens, card, memory card, sound */
     }
 }
+static void bgm_playback_start(void) {
+    SPU_CTRL &= ~(1 << 6);
+    /* chunk 0 -> SPU buffer 1, chunk 1 -> SPU buffer 0 (same order as PSn00bSDK's cdstream example: the
+     * voices start on chunk 0 in buffer 1 and loop to chunk 1 in buffer 0, where the SPU IRQ fires to load
+     * chunk 2 into buffer 1 and so on) */
+    {
+        const uint8_t *ptr = bgm_ring + (bgm_played % BGM_RING_CHUNKS) * BGM_CHUNK_BYTES;
+        bgm_played++;
+        SpuSetTransferStartAddr(BGM_SPU_BASE + BGM_CHUNK_BYTES);
+        SpuWrite((const uint32_t *)ptr, BGM_CHUNK_BYTES);
+    }
+    SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+    /* configure the voices on chunk 0 (buffer 1) and load chunk 1 into buffer 0; the voices are keyed on
+     * right after the SpuWrite call so the IRQ stays off until bgm_dma_done() enables it (same order as the
+     * cdstream example, so no IRQ fires at key-on) */
+    SPU_CTRL &= ~(1 << 6);
+    bgm_db = 0;
+    unsigned int play = BGM_SPU_BASE + BGM_CHUNK_BYTES;
+    SPU_IRQ_ADDR = getSPUAddr(BGM_SPU_BASE + 16);    /* one block into buffer 0 */
+    SpuSetKey(0, BGM_VOICE_MASK);
+    SPU_CH_ADDR(BGM_VOICE_L) = getSPUAddr(play);
+    SPU_CH_ADDR(BGM_VOICE_R) = getSPUAddr(play + BGM_VAG_CHUNK);
+    SPU_CH_LOOP_ADDR(BGM_VOICE_L) = getSPUAddr(BGM_SPU_BASE);
+    SPU_CH_LOOP_ADDR(BGM_VOICE_R) = getSPUAddr(BGM_SPU_BASE + BGM_VAG_CHUNK);
+    SPU_CH_FREQ(BGM_VOICE_L) = getSPUSampleRate(BGM_VAG_RATE);
+    SPU_CH_FREQ(BGM_VOICE_R) = getSPUSampleRate(BGM_VAG_RATE);
+    SPU_CH_ADSR1(BGM_VOICE_L) = 0x00ff; SPU_CH_ADSR2(BGM_VOICE_L) = 0x0000;
+    SPU_CH_ADSR1(BGM_VOICE_R) = 0x00ff; SPU_CH_ADSR2(BGM_VOICE_R) = 0x0000;
+    bgm_vol_applied = -1; bgm_apply_vol();
+    {
+        const uint8_t *ptr = bgm_ring + (bgm_played % BGM_RING_CHUNKS) * BGM_CHUNK_BYTES;
+        bgm_played++;
+        SpuSetTransferStartAddr(BGM_SPU_BASE);
+        SpuWrite((const uint32_t *)ptr, BGM_CHUNK_BYTES);
+    }
+    SpuSetKey(1, BGM_VOICE_MASK);
+    bgm_started = 1;
+}
+
 static void bgm_tick(void) {
-    int want;
     if (!bgm_ready) {
-        /* find MOV/MUSIC.XA once the title is on screen (the CD spin-up must not hold up the logo frame) */
+        /* find MOV/MUSIC.VAG once the title is on screen (the CD spin-up must not hold up the logo frame) */
         if (frame_no < 4 || bgm_init_tries) return;
         bgm_init_tries = 1; bgm_init();
         if (!bgm_ready) return;
     }
-    if (bgm_vol != sound_bgm) { bgm_vol = sound_bgm; int v = bgm_vol * 0x3FFF / 10; SpuSetCommonCDVolume(v, v); }
-    if (state == ST_FAIL) {                       /* GAME OVER: the music fades down over 45 frames, then pauses */
+    if (state == ST_FAIL) {                       /* GAME OVER: fade the voices down over 45 frames, then stop */
         if (bgm_cur != BGM_NONE) {
             if (bgm_fade < 45) bgm_fade++;
-            { int v = (sound_bgm * 0x3FFF / 10) * (45 - bgm_fade) / 45; SpuSetCommonCDVolume(v, v); }
-            if (bgm_fade >= 45) { CdControl(CdlPause, 0, 0); bgm_cur = BGM_NONE; bgm_vol = sound_bgm; }   /* silent until the screen changes */
+            bgm_apply_vol();
+            if (bgm_fade >= 45) bgm_stop();
         }
         return;
     }
-    if (bgm_fade) { bgm_fade = 0; bgm_vol = -1; }
-    want = bgm_want();
-    if (want != bgm_cur) { bgm_start(want); return; }
+    if (bgm_fade) bgm_fade = 0;
+    { int want = bgm_want();
+      if (want != bgm_cur) { if (bgm_cur != BGM_NONE) bgm_stop(); if (want == BGM_NONE) return; bgm_start(want); } }
     if (bgm_cur == BGM_NONE) return;
-    if (bgm_wait > 0) { bgm_wait--; return; }
-    if (frame_no - bgm_poll < 4) return;                  /* ask the drive for its position every few frames */
-    bgm_poll = frame_no;
-    {
-        CdlLOCINFOP p; CdlLOC c; int cur;
-        CdControl(CdlGetlocP, 0, (uint8_t *)&p);          /* subchannel position: works while streaming XA */
-        c.minute = p.minute; c.second = p.second; c.sector = p.sector; c.track = p.track;
-        cur = CdPosToInt(&c) - bgm_lba;
-        if (cur >= BGM_SECT[bgm_cur] * 8) bgm_start(bgm_cur);   /* drive passed the song's stream: loop from the top */
-    }
+    bgm_apply_vol();
+    bgm_feed();
+    if (!bgm_started && (bgm_filled - bgm_played) >= 2) bgm_playback_start();
 }
 
 /* ---------------------------------------------------------------- sound effects */
@@ -1007,6 +1147,7 @@ static void start_part(void) {
     for (int i = 0; i < cp->ntile; i++) tiles[i] = cp->tile[i];
     snap_part();
     int ps = cur_s(PS); int x, z, a; track_pos(ps, 0, &x, &z, &a); py = ground_y(ps, 0); pyaw = (1024 - a) & 4095;
+    chase_yaw = -1;
 }
 /* the day's length: the original's FAST start has a shorter day than SLOW (measured: 2640 time units at SLOW, about
  * 1735 at FAST, ticking about one unit every two frames) */
@@ -1029,6 +1170,7 @@ static void reset_level(void) {
     score = 0; tricks = 0; fail_reason = 0; pause_i = 0; pause_confirm = 0; pause_yes = 0; name_new = 0; pop_t = 0; cut_pay = 0; hurry_done = 0;
     ta_new = 0; if (time_attack) ta_t = 0;
     banner_t = 0;
+    chase_yaw = -1;
     start_part();
 }
 /* the rail a domino stands on: the walker's own lane column on the 100-unit cell grid, so the row is laid
@@ -1203,8 +1345,9 @@ static void cut_finish(void) {
     }
     /* the view returns on the pad that fired while the popup floats; this also holds when the linked target is a
      * domino the previous cutscene's row already flattened (the chain walks on to it when the hold ends) */
-    if (cut_link >= 0 && cut_link < ndom) chain_hold = 40;
+    if (cut_link >= 0 && cut_link < ndom) chain_hold = 32;
     cut_link = -1;
+    chase_yaw = -1;                                  /* the view returns behind Dom on the pad */
     state = ST_CHAIN; timer = 0;
 }
 static void update_chain(void) {
@@ -1906,25 +2049,29 @@ static void back_delta(int x, int y, int *dx, int *dy, int *dz) {
 /* project a point of the character's back plane with the current object matrix; 0 when behind the near clip.
  * The model's local +z faces the FRONT camera, so the back face is at z = -14 and the pip plane is z = -15
  * (1 unit behind the back, toward the camera that sees the back: SELECT NUMBER, and the run from behind). */
-static int back_proj(int x, int y, short *sx, short *sy) {
-    SVECTOR v; int z = 0, dx, dy, dz; struct { short x, y; } s;
-    back_delta(x, y, &dx, &dy, &dz);
+static int back_proj_d(int x, int y, int dx, int dy, int dz, short *sx, short *sy) {
+    SVECTOR v; int z = 0; struct { short x, y; } s;
     v.vx = (short)(x + dx); v.vy = (short)(y + dy); v.vz = (short)(PIP_Z + dz); v.pad = 0;
     BARRIER(); gte_ldv0(&v); gte_rtps(); gte_stsz(&z);
     if (z < 30) return 0;
     gte_stsxy(&s); *sx = s.x; *sy = s.y;
     return z;
 }
+static int back_proj(int x, int y, short *sx, short *sy) {
+    int dx, dy, dz; back_delta(x, y, &dx, &dy, &dz);
+    return back_proj_d(x, y, dx, dy, dz, sx, sy);
+}
 /* a flat filled disc on the back plane: a 12-gon fan of triangles.  zbias moves it nearer (negative) or further
  * (positive) in the ordering table; the pip's dark core uses -2 so it always draws over the grey ball. */
 static void back_disc(int cx, int cy, int rx, int ry, int zbias, int r, int g, int b) {
-    short x0, y0, px, py;
-    int zc = back_proj(cx, cy, &x0, &y0); if (!zc) return;
-    if (!back_proj(cx + rx, cy, &px, &py)) return;
+    short x0, y0, px, py; int dx, dy, dz;
+    back_delta(cx, cy, &dx, &dy, &dz);              /* once per pip: every ring point uses the pip centre's delta */
+    int zc = back_proj_d(cx, cy, dx, dy, dz, &x0, &y0); if (!zc) return;
+    if (!back_proj_d(cx + rx, cy, dx, dy, dz, &px, &py)) return;
     int ot = (zc >> 2) - 33 + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 4) ot = OT_LEN - 4;
     for (int k = 0; k < 12; k++) {
         short x1, y1;
-        if (!back_proj(cx + ((rx * COS((k + 1) * 341)) >> 12), cy + ((ry * SIN((k + 1) * 341)) >> 12), &x1, &y1)) continue;
+        if (!back_proj_d(cx + ((rx * COS((k + 1) * 341)) >> 12), cy + ((ry * SIN((k + 1) * 341)) >> 12), dx, dy, dz, &x1, &y1)) continue;
         if (nextpri + 64 >= pktend) return;
         POLY_F3 *t = (POLY_F3 *)nextpri; setPolyF3(t); setRGB0(t, r, g, b);
         t->x0 = x0; t->y0 = y0; t->x1 = px; t->y1 = py; t->x2 = x1; t->y2 = y1;
@@ -1934,9 +2081,10 @@ static void back_disc(int cx, int cy, int rx, int ry, int zbias, int r, int g, i
 }
 /* a flat bar on the back plane (the divider): two triangles */
 static void back_bar(int xa, int xb, int ya, int yb, int r, int g, int b) {
-    short ax, ay, bx, by, cx, cy, dx, dy;
-    int z = back_proj(xa, ya, &ax, &ay);
-    if (!z || !back_proj(xb, ya, &bx, &by) || !back_proj(xb, yb, &cx, &cy) || !back_proj(xa, yb, &dx, &dy)) return;
+    short ax, ay, bx, by, cx, cy, dx, dy; int ddx, ddy, ddz;
+    back_delta((xa + xb) / 2, (ya + yb) / 2, &ddx, &ddy, &ddz);
+    int z = back_proj_d(xa, ya, ddx, ddy, ddz, &ax, &ay);
+    if (!z || !back_proj_d(xb, ya, ddx, ddy, ddz, &bx, &by) || !back_proj_d(xb, yb, ddx, ddy, ddz, &cx, &cy) || !back_proj_d(xa, yb, ddx, ddy, ddz, &dx, &dy)) return;
     int ot = (z >> 2) - 33; if (ot < 1) ot = 1; if (ot >= OT_LEN - 4) ot = OT_LEN - 4;
     if (nextpri + 64 >= pktend) return;
     POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
@@ -1973,10 +2121,22 @@ static void draw_back_pips(int top, int bot, int bright) {
 #define DOMCLUT_GRN ((481 << 6) | (768 / 16))   /* the green pre-placed domino palette uploaded at (768,481) */
 #define VIEWD 3400
 static SVECTOR pose[128];
+/* screen-space view cull: a sphere of radius r around (x, z) near the player's floor height is tested against
+ * the real camera cone (horizontal 64 degree FOV with a small margin, vertical 0..240 with margin, near and far
+ * planes), so the closer chase camera only passes the floor cells, board cells, props and dominoes in frame. */
 static int visible(int x, int z, int r) {
-    int s = SIN(camyaw), c = COS(camyaw), dx = x - camx, dz = z - camz;
-    int d = (dx * c + dz * s) >> 12, side = (dx * s - dz * c) >> 12; if (side < 0) side = -side;
-    return !(d < -r || d > VIEWD + r || side > d + d / 2 + r + 300);
+    int dx = x - camx, dz = z - camz;
+    int fwdH = (dx * cam_c + dz * cam_s) >> 12;
+    int side = (dx * cam_s - dz * cam_c) >> 12;
+    int dy = py - camy;
+    int depth = ((fwdH * cam_pc) >> 12) - ((dy * cam_ps) >> 12);
+    if (depth < r + 40 || depth > 1700 + r) return 0;
+    int lim = (depth * 2) / 3 + r;
+    if (side > lim || side < -lim) return 0;
+    int down = -((fwdH * cam_ps) >> 12) - ((dy * cam_pc) >> 12);
+    int vlim = depth / 2 + r;
+    if (down > vlim || down < -vlim) return 0;
+    return 1;
 }
 /* the clip the player's character draws: the stumble clip while the intruder makes him reel, the result pose on
  * the results and name screens, the stand clip while the line falls, else the run */
@@ -2048,6 +2208,34 @@ static void draw_floor_quad(int x, int y, int z, int yaw, int dx, int dz, int hx
     int za = (z0 + z1 + z2 + z3) >> 2;
     int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
     /* two triangles: a flat quad primitive would draw as a parallelogram and leave gaps */
+    POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
+    t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
+    addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
+    if (nextpri + 64 >= pktend) return;
+    POLY_F3 *t2 = (POLY_F3 *)nextpri; setPolyF3(t2); setRGB0(t2, r, g, b);
+    t2->x0 = sxy[0].x; t2->y0 = sxy[0].y; t2->x1 = sxy[2].x; t2->y1 = sxy[2].y; t2->x2 = sxy[3].x; t2->y2 = sxy[3].y;
+    addPrim(db[dba].ot + ot, t2); nextpri += sizeof(POLY_F3);
+}
+/* the same coloured floor quad with the object matrix already set (local offsets from the object origin): the
+ * board cell draws its seam, tile and printed detail with one set_object() instead of one per quad */
+static void floor_quad_m(int dx, int dz, int hx, int hz, int r, int g, int b, int zbias) {
+    if (nextpri + 64 >= pktend) return;
+    SVECTOR v[4];
+    v[0].vx = dx - hx; v[0].vy = 0; v[0].vz = dz - hz; v[1].vx = dx + hx; v[1].vy = 0; v[1].vz = dz - hz;
+    v[2].vx = dx + hx; v[2].vy = 0; v[2].vz = dz + hz; v[3].vx = dx - hx; v[3].vy = 0; v[3].vz = dz + hz;
+    for (int i = 0; i < 4; i++) v[i].pad = 0;
+    int z0, z1, z2, z3;
+    BARRIER();
+    gte_ldv3(&v[0], &v[1], &v[2]); gte_rtpt(); gte_stsz3(&z0, &z1, &z2);
+    if (z0 < 30 || z1 < 30 || z2 < 30) return;
+    struct { short x, y; } sxy[4];
+    BARRIER();
+    gte_stsxy3(&sxy[0], &sxy[1], &sxy[2]);
+    gte_ldv0(&v[3]); gte_rtps(); gte_stsz(&z3);
+    if (z3 < 30) return;
+    gte_stsxy(&sxy[3]);
+    int za = (z0 + z1 + z2 + z3) >> 2;
+    int ot = (za >> 2) + zbias; if (ot < 1) ot = 1; if (ot >= OT_LEN - 2) ot = OT_LEN - 3;
     POLY_F3 *t1 = (POLY_F3 *)nextpri; setPolyF3(t1); setRGB0(t1, r, g, b);
     t1->x0 = sxy[0].x; t1->y0 = sxy[0].y; t1->x1 = sxy[1].x; t1->y1 = sxy[1].y; t1->x2 = sxy[2].x; t1->y2 = sxy[2].y;
     addPrim(db[dba].ot + ot, t1); nextpri += sizeof(POLY_F3);
@@ -2338,7 +2526,7 @@ static const char *const STAFF[] = {   /* a leading '*' makes the line gold; "" 
     "*GAME DESIGN AND PROGRAMMING", "NOTAREAL GAME STUDIO", "",
     "*ORIGINAL GAME", "NO ONE CAN STOP MR. DOMINO", "1998", "",
     "*CAST", "MR. DOMINO   MISS DOMINO", "BRUCE   PIERRE   DAM?0", "AIDOM   THE CHROME ONE", "",
-    "*MUSIC", "THE OWNER'S SEVEN SONGS IN CD-XA", "",
+    "*MUSIC", "THE OWNER'S SEVEN SONGS PLAY FROM THE SPU", "",
     "*STAGE RULES", "ONE RULE FOR EVERY STAGE", "FREEZER, LIFT, SPILL, MIRROR, TIDE,", "TIMETABLE, CONVEYOR, TOY VOLLEY", "",
     "*STAGE ART", "THE SEVEN NEW STAGES", "AND THE TOY-SOLDIER PLAY ROOM", "",
     "*SOUND EFFECTS", "THE ORIGINAL GAME'S SE BANK", "",
@@ -2550,49 +2738,51 @@ static void draw_board_cell(int x, int y, int z, int mat) {
     const bmat_t *m = &BMAT[mat];
     const unsigned char *tc = f ? m->dark : m->lite;
     const unsigned char *d = m->det;
+    /* one GTE matrix for the whole cell (the seam, tile and printed detail share the cell centre and yaw 0) */
+    set_object(x, y + 3, z, 0, 0);
     /* the dark seam cell sits BEHIND the tile (bias 4, further back than the tile's -4): at the same bias the
      * two quads land in one ordering-table bucket and the later-added base draws in front of the tile */
-    draw_floor_quad(x, y + 2, z, 0, 0, 0, 50, 50, m->seam[0], m->seam[1], m->seam[2], 4);
-    draw_floor_quad(x, y + 3, z, 0, 0, 0, 44, 44, tc[0], tc[1], tc[2], ZB_BAND);
+    floor_quad_m(0, 0, 50, 50, m->seam[0], m->seam[1], m->seam[2], 4);
+    floor_quad_m(0, 0, 44, 44, tc[0], tc[1], tc[2], ZB_BAND);
     /* printed surface detail, added after the tile at the same bias: it draws in front of its tile */
     switch (m->style) {
     case 0:   /* wood: two grain lines */
-        draw_floor_quad(x, y + 3, z, 0, 0, -20, 40, 2, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 6, 16, 24, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, -20, 40, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(6, 16, 24, 2, d[0], d[1], d[2], ZB_BAND);
         break;
     case 2:   /* rug: gold woven trim on two edges */
-        draw_floor_quad(x, y + 3, z, 0, 0, -43, 44, 3, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, -43, 0, 3, 44, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, -43, 44, 3, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-43, 0, 3, 44, d[0], d[1], d[2], ZB_BAND);
         break;
     case 3:   /* numbered board: a corner pip (gold on dark cells, dark green on light cells) */
-        if (f) draw_floor_quad(x, y + 3, z, 0, 27, 27, 6, 6, d[0], d[1], d[2], ZB_BAND);
-        else draw_floor_quad(x, y + 3, z, 0, 27, 27, 6, 6, 26, 84, 44, ZB_BAND);
+        if (f) floor_quad_m(27, 27, 6, 6, d[0], d[1], d[2], ZB_BAND);
+        else floor_quad_m(27, 27, 6, 6, 26, 84, 44, ZB_BAND);
         break;
     case 5:   /* sand: two ripple lines */
-        draw_floor_quad(x, y + 3, z, 0, 0, -14, 36, 2, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 0, 14, 36, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, -14, 36, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, 14, 36, 2, d[0], d[1], d[2], ZB_BAND);
         break;
     case 6:   /* steel plates: four rivets */
-        draw_floor_quad(x, y + 3, z, 0, -32, -32, 4, 4, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 32, -32, 4, 4, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, -32, 32, 4, 4, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 32, 32, 4, 4, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-32, -32, 4, 4, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(32, -32, 4, 4, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-32, 32, 4, 4, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(32, 32, 4, 4, d[0], d[1], d[2], ZB_BAND);
         break;
     case 7:   /* iron: dark hazard strips on two edges */
-        draw_floor_quad(x, y + 3, z, 0, 0, -40, 44, 4, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, -40, 0, 4, 44, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, -40, 44, 4, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-40, 0, 4, 44, d[0], d[1], d[2], ZB_BAND);
         break;
     case 8:   /* field: a small dark tuft on light cells */
-        if (!f) draw_floor_quad(x, y + 3, z, 0, 0, 0, 8, 8, d[0], d[1], d[2], ZB_BAND);
+        if (!f) floor_quad_m(0, 0, 8, 8, d[0], d[1], d[2], ZB_BAND);
         break;
     case 9:   /* concrete slabs: three small aggregate specks */
-        draw_floor_quad(x, y + 3, z, 0, -25, -20, 3, 3, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 20, 24, 3, 3, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, 25, -9, 2, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-25, -20, 3, 3, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(20, 24, 3, 3, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(25, -9, 2, 2, d[0], d[1], d[2], ZB_BAND);
         break;
     case 10:  /* glazed tiles: a pale highlight along two edges */
-        draw_floor_quad(x, y + 3, z, 0, 0, -38, 38, 2, d[0], d[1], d[2], ZB_BAND);
-        draw_floor_quad(x, y + 3, z, 0, -38, 0, 2, 38, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(0, -38, 38, 2, d[0], d[1], d[2], ZB_BAND);
+        floor_quad_m(-38, 0, 2, 38, d[0], d[1], d[2], ZB_BAND);
         break;
     default: break;
     }
@@ -2610,9 +2800,10 @@ static void draw_board(void) {
         for (int s = 0; s < L - 50; s += 100) {
             int x, z, a; track_pos_r(r, s, 0, &x, &z, &a);
             x = snap_cell(x); z = snap_cell(z);
+            if (!visible(x, z, 430)) continue;         /* whole row off screen: skip its lateral cells too */
             int y = ground_y_r(r, s, 0);
             int mat = board_mat(r, s, L);
-            if (visible(x, z, 700)) draw_board_cell(x, y, z, mat);
+            if (visible(x, z, 70)) draw_board_cell(x, y, z, mat);
             int dirs[2][2]; int nd = 0;
             for (int pass = 0; pass < 2; pass++) {
                 int ns = s + (pass ? 100 : -100), sx, sz, sa;
@@ -2632,7 +2823,7 @@ static void draw_board(void) {
                 for (int m = -nc; m <= nc; m++) {
                     if (m == 0) continue;
                     int lx = x + dirs[d][0] * m, lz = z + dirs[d][1] * m;
-                    if (visible(lx, lz, 700)) draw_board_cell(lx, y, lz, mat);
+                    if (visible(lx, lz, 70)) draw_board_cell(lx, y, lz, mat);
                 }
             }
         }
@@ -2691,7 +2882,7 @@ static void draw_world(void) {
                 for (int m = -nc; m <= nc; m++) {
                     int lx, lz, la; track_pos_r(0, s, m * 100, &lx, &lz, &la);
                     lx = snap_cell(lx); lz = snap_cell(lz);
-                    if (!visible(lx, lz, 650)) continue;
+                    if (!visible(lx, lz, 70)) continue;
                     /* the zone keeps the board's world-grid checker, in two strong tones of its colour, so
                      * every cell in the zone is still a separate square the player can count */
                     int gx = lx / 100, gz = lz / 100;
@@ -2707,7 +2898,7 @@ static void draw_world(void) {
     /* the floor slab at ZB_FLOOR (60): well behind the board cells (seam 4, tile -4), the rule zone and the
      * shadows (-6) and the pads and markers (-8 .. -12); props, dominoes and the character (0, 0, -30) stay in
      * front of it. */
-    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r + 200)) draw_obj(&floorO[i], 0, ZB_FLOOR); }
+    for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r - 100)) draw_obj(&floorO[i], 0, ZB_FLOOR); }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
     for (int i = 0; i < ndom; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
@@ -2843,7 +3034,7 @@ static void draw_world(void) {
     /* static scenery: the stage overlay's prop list (world x, y, z, model index and angle) */
     for (int i = 0; i < STAGES[stage].nscen; i++) {
         const scen_t *sc = &STAGES[stage].scen[i];
-        if (sc->model >= nprop || !visible(sc->x, sc->z, 500)) continue;
+        if (sc->model >= nprop || !visible(sc->x, sc->z, 220)) continue;
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
@@ -3036,6 +3227,10 @@ static void hud_play(void) {
       rect(ix + 2, SH - 18, 8, 2, 30, 28, 36);
       rect(ix + 3, SH - 23, 2, 2, 30, 28, 36); rect(ix + 7, SH - 23, 2, 2, 30, 28, 36);
       rect(ix + 2, SH - 15, 2, 2, 30, 28, 36); rect(ix + 5, SH - 15, 2, 2, 30, 28, 36); rect(ix + 8, SH - 15, 2, 2, 30, 28, 36);
+    }
+    if (state == ST_CUT && cut_g >= 0 && cut_g < cp->ngad) {
+        /* the trick's name stays on screen through its cutscene, so the player can read what the pad did */
+        bub_text_c(40, 2, gad[cut_g].name, 255, 226, 90);
     }
     if (last_rule_msg) {                              /* the stage rule's own cue line */
         static const char *const RN[9] = { "", "FREEZER LANE! COLD AND SLOW", "LIFT SHELF!", "KITCHEN SPILL! SLIPPERY", "SCREEN FLIPPED!", "HIGH TIDE!", "EXPRESS TRAIN DUE!", "CONVEYOR! MOVES THE LINE", "TOY VOLLEY!" };
@@ -3435,27 +3630,11 @@ static void attract_tick(void) {
     btn_prev = btn;
 }
 
-/* chase camera distance behind the walker: 680 normally, pulled in when a scenery prop sits near the camera, so
- * no prop blocks the view (a prop within 300 units of the camera position pulls it 120 units closer, down to 320) */
-static int chase_back_to(int cx, int cz, int wa, int back) {
-    int lo = back - 120; if (lo < 200) lo = 200;
-    for (; back > lo; back -= 30) {
-        int tx = cx - ((COS(wa) * back) >> 12), tz = cz - ((SIN(wa) * back) >> 12), hit = 0;
-        for (int i = 0; i < STAGES[stage].nscen; i++) {
-            const scen_t *sc = &STAGES[stage].scen[i];
-            int dx = sc->x - tx, dz = sc->z - tz;
-            if (dx * dx + dz * dz < 260 * 260) { hit = 1; break; }
-        }
-        if (!hit) break;
-    }
-    return back;
-}
-static int chase_back(int cx, int cz, int wa) { return chase_back_to(cx, cz, wa, 680); }
 /* camera rail: blend the part's anchors [s, back, height, pitch, yaw_offset] around the loop at course
- * position fs; falls back to the high angled original-look view (380 back, 1010 high, pitch 54, yaw 34) when a
- * part has no anchors */
+ * position fs; falls back to the original-look chase view (670 back, 650 high, pitch 32, yaw 32: Dom about
+ * 50 px tall and nearly upright in the lower left) when a part has no anchors */
 static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off) {
-    *back = 380; *hgt = 1010; *pitch = 54; *yaw_off = 34;
+    *back = 670; *hgt = 650; *pitch = 32; *yaw_off = 32;
     if (!cp->cam || cp->ncam < 1 || cp->len <= 0) return;
     int n = cp->ncam, L = cp->len;
     int s = fs % L; if (s < 0) s += L;
@@ -3762,40 +3941,49 @@ static void game_frame(void) {
             int back = ld ? 580 : 520, hh = ld ? 380 : 430;
             set_camera_p(wx - ((COS(yaw) * back) >> 12), py + hh, wz - ((SIN(yaw) * back) >> 12), yaw, 27);
         } else if (state == ST_CUT) {
-            /* the trick cutscene: shot one closes in on the switch and its reacting gadget; from CUT_CUT it cuts
-             * to the next marked spot (switch pad or hint tile), where the reaction knocks the next row down */
+            /* the trick cutscene: shot one frames the switch pad and its reacting gadget close up from the play
+             * camera's diagonal; from CUT_CUT it cuts to the next marked spot (switch pad or hint tile), where the
+             * reaction knocks the next row down, and frames that row close up too */
             int g = (cut_g < 0 || cut_g >= cp->ngad) ? 0 : cut_g;
             if (cut_link >= 0 && cut_link < ndom && cut_t >= CUT_CUT) {
                 const dom_t *td = &dom[cut_link];
-                int cs = td->s - 560; if (td->route > 0 && cs < 0) cs = 0;
-                int cx, cz, ca; track_pos_r(td->route, cs, td->lat * 6 / 10, &cx, &cz, &ca);
-                set_camera(cx, ground_y_r(td->route, td->s, td->lat) + 380, cz, ca);
+                int tx, tz, ta; track_pos_r(td->route, td->s + 220, td->lat, &tx, &tz, &ta);
+                int cyaw = (ta + 28 * 4096 / 360) & 4095;
+                int dist = 410, pitch = 36;
+                set_camera_p(tx - ((COS(cyaw) * dist) >> 12), td->y + 70 + dist * 73 / 100,
+                             tz - ((SIN(cyaw) * dist) >> 12), cyaw, pitch);
             } else {
-                /* camera across the lane from the gadget, half a beat behind it, looking diagonally at the gadget:
-                 * the falling row on the lane and the gadget (at lat +-gside) are both in frame */
                 int gr = gad[g].route, gsign = gad[g].lat >= 0 ? 1 : -1;
                 int glat = gad[g].lat + gsign * STAGES[stage].gside;
-                int cs = gad[g].s + 40 - 560 - cut_t / 2, cl = gad[g].lat - gsign * 520;
-                int cx, cz, ca; track_pos_r(gr, cs, cl, &cx, &cz, &ca);
-                int px, pz, pa; track_pos_r(gr, gad[g].s + 40, glat, &px, &pz, &pa);
-                set_camera(cx, ground_y_r(gr, gad[g].s, gad[g].lat) + 560, cz, ang_to(px - cx, pz - cz));
+                int gsx = gad[g].s + 40;
+                int px, pz, pa, qx, qz, qa;
+                track_pos_r(gr, gsx, glat, &px, &pz, &pa);
+                track_pos_r(gr, gad[g].s, gad[g].lat, &qx, &qz, &qa);
+                int tx = (px + qx) / 2, tz = (pz + qz) / 2;
+                int cyaw = (pa + 28 * 4096 / 360) & 4095;
+                int dist = 560 - cut_t; if (dist < 440) dist = 440;
+                int pitch = 36;
+                int ty = ground_y_r(gr, gsx, glat) + 80;
+                set_camera_p(tx - ((COS(cyaw) * dist) >> 12), ty + dist * 73 / 100,
+                             tz - ((SIN(cyaw) * dist) >> 12), cyaw, pitch);
             }
         } else {
-            /* chase camera: high angled view from behind and to the side (yaw offset +34), following Dom's heading so
-             * the lane runs diagonally and the view turns with his course; rails blend back 330..420, height
-             * 940..1060, pitch 54..56 around the loop */
+            /* chase camera: a flatter, original-look view from behind and to the side (yaw offset +32), following
+             * Dom's heading so the lane runs diagonally and he stays upright in the lower left of the frame, as
+             * in the original.  rails blend back 640..700, height 620..680, pitch 32..33 around the loop; the
+             * camera yaw turns smoothly into each bend (no snap at the 90 degree corners) and a side offset of
+             * +170 along the camera's right puts Dom left of centre (about 50 px tall, feet near y=184). */
             int wx, wz, wa; track_pos_r(fr, fs, flat, &wx, &wz, &wa);
-            int cx, cz, ca; track_pos_r(fr, fs, flat * 6 / 10, &cx, &cz, &ca);
-            (void)wx; (void)wz; (void)ca;
             { int back, hgt, pitch, yoff; rail_cam(fs, &back, &hgt, &pitch, &yoff);
               int wy = (wa + yoff * 4096 / 360) & 4095;
-              back = chase_back_to(cx, cz, wy, back);
+              if (chase_yaw < 0) chase_yaw = wy;
+              else { int d = (wy - chase_yaw) & 4095; if (d > 2048) d -= 4096; chase_yaw = (chase_yaw + d / 3) & 4095; }
+              int cy = chase_yaw;
+              int cx = wx + ((SIN(cy) * 170) >> 12), cz = wz - ((COS(cy) * 170) >> 12);
+              /* the close view keeps its distance: pulling back in toward Dom cuts his feet off the screen */
               if (state == ST_CUT && cut_t < 6) hgt += (6 - cut_t) * 8;      /* small bump when a trick fires */
-              /* the high angled room view: the camera aims a little ahead of Dom along the lane, so he sits in the
-               * lower half of the screen and the room ahead fills the frame, as in the original */
-              int ah = 40;
-              set_camera_p(cx + ((COS(wa) * ah) >> 12) - ((COS(wy) * back) >> 12), py + hgt,
-                           cz + ((SIN(wa) * ah) >> 12) - ((SIN(wy) * back) >> 12), wy, pitch); }
+              set_camera_p(cx - ((COS(cy) * back) >> 12), py + hgt,
+                           cz - ((SIN(cy) * back) >> 12), cy, pitch); }
         }
     }
     draw_world();
@@ -3815,6 +4003,7 @@ static void game_init(void) {
     InitPAD(pad_buff[0], 34, pad_buff[1], 34); StartPAD(); ChangeClearPAD(0);
     load_vram();                                   /* character and domino palettes and the character sheet, shared by every stage */
     se_init();                                     /* the original's sound-effect bank goes into SPU RAM */
+    bgm_spu_init();                                /* park unused voices, hook the SPU IRQ/DMA handlers */
     load_model(chars_bin, charO, &nchar);
     { int na = 0; load_model(aidom_bin, &charO[NCHAR - 1], &na); }   /* AIDOM's own mesh (tools/make_aidom.py) in charO[5] */
     load_character_anim(0);

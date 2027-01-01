@@ -128,31 +128,53 @@ static void InitPAD(void *a, int la, void *b, int lb) { (void)a; (void)la; (void
 static void StartPAD(void) { }
 static void ChangeClearPAD(int v) { (void)v; }
 
-/* ---- SPU: stand-in registers and no-op sound calls (the engine only needs the calls to compile) ---- */
+/* ---- SPU: stand-in registers and sound calls (the engine's music stream runs its real code on the host) ---- */
 #define SPU_TRANSFER_BY_DMA 0
 #define SPU_TRANSFER_WAIT 1
 #define SPU_MASTER_VOL_L host_spu_master_l
 #define SPU_MASTER_VOL_R host_spu_master_r
+#define SPU_CTRL host_spu_ctrl
+#define SPU_IRQ_ADDR host_spu_irq_addr
 #define SPU_CH_FREQ(ch) host_spu_freq[(ch) & 31]
 #define SPU_CH_ADDR(ch) host_spu_addr[(ch) & 31]
+#define SPU_CH_LOOP_ADDR(ch) host_spu_loop[(ch) & 31]
 #define SPU_CH_VOL_L(ch) host_spu_vol_l[(ch) & 31]
 #define SPU_CH_VOL_R(ch) host_spu_vol_r[(ch) & 31]
 #define SPU_CH_ADSR1(ch) host_spu_adsr1[(ch) & 31]
 #define SPU_CH_ADSR2(ch) host_spu_adsr2[(ch) & 31]
-static unsigned short host_spu_cd_l, host_spu_cd_r, host_spu_master_l, host_spu_master_r, host_spu_freq[32], host_spu_addr[32], host_spu_vol_l[32], host_spu_vol_r[32], host_spu_adsr1[32], host_spu_adsr2[32];
+static unsigned short host_spu_cd_l, host_spu_cd_r, host_spu_master_l, host_spu_master_r, host_spu_ctrl, host_spu_irq_addr;
+static unsigned short host_spu_freq[32], host_spu_addr[32], host_spu_loop[32], host_spu_vol_l[32], host_spu_vol_r[32], host_spu_adsr1[32], host_spu_adsr2[32];
 #define SPU_CD_VOL_L host_spu_cd_l
 #define SPU_CD_VOL_R host_spu_cd_r
 #define SpuSetCommonCDVolume(left, right) (SPU_CD_VOL_L = (left), SPU_CD_VOL_R = (right))
 static void SpuInit(void) { }
 static void SpuSetTransferMode(int m) { (void)m; }
-static void SpuSetTransferStartAddr(int a) { (void)a; }
+static int host_spu_xfer_addr, host_spu_bank_write_n;
+static void SpuSetTransferStartAddr(int a) { host_spu_xfer_addr = a; }
 static int host_spu_keyon_n, host_spu_keyoff_n, host_spu_write_n;
+static int host_spu_key[32];
 static void SpuSetCommonMasterVolume(short l, short r) { host_spu_master_l = (unsigned short)l; host_spu_master_r = (unsigned short)r; }
-static void SpuWrite(const void *d, int n) { (void)d; host_spu_write_n += n; }
+static void SpuWrite(const void *d, int n) { (void)d; host_spu_write_n += n; if (host_spu_xfer_addr == 0x4000) host_spu_bank_write_n += n; }
 static void SpuIsTransferCompleted(int m) { (void)m; }
-static void SpuSetKey(int on, int mask) { (void)mask; if (on) host_spu_keyon_n++; else host_spu_keyoff_n++; }
-static int getSPUAddr(int a) { return a; }
-static int getSPUSampleRate(int r) { return r; }
+/* SE tests count key-ons on the sound-effect voices (0..15); the music stream uses voices 20/21 */
+static void SpuSetKey(int on, int mask) {
+    for (int i = 0; i < 32; i++) if (mask & (1 << i)) host_spu_key[i] = on ? 1 : 0;
+    if (mask & 0xffff) { if (on) host_spu_keyon_n++; else host_spu_keyoff_n++; }
+}
+static int getSPUAddr(int a) { return a >> 3; }              /* SPU address unit = 8 bytes */
+static int getSPUSampleRate(int r) { return r * 4096 / 44100; }  /* pitch 0x1000 = 44100 Hz */
+
+/* ---- IRQ and DMA: the engine registers its SPU handlers; the host keeps their function pointers ---- */
+#define IRQ_SPU 9
+#define DMA_SPU 4
+static void (*host_irq_cb[32])(void);
+static void (*host_dma_cb[8])(void);
+static void *InterruptCallback(int irq, void (*func)(void)) {
+    void *old = (void *)host_irq_cb[irq & 31]; host_irq_cb[irq & 31] = func; return old;
+}
+static void *DMACallback(int dma, void (*func)(void)) {
+    void *old = (void *)host_dma_cb[dma & 7]; host_dma_cb[dma & 7] = func; return old;
+}
 
 /* ---- CD-ROM: the test's host_cd_file(name, &size) gives the stand-in blob for a disc file ---- */
 typedef struct { unsigned char minute, second, sector, track; } CdlLOC;
@@ -160,6 +182,12 @@ typedef struct { CdlLOC pos; char name[16]; int size; } CdlFILE;
 typedef struct { unsigned char file, chan; unsigned short pad; } CdlFILTER;
 typedef struct { unsigned char track, index, track_minute, track_second, track_sector, minute, second, sector; } CdlLOCINFOP;
 typedef int CdlCommand;
+typedef int CdlIntrResult;
+#define CdlDataReady 1
+#define CdlComplete 2
+#define CdlDataEnd 4
+#define CdlDiskError 5
+typedef void (*CdlCB)(CdlIntrResult, uint8_t *);
 #define CdlNop 0x01
 #define CdlSetloc 0x02
 #define CdlPlay 0x03
@@ -177,7 +205,7 @@ typedef int CdlCommand;
 /* what the engine asked the drive: last command, filter channel, mode, stream starts, play state, CD-DA track */
 static int host_cd_cmd, host_cd_chan = -1, host_cd_mode, host_cd_reads, host_cd_play, host_cd_track, host_cd_plays, host_cd_nops;
 static int host_cd_noplay;   /* 1: the drive never reports the play bit (like some emulators) */
-static int host_cd_pos;      /* drive position (LBA) answered by CdlGetlocP; the test sets it to reach the song's end */
+static int host_cd_pos;      /* drive position (LBA) answered by CdlGetlocP */
 static unsigned char host_bcd(int v) { return (unsigned char)(((v / 10) << 4) | (v % 10)); }
 static int host_unbcd(unsigned char v) { return (v >> 4) * 10 + (v & 15); }
 static int CdPosToInt(const CdlLOC *p) { return (host_unbcd(p->minute) * 60 + host_unbcd(p->second)) * 75 + host_unbcd(p->sector); }
@@ -205,22 +233,48 @@ static int CdControlB(CdlCommand cmd, const void *param, unsigned char *res) { r
 static int CdControlF(CdlCommand cmd, const void *param) { return CdControl(cmd, param, 0); }
 static int CdStatus(void) { return host_cd_play ? CdlStatPlay : 0; }
 static void *(*host_cd_file)(const char *name, int *size);
-static const void *host_cd_data; static int host_cd_left;
+static CdlCB host_cd_read_cb;
+static int host_cd_loc, host_cd_read_mode, host_cd_last_read_sector;
+struct host_cd_entry { int lba; const unsigned char *ptr; int size; };
+static struct host_cd_entry host_cd_files[128];
+static int host_cd_nfiles, host_cd_next_lba = 1000;
 static int CdInit(void) { return 1; }
 static CdlFILE *CdSearchFile(CdlFILE *f, const char *name) {
     int sz = 0; void *d = 0;
     if (name && name[0] == '\\') name++;
     if (host_cd_file) d = host_cd_file(name, &sz);
     if (!d) return 0;
-    host_cd_data = d; host_cd_left = sz;
     memset(f, 0, sizeof *f); f->size = sz;
+    int idx = -1;
+    for (int i = 0; i < host_cd_nfiles; i++) if (host_cd_files[i].ptr == (const unsigned char *)d) { idx = i; break; }
+    if (idx < 0 && host_cd_nfiles < 128) {
+        idx = host_cd_nfiles++;
+        host_cd_files[idx].lba = host_cd_next_lba; host_cd_files[idx].ptr = (const unsigned char *)d; host_cd_files[idx].size = sz;
+        host_cd_next_lba += (sz + 2047) / 2048 + 4;
+    }
+    if (idx >= 0) { CdIntToPos(host_cd_files[idx].lba, &f->pos); host_cd_loc = host_cd_files[idx].lba; }
     return f;
 }
+static int CdReadCallback(CdlCB func) { CdlCB old = host_cd_read_cb; host_cd_read_cb = func; return old; }
+static void CdReadBreak(void) { }
 static int CdRead(int sectors, unsigned int *buf, int mode) {
-    int n = sectors * 2048; (void)mode;
-    if (n > host_cd_left) n = host_cd_left;
-    if (host_cd_data && buf) memcpy(buf, host_cd_data, (size_t)n);
-    host_cd_data = 0; host_cd_left = 0;
+    int n = sectors * 2048;
+    host_cd_read_mode = mode;
+    if (buf) memset(buf, 0, (size_t)n);
+    for (int i = 0; i < host_cd_nfiles; i++) {
+        struct host_cd_entry *e = &host_cd_files[i];
+        int total = (e->size + 2047) / 2048;
+        if (host_cd_loc >= e->lba && host_cd_loc < e->lba + total) {
+            int off = (host_cd_loc - e->lba) * 2048;
+            int avail = e->size - off; if (avail > n) avail = n; if (avail < 0) avail = 0;
+            if (buf && avail > 0) memcpy(buf, e->ptr + off, (size_t)avail);
+            break;
+        }
+    }
+    host_cd_last_read_sector = host_cd_loc;
+    host_cd_loc += sectors;
+    host_cd_reads++;
+    if (host_cd_read_cb) host_cd_read_cb(CdlComplete, 0);   /* the host drive completes at once */
     return 1;
 }
 static int CdReadSync(int mode, unsigned char *res) { (void)mode; (void)res; return 0; }

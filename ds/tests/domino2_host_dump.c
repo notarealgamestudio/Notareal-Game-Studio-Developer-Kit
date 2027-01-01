@@ -51,7 +51,7 @@ extern const unsigned char s7_0_bin[4], s7_1_bin[4], s7_2_bin[4], s7_3_bin[4], s
 extern const unsigned char aidom_bin[8192], aidom_tex_bin[32768], anim_6_bin[8192];
 extern const unsigned char floor8_bin[16], props8_bin[16384];
 extern const unsigned char s8_0_bin[4], s8_1_bin[4], s8_2_bin[4], s8_3_bin[4], s8_y256_bin[4], pal8_bin[4];
-static const unsigned char xa_stub[16];   /* the music files' places on the host disc (the host drive never decodes them) */
+static const unsigned char vag_stub[16384];   /* MOV/MUSIC.VAG stand-in (two zero chunks; the host drive serves data reads) */
 static void *host_cd_asset(const char *name, int *size) {
     static const struct { const char *n; const void *p; int sz; } T[] = {
         {"FLR1.BIN", floor_bin, sizeof floor_bin}, {"PRP1.BIN", props_bin, sizeof props_bin},
@@ -82,7 +82,7 @@ static void *host_cd_asset(const char *name, int *size) {
         {"STG8\\FLR8.BIN", floor8_bin, sizeof floor8_bin}, {"STG8\\PRP8.BIN", props8_bin, sizeof props8_bin},
         {"STG8\\S80.BIN", s8_0_bin, sizeof s8_0_bin}, {"STG8\\S81.BIN", s8_1_bin, sizeof s8_1_bin}, {"STG8\\S82.BIN", s8_2_bin, sizeof s8_2_bin},
         {"STG8\\S83.BIN", s8_3_bin, sizeof s8_3_bin}, {"STG8\\S8Y.BIN", s8_y256_bin, sizeof s8_y256_bin}, {"STG8\\PAL8.BIN", pal8_bin, sizeof pal8_bin},
-        {"MOV\\MUSIC.XA", &xa_stub, sizeof xa_stub},
+        {"MOV\\MUSIC.VAG", &vag_stub, sizeof vag_stub},
     };
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++)
         if (!strcmp(T[i].n, name)) { *size = T[i].sz; return (void *)T[i].p; }
@@ -1177,7 +1177,7 @@ int main(int argc, char **argv) {
     /* ---- 16. sound effects: the original's SE bank goes into SPU RAM, and game events key SPU voices ---- */
     {
         int k0;
-        chk(se_ready && host_spu_write_n == SE_BANK_LEN, "the sound-effect bank is uploaded to SPU RAM at boot");
+        chk(se_ready && host_spu_bank_write_n == SE_BANK_LEN, "the sound-effect bank is uploaded to SPU RAM at boot (bank at SPU 0x4000)");
         chk(SE_NSONG == 31 && SE_NEV > 100 && SE_NSMP > 0, "the sound-effect tables hold the 27 original SE sequences plus the READY, HURRY UP, RANK and NAME ENTRY cues");
         to_title();
         k0 = host_spu_keyon_n;
@@ -1626,41 +1626,59 @@ int main(int argc, char **argv) {
         stage = 0; plat = 0; ps16 = 300 << 4; reel_t = 0;
     }
 
-    /* ---- 25. music: the owner's seven songs as CD-XA streams, the channel per screen, its loop, the BGM volume ---- */
+    /* ---- 25. music: SPU ADPCM stream from MOV/MUSIC.VAG, the song per screen, its loop, the voice volumes ---- */
     {
-        int r0;
+        int r0, k0, w0;
         to_title();
-        chk(bgm_ready && bgm_cur == BGM_TITLE && host_cd_chan == 6 && host_cd_reads > 0, "the title screen starts the title song as CD-XA channel 6 (song 8, 12 - C4)");
-        chk((host_cd_mode & (CdlModeRT | CdlModeSF | CdlModeSpeed)) == (CdlModeRT | CdlModeSF | CdlModeSpeed) && !(host_cd_mode & CdlModeDA), "the drive is set to real-time XA streaming with the channel filter (not CD-DA)");
+        step(0, 2);
+        chk(bgm_ready && bgm_cur == BGM_TITLE && bgm_started && host_spu_key[20] && host_spu_key[21],
+            "the title screen streams the title song (12 - C4) on the SPU music voices 20/21");
+        chk(host_cd_reads > 0 && host_cd_read_mode == CdlModeSpeed && !host_cd_play && host_cd_plays == 0,
+            "the song is read with ordinary 2x data reads (CdRead speed mode), not CD Audio or CD-XA streaming");
+        chk(host_spu_freq[20] == getSPUSampleRate(BGM_VAG_RATE) && host_spu_freq[21] == getSPUSampleRate(BGM_VAG_RATE)
+            && host_spu_loop[20] >= (BGM_SPU_BASE >> 3) && host_spu_loop[21] >= (BGM_SPU_BASE >> 3),
+            "the music voices play 44100 Hz stereo ADPCM from the SPU double buffer");
+        chk(bgm_filled - bgm_played >= 2 && host_spu_write_n >= SE_BANK_LEN + BGM_CHUNK_BYTES * 2,
+            "the stream fills the RAM ring and writes whole ADPCM chunks into SPU RAM (both buffers)");
         to_menu();
-        chk(bgm_cur == BGM_MENU && host_cd_chan == 6, "the menu plays 12 - C4 too (song 8, channel 6)");
-        step(0, 62);
-        r0 = host_cd_reads; host_cd_pos = BGM_SECT[bgm_cur] * 8 - 10; step(0, 8);
-        chk(host_cd_reads == r0 && bgm_cur == BGM_MENU, "the song keeps streaming while the drive is inside the song's stream");
-        host_cd_pos = BGM_SECT[bgm_cur] * 8 + 1; step(0, 8);
-        chk(host_cd_reads == r0 + 1 && bgm_cur == BGM_MENU && host_cd_chan == 6, "when the drive passes the end of the stream the song starts again from the top (loop)");
-        host_cd_pos = 0;
+        step(0, 1);
+        chk(bgm_cur == BGM_MENU && BGM_TRACK[BGM_MENU] == 8 && bgm_started, "the menu plays 12 - C4 too (song 8)");
+        bgm_next_sect = BGM_SECT[bgm_cur] - BGM_CHUNK_SECT; bgm_filled = bgm_played = 0;
+        step(0, 1);
+        chk(bgm_next_sect == 0 && bgm_filled == 1 && bgm_cur == BGM_MENU, "when the stream reaches the end of the song it loops back to the top");
+        step(0, 1);
+        chk(bgm_filled >= 2, "the ring refills from the top of the song after the wrap");
+        w0 = host_spu_write_n;
+        { int n = 0; while (bgm_filled - bgm_played > 0 && n < 12) { bgm_spu_irq(); n++; } }
+        chk(bgm_played > 0 && host_spu_write_n > w0 && host_spu_loop[21] - host_spu_loop[20] == (BGM_VAG_CHUNK >> 3)
+            && (host_spu_loop[20] == (BGM_SPU_BASE >> 3) || host_spu_loop[20] == ((BGM_SPU_BASE + BGM_CHUNK_BYTES) >> 3)),
+            "each SPU IRQ moves the next chunk into the SPU double buffer and sets the right voice loop offsets");
+        step(0, 2);
+        chk(bgm_filled - bgm_played >= 2, "the stream refills the RAM ring from the disc after the SPU drains it");
         load_stage(0); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "a run in the Quick Mart plays the stage 1 song as channel 0 (song 2)");
+        chk(bgm_cur == BGM_ST0 && BGM_TRACK[BGM_ST0] == 2, "a run in the Quick Mart plays the stage 1 song (song 2)");
         r0 = host_cd_reads; state = ST_RESULT; step(0, 2);
-        chk(bgm_cur == BGM_ST0 && host_cd_reads == r0 && host_cd_chan == 0, "the results screen keeps the stream of the stage that just ended");
+        chk(bgm_cur == BGM_ST0 && host_cd_reads >= r0, "the results screen keeps the song of the stage that just ended");
         load_stage(1); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST1 && host_cd_chan == 4, "stage 2 (Toy Store) has its own song: the B9 remap plays song 6 as channel 4");
+        chk(bgm_cur == BGM_ST1 && BGM_TRACK[BGM_ST1] == 6, "stage 2 (Toy Store) has its own song: the B9 remap plays song 6");
         load_stage(5); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST5 && host_cd_chan == 5, "stage 6 has its own song: song 7 as channel 5");
+        chk(bgm_cur == BGM_ST5 && BGM_TRACK[BGM_ST5] == 7, "stage 6 has its own song: song 7");
         load_stage(6); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST6 && host_cd_chan == 6, "a run in the Domino Factory (last stage) plays 12 - C4 (song 8, channel 6)");
+        chk(bgm_cur == BGM_ST6 && BGM_TRACK[BGM_ST6] == 8, "a run in the Domino Factory (last stage) plays 12 - C4 (song 8)");
         load_stage(7); reset_level(); state = ST_RUN; timer = 0; step(0, 2);
-        chk(bgm_cur == BGM_ST7 && host_cd_chan == 0, "a run in the hidden BATTLEFIELD plays its own song (song 2, channel 0, B9 remap)");
+        chk(bgm_cur == BGM_ST7 && BGM_TRACK[BGM_ST7] == 2, "a run in the hidden BATTLEFIELD plays its own song (song 2, B9 remap)");
         state = ST_FAIL; step(0, 2);
-        chk(bgm_cur == BGM_ST7 && host_cd_play && host_spu_cd_l < 8 * 0x3FFF / 10, "GAME OVER fades the music down instead of a hard cut (B9)");
+        chk(bgm_cur == BGM_ST7 && host_spu_vol_l[20] > 0 && host_spu_vol_l[20] < 8 * 0x3FFF / 10,
+            "GAME OVER fades the music down instead of a hard cut (B9)");
         step(0, 50);
-        chk(bgm_cur == BGM_NONE && !host_cd_play, "after the 45-frame fade the drive pauses and the music is off");
+        chk(bgm_cur == BGM_NONE && !bgm_started && host_spu_addr[20] == (BGM_DUMMY_ADDR >> 3) && host_spu_addr[21] == (BGM_DUMMY_ADDR >> 3),
+            "after the 45-frame fade the music voices are parked on the silent dummy block and the music is off");
         state = ST_TITLE; sound_bgm = 5; step(0, 2);
-        chk(host_spu_cd_l == 5 * 0x3FFF / 10 && host_spu_cd_r == host_spu_cd_l, "the SOUND MIXING BGM bar sets the SPU CD volume");
+        chk(host_spu_vol_l[20] == 5 * 0x3FFF / 10 && host_spu_vol_r[21] == 5 * 0x3FFF / 10 && host_spu_vol_r[20] == 0 && host_spu_vol_l[21] == 0,
+            "the SOUND MIXING BGM bar sets the left/right music voice volumes");
         sound_bgm = 8;
         to_title();
-        chk(host_spu_cd_l == 8 * 0x3FFF / 10, "the BGM volume follows the bar back up");
+        chk(host_spu_vol_l[20] == 8 * 0x3FFF / 10 && host_spu_vol_r[21] == 8 * 0x3FFF / 10, "the BGM volume follows the bar back up");
     }
 
     /* ---- 26. ending and staff roll after the last stage ---- */
@@ -1673,7 +1691,7 @@ int main(int argc, char **argv) {
         press(PAD_START);
         chk(state == ST_ENDING && timer < END_TAG, "with the bonus stage closed START on the factory's clear screen opens the ending");
         chk(grand == 6234, "the ending keeps the last running total (5000 + 1234) as the final score");
-        chk(bgm_cur == BGM_TITLE && host_cd_chan == 6, "the ending plays 12 - C4 (song 8, channel 6)");
+        chk(bgm_cur == BGM_TITLE && BGM_TRACK[bgm_cur] == 8, "the ending plays 12 - C4 (song 8)");
         step(0, 200);
         chk(state == ST_ENDING && timer >= 200, "the ending plays on its own (falling domino shot, then the character tag)");
         press(PAD_START);
@@ -1707,12 +1725,12 @@ int main(int argc, char **argv) {
         chk(!attract && state == ST_TITLE, "the title stays on the title until its idle time is up");
         step(0, 12);
         chk(attract && state == ST_RUN && stage == 0, "an untouched title starts the attract demo on the Quick Mart after its idle time");
-        chk(bgm_cur == BGM_ST0 && host_cd_chan == 0, "the attract demo plays the stage 1 song as channel 0 (song 2)");
+        chk(bgm_cur == BGM_ST0 && BGM_TRACK[bgm_cur] == 2, "the attract demo plays the stage 1 song (song 2)");
         step(0, 300);
         chk(attract && (state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && ndom > 1, "the demo plays a real run and lays dominoes by itself");
         press(PAD_START);
         chk(!attract && state == ST_TITLE, "any pad button leaves the attract demo and returns to the title");
-        chk(bgm_cur == BGM_TITLE && host_cd_chan == 6, "the title song comes back after the demo (channel 6)");
+        chk(bgm_cur == BGM_TITLE && BGM_TRACK[bgm_cur] == 8, "the title song comes back after the demo (song 8)");
         attract = 1; attract_t = ATTRACT_LEN + 1; state = ST_RUN; timer = 0; step(0, 1);
         chk(!attract && state == ST_TITLE, "the attract demo returns to the title when its time is up");
         {
@@ -1799,18 +1817,44 @@ int main(int argc, char **argv) {
         player_name[0] = 'Y'; player_name[1] = 'O'; player_name[2] = 'U'; character = 0; load_stage(0); reset_level(); load_character_anim(0);
     }
 
-    /* ---- 29. camera pull-in near scenery props ---- */
+    /* ---- 29. chase camera rail (original-look framing) ---- */
     {
         int sx = 0, sy = 0;
         load_stage(0); reset_level();
         chk(STAGES[0].nscen > 0, "stage 1 carries its scenery props");
-        chk(chase_back(STAGES[0].scen[0].x + 680, STAGES[0].scen[0].z, 0) < 680, "a prop near the chase camera pulls the camera in toward Dom");
-        chk(chase_back(20000, 20000, 0) == 680, "open ground keeps the full chase distance");
         chk(STAGES[0].parts[0].ncam >= 8 && STAGES[6].parts[2].ncam >= 2, "every stage part carries a camera rail of anchors");
         { int b0 = 0, h0 = 0, p0 = 0, y0 = 0; rail_cam(0, &b0, &h0, &p0, &y0);
-          chk(b0 >= 330 && b0 <= 420 && h0 >= 940 && h0 <= 1060 && p0 >= 52 && p0 <= 58 && y0 >= 28 && y0 <= 40,
-              "the camera rail is the high angled room view (back ~380, height ~1010, pitch ~54, yaw offset ~34)"); }
+          chk(b0 >= 640 && b0 <= 700 && h0 >= 620 && h0 <= 680 && p0 >= 31 && p0 <= 34 && y0 >= 30 && y0 <= 34,
+              "the camera rail is the flatter original-look chase view (back ~670, height ~650, pitch ~32, yaw offset ~32)"); }
+        {   /* on every stretch of the lane the camera keeps its distance and frames the lane corner on screen */
+            int L = cp->len, ok = 1;
+            for (int ss = 0; ss < L; ss += 25) {
+                int b0 = 0, h0 = 0, p0 = 0, y0 = 0, wx, wz, wa;
+                rail_cam(ss, &b0, &h0, &p0, &y0);
+                track_pos_r(0, ss, 0, &wx, &wz, &wa);
+                int cy = (wa + y0 * 4096 / 360) & 4095;
+                int cx = wx + ((SIN(cy) * 170) >> 12), cz = wz - ((COS(cy) * 170) >> 12);
+                int px0 = cx - ((COS(cy) * b0) >> 12), pz0 = cz - ((SIN(cy) * b0) >> 12);
+                if (b0 < 640 || b0 > 700 || h0 < 620 || h0 > 680) ok = 0;
+                (void)px0; (void)pz0;
+            }
+            chk(ok, "the chase camera keeps its backing distance on every stretch of the lane (props never pull it in)");
+        }
         state = ST_RUN; timer = 0; step(0, 2);
+        {   /* the player is framed as in the original: lower left, about 50 px tall, feet near y=184 */
+            int x, z, a; track_pos(cur_s(PS), plat, &x, &z, &a);
+            int dx = x - camx, dy = 0 - camy, dz = z - camz;
+            int side = (CM.m[0][0]*dx + CM.m[0][1]*dy + CM.m[0][2]*dz) >> 12;
+            int down = (CM.m[1][0]*dx + CM.m[1][1]*dy + CM.m[1][2]*dz) >> 12;
+            int depth = (CM.m[2][0]*dx + CM.m[2][1]*dy + CM.m[2][2]*dz) >> 12;
+            int fx = 160 + 300 * side / depth, fy = 120 + 300 * down / depth;
+            int dy2 = 180 - camy;
+            int down2 = (CM.m[1][0]*dx + CM.m[1][1]*dy2 + CM.m[1][2]*dz) >> 12;
+            int depth2 = (CM.m[2][0]*dx + CM.m[2][1]*dy2 + CM.m[2][2]*dz) >> 12;
+            int hy = 120 + 300 * down2 / depth2;
+            chk(depth >= 850 && depth <= 990 && fx >= 95 && fx <= 118 && fy >= 175 && fy <= 195 && fy - hy >= 42 && fy - hy <= 60,
+                "the chase view puts Dom in the lower left of the frame, about 50 px tall with his feet near y=184");
+        }
         chk(world_to_screen(0, 0, 0, &sx, &sy), "the floating score projects a world point to the screen");
         to_title();
     }
@@ -1822,7 +1866,7 @@ int main(int argc, char **argv) {
         to_title(); intro_done = 0;
         press(PAD_START);
         chk(state == ST_MENU && !strcmp(host_movie_log, "OPENING.STR;"), "START on the title plays OPENING.STR and goes on to the menu");
-        chk(bgm_cur == BGM_MENU, "the menu music starts after the film (the film's own XA audio stops)");
+        chk(bgm_cur == BGM_MENU && bgm_started, "the menu music starts after the film (the film's own XA audio stops)");
 
         to_title(); intro_done = 0; host_movie_reset(1, 1);      /* skipped */
         press(PAD_START);

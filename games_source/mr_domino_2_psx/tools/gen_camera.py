@@ -3,8 +3,9 @@
 
 Each part gets a cyclic list of anchors [s, back, height, pitch, yaw_offset]: course position (100-unit
 samples), chase distance behind Dom, camera height above his feet, downward pitch in degrees and view yaw
-offset in degrees.  The anchors sit close and high at a fixed +34 degree side offset (the 40th build's original-look
-camera: high angled view, lane diagonal), and are blended around the loop by the engine (src/main.c).  Edit them in editor/ or hand-tune the JSON afterwards;
+offset in degrees.  The anchors match the stored stage 1 captures: Dom about 50 px tall and nearly upright
+in the lower left, the lane running up and right at an angle (42nd build; a flatter, narrower-field view
+keeps vertical lines upright), and are blended around the loop by the engine (src/main.c).  Edit them in editor/ or hand-tune the JSON afterwards;
 run with --check to confirm the JSONs match the generator.
 
     python3 tools/gen_camera.py          # write the camera rail into every stage JSON
@@ -47,15 +48,15 @@ def rail_for(loop, loop_json, n_anchors=None):
         j = (i + 11) % n                       # ~350 units of look-ahead
         turn = wrap_deg(heading(pts, j) - heading(pts, i))
         at = min(1.0, abs(turn) / 55.0)
-        # the original's in-play view: a high, angled look down at the room, from above and to the side, so the
-        # lane runs diagonally up the screen and the room, its walls and its objects stay in frame (the stored
-        # stage 1 captures: shots/orig_events/orig_play_band_8300.png, orig_play_lay_8600.png).  Positive yaw
-        # offset swings the lane to the upper right on screen; the view eases a little inward on bends.
-        back = int(round(380 - 30 * at + (k % 3 - 1) * 6))
-        height = int(round(1010 - 40 * at))
-        pitch = int(round(54 + 2 * at))
-        yaw = 34
-        out.append([s, max(330, min(420, back)), max(940, min(1060, height)), pitch, yaw])
+        # the original's in-play view: a close, lower camera behind and to the side of Dom, so he fills the
+        # lower left of the frame and the lane runs diagonally up to the right (the stored stage 1 captures:
+        # shots/orig_events/orig_play_band_8300.png, orig_play_lay_8600.png).  Positive yaw offset swings the
+        # lane to the upper right on screen; the view eases a little inward on bends.
+        back = int(round(670 - 20 * at + (k % 3 - 1) * 8))
+        height = int(round(650 - 15 * at))
+        pitch = int(round(32 + 1 * at))
+        yaw = 32
+        out.append([s, max(640, min(700, back)), max(620, min(680, height)), pitch, yaw])
     out.sort(key=lambda a: a[0])
     return out
 

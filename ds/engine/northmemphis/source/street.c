@@ -30,6 +30,8 @@ int st_clip[N_WEAP] = { 12, 0, 0 };     // rounds loaded in the magazine
 int st_have_mask = 1;          // bit 0 pistol (always), bit 1 shotgun, bit 2 SMG
 int st_weapon = 0;
 int st_story_step = 0, st_story_master = -1;   // 0 kill, 1 record, 2 press, 3 sell, 4 all eight tapes
+int first_job_done = 0, club_shows = 0, payout_t = 0, payout_cash = 0, job_retry_t = 0;
+static int st_hit_t = 0;                  // hit marker frames after a round lands
 int st_kills = 0, st_shots = 0, st_hits = 0, st_busted = 0;
 int st_district = 0;
 /* ---- pimping quest: hooker trust (fs order), crew count, gifts and safe streak (saved in bytes 2-3) ---- */
@@ -179,7 +181,8 @@ void street_init(void)
 static int st_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); return q < -128 ? -128 : q > 127 ? 127 : q; }
 
 /* ---- save block (44 bytes, see street.h and caw.c): 0-3 unused, 4-7 player spot s16 (quarter metres),
- * 8 HP, 9-11 ammo, 12 guns, 13 gun, 14 masters, 15 gear, 16-18 FEAR[0..6] packed 3 bits each, 19 ending,
+ * 8 HP, 9-11 ammo, 12 guns, 13 gun, 14 masters, 15 gear, 16-18 FEAR[0..6] packed 3 bits each,
+ * 19 ending (bits 0-1) plus first-job bit 4 and show-night bits 5-7,
  * 20 HEAT, 21 district, 22 plain dubs, 23 cursed dubs, 24-31 two saved producers (hp|alive, dead_t/8, x, z s8),
  * 2-3 pimping quest (2 bits trust per girl, jewel, suit, safe streak), 32 sample value, 33 sample kind,
  * 40 = 3 (7-district recipe block; old saves use 2 and keep FEAR[0..3] in bytes 16-19), 41-43 car. */
@@ -201,7 +204,8 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
     out[12] = (u8)st_have_mask; out[13] = (u8)st_weapon;
     out[14] = (u8)ec_masters; out[15] = (u8)ec_upgrades;
     { int fb = 0; for (int d = 0; d < N_DIST; d++) { int f = ec_fear[d]; if (f < 0) f = 0; if (f > 5) f = 5; fb |= f << (d * 3); }
-      out[16] = (u8)(fb & 255); out[17] = (u8)((fb >> 8) & 255); out[18] = (u8)((fb >> 16) & 255); out[19] = (u8)(world_ending & 3); }
+      out[16] = (u8)(fb & 255); out[17] = (u8)((fb >> 8) & 255); out[18] = (u8)((fb >> 16) & 255);
+      out[19] = (u8)((world_ending & 3) | ((((club_shows & 7) << 1) | (first_job_done ? 1 : 0)) << 4)); }
     out[20] = (u8)ec_heat; out[21] = (u8)st_district;
     out[22] = (u8)ec_plain; out[23] = (u8)ec_cursed;
     int gd = st_district; if (gd < 0 || gd >= N_DIST) gd = 0;
@@ -278,11 +282,15 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
             int fb = in[16] | ((int)in[17] << 8) | ((int)in[18] << 16);
             for (int d = 0; d < N_DIST; d++) econ_set_fear(d, (fb >> (d * 3)) & 7);
             world_ending = in[19] & 3; if (world_ending > 2) world_ending = 0;
+            first_job_done = ((in[19] >> 4) & 1) != 0;
+            club_shows = (in[19] >> 5) & 7;
         } else {                                     /* old 4-district save: bytes 16-19 are FEAR[0..3] directly */
             for (int d = 0; d < N_DIST; d++) econ_set_fear(d, d < 4 ? in[16 + d] : 0);
             world_ending = 0;
         }
         final_night = 0;
+        if (in[STREET_EXT_AT] < 3) { first_job_done = 0; club_shows = 0; }
+        payout_t = job_retry_t = 0;
         econ_set_ending(world_ending);
         ec_heat = in[20]; if (ec_heat > 5) ec_heat = 5;
         if (world_ending == 1) ec_heat = 0; else if (world_ending == 2 && ec_heat < 5) ec_heat = 5;
@@ -329,6 +337,7 @@ void street_new_game(void)
     reload_cd = 0; reload_w = 0; story_t = 0; st_wall_t = 0; last_sample_val = 0; story_fear_seen = 0; story_press_seen = 0;
     memset(hooker_trust, 0, sizeof hooker_trust); pimp_jewel = pimp_suit = pimp_safe = 0;
     world_ending = 0; final_night = 0;
+    first_job_done = 0; club_shows = 0; payout_t = payout_cash = job_retry_t = 0; st_hit_t = 0;
     story_set("THE SIGIL RECIPE", "KILL. RECORD THE MURDER. PRESS. SELL. SUMMON THE DEVIL.", 240);
     st_heat_cd = HEAT_IDLE;
     for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
@@ -407,7 +416,8 @@ void street_enter_district(int d)
 
 static void wasted(float *px, float *pz, float *pyaw)
 {
-    money -= 50; if (money < 0) money = 0;
+    if (street_job_active()) { job_retry_t = 220; }          /* first job: retry without a fine */
+    else { money -= 50; if (money < 0) money = 0; }
     st_hp = st_maxhp; ec_heat = 0; st_heat_cd = HEAT_IDLE;
     spawn_district(st_district);
     st_rec_on = 0; st_rec_prog = 0; st_near_body = -1;
@@ -603,7 +613,7 @@ static void street_fire(float px, float pz, float pyaw, int d)
         if (best->hp <= 0) imp *= w == 1 ? 1.9f : 1.35f;   /* the killing round shoves the body; a recording stays in reach */
         int gi = (int)(best - &en[d][0]);
         gang_vx[d][gi] += kx * imp; gang_vz[d][gi] += kz * imp;
-        st_hits++; hit_any = 1;
+        st_hits++; hit_any = 1; st_hit_t = 9;
         st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5;
         if (best->hp <= 0) kill_enemy(best, d);
     }
@@ -685,6 +695,7 @@ static void sell_here(int d)
     if (cash < 0) { life_say("NO DUBS. PRESS THEM AT THE TAPE LAB."); sfx(SFX_BELL); return; }
     money += cash;
     st_fear_cd[d] = FEAR_IDLE;
+    if (!first_job_done) { first_job_done = 1; payout_t = 230; payout_cash = cash; job_retry_t = 0; sfx(SFX_OK); }
     if (was) {
         if (!story_fear_seen) {
             story_fear_seen = 1;
@@ -709,6 +720,46 @@ static void cycle_weapon(void)
 
 int street_fear(int d) { if (d < 0 || d >= N_DIST) d = 0; return ec_fear[d]; }
 int street_district(void) { return st_district; }
+int street_job_active(void) { return !first_job_done && world_ending == 0; }
+int street_hit_mark(void) { return st_hit_t; }
+int street_reload_pct(void) { int w = st_weapon; if (w < 0 || w >= N_WEAP || reload_cd <= 0 || reload_w != w) return 0; int r = WPN[w].reload; return r > 0 ? 100 - reload_cd * 100 / r : 100; }
+int street_club_shows(void) { return club_shows; }
+int street_hp(void) { return st_hp; }
+int street_maxhp_val(void) { return st_maxhp; }
+const char *street_weapon_short(void) { int w = st_weapon; if (w < 0 || w >= N_WEAP) w = 0; return WSHORT[w]; }
+const char *street_weapon_status(char *out, int n)
+{
+    int w = st_weapon; if (w < 0 || w >= N_WEAP || !(st_have_mask & (1 << w))) w = 0;
+    if (reload_cd > 0 && reload_w == w) {
+        int r = WPN[w].reload; int pct = r > 0 ? 100 - reload_cd * 100 / r : 100;
+        snprintf(out, n, "RELOAD %d%%", pct);
+    } else snprintf(out, n, "%s %d/%d", WSHORT[w], st_clip[w], st_ammo[w]);
+    return out;
+}
+void street_hurt(int dmg) { if (dmg > 0) { st_hp -= dmg; if (st_hp < 1) st_hp = 1; } }
+const char *street_club_show_complete(int venue)
+{
+    static char msg[150];
+    if (venue < 0 || venue > 2) venue = 0;
+    club_shows |= 1 << venue;
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    if (ec_fear[d] < 5) econ_set_fear(d, ec_fear[d] + 1);
+    int m = -1; for (int i = 0; i < 8; i++) if (!(ec_masters & (1 << i))) { m = i; break; }
+    if (m >= 0) snprintf(msg, sizeof msg, "SHOW NIGHT DONE. FEAR UP. RUMOUR: %s HOLDS TAPE %d IN %s.", MASTERS[m].prod, m + 1, DIST_NAME[MASTERS[m].dist]);
+    else snprintf(msg, sizeof msg, "ALL THREE CLUBS HAVE HEARD YOU. THE RIVERSIDE WAREHOUSE WAITS.");
+    game_save();
+    return msg;
+}
+void street_payout_draw(u16 *fb)
+{
+    if (payout_t <= 0) return;
+    char b[64];
+    fill_rect(fb, 12, 48, 244, 140, RGB15(2, 2, 4));
+    fill_rect(fb, 12, 48, 244, 50, RGB15(31, 24, 8)); fill_rect(fb, 12, 138, 244, 140, RGB15(31, 24, 8));
+    draw_text_c(fb, font_ui_bin, 128, 62, "FIRST DUB SOLD", RGB15(31, 26, 8));
+    snprintf(b, sizeof b, "+$%d", payout_cash); draw_text_c(fb, font_big_bin, 128, 84, b, RGB15(10, 30, 14));
+    draw_text_c(fb, font_ui_bin, 128, 114, "THE BLOCK HEARS IT. THE LOOP IS YOURS.", RGB15(24, 25, 31));
+}
 void street_heal(void) { st_hp = st_maxhp; }
 int street_rec_on(void) { return st_rec_on; }
 int street_near_body(void) { return st_near_body; }
@@ -802,6 +853,9 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     st_blocked = blocked;
     reload_tick();
     if (card_t > 0) card_t--;
+    if (payout_t > 0) payout_t--;
+    if (job_retry_t > 0) job_retry_t--;
+    if (st_hit_t > 0) st_hit_t--;
     if (story_t > 0) { if (kd & (KEY_START | KEY_B | KEY_A)) story_t = 0; else story_t--; }
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
@@ -1008,6 +1062,7 @@ int street_cop_stop(void)
 {
     if (ec_heat < 2) return 0;
     int fine = 25 * ec_heat;
+    if (street_job_active()) { fine = 0; job_retry_t = 220; }   /* first job: free retry, keep the bag */
     if (money >= fine) money -= fine; else money = 0;
     ec_heat = 0; st_heat_cd = HEAT_IDLE;
     st_busted++; card_kind = 2; card_t = 40;

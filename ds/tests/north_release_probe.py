@@ -70,7 +70,7 @@ def shot(name):
     img = emu.screenshot().convert('RGB')
     img.save(f'{SHOTDIR}/{name}.png')
     cols = img.getcolors(maxcolors=1 << 16) or []
-    bright = sum(1 for c, n in cols if max(c) > 48 for _ in range(min(n, 1)))
+    bright = sum(1 for n, c in cols if len(c) >= 3 and max(c) > 48 for _ in range(min(n, 1)))
     # a live screen has several colours and some pixels above near-black
     live = len(cols) >= 8 and bright >= 4
     print('  shot %s  colours=%d live=%s' % (name, len(cols), live), flush=True)
@@ -99,15 +99,39 @@ optional('final warehouse night and burn/keep ending symbols are present',
 
 STUDIO_TIME_RE = re.compile(r'(seq|studio|snd|music).*(tick|time|clock|ms|dt)|(tick|time|clock|ms|dt).*(seq|studio|snd|music)', re.I)
 TIMING_SYMS = sorted(s for s in S if STUDIO_TIME_RE.search(s))
-BASE_STUDIO = all(s in S for s in ('P', 'view')) and ('seq_frame' in S or 'studio_radio_tick' in S)
+BASE_STUDIO = all(s in S for s in ('P', 'view')) and (('seq_dt' in S) or ('seq_frame' in S) or ('studio_radio_tick' in S))
 optional('studio shell and real-time timing symbols are present',
          BASE_STUDIO and bool(TIMING_SYMS), ready=BASE_STUDIO and bool(TIMING_SYMS),
          detail=('P/view/seq ok; timing: ' + ','.join(TIMING_SYMS[:8])) if TIMING_SYMS else 'P/view/seq ok; no timing symbol',
          missing='studio timing globals/functions not found yet')
 
+RELEASE_FEATURES = ('FIRST JOB', 'SHOW NIGHT', 'ENCORE NIGHT', 'BURN THE TAPES', 'KEEP THE GAME GOING',
+                    'SELECT: HORN', 'CURSED %d', 'WHITEHAVEN', 'THE PYRAMID')
+FEATURE_SYMS = ('first_job_done', 'club_shows', 'payout_t', 'job_retry_t', 'world_ending', 'final_night',
+                'car_kind', 'tcar_kind', 'horn_t', 'crash_t', 'st_hit_t')
+missing_txt = [t for t in RELEASE_FEATURES if t.encode() not in ROM_BYTES]
+missing_sym = [s for s in FEATURE_SYMS if s not in S]
+check('first job, show nights, endings, vehicles, and HUD content are built in',
+      not missing_txt and not missing_sym,
+      'missing text=%s symbols=%s' % (missing_txt or 'none', missing_sym or 'none'))
+
 # ---- boot / title / world ------------------------------------------------------------------------------
-run(12)
-boot_img, boot_live = shot('release_01_boot_logo')
+boot_img = None; boot_live = False
+for _ in range(90):
+    run(1)
+    img = emu.screenshot().convert('RGB')
+    cols = img.getcolors(maxcolors=1 << 16) or []
+    if len(cols) >= 8:
+        bright = sum(1 for n, c in cols if len(c) >= 3 and max(c) > 48 for _ in range(min(n, 1)))
+        if bright >= 4:
+            img.save(f'{SHOTDIR}/release_01_boot_logo.png')
+            boot_img = img
+            boot_live = True
+            print('  shot release_01_boot_logo  colours=%d live=%s' % (len(cols), boot_live), flush=True)
+            break
+if boot_img is None:
+    img = emu.screenshot().convert('RGB'); img.save(f'{SHOTDIR}/release_01_boot_logo.png')
+    print('  shot release_01_boot_logo  colours=stuck-dark', flush=True)
 check('boot frame draws the studio mark (not a black screen)', boot_live)
 
 title = False
@@ -179,6 +203,32 @@ if 'money' in S and 'st_district' in S and 'st_px' in S:
 else:
     optional('save then load restores the saved game through the pause menus', False, ready=False,
              missing='money/st_district/st_px symbols missing')
+
+# ---- new save fields: ending, show nights, guided-job flag ----------------------------------------------
+if all(s in S for s in ('club_shows', 'first_job_done', 'world_ending', 'money')):
+    wl(S['club_shows'], 5); wl(S['first_job_done'], 1); wl(S['world_ending'], 2)
+    tap(Keys.KEY_START, 8, 30); run(30)
+    tap(Keys.KEY_DOWN, 8, 20)
+    tap(Keys.KEY_A, 8, 24); run(20)
+    tap(Keys.KEY_A, 8, 30); run(50)
+    tap(Keys.KEY_B, 8, 20); run(20)
+    tap(Keys.KEY_B, 8, 20); run(30)
+    wl(S['club_shows'], 0); wl(S['first_job_done'], 0); wl(S['world_ending'], 0)
+    tap(Keys.KEY_START, 8, 30); run(30)
+    tap(Keys.KEY_DOWN, 8, 20); tap(Keys.KEY_DOWN, 8, 20)
+    tap(Keys.KEY_A, 8, 24); run(20)
+    tap(Keys.KEY_A, 8, 30)
+    restored = False
+    for _ in range(5000):
+        if rl(S['club_shows']) == 5 and rl(S['first_job_done']) == 1 and rl(S['world_ending']) == 2:
+            restored = True; break
+        run(1)
+    run(60)
+    check('save then load keeps ending, show nights, and guided job progress', restored,
+          'shows %d job %d ending %d' % (rl(S['club_shows']), rl(S['first_job_done']), rl(S['world_ending'])))
+else:
+    optional('save then load keeps ending, show nights, and guided job progress', False, ready=False,
+             missing='club_shows/first_job_done/world_ending symbols missing')
 
 # ---- final summary --------------------------------------------------------------------------------------
 print('release probe: %d PASS, %d FAIL, %d SKIP%s' % (passed, failed, skipped, '' if not STRICT else ' (strict)'), flush=True)

@@ -197,6 +197,18 @@ static const char *bname_map(const Bldg *b)      // the phone map has room for a
     if (!strcmp(b->name, "RIVER DOCKS")) return "DOCKS";
     if (!strcmp(b->name, "RIVERSIDE FREIGHT")) return "FREIGHT";
     if (!strcmp(b->name, "THE PYRAMID")) return "PYRAMID";
+    if (!strcmp(b->name, "SIGIL RECORDS")) return "SIGIL";
+    if (!strcmp(b->name, "CRYPT STUDIO")) return "CRYPT";
+    if (!strcmp(b->name, "CRYSTAL PALACE")) return "CRYSTAL";
+    if (!strcmp(b->name, "THE PALOMINO")) return "PALOMINO";
+    if (!strcmp(b->name, "DICE HOUSE")) return "DICE";
+    if (!strcmp(b->name, "POKER ROOM")) return "POKER";
+    if (!strcmp(b->name, "JUKE JOINT")) return "JUKE";
+    if (!strcmp(b->name, "RALEIGH GROCERY")) return "GROCERY";
+    if (!strcmp(b->name, "RALEIGH TAPES")) return "TAPES";
+    if (!strcmp(b->name, "HYDE PARK TAPES")) return "TAPES";
+    if (!strcmp(b->name, "RIVER MARKET")) return "MARKET";
+    if (!strcmp(b->name, "CORNER MARKET")) return "MARKET";
     return bname(b);
 }
 static const void *btex_for(const Bldg *b) { return b->tex; }
@@ -826,7 +838,7 @@ static void hooker_prompt_text(char *b, int n)
 enum { TS_LINES, TS_HUB, TS_REPLY, TS_ASK, TS_ASK2 };
 static int talk_stage, talk_sel, talk_ans;
 static int talk_mask, talk_delta;               /* topics already asked this talk, last friendship change */
-static char talk_buf[280];                      /* the reply that depends on what you just said (was 120: a long name in the intro line ran past it and into who_player) */
+static char talk_buf[360];                      /* the reply that depends on what you just said (was 120: a long name in the intro line ran past it and into who_player) */
 static int who_player;                          /* the wrestler picked for the town (SQUID and AUSTIN can date) */
 /* the friendships and the one romance; both go into the save file */
 signed char friend_pts[52];
@@ -998,12 +1010,25 @@ static char show_msg[40], show_sub[40] = "THE CARD IS OPEN TONIGHT";
 static int cop_on, cop_t = 2400, cop_dir, cop_bust_cd;
 static float cop_x, cop_z, cop_a;
 static int cop_mode, cop_lost_t;                 /* cop_mode: 0 patrol, 1 chase; cop_lost_t: frames out of sight */
+static int fc_on, fc_t, fc_shoot_t, fc_bust_cd;   /* foot patrol at 3+ stars */
+static float fc_x[2], fc_z[2], fc_a[2];
 static float cop_lsx, cop_lsz;                   /* the last place the squad saw the player (it searches there) */
 /* Cars are Regals in five paints (0 is the player's black cherry). Traffic and parked cars share one pool of
  * two per block; the player can jack any of them with A, and the car left behind stays parked (GTA car theft). */
 static const int CAR_PAL[5][3] = { { 92, 12, 20 }, { 132, 110, 64 }, { 38, 76, 62 }, { 74, 88, 110 }, { 118, 30, 34 } };
 typedef struct { float x, z, a, speed; u8 on, col, parked; } TCar;
 static TCar tcar[2];
+/* three real vehicle classes: 0 Regal sedan, 1 coupe, 2 van. The class lives in side arrays so the probe-visible
+ * TCar layout stays 20 bytes. */
+typedef struct { const char *name; float accel, brake, top_light, top_car, steer, hl, hw; } CarClass;
+static const CarClass CAR_CLASS[3] = {
+    { "REGAL", 0.040f, 0.065f, 0.42f, 0.56f, 2.40f, 2.04f, 0.90f },
+    { "COUPE", 0.052f, 0.072f, 0.47f, 0.61f, 2.85f, 1.92f, 0.86f },
+    { "VAN",   0.029f, 0.085f, 0.34f, 0.45f, 1.85f, 2.12f, 0.96f },
+};
+static u8 tcar_kind[2] = { 0, 0 }, car_kind = 0;
+static int horn_t = 0, crash_t = 0;
+static float body_roll = 0;
 typedef struct { float x, z, a, speed; } Car;
 static Car car;
 static int car_col;                              /* paint of the car the player drives (index into CAR_PAL) */
@@ -1046,16 +1071,17 @@ static void station_switch(void)
 static void jack_car(int i)
 {
     if (i < 0 || i >= 2 || !tcar[i].on) return;
-    TCar old = tcar[i];
+    TCar old = tcar[i]; u8 old_kind = tcar_kind[i];
     tcar[i].x = car.x; tcar[i].z = car.z; tcar[i].a = car.a; tcar[i].speed = 0.0f;
     tcar[i].on = 1; tcar[i].parked = 1; tcar[i].col = (u8)(car_col < 0 || car_col > 4 ? 0 : car_col);
+    tcar_kind[i] = car_kind;
     car.x = old.x; car.z = old.z; car.a = old.a; car.speed = 0.0f;
-    car_col = old.col;
+    car_col = old.col; car_kind = old_kind; body_roll = 0;
     in_car = 1; near_car = 0; near_tcar = -1; talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     pop_t = 110; pop_kind = station + 1;
     sfx(SFX_UI);
     street_heat_add(1);
-    life_say(old.parked ? "CAR STOLEN. THE MPD IS LOOKING." : "CARJACKED. THE DRIVER BAILED. THE MPD IS LOOKING.");
+    { char cb[72]; snprintf(cb, sizeof cb, "%s TAKEN. THE MPD IS LOOKING.", CAR_CLASS[car_kind].name); life_say(old.parked ? cb : "CARJACKED. THE DRIVER BAILED. THE MPD IS LOOKING."); }
 }
 
 #define MX(x) (128 + (int)((x) * 2.6f))
@@ -1075,7 +1101,7 @@ static void phone_static(void)
     fill_rect(fb, 0, 0, 4, 22, RGB15(26, 7, 9));
     fill_rect(fb, 0, 21, 256, 23, RGB15(29, 23, 7));
     fill_rect(fb, 0, 23, 256, 24, RGB15(12, 8, 4));
-    draw_text_fit(fb, font_ui_bin, 8, 2, dd->name, RGB15(28, 28, 31), 92);
+    draw_text_fit(fb, font_ui_bin, 54, 2, dd->name, RGB15(28, 28, 31), 92);
     draw_text(fb, font_ui_bin, 104, 2, station_short(), RGB15(31, 26, 8));
     draw_text(fb, font_ui_bin, 170, 2, clock_str(), RGB15(22, 24, 30));
     /* the map: dark ground inside a thin gold frame */
@@ -1752,7 +1778,7 @@ static const char *extra_opt_text(const NpcDef *d, int e)
 /* the always-there progression topic: what the ritual needs next, and where the clubs are on this block */
 static const char *talk_hint_reply(const NpcDef *d)
 {
-    static char hb[280];
+    static char hb[380];
     if (world_ending == 1) { snprintf(hb, sizeof hb, "%s says: The tapes are ash. The block sleeps. The curse was a story people told to sell dubs.", d->name); return hb; }
     if (world_ending == 2) { snprintf(hb, sizeof hb, "%s says: The city still buys. Prices are doubled and the crews are awake. The hustle goes on.", d->name); return hb; }
     int m = street_story_master(), n = econ_masters_count();
@@ -1777,7 +1803,17 @@ static const char *talk_hint_reply(const NpcDef *d)
     case 6: where = "THE PYRAMID is the arena ahead. Record near the fence for the PYRAMID HUM. TINI waits out front."; break;
     default: where = "CRYSTAL PALACE is the pink club on the north-west corner. TAPE LAB is south-west."; break;
     }
-    snprintf(hb, sizeof hb, "%s says: %s %s", d->name, prog, where);
+    {
+        int sh = street_club_shows();
+        char cl[110];
+        if (sh == 7) snprintf(cl, sizeof cl, "All three clubs played. The club crowds are ready for the warehouse.");
+        else {
+            const char *next = !(sh & 1) ? "CRYSTAL PALACE" : !(sh & 2) ? "THE PALOMINO" : "JUKE JOINT";
+            snprintf(cl, sizeof cl, "SHOW NIGHTS %d/3 done: play a set at %s for money, FEAR and a lead to the next master.",
+                     ((sh & 1) ? 1 : 0) + ((sh & 2) ? 1 : 0) + ((sh & 4) ? 1 : 0), next);
+        }
+        snprintf(hb, sizeof hb, "%s says: %s %s %s", d->name, prog, where, cl);
+    }
     return hb;
 }
 /* hub rows: 0 = the person's own question, 1 = the personality question, 2 = WHAT NEXT?, 3.. = the life-sim extras */
@@ -1942,7 +1978,7 @@ static void talk_apply_extra(const NpcDef *d, int e)
 }
 static const char *talk_reply_text(const NpcDef *d)
 {
-    static char full[440];
+    static char full[520];
     if (!talk_buf[0]) return "";
     snprintf(full, sizeof full, "%s  %s", talk_buf, pers_react_text(d, talk_delta));
     return full;
@@ -2081,9 +2117,92 @@ static void dcard_draw(u16 *fb)
     for (int y = 128; y < 162; y += 8) fill_rect(fb, 12, y, 244, y + 1, RGB15(7, 5, 10));
     fill_rect(fb, 0, 168, 256, 192, RGB15(2, 2, 5)); fill_rect(fb, 0, 168, 256, 170, RGB15(29, 23, 7));
     int el = 160 - dcard_t; if (el < 0) el = 0;
-    char tb[28]; snprintf(tb, sizeof tb, "PLAY >  SP %02d:%02d:%02d", el / 60, el / 30, (el * 2) % 60);
+    char tb[40]; snprintf(tb, sizeof tb, "PLAY >  SP %02d:%02d:%02d", el / 60, el / 30, (el * 2) % 60);
     draw_text(fb, font_ui_bin, 8, 176, tb, RGB15(31, 26, 8));
     draw_text(fb, font_ui_bin, 206, 176, "97.1 FM", RGB15(22, 23, 28));
+}
+
+static void world_status_draw(u16 *fb)
+{
+    char b[64];
+    fill_rect(fb, 0, 0, 256, 36, RGB15(2, 2, 5));
+    fill_rect(fb, 0, 36, 256, 37, RGB15(29, 23, 7));
+    draw_text_fit(fb, font_ui_bin, 58, 4, dd->name, RGB15(31, 26, 8), 104);
+    snprintf(b, sizeof b, "DAY %d  %02d:%02d", day_no, clock_min / 60, clock_min % 60);
+    draw_text(fb, font_ui_bin, 112, 4, b, RGB15(22, 23, 28));
+    snprintf(b, sizeof b, "$%d", money);
+    draw_text(fb, font_ui_bin, 250 - text_width(font_ui_bin, b), 4, b, RGB15(31, 26, 8));
+    draw_text(fb, font_ui_bin, 6, 14, "HP", RGB15(28, 28, 31));
+    fill_rect(fb, 22, 15, 78, 21, RGB15(10, 10, 14));
+    int hp = street_hp(), mh = street_maxhp_val(); if (mh < 1) mh = 1;
+    int w = hp * 56 / mh; if (w < 1) w = 1; if (w > 56) w = 56;
+    fill_rect(fb, 22, 15, 22 + w, 21, hp < 35 ? RGB15(30, 8, 8) : (hp < 65 ? RGB15(30, 22, 6) : RGB15(10, 28, 14)));
+    street_weapon_status(b, sizeof b);
+    draw_text_fit(fb, font_ui_bin, 125, 14, b, RGB15(31, 26, 8), 82);
+    snprintf(b, sizeof b, "M %d/8", econ_masters_count());
+    draw_text_fit(fb, font_ui_bin, 190, 14, b, RGB15(24, 25, 31), 44);
+    for (int i = 0; i < 5; i++) {
+        int sx = 230 + (i & 1) * 8, sy = 14 + (i >> 1) * 4;
+        fill_rect(fb, sx, sy, sx + 5, sy + 3, i < ec_heat ? RGB15(31, 26, 8) : RGB15(12, 12, 17));
+    }
+    draw_text(fb, font_ui_bin, 6, 25, "FEAR", RGB15(31, 14, 20));
+    int fear = ec_fear[cur];
+    for (int i = 0; i < 5; i++) {
+        fill_rect(fb, 36 + i * 9, 26, 42 + i * 9, 31, RGB15(9, 9, 13));
+        if (i < fear) fill_rect(fb, 37 + i * 9, 27, 41 + i * 9, 30, RGB15(31, 10 + i * 3, 8));
+    }
+    draw_text(fb, font_ui_bin, 84, 25, station == 0 ? "K-BLK" : station == 1 ? "SIGIL" : "OFF", RGB15(20, 21, 27));
+    snprintf(b, sizeof b, "PLAIN %d  CURSED %d", ec_plain, ec_cursed);
+    draw_text_fit(fb, font_ui_bin, 190, 25, b, RGB15(24, 25, 31), 120);
+}
+
+static void world_bottom_draw(u16 *fb)
+{
+    char b[96], p[72];
+    fill_rect(fb, 0, 148, 256, 192, RGB15(2, 2, 5));
+    fill_rect(fb, 0, 148, 256, 149, RGB15(29, 23, 7));
+    int active = street_job_active();
+    if (active) {
+        int st = street_story_step(), m = street_story_master();
+        if (st == 1) snprintf(b, sizeof b, "FIRST JOB 2/4: HOLD R ON THE FRESH BODY");
+        else if (st == 2) snprintf(b, sizeof b, "FIRST JOB 3/4: PRESS THE DUB AT THE TAPE LAB");
+        else if (st == 3) snprintf(b, sizeof b, "FIRST JOB 4/4: SELL IT AT A CORNER BUYER");
+        else if (m >= 0) snprintf(b, sizeof b, "FIRST JOB 1/4: TAKE DOWN %s IN %s", MASTERS[m].prod, DIST[MASTERS[m].dist].name);
+        else snprintf(b, sizeof b, "FIRST JOB 1/4: FIND A PRODUCER");
+        draw_text_fit(fb, font_ui_bin, 128, 153, b, RGB15(31, 26, 8), 244);
+    } else if (world_ending == 1) draw_text_fit(fb, font_ui_bin, 128, 153, "THE TAPES BURNED. THE BLOCK SLEEPS.", RGB15(22, 26, 31), 244);
+    else if (world_ending == 2) draw_text_fit(fb, font_ui_bin, 128, 153, "THE HUSTLE KEEPS. PRICES ARE DOUBLE.", RGB15(31, 18, 8), 244);
+    else if (street_story_step() == 4) draw_text_fit(fb, font_ui_bin, 128, 153, "ALL 8 TAPES. GO TO RIVERSIDE WAREHOUSE.", RGB15(31, 12, 18), 244);
+    else {
+        int m = street_story_master(), n = econ_masters_count();
+        if (m >= 0 && MASTERS[m].dist == cur) snprintf(b, sizeof b, "TAPE %d/8: KILL %s", n + 1, MASTERS[m].shortn);
+        else if (m >= 0) snprintf(b, sizeof b, "TAPE %d/8: GO TO %s", n + 1, DIST[MASTERS[m].dist].name);
+        else snprintf(b, sizeof b, "TAPE %d/8: HUNT THE PRODUCERS", n + 1);
+        draw_text_fit(fb, font_ui_bin, 128, 153, b, RGB15(31, 26, 8), 244);
+    }
+    p[0] = 0;
+    if (in_car) {
+        int kmh = (int)(fabsf(car.speed) * 216.0f);
+        snprintf(p, sizeof p, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);
+    } else if (world_near_hooker >= 0) hooker_prompt_text(p, sizeof p);
+    else if (world_near_dice >= 0) snprintf(p, sizeof p, "A: ROLL THE BONES $10");
+    else if (world_near_npc >= 0) snprintf(p, sizeof p, "A: TALK TO %s", N[world_near_npc].d->name);
+    else if (near_tcar >= 0) snprintf(p, sizeof p, tcar[near_tcar].parked ? "A: TAKE THE PARKED CAR" : "A: JACK THE CAR");
+    else if (near_car) snprintf(p, sizeof p, "A: DRIVE THE REGAL");
+    else if (street_near_body() >= 0) snprintf(p, sizeof p, "HOLD R: RECORD THE SAMPLE");
+    if (p[0]) draw_text_fit(fb, font_ui_bin, 128, 167, p, RGB15(31, 28, 12), 244);
+    else if (in_car) draw_text_fit(fb, font_ui_bin, 128, 167, "SELECT: HORN  L: RADIO  R: FIRE  A: OUT", RGB15(24, 25, 31), 244);
+    else draw_text_fit(fb, font_ui_bin, 128, 167, "A: USE  B: RUN  R: FIRE  L: GUN  X: RELOAD", RGB15(20, 21, 27), 244);
+    if (life_note_t > 0) { snprintf(b, sizeof b, "MSG  %s", life_note); draw_text_fit(fb, font_ui_bin, 128, 181, b, RGB15(31, 31, 31), 244); }
+    else if (job_retry_t > 0) draw_text_fit(fb, font_ui_bin, 128, 181, "TRY AGAIN. KEEP THE STEP. NO FINE.", RGB15(31, 26, 8), 244);
+    else if (active) draw_text_fit(fb, font_ui_bin, 128, 181, "FOLLOW THE GOLD MARKER. THE JOB WAITS.", RGB15(20, 21, 27), 244);
+    else {
+        int n2 = sprintf(b, "THE STREETS ARE QUIET");
+        if (rain_now()) n2 += sprintf(b + n2, "  RAIN");
+        if (movein >= 0) n2 += sprintf(b + n2, "  +%s", npc_name_at(movein));
+        else if (dating >= 0) n2 += sprintf(b + n2, "  %s", npc_name_at(dating));
+        draw_text_fit(fb, font_ui_bin, 128, 181, b, RGB15(26, 27, 31), 244);
+    }
 }
 
 static void phone_draw(float px, float pz, float pyaw)
@@ -2094,9 +2213,7 @@ static void phone_draw(float px, float pz, float pyaw)
     /* the full-screen cards own the bottom screen: skip the radar and HUD work while one is up */
     if (street_overlay()) { street_overlay_draw(fb); ui_flip(sub); return; }
     if (dcard_t > 0) { dcard_draw(fb); ui_flip(sub); return; }
-    street_hud_draw(fb, cur);
-    char b[24]; sprintf(b, "$%d", money);
-    { int mw = text_width(font_ui_bin, b); draw_text(fb, font_ui_bin, 250 - mw, 2, b, RGB15(31, 26, 8)); }
+    world_status_draw(fb);
     for (int i = 0; i < nn; i++) { if (!npc_out(N[i].d)) continue; int x = MX(N[i].x), y = MY(N[i].z); fill_rect(fb, x - 1, y - 1, x + 2, y + 2, N[i].d->cast < 100 ? RGB15(31, 26, 6) : RGB15(24, 24, 28)); }
     int x = MX(px), y = MY(pz);
     fill_rect(fb, x - 2, y - 2, x + 3, y + 3, RGB15(8, 20, 31));
@@ -2105,9 +2222,24 @@ static void phone_draw(float px, float pz, float pyaw)
     fill_rect(fb, MX(car.x) - 1, MY(car.z) - 1, MX(car.x) + 2, MY(car.z) + 2, RGB15(28, 8, 8));     /* your car */
     for (int i = 0; i < 2; i++) if (tcar[i].on) fill_rect(fb, MX(tcar[i].x) - 1, MY(tcar[i].z) - 1, MX(tcar[i].x) + 1, MY(tcar[i].z) + 1, tcar[i].parked ? RGB15(18, 20, 26) : RGB15(24, 22, 14));
     street_map_draw(fb, cur);
+    for (int i = 0; i < dd->nb; i++) {                 /* clean venue labels on the map */
+        const Bldg *mb = &dd->b[i];
+        const char *nm = bname_map(mb);
+        int maxw = 50, tw = text_width(font_ui_bin, nm), lw = tw > maxw ? maxw : tw;
+        int lx = MX((mb->x0 + mb->x1) * 0.5f), ly = MY((mb->z0 + mb->z1) * 0.5f) - 8;
+        if (lx < lw / 2 + 4) lx = lw / 2 + 4; if (lx > 252 - lw / 2) lx = 252 - lw / 2;
+        if (ly < 48) ly = 48; if (ly > 132) ly = 132;
+        u16 lc = mb->kind == K_ROOM ? RGB15(31, 16, 24) : mb->kind == K_GAMBLE ? RGB15(14, 28, 18) : mb->kind == K_FINAL ? RGB15(31, 10, 8) : mb->kind == K_STUDIO ? RGB15(31, 26, 8) : RGB15(22, 23, 28);
+        draw_text_fit(fb, font_ui_bin, lx, ly, nm, lc, maxw);
+    }
+    if (street_hit_mark() > 0) {                      /* crisp hit marker when a round lands */
+        u16 hc = RGB15(31, 31, 31);
+        fill_rect(fb, 120, 86, 124, 88, hc); fill_rect(fb, 132, 86, 136, 88, hc);
+        fill_rect(fb, 120, 96, 124, 98, hc); fill_rect(fb, 132, 96, 136, 98, hc);
+    }
     if (obj_kind > 0) {                                /* GTA-style waypoint blip: a blinking ring */
         int ox = MX(obj_x), oy = MY(obj_z);
-        if (ox < 9) ox = 9; if (ox > 247) ox = 247; if (oy < 30) oy = 30; if (oy > 161) oy = 161;
+        if (ox < 9) ox = 9; if (ox > 247) ox = 247; if (oy < 44) oy = 44; if (oy > 138) oy = 138;
         int rr = ((frame >> 4) & 1) ? 2 : 1;
         u16 oc = obj_kind == OBJ_SELL ? RGB15(10, 28, 12) : (obj_kind == OBJ_PRESS ? RGB15(31, 18, 6) : (obj_kind == OBJ_RECORD ? RGB15(31, 5, 12) : (obj_kind == OBJ_FINAL ? RGB15(31, 10, 6) : RGB15(31, 26, 8))));
         fill_rect(fb, ox - rr, oy - rr, ox + rr + 1, oy + rr + 1, oc);
@@ -2115,7 +2247,7 @@ static void phone_draw(float px, float pz, float pyaw)
     }
     if (cop_on) {                                      /* the MPD squad car on the radar, red and blue */
         int bx = MX(cop_x), by = MY(cop_z);
-        if (bx < 9) bx = 9; if (bx > 247) bx = 247; if (by < 30) by = 30; if (by > 161) by = 161;
+        if (bx < 9) bx = 9; if (bx > 247) bx = 247; if (by < 44) by = 44; if (by > 138) by = 138;
         fill_rect(fb, bx - 2, by - 2, bx + 2, by + 2, ((frame >> 3) & 1) ? RGB15(8, 14, 31) : RGB15(31, 6, 6));
     }
     int tbox = (talk_npc >= 0 && (talk_stage == TS_HUB || talk_stage == TS_ASK || talk_stage == TS_ASK2)) ? 84 : 108;
@@ -2152,7 +2284,7 @@ static void phone_draw(float px, float pz, float pyaw)
         const char *dtxt = bd->kind == K_STUDIO ? (!strcmp(bd->name, "TAPE LAB") ? "THE TAPE LAB. MUSIC ROOM AND PRESS DESK." : "THE STUDIO. OPEN ALL NIGHT.")
                         : bd->kind == K_ROOM ? (bd->arg == 13 ? "THE PALOMINO. STRIPPERS, POLE, STAGE TIPS AND A PRIVATE ROOM." : "LIVE NIGHT CLUB. DANCERS, DRINKS AND A CROWD THAT BUYS DUBS.")
                         : bd->kind == K_GAMBLE ? (bd->arg == 0 ? "BACK-ROOM DICE GAME. $10 A ROLL." : "BACK-ROOM POKER GAME. $10 A HAND.")
-                        : bd->kind == K_FINAL ? (world_ending ? "THE RIVERSIDE WAREHOUSE. THE LAST PRESSING IS OVER." : ec_masters == 0xff ? "THE RIVERSIDE WAREHOUSE. THE FINAL NIGHT IS WAITING." : "THE RIVERSIDE WAREHOUSE. EIGHT TAPES OPEN THE DOOR.")
+                        : bd->kind == K_FINAL ? (world_ending ? "THE RIVERSIDE WAREHOUSE. THE LAST PRESSING IS OVER." : ec_masters == 0xff ? (street_club_shows() == 7 ? "THE RIVERSIDE WAREHOUSE. THE CLUB CROWDS ARE HERE. THE FINAL NIGHT IS WAITING." : "THE RIVERSIDE WAREHOUSE. THE FINAL NIGHT IS WAITING. SHOW NIGHTS FILL THE ROOM.") : "THE RIVERSIDE WAREHOUSE. EIGHT TAPES OPEN THE DOOR.")
                         : "COUNTER OPEN ALL NIGHT. SELL DUBS OR BUY GEAR.";
         draw_text_fit(fb, font_big_bin, 128, 111, bname(bd), RGB15(31, 26, 8), 240);
         wrap_text(fb, 10, 131, 236, dtxt, 999, RGB15(31, 31, 31));
@@ -2167,44 +2299,15 @@ static void phone_draw(float px, float pz, float pyaw)
         draw_text(fb, font_big_bin, 10, 111, ex->label, RGB15(31, 26, 8));
         wrap_text(fb, 10, 131, 236, locked ? "A padlock and a chain. The gate opens for the farmer who finished his story." : ex->msg, 999, RGB15(31, 31, 31));
         draw_text(fb, font_ui_bin, 6, 181, (ex->to == 255 || locked) ? "B: BACK" : "A: GO   B: BACK", RGB15(20, 21, 27));
-    } else if (world_story && world_goal) {
-        fill_rect(fb, 4, 116, 252, 168, RGB15(1, 1, 3)); fill_rect(fb, 4, 116, 252, 117, RGB15(29, 23, 7));
-        draw_text(fb, font_ui_bin, 10, 119, "GOAL", RGB15(31, 26, 8));
-        wrap_text(fb, 10, 132, 236, world_goal, 999, RGB15(31, 31, 31));
-        if (world_near_hooker >= 0) { char hb[56]; hooker_prompt_text(hb, sizeof hb); draw_text_fit(fb, font_ui_bin, 6, 181, hb, RGB15(31, 26, 8), 246); }
-        else if (world_near_dice >= 0) draw_text_fit(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $10", RGB15(31, 26, 8), 246);
-        else if (world_near_npc >= 0) { char tb2[48]; snprintf(tb2, sizeof tb2, "A: TALK TO %s", N[world_near_npc].d->name); draw_text_fit(fb, font_ui_bin, 6, 181, tb2, RGB15(31, 26, 8), 246); }
-        else draw_text(fb, font_ui_bin, 6, 181, "B:RUN  R:FIRE  L:GUN  X:RELOAD  HOLD R:RECORD", RGB15(20, 21, 27));
-    } else if (in_car) {
-        char sp2[40]; int kmh = (int)(fabsf(car.speed) * 216.0f);
-        sprintf(sp2, "SPEED %d KMH  %d MPH", kmh, (kmh * 10 + 8) / 16);   // the hit rule is in mph, so show it
-        fill_rect(fb, 4, 156, 252, 168, RGB15(1, 1, 3)); draw_text(fb, font_ui_bin, 10, 159, sp2, RGB15(31, 26, 8));
-        draw_text_fit(fb, font_ui_bin, 128, 181, "UP:GAS DOWN:BRAKE LEFT/RIGHT:STEER L:RADIO R:FIRE A:OUT", RGB15(20, 21, 27), 246);
-    } else if (world_near_hooker >= 0) { char hb[56]; hooker_prompt_text(hb, sizeof hb); draw_text_fit(fb, font_ui_bin, 6, 181, hb, RGB15(31, 26, 8), 246); }
-    else if (world_near_dice >= 0) draw_text_fit(fb, font_ui_bin, 6, 181, "A: ROLL THE BONES $10", RGB15(31, 26, 8), 246);
-    else if (world_near_npc >= 0) { char tb2[48]; snprintf(tb2, sizeof tb2, "A: TALK TO %s", N[world_near_npc].d->name); draw_text_fit(fb, font_ui_bin, 6, 181, tb2, RGB15(31, 26, 8), 246); }
-    else if (near_tcar >= 0) draw_text(fb, font_ui_bin, 6, 181, tcar[near_tcar].parked ? "A: TAKE THE PARKED CAR" : "A: JACK THE CAR", RGB15(31, 26, 8));
-    else if (near_car) draw_text(fb, font_ui_bin, 6, 181, "A: DRIVE THE REGAL", RGB15(31, 26, 8));
-    else draw_text(fb, font_ui_bin, 6, 181, "B:RUN  R:FIRE  L:GUN  X:RELOAD  HOLD R:RECORD", RGB15(20, 21, 27));
-    if (life_note_t > 0 && talk_npc < 0 && show_msg_t <= 0) {   /* a strip above the prompt box */
-        fill_rect(fb, 4, 96, 252, 107, RGB15(2, 3, 8)); fill_rect(fb, 4, 96, 252, 97, RGB15(29, 23, 7));
-        draw_text(fb, font_ui_bin, 8, 99, "MSG", RGB15(31, 26, 8));
-        draw_text_fit(fb, font_ui_bin, 142, 99, life_note, RGB15(31, 31, 31), 208);
+    } else {
+        world_bottom_draw(fb);
     }
-    if (talk_npc < 0 && prompt_door < 0 && prompt_exit < 0 && !in_car && show_msg_t <= 0) {
-        char sb[64]; int n2 = 0;
-        n2 += sprintf(sb + n2, "THE STREETS ARE QUIET");
-        if (apartment) n2 += sprintf(sb + n2, "  HOME");
-        if (movein >= 0) n2 += sprintf(sb + n2, "  +%s", npc_name_at(movein));
-        else if (dating >= 0) n2 += sprintf(sb + n2, "  %s", npc_name_at(dating));
-        if (rain_now()) n2 += sprintf(sb + n2, "  RAIN");
-        fill_rect(fb, 4, 156, 252, 168, RGB15(2, 3, 6));
-        draw_text_fit(fb, font_ui_bin, 128, 158, sb, RGB15(26, 27, 31), 240);
+    if (payout_t > 0) street_payout_draw(fb);
+    if (job_retry_t > 0 && talk_npc < 0 && prompt_door < 0 && prompt_exit < 0) {
+        fill_rect(fb, 44, 128, 212, 144, RGB15(5, 3, 1)); fill_rect(fb, 44, 128, 212, 129, RGB15(31, 24, 8));
+        draw_text_c(fb, font_ui_bin, 128, 134, "TRY AGAIN. KEEP THE STEP.", RGB15(31, 26, 8));
     }
-    street_objective_draw(fb);
-    if (street_overlay()) { street_overlay_draw(fb); ui_flip(sub); return; }   /* WASTED / BUSTED covers the phone */
     if (pop_t > 0) station_pop_draw(fb);
-    if (dcard_t > 0) dcard_draw(fb);
     if (drunk_level() == 2) wobble_fb(fb);
     ui_flip(sub);
 }
@@ -2275,12 +2378,13 @@ static int foot_car_blocked(float x, float z)
 static int car_free(float x, float z, float a)
 {
     float s = sinf(a / 57.3f), c = cosf(a / 57.3f);
+    float hl = CAR_CLASS[car_kind].hl, hw = CAR_CLASS[car_kind].hw;
     for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
-        float wx = x + s * 1.9f * i - c * 0.85f * j, wz = z + c * 1.9f * i + s * 0.85f * j;
+        float wx = x + s * (hl - 0.14f) * i - c * (hw - 0.05f) * j, wz = z + c * (hl - 0.14f) * i + s * (hw - 0.05f) * j;
         if (blocked(wx, wz)) return 0;
     }
     for (int i = 0; i < 2; i++) if (tcar[i].on &&
-        obb_hit(x, z, a, tcar[i].x, tcar[i].z, tcar[i].a, 2.04f, 0.90f, 1.99f, 0.88f)) return 0;
+        obb_hit(x, z, a, tcar[i].x, tcar[i].z, tcar[i].a, hl, hw, CAR_CLASS[tcar_kind[i]].hl, CAR_CLASS[tcar_kind[i]].hw)) return 0;
     return 1;
 }
 /* A person in the road: the car knocks them down and hurts them. Over 40 mph they also remember the plate, so the
@@ -2307,27 +2411,35 @@ static void car_hit_people(void)
         car.speed *= 0.55f;
     }
 }
+static void crash_feedback(void)
+{
+    if (crash_t <= 0) { crash_t = 14; sfx(SFX_SLAM); }
+    car.speed *= -0.20f;
+}
 static void car_step(float gas, float brake, float steer)
 {
+    const CarClass *cc = &CAR_CLASS[car_kind];
     int wob = drunk_level() == 2;
     if (wob) {                                                     /* past eight drinks the wheel pulls */
         steer += sinf(frame * 0.17f) * 1.1f + sinf(frame * 0.043f) * 0.6f;
         if (gas) gas *= 0.55f;
     }
-    if (gas) car.speed += car.speed < 0 ? 0.060f : 0.040f;          // about 90 km/h at the top, so 40 mph is reachable
-    if (brake) car.speed -= car.speed > 0 ? 0.065f : 0.022f;         // the brake is also reverse
+    if (gas) car.speed += car.speed < 0 ? cc->brake : cc->accel;
+    if (brake) car.speed -= car.speed > 0 ? cc->brake : 0.022f;      // the brake is also reverse
     if (!gas && !brake) car.speed *= 0.985f;
-    float top = econ_has(EC_GEAR_CAR) ? 0.56f : 0.42f;      /* the bought CAR is faster */
+    float top = econ_has(EC_GEAR_CAR) ? cc->top_car : cc->top_light;
     if (car.speed > (wob ? 0.20f : top)) car.speed = wob ? 0.20f : top;
     if (car.speed < -0.10f) car.speed = -0.10f;
     float grip = fabsf(car.speed) > 0.12f ? 1.0f : fabsf(car.speed) / 0.12f;   // no turning on the spot
     if (car.speed < 0) grip = -grip;
-    car.a += steer * 2.4f * grip;
+    car.a += steer * cc->steer * grip;
+    body_roll += ((-steer * (fabsf(car.speed) > 0.12f ? 3.2f : 0.0f)) - body_roll) * 0.18f;   /* lean into the turn */
     float nx = car.x + sinf(car.a / 57.3f) * car.speed, nz = car.z + cosf(car.a / 57.3f) * car.speed;
-    if (car_free(nx, car.z, car.a)) car.x = nx; else car.speed *= -0.20f;      // a wall stops the car and rocks it back
-    if (car_free(car.x, nz, car.a)) car.z = nz; else car.speed *= -0.20f;
+    int hit = 0;
+    if (car_free(nx, car.z, car.a)) car.x = nx; else { crash_feedback(); hit = 1; }
+    if (car_free(car.x, nz, car.a)) car.z = nz; else { if (!hit) crash_feedback(); }
 }
-static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; car_col = 0; }
+static void car_park(void) { car.x = ROAD[cur].carx; car.z = ROAD[cur].carz; car.a = ROAD[cur].cara; car.speed = 0; car_col = 0; car_kind = 0; }
 /* step out of the car on the driver's side (A exit and the MPD pull-out both use this) */
 static void leave_car(float *px, float *pz)
 {
@@ -2379,6 +2491,9 @@ static void car_draw(void)
     glPushMatrix();
     glTranslatef(car.x * SC, 0, car.z * SC);
     glRotateY(car.a);
+    glRotateZ(body_roll);
+    if (car_kind == 1) glScalef(0.95f, 0.86f, 0.88f);
+    else if (car_kind == 2) glScalef(1.05f, 1.30f, 1.08f);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     glBindTexture(0, 0);
     /* lower body, rocker and long hood / short deck */
@@ -2425,7 +2540,76 @@ static void car_draw(void)
         float hx0 = i > 0 ? 0.99f : -1.04f;
         box(hx0, 0.13f, wz0 + 0.12f, hx0 + 0.05f, 0.38f, wz0 + 0.48f, GLD_R, GLD_G, GLD_B);
     }
+    if (crash_t > 0) {                                         /* crash sparks flash at the bumper */
+        int fl = (frame >> 1) & 1;
+        box(-0.92f, 0.52f, 2.05f, -0.62f, 0.72f, 2.16f, fl ? 255 : 240, fl ? 214 : 150, 70);
+        box(0.62f, 0.52f, 2.05f, 0.92f, 0.72f, 2.16f, fl ? 240 : 255, fl ? 150 : 214, 70);
+        box(-0.14f, 0.58f, 2.02f, 0.14f, 0.82f, 2.22f, 255, 242, 170);
+    }
     glPopMatrix(1);
+}
+static void foot_cops_update(float px, float pz)
+{
+    if (in_car || world_ending == 1) { fc_on = 0; return; }
+    if (street_heat() < 3) { fc_on = 0; return; }
+    if (!fc_on) {
+        fc_on = 1; fc_t = 0; fc_shoot_t = 70; fc_bust_cd = 0;
+        for (int k = 0; k < 2; k++) {
+            float sx = (k ? 1.0f : -1.0f) * 7.0f, sz = (k ? -4.0f : 5.0f);
+            fc_x[k] = px + sx; fc_z[k] = pz + sz;
+            if (fc_x[k] < -30) fc_x[k] = -30; if (fc_x[k] > 30) fc_x[k] = 30;
+            if (fc_z[k] < -30) fc_z[k] = -30; if (fc_z[k] > 30) fc_z[k] = 30;
+            if (blocked(fc_x[k], fc_z[k])) { fc_x[k] = px; fc_z[k] = pz + (k ? -4.0f : 4.0f); }
+            fc_a[k] = 180.0f;
+        }
+        life_say("FOOT PATROL! LOSE THE STARS OR GET BUSTED.");
+        sfx(SFX_SIREN);
+    }
+    fc_t++;
+    if (fc_bust_cd > 0) fc_bust_cd--;
+    if (fc_shoot_t > 0) fc_shoot_t--;
+    int close = 0;
+    for (int k = 0; k < 2; k++) {
+        float dx = px - fc_x[k], dz = pz - fc_z[k], dd = sqrtf(dx * dx + dz * dz);
+        if (dd > 0.05f) {
+            fc_a[k] = atan2f(dx, dz) * 57.3f;
+            if (dd > 1.25f) {
+                float sp = 0.070f, nx = fc_x[k] + dx / dd * sp, nz = fc_z[k] + dz / dd * sp;
+                if (!blocked(nx, fc_z[k])) fc_x[k] = nx;
+                if (!blocked(fc_x[k], nz)) fc_z[k] = nz;
+            } else close = 1;
+        }
+        if (dd < 13.0f && fc_shoot_t <= 0) {
+            fc_shoot_t = 65 + (rand() & 31); sfx(SFX_GUN); street_hurt(4);
+            if ((frame & 63) == 0) life_say("FOOT PATROL IS FIRING. RUN OR LOSE THE STARS.");
+        }
+    }
+    if (close && fc_bust_cd <= 0) {
+        if (street_cop_stop()) { life_say("FOOT PATROL BUSTED YOU."); fc_on = 0; }
+        else fc_bust_cd = 120;
+    }
+    if (street_heat() < 3) fc_on = 0;
+    else if (fc_t > 1500) { fc_on = 0; fc_t = 0; }
+}
+static void foot_cops_draw(void)
+{
+    if (!fc_on) return;
+    for (int k = 0; k < 2; k++) {
+        glPushMatrix();
+        glTranslatef(fc_x[k] * SC, 0, fc_z[k] * SC);
+        glRotateY(fc_a[k]);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(27));
+        glBindTexture(0, 0);
+        float bob = sinf(frame * 0.25f + k * 1.7f) * 0.04f;
+        box(-0.18f, 0.02f + bob, -0.10f, -0.03f, 0.72f, 0.12f, 12, 14, 24);
+        box(0.03f, 0.02f - bob, -0.10f, 0.18f, 0.72f, 0.12f, 12, 14, 24);
+        box(-0.22f, 0.70f, -0.14f, 0.22f, 1.32f, 0.16f, 24, 46, 132);
+        box(-0.22f, 1.08f, -0.15f, 0.22f, 1.20f, 0.17f, 220, 182, 62);
+        box(-0.13f, 1.32f, -0.12f, 0.13f, 1.60f, 0.12f, 150, 104, 70);
+        box(-0.16f, 1.55f, -0.15f, 0.16f, 1.68f, 0.15f, 20, 30, 72);
+        glPopMatrix(1);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+    }
 }
 static void cop_draw(void)
 {
@@ -2689,6 +2873,7 @@ static void traffic_init(void)
     int d = cur; if (d < 0 || d >= NDIST) d = 0;
     /* slot 0: one car rolling down the street in its lane; slot 1: one car parked on the block for the taking */
     tcar[0].on = 1; tcar[0].parked = 0; tcar[0].col = (u8)(1 + ((d + 1) & 3));
+    tcar_kind[0] = (u8)(d % 3);
     if (d == 3 || d == 5) { tcar[0].x = -30.0f; tcar[0].z = -2.0f; tcar[0].a = 90.0f; tcar[0].speed = 0.15f; }        /* Hyde / Riverside: east-west road */
     else if (d == 1 || d == 2) { tcar[0].x = -32.0f; tcar[0].z = 6.0f; tcar[0].a = 90.0f; tcar[0].speed = 0.15f; }  /* Frayser / Raleigh: market street */
     else if (d == 6) { tcar[0].x = -2.15f; tcar[0].z = 26.0f; tcar[0].a = 180.0f; tcar[0].speed = 0.16f; }         /* Pyramid: road south */
@@ -2697,6 +2882,7 @@ static void traffic_init(void)
     static const float PKZ[7] = { 15.5f, 1.0f, -22.0f, -18.0f, 15.5f, 15.5f, 6.0f };
     tcar[1].on = 1; tcar[1].parked = 1; tcar[1].speed = 0.0f;
     tcar[1].x = PKX[d]; tcar[1].z = PKZ[d]; tcar[1].a = 0.0f; tcar[1].col = (u8)(1 + (d & 3));
+    { static const u8 PK_KIND[7] = { 0, 1, 2, 1, 0, 2, 1 }; tcar_kind[1] = PK_KIND[d < 0 || d >= 7 ? 0 : d]; }
 }
 static int traffic_clear(int i, float x, float z, float a, float ppx, float ppz)
 {
@@ -2707,9 +2893,9 @@ static int traffic_clear(int i, float x, float z, float a, float ppx, float ppz)
     else { if (z < 5.4f || z > 8.6f || x < -33.0f || x > 33.0f) return 0; }
     for (int j = 0; j < 2; j++) {
         if (j == i || !tcar[j].on) continue;
-        if (obb_hit(x, z, a, tcar[j].x, tcar[j].z, tcar[j].a, 2.04f, 0.90f, 1.99f, 0.88f)) return 0;
+        if (obb_hit(x, z, a, tcar[j].x, tcar[j].z, tcar[j].a, CAR_CLASS[tcar_kind[i]].hl, CAR_CLASS[tcar_kind[i]].hw, CAR_CLASS[tcar_kind[j]].hl, CAR_CLASS[tcar_kind[j]].hw)) return 0;
     }
-    if (obb_hit(x, z, a, car.x, car.z, car.a, 2.04f, 0.90f, 1.99f, 0.88f)) return 0;
+    if (obb_hit(x, z, a, car.x, car.z, car.a, CAR_CLASS[tcar_kind[i]].hl, CAR_CLASS[tcar_kind[i]].hw, CAR_CLASS[car_kind].hl, CAR_CLASS[car_kind].hw)) return 0;
     if (!in_car && car_at(x, z, a, ppx, ppz)) return 0;                 /* stop for a person in the road */
     return 1;
 }
@@ -2734,6 +2920,8 @@ static void traffic_draw(float camx, float camz, float scy, float ccy)
         glPushMatrix();
         glTranslatef(t->x * SC, 0, t->z * SC);
         glRotateY(t->a);
+        if (tcar_kind[i] == 1) glScalef(0.95f, 0.84f, 0.88f);
+        else if (tcar_kind[i] == 2) glScalef(1.05f, 1.28f, 1.08f);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(20 + i));
         glBindTexture(0, 0);
         box(-0.88f, 0.26f, -1.95f, 0.88f, 0.80f, 1.95f, r, g, b);
@@ -2798,7 +2986,7 @@ static void road_travel(void)
       if (e < 2) { car.x = n->lane; car.z = e == 0 ? -t : t; car.a = e == 0 ? 0 : 180; }       /* arrive at the opposite end, facing in */
       else { car.z = n->lane; car.x = e == 2 ? t : -t; car.a = e == 2 ? 270 : 90; }
     }
-    car.speed = 0.10f; car_col = 0;                      /* a fresh Regal waits at the other end of the road */
+    car.speed = 0.10f; car_col = 0; car_kind = 0; body_roll = 0;   /* a fresh Regal waits at the other end of the road */
     in_car = 1; near_car = 0; near_tcar = -1; road_moved = 1;
     talk_npc = -1; prompt_door = -1; prompt_exit = -1;
     dcard_t = 160; dcard_d = cur; station = 0; station_apply();
@@ -3258,7 +3446,7 @@ static void run_final_night(void)
         for (int i = 0; i < 5; i++) fill_rect(fb, 14 + i * 54, 26, 20 + i * 54, 168, RGB15(7, 4, 7));
         for (int i = 0; i < 4; i++) { int fx = 34 + i * 54; int fl = ((t + i * 5) / 4) & 1; fill_rect(fb, fx, 82 - fl, fx + 4, 90 + fl, RGB15(31, 16, 4)); fill_rect(fb, fx + 1, 80 - fl, fx + 3, 86, RGB15(31, 27, 12)); }
         draw_text(fb, font_ui_bin, 8, 7, "RIVERSIDE WAREHOUSE", RGB15(28, 22, 10));
-        draw_text_fit(fb, font_ui_bin, 250, 7, "THE LAST PRESSING", RGB15(20, 18, 22), 130);
+        draw_text_fit(fb, font_ui_bin, 185, 7, "THE LAST PRESSING", RGB15(20, 18, 22), 130);
         if (phase == 0) {
             draw_text_fit(fb, font_big_bin, 128, 38, "THE LAST NIGHT", RGB15(31, 22, 12), 230);
             draw_text_c(fb, font_ui_bin, 128, 58, "EIGHT TAPES ON THE TABLE.", RGB15(29, 29, 31));
@@ -3279,7 +3467,7 @@ static void run_final_night(void)
                 fill_rect(fb, 12, y0, 244, y0 + 44, on ? RGB15(28, 16, 6) : RGB15(8, 5, 9));
                 if (on) { fill_rect(fb, 12, y0, 244, y0 + 2, RGB15(31, 22, 8)); fill_rect(fb, 12, y0 + 42, 244, y0 + 44, RGB15(31, 22, 8)); }
                 draw_text(fb, font_big_bin, 24, y0 + 7, i == 0 ? "BURN THE TAPES" : "KEEP THE GAME GOING", on ? RGB15(31, 30, 24) : RGB15(19, 18, 22));
-                draw_text_fit(fb, font_ui_bin, 24, y0 + 26, i == 0 ? "THE CURSE ENDS. THE BLOCK SLEEPS." : "PRICES DOUBLE. THE CREWS STAY AWAKE.", on ? RGB15(30, 22, 14) : RGB15(16, 15, 19), 216);
+                draw_text_fit(fb, font_ui_bin, 128, y0 + 26, i == 0 ? "THE CURSE ENDS. THE BLOCK SLEEPS." : "PRICES DOUBLE. THE CREWS STAY AWAKE.", on ? RGB15(30, 22, 14) : RGB15(16, 15, 19), 216);
             }
             draw_text_c(fb, font_ui_bin, 128, 178, "UP/DOWN: PICK   A: CHOOSE", RGB15(22, 22, 28));
         } else if (chosen == 1) {
@@ -3614,6 +3802,7 @@ void world_run(u16 *subfb, int player)
             near_tcar = -1;
             if (kd & KEY_START) { if (pause_menu(player)) quit = 1; station = phonk_radio_on() ? 1 : (bgm_now() < 0 ? 2 : 0); redraw = 1; }
             if (kd & KEY_L) { station_switch(); redraw = 1; }    /* L: next station (K-BLK, SIGIL TAPE, off) */
+            if (kd & KEY_SELECT) { sfx(SFX_BELL); horn_t = 16; redraw = 1; }   /* SELECT: horn */
             if (kd & KEY_A) {                                   /* step out on the driver's side */
                 leave_car(&px, &pz);
                 redraw = 1;
@@ -3697,6 +3886,9 @@ void world_run(u16 *subfb, int player)
         for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
         robes_update(px, pz);
         traffic_step(px, pz);
+        foot_cops_update(px, pz);
+        if (horn_t > 0) horn_t--;
+        if (crash_t > 0) crash_t--;
         if (--amb_t <= 0) { amb_t = 220 + (rand() & 255); ambient_sound(); }
 
         /* Street events: once a chapter is under way the block's crew comes looking for you now and then. */
@@ -3815,6 +4007,7 @@ void world_run(u16 *subfb, int player)
         walk_pose_simple(&pp, walk, speed, run);
         { float cdx = car.x - px, cdz = car.z - pz; if (in_car || cdx * cdx + cdz * cdz <= 1600.0f) car_draw(); }
         cop_draw();
+        foot_cops_draw();
         traffic_draw(camx, camz, scy, ccy);
         if (!in_car) { wr_lod = 1; draw_wrestler(me, px, pz, pyaw, &pp, 2); wr_lod = 0; street_player_gun_draw(px, pz, pyaw); }
         {

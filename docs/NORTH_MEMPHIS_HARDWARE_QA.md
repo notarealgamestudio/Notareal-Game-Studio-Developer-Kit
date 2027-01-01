@@ -8,6 +8,8 @@ Anbernic RG DS Plus. Emulator checks do not replace a real device check.
 - Release ROM: `ds/artifacts/memphis_sigil/north_memphis.nds`
 - Matching download copy: `downloads/ROMs_2026-12-12/roms/NDS/Memphis Sigil - North Memphis.nds`
 - Record the final size and md5 from the build report or `md5sum` before copying.
+- Release build: 1,306,224 bytes, md5 `24adf11fb94834480d7e447d9d2a6735`. Two other copies have the same md5:
+  `ds/engine/northmemphis/nr_northmemphis.nds` and the download copy above.
 
 ## Open it on the RG DS Plus
 
@@ -61,6 +63,8 @@ Fill in Pass, Fail or Notes for the real device. Mark anything you could not hea
 ## Verified in emulator and still open
 
 - Headless DeSmuME checks: `bash ds/tests/run_north_release_checks.sh` runs the release probe, node tests and screenshot capture.
+- Release probe (`--strict`): 11 PASS, 0 FAIL. It checks the NOTAREAL boot mark, title, SMOKEY CITY start, 600-frame world loop, pause-menu save/load of cash and of ending/show-night/guided-job progress, plus district, master-tape, ending, studio-timing and feature content.
+- Other headless runs on the release ROM: `north_nightlife_probe.py` PASS 20/0; `north_replan_probe.py` RESULT: MS-29 OK 71/0. Editor and kit tests pass (36/0 and 50/0).
 - Emulator checks can show boot, title, world loop, save/reload, symbols, district names, 8-master content, endings and studio timing code. They cannot prove real speaker sound, real button feel, touch-panel accuracy, SD-card saving or RG DS Plus frame rate.
 - Audio by ear and the RG DS Plus device run are **not verified** until the owner fills the table above.
 - If the touch screen or save fails, note the exact step and the screen shown; that is the first thing to fix.

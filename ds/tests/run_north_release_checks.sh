@@ -22,6 +22,7 @@ run_check node ds/tests/test_tasks.js
 run_check node ds/tests/test_docs.js
 run_check node ds/tests/test_knowledge.js
 if [ -f ds/tests/test_kit.js ]; then run_check node ds/tests/test_kit.js; fi
+if [ -f ds/tests/test_northmemphis_editor.js ]; then run_check node ds/tests/test_northmemphis_editor.js; fi
 if [ -f tools/gen_taskboard.js ]; then run_check node tools/gen_taskboard.js --check; fi
 run_check "$PY" ds/tests/north_release_probe.py --strict "$ROM"
 echo "== release checks exit $status =="

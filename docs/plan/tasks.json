@@ -5470,10 +5470,10 @@
       "depends": [
         "MS-32"
       ],
-      "status": "doing",
+      "status": "done",
       "owner": "freebuff",
       "updated": "2027-01-01",
-      "notes": "Claimed 2026-12-31/2027-01-01 by freebuff. Owner asked for all ranked follow-ups from MS-32 review, with a polished store-release feel. Work split: map/story worker, studio worker, editor worker, game polish worker, QA worker."
+      "notes": "Done by freebuff. All 9 ranked follow-ups from MS-32: 8-master story with final warehouse night and BURN/KEEP endings; rebuilt bottom HUD/map; studio real-frame timing and 6 large-button pages; updated North Memphis editor with .nmpack export/import; guided FIRST JOB with retry and payout; club SHOW NIGHT story role; 3 car classes, horn, crash/hit feedback, foot police; hardware/sound QA checklist and release probe; Whitehaven, Riverside and Pyramid added on a tree road map. Final ROM 1,306,224 B md5 24adf11fb94834480d7e447d9d2a6735 at all three paths. Verified: make exit 0; north_release_probe.py --strict 11 PASS 0 FAIL; north_nightlife_probe.py PASS 20/0; north_replan_probe.py MS-29 OK 71/0; node tests test_tasks, test_docs, test_knowledge, test_kit 50/0, test_northmemphis_editor 36/0. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, browser editor UI."
     }
   ]
 }

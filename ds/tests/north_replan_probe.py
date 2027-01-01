@@ -208,7 +208,9 @@ print('press: cursed', rl(S['ec_cursed']), 'plain', rl(S['ec_plain']), 'sample',
 check('PRESS DUB turns the recorded sample into a cursed dub', rl(S['ec_cursed']) == 1 and rl(S['ec_sample_val']) == 0)
 studio_tap(225, 154)                      # PLAIN DUB
 check('PLAIN DUB presses a plain dub', rl(S['ec_plain']) == 1)
-studio_tap(238, 126)                      # beat ">"
+run(20)
+studio_tap(236, 124, hold_n=8)             # beat ">"
+if rl(S['press_beat']) == 0: studio_tap(238, 128, hold_n=8)
 run(8)
 check('the captured master unlocks its beat on the press desk', rl(S['press_beat']) == 1, 'beat %d' % rl(S['press_beat']))
 shot('ms21_press_master')

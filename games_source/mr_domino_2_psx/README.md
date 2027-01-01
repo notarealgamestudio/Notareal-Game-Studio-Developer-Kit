@@ -12,7 +12,7 @@ here and must be copied back there.
 are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
 reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
 tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
-`mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`) at https://gofile.io/d/BWUj5VZt
+`mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`) at https://gofile.io/d/BiqCsrI6
 (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
 open the `.cue` with RetroArch pcsx_rearmed. This build fixes the corner turns to match the original game: every
 grid corner is a 45-degree diagonal cell run (4 diagonal steps / 5 cells at the centre lane, 7 steps / 8 cells in
@@ -735,7 +735,7 @@ normal world speed.
   (scale 3737/4096), player heading 1024 -> 1534 (diagonal 1536) -> 2048, no sideways jump; screenshots at
   emulator frames 3000/3100/3200 show the chessboard cells running diagonally through the corner. The rebuilt
   disc's motion fields and shot frames are identical to the first 44th-build trace.
-- **New disc (44th build, rebuilt after audit):** `mr_domino_2.bin` 388,832,640 B (165,320 sectors), md5 `0a8f551e0e464bbc4669b2e15ddd2058`; `mr_domino_2.cue` 347 B, md5 `8599ee0e52298bc73c937cfa2cbf0104`; `mrdom2.exe` 983,040 B, md5 `2a1c06806a92025a2e50d276f62a6d3e`; `mr_domino_2.zip` 337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`, GoFile https://gofile.io/d/BWUj5VZt .
+- **New disc (44th build, rebuilt after audit):** `mr_domino_2.bin` 388,832,640 B (165,320 sectors), md5 `0a8f551e0e464bbc4669b2e15ddd2058`; `mr_domino_2.cue` 347 B, md5 `8599ee0e52298bc73c937cfa2cbf0104`; `mrdom2.exe` 983,040 B, md5 `2a1c06806a92025a2e50d276f62a6d3e`; `mr_domino_2.zip` 337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`, GoFile https://gofile.io/d/BiqCsrI6 .
 - **NOT VERIFIED:** real PSX hardware and the RG DS Plus; stages 2-8 and branch corners in the emulator (host
   harness, editor and generator checks only); audio by ear.
 

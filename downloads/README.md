@@ -1,7 +1,7 @@
 # Mr. Domino 2: the original's 45-degree diagonal corner turns at constant world speed (44th build, 1 January 2027) - GoFile
 
 `mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
-GoFile download: https://gofile.io/d/BWUj5VZt . The 44th build fixes cornering to match the original 1998 game: every
+GoFile download: https://gofile.io/d/BiqCsrI6 . The 44th build fixes cornering to match the original 1998 game: every
 grid corner is a 45-degree diagonal chamfer (4 diagonal steps / 5 cells at the centre lane, 7 steps / 8 cells in the
 lane shifted 300 units outside, fewer inside), the heading steps 45 degrees at a time, the lane offset turns with the
 corner and the world speed is constant through the diagonal (no more impossible sideways jump). The board cells, gold

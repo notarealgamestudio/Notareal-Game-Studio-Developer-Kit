@@ -408,8 +408,169 @@ def tapelab():
     return im, pal
 
 
+# --------------------------------------------------------------------------- the new venues and markets
+# Bright, centred-door facades so every club, gambling room and market on the block can be found from the road.
+def venue(title, sub, pal, motif):
+    im = Image.new("RGB", (W, H), pal["wall"])
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    wall(d, pal["wall"], pal["seam"], rows=(22, 30, 38, 46, 54))
+    d.rectangle([0, 0, W - 1, H - 1], outline=pal["rule"])
+    sign_band(d, title, sub, 2, 23, pal["band"], pal["fg"], pal["sub"], pal["rule"])
+    d.rectangle([0, 24, W - 1, 25], fill=pal["fg"])
+    for bx in range(4, 124, 8):
+        d.rectangle([bx, 25, bx + 2, 26], fill=pal["light"])
+    wins = ((4, 44), (84, 124))
+    for x0, x1 in wins:
+        pane(d, x0, 29, x1, 58, pal["frame"], pal["glass"], cols=2, rows=1, sheen=pal["sheen"])
+        if motif == "crystal":
+            for k in range(5):
+                cx = x0 + 5 + k * 7
+                cy = 35 + (k % 2) * 9
+                col = pal["accent"] if k % 2 else pal["glow"]
+                d.polygon([(cx, cy - 3), (cx + 2, cy), (cx, cy + 3), (cx - 2, cy)], fill=col)
+            d.rectangle([x0 + 2, 52, x1 - 2, 53], fill=pal["sheen"])
+            d.rectangle([x0 + 2, 54, x1 - 2, 56], fill=pal["frame"])
+        elif motif == "palomino":
+            for sx in range(x0 + 3, x1 - 1, 6):
+                d.line([sx, 30, sx, 57], fill=pal["accent"])
+            d.rectangle([x0 + 2, 30, x1 - 2, 33], fill=pal["fg"])
+            d.polygon([(x0 + 12, 37), (x0 + 19, 37), (x0 + 26, 56), (x0 + 5, 56)], fill=pal["sheen"])
+            d.line([x0 + 16, 38, x0 + 16, 57], fill=pal["rule"])
+            d.rectangle([x0 + 24, 34, x0 + 26, 36], fill=pal["glow"])
+        elif motif == "dice":
+            for cx, cy in ((14, 42), (34, 46), (94, 42), (114, 46)):
+                d.rectangle([cx - 7, cy - 7, cx + 7, cy + 7], fill=pal["light"])
+                for px2, py2 in ((-3, -3), (3, 3)) if (cx + cy) % 2 else ((-3, -3), (0, 0), (3, 3)):
+                    d.rectangle([cx + px2 - 1, cy + py2 - 1, cx + px2 + 1, cy + py2 + 1], fill=pal["accent"])
+        elif motif == "poker":
+            for cx, cy in ((16, 43), (33, 45), (96, 43), (113, 45)):
+                d.rectangle([cx - 6, cy - 9, cx + 6, cy + 9], fill=pal["light"])
+                d.rectangle([cx - 1, cy - 3, cx + 1, cy + 3], fill=pal["accent"])
+                d.point((cx - 3, cy - 6), fill=pal["accent"])
+                d.point((cx + 3, cy + 6), fill=pal["accent"])
+        elif motif == "juke":
+            for k, (cx, cy) in enumerate(((12, 43), (26, 48), (38, 41), (92, 44), (106, 49), (118, 42))):
+                col = pal["accent"] if k % 2 else pal["fg"]
+                d.ellipse([cx - 3, cy, cx + 3, cy + 5], fill=col)
+                d.line([cx + 2, cy + 1, cx + 2, cy - 9], fill=col)
+                d.line([cx + 2, cy - 9, cx + 8, cy - 7], fill=col)
+            d.rectangle([x0 + 2, 54, x1 - 2, 57], fill=pal["sheen"])
+        elif motif == "tapes":
+            for i in range(3):
+                bx = x0 + 4 + i * 12
+                d.rectangle([bx, 36, bx + 9, 49], fill=pal["frame"])
+                d.rectangle([bx + 1, 37, bx + 8, 39], fill=pal["accent"])
+                d.rectangle([bx + 2, 40, bx + 7, 46], fill=pal["glass"])
+                d.point((bx + 3, 43), fill=pal["light"])
+                d.point((bx + 6, 43), fill=pal["light"])
+            d.rectangle([x0 + 2, 52, x1 - 2, 53], fill=pal["sheen"])
+        else:
+            d.rectangle([x0 + 3, 48, x1 - 3, 52], fill=pal["frame"])
+            for i in range(5):
+                cx = x0 + 7 + i * 6
+                cy = 43 + (i % 2)
+                col = pal["accent"] if i % 2 else pal["glow"]
+                d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=col)
+            d.rectangle([x0 + 3, 54, x1 - 3, 57], fill=pal["sheen"])
+    # centred doorway: exactly where the doormat and the A prompt sit
+    d.rectangle([46, 26, 82, 63], fill=pal["frame"])
+    d.rectangle([48, 28, 80, 62], fill=pal["door"])
+    d.rectangle([52, 30, 76, 46], fill=pal["glass"])
+    d.line([53, 35, 68, 35], fill=pal["sheen"])
+    d.rectangle([46, 26, 48, 63], fill=pal["fg"])
+    d.rectangle([80, 26, 82, 63], fill=pal["fg"])
+    d.rectangle([46, 25, 82, 27], fill=pal["fg"])
+    d.rectangle([73, 49, 76, 54], fill=pal["light"])
+    d.rectangle([49, 61, 79, 63], fill=pal["glow"])
+    return im, pal
+
+
+def crystal():
+    pal = {"wall": (16, 10, 24), "seam": (28, 16, 40), "band": (56, 18, 72), "fg": (255, 84, 190),
+           "sub": (226, 196, 240), "rule": (188, 120, 52), "frame": (96, 78, 124), "glass": (10, 8, 22),
+           "sheen": (124, 74, 156), "door": (38, 20, 58), "glow": (255, 170, 220), "accent": (60, 178, 190),
+           "light": (230, 222, 255)}
+    return venue("CRYSTAL PALACE", "LIVE DUB NIGHTS", pal, "crystal")
+
+
+def palomino():
+    pal = {"wall": (22, 10, 12), "seam": (38, 18, 18), "band": (72, 16, 20), "fg": (255, 196, 96),
+           "sub": (238, 210, 170), "rule": (196, 140, 56), "frame": (108, 80, 58), "glass": (22, 10, 10),
+           "sheen": (150, 52, 50), "door": (48, 16, 20), "glow": (255, 84, 108), "accent": (214, 42, 42),
+           "light": (246, 236, 206)}
+    return venue("THE PALOMINO", "DANCERS - STAGE - LIVE", pal, "palomino")
+
+
+def dicehouse():
+    pal = {"wall": (10, 20, 16), "seam": (18, 34, 26), "band": (14, 48, 30), "fg": (236, 228, 176),
+           "sub": (176, 214, 186), "rule": (104, 162, 96), "frame": (88, 112, 92), "glass": (8, 16, 14),
+           "sheen": (64, 104, 82), "door": (20, 42, 28), "glow": (252, 242, 206), "accent": (210, 54, 48),
+           "light": (240, 240, 224)}
+    return venue("DICE HOUSE", "FIVE A POINT - $10 ROLL", pal, "dice")
+
+
+def pokerroom():
+    pal = {"wall": (22, 8, 10), "seam": (38, 14, 16), "band": (64, 14, 18), "fg": (255, 214, 96),
+           "sub": (232, 204, 180), "rule": (176, 132, 48), "frame": (104, 78, 60), "glass": (14, 8, 10),
+           "sheen": (112, 36, 38), "door": (42, 14, 18), "glow": (255, 224, 150), "accent": (196, 40, 46),
+           "light": (242, 232, 214)}
+    return venue("POKER ROOM", "FIVE CARD DRAW - $10 HAND", pal, "poker")
+
+
+def jukejoint():
+    pal = {"wall": (12, 14, 28), "seam": (22, 26, 46), "band": (26, 24, 72), "fg": (110, 236, 222),
+           "sub": (224, 206, 248), "rule": (196, 142, 60), "frame": (86, 88, 118), "glass": (10, 12, 26),
+           "sheen": (62, 68, 124), "door": (24, 22, 58), "glow": (255, 178, 96), "accent": (194, 88, 214),
+           "light": (238, 236, 248)}
+    return venue("JUKE JOINT", "DANCE ALL NIGHT", pal, "juke")
+
+
+def rmarket():
+    pal = {"wall": (26, 22, 18), "seam": (42, 36, 28), "band": (18, 52, 34), "fg": (244, 226, 160),
+           "sub": (224, 224, 200), "rule": (196, 150, 64), "frame": (104, 92, 72), "glass": (14, 20, 18),
+           "sheen": (80, 104, 84), "door": (30, 44, 32), "glow": (252, 218, 132), "accent": (214, 72, 44),
+           "light": (242, 238, 220)}
+    return venue("RALEIGH GROCERY", "FRESH FOOD - OPEN LATE", pal, "market")
+
+
+def rtapes():
+    pal = {"wall": (20, 16, 26), "seam": (36, 28, 44), "band": (46, 24, 70), "fg": (242, 196, 108),
+           "sub": (226, 210, 236), "rule": (156, 120, 56), "frame": (96, 84, 104), "glass": (12, 10, 18),
+           "sheen": (88, 72, 112), "door": (32, 22, 44), "glow": (196, 128, 236), "accent": (238, 96, 130),
+           "light": (236, 230, 240)}
+    return venue("RALEIGH TAPES", "DUBS - MIXTAPES - VINYL", pal, "tapes")
+
+
+def htapes():
+    pal = {"wall": (12, 16, 24), "seam": (22, 28, 40), "band": (14, 30, 54), "fg": (230, 196, 110),
+           "sub": (204, 216, 232), "rule": (120, 140, 172), "frame": (80, 92, 108), "glass": (8, 12, 20),
+           "sheen": (60, 80, 104), "door": (20, 32, 46), "glow": (130, 204, 236), "accent": (222, 88, 74),
+           "light": (224, 232, 238)}
+    return venue("HYDE PARK TAPES", "DUBS - MIXTAPES - VINYL", pal, "tapes")
+
+
+def river():
+    pal = {"wall": (28, 18, 12), "seam": (46, 30, 20), "band": (18, 48, 50), "fg": (252, 216, 126),
+           "sub": (210, 232, 220), "rule": (192, 112, 52), "frame": (108, 88, 64), "glass": (12, 18, 20),
+           "sheen": (76, 96, 88), "door": (24, 42, 38), "glow": (252, 206, 116), "accent": (214, 104, 48),
+           "light": (240, 232, 210)}
+    return venue("RIVER MARKET", "FOOD AND DRINK", pal, "market")
+
+
+def cmarket():
+    pal = {"wall": (24, 20, 16), "seam": (40, 34, 26), "band": (104, 32, 28), "fg": (250, 224, 128),
+           "sub": (238, 224, 192), "rule": (214, 170, 70), "frame": (104, 90, 70), "glass": (16, 18, 16),
+           "sheen": (84, 92, 76), "door": (50, 28, 22), "glow": (248, 204, 120), "accent": (64, 152, 84),
+           "light": (242, 236, 216)}
+    return venue("CORNER MARKET", "COLD DRINKS - HOT WINGS", pal, "market")
+
+
 SHOPS = [("fa_sigil", sigil), ("fa_crypt", crypt), ("fa_liquor", liquor), ("fa_tapes", tapes),
-         ("fa_barber", barber), ("fa_bbq", bbq), ("fa_church", church), ("fa_tapelab", tapelab)]
+         ("fa_barber", barber), ("fa_bbq", bbq), ("fa_church", church), ("fa_tapelab", tapelab),
+         ("fa_crystal", crystal), ("fa_palomino", palomino), ("fa_dice", dicehouse), ("fa_poker", pokerroom),
+         ("fa_juke", jukejoint), ("fa_rmarket", rmarket), ("fa_rtapes", rtapes), ("fa_htapes", htapes),
+         ("fa_river", river), ("fa_cmarket", cmarket)]
 
 
 def rgb15(c):
@@ -506,7 +667,8 @@ def main():
     print("bo_kblk %d bytes" % bsize)
     preview("bo_kblk")
     cell_w, cell_h = W * 4, H * 4 + 22
-    sheet = Image.new("RGB", (cell_w * 4, cell_h * 2), (14, 14, 18))
+    rows = (len(tiles) + 3) // 4
+    sheet = Image.new("RGB", (cell_w * 4, cell_h * rows), (14, 14, 18))
     d = ImageDraw.Draw(sheet)
     for i, (img, label) in enumerate(tiles):
         cx, cy = (i % 4) * cell_w, (i // 4) * cell_h

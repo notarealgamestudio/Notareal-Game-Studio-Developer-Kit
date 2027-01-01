@@ -1,8 +1,7 @@
-// Memphis Sigil: North Memphis - the sigil recipe street layer (MS-20 / MS-21).
-// Kill or take a producer down -> hold R on the fresh body to record a sample -> carry it to the TAPE LAB
-// PRESS desk -> sell the dubs on a corner -> the district FEAR rises and the price doubles at FEAR 3.
-// The eight producers guard the eight masters; record a producer's last verse to take his master.
-// No story cards, no satchel, no relics, no tape pickups, no talk menus (docs/plan/NORTH_MEMPHIS_REPLAN.md).
+// Memphis Sigil: North Memphis - the sigil ritual street layer (MS-20 / MS-21 / MS-31).
+// The lore is real. Kill a producer, hold R on the body to record the murder audio, press the tape at the
+// TAPE LAB, sell the cursed dub on the corner, and FEAR feeds the sigil. Eight tapes summon the devil and
+// make you the biggest rapper in Memphis. The eight producers guard the eight masters.
 #include "icw.h"
 #include "street.h"
 #include "econ.h"
@@ -27,10 +26,22 @@
 /* ---- state (globals so the emulator probe can read them by ELF symbol) */
 int st_hp = 100, st_maxhp = 100;
 int st_ammo[N_WEAP] = { 24, 0, 0 };
+int st_clip[N_WEAP] = { 12, 0, 0 };     // rounds loaded in the magazine
 int st_have_mask = 1;          // bit 0 pistol (always), bit 1 shotgun, bit 2 SMG
 int st_weapon = 0;
+int st_story_step = 0, st_story_master = -1;   // 0 kill, 1 record, 2 press, 3 sell, 4 all eight tapes
 int st_kills = 0, st_shots = 0, st_hits = 0, st_busted = 0;
 int st_district = 0;
+/* ---- pimping quest: hooker trust (fs order), crew count, gifts and safe streak (saved in bytes 2-3) ---- */
+const unsigned char pimp_hooker_fs[PIMP_GIRLS] = { 24, 28, 32, 36, 40, 41 };
+unsigned char hooker_trust[PIMP_GIRLS];
+int pimp_jewel, pimp_suit, pimp_safe;
+int pimp_crew_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < PIMP_GIRLS; i++) if (hooker_trust[i] >= 2) n++;
+    return n;
+}
 float st_px = 0, st_pz = 0, st_pyaw = 180;
 int st_rec_prog = 0, st_rec_need = REC_FRAMES, st_near_body = -1, st_rec_on = 0;
 int st_near_buyer = -1;
@@ -46,21 +57,32 @@ static int st_heat_cd = HEAT_IDLE, st_fear_cd[N_DIST] = { FEAR_IDLE, FEAR_IDLE, 
 static int shoot_cd;
 int st_fx_t = 0, st_muzzle = 0;
 static float st_fx_x, st_fx_z, st_muz_x, st_muz_z;
+static int reload_cd = 0, reload_w = 0;
+static int st_wall_t = 0; static float st_wall_x = 0, st_wall_z = 0;
+static int story_t = 0; static char story_head[32], story_line[64];
+static int last_sample_val = 0, story_fear_seen = 0, story_press_seen = 0;
+static int (*st_blocked)(float, float);
 
-typedef struct { const char *name; int dmg, rate, range, ammo_max; } WeaponDef;
+/* GTA table values (ds/presets/gta_tables.json) drive the guns: Colt45 pistol 25 dmg / 12 rounds,
+ * shotgun 100 dmg close / wide pellets, Uzi SMG 20 dmg / 25 rounds. Tuned for DS frame counts:
+ * 60 fps, 15 frames = 250 ms. dmg = damage per pellet, reload = frames, spread = degrees. */
+typedef struct { const char *name, *shortn; int dmg, rate, range, ammo_max, clip, reload, pellets, fullauto; float spread; } WeaponDef;
 static const WeaponDef WPN[N_WEAP] = {
-    { "PISTOL", 22, 16, 12, 120 },
-    { "SHOTGUN", 58, 34, 9, 40 },
-    { "SMG", 11, 5, 11, 180 },
+    { "PISTOL",  "PST",  25, 15, 26, 120, 12, 21, 1, 0,  0.0f },
+    { "SHOTGUN", "SHOT", 15, 30, 15,  40,  6, 45, 7, 0, 11.0f },
+    { "SMG",     "SMG",  11,  5, 24, 180, 25, 30, 1, 1,  2.5f },
 };
 static const char *const WSHORT[N_WEAP] = { "PST", "SHOT", "SMG" };
 static const char *const DIST_NAME[N_DIST] = { "SMOKEY CITY", "FRAYSER", "RALEIGH", "HYDE PARK" };
 static const float SAFE[N_DIST][2] = { { 0, 18 }, { 0, 6 }, { 0, 6 }, { 0, 4 } };
 
-/* enemies: [leader A, guard A, leader B, guard B] in each district. Struct offsets are read by the probe:
+/* enemies: [leader A, guard A, leader B, guard B] in each district. Struct offsets are read by the probe (stride 48):
  * 0 x, 4 z, 8 hx, 12 hz, 16 yaw, 20 walk, 24 speed, 28 hp, 32 maxhp, 36 cd, 40 dead_t, 44 alive, 45 leader. */
 typedef struct { float x, z, hx, hz, yaw, walk, speed; int hp, maxhp, cd, dead_t; u8 alive, leader; } Gang;
 Gang en[N_DIST][N_ENEMY];
+/* physics and the one-record rule live in side arrays so the probe's Gang stride stays 48 bytes */
+static float gang_vx[N_DIST][N_ENEMY], gang_vz[N_DIST][N_ENEMY];
+static u8 gang_recorded[N_DIST][N_ENEMY];
 u8 gang_state[N_DIST][N_ENEMY];    /* ST_GUARD..ST_COWER */
 u8 gang_die[N_DIST][N_ENEMY];      /* death sound id = the crew's master 0..7 (DSFX order) */
 u8 gang_wep[N_DIST][N_ENEMY];      /* crew weapon id, CW_* */
@@ -87,7 +109,17 @@ static int inited;
 static u32 srng = 0x901901u;
 static int srnd(int n) { srng = srng * 1664525u + 1013904223u; return (int)((srng >> 16) % (u32)n); }
 static int master_of(int d, int i) { return (i == 0) ? 2 * d : (i == 2) ? 2 * d + 1 : -1; }
-static int body_fresh(const Gang *g) { return !g->alive && g->dead_t < (econ_has(EC_GEAR_MIC) ? REC_FRESH_MIC : REC_FRESH); }
+static int body_fresh(int d, int i)
+{
+    const Gang *g = &en[d][i];
+    return !g->alive && !gang_recorded[d][i] && g->dead_t < (econ_has(EC_GEAR_MIC) ? REC_FRESH_MIC : REC_FRESH);
+}
+static void story_set(const char *head, const char *line, int t)
+{
+    snprintf(story_head, sizeof story_head, "%s", head);
+    snprintf(story_line, sizeof story_line, "%s", line);
+    story_t = t;
+}
 
 static void spawn_district(int d)
 {
@@ -103,6 +135,7 @@ static void spawn_district(int d)
         g->x = g->hx; g->z = g->hz; g->yaw = 180; g->walk = 0; g->speed = 0;
         g->maxhp = g->leader ? 110 : 55; g->hp = g->maxhp;
         g->cd = 30 + i * 17; g->dead_t = 0; g->alive = 1;
+        gang_vx[d][i] = gang_vz[d][i] = 0; gang_recorded[d][i] = 0;
         int cm = 2 * d + (i >= 2 ? 1 : 0);
         gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
         gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
@@ -129,7 +162,8 @@ static int st_s8(float v) { int q = (int)(v * 2.0f + (v < 0 ? -0.5f : 0.5f)); re
 /* ---- save block (44 bytes, see street.h and caw.c): 0-3 unused, 4-7 player spot s16 (quarter metres),
  * 8 HP, 9-11 ammo, 12 guns, 13 gun, 14 masters, 15 gear, 16-19 FEAR[0..3], 20 HEAT, 21 district,
  * 22 plain dubs, 23 cursed dubs, 24-31 two saved producers (hp|alive, dead_t/8, x, z s8),
- * 32 sample value, 33 sample kind, 40 = 2 (recipe block present), 41-43 car (world_car_save). */
+ * 2-3 pimping quest (2 bits trust per girl, jewel, suit, safe streak), 32 sample value, 33 sample kind,
+ * 40 = 2 (recipe block present), 41-43 car (world_car_save). */
 void street_save_state(u8 out[STREET_SAVE_BYTES])
 {
     memset(out, 0, STREET_SAVE_BYTES);
@@ -139,7 +173,12 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
     out[4] = (u8)xx; out[5] = (u8)((u16)xx >> 8); out[6] = (u8)zz; out[7] = (u8)((u16)zz >> 8);
     int hp = st_hp; if (hp < 1) hp = 1; else if (hp > 255) hp = 255;
     out[8] = (u8)hp;
-    out[9] = (u8)st_ammo[0]; out[10] = (u8)st_ammo[1]; out[11] = (u8)st_ammo[2];
+    for (int w = 0; w < N_WEAP; w++) {                      /* 9-11: total rounds (magazine + reserve) */
+        int n = st_ammo[w] + st_clip[w];
+        if (!(st_have_mask & (1 << w))) n = 0;
+        if (n < 0) n = 0; else if (n > 255) n = 255;
+        out[9 + w] = (u8)n;
+    }
     out[12] = (u8)st_have_mask; out[13] = (u8)st_weapon;
     out[14] = (u8)ec_masters; out[15] = (u8)ec_upgrades;
     for (int d = 0; d < N_DIST; d++) out[16 + d] = (u8)(ec_fear[d] < 0 ? 0 : ec_fear[d] > 255 ? 255 : ec_fear[d]);
@@ -158,6 +197,14 @@ void street_save_state(u8 out[STREET_SAVE_BYTES])
         }
     }
     out[0] = (u8)(ec_recorded & 255); out[1] = (u8)((ec_recorded >> 8) & 255);   /* recorded sound kinds (MS-28) */
+    {   /* pimping quest: 6 x 2 bits trust, jewel, suit, 2 bits safe streak */
+        u16 pb = 0;
+        for (int i = 0; i < PIMP_GIRLS; i++) pb |= (u16)(hooker_trust[i] & 3) << (i * 2);
+        if (pimp_jewel) pb |= 1u << 12;
+        if (pimp_suit) pb |= 1u << 13;
+        pb |= (u16)(pimp_safe & 3) << 14;
+        out[2] = (u8)(pb & 255); out[3] = (u8)(pb >> 8);
+    }
     out[32] = (u8)ec_sample_val; out[33] = (u8)ec_sample_kind;
     /* 34..39: the sample values of up to 12 cursed dubs, two per byte in nibbles (0 = the default 2) */
     {
@@ -183,19 +230,27 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
     s16 xx = (s16)((u16)in[4] | ((u16)in[5] << 8)), zz = (s16)((u16)in[6] | ((u16)in[7] << 8));
     st_have_mask = in[12] | 1;
     for (int w = 0; w < N_WEAP; w++) {
-        st_ammo[w] = in[9 + w];
-        if (st_ammo[w] > WPN[w].ammo_max) st_ammo[w] = WPN[w].ammo_max;
-        if (!(st_have_mask & (1 << w))) st_ammo[w] = 0;
+        int total = in[9 + w];
+        if (!(st_have_mask & (1 << w))) total = 0;
+        if (total > WPN[w].clip + WPN[w].ammo_max) total = WPN[w].clip + WPN[w].ammo_max;
+        st_clip[w] = total > WPN[w].clip ? WPN[w].clip : total;
+        st_ammo[w] = total - st_clip[w];
     }
     st_weapon = in[13]; if (st_weapon >= N_WEAP || !(st_have_mask & (1 << st_weapon))) st_weapon = 0;
     st_maxhp = 100; st_hp = in[8]; if (st_hp < 1) st_hp = 1; else if (st_hp > st_maxhp) st_hp = st_maxhp;
     st_district = in[21]; if (st_district >= N_DIST) st_district = 0;
     st_px = xx / 4.0f; st_pz = zz / 4.0f; st_pyaw = 180;
     st_rec_prog = 0; st_rec_on = 0; st_near_body = -1; st_near_buyer = -1; shoot_cd = 0;
+    reload_cd = 0; reload_w = 0; story_t = 0; st_wall_t = 0; story_fear_seen = 0; story_press_seen = 0;
     st_kills = 0; st_busted = 0; st_shots = 0; st_hits = 0;
     st_heat_cd = HEAT_IDLE;
     for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
     st_has_save = 1; ld_ok = 0; blood_n = 0;
+    {   /* pimping quest block */
+        u16 pb = (u16)(in[2] | (in[3] << 8));
+        for (int i = 0; i < PIMP_GIRLS; i++) { unsigned t = (pb >> (i * 2)) & 3; hooker_trust[i] = (u8)(t > 2 ? 2 : t); }
+        pimp_jewel = (pb >> 12) & 1; pimp_suit = (pb >> 13) & 1; pimp_safe = (pb >> 14) & 3;
+    }
     if (in[STREET_EXT_AT] == 2) {                    /* the recipe block: masters, gear, FEAR, stock, sample */
         econ_new_game();
         ec_masters = in[14]; ec_upgrades = in[15];
@@ -213,6 +268,7 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
         ec_sample_val = in[32]; ec_sample_kind = in[33];
         if (ec_sample_kind >= EC_SAMPLE_N) ec_sample_kind = EC_SAMPLE_NONE;
         if (ec_sample_val == 0) ec_sample_kind = EC_SAMPLE_NONE;
+        last_sample_val = ec_sample_val;
         ec_recorded = in[0] | ((int)in[1] << 8);
         if (ec_sample_kind > 0 && ec_sample_kind < EC_SAMPLE_N) ec_recorded |= 1 << ec_sample_kind;
         ld_dist = st_district;
@@ -232,12 +288,17 @@ void street_load_state(const u8 in[STREET_SAVE_BYTES])
 void street_new_game(void)
 {
     st_hp = 100; st_maxhp = 100; st_ammo[0] = 24; st_ammo[1] = st_ammo[2] = 0;
+    st_clip[0] = 12; st_clip[1] = st_clip[2] = 0;
     st_have_mask = 1; st_weapon = 0;
     st_kills = 0; st_shots = 0; st_hits = 0; st_busted = 0;
+    st_story_step = 0; st_story_master = -1;
     st_district = 0; st_px = 0; st_pz = 0; st_pyaw = 180;
     st_rec_prog = 0; st_rec_on = 0; st_near_body = -1; st_near_buyer = -1;
     st_has_save = 0; ld_ok = 0; shoot_cd = 0; blood_n = 0;
     st_gun_t = 0; st_crew_shots = 0; last_death_id = -1;
+    reload_cd = 0; reload_w = 0; story_t = 0; st_wall_t = 0; last_sample_val = 0; story_fear_seen = 0; story_press_seen = 0;
+    memset(hooker_trust, 0, sizeof hooker_trust); pimp_jewel = pimp_suit = pimp_safe = 0;
+    story_set("THE SIGIL RECIPE", "KILL. RECORD THE MURDER. PRESS. SELL. SUMMON THE DEVIL.", 240);
     st_heat_cd = HEAT_IDLE;
     for (int d = 0; d < N_DIST; d++) st_fear_cd[d] = FEAR_IDLE;
     econ_new_game();
@@ -363,6 +424,57 @@ int street_gunshot(float *x, float *z)
     return 1;
 }
 
+/* a bullet ray: any wall between the muzzle and the target stops the shot */
+static int shot_clear(float x0, float z0, float x1, float z1)
+{
+    if (!st_blocked) return 1;
+    float dx = x1 - x0, dz = z1 - z0;
+    int n = (int)(sqrtf(dx * dx + dz * dz) / 0.35f);
+    for (int i = 1; i < n; i++) {
+        float t = (float)i / (float)n;
+        if (t > 0.90f) break;
+        if (st_blocked(x0 + dx * t, z0 + dz * t)) return 0;
+    }
+    return 1;
+}
+
+static void start_reload(int w)
+{
+    if (w < 0 || w >= N_WEAP) return;
+    if (!(st_have_mask & (1 << w)) || reload_cd > 0) return;
+    if (st_clip[w] >= WPN[w].clip || st_ammo[w] <= 0) return;
+    reload_cd = WPN[w].reload; reload_w = w;
+    life_say("RELOADING. COVER YOURSELF.");
+    sfx(SFX_UI);
+}
+
+static void reload_tick(void)
+{
+    if (reload_cd <= 0) return;
+    reload_cd--;
+    if (reload_cd > 0) return;
+    int w = reload_w;
+    if (w < 0 || w >= N_WEAP) return;
+    int need = WPN[w].clip - st_clip[w];
+    if (need > st_ammo[w]) need = st_ammo[w];
+    if (need > 0) { st_clip[w] += need; st_ammo[w] -= need; sfx(SFX_TRICK); }
+}
+
+/* knocked-back velocity with wall sliding: the body slides, hits a wall, and stops */
+static void gang_slide(int d, int i)
+{
+    Gang *g = &en[d][i];
+    float vx = gang_vx[d][i], vz = gang_vz[d][i];
+    if (fabsf(vx) + fabsf(vz) < 0.003f) { gang_vx[d][i] = gang_vz[d][i] = 0; return; }
+    float nx = g->x + vx, nz = g->z + vz;
+    if (nx < -34.0f) nx = -34.0f; else if (nx > 34.0f) nx = 34.0f;
+    if (nz < -34.0f) nz = -34.0f; else if (nz > 34.0f) nz = 34.0f;
+    if (!st_blocked || !st_blocked(nx, g->z)) g->x = nx; else vx = -vx * 0.30f;
+    if (!st_blocked || !st_blocked(g->x, nz)) g->z = nz; else vz = -vz * 0.30f;
+    float damp = g->alive ? 0.82f : 0.87f;
+    gang_vx[d][i] = vx * damp; gang_vz[d][i] = vz * damp;
+}
+
 static void kill_enemy(Gang *g, int d)
 {
     g->alive = 0; g->dead_t = 0;
@@ -374,11 +486,12 @@ static void kill_enemy(Gang *g, int d)
     death_play(gang_die[d][(int)(g - &en[d][0])]);
     street_gun_event(g->x, g->z);
     sfx(g->leader ? SFX_HIT_HV : SFX_HIT);
-    if (g->leader && g->dead_t == 0) {
+    if (st_kills == 1) story_set("THE BLOOD", "HOLD R ON THE FRESH BODY. RECORD THE MURDER.", 150);
+    if (g->leader) {
         int m = master_of(d, (int)(g - &en[d][0]));
-        if (m >= 0 && !(ec_masters & (1 << m))) life_say("PRODUCER DOWN - HOLD R ON THE BODY");
-        else life_say("DOWN. HOLD R ON THE BODY TO RECORD.");
-    } else life_say("DOWN. HOLD R ON THE BODY TO RECORD.");
+        if (m >= 0 && !(ec_masters & (1 << m))) life_say("PRODUCER DOWN. HOLD R TO RECORD HIS VERSE.");
+        else life_say("BODY DOWN. HOLD R TO RECORD THE MURDER.");
+    } else life_say("BODY DOWN. HOLD R TO RECORD THE MURDER.");
     game_save();
 }
 
@@ -404,50 +517,66 @@ int street_car_fire(float px, float pz, float yaw)
 
 static void street_fire(float px, float pz, float pyaw, int d)
 {
+    if (reload_cd > 0) return;
     int w = st_weapon;
     if (w < 0 || w >= N_WEAP) w = st_weapon = 0;
-    int rate = WPN[w].rate; if (rate < 2) rate = 2;
+    if (!(st_have_mask & (1 << w))) w = st_weapon = 0;
+    const WeaponDef *wd = &WPN[w];
+    int rate = wd->rate; if (rate < 2) rate = 2;
     shoot_cd = rate;
-    if (st_ammo[w] <= 0) {
-        Gang *best = 0; float bd = 2.3f;
-        for (int i = 0; i < N_ENEMY; i++) {
-            Gang *g = &en[d][i]; if (!g->alive) continue;
-            float dx = g->x - px, dz = g->z - pz, dd = sqrtf(dx * dx + dz * dz);
-            if (dd < bd) { bd = dd; best = g; }
-        }
-        if (best) {
-            best->hp -= 8; st_hits++;
-            st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5; st_muzzle = 3;
-            st_muz_x = best->x; st_muz_z = best->z;
-            if (best->hp <= 0) kill_enemy(best, d);
-        } else life_say("CLICK. NO AMMO.");
+    if (st_clip[w] <= 0) {
+        if (st_ammo[w] > 0) { start_reload(w); return; }
+        life_say("CLICK. NO AMMO.");
         sfx(SFX_UI);
         return;
     }
+    st_clip[w]--;
     st_shots++;
-    float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f);
-    Gang *best = 0; float bd = 1e9f, bdist = 0;
-    float range = (float)WPN[w].range;
-    for (int i = 0; i < N_ENEMY; i++) {
-        Gang *g = &en[d][i]; if (!g->alive) continue;
-        float dx = g->x - px, dz = g->z - pz, d2 = dx * dx + dz * dz;
-        if (d2 > range * range) continue;
-        float dd = sqrtf(d2);
-        if (dd > 0.3f && (dx * fx + dz * fz) / dd < -0.15f) continue;   // behind the player
-        if (dd < bd) { bd = dd; best = g; bdist = dd; }
-    }
-    st_ammo[w]--;
     st_muzzle = 4;
+    float fx = sinf(pyaw / 57.3f), fz = cosf(pyaw / 57.3f);
     st_muz_x = px + fx * 0.55f; st_muz_z = pz + fz * 0.55f;
     street_gun_event(px, pz);
-    if (best) {
-        int dmg = WPN[w].dmg;
-        if (w == 1) dmg = bdist < 5.0f ? dmg : (bdist < 7.5f ? dmg * 3 / 4 : dmg / 2);
-        if (srnd(100) < 10) dmg *= 2;
-        best->hp -= dmg; st_hits++;
+    int hit_any = 0;
+    float range2 = (float)wd->range * (float)wd->range;
+    int np = wd->pellets; if (np < 1) np = 1;
+    for (int p = 0; p < np; p++) {
+        float ang = pyaw;
+        if (wd->spread > 0.0f && (np == 1 || p > 0))
+            ang += ((float)srnd(2001) - 1000.0f) / 1000.0f * wd->spread;
+        float sx = sinf(ang / 57.3f), sz = cosf(ang / 57.3f);
+        Gang *best = 0; float bd = 1e9f, bdist = 0;
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[d][i]; if (!g->alive) continue;
+            float dx = g->x - px, dz = g->z - pz, d2 = dx * dx + dz * dz;
+            if (d2 > range2) continue;
+            float dd = sqrtf(d2); if (dd < 0.05f) dd = 0.05f;
+            float cone = np > 1 ? 0.78f : 0.86f;
+            if ((dx * sx + dz * sz) / dd < cone) continue;
+            if (dd < bd && shot_clear(px, pz, g->x, g->z)) { bd = dd; best = g; bdist = dd; }
+        }
+        if (!best) {
+            if (st_blocked) {                         /* wall impact spark */
+                for (float t = 0.4f; t < (float)wd->range; t += 0.4f) {
+                    float wx = px + sx * t, wz = pz + sz * t;
+                    if (st_blocked(wx, wz)) { st_wall_x = wx; st_wall_z = wz; st_wall_t = 4; break; }
+                }
+            }
+            continue;
+        }
+        int dmg = wd->dmg;
+        if (w == 1) { if (bdist > 9.0f) dmg = dmg * 2 / 3; else if (bdist > 5.0f) dmg = dmg * 5 / 6; }
+        if (w == 0 && srnd(100) < 10) dmg *= 2;
+        best->hp -= dmg;
+        float kx = (best->x - px) / bdist, kz = (best->z - pz) / bdist;
+        float imp = w == 1 ? 0.030f : (w == 2 ? 0.012f : 0.020f);
+        if (best->hp <= 0) imp *= w == 1 ? 1.9f : 1.35f;   /* the killing round shoves the body; a recording stays in reach */
+        int gi = (int)(best - &en[d][0]);
+        gang_vx[d][gi] += kx * imp; gang_vz[d][gi] += kz * imp;
+        st_hits++; hit_any = 1;
         st_fx_x = best->x; st_fx_z = best->z; st_fx_t = 5;
         if (best->hp <= 0) kill_enemy(best, d);
     }
+    if (hit_any) st_fx_t = 5;
     sfx(w == 1 ? SFX_SLAM : SFX_GUN);
 }
 
@@ -462,7 +591,7 @@ static void finish_record(int d, int idx)
     for (int i = 0; i < N_ENEMY; i++) {
         if (i == idx) continue;
         Gang *o = &en[d][i];
-        if (!body_fresh(o)) continue;
+        if (!body_fresh(d, i)) continue;
         float dx = o->x - g->x, dz = o->z - g->z;
         if (dx * dx + dz * dz <= 100.0f) { val++; break; }     /* another shot still ringing */
     }
@@ -474,14 +603,41 @@ static void finish_record(int d, int idx)
     /* a producer's body gives his last verse (the master); a guard's body gives the death sound he made (MS-28) */
     int kind = (m >= 0) ? EC_SAMPLE_VERSE : EC_SAMPLE_GRUNT + (gang_die[d][idx] % EC_SAMPLE_NDEATH);
     econ_record(kind, val);
+    gang_recorded[d][idx] = 1;
+    /* the body also gives up rounds: the ritual never stalls empty-handed */
+    st_ammo[0] += 6; if (st_ammo[0] > WPN[0].ammo_max) st_ammo[0] = WPN[0].ammo_max;
+    if (st_have_mask & 2) { st_ammo[1] += 4; if (st_ammo[1] > WPN[1].ammo_max) st_ammo[1] = WPN[1].ammo_max; }
+    if (st_have_mask & 4) { st_ammo[2] += 10; if (st_ammo[2] > WPN[2].ammo_max) st_ammo[2] = WPN[2].ammo_max; }
     char b[64];
+    int gun = 0;
     if (m >= 0 && !(ec_masters & (1 << m))) {
         ec_masters |= 1 << m;
         int n = econ_masters_count();
-        if (ec_masters == 0xff) { snprintf(b, sizeof b, "ALL 8 MASTERS. LAST VERSE x%d.", val); sfx(SFX_CROWD); }
-        else { snprintf(b, sizeof b, "MASTER %d/8: %s", n, MASTERS[m].shortn); sfx(SFX_TAPE); }
-        if (ec_masters == 0xff) life_say("ALL 8 MASTERS. LAST VERSE x6.");
-    } else { snprintf(b, sizeof b, "SAMPLE: %s x%d", econ_sample_name(kind), val); sfx(SFX_TAPE); }
+        if (n == 1 && !(st_have_mask & 2)) {      /* first producer: his shotgun */
+            st_have_mask |= 2; st_clip[1] = WPN[1].clip; st_ammo[1] = 18; st_weapon = 1; gun = 1;
+        }
+        if (n == 4 && !(st_have_mask & 4)) {      /* fourth producer: his SMG */
+            st_have_mask |= 4; st_clip[2] = WPN[2].clip; st_ammo[2] = 75; st_weapon = 2; gun = 4;
+        }
+        reload_cd = 0;
+        if (ec_masters == 0xff) {
+            story_set("ALL EIGHT TAPES", "THE DEVIL ANSWERS. MEMPHIS IS YOURS.", 280);
+            sfx(SFX_CROWD);
+        } else {
+            char hb[24], lb[64];
+            snprintf(hb, sizeof hb, "TAPE %d OF 8", n);
+            snprintf(lb, sizeof lb, "%s - %s", MASTERS[m].shortn, MASTERS[m].tape);
+            story_set(hb, lb, 130);
+            sfx(SFX_TAPE);
+        }
+        if (gun == 1) snprintf(b, sizeof b, "MASTER 1/8. SHOTGUN TAKEN. L TO SWITCH.");
+        else if (gun == 4) snprintf(b, sizeof b, "MASTER 4/8. SMG TAKEN. L TO SWITCH.");
+        else if (ec_masters == 0xff) snprintf(b, sizeof b, "ALL 8 MASTERS. THE DEVIL IS LISTENING.");
+        else snprintf(b, sizeof b, "MASTER %d/8: %s", n, MASTERS[m].shortn);
+    } else {
+        snprintf(b, sizeof b, "SAMPLE: %s x%d", econ_sample_name(kind), val);
+        sfx(SFX_TAPE);
+    }
     life_say(b);
     st_rec_on = 0; st_rec_prog = 0;
     game_save();
@@ -495,6 +651,10 @@ static void sell_here(int d)
     money += cash;
     st_fear_cd[d] = FEAR_IDLE;
     if (was) {
+        if (!story_fear_seen) {
+            story_fear_seen = 1;
+            story_set("THE FEAR", "THE BLOCK HEARS IT. FEAR FEEDS THE SIGIL.", 130);
+        }
         char b[64]; snprintf(b, sizeof b, "CURSED DUB SOLD $%d. FEAR %d.", cash, ec_fear[d]);
         life_say(b);
     } else {
@@ -508,7 +668,7 @@ static void cycle_weapon(void)
 {
     for (int k = 1; k <= N_WEAP; k++) {
         int w = (st_weapon + k) % N_WEAP;
-        if (st_have_mask & (1 << w)) { st_weapon = w; sfx(SFX_UI); return; }
+        if (st_have_mask & (1 << w)) { st_weapon = w; reload_cd = 0; sfx(SFX_UI); return; }
     }
 }
 
@@ -545,6 +705,38 @@ int street_gang_target(float px, float pz, float *x, float *z)
     }
     return 0;
 }
+/* the nearest unrecorded fresh body whose master is still uncaptured: the ritual's next recording */
+int street_fresh_body(float px, float pz, float *x, float *z)
+{
+    int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
+    float bd = 1e9f; int bi = -1;
+    for (int i = 0; i < N_ENEMY; i++) {
+        Gang *g = &en[d][i]; if (!body_fresh(d, i)) continue;
+        int m = master_of(d, i); if (m < 0) m = 2 * d + (i >= 2 ? 1 : 0);
+        if (ec_masters & (1 << m)) continue;
+        float dx = g->x - px, dz = g->z - pz, q = dx * dx + dz * dz;
+        if (q < bd) { bd = q; bi = i; }
+    }
+    if (bi < 0) return 0;
+    if (x) *x = en[d][bi].x;
+    if (z) *z = en[d][bi].z;
+    return 1;
+}
+int street_story_step(void) { return st_story_step; }
+int street_story_master(void) { return st_story_master; }
+static void story_progress(int d)
+{
+    st_story_step = 0; st_story_master = -1;
+    if (ec_masters == 0xff) { st_story_step = 4; return; }
+    int m = -1;
+    for (int i = 0; i < 8; i++) if (MASTERS[i].dist == d && !(ec_masters & (1 << i))) { m = i; break; }
+    if (m < 0) for (int i = 0; i < 8; i++) if (!(ec_masters & (1 << i))) { m = i; break; }
+    st_story_master = m;
+    if (ec_sample_val > 0) { st_story_step = 2; return; }
+    if (ec_plain + ec_cursed > 0) { st_story_step = 3; return; }
+    if (street_fresh_body(st_px, st_pz, 0, 0)) { st_story_step = 1; return; }
+    st_story_step = 0;
+}
 /* GTA: a moving car hurts the crew too. Returns how many were hit; a kill goes through kill_enemy
  * (body stays fresh for the recorder, +1 HEAT, reward). A slow tap hurts; 0.42 m/frame kills a guard and
  * hurts a leader; top speed with the CAR gear (0.56) kills a leader on the first hit. */
@@ -557,6 +749,8 @@ int street_car_hit(float x, float z, float speed)
         Gang *g = &en[d][i]; if (!g->alive) continue;
         float dx = g->x - x, dz = g->z - z;
         if (dx * dx + dz * dz > 5.0f) continue;      /* the bonnet and wings of the car */
+        float dd = sqrtf(dx * dx + dz * dz);
+        if (dd > 0.05f) { int gi = (int)(g - &en[d][0]); gang_vx[d][gi] += dx / dd * (0.10f + sp * 0.5f); gang_vz[d][gi] += dz / dd * (0.10f + sp * 0.5f); }
         g->hp -= (int)(sp * 150.0f) + 30;
         if (g->hp <= 0) kill_enemy(g, d);
         else life_say("YOU RAN A CREW MEMBER DOWN. HE IS HURT.");
@@ -570,9 +764,13 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
 {
     if (d < 0 || d >= N_DIST) d = 0;
     st_district = d; st_px = *px; st_pz = *pz; st_pyaw = *pyaw;
+    st_blocked = blocked;
+    reload_tick();
     if (card_t > 0) card_t--;
+    if (story_t > 0) { if (kd & (KEY_START | KEY_B | KEY_A)) story_t = 0; else story_t--; }
     if (shoot_cd > 0) shoot_cd--;
     if (st_fx_t > 0) st_fx_t--;
+    if (st_wall_t > 0) st_wall_t--;
     if (st_muzzle > 0) st_muzzle--;
     if (st_gun_t > 0) st_gun_t--;
     if (--st_heat_cd <= 0) { st_heat_cd = HEAT_IDLE; econ_heat_decay(); }
@@ -586,7 +784,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
         float bd = 1.6f * 1.6f;
         for (int i = 0; i < N_ENEMY; i++) {
             Gang *g = &en[d][i];
-            if (!body_fresh(g)) continue;
+            if (!body_fresh(d, i)) continue;
             float dx = g->x - *px, dz = g->z - *pz, q = dx * dx + dz * dz;
             if (q < bd) { bd = q; st_near_body = i; }
         }
@@ -596,16 +794,32 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
             if (dx * dx + dz * dz < 4.0f) st_near_buyer = k;
         }
         if (st_near_body >= 0) {
-            for (int i = 0; i < N_ENEMY; i++) { Gang *g = &en[d][i]; if (body_fresh(g)) st_fear_cd[d] = FEAR_IDLE; }
+            for (int i = 0; i < N_ENEMY; i++) { if (body_fresh(d, i)) st_fear_cd[d] = FEAR_IDLE; }
         }
+        /* body collision: living crew cannot stand inside the player */
+        for (int i = 0; i < N_ENEMY; i++) {
+            Gang *g = &en[d][i]; if (!g->alive) continue;
+            float dx = *px - g->x, dz = *pz - g->z, q = dx * dx + dz * dz;
+            if (q >= 0.36f * 0.36f) continue;
+            float dd = sqrtf(q);
+            if (dd < 0.001f) { dx = 1; dz = 0; } else { dx /= dd; dz /= dd; }
+            float nx = *px + dx * 0.07f, nz = *pz + dz * 0.07f;
+            if (!blocked || !blocked(nx, *pz)) *px = nx;
+            if (!blocked || !blocked(*px, nz)) *pz = nz;
+        }
+        st_px = *px; st_pz = *pz;
         if (kd & KEY_L) cycle_weapon();
+        if (kd & KEY_X) start_reload(st_weapon);
         int r_held = (kh & KEY_R) != 0 || (kd & KEY_Y) != 0;
+        int r_down = (kd & KEY_R) != 0 || (kd & KEY_Y) != 0;
         if (st_near_body >= 0 && (kh & KEY_R)) {           /* HOLD R: RECORD */
             st_rec_on = 1; st_rec_prog++;
             if (st_rec_prog >= REC_FRAMES) finish_record(d, st_near_body);
         } else {
             st_rec_on = 0; st_rec_prog = 0;
-            if (r_held && shoot_cd <= 0) street_fire(*px, *pz, *pyaw, d);
+            int wa = st_weapon; if (wa < 0 || wa >= N_WEAP) wa = 0;
+            int want = WPN[wa].fullauto ? r_held : r_down;   /* pistol/shotgun are semi-auto, SMG is full-auto */
+            if (want && shoot_cd <= 0 && reload_cd <= 0) street_fire(*px, *pz, *pyaw, d);
         }
         if (st_near_buyer >= 0 && (kd & KEY_A)) sell_here(d);
     } else { st_rec_on = 0; st_rec_prog = 0; }
@@ -615,12 +829,14 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
     for (int i = 0; i < N_ENEMY; i++) {
         Gang *g = &en[d][i];
         if (!g->alive) {
+            gang_slide(d, i);                           /* the body slides on the asphalt and stops at a wall */
             g->dead_t++;
             if (g->dead_t > 1200) {
                 float hx = g->hx - *px, hz = g->hz - *pz;
                 if (hx * hx + hz * hz > 64.0f) {
                     int cm = 2 * d + (i >= 2 ? 1 : 0);
                     g->x = g->hx; g->z = g->hz; g->hp = g->maxhp; g->alive = 1; g->dead_t = 0; g->cd = 60;
+                    gang_vx[d][i] = gang_vz[d][i] = 0; gang_recorded[d][i] = 0;
                     gang_state[d][i] = ST_GUARD; gang_alert[d][i] = 0; gang_shot[d][i] = 0;
                     gang_die[d][i] = (u8)cm; gang_wep[d][i] = MWEP[cm];
                 }
@@ -629,6 +845,7 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
         }
         if (gang_shot[d][i] > 0) gang_shot[d][i]--;
         if (gang_alert[d][i] > 0) gang_alert[d][i]--;
+        gang_slide(d, i);                               /* knockback moves a living crew member too */
         float dx = *px - g->x, dz = *pz - g->z;
         float dist = sqrtf(dx * dx + dz * dz);
         if (!can_act || in_car) { g->speed = 0; continue; }
@@ -656,7 +873,10 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
             g->speed = 0;
         } else if (st == ST_GUARD) {
             float hx = g->hx - g->x, hz = g->hz - g->z, hd = sqrtf(hx * hx + hz * hz);
-            if (hd > 0.6f) { g->x += hx / hd * 0.022f; g->z += hz / hd * 0.022f; g->walk += 0.18f; g->speed = 0.022f; }
+            if (hd > 0.6f) {
+                float nx = g->x + hx / hd * 0.022f, nz = g->z + hz / hd * 0.022f;
+                if (!blocked || !blocked(nx, nz)) { g->x = nx; g->z = nz; g->walk += 0.18f; g->speed = 0.022f; }
+            }
         } else {   /* CHASE or ATTACK: close in, hold 2.4-4.6 m, shoot from the gun's range */
             float nx = g->x, nz = g->z;
             if (dist > 4.6f) {
@@ -690,9 +910,17 @@ void street_update(u32 kd, u32 kh, float *px, float *pz, float *pyaw, int d, int
             }
         }
     }
+
+    /* the studio press returns to the street with a new dub: show the ritual's third stage once */
+    if (last_sample_val > 0 && ec_sample_val == 0 && ec_plain + ec_cursed > 0 && !story_press_seen) {
+        story_press_seen = 1;
+        story_set("THE PRESSING", "A CURSED DUB IS BORN. SELL IT ON THE CORNER.", 140);
+    }
+    last_sample_val = ec_sample_val;
+    story_progress(d);
 }
 
-int street_overlay(void) { return card_t > 0; }
+int street_overlay(void) { return card_t > 0 || story_t > 0; }
 int street_spot_pos(int d, float *x, float *z)
 {
     if (d < 0 || d >= N_DIST) return 0;
@@ -702,7 +930,24 @@ int street_spot_pos(int d, float *x, float *z)
 
 void street_overlay_draw(u16 *fb)
 {
-    if (card_t <= 0) return;
+    if (card_t <= 0) {
+        if (story_t <= 0) return;
+        /* the ritual card: the lore is real, and each stage names the next act */
+        for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, RGB15(7 + y / 48, 1, 4 + y / 40));
+        for (int i = 0; i < 7; i++) { int y = (int)((frame * 29 + i * 53) % 176) + 6; fill_rect(fb, 0, y, 256, y + 1, RGB15(10, 4, 8)); }
+        fill_rect(fb, 0, 26, 256, 28, RGB15(29, 23, 7));
+        fill_rect(fb, 0, 132, 256, 134, RGB15(29, 23, 7));
+        draw_text(fb, font_ui_bin, 8, 8, "PLAY >", RGB15(31, 10, 12));
+        draw_text(fb, font_ui_bin, 182, 8, "SIGIL RITUAL", RGB15(20, 21, 27));
+        draw_text_c(fb, font_ui_bin, 128, 42, "THE LORE IS REAL", RGB15(31, 12, 18));
+        draw_text_fit(fb, font_big_bin, 128, 64, story_head, RGB15(31, 26, 8), 236);
+        draw_text_fit(fb, font_ui_bin, 128, 98, story_line, RGB15(31, 31, 31), 236);
+        draw_text_c(fb, font_ui_bin, 128, 118, "SUMMON THE DEVIL. BECOME THE KING.", RGB15(22, 23, 28));
+        fill_rect(fb, 0, 168, 256, 192, RGB15(2, 2, 5));
+        fill_rect(fb, 0, 168, 256, 170, RGB15(29, 23, 7));
+        draw_text_c(fb, font_ui_bin, 128, 176, "B: SKIP", RGB15(20, 21, 27));
+        return;
+    }
     if (card_t > 43) { fill_rect(fb, 0, 0, 256, 192, RGB15(31, 31, 31)); return; }
     int wz = card_kind == 1;
     for (int y = 0; y < 192; y++) fill_rect(fb, 0, y, 256, y + 1, wz ? RGB15(8 + y / 64, 2, 3 + y / 96) : RGB15(2, 3 + y / 80, 8 + y / 40));
@@ -734,13 +979,53 @@ int street_cop_stop(void)
 }
 
 /* ---- 3D: blood, bodies, crews, corner buyers and their boomboxes -------------------------------- */
-static void enemy_pose(Pose *p, float walk, float speed, int mode)
+static int cw_to_wpn(int cw) { return cw == CW_PISTOL ? 0 : cw == CW_SHOTGUN ? 1 : cw == CW_SMG ? 2 : -1; }
+/* a visible gun in a hand, built from the same metred boxes as the street: local +z is forward */
+static void gun_model(float x, float z, float yaw, int w, int muzzle)
+{
+    if (w < 0 || w >= N_WEAP) return;
+    glPushMatrix();
+    glTranslatef(x * SC, 1.42f * SC, z * SC);
+    glRotateY(yaw);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(29));
+    if (w == 1) {
+        box(-0.045f, -0.035f, -0.20f, 0.045f, 0.055f, 0.16f, 96, 58, 28);     /* wood stock */
+        box(-0.035f, 0.01f, 0.16f, 0.035f, 0.060f, 0.90f, 44, 46, 54);         /* long barrel */
+        box(-0.038f, -0.025f, 0.30f, 0.038f, 0.012f, 0.62f, 70, 48, 26);       /* pump */
+        if (muzzle) box(-0.10f, -0.06f, 0.92f, 0.10f, 0.12f, 1.02f, 255, 224, 120);
+    } else if (w == 2) {
+        box(-0.05f, -0.03f, 0.02f, 0.05f, 0.075f, 0.46f, 42, 44, 52);          /* SMG body */
+        box(-0.028f, -0.005f, 0.46f, 0.028f, 0.045f, 0.66f, 30, 32, 38);       /* barrel */
+        box(-0.028f, -0.16f, 0.20f, 0.028f, -0.03f, 0.34f, 34, 36, 42);        /* magazine */
+        if (muzzle) box(-0.085f, -0.04f, 0.68f, 0.085f, 0.10f, 0.78f, 255, 214, 110);
+    } else {
+        box(-0.038f, 0.025f, 0.06f, 0.038f, 0.105f, 0.56f, 152, 158, 176);     /* bright steel slide */
+        box(-0.042f, -0.035f, 0.04f, 0.042f, 0.055f, 0.31f, 88, 92, 108);      /* frame */
+        box(-0.038f, -0.20f, -0.05f, 0.038f, 0.02f, 0.10f, 82, 56, 36);        /* wood grip */
+        if (muzzle) box(-0.12f, -0.08f, 0.58f, 0.12f, 0.17f, 0.74f, 255, 242, 174);
+    }
+    glPopMatrix(1);
+    glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+}
+void street_player_gun_draw(float px, float pz, float pyaw)
+{
+    int w = st_weapon; if (w < 0 || w >= N_WEAP || !(st_have_mask & (1 << w))) w = 0;
+    float s = sinf(pyaw / 57.3f), c = cosf(pyaw / 57.3f);
+    gun_model(px + s * 0.42f - c * 0.22f, pz + c * 0.42f + s * 0.22f, pyaw, w, st_muzzle > 0 && reload_cd <= 0);
+}
+
+static void enemy_pose(Pose *p, float walk, float speed, int mode, int dead_t)
 {
     memset(p, 0, sizeof *p);
-    if (mode == 1) {                 /* dead: flat on the ground */
-        p->py = -MAT_Y - 0.72f;
-        p->sh[0] = p->sh[1] = 150; p->roll[0] = p->roll[1] = 20; p->el[0] = p->el[1] = 8;
-        p->kn[0] = p->kn[1] = 4; p->head = 12;
+    if (mode == 1) {                 /* dead: hold the standing pose, then fall flat over 16 frames */
+        Pose lying; memset(&lying, 0, sizeof lying);
+        lying.py = -MAT_Y - 0.72f;
+        lying.sh[0] = lying.sh[1] = 150; lying.roll[0] = lying.roll[1] = 20; lying.el[0] = lying.el[1] = 8;
+        lying.kn[0] = lying.kn[1] = 4; lying.head = 12;
+        if (dead_t < 16) {
+            Pose stand; enemy_pose(&stand, 0, 0, 0, 0);
+            pose_lerp(p, &stand, &lying, (float)dead_t / 16.0f);
+        } else *p = lying;
         return;
     }
     if (mode == 2) {                 /* cower: crouched, arms up over the head */
@@ -830,21 +1115,18 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
         float ddx = g->x - px, ddz = g->z - pz, dd2 = ddx * ddx + ddz * ddz;
         if (dd2 < 0.04f) continue;
         Pose gp;
-        if (down) enemy_pose(&gp, 0, 0, 1);
-        else if (cower) enemy_pose(&gp, g->walk, g->speed, 2);
-        else enemy_pose(&gp, g->walk, g->speed, 0);
+        if (down) enemy_pose(&gp, 0, 0, 1, g->dead_t);
+        else if (cower) enemy_pose(&gp, g->walk, g->speed, 2, 0);
+        else enemy_pose(&gp, g->walk, g->speed, 0, 0);
         wr_lod = dd2 > 64.0f ? 2 : 1;
         draw_wrestler(&glook[d], g->x, g->z, g->yaw, &gp, 18 + (i & 7));
         wr_lod = 0;
-        if (gang_shot[d][i] > 0) {    /* muzzle flash at the gun */
-            float mx = g->x + sinf(g->yaw / 57.3f) * 0.55f, mz = g->z + cosf(g->yaw / 57.3f) * 0.55f;
-            glPushMatrix();
-            glTranslatef(mx * SC, 0, mz * SC);
-            glTranslatef(0, 1.2f, 0);
-            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(30));
-            box(-0.09f, -0.09f, -0.09f, 0.09f, 0.09f, 0.09f, 254, 220, 120);
-            glPopMatrix(1);
-            glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
+        if (!down) {                  /* every living crew member carries his gun in his hand */
+            int gw = cw_to_wpn(gang_wep[d][i]);
+            if (gw >= 0) {
+                float sy = sinf(g->yaw / 57.3f), cy = cosf(g->yaw / 57.3f);
+                gun_model(g->x + sy * 0.28f + cy * 0.20f, g->z + cy * 0.28f - sy * 0.20f, g->yaw, gw, gang_shot[d][i] > 0);
+            }
         }
     }
 
@@ -860,18 +1142,17 @@ void street_draw_world(float px, float pz, float camx, float camz, float scy, fl
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     }
 
-    if (st_muzzle > 0) {
+    if (st_wall_t > 0) {                 /* a round hit a wall: pale spark where it stopped */
         glPushMatrix();
-        glTranslatef(st_muz_x * SC, 0, st_muz_z * SC);
-        glTranslatef(0, 1.2f, 0);
+        glTranslatef(st_wall_x * SC, 1.30f * SC, st_wall_z * SC);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(30));
-        box(-0.07f, -0.07f, -0.07f, 0.07f, 0.07f, 0.07f, 254, 232, 140);
+        box(-0.06f, -0.06f, -0.06f, 0.06f, 0.06f, 0.06f, 230, 210, 160);
         glPopMatrix(1);
+        glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(26));
     }
     if (st_fx_t > 0) {
         glPushMatrix();
-        glTranslatef(st_fx_x * SC, 0, st_fx_z * SC);
-        glTranslatef(0, 1.15f * SC * 4.0f, 0);
+        glTranslatef(st_fx_x * SC, 1.30f * SC, st_fx_z * SC);
         glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(31));
         box(-0.10f, -0.10f, -0.10f, 0.10f, 0.10f, 0.10f, 250, 36, 34);
         glPopMatrix(1);
@@ -918,11 +1199,12 @@ void street_hud_draw(u16 *fb, int d)
     fill_rect(fb, 42, 12, 94, 17, RGB15(10, 10, 14));
     int w = st_maxhp > 0 ? st_hp * 48 / st_maxhp : 0; if (w < 0) w = 0; if (w > 48) w = 48;
     if (w) fill_rect(fb, 42, 12, 42 + w, 17, st_hp < 35 ? RGB15(30, 8, 8) : (st_hp < 65 ? RGB15(30, 22, 6) : RGB15(10, 28, 14)));
-    int wa = st_weapon; if (wa < 0 || wa >= N_WEAP) wa = 0;
-    snprintf(b, sizeof b, "%s %d", WSHORT[wa], st_ammo[wa]);
-    draw_text(fb, font_ui_bin, 100, 11, b, st_ammo[wa] > 0 ? RGB15(31, 26, 8) : RGB15(31, 8, 8));
+    int wa = st_weapon; if (wa < 0 || wa >= N_WEAP || !(st_have_mask & (1 << wa))) wa = 0;
+    if (reload_cd > 0 && reload_w == wa) snprintf(b, sizeof b, "RELOAD");
+    else snprintf(b, sizeof b, "%s %d/%d", WSHORT[wa], st_clip[wa], st_ammo[wa]);
+    draw_text(fb, font_ui_bin, 96, 11, b, (st_clip[wa] > 0 || reload_cd > 0) ? RGB15(31, 26, 8) : RGB15(31, 8, 8));
     snprintf(b, sizeof b, "M%d/8", econ_masters_count());
-    draw_text(fb, font_ui_bin, 148, 11, b, RGB15(24, 25, 31));
+    draw_text(fb, font_ui_bin, 160, 11, b, RGB15(24, 25, 31));
     for (int i = 0; i < 5; i++) wanted_star(fb, 198 + i * 10, 11, i < ec_heat);
     /* FEAR row under the header: five bars for the district you are in */
     draw_text(fb, font_ui_bin, 6, 22, "FEAR", RGB15(31, 14, 20));
@@ -939,6 +1221,27 @@ void street_objective_draw(u16 *fb)
 {
     int d = st_district; if (d < 0 || d >= N_DIST) d = 0;
     char b[80];
+    /* the eight-tape ritual: name the target and the act that comes next */
+    {
+        int n = econ_masters_count();
+        fill_rect(fb, 4, 156, 252, 168, RGB15(3, 1, 5));
+        fill_rect(fb, 4, 156, 252, 157, RGB15(29, 23, 7));
+        if (st_story_step == 4) {
+            draw_text_fit(fb, font_ui_bin, 128, 159, "ALL 8 TAPES. THE DEVIL IS LISTENING.", RGB15(31, 12, 18), 242);
+        } else if (st_story_step == 1) {
+            draw_text_fit(fb, font_ui_bin, 128, 159, "RECORD THE MURDER. HOLD R ON THE BODY.", RGB15(31, 20, 20), 242);
+        } else if (st_story_step == 2) {
+            draw_text_fit(fb, font_ui_bin, 128, 159, "PRESS THE MURDER AUDIO AT THE TAPE LAB.", RGB15(31, 26, 8), 242);
+        } else if (st_story_step == 3) {
+            draw_text_fit(fb, font_ui_bin, 128, 159, "SELL THE CURSED DUB. FEED THE FEAR.", RGB15(10, 28, 14), 242);
+        } else {
+            int m = st_story_master;
+            if (m >= 0 && MASTERS[m].dist == d) snprintf(b, sizeof b, "TAPE %d/8  KILL %s", n + 1, MASTERS[m].shortn);
+            else if (m >= 0) snprintf(b, sizeof b, "TAPE %d/8  GO TO %s", n + 1, DIST_NAME[MASTERS[m].dist]);
+            else snprintf(b, sizeof b, "TAPE %d/8  HUNT THE PRODUCERS", n + 1);
+            draw_text_fit(fb, font_ui_bin, 128, 159, b, RGB15(31, 26, 8), 242);
+        }
+    }
     if (st_rec_on) {
         int w = st_rec_prog * 130 / REC_FRAMES; if (w > 130) w = 130;
         fill_rect(fb, 4, 168, 252, 185, RGB15(2, 2, 5));
@@ -964,7 +1267,7 @@ void street_objective_draw(u16 *fb)
         return;
     }
     if (ec_sample_val > 0)
-        snprintf(b, sizeof b, "SAMPLE: %s x%d  -  PRESS IT AT THE TAPE LAB", econ_sample_name(ec_sample_kind), ec_sample_val);
+        snprintf(b, sizeof b, "SAMPLE x%d ON DECK  -  PRESS AT THE TAPE LAB", ec_sample_val);
     else
         snprintf(b, sizeof b, "MASTERS %d/8   FEAR %d   DUB %d", econ_masters_count(), ec_fear[d], ec_plain + ec_cursed);
     draw_text_fit(fb, font_ui_bin, 128, 171, b, RGB15(24, 25, 31), 246);

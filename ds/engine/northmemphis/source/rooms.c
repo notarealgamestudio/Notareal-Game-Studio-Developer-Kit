@@ -1,10 +1,16 @@
 // Building interiors: one data-driven room engine for every shop, office, barn and house in the world.
 // Layouts echo the earlier games (the Quick Mart, the Goodwill floor and back room, Shawn's, the farm).
 #include "icw.h"
+#include "econ.h"
+#include "dances.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #pragma GCC optimize("Os")   // the rooms hold the club, the flat and the shop lists; size keeps the ROM inside EWRAM
+
+int room_open_id = -1;   /* probe hook: interior id open right now, -1 on the street */
+/* The belt gallery is ICW legacy kept in the room engine; these are the three belt names it shows. */
+const char *const BELT_NAME[BELT_COUNT] = { "ICW WORLD TITLE", "ICW WOMEN'S TITLE", "ICW EXTREME TITLE" };
 
 #include "font_ui_bin.h"
 #include "font_big_bin.h"
@@ -45,7 +51,7 @@ int shifts_done;                                    // shifts worked; half of th
 
 typedef struct { float x0, z0, x1, z1, y0, y1; u8 r, g, b; } Prop;
 enum { U_LOOK, U_ARCADE, U_BUY, U_JOB, U_SHIFT, U_SHOP, U_BED, U_BELT, U_GIFT, U_DRINK,
-       U_MEAL, U_TIP, U_LAP, U_CALL, U_TRAIN, U_SNACK, U_HOMELAP };      // a table with a cutscene; the three club actions; the weights; Viper's kitchen; the partner's private dance
+       U_MEAL, U_TIP, U_LAP, U_CALL, U_TRAIN, U_SNACK, U_HOMELAP, U_SELL_CROWD };      // a table with a cutscene; the three club actions; the weights; Viper's kitchen; the partner's private dance; selling dubs to a live crowd
 enum { B_SLUSHIE, B_HANDHELD, B_PLATE, B_SLICE, B_TOY, B_HOTDOG };
 typedef struct { float x, z; u8 type, arg; const char *label, *msg; } Use;
 typedef struct { u8 cast; float x, z; const char *name; const char *lines[3]; } RNpc;      // cast >= 100: generic townsperson
@@ -267,10 +273,43 @@ static const Use U_PAL[] = { { -3.3f, 4.0f, U_TIP, 0, "THE STAGE", "Ronda and Ma
     { 4.6f, -2.0f, U_LOOK, 0, "THE JUKEBOX", "Every song on it is about trucks or heartbreak. Two of them are about both." },
     { 0, -3.6f, U_DRINK, 0, "THE BAR", "Bottles in a row, and a framed photo of Mariah in her ring gear with the ICW belt. A beer is $4." },
     { 2.4f, 4.2f, U_LAP, 0, "THE PRIVATE ROOM", "A red velvet curtain right of the door. Choose RONDA or MARIAH. A lap dance is $40." },
+    { -0.4f, -1.6f, U_SELL_CROWD, 0, "THE CROWD", "Sell your dubs to the bar crowd. A live room pays a bonus and the FEAR climbs." },
     { -4.6f, 3.4f, U_CALL, 0, "THE PAYPHONE", "A phone on the wall. The numbers you have collected are written above it." } };
 static const RNpc N_PAL[] = { { 101, 0.6f, -3.0f, "BARTENDER", { "Stage door's past the stage. Mariah's out front between numbers.", "No, the pole doesn't come with a cover charge. The cover charge comes with the pole.", "The belt behind me is a copy. The real one's at the arena." } },
-    { C_SLOT12, -2.4f, 1.6f, "RONDA", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "The private room is the red curtain right of the door. Pick me or Mariah there.", "Forty dollars a song. Tip the stage first and a girl remembers your name." } },
-    { 107, -1.0f, 2.2f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Want a dance from me? Pick MARIAH at the red curtain right of the door. $40 a song." } } };
+    { C_SLOT12, -2.95f, 2.35f, "RONDA", { "You came to watch, or you came to tip? There is a difference, and I remember it.", "The private room is the red curtain right of the door. Pick me or Mariah there.", "Forty dollars a song. Tip the stage first and a girl remembers your name." } },
+    { 107, -2.05f, 2.65f, "MARIAH", { "Saturday night is my number. The rest of the week I am just the girl with the pole.", "The bar keeps a photo of me in my ring gear. I won that belt for one night.", "Want a dance from me? Pick MARIAH at the red curtain right of the door. $40 a song." } },
+    { 126, 1.6f, -1.4f, "PATRON", { "The stage is the only church open on a Saturday night.", "I tipped Ronda. She remembered my name. That is worth forty dollars.", "Every song on the jukebox sounds better after the third beer." } },
+    { 127, -4.8f, 0.4f, "TONYA", { "I come for the music and stay for the drama.", "Watch the stage when the bass drops. Ronda owns that pole.", "If you see a man in a suit, he is not a regular. Count your money." } },
+    { 128, -0.6f, -2.8f, "DEE", { "I only dance when the bassline drops. Watch the floor.", "Mariah's number is the one the crowd waits for.", "Buy a dub from the right people and the whole room moves." } } };
+
+// ---- CRYSTAL PALACE: the North Memphis night club. Live show every night: jook, Miami bounce and
+// reggaeton on the floor, a bar in the corner, and a crowd that buys tapes when the room is hot.
+static const Prop P_CLUB[] = {
+    /* stage deck with neon panels and speakers, north wall */
+    { -5.8f, -5.4f, 1.6f, -3.6f, 0, 0.65f, 70, 24, 60 }, { -5.6f, -5.36f, 1.4f, -3.64f, 0.65f, 0.70f, 160, 40, 120 },
+    { -5.6f, -5.48f, -1.8f, -5.34f, 0.70f, 2.7f, 30, 12, 42 }, { -1.5f, -5.48f, 1.3f, -5.34f, 0.70f, 2.7f, 30, 12, 42 },
+    { -5.4f, -5.32f, -2.0f, -5.28f, 1.9f, 2.3f, 240, 60, 170 }, { -1.3f, -5.32f, 1.1f, -5.28f, 1.9f, 2.3f, 60, 190, 230 },
+    { -5.7f, -3.3f, -4.8f, -2.4f, 0, 1.5f, 18, 16, 22 }, { 0.4f, -3.3f, 1.3f, -2.4f, 0, 1.5f, 18, 16, 22 },
+    /* bar and back shelf, east wall */
+    { 3.6f, -4.8f, 6.4f, -1.6f, 0, 1.1f, 54, 26, 36 }, { 3.55f, -4.85f, 6.45f, -1.55f, 1.1f, 1.18f, 220, 190, 120 },
+    { 3.8f, -4.6f, 6.2f, -4.3f, 1.18f, 1.9f, 60, 40, 50 }, { 4.0f, -4.58f, 4.4f, -4.34f, 1.9f, 2.3f, 250, 80, 110 }, { 5.6f, -4.58f, 6.0f, -4.34f, 1.9f, 2.3f, 80, 220, 160 },
+    /* booths */
+    { 1.9f, 1.5f, 3.1f, 2.4f, 0, 0.75f, 90, 40, 60 }, { 1.6f, 1.2f, 1.9f, 2.7f, 0, 0.9f, 150, 20, 40 }, { 3.1f, 1.2f, 3.4f, 2.7f, 0, 0.9f, 150, 20, 40 },
+    { 4.2f, 1.5f, 5.4f, 2.4f, 0, 0.75f, 90, 40, 60 }, { 3.9f, 1.2f, 4.2f, 2.7f, 0, 0.9f, 150, 20, 40 }, { 5.4f, 1.2f, 5.7f, 2.7f, 0, 0.9f, 150, 20, 40 },
+    /* dance-floor edge lights and disco ball on a pole */
+    { -6.3f, -2.0f, -6.15f, 4.8f, 0, 0.18f, 240, 60, 170 }, { 2.2f, -2.4f, 2.35f, 2.6f, 0, 0.18f, 60, 180, 230 },
+    { -0.05f, 3.8f, 0.05f, 3.9f, 0, 2.9f, 180, 170, 110 }, { -0.2f, 3.72f, 0.2f, 4.0f, 2.9f, 3.2f, 230, 220, 150 },
+};
+static const Use U_CLUB[] = { { 0.7f, -2.3f, U_LOOK, 0, "THE STAGE", "The DJ runs the whole show from the deck. Jook, bounce and reggaeton all night." },
+    { 4.9f, -0.9f, U_DRINK, 0, "THE BAR", "Cheap beer and a cash box. A beer is $4." },
+    { 0.6f, 1.2f, U_SELL_CROWD, 0, "THE CROWD", "The floor is packed. Sell your dubs to the crowd: live shows pay a bonus and the FEAR climbs." },
+    { -5.8f, 4.4f, U_CALL, 0, "THE PAYPHONE", "A phone on the wall by the door." } };
+static const RNpc N_CLUB[] = { { 120, 2.2f, -2.2f, "DJ SOUND", { "The deck is mine all night. Jook, bounce, reggaeton - I keep it moving.", "When the crowd is hot the whole block hears it.", "Request a line: something slow with a hard bassline." } },
+    { 121, -4.4f, -1.2f, "SHANICE", { "This beat is Miami all day. Watch my knees.", "My girls and I bounce until the lights come on.", "The bar is slow. The floor is not." } },
+    { 122, -3.0f, 0.4f, "TERRELL", { "Jook is a Memphis language. Your feet do the talking.", "Buck jump, two-step, dip - I can do it all night.", "My uncle danced this same floor before the club had a roof." } },
+    { 123, -1.2f, -0.8f, "MALIK", { "Reggaeton gets the whole room moving. Hips don't lie.", "Slow it down, then drop it. That is the perreo.", "Play the right record and even the wall starts dancing." } },
+    { 124, -1.8f, 1.8f, "TIFF", { "I came to dance, not to sit. Move over.", "Bounce beat, knees bent, hands on the floor. Easy.", "The DJ knows my song. He plays it every time I walk in." } },
+    { 125, -3.9f, 2.6f, "PAPI", { "The floor is a church and the bassline is the sermon.", "Jook, bounce, reggaeton - the Palace plays them all.", "Buy a dub from the man on the floor. The whole room buys after that." } } };
 
 // ---- HEMAVATI'S BELTS: the workbench, the leather, the display case (she makes the ICW championship)
 static const Prop P_BLT[] = {
@@ -596,7 +635,7 @@ static const Use U_SILO[] = { { -3.0f, -0.4f, U_LOOK, 0, "THE GRAIN BIN", "Galva
     { 0.6f, 0.6f, U_SHIFT, JOB_FARM, "THE GRAIN LOG", "Clock in for a four hour shift." } };
 static const RNpc N_SILO[] = { { 102, 0.0f, 2.6f, "FARMHAND", { "Mind the auger. It bites.", "Grain in, grain out. The silo does not care what kind of year it was.", "Steve built the ladder wrong in '96 and we have all climbed it wrong since." } } };
 
-static Room ROOMS[30] = {
+static Room ROOMS[31] = {
     { "QUICK MART", 12, 9, { 220, 220, 210 }, { 230, 226, 216 }, P_QM, N_(P_QM), U_QM, N_(U_QM), N_QM, N_(N_QM), 2 },
     { "WALTON MARKET", 16, 12, { 200, 204, 210 }, { 196, 200, 214 }, P_WM, N_(P_WM), U_WM, N_(U_WM), N_WM, N_(N_WM), 2 },
     { "DR. VANE'S OFFICE", 8, 7, { 90, 60, 50 }, { 150, 140, 150 }, P_VO, N_(P_VO), U_VO, N_(U_VO), N_VO, N_(N_VO), 3 },
@@ -627,6 +666,7 @@ static Room ROOMS[30] = {
     { "THE HAY SHED", 14, 12, { 150, 120, 80 }, { 90, 66, 44 }, P_HAYS, N_(P_HAYS), U_HAYS, N_(U_HAYS), N_HAYS, N_(N_HAYS), 3 },
     { "THE SILO SHED", 10, 8, { 170, 170, 176 }, { 120, 120, 128 }, P_SILO, N_(P_SILO), U_SILO, N_(U_SILO), N_SILO, N_(N_SILO), 3 },
     { "YOUR HOUSE", 12, 10, { 200, 180, 150 }, { 236, 224, 204 }, aprops, 0, auses, 0, NULL, 0, 3 },
+    { "CRYSTAL PALACE", 14, 11, { 60, 22, 70 }, { 150, 40, 110 }, P_CLUB, N_(P_CLUB), U_CLUB, N_(U_CLUB), N_CLUB, N_(N_CLUB), 1 },
 };
 
 // Two rooms change with a finished story. They are whole records, so the name, the props and the people
@@ -1622,8 +1662,34 @@ void scene_test(u16 *sub)
 }
 #endif
 
+/* Live rooms buy every dub you carry at the district price plus a 25% live-show bonus, and every
+ * sale still pushes FEAR up. The crowd only pays when there are dubs in the bag. */
+static const char *club_sell_crowd(void)
+{
+    static char msg[128];
+    int dist = street_district(); if (dist < 0 || dist >= EC_DIST) dist = 0;
+    int n = 0, cash = 0, val = 0;
+    for (int guard = 0; guard < 64; guard++) {
+        int c = econ_sell_kind(dist, 1, &val);
+        if (c < 0) break;
+        cash += c; n++;
+    }
+    for (int guard = 0; guard < 64; guard++) {
+        int c = econ_sell_kind(dist, 0, &val);
+        if (c < 0) break;
+        cash += c; n++;
+    }
+    if (!n) { snprintf(msg, sizeof msg, "NO DUBS. PRESS SOME AT THE TAPE LAB AND COME BACK."); sfx(SFX_BELL); return msg; }
+    int bonus = pimp_suit ? cash * 40 / 100 : cash * 25 / 100;   /* the crew's gift suit sells harder in the club */
+    money += cash + bonus;
+    snprintf(msg, sizeof msg, "CROWD BOUGHT %d DUBS: $%d + $%d %s BONUS. FEAR %d.", n, cash, bonus, pimp_suit ? "SUIT" : "LIVE", ec_fear[dist]);
+    sfx(SFX_COIN); game_save();
+    return msg;
+}
+
 void room_run(u16 *sub, int player, int id, const char *label)
 {
+    room_open_id = id;
     const char *title0 = label;
     room_disc = family_discount_pct(id);
     /* the flat: the person who moved in is standing in it, with a line for the hour */
@@ -1799,6 +1865,7 @@ void room_run(u16 *sub, int player, int id, const char *label)
                 else if (u->type == U_MEAL) { note_title = u->label; note = meal_order(sub, r->name, u->arg); }
                 else if (u->type == U_TIP) { note_title = u->label; note = club_tip_run(sub); }
                 else if (u->type == U_LAP) { note_title = u->label; note = club_lap_run(sub, player); }
+                else if (u->type == U_SELL_CROWD) { note_title = u->label; note = club_sell_crowd(); redraw = 1; }
                 else if (u->type == U_HOMELAP) { note_title = u->label; note = home_lap_run(sub, player, dating); }
                 else if (u->type == U_CALL) { note_title = u->label; note = club_call_run(sub); }
                 else if (u->type == U_GIFT) {
@@ -1916,13 +1983,30 @@ void room_run(u16 *sub, int player, int id, const char *label)
         for (int i = 0; i < r->nn; i++) {
             const RNpc *n = &r->n[i];
             if (n->cast == player) continue;
-            Pose q; memset(&q, 0, sizeof q); q.sh[0] = q.sh[1] = 8; q.roll[0] = q.roll[1] = 10; q.el[0] = q.el[1] = 16; q.py = -MAT_Y + sinf(frame * 0.05f + i) * 0.005f; q.head = sinf(frame * 0.03f + i * 2) * 5;
+            if (id == 13 && (i == 1 || i == 2)) continue;        /* Ronda and Mariah dance on the stage below */
+            Pose q;
+            if (id == 30) dance_pose(&q, i % 3, frame * 0.18f + i * 1.7f);
+            else if (id == 13 && i >= 3) dance_pose(&q, (i - 3) % 3, frame * 0.18f + i * 1.3f);
+            else {
+                memset(&q, 0, sizeof q); q.sh[0] = q.sh[1] = 8; q.roll[0] = q.roll[1] = 10; q.el[0] = q.el[1] = 16; q.py = -MAT_Y + sinf(frame * 0.05f + i) * 0.005f; q.head = sinf(frame * 0.03f + i * 2) * 5;
+            }
             wr_lod = 1;
             draw_wrestler(n->cast < 100 ? cast_look(n->cast) : town_look(n->cast - 100), n->x, n->z, (i == talk || i == near_n) ? atan2f(px - n->x, pz - n->z) * 57.3f : 180, &q, 3 + i);
+            wr_lod = 0;
+        }
+        if (id == 13) {
+            /* The Palomino stage: Ronda works the pole, Mariah dances beside her, both move with the song. */
+            Pose pd, pe;
+            dance_pole(&pd, frame * 0.18f); pd.py += 0.42f;
+            dance_exotic(&pe, frame * 0.16f + 1.7f); pe.py += 0.42f;
+            wr_lod = 1;
+            draw_wrestler(club_look(dancer_look(0), 0), -2.95f, 2.35f, -90.0f + 16.0f * sinf(frame * 0.05f), &pd, 9);
+            draw_wrestler(club_look(dancer_look(1), 0), -2.05f, 2.65f, -72.0f + 20.0f * sinf(frame * 0.05f + 1.2f), &pe, 10);
             wr_lod = 0;
         }
         glFlush(0);
         swiWaitForVBlank();
     }
+    room_open_id = -1;
     bgm_stop();
 }

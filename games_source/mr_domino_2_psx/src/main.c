@@ -780,6 +780,10 @@ static void char_next(int dir) {
 
 /* gadgets and floor tiles of the loaded stage (see the stage table above) */
 static gad_t gad[MAXGAD];
+/* one side rule for gadget placement, effects, roll direction and the cutscene camera: positive-lat pads stand
+ * on the + side, zero/negative pads on the - side (so the camera and the drawn prop always agree) */
+static int gad_side(int g) { return gad[g].lat > 0 ? 1 : -1; }
+static int gad_lat(int g) { return gad[g].lat + gad_side(g) * STAGES[stage].gside; }
 static tile_t tiles[NTILE];
 static int tilefx;                /* active stage 6 tile motion: 0 none, 1 jump (kind 6), 2 drop (kind 7), 3 drain (kind 8) */
 static int fx_t, fx_ds, fx_us0, fx_l0, fx_l1, fx_s1, fx_y0, fx_y1, fx_lift, fx_dur;
@@ -2625,7 +2629,7 @@ static void draw_cut_fx(void) {
     int si = stage < 0 ? 0 : (stage >= NSTAGE ? NSTAGE - 1 : stage);
     int r0 = FXCOL[si][0], g0 = FXCOL[si][1], b0 = FXCOL[si][2];
     int g = cut_g, gr = gad[g].route, t = cut_t < CUT_CUT ? cut_t : CUT_CUT - 1;
-    int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside);
+    int glat = gad_lat(g);
     int gx, gz, ga; track_pos_r(gr, gad[g].s + 40, glat, &gx, &gz, &ga);
     int gy = ground_y_r(gr, gad[g].s + 40, glat);
     int sz = 260 + (t % 28) * 12, f = 14 - (t % 28) / 4; if (f < 4) f = 4;
@@ -2856,7 +2860,7 @@ static void draw_world(void) {
      * front of it. */
     for (int i = 0; i < nfloor; i++) { const OHDR *h = floorO[i].h; if (visible(h->cx, h->cz, h->r - 100)) draw_obj(&floorO[i], 0, ZB_FLOOR); }
     /* dominoes: pips face the way he runs (not at the player), and they fall the way he ran */
-    for (int i = 0; i < ndom; i++) {
+    for (int i = 0; i < ndom && state != ST_CUT; i++) {
         dom_t *d = &dom[i]; if (!visible(d->x, d->z, 120)) continue;
         int tilt = d->tilt;
         if (d->state != 2) draw_floor_tile(d->x, d->y + 3, d->z, (1024 - d->a) & 4095, 58, 44, 26, 50, -6);   /* small soft foot shadow: it no longer covers the whole cell tile */
@@ -2881,6 +2885,7 @@ static void draw_world(void) {
     }
     /* domino-place pads (flashing marker + chevron tile prop) and the trick gadget beside each one */
     for (int g = 0; g < cp->ngad; g++) {
+        if (state == ST_CUT && g != cut_g) continue;   /* close-up: only the reacting gadget, no surrounding clutter */
         int gr = gad[g].route;
         int x, z, a; track_pos_r(gr, gad[g].s, gad[g].lat, &x, &z, &a);
         x = snap_cell(x); z = snap_cell(z); if (!visible(x, z, 200)) continue;
@@ -2921,11 +2926,11 @@ static void draw_world(void) {
             else if (fx == FX_SHAKE) { int amp = a > 0 ? a : 18, cyc = b2 > 0 ? b2 : 6; spin = ((SIN(t * cyc * 30) * amp * 4) >> 12) & 4095; hop = ((t & 1) && t < 70) ? amp + 6 : 0; }
             else if (fx == FX_FLIP) { int h = a > 0 ? a : 320, cyc = b2 > 0 ? b2 : 48; hop = (SIN((t % cyc) * 4096 / cyc) * h) >> 12; if (hop < 0) hop = 0; tilt = (t * 4096 / cyc) & 4095; }
             else if (fx == FX_PRESS) { int d = a > 0 ? a : 90, hold = b2 > 0 ? b2 : 16; hop = t < hold ? -d * t / hold : (t < hold + 18 ? -d + (t - hold) * d / 18 : 0); }
-            else if (fx == FX_ROLL) { int d = a > 0 ? a : 300; latadv = (gad[g].lat >= 0 ? -1 : 1) * t * d / 96; tilt = (t * 64) & 4095; }
+            else if (fx == FX_ROLL) { int d = a > 0 ? a : 300; latadv = -gad_side(g) * t * d / 96; tilt = (t * 64) & 4095; }
             else if (fx == FX_POUR) { int ang = a > 0 ? a : 560, hold = b2 > 0 ? b2 : 24; tilt = t < 18 ? t * ang / 18 : (t < 18 + hold ? ang : ang - (t - 18 - hold) * ang / 30); if (tilt < 0) tilt = 0; }
             else { int ph = t % 56; hop = (SIN(ph * 512 / 56) * (a > 0 ? a : 300)) >> 12; if (hop < 0) hop = 0; spin = (t * (b2 > 0 ? b2 : 2) * 20) & 4095; }
         }
-        int glat = gad[g].lat + (gad[g].lat > 0 ? STAGES[stage].gside : -STAGES[stage].gside) + latadv;
+        int glat = gad_lat(g) + latadv;
         int gx, gz, ga; track_pos_r(gr, gad[g].s + 40 + adv, glat, &gx, &gz, &ga);
         const OBJ *gp = &propO[gad[g].prop];
         int glift = 0; for (int k = 0; k < gp->h->nv; k++) if (gp->v[k].vy < glift) glift = gp->v[k].vy;   /* rest the model's base on the floor */
@@ -2948,7 +2953,7 @@ static void draw_world(void) {
      * pink diamond R = RESET, blue chevrons = ACCEL, orange zigzag = DECEL, red target = HINT.  The other decoded
      * kinds have no original sprite and keep a plain colour pad.  Every tile sits in a pulsing rim of its own colour
      * with a bobbing gem over it so it reads on any floor, and flashes white when it fires. */
-    for (int i = 0; i < cp->ntile; i++) {
+    for (int i = 0; i < cp->ntile && state != ST_CUT; i++) {
         if (tiles[i].kind == TK_RECOVER && tiles[i].used) continue;
         int tr = tiles[i].route;
         int x, z, a; track_pos_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a);
@@ -2987,7 +2992,7 @@ static void draw_world(void) {
         set_object(sc->x, sc->y, sc->z, sc->yaw, 0); draw_obj(&propO[sc->model], 0, 0);
     }
     draw_cut_fx();
-    draw_character(player_clip(), state == ST_RUN ? (reel_t > 0 ? (REEL_LEN - reel_t) >> 2 : pframe) : 0, 0);
+    if (state != ST_CUT) draw_character(player_clip(), state == ST_RUN ? (reel_t > 0 ? (REEL_LEN - reel_t) >> 2 : pframe) : 0, 0);
 }
 
 /* ---------------------------------------------------------------- HUD + front-end screens (block letters) */
@@ -3893,27 +3898,25 @@ static void game_frame(void) {
             int back = ld ? 580 : 520, hh = ld ? 380 : 430;
             set_camera_p(wx - ((COS(yaw) * back) >> 12), py + hh, wz - ((SIN(yaw) * back) >> 12), yaw, 27);
         } else if (state == ST_CUT) {
-            /* the trick cutscene, single shot: frame the switch pad and its reacting gadget close up from the
-             * play camera's diagonal.  The distance eases in for 8 frames, holds, then eases back for the last 8
-             * frames (CUT_CUT..CUT_LEN), matching the original's one close-up with a smooth push-in and out. */
+            /* the trick cutscene, single shot: aim the camera straight at the reacting gadget on the pad's own
+             * side, from outside it looking back across the board.  The distance eases in for 8 frames, holds,
+             * then eases back to 420 on the last frame, matching the original's one smooth push-in and out. */
             int g = (cut_g < 0 || cut_g >= cp->ngad) ? 0 : cut_g;
-            int gr = gad[g].route, gsign = gad[g].lat >= 0 ? 1 : -1;
-            int glat = gad[g].lat + gsign * STAGES[stage].gside;
+            int gr = gad[g].route, gsign = gad_side(g);
+            int glat = gad_lat(g);
             int gsx = gad[g].s + 40;
-            int px, pz, pa, qx, qz, qa;
-            track_pos_r(gr, gsx, glat, &px, &pz, &pa);
-            track_pos_r(gr, gad[g].s, gad[g].lat, &qx, &qz, &qa);
-            int tx = (px + qx) / 2, tz = (pz + qz) / 2;
-            /* the 28-degree diagonal sits on the gadget's own side of the lane, so both left and right pads
-             * frame the gadget close up against the board (negative-side pads used to look the other way) */
-            int cyaw = (pa + gsign * 28 * 4096 / 360) & 4095;
-            int ease = cut_t < 8 ? cut_t : (cut_t > CUT_LEN - 8 ? CUT_LEN - cut_t : 8);
+            int gx, gz, ga;
+            track_pos_r(gr, gsx, glat, &gx, &gz, &ga);
+            /* the 28-degree diagonal sits on the gadget's own side of the lane (camera outside, board behind
+             * the gadget); the camera is placed directly behind the aim ray so the gadget is always centred */
+            int cyaw = (ga + gsign * 28 * 4096 / 360) & 4095;
+            int ease = cut_t < 8 ? cut_t : (cut_t > CUT_LEN - 9 ? CUT_LEN - 1 - cut_t : 8);
             if (ease < 0) ease = 0; if (ease > 8) ease = 8;
             int dist = 420 - ease * 10;    /* 420 -> 340 -> 420: tight on the gadget, like the original, and fewer far props */
             int pitch = 36;
             int ty = ground_y_r(gr, gsx, glat) + 80;
-            set_camera_p(tx - ((COS(cyaw) * dist) >> 12), ty + dist * 73 / 100,
-                         tz - ((SIN(cyaw) * dist) >> 12), cyaw, pitch);
+            set_camera_p(gx - ((COS(cyaw) * dist) >> 12), ty + dist * 73 / 100,
+                         gz - ((SIN(cyaw) * dist) >> 12), cyaw, pitch);
         } else {
             /* chase camera: a close, flatter original-look view behind and to the side of Dom.  The rail's room
              * anchors vary back 660..700, height 500..650, pitch 31..33, yaw 8..32 and side -105..170 around

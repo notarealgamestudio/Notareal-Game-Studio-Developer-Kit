@@ -1882,6 +1882,43 @@ int main(int argc, char **argv) {
         to_title();
     }
 
+    /* ---- 29b. every trick pad's cutscene camera aims at its drawn gadget (including centre-lane pads) ---- */
+    {
+        int bad = 0, tested = 0, zero_ok = 0, worstdx = 0, worstdy = 0;
+        for (int n = 0; n < NSTAGE; n++) {
+            for (int pi = 0; pi < STAGES[n].nparts; pi++) {
+                load_stage(n); part = pi; start_part();
+                for (int g = 0; g < cp->ngad; g++) {
+                    int gr = gad[g].route, gsx = gad[g].s + 40, glat = gad_lat(g);
+                    int gx, gz, ga; track_pos_r(gr, gsx, glat, &gx, &gz, &ga);
+                    int gy = ground_y_r(gr, gsx, glat) + 80;
+                    state = ST_CUT; cut_g = g; cut_t = 12; cut_link = -1; cut_from = -1; cut_pay = 0; timer = 0;
+                    pad_hold(0); game_frame();
+                    /* the host GTE stub returns fixed coordinates, so project with the camera matrix as the
+                     * existing chase-view check does (fx = 160 + 300*side/depth, fy = 120 + 300*down/depth) */
+                    int dx0 = gx - camx, dy0 = gy - camy, dz0 = gz - camz;
+                    int side = (CM.m[0][0]*dx0 + CM.m[0][1]*dy0 + CM.m[0][2]*dz0) >> 12;
+                    int down = (CM.m[1][0]*dx0 + CM.m[1][1]*dy0 + CM.m[1][2]*dz0) >> 12;
+                    int depth = (CM.m[2][0]*dx0 + CM.m[2][1]*dy0 + CM.m[2][2]*dz0) >> 12;
+                    if (state != ST_CUT || depth < 400 || depth > 440) bad++;   /* 340 horizontal at pitch 36 is ~421 view depth */
+                    else {
+                        int sx = 160 + 300 * side / depth, sy = 120 + 300 * down / depth;
+                        int dx = sx - 160, dy = sy - 120;
+                        if (dx < 0) dx = -dx; if (dy < 0) dy = -dy;
+                        if (dx > 3 || dy > 3) bad++;
+                        if (dx > worstdx) worstdx = dx; if (dy > worstdy) worstdy = dy;
+                    }
+                    if (gad[g].lat == 0) { if (gad_lat(g) == -STAGES[n].gside) zero_ok++; else bad++; }
+                    tested++;
+                }
+            }
+        }
+        chk(tested > 50 && bad == 0, "every trick pad's cutscene camera puts its reacting gadget centre screen");
+        chk(worstdx <= 3 && worstdy <= 3, "the cutscene aim is centred within 3 pixels on every stage pad");
+        chk(zero_ok > 0, "centre-lane pads place their gadget on the - side, matching the drawn prop");
+        load_stage(0); reset_level(); to_title();
+    }
+
     /* ---- 30. pre-rendered movies: OPENING.STR, ENDINGn.STR -> STAFF.STR (one ending film per character), and the in-engine fallback ---- */
     {
         for (int i = 0; i < NCHAR; i++) unlocked[i] = 1;

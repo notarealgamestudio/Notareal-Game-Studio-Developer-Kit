@@ -137,6 +137,23 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
     badm.music = 8; ok(M.validate(badm).length === 0, 'CD track 8 is a valid stage song');
 }
 
+/* ---- 5b. camera anchors carry the side offset [s, back, height, pitch, yaw, side] ---- */
+{
+    const cs = M.defaultStage(9), L = M.mainTrack(cs).len;
+    cs.camera = [[0, 670, 650, 32, 32, 170], [Math.round(L / 2), 700, 500, 31, 8, -105]];
+    eq(M.validate(cs).length, 0, 'six-value camera anchors with a side offset validate');
+    const mid = M.cameraAt(cs, Math.round(L / 4));
+    eq(mid.side, 33, 'cameraAt interpolates the side offset between anchors');
+    eq(mid.back, 685, 'cameraAt interpolates the other anchors too');
+    const five = JSON.parse(JSON.stringify(cs)); five.camera = [[0, 670, 650, 32, 32], [Math.round(L / 2), 700, 500, 31, 8]];
+    ok(M.validate(five).some(e => /6 integers/.test(e)), 'validation rejects five-value camera anchors (missing side)');
+    const hi = JSON.parse(JSON.stringify(cs)); hi.camera[0][5] = 221;
+    ok(M.validate(hi).some(e => /side must be -200\.\.220/.test(e)), 'validation rejects a camera side offset above 220');
+    const lo = JSON.parse(JSON.stringify(cs)); lo.camera[0][5] = -201;
+    ok(M.validate(lo).some(e => /side must be -200\.\.220/.test(e)), 'validation rejects a camera side offset below -200');
+    eq(M.cameraAt(M.defaultStage(9), 0).side, 170, 'cameraAt falls back to the side 170 chase view when a part has no anchors');
+}
+
 /* ---- 6. editor page references the model, bundle and all core controls ---- */
 const html = fs.readFileSync(path.join(game, 'editor/index.html'), 'utf8');
 ok(/stages-data\.js/.test(html) && /model\.js/.test(html) && /editor\.js/.test(html), 'editor page loads bundled stages, model and UI');

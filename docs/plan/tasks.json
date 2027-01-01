@@ -5449,6 +5449,31 @@
       "owner": "freebuff",
       "updated": "2026-12-31",
       "notes": "Build passes (1,256,048 B, md5 d2a1039511314ca58eb9e9a074c1c111; copies match). north_nightlife_probe.py RESULT PASS 20 PASS / 0 FAIL, including walk-up TALK prompt, A opens conversation, greeting to topic hub, WHAT NEXT? progression hint. north_replan_probe.py RESULT: MS-29 OK 71 PASS / 0 FAIL on the final ROM. Initial new talk test failed because A near the spawn took passing traffic before talking; reordered A so doors, exits and people win over cars and matched the prompt. Node checks: test_tasks 36/0, test_docs 86/0, test_knowledge 41/0. NOT VERIFIED: RG DS Plus hardware, DraStic, audio by ear, browser editor, and every new facade in-game (generator contact sheet checked; in-game screenshots ms21_start, ms21_master, ms21_after_shop, ms27_steal viewed)."
+    },
+    {
+      "id": "MS-33",
+      "phase": 8,
+      "title": "North Memphis release pass: finish the story, rebuild screens, fix studio timing, add guidance and club story, polish driving/combat, update the editor and expand the map",
+      "start_from": [
+        "docs/plan/NORTH_MEMPHIS_REPLAN.md",
+        "docs/plan/NORTH_MEMPHIS_STUDIO_GRADE_UPGRADES.md",
+        "ds/engine/northmemphis/source/world.c",
+        "ds/engine/northmemphis/source/street.c",
+        "ds/engine/northmemphis/source/studio.c",
+        "ds/engine/northmemphis/source/town_data.h",
+        "ds/kit/nrnorthmemphis.js",
+        "ds/editor/editor_games3d.js"
+      ],
+      "deliverable": "Complete 8-master final night and burn/keep endings; clean rebuilt bottom screen; studio real-time clock and grouped large-button pages; guided first job with fail/retry and payout card; clubs used in the main story; driving/combat feel pass with more car types, feedback and foot police; North Memphis editor updated for the current game and exportable; Whitehaven Four Corners, Riverside and the Pyramid added to the map; QA probe and hardware/sound checklist.",
+      "done_when": "make exit 0; north_nightlife_probe.py, north_replan_probe.py, new release checks and node tests pass; session log, task board and nrknowledge F entry updated; ROM copied to all three paths with matching md5; commit and push main.",
+      "suggest": "freebuff",
+      "depends": [
+        "MS-32"
+      ],
+      "status": "doing",
+      "owner": "freebuff",
+      "updated": "2027-01-01",
+      "notes": "Claimed 2026-12-31/2027-01-01 by freebuff. Owner asked for all ranked follow-ups from MS-32 review, with a polished store-release feel. Work split: map/story worker, studio worker, editor worker, game polish worker, QA worker."
     }
   ]
 }

@@ -226,3 +226,13 @@ All from headless DeSmuME on the shipping ROM (md5 427be89a), mission 1, 256x384
 - 141_rhodesia_wp7229_intro_gate_fight.png: shot 3 - SAS troopers firing at the gate with muzzle flashes and a blast.
 - 142_rhodesia_wp7229_intro_fuel_dump.png: shot 4 - camp and fuel dump exploding with fireballs and smoke columns.
 - 143_rhodesia_wp7229_intro_move_out.png: shot 5 - riders and gunship over the burning camp, "MOVE OUT".
+
+## Added with WP-7.230 (visible world range)
+
+All from headless DeSmuME, mission 1, 256x384 (top and bottom screen).
+
+- 144_rhodesia_wp7230_spawn_before.png: previous ROM (md5 427be89a) at play start: empty horizon, no gate or camp at about 30 m.
+- 145_rhodesia_wp7230_spawn_after.png: shipping ROM (md5 8b0534ce) at play start: gate arch at 34 m, flagpole, walls, trees and camp behind.
+- 146_rhodesia_wp7230_overlook_gate.png: from the overlook: gate posts, walls and a sentry at the gate centred in the crosshair, hills behind.
+- 147_rhodesia_wp7230_camp_enemies.png: inside the camp: enemy in the crosshair at about 10 m, tent, walls and tree line.
+- 148_rhodesia_wp7230_camp_lookback.png: inside the camp looking back south: gate, two sentries with threat diamonds, camp wall and trees.

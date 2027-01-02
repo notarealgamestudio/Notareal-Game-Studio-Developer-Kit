@@ -5650,6 +5650,23 @@
       "depends": [
         "WP-7.228"
       ]
+    },
+    {
+      "id": "WP-7.230",
+      "area": "Battle for Rhodesia: see enemies, buildings and camp at range (far plane, culling, layered budget, enemy ranges)",
+      "consoles": [
+        "ds"
+      ],
+      "symptom": "Owner: \"I can't see the people until I'm right up on them and it makes the game kind of unplayable because the buildings the structures on the map are disappearing as I move around ... is there a way for you to rework the game so it plays the way it's supposed to\" (keeping the WP-7.227 frame-rate limit).",
+      "status": "done",
+      "owner": "freebuff",
+      "updated": "2027-01-02",
+      "notes": "Cause: render() used a 22 m far plane (source skips state == ST_INTRO ? 22 : 96), cells culled at 28 m, lit props at 26 m, hardware fog never enabled; absolute WP-7.227 section caps let world cells (up to 1,800 P / 5,260 V) starve later layers and cells were dropped in arbitrary order. main.c: far plane 96 m for title/play (intro keeps 22 m); fr_allow(p,v) incremental layer allowances for non-intro states (cells 760/2,600, props 380/1,150, scatter 220/700, shadows 150/450, soldiers 420/1,300) clamped to the 1,800 P / 5,260 V world pass with the 210 P / 760 V overlay reserve; rhod_cull() 61 degree cone sphere test for cells, ground chunks and props; cells and props nearest-first; landmark props full model up to 30 m then mdl_far[] far-LOD lists out to 74 m (was 26 m), cut-out foliage 76 m, water/tracks gated per box/side, flag 42 m, campfire 36 m, rails/vehicles 74 m; enemy sprites/lit models 7-70 m (was 7-13 m), rhod_onscreen 20.5 -> 34 m, fallen bodies 40 m, muzzle flashes 44 m, threat diamonds 46 m. Instrumented build worst frame 5,777 V / 1,538 P (WP-7.227 worst 5,752 / 1,542; limit 6,144 / 2,048). Headless DeSmuME: title, loading, intro framing intact, play at spawn/overlook/camp/sides; screens 144-148 (before/after spawn, overlook gate, camp enemies, camp look-back). SELECT FPS readout 19 on both old and new ROM in the emulator. ROM 1,623,428 B md5 8b0534cec6f217a192ff8ee7152c4fd7, block 965,760 B, NRVerify ok; tests pass. NOT VERIFIED: DraStic on the RG DS Plus / real hardware, sound, missions 2-15, walk-through at map edge/tents.",
+      "done_when": "Enemies and buildings are visible at tens of metres in mission 1 and do not pop out while moving or turning; frame budget stays under 6,144 V / 2,048 P; tests pass; docs updated.",
+      "suggest": "freebuff",
+      "depends": [
+        "WP-7.227"
+      ]
     }
   ]
 }

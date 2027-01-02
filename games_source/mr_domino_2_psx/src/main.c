@@ -550,7 +550,6 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  *     wipe the line and the tricks, Accel/Decel tiles change his speed for a while.  Speed scores or costs points.
  */
 #define SPACING 100               /* distance between laid dominoes: one 100-unit cell (as measured on the original) */
-#define LAY_FRAMES 8              /* the original lays at most one domino every 8 frames */
 #define MAXGAP 180                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (laying every 8 frames at fast speed is 132, up to about 150 measured with steering; a 15-frame lay pause at fast speed is 247) */
 #define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
@@ -639,7 +638,6 @@ static int intro_ret;        /* 0 = the opening returns to the menu, 1 = it was 
 static int rank_top, rank_stage, sound_i, sound_bgm = 8, sound_se = 8, sound_voice = 8;   /* OPTION: ranking scroll + stage, SOUND MIXING */
 static int cut_g, cut_t, cut_from, cut_link;   /* trick cutscene: fired switch, frame, head it fired from, next marked domino */
 static int cut_pay;                             /* the fired trick's payout, added when its cutscene ends (as in the original) */
-static int room_flash, room_q = -1;             /* stage-1 room change: white flash frames and current room quarter */
 #define CUT_LEN 30           /* one gadget shot, about 1 s at 30 fps (original pad-1 cutscene: 30 game frames) */
 #define CUT_CUT 22           /* frame the close-up camera starts easing back to the chase view */
 #define POP_TIME 45          /* value popup frames; it stays up while the chain and Dom go on (original: ~45 frames) */
@@ -1168,15 +1166,10 @@ static int cell_lat(int lat) {
     if (lat > LAT_MAX) lat = LAT_MAX; if (lat < -LAT_MAX) lat = -LAT_MAX;
     return (lat >= 0 ? ((lat + CELL / 2) / CELL) : -((-lat + CELL / 2) / CELL)) * CELL;
 }
-/* the world 100-unit cell grid: the board the original's square floor cells sit on (all course points are
- * multiples of 100, so a snapped point is the centre of the world-grid cell the board square covers) */
-static int snap_cell(int v) {
-    return v >= 0 ? ((v + 50) / 100) * 100 : -(((-v) + 50) / 100) * 100;
-}
-/* the 100-unit board cell a route point sits on: on a straight run the snapped hit point, and inside a corner
- * chamfer the nearest cell of the diagonal cell row between A and B (the cells the walker crosses there).
- * Pads, tiles, dominoes and the board columns all stand on these cells, so the board turns on the diagonal
- * with the original's diagonal cell rows.  Needs lat a multiple of 100 (a cell column); other lanes snap plain. */
+/* the 100-unit board cell a route point sits on: on the rounded loops and branches it is the track point itself
+ * (x, z and heading from track_pos_r, with no world-grid snap), so the board cells follow the curve smoothly and
+ * every 100-unit s row is its own cell.  A legacy unfilleted grid waypoint loop with chamfer tables still maps
+ * its corner zone onto the diagonal cell row between A and B.  Needs lat a multiple of 100 for a chamfer. */
 static void board_cell_r(int r, int s, int lat, int *x, int *z, int *a) {
     int ds; const track_corner_t *c = corner_at_r(r, s, &ds);
     if (c && (lat % 100) == 0 && (c->x % 100) == 0 && (c->z % 100) == 0 && (c->k % 100) == 0) {
@@ -1191,8 +1184,10 @@ static void board_cell_r(int r, int s, int lat, int *x, int *z, int *a) {
             return;
         }
     }
-    int tx, tz, ta; track_pos_r(r, s, lat, &tx, &tz, &ta);
-    *x = snap_cell(tx); *z = snap_cell(tz); *a = ta;
+    int ss = s;
+    if (r == 0) ss = wrap_r(0, ss);
+    else { int L = route_len(r); if (ss < 0) ss = 0; if (ss > L) ss = L; }
+    track_pos_r(r, ss, lat, x, z, a);
 }
 static void snap_part(void) {
     for (int g = 0; g < cp->ngad && g < MAXGAD; g++) { gad[g].s = cell_s(gad[g].s); gad[g].lat = cell_lat(gad[g].lat); }
@@ -1231,7 +1226,6 @@ static void start_part(void) {
     route = 0; phase0 = 0; fork_us = 0;
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0; run_w16 = 0;
-    room_flash = 0; room_q = -1;
     fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
     tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0;
     banner_t = 0; bump_hint_cool = 0; run_intro_t = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
@@ -1278,9 +1272,9 @@ static int rail_lat(int lat) {
 static void place_cell(int ps, int rl) {
     if (ndom >= MAXD || supply <= 0) return;
     dom_t *d = &dom[ndom]; int x, z, a;
-    /* one domino at a 100-unit cell centre, in the walker's own lane column, right behind him.  A domino near a switch
-     * pad arms that pad; the pad fires when the falling row reaches it.  Inside a corner chamfer the cell is the
-     * nearest cell of the diagonal cell row, so the line follows the diagonal round the corner. */
+    /* one domino at a 100-unit cell centre on the rounded track, in the walker's own lane column, right behind him.
+     * A domino near a switch pad arms that pad; the pad fires when the falling row reaches it.  A legacy chamfer
+     * corner still places the domino on the nearest cell of its diagonal row. */
     board_cell_r(route, ps, rl, &x, &z, &a);
     d->us = PS; d->uw = run_w16; d->s = (short)ps; d->lat = rl; d->x = x; d->z = z; d->y = ground_y(ps, rl); d->a = a; d->tilt = 0; d->state = 0; d->trick = -1; d->route = (short)route; d->hit = 0;
     /* no arming at lay time: a pad is "set" only while a standing domino is in its cell (see update_pads) */
@@ -1616,7 +1610,6 @@ static void update_run(void) {
     int spd = speed_sel ? SPD_FAST : SPD_SLOW;              /* 16ths of a unit per frame */
     if (speed_up_held()) spd = SPD_FAST; if (slow_down_held()) spd = SPD_SLOW;
     spd = spd * spd_mul[character >= 0 && character < NCHAR ? character : 0] / 100;
-    if (lay_cool > 0) lay_cool--;
     int accel_t = fast_t;                                    /* accel-tile ticks left at the start of the frame: 40 frames pay 20 ticks of 3 = 60 (the original's 0x800b2e98 = 20) */
     if (slow_t > 0) { slow_t--; if (!speed_up_held()) spd = SPD_DECEL; }
     else if (fast_t > 0) { fast_t--; if (!slow_down_held()) spd = SPD_FAST; }
@@ -1719,17 +1712,17 @@ static void update_run(void) {
       if (fastq || slowq) { if (++pt_speed >= 2) { pt_speed = 0; score_add(fastq ? (accel_t > 0 ? 3 : 1) : -1); } }   /* an accel tile pays 3 a step */
       else pt_speed = 0; }
     /* a face button held lays dominoes behind him (all four unless BUTTON ASSIGN picked one); not while he reels */
-    if (lay_held() && !reeling && lay_cool <= 0) {
-        /* the original's laying rule: one domino per 100-unit floor cell, in the walker's own lane column right
-         * behind him, at most one every 8 frames.  At normal speed a new cell is entered about every 13 frames; at fast speed a
-         * cell can be skipped, and the chain still reaches across the 200-unit step (MAXGAP). */
+    if (lay_held() && !reeling) {
+        /* holding the lay button puts one domino in every 100-unit floor cell, in the walker's own lane column
+         * right behind him, at any speed.  There is no frame throttle: when running fast the cell changes about
+         * every 6 frames and every cell still gets its domino, so the row never skips a tile. */
         int rl = rail_lat(plat), cs = cell_s(ps), place = 1;
         if (cp->rule == RULE_CONVEYOR && rule_now == 4) cs = wrap_r(route, cs + CELL);   /* the belt carries a new domino one cell on */
         int nx, nz, na; board_cell_r(route, cs, rl, &nx, &nz, &na);
         if (ndom && dom[ndom - 1].route == route && dom[ndom - 1].lat == rl && dom[ndom - 1].s == (short)cs) place = 0;
-        /* on a diagonal corner run two 100-unit s steps can snap to the same board cell: one domino per cell */
+        /* on a rounded loop two s values can share a board cell near the wrap: one domino per cell */
         if (place && ndom && dom[ndom - 1].route == route && dom[ndom - 1].x == nx && dom[ndom - 1].z == nz) place = 0;
-        if (place) { place_cell(cs, rl); lay_cool = LAY_FRAMES; }
+        if (place) place_cell(cs, rl);
     }
     if (++ptick >= 3) { ptick = 0; pframe++; }
     /* floor tiles */
@@ -2825,21 +2818,28 @@ static int board_mat(int r, int s, int L) {
     int si = stage; if (si < 0) si = 0; if (si >= NSTAGE) si = NSTAGE - 1;
     return BM[si];
 }
-static void draw_board_cell(int x, int y, int z, int mat) {
-    int gx = x / 100, gz = z / 100;
-    if (gx < 0) gx = -gx; if (gz < 0) gz = -gz;
-    int f = (gx + gz) & 1;
+static void board_quad(int r, int s, int lat, int y, int hs, int hl, int cr, int cg, int cb, int zbias) {
+    int x0, z0, x1, z1, x2, z2, x3, z3, a;
+    track_pos_r(r, s - hs, lat - hl, &x0, &z0, &a);
+    track_pos_r(r, s + hs, lat - hl, &x1, &z1, &a);
+    track_pos_r(r, s + hs, lat + hl, &x2, &z2, &a);
+    track_pos_r(r, s - hs, lat + hl, &x3, &z3, &a);
+    draw_floor_quadw(y, x0, z0, x1, z1, x2, z2, x3, z3, cr, cg, cb, zbias);
+}
+static void draw_board_cell(int r, int s, int lat, int mat, int parity) {
     if (mat < 0) mat = 0; if (mat > 10) mat = 10;
     const bmat_t *m = &BMAT[mat];
+    int f = parity & 1;
     const unsigned char *tc = f ? m->dark : m->lite;
     const unsigned char *d = m->det;
-    /* one GTE matrix for the whole cell (the seam, tile and printed detail share the cell centre and yaw 0) */
-    set_object(x, y + 3, z, 0, 0);
-    /* the dark seam cell sits BEHIND the tile (bias 4, further back than the tile's -4): at the same bias the
-     * two quads land in one ordering-table bucket and the later-added base draws in front of the tile */
-    floor_quad_m(0, 0, 50, 50, m->seam[0], m->seam[1], m->seam[2], 4);
-    floor_quad_m(0, 0, 44, 44, tc[0], tc[1], tc[2], ZB_BAND);
-    /* printed surface detail, added after the tile at the same bias: it draws in front of its tile */
+    int cx, cz, ca; track_pos_r(r, s, lat, &cx, &cz, &ca);
+    int y = ground_y_r(r, s, lat) + 3;
+    /* the dark seam cell and the square tile are curved quads between the cell edges: they follow the rounded
+     * track with no gaps and no overlaps, so every cell is still one clear square the player can count */
+    board_quad(r, s, lat, y, 50, 50, m->seam[0], m->seam[1], m->seam[2], 4);
+    board_quad(r, s, lat, y, 44, 44, tc[0], tc[1], tc[2], ZB_BAND);
+    /* printed surface detail in the cell's own frame (yaw aligns local z with the way the track runs) */
+    set_object(cx, y, cz, (1024 - ca) & 4095, 0);
     switch (m->style) {
     case 0:   /* wood: two grain lines */
         floor_quad_m(0, -20, 40, 2, d[0], d[1], d[2], ZB_BAND);
@@ -2883,10 +2883,9 @@ static void draw_board_cell(int x, int y, int z, int mat) {
     }
 }
 /* the whole lane board: every lane column (the lane plus one outer ring cell each side, lat = m*100) walked in
- * 100-unit steps along the route, each point placed on its board cell by board_cell_r.  On a straight run that
- * is the true checker strip; through a corner chamfer the columns follow the diagonal cell rows (the original's
- * 45-degree corner run) and two s steps that snap to the same cell draw only once, so the board is one solid
- * diagonal band with no holes and no doubled cells. */
+ * 100-unit steps along the route.  Each cell is a curved quad between its s and lat edges (draw_board_cell), so
+ * the checker strip follows the rounded track smoothly with no gaps, no doubled cells and one clear square per
+ * 100-unit step; on a legacy chamfer corner the test is still the diagonal cell row. */
 static void draw_board(void) {
     for (int r = 0; r <= cp->nbr; r++) {
         int L = route_len(r);
@@ -2894,13 +2893,10 @@ static void draw_board(void) {
         int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
         int nc = hw / 100 + 1; if (nc < 2) nc = 2; if (nc > 4) nc = 4;   /* lane columns + the outer ring cell */
         for (int m = -nc; m <= nc; m++) {
-            int lx = 0, lz = 0, have = 0;
             for (int s = 0; s < L - 50; s += 100) {
-                int x, z, a; board_cell_r(r, s, m * 100, &x, &z, &a);
-                if (have && x == lx && z == lz) continue;   /* two rows of a diagonal corner run share one cell */
-                lx = x; lz = z; have = 1;
-                if (!visible(x, z, 70)) continue;
-                draw_board_cell(x, ground_y_r(r, s, m * 100), z, board_mat(r, s, L));
+                int x, z, a; track_pos_r(r, s, m * 100, &x, &z, &a);
+                if (!visible(x, z, 90)) continue;
+                draw_board_cell(r, s, m * 100, board_mat(r, s, L), (s / 100 + m) & 1);
             }
         }
     }
@@ -2908,19 +2904,19 @@ static void draw_board(void) {
 /* the gold direction marker: a small plain gold kite lying flat on the lane cell ahead of Mr. Domino,
  * pointing from that cell to the next cell on his route.  The original shows a small gold kite with a darker
  * folded half and no outline flat on the floor ahead of him (shots/orig_events/orig_play_band_8300.png,
- * orig_play_band_9500.png); drawing it as an arrowhead that follows the grid, and the cell it sits on, are
- * this build's reading (docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md).  Corners are in WORLD coordinates on
- * the snapped cells, so the head points along a grid axis exactly. */
+ * orig_play_band_9500.png); drawing it as an arrowhead, and the cell it sits on, are this build's reading
+ * (docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md).  The vector points from the cell ahead to the next one, so the
+ * head follows the rounded track exactly. */
 static void draw_dir_arrow(int x, int y, int z, int dx, int dz) {
-    int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
-    if (ux == 0 && uz == 0) return;
-    int px = -uz, pz = ux;                       /* sideways unit vector */
+    if (dx == 0 && dz == 0) return;
+    int ang = ang_to(dx, dz), ux = COS(ang), uz = SIN(ang);   /* unit direction in 4096ths */
+    int px = -uz, pz = ux;                                      /* sideways unit vector */
     const int tip = 34, back = -26, side = 28, notch = -7;
     int yy = y + 6;
-    int tX = x + ux * tip, tZ = z + uz * tip;
-    int lX = x + ux * back + px * side, lZ = z + uz * back + pz * side;
-    int rX = x + ux * back - px * side, rZ = z + uz * back - pz * side;
-    int nX = x + ux * notch, nZ = z + uz * notch;
+    int tX = x + ((ux * tip) >> 12), tZ = z + ((uz * tip) >> 12);
+    int lX = x + ((ux * back) >> 12) + ((px * side) >> 12), lZ = z + ((uz * back) >> 12) + ((pz * side) >> 12);
+    int rX = x + ((ux * back) >> 12) - ((px * side) >> 12), rZ = z + ((uz * back) >> 12) - ((pz * side) >> 12);
+    int nX = x + ((ux * notch) >> 12), nZ = z + ((uz * notch) >> 12);
     draw_floor_quadw(yy, tX, tZ, lX, lZ, nX, nZ, tX, tZ, 252, 214, 64, ZB_ARROW);
     draw_floor_quadw(yy, tX, tZ, nX, nZ, rX, rZ, tX, tZ, 206, 158, 36, ZB_ARROW);   /* darker folded half */
 }
@@ -2956,21 +2952,16 @@ static void draw_world(void) {
             int hw = cp->lane > 60 && cp->lane < LAT_MAX ? cp->lane : LANE_DEF;
             int nc = hw / 100; if (nc < 1) nc = 1; if (nc > 3) nc = 3;
             for (int m = -nc; m <= nc; m++) {
-                int lx = 0, lz = 0, have = 0;
                 for (int s = 0; s < L - 50; s += 100) {
                     int ds = s - cp->rs; if (ds < 0) ds += L;
                     if (ds >= cp->rlen) continue;
-                    int cx, cz, ca; board_cell_r(0, s, m * 100, &cx, &cz, &ca);
-                    if (have && cx == lx && cz == lz) continue;   /* diagonal run: one cell per step */
-                    lx = cx; lz = cz; have = 1;
-                    if (!visible(cx, cz, 70)) continue;
-                    /* the zone keeps the board's world-grid checker, in two strong tones of its colour, so
-                     * every cell in the zone is still a separate square the player can count */
-                    int gx = cx / 100, gz = cz / 100;
-                    if (gx < 0) gx = -gx; if (gz < 0) gz = -gz;
-                    int f = ((gx + gz) & 1) ? 4 : 8;
-                    draw_floor_quad(cx, ground_y_r(0, s, m * 100) + 4, cz, 0, 0, 0, 44, 44,
-                                    (RC[ci][0] * f) >> 3, (RC[ci][1] * f) >> 3, (RC[ci][2] * f) >> 3, -6);
+                    int cx, cz, ca; track_pos_r(0, s, m * 100, &cx, &cz, &ca);
+                    if (!visible(cx, cz, 80)) continue;
+                    /* the zone keeps the board's checker parity, in two strong tones of its colour, and its
+                     * cells follow the rounded track like the board cells so the path stays clear */
+                    int f = ((s / 100 + m) & 1) ? 4 : 8;
+                    board_quad(0, s, m * 100, ground_y_r(0, s, m * 100) + 4, 44, 44,
+                               (RC[ci][0] * f) >> 3, (RC[ci][1] * f) >> 3, (RC[ci][2] * f) >> 3, -6);
                 }
             }
         }
@@ -2992,11 +2983,10 @@ static void draw_world(void) {
      * (decorative; the player's own white dominoes are the ones that fall) */
     if (state != ST_TITLE && state != ST_CARD) {
         int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
-        int gl = -(hw + 100); if (gl < -400) gl = -400;
+        int gl = cell_lat(-(hw + 100));
         for (int k = 0; k < 4; k++) {
             int gs = 100 + k * 100, gx, gz, ga;
-            track_pos_r(0, gs, gl, &gx, &gz, &ga);
-            gx = snap_cell(gx); gz = snap_cell(gz);
+            board_cell_r(0, gs, gl, &gx, &gz, &ga);
             if (!visible(gx, gz, 140)) continue;
             int gy = ground_y_r(0, gs, gl);
             draw_floor_tile(gx, gy + 3, gz, (1024 - ga) & 4095, 30, 40, 24, 50, -6);
@@ -3011,6 +3001,7 @@ static void draw_world(void) {
         int x, z, a; board_cell_r(gr, gad[g].s, gad[g].lat, &x, &z, &a);
         if (!visible(x, z, 200)) continue;
         int y = ground_y_r(gr, gad[g].s, gad[g].lat);
+        int yawp = (1024 - a) & 4095;   /* the pad square and its picture follow the rounded cell's direction */
         /* the switch tile: one flat printed square cell like the original's floor switches: a plain state
          * colour square with the gadget's own picture on it (no rim, no ring, no floating gem) */
         {
@@ -3020,17 +3011,17 @@ static void draw_world(void) {
             else if (gad[g].required) { cr = 255; cg = 64; cb = 48; }
             else { cr = 70; cg = 210; cb = 255; }
             int lit = gad[g].fired ? 6 : 8;
-            draw_floor_quad(x, y + 5, z, 0, 0, 0, 44, 44, (cr * lit) >> 3, (cg * lit) >> 3, (cb * lit) >> 3, -9);
+            draw_floor_quad(x, y + 5, z, yawp, 0, 0, 44, 44, (cr * lit) >> 3, (cg * lit) >> 3, (cb * lit) >> 3, -9);
             {
                 int u0, v0, u1, v1, ptsb, pclut, dim = gad[g].fired ? 112 : 128;
                 if (gad[g].itsb) {
-                    draw_floor_tex(x, y + 6, z, 0, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 36, 36,
+                    draw_floor_tex(x, y + 6, z, yawp, gad[g].iu0, gad[g].iv0, gad[g].iu1, gad[g].iv1, 36, 36,
                                    gad[g].itsb, gad[g].iclut, dim, -11);
                 } else if (prop_face(&propO[gad[g].prop], &u0, &v0, &u1, &v1, &ptsb, &pclut)) {
                     int du = u1 - u0 + 1, dv = v1 - v0 + 1, w = 76, h = 76;
                     if (du > 0 && dv > 0) { h = 76 * dv / du; if (h > 76) { h = 76; w = 76 * du / dv; } }
                     if (w < 24) w = 24; if (h < 24) h = 24;
-                    draw_floor_tex(x, y + 6, z, 0, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
+                    draw_floor_tex(x, y + 6, z, yawp, u0, v0, u1, v1, w / 2, h / 2, ptsb, pclut, dim, -11);
                 }
             }
         }
@@ -3080,7 +3071,7 @@ static void draw_world(void) {
         int x, z, a; board_cell_r(tr, tiles[i].s, tiles[i].lat, &x, &z, &a);
         if (!visible(x, z, 160)) continue;
         int kind = tiles[i].kind, on = (frame_no >> 3) & 1;
-        int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = 0;
+        int ty = ground_y_r(tr, tiles[i].s, tiles[i].lat), yw = (1024 - a) & 4095;
         int tc[3] = { 120, 236, 140 };
         if (kind == TK_RESET) { tc[0] = 250; tc[1] = 110; tc[2] = 200; }
         else if (kind == TK_ACCEL) { tc[0] = 96; tc[1] = 176; tc[2] = 255; }
@@ -3643,7 +3634,6 @@ static void hud(void) {
     if ((state == ST_RUN || state == ST_CHAIN) && stam <= HURRY_UP && (frame_no & 16))
         bub_text_c(64, 2, "HURRY UP", 110, 170, 255);
     if (state == ST_CUT && cut_t < 5) ui_tile(0, 0, SW, SH, 255, 255, 255, 1);   /* white flash when a trick fires */
-    if (room_flash > 0) ui_tile(0, 0, SW, SH, 255, 255, 255, room_flash <= 2 ? 1 : 0);   /* white flash on a stage-1 room change */
     if (pop_t > 0) {
         int sx, sy;
         if (world_to_screen(pop_x, pop_y + (POP_TIME - pop_t) / 2, pop_z, &sx, &sy) && (pop_t > 10 || (frame_no & 2))) {
@@ -3733,7 +3723,7 @@ static void rail_cam(int fs, int *back, int *hgt, int *pitch, int *yaw_off, int 
 
 /* ---------------------------------------------------------------- one frame */
 static void game_frame(void) {
-    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (banner_t > 0) banner_t--; if (room_flash > 0) room_flash--; se_tick();
+    frame_no++; read_pad(); attract_tick(); timer++; if (mc_msg_t > 0) mc_msg_t--; if (pop_t > 0) pop_t--; if (banner_t > 0) banner_t--; se_tick();
     if (state == ST_RUN) run_intro_t++;
     if (cp) for (int i = 0; i < cp->ntile; i++) if (tile_hit_t[i] > 0) tile_hit_t[i]--;   /* also during the chain and its cutscenes */
     bgm_tick();
@@ -3967,11 +3957,6 @@ static void game_frame(void) {
         } else if (timer > 40 && uiexit) { reset_level(); state = ST_TITLE; timer = 0; se_play(SE_BACK); }                   /* the original's CIRCLE = EXIT: back to the title */
         break;
     }
-    if ((state == ST_RUN || state == ST_CHAIN || state == ST_CUT) && stage == 0 && route == 0 && cp && cp->len > 0) {
-        int q = cur_s(PS) * 4 / cp->len; if (q < 0) q = 0; if (q > 3) q = 3;
-        if (room_q >= 0 && q != room_q) room_flash = 4;   /* stage 1: white flash when the room floor changes */
-        room_q = q;
-    } else if (state != ST_RUN && state != ST_CHAIN && state != ST_CUT) room_q = -1;
     if (state == ST_TITLE || state == ST_MENU || state == ST_OPTIONS || state == ST_RANKING || state == ST_HOWTO
         || state == ST_SELECT || state == ST_NUMBER || state == ST_SPEED
         || state == ST_INTRO || state == ST_SOUND || state == ST_MEMCARD || state == ST_ENDING || state == ST_NOTICE) {

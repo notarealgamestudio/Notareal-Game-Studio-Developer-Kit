@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Grid-board pass for Mr. Domino 2.
+"""Rounded-track pass for Mr. Domino 2.
 
-The owner showed that the original game's course is a board of 100 x 100 unit square cells: the lane is a
-checkerboard strip of square tiles, every domino, floor tile and switch sits on one square, and the course
-turns at right angles on that grid (see docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md and the original captures
-in shots/orig_events/).  Earlier passes added rounded rectangles, fillets and curves; those hide the cell
-grid, so the player cannot count spaces or read the direction.  This pass builds every campaign part as a
-rectilinear loop on the 100-unit world grid, authored as editor JSON:
-  * the loop is a rectangle (or the Diner's L shape), with all corners at 90 degrees on 100-unit points and
-    no fillet: straight runs joined at right angles, a flat floor (no raised ramps),
-  * every corner and the start point sit on the 100-unit cell grid, so the 100-unit cells along the course
-    are exact world-grid squares and line up with the dominoes, floor tiles and switches,
-  * the part's own tricks, tiles, intruder and original branches are kept (with their values, cutscene
-    moves, icons and positions); the branches are rectilinear too and leave/join the main lane on the grid,
-  * every trick, tile and the intruder stay inside the loop's length.
+The owner wants the main loops to feel like the original game's circular tracks: a clear, smooth path with no
+sharp corners and no sudden change of direction.  Every campaign part's main loop is therefore a smooth rounded
+track with no 45-degree corner chamfers (see docs/MR_DOMINO_ORIGINAL_BOARD_AND_TILES.md and the original captures
+in shots/orig_events/):
+  * the loop is a rounded rectangle (or the Diner's L shape with a 470-unit fillet), a flat floor (no raised
+    ramps), with corner arcs big enough that the heading turns only a little every 32-unit track sample,
+  * the loop length is a multiple of 100 (and of 32), so the engine's 100-unit board cells (s = 0, 100, ...)
+    tile the whole loop with no seam: the board cells follow the curve and each cell is one clear square,
+  * the part's own tricks, tiles, intruder and branches are kept (with their values, cutscene moves, icons and
+    positions scaled to the new loop lengths); the straight stockroom branch stays straight and the three bent
+    branches use 45-degree bevels with a 500-unit fillet, so their own board cells turn cleanly too,
+  * every trick, tile and the intruder stay inside the loop's length; no chamfer tables are emitted.
+
 Run from the project dir:
 
     python3 tools/gen_routes.py
@@ -55,26 +55,28 @@ def _grect(x0, z0, x1, z1, start_x, lane=220):
     return _gloop([[start_x, z1], [x1, z1], [x1, z0], [x0, z0], [x0, z1]], lane)
 
 
-GRID_LOOPS = {
-    (1, 0): _grect(-2400, -1900, 2400, 1900, -1000),
-    (2, 0): _grect(-2500, -1800, 2500, 1800, -1100),
-    (3, 0): _gloop([[-1000, 2200], [2700, 2200], [2700, 300], [500, 300], [500, -2600], [-2700, -2600], [-2700, 2200]]),
-    (4, 0): _grect(-2500, -2200, 2500, 2200, -1000),
-    (5, 0): _grect(-4300, -1000, 4300, 1000, -2200),
-    (6, 0): _grect(-3400, -2300, 3400, 2300, -1600),
-    (7, 0): _grect(-1100, -800, 1100, 800, -500),
-    (7, 1): _grect(-1200, -900, 1200, 900, -500),
-    (7, 2): _grect(-1100, -800, 1100, 800, -500),
-    (8, 0): _grect(-1200, -900, 1200, 900, -500, 240),
+ROUND_LOOPS = {
+    (1, 0): {"kind": "rounded_rect", "rect": [-2400, -1900, 2400, 1900], "r": 1640, "start_x": 0, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (2, 0): {"kind": "rounded_rect", "rect": [-2500, -1800, 2500, 1800], "r": 1183, "start_x": -1100, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (3, 0): {"kind": "waypoints", "points": [[-1000, 2200], [2700, 2200], [2700, 300], [500, 300], [500, -2600], [-2700, -2600], [-2700, 2200]], "fillet": 470, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (4, 0): {"kind": "rounded_rect", "rect": [-2500, -2200, 2500, 2200], "r": 1183, "start_x": -1000, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (5, 0): {"kind": "rounded_rect", "rect": [-4300, -1000, 4300, 1000], "r": 717, "start_x": -2200, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (6, 0): {"kind": "rounded_rect", "rect": [-3400, -2300, 3400, 2300], "r": 1649, "start_x": -1600, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (7, 0): {"kind": "rounded_rect", "rect": [-1100, -800, 1100, 800], "r": 708, "start_x": 0, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (7, 1): {"kind": "rounded_rect", "rect": [-1200, -900, 1200, 900], "r": 717, "start_x": 0, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (7, 2): {"kind": "rounded_rect", "rect": [-1100, -800, 1100, 800], "r": 708, "start_x": 0, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (8, 0): {"kind": "rounded_rect", "rect": [-1200, -900, 1200, 900], "r": 717, "start_x": 0, "lane": 240, "heights": {"mode": "const", "y": 0}},
 }
-# Branches are grid ways too: rectilinear, points multiples of 100, first and last on the main lane's centre line.
-GRID_BRANCH_PTS = {
-    "STOCKROOM DETOUR": [[2400, 0], [900, 0], [0, 0], [-900, 0], [-2400, 0]],
-    "SHELF CLIMB": [[1100, -1800], [1100, -900], [-1100, -900], [-1100, -1800]],
-    "SAND RAMP": [[-1700, 1000], [-1700, 1800], [1700, 1800], [1700, 1000]],
-    "FOOTBRIDGE": [[1600, -2300], [1600, -1500], [-1600, -1500], [-1600, -2300]],
+# Branches: points from fork to join plus a smooth corner radius (0 = straight detour).
+# Branches: points from fork to join plus a smooth corner radius (0 = straight detour).  The three bent
+# branches use 45-degree bevels and a 500-unit fillet so the inner lane (and its board cells, lat up to 300)
+# still turns cleanly around the corner with no pinched or crossed cells.
+BRANCH_WAYS = {
+    "STOCKROOM DETOUR": {"points": [[2400, 0], [900, 0], [0, 0], [-900, 0], [-2400, 0]], "fillet": 0},
+    "SHELF CLIMB": {"points": [[1100, -1800], [1100, -1300], [700, -900], [-700, -900], [-1100, -1300], [-1100, -1800]], "fillet": 500},
+    "SAND RAMP": {"points": [[-1700, 1000], [-1700, 1450], [-1350, 1800], [1350, 1800], [1700, 1450], [1700, 1000]], "fillet": 500},
+    "FOOTBRIDGE": {"points": [[1600, -2300], [1600, -1850], [1250, -1500], [-1250, -1500], [-1600, -1850], [-1600, -2300]], "fillet": 500},
 }
-
 # Extra optional side branches: (name, side (+1 left / -1 right), fork fraction, join fraction).
 NEW_BRANCHES = {
     (1, 0): [("PRODUCE AISLE", -1, 0.32, 0.70)],
@@ -267,22 +269,19 @@ def _bends(pts):
 
 
 def build_part(path, sid, pi, base, doc_part):
-    """Grid loop for one part: a straight-sided right-angle ring on the 100-unit grid (no fillet, no curve).
+    """Smooth loop for one part: a rounded track (big corner radius or fillet) on the 100-unit cell grid.
     Tricks, tiles, intruder and the original branches stay as they are in the stage JSON; the branches take
-    their grid ways from GRID_BRANCH_PTS (rectilinear, fillet 0)."""
-    loop = dict(GRID_LOOPS[(sid, pi)])
-    loop["points"] = [list(q) for q in loop["points"]]
-    loop["fillet"] = 0
-    loop["heights"] = {"mode": "const", "y": 0}
+    their ways and fillet from BRANCH_WAYS."""
+    loop = json.loads(json.dumps(ROUND_LOOPS[(sid, pi)]))
     keep = {b["name"] for b in base.get("branches", [])}
     branches = []
     for b in doc_part.get("branches", []):
         if b.get("name") not in keep:
             continue
         nb = dict(b)
-        if b.get("name") in GRID_BRANCH_PTS:
-            nb["points"] = [list(q) for q in GRID_BRANCH_PTS[b["name"]]]
-            nb["fillet"] = 0
+        if b.get("name") in BRANCH_WAYS:
+            nb["points"] = [list(q) for q in BRANCH_WAYS[b["name"]]["points"]]
+            nb["fillet"] = BRANCH_WAYS[b["name"]]["fillet"]
         branches.append(nb)
     tmp = _tmp_part(loop)
     new_pts, _ = mt.build(path, tmp)
@@ -312,34 +311,39 @@ def apply_all(check_only=False):
     return ok
 
 
-def grid_loop_error(lp):
-    """None when the loop is a closed rectilinear polygon on the 100-unit cell grid, else the fault."""
-    if lp.get("fillet"):
-        return "loop.fillet must be 0: the course turns at right angles, it has no rounded bend"
-    pts = lp.get("points")
-    if not isinstance(pts, list) or len(pts) < 4:
-        return "grid loop needs at least four points"
-    n = len(pts)
-    for q in pts:
-        if not (isinstance(q, list) and len(q) == 2):
-            return "loop point is not [x, z]"
-        if q[0] % 100 or q[1] % 100:
-            return "loop point [%d, %d] is not on the 100-unit cell grid" % (q[0], q[1])
-    turns = 0
+def loop_curve_error(lp):
+    """None when the loop is a smooth rounded track (rounded_rect or filleted waypoints), else the fault."""
+    kind = lp.get("kind")
+    if kind == "rounded_rect":
+        x0, z0, x1, z1 = lp.get("rect", [0, 0, 0, 0]); r = lp.get("r", 0)
+        if not (x1 - x0 > 2 * r and z1 - z0 > 2 * r and r >= 200):
+            return "rounded_rect loop needs a large corner radius (200 or more) that fits its rect"
+        sx = lp.get("start_x", 0)
+        if not (x0 + r <= sx <= x1 - r):
+            return "rounded_rect start_x %d is not on the straight run between the corner arcs" % sx
+        return None
+    if kind == "waypoints":
+        if not lp.get("fillet") or lp.get("fillet") < 100:
+            return "waypoint loop needs a corner fillet of 100 or more: the track turns smoothly, it has no sharp corners"
+        return None
+    return "loop kind must be rounded_rect or waypoints"
+
+
+def track_turns(pts, closed=True):
+    n = len(pts); mturn = 0.0; aturn = 0.0; nturns = 0
     for i in range(n):
-        a = pts[i]; b = pts[(i + 1) % n]; c = pts[(i + 2) % n]
-        d1 = (b[0] - a[0], b[1] - a[1]); d2 = (c[0] - b[0], c[1] - b[1])
-        if (d1[0] == 0) == (d1[1] == 0) or (d2[0] == 0) == (d2[1] == 0):
-            return "segment at point %d is not a straight horizontal or vertical run" % (i + 1)
-        cross = d1[0] * d2[1] - d1[1] * d2[0]; dot = d1[0] * d2[0] + d1[1] * d2[1]
-        if cross == 0 and dot > 0:
-            continue                       # straight on (the start point sits inside an edge)
-        if cross == 0 or dot != 0:
-            return "corner at point %d is not a right angle" % ((i + 1) % n + 1)
-        turns += 1 if cross > 0 else -1
-    if abs(turns) != 4:
-        return "loop turns net %d right angles (a closed simple rectilinear loop turns four)" % abs(turns)
-    return None
+        if not closed and (i == 0 or i == n - 1):
+            continue
+        a0 = pts[(i - 1) % n]; a1 = pts[i]; a2 = pts[(i + 1) % n]
+        h1 = math.atan2(a1[1] - a0[1], a1[0] - a0[0]) if (a1 != a0) else 0.0
+        h2 = math.atan2(a2[1] - a1[1], a2[0] - a1[0]) if (a2 != a1) else h1
+        t = (h2 - h1 + math.pi) % (2 * math.pi) - math.pi
+        aturn += t
+        if abs(t) > 0.003:
+            nturns += 1
+        if abs(t) > mturn:
+            mturn = abs(t)
+    return aturn, mturn, nturns
 
 
 def check_stage(path, sid, doc):
@@ -347,34 +351,17 @@ def check_stage(path, sid, doc):
     ok = True
     for pi, part in enumerate(parts):
         lp = part["loop"]
-        gerr = grid_loop_error(lp)
+        lerr = loop_curve_error(lp)
         try:
             pts, y = mt.build(path, part)
         except ValueError as e:
             print("FAIL stage %d part %d: %s" % (sid, pi + 1, e)); ok = False; continue
         L = len(pts) * STEP
-        # grid-board course: straight runs and right-angle corners on the 100-unit grid.  A corner that falls
-        # between two 32-unit samples is spread over two samples (each under 0.90 rad); a corner that lands
-        # exactly on a sample turns the full 1.57 rad in one step.  A rounded bend (fillet) turns gradually
-        # over many samples; a chicane or comb doubles back (turns over 1.60 rad).  So: no sample may turn more
-        # than 90 degrees, and the number of turning samples must be at most two per polygon corner.
-        n_pts = len(pts); mturn = 0.0; aturn = 0.0; nturns = 0
-        for i in range(n_pts):
-            a0 = pts[(i - 1) % n_pts]; a1 = pts[i]; a2 = pts[(i + 1) % n_pts]
-            h1 = math.atan2(a1[1] - a0[1], a1[0] - a0[0]) if (a1 != a0) else 0.0
-            h2 = math.atan2(a2[1] - a1[1], a2[0] - a1[0]) if (a2 != a1) else h1
-            t = abs((h2 - h1 + math.pi) % (2 * math.pi) - math.pi)
-            aturn += t
-            if t > 0.05:
-                nturns += 1
-            if t > mturn:
-                mturn = t
-        # grid cells: the polygon perimeter is a multiple of 100 (segments on the 100 grid), and the sampled
-        # track runs a few units past it to the next 32-unit sample (1..32), so rows at 0, 100, 200 ... all
-        # sit on world-grid cell centres and the wrap seam takes the extra 1..32 units.
-        perim = sum(abs(lp["points"][(i + 1) % len(lp["points"])][0] - lp["points"][i][0]) +
-                    abs(lp["points"][(i + 1) % len(lp["points"])][1] - lp["points"][i][1]) for i in range(len(lp["points"])))
-        cell_ok = (perim % 100 == 0) and (perim % 32 != 0) and (1 <= L - perim <= 32)
+        aturn, mturn, nturns = track_turns(pts, True)
+        # smooth loop: rounded arcs turn the heading a little every 32 units, never a sharp corner; the loop
+        # length is a multiple of 100 so the 100-unit board cells (s = 0, 100, ...) tile the loop with no seam.
+        cell_ok = (L % 100 == 0)
+        smooth_ok = (mturn <= 0.25 and abs(abs(aturn) - 2 * math.pi) < 0.05 and nturns >= 16)
         f_ok = True
         for t in part.get("tricks", []):
             if not (0 <= t["s"] < L):
@@ -383,7 +370,7 @@ def check_stage(path, sid, doc):
             if not (0 <= t["s"] < L):
                 print("FAIL stage %d part %d: tile at s=%d, off the %d unit loop" % (sid, pi + 1, t["s"], L)); f_ok = False
         intr = part.get("intruder", {})
-        if not (0 <= intr.get("lo", 0) < intr.get("hi", 0) < L):
+        if not (0 <= intr.get("lo", 0) < intr.get("hi", 0) <= L):
             print("FAIL stage %d part %d: intruder patrol %r does not fit the %d unit loop" % (sid, pi + 1, intr, L)); f_ok = False
         br_ok = True
         for b in part.get("branches", []):
@@ -393,30 +380,26 @@ def check_stage(path, sid, doc):
                 print("FAIL stage %d part %d branch: %s" % (sid, pi + 1, e)); br_ok = False; continue
             if bb["fork_s"] >= bb["join_s"]:
                 print("FAIL stage %d part %d branch %s: fork is not before join" % (sid, pi + 1, b.get("name"))); br_ok = False
-            # branches are grid ways too: right-angle rectilinear runs on the 100-unit grid, no fillet
-            bp = b.get("points") or []
-            if b.get("fillet"):
-                print("FAIL stage %d part %d branch %s: fillet must be 0 on the grid board" % (sid, pi + 1, b.get("name"))); br_ok = False
-            for q in bp:
-                if q[0] % 100 or q[1] % 100:
-                    print("FAIL stage %d part %d branch %s: point [%d, %d] is not on the 100-unit cell grid" % (sid, pi + 1, b.get("name"), q[0], q[1])); br_ok = False; break
-            for q0, q1 in zip(bp, bp[1:]):
-                if (q0[0] != q1[0]) and (q0[1] != q1[1]):
-                    print("FAIL stage %d part %d branch %s: a run is diagonal, not a straight grid run" % (sid, pi + 1, b.get("name"))); br_ok = False; break
-        if gerr:
-            print("FAIL stage %d part %d: %s" % (sid, pi + 1, gerr))
+            bat, bmt, bnt = track_turns(bb["pts"], False)
+            if bnt > 0 and bmt > 0.25:
+                print("FAIL stage %d part %d branch %s: a 32-unit sample turns %.2f rad (sharp branch corner)" % (sid, pi + 1, b.get("name"), bmt)); br_ok = False
+            for t in b.get("tiles", []):
+                if not (0 <= t["s"] < bb["len"]):
+                    print("FAIL stage %d part %d branch %s: tile at s=%d is off the %d unit branch" % (sid, pi + 1, b.get("name"), t["s"], bb["len"])); br_ok = False
+            for t in b.get("tricks", []):
+                if not (0 <= t["s"] < bb["len"]):
+                    print("FAIL stage %d part %d branch %s: trick at s=%d is off the %d unit branch" % (sid, pi + 1, b.get("name"), t["s"], bb["len"])); br_ok = False
+        if lerr:
+            print("FAIL stage %d part %d: %s" % (sid, pi + 1, lerr))
             ok = False
-        if gerr is None and not cell_ok:
-            print("FAIL stage %d part %d: the loop perimeter (%d) is not a clean 100-unit grid perimeter (L=%d)" % (sid, pi + 1, perim, L))
+        if lerr is None and not cell_ok:
+            print("FAIL stage %d part %d: loop length %d is not a multiple of 100 (board cells would leave a seam)" % (sid, pi + 1, L))
             ok = False
-        if mturn > 1.60:
-            print("FAIL stage %d part %d: a 32-unit sample turns %.2f rad (a grid corner is 90 degrees at most)" % (sid, pi + 1, mturn))
+        if lerr is None and not smooth_ok:
+            print("FAIL stage %d part %d: track is not smooth (maxturn %.3f rad, turns %d, total %.2fpi)" % (sid, pi + 1, mturn, nturns, aturn / math.pi))
             ok = False
-        if nturns > 2 * len(lp["points"]):
-            print("FAIL stage %d part %d: the course turns over %d samples (a bent curve, not right-angle corners)" % (sid, pi + 1, nturns))
-            ok = False
-        good = (lp["kind"] == "waypoints" and lp.get("fillet", 0) == 0 and gerr is None and cell_ok and mturn <= 1.60 and nturns <= 2 * len(lp["points"]) and f_ok and br_ok)
-        print("%s stage %d part %d: L=%d turn=%.2fpi maxturn=%.2f corners=%d branches=%d" % (
+        good = (lerr is None and cell_ok and smooth_ok and f_ok and br_ok)
+        print("%s stage %d part %d: L=%d turn=%.2fpi maxturn=%.3f bends=%d branches=%d" % (
             "PASS" if good else "FAIL", sid, pi + 1, L, aturn / math.pi, mturn, nturns, len(part.get("branches", []))))
         ok = ok and good
     return ok

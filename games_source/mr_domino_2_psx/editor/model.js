@@ -136,14 +136,21 @@
         return out;
     }
     function resample(pts) {
-        const out = [pts[0]]; let acc = 0;
+        /* n samples of equal arc length; n is the nearest multiple of 25 to perimeter/STEP, so n*32 is a
+         * multiple of 100 (the 100-unit board cells tile the loop) and the closing gap matches every other gap */
+        const segs = [], cum = [0];
         for (let i = 0; i < pts.length; i++) {
             const a = pts[i], b = pts[(i + 1) % pts.length];
-            const d = Math.hypot(b[0] - a[0], b[1] - a[1]); acc += d;
-            while (acc >= STEP) {
-                const t = d ? 1 - (acc - STEP) / d : 0;
-                out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); acc -= STEP;
-            }
+            const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            segs.push([a[0], a[1], b[0], b[1], d]); cum.push(cum[cum.length - 1] + d);
+        }
+        const total = cum[cum.length - 1], n = Math.max(25, Math.floor(total / STEP / 25 + 0.5) * 25), out = [];
+        let si = 0;
+        for (let k = 0; k < n; k++) {
+            const d = total * k / n;
+            while (si < segs.length - 1 && d >= cum[si + 1]) si++;
+            const [ax, az, bx, bz, ln] = segs[si], t = ln < 1e-9 ? 0 : (d - cum[si]) / ln;
+            out.push([ax + (bx - ax) * t, az + (bz - az) * t]);
         }
         return out;
     }
@@ -273,7 +280,7 @@
         const pts = resampleOpen(wpts);
         if (pts.length < 3) throw new Error('branch is shorter than 3 samples');
         const sEng = br.fillet ? null : wpts.map(p => nearIdx(pts, p) * STEP);
-        const corners = polyCorners(raw, false, 0, 0, wpts, sEng);
+        const corners = br.fillet ? [] : polyCorners(raw, false, 0, 0, wpts, sEng);
         return { pts, len: (pts.length - 1) * STEP, closed: false, fork_s: k * STEP, join_s: j * STEP, corners };
     };
     M.tracksForPart = part => {

@@ -57,7 +57,7 @@ ok([...campaignKinds].every(k => kinds.includes(k)), 'every tile kind used in th
 const st = M.defaultStage(9);
 eq(M.validate(st).length, 0, 'new blank stage is valid');
 ok(pyStage(st, 'blank').ok, 'new blank stage passes the real stage_data.py and make_track.py');
-ok(st.title === 'NEW STAGE' && st.track === 'T9' && M.mainTrack(st).len === 16288, 'new stage has its own id, track name and loop length');
+ok(st.title === 'NEW STAGE' && st.track === 'T9' && M.mainTrack(st).len === 16000, 'new stage has its own id, track name and loop length');
 
 const p0 = M.makeMultiPart(st)[0];
 ok(M.addTrick(p0, 0, 3008, 0, false) && p0.tricks[p0.tricks.length - 1].required === false, 'optional trick switch can be placed on the main loop');
@@ -108,15 +108,24 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
     }
     ok(okAll, 'the editor track corners are identical to the generated corner tables in tracks.h for every campaign loop, part and branch');
     const m0 = M.mainTrack(M.parts(stages[0])[0]);
-    eq(JSON.stringify(m0.corners[0]), JSON.stringify({ s: 3400, x: 2400, z: 1900, a_in: 0, a_out: 3072, k: 400 }), 'the Quick Mart first corner (C=2400,1900, k=400)');
-    const near = (p, x, z) => Math.abs(p[0] - x) < 0.01 && Math.abs(p[1] - z) < 0.01;
-    ok(near(M.pointAt(m0, 3000, 0), 2000, 1900) && near(M.pointAt(m0, 3400, 0), 2200, 1700) && near(M.pointAt(m0, 3800, 0), 2400, 1500),
-        'the corner chamfer runs on the 45-degree diagonal from (2000,1900) to (2400,1500): centre lane steps 200x200 through the chord midpoint (2200,1700)');
-    ok(near(M.pointAt(m0, 3400, -200), 2300, 1800) && near(M.pointAt(m0, 3000, 200), 2000, 1700) && near(M.pointAt(m0, 2999, 200), 1999, 1700),
-        'the chamfer follows the lane (outside lane 600x600 = 7 diagonal cells) and joins the straight track without a jump');
-    for (const [s, lat] of [[3400, 0], [3400, -150], [3150, 120], [3650, -80], [4000, 200]]) {
+    eq(m0.corners.length, 0, 'the Quick Mart loop is a smooth rounded track with no corner chamfer tables');
+    const near = (p, x, z, tol) => Math.abs(p[0] - x) < (tol || 0.05) && Math.abs(p[1] - z) < (tol || 0.05);
+    ok(near(M.pointAt(m0, 0, 0), 0, 1900), 'the Quick Mart loop starts at (0, 1900) on its top straight');
+    ok(near(M.pointAt(m0, 760, 0), 759.18, 1899.99, 1), 'the Quick Mart straight runs to (759, 1900) where the big rounded corner arc begins');
+    ok(near(M.pointAt(m0, 3000, 0), 2364.96, 596.92, 0.5) && near(M.pointAt(m0, 3336, 0), 2399.97, 263.71, 0.5),
+        'the Quick Mart corner is one big arc (r=1640): by s=3000 the path has curved round to (2365, 597) and at s=3336 it joins the right straight at (2400, 264)');
+    ok(near(M.pointAt(m0, 3400, 0), 2400, 199.78, 0.5) && near(M.pointAt(m0, 3400, -200), 2600, 199.78, 0.5) && near(M.pointAt(m0, 3400, 200), 2200, 199.78, 0.5),
+        'the old chamfer corner at s=3400 is now the straight right leg: the lane offset is perpendicular to the track (2600 / 2200 across)');
+    for (const [s, lat] of [[0, 0], [760, 0], [1800, 0], [3000, -200], [3336, 0], [3400, 0], [3400, -150], [3500, 120], [3650, -80], [4200, 200], [10000, 100]]) {
         const p = M.pointAt(m0, s, lat), h = M.nearestOnTrack(m0, p[0], p[1]);
-        ok(Math.abs(h.s - s) <= 8 && Math.abs(h.lat - lat) <= 2, 'editor nearest point recovers s/lat at/around the corner (' + s + ',' + lat + ')');
+        ok(Math.abs(h.s - s) <= 8 && Math.abs(h.lat - lat) <= 2, 'editor nearest point recovers s/lat on the rounded corner (' + s + ',' + lat + ')');
+    }
+    {
+        const br = M.branchTrack(M.parts(stages[0])[0], M.parts(stages[0])[0].branches[0]);
+        eq(br.len, 4800, 'the Quick Mart straight stockroom branch is 4800 units');
+        eq(br.corners.length, 0, 'the straight branch has no corner table');
+        const pb = M.pointAt(br, 700, -40), hb = M.nearestOnTrack(br, pb[0], pb[1]);
+        ok(Math.abs(hb.s - 700) <= 64 && Math.abs(hb.lat + 40) <= 2, 'editor nearest point recovers s/lat on the straight branch');
     }
 }
 

@@ -5,23 +5,27 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 45th build (2 January 2027)
+## Current disc: 46th build (2 January 2027)
 
-`mr_domino_2.bin` 388,806,768 B (165,309 sectors, md5 `02bcfee2d15ad8d7058b49ead2d59d5d`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `8c030221c7a85faecc17dbf69b1aba9b`), built from this folder. The songs
+`mr_domino_2.bin` 388,905,552 B (165,351 sectors, md5 `c16f9fcf6942b5fcbb9ca847e7c42958`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `8ed549c842d2a8f32be84abcdc8133d8`), built from this folder. The songs
 are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
 reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
 tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
-`mr_domino_2.zip` (337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`) at https://gofile.io/d/bdgAXcOd
+`mr_domino_2.zip` (337,525,693 B, md5 `83781ae8b36baa89e7d65b569065dd2c`) at https://gofile.io/d/Hqlmmttp
 (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
-open the `.cue` with RetroArch pcsx_rearmed. This build makes every main loop a smooth rounded track (a big
-corner radius or fillet, no sharp corners), with curved board cells, arrow, pads and tiles that follow the
-curve; the stage 1 white room-change flash is gone; and holding lay while running fast puts one domino on
-every 100-unit cell with no skips. It keeps the 44th build's corner game fixes, room-varied camera rails,
-single-shot 30-frame trick cutscenes, 45-frame popup and 30 fps play. Details and checks: "Forty-fifth build"
-below, "Forty-fourth build" below and `docs/SESSION_LOG.md`.
+open the `.cue` with RetroArch pcsx_rearmed. This build compares every original stage's fork structure with the
+sequel levels and makes every branch leave and rejoin the main loop on the main tangent (cubic fork/join ramps,
+fillet 500), with the camera rail mapped from fork to join so the view is continuous at both ends: the Video
+Arcade gains two original-style forks (PRIZE CORNER CUT with optional CHANGE MACHINE and the raised HIGH SCORE
+LOOP with optional JOYSTICK), the Beach Boardwalk sand ramp (side corrected to -1) carries HOT DOG STAND and
+LIFEGUARD CHAIR, and the Train Station footbridge carries PORTER BELL and STEAM VENT. It
+keeps the 45th build's rounded loops, curved board cells, no room flash, no-skip laying, room-varied camera
+rails, single-shot 30-frame trick cutscenes, 45-frame popup and 30 fps play. Details and checks:
+"Forty-sixth build" below, `docs/MR_DOMINO_2_FORK_COMPARISON.md`, "Forty-fifth build" below and
+`docs/SESSION_LOG.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 45th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 46th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -288,18 +292,16 @@ what is built and what is still open).
 - The stages in this mirror now carry their own generated art sets (`tools/gen_stage_art.py`): stage 1
   FLR1/PRP1/S10-12/PAL1, stages 2-3 the same names with their number, stages 4-5 `STG4`/`STG5`, stage 6
   `STG6/FLR6,PRP6,S60-63,...`, stage 7 `STG6/FLR7,PRP7,S70-73,S7Y,PAL7`, stage 8 `STG8/FLR8,PRP8,S80-83,S8Y,PAL8`.
-  Loops after the route variety pass (step 7 of the look-and-feel plan, `tools/gen_routes.py`): Quick Mart 17152 +
-  Stockroom Detour 4992 + Produce Aisle 5216; Toy Store 17824 + Shelf Climb 3776 + Block Corner 4544; Diner
-  Kitchen 20416 + Pantry Pass 5568; Video Arcade 19328 + Token Run 3488; Beach Boardwalk 20736 + Sand Ramp 4736 +
-  Pier Path 5696; Train Station 22784 + Footbridge 4640 + Sleeper Walk 6496; Domino Factory parts 7360, 7456,
-  7104 (side lanes Belt Bypass 1504, Kiln Side 1664, Stage Side 1504); BATTLEFIELD 8192 + Dune Trail 2432.
-  Every part has 2-3 inward chicanes, one raised section with a ramp up and down (141-240 units; flat at the
-  start line, at every branch fork/join and at the trick pads; the main loop is drawn as a raised ribbon) and
-  at least one optional side branch with no switches or tiles of its own (stages 1, 2, 5, 6 have two). Tricks,
-  tiles and the intruder keep their s positions and fit the longer loops; `python3 tools/gen_routes.py --check`
-  verifies the variety rules. The floor slabs and rooms are rebuilt for the new loops (94-232 KB, inside the
-  288 KB buffer); scenery is placed beside each loop at least 450 units from every route on flat y=0 (53, 41,
-  48, 23, 48, 66, 12, 26 props). Stage JSON `"demo"` flags and the routes are editable in the stage editor. Stage 8 is the owner's hidden bonus level after his "Battle for Rhodesia" RTS idea (bushveld
+  Current routes (46th build, `tools/gen_routes.py`): Quick Mart 14400 + Stockroom Detour 5216; Toy Store 15200 +
+  Shelf Climb 2976; Diner Kitchen 19200 (no branch); Video Arcade 16800 + Prize Corner Cut 3776 + High Score
+  Loop 11232; Beach Boardwalk 20000 + Sand Ramp 4064; Train Station 20000 + Footbridge 3872; Domino Factory
+  parts 6400, 7200, 7200 (three parts, no branches); BATTLEFIELD 6400 (no branch). Main loops are rounded with
+  curved board cells; every branch leaves and rejoins on the main tangent through cubic entry/exit ramps with
+  fillet corners, and the camera rail maps branch course position from fork to join so the view is continuous at
+  every fork and join (see "Forty-sixth build" above and `docs/MR_DOMINO_2_FORK_COMPARISON.md`). The floor slabs
+  and rooms are rebuilt for the current loops; scenery is placed beside each loop at least 450 units from every
+  route on flat y=0 (53, 41, 48, 23, 48, 66, 12, 26 props). Stage JSON `"demo"` flags and the routes are editable
+  in the stage editor. Stage 8 is the owner's hidden bonus level after his "Battle for Rhodesia" RTS idea (bushveld
   firebase ring, gold mine, huts, convoy truck); the Rhodesia project itself is not in this repository, so the
   battle art is a new bushveld theme here. The old six-stage overlay text below describes the original-asset source
   data kept in the tools and history. Courses, switch positions and intruder positions are still ours, apart from
@@ -697,6 +699,47 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Forty-sixth build (2 January 2027, original fork comparison and tangent forks): the owner asked to go over all
+original levels and compare the way the forks in the path go, so everything works the same way as the original
+other than the sequel's deliberate new features.
+- **Original decode and comparison (`docs/MR_DOMINO_2_FORK_COMPARISON.md`):** re-decoded the six original stage
+  overlays (`overlay_dis.py --json`): stage 1 has 119 nodes / 73 lane-grid forks on its seven-column west lane
+  grid, stage 2 has 49 nodes / 2 same-point corner splits, stage 3 has 22 nodes / 0 forks, stage 4 has 81 nodes / 7 forks and
+  a raised deck, stage 5 has 104 nodes / 1 fork to a 42-node alternate route, and stage 6 has 3 parts with
+  forks 1/0/2. The new doc maps each original fork pattern to its sequel stage and lists the kept new features
+  (stockroom detour, shelf climb, 3-part factory, BATTLEFIELD).
+- **Tangent forks and joins (`tools/make_track.py`, `editor/model.js`, `tools/gen_routes.py`):** every branch
+  starts and ends on the exact main-loop sample and now leaves/meets the main loop on the main tangent through
+  cubic ramps; interior corners stay filleted at 500. `build_branch` and editor `branchTrack` mirror the same
+  ramps, and `gen_routes.py` rescales branch height knots, tiles and tricks to the new branch length so every
+  branch starts and ends at floor y 0. Branch waypoints: STOCKROOM DETOUR 5216 units, SHELF CLIMB 2976, SAND
+  RAMP 4064 (side fixed from +1 to -1 to match its outward geometry), FOOTBRIDGE 3872.
+- **Stage 4 forks restored (`stages/stage04.json`, `stages/stage05.json`, `stages/stage06.json`):** the Video
+  Arcade now has the original stage's two fork ideas: PRIZE CORNER CUT (flat 3776-unit shortcut, optional
+  CHANGE MACHINE) and HIGH SCORE LOOP (11232-unit raised outer route, deck y 420, optional JOYSTICK); all 7
+  required Video Arcade switches stay on the main ring. The Beach Boardwalk SAND RAMP carries the two optional
+  switches HOT DOG STAND and LIFEGUARD CHAIR (7 required stay on the main ring). The Train Station FOOTBRIDGE
+  carries the two optional switches PORTER BELL and STEAM VENT (8 required stay on the main ring). `gen_stage_art.py`,
+  `gen_camera.py` and the stage/track/editor headers were regenerated.
+- **Camera rail through forks (`src/main.c`):** `cam_s_r` maps branch course position linearly from `fork_s`
+  to `join_s` on the main loop before `rail_cam`, so the camera parameters at the fork and at the join match the
+  main loop exactly and change gently along the branch (no camera pop when the route changes).
+- **Tests:** host section 13b rewritten: 6 branches with planned content, optional switches on branch routes,
+  arcade raised deck 420, exact fork/join endpoints and headings within 8 degrees, smooth branch samples
+  (<=16 degrees per 32 units) and smooth height ramps; each branch midpoint is checked against the nearest main
+  loop sample so the steering side matches the side the branch lies on. Test 29 checks the camera phase mapping
+  and rail continuity through every branch fork and join. The test bot now bumps the first standing domino on
+  its current route and returns to the first domino's branch when that first line sits on a branch. Host harness
+  755 pass 0 fail ALL OK; `node ds/tests/test_domino2.js` 761 pass 0 fail; `node ds/tests/test_domino2_editor.js`
+  148 pass 0 fail (stockroom branch 5216, every campaign branch tangent check); `gen_routes.py`, `make_track.py`,
+  `gen_camera.py`, `stage_data.py` and `make_editor_data.py --check` pass; cmake build exit 0.
+- **New disc (46th build, rebuilt after the camera check):** `mr_domino_2.bin` 388,905,552 B (165,351 sectors), md5
+  `c16f9fcf6942b5fcbb9ca847e7c42958`; `mr_domino_2.cue` 347 B, md5 `8ed549c842d2a8f32be84abcdc8133d8`;
+  `mrdom2.exe` 983,040 B, md5 `024540406789adf920bd6298a1864e13`; `mr_domino_2.zip` 337,525,693 B, md5
+  `83781ae8b36baa89e7d65b569065dd2c`, GoFile https://gofile.io/d/Hqlmmttp .
+- **NOT VERIFIED:** real PSX hardware and the RG DS Plus; the new forks and branches in pcsx_rearmed (host,
+  editor and generator checks only); audio by ear.
 
 Forty-fifth build (2 January 2027, smooth rounded loop tracks and no-skip domino laying): the owner said every
 original track is basically a circle, the path must be clear, turns must be smooth and seamless with no flash

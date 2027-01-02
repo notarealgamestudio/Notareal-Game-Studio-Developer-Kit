@@ -3724,6 +3724,15 @@ static void attract_tick(void) {
     btn_prev = btn;
 }
 
+/* camera course phase: on a branch, map branch-local s from fork_s to join_s on the main loop so the rail
+ * anchors blend continuously through the fork and the join (no camera pop when the route changes) */
+static int cam_s_r(int r, int s) {
+    const part_t *st = cp ? cp : &STAGES[stage].parts[0];
+    const br_t *b = (r > 0 && r <= st->nbr) ? &st->br[r - 1] : 0;
+    if (!b || b->len <= 0) return s;
+    return b->fork_s + (int)((long long)s * (b->join_s - b->fork_s) / b->len);
+}
+
 /* camera rail: blend the part's anchors [s, back, height, pitch, yaw_offset, side] around the loop at course
  * position fs; falls back to the original-look chase view (670 back, 650 high, pitch 32, yaw 32, side 170: Dom
  * about 50 px tall and nearly upright in the lower left) when a part has no anchors */
@@ -4059,7 +4068,7 @@ static void game_frame(void) {
              * on the green numbered board.  The camera follows Dom (not the falling domino chain), turns smoothly
              * into bends, and the side offset moves the frame across him as in the original's room cameras. */
             int wx, wz, wa; track_pos_r(fr, fs, flat, &wx, &wz, &wa);
-            { int back, hgt, pitch, yoff, side; rail_cam(fs, &back, &hgt, &pitch, &yoff, &side);
+            { int back, hgt, pitch, yoff, side; rail_cam(cam_s_r(fr, fs), &back, &hgt, &pitch, &yoff, &side);
               int wy = (wa + yoff * 4096 / 360) & 4095;
               if (chase_yaw < 0) chase_yaw = wy;
               else { int d = (wy - chase_yaw) & 4095; if (d > 2048) d -= 4096; chase_yaw = (chase_yaw + d / 3) & 4095; }

@@ -166,6 +166,17 @@
         }
         return out;
     }
+    function unitDir(dx, dz) { const l = Math.hypot(dx, dz); return l > 1e-9 ? [dx / l, dz / l] : [0, 0]; }
+    function mainTangent(pts, i) { const n = pts.length, a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n]; return unitDir(b[0] - a[0], b[1] - a[1]); }
+    function bezierPts(p0, c1, c2, p3) {
+        const L = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]), k = Math.max(8, Math.ceil(L / 24)), out = [];
+        for (let j = 0; j <= k; j++) {
+            const t = j / k, u = 1 - t;
+            out.push([u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p3[0],
+                      u * u * u * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p3[1]]);
+        }
+        return out;
+    }
     function rotateTo(pts, tx, tz) {
         let k = 0, best = Infinity;
         for (let i = 0; i < pts.length; i++) { const d = (pts[i][0] - tx) ** 2 + (pts[i][1] - tz) ** 2; if (d < best) { best = d; k = i; } }
@@ -275,9 +286,24 @@
         const k = nearIdx(main.pts, wp[0]), j = nearIdx(main.pts, wp[wp.length - 1]);
         if (k === j) throw new Error('branch fork and join snap to the same main sample');
         const raw = wp.map(p => [Number(p[0]), Number(p[1])]);
-        let wpts = [main.pts[k]].concat(raw.slice(1, -1), [main.pts[j]]);
-        if (br.fillet) wpts = filletOpen(wpts, Number(br.fillet));
-        const pts = resampleOpen(wpts);
+        const P0 = main.pts[k], Pj = main.pts[j], interior = raw.slice(1, -1), wpts = [P0].concat(interior, [Pj]);
+        /* Like tools/make_track.py and the original fork nodes: cubic ramps leave the fork with the main
+         * tangent and meet the join with the main tangent again, so a fork never snaps the heading. */
+        let pts;
+        if (!interior.length) pts = resampleOpen([P0, Pj]);
+        else {
+            const first = interior[0], last = interior[interior.length - 1];
+            const e1 = interior.length >= 2 ? unitDir(interior[1][0] - first[0], interior[1][1] - first[1]) : unitDir(Pj[0] - first[0], Pj[1] - first[1]);
+            const t0 = mainTangent(main.pts, k), L0 = Math.hypot(first[0] - P0[0], first[1] - P0[1]);
+            const entry = bezierPts(P0, [P0[0] + t0[0] * 0.4 * L0, P0[1] + t0[1] * 0.4 * L0],
+                [first[0] - e1[0] * 0.4 * L0, first[1] - e1[1] * 0.4 * L0], first);
+            const mid = br.fillet ? filletOpen(interior, Number(br.fillet)) : interior.slice();
+            const s1 = interior.length >= 2 ? unitDir(last[0] - interior[interior.length - 2][0], last[1] - interior[interior.length - 2][1]) : unitDir(Pj[0] - last[0], Pj[1] - last[1]);
+            const t1 = mainTangent(main.pts, j), L1 = Math.hypot(Pj[0] - last[0], Pj[1] - last[1]);
+            const exitc = bezierPts(last, [last[0] + s1[0] * 0.4 * L1, last[1] + s1[1] * 0.4 * L1],
+                [Pj[0] - t1[0] * 0.4 * L1, Pj[1] - t1[1] * 0.4 * L1], Pj);
+            pts = resampleOpen(entry.slice(0, -1).concat(mid, exitc.slice(1)));
+        }
         if (pts.length < 3) throw new Error('branch is shorter than 3 samples');
         const sEng = br.fillet ? null : wpts.map(p => nearIdx(pts, p) * STEP);
         const corners = br.fillet ? [] : polyCorners(raw, false, 0, 0, wpts, sEng);

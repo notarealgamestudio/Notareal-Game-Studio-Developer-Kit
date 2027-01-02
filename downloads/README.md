@@ -1,3 +1,22 @@
+# Mr. Domino 2: original fork comparison and tangent forks (46th build, 2 January 2027) - GoFile
+
+`mr_domino_2.zip` (337,525,693 B, md5 `83781ae8b36baa89e7d65b569065dd2c`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
+GoFile download: https://gofile.io/d/Hqlmmttp . The 46th build compares the fork structure of every original stage with
+the sequel levels: every branch now leaves and rejoins the main loop on the main tangent through cubic fork/join ramps
+(interior fillet 500), and the chase camera rail maps branch course position from fork to join so the view is
+continuous at both ends. Video Arcade gains two original-style forks: PRIZE CORNER CUT (flat shortcut, optional
+CHANGE MACHINE) and HIGH SCORE LOOP (raised outer deck 420, optional JOYSTICK); Beach Boardwalk's SAND RAMP (steering
+side fixed to -1) carries HOT DOG STAND and LIFEGUARD CHAIR; Train Station's FOOTBRIDGE carries PORTER BELL and STEAM
+VENT. All required switches stay on the main rings. Details: 46th build note in
+`games_source/mr_domino_2_psx/README.md` and `docs/MR_DOMINO_2_FORK_COMPARISON.md`.
+
+- `mr_domino_2.bin` - 388,905,552 B (165,351 sectors), md5 `c16f9fcf6942b5fcbb9ca847e7c42958`; `mrdom2.exe` inside 983,040 B, md5 `024540406789adf920bd6298a1864e13`.
+- `mr_domino_2.cue` - 347 B, md5 `8ed549c842d2a8f32be84abcdc8133d8` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed). XA decoding and CD audio can stay on or off; the music still plays.
+- NOT checked: RG DS Plus and real PSX hardware, sound by ear, the new forks and camera in pcsx_rearmed (host harness and editor checks only; the original stages were decoded from the overlay files, not replayed).
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness 755 pass 0 fail ALL OK; engine test 761 pass 0 fail; editor 148 pass 0 fail; tasks 36/0, knowledge 41/0, docs 86/0; `gen_routes.py`, `gen_camera.py`, `stage_data.py`, `make_editor_data.py` and `make_track.py` `--check` pass.
+- Previous build (45th build, 2 January 2027, smooth rounded loop tracks and no-skip laying): GoFile https://gofile.io/d/bdgAXcOd (zip 337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`; bin md5 `02bcfee2d15ad8d7058b49ead2d59d5d`).
+
 # Mr. Domino 2: smooth rounded loop tracks and no-skip domino laying (45th build, 2 January 2027) - GoFile
 
 `mr_domino_2.zip` (337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).

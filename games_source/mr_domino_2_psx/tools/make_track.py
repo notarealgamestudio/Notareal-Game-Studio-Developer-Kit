@@ -326,11 +326,36 @@ def nearest_s(pts, x, z):
     return k
 
 
+def _unit(dx, dz):
+    l = math.hypot(dx, dz)
+    return (dx / l, dz / l) if l > 1e-9 else (0.0, 0.0)
+
+
+def _main_tangent(pts, i):
+    n = len(pts); a = pts[(i - 1) % n]; b = pts[(i + 1) % n]
+    return _unit(b[0] - a[0], b[1] - a[1])
+
+
+def _bezier(p0, c1, c2, p3):
+    """Sampled cubic Bezier from p0 to p3 (fork/join ramps that leave and meet the main loop at a tangent)."""
+    L = math.hypot(p3[0] - p0[0], p3[1] - p0[1])
+    k = max(8, int(math.ceil(L / 24.0)))
+    out = []
+    for j in range(k + 1):
+        t = j / float(k); u = 1.0 - t
+        out.append((u * u * u * p0[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p3[0],
+                    u * u * u * p0[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p3[1]))
+    return out
+
+
 def build_branch(main_pts, br, tag="branch"):
     """Build one branch track from its JSON: an open path from the fork to the join on the main loop.
 
     The first and last points of br["points"] are snapped to the nearest main sample: fork_s and join_s are
-    those main-loop positions, and the branch track starts and ends exactly on the main track there."""
+    those main-loop positions.  Like the original's fork nodes, every branch leaves the fork heading the same
+    way as the main loop and rejoins heading the same way again: cubic ramps blend the main tangent into the
+    first branch leg and the last branch leg back into the main tangent, so taking or leaving a fork never snaps
+    the heading.  Interior corners are rounded with the branch fillet radius."""
     def fail(msg):
         raise ValueError("%s: %s" % (tag, msg))
 
@@ -341,10 +366,35 @@ def build_branch(main_pts, br, tag="branch"):
     k = nearest_s(main_pts, pts[0][0], pts[0][1]); j = nearest_s(main_pts, pts[-1][0], pts[-1][1])
     if k == j:
         fail("branch fork and join snap to the same main sample")
-    wpts = [main_pts[k]] + pts[1:-1] + [main_pts[j]]
-    if br.get("fillet"):
-        wpts = fillet_open(wpts, float(br["fillet"]))
-    bp = resample_open(wpts)
+    P0 = main_pts[k]; Pj = main_pts[j]
+    wpts = [P0] + pts[1:-1] + [Pj]
+    interior = wpts[1:-1]
+    if not interior:
+        bp = resample_open([P0, Pj])
+        s_eng = None
+    else:
+        # entry ramp: main tangent at the fork -> direction of the first interior leg at the first waypoint
+        first = interior[0]
+        if len(interior) >= 2:
+            e1 = _unit(interior[1][0] - first[0], interior[1][1] - first[1])
+        else:
+            e1 = _unit(Pj[0] - first[0], Pj[1] - first[1])
+        t0 = _main_tangent(main_pts, k); L0 = math.hypot(first[0] - P0[0], first[1] - P0[1])
+        entry = _bezier(P0, (P0[0] + t0[0] * 0.4 * L0, P0[1] + t0[1] * 0.4 * L0),
+                        (first[0] - e1[0] * 0.4 * L0, first[1] - e1[1] * 0.4 * L0), first)
+        mid = fillet_open(interior, float(br["fillet"])) if br.get("fillet") else list(interior)
+        # exit ramp: direction of the last interior leg -> main tangent at the join
+        last = interior[-1]
+        if len(interior) >= 2:
+            s1 = _unit(last[0] - interior[-2][0], last[1] - interior[-2][1])
+        else:
+            s1 = _unit(Pj[0] - last[0], Pj[1] - last[1])
+        t1 = _main_tangent(main_pts, j); L1 = math.hypot(Pj[0] - last[0], Pj[1] - last[1])
+        exitc = _bezier(last, (last[0] + s1[0] * 0.4 * L1, last[1] + s1[1] * 0.4 * L1),
+                        (Pj[0] - t1[0] * 0.4 * L1, Pj[1] - t1[1] * 0.4 * L1), Pj)
+        curve = entry[:-1] + mid + exitc[1:]
+        bp = resample_open(curve)
+        s_eng = None if br.get("fillet") else [nearest_s(bp, p[0], p[1]) * STEP for p in wpts]
     if len(bp) < 3:
         fail("branch is shorter than 3 samples")
     L = (len(bp) - 1) * STEP
@@ -372,7 +422,6 @@ def build_branch(main_pts, br, tag="branch"):
             fail("branch tile %d sits at s=%d, off the %d unit branch" % (i + 1, t["s"], L))
         if "to_s" in t and not (0 <= t["to_s"] < L):
             fail("branch tile %d to_s=%d is off the %d unit branch" % (i + 1, t["to_s"], L))
-    s_eng = [nearest_s(bp, p[0], p[1]) * STEP for p in wpts] if not br.get("fillet") else None
     return {"pts": bp, "y": y, "wpts": wpts, "rwpts": pts, "s_eng": s_eng, "fork_s": k * STEP, "join_s": j * STEP, "len": L, "ns": len(bp)}
 
 

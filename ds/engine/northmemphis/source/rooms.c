@@ -880,16 +880,21 @@ static const char *dancer_name(int i) { return person_name(DANCER[i]); }
 static const u16 *dancer_card(int i) { return DANCER[i] < 100 ? cast_portrait(DANCER[i]) : town_portrait(DANCER[i] - 100); }
 static const Look *dancer_look(int i) { return DANCER[i] < 100 ? cast_look(DANCER[i]) : town_look(DANCER[i] - 100); }
 
-/* The dancer in her private-room outfit: a bikini, and once topless is set, no top. Each person gets one
- * cached look, rebuilt only when her top comes off, so the street and ring looks never change. */
+/* The dancer in her private-room outfit: a bikini, and once topless is set, no top. Each person gets two
+ * cached looks (bikini and topless), both baked once, so the street and ring looks never change and the
+ * display-list pool never grows again when the top goes off or comes back on. */
 static const Look *club_look(const Look *src, int topless)
 {
-    static Look cache[4]; static const Look *csrc[4]; static int cbare[4] = { -1, -1, -1, -1 }; static int next;
-    int slot = -1;
+    static Look cache[4][2]; static const Look *csrc[4]; static int next;
+    int slot = -1, st = topless ? 1 : 0;
     for (int i = 0; i < 4; i++) if (csrc[i] == src) { slot = i; break; }
-    if (slot < 0) { slot = next++ & 3; csrc[slot] = src; cbare[slot] = -1; }
-    if (cbare[slot] != topless) { build_club_look(&cache[slot], src, topless); cbare[slot] = topless; }
-    return &cache[slot];
+    if (slot < 0) { slot = next++ & 3; csrc[slot] = src; memset(cache[slot], 0, sizeof cache[slot]); }
+    if (!cache[slot][0].club) build_club_look(&cache[slot][0], src, 0);
+    if (st && !cache[slot][1].club) {
+        cache[slot][1] = cache[slot][0];                  /* same body: only the torso is rebuilt bare */
+        build_club_look(&cache[slot][1], &cache[slot][0], 1);
+    }
+    return &cache[slot][st];
 }
 static char lap_out[160];
 

@@ -282,9 +282,13 @@ void rec_pool(u32 *buf, u32 words)
     if (buf) { cur_pool = buf; alt_used = 0; cur_used = &alt_used; cur_cap = words; }
     else { cur_pool = pool; cur_used = &pool_used; cur_cap = REC_WORDS(pool); }
 }
-/* A list never writes past the end of its pool. When the pool is full the list is dropped and an empty
- * one is handed back (glCallList sends no commands for it), so the game can lose a body but not its memory. */
-static const u32 empty_dl[1] = { 0 };
+/* A list never writes past the end of its pool. When the pool is full the list is dropped and a no-op
+ * one is handed back, so the game can lose a body but not its memory.
+ * The no-op list must NOT be { 0 }: glCallList() sends a DMA whose length is list[0], and on real DS
+ * hardware a DMA word count of 0 transfers 0x200000 words (GBATEK). That floods the geometry FIFO with
+ * 8 MB of garbage, locks the 3D engine and leaves the top screen black until the game is reset. The
+ * list below is BEGIN_VTXS(triangles) + END_VTXS with no vertices: a valid, harmless command pair. */
+static const u32 empty_dl[4] = { 3, 0x40, 0x00, 0x41 };
 void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; g_trunc = 0; g_room = *cur_used < cur_cap ? cur_cap - *cur_used : 0; }
 const u32 *rec_end(void)
 {

@@ -63,12 +63,14 @@ int main(void)
         for (int y = 0; y < 192; y++) fill_rect(sub, 0, y, 256, y + 1, 0);
     }
 
-    /* Title card on the bottom screen while the first block is built (shows straight away at boot). */
+    /* Loading card on the bottom screen while studio_boot() builds the sound bank for the opening film (shows
+     * straight away at boot). The film starts when the bank is ready; presses on this card never skip it. */
     {
         for (int y = 0; y < 192; y++) fill_rect(ui_back, 0, y, 256, y + 1, RGB15(2 + y / 64, 1 + y / 96, 4 + y / 32));
         draw_text_c(ui_back, font_big_bin, 128, 62, "MEMPHIS SIGIL", RGB15(31, 26, 8));
         draw_text_c(ui_back, font_big_bin, 128, 84, "NORTH MEMPHIS", RGB15(28, 28, 30));
-        draw_text_c(ui_back, font_ui_bin, 128, 112, "LOADING THE BLOCK...", RGB15(18, 20, 26));
+        draw_text_c(ui_back, font_ui_bin, 128, 112, "LOADING THE OPENING FILM...", RGB15(18, 20, 26));
+        draw_text_c(ui_back, font_ui_bin, 128, 128, "MS-34C", RGB15(12, 13, 18));
         ui_flip(sub);
     }
 

@@ -70,7 +70,7 @@ int main(void)
         draw_text_c(ui_back, font_big_bin, 128, 62, "MEMPHIS SIGIL", RGB15(31, 26, 8));
         draw_text_c(ui_back, font_big_bin, 128, 84, "NORTH MEMPHIS", RGB15(28, 28, 30));
         draw_text_c(ui_back, font_ui_bin, 128, 112, "LOADING THE OPENING FILM...", RGB15(18, 20, 26));
-        draw_text_c(ui_back, font_ui_bin, 128, 128, "MS-34C", RGB15(12, 13, 18));
+        draw_text_c(ui_back, font_ui_bin, 128, 128, "MS-34D", RGB15(12, 13, 18));
         ui_flip(sub);
     }
 

@@ -4164,7 +4164,7 @@ static void north_title_ui(u16 *fb, int t)
     draw_text_c(fb, font_ui_bin, 128, 88, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
     north_title_cassette(fb, t);
     if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 160, "PRESS START OR A", RGB15(31, 26, 8));
-    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO  MS-34C", RGB15(14, 14, 18));
+    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO  MS-34D", RGB15(14, 14, 18));
 }
 
 /* ---- the opening film: a five-beat crime film on SIGIL TAPE 01 ------------------------------------------
@@ -4305,6 +4305,23 @@ static void north_shot_draw(float camx, float camy, float camz, float tx, float 
 /* ---- the opening film: looks, actors, the pistol, the bills and the fireball ----------------------------- */
 static Look film_street, film_suit, film_clerk, film_dancer_src, film_dancer, film_girls[6], film_rival[2];
 static int film_looks_ready;
+/* The film's own looks (13 bodies, ~41,800 words) live in this pool, not in the shared display-list pool:
+ * the shared pool then starts the game with that room free for the town, the rooms and the dancers. */
+static u32 film_pool[44000];
+
+/* When the film ends its display lists are simply left in film_pool and its face textures are deleted,
+ * so the texture and palette VRAM is back for the game. The film plays once. */
+static void film_looks_free(void)
+{
+    Look *const lk[12] = { &film_street, &film_suit, &film_clerk, &film_dancer_src,
+                           &film_girls[0], &film_girls[1], &film_girls[2], &film_girls[3], &film_girls[4], &film_girls[5],
+                           &film_rival[0], &film_rival[1] };
+    for (int i = 0; i < 12; i++) if (lk[i]->faceTex) glDeleteTextures(1, &lk[i]->faceTex);
+    memset(&film_street, 0, sizeof film_street); memset(&film_suit, 0, sizeof film_suit); memset(&film_clerk, 0, sizeof film_clerk);
+    memset(&film_dancer_src, 0, sizeof film_dancer_src); memset(&film_dancer, 0, sizeof film_dancer);
+    memset(film_girls, 0, sizeof film_girls); memset(film_rival, 0, sizeof film_rival);
+    film_looks_ready = 0;
+}
 
 static void film_looks_init(void)
 {
@@ -4755,7 +4772,11 @@ static void film_scene5(int t, int len)
 void north_film_play(u16 *subfb)
 {
     int skipped = 0;
+    /* The film looks are recorded into film_pool, not the shared pool, so the ~41,800 words of the film
+     * never reduce the room the town, the rooms and the dancers need for the rest of the session. */
+    rec_pool(film_pool, REC_WORDS(film_pool));
     film_looks_init();
+    rec_pool(NULL, 0);
     who_player = C_JOE;
     cur = 0; dd = &DIST[0];
     clock_min = 22 * 60;
@@ -4809,6 +4830,7 @@ void north_film_play(u16 *subfb)
     glClearColor(0, 0, 0, 31);
     glFlush(0);
     swiWaitForVBlank();
+    film_looks_free();
 }
 
 void north_intro_play(u16 *subfb) { north_film_play(subfb); }
@@ -4822,6 +4844,10 @@ int north_front_run(u16 *subfb)
     clock_min = 22 * 60 + 40;
     studio_boot();
     bgm_stop();
+#ifdef SCENE_TEST
+    scene_test(subfb);               /* test build only: jump straight into a scene */
+    for (;;) { swiWaitForVBlank(); input_scan(); }
+#endif
     north_film_play(subfb);          /* the opening film: five crime beats, then the title screen */
     cur = 0; dd = &DIST[0];
     build_district();

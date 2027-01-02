@@ -118,6 +118,9 @@ typedef struct {
 enum { HAIR_SHORT, HAIR_MOHAWK, HAIR_LONG, HAIR_PONY, HAIR_BUN, HAIR_BALD, HAIR_MULLET, HAIR_CURLY };
 
 void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, int polyid);
+#ifdef SCENE_TEST
+void scene_test(u16 *sub);   // test build only: boot straight into one scene (rooms.c)
+#endif
 void pose_lerp(Pose *out, const Pose *a, const Pose *b, float t);
 /* ground contact: the lowest point of a pose, and the pelvic offset that puts it on a surface (wrestler.c) */
 float pose_low(const Look *lk, const Pose *p);

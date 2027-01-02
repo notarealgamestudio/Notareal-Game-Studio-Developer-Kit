@@ -4164,7 +4164,7 @@ static void north_title_ui(u16 *fb, int t)
     draw_text_c(fb, font_ui_bin, 128, 88, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
     north_title_cassette(fb, t);
     if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 160, "PRESS START OR A", RGB15(31, 26, 8));
-    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO", RGB15(14, 14, 18));
+    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO  MS-34C", RGB15(14, 14, 18));
 }
 
 /* ---- the opening film: a five-beat crime film on SIGIL TAPE 01 ------------------------------------------
@@ -4175,8 +4175,8 @@ static void north_title_ui(u16 *fb, int t)
  *   3 THE PALOMINO  a dancer sways in the private room while the player throws money
  *   4 THE CREW      the black suit and six of his girls walk the block toward the camera
  *   5 NORTH MEMPHIS the pistol comes up at the lens, fires, and the flash fades to the title screen
- * START, A, B or a touch skips the film straight to the title screen. */
-enum { FILM_SHOT = 134, FILM_WHITE = 138, FILM_FADE = 146, FILM_S5_LEN = 186 };
+ * START, A, B or a touch skips the film straight to the title screen after its first two seconds. */
+enum { FILM_SHOT = 134, FILM_WHITE = 138, FILM_FADE = 146, FILM_S5_LEN = 186, FILM_SKIP_ARM = 120 };
 static const int FILM_LEN[5] = { 260, 260, 310, 280, FILM_S5_LEN };
 static const char *const FILM_TITLE[5] = { "THE COME UP", "THE DRIVE-BY", "THE PALOMINO", "THE CREW", "NORTH MEMPHIS" };
 static const char *const FILM_SUB[5] = { "CORNER STORE, SMOKEY CITY", "FRAYSER BOULEVARD", "THE PRIVATE ROOM", "THE BLOCK", "MEMPHIS SIGIL" };
@@ -4762,8 +4762,9 @@ void north_film_play(u16 *subfb)
     north_sky_on = 0;
     bgm_start(3);                     /* RALEIGH: the driving track for the film (never the title track) */
     /* A key press or a pen still down from the boot load (the NOTAREAL mark or the LOADING card) must not
-     * skip the film. Take one input reading here and drop it, and arm the skip only after the first frames
-     * are on screen; only a fresh press or tap made while the film plays skips it. */
+     * skip the film. Consume one input reading here, and ignore all skip input for the first FILM_SKIP_ARM
+     * frames of scene 0, so a player tapping through the load screen still gets the whole film; a fresh
+     * press or tap after that skips to the title. */
     input_scan(); (void)keys_down();
     north_film_scene = 0; north_film_frame = 0;
     for (int sc = 0; sc < 5 && !skipped; sc++) {
@@ -4776,7 +4777,7 @@ void north_film_play(u16 *subfb)
         for (int t = 0; t < len; t++) {
             north_film_scene = sc; north_film_frame = t;
             frame++; input_scan();
-            if ((sc > 0 || t >= 6) && (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH))) { skipped = 1; break; }
+            if ((sc > 0 || t >= FILM_SKIP_ARM) && (keys_down() & (KEY_START | KEY_A | KEY_B | KEY_TOUCH))) { skipped = 1; break; }
             night_dim = (sc == 1 || sc == 3) ? 168 : 0;      /* the street stays night; the rooms and close-ups stay lit */
             switch (sc) {
             case 0: film_scene1(t, len); break;
@@ -4812,7 +4813,8 @@ void north_film_play(u16 *subfb)
 
 void north_intro_play(u16 *subfb) { north_film_play(subfb); }
 
-/* The boot front end: title screen until START/A/touch, then the opening film. Returns when the block should load. */
+/* The boot front end: the opening film after the NOTAREAL mark, then the title screen until START/A/touch.
+ * Returns when the block should load. */
 int north_front_run(u16 *subfb)
 {
     who_player = C_JOE;

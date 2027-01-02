@@ -7,8 +7,9 @@
 #   - the five beats are live 3D shots with a live bottom card
 #   - the pistol shot fires at local frame 134 (white at 138, fade to black, then the title screen)
 #   - the title screen (on==1, PH_SONGS[0]) is reached right after the film
-#   - START during the film skips straight to the title screen
+#   - START after the first two seconds of the film skips straight to the title screen
 #   - a press held from the boot LOADING card does not skip the film (it still plays from scene 0)
+#   - START mashed through the boot LOADING card and into the first second of the film does not skip it
 import os, sys, struct, subprocess
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
@@ -17,6 +18,7 @@ from desmume.controls import Keys, keymask
 
 SKIP_ONLY = '--skip-only' in sys.argv
 HOLD_ONLY = '--hold-only' in sys.argv
+MASH_ONLY = '--mash-only' in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 ROM = ARGS[0] if ARGS else 'ds/engine/northmemphis/nr_northmemphis.nds'
 ELF = 'ds/engine/northmemphis/build/nr_northmemphis.elf'
@@ -101,23 +103,50 @@ if HOLD_ONLY:
     print('RESULT %d passed, %d failed' % (passed, failed), flush=True)
     sys.exit(1 if failed else 0)
 
+if MASH_ONLY:
+    # a player who taps START through the LOADING card, and keeps tapping for the first 0.75 s of the film,
+    # must not skip it: skip input is ignored for the first 120 frames of scene 0
+    booted = False; started = False; presses = 0
+    for _ in range(600):
+        run(1)
+        sc = rs(S['north_film_scene']); fr = rs(S['north_film_frame'])
+        if not booted and rl(S['booted']) == 1:
+            booted = True
+        if sc == 0:
+            started = True
+            if fr >= 45:
+                break
+        if booted and (sc < 0 or (sc == 0 and fr < 45)) and presses < 60:
+            emu.input.keypad_add_key(keymask(Keys.KEY_START)); run(4)
+            emu.input.keypad_rm_key(keymask(Keys.KEY_START)); presses += 1
+    run(130)
+    sc_after = rs(S['north_film_scene']); fr_after = rs(S['north_film_frame'])
+    check('START mashed through the LOADING card does not skip the film', started and sc_after == 0 and fr_after >= 120,
+          'started=%s scene=%d frame=%d presses=%d' % (started, sc_after, fr_after, presses))
+    print('RESULT %d passed, %d failed' % (passed, failed), flush=True)
+    sys.exit(1 if failed else 0)
+
 if SKIP_ONLY:
-    # a fresh boot, START pressed during the film: it must jump straight to the title screen
+    # a fresh boot, START pressed after the first two seconds of the film: it must jump straight to the title
     started = False
     for _ in range(400):
         run(1)
-        if rs(S['north_film_scene']) >= 0:
+        if rs(S['north_film_scene']) == 0:
             started = True; break
-    run(30)
-    pre_sc = rs(S['north_film_scene'])
+    armed = False
+    for _ in range(200):
+        if rs(S['north_film_scene']) == 0 and rs(S['north_film_frame']) >= 124:
+            armed = True; break
+        run(1)
+    pre_sc = rs(S['north_film_scene']); pre_fr = rs(S['north_film_frame'])
     tap(Keys.KEY_START, 6, 4)
     skipped_to_title = False
     for _ in range(300):
         if title_on() and rs(S['north_film_scene']) == -1:
             skipped_to_title = True; break
         run(1)
-    check('START skips the film straight to the title screen', started and pre_sc >= 0 and skipped_to_title,
-          'started=%s pre_scene=%d title=%s' % (started, pre_sc, skipped_to_title))
+    check('START after the first two seconds skips the film straight to the title screen', started and armed and pre_sc == 0 and skipped_to_title,
+          'started=%s pre_scene=%d pre_frame=%d title=%s' % (started, pre_sc, pre_fr, skipped_to_title))
     run(60)
     run_shot(emu, 'intro_10_title_after_skip')
     print('RESULT %d passed, %d failed' % (passed, failed), flush=True)
@@ -226,6 +255,10 @@ if rc != 0:
     failed += 1
 print('-- boot-load press path (fresh boot, START held from the LOADING card) --', flush=True)
 rc = subprocess.run([sys.executable, '-u', os.path.abspath(__file__), '--hold-only'] + ARGS, check=False).returncode
+if rc != 0:
+    failed += 1
+print('-- START-mash path (fresh boot, START mashed through the LOADING card) --', flush=True)
+rc = subprocess.run([sys.executable, '-u', os.path.abspath(__file__), '--mash-only'] + ARGS, check=False).returncode
 if rc != 0:
     failed += 1
 print('RESULT %d passed, %d failed' % (passed, failed), flush=True)

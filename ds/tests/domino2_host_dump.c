@@ -777,8 +777,8 @@ int main(int argc, char **argv) {
         ps16 = (gad[g].s - 300) << 4;
         lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 1 && !gad[g].armed, "pad cell rule: a domino before the pad cell does not set the pad");
-        { dom_t t; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
-          t.lat = gad[g].lat + 300; t.state = 0;
+        { dom_t t; int ta; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
+          t.lat = gad[g].lat + 300; board_cell_r(t.route, t.s, t.lat, &t.x, &t.z, &ta); t.state = 0;
           chk(trick_at(&t) < 0, "pad cell rule: a domino 300 beside the pad cell does not reach the pad");
           t.lat = gad[g].lat; chk(trick_at(&t) == g, "pad cell rule: a domino in the pad cell reaches the pad"); }
         plat = gad[g].lat - RAIL_OFF;
@@ -1008,12 +1008,14 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* ---- 13e. grid board: every snapped 100-unit row steps exactly one 100-unit cell along one axis on all
-     * stages, parts and routes (main loops wrap; a branch is open and its last row steps onto the join cell);
-     * the gold arrowhead's cell-to-cell step is one axis step too, so it points along the board and follows
-     * the corners; the corner rows really exist (a change of axis) ---- */
+    /* ---- 13e. grid board: the board rows follow the 100-unit world cell grid on all stages, parts and routes.
+     * On a straight run every 100-unit row steps one axis cell (main loops wrap; a branch is open and its last
+     * row steps onto the join cell); through a corner chamfer the rows step one diagonal cell (the original's
+     * 45-degree corner run) and two rows of a diagonal run can share one cell.  So after dropping repeated cells
+     * every step is one grid step (axis or 45-degree diagonal), the direction changes only 45 degrees at a time
+     * (no square corner left) and the gold kite's cell-to-cell step is one such step too. ---- */
     {
-        int rows = 0, bad = 0, turns = 0, arrow_bad = 0;
+        int rows = 0, bad = 0, dup = 0, diag = 0, turns = 0, sharp = 0, arrow_bad = 0, arrow_diag = 0, arrow_n = 0;
         for (int s = 0; s < NSTAGE; s++) {
             load_stage(s); reset_level();
             for (int p = 0; p < STAGES[s].nparts; p++) {
@@ -1024,33 +1026,41 @@ int main(int argc, char **argv) {
                     for (int a = 0; a < L - 50; a += 100) {
                         int x0, z0, a0, x1, z1, a1, ns = a + 100;
                         if (r > 0) { if (ns >= L) ns = L - 1; } else ns = wrap_r(r, ns);
-                        track_pos_r(r, a, 0, &x0, &z0, &a0); x0 = snap_cell(x0); z0 = snap_cell(z0);
-                        track_pos_r(r, ns, 0, &x1, &z1, &a1); x1 = snap_cell(x1); z1 = snap_cell(z1);
+                        board_cell_r(r, a, 0, &x0, &z0, &a0); board_cell_r(r, ns, 0, &x1, &z1, &a1);
                         int dx = x1 - x0, dz = z1 - z0;
                         rows++;
-                        if (!((dx == 0 && (dz == 100 || dz == -100)) || (dz == 0 && (dx == 100 || dx == -100)))) bad++;
-                        else {
-                            int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
-                            if (have && (ux != px || uz != pz)) turns++;
-                            px = ux; pz = uz; have = 1;
+                        /* the gold kite: from the cell two rows ahead, the next distinct cell ahead of it */
+                        {
+                            int as = a + 200, ar = r;
+                            if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
+                            else as = wrap_r(ar, as);
+                            int qx0, qz0, qa0; board_cell_r(ar, as, 0, &qx0, &qz0, &qa0);
+                            int fx = 0, fz = 0, fnd = 0;
+                            for (int dn = 100; dn <= 300 && !fnd; dn += 100) {
+                                int an = ar > 0 ? (as + dn >= route_len(ar) ? route_len(ar) - 1 : as + dn) : wrap_r(ar, as + dn);
+                                int qx1, qz1, qa1; board_cell_r(ar, an, 0, &qx1, &qz1, &qa1);
+                                if (qx1 != qx0 || qz1 != qz0) { fx = qx1 - qx0; fz = qz1 - qz0; fnd = 1; }
+                            }
+                            if (!fnd || (fx == 0 && fz == 0) || fx < -100 || fx > 100 || fz < -100 || fz > 100) arrow_bad++;
+                            else { arrow_n++; if (fx && fz) arrow_diag++; }
                         }
-                        /* the gold kite: from the cell two ahead to the next cell (the same rule as draw_world) */
-                        int as = a + 200, ar = r;
-                        if (ar > 0) { if (as >= L) { as = cp->br[ar - 1].join_s + (as - L); ar = 0; } as = wrap_r(ar, as); }
-                        else as = wrap_r(ar, as);
-                        int an = ar > 0 ? (as + 100 >= route_len(ar) ? route_len(ar) - 1 : as + 100) : wrap_r(ar, as + 100);
-                        int qx0, qz0, qa0, qx1, qz1, qa1;
-                        track_pos_r(ar, as, 0, &qx0, &qz0, &qa0); qx0 = snap_cell(qx0); qz0 = snap_cell(qz0);
-                        track_pos_r(ar, an, 0, &qx1, &qz1, &qa1); qx1 = snap_cell(qx1); qz1 = snap_cell(qz1);
-                        int qdx = qx1 - qx0, qdz = qz1 - qz0;
-                        if (!((qdx == 0 && (qdz == 100 || qdz == -100)) || (qdz == 0 && (qdx == 100 || qdx == -100)))) arrow_bad++;
+                        if (dx == 0 && dz == 0) { dup++; continue; }     /* diagonal run: two rows, one cell */
+                        if (dx < -100 || dx > 100 || dz < -100 || dz > 100) { bad++; continue; }
+                        int ux = dx > 0 ? 1 : dx < 0 ? -1 : 0, uz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+                        if (ux && uz) diag++;
+                        if (have && (ux != px || uz != pz)) {
+                            if (ux * px + uz * pz == 0 || ux * pz - uz * px == 0) sharp++;   /* a 90-degree or reverse jump */
+                            turns++;
+                        }
+                        px = ux; pz = uz; have = 1;
                     }
                 }
             }
         }
-        chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to exactly one 100-unit cell along one axis on all stages, parts and branches");
-        chk(arrow_bad == 0, "the gold kite marker's cell-to-cell step is one grid axis step at every cell, on main loops and branches");
-        chk(turns >= 20, "the grid board turns at right angles on the grid (corner rows change axis)");
+        chk(rows > 1500 && bad == 0, "every 100-unit row of the board snaps to one 100-unit cell step on the world grid (axis on straights, diagonal at corners) on all stages, parts and branches");
+        chk(dup > 0 && diag > 0, "the corner rows run on diagonal cells (diagonal cell steps exist, and two rows of a diagonal run share one cell)");
+        chk(turns >= 40 && sharp == 0, "the grid board turns 45 degrees at a time at its corners (no 90-degree square corner left)");
+        chk(arrow_bad == 0 && arrow_n > 1500 && arrow_diag > 0, "the gold kite marker's cell-to-cell step is one grid cell step at every cell (axis or 45-degree diagonal), on main loops and branches");
         /* the board materials: stage 1 turns through the original stage 1's four boards round its main loop;
          * the other stages each use their own single board material */
         {
@@ -1069,6 +1079,207 @@ int main(int argc, char **argv) {
               }
               chk(ok, "every board material has a strong light/dark checker pair, so each walkable cell reads as its own square"); }
         }
+    }
+
+    /* ---- 13f. original corner turns: every grid corner carries a 45-degree chamfer (4 diagonal cells at the
+     * centre lane, clamped on short legs), heading steps by 45 degrees, the lane offset turns with the corner so
+     * there is no sideways jump, the diagonal length follows the lane (outside lane longer, inside shorter, as
+     * the original's shifted-lane 7-cell diagonal), the board cells of the chamfer are counted, and the world
+     * speed is normalized through the chamfer.  Then Dom runs through the Quick Mart's first corner in the
+     * outside lane and every frame's world step is checked (no impossible move). ---- */
+    {
+        int bad = 0, ncorner = 0, diagbad = 0, contbad = 0, cellbad = 0, spdbad = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int r = 0; r <= cp->nbr; r++) {
+                    int n = 0, L = route_len(r); const track_corner_t *cs = route_corners(r, &n);
+                    if (r == 0 && n < 4) bad++;
+                    for (int ci = 0; ci < n; ci++) {
+                        const track_corner_t *c = &cs[ci]; int k = c->k;
+                        ncorner++;
+                        if (k < 100 || k > 400 || (k % 100) != 0 || (c->x % 100) || (c->z % 100)) bad++;
+                        if (c->s - k < 0) bad++;
+                        if (c->s + k >= L) bad++;
+                        { const track_corner_t *nx = ci + 1 < n ? &cs[ci + 1] : (r == 0 ? &cs[0] : 0);
+                          if (nx) { int gap = nx->s - c->s; if (gap <= 0) gap += L; if (gap < c->k + nx->k) bad++; } }
+                        int e1x = COS(c->a_in), e1z = SIN(c->a_in), e2x = COS(c->a_out), e2z = SIN(c->a_out);
+                        int want_a = ang_to(e1x + e2x, e1z + e2z), x, z, a;
+                        if ((c->a_in % 1024) || (c->a_out % 1024)) diagbad++;
+                        {   /* the chamfer joins the straight track: for a main loop its ends are the grid points A and B
+                             * (C - k e1, C + k e2) and its centre is the chord midpoint C + k/2 (e2 - e1), inside the turn */
+                            int gax, gaz, gbx, gbz; corner_grid(c, 0, &gax, &gaz, &gbx, &gbz);
+                            int ex, ez, ea;
+                            track_pos_r(r, c->s - k, 0, &ex, &ez, &ea);
+                            if (r == 0) { if (ex != gax || ez != gaz) diagbad++; }
+                            track_pos_r(r, c->s + k, 0, &ex, &ez, &ea);
+                            if (r == 0) { if (ex != gbx || ez != gbz) diagbad++; }
+                            track_pos_r(r, c->s, 0, &x, &z, &a);
+                            if (r == 0) {
+                                if (x != (gax + gbx) / 2 || z != (gaz + gbz) / 2) diagbad++;
+                                if (a != want_a) diagbad++;
+                            } else {
+                                int w = a - want_a; w = ((w + 2048) & 4095) - 2048; if (w < 0) w = -w;
+                                if (w > 32) diagbad++;        /* a branch fork/join leans ~1 degree: still the same 45-degree diagonal */
+                            }
+                        }
+                        for (int li = 0; li < 3; li++) {
+                            int lat = (li - 1) * 200, px, pz, pa, x2, z2, a2;
+                            track_pos_r(r, c->s - k - 1, lat, &px, &pz, &pa); track_pos_r(r, c->s - k + 1, lat, &x2, &z2, &a2);
+                            { int dx = x2 - px, dz = z2 - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx + dz > 8) contbad++; }
+                            track_pos_r(r, c->s + k - 1, lat, &px, &pz, &pa); track_pos_r(r, c->s + k + 1, lat, &x2, &z2, &a2);
+                            { int dx = x2 - px, dz = z2 - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx + dz > 8) contbad++; }
+                            int have = 0, lx = 0, lz = 0, fh = 0, first_a = 0;
+                            for (int ss = c->s - k; ss <= c->s + k; ss += 4) {
+                                int xx, zz, aa; track_pos_r(r, ss, lat, &xx, &zz, &aa);
+                                if (!fh) { first_a = aa; fh = 1; }
+                                if (aa != first_a) diagbad++;      /* one heading for the whole diagonal at this lane */
+                                if (have) { int dx = xx - lx, dz = zz - lz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz; if (dx > 8 || dz > 8) contbad++; }
+                                lx = xx; lz = zz; have = 1;
+                            }
+                            if (r == 0) { if (first_a != want_a) diagbad++; }
+                            else { int w = first_a - want_a; w = ((w + 2048) & 4095) - 2048; if (w < 0) w = -w; if (w > 32) diagbad++; }
+                            int ax, az, bx, bz; corner_grid(c, lat, &ax, &az, &bx, &bz);
+                            int m = bx - ax; if (m < 0) m = -m; int m2 = bz - az; if (m2 < 0) m2 = -m2;
+                            if (m != m2 || m < 100) { cellbad++; continue; }
+                            if (li == 1 && m != k) cellbad++;
+                            if (li != 1 && m != k + 200 && m != k - 200) cellbad++;      /* outer lane longer, inner shorter */
+                            int nc = 0, cx0 = 0, cz0 = 0;
+                            for (int ss = c->s - k; ss <= c->s + k; ss += 100) {
+                                int cx, cz, ca; board_cell_r(r, ss, lat, &cx, &cz, &ca);
+                                if (nc == 0 || cx != cx0 || cz != cz0) { nc++; cx0 = cx; cz0 = cz; }
+                            }
+                            if (nc != m / 100 + 1) cellbad++;
+                            {
+                                int sax, saz, sbx, sbz; corner_end_r(r, c, lat, &sax, &saz, &sbx, &sbz);
+                                int mu = sbx - sax; if (mu < 0) mu = -mu; int mv = sbz - saz; if (mv < 0) mv = -mv;
+                                int mm = (mu + mv) / 2; if (mm < 1) mm = 1;
+                                if (track_speed_scale_r(r, c->s, lat) != k * 5793 / mm) spdbad++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        chk(ncorner >= 40 && bad == 0, "every grid corner of every stage, part and branch carries a valid chamfer (k a 100-unit cut, zone inside the route, zones clear of each other)");
+        chk(diagbad == 0, "a corner turns on the 45-degree diagonal: the chamfer cuts across the corner between the two legs, its heading is that 45-degree diagonal, and every point of the chamfer heads that way");
+        chk(contbad == 0, "track_pos is continuous in s and lat through both ends of every chamfer and walks the diagonal in short even steps (no sideways jump)");
+        chk(cellbad == 0, "the chamfer's board cells are one diagonal row: 5 cells at the centre lane (4 diagonal steps), longer in the outer lane and shorter in the inner lane");
+        chk(spdbad == 0, "the corner speed scale keeps the world speed constant (s advances by 1/q where q = |B-A| / 2k)");
+        load_stage(0); reset_level();
+        { int n = 0; const track_corner_t *cs = route_corners(0, &n);
+          chk(n == 4 && cs[0].s == 3400 && cs[0].x == 2400 && cs[0].z == 1900 && cs[0].a_in == 0 && cs[0].a_out == 3072 && cs[0].k == 400,
+              "the Quick Mart's first corner is the original's 4-cell diagonal chamfer at (2400, 1900), heading +x into the 45-degree (-45 degrees) diagonal"); }
+        /* Dom runs through that corner in the outside lane (LEFT held): no frame moves him more than a normal run
+         * step, and the chamfer frames really are diagonal */
+        reset_level(); state = ST_RUN; timer = 0; drag_t = 0; fast_t = 0; slow_t = 0; stall_t = 0; reel_t = 0; tilefx = 0;
+        ps16 = (3400 - 900) << 4; plat = -200; lay_cool = 0;
+        {
+            int f, px = 0, pz = 0, have = 0, maxstep = 0, diagf = 0, reached = 0, wall = 0;
+            for (f = 0; f < 400 && state == ST_RUN; f++) {
+                step(PAD_LEFT, 1);
+                int ss = cur_s(PS), x, z, a; track_pos_r(0, ss, plat, &x, &z, &a);
+                if (ss > 3400 + 600) reached = 1;
+                if (have) {
+                    int dx = x - px, dz = z - pz; if (dx < 0) dx = -dx; if (dz < 0) dz = -dz;
+                    int d2 = dx > dz ? dx : dz; if (d2 > maxstep) maxstep = d2;
+                }
+                if (ss >= 3400 - 400 && ss <= 3400 + 400) { diagf++; if (a != ang_to(COS(0) + COS(3072), SIN(0) + SIN(3072))) wall++; }
+                px = x; pz = z; have = 1;
+            }
+            chk(reached && maxstep <= 11, "running the Quick Mart's first corner in the outside lane moves Dom a normal run step every frame (no impossible sideways jump; old build: ~44 units a frame)");
+            chk(diagf >= 20 && wall == 0, "through the whole corner Dom heads the 45-degree diagonal for the diagonal run, at constant world speed");
+        }
+        load_stage(0); reset_level(); to_title();
+    }
+
+    /* ---- 13g. corner gameplay cells: a domino in a corner hint tile's diagonal cell marks the hint even when its
+     * 100-unit s row is more than TILE_LONG from the tile; the lap bump fires in the first domino's board cell (not
+     * a cell early from a rounded s); and a jump or drop tile moves the world odometer with Dom so dom_gap still
+     * sees the travel. ---- */
+    {
+        int hintcases = 0, hintbad = 0, hintneed = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int ti = 0; ti < cp->ntile; ti++) if (tiles[ti].kind == TK_HINT) {
+                    int tr = tiles[ti].route;
+                    int tx, tz, ta; board_cell_r(tr, tiles[ti].s, tiles[ti].lat, &tx, &tz, &ta);
+                    for (int off = -500; off <= 500; off += 100) {
+                        if (off == 0 || (off < 0 ? -off : off) <= TILE_LONG) continue;
+                        int cand = wrap_r(tr, tiles[ti].s + off);
+                        int dx, dz, da; board_cell_r(tr, cand, rail_lat(tiles[ti].lat), &dx, &dz, &da);
+                        if (dx != tx || dz != tz) continue;
+                        int save_route = route, save_nd = ndom, save_sup = supply;
+                        route = tr;
+                        place_cell(cand, rail_lat(tiles[ti].lat));
+                        if (ndom != save_nd + 1) hintbad++;
+                        else {
+                            dom_t *d = &dom[ndom - 1];
+                            if (d->x != tx || d->z != tz) hintbad++;
+                            if (hint_at_dom(d) != ti) hintbad++;
+                            if (hint_at(d->route, d->s, d->lat) < 0) hintneed++;
+                            hintcases++;
+                        }
+                        ndom = save_nd; supply = save_sup; route = save_route;
+                        break;
+                    }
+                }
+            }
+        }
+        chk(hintcases >= 5 && hintbad == 0,
+            "corner hint cell: a domino standing in a corner hint tile's diagonal cell marks the hint even when its 100-unit s row is more than TILE_LONG from the tile's s");
+        chk(hintneed >= 1, "corner hint cell matching is needed: at least one corner hint domino has an s more than TILE_LONG from its tile");
+    }
+    {
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0;
+        drag_t = fast_t = slow_t = stall_t = reel_t = tilefx = 0; route = 0; fork_us = 0; plat = 0;
+        ps16 = 3430 << 4;
+        place_cell(3500, rail_lat(0));                 /* stored s=3500, diagonal cell centred on s=3600 */
+        int n0 = ndom, cx0 = n0 ? dom[0].x : 0, cz0 = n0 ? dom[0].z : 0;
+        chk(n0 == 1 && cx0 == 2300 && cz0 == 1600 && dom[0].s == 3500,
+            "corner bump setup: the domino laid at s=3500 sits in the diagonal cell centred at s=3600 (2300, 1600)");
+        if (n0 == 1) {
+            dom[0].us = PS - (cp->len / 2) - 1;         /* past half a lap: the bump rule is active */
+            int f, bumped = 0, bump_ds = -1;
+            for (f = 0; f < 80 && state == ST_RUN; f++) {
+                step(0, 1);
+                if (state == ST_CHAIN || chain_on) {
+                    int ss = cur_s(PS), wx, wz, wa; track_pos(ss, plat, &wx, &wz, &wa);
+                    bump_ds = ((wx - dom[0].x) * COS(wa) + (wz - dom[0].z) * SIN(wa)) >> 12;
+                    if (bump_ds < 0) bump_ds = -bump_ds;
+                    bumped = 1; break;
+                }
+            }
+            { char bb[200]; sprintf(bb, "corner bump: the first domino bumps in its own board cell (world along %d of its centre, limit %d, frames %d)", bump_ds, BUMP_ALONG, f);
+              chk(bumped && bump_ds <= BUMP_ALONG, bb); }
+        }
+    }
+    {
+        load_stage(0); reset_level(); state = ST_RUN; timer = 0;
+        drag_t = fast_t = slow_t = stall_t = reel_t = 0; route = 0; phase0 = 0; fork_us = 0; plat = 0;
+        int save_route = route;
+        { tile_t save = tiles[0];
+          /* jump 600 forward: the 96 world units that a 600 s jump covers must move the world odometer too */
+          tiles[0] = save; tiles[0].kind = TK_JUMP; tiles[0].to_s = 5600; tiles[0].to_lat = 0;
+          ps16 = 5000 << 4; run_w16 = 0; tilefx = 0;
+          start_tile_fx(0, PS, plat);
+          int f = 0; while (tilefx && f < 200) { step(0, 1); f++; }
+          chk(tilefx == 0 && PS == 5600 && run_w16 == 600 * 16,
+              "jump tile: the 600-unit jump moves Dom to s=5600 and adds 600 world units to run_w16 (dom_gap sees the jump)");
+          /* drop 800 forward: the slide travel also moves the world odometer */
+          tiles[0] = save; tiles[0].kind = TK_DROP; tiles[0].to_s = 5800; tiles[0].to_lat = 0;
+          ps16 = 5000 << 4; run_w16 = 0; tilefx = 0; state = ST_RUN; timer = 0; plat = 0;
+          start_tile_fx(0, PS, plat);
+          f = 0; while (tilefx && f < 200) { step(0, 1); f++; }
+          chk(tilefx == 0 && PS == 5800 && run_w16 == 800 * 16,
+              "drop tile: the 800-unit slide moves Dom to s=5800 and adds 800 world units to run_w16 (dom_gap sees the drop)");
+          tiles[0] = save;
+        }
+        (void)save_route;
+        load_stage(0); reset_level(); to_title();
     }
 
     /* ---- 13d. the sequel's economy (A1): each stage's stock sits in the original's 88..150 range and a whole-lap
@@ -1294,8 +1505,8 @@ int main(int argc, char **argv) {
         chk(ndom == 1, "a single domino is laid on the course before the hint");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat - RAIL_OFF;   /* the domino lands on the hint cell */
         lay_cool = 0; step(PAD_SQUARE, 1);
-        { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at(dom[1].route, dom[1].s, dom[1].lat) : -9);
-          chk(ndom == 2 && hint_at(dom[1].route, dom[1].s, dom[1].lat) == hi, hb); }
+        { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at_dom(&dom[1]) : -9);
+          chk(ndom == 2 && hint_at_dom(&dom[1]) == hi, hb); }
         ps16 = (tiles[hi].s - 4000) << 4; plat = dom[0].lat - RAIL_OFF;
         while (f < 4000 && state != ST_CHAIN) { step(0, 1); f++; }
         chk(state == ST_CHAIN || state == ST_CUT, "the lap starts the chain at the first domino");
@@ -2043,7 +2254,14 @@ int main(int argc, char **argv) {
                     if (route == k + 1) { if (!was_branch) entries++; was_branch = 1; }
                     else was_branch = 0;
                 }
-                if (chain_on && route == dom[0].route) { int ds = sdiff_r(route, dom[0].s, cur_s(PS)); if (ds < 0) ds = -ds; ds_bump = ds; }
+                if (chain_on && route == dom[0].route) {
+                    /* the bump fires in the first domino's board cell: measure the world distance along its heading */
+                    int ss = cur_s(PS), wx, wz, wa; track_pos(ss, plat, &wx, &wz, &wa);
+                    int bx = wx - dom[0].x, bz = wz - dom[0].z;
+                    int ds = (bx * COS(wa) + bz * SIN(wa)) >> 12; if (ds < 0) ds = -ds;
+                    int dc = (bx * SIN(wa) - bz * COS(wa)) >> 12; if (dc < 0) dc = -dc;
+                    ds_bump = dc <= BUMP_LAT ? ds : 9999;
+                }
                 bump_ok = chain_on && state == ST_CHAIN && entries == 1 && dom[0].route == 0 && ds_bump <= BUMP_ALONG;
                 sprintf(nm, "stage %d branch %d: following the branch path each lap takes it once and bumps the first domino on the main loop before the next fork (%d entries, bump at s=%d vs first at s=%d lat=%d plat=%d)", s + 1, k + 1, entries, chain_on ? cur_s(PS) : -1, dom[0].s, ndom ? dom[0].lat : 0, plat);
                 chk(bump_ok, nm);

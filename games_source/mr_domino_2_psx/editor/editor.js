@@ -88,7 +88,12 @@
     const s2w = (px, py) => [view.cx + (px - cv.width / 2) / view.scale, view.cz + (py - cv.height / 2) / view.scale];
     function pathFor(track) {
         g.beginPath();
-        track.pts.forEach((p, i) => { const q = w2s(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+        const L = track.len, ss = new Set();
+        for (let s = 0; s < L; s += M.STEP) ss.add(s);
+        (track.corners || []).forEach(c => { ss.add(c.s - c.k); ss.add(c.s); ss.add(c.s + c.k); });
+        const list = [...ss].filter(s => s >= 0 && s <= L).sort((a, b) => a - b);
+        if (!track.closed) list.push(L);
+        list.forEach((s, i) => { const p = M.pointAt(track, s, 0), q = w2s(p[0], p[1]); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
         if (track.closed) g.closePath();
     }
     function circle(x, z, r, fill, stroke, lw) {

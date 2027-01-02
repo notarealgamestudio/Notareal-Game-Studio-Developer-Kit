@@ -173,62 +173,174 @@
     }
     M.roundedRect = roundedRect; M.fillet = fillet; M.filletOpen = filletOpen; M.resample = resample; M.resampleOpen = resampleOpen; M.heightAt = heightAt;
 
+    /* ---- corners: the original's 45-degree corner turns, measured on the retail disc.  Every grid corner of a
+     * waypoint path carries a chamfer from A = C - k*e1 + lat*n1 to B = C + k*e2 + lat*n2 (k = 400, or less on a
+     * short leg): the point is interpolated linearly on A-B and heads the 45-degree diagonal.  The main loop's
+     * corners are the grid waypoints; a branch's corners are its authored waypoints, with the engine s of the
+     * nearest sample of the resampled branch track (the fork/join snap can lean the first/last leg a few units).
+     * This mirrors tools/make_track.py and src/main.c exactly (the host test checks both against tracks.h). ---- */
+    const CORNER_CUT = 400;
+    M.CORNER_CUT = CORNER_CUT;
+    function axisDir(ax, az, bx, bz) {
+        const dx = bx - ax, dz = bz - az;
+        if ((dx && dz) || (!dx && !dz)) return null;
+        return [dx > 0 ? 1 : dx < 0 ? -1 : 0, dz > 0 ? 1 : dz < 0 ? -1 : 0];
+    }
+    function polyCorners(wpts, closed, shift, L, sWpts, sEng) {
+        const sw = sWpts || wpts, n = wpts.length, cum = new Array(sw.length).fill(0);
+        for (let i = 1; i < sw.length; i++) cum[i] = cum[i - 1] + Math.abs(sw[i][0] - sw[i - 1][0]) + Math.abs(sw[i][1] - sw[i - 1][1]);
+        const out = [], idxs = [];
+        if (closed) { for (let i = 0; i < n; i++) idxs.push(i); } else { for (let i = 1; i < n - 1; i++) idxs.push(i); }
+        for (const i of idxs) {
+            const p0 = closed ? wpts[(i - 1 + n) % n] : wpts[i - 1], p1 = wpts[i], p2 = closed ? wpts[(i + 1) % n] : wpts[i + 1];
+            const d1 = axisDir(p0[0], p0[1], p1[0], p1[1]), d2 = axisDir(p1[0], p1[1], p2[0], p2[1]);
+            if (!d1 || !d2 || d1[0] * d2[0] + d1[1] * d2[1] !== 0) continue;
+            const leg1 = Math.abs(p1[0] - p0[0]) + Math.abs(p1[1] - p0[1]), leg2 = Math.abs(p2[0] - p1[0]) + Math.abs(p2[1] - p1[1]);
+            const k = Math.min(CORNER_CUT, Math.floor(Math.floor(leg1) / 2 / 100) * 100, Math.floor(Math.floor(leg2) / 2 / 100) * 100);
+            if (k < 100) continue;
+            let s = sEng ? Number(sEng[i]) : Math.round(cum[i] - shift);
+            if (closed) s = ((s % L) + L) % L;
+            const x = Math.round(p1[0]), z = Math.round(p1[1]);
+            const aIn = Math.round(Math.atan2(d1[1], d1[0]) * 4096 / (2 * Math.PI)) & 4095;
+            const aOut = Math.round(Math.atan2(d2[1], d2[0]) * 4096 / (2 * Math.PI)) & 4095;
+            out.push({ s, x, z, a_in: aIn, a_out: aOut, k });
+        }
+        if (closed) out.sort((a, b2) => a.s - b2.s);
+        return out;
+    }
+    M.polyCorners = polyCorners;
+    /* the point and unit tangent at s on a track (the straight track sample interpolation) */
+    function sampleAt(track, s) {
+        const pts = track.pts, n = pts.length;
+        let i, f, a, b;
+        if (track.closed) { s = ((s % track.len) + track.len) % track.len; i = Math.floor(s / STEP) % n; f = (s - i * STEP) / STEP; a = pts[i]; b = pts[(i + 1) % n]; }
+        else { s = Math.max(0, Math.min(track.len, s)); i = Math.min(n - 2, Math.floor(s / STEP)); f = s / STEP - i; a = pts[i]; b = pts[Math.min(n - 1, i + 1)]; }
+        const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+        return { x: a[0] + dx * f, z: a[1] + dz * f, dx: dx / l, dz: dz / l };
+    }
+    function cornerAt(track, s) {
+        const cs = track.corners || [], L = track.len;
+        for (const c of cs) {
+            let d = s - c.s;
+            if (track.closed) { const h = L / 2; d %= L; if (d > h) d -= L; else if (d < -h) d += L; }
+            if (d >= -c.k && d <= c.k) return { c, t: (d + c.k) / (2 * c.k) };
+        }
+        return null;
+    }
+    M.sampleAt = sampleAt;
+    /* angle of a vector in the track's 4096-step heading units (matches ang_to in src/main.c) */
+    M.angTo = (dx, dz) => {
+        let ax = Math.abs(dx), az = Math.abs(dz); if (!ax && !az) return 0;
+        let t = ax >= az ? Math.floor(az * 512 / ax) : 1024 - Math.floor(ax * 512 / az);
+        if (dx < 0) t = 2048 - t;
+        if (dz < 0) t = -t;
+        return t & 4095;
+    };
+
     M.mainTrack = part => {
-        const lp = part.loop; let pts;
+        const lp = part.loop; let pts, corners = [];
         if (lp.kind === 'rounded_rect') {
             const [x0, z0, x1, z1] = lp.rect;
             if (!(x1 - x0 > 2 * lp.r && z1 - z0 > 2 * lp.r && lp.r > 0)) throw new Error('loop rect is too small for its corner radius');
             pts = resample(roundedRect(x0, z0, x1, z1, lp.r, lp.start_x || 0));
         } else if (lp.kind === 'waypoints') {
-            pts = lp.points.map(p => [Number(p[0]), Number(p[1])]);
-            if (pts.length < 3) throw new Error('waypoints loop needs at least three points');
-            if (lp.fillet) pts = fillet(pts, Number(lp.fillet));
-            pts = resample(pts);
+            const raw = lp.points.map(p => [Number(p[0]), Number(p[1])]);
+            if (raw.length < 3) throw new Error('waypoints loop needs at least three points');
+            pts = lp.fillet ? resample(fillet(raw, Number(lp.fillet))) : resample(raw);
+            if (!lp.fillet) {
+                let shift = 0;
+                if (lp.rotate_to) {
+                    const un = resample(raw); let bk = 0, bd = Infinity;
+                    for (let i = 0; i < un.length; i++) { const d = (un[i][0] - lp.rotate_to[0]) ** 2 + (un[i][1] - lp.rotate_to[1]) ** 2; if (d < bd) { bd = d; bk = i; } }
+                    shift = bk * STEP;
+                }
+                corners = polyCorners(raw, true, shift, pts.length * STEP);
+            }
         } else throw new Error('loop kind must be rounded_rect or waypoints');
         if (pts.length < 8) throw new Error('loop is shorter than 8 samples');
         if (lp.rotate_to) pts = rotateTo(pts, lp.rotate_to[0], lp.rotate_to[1]);
-        return { pts, len: pts.length * STEP, closed: true };
+        return { pts, len: pts.length * STEP, closed: true, corners };
     };
     M.branchTrack = (part, br) => {
         const main = M.mainTrack(part), wp = br.points;
         if (!Array.isArray(wp) || wp.length < 2) throw new Error('branch points must list [fork, ...waypoints..., join]');
-        const nearest = p => { let k = 0, best = Infinity; for (let i = 0; i < main.pts.length; i++) { const d = (main.pts[i][0] - p[0]) ** 2 + (main.pts[i][1] - p[1]) ** 2; if (d < best) { best = d; k = i; } } return k; };
-        const k = nearest(wp[0]), j = nearest(wp[wp.length - 1]);
+        const nearIdx = (pts, p) => { let k = 0, best = Infinity; for (let i = 0; i < pts.length; i++) { const d = (pts[i][0] - p[0]) ** 2 + (pts[i][1] - p[1]) ** 2; if (d < best) { best = d; k = i; } } return k; };
+        const k = nearIdx(main.pts, wp[0]), j = nearIdx(main.pts, wp[wp.length - 1]);
         if (k === j) throw new Error('branch fork and join snap to the same main sample');
-        let wpts = [main.pts[k]].concat(wp.slice(1, -1).map(p => [Number(p[0]), Number(p[1])]), [main.pts[j]]);
+        const raw = wp.map(p => [Number(p[0]), Number(p[1])]);
+        let wpts = [main.pts[k]].concat(raw.slice(1, -1), [main.pts[j]]);
         if (br.fillet) wpts = filletOpen(wpts, Number(br.fillet));
         const pts = resampleOpen(wpts);
         if (pts.length < 3) throw new Error('branch is shorter than 3 samples');
-        return { pts, len: (pts.length - 1) * STEP, closed: false, fork_s: k * STEP, join_s: j * STEP };
+        const sEng = br.fillet ? null : wpts.map(p => nearIdx(pts, p) * STEP);
+        const corners = polyCorners(raw, false, 0, 0, wpts, sEng);
+        return { pts, len: (pts.length - 1) * STEP, closed: false, fork_s: k * STEP, join_s: j * STEP, corners };
     };
     M.tracksForPart = part => {
         const main = M.mainTrack(part), branches = (part.branches || []).map(b => {
-            try { return M.branchTrack(part, b); } catch (e) { return { error: e.message, pts: [], len: 0, closed: false, fork_s: 0, join_s: 0 }; }
+            try { return M.branchTrack(part, b); } catch (e) { return { error: e.message, pts: [], len: 0, closed: false, fork_s: 0, join_s: 0, corners: [] }; }
         });
         return { main, branches };
     };
     M.pointAt = (track, s, lat) => {
         const pts = track.pts, n = pts.length; if (!n) return [0, 0];
         lat = Number(lat) || 0;
-        let i, f;
-        if (track.closed) { s = ((s % track.len) + track.len) % track.len; i = Math.floor(s / STEP) % n; f = (s - i * STEP) / STEP; }
-        else { s = Math.max(0, Math.min(track.len, s)); i = Math.min(n - 2, Math.floor(s / STEP)); f = s / STEP - i; }
-        const a = pts[i], b = track.closed ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
-        let dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-        return [a[0] + (b[0] - a[0]) * f + dz * lat, a[1] + (b[1] - a[1]) * f - dx * lat];
+        const zc = cornerAt(track, s);
+        if (zc) {
+            const c = zc.c, k = c.k, p1 = sampleAt(track, c.s - k), p2 = sampleAt(track, c.s + k);
+            const ax = p1.x + p1.dz * lat, az = p1.z - p1.dx * lat;
+            const bx = p2.x + p2.dz * lat, bz = p2.z - p2.dx * lat;
+            return [ax + (bx - ax) * zc.t, az + (bz - az) * zc.t];
+        }
+        const p = sampleAt(track, s);
+        return [p.x + p.dz * lat, p.z - p.dx * lat];
     };
     M.nearestOnTrack = (track, x, z) => {
         const pts = track.pts, n = pts.length; let best = { s: 0, lat: 0, dist: Infinity };
         if (n < 2) return best;
-        const segs = track.closed ? n : n - 1;
-        for (let i = 0; i < segs; i++) {
-            const a = pts[i], b = pts[(i + 1) % n], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1;
-            let t = ((x - a[0]) * vx + (z - a[1]) * vz) / l2; t = Math.max(0, Math.min(1, t));
-            const px = a[0] + vx * t, pz = a[1] + vz * t, d = Math.hypot(x - px, z - pz);
-            if (d < best.dist) {
-                const l = Math.sqrt(l2), dx = vx / l, dz = vz / l;
-                best = { s: i * STEP + t * STEP, lat: Math.round((x - px) * dz - (z - pz) * dx), dist: d };
+        const L = track.len, cs = track.corners || [];
+        const consider = (s, lat, px, pz) => { const d = Math.hypot(x - px, z - pz); if (d < best.dist) best = { s, lat: Math.round(lat), dist: d }; };
+        /* the straight runs: the sampled track outside the corner chamfer zones */
+        let iv = [[0, L]];
+        for (const c of cs) {
+            const a = c.s - c.k, b = c.s + c.k, next = [];
+            for (const [u, v] of iv) {
+                if (b <= u || a >= v) { next.push([u, v]); continue; }
+                if (a > u) next.push([u, Math.min(a, v)]);
+                if (b < v) next.push([Math.max(b, u), v]);
             }
+            iv = next;
+        }
+        for (const [u0, v0] of iv) {
+            let s = u0;
+            while (s < v0 - 1e-9) {
+                const se = Math.min(v0, Math.floor(s / STEP) * STEP + STEP);
+                const p1 = sampleAt(track, s), p2 = sampleAt(track, se);
+                const vx = p2.x - p1.x, vz = p2.z - p1.z, l2 = vx * vx + vz * vz;
+                let t = l2 > 0 ? ((x - p1.x) * vx + (z - p1.z) * vz) / l2 : 0; t = Math.max(0, Math.min(1, t));
+                const px = p1.x + vx * t, pz = p1.z + vz * t;
+                consider(s + t * (se - s), (x - px) * p1.dz - (z - pz) * p1.dx, px, pz);
+                s = se;
+            }
+        }
+        /* the chamfer surfaces: pos(t, lat) = P1 + t*(P2-P1) + lat*((1-t)*n1 + t*n2), nearest by golden section */
+        for (const c of cs) {
+            const k = c.k, p1 = sampleAt(track, c.s - k), p2 = sampleAt(track, c.s + k);
+            const c0x = p1.x, c0z = p1.z, dx = p2.x - p1.x, dz = p2.z - p1.z;
+            const w0x = p1.dz, w0z = -p1.dx, w1x = p2.dz, w1z = -p2.dx;
+            const evalT = t => {
+                const wx = w0x * (1 - t) + w1x * t, wz = w0z * (1 - t) + w1z * t;
+                const rx = x - c0x - dx * t, rz = z - c0z - dz * t, ww = wx * wx + wz * wz || 1;
+                let lat = (rx * wx + rz * wz) / ww; lat = Math.max(-380, Math.min(380, lat));   /* the walkable lane limit (LAT_MAX) */
+                const px = c0x + dx * t + wx * lat, pz = c0z + dz * t + wz * lat;
+                return { t, lat, px, pz, err: (x - px) ** 2 + (z - pz) ** 2 };
+            };
+            let bt = 0, be = Infinity; const N = 24;
+            for (let j = 0; j <= N; j++) { const e = evalT(j / N); if (e.err < be) { be = e.err; bt = j / N; } }
+            let lo = Math.max(0, bt - 1 / N), hi = Math.min(1, bt + 1 / N);
+            for (let it = 0; it < 40; it++) { const m1 = lo + (hi - lo) * 0.382, m2 = lo + (hi - lo) * 0.618; if (evalT(m1).err < evalT(m2).err) hi = m2; else lo = m1; }
+            const e = evalT((lo + hi) / 2);
+            consider(c.s - k + e.t * 2 * k, e.lat, e.px, e.pz);
         }
         return best;
     };

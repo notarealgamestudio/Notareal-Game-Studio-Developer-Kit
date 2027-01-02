@@ -136,7 +136,7 @@ static const tile_t ST1P0_TILE[10] = {
     {2496, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST1P0_BR0[1] = {
-    { T1B0_X, T1B0_Z, T1B0_A, T1B0_Y, T1B0_NS, T1B0_LEN, 5312, 13888, 1, 7, 0, 9, 1 },
+    { T1B0_X, T1B0_Z, T1B0_A, T1B0_Y, T1B0_NS, T1B0_LEN, 5312, 13888, 1, 7, 0, 9, 1, T1B0_C, T1B0_NC },
 };
 static const br_t ST1P0_BR[1] = {
     ST1P0_BR0[0]
@@ -148,7 +148,7 @@ static const short ST1P0_CAM[8][6] = {
     {12912, 700, 500, 31, 8, -105}, {15064, 685, 575, 32, 20, 32}
 };
 static const part_t ST1_PARTS[1] = {
-    { T1_X, T1_Z, T1_A, T1_Y, T1_NS, T1_LEN, ST1P0_GAD, ST1P0_TILE, 7, 10, 5, 220, {5700, 7700, 100}, ST1P0_BR, 1, ST1P0_CAM, 8, RULE_FREEZER, 9600, 1600 },
+    { T1_X, T1_Z, T1_A, T1_Y, T1_NS, T1_LEN, ST1P0_GAD, ST1P0_TILE, 7, 10, 5, 220, {5700, 7700, 100}, ST1P0_BR, 1, ST1P0_CAM, 8, RULE_FREEZER, 9600, 1600, T1_C, T1_NC },
 };
 
 /* stage 2: TOY STORE */
@@ -231,7 +231,7 @@ static const tile_t ST2P0_TILE[10] = {
     {928, 0, TK_HINT, 1, 0, 0, 0}
 };
 static const br_t ST2P0_BR0[1] = {
-    { T2B0_X, T2B0_Z, T2B0_A, T2B0_Y, T2B0_NS, T2B0_LEN, 8608, 10784, 1, 7, 1, 9, 1 },
+    { T2B0_X, T2B0_Z, T2B0_A, T2B0_Y, T2B0_NS, T2B0_LEN, 8608, 10784, 1, 7, 1, 9, 1, T2B0_C, T2B0_NC },
 };
 static const br_t ST2P0_BR[1] = {
     ST2P0_BR0[0]
@@ -246,7 +246,7 @@ static const short ST2P0_CAM[18][6] = {
     {14347, 690, 550, 31, 16, -13}, {15303, 683, 583, 32, 21, 48}, {16260, 677, 617, 32, 27, 109}
 };
 static const part_t ST2_PARTS[1] = {
-    { T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, ST2P0_GAD, ST2P0_TILE, 8, 10, 6, 220, {5700, 7700, 100}, ST2P0_BR, 1, ST2P0_CAM, 18, RULE_LIFT, 9900, 1600 },
+    { T2_X, T2_Z, T2_A, T2_Y, T2_NS, T2_LEN, ST2P0_GAD, ST2P0_TILE, 8, 10, 6, 220, {5700, 7700, 100}, ST2P0_BR, 1, ST2P0_CAM, 18, RULE_LIFT, 9900, 1600, T2_C, T2_NC },
 };
 
 /* stage 3: DINER KITCHEN */
@@ -341,7 +341,7 @@ static const short ST3P0_CAM[22][6] = {
     {19488, 675, 623, 32, 28, 120}
 };
 static const part_t ST3_PARTS[1] = {
-    { T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, ST3P0_GAD, ST3P0_TILE, 9, 10, 7, 220, {6600, 8600, 100}, 0, 0, ST3P0_CAM, 22, RULE_SPILL, 11400, 1600 },
+    { T3_X, T3_Z, T3_A, T3_Y, T3_NS, T3_LEN, ST3P0_GAD, ST3P0_TILE, 9, 10, 7, 220, {6600, 8600, 100}, 0, 0, ST3P0_CAM, 22, RULE_SPILL, 11400, 1600, T3_C, T3_NC },
 };
 
 /* stage 4: VIDEO ARCADE */
@@ -436,7 +436,7 @@ static const short ST4P0_CAM[24][6] = {
     {16464, 685, 575, 32, 20, 32}, {17248, 670, 592, 33, 24, 78}, {18032, 675, 625, 32, 28, 124}
 };
 static const part_t ST4_PARTS[1] = {
-    { T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, ST4P0_GAD, ST4P0_TILE, 9, 10, 7, 220, {6400, 8400, 100}, 0, 0, ST4P0_CAM, 24, RULE_MIRROR, 0, 0 },
+    { T4_X, T4_Z, T4_A, T4_Y, T4_NS, T4_LEN, ST4P0_GAD, ST4P0_TILE, 9, 10, 7, 220, {6400, 8400, 100}, 0, 0, ST4P0_CAM, 24, RULE_MIRROR, 0, 0, T4_C, T4_NC },
 };
 
 /* stage 5: BEACH BOARDWALK */
@@ -520,7 +520,7 @@ static const tile_t ST5P0_TILE[10] = {
     {14400, 0, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST5P0_BR0[1] = {
-    { T5B0_X, T5B0_Z, T5B0_A, T5B0_Y, T5B0_NS, T5B0_LEN, 512, 3904, 1, 9, 0, 10, 0 },
+    { T5B0_X, T5B0_Z, T5B0_A, T5B0_Y, T5B0_NS, T5B0_LEN, 512, 3904, 1, 9, 0, 10, 0, T5B0_C, T5B0_NC },
 };
 static const br_t ST5P0_BR[1] = {
     ST5P0_BR0[0]
@@ -535,7 +535,7 @@ static const short ST5P0_CAM[18][6] = {
     {17680, 690, 550, 31, 16, -13}, {18859, 673, 575, 33, 21, 48}, {20037, 677, 617, 32, 27, 109}
 };
 static const part_t ST5_PARTS[1] = {
-    { T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, ST5P0_GAD, ST5P0_TILE, 9, 10, 7, 220, {7000, 9000, 100}, ST5P0_BR, 1, ST5P0_CAM, 18, RULE_TIDE, 0, 960 },
+    { T5_X, T5_Z, T5_A, T5_Y, T5_NS, T5_LEN, ST5P0_GAD, ST5P0_TILE, 9, 10, 7, 220, {7000, 9000, 100}, ST5P0_BR, 1, ST5P0_CAM, 18, RULE_TIDE, 0, 960, T5_C, T5_NC },
 };
 
 /* stage 6: TRAIN STATION */
@@ -619,7 +619,7 @@ static const tile_t ST6P0_TILE[11] = {
     {6500, 0, TK_HINT, 0, 0, 0, 0}, {15200, 0, TK_HINT, 0, 0, 0, 0}
 };
 static const br_t ST6P0_BR0[1] = {
-    { T6B0_X, T6B0_Z, T6B0_A, T6B0_Y, T6B0_NS, T6B0_LEN, 11392, 14592, 1, 10, 0, 11, 0 },
+    { T6B0_X, T6B0_Z, T6B0_A, T6B0_Y, T6B0_NS, T6B0_LEN, 11392, 14592, 1, 10, 0, 11, 0, T6B0_C, T6B0_NC },
 };
 static const br_t ST6P0_BR[1] = {
     ST6P0_BR0[0]
@@ -634,7 +634,7 @@ static const short ST6P0_CAM[18][6] = {
     {19013, 690, 550, 31, 16, -13}, {20281, 683, 583, 32, 21, 48}, {21548, 677, 617, 32, 27, 109}
 };
 static const part_t ST6_PARTS[1] = {
-    { T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, ST6P0_GAD, ST6P0_TILE, 10, 11, 8, 220, {7500, 9500, 100}, ST6P0_BR, 1, ST6P0_CAM, 18, RULE_TIMETABLE, 0, 720 },
+    { T6_X, T6_Z, T6_A, T6_Y, T6_NS, T6_LEN, ST6P0_GAD, ST6P0_TILE, 10, 11, 8, 220, {7500, 9500, 100}, ST6P0_BR, 1, ST6P0_CAM, 18, RULE_TIMETABLE, 0, 720, T6_C, T6_NC },
 };
 
 /* stage 7: DOMINO FACTORY */
@@ -761,9 +761,9 @@ static const short ST7P2_CAM[18][6] = {
     {6347, 690, 550, 31, 16, -13}, {6770, 673, 575, 33, 21, 48}, {7193, 677, 617, 32, 27, 109}
 };
 static const part_t ST7_PARTS[3] = {
-    { T7A_X, T7A_Z, T7A_A, T7A_Y, T7A_NS, T7A_LEN, ST7P0_GAD, ST7P0_TILE, 5, 10, 5, 220, {2400, 4400, 100}, 0, 0, ST7P0_CAM, 18, RULE_CONVEYOR, 3300, 1400 },
-    { T7B_X, T7B_Z, T7B_A, T7B_Y, T7B_NS, T7B_LEN, ST7P1_GAD, ST7P1_TILE, 5, 10, 5, 220, {2500, 4500, 100}, 0, 0, ST7P1_CAM, 18, RULE_CONVEYOR, 3300, 1400 },
-    { T7C_X, T7C_Z, T7C_A, T7C_Y, T7C_NS, T7C_LEN, ST7P2_GAD, ST7P2_TILE, 4, 10, 4, 220, {2300, 4300, 100}, 0, 0, ST7P2_CAM, 18, RULE_CONVEYOR, 3100, 1400 },
+    { T7A_X, T7A_Z, T7A_A, T7A_Y, T7A_NS, T7A_LEN, ST7P0_GAD, ST7P0_TILE, 5, 10, 5, 220, {2400, 4400, 100}, 0, 0, ST7P0_CAM, 18, RULE_CONVEYOR, 3300, 1400, T7A_C, T7A_NC },
+    { T7B_X, T7B_Z, T7B_A, T7B_Y, T7B_NS, T7B_LEN, ST7P1_GAD, ST7P1_TILE, 5, 10, 5, 220, {2500, 4500, 100}, 0, 0, ST7P1_CAM, 18, RULE_CONVEYOR, 3300, 1400, T7B_C, T7B_NC },
+    { T7C_X, T7C_Z, T7C_A, T7C_Y, T7C_NS, T7C_LEN, ST7P2_GAD, ST7P2_TILE, 4, 10, 4, 220, {2300, 4300, 100}, 0, 0, ST7P2_CAM, 18, RULE_CONVEYOR, 3100, 1400, T7C_C, T7C_NC },
 };
 
 /* stage 8: BATTLEFIELD */
@@ -836,7 +836,7 @@ static const short ST8P0_CAM[18][6] = {
     {7013, 690, 550, 31, 16, -13}, {7481, 673, 575, 33, 21, 48}, {7948, 677, 617, 32, 27, 109}
 };
 static const part_t ST8_PARTS[1] = {
-    { T8_X, T8_Z, T8_A, T8_Y, T8_NS, T8_LEN, ST8P0_GAD, ST8P0_TILE, 8, 10, 6, 240, {2900, 5200, 110}, 0, 0, ST8P0_CAM, 18, RULE_PLAYROOM, 0, 520 },
+    { T8_X, T8_Z, T8_A, T8_Y, T8_NS, T8_LEN, ST8P0_GAD, ST8P0_TILE, 8, 10, 6, 240, {2900, 5200, 110}, 0, 0, ST8P0_CAM, 18, RULE_PLAYROOM, 0, 520, T8_C, T8_NC },
 };
 
 /* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches; the first part

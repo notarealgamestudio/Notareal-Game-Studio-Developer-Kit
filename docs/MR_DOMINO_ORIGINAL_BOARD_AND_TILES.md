@@ -1,5 +1,15 @@
 # The original Mr. Domino board: square cells, dominoes and direction
 
+> **Note (44th build, 1 January 2027):** the owner said the game's corner turns were impossible sharp moves that
+> did not match the original, and asked to measure how the original turns corners. Measured from the retail disc
+> in pcsx_rearmed: the original turns a corner on a 45-degree diagonal run of 100-unit cells (4 diagonal steps /
+> 400 x 400 at the centre lane from cell (3,7) to (7,3); 7 diagonal steps / 8 cells / 700 x 700 in the lane shifted LEFT
+> 300 units), headings change in 45-degree steps and the diagonal runs at the normal world speed. The "corners
+> are square turns" line in section 1 describes only the static floor lattice seen in those captures; through a
+> corner the walker and the cell row run on the diagonal (a 400-unit chamfer, or 300 on the short stage 7/8
+> leg). This build's routes, board cells, arrow, editor and tests now do that: see the 44th build entry in
+> `docs/SESSION_LOG.md`.
+
 
 > **Note (41st build, 1 January 2027):** every board material now has a strong light/dark checker pair and a
 > dark seam, and the track adds concrete slab (Train Station) and glazed tile-floor (Toy Store) materials so
@@ -51,6 +61,7 @@ Files (all in `shots/`): `orig_events/orig_play_band_8300.png`, `orig_events/ori
 - **Corners are square turns.** In `orig_play_band_8300.png`, `orig_play_band_9500.png`,
   `orig_trick5_band_12452.png` and `stage1_lap_2.png` the lane runs straight and turns at square angles;
   the cell lattice goes around the turn. No curved lane or diagonal ribbon is visible in these captures.
+  (Static lattice only; see the 44th build note above: the walker's corner run is a 45-degree diagonal of cells.)
 - **Dominoes stand one per square cell**, in a single line behind Mr. Domino. A standing domino is
   smaller than its square, so the tile shows around and between the dominoes; at the start of a run the
   dominoes already on the mats and the chessboard also stand one per square

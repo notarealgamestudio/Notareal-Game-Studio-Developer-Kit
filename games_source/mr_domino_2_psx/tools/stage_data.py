@@ -455,9 +455,9 @@ def emit(stages):
                 bn = branch_name(st, j, k)
                 ty = bn + "_Y" if b["_ty"] else "0"
                 A("static const br_t ST%dP%d_BR%d[1] = {" % (n, j, k))
-                A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %d, %d, %d, %d, %d, %d, %d }," % (
+                A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, %d, %d, %d, %d, %d, %d, %d, %s_C, %s_NC }," % (
                     bn, bn, bn, ty, bn, bn, b["_fork_s"], b["_join_s"], b["_side"],
-                    b["_gad0"], b["_ngad"], b["_tile0"], b["_ntile"]))
+                    b["_gad0"], b["_ngad"], b["_tile0"], b["_ntile"], bn, bn))
                 A("};")
             if part["_br"]:
                 A("static const br_t ST%dP%d_BR[%d] = {" % (n, j, len(part["_br"])))
@@ -480,10 +480,10 @@ def emit(stages):
             brp = ("ST%dP%d_BR" % (n, j)) if part["_br"] else "0"
             camp = ("ST%dP%d_CAM" % (n, j)) if part.get("camera") else "0"
             rl = part.get("rule") or {"kind": "", "s": 0, "len": 0}
-            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d, %s, %d, %s, %d, %d }," % (
+            A("    { %s_X, %s_Z, %s_A, %s, %s_NS, %s_LEN, ST%dP%d_GAD, ST%dP%d_TILE, %d, %d, %d, %d, {%d, %d, %d}, %s, %d, %s, %d, %s, %d, %d, %s_C, %s_NC }," % (
                 tr, tr, tr, ty, tr, tr, n, j, n, j, len(part["_tricks"]), len(part["_tiles"]), part["_need"], lane,
                 ob["lo"], ob["hi"], ob["lat"], brp, len(part["_br"]), camp, len(part.get("camera") or []),
-                RULE_KINDS.get(rl["kind"], "RULE_NONE"), rl.get("s", 0), rl["len"]))
+                RULE_KINDS.get(rl["kind"], "RULE_NONE"), rl.get("s", 0), rl["len"], tr, tr))
         A("};")
     A("")
     A("/* the stage table: card text, course arrays (tracks.h), CD asset files, props and switches; the first part")
